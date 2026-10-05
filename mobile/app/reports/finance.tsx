@@ -6,7 +6,7 @@ import {
   Wallet,
 } from 'lucide-react-native';
 import { View } from 'react-native';
-import { useCashFlowReport, usePnlReport } from '@/modules/reports';
+import { usePnlReport } from '@/modules/reports';
 import {
   Card,
   CardHeader,
@@ -25,7 +25,6 @@ export default function ReportsFinanceScreen() {
   const { t } = useTranslation();
   const labels = useLabels();
   const { range, setRange, params } = useReportPeriod();
-  const cashFlow = useCashFlowReport(params);
   const { data, isLoading, refetch, isRefetching } = usePnlReport(params);
 
   return (
@@ -107,52 +106,6 @@ export default function ReportsFinanceScreen() {
                   value={formatMoney(row.revenue)}
                 />
               ))}
-            </Card>
-          ) : null}
-
-          {/* Pul harakati — «kassada qancha qoldi» degan savolga javob.
-              Mobilda umuman yo'q edi, holbuki kun oxirida aynan shu
-              raqam so'raladi. */}
-          {cashFlow.data ? (
-            <Card>
-              <CardHeader
-                title={t('reports.finance.cashFlowTitle')}
-                subtitle={t('reports.finance.cashFlowNote')}
-                icon={Wallet}
-              />
-              {cashFlow.data.accounts.map((account) => (
-                <View key={account.account} className="gap-1 py-2">
-                  <View className="flex-row items-center justify-between gap-2">
-                    <Text variant="bodyStrong">
-                      {labels.payment[account.account] ?? account.account}
-                    </Text>
-                    <Text variant="bodyStrong">
-                      {formatMoney(account.closing)}
-                    </Text>
-                  </View>
-                  <View className="flex-row flex-wrap gap-x-3">
-                    <Text variant="caption" tone="muted">
-                      {t('reports.finance.cashFlowOpening')}:{' '}
-                      {formatMoney(account.opening)}
-                    </Text>
-                    <Text variant="caption" tone="success">
-                      {t('reports.finance.cashFlowInflow')}: +
-                      {formatMoney(account.inflow)}
-                    </Text>
-                    <Text variant="caption" tone="destructive">
-                      {t('reports.finance.cashFlowOutflow')}: −
-                      {formatMoney(account.outflow)}
-                    </Text>
-                  </View>
-                </View>
-              ))}
-              <View className="mt-1 border-t border-divider pt-2">
-                <StatRow
-                  label={t('common.fields.total')}
-                  value={formatMoney(cashFlow.data.totals.closing)}
-                  tone="primary"
-                />
-              </View>
             </Card>
           ) : null}
 

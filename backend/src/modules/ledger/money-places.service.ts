@@ -5,11 +5,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, IsNull, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, IsNull, Not, Repository } from 'typeorm';
 import {
   ExpenseCategory,
   ExpensePaidBy,
   ExpenseStatus,
+  LedgerAccount,
   LedgerEntryType,
   LedgerRefType,
   MoneyPlaceKind,
@@ -33,6 +34,7 @@ import {
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { PeriodLockService } from '../../common/services/period-lock.service';
 import { TenantService } from '../../common/services/tenant.service';
+import { LedgerEntry } from '../../entities/ledger-entry.entity';
 import { MoneyPlace } from '../../entities/money-place.entity';
 import { MoneyTransfer } from '../../entities/money-transfer.entity';
 import { User } from '../../entities/user.entity';
@@ -41,6 +43,7 @@ import { MoneyPlaceResolver } from './money-place-resolver.service';
 import {
   canManagePlace,
   canSeePlaceBalance,
+  placeUserName,
   type PlaceRef,
 } from './money-place-rules';
 
@@ -80,7 +83,8 @@ export class MoneyPlacesService {
   async list(user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
     return this.dataSource.transaction(async (manager) => {
-      await this.ensurePlaces(manager, companyId);
+      await this.ensurePlaces(manager, companyId, user);
+      const shared = await this.resolver.sharedOwnerCash(manager, companyId);
       const places = await manager.find(MoneyPlace, {
         where: { companyId },
         relations: ['user'],
@@ -97,6 +101,9 @@ export class MoneyPlacesService {
       const sum = (pick: (t: MoneyTransfer) => boolean) =>
         pending.filter(pick).reduce((s, t) => s + Number(t.amount), 0);
 
+      const hasOwnedOwnerCash = places.some(
+        (p) => p.kind === MoneyPlaceKind.OWNER_CASH && !!p.userId && !p.archivedAt,
+      );
       const visible = places.filter(
         (p) =>
           !p.archivedAt &&
@@ -105,6 +112,12 @@ export class MoneyPlacesService {
           (p.kind !== MoneyPlaceKind.CASH_DRAWER ||
             !p.userId ||
             p.user?.isActive !== false ||
+            Math.abs(balances.get(p.id) ?? 0) >= CENT) &&
+          // Egasiz qolgan (sobiq rahbarning) BO'SH kassasi ham yashiriladi —
+          // faqat boshqa rahbar kassasi bor bo'lsa; puli bo'lsa ko'rinadi.
+          (p.kind !== MoneyPlaceKind.OWNER_CASH ||
+            !!p.userId ||
+            !hasOwnedOwnerCash ||
             Math.abs(balances.get(p.id) ?? 0) >= CENT),
       );
 
@@ -126,8 +139,11 @@ export class MoneyPlacesService {
             kind: p.kind,
             name: p.name,
             userId: p.userId,
-            userName: p.user?.fullName ?? null,
-            mine: p.userId === user.userId && p.kind === MoneyPlaceKind.CASH_DRAWER,
+            userName: placeUserName(p, shared),
+            // O'zimniki: mas'ul bo'lgan qo'shimcha kassa yoki rahbarning o'z kassasi.
+            mine:
+              p.userId === user.userId &&
+              (p.kind === MoneyPlaceKind.CASH_DRAWER || p.kind === MoneyPlaceKind.OWNER_CASH),
             balance: seeBalance ? balance.toFixed(2) : null,
             pendingIn: seeBalance ? sum((t) => t.toPlaceId === p.id).toFixed(2) : null,
             pendingOut: seeBalance ? pendingOut.toFixed(2) : null,
@@ -167,6 +183,7 @@ export class MoneyPlacesService {
       take: scope === 'pending' ? 200 : 100,
     });
     const isAdmin = user.role === UserRole.COMPANY_ADMIN;
+    const shared = await this.resolver.sharedOwnerCash(this.dataSource.manager, companyId);
     return rows
       .filter(
         (t) =>
@@ -179,8 +196,8 @@ export class MoneyPlacesService {
         amount: Number(t.amount).toFixed(2),
         status: t.status,
         note: t.note,
-        from: placeLabelData(t.fromPlace),
-        to: placeLabelData(t.toPlace),
+        from: placeLabelData(t.fromPlace, shared),
+        to: placeLabelData(t.toPlace, shared),
         createdAt: t.createdAt,
         createdByName: t.createdBy?.fullName ?? null,
         resolvedAt: t.resolvedAt,
@@ -337,8 +354,9 @@ export class MoneyPlacesService {
     );
     const actorLabel = actorLabelUz(actorRole, actorName);
     // Kartada «ism» — karta nomi, kassada — egasining ismi.
+    const shared = await this.resolver.sharedOwnerCash(this.dataSource.manager, companyId);
     const nameOf = (p: MoneyPlace) =>
-      p.kind === MoneyPlaceKind.CARD ? p.name : (p.user?.fullName ?? null);
+      p.kind === MoneyPlaceKind.CARD ? p.name : placeUserName(p, shared);
     const fromLabel = placeLabelUz(t.fromPlace.kind, nameOf(t.fromPlace));
     const toLabel = placeLabelUz(t.toPlace.kind, nameOf(t.toPlace));
     // Bu matn ilovada ko'rinmaydi (mijoz `data.msg` bo'yicha chizadi), lekin
@@ -414,7 +432,8 @@ export class MoneyPlacesService {
    * to'liq yo'q, ya'ni daftardagi bank qoldig'i haqiqatdan kam bo'lishi
    * mumkin va to'siq yolg'on bo'lardi.
    */
-  private async assertAvailable(
+  /** Naqd kassada shuncha BO'SH pul borligini tekshiradi (bank/karta — yo'q). */
+  async assertAvailable(
     manager: EntityManager,
     companyId: string,
     from: MoneyPlace,
@@ -451,26 +470,71 @@ export class MoneyPlacesService {
   }
 
   /**
-   * Korxonada bo'lishi shart joylar: «Asosiy kassa», «Rahbar kassasi»,
-   * «Bank» va har FAOL kassirning kassasi — rahbar kassirga pul bera
-   * olishi uchun kassir hali naqd ushlamagan bo'lsa ham.
+   * Korxonada DOIM bo'ladigan joylar: «Asosiy kassa» va «Rahbar kassasi».
+   * Kassirga alohida kassa ATAYLAB ochilmaydi — kassa joy, odam emas.
+   *
+   * Bank va Click — KERAK BO'LGANDA: hamma korxonaning hisob raqami yoki
+   * onlayn Click'i yo'q, bo'sh «Bank — 0 so'm» kartasi esa «buni nima
+   * qilaman?» degan savol tug'dirardi. Click hisobiga birinchi onlayn
+   * to'lov tushishi bilan Click ham, Bank ham o'zi paydo bo'ladi (Click
+   * pulni bankka o'tkazadi). Rahbar Bankni qo'lda ham qo'sha oladi.
    */
-  private async ensurePlaces(manager: EntityManager, companyId: string) {
-    for (const kind of [
-      MoneyPlaceKind.CASH_DRAWER,
-      MoneyPlaceKind.OWNER_CASH,
-      MoneyPlaceKind.BANK,
-      MoneyPlaceKind.CLICK,
-    ]) {
-      await this.resolver.singleton(manager, companyId, kind);
+  private async ensurePlaces(manager: EntityManager, companyId: string, user?: AuthUser) {
+    await this.resolver.singleton(manager, companyId, MoneyPlaceKind.CASH_DRAWER);
+    // Rahbar kassasi ODAM bo'yicha: sahifani ochgan rahbarniki ochiladi;
+    // boshqa rolda — kamida bitta rahbar kassasi bo'lsin (topshirish nishoni).
+    // Rahbar bo'lmay qolgan (ishdan ketgan, roli o'zgargan) odamning kassasi
+    // EGASIZ qilinadi: aks holda undagi pulni hech kim boshqara olmasdi.
+    // Egasiz rahbar kassasini har qanday rahbar boshqaradi (`canManagePlace`).
+    await manager.query(
+      `UPDATE money_places p
+          SET user_id = NULL
+        WHERE p.company_id = $1
+          AND p.kind = 'owner_cash'
+          AND p.user_id IS NOT NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM users u
+             WHERE u.id = p.user_id AND u.role = 'company_admin' AND u.is_active
+          )`,
+      [companyId],
+    );
+    if (user?.role === UserRole.COMPANY_ADMIN) {
+      await this.resolver.ownerCashFor(manager, companyId, user.userId);
+    } else {
+      await this.resolver.defaultOwnerCash(manager, companyId);
     }
-    const cashiers = await manager.find(User, {
-      where: { companyId, role: UserRole.CASHIER, isActive: true },
-      select: { id: true },
-    });
-    for (const c of cashiers) {
-      await this.resolver.drawerFor(manager, companyId, c.id);
+    const clickUsed = await manager
+      .createQueryBuilder(LedgerEntry, 'l')
+      .where('l.company_id = :companyId', { companyId })
+      .andWhere('l.account = :click', { click: LedgerAccount.CLICK })
+      .getExists();
+    if (clickUsed) {
+      await this.activatePlace(manager, companyId, MoneyPlaceKind.CLICK);
+      await this.activatePlace(manager, companyId, MoneyPlaceKind.BANK);
     }
+  }
+
+  /** Bank yoki Click joyini ochadi (yo'q bo'lsa yaratadi, yopiq bo'lsa ochadi). */
+  private async activatePlace(
+    manager: EntityManager,
+    companyId: string,
+    kind: MoneyPlaceKind.BANK | MoneyPlaceKind.CLICK,
+  ): Promise<string> {
+    const id = await this.resolver.singleton(manager, companyId, kind);
+    await manager.update(MoneyPlace, { id, archivedAt: Not(IsNull()) }, { archivedAt: null });
+    return id;
+  }
+
+  /** «Bank qo'shish» (rahbar) — korxonaning hisob raqami bor. */
+  async addBank(user: AuthUser) {
+    if (user.role !== UserRole.COMPANY_ADMIN) {
+      throw new ForbiddenException('Bankni faqat rahbar qo‘sha oladi');
+    }
+    const companyId = this.tenantService.requireCompanyId();
+    await this.dataSource.transaction((manager) =>
+      this.activatePlace(manager, companyId, MoneyPlaceKind.BANK),
+    );
+    return this.list(user);
   }
 
   /**
@@ -497,8 +561,8 @@ export class MoneyPlacesService {
     const note = input.note?.trim() || null;
 
     await this.dataSource.transaction(async (manager) => {
-      const clickId = await this.resolver.singleton(manager, companyId, MoneyPlaceKind.CLICK);
-      const bankId = await this.resolver.singleton(manager, companyId, MoneyPlaceKind.BANK);
+      const clickId = await this.activatePlace(manager, companyId, MoneyPlaceKind.CLICK);
+      const bankId = await this.activatePlace(manager, companyId, MoneyPlaceKind.BANK);
       const [from, to] = await Promise.all([
         this.loadPlace(manager, companyId, clickId),
         this.loadPlace(manager, companyId, bankId),
@@ -572,7 +636,11 @@ export class MoneyPlacesService {
         throw new BadRequestException('Click hisobiga boshlang‘ich qoldiq kiritilmaydi');
       }
       await this.lockPlace(manager, place.id);
-      const at = place.openingAt ?? new Date();
+      // Boshlang'ich qoldiq — tizimgacha bo'lgan pul, ya'ni joyning BIRINCHI
+      // harakatidan OLDIN turadi. Kiritilgan kun bilan yozilsa, undan oldingi
+      // harakatlar tarixda manfiy qoldiq bo'lib ko'rinardi («−360 000» —
+      // aslida pul bor edi, faqat hali yozilmagan edi).
+      const at = place.openingAt ?? (await this.firstMovementBefore(manager, companyId, place));
       await this.ledger.reverseByRef(manager, LedgerRefType.MONEY_PLACE, place.id, {
         companyId,
         createdById: user.userId,
@@ -590,6 +658,32 @@ export class MoneyPlacesService {
       });
     });
     return this.list(user);
+  }
+
+  /** Joyning birinchi daftar harakatidan 1 soniya oldin; harakat yo'q — hozir. */
+  private async firstMovementBefore(
+    manager: EntityManager,
+    companyId: string,
+    place: MoneyPlace,
+  ): Promise<Date> {
+    const { account, placeId } = LedgerService.sourceLine(place.id, place.kind);
+    const main =
+      place.kind === MoneyPlaceKind.CASH_DRAWER &&
+      !place.userId &&
+      place.id === (await this.resolver.singleton(manager, companyId, MoneyPlaceKind.CASH_DRAWER));
+    const qb = manager
+      .createQueryBuilder(LedgerEntry, 'l')
+      .select('MIN(l.occurred_at)', 'first')
+      .where('l.company_id = :companyId', { companyId })
+      .andWhere('l.account = :account', { account })
+      .andWhere('l.ref_type != :self', { self: LedgerRefType.MONEY_PLACE });
+    if (placeId) {
+      qb.andWhere(main ? '(l.place_id = :placeId OR l.place_id IS NULL)' : 'l.place_id = :placeId', {
+        placeId,
+      });
+    }
+    const first = (await qb.getRawOne<{ first: Date | null }>())?.first;
+    return first ? new Date(new Date(first).getTime() - 1000) : new Date();
   }
 
   private async accountBalance(
@@ -643,12 +737,18 @@ export class MoneyPlacesService {
    * (kassalardan farqli): qaysi kartalar ishlatilishini korxona o'zi biladi.
    * O'chirilmaydi — arxivlanadi: daftarda uning tarixi turibdi.
    */
+  /**
+   * Qo'lda ochiladigan pul joyi — karta yoki QO'SHIMCHA naqd kassa
+   * (ikkinchi kassir stoli, filial). Asosiy kassa, rahbar kassasi va bank
+   * o'zi ochiladi va bu yerdan yaratilmaydi.
+   */
   async saveCard(
     input: { id?: string; name: string; userId?: string | null; archived?: boolean },
     user: AuthUser,
+    kind: MoneyPlaceKind.CARD | MoneyPlaceKind.CASH_DRAWER = MoneyPlaceKind.CARD,
   ) {
     if (user.role !== UserRole.COMPANY_ADMIN) {
-      throw new ForbiddenException('Kartani faqat rahbar qo‘sha oladi');
+      throw new ForbiddenException('Buni faqat rahbar qila oladi');
     }
     const companyId = this.tenantService.requireCompanyId();
     const name = input.name?.trim();
@@ -659,17 +759,38 @@ export class MoneyPlacesService {
           where: { id: input.userId, companyId },
           select: { id: true },
         });
-        if (!owner) throw new BadRequestException('Karta egasi topilmadi');
+        if (!owner) throw new BadRequestException('Xodim topilmadi');
       }
       let card: MoneyPlace;
       if (input.id) {
         const found = await manager.findOne(MoneyPlace, {
-          where: { id: input.id, companyId, kind: MoneyPlaceKind.CARD },
+          where: { id: input.id, companyId, kind },
         });
-        if (!found) throw new NotFoundException('Karta topilmadi');
+        // Asosiy kassa (nomsiz, egasiz) qo'lda tahrirlanmaydi.
+        if (!found || (kind === MoneyPlaceKind.CASH_DRAWER && !found.name)) {
+          throw new NotFoundException('Topilmadi');
+        }
         card = found;
       } else {
-        card = manager.create(MoneyPlace, { companyId, kind: MoneyPlaceKind.CARD, archivedAt: null });
+        card = manager.create(MoneyPlace, { companyId, kind, archivedAt: null });
+      }
+      // Pulli joy arxivlanmaydi: pul «yo'qolib» qolardi. Avval topshiriladi.
+      if (input.archived && kind === MoneyPlaceKind.CASH_DRAWER && card.id) {
+        const bal = await this.ledger.cashBalanceOfPlace(manager, companyId, card.id);
+        if (Math.abs(bal) >= CENT) {
+          throw new BadRequestException(
+            'Kassada pul bor — avval uni boshqa kassaga topshiring, keyin yoping',
+          );
+        }
+      }
+      if (kind === MoneyPlaceKind.CASH_DRAWER && input.userId && !input.archived) {
+        const taken = await manager.findOne(MoneyPlace, {
+          where: { companyId, kind, userId: input.userId, archivedAt: IsNull() },
+          select: { id: true },
+        });
+        if (taken && taken.id !== card.id) {
+          throw new BadRequestException('Bu xodim allaqachon boshqa kassaga mas’ul');
+        }
       }
       card.name = name.slice(0, 80);
       card.userId = input.userId ?? null;
@@ -681,7 +802,7 @@ export class MoneyPlacesService {
     });
   }
 
-  private async loadPlace(manager: EntityManager, companyId: string, id: string) {
+  async loadPlace(manager: EntityManager, companyId: string, id: string) {
     const place = await manager.findOne(MoneyPlace, { where: { id, companyId } });
     if (!place || place.archivedAt) {
       throw new NotFoundException('Kassa topilmadi');
@@ -690,7 +811,7 @@ export class MoneyPlacesService {
   }
 
   /** Bir kassadan bir vaqtda ikki o'tkazma bo'sh puldan oshib ketmasin. */
-  private async lockPlace(manager: EntityManager, placeId: string) {
+  async lockPlace(manager: EntityManager, placeId: string) {
     await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
       `money_place_out:${placeId}`,
     ]);
@@ -718,6 +839,6 @@ function toRef(p: MoneyPlace): PlaceRef {
   return { kind: p.kind, userId: p.userId };
 }
 
-function placeLabelData(p: MoneyPlace) {
-  return { id: p.id, kind: p.kind, name: p.name, userName: p.user?.fullName ?? null };
+function placeLabelData(p: MoneyPlace, sharedOwnerCash: boolean) {
+  return { id: p.id, kind: p.kind, name: p.name, userName: placeUserName(p, sharedOwnerCash) };
 }

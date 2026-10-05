@@ -34,6 +34,7 @@ import {
   CancelReasonCategory,
   OrderActivityType,
   OrderLifecycleStatus,
+  OrderLogisticsMode,
   ServiceUnitType,
   UserRole,
 } from '../../common/enums';
@@ -198,6 +199,11 @@ beforeAll(async () => {
     rewashPenaltyStub,
   );
 
+  // Ish haqi tayyorligi — bu to'plamning mavzusi emas (o'z spec'i bor).
+  const payReadinessStub = {
+    assertCanWork: () => Promise.resolve(undefined),
+  } as never;
+
   // Joyida yuvish — bu to'plamda sinalmaydi, lekin OrdersService uni
   // haydovchi ro'yxatida chaqiradi, shuning uchun haqiqiy nusxa beriladi.
   const onSite = new OrderOnSiteService(
@@ -216,6 +222,7 @@ beforeAll(async () => {
       buildPaymentUrl: () => null,
     } as never,
     { get: () => undefined } as never,
+    payReadinessStub,
   );
 
   intake = new OrderIntakeService(
@@ -232,6 +239,7 @@ beforeAll(async () => {
     // Yo'qotish ISHI — HAQIQIY servis: «kelmadi» belgilanganda tergov
     // ochilishi ham shu to'plamda sinaladi.
     new LossCaseService(ds.getRepository(OrderItemLossCase)),
+    payReadinessStub,
   );
 
   workshop = new OrderWorkshopService(
@@ -248,6 +256,7 @@ beforeAll(async () => {
     activityLog,
     ds,
     support,
+    payReadinessStub,
   );
 
   service = new OrdersService(
@@ -274,6 +283,7 @@ beforeAll(async () => {
     support,
     onSite,
     new LossCaseService(ds.getRepository(OrderItemLossCase)),
+    payReadinessStub,
   );
 
   await companyRepo.save(companyRepo.create({ id: COMPANY, name: 'Test' }));
@@ -303,6 +313,16 @@ beforeAll(async () => {
       phone: '+998900000003',
       passwordHash: 'x',
       role: UserRole.WASHER,
+    }),
+    // Faol haydovchisiz korxona «haydovchi olib keladi» buyurtmasini
+    // ocholmaydi (`company-readiness.ts`) — to'plam shu odatiy oqimda.
+    userRepo.create({
+      id: 'd0d0d0d0-0000-4000-8000-000000000006',
+      companyId: COMPANY,
+      fullName: 'Haydovchi',
+      phone: '+998900000006',
+      passwordHash: 'x',
+      role: UserRole.DRIVER,
     }),
   ]);
 
@@ -390,6 +410,39 @@ async function moveItem(
 ): Promise<void> {
   await asUser(user, () => workshop.updateItemStatus(itemId, { status }, user));
 }
+
+// ===========================================================================
+// ISHGA TAYYORLIK — bajarib bo'lmaydigan buyurtma ochilmaydi
+// ===========================================================================
+
+describe('Buyurtma ochishda ishga tayyorlik', () => {
+  const DRIVER_ID = 'd0d0d0d0-0000-4000-8000-000000000006';
+  const users = () => ds.getRepository(User);
+  const services = () => ds.getRepository(Service);
+
+  it('faol haydovchi bo‘lmasa «haydovchi olib keladi» ochilmaydi, mijoz o‘zi keltirsa ochiladi', async () => {
+    await users().update({ id: DRIVER_ID }, { isActive: false });
+    try {
+      await expect(newOrder([{ area: 2 }])).rejects.toThrow(
+        /Faol haydovchi yo'q/,
+      );
+      await expect(
+        newOrder([{ area: 2 }], { pickupMode: OrderLogisticsMode.CUSTOMER }),
+      ).resolves.toBeTruthy();
+    } finally {
+      await users().update({ id: DRIVER_ID }, { isActive: true });
+    }
+  });
+
+  it('narxli faol xizmat bo‘lmasa buyurtma ochilmaydi', async () => {
+    await services().update({ companyId: COMPANY }, { isActive: false });
+    try {
+      await expect(newOrder([])).rejects.toThrow(/narxi belgilangan faol xizmat/);
+    } finally {
+      await services().update({ companyId: COMPANY }, { isActive: true });
+    }
+  });
+});
 
 // ===========================================================================
 // PUL — buyurtma summasi

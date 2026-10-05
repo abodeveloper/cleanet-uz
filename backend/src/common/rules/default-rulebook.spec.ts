@@ -24,6 +24,11 @@ import { DEFAULT_RULEBOOK } from './default-rulebook';
  * Yangi nom yozsangiz — bu ro'yxatga ham qo'shing.
  */
 const UI_TERMS = [
+  // Kassa
+  'Kunlik yopish',
+  'Pul topshirish',
+  'Qabul qildim',
+  'Kassalar',
   // Menyu
   'Mening vazifalarim',
   'Sexga qabul',
@@ -92,6 +97,7 @@ const UI_TERMS = [
  * Ro'yxat qisqa bo'lsin: har qo'shilgan qator tekshiruvni zaiflashtiradi.
  */
 const PROSE_QUOTES = [
+  'pul qayerda?',
   "Ehtiyot bo'ling",
   "qo'ying, kerak emas",
   'bajarildi',

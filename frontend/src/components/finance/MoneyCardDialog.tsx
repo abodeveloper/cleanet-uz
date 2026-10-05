@@ -36,12 +36,16 @@ export function MoneyCardDialog({
   open,
   onOpenChange,
   card,
+  kind = 'card',
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Tahrirlanayotgan karta; bo'sh — yangi karta. */
   card: MoneyPlace | null;
+  /** Karta yoki qo'shimcha naqd kassa — model bir xil, matn boshqa. */
+  kind?: 'card' | 'cash_drawer';
 }) {
+  const g = kind === 'card' ? 'cashboxes.card' : 'cashboxes.drawer';
   const { t } = useTranslation();
   const save = useSaveCard();
   const { data: staff = [] } = useExpensePayers(open);
@@ -58,6 +62,7 @@ export function MoneyCardDialog({
     save.mutate(
       {
         id: card?.id,
+        kind,
         input: {
           name: name.trim(),
           userId: owner === NO_OWNER ? null : owner,
@@ -71,28 +76,28 @@ export function MoneyCardDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{card ? t('cashboxes.card.editTitle') : t('cashboxes.card.addTitle')}</DialogTitle>
-          <DialogDescription>{t('cashboxes.card.description')}</DialogDescription>
+          <DialogTitle>{card ? t(`${g}.editTitle`) : t(`${g}.addTitle`)}</DialogTitle>
+          <DialogDescription>{t(`${g}.description`)}</DialogDescription>
         </DialogHeader>
         <DialogBody className="space-y-4">
           <div className="space-y-1.5">
-            <Label>{t('cashboxes.card.name')}</Label>
+            <Label>{t(`${g}.name`)}</Label>
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={t('cashboxes.card.namePlaceholder')}
+              placeholder={t(`${g}.namePlaceholder`)}
               maxLength={80}
               autoFocus
             />
           </div>
           <div className="space-y-1.5">
-            <Label>{t('cashboxes.card.owner')}</Label>
+            <Label>{t(`${g}.owner`)}</Label>
             <Select value={owner} onValueChange={setOwner}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={NO_OWNER}>{t('cashboxes.card.noOwner')}</SelectItem>
+                <SelectItem value={NO_OWNER}>{t(`${g}.noOwner`)}</SelectItem>
                 {staff.map((u) => (
                   <SelectItem key={u.id} value={u.id}>
                     {u.fullName}
@@ -100,7 +105,7 @@ export function MoneyCardDialog({
                 ))}
               </SelectContent>
             </Select>
-            <p className="text-xs text-muted-foreground">{t('cashboxes.card.ownerHint')}</p>
+            <p className="text-xs text-muted-foreground">{t(`${g}.ownerHint`)}</p>
           </div>
         </DialogBody>
         <DialogFooter className="sm:justify-between">
@@ -112,7 +117,7 @@ export function MoneyCardDialog({
               onClick={() => submit(true)}
             >
               <Archive className="size-4" />
-              {t('cashboxes.card.archive')}
+              {t(`${g}.archive`)}
             </Button>
           ) : (
             <span />

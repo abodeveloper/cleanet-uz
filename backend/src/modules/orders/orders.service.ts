@@ -20,7 +20,13 @@ import {
   LossCaseKind,
   LossCaseOutcome,
   DISPATCH_MISSING_STATUSES,
+  ServiceFulfillmentScope,
 } from '../../common/enums';
+import {
+  noPricedServiceMessage,
+  noStaffMessage,
+  requiredStaffRoleForOrder,
+} from '../../common/settings/company-readiness';
 import {
   applyOrderDiscountFromOrder,
   computeItemLineTotal,
@@ -62,6 +68,7 @@ import {
   CancelOrderItemDto,
   MarkItemLostDto,
 } from './dto/order.dto';
+import { PayReadinessService } from '../payroll/pay-readiness.service';
 
 @Injectable()
 export class OrdersService {
@@ -100,6 +107,8 @@ export class OrdersService {
     // Yo'qotish ISHI: yo'qolish qayd etilgan joyda ochiladi, buyum
     // qaytgan (yoki xato yozuv deb bekor qilingan) joyda yopiladi.
     private readonly lossCases: LossCaseService,
+    // Ishga qo'yish/tayinlashda ish haqi tayyorligi (`company-readiness.ts`).
+    private readonly payReadiness: PayReadinessService,
   ) {}
 
   async remove(id: string) {
@@ -189,6 +198,7 @@ export class OrdersService {
     if (dto.isUrgent) {
       await this.assertCanMarkUrgent(companyId, user);
     }
+    await this.assertCanOpenOrder(companyId, dto, user);
     const orderNumber =
       await this.orderNumberService.getNextOrderNumber(companyId);
 
@@ -490,6 +500,69 @@ export class OrdersService {
     }
 
     return this.support.findOne(savedOrder.id);
+  }
+
+  /**
+   * Korxona shu buyurtmani BAJARA oladimi (`company-readiness.ts`). Narxsiz
+   * katalogda buyurtma summasi ma'nosiz, haydovchisiz korxonada «haydovchi
+   * olib keladi» buyurtmasi esa pulda abadiy osilib qolardi. Tayinlangan
+   * xodimlar va buyurtmani ochayotgan odamning ish haqi ham shu yerda —
+   * operator komissiyasi va haydovchi haqi shu buyurtmadan yoziladi.
+   */
+  private async assertCanOpenOrder(
+    companyId: string,
+    dto: CreateOrderDto,
+    user: AuthUser,
+  ): Promise<void> {
+    const mode = dto.fulfillmentMode ?? OrderFulfillmentMode.WORKSHOP;
+    const isOnSite = mode === OrderFulfillmentMode.ON_SITE;
+    const pickupMode = isOnSite
+      ? OrderLogisticsMode.DRIVER
+      : (dto.pickupMode ?? OrderLogisticsMode.DRIVER);
+    const deliveryMode = isOnSite
+      ? OrderLogisticsMode.DRIVER
+      : (dto.deliveryMode ?? OrderLogisticsMode.DRIVER);
+
+    const pricedServices = await this.serviceRepo
+      .createQueryBuilder('s')
+      .where('s.company_id = :companyId', { companyId })
+      .andWhere('s.is_active = true')
+      .andWhere('s.price_per_unit > 0')
+      .andWhere('s.fulfillment_scope IN (:...scopes)', {
+        scopes: [
+          isOnSite
+            ? ServiceFulfillmentScope.ON_SITE
+            : ServiceFulfillmentScope.WORKSHOP,
+          ServiceFulfillmentScope.BOTH,
+        ],
+      })
+      .getCount();
+    if (!pricedServices) {
+      throw new BadRequestException(noPricedServiceMessage(mode));
+    }
+
+    const staffRole = requiredStaffRoleForOrder(mode, pickupMode);
+    if (staffRole) {
+      const staff = await this.userRepo.count({
+        where: { companyId, role: staffRole, isActive: true },
+      });
+      if (!staff) throw new BadRequestException(noStaffMessage(staffRole));
+    }
+
+    await this.payReadiness.assertCanWork(
+      companyId,
+      [
+        user.userId,
+        isOnSite ? dto.onSiteWasherId : null,
+        !isOnSite && pickupMode === OrderLogisticsMode.DRIVER
+          ? dto.driverId
+          : null,
+        !isOnSite && deliveryMode === OrderLogisticsMode.DRIVER
+          ? dto.deliveryDriverId
+          : null,
+      ],
+      user.userId,
+    );
   }
 
   async updateStatus(id: string, dto: UpdateOrderStatusDto, user: AuthUser) {

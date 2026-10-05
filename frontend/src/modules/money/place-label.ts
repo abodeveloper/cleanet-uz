@@ -15,12 +15,18 @@ export function moneyPlaceLabel(place: {
     case 'card':
       return { key: 'cashboxes.place.card', params: { name: place.name || '—' } };
     case 'owner_cash':
-      return { key: 'cashboxes.place.owner' };
+      // Ism faqat korxonada BIR NECHTA rahbar kassasi bo'lganda keladi
+      // (server `placeUserName` bilan hal qiladi) — bitta rahbarda ortiqcha.
+      return place.userName
+        ? { key: 'cashboxes.place.ownerOf', params: { name: place.userName } }
+        : { key: 'cashboxes.place.owner' };
     case 'bank':
       return { key: 'cashboxes.place.bank' };
     case 'click':
       return { key: 'cashboxes.place.click' };
     default:
+      // Qo'lda ochilgan qo'shimcha kassa — o'z nomi bilan.
+      if (place.name) return { key: 'cashboxes.place.named', params: { name: place.name } };
       return place.userName
         ? { key: 'cashboxes.place.drawerOf', params: { name: place.userName } }
         : { key: 'cashboxes.place.main' };
@@ -34,20 +40,15 @@ export function moneyPlaceLabel(place: {
 export function sortMoneyPlaces<
   T extends { kind: MoneyPlaceKind; userId: string | null; mine: boolean },
 >(places: T[]): T[] {
-  const rank = (p: T) =>
-    p.mine
-      ? 0
-      : p.kind === 'cash_drawer' && p.userId
-        ? 1
-        : p.kind === 'cash_drawer'
-          ? 2
-          : p.kind === 'owner_cash'
-            ? 3
-            : p.kind === 'card'
-              ? 4
-              : p.kind === 'click'
-                ? 5
-                : 6;
+  // Rahbarning o'z kassasi «o'zimniki» bo'lsa ham sexdagi kassadan oldinga
+  // chiqmaydi (pul oqimi tartibi saqlansin) — faqat boshqa rahbarnikidan oldin.
+  const rank = (p: T) => {
+    if (p.kind === 'owner_cash') return p.mine ? 3 : 3.5;
+    if (p.mine) return 0;
+    if (p.kind === 'cash_drawer') return p.userId ? 1 : 2;
+    if (p.kind === 'card') return 4;
+    return p.kind === 'click' ? 5 : 6;
+  };
   return [...places].sort((a, b) => rank(a) - rank(b));
 }
 
@@ -68,4 +69,29 @@ export function defaultMoneySource<
     sources[0] ??
     null
   );
+}
+
+/**
+ * Pul joyining VAZIFASI — bir-ikki jumlada, kartada va kassa sahifasida
+ * ko'rsatiladi. Ilgari kartada faqat «Naqd» / «Rahbarga topshirilgan naqd»
+ * turar va foydalanuvchi «nega ikkita kassa, ularning vazifasi nima?»
+ * degan savol bilan qolardi.
+ */
+export function moneyPlacePurposeKey(place: {
+  kind: MoneyPlaceKind;
+  userId: string | null;
+  name?: string | null;
+}): string {
+  switch (place.kind) {
+    case 'owner_cash':
+      return 'cashboxes.purpose.owner';
+    case 'bank':
+      return 'cashboxes.purpose.bank';
+    case 'card':
+      return 'cashboxes.purpose.card';
+    case 'click':
+      return 'cashboxes.purpose.click';
+    default:
+      return place.name || place.userId ? 'cashboxes.purpose.drawer' : 'cashboxes.purpose.main';
+  }
 }

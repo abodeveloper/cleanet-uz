@@ -5,14 +5,23 @@ import { MoneyPlace } from '../../entities/money-place.entity';
 import { User } from '../../entities/user.entity';
 
 /**
- * Naqd qaysi KASSAGA tushadi yoki qaysi kassadan chiqadi — bitta qoida:
+ * Naqd qaysi KASSAGA tushadi yoki qaysi kassadan chiqadi — bitta qoida.
  *
- * - rahbar → «Rahbar kassasi» (rahbar qabul qilgan naqd uning qo'lida);
- * - kassir → o'z kassasi (birinchi kerak bo'lganda ochiladi);
- * - boshqa har kim (operator kassada pul olsa) va aktyorsiz yozuv →
- *   umumiy «Asosiy kassa».
+ * Kassa — JISMONIY JOY, odam emas (Poster, iiko, 1C:УНФ da ham shunday):
+ * - rahbar → O'ZINING «Rahbar kassasi» (rahbar qabul qilgan naqd uning
+ *   qo'lida — sexdagi kassa bilan ham, boshqa rahbarning puli bilan ham
+ *   aralashmaydi). Kassirlar bitta jismoniy qutini ulashadi, rahbarlar esa
+ *   yo'q — shuning uchun rahbar kassasi ODAM bo'yicha;
+ * - mas'ul qilib biriktirilgan qo'shimcha kassasi bor xodim → o'sha kassa;
+ * - qolgan har kim (kassir, operator) va aktyorsiz yozuv → «Asosiy kassa»
+ *   (sexdagi bitta quti).
  *
- * Kassalar QO'LDA yaratilmaydi: korxona hech narsa sozlamasdan ishlaydi.
+ * Ilgari har kassirga AVTOMATIK alohida kassa ochilardi: sexdagi bitta
+ * qutida uchta virtual kassa paydo bo'lar («Sevara kassasi», «Asosiy
+ * kassa», «Rahbar kassasi») va «bu pul qaysi kassada?» degan savol
+ * chalkashib ketardi. Qo'shimcha kassa endi faqat rahbar QO'LDA ochadi
+ * (ikkinchi kassir stoli, filial).
+ *
  * Daftardan ATAYLAB ajratilgan — daftar shu qoidani ishlatadi, kassalar
  * servisi esa daftar balansini o'qiydi; bitta servisda ular aylanma
  * bog'lanish hosil qilardi.
@@ -31,37 +40,22 @@ export class MoneyPlaceResolver {
         select: { id: true, role: true },
       });
       if (user?.role === UserRole.COMPANY_ADMIN) {
-        return this.singleton(manager, companyId, MoneyPlaceKind.OWNER_CASH);
+        return this.ownerCashFor(manager, companyId, user.id);
       }
-      if (user?.role === UserRole.CASHIER) {
-        return this.drawerFor(manager, companyId, user.id);
+      if (user) {
+        const own = await manager.findOne(MoneyPlace, {
+          where: {
+            companyId,
+            userId: user.id,
+            kind: MoneyPlaceKind.CASH_DRAWER,
+            archivedAt: IsNull(),
+          },
+          select: { id: true },
+        });
+        if (own) return own.id;
       }
     }
     return this.singleton(manager, companyId, MoneyPlaceKind.CASH_DRAWER);
-  }
-
-  /** Kassirning o'z kassasi — bo'lmasa ochiladi. */
-  async drawerFor(
-    manager: EntityManager,
-    companyId: string,
-    userId: string,
-  ): Promise<string> {
-    await this.lock(manager, `${companyId}:drawer:${userId}`);
-    // Faqat KASSA turini — shu odamning kartasi ham bo'lishi mumkin.
-    const found = await manager.findOne(MoneyPlace, {
-      where: { companyId, userId, kind: MoneyPlaceKind.CASH_DRAWER },
-      select: { id: true },
-    });
-    if (found) return found.id;
-    const saved = await manager.save(
-      manager.create(MoneyPlace, {
-        companyId,
-        kind: MoneyPlaceKind.CASH_DRAWER,
-        userId,
-        archivedAt: null,
-      }),
-    );
-    return saved.id;
   }
 
   /**
@@ -89,6 +83,73 @@ export class MoneyPlaceResolver {
       }),
     );
     return saved.id;
+  }
+
+  /**
+   * Rahbarning O'Z kassasi. Yo'q bo'lsa ochiladi. Egasi yozilmagan eski
+   * «Rahbar kassasi» qolgan bo'lsa (migratsiyadan o'tmagan baza) — birinchi
+   * murojaat qilgan rahbar uni o'ziga oladi: pul egasiz qolmasin.
+   */
+  async ownerCashFor(
+    manager: EntityManager,
+    companyId: string,
+    userId: string,
+  ): Promise<string> {
+    await this.lock(manager, `${companyId}:${MoneyPlaceKind.OWNER_CASH}`);
+    const base = { companyId, kind: MoneyPlaceKind.OWNER_CASH, archivedAt: IsNull() };
+    const own = await manager.findOne(MoneyPlace, {
+      where: { ...base, userId },
+      select: { id: true },
+    });
+    if (own) return own.id;
+    const legacy = await manager.findOne(MoneyPlace, {
+      where: { ...base, userId: IsNull() },
+      select: { id: true },
+      order: { createdAt: 'ASC' },
+    });
+    if (legacy) {
+      await manager.update(MoneyPlace, { id: legacy.id }, { userId });
+      return legacy.id;
+    }
+    const saved = await manager.save(
+      manager.create(MoneyPlace, {
+        companyId,
+        kind: MoneyPlaceKind.OWNER_CASH,
+        userId,
+        archivedAt: null,
+      }),
+    );
+    return saved.id;
+  }
+
+  /**
+   * Aniq rahbar ko'rsatilmagan holat uchun (kun yopishda odatiy oluvchi,
+   * kassirga ko'rinadigan «Rahbar kassasi»): eng eski ochiq rahbar kassasi,
+   * yo'q bo'lsa — korxonaning eng eski faol rahbariniki.
+   */
+  async defaultOwnerCash(manager: EntityManager, companyId: string): Promise<string> {
+    const first = await manager.findOne(MoneyPlace, {
+      where: { companyId, kind: MoneyPlaceKind.OWNER_CASH, archivedAt: IsNull() },
+      select: { id: true },
+      order: { createdAt: 'ASC' },
+    });
+    if (first) return first.id;
+    const admin = await manager.findOne(User, {
+      where: { companyId, role: UserRole.COMPANY_ADMIN, isActive: true },
+      select: { id: true },
+      order: { createdAt: 'ASC' },
+    });
+    return admin
+      ? this.ownerCashFor(manager, companyId, admin.id)
+      : this.singleton(manager, companyId, MoneyPlaceKind.OWNER_CASH);
+  }
+
+  /** Korxonada bir nechta rahbar kassasi bormi (nomga ism qo'shish uchun). */
+  async sharedOwnerCash(manager: EntityManager, companyId: string): Promise<boolean> {
+    const n = await manager.count(MoneyPlace, {
+      where: { companyId, kind: MoneyPlaceKind.OWNER_CASH, archivedAt: IsNull() },
+    });
+    return n > 1;
   }
 
   /** Tranzaksiya oxirigacha ushlanadigan qulf (yaratish poygasiga qarshi). */

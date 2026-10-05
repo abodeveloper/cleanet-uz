@@ -134,6 +134,11 @@ export interface CompensationPlan {
   operatorPerOrder: string;
   operatorMinOrderAmount: string;
   resolved: CompensationPlanResolved;
+  /**
+   * Rahbar rejani saqlagan payt. Bo'sh — reja tizim yaratgan nol stavkali
+   * qator, xodim ishga qo'yilmaydi.
+   */
+  configuredAt?: string | null;
   /** Yuvuvchi/qadoqlovchi uchun xizmat bo'yicha tariflar. Boshqa rollarda bo'sh. */
   serviceRates?: CompensationServiceRate[];
 }

@@ -53,6 +53,103 @@ export interface MoneyTransfer {
   canCancel: boolean;
 }
 
+export type OwnerMovementKind = 'draw' | 'contribution';
+
+/** Rahbar korxonadan olgan yoki korxonaga kiritgan pul. */
+export interface OwnerMovement {
+  id: string;
+  kind: OwnerMovementKind;
+  amount: string;
+  note: string | null;
+  occurredAt: string;
+  place: MoneyPlaceRef;
+  createdByName: string | null;
+  cancelledAt: string | null;
+  cancelledByName: string | null;
+  cancelReason: string | null;
+}
+
+export interface CreateOwnerMovementInput {
+  kind: OwnerMovementKind;
+  placeId: string;
+  amount: number;
+  note?: string;
+}
+
+/**
+ * Rahbar ola oladigan BO'SH PUL — hozirgi holat, davr yo'q:
+ * qo'ldagi pul − xodimlarga to'lanadigan − tasdiqlanmagan chiqim − zaxira.
+ */
+export interface OwnerSummary {
+  money: string;
+  owedToStaff: string;
+  pendingExpenses: string;
+  reserve: string;
+  /** Kamida 0. */
+  available: string;
+  /** Majburiyat + zaxira qo'ldagi puldan oshgan qismi (0 — yo'q). */
+  shortfall: string;
+  /** Click hisobi — qo'ldagi pulga kirmaydi (avval bankka tushadi). */
+  click: string;
+}
+
+export type PlaceStatementPeriod = 'today' | 'last7' | 'thisMonth' | 'thisYear';
+
+export type PlaceMovementType =
+  | 'payment'
+  | 'refund'
+  | 'expense'
+  | 'salary'
+  | 'transfer_in'
+  | 'transfer_out'
+  | 'owner_draw'
+  | 'owner_contribution'
+  | 'opening'
+  | 'cash_difference'
+  | 'other';
+
+/** Kassa tarixidagi bitta harakat. `amount` ishorali: musbat — kirdi. */
+export interface PlaceMovement {
+  key: string;
+  at: string;
+  type: PlaceMovementType;
+  amount: string;
+  /** Shu harakatdan KEYIN kassada qolgan pul. */
+  balanceAfter: string;
+  actorName: string | null;
+  detail: {
+    orderId?: string | null;
+    orderNumber?: number | null;
+    customerName?: string | null;
+    paymentType?: string | null;
+    collectedByName?: string | null;
+    collectedByRole?: string | null;
+    /** Pulni boshqa xodim yig'ib, kassada boshqa odam tasdiqlagan. */
+    fromStaff?: boolean;
+    category?: string | null;
+    note?: string | null;
+    workerName?: string | null;
+    from?: MoneyPlaceRef | null;
+    to?: MoneyPlaceRef | null;
+    businessDate?: string | null;
+    encashment?: boolean;
+  };
+}
+
+/** Kassa tarixi: «bu pul bu yerga qanday kelib qoldi?». */
+export interface PlaceStatement {
+  place: MoneyPlaceRef & { userId: string | null; mine: boolean; canSend: boolean };
+  from: string;
+  to: string;
+  balance: string;
+  opening: string;
+  closing: string;
+  totalIn: string;
+  totalOut: string;
+  rows: PlaceMovement[];
+  truncated: boolean;
+}
+
 export interface CreateMoneyTransferInput {
   fromPlaceId: string;
   toPlaceId: string;

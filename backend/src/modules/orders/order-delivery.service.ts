@@ -41,6 +41,7 @@ import {
   ConfirmStorageDto,
   UpdateStorageDto,
 } from './dto/order.dto';
+import { PayReadinessService } from '../payroll/pay-readiness.service';
 
 /**
  * YETKAZISH va OMBOR: sexdan chiqqan buyurtmani mijozga topshirish,
@@ -65,6 +66,8 @@ export class OrderDeliveryService {
     private readonly payrollService: PayrollService,
     private readonly dataSource: DataSource,
     private readonly support: OrderSupportService,
+    // Ishga qo'yish/tayinlashda ish haqi tayyorligi (`company-readiness.ts`).
+    private readonly payReadiness: PayReadinessService,
   ) {}
 
   async assignDeliveryDriver(
@@ -118,6 +121,17 @@ export class OrderDeliveryService {
     ) {
       throw new BadRequestException(
         "Yetkazish boshlanganidan keyin ma'lumotlarni tahrirlab bo'lmaydi",
+      );
+    }
+
+    if (
+      dto.deliveryDriverId &&
+      dto.deliveryDriverId !== order.deliveryDriverId
+    ) {
+      await this.payReadiness.assertCanWork(
+        order.companyId,
+        [dto.deliveryDriverId],
+        user?.userId ?? null,
       );
     }
 

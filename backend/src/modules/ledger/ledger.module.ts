@@ -7,6 +7,7 @@ import { EmployeePayment } from '../../entities/employee-payment.entity';
 import { PayrollAdjustment } from '../../entities/payroll-adjustment.entity';
 import { MoneyPlace } from '../../entities/money-place.entity';
 import { MoneyTransfer } from '../../entities/money-transfer.entity';
+import { OwnerMovement } from '../../entities/owner-movement.entity';
 import { CashCloseRecord } from '../../entities/cash-close-record.entity';
 import { User } from '../../entities/user.entity';
 import { PeriodLockModule } from '../../common/services/period-lock.module';
@@ -16,6 +17,7 @@ import { LedgerService } from './ledger.service';
 import { MoneyController } from './money.controller';
 import { MoneyPlaceResolver } from './money-place-resolver.service';
 import { MoneyPlacesService } from './money-places.service';
+import { OwnerMoneyService } from './owner-money.service';
 
 @Module({
   imports: [
@@ -27,6 +29,7 @@ import { MoneyPlacesService } from './money-places.service';
       PayrollAdjustment,
       MoneyPlace,
       MoneyTransfer,
+      OwnerMovement,
       CashCloseRecord,
       User,
     ]),
@@ -34,7 +37,7 @@ import { MoneyPlacesService } from './money-places.service';
     NotificationsModule,
   ],
   controllers: [LedgerController, MoneyController],
-  providers: [LedgerService, MoneyPlaceResolver, MoneyPlacesService],
-  exports: [LedgerService, MoneyPlaceResolver],
+  providers: [LedgerService, MoneyPlaceResolver, MoneyPlacesService, OwnerMoneyService],
+  exports: [LedgerService, MoneyPlaceResolver, MoneyPlacesService],
 })
 export class LedgerModule {}

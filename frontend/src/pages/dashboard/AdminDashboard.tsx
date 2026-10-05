@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { IncentiveDashboardSummary } from '@/components/incentives/IncentiveDashboardSummary';
+import { ReadinessCard } from '@/components/readiness/ReadinessCard';
 import {
   Plus,
   Wallet,
@@ -52,6 +53,9 @@ export function AdminDashboard() {
         cta={{ to: '/orders/new', label: t('dashboard.actions.newOrder'), icon: Plus }}
         secondaryCta={{ to: '/finance/income', label: t('nav.finance'), icon: Wallet }}
       />
+
+      {/* Ishga tayyorlik — hammasi sozlangach o'zi yo'qoladi. */}
+      <ReadinessCard />
 
       {/* Moliya */}
       <div className="space-y-3">

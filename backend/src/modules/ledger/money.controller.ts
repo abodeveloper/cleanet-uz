@@ -3,7 +3,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
-import { UserRole } from '../../common/enums';
+import { MoneyPlaceKind, UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import {
   CreateMoneyTransferDto,
@@ -12,8 +12,11 @@ import {
   SaveCardDto,
   ClickSettlementDto,
   SetOpeningDto,
+  CreateOwnerMovementDto,
+  CancelOwnerMovementDto,
 } from './dto/money-transfer.dto';
 import { MoneyPlacesService } from './money-places.service';
+import { OwnerMoneyService } from './owner-money.service';
 
 /**
  * Kassalar (pul joylari) va o'tkazmalar. Kim qaysi kassani boshqarishi
@@ -25,7 +28,10 @@ import { MoneyPlacesService } from './money-places.service';
 @UseGuards(RolesGuard)
 @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
 export class MoneyController {
-  constructor(private readonly money: MoneyPlacesService) {}
+  constructor(
+    private readonly money: MoneyPlacesService,
+    private readonly owner: OwnerMoneyService,
+  ) {}
 
   @Get('places')
   @ApiOperation({ summary: 'Kassalar va ulardagi naqd' })
@@ -79,6 +85,70 @@ export class MoneyController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.money.setOpening(id, dto.amount, user);
+  }
+
+  @Get('owner')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Rahbar olgan va kiritgan pul' })
+  ownerMovements(@CurrentUser() user: AuthUser) {
+    return this.owner.list(user);
+  }
+
+  @Get('owner/summary')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Rahbar ola oladigan bo‘sh pul (qo‘ldagi pul − majburiyatlar − zaxira)' })
+  ownerSummary(@CurrentUser() user: AuthUser) {
+    return this.owner.summary(user);
+  }
+
+  @Put('owner/reserve')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Rahbar hisobidagi zaxirani o‘zgartirish' })
+  setOwnerReserve(@Body() dto: SetOpeningDto, @CurrentUser() user: AuthUser) {
+    return this.owner.setReserve(dto.amount, user);
+  }
+
+  @Post('bank')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Bank hisobini qo‘shish (rahbar)' })
+  addBank(@CurrentUser() user: AuthUser) {
+    return this.money.addBank(user);
+  }
+
+  @Post('drawers')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Qo‘shimcha naqd kassa ochish (rahbar)' })
+  createDrawer(@Body() dto: SaveCardDto, @CurrentUser() user: AuthUser) {
+    return this.money.saveCard(dto, user, MoneyPlaceKind.CASH_DRAWER);
+  }
+
+  @Patch('drawers/:id')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Qo‘shimcha kassani tahrirlash yoki yopish (rahbar)' })
+  updateDrawer(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SaveCardDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.money.saveCard({ ...dto, id }, user, MoneyPlaceKind.CASH_DRAWER);
+  }
+
+  @Post('owner')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Rahbar pul oldi / kiritdi (foyda-zararga ta’sir qilmaydi)' })
+  createOwnerMovement(@Body() dto: CreateOwnerMovementDto, @CurrentUser() user: AuthUser) {
+    return this.owner.create(dto, user);
+  }
+
+  @Post('owner/:id/cancel')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Rahbar yozuvini bekor qilish' })
+  cancelOwnerMovement(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CancelOwnerMovementDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.owner.cancel(id, dto.reason, user);
   }
 
   @Post('click-settlement')

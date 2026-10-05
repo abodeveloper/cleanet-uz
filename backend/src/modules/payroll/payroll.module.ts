@@ -18,6 +18,7 @@ import { Service } from '../../entities/service.entity';
 import { Company } from '../../entities/company.entity';
 import { NotificationReminder } from '../../entities/notification-reminder.entity';
 import { PayrollService } from './payroll.service';
+import { PayReadinessService } from './pay-readiness.service';
 import { PayrollCloseScheduler } from './payroll-close.scheduler';
 import { PayRateChange } from '../../entities/pay-rate-change.entity';
 import { PayRateChangeService } from './rate-change/pay-rate-change.service';
@@ -78,11 +79,18 @@ import { OrderActivityLogService } from '../../common/services/order-activity-lo
     PayRateChangeService,
     PayRateChangeScheduler,
     RewashOverviewService,
+    PayReadinessService,
   ],
   // Buyurtma sohalari qaytarish paytida jarima yozadi — shuning uchun
   // servis shu yerdan ham chiqariladi (OrdersModule PayrollModule ni
   // allaqachon import qiladi).
   // Xizmat tahriri ham ish tarifini o'zgartiradi — o'sha eshikdan o'tsin.
-  exports: [PayrollService, PayRateChangeService, RewashPenaltyModule],
+  // Ishni boshlash/tayinlashda ish haqi tayyorligi tekshiriladi.
+  exports: [
+    PayrollService,
+    PayRateChangeService,
+    PayReadinessService,
+    RewashPenaltyModule,
+  ],
 })
 export class PayrollModule {}

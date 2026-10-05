@@ -54,6 +54,7 @@ import {
   UpdateIntakeLocationDto,
   ReceiveCustomerIntakeDto,
 } from './dto/order.dto';
+import { PayReadinessService } from '../payroll/pay-readiness.service';
 
 /**
  * QABUL: buyumni mijozdan olib kelish (haydovchi) yoki mijoz o'zi keltirishi,
@@ -78,6 +79,8 @@ export class OrderIntakeService {
     private readonly dataSource: DataSource,
     private readonly support: OrderSupportService,
     private readonly lossCases: LossCaseService,
+    // Ishga qo'yish/tayinlashda ish haqi tayyorligi (`company-readiness.ts`).
+    private readonly payReadiness: PayReadinessService,
   ) {}
 
   async assignDriver(id: string, dto: AssignDriverDto, user?: AuthUser) {
@@ -95,6 +98,14 @@ export class OrderIntakeService {
     if (!canReassignPickup) {
       throw new BadRequestException(
         "Olib kelish haydovchini faqat buyumlar qabul qilinishidan oldin o'zgartirish mumkin",
+      );
+    }
+
+    if (dto.driverId && dto.driverId !== order.driverId) {
+      await this.payReadiness.assertCanWork(
+        order.companyId,
+        [dto.driverId],
+        user?.userId ?? null,
       );
     }
 
@@ -796,6 +807,11 @@ export class OrderIntakeService {
         'Bu buyurtmada olib kelishni mijozning o‘zi qiladi',
       );
     }
+    await this.payReadiness.assertCanWork(
+      companyId,
+      [user.userId],
+      user.userId,
+    );
     if (order.status !== OrderLifecycleStatus.PENDING) {
       throw new BadRequestException(
         'Faqat kutilayotgan buyurtmani olish mumkin',

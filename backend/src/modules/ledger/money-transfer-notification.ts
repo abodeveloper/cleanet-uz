@@ -26,7 +26,9 @@ export const MONEY_TRANSFER_MESSAGE_KEYS: Record<MoneyTransferNotifyKind, Notifi
  */
 export function placeLabelUz(kind: MoneyPlaceKind, userName: string | null): string {
   if (kind === MoneyPlaceKind.CARD) return `Karta ${userName ?? ''}`.trim();
-  if (kind === MoneyPlaceKind.OWNER_CASH) return 'Rahbar kassasi';
+  if (kind === MoneyPlaceKind.OWNER_CASH) {
+    return userName ? `Rahbar kassasi (${userName})` : 'Rahbar kassasi';
+  }
   if (kind === MoneyPlaceKind.BANK) return 'Bank';
   if (kind === MoneyPlaceKind.CLICK) return 'Click';
   return userName ? `${userName} kassasi` : 'Asosiy kassa';
@@ -47,7 +49,7 @@ export interface TransferAudienceInput {
  * - `pending` — pulni QABUL QILA oladiganlarga (oluvchi kassani
  *   boshqaradiganlar, `money-place-rules` bilan bir xil): kassirning
  *   kassasi — o'sha kassir; «Asosiy kassa» — rahbar va kassirlar; rahbar
- *   kassasi va bank — rahbar. Ish aynan ularning oldida turibdi.
+ *   kassasi — O'SHA rahbar; bank — rahbarlar. Ish aynan ularning oldida turibdi.
  * - `confirmed` / `rejected` — TOPSHIRGAN odamga: «pulim yetib bordimi?»
  *   degan savol uniki.
  *
@@ -60,7 +62,11 @@ export function moneyTransferRecipients(
   let ids: (string | null)[];
   if (kind !== 'pending') {
     ids = [a.createdById];
-  } else if (a.toKind === MoneyPlaceKind.CASH_DRAWER && a.toUserId) {
+  } else if (
+    (a.toKind === MoneyPlaceKind.CASH_DRAWER || a.toKind === MoneyPlaceKind.OWNER_CASH) &&
+    a.toUserId
+  ) {
+    // Egali kassa (qo'shimcha kassa yoki rahbarning o'z kassasi) — faqat egasi.
     ids = [a.toUserId];
   } else if (a.toKind === MoneyPlaceKind.CASH_DRAWER) {
     ids = a.staff

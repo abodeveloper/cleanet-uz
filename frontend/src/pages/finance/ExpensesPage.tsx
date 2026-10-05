@@ -1,6 +1,8 @@
+import { MoneyGuideButton } from '@/components/finance/MoneyGuideButton';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
+  Calculator,
   TrendingDown,
   Clock,
   Plus,
@@ -260,6 +262,22 @@ export function ExpensesPage() {
                   {/* Kim to'ladi — belgi bilan (kassa / xodim), qatorlar
                       orasi ochiq. Ilgari to'rt qator bir-biriga yopishib turardi. */}
                   <TableCell className="whitespace-nowrap">
+                    {/* Ish haqi chiqimi — HISOBLASH (xodimga qarz), kassadan
+                        pul chiqmaydi: pul xodimga berilganda «Xodimlarga
+                        berilgan» bo'lib chiqadi. Ilgari bu qatorlarda
+                        «Kassadan» yozilar va rahbar pul ikki marta chiqdi
+                        deb o'ylardi. */}
+                    {e.category === 'salary' ? (
+                      <div className="flex flex-col items-start gap-1">
+                        <span className="inline-flex items-center gap-1.5 text-sm">
+                          <Calculator className="size-4 shrink-0 text-muted-foreground" />
+                          {t('expenses.paidBy.accrual')}
+                        </span>
+                        <span className="max-w-[12rem] whitespace-normal text-xs text-muted-foreground">
+                          {t('expenses.paidBy.accrualHint')}
+                        </span>
+                      </div>
+                    ) : (
                     <div className="flex flex-col items-start gap-1.5">
                       <span className="inline-flex items-center gap-1.5 text-sm">
                         {e.paidBy === 'employee' ? (
@@ -305,6 +323,7 @@ export function ExpensesPage() {
                         </div>
                       ) : null}
                     </div>
+                    )}
                   </TableCell>
                   {/* Izoh — TO'LIQ, qisqartirilmaydi (foydalanuvchi: «… qilib
                       qo'yma»). Ustun qolgan joyni egallaydi, matn o'raladi. */}
@@ -403,8 +422,10 @@ export function ExpensesPage() {
         title={t('finance.expenses.title')}
         description={t('finance.expenses.description')}
         icon={TrendingDown}
+        showHelp={false}
         action={
           <div className="flex flex-wrap gap-2">
+            <MoneyGuideButton />
             <StatusGlossaryDialog variant="expense" />
             <Button onClick={() => setAddOpen(true)}>
               <Plus className="size-4" />

@@ -1,3 +1,4 @@
+import { MoneyGuideButton } from '@/components/finance/MoneyGuideButton';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -262,6 +263,8 @@ export function DriverMyCashPage() {
         title={t('driverCash.title')}
         description={t('driverCash.pageDescription')}
         icon={Banknote}
+        showHelp={false}
+        action={<MoneyGuideButton />}
       />
 
       <Tabs

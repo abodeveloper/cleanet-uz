@@ -79,7 +79,12 @@ export type NavBadgeKey =
   /** Yopilmagan yo'qotish ishlari — «Yo'qotishlar» bandida. */
   | 'losses'
   | 'callsScheduled'
-  | 'callsQuality';
+  | 'callsQuality'
+  /**
+   * Ishga tayyorlik — sozlanmaguncha ishni to'xtatadigan bandlar soni
+   * («Sozlamalar» bandida, faqat rahbarga).
+   */
+  | 'setup';
 
 export type NavItem = {
   to: string;
@@ -363,49 +368,62 @@ export function canAccessExpenses(role: UserRole | undefined): boolean {
   );
 }
 
-/** "Moliya" ochiladigan guruhi: To'lov qabul qilish, Kechishlar, Kirim, Chiqim, Qarzdorliklar. */
-function financeNavGroup(): NavGroup {
+/**
+ * «Moliya» — faqat PUL ishi, kundalik tartibda: pulni qabul qilish → kunni
+ * yopish → pul qayerda → chiqim → kechish → hisoblar → rahbar.
+ *
+ * Ilgari bu guruhda 13 band bor edi: kassa ishi, ish haqi va hisobotlar
+ * bitta ro'yxatda aralashgan, qaysi ekran nima uchun ekani bilinmasdi.
+ * Ish haqi endi alohida guruh (`payrollNavGroup`).
+ */
+function financeNavGroup(role?: UserRole): NavGroup {
   const children: NavItem[] = [
     { to: '/cash-handover', labelKey: 'nav.cashHandover', icon: Banknote, badgeKey: 'cashHandover' },
-    {
-      to: '/finance/waivers',
-      labelKey: 'nav.waivers',
-      icon: HandCoins,
-      badgeKey: 'waiverRequests',
-    },
     { to: '/finance/cash-close', labelKey: 'nav.cashClose', icon: CalendarCheck },
-    // Kassalar — pul JISMONAN kimda (kassir, rahbar, bank) va ular orasidagi
-    // topshirish. Kun yopish yonida: kun oxirida pul shu yerda topshiriladi.
+    // Kassalar — pul JISMONAN qayerda va kassalar orasidagi topshirish.
     { to: '/finance/cashboxes', labelKey: 'nav.cashboxes', icon: ArrowLeftRight, badgeKey: 'moneyIncoming' },
-    { to: '/finance/income', labelKey: 'nav.income', icon: TrendingUp },
     {
       to: '/finance/expenses',
       labelKey: 'nav.expenses',
       icon: TrendingDown,
       badgeKey: 'expenseApprove',
     },
-    { to: '/debtors', labelKey: 'nav.debtors', icon: Coins },
-    // «Maosh berish» — kassirning kundalik ishi, shuning uchun
-    // yopish ekranidan YUQORIDA turadi.
-    { to: '/payroll/payday', labelKey: 'nav.payday', icon: CalendarClock },
     {
-      to: '/payroll',
-      labelKey: 'nav.payroll',
-      icon: Wallet,
-      excludeActivePaths: ['/payroll/accounts', '/payroll/payday'],
+      to: '/finance/waivers',
+      labelKey: 'nav.waivers',
+      icon: HandCoins,
+      badgeKey: 'waiverRequests',
     },
-    { to: '/payroll/accounts', labelKey: 'nav.employeeAccounts', icon: HandCoins },
-    // Rag'bat — SOZLAMA emas, boshqaruv ishi (jonli holat, natijalar, pul
-    // amali), shuning uchun ish haqi ekranlari yonida.
-    { to: '/incentives', labelKey: 'nav.incentives', icon: Trophy },
-    // Qayta yuvish — rag'batning teskari tomoni (xato uchun ushlanma), shu
-    // sababli yonma-yon: qoida va oy natijasi bitta sahifada.
-    { to: '/rewash', labelKey: 'nav.rewash', icon: RefreshCw },
+    { to: '/finance/income', labelKey: 'nav.income', icon: TrendingUp },
+    { to: '/debtors', labelKey: 'nav.debtors', icon: Coins },
   ];
-  // «Pul qoldiqlari» alohida band EMAS: u «Kassalar»dagi jami pulni kamroq
-  // tafsilot bilan takrorlardi — qarzlar va daftar tekshiruvi o'sha yerga
-  // ko'chdi. Ikki band bitta savolga («qancha pulim bor?») javob bermasin.
+  // «Rahbar hisobi» — rahbarning O'Z savoli: qancha pul olsam bo'ladi.
+  if (role === 'company_admin') {
+    children.push({ to: '/finance/owner', labelKey: 'nav.ownerAccount', icon: UserRound });
+  }
   return { labelKey: 'nav.finance', icon: Wallet, children };
+}
+
+/** «Ish haqi» — xodimlarga pul hisoblash va berish (kassa ishidan alohida). */
+function payrollNavGroup(): NavGroup {
+  return {
+    labelKey: 'nav.payrollGroup',
+    icon: CalendarClock,
+    children: [
+      // «Maosh berish» — kassirning kundalik ishi, guruhda birinchi.
+      { to: '/payroll/payday', labelKey: 'nav.payday', icon: CalendarClock },
+      {
+        to: '/payroll',
+        labelKey: 'nav.payroll',
+        icon: Wallet,
+        excludeActivePaths: ['/payroll/accounts', '/payroll/payday'],
+      },
+      { to: '/payroll/accounts', labelKey: 'nav.employeeAccounts', icon: HandCoins },
+      // Rag'bat va qayta yuvish — ish haqiga qo'shiladigan / ushlanadigan.
+      { to: '/incentives', labelKey: 'nav.incentives', icon: Trophy },
+      { to: '/rewash', labelKey: 'nav.rewash', icon: RefreshCw },
+    ],
+  };
 }
 
 /** Qo'ng'iroqlar: jurnal, reja, sifat bahosi, telefoniya. */
@@ -571,6 +589,8 @@ function reportsNavGroup(includeFinance: boolean): NavGroup {
       labelKey: 'nav.reportsFinance',
       icon: PieChart,
     });
+    // Pul harakati — «pul qayerga ketdi?», foydadan ALOHIDA savol.
+    children.push({ to: '/reports/cash-flow', labelKey: 'nav.reportsCashFlow', icon: ArrowLeftRight });
   }
   return {
     labelKey: 'nav.reports',
@@ -840,6 +860,7 @@ export function getNavItems(
       { to: '/my-work', labelKey: 'nav.myWork', icon: Activity },
       { to: '/orders', labelKey: 'nav.orders', icon: ShoppingBag, badgeKey: 'urgent' },
       financeNavGroup(),
+      payrollNavGroup(),
       // Kimga qancha to'lashni shu yerdan tekshiradi — to'liq hisobot
       // guruhi emas, faqat xodimlar statistikasi.
       { to: '/reports/workforce', labelKey: 'nav.workforceStats', icon: ChartColumn },
@@ -866,7 +887,7 @@ export function getNavItems(
   ];
 
   if (canAccessFinance(role)) {
-    items.push(financeNavGroup());
+    items.push(financeNavGroup(role), payrollNavGroup());
   }
 
   if (role === 'company_admin') {
@@ -886,7 +907,12 @@ export function getNavItems(
 
   items.push(...withLosses(role, perms, allowedActions));
   items.push(...withRules(flags));
-  items.push({ to: '/settings', labelKey: 'nav.settings', icon: Settings });
+  items.push({
+    to: '/settings',
+    labelKey: 'nav.settings',
+    icon: Settings,
+    badgeKey: 'setup',
+  });
 
   return items;
 }
@@ -990,6 +1016,7 @@ export function canAccessRoute(
   if (pathname.startsWith('/finance/audit')) return role === 'company_admin';
   if (pathname.startsWith('/security/audit')) return role === 'company_admin';
   if (pathname.startsWith('/finance/expenses')) return canAccessExpenses(role);
+  if (pathname.startsWith('/finance/owner')) return role === 'company_admin';
   if (pathname.startsWith('/finance')) return canAccessFinance(role);
   if (pathname.startsWith('/payroll')) return canAccessFinance(role);
   if (pathname.startsWith('/incentives')) return canAccessFinance(role);
@@ -997,6 +1024,7 @@ export function canAccessRoute(
   if (pathname.startsWith('/reports/finance')) {
     return role === 'company_admin';
   }
+  if (pathname.startsWith('/reports/cash-flow')) return role === 'company_admin';
   if (pathname.startsWith('/reports/workforce')) {
     return canAccessWorkforceReports(role);
   }

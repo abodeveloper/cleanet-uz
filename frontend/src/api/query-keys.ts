@@ -41,6 +41,8 @@ export const queryKeys = {
       ['users', 'list', page, params] as const,
     drivers: ['users', 'drivers'] as const,
   },
+  /** Korxonaning ishga tayyorlik ro'yxati (faqat rahbar). */
+  readiness: ['readiness'] as const,
   rules: {
     /** Xodim ko'radigan ro'yxat. */
     all: ['rules'] as const,

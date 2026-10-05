@@ -452,11 +452,23 @@ export class SeedService implements OnModuleInit {
       const exists = await this.compensationPlanRepo.findOne({
         where: { companyId, workerId: worker.id },
       });
-      if (exists) continue;
+      // Demo rejalar ataylab to'ldirilgan — «sozlangan» bo'lmasa demo
+      // xodimlar ishga qo'yilmasdi (`company-readiness.ts`). Xodim
+      // yaratilganda yozilgan belgisiz qator ham shunday belgilanadi.
+      if (exists) {
+        if (!exists.configuredAt) {
+          exists.configuredAt = new Date();
+          await this.compensationPlanRepo.save(exists);
+        }
+        continue;
+      }
 
       const draft = this.demoCompensationDraft(companyId, worker);
       await this.compensationPlanRepo.save(
-        this.compensationPlanRepo.create(draft),
+        this.compensationPlanRepo.create({
+          ...draft,
+          configuredAt: new Date(),
+        }),
       );
     }
   }

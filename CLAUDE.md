@@ -684,6 +684,67 @@ oynasi chegaralari (`MAX_REMINDER_LEAD_MINUTES` va h.k.), bruteforce
 oynasi/chegarasi (xavfsizlik), obuna ogohlantirish kunlari (platforma
 qoidasi), push token eskirishi, biznes vaqt mintaqasi.
 
+## Ishga tayyorlik — sozlanmagan korxona XATO HISOBLAMASIN
+
+Ilgari korxona hech narsa sozlamasdan buyurtma olib ishlay boshlardi:
+ish haqi rejasi yo'q xodimga tizim indamay NOL stavka qo'yardi, xizmatda
+ish tarifi 0 bo'lsa yuvuvchi haqi 0 yozilardi — va tarif ish TUGAGANDA
+`work_log` ga muzlagani uchun keyin tuzatib bo'lmasdi.
+
+**Yagona manba:** `backend/src/common/settings/company-readiness.ts`
+(qoidalar + xato matnlari + rahbar ro'yxati `buildReadiness`).
+
+**To'siq ZARAR nuqtasida, butun korxonaga emas** — bitta yangi xodim
+sexni to'xtatmasin:
+- rejasi tasdiqlanmagan xodim ishni boshlay olmaydi va unga ish
+  tayinlanmaydi (`PayReadinessService.assertCanWork` — yuvish, qadoqlash,
+  joyida yuvish, haydovchini tayinlash/olish);
+- xodim ish tarifi bilan ishlasa, xizmatda unga tarif bo'lishi shart
+  (tekshiruv `snapshotWorkCompletionRates` dan — muzlatiladigan tarif
+  bilan AYNAN bir manba, shaxsiy tarif ham hisobga olinadi);
+- narxli faol xizmatsiz va bajaradigan xodimsiz (haydovchi / joyida
+  yuvuvchi) o'sha turdagi buyurtma OCHILMAYDI (`assertCanOpenOrder`).
+Rahbar (va platforma) tekshirilmaydi. Tekshiruv ish BOSHLANGANDA, tugashda
+emas: gilam yuvib bo'lingach to'siq buyumni oqimda qotirardi. Jamoaga
+faqat YANGI qo'shilayotganlar tekshiriladi.
+
+**«Sozlangan» = `compensation_plans.configured_at`**, qator borligi EMAS:
+xodim yaratilganda `syncPlanBase` nol stavkali qatorni o'zi yozadi.
+Belgini faqat `updateCompensationPlan` (rahbar saqlashi) qo'yadi — «0 so'm»
+ham ongli qaror. Migratsiya `1792460000000-CompanyReadiness` mavjud
+rejalarni «sozlangan» deb belgilaydi (ishlayotgan korxona to'xtamasin).
+
+**Yangi ishga qo'yish/tayinlash yo'li yozsang `assertCanWork` ni chaqir.**
+Guard: `modules/payroll/pay-readiness.spec.ts` (har kirish nuqtasini
+manba matnidan tekshiradi).
+
+**Rahbar ro'yxati** (`GET /readiness`, `POST /readiness/review`, faqat
+rahbar; web dashboard'da `ReadinessCard`, hammasi tayyor bo'lsa
+yo'qoladi). Uch daraja: `blocker` (yuqoridagi to'siqlar — «ko'rib
+chiqdim» bilan YOPILMAYDI), `review` (defaulti ishlaydi, bir marta ko'rib
+chiqiladi — `companies.setup_reviewed`), `optional` (progressga
+kirmaydi). Defaulti allaqachon to'g'ri ishlaydigan sozlama (joy
+maydonlari, muddatlar, javon sxemasi) hech qachon TO'SIQ bo'lmaydi.
+
+Karta «Sozlamalar» sahifasi tepasida ham turadi: sidebar «Sozlamalar»
+bandidagi qizil son (`NavBadgeKey: 'setup'` = qolgan to'siqlar) shu yerga
+olib keladi. Mobilda (`features/dashboard/ReadinessCard.tsx`) faqat
+KO'RSATADI va ekranga olib boradi — «ko'rib chiqdim» web'da. Mobil
+sozlamalar alohida ekranlarda, shuning uchun u o'z yo'l xaritasini
+ishlatadi (`MOBILE_HREF`), web'niki `READINESS_HREF` (`?tab=` bilan).
+«Nima yetishmayapti» matni bitta sof funksiyada —
+`modules/readiness/readiness-text.ts`.
+
+**Xodimlar ro'yxatida ham ko'rinadi.** `GET /users` har xodimga
+`payPlanMissing` qaytaradi va `payStructure` endi `configured_at` ga
+qaraydi (ilgari avtomatik qator tufayli «Belgilanmagan» filtri hech kimni
+topmasdi). `PayStructureBadge` `missing` bilan qizil «Sozlanmagan» chizadi.
+
+Yangi band qo'shsang: `READINESS_KEYS` (+ kerak bo'lsa
+`READINESS_REVIEWABLE`), `READINESS_HREF`, to'rtala tilda
+`readiness.items.<key>`. Guard: `modules/readiness/readiness.spec.ts`
+(frontend — backend ro'yxati bilan solishtiradi).
+
 ## Ish haqi (payroll)
 
 Batafsil qoidalar: `docs/agents/payroll.md` — ish haqi, xodim hisobi, rag'bat,
@@ -705,11 +766,87 @@ ekani bilan yoziladi (`ledger_entries.place_id`). Ilgari naqd korxona
 bo'yicha bitta edi: kassirdan rahbarga topshirish «Inkassatsiya» bo'lib
 BANKka yozilardi va «qaysi pul kimda?» degan savolga javob yo'q edi.
 
-**Kassalar qo'lda yaratilmaydi** (`MoneyPlaceResolver`): rahbar qabul
-qilgan naqd → «Rahbar kassasi», kassir → o'z kassasi, boshqa har kim
-(operator) va aktyorsiz yozuv → umumiy «Asosiy kassa», bank → «Bank».
-Eski joysiz qatorlar «Asosiy kassa» hisoblanadi; daftarni qayta qurish
-ularni bajargan odamga taqsimlaydi.
+**Kassa — JOY, odam emas** (`MoneyPlaceResolver`; Poster, iiko, 1C:УНФ da
+ham shunday). Rahbar qabul qilgan naqd → «Rahbar kassasi» (uning qo'lida,
+sexdagi kassa bilan aralashmaydi); qo'shimcha kassaga MAS'UL qilib
+biriktirilgan xodim → o'sha kassa; qolgan har kim (kassir, operator) va
+aktyorsiz yozuv → «Asosiy kassa». Ilgari har kassirga AVTOMATIK alohida
+kassa ochilardi va sexdagi bitta qutida bir nechta virtual kassa paydo
+bo'lardi — foydalanuvchi «bu pul qaysi kassada?» deb chalkashgan edi.
+Qo'shimcha kassa (ikkinchi kassir stoli, filial) faqat rahbar QO'LDA ochadi
+(`POST /money/drawers`, nomi + ixtiyoriy mas'ul); bir xodim — bitta ochiq
+kassa, puli bor kassa yopilmaydi. Migratsiya `1792420000000-MergeCashierDrawers`
+eski avtomatik kassalarni «Asosiy kassa»ga tasdiqlangan o'tkazma bilan
+qo'shib ARXIVLAYDI (tarix va eski yopishlar saqlanadi).
+
+**Rahbar kassasi — ODAM bo'yicha (kassirnikidan FARQI shu).** Kassirlar
+bitta jismoniy qutini ulashadi, shuning uchun «Asosiy kassa» bitta;
+rahbarlar esa umumiy qutini ulashmaydi — har birining puli o'z cho'ntagida.
+Ilgari korxonada bitta umumiy «Rahbar kassasi» edi va ikki rahbarli
+korxonada «qaysi pul kimda?» degan savolga javob bo'lmasdi. Endi har
+rahbarda o'z kassasi (`money_places.user_id`, `MoneyPlaceResolver.ownerCashFor`,
+indeks `UQ_money_places_owner`); u birinchi murojaatda o'zi ochiladi.
+- **Faqat egasi boshqaradi** (`canManagePlace`): boshqa rahbar balansni
+  ko'radi, lekin undan ola olmaydi — rahbarlar o'rtasida ham topshirish
+  ikki tomonlama. Xabar ham faqat O'SHA rahbarga boradi.
+- **Bitta rahbarli korxonada hech narsa o'zgarmaydi:** nom «Rahbar kassasi»,
+  «Meniki» belgisi yo'q. Ism («Rahbar kassasi — Abbos») faqat BIR NECHTA
+  rahbar kassasi bo'lganda qo'shiladi — qaror serverda, BITTA joyda:
+  `placeUserName(p, sharedOwnerCash)`. Yangi joyda kassa nomini qaytarsang
+  shuni chaqir, `p.user?.fullName` ni to'g'ridan-to'g'ri yozma.
+- **Kun yopishda** bir nechta rahbar bo'lsa «Qaysi rahbarga» tanlanadi
+  (`handoverToPlaceId`); tanlanmasa — yopayotgan rahbarning o'zi, aks holda
+  eng eski rahbar kassasi (`defaultOwnerCash`).
+- **Sobiq rahbarning kassasi egasiz qilinadi** (`ensurePlaces`): ishdan
+  ketgan yoki roli o'zgargan odamning puli qulflanib qolmasin — egasiz
+  rahbar kassasini har qanday rahbar boshqaradi; bo'sh bo'lsa yashiriladi.
+- Migratsiya `1792470000000-OwnerCashPerAdmin`: eski umumiy kassa korxonaning
+  ENG ESKI faol rahbariga yoziladi (pulni bo'lish taxmin bo'lardi).
+
+**Bank va Click — KERAK BO'LGANDA** (`ensurePlaces`, `activatePlace`,
+`POST /money/bank`). Doim faqat «Asosiy kassa» va «Rahbar kassasi» bor.
+Click hisobiga birinchi onlayn to'lov tushishi bilan Click ham, Bank ham
+o'zi ochiladi (Click pulni bankka o'tkazadi); hisob raqami bor korxonada
+rahbar «Bank qo'shish» bilan ochadi. Ilgari ular har korxonada avtomatik
+turardi: hisob raqamsiz sexda bo'sh «Bank — 0 so'm» chalkashtirar, bankdan
+to'langan xarajat yozilmasa esa bank qoldig'i yolg'on bo'lib, «jami pul» va
+«bo'sh pul»ni ham buzardi. Migratsiya `1792440000000-HideUnusedBankClick`
+hech ishlatilmagan Bank/Click'ni arxivlaydi.
+
+**Kunni yopish va topshirish — BITTA amal** (`SaveCashCloseDto.handoverAmount`,
+`cash_close_records.handover_transfer_id`). Yopishda «Rahbarga
+topshiriladi» summasi (odatiy — hammasi) beriladi, qolgani ertangi razmen
+bo'lib kassada qoladi; topshirish `MoneyPlacesService.create` orqali
+yaratiladi, ya'ni ikki tomonlama qoida o'zgarmaydi. Kun qayta ochilsa,
+qabul qilinmagan topshirish bekor qilinadi. Yopish sahifasining pastidagi
+beshta tab o'rniga — kassa tarixi bilan bir xil «Kun harakatlari»
+(`PlaceMovementsList`).
+
+**Xodimdan (haydovchidan) qabul qilingan pul ALOHIDA ko'rinadi.** To'lov
+kassaga TASDIQLANGANDA tushadi (`confirmedAt`, tasdiqlagan odamning
+kassasiga) — haydovchi yig'ib yurgan pul hali hech qaysi kassada emas.
+Ilgari u kun hisobida oddiy «Naqd kirim» ichida yo'qolardi va kassir
+«haydovchidan olgan pulim qayerda?» deb so'rardi. Endi qoida BITTA
+(`modules/reports/payment-source.ts` → `isCollectedByStaff`: yig'uvchi ≠
+tasdiqlovchi): kunlik yopishda «Haydovchi va xodimlardan qabul qilingan»
+qatori (`staffCashIn`), kassa tarixida «Xodimdan qabul qilindi» sarlavhasi
+va «Topshirdi: Haydovchi …» qatori. Hali QABUL QILINMAGAN pul esa «Kassalar»da
+alohida qator (`StaffCashStrip`, mobilda karta): «Xodimlar qo'lida — N
+kishi», summa va «Qabul qilish» havolasi. U hech qaysi kassada emas va
+«Korxonadagi jami pul»ga kirmaydi — qator bo'lmasa rahbar «pul qayerda?»
+degan savolga «Kassalar»dan to'liq javob olmasdi.
+
+**«Oylik / ish haqi» chiqimi — HISOBLASH, kassadan to'lov EMAS.** Daftarda
+`SALARY_ACCRUAL` (xarajat ↔ xodimlar qarzi), naqd pul xodimga BERILGANDA
+chiqadi. «Chiqim» ro'yxatida bunday qatorda «Kassadan» emas, «Hisoblangan ·
+pul kassadan chiqmagan» yoziladi; aks holda rahbar maosh ikki marta chiqdi
+deb o'ylardi. «Pul harakati» hisobotida Click/bank/karta kartalari faqat pul
+tekkan bo'lsa chiziladi (naqd doim). Kunlik yopishda Excel eksporti YO'Q:
+u ekrandagi o'n qatorni takrorlardi, sarlavhalari esa qotirilgan
+o'zbekcha edi.
+
+**Menyu:** «Moliya» — faqat pul ishi (`financeNavGroup`), «Ish haqi» —
+alohida guruh (`payrollNavGroup`). Ilgari «Moliya»da 13 band aralashgan edi.
 
 **Yangi naqd yozuvi yozsang `createdById` (aktyor) ni UZAT** — kassa shundan
 aniqlanadi. Uzatilmasa pul «Asosiy kassa»ga tushib, egasiz qoladi
@@ -726,7 +863,7 @@ Bo'sh pul = balans − kutilayotgan chiqim; undan ko'p topshirib bo'lmaydi
 **Huquqlar BITTA joyda** (`modules/ledger/money-place-rules.ts`): kassir
 kassasi — faqat egasi (rahbar ham o'zicha OLA OLMAYDI, aks holda ikki
 tomonlama tasdiqning ma'nosi qolmaydi); «Asosiy kassa» — rahbar va har
-kassir; «Rahbar kassasi» va «Bank» — rahbar. Kassir boshqalarning
+kassir; «Rahbar kassasi» — faqat O'SHA rahbar; «Bank» — rahbarlar. Kassir boshqalarning
 balansini ko'rmaydi.
 
 **Kunlik yopish — KASSA bo'yicha** (`modules/reports/cash-close.service.ts`).
@@ -752,7 +889,15 @@ yo'q (u yerga pul faqat onlayn to'lovdan tushadi). Tuzatish — teskari yozuv
 + yangisi, **O'SHA sana** bilan (`opening_at` o'zgarmaydi): aks holda
 qoldiq tuzatilgan kunga ko'chib, kunlik yopishda kirim bo'lib ko'rinardi.
 Kunlik yopish uni «Kun boshidagi pul»ga qo'shadi (kun ichida kiritilgan
-bo'lsa ham), kirim qatoriga emas. Mobilda faqat O'QILADI — bir martalik
+bo'lsa ham), kirim qatoriga emas.
+
+**Ekranda u BIR MARTALIK sozlash — doim ko'rinadigan tushuncha EMAS.**
+Ilgari kassa sahifasida uch joyda turardi (sarlavha tugmasi, balans ostidagi
+«Boshlang'ich qoldiq: …» belgisi va tarix qatori) va foydalanuvchi «bu doim
+chiqyapti, faqat boshida emasmi?» deb chalkashgan edi. Endi faqat ikki joyda:
+tarixda o'z sanasidagi bitta qator (izohi bilan: «tizimni ishlata boshlagan
+paytda bo'lgan pul — daromad emas») va kiritish/tuzatish sarlavhadagi «⋯»
+menyusida (faqat rahbar). Kassalar ro'yxatida (web va mobil) ko'rsatilmaydi. Mobilda faqat O'QILADI — bir martalik
 sozlash, kiritish web'da.
 
 **«Kassalar» sahifasining shakli.** Tepada — jami pul (FAQAT hamma balans
@@ -795,6 +940,97 @@ debit/credit yig'indisi yolg'on gapirardi: tuzatish (teskari yozuv +
 yangisi) ham kirim, ham chiqim bo'lib sanalar, kassadan kassaga o'tkazma
 naqdni ikki tomonga shishirardi. Boshlang'ich qoldiq davr ichida
 kiritilgan bo'lsa ham KIRIM emas — «boshidagi qoldiq»ga qo'shiladi.
+
+**Rahbar pul oladi / kiritadi** (`owner_movements`, `OwnerMoneyService`,
+`GET|POST /money/owner`, `POST /money/owner/:id/cancel`). Ilgari bunday
+amal YO'Q edi: pul kassirdan «Rahbar kassasi»ga kelib, o'sha yerda abadiy
+qolardi, yagona yo'l esa «Chiqim» yozish edi — u foydani noto'g'ri
+kamaytiradi. Yozuv **xarajat ham, daromad ham EMAS**: daftarda pul joyi ↔
+`OWNER_EQUITY` (`deriveFromOwnerMovement`), foyda-zarar (`getPnl`) unga
+qaramaydi. Faqat rahbar va faqat o'zi boshqaradigan joydan (kassir
+kassasidan va Click'dan emas). Naqd kassadan bor puldan ko'p olib
+bo'lmaydi (`assertAvailable` — pul JISMONAN olinadi, o'tkazma bilan bir xil
+qoida). **«Foydadan ko'p» esa TO'SILMAYDI va bu ataylab**: pulini qachon
+olishni rahbar o'zi hal qiladi, tizim faqat ko'rsatadi. O'chirilmaydi —
+sababi bilan bekor qilinadi (teskari yozuv, ro'yxatda chizilgan holda).
+Kunlik yopishda alohida qatorlar (`ownerIn` / `ownerOut`), kirim/chiqimga
+aralashmaydi.
+
+**«Rahbar hisobi» — ALOHIDA sahifa** (`/finance/owner`, menyuda, faqat
+rahbar; mobil `app/finance/owner.tsx` — faqat o'qish). Foyda, olingan pul,
+qarzlar (`CashboxDebts`) va rahbar olgan/kiritgan pul tarixi SHU yerda.
+Ilgari ular «Kassalar»da turardi, rahbar tarixi esa «Topshirishlar»
+tabida — foydalanuvchi «bir-biriga aloqasi yo'q narsalar qorishib ketgan»
+degan edi. «Kassalar» endi faqat bitta savolga javob beradi: pul QAYERDA
+turibdi (qabul kutayotgan pul, jami, kassalar, topshirishlar BITTA
+ro'yxatda — qabul kutayotgani tepada). Daftar tekshiruvi (`LedgerHealth`)
+faqat FARQ topilganda chiqadi; hammasi mos bo'lsa hech narsa chizilmaydi.
+
+Asosiy karta (`OwnerAccountCard`, «Rahbar hisobi» sahifasida) bo'sh pul
+hisob-kitobini ustun bo'lib ochiq ko'rsatadi, har qator manbasiga havola,
+zaxira shu yerda o'zgartiriladi. Pul olish/kiritish faqat web'da; mobil
+ekran o'qiydi.
+
+**Moliya sahifalarining vizual tili — `MoneyHero`** — VAZMIN oq karta:
+ikonka o'rami, yorliq, katta (3xl) raqam, ostida kichik ko'rsatkichlar,
+o'ngda oddiy tugmalar. Har sahifaning ENG MUHIM raqami tepada: «Kassalar» —
+rahbarga korxonadagi jami pul, kassirga bugungi kassa va «Kunni yopish»
+(`TodayCashCard variant="hero"`, rahbarga ostida `variant="strip"`);
+«Kunlik yopish» — kassada bo'lishi kerak summa va kun holati; «Rahbar
+hisobi» — bo'sh pul va «Pul olish»; kassa tarixi — qoldiq. Kassalar
+ro'yxati — kartalar to'ri (`PlaceTile`). Yashil gradientli «hero» ATAYLAB
+ishlatilmaydi: sinab ko'rilgan va foydalanuvchi uni «bachkana» deb topgan
+(ulkan raqam va oq-shaffof tugmalar ish sahifasida diqqatni tortib olardi).
+Bu sahifalarda sarlavhada BITTA yordam tugmasi — «Qanday ishlaydi?»
+(`showHelp={false}`), ikkitasi tepani siqib qo'yardi.
+
+**Kassa TARIXI** (`/finance/cashboxes/:id`, `PlaceStatementService`,
+`GET /reports/finance/places/:id/statement`). Foydalanuvchi: «kassirning
+kassasiga bu pullar qanday kelib qoldi — tushuntiradigan qism yo'q». Sahifa
+qoldiqni HARAKATLARGA yoyadi: nima bo'ldi, kim qildi, qancha va shundan
+keyin qancha qoldi; tepada davr boshi → kirdi → chiqdi → davr oxiri.
+Manba — DAFTAR (balans ham o'sha yerdan), qatorlar MANBA bo'yicha sof
+(tuzatish bitta qator, to'liq bekor qilingani ko'rinmaydi), shuning uchun
+eng yangi qatorning qoldig'i kartadagi balansga teng. Harakat matni BITTA
+sof funksiyada — `modules/money/movement-text.ts` → `describeMovement`
+(web va mobil). Ro'yxatda kassa — IXCHAM qator (nomi · qoldiq · ›), sozlash
+amallari (boshlang'ich qoldiq, kartani tahrirlash, Click tushumi) tarix
+sahifasida: ular ro'yxatdagi kartaga osilganda asosiy raqam ko'milardi.
+Balansi yopiq kassaning tarixi ham yopiq (`canSeePlaceBalance`).
+
+**Boshlang'ich qoldiq joyning BIRINCHI harakatidan OLDIN sanalanadi**
+(`firstMovementBefore`): kiritilgan kun bilan yozilganda undan oldingi
+harakatlar tarixda manfiy qoldiq bo'lib ko'rinardi.
+
+**«Olish mumkin» — FOYDADAN EMAS, BO'SH PULDAN** (`OwnerMoneyService.summary`,
+`GET /money/owner/summary`): qo'ldagi pul (kassalar + bank + kartalar) −
+xodimlarga to'lanishi kerak (jonli qoldiq) − tasdiqlanmagan chiqimlar −
+zaxira (`companies.owner_reserve`). Davr YO'Q. Avval «shu oy foydasi −
+olingan» edi va yolg'on gapirardi: ish haqi xarajati davr yopilganda
+yoziladi (haftalik/oylik ritmi kalendar oyga to'g'ri kelmaydi), daromad
+esa pul kelganda — oyning foydasi sakrardi; foyda pul ham emas. Click
+hisobi (avval bankka tushadi) va mijozlar qarzi (hali qo'lda emas)
+kirmaydi. Kichik biznesdagi amaliyot ham shu: majburiyat va zaxiradan
+ortgan pulgina rahbarniki.
+
+**Pul harakati TOIFALAR bo'yicha** (ДДС) — «Foyda va zarar» sahifasida
+(`ReportsService.cashFlowCategories`): qayerdan keldi / nimaga ketdi.
+Korxona darajasida ichki o'tkazmalar (kassa ↔ kassa, Click → bank)
+kirmaydi, boshlang'ich qoldiq kirim emas.
+
+**«Qanday ishlaydi?» — moliya yo'riqnomasi** (`MoneyGuideButton`, mobil
+`MoneyGuideSheet`; ma'lumot BITTA joyda — `modules/money/money-guide.ts`).
+Foydalanuvchi: «haydovchidan pulni qabul qiladi, keyin nima — hech qayerda
+tushuntirilmagan, odam nima qilishni bilmaydi». Yo'riqnoma EKRAN emas,
+HOLAT bo'yicha («Haydovchi pul olib keldi», «Kun oxiri: kassani yopish»,
+«Rahbar o'ziga pul oladi» …): qadamlar va har qadamda ish qilinadigan
+sahifaga havola. Faqat foydalanuvchi roliga tegishli holatlar; joriy
+sahifa holati BIRINCHI va ochiq. Doim ko'rinadigan blok EMAS — har moliya
+sahifasi sarlavhasidagi tugma bilan yon panelda ochiladi (avvalgi sahifa
+tepasidagi yo'l-yo'riq qatori shovqin bo'lgani uchun olib tashlangan).
+Qadam matnida sozlanadigan amalning rol nomi yozilmaydi. Yangi moliya
+oqimi qo'shsang — shu ro'yxatga holat va to'rtala tilga matn qo'sh.
+Guard: `modules/money/money-guide.spec.ts`.
 
 **Bildirishnoma** — mavzu `cashbox`: topshirilganda oluvchi kassani
 boshqaradiganlarga (`money_transfer_pending`), qabul/rad etilganda

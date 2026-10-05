@@ -106,6 +106,15 @@ export class CashCloseRecord extends BaseTenantEntity {
   @Column({ name: 'closed_by_id', type: 'uuid', nullable: true })
   closedById: string | null;
 
+  /**
+   * Kun yopilganda yaratilgan topshirish (kassadan rahbarga). Yopish va
+   * topshirish BITTA amal — Poster/iiko dagi «yopishda inkassatsiya» kabi:
+   * ilgari kassir sanab yopar, keyin boshqa sahifaga o'tib pulni alohida
+   * topshirardi.
+   */
+  @Column({ name: 'handover_transfer_id', type: 'uuid', nullable: true })
+  handoverTransferId: string | null;
+
   @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'closed_by_id' })
   closedBy: User | null;

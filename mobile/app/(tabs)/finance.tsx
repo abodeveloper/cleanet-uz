@@ -1,11 +1,16 @@
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { MoneyGuideSheet } from '~/features/finance/MoneyGuideSheet';
 import {
+  ArrowLeftRight,
+  BookOpenText,
   Banknote,
   CalendarCheck,
   Coins,
   HandCoins,
   TrendingDown,
   TrendingUp,
+  UserRound,
   Wallet,
 } from 'lucide-react-native';
 import { useFinanceSummary } from '@/modules/reports';
@@ -33,6 +38,7 @@ export default function FinanceScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const role = useCurrentRole();
+  const [guideOpen, setGuideOpen] = useState(false);
   const { data, isLoading, refetch, isRefetching } = useFinanceSummary();
 
   return (
@@ -74,6 +80,15 @@ export default function FinanceScreen() {
           </MetricGrid>
         )}
 
+        <ListGroup>
+          <ListRow
+            icon={BookOpenText}
+            iconTone="primary"
+            title={t('moneyGuide.title')}
+            onPress={() => setGuideOpen(true)}
+          />
+        </ListGroup>
+
         <ListGroup title={t('nav.finance')}>
           {canManageCashHandover(role) ? (
             <>
@@ -86,6 +101,7 @@ export default function FinanceScreen() {
               <Divider inset />
             </>
           ) : null}
+          {/* Tartib web menyusi bilan bir xil (`financeNavGroup`). */}
           <ListRow
             icon={CalendarCheck}
             title={t('nav.cashClose')}
@@ -93,10 +109,9 @@ export default function FinanceScreen() {
           />
           <Divider inset />
           <ListRow
-            icon={TrendingUp}
-            iconTone="success"
-            title={t('nav.income')}
-            onPress={() => router.push('/finance/income')}
+            icon={ArrowLeftRight}
+            title={t('nav.cashboxes')}
+            onPress={() => router.push('/finance/cashboxes')}
           />
           <Divider inset />
           <ListRow
@@ -113,14 +128,31 @@ export default function FinanceScreen() {
           />
           <Divider inset />
           <ListRow
+            icon={TrendingUp}
+            iconTone="success"
+            title={t('nav.income')}
+            onPress={() => router.push('/finance/income')}
+          />
+          <Divider inset />
+          <ListRow
             icon={Coins}
             iconTone="warning"
             title={t('nav.debtors')}
             onPress={() => router.push('/debtors')}
           />
+          {role === 'company_admin' ? (
+            <>
+              <Divider inset />
+              <ListRow
+                icon={UserRound}
+                title={t('nav.ownerAccount')}
+                onPress={() => router.push('/finance/owner')}
+              />
+            </>
+          ) : null}
         </ListGroup>
 
-        <ListGroup title={t('nav.payroll')}>
+        <ListGroup title={t('nav.payrollGroup')}>
           <ListRow
             icon={Wallet}
             title={t('nav.payroll')}
@@ -134,6 +166,7 @@ export default function FinanceScreen() {
           />
         </ListGroup>
       </Screen>
+      <MoneyGuideSheet visible={guideOpen} onClose={() => setGuideOpen(false)} pathname="/finance" />
     </>
   );
 }

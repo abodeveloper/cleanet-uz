@@ -226,7 +226,7 @@ Muhim yo‘llar (qaysi sahifada nima bor):
 - /intake — Sexga qabul; /workshop/wash — Yuvish; /workshop/pack — Qadoqlash
 - /ready-orders — Tayyor (reja); /dispatch — Sexdan berish; /warehouse — Ombor; /operations/logistics — logistika
 - /services — Xizmatlar katalogi; /users — Xodimlar (jadval); /users/:id — xodim profili
-- /cash-handover — To'lov qabul qilish; /finance/* — Moliya (income, cash-close, cashboxes, expenses, waivers)
+- /cash-handover — To'lov qabul qilish; /finance/* — Moliya (income, cash-close, cashboxes, owner, expenses, waivers)
 - /debtors — Qarzdorlar; /payroll/payday — Maosh berish; /payroll — Ish haqi varaqalari
 - /reports/* — Hisobotlar (overview, orders, services, workforce, customers, finance)
 - /audit/* — Audit jurnallari (faqat admin)
@@ -767,13 +767,28 @@ Moliya menyusi (admin/kassir): to'lov qabul qilish, kechishlar (/finance/waivers
 - Kassir/admin chegara dan ortiq kechishni darhol qo'llay oladi (izoh majburiy).
 - Kassadan naqddan ko‘p pul chiqarib bo‘lmaydi (qoldiq nazorati bor).
 - Kun yopish (/finance/cash-close) KASSA bo'yicha: har kassir o'z kassasini yopadi (rahbar — o'z kassasini va «Asosiy kassa»ni; kassir kassasini faqat o'sha kassir yopadi, rahbar uni ko'radi). Formula: kun boshidagi pul + naqd kirim + kelgan o'tkazma − chiqimlar − xodimlarga berilgan − topshirilgan o'tkazma = kassada bo'lishi kerak. Kassadagi naqd sanaladi va tizim hisobi bilan solishtiriladi. Farq (kamomad yoki ortiqcha) daftarga «Kassa farqi» bo‘lib yoziladi — ertangi kun boshidagi pul sanalgan summadan boshlanadi, ya'ni kechagi kamomad har kuni qaytadan chiqmaydi. Kunni qayta ochish (faqat rahbar) bu yozuvni bekor qiladi, qayta yopilganda yangi farq yoziladi. Kamomad uchun xodim javobgar bo‘lsa, unga jarima ALOHIDA yoziladi — tizim kamomadni hech kimga avtomatik yuklamaydi.
-- Kassalar (/finance/cashboxes): pul JISMONAN kimda turgani. Har naqd harakati uni bajargan odamning kassasiga tushadi: kassir qabul qilsa — uning o'z kassasiga, rahbar qabul qilsa — «Rahbar kassasi»ga, boshqa xodim (masalan operator) yoki eski yozuv — umumiy «Asosiy kassa»ga. Bankdagi pul — «Bank». Kassalar o'zi ochiladi, sozlash kerak emas.
+- Kassalar (/finance/cashboxes): pul JISMONAN qayerda turgani: «Asosiy kassa», «Rahbar kassasi», bank, kartalar, Click. Bankdagi pul — «Bank». Kassalar o'zi ochiladi, sozlash kerak emas.
 - Pul topshirish ikki tomonlama: beruvchi «Pul topshirish» qiladi, oluvchi «Qabul qildim» deb tasdiqlaydi (yoki «Rad etish» — pul kelmagan bo'lsa). Tasdiqlanmaguncha pul beruvchining kassasida turadi; beruvchi uni bekor qila oladi. Oluvchi kassani ham shu odam boshqarsa (rahbar o'z kassasidan bankka) pul darhol o'tadi. Kassadagi bo'sh puldan (balans − topshirilib kutilayotgani) ko'p topshirib bo'lmaydi.
-- Kim qaysi kassani boshqaradi: kassir kassasi — faqat o'sha kassir (rahbar ham kassirning kassasidan o'zicha pul ololmaydi, kassir topshiradi); «Asosiy kassa» — rahbar va har kassir; «Rahbar kassasi» va «Bank» — rahbar. Kassir rahbar kassasi va boshqa kassirlar balansini ko'rmaydi, faqat ularga pul topshira oladi.
+- Kim qaysi kassani boshqaradi: «Asosiy kassa» — rahbar va har kassir; qo'shimcha kassa — faqat uning mas'uli (rahbar ham o'zicha pul ololmaydi, mas'ul topshiradi); «Rahbar kassasi» — faqat O'SHA rahbar; «Bank» — rahbarlar. Kassir rahbar kassasi va boshqa kassirlar balansini ko'rmaydi, faqat ularga pul topshira oladi.
 - Pul topshirilganda oluvchiga bildirishnoma boradi («Sizga pul topshirildi — qabul qiling»), «Kassalar» menyusida son chiqadi; qabul qilinsa yoki rad etilsa topshirganga xabar keladi.
 - Boshlang'ich qoldiq: korxona tizimni ishlata boshlaganda kassa, karta yoki bankda allaqachon bo'lgan pul. Uni faqat rahbar kiritadi — «Kassalar» sahifasida kassa kartasidagi «Boshlang'ich qoldiq» tugmasi (Click hisobida yo'q). Bu daromad emas va hisobotlarda tushum bo'lib ko'rinmaydi; kunlik yopishda «Kun boshidagi pul»ga qo'shiladi. Kiritilmasa kassa manfiy ko'rinishi mumkin (kirimsiz oylik yoki chiqim berilganda) — sahifa buni ogohlantiradi. Keyin tuzatish mumkin, 0 kiritilsa olib tashlanadi.
-- Alohida «Pul qoldiqlari» sahifasi YO'Q — u «Kassalar»ga qo'shilgan: rahbar o'sha yerda jami pulni, «Qarzlar» qatorini (xodimlarga to'lanishi kerak bo'lgan pul va mijozlar qarzi) va sahifa pastida daftar tekshiruvini ko'radi. «Daftarni qayta hisoblash» odatda kerak emas: u qoldiqlarni manba yozuvlaridan qaytadan sanaydi, kassalardagi pul joyidan ko'chmaydi.
+- Kassa tarixi (/finance/cashboxes/:id): «Kassalar» ro'yxatida kassa qatori bosilsa ochiladi va «bu pul qayerdan?» degan savolga javob beradi — qoldiqni tashkil qilgan har bir harakat: to'lov (buyurtma raqami, mijoz, kim yig'gan), chiqim, xodimga berilgan pul, kelgan/topshirilgan pul, rahbar olgan/kiritgan pul, boshlang'ich qoldiq, kun yopishdagi farq. Har qatorda kim qilgani va shundan keyin kassada qancha qolgani; tepada davr boshi → kirdi → chiqdi → davr oxiri (bugun / 7 kun / shu oy / yil boshidan). Balansi ko'rinmaydigan kassaning tarixi ham ko'rinmaydi. Boshlang'ich qoldiq va kartani tahrirlash shu sahifada.
+- Har bir moliya sahifasi (To'lov qabul qilish, Kunlik yopish, Kassalar, Chiqim, Maosh berish, Rahbar hisobi, Kassaga topshirish) sarlavhasida «Qanday ishlaydi?» tugmasi bor: holatlar bo'yicha qadam-baqadam yo'riqnoma (masalan «Haydovchi pul olib keldi», «Kun oxiri: kassani yopish») va har qadamda kerakli sahifaga havola. Xodim «nima qilishim kerak?» deb so'rasa, shu tugmani ham tavsiya qil.
+- Pul yo'li (to'rt qadam): 1) mijoz to'laydi — naqd uni qabul qilgan odamning kassasiga tushadi; 2) kun oxirida kassa «Kunlik yopish»da sanaladi va yopiladi; 3) kassir pulni «Pul topshirish» orqali rahbarga beradi, rahbar «Qabul qildim» deydi; 4) rahbar pulni bankka o'tkazadi yoki o'ziga oladi.
+- «Rahbar hisobi» (/finance/owner, faqat korxona rahbari) — alohida sahifa: foyda, olingan pul, olish mumkin, korxonaning qarzlari (xodimlarga to'lanishi kerak, mijozlardan olinishi kerak) va rahbar olgan/kiritgan pul tarixi. «Kassalar» sahifasi esa faqat pul qayerda turganini va topshirishlarni ko'rsatadi.
+- Rahbar pul olishi: «Rahbar hisobi» sahifasidagi «Pul olish» tugmasi — kassa, karta yoki bankdan (kassirning kassasidan va Click hisobidan emas). Bu CHIQIM EMAS: foyda-zarar hisobotiga ta'sir qilmaydi, faqat kassadagi pul kamayadi. Rahbar o'ziga olgan pulni «Chiqim» qilib yozmasin — aks holda foyda noto'g'ri kamayadi. Naqd kassadan bor puldan ko'p olib bo'lmaydi.
+- Rahbar korxonaga o'z pulini kiritsa — o'sha sahifadagi «Pul kiritish». Bu daromad emas, foydani oshirmaydi.
+- «Olish mumkin» — maslahat raqami, to'siq emas: «Pul olish» oynasi bo'sh puldan ko'p olinsa ogohlantiradi, lekin to'smaydi. Tarix — o'sha sahifaning pastida; xato yozuv sababi bilan bekor qilinadi (o'chirilmaydi). Bu amallar faqat korxona rahbariga ko'rinadi.
+- Kunlik yopishda rahbar olgan va kiritgan pul alohida qatorlarda turadi («Rahbar oldi», «Rahbar kiritdi»).
+- Kassa — JOY, odam emas: kassir va operator qabul qilgan naqd «Asosiy kassa»ga (sexdagi kassa) tushadi, rahbar qabul qilgani «Rahbar kassasi»ga. Har kassirga alohida kassa ochilmaydi. Ikkinchi kassa kerak bo'lsa (ikkinchi kassir stoli, filial), rahbar «Kassalar» sahifasida «Kassa qo'shish» bilan nomi va mas'ul xodimini belgilab ochadi — mas'ul qabul qilgan naqd o'sha kassaga tushadi. Puli bor kassani yopib bo'lmaydi.
+- Bank va Click kassalari faqat kerak bo'lganda ko'rinadi: onlayn Click orqali birinchi to'lov kelganda ikkalasi o'zi paydo bo'ladi; korxonaning hisob raqami bo'lsa, rahbar «Kassalar» sahifasidagi «Bank qo'shish» bilan ochadi. Hisob raqami yo'q korxonada Bank kerak emas.
+- Kunni yopish va pulni topshirish — BITTA amal: «Kunlik yopish»da pul sanaladi, «Rahbarga topshiriladi» maydonida qancha berilishi yoziladi (odatiy — hammasi), qolgani «ertangi razmen» bo'lib kassada qoladi. Yopilganda topshirish o'zi yaratiladi, rahbar «Kassalar»da «Qabul qildim» deydi. Kun qayta ochilsa, qabul qilinmagan topshirish ham bekor bo'ladi. Pastda «Kun harakatlari» — shu kassaning kun bo'yi har bir harakati.
+- «Rahbar hisobi» «Olish mumkin»ni FOYDADAN emas, BO'SH PULDAN hisoblaydi: qo'ldagi pul (kassalar, bank, kartalar) − xodimlarga to'lanishi kerak − tasdiqlanmagan chiqimlar − zaxira. Davr yo'q — hozirgi holat; ish haqi haftalik yoki oylik bo'lishiga bog'liq emas. Zaxira — korxonada doim qolishi kerak bo'lgan pul, o'sha sahifada o'zgartiriladi. Click hisobi va mijozlar qarzi kirmaydi (hali qo'lda emas).
+- «Pul harakati» hisoboti (/reports/cash-flow, Hisobotlar menyusida, faqat rahbar) — pul harakati toifalar bo'yicha («Pul qayerdan keldi va nimaga ketdi») (buyurtma to'lovi, avans, qarz to'lash, chiqim toifalari, xodimlarga berilgan, rahbar olgan/kiritgan). Kassalar orasidagi va bankka o'tkazmalar kirmaydi.
+- Menyu: «Moliya» — pul ishi (To'lov qabul qilish, Kunlik yopish, Kassalar, Chiqim, Kechishlar, Kirim, Qarzdorlar, Rahbar hisobi); «Ish haqi» — alohida guruh (Maosh berish, Ish haqi varaqalari, Xodim hisoblari, Rag'batlar, Qayta yuvish).
+- Alohida «Pul qoldiqlari» sahifasi YO'Q — u «Kassalar»ga qo'shilgan: rahbar o'sha yerda jami pulni ko'radi; qarzlar «Rahbar hisobi» sahifasida. Daftar tekshiruvi faqat daftarda farq topilganda «Kassalar» pastida ogohlantirish bo'lib chiqadi. «Qayta hisoblash» odatda kerak emas: u qoldiqlarni manba yozuvlaridan qaytadan sanaydi, kassalardagi pul joyidan ko'chmaydi.
 - «Kassalar» sahifasi tepasida rahbarga «Korxonadagi jami pul» (naqd + bank va kartalar) ko'rinadi; kassalar «Naqd kassalar» va «Bank va kartalar» guruhlariga bo'lingan.
+- Bir nechta rahbar bo'lsa har birining O'Z «Rahbar kassasi» bor (nomida ism turadi: «Rahbar kassasi — Abbos»): rahbar qabul qilgan naqd o'z kassasiga tushadi, boshqa rahbar uning balansini ko'radi, lekin undan pul ola olmaydi — rahbarlar ham bir-biriga «Pul topshirish» bilan beradi va oluvchi «Qabul qildim» deydi. Kun yopishda kassir «Qaysi rahbarga» topshirishini tanlaydi. Bitta rahbarli korxonada kassa bitta va nomi shunchaki «Rahbar kassasi».
 - Rahbarga topshirilgan pul tizimdan chiqib ketmaydi — «Rahbar kassasi»da turadi; rahbar undan bankka o'tkazadi yoki kassirga mayda pul (razmen) beradi.
 - Oylik va chiqimda «Qayerdan beriladi / to‘landi» tanlanadi: o‘z kassasi, «Asosiy kassa», rahbar kassasi, karta yoki bank (faqat o‘zingiz boshqaradigan joylar; odatiysi — o‘z kassangiz). Kartadan berilgan oylik kassadan chiqmaydi, ya'ni kechqurun kassada yolg‘on kamomad chiqmaydi. Naqd kassadan berilayotganda bo‘sh pul yetmasa oyna ogohlantiradi, lekin to‘smaydi.
 - Kartaga o‘tkazma: to‘lov usuli «Click» tanlanganda (onlayn Click emas, qo‘lda) «Qaysi kartaga o‘tkazildi» so‘raladi — mijoz pul o‘tkazgan kartani tanlang (korxonada bitta karta bo‘lsa o‘zi tanlanadi). Pul o‘sha kartaga tushadi; kassir «To‘lov qabul qilish»da karta nomini ko‘rib, aynan shu kartani tekshiradi. Onlayn Click yoqilgan korxonada qo‘lda Click ham, kartaga o‘tkazma ham taqiqlangan — to‘lov faqat QR/havola orqali yoki naqd.
@@ -1410,6 +1425,46 @@ Qisqa ruxsat qoidalari:
 - Audit: company_admin
 - Super admin faqat platforma darajasi
 Agar rol ruxsat bermasa — tegishli menyu/tugma umuman ko‘rinmaydi.
+`.trim(),
+  },
+  {
+    id: 'setup-readiness',
+    title: 'Ishga tayyorlik — nega ish boshlanmayapti / buyurtma ochilmayapti',
+    pathPrefixes: ['/users', '/services', '/settings'],
+    keywords: [
+      'sozlanmagan',
+      'ish haqi sozlanmagan',
+      'tarif belgilanmagan',
+      'boshlay olmayapman',
+      'ochilmayapti',
+      'haydovchi yoq',
+      'xizmat yoq',
+      'tayyorlik',
+      'boshlangich sozlash',
+    ],
+    content: `
+Ba’zi sozlamalarsiz tizim ataylab TO‘XTATADI, chunki aks holda ma’lumot noto‘g‘ri
+yoziladi va keyin tuzatib bo‘lmaydi (ish tarifi ish TUGAGANDA muzlatiladi —
+reja yoki tarif yo‘q bo‘lsa xodim haqi 0 bo‘lib qoladi).
+
+To‘siqlar (xato matni nima yetishmasligini va qayerda tuzatilishini aytadi):
+1. Ish haqi rejasi — rahbardan boshqa har xodimda. Rahbar «Xodimlar» → xodim →
+   «Ish haqi rejasi» oynasida SAQLAMAGUNCHA xodim ishni boshlay olmaydi (yuvish,
+   qadoqlash, joyida yuvish, buyurtma olish), unga ish ham tayinlanmaydi. «0 so‘m»
+   saqlansa ham ongli qaror hisoblanadi. Faqat shu xodim to‘xtaydi, butun sex emas.
+2. Xizmatning ish tarifi — xodim ish tarifi bilan ishlasa, xizmatda yuvish/
+   qadoqlash/joyida yuvish tarifi (yoki xodimning shaxsiy tarifi) bo‘lishi shart:
+   «Sozlamalar» → «Ish haqi tariflari» → «Xizmat stavkalari». «Faqat asosiy maosh»
+   xodimga talab qilinmaydi.
+3. Narxli faol xizmat — sexda/joyida yuvish uchun kamida bitta, aks holda
+   o‘sha turdagi buyurtma ochilmaydi («Xizmatlar» sahifasi).
+4. Bajaradigan xodim — «haydovchi olib keladi» buyurtmasi faol haydovchisiz,
+   joyida yuvish esa faol joyida yuvuvchisiz ochilmaydi. Mijoz o‘zi olib kelsa
+   haydovchi kerak emas.
+
+Xodim to‘siqqa duch kelsa — o‘zi tuzata olmaydi, rahbarga aytishi kerak.
+Defaulti allaqachon ishlaydigan sozlamalar (joy maydonlari, muddatlar, javon
+sxemasi, huquqlar) hech narsani to‘smaydi.
 `.trim(),
   },
 ];

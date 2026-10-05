@@ -8,7 +8,7 @@ import {
 } from '../../common/enums';
 import type { MoneyTransfer } from '../../entities/money-transfer.entity';
 import { LedgerService } from './ledger.service';
-import { canManagePlace, canSeePlaceBalance } from './money-place-rules';
+import { canManagePlace, canSeePlaceBalance, placeUserName } from './money-place-rules';
 
 /**
  * Kassalar (pul joylari). Ilgari naqd korxona bo'yicha bitta edi va
@@ -175,7 +175,9 @@ describe('Boshlang‘ich qoldiq', () => {
     expect(fn).toContain('user.role !== UserRole.COMPANY_ADMIN');
     expect(fn).toContain('place.kind === MoneyPlaceKind.CLICK');
     expect(fn).toContain('reverseByRef(manager, LedgerRefType.MONEY_PLACE, place.id');
-    expect(fn).toContain('place.openingAt ?? new Date()');
+    // Sana: tuzatishda O'SHA sana, birinchi kiritishda — joyning birinchi
+    // harakatidan oldin (tarixda manfiy qoldiq chiqmasin).
+    expect(fn).toContain('place.openingAt ?? (await this.firstMovementBefore(');
   });
 
   it('kunlik yopishda KIRIM emas — «kun boshidagi pul»ga qo‘shiladi', () => {
@@ -239,6 +241,137 @@ describe('Pul harakati (cash-flow)', () => {
 
   it('boshlang‘ich qoldiq KIRIM emas — «boshidagi qoldiq»ga qo‘shiladi', () => {
     expect(fn).toContain('r.refType === LedgerRefType.MONEY_PLACE');
+  });
+});
+
+describe('Rahbar pul oladi / kiritadi', () => {
+  const move = (over: Record<string, unknown>) =>
+    ({
+      id: 'm1',
+      kind: 'draw',
+      placeId: 'p-o',
+      amount: '1000000.00',
+      note: null,
+      occurredAt: new Date('2026-10-04T10:00:00Z'),
+      cancelledAt: null,
+      ...over,
+    }) as never;
+
+  it('olish: kapitalga debit, kassadan credit — XARAJAT EMAS', () => {
+    const p = LedgerService.deriveFromOwnerMovement(move({}), MoneyPlaceKind.OWNER_CASH)!;
+    expect(p.lines).toEqual([
+      { account: LedgerAccount.OWNER_EQUITY, debit: 1_000_000 },
+      { account: LedgerAccount.CASH, placeId: 'p-o', credit: 1_000_000 },
+    ]);
+    const touched = p.lines.map((l) => l.account);
+    expect(touched).not.toContain(LedgerAccount.OPERATING_EXPENSE);
+    expect(touched).not.toContain(LedgerAccount.REVENUE);
+  });
+
+  it('kiritish: kassaga debit, kapitalga credit — DAROMAD EMAS; bankka ham bo‘ladi', () => {
+    const p = LedgerService.deriveFromOwnerMovement(
+      move({ kind: 'contribution' }),
+      MoneyPlaceKind.BANK,
+    )!;
+    expect(p.lines[0]).toMatchObject({ account: LedgerAccount.BANK, debit: 1_000_000 });
+    expect(p.lines[1]).toEqual({ account: LedgerAccount.OWNER_EQUITY, credit: 1_000_000 });
+  });
+
+  it('bekor qilingan yozuv daftarga tushmaydi', () => {
+    expect(
+      LedgerService.deriveFromOwnerMovement(move({ cancelledAt: new Date() }), MoneyPlaceKind.OWNER_CASH),
+    ).toBeNull();
+  });
+
+  it('faqat rahbar, o‘zi boshqaradigan joydan; naqdda bor puldan ko‘p olinmaydi', () => {
+    const svc = readFileSync(join(__dirname, 'owner-money.service.ts'), 'utf8');
+    expect(svc).toContain('user.role !== UserRole.COMPANY_ADMIN');
+    expect(svc).toContain('this.ledger.assertUsableSource(manager, companyId, input.placeId, user)');
+    const create = svc.slice(svc.indexOf('async create('), svc.indexOf('async cancel('));
+    expect(create).toContain('this.places.assertAvailable(');
+    // O'chirilmaydi — bekor qilinadi, daftarga teskari yozuv bilan.
+    expect(svc).toContain('reverseByRef(manager, LedgerRefType.OWNER_MOVEMENT');
+    expect(svc).not.toMatch(/manager\.(delete|remove)\(/);
+  });
+
+  it('qayta qurish va solishtirish rahbar yozuvlarini qamraydi', () => {
+    const ledger = readFileSync(join(__dirname, 'ledger.service.ts'), 'utf8');
+    expect(ledger.slice(ledger.indexOf('async rebuild('))).toContain(
+      'LedgerService.deriveFromOwnerMovement(',
+    );
+    expect(ledger).toContain('ledgerVal(LedgerAccount.OWNER_EQUITY)');
+  });
+
+  it('foyda-zarar rahbar puliga QARAMAYDI; «olish mumkin» — foydadan EMAS, bo‘sh puldan', () => {
+    const reports = readFileSync(join(__dirname, '../reports/reports.service.ts'), 'utf8');
+    const pnl = reports.slice(reports.indexOf('async getPnl('), reports.indexOf('async getPnl(') + 9000);
+    expect(pnl).not.toContain('OwnerMovement');
+    const svc = readFileSync(join(__dirname, 'owner-money.service.ts'), 'utf8');
+    const fn = svc.slice(svc.indexOf('async summary('), svc.indexOf('async setReserve('));
+    expect(fn).toContain('money - owedToStaff - pendingExpenses - reserve');
+    // Davr ham, foyda ham yo'q — ish haqi ritmi kalendar oyga bog'liq emas.
+    expect(fn).not.toMatch(/getPnl|profit|THIS_MONTH/);
+    // Click'dan to'g'ridan-to'g'ri olib bo'lmaydi — qo'ldagi pulga kirmaydi.
+    expect(fn).toContain('p.kind !== MoneyPlaceKind.CLICK');
+  });
+
+  it('kunlik yopishda alohida qator — kirim/chiqimga aralashmaydi', () => {
+    const svc = readFileSync(join(__dirname, '../reports/cash-close.service.ts'), 'utf8');
+    expect(svc).toContain('r.refType === LedgerRefType.OWNER_MOVEMENT');
+    expect(svc).toContain('ownerOut: ownerOut.toFixed(2)');
+  });
+});
+
+describe('Kassa — JOY, odam emas', () => {
+  const resolver = readFileSync(join(__dirname, 'money-place-resolver.service.ts'), 'utf8');
+  const svc = readFileSync(join(__dirname, 'money-places.service.ts'), 'utf8');
+
+  it('kassirga avtomatik kassa ochilmaydi — asosiy kassa; rahbar — o‘z kassasi', () => {
+    expect(resolver).not.toContain('drawerFor(');
+    expect(svc).not.toContain('drawerFor(');
+    const fn = resolver.slice(resolver.indexOf('async placeForActor('), resolver.indexOf('async singleton('));
+    // Rahbar — O'Z kassasi (odam bo'yicha), umumiy singleton emas.
+    expect(fn).toContain('this.ownerCashFor(manager, companyId, user.id)');
+    expect(fn).not.toContain('MoneyPlaceKind.OWNER_CASH)');
+    // Faqat rahbar qo'lda biriktirgan, ochiq kassa.
+    expect(fn).toContain('archivedAt: IsNull()');
+    expect(fn).not.toContain('manager.save(');
+  });
+
+  it('pulli qo‘shimcha kassa yopilmaydi; bir xodim — bitta ochiq kassa', () => {
+    const fn = svc.slice(svc.indexOf('async saveCard('), svc.indexOf('async saveCard(') + 4000);
+    expect(fn).toContain('Kassada pul bor');
+    expect(fn).toContain('allaqachon boshqa kassaga mas’ul');
+  });
+});
+
+describe('Kunni yopish va topshirish — BITTA amal', () => {
+  const svc = readFileSync(join(__dirname, '../reports/cash-close.service.ts'), 'utf8');
+
+  it('yopishda qolgan pul rahbarga topshiriladi (ikki tomonlama), razmen kassada qoladi', () => {
+    const fn = svc.slice(svc.indexOf('  async save('), svc.indexOf('  async reopen('));
+    expect(fn).toContain('this.moneyPlaces.create(');
+    expect(fn).toContain('handoverTransferId: transfer.id');
+    expect(fn).toContain('Topshiriladigan summa sanalgan puldan ko‘p');
+  });
+
+  it('kun qayta ochilsa qabul qilinmagan topshirish ham bekor bo‘ladi', () => {
+    const fn = svc.slice(svc.indexOf('  async reopen('));
+    expect(fn).toContain('status: MoneyTransferStatus.PENDING');
+    expect(fn).toContain("resolveNote: 'Kun qayta ochildi'");
+  });
+});
+
+describe('Bank va Click — kerak bo‘lganda', () => {
+  const svc = readFileSync(join(__dirname, 'money-places.service.ts'), 'utf8');
+  it('doim faqat ikki kassa ochiladi; Bank/Click — Click harakati yoki qo‘lda', () => {
+    const fn = svc.slice(svc.indexOf('private async ensurePlaces('), svc.indexOf('private async activatePlace('));
+    expect(fn).not.toContain('MoneyPlaceKind.BANK);\n    await');
+    expect(fn).toContain('if (clickUsed)');
+    expect(svc).toContain('async addBank(');
+    // Click tushumi bankni o'zi ochadi.
+    const settle = svc.slice(svc.indexOf('async settleClick('));
+    expect(settle).toContain('this.activatePlace(manager, companyId, MoneyPlaceKind.BANK)');
   });
 });
 
@@ -392,5 +525,60 @@ describe('Click → bank tushumi', () => {
     expect(svc).toContain("throw new BadRequestException('Click hisobiga pul topshirib bo‘lmaydi')");
     const ledger = readFileSync(join(__dirname, 'ledger.service.ts'), 'utf8');
     expect(ledger).toContain('Click hisobidan to‘g‘ridan-to‘g‘ri pul berib bo‘lmaydi');
+  });
+});
+
+describe('Rahbar kassasi — ODAM bo‘yicha', () => {
+  const admin2 = { userId: 'b', role: UserRole.COMPANY_ADMIN };
+  const ownerA = { kind: MoneyPlaceKind.OWNER_CASH, userId: 'a' };
+  const dir = __dirname;
+  const resolver = readFileSync(join(dir, 'money-place-resolver.service.ts'), 'utf8');
+  const svc = readFileSync(join(dir, 'money-places.service.ts'), 'utf8');
+
+  it('rahbar faqat O‘Z kassasini boshqaradi; boshqa rahbar balansni ko‘radi, lekin ola olmaydi', () => {
+    expect(canManagePlace(ownerA, admin)).toBe(true);
+    expect(canManagePlace(ownerA, admin2)).toBe(false);
+    expect(canSeePlaceBalance(ownerA, admin2)).toBe(true);
+    expect(canManagePlace(ownerA, cashier)).toBe(false);
+  });
+
+  it('egasiz (eski yoki sobiq rahbarning) kassasini har qanday rahbar boshqaradi', () => {
+    expect(canManagePlace(owner, admin2)).toBe(true);
+  });
+
+  it('nomga ism faqat bir nechta rahbar kassasi bo‘lganda qo‘shiladi', () => {
+    const p = { kind: MoneyPlaceKind.OWNER_CASH, user: { fullName: 'Abbos' } };
+    expect(placeUserName(p, false)).toBeNull();
+    expect(placeUserName(p, true)).toBe('Abbos');
+    // Qo'shimcha kassada ism har doim.
+    expect(placeUserName({ kind: MoneyPlaceKind.CASH_DRAWER, user: { fullName: 'Sevara' } }, false)).toBe('Sevara');
+  });
+
+  it('rahbarga o‘tkazma xabari faqat O‘SHA rahbarga', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { moneyTransferRecipients } = require('./money-transfer-notification');
+    const staff = [
+      { id: 'a', role: UserRole.COMPANY_ADMIN },
+      { id: 'b', role: UserRole.COMPANY_ADMIN },
+      { id: 'c', role: UserRole.CASHIER },
+    ];
+    expect(
+      moneyTransferRecipients('pending', {
+        toKind: MoneyPlaceKind.OWNER_CASH,
+        toUserId: 'b',
+        staff,
+        createdById: 'c',
+        actorId: 'c',
+      }),
+    ).toEqual(['b']);
+  });
+
+  it('eski egasiz kassa birinchi murojaat qilgan rahbarga o‘tadi; sobiq rahbarniki egasiz qilinadi', () => {
+    const fn = resolver.slice(resolver.indexOf('async ownerCashFor('), resolver.indexOf('async defaultOwnerCash('));
+    expect(fn).toContain('userId: IsNull()');
+    expect(fn).toContain('manager.update(MoneyPlace');
+    const ensure = svc.slice(svc.indexOf('private async ensurePlaces('), svc.indexOf('private async ensurePlaces(') + 1800);
+    expect(ensure).toContain("u.role = 'company_admin' AND u.is_active");
+    expect(ensure).toContain('SET user_id = NULL');
   });
 });

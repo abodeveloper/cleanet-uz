@@ -20,7 +20,9 @@ export function LedgerHealth() {
   const { data: reconcile } = useLedgerReconcile();
   const rebuild = useLedgerRebuild();
   const [confirmOpen, setConfirmOpen] = useState(false);
-  if (!reconcile) return null;
+  // Hammasi mos bo'lsa HECH NARSA chizilmaydi: «Qayta hisoblash» kundalik
+  // amal emas va sahifa oxirida doim turgan texnik qator chalg'itardi.
+  if (!reconcile || reconcile.ok) return null;
   const drift = reconcile.checks.filter((c) => Math.abs(Number(c.diff)) >= 0.01);
 
   return (

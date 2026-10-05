@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Param,
+  ParseUUIDPipe,
   Post,
   Put,
   Query,
@@ -23,6 +24,7 @@ import { ReportsQueryDto } from './dto/reports-query.dto';
 import { CashCloseQueryDto } from './dto/cash-close-query.dto';
 import { SaveCashCloseDto } from './dto/save-cash-close.dto';
 import { CashCloseService } from './cash-close.service';
+import { PlaceStatementService } from './place-statement.service';
 import { EncashmentDto } from './dto/encashment.dto';
 import { FinancialAuditQueryDto } from './dto/financial-audit-query.dto';
 import { WorkforceLinesQueryDto } from './dto/workforce-lines-query.dto';
@@ -37,6 +39,7 @@ export class ReportsController {
   constructor(
     private readonly reportsService: ReportsService,
     private readonly cashClose: CashCloseService,
+    private readonly placeStatement: PlaceStatementService,
   ) {}
 
   @Get('dashboard')
@@ -108,6 +111,19 @@ export class ReportsController {
   })
   getCashClose(@Query() query: CashCloseQueryDto, @CurrentUser() user: AuthUser) {
     return this.cashClose.get(query, user);
+  }
+
+  @Get('finance/places/:id/statement')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({
+    summary: 'Kassa tarixi: qoldiqni tashkil qilgan harakatlar (kim, nima, qancha)',
+  })
+  getPlaceStatement(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: DateRangeQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.placeStatement.get(id, query, user);
   }
 
   @Put('finance/cash-close')

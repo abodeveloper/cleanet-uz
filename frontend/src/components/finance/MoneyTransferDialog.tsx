@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { InfoCallout } from '@/components/common';
 import { MoneyPlaceOptionLabel } from '@/components/finance/MoneyPlaceOptionLabel';
 import { Button } from '@/components/ui/button';
@@ -116,7 +116,7 @@ export function MoneyTransferDialog({
         </DialogHeader>
 
         <DialogBody className="space-y-4">
-          <div className="grid items-end gap-3 sm:grid-cols-[1fr_auto_1fr]">
+          <div className="space-y-4">
             <div className="space-y-1.5">
               <Label>{t('cashboxes.dialog.from')}</Label>
               <Select value={from} onValueChange={(v) => { setFrom(v); if (v === to) setTo(''); }}>
@@ -128,7 +128,6 @@ export function MoneyTransferDialog({
                 </SelectContent>
               </Select>
             </div>
-            <ArrowRight className="mx-auto mb-2.5 hidden size-4 text-muted-foreground sm:block" />
             <div className="space-y-1.5">
               <Label>{t('cashboxes.dialog.to')}</Label>
               <Select value={to} onValueChange={setTo}>

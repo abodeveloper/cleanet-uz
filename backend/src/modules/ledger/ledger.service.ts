@@ -13,6 +13,7 @@ import {
   LEDGER_ACCOUNT_NORMAL_SIDE,
   MoneyPlaceKind,
   MoneyTransferStatus,
+  OwnerMovementKind,
   PaymentMethod,
   PaymentStatus,
   PAYMENT_METHOD_LEDGER_ACCOUNT,
@@ -22,6 +23,7 @@ import { businessDayEndUtc } from '../../common/utils/business-time.util';
 import { CashCloseRecord } from '../../entities/cash-close-record.entity';
 import { MoneyPlace } from '../../entities/money-place.entity';
 import { MoneyTransfer } from '../../entities/money-transfer.entity';
+import { OwnerMovement } from '../../entities/owner-movement.entity';
 import { MoneyPlaceResolver } from './money-place-resolver.service';
 import { canManagePlace } from './money-place-rules';
 import { LedgerEntry } from '../../entities/ledger-entry.entity';
@@ -692,6 +694,38 @@ export class LedgerService {
     };
   }
 
+  /**
+   * Rahbar pul oldi / kiritdi. Olish: kapitalga debit, pul joyidan credit;
+   * kiritish — teskarisi. Daromad va xarajat hisoblariga TEGMAYDI.
+   * Bekor qilingan yozuv — null.
+   */
+  static deriveFromOwnerMovement(
+    m: OwnerMovement,
+    placeKind: MoneyPlaceKind,
+  ): LedgerPosting | null {
+    if (m.cancelledAt) return null;
+    const amount = Number(m.amount);
+    if (!(amount > 0)) return null;
+    const place = LedgerService.sourceLine(m.placeId, placeKind);
+    const draw = m.kind === OwnerMovementKind.DRAW;
+    return {
+      entryType: draw ? LedgerEntryType.OWNER_DRAW : LedgerEntryType.OWNER_CONTRIBUTION,
+      refType: LedgerRefType.OWNER_MOVEMENT,
+      refId: m.id,
+      occurredAt: m.occurredAt,
+      note: m.note ?? null,
+      lines: draw
+        ? [
+            { account: LedgerAccount.OWNER_EQUITY, debit: amount },
+            { ...place, credit: amount },
+          ]
+        : [
+            { ...place, debit: amount },
+            { account: LedgerAccount.OWNER_EQUITY, credit: amount },
+          ],
+    };
+  }
+
   /** Korxonaning butun naqdi (barcha kassalar). */
   private async companyCashBalance(
     manager: EntityManager,
@@ -973,6 +1007,20 @@ export class LedgerService {
       .andWhere('p.opening_at IS NOT NULL')
       .getRawOne<{ total: string }>();
 
+    // Rahbar bilan hisob: kiritgan − olgan (bekor qilinmaganlari).
+    const ownerRow = await this.dataSource
+      .getRepository(OwnerMovement)
+      .createQueryBuilder('m')
+      .select(
+        `COALESCE(SUM(CASE WHEN m.kind = :contribution THEN CAST(m.amount AS DECIMAL)
+                           ELSE -CAST(m.amount AS DECIMAL) END), 0)`,
+        'total',
+      )
+      .where('m.company_id = :companyId', { companyId })
+      .andWhere('m.cancelled_at IS NULL')
+      .setParameter('contribution', OwnerMovementKind.CONTRIBUTION)
+      .getRawOne<{ total: string }>();
+
     const legacyRevenue = Number(revenueRow?.total ?? 0);
     const legacyPayable =
       Number(salaryAccrualRow?.total ?? 0) +
@@ -998,6 +1046,11 @@ export class LedgerService {
         'Boshlang‘ich qoldiq (OPENING_EQUITY)',
         ledgerVal(LedgerAccount.OPENING_EQUITY),
         Number(openingRow?.total ?? 0),
+      ),
+      mk(
+        'Rahbar bilan hisob (OWNER_EQUITY)',
+        ledgerVal(LedgerAccount.OWNER_EQUITY),
+        Number(ownerRow?.total ?? 0),
       ),
       mk(
         'Kassa farqi (CASH_OVER_SHORT)',
@@ -1118,6 +1171,20 @@ export class LedgerService {
         closes.map((c) => ({
           posting: LedgerService.deriveFromCashClose(c),
           actor: c.closedById,
+        })),
+      );
+
+      // Rahbar olgan / kiritgan pul — joyi aniq yozilgan.
+      const ownerMoves = await manager.find(OwnerMovement, {
+        where: { companyId, cancelledAt: IsNull() },
+      });
+      await postAll(
+        ownerMoves.map((m) => ({
+          posting: LedgerService.deriveFromOwnerMovement(
+            m,
+            kinds.get(m.placeId) ?? MoneyPlaceKind.OWNER_CASH,
+          ),
+          actor: m.createdById,
         })),
       );
 

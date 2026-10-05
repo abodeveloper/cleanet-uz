@@ -36,6 +36,7 @@ export { CashCloseRecord } from './cash-close-record.entity';
 export { LedgerEntry } from './ledger-entry.entity';
 export { MoneyPlace } from './money-place.entity';
 export { MoneyTransfer } from './money-transfer.entity';
+export { OwnerMovement } from './owner-movement.entity';
 export { FinancialAuditLog } from './financial-audit-log.entity';
 export { SecurityAuditLog } from './security-audit-log.entity';
 export { DomainAuditLog } from './domain-audit-log.entity';

@@ -280,6 +280,7 @@ export function UsersPage() {
                     <TableCell className="whitespace-nowrap">
                       <PayStructureBadge
                         structure={u.payStructure}
+                        missing={u.payPlanMissing}
                         size="sm"
                       />
                     </TableCell>

@@ -38,14 +38,23 @@ import { PayrollService } from '../payroll/payroll.service';
 import { EmploymentService } from './employment.service';
 import { EmploymentPeriod } from '../../entities/employment-period.entity';
 import { leftOnOf, toDayKey } from '../payroll/employment';
+import {
+  isPayPlanConfigured,
+  requiresPayPlan,
+} from '../../common/settings/company-readiness';
 
 /** Jadval / karta uchun maosh turi (dialogdagi 3 ChoiceCard). */
 export type UserPayStructure = 'work_only' | 'base_only' | 'base_and_work';
 
 function resolvePayStructure(
   plan:
-    Pick<CompensationPlan, 'wageType' | 'workRatesEnabled'> | null | undefined,
+    | Pick<CompensationPlan, 'wageType' | 'workRatesEnabled' | 'configuredAt'>
+    | null
+    | undefined,
 ): UserPayStructure | null {
+  // Xodim yaratilganda yozilgan nol stavkali qator — rahbar hali
+  // belgilamagan (`company-readiness.ts`), «Belgilanmagan» bo'lib ko'rinadi.
+  if (!isPayPlanConfigured(plan)) return null;
   if (!plan) return null;
   if (plan.wageType === WageType.NONE) return 'work_only';
   if (plan.workRatesEnabled === false) return 'base_only';
@@ -113,9 +122,14 @@ export class UsersService {
       qb.andWhere('user.isActive = false');
     }
 
+    // «Belgilangan» — rahbar saqlagan reja (`configured_at`), qator borligi
+    // emas: xodim yaratilganda nol stavkali qator o'zi yoziladi.
     if (query.payStructure === 'unset') {
-      qb.andWhere('plan.id IS NULL');
-    } else if (query.payStructure === 'work_only') {
+      qb.andWhere('(plan.id IS NULL OR plan.configured_at IS NULL)');
+    } else if (query.payStructure) {
+      qb.andWhere('plan.configured_at IS NOT NULL');
+    }
+    if (query.payStructure === 'work_only') {
       qb.andWhere('plan.wage_type = :wageNone', { wageNone: WageType.NONE });
     } else if (query.payStructure === 'base_only') {
       qb.andWhere('plan.wage_type IN (:...baseWages)', {
@@ -160,7 +174,12 @@ export class UsersService {
         ? []
         : await this.planRepo.find({
             where: { companyId, workerId: In(workerIds) },
-            select: ['workerId', 'wageType', 'workRatesEnabled'],
+            select: [
+              'workerId',
+              'wageType',
+              'workRatesEnabled',
+              'configuredAt',
+            ],
           });
     const planByWorker = new Map(plans.map((p) => [p.workerId, p]));
     // «Ishdan ketgan» — bloklanganidan ALOHIDA belgi: ochiq davri yo'q
@@ -192,6 +211,10 @@ export class UsersService {
       data.map((user) => ({
         ...this.withPresence(user),
         payStructure: resolvePayStructure(planByWorker.get(user.id)),
+        // Ishga qo'yilmaydi (to'siq) — ro'yxatda ogohlantirish bo'lib chiqadi.
+        payPlanMissing:
+          requiresPayPlan(user.role) &&
+          !isPayPlanConfigured(planByWorker.get(user.id)),
         leftOn: leftOnByWorker.get(user.id) ?? null,
       })),
       total,

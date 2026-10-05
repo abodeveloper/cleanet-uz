@@ -15,10 +15,6 @@ import {
   Building2,
   Factory,
   MapPin,
-  Banknote,
-  Smartphone,
-  Landmark,
-  type LucideIcon,
 } from "lucide-react";
 import {
   PageHeader,
@@ -36,7 +32,6 @@ import {
   DonutChart,
   ChartEmpty,
 } from "@/components/charts";
-import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -48,28 +43,13 @@ import {
 } from "@/components/ui/table";
 import {
   usePnlReport,
-  useCashFlowReport,
   useLossesReport,
-  type CashFlowAccount,
 } from "@/modules/reports";
-import { cn, formatMoney, formatNumber } from "@/lib/utils";
+import { formatMoney, formatNumber } from "@/lib/utils";
 import { useTranslation } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
 import { CsvExportButton } from "@/components/common/CsvExportButton";
 
-const CASH_FLOW_ACCOUNTS: Record<
-  CashFlowAccount,
-  { icon: LucideIcon; tone: string }
-> = {
-  cash: {
-    icon: Banknote,
-    tone: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400"},
-  click: {
-    icon: Smartphone,
-    tone: "bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-400"},
-  bank: {
-    icon: Landmark,
-    tone: "bg-primary/10 text-primary"}};
 
 export function ReportsFinancePage() {
   const { t } = useTranslation();
@@ -79,7 +59,6 @@ export function ReportsFinancePage() {
     dateFrom: "",
     dateTo: ""});
   const { data, isLoading } = usePnlReport(range);
-  const { data: cashFlow } = useCashFlowReport(range);
   const { data: losses } = useLossesReport(range);
 
   const catLabel = (v: string) =>
@@ -377,94 +356,6 @@ export function ReportsFinancePage() {
               </div>
             </div>
           ) : null}
-
-          {cashFlow && (
-            <div className="space-y-3">
-              <SectionHeading>
-                {t("reports.finance.cashFlowTitle")}
-              </SectionHeading>
-              <p className="text-xs text-muted-foreground">
-                {t("reports.finance.cashFlowNote")}
-              </p>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {cashFlow.accounts.map((acc) => {
-                  const meta = CASH_FLOW_ACCOUNTS[acc.account] ?? {
-                    icon: Wallet,
-                    tone: "bg-muted text-muted-foreground"};
-                  const Icon = meta.icon;
-                  const inflow = Number(acc.inflow);
-                  const outflow = Number(acc.outflow);
-                  return (
-                    <Card key={acc.account} className="overflow-hidden">
-                      <CardContent className="flex h-full flex-col p-3.5 sm:p-4">
-                        <div className="flex items-start gap-3">
-                          <div
-                            className={cn(
-                              "flex size-9 shrink-0 items-center justify-center rounded-lg",
-                              meta.tone,
-                            )}
-                          >
-                            <Icon className="size-4" strokeWidth={1.75} />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-xs font-medium text-muted-foreground">
-                              {t(`finance.ledger.account.${acc.account}`)}
-                            </p>
-                            <p className="mt-0.5 truncate text-lg font-semibold tabular-nums tracking-tight">
-                              {formatMoney(acc.closing)}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="mt-3 space-y-1.5 rounded-lg border border-border/60 bg-muted/30 px-2.5 py-2">
-                          <div className="flex items-center justify-between gap-2 text-xs">
-                            <span className="text-muted-foreground">
-                              {t("reports.finance.cashFlowOpening")}
-                            </span>
-                            <span className="tabular-nums text-foreground/80">
-                              {formatMoney(acc.opening)}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between gap-2 text-xs">
-                            <span className="text-muted-foreground">
-                              {t("reports.finance.cashFlowInflow")}
-                            </span>
-                            <span
-                              className={cn(
-                                "tabular-nums font-medium",
-                                inflow > 0
-                                  ? "text-teal-700 dark:text-teal-400"
-                                  : "text-muted-foreground/70",
-                              )}
-                            >
-                              {inflow > 0 ? "+" : ""}
-                              {formatMoney(acc.inflow)}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between gap-2 text-xs">
-                            <span className="text-muted-foreground">
-                              {t("reports.finance.cashFlowOutflow")}
-                            </span>
-                            <span
-                              className={cn(
-                                "tabular-nums font-medium",
-                                outflow > 0
-                                  ? "text-rose-700/90 dark:text-rose-400"
-                                  : "text-muted-foreground/70",
-                              )}
-                            >
-                              {outflow > 0 ? "−" : ""}
-                              {formatMoney(acc.outflow)}
-                            </span>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  );
-                })}
-              </div>
-            </div>
-          )}
 
           <div className="grid gap-4 lg:grid-cols-2">
             <ChartCard

@@ -1,3 +1,4 @@
+import { MoneyGuideButton } from '@/components/finance/MoneyGuideButton';
 import { useMemo, useState } from "react";
 import {
   Banknote,
@@ -539,6 +540,8 @@ export function CashHandoverPage() {
         title={t("cashHandover.title")}
         description={t("cashHandover.description")}
         icon={Banknote}
+        showHelp={false}
+        action={<MoneyGuideButton />}
       />
 
       {payments?.length ? (

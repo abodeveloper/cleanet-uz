@@ -28,6 +28,7 @@ import {
   SkeletonMetrics,
 } from '~/components/ui';
 import { AttentionRow } from '~/features/dashboard/AttentionRow';
+import { ReadinessCard } from '~/features/dashboard/ReadinessCard';
 import {
   HeroActionCard,
   SectionLabel,
@@ -95,6 +96,9 @@ export function AdminDashboard() {
           />
         )}
       </HeroActionCard>
+
+      {/* Ishga tayyorlik — hammasi sozlangach o'zi yo'qoladi. */}
+      <ReadinessCard />
 
       <View className="gap-2">
         <SectionLabel>{t('dashboard.section.attention')}</SectionLabel>

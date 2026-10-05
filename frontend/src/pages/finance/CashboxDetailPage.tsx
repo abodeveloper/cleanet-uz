@@ -1,0 +1,273 @@
+import { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { ArrowLeft, Landmark, MoreVertical, Pencil, Send, Wallet } from 'lucide-react';
+import { InfoCallout, LoadingState, PageHeader } from '@/components/common';
+import { ClickSettlementDialog } from '@/components/finance/ClickSettlementDialog';
+import { MoneyCardDialog } from '@/components/finance/MoneyCardDialog';
+import { MoneyGuideButton } from '@/components/finance/MoneyGuideButton';
+import { MoneyOpeningDialog } from '@/components/finance/MoneyOpeningDialog';
+import { MoneyTransferDialog } from '@/components/finance/MoneyTransferDialog';
+import { isCashPlace, PLACE_ICON } from '@/components/finance/place-visual';
+import { PlaceMovementsList } from '@/components/finance/PlaceMovementsList';
+import { HeroChip, MoneyHero, heroPrimaryButton } from '@/components/finance/MoneyHero';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { useTranslation } from '@/i18n';
+import { cn, formatMoney } from '@/lib/utils';
+import {
+  moneyPlaceLabel,
+  moneyPlacePurposeKey,
+  sortMoneyPlaces,
+  useMoneyPlaces,
+  usePlaceStatement,
+  type PlaceStatementPeriod,
+} from '@/modules/money';
+import { useAuthStore } from '@/stores/auth-store';
+
+const PERIODS: PlaceStatementPeriod[] = ['today', 'last7', 'thisMonth', 'thisYear'];
+
+/**
+ * Kassa tarixi (`/finance/cashboxes/:id`) — «bu pul bu yerga qanday kelib
+ * qoldi?».
+ *
+ * «Kassalar» faqat qoldiqni ko'rsatardi: kassasida 750 000 so'm turgan
+ * kassir uning qaysi to'lovlardan yig'ilganini hech qayerdan bila
+ * olmasdi. Bu sahifa qoldiqni HARAKATLARGA yoyadi: har qatorda nima
+ * bo'ldi, kim qildi, qancha va shundan keyin qancha qoldi. Eng yuqoridagi
+ * qatorning «Qoldiq» ustuni kartadagi balans bilan mos keladi — ikkalasi
+ * ham daftardan.
+ *
+ * Kassaga oid sozlash amallari (boshlang'ich qoldiq, kartani tahrirlash)
+ * ham SHU yerda: ro'yxatdagi har qatorga osilganda ular asosiy raqamni
+ * ko'mib tashlardi.
+ */
+export function CashboxDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const { t } = useTranslation();
+  const isAdmin = useAuthStore((s) => s.user?.role) === 'company_admin';
+  const [period, setPeriod] = useState<PlaceStatementPeriod>('thisMonth');
+  const { data, isLoading, isFetching } = usePlaceStatement(id, period);
+  const { data: places } = useMoneyPlaces();
+  const [sendOpen, setSendOpen] = useState(false);
+  const [openingOpen, setOpeningOpen] = useState(false);
+  const [cardOpen, setCardOpen] = useState(false);
+  const [clickOpen, setClickOpen] = useState(false);
+
+  const sorted = sortMoneyPlaces(places ?? []);
+  const place = sorted.find((p) => p.id === id) ?? null;
+  const name = (p: Parameters<typeof moneyPlaceLabel>[0]) => {
+    const l = moneyPlaceLabel(p);
+    return t(l.key, l.params);
+  };
+  if (isLoading || !data) {
+    return (
+      <div className="space-y-5">
+        <BackLink />
+        <LoadingState />
+      </div>
+    );
+  }
+
+  const kind = data.place.kind;
+  const balance = Number(data.balance);
+  const negative = balance < -0.005 && isCashPlace(kind);
+  const pendingOut = Number(place?.pendingOut ?? 0);
+  const pendingIn = Number(place?.pendingIn ?? 0);
+  const openingBalance = Number(place?.openingBalance ?? 0);
+  const canOpening = isAdmin && place?.openingBalance != null;
+  const canEdit = isAdmin && (kind === 'card' || (kind === 'cash_drawer' && !!data.place.name));
+
+  return (
+    <div className="space-y-5">
+      <BackLink />
+      <PageHeader
+        title={name(data.place)}
+        description={t(moneyPlacePurposeKey({ ...data.place, userId: data.place.userId }))}
+        icon={PLACE_ICON[kind]}
+        showHelp={false}
+        action={
+          <div className="flex flex-wrap gap-2">
+            <MoneyGuideButton />
+            {/* Sozlash amallari — kamdan-kam kerak bo'ladi, shuning uchun
+                «⋯» ichida. Boshlang'ich qoldiq BIR MARTALIK sozlash: u tepada
+                doim turganda har kuni ko'rinadigan, ma'nosi noaniq tushuncha
+                bo'lib qolardi. Kiritilgach u faqat tarixda — o'z sanasidagi
+                bitta qator. */}
+            {canEdit || canOpening ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" variant="outline" size="icon" aria-label={t('cashboxes.detail.settings')}>
+                    <MoreVertical className="size-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {canEdit ? (
+                    <DropdownMenuItem onClick={() => setCardOpen(true)}>
+                      <Pencil className="size-4" />
+                      {kind === 'card' ? t('cashboxes.card.editTitle') : t('cashboxes.drawer.editTitle')}
+                    </DropdownMenuItem>
+                  ) : null}
+                  {canOpening ? (
+                    <DropdownMenuItem onClick={() => setOpeningOpen(true)}>
+                      <Wallet className="size-4" />
+                      {openingBalance > 0 ? t('cashboxes.opening.edit') : t('cashboxes.opening.set')}
+                    </DropdownMenuItem>
+                  ) : null}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+          </div>
+        }
+      />
+
+      <MoneyHero
+        icon={PLACE_ICON[kind]}
+        label={t('cashboxes.detail.balance')}
+        amount={formatMoney(balance)}
+        amountTone={negative ? 'warn' : 'default'}
+        meta={
+          <>
+            {pendingOut > 0 ? <HeroChip label={t('cashboxes.pendingOut', { amount: formatMoney(pendingOut) })} /> : null}
+            {pendingIn > 0 ? <HeroChip label={t('cashboxes.pendingIn', { amount: formatMoney(pendingIn) })} /> : null}
+          </>
+        }
+        actions={
+          <>
+            {isAdmin && kind === 'click' ? (
+              <Button type="button" className={heroPrimaryButton} onClick={() => setClickOpen(true)}>
+                <Landmark className="size-4" />
+                {t('cashboxes.click.action')}
+              </Button>
+            ) : data.place.canSend && kind !== 'click' ? (
+              <Button type="button" className={heroPrimaryButton} onClick={() => setSendOpen(true)}>
+                <Send className="size-4" />
+                {t('cashboxes.send')}
+              </Button>
+            ) : null}
+          </>
+        }
+      />
+      {negative ? (
+        <InfoCallout tone="warning">
+          {isAdmin ? `${t('cashboxes.negative')} ${t('cashboxes.negativeAdmin')}` : t('cashboxes.negative')}
+        </InfoCallout>
+      ) : null}
+
+      <Card className={cn('overflow-hidden', isFetching && 'opacity-80')}>
+        <CardContent className="space-y-4 p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold">{t('cashboxes.detail.title')}</h2>
+              <p className="text-sm text-muted-foreground">{t('cashboxes.detail.subtitle')}</p>
+            </div>
+            <div className="flex rounded-lg bg-muted p-0.5 text-xs">
+              {PERIODS.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setPeriod(p)}
+                  className={cn(
+                    'rounded-md px-2.5 py-1 font-medium transition-colors',
+                    p === period ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground',
+                  )}
+                >
+                  {t(`cashboxes.detail.period.${p}`)}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Davr bir qatorda: boshida → kirdi → chiqdi → oxirida. */}
+          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border/60 bg-border/60 sm:grid-cols-4">
+            <Sum label={t('cashboxes.detail.opening')} value={formatMoney(Number(data.opening))} />
+            <Sum
+              label={t('cashboxes.detail.totalIn')}
+              value={signed(Number(data.totalIn), '+')}
+              tone="in"
+            />
+            <Sum
+              label={t('cashboxes.detail.totalOut')}
+              value={signed(Number(data.totalOut), '−')}
+              tone="out"
+            />
+            <Sum label={t('cashboxes.detail.closing')} value={formatMoney(Number(data.closing))} strong />
+          </dl>
+        </CardContent>
+
+        <PlaceMovementsList rows={data.rows} empty={t('cashboxes.detail.empty')} />
+        {data.truncated ? (
+          <p className="border-t px-6 py-3 text-xs text-muted-foreground">
+            {t('cashboxes.detail.truncated')}
+          </p>
+        ) : null}
+      </Card>
+
+      <MoneyTransferDialog
+        open={sendOpen}
+        onOpenChange={setSendOpen}
+        places={sorted}
+        fromId={data.place.id}
+      />
+      <MoneyOpeningDialog place={openingOpen ? place : null} onClose={() => setOpeningOpen(false)} />
+      <MoneyCardDialog
+        open={cardOpen}
+        onOpenChange={setCardOpen}
+        card={place}
+        kind={kind === 'card' ? 'card' : 'cash_drawer'}
+      />
+      <ClickSettlementDialog open={clickOpen} onOpenChange={setClickOpen} balance={balance} />
+    </div>
+  );
+}
+
+/** Nol summaga ishora qo'yilmaydi — «+0 so'm» o'qilmaydi. */
+function signed(n: number, sign: '+' | '−') {
+  return n > 0.005 ? `${sign}${formatMoney(n)}` : formatMoney(0);
+}
+
+function BackLink() {
+  const { t } = useTranslation();
+  return (
+    <Link
+      to="/finance/cashboxes"
+      className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+    >
+      <ArrowLeft className="size-4" />
+      {t('cashboxes.detail.back')}
+    </Link>
+  );
+}
+
+function Sum({
+  label,
+  value,
+  tone,
+  strong,
+}: {
+  label: string;
+  value: string;
+  tone?: 'in' | 'out';
+  strong?: boolean;
+}) {
+  return (
+    <div className="bg-card px-4 py-3">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd
+        className={cn(
+          'mt-0.5 tabular-nums',
+          strong ? 'text-base font-bold' : 'text-sm font-semibold',
+          tone === 'in' && 'text-emerald-700 dark:text-emerald-400',
+          tone === 'out' && 'text-red-700 dark:text-red-400',
+        )}
+      >
+        {value}
+      </dd>
+    </div>
+  );
+}

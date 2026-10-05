@@ -37,10 +37,13 @@ import { ReportsWorkforcePage } from '@/pages/reports/ReportsWorkforcePage';
 import { ReportsWorkerDetailPage } from '@/pages/reports/ReportsWorkerDetailPage';
 import { ReportsCustomersPage } from '@/pages/reports/ReportsCustomersPage';
 import { ReportsFinancePage } from '@/pages/reports/ReportsFinancePage';
+import { ReportsCashFlowPage } from '@/pages/reports/ReportsCashFlowPage';
 import { OperationsLogisticsPage } from '@/pages/operations/OperationsLogisticsPage';
 import { WaiversPage } from '@/pages/finance/WaiversPage';
 import { WaiverRequestsPage } from '@/pages/finance/WaiverRequestsPage';
 import { CashClosePage } from '@/pages/finance/CashClosePage';
+import { OwnerAccountPage } from '@/pages/finance/OwnerAccountPage';
+import { CashboxDetailPage } from '@/pages/finance/CashboxDetailPage';
 import { CashboxesPage } from '@/pages/finance/CashboxesPage';
 import { FinancialAuditPage } from '@/pages/finance/FinancialAuditPage';
 import { SecurityAuditPage } from '@/pages/security/SecurityAuditPage';
@@ -314,6 +317,14 @@ function AppRoutes() {
           element={<GuardedPage path="/finance" element={<CashboxesPage />} />}
         />
         <Route
+          path="finance/owner"
+          element={<GuardedPage path="/finance/owner" element={<OwnerAccountPage />} />}
+        />
+        <Route
+          path="finance/cashboxes/:id"
+          element={<GuardedPage path="/finance" element={<CashboxDetailPage />} />}
+        />
+        <Route
           path="finance/expenses"
           element={<GuardedPage path="/finance/expenses" element={<ExpensesPage />} />}
         />
@@ -417,6 +428,10 @@ function AppRoutes() {
         <Route
           path="reports/customers"
           element={<GuardedPage path="/reports/customers" element={<ReportsCustomersPage />} />}
+        />
+        <Route
+          path="reports/cash-flow"
+          element={<GuardedPage path="/reports/cash-flow" element={<ReportsCashFlowPage />} />}
         />
         <Route
           path="reports/finance"

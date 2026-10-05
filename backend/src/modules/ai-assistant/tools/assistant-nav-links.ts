@@ -126,6 +126,7 @@ const PAGES: PageDef[] = [
   { href: '/finance/waivers', label: 'Kechishlar', roles: ADMIN_CASH },
   { href: '/finance/cash-close', label: 'Kunlik yopish', roles: ADMIN_CASH },
   { href: '/finance/cashboxes', label: 'Kassalar', roles: ADMIN_CASH },
+  { href: '/finance/owner', label: 'Rahbar hisobi', roles: [UserRole.COMPANY_ADMIN] },
   { href: '/payroll/payday', label: 'Maosh berish', roles: ADMIN_CASH },
   { href: '/payroll', label: 'Ish haqi varaqalari', roles: ADMIN_CASH },
   {
@@ -186,6 +187,7 @@ const PAGES: PageDef[] = [
     label: 'Foyda va zarar',
     roles: [UserRole.COMPANY_ADMIN],
   },
+  { href: '/reports/cash-flow', label: 'Pul harakati', roles: [UserRole.COMPANY_ADMIN] },
   // Shaxsiy sahifalar — IKKITA: «Hisobim» (pul: qoldiq, tarix, jarimalar,
   // tarif) va «Natijalarim» (bajarilgan ishlar + statistika). Eski /my-pay,
   // /my-penalties, /my-stats saytda shu ikkisiga yo'naltiriladi.
@@ -279,6 +281,8 @@ const PREFIX_TO_HREF: Record<string, string> = {
   '/finance/waiver-requests': '/finance/waivers',
   '/finance/cash-close': '/finance/cash-close',
   '/finance/cashboxes': '/finance/cashboxes',
+  '/finance/owner': '/finance/owner',
+  '/reports/cash-flow': '/reports/cash-flow',
   '/cash-handover': '/cash-handover',
   '/payroll': '/payroll',
   '/services': '/services',

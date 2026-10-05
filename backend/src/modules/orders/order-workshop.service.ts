@@ -55,6 +55,7 @@ import {
   RewashItemDto,
   UpdateItemStatusDto,
 } from './dto/order.dto';
+import { PayReadinessService } from '../payroll/pay-readiness.service';
 
 /**
  * SEX oqimi: o'lchash, yuvish, quritish, qadoqlash va jamoa (yuvuvchi/
@@ -85,6 +86,8 @@ export class OrderWorkshopService {
     private readonly activityLogService: OrderActivityLogService,
     private readonly dataSource: DataSource,
     private readonly support: OrderSupportService,
+    // Ishga qo'yish/tayinlashda ish haqi tayyorligi (`company-readiness.ts`).
+    private readonly payReadiness: PayReadinessService,
   ) {}
 
   async recomputePackagerShares(
@@ -545,6 +548,21 @@ export class OrderWorkshopService {
       companyId,
     );
 
+    // Ish haqi tayyorligi ish BOSHLANISHIDA: tarif ish tugaganda
+    // muzlatiladi, 0 bo'lsa keyin tuzatib bo'lmaydi.
+    await this.payReadiness.assertCanWork(
+      companyId,
+      [leadId, ...helperIds],
+      user.userId,
+      {
+        role:
+          item.order?.fulfillmentMode === OrderFulfillmentMode.ON_SITE
+            ? WorkLogRole.ON_SITE_WASHER
+            : WorkLogRole.WASHER,
+        serviceIds: [item.serviceId],
+      },
+    );
+
     item.workerId = leadId;
     item.kpiCounted = !item.isRewash;
     const fromStatus = item.itemStatus;
@@ -698,6 +716,15 @@ export class OrderWorkshopService {
         'Sex buyumiga faqat sex yuvuvchisi qo‘shila oladi',
       );
     }
+    await this.payReadiness.assertCanWork(
+      companyId,
+      [user.userId],
+      user.userId,
+      {
+        role: isOnSite ? WorkLogRole.ON_SITE_WASHER : WorkLogRole.WASHER,
+        serviceIds: [item.serviceId],
+      },
+    );
 
     const existing = await this.itemWasherRepo.findOne({
       where: { orderItemId: item.id, workerId: user.userId, companyId },
@@ -889,6 +916,16 @@ export class OrderWorkshopService {
     targetActive.add(leadId);
 
     const existingById = new Map(rows.map((r) => [r.workerId, r]));
+    // Faqat YANGI qo'shilayotganlar — jamoadagilar allaqachon tekshirilgan.
+    await this.payReadiness.assertCanWork(
+      companyId,
+      [...targetActive].filter((id) => !existingById.has(id)),
+      user.userId,
+      {
+        role: isOnSite ? WorkLogRole.ON_SITE_WASHER : WorkLogRole.WASHER,
+        serviceIds: [item.serviceId],
+      },
+    );
 
     await this.dataSource.transaction(async (manager) => {
       // Targetda yo‘qlar (shu jumladan eski lead) olib tashlanadi
@@ -1071,6 +1108,13 @@ export class OrderWorkshopService {
     const helperIds = await this.resolvePackagerIds(
       (dto.additionalPackagerIds ?? []).filter((id) => id !== leadId),
       companyId,
+    );
+
+    await this.payReadiness.assertCanWork(
+      companyId,
+      [leadId, ...helperIds],
+      user.userId,
+      { role: WorkLogRole.PACKAGER, serviceIds: [item.serviceId] },
     );
 
     item.packagerId = leadId;
@@ -1520,6 +1564,15 @@ export class OrderWorkshopService {
           : "Sizning so'rovingiz allaqachon yuborilgan, tasdiq kutilmoqda",
       );
     }
+    await this.payReadiness.assertCanWork(
+      companyId,
+      [user.userId],
+      user.userId,
+      {
+        role: WorkLogRole.PACKAGER,
+        serviceIds: [item.serviceId],
+      },
+    );
 
     await this.itemPackagerRepo.save(
       this.itemPackagerRepo.create({
@@ -1658,6 +1711,13 @@ export class OrderWorkshopService {
     if (leadId) targetActive.add(leadId);
 
     const existingById = new Map(rows.map((r) => [r.workerId, r]));
+    // Faqat YANGI qo'shilayotganlar — jamoadagilar allaqachon tekshirilgan.
+    await this.payReadiness.assertCanWork(
+      companyId,
+      [...targetActive].filter((id) => !existingById.has(id)),
+      user.userId,
+      { role: WorkLogRole.PACKAGER, serviceIds: [item.serviceId] },
+    );
 
     await this.dataSource.transaction(async (manager) => {
       for (const row of rows) {

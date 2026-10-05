@@ -952,6 +952,13 @@ export enum LedgerAccount {
    * Daromad EMAS — aks holda birinchi kun «tushum» soxta ko'payardi.
    */
   OPENING_EQUITY = 'opening_equity',
+  /**
+   * Rahbar (ta'sischi) bilan hisob (kapital): rahbar korxonadan olgan pul
+   * (debit) va korxonaga kiritgan pul (credit). Xarajat ham, daromad ham
+   * EMAS — aks holda rahbar o'ziga pul olgan oyda korxona «zarar ko'rgan»,
+   * pul kiritgan oyda esa «foyda qilgan» bo'lib chiqardi.
+   */
+  OWNER_EQUITY = 'owner_equity',
 }
 
 /** Hisobning normal tomoni — balansni to'g'ri ishorada hisoblash uchun. */
@@ -976,6 +983,7 @@ export const LEDGER_ACCOUNT_NORMAL_SIDE: Record<
   [LedgerAccount.CASH_OVER_SHORT]: LedgerNormalSide.DEBIT,
   [LedgerAccount.CARD]: LedgerNormalSide.DEBIT,
   [LedgerAccount.OPENING_EQUITY]: LedgerNormalSide.CREDIT,
+  [LedgerAccount.OWNER_EQUITY]: LedgerNormalSide.CREDIT,
 };
 
 /** To'lov usulini pul hisobiga bog'laydi. */
@@ -1009,6 +1017,10 @@ export enum LedgerEntryType {
   TRANSFER = 'transfer',
   /** Boshlang'ich qoldiq — tizimga kirishdan oldin joyda bo'lgan pul. */
   OPENING = 'opening',
+  /** Rahbar korxonadan pul oldi (foydadan ulush). */
+  OWNER_DRAW = 'owner_draw',
+  /** Rahbar korxonaga o'z pulini kiritdi. */
+  OWNER_CONTRIBUTION = 'owner_contribution',
   /** Qo'lda tuzatish/ochilish qoldig'i. */
   MANUAL = 'manual',
 }
@@ -1025,6 +1037,8 @@ export enum LedgerRefType {
   MONEY_TRANSFER = 'money_transfer',
   /** Pul joyining o'zi — boshlang'ich qoldiq yozuvi. */
   MONEY_PLACE = 'money_place',
+  /** Rahbar pul oldi / kiritdi (`owner_movements`). */
+  OWNER_MOVEMENT = 'owner_movement',
   MANUAL = 'manual',
 }
 
@@ -1051,6 +1065,17 @@ export enum MoneyPlaceKind {
    * bitta, o'zi ochiladi.
    */
   CLICK = 'click',
+}
+
+/**
+ * Rahbarning korxona puli bilan harakati. Ikkalasi ham foyda-zararga
+ * TA'SIR QILMAYDI — faqat pul joyidagi qoldiqni o'zgartiradi.
+ */
+export enum OwnerMovementKind {
+  /** Rahbar korxonadan pul oldi. */
+  DRAW = 'draw',
+  /** Rahbar korxonaga pul kiritdi. */
+  CONTRIBUTION = 'contribution',
 }
 
 /** Pul joylari orasidagi o'tkazma holati — oluvchi tasdiqlaguncha `pending`. */

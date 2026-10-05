@@ -1,3 +1,5 @@
+import { BookOpenText } from 'lucide-react-native';
+import { MoneyGuideSheet } from '~/features/finance/MoneyGuideSheet';
 import { useRouter } from 'expo-router';
 import {
   Banknote,
@@ -8,7 +10,7 @@ import {
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { moneyPlaceLabel, sortMoneyPlaces, type MoneyPlaceKind } from '@/modules/money';
+import { moneyPlaceLabel, sortMoneyPlaces, useMoneyPlaces, type MoneyPlaceKind } from '@/modules/money';
 import {
   useCashClose,
   useReopenCashClose,
@@ -16,6 +18,7 @@ import {
 } from '@/modules/reports';
 import {
   Button,
+  IconButton,
   Card,
   CardHeader,
   Callout,
@@ -45,12 +48,15 @@ type DetailTab = 'payments' | 'expenses' | 'salary' | 'transfers' | 'pending';
  */
 export default function CashCloseScreen() {
   const { t } = useTranslation();
+  const [guideOpen, setGuideOpen] = useState(false);
   const { formatDate, formatDateTime } = useFormatDate();
   const labels = useLabels();
 
   const [date, setDate] = useState(() => toBusinessDateKey(new Date()));
   const [counted, setCounted] = useState('');
   const [note, setNote] = useState('');
+  // Rahbarga topshiriladigan summa; `null` — o'zgartirilmagan: hammasi (web bilan bir xil).
+  const [handover, setHandover] = useState<string | null>(null);
   const [confirmClose, setConfirmClose] = useState(false);
   const [confirmReopen, setConfirmReopen] = useState(false);
   const [detailTab, setDetailTab] = useState<DetailTab>('payments');
@@ -60,6 +66,7 @@ export default function CashCloseScreen() {
   const isAdmin = useCurrentUser()?.role === 'company_admin';
 
   const { data, isLoading, refetch, isRefetching } = useCashClose(date, placeId);
+  const staffCashIn = Number(data?.staffCashIn ?? 0);
   const save = useSaveCashClose();
   const reopen = useReopenCashClose();
   const canClose = Boolean(data?.canClose);
@@ -73,12 +80,28 @@ export default function CashCloseScreen() {
   const expected = Number(data?.netCashExpected ?? 0);
   const countedValue = toNumberValue(counted) ?? 0;
   const diff = countedValue - expected;
+  const canHandover = data?.place.kind === 'cash_drawer';
+  // Web `CashClosePage` bilan bir xil: bir nechta rahbar bo'lsa — QAYSI
+  // rahbarga topshirilishi tanlanadi; bittada server o'zi biladi.
+  const placesQ = useMoneyPlaces(canHandover);
+  const [handoverTo, setHandoverTo] = useState<string | null>(null);
+  const ownerTargets = sortMoneyPlaces((placesQ.data ?? []).filter((p) => p.kind === 'owner_cash'));
+  const handoverTarget =
+    ownerTargets.length > 1
+      ? (ownerTargets.find((p) => p.id === handoverTo) ??
+        ownerTargets.find((p) => p.mine) ??
+        ownerTargets[0])
+      : null;
+  const handoverText = handover ?? (counted ? String(countedValue) : '');
+  const handoverValue = toNumberValue(handoverText) ?? 0;
+  const handoverTooMuch = Boolean(counted) && handoverValue > countedValue + 0.01;
 
   return (
     <>
       <ScreenHeader
         title={t('finance.cashClose.title')}
         subtitle={t('finance.cashClose.description')}
+        right={<IconButton icon={BookOpenText} accessibilityLabel={t('moneyGuide.title')} onPress={() => setGuideOpen(true)} />}
       />
 
       <Screen onRefresh={() => void refetch()} refreshing={isRefetching}>
@@ -137,11 +160,26 @@ export default function CashCloseScreen() {
                 label={t('finance.cashClose.openingBalance')}
                 value={formatMoney(data?.openingBalance ?? 0)}
               />
-              <StatRow
-                label={t('finance.cashClose.cashIn')}
-                value={`+ ${formatMoney(data?.cashIn ?? 0)}`}
-                tone="success"
-              />
+              {staffCashIn > 0 ? (
+                <>
+                  <StatRow
+                    label={t('finance.cashClose.cashInDirect')}
+                    value={`+ ${formatMoney(Number(data?.cashIn ?? 0) - staffCashIn)}`}
+                    tone="success"
+                  />
+                  <StatRow
+                    label={t('finance.cashClose.cashInStaff')}
+                    value={`+ ${formatMoney(staffCashIn)}`}
+                    tone="success"
+                  />
+                </>
+              ) : (
+                <StatRow
+                  label={t('finance.cashClose.cashIn')}
+                  value={`+ ${formatMoney(data?.cashIn ?? 0)}`}
+                  tone="success"
+                />
+              )}
               <StatRow
                 label={t('finance.cashClose.expenses')}
                 value={`− ${formatMoney(data?.expensesTotal ?? 0)}`}
@@ -163,6 +201,20 @@ export default function CashCloseScreen() {
                 <StatRow
                   label={t('finance.cashClose.transfersOut')}
                   value={`− ${formatMoney(data?.transfersOut ?? 0)}`}
+                  tone="destructive"
+                />
+              ) : null}
+              {Number(data?.ownerIn ?? 0) > 0 ? (
+                <StatRow
+                  label={t('finance.cashClose.ownerIn')}
+                  value={`+ ${formatMoney(data?.ownerIn ?? 0)}`}
+                  tone="success"
+                />
+              ) : null}
+              {Number(data?.ownerOut ?? 0) > 0 ? (
+                <StatRow
+                  label={t('finance.cashClose.ownerOut')}
+                  value={`− ${formatMoney(data?.ownerOut ?? 0)}`}
                   tone="destructive"
                 />
               ) : null}
@@ -208,6 +260,32 @@ export default function CashCloseScreen() {
                   {t('finance.cashClose.diffEmpty')}
                 </Text>
               )}
+              {canHandover && counted && !isClosed && canClose ? (
+                <NumberField
+                  label={t('finance.cashClose.handoverLabel')}
+                  value={handoverText}
+                  onChangeValue={setHandover}
+                  error={handoverTooMuch ? t('finance.cashClose.handoverTooMuch') : undefined}
+                  hint={t('finance.cashClose.handoverRest', {
+                    amount: formatMoney(Math.max(0, countedValue - handoverValue)),
+                  })}
+                />
+              ) : null}
+              {canHandover && counted && !isClosed && canClose && handoverTarget ? (
+                <Select
+                  label={t('finance.cashClose.handoverTo')}
+                  value={handoverTarget.id}
+                  onChange={setHandoverTo}
+                  options={ownerTargets.map((p) => ({ value: p.id, label: placeName(p) }))}
+                />
+              ) : null}
+              {record?.handover ? (
+                <Text variant="caption" tone="muted" className="py-1.5">
+                  {t(`finance.cashClose.handoverStatus.${record.handover.status}`, {
+                    amount: formatMoney(Number(record.handover.amount)),
+                  })}
+                </Text>
+              ) : null}
               <TextField
                 label={t('finance.cashClose.noteLabel')}
                 placeholder={t('finance.cashClose.notePlaceholder')}
@@ -402,7 +480,7 @@ export default function CashCloseScreen() {
                   size="lg"
                   fullWidth
                   haptic="medium"
-                  disabled={!counted}
+                  disabled={!counted || handoverTooMuch}
                   onPress={() => setConfirmClose(true)}
                 />
               </View>
@@ -416,11 +494,15 @@ export default function CashCloseScreen() {
         onClose={() => setConfirmClose(false)}
         loading={save.isPending}
         title={t('finance.cashClose.confirmCloseTitle')}
-        description={t('finance.cashClose.confirmCloseDesc', {
+        description={`${t('finance.cashClose.confirmCloseDesc', {
           date: formatDate(`${date}T12:00:00Z`),
           counted: formatMoney(countedValue),
           diff: formatMoney(diff),
-        })}
+        })}${
+          canHandover && handoverValue > 0
+            ? ` ${t('finance.cashClose.confirmHandover', { amount: formatMoney(handoverValue) })}`
+            : ''
+        }`}
         confirmLabel={t('finance.cashClose.closeDay')}
         onConfirm={() =>
           save.mutate(
@@ -430,8 +512,19 @@ export default function CashCloseScreen() {
               countedCash: countedValue,
               note: note.trim() || undefined,
               close: true,
+              ...(canHandover && handoverValue > 0
+                ? {
+                    handoverAmount: handoverValue,
+                    ...(handoverTarget ? { handoverToPlaceId: handoverTarget.id } : {}),
+                  }
+                : {}),
             },
-            { onSuccess: () => setConfirmClose(false) },
+            {
+              onSuccess: () => {
+                setConfirmClose(false);
+                setHandover(null);
+              },
+            },
           )
         }
       />
@@ -453,6 +546,7 @@ export default function CashCloseScreen() {
         }
       />
 
+      <MoneyGuideSheet visible={guideOpen} onClose={() => setGuideOpen(false)} pathname="/finance/cash-close" />
     </>
   );
 }

@@ -73,15 +73,28 @@ async function main() {
     const openings: [MoneyPlaceKind, number][] = [
       [MoneyPlaceKind.OWNER_CASH, 5_000_000],
       [MoneyPlaceKind.CASH_DRAWER, 500_000],
-      [MoneyPlaceKind.BANK, 12_000_000],
     ];
     for (const { id } of companies) {
       for (const [kind, amount] of openings) {
-        const placeId = await resolver.singleton(dataSource.manager, id, kind);
+        // Rahbar kassasi ODAM bo'yicha — eng eski rahbarniki ochiladi.
+        const placeId =
+          kind === MoneyPlaceKind.OWNER_CASH
+            ? await resolver.defaultOwnerCash(dataSource.manager, id)
+            : await resolver.singleton(dataSource.manager, id, kind);
         await dataSource.query(
           `UPDATE money_places
               SET opening_balance = $1,
-                  opening_at = (SELECT created_at FROM companies WHERE id = $2)
+                  -- Birinchi pul harakatidan OLDIN: aks holda seed yozgan
+                  -- oyliklar tarixda manfiy qoldiq bo'lib ko'rinardi.
+                  opening_at = (
+                    SELECT LEAST(
+                      c.created_at,
+                      COALESCE((SELECT MIN(created_at) FROM payments WHERE company_id = $2), c.created_at),
+                      COALESCE((SELECT MIN(spent_at) FROM expenses WHERE company_id = $2), c.created_at),
+                      COALESCE((SELECT MIN(paid_at) FROM employee_payments WHERE company_id = $2), c.created_at)
+                    ) - interval '1 minute'
+                    FROM companies c WHERE c.id = $2
+                  )
             WHERE id = $3`,
           [amount, id, placeId],
         );

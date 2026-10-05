@@ -117,6 +117,7 @@ import {
 } from "@/modules/companies/action-permissions";
 import { ActionPermissionSettingsCard } from "@/components/settings/ActionPermissionSettingsCard";
 import { useUrlTabs } from "@/hooks/useUrlTabs";
+import { ReadinessCard } from "@/components/readiness/ReadinessCard";
 import { telegramBenefitKeys } from "@/lib/telegram-bot-caps";
 
 // Chap tomonda vertikal navigatsiya (desktop), mobil'da tepada gorizontal scroll.
@@ -883,6 +884,9 @@ export function SettingsPage() {
         description={t("settings.description")}
         icon={Settings}
       />
+
+      {/* Sidebar badge'i shu yerga olib keladi — nima sozlanmagani ko'rinsin. */}
+      {isCompanyAdmin && <ReadinessCard />}
 
       <Tabs
         value={tab}

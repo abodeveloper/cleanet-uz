@@ -15,10 +15,17 @@ import { User } from './user.entity';
  */
 @Entity('money_places')
 @Index('IDX_money_places_company_kind', ['companyId', 'kind'])
-// Kassirning kassasi bitta; karta esa bir odamda bir nechta bo'lishi mumkin.
+// Bir xodim faqat BITTA ochiq kassaga mas'ul (arxivlangani hisobga
+// kirmaydi); karta esa bir odamda bir nechta bo'lishi mumkin.
 @Index('UQ_money_places_user', ['companyId', 'userId'], {
   unique: true,
-  where: `"user_id" IS NOT NULL AND "kind" = 'cash_drawer'`,
+  where: `"user_id" IS NOT NULL AND "kind" = 'cash_drawer' AND "archived_at" IS NULL`,
+})
+// Rahbar kassasi ODAM bo'yicha: har rahbarda bittadan (ikkita rahbar bitta
+// cho'ntakni ulashmaydi).
+@Index('UQ_money_places_owner', ['companyId', 'userId'], {
+  unique: true,
+  where: `"user_id" IS NOT NULL AND "kind" = 'owner_cash' AND "archived_at" IS NULL`,
 })
 export class MoneyPlace extends BaseTenantEntity {
   @Column({

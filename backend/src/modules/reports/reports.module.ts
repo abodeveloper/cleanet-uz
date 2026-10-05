@@ -22,6 +22,7 @@ import { MoneyPlace } from '../../entities/money-place.entity';
 import { MoneyTransfer } from '../../entities/money-transfer.entity';
 import { ReportsService } from './reports.service';
 import { CashCloseService } from './cash-close.service';
+import { PlaceStatementService } from './place-statement.service';
 
 @Module({
   imports: [
@@ -48,7 +49,7 @@ import { CashCloseService } from './cash-close.service';
     FinancialAuditModule,
   ],
   controllers: [ReportsController],
-  providers: [ReportsService, CashCloseService],
+  providers: [ReportsService, CashCloseService, PlaceStatementService],
   exports: [ReportsService],
 })
 export class ReportsModule {}

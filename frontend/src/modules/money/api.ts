@@ -1,5 +1,15 @@
 import { api } from '@/api';
-import type { CreateMoneyTransferInput, MoneyPlace, MoneyTransfer, SaveCardInput } from './types';
+import type {
+  CreateMoneyTransferInput,
+  CreateOwnerMovementInput,
+  MoneyPlace,
+  MoneyTransfer,
+  OwnerMovement,
+  OwnerSummary,
+  PlaceStatement,
+  PlaceStatementPeriod,
+  SaveCardInput,
+} from './types';
 
 export const moneyApi = {
   places: () =>
@@ -20,13 +30,33 @@ export const moneyApi = {
     api
       .get<{ id: string; name: string | null; userName: string | null }[]>('/money/cards')
       .then((r) => r.data),
-  createCard: (input: SaveCardInput) => api.post('/money/cards', input).then((r) => r.data),
-  updateCard: (id: string, input: SaveCardInput) =>
-    api.patch(`/money/cards/${id}`, input).then((r) => r.data),
+  createCard: (input: SaveCardInput, kind: 'card' | 'cash_drawer' = 'card') =>
+    api.post(kind === 'card' ? '/money/cards' : '/money/drawers', input).then((r) => r.data),
+  updateCard: (id: string, input: SaveCardInput, kind: 'card' | 'cash_drawer' = 'card') =>
+    api.patch(`/money/${kind === 'card' ? 'cards' : 'drawers'}/${id}`, input).then((r) => r.data),
   settleClick: (input: { received: number; fee?: number; note?: string }) =>
     api.post('/money/click-settlement', input).then((r) => r.data),
   setOpening: (v: { id: string; amount: number }) =>
     api.put(`/money/places/${v.id}/opening`, { amount: v.amount }).then((r) => r.data),
+  ownerMovements: () => api.get<OwnerMovement[]>('/money/owner').then((r) => r.data),
+  createOwnerMovement: (input: CreateOwnerMovementInput) =>
+    api.post<OwnerMovement[]>('/money/owner', input).then((r) => r.data),
+  cancelOwnerMovement: (v: { id: string; reason: string }) =>
+    api.post<OwnerMovement[]>(`/money/owner/${v.id}/cancel`, { reason: v.reason }).then((r) => r.data),
+  ownerSummary: () => api.get<OwnerSummary>('/money/owner/summary').then((r) => r.data),
+  setOwnerReserve: (amount: number) =>
+    api.put<OwnerSummary>('/money/owner/reserve', { amount }).then((r) => r.data),
+  /** `range` — davr kaliti yoki bitta biznes kuni (`YYYY-MM-DD`). */
+  placeStatement: (id: string, range: PlaceStatementPeriod | { date: string }) =>
+    api
+      .get<PlaceStatement>(`/reports/finance/places/${id}/statement`, {
+        params:
+          typeof range === 'string'
+            ? { period: range }
+            : { period: 'custom', dateFrom: range.date, dateTo: range.date },
+      })
+      .then((r) => r.data),
+  addBank: () => api.post('/money/bank').then((r) => r.data),
   cancel: (id: string) =>
     api.post<MoneyTransfer>(`/money/transfers/${id}/cancel`).then((r) => r.data),
 };

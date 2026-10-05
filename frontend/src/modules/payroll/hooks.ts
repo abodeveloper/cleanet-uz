@@ -140,6 +140,8 @@ export function useUpdateCompensationPlan(workerId: string) {
       // «kelgusi o'zgarish» bloki sahifa yangilanmaguncha chiqmasdi.
       qc.invalidateQueries({ queryKey: [KEY] });
       qc.invalidateQueries({ queryKey: queryKeys.users.all });
+      // Saqlangan reja xodimni «Ishga tayyorlik» ro'yxatidan chiqaradi.
+      qc.invalidateQueries({ queryKey: queryKeys.readiness });
       // Xabarni oyna o'zi chiqaradi — u shart QACHONDAN boshlanishini biladi.
     },
     onError: appToast.fromError,

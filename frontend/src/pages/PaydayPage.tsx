@@ -1,3 +1,4 @@
+import { MoneyGuideButton } from '@/components/finance/MoneyGuideButton';
 import { LeftOnLine } from '@/components/users/LeftOnLine';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -62,6 +63,7 @@ export function PaydayPage() {
         title={t('payday.title')}
         description={t('payday.subtitle')}
         icon={HandCoins}
+        action={<MoneyGuideButton />}
       />
 
       {isLoading || !data ? <LoadingState /> : null}

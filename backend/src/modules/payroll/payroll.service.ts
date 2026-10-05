@@ -4559,6 +4559,9 @@ export class PayrollService {
     const before = isNew ? null : this.compensationPlanSnapshot(plan);
 
     this.applyPlanDto(plan, dto, worker, settings);
+    // Rahbar rejani shu yo'l bilan saqlagani — ongli qaror («0 so'm» ham).
+    // Xodim yaratilganda `syncPlanBase` yozgan qator bu belgini OLMAYDI.
+    plan.configuredAt ??= new Date();
 
     // «Faqat asosiy maosh»ga o'tilmoqda — to'lanmagan ish haqi avval
     // hisobga yozib qo'yiladi (pul yo'qolmasin), keyin tarif o'zgaradi.

@@ -673,7 +673,8 @@ export interface PnlReport {
 export type CashFlowAccount =
   | 'cash'
   | 'click'
-  | 'bank';
+  | 'bank'
+  | 'card';
 
 export interface CashFlowReport {
   from: string;
@@ -691,6 +692,14 @@ export interface CashFlowReport {
     outflow: string;
     closing: string;
   };
+  /**
+   * Toifalar bo'yicha (ДДС): `payment_order`, `payment_advance`,
+   * `payment_debt`, `owner_contribution`, `refund`, `salary`, `owner_draw`,
+   * `cash_difference`, `other` yoki `expense:<toifa>`. Ichki o'tkazmalar
+   * kirmaydi.
+   */
+  inflows: { key: string; amount: string }[];
+  outflows: { key: string; amount: string }[];
 }
 
 /** Yo'qotishlar hisoboti: yo'qolgan buyum, tovon, jarima va sof zarar. */

@@ -15,10 +15,12 @@ import {
   LedgerEntryType,
   LedgerRefType,
   MoneyPlaceKind,
+  MoneyTransferStatus,
   PaymentStatus,
   UserRole,
 } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
+import { isCollectedByStaff } from './payment-source';
 import { TenantService } from '../../common/services/tenant.service';
 import { resolveDateRange } from '../../common/utils/date-range.util';
 import { CashCloseRecord } from '../../entities/cash-close-record.entity';
@@ -30,7 +32,8 @@ import { MoneyTransfer } from '../../entities/money-transfer.entity';
 import { Payment } from '../../entities/payment.entity';
 import { cashCloseOccurredAt, LedgerService } from '../ledger/ledger.service';
 import { MoneyPlaceResolver } from '../ledger/money-place-resolver.service';
-import { canManagePlace, canSeePlaceBalance } from '../ledger/money-place-rules';
+import { MoneyPlacesService } from '../ledger/money-places.service';
+import { canManagePlace, canSeePlaceBalance, placeUserName } from '../ledger/money-place-rules';
 
 const CENT = 0.005;
 
@@ -45,6 +48,8 @@ export interface SaveCashCloseInput {
   countedCash: number | string;
   note?: string;
   close?: boolean;
+  handoverAmount?: number;
+  handoverToPlaceId?: string;
 }
 
 /**
@@ -73,6 +78,7 @@ export class CashCloseService {
     private readonly tenantService: TenantService,
     private readonly resolver: MoneyPlaceResolver,
     private readonly ledgerService: LedgerService,
+    private readonly moneyPlaces: MoneyPlacesService,
   ) {}
 
   async get(query: CashCloseQuery, user: AuthUser) {
@@ -88,7 +94,11 @@ export class CashCloseService {
     if (!Number.isFinite(counted) || counted < 0) {
       throw new BadRequestException("Sanab topilgan summa noto'g'ri");
     }
-    return this.dataSource.transaction(async (manager) => {
+    const handover = input.close ? Math.round(Number(input.handoverAmount ?? 0) * 100) / 100 : 0;
+    if (handover > counted + 0.01) {
+      throw new BadRequestException('Topshiriladigan summa sanalgan puldan ko‘p bo‘lishi mumkin emas');
+    }
+    const result = await this.dataSource.transaction(async (manager) => {
       const place = await this.resolvePlace(manager, companyId, input.placeId, user);
       if (!canManagePlace(place, user)) {
         throw new ForbiddenException(
@@ -131,8 +141,40 @@ export class CashCloseService {
           createdById: user.userId,
         });
       }
-      return this.build(manager, companyId, { date: input.date, placeId: place.id }, user);
+      return { recordId: saved.id, placeId: place.id };
     });
+
+    // Yopish va topshirish BITTA amal: farq yozilgach (kassa qoldig'i =
+    // sanalgan pul) qolganini rahbarga topshiramiz. Oluvchi «Qabul qildim»
+    // demaguncha pul shu kassada turadi — ikki tomonlama qoida o'zgarmaydi.
+    if (handover > 0) {
+      const to =
+        input.handoverToPlaceId ??
+        // Oluvchi tanlanmagan: yopayotgan rahbar bo'lsa — O'Z kassasi, aks
+        // holda korxonaning asosiy (eng eski) rahbar kassasi.
+        (user.role === UserRole.COMPANY_ADMIN
+          ? await this.resolver.ownerCashFor(this.dataSource.manager, companyId, user.userId)
+          : await this.resolver.defaultOwnerCash(this.dataSource.manager, companyId));
+      if (to !== result.placeId) {
+        const transfer = await this.moneyPlaces.create(
+          {
+            fromPlaceId: result.placeId,
+            toPlaceId: to,
+            amount: handover,
+            note: `Kun yopildi: ${input.date}`,
+          },
+          user,
+        );
+        if (transfer) {
+          await this.dataSource
+            .getRepository(CashCloseRecord)
+            .update({ id: result.recordId }, { handoverTransferId: transfer.id });
+        }
+      }
+    }
+    return this.dataSource.transaction((manager) =>
+      this.build(manager, companyId, { date: input.date, placeId: result.placeId }, user),
+    );
   }
 
   async reopen(date: string, placeId: string | undefined, user: AuthUser) {
@@ -156,6 +198,21 @@ export class CashCloseService {
       record.expensesTotal = null;
       record.salaryPaid = null;
       record.difference = null;
+      // Yopishda yaratilgan topshirish hali qabul qilinmagan bo'lsa — u ham
+      // bekor bo'ladi (pul kassada qoladi). Qabul qilingani tegilmaydi.
+      if (record.handoverTransferId) {
+        await manager.update(
+          MoneyTransfer,
+          { id: record.handoverTransferId, status: MoneyTransferStatus.PENDING },
+          {
+            status: MoneyTransferStatus.CANCELLED,
+            resolvedAt: new Date(),
+            resolvedById: user.userId,
+            resolveNote: 'Kun qayta ochildi',
+          },
+        );
+        record.handoverTransferId = null;
+      }
       await manager.save(CashCloseRecord, record);
       await this.ledgerService.reverseByRef(manager, LedgerRefType.CASH_CLOSE, record.id, {
         companyId,
@@ -255,6 +312,8 @@ export class CashCloseService {
     const isExp = (r: (typeof rows)[number]) => r.refType === LedgerRefType.EXPENSE;
     const isSal = (r: (typeof rows)[number]) => r.refType === LedgerRefType.EMPLOYEE_PAYMENT;
     const isTr = (r: (typeof rows)[number]) => r.refType === LedgerRefType.MONEY_TRANSFER || r.encash;
+    // Rahbar olgan / kiritgan pul — xarajat ham, kirim ham emas: alohida qator.
+    const isOwner = (r: (typeof rows)[number]) => r.refType === LedgerRefType.OWNER_MOVEMENT;
 
     const cashIn = sumOf(isPay, 1);
     const refunds = sumOf(isPay, -1);
@@ -262,11 +321,14 @@ export class CashCloseService {
     const salaryPaid = sumOf(isSal, -1) - sumOf(isSal, 1);
     const transfersIn = sumOf(isTr, 1);
     const transfersOut = sumOf(isTr, -1);
+    const ownerIn = sumOf(isOwner, 1);
+    const ownerOut = sumOf(isOwner, -1);
     const other = rows
-      .filter((r) => !isPay(r) && !isExp(r) && !isSal(r) && !isTr(r))
+      .filter((r) => !isPay(r) && !isExp(r) && !isSal(r) && !isTr(r) && !isOwner(r))
       .reduce((s, r) => s + r.net, 0);
     const netCashExpected = opening + openingToday + rows.reduce((s, r) => s + r.net, 0);
 
+    const shared = await this.resolver.sharedOwnerCash(manager, companyId);
     const ids = (pick: (r: (typeof rows)[number]) => boolean) =>
       rows.filter(pick).map((r) => r.refId).filter((x): x is string => !!x);
 
@@ -275,27 +337,46 @@ export class CashCloseService {
         this.loadPayments(manager, ids(isPay)),
         this.loadExpenses(manager, ids(isExp)),
         this.loadSalary(manager, ids(isSal)),
-        this.loadTransfers(manager, ids((r) => r.refType === LedgerRefType.MONEY_TRANSFER), place.id),
+        this.loadTransfers(manager, ids((r) => r.refType === LedgerRefType.MONEY_TRANSFER), place.id, shared),
         this.findRecord(manager, companyId, date, place.id, main, false),
         this.companyWide(companyId, range),
-        this.selectablePlaces(manager, companyId, user),
+        this.selectablePlaces(manager, companyId, user, shared),
       ]);
+
+    // Yopishda topshirilgan pul — holati bilan (qabul kutilmoqda / qabul qilindi).
+    // Xodim (haydovchi va h.k.) yig'ib, kassada TASDIQLANGAN pul — «Naqd
+    // kirim» ichida alohida ko'rsatiladi: aks holda kassir haydovchidan olgan
+    // pul qayerga tushganini kun hisobidan topa olmasdi.
+    const fromStaff = new Set(payments.filter((p) => p.fromStaff).map((p) => p.id));
+    const staffCashIn = rows
+      .filter((r) => isPay(r) && r.refId && fromStaff.has(r.refId))
+      .reduce((s, r) => s + Math.max(0, r.net), 0);
+
+    const handover = record?.handoverTransferId
+      ? await manager.findOne(MoneyTransfer, {
+          where: { id: record.handoverTransferId },
+          relations: ['toPlace', 'toPlace.user'],
+        })
+      : null;
 
     return {
       date,
       from: range.from,
       to: range.to,
-      place: { id: place.id, kind: place.kind, userId: place.userId, userName: place.user?.fullName ?? null },
+      place: { id: place.id, kind: place.kind, userId: place.userId, userName: placeUserName(place, shared) },
       canClose: canManagePlace(place, user),
       places,
       ...companyWide,
       openingBalance: (opening + openingToday).toFixed(2),
       cashIn: cashIn.toFixed(2),
+      staffCashIn: staffCashIn.toFixed(2),
       refunds: refunds.toFixed(2),
       expensesTotal: expensesTotal.toFixed(2),
       salaryPaid: salaryPaid.toFixed(2),
       transfersIn: transfersIn.toFixed(2),
       transfersOut: transfersOut.toFixed(2),
+      ownerIn: ownerIn.toFixed(2),
+      ownerOut: ownerOut.toFixed(2),
       otherNet: other.toFixed(2),
       // Eski mijozlar uchun: kassadan sof chiqib ketgan o'tkazma.
       encashmentTotal: (transfersOut - transfersIn).toFixed(2),
@@ -317,6 +398,18 @@ export class CashCloseService {
             note: record.note,
             closedAt: record.closedAt,
             closedByName: record.closedBy?.fullName ?? null,
+            handover: handover
+              ? {
+                  amount: Number(handover.amount).toFixed(2),
+                  status: handover.status,
+                  to: {
+                    id: handover.toPlaceId,
+                    kind: handover.toPlace.kind,
+                    name: handover.toPlace.name,
+                    userName: placeUserName(handover.toPlace, shared),
+                  },
+                }
+              : null,
             isClosed: !!record.closedAt,
           }
         : null,
@@ -377,7 +470,12 @@ export class CashCloseService {
   }
 
   /** Tanlash ro'yxati: ko'ra oladigan naqd kassalar (bank emas). */
-  private async selectablePlaces(manager: EntityManager, companyId: string, user: AuthUser) {
+  private async selectablePlaces(
+    manager: EntityManager,
+    companyId: string,
+    user: AuthUser,
+    shared: boolean,
+  ) {
     const all = await manager.find(MoneyPlace, {
       where: { companyId },
       relations: ['user'],
@@ -397,7 +495,7 @@ export class CashCloseService {
         id: p.id,
         kind: p.kind,
         userId: p.userId,
-        userName: p.user?.fullName ?? null,
+        userName: placeUserName(p, shared),
         mine: p.userId === user.userId,
         canClose: canManagePlace(p, user),
       }));
@@ -423,6 +521,7 @@ export class CashCloseService {
       recordedByName: p.recordedBy?.fullName ?? null,
       confirmedByName: p.confirmedBy?.fullName ?? null,
       collectedByName: p.collectedBy?.fullName ?? null,
+      fromStaff: isCollectedByStaff(p),
     }));
   }
 
@@ -461,7 +560,12 @@ export class CashCloseService {
     }));
   }
 
-  private async loadTransfers(manager: EntityManager, ids: string[], placeId: string) {
+  private async loadTransfers(
+    manager: EntityManager,
+    ids: string[],
+    placeId: string,
+    shared: boolean,
+  ) {
     if (!ids.length) return [];
     const rows = await manager.find(MoneyTransfer, {
       where: { id: In(ids) },
@@ -472,8 +576,8 @@ export class CashCloseService {
       id: t.id,
       amount: Number(t.amount).toFixed(2),
       direction: t.toPlaceId === placeId ? ('in' as const) : ('out' as const),
-      from: { id: t.fromPlaceId, kind: t.fromPlace.kind, name: t.fromPlace.name, userName: t.fromPlace.user?.fullName ?? null },
-      to: { id: t.toPlaceId, kind: t.toPlace.kind, name: t.toPlace.name, userName: t.toPlace.user?.fullName ?? null },
+      from: { id: t.fromPlaceId, kind: t.fromPlace.kind, name: t.fromPlace.name, userName: placeUserName(t.fromPlace, shared) },
+      to: { id: t.toPlaceId, kind: t.toPlace.kind, name: t.toPlace.name, userName: placeUserName(t.toPlace, shared) },
       note: t.note,
       resolvedAt: t.resolvedAt,
       createdByName: t.createdBy?.fullName ?? null,

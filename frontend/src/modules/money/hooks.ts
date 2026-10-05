@@ -1,7 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { appToast } from '@/lib/app-toast';
 import { moneyApi } from './api';
-import type { CreateMoneyTransferInput, MoneyTransfer, SaveCardInput } from './types';
+import type {
+  CreateMoneyTransferInput,
+  CreateOwnerMovementInput,
+  MoneyTransfer,
+  PlaceStatementPeriod,
+  SaveCardInput,
+} from './types';
 
 const KEY = 'money';
 
@@ -89,12 +95,27 @@ export function useCancelMoneyTransfer() {
   return useMoneyMutation((id: string) => moneyApi.cancel(id), () => 'cashboxes.toast.cancelled');
 }
 
+/** «Bank qo'shish» (rahbar) — korxonaning hisob raqami bor. */
+export function useAddBank() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: moneyApi.addBank,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: [KEY] });
+      appToast.success('cashboxes.bank.toast');
+    },
+    onError: appToast.fromError,
+  });
+}
+
 /** Karta qo'shish / tahrirlash / arxivlash (rahbar). */
 export function useSaveCard() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: { id?: string; input: SaveCardInput }) =>
-      v.id ? moneyApi.updateCard(v.id, v.input) : moneyApi.createCard(v.input),
+    mutationFn: (v: { id?: string; input: SaveCardInput; kind?: 'card' | 'cash_drawer' }) =>
+      v.id
+        ? moneyApi.updateCard(v.id, v.input, v.kind)
+        : moneyApi.createCard(v.input, v.kind),
     onSuccess: (_d, v) => {
       qc.invalidateQueries({ queryKey: [KEY] });
       appToast.success(
@@ -103,6 +124,64 @@ export function useSaveCard() {
     },
     onError: appToast.fromError,
   });
+}
+
+/** Kassa tarixi. `['money']` ostida — har pul harakatidan keyin yangilanadi. */
+export function usePlaceStatement(
+  id: string | undefined,
+  range: PlaceStatementPeriod | { date: string },
+) {
+  return useQuery({
+    queryKey: [KEY, 'statement', id, range],
+    queryFn: () => moneyApi.placeStatement(id as string, range),
+    enabled: !!id,
+  });
+}
+
+export function useOwnerMovements(enabled = true) {
+  return useQuery({ queryKey: [KEY, 'owner'], queryFn: moneyApi.ownerMovements, enabled });
+}
+
+export function useOwnerSummary(enabled = true) {
+  return useQuery({ queryKey: [KEY, 'owner-summary'], queryFn: moneyApi.ownerSummary, enabled });
+}
+
+export function useSetOwnerReserve() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: moneyApi.setOwnerReserve,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: [KEY, 'owner-summary'] });
+      appToast.success('cashboxes.owner.reserveToast');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+/** Rahbar puli kassa balansini, daftarni va kunlik yopishni o'zgartiradi. */
+function useOwnerMutation<V>(fn: (v: V) => Promise<unknown>, toast: (v: V) => string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (_d, v) => {
+      qc.invalidateQueries({ queryKey: [KEY] });
+      qc.invalidateQueries({ queryKey: ['ledger'] });
+      qc.invalidateQueries({ queryKey: ['reports', 'finance', 'cash-close'] });
+      appToast.success(toast(v));
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useCreateOwnerMovement() {
+  return useOwnerMutation(
+    (input: CreateOwnerMovementInput) => moneyApi.createOwnerMovement(input),
+    (v) => `cashboxes.owner.toast.${v.kind}`,
+  );
+}
+
+export function useCancelOwnerMovement() {
+  return useOwnerMutation(moneyApi.cancelOwnerMovement, () => 'cashboxes.owner.toast.cancelled');
 }
 
 /**

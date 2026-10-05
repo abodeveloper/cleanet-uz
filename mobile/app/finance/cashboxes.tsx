@@ -1,8 +1,14 @@
-import { ArrowRight, Banknote, BriefcaseBusiness, CreditCard, Inbox, Landmark, Send, Smartphone, UserRound, Wallet } from 'lucide-react-native';
+import { BookOpenText } from 'lucide-react-native';
+import { MoneyGuideSheet } from '~/features/finance/MoneyGuideSheet';
+import { ArrowRight, Banknote, BriefcaseBusiness, CreditCard, Inbox, Landmark, Send, Smartphone, Truck, UserRound, Wallet } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
+import { usePendingHandovers } from '@/modules/payments/hooks/usePayments';
+import { useCurrentRole } from '~/stores/auth-store';
 import { View } from 'react-native';
 import {
   moneyPlaceLabel,
+  moneyPlacePurposeKey,
   sortMoneyPlaces,
   useCancelMoneyTransfer,
   useConfirmMoneyTransfer,
@@ -15,10 +21,10 @@ import {
   type MoneyPlaceRef,
   type MoneyTransfer,
 } from '@/modules/money';
-import { useFinanceSummary, useLedgerBalances } from '@/modules/reports';
 import {
   Badge,
   Button,
+  IconButton,
   Callout,
   Card,
   CardHeader,
@@ -29,13 +35,11 @@ import {
   Select,
   Sheet,
   SkeletonList,
-  StatRow,
   Text,
   TextField,
 } from '~/components/ui';
 import { useFormatDate, useTranslation } from '~/i18n';
 import { formatMoney, toNumberValue } from '~/lib/format';
-import { useCurrentUser } from '~/stores/auth-store';
 
 const KIND_ICON = {
   cash_drawer: Banknote,
@@ -59,7 +63,16 @@ const STATUS_TONE = {
  */
 export default function CashboxesScreen() {
   const { t } = useTranslation();
+  const [guideOpen, setGuideOpen] = useState(false);
   const placesQ = useMoneyPlaces();
+  const router = useRouter();
+  const role = useCurrentRole();
+  // Web `StaffCashStrip` aksi: xodimlar yig'gan, hali qabul qilinmagan naqd.
+  const canAccept = role === 'company_admin' || role === 'cashier';
+  const handoversQ = usePendingHandovers(canAccept);
+  const staffCash = (handoversQ.data ?? []).filter((p) => p.paymentMethod === 'cash');
+  const staffCashAmount = staffCash.reduce((acc, p) => acc + Number(p.amount), 0);
+  const staffCashPeople = new Set(staffCash.map((p) => p.collectedBy?.id ?? p.collectedBy?.fullName)).size;
   const pendingQ = useMoneyTransfers('pending');
   const [tab, setTab] = useState<'pending' | 'history'>('pending');
   const historyQ = useMoneyTransfers('history', tab === 'history');
@@ -84,21 +97,14 @@ export default function CashboxesScreen() {
     .filter((g) => g.places.length);
   const sum = (list: MoneyPlace[]) => list.reduce((acc, p) => acc + Number(p.balance ?? 0), 0);
   const showTotal = visible.length > 1 && visible.every((p) => p.balance != null);
-  // «Qarzlar» — web `CashboxDebts` bilan bir xil ikki raqam (faqat rahbar).
-  // Daftarni qayta hisoblash telefonda yo'q: u texnik amal, web'da.
-  const isAdmin = useCurrentUser()?.role === 'company_admin';
-  const balancesQ = useLedgerBalances(isAdmin);
-  const summaryQ = useFinanceSummary(isAdmin);
-  const payable = Number(
-    balancesQ.data?.find((b) => b.account === 'employee_payable')?.balance ?? 0,
-  );
-  const customerDebt = Number(summaryQ.data?.totalDebt ?? 0);
-  const showPayable = isAdmin && Math.abs(payable) >= 0.005;
-  const showCustomerDebt = isAdmin && customerDebt > 0;
 
   return (
     <>
-      <ScreenHeader title={t('cashboxes.title')} subtitle={t('cashboxes.description')} />
+      <ScreenHeader
+        title={t('cashboxes.title')}
+        subtitle={t('cashboxes.description')}
+        right={<IconButton icon={BookOpenText} accessibilityLabel={t('moneyGuide.title')} onPress={() => setGuideOpen(true)} />}
+      />
       <Screen
         onRefresh={() => {
           void placesQ.refetch();
@@ -106,6 +112,24 @@ export default function CashboxesScreen() {
         }}
         refreshing={placesQ.isRefetching}
       >
+        {canAccept && staffCashAmount >= 0.01 ? (
+          <Card>
+            <CardHeader
+              icon={Truck}
+              title={t('cashboxes.staffCash.title', { count: staffCashPeople })}
+              subtitle={t('cashboxes.staffCash.hint')}
+            />
+            <View className="flex-row items-center justify-between gap-3">
+              <Text variant="title">{formatMoney(staffCashAmount)}</Text>
+              <Button
+                label={t('cashboxes.staffCash.action')}
+                variant="outline"
+                size="sm"
+                onPress={() => router.push('/cash-handover')}
+              />
+            </View>
+          </Card>
+        ) : null}
         {incoming.length ? (
           <Card tone="warning">
             <CardHeader
@@ -165,20 +189,6 @@ export default function CashboxesScreen() {
                 ))}
               </View>
             ))}
-            {showPayable || showCustomerDebt ? (
-              <Card>
-                <CardHeader title={t('cashboxes.debts.title')} subtitle={t('cashboxes.debts.note')} />
-                {showPayable ? (
-                  <StatRow
-                    label={payable > 0 ? t('cashboxes.debts.toWorkers') : t('cashboxes.debts.workersOverpaid')}
-                    value={formatMoney(Math.abs(payable))}
-                  />
-                ) : null}
-                {showCustomerDebt ? (
-                  <StatRow label={t('cashboxes.debts.fromCustomers')} value={formatMoney(customerDebt)} />
-                ) : null}
-              </Card>
-            ) : null}
           </>
         )}
 
@@ -209,6 +219,7 @@ export default function CashboxesScreen() {
         onClose={() => setSend(undefined)}
       />
       <RejectSheet transfer={rejecting} onClose={() => setRejecting(null)} />
+      <MoneyGuideSheet visible={guideOpen} onClose={() => setGuideOpen(false)} pathname="/finance/cashboxes" />
     </>
   );
 }
@@ -236,25 +247,37 @@ function PlaceCard({
   onSendTo?: () => void;
 }) {
   const { t } = useTranslation();
+  const router = useRouter();
   const name = usePlaceName();
   const Icon = p.kind === 'cash_drawer' && p.userId && !p.mine ? UserRound : KIND_ICON[p.kind];
   const balance = p.balance != null ? Number(p.balance) : null;
   const pendingOut = Number(p.pendingOut ?? 0);
   const pendingIn = Number(p.pendingIn ?? 0);
-  const openingAmount = Number(p.openingBalance ?? 0);
   const negative = balance != null && balance < -0.005 && isCashPlace(p.kind);
   return (
-    <Card tone={p.mine ? 'primary' : 'default'}>
+    <Card
+      tone={p.mine && (p.kind !== 'owner_cash' || p.userName) ? 'primary' : 'default'}
+      // Balansi ko'rinadigan kassa bosilsa — uning tarixi («bu pul qayerdan?»).
+      onPress={balance != null ? () => router.push(`/finance/cashboxes/${p.id}`) : undefined}
+    >
       <CardHeader
         icon={Icon}
         title={name(p)}
         subtitle={
           p.kind === 'card' && p.userName
             ? t('cashboxes.card.heldBy', { name: p.userName })
-            : t(`cashboxes.kindHint.${p.kind}`)
+            : undefined
         }
-        right={p.mine ? <Badge label={t('cashboxes.mine')} tone="info" /> : undefined}
+        right={
+          p.mine && (p.kind !== 'owner_cash' || p.userName) ? (
+            <Badge label={t('cashboxes.mine')} tone="info" />
+          ) : undefined
+        }
       />
+      {/* Kassaning vazifasi — nega u bor va pul qayerdan keladi. */}
+      <Text variant="caption" tone="muted" className="mt-2">
+        {t(moneyPlacePurposeKey(p))}
+      </Text>
       <View className="mt-3 gap-1">
         {balance != null ? (
           <Text variant="title" tone={negative ? 'destructive' : 'default'}>
@@ -275,11 +298,6 @@ function PlaceCard({
         ) : null}
         {/* Boshlang'ich qoldiq telefonda faqat O'QILADI — u bir martalik
             sozlash, kiritish web'da. */}
-        {openingAmount > 0 ? (
-          <Text variant="caption" tone="muted">
-            {t('cashboxes.opening.line', { amount: formatMoney(openingAmount) })}
-          </Text>
-        ) : null}
       </View>
       {negative ? (
         <View className="mt-3">

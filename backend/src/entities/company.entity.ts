@@ -200,6 +200,26 @@ export class Company {
   internalRulesEnabled: boolean;
 
   /**
+   * Rahbar hisobidagi ZAXIRA: korxonada doim qolishi kerak bo'lgan pul
+   * (ijara, soliq, keyingi oylik). «Olish mumkin» summasidan ayiriladi.
+   * 0 — zaxira yo'q (odatiy).
+   */
+  @Column({ name: 'owner_reserve', type: 'decimal', precision: 14, scale: 2, default: 0 })
+  ownerReserve: string;
+
+  /**
+   * Ishga tayyorlik: defaulti allaqachon ishlaydigan sozlamalarni rahbar
+   * «ko'rib chiqdim» deb belgilagani — `{ kalit: { at, by } }`. Kalitlar
+   * `READINESS_REVIEWABLE` dan (`common/settings/company-readiness.ts`).
+   */
+  @Column({
+    name: 'setup_reviewed',
+    type: 'jsonb',
+    default: () => "'{}'::jsonb",
+  })
+  setupReviewed: Record<string, { at: string; by: string }>;
+
+  /**
    * Qoidalar nashri raqami — har tahrirda o'sadi.
    *
    * Ikki joyda kerak: AI yordamchining embedding keshi shu raqam bilan

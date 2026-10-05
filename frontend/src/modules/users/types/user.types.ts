@@ -20,6 +20,11 @@ export interface UserItem {
   /** Ish haqi rejasi turi — reja yo‘q bo‘lsa null. */
   payStructure?: UserPayStructure | null;
   /**
+   * Ish haqi rejasi rahbar tomonidan saqlanmagan — xodim ishga qo'yilmaydi
+   * (backend `company-readiness.ts`). Rahbarda yo'q.
+   */
+  payPlanMissing?: boolean;
+  /**
    * Ishdan ketgan kun (oxirgi ish kuni) — ochiq ish davri yo'q bo'lsa.
    * Bloklashdan ALOHIDA: bloklangan xodim ishlayotgan bo'lishi mumkin.
    * Faqat ro'yxatda keladi.

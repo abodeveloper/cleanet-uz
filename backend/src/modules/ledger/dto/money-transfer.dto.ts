@@ -1,9 +1,12 @@
 import { MAX_MONEY_AMOUNT, MAX_MONEY_MESSAGE } from '../../../common/constants/money';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
+import { OwnerMovementKind } from '../../../common/enums';
 import {
   IsBoolean,
+  IsEnum,
   IsIn,
+  IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
@@ -78,6 +81,38 @@ export class SetOpeningDto {
   @Min(0)
   @Max(MAX_MONEY_AMOUNT, { message: MAX_MONEY_MESSAGE })
   amount!: number;
+}
+
+/** Rahbar pul oldi / kiritdi. */
+export class CreateOwnerMovementDto {
+  @ApiProperty({ enum: OwnerMovementKind })
+  @IsEnum(OwnerMovementKind)
+  kind!: OwnerMovementKind;
+
+  @ApiProperty({ description: 'Pul qayerdan olindi / qayerga kiritildi' })
+  @IsUUID('4', { message: 'Kassa noto‘g‘ri' })
+  placeId!: string;
+
+  @ApiProperty({ example: 2000000 })
+  @Type(() => Number)
+  @IsNumber({}, { message: "Summa raqam bo'lishi kerak" })
+  @Min(0.01, { message: "Summa 0 dan katta bo'lishi kerak" })
+  @Max(MAX_MONEY_AMOUNT, { message: MAX_MONEY_MESSAGE })
+  amount!: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+}
+
+export class CancelOwnerMovementDto {
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty({ message: 'Bekor qilish sababini yozing' })
+  @MaxLength(500)
+  reason!: string;
 }
 
 /** Click → bank tushumi: bankka tushgan summa va ushlangan komissiya. */

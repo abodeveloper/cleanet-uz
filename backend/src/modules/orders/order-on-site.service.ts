@@ -50,6 +50,7 @@ import {
   StartOnSiteWorkDto,
 } from './dto/order.dto';
 import { DriverTasksQueryDto } from './dto/driver-tasks-query.dto';
+import { PayReadinessService } from '../payroll/pay-readiness.service';
 
 /**
  * JOYIDA yuvish oqimi (`fulfillment_mode = on_site`).
@@ -81,6 +82,8 @@ export class OrderOnSiteService {
     private readonly support: OrderSupportService,
     private readonly companyClick: CompanyClickService,
     private readonly config: ConfigService,
+    // Ishga qo'yish/tayinlashda ish haqi tayyorligi (`company-readiness.ts`).
+    private readonly payReadiness: PayReadinessService,
   ) {}
 
   async assignOnSiteWasher(
@@ -124,6 +127,11 @@ export class OrderOnSiteService {
       if (!washer) {
         throw new BadRequestException('Joyida yuvuvchi topilmadi');
       }
+      await this.payReadiness.assertCanWork(
+        companyId,
+        [washer.id],
+        user?.userId ?? null,
+      );
     }
 
     const previousId = order.onSiteWasherId;
@@ -491,6 +499,11 @@ export class OrderOnSiteService {
     }
     if (order.onSiteWasherId === user.userId)
       return this.support.findOne(orderId);
+    await this.payReadiness.assertCanWork(
+      companyId,
+      [user.userId],
+      user.userId,
+    );
 
     const result = await this.orderRepo.update(
       {
@@ -748,6 +761,27 @@ export class OrderOnSiteService {
     const washing = existing.filter(
       (i) => i.itemStatus === OrderLifecycleStatus.WASHING,
     );
+    // Yangi xizmat jamoaning HAR biri uchun tarifli bo'lsin — yangi buyumga
+    // ham o'sha yuvuvchilar yoziladi.
+    const teamRows = washing.length
+      ? await this.itemWasherRepo.find({
+          where: {
+            orderItemId: In(washing.map((i) => i.id)),
+            companyId,
+            approved: true,
+          },
+          select: ['workerId'],
+        })
+      : [];
+    await this.payReadiness.assertCanWork(
+      companyId,
+      [order.onSiteWasherId, ...teamRows.map((r) => r.workerId)],
+      user.userId,
+      {
+        role: WorkLogRole.ON_SITE_WASHER,
+        serviceIds: dto.lines.map((l) => l.serviceId),
+      },
+    );
 
     const fullOrder = await this.orderRepo.findOne({
       where: { id: orderId, companyId },
@@ -847,6 +881,22 @@ export class OrderOnSiteService {
     });
     const rewashOpen = existingEarly.filter(
       (i) => i.isRewash && i.itemStatus !== OrderLifecycleStatus.COMPLETED,
+    );
+    // Ish haqi tayyorligi ish BOSHLANISHIDA (tarif tugashda muzlatiladi):
+    // asosiy yuvuvchi + yordamchilar, kiritilgan va mavjud buyum xizmatlari.
+    await this.payReadiness.assertCanWork(
+      companyId,
+      [order.onSiteWasherId ?? user.userId, ...(dto.additionalWasherIds ?? [])],
+      user.userId,
+      {
+        role: WorkLogRole.ON_SITE_WASHER,
+        serviceIds: [
+          ...(dto.lines ?? []).map((l) => l.serviceId),
+          ...liveOrderItems(
+            rewashOpen.length > 0 ? rewashOpen : existingEarly,
+          ).map((i) => i.serviceId),
+        ],
+      },
     );
     if (rewashOpen.length > 0) {
       return this.startOnSiteRewashWork(orderId, user);
@@ -1270,6 +1320,15 @@ export class OrderOnSiteService {
     if (!items.length) {
       throw new BadRequestException('Yuvilayotgan buyum topilmadi');
     }
+    await this.payReadiness.assertCanWork(
+      companyId,
+      [user.userId],
+      user.userId,
+      {
+        role: WorkLogRole.ON_SITE_WASHER,
+        serviceIds: items.map((it) => it.serviceId),
+      },
+    );
 
     const existing = await this.itemWasherRepo.findOne({
       where: {
@@ -1425,6 +1484,22 @@ export class OrderOnSiteService {
     );
     const targetActive = new Set<string>(validIds);
     if (leadId) targetActive.add(leadId);
+
+    // Faqat YANGI qo'shilayotganlar — jamoadagilar allaqachon tekshirilgan.
+    const currentRows = await this.itemWasherRepo.find({
+      where: { orderItemId: In(items.map((it) => it.id)), companyId },
+      select: ['workerId'],
+    });
+    const current = new Set(currentRows.map((r) => r.workerId));
+    await this.payReadiness.assertCanWork(
+      companyId,
+      [...targetActive].filter((id) => !current.has(id)),
+      user.userId,
+      {
+        role: WorkLogRole.ON_SITE_WASHER,
+        serviceIds: items.map((it) => it.serviceId),
+      },
+    );
 
     await this.dataSource.transaction(async (manager) => {
       for (const item of items) {

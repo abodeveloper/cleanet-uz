@@ -84,6 +84,12 @@ export interface CashCloseRecordView {
   closedAt: string | null;
   closedByName: string | null;
   isClosed: boolean;
+  /** Yopishda topshirilgan pul — holati bilan. */
+  handover: {
+    amount: string;
+    status: 'pending' | 'confirmed' | 'rejected' | 'cancelled';
+    to: { id: string; kind: import('@/modules/money').MoneyPlaceKind; name: string | null; userName: string | null };
+  } | null;
 }
 
 /** Kunlik yopishdagi kassa (tanlov ro'yxati va sahifa sarlavhasi). */
@@ -126,11 +132,16 @@ export interface CashCloseReport {
   totalIncome: string;
   openingBalance: string;
   cashIn: string;
+  /** «Naqd kirim» ichidan — xodim yig'ib, shu kassada tasdiqlangan pul. */
+  staffCashIn?: string;
   refunds: string;
   expensesTotal: string;
   salaryPaid: string;
   transfersIn: string;
   transfersOut: string;
+  /** Rahbar kiritgan / olgan pul — xarajat ham, kirim ham emas. */
+  ownerIn: string;
+  ownerOut: string;
   otherNet: string;
   /** Eski mijozlar uchun: kassadan sof chiqib ketgan o'tkazma. */
   encashmentTotal: string;
@@ -205,6 +216,9 @@ export type SaveCashClosePayload = {
   countedCash: number;
   note?: string;
   close?: boolean;
+  /** Yopishda topshiriladigan summa; qolgani kassada (razmen) qoladi. */
+  handoverAmount?: number;
+  handoverToPlaceId?: string;
 };
 
 export type FinancialAuditEntityType =

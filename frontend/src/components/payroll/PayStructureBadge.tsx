@@ -1,4 +1,10 @@
-import { Briefcase, Layers2, Wallet, type LucideIcon } from 'lucide-react';
+import {
+  AlertTriangle,
+  Briefcase,
+  Layers2,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import {
   payStructureLabelKey,
@@ -36,6 +42,15 @@ const STRUCTURE_VISUAL: Record<
   },
 };
 
+/** Belgilanmagan VA ishga to'sqinlik qiladi — ko'zga tashlansin. */
+const MISSING_VISUAL = {
+  Icon: AlertTriangle as LucideIcon,
+  chip:
+    'bg-gradient-to-b from-rose-50 to-rose-100/80 text-rose-900 ring-1 ring-rose-300/70 dark:from-rose-950/50 dark:to-rose-950/30 dark:text-rose-100 dark:ring-rose-700/50',
+  iconWrap:
+    'bg-rose-500/15 text-rose-700 dark:bg-rose-400/15 dark:text-rose-300',
+};
+
 const UNSET_VISUAL = {
   Icon: Wallet as LucideIcon,
   chip:
@@ -47,9 +62,15 @@ export function PayStructureBadge({
   structure,
   className,
   size = 'md',
+  missing = false,
 }: {
   structure: PayStructure | null | undefined;
   className?: string;
+  /**
+   * Reja sozlanmagan va bu xodim uchun SHART — xodim ishga qo'yilmaydi.
+   * Oddiy kulrang «Belgilanmagan» o'rniga ogohlantiruvchi ko'rinish.
+   */
+  missing?: boolean;
   /** jadval — ixcham; karta — biroz kattaroq */
   size?: 'sm' | 'md';
 }) {
@@ -57,7 +78,9 @@ export function PayStructureBadge({
   const visual =
     structure && STRUCTURE_VISUAL[structure]
       ? STRUCTURE_VISUAL[structure]
-      : UNSET_VISUAL;
+      : missing
+        ? MISSING_VISUAL
+        : UNSET_VISUAL;
   const { Icon } = visual;
 
   return (
@@ -82,7 +105,9 @@ export function PayStructureBadge({
         />
       </span>
       <span className="min-w-0 truncate">
-        {t(payStructureLabelKey(structure))}
+        {!structure && missing
+          ? t('users.detail.payPlanMissing')
+          : t(payStructureLabelKey(structure))}
       </span>
     </span>
   );

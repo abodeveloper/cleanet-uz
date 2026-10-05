@@ -1,5 +1,6 @@
-import { useMemo, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { MoneyGuideButton } from '@/components/finance/MoneyGuideButton';
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   CalendarCheck,
   AlertTriangle,
@@ -8,20 +9,15 @@ import {
   Lock,
   Unlock,
   Send,
-  ArrowRight,
 } from "lucide-react";
 import {
   PageHeader,
   LoadingState,
   ConfirmDialog,
   InfoCallout,
-  segmentTabsShell,
-  segmentTabsList,
-  segmentTabsTrigger,
-  segmentTabsCountBadge,
 } from "@/components/common";
-import { CsvExportButton } from "@/components/common/CsvExportButton";
 import { MoneyTransferDialog } from "@/components/finance/MoneyTransferDialog";
+import { HeroChip, MoneyHero, heroSecondaryButton } from "@/components/finance/MoneyHero";
 import {
   Select,
   SelectContent,
@@ -29,20 +25,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { moneyPlaceLabel, sortMoneyPlaces, useMoneyPlaces, type MoneyPlaceKind } from "@/modules/money";
+import { moneyPlaceLabel, sortMoneyPlaces, useMoneyPlaces, usePlaceStatement, type MoneyPlaceKind } from "@/modules/money";
+import { PlaceMovementsList } from "@/components/finance/PlaceMovementsList";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { MoneyInput } from "@/components/ui/money-input";
 import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   useCashClose,
   useSaveCashClose,
@@ -50,13 +38,7 @@ import {
 } from "@/modules/reports";
 import { cn, formatMoney } from "@/lib/utils";
 import { useTranslation, useFormatDate } from "@/i18n";
-import { useLabels } from "@/i18n/useLabels";
 import { useAuthStore } from "@/stores/auth-store";
-
-/** Telefonda tab o'z kengligida turadi (ro'yxat yonga siljiydi). */
-const tabTrigger = cn(segmentTabsTrigger, "w-auto flex-none sm:flex-1");
-
-type DetailTab = "payments" | "expenses" | "salary" | "transfers" | "pending";
 
 function toIsoDate(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -72,12 +54,10 @@ function shiftIso(iso: string, days: number) {
 export function CashClosePage() {
   const { t } = useTranslation();
   const { formatDateTime, formatDate } = useFormatDate();
-  const { paymentMethods, expenseCategories } = useLabels();
   const role = useAuthStore((s) => s.user?.role);
   const isAdmin = role === "company_admin";
 
   const [date, setDate] = useState(() => toIsoDate(new Date()));
-  const [tab, setTab] = useState<DetailTab>("payments");
   const [closeConfirmOpen, setCloseConfirmOpen] = useState(false);
   const [reopenConfirmOpen, setReopenConfirmOpen] = useState(false);
   const [sendOpen, setSendOpen] = useState(false);
@@ -85,16 +65,30 @@ export function CashClosePage() {
    * Qaysi kassa. Bo'sh — o'z kassasi (server tanlaydi). Har kassa o'z
    * kunini yopadi: ikki kassirning puli bitta sanoqqa aralashmasin.
    */
-  const [placeId, setPlaceId] = useState<string | undefined>(undefined);
+  // «Bugungi kassa» kartasidan kelganda — o'sha kassa (`?placeId=`).
+  const [searchParams] = useSearchParams();
+  const [placeId, setPlaceId] = useState<string | undefined>(
+    () => searchParams.get("placeId") ?? undefined,
+  );
   /** Faqat foydalanuvchi tahrirlaganda — server qiymatini yashirmaslik uchun. */
   const [draft, setDraft] = useState<{
     key: string;
     counted: string;
     note: string;
   } | null>(null);
+  /**
+   * Rahbarga topshiriladigan summa. `null` — odam o'zgartirmagan: HAMMASI
+   * (sanalgan pul) topshiriladi, razmen 0. Yopish va topshirish bitta
+   * amal — ilgari kassir yopib, keyin boshqa sahifada alohida topshirardi.
+   */
+  const [handoverDraft, setHandoverDraft] = useState<{ key: string; value: string } | null>(null);
 
   const { data, isLoading, isFetching } = useCashClose(date, placeId);
-  const { data: moneyPlaces } = useMoneyPlaces(sendOpen);
+  const dayMovements = usePlaceStatement(data?.place.id, { date });
+  // Kassalar: «Pul topshirish» oynasi uchun, hamda kun yopishda QAYSI
+  // rahbarga topshirilishini tanlash uchun (bir nechta rahbar bo'lsa).
+  const { data: moneyPlaces } = useMoneyPlaces(sendOpen || data?.place.kind === "cash_drawer");
+  const [handoverTo, setHandoverTo] = useState<string | null>(null);
   const placeName = (p: { kind: MoneyPlaceKind; userName: string | null; name?: string | null }) => {
     const l = moneyPlaceLabel(p);
     return t(l.key, l.params);
@@ -105,6 +99,7 @@ export function CashClosePage() {
   const reopenMutation = useReopenCashClose();
 
   const isClosed = !!data?.record?.isClosed;
+  const staffCashIn = Number(data?.staffCashIn ?? 0);
 
   const countedInput =
     draft?.key === draftKey
@@ -120,53 +115,32 @@ export function CashClosePage() {
   const setNoteInput = (value: string) =>
     setDraft({ key: draftKey, counted: countedInput, note: value });
 
-  const methodLabel = (m: string) =>
-    paymentMethods.find((x) => x.value === m)?.label ?? m;
-  const catLabel = (c: string) =>
-    expenseCategories.find((x) => x.value === c)?.label ?? c;
-
-  const typeLabel = (type: string) => {
-    if (type === "order") return t("finance.cashClose.type.order");
-    if (type === "advance") return t("finance.cashClose.type.advance");
-    if (type === "debt_repayment") return t("finance.cashClose.type.debt");
-    return type;
-  };
-
   const expected = Number(data?.netCashExpected ?? 0);
   const counted = Number(
     String(countedInput).replace(/\s/g, "").replace(",", "."),
   );
   const hasCounted = countedInput.trim() !== "" && Number.isFinite(counted);
   const liveDiff = hasCounted ? counted - expected : null;
+  // Topshirish faqat kassir/asosiy kassada (rahbar kassasining o'zini
+  // yopayotganda pul allaqachon rahbarda).
+  const canHandover = data?.place.kind === "cash_drawer";
+  const ownerTargets = sortMoneyPlaces((moneyPlaces ?? []).filter((p) => p.kind === "owner_cash"));
+  // Bitta rahbarda tanlov yo'q — server o'zi biladi. Bir nechta bo'lsa:
+  // o'zimniki (rahbar yopayotganda), aks holda birinchisi.
+  const handoverTarget =
+    ownerTargets.length > 1
+      ? (ownerTargets.find((p) => p.id === handoverTo) ??
+        ownerTargets.find((p) => p.mine) ??
+        ownerTargets[0])
+      : null;
+  const handoverInput =
+    handoverDraft?.key === draftKey ? handoverDraft.value : hasCounted ? String(counted) : "";
+  const handoverNum = Number(handoverInput) || 0;
+  const handoverTooMuch = hasCounted && handoverNum > counted + 0.01;
   const displayDiff =
     isClosed && data?.record?.difference != null
       ? Number(data.record.difference)
       : liveDiff;
-
-  const exportRows = useMemo(() => {
-    if (!data) return [];
-    const rows = [
-      { Qadam: "Kassa", Summa: placeName(data.place) },
-      { Qadam: "Kun boshidagi pul", Summa: data.openingBalance },
-      { Qadam: "Naqd kirim (+)", Summa: data.cashIn },
-      { Qadam: "Kelgan o‘tkazma (+)", Summa: data.transfersIn },
-      { Qadam: "Chiqimlar (−)", Summa: data.expensesTotal },
-      { Qadam: "Xodimlarga berilgan (−)", Summa: data.salaryPaid },
-      { Qadam: "Topshirilgan o‘tkazma (−)", Summa: data.transfersOut },
-      { Qadam: "Qaytarilgan to‘lov (−)", Summa: data.refunds },
-      { Qadam: "Kassada bo‘lishi kerak", Summa: data.netCashExpected },
-      { Qadam: "Click kirim", Summa: data.incomeByMethod.click },
-      { Qadam: "Jami kirim (barcha usullar)", Summa: data.totalIncome },
-    ];
-    if (hasCounted && displayDiff != null) {
-      rows.push(
-        { Qadam: "Kassada sanab topilgan", Summa: counted.toFixed(2) },
-        { Qadam: "Farq (sanagan − kerak)", Summa: displayDiff.toFixed(2) },
-      );
-    }
-    return rows;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, hasCounted, counted, displayDiff]);
 
   const submit = (close: boolean) => {
     if (!hasCounted) return;
@@ -177,10 +151,17 @@ export function CashClosePage() {
         countedCash: counted,
         note: noteInput.trim() || undefined,
         close,
+        ...(close && canHandover && handoverNum > 0
+          ? {
+              handoverAmount: handoverNum,
+              ...(handoverTarget ? { handoverToPlaceId: handoverTarget.id } : {}),
+            }
+          : {}),
       },
       {
         onSuccess: () => {
           setDraft(null);
+          setHandoverDraft(null);
           if (close) setCloseConfirmOpen(false);
         },
       },
@@ -206,8 +187,13 @@ export function CashClosePage() {
         title={t("finance.cashClose.title")}
         description={t("finance.cashClose.description")}
         icon={CalendarCheck}
-        action={
-          <div className="flex flex-wrap items-center gap-2">
+        showHelp={false}
+        action={<MoneyGuideButton />}
+      />
+
+      {/* Sana tanlovi — alohida qator: sarlavhada joy yetmay tavsif tor
+          ustunga siqilib qolardi. */}
+      <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-0.5 rounded-xl bg-card p-1 shadow-[var(--shadow-card)]">
               <Button
                 type="button"
@@ -251,109 +237,102 @@ export function CashClosePage() {
             >
               {t("finance.cashClose.yesterday")}
             </Button>
-            <CsvExportButton
-              filename={`kassa-yopish-${date}`}
-              title={t("finance.cashClose.title")}
-              from={date}
-              to={date}
-              headers={["Qadam", "Summa"]}
-              rows={exportRows}
-            />
-          </div>
-        }
-      />
+      </div>
 
       {isLoading || !data ? (
         <LoadingState />
       ) : (
         <div className={cn("space-y-5", isFetching && "opacity-80")}>
-          {/* Asosiy hisob: chapda kun hisobi, o'ngda sanash va yopish */}
+          {/* Bosh blok: qaysi kun, qaysi kassa, kassada qancha bo'lishi kerak
+              va kun holati. Ilgari bular karta sarlavhasi va alohida banner
+              bo'lib tarqoq turardi. */}
+          <MoneyHero
+            icon={CalendarCheck}
+            label={`${formatDate(date)} · ${placeName(data.place)}`}
+            amount={formatMoney(isClosed && data.record ? data.record.countedCash : data.netCashExpected)}
+            amountTone={expected < -0.005 ? "warn" : "default"}
+            subtitle={
+              isClosed && data.record
+                ? t("finance.cashClose.closedBanner", {
+                    name: data.record.closedByName ?? "—",
+                    time: data.record.closedAt ? formatDateTime(data.record.closedAt) : "—",
+                  })
+                : t("finance.cashClose.netCash")
+            }
+            meta={
+              <>
+                <HeroChip
+                  label={isClosed ? t("cashboxes.today.closed") : t("finance.cashClose.statusOpen")}
+                  value={isClosed ? <Lock className="size-3.5" /> : null}
+                />
+                {data.record?.handover ? (
+                  <HeroChip
+                    label={t(`finance.cashClose.handoverStatus.${data.record.handover.status}`, {
+                      amount: formatMoney(data.record.handover.amount),
+                    })}
+                  />
+                ) : null}
+              </>
+            }
+            actions={
+              <>
+                {data.places.length > 1 ? (
+                  <Select
+                    value={data.place.id}
+                    onValueChange={(v) => {
+                      setPlaceId(v);
+                      setDraft(null);
+                    }}
+                  >
+                    <SelectTrigger
+                      aria-label={t("finance.cashClose.placeLabel")}
+                      className="w-full sm:w-[220px]"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {sortMoneyPlaces(data.places.map((p) => ({ ...p, mine: !!p.mine }))).map((p) => (
+                        <SelectItem key={p.id} value={p.id}>
+                          {placeName(p)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : null}
+                {isClosed && isAdmin ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={heroSecondaryButton}
+                    disabled={busy}
+                    onClick={() => setReopenConfirmOpen(true)}
+                  >
+                    <Unlock className="size-4" />
+                    {t("finance.cashClose.reopen")}
+                  </Button>
+                ) : null}
+                {canClose ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={heroSecondaryButton}
+                    disabled={busy}
+                    onClick={() => setSendOpen(true)}
+                  >
+                    <Send className="size-4" />
+                    {t("cashboxes.send")}
+                  </Button>
+                ) : null}
+              </>
+            }
+          />
+
+          {!canClose && !isClosed && (
+            <InfoCallout tone="info">{t("finance.cashClose.viewOnly")}</InfoCallout>
+          )}
+
           <Card className="overflow-hidden">
             <CardContent className="space-y-5 p-5 sm:p-6">
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div className="min-w-0">
-                  <h2 className="text-lg font-semibold tracking-tight sm:text-xl">
-                    {formatDate(date)}
-                  </h2>
-                  {data.places.length > 1 ? null : (
-                    <p className="text-sm text-muted-foreground">{placeName(data.place)}</p>
-                  )}
-                </div>
-                <div className="flex flex-wrap items-end gap-2">
-                  {data.places.length > 1 ? (
-                    <div className="space-y-1">
-                      <label className="block text-xs font-medium text-muted-foreground">
-                        {t("finance.cashClose.placeLabel")}
-                      </label>
-                      <Select
-                        value={data.place.id}
-                        onValueChange={(v) => {
-                          setPlaceId(v);
-                          setDraft(null);
-                        }}
-                      >
-                        <SelectTrigger className="h-9 w-[240px]">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {sortMoneyPlaces(data.places.map((p) => ({ ...p, mine: !!p.mine }))).map((p) => (
-                            <SelectItem key={p.id} value={p.id}>
-                              {placeName(p)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  ) : null}
-                  {canClose && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="h-9"
-                      disabled={busy}
-                      onClick={() => setSendOpen(true)}
-                    >
-                      <Send className="size-3.5" />
-                      {t("cashboxes.send")}
-                    </Button>
-                  )}
-                </div>
-              </div>
-
-              {isClosed && data.record && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-primary/10 px-4 py-3 text-sm">
-                  <div className="flex items-center gap-2 text-foreground">
-                    <Lock className="size-4 shrink-0" />
-                    <span>
-                      {t("finance.cashClose.closedBanner", {
-                        name: data.record.closedByName ?? "—",
-                        time: data.record.closedAt
-                          ? formatDateTime(data.record.closedAt)
-                          : "—",
-                      })}
-                    </span>
-                  </div>
-                  {isAdmin && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => setReopenConfirmOpen(true)}
-                    >
-                      <Unlock className="size-3.5" />
-                      {t("finance.cashClose.reopen")}
-                    </Button>
-                  )}
-                </div>
-              )}
-
-              {!canClose && !isClosed && (
-                <InfoCallout tone="info">
-                  {t("finance.cashClose.viewOnly")}
-                </InfoCallout>
-              )}
-
               <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
                 {/* Kun hisobi — ustun bo'lib o'qiladigan hisob-kitob: plitkalar
                     to'rida «= natija» alohida qatorga tushib, formula uzilardi. */}
@@ -366,11 +345,29 @@ export function CashClosePage() {
                       label={t("finance.cashClose.openingBalance")}
                       value={formatMoney(data.openingBalance)}
                     />
-                    <StatementRow
-                      sign="+"
-                      label={t("finance.cashClose.cashIn")}
-                      value={formatMoney(data.cashIn)}
-                    />
+                    {/* Xodimdan (haydovchidan) qabul qilingan pul alohida qator:
+                        aks holda u «Naqd kirim» ichida yo'qolib, kassir uni
+                        kun hisobidan topa olmasdi. */}
+                    {staffCashIn > 0 ? (
+                      <>
+                        <StatementRow
+                          sign="+"
+                          label={t("finance.cashClose.cashInDirect")}
+                          value={formatMoney(Number(data.cashIn) - staffCashIn)}
+                        />
+                        <StatementRow
+                          sign="+"
+                          label={t("finance.cashClose.cashInStaff")}
+                          value={formatMoney(staffCashIn)}
+                        />
+                      </>
+                    ) : (
+                      <StatementRow
+                        sign="+"
+                        label={t("finance.cashClose.cashIn")}
+                        value={formatMoney(data.cashIn)}
+                      />
+                    )}
                     {Number(data.transfersIn) > 0 && (
                       <StatementRow
                         sign="+"
@@ -395,6 +392,20 @@ export function CashClosePage() {
                         value={formatMoney(data.transfersOut)}
                       />
                     )}
+                    {Number(data.ownerIn) > 0 && (
+                      <StatementRow
+                        sign="+"
+                        label={t("finance.cashClose.ownerIn")}
+                        value={formatMoney(data.ownerIn)}
+                      />
+                    )}
+                    {Number(data.ownerOut) > 0 && (
+                      <StatementRow
+                        sign="−"
+                        label={t("finance.cashClose.ownerOut")}
+                        value={formatMoney(data.ownerOut)}
+                      />
+                    )}
                     {Number(data.refunds) > 0 && (
                       <StatementRow
                         sign="−"
@@ -416,7 +427,7 @@ export function CashClosePage() {
                       </dd>
                     </div>
                   </dl>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-sm text-muted-foreground">
                     {t("finance.cashClose.formulaHint")}
                   </p>
                   {expected < -0.005 && (
@@ -480,6 +491,55 @@ export function CashClosePage() {
                     </div>
                   )}
 
+                  {canHandover && hasCounted && !isClosed && canClose ? (
+                    <div>
+                      <div className="mb-1.5 flex items-center justify-between gap-2">
+                        <label className="text-sm font-medium">
+                          {t("finance.cashClose.handoverLabel")}
+                        </label>
+                        <button
+                          type="button"
+                          className="text-xs font-medium text-primary hover:underline"
+                          onClick={() => setHandoverDraft({ key: draftKey, value: String(counted) })}
+                        >
+                          {t("finance.cashClose.handoverAll")}
+                        </button>
+                      </div>
+                      <MoneyInput
+                        value={handoverInput}
+                        onChange={(v) => setHandoverDraft({ key: draftKey, value: v })}
+                        disabled={busy}
+                        className="h-10 bg-card font-semibold tabular-nums"
+                      />
+                      <p className={cn("mt-1.5 text-xs", handoverTooMuch ? "text-destructive" : "text-muted-foreground")}>
+                        {handoverTooMuch
+                          ? t("finance.cashClose.handoverTooMuch")
+                          : t("finance.cashClose.handoverRest", {
+                              amount: formatMoney(Math.max(0, counted - handoverNum)),
+                            })}
+                      </p>
+                      {handoverTarget ? (
+                        <div className="mt-3">
+                          <label className="mb-1.5 block text-sm font-medium">
+                            {t("finance.cashClose.handoverTo")}
+                          </label>
+                          <Select value={handoverTarget.id} onValueChange={setHandoverTo}>
+                            <SelectTrigger className="h-10 w-full bg-card">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {ownerTargets.map((p) => (
+                                <SelectItem key={p.id} value={p.id}>
+                                  {placeName(p)}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+
                   <div>
                     <label className="mb-1.5 block text-sm font-medium">
                       {t("finance.cashClose.noteLabel")}
@@ -498,7 +558,7 @@ export function CashClosePage() {
                       <Button
                         type="button"
                         className="flex-1"
-                        disabled={!hasCounted || busy}
+                        disabled={!hasCounted || busy || handoverTooMuch}
                         onClick={() => setCloseConfirmOpen(true)}
                       >
                         <Lock className="size-3.5" />
@@ -573,183 +633,18 @@ export function CashClosePage() {
             </div>
           )}
 
-          {/* Tafsilot — oq shell, kulrang fonga qarama-qarshi */}
-          <Tabs
-            value={tab}
-            onValueChange={(v) => setTab(v as DetailTab)}
-            className="space-y-4"
-          >
-            <div className={cn(segmentTabsShell, "border-0")}>
-              <TabsList className={cn(segmentTabsList, "flex-row justify-start overflow-x-auto")}>
-                <TabsTrigger value="payments" className={tabTrigger}>
-                  {t("finance.cashClose.tabPayments")}
-                  <span className={segmentTabsCountBadge}>
-                    {data.payments.length}
-                  </span>
-                </TabsTrigger>
-                <TabsTrigger value="expenses" className={tabTrigger}>
-                  {t("finance.cashClose.tabExpenses")}
-                  <span className={segmentTabsCountBadge}>
-                    {data.expenses.length}
-                  </span>
-                </TabsTrigger>
-                <TabsTrigger value="salary" className={tabTrigger}>
-                  {t("finance.cashClose.tabSalary")}
-                  <span className={segmentTabsCountBadge}>
-                    {data.salaryPayments.length}
-                  </span>
-                </TabsTrigger>
-                <TabsTrigger value="transfers" className={tabTrigger}>
-                  {t("finance.cashClose.tabTransfers")}
-                  <span className={segmentTabsCountBadge}>
-                    {data.transfers.length}
-                  </span>
-                </TabsTrigger>
-                <TabsTrigger value="pending" className={tabTrigger}>
-                  {t("finance.cashClose.tabPending")}
-                  <span className={segmentTabsCountBadge}>
-                    {data.pending.count}
-                  </span>
-                </TabsTrigger>
-              </TabsList>
-            </div>
-
-            <TabsContent value="payments" className="mt-0">
-              <DetailCard>
-                <DetailTable
-                  empty={t("finance.cashClose.noPayments")}
-                  headers={[
-                    t("finance.cashClose.order"),
-                    t("finance.cashClose.customer"),
-                    t("finance.income.method"),
-                    t("finance.cashClose.payType"),
-                    t("finance.income.amount"),
-                    t("finance.cashClose.time"),
-                  ]}
-                  rows={data.payments.map((p) => [
-                    `#${p.orderNumber}`,
-                    p.customerName ?? "—",
-                    methodLabel(p.paymentMethod),
-                    typeLabel(p.type),
-                    formatMoney(p.amount),
-                    formatDateTime(p.confirmedAt ?? p.createdAt),
-                  ])}
-                />
-              </DetailCard>
-            </TabsContent>
-
-            <TabsContent value="expenses" className="mt-0">
-              <DetailCard>
-                <DetailTable
-                  empty={t("finance.cashClose.noExpenses")}
-                  headers={[
-                    t("expenses.fields.category"),
-                    t("expenses.fields.note"),
-                    t("finance.income.amount"),
-                    t("common.fields.status"),
-                    t("finance.cashClose.time"),
-                  ]}
-                  rows={[
-                    ...data.expenses.map((e) => [
-                      catLabel(e.category),
-                      e.note ?? "—",
-                      formatMoney(e.amount),
-                      t("expenses.status.approved"),
-                      formatDateTime(e.spentAt),
-                    ]),
-                    // Tasdiqlanmaganlari ham shu yerda — aks holda kassir
-                    // farqning sababini ro'yxatdan topa olmasdi.
-                    ...data.pendingExpenses.items.map((e) => [
-                      catLabel(e.category),
-                      e.note ?? "—",
-                      formatMoney(e.amount),
-                      t("expenses.status.pending"),
-                      formatDateTime(e.spentAt),
-                    ]),
-                  ]}
-                />
-              </DetailCard>
-            </TabsContent>
-
-            <TabsContent value="salary" className="mt-0 space-y-3">
-              <div className="flex justify-end">
-                <Button asChild variant="outline" size="sm">
-                  <Link to="/payroll/accounts">
-                    {t("finance.cashClose.goToAccounts")}
-                  </Link>
-                </Button>
-              </div>
-              <DetailCard>
-                <DetailTable
-                  empty={t("finance.cashClose.noSalary")}
-                  headers={[
-                    t("payroll.table.worker"),
-                    t("finance.cashClose.payType"),
-                    t("finance.income.amount"),
-                    t("finance.cashClose.time"),
-                  ]}
-                  rows={data.salaryPayments.map((s) => [
-                    s.workerName,
-                    s.type === "advance"
-                      ? t("payroll.accounts.advance")
-                      : t("payroll.accounts.settlement"),
-                    formatMoney(s.amount),
-                    formatDateTime(s.paidAt),
-                  ])}
-                />
-              </DetailCard>
-            </TabsContent>
-
-            <TabsContent value="transfers" className="mt-0">
-              <DetailCard>
-                <DetailTable
-                  empty={t("finance.cashClose.noTransfers")}
-                  headers={[
-                    t("cashboxes.col.route"),
-                    t("cashboxes.col.by"),
-                    t("finance.income.amount"),
-                    t("finance.cashClose.time"),
-                  ]}
-                  rows={data.transfers.map((tr) => [
-                    <span key="r" className="inline-flex flex-wrap items-center gap-1.5">
-                      {placeName(tr.from)}
-                      <ArrowRight className="size-3.5 text-muted-foreground" />
-                      {placeName(tr.to)}
-                    </span>,
-                    tr.createdByName ?? "—",
-                    <span key="a" className={tr.direction === "in" ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}>
-                      {`${tr.direction === "in" ? "+" : "−"}${formatMoney(tr.amount)}`}
-                    </span>,
-                    tr.resolvedAt ? formatDateTime(tr.resolvedAt) : "—",
-                  ])}
-                />
-              </DetailCard>
-            </TabsContent>
-
-            <TabsContent value="pending" className="mt-0">
-              <DetailCard>
-                <DetailTable
-                  empty={t("finance.cashClose.noPending")}
-                  headers={[
-                    t("finance.cashClose.order"),
-                    t("finance.cashClose.customer"),
-                    t("finance.income.method"),
-                    t("cashHandover.driver"),
-                    t("finance.income.amount"),
-                    t("finance.cashClose.time"),
-                  ]}
-                  rows={data.pendingPayments.map((p) => [
-                    `#${p.orderNumber}`,
-                    p.customerName ?? "—",
-                    methodLabel(p.paymentMethod),
-                    p.collectedByName ?? "—",
-                    formatMoney(p.amount),
-                    formatDateTime(p.createdAt),
-                  ])}
-                />
-              </DetailCard>
-            </TabsContent>
-          </Tabs>
+          {/* Kun harakatlari — kassa tarixi bilan BITTA ko'rinish. Ilgari
+              beshta alohida tab edi va kunni yig'ib ko'rish uchun hammasini
+              birma-bir ochish kerak edi. */}
+          <Card className="overflow-hidden">
+            <CardContent className="p-5 pb-4 sm:p-6 sm:pb-4">
+              <h3 className="text-base font-semibold">{t("finance.cashClose.movementsTitle")}</h3>
+            </CardContent>
+            <PlaceMovementsList
+              rows={dayMovements.data?.rows ?? []}
+              empty={t("finance.cashClose.movementsEmpty")}
+            />
+          </Card>
         </div>
       )}
 
@@ -757,14 +652,18 @@ export function CashClosePage() {
         open={closeConfirmOpen}
         onOpenChange={setCloseConfirmOpen}
         title={t("finance.cashClose.confirmCloseTitle")}
-        description={t("finance.cashClose.confirmCloseDesc", {
+        description={`${t("finance.cashClose.confirmCloseDesc", {
           date: formatDate(date),
           counted: formatMoney(counted),
           diff:
             displayDiff == null
               ? "—"
               : `${displayDiff > 0 ? "+" : ""}${formatMoney(displayDiff)}`,
-        })}
+        })}${
+          canHandover && handoverNum > 0
+            ? ` ${t("finance.cashClose.confirmHandover", { amount: formatMoney(handoverNum) })}`
+            : ""
+        }`}
         confirmLabel={t("finance.cashClose.closeDay")}
         confirmVariant="default"
         isLoading={saveMutation.isPending}
@@ -819,65 +718,6 @@ function StatementRow({
         {label}
       </dt>
       <dd className="text-sm font-semibold tabular-nums">{value}</dd>
-    </div>
-  );
-}
-
-function DetailCard({ children }: { children: React.ReactNode }) {
-  return <Card className="overflow-hidden">{children}</Card>;
-}
-
-function DetailTable({
-  headers,
-  rows,
-  empty,
-}: {
-  headers: string[];
-  rows: ReactNode[][];
-  empty: string;
-}) {
-  if (!rows.length) {
-    return (
-      <p className="px-6 py-12 text-center text-sm text-muted-foreground">
-        {empty}
-      </p>
-    );
-  }
-  return (
-    <div className="overflow-x-auto">
-      <Table>
-        <TableHeader>
-          <TableRow className="hover:bg-transparent">
-            {headers.map((h, i) => (
-              <TableHead
-                key={h}
-                className={i === headers.length - 2 ? "text-right" : undefined}
-              >
-                {h}
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((row, idx) => (
-            <TableRow key={idx}>
-              {row.map((cell, i) => (
-                <TableCell
-                  key={i}
-                  className={cn(
-                    i === 0 && "font-medium",
-                    i === headers.length - 2 &&
-                      "text-right font-semibold tabular-nums",
-                    i === headers.length - 1 && "text-muted-foreground",
-                  )}
-                >
-                  {cell}
-                </TableCell>
-              ))}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
     </div>
   );
 }

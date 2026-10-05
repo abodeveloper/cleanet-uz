@@ -326,8 +326,12 @@ export function UserDetailPage() {
     (resolved?.workRatesEnabled ?? plan?.workRatesEnabled) !== false;
   const baseOnly = Boolean(plan) && !workOnly && !workRatesOn;
   const roleLabel = roles[user.role] ?? user.role;
+  // Tizim yaratgan nol stavkali reja — rahbar hali saqlamagan, xodim
+  // ishga qo'yilmaydi (backend `company-readiness.ts`; rahbardan talab yo'q).
+  const planMissing =
+    Boolean(plan) && !plan?.configuredAt && user.role !== "company_admin";
   const payStructure = resolvePayStructure(
-    plan
+    plan && !planMissing
       ? {
           wageType: resolved?.wageType ?? plan.wageType,
           workRatesEnabled: workRatesOn,
@@ -339,6 +343,9 @@ export function UserDetailPage() {
   let payTone: "teal" | "default" | "violet" | "amber" | "blue" = "default";
   if (!plan) {
     payAmountSub = t("users.detail.payOpenToSet");
+  } else if (planMissing) {
+    payAmountSub = t("users.detail.payPlanMissingSub");
+    payTone = "amber";
   } else if (workOnly) {
     payAmountSub = t("users.detail.payWorkOnlySub");
     payTone = "amber";
@@ -562,6 +569,7 @@ export function UserDetailPage() {
           value={
             <PayStructureBadge
               structure={payStructure}
+              missing={planMissing}
               size="sm"
               className="max-w-full"
             />

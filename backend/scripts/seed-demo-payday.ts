@@ -197,6 +197,7 @@ async function main() {
           inheritRates: true,
           workRatesEnabled: work,
           workSettledAt: null,
+          configuredAt: existing?.configuredAt ?? new Date(),
         } as Partial<CompensationPlan>),
       );
       await rateRepo.save(

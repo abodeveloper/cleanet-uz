@@ -22,6 +22,7 @@ import { useFollowUpCounts, useQualityStats } from '@/modules/follow-ups';
 import { useMyPendingHandovers, usePendingHandovers } from '@/modules/payments';
 import { useExpensePendingCount } from '@/modules/expenses';
 import { useMoneyIncomingCount } from '@/modules/money';
+import { useReadiness } from '@/modules/readiness';
 
 export type NavBadge = { count: number; overdue: boolean };
 export type NavBadges = Partial<Record<NavBadgeKey, NavBadge>>;
@@ -65,6 +66,9 @@ export function useNavBadges(): NavBadges {
   // «Kassalar» — web bilan bir xil: rahbar va kassirga.
   const moneyEnabled = role === 'company_admin' || role === 'cashier';
   const moneyIncoming = useMoneyIncomingCount(moneyEnabled);
+  // Ishga tayyorlik — «Sozlamalar» bandida, faqat rahbarga (web bilan bir xil).
+  const setupEnabled = role === 'company_admin';
+  const readiness = useReadiness(setupEnabled);
 
   return useMemo(() => {
     const badges: NavBadges = {};
@@ -115,6 +119,10 @@ export function useNavBadges(): NavBadges {
       badges.moneyIncoming = { count: moneyIncoming.data, overdue: true };
     }
 
+    if (setupEnabled && readiness.data?.blockersLeft) {
+      badges.setup = { count: readiness.data.blockersLeft, overdue: true };
+    }
+
     if (followUpsEnabled && followUps.data) {
       const overdue = followUps.data.overdue ?? 0;
       const due = overdue + (followUps.data.today ?? 0);
@@ -148,6 +156,8 @@ export function useNavBadges(): NavBadges {
     pendingExpenses.data,
     moneyEnabled,
     moneyIncoming.data,
+    setupEnabled,
+    readiness.data,
     role,
     canIntake,
     canAccessWarehouse,

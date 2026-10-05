@@ -288,6 +288,32 @@ Ish **«Joyida yuvish vazifalari»** bo'limida boradi: Biriktirilmagan → Birik
     ],
   },
   {
+    key: 'money_flow',
+    title: 'Kassa va pul aylanishi',
+    body: `Korxona puli doim bitta yo'ldan yuradi. Har qadam tizimda ko'rinadi, shuning uchun «pul qayerda?» degan savolga javob har doim bor.
+
+## Pul yo'li
+1. **Mijoz to'laydi.** Naqd pul uni qabul qilgan odamning kassasiga tushadi.
+2. **Kun yopiladi.** Kun oxirida kassadagi naqdni sanang va **«Kunlik yopish»** sahifasida tizim ko'rsatgan summa bilan solishtiring.
+3. **Pul topshiriladi.** Pulni **«Pul topshirish»** orqali bering. Oluvchi **«Qabul qildim»** demaguncha pul sizning kassangizda turadi va siz javobgarsiz.
+4. **Pul bankka o'tadi yoki foydadan olinadi** — buni korxona rahbari **«Kassalar»** sahifasida qiladi.
+
+## Kunni yopish
+- Kassani faqat o'zingiz yopasiz: sanagan summangizni yozing, keyin kunni yoping.
+- Sanagan summa tizimdagidan farq qilsa, farq daftarga yoziladi. Kamomad uchun javobgarlik aniqlansa, u jarima bo'lib yozilishi mumkin.
+- Tasdiqlanmagan chiqim yoki hali topshirilmagan to'lov bo'lsa, avval ularni hal qiling — aks holda kassadagi pul tizimdagidan farq qiladi.
+
+## Pulni topshirish
+- Pulni qo'ldan-qo'lga bergan zahoti tizimga yozing, keyinga qoldirmang.
+- Xato summa yozgan bo'lsangiz, oluvchi qabul qilguncha topshirishni bekor qila olasiz.
+- Sizga pul topshirilgan bo'lsa, **avval sanang, keyin** «Qabul qildim» bosing. Pul kam bo'lsa yoki umuman kelmagan bo'lsa — rad eting.
+
+## Kassadan pul berish
+- Kassadan berilgan har bir pul yozuvga ega bo'lishi kerak: chiqim, xodimga to'lov yoki pul topshirish.
+- **Yozuvsiz olingan pul kun yopilganda kamomad bo'lib chiqadi** va uning sababini siz tushuntirasiz.`,
+    roles: [UserRole.CASHIER],
+  },
+  {
     key: 'loss_cases',
     title: "Yo'qotish bo'yicha qaror",
     body: `Buyum yo'qolgan yoki sexga kelmagan deb belgilangan zahoti tizimda **ish** ochiladi va u **«Yo'qotishlar»** sahifasida turadi. Ish yopilmaguncha yo'qotish hal qilinmagan hisoblanadi: mijoz javob kutadi, hisobotdagi zarar esa noaniq qoladi.

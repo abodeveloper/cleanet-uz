@@ -42,6 +42,20 @@ export class SaveCashCloseDto {
   note?: string;
 
   @ApiPropertyOptional({
+    description: 'Yopishda rahbarga (yoki boshqa kassaga) topshiriladigan summa; qolgani — razmen',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: "Summa raqam bo'lishi kerak" })
+  @Min(0, { message: "Summa manfiy bo'lmasligi kerak" })
+  handoverAmount?: number;
+
+  @ApiPropertyOptional({ description: 'Qayerga topshiriladi. Berilmasa — rahbar kassasi.' })
+  @IsOptional()
+  @IsUUID('4', { message: 'Kassa noto‘g‘ri' })
+  handoverToPlaceId?: string;
+
+  @ApiPropertyOptional({
     description:
       'true bo‘lsa — kunni yopadi (snapshot + closed_at). Yopilgan kunda qayta yopib bo‘lmaydi.',
     default: false,

@@ -9,6 +9,8 @@ import {
   ExpenseStatus,
   FollowUpKind,
   LedgerAccount,
+  PaymentType,
+  LedgerRefType,
   OrderActivityType,
   OrderFulfillmentMode,
   OrderLifecycleStatus,
@@ -46,6 +48,7 @@ import { OrderItem } from '../../entities/order-item.entity';
 import { Order } from '../../entities/order.entity';
 import { Payment } from '../../entities/payment.entity';
 import { Expense } from '../../entities/expense.entity';
+import { LedgerEntry } from '../../entities/ledger-entry.entity';
 import { OrderItemWorkLog } from '../../entities/order-item-work-log.entity';
 import { CustomerFollowUp } from '../../entities/customer-follow-up.entity';
 import { User } from '../../entities/user.entity';
@@ -4291,7 +4294,97 @@ export class ReportsService {
       DateRangePeriod.THIS_MONTH,
     );
     const flow = await this.ledgerService.getCashFlow(range.from, range.to);
-    return { from: range.from, to: range.to, ...flow };
+    const categories = await this.cashFlowCategories(range.from, range.to);
+    return { from: range.from, to: range.to, ...flow, ...categories };
+  }
+
+  /**
+   * Pul harakati TOIFALAR bo'yicha (ДДС): pul qayerdan keldi va nimaga
+   * ketdi. Rahbar asosan shu savolni beradi; hisob bo'yicha (naqd / bank)
+   * kesim bunga javob bermaydi.
+   *
+   * Korxona darajasida ichki harakat KIRMAYDI: kassadan kassaga, Click'dan
+   * bankka o'tkazma — pul korxonadan chiqmagan (ikki tomoni pul hisobi,
+   * sof nol bo'ladi). Boshlang'ich qoldiq ham kirim emas. Har manba sof
+   * hisoblanadi — tuzatish (teskari yozuv + yangisi) bitta summa.
+   */
+  private async cashFlowCategories(from: Date, to: Date) {
+    const companyId = this.tenantService.requireCompanyId();
+    const rows = await this.paymentRepo.manager
+      .createQueryBuilder(LedgerEntry, 'l')
+      .select('l.ref_type', 'refType')
+      .addSelect('l.ref_id', 'refId')
+      .addSelect('(ARRAY_AGG(l.entry_type ORDER BY l.created_at ASC))[1]', 'entryType')
+      .addSelect('SUM(CAST(l.debit AS DECIMAL) - CAST(l.credit AS DECIMAL))', 'net')
+      .where('l.company_id = :companyId', { companyId })
+      .andWhere('l.account IN (:...accounts)', {
+        accounts: [LedgerAccount.CASH, LedgerAccount.CLICK, LedgerAccount.BANK, LedgerAccount.CARD],
+      })
+      .andWhere('l.occurred_at BETWEEN :from AND :to', { from, to })
+      .andWhere('(l.ref_type IS NULL OR l.ref_type != :opening)', {
+        opening: LedgerRefType.MONEY_PLACE,
+      })
+      .groupBy('l.ref_type')
+      .addGroupBy('l.ref_id')
+      .getRawMany<{ refType: LedgerRefType | null; refId: string | null; entryType: string; net: string }>();
+    const moves = rows
+      .map((r) => ({ ...r, net: Number(r.net) }))
+      .filter((r) => Math.abs(r.net) >= 0.005);
+    const ids = (t: LedgerRefType) =>
+      moves.filter((m) => m.refType === t && m.refId).map((m) => m.refId as string);
+    const [payments, expenses] = await Promise.all([
+      ids(LedgerRefType.PAYMENT).length
+        ? this.paymentRepo.find({
+            where: { id: In(ids(LedgerRefType.PAYMENT)) },
+            select: { id: true, type: true },
+            withDeleted: true,
+          })
+        : [],
+      ids(LedgerRefType.EXPENSE).length
+        ? this.expenseRepo.find({
+            where: { id: In(ids(LedgerRefType.EXPENSE)) },
+            select: { id: true, category: true },
+          })
+        : [],
+    ]);
+    const payType = new Map(payments.map((p) => [p.id, p.type]));
+    const expCat = new Map(expenses.map((e) => [e.id, e.category]));
+    const inflows = new Map<string, number>();
+    const outflows = new Map<string, number>();
+    for (const m of moves) {
+      let key = 'other';
+      switch (m.refType) {
+        case LedgerRefType.PAYMENT:
+          key =
+            m.net < 0
+              ? 'refund'
+              : payType.get(m.refId ?? '') === PaymentType.ADVANCE
+                ? 'payment_advance'
+                : payType.get(m.refId ?? '') === PaymentType.DEBT_REPAYMENT
+                  ? 'payment_debt'
+                  : 'payment_order';
+          break;
+        case LedgerRefType.EXPENSE:
+          key = `expense:${expCat.get(m.refId ?? '') ?? 'other'}`;
+          break;
+        case LedgerRefType.EMPLOYEE_PAYMENT:
+          key = 'salary';
+          break;
+        case LedgerRefType.OWNER_MOVEMENT:
+          key = m.net > 0 ? 'owner_contribution' : 'owner_draw';
+          break;
+        case LedgerRefType.CASH_CLOSE:
+          key = 'cash_difference';
+          break;
+      }
+      const bucket = m.net > 0 ? inflows : outflows;
+      bucket.set(key, (bucket.get(key) ?? 0) + Math.abs(m.net));
+    }
+    const list = (m: Map<string, number>) =>
+      [...m.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .map(([key, amount]) => ({ key, amount: amount.toFixed(2) }));
+    return { inflows: list(inflows), outflows: list(outflows) };
   }
 
   /**

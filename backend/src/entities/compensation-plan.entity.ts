@@ -233,4 +233,13 @@ export class CompensationPlan extends BaseTenantEntity {
     default: 0,
   })
   rewashPenaltyFixed: string;
+
+  /**
+   * Rahbar rejani saqlagan payt. `null` = reja tizim tomonidan yaratilgan
+   * (yoki umuman yo'q) va hech kim tasdiqlamagan — bunday xodim ishga
+   * qo'yilmaydi (`common/settings/company-readiness.ts`). «0 so'm» ham
+   * saqlangan bo'lsa ongli qaror hisoblanadi.
+   */
+  @Column({ name: 'configured_at', type: 'timestamptz', nullable: true })
+  configuredAt: Date | null;
 }

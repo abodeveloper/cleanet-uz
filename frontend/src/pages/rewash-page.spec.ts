@@ -17,10 +17,10 @@ import {
 const read = (rel: string) => readFileSync(join(__dirname, rel), 'utf8');
 
 describe('«Qayta yuvish» sahifasi', () => {
-  it('Moliya menyusida, «Rag‘batlar» dan keyin; rahbar va kassirga', () => {
+  it('Ish haqi menyusida, «Rag‘batlar» dan keyin; rahbar va kassirga', () => {
     for (const role of ['company_admin', 'cashier'] as const) {
       const finance = getNavItems(role).find(
-        (g) => 'children' in g && g.labelKey === 'nav.finance',
+        (g) => 'children' in g && g.labelKey === 'nav.payrollGroup',
       ) as { children: { to: string }[] } | undefined;
       const hrefs = finance?.children.map((c) => c.to) ?? [];
       expect(hrefs).toContain('/rewash');
