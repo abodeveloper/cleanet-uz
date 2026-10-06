@@ -4624,6 +4624,7 @@ export const uzLatn = {
       disabledToast: 'Yuz orqali kirish o‘chirildi',
     },
     staff: {
+      enrollShort: 'Kiritish',
       left: 'Yuzi kiritilmagan: {{count}} xodim',
       view: 'Rasmni ko‘rish',
       photoError: 'Rasm ochilmadi. Qaytadan urinib ko‘ring.',

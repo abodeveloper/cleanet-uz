@@ -4609,6 +4609,7 @@ export const ru: TranslationSchema = {
       disabledToast: 'Вход по лицу выключен',
     },
     staff: {
+      enrollShort: 'Добавить',
       left: 'Без лица: {{count}} сотр.',
       view: 'Посмотреть фото',
       photoError: 'Не удалось открыть фото. Попробуйте ещё раз.',

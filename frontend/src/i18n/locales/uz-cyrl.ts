@@ -4621,6 +4621,7 @@ export const uzCyrl: TranslationSchema = {
       disabledToast: 'Юз орқали кириш ўчирилди',
     },
     staff: {
+      enrollShort: 'Киритиш',
       left: 'Юзи киритилмаган: {{count}} ходим',
       view: 'Расмни кўриш',
       photoError: 'Расм очилмади. Қайтадан уриниб кўринг.',

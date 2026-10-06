@@ -16,7 +16,6 @@ import { useFormatDate, useLabels, useTranslation } from '@/i18n';
 import { appToast, getErrorMessage } from '@/lib/app-toast';
 import {
   ConfirmDialog,
-  FilterCountChips,
   InfoCallout,
   LoadingState,
   UserAvatar,
@@ -59,7 +58,6 @@ export function FaceLoginSettingsTab() {
   const [removeFor, setRemoveFor] = useState<StaffRow | null>(null);
   const [viewFor, setViewFor] = useState<StaffRow | null>(null);
   const closeView = useCallback(() => setViewFor(null), []);
-  const [filter, setFilter] = useState<'all' | 'missing'>('all');
   const [search, setSearch] = useState('');
 
   const status = useQuery({ queryKey: STATUS_KEY, queryFn: faceAuthApi.status });
@@ -138,9 +136,25 @@ export function FaceLoginSettingsTab() {
     u.id === me?.id ? 0 : enrolledAt.has(u.id) ? 2 : 1;
   const query = search.trim().toLowerCase();
   const rows = all
-    .filter((u) => (filter === 'missing' ? !enrolledAt.has(u.id) : true))
     .filter((u) => !query || u.fullName.toLowerCase().includes(query))
     .sort((a, b) => rank(a) - rank(b) || a.fullName.localeCompare(b.fullName));
+
+  // Ikki bo'lim: ish qolganlar tepada. Yoniq paytda kiritilmaganlar kira
+  // olmayapti — bo'lim nuqtasi qizil.
+  const groups = [
+    {
+      key: 'missing',
+      label: t('faceLogin.staff.filterMissing'),
+      dot: required ? 'bg-destructive' : 'bg-amber-500',
+      rows: rows.filter((u) => !enrolledAt.has(u.id)),
+    },
+    {
+      key: 'enrolled',
+      label: t('faceLogin.staff.enrolledShort'),
+      dot: 'bg-emerald-500',
+      rows: rows.filter((u) => enrolledAt.has(u.id)),
+    },
+  ].filter((g) => g.rows.length > 0);
 
   const openEnroll = (u: StaffRow) => {
     enroll.reset();
@@ -183,42 +197,50 @@ export function FaceLoginSettingsTab() {
     <div className="space-y-4">
       <Card>
         <CardContent className="space-y-5 p-5 sm:p-6">
-          <div className="flex items-start gap-4">
-            <span
-              className={cn(
-                'flex size-12 shrink-0 items-center justify-center rounded-xl',
-                required
-                  ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400'
-                  : 'bg-primary/10 text-primary',
-              )}
-            >
-              {required ? (
-                <ShieldCheck className="size-6" />
-              ) : (
-                <ScanFace className="size-6" />
-              )}
-            </span>
-            <div className="min-w-0 flex-1 space-y-1">
-              <p className="text-sm font-medium text-muted-foreground">
-                {t('faceLogin.settings.title')}
-              </p>
-              <p className="text-2xl font-bold tracking-tight">
-                {t(required ? 'faceLogin.settings.on' : 'faceLogin.settings.off')}
-              </p>
-              <p className="text-sm text-muted-foreground">
-                {t('faceLogin.settings.description')}
-              </p>
+          <div className="space-y-3">
+            <div className="flex items-center gap-3.5">
+              <span
+                className={cn(
+                  'flex size-12 shrink-0 items-center justify-center rounded-2xl',
+                  required
+                    ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400'
+                    : 'bg-primary/10 text-primary',
+                )}
+              >
+                {required ? (
+                  <ShieldCheck className="size-6" />
+                ) : (
+                  <ScanFace className="size-6" />
+                )}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-muted-foreground">
+                  {t('faceLogin.settings.title')}
+                </p>
+                <p className="flex items-center gap-2 text-xl font-bold tracking-tight sm:text-2xl">
+                  <span
+                    className={cn(
+                      'size-2 shrink-0 rounded-full',
+                      required ? 'bg-emerald-500' : 'bg-muted-foreground/40',
+                    )}
+                  />
+                  {t(required ? 'faceLogin.settings.on' : 'faceLogin.settings.off')}
+                </p>
+              </div>
+              <Switch
+                checked={required}
+                disabled={!canToggle || toggle.isPending}
+                aria-label={t('faceLogin.settings.title')}
+                className="scale-125"
+                onCheckedChange={(next) => {
+                  toggle.reset();
+                  setConfirm(next ? 'on' : 'off');
+                }}
+              />
             </div>
-            <Switch
-              checked={required}
-              disabled={!canToggle || toggle.isPending}
-              aria-label={t('faceLogin.settings.title')}
-              className="mt-1.5"
-              onCheckedChange={(next) => {
-                toggle.reset();
-                setConfirm(next ? 'on' : 'off');
-              }}
-            />
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {t('faceLogin.settings.description')}
+            </p>
           </div>
 
           {!engineReady && (
@@ -241,7 +263,7 @@ export function FaceLoginSettingsTab() {
                   <li
                     key={step.title}
                     className={cn(
-                      'flex gap-3 rounded-xl p-3.5 sm:flex-col sm:p-4',
+                      'flex gap-3 rounded-xl p-3.5',
                       current ? 'bg-primary/[0.07]' : 'bg-muted/40',
                     )}
                   >
@@ -320,132 +342,124 @@ export function FaceLoginSettingsTab() {
             </div>
           </div>
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <FilterCountChips
-              items={[
-                { value: 'all', label: t('faceLogin.staff.filterAll'), count: all.length },
-                {
-                  value: 'missing',
-                  label: t('faceLogin.staff.filterMissing'),
-                  count: missing.length,
-                },
-              ]}
-              activeValue={filter}
-              onSelect={(v) => setFilter(v as 'all' | 'missing')}
-            />
-            {all.length > 6 && (
-              <div className="relative sm:w-56">
-                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder={t('faceLogin.staff.search')}
-                  className="pl-9"
-                />
-              </div>
-            )}
-          </div>
+          {all.length > 6 && (
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t('faceLogin.staff.search')}
+                className="pl-9"
+              />
+            </div>
+          )}
 
           {rows.length === 0 ? (
             <p className="rounded-xl bg-muted/40 px-4 py-10 text-center text-sm text-muted-foreground">
-              {t(
-                filter === 'missing' && !query
-                  ? 'faceLogin.staff.allEnrolled'
-                  : 'faceLogin.staff.empty',
-              )}
+              {t('faceLogin.staff.empty')}
             </p>
           ) : (
-            <ul className="space-y-1.5">
-              {rows.map((u) => {
-                const at = enrolledAt.get(u.id);
-                return (
-                  <li
-                    key={u.id}
-                    className="flex flex-col gap-3 rounded-xl bg-muted/40 p-3 transition-colors hover:bg-muted/70 sm:flex-row sm:items-center sm:px-4"
-                  >
-                    <div className="flex min-w-0 flex-1 items-center gap-3">
-                      <span className="relative shrink-0">
+            groups.map((group) => (
+              <section key={group.key} className="space-y-1">
+                <h3 className="flex items-center gap-2 px-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                  <span className={cn('size-1.5 rounded-full', group.dot)} />
+                  {group.label}
+                  <span className="font-medium tabular-nums opacity-70">
+                    {group.rows.length}
+                  </span>
+                </h3>
+                <ul>
+                  {group.rows.map((u) => {
+                    const at = enrolledAt.get(u.id);
+                    return (
+                      <li
+                        key={u.id}
+                        className="flex items-center gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-muted/50"
+                      >
                         <UserAvatar
                           avatarUrl={u.avatarUrl}
                           fullName={u.fullName}
-                          className="size-10"
-                        />
-                        {at && (
-                          <span className="absolute -right-0.5 -bottom-0.5 flex size-4 items-center justify-center rounded-full bg-emerald-500 text-white ring-2 ring-card">
-                            <Check className="size-2.5" strokeWidth={3} />
-                          </span>
-                        )}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="flex items-center gap-1.5 text-sm font-semibold">
-                          <span className="truncate">{u.fullName}</span>
-                          {u.id === me?.id && (
-                            <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-px text-[11px] font-medium text-primary">
-                              {t('faceLogin.staff.you')}
-                            </span>
+                          className="size-10 shrink-0"
+                          fallbackClassName={cn(
+                            'font-semibold',
+                            at
+                              ? 'bg-primary/15 text-primary'
+                              : 'bg-muted text-muted-foreground',
                           )}
-                        </p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {labels.roles[u.role] ?? u.role}
-                          {' · '}
-                          <span
-                            className={cn(
-                              at
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : required && 'font-medium text-destructive',
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="flex items-center gap-1.5 text-sm font-semibold">
+                            <span className="truncate">{u.fullName}</span>
+                            {u.id === me?.id && (
+                              <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-px text-[11px] font-medium text-primary">
+                                {t('faceLogin.staff.you')}
+                              </span>
                             )}
+                          </p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {labels.roles[u.role] ?? u.role}
+                            {at && (
+                              <span className="hidden sm:inline">
+                                {' · '}
+                                {t('faceLogin.staff.enrolled', {
+                                  date: formatDate(at),
+                                })}
+                              </span>
+                            )}
+                          </p>
+                        </div>
+                        {at ? (
+                          <div className="flex shrink-0 items-center">
+                            {hasPhoto.has(u.id) && (
+                              <RowIconButton
+                                label={t('faceLogin.staff.view')}
+                                onClick={() => setViewFor(u)}
+                              >
+                                <Eye className="size-4" />
+                              </RowIconButton>
+                            )}
+                            <RowIconButton
+                              label={t('faceLogin.staff.replace')}
+                              disabled={!engineReady}
+                              onClick={() => openEnroll(u)}
+                            >
+                              <RefreshCw className="size-4" />
+                            </RowIconButton>
+                            <RowIconButton
+                              label={t('faceLogin.staff.remove')}
+                              danger
+                              onClick={() => {
+                                remove.reset();
+                                setRemoveFor(u);
+                              }}
+                            >
+                              <Trash2 className="size-4" />
+                            </RowIconButton>
+                          </div>
+                        ) : (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="shrink-0"
+                            disabled={!engineReady}
+                            onClick={() => openEnroll(u)}
                           >
-                            {at
-                              ? t('faceLogin.staff.enrolled', { date: formatDate(at) })
-                              : t('faceLogin.staff.notEnrolled')}
-                          </span>
-                        </p>
-                      </div>
-                    </div>
-                    {at ? (
-                      <div className="flex items-center justify-end gap-1 sm:shrink-0">
-                        {hasPhoto.has(u.id) && (
-                          <RowIconButton
-                            label={t('faceLogin.staff.view')}
-                            onClick={() => setViewFor(u)}
-                          >
-                            <Eye className="size-4" />
-                          </RowIconButton>
+                            <ScanFace className="size-4 text-primary" />
+                            <span className="sm:hidden">
+                              {t('faceLogin.staff.enrollShort')}
+                            </span>
+                            <span className="hidden sm:inline">
+                              {t('faceLogin.staff.enroll')}
+                            </span>
+                          </Button>
                         )}
-                        <RowIconButton
-                          label={t('faceLogin.staff.replace')}
-                          disabled={!engineReady}
-                          onClick={() => openEnroll(u)}
-                        >
-                          <RefreshCw className="size-4" />
-                        </RowIconButton>
-                        <RowIconButton
-                          label={t('faceLogin.staff.remove')}
-                          danger
-                          onClick={() => {
-                            remove.reset();
-                            setRemoveFor(u);
-                          }}
-                        >
-                          <Trash2 className="size-4" />
-                        </RowIconButton>
-                      </div>
-                    ) : (
-                      <Button
-                        type="button"
-                        size="sm"
-                        className="w-full sm:w-auto sm:shrink-0"
-                        disabled={!engineReady}
-                        onClick={() => openEnroll(u)}
-                      >
-                        <ScanFace className="size-4" />
-                        {t('faceLogin.staff.enroll')}
-                      </Button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))
           )}
         </CardContent>
       </Card>
@@ -541,7 +555,7 @@ function RowIconButton({
       size="sm"
       variant="ghost"
       className={cn(
-        'size-9 rounded-lg p-0 text-muted-foreground hover:bg-background',
+        'size-8 rounded-full p-0 text-muted-foreground hover:bg-muted sm:size-9',
         danger ? 'hover:text-destructive' : 'hover:text-foreground',
       )}
       aria-label={label}

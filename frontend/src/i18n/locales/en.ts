@@ -4606,6 +4606,7 @@ export const en: TranslationSchema = {
       disabledToast: 'Face sign-in is off',
     },
     staff: {
+      enrollShort: 'Add',
       left: 'Not added yet: {{count}}',
       view: 'View photo',
       photoError: 'The photo could not be opened. Try again.',
