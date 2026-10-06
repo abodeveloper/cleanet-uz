@@ -77,7 +77,8 @@ export class PaymentsController {
   }
 
   @Post()
-  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  // Pulni faqat kassir qabul qiladi (kassa-model.md, 0-qoida).
+  @Roles(UserRole.CASHIER)
   create(@Body() dto: CreatePaymentDto, @CurrentUser() user: AuthUser) {
     return this.paymentsService.create(dto, user);
   }
@@ -182,6 +183,8 @@ export class PaymentsController {
   }
 
   @Post(':id/click/reconcile')
+  // Onlayn Click holatini Click tizimidan qayta so'rash — texnik tekshiruv,
+  // pul kassaga tushmaydi va hech kim qo'lga olmaydi: qabul emas.
   @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
   @ApiOperation({
     summary:
@@ -200,7 +203,8 @@ export class PaymentsController {
   }
 
   @Post(':id/confirm-handover')
-  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  // Pulni faqat kassir qabul qiladi (kassa-model.md, 0-qoida).
+  @Roles(UserRole.CASHIER)
   @ApiOperation({
     summary:
       "Haydovchidan to'lovni qabul qilish. Naqd uchun qisman summa mumkin — qoldiq haydovchida qoladi.",
@@ -210,11 +214,12 @@ export class PaymentsController {
     @Body() dto: ConfirmHandoverDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.paymentsService.confirmHandover(paymentId, user, dto.amount);
+    return this.paymentsService.confirmHandover(paymentId, user, dto.amount, dto.note);
   }
 
   @Post(':id/resolve-digital-handover')
-  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  // Pulni faqat kassir qabul qiladi (kassa-model.md, 0-qoida).
+  @Roles(UserRole.CASHIER)
   @ApiOperation({
     summary:
       "Click/terminal: chek bo‘yicha tasdiqlash yoki rad. Farq — jarima yoki mijoz qarzi.",
@@ -228,7 +233,8 @@ export class PaymentsController {
   }
 
   @Post('confirm-driver-handover')
-  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  // Pulni faqat kassir qabul qiladi (kassa-model.md, 0-qoida).
+  @Roles(UserRole.CASHIER)
   @ApiOperation({
     summary: "Haydovchining barcha naqd to'lovlarini bir vaqtda tasdiqlash",
   })
@@ -240,7 +246,8 @@ export class PaymentsController {
   }
 
   @Post('orders/:orderId/complete')
-  @Roles(UserRole.COMPANY_ADMIN, UserRole.OPERATOR, UserRole.CASHIER)
+  // Pulni faqat kassir qabul qiladi (kassa-model.md, 0-qoida).
+  @Roles(UserRole.CASHIER)
   @ApiOperation({ summary: "Ofisda to'lov qabul qilib buyurtmani yopish" })
   completeOrder(
     @Param('orderId') orderId: string,
@@ -251,7 +258,8 @@ export class PaymentsController {
   }
 
   @Post(':id/refund')
-  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  // Pulni faqat kassir qabul qiladi (kassa-model.md, 0-qoida).
+  @Roles(UserRole.CASHIER)
   @ApiOperation({
     summary: "To'lovni qaytarish (to'liq yoki qisman) — sabab majburiy",
   })
@@ -264,7 +272,8 @@ export class PaymentsController {
   }
 
   @Post('customers/:customerId/repay-debt')
-  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  // Pulni faqat kassir qabul qiladi (kassa-model.md, 0-qoida).
+  @Roles(UserRole.CASHIER)
   @ApiOperation({
     summary: "Mijoz qarzini to'lash (eng eski buyurtmalardan FIFO)",
   })

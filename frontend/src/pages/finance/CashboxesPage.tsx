@@ -1,10 +1,13 @@
+import { CashAckExpenses } from "@/components/finance/CashAckExpenses";
 import { CompactEmpty } from "@/components/finance/CompactEmpty";
 import { MoneyGuideButton } from "@/components/finance/MoneyGuideButton";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowLeftRight,
+  ArrowDownLeft,
   ArrowRight,
+  ArrowUpRight,
   Check,
   ChevronRight,
   Inbox,
@@ -15,8 +18,9 @@ import {
   UserRound,
   Wallet,
   X,
+  type LucideIcon,
 } from "lucide-react";
-import { LoadingState, PageHeader } from "@/components/common";
+import { ConfirmDialog, LoadingState, PageHeader } from "@/components/common";
 import { LedgerHealth } from "@/components/finance/LedgerHealth";
 import { MoneyCardDialog } from "@/components/finance/MoneyCardDialog";
 import { MoneyTransferDialog } from "@/components/finance/MoneyTransferDialog";
@@ -60,7 +64,6 @@ import { useFormatDate, useTranslation } from "@/i18n";
 import { cn, formatMoney } from "@/lib/utils";
 import {
   moneyPlaceLabel,
-  moneyPlacePurposeKey,
   sortMoneyPlaces,
   useCancelMoneyTransfer,
   useConfirmMoneyTransfer,
@@ -105,7 +108,9 @@ export function CashboxesPage() {
 
   const sorted = sortMoneyPlaces(places ?? []);
   const incoming = pending.filter((tr) => tr.canConfirm);
-  const canSendAny = sorted.some((p) => p.canSend && p.kind !== "click");
+  const canSendAny = sorted.some(
+    (p) => (p.canTransferFrom ?? p.canSend) && p.kind !== "click",
+  );
   // Balansi ko'rinmaydigan Click hisobi kassirga hech narsa aytmaydi.
   const visible = sorted.filter(
     (p) => !(p.kind === "click" && p.balance == null),
@@ -121,7 +126,6 @@ export function CashboxesPage() {
   // Jami faqat HAMMA balans ko'ringanda — yarim yig'indi yolg'on raqam bo'lardi.
   const showTotal =
     visible.length > 1 && visible.every((p) => p.balance != null);
-  const inTransit = visible.reduce((s, p) => s + Number(p.pendingOut ?? 0), 0);
   // Rahbarga «bugungi kassa» — sexdagi asosiy kassa (rahbarning o'z kassasi emas).
   const mainDrawer = sorted.find(
     (p) => p.kind === "cash_drawer" && !p.userId && !p.name,
@@ -170,13 +174,10 @@ export function CashboxesPage() {
                         )}
                       />
                     ))}
-                  {inTransit > 0 ? (
-                    <HeroChip
-                      label={t("cashboxes.total.inTransit", {
-                        amount: formatMoney(inTransit),
-                      })}
-                    />
-                  ) : null}
+                  {/* Kassalar orasidagi kutilayotgan o'tkazma bu yerda YO'Q:
+                      u jami pulni o'zgartirmaydi (pul korxonada qoladi) va
+                      «Topshirilgan, qabul kutilmoqda» belgisi faqat
+                      chalg'itardi. U kassa kartasida va «Topshirishlar»da. */}
                 </>
               }
               actions={
@@ -248,13 +249,17 @@ export function CashboxesPage() {
             </Card>
           ) : null}
 
+          {/* Rahbar shu kassadan yozgan chiqim — kassir «Pul berildi» deydi. */}
+          <CashAckExpenses enabled={role === "cashier"} />
+
           {groups.map((g) => (
             <section key={g.key} className="space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <SectionHeading>{t(`cashboxes.group.${g.key}`)}</SectionHeading>
-                {isAdmin ? (
+                {/* Guruh bo'sh bo'lsa qo'shish tugmalari sarlavhada EMAS —
+                    pastdagi kartalarning o'zi qo'shish taklifi. */}
+                {isAdmin && g.places.length > 0 ? (
                   <div className="flex flex-wrap gap-1">
-                    {/* Bank — kerak bo'lganda: hisob raqami bor korxonada qo'shiladi. */}
                     {g.key === "nonCash" &&
                     !g.places.some((p) => p.kind === "bank") ? (
                       <Button
@@ -284,18 +289,34 @@ export function CashboxesPage() {
                   </div>
                 ) : null}
               </div>
-              {g.places.length === 0 ? (
-                <p className="rounded-xl border border-dashed px-4 py-5 text-sm text-muted-foreground">
-                  {t("cashboxes.bank.empty")}
-                </p>
-              ) : null}
               <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {/* Bank va karta — KERAK BO'LGANDA: bo'sh guruhda uzun matn
+                    o'rniga ikkita aniq taklif. */}
+                {isAdmin && g.places.length === 0 ? (
+                  <>
+                    <AddTile
+                      icon={PLACE_ICON.bank}
+                      title={t("cashboxes.bank.add")}
+                      hint={t("cashboxes.bank.addHint")}
+                      disabled={addBank.isPending}
+                      onClick={() => addBank.mutate()}
+                    />
+                    <AddTile
+                      icon={PLACE_ICON.card}
+                      title={t("cashboxes.card.add")}
+                      hint={t("cashboxes.card.addHint")}
+                      onClick={() => setNewPlace("card")}
+                    />
+                  </>
+                ) : null}
                 {g.places.map((p) => (
                   <PlaceTile
                     key={p.id}
                     place={p}
                     onSendTo={
-                      !p.canSend && canSendAny && p.kind !== "click"
+                      !(p.canTransferFrom ?? p.canSend) &&
+                      canSendAny &&
+                      p.kind !== "click"
                         ? () => setDialog({ fromId: null, toId: p.id })
                         : undefined
                     }
@@ -372,32 +393,20 @@ function PlaceTile({
   const negative = balance != null && balance < -0.005 && isCashPlace(p.kind);
   const pendingOut = Number(p.pendingOut ?? 0);
   const pendingIn = Number(p.pendingIn ?? 0);
-  // Kassaning VAZIFASI — nega u bor va pul unga qayerdan keladi.
-  const hint = t(moneyPlacePurposeKey(p));
-  const holder =
-    p.kind === "card" && p.userName
+  // Sarlavha va qisqa izoh. Rahbar kassasida ism SARLAVHAGA emas, izohga
+  // tushadi: «Rahbar kassasi — Abbos Ibra…» bo'lib qirqilib qolardi.
+  const named = p.kind === "owner_cash" && !!p.userName;
+  const title = named ? t("cashboxes.place.owner") : name(p);
+  const subtitle = named
+    ? p.userName
+    : p.kind === "card" && p.userName
       ? t("cashboxes.card.heldBy", { name: p.userName })
-      : null;
+      : t(`cashboxes.short.${shortKey(p)}`);
+  const clickable = balance != null;
 
   const body = (
-    <CardContent className="flex h-full flex-col gap-3 p-4 sm:p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="flex items-center gap-2 text-sm font-medium">
-            <span className="truncate">{name(p)}</span>
-            {/* Rahbar kassasida «Meniki» faqat bir nechta rahbar bo'lganda
-                (ism ham shunda keladi) — bitta rahbarda ortiqcha belgi. */}
-            {p.mine && (p.kind !== "owner_cash" || p.userName) ? (
-              <Badge variant="info">{t("cashboxes.mine")}</Badge>
-            ) : null}
-          </p>
-          {holder ? (
-            <p className="truncate text-sm text-muted-foreground">{holder}</p>
-          ) : null}
-          <p className="mt-1 text-sm leading-snug text-muted-foreground">
-            {hint}
-          </p>
-        </div>
+    <CardContent className="flex h-full flex-col gap-4 p-4 sm:p-5">
+      <div className="flex items-center gap-3">
         <span
           className={cn(
             "flex size-10 shrink-0 items-center justify-center rounded-xl",
@@ -406,7 +415,24 @@ function PlaceTile({
         >
           <Icon className="size-5" strokeWidth={1.75} />
         </span>
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-2">
+            <span className="truncate text-sm font-semibold">{title}</span>
+            {/* «Sizniki» rahbar kassasida faqat bir nechta rahbar bo'lganda
+                (ism ham shunda keladi) — bitta rahbarda ortiqcha belgi. */}
+            {p.mine && (p.kind !== "owner_cash" || p.userName) ? (
+              <Badge variant="info" className="shrink-0">
+                {t("cashboxes.mine")}
+              </Badge>
+            ) : null}
+          </p>
+          <p className="truncate text-sm text-muted-foreground">{subtitle}</p>
+        </div>
+        {clickable ? (
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+        ) : null}
       </div>
+
       {balance != null ? (
         <p
           className={cn(
@@ -422,32 +448,37 @@ function PlaceTile({
           {t("cashboxes.hiddenBalance")}
         </p>
       )}
-      <div className="mt-auto space-y-0.5 text-sm text-muted-foreground">
-        {negative ? (
-          <p className="font-medium text-destructive">
-            {t("cashboxes.negativeShort")}
-          </p>
-        ) : null}
-        {pendingOut > 0 ? (
-          <p>
-            {t("cashboxes.pendingOut", { amount: formatMoney(pendingOut) })}
-          </p>
-        ) : null}
-        {pendingIn > 0 ? (
-          <p>{t("cashboxes.pendingIn", { amount: formatMoney(pendingIn) })}</p>
-        ) : null}
-      </div>
-      {balance != null ? (
-        <p className="flex items-center gap-1 text-sm font-medium text-primary">
-          {t("cashboxes.openHistory")}
-          <ChevronRight className="size-4" />
-        </p>
-      ) : onSendTo ? (
+
+      {/* Yo'ldagi pul — rangli belgi: oddiy kulrang matnda u qoldiq ostida
+          yo'qolib qolardi, holbuki bu «pul hali yetib bormagan» degan gap. */}
+      {negative || pendingOut > 0 || pendingIn > 0 ? (
+        <div className="mt-auto flex flex-wrap gap-1.5">
+          {negative ? (
+            <span className="rounded-md bg-red-100 px-2 py-1 text-xs font-medium text-red-800 dark:bg-red-950/50 dark:text-red-300">
+              {t("cashboxes.negativeShort")}
+            </span>
+          ) : null}
+          {pendingOut > 0 ? (
+            <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900 dark:bg-amber-950/50 dark:text-amber-300">
+              <ArrowUpRight className="size-3.5" />
+              {t("cashboxes.pendingOutShort", { amount: formatMoney(pendingOut) })}
+            </span>
+          ) : null}
+          {pendingIn > 0 ? (
+            <span className="inline-flex items-center gap-1 rounded-md bg-sky-100 px-2 py-1 text-xs font-medium text-sky-900 dark:bg-sky-950/50 dark:text-sky-300">
+              <ArrowDownLeft className="size-3.5" />
+              {t("cashboxes.pendingInShort", { amount: formatMoney(pendingIn) })}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+
+      {!clickable && onSendTo ? (
         <Button
           type="button"
           variant="outline"
           size="sm"
-          className="self-start"
+          className="mt-auto self-start"
           onClick={onSendTo}
         >
           <Send className="size-3.5" />
@@ -459,10 +490,10 @@ function PlaceTile({
 
   return (
     <li>
-      {balance != null ? (
+      {clickable ? (
         <Link
           to={`/finance/cashboxes/${p.id}`}
-          className="block h-full rounded-xl transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="group block h-full rounded-xl transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-label={`${name(p)} — ${t("cashboxes.openHistory")}`}
         >
           <Card className="h-full">{body}</Card>
@@ -474,13 +505,56 @@ function PlaceTile({
   );
 }
 
+/** Qisqa izoh kaliti: kartada bir qator, uzun tushuntirish — kassa sahifasida. */
+function shortKey(p: MoneyPlace): string {
+  if (p.kind === "cash_drawer") return p.name || p.userId ? "drawer" : "main";
+  return p.kind === "owner_cash" ? "owner" : p.kind;
+}
+
+/** Bo'sh guruhdagi «qo'shish» kartasi — nima qo'shiladi va qachon kerak. */
+function AddTile({
+  icon: Icon,
+  title,
+  hint,
+  onClick,
+  disabled,
+}: {
+  icon: LucideIcon;
+  title: string;
+  hint: string;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled}
+        className="flex h-full w-full items-center gap-3 rounded-xl border border-dashed border-border bg-card/50 p-4 text-left transition-colors hover:border-primary/50 hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 sm:p-5"
+      >
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+          <Icon className="size-5" strokeWidth={1.75} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1.5 text-sm font-semibold">
+            <Plus className="size-3.5" />
+            {title}
+          </span>
+          <span className="block text-sm text-muted-foreground">{hint}</span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
 function Route({ from, to }: { from: MoneyPlaceRef; to: MoneyPlaceRef }) {
   const name = usePlaceName();
   return (
-    <span className="inline-flex flex-wrap items-center gap-1.5">
-      <span>{name(from)}</span>
+    <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+      <span className="whitespace-nowrap">{name(from)}</span>
       <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" />
-      <span>{name(to)}</span>
+      <span className="whitespace-nowrap">{name(to)}</span>
     </span>
   );
 }
@@ -550,6 +624,9 @@ function TransfersTable({ rows }: { rows: MoneyTransfer[] }) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
   const cancel = useCancelMoneyTransfer();
+  // Bekor qilish bir bosishda bo'lmasin: oluvchi ham xabar oladi va pul
+  // topshiruvchida qoladi — bu ataylab qilinadigan amal.
+  const [cancelling, setCancelling] = useState<MoneyTransfer | null>(null);
   const hasActions = rows.some((tr) => tr.status === "pending" && tr.canCancel);
   if (!rows.length) {
     return (
@@ -570,7 +647,7 @@ function TransfersTable({ rows }: { rows: MoneyTransfer[] }) {
                   <p className="text-base font-semibold tabular-nums">
                     {formatMoney(Number(tr.amount))}
                   </p>
-                  <Badge variant={STATUS_VARIANT[tr.status]}>
+                  <Badge variant={STATUS_VARIANT[tr.status]} className="whitespace-nowrap">
                     {t(`cashboxes.status.${tr.status}`)}
                   </Badge>
                 </div>
@@ -588,6 +665,7 @@ function TransfersTable({ rows }: { rows: MoneyTransfer[] }) {
                       t(`cashboxes.resolvedBy.${tr.status}`, {
                         name: tr.resolvedByName,
                       }),
+                      tr.resolvedAt ? formatDateTime(tr.resolvedAt) : null,
                       tr.resolveNote,
                     ]
                       .filter(Boolean)
@@ -600,7 +678,7 @@ function TransfersTable({ rows }: { rows: MoneyTransfer[] }) {
                     variant="outline"
                     size="sm"
                     disabled={cancel.isPending}
-                    onClick={() => cancel.mutate(tr.id)}
+                    onClick={() => setCancelling(tr)}
                   >
                     {t("cashboxes.cancel")}
                   </Button>
@@ -646,11 +724,12 @@ function TransfersTable({ rows }: { rows: MoneyTransfer[] }) {
                       {t(`cashboxes.resolvedBy.${tr.status}`, {
                         name: tr.resolvedByName,
                       })}
+                      {tr.resolvedAt ? ` · ${formatDateTime(tr.resolvedAt)}` : ""}
                     </p>
                   ) : null}
                 </TableCell>
                 <TableCell>
-                  <Badge variant={STATUS_VARIANT[tr.status]}>
+                  <Badge variant={STATUS_VARIANT[tr.status]} className="whitespace-nowrap">
                     {t(`cashboxes.status.${tr.status}`)}
                   </Badge>
                   {tr.resolveNote ? (
@@ -667,7 +746,7 @@ function TransfersTable({ rows }: { rows: MoneyTransfer[] }) {
                         variant="ghost"
                         size="sm"
                         disabled={cancel.isPending}
-                        onClick={() => cancel.mutate(tr.id)}
+                        onClick={() => setCancelling(tr)}
                       >
                         {t("cashboxes.cancel")}
                       </Button>
@@ -679,6 +758,27 @@ function TransfersTable({ rows }: { rows: MoneyTransfer[] }) {
           </TableBody>
         </Table>
       </Card>
+      <ConfirmDialog
+        open={!!cancelling}
+        onOpenChange={(o) => !o && setCancelling(null)}
+        title={t("cashboxes.cancelConfirm.title")}
+        description={
+          cancelling
+            ? t("cashboxes.cancelConfirm.description", {
+                amount: formatMoney(Number(cancelling.amount)),
+              })
+            : ""
+        }
+        // Ikkala tugma «Bekor qilish» bo'lsa qaysi biri o'tkazmani bekor
+        // qilishi noaniq edi — amal tugmasi nima qilishini aytadi.
+        confirmLabel={t("cashboxes.cancelConfirm.confirm")}
+        dismissLabel={t("common.actions.close")}
+        isLoading={cancel.isPending}
+        onConfirm={() =>
+          cancelling &&
+          cancel.mutate(cancelling.id, { onSuccess: () => setCancelling(null) })
+        }
+      />
     </>
   );
 }
@@ -734,11 +834,13 @@ function RejectDialog({
           <Button
             type="button"
             variant="destructive"
-            disabled={reject.isPending}
+            // Rad etish — pul bo'yicha nizo: sababsiz topshirgan odam nima
+            // bo'lganini bilmaydi (server ham talab qiladi).
+            disabled={reject.isPending || note.trim().length < 2}
             onClick={() =>
               transfer &&
               reject.mutate(
-                { id: transfer.id, note: note.trim() || undefined },
+                { id: transfer.id, note: note.trim() },
                 {
                   onSuccess: () => {
                     setNote("");

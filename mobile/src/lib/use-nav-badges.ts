@@ -14,6 +14,7 @@ import {
   canAccessMyCash,
   canDoAction,
   canManageCashHandover,
+  canReceiveCash,
   type NavBadgeKey,
 } from '~/lib/role-access';
 import { isFieldRole } from '~/lib/role-access';
@@ -105,7 +106,8 @@ export function useNavBadges(): NavBadges {
       }
     }
 
-    if (handoverEnabled && handovers.data) {
+    // Qizil «qabul qiling» — faqat qabul qila oladiganga (kassir, 0-qoida).
+    if (handoverEnabled && canReceiveCash(role) && handovers.data) {
       const count = handovers.data.length;
       if (count > 0) {
         badges.cashHandover = { count, overdue: true };

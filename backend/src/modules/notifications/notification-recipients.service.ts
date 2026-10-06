@@ -40,6 +40,15 @@ export class NotificationRecipientsService {
     ]);
   }
 
+  /**
+   * Pulni QABUL QILADIGANLAR — faqat kassir (kassa-model.md, 0-qoida).
+   * «Tasdiqlang / qabul qiling» buyrug'i faqat shularga: rahbar pul qabul
+   * qilmaydi, unga bunday buyruq ma'nosiz turardi.
+   */
+  cashReceivers(companyId: string): Promise<string[]> {
+    return this.byRoles(companyId, [UserRole.CASHIER]);
+  }
+
   // Moliyaviy hodisalar (to'lov, Kassa, qarz, kechirim) — hisobchi va admin.
   financeStaffAndAdmins(companyId: string): Promise<string[]> {
     return this.byRoles(companyId, [UserRole.CASHIER, UserRole.COMPANY_ADMIN]);

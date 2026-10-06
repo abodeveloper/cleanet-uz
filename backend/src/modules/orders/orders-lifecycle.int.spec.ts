@@ -55,7 +55,9 @@ const DB = {
   port: Number(process.env.DB_PORT ?? 5433),
   username: process.env.DB_USERNAME ?? 'postgres',
   password: process.env.DB_PASSWORD ?? 'postgres',
-  database: process.env.TEST_DB_NAME ?? 'cleanet_erp_test',
+  // Har int-testning O'Z bazasi: hammasi `dropSchema` bilan ishlaydi va bitta
+  // bazani ulashganda parallel yugurishda bir-birining sxemasini o'chirardi.
+  database: `${process.env.TEST_DB_NAME ?? 'cleanet_erp_test'}_orders_lifecycle`,
 };
 
 const COMPANY = '11111111-1111-1111-1111-111111111111';

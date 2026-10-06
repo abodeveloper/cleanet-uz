@@ -104,46 +104,42 @@ export function noStaffMessage(role: UserRole): string {
 
 // ─── Tayyorlik RO'YXATI (rahbar ekrani) ────────────────────────────
 //
+// RO'YXATGA FAQAT BAZADAN ANIQ KO'RINADIGAN NARSA KIRADI: xizmat bormi,
+// reja saqlanganmi, telefon kiritilganmi. «Sozlangan» ni hech qanday tugma
+// yoki belgi aniqlamaydi — uni ma'lumotning o'zi aytadi.
+//
+// Shuning uchun defaulti to'g'ri ishlaydigan sozlamalar (ish qoidalari,
+// ish haqi umumiy sozlamalari, joylar, muddatlar) bu yerda YO'Q: ularda
+// «sozlanmagan» degan holatning o'zi mavjud emas, default ham sozlama.
+// Ular ilgari ro'yxatda turardi va yopish uchun avval «ko'rib chiqdim»
+// tugmasi, keyin «saqlash bosildi» belgisi o'ylab topilgan edi —
+// foydalanuvchi ikkalasini ham rad etdi va u haqli.
+//
 // Uch daraja:
 // - `blocker`  — sozlanmasa tizim o'sha nuqtada TO'XTATADI (yuqoridagi
-//   to'siqlar). Ro'yxat ularni oldindan ko'rsatadi, to'siqqa urilishni
-//   kutmasdan.
-// - `review`   — defaulti ishlaydi, lekin korxona bir marta ko'rib
-//   chiqishi kerak. «Ko'rib chiqdim» belgisi bilan yopiladi
-//   (`companies.setup_reviewed`).
+//   to'siqlar). Ro'yxat ularni oldindan ko'rsatadi.
+// - `review`   — ish to'xtamaydi, lekin ma'lumot yetishmaydi.
 // - `optional` — qo'shimcha imkoniyat; progressga kirmaydi.
 
 export type ReadinessLevel = 'blocker' | 'review' | 'optional';
 
 export const READINESS_KEYS = [
+  'cashier',
   'services',
   'pay_plans',
   'service_rates',
-  'drivers',
   'profile',
   'opening_balance',
-  'work_rules',
-  'payroll_settings',
+  'drivers',
   'click',
   'customer_bot',
 ] as const;
 export type ReadinessKey = (typeof READINESS_KEYS)[number];
 
-/** «Ko'rib chiqdim» bilan yopiladigan bandlar — server faqat shularni qabul qiladi. */
-export const READINESS_REVIEWABLE: readonly ReadinessKey[] = [
-  'drivers',
-  'profile',
-  'opening_balance',
-  'work_rules',
-  'payroll_settings',
-];
-
 export interface ReadinessItem {
   key: ReadinessKey;
   level: ReadinessLevel;
   done: boolean;
-  /** `done` faqat «ko'rib chiqdim» belgisidan kelgan bo'lsa. */
-  reviewed: boolean;
   /** Nima yetishmayapti — ismlar/nomlar (ekranda sanab o'tiladi). */
   missing: string[];
   /** Yetishmayotganlar soni (nomi ekranda chiqarilmaydiganlar uchun ham). */
@@ -160,15 +156,16 @@ export interface ReadinessInput {
   /** Kimdir ish tarifi bilan ishlaydigan-u tarifi 0 bo'lgan xizmatlar. */
   servicesMissingRates: string[];
   activeDrivers: number;
+  /** Faol kassirlar — pulni faqat kassir qabul qiladi (kassa-model.md, 0-qoida). */
+  activeCashiers: number;
   profile: { customerPhone: string | null; address: string | null };
   /**
-   * Boshlang'ich qoldig'i kiritilmagan faol naqd kassalar soni (nomi
-   * frontendda tarjima bilan chiqadi — `moneyPlaceLabel`).
+   * Boshlang'ich puli KIRITILMAGAN faol naqd kassalar soni (0 so'm ham
+   * kiritilgan hisoblanadi — `money_places.opening_confirmed_at`).
    */
   cashPlacesWithoutOpening: number;
   clickEnabled: boolean;
   customerBot: boolean;
-  reviewed: Record<string, unknown>;
 }
 
 /** Qaysi ish tomonlarini bajaradi (menejer sexda yuvadi ham, qadoqlaydi ham). */
@@ -199,25 +196,13 @@ export function serviceUsedBySide(
 }
 
 export function buildReadiness(input: ReadinessInput): ReadinessItem[] {
-  const isReviewed = (key: ReadinessKey) => !!input.reviewed?.[key];
   const item = (
     key: ReadinessKey,
     level: ReadinessLevel,
-    satisfied: boolean,
+    done: boolean,
     missing: string[] = [],
     count = missing.length,
-  ): ReadinessItem => {
-    const reviewed =
-      !satisfied && READINESS_REVIEWABLE.includes(key) && isReviewed(key);
-    return {
-      key,
-      level,
-      done: satisfied || reviewed,
-      reviewed,
-      missing,
-      count,
-    };
-  };
+  ): ReadinessItem => ({ key, level, done, missing, count });
 
   const covers = (mode: ServiceFulfillmentScope) =>
     input.pricedServiceScopes.some(
@@ -230,6 +215,10 @@ export function buildReadiness(input: ReadinessInput): ReadinessItem[] {
   }
 
   return [
+    // KASSIR — TO'SIQ: pulni faqat kassir qabul qiladi (kassa-model.md,
+    // 0-qoida). Kassirsiz korxonada haydovchi puli ham, ofisdagi to'lov ham
+    // hech kimda qabul qilinmaydi — istisno ataylab yo'q.
+    item('cashier', 'blocker', input.activeCashiers > 0),
     item('services', 'blocker', missingModes.length === 0, missingModes),
     item(
       'pay_plans',
@@ -243,7 +232,6 @@ export function buildReadiness(input: ReadinessInput): ReadinessItem[] {
       input.servicesMissingRates.length === 0,
       input.servicesMissingRates,
     ),
-    item('drivers', 'review', input.activeDrivers > 0),
     item(
       'profile',
       'review',
@@ -256,8 +244,10 @@ export function buildReadiness(input: ReadinessInput): ReadinessItem[] {
       [],
       input.cashPlacesWithoutOpening,
     ),
-    item('work_rules', 'review', false),
-    item('payroll_settings', 'review', false),
+    // Haydovchi — IXTIYORIY: mijoz buyumni o'zi olib keladigan korxona
+    // haydovchisiz ham to'liq ishlaydi. Majburiy bo'lsa bunday korxonada
+    // band hech qachon yopilmasdi.
+    item('drivers', 'optional', input.activeDrivers > 0),
     item('click', 'optional', input.clickEnabled),
     item('customer_bot', 'optional', input.customerBot),
   ];

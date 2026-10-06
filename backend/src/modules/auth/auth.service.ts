@@ -27,6 +27,7 @@ import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UpdatePreferencesDto } from './dto/update-preferences.dto';
+import { FaceAuthService } from '../face-auth/face-auth.service';
 
 @Injectable()
 export class AuthService {
@@ -38,6 +39,7 @@ export class AuthService {
     private readonly securityAudit: SecurityAuditService,
     private readonly securityAlert: SecurityAlertService,
     private readonly presence: UserPresenceService,
+    private readonly faceAuth: FaceAuthService,
   ) {}
 
   private formatUser(user: User) {
@@ -57,12 +59,18 @@ export class AuthService {
     };
   }
 
-  private async signToken(user: User) {
+  /**
+   * `face` — token yuz tekshiruvidan o'tib olinganmi. Token QAYTA beriladigan
+   * joylar (profil, avatar) joriy tokendagi belgini UZATISHI shart, aks holda
+   * yuz majburiy korxonada profilni saqlash odamni tizimdan chiqarib yuborardi.
+   */
+  private async signToken(user: User, face: boolean) {
     return this.jwtService.signAsync({
       sub: user.id,
       companyId: user.companyId,
       role: user.role,
       fullName: user.fullName,
+      ...(face ? { face: true } : {}),
     });
   }
 
@@ -123,15 +131,14 @@ export class AuthService {
       throw new UnauthorizedException("Telefon yoki parol noto'g'ri");
     }
 
-    // Obuna muddati tugagan bo'lsa ham kirishga ruxsat beriladi: rahbar
-    // tizimga kirib nima bo'lganini va kimga to'lashini ko'rishi kerak.
-    // Cheklov keyin, har bir so'rovda `CompanySubscriptionGuard` da qo'llanadi.
-    // Faqat butunlay yopiq holat (bekor qilingan / o'chirilgan) kiritmaydi.
-    let subscription: SubscriptionSnapshot | null = null;
-    if (user.role !== UserRole.SUPER_ADMIN && user.companyId) {
-      subscription = await this.companyAccess.getSnapshot(user.companyId);
+    const subscription = await this.assertCompanyOpen(user, meta);
 
-      if (subscription.mode === SubscriptionAccessMode.BLOCKED) {
+    // Yuz orqali kirish yoqilgan korxonada parol — faqat BIRINCHI qadam:
+    // token o'rniga sinov qaytadi, token `loginWithFace` da beriladi.
+    if (this.faceAuth.requiresFace(user)) {
+      if (!dto.faceCapable) {
+        // Eski mijoz (yangilanmagan mobil ilova) sinovni bilmaydi va
+        // `accessToken` siz javobni «kirdim» deb saqlab qo'yardi.
         await this.securityAudit.record({
           event: SecurityAuditEvent.LOGIN_FAILURE,
           success: false,
@@ -140,15 +147,69 @@ export class AuthService {
           actorRole: user.role,
           phoneAttempt: dto.phone,
           meta,
-          metadata: { reason: 'company_blocked', state: subscription.state },
+          metadata: { reason: 'face_client_outdated' },
         });
         throw new ForbiddenException(
-          subscription.message ?? "Korxonaga kirish taqiqlangan.",
+          'Bu korxonada yuz orqali kirish yoqilgan. Ilovani yangilang.',
         );
       }
+      const challenge = await this.faceAuth.openChallenge(user, meta);
+      return { faceRequired: true as const, challenge };
     }
 
-    const token = await this.signToken(user);
+    return this.completeLogin(user, meta, false, subscription);
+  }
+
+  /** Ikkinchi qadam: yuz sinovi o'tsa token beriladi. */
+  async loginWithFace(
+    challengeId: string,
+    frames: { front?: Buffer; action?: Buffer },
+    meta: ClientRequestMeta,
+  ) {
+    const user = await this.faceAuth.verifyChallenge(challengeId, frames, meta);
+    // Sinov ochilgandan beri korxona yopilgan bo'lishi mumkin.
+    const subscription = await this.assertCompanyOpen(user, meta);
+    return this.completeLogin(user, meta, true, subscription);
+  }
+
+  /**
+   * Obuna muddati tugagan bo'lsa ham kirishga ruxsat beriladi: rahbar
+   * tizimga kirib nima bo'lganini va kimga to'lashini ko'rishi kerak.
+   * Cheklov keyin, har bir so'rovda `CompanySubscriptionGuard` da qo'llanadi.
+   * Faqat butunlay yopiq holat (bekor qilingan / o'chirilgan) kiritmaydi.
+   */
+  private async assertCompanyOpen(
+    user: User,
+    meta: ClientRequestMeta,
+  ): Promise<SubscriptionSnapshot | null> {
+    if (user.role === UserRole.SUPER_ADMIN || !user.companyId) return null;
+    const subscription = await this.companyAccess.getSnapshot(user.companyId);
+    if (subscription.mode === SubscriptionAccessMode.BLOCKED) {
+      await this.securityAudit.record({
+        event: SecurityAuditEvent.LOGIN_FAILURE,
+        success: false,
+        companyId: user.companyId,
+        actorId: user.id,
+        actorRole: user.role,
+        phoneAttempt: user.phone,
+        meta,
+        metadata: { reason: 'company_blocked', state: subscription.state },
+      });
+      throw new ForbiddenException(
+        subscription.message ?? 'Korxonaga kirish taqiqlangan.',
+      );
+    }
+    return subscription;
+  }
+
+  /** Token berish va kirishdan keyingi hamma narsa — ikkala yo'l uchun bitta. */
+  private async completeLogin(
+    user: User,
+    meta: ClientRequestMeta,
+    face: boolean,
+    subscription: SubscriptionSnapshot | null,
+  ) {
+    const token = await this.signToken(user, face);
 
     const newDevice = await this.securityAudit.isNewDeviceLogin(
       user.id,
@@ -161,9 +222,9 @@ export class AuthService {
       companyId: user.companyId,
       actorId: user.id,
       actorRole: user.role,
-      phoneAttempt: dto.phone,
+      phoneAttempt: user.phone,
       meta,
-      metadata: { newDevice },
+      metadata: { newDevice, face },
     });
 
     await this.presence.touchNow(user.id);
@@ -199,7 +260,7 @@ export class AuthService {
     return this.formatUser(user);
   }
 
-  async updateProfile(userId: string, dto: UpdateProfileDto) {
+  async updateProfile(userId: string, dto: UpdateProfileDto, face: boolean) {
     const user = await this.userRepo.findOne({
       where: { id: userId },
       relations: ['company'],
@@ -233,7 +294,7 @@ export class AuthService {
     }
 
     const saved = await this.userRepo.save(user);
-    const accessToken = await this.signToken(saved);
+    const accessToken = await this.signToken(saved, face);
 
     return {
       accessToken,
@@ -307,7 +368,7 @@ export class AuthService {
     return { message: 'Parol muvaffaqiyatli yangilandi' };
   }
 
-  async updateAvatar(userId: string, avatarUrl: string) {
+  async updateAvatar(userId: string, avatarUrl: string, face: boolean) {
     const user = await this.userRepo.findOne({
       where: { id: userId },
       relations: ['company'],
@@ -323,7 +384,7 @@ export class AuthService {
 
     user.avatarUrl = avatarUrl;
     const saved = await this.userRepo.save(user);
-    const accessToken = await this.signToken(saved);
+    const accessToken = await this.signToken(saved, face);
 
     return {
       accessToken,
@@ -331,7 +392,7 @@ export class AuthService {
     };
   }
 
-  async removeAvatar(userId: string) {
+  async removeAvatar(userId: string, face: boolean) {
     const user = await this.userRepo.findOne({
       where: { id: userId },
       relations: ['company'],
@@ -344,7 +405,7 @@ export class AuthService {
     deleteLocalUpload(user.avatarUrl);
     user.avatarUrl = null;
     const saved = await this.userRepo.save(user);
-    const accessToken = await this.signToken(saved);
+    const accessToken = await this.signToken(saved, face);
 
     return {
       accessToken,

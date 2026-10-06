@@ -162,7 +162,7 @@ import {
   canCloseOrder,
   canEditOrderDetails,
   canDoAction,
-  canManageCashHandover,
+  canReceiveCash,
 } from "@/lib/role-access";
 import { useTranslation, useFormatDate } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
@@ -627,7 +627,8 @@ export function OrderDetailPage() {
   const [locationDraft, setLocationDraft] = useState("");
   const updateIntakeLocation = useUpdateIntakeLocation();
   // Kassa (naqd topshirish) tasdiqlash — admin/hisobchi.
-  const showConfirmHandover = canManageCashHandover(user?.role);
+  // Pulni qabul qilish va qaytarish — faqat kassir (kassa-model.md, 0-qoida).
+  const showConfirmHandover = canReceiveCash(user?.role);
   const { id } = useParams<{ id: string }>();
   const { data: order, isLoading } = useOrder(id);
   const { data: formData } = useOrderFormData();
@@ -2852,11 +2853,12 @@ export function OrderDetailPage() {
           customerName={order?.customer?.fullName}
           receiptUrl={mediaUrl(confirmingPayment.receiptUrl)}
           isLoading={confirmHandover.isPending || resolveDigital.isPending}
-          onConfirmCash={(acceptedAmount) => {
+          onConfirmCash={(acceptedAmount, note) => {
             confirmHandover.mutate(
               {
                 paymentId: confirmingPayment.id,
                 amount: acceptedAmount,
+                note,
               },
               { onSuccess: () => setConfirmingPayment(null) },
             );

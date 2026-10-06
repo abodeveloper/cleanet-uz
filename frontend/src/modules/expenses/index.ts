@@ -5,6 +5,7 @@ export type {
   ExpenseSummary,
   CreateExpenseInput,
   ExpensePayerOption,
+  CashAckExpense,
 } from './api/expenses.api';
 export {
   useExpenseSummary,
@@ -16,4 +17,8 @@ export {
   useApproveExpense,
   useRejectExpense,
   useUploadReceipt,
+  useCashAckExpenses,
+  useCashAckExpense,
+  useExpenseCheckCount,
+  useCheckExpense,
 } from './hooks/useExpenses';

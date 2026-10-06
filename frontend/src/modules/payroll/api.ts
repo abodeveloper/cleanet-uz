@@ -36,6 +36,8 @@ export interface RecordPaymentInput {
   paidAt?: string;
   /** Pul qayerdan berildi (kassa, karta, bank). Bo'sh — o'z kassasidan naqd. */
   sourcePlaceId?: string;
+  /** «Yopilgan kunni tuzatish»: o'sha kunda berilib, yozilmay qolgan pul. */
+  cashCloseId?: string;
 }
 
 export interface UpdatePaymentInput {
@@ -114,6 +116,8 @@ export interface RecordAdjustmentInput {
   paidInCash?: boolean;
   /** Jarima qaysi buyumga tegishli (yo'qolgan gilam) — hisobot uchun. */
   orderItemId?: string;
+  /** Jarima qaysi kun yopishdagi kamomad uchun. */
+  cashCloseId?: string;
 }
 
 export const payrollApi = {

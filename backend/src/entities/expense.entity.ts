@@ -78,6 +78,40 @@ export class Expense extends BaseTenantEntity {
   @Column({ name: 'source_place_id', type: 'uuid', nullable: true })
   sourcePlaceId: string | null;
 
+  /**
+   * Rahbar chiqimni KEYIN ko'rib chiqdi (kassa hisobiga ta'sir qilmaydi —
+   * `docs/agents/kassa-model.md`, 3-qoida). Bo'sh — hali ko'rilmagan.
+   * Natija: `ok` | `error` (xato yozuv — bekor) | `unjustified` (asossiz sarf
+   * — chiqim qoladi, xodimga jarima rahbar oynasidan yoziladi).
+   */
+  @Column({ name: 'checked_at', type: 'timestamptz', nullable: true })
+  checkedAt: Date | null;
+
+  @Column({ name: 'checked_by_id', type: 'uuid', nullable: true })
+  checkedById: string | null;
+
+  @Column({ name: 'check_result', type: 'varchar', length: 20, nullable: true })
+  checkResult: 'ok' | 'error' | 'unjustified' | null;
+
+  @Column({ name: 'check_note', type: 'text', nullable: true })
+  checkNote: string | null;
+
+  /**
+   * Kun YOPILGANDAN keyin yozilgan, o'sha kunga tegishli chiqim («Yopilgan
+   * kunni tuzatish», 4-qoida). Pul sanoqda allaqachon yo'q edi va farq
+   * (kamomad) yozilgan — shuning uchun daftarda NAQDGA tegmaydi: kamomadni
+   * izohlaydi (Dr xarajat, Cr kassa farqi). Kun qayta ochilsa — tozalanadi.
+   */
+  @Column({ name: 'cash_close_id', type: 'uuid', nullable: true })
+  cashCloseId: string | null;
+
+  /**
+   * Yopilgan kundagi chiqim keyin «Xato yozuv» deb bekor qilindi: pul sanoqda
+   * bor edi (ortiqcha chiqqan). Naqd o'zgarmaydi, xarajat kassa farqiga o'tadi.
+   */
+  @Column({ name: 'voided_close_id', type: 'uuid', nullable: true })
+  voidedCloseId: string | null;
+
   /** Cho'ntaktan to'lagan xodim (paidBy=employee). */
   @Column({ name: 'payer_id', type: 'uuid', nullable: true })
   payerId: string | null;

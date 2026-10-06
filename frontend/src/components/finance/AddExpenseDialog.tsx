@@ -301,6 +301,16 @@ export function AddExpenseDialog({
             </div>
           ) : null}
 
+          {/* Kassir ishlaydigan umumiy kassa: rahbar yozgan chiqim kassir «Pul
+              berildi» deguncha kutadi (server shunday saqlaydi). */}
+          {/* Pulni o'zi ushlab turmaydigan odam (operator; kassir ishlaydigan
+              kassada rahbar) yozsa — beruvchi «Pul berildi» deguncha kutadi. */}
+          {paidBy === 'company_cash' &&
+          !isEdit &&
+          (!canPickSource || (source?.kind === 'cash_drawer' && source.instantIn === false)) ? (
+            <InfoCallout tone="info">{t('cashAck.dialogHint')}</InfoCallout>
+          ) : null}
+
           {cashShort && source ? (
             // TO'SMAYDI (oylik oynasi bilan bir xil): pul haqiqatan berilgan
             // bo'lishi mumkin — lekin kassa manfiyga tushishini OLDINDAN aytadi.

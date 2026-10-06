@@ -75,9 +75,13 @@ const TYPE_EMOJI: Record<string, string> = {
   quality_call_reminder: '✨',
   quality_complaint: '⚠️',
   expense_pending: '🧾',
+  expense_cash_ack: '🧾',
   money_transfer_pending: '💵',
   money_transfer_confirmed: '✅',
   money_transfer_rejected: '↩️',
+  money_transfer_cancelled: '🚫',
+  cash_close_shortage: '⚠️',
+  cash_close_surplus: '➕',
   expense_approved: '✅',
   expense_rejected: '🚫',
   loss_case_resolved: '⚖️',
@@ -109,6 +113,7 @@ const TYPE_EMOJI: Record<string, string> = {
   // Xavfsizlik
   security_new_device: '🔐',
   security_login_bruteforce: '🚨',
+  security_face_rejected: '🛑',
   // Obuna
   subscription_expiring: '⏳',
   subscription_expired: '⛔',

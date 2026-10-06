@@ -25,10 +25,13 @@ export function isSystemAdjustment(a: {
   type: PayrollAdjustmentType | string;
   penaltyType?: StaffPenaltyType | string | null;
   lossCaseId?: string | null;
+  cashCloseId?: string | null;
   paymentId?: string | null;
   incentiveAwardId?: string | null;
 }): boolean {
-  if (a.lossCaseId || a.paymentId || a.incentiveAwardId) return true;
+  // Manbaga bog'langan yozuv (yo'qotish ishi, kun yopishdagi kamomad)
+  // o'chirilmaydi — bekor qilinadi, aks holda manbadan izsiz uzilardi.
+  if (a.lossCaseId || a.cashCloseId || a.paymentId || a.incentiveAwardId) return true;
   if (a.type !== PayrollAdjustmentType.PENALTY || !a.penaltyType) return false;
   return penaltyTypeDef(a.penaltyType as StaffPenaltyType)?.source === 'system';
 }

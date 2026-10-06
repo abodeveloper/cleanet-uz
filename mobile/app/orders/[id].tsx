@@ -78,7 +78,7 @@ import {
   canCloseOrder,
   canDeleteOrder,
   canEditOrderDetails,
-  canManageCashHandover,
+  canReceiveCash,
 } from '~/lib/role-access';
 import { formatMoney as money } from '~/lib/format';
 import { resolveOrderActions } from '~/lib/order-actions';
@@ -143,7 +143,8 @@ export default function OrderDetailScreen() {
   const canEditIntakeLocation =
     isFieldVisible('intake_location', fieldRules) &&
     canAccessIntake(role, permissions, allowedActions);
-  const canRefund = canManageCashHandover(role);
+  // Pulni qaytarish — kassadan, ya'ni faqat kassir (0-qoida).
+  const canRefund = canReceiveCash(role);
 
   const { data: order, isLoading, refetch, isRefetching } = useOrder(id);
   const updateIntakeLocation = useUpdateIntakeLocation();

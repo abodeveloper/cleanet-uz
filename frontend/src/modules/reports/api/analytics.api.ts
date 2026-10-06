@@ -627,6 +627,9 @@ export interface PnlReport {
   to: string;
   revenue: string;
   totalExpenses: string;
+  /** Kun yopishdagi sof kamomad / ortiqcha (foydaga kiritilgan). */
+  cashShortage?: string;
+  cashSurplus?: string;
   profit: string;
   margin: string;
   expensesByCategory: {

@@ -15,6 +15,19 @@ export interface Expense {
   payerId: string | null;
   /** Korxona puli qayerdan to'landi (kassa/karta/bank); bo'sh — tasdiqlovchining kassasi. */
   sourcePlaceId?: string | null;
+  /**
+   * Korxona puli, «kassadan berilishi kutilmoqda»: yozgan odam pulni o'zi
+   * ushlab turmaydi — beruvchi «Pul berildi» deydi (kassa-model.md, 2-qoida).
+   */
+  awaitingCash?: boolean;
+  /** O'tgan, rahbar hali ko'rib chiqmagan (kassa hisobiga ta'sir qilmaydi). */
+  needsCheck?: boolean;
+  checkResult?: 'ok' | 'error' | 'unjustified' | null;
+  checkNote?: string | null;
+  /** «Yopilgan kunni tuzatish» bilan yozilgan (naqdga tegmaydi). */
+  cashCloseId?: string | null;
+  /** Yopilgan kunda «Xato yozuv» deb bekor qilingan. */
+  voidedCloseId?: string | null;
   payerName: string | null;
   reimbursedAt: string | null;
   /** Qaytarilgan qismi — qolgani «Qaytarish» da taklif qilinadi. */
@@ -25,12 +38,26 @@ export interface Expense {
    */
   reimburseToClose?: string | null;
   rejectReason: string | null;
+  createdById?: string | null;
   createdByRole: string | null;
   createdByName: string | null;
   reviewedByName: string | null;
   reviewedAt: string | null;
   createdAt: string;
   canModify: boolean;
+}
+
+/** Kassir tasdig'ini kutayotgan, rahbar kassadan yozgan chiqim. */
+export interface CashAckExpense {
+  id: string;
+  amount: string;
+  category: string;
+  note: string | null;
+  spentAt: string;
+  sourcePlaceId: string | null;
+  createdByName: string | null;
+  /** Men tasdiqlay olamanmi (shu kassaning kassiri, yozgan odam emas). */
+  canAck: boolean;
 }
 
 export interface ExpenseSummary {
@@ -53,6 +80,8 @@ export interface CreateExpenseInput {
   spentAt?: string;
   /** Chiqim qaysi buyumga tegishli (yo'qolgan gilam uchun tovon). */
   orderItemId?: string;
+  /** «Yopilgan kunni tuzatish» — shu yopilgan kunga, naqdga tegmaydi. */
+  cashCloseId?: string;
 }
 
 export interface ExpensePayerOption {
@@ -90,6 +119,18 @@ export const expensesApi = {
     api.patch<Expense>(`/expenses/${id}/approve`).then((r) => r.data),
   reject: (id: string, reason?: string) =>
     api.patch<Expense>(`/expenses/${id}/reject`, { reason }).then((r) => r.data),
+  getCheckCount: () =>
+    api.get<{ count: number }>('/expenses/check/count').then((r) => r.data.count),
+  check: (id: string, result: 'ok' | 'error' | 'unjustified', note?: string) =>
+    api
+      .patch<Expense>(`/expenses/${id}/check`, { result, ...(note ? { note } : {}) })
+      .then((r) => r.data),
+  listCashAcks: () =>
+    api.get<CashAckExpense[]>('/expenses/cash-ack').then((r) => r.data),
+  cashAck: (id: string, accept: boolean, reason?: string) =>
+    api
+      .patch<Expense>(`/expenses/${id}/cash-ack`, { accept, ...(reason ? { reason } : {}) })
+      .then((r) => r.data),
   uploadReceipt: (file: File) => {
     const formData = new FormData();
     formData.append('file', file);

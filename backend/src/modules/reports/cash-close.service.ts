@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -27,13 +28,22 @@ import { CashCloseRecord } from '../../entities/cash-close-record.entity';
 import { EmployeePayment } from '../../entities/employee-payment.entity';
 import { Expense } from '../../entities/expense.entity';
 import { LedgerEntry } from '../../entities/ledger-entry.entity';
+import {
+  PayrollAdjustment,
+  PayrollAdjustmentType,
+} from '../../entities/payroll-adjustment.entity';
 import { MoneyPlace } from '../../entities/money-place.entity';
 import { MoneyTransfer } from '../../entities/money-transfer.entity';
 import { Payment } from '../../entities/payment.entity';
 import { cashCloseOccurredAt, LedgerService } from '../ledger/ledger.service';
 import { MoneyPlaceResolver } from '../ledger/money-place-resolver.service';
 import { MoneyPlacesService } from '../ledger/money-places.service';
-import { canManagePlace, canSeePlaceBalance, placeUserName } from '../ledger/money-place-rules';
+import {
+  canManagePlace,
+  canSeePlaceBalance,
+  isCashierHeld,
+  placeUserName,
+} from '../ledger/money-place-rules';
 
 const CENT = 0.005;
 
@@ -67,6 +77,8 @@ export interface SaveCashCloseInput {
  */
 @Injectable()
 export class CashCloseService {
+  private readonly logger = new Logger(CashCloseService.name);
+
   constructor(
     @InjectRepository(CashCloseRecord)
     private readonly closeRepo: Repository<CashCloseRecord>,
@@ -83,9 +95,11 @@ export class CashCloseService {
 
   async get(query: CashCloseQuery, user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
-    return this.dataSource.transaction((manager) =>
-      this.build(manager, companyId, query, user),
-    );
+    return this.dataSource.transaction(async (manager) => {
+      // Ishdan ketgan kassirning kassasi tanlovdan yo'qolmasin — umumiy bo'ladi.
+      await this.resolver.releaseOrphanedDrawers(manager, companyId);
+      return this.build(manager, companyId, query, user);
+    });
   }
 
   async save(input: SaveCashCloseInput, user: AuthUser) {
@@ -94,15 +108,18 @@ export class CashCloseService {
     if (!Number.isFinite(counted) || counted < 0) {
       throw new BadRequestException("Sanab topilgan summa noto'g'ri");
     }
-    const handover = input.close ? Math.round(Number(input.handoverAmount ?? 0) * 100) / 100 : 0;
-    if (handover > counted + 0.01) {
-      throw new BadRequestException('Topshiriladigan summa sanalgan puldan ko‘p bo‘lishi mumkin emas');
-    }
     const result = await this.dataSource.transaction(async (manager) => {
       const place = await this.resolvePlace(manager, companyId, input.placeId, user);
-      if (!canManagePlace(place, user)) {
+      if (place.kind !== MoneyPlaceKind.CASH_DRAWER) {
+        throw new BadRequestException(
+          'Rahbar kassasi kunlik yopilmaydi — yopish faqat sexdagi kassalar uchun',
+        );
+      }
+      // Kunni pulni ushlab turgan odam yopadi: sexdagi umumiy kassani —
+      // KASSIR (0-qoida), rahbar faqat ko'radi va qayta ochadi.
+      if (!canManagePlace(place, user) || isCashierHeld(place, user)) {
         throw new ForbiddenException(
-          'Bu kassani faqat uning egasi yopadi — siz faqat ko‘ra olasiz',
+          'Bu kassani uni ushlab turgan kassir yopadi — siz faqat ko‘ra olasiz',
         );
       }
       const main = await this.mainPlaceId(manager, companyId);
@@ -114,6 +131,17 @@ export class CashCloseService {
       if (record?.closedAt) {
         throw new BadRequestException('Bu kun allaqachon yopilgan. Avval qayta oching.');
       }
+      // Kunlar ZANJIR: har kun avvalgi kun sanalgan puldan boshlanadi. Keyingi
+      // kun yopilgan bo'lsa, oldingisini yopish uning «kun boshidagi pul»ini
+      // siljitib, yopilgan kunlarning farqini yolg'on qilardi.
+      const later = input.close
+        ? await this.laterClosedDate(manager, companyId, input.date, place.id, main)
+        : null;
+      if (later) {
+        throw new BadRequestException(
+          `Undan keyingi kun (${uzDate(later)}) allaqachon yopilgan — kunlar ketma-ket yopiladi`,
+        );
+      }
       if (!record) {
         record = manager.create(CashCloseRecord, { companyId, businessDate: input.date });
       }
@@ -122,6 +150,14 @@ export class CashCloseService {
       record.note = input.note?.trim() || null;
 
       if (input.close) {
+        // Kassadan berilishi kutilayotgan chiqim bor: yopilsa pul chiqqan-
+        // chiqmagani noaniq qolib, farq kassirga yozilardi. Avval hal qilinadi.
+        const waiting = await this.cashAckCount(manager, companyId, place.id, input.date);
+        if (waiting) {
+          throw new BadRequestException(
+            `${waiting} ta chiqim kassadan berilishini kutmoqda — avval har biriga «Pul berildi» yoki «Rad etish» ni bosing`,
+          );
+        }
         const snap = await this.build(manager, companyId, { date: input.date, placeId: place.id }, user);
         const expected = Number(snap.netCashExpected);
         record.expectedCash = expected.toFixed(2);
@@ -130,6 +166,14 @@ export class CashCloseService {
         record.expensesTotal = snap.expensesTotal;
         record.salaryPaid = snap.salaryPaid;
         record.difference = (counted - expected).toFixed(2);
+        // Farq bilan yopilganda SABAB majburiy: aks holda keyin «nega kam
+        // chiqdi?» degan savolga javob qolmaydi. Qaror serverda — mijoz
+        // tekshiruvi aylanib o'tilsa ham izohsiz kamomad yozilmaydi.
+        if (Math.abs(counted - expected) >= CENT && !record.note) {
+          throw new BadRequestException(
+            'Sanalgan pul hisob bilan mos emas — farq sababini izohga yozing',
+          );
+        }
         record.closedAt = new Date();
         record.closedById = user.userId;
       }
@@ -141,37 +185,30 @@ export class CashCloseService {
           createdById: user.userId,
         });
       }
-      return { recordId: saved.id, placeId: place.id };
+      return {
+        recordId: saved.id,
+        placeId: place.id,
+        difference: input.close ? Number(saved.difference ?? 0) : 0,
+        note: saved.note,
+      };
     });
 
-    // Yopish va topshirish BITTA amal: farq yozilgach (kassa qoldig'i =
-    // sanalgan pul) qolganini rahbarga topshiramiz. Oluvchi «Qabul qildim»
-    // demaguncha pul shu kassada turadi — ikki tomonlama qoida o'zgarmaydi.
-    if (handover > 0) {
-      const to =
-        input.handoverToPlaceId ??
-        // Oluvchi tanlanmagan: yopayotgan rahbar bo'lsa — O'Z kassasi, aks
-        // holda korxonaning asosiy (eng eski) rahbar kassasi.
-        (user.role === UserRole.COMPANY_ADMIN
-          ? await this.resolver.ownerCashFor(this.dataSource.manager, companyId, user.userId)
-          : await this.resolver.defaultOwnerCash(this.dataSource.manager, companyId));
-      if (to !== result.placeId) {
-        const transfer = await this.moneyPlaces.create(
-          {
-            fromPlaceId: result.placeId,
-            toPlaceId: to,
-            amount: handover,
-            note: `Kun yopildi: ${input.date}`,
-          },
-          user,
-        );
-        if (transfer) {
-          await this.dataSource
-            .getRepository(CashCloseRecord)
-            .update({ id: result.recordId }, { handoverTransferId: transfer.id });
-        }
-      }
+    // Farq bilan yopildi — rahbarlarga xabar (tranzaksiyadan keyin). Kun
+    // allaqachon yopildi: xabar yetmasa ham kassir xato ko'rmasin.
+    try {
+      await this.moneyPlaces.notifyCashCloseDifference(
+        { placeId: result.placeId, date: input.date, difference: result.difference, note: result.note },
+        user,
+      );
+    } catch (err) {
+      this.logger.error(`Kassa farqi xabari yuborilmadi (${result.placeId}): ${String(err)}`);
     }
+
+    // Yopish pul TOPSHIRMAYDI va bu ataylab: yopish — pulni sanab hisobni
+    // tasdiqlash, topshirish — pulni boshqa odamga berish. Ilgari ikkalasi
+    // bitta tugmada edi va kun qayta ochilganda topshirish bekor bo'lar yoki
+    // qabul qilingan bo'lsa qayta yopishda yana topshirilardi — foydalanuvchi
+    // buni «nomuvofiqlik» deb ko'rsatgan. Topshirish — alohida «Pul topshirish».
     return this.dataSource.transaction((manager) =>
       this.build(manager, companyId, { date: input.date, placeId: result.placeId }, user),
     );
@@ -191,29 +228,45 @@ export class CashCloseService {
       const record = await this.findRecord(manager, companyId, date, place.id, main, true);
       if (!record) throw new BadRequestException('Bu kun uchun yozuv topilmadi');
       if (!record.closedAt) throw new BadRequestException('Bu kun hali yopilmagan');
+      // Faqat OXIRGI yopilgan kun qayta ochiladi: oldingi kunning sanog'i
+      // o'zgarsa, keyingi yopilgan kunlarning hisobi siljib, yolg'on bo'lardi.
+      const later = await this.laterClosedDate(manager, companyId, date, place.id, main);
+      if (later) {
+        throw new BadRequestException(
+          `Faqat oxirgi yopilgan kun qayta ochiladi — avval ${uzDate(later)} kunini oching`,
+        );
+      }
       record.closedAt = null;
       record.closedById = null;
+      // Qayta ochilgan kun YANGIDAN sanaladi: eski sanoq endi boshqa hisob
+      // bilan solishtirilib, yolg'on farq ko'rsatardi.
+      record.countedCash = null;
       record.expectedCash = null;
       record.cashIn = null;
       record.expensesTotal = null;
       record.salaryPaid = null;
       record.difference = null;
-      // Yopishda yaratilgan topshirish hali qabul qilinmagan bo'lsa — u ham
-      // bekor bo'ladi (pul kassada qoladi). Qabul qilingani tegilmaydi.
-      if (record.handoverTransferId) {
-        await manager.update(
-          MoneyTransfer,
-          { id: record.handoverTransferId, status: MoneyTransferStatus.PENDING },
-          {
-            status: MoneyTransferStatus.CANCELLED,
-            resolvedAt: new Date(),
-            resolvedById: user.userId,
-            resolveNote: 'Kun qayta ochildi',
-          },
-        );
-        record.handoverTransferId = null;
-      }
+      // Qayta ochish faqat YOPISHNI bekor qiladi (farq yozuvi teskari).
+      // Topshirishlar — mustaqil pul harakati, ularga tegilmaydi.
       await manager.save(CashCloseRecord, record);
+      // Tuzatishlar endi ODDIY yozuv: kun ochiq, qayta sanaladi — kechroq
+      // yozilgan chiqim/oylik naqddan chiqadi, bekor qilingan chiqimning puli
+      // kassaga qaytadi. Aks holda qayta sanoqda o'sha kamomad yana chiqardi.
+      for (const e of await manager.find(Expense, { where: { cashCloseId: record.id } })) {
+        e.cashCloseId = null;
+        await manager.save(e);
+        await this.ledgerService.resyncExpense(manager, e, user.userId);
+      }
+      for (const e of await manager.find(Expense, { where: { voidedCloseId: record.id } })) {
+        e.voidedCloseId = null;
+        await manager.save(e);
+        await this.ledgerService.resyncExpense(manager, e, user.userId);
+      }
+      for (const p of await manager.find(EmployeePayment, { where: { cashCloseId: record.id } })) {
+        p.cashCloseId = null;
+        await manager.save(p);
+        await this.ledgerService.resyncEmployeePayment(manager, p, user.userId);
+      }
       await this.ledgerService.reverseByRef(manager, LedgerRefType.CASH_CLOSE, record.id, {
         companyId,
         createdById: user.userId,
@@ -326,19 +379,26 @@ export class CashCloseService {
     const other = rows
       .filter((r) => !isPay(r) && !isExp(r) && !isSal(r) && !isTr(r) && !isOwner(r))
       .reduce((s, r) => s + r.net, 0);
+    // «Kassadan berilishi kutilmoqda» chiqimlar — pul hali BERILMAGAN
+    // (beruvchi «Pul berildi» demagan), shuning uchun hisobdan ayirilmaydi.
+    // Kun ular hal qilinmaguncha yopilmaydi (`save`) — aks holda bergan, lekin
+    // tasdiqlamagan pul kamomad bo'lib chiqardi (kassa-model.md, 2-qoida).
+    const pendingExpenses = await this.pendingCashExpenses(manager, companyId, place.id, range.to);
+    const pendingTotal = pendingExpenses.reduce((s, e) => s + Number(e.amount), 0);
     const netCashExpected = opening + openingToday + rows.reduce((s, r) => s + r.net, 0);
 
     const shared = await this.resolver.sharedOwnerCash(manager, companyId);
     const ids = (pick: (r: (typeof rows)[number]) => boolean) =>
       rows.filter(pick).map((r) => r.refId).filter((x): x is string => !!x);
 
-    const [payments, expenses, salaryPayments, transfers, record, companyWide, places] =
+    const [payments, expenses, salaryPayments, transfers, record, laterClosed, companyWide, places] =
       await Promise.all([
         this.loadPayments(manager, ids(isPay)),
         this.loadExpenses(manager, ids(isExp)),
         this.loadSalary(manager, ids(isSal)),
         this.loadTransfers(manager, ids((r) => r.refType === LedgerRefType.MONEY_TRANSFER), place.id, shared),
         this.findRecord(manager, companyId, date, place.id, main, false),
+        this.laterClosedDate(manager, companyId, date, place.id, main),
         this.companyWide(companyId, range),
         this.selectablePlaces(manager, companyId, user, shared),
       ]);
@@ -352,6 +412,14 @@ export class CashCloseService {
       .filter((r) => isPay(r) && r.refId && fromStaff.has(r.refId))
       .reduce((s, r) => s + Math.max(0, r.net), 0);
 
+    // Shu kamomad uchun yozilgan jarimalar (bekor qilinmaganlari).
+    const penaltyTotal = record
+      ? ((await this.penaltyTotals(manager, [record.id])).get(record.id) ?? 0)
+      : 0;
+
+    const corr = record?.closedAt
+      ? (await this.correctionsFor(manager, [record.id])).get(record.id)
+      : undefined;
     const handover = record?.handoverTransferId
       ? await manager.findOne(MoneyTransfer, {
           where: { id: record.handoverTransferId },
@@ -364,7 +432,17 @@ export class CashCloseService {
       from: range.from,
       to: range.to,
       place: { id: place.id, kind: place.kind, userId: place.userId, userName: placeUserName(place, shared) },
-      canClose: canManagePlace(place, user),
+      // Kunni pulni ushlab turgan KASSIR yopadi (0-qoida): rahbar sexdagi
+      // umumiy kassani faqat ko'radi va qayta ocha oladi.
+      canClose:
+        place.kind === MoneyPlaceKind.CASH_DRAWER &&
+        canManagePlace(place, user) &&
+        !isCashierHeld(place, user),
+      canSendFrom: canManagePlace(place, user) && !isCashierHeld(place, user),
+      // Keyingi yopilgan kun (bo'lsa): bu kunni na yopib, na qayta ochib
+      // bo'ladi — kunlar zanjirini buzmaslik uchun.
+      laterClosedDate: laterClosed,
+      canReopen: user.role === UserRole.COMPANY_ADMIN && !!record?.closedAt && !laterClosed,
       places,
       ...companyWide,
       openingBalance: (opening + openingToday).toFixed(2),
@@ -377,6 +455,13 @@ export class CashCloseService {
       transfersOut: transfersOut.toFixed(2),
       ownerIn: ownerIn.toFixed(2),
       ownerOut: ownerOut.toFixed(2),
+      // Kunni yopishdan oldin hal qilinishi kerak: «Pul berildi» / «Berilmadi».
+      cashAckCount: pendingExpenses.length,
+      pendingExpenses: {
+        count: pendingExpenses.length,
+        total: pendingTotal.toFixed(2),
+        items: pendingExpenses,
+      },
       otherNet: other.toFixed(2),
       // Eski mijozlar uchun: kassadan sof chiqib ketgan o'tkazma.
       encashmentTotal: (transfersOut - transfersIn).toFixed(2),
@@ -388,7 +473,9 @@ export class CashCloseService {
       record: record
         ? {
             id: record.id,
-            countedCash: Number(record.countedCash).toFixed(2),
+            // Qayta ochilgan kunda sanoq yo'q — `null`, «0.00» emas (aks holda
+            // forma «0 so'm sanaldi» deb to'ldirilardi).
+            countedCash: record.countedCash != null ? Number(record.countedCash).toFixed(2) : null,
             openingBalance: record.openingBalance != null ? Number(record.openingBalance).toFixed(2) : null,
             expectedCash: record.expectedCash != null ? Number(record.expectedCash).toFixed(2) : null,
             cashIn: record.cashIn != null ? Number(record.cashIn).toFixed(2) : null,
@@ -398,6 +485,16 @@ export class CashCloseService {
             note: record.note,
             closedAt: record.closedAt,
             closedByName: record.closedBy?.fullName ?? null,
+            closedById: record.closedById,
+            closedByRole: record.closedBy?.role ?? null,
+            penaltyTotal: penaltyTotal.toFixed(2),
+            // «Yopilgan kunni tuzatish»: farqning qancha qismi keyin izohlandi.
+            corrections: {
+              out: (corr?.out ?? 0).toFixed(2),
+              in: (corr?.in ?? 0).toFixed(2),
+              remaining: (Number(record.difference ?? 0) + (corr?.out ?? 0) - (corr?.in ?? 0)).toFixed(2),
+              items: corr?.items ?? [],
+            },
             handover: handover
               ? {
                   amount: Number(handover.amount).toFixed(2),
@@ -416,6 +513,305 @@ export class CashCloseService {
     };
   }
 
+  /**
+   * Yopishlar TARIXI: har kun × kassa bir qator — bo'lishi kerak, sanalgan,
+   * farq, kim yopdi, undirilgan jarima. Foydalanuvchi: «qaysi kunda kamomad
+   * chiqqanini tahlil qilib bo'lmaydi» — ilgari har kunni bittalab ochish
+   * kerak edi.
+   *
+   * Yopilmagan kunlar ham qaytadi (kassada harakat bo'lgan, lekin yopilmagan):
+   * faqat SEXDAGI kassalar va faqat O'TGAN kunlar uchun — bugun hali
+   * yopilmagani normal, rahbar esa o'z cho'ntagini kunlik yopmaydi.
+   */
+  async history(query: { from?: string; to?: string; placeId?: string }, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const manager = this.dataSource.manager;
+    const today = new Date(Date.now() + 5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const to = query.to && query.to <= today ? query.to : today;
+    const from = query.from && query.from <= to ? query.from : `${to.slice(0, 8)}01`;
+
+    const main = await this.mainPlaceId(manager, companyId);
+    const shared = await this.resolver.sharedOwnerCash(manager, companyId);
+    const all = await manager.find(MoneyPlace, { where: { companyId }, relations: ['user'] });
+    const visible = all.filter(
+      (p) =>
+        (p.kind === MoneyPlaceKind.CASH_DRAWER || p.kind === MoneyPlaceKind.OWNER_CASH) &&
+        canSeePlaceBalance(p, user) &&
+        (!query.placeId || p.id === query.placeId),
+    );
+    const byId = new Map(visible.map((p) => [p.id, p]));
+    if (!visible.length) {
+      return { from, to, rows: [], totals: { shortage: '0.00', surplus: '0.00', penalized: '0.00', closedDays: 0, unclosedDays: 0 } };
+    }
+
+    const records = await manager
+      .createQueryBuilder(CashCloseRecord, 'r')
+      .leftJoinAndSelect('r.closedBy', 'cb')
+      .where('r.company_id = :companyId', { companyId })
+      .andWhere('r.closed_at IS NOT NULL')
+      .andWhere('r.business_date BETWEEN :from AND :to', { from, to })
+      // `take` + join'da TypeORM ustun emas, XOSSA nomini talab qiladi.
+      .orderBy('r.businessDate', 'DESC')
+      .take(500)
+      .getMany();
+    const closed = records
+      .map((r) => ({ r, place: byId.get(r.placeId ?? main) }))
+      .filter((x): x is { r: CashCloseRecord; place: MoneyPlace } => !!x.place);
+    const penalties = await this.penaltyTotals(manager, closed.map((x) => x.r.id));
+    const corrections = await this.correctionsFor(manager, closed.map((x) => x.r.id));
+    const closedKeys = new Set(closed.map((x) => `${x.place.id}:${dateKey(x.r.businessDate)}`));
+
+    // Harakat bo'lgan, lekin yopilmagan kunlar (sexdagi kassalar, o'tgan kunlar).
+    const drawers = visible.filter((p) => p.kind === MoneyPlaceKind.CASH_DRAWER);
+    const active = drawers.length
+      ? await manager
+          .createQueryBuilder(LedgerEntry, 'l')
+          .select('COALESCE(l.place_id, :main)', 'placeId')
+          .addSelect(`TO_CHAR(l.occurred_at + interval '5 hours', 'YYYY-MM-DD')`, 'day')
+          .where('l.company_id = :companyId', { companyId })
+          .andWhere('l.account = :cash', { cash: LedgerAccount.CASH })
+          .andWhere('l.ref_type NOT IN (:...skip)', {
+            skip: [LedgerRefType.CASH_CLOSE, LedgerRefType.MONEY_PLACE],
+          })
+          .andWhere(`l.occurred_at + interval '5 hours' >= :from::date`, { from })
+          .andWhere(`l.occurred_at + interval '5 hours' < :today::date`, { today })
+          .andWhere(`l.occurred_at + interval '5 hours' < (:to::date + interval '1 day')`, { to })
+          .setParameter('main', main)
+          .groupBy('1')
+          .addGroupBy('2')
+          .getRawMany<{ placeId: string; day: string }>()
+      : [];
+    const unclosed = active
+      .filter((a) => drawers.some((p) => p.id === a.placeId))
+      .filter((a) => !closedKeys.has(`${a.placeId}:${a.day}`));
+
+    const ref = (p: MoneyPlace) => ({
+      id: p.id,
+      kind: p.kind,
+      name: p.name,
+      userName: placeUserName(p, shared),
+    });
+    let shortage = 0;
+    let surplus = 0;
+    let penalized = 0;
+    const rows = [
+      ...closed.map(({ r, place }) => {
+        const diff = Number(r.difference ?? 0);
+        const penalty = penalties.get(r.id) ?? 0;
+        if (diff < 0) shortage -= diff;
+        else surplus += diff;
+        penalized += penalty;
+        return {
+          id: r.id as string | null,
+          date: dateKey(r.businessDate),
+          status: 'closed' as 'closed' | 'unclosed',
+          place: ref(place),
+          expected: r.expectedCash != null ? Number(r.expectedCash).toFixed(2) : null,
+          counted: Number(r.countedCash).toFixed(2) as string | null,
+          difference: diff.toFixed(2) as string | null,
+          note: r.note,
+          closedAt: r.closedAt as Date | null,
+          closedByName: r.closedBy?.fullName ?? null,
+          penaltyTotal: penalty.toFixed(2),
+          // Farqning keyin izohlanmay qolgani (tuzatishlardan keyin).
+          remaining: (diff + (corrections.get(r.id)?.out ?? 0) - (corrections.get(r.id)?.in ?? 0)).toFixed(2) as string | null,
+        };
+      }),
+      ...unclosed.map((u) => ({
+        id: null,
+        date: u.day,
+        status: 'unclosed' as 'closed' | 'unclosed',
+        place: ref(byId.get(u.placeId)!),
+        expected: null,
+        counted: null,
+        difference: null,
+        note: null,
+        closedAt: null,
+        closedByName: null,
+        penaltyTotal: '0.00',
+        remaining: null as string | null,
+      })),
+    ].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+
+    return {
+      from,
+      to,
+      rows,
+      totals: {
+        shortage: shortage.toFixed(2),
+        surplus: surplus.toFixed(2),
+        penalized: penalized.toFixed(2),
+        closedDays: closed.length,
+        unclosedDays: unclosed.length,
+      },
+    };
+  }
+
+  /**
+   * Shu kassaning undan keyingi ENG OXIRGI yopilgan kuni (yo'q bo'lsa `null`).
+   * Eng oxirgisi — qayta ochishni aynan o'sha kundan boshlash kerak.
+   */
+  private async laterClosedDate(
+    manager: EntityManager,
+    companyId: string,
+    date: string,
+    placeId: string,
+    mainId: string,
+  ): Promise<string | null> {
+    const row = await manager
+      .createQueryBuilder(CashCloseRecord, 'r')
+      .select('r.business_date', 'd')
+      .where('r.company_id = :companyId', { companyId })
+      .andWhere('r.closed_at IS NOT NULL')
+      .andWhere('r.business_date > :date', { date })
+      .andWhere(
+        new Brackets((w) => {
+          w.where('r.place_id = :placeId', { placeId });
+          if (placeId === mainId) w.orWhere('r.place_id IS NULL');
+        }),
+      )
+      .orderBy('r.business_date', 'DESC')
+      .limit(1)
+      .getRawOne<{ d: string | Date }>();
+    return row ? dateKey(row.d) : null;
+  }
+
+  /**
+   * Shu kassadan «kassadan berilishi kutilmoqda» chiqimlar — kun oxirigacha
+   * (oldingi kunlardagisi ham). Manbasi bo'sh eski yozuvda kassa yozgan
+   * odamdan aniqlanadi — tasdiqda ham shu qoida (`ExpensesService.fillCashSource`).
+   */
+  private async pendingCashExpenses(
+    manager: EntityManager,
+    companyId: string,
+    placeId: string,
+    to: Date,
+  ) {
+    const rows = await manager
+      .createQueryBuilder(Expense, 'e')
+      .leftJoinAndSelect('e.createdBy', 'u')
+      .where('e.company_id = :companyId', { companyId })
+      .andWhere('e.status = :st', { st: ExpenseStatus.PENDING })
+      .andWhere('e.category != :salary', { salary: ExpenseCategory.SALARY })
+      .andWhere('(e.paid_by IS NULL OR e.paid_by = :companyCash)', {
+        companyCash: ExpensePaidBy.COMPANY_CASH,
+      })
+      .andWhere('e.spent_at <= :to', { to })
+      .andWhere('(e.source_place_id = :placeId OR e.source_place_id IS NULL)', { placeId })
+      // `take` + join'da TypeORM ustun emas, XOSSA nomini talab qiladi
+      // (`e.spent_at` bilan so'rov yiqilib, butun sahifa ochilmasdi).
+      .orderBy('e.spentAt', 'DESC')
+      .take(200)
+      .getMany();
+    const actorPlace = new Map<string, string>();
+    const out: {
+      id: string;
+      amount: string;
+      category: string;
+      note: string | null;
+      spentAt: Date;
+      createdByName: string | null;
+    }[] = [];
+    for (const e of rows) {
+      let at = e.sourcePlaceId;
+      if (!at) {
+        const key = e.createdById ?? '';
+        if (!actorPlace.has(key)) {
+          actorPlace.set(key, await this.resolver.defaultSpendPlace(manager, companyId, e.createdById));
+        }
+        at = actorPlace.get(key)!;
+      }
+      if (at !== placeId) continue;
+      out.push({
+        id: e.id,
+        amount: Number(e.amount).toFixed(2),
+        category: e.category,
+        note: e.note,
+        spentAt: e.spentAt,
+        createdByName: e.createdBy?.fullName ?? null,
+      });
+    }
+    return out;
+  }
+
+  /**
+   * «Yopilgan kunni tuzatish» yozuvlari (4-qoida) — har yopish bo'yicha:
+   * kechroq yozilgan chiqim/oylik (kamomadni izohlaydi, `out`) va keyin
+   * «Xato yozuv» deb bekor qilingan chiqim (ortiqchani izohlaydi, `in`).
+   * Naqdga hech biri tegmaydi; qolgan (izohlanmagan) farq = farq + out − in.
+   */
+  private async correctionsFor(manager: EntityManager, closeIds: string[]) {
+    const out = new Map<
+      string,
+      {
+        out: number;
+        in: number;
+        items: { kind: 'expense' | 'salary' | 'void'; id: string; amount: string; label: string | null; note: string | null }[];
+      }
+    >();
+    if (!closeIds.length) return out;
+    const get = (id: string) => {
+      if (!out.has(id)) out.set(id, { out: 0, in: 0, items: [] });
+      return out.get(id)!;
+    };
+    const missing = await manager.find(Expense, {
+      where: { cashCloseId: In(closeIds), status: ExpenseStatus.APPROVED },
+    });
+    for (const e of missing) {
+      const c = get(e.cashCloseId!);
+      c.out += Number(e.amount);
+      c.items.push({ kind: 'expense', id: e.id, amount: Number(e.amount).toFixed(2), label: e.category, note: e.note });
+    }
+    const voided = await manager.find(Expense, { where: { voidedCloseId: In(closeIds) } });
+    for (const e of voided) {
+      const c = get(e.voidedCloseId!);
+      c.in += Number(e.amount);
+      c.items.push({ kind: 'void', id: e.id, amount: Number(e.amount).toFixed(2), label: e.category, note: e.rejectReason });
+    }
+    const salary = await manager.find(EmployeePayment, {
+      where: { cashCloseId: In(closeIds) },
+      relations: ['worker'],
+    });
+    for (const p of salary) {
+      const c = get(p.cashCloseId!);
+      c.out += Number(p.amount);
+      c.items.push({ kind: 'salary', id: p.id, amount: Number(p.amount).toFixed(2), label: p.worker?.fullName ?? null, note: p.note });
+    }
+    return out;
+  }
+
+  /** Shu kassa kunini yopishni to'sadigan «kassadan berilishi kutilmoqda» chiqimlar soni. */
+  private async cashAckCount(
+    manager: EntityManager,
+    companyId: string,
+    placeId: string,
+    date: string,
+  ): Promise<number> {
+    const range = resolveDateRange({
+      period: DateRangePeriod.CUSTOM,
+      dateFrom: date,
+      dateTo: date,
+    })!;
+    return (await this.pendingCashExpenses(manager, companyId, placeId, range.to)).length;
+  }
+
+  /** Yopishga bog'langan, bekor qilinmagan jarimalar yig'indisi. */
+  private async penaltyTotals(manager: EntityManager, ids: string[]) {
+    const out = new Map<string, number>();
+    if (!ids.length) return out;
+    const rows = await manager
+      .createQueryBuilder(PayrollAdjustment, 'a')
+      .select('a.cash_close_id', 'id')
+      .addSelect('COALESCE(SUM(CAST(a.amount AS DECIMAL)), 0)', 'total')
+      .where('a.cash_close_id IN (:...ids)', { ids })
+      .andWhere('a.type = :penalty', { penalty: PayrollAdjustmentType.PENALTY })
+      .andWhere('a.cancelled_at IS NULL')
+      .groupBy('a.cash_close_id')
+      .getRawMany<{ id: string; total: string }>();
+    for (const r of rows) out.set(r.id, Number(r.total));
+    return out;
+  }
+
   /** Tanlangan kassa; berilmasa — so'rovchining o'z kassasi. */
   private async resolvePlace(
     manager: EntityManager,
@@ -423,7 +819,22 @@ export class CashCloseService {
     placeId: string | undefined,
     user: AuthUser,
   ) {
-    const id = placeId || (await this.resolver.placeForActor(manager, companyId, user.userId));
+    // Kunlik yopish — SEXDAGI kassaning ishi. Rahbar sahifani ochganda o'z
+    // cho'ntagi («Rahbar kassasi») emas, sexdagi kassa ochiladi: rahbarning
+    // o'z pulida hisobot beradigan ikkinchi odam yo'q, «kamomad» va
+    // «javobgarlikka yozish» u yerda ma'nosiz.
+    let id = placeId;
+    if (!id) {
+      const own = await this.resolver.placeForActor(manager, companyId, user.userId);
+      const ownPlace = await manager.findOne(MoneyPlace, {
+        where: { id: own, companyId },
+        select: { id: true, kind: true },
+      });
+      id =
+        ownPlace?.kind === MoneyPlaceKind.CASH_DRAWER
+          ? own
+          : await this.mainPlaceId(manager, companyId);
+    }
     const place = await manager.findOne(MoneyPlace, {
       where: { id, companyId },
       relations: ['user'],
@@ -484,9 +895,8 @@ export class CashCloseService {
     return all
       .filter(
         (p) =>
-          p.kind !== MoneyPlaceKind.BANK &&
-          p.kind !== MoneyPlaceKind.CARD &&
-          p.kind !== MoneyPlaceKind.CLICK &&
+          // Faqat sexdagi kassalar: rahbar kassasi kunlik yopilmaydi.
+          p.kind === MoneyPlaceKind.CASH_DRAWER &&
           !p.archivedAt &&
           canSeePlaceBalance(p, user),
       )
@@ -497,7 +907,7 @@ export class CashCloseService {
         userId: p.userId,
         userName: placeUserName(p, shared),
         mine: p.userId === user.userId,
-        canClose: canManagePlace(p, user),
+        canClose: canManagePlace(p, user) && !isCashierHeld(p, user),
       }));
   }
 
@@ -591,7 +1001,7 @@ export class CashCloseService {
    */
   private async companyWide(companyId: string, range: { from: Date; to: Date }) {
     const paidAt = 'COALESCE(p.confirmed_at, p.created_at)';
-    const [methodRows, pendingRows, pendingList, pendingExpenseList] = await Promise.all([
+    const [methodRows, pendingRows, pendingList] = await Promise.all([
       this.paymentRepo
         .createQueryBuilder('p')
         .select('p.payment_method', 'method')
@@ -638,34 +1048,6 @@ export class CashCloseService {
           customerName: string | null;
           collectedByName: string | null;
         }>(),
-      this.expenseRepo
-        .createQueryBuilder('e')
-        .leftJoin('e.createdBy', 'u')
-        .select([
-          'e.id AS id',
-          'e.amount AS amount',
-          'e.category AS category',
-          'e.note AS note',
-          'e.spent_at AS "spentAt"',
-          'u.full_name AS "createdByName"',
-        ])
-        .where('e.company_id = :companyId', { companyId })
-        .andWhere('e.status = :st', { st: ExpenseStatus.PENDING })
-        .andWhere('e.category != :salary', { salary: ExpenseCategory.SALARY })
-        .andWhere('(e.paid_by IS NULL OR e.paid_by = :companyCash)', {
-          companyCash: ExpensePaidBy.COMPANY_CASH,
-        })
-        .andWhere('e.spent_at BETWEEN :from AND :to', range)
-        .orderBy('e.spent_at', 'DESC')
-        .limit(100)
-        .getRawMany<{
-          id: string;
-          amount: string;
-          category: string;
-          note: string | null;
-          spentAt: Date;
-          createdByName: string | null;
-        }>(),
     ]);
 
     const incomeByMethod = { cash: '0.00', click: '0.00' };
@@ -688,7 +1070,6 @@ export class CashCloseService {
         pendingByMethod[r.method as 'cash' | 'click'] = Number(r.total).toFixed(2);
       }
     }
-    const pendingExpensesTotal = pendingExpenseList.reduce((s, e) => s + Number(e.amount), 0);
     return {
       incomeByMethod,
       incomeCountByMethod,
@@ -703,18 +1084,16 @@ export class CashCloseService {
         createdAt: p.createdAt,
         collectedByName: p.collectedByName,
       })),
-      pendingExpenses: {
-        count: pendingExpenseList.length,
-        total: pendingExpensesTotal.toFixed(2),
-        items: pendingExpenseList.map((e) => ({
-          id: e.id,
-          amount: Number(e.amount).toFixed(2),
-          category: e.category,
-          note: e.note,
-          spentAt: e.spentAt,
-          createdByName: e.createdByName,
-        })),
-      },
     };
   }
+}
+
+/** `date` ustuni drayverdan satr yoki Date bo'lib kelishi mumkin. */
+function dateKey(v: string | Date): string {
+  return typeof v === 'string' ? v.slice(0, 10) : v.toISOString().slice(0, 10);
+}
+
+/** 2026-10-03 → 03.10.2026 (xato matni uchun). */
+function uzDate(iso: string): string {
+  return iso.split('-').reverse().join('.');
 }

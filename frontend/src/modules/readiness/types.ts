@@ -5,14 +5,13 @@
 export type ReadinessLevel = 'blocker' | 'review' | 'optional';
 
 export type ReadinessKey =
+  | 'cashier'
   | 'services'
   | 'pay_plans'
   | 'service_rates'
   | 'drivers'
   | 'profile'
   | 'opening_balance'
-  | 'work_rules'
-  | 'payroll_settings'
   | 'click'
   | 'customer_bot';
 
@@ -20,8 +19,6 @@ export interface ReadinessItem {
   key: ReadinessKey;
   level: ReadinessLevel;
   done: boolean;
-  /** `done` faqat «ko'rib chiqdim» belgisidan kelgan. */
-  reviewed: boolean;
   missing: string[];
   count: number;
 }

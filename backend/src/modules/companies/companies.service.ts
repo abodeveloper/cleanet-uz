@@ -21,6 +21,7 @@ import {
   buildPaginatedResult,
   resolvePagination,
 } from '../../common/dto/pagination.dto';
+import { TenantContext } from '../../common/context/tenant.context';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { TenantService } from '../../common/services/tenant.service';
 import { DomainAuditService } from '../../common/services/domain-audit.service';
@@ -71,6 +72,7 @@ import {
   ResetCompanyAdminPasswordDto,
 } from './dto/company-admin.dto';
 import { UpdateCompanyProfileDto } from './dto/company-profile.dto';
+import { FaceAuthService } from '../face-auth/face-auth.service';
 import { CompaniesListQueryDto } from './dto/companies-list-query.dto';
 import {
   companyBotDeepLink,
@@ -181,6 +183,7 @@ export class CompaniesService {
     private readonly securityAudit: SecurityAuditService,
     private readonly notificationSettings: NotificationSettingsService,
     private readonly platformSettings: PlatformSettingsService,
+    private readonly faceAuth: FaceAuthService,
   ) {}
 
   private companyAuditSnapshot(company: Company): Record<string, unknown> {
@@ -195,6 +198,7 @@ export class CompaniesService {
       qualityCallEnabled: company.qualityCallEnabled,
       autoPromiseEnabled: company.autoPromiseEnabled,
       internalRulesEnabled: company.internalRulesEnabled,
+      faceLoginRequired: company.faceLoginRequired,
       auditRetentionDays: company.auditRetentionDays,
       orderHistoryRetentionDays: company.orderHistoryRetentionDays,
       actionPermissions: company.actionPermissions,
@@ -489,9 +493,9 @@ export class CompaniesService {
       // Click onlayn — tenderda QR/havola; o‘chirilgan = qo‘lda Click.
       clickOnlineReady: Boolean(
         company.clickOnlineEnabled &&
-          company.clickMerchantId?.trim() &&
-          company.clickServiceId?.trim() &&
-          company.clickSecretKey?.trim(),
+        company.clickMerchantId?.trim() &&
+        company.clickServiceId?.trim() &&
+        company.clickSecretKey?.trim(),
       ),
     };
   }
@@ -537,6 +541,13 @@ export class CompaniesService {
 
     if (dto.internalRulesEnabled !== undefined) {
       company.internalRulesEnabled = dto.internalRulesEnabled;
+    }
+
+    if (dto.faceLoginRequired !== undefined) {
+      if (dto.faceLoginRequired && !company.faceLoginRequired) {
+        await this.faceAuth.assertCanEnable(TenantContext.getUserId());
+      }
+      company.faceLoginRequired = dto.faceLoginRequired;
     }
 
     if (dto.auditRetentionDays !== undefined) {
@@ -865,8 +876,7 @@ export class CompaniesService {
     if (!expectedUrl) {
       return {
         status: 'no_public_url',
-        detail:
-          'Ulanish sozlanmagan — Cleanet yordamiga murojaat qiling.',
+        detail: 'Ulanish sozlanmagan — Cleanet yordamiga murojaat qiling.',
         telegramUrl: null,
         lastErrorMessage: null,
       };
@@ -943,6 +953,7 @@ export class CompaniesService {
       qualityCallEnabled: company.qualityCallEnabled,
       autoPromiseEnabled: company.autoPromiseEnabled,
       internalRulesEnabled: company.internalRulesEnabled,
+      faceLoginRequired: company.faceLoginRequired,
       // Xom holda (rahbarsiz) — sozlamalar formasi aynan shu qiymatni ko'rsatadi.
       actionPermissions: company.actionPermissions ?? {},
       fieldRules: company.fieldRules ?? {},
@@ -1095,10 +1106,10 @@ export class CompaniesService {
    */
   async getUsage(companyId: string) {
     const count = async (table: string): Promise<number> => {
-      const rows = (await this.dataSource.query(
+      const rows = await this.dataSource.query(
         `SELECT COUNT(*)::int AS c FROM "${table}" WHERE company_id = $1`,
         [companyId],
-      )) as Array<{ c: number }>;
+      );
       return rows[0]?.c ?? 0;
     };
 
@@ -1711,10 +1722,10 @@ export class CompaniesService {
       // ustuni bor. Qo'lda yozilgan ro'yxat vaqt o'tishi bilan eskiradi va
       // jimgina yetim qatorlar qoldiradi, shuning uchun jadvallar sxemadan
       // o'qiladi. Bu faqat bo'sh korxonada ishlaydi (yuqorida tekshirilgan).
-      const tables = (await manager.query(
+      const tables = await manager.query(
         `SELECT table_name FROM information_schema.columns
          WHERE column_name = 'company_id' AND table_schema = 'public'`,
-      )) as Array<{ table_name: string }>;
+      );
 
       for (const { table_name } of tables) {
         await manager.query(
@@ -1746,6 +1757,14 @@ export class CompaniesService {
     }
     if (dto.subscriptionStatus !== undefined) {
       company.subscriptionStatus = dto.subscriptionStatus;
+    }
+    if (dto.faceLoginRequired === true && !company.faceLoginRequired) {
+      throw new BadRequestException(
+        'Yuz orqali kirishni faqat korxona rahbari yoqadi — u avval o‘z yuzini kiritishi kerak.',
+      );
+    }
+    if (dto.faceLoginRequired === false) {
+      company.faceLoginRequired = false;
     }
 
     // `isActive` ataylab sinxronlanmaydi: u arxivlash uchun alohida richag,

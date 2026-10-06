@@ -10,6 +10,8 @@ export {
 export { TelegramBotSession } from './telegram-bot-session.entity';
 export { TelegramLinkToken } from './telegram-link-token.entity';
 export { AuthOtpCode, AuthOtpPurpose } from './auth-otp-code.entity';
+export { AuthFaceChallenge } from './auth-face-challenge.entity';
+export { UserFaceProfile } from './user-face-profile.entity';
 export { PlatformSettings } from './platform-settings.entity';
 export { SubscriptionInvoice } from './subscription-invoice.entity';
 export { Service } from './service.entity';

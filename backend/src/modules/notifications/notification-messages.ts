@@ -176,6 +176,7 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'debt_today',
   // Chiqim: tasdiq kutmoqda / tasdiqlandi / rad etildi
   'expense_pending',
+  'expense_cash_ack',
   'expense_pending_employee',
   'expense_approved',
   'expense_rejected',
@@ -183,6 +184,10 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'money_transfer_pending',
   'money_transfer_confirmed',
   'money_transfer_rejected',
+  'money_transfer_cancelled',
+  // Kun kamomad / ortiqcha bilan yopildi — rahbarga
+  'cash_close_shortage',
+  'cash_close_surplus',
   // Ichki tartib-qoidalar yangilandi (izohli va izohsiz variant)
   'rules_updated',
   'rules_updated_note',

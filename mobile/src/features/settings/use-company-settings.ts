@@ -24,7 +24,9 @@ export function useMyCompany() {
   });
 }
 
-export type CompanySettingsPatch = Partial<CompanySettingsFormData>;
+export type CompanySettingsPatch = Partial<
+  Parameters<typeof authApi.updateMyCompany>[0]
+>;
 
 const TIMING_DEFAULTS: Record<string, number> = {
   drying_hours: 0,
@@ -133,11 +135,12 @@ export function useCompanySettings() {
   const query = useMyCompany();
 
   const mutation = useMutation({
-    mutationFn: (data: CompanySettingsFormData) =>
+    mutationFn: (data: Parameters<typeof authApi.updateMyCompany>[0]) =>
       authApi.updateMyCompany(data),
     onSuccess: (data) => {
       queryClient.setQueryData(queryKeys.auth.company, data);
       void queryClient.invalidateQueries({ queryKey: ['company-branding'] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.readiness });
       if (user) {
         void updateUser({
           ...user,

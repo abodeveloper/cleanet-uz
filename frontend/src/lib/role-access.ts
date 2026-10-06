@@ -233,12 +233,21 @@ export function canAccessTasks(role: UserRole | undefined): boolean {
   return role === 'driver' || role === 'on_site_washer';
 }
 
+/**
+ * PULNI FAQAT KASSIR QABUL QILADI (`docs/agents/kassa-model.md`, 0-qoida):
+ * naqd, Click/karta chekini tekshirish, qarz to'lovi, haydovchidan pul,
+ * pulni qaytarish. Kassani kim sanasa va kamomad kimga yozilsa — pulni ham
+ * o'sha qo'lga oladi. Rahbar sahifalarni KO'RADI, lekin qabul tugmalari
+ * unda yo'q (server ham rad etadi: backend `isCashReceiver`).
+ */
+export function canReceiveCash(role: UserRole | undefined): boolean {
+  return role === 'cashier';
+}
+
 export function canCloseOrder(role: UserRole | undefined): boolean {
-  // Buyurtmani ofisda to'lov qabul qilib yopish: admin, operator va hisobchi.
-  // Menejer ATAYLAB yo‘q — pulga aralashmaydi.
-  return (
-    role === 'company_admin' || role === 'operator' || role === 'cashier'
-  );
+  // Buyurtmani ofisda to'lov qabul qilib yopish — pul QABUL QILISH, ya'ni
+  // faqat kassir. Operator, menejer va rahbar pulga tegmaydi.
+  return canReceiveCash(role);
 }
 
 /**
@@ -323,6 +332,10 @@ export function canAccessWorkshopLocations(
   );
 }
 
+/**
+ * «To'lov qabul qilish» sahifasini KO'RISH — rahbar ham (kuzatadi). Qabul
+ * TUGMALARI esa `canReceiveCash` (faqat kassir).
+ */
 export function canManageCashHandover(role: UserRole | undefined): boolean {
   return role === 'company_admin' || role === 'cashier';
 }
@@ -356,9 +369,9 @@ export function canManageRewashRule(role: UserRole | undefined): boolean {
   return role === 'company_admin';
 }
 
-/** Qarz to'lash (repay-debt): admin va hisobchi. */
+/** Qarz to'lovini qabul qilish — pul qabul qilish: faqat kassir. */
 export function canRepayDebt(role: UserRole | undefined): boolean {
-  return role === 'company_admin' || role === 'cashier';
+  return canReceiveCash(role);
 }
 
 /** Chiqim: admin, hisobchi va field rollar (o'ziniki). Operator moliyadan chiqarilgan. */
@@ -380,6 +393,8 @@ function financeNavGroup(role?: UserRole): NavGroup {
   const children: NavItem[] = [
     { to: '/cash-handover', labelKey: 'nav.cashHandover', icon: Banknote, badgeKey: 'cashHandover' },
     { to: '/finance/cash-close', labelKey: 'nav.cashClose', icon: CalendarCheck },
+    // Yopilgan kunlar — kunlik yopishning davomi (farq, kim yopdi, undirish).
+    { to: '/finance/closed-days', labelKey: 'nav.closedDays', icon: History },
     // Kassalar — pul JISMONAN qayerda va kassalar orasidagi topshirish.
     { to: '/finance/cashboxes', labelKey: 'nav.cashboxes', icon: ArrowLeftRight, badgeKey: 'moneyIncoming' },
     {

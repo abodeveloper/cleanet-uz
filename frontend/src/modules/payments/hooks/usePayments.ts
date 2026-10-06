@@ -46,10 +46,13 @@ export function useConfirmHandover() {
     mutationFn: ({
       paymentId,
       amount,
+      note,
     }: {
       paymentId: string;
       amount?: number;
-    }) => paymentsApi.confirmHandover(paymentId, amount),
+      /** Qisman qabulda majburiy — nega kam. */
+      note?: string;
+    }) => paymentsApi.confirmHandover(paymentId, amount, note),
     onSuccess: () => {
       invalidatePaymentQueries(queryClient);
       appToast.success('toast.payments.handoverConfirmed');

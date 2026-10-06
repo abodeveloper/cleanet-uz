@@ -15,7 +15,11 @@ import {
   ListChecks,
   HandCoins,
   UserRound,
+  ClipboardCheck,
 } from 'lucide-react';
+import { CheckExpenseDialog } from '@/components/finance/CheckExpenseDialog';
+import { RejectCashAckDialog } from '@/components/finance/CashAckExpenses';
+import { RecordAdjustmentDialog } from '@/components/finance/RecordAdjustmentDialog';
 import { useAuthStore } from '@/stores/auth-store';
 import { NoteText } from '@/components/common/NoteText';
 import { PersonCell } from '@/components/common/PersonCell';
@@ -27,8 +31,12 @@ import {
 import {
   useExpenseSummary,
   useExpensePendingCount,
+  useExpenseCheckCount,
   useApproveExpense,
   useDeleteExpense,
+  useCashAckExpenses,
+  useCashAckExpense,
+  type CashAckExpense,
   type Expense } from '@/modules/expenses';
 import {
   PageHeader,
@@ -109,12 +117,22 @@ export function ExpensesPage() {
    * uni ochib tanlashi kerak. Tab esa sonni o'zi ko'rsatib turadi. Tasdiqlay
    * olmaydigan rol uchun sahifa «mening chiqimlarim» — unga tab chiqmaydi.
    */
-  const [tab, setTab] = useState<'queue' | 'all'>(() =>
-    searchParams.get('tab') === 'queue' ||
-    searchParams.get('status') === 'pending'
-      ? 'queue'
-      : 'all',
+  const [tab, setTab] = useState<'queue' | 'check' | 'all'>(() =>
+    searchParams.get('tab') === 'check'
+      ? 'check'
+      : searchParams.get('tab') === 'queue' || searchParams.get('status') === 'pending'
+        ? 'queue'
+        : 'all',
   );
+  // Rahbar KEYIN ko'rib chiqadi (kassa-model.md, 3-qoida) va «Asossiz sarf»
+  // dan keyin jarima oynasi ochiladi.
+  const [checkTarget, setCheckTarget] = useState<Expense | null>(null);
+  const [penaltyFor, setPenaltyFor] = useState<{ e: Expense; note: string } | null>(null);
+  // «Kassadan berilishi kutilmoqda» — pulni USHLAB TURGAN odam hal qiladi.
+  const [cashRejectTarget, setCashRejectTarget] = useState<CashAckExpense | null>(null);
+  const cashAcks = useCashAckExpenses(canViewFinance);
+  const ackable = new Map((cashAcks.data ?? []).filter((a) => a.canAck).map((a) => [a.id, a]));
+  const cashAck = useCashAckExpense();
   const [editTarget, setEditTarget] = useState<Expense | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Expense | null>(null);
   const [approveTarget, setApproveTarget] = useState<Expense | null>(null);
@@ -140,17 +158,24 @@ export function ExpensesPage() {
   const summary = summaryQuery.data;
   const pendingCountQuery = useExpensePendingCount(canReview);
   const pendingCount = pendingCountQuery.data ?? 0;
+  const checkCount = useExpenseCheckCount(canReview).data ?? 0;
   const showTabs = canReview;
   const isQueue = showTabs && tab === 'queue';
+  const isCheck = showTabs && tab === 'check';
 
   /**
    * Navbatda filtr yo'q va tartib TESKARI: eng uzoq kutgani tepada.
    * Oddiy ro'yxatda esa eng yangisi tepada — u ko'rish uchun, navbat esa
    * ishlash uchun.
    */
+  // «Tasdiq kutmoqda» — faqat CHO'NTAK chiqimi (qarz qarori). Korxona puli
+  // chiqimini rahbar oldindan tasdiqlamaydi: uni pulni bergan odam hal
+  // qiladi, rahbar esa «Ko'rib chiqish» da keyin ko'radi.
   const listParams = isQueue
-    ? { status: 'pending', sortOrder: 'asc' }
-    : filters.params;
+    ? { status: 'pending', paidBy: 'employee', sortOrder: 'asc' }
+    : isCheck
+      ? { needsCheck: 'true', sortOrder: 'asc' }
+      : filters.params;
 
   const dateRangeValue = {
     period: filters.filters.period,
@@ -198,7 +223,7 @@ export function ExpensesPage() {
         url="/expenses"
         params={listParams}
         emptyTitle={
-          isQueue ? t('expenses.queueEmpty') : t('expenses.empty')
+          isQueue ? t('expenses.queueEmpty') : isCheck ? t('expenses.check.empty') : t('expenses.empty')
         }
         hasActiveFilters={!isQueue && filters.hasActiveFilters}
         onClearFilters={filters.clearAll}
@@ -252,7 +277,15 @@ export function ExpensesPage() {
                       <span className="font-semibold tabular-nums text-red-600">
                         {formatMoney(e.amount)}
                       </span>
-                      {!isQueue ? (
+                      {/* Rahbar kassir ishlaydigan kassadan yozgan: tasdiq
+                          rahbarniki emas, kassirniki — holat buni aytadi. */}
+                      {e.awaitingCash ? (
+                        <Badge variant="warning">{t('cashAck.awaiting')}</Badge>
+                      ) : e.checkResult === 'unjustified' ? (
+                        <Badge variant="danger">{t('expenses.check.unjustified.badge')}</Badge>
+                      ) : e.status === 'pending' ? (
+                        <Badge variant="warning">{t('expenses.awaitingOwner')}</Badge>
+                      ) : !isQueue && !isCheck ? (
                         <Badge variant={STATUS_VARIANT[e.status] ?? 'outline'}>
                           {expenseStatus[e.status] ?? e.status}
                         </Badge>
@@ -366,7 +399,34 @@ export function ExpensesPage() {
                           <Receipt className="size-4" />
                         </a>
                       ) : null}
-                      {canReview && e.status === 'pending' && (
+                      {/* Korxona puli: pulni bergan odam «Pul berildi» deydi. */}
+                      {e.awaitingCash && ackable.has(e.id) ? (
+                        <>
+                          <Button
+                            size="sm"
+                            onClick={() => cashAck.mutate({ id: e.id, accept: true })}
+                            disabled={cashAck.isPending}
+                          >
+                            <Check className="size-3.5" />
+                            {t('cashAck.given')}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setCashRejectTarget(ackable.get(e.id) ?? null)}
+                          >
+                            <X className="size-3.5" />
+                            {t('cashAck.reject')}
+                          </Button>
+                        </>
+                      ) : null}
+                      {canReview && e.needsCheck ? (
+                        <Button size="sm" variant="outline" onClick={() => setCheckTarget(e)}>
+                          <ClipboardCheck className="size-3.5" />
+                          {t('expenses.check.action')}
+                        </Button>
+                      ) : null}
+                      {canReview && e.status === 'pending' && !e.awaitingCash && (
                         <>
                           <Button
                             size="sm"
@@ -402,7 +462,10 @@ export function ExpensesPage() {
                           </IconActionButton>
                         </>
                       )}
-                      {!e.canModify && !(canReview && e.status === 'pending') && (
+                      {!e.canModify &&
+                        !(canReview && e.status === 'pending' && !e.awaitingCash) &&
+                        !(e.awaitingCash && ackable.has(e.id)) &&
+                        !(canReview && e.needsCheck) && (
                         <span className="text-muted-foreground/50">—</span>
                       )}
                     </div>
@@ -461,7 +524,7 @@ export function ExpensesPage() {
       {showTabs ? (
         <Tabs
           value={tab}
-          onValueChange={(v) => setTab(v as 'queue' | 'all')}
+          onValueChange={(v) => setTab(v as 'queue' | 'check' | 'all')}
           className="space-y-6"
         >
           <div className={segmentTabsShell}>
@@ -471,6 +534,16 @@ export function ExpensesPage() {
                 {t('expenses.tabs.queue')}
                 {pendingCount > 0 ? (
                   <span className={segmentTabsCountBadge}>{pendingCount}</span>
+                ) : null}
+              </TabsTrigger>
+              {/* Ko'rib chiqish — ish TO'XTAMAYDI, shuning uchun son qizil emas. */}
+              <TabsTrigger value="check" className={segmentTabsTrigger}>
+                <ClipboardCheck className="size-4 shrink-0 opacity-70" />
+                {t('expenses.tabs.check')}
+                {checkCount > 0 ? (
+                  <span className="rounded-full bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">
+                    {checkCount}
+                  </span>
                 ) : null}
               </TabsTrigger>
               <TabsTrigger value="all" className={segmentTabsTrigger}>
@@ -553,6 +626,30 @@ export function ExpensesPage() {
         expense={rejectTarget}
         onClose={() => setRejectTarget(null)}
       />
+      <RejectCashAckDialog expense={cashRejectTarget} onClose={() => setCashRejectTarget(null)} />
+      <CheckExpenseDialog
+        expense={checkTarget}
+        onClose={() => setCheckTarget(null)}
+        onUnjustified={(e, note) => setPenaltyFor({ e, note })}
+      />
+      {/* «Asossiz sarf» — pul ketgan, chiqim qoladi; jarima ish haqi yo'li bilan
+          (rahbar summani o'zgartirishi yoki yopishi mumkin). */}
+      {penaltyFor?.e.createdById ? (
+        <RecordAdjustmentDialog
+          open
+          kind="penalty"
+          onOpenChange={(o) => !o && setPenaltyFor(null)}
+          workerId={penaltyFor.e.createdById}
+          workerName={penaltyFor.e.createdByName ?? ''}
+          workerRole={penaltyFor.e.createdByRole ?? 'cashier'}
+          defaultPenaltyType="other"
+          defaultAmount={Math.round(Number(penaltyFor.e.amount))}
+          defaultNote={t('expenses.check.penaltyNote', {
+            amount: formatMoney(Number(penaltyFor.e.amount)),
+            note: penaltyFor.note,
+          })}
+        />
+      ) : null}
     </div>
   );
 }

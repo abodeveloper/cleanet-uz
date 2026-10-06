@@ -1,6 +1,7 @@
 import { api } from '@/api';
 import type { StoredActionPermissions } from '@/modules/companies/action-permissions';
 import { serializeActionForm } from '@/modules/companies/action-permissions';
+import type { LoginResponse } from '@/modules/face-auth/face-login';
 import type { AuthUser } from '@/stores/auth-store';
 import type {
   CompanySettingsFormData,
@@ -8,11 +9,6 @@ import type {
   PasswordChangeFormData,
   ProfileFormData,
 } from '../schemas/auth.schema';
-
-interface LoginResponse {
-  accessToken: string;
-  user: AuthUser;
-}
 
 interface AuthTokenResponse {
   accessToken: string;
@@ -56,6 +52,8 @@ interface CompanyProfile {
   autoPromiseEnabled?: boolean;
   /** Ichki tartib-qoidalar bo'limi ishlatilsinmi. */
   internalRulesEnabled?: boolean;
+  /** Yuz orqali kirish majburiymi. */
+  faceLoginRequired?: boolean;
   auditRetentionDays: number;
   orderHistoryRetentionDays?: number;
   telegramCustomerBotEnabled?: boolean;
@@ -85,8 +83,15 @@ interface CompanyProfile {
 
 
 export const authApi = {
+  /**
+   * `faceCapable` — bu mijoz yuz sinovini ko'rsata oladi. Javob token YOKI
+   * sinov bo'ladi (`isFaceRequired`): chaqiruvchi ikkalasini ham hal qilishi
+   * SHART, aks holda yuz majburiy korxonada kirish jim qotib qoladi.
+   */
   login: (data: LoginFormData) =>
-    api.post<LoginResponse>('/auth/login', data).then((r) => r.data),
+    api
+      .post<LoginResponse>('/auth/login', { ...data, faceCapable: true })
+      .then((r) => r.data),
 
   updateProfile: (data: ProfileFormData) =>
     api.patch<AuthTokenResponse>('/auth/profile', data).then((r) => r.data),

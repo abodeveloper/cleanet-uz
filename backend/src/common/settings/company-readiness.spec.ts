@@ -8,7 +8,7 @@ import {
 import {
   buildReadiness,
   readinessSummary,
-  READINESS_REVIEWABLE,
+  READINESS_KEYS,
   type ReadinessInput,
   earnsUnitRate,
   isPayPlanConfigured,
@@ -97,11 +97,11 @@ describe('buildReadiness — rahbar ro‘yxati', () => {
     unconfiguredStaff: [],
     servicesMissingRates: [],
     activeDrivers: 1,
+    activeCashiers: 1,
     profile: { customerPhone: '+998', address: 'Toshkent' },
     cashPlacesWithoutOpening: 0,
     clickEnabled: false,
     customerBot: false,
-    reviewed: { work_rules: {}, payroll_settings: {} },
   };
   const byKey = (input: ReadinessInput) =>
     Object.fromEntries(buildReadiness(input).map((i) => [i.key, i]));
@@ -111,9 +111,14 @@ describe('buildReadiness — rahbar ro‘yxati', () => {
     const sum = readinessSummary(items);
     expect(sum.blockersLeft).toBe(0);
     expect(sum.done).toBe(sum.total);
-    expect(
-      items.filter((i) => i.level === 'optional').every((i) => !i.done),
-    ).toBe(true);
+    expect(sum.total).toBe(items.filter((i) => i.level !== 'optional').length);
+  });
+
+  it('kassir yo‘q — TO‘SIQ: pulni faqat kassir qabul qiladi (kassa-model.md, 0-qoida)', () => {
+    const r = byKey({ ...ready, activeCashiers: 0 });
+    expect(r.cashier.level).toBe('blocker');
+    expect(r.cashier.done).toBe(false);
+    expect(readinessSummary(buildReadiness({ ...ready, activeCashiers: 0 })).blockersLeft).toBe(1);
   });
 
   it('joyida yuvish ishlatilmasa uning xizmati talab qilinmaydi', () => {
@@ -131,28 +136,46 @@ describe('buildReadiness — rahbar ro‘yxati', () => {
     expect(r2.services.missing).toEqual(['on_site']);
   });
 
-  it('to‘siqni «ko‘rib chiqdim» bilan yopib bo‘lmaydi', () => {
+  /**
+   * «Sozlangan» ni FAQAT ma'lumot aytadi. Kirish tipida belgi/tasdiq uchun
+   * maydonning o'zi yo'q — defaulti to'g'ri ishlaydigan sozlamalar (ish
+   * qoidalari, ish haqi umumiy sozlamalari) esa ro'yxatda umuman turmaydi:
+   * ularda «sozlanmagan» holati mavjud emas.
+   */
+  it('ro‘yxatda faqat bazadan aniq ko‘rinadigan bandlar', () => {
+    expect([...READINESS_KEYS].sort()).toEqual(
+      [
+        'cashier',
+        'services',
+        'pay_plans',
+        'service_rates',
+        'profile',
+        'opening_balance',
+        'drivers',
+        'click',
+        'customer_bot',
+      ].sort(),
+    );
     const r = byKey({
       ...ready,
       unconfiguredStaff: ['Bekzod'],
-      reviewed: { pay_plans: {}, services: {} },
+      profile: { customerPhone: '+998', address: null },
     });
     expect(r.pay_plans.done).toBe(false);
     expect(r.pay_plans.missing).toEqual(['Bekzod']);
-    for (const key of ['services', 'pay_plans', 'service_rates']) {
-      expect(READINESS_REVIEWABLE).not.toContain(key);
-    }
+    expect(r.profile.done).toBe(false);
   });
 
-  it('haydovchisiz korxona — ko‘rib chiqilsa yopiladi (mijoz o‘zi olib keladi)', () => {
-    const r = byKey({ ...ready, activeDrivers: 0, reviewed: {} });
-    expect(r.drivers.done).toBe(false);
-    const r2 = byKey({ ...ready, activeDrivers: 0, reviewed: { drivers: {} } });
-    expect(r2.drivers.done).toBe(true);
-    expect(r2.drivers.reviewed).toBe(true);
+  it('haydovchi ixtiyoriy — mijoz o‘zi olib keladigan korxona to‘liq tayyor', () => {
+    const items = buildReadiness({ ...ready, activeDrivers: 0 });
+    const drivers = items.find((i) => i.key === 'drivers')!;
+    expect(drivers.level).toBe('optional');
+    expect(drivers.done).toBe(false);
+    const sum = readinessSummary(items);
+    expect(sum.done).toBe(sum.total);
   });
 
-  it('boshlang‘ich qoldiq — son bilan', () => {
+  it('boshlang‘ich pul — kiritilmagan kassalar soni bilan', () => {
     const r = byKey({ ...ready, cashPlacesWithoutOpening: 2 });
     expect(r.opening_balance.done).toBe(false);
     expect(r.opening_balance.count).toBe(2);

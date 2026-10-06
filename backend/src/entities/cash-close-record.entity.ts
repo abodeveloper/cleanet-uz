@@ -44,8 +44,12 @@ export class CashCloseRecord extends BaseTenantEntity {
   openingBalance: string | null;
 
   /** Kassada sanab topilgan naqd. */
-  @Column({ name: 'counted_cash', type: 'decimal', precision: 14, scale: 2 })
-  countedCash: string;
+  /**
+   * Sanalgan pul. Kun qayta ochilganda TOZALANADI (`null`): eski sanoq yangi
+   * hisob bilan solishtirilib, yolg'on «ortiqcha / kamomad» ko'rsatardi.
+   */
+  @Column({ name: 'counted_cash', type: 'decimal', precision: 14, scale: 2, nullable: true })
+  countedCash: string | null;
 
   /**
    * Yopish paytidagi tizim hisobi (netCashExpected snapshot).

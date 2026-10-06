@@ -65,6 +65,15 @@ export class MoneyPlace extends BaseTenantEntity {
   @Column({ name: 'opening_at', type: 'timestamptz', nullable: true })
   openingAt: Date | null;
 
+  /**
+   * Rahbar boshlang'ich pulni KIRITGAN payt — 0 so'm bo'lsa ham.
+   * `opening_at` 0 da bo'sh qoladi (daftarga yozuv tushmaydi), shuning
+   * uchun «kassa bo'sh edi» ni «hali kiritilmagan» dan faqat shu ustun
+   * ajratadi (ishga tayyorlik ro'yxati — `company-readiness.ts`).
+   */
+  @Column({ name: 'opening_confirmed_at', type: 'timestamptz', nullable: true })
+  openingConfirmedAt: Date | null;
+
   @Column({ name: 'opening_by_id', type: 'uuid', nullable: true })
   openingById: string | null;
 

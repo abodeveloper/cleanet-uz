@@ -4,6 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
 import { Repository } from 'typeorm';
+import { UserRole } from '../../common/enums';
 import { AuthUser, JwtPayload } from '../../common/interfaces/auth.interface';
 import { getJwtSecret } from '../../config/jwt.config';
 import { User } from '../../entities/user.entity';
@@ -50,6 +51,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       companyId: payload.companyId,
       role: payload.role,
       fullName: payload.fullName,
+      face: payload.face === true,
     };
   }
 
@@ -62,14 +64,27 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
    * 401 qaytsa web va mobil mijoz sessiyani o'zi yopadi.
    */
   private async assertSessionOwner(payload: JwtPayload): Promise<void> {
-    const key = `${payload.sub}:${payload.companyId ?? ''}`;
+    const face = payload.face === true;
+    const key = `${payload.sub}:${payload.companyId ?? ''}:${face ? 1 : 0}`;
     const until = this.checked.get(key);
     if (until && until > Date.now()) return;
 
-    const user = await this.userRepo.findOne({
-      where: { id: payload.sub },
-      select: ['id', 'companyId', 'isActive'],
-    });
+    const user = await this.userRepo
+      .createQueryBuilder('u')
+      .leftJoin('u.company', 'c')
+      .select('u.id', 'id')
+      .addSelect('u.companyId', 'companyId')
+      .addSelect('u.isActive', 'isActive')
+      .addSelect('u.role', 'role')
+      .addSelect('c.faceLoginRequired', 'faceLoginRequired')
+      .where('u.id = :id', { id: payload.sub })
+      .getRawOne<{
+        id: string;
+        companyId: string | null;
+        isActive: boolean;
+        role: UserRole;
+        faceLoginRequired: boolean | null;
+      }>();
 
     // Korxona o'chirilsa foydalanuvchilar ham CASCADE bilan o'chadi, ya'ni
     // korxonaning mavjudligi shu tekshiruvga kiradi.
@@ -80,6 +95,17 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     ) {
       this.checked.delete(key);
       throw new UnauthorizedException('Sessiya tugagan, qaytadan kiring');
+    }
+
+    // Yuz orqali kirish yoqilgan korxonada faqat yuz bilan olingan token
+    // o'tadi: yoqilishi bilan parol bilan ochilgan HAMMA sessiya yopiladi,
+    // aks holda allaqachon ichkarida bo'lgan begona odam 7 kun qolaverardi.
+    // Kesh tufayli kechikish — ko'pi bilan `SESSION_CHECK_TTL_MS`.
+    if (user.faceLoginRequired && user.role !== UserRole.SUPER_ADMIN && !face) {
+      this.checked.delete(key);
+      throw new UnauthorizedException(
+        'Yuz orqali kirish yoqildi — qaytadan kiring',
+      );
     }
 
     if (this.checked.size > 10_000) this.checked.clear();

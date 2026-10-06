@@ -2,10 +2,12 @@ import {
   IncentiveAward,
   IncentiveAwardStatus,
 } from '../../entities/incentive-award.entity';
+import { CashCloseRecord } from '../../entities/cash-close-record.entity';
 import { IncentiveDay } from '../../entities/incentive-day.entity';
 import { IncentiveRule } from '../../entities/incentive-rule.entity';
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -152,6 +154,8 @@ import { Order } from '../../entities/order.entity';
 import { User } from '../../entities/user.entity';
 import { Expense } from '../../entities/expense.entity';
 import { EmployeePayment } from '../../entities/employee-payment.entity';
+import { MoneyPlace } from '../../entities/money-place.entity';
+import { isCashierHeld } from '../ledger/money-place-rules';
 import {
   PayrollAdjustment,
   PayrollAdjustmentType,
@@ -716,6 +720,23 @@ export class PayrollService {
       ? await this.lossCases.findCaseIdForItem(companyId, dto.orderItemId)
       : null;
 
+    // Kun yopishdagi kamomadga bog'lash — faqat jarima va faqat haqiqatan
+    // kamomad bilan yopilgan kun (mijoz yuborgan id'ga ishonilmaydi).
+    let cashCloseId: string | null = null;
+    if (dto.cashCloseId) {
+      if (dto.type !== PayrollAdjustmentType.PENALTY) {
+        throw new BadRequestException('Kamomadga faqat jarima bog‘lanadi');
+      }
+      const close = await this.dataSource.getRepository(CashCloseRecord).findOne({
+        where: { id: dto.cashCloseId, companyId },
+        select: { id: true, closedAt: true, difference: true },
+      });
+      if (!close?.closedAt || !(Number(close.difference ?? 0) < -0.005)) {
+        throw new BadRequestException('Bu kun kamomad bilan yopilmagan');
+      }
+      cashCloseId = close.id;
+    }
+
     const adjustment = await this.dataSource.transaction(async (manager) => {
       let expenseId: string | null = null;
       let employeePaymentId: string | null = null;
@@ -768,6 +789,7 @@ export class PayrollService {
           recordedById: user.userId,
           orderItemId: dto.orderItemId ?? null,
           lossCaseId,
+          cashCloseId,
           expenseId,
           employeePaymentId,
         }),
@@ -1115,6 +1137,7 @@ export class PayrollService {
       | 'type'
       | 'penaltyType'
       | 'lossCaseId'
+      | 'cashCloseId'
       | 'paymentId'
       | 'incentiveAwardId'
       | 'cancelledAt'
@@ -1177,6 +1200,19 @@ export class PayrollService {
     );
   }
 
+  /** Rahbar sexdagi umumiy kassadan oylik bermaydi — kassir beradi (0-qoida). */
+  private async assertNotCashierHeld(placeId: string, user: AuthUser, companyId: string) {
+    const place = await this.dataSource.getRepository(MoneyPlace).findOne({
+      where: { id: placeId, companyId },
+      select: { id: true, kind: true, userId: true },
+    });
+    if (place && isCashierHeld(place, user)) {
+      throw new ForbiddenException(
+        'Sexdagi kassadan oylikni kassir beradi — o‘z kassangiz, karta yoki bankni tanlang',
+      );
+    }
+  }
+
   async recordPayment(dto: RecordEmployeePaymentDto, user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
     const worker = await this.userRepo.findOne({
@@ -1185,8 +1221,32 @@ export class PayrollService {
     if (!worker) throw new NotFoundException('Xodim topilmadi');
     await this.assertPaymentTypeAllowed(worker, dto.type);
 
-    const paidAt = dto.paidAt ? new Date(dto.paidAt) : new Date();
+    let paidAt = dto.paidAt ? new Date(dto.paidAt) : new Date();
     await this.periodLock.assertOpen(paidAt, "xodim to'lovi");
+    // «Yopilgan kunni tuzatish» (kassa-model.md, 4-qoida): o'sha kuni berilib,
+    // yozilmay qolgan pul — o'sha kassaga, sanoqdan oldingi vaqt bilan; daftarda
+    // naqdga tegmaydi (kamomadni izohlaydi).
+    if (dto.cashCloseId) {
+      const target = await this.ledgerService.closeCorrectionTarget(
+        this.dataSource.manager,
+        companyId,
+        dto.cashCloseId,
+        user,
+      );
+      dto = { ...dto, sourcePlaceId: target.placeId };
+      paidAt = target.at;
+    }
+    // Manba tanlanmagan — pul bergan odamning odatiy joyi (rahbarda — o'z
+    // kassasi). Sexdagi umumiy kassadan oylikni faqat KASSIR beradi (0-qoida):
+    // rahbar qutiga tegsa, kun yopishda kamomad kassirga yozilardi.
+    if (!dto.sourcePlaceId) {
+      const place = await this.ledgerService.actorCashPlace(this.dataSource.manager, companyId, user.userId);
+      if (place) dto = { ...dto, sourcePlaceId: place };
+    }
+    // Tuzatish (`cashCloseId`) naqdga tegmaydi — qutidan pul olinmaydi.
+    if (dto.sourcePlaceId && !dto.cashCloseId) {
+      await this.assertNotCashierHeld(dto.sourcePlaceId, user, companyId);
+    }
     // Pul qayerdan berildi — kassa, karta yoki bank. Faqat o'zi boshqaradigan joy.
     const sourceKind = dto.sourcePlaceId
       ? await this.ledgerService.assertUsableSource(
@@ -1291,6 +1351,7 @@ export class PayrollService {
         note: dto.note ?? null,
         recordedById: user.userId,
         sourcePlaceId: dto.sourcePlaceId ?? null,
+        cashCloseId: dto.cashCloseId ?? null,
       }),
     );
 
@@ -1392,6 +1453,11 @@ export class PayrollService {
         paidAt: payment.paidAt,
         note: payment.note,
       };
+      // Teskari yozuv to'lovning OLDINGI kuniga (`reverseByRef` izohi).
+      const previousPaidAt = payment.paidAt;
+      const moneyKey = (p: EmployeePayment) =>
+        `${Number(p.amount).toFixed(2)}|${p.type}|${new Date(p.paidAt).toISOString()}|${p.sourcePlaceId ?? ''}`;
+      const moneyBefore = moneyKey(payment);
 
       if (dto.amount !== undefined) payment.amount = dto.amount.toFixed(2);
       if (dto.type !== undefined) payment.type = dto.type;
@@ -1399,6 +1465,7 @@ export class PayrollService {
       if (dto.paidAt !== undefined) payment.paidAt = new Date(dto.paidAt);
       if (dto.sourcePlaceId !== undefined) {
         await this.ledgerService.assertUsableSource(manager, companyId, dto.sourcePlaceId, user);
+        if (dto.sourcePlaceId) await this.assertNotCashierHeld(dto.sourcePlaceId, user, companyId);
         payment.sourcePlaceId = dto.sourcePlaceId;
       }
 
@@ -1406,20 +1473,26 @@ export class PayrollService {
 
       await this.reimbursements.reallocate(manager, companyId, saved.workerId);
 
-      // Defter yozuvini yangi summaga moslaymiz (teskari + qayta).
-      await this.ledgerService.reverseByRef(
-        manager,
-        LedgerRefType.EMPLOYEE_PAYMENT,
-        saved.id,
-        { note: "To'lov yangilandi (teskari)" },
-      );
-      await this.ledgerService.postSource(
-        manager,
-        LedgerService.deriveFromEmployeePayment(
-          saved,
-          await this.ledgerService.placeKind(manager, saved.sourcePlaceId),
-        ),
-      );
+      // Defter yozuvini yangi summaga moslaymiz (teskari + qayta) — faqat
+      // PUL tomoni o'zgarganda. Izoh tuzatilsa daftarga tegilmaydi: aks holda
+      // yopilgan kundagi to'lovning izohini ham o'zgartirib bo'lmas edi.
+      if (moneyKey(saved) !== moneyBefore) {
+        await this.ledgerService.reverseByRef(
+          manager,
+          LedgerRefType.EMPLOYEE_PAYMENT,
+          saved.id,
+          // O'sha kunga: yopilgan bo'lsa daftar rad etadi, ochiq bo'lsa
+          // bugungi kassa hisobiga soxta kirim tushmaydi.
+          { note: "To'lov yangilandi (teskari)", occurredAt: previousPaidAt },
+        );
+        await this.ledgerService.postSource(
+          manager,
+          LedgerService.deriveFromEmployeePayment(
+            saved,
+            await this.ledgerService.placeKind(manager, saved.sourcePlaceId),
+          ),
+        );
+      }
 
       await this.audit.record(
         {
@@ -1461,7 +1534,7 @@ export class PayrollService {
         manager,
         LedgerRefType.EMPLOYEE_PAYMENT,
         payment.id,
-        { note: "To'lov o'chirildi (teskari)" },
+        { note: "To'lov o'chirildi (teskari)", occurredAt: payment.paidAt },
       );
       await this.audit.record(
         {

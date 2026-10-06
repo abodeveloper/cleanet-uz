@@ -74,7 +74,14 @@ export function MoneyOpeningDialog({
           </Button>
           <Button
             type="button"
-            disabled={save.isPending || Math.abs(value - current) < 0.005}
+            // 0 so'm ham javob («kassa bo'sh edi»): hali kiritilmagan kassada
+            // o'zgarishsiz saqlash ham mumkin — aks holda bo'sh kassali
+            // korxonada «kiritilmagan» belgisi hech qachon yo'qolmasdi.
+            disabled={
+              save.isPending ||
+              (Boolean(place?.openingConfirmed) &&
+                Math.abs(value - current) < 0.005)
+            }
             onClick={() =>
               place && save.mutate({ id: place.id, amount: value }, { onSuccess: onClose })
             }

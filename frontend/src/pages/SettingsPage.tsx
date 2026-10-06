@@ -36,6 +36,7 @@ import {
   CreditCard,
   Zap,
   type LucideIcon,
+  ScanFace,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth-store";
@@ -98,6 +99,7 @@ import { PlatformSubscriptionRulesTab } from "@/components/platform/PlatformSubs
 import { NotificationSettingsTab } from "@/components/notifications/NotificationSettingsTab";
 import { TelephonySettingsTab } from "@/components/telephony/TelephonySettingsTab";
 import { CompanyClickSettingsTab } from "@/components/company-click/CompanyClickSettingsTab";
+import { FaceLoginSettingsTab } from "@/components/face-auth/FaceLoginSettingsTab";
 import { PayrollRatesTab } from "@/components/payroll/PayrollRatesTab";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -645,6 +647,7 @@ export function SettingsPage() {
         "company",
         "work-rules",
         "retention",
+        "face-login",
         "payroll",
         "notifications",
         "subscription",
@@ -932,6 +935,12 @@ export function SettingsPage() {
             <TabsTrigger value="retention" className={settingsNavItem}>
               <History className="size-4 shrink-0" />
               {t("settings.tabs.retention")}
+            </TabsTrigger>
+          )}
+          {isCompanyAdmin && (
+            <TabsTrigger value="face-login" className={settingsNavItem}>
+              <ScanFace className="size-4 shrink-0" />
+              {t("settings.tabs.faceLogin")}
             </TabsTrigger>
           )}
           {isCompanyAdmin && (
@@ -2216,6 +2225,12 @@ export function SettingsPage() {
           {isCompanyAdmin && (
             <TabsContent value="telephony" className="mt-0">
               <TelephonySettingsTab />
+            </TabsContent>
+          )}
+
+          {isCompanyAdmin && (
+            <TabsContent value="face-login" className="mt-0">
+              <FaceLoginSettingsTab />
             </TabsContent>
           )}
 

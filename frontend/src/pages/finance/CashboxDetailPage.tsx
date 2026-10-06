@@ -1,6 +1,16 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Landmark, MoreVertical, Pencil, Send, Wallet } from 'lucide-react';
+import {
+  ArrowDownLeft,
+  ArrowLeft,
+  ArrowUpRight,
+  Landmark,
+  MoreVertical,
+  Pencil,
+  Send,
+  Wallet,
+} from 'lucide-react';
+import { MetricCard } from '@/pages/dashboard/_components';
 import { InfoCallout, LoadingState, PageHeader } from '@/components/common';
 import { ClickSettlementDialog } from '@/components/finance/ClickSettlementDialog';
 import { MoneyCardDialog } from '@/components/finance/MoneyCardDialog';
@@ -22,7 +32,6 @@ import { useTranslation } from '@/i18n';
 import { cn, formatMoney } from '@/lib/utils';
 import {
   moneyPlaceLabel,
-  moneyPlacePurposeKey,
   sortMoneyPlaces,
   useMoneyPlaces,
   usePlaceStatement,
@@ -88,7 +97,9 @@ export function CashboxDetailPage() {
       <BackLink />
       <PageHeader
         title={name(data.place)}
-        description={t(moneyPlacePurposeKey({ ...data.place, userId: data.place.userId }))}
+        // Qisqa izoh (bir qator) — uzun tushuntirish «Qanday ishlaydi?» panelida;
+        // sarlavha ostidagi ikki qatorli matn sahifani og'irlashtirardi.
+        description={t(`cashboxes.short.${shortKindKey(data.place)}`)}
         icon={PLACE_ICON[kind]}
         showHelp={false}
         action={
@@ -144,7 +155,8 @@ export function CashboxDetailPage() {
                 <Landmark className="size-4" />
                 {t('cashboxes.click.action')}
               </Button>
-            ) : data.place.canSend && kind !== 'click' ? (
+            ) : (sorted.find((p) => p.id === data.place.id)?.canTransferFrom ??
+                data.place.canSend) && kind !== 'click' ? (
               <Button type="button" className={heroPrimaryButton} onClick={() => setSendOpen(true)}>
                 <Send className="size-4" />
                 {t('cashboxes.send')}
@@ -164,7 +176,6 @@ export function CashboxDetailPage() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 className="text-base font-semibold">{t('cashboxes.detail.title')}</h2>
-              <p className="text-sm text-muted-foreground">{t('cashboxes.detail.subtitle')}</p>
             </div>
             <div className="flex rounded-lg bg-muted p-0.5 text-xs">
               {PERIODS.map((p) => (
@@ -184,20 +195,40 @@ export function CashboxDetailPage() {
           </div>
 
           {/* Davr bir qatorda: boshida → kirdi → chiqdi → oxirida. */}
-          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border/60 bg-border/60 sm:grid-cols-4">
-            <Sum label={t('cashboxes.detail.opening')} value={formatMoney(Number(data.opening))} />
-            <Sum
+          {/* Davr: boshida → kirdi → chiqdi → oxirida — umumiy `MetricCard`. */}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <MetricCard
+              icon={Wallet}
+              label={t('cashboxes.detail.opening')}
+              value={<span className="text-xl font-semibold tabular-nums">{formatMoney(Number(data.opening))}</span>}
+            />
+            <MetricCard
+              icon={ArrowDownLeft}
+              tone="green"
               label={t('cashboxes.detail.totalIn')}
-              value={signed(Number(data.totalIn), '+')}
-              tone="in"
+              value={
+                <span className="text-xl font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+                  {signed(Number(data.totalIn), '+')}
+                </span>
+              }
             />
-            <Sum
+            <MetricCard
+              icon={ArrowUpRight}
+              tone="red"
               label={t('cashboxes.detail.totalOut')}
-              value={signed(Number(data.totalOut), '−')}
-              tone="out"
+              value={
+                <span className="text-xl font-semibold tabular-nums text-destructive">
+                  {signed(Number(data.totalOut), '−')}
+                </span>
+              }
             />
-            <Sum label={t('cashboxes.detail.closing')} value={formatMoney(Number(data.closing))} strong />
-          </dl>
+            <MetricCard
+              icon={PLACE_ICON[kind]}
+              tone="teal"
+              label={t('cashboxes.detail.closing')}
+              value={<span className="text-xl font-semibold tabular-nums">{formatMoney(Number(data.closing))}</span>}
+            />
+          </div>
         </CardContent>
 
         <PlaceMovementsList rows={data.rows} empty={t('cashboxes.detail.empty')} />
@@ -244,30 +275,9 @@ function BackLink() {
   );
 }
 
-function Sum({
-  label,
-  value,
-  tone,
-  strong,
-}: {
-  label: string;
-  value: string;
-  tone?: 'in' | 'out';
-  strong?: boolean;
-}) {
-  return (
-    <div className="bg-card px-4 py-3">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd
-        className={cn(
-          'mt-0.5 tabular-nums',
-          strong ? 'text-base font-bold' : 'text-sm font-semibold',
-          tone === 'in' && 'text-emerald-700 dark:text-emerald-400',
-          tone === 'out' && 'text-red-700 dark:text-red-400',
-        )}
-      >
-        {value}
-      </dd>
-    </div>
-  );
+
+/** Kartadagi qisqa izoh kaliti bilan bir xil (`CashboxesPage` → `shortKey`). */
+function shortKindKey(p: { kind: string; name?: string | null; userId: string | null }): string {
+  if (p.kind === 'cash_drawer') return p.name || p.userId ? 'drawer' : 'main';
+  return p.kind === 'owner_cash' ? 'owner' : p.kind;
 }

@@ -1,6 +1,13 @@
 import { moneyPlaceLabel } from './place-label';
 import type { PlaceMovement } from './types';
 
+/** To'lov turi → harakat sarlavhasi (`PaymentType` kodlari). */
+const PAYMENT_TITLE: Record<string, string> = {
+  order: 'cashboxes.detail.type.payment_order',
+  advance: 'cashboxes.detail.type.payment_advance',
+  debt_repayment: 'cashboxes.detail.type.payment_debt',
+};
+
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 
 /**
@@ -28,12 +35,16 @@ export function describeMovement(
   switch (m.type) {
     case 'payment':
     case 'refund':
-      // Haydovchi (yoki boshqa xodim) yig'ib, kassada tasdiqlangan pul —
-      // sarlavhaning o'zi «xodimdan qabul qilindi» deydi va kim topshirgani
-      // BIRINCHI qator: kassir «bu pul qayerdan keldi?» degan savolga shu
-      // yerdan javob topadi.
+      // Sarlavha — pul NIMA uchun kelgani (to'lov turi): buyurtma uchun,
+      // avans yoki eski qarzni to'lash. Ilgari hammasi bir xil «To'lov
+      // qabul qilindi» edi va qarz to'lovini buyum olib ketishdagi to'lovdan
+      // ajratib bo'lmasdi.
+      if (m.type === 'payment' && d.paymentType && PAYMENT_TITLE[d.paymentType]) {
+        title = t(PAYMENT_TITLE[d.paymentType]);
+      }
+      // Haydovchi (yoki boshqa xodim) yig'ib, kassada tasdiqlangan pul — kim
+      // topshirgani BIRINCHI qator: «bu pul qayerdan keldi?» degan javob.
       if (m.type === 'payment' && d.fromStaff) {
-        title = t('cashboxes.detail.type.payment_staff');
         const who = [d.collectedByRole && t(`roles.${d.collectedByRole}`), d.collectedByName]
           .filter(Boolean)
           .join(' ');

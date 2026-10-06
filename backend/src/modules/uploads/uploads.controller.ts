@@ -15,7 +15,9 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { diskStorage } from 'multer';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { TenantService } from '../../common/services/tenant.service';
 import { TenantContext } from '../../common/context/tenant.context';
@@ -176,7 +178,10 @@ export class UploadsController {
       },
     }),
   )
-  async uploadAvatar(@UploadedFile() file: Express.Multer.File) {
+  async uploadAvatar(
+    @UploadedFile() file: Express.Multer.File,
+    @CurrentUser() user: AuthUser,
+  ) {
     if (!file) {
       throw new BadRequestException('Rasm fayli topilmadi');
     }
@@ -187,7 +192,13 @@ export class UploadsController {
     }
 
     const avatarUrl = buildAvatarUrl(userId, file.filename);
-    const result = await this.authService.updateAvatar(userId, avatarUrl);
+    // Yuz belgisi joriy tokendan — aks holda avatar almashtirish yuz majburiy
+    // korxonada odamni tizimdan chiqarib yuborardi.
+    const result = await this.authService.updateAvatar(
+      userId,
+      avatarUrl,
+      Boolean(user.face),
+    );
 
     return {
       url: avatarUrl,

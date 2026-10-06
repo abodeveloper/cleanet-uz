@@ -22,7 +22,7 @@ import { TenantService } from '../../common/services/tenant.service';
 import { MoneyPlace } from '../../entities/money-place.entity';
 import { OwnerMovement } from '../../entities/owner-movement.entity';
 import { LedgerService } from './ledger.service';
-import { placeUserName } from './money-place-rules';
+import { CASHIER_HELD_MESSAGE, isCashierHeld, placeUserName } from './money-place-rules';
 import { MoneyPlacesService } from './money-places.service';
 
 /**
@@ -170,6 +170,11 @@ export class OwnerMoneyService {
       // to'g'ri olinmaydi (avval kassir topshiradi), Click'dan ham yo'q.
       const kind = await this.ledger.assertUsableSource(manager, companyId, input.placeId, user);
       const place = await this.places.loadPlace(manager, companyId, input.placeId);
+      // Sexdagi umumiy kassaga rahbar o'zicha tegmaydi (0-qoida): kassir
+      // kunni yopganda kamomad/ortiqcha bo'lib unga yozilardi.
+      if (isCashierHeld({ kind: place.kind, userId: place.userId }, user)) {
+        throw new ForbiddenException(CASHIER_HELD_MESSAGE);
+      }
       if (input.kind === OwnerMovementKind.DRAW) {
         await this.places.lockPlace(manager, place.id);
         await this.places.assertAvailable(manager, companyId, place, amount, null);
@@ -205,12 +210,17 @@ export class OwnerMoneyService {
     this.assertOwner(user);
     const companyId = this.tenantService.requireCompanyId();
     await this.dataSource.transaction(async (manager) => {
-      const m = await manager.findOne(OwnerMovement, { where: { id, companyId } });
+      // Qulf: ikki marta tez bosilsa teskari yozuv ikki marta tushmasin.
+      const m = await manager.findOne(OwnerMovement, {
+        where: { id, companyId },
+        lock: { mode: 'pessimistic_write' },
+      });
       if (!m) throw new NotFoundException('Yozuv topilmadi');
       if (m.cancelledAt) throw new BadRequestException('Bu yozuv allaqachon bekor qilingan');
       // Kiritilgan pulni bekor qilish — kassadan pul chiqishi: bor bo'lsa.
       if (m.kind === OwnerMovementKind.CONTRIBUTION) {
         const place = await this.places.loadPlace(manager, companyId, m.placeId);
+        await this.places.lockPlace(manager, place.id);
         await this.places.assertAvailable(manager, companyId, place, Number(m.amount), null);
       }
       m.cancelledAt = new Date();

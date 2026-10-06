@@ -98,6 +98,14 @@ interface RecordAdjustmentDialogProps {
    * yo'qolgan buyum jarimasi yoziladi (tovon kategoriyasi qotilgandek).
    */
   lockPenaltyType?: boolean;
+  /**
+   * Kun yopishdagi kamomaddan ochilganda: jarima shu yopishga bog'lanadi
+   * (yopishlar tarixidagi «undirilgan» summa shundan hisoblanadi).
+   */
+  cashCloseId?: string;
+  /** Ochilganda yozib qo'yiladigan summa va izoh (o'zgartirsa bo'ladi). */
+  defaultAmount?: number;
+  defaultNote?: string;
 }
 
 export function RecordAdjustmentDialog({
@@ -113,6 +121,9 @@ export function RecordAdjustmentDialog({
   orderItemId,
   defaultPenaltyType,
   lockPenaltyType = false,
+  cashCloseId,
+  defaultAmount,
+  defaultNote,
 }: RecordAdjustmentDialogProps) {
   const { t } = useTranslation();
   const record = useRecordAdjustment();
@@ -150,13 +161,13 @@ export function RecordAdjustmentDialog({
   useOnValueChange(open, (isOpen) => {
     if (!isOpen) return;
     setPickedWorkerId(fixedWorkerId ?? '');
-    setAmount('');
+    setAmount(defaultAmount && defaultAmount > 0 ? String(defaultAmount) : '');
     setPenaltyType(
       defaultPenaltyType ??
         manualPenaltyTypesForRole(fixedWorkerRole || 'other')[0] ??
         'other',
     );
-    setNote('');
+    setNote(defaultNote ?? '');
     setPaidInCash(false);
   });
 
@@ -181,6 +192,7 @@ export function RecordAdjustmentDialog({
       note: note.trim(),
       ...(kind === 'penalty' ? { penaltyType: effectivePenaltyType } : {}),
       ...(orderItemId && kind === 'penalty' ? { orderItemId } : {}),
+      ...(cashCloseId && kind === 'penalty' ? { cashCloseId } : {}),
       paidInCash: kind === 'bonus' ? paidInCash : false,
     });
     onOpenChange(false);

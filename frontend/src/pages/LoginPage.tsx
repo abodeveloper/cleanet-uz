@@ -44,6 +44,8 @@ import { normalizePhone } from "@/lib/phone";
 import { getRememberedLogin, saveRememberedLogin } from "@/lib/login-remember";
 import { useTranslation } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { FaceChallengePanel } from "@/components/face-auth/FaceChallengePanel";
+import { isFaceRequired, type FaceChallenge } from "@/modules/face-auth";
 
 /** Asosiy Input uslubiga mos — tizim radius/tokenlari */
 const FIELD =
@@ -86,6 +88,9 @@ export function LoginPage() {
   const remembered = getRememberedLogin();
   const [remember, setRemember] = useState(remembered.remember);
   const [mode, setMode] = useState<PanelMode>("login");
+  // Yuz majburiy korxonada parol to'g'ri bo'lsa token emas, sinov keladi.
+  const [challenge, setChallenge] = useState<FaceChallenge | null>(null);
+  const [faceNotice, setFaceNotice] = useState<string | null>(null);
 
   const form = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
@@ -103,19 +108,26 @@ export function LoginPage() {
 
   const onSubmit = (data: LoginFormData) => {
     saveRememberedLogin(remember, data.phone);
-    login.mutate(data);
+    setFaceNotice(null);
+    login.mutate(data, {
+      onSuccess: (res) => {
+        if (isFaceRequired(res)) setChallenge(res.challenge);
+      },
+    });
   };
 
-  const title =
-    mode === "login"
+  const title = challenge
+    ? t("faceLogin.challenge.title")
+    : mode === "login"
       ? t("login.form.title")
       : mode === "forgot-otp"
         ? t("login.form.forgotCode")
         : mode === "forgot-password"
           ? t("login.form.forgotNewPassword")
           : t("login.form.forgotTitle");
-  const description =
-    mode === "login"
+  const description = challenge
+    ? t("faceLogin.challenge.description")
+    : mode === "login"
       ? t("login.form.description")
       : mode === "forgot-request"
         ? t("login.form.forgotDescription")
@@ -234,11 +246,24 @@ export function LoginPage() {
               </p>
             </div>
 
-            {mode === "login" ? (
+            {challenge ? (
+              <FaceChallengePanel
+                key={challenge.id}
+                challenge={challenge}
+                onBack={(message) => {
+                  setChallenge(null);
+                  setFaceNotice(message ?? null);
+                  // Sinov bir martalik — parol qaytadan kiritiladi.
+                  form.setValue("password", "");
+                  login.reset();
+                }}
+              />
+            ) : mode === "login" ? (
               <LoginFields
                 form={form}
                 isPending={login.isPending}
                 error={login.error}
+                notice={faceNotice}
                 remember={remember}
                 onRememberChange={setRemember}
                 onForgotPassword={() => setMode("forgot-request")}
@@ -272,6 +297,7 @@ function LoginFields({
   form,
   isPending,
   error,
+  notice,
   remember,
   onRememberChange,
   onForgotPassword,
@@ -280,13 +306,15 @@ function LoginFields({
   form: ReturnType<typeof useForm<LoginFormData>>;
   isPending: boolean;
   error: unknown;
+  /** Yuz sinovidan qaytgandagi sabab (muddat yoki urinishlar tugadi). */
+  notice?: string | null;
   remember: boolean;
   onRememberChange: (value: boolean) => void;
   onForgotPassword: () => void;
   onSubmit: (data: LoginFormData) => void;
 }) {
   const { t } = useTranslation();
-  const errorMessage = error ? getErrorMessage(error) : undefined;
+  const errorMessage = error ? getErrorMessage(error) : (notice ?? undefined);
 
   return (
     <>

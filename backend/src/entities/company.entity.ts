@@ -200,24 +200,25 @@ export class Company {
   internalRulesEnabled: boolean;
 
   /**
+   * Yuz orqali kirish MAJBURIYMI. Yoqilsa paroldan keyin server yuzni
+   * tekshiradi (tiriklik + saqlangan yuz izi) va faqat shundan keyin token
+   * beradi. Parolni bilib olgan begona odam kira olmasin degan maqsad.
+   *
+   * Default `false` — bugungi xatti-harakat. Yoqishning shartlari serverda
+   * (`FaceAuthService.assertCanEnable`): modellar o'rnatilgan va yoqayotgan
+   * rahbarning O'Z yuzi kiritilgan — aks holda u o'zini qulflab qo'yardi.
+   * Yoqilganda yuz bilan olinmagan HAMMA sessiya yopiladi (`JwtStrategy`).
+   */
+  @Column({ name: 'face_login_required', type: 'boolean', default: false })
+  faceLoginRequired: boolean;
+
+  /**
    * Rahbar hisobidagi ZAXIRA: korxonada doim qolishi kerak bo'lgan pul
    * (ijara, soliq, keyingi oylik). «Olish mumkin» summasidan ayiriladi.
    * 0 — zaxira yo'q (odatiy).
    */
   @Column({ name: 'owner_reserve', type: 'decimal', precision: 14, scale: 2, default: 0 })
   ownerReserve: string;
-
-  /**
-   * Ishga tayyorlik: defaulti allaqachon ishlaydigan sozlamalarni rahbar
-   * «ko'rib chiqdim» deb belgilagani — `{ kalit: { at, by } }`. Kalitlar
-   * `READINESS_REVIEWABLE` dan (`common/settings/company-readiness.ts`).
-   */
-  @Column({
-    name: 'setup_reviewed',
-    type: 'jsonb',
-    default: () => "'{}'::jsonb",
-  })
-  setupReviewed: Record<string, { at: string; by: string }>;
 
   /**
    * Qoidalar nashri raqami — har tahrirda o'sadi.

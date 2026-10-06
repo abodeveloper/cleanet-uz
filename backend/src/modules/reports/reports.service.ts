@@ -4581,7 +4581,23 @@ export class ReportsService {
       }
     }
 
-    const profit = revenue - totalExpenses;
+    // Kassa farqi (kun yopishdagi kamomad / ortiqcha) — daftarda alohida
+    // hisob (`CASH_OVER_SHORT`). Ilgari hisobot uni o'qimasdi: yo'qolgan
+    // pul foydani kamaytirmas va hech qayerda ko'rinmasdi.
+    const overShort = await this.expenseRepo.manager
+      .createQueryBuilder(LedgerEntry, 'l')
+      .select('COALESCE(SUM(CAST(l.debit AS DECIMAL)), 0)', 'shortage')
+      .addSelect('COALESCE(SUM(CAST(l.credit AS DECIMAL)), 0)', 'surplus')
+      .where('l.company_id = :companyId', { companyId })
+      .andWhere('l.account = :acc', { acc: LedgerAccount.CASH_OVER_SHORT })
+      .andWhere('l.occurred_at BETWEEN :from AND :to', { from: range.from, to: range.to })
+      .getRawOne<{ shortage: string; surplus: string }>();
+    // Qayta ochilgan kunning teskari yozuvi ikkala tomonga tushadi — sof farq.
+    const cashNet = Number(overShort?.shortage ?? 0) - Number(overShort?.surplus ?? 0);
+    const cashShortage = Math.max(0, cashNet);
+    const cashSurplus = Math.max(0, -cashNet);
+
+    const profit = revenue - totalExpenses - cashNet;
     const margin = revenue > 0 ? ((profit / revenue) * 100).toFixed(1) : '0.0';
 
     const roleRow = (role: keyof typeof roleTotals) => ({
@@ -4594,6 +4610,8 @@ export class ReportsService {
       to: range.to,
       revenue: revenue.toFixed(2),
       totalExpenses: totalExpenses.toFixed(2),
+      cashShortage: cashShortage.toFixed(2),
+      cashSurplus: cashSurplus.toFixed(2),
       profit: profit.toFixed(2),
       margin,
       expensesByCategory,

@@ -37,9 +37,12 @@ export const paymentsApi = {
       .get<PendingHandoverPayment[]>('/payments/my-pending-handover')
       .then((r) => r.data),
 
-  confirmHandover: (paymentId: string, amount?: number) =>
+  confirmHandover: (paymentId: string, amount?: number, note?: string) =>
     api
-      .post(`/payments/${paymentId}/confirm-handover`, amount != null ? { amount } : {})
+      .post(`/payments/${paymentId}/confirm-handover`, {
+        ...(amount != null ? { amount } : {}),
+        ...(note ? { note } : {}),
+      })
       .then((r) => r.data),
 
   resolveDigitalHandover: (

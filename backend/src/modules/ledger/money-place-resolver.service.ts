@@ -7,14 +7,18 @@ import { User } from '../../entities/user.entity';
 /**
  * Naqd qaysi KASSAGA tushadi yoki qaysi kassadan chiqadi — bitta qoida.
  *
- * Kassa — JISMONIY JOY, odam emas (Poster, iiko, 1C:УНФ da ham shunday):
- * - rahbar → O'ZINING «Rahbar kassasi» (rahbar qabul qilgan naqd uning
- *   qo'lida — sexdagi kassa bilan ham, boshqa rahbarning puli bilan ham
- *   aralashmaydi). Kassirlar bitta jismoniy qutini ulashadi, rahbarlar esa
- *   yo'q — shuning uchun rahbar kassasi ODAM bo'yicha;
+ * Kassa — JISMONIY JOY, odam emas (Poster, iiko, 1C:УНФ da ham shunday).
+ * Pul QAYERDA tursa o'sha yerga yoziladi (`docs/agents/kassa-model.md`, 1-qoida):
  * - mas'ul qilib biriktirilgan qo'shimcha kassasi bor xodim → o'sha kassa;
- * - qolgan har kim (kassir, operator) va aktyorsiz yozuv → «Asosiy kassa»
+ * - qolgan HAR KIM — RAHBAR ham — va aktyorsiz yozuv → «Asosiy kassa»
  *   (sexdagi bitta quti).
+ *
+ * Ilgari rahbar qabul qilgan naqd har doim «Rahbar kassasi»ga yozilardi,
+ * holbuki peshtaxtada turgan rahbar pulni QUTIGA qo'yadi: kassirsiz sexda
+ * «Asosiy kassa» doim 0 bo'lib, kunlik yopish ma'nosiz edi, kassirli sexda
+ * esa qutidagi pul «ortiqcha» chiqardi. Rahbar kassasiga pul endi faqat
+ * ATAYLAB o'tadi — kassir topshiradi, rahbar qabul qiladi (pulni faqat
+ * kassir qabul qiladi: `docs/agents/kassa-model.md`, 0-qoida).
  *
  * Ilgari har kassirga AVTOMATIK alohida kassa ochilardi: sexdagi bitta
  * qutida uchta virtual kassa paydo bo'lar («Sevara kassasi», «Asosiy
@@ -39,9 +43,6 @@ export class MoneyPlaceResolver {
         where: { id: userId, companyId },
         select: { id: true, role: true },
       });
-      if (user?.role === UserRole.COMPANY_ADMIN) {
-        return this.ownerCashFor(manager, companyId, user.id);
-      }
       if (user) {
         const own = await manager.findOne(MoneyPlace, {
           where: {
@@ -59,6 +60,30 @@ export class MoneyPlaceResolver {
   }
 
   /**
+   * Odam KASSADAN pul beradigan odatiy joy (chiqim/oylik manbasi tanlanmagan).
+   * Odatda — `placeForActor`. Rahbar sexdagi umumiy kassaga tegmaydi
+   * (0-qoida: qutini kassir ushlab turadi) — uning puli «Rahbar kassasi»da.
+   */
+  async defaultSpendPlace(
+    manager: EntityManager,
+    companyId: string,
+    userId: string | null | undefined,
+  ): Promise<string> {
+    const place = await this.placeForActor(manager, companyId, userId);
+    if (!userId) return place;
+    const user = await manager.findOne(User, {
+      where: { id: userId, companyId },
+      select: { id: true, role: true },
+    });
+    if (user?.role !== UserRole.COMPANY_ADMIN) return place;
+    const shared = await manager.findOne(MoneyPlace, {
+      where: { id: place, companyId, kind: MoneyPlaceKind.CASH_DRAWER, userId: IsNull() },
+      select: { id: true },
+    });
+    return shared ? this.ownerCashFor(manager, companyId, userId) : place;
+  }
+
+  /**
    * Korxonada bittadan bo'ladigan joy: «Asosiy kassa» (egasiz kassa),
    * «Rahbar kassasi», «Bank». Ikki so'rov bir vaqtda ochmasin — qulf.
    */
@@ -69,7 +94,12 @@ export class MoneyPlaceResolver {
   ): Promise<string> {
     await this.lock(manager, `${companyId}:${kind}`);
     const found = await manager.findOne(MoneyPlace, {
-      where: { companyId, kind, userId: IsNull() },
+      // Asosiy kassa — NOMSIZ. Qo'shimcha kassa mas'ulsiz qolsa ham (ishdan
+      // ketgan kassir) uning nomi bor va u «Asosiy kassa» bo'lib qolmaydi.
+      where:
+        kind === MoneyPlaceKind.CASH_DRAWER
+          ? { companyId, kind, userId: IsNull(), name: IsNull() }
+          : { companyId, kind, userId: IsNull() },
       select: { id: true },
       order: { createdAt: 'ASC' },
     });
@@ -142,6 +172,32 @@ export class MoneyPlaceResolver {
     return admin
       ? this.ownerCashFor(manager, companyId, admin.id)
       : this.singleton(manager, companyId, MoneyPlaceKind.OWNER_CASH);
+  }
+
+  /**
+   * Mas'uli endi pul ushlay olmaydigan qo'shimcha kassani UMUMIY qiladi.
+   * Kassir kassasini faqat egasi boshqaradi (`canManagePlace`); egasi
+   * ishdan ketsa yoki roli o'zgarsa undagi pulni hech kim topshira olmas,
+   * kunini ham hech kim yopa olmasdi. Mas'ulsiz kassani rahbar va har
+   * kassir boshqaradi — xuddi «Asosiy kassa» kabi, lekin o'z nomi bilan.
+   * Rahbar kassasi uchun shu qoida `MoneyPlacesService.ensurePlaces` da.
+   */
+  async releaseOrphanedDrawers(manager: EntityManager, companyId: string): Promise<void> {
+    await manager.query(
+      `UPDATE money_places p
+          SET user_id = NULL
+        WHERE p.company_id = $1
+          AND p.kind = 'cash_drawer'
+          AND p.user_id IS NOT NULL
+          AND p.archived_at IS NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM users u
+             WHERE u.id = p.user_id
+               AND u.is_active
+               AND u.role = 'cashier'
+          )`,
+      [companyId],
+    );
   }
 
   /** Korxonada bir nechta rahbar kassasi bormi (nomga ism qo'shish uchun). */

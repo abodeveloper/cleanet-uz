@@ -41,16 +41,20 @@ export class SaveCashCloseDto {
   @MaxLength(500)
   note?: string;
 
-  @ApiPropertyOptional({
-    description: 'Yopishda rahbarga (yoki boshqa kassaga) topshiriladigan summa; qolgani — razmen',
-  })
+  /**
+   * ESKIRGAN — e'tiborga olinmaydi. Yopish endi pul topshirmaydi (alohida
+   * «Pul topshirish»). Maydon faqat eski mobil ilovalar yuborgani uchun
+   * qoldirilgan: o'chirilsa server ularning so'rovini «maydon ortiqcha» deb
+   * rad etardi va kassir kunni yopa olmasdi.
+   */
+  @ApiPropertyOptional({ deprecated: true, description: 'Eskirgan — e’tiborga olinmaydi' })
   @IsOptional()
   @Type(() => Number)
   @IsNumber({}, { message: "Summa raqam bo'lishi kerak" })
   @Min(0, { message: "Summa manfiy bo'lmasligi kerak" })
   handoverAmount?: number;
 
-  @ApiPropertyOptional({ description: 'Qayerga topshiriladi. Berilmasa — rahbar kassasi.' })
+  @ApiPropertyOptional({ deprecated: true, description: 'Eskirgan — e’tiborga olinmaydi' })
   @IsOptional()
   @IsUUID('4', { message: 'Kassa noto‘g‘ri' })
   handoverToPlaceId?: string;

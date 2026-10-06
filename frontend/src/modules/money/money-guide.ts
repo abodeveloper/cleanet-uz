@@ -48,7 +48,8 @@ export const MONEY_GUIDE: GuideScenario[] = [
   },
   {
     id: 'receiveFromStaff',
-    roles: STAFF,
+    // Pulni faqat kassir qabul qiladi (kassa-model.md, 0-qoida).
+    roles: ['cashier'],
     pages: ['/cash-handover'],
     steps: [
       { key: 'step1', href: '/cash-handover' },
@@ -81,7 +82,8 @@ export const MONEY_GUIDE: GuideScenario[] = [
   },
   {
     id: 'closeDay',
-    roles: STAFF,
+    // Kunni kassani ushlab turgan kassir yopadi; rahbar — «Kamomad» holati.
+    roles: ['cashier'],
     pages: ['/finance/cash-close', '/finance/cashboxes'],
     steps: [
       { key: 'step1', href: '/finance/cash-close' },
@@ -89,6 +91,20 @@ export const MONEY_GUIDE: GuideScenario[] = [
       { key: 'step3' },
       { key: 'step4' },
       { key: 'step5' },
+    ],
+  },
+  {
+    // Kamomad chiqqandan keyin NIMA QILINADI — ilgari bu savolga tizimda
+    // javob yo'q edi (farq yozilardi-yu, u bilan ishlash joyi bo'lmasdi).
+    id: 'shortage',
+    roles: ['company_admin'],
+    pages: ['/finance/closed-days', '/finance/cash-close'],
+    // step4 — «Yopilgan kunni tuzatish» (kassa-model.md, 4-qoida).
+    steps: [
+      { key: 'step1', href: '/finance/closed-days' },
+      { key: 'step2' },
+      { key: 'step3' },
+      { key: 'step4', href: '/finance/cash-close' },
     ],
   },
   {

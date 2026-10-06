@@ -19,6 +19,8 @@ import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import { UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import {
+  CashAckExpenseDto,
+  CheckExpenseDto,
   CreateExpenseDto,
   ExpensesListQueryDto,
   ExpensesSummaryQueryDto,
@@ -72,6 +74,20 @@ export class ExpensesController {
     return this.expensesService.pendingCount();
   }
 
+  @Get('check/count')
+  @RequiresAction(COMPANY_ACTIONS.EXPENSE_APPROVE)
+  @ApiOperation({ summary: 'Rahbar hali ko‘rib chiqmagan chiqimlar soni' })
+  checkCount() {
+    return this.expensesService.checkCount();
+  }
+
+  @Get('cash-ack')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: 'Kassadan berilishi kutilayotgan chiqimlar (menga tegishlilari belgilangan)' })
+  listCashAcks(@CurrentUser() user: AuthUser) {
+    return this.expensesService.listCashAcks(user);
+  }
+
   @Get('payers')
   @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER, UserRole.OPERATOR)
   @ApiOperation({ summary: "Xodim to'lagan chiqim uchun to'lovchi tanlash" })
@@ -102,6 +118,37 @@ export class ExpensesController {
   @ApiOperation({ summary: 'Chiqimni tasdiqlash (sozlanadigan amal)' })
   approve(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.expensesService.approve(id, user);
+  }
+
+  /**
+   * Rahbar chiqimni KEYIN ko'rib chiqadi (kassa hisobiga ta'sir qilmaydi):
+   * to'g'ri / xato yozuv / asossiz sarf (`docs/agents/kassa-model.md`, 3-qoida).
+   */
+  @Patch(':id/check')
+  @RequiresAction(COMPANY_ACTIONS.EXPENSE_APPROVE)
+  @ApiOperation({ summary: 'Chiqimni ko‘rib chiqish (to‘g‘ri / xato yozuv / asossiz sarf)' })
+  check(
+    @Param('id') id: string,
+    @Body() dto: CheckExpenseDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.expensesService.check(id, dto.result, dto.note, user);
+  }
+
+  /**
+   * «Pul berildi» / «Berilmadi» — pulni USHLAB TURGAN odam (kassir; kassirsiz
+   * sexda rahbar). `EXPENSE_APPROVE` huquqi EMAS — bu tasdiq qarori emas,
+   * «pul mening kassamdan chiqdi» degan guvohlik (servisda `holdsCash`).
+   */
+  @Patch(':id/cash-ack')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: 'Pulni bergan odam: kassadan pul berildi / berilmadi' })
+  cashAck(
+    @Param('id') id: string,
+    @Body() dto: CashAckExpenseDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.expensesService.cashAck(id, dto.accept, dto.reason, user);
   }
 
   @Patch(':id/reject')

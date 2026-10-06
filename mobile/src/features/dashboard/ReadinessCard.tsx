@@ -16,22 +16,21 @@ import { useTranslation } from '~/i18n';
  * bu yerda ishlamaydi. Ekrani yo'q band (Click) bosilmaydi.
  */
 const MOBILE_HREF: Partial<Record<ReadinessKey, string>> = {
+  cashier: '/users',
   services: '/services',
   pay_plans: '/users',
   service_rates: '/settings/payroll-rates',
   drivers: '/users',
   profile: '/settings/company',
   opening_balance: '/finance/cashboxes',
-  work_rules: '/settings/work-rules',
-  payroll_settings: '/settings/payroll-rates',
   customer_bot: '/settings/telegram-bot',
 };
 
 /**
  * Rahbarga ishga tayyorlik — web `ReadinessCard` bilan bir manba
- * (`GET /readiness`). Mobilda faqat KO'RSATADI va tegishli ekranga olib
- * boradi: «ko'rib chiqdim» belgisi va ixtiyoriy bandlar web'da — bir
- * martalik sozlash kompyuterda qilinadi. Hammasi tayyor bo'lsa yo'qoladi.
+ * (`GET /readiness`). Nima sozlanganini BAZA aytadi — bandni yopadigan
+ * tugma yo'q; har qator tegishli ekranga olib boradi. Ixtiyoriy
+ * bandlar web'da. Hammasi tayyor bo'lsa karta yo'qoladi.
  */
 export function ReadinessCard() {
   const { t } = useTranslation();

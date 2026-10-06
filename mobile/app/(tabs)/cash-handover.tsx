@@ -26,8 +26,11 @@ import {
   SkeletonList,
   StatRow,
   Text,
+  TextField,
 } from '~/components/ui';
 import { useFormatDate, useLabels, useTranslation } from '~/i18n';
+import { useCurrentRole } from '~/stores/auth-store';
+import { canReceiveCash } from '~/lib/role-access';
 import { formatMoney, toNumberValue } from '~/lib/format';
 import { useListFilters } from '~/lib/use-list-filters';
 import {
@@ -61,6 +64,9 @@ export default function CashHandoverScreen() {
 
   const [partial, setPartial] = useState<PendingHandoverPayment | null>(null);
   const [partialAmount, setPartialAmount] = useState('');
+  const [partialNote, setPartialNote] = useState('');
+  // Pulni faqat KASSIR qabul qiladi (kassa-model.md, 0-qoida); rahbar ko'radi.
+  const canReceive = canReceiveCash(useCurrentRole());
   const [confirmGroup, setConfirmGroup] = useState<DriverGroup | null>(null);
 
   const dateBounds = useMemo(
@@ -226,6 +232,7 @@ export default function CashHandoverScreen() {
                         </View>
                       </View>
 
+                      {canReceive ? (
                       <ActionRow>
                         {payment.paymentMethod === 'cash' ? (
                           <Button
@@ -236,6 +243,7 @@ export default function CashHandoverScreen() {
                             onPress={() => {
                               setPartial(payment);
                               setPartialAmount(String(payment.amount));
+                              setPartialNote('');
                             }}
                           />
                         ) : null}
@@ -245,23 +253,24 @@ export default function CashHandoverScreen() {
                           className="flex-1"
                           haptic="success"
                           loading={confirmOne.isPending}
-                          onPress={() =>
-                            confirmOne.mutate({ paymentId: payment.id })
-                          }
+                          onPress={() => confirmOne.mutate({ paymentId: payment.id })}
                         />
                       </ActionRow>
+                      ) : null}
                     </View>
                   </View>
                 ))}
 
-                <View className="border-t border-divider p-3">
-                  <Button
-                    label={t('cashHandover.confirmAll')}
-                    variant="secondary"
-                    fullWidth
-                    onPress={() => setConfirmGroup(group)}
-                  />
-                </View>
+                {canReceive ? (
+                  <View className="border-t border-divider p-3">
+                    <Button
+                      label={t('cashHandover.confirmAll')}
+                      variant="secondary"
+                      fullWidth
+                      onPress={() => setConfirmGroup(group)}
+                    />
+                  </View>
+                ) : null}
               </Card>
             ))
             )}
@@ -310,6 +319,18 @@ export default function CashHandoverScreen() {
             onPress={() => setPartialAmount(String(partial?.amount ?? 0))}
           />
         </View>
+        {/* Kam qabul qilinsa — nega (qoldiq xodimda qoladi, server ham talab qiladi). */}
+        {partial &&
+        (toNumberValue(partialAmount) ?? 0) > 0 &&
+        (toNumberValue(partialAmount) ?? 0) + 0.01 < Number(partial.amount) ? (
+          <TextField
+            label={t('cashHandover.partial.noteLabel')}
+            value={partialNote}
+            onChangeText={setPartialNote}
+            placeholder={t('cashHandover.partial.notePlaceholder')}
+            multiline
+          />
+        ) : null}
         {partial ? (
           <StatRow
             label={t('cashHandover.partial.staysWithDriver')}
@@ -328,13 +349,19 @@ export default function CashHandoverScreen() {
           fullWidth
           haptic="success"
           loading={confirmOne.isPending}
-          disabled={(toNumberValue(partialAmount) ?? 0) <= 0}
+          disabled={
+            (toNumberValue(partialAmount) ?? 0) <= 0 ||
+            (!!partial &&
+              (toNumberValue(partialAmount) ?? 0) + 0.01 < Number(partial.amount) &&
+              partialNote.trim().length < 2)
+          }
           onPress={() =>
             partial &&
             confirmOne.mutate(
               {
                 paymentId: partial.id,
                 amount: toNumberValue(partialAmount) ?? undefined,
+                note: partialNote.trim() || undefined,
               },
               { onSuccess: () => setPartial(null) },
             )

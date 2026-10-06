@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -41,8 +42,12 @@ import { User } from '../../entities/user.entity';
 import { LedgerService } from './ledger.service';
 import { MoneyPlaceResolver } from './money-place-resolver.service';
 import {
+  CASHIER_HELD_MESSAGE,
   canManagePlace,
   canSeePlaceBalance,
+  DRAWER_HOLDER_ROLES,
+  isCashierHeld,
+  MONEY_PLACE_HOLDER_ROLES,
   placeUserName,
   type PlaceRef,
 } from './money-place-rules';
@@ -54,6 +59,7 @@ export interface CreateMoneyTransferInput {
   toPlaceId: string;
   amount: number;
   note?: string | null;
+  requestId?: string | null;
 }
 
 /**
@@ -67,6 +73,8 @@ export interface CreateMoneyTransferInput {
  */
 @Injectable()
 export class MoneyPlacesService {
+  private readonly logger = new Logger(MoneyPlacesService.name);
+
   constructor(
     @InjectRepository(MoneyTransfer)
     private readonly transferRepo: Repository<MoneyTransfer>,
@@ -139,6 +147,9 @@ export class MoneyPlacesService {
             kind: p.kind,
             name: p.name,
             userId: p.userId,
+            // Boshlang'ich pul kiritilganmi (0 so'm ham) — oyna 0 ni birinchi
+            // marta saqlashga ruxsat berishi uchun.
+            openingConfirmed: !!p.openingConfirmedAt,
             userName: placeUserName(p, shared),
             // O'zimniki: mas'ul bo'lgan qo'shimcha kassa yoki rahbarning o'z kassasi.
             mine:
@@ -151,6 +162,12 @@ export class MoneyPlacesService {
               ? Math.max(0, balance - pendingOut).toFixed(2)
               : null,
             canSend: canManagePlace(ref, user),
+            // O'tkazma va oylik uchun: sexdagi umumiy kassadan rahbar pul
+            // OLMAYDI, unga qo'ygan puli kassir tasdig'ini kutadi
+            // (`isCashierHeld`, 0-qoida). Chiqim manbasi `canSend` da qoladi
+            // (rahbar yozgan chiqimni kassir «Pul berildi» bilan hal qiladi).
+            canTransferFrom: canManagePlace(ref, user) && !isCashierHeld(ref, user),
+            instantIn: canManagePlace(ref, user) && !isCashierHeld(ref, user),
             // Boshlang'ich qoldiq — faqat rahbarga (Click'da yo'q: u yerga
             // pul faqat onlayn to'lovdan tushadi).
             openingBalance:
@@ -166,31 +183,42 @@ export class MoneyPlacesService {
   /** O'tkazmalar: kutilayotganlar va tarix (o'zi boshqaradigan kassalar bo'yicha). */
   async listTransfers(user: AuthUser, scope: 'pending' | 'history') {
     const companyId = this.tenantService.requireCompanyId();
+    const isAdmin = user.role === UserRole.COMPANY_ADMIN;
+    const status =
+      scope === 'pending'
+        ? MoneyTransferStatus.PENDING
+        : In([
+            MoneyTransferStatus.CONFIRMED,
+            MoneyTransferStatus.REJECTED,
+            MoneyTransferStatus.CANCELLED,
+          ]);
+    // Kassir uchun filtr SQL'da: ilgari korxonaning oxirgi 100 ta o'tkazmasi
+    // olinib, keyin xotirada saralanardi — rahbar ko'p o'tkazma qilsa
+    // kassirning tarixi bo'sh chiqardi.
+    let where: object | object[] = { companyId, status };
+    if (!isAdmin) {
+      const places = await this.dataSource.getRepository(MoneyPlace).find({
+        where: { companyId },
+        select: { id: true, kind: true, userId: true },
+      });
+      const mine = places.filter((p) => canManagePlace(toRef(p), user)).map((p) => p.id);
+      if (!mine.length) return [];
+      where = [
+        { companyId, status, fromPlaceId: In(mine) },
+        { companyId, status, toPlaceId: In(mine) },
+        { companyId, status, createdById: user.userId },
+      ];
+    }
     const rows = await this.transferRepo.find({
-      where: {
-        companyId,
-        status:
-          scope === 'pending'
-            ? MoneyTransferStatus.PENDING
-            : In([
-                MoneyTransferStatus.CONFIRMED,
-                MoneyTransferStatus.REJECTED,
-                MoneyTransferStatus.CANCELLED,
-              ]),
-      },
+      where,
       relations: ['fromPlace', 'toPlace', 'fromPlace.user', 'toPlace.user', 'createdBy', 'resolvedBy'],
-      order: { createdAt: 'DESC' },
+      // Tarix — yakunlangan vaqti bo'yicha (kecha topshirilib bugun qabul
+      // qilingan pul bugungi harakat sifatida tepada turadi).
+      order: scope === 'pending' ? { createdAt: 'DESC' } : { resolvedAt: 'DESC' },
       take: scope === 'pending' ? 200 : 100,
     });
-    const isAdmin = user.role === UserRole.COMPANY_ADMIN;
     const shared = await this.resolver.sharedOwnerCash(this.dataSource.manager, companyId);
     return rows
-      .filter(
-        (t) =>
-          isAdmin ||
-          canManagePlace(toRef(t.fromPlace), user) ||
-          canManagePlace(toRef(t.toPlace), user),
-      )
       .map((t) => ({
         id: t.id,
         amount: Number(t.amount).toFixed(2),
@@ -227,8 +255,41 @@ export class MoneyPlacesService {
     if (input.fromPlaceId === input.toPlaceId) {
       throw new BadRequestException('Kassa o‘ziga o‘tkazma qila olmaydi');
     }
+    // Shu kalit bilan allaqachon yozilgan — o'shani qaytaramiz (qayta bosish,
+    // tarmoq uzilishi): pul ikki marta topshirilmasin.
+    const requestId = input.requestId ?? null;
+    const existing = requestId ? await this.findByRequest(companyId, requestId) : null;
+    if (existing) return existing;
 
-    const { id, confirmed } = await this.dataSource.transaction(async (manager) => {
+    let result: { id: string; confirmed: boolean };
+    try {
+      result = await this.createInTransaction(companyId, input, amount, requestId, user);
+    } catch (err) {
+      // Ikki so'rov bir vaqtda kelsa — ikkinchisi unikal indeksga uriladi.
+      const again =
+        requestId && (err as { code?: string })?.code === '23505'
+          ? await this.findByRequest(companyId, requestId)
+          : null;
+      if (again) return again;
+      throw err;
+    }
+    // Darhol o'tgan pulda ikkinchi tomon yo'q — xabar ham yo'q.
+    if (!result.confirmed) await this.notifySafely('pending', result.id, user);
+    return this.findOne(result.id);
+  }
+
+  private findByRequest(companyId: string, requestId: string) {
+    return this.transferRepo.findOne({ where: { companyId, clientRequestId: requestId } });
+  }
+
+  private createInTransaction(
+    companyId: string,
+    input: CreateMoneyTransferInput,
+    amount: number,
+    requestId: string | null,
+    user: AuthUser,
+  ) {
+    return this.dataSource.transaction(async (manager) => {
       const [from, to] = await Promise.all([
         this.loadPlace(manager, companyId, input.fromPlaceId),
         this.loadPlace(manager, companyId, input.toPlaceId),
@@ -237,6 +298,9 @@ export class MoneyPlacesService {
         throw new ForbiddenException(
           'Bu kassadan pul topshirish huquqingiz yo‘q — faqat o‘z kassangizdan',
         );
+      }
+      if (isCashierHeld(toRef(from), user)) {
+        throw new ForbiddenException(CASHIER_HELD_MESSAGE);
       }
       // Click merchant hisobiga pul faqat onlayn to'lovdan tushadi.
       if (to.kind === MoneyPlaceKind.CLICK) {
@@ -254,17 +318,16 @@ export class MoneyPlacesService {
           status: MoneyTransferStatus.PENDING,
           note: input.note?.trim() || null,
           createdById: user.userId,
+          clientRequestId: requestId,
         }),
       );
-      const instant = canManagePlace(toRef(to), user);
+      const instant =
+        canManagePlace(toRef(to), user) && !isCashierHeld(toRef(to), user);
       if (instant) {
         await this.applyConfirm(manager, saved, from, to, user);
       }
       return { id: saved.id, confirmed: instant };
     });
-    // Darhol o'tgan pulda ikkinchi tomon yo'q — xabar ham yo'q.
-    if (!confirmed) await this.notify('pending', id, user);
-    return this.findOne(id);
   }
 
   async confirm(id: string, user: AuthUser) {
@@ -278,12 +341,19 @@ export class MoneyPlacesService {
       if (!canManagePlace(toRef(to), user)) {
         throw new ForbiddenException('Bu pulni faqat oluvchi kassa tasdiqlaydi');
       }
+      // O'zi topshirgan pulni o'zi qabul qilsa ikki tomonlama tasdiqning
+      // ma'nosi qolmaydi (ikkala kassani boshqaradigan odam darhol o'tkazadi).
+      if (t.createdById === user.userId) {
+        throw new ForbiddenException(
+          'O‘zingiz topshirgan pulni o‘zingiz qabul qila olmaysiz — oluvchi tasdiqlaydi',
+        );
+      }
       await this.lockPlace(manager, from.id);
       // Topshirilgandan beri beruvchi kassadan pul chiqqan bo'lishi mumkin.
       await this.assertAvailable(manager, companyId, from, Number(t.amount), t.id);
       await this.applyConfirm(manager, t, from, to, user);
     });
-    await this.notify('confirmed', id, user);
+    await this.notifySafely('confirmed', id, user);
     return this.findOne(id);
   }
 
@@ -291,7 +361,8 @@ export class MoneyPlacesService {
     const companyId = this.tenantService.requireCompanyId();
     await this.dataSource.transaction(async (manager) => {
       const t = await this.lockPending(manager, companyId, id);
-      const to = await this.loadPlace(manager, companyId, t.toPlaceId);
+      // Arxivdagi joy ham: osilib qolgan eski o'tkazmani yopish yo'li qolsin.
+      const to = await this.loadPlace(manager, companyId, t.toPlaceId, true);
       if (!canManagePlace(toRef(to), user)) {
         throw new ForbiddenException('Bu pulni faqat oluvchi kassa rad eta oladi');
       }
@@ -301,7 +372,7 @@ export class MoneyPlacesService {
       t.resolveNote = note?.trim() || null;
       await manager.save(t);
     });
-    await this.notify('rejected', id, user);
+    await this.notifySafely('rejected', id, user);
     return this.findOne(id);
   }
 
@@ -309,7 +380,7 @@ export class MoneyPlacesService {
     const companyId = this.tenantService.requireCompanyId();
     await this.dataSource.transaction(async (manager) => {
       const t = await this.lockPending(manager, companyId, id);
-      const from = await this.loadPlace(manager, companyId, t.fromPlaceId);
+      const from = await this.loadPlace(manager, companyId, t.fromPlaceId, true);
       if (t.createdById !== user.userId && !canManagePlace(toRef(from), user)) {
         throw new ForbiddenException('Faqat topshirgan odam bekor qila oladi');
       }
@@ -318,10 +389,24 @@ export class MoneyPlacesService {
       t.resolvedAt = new Date();
       await manager.save(t);
     });
+    await this.notifySafely('cancelled', id, user);
     return this.findOne(id);
   }
 
   // ---------------------------------------------------------------------------
+
+  /**
+   * Pul allaqachon o'tdi — xabar yetmasa ham amal MUVAFFAQIYATLI. Ilgari
+   * Telegram yiqilsa mijoz 500 olardi, odam qayta bosar va ikkinchi
+   * o'tkazma yaratilardi.
+   */
+  private async notifySafely(kind: MoneyTransferNotifyKind, id: string, actor: AuthUser) {
+    try {
+      await this.notify(kind, id, actor);
+    } catch (err) {
+      this.logger.error(`O'tkazma xabari yuborilmadi (${kind}, ${id}): ${String(err)}`);
+    }
+  }
 
   /**
    * Xabar — tranzaksiya YAKUNLANGANDAN keyin (chiqimdagi kabi): o'tkazma
@@ -366,11 +451,15 @@ export class MoneyPlacesService {
         ? 'Sizga pul topshirildi — qabul qiling'
         : kind === 'confirmed'
           ? `${actorLabel} pulni qabul qildi`
-          : `${actorLabel} pulni rad etdi`;
+          : kind === 'cancelled'
+            ? `${actorLabel} pul topshirishni bekor qildi`
+            : `${actorLabel} pulni rad etdi`;
+    const fromSide = kind === 'pending' || kind === 'cancelled';
     const body = [
       kind === 'pending' ? `Topshirdi: ${actorLabel}` : null,
       `Summa: ${formatSom(t.amount)}`,
-      kind === 'pending' ? `Qayerdan: ${fromLabel}` : `Qayerga: ${toLabel}`,
+      fromSide ? `Qayerdan: ${fromLabel}` : `Qayerga: ${toLabel}`,
+      kind === 'cancelled' ? 'Pul topshiruvchida qoldi — qabul qilish kerak emas' : null,
       kind === 'pending' && t.note ? `Izoh: ${t.note}` : null,
       kind === 'rejected' && t.resolveNote ? `Sabab: ${t.resolveNote}` : null,
       kind === 'rejected' ? 'Pul kassangizda qoldi' : null,
@@ -397,6 +486,69 @@ export class MoneyPlacesService {
         toName: nameOf(t.toPlace),
         ...(t.note ? { note: t.note } : {}),
         ...(kind === 'rejected' && t.resolveNote ? { reason: t.resolveNote } : {}),
+      },
+    }));
+    await this.notifications.deliver(companyId, inApp, [], actor.userId);
+  }
+
+  /**
+   * Kun FARQ bilan yopildi — rahbarlarga. Ilgari kamomadni rahbar faqat
+   * o'zi kirib qarasa bilardi. Yopgan odamning o'ziga yuborilmaydi.
+   * Tranzaksiya yakunlangandan keyin chaqiriladi (o'tkazma xabari kabi).
+   */
+  async notifyCashCloseDifference(
+    input: { placeId: string; date: string; difference: number; note: string | null },
+    actor: AuthUser,
+  ) {
+    if (Math.abs(input.difference) < CENT) return;
+    const companyId = this.tenantService.requireCompanyId();
+    const manager = this.dataSource.manager;
+    const place = await manager.findOne(MoneyPlace, {
+      where: { id: input.placeId, companyId },
+      relations: ['user'],
+    });
+    if (!place) return;
+    const admins = await manager.find(User, {
+      where: { companyId, isActive: true, role: UserRole.COMPANY_ADMIN },
+      select: { id: true },
+    });
+    const ids = admins.map((u) => u.id).filter((id) => id !== actor.userId);
+    if (!ids.length) return;
+
+    const shortage = input.difference < 0;
+    const type = shortage ? 'cash_close_shortage' : 'cash_close_surplus';
+    const amount = Math.abs(input.difference).toFixed(2);
+    const shared = await this.resolver.sharedOwnerCash(manager, companyId);
+    const placeName = place.kind === MoneyPlaceKind.CARD ? place.name : placeUserName(place, shared);
+    const { name: actorName, role: actorRole } = await this.recipients.actorById(
+      companyId,
+      actor.userId,
+    );
+    // Bu matn ilovada ko'rinmaydi (mijoz `data.msg` bo'yicha chizadi) —
+    // Telegram/push aynan shuni yuboradi.
+    const title = `${actorLabelUz(actorRole, actorName)} kunni ${shortage ? 'kamomad' : 'ortiqcha pul'} bilan yopdi`;
+    const body = [
+      `${shortage ? 'Kamomad' : 'Ortiqcha'}: ${formatSom(amount)}`,
+      `Kassa: ${placeLabelUz(place.kind, placeName)}`,
+      input.note ? `Sabab: ${input.note}` : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const inApp: RoutedNotification[] = ids.map((recipientId) => ({
+      recipientId,
+      category: NotificationCategory.SYSTEM,
+      type,
+      title,
+      body,
+      data: {
+        msg: type,
+        url: `/finance/cash-close?placeId=${place.id}&date=${input.date}`,
+        amount,
+        actorRole,
+        actorName,
+        fromKind: place.kind,
+        fromName: placeName,
+        ...(input.note ? { reason: input.note } : {}),
       },
     }));
     await this.notifications.deliver(companyId, inApp, [], actor.userId);
@@ -481,6 +633,7 @@ export class MoneyPlacesService {
    */
   private async ensurePlaces(manager: EntityManager, companyId: string, user?: AuthUser) {
     await this.resolver.singleton(manager, companyId, MoneyPlaceKind.CASH_DRAWER);
+    await this.resolver.releaseOrphanedDrawers(manager, companyId);
     // Rahbar kassasi ODAM bo'yicha: sahifani ochgan rahbarniki ochiladi;
     // boshqa rolda — kamida bitta rahbar kassasi bo'lsin (topshirish nishoni).
     // Rahbar bo'lmay qolgan (ishdan ketgan, roli o'zgargan) odamning kassasi
@@ -651,6 +804,8 @@ export class MoneyPlacesService {
       place.openingBalance = amount.toFixed(2);
       place.openingAt = amount > 0 ? at : null;
       place.openingById = amount > 0 ? user.userId : null;
+      // 0 so'm ham javob: «kassa bo'sh edi». Birinchi kiritilgan payt qoladi.
+      place.openingConfirmedAt ??= new Date();
       const saved = await manager.save(MoneyPlace, place);
       await this.ledger.postSource(manager, LedgerService.deriveFromOpening(saved), {
         companyId,
@@ -757,9 +912,19 @@ export class MoneyPlacesService {
       if (input.userId) {
         const owner = await manager.findOne(User, {
           where: { id: input.userId, companyId },
-          select: { id: true },
+          select: { id: true, role: true },
         });
         if (!owner) throw new BadRequestException('Xodim topilmadi');
+        // Naqd kassaga — faqat kassir (pulni u qabul qiladi, kunni u yopadi);
+        // kartani rahbar ham ushlab tura oladi.
+        const allowed = kind === MoneyPlaceKind.CASH_DRAWER ? DRAWER_HOLDER_ROLES : MONEY_PLACE_HOLDER_ROLES;
+        if (!allowed.includes(owner.role)) {
+          throw new BadRequestException(
+            kind === MoneyPlaceKind.CASH_DRAWER
+              ? 'Naqd kassaga faqat kassir mas’ul bo‘la oladi'
+              : 'Kartaga faqat rahbar yoki kassir mas’ul bo‘la oladi',
+          );
+        }
       }
       let card: MoneyPlace;
       if (input.id) {
@@ -774,12 +939,33 @@ export class MoneyPlacesService {
       } else {
         card = manager.create(MoneyPlace, { companyId, kind, archivedAt: null });
       }
-      // Pulli joy arxivlanmaydi: pul «yo'qolib» qolardi. Avval topshiriladi.
-      if (input.archived && kind === MoneyPlaceKind.CASH_DRAWER && card.id) {
-        const bal = await this.ledger.cashBalanceOfPlace(manager, companyId, card.id);
+      // Pulli joy arxivlanmaydi: pul «yo'qolib» qolardi (ro'yxatdan ham,
+      // «Korxonadagi jami pul»dan ham). Avval topshiriladi. Ilgari faqat
+      // kassa tekshirilardi — karta puli bilan arxivlanib ketardi.
+      if (input.archived && card.id && !card.archivedAt) {
+        const bal =
+          kind === MoneyPlaceKind.CASH_DRAWER
+            ? await this.ledger.cashBalanceOfPlace(manager, companyId, card.id)
+            : ((await this.cardBalances(manager, companyId)).get(card.id) ?? 0);
         if (Math.abs(bal) >= CENT) {
           throw new BadRequestException(
-            'Kassada pul bor — avval uni boshqa kassaga topshiring, keyin yoping',
+            kind === MoneyPlaceKind.CASH_DRAWER
+              ? 'Kassada pul bor — avval uni boshqa kassaga topshiring, keyin yoping'
+              : 'Kartada pul bor — avval uni boshqa joyga o‘tkazing, keyin arxivlang',
+          );
+        }
+        // Kutilayotgan o'tkazma arxivdagi joyga osilib qolmasin: uni na
+        // qabul qilib, na bekor qilib bo'lardi, beruvchining puli esa
+        // «yo'lda» bo'lib abadiy band turardi.
+        const pending = await manager.count(MoneyTransfer, {
+          where: [
+            { companyId, status: MoneyTransferStatus.PENDING, fromPlaceId: card.id },
+            { companyId, status: MoneyTransferStatus.PENDING, toPlaceId: card.id },
+          ],
+        });
+        if (pending) {
+          throw new BadRequestException(
+            'Bu joyda qabul kutayotgan o‘tkazma bor — avval uni yakunlang',
           );
         }
       }
@@ -802,9 +988,9 @@ export class MoneyPlacesService {
     });
   }
 
-  async loadPlace(manager: EntityManager, companyId: string, id: string) {
+  async loadPlace(manager: EntityManager, companyId: string, id: string, allowArchived = false) {
     const place = await manager.findOne(MoneyPlace, { where: { id, companyId } });
-    if (!place || place.archivedAt) {
+    if (!place || (place.archivedAt && !allowArchived)) {
       throw new NotFoundException('Kassa topilmadi');
     }
     return place;

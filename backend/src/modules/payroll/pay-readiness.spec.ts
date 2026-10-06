@@ -181,4 +181,27 @@ describe('ish haqi to‘sig‘i — ulanish nuqtalari', () => {
       'configuredAt',
     );
   });
+
+  /**
+   * «Sozlangan» ni ma'lumot aytadi, belgi emas. Ilgari band yopilishi avval
+   * «ko'rib chiqdim» tugmasiga, keyin «saqlash bosildi» belgisiga bog'langan
+   * edi — foydalanuvchi ikkalasini ham rad etdi. Bu mexanizm qaytmasin.
+   */
+  it('tayyorlikni tugma yoki belgi emas, BAZA aytadi', () => {
+    const src = (rel: string) =>
+      readFileSync(join(__dirname, '..', rel), 'utf8');
+    for (const rel of [
+      'readiness/readiness.controller.ts',
+      'readiness/readiness.service.ts',
+      'companies/companies.service.ts',
+      'payroll/payroll.controller.ts',
+    ]) {
+      expect(src(rel)).not.toMatch(/setupReviewed|savedSection|markSaved/);
+    }
+    expect(src('readiness/readiness.controller.ts')).not.toContain('@Post(');
+    // 0 so'm ham kiritilgan qiymat — kassa «kiritilmagan» bo'lib qolmasin.
+    expect(
+      method(src('ledger/money-places.service.ts'), 'setOpening'),
+    ).toContain('place.openingConfirmedAt ??= new Date()');
+  });
 });

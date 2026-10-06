@@ -10,7 +10,7 @@ import {
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { moneyPlaceLabel, sortMoneyPlaces, useMoneyPlaces, type MoneyPlaceKind } from '@/modules/money';
+import { moneyPlaceLabel, sortMoneyPlaces, transferLines, type MoneyPlaceKind } from '@/modules/money';
 import {
   useCashClose,
   useReopenCashClose,
@@ -39,6 +39,7 @@ import { useFormatDate, useLabels, useTranslation } from '~/i18n';
 import { formatMoney, toNumberValue } from '~/lib/format';
 import { toBusinessDateKey } from '~/lib/format-date';
 import { useCurrentUser } from '~/stores/auth-store';
+import { CashAckCard } from '~/features/finance/CashAckCard';
 
 type DetailTab = 'payments' | 'expenses' | 'salary' | 'transfers' | 'pending';
 
@@ -56,14 +57,14 @@ export default function CashCloseScreen() {
   const [counted, setCounted] = useState('');
   const [note, setNote] = useState('');
   // Rahbarga topshiriladigan summa; `null` — o'zgartirilmagan: hammasi (web bilan bir xil).
-  const [handover, setHandover] = useState<string | null>(null);
   const [confirmClose, setConfirmClose] = useState(false);
   const [confirmReopen, setConfirmReopen] = useState(false);
   const [detailTab, setDetailTab] = useState<DetailTab>('payments');
   // Har kassa o'z kunini yopadi (web bilan bir xil). Bo'sh — o'z kassasi.
   const [placeId, setPlaceId] = useState<string | undefined>(undefined);
   const router = useRouter();
-  const isAdmin = useCurrentUser()?.role === 'company_admin';
+  const role = useCurrentUser()?.role;
+  const isAdmin = role === 'company_admin';
 
   const { data, isLoading, refetch, isRefetching } = useCashClose(date, placeId);
   const staffCashIn = Number(data?.staffCashIn ?? 0);
@@ -77,24 +78,19 @@ export default function CashCloseScreen() {
 
   const record = data?.record;
   const isClosed = Boolean(record?.isClosed);
-  const expected = Number(data?.netCashExpected ?? 0);
+  // Yopilgan kunda — yopish paytidagi raqam (web bilan bir xil): keyingi
+  // harakat alohida izoh bilan, ikkinchi «bo'lishi kerak» summa bo'lib emas.
+  const liveExpected = Number(data?.netCashExpected ?? 0);
+  const snapshotExpected =
+    isClosed && record?.expectedCash != null ? Number(record.expectedCash) : null;
+  const expected = snapshotExpected ?? liveExpected;
+  const afterCloseMoves = snapshotExpected != null ? liveExpected - snapshotExpected : 0;
   const countedValue = toNumberValue(counted) ?? 0;
   const diff = countedValue - expected;
-  const canHandover = data?.place.kind === 'cash_drawer';
-  // Web `CashClosePage` bilan bir xil: bir nechta rahbar bo'lsa — QAYSI
-  // rahbarga topshirilishi tanlanadi; bittada server o'zi biladi.
-  const placesQ = useMoneyPlaces(canHandover);
-  const [handoverTo, setHandoverTo] = useState<string | null>(null);
-  const ownerTargets = sortMoneyPlaces((placesQ.data ?? []).filter((p) => p.kind === 'owner_cash'));
-  const handoverTarget =
-    ownerTargets.length > 1
-      ? (ownerTargets.find((p) => p.id === handoverTo) ??
-        ownerTargets.find((p) => p.mine) ??
-        ownerTargets[0])
-      : null;
-  const handoverText = handover ?? (counted ? String(countedValue) : '');
-  const handoverValue = toNumberValue(handoverText) ?? 0;
-  const handoverTooMuch = Boolean(counted) && handoverValue > countedValue + 0.01;
+  // Web bilan bir xil: farq bilan yopishda sabab MAJBURIY (server ham rad etadi).
+  const noteRequired = Boolean(counted) && Math.abs(diff) >= 0.01;
+  const noteMissing = noteRequired && note.trim().length < 2;
+
 
   return (
     <>
@@ -190,20 +186,22 @@ export default function CashCloseScreen() {
                 value={`− ${formatMoney(data?.salaryPaid ?? 0)}`}
                 tone="destructive"
               />
-              {Number(data?.transfersIn ?? 0) > 0 ? (
+              {/* O'tkazmalar — kimdan / kimga (web bilan bir xil `transferLines`). */}
+              {transferLines(data?.transfers ?? [], { in: data?.transfersIn ?? 0, out: data?.transfersOut ?? 0 }).map((l) => (
                 <StatRow
-                  label={t('finance.cashClose.transfersIn')}
-                  value={`+ ${formatMoney(data?.transfersIn ?? 0)}`}
-                  tone="success"
+                  key={`${l.direction}:${l.counterpart?.id ?? 'other'}`}
+                  label={
+                    l.counterpart
+                      ? t(
+                          l.direction === 'in' ? 'finance.cashClose.transferFrom' : 'finance.cashClose.transferTo',
+                          { place: placeName(l.counterpart) },
+                        )
+                      : t(l.direction === 'in' ? 'finance.cashClose.transfersIn' : 'finance.cashClose.transfersOut')
+                  }
+                  value={`${l.direction === 'in' ? '+' : '−'} ${formatMoney(l.amount)}`}
+                  tone={l.direction === 'in' ? 'success' : 'destructive'}
                 />
-              ) : null}
-              {Number(data?.transfersOut ?? 0) > 0 ? (
-                <StatRow
-                  label={t('finance.cashClose.transfersOut')}
-                  value={`− ${formatMoney(data?.transfersOut ?? 0)}`}
-                  tone="destructive"
-                />
-              ) : null}
+              ))}
               {Number(data?.ownerIn ?? 0) > 0 ? (
                 <StatRow
                   label={t('finance.cashClose.ownerIn')}
@@ -232,12 +230,34 @@ export default function CashCloseScreen() {
                   tone={expected < -0.005 ? 'destructive' : 'primary'}
                 />
               </View>
+              {Math.abs(afterCloseMoves) >= 0.01 ? (
+                <View className="mt-3">
+                  <Callout
+                    tone="info"
+                    title={t('finance.cashClose.afterCloseMoves', {
+                      amount: `${afterCloseMoves > 0 ? '+' : '−'}${formatMoney(Math.abs(afterCloseMoves))}`,
+                    })}
+                  />
+                </View>
+              ) : null}
+              {/* Rahbar yozgan chiqim kassir tasdig'isiz — kun yopilmaydi. */}
+              {/* Kassirga sabab yopish kartasi ustidagi blokning o'zida; bu yerda — boshqaga. */}
+              {!isClosed && role !== 'cashier' && (data?.cashAckCount ?? 0) > 0 ? (
+                <View className="mt-3">
+                  <Callout
+                    tone="warning"
+                    title={t('cashAck.closeBlocked', { count: data?.cashAckCount ?? 0 })}
+                  />
+                </View>
+              ) : null}
               {expected < -0.005 ? (
                 <View className="mt-3">
                   <Callout tone="warning" title={t('finance.cashClose.negativeExpected')} />
                 </View>
               ) : null}
             </Card>
+
+            {!isClosed ? <CashAckCard enabled={role === 'cashier'} /> : null}
 
             <Card>
               <NumberField
@@ -260,35 +280,22 @@ export default function CashCloseScreen() {
                   {t('finance.cashClose.diffEmpty')}
                 </Text>
               )}
-              {canHandover && counted && !isClosed && canClose ? (
-                <NumberField
-                  label={t('finance.cashClose.handoverLabel')}
-                  value={handoverText}
-                  onChangeValue={setHandover}
-                  error={handoverTooMuch ? t('finance.cashClose.handoverTooMuch') : undefined}
-                  hint={t('finance.cashClose.handoverRest', {
-                    amount: formatMoney(Math.max(0, countedValue - handoverValue)),
-                  })}
-                />
-              ) : null}
-              {canHandover && counted && !isClosed && canClose && handoverTarget ? (
-                <Select
-                  label={t('finance.cashClose.handoverTo')}
-                  value={handoverTarget.id}
-                  onChange={setHandoverTo}
-                  options={ownerTargets.map((p) => ({ value: p.id, label: placeName(p) }))}
-                />
-              ) : null}
-              {record?.handover ? (
-                <Text variant="caption" tone="muted" className="py-1.5">
-                  {t(`finance.cashClose.handoverStatus.${record.handover.status}`, {
-                    amount: formatMoney(Number(record.handover.amount)),
-                  })}
-                </Text>
-              ) : null}
               <TextField
-                label={t('finance.cashClose.noteLabel')}
-                placeholder={t('finance.cashClose.notePlaceholder')}
+                label={t(
+                  noteRequired && !isClosed
+                    ? 'finance.cashClose.diffReasonLabel'
+                    : 'finance.cashClose.noteLabel',
+                )}
+                placeholder={t(
+                  noteRequired && !isClosed
+                    ? 'finance.cashClose.diffReasonPlaceholder'
+                    : 'finance.cashClose.notePlaceholder',
+                )}
+                error={
+                  noteMissing && !isClosed && canClose
+                    ? t('finance.cashClose.diffReasonRequired')
+                    : undefined
+                }
                 value={note}
                 onChangeText={setNote}
                 editable={!isClosed && canClose}
@@ -434,22 +441,46 @@ export default function CashCloseScreen() {
               </>
             ) : null}
 
+            {/* Keyingi kun yopilgan — bu kunni endi yopib bo'lmaydi (web bilan bir xil). */}
+            {!isClosed && data?.laterClosedDate ? (
+              <Callout
+                tone="info"
+                title={t('finance.cashClose.lockedTitle')}
+                description={t('finance.cashClose.lockedHint', {
+                  date: formatDate(`${data.laterClosedDate}T12:00:00Z`),
+                })}
+              />
+            ) : null}
             {!canClose && !isClosed ? (
               <Callout tone="info" title={t('finance.cashClose.viewOnly')} />
             ) : null}
 
             {isClosed ? (
-              isAdmin ? (
-              <Button
-                label={t('finance.cashClose.reopen')}
-                icon={Unlock}
-                variant="outline"
-                size="lg"
-                fullWidth
-                onPress={() => setConfirmReopen(true)}
-              />
-              ) : null
-            ) : canClose ? (
+              <View className="gap-2">
+                {/* Pulni topshirish — yopishdan ALOHIDA amal (web bilan bir xil):
+                    kun yopilgach «Kassalar»da topshiriladi. Faqat BUGUNGI kunda:
+                    pul kassada hozir bor puldan beriladi. */}
+                {canClose && data?.canSendFrom !== false && date === toBusinessDateKey(new Date()) ? (
+                  <Button
+                    label={t('finance.cashClose.sendAfterClose')}
+                    icon={Send}
+                    size="lg"
+                    fullWidth
+                    onPress={() => router.push('/finance/cashboxes')}
+                  />
+                ) : null}
+                {data?.canReopen ? (
+                  <Button
+                    label={t('finance.cashClose.reopen')}
+                    icon={Unlock}
+                    variant="outline"
+                    size="lg"
+                    fullWidth
+                    onPress={() => setConfirmReopen(true)}
+                  />
+                ) : null}
+              </View>
+            ) : canClose && !data?.laterClosedDate ? (
               <View className="gap-2">
                 {/* Pulni topshirish — «Kassalar» da (ikki tomonlama). */}
                 <Button
@@ -480,7 +511,7 @@ export default function CashCloseScreen() {
                   size="lg"
                   fullWidth
                   haptic="medium"
-                  disabled={!counted || handoverTooMuch}
+                  disabled={!counted || noteMissing || (data?.cashAckCount ?? 0) > 0}
                   onPress={() => setConfirmClose(true)}
                 />
               </View>
@@ -498,11 +529,7 @@ export default function CashCloseScreen() {
           date: formatDate(`${date}T12:00:00Z`),
           counted: formatMoney(countedValue),
           diff: formatMoney(diff),
-        })}${
-          canHandover && handoverValue > 0
-            ? ` ${t('finance.cashClose.confirmHandover', { amount: formatMoney(handoverValue) })}`
-            : ''
-        }`}
+        })}`}
         confirmLabel={t('finance.cashClose.closeDay')}
         onConfirm={() =>
           save.mutate(
@@ -512,17 +539,10 @@ export default function CashCloseScreen() {
               countedCash: countedValue,
               note: note.trim() || undefined,
               close: true,
-              ...(canHandover && handoverValue > 0
-                ? {
-                    handoverAmount: handoverValue,
-                    ...(handoverTarget ? { handoverToPlaceId: handoverTarget.id } : {}),
-                  }
-                : {}),
             },
             {
               onSuccess: () => {
                 setConfirmClose(false);
-                setHandover(null);
               },
             },
           )

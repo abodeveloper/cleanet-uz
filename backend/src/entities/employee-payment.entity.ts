@@ -38,6 +38,13 @@ export class EmployeePayment extends BaseTenantEntity {
   @Column({ name: 'source_place_id', type: 'uuid', nullable: true })
   sourcePlaceId: string | null;
 
+  /**
+   * Kun YOPILGANDAN keyin yozilgan, o'sha kunda berilgan pul («Yopilgan
+   * kunni tuzatish»): naqdga tegmaydi, o'sha kunning kamomadini izohlaydi.
+   */
+  @Column({ name: 'cash_close_id', type: 'uuid', nullable: true })
+  cashCloseId: string | null;
+
   /** Ixtiyoriy: qaysi payroll (davr) uchun hisob-kitob. */
   @Column({ name: 'payroll_id', type: 'uuid', nullable: true })
   payrollId: string | null;

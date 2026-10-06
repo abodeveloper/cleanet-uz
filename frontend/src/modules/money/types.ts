@@ -9,14 +9,23 @@ export interface MoneyPlace {
   name?: string | null;
   userId: string | null;
   userName: string | null;
+  /** Boshlang'ich pul kiritilganmi — 0 so'm bo'lsa ham. */
+  openingConfirmed?: boolean;
   mine: boolean;
   balance: string | null;
   pendingIn: string | null;
   pendingOut: string | null;
   /** Bo'sh pul: balans − topshirilib, hali qabul qilinmagani. */
   available: string | null;
-  /** Shu kassadan pul topshira oladi (va unga kelganini qabul qiladi). */
+  /** Shu kassani boshqaradi: chiqim/oylik manbasi bo'la oladi. */
   canSend: boolean;
+  /**
+   * O'TKAZMA manbasi bo'la oladi. Kassir ishlaydigan umumiy kassada rahbar
+   * uchun `false`: pulni kassir topshiradi, rahbar qabul qiladi.
+   */
+  canTransferFrom?: boolean;
+  /** Bu joyga topshirgan pulim darhol o'tadi (aks holda oluvchi tasdiqlaydi). */
+  instantIn?: boolean;
   /**
    * Boshlang'ich qoldiq — tizimgacha shu joyda bo'lgan pul. `null` —
    * ko'rsatilmaydi (rahbar emas yoki Click hisobi).
@@ -155,4 +164,6 @@ export interface CreateMoneyTransferInput {
   toPlaceId: string;
   amount: number;
   note?: string;
+  /** Oyna ochilganda yaratiladi — qayta yuborilsa ikkinchi o'tkazma bo'lmaydi. */
+  requestId?: string;
 }

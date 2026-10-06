@@ -153,9 +153,13 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   debt_reminder: CalendarClock,
   // Chiqim tasdig'i
   expense_pending: ReceiptText,
+  expense_cash_ack: ReceiptText,
   money_transfer_pending: HandCoins,
   money_transfer_confirmed: CircleCheck,
   money_transfer_rejected: Undo2,
+  money_transfer_cancelled: Ban,
+  cash_close_shortage: AlertTriangle,
+  cash_close_surplus: Scale,
   expense_approved: CircleCheck,
   expense_rejected: Ban,
   loss_case_resolved: Scale,
@@ -185,6 +189,7 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   // Xavfsizlik
   security_new_device: ShieldCheck,
   security_login_bruteforce: ShieldAlert,
+  security_face_rejected: ShieldAlert,
   // Obuna
   rules_updated: BookMarked,
   subscription_expiring: CalendarClock,
@@ -204,6 +209,9 @@ const TYPE_TONE: Partial<Record<string, NotificationTone>> = {
   money_transfer_pending: 'warning',
   money_transfer_confirmed: 'success',
   money_transfer_rejected: 'danger',
+  money_transfer_cancelled: 'muted',
+  cash_close_shortage: 'danger',
+  cash_close_surplus: 'warning',
   // ——— Qizil ———
   payment_handover_rejected: 'danger',
   waiver_rejected: 'danger',
@@ -212,6 +220,7 @@ const TYPE_TONE: Partial<Record<string, NotificationTone>> = {
   quality_complaint: 'danger',
   expense_rejected: 'danger',
   security_login_bruteforce: 'danger',
+  security_face_rejected: 'danger',
   subscription_expired: 'danger',
   subscription_cancelled: 'danger',
   subscription_payment_cancelled: 'danger',
@@ -232,6 +241,7 @@ const TYPE_TONE: Partial<Record<string, NotificationTone>> = {
   delivery_reminder: 'warning',
   debt_reminder: 'warning',
   expense_pending: 'warning',
+  expense_cash_ack: 'warning',
   payroll_bonus_recorded: 'success',
   incentive_awarded: 'success',
   incentive_team_reached: 'success',
@@ -258,6 +268,7 @@ const MSG_TONE: Partial<Record<string, NotificationTone>> = {
   expense_rejected: 'danger',
 
   expense_pending: 'warning',
+  expense_cash_ack: 'warning',
   expense_pending_employee: 'warning',
   debt_prior: 'warning',
   debt_today: 'warning',

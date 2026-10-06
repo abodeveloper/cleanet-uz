@@ -56,6 +56,24 @@ export async function pickFromCamera(): Promise<LocalImageAsset | null> {
   return asset ? toAsset(asset) : null;
 }
 
+/**
+ * Yuz sinovi kadri — old kamera. Sifat ataylab past: server yuzni 112 px ga
+ * kesadi, to'liq o'lchamli surat esa 3 MB chegarasidan oshib ketardi.
+ */
+export async function pickSelfie(): Promise<LocalImageAsset | null> {
+  const permission = await ImagePicker.requestCameraPermissionsAsync();
+  if (!permission.granted) {
+    throw new Error('Ruxsat berilmadi');
+  }
+  const result = await ImagePicker.launchCameraAsync({
+    ...PICKER_OPTIONS,
+    quality: 0.4,
+    cameraType: ImagePicker.CameraType.front,
+  });
+  if (result.canceled || !result.assets[0]) return null;
+  return toAsset(result.assets[0]);
+}
+
 /** @deprecated — o'rniga pickFromLibrary / pickFromCamera */
 export async function pickImageAsset(_labels: {
   title: string;

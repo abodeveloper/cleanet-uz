@@ -757,6 +757,11 @@ export class WaiverRequestsService {
         'Faqat admin yoki kassir majburiyatni yopishi mumkin',
       );
     }
+    // Naqd bilan yopish — xodimdan PUL QABUL QILISH: faqat kassir (0-qoida).
+    // Oylikdan ushlash — qaror, pul emas: rahbar ham.
+    if (dto.method === StaffLiabilitySettlementMethod.CASH && user.role !== UserRole.CASHIER) {
+      throw new ForbiddenException('Xodimdan naqd pulni kassir qabul qiladi');
+    }
     const companyId = this.tenantService.requireCompanyId();
 
     return this.dataSource.transaction(async (manager) => {

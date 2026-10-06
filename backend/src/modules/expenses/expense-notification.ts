@@ -1,7 +1,11 @@
 import type { NotificationMessageKey } from '../notifications/notification-messages';
 
 /** Chiqim bo'yicha qaysi hodisa haqida xabar berilmoqda. */
-export type ExpenseNotifyKind = 'pending' | 'approved' | 'rejected';
+/**
+ * `cash_ack` — rahbar kassir ishlaydigan kassadan chiqim yozdi: pul
+ * berilganini KASSIR tasdiqlashi kerak (kamomad unga yozilmasin).
+ */
+export type ExpenseNotifyKind = 'pending' | 'approved' | 'rejected' | 'cash_ack';
 
 /**
  * Bildirishnoma TURI (mavzu sozlamasi shu bo'yicha topiladi).
@@ -14,6 +18,7 @@ export const EXPENSE_NOTIFICATION_TYPES: Record<ExpenseNotifyKind, string> = {
   pending: 'expense_pending',
   approved: 'expense_approved',
   rejected: 'expense_rejected',
+  cash_ack: 'expense_cash_ack',
 };
 
 /**
@@ -28,6 +33,7 @@ export function expenseMessageKey(
 ): NotificationMessageKey {
   if (kind === 'approved') return 'expense_approved';
   if (kind === 'rejected') return 'expense_rejected';
+  if (kind === 'cash_ack') return 'expense_cash_ack';
   return paidFromPocket ? 'expense_pending_employee' : 'expense_pending';
 }
 
@@ -56,7 +62,8 @@ export function expenseRecipients(
   audience: ExpenseAudience,
 ): string[] {
   const ids =
-    kind === 'pending'
+    // `cash_ack` da `approverIds` — o'sha kassani boshqaradigan kassirlar.
+    kind === 'pending' || kind === 'cash_ack'
       ? audience.approverIds
       : [audience.createdById, audience.payerId];
 

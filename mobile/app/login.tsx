@@ -3,6 +3,11 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { authApi } from "@/modules/auth/api/auth.api";
+import {
+  isFaceRequired,
+  type FaceChallenge,
+  type LoginTokenResponse,
+} from "@/modules/face-auth/face-login";
 import { AuthScreen } from "~/components/app/AuthScreen";
 import {
   Button,
@@ -12,6 +17,7 @@ import {
   appToast,
   getErrorMessage,
 } from "~/components/ui";
+import { FaceChallengeStep } from "~/features/auth/FaceChallengeStep";
 import { useTranslation } from "~/i18n";
 import { useAuthStore } from "~/stores/auth-store";
 
@@ -27,12 +33,22 @@ export default function LoginScreen() {
       : "",
   );
   const [password, setPassword] = useState("");
+  // Yuz majburiy korxonada parol to'g'ri bo'lsa token emas, sinov keladi.
+  const [challenge, setChallenge] = useState<FaceChallenge | null>(null);
+
+  const finish = async (data: LoginTokenResponse) => {
+    await setAuth(data.accessToken, data.user);
+    router.replace("/");
+  };
 
   const login = useMutation({
     mutationFn: () => authApi.login({ phone, password }),
     onSuccess: async (data) => {
-      await setAuth(data.accessToken, data.user);
-      router.replace("/");
+      if (isFaceRequired(data)) {
+        setChallenge(data.challenge);
+        return;
+      }
+      await finish(data);
     },
     onError: (error) => {
       appToast.error(getErrorMessage(error) ?? t("mobile.login.failed"));
@@ -40,6 +56,26 @@ export default function LoginScreen() {
   });
 
   const canSubmit = phone.length === 13 && password.length >= 6;
+
+  if (challenge) {
+    return (
+      <AuthScreen
+        title={t("faceLogin.challenge.title")}
+        description={t("faceLogin.challenge.description")}
+      >
+        <FaceChallengeStep
+          key={challenge.id}
+          challenge={challenge}
+          onSuccess={(data) => void finish(data)}
+          onBack={() => {
+            // Sinov bir martalik — parol qaytadan kiritiladi.
+            setChallenge(null);
+            setPassword("");
+          }}
+        />
+      </AuthScreen>
+    );
+  }
 
   return (
     <AuthScreen

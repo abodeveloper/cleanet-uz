@@ -73,7 +73,8 @@ export interface IncomeRecorder {
 
 export interface CashCloseRecordView {
   id: string;
-  countedCash: string;
+  /** Qayta ochilgan kunda `null` — kun yangidan sanaladi. */
+  countedCash: string | null;
   openingBalance: string | null;
   expectedCash: string | null;
   cashIn: string | null;
@@ -83,6 +84,22 @@ export interface CashCloseRecordView {
   note: string | null;
   closedAt: string | null;
   closedByName: string | null;
+  /** Kim yopgani — kamomadni javobgarlikka yozish uchun. */
+  closedById?: string | null;
+  closedByRole?: string | null;
+  /** Shu kamomad uchun yozilgan (bekor qilinmagan) jarimalar. */
+  penaltyTotal?: string;
+  /**
+   * «Yopilgan kunni tuzatish» (kassa-model.md, 4-qoida): naqdga tegmaydi,
+   * farqni izohlaydi. `out` — kechroq yozilgan chiqim/oylik (kamomadni),
+   * `in` — bekor qilingan xato chiqim (ortiqchani); `remaining` — qolgani.
+   */
+  corrections?: {
+    out: string;
+    in: string;
+    remaining: string;
+    items: { kind: 'expense' | 'salary' | 'void'; id: string; amount: string; label: string | null; note: string | null }[];
+  };
   isClosed: boolean;
   /** Yopishda topshirilgan pul — holati bilan. */
   handover: {
@@ -119,6 +136,39 @@ export interface CashCloseTransfer {
  * kassaning daftar qatorlaridan; `pending*` va `incomeByMethod` esa
  * korxona bo'yicha (hali hech qaysi kassada bo'lmagan pul).
  */
+/** Yopishlar tarixidagi bir qator: kun × kassa. */
+export interface CashCloseHistoryRow {
+  /** Yopish yozuvi; yopilmagan kunda `null`. */
+  id: string | null;
+  date: string;
+  status: 'closed' | 'unclosed';
+  place: { id: string; kind: MoneyPlaceKindCode; name: string | null; userName: string | null };
+  expected: string | null;
+  counted: string | null;
+  difference: string | null;
+  note: string | null;
+  closedAt: string | null;
+  closedByName: string | null;
+  penaltyTotal: string;
+  /** Tuzatishlardan keyin izohlanmay qolgan farq (yopilmagan kunda `null`). */
+  remaining?: string | null;
+}
+
+export interface CashCloseHistory {
+  from: string;
+  to: string;
+  rows: CashCloseHistoryRow[];
+  totals: {
+    shortage: string;
+    surplus: string;
+    penalized: string;
+    closedDays: number;
+    unclosedDays: number;
+  };
+}
+
+type MoneyPlaceKindCode = 'cash_drawer' | 'owner_cash' | 'bank' | 'card' | 'click';
+
 export interface CashCloseReport {
   date: string;
   from: string;
@@ -126,6 +176,10 @@ export interface CashCloseReport {
   place: CashClosePlace;
   /** Shu kassani yopa oladi (egasi). Rahbar kassir kassasini faqat ko'radi. */
   canClose: boolean;
+  /** Undan keyingi yopilgan kun — bo'lsa, bu kunni na yopib, na qayta ochib bo'ladi. */
+  laterClosedDate?: string | null;
+  /** Faqat oxirgi yopilgan kun qayta ochiladi (rahbar). */
+  canReopen?: boolean;
   places: CashClosePlace[];
   incomeByMethod: { cash: string; click: string };
   incomeCountByMethod: { cash: number; click: number };
@@ -142,6 +196,13 @@ export interface CashCloseReport {
   /** Rahbar kiritgan / olgan pul — xarajat ham, kirim ham emas. */
   ownerIn: string;
   ownerOut: string;
+  /**
+   * «Kassadan berilishi kutilmoqda» chiqimlar soni (pul hali berilmagan,
+   * hisobdan ayirilmagan) — hal qilinmaguncha kun yopilmaydi.
+   */
+  cashAckCount?: number;
+  /** Shu kassadan «Pul topshirish» mumkinmi (kassir ishlaydigan kassada rahbarga — yo'q). */
+  canSendFrom?: boolean;
   otherNet: string;
   /** Eski mijozlar uchun: kassadan sof chiqib ketgan o'tkazma. */
   encashmentTotal: string;
@@ -256,6 +317,10 @@ export const reportsApi = {
   getWaiverPerformers: () =>
     api
       .get<IncomeRecorder[]>('/reports/finance/waivers/performers')
+      .then((r) => r.data),
+  getCashCloseHistory: (params: { from?: string; to?: string; placeId?: string }) =>
+    api
+      .get<CashCloseHistory>('/reports/finance/cash-close/history', { params })
       .then((r) => r.data),
   getCashClose: (date: string, placeId?: string) =>
     api

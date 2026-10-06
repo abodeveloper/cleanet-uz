@@ -78,6 +78,14 @@ export class PayrollAdjustment extends BaseTenantEntity {
   lossCaseId: string | null;
 
   /**
+   * Jarima qaysi KUN YOPISHDAGI kamomad uchun yozilgan. Bog'lanishsiz
+   * «bu jarima qaysi kamomadniki?» va «kamomadning qanchasi undirildi?»
+   * degan savollarga faqat izoh matnini o'qib javob topilardi.
+   */
+  @Column({ name: 'cash_close_id', type: 'uuid', nullable: true })
+  cashCloseId: string | null;
+
+  /**
    * Rag'bat (jamoa kunlik natijasi) — TIZIM yozgan mukofot. Bog'lanish
    * bekor qilishni ikki tomonga ulaydi: hisobdan bekor qilinsa rag'bat
    * ham, rag'bat sahifasidan bekor qilinsa mukofot ham yopiladi.

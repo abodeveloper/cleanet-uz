@@ -22,7 +22,7 @@ export const moneyApi = {
     api.post<MoneyTransfer>('/money/transfers', input).then((r) => r.data),
   confirm: (id: string) =>
     api.post<MoneyTransfer>(`/money/transfers/${id}/confirm`).then((r) => r.data),
-  reject: (id: string, note?: string) =>
+  reject: (id: string, note: string) =>
     api
       .post<MoneyTransfer>(`/money/transfers/${id}/reject`, { note })
       .then((r) => r.data),

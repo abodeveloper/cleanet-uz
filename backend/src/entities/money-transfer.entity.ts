@@ -16,6 +16,10 @@ import { User } from './user.entity';
  */
 @Entity('money_transfers')
 @Index('IDX_money_transfers_company_status', ['companyId', 'status', 'createdAt'])
+@Index('UQ_money_transfers_request', ['companyId', 'clientRequestId'], {
+  unique: true,
+  where: '"client_request_id" IS NOT NULL',
+})
 export class MoneyTransfer extends BaseTenantEntity {
   @Column({ name: 'from_place_id', type: 'uuid' })
   fromPlaceId: string;
@@ -62,6 +66,13 @@ export class MoneyTransfer extends BaseTenantEntity {
 
   @Column({ name: 'resolved_at', type: 'timestamptz', nullable: true })
   resolvedAt: Date | null;
+
+  /**
+   * Mijoz kaliti (oyna ochilganda yaratiladi): qayta yuborilgan so'rov
+   * ikkinchi o'tkazma yaratmaydi.
+   */
+  @Column({ name: 'client_request_id', type: 'uuid', nullable: true })
+  clientRequestId: string | null;
 
   /** Rad etish yoki bekor qilish sababi. */
   @Column({ name: 'resolve_note', type: 'text', nullable: true })

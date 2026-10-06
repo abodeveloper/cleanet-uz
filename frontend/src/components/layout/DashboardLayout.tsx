@@ -479,7 +479,11 @@ export function DashboardLayout() {
         {/* Obuna ogohlantirishi — kontentdan ustunda, e'tibordan chetda qolmasin. */}
         <SubscriptionBanner />
 
-        <main className="px-4 py-5 pb-28 sm:px-6 sm:py-6 lg:pb-8">
+        {/* Pastki bo'shliq AI yordamchi tugmasidan (`AiAssistantWidget`: kichik
+            ekranda pastdan 6rem + 3rem, katta ekranda 2.5rem + 3rem) baland:
+            aks holda sahifa oxiridagi qatorning o'ng tomoni (masalan jadvaldagi
+            «Bekor qilish») tugma ostida qolib, bosib bo'lmasdi. */}
+        <main className="px-4 py-5 pb-40 sm:px-6 sm:py-6 sm:pb-40 lg:pb-28">
           <Outlet />
         </main>
 

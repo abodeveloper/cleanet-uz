@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { join } from 'path';
 import { DataSource } from 'typeorm';
 import { LedgerService } from './ledger.service';
@@ -10,11 +11,16 @@ import { Payment } from '../../entities/payment.entity';
 import { Expense } from '../../entities/expense.entity';
 import { EmployeePayment } from '../../entities/employee-payment.entity';
 import { PayrollAdjustment } from '../../entities/payroll-adjustment.entity';
+import { MoneyPlace } from '../../entities/money-place.entity';
+import { CashCloseRecord } from '../../entities/cash-close-record.entity';
 import {
   ExpenseCategory,
   ExpensePaidBy,
   ExpenseStatus,
   LedgerAccount,
+  LedgerEntryType,
+  LedgerRefType,
+  MoneyPlaceKind,
   OrderLifecycleStatus,
   PaymentMethod,
   PaymentStatus,
@@ -35,7 +41,9 @@ const DB = {
   port: Number(process.env.DB_PORT ?? 5433),
   username: process.env.DB_USERNAME ?? 'postgres',
   password: process.env.DB_PASSWORD ?? 'postgres',
-  database: process.env.TEST_DB_NAME ?? 'cleanet_erp_test',
+  // Har int-testning O'Z bazasi: hammasi `dropSchema` bilan ishlaydi va bitta
+  // bazani ulashganda parallel yugurishda bir-birining sxemasini o'chirardi.
+  database: `${process.env.TEST_DB_NAME ?? 'cleanet_erp_test'}_ledger`,
 };
 
 const COMPANY = '11111111-1111-1111-1111-111111111111';
@@ -327,5 +335,76 @@ describe('Inkassatsiya va opening balance', () => {
     });
     const balances = await ledger.getBalances();
     expect(asOf).toBe(bal(balances, LedgerAccount.CASH));
+  });
+});
+
+/**
+ * Yopilgan kassa kuniga sanoqdan OLDINGI vaqt bilan naqd yozuv tushmasin.
+ * Ilgari davr qulfi faqat eski, korxona bo'yicha yopishga qarardi: kecha
+ * yozilgan chiqim bugun tasdiqlansa kechagi kunga tushar va bir xil pul
+ * kecha kamomad, bugun ortiqcha bo'lib ikki marta sanalardi.
+ */
+describe('Yopilgan kassa kuni', () => {
+  const PLACE = '77777777-7777-7777-7777-777777777777';
+  // Kecha Toshkent vaqti bilan: 10:00 — harakat, 20:00 — sanoq, 21:00 — sanoqdan keyin.
+  const yesterday = new Date(Date.now() - 24 * 3_600_000 + 5 * 3_600_000)
+    .toISOString()
+    .slice(0, 10);
+  const at = (hh: number) => new Date(`${yesterday}T${String(hh).padStart(2, '0')}:00:00+05:00`);
+  const posting = (occurredAt: Date, refType = LedgerRefType.EXPENSE) => ({
+    entryType: LedgerEntryType.EXPENSE,
+    refType,
+    refId: randomUUID(),
+    occurredAt,
+    note: null,
+    lines: [
+      { account: LedgerAccount.OPERATING_EXPENSE, debit: 1000 },
+      { account: LedgerAccount.CASH, credit: 1000, placeId: PLACE },
+    ],
+  });
+
+  beforeAll(async () => {
+    await ds.getRepository(MoneyPlace).save(
+      ds.getRepository(MoneyPlace).create({
+        id: PLACE,
+        companyId: COMPANY,
+        kind: MoneyPlaceKind.CASH_DRAWER,
+        name: 'Ikkinchi stol',
+        userId: null,
+        archivedAt: null,
+      }),
+    );
+    await ds.getRepository(CashCloseRecord).save(
+      ds.getRepository(CashCloseRecord).create({
+        companyId: COMPANY,
+        placeId: PLACE,
+        businessDate: yesterday,
+        countedCash: '0.00',
+        expectedCash: '0.00',
+        difference: '0.00',
+        closedAt: at(20),
+      }),
+    );
+  });
+
+  it('sanoqdan oldingi vaqtga naqd yozuv rad etiladi', async () => {
+    await expect(ledger.post(ds.manager, posting(at(10)), { companyId: COMPANY })).rejects.toThrow(
+      /kassa yopilgan/,
+    );
+  });
+
+  it('sanoqdan keyingi harakat (o‘sha kun kechqurun) o‘tadi', async () => {
+    await expect(
+      ledger.post(ds.manager, posting(at(21)), { companyId: COMPANY }),
+    ).resolves.toBeUndefined();
+  });
+
+  it('ruxsat berilgan yozuvlar o‘tadi: yopishning o‘zi va `allowClosedDay`', async () => {
+    await expect(
+      ledger.post(ds.manager, posting(at(10), LedgerRefType.CASH_CLOSE), { companyId: COMPANY }),
+    ).resolves.toBeUndefined();
+    await expect(
+      ledger.post(ds.manager, posting(at(10)), { companyId: COMPANY, allowClosedDay: true }),
+    ).resolves.toBeUndefined();
   });
 });

@@ -57,6 +57,18 @@ export function useCashClose(date: string, placeId?: string) {
   });
 }
 
+/** Yopishlar tarixi — davr bo'yicha (kamomad, ortiqcha, yopilmagan kunlar). */
+export function useCashCloseHistory(
+  params: { from?: string; to?: string; placeId?: string },
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['reports', 'finance', 'cash-close', 'history', params],
+    queryFn: () => reportsApi.getCashCloseHistory(params),
+    enabled,
+  });
+}
+
 export function useSaveCashClose() {
   const queryClient = useQueryClient();
   return useMutation({

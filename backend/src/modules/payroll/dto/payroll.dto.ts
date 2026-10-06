@@ -487,6 +487,15 @@ export class RecordPayrollAdjustmentDto {
   @IsOptional()
   @IsUUID()
   orderItemId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Qaysi kun yopishdagi kamomad uchun (faqat jarima). Yopishlar ' +
+      'tarixida «undirilgan» summa shu bog‘lanishdan hisoblanadi.',
+  })
+  @IsOptional()
+  @IsUUID()
+  cashCloseId?: string;
 }
 
 export class RecordEmployeePaymentDto {
@@ -521,6 +530,15 @@ export class RecordEmployeePaymentDto {
   @IsOptional()
   @IsUUID('4', { message: 'Pul joyi noto‘g‘ri' })
   sourcePlaceId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      '«Yopilgan kunni tuzatish»: shu yopilgan kunda berilib, yozilmay qolgan pul. ' +
+      'Naqdga tegmaydi — o‘sha kunning kamomadini izohlaydi.',
+  })
+  @IsOptional()
+  @IsUUID('4', { message: 'Yopilgan kun noto‘g‘ri' })
+  cashCloseId?: string;
 }
 
 export class UpdateEmployeePaymentDto {

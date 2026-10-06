@@ -14,6 +14,7 @@ export type {
 } from './schemas/auth.schema';
 export {
   useLogin,
+  useFaceLogin,
   useUpdateProfile,
   useChangePassword,
   useMyCompany,

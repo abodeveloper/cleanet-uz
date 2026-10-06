@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/select';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { useTranslation } from '@/i18n';
+import { useLabels } from '@/i18n/useLabels';
 import { useExpensePayers } from '@/modules/expenses';
 import { useSaveCard, type MoneyPlace } from '@/modules/money';
 
@@ -32,6 +33,9 @@ const NO_OWNER = '__none__';
  * Egasi ixtiyoriy — u kartadan pul topshira oladi va oylik bera oladi.
  * O'chirilmaydi, arxivlanadi: daftarda uning tarixi turibdi.
  */
+/** Kimni mas'ul qilish mumkin — server qoidasi bilan bir xil (`MONEY_PLACE_HOLDER_ROLES`). */
+const HOLDER_ROLES = new Set(['company_admin', 'cashier']);
+
 export function MoneyCardDialog({
   open,
   onOpenChange,
@@ -49,6 +53,7 @@ export function MoneyCardDialog({
   const { t } = useTranslation();
   const save = useSaveCard();
   const { data: staff = [] } = useExpensePayers(open);
+  const { roles } = useLabels();
   const [name, setName] = useState('');
   const [owner, setOwner] = useState(NO_OWNER);
 
@@ -98,11 +103,16 @@ export function MoneyCardDialog({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={NO_OWNER}>{t(`${g}.noOwner`)}</SelectItem>
-                {staff.map((u) => (
-                  <SelectItem key={u.id} value={u.id}>
-                    {u.fullName}
-                  </SelectItem>
-                ))}
+                {/* Faqat rahbar va kassir: egasi shu joydan pul topshiradi va
+                    oylik beradi. Eski yozuvdagi boshqa roldagi ega ham
+                    ko'rinib tursin (aks holda tanlov bo'sh ko'rinardi). */}
+                {staff
+                  .filter((u) => HOLDER_ROLES.has(u.role) || u.id === card?.userId)
+                  .map((u) => (
+                    <SelectItem key={u.id} value={u.id}>
+                      {roles[u.role] ? `${u.fullName} · ${roles[u.role]}` : u.fullName}
+                    </SelectItem>
+                  ))}
               </SelectContent>
             </Select>
             <p className="text-xs text-muted-foreground">{t(`${g}.ownerHint`)}</p>

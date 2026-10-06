@@ -47,6 +47,7 @@ import {
   StatRow,
   Text,
   TextField,
+  Callout,
 } from '~/components/ui';
 import { useFormatDate, useLabels, useTranslation } from '~/i18n';
 import { formatMoney, toNumberValue } from '~/lib/format';
@@ -270,7 +271,15 @@ function ExpenseCard({
         <View className="items-end gap-1">
           <Text variant="subheading">{formatMoney(expense.amount)}</Text>
           <Badge
-            label={labels.expenseStatus[expense.status] ?? expense.status}
+            label={
+              expense.awaitingCash
+                ? t('cashAck.awaiting')
+                : expense.status === 'pending'
+                  ? t('expenses.awaitingOwner')
+                  : expense.checkResult === 'unjustified'
+                    ? t('expenses.check.unjustified.badge')
+                    : (labels.expenseStatus[expense.status] ?? expense.status)
+            }
             tone={
               expense.status === 'approved'
                 ? 'success'
@@ -290,9 +299,9 @@ function ExpenseCard({
         />
       ) : null}
 
-      {(canReview && expense.status === 'pending') || canDelete ? (
+      {(canReview && expense.status === 'pending' && !expense.awaitingCash) || canDelete ? (
         <ActionRow>
-          {canReview && expense.status === 'pending' ? (
+          {canReview && expense.status === 'pending' && !expense.awaitingCash ? (
             <>
               {/* Rad etish sababi bilan: usiz xodim nima uchun rad
                   etilganini bilmaydi va yana o'shani kiritadi. */}
@@ -441,6 +450,12 @@ function CreateExpenseSheet({
               onChange={setSourcePick}
               options={sources.map((p) => ({ value: p.id, label: placeName(p) }))}
             />
+          ) : null}
+          {/* Kassir ishlaydigan kassa: rahbar yozgan chiqim kassir tasdig'ini kutadi. */}
+          {paidBy === 'company_cash' &&
+          ((role !== 'company_admin' && role !== 'cashier') ||
+            (source?.kind === 'cash_drawer' && source.instantIn === false)) ? (
+            <Callout tone="info" title={t('cashAck.dialogHint')} />
           ) : null}
           {paidBy === 'employee' ? (
             <Select

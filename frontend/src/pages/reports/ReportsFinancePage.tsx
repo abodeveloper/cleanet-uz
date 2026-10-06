@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   PieChart,
+  Scale,
   TrendingUp,
   TrendingDown,
   Wallet,
@@ -468,6 +469,28 @@ export function ReportsFinancePage() {
                       })}
                     </span>
                   ) : undefined
+                }
+              />
+              {/* Kassa kamomadi — kun yopishda sanalgan pul hisobdan kam
+                  chiqqani. FOYDAGA KIRADI (yo'qolgan pul — zarar); karta
+                  yopishlar tarixiga olib boradi. */}
+              <FinanceSummaryCard
+                icon={Scale}
+                label={t("reports.finance.cashShortage")}
+                value={formatMoney(
+                  Number(data.cashShortage ?? 0) > 0
+                    ? Number(data.cashShortage)
+                    : -Number(data.cashSurplus ?? 0),
+                )}
+                tone={Number(data.cashShortage ?? 0) > 0 ? "red" : "amber"}
+                hint={t("reports.hints.cashShortage")}
+                footer={
+                  <Link
+                    to="/finance/closed-days"
+                    className="text-xs font-medium text-primary hover:underline"
+                  >
+                    {t("reports.finance.cashShortageLink")}
+                  </Link>
                 }
               />
             </div>

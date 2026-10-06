@@ -54,7 +54,10 @@ export function OwnerMovementDialog({
   const { t } = useTranslation();
   const create = useCreateOwnerMovement();
   // Faqat rahbar boshqaradigan joylar; Click'dan olinmaydi va unga kiritilmaydi.
-  const usable = places.filter((p) => p.canSend && p.kind !== 'click');
+  // Kassir ishlaydigan umumiy kassaga rahbar o'zicha tegmaydi (server ham rad etadi).
+  const usable = places.filter(
+    (p) => (p.canTransferFrom ?? p.canSend) && p.kind !== 'click',
+  );
   const [placeId, setPlaceId] = useState('');
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');

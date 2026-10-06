@@ -21,7 +21,7 @@ import {
   WaiversQueryDto,
 } from './dto/finance-report-query.dto';
 import { ReportsQueryDto } from './dto/reports-query.dto';
-import { CashCloseQueryDto } from './dto/cash-close-query.dto';
+import { CashCloseHistoryQueryDto, CashCloseQueryDto } from './dto/cash-close-query.dto';
 import { SaveCashCloseDto } from './dto/save-cash-close.dto';
 import { CashCloseService } from './cash-close.service';
 import { PlaceStatementService } from './place-statement.service';
@@ -111,6 +111,15 @@ export class ReportsController {
   })
   getCashClose(@Query() query: CashCloseQueryDto, @CurrentUser() user: AuthUser) {
     return this.cashClose.get(query, user);
+  }
+
+  @Get('finance/cash-close/history')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({
+    summary: 'Yopishlar tarixi: har kun × kassa — farq, kim yopdi, undirilgan jarima, yopilmagan kunlar',
+  })
+  getCashCloseHistory(@Query() query: CashCloseHistoryQueryDto, @CurrentUser() user: AuthUser) {
+    return this.cashClose.history(query, user);
   }
 
   @Get('finance/places/:id/statement')

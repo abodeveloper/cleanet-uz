@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
   IsInt,
   IsNotEmpty,
@@ -93,4 +94,14 @@ export class UpdateCompanyDto {
   @IsString()
   @MaxLength(500)
   address?: string;
+
+  /**
+   * Platforma faqat O'CHIRA oladi (`false`) — hamma rahbar qulflanib
+   * qolganda korxonani qutqarish uchun. Yoqish faqat rahbarning o'zida:
+   * u o'z yuzini kiritgan bo'lishi shart.
+   */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  faceLoginRequired?: boolean;
 }

@@ -31,6 +31,8 @@ import { TaskCardOrderRef } from "@/pages/tasks/taskCardParts";
 import { Pagination } from "@/modules/pagination/components/Pagination";
 import { useListFilters } from "@/hooks/useListFilters";
 import { Button } from "@/components/ui/button";
+import { useAuthStore } from "@/stores/auth-store";
+import { canReceiveCash } from "@/lib/role-access";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
 import { cn, formatMoney } from "@/lib/utils";
@@ -77,7 +79,8 @@ function OrderHandoverBlock({
   orderNumber: number;
   customerName?: string | null;
   payments: PendingHandoverPayment[];
-  onConfirm: (p: PendingHandoverPayment) => void;
+  /** `undefined` — ko'rish rejimi (rahbar): pulni faqat kassir qabul qiladi. */
+  onConfirm?: (p: PendingHandoverPayment) => void;
   isConfirming: boolean;
   methodLabel: (method: string) => string;
 }) {
@@ -155,18 +158,20 @@ function OrderHandoverBlock({
                 {formatMoney(payment.amount)}
               </p>
 
-              <Button
-                size="sm"
-                variant={isCash ? "default" : "outline"}
-                className="w-full shrink-0 sm:w-auto sm:justify-self-end"
-                onClick={() => onConfirm(payment)}
-                disabled={isConfirming}
-              >
-                <CheckCircle2 className="size-3.5" />
-                {isCash
-                  ? t("cashHandover.acceptCash")
-                  : t("cashHandover.confirm")}
-              </Button>
+              {onConfirm ? (
+                <Button
+                  size="sm"
+                  variant={isCash ? "default" : "outline"}
+                  className="w-full shrink-0 sm:w-auto sm:justify-self-end"
+                  onClick={() => onConfirm(payment)}
+                  disabled={isConfirming}
+                >
+                  <CheckCircle2 className="size-3.5" />
+                  {isCash
+                    ? t("cashHandover.acceptCash")
+                    : t("cashHandover.confirm")}
+                </Button>
+              ) : null}
             </li>
           );
         })}
@@ -189,6 +194,8 @@ function DriverHandoverCard({
   const [confirmAllOpen, setConfirmAllOpen] = useState(false);
   const [confirmSingle, setConfirmSingle] =
     useState<PendingHandoverPayment | null>(null);
+  // Pulni faqat KASSIR qabul qiladi (kassa-model.md, 0-qoida); rahbar ko'radi.
+  const canReceive = canReceiveCash(useAuthStore((s) => s.user?.role));
 
   const driverId = payments[0]?.collectedBy?.id ?? "";
   const driverName = payments[0]?.collectedBy?.fullName ?? "—";
@@ -284,19 +291,21 @@ function DriverHandoverCard({
                   {formatMoney(String(total))}
                 </p>
               </div>
-              <Button
-                size="sm"
-                className="w-full shrink-0 sm:w-auto"
-                onClick={() => setConfirmAllOpen(true)}
-                disabled={
-                  confirmDriverHandover.isPending ||
-                  !driverId ||
-                  cashTotal <= 0
-                }
-              >
-                <CheckCircle2 className="size-4" />
-                {t("cashHandover.confirmAll")}
-              </Button>
+              {canReceive ? (
+                <Button
+                  size="sm"
+                  className="w-full shrink-0 sm:w-auto"
+                  onClick={() => setConfirmAllOpen(true)}
+                  disabled={
+                    confirmDriverHandover.isPending ||
+                    !driverId ||
+                    cashTotal <= 0
+                  }
+                >
+                  <CheckCircle2 className="size-4" />
+                  {t("cashHandover.confirmAll")}
+                </Button>
+              ) : null}
             </div>
           </div>
         </div>
@@ -333,7 +342,7 @@ function DriverHandoverCard({
                   orderNumber={first.order.orderNumber}
                   customerName={first.order.customer?.fullName}
                   payments={group}
-                  onConfirm={setConfirmSingle}
+                  onConfirm={canReceive ? setConfirmSingle : undefined}
                   isConfirming={confirmHandover.isPending}
                   methodLabel={methodLabel}
                 />
@@ -379,11 +388,12 @@ function DriverHandoverCard({
           isLoading={
             confirmHandover.isPending || resolveDigital.isPending
           }
-          onConfirmCash={(acceptedAmount) => {
+          onConfirmCash={(acceptedAmount, note) => {
             confirmHandover.mutate(
               {
                 paymentId: confirmSingle.id,
                 amount: acceptedAmount,
+                note,
               },
               { onSuccess: () => setConfirmSingle(null) },
             );

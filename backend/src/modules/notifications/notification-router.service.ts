@@ -1058,8 +1058,10 @@ export class NotificationRouterService {
           break;
         }
 
+        // «Naqd pulni qabul qilganda tasdiqlang» — buyruq faqat qabul qila
+        // oladigan odamga, ya'ni KASSIRGA (0-qoida).
         const staff = (
-          await this.recipients.financeStaffAndAdmins(companyId)
+          await this.recipients.cashReceivers(companyId)
         ).filter((id) => id !== event.performedById);
         const isAdvance = event.metadata?.advance === true;
         const amount = this.metaAmount(event);

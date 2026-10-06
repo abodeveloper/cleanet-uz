@@ -8,6 +8,9 @@ import { InjectRepository } from '@nestjs/typeorm';
 import {
   Brackets,
   DataSource,
+  In,
+  IsNull,
+  Not,
   Repository,
   type SelectQueryBuilder,
 } from 'typeorm';
@@ -22,6 +25,7 @@ import {
   ExpensePaidBy,
   FinancialAuditAction,
   FinancialAuditEntityType,
+  LedgerAccount,
   LedgerRefType,
   UserRole,
 } from '../../common/enums';
@@ -50,6 +54,9 @@ import { FinancialAuditService } from '../../common/services/financial-audit.ser
 import { resolveDateRange } from '../../common/utils/date-range.util';
 import { AuthUser } from '../../common/interfaces/auth.interface';
 import { Expense } from '../../entities/expense.entity';
+import { LedgerEntry } from '../../entities/ledger-entry.entity';
+import { MoneyPlace } from '../../entities/money-place.entity';
+import { canManagePlace, isCashierHeld } from '../ledger/money-place-rules';
 import { User } from '../../entities/user.entity';
 import {
   CreateExpenseDto,
@@ -125,7 +132,9 @@ export class ExpensesService {
               companyId,
               COMPANY_ACTIONS.EXPENSE_APPROVE,
             )
-          : [],
+          : kind === 'cash_ack'
+            ? await this.cashAckRecipients(companyId, expense.sourcePlaceId)
+            : [],
       createdById: expense.createdById,
       payerId: expense.payerId,
       actorId: actor.userId,
@@ -148,7 +157,9 @@ export class ExpensesService {
     // kod emas, to'liq o'zbekcha nom bo'lishi kerak.
     const actorLabel = actorLabelUz(actorRole, actorName);
     const title =
-      kind === 'pending'
+      kind === 'cash_ack'
+        ? 'Kassadan pul berilganini tasdiqlang'
+        : kind === 'pending'
         ? 'Chiqim tasdiqlashni kutmoqda'
         : kind === 'approved'
           ? `${actorLabel} chiqimni tasdiqladi`
@@ -156,6 +167,7 @@ export class ExpensesService {
 
     const body = [
       kind === 'pending' ? `Kiritgan: ${actorLabel}` : null,
+      kind === 'cash_ack' ? `Yozdi: ${actorLabel}` : null,
       `Turi: ${expenseCategoryLabelUz(expense.category)}`,
       `Summa: ${formatSom(expense.amount)}`,
       kind === 'pending' && payerName
@@ -179,7 +191,9 @@ export class ExpensesService {
         expenseId: expense.id,
         // Kutayotgan chiqim — to'g'ridan-to'g'ri navbat tabiga.
         url:
-          kind === 'pending'
+          kind === 'cash_ack'
+            ? '/finance/cashboxes'
+            : kind === 'pending'
             ? '/finance/expenses?tab=queue'
             : '/finance/expenses',
         // Xom qiymatlar — nom va formatlash mijoz tilida bo'ladi.
@@ -213,6 +227,72 @@ export class ExpensesService {
     );
   }
 
+  /**
+   * Odam shu kassaning pulini HAQIQATAN ushlab turadimi — ya'ni pulni o'zi
+   * bera oladimi (`docs/agents/kassa-model.md`, 2-qoida). Kassani boshqaradi
+   * va u kassir ishlaydigan umumiy kassa emas (rahbar uchun, `isCashierHeld`).
+   * Ushlab turgan odam yozsa — pul darhol chiqadi; boshqa odam yozsa — u
+   * «Pul berildi» deguncha chiqmagan hisoblanadi.
+   */
+  private async holdsCash(
+    manager: DataSource['manager'],
+    companyId: string,
+    placeId: string,
+    user: Pick<AuthUser, 'userId' | 'role'>,
+  ): Promise<boolean> {
+    const place = await manager.findOne(MoneyPlace, {
+      where: { id: placeId, companyId },
+      select: { id: true, kind: true, userId: true },
+    });
+    if (!place || !canManagePlace(place, user)) return false;
+    // Rahbar sexdagi umumiy kassaning pulini ushlab turmaydi (0-qoida).
+    return !isCashierHeld(place, user);
+  }
+
+  /**
+   * Chiqim holati — BITTA qoida:
+   * - korxona puli (kassa/karta/bank): pulni ushlab turgan odam yozsa —
+   *   `approved` (pul chiqdi), aks holda `pending` = «kassadan berilishi
+   *   kutilmoqda» (beruvchi tasdiqlaydi);
+   * - cho'ntagidan: rahbar (yoki sozlamada tasdiqlovchi) yozsa — `approved`,
+   *   aks holda `pending` = «rahbar tasdig'i kutilmoqda» (bu QARZ qarori).
+   */
+  private async statusFor(
+    manager: DataSource['manager'],
+    companyId: string,
+    expense: Pick<Expense, 'paidBy' | 'sourcePlaceId'>,
+    user: AuthUser,
+    canApprove: boolean,
+  ): Promise<ExpenseStatus> {
+    if (expense.paidBy !== ExpensePaidBy.EMPLOYEE && expense.sourcePlaceId) {
+      return (await this.holdsCash(manager, companyId, expense.sourcePlaceId, user))
+        ? ExpenseStatus.APPROVED
+        : ExpenseStatus.PENDING;
+    }
+    return canApprove ? ExpenseStatus.APPROVED : ExpenseStatus.PENDING;
+  }
+
+  /** «Kassadan berilishi kutilmoqda» — kim beradi: shu kassaning pulini ushlab turganlar. */
+  private async cashAckRecipients(companyId: string, placeId: string | null) {
+    if (!placeId) return [];
+    const staff = await this.userRepo.find({
+      where: { companyId, isActive: true, role: In([UserRole.COMPANY_ADMIN, UserRole.CASHIER]) },
+      select: { id: true, role: true },
+    });
+    const out: string[] = [];
+    for (const u of staff) {
+      if (await this.holdsCash(this.dataSource.manager, companyId, placeId, { userId: u.id, role: u.role })) {
+        out.push(u.id);
+      }
+    }
+    return out;
+  }
+
+  /** Korxona puli chiqimi «kassadan berilishi kutilmoqda» holatidami. */
+  private awaitsCash(e: Pick<Expense, 'status' | 'paidBy'>): boolean {
+    return e.status === ExpenseStatus.PENDING && e.paidBy !== ExpensePaidBy.EMPLOYEE;
+  }
+
   /** Chiqim audit snapshoti (asosiy maydonlar). */
   private expenseSnapshot(e: Expense): Record<string, unknown> {
     return {
@@ -236,12 +316,31 @@ export class ExpensesService {
     manager: DataSource['manager'],
     expense: Expense,
     userId?: string | null,
+    opts: {
+      /**
+       * Oldingi yozuv sanasi (tahrirda — o'zgarishdan OLDINGI `spentAt`):
+       * teskari yozuv o'sha kunga tushsin, aks holda kechagi chiqim tahriri
+       * bugungi kassa hisobida «manfiy chiqim» bo'lib chiqardi.
+       */
+      reverseAt?: Date;
+      /**
+       * Yopilgan kundagi chiqimni «Xato yozuv» qilish: teskari va yangi yozuv
+       * o'sha kunga tushadi, naqd qatori sof 0 (`check`). Boshqa joyda — yo'q.
+       */
+      allowClosedDay?: boolean;
+    } = {},
   ): Promise<void> {
+    await this.fillCashSource(manager, expense);
     await this.ledgerService.reverseByRef(
       manager,
       LedgerRefType.EXPENSE,
       expense.id,
-      { createdById: userId, note: 'Chiqim yangilandi (teskari)' },
+      {
+        createdById: userId,
+        note: 'Chiqim yangilandi (teskari)',
+        occurredAt: opts.reverseAt,
+        allowClosedDay: opts.allowClosedDay,
+      },
     );
     await this.ledgerService.postSource(
       manager,
@@ -249,7 +348,64 @@ export class ExpensesService {
         expense,
         await this.ledgerService.placeKind(manager, expense.sourcePlaceId),
       ),
-      { createdById: userId },
+      { createdById: userId, allowClosedDay: opts.allowClosedDay },
+    );
+  }
+
+  /**
+   * Korxona pulidan qilingan chiqimning kassasi — tanlanmagan bo'lsa YOZGAN
+   * odamniki (pulni kassadan u olgan). Ilgari manba bo'sh qolar va kassa
+   * TASDIQLOVCHIDAN aniqlanardi: operator sexdagi kassadan bergan pul rahbar
+   * tasdiqlagach «Rahbar kassasi»dan ayirilardi — sexda kamomad chiqardi.
+   * Eski yozuvlar ham birinchi tegilganda shu yerda to'ldiriladi.
+   */
+  private async fillCashSource(manager: DataSource['manager'], expense: Expense) {
+    if (
+      expense.sourcePlaceId ||
+      expense.paidBy === ExpensePaidBy.EMPLOYEE ||
+      expense.category === ExpenseCategory.SALARY
+    ) {
+      return;
+    }
+    // Avval daftar: pul QAYERDAN chiqqani allaqachon yozilgan bo'lsa — o'sha
+    // (aks holda eski chiqim tahrirda boshqa kassaga ko'chib ketardi).
+    const posted = expense.id
+      ? await manager.findOne(LedgerEntry, {
+          where: {
+            companyId: expense.companyId,
+            refType: LedgerRefType.EXPENSE,
+            refId: expense.id,
+            account: LedgerAccount.CASH,
+            placeId: Not(IsNull()),
+          },
+          select: { id: true, placeId: true },
+          order: { createdAt: 'ASC' },
+        })
+      : null;
+    const placeId =
+      posted?.placeId ??
+      (await this.ledgerService.actorCashPlace(manager, expense.companyId, expense.createdById));
+    if (!placeId) return;
+    expense.sourcePlaceId = placeId;
+    if (expense.id) {
+      await manager.update(Expense, { id: expense.id }, { sourcePlaceId: placeId });
+    }
+  }
+
+  /**
+   * Tasdiqlanmagan naqd chiqim ham yopilgan kunning sanoqdan oldingi vaqtiga
+   * yozilmasin: tasdiqlanganda u o'sha kunga tushadi va sanalgan pulda
+   * aks etgan harakat ikkinchi marta ayiriladi.
+   */
+  private async assertPendingCashDayOpen(manager: DataSource['manager'], expense: Expense) {
+    if (expense.status !== ExpenseStatus.PENDING) return;
+    await this.fillCashSource(manager, expense);
+    if (!expense.sourcePlaceId || expense.paidBy === ExpensePaidBy.EMPLOYEE) return;
+    await this.ledgerService.assertCashDayOpen(
+      manager,
+      expense.companyId,
+      expense.sourcePlaceId,
+      expense.spentAt,
     );
   }
 
@@ -355,11 +511,26 @@ export class ExpensesService {
   async create(dto: CreateExpenseDto, user: AuthUser) {
     this.assertNotManualSalary(dto.category);
     const companyId = this.tenantService.requireCompanyId();
-    const spentAt = dto.spentAt ? new Date(dto.spentAt) : new Date();
+    let spentAt = dto.spentAt ? new Date(dto.spentAt) : new Date();
     await this.periodLock.assertOpen(spentAt, 'chiqim');
     const selfApproves = await this.canApprove(user, companyId);
     const { paidBy, payerId } = await this.resolvePaidBy(dto, user, companyId);
-    const sourcePlaceId = await this.resolveSource(dto.sourcePlaceId, paidBy, user, companyId);
+    let sourcePlaceId = await this.resolveSource(dto.sourcePlaceId, paidBy, user, companyId);
+    // «Yopilgan kunni tuzatish» (4-qoida): unutilgan chiqim o'sha kunga,
+    // o'sha kassaga, sanoqdan OLDINGI vaqt bilan — naqdga tegmaydi.
+    if (dto.cashCloseId) {
+      if (paidBy === ExpensePaidBy.EMPLOYEE) {
+        throw new BadRequestException('Yopilgan kunni tuzatish — faqat kassadan berilgan chiqim uchun');
+      }
+      const target = await this.ledgerService.closeCorrectionTarget(
+        this.dataSource.manager,
+        companyId,
+        dto.cashCloseId,
+        user,
+      );
+      sourcePlaceId = target.placeId;
+      spentAt = target.at;
+    }
     // Tovon buyumga bog'langan bo'lsa — uni YO'QOTISH ISHIGA ham bog'laymiz.
     // Aks holda chiqim «Chiqimlar» sahifasidan yozilganda ish bo'yicha
     // ko'rinmay qolar va tergov «tovon berilmagan» bo'lib turaverardi.
@@ -368,6 +539,17 @@ export class ExpensesService {
       : null;
 
     const saved = await this.dataSource.transaction(async (manager) => {
+      // Manba tanlanmagan bo'lsa — pul bergan odamning odatiy joyi.
+      const source =
+        sourcePlaceId ??
+        (paidBy === ExpensePaidBy.EMPLOYEE
+          ? null
+          : await this.ledgerService.actorCashPlace(manager, companyId, user.userId));
+      // Tuzatish — pul allaqachon ketgan (sanoq ko'rgan): darhol o'tadi.
+      const status = dto.cashCloseId
+        ? ExpenseStatus.APPROVED
+        : await this.statusFor(manager, companyId, { paidBy, sourcePlaceId: source }, user, selfApproves);
+      const approved = status === ExpenseStatus.APPROVED;
       const expense = await manager.save(
         manager.create(Expense, {
           companyId,
@@ -378,19 +560,23 @@ export class ExpensesService {
           lossCaseId,
           receiptUrl: dto.receiptUrl?.trim() || null,
           spentAt,
-          status: selfApproves ? ExpenseStatus.APPROVED : ExpenseStatus.PENDING,
+          status,
           paidBy,
           payerId,
-          sourcePlaceId,
+          sourcePlaceId: source,
+          cashCloseId: dto.cashCloseId ?? null,
           reimbursedAt: null,
           reimbursedAmount: '0.00',
           reimbursementPaymentId: null,
           createdById: user.userId,
           createdByRole: user.role,
-          reviewedById: selfApproves ? user.userId : null,
-          reviewedAt: selfApproves ? new Date() : null,
+          reviewedById: approved ? user.userId : null,
+          reviewedAt: approved ? new Date() : null,
+          // Rahbar (ko'rib chiquvchi) o'zi yozgani — ko'rib chiqish shart emas.
+          ...(selfApproves ? { checkedAt: new Date(), checkedById: user.userId, checkResult: 'ok' as const } : {}),
         }),
       );
+      await this.assertPendingCashDayOpen(manager, expense);
       // Darhol tasdiqlangan bo'lsa — darhol defterga (aks holda PENDING, no-op).
       await this.syncExpenseLedger(manager, expense, user.userId);
       if (expense.status === ExpenseStatus.APPROVED) {
@@ -412,7 +598,12 @@ export class ExpensesService {
     // Tasdiq kutayotgan chiqim ko'rinmay qolmasin: ilgari uni faqat
     // dashboardga tasodifan ko'z tushgan odam sezardi.
     if (saved.status === ExpenseStatus.PENDING) {
-      await this.notifyExpense(companyId, saved, user, 'pending');
+      await this.notifyExpense(
+        companyId,
+        saved,
+        user,
+        this.awaitsCash(saved) ? 'cash_ack' : 'pending',
+      );
     }
     return this.findOneMapped(saved.id, user);
   }
@@ -442,6 +633,12 @@ export class ExpensesService {
     }
 
     const before = this.expenseSnapshot(expense);
+    const previousSpentAt = expense.spentAt;
+    // Pul harakatini o'zgartiradigan maydonlar — o'zgarsa kassir qayta tasdiqlaydi.
+    const cashKey = (e: Expense) =>
+      `${Number(e.amount).toFixed(2)}|${e.sourcePlaceId}|${e.paidBy}|${new Date(e.spentAt).toISOString()}`;
+    const cashBefore = cashKey(expense);
+    const statusBefore = expense.status;
     // To'lovchi almashishi mumkin — eskisining hisobi ham qayta yig'ilsin.
     const previousPayerId = expense.payerId;
 
@@ -482,10 +679,36 @@ export class ExpensesService {
       expense.rejectReason = null;
     }
 
+    let notifyKind: 'cash_ack' | 'pending' | null =
+      statusBefore === ExpenseStatus.REJECTED && expense.status === ExpenseStatus.PENDING
+        ? this.awaitsCash(expense) ? 'cash_ack' : 'pending'
+        : null;
     await this.dataSource.transaction(async (manager) => {
+      // Pul tomoni o'zgarsa holat QAYTA hal qilinadi — tahrir qilgan odam
+      // endi «yozgan» odam: pulni o'zi ushlab tursa chiqim darhol o'tadi,
+      // aks holda pulni beradigan odam yana «Pul berildi» deydi. Izoh/chek
+      // tuzatilsa holat o'zgarmaydi (kassir izohni tuzatib tasdiqni chetlab
+      // o'ta olmaydi).
+      const cashAfter = cashKey(expense);
+      if (cashAfter !== cashBefore) {
+        const status = await this.statusFor(manager, companyId, expense, user, canApprove);
+        expense.status = status;
+        expense.reviewedById = status === ExpenseStatus.APPROVED ? user.userId : null;
+        expense.reviewedAt = status === ExpenseStatus.APPROVED ? new Date() : null;
+        expense.rejectReason = null;
+        notifyKind =
+          status === ExpenseStatus.PENDING ? (this.awaitsCash(expense) ? 'cash_ack' : 'pending') : null;
+      }
       await manager.save(expense);
-      // Summa/usul/holat o'zgargan bo'lsa — defter yozuvini moslaymiz.
-      await this.syncExpenseLedger(manager, expense, user.userId);
+      // Pul tomoni (summa, manba, kim to'lagani, sana) yoki holat o'zgargandagina
+      // daftar va yopilgan kun tekshiruvi: izoh/chek tuzatilsa daftarga
+      // tegilmaydi, ya'ni yopilgan kundagi chiqimning izohini ham tuzatsa bo'ladi.
+      if (cashAfter !== cashBefore || expense.status !== statusBefore) {
+        await this.assertPendingCashDayOpen(manager, expense);
+        await this.syncExpenseLedger(manager, expense, user.userId, {
+          reverseAt: previousSpentAt,
+        });
+      }
       await this.resyncReimbursements(
         manager,
         companyId,
@@ -506,6 +729,7 @@ export class ExpensesService {
         manager,
       );
     });
+    if (notifyKind) await this.notifyExpense(companyId, expense, user, notifyKind);
     return this.findOneMapped(id, user);
   }
 
@@ -531,7 +755,14 @@ export class ExpensesService {
         manager,
         LedgerRefType.EXPENSE,
         expense.id,
-        { createdById: user.userId, note: "Chiqim o'chirildi (teskari)" },
+        {
+          createdById: user.userId,
+          note: "Chiqim o'chirildi (teskari)",
+          // Chiqimning O'Z kuniga: o'sha kun yopilgan bo'lsa daftar rad etadi
+          // (sanalgan pulda chiqim allaqachon aks etgan), ochiq bo'lsa
+          // bugungi kassa hisobida «manfiy chiqim» paydo bo'lmaydi.
+          occurredAt: expense.spentAt,
+        },
       );
       // Audit: o'chirilgan yozuv snapshoti tarixda qoladi.
       await this.audit.record(
@@ -586,6 +817,15 @@ export class ExpensesService {
 
     if (query.status) {
       qb.andWhere('e.status = :status', { status: query.status });
+    }
+    if (query.paidBy) {
+      qb.andWhere('e.paid_by = :paidBy', { paidBy: query.paidBy });
+    }
+    if (query.needsCheck) {
+      // «Ko'rib chiqish» navbati (3-qoida): o'tgan, hali ko'rilmagan.
+      qb.andWhere('e.status = :approved', { approved: ExpenseStatus.APPROVED })
+        .andWhere('e.checked_at IS NULL')
+        .andWhere('e.category != :salaryCat', { salaryCat: ExpenseCategory.SALARY });
     }
     if (query.category) {
       qb.andWhere('e.category = :category', { category: query.category });
@@ -653,6 +893,11 @@ export class ExpensesService {
     if (expense.status !== ExpenseStatus.PENDING) {
       throw new BadRequestException("Bu chiqim allaqachon ko'rib chiqilgan");
     }
+    // Korxona puli: savol «pul berildimi?» — uni pulni USHLAB TURGAN odam
+    // hal qiladi (kassirsiz sexda — rahbarning o'zi). Bitta qoida, ikki eshik.
+    if (this.awaitsCash(expense)) {
+      return this.cashAck(id, status === ExpenseStatus.APPROVED, reason, user);
+    }
     // Tasdiqlash/rad etish shu kun hisobiga ta'sir qiladi — yopilgan bo'lsa bloklaymiz.
     await this.periodLock.assertOpen(expense.spentAt, 'chiqim');
 
@@ -664,7 +909,12 @@ export class ExpensesService {
 
     await this.dataSource.transaction(async (manager) => {
       await manager.save(expense);
-      // APPROVED bo'lsa defterga yoziladi; REJECTED bo'lsa derive null (no-op).
+      // Cho'ntak chiqimi: APPROVED bo'lsa xodim oldidagi qarz daftarga
+      // yoziladi (kassaga tegmaydi); REJECTED — derive null (no-op).
+      expense.checkedAt = status === ExpenseStatus.APPROVED ? new Date() : null;
+      expense.checkedById = status === ExpenseStatus.APPROVED ? user.userId : null;
+      expense.checkResult = status === ExpenseStatus.APPROVED ? 'ok' : null;
+      await manager.save(expense);
       await this.syncExpenseLedger(manager, expense, user.userId);
       await this.resyncReimbursements(manager, companyId, expense.payerId);
       await this.audit.record(
@@ -700,7 +950,177 @@ export class ExpensesService {
   async pendingCount(): Promise<{ count: number }> {
     const companyId = this.tenantService.requireCompanyId();
     const count = await this.expenseRepo.count({
-      where: { companyId, status: ExpenseStatus.PENDING },
+      // Rahbarning navbati — faqat cho'ntak chiqimi (qarz qarori). Kassadan
+      // berilishi kutilayotgani pulni beradigan odamning navbati.
+      where: { companyId, status: ExpenseStatus.PENDING, paidBy: ExpensePaidBy.EMPLOYEE },
+    });
+    return { count };
+  }
+
+  /**
+   * «Pul berildi» / «Berilmadi» — korxona puli chiqimini pulni USHLAB TURGAN
+   * odam hal qiladi (`holdsCash`): kassir, kassirsiz sexda — rahbar.
+   * Yozgan odam o'zi tasdiqlay olmaydi (u ushlab tursa chiqim darhol o'tgan).
+   */
+  async cashAck(id: string, accept: boolean, reason: string | undefined, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const note = reason?.trim() || null;
+    if (!accept && !note) {
+      throw new BadRequestException('Rad etish sababini yozing');
+    }
+    const expense = await this.dataSource.transaction(async (manager) => {
+      const e = await manager.findOne(Expense, {
+        where: { id, companyId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!e) throw new NotFoundException('Chiqim topilmadi');
+      if (!this.awaitsCash(e)) {
+        throw new BadRequestException('Bu chiqim kassadan berilishini kutmayapti');
+      }
+      await this.fillCashSource(manager, e);
+      if (
+        !e.sourcePlaceId ||
+        e.createdById === user.userId ||
+        !(await this.holdsCash(manager, companyId, e.sourcePlaceId, user))
+      ) {
+        throw new ForbiddenException('Bu chiqimni pulni bergan odam tasdiqlaydi');
+      }
+      e.status = accept ? ExpenseStatus.APPROVED : ExpenseStatus.REJECTED;
+      e.reviewedById = user.userId;
+      e.reviewedAt = new Date();
+      e.rejectReason = accept ? null : note;
+      await manager.save(e);
+      // Yopilgan kunga tushmaydi: kutayotgan bunday chiqim bor kassa kuni
+      // yopilmaydi (`CashCloseService.save`), kechroq yozilgani esa sanoqdan keyin.
+      await this.syncExpenseLedger(manager, e, user.userId);
+      await this.audit.record(
+        {
+          entityType: FinancialAuditEntityType.EXPENSE,
+          entityId: e.id,
+          action: accept ? FinancialAuditAction.APPROVE : FinancialAuditAction.REJECT,
+          actor: user,
+          note: note ?? 'Pul kassadan berildi',
+          snapshot: this.expenseSnapshot(e),
+        },
+        manager,
+      );
+      return e;
+    });
+    await this.notifyExpense(companyId, expense, user, accept ? 'approved' : 'rejected');
+    return this.findOneMapped(id, user);
+  }
+
+  /**
+   * Rahbar chiqimni KEYIN ko'rib chiqadi (3-qoida) — kassa hisobiga ta'sir
+   * qilmaydi:
+   * - `ok` — to'g'ri;
+   * - `error` — «Xato yozuv»: pul kassadan CHIQMAGAN. Kun ochiq bo'lsa
+   *   chiqim bekor bo'lib pul o'sha kunga qaytadi; kun YOPILGAN bo'lsa naqdga
+   *   tegilmaydi (sanoq pulni ko'rgan, ortiqcha chiqqan) — xarajat kassa
+   *   farqiga o'tadi va o'sha ortiqchani izohlaydi;
+   * - `unjustified` — «Asossiz sarf»: pul haqiqatan ketgan, chiqim qoladi;
+   *   jarimani rahbar oynadan yozadi (ish haqi qoidalari o'sha yo'lda).
+   */
+  async check(id: string, result: 'ok' | 'error' | 'unjustified', note: string | undefined, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const text = note?.trim() || null;
+    if (result !== 'ok' && !text) {
+      throw new BadRequestException('Sababini yozing');
+    }
+    await this.dataSource.transaction(async (manager) => {
+      const e = await manager.findOne(Expense, {
+        where: { id, companyId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!e) throw new NotFoundException('Chiqim topilmadi');
+      if (e.status !== ExpenseStatus.APPROVED) {
+        throw new BadRequestException('Faqat o‘tgan (tasdiqlangan) chiqim ko‘rib chiqiladi');
+      }
+      this.assertNotPayrollExpense(e);
+      e.checkedAt = new Date();
+      e.checkedById = user.userId;
+      e.checkResult = result;
+      e.checkNote = text;
+      if (result === 'error') {
+        const closed =
+          e.paidBy !== ExpensePaidBy.EMPLOYEE && e.sourcePlaceId && !e.cashCloseId
+            ? await this.ledgerService.closedRecordAt(manager, companyId, e.sourcePlaceId, e.spentAt)
+            : null;
+        e.status = ExpenseStatus.REJECTED;
+        e.rejectReason = text;
+        e.voidedCloseId = closed?.id ?? null;
+        await manager.save(e);
+        // Yopilgan kunda naqd o'zgarmaydi: teskari yozuv va yangi derive o'sha
+        // kunga tushadi, kassa qatori esa o'zaro yeyiladi (sof 0).
+        await this.syncExpenseLedger(manager, e, user.userId, {
+          reverseAt: e.spentAt,
+          allowClosedDay: !!closed,
+        });
+        await this.resyncReimbursements(manager, companyId, e.payerId);
+      } else {
+        await manager.save(e);
+      }
+      await this.audit.record(
+        {
+          entityType: FinancialAuditEntityType.EXPENSE,
+          entityId: e.id,
+          action: result === 'error' ? FinancialAuditAction.REJECT : FinancialAuditAction.APPROVE,
+          actor: user,
+          note: text ?? 'Rahbar ko‘rib chiqdi',
+          snapshot: this.expenseSnapshot(e),
+        },
+        manager,
+      );
+    });
+    return this.findOneMapped(id, user);
+  }
+
+  /** Menga kelgan «kassadan berilishi kutilmoqda» chiqimlar (men pulni ushlab turaman). */
+  async listCashAcks(user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const manager = this.dataSource.manager;
+    const rows = await this.expenseRepo.find({
+      where: {
+        companyId,
+        status: ExpenseStatus.PENDING,
+        paidBy: Not(ExpensePaidBy.EMPLOYEE),
+      },
+      relations: ['createdBy'],
+      order: { spentAt: 'ASC' },
+      take: 100,
+    });
+    const out = [];
+    for (const e of rows) {
+      const placeId =
+        e.sourcePlaceId ?? (await this.ledgerService.actorCashPlace(manager, companyId, e.createdById));
+      const canAck =
+        !!placeId &&
+        e.createdById !== user.userId &&
+        (await this.holdsCash(manager, companyId, placeId, user));
+      out.push({
+        id: e.id,
+        amount: Number(e.amount).toFixed(2),
+        category: e.category,
+        note: e.note,
+        spentAt: e.spentAt,
+        sourcePlaceId: placeId,
+        createdByName: e.createdBy?.fullName ?? null,
+        canAck,
+      });
+    }
+    return out;
+  }
+
+  /** «Ko'rib chiqish» tabining soni — qizil badge EMAS (ish to'xtamaydi). */
+  async checkCount(): Promise<{ count: number }> {
+    const companyId = this.tenantService.requireCompanyId();
+    const count = await this.expenseRepo.count({
+      where: {
+        companyId,
+        status: ExpenseStatus.APPROVED,
+        checkedAt: IsNull(),
+        category: Not(ExpenseCategory.SALARY),
+      },
     });
     return { count };
   }
@@ -824,6 +1244,11 @@ export class ExpensesService {
       'e.paid_by AS "paidBy"',
       'e.payer_id AS "payerId"',
       'e.source_place_id AS "sourcePlaceId"',
+      'e.checked_at AS "checkedAt"',
+      'e.check_result AS "checkResult"',
+      'e.check_note AS "checkNote"',
+      'e.cash_close_id AS "cashCloseId"',
+      'e.voided_close_id AS "voidedCloseId"',
       'e.reimbursed_at AS "reimbursedAt"',
       'e.reimbursed_amount AS "reimbursedAmount"',
       // Shu xarajatni YOPISH uchun qancha berish kerak. Qaytarish eng
@@ -879,6 +1304,17 @@ export class ExpensesService {
       paidBy: (r.paidBy as string) ?? ExpensePaidBy.COMPANY_CASH,
       payerId: (r.payerId as string) ?? null,
       sourcePlaceId: (r.sourcePlaceId as string) ?? null,
+      // «Kassadan berilishi kutilmoqda» (korxona puli) — pulni beruvchi hal qiladi.
+      awaitingCash:
+        status === ExpenseStatus.PENDING && (r.paidBy as string) !== ExpensePaidBy.EMPLOYEE,
+      // Rahbar KEYIN ko'rib chiqadi (kassa hisobiga ta'sir qilmaydi).
+      needsCheck:
+        status === ExpenseStatus.APPROVED && !r.checkedAt && r.category !== ExpenseCategory.SALARY,
+      checkResult: (r.checkResult as string) ?? null,
+      checkNote: (r.checkNote as string) ?? null,
+      // Yopilgan kunning kamomadini izohlagan (kechroq yozilgan) chiqim.
+      cashCloseId: (r.cashCloseId as string) ?? null,
+      voidedCloseId: (r.voidedCloseId as string) ?? null,
       payerName: (r.payerName as string) ?? null,
       reimbursedAt: (r.reimbursedAt as Date) ?? null,
       // Qisman qaytarilgan cho'ntak chiqimi — ro'yxatdagi «Qaytarish»
@@ -887,6 +1323,7 @@ export class ExpensesService {
       reimburseToClose:
         r.reimburseToClose == null ? null : Number(r.reimburseToClose).toFixed(2),
       rejectReason: (r.rejectReason as string) ?? null,
+      createdById: (r.createdById as string) ?? null,
       createdByRole: (r.createdByRole as string) ?? null,
       createdByName: (r.createdByName as string) ?? null,
       reviewedByName: (r.reviewedByName as string) ?? null,

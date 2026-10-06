@@ -9,6 +9,7 @@ import { View } from 'react-native';
 import {
   moneyPlaceLabel,
   moneyPlacePurposeKey,
+  newRequestId,
   sortMoneyPlaces,
   useCancelMoneyTransfer,
   useConfirmMoneyTransfer,
@@ -28,6 +29,7 @@ import {
   Callout,
   Card,
   CardHeader,
+  ConfirmSheet,
   NumberField,
   Screen,
   ScreenHeader,
@@ -38,6 +40,7 @@ import {
   Text,
   TextField,
 } from '~/components/ui';
+import { CashAckCard } from '~/features/finance/CashAckCard';
 import { useFormatDate, useTranslation } from '~/i18n';
 import { formatMoney, toNumberValue } from '~/lib/format';
 
@@ -84,7 +87,7 @@ export default function CashboxesScreen() {
   const pending = pendingQ.data ?? [];
   const incoming = pending.filter((tr) => tr.canConfirm);
   const rows = tab === 'pending' ? pending : (historyQ.data ?? []);
-  const canSendAny = places.some((p) => p.canSend && p.kind !== 'click');
+  const canSendAny = places.some((p) => (p.canTransferFrom ?? p.canSend) && p.kind !== 'click');
   // Web `CashboxesPage` bilan bir xil: balansi yopiq Click chizilmaydi,
   // kassalar naqd / naqdsiz guruhga bo'linadi, jami faqat hamma balans
   // ko'ringanda (rahbar).
@@ -145,6 +148,9 @@ export default function CashboxesScreen() {
           </Card>
         ) : null}
 
+        {/* Rahbar shu kassadan yozgan chiqim — kassir «Pul berildi» deydi. */}
+        <CashAckCard enabled={role === 'cashier'} />
+
         {canSendAny ? (
           <Button
             label={t('cashboxes.send')}
@@ -181,7 +187,7 @@ export default function CashboxesScreen() {
                     place={p}
                     onSend={() => setSend({ from: p.id })}
                     onSendTo={
-                      !p.canSend && canSendAny && p.kind !== 'click'
+                      !(p.canTransferFrom ?? p.canSend) && canSendAny && p.kind !== 'click'
                         ? () => setSend({ from: null, to: p.id })
                         : undefined
                     }
@@ -304,7 +310,7 @@ function PlaceCard({
           <Callout tone="warning" title={t('cashboxes.negative')} />
         </View>
       ) : null}
-      {p.canSend && p.kind !== 'click' ? (
+      {(p.canTransferFrom ?? p.canSend) && p.kind !== 'click' ? (
         <View className="mt-3 items-start">
           <Button label={t('cashboxes.sendFrom')} icon={Send} variant="outline" size="sm" onPress={onSend} />
         </View>
@@ -361,6 +367,8 @@ function TransferItem({ transfer: tr, pending }: { transfer: MoneyTransfer; pend
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
   const cancel = useCancelMoneyTransfer();
+  // Bekor qilish bir bosishda bo'lmasin — oluvchi ham xabar oladi.
+  const [confirmCancel, setConfirmCancel] = useState(false);
   return (
     <Card>
       <View className="flex-row items-start justify-between gap-3">
@@ -372,7 +380,12 @@ function TransferItem({ transfer: tr, pending }: { transfer: MoneyTransfer; pend
           {tr.note ? <Text variant="caption" tone="muted">{tr.note}</Text> : null}
           {tr.resolvedByName && tr.status !== 'pending' ? (
             <Text variant="caption" tone="muted">
-              {t(`cashboxes.resolvedBy.${tr.status}`, { name: tr.resolvedByName })}
+              {[
+                t(`cashboxes.resolvedBy.${tr.status}`, { name: tr.resolvedByName }),
+                tr.resolvedAt ? formatDateTime(tr.resolvedAt) : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </Text>
           ) : null}
           {tr.resolveNote ? <Text variant="caption" tone="muted">{tr.resolveNote}</Text> : null}
@@ -389,10 +402,25 @@ function TransferItem({ transfer: tr, pending }: { transfer: MoneyTransfer; pend
             variant="ghost"
             size="sm"
             loading={cancel.isPending}
-            onPress={() => cancel.mutate(tr.id)}
+            onPress={() => setConfirmCancel(true)}
           />
         </View>
       ) : null}
+      <ConfirmSheet
+        visible={confirmCancel}
+        onClose={() => setConfirmCancel(false)}
+        title={t('cashboxes.cancelConfirm.title')}
+        description={t('cashboxes.cancelConfirm.description', {
+          amount: formatMoney(Number(tr.amount)),
+        })}
+        confirmLabel={t('cashboxes.cancelConfirm.confirm')}
+        cancelLabel={t('common.actions.close')}
+        destructive
+        loading={cancel.isPending}
+        onConfirm={() =>
+          cancel.mutate(tr.id, { onSuccess: () => setConfirmCancel(false) })
+        }
+      />
     </Card>
   );
 }
@@ -414,8 +442,11 @@ function SendSheet({
   const name = usePlaceName();
   const create = useCreateMoneyTransfer();
   // Click — bu yerda yo'q: undan pul faqat bankka tushadi (web'dagi tushum oynasi).
-  const sources = places.filter((p) => p.canSend && p.kind !== 'click');
+  // Kassir ishlaydigan umumiy kassadan rahbar pulni o'zi olmaydi (web bilan bir xil).
+  const sources = places.filter((p) => (p.canTransferFrom ?? p.canSend) && p.kind !== 'click');
   const [from, setFrom] = useState<string | null>(null);
+  // Bitta varaq — bitta o'tkazma (qayta bosilsa server takror yaratmaydi).
+  const [requestId, setRequestId] = useState('');
   const [to, setTo] = useState<string | null>(null);
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
@@ -437,6 +468,7 @@ function SendSheet({
     setTo(toId);
     setAmount('');
     setNote('');
+    setRequestId(newRequestId());
   }
   if (!visible && openedFor !== undefined) setOpenedFor(undefined);
 
@@ -446,7 +478,10 @@ function SendSheet({
   const target = places.find((p) => p.id === to) ?? null;
   const value = toNumberValue(amount) ?? 0;
   const available = source?.available != null ? Number(source.available) : null;
-  const tooMuch = source?.kind !== 'bank' && available != null && value > available + 0.01;
+  // Bank va karta serverda ham tekshirilmaydi.
+  const checksAvailable = source?.kind !== 'bank' && source?.kind !== 'card';
+  const tooMuch = checksAvailable && available != null && value > available + 0.01;
+  const instant = !!target && (target.instantIn ?? target.canSend);
 
   return (
     <Sheet visible={visible} onClose={onClose} title={t('cashboxes.dialog.title')} subtitle={t('cashboxes.dialog.description')}>
@@ -474,7 +509,7 @@ function SendSheet({
         onChangeValue={setAmount}
         error={tooMuch ? t('cashboxes.dialog.tooMuch', { amount: formatMoney(Math.max(0, available ?? 0)) }) : undefined}
         hint={
-          available != null && source?.kind !== 'bank'
+          available != null && checksAvailable
             ? t('cashboxes.dialog.available', { amount: formatMoney(Math.max(0, available)) })
             : undefined
         }
@@ -487,13 +522,13 @@ function SendSheet({
       />
       {target ? (
         <Text variant="caption" tone="muted">
-          {target.canSend
+          {instant
             ? t('cashboxes.dialog.instant')
             : t('cashboxes.dialog.needsConfirm', { to: name(target) })}
         </Text>
       ) : null}
       <Button
-        label={target?.canSend ? t('cashboxes.dialog.submitMove') : t('cashboxes.dialog.submit')}
+        label={instant ? t('cashboxes.dialog.submitMove') : t('cashboxes.dialog.submit')}
         size="lg"
         fullWidth
         haptic="medium"
@@ -501,7 +536,13 @@ function SendSheet({
         disabled={!source || !target || value <= 0 || tooMuch}
         onPress={() =>
           create.mutate(
-            { fromPlaceId: from!, toPlaceId: to!, amount: value, note: note.trim() || undefined },
+            {
+              fromPlaceId: from!,
+              toPlaceId: to!,
+              amount: value,
+              note: note.trim() || undefined,
+              requestId: requestId || undefined,
+            },
             { onSuccess: onClose },
           )
         }
@@ -532,10 +573,13 @@ function RejectSheet({ transfer, onClose }: { transfer: MoneyTransfer | null; on
         size="lg"
         fullWidth
         loading={reject.isPending}
+        // Rad etish — pul bo'yicha nizo: sababsiz topshirgan odam nima
+        // bo'lganini bilmaydi (server ham talab qiladi).
+        disabled={note.trim().length < 2}
         onPress={() =>
           transfer &&
           reject.mutate(
-            { id: transfer.id, note: note.trim() || undefined },
+            { id: transfer.id, note: note.trim() },
             {
               onSuccess: () => {
                 setNote('');

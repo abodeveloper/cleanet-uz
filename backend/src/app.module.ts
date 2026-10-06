@@ -24,6 +24,7 @@ import { LossesModule } from './modules/losses/losses.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { SeedModule } from './modules/seed/seed.module';
 import { UploadsModule } from './modules/uploads/uploads.module';
+import { FaceAuthModule } from './modules/face-auth/face-auth.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { OperationsModule } from './modules/operations/operations.module';
 import { FollowUpsModule } from './modules/follow-ups/follow-ups.module';
@@ -67,6 +68,7 @@ import { SecurityAuditModule } from './common/services/security-audit.module';
     PaymentsModule,
     SeedModule,
     UploadsModule,
+    FaceAuthModule,
     ReportsModule,
     OperationsModule,
     FollowUpsModule,

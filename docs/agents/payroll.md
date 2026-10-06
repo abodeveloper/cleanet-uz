@@ -1178,6 +1178,7 @@ tushadi va qoldiqdan DARHOL ta'sir qiladi — yopishni kutmaydi:
 | Qayta yuvish — ish haqi qaytarildi | buyum qaytarilganda, aynan hisobga tushgan summa (`reverseWorkPayForReturn`) |
 | Kechish rad etilganda | rad etilganda (`waiver-requests.service.ts`) |
 | Yo'qotish ishi | tovon/jarima yozilganda |
+| Kun yopishdagi kamomad | rahbar «Javobgarlikka yozish» bosganda (`cash_close_id`, qo'lda, majburiy emas) |
 
 **O'CHIRISH yoki BEKOR QILISH — yagona qoida** (`payroll/adjustment-removal.ts`):
 
@@ -1185,7 +1186,7 @@ tushadi va qoldiqdan DARHOL ta'sir qiladi — yopishni kutmaydi:
 |---|---|
 | Qo'lda yozilgan, oyi muhrlanMAGAN | «O'chirish» — «xato yozdim» |
 | Oy muhrlangan | «Bekor qilish» (sabab majburiy) |
-| TIZIM yozgan (qayta yuvish, kechish radi, to'lov farqi, `loss_case_id`) | faqat «Bekor qilish» |
+| TIZIM yozgan yoki MANBAGA bog'langan (qayta yuvish, kechish radi, to'lov farqi, `loss_case_id`, `cash_close_id`) | faqat «Bekor qilish» |
 
 Bekor qilingan yozuv O'CHMAYDI (`cancelled_at`, `cancelled_by_id`,
 `cancel_reason`): o'z kunida chizilgan bo'lib qoladi, qoldiqqa esa

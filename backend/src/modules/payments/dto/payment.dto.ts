@@ -15,6 +15,7 @@ import {
   Min,
   ValidateIf,
   ValidateNested,
+  IsBoolean,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
@@ -217,6 +218,14 @@ export class ConfirmHandoverDto {
   @Min(0.01)
   @Max(MAX_MONEY_AMOUNT, { message: MAX_MONEY_MESSAGE })
   amount?: number;
+
+  @ApiPropertyOptional({
+    description: 'Qisman qabulda MAJBURIY: nega kam qabul qilindi (qoldiq xodimda qoladi).',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
 }
 
 /**

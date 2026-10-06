@@ -118,8 +118,8 @@ describe('Daftar naqdni kassaga bog‘laydi', () => {
     expect(svc).toContain("l.ref_type != :close");
     expect(svc).toContain('transfersIn');
     expect(svc).toContain('transfersOut');
-    // Kassani faqat egasi yopadi.
-    expect(svc).toContain('if (!canManagePlace(place, user))');
+    // Kassani uni USHLAB TURGAN odam yopadi: umumiy kassani — kassir (0-qoida).
+    expect(svc).toContain('if (!canManagePlace(place, user) || isCashierHeld(place, user))');
   });
 
   it('davr qulfi faqat eski korxona bo‘yicha yopishga qaraydi', () => {
@@ -326,12 +326,13 @@ describe('Kassa — JOY, odam emas', () => {
   const resolver = readFileSync(join(__dirname, 'money-place-resolver.service.ts'), 'utf8');
   const svc = readFileSync(join(__dirname, 'money-places.service.ts'), 'utf8');
 
-  it('kassirga avtomatik kassa ochilmaydi — asosiy kassa; rahbar — o‘z kassasi', () => {
+  it('pul QAYERDA tursa o‘sha yerga: kassir ham, RAHBAR ham — asosiy kassa', () => {
     expect(resolver).not.toContain('drawerFor(');
     expect(svc).not.toContain('drawerFor(');
-    const fn = resolver.slice(resolver.indexOf('async placeForActor('), resolver.indexOf('async singleton('));
-    // Rahbar — O'Z kassasi (odam bo'yicha), umumiy singleton emas.
-    expect(fn).toContain('this.ownerCashFor(manager, companyId, user.id)');
+    const fn = resolver.slice(resolver.indexOf('async placeForActor('), resolver.indexOf('async defaultSpendPlace('));
+    // Rahbar qabul qilgan naqd endi «Rahbar kassasi»ga AVTOMATIK tushmaydi
+    // (kassa-model.md, 1-qoida) — faqat kassir topshirganda.
+    expect(fn).not.toContain('ownerCashFor(');
     expect(fn).not.toContain('MoneyPlaceKind.OWNER_CASH)');
     // Faqat rahbar qo'lda biriktirgan, ochiq kassa.
     expect(fn).toContain('archivedAt: IsNull()');
@@ -345,20 +346,33 @@ describe('Kassa — JOY, odam emas', () => {
   });
 });
 
-describe('Kunni yopish va topshirish — BITTA amal', () => {
+describe('Kunni yopish va pul topshirish — ALOHIDA amallar', () => {
   const svc = readFileSync(join(__dirname, '../reports/cash-close.service.ts'), 'utf8');
 
-  it('yopishda qolgan pul rahbarga topshiriladi (ikki tomonlama), razmen kassada qoladi', () => {
+  it('yopish pul topshirmaydi', () => {
     const fn = svc.slice(svc.indexOf('  async save('), svc.indexOf('  async reopen('));
-    expect(fn).toContain('this.moneyPlaces.create(');
-    expect(fn).toContain('handoverTransferId: transfer.id');
-    expect(fn).toContain('Topshiriladigan summa sanalgan puldan ko‘p');
+    expect(fn).not.toContain('this.moneyPlaces.create(');
+    expect(fn).not.toContain('handoverTransferId');
   });
 
-  it('kun qayta ochilsa qabul qilinmagan topshirish ham bekor bo‘ladi', () => {
-    const fn = svc.slice(svc.indexOf('  async reopen('));
-    expect(fn).toContain('status: MoneyTransferStatus.PENDING');
-    expect(fn).toContain("resolveNote: 'Kun qayta ochildi'");
+  it('kunlar ZANJIR: faqat oxirgi yopilgan kun qayta ochiladi, keyingisi yopilgan bo‘lsa oldingisi yopilmaydi', () => {
+    const reopen = svc.slice(svc.indexOf('  async reopen('), svc.indexOf('  private async build('));
+    expect(reopen).toContain('laterClosedDate(');
+    expect(reopen).toContain('Faqat oxirgi yopilgan kun qayta ochiladi');
+    const save = svc.slice(svc.indexOf('  async save('), svc.indexOf('  async reopen('));
+    expect(save).toContain('laterClosedDate(');
+    expect(save).toContain('kunlar ketma-ket yopiladi');
+  });
+
+  it('qayta ochilgan kun YANGIDAN sanaladi — eski sanoq tozalanadi', () => {
+    const fn = svc.slice(svc.indexOf('  async reopen('), svc.indexOf('  private async build('));
+    expect(fn).toContain('record.countedCash = null');
+  });
+
+  it('qayta ochish topshirishlarga tegmaydi — faqat farq teskari yoziladi', () => {
+    const fn = svc.slice(svc.indexOf('  async reopen('), svc.indexOf('  private async build('));
+    expect(fn).not.toContain('MoneyTransferStatus.CANCELLED');
+    expect(fn).toContain('reverseByRef(');
   });
 });
 
@@ -391,9 +405,9 @@ describe('O‘tkazma xabari — kimga', () => {
     ).toEqual(['x']);
   });
 
-  it('rahbar kassasiga — rahbar; umumiy kassaga — rahbar va kassirlar (aktyorsiz)', () => {
+  it('rahbar kassasiga — rahbar; umumiy kassaga — faqat KASSIRLAR (0-qoida, aktyorsiz)', () => {
     expect(moneyTransferRecipients('pending', { ...base, toKind: MoneyPlaceKind.OWNER_CASH, toUserId: null })).toEqual(['a']);
-    expect(moneyTransferRecipients('pending', { ...base, toKind: MoneyPlaceKind.CASH_DRAWER, toUserId: null })).toEqual(['a', 'x']);
+    expect(moneyTransferRecipients('pending', { ...base, toKind: MoneyPlaceKind.CASH_DRAWER, toUserId: null })).toEqual(['x']);
   });
 
   it('qabul qilindi / rad etildi — topshirgan odamga', () => {
@@ -580,5 +594,27 @@ describe('Rahbar kassasi — ODAM bo‘yicha', () => {
     const ensure = svc.slice(svc.indexOf('private async ensurePlaces('), svc.indexOf('private async ensurePlaces(') + 1800);
     expect(ensure).toContain("u.role = 'company_admin' AND u.is_active");
     expect(ensure).toContain('SET user_id = NULL');
+  });
+});
+
+describe('Kassa/kartaga mas’ul — faqat rahbar yoki kassir', () => {
+  const svc = readFileSync(join(__dirname, 'money-places.service.ts'), 'utf8');
+  it('server boshqa roldagi xodimni rad etadi', () => {
+    const fn = svc.slice(svc.indexOf('async saveCard('), svc.indexOf('async saveCard(') + 2500);
+    // Naqd kassaga — faqat kassir (0-qoida), kartaga — rahbar yoki kassir.
+    expect(fn).toContain(
+      'kind === MoneyPlaceKind.CASH_DRAWER ? DRAWER_HOLDER_ROLES : MONEY_PLACE_HOLDER_ROLES',
+    );
+    expect(fn).toContain('if (!allowed.includes(owner.role))');
+  });
+  it('naqd kassaga mas’ul — faqat kassir', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { DRAWER_HOLDER_ROLES } = require('./money-place-rules');
+    expect([...DRAWER_HOLDER_ROLES]).toEqual(['cashier']);
+  });
+  it('ro‘yxat faqat rahbar va kassir', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { MONEY_PLACE_HOLDER_ROLES } = require('./money-place-rules');
+    expect([...MONEY_PLACE_HOLDER_ROLES].sort()).toEqual(['cashier', 'company_admin']);
   });
 });

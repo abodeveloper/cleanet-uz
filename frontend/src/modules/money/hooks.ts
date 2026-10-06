@@ -86,7 +86,7 @@ export function useConfirmMoneyTransfer() {
 
 export function useRejectMoneyTransfer() {
   return useMoneyMutation(
-    (v: { id: string; note?: string }) => moneyApi.reject(v.id, v.note),
+    (v: { id: string; note: string }) => moneyApi.reject(v.id, v.note),
     () => 'cashboxes.toast.rejected',
   );
 }
@@ -196,6 +196,7 @@ export function useSetOpeningBalance() {
       qc.invalidateQueries({ queryKey: [KEY] });
       qc.invalidateQueries({ queryKey: ['ledger'] });
       qc.invalidateQueries({ queryKey: ['reports', 'finance', 'cash-close'] });
+      qc.invalidateQueries({ queryKey: ['readiness'] });
       appToast.success('cashboxes.opening.toast');
     },
     onError: appToast.fromError,

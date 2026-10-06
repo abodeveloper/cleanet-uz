@@ -66,3 +66,55 @@ export function placeUserName(
   if (p.kind === MoneyPlaceKind.OWNER_CASH && !sharedOwnerCash) return null;
   return p.user?.fullName ?? null;
 }
+
+/**
+ * Kassa yoki kartaga MAS'UL qilib kimni biriktirish mumkin. Egasi shu joydan
+ * pul topshiradi, oylik beradi va kassani yopadi — bu ish tizimda faqat
+ * rahbar va kassirda (pul qabul qilish va berish ham faqat ularda). Ilgari
+ * ro'yxatda haydovchi, yuvuvchi va qadoqlovchi ham turardi.
+ */
+export const MONEY_PLACE_HOLDER_ROLES: readonly string[] = [
+  UserRole.COMPANY_ADMIN,
+  UserRole.CASHIER,
+];
+
+/**
+ * Qo'shimcha NAQD kassaga mas'ul — faqat kassir (0-qoida: pulni kassir
+ * qabul qiladi, kassani u yopadi). Kartani rahbar ham ushlab turishi mumkin.
+ */
+export const DRAWER_HOLDER_ROLES: readonly string[] = [UserRole.CASHIER];
+
+/**
+ * PULNI FAQAT KASSIR QABUL QILADI (`docs/agents/kassa-model.md`, 0-qoida).
+ * Kassani kim sanasa va kamomad kimga yozilsa — pulni ham o'sha qo'lga
+ * oladi. Naqd, Click/karta chekini tekshirish, qarz to'lovi, haydovchidan
+ * pul, xodim qarzini naqd yopish va pulni qaytarish — hammasi shu.
+ * Boshqalar pulni YIG'ADI va kassirga topshiradi; rahbar faqat kuzatadi.
+ * Istisno (kassirsiz sex) ATAYLAB yo'q: «Ishga tayyorlik» to'siq ko'rsatadi.
+ */
+export const CASH_RECEIVER_ROLES: readonly string[] = [UserRole.CASHIER];
+
+export const CASH_RECEIVER_MESSAGE =
+  'Pulni faqat kassir qabul qiladi — rahbar va boshqa xodimlar pulni kassirga topshiradi.';
+
+export function isCashReceiver(user: { role: string }): boolean {
+  return CASH_RECEIVER_ROLES.includes(user.role);
+}
+
+/**
+ * Rahbar UMUMIY kassaga (mas'ulsiz sexdagi kassa) tegmaydi — qutini kassir
+ * ushlab turadi va kunni u yopadi (0-qoida). Rahbar bunday kassadan pulni o'zi
+ * olmaydi (kassir topshiradi), unga qo'ygan puli kassir «Qabul qildim»
+ * deguncha o'tmaydi, undan yozgan chiqimi kassir «Pul berildi» deguncha
+ * kutadi, undan oylik bermaydi va uning kunini yopmaydi.
+ */
+export function isCashierHeld(place: PlaceRef, user: PlaceActor): boolean {
+  return (
+    user.role === UserRole.COMPANY_ADMIN &&
+    place.kind === MoneyPlaceKind.CASH_DRAWER &&
+    !place.userId
+  );
+}
+
+export const CASHIER_HELD_MESSAGE =
+  'Sexdagi kassani kassir ushlab turadi — pulni kassir topshiradi («Pul topshirish»), siz qabul qilasiz.';

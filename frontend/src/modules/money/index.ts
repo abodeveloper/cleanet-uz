@@ -24,3 +24,5 @@ export { defaultMoneySource, moneyPlaceLabel, moneyPlacePurposeKey, sortMoneyPla
 export { describeMovement } from './movement-text';
 export { MONEY_GUIDE, guideFor, type GuideScenario } from './money-guide';
 export { MONEY_GUIDE_FLOW, MONEY_GUIDE_SCENARIO_ICON } from './money-guide-icons';
+export { transferLines, type TransferLine } from './transfer-lines';
+export { newRequestId } from './request-id';

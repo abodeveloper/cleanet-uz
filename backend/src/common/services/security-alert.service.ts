@@ -125,4 +125,49 @@ export class SecurityAlertService {
       );
     }
   }
+  /**
+   * Parol TO'G'RI kiritildi, lekin yuz tasdiqlanmadi (begona yuz, rasm/ekran
+   * yoki kadrlar almashtirilgan). Bu parol o'g'irlanganining belgisi, shuning
+   * uchun xabar rahbarlardan tashqari akkaunt EGASINING o'ziga ham boradi —
+   * u parolini darhol almashtirishi kerak. Sifat xatolari (yuz topilmadi,
+   * qorong'i) bu yerga kelmaydi.
+   */
+  async notifyFaceRejected(input: {
+    companyId: string;
+    userId: string;
+    userName: string;
+    phone: string;
+    meta?: ClientRequestMeta | null;
+  }): Promise<void> {
+    try {
+      const adminIds = await this.recipients.admins(input.companyId);
+      const recipientIds = [...new Set([...adminIds, input.userId])];
+
+      const ip = input.meta?.ipAddress ?? '—';
+      const title = 'Yuz tasdiqlanmadi';
+      const body = `${input.userName} (${input.phone}) akkauntiga to‘g‘ri parol bilan kirishga urinildi, lekin yuz mos kelmadi. Parolni almashtiring. IP: ${ip}`;
+
+      await this.notifications.deliver(
+        input.companyId,
+        recipientIds.map((recipientId) => ({
+          recipientId,
+          category: NotificationCategory.SYSTEM,
+          type: 'security_face_rejected',
+          title,
+          body,
+          data: {
+            userId: input.userId,
+            phone: input.phone,
+            ipAddress: input.meta?.ipAddress ?? null,
+          },
+        })),
+        [],
+        null,
+      );
+    } catch (err) {
+      this.logger.warn(
+        `Yuz rad etilgani haqida xabar yuborilmadi: ${err instanceof Error ? err.message : err}`,
+      );
+    }
+  }
 }

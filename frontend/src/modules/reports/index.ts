@@ -6,6 +6,8 @@ export type {
   IncomeRecord,
   IncomeRecorder,
   CashCloseReport,
+  CashCloseHistory,
+  CashCloseHistoryRow,
   CashCloseRecordView,
   FinancialAuditRow,
   FinancialAuditEntityType,
@@ -17,6 +19,7 @@ export {
   useIncomeRecorders,
   useWaiverPerformers,
   useCashClose,
+  useCashCloseHistory,
   useSaveCashClose,
   useReopenCashClose,
 } from './hooks/useReports';

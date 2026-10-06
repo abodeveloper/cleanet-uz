@@ -81,6 +81,15 @@ export class UpdateCompanyProfileDto {
   internalRulesEnabled?: boolean;
 
   /**
+   * Yuz orqali kirish majburiymi. Yoqish shartlari serverda: modellar
+   * o'rnatilgan va yoqayotgan rahbarning o'z yuzi kiritilgan.
+   */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  faceLoginRequired?: boolean;
+
+  /**
    * Sozlanadigan amal huquqlari: `{ "intake_confirm": ["packager", "washer"] }`.
    * Noma'lum amal/rol servisda tashlanadi; korxona rahbari doim qo'shiladi.
    */

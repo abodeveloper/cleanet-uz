@@ -1,56 +1,91 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { READINESS_HREF, READINESS_REVIEWABLE } from './readiness-links';
+import { READINESS_HREF } from './readiness-links';
 import { readinessMissingText } from './readiness-text';
 import type { ReadinessItem } from './types';
 
 /**
  * Drift-guard: bandlar ro'yxati BACKENDDA (`company-readiness.ts`). Frontend
- * uni takrorlaydi (havola, «ko'rib chiqdim» tugmasi, tarjima) — yangi band
- * qo'shilib, bu yerda unutilsa ekranda xom kalit yoki o'lik tugma chiqardi.
+ * uni takrorlaydi (havola, tarjima) — yangi band qo'shilib, bu yerda
+ * unutilsa ekranda xom kalit yoki o'lik tugma chiqardi.
  */
 describe('ishga tayyorlik — backend bilan sinxronlik', () => {
   const root = join(__dirname, '../../../..');
-  const backend = readFileSync(
-    join(root, 'backend/src/common/settings/company-readiness.ts'),
-    'utf8',
-  );
-  const list = (name: string) => {
-    const decl = backend.slice(backend.indexOf(`export const ${name}`));
-    // Tip yozuvidagi `[]` dan keyin — qiymat massivining o'zi.
-    const body = decl.slice(decl.indexOf('= ['));
-    return [...body.slice(0, body.indexOf(']')).matchAll(/'([a-z_]+)'/g)].map(
-      (m) => m[1],
-    );
-  };
-  const keys = list('READINESS_KEYS');
+  const read = (rel: string) => readFileSync(join(root, rel), 'utf8');
+  const backend = read('backend/src/common/settings/company-readiness.ts');
+  const decl = backend.slice(backend.indexOf('export const READINESS_KEYS'));
+  const body = decl.slice(decl.indexOf('= ['));
+  const keys = [
+    ...body.slice(0, body.indexOf(']')).matchAll(/'([a-z_]+)'/g),
+  ].map((m) => m[1]);
 
   it('har bandning havolasi bor', () => {
     expect(keys.length).toBeGreaterThan(0);
     expect(Object.keys(READINESS_HREF).sort()).toEqual([...keys].sort());
   });
 
-  it('«ko‘rib chiqdim» ro‘yxati backend bilan bir xil', () => {
-    expect([...READINESS_REVIEWABLE].sort()).toEqual(
-      list('READINESS_REVIEWABLE').sort(),
-    );
-  });
-
   it('har band to‘rtala tilda nom va izohga ega', () => {
     for (const locale of ['uz-latn', 'uz-cyrl', 'ru', 'en']) {
-      const src = readFileSync(
-        join(root, `frontend/src/i18n/locales/${locale}.ts`),
-        'utf8',
-      );
+      const src = read(`frontend/src/i18n/locales/${locale}.ts`);
       const block = src.slice(src.indexOf('\n  readiness: {'));
       const items = block.slice(block.indexOf('    items: {'));
       for (const key of keys) {
         expect(items, `${locale}: ${key}`).toMatch(
-          new RegExp(`\\n      ${key}: \\{\\s+title: .+\\s+hint: `),
+          new RegExp(`\\n      ${key}: \\{\\s+title: .+\\s+hint:`),
         );
       }
     }
+  });
+
+  /**
+   * Bandni ekrandan qo'lda yopib bo'lmaydi. «Ko'rib chiqdim» tugmasi
+   * sozlanmagan bandni bir bosishda yashirib yuborardi — u qaytib kelmasin.
+   */
+  it('ekranda bandni qo‘lda yopadigan tugma yo‘q', () => {
+    for (const rel of [
+      'frontend/src/components/readiness/ReadinessCard.tsx',
+      'mobile/src/features/dashboard/ReadinessCard.tsx',
+      'frontend/src/modules/readiness/api.ts',
+    ]) {
+      const src = read(rel).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+      expect(src, rel).not.toMatch(/useReview|actions\.(un)?review|\.confirm|api\.post/);
+    }
+    expect(read('backend/src/modules/readiness/readiness.controller.ts')).not.toContain(
+      '@Post(',
+    );
+    for (const locale of ['uz-latn', 'uz-cyrl', 'ru', 'en']) {
+      const src = read(`frontend/src/i18n/locales/${locale}.ts`);
+      const block = src.slice(
+        src.indexOf('\n  readiness: {'),
+        src.indexOf('\n  compensationPlan: {'),
+      );
+      expect(block, locale).not.toMatch(/\n\s+(confirm|unreview|reviewed): /);
+    }
+  });
+
+  /**
+   * «Sozlangan» ni BAZA aytadi. Defaulti to'g'ri ishlaydigan sozlamalar
+   * (ish qoidalari, ish haqi umumiy sozlamalari) ro'yxatda turmaydi —
+   * ularda «sozlanmagan» holati yo'q, va ularni yopish uchun tugma yoki
+   * «saqlash bosildi» belgisi o'ylab topilmasin.
+   */
+  it('ro‘yxatda bazadan aniqlab bo‘lmaydigan band yo‘q', () => {
+    expect(keys).not.toContain('work_rules');
+    expect(keys).not.toContain('payroll_settings');
+    for (const rel of [
+      'frontend/src/pages/SettingsPage.tsx',
+      'frontend/src/modules/auth/api/auth.api.ts',
+      'mobile/app/settings/work-rules.tsx',
+    ]) {
+      expect(read(rel), rel).not.toContain('savedSection');
+    }
+  });
+
+  it('bo‘sh kassada 0 so‘mni birinchi marta saqlash mumkin', () => {
+    expect(
+      read('frontend/src/components/finance/MoneyOpeningDialog.tsx'),
+    ).toContain('place?.openingConfirmed');
   });
 });
 
@@ -61,7 +96,6 @@ describe('readinessMissingText', () => {
     key: 'pay_plans',
     level: 'blocker',
     done: false,
-    reviewed: false,
     missing: [],
     count: 0,
     ...over,
@@ -83,6 +117,6 @@ describe('readinessMissingText', () => {
     expect(
       readinessMissingText(item({ key: 'opening_balance', count: 2 }), t),
     ).toContain('"count":2');
-    expect(readinessMissingText(item({ key: 'work_rules' }), t)).toBeNull();
+    expect(readinessMissingText(item({ key: 'profile' }), t)).toBeNull();
   });
 });

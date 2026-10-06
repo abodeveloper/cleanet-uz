@@ -363,16 +363,20 @@ export function describeOrderActivity(
         },
       );
     case 'payment_handover_confirmed':
-      return t(
-        isOnSite || meta.collectedByRole === 'on_site_washer'
-          ? 'orderDetail.activity.paymentHandoverConfirmedOnSite'
-          : 'orderDetail.activity.paymentHandoverConfirmed',
-        {
-          amount: moneyLabel(meta.amount),
-          driver: String(
-            meta.collectedByName ?? meta.driverName ?? '—',
-          ),
-        },
+      return (
+        t(
+          isOnSite || meta.collectedByRole === 'on_site_washer'
+            ? 'orderDetail.activity.paymentHandoverConfirmedOnSite'
+            : 'orderDetail.activity.paymentHandoverConfirmed',
+          {
+            amount: moneyLabel(meta.amount),
+            driver: String(
+              meta.collectedByName ?? meta.driverName ?? '—',
+            ),
+          },
+        ) +
+        // Qisman qabul: nega kam — nizoda dalil.
+        segment(t, 'orderDetail.activity.reasonNote', meta.partial ? meta.reason : null, 'reason')
       );
     case 'payment_handover_rejected':
       // Nizoda eng muhim raqam — QANCHA yetmagani, kim topshirgani bilan.

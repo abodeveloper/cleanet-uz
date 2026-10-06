@@ -53,18 +53,28 @@ export function sortMoneyPlaces<
 }
 
 /**
- * Odatiy manba — pul odatda shu yerdan beriladi: o'z kassasi (kassir),
- * bo'lmasa rahbar kassasi, bo'lmasa birinchi naqd kassa. Karta va bank
+ * Odatiy manba — pul odatda shu yerdan beriladi (tartib quyida). Karta va bank
  * odatiy EMAS — ularni ataylab tanlash kerak (aks holda naqd berilgan pul
  * kartadan chiqqan bo'lib yozilib qolardi). Oylik va chiqim oynalari,
  * web va mobil shu bitta qoidani ishlatadi.
  */
 export function defaultMoneySource<
-  T extends { kind: MoneyPlaceKind; mine: boolean },
+  T extends {
+    kind: MoneyPlaceKind;
+    mine: boolean;
+    userId?: string | null;
+    name?: string | null;
+    instantIn?: boolean;
+  },
 >(sources: T[]): T | null {
+  // Pul QAYERDA tursa — o'sha yerdan beriladi (backend `defaultSpendPlace`):
+  // 1) o'z qo'shimcha kassasi; 2) sexdagi umumiy kassa, agar uni haqiqatan
+  // o'zi ushlab tursa (kassir yoki kassirsiz sexda rahbar); 3) rahbarning
+  // o'z kassasi (kassir ishlaydigan sexda rahbar puli cho'ntagida).
   return (
-    sources.find((p) => p.mine) ??
-    sources.find((p) => p.kind === 'owner_cash') ??
+    sources.find((p) => p.mine && p.kind === 'cash_drawer') ??
+    sources.find((p) => p.kind === 'cash_drawer' && !p.userId && !p.name && p.instantIn !== false) ??
+    sources.find((p) => p.mine && p.kind === 'owner_cash') ??
     sources.find((p) => p.kind === 'cash_drawer') ??
     sources[0] ??
     null

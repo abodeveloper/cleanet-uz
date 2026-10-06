@@ -38,14 +38,23 @@ export class CreateMoneyTransferDto {
   @IsString()
   @MaxLength(500)
   note?: string;
+
+  @ApiPropertyOptional({ description: 'Mijoz kaliti — qayta yuborilsa takror yaratilmaydi' })
+  @IsOptional()
+  @IsUUID('4', { message: 'So‘rov kaliti noto‘g‘ri' })
+  requestId?: string;
 }
 
+/**
+ * Rad etish — pul bo'yicha NIZO: «pul kelmadi» yoki «summa boshqacha».
+ * Sababsiz rad etilsa topshirgan odam nima bo'lganini bilmaydi.
+ */
 export class RejectMoneyTransferDto {
-  @ApiPropertyOptional({ description: 'Rad etish sababi' })
-  @IsOptional()
+  @ApiProperty({ description: 'Rad etish sababi' })
   @IsString()
+  @IsNotEmpty({ message: 'Rad etish sababini yozing' })
   @MaxLength(500)
-  note?: string;
+  note!: string;
 }
 
 export class MoneyTransfersQueryDto {

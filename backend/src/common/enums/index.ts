@@ -1138,6 +1138,10 @@ export enum SecurityAuditEvent {
   USER_UPDATED = 'user_updated',
   USER_DELETED = 'user_deleted',
   USER_PASSWORD_RESET = 'user_password_reset',
+  /** Rahbar xodimning yuz izini kiritdi yoki almashtirdi. */
+  FACE_ENROLLED = 'face_enrolled',
+  /** Rahbar xodimning yuz izini o'chirdi. */
+  FACE_REMOVED = 'face_removed',
 }
 
 /**

@@ -4,27 +4,52 @@ import { queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
 import { useAuthStore } from '@/stores/auth-store';
 import { queryClient } from '@/lib/query-client';
+import { faceAuthApi } from '@/modules/face-auth/face-auth.api';
+import {
+  isFaceRequired,
+  type LoginTokenResponse,
+} from '@/modules/face-auth/face-login';
 import { authApi } from '../api/auth.api';
 import type {
-  CompanySettingsFormData,
   LoginFormData,
   PasswordChangeFormData,
   ProfileFormData,
 } from '../schemas/auth.schema';
 
-export function useLogin() {
+/** Token olingandan keyingi hamma narsa — parol va yuz yo'li uchun bitta. */
+function useFinishLogin() {
   const navigate = useNavigate();
   const setAuth = useAuthStore((s) => s.setAuth);
+
+  return (data: LoginTokenResponse) => {
+    void queryClient.cancelQueries();
+    queryClient.clear();
+    setAuth(data.accessToken, data.user);
+    navigate('/');
+  };
+}
+
+export function useLogin() {
+  const finish = useFinishLogin();
 
   return useMutation({
     mutationFn: (data: LoginFormData) => authApi.login(data),
     onSuccess: (data) => {
-      void queryClient.cancelQueries();
-      queryClient.clear();
-      setAuth(data.accessToken, data.user);
-      navigate('/');
+      // Yuz majburiy korxonada token hali yo'q — sinovni sahifa ko'rsatadi.
+      if (isFaceRequired(data)) return;
+      finish(data);
     },
     onError: appToast.fromError,
+  });
+}
+
+/** Kirishning 2-qadami. Xato matnini sinov oynasining o'zi ko'rsatadi. */
+export function useFaceLogin() {
+  const finish = useFinishLogin();
+
+  return useMutation({
+    mutationFn: (form: FormData) => faceAuthApi.login(form),
+    onSuccess: finish,
   });
 }
 
@@ -65,12 +90,15 @@ export function useUpdateMyCompany() {
   const user = useAuthStore((s) => s.user);
 
   return useMutation({
-    mutationFn: (data: CompanySettingsFormData) => authApi.updateMyCompany(data),
+    mutationFn: (data: Parameters<typeof authApi.updateMyCompany>[0]) =>
+      authApi.updateMyCompany(data),
     onSuccess: (data) => {
       queryClient.setQueryData(queryKeys.auth.company, data);
       // Amal huquqlari menyu va sahifa ruxsatlarini boshqaradi — branding
       // keshi yangilanmasa, rahbar o'z o'zgarishini ko'rmaydi.
       queryClient.invalidateQueries({ queryKey: ['company-branding'] });
+      // Telefon/manzil kiritilgan bo'lsa ishga tayyorlik bandi yopiladi.
+      queryClient.invalidateQueries({ queryKey: queryKeys.readiness });
       if (user) {
         updateUser({
           ...user,

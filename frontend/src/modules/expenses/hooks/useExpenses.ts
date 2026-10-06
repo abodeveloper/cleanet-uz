@@ -110,3 +110,61 @@ export function useUploadReceipt() {
     onError: appToast.fromError,
   });
 }
+
+/**
+ * Rahbar kassir ishlaydigan kassadan yozgan chiqimlar — kassir tasdiqlaydi.
+ * «Kassalar» va «Kunlik yopish» sahifalari ulashadi (kesh bitta).
+ */
+export function useCashAckExpenses(enabled = true) {
+  return useQuery({
+    queryKey: [...queryKeys.expenses.all, 'cash-ack'],
+    queryFn: expensesApi.listCashAcks,
+    enabled,
+  });
+}
+
+/** Kassir: «Pul berildi» yoki «Rad etish» — kassa hisobi ham o'zgaradi. */
+export function useCashAckExpense() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; accept: boolean; reason?: string }) =>
+      expensesApi.cashAck(v.id, v.accept, v.reason),
+    onSuccess: (_d, v) => {
+      invalidateExpenses(queryClient);
+      queryClient.invalidateQueries({ queryKey: ['money'] });
+      queryClient.invalidateQueries({ queryKey: ['ledger'] });
+      queryClient.invalidateQueries({ queryKey: ['reports', 'finance', 'cash-close'] });
+      appToast.success(v.accept ? 'toast.expenses.cashGiven' : 'toast.expenses.rejected');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+/** «Ko'rib chiqish» tabining soni (rahbar). */
+export function useExpenseCheckCount(enabled = true) {
+  return useQuery({
+    queryKey: [...queryKeys.expenses.all, 'check-count'],
+    queryFn: expensesApi.getCheckCount,
+    enabled,
+  });
+}
+
+/**
+ * Rahbar chiqimni ko'rib chiqadi: to'g'ri / xato yozuv / asossiz sarf.
+ * «Xato yozuv» kassa hisobini o'zgartiradi (pul qaytadi yoki yopilgan kun
+ * farqi izohlanadi) — kassa so'rovlari ham yangilanadi.
+ */
+export function useCheckExpense() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; result: 'ok' | 'error' | 'unjustified'; note?: string }) =>
+      expensesApi.check(v.id, v.result, v.note),
+    onSuccess: (_d, v) => {
+      invalidateExpenses(queryClient);
+      queryClient.invalidateQueries({ queryKey: ['money'] });
+      queryClient.invalidateQueries({ queryKey: ['reports', 'finance', 'cash-close'] });
+      appToast.success(`toast.expenses.check.${v.result}`);
+    },
+    onError: appToast.fromError,
+  });
+}

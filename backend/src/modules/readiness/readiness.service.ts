@@ -7,15 +7,11 @@ import { User } from '../../entities/user.entity';
 import { CompensationPlan } from '../../entities/compensation-plan.entity';
 import { MoneyPlace } from '../../entities/money-place.entity';
 import {
-  DomainAuditAction,
-  DomainAuditEntityType,
   MoneyPlaceKind,
   ServiceFulfillmentScope,
   UserRole,
 } from '../../common/enums';
-import { AuthUser } from '../../common/interfaces/auth.interface';
 import { TenantService } from '../../common/services/tenant.service';
-import { DomainAuditService } from '../../common/services/domain-audit.service';
 import {
   buildReadiness,
   earnsUnitRate,
@@ -26,7 +22,6 @@ import {
   workSidesForRole,
 } from '../../common/settings/company-readiness';
 import { PayrollService } from '../payroll/payroll.service';
-import { ReviewReadinessDto } from './dto/readiness.dto';
 
 /**
  * Korxonaning ishga tayyorlik RO'YXATI — qoidalar
@@ -49,7 +44,6 @@ export class ReadinessService {
     private readonly placeRepo: Repository<MoneyPlace>,
     private readonly payrollService: PayrollService,
     private readonly tenantService: TenantService,
-    private readonly domainAudit: DomainAuditService,
   ) {}
 
   async get() {
@@ -67,7 +61,8 @@ export class ReadinessService {
           companyId,
           kind: In([MoneyPlaceKind.CASH_DRAWER, MoneyPlaceKind.OWNER_CASH]),
           archivedAt: IsNull(),
-          openingAt: IsNull(),
+          // 0 so'm ham kiritilgan hisoblanadi (`opening_confirmed_at`).
+          openingConfirmedAt: IsNull(),
         },
       }),
     ]);
@@ -115,6 +110,7 @@ export class ReadinessService {
         .map((u) => u.fullName),
       servicesMissingRates: [...missingRates].sort(),
       activeDrivers: staff.filter((u) => u.role === UserRole.DRIVER).length,
+      activeCashiers: staff.filter((u) => u.role === UserRole.CASHIER).length,
       profile: {
         customerPhone: company.customerPhone,
         address: company.address,
@@ -122,39 +118,7 @@ export class ReadinessService {
       cashPlacesWithoutOpening: cashWithoutOpening,
       clickEnabled: !!company.clickOnlineEnabled,
       customerBot: !!company.telegramBotToken,
-      reviewed: company.setupReviewed ?? {},
     });
     return { items, ...readinessSummary(items) };
-  }
-
-  async review(dto: ReviewReadinessDto, actor: AuthUser) {
-    const companyId = this.tenantService.requireCompanyId();
-    const company = await this.companyRepo.findOne({
-      where: { id: companyId },
-    });
-    if (!company) throw new NotFoundException('Korxona topilmadi');
-
-    const next = { ...(company.setupReviewed ?? {}) };
-    const before = !!next[dto.key];
-    if (dto.reviewed) {
-      next[dto.key] = { at: new Date().toISOString(), by: actor.userId };
-    } else {
-      delete next[dto.key];
-    }
-    if (before !== dto.reviewed) {
-      await this.companyRepo.update({ id: companyId }, { setupReviewed: next });
-      await this.domainAudit.record({
-        entityType: DomainAuditEntityType.COMPANY,
-        entityId: companyId,
-        action: DomainAuditAction.UPDATE,
-        actor,
-        // Jurnal sahifasi izohni xom ko'rsatadi — kod emas, o'qiladigan matn.
-        note: "Ishga tayyorlik: «ko'rib chiqdim» belgisi",
-        snapshot: {
-          changes: { [dto.key]: { from: before, to: dto.reviewed } },
-        },
-      });
-    }
-    return this.get();
   }
 }

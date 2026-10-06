@@ -54,7 +54,8 @@ type Props = {
   /** Kartaga o'tkazmada — mijoz qaysi kartaga o'tkazgani. */
   cardName?: string | null;
   isLoading?: boolean;
-  onConfirmCash: (acceptedAmount: number) => void;
+  /** `note` — qisman qabulda majburiy: nega kam (server ham rad etadi). */
+  onConfirmCash: (acceptedAmount: number, note?: string) => void;
   onResolveDigital: (payload: DigitalHandoverResolve) => void;
 };
 
@@ -145,7 +146,10 @@ export function HandoverConfirmDialog({
   const isPartialCash = isCash && remaining > 0.01;
   const hasDigitalShortfall = !isCash && remaining > 0.01;
   const cashInvalid =
-    !Number.isFinite(accepted) || accepted <= 0 || accepted > full + 0.01;
+    !Number.isFinite(accepted) ||
+    accepted <= 0 ||
+    accepted > full + 0.01 ||
+    (isPartialCash && note.trim().length < 2);
   const digitalInvalid =
     !Number.isFinite(accepted) ||
     accepted < 0 ||
@@ -166,7 +170,10 @@ export function HandoverConfirmDialog({
   const submit = () => {
     if (isCash) {
       if (cashInvalid) return;
-      onConfirmCash(Number(accepted.toFixed(2)));
+      onConfirmCash(
+        Number(accepted.toFixed(2)),
+        isPartialCash ? note.trim() : undefined,
+      );
       return;
     }
     if (digitalInvalid) return;
@@ -363,12 +370,31 @@ export function HandoverConfirmDialog({
             </div>
           </div>
 
-          {isCash && isPartialCash && !cashInvalid ? (
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              {t('cashHandover.partial.remainingHint', {
-                amount: formatMoney(String(remaining)),
-              })}
-            </p>
+          {isPartialCash && Number.isFinite(accepted) && accepted > 0 ? (
+            <>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {t('cashHandover.partial.remainingHint', {
+                  amount: formatMoney(String(remaining)),
+                })}
+              </p>
+              {/* Qoldiq xodimda qoladi — nega kamligi yozilmasa keyingi
+                  nizoda dalil bo'lmaydi. */}
+              <div className="space-y-2">
+                <Label htmlFor="handover-partial-note" className="text-sm">
+                  {t('cashHandover.partial.noteLabel')}
+                  <span className="text-destructive"> *</span>
+                </Label>
+                <Textarea
+                  id="handover-partial-note"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  disabled={isLoading}
+                  rows={2}
+                  placeholder={t('cashHandover.partial.notePlaceholder')}
+                  className="resize-none"
+                />
+              </div>
+            </>
           ) : null}
 
           {hasDigitalShortfall ? (

@@ -6,7 +6,11 @@ import {
   Patch,
   Post,
   Req,
+  UploadedFiles,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileFieldsInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
@@ -18,7 +22,8 @@ import { extractRequestMeta } from '../../common/utils/request-meta.util';
 import { AuthOtpService } from './auth-otp.service';
 import { AuthService } from './auth.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
-import { LoginDto } from './dto/login.dto';
+import { FaceLoginDto, LoginDto } from './dto/login.dto';
+import { faceImageUpload } from '../face-auth/face-upload';
 import {
   RequestPasswordResetDto,
   ResetPasswordDto,
@@ -41,6 +46,36 @@ export class AuthController {
   @ApiOperation({ summary: 'Tizimga kirish' })
   login(@Body() dto: LoginDto, @Req() req: Request) {
     return this.authService.login(dto, extractRequestMeta(req));
+  }
+
+  /**
+   * Yuz orqali kirishning ikkinchi qadami: to'g'ri qaragan kadr (`front`) va
+   * buyruq bajarilgan kadr (`action`). Kadrlar diskka yozilmaydi.
+   */
+  @Public()
+  @Post('login/face')
+  @Throttle({ default: { ttl: 900000, limit: 20 } })
+  @ApiOperation({ summary: 'Yuz orqali tasdiqlash (kirishning 2-qadami)' })
+  @UseInterceptors(
+    FileFieldsInterceptor(
+      [
+        { name: 'front', maxCount: 1 },
+        { name: 'action', maxCount: 1 },
+      ],
+      faceImageUpload(memoryStorage()),
+    ),
+  )
+  loginWithFace(
+    @Body() dto: FaceLoginDto,
+    @UploadedFiles()
+    files: { front?: Express.Multer.File[]; action?: Express.Multer.File[] },
+    @Req() req: Request,
+  ) {
+    return this.authService.loginWithFace(
+      dto.challengeId,
+      { front: files?.front?.[0]?.buffer, action: files?.action?.[0]?.buffer },
+      extractRequestMeta(req),
+    );
   }
 
   @Public()
@@ -97,7 +132,7 @@ export class AuthController {
   @Patch('profile')
   @ApiOperation({ summary: "Profil ma'lumotlarini yangilash" })
   updateProfile(@CurrentUser() user: AuthUser, @Body() dto: UpdateProfileDto) {
-    return this.authService.updateProfile(user.userId, dto);
+    return this.authService.updateProfile(user.userId, dto, Boolean(user.face));
   }
 
   @ApiBearerAuth()
@@ -129,6 +164,6 @@ export class AuthController {
   @Delete('me/avatar')
   @ApiOperation({ summary: "Profil rasmini o'chirish" })
   removeAvatar(@CurrentUser() user: AuthUser) {
-    return this.authService.removeAvatar(user.userId);
+    return this.authService.removeAvatar(user.userId, Boolean(user.face));
   }
 }

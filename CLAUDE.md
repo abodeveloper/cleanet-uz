@@ -718,21 +718,39 @@ rejalarni «sozlangan» deb belgilaydi (ishlayotgan korxona to'xtamasin).
 Guard: `modules/payroll/pay-readiness.spec.ts` (har kirish nuqtasini
 manba matnidan tekshiradi).
 
-**Rahbar ro'yxati** (`GET /readiness`, `POST /readiness/review`, faqat
-rahbar; web dashboard'da `ReadinessCard`, hammasi tayyor bo'lsa
-yo'qoladi). Uch daraja: `blocker` (yuqoridagi to'siqlar — «ko'rib
-chiqdim» bilan YOPILMAYDI), `review` (defaulti ishlaydi, bir marta ko'rib
-chiqiladi — `companies.setup_reviewed`), `optional` (progressga
-kirmaydi). Defaulti allaqachon to'g'ri ishlaydigan sozlama (joy
-maydonlari, muddatlar, javon sxemasi) hech qachon TO'SIQ bo'lmaydi.
+**Rahbar ro'yxati** (`GET /readiness`, faqat rahbar, faqat O'QISH; web
+dashboard'da va «Sozlamalar» tepasida `ReadinessCard`, hammasi tayyor
+bo'lsa yo'qoladi). Uch daraja: `blocker` (yuqoridagi to'siqlar), `review`
+(ish to'xtamaydi, lekin ma'lumot yetishmaydi: aloqa ma'lumotlari,
+kassadagi boshlang'ich pul), `optional` (progressga kirmaydi — Click,
+Telegram bot va HAYDOVCHI: mijoz buyumni o'zi olib keladigan korxona
+haydovchisiz ham to'liq ishlaydi).
 
-Karta «Sozlamalar» sahifasi tepasida ham turadi: sidebar «Sozlamalar»
-bandidagi qizil son (`NavBadgeKey: 'setup'` = qolgan to'siqlar) shu yerga
-olib keladi. Mobilda (`features/dashboard/ReadinessCard.tsx`) faqat
-KO'RSATADI va ekranga olib boradi — «ko'rib chiqdim» web'da. Mobil
-sozlamalar alohida ekranlarda, shuning uchun u o'z yo'l xaritasini
-ishlatadi (`MOBILE_HREF`), web'niki `READINESS_HREF` (`?tab=` bilan).
-«Nima yetishmayapti» matni bitta sof funksiyada —
+**«SOZLANGAN» NI FAQAT BAZA AYTADI (MUHIM).** Ro'yxatga faqat ma'lumotdan
+aniq ko'rinadigan band kiradi: xizmat bormi, reja saqlanganmi, telefon
+kiritilganmi. Bandni yopadigan tugma ham, «ko'rib chiqildi» / «saqlash
+bosildi» belgisi ham YO'Q va qaytarilmasin. Tarixi: defaulti to'g'ri
+ishlaydigan sozlamalar («Ish qoidalari», «Ish haqi umumiy sozlamalari»)
+avval ro'yxatda turardi va ularni yopish uchun birin-ketin uchta mexanizm
+o'ylab topildi — «Ko'rib chiqdim» tugmasi, «Kassa bo'sh edi» kabi nomlangan
+tasdiq, so'ng «Saqlash bosilgani» belgisi (`setup_reviewed`,
+`savedSection`). Foydalanuvchi uchalasini ham rad etdi: «bazada nima
+sozlangani aniq emasmi?». Xato mexanizmda emas, BANDLARNING O'ZIDA edi —
+ularda «sozlanmagan» degan holat mavjud emas (default ham sozlama),
+shuning uchun ular ro'yxatdan olib tashlandi.
+**Bazadan aniqlab bo'lmaydigan narsani ro'yxatga qo'shma.**
+
+Kassadagi boshlang'ich pul: `money_places.opening_confirmed_at`
+(`setOpening` har doim yozadi). 0 so'm ham kiritilgan qiymat — `opening_at`
+0 da bo'sh qoladi, shuning uchun alohida ustun; oyna hali kiritilmagan
+kassada 0 ni saqlashga ruxsat beradi (`place.openingConfirmed`).
+
+Sidebar «Sozlamalar» bandidagi qizil son (`NavBadgeKey: 'setup'` = qolgan
+to'siqlar) shu kartaga olib keladi. Mobilda
+(`features/dashboard/ReadinessCard.tsx`) qator tegishli ekranga olib
+boradi; mobil sozlamalar alohida ekranlarda, shuning uchun u o'z yo'l
+xaritasini ishlatadi (`MOBILE_HREF`), web'niki `READINESS_HREF` (`?tab=`
+bilan). «Nima yetishmayapti» matni bitta sof funksiyada —
 `modules/readiness/readiness-text.ts`.
 
 **Xodimlar ro'yxatida ham ko'rinadi.** `GET /users` har xodimga
@@ -740,9 +758,8 @@ ishlatadi (`MOBILE_HREF`), web'niki `READINESS_HREF` (`?tab=` bilan).
 qaraydi (ilgari avtomatik qator tufayli «Belgilanmagan» filtri hech kimni
 topmasdi). `PayStructureBadge` `missing` bilan qizil «Sozlanmagan» chizadi.
 
-Yangi band qo'shsang: `READINESS_KEYS` (+ kerak bo'lsa
-`READINESS_REVIEWABLE`), `READINESS_HREF`, to'rtala tilda
-`readiness.items.<key>`. Guard: `modules/readiness/readiness.spec.ts`
+Yangi band qo'shsang: `READINESS_KEYS`, `READINESS_HREF`, to'rtala tilda
+`readiness.items.<key>` — faqat holati BAZADAN aniq o'qilsa. Guard: `modules/readiness/readiness.spec.ts`
 (frontend — backend ro'yxati bilan solishtiradi).
 
 ## Ish haqi (payroll)
@@ -767,10 +784,13 @@ bo'yicha bitta edi: kassirdan rahbarga topshirish «Inkassatsiya» bo'lib
 BANKka yozilardi va «qaysi pul kimda?» degan savolga javob yo'q edi.
 
 **Kassa — JOY, odam emas** (`MoneyPlaceResolver`; Poster, iiko, 1C:УНФ da
-ham shunday). Rahbar qabul qilgan naqd → «Rahbar kassasi» (uning qo'lida,
-sexdagi kassa bilan aralashmaydi); qo'shimcha kassaga MAS'UL qilib
-biriktirilgan xodim → o'sha kassa; qolgan har kim (kassir, operator) va
-aktyorsiz yozuv → «Asosiy kassa». Ilgari har kassirga AVTOMATIK alohida
+ham shunday). Pul QAYERDA tursa o'sha yerga: qo'shimcha kassaga MAS'UL
+qilib biriktirilgan kassir → o'sha kassa; qolgan har kim va aktyorsiz
+yozuv → «Asosiy kassa». Rahbar kassasiga pul faqat ATAYLAB o'tadi: kassir
+«Pul topshirish» qiladi, rahbar qabul qiladi. «Pul o'zimda qoldi» belgisi
+(`keepWithMe`) OLIB TASHLANGAN: rahbar pul qabul qilmagach («0-qoida»,
+pastda) «pul qutigami yoki cho'ntagimgami?» degan savolning o'zi yo'qoldi.
+To'liq model: `docs/agents/kassa-model.md`. Ilgari har kassirga AVTOMATIK alohida
 kassa ochilardi va sexdagi bitta qutida bir nechta virtual kassa paydo
 bo'lardi — foydalanuvchi «bu pul qaysi kassada?» deb chalkashgan edi.
 Qo'shimcha kassa (ikkinchi kassir stoli, filial) faqat rahbar QO'LDA ochadi
@@ -813,14 +833,37 @@ to'langan xarajat yozilmasa esa bank qoldig'i yolg'on bo'lib, «jami pul» va
 «bo'sh pul»ni ham buzardi. Migratsiya `1792440000000-HideUnusedBankClick`
 hech ishlatilmagan Bank/Click'ni arxivlaydi.
 
-**Kunni yopish va topshirish — BITTA amal** (`SaveCashCloseDto.handoverAmount`,
-`cash_close_records.handover_transfer_id`). Yopishda «Rahbarga
-topshiriladi» summasi (odatiy — hammasi) beriladi, qolgani ertangi razmen
-bo'lib kassada qoladi; topshirish `MoneyPlacesService.create` orqali
-yaratiladi, ya'ni ikki tomonlama qoida o'zgarmaydi. Kun qayta ochilsa,
-qabul qilinmagan topshirish bekor qilinadi. Yopish sahifasining pastidagi
-beshta tab o'rniga — kassa tarixi bilan bir xil «Kun harakatlari»
-(`PlaceMovementsList`).
+**Kunni yopish va pul topshirish — ALOHIDA amallar.** Yopish — pulni
+sanab hisobni tasdiqlash (farq yoziladi), topshirish — pulni boshqa odamga
+berish. Ilgari ikkalasi bitta tugmada edi (`handoverAmount`): rahbar kunni
+yopsa pul DARHOL o'z kassasiga o'tib ketar (u ikkala tomonni boshqaradi),
+kun qayta ochilganda esa topshirish qolar va kassa «bo'lishi kerak: 0»
+ko'rsatardi; foydalanuvchi buni «nomuvofiqlik» deb ko'rsatgan. Endi:
+- `save()` pul topshirmaydi; yopilgan kunda «Pulni rahbarga topshirish»
+  tugmasi oddiy «Pul topshirish» oynasini ochadi (ikki tomonlama qoida).
+  Tugma FAQAT BUGUNGI kunda: pul kassada hozir bor puldan beriladi, o'tgan
+  kunning puli allaqachon keyingi kunga o'tgan (eski kun sahifasidagi tugma
+  «o'sha kunning pulini beraman» degan yolg'on taassurot berardi).
+- `reopen()` faqat farq yozuvini teskari qiladi — topshirishlarga TEGMAYDI
+  (ular mustaqil pul harakati).
+- `handoverAmount` / `handoverToPlaceId` DTO'da QOLDI, lekin e'tiborga
+  olinmaydi: eski mobil ilovalar yuboradi, o'chirilsa server so'rovni
+  «maydon ortiqcha» deb rad etib, kassir kunni yopa olmasdi.
+- `cash_close_records.handover_transfer_id` eski yozuvlar uchun qoladi.
+- **Kunlar ZANJIR** — har kun avvalgi kunning sanalgan pulidan boshlanadi.
+  Shuning uchun: faqat OXIRGI yopilgan kun qayta ochiladi, va undan keyingi
+  kun yopilgan bo'lsa oldingi kunni yopib bo'lmaydi (`laterClosedDate`,
+  `save()` va `reopen()` serverda rad etadi; javobda `canReopen` va
+  `laterClosedDate`). Ilgari istalgan o'tgan kunni ochib boshqa summa bilan
+  yopish mumkin edi va keyingi yopilgan kunlarning «kun boshidagi pul»i
+  siljib, farqlari yolg'on bo'lib qolardi — foydalanuvchi buni o'zi sezgan.
+- Qayta ochilgan kun YANGIDAN sanaladi: `reopen()` sanoqni tozalaydi
+  (`counted_cash` = `null`, migratsiya `1792490000000`). Ilgari eski sanoq
+  qolib, yangi hisob bilan solishtirilar va yolg'on «ortiqcha» chiqardi.
+- «Korxonadagi jami pul» ostida kassalar orasidagi kutilayotgan o'tkazma
+  ko'rsatilmaydi: u jami pulni o'zgartirmaydi. Kartadagi belgi aniq aytadi:
+  «… berildi — oluvchi hali tasdiqlamagan» / «… kelyapti — «Qabul qildim»
+  kutilmoqda».
 
 **Xodimdan (haydovchidan) qabul qilingan pul ALOHIDA ko'rinadi.** To'lov
 kassaga TASDIQLANGANDA tushadi (`confirmedAt`, tasdiqlagan odamning
@@ -829,8 +872,10 @@ Ilgari u kun hisobida oddiy «Naqd kirim» ichida yo'qolardi va kassir
 «haydovchidan olgan pulim qayerda?» deb so'rardi. Endi qoida BITTA
 (`modules/reports/payment-source.ts` → `isCollectedByStaff`: yig'uvchi ≠
 tasdiqlovchi): kunlik yopishda «Haydovchi va xodimlardan qabul qilingan»
-qatori (`staffCashIn`), kassa tarixida «Xodimdan qabul qilindi» sarlavhasi
-va «Topshirdi: Haydovchi …» qatori. Hali QABUL QILINMAGAN pul esa «Kassalar»da
+qatori (`staffCashIn`), kassa tarixida «Topshirdi: Haydovchi …» qatori. To'lov SARLAVHASI esa
+to'lov turidan (`payments.type`): «Buyurtma uchun to'lov», «Avans olindi»,
+«Qarz to'landi» — qarz to'lovi buyum olib ketishdagi to'lovdan ajralib
+turadi (`movement-text.ts` → `PAYMENT_TITLE`). Hali QABUL QILINMAGAN pul esa «Kassalar»da
 alohida qator (`StaffCashStrip`, mobilda karta): «Xodimlar qo'lida — N
 kishi», summa va «Qabul qilish» havolasi. U hech qaysi kassada emas va
 «Korxonadagi jami pul»ga kirmaydi — qator bo'lmasa rahbar «pul qayerda?»
@@ -844,6 +889,61 @@ deb o'ylardi. «Pul harakati» hisobotida Click/bank/karta kartalari faqat pul
 tekkan bo'lsa chiziladi (naqd doim). Kunlik yopishda Excel eksporti YO'Q:
 u ekrandagi o'n qatorni takrorlardi, sarlavhalari esa qotirilgan
 o'zbekcha edi.
+
+**Rahbar kassasi kunlik YOPILMAYDI — yopish faqat SEXDAGI kassalar uchun.**
+Kunlik yopish — kassani ushlab turgan odamning rahbar oldidagi hisoboti;
+rahbarning o'z cho'ntagida hisobot beradigan ikkinchi odam yo'q. Ilgari
+rahbar «Kunlik yopish»ni ochganda o'z «Rahbar kassasi»ni yopish formasi
+chiqar, summa kiritsa tizim «715 000 so'm kamomad — hali hech kimdan
+undirilmagan» deb yozardi; foydalanuvchi «rahbar kassasidan qanday kamomad
+chiqadi?» deb chalkashgan edi va u haqli. Endi: sahifa rahbarga ham sexdagi
+kassani ochadi (`resolvePlace`), tanlovda faqat `cash_drawer`, `save()`
+rahbar kassasini rad etadi. Rahbarning qo'lidagi pul hisobdan farq qilsa —
+bu «Rahbar hisobi»dagi «Pul olish / kiritish», kamomad emas. Eski yozuvlar
+tarixda qoladi va qayta ochiladi.
+
+**«Kunlik yopish» sahifasining shakli** — tartib: BITTA boshqaruv qatori
+(sana va kassa tanlovi) → asosiy raqam (`MoneyHero`: holat, farq
+va topshirish chiplari) → ikki ustun: chapda «Kun hisobi», o'ngda kun OCHIQ
+bo'lsa sanash formasi, YOPILGAN bo'lsa «Yopish natijasi» (bo'lishi kerak,
+sanalgan, farq, sabab, undirish). Ilgari sakkizta alohida blok turardi:
+katta tablar, sana qatori, raqam yonida kassa tanlovi va «Pul topshirish»,
+o'chirilgan forma, izoh, kamomad bloki. Topshirilmagan to'lov va
+tasdiqlanmagan chiqim ogohlantirishlari faqat BUGUNGI ochiq kunda chiqadi.
+
+**Kamomad — HOLAT emas, ISH** (yo'qotish ishlaridagi mantiq bilan bir xil).
+Ilgari farq yozilardi-yu, undan keyin u bilan ishlaydigan hech narsa yo'q
+edi; foydalanuvchi: «qaysi kunda kamomad chiqqanini tahlil qilib bo'lmaydi».
+- **Sabab MAJBURIY** — farq bilan yopishda izohsiz yopilmaydi (qaror
+  serverda, `save()`; web va mobil faqat ko'rsatadi).
+- **Rahbarga xabar** (`cash_close_shortage` / `cash_close_surplus`, mavzu
+  `cashbox`, `MoneyPlacesService.notifyCashCloseDifference`) — yopgan
+  odamning o'ziga emas.
+- **«Yopilgan kunlar»** («Moliya» menyusida, «Kunlik yopish»ning bevosita
+  ostida; `/finance/closed-days`; rahbar va kassir — kassir faqat o'z
+  kassasini; mobil `app/finance/closed-days.tsx` — o'qish;
+  `GET /reports/finance/cash-close/history`, `CashCloseHistory`). Bu kassa
+  ishining DAVOMI, tahlil hisoboti emas: avval «Kunlik yopish» ichidagi
+  «Tarix» tab edi (kunlik ish bilan aralashardi), keyin «Hisobotlar»ga
+  ko'chirilgan edi — foydalanuvchi ikkalasini ham rad etgan. Har sahifa BITTA
+  savolga javob beradi: «Kunlik yopish» — bugun kassani qanday yopaman;
+  «Yopilgan kunlar» — o'tgan kunlar qanday yopilgan. Eski `?view=history` va
+  `/reports/cash-closes` manzillari shu sahifaga yo'naltiradi. Bo'sh davrda
+  nol kartalar emas, bitta jumla. har kun ×
+  kassa bir qator — bo'lishi kerak, sanalgan, farq, kim yopdi, sabab,
+  undirilgan. Kassada harakat bo'lgan, lekin YOPILMAGAN kunlar ham chiqadi —
+  faqat sexdagi kassalar va faqat o'tgan kunlar (bugun hali yopilmagani
+  normal, rahbar esa o'z cho'ntagini kunlik yopmaydi). Qator bosilsa o'sha
+  kun ochiladi.
+- **Foyda-zararda** `cashShortage` / `cashSurplus` (`CASH_OVER_SHORT`, sof) —
+  foydadan ayriladi. Ilgari hisobot bu hisobni o'qimasdi.
+- **Javobgarlik** — `payroll_adjustments.cash_close_id`: kun sahifasidagi
+  «Javobgarlikka yozish» jarimani («Kassa yetishmovchiligi») shu yopishga
+  bog'laydi. MAJBURIY EMAS (tovon/jarima kabi — qaror rahbarniki) va faqat
+  kassir yopgan kunda. Bog'langan jarima o'chirilmaydi, bekor qilinadi
+  (`isSystemAdjustment`).
+Mobilda tarix yo'q (faqat majburiy sabab) — tahlil kompyuterda qilinadi.
+Guard: `modules/reports/cash-close-shortage.spec.ts`.
 
 **Menyu:** «Moliya» — faqat pul ishi (`financeNavGroup`), «Ish haqi» —
 alohida guruh (`payrollNavGroup`). Ilgari «Moliya»da 13 band aralashgan edi.
@@ -860,11 +960,71 @@ narsa yozilmaydi. Oluvchi kassani ham shu odam boshqarsa — darhol.
 Bo'sh pul = balans − kutilayotgan chiqim; undan ko'p topshirib bo'lmaydi
 (bank tekshirilmaydi — Click tushumi hali tizimda yo'q).
 
+**KASSA MODELI — `docs/agents/kassa-model.md` (0-qoida + BESH qoida, 21 holat).**
+Kassa qoidasini o'zgartirishdan oldin shu hujjatni o'qing va jadvalni
+yangilang; har qator `modules/ledger/cash-scenarios.int.spec.ts` da test.
+Qisqasi:
+
+0. **PULNI FAQAT KASSIR QABUL QILADI** (`money-place-rules.ts` →
+   `isCashReceiver`, `CASH_RECEIVER_ROLES`). Kassani kim sanasa va kamomad
+   kimga yozilsa, pulni ham o'sha oladi: naqd, Click/karta chekini
+   tekshirish, qarz to'lovi, haydovchidan pul, pul qaytarish. Rahbar pul
+   QABUL QILMAYDI va sexdagi umumiy kassaga tegmaydi (`isCashierHeld` —
+   kassir bor-yo'qligiga QARAMAYDI): undan pul olmaydi, chiqimi kassirni
+   kutadi, undan oylik bermaydi, uning kunini yopmaydi. Boshqalar pulni
+   YIG'ADI va kassirga topshiradi. Naqd kassaga mas'ul — faqat kassir
+   (`DRAWER_HOLDER_ROLES`). **Kassirsiz sex ishlamaydi va ISTISNO ATAYLAB
+   YO'Q** (istisno — xato kiradigan joy): «Ishga tayyorlik»da `cashier`
+   to'sig'i chiqadi (web/mobil havolasi va to'rt tilda matni bor).
+
+1. **Pul qayerda tursa — o'sha kassaga** (yuqoridagi `MoneyPlaceResolver`).
+2. **Chiqimni pulni BERGAN odam tasdiqlaydi** (`ExpensesService.holdsCash` /
+   `statusFor`). Pulni ushlab turgan odam yozsa — darhol `approved`; boshqa
+   yozsa (operator; sexdagi umumiy kassada rahbar — `isCashierHeld`) —
+   `pending` = «Kassadan berilishi kutilmoqda», beruvchi «Pul berildi» /
+   sabab bilan «Rad etish» (`PATCH /expenses/:id/cash-ack`). Bunday chiqim
+   hisobdan AYIRILMAYDI va hal qilinmaguncha kun YOPILMAYDI. Rahbarning
+   «Tasdiqlash» eshigi korxona puli chiqimini shu qoidaga yuboradi.
+   Cho'ntak chiqimi — rahbar tasdig'i (QARZ qarori, `EXPENSE_APPROVE`);
+   rahbarning qizil navbati faqat shu. Oylik — beruvchi yozadi, tasdiqsiz.
+3. **Rahbar KEYIN ko'rib chiqadi** (`PATCH /expenses/:id/check`,
+   `checked_*` ustunlari): «To'g'ri» / «Xato yozuv» (pul chiqmagan — bekor)
+   / «Asossiz sarf» (pul ketgan, chiqim qoladi, jarima ish haqi oynasidan).
+   Kassa hisobiga ta'sir qilmaydi, badge'i qizil emas.
+4. **Yopilgan kunning naqdi — SANOQ, unga tegilmaydi.** Daftar
+   (`LedgerService.post` → `assertCashDayOpen`) sanoqdan OLDINGI vaqtga naqd
+   yozuvni rad etadi va «Yopilgan kunni tuzatish» ga yo'naltiradi.
+   Tuzatish — alohida jadvalsiz: kechroq yozilgan chiqim/oylik yopishga
+   bog'lanadi (`expenses.cash_close_id`, `employee_payments.cash_close_id` —
+   derive: Cr `CASH_OVER_SHORT`, naqdga tegmaydi, kamomadni izohlaydi);
+   yopilgan kundagi xato chiqim bekor qilinsa `voided_close_id` (naqd qatori
+   qoladi, xarajat o'rniga kassa farqi). Natijada «izohlanmagan farq»
+   (`record.corrections.remaining`). Kun qayta ochilsa bog'lanishlar
+   tozalanib oddiy yozuvga qaytadi (`reopen`). `rebuild` va `reconcile`
+   shu ustunlardan aynan bir xil natija oladi. `allowClosedDay` — faqat
+   kassa farqi, boshlang'ich qoldiq, `rebuild` va xato yozuvni bekor qilish
+   (o'sha kunda naqd sof 0). To'lov qaytarishda ikkala yozuv ham BUGUNGA.
+5. **Kassirning kutilayotganlari bitta joyda** — «Kunlik yopish» tepasida:
+   haydovchi puli, menga topshirilgan pul, «Pul berildi» kutayotgan chiqim.
+
+Boshqa himoyalar: rahbar sexdagi umumiy kassadan pulni o'zi olmaydi va
+unga qo'ygan puli kassir qabul qilguncha o'tmaydi; o'zi topshirganini o'zi
+qabul qilmaydi (`places` javobida `canTransferFrom` / `instantIn`, `canSend`
+— chiqim/oylik manbasi). Mas'uli ketgan qo'shimcha kassa umumiy bo'ladi
+(`releaseOrphanedDrawers`), pulli karta va kutilayotgan o'tkazmasi bor joy
+arxivlanmaydi. O'tkazmada mijoz kaliti (`client_request_id`), xabar xatosi
+amalni yiqitmaydi (`notifySafely`), rad etishda sabab majburiy, bekor
+qilinsa oluvchiga `money_transfer_cancelled`.
+Guardlar: `modules/expenses/expense-model.spec.ts`,
+`modules/ledger/cash-integrity.spec.ts`.
+
 **Huquqlar BITTA joyda** (`modules/ledger/money-place-rules.ts`): kassir
 kassasi — faqat egasi (rahbar ham o'zicha OLA OLMAYDI, aks holda ikki
-tomonlama tasdiqning ma'nosi qolmaydi); «Asosiy kassa» — rahbar va har
-kassir; «Rahbar kassasi» — faqat O'SHA rahbar; «Bank» — rahbarlar. Kassir boshqalarning
-balansini ko'rmaydi.
+tomonlama tasdiqning ma'nosi qolmaydi); «Asosiy kassa» — kassirlar
+(`canManagePlace` rahbarga ham `true` beradi — u balansni ko'radi, lekin
+har amal `isCashierHeld` bilan to'siladi; yangi amal yozsang IKKALASINI
+tekshir); «Rahbar kassasi» — faqat O'SHA rahbar; «Bank» — rahbarlar.
+Kassir boshqalarning balansini ko'rmaydi.
 
 **Kunlik yopish — KASSA bo'yicha** (`modules/reports/cash-close.service.ts`).
 Har kassa o'z kunini yopadi; raqamlar va ro'yxatlar AYNAN shu kassaning
@@ -991,7 +1151,14 @@ qoldiqni HARAKATLARGA yoyadi: nima bo'ldi, kim qildi, qancha va shundan
 keyin qancha qoldi; tepada davr boshi → kirdi → chiqdi → davr oxiri.
 Manba — DAFTAR (balans ham o'sha yerdan), qatorlar MANBA bo'yicha sof
 (tuzatish bitta qator, to'liq bekor qilingani ko'rinmaydi), shuning uchun
-eng yangi qatorning qoldig'i kartadagi balansga teng. Harakat matni BITTA
+eng yangi qatorning qoldig'i kartadagi balansga teng. Ro'yxat — bank ilovalaridagidek (`PlaceMovementsList`): KUN bo'yicha
+guruhlar, chapda yo'nalish belgisi (kirdi ↙ yashil, chiqdi ↗ qizil, kassa
+farqi ⚖, boshlang'ich qoldiq), o'ngda summa va «Qoldiq: …». Ilgari besh
+ustunli jadval edi (har qatorda bir xil ism, kirim/chiqim faqat rangdan) —
+foydalanuvchi «dizayni umuman yoqmayapti» degan. Kun hisobidagi o'tkazmalar
+ham QARSHI TOMON bilan («Berildi: Rahbar kassasi — Abbos»), ikki umumiy
+«o'tkazma» qatori emas (`modules/money/transfer-lines.ts`, yig'indi jamiga
+teng). Harakat matni BITTA
 sof funksiyada — `modules/money/movement-text.ts` → `describeMovement`
 (web va mobil). Ro'yxatda kassa — IXCHAM qator (nomi · qoldiq · ›), sozlash
 amallari (boshlang'ich qoldiq, kartani tahrirlash, Click tushumi) tarix
@@ -2030,6 +2197,95 @@ ham ro'yxat bilan solishtiriladi. Bundan tashqari shablonni namuna qiymatlar
 bilan TO'LDIRIB ko'radi va yonma-yon takrorlangan so'zni («so'm so'm») hamda
 noma'lum `{{parametr}}` ni tutib qoladi; renderer `formatMoney` ishlatmasligini
 ham tekshiradi.
+
+## Yuz orqali kirish — parol yolg'iz o'zi yetmaydi
+
+Korxona sozlamasi `companies.face_login_required` (default **`false`** —
+bugungi xatti-harakat). Yoqilsa kirish = parol + SERVERDA yuz tekshiruvi.
+Maqsad bitta: parolni bilib olgan begona odam kira olmasin. Qurilmaning
+o'z Face ID'si buni QILMAYDI (u qurilma egasini tekshiradi, akkaunt
+egasini emas) — shuning uchun tekshiruv serverda.
+
+**Ikki qadam, token faqat ikkinchisida:**
+1. `POST /auth/login` — parol to'g'ri bo'lsa token EMAS,
+   `{ faceRequired: true, challenge: { id, action, expiresAt } }`.
+2. `POST /auth/login/face` (multipart: `challengeId`, `front`, `action`) —
+   to'g'ri qaragan kadr va buyruq (`turn_left` / `turn_right`) bajarilgan
+   kadr. O'tsa `face: true` belgili token.
+
+**Token FAQAT `AuthService.signToken` da beriladi.** `FaceAuthService`
+«o'tdi» deb foydalanuvchini qaytaradi, xolos — token beradigan ikkinchi
+joy paydo bo'lsa qoidalar ajralib ketardi. Token QAYTA beriladigan joylar
+(profil, avatar) joriy tokendagi `face` belgisini UZATADI: aks holda yuz
+majburiy korxonada profilni saqlash odamni tizimdan chiqarib yuborardi.
+Yangi token beradigan yo'l yozsang belgini uzat.
+
+**Yuzsiz token QABUL QILINMAYDI** (`jwt.strategy.ts`): korxonada sozlama
+yoniq va tokenda `face` yo'q bo'lsa — 401. Shu sababli yoqilishi bilan
+parol bilan ochilgan HAMMA sessiya yopiladi (rahbarniki ham): allaqachon
+ichkarida bo'lgan begona odam 7 kun qolavermasin. Kechikish — ko'pi bilan
+`SESSION_CHECK_TTL_MS`; kesh kaliti belgini o'z ichiga oladi.
+
+**Qarorlar (foydalanuvchi bilan kelishilgan — o'zgartirishdan oldin so'ra):**
+- **Yuzi kiritilmagan xodim KIRA OLMAYDI** («Rahbaringizga murojaat
+  qiling»). Kiritilmagan har bir akkaunt himoyada teshik bo'lardi.
+- **Rasm SAQLANMAYDI** — faqat yuz izi (`user_face_profiles.embedding`,
+  128 son). `/uploads` ochiq xizmat qilinadi, shuning uchun kadrlar
+  `memoryStorage` da va diskka hech qachon yozilmaydi.
+- **Rozilik majburiy** (`consent_at`): yuz — biometrik ma'lumot.
+- **Rahbar o'z yuzisiz YOQA OLMAYDI** (`assertCanEnable`) va yoniq
+  paytda o'z yuzini o'chira olmaydi — aks holda o'zini qulflab qo'yardi.
+- **Super admin tekshirilmaydi** (platformaniki). Platforma sozlamani
+  faqat O'CHIRA oladi (`PATCH /companies/:id`, `false`) — hamma rahbar
+  qulflanib qolgan korxonani qutqarish uchun; yoqish faqat rahbarda.
+- **OTP bilan parol tiklash aylanib o'tmaydi:** u token bermaydi, kirish
+  baribir ikki qadamdan o'tadi.
+- **Eski mijoz** (`faceCapable` yubormaydigan) token ololmaydi —
+  «Ilovani yangilang». U tokensiz javobni «kirdim» deb saqlab qo'yardi.
+
+**Hukm BITTA sof funksiyada** — `face-auth/face-rules.ts` →
+`judgeChallenge` (chegaralar ham shu yerda). Tartib ATAYLAB: avval SIFAT
+(yuz yo'q / kichik / to'g'ri qaramagan — qayta urinish, signal yo'q),
+keyin buyruq, so'ng XAVFSIZLIK (kadrlar bir odamniki emas / tiriklik /
+yuz mos emas). Aks holda qorong'i xonadagi haqiqiy xodim «begona yuz» deb
+rahbarga xabar qilinardi. Xavfsizlik sababida `security_face_rejected`
+(rahbarlar + akkaunt egasi): parol to'g'ri, yuz emas — parol
+o'g'irlanganining belgisi. Foydalanuvchiga uchala xavfsizlik sababi BIR
+XIL matn bilan aytiladi (hujumchiga qaysi tekshiruv ushlaganini bildirmaslik).
+
+**Sinov bir martalik:** 2 daqiqa, 3 urinish; urinish kadr tahlilidan
+OLDIN, atomar `UPDATE` bilan sanaladi (og'ir model chaqiruvini cheksiz
+takrorlab bo'lmasin). Buyruq tasodifiy — oldindan yozilgan video to'g'ri
+yo'nalishni bilmaydi.
+
+**KADR KO'ZGULANMAGAN bo'lishi SHART (MUHIM).** Server burilish
+yo'nalishini 5 nuqtadan o'qiydi (`headPose` → `yaw`, `expectedYawSign`):
+odam O'Z chapiga burilsa burun rasmda o'ngga siljiydi. Web ko'rinishni
+ko'zgulab chizadi (`FaceCameraView`, `-scale-x-100`), lekin `capture()`
+kadrni ko'zgulamasdan oladi. Canvas'ga ko'zgu qo'shilsa har ikkinchi
+kirish «buyruq bajarilmadi» bilan rad etiladi.
+
+**Modellar** (`backend/models/face`, `NOTICE.md`): YuNet (aniqlash),
+SFace fp32 (iz), MiniFASNet ×2 (tiriklik) — hammasi tijoratga ruxsatli.
+SFace 38 MB, repoda YO'Q: `npm run face:models` (Dockerfile'da ham).
+InsightFace og'irliklari notijorat — ishlatilmaydi. Model o'rnatilmagan
+serverda (`engineReady = false`) sozlamani yoqib bo'lmaydi.
+`FACE_MODEL_VERSION` o'zgarsa eski izlar «kiritilmagan» sanaladi.
+
+**UI:** «Sozlamalar → Yuz orqali kirish» (`FaceLoginSettingsTab`) —
+o'chirgich va xodimlar yuzlari BITTA joyda: yoqishdan oldin kimning yuzi
+kiritilmagani ko'rinib tursin. Yoqilgach mijoz o'zi chiqib ketadi (server
+rad etishini kutmaydi). **Mobilda faqat KIRISH** (ikki surat, tizim
+kamerasi — `expo-image-picker`, jonli oyna uchun yangi native modul
+qo'shilmagan); yuz kiritish va sozlama web'da. Web va mobil ulashadigan
+sof qatlam: `frontend/src/modules/face-auth/face-login.ts`.
+
+Guardlar: `modules/face-auth/face-rules.spec.ts` (hukmning har shoxi,
+modelsiz), `modules/face-auth/face-login-flow.spec.ts` (aylanib o'tish
+yo'llari manba matnidan: token bitta joyda, belgi uzatiladi, yuzsiz token
+rad etiladi, rasm diskka yozilmaydi), frontend
+`modules/face-auth/face-login.spec.ts` (ikkala mijoz sinovni hal qiladi,
+kadr ko'zgulanmaydi, rozilik).
 
 ## Platforma (super admin) tomoni
 

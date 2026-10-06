@@ -19,7 +19,11 @@ import {
   PAYMENT_METHOD_LEDGER_ACCOUNT,
 } from '../../common/enums';
 import { TenantService } from '../../common/services/tenant.service';
-import { businessDayEndUtc } from '../../common/utils/business-time.util';
+import {
+  businessDayEndUtc,
+  businessDayKeyOf,
+  businessTime,
+} from '../../common/utils/business-time.util';
 import { CashCloseRecord } from '../../entities/cash-close-record.entity';
 import { MoneyPlace } from '../../entities/money-place.entity';
 import { MoneyTransfer } from '../../entities/money-transfer.entity';
@@ -214,6 +218,24 @@ export class LedgerService {
     e: Expense,
     sourceKind?: MoneyPlaceKind | null,
   ): LedgerPosting | null {
+    // Yopilgan kundagi chiqim keyin «Xato yozuv» deb bekor qilindi: pul
+    // kassadan CHIQQAN edi (sanoq shuni ko'rgan), faqat xarajat emas ekan —
+    // naqd qatori qoladi, xarajat o'rniga kassa farqi (ortiqchani izohlaydi).
+    if (e.status === ExpenseStatus.REJECTED && e.voidedCloseId) {
+      const amount = Number(e.amount);
+      if (!(amount > 0)) return null;
+      return {
+        entryType: LedgerEntryType.EXPENSE,
+        refType: LedgerRefType.EXPENSE,
+        refId: e.id,
+        occurredAt: e.spentAt,
+        note: e.rejectReason ?? e.note ?? null,
+        lines: [
+          { account: LedgerAccount.CASH_OVER_SHORT, debit: amount },
+          { ...LedgerService.sourceLine(e.sourcePlaceId, sourceKind), credit: amount },
+        ],
+      };
+    }
     if (e.status !== ExpenseStatus.APPROVED) return null;
     const amount = Number(e.amount);
     if (!(amount > 0)) return null;
@@ -243,7 +265,10 @@ export class LedgerService {
         { account: LedgerAccount.OPERATING_EXPENSE, debit: amount },
         paidByEmployee
           ? { account: LedgerAccount.EMPLOYEE_PAYABLE, credit: amount }
-          : { ...LedgerService.sourceLine(e.sourcePlaceId, sourceKind), credit: amount },
+          : e.cashCloseId
+            ? // Yopilgan kunni tuzatish: kamomadni izohlaydi, naqdga tegmaydi.
+              { account: LedgerAccount.CASH_OVER_SHORT, credit: amount }
+            : { ...LedgerService.sourceLine(e.sourcePlaceId, sourceKind), credit: amount },
       ],
     };
   }
@@ -267,7 +292,11 @@ export class LedgerService {
       note: ep.note ?? null,
       lines: [
         { account: LedgerAccount.EMPLOYEE_PAYABLE, debit: amount },
-        { ...LedgerService.sourceLine(ep.sourcePlaceId, sourceKind), credit: amount },
+        // Yopilgan kunni tuzatish: pul sanoqda allaqachon yo'q edi (kamomad
+        // yozilgan) — naqdga emas, kassa FARQIGA: kamomadni izohlaydi.
+        ep.cashCloseId
+          ? { account: LedgerAccount.CASH_OVER_SHORT, credit: amount }
+          : { ...LedgerService.sourceLine(ep.sourcePlaceId, sourceKind), credit: amount },
       ],
     };
   }
@@ -347,12 +376,36 @@ export class LedgerService {
       createdById?: string | null;
       /** Qayta qurishda: shu manbaning OLDINGI kassasi (rolga qaramasin). */
       cashPlaceHint?: string | null;
+      /**
+       * Yopilgan kassa kuniga sanoqdan OLDINGI vaqt bilan yozishga ruxsat.
+       * Faqat ikki tomonni ham buzmaydigan yozuvlar uchun: qayta qurish,
+       * yopishda allaqachon ayirilgan tasdiqlanmagan chiqimni tasdiqlash,
+       * to'lovni qaytarish (teskari yozuv bugunga tushadi).
+       */
+      allowClosedDay?: boolean;
     },
   ): Promise<void> {
     const companyId = opts?.companyId ?? this.tenantService.requireCompanyId();
     this.assertBalanced(posting);
 
     const placeFor = await this.placeResolverFor(manager, companyId, posting, opts);
+    if (
+      !opts?.allowClosedDay &&
+      posting.refType !== LedgerRefType.CASH_CLOSE &&
+      posting.refType !== LedgerRefType.MONEY_PLACE &&
+      // Jonli yozuv (hozirgi vaqt) hech qachon sanoqdan oldin emas.
+      posting.occurredAt.getTime() < Date.now() - 60_000
+    ) {
+      const placeIds = new Set(
+        posting.lines
+          .filter((l) => l.account === LedgerAccount.CASH)
+          .map((l) => placeFor(l))
+          .filter((x): x is string => !!x),
+      );
+      for (const placeId of placeIds) {
+        await this.assertCashDayOpen(manager, companyId, placeId, posting.occurredAt);
+      }
+    }
     // Naqd to'lovning kassasi birinchi yozuvda to'lovning O'ZIGA muhrlanadi:
     // daftar qayta qurilganda ham pul shu kassada qoladi. Xom so'rov —
     // ustun `update: false` (yuqoridagi izoh `payment.entity.ts` da).
@@ -393,6 +446,136 @@ export class LedgerService {
       }),
     );
     await manager.save(rows);
+  }
+
+  /**
+   * Kassa kuni yopilgan bo'lsa, SANOQDAN OLDINGI vaqtga naqd yozuv tushmasin.
+   *
+   * Sanoq jismoniy pulni o'lchaydi: undan oldin bo'lgan harakat sanalgan
+   * pulda allaqachon aks etgan va farq (kamomad/ortiqcha) yozilgan. Shu
+   * harakat keyin orqa sana bilan kiritilsa u IKKI MARTA hisoblanadi —
+   * yopilgan kunda kamomad, ertasi kuni esa yolg'on «ortiqcha» chiqardi.
+   * Ilgari davr qulfi faqat eski, korxona bo'yicha yopishga qarar edi
+   * (`PeriodLockService`), kassa bo'yicha yopish esa hech narsani to'smasdi.
+   *
+   * Sanoqdan KEYINGI harakat (o'sha kun kechqurun ham) to'silmaydi — u
+   * sanoqda yo'q va ertangi kun boshidagi qoldiqqa to'g'ri tushadi.
+   */
+  async assertCashDayOpen(
+    manager: EntityManager,
+    companyId: string,
+    placeId: string,
+    at: Date,
+  ): Promise<void> {
+    const record = await this.closedRecordAt(manager, companyId, placeId, at);
+    if (record?.closedAt) {
+      const day = businessDayKeyOf(at).split('-').reverse().join('.');
+      throw new BadRequestException(
+        `${day} kuni bu kassa yopilgan (pul ${businessTime(record.closedAt)} da sanalgan) — ` +
+          'unga oddiy tahrir bilan tegib bo‘lmaydi. «Kunlik yopish» sahifasida shu kunni ' +
+          'oching va «Yopilgan kunni tuzatish» dan foydalaning.',
+      );
+    }
+  }
+
+  /** Shu kassaning `at` vaqtini o'z ichiga olgan YOPILGAN kuni (sanoqdan oldin bo'lsa). */
+  async closedRecordAt(
+    manager: EntityManager,
+    companyId: string,
+    placeId: string,
+    at: Date,
+  ): Promise<CashCloseRecord | null> {
+    const main = this.places
+      ? await this.places.singleton(manager, companyId, MoneyPlaceKind.CASH_DRAWER)
+      : null;
+    return manager
+      .createQueryBuilder(CashCloseRecord, 'r')
+      .select(['r.id', 'r.closedAt', 'r.businessDate', 'r.placeId'])
+      .where('r.company_id = :companyId', { companyId })
+      .andWhere('r.business_date = :day', { day: businessDayKeyOf(at) })
+      .andWhere('r.closed_at IS NOT NULL')
+      .andWhere('r.closed_at >= :at', { at })
+      .andWhere(
+        placeId === main
+          ? '(r.place_id = :placeId OR r.place_id IS NULL)'
+          : 'r.place_id = :placeId',
+        { placeId },
+      )
+      .getOne();
+  }
+
+  /**
+   * «Yopilgan kunni tuzatish» yozuvi qayerga va qachon tushadi (4-qoida).
+   * Yopish yopilgan bo'lsin va odam o'sha kassani boshqarsin. Vaqt — sanoqdan
+   * OLDIN, o'sha biznes kun ichida: yozuv shu kunning farqini izohlaydi.
+   */
+  async closeCorrectionTarget(
+    manager: EntityManager,
+    companyId: string,
+    closeId: string,
+    user: { userId: string; role: string },
+  ): Promise<{ placeId: string; at: Date }> {
+    const record = await manager.findOne(CashCloseRecord, { where: { id: closeId, companyId } });
+    if (!record?.closedAt) {
+      throw new BadRequestException('Bu kun yopilmagan — oddiy yozuv bilan kiriting');
+    }
+    const placeId =
+      record.placeId ??
+      (this.places ? await this.places.singleton(manager, companyId, MoneyPlaceKind.CASH_DRAWER) : null);
+    const place = placeId
+      ? await manager.findOne(MoneyPlace, { where: { id: placeId, companyId } })
+      : null;
+    if (!place || !canManagePlace(place, user)) {
+      throw new BadRequestException('Bu kassaning kunini tuzatish huquqingiz yo‘q');
+    }
+    const day = typeof record.businessDate === 'string'
+      ? record.businessDate
+      : new Date(record.businessDate).toISOString().slice(0, 10);
+    const dayEnd = cashCloseOccurredAt(day).getTime() - 1000;
+    const at = new Date(Math.min(new Date(record.closedAt).getTime() - 1000, dayEnd));
+    return { placeId: place.id, at };
+  }
+
+  /**
+   * Manba yozuvini daftarda QAYTA quradi (teskari + derive) — tuzatish
+   * bog'lanishi o'zgarganda (kun qayta ochildi). Kun ochiq bo'lgani uchun
+   * naqd qatorlari o'z kuniga tushadi.
+   */
+  async resyncExpense(manager: EntityManager, e: Expense, createdById: string | null) {
+    await this.reverseByRef(manager, LedgerRefType.EXPENSE, e.id, {
+      companyId: e.companyId,
+      createdById,
+      occurredAt: e.spentAt,
+      note: 'Yopilgan kun qayta ochildi — tuzatish oddiy yozuvga qaytdi',
+    });
+    await this.postSource(
+      manager,
+      LedgerService.deriveFromExpense(e, await this.placeKind(manager, e.sourcePlaceId)),
+      { companyId: e.companyId, createdById },
+    );
+  }
+
+  async resyncEmployeePayment(manager: EntityManager, ep: EmployeePayment, createdById: string | null) {
+    await this.reverseByRef(manager, LedgerRefType.EMPLOYEE_PAYMENT, ep.id, {
+      companyId: ep.companyId,
+      createdById,
+      occurredAt: ep.paidAt,
+      note: 'Yopilgan kun qayta ochildi — tuzatish oddiy yozuvga qaytdi',
+    });
+    await this.postSource(
+      manager,
+      LedgerService.deriveFromEmployeePayment(ep, await this.placeKind(manager, ep.sourcePlaceId)),
+      { companyId: ep.companyId, createdById },
+    );
+  }
+
+  /** Odam pul BERADIGAN odatiy joy (manbasi tanlanmagan chiqim uchun). */
+  async actorCashPlace(
+    manager: EntityManager,
+    companyId: string,
+    userId: string | null | undefined,
+  ): Promise<string | null> {
+    return this.places ? this.places.defaultSpendPlace(manager, companyId, userId) : null;
   }
 
   /**
@@ -472,7 +655,7 @@ export class LedgerService {
   async postSource(
     manager: EntityManager,
     posting: LedgerPosting | null,
-    opts?: { companyId?: string; createdById?: string | null },
+    opts?: { companyId?: string; createdById?: string | null; allowClosedDay?: boolean },
   ): Promise<void> {
     if (!posting) return;
     await this.post(manager, posting, opts);
@@ -493,6 +676,7 @@ export class LedgerService {
       occurredAt?: Date;
       note?: string | null;
       entryType?: LedgerEntryType;
+      allowClosedDay?: boolean;
     } = {},
   ): Promise<void> {
     const companyId = opts.companyId ?? this.tenantService.requireCompanyId();
@@ -540,7 +724,7 @@ export class LedgerService {
         note: opts.note ?? 'Teskari (reversal)',
         lines,
       },
-      { companyId, createdById: opts.createdById ?? null },
+      { companyId, createdById: opts.createdById ?? null, allowClosedDay: opts.allowClosedDay },
     );
   }
 
@@ -998,6 +1182,21 @@ export class LedgerService {
       .where('c.company_id = :companyId', { companyId })
       .andWhere('c.closed_at IS NOT NULL')
       .getRawOne<{ total: string }>();
+    // «Yopilgan kunni tuzatish» ham kassa farqiga yoziladi: kechroq yozilgan
+    // chiqim/oylik farqni KAMAYTIRADI (credit), bekor qilingan xato chiqim
+    // OSHIRADI (debit). Ular hisobga olinmasa tekshiruv yolg'on farq ko'rsatardi.
+    const corrRow = await this.dataSource.query(
+      `SELECT
+         COALESCE((SELECT SUM(CAST(amount AS DECIMAL)) FROM expenses
+                    WHERE company_id = $1 AND cash_close_id IS NOT NULL AND status = 'approved'), 0)
+       + COALESCE((SELECT SUM(CAST(amount AS DECIMAL)) FROM employee_payments
+                    WHERE company_id = $1 AND cash_close_id IS NOT NULL), 0) AS "out",
+         COALESCE((SELECT SUM(CAST(amount AS DECIMAL)) FROM expenses
+                    WHERE company_id = $1 AND voided_close_id IS NOT NULL), 0) AS "in"`,
+      [companyId],
+    );
+    const corrOut = Number(corrRow?.[0]?.out ?? 0);
+    const corrIn = Number(corrRow?.[0]?.in ?? 0);
 
     const openingRow = await this.dataSource
       .getRepository(MoneyPlace)
@@ -1055,7 +1254,7 @@ export class LedgerService {
       mk(
         'Kassa farqi (CASH_OVER_SHORT)',
         ledgerVal(LedgerAccount.CASH_OVER_SHORT),
-        -Number(diffRow?.total ?? 0),
+        -Number(diffRow?.total ?? 0) - corrOut + corrIn,
       ),
     ];
     const ok = checks.every((c) => Math.abs(Number(c.diff)) < 0.01);
@@ -1111,6 +1310,8 @@ export class LedgerService {
             companyId,
             createdById: actor ?? null,
             cashPlaceHint: cashPlaceOf.get(`${posting.refType}|${posting.refId}`) ?? null,
+            // Qayta qurish mavjud tarixni tiklaydi — yangi yozuv emas.
+            allowClosedDay: true,
           });
           count += posting.lines.length;
         }
@@ -1140,7 +1341,9 @@ export class LedgerService {
       await postAll(
         expenses.map((e) => ({
           posting: LedgerService.deriveFromExpense(e, kindOf(e.sourcePlaceId)),
-          actor: e.reviewedById ?? e.createdById,
+          // Naqdni YOZGAN odam bergan — tasdiqlagan rahbar emas (aks holda
+          // manbasiz eski chiqim rahbar kassasidan ayirilardi).
+          actor: e.createdById ?? e.reviewedById,
         })),
       );
 

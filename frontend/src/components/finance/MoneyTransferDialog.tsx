@@ -27,6 +27,7 @@ import { useTranslation } from '@/i18n';
 import { formatMoney } from '@/lib/utils';
 import {
   moneyPlaceLabel,
+  newRequestId,
   useCreateMoneyTransfer,
   type MoneyPlace,
 } from '@/modules/money';
@@ -56,8 +57,15 @@ export function MoneyTransferDialog({
   const create = useCreateMoneyTransfer();
   // Click hisobi bu oynada yo'q: undan pul faqat bankka tushadi (alohida
   // «Bankka tushdi» oynasi, komissiya bilan), unga esa pul topshirib bo'lmaydi.
-  const sources = places.filter((p) => p.canSend && p.kind !== 'click');
+  // Manba — o'tkazma qila oladigan joy (`canTransferFrom`): kassir ishlaydigan
+  // umumiy kassadan rahbar pulni o'zi olmaydi, kassir topshiradi.
+  const sources = places.filter(
+    (p) => (p.canTransferFrom ?? p.canSend) && p.kind !== 'click',
+  );
   const [from, setFrom] = useState<string>('');
+  // Bitta oyna — bitta o'tkazma: qayta bosish yoki tarmoq uzilishida server
+  // shu kalit bilan yozilganini qaytaradi.
+  const [requestId, setRequestId] = useState('');
   const [to, setTo] = useState<string>('');
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
@@ -78,6 +86,7 @@ export function MoneyTransferDialog({
     setTo(toId ?? '');
     setAmount('');
     setNote('');
+    setRequestId(newRequestId());
   });
 
   const source = places.find((p) => p.id === from) ?? null;
@@ -85,8 +94,11 @@ export function MoneyTransferDialog({
   const targets = places.filter((p) => p.id !== from && p.kind !== 'click');
   const available = source?.available != null ? Number(source.available) : null;
   const value = Number(amount);
-  const tooMuch =
-    source?.kind !== 'bank' && available != null && value > available + 0.01;
+  // Bank va karta server tomonda ham tekshirilmaydi (tushum hali tizimda
+  // to'liq yo'q) — oyna ham ularni to'smasin.
+  const checksAvailable = source?.kind !== 'bank' && source?.kind !== 'card';
+  const tooMuch = checksAvailable && available != null && value > available + 0.01;
+  const instant = !!target && (target.instantIn ?? target.canSend);
   const valid = !!source && !!target && value > 0 && !tooMuch;
   const label = (p: MoneyPlace) => {
     const l = moneyPlaceLabel(p);
@@ -102,7 +114,13 @@ export function MoneyTransferDialog({
   const submit = () => {
     if (!valid) return;
     create.mutate(
-      { fromPlaceId: from, toPlaceId: to, amount: value, note: note.trim() || undefined },
+      {
+        fromPlaceId: from,
+        toPlaceId: to,
+        amount: value,
+        note: note.trim() || undefined,
+        requestId: requestId || undefined,
+      },
       { onSuccess: () => onOpenChange(false) },
     );
   };
@@ -144,7 +162,7 @@ export function MoneyTransferDialog({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <Label>{t('cashboxes.dialog.amount')}</Label>
-              {available != null && available > 0 && source?.kind !== 'bank' ? (
+              {available != null && available > 0 && checksAvailable ? (
                 <button
                   type="button"
                   className="text-xs font-medium text-primary hover:underline"
@@ -152,7 +170,7 @@ export function MoneyTransferDialog({
                 >
                   {t('cashboxes.dialog.all', { amount: formatMoney(available) })}
                 </button>
-              ) : available != null && source?.kind !== 'bank' ? (
+              ) : available != null && checksAvailable ? (
                 <span className="text-xs text-muted-foreground">
                   {t('cashboxes.dialog.available', { amount: formatMoney(Math.max(0, available)) })}
                 </span>
@@ -181,7 +199,7 @@ export function MoneyTransferDialog({
 
           {target ? (
             <InfoCallout tone="info">
-              {target.canSend
+              {instant
                 ? t('cashboxes.dialog.instant')
                 : t('cashboxes.dialog.needsConfirm', { to: label(target) })}
             </InfoCallout>
@@ -199,7 +217,7 @@ export function MoneyTransferDialog({
           </Button>
           <Button type="button" onClick={submit} disabled={!valid || create.isPending}>
             {create.isPending && <Loader2 className="size-4 animate-spin" />}
-            {target?.canSend ? t('cashboxes.dialog.submitMove') : t('cashboxes.dialog.submit')}
+            {instant ? t('cashboxes.dialog.submitMove') : t('cashboxes.dialog.submit')}
           </Button>
         </DialogFooter>
       </DialogContent>

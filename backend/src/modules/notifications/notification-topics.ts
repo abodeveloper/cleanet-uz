@@ -674,6 +674,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         when: 'Xodim yoki kassir chiqim kiritganda',
       },
       {
+        id: 'expense_cash_ack',
+        text: 'Chiqim kassadan berilishini kutmoqda — pul berilganini tasdiqlang',
+        who: 'Shu kassaning pulini ushlab turgan odam (kassir; kassirsiz sexda rahbar)',
+        when: 'Pulni o‘zi ushlab turmaydigan odam (operator; kassir ishlaydigan kassada rahbar) chiqim yozganda',
+      },
+      {
         id: 'expense_approved',
         text: 'Chiqimingiz tasdiqlandi',
         who: 'Chiqimni kiritgan va cho‘ntagidan to‘lagan xodim',
@@ -709,6 +715,24 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         text: 'Topshirgan pulingiz rad etildi',
         who: 'Pulni topshirgan xodim',
         when: 'Oluvchi «Rad etish» bosganda (pul beruvchining kassasida qoladi)',
+      },
+      {
+        id: 'money_transfer_cancelled',
+        text: 'Sizga topshirilgan pul bekor qilindi',
+        who: 'Pulni qabul qilishi kerak bo‘lgan kassa egasi',
+        when: 'Topshirgan odam qabul qilinmagan topshirishni bekor qilganda',
+      },
+      {
+        id: 'cash_close_shortage',
+        text: 'Kun kamomad bilan yopildi',
+        who: 'Korxona rahbari',
+        when: 'Kassada sanalgan pul bo‘lishi kerak summadan kam chiqqanda',
+      },
+      {
+        id: 'cash_close_surplus',
+        text: 'Kun ortiqcha pul bilan yopildi',
+        who: 'Korxona rahbari',
+        when: 'Kassada sanalgan pul bo‘lishi kerak summadan ko‘p chiqqanda',
       },
     ],
   },
@@ -946,6 +970,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         who: 'Rahbar',
         when: '15 daqiqada 5+ muvaffaqiyatsiz login urinishi',
       },
+      {
+        id: 'security_face_rejected',
+        text: 'Yuz tasdiqlanmadi',
+        who: 'Rahbar va akkaunt egasi',
+        when: 'Parol to‘g‘ri kiritilib, yuz mos kelmaganda',
+      },
     ],
   },
   {
@@ -1178,14 +1208,19 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   debt_reminder: 'debt',
 
   expense_pending: 'expense',
+  expense_cash_ack: 'expense',
   money_transfer_pending: 'cashbox',
   money_transfer_confirmed: 'cashbox',
   money_transfer_rejected: 'cashbox',
+  money_transfer_cancelled: 'cashbox',
+  cash_close_shortage: 'cashbox',
+  cash_close_surplus: 'cashbox',
   expense_approved: 'expense',
   expense_rejected: 'expense',
 
   security_new_device: 'security',
   security_login_bruteforce: 'security',
+  security_face_rejected: 'security',
 
   rules_updated: 'rules',
 

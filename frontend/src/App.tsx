@@ -38,6 +38,7 @@ import { ReportsWorkerDetailPage } from '@/pages/reports/ReportsWorkerDetailPage
 import { ReportsCustomersPage } from '@/pages/reports/ReportsCustomersPage';
 import { ReportsFinancePage } from '@/pages/reports/ReportsFinancePage';
 import { ReportsCashFlowPage } from '@/pages/reports/ReportsCashFlowPage';
+import { ClosedDaysPage } from '@/pages/finance/ClosedDaysPage';
 import { OperationsLogisticsPage } from '@/pages/operations/OperationsLogisticsPage';
 import { WaiversPage } from '@/pages/finance/WaiversPage';
 import { WaiverRequestsPage } from '@/pages/finance/WaiverRequestsPage';
@@ -429,6 +430,12 @@ function AppRoutes() {
           path="reports/customers"
           element={<GuardedPage path="/reports/customers" element={<ReportsCustomersPage />} />}
         />
+        <Route
+          path="finance/closed-days"
+          element={<GuardedPage path="/finance/closed-days" element={<ClosedDaysPage />} />}
+        />
+        {/* Eski manzil — sahifa «Moliya»ga ko'chdi. */}
+        <Route path="reports/cash-closes" element={<Navigate to="/finance/closed-days" replace />} />
         <Route
           path="reports/cash-flow"
           element={<GuardedPage path="/reports/cash-flow" element={<ReportsCashFlowPage />} />}

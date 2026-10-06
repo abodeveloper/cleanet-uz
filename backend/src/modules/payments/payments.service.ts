@@ -44,6 +44,8 @@ import { TenantService } from '../../common/services/tenant.service';
 import { CompanyPermissionsService } from '../../common/services/company-permissions.service';
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
 import { AuthUser } from '../../common/interfaces/auth.interface';
+import { User } from '../../entities/user.entity';
+import { CASH_RECEIVER_MESSAGE, isCashReceiver } from '../ledger/money-place-rules';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import { liveOrderItems } from '../../common/utils/order-items.util';
 import { assertTenderLineReceipt } from '../../common/utils/tender-receipt.util';
@@ -143,10 +145,12 @@ export class PaymentsService {
     manager: DataSource['manager'],
     payment: Payment,
     userId?: string | null,
+    occurredAt?: Date,
   ): Promise<void> {
+    const posting = LedgerService.deriveFromPayment(payment);
     await this.ledgerService.postSource(
       manager,
-      LedgerService.deriveFromPayment(payment),
+      posting && occurredAt ? { ...posting, occurredAt } : posting,
       { createdById: userId ?? payment.confirmedById ?? payment.recordedById },
     );
   }
@@ -171,7 +175,11 @@ export class PaymentsService {
         entryType: LedgerEntryType.REFUND,
       },
     );
-    await this.postPaymentToLedger(manager, payment, userId);
+    // Teskari yozuv ham, qayta yozuv ham BUGUNGA: pul aynan bugun qaytariladi.
+    // Qayta yozuv to'lovning eski sanasiga tushsa, o'sha (ehtimol yopilgan)
+    // kun hisobiga orqadan pul qo'shilar, bugun esa to'liq summa chiqib
+    // ketgandek ko'rinardi — kunlar zanjiri siljirdi.
+    await this.postPaymentToLedger(manager, payment, userId, new Date());
   }
 
   findAll() {
@@ -1397,14 +1405,11 @@ export class PaymentsService {
     paymentId: string,
     user: AuthUser,
     acceptedAmount?: number,
+    note?: string,
   ) {
-    if (
-      user.role !== UserRole.COMPANY_ADMIN &&
-      user.role !== UserRole.CASHIER
-    ) {
-      throw new ForbiddenException(
-        'Faqat admin yoki kassir naqd pulni qabul qilishni tasdiqlashi mumkin',
-      );
+    // Pulni faqat kassir qabul qiladi / qaytaradi (kassa-model.md, 0-qoida).
+    if (!isCashReceiver(user)) {
+      throw new ForbiddenException(CASH_RECEIVER_MESSAGE);
     }
 
     const companyId = this.tenantService.requireCompanyId();
@@ -1452,6 +1457,12 @@ export class PaymentsService {
           "Qisman qabul faqat naqd to'lov uchun mumkin",
         );
       }
+      // Qoldiq xodimda qoladi — nega kamligi yozilmasa keyin «u pulni
+      // berganmi, yo'qmi?» degan nizoda dalil bo'lmaydi.
+      const partialNote = note?.trim() || null;
+      if (isPartial && !partialNote) {
+        throw new BadRequestException('Nega kam qabul qilinganini yozing');
+      }
 
       let remainingAmount: string | null = null;
       let remainderPaymentId: string | null = null;
@@ -1484,7 +1495,6 @@ export class PaymentsService {
       payment.confirmedById = user.userId;
       payment.confirmedAt = new Date();
       await manager.save(payment);
-
       await this.applyConfirmedPayment(manager, payment, user);
 
       await this.activityLogService.log({
@@ -1506,6 +1516,7 @@ export class PaymentsService {
           partial: isPartial,
           remainingAmount,
           remainderPaymentId,
+          ...(isPartial ? { reason: partialNote } : {}),
         },
       });
 
@@ -1525,13 +1536,9 @@ export class PaymentsService {
     dto: ResolveDigitalHandoverDto,
     user: AuthUser,
   ) {
-    if (
-      user.role !== UserRole.COMPANY_ADMIN &&
-      user.role !== UserRole.CASHIER
-    ) {
-      throw new ForbiddenException(
-        'Faqat admin yoki kassir click/terminalni tekshirishi mumkin',
-      );
+    // Pulni faqat kassir qabul qiladi / qaytaradi (kassa-model.md, 0-qoida).
+    if (!isCashReceiver(user)) {
+      throw new ForbiddenException(CASH_RECEIVER_MESSAGE);
     }
 
     const companyId = this.tenantService.requireCompanyId();
@@ -1743,13 +1750,9 @@ export class PaymentsService {
   }
 
   async confirmDriverHandover(driverId: string, user: AuthUser) {
-    if (
-      user.role !== UserRole.COMPANY_ADMIN &&
-      user.role !== UserRole.CASHIER
-    ) {
-      throw new ForbiddenException(
-        'Faqat admin yoki kassir naqd pulni qabul qilishni tasdiqlashi mumkin',
-      );
+    // Pulni faqat kassir qabul qiladi / qaytaradi (kassa-model.md, 0-qoida).
+    if (!isCashReceiver(user)) {
+      throw new ForbiddenException(CASH_RECEIVER_MESSAGE);
     }
 
     const companyId = this.tenantService.requireCompanyId();
@@ -1956,13 +1959,9 @@ export class PaymentsService {
    * Har holatda `paidAmount` kamayadi va mijoz qarzi qayta hisoblanadi.
    */
   async refundPayment(paymentId: string, dto: RefundPaymentDto, user: AuthUser) {
-    if (
-      user.role !== UserRole.COMPANY_ADMIN &&
-      user.role !== UserRole.CASHIER
-    ) {
-      throw new ForbiddenException(
-        "Faqat admin yoki kassir to'lovni qaytarishi mumkin",
-      );
+    // Pulni faqat kassir qabul qiladi / qaytaradi (kassa-model.md, 0-qoida).
+    if (!isCashReceiver(user)) {
+      throw new ForbiddenException(CASH_RECEIVER_MESSAGE);
     }
     const reason = dto.reason?.trim();
     if (!reason) {
