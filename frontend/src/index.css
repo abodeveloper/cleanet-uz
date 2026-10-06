@@ -279,3 +279,45 @@ body {
   height: 100%;
   min-height: 0;
 }
+
+/* Yuz orqali kirish — bosh buriladigan tomonni ko'rsatuvchi belgi. */
+@keyframes face-nudge-left {
+  0%, 100% { transform: translate(0, -50%); }
+  50% { transform: translate(-7px, -50%); }
+}
+@keyframes face-nudge-right {
+  0%, 100% { transform: translate(0, -50%); }
+  50% { transform: translate(7px, -50%); }
+}
+.face-nudge-left {
+  transform: translate(0, -50%);
+  animation: face-nudge-left 0.9s ease-in-out infinite;
+}
+.face-nudge-right {
+  transform: translate(0, -50%);
+  animation: face-nudge-right 0.9s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .face-nudge-left,
+  .face-nudge-right {
+    animation: none;
+  }
+}
+
+/* Yuz skaneri — to'liq ekran. Doira ortidagi yumshoq yorug'lik. */
+.face-scan-screen {
+  background: #001d22;
+  animation: face-scan-in 0.25s ease-out both;
+}
+.face-scan-glow {
+  background:
+    radial-gradient(60% 45% at 50% 42%, rgb(20 211 75 / 0.14), transparent 70%),
+    radial-gradient(90% 60% at 50% 110%, rgb(13 63 70 / 0.9), transparent 70%);
+}
+@keyframes face-scan-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .face-scan-screen { animation: none; }
+}

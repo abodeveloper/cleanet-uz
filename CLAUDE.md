@@ -2229,10 +2229,22 @@ ichkarida bo'lgan begona odam 7 kun qolavermasin. Kechikish — ko'pi bilan
 **Qarorlar (foydalanuvchi bilan kelishilgan — o'zgartirishdan oldin so'ra):**
 - **Yuzi kiritilmagan xodim KIRA OLMAYDI** («Rahbaringizga murojaat
   qiling»). Kiritilmagan har bir akkaunt himoyada teshik bo'lardi.
-- **Rasm SAQLANMAYDI** — faqat yuz izi (`user_face_profiles.embedding`,
-  128 son). `/uploads` ochiq xizmat qilinadi, shuning uchun kadrlar
-  `memoryStorage` da va diskka hech qachon yozilmaydi.
-- **Rozilik majburiy** (`consent_at`): yuz — biometrik ma'lumot.
+- **Rasm `/uploads` ga HECH QACHON yozilmaydi** — u yer ochiq xizmat
+  qilinadi. Solishtirish yuz izi bo'yicha (`embedding`, 128 son);
+  KIRITILGAN kadrning kichraytirilgan nusxasi (480 px, EXIF'siz) BAZADA
+  turadi (`user_face_profiles.photo`, `bytea`, `select: false`) — rahbar
+  kimning yuzi kiritilganini ko'rib tekshirishi uchun. Avval rasm umuman
+  saqlanmasdi; foydalanuvchi «kiritilgan rasmni ko'rish imkoniyati
+  bo'lishi kerak» degan va u haqli: ko'rmasdan kim kiritilganini (yoki
+  noto'g'ri odam kiritilganini) bilib bo'lmasdi. Rasm faqat
+  `GET /face-auth/users/:id/photo` orqali — rahbar, o'z korxonasi, token
+  bilan, `no-store`; mijozda blob bo'lib ochiladi va keshlanmaydi
+  (`FacePhotoDialog`). Ochiq manzil qilib berma. KIRISH kadrlari (sinov)
+  avvalgidek saqlanmaydi (`memoryStorage`). Rasm kiritilishidan oldingi
+  izlarda rasm yo'q (`hasPhoto: false`) — qayta kiritilsa paydo bo'ladi.
+- **Rozilik majburiy** (`consent_at`): yuz — biometrik ma'lumot. Rozilik
+  matni rasm VA iz saqlanishini aytadi — saqlanadigan narsa o'zgarsa
+  matnni ham yangila.
 - **Rahbar o'z yuzisiz YOQA OLMAYDI** (`assertCanEnable`) va yoniq
   paytda o'z yuzini o'chira olmaydi — aks holda o'zini qulflab qo'yardi.
 - **Super admin tekshirilmaydi** (platformaniki). Platforma sozlamani
@@ -2271,6 +2283,17 @@ SFace 38 MB, repoda YO'Q: `npm run face:models` (Dockerfile'da ham).
 InsightFace og'irliklari notijorat — ishlatilmaydi. Model o'rnatilmagan
 serverda (`engineReady = false`) sozlamani yoqib bo'lmaydi.
 `FACE_MODEL_VERSION` o'zgarsa eski izlar «kiritilmagan» sanaladi.
+
+**Kamera oynasi — TO'LIQ EKRAN** (`FaceScanScreen`, kirish sinovi va yuz
+kiritish ulashadi): qorong'i fon, o'rtada katta doira (halqa — jarayon),
+tepada qadamlar, pastda bitta asosiy tugma. Avval u kirish kartasi va
+modal ICHIDA edi — doira kichrayib, qadam/matn/tugmalar ustma-ust
+taxlanardi; foydalanuvchi «xunuk» degan. Qobiq `dark` sinfini o'zi
+qo'yadi (yorug' mavzuda ham qorong'i) va `document.body` ga portal
+qilinadi (kirish kartasidagi `transform` ichida `fixed` ekranni
+qoplamaydi). «Kadrlar saqlanmaydi» izohi FAQAT kirishda — kiritishdagi
+rasm saqlanadi. Sozlamalar tabida chiziq/ramka emas, yumshoq fon
+(`bg-muted/40`): qorong'i mavzuda `border` qo'pol chiqadi.
 
 **UI:** «Sozlamalar → Yuz orqali kirish» (`FaceLoginSettingsTab`) —
 o'chirgich va xodimlar yuzlari BITTA joyda: yoqishdan oldin kimning yuzi

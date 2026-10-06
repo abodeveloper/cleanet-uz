@@ -62,5 +62,11 @@ export interface FaceAuthStatus {
   /** Model serverda o'rnatilganmi — yo'q bo'lsa yoqib bo'lmaydi. */
   engineReady: boolean;
   required: boolean;
-  profiles: { userId: string; enrolledAt: string; consentAt: string }[];
+  profiles: {
+    userId: string;
+    enrolledAt: string;
+    consentAt: string;
+    /** Rasm saqlanganmi (rasm saqlash kiritilishidan oldingi izlarda yo'q). */
+    hasPhoto: boolean;
+  }[];
 }

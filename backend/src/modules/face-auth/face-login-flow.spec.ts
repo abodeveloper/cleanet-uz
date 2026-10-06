@@ -130,6 +130,36 @@ describe('Yuz orqali kirish — sinov', () => {
   });
 });
 
+describe('Yuz orqali kirish — kiritilgan rasm', () => {
+  const entity = src('../entities/user-face-profile.entity.ts');
+  const controller = src('face-auth/face-auth.controller.ts');
+
+  it('rasm bazada va odatiy so‘rovlarda o‘qilmaydi', () => {
+    // Har kirishda iz bilan birga rasm ham o'qilmasin va tasodifan
+    // javobga tushib qolmasin.
+    expect(entity).toMatch(
+      /@Column\(\{ type: 'bytea', nullable: true, select: false \}\)\s*photo:/,
+    );
+  });
+
+  it('faqat rahbar ko‘radi, o‘z korxonasi doirasida, keshsiz', () => {
+    expect(controller).toMatch(
+      /@UseGuards\(RolesGuard\)\s*@Roles\(UserRole\.COMPANY_ADMIN\)\s*export class/,
+    );
+    expect(controller).toContain(
+      "@Header('Cache-Control', 'private, no-store')",
+    );
+    const photo = face.slice(face.indexOf('async photo('));
+    expect(photo.slice(0, 400)).toContain('p.companyId = :companyId');
+  });
+
+  it('EXIF tashlanadi va rasm kichraytiriladi', () => {
+    const enroll = face.slice(face.indexOf('async enroll('));
+    expect(enroll).toMatch(/sharp\(photo\)\s*\.rotate\(\)\s*\.resize\(/);
+    expect(enroll).not.toContain('withMetadata');
+  });
+});
+
 describe('Yuz orqali kirish — yoqish va o‘chirish', () => {
   it('rahbar yoqayotganda shartlar tekshiriladi', () => {
     expect(companies).toMatch(

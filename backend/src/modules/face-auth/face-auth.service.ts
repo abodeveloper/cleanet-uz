@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomInt } from 'crypto';
+import sharp from 'sharp';
 import { Repository } from 'typeorm';
 import { SecurityAuditEvent, UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
@@ -30,6 +31,9 @@ import {
   judgeEnrollment,
   type FaceChallengeAction,
 } from './face-rules';
+
+/** Saqlanadigan rasmning eng katta tomoni (piksel). */
+const FACE_PHOTO_MAX_PX = 480;
 
 /** Login javobida — token o'rniga. */
 export interface FaceChallengeView {
@@ -240,6 +244,17 @@ export class FaceAuthService {
       this.companyRepo.findOne({ where: { id: companyId } }),
       this.profileRepo.find({ where: { companyId } }),
     ]);
+    // `photo` ustuni `select: false` — rasmning o'zini emas, borligini so'raymiz.
+    const withPhoto = new Set(
+      (
+        await this.profileRepo
+          .createQueryBuilder('p')
+          .select('p.userId', 'userId')
+          .where('p.companyId = :companyId', { companyId })
+          .andWhere('p.photo IS NOT NULL')
+          .getRawMany<{ userId: string }>()
+      ).map((r) => r.userId),
+    );
     return {
       engineReady: this.engine.isReady(),
       required: Boolean(company?.faceLoginRequired),
@@ -249,8 +264,23 @@ export class FaceAuthService {
           userId: p.userId,
           enrolledAt: p.updatedAt.toISOString(),
           consentAt: p.consentAt.toISOString(),
+          hasPhoto: withPhoto.has(p.userId),
         })),
     };
+  }
+
+  /**
+   * Kiritilgan yuzning rasmi — faqat o'z korxonasining rahbariga
+   * (controller `@Roles`). Rasm kiritilmasdan oldingi izda `null`.
+   */
+  async photo(companyId: string, userId: string): Promise<Buffer | null> {
+    const row = await this.profileRepo
+      .createQueryBuilder('p')
+      .addSelect('p.photo')
+      .where('p.userId = :userId', { userId })
+      .andWhere('p.companyId = :companyId', { companyId })
+      .getOne();
+    return row?.photo ?? null;
   }
 
   private async targetUser(companyId: string, userId: string) {
@@ -292,6 +322,15 @@ export class FaceAuthService {
     const existing = await this.profileRepo.findOne({ where: { userId } });
     const profile = existing ?? this.profileRepo.create({ userId, companyId });
     profile.embedding = analysis.embedding;
+    // Ko'rib tekshirish uchun kichik nusxa; EXIF (joy, qurilma) tashlanadi.
+    profile.photo = await sharp(photo)
+      .rotate()
+      .resize(FACE_PHOTO_MAX_PX, FACE_PHOTO_MAX_PX, {
+        fit: 'inside',
+        withoutEnlargement: true,
+      })
+      .jpeg({ quality: 80 })
+      .toBuffer();
     profile.modelVersion = FACE_MODEL_VERSION;
     profile.consentAt = new Date();
     profile.enrolledById = actor.userId;

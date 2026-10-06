@@ -4,10 +4,13 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
+  NotFoundException,
   Param,
   ParseUUIDPipe,
   Put,
   Req,
+  StreamableFile,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -32,7 +35,8 @@ import { faceImageUpload } from './face-upload';
 
 /**
  * Xodimlarning yuz izlari — faqat korxona rahbari. Rasm DISKKA YOZILMAYDI
- * (`memoryStorage`): yuz iziga aylantiriladi va xotiradan tashlanadi.
+ * (`memoryStorage`): yuz iziga aylantiriladi, kichraytirilgan nusxasi esa
+ * bazada qoladi (rahbar ko'rib tekshirishi uchun).
  */
 @ApiTags('Yuz orqali kirish')
 @ApiBearerAuth()
@@ -67,6 +71,24 @@ export class FaceAuthController {
       consent === 'true',
       extractRequestMeta(req),
     );
+  }
+
+  /**
+   * Kiritilgan rasm. Fayl manzili EMAS — token bilan olinadi va brauzer
+   * keshiga yozilmaydi (`no-store`): havola bilan ulashib bo'lmasin.
+   */
+  @Get('users/:userId/photo')
+  @Header('Content-Type', 'image/jpeg')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({ summary: 'Xodimning kiritilgan yuz rasmi' })
+  async photo(
+    @CurrentUser() user: AuthUser,
+    @Param('userId', ParseUUIDPipe) userId: string,
+  ) {
+    if (!user.companyId) throw new BadRequestException('Korxona topilmadi');
+    const photo = await this.faceAuth.photo(user.companyId, userId);
+    if (!photo) throw new NotFoundException('Rasm saqlanmagan');
+    return new StreamableFile(photo);
   }
 
   @Delete('users/:userId')

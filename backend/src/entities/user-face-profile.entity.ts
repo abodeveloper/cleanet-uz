@@ -5,11 +5,11 @@ import { User } from './user.entity';
 /**
  * Xodimning YUZ IZI — yuz orqali kirish uchun (`companies.face_login_required`).
  *
- * RASMNING O'ZI SAQLANMAYDI (MUHIM). Rasm xotirada yuz iziga aylantiriladi va
- * tashlanadi: `/uploads` hamma uchun ochiq beriladi, rasm bazasi esa sizib
- * chiqsa qaytarib bo'lmaydigan biometrik ma'lumot. 128 ta raqamdan yuzni
- * tiklab bo'lmaydi. Model almashsa (`model_version`) xodim yuzini qayta
- * kiritadi — bu noqulay, lekin rasm saqlashdan xavfsiz.
+ * Solishtirish IZ bo'yicha (128 ta son). Rasm esa faqat rahbar «kimning
+ * yuzi kiritilgan?» deb ko'rib tekshirishi uchun — KICHRAYTIRILGAN holda,
+ * BAZADA (`photo`). `/uploads` ga HECH QACHON yozilmaydi: u yer hamma uchun
+ * ochiq beriladi, yuz rasmi esa sizib chiqsa qaytarib bo'lmaydigan
+ * biometrik ma'lumot. Kirish kadrlari (sinov) umuman saqlanmaydi.
  *
  * Bir xodimda bitta iz: qayta kiritish eskisini almashtiradi.
  */
@@ -39,4 +39,12 @@ export class UserFaceProfile extends BaseTenantEntity {
 
   @Column({ name: 'enrolled_by_id', type: 'uuid', nullable: true })
   enrolledById: string | null;
+
+  /**
+   * Kiritilgan kadrning kichraytirilgan nusxasi (JPEG). `select: false` —
+   * har kirishda iz bilan birga o'qilmasin; faqat rahbar so'raganda
+   * (`FaceAuthService.photo`). Rasm kiritilmasdan oldingi izlarda NULL.
+   */
+  @Column({ type: 'bytea', nullable: true, select: false })
+  photo: Buffer | null;
 }

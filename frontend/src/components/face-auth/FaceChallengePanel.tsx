@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Loader2, ScanFace } from 'lucide-react';
+import { Check, ScanFace } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { getErrorMessage } from '@/lib/app-toast';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { useFaceLogin } from '@/modules/auth';
 import {
   FACE_ACTION_KEY,
+  FACE_CHALLENGE_MAX_ATTEMPTS,
   faceAttemptsLeft,
   isChallengeUsable,
   type FaceChallenge,
 } from '@/modules/face-auth';
 import { FaceCameraView } from './FaceCameraView';
+import { FaceScanScreen } from './FaceScanScreen';
 import { useFaceCamera } from './useFaceCamera';
 
 /** Kadr olishdan oldingi sanoq (soniya): to'g'ri qarash va burilish. */
@@ -107,75 +109,161 @@ export function FaceChallengePanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, count]);
 
-  // Ko'zgulangan ko'rinishda odamning O'Z chapi ekranning ham chap tomoni.
-  const TurnIcon = challenge.action === 'turn_left' ? ArrowLeft : ArrowRight;
-  const instruction =
-    phase === 'turn'
-      ? t(FACE_ACTION_KEY[challenge.action])
-      : phase === 'sending'
-        ? t('faceLogin.challenge.checking')
-        : t('faceLogin.challenge.lookStraight');
+  const turnText = t(FACE_ACTION_KEY[challenge.action]);
+  // Halqa ikki kadrni bitta yo'l qilib ko'rsatadi: yarmi — to'g'ri qarash.
+  const progress =
+    phase === 'front'
+      ? ((FRONT_COUNTDOWN - count) / FRONT_COUNTDOWN) * 0.5
+      : phase === 'turn'
+        ? 0.5 + ((TURN_COUNTDOWN - count) / TURN_COUNTDOWN) * 0.5
+        : phase === 'sending' || faceLogin.isSuccess
+          ? 1
+          : 0;
+
+  const [title, hint] =
+    phase === 'front'
+      ? [t('faceLogin.challenge.step1'), t('faceLogin.challenge.holdStill')]
+      : phase === 'turn'
+        ? [turnText, t('faceLogin.challenge.turnHint')]
+        : phase === 'sending'
+          ? [t('faceLogin.challenge.checking'), '']
+          : [t('faceLogin.challenge.frameTitle'), t('faceLogin.challenge.frameHint')];
+
+  const steps = [
+    {
+      label: t('faceLogin.challenge.step1'),
+      done: phase === 'turn' || phase === 'sending',
+      active: phase === 'front',
+    },
+    { label: turnText, done: phase === 'sending', active: phase === 'turn' },
+  ];
+  const idleError = phase === 'idle' ? error : null;
+
+  const attempts = (
+    <span
+      className="flex items-center gap-1.5"
+      title={t('faceLogin.challenge.attemptsLeft', {
+        count: faceAttemptsLeft(failed),
+      })}
+    >
+      {Array.from({ length: FACE_CHALLENGE_MAX_ATTEMPTS }, (_, i) => (
+        <span
+          key={i}
+          className={cn(
+            'size-2 rounded-full transition-colors',
+            i < faceAttemptsLeft(failed) ? 'bg-primary' : 'bg-white/15',
+          )}
+        />
+      ))}
+    </span>
+  );
 
   return (
-    <div className="space-y-4">
-      {error && (
-        <Alert variant="destructive">
-          <AlertDescription>
-            {error}{' '}
-            {t('faceLogin.challenge.attemptsLeft', {
-              count: faceAttemptsLeft(failed),
-            })}
-          </AlertDescription>
-        </Alert>
-      )}
-
-      <FaceCameraView
-        videoRef={camera.videoRef}
-        ready={camera.ready}
-        error={camera.error}
-        onRetry={camera.retry}
-        overlay={
-          phase === 'idle' ? null : (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25">
-              {phase === 'sending' ? (
-                <Loader2 className="size-10 animate-spin text-white" />
-              ) : (
-                <span className="flex items-center gap-3 text-5xl font-semibold text-white tabular-nums drop-shadow">
-                  {phase === 'turn' && <TurnIcon className="size-12" />}
-                  {count > 0 ? count : null}
-                </span>
+    <FaceScanScreen
+      title={t('faceLogin.challenge.title')}
+      backLabel={t('faceLogin.challenge.backShort')}
+      backDisabled={phase === 'sending'}
+      onBack={() => onBack()}
+      headerEnd={attempts}
+      // Kirish kadrlari saqlanmaydi (kiritishdagi rasm esa saqlanadi —
+      // shuning uchun bu izoh faqat shu yerda).
+      note={t('faceLogin.challenge.secureNote')}
+      top={
+        <ol className="flex items-center gap-2">
+          {steps.map((s, i) => (
+            <li
+              key={s.label}
+              className={cn(
+                'flex items-center gap-2 rounded-full py-1.5 pr-3.5 pl-1.5 text-xs font-medium transition-colors sm:text-sm',
+                s.active
+                  ? 'bg-primary/15 text-foreground'
+                  : s.done
+                    ? 'bg-white/5 text-foreground/70'
+                    : 'bg-white/5 text-foreground/45',
               )}
-            </div>
-          )
-        }
-      />
-
-      <p
-        className="min-h-10 text-center text-sm font-medium text-card-foreground"
-        aria-live="polite"
-      >
-        {instruction}
-      </p>
-
-      <Button
-        type="button"
-        size="lg"
-        className="h-11 w-full text-[15px] font-semibold"
-        disabled={!camera.ready || phase !== 'idle'}
-        onClick={start}
-      >
-        <ScanFace className="size-4" />
-        {t(failed > 0 ? 'faceLogin.challenge.retry' : 'faceLogin.challenge.start')}
-      </Button>
-
-      <button
-        type="button"
-        className="mx-auto block text-sm font-medium text-muted-foreground hover:text-foreground"
-        disabled={phase === 'sending'}
-        onClick={() => onBack()}
-      >
-        {t('faceLogin.challenge.back')}
-      </button>
-    </div>
+            >
+              <span
+                className={cn(
+                  'flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold sm:size-6',
+                  s.done || s.active
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-white/10',
+                )}
+              >
+                {s.done ? <Check className="size-3" strokeWidth={3} /> : i + 1}
+              </span>
+              {s.label}
+            </li>
+          ))}
+        </ol>
+      }
+      camera={
+        <FaceCameraView
+          size="screen"
+          videoRef={camera.videoRef}
+          ready={camera.ready}
+          error={camera.error}
+          onRetry={camera.retry}
+          progress={idleError ? 1 : progress}
+          tone={
+            idleError
+              ? 'error'
+              : faceLogin.isSuccess
+                ? 'success'
+                : phase === 'idle'
+                  ? 'idle'
+                  : 'active'
+          }
+          count={phase === 'front' || phase === 'turn' ? count : undefined}
+          // Ko'zgulangan ko'rinishda odamning O'Z chapi ekranning ham chap tomoni.
+          turn={
+            phase === 'turn'
+              ? challenge.action === 'turn_left'
+                ? 'left'
+                : 'right'
+              : null
+          }
+          busy={phase === 'sending'}
+        />
+      }
+      footer={
+        <Button
+          type="button"
+          size="lg"
+          className="h-12 w-full rounded-full text-base font-semibold"
+          disabled={!camera.ready || phase !== 'idle'}
+          onClick={start}
+        >
+          <ScanFace className="size-5" />
+          {t(
+            failed > 0 ? 'faceLogin.challenge.retry' : 'faceLogin.challenge.start',
+          )}
+        </Button>
+      }
+    >
+      {!camera.error && (
+        <div className="space-y-1.5" aria-live="polite">
+          {idleError ? (
+            <>
+              <p className="text-lg font-semibold text-destructive sm:text-xl">
+                {idleError}
+              </p>
+              <p className="text-sm text-foreground/60">
+                {t('faceLogin.challenge.attemptsLeft', {
+                  count: faceAttemptsLeft(failed),
+                })}
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-xl font-semibold tracking-tight sm:text-2xl">
+                {title}
+              </p>
+              {hint && <p className="text-sm text-foreground/60">{hint}</p>}
+            </>
+          )}
+        </div>
+      )}
+    </FaceScanScreen>
   );
 }

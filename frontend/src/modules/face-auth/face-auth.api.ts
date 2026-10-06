@@ -25,6 +25,15 @@ export const faceAuthApi = {
       )
       .then((r) => r.data),
 
+  /**
+   * Kiritilgan rasm — token bilan, blob bo'lib. Ochiq manzil YO'Q:
+   * `<img src>` ga to'g'ridan-to'g'ri qo'yib bo'lmaydi.
+   */
+  photo: (userId: string) =>
+    api
+      .get<Blob>(`/face-auth/users/${userId}/photo`, { responseType: 'blob' })
+      .then((r) => r.data),
+
   remove: (userId: string) =>
     api
       .delete<{ userId: string; removed: boolean }>(`/face-auth/users/${userId}`)

@@ -116,18 +116,16 @@ export function LoginPage() {
     });
   };
 
-  const title = challenge
-    ? t("faceLogin.challenge.title")
-    : mode === "login"
+  const title =
+    mode === "login"
       ? t("login.form.title")
       : mode === "forgot-otp"
         ? t("login.form.forgotCode")
         : mode === "forgot-password"
           ? t("login.form.forgotNewPassword")
           : t("login.form.forgotTitle");
-  const description = challenge
-    ? t("faceLogin.challenge.description")
-    : mode === "login"
+  const description =
+    mode === "login"
       ? t("login.form.description")
       : mode === "forgot-request"
         ? t("login.form.forgotDescription")
@@ -246,7 +244,7 @@ export function LoginPage() {
               </p>
             </div>
 
-            {challenge ? (
+            {challenge && (
               <FaceChallengePanel
                 key={challenge.id}
                 challenge={challenge}
@@ -258,7 +256,8 @@ export function LoginPage() {
                   login.reset();
                 }}
               />
-            ) : mode === "login" ? (
+            )}
+            {mode === "login" ? (
               <LoginFields
                 form={form}
                 isPending={login.isPending}
