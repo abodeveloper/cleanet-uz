@@ -11,6 +11,7 @@ import {
   moneyPlacePurposeKey,
   newRequestId,
   sortMoneyPlaces,
+  useAnswerMoveHint,
   useCancelMoneyTransfer,
   useConfirmMoneyTransfer,
   useCreateMoneyTransfer,
@@ -100,6 +101,9 @@ export default function CashboxesScreen() {
     .filter((g) => g.places.length);
   const sum = (list: MoneyPlace[]) => list.reduce((acc, p) => acc + Number(p.balance ?? 0), 0);
   const showTotal = visible.length > 1 && visible.every((p) => p.balance != null);
+  // Bir martalik savol (rahbarga): ilgari o'zi qabul qilgan pul qutidami?
+  const moveHintPlace = places.find((p) => p.moveHint);
+  const answerHint = useAnswerMoveHint();
 
   return (
     <>
@@ -129,6 +133,32 @@ export default function CashboxesScreen() {
                 variant="outline"
                 size="sm"
                 onPress={() => router.push('/cash-handover')}
+              />
+            </View>
+          </Card>
+        ) : null}
+        {moveHintPlace?.moveHint ? (
+          <Card>
+            <CardHeader
+              icon={Wallet}
+              title={t('cashboxes.moveHint.title', {
+                amount: formatMoney(Number(moveHintPlace.moveHint.amount)),
+              })}
+              subtitle={t('cashboxes.moveHint.hint')}
+            />
+            <View className="mt-3 flex-row gap-2">
+              <Button
+                label={t('cashboxes.moveHint.keep')}
+                variant="outline"
+                size="sm"
+                loading={answerHint.isPending}
+                onPress={() => answerHint.mutate({ id: moveHintPlace.id, inDrawer: false })}
+              />
+              <Button
+                label={t('cashboxes.moveHint.move')}
+                size="sm"
+                loading={answerHint.isPending}
+                onPress={() => answerHint.mutate({ id: moveHintPlace.id, inDrawer: true })}
               />
             </View>
           </Card>

@@ -19,6 +19,7 @@ import {
   MetricCard,
   AttentionCard,
   SectionHeading,
+  MyStatsHeading,
   MyPayCard,
 } from './_components';
 
@@ -91,7 +92,7 @@ export function OperatorDashboard() {
       </div>
 
       <div className="space-y-3">
-        <SectionHeading>{t('dashboard.myStats.title')}</SectionHeading>
+        <MyStatsHeading />
         <MyPayCard />
       </div>
 

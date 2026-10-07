@@ -71,6 +71,20 @@ va «Kassalar» tepasida: haydovchi olib kelgan pul, kelgan o'tkazmalar,
 «Pul berildi» kutayotgan chiqimlar. Kunni yopishni faqat «Pul berildi»
 kutayotgani to'sadi (u kassa hisobini o'zgartiradi); qolganlari ogohlantirish.
 
+**6. Bitta qutida bir nechta kassir — SMENA TOPSHIRISH (ixtiyoriy).**
+Korxonalar turlicha ishlaydi va tizim ikkalasini ham SOZLAMASIZ ko'taradi:
+- har kassirda o'z qutisi — qo'shimcha kassa (mas'uli bilan); har biri o'z
+  kunini yopadi, kamomad aniq o'ziniki;
+- bitta quti, kassirlar navbat bilan — kun o'rtasida «Smena topshirish»:
+  KETAYOTGAN kassir pulni sanaydi, KELAYOTGAN kassir «Qabul qildim» deydi.
+  Farq (kamomad/ortiqcha) shu payt daftarga yoziladi va TOPSHIRGAN kassirga
+  tegishli — kechqurun kunni yopgan odamga emas. Sanoqdan keyin kassada
+  harakat bo'lgan bo'lsa qabul qilinmaydi (qayta sanaladi): aks holda sanoq
+  eskirgan pul bilan solishtirilardi. O'zi sanaganini o'zi qabul qilmaydi.
+Smena topshirish MAJBURIY EMAS: ishlatilmasa hamma narsa avvalgidek, farq
+kun yopishda chiqadi. Kun hisobida «Kim qancha» jadvali har kassir qabul
+qilgan va bergan pulni ko'rsatadi (daftardagi aktyor bo'yicha).
+
 ---
 
 ## Holatlar jadvali
@@ -93,11 +107,14 @@ kutayotgani to'sadi (u kassa hisobini o'zgartiradi); qolganlari ogohlantirish.
 | 14 | Yopilgan kundagi chiqim summasi xato (100 000 emas, 80 000) | Tuzatish orqali: farq qayta izohlanadi |
 | 15 | Rahbar chiqimga rozi emas | «Xato yozuv» yoki «Asossiz sarf → jarima» (3-qoida) |
 | 16 | Mijozga pul qaytarildi | Kassir qaytaradi; bugun kassadan chiqadi, eski kunga tegmaydi |
-| 17 | Ikki kassir bitta qutida | Bitta Asosiy kassa; kunni biri yopadi, kim yopgani yoziladi |
+| 17 | Ikki kassir bitta qutida, YONMA-YON (smena topshirmasdan) | Bitta Asosiy kassa; kunni biri yopadi. Kamomad yopgan odamga qotirilmaydi: rahbar «Javobgarlikka yozish»da o'sha kuni ishlagan kassirlardan kimga va qancha yozishni tanlaydi, bo'lib yozsa ham bo'ladi |
 | 18 | Mas'ul kassir ishdan ketdi | Kassa umumiy bo'ladi, pul qulflanmaydi |
 | 19 | Kamomad uchun jarima yozilgan, keyin kamomad izohlandi | Tuzatish oynasi bog'langan jarimani ko'rsatadi va bekor qilishni taklif qiladi |
 | 20 | Click / kartaga o'tkazma | Kassaga tushmaydi, o'z joyiga |
 | 21 | Bir nechta rahbar | Har birida o'z Rahbar kassasi; 2-qoida har biriga |
+| 22 | Ikki kassir navbat bilan, tushda almashadi | Ketayotgani sanab «Smena topshirish», kelayotgani «Qabul qildim»; farq ketayotganiga yoziladi (6-qoida) |
+| 23 | Smena sanalgandan keyin kassaga to'lov tushdi | Qabul rad etiladi — qayta sanaladi |
+| 24 | Rahbar: «bugun kim qancha oldi va berdi?» | «Kunlik yopish» → «Kim qancha» jadvali |
 
 ---
 
@@ -130,10 +147,16 @@ Bitta «Tasdiqlanmagan» so'zi endi ishlatilmaydi.
 ## O'tish (mavjud korxonalar)
 
 - Eski yozuvlar o'zgarmaydi — yangi qoida faqat yangi harakatlarga.
-- Kassirsiz korxonada hozirgacha rahbar qabul qilgan pul «Rahbar kassasi»da
-  turibdi, lekin jismonan qutida. Rahbarga bir martalik taklif chiqadi:
-  «Rahbar kassasida N so'm bor — bu pul sexdagi qutidami?» → bitta
-  bosishda Asosiy kassaga o'tkaziladi.
+- Rahbar ilgari o'zi qabul qilgan pul «Rahbar kassasi»da turibdi, lekin
+  jismonan qutida bo'lishi mumkin. Rahbarga «Kassalar»da BIR MARTALIK savol
+  chiqadi: «Rahbar kassasida N so'm bor — bu pul sexdagi qutidami?»
+  (`MoneyPlacesService.ownerMoveHint`, `POST /money/places/:id/move-hint`).
+  N — rahbar kassasiga to'g'ridan-to'g'ri TO'LOVDAN tushgan naqd (kassir
+  topshirgani kirmaydi), hozirgi bo'sh puldan oshmaydi. «Ha, qutida» —
+  Asosiy kassaga TOPSHIRILADI va kassir sanab «Qabul qildim» degach o'tadi
+  (0-qoida: rahbarning so'zi bilan o'zi o'tib ketmaydi); «Yo'q, pul menda»
+  — hech narsa ko'chmaydi. Javob `money_places.move_hint_resolved_at` ga
+  yoziladi, savol qayta chiqmaydi.
 - Hozir rahbar tasdig'ini kutayotgan korxona puli chiqimlari «Kassadan
   berilishi kutilmoqda» bo'lib qoladi — kassir hal qiladi.
 

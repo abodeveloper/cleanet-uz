@@ -49,7 +49,8 @@ export const DEFAULT_RULEBOOK: RuleTemplateSection[] = [
 
 ## Hisob va parol
 - Har bir amal uni bajargan odam nomidan yozilishi kerak. **Boshqa xodimning hisobiga kirib ish qilmang** va o'z parolingizni hech kimga bermang.
-- Ish joyidan ketayotganda hisobingizdan chiqing — ochiq qolgan hisobda boshqa odam qilgan amal sizning nomingizga yoziladi.`,
+- Ish joyidan ketayotganda hisobingizdan chiqing — ochiq qolgan hisobda boshqa odam qilgan amal sizning nomingizga yoziladi.
+- Korxonada yuz orqali kirish yoqilgan bo'lsa, tizimga kirishda parol bilan birga **yuzingiz ham tekshiriladi**. Yuzi kiritilmagan xodim kira olmaydi — bunday holda rahbarga murojaat qiling.`,
   },
   {
     key: 'conduct',
@@ -209,6 +210,7 @@ Qadoqlangan buyurtma keyingi bosqichga — omborga qo'yish yoki yetkazishga tayy
 
 ## Sexdan berish
 - Berishdan oldin buyumlar sonini ro'yxat bilan solishtiring.
+- Ro'yxatda bor buyum joyida bo'lmasa, uni **«Topilmadi»** deb belgilang va qolganlarini bering. Buyum tizimda darhol yo'qolgan bo'lib qayd etiladi va rahbar xabar oladi — keyin topilar deb indamay o'tkazib yubormang.
 - Topshirish **ikki tomonlama tasdiqlanadi**: siz berasiz, qabul qiluvchi oladi. Ikkala tasdiq bo'lmaguncha buyurtma yo'lga chiqmaydi — tasdiqsiz buyumni qo'ldan chiqarmang.
 - Mijoz o'zi olib ketsa: buyurtma raqamini va mijozning kimligini aniqlang, to'lov holatini tekshiring va topshirishni tizimda qayd eting.`,
     action: COMPANY_ACTIONS.WAREHOUSE_DISPATCH,
@@ -260,17 +262,23 @@ Ish **«Joyida yuvish vazifalari»** bo'limida boradi: Biriktirilmagan → Birik
   },
   {
     key: 'cash',
-    title: 'Pul bilan ishlash',
+    title: "Mijozdan pul olish",
     body: `Pul bilan bog'liq har bir harakat izsiz qolmasligi kerak.
 
-## To'lovni qabul qilish
+## Pulni kim qabul qiladi
+- Korxonada pulni **faqat kassir qabul qiladi**: kassani u sanaydi va kamomad uchun u javob beradi.
+- Qolgan xodimlar — haydovchi, joyida yuvuvchi, sex stolida avans olgan xodim — pulni mijozdan **yig'adi** va kassirga topshiradi. Rahbar ham pulni o'zi qabul qilmaydi.
+- Yig'gan pulingiz kassir qabul qilmaguncha korxona kassasida emas, **sizning zimmangizda** turadi.
+
+## To'lovni yozish
 - Mijozdan olingan har qanday to'lov **darhol tizimga kiritiladi**: summa, usul (naqd / Click) va qaysi buyurtma uchun ekani ko'rsatilgan holda.
+- Mijoz pulni kartaga o'tkazgan bo'lsa, **qaysi kartaga** o'tkazganini tanlang — pul o'sha kartaga yoziladi, kassaga emas.
 - Click bo'lsa, chek rasmini biriktiring. Yozuv bilan chek mos kelmasa **«Click farqi»** yoziladi.
 
-## Naqd pulni topshirish
-- Yig'ilgan naqd pul **«Kassaga topshirish»** ro'yxatida turadi va **tasdiqlanmaguncha sizning hisobingizda** bo'ladi.
+## Yig'ilgan pulni topshirish
+- Yig'ilgan naqd pul **«Kassaga topshirish»** ro'yxatida turadi. Uni iloji boricha shu kunning o'zida kassirga topshiring.
+- Kassir pulni **sanab** qabul qiladi. Kam olib kelsangiz, u faqat olgan summasini qabul qiladi va sababini yozadi — **qolgan summa sizning zimmangizda qoladi**.
 - Naqd pulni shaxsiy pulingiz bilan aralashtirmang va shaxsiy ehtiyojga ishlatmang — keyin qaytarish niyatida bo'lsangiz ham.
-- Kun oxirida qo'lingizdagi summa tizimdagi summa bilan bir xil bo'lishi kerak. Farq chiqsa, kunni yopmasdan turib rahbarga ayting: aniqlanmagan farq **«Kassa yetishmovchiligi»** jarimasi bo'lib yoziladi.
 
 ## Qoldiqni kechish
 - To'lovda kichik qoldiq qolsa, u belgilangan **limit ichida avtomatik kechiladi**.
@@ -282,35 +290,43 @@ Ish **«Joyida yuvish vazifalari»** bo'limida boradi: Biriktirilmagan → Birik
 - **Og'zaki kelishuv tizimga kiritilmasa, u mavjud emas.** Qarz muddati kelganda mijozga eslatma tizim orqali boradi.`,
     roles: [
       UserRole.CASHIER,
-      UserRole.OPERATOR,
       UserRole.DRIVER,
       UserRole.ON_SITE_WASHER,
+      UserRole.WASHER,
+      UserRole.PACKAGER,
     ],
   },
   {
     key: 'money_flow',
     title: 'Kassa va pul aylanishi',
-    body: `Korxona puli doim bitta yo'ldan yuradi. Har qadam tizimda ko'rinadi, shuning uchun «pul qayerda?» degan savolga javob har doim bor.
+    body: `Kassani siz ushlab turasiz: pulni siz qabul qilasiz, siz berasiz va kun oxirida siz sanaysiz. Shuning uchun «pul qayerda?» degan savolga javob ham, kassadagi har bir so'm uchun javobgarlik ham sizda.
 
-## Pul yo'li
-1. **Mijoz to'laydi.** Naqd pul uni qabul qilgan odamning kassasiga tushadi.
-2. **Kun yopiladi.** Kun oxirida kassadagi naqdni sanang va **«Kunlik yopish»** sahifasida tizim ko'rsatgan summa bilan solishtiring.
-3. **Pul topshiriladi.** Pulni **«Pul topshirish»** orqali bering. Oluvchi **«Qabul qildim»** demaguncha pul sizning kassangizda turadi va siz javobgarsiz.
-4. **Pul bankka o'tadi yoki foydadan olinadi** — buni korxona rahbari **«Kassalar»** sahifasida qiladi.
-
-## Kunni yopish
-- Kassani faqat o'zingiz yopasiz: sanagan summangizni yozing, keyin kunni yoping.
-- Sanagan summa tizimdagidan farq qilsa, farq daftarga yoziladi. Kamomad uchun javobgarlik aniqlansa, u jarima bo'lib yozilishi mumkin.
-- Tasdiqlanmagan chiqim yoki hali topshirilmagan to'lov bo'lsa, avval ularni hal qiling — aks holda kassadagi pul tizimdagidan farq qiladi.
-
-## Pulni topshirish
-- Pulni qo'ldan-qo'lga bergan zahoti tizimga yozing, keyinga qoldirmang.
-- Xato summa yozgan bo'lsangiz, oluvchi qabul qilguncha topshirishni bekor qila olasiz.
-- Sizga pul topshirilgan bo'lsa, **avval sanang, keyin** «Qabul qildim» bosing. Pul kam bo'lsa yoki umuman kelmagan bo'lsa — rad eting.
+## Pulni qabul qilish
+- Mijozdan to'lovni ham, xodimlar yig'ib kelgan pulni ham **faqat siz** qabul qilasiz — **«To'lov qabul qilish»** sahifasida.
+- Xodim olib kelgan pulni **avval sanang**, keyin qabul qiling. Kam bo'lsa faqat olgan summangizni kiriting va **sababini yozing**: qolgani o'sha xodimning zimmasida qoladi. Sanamasdan qabul qilingan pulning kamomadi sizniki bo'ladi.
+- Qabul qilingan naqd siz ishlaydigan kassaga tushadi.
 
 ## Kassadan pul berish
-- Kassadan berilgan har bir pul yozuvga ega bo'lishi kerak: chiqim, xodimga to'lov yoki pul topshirish.
-- **Yozuvsiz olingan pul kun yopilganda kamomad bo'lib chiqadi** va uning sababini siz tushuntirasiz.`,
+- Chiqimni o'zingiz yozsangiz, pul kassadan darhol chiqadi.
+- Chiqimni boshqa odam yozgan bo'lsa, u **«Kassadan berilishi kutilmoqda»** bo'lib turadi. Pulni haqiqatan bergan bo'lsangiz **«Pul berildi»**ni bosing; bermagan bo'lsangiz sababini yozib **«Rad etish»**ni bosing. Bermagan pulni «Pul berildi» deb belgilamang — u sizning kassangizdan ayiriladi.
+- Xodimga oylik yoki avansni kassadan faqat siz berasiz va bergan zahotingiz yozasiz.
+- **Yozuvsiz berilgan pul kun yopilganda kamomad bo'lib chiqadi** va uning sababini siz tushuntirasiz.
+- Har bir chiqimni rahbar keyin ko'rib chiqadi. Asossiz deb topilgan sarf uchun jarima yozilishi mumkin — chiqimga doim aniq izoh yozing.
+
+## Rahbarga pul topshirish
+- Rahbar kassadan pulni o'zi olmaydi: siz **«Pul topshirish»** orqali berasiz, u **«Qabul qildim»** deydi. Shungacha pul sizning kassangizda turadi va siz javobgarsiz.
+- Pulni qo'ldan-qo'lga bergan zahoti tizimga yozing, keyinga qoldirmang. Xato summa yozgan bo'lsangiz, oluvchi qabul qilguncha topshirishni bekor qila olasiz.
+- Sizga pul topshirilgan bo'lsa, **avval sanang, keyin** «Qabul qildim» bosing. Pul kam bo'lsa yoki umuman kelmagan bo'lsa — sababini yozib rad eting.
+
+## Kunni yopish
+- Kun oxirida kassadagi naqdni sanang, **«Kunlik yopish»** sahifasida yozing va **«Kunni yopish»**ni bosing.
+- «Kassadan berilishi kutilmoqda» turgan chiqim bo'lsa, kun **yopilmaydi** — avval har birini hal qiling.
+- Sanagan summa tizimdagidan farq qilsa, **sababini yozmasdan yopib bo'lmaydi** va rahbar darhol xabar oladi. Kamomad uchun javobgarlik aniqlansa, **«Kassa yetishmovchiligi»** jarimasi yozilishi mumkin.
+- Yopilgan kunga keyin oddiy yozuv bilan tegib bo'lmaydi. O'sha kuni berilib, yozish unutilgan pul topilsa — **«Yopilgan kunni tuzatish»**: kassadagi pul o'zgarmaydi, kamomad esa izohlanadi.
+
+## Kassada bir nechta kassir ishlasa
+- Navbat bilan ishlasangiz, almashayotganda **«Smenani topshirish»**ni bosing: ketayotgan kassir pulni sanaydi, kelayotgani sanab ko'rib qabul qiladi. Farq o'sha payt chiqadi va **topshirgan kassirga** yoziladi.
+- Smena topshirilmasa, kun oxirida chiqqan kamomad kimniki ekanini ajratib bo'lmaydi: u shu kuni kassada ishlagan har biringizga yozilishi mumkin. Smenani sanab topshirish — birinchi navbatda o'zingizni himoya qilish.`,
     roles: [UserRole.CASHIER],
   },
   {
@@ -330,7 +346,7 @@ Ish alohida xodimga **biriktirilmaydi**: qaror bu huquq berilgan har kimda, kim 
 - **«Tovon to'lanmaydi»** — zarar korxona hisobiga yoziladi.
 
 ## Pul ishdan ALOHIDA yoziladi
-- Mijozga to'lanadigan tovon — **«Chiqimlar»**dagi **«Mijozga tovon»**, xodim javobgarligi esa **«Buyum yo'qolgan»** turidagi jarima. Ikkalasi ham buyumga bog'lanadi va shu ishning sof zarariga tushadi.
+- Mijozga to'lanadigan tovon — **«Chiqimlar»**dagi **«Mijozga tovon»**, xodim javobgarligi esa **«Buyum yo'qolgan»** turidagi jarima. Ikkalasi ham shu ishga bog'lanadi va uning sof zarariga tushadi. Yopilgan ishni sababini yozib qayta ochish mumkin — tovon yoki jarimani tuzatish kerak bo'lsa.
 - **Summani ish yopilishi uchun majburan o'ylab topmang.** Tovon mijoz bilan kelishiladi, aybdor ko'pincha darrov ma'lum bo'lmaydi. Yozilmagan pul ishni yopishga to'sqinlik qilmaydi, o'ylab topilgan raqam esa hisobotni soxta qiladi.
 - Yo'qolgan buyum uchun mijozdan haq olinmaydi — bu avtomatik. Mijoz ko'proq to'lab qo'ygan bo'lsa, ortiqcha summa ko'rsatiladi va uni qaytarish alohida qaror bilan bo'ladi.`,
     action: COMPANY_ACTIONS.LOSS_RESOLVE,

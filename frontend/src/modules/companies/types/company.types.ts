@@ -89,6 +89,8 @@ export interface CompanyOverview {
     createdAt: string;
     updatedAt: string;
     primaryAdmin: PrimaryAdminContact | null;
+    /** Yuz orqali kirish yoqilganmi — platforma uni faqat o'chira oladi. */
+    faceLoginRequired?: boolean;
   };
   usage: CompanyUsage;
   settings: {

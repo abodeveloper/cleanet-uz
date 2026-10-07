@@ -32,6 +32,8 @@ import { CashCloseService } from '../reports/cash-close.service';
 import { LedgerService } from './ledger.service';
 import { MoneyPlaceResolver } from './money-place-resolver.service';
 import { MoneyPlacesService } from './money-places.service';
+import { CashShiftService } from './cash-shift.service';
+import { CashShiftCount } from '../../entities/cash-shift-count.entity';
 
 /**
  * Kassa ssenariylari — HAQIQIY Postgres'da, servislarning o'zi bilan.
@@ -70,6 +72,7 @@ let ds: DataSource;
 let ledger: LedgerService;
 let resolver: MoneyPlaceResolver;
 let money: MoneyPlacesService;
+let shifts: CashShiftService;
 let cashClose: CashCloseService;
 let expenses: ExpensesService;
 let main: string;
@@ -152,6 +155,7 @@ beforeAll(async () => {
     notifications,
     recipients,
   );
+  shifts = new CashShiftService(ds, tenant, ledger, money, notifications, recipients);
   cashClose = new CashCloseService(
     ds.getRepository(CashCloseRecord),
     ds.getRepository(Payment),
@@ -441,5 +445,141 @@ describe('18. Mas‘ul kassir ishdan ketdi — kassa umumiy bo‘ladi', () => {
     expect(place?.userId).toBeNull();
     expect(place?.canSend).toBe(true);
     expect(await ds.transaction((m) => resolver.singleton(m, COMPANY, MoneyPlaceKind.CASH_DRAWER))).toBe(main);
+  });
+});
+
+/**
+ * O'tish: 0-qoidagacha rahbar mijozdan o'zi qabul qilgan naqd «Rahbar
+ * kassasi»da yozilgan, lekin jismonan qutida bo'lishi mumkin. Tizim taxmin
+ * qilmaydi — rahbardan BIR MARTA so'raydi (`ownerMoveHint`).
+ */
+describe('O‘tish: «Rahbar kassasidagi pul qutidami?» — bir martalik savol', () => {
+  const hintOf = async (user: AuthUser) =>
+    (await money.list(user)).places.find((p) => p.id === ownerCash)?.moveHint ?? null;
+  const pendingOut = () =>
+    ds.getRepository(MoneyTransfer).find({
+      where: { companyId: COMPANY, fromPlaceId: ownerCash, status: MoneyTransferStatus.PENDING },
+    });
+
+  it('faqat rahbarning o‘ziga va faqat TO‘LOVDAN tushgan puldan so‘raladi', async () => {
+    const hint = await hintOf(admin);
+    // 3-holatda rahbar kassasiga to'lovdan 50 000 tushgan; kassir topshirgan
+    // pul bunga kirmaydi, summa hozirgi bo'sh puldan ham oshmaydi.
+    expect(Number(hint?.amount)).toBeGreaterThan(0);
+    expect(Number(hint?.amount)).toBeLessThanOrEqual(50_000);
+    expect(Number(hint?.amount)).toBeLessThanOrEqual(await balance(ownerCash));
+    expect(await hintOf(cashier)).toBeNull();
+  });
+
+  it('«Yo‘q, pul menda» — hech narsa ko‘chmaydi, savol yopiladi', async () => {
+    const before = await balance(ownerCash);
+    await money.answerOwnerMoveHint(ownerCash, false, admin);
+    expect(await balance(ownerCash)).toBe(before);
+    expect(await pendingOut()).toHaveLength(0);
+    expect(await hintOf(admin)).toBeNull();
+  });
+
+  it('«Ha, qutida» — Asosiy kassaga topshiriladi, kassir qabul qilgach o‘tadi', async () => {
+    await ds.getRepository(MoneyPlace).update({ id: ownerCash }, { moveHintResolvedAt: null });
+    const amount = Number((await hintOf(admin))!.amount);
+    const ownerBefore = await balance(ownerCash);
+    const mainBefore = await balance(main);
+
+    await money.answerOwnerMoveHint(ownerCash, true, admin);
+    const [transfer] = await pendingOut();
+    expect(Number(transfer.amount)).toBe(amount);
+    expect(transfer.toPlaceId).toBe(main);
+    // Rahbarning so'zi bilan o'zi o'tib ketmaydi — qutini kassir sanaydi.
+    expect(await balance(main)).toBe(mainBefore);
+    expect(await hintOf(admin)).toBeNull();
+
+    await money.confirm(transfer.id, cashier);
+    expect(await balance(main)).toBe(mainBefore + amount);
+    expect(await balance(ownerCash)).toBe(ownerBefore - amount);
+  });
+
+  it('boshqa odam yoki boshqa kassa uchun javob berib bo‘lmaydi', async () => {
+    await expect(money.answerOwnerMoveHint(ownerCash, true, cashier)).rejects.toThrow();
+    await expect(money.answerOwnerMoveHint(main, true, admin)).rejects.toThrow();
+  });
+});
+
+/**
+ * 6-qoida: bitta qutida navbat bilan ishlaydigan kassirlar. Farq kun
+ * oxirida kunni yopgan odamga emas, smenani TOPSHIRGAN kassirga yoziladi.
+ */
+describe('Smena topshirish (22–24)', () => {
+  const cashier2: AuthUser = { userId: CASHIER2, role: UserRole.CASHIER } as AuthUser;
+  const pending = async () =>
+    (await shifts.list(main, cashier2)).rows.find((r) => r.status === 'pending');
+
+  beforeAll(async () => {
+    // 18-holatda ishdan ketgan ikkinchi kassir qaytdi.
+    await ds.getRepository(User).update({ id: CASHIER2 }, { isActive: true });
+  });
+
+  it('22. ketayotgan kassir sanaydi — qabul qilinguncha daftarga tushmaydi', async () => {
+    const before = await balance(main);
+    // Farq bilan topshirishda sabab majburiy.
+    await expect(
+      shifts.count({ placeId: main, countedCash: before - 7_000 }, cashier),
+    ).rejects.toThrow(/sabab/);
+    await shifts.count({ placeId: main, countedCash: before - 7_000, note: 'Qaytim xato berilgan' }, cashier);
+    expect(await balance(main)).toBe(before);
+    const p = await pending();
+    expect(Number(p!.difference)).toBe(-7_000);
+    // O'zi sanaganini o'zi qabul qilmaydi; rahbar ham qabul qilmaydi (0-qoida).
+    expect(p!.canAccept).toBe(true);
+    await expect(shifts.accept(p!.id, cashier)).rejects.toThrow(/o‘zingiz/);
+    await expect(shifts.accept(p!.id, admin)).rejects.toThrow();
+  });
+
+  it('23. sanoqdan keyin kassada harakat bo‘lsa — qabul qilinmaydi, qayta sanaladi', async () => {
+    const p = await pending();
+    await cashPayment(10_000, new Date(), CASHIER);
+    await expect(shifts.accept(p!.id, cashier2)).rejects.toThrow(/qayta sanalsin/);
+    // Qayta sanoq eskisini almashtiradi (bitta kassada bitta kutilayotgan sanoq).
+    const now = await balance(main);
+    await shifts.count({ placeId: main, countedCash: now - 7_000, note: 'Qaytim xato berilgan' }, cashier);
+    const all = (await shifts.list(main, cashier)).rows;
+    expect(all.filter((r) => r.status === 'pending')).toHaveLength(1);
+    expect(all.some((r) => r.status === 'cancelled')).toBe(true);
+  });
+
+  it('22. kelayotgan kassir qabul qildi — farq TOPSHIRGAN kassirga, shu payt yoziladi', async () => {
+    const before = await balance(main);
+    const p = await pending();
+    await shifts.accept(p!.id, cashier2);
+    // Daftar endi sanalgan pulga teng — kechqurun bu farq qayta chiqmaydi.
+    expect(await balance(main)).toBe(before - 7_000);
+    const saved = await ds.getRepository(CashShiftCount).findOneByOrFail({ id: p!.id });
+    expect(saved.countedById).toBe(CASHIER);
+    expect(saved.resolvedById).toBe(CASHIER2);
+    // Kun hisobida alohida qator; «bo'lishi kerak» sanalgan pul bilan mos.
+    const day = await cashClose.get({ date: today(), placeId: main }, cashier);
+    expect(Number(day.shiftDiff)).toBe(-7_000);
+    expect(Number(day.netCashExpected)).toBe(await balance(main));
+  });
+
+  it('24. «Kim qancha» — har kassir qabul qilgan va bergan pul alohida', async () => {
+    await cashPayment(40_000, new Date(), CASHIER2);
+    const day = await cashClose.get({ date: today(), placeId: main }, cashier);
+    const of = (id: string) => day.byPerson.find((p) => p.userId === id);
+    expect(Number(of(CASHIER2)!.cashIn)).toBe(40_000);
+    expect(Number(of(CASHIER)!.cashIn)).toBeGreaterThanOrEqual(10_000);
+    // Jadval yig'indisi kun hisobidagi kirim/chiqim bilan mos.
+    const totalIn = day.byPerson.reduce((s, p) => s + Number(p.cashIn), 0);
+    const totalOut = day.byPerson.reduce((s, p) => s + Number(p.cashOut), 0);
+    expect(totalIn - totalOut).toBe(
+      Number(day.cashIn) - Number(day.refunds) - Number(day.expensesTotal) - Number(day.salaryPaid),
+    );
+  });
+
+  it('mas’ulli kassada smena yo‘q; daftarni qayta qurish va tekshiruv mos', async () => {
+    await expect(shifts.count({ placeId: ownerCash, countedCash: 0 }, cashier)).rejects.toThrow();
+    const before = await balance(main);
+    await ledger.rebuild();
+    expect(await balance(main)).toBe(before);
+    expect((await ledger.reconcile()).ok).toBe(true);
   });
 });

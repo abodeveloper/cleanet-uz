@@ -188,6 +188,9 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   // Kun kamomad / ortiqcha bilan yopildi — rahbarga
   'cash_close_shortage',
   'cash_close_surplus',
+  // Smena FARQ bilan topshirildi — rahbarga (kassa-model.md, 6-qoida)
+  'cash_shift_shortage',
+  'cash_shift_surplus',
   // Ichki tartib-qoidalar yangilandi (izohli va izohsiz variant)
   'rules_updated',
   'rules_updated_note',

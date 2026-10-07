@@ -24,7 +24,8 @@ export function MoneyHero({
   icon: LucideIcon;
   label: ReactNode;
   amount: ReactNode;
-  amountTone?: 'default' | 'warn';
+  /** `warn` — kamomad/manfiy (qizil), `amber` — ortiqcha, `ok` — hammasi mos. */
+  amountTone?: 'default' | 'warn' | 'amber' | 'ok';
   subtitle?: ReactNode;
   meta?: ReactNode;
   actions?: ReactNode;
@@ -42,6 +43,8 @@ export function MoneyHero({
               className={cn(
                 'text-3xl font-bold tabular-nums tracking-tight',
                 amountTone === 'warn' && 'text-destructive',
+                amountTone === 'amber' && 'text-amber-700 dark:text-amber-400',
+                amountTone === 'ok' && 'text-emerald-700 dark:text-emerald-400',
               )}
             >
               {amount}

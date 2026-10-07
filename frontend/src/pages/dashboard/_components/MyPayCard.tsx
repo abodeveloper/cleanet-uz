@@ -1,14 +1,15 @@
 import { Wallet, Coins, TrendingUp } from 'lucide-react';
-import { monthToDateRange, useMyPayrollSummary } from '@/modules/payroll';
+import { useMyPayPeriod, useMyPayrollSummary } from '@/modules/payroll';
 import { formatMoney } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
 import { MetricCard } from './MetricCard';
 
-/** Operator/kassir uchun shaxsiy oylik kartasi: taxminiy haq (baza + o'zgaruvchi). */
+/** Operator/kassir uchun shaxsiy haq kartasi: joriy to'lov davridagi taxminiy haq (baza + o'zgaruvchi). */
 export function MyPayCard() {
   const { t } = useTranslation();
-  const period = monthToDateRange();
-  const { data } = useMyPayrollSummary(period.from, period.to);
+  // Joriy TO'LOV DAVRI (haftalik jadvalda — to'lov haftasi), kalendar oy emas.
+  const { range } = useMyPayPeriod();
+  const { data } = useMyPayrollSummary(range?.from ?? '', range?.to ?? '');
 
   return (
     <div className="grid gap-4 sm:grid-cols-3">

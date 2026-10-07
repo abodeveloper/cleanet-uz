@@ -354,6 +354,18 @@ muhr (buxgalteriya) kalendar oyi bo'yicha qoladi. Guardlar:
 `common/utils/payout-period.spec.ts`,
 `modules/payroll/fixed-daily-blocks.spec.ts`.
 
+**«Mening statistikam» ham SHU davrda.** Bosh sahifadagi shaxsiy
+ko'rsatkichlar (`MyPayCard`, `MyEarningsCards`, mobil `MyStatsSection`) va
+«Natijalarim → Statistika» ning odatiy davri — korxonaning JORIY TO'LOV
+DAVRI: `GET /payroll/me/pay-period` → `getCurrentPayPeriod`
+(`resolveViewPeriod` ustida — hisob sahifasi bilan bir xil qaror), mijozda
+`useMyPayPeriod` / `payPeriodToDate` (davr boshidan bugungacha). Ilgari
+hamma joyda kalendar oy edi va sarlavhaga «(shu oy)» qotirilgan edi —
+haftada haq oladigan xodim oylik raqamni ko'rar va qo'liga tegadigan pul
+bilan solishtira olmasdi. Sarlavha davrni o'zi aytadi («to'lov haftasi:
+5 — 11 oktabr» / «shu oy»). Statistikada davrni odam o'zi o'zgartirsa —
+uniki ustun. Guard: `frontend/src/modules/payroll/pay-period.spec.ts`.
+
 **Ro'yxat va xodim sahifasi — BITTA DAVR QOIDASI.** «Xodim hisoblari»
 ustunlari ilgari jimgina «hamma vaqt» jamlanar, xodim sahifasi esa bitta
 oyni ko'rsatardi; foydalanuvchi «jarimalar tizim ochilgandan beri

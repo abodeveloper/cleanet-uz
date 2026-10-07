@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
+import { useMyPayPeriod } from '@/modules/payroll';
 import { useMyWorkforceDetail } from '@/modules/reports';
 import {
   ChartFrame,
@@ -11,7 +12,7 @@ import { useTranslation } from '~/i18n';
 import { formatNumber } from '~/lib/format';
 import { RoleStatMetrics } from '~/features/reports/RoleStatMetrics';
 
-type Period = 'thisMonth' | 'lastMonth';
+type Period = 'current' | 'lastMonth';
 
 /**
  * «Natijalarim → Statistika» (mobil): hajm, unumdorlik va sifat. Pul bu yerda
@@ -19,10 +20,18 @@ type Period = 'thisMonth' | 'lastMonth';
  */
 export function MyStatsView() {
   const { t } = useTranslation();
-  const [period, setPeriod] = useState<Period>('thisMonth');
-  const { data, isLoading } = useMyWorkforceDetail({
-    period,
-  });
+  // Odatiy davr — korxonaning JORIY TO'LOV DAVRI: haftada to'lansa to'lov
+  // haftasi, aks holda shu oy (web `MyWorkStatsPanel` bilan bir xil qoida).
+  const [period, setPeriod] = useState<Period>('current');
+  const { period: payPeriod } = useMyPayPeriod();
+  const weekly = payPeriod?.kind === 'week';
+  const { data, isLoading } = useMyWorkforceDetail(
+    period === 'lastMonth'
+      ? { period: 'lastMonth' }
+      : weekly
+        ? { period: 'custom', dateFrom: payPeriod.from, dateTo: payPeriod.to }
+        : { period: 'thisMonth' },
+  );
 
   const trend = (data?.dailyTrend ?? []).map((point) => ({
     label: point.day,
@@ -42,7 +51,12 @@ export function MyStatsView() {
           value={period}
           onChange={setPeriod}
           options={[
-            { value: 'thisMonth', label: t('common.dateFilter.thisMonth') },
+            {
+              value: 'current',
+              label: weekly
+                ? t('dashboard.myStats.currentWeek')
+                : t('common.dateFilter.thisMonth'),
+            },
             { value: 'lastMonth', label: t('common.dateFilter.lastMonth') },
           ]}
         />

@@ -9,6 +9,7 @@ import {
   type UpdateServiceRatesInput,
 } from './api';
 import type { PayGroup } from './types';
+import { payPeriodToDate } from './period-range';
 import type { RateChangeSource } from './rate-changes';
 
 const KEY = 'payroll';
@@ -306,6 +307,23 @@ export function useMyCompensationPlan() {
     queryKey: [KEY, 'me-plan'],
     queryFn: payrollApi.myPlan,
   });
+}
+
+/**
+ * Xodimning joriy to'lov davri va shu davr uchun statistika oralig'i.
+ * `range` yuklanguncha `null` — statistika so'rovlari kutib turadi (aks holda
+ * avval kalendar oy chiqib, keyin raqam sakrab almashardi).
+ */
+export function useMyPayPeriod() {
+  const query = useQuery({
+    queryKey: [KEY, 'me-pay-period'],
+    queryFn: payrollApi.myPayPeriod,
+    staleTime: 10 * 60 * 1000,
+  });
+  return {
+    period: query.data ?? null,
+    range: query.data ? payPeriodToDate(query.data) : null,
+  };
 }
 
 export function useMyPayrollSummary(from: string, to: string) {

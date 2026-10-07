@@ -12,7 +12,7 @@ import { View } from 'react-native';
 import { useDebtorsSummary } from '@/modules/customers';
 import { useExpenseSummary } from '@/modules/expenses';
 import { usePendingHandovers } from '@/modules/payments';
-import { useDashboardStats, useFinanceSummary } from '@/modules/reports';
+import { useCashClose, useDashboardStats, useFinanceSummary } from '@/modules/reports';
 import {
   Button,
   Card,
@@ -31,6 +31,7 @@ import {
 import { MyStatsSection } from '~/features/dashboard/MyStatsSection';
 import { useTranslation } from '~/i18n';
 import { formatMoney } from '~/lib/format';
+import { toBusinessDateKey } from '~/lib/format-date';
 
 /** Hisobchi — kassa topshirig'i birinchi, keyin e'tibor va kun raqamlari. */
 export function CashierDashboard() {
@@ -38,6 +39,7 @@ export function CashierDashboard() {
   const router = useRouter();
   const stats = useDashboardStats(true);
   const finance = useFinanceSummary();
+  const today = useCashClose(toBusinessDateKey(new Date()));
   const debtors = useDebtorsSummary();
   const expenses = useExpenseSummary();
   const pending = usePendingHandovers();
@@ -135,12 +137,19 @@ export function CashierDashboard() {
             tone="success"
             onPress={() => router.push('/finance/income')}
           />
+          {/* Kassirning raqami — bugungi KASSA. Ilgari bu yerda korxonaning
+              «Sof foyda»si turardi: kassirning ishi emas, tushunchaning o'zi
+              esa rahbar sahifasidan ham olib tashlangan. */}
           <MetricCard
-            label={t('dashboard.metric.netProfit')}
-            value={formatMoney(money?.netProfit ?? 0)}
-            tooltip={t('dashboard.metricHints.netProfit')}
+            label={t('cashboxes.today.title')}
+            value={formatMoney(
+              today.data?.record?.isClosed
+                ? (today.data.record.countedCash ?? 0)
+                : (today.data?.netCashExpected ?? 0),
+            )}
             icon={Wallet}
-            tone={Number(money?.netProfit ?? 0) >= 0 ? 'primary' : 'destructive'}
+            tone="primary"
+            onPress={() => router.push('/finance/cash-close')}
           />
           <MetricCard
             label={t('dashboard.metric.totalDebt')}

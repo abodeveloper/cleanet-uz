@@ -19,9 +19,11 @@ import {
   Smartphone,
   User,
   UserPlus,
+  ScanFace,
 } from 'lucide-react';
 import {
   ConfirmDialog,
+  InfoCallout,
   EmptyState,
   LoadingState,
   PageHeader,
@@ -58,6 +60,7 @@ import {
   useCompanyOverview,
   useCreateCompanyAdmin,
   useResetCompanyAdminPassword,
+  useDisableCompanyFaceLogin,
   useUpdateCompany,
   type CompanyAdminCredentials,
   type CompanyAdminFormData,
@@ -101,6 +104,8 @@ export function CompanyDetailPage() {
   const updateCompany = useUpdateCompany(id);
   const createAdmin = useCreateCompanyAdmin(id);
   const resetAdmin = useResetCompanyAdminPassword(id);
+  const disableFace = useDisableCompanyFaceLogin(id);
+  const [faceOffOpen, setFaceOffOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
@@ -263,6 +268,24 @@ export function CompanyDetailPage() {
           </>
         }
       />
+
+      {overview?.profile.faceLoginRequired && (
+        // Yuzi kiritilmagan rahbar ichkaridan hech narsa qila olmaydi —
+        // qutqarish faqat shu yerdan.
+        <InfoCallout tone="warning" icon={ScanFace} title={t('companies.faceLogin.title')}>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <span>{t('companies.faceLogin.hint')}</span>
+            <Button
+              size="sm"
+              variant="outline"
+              className="shrink-0"
+              onClick={() => setFaceOffOpen(true)}
+            >
+              {t('companies.faceLogin.action')}
+            </Button>
+          </div>
+        </InfoCallout>
+      )}
 
       <Card className="overflow-hidden shadow-(--shadow-card)">
         <div className="h-px bg-border/80" />
@@ -490,6 +513,19 @@ export function CompanyDetailPage() {
           type="password"
         />
       </FormDialog>
+
+      <ConfirmDialog
+        open={faceOffOpen}
+        onOpenChange={setFaceOffOpen}
+        title={t('companies.faceLogin.confirmTitle')}
+        description={t('companies.faceLogin.confirmHint')}
+        confirmLabel={t('companies.faceLogin.action')}
+        isLoading={disableFace.isPending}
+        onConfirm={async () => {
+          await disableFace.mutateAsync(undefined);
+          setFaceOffOpen(false);
+        }}
+      />
 
       <ConfirmDialog
         open={resetOpen}

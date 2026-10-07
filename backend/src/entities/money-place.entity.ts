@@ -79,4 +79,12 @@ export class MoneyPlace extends BaseTenantEntity {
 
   @Column({ name: 'archived_at', type: 'timestamptz', nullable: true })
   archivedAt: Date | null;
+
+  /**
+   * Faqat RAHBAR KASSASIDA: «bu pul sexdagi qutidami?» degan bir martalik
+   * savolga javob berilgan payt (`MoneyPlacesService.ownerMoveHint`).
+   * Bo'sh — hali so'ralmagan yoki javob berilmagan.
+   */
+  @Column({ name: 'move_hint_resolved_at', type: 'timestamptz', nullable: true })
+  moveHintResolvedAt: Date | null;
 }

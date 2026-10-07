@@ -5,6 +5,7 @@ import { randomUUID } from 'crypto';
 import {
   ExpenseCategory,
   ExpensePaidBy,
+  CashShiftStatus,
   ExpenseStatus,
   LedgerAccount,
   LedgerEntryType,
@@ -25,6 +26,7 @@ import {
   businessTime,
 } from '../../common/utils/business-time.util';
 import { CashCloseRecord } from '../../entities/cash-close-record.entity';
+import { CashShiftCount } from '../../entities/cash-shift-count.entity';
 import { MoneyPlace } from '../../entities/money-place.entity';
 import { MoneyTransfer } from '../../entities/money-transfer.entity';
 import { OwnerMovement } from '../../entities/owner-movement.entity';
@@ -357,6 +359,36 @@ export class LedgerService {
             { account: LedgerAccount.CASH, debit: amount, placeId: r.placeId ?? undefined },
             { account: LedgerAccount.CASH_OVER_SHORT, credit: amount },
           ],
+    };
+  }
+
+  /**
+   * Smena topshirishdagi sanoq farqi (kassa-model.md, 6-qoida) — kassa farqi
+   * bilan AYNAN bir xil yozuv, faqat kun o'rtasida va QABUL QILINGAN payt
+   * bilan: shundan keyin daftardagi naqd sanalgan pulga teng. Qabul
+   * qilinmagan yoki farqsiz sanoq — null.
+   */
+  static deriveFromCashShift(r: CashShiftCount): LedgerPosting | null {
+    if (r.status !== CashShiftStatus.ACCEPTED || !r.resolvedAt) return null;
+    const diff = Number(r.difference);
+    if (!(Math.abs(diff) >= 0.01)) return null;
+    const amount = Math.abs(diff);
+    return {
+      entryType: LedgerEntryType.CASH_DIFFERENCE,
+      refType: LedgerRefType.CASH_SHIFT,
+      refId: r.id,
+      occurredAt: r.resolvedAt,
+      note: r.note ?? null,
+      lines:
+        diff < 0
+          ? [
+              { account: LedgerAccount.CASH_OVER_SHORT, debit: amount },
+              { account: LedgerAccount.CASH, credit: amount, placeId: r.placeId },
+            ]
+          : [
+              { account: LedgerAccount.CASH, debit: amount, placeId: r.placeId },
+              { account: LedgerAccount.CASH_OVER_SHORT, credit: amount },
+            ],
     };
   }
 
@@ -1195,6 +1227,14 @@ export class LedgerService {
                     WHERE company_id = $1 AND voided_close_id IS NOT NULL), 0) AS "in"`,
       [companyId],
     );
+    // Smena topshirishdagi farqlar ham shu hisobda.
+    const shiftRow = await this.dataSource
+      .getRepository(CashShiftCount)
+      .createQueryBuilder('s')
+      .select('COALESCE(SUM(CAST(s.difference AS DECIMAL)), 0)', 'total')
+      .where('s.company_id = :companyId', { companyId })
+      .andWhere('s.status = :st', { st: CashShiftStatus.ACCEPTED })
+      .getRawOne<{ total: string }>();
     const corrOut = Number(corrRow?.[0]?.out ?? 0);
     const corrIn = Number(corrRow?.[0]?.in ?? 0);
 
@@ -1254,7 +1294,7 @@ export class LedgerService {
       mk(
         'Kassa farqi (CASH_OVER_SHORT)',
         ledgerVal(LedgerAccount.CASH_OVER_SHORT),
-        -Number(diffRow?.total ?? 0) - corrOut + corrIn,
+        -Number(diffRow?.total ?? 0) - Number(shiftRow?.total ?? 0) - corrOut + corrIn,
       ),
     ];
     const ok = checks.every((c) => Math.abs(Number(c.diff)) < 0.01);
@@ -1374,6 +1414,17 @@ export class LedgerService {
         closes.map((c) => ({
           posting: LedgerService.deriveFromCashClose(c),
           actor: c.closedById,
+        })),
+      );
+
+      // Smena topshirishdagi sanoq farqlari (qabul qilinganlari).
+      const shifts = await manager.find(CashShiftCount, {
+        where: { companyId, status: CashShiftStatus.ACCEPTED },
+      });
+      await postAll(
+        shifts.map((s) => ({
+          posting: LedgerService.deriveFromCashShift(s),
+          actor: s.resolvedById,
         })),
       );
 

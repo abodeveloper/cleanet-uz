@@ -147,3 +147,44 @@ export class ClickSettlementDto {
   @MaxLength(500)
   note?: string;
 }
+
+/** «Rahbar kassasidagi pul sexdagi qutidami?» — ha (o'tkaziladi) yoki yo'q. */
+export class OwnerMoveHintDto {
+  @ApiProperty({ description: 'true — pul qutida (Asosiy kassaga topshiriladi)' })
+  @IsBoolean()
+  inDrawer!: boolean;
+}
+
+/** Smena topshirish: ketayotgan kassir sanagan pul (farq bo'lsa sabab majburiy). */
+export class CountCashShiftDto {
+  @ApiProperty({ description: 'Qaysi kassa' })
+  @IsUUID('4', { message: 'Kassa noto‘g‘ri' })
+  placeId!: string;
+
+  @ApiProperty({ example: 850000 })
+  @Type(() => Number)
+  @IsNumber({}, { message: "Summa raqam bo'lishi kerak" })
+  @Min(0)
+  @Max(MAX_MONEY_AMOUNT, { message: MAX_MONEY_MESSAGE })
+  countedCash!: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+}
+
+export class CashShiftQueryDto {
+  @ApiProperty()
+  @IsUUID('4', { message: 'Kassa noto‘g‘ri' })
+  placeId!: string;
+}
+
+export class RejectCashShiftDto {
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty({ message: 'Rad etish sababini yozing' })
+  @MaxLength(500)
+  note!: string;
+}

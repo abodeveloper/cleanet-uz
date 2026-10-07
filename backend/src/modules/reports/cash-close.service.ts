@@ -35,6 +35,7 @@ import {
 import { MoneyPlace } from '../../entities/money-place.entity';
 import { MoneyTransfer } from '../../entities/money-transfer.entity';
 import { Payment } from '../../entities/payment.entity';
+import { User } from '../../entities/user.entity';
 import { cashCloseOccurredAt, LedgerService } from '../ledger/ledger.service';
 import { MoneyPlaceResolver } from '../ledger/money-place-resolver.service';
 import { MoneyPlacesService } from '../ledger/money-places.service';
@@ -376,9 +377,17 @@ export class CashCloseService {
     const transfersOut = sumOf(isTr, -1);
     const ownerIn = sumOf(isOwner, 1);
     const ownerOut = sumOf(isOwner, -1);
+    // Smena topshirishdagi sanoq farqi (kassa-model.md, 6-qoida) — kun
+    // ICHIDAGI harakat: kun yopishdagi farqdan farqli, hisobga kiradi
+    // (shundan keyin daftar sanalgan pulga teng).
+    const isShift = (r: (typeof rows)[number]) => r.refType === LedgerRefType.CASH_SHIFT;
+    const shiftDiff = rows.filter(isShift).reduce((s, r) => s + r.net, 0);
     const other = rows
-      .filter((r) => !isPay(r) && !isExp(r) && !isSal(r) && !isTr(r) && !isOwner(r))
+      .filter(
+        (r) => !isPay(r) && !isExp(r) && !isSal(r) && !isTr(r) && !isOwner(r) && !isShift(r),
+      )
       .reduce((s, r) => s + r.net, 0);
+    const byPerson = await this.byPerson(manager, companyId, range, placeScope);
     // «Kassadan berilishi kutilmoqda» chiqimlar — pul hali BERILMAGAN
     // (beruvchi «Pul berildi» demagan), shuning uchun hisobdan ayirilmaydi.
     // Kun ular hal qilinmaguncha yopilmaydi (`save`) — aks holda bergan, lekin
@@ -455,6 +464,10 @@ export class CashCloseService {
       transfersOut: transfersOut.toFixed(2),
       ownerIn: ownerIn.toFixed(2),
       ownerOut: ownerOut.toFixed(2),
+      // Smena topshirishlardagi sof farq (kamomad manfiy).
+      shiftDiff: shiftDiff.toFixed(2),
+      // «Kim qancha»: har xodim shu kassaga qabul qilgan va undan bergan pul.
+      byPerson,
       // Kunni yopishdan oldin hal qilinishi kerak: «Pul berildi» / «Berilmadi».
       cashAckCount: pendingExpenses.length,
       pendingExpenses: {
@@ -793,6 +806,67 @@ export class CashCloseService {
       dateTo: date,
     })!;
     return (await this.pendingCashExpenses(manager, companyId, placeId, range.to)).length;
+  }
+
+  /**
+   * «Kim qancha» — bitta qutida bir nechta kassir ishlaganda har biri shu
+   * kassaga QABUL QILGAN va undan BERGAN pul (to'lov, chiqim, oylik).
+   * Manba — daftar: har harakatning birinchi yozuvini kim yozgan bo'lsa
+   * (to'lovni tasdiqlagan, pulni bergan kassir) — o'sha. Manba bo'yicha sof,
+   * shuning uchun tuzatish ikki marta sanalmaydi. O'tkazma va rahbar puli
+   * bu yerda yo'q — ular kun hisobida qarshi tomoni bilan turibdi.
+   */
+  private async byPerson(
+    manager: EntityManager,
+    companyId: string,
+    range: { from: Date; to: Date },
+    placeScope: (qb: { andWhere: (w: Brackets) => unknown }) => unknown,
+  ) {
+    const qb = manager
+      .createQueryBuilder(LedgerEntry, 'l')
+      .select('l.ref_type', 'refType')
+      .addSelect('l.ref_id', 'refId')
+      .addSelect('(ARRAY_AGG(l.created_by_id ORDER BY l.created_at ASC))[1]', 'actorId')
+      .addSelect('SUM(CAST(l.debit AS DECIMAL) - CAST(l.credit AS DECIMAL))', 'net')
+      .where('l.company_id = :companyId', { companyId })
+      .andWhere('l.account = :cash', { cash: LedgerAccount.CASH })
+      .andWhere('l.occurred_at BETWEEN :from AND :to', { from: range.from, to: range.to })
+      .andWhere('l.ref_type IN (:...refs)', {
+        refs: [LedgerRefType.PAYMENT, LedgerRefType.EXPENSE, LedgerRefType.EMPLOYEE_PAYMENT],
+      })
+      .groupBy('l.ref_type')
+      .addGroupBy('l.ref_id');
+    placeScope(qb);
+    const raw = await qb.getRawMany<{ actorId: string | null; net: string }>();
+    const totals = new Map<string, { cashIn: number; cashOut: number; count: number }>();
+    for (const r of raw) {
+      const net = Number(r.net);
+      if (Math.abs(net) < CENT) continue;
+      const key = r.actorId ?? '';
+      const cur = totals.get(key) ?? { cashIn: 0, cashOut: 0, count: 0 };
+      if (net > 0) cur.cashIn += net;
+      else cur.cashOut -= net;
+      cur.count += 1;
+      totals.set(key, cur);
+    }
+    const ids = [...totals.keys()].filter(Boolean);
+    const users = ids.length
+      ? await manager.find(User, {
+          where: { id: In(ids) },
+          select: { id: true, fullName: true, role: true },
+        })
+      : [];
+    const byId = new Map(users.map((u) => [u.id, u]));
+    return [...totals.entries()]
+      .map(([id, v]) => ({
+        userId: id || null,
+        name: byId.get(id)?.fullName ?? null,
+        role: byId.get(id)?.role ?? null,
+        cashIn: v.cashIn.toFixed(2),
+        cashOut: v.cashOut.toFixed(2),
+        count: v.count,
+      }))
+      .sort((a, b) => Number(b.cashIn) + Number(b.cashOut) - Number(a.cashIn) - Number(a.cashOut));
   }
 
   /** Yopishga bog'langan, bekor qilinmagan jarimalar yig'indisi. */

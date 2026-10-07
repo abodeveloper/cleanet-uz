@@ -234,6 +234,11 @@ export class PlaceStatementService {
         detail = { note: ownerMoves.get(m.refId ?? '')?.note ?? null };
       } else if (m.refType === LedgerRefType.MONEY_PLACE) {
         type = 'opening';
+      } else if (m.refType === LedgerRefType.CASH_SHIFT) {
+        // Smena topshirishdagi sanoq farqi — kassa farqi bilan bir xil
+        // ko'rinish, faqat «kun yopish» emas, «smena» deb yoziladi.
+        type = 'cash_difference';
+        detail = { shift: true, note: m.note };
       } else if (m.refType === LedgerRefType.CASH_CLOSE) {
         type = 'cash_difference';
         detail = { businessDate: closes.get(m.refId ?? '')?.businessDate ?? null };

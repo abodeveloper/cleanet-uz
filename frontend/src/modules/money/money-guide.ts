@@ -94,6 +94,20 @@ export const MONEY_GUIDE: GuideScenario[] = [
     ],
   },
   {
+    // Bitta qutida navbat bilan ishlaydigan kassirlar (kassa-model.md,
+    // 6-qoida). `pages` bo'sh: «Kunlik yopish»da birinchi holat avvalgidek
+    // kunni yopish bo'lib qoladi.
+    id: 'shiftHandover',
+    roles: ['cashier'],
+    pages: [],
+    steps: [
+      { key: 'step1', href: '/finance/cash-close' },
+      { key: 'step2' },
+      { key: 'step3' },
+      { key: 'step4' },
+    ],
+  },
+  {
     // Kamomad chiqqandan keyin NIMA QILINADI — ilgari bu savolga tizimda
     // javob yo'q edi (farq yozilardi-yu, u bilan ishlash joyi bo'lmasdi).
     id: 'shortage',

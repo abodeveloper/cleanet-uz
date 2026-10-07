@@ -77,6 +77,14 @@ export function useCreateCompanyAdmin(id: string) {
   );
 }
 
+export function useDisableCompanyFaceLogin(id: string) {
+  return useCompanyMutation(
+    id,
+    () => companiesApi.disableFaceLogin(id),
+    'toast.companies.faceLoginDisabled',
+  );
+}
+
 export function useResetCompanyAdminPassword(id: string) {
   return useCompanyMutation(
     id,

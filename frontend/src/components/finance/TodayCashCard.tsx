@@ -5,13 +5,14 @@ import { HeroChip, MoneyHero, heroPrimaryButton, heroSecondaryButton } from '@/c
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useTranslation } from '@/i18n';
+import { toDateLocalValue } from '@/lib/format-date';
 import { cn, formatMoney } from '@/lib/utils';
 import { moneyPlaceLabel } from '@/modules/money';
 import { useCashClose } from '@/modules/reports';
 
+/** Bugungi BIZNES kuni (Toshkent) — «Kunlik yopish» sahifasi bilan bir xil. */
 function todayIso() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return toDateLocalValue(new Date().toISOString());
 }
 
 /**
@@ -49,7 +50,13 @@ export function TodayCashCard({
           amount: formatMoney(Number(record.handover.amount)),
         })
       : t('cashboxes.today.closed')
-    : t('cashboxes.today.notClosed');
+    : // Kunni kassani ushlab turgan kassir yopadi. Rahbarga «sanab, yoping»
+      // deyish va «Kunni yopish» tugmasini ko'rsatish bajarib bo'lmaydigan
+      // ishga chaqirardi (server rad etadi) — unga faqat holat aytiladi.
+      data.canClose
+      ? t('cashboxes.today.notClosed')
+      : t('cashboxes.today.notClosedWatch');
+  const canAct = closed || data.canClose;
 
   if (variant === 'hero') {
     return (
@@ -57,7 +64,7 @@ export function TodayCashCard({
         icon={CalendarCheck}
         label={`${t('cashboxes.today.title')} · ${placeName}`}
         amount={formatMoney(amount)}
-        subtitle={closed ? status : t('cashboxes.today.notClosed')}
+        subtitle={status}
         meta={
           closed ? <HeroChip label={t('cashboxes.today.closed')} value={<CheckCircle2 className="size-4" />} /> : null
         }
@@ -102,9 +109,9 @@ export function TodayCashCard({
           </div>
         </div>
         <p className="text-lg font-bold tabular-nums">{formatMoney(amount)}</p>
-        <Button asChild variant={closed ? 'outline' : 'default'}>
+        <Button asChild variant={closed || !canAct ? 'outline' : 'default'}>
           <Link to={href}>
-            {closed ? t('cashboxes.today.open') : t('cashboxes.today.close')}
+            {closed || !canAct ? t('cashboxes.today.open') : t('cashboxes.today.close')}
             <ChevronRight className="size-4" />
           </Link>
         </Button>

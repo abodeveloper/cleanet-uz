@@ -45,6 +45,15 @@ export const companiesApi = {
       })
       .then((r) => r.data),
 
+  /**
+   * Yuz orqali kirishni O'CHIRISH — rahbar qulflanib qolganda qutqarish.
+   * Yoqish platformada yo'q: uni faqat o'z yuzini kiritgan rahbar qiladi.
+   */
+  disableFaceLogin: (id: string) =>
+    api
+      .patch<Company>(`/companies/${id}`, { faceLoginRequired: false })
+      .then((r) => r.data),
+
   /** Rahbar parolini tiklash — yangi parol bir marta qaytariladi. */
   resetAdminPassword: (id: string, password?: string) =>
     api

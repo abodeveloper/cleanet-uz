@@ -196,6 +196,17 @@ export interface CashCloseReport {
   /** Rahbar kiritgan / olgan pul — xarajat ham, kirim ham emas. */
   ownerIn: string;
   ownerOut: string;
+  /** Smena topshirishlardagi sof farq (kamomad manfiy). */
+  shiftDiff?: string;
+  /** «Kim qancha»: har xodim shu kassaga qabul qilgan va undan bergan pul. */
+  byPerson?: {
+    userId: string | null;
+    name: string | null;
+    role: string | null;
+    cashIn: string;
+    cashOut: string;
+    count: number;
+  }[];
   /**
    * «Kassadan berilishi kutilmoqda» chiqimlar soni (pul hali berilmagan,
    * hisobdan ayirilmagan) — hal qilinmaguncha kun yopilmaydi.

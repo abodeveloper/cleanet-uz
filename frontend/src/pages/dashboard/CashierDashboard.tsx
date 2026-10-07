@@ -11,6 +11,7 @@ import { useDashboardStats, useFinanceSummary } from '@/modules/reports';
 import { useDebtorsSummary } from '@/modules/customers';
 import { useExpenseSummary } from '@/modules/expenses';
 import { usePendingHandovers } from '@/modules/payments';
+import { TodayCashCard } from '@/components/finance/TodayCashCard';
 import { formatMoney } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
 import {
@@ -18,6 +19,7 @@ import {
   MetricCard,
   AttentionCard,
   SectionHeading,
+  MyStatsHeading,
   MyPayCard,
 } from './_components';
 
@@ -52,7 +54,13 @@ export function CashierDashboard() {
         secondaryCta={{ to: '/finance/income', label: t('nav.income'), icon: TrendingUp }}
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Kassirning asosiy raqami — bugungi KASSA va «Kunni yopish». Ilgari bu
+          yerda korxonaning «Sof foyda»si turardi: u kassirning ishi emas va
+          tushunchaning o'zi rahbar sahifasidan ham olib tashlangan (ish haqi
+          xarajati davr yopilganda yoziladi — raqam sakrardi). */}
+      <TodayCashCard variant="strip" />
+
+      <div className="grid gap-4 sm:grid-cols-3">
         <MetricCard
           label={t('dashboard.metric.todayIncome')}
           value={formatMoney(stats?.todayRevenue ?? 0)}
@@ -60,13 +68,6 @@ export function CashierDashboard() {
           icon={TrendingUp}
           tone="green"
           to="/finance/income"
-        />
-        <MetricCard
-          label={t('dashboard.metric.netProfit')}
-          value={formatMoney(finance?.netProfit ?? 0)}
-          hint={t('dashboard.metricHints.netProfit')}
-          icon={Wallet}
-          tone="teal"
         />
         <MetricCard
           label={t('dashboard.metric.totalDebt')}
@@ -108,7 +109,7 @@ export function CashierDashboard() {
       </div>
 
       <div className="space-y-3">
-        <SectionHeading>{t('dashboard.myStats.title')}</SectionHeading>
+        <MyStatsHeading />
         <MyPayCard />
       </div>
 

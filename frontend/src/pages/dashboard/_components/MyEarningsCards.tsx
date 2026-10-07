@@ -6,16 +6,17 @@ import {
   Truck,
   Wallet,
 } from 'lucide-react';
-import { monthToDateRange, useMyPayrollSummary, formatWorkerMeasureBreakdown, formatWorkShareCount, formatQualityScore, formatRewashRateOneDecimal } from '@/modules/payroll';
+import { useMyPayPeriod, useMyPayrollSummary, formatWorkerMeasureBreakdown, formatWorkShareCount, formatQualityScore, formatRewashRateOneDecimal } from '@/modules/payroll';
 import { formatMoney } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
 import { MetricCard } from './MetricCard';
 
-/** Xodimning shu oylik shaxsiy ko'rsatkichlari: bajarilgan ish, hajm, sifat, taxminiy haq. */
+/** Xodimning JORIY TO'LOV DAVRIDAGI ko'rsatkichlari: bajarilgan ish, hajm, sifat, taxminiy haq. */
 export function MyEarningsCards() {
   const { t } = useTranslation();
-  const period = monthToDateRange();
-  const { data } = useMyPayrollSummary(period.from, period.to);
+  // Joriy TO'LOV DAVRI (haftalik jadvalda — to'lov haftasi), kalendar oy emas.
+  const { range } = useMyPayPeriod();
+  const { data } = useMyPayrollSummary(range?.from ?? '', range?.to ?? '');
 
   const earned = data ? formatMoney(data.earned) : '—';
 

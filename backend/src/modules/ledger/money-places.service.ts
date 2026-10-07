@@ -129,6 +129,19 @@ export class MoneyPlacesService {
             Math.abs(balances.get(p.id) ?? 0) >= CENT),
       );
 
+      // Bir martalik savol — faqat so'rovchi rahbarning O'Z kassasi uchun.
+      const moveHints = new Map<string, { amount: string }>();
+      for (const p of visible) {
+        const amount = await this.ownerMoveHint(
+          manager,
+          companyId,
+          p,
+          user,
+          (balances.get(p.id) ?? 0) - sum((t) => t.fromPlaceId === p.id),
+        );
+        if (amount > 0) moveHints.set(p.id, { amount: amount.toFixed(2) });
+      }
+
       return {
         places: visible.map((p) => {
           const ref = toRef(p);
@@ -174,6 +187,7 @@ export class MoneyPlacesService {
               user.role === UserRole.COMPANY_ADMIN && p.kind !== MoneyPlaceKind.CLICK
                 ? Number(p.openingBalance).toFixed(2)
                 : null,
+            moveHint: moveHints.get(p.id) ?? null,
           };
         }),
       };
@@ -676,6 +690,102 @@ export class MoneyPlacesService {
     const id = await this.resolver.singleton(manager, companyId, kind);
     await manager.update(MoneyPlace, { id, archivedAt: Not(IsNull()) }, { archivedAt: null });
     return id;
+  }
+
+  /**
+   * «Rahbar kassasidagi pul sexdagi qutidami?» — qancha pul haqida so'raladi.
+   *
+   * 0-qoidagacha rahbar mijozdan o'zi naqd qabul qilardi va u «Rahbar
+   * kassasi»ga yozilardi — holbuki peshtaxtadagi rahbar pulni QUTIGA
+   * qo'yadi. Bunday korxonada daftar «rahbarda N so'm» deydi, quti esa
+   * to'la: kassir birinchi kunni yopganda o'sha pul «ortiqcha» bo'lib
+   * chiqadi. Taxmin qilinmaydi — rahbarning o'zidan BIR MARTA so'raladi.
+   *
+   * Summa — rahbar kassasiga to'g'ridan-to'g'ri TO'LOVDAN tushgan naqdning
+   * sofi (kassir topshirgan pul bunga kirmaydi: u haqiqatan rahbarda),
+   * hozirgi bo'sh puldan oshmaydi. 0 — so'raladigan narsa yo'q.
+   */
+  private async ownerMoveHint(
+    manager: EntityManager,
+    companyId: string,
+    place: MoneyPlace,
+    user: AuthUser,
+    available: number,
+  ): Promise<number> {
+    if (
+      place.kind !== MoneyPlaceKind.OWNER_CASH ||
+      place.userId !== user.userId ||
+      user.role !== UserRole.COMPANY_ADMIN ||
+      place.moveHintResolvedAt ||
+      available < 0.01
+    ) {
+      return 0;
+    }
+    const row = await manager
+      .createQueryBuilder(LedgerEntry, 'l')
+      .select('COALESCE(SUM(CAST(l.debit AS DECIMAL) - CAST(l.credit AS DECIMAL)), 0)', 'net')
+      .where('l.company_id = :companyId', { companyId })
+      .andWhere('l.account = :cash', { cash: LedgerAccount.CASH })
+      .andWhere('l.place_id = :placeId', { placeId: place.id })
+      .andWhere('l.ref_type = :payment', { payment: LedgerRefType.PAYMENT })
+      .getRawOne<{ net: string }>();
+    const received = Number(row?.net ?? 0);
+    return Math.max(0, Math.round(Math.min(received, available) * 100) / 100);
+  }
+
+  /**
+   * Savolga javob. «Ha, qutida» — pul «Asosiy kassa»ga TOPSHIRILADI va
+   * oddiy o'tkazma kabi kassir «Qabul qildim» deguncha kutadi (0-qoida:
+   * qutini kassir sanaydi — rahbarning so'zi bilan o'zi o'tib ketmaydi).
+   * «Yo'q, pul menda» — hech narsa ko'chmaydi. Ikkala holda savol yopiladi.
+   */
+  async answerOwnerMoveHint(placeId: string, inDrawer: boolean, user: AuthUser) {
+    if (user.role !== UserRole.COMPANY_ADMIN) {
+      throw new ForbiddenException('Buni faqat rahbar qila oladi');
+    }
+    const companyId = this.tenantService.requireCompanyId();
+    const { amount, mainId } = await this.dataSource.transaction(async (manager) => {
+      const place = await this.loadPlace(manager, companyId, placeId);
+      if (place.kind !== MoneyPlaceKind.OWNER_CASH || place.userId !== user.userId) {
+        throw new ForbiddenException('Bu savol faqat o‘z kassangiz uchun');
+      }
+      await this.lockPlace(manager, place.id);
+      const balance = await this.ledger.cashBalanceOfPlace(manager, companyId, place.id);
+      const pendingOut = await manager
+        .createQueryBuilder(MoneyTransfer, 't')
+        .select('COALESCE(SUM(CAST(t.amount AS DECIMAL)), 0)', 'total')
+        .where('t.company_id = :companyId', { companyId })
+        .andWhere('t.from_place_id = :placeId', { placeId: place.id })
+        .andWhere('t.status = :st', { st: MoneyTransferStatus.PENDING })
+        .getRawOne<{ total: string }>();
+      const hint = await this.ownerMoveHint(
+        manager,
+        companyId,
+        place,
+        user,
+        balance - Number(pendingOut?.total ?? 0),
+      );
+      return {
+        amount: hint,
+        mainId: await this.resolver.singleton(manager, companyId, MoneyPlaceKind.CASH_DRAWER),
+      };
+    });
+    if (inDrawer && amount > 0) {
+      await this.create(
+        {
+          fromPlaceId: placeId,
+          toPlaceId: mainId,
+          amount,
+          note: 'Rahbar ilgari qabul qilgan pul — sexdagi qutida turibdi',
+        },
+        user,
+      );
+    }
+    // O'tkazma yaratilgandan KEYIN: u yiqilsa savol ochiq qoladi.
+    await this.dataSource
+      .getRepository(MoneyPlace)
+      .update({ id: placeId, companyId }, { moveHintResolvedAt: new Date() });
+    return this.list(user);
   }
 
   /** «Bank qo'shish» (rahbar) — korxonaning hisob raqami bor. */

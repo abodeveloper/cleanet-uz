@@ -1785,6 +1785,33 @@ export class PayrollService {
    * Pul haftada beriladi-yu hisob oyma-oy bo'lganda oy chegarasi haftani
    * kesardi va «oy oxirida qoldiq» chalkash raqam berardi.
    */
+  /**
+   * Xodimning JORIY to'lov davri — «Mening statistikam» shu davrni
+   * ko'rsatadi. Korxona haftada to'lasa — to'lov haftasi, aks holda oy;
+   * qaror `resolveViewPeriod` da (hisob sahifasi bilan BIR XIL davr).
+   *
+   * Ilgari statistika hamma joyda kalendar oyga qotirilgan edi
+   * («Mening statistikam (shu oy)»): haftada haq oladigan xodim ekranda
+   * oylik raqamni ko'rar va uni qo'liga tegadigan pul bilan solishtira
+   * olmasdi. `to` — davrning haqiqiy oxirgi kuni, `today` — bugun
+   * (statistika «davr boshidan bugungacha» so'raladi).
+   */
+  async getCurrentPayPeriod() {
+    const today = this.businessDayKey(new Date());
+    const view = await this.resolveViewPeriod(undefined, today.slice(0, 7));
+    if (view.kind === 'week') {
+      return { kind: 'week' as const, from: view.from, to: view.to, today };
+    }
+    const [y, m] = today.slice(0, 7).split('-').map(Number);
+    const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return {
+      kind: 'month' as const,
+      from: `${today.slice(0, 7)}-01`,
+      to: `${today.slice(0, 7)}-${String(lastDay).padStart(2, '0')}`,
+      today,
+    };
+  }
+
   private async resolveViewPeriod(raw: string | undefined, firstMonth: string) {
     const todayKey = this.businessDayKey(new Date());
     const currentMonth = todayKey.slice(0, 7);

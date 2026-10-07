@@ -10,10 +10,11 @@ import {
   Wallet,
 } from 'lucide-react-native';
 import { View } from 'react-native';
-import { monthToDateRange, useMyPayrollSummary, formatWorkerMeasureBreakdown, formatWorkShareCount, formatQualityScore, formatRewashRateOneDecimal } from '@/modules/payroll';
-import { MetricCard, MetricGrid } from '~/components/ui';
+import { payPeriodLabel, useMyPayPeriod, useMyPayrollSummary, formatWorkerMeasureBreakdown, formatWorkShareCount, formatQualityScore, formatRewashRateOneDecimal } from '@/modules/payroll';
+import { Badge, MetricCard, MetricGrid } from '~/components/ui';
 import { SectionLabel } from '~/features/dashboard/HeroActionCard';
-import { useTranslation } from '~/i18n';
+import { resources, useTranslation } from '~/i18n';
+import { useLocaleStore } from '~/i18n/locale-store';
 import { formatMoney, formatNumber } from '~/lib/format';
 
 /**
@@ -32,8 +33,14 @@ export function MyStatsSection({
 }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const period = monthToDateRange();
-  const { data } = useMyPayrollSummary(period.from, period.to);
+  // Joriy TO'LOV DAVRI (haftalik jadvalda — to'lov haftasi), kalendar oy emas.
+  const { period, range } = useMyPayPeriod();
+  const { data } = useMyPayrollSummary(range?.from ?? '', range?.to ?? '');
+  const locale = useLocaleStore((st) => st.locale);
+  // Davr — sarlavha yonidagi ixcham belgi («5–11 oktabr» / «Oktabr»).
+  const periodLabel = period
+    ? payPeriodLabel(period, resources[locale].date.months, locale === 'en')
+    : '';
 
   const openMyPay = () => router.push('/my-account');
   const earned = data ? formatMoney(data.earned) : '—';
@@ -45,7 +52,10 @@ export function MyStatsSection({
 
   return (
     <View className="gap-2">
-      <SectionLabel>{t('dashboard.myStats.title')}</SectionLabel>
+      <View className="flex-row items-center gap-2">
+        <SectionLabel>{t('dashboard.myStats.title')}</SectionLabel>
+        {periodLabel ? <Badge label={periodLabel} tone="neutral" /> : null}
+      </View>
       <MetricGrid>
         {variant === 'pay' ? (
           <>

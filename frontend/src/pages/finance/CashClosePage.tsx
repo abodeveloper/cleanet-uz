@@ -17,6 +17,7 @@ import {
   InfoCallout,
 } from "@/components/common";
 import { MoneyTransferDialog } from "@/components/finance/MoneyTransferDialog";
+import { ShiftHandoverCard } from "@/components/finance/ShiftHandoverCard";
 import { RecordAdjustmentDialog } from "@/components/finance/RecordAdjustmentDialog";
 import { CashAckExpenses } from "@/components/finance/CashAckExpenses";
 import { CloseCorrectionDialog } from "@/components/finance/CloseCorrectionDialog";
@@ -130,6 +131,8 @@ export function CashClosePage() {
   const reopenMutation = useReopenCashClose();
 
   const isClosed = !!data?.record?.isClosed;
+  // Ochiq kunni yopa oladigan odamga sanash formasi birinchi turadi.
+  const countFirst = !isClosed && canClose && !data?.laterClosedDate;
   const staffCashIn = Number(data?.staffCashIn ?? 0);
 
   const countedInput =
@@ -214,7 +217,7 @@ export function CashClosePage() {
       : null;
   const shortage = openDiff != null && openDiff < -0.005 ? -openDiff : 0;
   const penalized = Number(data?.record?.penaltyTotal ?? 0);
-  const { expenseCategories } = useLabels();
+  const { expenseCategories, roles } = useLabels();
   const categoryName = (v: string) => expenseCategories.find((c) => c.value === v)?.label ?? v;
   // Jarima faqat KASSIR yopgan kunda yoziladi («Kassa yetishmovchiligi»
   // turi kassirga tegishli); rahbar o'zi yopgan bo'lsa undiradigan odam yo'q.
@@ -223,6 +226,23 @@ export function CashClosePage() {
     !!data.record.closedById &&
     data.record.closedByRole === "cashier" &&
     shortage - penalized > 0.005;
+  // Bitta qutida o'sha kuni BIR NECHTA kassir ishlagan bo'lsa (smena
+  // topshirmasdan, yonma-yon), kamomad kunni yopgan odamniki deb bo'lmaydi —
+  // pul kimning vaqtida yo'qolgani noma'lum. Rahbar kimga va qancha yozishni
+  // o'zi tanlaydi; bo'lib yozsa ham bo'ladi (har jarima shu yopishga
+  // bog'lanadi, qolgan summa kamayib boradi). Ilgari oyna faqat yopgan
+  // kassirga qotirilgan edi.
+  const penaltyStaff = (() => {
+    const list = (data?.byPerson ?? [])
+      .filter((p) => p.userId && p.role === "cashier")
+      .map((p) => ({ id: p.userId as string, fullName: p.name ?? "—", role: "cashier" }));
+    const closer = data?.record;
+    if (closer?.closedById && closer.closedByRole === "cashier" && !list.some((p) => p.id === closer.closedById)) {
+      list.unshift({ id: closer.closedById, fullName: closer.closedByName ?? "—", role: "cashier" });
+    }
+    return list;
+  })();
+  const sharedDay = penaltyStaff.length > 1;
 
   // Tanlov ro'yxati — sexdagi kassalar. Tarixdan eski yozuv ochilgan bo'lsa
   // (ro'yxatda yo'q kassa), u ham ko'rinib tursin.
@@ -342,14 +362,49 @@ export function CashClosePage() {
           <MoneyHero
             icon={CalendarCheck}
             label={`${formatDate(date)} · ${placeName(data.place)}`}
-            amount={formatMoney(isClosed && data.record?.countedCash != null ? data.record.countedCash : data.netCashExpected)}
-            amountTone={expected < -0.005 ? "warn" : "default"}
+            // Yopilgan kunda eng muhim gap — NATIJA («50 000 so'm kam chiqdi»),
+            // sanalgan summa emas: ilgari katta raqam 930 000 edi, kamomad esa
+            // kichkina kulrang belgida turardi va pastda yana 980 000 chiqardi.
+            amount={
+              isClosed && openDiff != null
+                ? Math.abs(openDiff) < 0.01
+                  ? // Farq bo'lgan, lekin keyin to'liq izohlangan — «mos» deyish yolg'on.
+                    Math.abs(Number(data.record?.difference ?? 0)) >= 0.01
+                    ? t("finance.cashClose.diffExplained")
+                    : t("finance.cashClose.history.row.ok")
+                  : t(
+                      openDiff < 0
+                        ? "finance.cashClose.history.row.shortage"
+                        : "finance.cashClose.history.row.surplus",
+                      { amount: formatMoney(Math.abs(openDiff)) },
+                    )
+                : formatMoney(data.netCashExpected)
+            }
+            amountTone={
+              isClosed && openDiff != null
+                ? Math.abs(openDiff) < 0.01
+                  ? Math.abs(Number(data.record?.difference ?? 0)) >= 0.01
+                    ? "default"
+                    : "ok"
+                  : openDiff < 0
+                    ? "warn"
+                    : "amber"
+                : expected < -0.005
+                  ? "warn"
+                  : "default"
+            }
             subtitle={
               isClosed && data.record
-                ? t("finance.cashClose.closedBanner", {
-                    name: data.record.closedByName ?? "—",
-                    time: data.record.closedAt ? formatDateTime(data.record.closedAt) : "—",
-                  })
+                ? [
+                    t("finance.cashClose.history.row.compare", {
+                      expected: formatMoney(expected),
+                      counted: formatMoney(data.record.countedCash ?? 0),
+                    }),
+                    t("finance.cashClose.closedBanner", {
+                      name: data.record.closedByName ?? "—",
+                      time: data.record.closedAt ? formatDateTime(data.record.closedAt) : "—",
+                    }),
+                  ].join(" · ")
                 : t("finance.cashClose.netCash")
             }
             meta={
@@ -358,15 +413,6 @@ export function CashClosePage() {
                   label={isClosed ? t("cashboxes.today.closed") : t("finance.cashClose.statusOpen")}
                   value={isClosed ? <Lock className="size-3.5" /> : null}
                 />
-                {isClosed && openDiff != null ? (
-                  <HeroChip
-                    label={
-                      Math.abs(openDiff) < 0.01
-                        ? t("finance.cashClose.diffOk")
-                        : `${t(openDiff < 0 ? "finance.cashClose.chipShortage" : "finance.cashClose.chipSurplus")}: ${formatMoney(Math.abs(openDiff))}`
-                    }
-                  />
-                ) : null}
               </>
             }
             actions={
@@ -398,6 +444,11 @@ export function CashClosePage() {
           {/* Kutilayotganlar — BITTA joyda, kunni yopishdan OLDIN (kassa-model.md,
               5-qoida): haydovchi olib kelgan pul, menga topshirilgan pul va
               «Pul berildi» kutayotgan chiqimlar. Kunni faqat oxirgisi to'sadi. */}
+          {/* Smena topshirish — faqat BUGUN (pul hozir kassada turgan puldan
+              sanaladi); bitta kassirli korxonada karta o'zi chizilmaydi. */}
+          {date === today && data.place.kind === "cash_drawer" && !data.place.userId ? (
+            <ShiftHandoverCard placeId={data.place.id} />
+          ) : null}
           {!isClosed && canClose && date === today ? (
             <>
               <StaffCashStrip enabled />
@@ -425,7 +476,17 @@ export function CashClosePage() {
 
           <Card className="overflow-hidden">
             <CardContent className="space-y-5 p-5 sm:p-6">
-              <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+              {/* Kunni yopadigan odamda (ochiq kun) SANASH birinchi — bu uning
+                  ishi; hisob-kitob esa «bu summa qayerdan?» degan izoh. Ilgari
+                  forma o'ngdagi kulrang qutida turar, sahifani jadval egallardi. */}
+              <div
+                className={cn(
+                  "grid gap-5",
+                  countFirst
+                    ? "lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]"
+                    : "lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]",
+                )}
+              >
                 {/* Kun hisobi — ustun bo'lib o'qiladigan hisob-kitob: plitkalar
                     to'rida «= natija» alohida qatorga tushib, formula uzilardi. */}
                 <div className="space-y-3">
@@ -506,6 +567,19 @@ export function CashClosePage() {
                         value={formatMoney(data.ownerOut)}
                       />
                     )}
+                    {/* Smena topshirishdagi sanoq farqi — kun ICHIDA yozilgan,
+                        shuning uchun hisobga kiradi (6-qoida). */}
+                    {Math.abs(Number(data.shiftDiff ?? 0)) >= 0.01 && (
+                      <StatementRow
+                        sign={Number(data.shiftDiff) > 0 ? "+" : "−"}
+                        label={t(
+                          Number(data.shiftDiff) > 0
+                            ? "finance.cashClose.shiftSurplus"
+                            : "finance.cashClose.shiftShortage",
+                        )}
+                        value={formatMoney(Math.abs(Number(data.shiftDiff)))}
+                      />
+                    )}
                     {Number(data.refunds) > 0 && (
                       <StatementRow
                         sign="−"
@@ -544,6 +618,49 @@ export function CashClosePage() {
                         {t("finance.cashClose.toCashboxes")}
                       </Link>
                     </InfoCallout>
+                  )}
+                  {/* «Kim qancha» — bitta qutida bir nechta odam ishlaganda
+                      (kassa-model.md, 6-qoida). Bitta odam bo'lsa jadval kun
+                      hisobini takrorlardi, shuning uchun chizilmaydi. */}
+                  {(data.byPerson?.length ?? 0) > 1 && (
+                    <div className="space-y-2 pt-1">
+                      <h3 className="text-sm font-semibold">{t("finance.cashClose.byPerson.title")}</h3>
+                      <dl className="divide-y divide-border/60 overflow-hidden rounded-xl bg-sidebar-accent dark:bg-secondary">
+                        {/* Sarlavhasiz ikki raqam («+520 000 −85 000») nima
+                            ekani bilinmasdi. */}
+                        <div className="flex justify-end gap-4 px-4 py-2 text-xs font-medium text-muted-foreground">
+                          <span className="w-28 text-right">{t("finance.cashClose.byPerson.in")}</span>
+                          <span className="w-28 text-right">{t("finance.cashClose.byPerson.out")}</span>
+                        </div>
+                        {data.byPerson!.map((p) => (
+                          <div
+                            key={p.userId ?? "unknown"}
+                            className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-4 py-2.5"
+                          >
+                            <dt className="min-w-0 text-sm">
+                              {p.name ?? t("finance.cashClose.byPerson.unknown")}
+                              {p.role && roles[p.role as keyof typeof roles] ? (
+                                <span className="text-muted-foreground">
+                                  {" · "}
+                                  {roles[p.role as keyof typeof roles]}
+                                </span>
+                              ) : null}
+                            </dt>
+                            <dd className="flex gap-4 text-sm tabular-nums">
+                              <span className="w-28 text-right font-medium">
+                                {formatMoney(p.cashIn)}
+                              </span>
+                              <span className="w-28 text-right text-muted-foreground">
+                                {formatMoney(p.cashOut)}
+                              </span>
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                      <p className="text-xs text-muted-foreground">
+                        {t("finance.cashClose.byPerson.hint")}
+                      </p>
+                    </div>
                   )}
                 </div>
 
@@ -625,6 +742,11 @@ export function CashClosePage() {
                       </div>
                     ) : null}
                     {canClose || isAdmin ? (
+                      <p className="text-sm text-muted-foreground">
+                        {t("finance.cashClose.correction.cta")}
+                      </p>
+                    ) : null}
+                    {canClose || isAdmin ? (
                       <Button
                         type="button"
                         variant="outline"
@@ -669,6 +791,11 @@ export function CashClosePage() {
                               })
                             : t("finance.cashClose.shortageHint")}
                         </p>
+                        {sharedDay && canPenalize ? (
+                          <p className="text-sm text-muted-foreground">
+                            {t("finance.cashClose.shortageShared", { count: penaltyStaff.length })}
+                          </p>
+                        ) : null}
                         {canPenalize ? (
                           <Button
                             type="button"
@@ -692,7 +819,14 @@ export function CashClosePage() {
                     </p>
                   </div>
                 ) : (
-                <div className="space-y-3 rounded-xl bg-sidebar-accent p-4 dark:bg-secondary">
+                <div
+                  className={cn(
+                    "space-y-3 rounded-xl p-4",
+                    countFirst
+                      ? "order-first self-start bg-primary/[0.06] ring-1 ring-primary/25"
+                      : "bg-sidebar-accent dark:bg-secondary",
+                  )}
+                >
                   <h3 className="text-sm font-semibold">
                     {t("finance.cashClose.countTitle")}
                   </h3>
@@ -823,9 +957,16 @@ export function CashClosePage() {
               });
             }
           }}
-          workerId={data.record.closedById}
-          workerName={data.record.closedByName ?? ""}
-          workerRole={data.record.closedByRole ?? "cashier"}
+          {...(sharedDay
+            ? {
+                staffOptions: penaltyStaff,
+                roleLabel: (role: string) => roles[role as keyof typeof roles] ?? role,
+              }
+            : {
+                workerId: data.record.closedById,
+                workerName: data.record.closedByName ?? "",
+                workerRole: data.record.closedByRole ?? "cashier",
+              })}
           defaultPenaltyType="cash_shortage"
           lockPenaltyType
           cashCloseId={data.record.id}

@@ -79,3 +79,11 @@ export {
   useCashFlowReport,
   useLossesReport,
 } from './hooks/useAnalytics';
+
+export {
+  closeDayVerdict,
+  closeDaysSummary,
+  type CloseDayKind,
+  type CloseDayState,
+  type CloseDayVerdict,
+} from './close-day-verdict';

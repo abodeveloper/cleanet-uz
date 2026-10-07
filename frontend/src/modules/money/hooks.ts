@@ -95,6 +95,57 @@ export function useCancelMoneyTransfer() {
   return useMoneyMutation((id: string) => moneyApi.cancel(id), () => 'cashboxes.toast.cancelled');
 }
 
+/**
+ * «Rahbar kassasidagi pul qutidami?» savoliga javob. «Ha» — pul Asosiy
+ * kassaga topshiriladi (kassir qabul qilgach o'tadi), «yo'q» — hech narsa
+ * ko'chmaydi; ikkala holda savol qayta chiqmaydi.
+ */
+export function useAnswerMoveHint() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: moneyApi.answerMoveHint,
+    onSuccess: (_d, v) => {
+      qc.invalidateQueries({ queryKey: [KEY] });
+      qc.invalidateQueries({ queryKey: ['reports', 'finance', 'cash-close'] });
+      appToast.success(v.inDrawer ? 'cashboxes.moveHint.toastMoved' : 'cashboxes.moveHint.toastKept');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+/** Kassaning smena topshirishlari (kassa-model.md, 6-qoida). */
+export function useCashShifts(placeId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: [KEY, 'shifts', placeId],
+    queryFn: () => moneyApi.shifts(placeId as string),
+    enabled: !!placeId && enabled,
+  });
+}
+
+/** Smena amallari kassa balansini va kun hisobini o'zgartiradi. */
+function useShiftMutation<V>(fn: (v: V) => Promise<unknown>, toast: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: [KEY] });
+      qc.invalidateQueries({ queryKey: ['ledger'] });
+      qc.invalidateQueries({ queryKey: ['reports', 'finance', 'cash-close'] });
+      appToast.success(toast);
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export const useCountShift = () =>
+  useShiftMutation(moneyApi.countShift, 'cashboxes.shift.toast.counted');
+export const useAcceptShift = () =>
+  useShiftMutation(moneyApi.acceptShift, 'cashboxes.shift.toast.accepted');
+export const useRejectShift = () =>
+  useShiftMutation(moneyApi.rejectShift, 'cashboxes.shift.toast.rejected');
+export const useCancelShift = () =>
+  useShiftMutation(moneyApi.cancelShift, 'cashboxes.shift.toast.cancelled');
+
 /** «Bank qo'shish» (rahbar) — korxonaning hisob raqami bor. */
 export function useAddBank() {
   const qc = useQueryClient();

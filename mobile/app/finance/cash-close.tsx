@@ -1,6 +1,6 @@
 import { BookOpenText } from 'lucide-react-native';
 import { MoneyGuideSheet } from '~/features/finance/MoneyGuideSheet';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   Banknote,
   Lock,
@@ -40,6 +40,7 @@ import { formatMoney, toNumberValue } from '~/lib/format';
 import { toBusinessDateKey } from '~/lib/format-date';
 import { useCurrentUser } from '~/stores/auth-store';
 import { CashAckCard } from '~/features/finance/CashAckCard';
+import { ShiftHandoverCard } from '~/features/finance/ShiftHandoverCard';
 
 type DetailTab = 'payments' | 'expenses' | 'salary' | 'transfers' | 'pending';
 
@@ -53,7 +54,12 @@ export default function CashCloseScreen() {
   const { formatDate, formatDateTime } = useFormatDate();
   const labels = useLabels();
 
-  const [date, setDate] = useState(() => toBusinessDateKey(new Date()));
+  // «Yopilgan kunlar»dan kelganda — o'sha kun va o'sha kassa ochiladi
+  // (ilgari havola e'tiborga olinmas, har doim bugungi kun chiqardi).
+  const route = useLocalSearchParams<{ date?: string; placeId?: string }>();
+  const [date, setDate] = useState(() =>
+    route.date && /^\d{4}-\d{2}-\d{2}$/.test(route.date) ? route.date : toBusinessDateKey(new Date()),
+  );
   const [counted, setCounted] = useState('');
   const [note, setNote] = useState('');
   // Rahbarga topshiriladigan summa; `null` — o'zgartirilmagan: hammasi (web bilan bir xil).
@@ -61,7 +67,7 @@ export default function CashCloseScreen() {
   const [confirmReopen, setConfirmReopen] = useState(false);
   const [detailTab, setDetailTab] = useState<DetailTab>('payments');
   // Har kassa o'z kunini yopadi (web bilan bir xil). Bo'sh — o'z kassasi.
-  const [placeId, setPlaceId] = useState<string | undefined>(undefined);
+  const [placeId, setPlaceId] = useState<string | undefined>(route.placeId || undefined);
   const router = useRouter();
   const role = useCurrentUser()?.role;
   const isAdmin = role === 'company_admin';
@@ -146,6 +152,14 @@ export default function CashCloseScreen() {
               </Card>
             ) : null}
 
+            {/* Smena topshirish — faqat BUGUN va umumiy kassada. */}
+            {data &&
+            date === toBusinessDateKey(new Date()) &&
+            data.place.kind === 'cash_drawer' &&
+            !data.place.userId ? (
+              <ShiftHandoverCard placeId={data.place.id} />
+            ) : null}
+
             <Card>
               <CardHeader
                 title={data ? placeName(data.place) : t('finance.cashClose.formulaTitle')}
@@ -216,6 +230,18 @@ export default function CashCloseScreen() {
                   tone="destructive"
                 />
               ) : null}
+              {/* Smena topshirishdagi sanoq farqi — kun ichida yozilgan (6-qoida). */}
+              {Math.abs(Number(data?.shiftDiff ?? 0)) >= 0.01 ? (
+                <StatRow
+                  label={t(
+                    Number(data?.shiftDiff) > 0
+                      ? 'finance.cashClose.shiftSurplus'
+                      : 'finance.cashClose.shiftShortage',
+                  )}
+                  value={`${Number(data?.shiftDiff) > 0 ? '+' : '−'} ${formatMoney(Math.abs(Number(data?.shiftDiff)))}`}
+                  tone={Number(data?.shiftDiff) > 0 ? undefined : 'destructive'}
+                />
+              ) : null}
               {Number(data?.refunds ?? 0) > 0 ? (
                 <StatRow
                   label={t('finance.cashClose.refunds')}
@@ -230,6 +256,21 @@ export default function CashCloseScreen() {
                   tone={expected < -0.005 ? 'destructive' : 'primary'}
                 />
               </View>
+              {/* «Kim qancha» — bitta qutida bir nechta odam ishlaganda. */}
+              {(data?.byPerson?.length ?? 0) > 1 ? (
+                <View className="mt-3 gap-1 border-t border-divider pt-2">
+                  <Text variant="bodyStrong">{t('finance.cashClose.byPerson.title')}</Text>
+                  {data?.byPerson?.map((p) => (
+                    <View key={p.userId ?? 'unknown'} className="gap-0.5 py-1">
+                      <Text variant="body">{p.name ?? t('finance.cashClose.byPerson.unknown')}</Text>
+                      {/* Sarlavhasiz ikki raqam nima ekani bilinmasdi. */}
+                      <Text variant="caption" tone="muted">
+                        {`${t('finance.cashClose.byPerson.in')}: ${formatMoney(p.cashIn)} · ${t('finance.cashClose.byPerson.out')}: ${formatMoney(p.cashOut)}`}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
               {Math.abs(afterCloseMoves) >= 0.01 ? (
                 <View className="mt-3">
                   <Callout

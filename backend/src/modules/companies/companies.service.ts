@@ -1209,6 +1209,9 @@ export class CompaniesService {
         createdAt: company.createdAt,
         updatedAt: company.updatedAt,
         primaryAdmin: primaryAdminMap.get(companyId) ?? null,
+        // Platforma ko'rishi shart: yuzi kiritilmagan rahbar qulflanib qolsa
+        // korxonani faqat shu yerdan qutqarish mumkin.
+        faceLoginRequired: company.faceLoginRequired,
       },
       usage,
       settings: {

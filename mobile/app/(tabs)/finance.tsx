@@ -65,12 +65,6 @@ export default function FinanceScreen() {
               onPress={() => router.push('/finance/expenses')}
             />
             <MetricCard
-              label={t('dashboard.metric.netProfit')}
-              value={formatMoney(data?.netProfit ?? 0)}
-              icon={Wallet}
-              tone={Number(data?.netProfit ?? 0) >= 0 ? 'success' : 'destructive'}
-            />
-            <MetricCard
               label={t('dashboard.metric.totalDebt')}
               value={formatMoney(data?.totalDebt ?? 0)}
               icon={Coins}

@@ -85,6 +85,18 @@ describe('yuz orqali kirish — mijozlar', () => {
   });
 });
 
+describe('yuz orqali kirish — platforma qutqaradi', () => {
+  it('super admin korxona sahifasida sozlamani O‘CHIRA oladi', () => {
+    // Yuzi kiritilmagan rahbar qulflansa ichkaridan tuzatib bo'lmaydi.
+    const page = read('frontend/src/pages/CompanyDetailPage.tsx');
+    expect(page).toContain('overview?.profile.faceLoginRequired');
+    expect(page).toContain('useDisableCompanyFaceLogin(id)');
+    const api = read('frontend/src/modules/companies/api/companies.api.ts');
+    expect(api).toContain('{ faceLoginRequired: false }');
+    expect(api).not.toContain('faceLoginRequired: true');
+  });
+});
+
 describe('yuz orqali kirish — matnlar', () => {
   const locales = { uzLatn, uzCyrl, ru, en } as unknown as Record<
     string,

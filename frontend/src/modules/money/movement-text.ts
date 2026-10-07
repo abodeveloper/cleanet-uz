@@ -81,7 +81,9 @@ export function describeMovement(
           : 'cashboxes.detail.type.cash_shortage',
       );
       lines.push(
+        d.shift ? t('cashboxes.detail.shiftDiff') : null,
         d.businessDate && t('cashboxes.detail.closeDate', { date: opts.formatDate(d.businessDate) }),
+        d.shift ? d.note : null,
       );
       break;
     case 'opening':

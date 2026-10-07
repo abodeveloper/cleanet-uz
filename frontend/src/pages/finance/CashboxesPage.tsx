@@ -68,6 +68,7 @@ import {
   useCancelMoneyTransfer,
   useConfirmMoneyTransfer,
   useAddBank,
+  useAnswerMoveHint,
   useMoneyPlaces,
   useMoneyTransfers,
   useRejectMoneyTransfer,
@@ -126,6 +127,7 @@ export function CashboxesPage() {
   // Jami faqat HAMMA balans ko'ringanda — yarim yig'indi yolg'on raqam bo'lardi.
   const showTotal =
     visible.length > 1 && visible.every((p) => p.balance != null);
+  const moveHintPlace = sorted.find((p) => p.moveHint);
   // Rahbarga «bugungi kassa» — sexdagi asosiy kassa (rahbarning o'z kassasi emas).
   const mainDrawer = sorted.find(
     (p) => p.kind === "cash_drawer" && !p.userId && !p.name,
@@ -221,12 +223,8 @@ export function CashboxesPage() {
             />
           )}
 
-          {isAdmin && mainDrawer ? (
-            <TodayCashCard variant="strip" placeId={mainDrawer.id} />
-          ) : null}
-
-          <StaffCashStrip enabled={isAdmin || role === "cashier"} />
-
+          {/* Qabul kutayotgan pul — birinchi: bu sahifadagi yagona
+              kechiktirib bo'lmaydigan ish. */}
           {incoming.length ? (
             <Card className="border-amber-300/70 dark:border-amber-500/40">
               <CardContent className="space-y-3 p-4 sm:p-5">
@@ -251,6 +249,19 @@ export function CashboxesPage() {
 
           {/* Rahbar shu kassadan yozgan chiqim — kassir «Pul berildi» deydi. */}
           <CashAckExpenses enabled={role === "cashier"} />
+
+          {isAdmin && mainDrawer ? (
+            <TodayCashCard variant="strip" placeId={mainDrawer.id} />
+          ) : null}
+
+          <StaffCashStrip enabled={isAdmin || role === "cashier"} />
+
+          {moveHintPlace?.moveHint ? (
+            <MoveHintCard
+              placeId={moveHintPlace.id}
+              amount={Number(moveHintPlace.moveHint.amount)}
+            />
+          ) : null}
 
           {groups.map((g) => (
             <section key={g.key} className="space-y-3">
@@ -355,6 +366,56 @@ export function CashboxesPage() {
         kind={newPlace ?? "card"}
       />
     </div>
+  );
+}
+
+/**
+ * Bir martalik savol (rahbarga): ilgari o'zi qabul qilgan naqd «Rahbar
+ * kassasi»da yozilgan, lekin jismonan qutida bo'lishi mumkin. Taxmin
+ * qilinmaydi — so'raladi. Javobdan keyin blok qayta chiqmaydi. Ichida
+ * amal tugmalari bor, shuning uchun `InfoCallout` emas.
+ */
+function MoveHintCard({ placeId, amount }: { placeId: string; amount: number }) {
+  const { t } = useTranslation();
+  const answer = useAnswerMoveHint();
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div className="flex items-start gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <Wallet className="size-5" strokeWidth={1.75} />
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">
+              {t("cashboxes.moveHint.title", { amount: formatMoney(amount) })}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {t("cashboxes.moveHint.hint")}
+            </p>
+          </div>
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={answer.isPending}
+            onClick={() => answer.mutate({ id: placeId, inDrawer: false })}
+          >
+            {t("cashboxes.moveHint.keep")}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            disabled={answer.isPending}
+            onClick={() => answer.mutate({ id: placeId, inDrawer: true })}
+          >
+            {answer.isPending ? <Loader2 className="size-3.5 animate-spin" /> : null}
+            {t("cashboxes.moveHint.move")}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 

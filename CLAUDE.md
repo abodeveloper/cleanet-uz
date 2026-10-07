@@ -776,6 +776,13 @@ Har doim amal qiladigan invariantlar:
 - Mukofot/jarima faqat `payroll_adjustments` ga; yangi yig'indida
   `cancelled_at IS NULL` sharti majburiy.
 
+**Bosh sahifada «Sof foyda» YO'Q — rahbarda ham, kassirda ham.** Ish haqi
+xarajati davr yopilganda yoziladi, daromad esa pul kelganda — «kirim minus
+chiqim» raqami sakrardi va foyda pul ham emas (foyda-zarar hisobotida
+qoladi). Kassirning raqami — bugungi KASSA (`TodayCashCard`). Rahbardan
+olib tashlangach kassirning web/mobil sahifasida va mobil «Moliya» tabida
+qolib ketgan edi. Guard: `modules/payroll/pay-period.spec.ts`.
+
 ## Kassalar (pul joylari) — pul KIMDA turgani
 
 Daftardagi «Naqd» hisobi bitta, lekin har naqd qatori qaysi KASSADA
@@ -902,6 +909,32 @@ rahbar kassasini rad etadi. Rahbarning qo'lidagi pul hisobdan farq qilsa —
 bu «Rahbar hisobi»dagi «Pul olish / kiritish», kamomad emas. Eski yozuvlar
 tarixda qoladi va qayta ochiladi.
 
+**Kassa ekranlari avval XULOSANI so'z bilan aytadi — raqamlar uning isboti
+(MUHIM).** Foydalanuvchi «Yopilgan kunlar» va kun sahifasi haqida «hech
+narsaga tushunmayapman» degan va u haqli edi: to'rtta raqamli karta va uch
+pul ustunli jadval turar, yaxshi kun ham, kamomadli kun ham bir xil
+ko'rinar, «menga nima qilish kerak?» degan javobni odam o'zi hisoblab
+topardi. Endi:
+- **«Yopilgan kunlar»** (`CashCloseHistory`, mobil `closed-days.tsx`): tepada
+  bitta jumla («3 ta kun diqqat talab qiladi» / «Hammasi joyida»), har kun
+  BITTA gap bilan («50 000 so'm kam chiqdi», «Kun yopilmagan»), ikkinchi
+  qatorda isboti («Bo'lishi kerak edi …, sanaldi …»), sabab va holat belgisi
+  («Hal qilinmagan» / «Izohlangan» / «Xodimdan undirilgan»). Odatiy
+  ko'rinish — «Diqqat kerak»; hal qilingan farq rangsiz. Hukm BITTA sof
+  funksiyada: `modules/reports/close-day-verdict.ts` → `closeDayVerdict` /
+  `closeDaysSummary` (web va mobil). Jadvalga qaytarma.
+- **Yopilgan kun sahifasi:** katta harf bilan NATIJA («50 000 so'm kam
+  chiqdi»), sanalgan summa emas — ilgari katta raqam 930 000 edi, kamomad
+  kichkina kulrang belgida turar, pastda esa 980 000 chiqardi. To'liq
+  izohlangan farq «mos» deyilmaydi («Farq to'liq izohlangan»).
+- **Ochiq kun (yopadigan odamga):** SANASH formasi birinchi (`countFirst`),
+  hisob-kitob — uning izohi. «Kim qancha» ustunlari sarlavhali.
+- **Bajarib bo'lmaydigan tugma ko'rsatilmaydi:** rahbarga «Bugungi kassa»da
+  «Kunni yopish» emas, «Ko'rish» (`TodayCashCard`, `notClosedWatch`).
+Ekranni o'zgartirganda KO'RIB tekshir (xotiradagi headless ko'rish usuli) —
+koddan «tushunarli»ligini bilib bo'lmaydi. Guard:
+`modules/reports/close-day-verdict.spec.ts`.
+
 **«Kunlik yopish» sahifasining shakli** — tartib: BITTA boshqaruv qatori
 (sana va kassa tanlovi) → asosiy raqam (`MoneyHero`: holat, farq
 va topshirish chiplari) → ikki ustun: chapda «Kun hisobi», o'ngda kun OCHIQ
@@ -960,7 +993,7 @@ narsa yozilmaydi. Oluvchi kassani ham shu odam boshqarsa — darhol.
 Bo'sh pul = balans − kutilayotgan chiqim; undan ko'p topshirib bo'lmaydi
 (bank tekshirilmaydi — Click tushumi hali tizimda yo'q).
 
-**KASSA MODELI — `docs/agents/kassa-model.md` (0-qoida + BESH qoida, 21 holat).**
+**KASSA MODELI — `docs/agents/kassa-model.md` (0-qoida + OLTI qoida, 24 holat).**
 Kassa qoidasini o'zgartirishdan oldin shu hujjatni o'qing va jadvalni
 yangilang; har qator `modules/ledger/cash-scenarios.int.spec.ts` da test.
 Qisqasi:
@@ -1006,6 +1039,27 @@ Qisqasi:
    (o'sha kunda naqd sof 0). To'lov qaytarishda ikkala yozuv ham BUGUNGA.
 5. **Kassirning kutilayotganlari bitta joyda** — «Kunlik yopish» tepasida:
    haydovchi puli, menga topshirilgan pul, «Pul berildi» kutayotgan chiqim.
+6. **Bitta qutida bir nechta kassir — SMENA TOPSHIRISH** (`CashShiftService`,
+   `cash_shift_counts`, `GET|POST /money/shifts`, web/mobil
+   `ShiftHandoverCard`). Korxonalar turlicha ishlaydi va ikkalasi ham
+   SOZLAMASIZ: alohida qutilar — qo'shimcha kassa; bitta quti navbat bilan —
+   ketayotgan kassir sanaydi, kelayotgani «Qabul qildim» deydi. Farq QABUL
+   paytida daftarga tushadi (`LedgerRefType.CASH_SHIFT`,
+   `deriveFromCashShift`; `rebuild`/`reconcile` qamraydi) va TOPSHIRGAN
+   kassirniki — kunni kechqurun yopgan odamniki emas. O'zi sanaganini o'zi
+   qabul qilmaydi; sanoqdan keyin kassa QOLDIG'I o'zgargan bo'lsa qabul rad
+   etiladi (belgi — qoldiq, VAQT emas: ilova va baza soati farqida vaqt
+   bo'yicha solishtirish ishlamagan — int-test ushlagan). Ixtiyoriy va faqat
+   umumiy kassada, kamida ikki faol kassir bo'lganda ko'rinadi (`enabled`).
+   Uchinchi uslub — bitta qutida YONMA-YON (smena topshirmasdan): kamomadni
+   hech kim bir odamga bog'lay olmaydi, shuning uchun «Javobgarlikka yozish»
+   kunni yopgan kassirga QOTIRILMAYDI — o'sha kuni ishlagan kassirlar
+   (`byPerson`) ro'yxatidan rahbar tanlaydi va bo'lib yoza oladi
+   (`CashClosePage` → `penaltyStaff` / `sharedDay`).
+   Kun hisobida «Smena topshirishda kamomad/ortiqcha» qatori (`shiftDiff`)
+   va «Kim qancha» jadvali (`byPerson` — daftardagi aktyor bo'yicha, faqat
+   bir nechta odam ishlagan kunda). Xabar: tur `cash_close_shortage/surplus`
+   (mavzu o'zgarmaydi), matn kaliti `cash_shift_*`, aktyor — topshirgan kassir.
 
 Boshqa himoyalar: rahbar sexdagi umumiy kassadan pulni o'zi olmaydi va
 unga qo'ygan puli kassir qabul qilguncha o'tmaydi; o'zi topshirganini o'zi
@@ -1014,7 +1068,11 @@ qabul qilmaydi (`places` javobida `canTransferFrom` / `instantIn`, `canSend`
 (`releaseOrphanedDrawers`), pulli karta va kutilayotgan o'tkazmasi bor joy
 arxivlanmaydi. O'tkazmada mijoz kaliti (`client_request_id`), xabar xatosi
 amalni yiqitmaydi (`notifySafely`), rad etishda sabab majburiy, bekor
-qilinsa oluvchiga `money_transfer_cancelled`.
+qilinsa oluvchiga `money_transfer_cancelled`. O'tish: rahbarga «Kassalar»da
+bir martalik savol — «Rahbar kassasidagi N so'm sexdagi qutidami?»
+(`ownerMoveHint`; N — rahbar kassasiga to'lovdan tushgan naqd). «Ha» —
+Asosiy kassaga topshiriladi va kassir qabul qilgach o'tadi; javob
+`money_places.move_hint_resolved_at` da, savol qayta chiqmaydi.
 Guardlar: `modules/expenses/expense-model.spec.ts`,
 `modules/ledger/cash-integrity.spec.ts`.
 
@@ -2250,6 +2308,10 @@ ichkarida bo'lgan begona odam 7 kun qolavermasin. Kechikish — ko'pi bilan
 - **Super admin tekshirilmaydi** (platformaniki). Platforma sozlamani
   faqat O'CHIRA oladi (`PATCH /companies/:id`, `false`) — hamma rahbar
   qulflanib qolgan korxonani qutqarish uchun; yoqish faqat rahbarda.
+  UI: platformadagi korxona sahifasida sozlama yoniq bo'lsa ogohlantirish
+  va «Yuz orqali kirishni o'chirish» tugmasi (`useDisableCompanyFaceLogin`).
+  Avval faqat API'da edi va super admin qulflangan korxonani ekrandan
+  qutqara olmasdi — foydalanuvchi sinovda shunga duch kelgan.
 - **OTP bilan parol tiklash aylanib o'tmaydi:** u token bermaydi, kirish
   baribir ikki qadamdan o'tadi.
 - **Eski mijoz** (`faceCapable` yubormaydigan) token ololmaydi —

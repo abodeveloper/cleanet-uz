@@ -1039,6 +1039,8 @@ export enum LedgerRefType {
   MONEY_PLACE = 'money_place',
   /** Rahbar pul oldi / kiritdi (`owner_movements`). */
   OWNER_MOVEMENT = 'owner_movement',
+  /** Smena topshirishdagi sanoq farqi (`cash_shift_counts`). */
+  CASH_SHIFT = 'cash_shift',
   MANUAL = 'manual',
 }
 
@@ -1082,6 +1084,17 @@ export enum OwnerMovementKind {
 export enum MoneyTransferStatus {
   PENDING = 'pending',
   CONFIRMED = 'confirmed',
+  REJECTED = 'rejected',
+  CANCELLED = 'cancelled',
+}
+
+/**
+ * Smena topshirish holati: ketayotgan kassir sanadi (`pending`), kelayotgani
+ * qabul qildi / rad etdi; sanagan odam o'zi bekor qilishi mumkin.
+ */
+export enum CashShiftStatus {
+  PENDING = 'pending',
+  ACCEPTED = 'accepted',
   REJECTED = 'rejected',
   CANCELLED = 'cancelled',
 }

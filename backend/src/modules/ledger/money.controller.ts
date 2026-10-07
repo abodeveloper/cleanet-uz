@@ -14,7 +14,12 @@ import {
   SetOpeningDto,
   CreateOwnerMovementDto,
   CancelOwnerMovementDto,
+  OwnerMoveHintDto,
+  CountCashShiftDto,
+  CashShiftQueryDto,
+  RejectCashShiftDto,
 } from './dto/money-transfer.dto';
+import { CashShiftService } from './cash-shift.service';
 import { MoneyPlacesService } from './money-places.service';
 import { OwnerMoneyService } from './owner-money.service';
 
@@ -31,6 +36,7 @@ export class MoneyController {
   constructor(
     private readonly money: MoneyPlacesService,
     private readonly owner: OwnerMoneyService,
+    private readonly shifts: CashShiftService,
   ) {}
 
   @Get('places')
@@ -106,6 +112,17 @@ export class MoneyController {
   @ApiOperation({ summary: 'Rahbar hisobidagi zaxirani o‘zgartirish' })
   setOwnerReserve(@Body() dto: SetOpeningDto, @CurrentUser() user: AuthUser) {
     return this.owner.setReserve(dto.amount, user);
+  }
+
+  @Post('places/:id/move-hint')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: '«Rahbar kassasidagi pul qutidami?» savoliga javob (bir marta)' })
+  answerMoveHint(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: OwnerMoveHintDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.money.answerOwnerMoveHint(id, dto.inDrawer, user);
   }
 
   @Post('bank')
@@ -190,5 +207,41 @@ export class MoneyController {
   @ApiOperation({ summary: 'Topshirishni bekor qilish (hali qabul qilinmagan)' })
   cancel(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
     return this.money.cancel(id, user);
+  }
+
+  // --- Smena topshirish (kassa-model.md, 6-qoida) ---------------------------
+
+  @Get('shifts')
+  @ApiOperation({ summary: 'Kassaning smena topshirishlari' })
+  listShifts(@Query() q: CashShiftQueryDto, @CurrentUser() user: AuthUser) {
+    return this.shifts.list(q.placeId, user);
+  }
+
+  @Post('shifts')
+  @ApiOperation({ summary: 'Smena topshirish: ketayotgan kassir pulni sanadi' })
+  countShift(@Body() dto: CountCashShiftDto, @CurrentUser() user: AuthUser) {
+    return this.shifts.count(dto, user);
+  }
+
+  @Post('shifts/:id/accept')
+  @ApiOperation({ summary: 'Smenani qabul qilish (kelayotgan kassir)' })
+  acceptShift(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
+    return this.shifts.accept(id, user);
+  }
+
+  @Post('shifts/:id/reject')
+  @ApiOperation({ summary: 'Smenani rad etish — pul sanoqqa mos emas' })
+  rejectShift(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RejectCashShiftDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.shifts.reject(id, dto.note, user);
+  }
+
+  @Post('shifts/:id/cancel')
+  @ApiOperation({ summary: 'Sanoqni bekor qilish (sanagan kassir)' })
+  cancelShift(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
+    return this.shifts.cancel(id, user);
   }
 }

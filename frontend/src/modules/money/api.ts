@@ -1,5 +1,6 @@
 import { api } from '@/api';
 import type {
+  CashShiftList,
   CreateMoneyTransferInput,
   CreateOwnerMovementInput,
   MoneyPlace,
@@ -36,6 +37,18 @@ export const moneyApi = {
     api.patch(`/money/${kind === 'card' ? 'cards' : 'drawers'}/${id}`, input).then((r) => r.data),
   settleClick: (input: { received: number; fee?: number; note?: string }) =>
     api.post('/money/click-settlement', input).then((r) => r.data),
+  shifts: (placeId: string) =>
+    api.get<CashShiftList>('/money/shifts', { params: { placeId } }).then((r) => r.data),
+  countShift: (v: { placeId: string; countedCash: number; note?: string }) =>
+    api.post<CashShiftList>('/money/shifts', v).then((r) => r.data),
+  acceptShift: (id: string) =>
+    api.post<CashShiftList>(`/money/shifts/${id}/accept`).then((r) => r.data),
+  rejectShift: (v: { id: string; note: string }) =>
+    api.post<CashShiftList>(`/money/shifts/${v.id}/reject`, { note: v.note }).then((r) => r.data),
+  cancelShift: (id: string) =>
+    api.post<CashShiftList>(`/money/shifts/${id}/cancel`).then((r) => r.data),
+  answerMoveHint: (v: { id: string; inDrawer: boolean }) =>
+    api.post(`/money/places/${v.id}/move-hint`, { inDrawer: v.inDrawer }).then((r) => r.data),
   setOpening: (v: { id: string; amount: number }) =>
     api.put(`/money/places/${v.id}/opening`, { amount: v.amount }).then((r) => r.data),
   ownerMovements: () => api.get<OwnerMovement[]>('/money/owner').then((r) => r.data),

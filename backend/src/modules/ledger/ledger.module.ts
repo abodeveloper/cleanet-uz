@@ -9,6 +9,8 @@ import { MoneyPlace } from '../../entities/money-place.entity';
 import { MoneyTransfer } from '../../entities/money-transfer.entity';
 import { OwnerMovement } from '../../entities/owner-movement.entity';
 import { CashCloseRecord } from '../../entities/cash-close-record.entity';
+import { CashShiftCount } from '../../entities/cash-shift-count.entity';
+import { CashShiftService } from './cash-shift.service';
 import { User } from '../../entities/user.entity';
 import { PeriodLockModule } from '../../common/services/period-lock.module';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -31,13 +33,20 @@ import { OwnerMoneyService } from './owner-money.service';
       MoneyTransfer,
       OwnerMovement,
       CashCloseRecord,
+      CashShiftCount,
       User,
     ]),
     PeriodLockModule,
     NotificationsModule,
   ],
   controllers: [LedgerController, MoneyController],
-  providers: [LedgerService, MoneyPlaceResolver, MoneyPlacesService, OwnerMoneyService],
+  providers: [
+    LedgerService,
+    MoneyPlaceResolver,
+    MoneyPlacesService,
+    OwnerMoneyService,
+    CashShiftService,
+  ],
   exports: [LedgerService, MoneyPlaceResolver, MoneyPlacesService],
 })
 export class LedgerModule {}

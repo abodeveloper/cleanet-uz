@@ -27,6 +27,11 @@ export interface MoneyPlace {
   /** Bu joyga topshirgan pulim darhol o'tadi (aks holda oluvchi tasdiqlaydi). */
   instantIn?: boolean;
   /**
+   * Faqat rahbarning O'Z kassasida, bir marta: ilgari o'zi mijozdan qabul
+   * qilgan naqd — «bu pul sexdagi qutidami?» deb so'raladi.
+   */
+  moveHint?: { amount: string } | null;
+  /**
    * Boshlang'ich qoldiq — tizimgacha shu joyda bo'lgan pul. `null` —
    * ko'rsatilmaydi (rahbar emas yoki Click hisobi).
    */
@@ -141,6 +146,8 @@ export interface PlaceMovement {
     from?: MoneyPlaceRef | null;
     to?: MoneyPlaceRef | null;
     businessDate?: string | null;
+    /** Kassa farqi kun yopishda emas, SMENA topshirishda yozilgan. */
+    shift?: boolean;
     encashment?: boolean;
   };
 }
@@ -166,4 +173,33 @@ export interface CreateMoneyTransferInput {
   note?: string;
   /** Oyna ochilganda yaratiladi — qayta yuborilsa ikkinchi o'tkazma bo'lmaydi. */
   requestId?: string;
+}
+
+export type CashShiftStatus = 'pending' | 'accepted' | 'rejected' | 'cancelled';
+
+/** Smena topshirish: ketayotgan kassir sanagan, kelayotgani qabul qiladi. */
+export interface CashShiftRow {
+  id: string;
+  status: CashShiftStatus;
+  countedAt: string;
+  countedByName: string | null;
+  expected: string;
+  counted: string;
+  /** sanalgan − bo'lishi kerak (kamomad manfiy). */
+  difference: string;
+  note: string | null;
+  resolvedAt: string | null;
+  resolvedByName: string | null;
+  resolveNote: string | null;
+  canAccept: boolean;
+  canCancel: boolean;
+}
+
+export interface CashShiftList {
+  /** Umumiy quti va kamida ikki kassir — aks holda smena ko'rsatilmaydi. */
+  enabled: boolean;
+  canCount: boolean;
+  /** Hozir kassada bo'lishi kerak (ko'rish huquqi bo'lmasa `null`). */
+  expected: string | null;
+  rows: CashShiftRow[];
 }

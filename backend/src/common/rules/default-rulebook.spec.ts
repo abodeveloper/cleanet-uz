@@ -26,9 +26,15 @@ import { DEFAULT_RULEBOOK } from './default-rulebook';
 const UI_TERMS = [
   // Kassa
   'Kunlik yopish',
+  'Kunni yopish',
   'Pul topshirish',
   'Qabul qildim',
-  'Kassalar',
+  "To'lov qabul qilish",
+  'Kassadan berilishi kutilmoqda',
+  'Pul berildi',
+  'Rad etish',
+  'Yopilgan kunni tuzatish',
+  'Smenani topshirish',
   // Menyu
   'Mening vazifalarim',
   'Sexga qabul',
@@ -64,6 +70,7 @@ const UI_TERMS = [
   "Omborga qo'yish",
   'Omborda',
   'Yetkazish rejalashtirilgan',
+  'Topilmadi',
   // Qabul
   'Kelmadi',
   "Yo'qolgan deb belgilash",

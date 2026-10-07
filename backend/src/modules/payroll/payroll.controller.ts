@@ -358,6 +358,21 @@ export class PayrollController {
     return this.payrollService.getWorkerSelfSummary(user, query.from, query.to);
   }
 
+  @Get('me/pay-period')
+  @Roles(
+    UserRole.WASHER,
+    UserRole.PACKAGER,
+    UserRole.ON_SITE_WASHER,
+    UserRole.DRIVER,
+    UserRole.OPERATOR,
+    UserRole.MANAGER,
+    UserRole.CASHIER,
+  )
+  @ApiOperation({ summary: 'Joriy to‘lov davri (statistika shu davrni ko‘rsatadi)' })
+  myPayPeriod() {
+    return this.payrollService.getCurrentPayPeriod();
+  }
+
   @Get('me/breakdown')
   @Roles(
     UserRole.WASHER,

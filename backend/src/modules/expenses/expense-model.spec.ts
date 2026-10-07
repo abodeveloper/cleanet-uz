@@ -98,6 +98,6 @@ describe('Yopilgan kunni tuzatish — naqdga tegmaydi', () => {
   });
 
   it('daftar tekshiruvi tuzatishlarni hisobga oladi', () => {
-    expect(ledger).toContain('-Number(diffRow?.total ?? 0) - corrOut + corrIn');
+    expect(ledger).toContain('-Number(diffRow?.total ?? 0) - Number(shiftRow?.total ?? 0) - corrOut + corrIn');
   });
 });

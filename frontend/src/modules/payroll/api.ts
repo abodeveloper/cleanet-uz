@@ -1,5 +1,6 @@
 import type { MyRewash, RewashOverview, RewashRuleInput, RewashRuleState } from './rewash';
 import type { AccountStatement } from './account-statement';
+import type { PayPeriod } from './period-range';
 import { api } from '@/api';
 import type {
   RateChangeOutcome,
@@ -276,6 +277,9 @@ export const payrollApi = {
 
   myPlan: () =>
     api.get<CompensationPlan>('/payroll/me/plan').then((r) => r.data),
+
+  myPayPeriod: () =>
+    api.get<PayPeriod>('/payroll/me/pay-period').then((r) => r.data),
 
   mySummary: (from: string, to: string) =>
     api

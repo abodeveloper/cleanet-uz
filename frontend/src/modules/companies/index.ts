@@ -24,6 +24,7 @@ export type {
 export {
   useCreateCompanyAdmin,
   useResetCompanyAdminPassword,
+  useDisableCompanyFaceLogin,
   useCreateCompany,
   useCompanyOverview,
   useUpdateCompany,

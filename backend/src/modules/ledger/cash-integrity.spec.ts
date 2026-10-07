@@ -170,3 +170,49 @@ describe('O‘tkazma: takror, xabar va nizo', () => {
     expect(read('money-places.service.ts')).toContain('{ companyId, status, fromPlaceId: In(mine) }');
   });
 });
+
+describe('O‘tish: «Rahbar kassasidagi pul qutidami?»', () => {
+  const svc = read('money-places.service.ts');
+
+  it('bir martalik: javob bazada, pul kassir tasdig‘isiz o‘tmaydi', () => {
+    expect(svc).toContain('place.moveHintResolvedAt ||');
+    // Faqat to'lovdan tushgan naqd — kassir topshirgan pul haqiqatan rahbarda.
+    expect(svc).toMatch(/ownerMoveHint[\s\S]{0,1600}l\.ref_type = :payment/);
+    // Oddiy o'tkazma yo'li: 0-qoida va ikki tomonlama tasdiq aylanib o'tilmaydi.
+    expect(svc).toMatch(/answerOwnerMoveHint[\s\S]{0,2200}await this\.create\(/);
+    expect(read('../../entities/money-place.entity.ts')).toContain("'move_hint_resolved_at'");
+  });
+});
+
+describe('Smena topshirish — farq topshirgan kassirga (6-qoida)', () => {
+  const svc = read('cash-shift.service.ts');
+
+  it('ikki tomonlama: o‘zi sanaganini o‘zi qabul qilmaydi, rahbar ushlamaydi', () => {
+    expect(svc).toContain('if (r.countedById === user.userId)');
+    expect(svc).toContain('return canManagePlace(place, user) && !isCashierHeld(place, user);');
+  });
+
+  it('eskirgan sanoq qabul qilinmaydi — belgi QOLDIQ, vaqt emas', () => {
+    expect(svc).toContain('Math.abs(now - Number(r.expectedCash)) >= CENT');
+    // Vaqt bo'yicha solishtirish ilova/baza soati farqida ishlamagan.
+    expect(svc).not.toContain('MoreThan(');
+  });
+
+  it('farq qabulda daftarga tushadi; qayta qurish va tekshiruv qamraydi', () => {
+    expect(svc).toContain('LedgerService.deriveFromCashShift(saved)');
+    const ledger = read('ledger.service.ts');
+    expect(ledger).toMatch(/shifts\.map\(\(s\) => \(\{\s*posting: LedgerService\.deriveFromCashShift\(s\)/);
+    expect(ledger).toContain('- Number(shiftRow?.total ?? 0)');
+  });
+
+  it('farq bilan topshirishda sabab majburiy; xabar amalni yiqitmaydi', () => {
+    expect(svc).toContain('if (Math.abs(difference) >= CENT && !note)');
+    expect(svc).toContain('Smena farqi xabari yuborilmadi');
+  });
+
+  it('kun hisobi: smena farqi alohida qator, «Kim qancha» daftardan', () => {
+    const close = read('../reports/cash-close.service.ts');
+    expect(close).toContain('r.refType === LedgerRefType.CASH_SHIFT');
+    expect(close).toContain('private async byPerson(');
+  });
+});
