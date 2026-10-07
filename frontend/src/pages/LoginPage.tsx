@@ -94,9 +94,11 @@ export function LoginPage() {
 
   const form = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
+    // Namuna hisob faqat lokal ishlab chiqishda to'ldiriladi: build'da
+    // `import.meta.env.DEV` false bo'ladi va bu satrlar bundle'ga tushmaydi.
     defaultValues: {
-      phone: remembered.phone || "+998901234567",
-      password: "admin123",
+      phone: remembered.phone || (import.meta.env.DEV ? "+998901234567" : ""),
+      password: import.meta.env.DEV ? "admin123" : "",
     },
   });
 
