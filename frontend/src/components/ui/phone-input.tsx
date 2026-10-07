@@ -29,21 +29,52 @@ export const PhoneInput = React.forwardRef<HTMLInputElement, PhoneInputProps>(
     },
     ref,
   ) => {
+    // Kursor joyini saqlash. Qiymat har o'zgarishda qayta formatlanadi
+    // (bo'shliqlar qo'yiladi) va brauzer kursorni OXIRIGA tashlardi: o'rtadagi
+    // raqamni o'chirgan odam keyingi bosishda oxirgi raqamni o'chirardi.
+    // Endi kursordan oldin nechta raqam turgani eslab qolinadi va formatdan
+    // keyin kursor aynan o'sha raqamdan keyin qo'yiladi.
+    const innerRef = React.useRef<HTMLInputElement | null>(null);
+    const caretDigits = React.useRef<number | null>(null);
+    const setRefs = (node: HTMLInputElement | null) => {
+      innerRef.current = node;
+      if (typeof ref === 'function') ref(node);
+      else if (ref) ref.current = node;
+    };
+    const display = formatPhoneDisplay(value);
+
+    React.useLayoutEffect(() => {
+      const input = innerRef.current;
+      const want = caretDigits.current;
+      caretDigits.current = null;
+      if (!input || want === null || document.activeElement !== input) return;
+      const pos = caretAfterDigits(display, want);
+      input.setSelectionRange(pos, pos);
+    }, [display]);
+
     const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-      onChange(normalizePhone(event.target.value));
+      const raw = event.target.value;
+      const caret = event.target.selectionStart ?? raw.length;
+      let before = raw.slice(0, caret).replace(/\D/g, '').length;
+      // Prefiks («+998») avtomatik qo'shiladigan holatda (odam «90…» deb
+      // yozsa) formatlangan qiymatda kursordan oldin uch raqam ko'proq bo'ladi.
+      const rawDigits = raw.replace(/\D/g, '');
+      if (rawDigits.length && !rawDigits.startsWith('998')) before += 3;
+      caretDigits.current = before;
+      onChange(normalizePhone(raw));
     };
 
     return (
       <div className="relative">
         <Input
-          ref={ref}
+          ref={setRefs}
           type="tel"
           inputMode="tel"
           autoComplete="tel"
           placeholder={placeholder}
           disabled={disabled}
           className={cn(checking && 'pr-10', className)}
-          value={formatPhoneDisplay(value)}
+          value={display}
           onChange={handleChange}
           onBlur={onBlur}
           aria-busy={checking || undefined}
@@ -62,3 +93,16 @@ export const PhoneInput = React.forwardRef<HTMLInputElement, PhoneInputProps>(
   },
 );
 PhoneInput.displayName = 'PhoneInput';
+
+/** Formatlangan qiymatda `count` ta raqamdan keyingi pozitsiya. */
+export function caretAfterDigits(formatted: string, count: number): number {
+  if (count <= 0) return 0;
+  let seen = 0;
+  for (let i = 0; i < formatted.length; i++) {
+    if (/\d/.test(formatted[i]!)) {
+      seen += 1;
+      if (seen === count) return i + 1;
+    }
+  }
+  return formatted.length;
+}
