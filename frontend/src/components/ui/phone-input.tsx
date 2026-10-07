@@ -15,6 +15,9 @@ export interface PhoneInputProps
   checking?: boolean;
 }
 
+/** Har doim turadigan prefiks (bo'shliq bilan — kursor undan keyin). */
+const PREFIX = '+998 ';
+
 export const PhoneInput = React.forwardRef<HTMLInputElement, PhoneInputProps>(
   (
     {
@@ -41,32 +44,72 @@ export const PhoneInput = React.forwardRef<HTMLInputElement, PhoneInputProps>(
       if (typeof ref === 'function') ref(node);
       else if (ref) ref.current = node;
     };
-    const display = formatPhoneDisplay(value);
+    // «+998» — har doim bor, odam faqat qolgan 9 raqamni yozadi. Maydon
+    // bosilganda prefiks o'zi chiqadi va kursor uning orqasida turadi; bo'sh
+    // maydonda esa yashirin (namuna ko'rinib tursin). Prefiksni o'chirib
+    // bo'lmaydi — aks holda «+99 90…» dan qolgan raqamlar mahalliy raqam
+    // deb o'qilardi.
+    const [focused, setFocused] = React.useState(false);
+    const display = formatPhoneDisplay(value) || (focused ? PREFIX : '');
 
     React.useLayoutEffect(() => {
       const input = innerRef.current;
       const want = caretDigits.current;
       caretDigits.current = null;
       if (!input || want === null || document.activeElement !== input) return;
-      const pos = caretAfterDigits(display, want);
+      const pos = Math.max(PREFIX.length, caretAfterDigits(display, want));
       input.setSelectionRange(pos, pos);
     }, [display]);
+
+    /** Kursor prefiks ichiga tushmasin (bosish, strelka, Home). */
+    const keepAfterPrefix = (input: HTMLInputElement) => {
+      if (!input.value.startsWith(PREFIX)) return;
+      const start = input.selectionStart ?? 0;
+      const end = input.selectionEnd ?? 0;
+      if (start < PREFIX.length) {
+        input.setSelectionRange(PREFIX.length, Math.max(end, PREFIX.length));
+      }
+    };
 
     const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
       const raw = event.target.value;
       const caret = event.target.selectionStart ?? raw.length;
+      // Prefiks bor bo'lsa — faqat undan keyingi qism mahalliy raqam (odam
+      // to'liq raqamni qo'ysa ham: «+998 +998901234567»).
+      const hasPrefix = raw.startsWith('+998');
+      const rest = hasPrefix ? raw.slice(4) : raw;
+      let local = rest.replace(/\D/g, '');
+      if (hasPrefix && local.startsWith('998') && local.length > 9) local = local.slice(3);
+      const next = hasPrefix ? (local ? `+998${local.slice(0, 9)}` : '') : normalizePhone(raw);
       let before = raw.slice(0, caret).replace(/\D/g, '').length;
-      // Prefiks («+998») avtomatik qo'shiladigan holatda (odam «90…» deb
-      // yozsa) formatlangan qiymatda kursordan oldin uch raqam ko'proq bo'ladi.
+      // Prefiks avtomatik qo'shiladigan holatda (odam «90…» deb yozsa)
+      // formatlangan qiymatda kursordan oldin uch raqam ko'proq bo'ladi.
       const rawDigits = raw.replace(/\D/g, '');
-      if (rawDigits.length && !rawDigits.startsWith('998')) before += 3;
+      if (!hasPrefix && rawDigits.length && !rawDigits.startsWith('998')) before += 3;
       caretDigits.current = before;
-      onChange(normalizePhone(raw));
+      onChange(next);
+    };
+
+    const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+      const input = event.currentTarget;
+      const start = input.selectionStart ?? 0;
+      const end = input.selectionEnd ?? 0;
+      // Prefiksni o'chiradigan bosish — e'tiborsiz.
+      if (
+        input.value.startsWith(PREFIX) &&
+        start === end &&
+        ((event.key === 'Backspace' && start <= PREFIX.length) ||
+          (event.key === 'Delete' && start < PREFIX.length))
+      ) {
+        event.preventDefault();
+      }
+      props.onKeyDown?.(event);
     };
 
     return (
       <div className="relative">
         <Input
+          {...props}
           ref={setRefs}
           type="tel"
           inputMode="tel"
@@ -76,9 +119,24 @@ export const PhoneInput = React.forwardRef<HTMLInputElement, PhoneInputProps>(
           className={cn(checking && 'pr-10', className)}
           value={display}
           onChange={handleChange}
-          onBlur={onBlur}
+          onKeyDown={handleKeyDown}
+          onFocus={(e) => {
+            setFocused(true);
+            props.onFocus?.(e);
+            // Prefiks chizilgach kursor uning orqasiga qo'yiladi.
+            const input = e.currentTarget;
+            requestAnimationFrame(() => {
+              if (document.activeElement === input && input.value === PREFIX) {
+                input.setSelectionRange(PREFIX.length, PREFIX.length);
+              }
+            });
+          }}
+          onSelect={(e) => keepAfterPrefix(e.currentTarget)}
+          onBlur={(e) => {
+            setFocused(false);
+            onBlur?.(e);
+          }}
           aria-busy={checking || undefined}
-          {...props}
         />
         {checking ? (
           <span
