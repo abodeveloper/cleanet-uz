@@ -4,6 +4,10 @@ import { serializeActionForm } from '@/modules/companies/action-permissions';
 import type { LoginResponse } from '@/modules/face-auth/face-login';
 import type { AuthUser } from '@/stores/auth-store';
 import type {
+  ChangePasswordResult,
+  ClientDeviceInfo,
+} from '@/modules/sessions/types';
+import type {
   CompanySettingsFormData,
   LoginFormData,
   PasswordChangeFormData,
@@ -88,16 +92,22 @@ export const authApi = {
    * sinov bo'ladi (`isFaceRequired`): chaqiruvchi ikkalasini ham hal qilishi
    * SHART, aks holda yuz majburiy korxonada kirish jim qotib qoladi.
    */
-  login: (data: LoginFormData) =>
+  login: (data: LoginFormData, device?: ClientDeviceInfo) =>
     api
-      .post<LoginResponse>('/auth/login', { ...data, faceCapable: true })
+      .post<LoginResponse>('/auth/login', {
+        ...data,
+        ...device,
+        faceCapable: true,
+      })
       .then((r) => r.data),
 
   updateProfile: (data: ProfileFormData) =>
     api.patch<AuthTokenResponse>('/auth/profile', data).then((r) => r.data),
 
   changePassword: (data: PasswordChangeFormData) =>
-    api.patch('/auth/password', data).then((r) => r.data),
+    api
+      .patch<ChangePasswordResult>('/auth/password', data)
+      .then((r) => r.data),
 
   updatePreferences: (data: { preferredLocale?: string; themeMode?: string }) =>
     api.patch<AuthUser>('/auth/preferences', data).then((r) => r.data),

@@ -1,4 +1,5 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '~/api';
 import { authApi } from '@/modules/auth/api/auth.api';
 import type { PasswordChangeFormData, ProfileFormData } from '@/modules/auth/schemas/auth.schema';
 import { appToast } from '~/components/ui';
@@ -36,11 +37,27 @@ export function useUpdateProfile() {
   });
 }
 
+/**
+ * Parol o'zgarganda server boshqa qurilmalarni chiqaradi. Eski tokenda u
+ * shu telefonga yangi token beradi — saqlanmasa odam o'zi ham chiqib ketadi.
+ */
 export function useChangePassword() {
+  const setAuth = useAuthStore((s) => s.setAuth);
+  const queryClient = useQueryClient();
+
   return useMutation({
     mutationFn: (data: PasswordChangeFormData) => authApi.changePassword(data),
-    onSuccess: () => {
-      appToast.success('toast.auth.passwordUpdated');
+    onSuccess: async (data) => {
+      const user = useAuthStore.getState().user;
+      if (data.accessToken && user) await setAuth(data.accessToken, user);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.sessions.all });
+      if (data.revokedSessions > 0) {
+        appToast.success('toast.auth.passwordUpdatedOthers', {
+          count: data.revokedSessions,
+        });
+      } else {
+        appToast.success('toast.auth.passwordUpdated');
+      }
     },
     onError: appToast.fromError,
   });

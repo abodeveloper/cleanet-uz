@@ -49,6 +49,11 @@ export const queryKeys = {
     /** Tahrir ko'rinishi (yashirilganlari bilan). */
     manage: ['rules', 'manage'] as const,
   },
+  sessions: {
+    all: ['sessions'] as const,
+    mine: ['sessions', 'mine'] as const,
+    user: (userId: string) => ['sessions', 'user', userId] as const,
+  },
   losses: {
     all: ['losses'] as const,
     list: (params?: Record<string, unknown>) =>

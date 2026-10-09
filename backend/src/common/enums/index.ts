@@ -1155,6 +1155,33 @@ export enum SecurityAuditEvent {
   FACE_ENROLLED = 'face_enrolled',
   /** Rahbar xodimning yuz izini o'chirdi. */
   FACE_REMOVED = 'face_removed',
+  /**
+   * Qurilma sessiyasi qo'lda yopildi (o'zi yoki rahbar «Chiqarish» bosdi).
+   * Parol o'zgarganda yopilganlar bu yerga alohida yozilmaydi — ularning
+   * soni parol hodisasining o'z `metadata.revokedSessions` ida turadi.
+   */
+  SESSION_REVOKED = 'session_revoked',
+}
+
+/**
+ * Qurilma sessiyasi nega yopildi (`user_sessions.revoked_reason`).
+ * Bazada `varchar` — ro'yxat kengayganda migratsiya kerak bo'lmasin.
+ */
+export enum SessionRevokeReason {
+  /** Odam shu qurilmada «Chiqish» bosdi. */
+  LOGOUT = 'logout',
+  /** Odam boshqa qurilmasini o'z ro'yxatidan chiqardi. */
+  SELF = 'self',
+  /** Rahbar xodimning qurilmasini chiqardi. */
+  ADMIN = 'admin',
+  /** Odam parolini o'zgartirdi — joriy qurilmadan boshqasi yopiladi. */
+  PASSWORD_CHANGE = 'password_change',
+  /** Parol SMS orqali tiklandi — hammasi yopiladi. */
+  PASSWORD_RESET = 'password_reset',
+  /** Rahbar (yoki platforma) xodimga yangi parol berdi. */
+  ADMIN_PASSWORD_RESET = 'admin_password_reset',
+  /** Hisob bloklandi yoki xodim ishdan bo'shatildi. */
+  DEACTIVATED = 'deactivated',
 }
 
 /**

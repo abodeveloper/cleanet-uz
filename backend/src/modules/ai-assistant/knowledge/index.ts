@@ -1251,9 +1251,15 @@ Sifat shikoyati follow-up (quality call) orqali ham kelib chiqishi mumkin.
       'yuz orqali kirish',
       'kamera',
       'face',
+      'qurilma',
+      'qurilmalar',
+      'chiqarish',
+      'sessiya',
+      'ikkita telefon',
     ],
     content: `
-Sozlamalar (/settings): profil, parol o'zgartirish, shaxsiy Telegram bog'lash, tashqi ko'rinish (mavzu).
+Sozlamalar (/settings): profil, parol o'zgartirish, qurilmalar, shaxsiy Telegram bog'lash, tashqi ko'rinish (mavzu).
+«Qurilmalar» (?tab=devices; mobil ilovada Sozlamalar → Qurilmalar) — hisobingizga qaysi qurilmalardan kirilgani: telefon nomi yoki brauzer, oxirgi faollik va IP. Tanimagan qurilmani «Chiqarish» bilan chiqaring yoki «Boshqa qurilmalardan chiqish» ni bosing — shu qurilmada qolasiz. Chiqarilgan qurilma darhol login sahifasiga qaytadi. PAROL O'ZGARTIRILSA boshqa hamma qurilma o'zi chiqadi (parolni o'zgartirgan qurilma qoladi); parol SMS orqali tiklansa yoki rahbar xodimga yangi parol bersa — hamma qurilma chiqadi. Hisob bloklansa yoki xodim ishdan bo'shatilsa ham qurilmalari yopiladi. Bitta akkauntga bir vaqtda bir nechta qurilmadan kirish taqiqlanmagan (rahbar kompyuter va telefonni birga ishlatadi). Rahbar xodimning qurilmalarini Xodimlar → xodim sahifasidagi «Faol qurilmalar» kartasida ko'radi va chiqara oladi — telefon yo'qolsa yoki xodim ketsa. Bitta login bilan bir nechta odam ishlayotgani ham shu yerdan bilinadi.
 Korxona admin tablar: Korxona profili, Ish qoidalari (?tab=work-rules), Jurnallar va tarix muddati (?tab=retention), Ish haqi stavkalari, Bildirishnomalar, Obuna, Mijoz boti, Telefoniya.
 «Ish qoidalari» — sexga qabul kim qiladi, omborga kim qo'yadi, buyurtmani kim shoshilinchga ola oladi (har rol uchun barcha xodimlar yoki faqat tanlanganlar), jismoniy joy maydonlari rejimi, muddat va eslatma sozlamalari (standart/tezkor buyurtma necha kunda topshiriladi va va'da soati, va'da muddati necha kun oldin eslatiladi, quritish necha soat, eslatma qancha oldin, tezkor/shoshilinch buyurtma qancha kutadi), sifat baholash qo'ng'irog'i yoqilganmi, kechish (write-off) limiti va chegarasi.
 «Qadoqlash javoni» — javon joylari bir marta ta'riflanadi. Ikki ko'rinish tanlanadi: MATRITSA (masalan 3 qator × 4 joy = 12 joy, kodlari A1…C4 — standart) yoki CHIZIQLI (bitta qator, kodlari A, B, C …). Sxema yoqilgan bo'lsa qadoqlovchi javon raqamini yozmaydi, tayyor joylardan birini tanlaydi va har joyda hozir nechta buyum turgani ko'rinadi. Bitta joyga bir nechta buyum qo'yish mumkin — joy band bo'lib qolmaydi. Buyurtmaning buyumlari qaysi joylarda turgani ko'rsatib turiladi (buyurtma bir nechta javonga tarqalgan bo'lishi mumkin), keyingi buyumga esa OXIRGI qo'yilgan joy TAKLIF qilinadi — lekin majburiy emas: javon to'lgan bo'lsa boshqa joy tanlanadi. «Ombor joylari» ham shunday chiziqli sxema, lekin unda «tezkor uchun» belgisi YO'Q: omborda buyum ish tugagach mijoz kelguncha yotadi, u yerda tezlik tushunchasi qolmagan. Sxema o'chirilgan bo'lsa javon avvalgidek erkin matn. O'lchamni kichraytirish yoki ko'rinishni almashtirish eski joydagi buyumlarni o'chirmaydi — ular «sxemadan tashqarida» bo'lib ko'rinadi.

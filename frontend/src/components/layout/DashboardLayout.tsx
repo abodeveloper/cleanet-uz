@@ -45,6 +45,7 @@ import { AiAssistantWidget } from '@/components/ai/AiAssistantWidget';
 import { SubscriptionBanner } from '@/components/subscription/SubscriptionBanner';
 import { SubscriptionBlockDialog } from '@/components/subscription/SubscriptionBlockDialog';
 import { useRealtimeStream } from '@/modules/notifications';
+import { sessionsApi } from '@/modules/sessions/sessions.api';
 import { SidebarBrand } from '@/components/common/SidebarBrand';
 import { SidebarUserCard } from '@/components/common/SidebarUserCard';
 import {
@@ -388,6 +389,10 @@ export function DashboardLayout() {
   useOnValueChange(location.pathname, () => setMenuOpen(false));
 
   const handleLogout = () => {
+    // Server shu qurilma qatorini yopsin — aks holda u «Faol qurilmalar»da
+    // token muddati tugaguncha osilib turardi. Javob kutilmaydi.
+    const token = useAuthStore.getState().token;
+    void sessionsApi.logout(token).catch(() => undefined);
     logout();
     navigate('/login');
   };

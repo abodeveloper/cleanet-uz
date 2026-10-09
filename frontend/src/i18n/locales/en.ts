@@ -396,6 +396,7 @@ export const en: TranslationSchema = {
     auth: {
       profileUpdated: 'Profile updated',
       passwordUpdated: 'Password updated successfully',
+      passwordUpdatedOthers: 'Password updated. Signed out of {{count}} other device(s)',
       companyUpdated: 'Company information updated',
       avatarUpdated: 'Profile photo updated',
       avatarRemoved: 'Profile photo removed',
@@ -8575,6 +8576,7 @@ export const en: TranslationSchema = {
         user_updated: 'User updated',
         user_deleted: 'User deleted',
         user_password_reset: 'Admin password reset',
+        session_revoked: 'Signed out of device',
       },
       reason: {
         user_not_found: 'User not found',
@@ -8582,8 +8584,55 @@ export const en: TranslationSchema = {
         wrong_password: 'Wrong password',
         company_blocked: 'Company blocked',
         unknown_or_inactive: 'Unknown or inactive',
+        logout: 'Logout',
+        self: 'Signed out by user',
+        admin: 'Signed out by manager',
+        password_change: 'Password changed',
+        password_reset: 'Password reset',
+        admin_password_reset: 'Manager set a new password',
+        deactivated: 'Account blocked',
       },
     },
+  },
+  sessions: {
+    title: 'Active devices',
+    descriptionMe:
+      'Devices signed in to your account. Sign out any device you do not recognise and change your password.',
+    descriptionUser:
+      'Devices signed in to this employee’s account. If a phone is lost or the employee leaves, sign them out here.',
+    summary: {
+      none: 'Not signed in on any device',
+      onlyThis: 'Signed in on this device only',
+      one: 'Signed in on 1 device',
+      many: 'Signed in on {{count}} devices',
+    },
+    thisDevice: 'This device',
+    unknownDevice: 'Unknown device',
+    via: {
+      app: 'App',
+      browser: 'Browser',
+    },
+    activeNow: 'Active now',
+    lastSeen: 'Last active: {{date}}',
+    signedIn: 'Signed in: {{date}}',
+    revoke: 'Sign out',
+    revokeOthers: 'Sign out other devices',
+    revokeAll: 'Sign out everywhere',
+    confirmOthers: {
+      title: 'Sign out of other devices?',
+      description:
+        '{{count}} device(s) will be signed out immediately. You will stay signed in here.',
+    },
+    confirmAll: {
+      title: 'Sign the employee out everywhere?',
+      description:
+        '{{count}} device(s) will be signed out immediately. The employee can sign in again with their password — change it too if they should not.',
+    },
+    toast: {
+      revoked: 'Device signed out',
+      revokedMany: '{{count}} device(s) signed out',
+    },
+    revokedHere: 'You were signed out on this device. Please sign in again.',
   },
   telephonyCalls: {
     tab: 'Telephony',
@@ -8648,6 +8697,7 @@ export const en: TranslationSchema = {
       platformRules: 'Subscription rules',
       profile: 'Profile',
       password: 'Password',
+      devices: 'Devices',
       telegram: 'Telegram',
       appearance: 'Appearance',
       company: 'Company',

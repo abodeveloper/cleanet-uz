@@ -30,6 +30,7 @@ export { EventOutbox } from './event-outbox.entity';
 export { CompanyNotificationSettings } from './company-notification-settings.entity';
 export { CompanyRuleSection } from './company-rule-section.entity';
 export { UserPushToken } from './user-push-token.entity';
+export { UserSession } from './user-session.entity';
 export { PayrollSettings } from './payroll-settings.entity';
 export { Payroll } from './payroll.entity';
 export { PayrollEntry } from './payroll-entry.entity';

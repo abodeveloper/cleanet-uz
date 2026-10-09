@@ -9,6 +9,7 @@ import {
   type LoginTokenResponse,
 } from "@/modules/face-auth/face-login";
 import { AuthScreen } from "~/components/app/AuthScreen";
+import { clientDevice } from "~/lib/client-device";
 import {
   Button,
   PasswordField,
@@ -42,7 +43,7 @@ export default function LoginScreen() {
   };
 
   const login = useMutation({
-    mutationFn: () => authApi.login({ phone, password }),
+    mutationFn: () => authApi.login({ phone, password }, clientDevice()),
     onSuccess: async (data) => {
       if (isFaceRequired(data)) {
         setChallenge(data.challenge);

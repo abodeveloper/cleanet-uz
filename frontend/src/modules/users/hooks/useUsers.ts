@@ -43,6 +43,8 @@ export function useUpdateUser(id: string) {
     mutationFn: (data: UpdateUserPayload) => usersApi.update(id, data),
     onSuccess: (_data, _variables) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
+      // Yangi parol / bloklash xodimni qurilmalaridan chiqaradi.
+      queryClient.invalidateQueries({ queryKey: queryKeys.sessions.all });
       if (id) {
         queryClient.invalidateQueries({ queryKey: queryKeys.users.detail(id) });
       }
@@ -60,6 +62,8 @@ export function useToggleUserActive() {
       usersApi.setActive(id, isActive),
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
+      // Yangi parol / bloklash xodimni qurilmalaridan chiqaradi.
+      queryClient.invalidateQueries({ queryKey: queryKeys.sessions.all });
       queryClient.invalidateQueries({
         queryKey: queryKeys.users.detail(variables.id),
       });
@@ -107,6 +111,8 @@ function useEmploymentMutation<T>(
     mutationFn: fn,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
+      // Ishdan bo'shatish qurilmalarni yopadi.
+      queryClient.invalidateQueries({ queryKey: queryKeys.sessions.all });
       queryClient.invalidateQueries({ queryKey: ['payroll'] });
       appToast.success(toastKey);
     },

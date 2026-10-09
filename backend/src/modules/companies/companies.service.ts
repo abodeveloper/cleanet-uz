@@ -13,6 +13,7 @@ import {
   DomainAuditEntityType,
   SubscriptionSeverity,
   SecurityAuditEvent,
+  SessionRevokeReason,
   SubscriptionState,
   SubscriptionStatus,
   UserRole,
@@ -63,6 +64,7 @@ import {
 } from '../../common/settings/slot-layouts';
 import { User } from '../../entities/user.entity';
 import { AuthService } from '../auth/auth.service';
+import { SessionsService } from '../auth/sessions.service';
 import { NotificationSettingsService } from '../notifications/notification-settings.service';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { TelegramApiService } from '../telegram-bot/telegram-api.service';
@@ -184,6 +186,7 @@ export class CompaniesService {
     private readonly notificationSettings: NotificationSettingsService,
     private readonly platformSettings: PlatformSettingsService,
     private readonly faceAuth: FaceAuthService,
+    private readonly sessions: SessionsService,
   ) {}
 
   private companyAuditSnapshot(company: Company): Record<string, unknown> {
@@ -1631,6 +1634,11 @@ export class CompaniesService {
       );
     }
     await this.userRepo.save(admin);
+    const revokedSessions = await this.sessions.revokeAll(
+      admin.id,
+      SessionRevokeReason.ADMIN_PASSWORD_RESET,
+      { actorId: actor.userId },
+    );
 
     await this.securityAudit.record({
       event: SecurityAuditEvent.USER_PASSWORD_RESET,
@@ -1641,7 +1649,7 @@ export class CompaniesService {
       targetUserId: admin.id,
       phoneAttempt: admin.phone,
       meta,
-      metadata: { byPlatform: true },
+      metadata: { byPlatform: true, revokedSessions },
     });
 
     await this.domainAudit.record({

@@ -66,11 +66,26 @@ export function useUpdateProfile() {
   });
 }
 
+/**
+ * Parol o'zgarganda server boshqa qurilmalarni chiqaradi. Eski tokenda u
+ * shu qurilmaga yangi token beradi — saqlanmasa odam o'zi ham chiqib ketadi.
+ */
 export function useChangePassword() {
+  const setToken = useAuthStore((s) => s.setToken);
+  const qc = useQueryClient();
+
   return useMutation({
     mutationFn: (data: PasswordChangeFormData) => authApi.changePassword(data),
-    onSuccess: () => {
-      appToast.success('toast.auth.passwordUpdated');
+    onSuccess: (data) => {
+      if (data.accessToken) setToken(data.accessToken);
+      void qc.invalidateQueries({ queryKey: queryKeys.sessions.all });
+      if (data.revokedSessions > 0) {
+        appToast.success('toast.auth.passwordUpdatedOthers', {
+          count: data.revokedSessions,
+        });
+      } else {
+        appToast.success('toast.auth.passwordUpdated');
+      }
     },
     onError: appToast.fromError,
   });

@@ -34,7 +34,9 @@ export type OpsStreamTopic = 'workshop' | 'logistics' | 'queues';
 export type NotificationStreamEvent =
   | { kind: 'notification'; notification: AppNotification; unreadCount: number }
   | { kind: 'unread'; unreadCount: number }
-  | { kind: 'ops'; topic: OpsStreamTopic };
+  | { kind: 'ops'; topic: OpsStreamTopic }
+  /** Shu qurilma chiqarildi (parol o'zgardi, rahbar chiqardi) — oqim uziladi. */
+  | { kind: 'session_revoked'; reason?: string };
 
 // ---- Sozlamalar ----
 

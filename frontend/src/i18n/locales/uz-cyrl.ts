@@ -396,6 +396,7 @@ export const uzCyrl: TranslationSchema = {
     auth: {
       profileUpdated: 'Профил янгиланди',
       passwordUpdated: 'Парол муваффақиятли янгиланди',
+      passwordUpdatedOthers: 'Парол янгиланди. Бошқа {{count}} та қурилмадан чиқилди',
       companyUpdated: 'Корхона маълумотлари янгиланди',
       avatarUpdated: 'Профил расми янгиланди',
       avatarRemoved: 'Профил расми олиб ташланди',
@@ -8611,6 +8612,7 @@ export const uzCyrl: TranslationSchema = {
         user_updated: 'Ходим таҳрирланди',
         user_deleted: 'Ходим ўчирилди',
         user_password_reset: 'Админ парол reset',
+        session_revoked: 'Қурилмадан чиқарилди',
       },
       reason: {
         user_not_found: 'Фойдаланувчи топилмади',
@@ -8618,8 +8620,55 @@ export const uzCyrl: TranslationSchema = {
         wrong_password: 'Нотўғри парол',
         company_blocked: 'Корхона блокланган',
         unknown_or_inactive: 'Номаълум ёки фаол эмас',
+        logout: 'Чиқиш',
+        self: 'Ўзи чиқарди',
+        admin: 'Раҳбар чиқарди',
+        password_change: 'Парол ўзгартирилди',
+        password_reset: 'Парол тикланди',
+        admin_password_reset: 'Раҳбар янги парол берди',
+        deactivated: 'Ҳисоб блокланди',
       },
     },
+  },
+  sessions: {
+    title: 'Фаол қурилмалар',
+    descriptionMe:
+      'Ҳисобингизга кирилган қурилмалар. Танимаган қурилмани чиқаринг ва паролни алмаштиринг.',
+    descriptionUser:
+      'Ходим ҳисобига кирилган қурилмалар. Телефон йўқолса ёки ходим кетса — шу ердан чиқаринг.',
+    summary: {
+      none: 'Ҳеч қайси қурилмада кирилмаган',
+      onlyThis: 'Фақат шу қурилмада кирилган',
+      one: '1 та қурилмада кирилган',
+      many: '{{count}} та қурилмада кирилган',
+    },
+    thisDevice: 'Шу қурилма',
+    unknownDevice: 'Номаълум қурилма',
+    via: {
+      app: 'Илова',
+      browser: 'Браузер',
+    },
+    activeNow: 'Ҳозир фаол',
+    lastSeen: 'Охирги фаоллик: {{date}}',
+    signedIn: 'Кирган: {{date}}',
+    revoke: 'Чиқариш',
+    revokeOthers: 'Бошқа қурилмалардан чиқиш',
+    revokeAll: 'Ҳаммасидан чиқариш',
+    confirmOthers: {
+      title: 'Бошқа қурилмалардан чиқилсинми?',
+      description:
+        '{{count}} та қурилма дарҳол чиқарилади. Шу қурилмада қоласиз.',
+    },
+    confirmAll: {
+      title: 'Ходим барча қурилмалардан чиқарилсинми?',
+      description:
+        '{{count}} та қурилма дарҳол чиқарилади. Ходим парол билан қайтадан кира олади — кирмасин десангиз, паролини ҳам ўзгартиринг.',
+    },
+    toast: {
+      revoked: 'Қурилма чиқарилди',
+      revokedMany: '{{count}} та қурилма чиқарилди',
+    },
+    revokedHere: 'Бу қурилмадан чиқарилдингиз. Қайтадан киринг.',
   },
   telephonyCalls: {
     tab: 'Телефония',
@@ -8680,6 +8729,7 @@ export const uzCyrl: TranslationSchema = {
       platformRules: 'Обуна қоидалари',
       profile: 'Профил',
       password: 'Парол',
+      devices: 'Қурилмалар',
       telegram: 'Telegram',
       appearance: 'Кўриниш',
       company: 'Корхона',

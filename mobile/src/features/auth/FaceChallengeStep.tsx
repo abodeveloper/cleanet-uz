@@ -8,6 +8,7 @@ import {
   ScanFace,
 } from "lucide-react-native";
 import { FACE_LOGIN_PATH } from "@/modules/face-auth/face-auth.api";
+import { clientDevice } from "~/lib/client-device";
 import {
   FACE_ACTION_KEY,
   FACE_CHALLENGE_MAX_ATTEMPTS,
@@ -57,6 +58,9 @@ export function FaceChallengeStep({
     mutationFn: (action: LocalImageAsset) => {
       const form = new FormData();
       form.append("challengeId", challenge.id);
+      const device = clientDevice();
+      if (device.clientPlatform) form.append("clientPlatform", device.clientPlatform);
+      if (device.deviceName) form.append("deviceName", device.deviceName);
       appendLocalImage(form, "front", front as LocalImageAsset, "front");
       appendLocalImage(form, "action", action, "action");
       return postMultipart<LoginTokenResponse>(FACE_LOGIN_PATH, form);

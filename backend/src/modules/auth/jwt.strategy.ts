@@ -1,30 +1,31 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { InjectRepository } from '@nestjs/typeorm';
+import type { Request } from 'express';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
 import { Repository } from 'typeorm';
 import { UserRole } from '../../common/enums';
 import { AuthUser, JwtPayload } from '../../common/interfaces/auth.interface';
 import { getJwtSecret } from '../../config/jwt.config';
+import { extractRequestMeta } from '../../common/utils/request-meta.util';
 import { User } from '../../entities/user.entity';
+import { UserSession } from '../../entities/user-session.entity';
+import { SessionsService } from './sessions.service';
 
 /**
- * Token egasini bazadan tekshirish natijasi shuncha vaqt keshlanadi.
- * Har so'rovda bitta indeksli so'rov arzon, lekin ro'yxat sahifalari bir
- * yo'la o'nlab so'rov yuboradi. Nofaol qilingan xodim eng ko'pi shuncha
- * vaqt kechikib chiqariladi.
+ * Token egasi va qurilma sessiyasi har so'rovda bazadan tekshiriladi,
+ * natija `SESSION_CHECK_TTL_MS` keshlanadi (`SessionsService`). Sessiya
+ * yopilganda kesh darhol tozalanadi; nofaol qilingan xodim esa eng ko'pi
+ * shuncha vaqt kechikib chiqariladi.
  */
-const SESSION_CHECK_TTL_MS = 30_000;
-
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
-  private readonly checked = new Map<string, number>();
-
   constructor(
     configService: ConfigService,
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
+    private readonly sessions: SessionsService,
   ) {
     super({
       // Odatda Authorization header; SSE (EventSource) header yubora olmagani uchun
@@ -35,15 +36,16 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       ]),
       ignoreExpiration: false,
       secretOrKey: getJwtSecret(configService),
+      passReqToCallback: true,
     });
   }
 
-  async validate(payload: JwtPayload): Promise<AuthUser> {
+  async validate(req: Request, payload: JwtPayload): Promise<AuthUser> {
     if (!payload.sub) {
       throw new UnauthorizedException('Yaroqsiz token');
     }
 
-    await this.assertSessionOwner(payload);
+    await this.assertSessionOwner(payload, req);
 
     return {
       sub: payload.sub,
@@ -52,6 +54,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       role: payload.role,
       fullName: payload.fullName,
       face: payload.face === true,
+      ...(payload.sid ? { sid: payload.sid } : {}),
     };
   }
 
@@ -62,28 +65,47 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
    * - baza tozalangandan keyin eski token bilan kirilgan sahifa «Korxona
    *   topilmadi» kabi xatolarni ko'rsatib turardi, chiqarib yuborilmasdi.
    * 401 qaytsa web va mobil mijoz sessiyani o'zi yopadi.
+   *
+   * Parol o'zgarganda boshqa qurilmalar ham shu yerda to'xtaydi: `sid` li
+   * token o'z qatori yopilgani bo'yicha, `sid` siz eski token esa
+   * `legacy_tokens_invalid_before` dan oldin imzolangani bo'yicha.
    */
-  private async assertSessionOwner(payload: JwtPayload): Promise<void> {
+  private async assertSessionOwner(
+    payload: JwtPayload,
+    req: Request,
+  ): Promise<void> {
     const face = payload.face === true;
-    const key = `${payload.sub}:${payload.companyId ?? ''}:${face ? 1 : 0}`;
-    const until = this.checked.get(key);
-    if (until && until > Date.now()) return;
+    const session = payload.sid ?? `legacy-${payload.iat ?? 0}`;
+    // Kalit `<userId>:` bilan boshlanadi — `SessionsService.forgetUser`.
+    const key = `${payload.sub}:${session}:${payload.companyId ?? ''}:${face ? 1 : 0}`;
+    if (this.sessions.isFresh(key)) return;
 
     const user = await this.userRepo
       .createQueryBuilder('u')
       .leftJoin('u.company', 'c')
+      .leftJoin(UserSession, 's', 's.id = :sid AND s.user_id = u.id', {
+        sid: payload.sid ?? null,
+      })
       .select('u.id', 'id')
       .addSelect('u.companyId', 'companyId')
       .addSelect('u.isActive', 'isActive')
       .addSelect('u.role', 'role')
+      .addSelect('u.legacyTokensInvalidBefore', 'legacyInvalidBefore')
       .addSelect('c.faceLoginRequired', 'faceLoginRequired')
+      .addSelect('s.id', 'sessionId')
+      .addSelect('s.revokedAt', 'sessionRevokedAt')
+      .addSelect('s.lastSeenAt', 'sessionLastSeenAt')
       .where('u.id = :id', { id: payload.sub })
       .getRawOne<{
         id: string;
         companyId: string | null;
         isActive: boolean;
         role: UserRole;
+        legacyInvalidBefore: Date | null;
         faceLoginRequired: boolean | null;
+        sessionId: string | null;
+        sessionRevokedAt: Date | null;
+        sessionLastSeenAt: Date | null;
       }>();
 
     // Korxona o'chirilsa foydalanuvchilar ham CASCADE bilan o'chadi, ya'ni
@@ -93,8 +115,26 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       !user.isActive ||
       (user.companyId ?? null) !== (payload.companyId ?? null)
     ) {
-      this.checked.delete(key);
+      this.sessions.forget(key);
       throw new UnauthorizedException('Sessiya tugagan, qaytadan kiring');
+    }
+
+    // Qurilma chiqarilgan (parol o'zgardi, «Chiqarish» bosildi, bloklandi).
+    if (payload.sid) {
+      if (!user.sessionId || user.sessionRevokedAt) {
+        this.sessions.forget(key);
+        throw new UnauthorizedException(
+          'Bu qurilmadan chiqarildingiz — qaytadan kiring',
+        );
+      }
+    } else if (
+      user.legacyInvalidBefore &&
+      (payload.iat ?? 0) * 1000 < new Date(user.legacyInvalidBefore).getTime()
+    ) {
+      this.sessions.forget(key);
+      throw new UnauthorizedException(
+        'Bu qurilmadan chiqarildingiz — qaytadan kiring',
+      );
     }
 
     // Yuz orqali kirish yoqilgan korxonada faqat yuz bilan olingan token
@@ -102,13 +142,19 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     // aks holda allaqachon ichkarida bo'lgan begona odam 7 kun qolaverardi.
     // Kesh tufayli kechikish — ko'pi bilan `SESSION_CHECK_TTL_MS`.
     if (user.faceLoginRequired && user.role !== UserRole.SUPER_ADMIN && !face) {
-      this.checked.delete(key);
+      this.sessions.forget(key);
       throw new UnauthorizedException(
         'Yuz orqali kirish yoqildi — qaytadan kiring',
       );
     }
 
-    if (this.checked.size > 10_000) this.checked.clear();
-    this.checked.set(key, Date.now() + SESSION_CHECK_TTL_MS);
+    if (user.sessionId) {
+      this.sessions.touch(
+        user.sessionId,
+        user.sessionLastSeenAt ? new Date(user.sessionLastSeenAt) : null,
+        extractRequestMeta(req).ipAddress,
+      );
+    }
+    this.sessions.remember(key);
   }
 }

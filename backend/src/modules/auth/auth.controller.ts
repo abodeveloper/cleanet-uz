@@ -3,6 +3,9 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Req,
@@ -17,10 +20,12 @@ import type { Request } from 'express';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/roles.decorator';
 import { AllowWhenLocked } from '../../common/decorators/subscription.decorator';
+import { SessionRevokeReason } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { extractRequestMeta } from '../../common/utils/request-meta.util';
 import { AuthOtpService } from './auth-otp.service';
 import { AuthService } from './auth.service';
+import { SessionsService } from './sessions.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { FaceLoginDto, LoginDto } from './dto/login.dto';
 import { faceImageUpload } from '../face-auth/face-upload';
@@ -38,6 +43,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly otpService: AuthOtpService,
+    private readonly sessions: SessionsService,
   ) {}
 
   @Public()
@@ -75,6 +81,7 @@ export class AuthController {
       dto.challengeId,
       { front: files?.front?.[0]?.buffer, action: files?.action?.[0]?.buffer },
       extractRequestMeta(req),
+      { platform: dto.clientPlatform, deviceName: dto.deviceName },
     );
   }
 
@@ -132,7 +139,12 @@ export class AuthController {
   @Patch('profile')
   @ApiOperation({ summary: "Profil ma'lumotlarini yangilash" })
   updateProfile(@CurrentUser() user: AuthUser, @Body() dto: UpdateProfileDto) {
-    return this.authService.updateProfile(user.userId, dto, Boolean(user.face));
+    return this.authService.updateProfile(
+      user.userId,
+      dto,
+      Boolean(user.face),
+      user.sid ?? null,
+    );
   }
 
   @ApiBearerAuth()
@@ -157,13 +169,75 @@ export class AuthController {
       user.userId,
       dto,
       extractRequestMeta(req),
+      { sid: user.sid ?? null, face: Boolean(user.face) },
     );
+  }
+
+  /**
+   * Shu qurilmadan chiqish — qator yopiladi, push token o'chadi. Obuna
+   * bloklangan korxonada ham ishlaydi: chiqish biznes amali emas.
+   * Eski (`sid` siz) tokenda yopiladigan qator yo'q — mijoz o'zi tozalaydi.
+   */
+  @ApiBearerAuth()
+  @Post('logout')
+  @HttpCode(204)
+  @AllowWhenLocked()
+  @ApiOperation({ summary: 'Shu qurilmadan chiqish' })
+  async logout(@CurrentUser() user: AuthUser): Promise<void> {
+    if (!user.sid) return;
+    await this.sessions.revokeOne(user.userId, user.sid, SessionRevokeReason.LOGOUT, user);
+  }
+
+  @ApiBearerAuth()
+  @Get('sessions')
+  @AllowWhenLocked()
+  @ApiOperation({ summary: 'Faol qurilmalarim' })
+  mySessions(@CurrentUser() user: AuthUser) {
+    return this.sessions.list(user.userId, user.sid ?? null);
+  }
+
+  @ApiBearerAuth()
+  @Delete('sessions/:id')
+  @HttpCode(204)
+  @AllowWhenLocked()
+  @ApiOperation({ summary: 'Boshqa qurilmamni chiqarish' })
+  async revokeMySession(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() req: Request,
+  ): Promise<void> {
+    await this.sessions.revokeOne(
+      user.userId,
+      id,
+      id === user.sid ? SessionRevokeReason.LOGOUT : SessionRevokeReason.SELF,
+      user,
+      extractRequestMeta(req),
+    );
+  }
+
+  @ApiBearerAuth()
+  @Post('sessions/revoke-others')
+  @AllowWhenLocked()
+  @ApiOperation({ summary: 'Boshqa barcha qurilmalardan chiqish' })
+  async revokeOtherSessions(@CurrentUser() user: AuthUser, @Req() req: Request) {
+    const revoked = await this.sessions.revokeAllByHand(
+      { id: user.userId, companyId: user.companyId! },
+      SessionRevokeReason.SELF,
+      user,
+      extractRequestMeta(req),
+      user.sid ?? null,
+    );
+    return { revoked };
   }
 
   @ApiBearerAuth()
   @Delete('me/avatar')
   @ApiOperation({ summary: "Profil rasmini o'chirish" })
   removeAvatar(@CurrentUser() user: AuthUser) {
-    return this.authService.removeAvatar(user.userId, Boolean(user.face));
+    return this.authService.removeAvatar(
+      user.userId,
+      Boolean(user.face),
+      user.sid ?? null,
+    );
   }
 }

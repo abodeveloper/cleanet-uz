@@ -8,6 +8,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { AuthService } from '../auth/auth.service';
+import { SessionsService } from '../auth/sessions.service';
 import {
   buildPaginatedResult,
   resolvePagination,
@@ -18,7 +19,11 @@ import { resolveDateRange } from '../../common/utils/date-range.util';
 import { UsersListQueryDto } from './dto/users-list-query.dto';
 import { TenantService } from '../../common/services/tenant.service';
 import { SecurityAuditService } from '../../common/services/security-audit.service';
-import { SecurityAuditEvent, UserRole } from '../../common/enums';
+import {
+  SecurityAuditEvent,
+  SessionRevokeReason,
+  UserRole,
+} from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import type { ClientRequestMeta } from '../../common/utils/request-meta.util';
 import { User } from '../../entities/user.entity';
@@ -77,6 +82,7 @@ export class UsersService {
     private readonly securityAudit: SecurityAuditService,
     private readonly payrollService: PayrollService,
     private readonly employment: EmploymentService,
+    private readonly sessions: SessionsService,
   ) {}
 
   async findAll(query: UsersListQueryDto) {
@@ -270,6 +276,58 @@ export class UsersService {
         "Bu rolni korxona ichida tayinlab bo'lmaydi",
       );
     }
+  }
+
+  // ── Xodimning qurilmalari (faqat rahbar) ──────────────────────────────
+
+  /** Korxonadagi xodim; platforma hisobiga korxona ichidan tegilmaydi. */
+  private async requireStaff(id: string): Promise<User> {
+    const companyId = this.tenantService.requireCompanyId();
+    const user = await this.userRepo.findOne({
+      where: { id, companyId },
+      select: ['id', 'companyId', 'role'],
+    });
+    if (!user) throw new NotFoundException('Xodim topilmadi');
+    this.assertCompanyRole(user.role);
+    return user;
+  }
+
+  async listSessions(id: string, actor: AuthUser) {
+    const user = await this.requireStaff(id);
+    // Rahbar o'z sahifasini ochsa joriy qurilmasi belgilanib tursin.
+    return this.sessions.list(
+      user.id,
+      user.id === actor.userId ? (actor.sid ?? null) : null,
+    );
+  }
+
+  async revokeSession(
+    id: string,
+    sessionId: string,
+    actor: AuthUser,
+    meta: ClientRequestMeta,
+  ) {
+    const user = await this.requireStaff(id);
+    await this.sessions.revokeOne(
+      user.id,
+      sessionId,
+      SessionRevokeReason.ADMIN,
+      actor,
+      meta,
+    );
+  }
+
+  /** Rahbar o'z sahifasida bossa — joriy qurilmasi qoladi. */
+  async revokeAllSessions(id: string, actor: AuthUser, meta: ClientRequestMeta) {
+    const user = await this.requireStaff(id);
+    const revoked = await this.sessions.revokeAllByHand(
+      { id: user.id, companyId: user.companyId },
+      SessionRevokeReason.ADMIN,
+      actor,
+      meta,
+      user.id === actor.userId ? (actor.sid ?? null) : null,
+    );
+    return { revoked };
   }
 
   async create(dto: CreateUserDto, actor: AuthUser, meta: ClientRequestMeta) {
@@ -477,6 +535,24 @@ export class UsersService {
       changes.isActive = { from: before.isActive, to: saved.isActive };
     }
 
+    // Yangi parol berildi yoki hisob bloklandi — eski qurilmalarga ishonch
+    // yo'q. Bloklashda ham yopiladi: aks holda qayta ochilganda o'g'irlangan
+    // eski sessiya yana tirilardi.
+    let revokedSessions = 0;
+    if (before.isActive && !saved.isActive) {
+      revokedSessions = await this.sessions.revokeAll(
+        saved.id,
+        SessionRevokeReason.DEACTIVATED,
+        { actorId: actor.userId },
+      );
+    } else if (passwordReset) {
+      revokedSessions = await this.sessions.revokeAll(
+        saved.id,
+        SessionRevokeReason.ADMIN_PASSWORD_RESET,
+        { actorId: actor.userId },
+      );
+    }
+
     if (passwordReset) {
       await this.securityAudit.record({
         event: SecurityAuditEvent.USER_PASSWORD_RESET,
@@ -487,6 +563,7 @@ export class UsersService {
         targetUserId: saved.id,
         phoneAttempt: saved.phone,
         meta,
+        metadata: { revokedSessions },
       });
     }
 

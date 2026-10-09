@@ -71,6 +71,7 @@ export class NotificationsController {
       user.userId,
       dto.token,
       dto.platform,
+      user.sid ?? null,
     );
   }
 
@@ -106,7 +107,13 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Real vaqt oqimi (SSE): bildirishnoma + operatsiya' })
   streamNotifications(@CurrentUser() user: AuthUser): Observable<MessageEvent> {
     this.presence.touch(user.userId);
-    const channels = [RealtimeStreamService.userChannel(user.userId)];
+    const channels = [
+      RealtimeStreamService.userChannel(user.userId),
+      // Sessiya yopilsa shu ulanish uziladi (`SessionsService.close`).
+      user.sid
+        ? RealtimeStreamService.sessionChannel(user.sid)
+        : RealtimeStreamService.legacySessionChannel(user.userId),
+    ];
     if (user.companyId && OPS_STREAM_ROLES.includes(user.role)) {
       channels.push(RealtimeStreamService.companyChannel(user.companyId));
     }

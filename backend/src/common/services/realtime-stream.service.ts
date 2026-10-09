@@ -29,6 +29,16 @@ export class RealtimeStreamService {
     return `company:${companyId}`;
   }
 
+  /** Bitta kirish (qurilma) — sessiya yopilganda shu ulanish uziladi. */
+  static sessionChannel(sessionId: string): string {
+    return `session:${sessionId}`;
+  }
+
+  /** Sessiyalar jadvalidan oldingi (`sid` siz) tokenlar bilan ochilgan ulanishlar. */
+  static legacySessionChannel(userId: string): string {
+    return `session-legacy:${userId}`;
+  }
+
   /** Controller SSE endpointi shu Observable'ni qaytaradi. */
   subscribe(channelKeys: string[]): Observable<MessageEvent> {
     const subject = new Subject<MessageEvent>();
@@ -64,6 +74,21 @@ export class RealtimeStreamService {
   /** Korxonaning shu kanalga ulangan barcha xodimlariga. */
   pushToCompany(companyId: string, payload: Record<string, unknown>): void {
     this.push(RealtimeStreamService.companyChannel(companyId), payload);
+  }
+
+  /**
+   * Kanaldagi ulanishlarga oxirgi xabarni yuborib, ularni YOPISH. Sessiya
+   * yopilganda ishlatiladi: ochiq ekran keyingi so'rovni kutmasdan login'ga
+   * o'tadi. Ulanish uzilgach brauzer qayta ulanadi va 401 oladi.
+   */
+  close(key: string, payload: Record<string, unknown>): void {
+    const set = this.channels.get(key);
+    if (!set || set.size === 0) return;
+    const message: MessageEvent = { data: payload };
+    for (const subject of [...set]) {
+      subject.next(message);
+      subject.complete();
+    }
   }
 
   isOnline(userId: string): boolean {

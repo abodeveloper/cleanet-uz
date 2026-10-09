@@ -68,7 +68,9 @@ const eventTone: Record<SecurityAuditEvent, string> = {
   user_deleted:
     'bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400',
   user_password_reset:
-    'bg-violet-100 text-violet-700 dark:bg-violet-950/50 dark:text-violet-400'};
+    'bg-violet-100 text-violet-700 dark:bg-violet-950/50 dark:text-violet-400',
+  session_revoked:
+    'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400'};
 
 type Translate = (key: string, params?: Record<string, string>) => string;
 

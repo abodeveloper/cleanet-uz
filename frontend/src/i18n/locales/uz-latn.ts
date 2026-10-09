@@ -394,6 +394,7 @@ export const uzLatn = {
     auth: {
       profileUpdated: 'Profil yangilandi',
       passwordUpdated: 'Parol muvaffaqiyatli yangilandi',
+      passwordUpdatedOthers: 'Parol yangilandi. Boshqa {{count}} ta qurilmadan chiqildi',
       companyUpdated: "Korxona ma'lumotlari yangilandi",
       avatarUpdated: 'Profil rasmi yangilandi',
       avatarRemoved: 'Profil rasmi olib tashlandi',
@@ -8647,6 +8648,7 @@ export const uzLatn = {
         user_updated: 'Xodim tahrirlandi',
         user_deleted: 'Xodim o‘chirildi',
         user_password_reset: 'Admin parol reset',
+        session_revoked: 'Qurilmadan chiqarildi',
       },
       reason: {
         user_not_found: 'Foydalanuvchi topilmadi',
@@ -8654,8 +8656,55 @@ export const uzLatn = {
         wrong_password: 'Noto‘g‘ri parol',
         company_blocked: 'Korxona bloklangan',
         unknown_or_inactive: 'Noma’lum yoki faol emas',
+        logout: 'Chiqish',
+        self: 'O‘zi chiqardi',
+        admin: 'Rahbar chiqardi',
+        password_change: 'Parol o‘zgartirildi',
+        password_reset: 'Parol tiklandi',
+        admin_password_reset: 'Rahbar yangi parol berdi',
+        deactivated: 'Hisob bloklandi',
       },
     },
+  },
+  sessions: {
+    title: 'Faol qurilmalar',
+    descriptionMe:
+      'Hisobingizga kirilgan qurilmalar. Tanimagan qurilmani chiqaring va parolni almashtiring.',
+    descriptionUser:
+      'Xodim hisobiga kirilgan qurilmalar. Telefon yo‘qolsa yoki xodim ketsa — shu yerdan chiqaring.',
+    summary: {
+      none: 'Hech qaysi qurilmada kirilmagan',
+      onlyThis: 'Faqat shu qurilmada kirilgan',
+      one: '1 ta qurilmada kirilgan',
+      many: '{{count}} ta qurilmada kirilgan',
+    },
+    thisDevice: 'Shu qurilma',
+    unknownDevice: 'Noma’lum qurilma',
+    via: {
+      app: 'Ilova',
+      browser: 'Brauzer',
+    },
+    activeNow: 'Hozir faol',
+    lastSeen: 'Oxirgi faollik: {{date}}',
+    signedIn: 'Kirgan: {{date}}',
+    revoke: 'Chiqarish',
+    revokeOthers: 'Boshqa qurilmalardan chiqish',
+    revokeAll: 'Hammasidan chiqarish',
+    confirmOthers: {
+      title: 'Boshqa qurilmalardan chiqilsinmi?',
+      description:
+        '{{count}} ta qurilma darhol chiqariladi. Shu qurilmada qolasiz.',
+    },
+    confirmAll: {
+      title: 'Xodim barcha qurilmalardan chiqarilsinmi?',
+      description:
+        '{{count}} ta qurilma darhol chiqariladi. Xodim parol bilan qaytadan kira oladi — kirmasin desangiz, parolini ham o‘zgartiring.',
+    },
+    toast: {
+      revoked: 'Qurilma chiqarildi',
+      revokedMany: '{{count}} ta qurilma chiqarildi',
+    },
+    revokedHere: 'Bu qurilmadan chiqarildingiz. Qaytadan kiring.',
   },
   telephonyCalls: {
     tab: 'Telefoniya',
@@ -8716,6 +8765,7 @@ export const uzLatn = {
       platformRules: 'Obuna qoidalari',
       profile: 'Profil',
       password: 'Parol',
+      devices: 'Qurilmalar',
       telegram: 'Telegram',
       appearance: "Ko'rinish",
       company: 'Korxona',

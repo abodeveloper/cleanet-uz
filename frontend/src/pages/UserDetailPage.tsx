@@ -65,6 +65,7 @@ import {
 import { MetricCard } from "@/pages/dashboard/_components";
 import { useUrlTabs } from "@/hooks/useUrlTabs";
 import { EmployeeAccountPanel } from "@/components/payroll/EmployeeAccountPanel";
+import { ActiveSessionsCard } from "@/components/users/ActiveSessionsCard";
 import { WorkerResultsPanel } from "@/components/reports/WorkerResultsPanel";
 import { Button } from "@/components/ui/button";
 import {
@@ -745,6 +746,10 @@ export function UserDetailPage() {
             canManage={!isSelf}
             action={employmentAction}
             onActionChange={setEmploymentAction}
+            className="mt-4 shadow-(--shadow-card)"
+          />
+          <ActiveSessionsCard
+            owner={{ kind: "user", userId: user.id }}
             className="mt-4 shadow-(--shadow-card)"
           />
         </TabsContent>

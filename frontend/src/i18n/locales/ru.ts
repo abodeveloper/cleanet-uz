@@ -396,6 +396,7 @@ export const ru: TranslationSchema = {
     auth: {
       profileUpdated: 'Профиль обновлён',
       passwordUpdated: 'Пароль успешно изменён',
+      passwordUpdatedOthers: 'Пароль изменён. Выполнен выход на других устройствах: {{count}}',
       companyUpdated: 'Данные компании обновлены',
       avatarUpdated: 'Фото профиля обновлено',
       avatarRemoved: 'Фото профиля удалено',
@@ -8583,6 +8584,7 @@ export const ru: TranslationSchema = {
         user_updated: 'Сотрудник изменён',
         user_deleted: 'Сотрудник удалён',
         user_password_reset: 'Сброс пароля админом',
+        session_revoked: 'Выход с устройства',
       },
       reason: {
         user_not_found: 'Пользователь не найден',
@@ -8590,8 +8592,55 @@ export const ru: TranslationSchema = {
         wrong_password: 'Неверный пароль',
         company_blocked: 'Компания заблокирована',
         unknown_or_inactive: 'Неизвестен или неактивен',
+        logout: 'Выход',
+        self: 'Завершил сам',
+        admin: 'Завершил руководитель',
+        password_change: 'Пароль изменён',
+        password_reset: 'Пароль восстановлен',
+        admin_password_reset: 'Руководитель задал новый пароль',
+        deactivated: 'Аккаунт заблокирован',
       },
     },
+  },
+  sessions: {
+    title: 'Активные устройства',
+    descriptionMe:
+      'Устройства, на которых выполнен вход в ваш аккаунт. Незнакомое устройство завершите и смените пароль.',
+    descriptionUser:
+      'Устройства, на которых выполнен вход в аккаунт сотрудника. Если телефон потерян или сотрудник ушёл — завершите здесь.',
+    summary: {
+      none: 'Вход не выполнен ни на одном устройстве',
+      onlyThis: 'Вход выполнен только на этом устройстве',
+      one: 'Вход выполнен на 1 устройстве',
+      many: 'Вход выполнен на устройствах: {{count}}',
+    },
+    thisDevice: 'Это устройство',
+    unknownDevice: 'Неизвестное устройство',
+    via: {
+      app: 'Приложение',
+      browser: 'Браузер',
+    },
+    activeNow: 'Активно сейчас',
+    lastSeen: 'Последняя активность: {{date}}',
+    signedIn: 'Вход: {{date}}',
+    revoke: 'Завершить',
+    revokeOthers: 'Выйти на других устройствах',
+    revokeAll: 'Завершить все',
+    confirmOthers: {
+      title: 'Выйти на других устройствах?',
+      description:
+        'Устройств будет отключено: {{count}}. На этом устройстве вы останетесь.',
+    },
+    confirmAll: {
+      title: 'Завершить все сеансы сотрудника?',
+      description:
+        'Устройств будет отключено: {{count}}. Сотрудник сможет снова войти по паролю — чтобы этого не было, смените и пароль.',
+    },
+    toast: {
+      revoked: 'Сеанс завершён',
+      revokedMany: 'Завершено сеансов: {{count}}',
+    },
+    revokedHere: 'Вы вышли на этом устройстве. Войдите снова.',
   },
   telephonyCalls: {
     tab: 'Телефония',
@@ -8656,6 +8705,7 @@ export const ru: TranslationSchema = {
       platformRules: 'Правила подписки',
       profile: 'Профиль',
       password: 'Пароль',
+      devices: 'Устройства',
       telegram: 'Telegram',
       appearance: 'Внешний вид',
       company: 'Компания',

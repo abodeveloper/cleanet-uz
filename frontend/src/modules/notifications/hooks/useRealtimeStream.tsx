@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { queryKeys } from '@/api';
 import { useAuthStore } from '@/stores/auth-store';
+import { translate } from '@/i18n/translate';
 import { NotificationToast } from '@/components/notifications/NotificationToast';
 import { useRenderNotification } from '../lib/render-notification';
 import { resolveNotificationHref } from '../notification-href';
@@ -74,6 +75,15 @@ export function useRealtimeStream() {
       try {
         event = JSON.parse(message.data) as NotificationStreamEvent;
       } catch {
+        return;
+      }
+
+      // Qurilma chiqarildi — keyingi so'rovni kutmasdan login'ga.
+      if (event.kind === 'session_revoked') {
+        source.close();
+        useAuthStore.getState().logout();
+        navigateRef.current('/login');
+        toast.info(translate('sessions.revokedHere'));
         return;
       }
 

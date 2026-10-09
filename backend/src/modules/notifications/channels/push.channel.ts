@@ -44,6 +44,7 @@ export class PushChannel {
     userId: string,
     token: string,
     platform?: string,
+    sessionId?: string | null,
   ): Promise<void> {
     const existing = await this.repo.findOne({ where: { token } });
 
@@ -52,6 +53,7 @@ export class PushChannel {
       existing.companyId = companyId;
       existing.userId = userId;
       existing.platform = platform ?? existing.platform;
+      existing.sessionId = sessionId ?? null;
       existing.lastSeenAt = new Date();
       await this.repo.save(existing);
       return;
@@ -63,6 +65,7 @@ export class PushChannel {
         userId,
         token,
         platform: platform ?? null,
+        sessionId: sessionId ?? null,
         lastSeenAt: new Date(),
       }),
     );

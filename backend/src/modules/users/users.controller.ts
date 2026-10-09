@@ -3,7 +3,9 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -145,5 +147,38 @@ export class UsersController {
       user,
       extractRequestMeta(req),
     );
+  }
+
+  // Xodimning qurilmalari — telefon yo'qolsa yoki xodim ishdan ketsa rahbar
+  // uni chiqara olsin.
+  @Get(':id/sessions')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Xodimning faol qurilmalari' })
+  sessions(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
+    return this.usersService.listSessions(id, user);
+  }
+
+  @Delete(':id/sessions/:sessionId')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Xodimni bitta qurilmadan chiqarish' })
+  async revokeSession(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @CurrentUser() user: AuthUser,
+    @Req() req: Request,
+  ): Promise<void> {
+    await this.usersService.revokeSession(id, sessionId, user, extractRequestMeta(req));
+  }
+
+  @Post(':id/sessions/revoke-all')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Xodimni barcha qurilmalardan chiqarish' })
+  revokeAllSessions(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+    @Req() req: Request,
+  ) {
+    return this.usersService.revokeAllSessions(id, user, extractRequestMeta(req));
   }
 }

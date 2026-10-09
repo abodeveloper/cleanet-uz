@@ -9,10 +9,12 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
+import { randomUUID } from 'crypto';
 import { Repository } from 'typeorm';
 import { deleteLocalUpload } from '../../common/utils/upload-files.util';
 import {
   SecurityAuditEvent,
+  SessionRevokeReason,
   SubscriptionAccessMode,
   UserRole,
 } from '../../common/enums';
@@ -28,6 +30,13 @@ import { LoginDto } from './dto/login.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UpdatePreferencesDto } from './dto/update-preferences.dto';
 import { FaceAuthService } from '../face-auth/face-auth.service';
+import { SessionsService, type ClientDevice } from './sessions.service';
+
+/** Joriy token qaysi sessiyaga tegishli — token QAYTA beriladigan joylar uchun. */
+export interface CurrentSession {
+  sid: string | null;
+  face: boolean;
+}
 
 @Injectable()
 export class AuthService {
@@ -40,6 +49,7 @@ export class AuthService {
     private readonly securityAlert: SecurityAlertService,
     private readonly presence: UserPresenceService,
     private readonly faceAuth: FaceAuthService,
+    private readonly sessions: SessionsService,
   ) {}
 
   private formatUser(user: User) {
@@ -63,15 +73,49 @@ export class AuthService {
    * `face` — token yuz tekshiruvidan o'tib olinganmi. Token QAYTA beriladigan
    * joylar (profil, avatar) joriy tokendagi belgini UZATISHI shart, aks holda
    * yuz majburiy korxonada profilni saqlash odamni tizimdan chiqarib yuborardi.
+   * `sid` ham xuddi shunday UZATILADI: yangi token o'sha qurilma qatoriga
+   * bog'lanib qolsin, aks holda profilni saqlash qurilmani ro'yxatdan
+   * «yo'qotib» qo'yardi.
    */
-  private async signToken(user: User, face: boolean) {
+  private async signToken(user: User, sid: string | null, face: boolean) {
     return this.jwtService.signAsync({
       sub: user.id,
       companyId: user.companyId,
       role: user.role,
       fullName: user.fullName,
       ...(face ? { face: true } : {}),
+      ...(sid ? { sid } : {}),
     });
+  }
+
+  private expiryOf(token: string): Date {
+    const { exp } = this.jwtService.decode<{ exp: number }>(token);
+    return new Date(exp * 1000);
+  }
+
+  /** Yangi kirish: qurilma qatori + unga bog'langan token. */
+  private async startSession(
+    user: User,
+    face: boolean,
+    meta: ClientRequestMeta,
+    client?: ClientDevice,
+  ): Promise<string> {
+    const sid = randomUUID();
+    const token = await this.signToken(user, sid, face);
+    await this.sessions.open({
+      id: sid,
+      user,
+      face,
+      expiresAt: this.expiryOf(token),
+      meta,
+      client,
+    });
+    return token;
+  }
+
+  /** Token qayta berildi — qurilma qatorining muddati ham suriladi. */
+  private async extendSession(sid: string | null, token: string) {
+    if (sid) await this.sessions.extend(sid, this.expiryOf(token));
   }
 
   async login(dto: LoginDto, meta: ClientRequestMeta) {
@@ -157,7 +201,10 @@ export class AuthService {
       return { faceRequired: true as const, challenge };
     }
 
-    return this.completeLogin(user, meta, false, subscription);
+    return this.completeLogin(user, meta, false, subscription, {
+      platform: dto.clientPlatform,
+      deviceName: dto.deviceName,
+    });
   }
 
   /** Ikkinchi qadam: yuz sinovi o'tsa token beriladi. */
@@ -165,11 +212,12 @@ export class AuthService {
     challengeId: string,
     frames: { front?: Buffer; action?: Buffer },
     meta: ClientRequestMeta,
+    client?: ClientDevice,
   ) {
     const user = await this.faceAuth.verifyChallenge(challengeId, frames, meta);
     // Sinov ochilgandan beri korxona yopilgan bo'lishi mumkin.
     const subscription = await this.assertCompanyOpen(user, meta);
-    return this.completeLogin(user, meta, true, subscription);
+    return this.completeLogin(user, meta, true, subscription, client);
   }
 
   /**
@@ -208,8 +256,9 @@ export class AuthService {
     meta: ClientRequestMeta,
     face: boolean,
     subscription: SubscriptionSnapshot | null,
+    client?: ClientDevice,
   ) {
-    const token = await this.signToken(user, face);
+    const token = await this.startSession(user, face, meta, client);
 
     const newDevice = await this.securityAudit.isNewDeviceLogin(
       user.id,
@@ -260,7 +309,12 @@ export class AuthService {
     return this.formatUser(user);
   }
 
-  async updateProfile(userId: string, dto: UpdateProfileDto, face: boolean) {
+  async updateProfile(
+    userId: string,
+    dto: UpdateProfileDto,
+    face: boolean,
+    sid: string | null,
+  ) {
     const user = await this.userRepo.findOne({
       where: { id: userId },
       relations: ['company'],
@@ -294,7 +348,8 @@ export class AuthService {
     }
 
     const saved = await this.userRepo.save(user);
-    const accessToken = await this.signToken(saved, face);
+    const accessToken = await this.signToken(saved, sid, face);
+    await this.extendSession(sid, accessToken);
 
     return {
       accessToken,
@@ -324,10 +379,17 @@ export class AuthService {
     return this.formatUser(saved);
   }
 
+  /**
+   * Parol o'zgarganda JORIY qurilmadan boshqa hamma qurilma chiqadi —
+   * parolni almashtirishdan maqsad aynan begonani chiqarish. Joriy token
+   * eski (`sid` siz) bo'lsa u ham yopiladi, shuning uchun shu qurilmaga
+   * yangi sessiya ochilib, token javobda qaytadi (mijoz uni saqlaydi).
+   */
   async changePassword(
     userId: string,
     dto: ChangePasswordDto,
     meta: ClientRequestMeta,
+    current: CurrentSession,
   ) {
     if (dto.newPassword !== dto.confirmPassword) {
       throw new BadRequestException('Yangi parollar mos kelmadi');
@@ -355,6 +417,15 @@ export class AuthService {
     user.passwordHash = await this.hashPassword(dto.newPassword);
     await this.userRepo.save(user);
 
+    const revokedSessions = await this.sessions.revokeAll(
+      user.id,
+      SessionRevokeReason.PASSWORD_CHANGE,
+      { exceptSessionId: current.sid, actorId: user.id },
+    );
+    const accessToken = current.sid
+      ? undefined
+      : await this.startSession(user, current.face, meta);
+
     await this.securityAudit.record({
       event: SecurityAuditEvent.PASSWORD_CHANGE,
       success: true,
@@ -363,12 +434,22 @@ export class AuthService {
       actorRole: user.role,
       phoneAttempt: user.phone,
       meta,
+      metadata: { revokedSessions },
     });
 
-    return { message: 'Parol muvaffaqiyatli yangilandi' };
+    return {
+      message: 'Parol muvaffaqiyatli yangilandi',
+      revokedSessions,
+      ...(accessToken ? { accessToken } : {}),
+    };
   }
 
-  async updateAvatar(userId: string, avatarUrl: string, face: boolean) {
+  async updateAvatar(
+    userId: string,
+    avatarUrl: string,
+    face: boolean,
+    sid: string | null,
+  ) {
     const user = await this.userRepo.findOne({
       where: { id: userId },
       relations: ['company'],
@@ -384,7 +465,8 @@ export class AuthService {
 
     user.avatarUrl = avatarUrl;
     const saved = await this.userRepo.save(user);
-    const accessToken = await this.signToken(saved, face);
+    const accessToken = await this.signToken(saved, sid, face);
+    await this.extendSession(sid, accessToken);
 
     return {
       accessToken,
@@ -392,7 +474,7 @@ export class AuthService {
     };
   }
 
-  async removeAvatar(userId: string, face: boolean) {
+  async removeAvatar(userId: string, face: boolean, sid: string | null) {
     const user = await this.userRepo.findOne({
       where: { id: userId },
       relations: ['company'],
@@ -405,7 +487,8 @@ export class AuthService {
     deleteLocalUpload(user.avatarUrl);
     user.avatarUrl = null;
     const saved = await this.userRepo.save(user);
-    const accessToken = await this.signToken(saved, face);
+    const accessToken = await this.signToken(saved, sid, face);
+    await this.extendSession(sid, accessToken);
 
     return {
       accessToken,

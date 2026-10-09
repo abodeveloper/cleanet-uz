@@ -6,6 +6,7 @@ import {
   useCompanyAllowedActions,
   useCompanyPermissions,
 } from '@/modules/companies/hooks/useCompanyBranding';
+import { sessionsApi } from '@/modules/sessions/sessions.api';
 import { AppTopBar } from '~/components/app/AppTopBar';
 import { AppearancePanel } from '~/components/app/AppearancePanel';
 import {
@@ -59,6 +60,9 @@ export default function MoreScreen() {
           style: 'destructive',
           onPress: () => {
             void (async () => {
+              // Server shu qurilma qatorini yopsin — javob kutilmaydi.
+              const token = useAuthStore.getState().token;
+              void sessionsApi.logout(token).catch(() => undefined);
               await logout();
               router.replace('/login');
             })();

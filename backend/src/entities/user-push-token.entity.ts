@@ -27,6 +27,14 @@ export class UserPushToken extends BaseTenantEntity {
   @Column({ type: 'varchar', length: 20, nullable: true })
   platform: string | null;
 
+  /**
+   * Qaysi kirish (`user_sessions`) ro'yxatdan o'tkazgan. Sessiya yopilganda
+   * token ham o'chiriladi — aks holda chiqarib yuborilgan telefon buyurtma
+   * xabarlarini olishda davom etardi. Eski yozuvlarda bo'sh.
+   */
+  @Column({ name: 'session_id', type: 'uuid', nullable: true })
+  sessionId: string | null;
+
   /** Oxirgi ro'yxatdan o'tish — eskirgan qurilmalarni tozalash uchun. */
   @Column({ name: 'last_seen_at', type: 'timestamptz' })
   lastSeenAt: Date;

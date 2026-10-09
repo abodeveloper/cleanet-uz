@@ -8,7 +8,8 @@ export type SecurityAuditEvent =
   | 'user_created'
   | 'user_updated'
   | 'user_deleted'
-  | 'user_password_reset';
+  | 'user_password_reset'
+  | 'session_revoked';
 
 export interface SecurityAuditRow {
   id: string;
@@ -37,6 +38,7 @@ export const SECURITY_AUDIT_EVENTS: SecurityAuditEvent[] = [
   'user_updated',
   'user_deleted',
   'user_password_reset',
+  'session_revoked',
 ];
 
 export type SecurityAuditCategory = 'all' | 'auth' | 'users';
@@ -48,6 +50,7 @@ export const SECURITY_AUTH_EVENTS: SecurityAuditEvent[] = [
   'password_reset_request',
   'password_reset_success',
   'password_reset_failure',
+  'session_revoked',
 ];
 
 export const SECURITY_USER_EVENTS: SecurityAuditEvent[] = [

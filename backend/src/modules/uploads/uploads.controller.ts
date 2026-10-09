@@ -198,6 +198,7 @@ export class UploadsController {
       userId,
       avatarUrl,
       Boolean(user.face),
+      user.sid ?? null,
     );
 
     return {

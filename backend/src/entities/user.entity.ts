@@ -30,6 +30,19 @@ export class User extends BaseTenantEntity {
   @Column({ name: 'is_active', default: true })
   isActive: boolean;
 
+  /**
+   * `sid` siz (sessiyalar jadvalidan OLDIN berilgan) tokenlar shu vaqtdan
+   * oldin imzolangan bo'lsa rad etiladi. Ular qurilma qatoriga bog'lanmagan,
+   * shuning uchun parol o'zgarganda ularni yopishning yagona yo'li shu.
+   * Eski tokenlar muddati (`JWT_EXPIRES_IN`) o'tgach ustun ortiqcha bo'ladi.
+   */
+  @Column({
+    name: 'legacy_tokens_invalid_before',
+    type: 'timestamptz',
+    nullable: true,
+  })
+  legacyTokensInvalidBefore: Date | null;
+
   /** Belgilangan oylik (oklad). Payroll'da davrga proporsional hisoblanadi. */
   @Column({
     name: 'monthly_salary',

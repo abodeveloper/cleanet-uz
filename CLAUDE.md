@@ -2372,6 +2372,53 @@ rad etiladi, rasm diskka yozilmaydi), frontend
 `modules/face-auth/face-login.spec.ts` (ikkala mijoz sinovni hal qiladi,
 kadr ko'zgulanmaydi, rozilik).
 
+## Qurilma sessiyalari — parol o'zgarsa boshqalar CHIQADI
+
+Ilgari token faqat imzo bo'yicha tekshirilardi: parol o'zgargandan keyin
+ham ikkinchi qurilma token muddati (7 kun) tugaguncha ishlayverardi.
+Foydalanuvchi buni «parol o'zgarsa profildan chiqib ketmayapti» deb
+ko'rsatgan. Endi har kirish — `user_sessions` qatori, tokenda `sid`, va
+`JwtStrategy` har so'rovda qator yopilmaganini tekshiradi.
+
+**Qachon yopiladi** (`SessionRevokeReason`):
+- o'zi parolni o'zgartirdi — JORIY qurilmadan boshqasi (`exceptSessionId`);
+- SMS bilan tiklandi, rahbar/platforma yangi parol berdi — HAMMASI;
+- hisob bloklandi yoki ishdan bo'shatildi — HAMMASI (aks holda qayta
+  ochilganda o'g'irlangan eski sessiya tirilardi);
+- qo'lda: «Chiqish», «Chiqarish», «Boshqa qurilmalardan chiqish».
+
+**Yopish UCH narsani birga qiladi** (`SessionsService.close`), aks holda
+«chiqarildi» yarim bo'lardi: qator + tekshiruv keshi (keyingi so'rov
+DARHOL 401, 30 soniya kutilmaydi); ochiq SSE oqimiga `session_revoked`
+yuboriladi va u uziladi (ekran login'ga o'tadi); shu sessiya ro'yxatdan
+o'tkazgan push token o'chadi (chiqarilgan telefon xabar olmasin).
+
+**Eski tokenlar (`sid` siz)** — `users.legacy_tokens_invalid_before` dan
+oldin imzolangani rad etiladi. Joriy token eski bo'lsa parol o'zgarganda
+u ham yopiladi, shuning uchun `changePassword` shu qurilmaga yangi token
+qaytaradi va mijoz uni SAQLAYDI. Eski tokenlar muddati o'tgach ustun
+ortiqcha bo'ladi.
+
+**«Bitta akkaunt — bitta qurilma» cheklovi ATAYLAB YO'Q** (foydalanuvchi
+bilan kelishilgan): rahbar kompyuter va telefonni birga ishlatadi, xodim
+telefon almashtirsa bekordan chiqib ketardi. Bitta login bilan bir nechta
+odam ishlashi «Faol qurilmalar» ro'yxatida ko'rinadi, rahbar o'zi chiqaradi.
+Kerak bo'lib qolsa — «bitta web + bitta telefon» shaklida.
+
+**Qoidalar:**
+- Parolni almashtiradigan yangi yo'l yozsang `sessions.revokeAll(...)` ni
+  chaqir (guard `\w+.passwordHash =` dan keyin shuni qidiradi).
+- Token beradigan har joy `signToken(user, sid, face)` — `sid` UZATILADI
+  (profil/avatar qayta beradi), aks holda qurilma ro'yxatdan «yo'qoladi».
+- Yangi SSE ulanishi sessiya kanaliga ham obuna bo'lsin.
+
+UI: web «Sozlamalar → Qurilmalar» (`?tab=devices`) va xodim sahifasidagi
+«Faol qurilmalar» (faqat rahbar) — bitta komponent `ActiveSessionsCard`;
+mobil `app/settings/devices.tsx`. Umumiy qatlam `modules/sessions`
+(qurilma nomi `describeSession`). Mobil kirishda `clientPlatform` va
+`deviceName` yuboradi — RN brauzer User-Agent'ini bermaydi.
+Guard: `modules/auth/session-revoke.spec.ts`.
+
 ## Platforma (super admin) tomoni
 
 **Platformaning o'z korxonasi mijoz EMAS.** Super admin ham bir korxonaga

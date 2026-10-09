@@ -31,3 +31,20 @@ export function deviceFingerprint(userAgent: string | null | undefined): string 
   const form = /iPhone|iPad|Android|Mobile/.test(ua) ? 'mobile' : 'desktop';
   return `${form}:${os}:${browser}`;
 }
+
+export type ClientPlatform = 'web' | 'ios' | 'android';
+
+/**
+ * Mijoz platformasini o'zi aytmasa (eski mobil ilova) — User-Agent dan.
+ * React Native so'rovlari brauzer UA'sini yubormaydi: Android'da
+ * «okhttp/…», iOS'da «<ilova>/… CFNetwork/… Darwin/…». Telefondagi
+ * BRAUZER esa «Mozilla/…» bilan boshlanadi — u web.
+ */
+export function inferClientPlatform(
+  userAgent: string | null | undefined,
+): ClientPlatform {
+  const ua = userAgent ?? '';
+  if (/okhttp/i.test(ua)) return 'android';
+  if (/CFNetwork|Darwin/.test(ua) && !/Mozilla/.test(ua)) return 'ios';
+  return 'web';
+}

@@ -10,7 +10,12 @@ import { EmploymentPeriod } from '../../entities/employment-period.entity';
 import { User } from '../../entities/user.entity';
 import { TenantService } from '../../common/services/tenant.service';
 import { SecurityAuditService } from '../../common/services/security-audit.service';
-import { SecurityAuditEvent, UserRole } from '../../common/enums';
+import {
+  SecurityAuditEvent,
+  SessionRevokeReason,
+  UserRole,
+} from '../../common/enums';
+import { SessionsService } from '../auth/sessions.service';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import type { ClientRequestMeta } from '../../common/utils/request-meta.util';
 import { businessDayKeyOf } from '../../common/utils/business-time.util';
@@ -55,6 +60,7 @@ export class EmploymentService {
     private readonly tenantService: TenantService,
     private readonly securityAudit: SecurityAuditService,
     private readonly payrollService: PayrollService,
+    private readonly sessions: SessionsService,
   ) {}
 
   private today(): string {
@@ -211,6 +217,14 @@ export class EmploymentService {
         await manager.update(User, { id: worker.id }, { isActive: false });
       }
     });
+
+    // Ishdan ketgan xodimning qurilmalari yopiladi — qayta ishga olinganda
+    // eski sessiya tirilib qolmasin.
+    if (worker.isActive) {
+      await this.sessions.revokeAll(worker.id, SessionRevokeReason.DEACTIVATED, {
+        actorId: actor.userId,
+      });
+    }
 
     await this.audit(worker, actor, meta, {
       employmentEnd: { from: null, to: dto.endedOn },

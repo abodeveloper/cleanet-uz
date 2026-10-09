@@ -85,6 +85,15 @@ export function useRealtimeStream() {
         return;
       }
 
+      // Qurilma chiqarildi — keyingi so'rovni kutmasdan login'ga.
+      if (event.kind === 'session_revoked') {
+        source?.close();
+        void useAuthStore.getState().logout();
+        routerRef.current.replace('/login');
+        appToast.info('sessions.revokedHere');
+        return;
+      }
+
       if (event.kind === 'ops') {
         for (const key of OPS_QUERY_KEYS[event.topic] ?? []) {
           void queryClient.invalidateQueries({ queryKey: key });

@@ -14,6 +14,7 @@ import {
   Timer,
   ImagePlus,
   KeyRound,
+  MonitorSmartphone,
   Link2,
   CalendarClock,
   TriangleAlert,
@@ -94,6 +95,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ActiveSessionsCard } from "@/components/users/ActiveSessionsCard";
 import { SubscriptionSettingsPanel } from "@/components/subscription/SubscriptionSettingsPanel";
 import { PlatformSubscriptionRulesTab } from "@/components/platform/PlatformSubscriptionRulesTab";
 import { NotificationSettingsTab } from "@/components/notifications/NotificationSettingsTab";
@@ -643,6 +645,7 @@ export function SettingsPage() {
     ? ([
         "profile",
         "password",
+        "devices",
         "telegram",
         "company",
         "work-rules",
@@ -659,6 +662,7 @@ export function SettingsPage() {
       ? ([
           "profile",
           "password",
+          "devices",
           "telegram",
           "platform-bot",
           "platform-contacts",
@@ -667,7 +671,7 @@ export function SettingsPage() {
           "platform-sms",
           "platform-click",
         ] as const)
-      : (["profile", "password", "telegram"] as const);
+      : (["profile", "password", "devices", "telegram"] as const);
   const [tab, setTab] = useUrlTabs(
     "tab",
     settingsTabs,
@@ -909,6 +913,10 @@ export function SettingsPage() {
           <TabsTrigger value="password" className={settingsNavItem}>
             <KeyRound className="size-4 shrink-0" />
             {t("settings.tabs.password")}
+          </TabsTrigger>
+          <TabsTrigger value="devices" className={settingsNavItem}>
+            <MonitorSmartphone className="size-4 shrink-0" />
+            {t("settings.tabs.devices")}
           </TabsTrigger>
           <TabsTrigger value="telegram" className={settingsNavItem}>
             <Link2 className="size-4 shrink-0" />
@@ -1314,6 +1322,10 @@ export function SettingsPage() {
                 </Form>
               </CardContent>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="devices" className="mt-0">
+            <ActiveSessionsCard owner={{ kind: "me" }} />
           </TabsContent>
 
           {isSuperAdmin && (

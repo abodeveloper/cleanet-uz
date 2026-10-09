@@ -15,13 +15,14 @@ import {
   AuthOtpPurpose,
 } from '../../entities/auth-otp-code.entity';
 import { User } from '../../entities/user.entity';
-import { SecurityAuditEvent } from '../../common/enums';
+import { SecurityAuditEvent, SessionRevokeReason } from '../../common/enums';
 import { SecurityAuditService } from '../../common/services/security-audit.service';
 import type { ClientRequestMeta } from '../../common/utils/request-meta.util';
 import { TelegramApiService } from '../telegram-bot/telegram-api.service';
 import { TelegramLinkService } from '../telegram-bot/telegram-link.service';
 import { COPY } from '../telegram-bot/telegram-copy';
 import { normalizeUzPhone } from '../telegram-bot/telegram.types';
+import { SessionsService } from './sessions.service';
 
 const OTP_TTL_MS = 5 * 60_000;
 const OTP_MAX_ATTEMPTS = 5;
@@ -39,6 +40,7 @@ export class AuthOtpService {
     private readonly userRepo: Repository<User>,
     private readonly telegramApi: TelegramApiService,
     private readonly securityAudit: SecurityAuditService,
+    private readonly sessions: SessionsService,
   ) {}
 
   async requestPasswordReset(rawPhone: string, meta: ClientRequestMeta) {
@@ -219,6 +221,13 @@ export class AuthOtpService {
     await this.userRepo.save(user);
     otp.consumedAt = new Date();
     await this.otpRepo.save(otp);
+    // Parol tiklanadi — demak eski parolga ishonch yo'q: hamma qurilma
+    // chiqadi (tiklayotgan odam hali tizimga kirmagan, joriy qurilma yo'q).
+    const revokedSessions = await this.sessions.revokeAll(
+      user.id,
+      SessionRevokeReason.PASSWORD_RESET,
+      { actorId: user.id },
+    );
 
     await this.securityAudit.record({
       event: SecurityAuditEvent.PASSWORD_RESET_SUCCESS,
@@ -228,6 +237,7 @@ export class AuthOtpService {
       actorRole: user.role,
       phoneAttempt: phone,
       meta,
+      metadata: { revokedSessions },
     });
 
     return { success: true, message: 'Parol muvaffaqiyatli yangilandi.' };

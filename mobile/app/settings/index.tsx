@@ -7,6 +7,7 @@ import {
   ClipboardList,
   History,
   KeyRound,
+  MonitorSmartphone,
   Link2,
   PhoneCall,
   ShieldCheck,
@@ -131,6 +132,12 @@ export default function SettingsScreen() {
             icon={KeyRound}
             title={t('settings.tabs.password')}
             onPress={() => router.push('/settings/password')}
+          />
+          <Divider inset />
+          <ListRow
+            icon={MonitorSmartphone}
+            title={t('settings.tabs.devices')}
+            onPress={() => router.push('/settings/devices')}
           />
           <Divider inset />
           <ListRow
