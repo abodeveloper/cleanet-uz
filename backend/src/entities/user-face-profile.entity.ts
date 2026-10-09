@@ -9,7 +9,9 @@ import { User } from './user.entity';
  * yuzi kiritilgan?» deb ko'rib tekshirishi uchun — KICHRAYTIRILGAN holda,
  * BAZADA (`photo`). `/uploads` ga HECH QACHON yozilmaydi: u yer hamma uchun
  * ochiq beriladi, yuz rasmi esa sizib chiqsa qaytarib bo'lmaydigan
- * biometrik ma'lumot. Kirish kadrlari (sinov) umuman saqlanmaydi.
+ * biometrik ma'lumot. Kirish kadrlari faqat XAVFSIZLIK sababi bilan rad
+ * etilganda saqlanadi (`face_login_attempts`, 90 kun) — muvaffaqiyatli va
+ * sifat sababli urinishlarniki saqlanmaydi.
  *
  * Bir xodimda bitta iz: qayta kiritish eskisini almashtiradi.
  */

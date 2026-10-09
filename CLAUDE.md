@@ -2297,12 +2297,58 @@ ichkarida bo'lgan begona odam 7 kun qolavermasin. Kechikish — ko'pi bilan
   noto'g'ri odam kiritilganini) bilib bo'lmasdi. Rasm faqat
   `GET /face-auth/users/:id/photo` orqali — rahbar, o'z korxonasi, token
   bilan, `no-store`; mijozda blob bo'lib ochiladi va keshlanmaydi
-  (`FacePhotoDialog`). Ochiq manzil qilib berma. KIRISH kadrlari (sinov)
-  avvalgidek saqlanmaydi (`memoryStorage`). Rasm kiritilishidan oldingi
+  (`FacePhotoDialog`). Ochiq manzil qilib berma. Rasm kiritilishidan oldingi
   izlarda rasm yo'q (`hasPhoto: false`) — qayta kiritilsa paydo bo'ladi.
+- **Rad etilgan urinish kadrlari SAQLANADI — faqat XAVFSIZLIK sababida**
+  (`isSecurityReject`: yuz mos emas / tirik emas / kadrlar har xil odamniki).
+  Ilgari kirish kadrlari umuman saqlanmasdi va rahbar «Yuz tasdiqlanmadi»
+  xabarini olib, kim urinib ko'rganini bilmasdi. Sifat xatolari
+  (qorong'i, «yuz topilmadi») va muvaffaqiyatli kirish SAQLANMAYDI.
+  Video emas, RASM (ikki kadr); faqat RAHBAR ko'radi; ko'pi bilan 90 kun.
+
+  **Jurnal emas, ISH NAVBATI (MUHIM).** Rad etishlarning aksariyati
+  xodimning o'zi — har urinish alohida qator va xabar bo'lsa ro'yxat
+  shovqinga to'lib, haqiqiy hujum ko'milardi (foydalanuvchi shuni
+  ko'rsatgan). Shuning uchun `face_attempt_incidents` (HODISA) +
+  `face_login_attempts` (urinish va kadrlar), `FaceAttemptsService`:
+  - bitta akkauntga 15 daqiqadagi urinishlar BITTA hodisa;
+  - **avtomatik yopish faqat aniq FAKT bo'yicha** (`attemptExplainedBySuccess`,
+    sof funksiya): o'sha sinov ichida o'tdi, YOKI keyin (30 daq.) yuz bilan
+    kirildi va rad etilgan kadrdagi yuz izi o'sha odamniki. Qurilma/IP
+    bo'yicha EMAS — sexda kompyuter va Wi-Fi umumiy, hamkasb hujumi
+    yashirinardi. **Tiriklik (`spoof`) da yuz solishtirish ISHLAMAYDI** —
+    ekrandagi rasm aynan xodimning yuzi; u faqat o'sha sinov bilan yopiladi;
+  - **xabar hodisaga BITTA va faqat sinov O'TMAY tugaganda** (urinishlar
+    tugadi — darhol; tashlab ketildi — muddat o'tgach, `notifyDue` cron).
+    `notified_at` atomar egallanadi. Xodim keyingi urinishda o'tsa xabar
+    umuman ketmaydi. Rahbar navbatida faqat xabari ketganlar;
+  - rahbar qarori: «Xodimning o'zi» / «Begona odam». **«Xodimning o'zi»
+    bo'lsa kadr VA yuz izlari DARHOL o'chadi** (avtomatik yopilganda ham) —
+    begona bo'lmasa biometrikani ushlashga asos yo'q. «Begona» — dalil
+    90 kun qoladi, oyna keyingi qadamni beradi (hamma qurilmalardan
+    chiqarish, yangi parol). Qaror qayta yozilmaydi.
+  **Xavf darajasi — HUKM EMAS** (`assessIncidentRisk`, sof funksiya).
+  «Begona» deb tizim o'zi aytmaydi: yuz mos kelmagani faqat «model
+  tanimadi» degani (foydalanuvchining o'zi sinovda «ikki kadrda har xil
+  odam» bo'lib rad etilgan). Faktlardan «Yuqori xavf» belgisi: yuz
+  kiritilganiga umuman o'xshamaydi (< 0.2), tirik emas-u yuz xodimniki
+  (ekrandagi rasm), shu IP'dan 10 daqiqada boshqa akkauntlarga ham
+  urinildi. «Notanish qurilma» (kirish tarixida yo'q) YOLG'IZ yuqori xavf
+  emas — faqat sabab; kirish tarixi bo'lmasa umuman aytilmaydi. Baho
+  navbat tartibi, xabar sarlavhasi («ehtimol, parol boshqa odamda») va
+  sabablar matnini belgilaydi; qarorni rahbar beradi. «Ehtimol xodimning
+  o'zi» belgisi ATAYLAB yo'q — u rahbarni tinchlantirib, hujumni o'tkazardi.
+  Sutkada bir akkauntga 20 tadan ortig'i rasmsiz yoziladi. Bu servisdagi
+  xato kirish javobini O'ZGARTIRMAYDI (hujumchi farqni sezmasin, xodim
+  kira olsin). UI: «Sozlamalar → Yuz orqali kirish» pastida
+  `FaceIncidentsCard` («Qaror kutmoqda | Tarix», avval xulosa so'z bilan);
+  xabardagi havola `?tab=face-login&incident=<id>` (faqat rahbarga, akkaunt
+  egasiga havolasiz). Guardlar: `face-attempts.spec.ts`,
+  `face-login-flow.spec.ts`.
 - **Rozilik majburiy** (`consent_at`): yuz — biometrik ma'lumot. Rozilik
-  matni rasm VA iz saqlanishini aytadi — saqlanadigan narsa o'zgarsa
-  matnni ham yangila.
+  matni rasm, iz VA rad etilgan urinish kadrlari (90 kun) saqlanishini
+  aytadi — saqlanadigan narsa o'zgarsa matnni ham yangila (guard:
+  `face-login.spec.ts`, uchala matnda «90»).
 - **Rahbar o'z yuzisiz YOQA OLMAYDI** (`assertCanEnable`) va yoniq
   paytda o'z yuzini o'chira olmaydi — aks holda o'zini qulflab qo'yardi.
 - **Super admin tekshirilmaydi** (platformaniki). Platforma sozlamani
@@ -2353,8 +2399,8 @@ modal ICHIDA edi — doira kichrayib, qadam/matn/tugmalar ustma-ust
 taxlanardi; foydalanuvchi «xunuk» degan. Qobiq `dark` sinfini o'zi
 qo'yadi (yorug' mavzuda ham qorong'i) va `document.body` ga portal
 qilinadi (kirish kartasidagi `transform` ichida `fixed` ekranni
-qoplamaydi). «Kadrlar saqlanmaydi» izohi FAQAT kirishda — kiritishdagi
-rasm saqlanadi. Sozlamalar tabida chiziq/ramka emas, yumshoq fon
+qoplamaydi). Kadrlar haqidagi izoh FAQAT kirishda va u ochiq aytadi:
+yuz tasdiqlanmasa kadr rahbarga 90 kun saqlanadi (bu ogohlantirish ham). Sozlamalar tabida chiziq/ramka emas, yumshoq fon
 (`bg-muted/40`): qorong'i mavzuda `border` qo'pol chiqadi.
 
 **UI:** «Sozlamalar → Yuz orqali kirish» (`FaceLoginSettingsTab`) —
@@ -2398,6 +2444,16 @@ oldin imzolangani rad etiladi. Joriy token eski bo'lsa parol o'zgarganda
 u ham yopiladi, shuning uchun `changePassword` shu qurilmaga yangi token
 qaytaradi va mijoz uni SAQLAYDI. Eski tokenlar muddati o'tgach ustun
 ortiqcha bo'ladi.
+
+**Birinchi kirish — «yangi qurilma» EMAS.** `users.first_login_at`
+atomar yoziladi (`markFirstLogin`); birinchi kirishda rahbarga
+`security_first_login` («Xodim birinchi marta kirdi») boradi, «Yangi
+qurilmadan kirish» esa faqat ilgari kirgan odamga. Ilgari oldingi kirish
+topilmasa ham «yangi qurilma» ogohlantirishi ketardi. Xodimlar ro'yxatidagi
+«Faollik» ustuni «Hali kirmagan» (sariq, «Hisob ochilgan: …») ni «uzoq
+vaqt kirmagan» dan ajratadi (`hasNeverSignedIn`, web va mobil).
+Migratsiya `1792560000000-UserFirstLogin` mavjud xodimlarni jurnal,
+sessiya va oxirgi faollikdan to'ldiradi.
 
 **«Bitta akkaunt — bitta qurilma» cheklovi ATAYLAB YO'Q** (foydalanuvchi
 bilan kelishilgan): rahbar kompyuter va telefonni birga ishlatadi, xodim

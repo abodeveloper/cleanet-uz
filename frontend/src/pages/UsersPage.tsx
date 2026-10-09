@@ -46,12 +46,12 @@ import { formatPhoneOrDash } from '@/lib/phone';
 import { roleToneClass } from '@/lib/role-tone';
 import { canManageUsers } from '@/lib/role-access';
 import { cn } from '@/lib/utils';
-import { formatPresenceLabel } from '@/modules/users';
+import { formatPresenceLabel, hasNeverSignedIn } from '@/modules/users';
 import { PayStructureBadge } from '@/components/payroll/PayStructureBadge';
 
 export function UsersPage() {
   const { t } = useTranslation();
-  const { formatDateTime, formatDateAbsolute } = useFormatDate();
+  const { formatDate, formatDateTime, formatDateAbsolute } = useFormatDate();
   const { roles, creatableRoleOptions, roleFilterOptions } = useLabels();
   const navigate = useNavigate();
   const currentUser = useAuthStore((s) => s.user);
@@ -286,18 +286,35 @@ export function UsersPage() {
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
                       <div className="flex flex-col items-start gap-0.5">
-                        <Badge
-                          variant={u.isOnline ? 'success' : 'muted'}
-                          className="shrink-0"
-                        >
-                          {u.isOnline
-                            ? t('users.presence.online')
-                            : t('users.presence.offline')}
-                        </Badge>
-                        {!u.isOnline && (
-                          <span className="text-xs text-muted-foreground">
-                            {formatPresenceLabel(u, t, formatDateTime)}
-                          </span>
+                        {/* «Hali kirmagan» — «uzoq vaqt kirmagan» dan boshqa holat:
+                            rahbar uchun «parol berildimi, ilova o'rnatildimi?». */}
+                        {hasNeverSignedIn(u) ? (
+                          <>
+                            <Badge variant="warning" className="shrink-0">
+                              {t('users.presence.never')}
+                            </Badge>
+                            <span className="text-xs text-muted-foreground">
+                              {t('users.presence.accountOpened', {
+                                date: formatDate(u.createdAt),
+                              })}
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <Badge
+                              variant={u.isOnline ? 'success' : 'muted'}
+                              className="shrink-0"
+                            >
+                              {u.isOnline
+                                ? t('users.presence.online')
+                                : t('users.presence.offline')}
+                            </Badge>
+                            {!u.isOnline && (
+                              <span className="text-xs text-muted-foreground">
+                                {formatPresenceLabel(u, t, formatDateTime)}
+                              </span>
+                            )}
+                          </>
                         )}
                       </div>
                     </TableCell>

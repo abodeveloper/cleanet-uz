@@ -8,7 +8,6 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomInt } from 'crypto';
-import sharp from 'sharp';
 import { Repository } from 'typeorm';
 import { SecurityAuditEvent, UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
@@ -19,7 +18,10 @@ import { AuthFaceChallenge } from '../../entities/auth-face-challenge.entity';
 import { Company } from '../../entities/company.entity';
 import { UserFaceProfile } from '../../entities/user-face-profile.entity';
 import { User } from '../../entities/user.entity';
+import { FaceAttemptsService } from './face-attempts.service';
 import { FaceEngineService } from './face-engine.service';
+import { cosine } from './face-geometry';
+import { toStoredFacePhoto } from './face-photo';
 import {
   FACE_CHALLENGE_ACTIONS,
   FACE_CHALLENGE_MAX_ATTEMPTS,
@@ -31,9 +33,6 @@ import {
   judgeEnrollment,
   type FaceChallengeAction,
 } from './face-rules';
-
-/** Saqlanadigan rasmning eng katta tomoni (piksel). */
-const FACE_PHOTO_MAX_PX = 480;
 
 /** Login javobida — token o'rniga. */
 export interface FaceChallengeView {
@@ -63,6 +62,7 @@ export class FaceAuthService {
     private readonly engine: FaceEngineService,
     private readonly securityAudit: SecurityAuditService,
     private readonly securityAlert: SecurityAlertService,
+    private readonly attempts: FaceAttemptsService,
   ) {}
 
   /** Super admin platformaniki — korxona sozlamasi unga taalluqli emas. */
@@ -134,7 +134,7 @@ export class FaceAuthService {
           AND consumed_at IS NULL
           AND expires_at > now()
           AND attempts < $2
-      RETURNING id, user_id, action, attempts`,
+      RETURNING id, user_id, action, attempts, expires_at`,
       [challengeId, FACE_CHALLENGE_MAX_ATTEMPTS],
     );
     // Postgres drayveri UPDATE uchun `[qatorlar, soni]` qaytaradi.
@@ -145,6 +145,7 @@ export class FaceAuthService {
       user_id: string;
       action: string;
       attempts: number;
+      expires_at: Date;
     }>;
     const row = rows[0];
     if (!row) {
@@ -181,6 +182,8 @@ export class FaceAuthService {
 
     if (verdict.ok) {
       await this.consume(row.id);
+      // Yaqinda rad etilgan urinish shu odamniki bo'lsa — hodisa o'zi yopiladi.
+      await this.attempts.resolveOnSuccess(user.id, row.id, front.embedding);
       return user;
     }
 
@@ -192,12 +195,23 @@ export class FaceAuthService {
     });
     if (isSecurityReject(verdict.reason) && user.companyId) {
       // Parol to'g'ri, yuz esa emas — parol o'g'irlanganining belgisi.
-      await this.securityAlert.notifyFaceRejected({
-        companyId: user.companyId,
-        userId: user.id,
-        userName: user.fullName,
-        phone: user.phone,
+      // Kadrlar DALIL bo'lib saqlanadi va hodisaga birlashadi; rahbarga
+      // xabar hodisaga BITTA, sinov o'tmay tugaganda (`FaceAttemptsService`).
+      await this.attempts.recordRejection({
+        user,
+        challenge: { id: row.id, expiresAt: new Date(row.expires_at) },
+        reason: verdict.reason,
+        // Hukm o'xshashlikni faqat «yuz mos emas» da qaytaradi; xavf bahosi
+        // («ekrandagi rasm xodimniki») uchun u HAR DOIM kerak.
+        similarity:
+          verdict.similarity ??
+          (front.embedding.length > 0
+            ? cosine(front.embedding, profile.embedding)
+            : null),
+        frames: { front: frames.front, action: frames.action },
+        embeddings: { front: front.embedding, action: action.embedding },
         meta,
+        challengeFinished: lastAttempt,
       });
     }
 
@@ -323,14 +337,7 @@ export class FaceAuthService {
     const profile = existing ?? this.profileRepo.create({ userId, companyId });
     profile.embedding = analysis.embedding;
     // Ko'rib tekshirish uchun kichik nusxa; EXIF (joy, qurilma) tashlanadi.
-    profile.photo = await sharp(photo)
-      .rotate()
-      .resize(FACE_PHOTO_MAX_PX, FACE_PHOTO_MAX_PX, {
-        fit: 'inside',
-        withoutEnlargement: true,
-      })
-      .jpeg({ quality: 80 })
-      .toBuffer();
+    profile.photo = await toStoredFacePhoto(photo);
     profile.modelVersion = FACE_MODEL_VERSION;
     profile.consentAt = new Date();
     profile.enrolledById = actor.userId;

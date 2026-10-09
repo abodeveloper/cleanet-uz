@@ -154,9 +154,81 @@ describe('Yuz orqali kirish — kiritilgan rasm', () => {
   });
 
   it('EXIF tashlanadi va rasm kichraytiriladi', () => {
+    // Kiritilgan yuz ham, rad etilgan urinish kadri ham BITTA yordamchidan.
+    const helper = src('face-auth/face-photo.ts');
+    expect(helper).toMatch(/sharp\(image\)\s*\.rotate\(\)\s*\.resize\(/);
+    expect(helper).not.toContain('withMetadata');
     const enroll = face.slice(face.indexOf('async enroll('));
-    expect(enroll).toMatch(/sharp\(photo\)\s*\.rotate\(\)\s*\.resize\(/);
-    expect(enroll).not.toContain('withMetadata');
+    expect(enroll).toContain('toStoredFacePhoto(photo)');
+  });
+});
+
+describe('Yuz orqali kirish — rad etilgan urinish kadrlari', () => {
+  const attempts = src('face-auth/face-attempts.service.ts');
+  const entity = src('../entities/face-login-attempt.entity.ts');
+  const controller = src('face-auth/face-auth.controller.ts');
+  const alert = src('../common/services/security-alert.service.ts');
+
+  it('faqat XAVFSIZLIK sababi bilan rad etilganda saqlanadi', () => {
+    // Sifat xatolari (qorong'i, yuz topilmadi) — xodimning o'zi, saqlanmaydi.
+    const verify = face.slice(face.indexOf('async verifyChallenge('));
+    const guard = verify.indexOf('isSecurityReject(verdict.reason)');
+    expect(guard).toBeGreaterThan(-1);
+    expect(verify.indexOf('this.attempts.recordRejection(')).toBeGreaterThan(guard);
+    expect(face.match(/this\.attempts\.recordRejection\(/g)).toHaveLength(1);
+  });
+
+  it('muvaffaqiyatli kirish yaqindagi hodisani izohlashga uriniladi', () => {
+    const verify = face.slice(face.indexOf('async verifyChallenge('));
+    const ok = verify.slice(verify.indexOf('if (verdict.ok) {'));
+    expect(ok.slice(0, ok.indexOf('return user;'))).toContain(
+      'this.attempts.resolveOnSuccess(user.id, row.id, front.embedding)',
+    );
+  });
+
+  it('xabar hodisaga BITTA — faqat hodisa servisidan, atomar egallab', () => {
+    // Har urinishda xabar ketganda rahbar shovqinga ko'milardi.
+    expect(face).not.toContain('notifyFaceRejected');
+    const once = attempts.slice(attempts.indexOf('private async notifyOnce('));
+    expect(once).toMatch(/notifiedAt: IsNull\(\), status: 'open' \}/);
+    expect(attempts.match(/notifyFaceRejected\(/g)).toHaveLength(1);
+  });
+
+  it('«xodimning o‘zi» bo‘lsa kadr VA izlar darhol o‘chiriladi', () => {
+    const close = attempts.slice(attempts.indexOf('private async closeAsEmployee('));
+    for (const col of ['frontPhoto: null', 'actionPhoto: null', 'frontEmbedding: null', 'actionEmbedding: null']) {
+      expect(close).toContain(col);
+    }
+  });
+
+  it('kadrlar kichraytirilib bazada turadi, diskka yozilmaydi', () => {
+    expect(attempts).toContain('toStoredFacePhoto(input.frames.front)');
+    expect(attempts).toContain('toStoredFacePhoto(input.frames.action)');
+    expect(attempts).not.toMatch(/writeFile|\/uploads/);
+    expect(entity).toMatch(/name: 'front_photo', type: 'bytea', nullable: true, select: false/);
+    expect(entity).toMatch(/name: 'action_photo', type: 'bytea', nullable: true, select: false/);
+  });
+
+  it('muddati o‘tgani o‘chiriladi va kunlik chegara bor', () => {
+    expect(src('face-auth/face-rules.ts')).toContain(
+      'FACE_ATTEMPT_RETENTION_DAYS = 90',
+    );
+    expect(attempts).toMatch(/@Cron\([^)]*\)\s*async purgeExpired\(/);
+    expect(attempts).toContain('FACE_ATTEMPT_PHOTOS_PER_DAY');
+  });
+
+  it('kadr faqat rahbarga, token bilan va keshlanmasdan', () => {
+    expect(controller).toMatch(/@Roles\(UserRole\.COMPANY_ADMIN\)\s*export class FaceAuthController/);
+    const photo = controller.slice(controller.indexOf("@Get('attempts/:id/photo/:frame')"));
+    expect(photo).toContain("@Header('Cache-Control', 'private, no-store')");
+    // Boshqa korxonaning urinishi id bilan ochilmasin.
+    expect(attempts).toMatch(/andWhere\('a\.companyId = :companyId'/);
+  });
+
+  it('xabardagi havola faqat rahbarga — akkaunt egasiga emas', () => {
+    const fn = alert.slice(alert.indexOf('async notifyFaceRejected('));
+    expect(fn).toMatch(/admin && attemptUrl/);
+    expect(fn).toContain('body: admin ? adminBody : ownerBody');
   });
 });
 

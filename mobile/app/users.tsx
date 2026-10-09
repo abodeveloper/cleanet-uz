@@ -6,6 +6,7 @@ import type { UserItem } from '@/modules/users';
 import {
   CREATABLE_ROLES,
   formatPresenceLabel,
+  hasNeverSignedIn,
   useCreateUser,
 } from '@/modules/users';
 import { useTelephonyEnabled } from '@/modules/companies/hooks/useCompanyBranding';
@@ -212,7 +213,13 @@ function UserCard({
               ? t('users.presence.online')
               : formatPresenceLabel(user, t, formatDateTime)
           }
-          tone={user.isOnline ? 'success' : 'neutral'}
+          tone={
+            user.isOnline
+              ? 'success'
+              : hasNeverSignedIn(user)
+                ? 'warning'
+                : 'neutral'
+          }
         />
         {telephonyEnabled && user.telephonyExtension ? (
           <Badge

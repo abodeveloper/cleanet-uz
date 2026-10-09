@@ -35,6 +35,7 @@ import {
   currentPeriod,
   lastEndedPeriod,
   formatPresenceLabel,
+  hasNeverSignedIn,
   type UpdateUserFormData,
   type UserItem,
 } from "@/modules/users";
@@ -589,16 +590,22 @@ export function UserDetailPage() {
             <MetricValue muted={!user.isOnline}>
               {user.isOnline
                 ? t("users.presence.online")
-                : t("users.presence.offline")}
+                : hasNeverSignedIn(user)
+                  ? t("users.presence.never")
+                  : t("users.presence.offline")}
             </MetricValue>
           }
           sub={
             user.isOnline
               ? t("users.detail.onlineSub")
-              : formatPresenceLabel(user, t, formatDateTime)
+              : hasNeverSignedIn(user)
+                ? t("users.presence.accountOpened", {
+                    date: formatDateTime(user.createdAt),
+                  })
+                : formatPresenceLabel(user, t, formatDateTime)
           }
           hint={t("users.detail.presenceHint")}
-          tone={user.isOnline ? "green" : "default"}
+          tone={user.isOnline ? "green" : hasNeverSignedIn(user) ? "amber" : "default"}
           className="min-w-0 shadow-(--shadow-card)"
         />
       </div>

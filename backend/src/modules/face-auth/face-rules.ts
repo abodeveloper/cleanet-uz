@@ -26,6 +26,98 @@ export const FACE_SAME_PERSON_MIN = 0.5;
 export const FACE_CHALLENGE_TTL_MS = 2 * 60_000;
 export const FACE_CHALLENGE_MAX_ATTEMPTS = 3;
 
+/**
+ * Rad etilgan urinish kadrlari shuncha kun saqlanadi, keyin o'chiriladi.
+ * Biometrik ma'lumot — abadiy yotmasin; 90 kun nizoni ko'rib chiqishga
+ * yetadi (foydalanuvchi bilan kelishilgan).
+ */
+export const FACE_ATTEMPT_RETENTION_DAYS = 90;
+/**
+ * Bir akkaunt bo'yicha sutkada rasmli urinishlar chegarasi. Undan keyin
+ * urinish rasmsiz yoziladi — iz qoladi, baza spam bilan to'lmaydi.
+ */
+export const FACE_ATTEMPT_PHOTOS_PER_DAY = 20;
+
+/**
+ * Bitta akkauntga shu oraliqdagi rad etishlar BITTA hodisa bo'ladi —
+ * xodim qorong'ida uch marta urinsa rahbar uch qator va uch xabar emas,
+ * bitta hodisa ko'radi.
+ */
+export const FACE_INCIDENT_GROUP_MS = 15 * 60_000;
+/**
+ * Rad etishdan keyin shu vaqt ichida YUZ BILAN muvaffaqiyatli kirilsa,
+ * hodisa avtomatik «xodimning o'zi» bo'lib yopilishi mumkin (shartlari —
+ * `attemptExplainedBySuccess`).
+ */
+export const FACE_INCIDENT_AUTO_CLOSE_MS = 30 * 60_000;
+
+/** Hodisa sababi — eng shubhalisi ko'rsatiladi. */
+const REASON_SEVERITY: Partial<Record<FaceRejectReason, number>> = {
+  face_mismatch: 1,
+  frames_mismatch: 2,
+  spoof: 3,
+};
+
+export function moreSevereReason(a: string, b: string): string {
+  const sa = REASON_SEVERITY[a as FaceRejectReason] ?? 0;
+  const sb = REASON_SEVERITY[b as FaceRejectReason] ?? 0;
+  return sb > sa ? b : a;
+}
+
+/** Rad etilgan urinishning solishtirishga yaraydigan izlari. */
+export interface RejectedAttemptEvidence {
+  reason: string;
+  challengeId: string | null;
+  /** Rad etilgan kadrlarning yuz izlari (yuz topilganlari). */
+  embeddings: number[][];
+}
+
+/** Keyingi MUVAFFAQIYATLI yuz tekshiruvi. */
+export interface PassedFaceCheck {
+  challengeId: string;
+  embedding: number[];
+}
+
+/**
+ * Rad etilgan urinishni keyingi muvaffaqiyatli kirish «xodimning o'zi
+ * edi» deb izohlaydimi. Bu TAXMIN emas — faqat ikki aniq fakt:
+ *
+ * 1. O'SHA sinov ichida o'tdi — bitta parol kiritishning ichida, kamera
+ *    oldida turgan odam keyingi urinishda tasdiqlandi.
+ * 2. Rad etilgan kadrdagi yuz keyin tasdiqlangan yuz bilan BIR ODAMniki
+ *    (masalan qorong'ida rad etildi, yorug'da o'tdi).
+ *
+ * Qurilma yoki IP bo'yicha izohlanmaydi: sexda kompyuter va Wi-Fi umumiy —
+ * hamkasb urinib, keyin xodim o'sha kompyuterdan kirsa hujum yashirinardi.
+ *
+ * TIRIKLIK sababida (`spoof`) 2-fakt ISHLAMAYDI: ekrandagi rasm aynan
+ * xodimning yuzi, ya'ni u albatta «mos» chiqadi. U faqat 1-fakt bilan.
+ */
+export function attemptExplainedBySuccess(
+  attempt: RejectedAttemptEvidence,
+  passed: PassedFaceCheck,
+): boolean {
+  if (attempt.challengeId && attempt.challengeId === passed.challengeId) {
+    return true;
+  }
+  if (attempt.reason === 'spoof') return false;
+  if (attempt.embeddings.length === 0) return false;
+  return attempt.embeddings.every(
+    (e) => cosine(e, passed.embedding) >= FACE_MATCH_THRESHOLD,
+  );
+}
+
+/** Hodisa faqat HAMMA urinishi izohlansa yopiladi. */
+export function incidentExplainedBySuccess(
+  attempts: RejectedAttemptEvidence[],
+  passed: PassedFaceCheck,
+): boolean {
+  return (
+    attempts.length > 0 &&
+    attempts.every((a) => attemptExplainedBySuccess(a, passed))
+  );
+}
+
 /** Model versiyasi — o'zgarsa eski yuz izlari solishtirilmaydi. */
 export const FACE_MODEL_VERSION = 'sface-2021dec';
 
@@ -156,3 +248,92 @@ export const FACE_REJECT_MESSAGES: Record<FaceRejectReason, string> = {
   spoof: 'Yuz tasdiqlanmadi. Qaytadan urinib ko‘ring.',
   face_mismatch: 'Yuz tasdiqlanmadi. Qaytadan urinib ko‘ring.',
 };
+
+// ── Hodisa XAVF darajasi ───────────────────────────────────────────────
+
+/**
+ * Shundan past o'xshashlik — qorong'i yoki burchak emas, deyarli aniq
+ * BOSHQA odam. SFace'da bir odam odatda 0.5+, yomon yorug'likda ham
+ * ~0.3 atrofida; begonalar esa 0 — 0.2 oralig'ida.
+ */
+export const FACE_STRANGER_SIMILARITY = 0.2;
+/** Shu oraliqda bir IP'dan BOSHQA akkauntlarga urinish — `many_accounts`. */
+export const FACE_MULTI_ACCOUNT_WINDOW_MS = 10 * 60_000;
+
+/**
+ * Xavf sababi — har biri bazadagi FAKT, taxmin emas:
+ * - `face_unlike` — kadrdagi yuz kiritilgan yuzga umuman o'xshamaydi;
+ * - `photo_of_employee` — yuz xodimniki, lekin tirik emas: kimdir uning
+ *   rasmini ekrandan ko'rsatgan (ataylab aldash);
+ * - `many_accounts` — shu IP'dan qisqa vaqtda boshqa akkauntlarga ham
+ *   urinildi (parollar ro'yxati bilan urinib ko'rish belgisi);
+ * - `unknown_device` — bu akkauntga shu qurilma va shu IP'dan hech qachon
+ *   kirilmagan (kirish tarixi bo'lmasa — aytilmaydi).
+ */
+export type FaceRiskReason =
+  | 'face_unlike'
+  | 'photo_of_employee'
+  | 'many_accounts'
+  | 'unknown_device';
+
+export interface IncidentRiskSignals {
+  attempts: { reason: string; similarity: number | null }[];
+  /** Shu IP'dan oxirgi daqiqalarda urinilgan BOSHQA akkauntlar soni. */
+  otherAccountsFromIp: number;
+  /** `null` — akkauntda kirish tarixi yo'q, ya'ni solishtirib bo'lmaydi. */
+  deviceSeenBefore: boolean | null;
+}
+
+export interface IncidentRisk {
+  level: 'high' | 'normal';
+  reasons: FaceRiskReason[];
+}
+
+/** Bu sabablarning BITTASI ham yuqori xavf uchun yetarli. */
+const STRONG_RISK: ReadonlySet<FaceRiskReason> = new Set([
+  'face_unlike',
+  'photo_of_employee',
+  'many_accounts',
+]);
+
+/**
+ * Xavf darajasi — HUKM EMAS. «Begona» deyishni tizim o'zi qilmaydi: yuz
+ * mos kelmagani faqat «model tanimadi» degani (qorong'i, burchak). Baho
+ * navbat tartibi va xabar ohangini belgilaydi, qarorni rahbar beradi.
+ *
+ * `unknown_device` YOLG'IZ yuqori xavf emas — xodim telefonini
+ * almashtirgan bo'lishi mumkin; u faqat sabab sifatida ko'rsatiladi.
+ */
+export function assessIncidentRisk(s: IncidentRiskSignals): IncidentRisk {
+  const reasons: FaceRiskReason[] = [];
+  const has = (r: (a: IncidentRiskSignals['attempts'][number]) => boolean) =>
+    s.attempts.some(r);
+
+  if (
+    has(
+      (a) =>
+        a.reason !== 'spoof' &&
+        a.similarity !== null &&
+        a.similarity < FACE_STRANGER_SIMILARITY,
+    )
+  ) {
+    reasons.push('face_unlike');
+  }
+  if (
+    has(
+      (a) =>
+        a.reason === 'spoof' &&
+        a.similarity !== null &&
+        a.similarity >= FACE_MATCH_THRESHOLD,
+    )
+  ) {
+    reasons.push('photo_of_employee');
+  }
+  if (s.otherAccountsFromIp > 0) reasons.push('many_accounts');
+  if (s.deviceSeenBefore === false) reasons.push('unknown_device');
+
+  return {
+    level: reasons.some((r) => STRONG_RISK.has(r)) ? 'high' : 'normal',
+    reasons,
+  };
+}

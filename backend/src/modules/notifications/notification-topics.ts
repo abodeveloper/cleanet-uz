@@ -959,6 +959,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     channels: STAFF_CHANNELS,
     examples: [
       {
+        id: 'security_first_login',
+        text: 'Xodim birinchi marta kirdi',
+        who: 'Rahbar',
+        when: 'Yangi xodim hisobiga birinchi marta kirganda',
+      },
+      {
         id: 'security_new_device',
         text: 'Yangi qurilmadan kirish',
         who: 'Rahbar',
@@ -1218,6 +1224,7 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   expense_approved: 'expense',
   expense_rejected: 'expense',
 
+  security_first_login: 'security',
   security_new_device: 'security',
   security_login_bruteforce: 'security',
   security_face_rejected: 'security',

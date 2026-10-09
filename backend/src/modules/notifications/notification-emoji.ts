@@ -111,6 +111,7 @@ const TYPE_EMOJI: Record<string, string> = {
   // Qarz
   debt_reminder: '📅',
   // Xavfsizlik
+  security_first_login: '👋',
   security_new_device: '🔐',
   security_login_bruteforce: '🚨',
   security_face_rejected: '🛑',

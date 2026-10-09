@@ -15,6 +15,7 @@ import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import {
   CREATABLE_ROLES,
   formatPresenceLabel,
+  hasNeverSignedIn,
   useDeleteUser,
   useToggleUserActive,
   useUpdateUser,
@@ -278,7 +279,13 @@ export default function UserDetailScreen() {
                 ? t("users.presence.online")
                 : formatPresenceLabel(user, t, formatDateTime)
             }
-            tone={user.isOnline ? "success" : "default"}
+            tone={
+              user.isOnline
+                ? "success"
+                : hasNeverSignedIn(user)
+                  ? "warning"
+                  : "default"
+            }
           />
         </MetricGrid>
 

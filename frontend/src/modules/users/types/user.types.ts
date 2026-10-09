@@ -16,6 +16,8 @@ export interface UserItem {
   isOnline?: boolean;
   /** Oxirgi faollik (ISO). */
   lastSeenAt?: string | null;
+  /** Birinchi kirish (ISO). `null` — hisob ochilgan, lekin HALI KIRMAGAN. */
+  firstLoginAt?: string | null;
   createdAt: string;
   /** Ish haqi rejasi turi — reja yo‘q bo‘lsa null. */
   payStructure?: UserPayStructure | null;

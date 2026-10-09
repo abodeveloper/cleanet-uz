@@ -31,6 +31,8 @@ export { CompanyNotificationSettings } from './company-notification-settings.ent
 export { CompanyRuleSection } from './company-rule-section.entity';
 export { UserPushToken } from './user-push-token.entity';
 export { UserSession } from './user-session.entity';
+export { FaceLoginAttempt } from './face-login-attempt.entity';
+export { FaceAttemptIncident } from './face-attempt-incident.entity';
 export { PayrollSettings } from './payroll-settings.entity';
 export { Payroll } from './payroll.entity';
 export { PayrollEntry } from './payroll-entry.entity';

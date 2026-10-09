@@ -78,6 +78,24 @@ describe('yuz orqali kirish — mijozlar', () => {
     expect(dialog.match(/disabled=\{blocked/g)).toHaveLength(2);
   });
 
+  it('rozilik va kirish izohi saqlanadigan narsani AYTADI', () => {
+    // Rad etilgan urinish kadrlari 90 kun saqlanadi — matn buni yashirsa,
+    // rozilik yolg'on bo'lib qoladi (CLAUDE.md: saqlanadigan narsa o'zgarsa
+    // matn ham o'zgaradi). «Saqlanmaydi» deb qayta yozilsa bu test qizil.
+    for (const loc of ['uz-latn', 'uz-cyrl', 'ru', 'en']) {
+      const text = read(`frontend/src/i18n/locales/${loc}.ts`);
+      const block = text.slice(text.indexOf('\n  faceLogin: {'));
+      for (const key of ['consent', 'secureNote', 'privacy']) {
+        const line = block.match(new RegExp(`\\n      ${key}: ([^\\n]+)`))?.[1] ?? '';
+        expect({ loc, key, has90: line.includes('90') }).toEqual({
+          loc,
+          key,
+          has90: true,
+        });
+      }
+    }
+  });
+
   it('mobil — faqat kirish; yoqish va yuz kiritish web’da', () => {
     const step = read('mobile/src/features/auth/FaceChallengeStep.tsx');
     expect(step).toContain('FACE_LOGIN_PATH');

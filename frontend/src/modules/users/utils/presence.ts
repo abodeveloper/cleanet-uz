@@ -1,14 +1,30 @@
 /** Xodim faolligi — onlayn (SSE) + oxirgi ko‘rilgan vaqt. */
 
+interface PresenceInput {
+  isOnline?: boolean;
+  lastSeenAt?: string | null;
+  /** `null` — hisob ochilgan, lekin xodim HALI KIRMAGAN. */
+  firstLoginAt?: string | null;
+}
+
+/**
+ * Xodim hisob ochilgandan beri umuman kirmaganmi. Bu «uzoq vaqt kirmagan»
+ * dan BOSHQA holat: rahbar uchun «parolni berdimmi, ilovani o'rnatdimi?»
+ * degan savol. Maydon kelmasa (eski javob) — oxirgi faollikka qaraladi.
+ */
+export function hasNeverSignedIn(input: PresenceInput): boolean {
+  if (input.isOnline) return false;
+  if (input.firstLoginAt !== undefined) return input.firstLoginAt === null;
+  return !input.lastSeenAt;
+}
+
 export function formatPresenceLabel(
-  input: {
-    isOnline?: boolean;
-    lastSeenAt?: string | null;
-  },
+  input: PresenceInput,
   t: (key: string, params?: Record<string, string | number>) => string,
   formatDateTime: (iso: string) => string,
 ): string {
   if (input.isOnline) return t('users.presence.online');
+  if (hasNeverSignedIn(input)) return t('users.presence.never');
 
   const iso = input.lastSeenAt;
   if (!iso) return t('users.presence.never');

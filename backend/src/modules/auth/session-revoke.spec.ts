@@ -109,3 +109,25 @@ describe('Qurilma sessiyalari — yopish to‘liq', () => {
     expect(one).toMatch(/where: \{ id: sessionId, userId, revokedAt: IsNull\(\) \}/);
   });
 });
+
+describe('Birinchi kirish — «yangi qurilma» EMAS', () => {
+  const auth = src('auth/auth.service.ts');
+  const login = auth.slice(auth.indexOf('private async completeLogin('));
+
+  it('birinchi kirish atomar belgilanadi va alohida xabar ketadi', () => {
+    expect(auth).toMatch(/first_login_at IS NULL/);
+    expect(login).toContain('this.securityAlert.notifyFirstLogin(');
+  });
+
+  it('birinchi kirishda «yangi qurilma» tekshirilmaydi ham, yuborilmaydi ham', () => {
+    // Ilgari oldingi kirish topilmasa ham «Yangi qurilmadan kirish» ketardi.
+    expect(login).toMatch(/!firstLogin &&\s*\(await this\.securityAudit\.isNewDeviceLogin/);
+    expect(login).toMatch(/\} else if \(newDevice && user\.companyId\)/);
+  });
+
+  it('ro‘yxat va tafsilot birinchi kirishni qaytaradi', () => {
+    const users = src('users/users.service.ts');
+    expect(users).toContain("'user.firstLoginAt'");
+    expect(users).toContain("'firstLoginAt'");
+  });
+});

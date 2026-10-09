@@ -2,13 +2,17 @@ import {
   BadRequestException,
   Body,
   Controller,
+  DefaultValuePipe,
   Delete,
   Get,
   Header,
   NotFoundException,
   Param,
+  ParseEnumPipe,
   ParseUUIDPipe,
+  Post,
   Put,
+  Query,
   Req,
   StreamableFile,
   UploadedFile,
@@ -30,6 +34,12 @@ import { UserRole } from '../../common/enums';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { extractRequestMeta } from '../../common/utils/request-meta.util';
+import {
+  FaceAttemptsService,
+  type FaceAttemptFrame,
+  type FaceIncidentVerdict,
+  type FaceIncidentView,
+} from './face-attempts.service';
 import { FaceAuthService } from './face-auth.service';
 import { faceImageUpload } from './face-upload';
 
@@ -44,7 +54,10 @@ import { faceImageUpload } from './face-upload';
 @UseGuards(RolesGuard)
 @Roles(UserRole.COMPANY_ADMIN)
 export class FaceAuthController {
-  constructor(private readonly faceAuth: FaceAuthService) {}
+  constructor(
+    private readonly faceAuth: FaceAuthService,
+    private readonly attempts: FaceAttemptsService,
+  ) {}
 
   @Get('status')
   @ApiOperation({ summary: 'Yuz orqali kirish holati va kiritilgan xodimlar' })
@@ -88,6 +101,59 @@ export class FaceAuthController {
     if (!user.companyId) throw new BadRequestException('Korxona topilmadi');
     const photo = await this.faceAuth.photo(user.companyId, userId);
     if (!photo) throw new NotFoundException('Rasm saqlanmagan');
+    return new StreamableFile(photo);
+  }
+
+  /**
+   * Yuz tasdiqlanmagan kirish HODISALARI. `open` — qarorni kutayotganlar
+   * (odatiy), `closed` — hal qilinganlar. Kadrlarning o'zi alohida, token bilan.
+   */
+  @Get('incidents')
+  @ApiOperation({ summary: 'Yuz tasdiqlanmagan kirish hodisalari' })
+  listIncidents(
+    @CurrentUser() user: AuthUser,
+    @Query('view', new DefaultValuePipe('open'), new ParseEnumPipe(['open', 'closed']))
+    view: FaceIncidentView,
+  ) {
+    if (!user.companyId) throw new BadRequestException('Korxona topilmadi');
+    return this.attempts.list(user.companyId, view);
+  }
+
+  @Get('incidents/:id')
+  @ApiOperation({ summary: 'Hodisa va uning urinishlari' })
+  incident(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    if (!user.companyId) throw new BadRequestException('Korxona topilmadi');
+    return this.attempts.detail(user.companyId, id);
+  }
+
+  /** «Xodimning o'zi» — kadrlar darhol o'chadi; «Begona» — dalil qoladi. */
+  @Post('incidents/:id/resolve')
+  @ApiOperation({ summary: 'Hodisa bo‘yicha qaror' })
+  resolveIncident(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body('verdict', new ParseEnumPipe(['employee', 'intruder']))
+    verdict: FaceIncidentVerdict,
+  ) {
+    if (!user.companyId) throw new BadRequestException('Korxona topilmadi');
+    return this.attempts.resolve(user.companyId, id, verdict, user.userId);
+  }
+
+  @Get('attempts/:id/photo/:frame')
+  @Header('Content-Type', 'image/jpeg')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({ summary: 'Rad etilgan urinish kadri (front | action)' })
+  async attemptPhoto(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('frame', new ParseEnumPipe(['front', 'action'])) frame: FaceAttemptFrame,
+  ) {
+    if (!user.companyId) throw new BadRequestException('Korxona topilmadi');
+    const photo = await this.attempts.photo(user.companyId, id, frame);
+    if (!photo) throw new NotFoundException('Kadr saqlanmagan');
     return new StreamableFile(photo);
   }
 

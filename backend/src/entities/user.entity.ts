@@ -104,6 +104,14 @@ export class User extends BaseTenantEntity {
   @Column({ name: 'last_seen_at', type: 'timestamptz', nullable: true })
   lastSeenAt: Date | null;
 
+  /**
+   * Birinchi muvaffaqiyatli kirish. `null` = hisob ochilgan, lekin xodim
+   * HALI KIRMAGAN. «Faollik» ustuni va birinchi kirish xabari shundan:
+   * ilgari birinchi kirish ham «Yangi qurilmadan kirish» bo'lib borardi.
+   */
+  @Column({ name: 'first_login_at', type: 'timestamptz', nullable: true })
+  firstLoginAt: Date | null;
+
   @ManyToOne(() => Company, (company) => company.users, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'company_id' })
   declare company: Company;

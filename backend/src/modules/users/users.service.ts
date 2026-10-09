@@ -109,6 +109,7 @@ export class UsersService {
         'user.telegramUsername',
         'user.telephonyExtension',
         'user.lastSeenAt',
+        'user.firstLoginAt',
         'user.createdAt',
       ])
       .where('user.companyId = :companyId', { companyId })
@@ -245,6 +246,7 @@ export class UsersService {
         'telegramChatId',
         'telegramUsername',
         'lastSeenAt',
+        'firstLoginAt',
         'createdAt',
       ],
     });

@@ -187,6 +187,7 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   payroll_penalty_deleted: CircleCheck,
   payroll_bonus_deleted: Ban,
   // Xavfsizlik
+  security_first_login: UserCheck,
   security_new_device: ShieldCheck,
   security_login_bruteforce: ShieldAlert,
   security_face_rejected: ShieldAlert,

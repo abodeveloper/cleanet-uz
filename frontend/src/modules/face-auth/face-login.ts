@@ -58,6 +58,60 @@ export const FACE_ACTION_KEY: Record<FaceChallengeAction, string> = {
 };
 
 /** Rahbar ko'radigan holat (`GET /face-auth/status`). */
+/**
+ * Yuz tasdiqlanmagan kirish HODISASI — bitta akkauntga qisqa oraliqdagi
+ * rad etishlar birlashgan (`GET /face-auth/incidents`).
+ */
+export interface FaceIncident {
+  id: string;
+  /** Kimning akkauntiga kirishga urinildi. */
+  userId: string;
+  userName: string | null;
+  /** `open` — qaroringizni kutmoqda; `employee` / `intruder` — hal qilingan. */
+  status: 'open' | 'employee' | 'intruder';
+  /**
+   * `passed_same_challenge` / `passed_later` — keyin yuz bilan kirildi va
+   * kadrdagi odam o'sha (tizim yopdi); `manual` — rahbar qarori.
+   */
+  resolution: 'passed_same_challenge' | 'passed_later' | 'manual' | null;
+  /** Eng shubhali sabab: `spoof` | `frames_mismatch` | `face_mismatch`. */
+  reason: string;
+  /**
+   * Xavf bahosi — HUKM EMAS: qarorni rahbar beradi. Sabablar
+   * (`face_unlike`, `photo_of_employee`, `many_accounts`, `unknown_device`)
+   * bazadagi faktlar, ekranda so'z bilan chiqadi.
+   */
+  riskLevel: 'high' | 'normal';
+  riskReasons: string[];
+  attemptCount: number;
+  firstAt: string;
+  lastAt: string;
+  ipAddress: string | null;
+  userAgent: string | null;
+  /** «Xodimning o'zi» bo'lsa kadrlar o'chirilgan — `false`. */
+  hasPhotos: boolean;
+  resolvedAt: string | null;
+  resolvedByName: string | null;
+}
+
+export interface FaceIncidentDetail extends FaceIncident {
+  attempts: {
+    id: string;
+    reason: string;
+    hasPhotos: boolean;
+    createdAt: string;
+  }[];
+}
+
+export type FaceIncidentView = 'open' | 'closed';
+
+export interface FaceIncidentList {
+  counts: { open: number; closed: number };
+  items: FaceIncident[];
+}
+
+export type FaceAttemptFrame = 'front' | 'action';
+
 export interface FaceAuthStatus {
   /** Model serverda o'rnatilganmi — yo'q bo'lsa yoqib bo'lmaydi. */
   engineReady: boolean;

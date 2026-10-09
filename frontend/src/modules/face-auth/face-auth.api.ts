@@ -1,5 +1,12 @@
 import { api } from '@/api';
-import type { FaceAuthStatus, LoginTokenResponse } from './face-login';
+import type {
+  FaceAttemptFrame,
+  FaceAuthStatus,
+  FaceIncidentDetail,
+  FaceIncidentList,
+  FaceIncidentView,
+  LoginTokenResponse,
+} from './face-login';
 
 /** Web chaqiruvlari. Mobil multipart'ni o'z `postMultipart` bilan yuboradi. */
 const multipart = { headers: { 'Content-Type': 'multipart/form-data' } };
@@ -37,6 +44,29 @@ export const faceAuthApi = {
   remove: (userId: string) =>
     api
       .delete<{ userId: string; removed: boolean }>(`/face-auth/users/${userId}`)
+      .then((r) => r.data),
+
+  /** Yuz tasdiqlanmagan kirish hodisalari (so'nggi 90 kun) — faqat rahbar. */
+  incidents: (view: FaceIncidentView) =>
+    api
+      .get<FaceIncidentList>('/face-auth/incidents', { params: { view } })
+      .then((r) => r.data),
+
+  incident: (id: string) =>
+    api.get<FaceIncidentDetail>(`/face-auth/incidents/${id}`).then((r) => r.data),
+
+  /** «Xodimning o'zi» — kadrlar o'chadi; «Begona» — dalil qoladi. */
+  resolveIncident: (id: string, verdict: 'employee' | 'intruder') =>
+    api
+      .post<FaceIncidentDetail>(`/face-auth/incidents/${id}/resolve`, { verdict })
+      .then((r) => r.data),
+
+  /** Urinish kadri — kiritilgan rasm kabi token bilan, blob bo'lib. */
+  attemptPhoto: (id: string, frame: FaceAttemptFrame) =>
+    api
+      .get<Blob>(`/face-auth/attempts/${id}/photo/${frame}`, {
+        responseType: 'blob',
+      })
       .then((r) => r.data),
 
   /** Faqat shu maydon yuboriladi — sozlamalar formasining qolgani tegilmaydi. */

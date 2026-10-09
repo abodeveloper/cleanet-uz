@@ -260,10 +260,13 @@ export class AuthService {
   ) {
     const token = await this.startSession(user, face, meta, client);
 
-    const newDevice = await this.securityAudit.isNewDeviceLogin(
-      user.id,
-      meta.userAgent,
-    );
+    // Birinchi kirish — atomar belgilanadi (ikki qurilmadan bir vaqtda
+    // kirilsa ham bitta «birinchi» bo'ladi). Birinchi kirish «yangi
+    // qurilma» EMAS: oldin hech qanday qurilma bo'lmagan.
+    const firstLogin = await this.markFirstLogin(user.id);
+    const newDevice =
+      !firstLogin &&
+      (await this.securityAudit.isNewDeviceLogin(user.id, meta.userAgent));
 
     await this.securityAudit.record({
       event: SecurityAuditEvent.LOGIN_SUCCESS,
@@ -273,12 +276,20 @@ export class AuthService {
       actorRole: user.role,
       phoneAttempt: user.phone,
       meta,
-      metadata: { newDevice, face },
+      metadata: { newDevice, firstLogin, face },
     });
 
     await this.presence.touchNow(user.id);
 
-    if (newDevice && user.companyId) {
+    if (firstLogin && user.companyId) {
+      await this.securityAlert.notifyFirstLogin({
+        companyId: user.companyId,
+        userId: user.id,
+        userName: user.fullName,
+        phone: user.phone,
+        meta,
+      });
+    } else if (newDevice && user.companyId) {
       await this.securityAlert.notifyNewDeviceLogin({
         companyId: user.companyId,
         userId: user.id,
@@ -294,6 +305,17 @@ export class AuthService {
       // Frontend banner/blokni birinchi so'rovni kutmasdan ko'rsatsin.
       subscription,
     };
+  }
+
+  /** `true` — shu kirish xodimning BIRINCHI kirishi (ustun hozir yozildi). */
+  private async markFirstLogin(userId: string): Promise<boolean> {
+    const res = await this.userRepo
+      .createQueryBuilder()
+      .update(User)
+      .set({ firstLoginAt: () => 'now()' })
+      .where('id = :userId AND first_login_at IS NULL', { userId })
+      .execute();
+    return (res.affected ?? 0) > 0;
   }
 
   async getMe(userId: string) {

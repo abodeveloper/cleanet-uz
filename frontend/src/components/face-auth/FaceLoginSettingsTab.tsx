@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Check,
   Eye,
@@ -27,6 +27,7 @@ import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import { faceAuthApi } from '@/modules/face-auth';
 import { useAuthStore } from '@/stores/auth-store';
+import { FaceIncidentsCard } from './FaceIncidentsCard';
 import { FaceEnrollDialog } from './FaceEnrollDialog';
 import { FacePhotoLightbox } from './FacePhotoLightbox';
 
@@ -59,6 +60,19 @@ export function FaceLoginSettingsTab() {
   const [viewFor, setViewFor] = useState<StaffRow | null>(null);
   const closeView = useCallback(() => setViewFor(null), []);
   const [search, setSearch] = useState('');
+  // «Yuz tasdiqlanmadi» xabaridan kelinganda o'sha hodisa darhol ochiladi.
+  const [params, setParams] = useSearchParams();
+  const openIncident = params.get('incident');
+  const setOpenIncident = (id: string | null) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (id) next.set('incident', id);
+        else next.delete('incident');
+        return next;
+      },
+      { replace: true },
+    );
 
   const status = useQuery({ queryKey: STATUS_KEY, queryFn: faceAuthApi.status });
   const staff = useQuery({
@@ -463,6 +477,8 @@ export function FaceLoginSettingsTab() {
           )}
         </CardContent>
       </Card>
+
+      <FaceIncidentsCard openId={openIncident} onOpenChange={setOpenIncident} />
 
       {confirm && (
         <ConfirmDialog

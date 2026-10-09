@@ -14,4 +14,4 @@ export {
   useUpdateEmploymentPeriod,
 } from './hooks/useUsers';
 export * from './employment';
-export { formatPresenceLabel } from './utils/presence';
+export { formatPresenceLabel, hasNeverSignedIn } from './utils/presence';
