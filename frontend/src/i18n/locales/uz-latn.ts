@@ -380,6 +380,7 @@ export const uzLatn = {
       adminCreated: 'Rahbar tayinlandi',
       adminPasswordReset: 'Yangi parol yaratildi',
       faceLoginDisabled: 'Yuz orqali kirish o‘chirildi',
+      demoUpdated: "Demo belgisi o'zgartirildi",
       updated: "Korxona ma'lumotlari yangilandi",
       archived: 'Korxona arxivlandi',
       restored: 'Korxona arxivdan qaytarildi',
@@ -8258,6 +8259,7 @@ export const uzLatn = {
   },
   platformAudit: {
     notes: {
+      create: 'Korxona ochildi',
       delete: 'Korxona o‘chirildi',
       archive: 'Arxivlandi',
       restore: 'Arxivdan qaytarildi',
@@ -8311,8 +8313,9 @@ export const uzLatn = {
       billingTitle: 'Obuna shartlari',
       billingNote: 'Platforma izohi',
       tabs: {
-        overview: 'Umumiy ko‘rinish',
-        subscription: 'Obuna boshqaruvi',
+        overview: "Holat",
+        subscription: "Obuna va boshqaruv",
+        settings: "Korxona sozlamalari",
       },
     },
     overview: {
@@ -8489,6 +8492,8 @@ export const uzLatn = {
         '{{name}} uchun yangi vaqtinchalik parol yaratiladi. Eski parol ishlamay qoladi va yangisi faqat bir marta ko‘rsatiladi.',
     },
     actions: {
+      markDemo: "Demo deb belgilash",
+      unmarkDemo: "Demo belgisini olib tashlash",
       export: "Ma'lumotlarni yuklab olish",
       archive: 'Arxivlash',
       restore: 'Arxivdan qaytarish',
@@ -8496,7 +8501,25 @@ export const uzLatn = {
       new: 'Yangi korxona', manage: 'Obunani boshqarish'
     },
     empty: { title: "Korxonalar yo'q" },
+    manage: {
+      title: "Korxonani boshqarish",
+      dangerTitle: "Xavfli amallar",
+      unlimited: { title: "Cheksiz rejim", hintOn: "Yoqilgan: muddat hisoblanmaydi, korxona to'lovsiz ishlayveradi.", hintOff: "Yoqilsa muddat hisoblanmaydi va tugash haqida ogohlantirish kelmaydi." },
+      suspend: { title: "Obunani to'xtatish", hint: "Faqat ko'rish rejimi: yangi buyurtma va to'lov qabul qilinmaydi. Qolgan kunlar saqlanib turadi." },
+      resume: { hint: "Korxona yana to'liq ishlaydi, to'xtatilganda qolgan kunlar qaytariladi." },
+      export: { hint: "Buyurtma, mijoz va to'lovlar bitta JSON fayl bo'lib yuklanadi. O'chirishdan oldin oling.", action: "Yuklab olish" },
+      demo: { title: "Demo korxona", hintOff: "Ko'rsatish yoki sinov uchun ochilgan bo'lsa belgilang — keyin ma'lumotlari bilan darrov o'chirish mumkin bo'ladi." },
+      cancel: { hint: "Kirish butunlay yopiladi. Ma'lumot saqlanadi, keyin tiklash mumkin." },
+      archive: { hint: "Xodimlar kira olmaydi, korxona ro'yxatdan yashiriladi. Ma'lumot saqlanadi, istalgan payt qaytariladi." },
+      delete: { title: "Butunlay o'chirish", hintEmpty: "Korxonada ish ma'lumoti yo'q — darrov o'chirish mumkin.", hintReady: "Hamma ma'lumoti bilan o'chadi va qaytarib bo'lmaydi. Tasdiqlash uchun korxona nomi so'raladi." },
+    },
+    demo: {
+      badge: "Demo",
+      hint: "Demo korxona — ma'lumotlari bilan istalgan payt o'chirish mumkin. O'chirishda korxona nomi so'raladi.",
+    },
     createDialog: {
+      demoLabel: "Demo korxona",
+      demoHint: "Ko'rsatish yoki sinov uchun. Keyin ma'lumotlari bilan darrov o'chirish mumkin bo'ladi.",
       trialHint:
         "Korxona sinov muddati bilan ochiladi. Muddatni keyin korxona sahifasida uzaytirasiz.",
       description: "Korxona va birinchi rahbar ma'lumotlarini kiriting",
@@ -8582,6 +8605,8 @@ export const uzLatn = {
         address: 'Manzil',
         logoUrl: 'Logo',
         qualityCallEnabled: 'Sifat qo‘ng‘irog‘i',
+        faceLoginRequired: 'Yuz orqali kirish',
+        isDemo: 'Demo korxona',
         auditRetentionDays: 'Nazorat saqlash (kun)',
         pricePerUnit: 'Narx',
         unitType: 'Birlik',

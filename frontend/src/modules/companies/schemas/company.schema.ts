@@ -19,6 +19,8 @@ export const createCompanySchema = z.object({
     }),
   // Sinov muddati kun bilan — «14 kun» hammaga to'g'ri kelmaydi.
   trialDays: z.string(),
+  // Demo korxona keyin ma'lumotlari bilan darrov o'chiriladi.
+  isDemo: z.boolean(),
   adminFullName: z.string(),
   adminPhone: phoneSchema,
   adminPassword: z.union([z.literal(''), passwordSchema]),

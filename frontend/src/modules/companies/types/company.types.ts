@@ -38,6 +38,10 @@ export interface CompanyUsage {
   payments: number;
   expenses: number;
   users: number;
+  /** Buyurtmadan tashqari pul/ish yozuvlari (kassa, oylik, obuna to'lovi). */
+  otherRecords: number;
+  /** Demo korxona — ma'lumotlari bilan istalgan payt o'chirish mumkin. */
+  isDemo: boolean;
   hasBusinessData: boolean;
   archivedAt: string | null;
   /** Arxivda necha kundan beri turibdi. */

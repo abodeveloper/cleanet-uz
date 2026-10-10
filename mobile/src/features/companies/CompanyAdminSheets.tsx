@@ -124,6 +124,8 @@ export function CreateCompanySheet({
                   name: name.trim(),
                   phone,
                   trialDays,
+                  // Demo belgisi web'da qo'yiladi (korxona sahifasida ham bor).
+                  isDemo: false,
                   adminFullName: adminFullName.trim(),
                   adminPhone,
                   adminPassword,

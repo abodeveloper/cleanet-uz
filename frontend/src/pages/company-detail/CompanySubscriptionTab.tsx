@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
@@ -9,14 +9,22 @@ import {
   Calendar,
   CreditCard,
   Download,
+  FlaskConical,
+  Infinity as InfinityIcon,
+  Pause,
+  Play,
   FileText,
   Pencil,
   Timer,
   Trash2,
   Undo2,
   Wallet,
+  type LucideIcon,
 } from "lucide-react";
-import { ConfirmDialog, IconActionButton } from "@/components/common";
+import {
+  ConfirmDialog,
+  IconActionButton,
+} from "@/components/common";
 import { FormDialog, FormInput, FormSelect } from "@/components/forms";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -53,6 +61,7 @@ import {
 import {
   useArchiveCompany,
   useDeleteCompany,
+  useSetCompanyDemo,
   useRestoreCompany,
   type CompanyUsage,
 } from "@/modules/companies";
@@ -96,6 +105,34 @@ function previewDate(from: Date, unit: "day" | "month", count: number): Date {
   return result;
 }
 
+/** Bitta amal: nima ekani, nimaga olib kelishi va tugmasi — bir qatorda. */
+function ManageRow({
+  icon: Icon,
+  title,
+  hint,
+  children,
+}: {
+  icon: LucideIcon;
+  title: string;
+  hint: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-3 border-t border-border/60 px-5 py-3.5 first:border-t-0 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 items-start gap-3">
+        <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+        <div className="min-w-0">
+          <p className="text-sm font-medium">{title}</p>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {hint}
+          </p>
+        </div>
+      </div>
+      <div className="shrink-0 sm:pl-4">{children}</div>
+    </div>
+  );
+}
+
 export function CompanySubscriptionTab({
   id,
   data,
@@ -122,6 +159,7 @@ export function CompanySubscriptionTab({
   const archiveCompany = useArchiveCompany(id);
   const restoreCompany = useRestoreCompany(id);
   const deleteCompany = useDeleteCompany(id);
+  const setDemo = useSetCompanyDemo(id);
 
   const [renewOpen, setRenewOpen] = useState(false);
   const [billingOpen, setBillingOpen] = useState(false);
@@ -169,6 +207,7 @@ export function CompanySubscriptionTab({
   const isArchived = !data.isActive;
   const isEmptyCompany = usage ? !usage.hasBusinessData : false;
   const canPurge = usage?.canPurge ?? false;
+  const isDemo = usage?.isDemo ?? false;
   const canDelete = isEmptyCompany || canPurge;
   const needsNameConfirm = canDelete && !isEmptyCompany;
 
@@ -411,7 +450,7 @@ export function CompanySubscriptionTab({
                   {row.presets.map((preset) => (
                     <Button
                       key={`${preset.unit}-${preset.count}`}
-                      variant={preset.unit === "month" ? "default" : "outline"}
+                      variant="outline"
                       size="sm"
                       onClick={() => openRenew(preset)}
                     >
@@ -422,6 +461,10 @@ export function CompanySubscriptionTab({
                   ))}
                 </div>
               ))}
+              <Button variant="ghost" size="sm" onClick={openRenewCustom}>
+                <Calendar size={15} />
+                {t("subscription.renew.customDate")}
+              </Button>
             </div>
           )}
         </CardContent>
@@ -528,93 +571,164 @@ export function CompanySubscriptionTab({
         </CardContent>
       </Card>
 
-      <div className="space-y-2 border-t border-border/60 pt-4">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          {t("subscription.detail.otherActions")}
-        </p>
-        <div className="flex flex-wrap gap-2">
+      {/* Amallar izohsiz tugmalar qatori edi: yettita tugma yonma-yon turar,
+          qaysi biri nimaga olib kelishi faqat bosgandan keyin bilinardi,
+          «O'chirish» esa mumkin bo'lmaganda sababsiz yo'qolib qolardi. */}
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("companies.manage.title")}</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
           {!isCancelled && !isArchived && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                if (!isUnlimited) {
-                  setPending("unlimited");
-                  return;
-                }
-                if (paidThroughAt) setPending("limited");
-                else openRenewCustom();
-              }}
+            <ManageRow
+              icon={InfinityIcon}
+              title={t("companies.manage.unlimited.title")}
+              hint={t(
+                isUnlimited
+                  ? "companies.manage.unlimited.hintOn"
+                  : "companies.manage.unlimited.hintOff",
+              )}
             >
-              {isUnlimited
-                ? t("subscription.actions.revokeUnlimited")
-                : t("subscription.actions.makeUnlimited")}
-            </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  if (!isUnlimited) {
+                    setPending("unlimited");
+                    return;
+                  }
+                  if (paidThroughAt) setPending("limited");
+                  else openRenewCustom();
+                }}
+              >
+                {isUnlimited
+                  ? t("subscription.actions.revokeUnlimited")
+                  : t("subscription.actions.makeUnlimited")}
+              </Button>
+            </ManageRow>
           )}
           {!isCancelled &&
             !isArchived &&
             (data.status === "suspended" ? (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPending("resume")}
+              <ManageRow
+                icon={Play}
+                title={t("subscription.actions.resume")}
+                hint={t("companies.manage.resume.hint")}
               >
-                {t("subscription.actions.resume")}
-              </Button>
+                <Button size="sm" onClick={() => setPending("resume")}>
+                  {t("subscription.actions.resume")}
+                </Button>
+              </ManageRow>
             ) : (
+              <ManageRow
+                icon={Pause}
+                title={t("companies.manage.suspend.title")}
+                hint={t("companies.manage.suspend.hint")}
+              >
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPending("suspend")}
+                >
+                  {t("subscription.actions.suspend")}
+                </Button>
+              </ManageRow>
+            ))}
+          <ManageRow
+            icon={Download}
+            title={t("companies.actions.export")}
+            hint={t("companies.manage.export.hint")}
+          >
+            <Button variant="outline" size="sm" onClick={handleExport}>
+              {t("companies.manage.export.action")}
+            </Button>
+          </ManageRow>
+          {usage && (
+            <ManageRow
+              icon={FlaskConical}
+              title={t("companies.manage.demo.title")}
+              hint={t(
+                isDemo ? "companies.demo.hint" : "companies.manage.demo.hintOff",
+              )}
+            >
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setPending("suspend")}
+                disabled={setDemo.isPending}
+                onClick={() => setDemo.mutate(!isDemo)}
               >
-                {t("subscription.actions.suspend")}
+                {t(
+                  isDemo
+                    ? "companies.actions.unmarkDemo"
+                    : "companies.actions.markDemo",
+                )}
               </Button>
-            ))}
-          {!isArchived && (
-            <Button variant="outline" size="sm" onClick={openRenewCustom}>
-              {t("subscription.renew.customDate")}
-            </Button>
+            </ManageRow>
           )}
-          {/* Shartnomani bekor qilish — terminal holat, shuning uchun
-              alohida va qizil. Tiklash yuqoridagi tugma bilan mumkin. */}
+
+          <p className="border-t border-border/60 bg-muted/30 px-5 py-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            {t("companies.manage.dangerTitle")}
+          </p>
+          {/* Shartnomani bekor qilish — terminal holat. Tiklash yuqoridagi
+              tugma bilan mumkin. */}
           {!isCancelled && !isArchived && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="text-red-600 dark:text-red-400"
-              onClick={() => setPending("cancel")}
+            <ManageRow
+              icon={Ban}
+              title={t("subscription.actions.cancel")}
+              hint={t("companies.manage.cancel.hint")}
             >
-              <Ban size={15} />
-              {t("subscription.actions.cancel")}
-            </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-red-600 dark:text-red-400"
+                onClick={() => setPending("cancel")}
+              >
+                {t("subscription.actions.cancel")}
+              </Button>
+            </ManageRow>
           )}
-          <Button variant="outline" size="sm" onClick={handleExport}>
-            <Download size={15} />
-            {t("companies.actions.export")}
-          </Button>
           {!isArchived && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setPending("archive")}
+            <ManageRow
+              icon={Archive}
+              title={t("companies.actions.archive")}
+              hint={t("companies.manage.archive.hint")}
             >
-              <Archive size={15} />
-              {t("companies.actions.archive")}
-            </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setPending("archive")}
+              >
+                {t("companies.actions.archive")}
+              </Button>
+            </ManageRow>
           )}
-          {canDelete && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="text-red-600 dark:text-red-400"
-              onClick={() => setPending("delete")}
+          {/* O'chirish DOIM ko'rinadi: mumkin bo'lmasa sababi yoziladi. */}
+          {usage && (
+            <ManageRow
+              icon={Trash2}
+              title={t("companies.manage.delete.title")}
+              hint={
+                isEmptyCompany
+                  ? t("companies.manage.delete.hintEmpty")
+                  : canPurge
+                    ? t("companies.manage.delete.hintReady")
+                    : (usage.purgeBlockedReason ??
+                      t("companies.manage.delete.hintReady"))
+              }
             >
-              <Trash2 size={15} />
-              {t("companies.actions.delete")}
-            </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-red-600 dark:text-red-400"
+                disabled={!canDelete}
+                onClick={() => setPending("delete")}
+              >
+                {t("companies.actions.delete")}
+              </Button>
+            </ManageRow>
           )}
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
       <FormDialog
         open={renewOpen}

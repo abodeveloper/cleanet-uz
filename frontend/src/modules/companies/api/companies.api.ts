@@ -18,6 +18,7 @@ export const companiesApi = {
         name: data.name,
         phone: data.phone || undefined,
         trialDays: Number(data.trialDays),
+        isDemo: data.isDemo,
         adminFullName: data.adminFullName || undefined,
         adminPhone: data.adminPhone,
         adminPassword: data.adminPassword || undefined,
@@ -49,6 +50,9 @@ export const companiesApi = {
    * Yuz orqali kirishni O'CHIRISH — rahbar qulflanib qolganda qutqarish.
    * Yoqish platformada yo'q: uni faqat o'z yuzini kiritgan rahbar qiladi.
    */
+  setDemo: (id: string, isDemo: boolean) =>
+    api.patch<Company>(`/companies/${id}`, { isDemo }).then((r) => r.data),
+
   disableFaceLogin: (id: string) =>
     api
       .patch<Company>(`/companies/${id}`, { faceLoginRequired: false })

@@ -18,6 +18,7 @@ import { PageHeader, PaginatedListView, ListToolbar, IconActionButton, SortableT
 } from '@/components/common';
 import { useListFilters } from '@/hooks/useListFilters';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Badge, StatusBadge } from '@/components/ui/badge';
 import { formatMoney } from '@/lib/utils';
 import {
@@ -93,6 +94,7 @@ export function CompaniesPage() {
       name: '',
       phone: '',
       trialDays: '14',
+      isDemo: false,
       adminFullName: '',
       adminPhone: '',
       adminPassword: ''}});
@@ -340,6 +342,19 @@ export function CompaniesPage() {
         <p className="rounded-md bg-muted/60 px-3 py-2 text-sm text-muted-foreground">
           {t('companies.createDialog.trialHint')}
         </p>
+        <label className="flex cursor-pointer items-start gap-2.5 text-sm select-none">
+          <Checkbox
+            className="mt-0.5"
+            checked={createForm.watch('isDemo')}
+            onChange={(e) => createForm.setValue('isDemo', e.target.checked)}
+          />
+          <span>
+            {t('companies.createDialog.demoLabel')}
+            <span className="block text-xs text-muted-foreground">
+              {t('companies.createDialog.demoHint')}
+            </span>
+          </span>
+        </label>
         <div className="rounded-md border border-border bg-muted/30 p-4">
           <p className="mb-3 text-sm font-semibold">
             {t('companies.createDialog.adminSection')}

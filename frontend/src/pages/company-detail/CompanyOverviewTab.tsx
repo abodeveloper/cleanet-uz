@@ -1,20 +1,17 @@
 import { useState } from 'react';
 import {
   Archive,
-  Activity,
   Bell,
   Bot,
   ChevronRight,
   HandCoins,
   History,
-  LogIn,
   MessageCircle,
   PhoneCall,
   Receipt,
   ScrollText,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   Timer,
   TriangleAlert,
   Users,
@@ -34,7 +31,6 @@ import {
   IntegrationCard,
   OverviewAlertRow,
   OverviewSection,
-  OverviewStatTile,
   ReadOnlyBanner,
   RoleChip,
   SettingTile,
@@ -75,10 +71,18 @@ function alertIcon(code: OverviewAlert['code']) {
   }
 }
 
+/**
+ * `status` — platforma uchun muhim narsa: ogohlantirishlar, jamoa va ulangan
+ * xizmatlar. `settings` — korxona rahbari o'zi qo'ygan sozlamalar (faqat
+ * ko'rish). Ilgari ikkalasi bitta 3000 pikselli ro'yxat edi va sozlamalar
+ * holatni ko'mib tashlardi.
+ */
 export function CompanyOverviewTab({
   overview,
+  view,
 }: {
   overview: CompanyOverview;
+  view: 'status' | 'settings';
 }) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
@@ -86,12 +90,10 @@ export function CompanyOverviewTab({
   const [auditRow, setAuditRow] = useState<OverviewAuditRow | null>(null);
 
   const {
-    usage,
     settings,
     integrations,
     users,
     alerts,
-    activity,
     recentSettingsChanges,
   } = overview;
   // Server hisoblab beradi (rahbar har doim ichida). Bo'sh ro'yxat —
@@ -114,9 +116,11 @@ export function CompanyOverviewTab({
 
   return (
     <div className="space-y-6">
-      <ReadOnlyBanner>{t('companies.overview.readOnlyHint')}</ReadOnlyBanner>
+      {view === 'settings' && (
+        <ReadOnlyBanner>{t('companies.overview.readOnlyHint')}</ReadOnlyBanner>
+      )}
 
-      {alerts.length > 0 ? (
+      {view === 'status' && alerts.length > 0 ? (
         <div className="space-y-2">
           <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground/80">
             {t('companies.overview.alertsTitle')}
@@ -137,28 +141,8 @@ export function CompanyOverviewTab({
         </div>
       ) : null}
 
-      <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-        <OverviewStatTile
-          label={t('nav.orders')}
-          value={usage.orders}
-          icon={Receipt}
-          tone="blue"
-        />
-        <OverviewStatTile
-          label={t('nav.customers')}
-          value={usage.customers}
-          icon={Users}
-          tone="violet"
-        />
-        <OverviewStatTile
-          label={t('nav.users')}
-          value={usage.users}
-          icon={Users}
-          tone="teal"
-          sub={t('companies.overview.activeUsers', { count: users.active })}
-        />
-      </div>
-
+      {view === 'settings' && (
+        <>
       <OverviewSection
         icon={Archive}
         eyebrow={t('companies.overview.retentionEyebrow')}
@@ -324,6 +308,11 @@ export function CompanyOverviewTab({
         </OverviewSection>
       </div>
 
+        </>
+      )}
+
+      {view === 'status' && (
+        <>
       <OverviewSection
         icon={Bot}
         eyebrow={t('companies.overview.integrationsEyebrow')}
@@ -406,26 +395,13 @@ export function CompanyOverviewTab({
         description={t('companies.overview.usersDescription')}
         tone="violet"
       >
-        <div className="mb-3 grid gap-2.5 sm:grid-cols-3">
-          <OverviewStatTile
-            label={t('companies.overview.totalUsers')}
-            value={users.total}
-            icon={Users}
-            tone="violet"
-          />
-          <OverviewStatTile
-            label={t('companies.overview.activeUsersLabel')}
-            value={users.active}
-            icon={Sparkles}
-            tone="green"
-          />
-          <OverviewStatTile
-            label={t('companies.overview.telegramLinked')}
-            value={users.telegramLinked}
-            icon={Bot}
-            tone="teal"
-          />
-        </div>
+        {/* Jami va faol xodimlar soni tepadagi xulosa kartasida turibdi. */}
+        <p className="mb-3 text-xs text-muted-foreground">
+          {t('companies.overview.telegramLinked')}:{' '}
+          <span className="font-medium text-foreground tabular-nums">
+            {users.telegramLinked}
+          </span>
+        </p>
 
         {Object.keys(users.byRole).length > 0 ? (
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -443,37 +419,11 @@ export function CompanyOverviewTab({
         ) : null}
       </OverviewSection>
 
-      <OverviewSection
-        icon={Activity}
-        eyebrow={t('companies.overview.activityEyebrow')}
-        title={t('companies.overview.activityTitle')}
-        description={t('companies.overview.activityDescription')}
-        tone="blue"
-      >
-        <div className="grid gap-2.5 sm:grid-cols-2">
-          <SettingTile
-            icon={Receipt}
-            label={t('companies.overview.lastOrder')}
-            value={
-              activity.lastOrderAt
-                ? formatDateTime(activity.lastOrderAt)
-                : t('companies.overview.noActivity')
-            }
-            tone={activity.lastOrderAt ? 'blue' : 'default'}
-          />
-          <SettingTile
-            icon={LogIn}
-            label={t('companies.overview.lastLogin')}
-            value={
-              activity.lastLoginAt
-                ? formatDateTime(activity.lastLoginAt)
-                : t('companies.overview.noActivity')
-            }
-            tone={activity.lastLoginAt ? 'teal' : 'default'}
-          />
-        </div>
-      </OverviewSection>
+        </>
+      )}
 
+      {view === 'settings' && (
+        <>
       <OverviewSection
         icon={ScrollText}
         eyebrow={t('companies.overview.auditEyebrow')}
@@ -547,6 +497,9 @@ export function CompanyOverviewTab({
           </div>
         )}
       </OverviewSection>
+
+        </>
+      )}
 
       <CompanyAuditChangeDialog
         row={auditRow}

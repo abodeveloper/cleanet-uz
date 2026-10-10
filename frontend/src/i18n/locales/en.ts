@@ -382,6 +382,7 @@ export const en: TranslationSchema = {
       adminCreated: 'Admin assigned',
       adminPasswordReset: 'New password created',
       faceLoginDisabled: 'Face sign-in turned off',
+      demoUpdated: "Demo mark updated",
       updated: 'Company details updated',
       archived: 'Company archived',
       restored: 'Company restored',
@@ -8192,6 +8193,7 @@ export const en: TranslationSchema = {
   },
   platformAudit: {
     notes: {
+      create: 'Company created',
       delete: 'Company deleted',
       archive: 'Archived',
       restore: 'Restored from archive',
@@ -8244,8 +8246,9 @@ export const en: TranslationSchema = {
       billingTitle: 'Subscription terms',
       billingNote: 'Platform note',
       tabs: {
-        overview: 'Overview',
-        subscription: 'Subscription',
+        overview: "Status",
+        subscription: "Subscription and management",
+        settings: "Company settings",
       },
     },
     overview: {
@@ -8418,6 +8421,8 @@ export const en: TranslationSchema = {
         'A new temporary password will be created for {{name}}. The old one stops working and the new one is shown only once.',
     },
     actions: {
+      markDemo: "Mark as demo",
+      unmarkDemo: "Remove demo mark",
       export: 'Download data',
       archive: 'Archive',
       restore: 'Restore',
@@ -8425,7 +8430,25 @@ export const en: TranslationSchema = {
       new: 'New company', manage: 'Manage subscription'
     },
     empty: { title: 'No companies' },
+    manage: {
+      title: "Manage company",
+      dangerTitle: "Dangerous actions",
+      unlimited: { title: "Unlimited mode", hintOn: "On: the term is not counted, the company keeps working without payment.", hintOff: "When on, the term is not counted and no expiry warnings are sent." },
+      suspend: { title: "Suspend subscription", hint: "Read-only mode: no new orders or payments. Remaining days are kept." },
+      resume: { hint: "The company works in full again and the days left at suspension are returned." },
+      export: { hint: "Orders, customers and payments download as one JSON file. Take it before deleting.", action: "Download" },
+      demo: { title: "Demo company", hintOff: "Mark it if the company was opened for a showcase or a test — it can then be deleted right away, data included." },
+      cancel: { hint: "Access is closed completely. Data is kept and can be restored later." },
+      archive: { hint: "Staff cannot sign in and the company is hidden from the list. Data is kept and can be restored any time." },
+      delete: { title: "Delete permanently", hintEmpty: "The company has no business data — it can be deleted right away.", hintReady: "Deleted with all its data and cannot be undone. The company name is required to confirm." },
+    },
+    demo: {
+      badge: "Demo",
+      hint: "Demo company — it can be deleted with its data at any time. Deleting asks for the company name.",
+    },
     createDialog: {
+      demoLabel: "Demo company",
+      demoHint: "For a showcase or a test. It can later be deleted right away, data included.",
       trialHint:
         'The company starts with a trial period. Extend it later on the company page.',
       description: 'Enter company and first admin details',
@@ -8511,6 +8534,8 @@ export const en: TranslationSchema = {
         address: 'Address',
         logoUrl: 'Logo',
         qualityCallEnabled: 'Quality call',
+        faceLoginRequired: 'Face sign-in',
+        isDemo: 'Demo company',
         auditRetentionDays: 'Control journal retention (days)',
         pricePerUnit: 'Price',
         unitType: 'Unit',
