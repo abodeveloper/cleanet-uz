@@ -9993,7 +9993,7 @@ export const uzLatn = {
     daysAgo: '{{count}} kun oldin',
   },
   myNotifications: {
-    tab: 'Mening bildirishnomalarim',
+    tab: 'Bildirishnomalarim',
     title: 'Mening bildirishnomalarim',
     description: 'Boshqa xodimlarning ishi haqidagi xabarlardan qaysilari sizga kelishini tanlang',
     saved: 'Saqlandi',

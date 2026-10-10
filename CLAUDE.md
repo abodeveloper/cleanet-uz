@@ -2166,8 +2166,9 @@ odamlarda o'zi yangilanadi).
 - Korxona sozlamasi ustidan CHEGARA bo'lib qoladi: korxona o'chirgan mavzu
   shaxsiy sozlama bilan yoqilmaydi.
 - Sozlama faqat kuzatuvchi rollarga ko'rsatiladi (`canTuneWatchNotifications`:
-  rahbar, menejer, operator, kassir). UI: «Sozlamalar → Mening
-  bildirishnomalarim» (`?tab=my-notifications`, `MyNotificationsTab`), mobil
+  rahbar, menejer, operator, kassir). UI: «Sozlamalar → Bildirishnomalarim»
+  (`?tab=my-notifications`, `MyNotificationsTab`; menyuda nom QISQA — to'liq
+  «Mening bildirishnomalarim» tor ustunda kesilib qolardi, u faqat sarlavhada), mobil
   `app/settings/my-notifications.tsx` — mobilda ham TAHRIR (telefon aynan
   o'sha yerda jiringlaydi). Umumiy sof mantiq: `modules/notifications/watch-levels.ts`.
 

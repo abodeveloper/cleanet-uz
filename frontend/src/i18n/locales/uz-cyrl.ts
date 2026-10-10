@@ -9958,7 +9958,7 @@ export const uzCyrl: TranslationSchema = {
     daysAgo: '{{count}} кун олдин',
   },
   myNotifications: {
-    tab: 'Менинг билдиришномаларим',
+    tab: 'Билдиришномаларим',
     title: 'Менинг билдиришномаларим',
     description: 'Бошқа ходимларнинг иши ҳақидаги хабарлардан қайсилари сизга келишини танланг',
     saved: 'Сақланди',
