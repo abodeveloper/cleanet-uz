@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
   IsEnum,
@@ -6,6 +6,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -13,6 +14,10 @@ import {
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { SubscriptionStatus } from '../../../common/enums';
+import {
+  LOGIN_PHONE_PATTERN,
+  normalizeLoginPhone,
+} from '../../../common/utils/login-phone.util';
 
 export class CreateCompanyDto {
   @ApiProperty()
@@ -43,6 +48,14 @@ export class CreateCompanyDto {
   @Max(365)
   trialDays?: number;
 
+  @ApiPropertyOptional({
+    description:
+      "Demo korxona — ma'lumotlari bilan istalgan payt o'chirish mumkin",
+  })
+  @IsOptional()
+  @IsBoolean()
+  isDemo?: boolean;
+
   @ApiPropertyOptional({ description: 'Birinchi korxona admini ismi' })
   @IsOptional()
   @IsString()
@@ -50,9 +63,12 @@ export class CreateCompanyDto {
   adminFullName?: string;
 
   @ApiProperty({ description: 'Korxona admini login telefoni' })
+  @Transform(({ value }) => normalizeLoginPhone(value))
   @IsString()
   @IsNotEmpty()
-  @MaxLength(20)
+  @Matches(LOGIN_PHONE_PATTERN, {
+    message: "Rahbar telefoni formati noto'g'ri (+998XXXXXXXXX)",
+  })
   adminPhone: string;
 
   @ApiPropertyOptional({
@@ -104,4 +120,13 @@ export class UpdateCompanyDto {
   @IsOptional()
   @IsBoolean()
   faceLoginRequired?: boolean;
+
+  /**
+   * Demo belgisi. Yoqish faqat obuna to'lamagan korxonada mumkin — aks holda
+   * haqiqiy mijozni bir bosishda «o'chirsa bo'ladigan» qilib qo'yardi.
+   */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  isDemo?: boolean;
 }

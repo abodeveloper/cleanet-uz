@@ -98,8 +98,8 @@ export class CompaniesController {
   @Post()
   @Roles(UserRole.SUPER_ADMIN)
   @ApiOperation({ summary: 'Yangi korxona yaratish' })
-  create(@Body() dto: CreateCompanyDto) {
-    return this.companiesService.create(dto);
+  create(@Body() dto: CreateCompanyDto, @CurrentUser() user: AuthUser) {
+    return this.companiesService.create(dto, user);
   }
 
   @Patch(':id')

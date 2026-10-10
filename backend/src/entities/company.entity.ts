@@ -92,6 +92,16 @@ export class Company {
   isUnlimited: boolean;
 
   /**
+   * Demo korxona — ko'rsatish/sinov uchun ochilgan, haqiqiy mijoz emas.
+   *
+   * Yagona oqibati: ichidagi ma'lumot bilan birga ISTALGAN payt o'chiriladi
+   * (arxiv muddati kutilmaydi, nom tasdig'i baribir so'raladi). Obuna
+   * to'lagan korxonaga qo'yib bo'lmaydi — to'lov haqiqiy mijoz belgisi.
+   */
+  @Column({ name: 'is_demo', type: 'boolean', default: false })
+  isDemo: boolean;
+
+  /**
    * Korxona qachon arxivlangan (NULL = arxivda emas).
    *
    * Tozalash siyosati shu sanaga tayanadi: arxivda belgilangan muddatdan
@@ -217,7 +227,13 @@ export class Company {
    * (ijara, soliq, keyingi oylik). «Olish mumkin» summasidan ayiriladi.
    * 0 — zaxira yo'q (odatiy).
    */
-  @Column({ name: 'owner_reserve', type: 'decimal', precision: 14, scale: 2, default: 0 })
+  @Column({
+    name: 'owner_reserve',
+    type: 'decimal',
+    precision: 14,
+    scale: 2,
+    default: 0,
+  })
   ownerReserve: string;
 
   /**

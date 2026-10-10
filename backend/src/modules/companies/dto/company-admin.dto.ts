@@ -1,11 +1,17 @@
 import { ApiPropertyOptional, ApiProperty } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
+import {
+  LOGIN_PHONE_PATTERN,
+  normalizeLoginPhone,
+} from '../../../common/utils/login-phone.util';
 
 /**
  * Korxonaga rahbar tayinlash (super admin).
@@ -17,9 +23,12 @@ import {
  */
 export class CreateCompanyAdminDto {
   @ApiProperty({ description: 'Rahbar login telefoni' })
+  @Transform(({ value }) => normalizeLoginPhone(value))
   @IsString()
   @IsNotEmpty()
-  @MaxLength(20)
+  @Matches(LOGIN_PHONE_PATTERN, {
+    message: "Rahbar telefoni formati noto'g'ri (+998XXXXXXXXX)",
+  })
   phone: string;
 
   @ApiPropertyOptional({ description: "Ism (bo'sh bo'lsa korxona nomidan)" })

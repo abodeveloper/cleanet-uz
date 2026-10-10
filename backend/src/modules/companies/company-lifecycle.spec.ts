@@ -25,6 +25,7 @@ function makeService(
   counts: Record<string, number>,
   companyOverrides: Partial<Company> = {},
   purgeAfterDays = 365,
+  paidInvoice = false,
 ) {
   const company = makeCompany(companyOverrides);
   const deleted: string[] = [];
@@ -38,6 +39,9 @@ function makeService(
       const table = /FROM "?(\w+)"?/.exec(sql)?.[1] ?? '';
       if (sql.includes('COUNT(*)')) {
         return Promise.resolve([{ c: counts[table] ?? 0 }]);
+      }
+      if (sql.includes('SELECT 1 FROM "subscription_invoices"')) {
+        return Promise.resolve(paidInvoice ? [{}] : []);
       }
       return Promise.resolve([]);
     }),
@@ -105,6 +109,17 @@ describe('Korxona hayotiy sikli', () => {
 
     it.each(['orders', 'customers', 'payments', 'expenses'])(
       '%s bo’lsa ham o’chirilmaydi',
+      async (table) => {
+        const { service } = makeService({ [table]: 1 });
+
+        await expect(service.remove('c1', ACTOR)).rejects.toThrow(
+          BadRequestException,
+        );
+      },
+    );
+
+    it.each(['money_transfers', 'employee_payments', 'subscription_invoices'])(
+      'buyurtmasiz, lekin %s bor korxona ham «bo’sh» emas',
       async (table) => {
         const { service } = makeService({ [table]: 1 });
 
@@ -189,6 +204,37 @@ describe('Korxona hayotiy sikli', () => {
 
       expect(result.deleted).toBe(true);
       expect(deleted).toContain('companies');
+    });
+
+    it('demo korxona arxivsiz ham o’chiriladi, lekin nom tasdig’i bilan', async () => {
+      const { service } = makeService({ orders: 5 }, { isDemo: true });
+
+      await expect(service.remove('c1', ACTOR)).rejects.toThrow(
+        BadRequestException,
+      );
+      const result = await service.remove('c1', ACTOR, 'Test');
+      expect(result.deleted).toBe(true);
+    });
+
+    it('obuna to’lagan korxonada demo belgisi o’chirishga yo’l ochmaydi', async () => {
+      const { service } = makeService(
+        { orders: 5 },
+        { isDemo: true },
+        365,
+        true,
+      );
+
+      await expect(service.remove('c1', ACTOR, 'Test')).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('obuna to’lagan korxonani demo deb belgilab bo’lmaydi', async () => {
+      const { service } = makeService({}, {}, 365, true);
+
+      await expect(
+        service.update('c1', { isDemo: true }, ACTOR),
+      ).rejects.toThrow(BadRequestException);
     });
 
     it('arxivlashda sana yoziladi, qaytarilganda tozalanadi', async () => {

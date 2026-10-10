@@ -2529,6 +2529,21 @@ mobil `app/settings/devices.tsx`. Umumiy qatlam `modules/sessions`
 `deviceName` yuboradi — RN brauzer User-Agent'ini bermaydi.
 Guard: `modules/auth/session-revoke.spec.ts`.
 
+## Fayl yuklash — foydalanuvchi SO'ROVDAN olinadi
+
+Multer callbacklari (`destination`, `filename`, `fileFilter`) fayl oqimi
+hodisasidan chaqiriladi va u yerda `TenantContext` (AsyncLocalStorage)
+ko'rinmasligi mumkin: so'rov tanasi sarlavhalardan KEYIN kelsa (proksi
+ortida, ya'ni serverda doim) kontekst bo'sh bo'ladi. Shu sababdan serverda
+profil rasmi «Foydalanuvchi aniqlanmadi», logo esa «Korxona aniqlanmadi»
+bilan rad etilardi — lokalda tana sarlavhalar bilan birga kelgani uchun
+xato umuman sezilmasdi. Callback ichida kim yuklayotgani `req.user` dan
+olinadi (`uploads.controller.ts` → `uploader(req)`); handler ichida
+kontekst odatdagidek ishlaydi. Guard: `modules/uploads/upload-context.spec.ts`.
+
+Web'da profil rasmi yuklashdan oldin brauzerda kichraytiriladi
+(`lib/resize-image.ts`): telefon surati 2 MB chegaradan katta bo'ladi.
+
 ## Platforma (super admin) tomoni
 
 **Platformaning o'z korxonasi mijoz EMAS.** Super admin ham bir korxonaga
@@ -2557,6 +2572,35 @@ tuzatib bo'lmaydi, shuning uchun rahbar tayinlash/parol tiklash faqat
 platformada: `POST /companies/:id/admins`,
 `POST /companies/:id/admins/reset-password`. Panelda alohida karta va
 `/companies?admin=none` filtri bor.
+
+**Korxonani o'chirish — bog'lanish TARTIBIDA va bitta tranzaksiyada.**
+Tenant jadvallari orasida `RESTRICT` bog'lanishlar bor (`orders → customers`,
+`order_items → services`, `money_transfers → money_places`), shuning uchun
+tozalash tartibi sxemadan hisoblanadi: `company-purge-order.ts` →
+`orderTablesForPurge` (bola otadan oldin). Ilgari tartib tasodifiy edi va
+buyurtmasi bor korxona umuman o'chmasdi, jurnalda esa «o'chirildi» yozuvi
+qolardi — audit endi tranzaksiya ICHIDA. «Bo'sh korxona» ta'rifi ham
+kengaygan: buyurtmasiz, lekin pul izi bor korxona (`OTHER_BUSINESS_TABLES` —
+kassa o'tkazmasi, oylik, obuna to'lovi …) darrov o'chirilmaydi. Yangi
+`RESTRICT` bog'lanish qo'shsang hech narsa qilish shart emas; yangi PUL
+jadvali qo'shsang uni shu ro'yxatga yoz. Guard:
+`modules/companies/company-purge.int.spec.ts` (haqiqiy baza — mock bu
+xatoni ko'rmaydi).
+
+**Demo korxona — `companies.is_demo`.** Ko'rsatish/sinov uchun ochilgan
+korxona ichida buyurtma va to'lov to'planadi, lekin u haqiqiy mijoz emas;
+belgisiz uni o'chirish uchun arxivda 365 kun kutish kerak edi. Belgi
+korxona ochishda yoki keyin korxona sahifasida qo'yiladi («Demo deb
+belgilash»). YAGONA oqibati: `isPurgeEligible` uni darrov o'tkazadi — nom
+tasdig'i baribir so'raladi. Himoya — obuna to'lovi: to'lagan korxonaga
+belgi qo'yilmaydi (`assertCanBeDemo`), belgi qo'yilgandan keyin to'lagan
+bo'lsa esa belgi kuchini yo'qotadi (`hasPaidInvoice`). Platforma
+statistikasiga ta'sir QILMAYDI — demo korxona hozircha sonlarda sanaladi.
+
+**Rahbar telefoni serverda kanonik shaklga keltiriladi** (`+998XXXXXXXXX`,
+`common/utils/login-phone.util.ts`): login aynan mos satrni qidiradi, ya'ni
+boshqacha yozilgan raqam ikkinchi foydalanuvchi bo'lib ketardi. Korxona
+ochilishi ham jurnalga tushadi (`note: 'create'`).
 
 **Jurnalning yashash muddati ikki xil.** `domain_audit_logs` ilgari faqat
 `companies.audit_retention_days` bo'yicha tozalanardi — ya'ni MIJOZ o'z

@@ -11,6 +11,7 @@ import { DataSource, In, Repository } from 'typeorm';
 import {
   DomainAuditAction,
   DomainAuditEntityType,
+  SubscriptionInvoiceStatus,
   SubscriptionSeverity,
   SecurityAuditEvent,
   SessionRevokeReason,
@@ -41,6 +42,7 @@ import {
 import { applyIlikeSearch } from '../../common/utils/list-search.util';
 import { applyListSort } from '../../common/utils/list-sort.util';
 import { Company } from '../../entities/company.entity';
+import { orderTablesForPurge, PurgeFkEdge } from './company-purge-order';
 import {
   resolveAllActionRoles,
   resolveAllowedActions,
@@ -124,6 +126,25 @@ type TelegramBotSyncResult = {
  * Parol yaratilgandan keyin bir marta ko'rsatiladi va saqlanmaydi (faqat hash).
  * Chalkashadigan belgilar (0/O, 1/l/I) ataylab yo'q — telefonda aytish oson.
  */
+/**
+ * Buyurtma/mijoz/to'lov/chiqimdan TASHQARI ish yozuvlari: bittasi bo'lsa ham
+ * korxona «bo'sh» emas. Avtomatik ochiladigan qatorlar (kassalar, ish haqi
+ * rejasi, sessiya, jurnal) bu yerga KIRMAYDI — aks holda rahbar bir marta
+ * kirgan sinov korxonasini ham darrov o'chirib bo'lmasdi.
+ */
+const OTHER_BUSINESS_TABLES = [
+  'ledger_entries',
+  'money_transfers',
+  'owner_movements',
+  'cash_close_records',
+  'cash_shift_counts',
+  'employee_payments',
+  'payroll_adjustments',
+  'payrolls',
+  'staff_liabilities',
+  'subscription_invoices',
+];
+
 const TEMP_PASSWORD_ALPHABET =
   'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
 
@@ -192,6 +213,7 @@ export class CompaniesService {
   private companyAuditSnapshot(company: Company): Record<string, unknown> {
     return {
       name: company.name,
+      isDemo: company.isDemo,
       phone: company.phone,
       customerPhone: company.customerPhone,
       address: company.address,
@@ -1034,7 +1056,10 @@ export class CompaniesService {
     return saved;
   }
 
-  async create(dto: CreateCompanyDto): Promise<CreateCompanyResult> {
+  async create(
+    dto: CreateCompanyDto,
+    actor?: AuthUser,
+  ): Promise<CreateCompanyResult> {
     const existingUser = await this.userRepo.findOne({
       where: { phone: dto.adminPhone },
     });
@@ -1077,6 +1102,7 @@ export class CompaniesService {
         // Muddatsiz ochilgan korxona (sinov 0 yoki to'lovli) — cheksiz rejim.
         isUnlimited: !isTrial || trialDays === 0,
         isActive: true,
+        isDemo: dto.isDemo === true,
       });
       const savedCompany = await manager.save(company);
 
@@ -1089,6 +1115,30 @@ export class CompaniesService {
         isActive: true,
       });
       const savedAdmin = await manager.save(admin);
+
+      // Korxona ochilishi ham platforma izi: kim, qachon, qanday shart bilan.
+      // Tranzaksiya ichida — ochilmagan korxona haqida yozuv qolmasin.
+      await this.domainAudit.record(
+        {
+          entityType: DomainAuditEntityType.COMPANY,
+          entityId: savedCompany.id,
+          action: DomainAuditAction.CREATE,
+          actor,
+          note: 'create',
+          snapshot: {
+            name: savedCompany.name,
+            phone: savedCompany.phone,
+            subscriptionStatus: savedCompany.subscriptionStatus,
+            subscriptionExpiresAt: savedCompany.subscriptionExpiresAt,
+            isUnlimited: savedCompany.isUnlimited,
+            isDemo: savedCompany.isDemo,
+            adminFullName: savedAdmin.fullName,
+            adminPhone: savedAdmin.phone,
+          },
+          companyId: savedCompany.id,
+        },
+        manager,
+      );
 
       return {
         company: savedCompany,
@@ -1106,6 +1156,11 @@ export class CompaniesService {
   /**
    * Korxonada ish ma'lumoti bormi — o'chirish mumkinligini shu hal qiladi.
    * Xizmatlar/sozlamalar hisobga olinmaydi: ular konfiguratsiya, biznes yozuvi emas.
+   *
+   * Buyurtmasi yo'q korxonada ham PUL izi bo'lishi mumkin (kassa o'tkazmasi,
+   * oylik, rahbar olgan pul, obuna to'lovi) — u `otherRecords` da sanaladi.
+   * Ilgari bunday korxona «bo'sh» hisoblanib, arxiv muddatisiz va nom
+   * tasdig'isiz o'chirilardi.
    */
   async getUsage(companyId: string) {
     const count = async (table: string): Promise<number> => {
@@ -1116,13 +1171,16 @@ export class CompaniesService {
       return rows[0]?.c ?? 0;
     };
 
-    const [orders, customers, payments, expenses, users] = await Promise.all([
-      count('orders'),
-      count('customers'),
-      count('payments'),
-      count('expenses'),
-      count('users'),
-    ]);
+    const [orders, customers, payments, expenses, users, ...other] =
+      await Promise.all([
+        count('orders'),
+        count('customers'),
+        count('payments'),
+        count('expenses'),
+        count('users'),
+        ...OTHER_BUSINESS_TABLES.map(count),
+      ]);
+    const otherRecords = other.reduce((sum, c) => sum + c, 0);
 
     const company = await this.findOne(companyId);
     const { purgeAfterDays } = await this.companyAccess.getRetention();
@@ -1140,7 +1198,10 @@ export class CompaniesService {
       expenses,
       // Korxona yaratilganda rahbar avtomatik ochiladi — u «ish ma'lumoti» emas.
       users,
-      hasBusinessData: orders + customers + payments + expenses > 0,
+      otherRecords,
+      isDemo: company.isDemo,
+      hasBusinessData:
+        orders + customers + payments + expenses + otherRecords > 0,
       archivedAt: company.archivedAt,
       daysArchived,
       purgeAfterDays,
@@ -1460,6 +1521,14 @@ export class CompaniesService {
   private async isPurgeEligible(
     company: Company,
   ): Promise<{ ok: boolean; reason?: string }> {
+    // Demo korxona ichidagi ma'lumot haqiqiy mijozniki emas — saqlash
+    // muddatini kutishning ma'nosi yo'q. Nom tasdig'i baribir so'raladi.
+    // To'lov qilgan bo'lsa belgi kuchini yo'qotadi: demo keyin haqiqiy
+    // mijozga aylangan bo'lishi mumkin va uning ma'lumoti oddiy yo'ldan o'tadi.
+    if (company.isDemo && !(await this.hasPaidInvoice(company.id))) {
+      return { ok: true };
+    }
+
     if (company.isActive) {
       return {
         ok: false,
@@ -1689,7 +1758,35 @@ export class CompaniesService {
   }
 
   /**
+   * Demo belgisini qo'yish mumkinmi.
+   *
+   * Belgi korxonani ma'lumotlari bilan darrov o'chiriladigan qiladi, shuning
+   * uchun u haqiqiy mijozga tushmasligi kerak. Yagona aniq belgi — obuna
+   * to'lovi: pul to'lagan korxona demo emas.
+   */
+  private async assertCanBeDemo(company: Company): Promise<void> {
+    await this.assertNotPlatform(company, 'demo deb belgilash');
+    if (await this.hasPaidInvoice(company.id)) {
+      throw new BadRequestException(
+        "Bu korxona obuna to'lagan — uni demo deb belgilab bo'lmaydi.",
+      );
+    }
+  }
+
+  private async hasPaidInvoice(companyId: string): Promise<boolean> {
+    const rows = (await this.dataSource.query(
+      `SELECT 1 FROM "subscription_invoices"
+       WHERE company_id = $1 AND status = $2 LIMIT 1`,
+      [companyId, SubscriptionInvoiceStatus.PAID],
+    )) as unknown[];
+    return rows.length > 0;
+  }
+
+  /**
    * Korxonani butunlay o'chirish — FAQAT ish ma'lumoti bo'lmaganda.
+   *
+   * Demo korxona (`is_demo`) bundan mustasno: u ma'lumotlari bilan istalgan
+   * payt o'chiriladi, faqat nom tasdig'i so'raladi.
    *
    * Noto'g'ri kiritilgan (xato nom, dubl, sinov) korxonalar uchun. Ichida
    * buyurtma, mijoz, to'lov yoki chiqim bo'lsa o'chirilmaydi: bu yozuvlar
@@ -1716,34 +1813,56 @@ export class CompaniesService {
       }
     }
 
-    // Iz o'chib ketmasin: yozuv maqsad korxonaga emas, amalni bajargan
-    // platformaga yoziladi — aks holda korxona bilan birga o'chib ketardi.
-    await this.domainAudit.record({
-      entityType: DomainAuditEntityType.COMPANY,
-      entityId: id,
-      action: DomainAuditAction.DELETE,
-      actor,
-      note: 'delete',
-      snapshot: { name: company.name, phone: company.phone, usage },
-      companyId: actor.companyId ?? id,
-    });
-
     await this.dataSource.transaction(async (manager) => {
       // Ko'p tenant jadvalida `companies` ga FK yo'q — shunchaki `company_id`
       // ustuni bor. Qo'lda yozilgan ro'yxat vaqt o'tishi bilan eskiradi va
       // jimgina yetim qatorlar qoldiradi, shuning uchun jadvallar sxemadan
-      // o'qiladi. Bu faqat bo'sh korxonada ishlaydi (yuqorida tekshirilgan).
-      const tables = await manager.query(
-        `SELECT table_name FROM information_schema.columns
-         WHERE column_name = 'company_id' AND table_schema = 'public'`,
+      // o'qiladi (faqat haqiqiy jadvallar — view emas).
+      const tableRows: Array<{ table_name: string }> = await manager.query(
+        `SELECT c.table_name FROM information_schema.columns c
+         JOIN information_schema.tables t
+           ON t.table_schema = c.table_schema AND t.table_name = c.table_name
+         WHERE c.column_name = 'company_id' AND c.table_schema = 'public'
+           AND t.table_type = 'BASE TABLE'
+         ORDER BY c.table_name`,
+      );
+      // Tartib bog'lanishlardan: bola otadan oldin (`orderTablesForPurge`).
+      const edges: PurgeFkEdge[] = await manager.query(
+        `SELECT child.relname AS child, parent.relname AS parent
+         FROM pg_constraint fk
+         JOIN pg_class child ON child.oid = fk.conrelid
+         JOIN pg_class parent ON parent.oid = fk.confrelid
+         JOIN pg_namespace ns ON ns.oid = fk.connamespace
+         WHERE fk.contype = 'f' AND fk.confdeltype IN ('a', 'r')
+           AND ns.nspname = 'public'`,
+      );
+      const tables = orderTablesForPurge(
+        tableRows.map((row) => row.table_name),
+        edges ?? [],
       );
 
-      for (const { table_name } of tables) {
-        await manager.query(
-          `DELETE FROM "${table_name}" WHERE company_id = $1`,
-          [id],
-        );
+      for (const table of tables) {
+        await manager.query(`DELETE FROM "${table}" WHERE company_id = $1`, [
+          id,
+        ]);
       }
+
+      // Iz o'chib ketmasin: yozuv maqsad korxonaga emas, amalni bajargan
+      // platformaga yoziladi — aks holda korxona bilan birga o'chib ketardi.
+      // Tranzaksiya ICHIDA va tozalashdan KEYIN: o'chirish yiqilsa jurnalda
+      // «o'chirildi» degan yolg'on yozuv qolmasin.
+      await this.domainAudit.record(
+        {
+          entityType: DomainAuditEntityType.COMPANY,
+          entityId: id,
+          action: DomainAuditAction.DELETE,
+          actor,
+          note: 'delete',
+          snapshot: { name: company.name, phone: company.phone, usage },
+          companyId: actor.companyId ?? id,
+        },
+        manager,
+      );
 
       await manager.query(`DELETE FROM "companies" WHERE id = $1`, [id]);
     });
@@ -1776,6 +1895,10 @@ export class CompaniesService {
     }
     if (dto.faceLoginRequired === false) {
       company.faceLoginRequired = false;
+    }
+    if (dto.isDemo !== undefined && dto.isDemo !== company.isDemo) {
+      if (dto.isDemo) await this.assertCanBeDemo(company);
+      company.isDemo = dto.isDemo;
     }
 
     // `isActive` ataylab sinxronlanmaydi: u arxivlash uchun alohida richag,
