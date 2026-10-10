@@ -158,6 +158,17 @@ function formFromPlan(plan: CompensationPlan, spec: RolePaySpec): FormState {
   // Rolga ruxsat etilmagan tur — rolning odatiy turiga (server ham faqat
   // ruxsat etilganini qabul qiladi).
   if (!spec.wageTypes.includes(wageType)) wageType = baseWageOf(spec);
+  // SOZLANMAGAN, stavkasiz reja — «faqat ish bo'yicha». Eski korxonalarda
+  // tizim bunday qatorni kunlik tur bilan yozgan (backend endi
+  // `initialWageType`); u «Asosiy maosh va ish» bo'lib ochilar, «Saqlash»
+  // esa 0 stavka tufayli o'chiq turardi.
+  if (
+    !plan.configuredAt &&
+    !(Number(dailyRate) > 0) &&
+    spec.wageTypes.includes('none')
+  ) {
+    wageType = 'none';
+  }
   // Reja ustuni asosiy manba; resolved eski serverda bo'sh qolishi mumkin.
   const workRatesOn = plan.workRatesEnabled !== false;
   return {

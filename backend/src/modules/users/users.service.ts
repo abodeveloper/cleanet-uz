@@ -36,8 +36,8 @@ import { CreateUserDto, UpdateUserDto } from './dto/user.dto';
 import { isUserOnline } from '../../common/utils/user-presence.util';
 import {
   convertBaseWage,
-  defaultWageType,
   hasWorkRates,
+  initialWageType,
 } from '../../common/settings/role-pay';
 import { PayrollService } from '../payroll/payroll.service';
 import { EmploymentService } from './employment.service';
@@ -611,8 +611,9 @@ export class UsersService {
       plan = this.planRepo.create({
         companyId,
         workerId,
-        // Maosh turi rolga qarab (`role-pay.ts` → `wageTypes`).
-        wageType: defaultWageType(role) as WageType,
+        // Sozlanmagan reja — ish tarifi bor rolda «faqat ish bo'yicha»
+        // (`initialWageType`), rahbar o'zi asosiy maosh qo'shadi.
+        wageType: initialWageType(role) as WageType,
         baseMonthly,
         inheritRates: true,
       });

@@ -60,6 +60,7 @@ import {
   rolePayFor,
   type LaborSide,
   defaultWageType,
+  initialWageType,
   isWageTypeAllowed,
   monthlyToDailyRate,
 } from '../../common/settings/role-pay';
@@ -4521,7 +4522,7 @@ export class PayrollService {
       base > 0 && isWageTypeAllowed(worker.role, WageType.DAILY_FIXED);
     const wageType = fixedFromMonthly
       ? WageType.DAILY_FIXED
-      : (defaultWageType(worker.role) as WageType);
+      : (initialWageType(worker.role) as WageType);
     return this.planRepo.create({
       companyId: worker.companyId,
       workerId: worker.id,

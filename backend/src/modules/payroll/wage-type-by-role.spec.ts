@@ -20,11 +20,14 @@ describe('maosh turi rolga qarab', () => {
     expect(body).not.toContain('allowWageNone');
   });
 
-  it('yangi reja rolning odatiy turidan boshlanadi', () => {
+  // Sozlanmagan reja «faqat ish bo'yicha» (ish tarifi bor rolda): kunlik
+  // tur 0 stavka bilan yozilsa oyna hech kim tanlamagan «Asosiy maosh va
+  // ish» ni ko'rsatardi.
+  it('yangi (sozlanmagan) reja initialWageType dan boshlanadi', () => {
     expect(payroll).toMatch(
-      /newPlanFor[\s\S]*?defaultWageType\(worker\.role\)/,
+      /newPlanFor[\s\S]*?initialWageType\(worker\.role\)/,
     );
-    expect(users).toMatch(/syncPlanBase[\s\S]*?defaultWageType\(role\)/);
+    expect(users).toMatch(/syncPlanBase[\s\S]*?initialWageType\(role\)/);
   });
 
   it('rol o‘zgarsa maosh turi aylantiriladi — yagona eshikdan', () => {

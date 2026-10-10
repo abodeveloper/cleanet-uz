@@ -132,6 +132,19 @@ export function defaultWageType(
 }
 
 /**
+ * SOZLANMAGAN reja (xodim yaratilganda tizim yozadigan qator) turi: ish
+ * tarifi bor rolda «faqat ish bo'yicha», qolganida rolning odatiy turi.
+ * Odatiy kunlik tur bu yerda 0 stavka bilan yozilardi va oyna rahbarga
+ * hech kim tanlamagan «Asosiy maosh va ish» ni ko'rsatardi — «Saqlash»
+ * esa 0 stavka tufayli o'chiq turardi.
+ */
+export function initialWageType(
+  role: string | UserRole | null | undefined,
+): WageKind {
+  return isWageTypeAllowed(role, 'none') ? 'none' : defaultWageType(role);
+}
+
+/**
  * Rol almashganda ruxsat etilmagan turdan yangisiga o'tish, aks holda
  * xodim yangi rolda 0 so'mga tushib qolardi:
  * - eski oklad → «har kuni» (oklad ÷ 30 kalendar kun, so'mgacha);
