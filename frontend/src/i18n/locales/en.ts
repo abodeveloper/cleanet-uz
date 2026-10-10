@@ -2367,10 +2367,8 @@ export const en: TranslationSchema = {
     operatorMinOrder: 'Minimum order amount',
     operatorMinOrderHint:
       'If the order total is below this threshold, neither the share nor the fixed fee is written. 0 means no threshold.',
-    rewashPenalty: 'Rewash penalty',
     rewashPenaltyHint:
       'Washers and packagers only, posted on the day the item is returned. In addition, the pay for that work is reversed. Counted per calendar month.',
-    rewashMoved: 'The rule, its history and monthly results are on the «Rewash» page',
     rewashPenaltyOn: 'On',
     rewashPenaltyOff: 'Off',
     rewashAmount: 'Penalty amount',

@@ -2382,10 +2382,8 @@ export const uzLatn = {
     operatorMinOrder: 'Minimal buyurtma summasi',
     operatorMinOrderHint:
       'Buyurtma jami shu chegaradan past bo‘lsa, foiz ham, qat’iy haq ham yozilmaydi. 0 — chegara yo‘q.',
-    rewashPenalty: 'Qayta yuvish jarimasi',
     rewashPenaltyHint:
       'Faqat yuvuvchi va qadoqlovchiga, buyum qaytarilgan kuni yoziladi. Bundan tashqari o‘sha ish uchun to‘langan haq qaytariladi. Sanoq kalendar oyi bo‘yicha.',
-    rewashMoved: 'Qoida, uning tarixi va oy natijalari — «Qayta yuvish» sahifasida',
     rewashPenaltyOn: 'Faol',
     rewashPenaltyOff: 'O‘chirilgan',
     rewashAmount: 'Jarima summasi',

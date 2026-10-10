@@ -5,7 +5,6 @@ import {
   CalendarClock,
   Droplets,
   Headphones,
-  RefreshCw,
   Scale,
   Truck,
 } from 'lucide-react';
@@ -640,25 +639,6 @@ export function PayrollRatesTab() {
           </SettingsPanel>
         </CardContent>
       </Card>
-
-      {/* Qayta yuvish qoidasi o'z sahifasida — natijasi bilan bir joyda. */}
-      <Link
-        to="/rewash"
-        className="flex items-center gap-3 rounded-xl border border-border/60 bg-card p-4 transition-colors hover:bg-muted/40"
-      >
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <RefreshCw className="size-4" strokeWidth={1.75} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold">
-            {t('payrollSettings.rewashPenalty')}
-          </span>
-          <span className="block text-sm text-muted-foreground">
-            {t('payrollSettings.rewashMoved')}
-          </span>
-        </span>
-        <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
-      </Link>
 
       {rateDirty ? (
         <RateEffectivePicker

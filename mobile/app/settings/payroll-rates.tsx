@@ -3,7 +3,6 @@ import {
   ArrowRight,
   Headphones,
   Info,
-  RefreshCw,
   Truck,
   Wrench,
 } from 'lucide-react-native';
@@ -25,7 +24,6 @@ import {
   Button,
   Callout,
   Card,
-  ListRow,
   CardHeader,
   Divider,
   NumberField,
@@ -58,8 +56,8 @@ const SETTINGS_RATE_KEYS = [
 /**
  * Ish haqi tariflari — web `PayrollRatesTab` bilan bir xil maydonlar:
  * xizmat tariflari (sex ishi faqat BIRLIK tarifida — «Narx ulushi» olib
- * tashlangan), haydovchi, operator. Qayta yuvish qoidasi — `/rewash` (web'da
- * tahrirlanadi, mobil faqat o'qiydi).
+ * tashlangan), haydovchi, operator. Qayta yuvish qoidasi bu ekranda YO'Q —
+ * u «Ish haqi → Qayta yuvish» sahifasida.
  */
 export default function PayrollRatesScreen() {
   const { t } = useTranslation();
@@ -326,17 +324,6 @@ export default function PayrollRatesScreen() {
                   set({ operatorMinOrderAmount: value })
                 }
                 suffixLabel="so'm"
-              />
-            </Card>
-
-            {/* Qayta yuvish qoidasi o'z sahifasida — natijasi bilan bir joyda. */}
-            <Card>
-              <ListRow
-                title={t('payrollSettings.rewashPenalty')}
-                subtitle={t('payrollSettings.rewashMoved')}
-                icon={RefreshCw}
-                iconTone="primary"
-                onPress={() => router.push('/rewash')}
               />
             </Card>
 

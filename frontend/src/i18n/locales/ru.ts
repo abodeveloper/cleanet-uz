@@ -2368,10 +2368,8 @@ export const ru: TranslationSchema = {
     operatorMinOrder: 'Минимальная сумма заказа',
     operatorMinOrderHint:
       'Если итог заказа ниже порога, не пишется ни доля, ни фикс. 0 — порога нет.',
-    rewashPenalty: 'Штраф за перемыв',
     rewashPenaltyHint:
       'Только мойщик и упаковщик, начисляется в день возврата изделия. Кроме того, оплата за эту работу возвращается. Счёт по календарному месяцу.',
-    rewashMoved: 'Правило, его история и итоги месяца — на странице «Перемывка»',
     rewashPenaltyOn: 'Вкл.',
     rewashPenaltyOff: 'Выкл.',
     rewashAmount: 'Сумма штрафа',

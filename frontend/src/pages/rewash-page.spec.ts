@@ -30,15 +30,17 @@ describe('«Qayta yuvish» sahifasi', () => {
     expect(canAccessRoute('washer', '/rewash')).toBe(false);
   });
 
-  it('qoida sozlamalardan ko‘chgan — tariflar ekranida faqat havola', () => {
+  it('qoida sozlamalardan ko‘chgan — tariflar ekranida u ham, havolasi ham YO‘Q', () => {
+    // Avval tariflar ostida «Qayta yuvish jarimasi →» havolasi turardi.
+    // Foydalanuvchi uni ortiqcha deb olib tashlatdi: qoida «Ish haqi →
+    // Qayta yuvish» menyusida bor, tariflar ekrani faqat TARIF haqida.
     const web = read('../components/payroll/PayrollRatesTab.tsx');
     const mobile = read('../../../mobile/app/settings/payroll-rates.tsx');
     for (const src of [web, mobile]) {
       expect(src).not.toContain('rewashPenaltyMode');
-      expect(src).toContain("payrollSettings.rewashMoved");
+      expect(src).not.toContain('payrollSettings.rewashMoved');
+      expect(src).not.toContain('/rewash');
     }
-    expect(web).toContain('to="/rewash"');
-    expect(mobile).toContain("router.push('/rewash')");
   });
 
   it('qoida oynasi versiyalangan qoidani saqlaydi va «qachondan»ni oldindan aytadi', () => {
