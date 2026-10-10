@@ -158,7 +158,9 @@ Cleanet — gilam/soft yuvish korxonalari uchun multi-tenant SaaS.
   olinadi. Muddatni o‘zgartirmaydi — faqat navbatdagi o‘rnini: shoshilinch
   buyum barcha ish kartalarida va ro‘yxatlarda ENG TEPADA turadi.
   Sabab majburiy, jurnalga tushadi. Kim shoshilinchga ola olishi korxona
-  sozlamasidan («Ish qoidalari» → amal huquqlari, default: operator va rahbar).
+  sozlamasidan («Ish qoidalari» → amal huquqlari, default: operator, menejer
+  va rahbar; korxona haydovchiga ham berishi mumkin — u mijoz bilan
+  yuzma-yuz bo'ladi).
   Shoshilinchga olinganda joriy bosqich xodimlariga (olib kelish/sexga qabul/
   yuvish/qadoq/yetkazish) va operator/rahbarga bildirishnoma ketadi; ochiq
   qolsa yoki bosqichda tiqilib qolsa alohida shoshilinch eslatma yuboriladi

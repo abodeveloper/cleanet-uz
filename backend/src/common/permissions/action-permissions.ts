@@ -95,7 +95,9 @@ export const COMPANY_ACTION_CATALOG: Record<
   [COMPANY_ACTIONS.ORDER_MARK_URGENT]: {
     defaultRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
     // Operator/menejer — ofisda mijoz shikoyati/navbat; kassir kerak emas.
-    assignableRoles: [UserRole.MANAGER, UserRole.OPERATOR],
+    // Haydovchi — mijoz bilan YUZMA-YUZ: «ertaga kerak» degan gapni birinchi
+    // u eshitadi. Defaultda YO'Q (bugungi xatti-harakat), korxona o'zi beradi.
+    assignableRoles: [UserRole.MANAGER, UserRole.OPERATOR, UserRole.DRIVER],
   },
   [COMPANY_ACTIONS.ORDER_ITEM_REMOVE]: {
     // Menejer: ish jarayonida noto‘g‘ri/yo‘qolgan buyumni chiqaradi.

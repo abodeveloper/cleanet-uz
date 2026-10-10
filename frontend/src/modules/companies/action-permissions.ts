@@ -18,7 +18,12 @@ export type CompanyActionCode =
  * ko'taradi. Rahbar ro'yxatda yo'q — u har doim ruxsatli.
  */
 export type AssignableActionRole =
-  "packager" | "washer" | "manager" | "operator" | "cashier";
+  | "packager"
+  | "washer"
+  | "manager"
+  | "operator"
+  | "cashier"
+  | "driver";
 
 /** Eski nom — sexga oid ikki rol. */
 export type AssignableFieldRole = AssignableActionRole;
@@ -53,7 +58,8 @@ export const ASSIGNABLE_ROLES_BY_ACTION: Record<
 > = {
   intake_confirm: ["manager", "packager", "washer"],
   warehouse_dispatch: ["manager", "packager", "washer"],
-  order_mark_urgent: ["manager", "operator"],
+  // Haydovchi mijoz bilan yuzma-yuz — sozlamada beriladi, defaultda yo'q.
+  order_mark_urgent: ["manager", "operator", "driver"],
   order_item_remove: ["manager", "operator"],
   // Ofisda menejerga berish mumkin. Default — faqat rahbar.
   loss_resolve: ["manager"],
