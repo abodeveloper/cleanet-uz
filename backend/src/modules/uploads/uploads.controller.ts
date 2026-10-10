@@ -20,7 +20,6 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { TenantService } from '../../common/services/tenant.service';
-import { TenantContext } from '../../common/context/tenant.context';
 import { COMPANY_ASSIGNABLE_ROLES, UserRole } from '../../common/enums';
 import {
   buildAvatarUrl,
@@ -30,6 +29,19 @@ import {
 } from '../../common/utils/upload-files.util';
 import { AuthService } from '../auth/auth.service';
 import { CompaniesService } from '../companies/companies.service';
+
+/**
+ * Fayl yuklayotgan foydalanuvchi — SO'ROVNING O'ZIDAN (`req.user`).
+ *
+ * Multer `destination` ni fayl oqimi hodisasidan chaqiradi va u yerda
+ * `TenantContext` (AsyncLocalStorage) ko'rinmasligi mumkin: so'rov tanasi
+ * proksi orqali bo'laklab kelganda kontekst yo'qolardi va serverda profil
+ * rasmi «Foydalanuvchi aniqlanmadi» bilan rad etilardi (lokalda sezilmasdi).
+ * `req.user` ni JWT guard interceptorlardan OLDIN qo'yadi.
+ */
+function uploader(req: unknown): AuthUser | undefined {
+  return (req as { user?: AuthUser }).user;
+}
 
 @ApiTags('Yuklash')
 @ApiBearerAuth()
@@ -94,8 +106,8 @@ export class UploadsController {
   @UseInterceptors(
     FileInterceptor('file', {
       storage: diskStorage({
-        destination: (_req, _file, cb) => {
-          const companyId = TenantContext.getCompanyId();
+        destination: (req, _file, cb) => {
+          const companyId = uploader(req)?.companyId;
           if (!companyId) {
             return cb(new BadRequestException('Korxona aniqlanmadi'), '');
           }
@@ -152,8 +164,8 @@ export class UploadsController {
   @UseInterceptors(
     FileInterceptor('file', {
       storage: diskStorage({
-        destination: (_req, _file, cb) => {
-          const userId = TenantContext.getUserId();
+        destination: (req, _file, cb) => {
+          const userId = uploader(req)?.userId;
           if (!userId) {
             return cb(new BadRequestException('Foydalanuvchi aniqlanmadi'), '');
           }
@@ -186,10 +198,7 @@ export class UploadsController {
       throw new BadRequestException('Rasm fayli topilmadi');
     }
 
-    const userId = TenantContext.getUserId();
-    if (!userId) {
-      throw new BadRequestException('Foydalanuvchi aniqlanmadi');
-    }
+    const userId = user.userId;
 
     const avatarUrl = buildAvatarUrl(userId, file.filename);
     // Yuz belgisi joriy tokendan — aks holda avatar almashtirish yuz majburiy

@@ -1,3 +1,4 @@
+import { downscaleImage } from '@/lib/resize-image';
 import { useEffect, useRef } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, type Control } from "react-hook-form";
@@ -874,7 +875,9 @@ export function SettingsPage() {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    await uploadAvatar.mutateAsync(file);
+    // Telefon surati 2 MB chegaradan katta bo'ladi — yuklashdan oldin
+    // kichraytiriladi (profil rasmi baribir kichik doirada ko'rinadi).
+    await uploadAvatar.mutateAsync(await downscaleImage(file));
   };
 
   const handleAvatarRemove = async () => {
@@ -1080,7 +1083,7 @@ export function SettingsPage() {
                   <input
                     ref={avatarInputRef}
                     type="file"
-                    accept="image/png,image/jpeg,image/webp"
+                    accept="image/*"
                     className="hidden"
                     onChange={handleAvatarSelect}
                   />
