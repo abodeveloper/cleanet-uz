@@ -8,6 +8,12 @@ export interface RoutedNotification {
   title: string;
   body?: string | null;
   data?: Record<string, unknown> | null;
+  /**
+   * KUZATUVCHI nusxasi (rahbar/menejer/operator «xabardor bo'lsin»).
+   * Shaxsiy sozlama faqat shunga ta'sir qiladi (`notification-levels.ts`);
+   * bajaruvchining o'z vazifasi haqidagi xabar hech qachon o'chmaydi.
+   */
+  watch?: boolean;
 }
 
 // Router ishlab chiqaradigan tashqi xabar (mijozga SMS/Telegram).

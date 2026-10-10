@@ -290,7 +290,7 @@ export class NotificationRouterService {
       // Ochiq buyurtmani xodim oldi -> operator/admin xabardor bo'ladi.
       case OrderActivityType.ORDER_CLAIMED: {
         const staff = await this.recipients.operatorsAndAdmins(companyId);
-        this.addAll(result, staff, {
+        this.addWatchers(result, staff, {
           category: NotificationCategory.ORDER,
           type: event.activityType,
           title: isOnSite
@@ -485,7 +485,7 @@ export class NotificationRouterService {
           // ya'ni «4 ta» deb yozish operatorni chalg'itardi.
           const itemCount = this.liveItems(order).length;
 
-          this.addAll(result, staff, {
+          this.addWatchers(result, staff, {
             category: NotificationCategory.ORDER,
             type: 'order_packaged',
             title: `Buyurtma tayyor — #${n}`,
@@ -618,7 +618,7 @@ export class NotificationRouterService {
       case OrderActivityType.ON_SITE_COMPLETED:
       case OrderActivityType.DELIVERY_COMPLETED: {
         const staff = await this.recipients.operatorsAndAdmins(companyId);
-        this.addAll(result, staff, {
+        this.addWatchers(result, staff, {
           category: NotificationCategory.ORDER,
           type: event.activityType,
           title: isOnSite
@@ -635,7 +635,7 @@ export class NotificationRouterService {
         // `metadata.reason` — kod ('not_accepted'), erkin matn esa `note`.
         const note = this.metaStr(event, 'note');
         const count = Number(event.metadata?.itemCount ?? 0);
-        this.addAll(result, staff, {
+        this.addWatchers(result, staff, {
           category: NotificationCategory.ORDER,
           type: event.activityType,
           title: `${who} buyurtmani qaytarib keldi — #${n}`,
@@ -773,7 +773,7 @@ export class NotificationRouterService {
         const staff = await this.recipients.operatorsAndAdmins(companyId);
         const count = Number(event.metadata?.itemCount ?? 0);
         const note = this.metaStr(event, 'note');
-        this.addAll(result, staff, {
+        this.addWatchers(result, staff, {
           category: NotificationCategory.ORDER,
           type: event.activityType,
           title: `${who} buyumlarni qayta yuvishga qaytardi — #${n}`,
@@ -813,7 +813,7 @@ export class NotificationRouterService {
         const watchers = (
           await this.recipients.operatorsAndAdmins(companyId)
         ).filter((id) => id !== event.performedById && id !== driverId);
-        this.addAll(result, watchers, {
+        this.addWatchers(result, watchers, {
           category: NotificationCategory.TASK,
           type: event.activityType,
           title: `Sex buyurtmani berdi — #${n}`,
@@ -847,7 +847,7 @@ export class NotificationRouterService {
         const watchers = (
           await this.recipients.operatorsAndAdmins(companyId)
         ).filter((id) => id !== event.performedById && !doerSet.has(id));
-        this.addAll(result, watchers, {
+        this.addWatchers(result, watchers, {
           category: NotificationCategory.TASK,
           type: event.activityType,
           title: `Haydovchi buyurtmani sexdan kutmoqda — #${n}`,
@@ -866,7 +866,7 @@ export class NotificationRouterService {
         const staff = (
           await this.recipients.operatorsAndAdmins(companyId)
         ).filter((id) => id !== event.performedById);
-        this.addAll(result, staff, {
+        this.addWatchers(result, staff, {
           category: NotificationCategory.TASK,
           type: event.activityType,
           title: `Sexdan berildi — #${n}`,
@@ -962,7 +962,7 @@ export class NotificationRouterService {
         if (online && recordedBy) recipients.add(recordedBy);
 
         if (online) {
-          this.addAll(result, [...recipients], {
+          this.addWatchers(result, [...recipients], {
             category: NotificationCategory.PAYMENT,
             type: event.activityType,
             title: isAdvance
@@ -982,11 +982,11 @@ export class NotificationRouterService {
                 onlineClick: true,
               },
             ),
-          });
+          }, recordedBy ? [recordedBy] : []);
           break;
         }
 
-        this.addAll(result, staff, {
+        this.addWatchers(result, staff, {
           category: NotificationCategory.PAYMENT,
           type: event.activityType,
           title: isAdvance
@@ -1027,7 +1027,7 @@ export class NotificationRouterService {
               (Number(order.paidAmount) || 0) -
               (Number(order.waivedAmount) || 0),
           );
-        this.addAll(result, staff, {
+        this.addWatchers(result, staff, {
           category: NotificationCategory.PAYMENT,
           type: event.activityType,
           title:
@@ -1323,7 +1323,7 @@ export class NotificationRouterService {
         const staff = await this.recipients.financeStaffAndAdmins(companyId);
         const amount = this.metaAmount(event);
         const method = this.metaStr(event, 'paymentMethod');
-        this.addAll(result, staff, {
+        this.addWatchers(result, staff, {
           category: NotificationCategory.PAYMENT,
           type: event.activityType,
           title: `${who} qarz to'lovini qabul qildi — #${n}`,
@@ -1348,7 +1348,7 @@ export class NotificationRouterService {
         const staff = await this.recipients.financeStaffAndAdmins(companyId);
         const amount = this.metaAmount(event);
         const reason = this.metaStr(event, 'reason');
-        this.addAll(result, staff, {
+        this.addWatchers(result, staff, {
           category: NotificationCategory.PAYMENT,
           type: event.activityType,
           title: `${who} qoldiq summani kechib yubordi — #${n}`,
@@ -1514,9 +1514,10 @@ export class NotificationRouterService {
         const driverId = this.metaStr(event, 'driverId');
         // Nomuvofiqlik ham yo'qotish ISHINI ochadi, shuning uchun uni hal
         // qiladigan xodimlar ham nazoratchilar ro'yxatida.
+        const resolvers = await this.recipients.lossResolvers(companyId);
         const watchers = this.mergeRecipients(
           await this.recipients.operatorsAndAdmins(companyId),
-          await this.recipients.lossResolvers(companyId),
+          resolvers,
         );
         const note = this.metaStr(event, 'note');
 
@@ -1556,7 +1557,7 @@ export class NotificationRouterService {
 
         // Nazoratchi ro'yxati haydovchi bilan kesishmasin.
         const supervisors = watchers.filter((id) => id !== driverId);
-        this.addAll(result, supervisors, {
+        this.addWatchers(result, supervisors, {
           category: NotificationCategory.SYSTEM,
           type: event.activityType,
           title: `Buyum sexga yetib kelmadi — #${n}`,
@@ -1571,7 +1572,7 @@ export class NotificationRouterService {
             shortId: event.shortId ?? '',
             ...driverData,
           }),
-        });
+        }, resolvers);
         break;
       }
 
@@ -1618,7 +1619,7 @@ export class NotificationRouterService {
         }
 
         const supervisors = watchers.filter((id) => id !== driverId);
-        this.addAll(result, supervisors, {
+        this.addWatchers(result, supervisors, {
           category: NotificationCategory.SYSTEM,
           type: event.activityType,
           title: `Yozilganidan ko'p buyum keldi — #${n}`,
@@ -1643,14 +1644,15 @@ export class NotificationRouterService {
         // Yo'qotishni HAL QILADIGAN xodimlar ham ro'yxatda: huquq
         // sozlanadi va u operator/rahbar bo'lmasligi mumkin (kassir),
         // o'shanda ochilgan ish haqida hech kim xabar topmasdi.
+        const resolvers = await this.recipients.lossResolvers(companyId);
         const staff = this.mergeRecipients(
           await this.recipients.operatorsAndAdmins(companyId),
-          await this.recipients.lossResolvers(companyId),
+          resolvers,
         );
         // Oxirgi ma'lum bosqich ATAYLAB xabarda emas: u xom holat kodi
         // (`packaged`) bo'lib chiqardi. U buyum sahifasida va jurnalda
         // yorliq bilan ko'rinadi — xabarning vazifasi «qidirishni boshlang».
-        this.addAll(result, staff, {
+        this.addWatchers(result, staff, {
           category: NotificationCategory.SYSTEM,
           type: event.activityType,
           title: `Buyum yo'qoldi — #${n}`,
@@ -1660,7 +1662,7 @@ export class NotificationRouterService {
             `Belgiladi: ${who}`,
           ),
           data: data('item_lost', { shortId: event.shortId ?? '' }),
-        });
+        }, resolvers);
         break;
       }
 
@@ -1668,11 +1670,12 @@ export class NotificationRouterService {
         // Yo'qotish ishini yuritadiganlar ham bilishi kerak — ular ochiq
         // ishni kuzatadi; faqat operator/rahbarga yuborilsa kassir
         // `LOSS_RESOLVE` bilan ishni «topildi» deb ko'rmasdan qolardi.
+        const resolvers = await this.recipients.lossResolvers(companyId);
         const staff = this.mergeRecipients(
           await this.recipients.operatorsAndAdmins(companyId),
-          await this.recipients.lossResolvers(companyId),
+          resolvers,
         );
-        this.addAll(result, staff, {
+        this.addWatchers(result, staff, {
           category: NotificationCategory.SYSTEM,
           type: event.activityType,
           title: `Yo'qolgan buyum topildi — #${n}`,
@@ -1682,7 +1685,7 @@ export class NotificationRouterService {
             `Topdi: ${who}`,
           ),
           data: data('item_found', { shortId: event.shortId ?? '' }),
-        });
+        }, resolvers);
         break;
       }
 
@@ -1739,7 +1742,7 @@ export class NotificationRouterService {
 
       case OrderActivityType.ORDER_ITEM_CANCELLED: {
         const staff = await this.recipients.operatorsAndAdmins(companyId);
-        this.addAll(result, staff, {
+        this.addWatchers(result, staff, {
           category: NotificationCategory.ORDER,
           type: event.activityType,
           title: `${who} buyumni chiqardi — #${n}`,
@@ -1770,7 +1773,7 @@ export class NotificationRouterService {
           this.metaStr(event, 'warehouseLocation') ??
           order.warehouseLocation?.trim() ??
           null;
-        this.addAll(result, staff, {
+        this.addWatchers(result, staff, {
           category: NotificationCategory.WAREHOUSE,
           type: event.activityType,
           title: `${who} buyurtmani omborga joyladi — #${n}`,
@@ -1803,7 +1806,7 @@ export class NotificationRouterService {
           data: data('order_marked_urgent', extra),
         });
         // Operator/rahbar ishni o'zi bajarmaydi — unga buyruq emas, xabar.
-        this.addAll(result, watchers, {
+        this.addWatchers(result, watchers, {
           category: NotificationCategory.TASK,
           type: event.activityType,
           title,
@@ -1821,7 +1824,7 @@ export class NotificationRouterService {
           order,
           event,
         );
-        this.addAll(result, [...doers, ...watchers], {
+        this.addWatchers(result, [...doers, ...watchers], {
           category: NotificationCategory.TASK,
           type: event.activityType,
           title: `Shoshilinchlik olib tashlandi — #${n}`,
@@ -1832,7 +1835,7 @@ export class NotificationRouterService {
           data: data('order_urgent_cleared', {
             reason: reason?.trim() ?? '',
           }),
-        });
+        }, doers);
         break;
       }
 
@@ -1860,13 +1863,13 @@ export class NotificationRouterService {
 
         if (!toExpress) {
           // Muddat uzaydi — buyruq yo'q, hammaga bir xil xabar.
-          this.addAll(result, [...doers, ...watchers], {
+          this.addWatchers(result, [...doers, ...watchers], {
             category: NotificationCategory.TASK,
             type: event.activityType,
             title,
             body: facts(...common),
             data: data('order_type_changed_standard', extra),
-          });
+          }, doers);
           break;
         }
 
@@ -1877,7 +1880,7 @@ export class NotificationRouterService {
           body: facts(...common, 'Birinchi navbatda qiling.'),
           data: data('order_type_changed_express', extra),
         });
-        this.addAll(result, watchers, {
+        this.addWatchers(result, watchers, {
           category: NotificationCategory.TASK,
           type: event.activityType,
           title,
@@ -1901,7 +1904,7 @@ export class NotificationRouterService {
         const watchers = (
           await this.recipients.operatorsAndAdmins(companyId)
         ).filter((id) => id !== event.performedById);
-        this.addAll(result, watchers, {
+        this.addWatchers(result, watchers, {
           category: NotificationCategory.ORDER,
           type: event.activityType,
           title: `Va'da muddati o'zgardi — #${n}`,
@@ -1989,7 +1992,7 @@ export class NotificationRouterService {
     title: string,
   ): Promise<void> {
     const staff = await this.recipients.operatorsAndAdmins(order.companyId);
-    this.addAll(result, staff, {
+    this.addWatchers(result, staff, {
       category: NotificationCategory.TASK,
       type: OrderActivityType.PICKUP_DRIVER_ASSIGNED,
       title,
@@ -2082,6 +2085,28 @@ export class NotificationRouterService {
   ) {
     for (const recipientId of recipientIds) {
       result.inApp.push({ recipientId, ...base });
+    }
+  }
+
+  /**
+   * KUZATUVCHI nusxasi — rahbar/menejer/operator «xabardor bo'lsin».
+   * Shaxsiy sozlama faqat shunga ta'sir qiladi (`notification-levels.ts`).
+   * `doers` — ro'yxatda turgan, lekin ishni O'ZI bajaradigan odamlar
+   * (masalan yo'qotishni hal qiluvchi): ularning nusxasi o'chirilmaydi.
+   */
+  private addWatchers(
+    result: RoutingResult,
+    recipientIds: string[],
+    base: Omit<RoutedNotification, 'recipientId'>,
+    doers: readonly string[] = [],
+  ) {
+    const doerSet = new Set(doers);
+    for (const recipientId of recipientIds) {
+      result.inApp.push({
+        recipientId,
+        ...base,
+        ...(doerSet.has(recipientId) ? {} : { watch: true }),
+      });
     }
   }
 

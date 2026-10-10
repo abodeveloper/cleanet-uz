@@ -427,9 +427,12 @@ export class NotificationSchedulerService {
         recipientIds.add(id);
       }
     }
+    // Kuzatuvchi nusxasi (shaxsiy sozlama shunga) — bajaruvchidan tashqari.
+    const watchIds = new Set<string>();
     for (const id of await this.recipients.operatorsAndAdmins(
       order.companyId,
     )) {
+      if (!recipientIds.has(id)) watchIds.add(id);
       recipientIds.add(id);
     }
     if (recipientIds.size === 0) return;
@@ -451,6 +454,7 @@ export class NotificationSchedulerService {
         category: NotificationCategory.TASK,
         // Joyida yuvish eslatmasi alohida mavzuda sozlanadi (on_site).
         type: isOnSite ? 'on_site_reminder' : 'pickup_reminder',
+        watch: watchIds.has(recipientId),
         title: `${titlePrefix} ${label} qoldi — #${order.orderNumber}`,
         body,
           data: {
@@ -544,9 +548,11 @@ export class NotificationSchedulerService {
       }
     }
     // Nazorat uchun operator/admin har doim oladi.
+    const watchIds = new Set<string>();
     for (const id of await this.recipients.operatorsAndAdmins(
       order.companyId,
     )) {
+      if (!recipientIds.has(id)) watchIds.add(id);
       recipientIds.add(id);
     }
     if (recipientIds.size === 0) return;
@@ -565,6 +571,7 @@ export class NotificationSchedulerService {
         recipientId,
         category: NotificationCategory.TASK,
         type: 'delivery_reminder',
+        watch: watchIds.has(recipientId),
         title: `Yetkazishgacha ${label} qoldi — #${order.orderNumber}`,
         body,
         data: {
@@ -637,6 +644,12 @@ export class NotificationSchedulerService {
     stage: 'prior' | 'today',
   ): Promise<void> {
     const staff = await this.recipients.operatorsAndAdmins(order.companyId);
+    // Ombordan beradigan odam (`WAREHOUSE_DISPATCH`, defaultda menejer) —
+    // bajaruvchi: ertangi topshirishni tayyorlash uning ishi, shaxsiy
+    // sozlama uni o'chirmaydi. Qolganlar — kuzatuvchi.
+    const doers = new Set(
+      await this.recipients.warehouseReceivers(order.companyId),
+    );
     const n = order.orderNumber;
     const title =
       stage === 'prior'
@@ -650,6 +663,7 @@ export class NotificationSchedulerService {
         stage === 'prior'
           ? 'storage_retrieval_prior'
           : 'storage_retrieval_today',
+      watch: !doers.has(recipientId),
       title,
       body: [
         order.customer?.fullName ? `Mijoz: ${order.customer.fullName}` : null,
@@ -827,6 +841,7 @@ export class NotificationSchedulerService {
       recipientId,
       category: NotificationCategory.TASK,
       type,
+      watch: true,
       title,
       body: [
         customer ? `Mijoz: ${customer}` : null,
@@ -1078,6 +1093,7 @@ export class NotificationSchedulerService {
         ids: string[],
         action: string,
         msg: string,
+        watch = false,
       ): RoutedNotification[] =>
         ids.map((recipientId) => ({
           recipientId,
@@ -1086,6 +1102,7 @@ export class NotificationSchedulerService {
           title,
           body: [...facts, action].join(' · '),
           data: { ...base, msg },
+          ...(watch ? { watch: true } : {}),
         }));
 
       const inApp: RoutedNotification[] = [
@@ -1098,6 +1115,7 @@ export class NotificationSchedulerService {
           watchers,
           'Haydovchi tayinlang.',
           urgent ? 'urgent_waiting_watch' : 'express_waiting_watch',
+          true,
         ),
       ];
       await this.notifications.deliver(order.companyId, inApp, [], null);
@@ -1243,6 +1261,7 @@ export class NotificationSchedulerService {
           ids: string[],
           action: string,
           msgKey: string,
+          watch = false,
         ): RoutedNotification[] =>
           ids.map((recipientId) => ({
             recipientId,
@@ -1251,11 +1270,12 @@ export class NotificationSchedulerService {
             title,
             body: [holderLine, action].filter(Boolean).join(' · '),
             data: { ...base, msg: msgKey },
+            ...(watch ? { watch: true } : {}),
           }));
 
         const inApp: RoutedNotification[] = [
           ...build(doers, bucket.body, msg),
-          ...build(watchers, bucket.watchBody, watchMsg),
+          ...build(watchers, bucket.watchBody, watchMsg, true),
         ];
         await this.notifications.deliver(order.companyId, inApp, [], null);
       }

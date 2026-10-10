@@ -67,3 +67,25 @@ export type NotificationPreferences = Record<
   string,
   Partial<Record<NotificationChannelKey, boolean>>
 >;
+
+// ---- Shaxsiy sozlama: kuzatuvchi xabarlari (backend `notification-levels.ts`) ----
+
+export type WatchLevelKey = 'problem' | 'workshop' | 'routine';
+
+export interface WatchLevelSetting {
+  key: WatchLevelKey;
+  /** Ilovada (qo'ng'iroqcha). */
+  inApp: boolean;
+  /** Telefonga: push + Telegram. */
+  phone: boolean;
+  defaultInApp: boolean;
+  defaultPhone: boolean;
+}
+
+export interface MyNotificationPreferencesResponse {
+  levels: WatchLevelSetting[];
+}
+
+export type MyNotificationPreferences = Partial<
+  Record<WatchLevelKey, { inApp: boolean; phone: boolean }>
+>;

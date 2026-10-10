@@ -1349,6 +1349,13 @@ yoki `action` (sozlanadigan amal) bilan yo'naltiriladi. Ikkinchisi muhim:
 (`INTAKE_CONFIRM`), shuning uchun rol shablonga qotirilmaydi. Korxona
 `roles` bergan bo'lsa u shablon auditoriyasini ALMASHTIRADI (qo'shilmaydi).
 
+**Xodim FAQAT o'ziga tegishlisini ko'radi** (`listForUser` →
+`sectionsForRole`): umumiy bo'limlar va o'z roliniki. Ilgari server hamma
+bo'limni yuborar, sahifa esa «Menga tegishli / Hammasi» ga bo'linardi —
+foydalanuvchi «hammasini ko'rsatish shart emas» degan. Ikki ko'rinish faqat
+TAHRIRCHIDA qoldi (`/rules/manage`): u hamma rol bo'limlarini tahrirlaydi.
+Mobil faqat o'qiydi — u yerda bo'lim tanlovi umuman yo'q.
+
 **Shablon matnida sozlanadigan amalning ROL NOMINI yozma.** «Qadoqlovchi
 omborga qo'yadi» korxonaning yarmida yolg'on. Bunday bo'lim ikkinchi
 shaxsda («siz») yoziladi. ISTISNO: bo'lim AYNAN o'sha rolga atalgan
@@ -2124,6 +2131,52 @@ Zaxira kerak bo'lsa qiymatni kalit bilan solishtir.
 yuboriladigan `customer_*` mavzular xaritada borligini, (b) har bir misolda `id`
 borligini, (c) **to'rtala lokal faylda** mavzu nomi va misol tarjimasi borligini
 tekshiradi.
+
+## Shaxsiy bildirishnoma sozlamasi — KUZATUVCHI nusxasi
+
+Rahbarga «haydovchi buyurtmani oldi» kabi oddiy jarayon xabarlari kun bo'yi
+yog'ilib, muhimlari ko'milardi; korxona sozlamasi esa yordam bermasdi —
+mavzuni o'chirish uni BAJARUVCHIDA ham o'chiradi. Shuning uchun ikkinchi
+qatlam bor: har xodimning o'z sozlamasi, lekin faqat KUZATUVCHI nusxasiga.
+
+**Yagona manba:** `notifications/notification-levels.ts`
+(`WATCH_LEVEL_BY_TYPE`, rol defaultlari `ROLE_DEFAULTS`). Saqlash:
+`users.notification_prefs` (JSONB, `select: false`) — faqat defaultdan FARQ
+qiladigan darajalar; bo'sh = rol defaulti (default yaxshilansa tegilmagan
+odamlarda o'zi yangilanadi).
+
+| Daraja | Misol | Rahbar | Menejer | Operator / kassir |
+|---|---|---|---|---|
+| (ro'yxatda YO'Q) — qaror kerak | kechish so'rovi, pul topshirildi, kassa farqi, shikoyat, xavfsizlik | doim | doim | doim |
+| `problem` | buyum kelmadi/yo'qoldi, qaytdi, tezkor qotdi, va'da o'tdi | yoniq | yoniq | yoniq |
+| `workshop` | sexga keldi, yuvildi, qadoqlandi, omborga qo'yildi | o'chiq | yoniq | yoniq |
+| `routine` | haydovchi oldi, yetkazdi, to'lov, buyurtma yopildi, eslatmalar | o'chiq | o'chiq | yoniq |
+
+- **`RoutedNotification.watch`** — «bu nusxa kuzatuvchiga». Routerda
+  `addWatchers(result, ids, base, doers?)`, schedulerda `watch: true`.
+  Filtr BITTA joyda: `NotificationsService.deliver` → `personalChannels`.
+  Belgisiz nusxa (bajaruvchi) va darajasiz tur HECH QACHON filtrlanmaydi —
+  o'z vazifasi haqidagi xabarni o'chirish ishni to'xtatardi.
+- **Bir odam ham kuzatuvchi, ham bajaruvchi bo'lishi mumkin** (menejer sexga
+  qabulni o'zi qiladi; rahbar yo'qotishni hal qiladi). `addWatchers` ning
+  `doers` parametri shuning uchun: ro'yxatdagi bajaruvchiga belgi QO'YILMAYDI.
+- **Ekranda ikki o'chirgich emas, bitta tanlov:** «O'chiq / Faqat ilovada /
+  Telefonga ham» (telefon = push + Telegram). «Ilovada o'chiq, telefonga
+  yoniq» ma'nosiz holat — server ham uni o'chiradi (`sanitizeWatchPreferences`).
+- Korxona sozlamasi ustidan CHEGARA bo'lib qoladi: korxona o'chirgan mavzu
+  shaxsiy sozlama bilan yoqilmaydi.
+- Sozlama faqat kuzatuvchi rollarga ko'rsatiladi (`canTuneWatchNotifications`:
+  rahbar, menejer, operator, kassir). UI: «Sozlamalar → Mening
+  bildirishnomalarim» (`?tab=my-notifications`, `MyNotificationsTab`), mobil
+  `app/settings/my-notifications.tsx` — mobilda ham TAHRIR (telefon aynan
+  o'sha yerda jiringlaydi). Umumiy sof mantiq: `modules/notifications/watch-levels.ts`.
+
+**Yangi bildirishnoma qo'shsang:** operator/rahbar ro'yxatiga ketadigan
+nusxani `addWatchers` bilan yoz va turni `WATCH_LEVEL_BY_TYPE` ga qo'sh.
+Rahbarning QARORI kerak bo'lsa — ro'yxatga QO'SHMA (u doim keladi).
+Guardlar: `notifications/notification-levels.spec.ts` (routerda kuzatuvchi
+ro'yxati bor har shox `addWatchers` ishlatishini manba matnidan tekshiradi),
+frontend `modules/notifications/watch-levels.spec.ts`.
 
 ## Hodisa yetkazish kafolati — navbat (outbox)
 

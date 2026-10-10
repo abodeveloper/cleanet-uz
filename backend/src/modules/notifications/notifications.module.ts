@@ -13,6 +13,7 @@ import { UserPushToken } from '../../entities/user-push-token.entity';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsService } from './notifications.service';
 import { NotificationSettingsService } from './notification-settings.service';
+import { NotificationPreferencesService } from './notification-preferences.service';
 import { NotificationRouterService } from './notification-router.service';
 import { NotificationRecipientsService } from './notification-recipients.service';
 import { NotificationSchedulerService } from './notification-scheduler.service';
@@ -47,6 +48,7 @@ import { OrderItemLossCase } from '../../entities/order-item-loss-case.entity';
   providers: [
     NotificationsService,
     NotificationSettingsService,
+    NotificationPreferencesService,
     NotificationRouterService,
     NotificationRecipientsService,
     NotificationSchedulerService,

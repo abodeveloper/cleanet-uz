@@ -100,6 +100,19 @@ export class User extends BaseTenantEntity {
   })
   telegramUsername: string | null;
 
+  /**
+   * Kuzatuvchi bildirishnomalari bo'yicha SHAXSIY sozlama
+   * (`notification-levels.ts`). Faqat o'zgartirilgan darajalar saqlanadi,
+   * bo'sh = rol defaulti. Har javobga tushmasin — `select: false`.
+   */
+  @Column({
+    name: 'notification_prefs',
+    type: 'jsonb',
+    nullable: true,
+    select: false,
+  })
+  notificationPrefs: Record<string, { inApp: boolean; phone: boolean }> | null;
+
   /** Oxirgi marta tizimda faol bo‘lgan vaqt (login / SSE / so‘rov). */
   @Column({ name: 'last_seen_at', type: 'timestamptz', nullable: true })
   lastSeenAt: Date | null;

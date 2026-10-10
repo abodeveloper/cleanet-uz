@@ -9919,6 +9919,35 @@ export const en: TranslationSchema = {
     hoursAgo: '{{count}} h ago',
     daysAgo: '{{count}} d ago',
   },
+  myNotifications: {
+    tab: 'My notifications',
+    title: 'My notifications',
+    description: 'Choose which messages about other employees’ work reach you',
+    saved: 'Saved',
+    reset: 'Reset to default',
+    alwaysTitle: 'These always arrive',
+    alwaysBody: 'Your own tasks and messages that need your decision (approval requests, money handed to you, cash differences, security) do not depend on this setting — they cannot be turned off.',
+    modesHint: '“Phone too” — besides the app you also get a phone notification and a Telegram message.',
+    modes: {
+      off: 'Off',
+      app: 'In app only',
+      phone: 'Phone too',
+    },
+    levels: {
+      problem: {
+        title: 'Problems',
+        examples: 'An item did not arrive at the workshop or was lost, the customer refused the order, returned for rewash, an express order is waiting, the promised deadline has passed.',
+      },
+      workshop: {
+        title: 'Workshop flow',
+        examples: 'Items arrived at the workshop, an item was washed, the order was packed, placed in the warehouse.',
+      },
+      routine: {
+        title: 'Routine process',
+        examples: 'A driver took the order, delivered it, handed over from the workshop, payment received, order closed, deadline reminders.',
+      },
+    },
+  },
   notificationSettings: {
     tab: 'Notifications',
     title: 'Notification settings',

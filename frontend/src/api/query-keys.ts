@@ -132,6 +132,7 @@ export const queryKeys = {
     list: ['notifications', 'list'] as const,
     unreadCount: ['notifications', 'unread-count'] as const,
     settings: ['notifications', 'settings'] as const,
+    myPreferences: ['notifications', 'my-preferences'] as const,
   },
   followUps: {
     all: ['follow-ups'] as const,

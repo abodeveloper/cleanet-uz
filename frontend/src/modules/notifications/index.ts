@@ -9,6 +9,10 @@ export type {
   NotificationChannelKey,
   NotificationAudience,
   NotificationPreferences,
+  WatchLevelKey,
+  WatchLevelSetting,
+  MyNotificationPreferences,
+  MyNotificationPreferencesResponse,
 } from './types/notification.types';
 export { notificationsApi } from './api/notifications.api';
 export {
@@ -18,6 +22,19 @@ export {
   useMarkAllNotificationsRead,
   useNotificationSettings,
   useUpdateNotificationSettings,
+  useMyNotificationPreferences,
+  useUpdateMyNotificationPreferences,
 } from './hooks/useNotifications';
 export { useRealtimeStream } from './hooks/useRealtimeStream';
 export { useRenderNotification } from './lib/render-notification';
+export {
+  WATCH_MODES,
+  WATCH_LEVEL_ORDER,
+  watchMode,
+  watchModeToPref,
+  isWatchLevelCustomized,
+  nextWatchPreferences,
+  defaultWatchPreferences,
+  canTuneWatchNotifications,
+  type WatchMode,
+} from './watch-levels';

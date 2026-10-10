@@ -1,5 +1,7 @@
+import { canTuneWatchNotifications } from '@/modules/notifications/watch-levels';
 import {
   Bell,
+  BellRing,
   Bot,
   Building2,
   CalendarClock,
@@ -153,6 +155,16 @@ export default function SettingsScreen() {
             }
             onPress={() => router.push('/settings/telegram')}
           />
+          {canTuneWatchNotifications(user?.role) ? (
+            <>
+              <Divider inset />
+              <ListRow
+                icon={BellRing}
+                title={t('myNotifications.tab')}
+                onPress={() => router.push('/settings/my-notifications')}
+              />
+            </>
+          ) : null}
         </ListGroup>
 
         {user?.role === 'company_admin' ? (

@@ -560,6 +560,8 @@ describe('Ichki xabar yozish (idempotent yo‘l)', () => {
         isEnabled: () => Promise.resolve(false),
       } as never,
       { sendToUser: () => Promise.resolve(undefined) } as never,
+      // Shaxsiy sozlama: hech kim o'zgartirmagan.
+      { forRecipients: () => Promise.resolve(new Map()) } as never,
     );
     return { service, pushed };
   }

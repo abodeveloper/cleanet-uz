@@ -8,6 +8,8 @@ import { User } from '../../entities/user.entity';
 import { RealtimeStreamService } from '../../common/services/realtime-stream.service';
 import { NotificationDispatcher } from './channels/notification-dispatcher.service';
 import { PushChannel } from './channels/push.channel';
+import { NotificationPreferencesService } from './notification-preferences.service';
+import { watchLevelForType, WatchPreferences } from './notification-levels';
 import { NotificationSettingsService } from './notification-settings.service';
 import {
   NotificationTopicKey,
@@ -36,6 +38,7 @@ export class NotificationsService {
     private readonly dispatcher: NotificationDispatcher,
     private readonly settings: NotificationSettingsService,
     private readonly push: PushChannel,
+    private readonly preferences: NotificationPreferencesService,
   ) {}
 
   // ---- O'qish (controller) ----
@@ -119,19 +122,30 @@ export class NotificationsService {
     actorId?: string | null,
     sourceActivityId?: string | null,
   ): Promise<void> {
+    // Kuzatuvchi nusxalarining egalari — shaxsiy sozlama bir so'rovda.
+    const watchPrefs = await this.preferences.forRecipients(
+      companyId,
+      inApp.filter((r) => r.watch).map((r) => r.recipientId),
+    );
     for (const routed of inApp) {
       // Korxona sozlamasi bo'yicha shu tur ichki bildirishnomasi o'chirilgan bo'lsa — o'tkazamiz.
       if (!(await this.settings.isTypeEnabled(companyId, routed.type)))
         continue;
+      // Shaxsiy sozlama — faqat KUZATUVCHI nusxasiga (bajaruvchiniki emas).
+      const personal = this.personalChannels(routed, watchPrefs);
+      if (!personal.inApp) continue;
       const created = await this.createInApp(
         companyId,
         routed,
         actorId,
         sourceActivityId,
+        personal.phone,
       );
       // Takror urinish: xabar allaqachon bor — Telegramga qayta yubormaymiz.
       if (!created) continue;
-      await this.maybeSendStaffTelegram(companyId, routed, actorId);
+      if (personal.phone) {
+        await this.maybeSendStaffTelegram(companyId, routed, actorId);
+      }
     }
     for (const message of outbound) {
       const enabled = await this.settings.isEnabled(
@@ -142,6 +156,21 @@ export class NotificationsService {
       if (!enabled) continue;
       await this.dispatcher.dispatch({ ...message, companyId });
     }
+  }
+
+  /**
+   * Kuzatuvchi nusxasi uchun odamning o'z sozlamasi. Darajasi yo'q tur
+   * («faqat siz hal qilasiz») va bajaruvchi nusxasi doim to'liq ketadi.
+   */
+  private personalChannels(
+    routed: RoutedNotification,
+    prefs: Map<string, WatchPreferences>,
+  ): { inApp: boolean; phone: boolean } {
+    if (!routed.watch) return { inApp: true, phone: true };
+    const level = watchLevelForType(routed.type);
+    const mine = prefs.get(routed.recipientId);
+    if (!level || !mine) return { inApp: true, phone: true };
+    return mine[level];
   }
 
   /** Xodimda telegram_chat_id va mavzu TELEGRAM yoqilgan bo'lsa — yuboradi. */
@@ -204,6 +233,7 @@ export class NotificationsService {
     routed: RoutedNotification,
     actorId?: string | null,
     sourceActivityId?: string | null,
+    phone = true,
   ): Promise<boolean> {
     // O'z amali uchun bildirishnoma yaratmaymiz.
     if (actorId && routed.recipientId === actorId) return false;
@@ -246,7 +276,7 @@ export class NotificationsService {
       const saved = await this.repo.findOne({ where: { id: insertedId } });
       if (!saved) return false;
       await this.pushCreated(companyId, routed.recipientId, saved);
-      await this.sendPush(companyId, routed);
+      if (phone) await this.sendPush(companyId, routed);
       return true;
     }
 
@@ -264,7 +294,7 @@ export class NotificationsService {
     });
     const saved = await this.repo.save(entity);
     await this.pushCreated(companyId, routed.recipientId, saved);
-    await this.sendPush(companyId, routed);
+    if (phone) await this.sendPush(companyId, routed);
     return true;
   }
 

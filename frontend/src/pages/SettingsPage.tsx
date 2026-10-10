@@ -3,6 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, type Control } from "react-hook-form";
 import {
   Bell,
+  BellRing,
   Building2,
   CalendarDays,
   Check,
@@ -99,6 +100,8 @@ import { ActiveSessionsCard } from "@/components/users/ActiveSessionsCard";
 import { SubscriptionSettingsPanel } from "@/components/subscription/SubscriptionSettingsPanel";
 import { PlatformSubscriptionRulesTab } from "@/components/platform/PlatformSubscriptionRulesTab";
 import { NotificationSettingsTab } from "@/components/notifications/NotificationSettingsTab";
+import { MyNotificationsTab } from "@/components/notifications/MyNotificationsTab";
+import { canTuneWatchNotifications } from "@/modules/notifications";
 import { TelephonySettingsTab } from "@/components/telephony/TelephonySettingsTab";
 import { CompanyClickSettingsTab } from "@/components/company-click/CompanyClickSettingsTab";
 import { FaceLoginSettingsTab } from "@/components/face-auth/FaceLoginSettingsTab";
@@ -641,12 +644,16 @@ export function SettingsPage() {
   const { data: intakeMap } = useIntakeLocations(isCompanyAdmin);
   const { data: warehouseMap } = useWarehouseLocations(isCompanyAdmin);
   const isSuperAdmin = user?.role === "super_admin";
+  // Shaxsiy sozlama faqat KUZATUVCHI xabar oladigan rollarga ma'noli:
+  // haydovchi/yuvuvchi faqat o'z vazifasini oladi, u o'chirilmaydi.
+  const canTuneNotifications = canTuneWatchNotifications(user?.role);
   const settingsTabs = isCompanyAdmin
     ? ([
         "profile",
         "password",
         "devices",
         "telegram",
+        "my-notifications",
         "company",
         "work-rules",
         "retention",
@@ -671,7 +678,13 @@ export function SettingsPage() {
           "platform-sms",
           "platform-click",
         ] as const)
-      : (["profile", "password", "devices", "telegram"] as const);
+      : ([
+          "profile",
+          "password",
+          "devices",
+          "telegram",
+          "my-notifications",
+        ] as const);
   const [tab, setTab] = useUrlTabs(
     "tab",
     settingsTabs,
@@ -922,6 +935,12 @@ export function SettingsPage() {
             <Link2 className="size-4 shrink-0" />
             {t("settings.tabs.telegram")}
           </TabsTrigger>
+          {canTuneNotifications && (
+            <TabsTrigger value="my-notifications" className={settingsNavItem}>
+              <BellRing className="size-4 shrink-0" />
+              {t("myNotifications.tab")}
+            </TabsTrigger>
+          )}
           {isCompanyAdmin && (
             <span role="presentation" className={settingsNavGroup}>
               {t("settings.groups.company")}
@@ -1327,6 +1346,21 @@ export function SettingsPage() {
           <TabsContent value="devices" className="mt-0">
             <ActiveSessionsCard owner={{ kind: "me" }} />
           </TabsContent>
+
+          {canTuneNotifications && (
+            <TabsContent value="my-notifications" className="mt-0">
+              <Card>
+                <SectionHeader
+                  icon={BellRing}
+                  title={t("myNotifications.title")}
+                  description={t("myNotifications.description")}
+                />
+                <CardContent>
+                  <MyNotificationsTab active={tab === "my-notifications"} />
+                </CardContent>
+              </Card>
+            </TabsContent>
+          )}
 
           {isSuperAdmin && (
             <TabsContent value="platform-bot" className="mt-0">

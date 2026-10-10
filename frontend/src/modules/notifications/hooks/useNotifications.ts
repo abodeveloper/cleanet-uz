@@ -6,7 +6,10 @@ import {
 } from '@tanstack/react-query';
 import { queryKeys } from '@/api';
 import { notificationsApi } from '../api/notifications.api';
-import type { NotificationPreferences } from '../types/notification.types';
+import type {
+  MyNotificationPreferences,
+  NotificationPreferences,
+} from '../types/notification.types';
 
 // O'qilmaganlar soni — qo'ng'iroq nishoni (badge) uchun. SSE uni real vaqtda yangilaydi,
 // lekin dastlabki qiymat va zaxira (fallback) uchun so'rov ham qilamiz.
@@ -69,6 +72,27 @@ export function useUpdateNotificationSettings() {
       notificationsApi.updateSettings(preferences),
     onSuccess: (data) => {
       queryClient.setQueryData(queryKeys.notifications.settings, data);
+    },
+  });
+}
+
+// ---- Shaxsiy sozlama (har kim o'zi uchun) ----
+
+export function useMyNotificationPreferences(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.notifications.myPreferences,
+    queryFn: () => notificationsApi.getMyPreferences(),
+    enabled,
+  });
+}
+
+export function useUpdateMyNotificationPreferences() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (preferences: MyNotificationPreferences) =>
+      notificationsApi.updateMyPreferences(preferences),
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.notifications.myPreferences, data);
     },
   });
 }

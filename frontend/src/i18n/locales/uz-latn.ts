@@ -9992,6 +9992,35 @@ export const uzLatn = {
     hoursAgo: '{{count}} soat oldin',
     daysAgo: '{{count}} kun oldin',
   },
+  myNotifications: {
+    tab: 'Mening bildirishnomalarim',
+    title: 'Mening bildirishnomalarim',
+    description: 'Boshqa xodimlarning ishi haqidagi xabarlardan qaysilari sizga kelishini tanlang',
+    saved: 'Saqlandi',
+    reset: 'Odatiy holga qaytarish',
+    alwaysTitle: 'Bular doim keladi',
+    alwaysBody: 'O‘z vazifangiz va sizning qaroringiz kerak bo‘lgan xabarlar (tasdiqlash so‘rovlari, sizga topshirilgan pul, kassa farqi, xavfsizlik) bu sozlamaga bog‘liq emas — ular o‘chirilmaydi.',
+    modesHint: '«Telefonga ham» — ilovadan tashqari telefonga bildirishnoma va Telegram xabari ham keladi.',
+    modes: {
+      off: 'O‘chiq',
+      app: 'Faqat ilovada',
+      phone: 'Telefonga ham',
+    },
+    levels: {
+      problem: {
+        title: 'Muammolar',
+        examples: 'Buyum sexga kelmadi yoki yo‘qoldi, mijoz buyurtmani qabul qilmadi, qayta yuvishga qaytdi, tezkor buyurtma kutib qoldi, va’da muddati o‘tdi.',
+      },
+      workshop: {
+        title: 'Sex oqimi',
+        examples: 'Sexga buyum keldi, buyum yuvildi, buyurtma qadoqlandi, omborga qo‘yildi.',
+      },
+      routine: {
+        title: 'Oddiy jarayon',
+        examples: 'Haydovchi buyurtmani oldi, yetkazdi, sexdan berildi, to‘lov qabul qilindi, buyurtma yopildi, muddat eslatmalari.',
+      },
+    },
+  },
   notificationSettings: {
     tab: 'Bildirishnomalar',
     title: 'Bildirishnoma sozlamalari',

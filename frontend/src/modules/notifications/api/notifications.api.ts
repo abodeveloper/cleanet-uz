@@ -3,6 +3,8 @@ import type {
   NotificationsPage,
   NotificationSettingsResponse,
   NotificationPreferences,
+  MyNotificationPreferences,
+  MyNotificationPreferencesResponse,
 } from '../types/notification.types';
 
 export const notificationsApi = {
@@ -40,5 +42,17 @@ export const notificationsApi = {
   updateSettings: (preferences: NotificationPreferences) =>
     api
       .put<NotificationSettingsResponse>('/notifications/settings', { preferences })
+      .then((r) => r.data),
+
+  getMyPreferences: () =>
+    api
+      .get<MyNotificationPreferencesResponse>('/notifications/my-preferences')
+      .then((r) => r.data),
+
+  updateMyPreferences: (preferences: MyNotificationPreferences) =>
+    api
+      .put<MyNotificationPreferencesResponse>('/notifications/my-preferences', {
+        preferences,
+      })
       .then((r) => r.data),
 };

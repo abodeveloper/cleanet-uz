@@ -1282,10 +1282,15 @@ Sifat shikoyati follow-up (quality call) orqali ham kelib chiqishi mumkin.
       'chiqarish',
       'sessiya',
       'ikkita telefon',
+      'mening bildirishnomalarim',
+      'bildirishnoma ko‘p',
+      'xabar ko‘p kelyapti',
+      'bildirishnomani o‘chirish',
     ],
     content: `
 Sozlamalar (/settings): profil, parol o'zgartirish, qurilmalar, shaxsiy Telegram bog'lash, tashqi ko'rinish (mavzu).
 «Qurilmalar» (?tab=devices; mobil ilovada Sozlamalar → Qurilmalar) — hisobingizga qaysi qurilmalardan kirilgani: telefon nomi yoki brauzer, oxirgi faollik va IP. Tanimagan qurilmani «Chiqarish» bilan chiqaring yoki «Boshqa qurilmalardan chiqish» ni bosing — shu qurilmada qolasiz. Chiqarilgan qurilma darhol login sahifasiga qaytadi. PAROL O'ZGARTIRILSA boshqa hamma qurilma o'zi chiqadi (parolni o'zgartirgan qurilma qoladi); parol SMS orqali tiklansa yoki rahbar xodimga yangi parol bersa — hamma qurilma chiqadi. Hisob bloklansa yoki xodim ishdan bo'shatilsa ham qurilmalari yopiladi. Bitta akkauntga bir vaqtda bir nechta qurilmadan kirish taqiqlanmagan (rahbar kompyuter va telefonni birga ishlatadi). Rahbar xodimning qurilmalarini Xodimlar → xodim sahifasidagi «Faol qurilmalar» kartasida ko'radi va chiqara oladi — telefon yo'qolsa yoki xodim ketsa. Bitta login bilan bir nechta odam ishlayotgani ham shu yerdan bilinadi.
+«Mening bildirishnomalarim» (?tab=my-notifications; mobil ilovada Sozlamalar → Mening bildirishnomalarim) — rahbar, menejer, operator va kassir BOSHQA xodimlarning ishi haqidagi xabarlardan qaysilari o'ziga kelishini tanlaydi. Uch guruh: «Muammolar» (buyum sexga kelmadi yoki yo'qoldi, mijoz qabul qilmadi, qayta yuvishga qaytdi, tezkor buyurtma kutib qoldi, va'da muddati o'tdi), «Sex oqimi» (sexga buyum keldi, yuvildi, qadoqlandi, omborga qo'yildi) va «Oddiy jarayon» (haydovchi buyurtmani oldi, yetkazdi, sexdan berildi, to'lov qabul qilindi, buyurtma yopildi, muddat eslatmalari). Har guruhda uch tanlov: «O'chiq», «Faqat ilovada» (qo'ng'iroqchada ko'rinadi, telefon jiringlamaydi) yoki «Telefonga ham» (telefonga bildirishnoma va Telegram ham). Odatiy holat rolga bog'liq: rahbarga faqat «Muammolar», menejerga «Muammolar» va «Sex oqimi», operator va kassirga hammasi yoniq. Bu sozlama O'CHIRMAYDIGAN xabarlar: o'z vazifangiz (sizga tayinlangan ish, sexga qabul, omborga qo'yish) va sizning qaroringiz kerak bo'lgan xabarlar (kechish so'rovi, chiqim tasdig'i, sizga topshirilgan pul, kassa kamomadi/ortiqchasi, mijoz shikoyati, xavfsizlik, obuna) — ular doim keladi. Rahbarga xabar juda ko'p kelayotgan bo'lsa shu yerdan kamaytiriladi; butun korxona uchun mavzuni o'chirish esa «Bildirishnomalar» tabida (u HAMMA xodimga ta'sir qiladi, bajaruvchiga ham).
 Korxona admin tablar: Korxona profili, Ish qoidalari (?tab=work-rules), Jurnallar va tarix muddati (?tab=retention), Ish haqi stavkalari, Bildirishnomalar, Obuna, Mijoz boti, Telefoniya.
 «Ish qoidalari» — sexga qabul kim qiladi, omborga kim qo'yadi, buyurtmani kim shoshilinchga ola oladi (har rol uchun barcha xodimlar yoki faqat tanlanganlar), jismoniy joy maydonlari rejimi, muddat va eslatma sozlamalari (standart/tezkor buyurtma necha kunda topshiriladi va va'da soati, va'da muddati necha kun oldin eslatiladi, quritish necha soat, eslatma qancha oldin, tezkor/shoshilinch buyurtma qancha kutadi), sifat baholash qo'ng'irog'i yoqilganmi, kechish (write-off) limiti va chegarasi.
 «Qadoqlash javoni» — javon joylari bir marta ta'riflanadi. Ikki ko'rinish tanlanadi: MATRITSA (masalan 3 qator × 4 joy = 12 joy, kodlari A1…C4 — standart) yoki CHIZIQLI (bitta qator, kodlari A, B, C …). Sxema yoqilgan bo'lsa qadoqlovchi javon raqamini yozmaydi, tayyor joylardan birini tanlaydi va har joyda hozir nechta buyum turgani ko'rinadi. Bitta joyga bir nechta buyum qo'yish mumkin — joy band bo'lib qolmaydi. Buyurtmaning buyumlari qaysi joylarda turgani ko'rsatib turiladi (buyurtma bir nechta javonga tarqalgan bo'lishi mumkin), keyingi buyumga esa OXIRGI qo'yilgan joy TAKLIF qilinadi — lekin majburiy emas: javon to'lgan bo'lsa boshqa joy tanlanadi. «Ombor joylari» ham shunday chiziqli sxema, lekin unda «tezkor uchun» belgisi YO'Q: omborda buyum ish tugagach mijoz kelguncha yotadi, u yerda tezlik tushunchasi qolmagan. Sxema o'chirilgan bo'lsa javon avvalgidek erkin matn. O'lchamni kichraytirish yoki ko'rinishni almashtirish eski joydagi buyumlarni o'chirmaydi — ular «sxemadan tashqarida» bo'lib ko'rinadi.
@@ -1368,8 +1373,11 @@ Cheklovlar:
 vazifalari yozilgan sahifa. Menyuda hamma rolda bor (korxona uni
 sozlamalardan o‘chirgan bo‘lsa — ko‘rinmaydi).
 
-- Sahifa ikki ko‘rinishda: «Menga tegishli» (odatiy — rolingizga
-  yo‘naltirilgan bo‘limlar) va «Hammasi» (korxonadagi barcha bo‘limlar).
+- Xodim sahifada FAQAT o‘ziga tegishlisini ko‘radi: hammaga atalgan umumiy
+  bo‘limlar va o‘z roliga yo‘naltirilganlar. Boshqa rollarning qoidalari
+  ko‘rsatilmaydi. Qoidalarni tahrirlash huquqi bor odamda (rahbar) ikki
+  ko‘rinish bor: «Menga tegishli» va «Hammasi» (barcha rollar bo‘limlari —
+  tahrir uchun).
 - Har bir bo‘lim kimga ko‘rinishi rol bo‘yicha belgilanadi. Sexga qabul,
   ombor kabi sozlanadigan amallarga tegishli bo‘lim esa o‘sha amal
   ruxsat etilgan xodimga ko‘rinadi.

@@ -21,7 +21,10 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { NotificationsQueryDto } from './dto/notifications-query.dto';
-import { UpdateNotificationSettingsDto } from './dto/notification-settings.dto';
+import {
+  UpdateMyNotificationPreferencesDto,
+  UpdateNotificationSettingsDto,
+} from './dto/notification-settings.dto';
 import {
   RegisterPushTokenDto,
   UnregisterPushTokenDto,
@@ -29,6 +32,7 @@ import {
 import { PushChannel } from './channels/push.channel';
 import { NotificationsService } from './notifications.service';
 import { NotificationSettingsService } from './notification-settings.service';
+import { NotificationPreferencesService } from './notification-preferences.service';
 import { OPS_STREAM_ROLES } from '../../common/events/ops-stream.event';
 import { RealtimeStreamService } from '../../common/services/realtime-stream.service';
 import { UserPresenceService } from '../../common/services/user-presence.service';
@@ -40,6 +44,7 @@ export class NotificationsController {
   constructor(
     private readonly notifications: NotificationsService,
     private readonly settings: NotificationSettingsService,
+    private readonly preferences: NotificationPreferencesService,
     private readonly stream: RealtimeStreamService,
     private readonly presence: UserPresenceService,
     private readonly push: PushChannel,
@@ -130,6 +135,27 @@ export class NotificationsController {
   @ApiOperation({ summary: "Barchasini o'qilgan deb belgilash" })
   markAllRead(@CurrentUser() user: AuthUser) {
     return this.notifications.markAllRead(user.companyId!, user.userId);
+  }
+
+  // ---- Shaxsiy sozlama (har kim o'zi uchun) ----
+
+  @Get('my-preferences')
+  @ApiOperation({ summary: 'Mening bildirishnomalarim (kuzatuv xabarlari)' })
+  getMyPreferences(@CurrentUser() user: AuthUser) {
+    return this.preferences.getMine(user.companyId!, user.userId);
+  }
+
+  @Put('my-preferences')
+  @ApiOperation({ summary: 'Mening bildirishnomalarimni yangilash' })
+  updateMyPreferences(
+    @Body() dto: UpdateMyNotificationPreferencesDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.preferences.updateMine(
+      user.companyId!,
+      user.userId,
+      dto.preferences,
+    );
   }
 
   // ---- Korxona sozlamalari (faqat admin) ----
