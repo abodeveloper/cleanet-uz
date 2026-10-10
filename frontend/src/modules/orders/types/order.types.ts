@@ -93,7 +93,13 @@ export interface OrderItem extends TerminalItemFields {
   serviceName?: string;
   unitType?: string | null;
   unitPrice?: string | null;
-  service?: { name: string; unitType?: string; pricePerUnit?: string };
+  service?: {
+    name: string;
+    unitType?: string;
+    pricePerUnit?: string;
+    /** Joyida yuvish narxi — `catalogUnitPrice` buyurtma rejimi bo'yicha tanlaydi. */
+    onSitePricePerUnit?: string | null;
+  };
   worker?: { fullName: string } | null;
   washers?: {
     workerId: string;
@@ -991,7 +997,18 @@ export interface OrderDetail {
   discountType?: string;
   discountPercent?: string;
   discountValue?: string;
+  /** HOZIR amaldagi kelishilgan narxlar (qoidadan server chiqaradi). */
   servicePriceOverrides?: { serviceId: string; unitPrice: string; serviceName?: string | null }[] | null;
+  /**
+   * Operator kelishgan QOIDALAR — shartli bo'lishi mumkin («50 m² dan»).
+   * Tahrir formasi va «kelishilgan shartlar» ko'rinishi shuni o'qiydi.
+   */
+  servicePriceRules?: {
+    serviceId: string;
+    unitPrice: string;
+    minQuantity?: string | null;
+    serviceName?: string | null;
+  }[] | null;
   notes: string | null;
   driverNote?: string | null;
   onSiteNote?: string | null;
@@ -1033,6 +1050,8 @@ export interface OrderFormService {
   name: string;
   unitType: 'sq_meter' | 'piece' | 'kg';
   pricePerUnit: string;
+  /** Joyida yuvish narxi; `null` = sex narxi. `catalogForFulfillment` tanlaydi. */
+  onSitePricePerUnit?: string | null;
   /** Sex / joyida / ikkalasi — forma bajarish turiga qarab filtrlaydi. */
   fulfillmentScope?: 'workshop' | 'on_site' | 'both';
 }

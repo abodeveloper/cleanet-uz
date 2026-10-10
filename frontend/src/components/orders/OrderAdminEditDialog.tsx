@@ -1,3 +1,4 @@
+import { ruleRowsFromOrder } from '@/modules/orders/lib/discount-form';
 import { useEffect } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
@@ -19,13 +20,10 @@ export type OrderAdminEditSection = 'schedule' | 'notes' | 'discount';
 
 function orderToAdminDefaults(order: OrderDetail): UpdateOrderAdminFormData {
   const { percent, amount } = resolveOrderDiscountInputs(order);
-  const servicePriceOverrides =
-    order.servicePriceOverrides?.length
-      ? order.servicePriceOverrides.map((row) => ({
-          serviceId: row.serviceId,
-          unitPrice: row.unitPrice,
-        }))
-      : [{ serviceId: '', unitPrice: '' }];
+  const ruleRows = ruleRowsFromOrder(order);
+  const servicePriceOverrides = ruleRows.length
+    ? ruleRows
+    : [{ serviceId: '', unitPrice: '', minQuantity: '' }];
 
   return {
     notes: order.notes ?? '',

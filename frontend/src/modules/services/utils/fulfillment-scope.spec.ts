@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import {
+  catalogForFulfillment,
+  catalogUnitPrice,
   filterServicesForFulfillment,
   rateFieldsForScope,
   serviceMatchesFulfillment,
@@ -63,5 +67,53 @@ describe('rateFieldsForScope', () => {
       packager: true,
       onSiteWasher: true,
     });
+  });
+});
+
+describe('katalog narxi — sexda va joyida har xil', () => {
+  const both = {
+    fulfillmentScope: 'both' as const,
+    pricePerUnit: '15000.00',
+    onSitePricePerUnit: '22000.00',
+  };
+
+  it('joyida yuvishda joyida narxi, bo‘sh bo‘lsa — sex narxi', () => {
+    expect(catalogUnitPrice(both, 'on_site')).toBe('22000.00');
+    expect(catalogUnitPrice(both, 'workshop')).toBe('15000.00');
+    expect(
+      catalogUnitPrice({ ...both, onSitePricePerUnit: null }, 'on_site'),
+    ).toBe('15000.00');
+  });
+
+  it('catalogForFulfillment filtrlaydi VA o‘sha turning narxini qo‘yadi', () => {
+    const workshopOnly = { ...both, fulfillmentScope: 'workshop' as const };
+    expect(catalogForFulfillment([both, workshopOnly], 'on_site')).toEqual([
+      { ...both, pricePerUnit: '22000.00' },
+    ]);
+  });
+
+  it('forma/kartalar katalogni xom filtrdan olmaydi', () => {
+    // Xom `filterServicesForFulfillment` narxni tanlamaydi — u bilan
+    // olingan katalog joyida yuvishda sex narxini ko'rsatardi.
+    const roots = [
+      path.resolve(__dirname, '../../../pages'),
+      path.resolve(__dirname, '../../../../../mobile/app'),
+      path.resolve(__dirname, '../../../../../mobile/src'),
+    ];
+    const offenders: string[] = [];
+    const walk = (dir: string) => {
+      if (!fs.existsSync(dir)) return;
+      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, e.name);
+        if (e.isDirectory()) walk(full);
+        else if (/\.tsx?$/.test(e.name) && !e.name.includes('.spec.')) {
+          if (fs.readFileSync(full, 'utf8').includes('filterServicesForFulfillment(')) {
+            offenders.push(full);
+          }
+        }
+      }
+    };
+    roots.forEach(walk);
+    expect(offenders).toEqual([]);
   });
 });

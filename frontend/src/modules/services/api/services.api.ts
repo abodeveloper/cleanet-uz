@@ -12,6 +12,17 @@ export type UpdateServiceInput = UpdateServiceFormData & {
   rateEffectiveFrom?: string;
 };
 
+/**
+ * Joyida narxi faqat «ikkalasi» doirasida yuboriladi; bo'sh — `null`
+ * (sex narxi bilan bir xil). Server ham shu qoidani tekshiradi.
+ */
+function onSitePricePayload(
+  data: Pick<CreateServiceFormData, 'fulfillmentScope' | 'onSitePricePerUnit'>,
+): number | null {
+  if (data.fulfillmentScope !== 'both') return null;
+  return toNumberValue(data.onSitePricePerUnit ?? '');
+}
+
 export const servicesApi = {
   getById: (id: string) =>
     api.get<Service>(`/services/${id}`).then((r) => r.data),
@@ -21,6 +32,7 @@ export const servicesApi = {
       .post<Service>('/services', {
         name: data.name,
         pricePerUnit: toNumberValue(data.pricePerUnit) ?? 0,
+        onSitePricePerUnit: onSitePricePayload(data),
         unitType: data.unitType,
         fulfillmentScope: data.fulfillmentScope,
         washerRate: toNumberValue(data.washerRate ?? '') ?? 0,
@@ -34,6 +46,7 @@ export const servicesApi = {
       .patch<Service & { rateChange?: RateChangeOutcome | null }>(`/services/${id}`, {
         name: data.name,
         pricePerUnit: toNumberValue(data.pricePerUnit) ?? 0,
+        onSitePricePerUnit: onSitePricePayload(data),
         unitType: data.unitType,
         fulfillmentScope: data.fulfillmentScope,
         washerRate: toNumberValue(data.washerRate ?? '') ?? 0,

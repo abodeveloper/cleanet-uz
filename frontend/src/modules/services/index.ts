@@ -17,6 +17,8 @@ export {
 } from './hooks/useServices';
 export {
   filterServicesForFulfillment,
+  catalogForFulfillment,
+  catalogUnitPrice,
   serviceMatchesFulfillment,
   rateFieldsForScope,
 } from './utils/fulfillment-scope';

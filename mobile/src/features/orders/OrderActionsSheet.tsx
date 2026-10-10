@@ -1,3 +1,4 @@
+import { ruleRowsFromOrder } from '@/modules/orders/lib/discount-form';
 import { useRouter } from 'expo-router';
 import {
   Archive,
@@ -629,12 +630,11 @@ function OrderAdminSectionSheet({
   const [discountAmount, setDiscountAmount] = useState(
     order.discountValue ?? '',
   );
-  const existingServiceOverrides = (order.servicePriceOverrides ?? [])
-    .filter((row) => row.serviceId)
-    .map((row) => ({
-      serviceId: row.serviceId,
-      unitPrice: String(row.unitPrice),
-    }));
+  // QOIDALAR qayta yuboriladi (shartlari bilan) — amaldagi narx emas,
+  // aks holda «50 m² dan» sharti saqlashda yo'qolardi.
+  const existingServiceOverrides = ruleRowsFromOrder(order).filter(
+    (row) => row.serviceId,
+  );
 
   useEffect(() => {
     if (!visible) return;

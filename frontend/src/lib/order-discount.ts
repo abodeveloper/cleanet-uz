@@ -50,13 +50,18 @@ export function hasOrderPercentOrAmountDiscount(order: OrderDiscountFields): boo
 }
 
 /** Qabulda kelishilgan xizmat narxi bor-yo‘qligi. */
+/**
+ * Buyurtmada kelishilgan narx BORMI — QOIDA bo'yicha. Shartli narx hajm
+ * chegarasiga hali yetmagan bo'lsa amaldagi ro'yxat bo'sh bo'ladi, lekin
+ * kelishuv bor: unga qarasak tahrir oynasi o'chirgichni o'chiq ochib,
+ * saqlashda qoidani o'chirib yuborardi.
+ */
 export function hasServicePriceOverrides(order: {
   servicePriceOverrides?: { serviceId: string }[] | null;
+  servicePriceRules?: { serviceId: string }[] | null;
 }): boolean {
-  return (
-    (order.servicePriceOverrides?.filter((row) => row.serviceId).length ?? 0) >
-    0
-  );
+  const rows = order.servicePriceRules ?? order.servicePriceOverrides ?? [];
+  return rows.some((row) => row.serviceId);
 }
 
 /** Narx sozlamasidan birortasi (chegirma yoki kelishuv) qo‘llanganmi. */
@@ -65,6 +70,7 @@ export function hasOrderDiscountEnabled(order: {
   discountPercent?: string | null;
   discountValue?: string | null;
   servicePriceOverrides?: { serviceId: string }[] | null;
+  servicePriceRules?: { serviceId: string }[] | null;
 }): boolean {
   return (
     hasOrderPercentOrAmountDiscount(order) || hasServicePriceOverrides(order)

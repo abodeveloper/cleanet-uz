@@ -19,6 +19,43 @@ export function filterServicesForFulfillment<
   );
 }
 
+/**
+ * Katalog narxi buyurtmaning bajarish turiga qarab: joyida yuvishda
+ * `onSitePricePerUnit` (berilgan bo'lsa), aks holda asosiy (sex) narx.
+ * Backenddagi `catalogUnitPrice` (`order-pricing.util.ts`) bilan bir xil qoida.
+ */
+export function catalogUnitPrice(
+  service: { pricePerUnit: string; onSitePricePerUnit?: string | null },
+  mode: OrderFulfillmentMode | null | undefined,
+): string {
+  if (
+    mode === 'on_site' &&
+    service.onSitePricePerUnit != null &&
+    service.onSitePricePerUnit !== ''
+  ) {
+    return service.onSitePricePerUnit;
+  }
+  return service.pricePerUnit;
+}
+
+/**
+ * Forma/karta uchun katalog: shu bajarish turiga mos xizmatlar, `pricePerUnit`
+ * esa O'SHA turning narxi. Katalogni shu yerdan olgan ekran narxni qayta
+ * tanlashi shart emas — aks holda joyida yuvishda sex narxi ko'rinardi.
+ */
+export function catalogForFulfillment<
+  T extends {
+    fulfillmentScope?: ServiceFulfillmentScope | null;
+    pricePerUnit: string;
+    onSitePricePerUnit?: string | null;
+  },
+>(services: T[], mode: OrderFulfillmentMode): T[] {
+  return filterServicesForFulfillment(services, mode).map((s) => ({
+    ...s,
+    pricePerUnit: catalogUnitPrice(s, mode),
+  }));
+}
+
 /** Ishchi haqi maydonlari — doiraga qarab. */
 export function rateFieldsForScope(
   scope: ServiceFulfillmentScope | null | undefined,

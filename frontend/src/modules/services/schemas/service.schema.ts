@@ -18,6 +18,13 @@ const serviceFields = {
     .refine(isPositiveNumber, {
       message: "Narx musbat son bo'lishi kerak",
     }),
+  /** Joyida narxi — faqat «ikkalasi» doirasida; bo'sh = sex narxi. */
+  onSitePricePerUnit: z
+    .string()
+    .optional()
+    .refine((v) => !v || isNonNegativeNumber(v), {
+      message: "Narx manfiy bo'lishi mumkin emas",
+    }),
   unitType: z.enum(['sq_meter', 'piece', 'kg']),
   fulfillmentScope: z.enum(['workshop', 'on_site', 'both']),
   washerRate: workerRate,

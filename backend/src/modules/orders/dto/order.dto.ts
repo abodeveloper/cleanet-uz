@@ -42,6 +42,17 @@ export class ServicePriceOverrideDto {
   @IsNumber()
   @Min(0)
   unitPrice: number;
+
+  /**
+   * Shu o'lchovdan (m² / kg / dona — xizmat birligida) boshlab amal qiladi:
+   * buyurtmadagi shu xizmatning JAMI o'lchovi bo'yicha. Bo'sh — har doim.
+   */
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  minQuantity?: number | null;
 }
 
 export class CreateOrderItemDto {

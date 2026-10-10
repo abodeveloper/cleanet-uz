@@ -1,3 +1,4 @@
+import type { ServicePriceRule } from '../common/utils/price-rules.util';
 import {
   Column,
   Entity,
@@ -640,8 +641,20 @@ export class Order extends BaseTenantEntity {
   })
   discountValue: string;
 
+  /**
+   * HOZIR amaldagi kelishilgan narxlar — `service_price_rules` dan
+   * `resolvePriceRules` chiqaradi (qayta hisoblashda). Qo'lda yozilmaydi.
+   * Narx hisoblaydigan hamma joy shuni o'qiydi.
+   */
   @Column({ name: 'service_price_overrides', type: 'jsonb', nullable: true })
   servicePriceOverrides: { serviceId: string; unitPrice: string }[] | null;
+
+  /**
+   * Operator kelishgan narx QOIDALARI — shartli bo'lishi mumkin
+   * («50 m² dan — 11 000»). Batafsil: `common/utils/price-rules.util.ts`.
+   */
+  @Column({ name: 'service_price_rules', type: 'jsonb', nullable: true })
+  servicePriceRules: ServicePriceRule[] | null;
 
   @Column({ name: 'parent_order_id', type: 'uuid', nullable: true })
   parentOrderId: string | null;

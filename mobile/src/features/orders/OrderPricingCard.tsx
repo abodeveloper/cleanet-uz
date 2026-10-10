@@ -1,3 +1,5 @@
+import { catalogUnitPrice } from '@/modules/services';
+import { describePriceRules } from '@/modules/orders/utils/price-rules';
 import type { LucideIcon } from 'lucide-react-native';
 import {
   Handshake,
@@ -11,12 +13,12 @@ import { View } from 'react-native';
 import type { OrderDetail } from '@/modules/orders';
 import { isTerminalItemStatus } from '@/modules/orders/utils/terminal-item';
 import { Card, CardHeader, Divider, Text } from '~/components/ui';
-import { useTranslation } from '~/i18n';
+import { useLabels, useTranslation } from '~/i18n';
 import {
   computeOrderDiscountBreakdown,
   resolveOrderDiscountInputs,
 } from '~/lib/order-discount';
-import { formatMoney, formatSqMeterLabel } from '~/lib/format';
+import { formatMoney, formatNumber, formatSqMeterLabel } from '~/lib/format';
 import { formatShortId } from '~/lib/short-id';
 import { cn } from '~/lib/utils';
 import { TerminalItemBadge, TerminalItemNote } from './TerminalItemNote';
@@ -37,19 +39,30 @@ import { useThemeColors } from '~/theme/ThemeProvider';
  */
 export function OrderPricingCard({ order }: { order: OrderDetail }) {
   const { t } = useTranslation();
+  const labels = useLabels();
   const colors = useThemeColors();
 
   const overrides = order.servicePriceOverrides ?? null;
   const items = order.items ?? [];
 
+  // Katalog narxi buyurtma rejimi bo'yicha (joyida yuvishning o'z narxi bor).
+  const catalogPrice = (item: (typeof items)[number]) =>
+    item.service?.pricePerUnit
+      ? catalogUnitPrice(
+          { ...item.service, pricePerUnit: item.service.pricePerUnit },
+          order.fulfillmentMode,
+        )
+      : undefined;
+
   const lines = items.map((item) => {
     // Xizmat narxi kelmasa hisob qilinmaydi (o'lchov hali kiritilmagan buyum).
+    const pricePerUnit = catalogPrice(item);
     const service =
-      item.service?.unitType && item.service?.pricePerUnit
+      item.service?.unitType && pricePerUnit
         ? {
             id: item.serviceId ?? '',
             unitType: item.service.unitType,
-            pricePerUnit: item.service.pricePerUnit,
+            pricePerUnit,
           }
         : undefined;
 
@@ -76,7 +89,7 @@ export function OrderPricingCard({ order }: { order: OrderDetail }) {
         area: item.area,
         quantity: item.quantity,
         unitType: item.service?.unitType,
-        servicePricePerUnit: item.service?.pricePerUnit,
+        servicePricePerUnit: catalogPrice(item),
       })),
   );
   const { percent, amount } = resolveOrderDiscountInputs(order);
@@ -86,7 +99,12 @@ export function OrderPricingCard({ order }: { order: OrderDetail }) {
     amount,
   );
   const hasDiscount = !pricingIncomplete && (percent > 0 || amount > 0);
-  const serviceOverrides = (overrides ?? []).filter((row) => row.serviceId);
+  // Ro'yxat QOIDALARDAN — shartli narx chegaraga yetmaguncha amaldagi
+  // ro'yxatda yo'q, lekin kelishuv bor (web karta bilan bir xil).
+  const serviceOverrides = describePriceRules(
+    order.servicePriceRules ?? overrides,
+    items,
+  );
 
   if (items.length === 0) return null;
 
@@ -155,14 +173,43 @@ export function OrderPricingCard({ order }: { order: OrderDetail }) {
                 {t('orderDetail.discount.serviceOverrides')}
               </Text>
             </View>
-            {serviceOverrides.map((row) => (
-              <Row
-                key={row.serviceId}
-                muted
-                label={row.serviceName ?? row.serviceId}
-                value={formatMoney(row.unitPrice)}
-              />
-            ))}
+            {serviceOverrides.map(({ rule, threshold, volume, unitType, active }) => {
+              const unit = unitType
+                ? (labels.serviceUnits[unitType] ?? unitType)
+                : '';
+              return (
+                <View key={`${rule.serviceId}:${threshold}`} className="gap-0.5">
+                  <Row
+                    muted
+                    label={
+                      threshold > 0
+                        ? `${rule.serviceName ?? rule.serviceId} · ${t(
+                            'orderDetail.discount.ruleFrom',
+                            { min: formatNumber(threshold), unit },
+                          )}`
+                        : (rule.serviceName ?? rule.serviceId)
+                    }
+                    value={formatMoney(rule.unitPrice)}
+                  />
+                  {threshold > 0 ? (
+                    <Text
+                      variant="caption"
+                      tone={active ? 'success' : 'muted'}
+                    >
+                      {active
+                        ? t('orderDetail.discount.ruleActive')
+                        : volume > 0
+                          ? t('orderDetail.discount.ruleProgress', {
+                              volume: formatNumber(volume),
+                              min: formatNumber(threshold),
+                              unit,
+                            })
+                          : t('orderDetail.discount.ruleWaiting')}
+                    </Text>
+                  ) : null}
+                </View>
+              );
+            })}
           </View>
         ) : null}
 

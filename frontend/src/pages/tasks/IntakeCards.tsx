@@ -54,7 +54,7 @@ import { RewashCategoryFields } from "@/components/orders/RewashCategoryFields";
 import { CardPicker } from "@/components/orders/CardPicker";
 import { canSubmitRewash } from "@/components/orders/rewash-submit";
 import { liveItems } from "@/modules/orders/utils/terminal-item";
-import { filterServicesForFulfillment } from "@/modules/services";
+import { catalogForFulfillment } from "@/modules/services";
 import {
   hasWarehouseOrigin,
   warehouseOriginSlot,
@@ -182,7 +182,7 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
   const uploadReceipt = useUploadPaymentReceipt();
   const { data: formData } = useOrderFormData();
   const catalogServices = useMemo(
-    () => filterServicesForFulfillment(formData?.services ?? [], "workshop"),
+    () => catalogForFulfillment(formData?.services ?? [], "workshop"),
     [formData?.services],
   );
   const fieldRules = useCompanyFieldRules();

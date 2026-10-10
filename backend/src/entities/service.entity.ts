@@ -15,6 +15,21 @@ export class Service extends BaseTenantEntity {
   @Column({ name: 'price_per_unit', type: 'decimal', precision: 12, scale: 2 })
   pricePerUnit: string;
 
+  /**
+   * Joyida yuvish narxi — faqat `both` doirasida ma'noli (sex va joyida
+   * narx farq qiladi). `NULL` = sex narxi bilan bir xil. Faqat joyida
+   * bajariladigan xizmatda narx `pricePerUnit` da turadi.
+   * Tanlov BITTA joyda: `catalogUnitPrice` (`order-pricing.util.ts`).
+   */
+  @Column({
+    name: 'on_site_price_per_unit',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    nullable: true,
+  })
+  onSitePricePerUnit: string | null;
+
   @Column({ name: 'unit_type', type: 'enum', enum: ServiceUnitType })
   unitType: ServiceUnitType;
 

@@ -1,16 +1,13 @@
 import { z } from 'zod';
 import { isNonNegativeNumber } from '@/lib/number-format';
 import { requiredString } from '@/schemas/common';
-import { validatePricingAdjustmentFields } from '@/modules/orders/lib/discount-form';
+import { validatePricingAdjustmentFields, servicePriceRuleRowSchema } from '@/modules/orders/lib/discount-form';
 import { orderWaiveNeedsManualType } from '@/modules/payments/utils/waive-type-required';
 
 /** Buyurtma turi — mijozga beriladigan muddat. Shoshilinch bu yerda emas. */
 export const ORDER_TYPE_VALUES = ['standard', 'express'] as const;
 
-const servicePriceOverrideSchema = z.object({
-  serviceId: z.string(),
-  unitPrice: z.string(),
-});
+const servicePriceOverrideSchema = servicePriceRuleRowSchema;
 
 /** Shoshilinchda sabab majburiy — jurnalda «nima uchun» qolishi kerak. */
 export function validateUrgentReason(

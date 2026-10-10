@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import type { PickupLinePayload } from '@/modules/orders';
 import { useOrderFormData } from '@/modules/orders';
-import { filterServicesForFulfillment } from '@/modules/services';
+import { catalogForFulfillment } from '@/modules/services';
 import {
   defaultUnitPriceInput,
   isUnitPriceAboveAgreed,
@@ -114,7 +114,7 @@ export function PickupLinesSheet({
 
   const services = useMemo(
     () =>
-      filterServicesForFulfillment(
+      catalogForFulfillment(
         formData?.services ?? [],
         variant === 'on_site' ? 'on_site' : 'workshop',
       ),

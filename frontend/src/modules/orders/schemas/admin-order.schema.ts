@@ -3,12 +3,9 @@ import {
   ORDER_TYPE_VALUES,
 } from '@/modules/orders/schemas/order.schema';
 import { isNonNegativeNumber } from '@/lib/number-format';
-import { validatePricingAdjustmentFields } from '@/modules/orders/lib/discount-form';
+import { validatePricingAdjustmentFields, servicePriceRuleRowSchema } from '@/modules/orders/lib/discount-form';
 
-const servicePriceOverrideSchema = z.object({
-  serviceId: z.string(),
-  unitPrice: z.string(),
-});
+const servicePriceOverrideSchema = servicePriceRuleRowSchema;
 
 /** Buyum o'lchami / birlik narxi tuzatish — nuqson va javon boshqa forma. */
 export const correctOrderItemSchema = z

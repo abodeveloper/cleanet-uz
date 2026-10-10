@@ -71,6 +71,46 @@ function FormSection({
   );
 }
 
+/**
+ * Narx — bajarish doirasidan KEYIN so'raladi: «ikkalasi» bo'lsa sexda va
+ * joyida narxi alohida (joyida yuvishga yo'l va vaqt qo'shiladi). Bo'sh
+ * joyida narxi = sex narxi. Yaratish va tahrir oynasi ulashadi (maydon
+ * nomlari ikkala formada bir xil).
+ */
+function PriceSection({
+  scope,
+  unit,
+}: {
+  scope: CreateServiceFormData['fulfillmentScope'];
+  unit: string;
+}) {
+  const { t } = useTranslation();
+  const both = scope === 'both';
+  return (
+    <FormSection
+      title={t('servicesPage.sections.price')}
+      hint={both ? t('servicesPage.fields.priceBothHint') : undefined}
+    >
+      <FormInput<CreateServiceFormData>
+        name="pricePerUnit"
+        label={t(
+          both ? 'servicesPage.fields.workshopPrice' : 'servicesPage.fields.price',
+        )}
+        hint={`so'm/${unit}`}
+        money
+      />
+      {both ? (
+        <FormInput<CreateServiceFormData>
+          name="onSitePricePerUnit"
+          label={t('servicesPage.fields.onSitePrice')}
+          hint={t('servicesPage.fields.onSitePriceHint')}
+          money
+        />
+      ) : null}
+    </FormSection>
+  );
+}
+
 /** Tarif belgilanmagan bo'lsa xodimga haq hisoblanmaydi — ogohlantirib turadi. */
 function WorkerRate({ label, rate }: { label: string; rate: string }) {
   const { t } = useTranslation();
@@ -121,6 +161,7 @@ export function ServicesPage() {
     defaultValues: {
       name: '',
       pricePerUnit: '',
+      onSitePricePerUnit: '',
       unitType: 'sq_meter',
       fulfillmentScope: 'both',
       washerRate: '',
@@ -134,6 +175,7 @@ export function ServicesPage() {
     defaultValues: {
       name: '',
       pricePerUnit: '',
+      onSitePricePerUnit: '',
       unitType: 'sq_meter',
       fulfillmentScope: 'both',
       washerRate: '',
@@ -189,6 +231,7 @@ export function ServicesPage() {
     createForm.reset({
       name: '',
       pricePerUnit: '',
+      onSitePricePerUnit: '',
       unitType: 'sq_meter',
       fulfillmentScope: 'both',
       washerRate: '',
@@ -205,6 +248,10 @@ export function ServicesPage() {
     editForm.reset({
       name: service.name,
       pricePerUnit: String(service.pricePerUnit),
+      onSitePricePerUnit:
+        service.onSitePricePerUnit != null
+          ? String(service.onSitePricePerUnit)
+          : '',
       unitType: service.unitType,
       fulfillmentScope: service.fulfillmentScope ?? 'both',
       washerRate: rateFieldValue(service.washerRate),
@@ -351,8 +398,18 @@ export function ServicesPage() {
                   <TableCell className="whitespace-nowrap font-medium">
                     {s.name}
                   </TableCell>
-                  <TableCell className="font-semibold text-primary">
-                    {formatMoney(s.pricePerUnit)}
+                  <TableCell className="whitespace-nowrap">
+                    <div className="font-semibold text-primary">
+                      {formatMoney(s.pricePerUnit)}
+                    </div>
+                    {s.fulfillmentScope === 'both' &&
+                    s.onSitePricePerUnit != null ? (
+                      <div className="text-xs text-muted-foreground">
+                        {t('servicesPage.fields.onSitePriceShort', {
+                          price: formatMoney(s.onSitePricePerUnit),
+                        })}
+                      </div>
+                    ) : null}
                   </TableCell>
                   <TableCell>
                     <Badge variant="outline">
@@ -447,11 +504,6 @@ export function ServicesPage() {
             name="name"
             label={t('servicesPage.fields.name')}
           />
-          <FormInput<CreateServiceFormData>
-            name="pricePerUnit"
-            label={t('servicesPage.fields.price')}
-            money
-          />
           <FormSelect<CreateServiceFormData>
             name="unitType"
             label={t('servicesPage.fields.unitType')}
@@ -470,6 +522,11 @@ export function ServicesPage() {
             className="[&>label]:sr-only"
           />
         </FormSection>
+
+        <PriceSection
+          scope={createScope}
+          unit={serviceUnits[createUnit] ?? createUnit}
+        />
 
         <FormSection
           title={t('servicesPage.fields.workerRates')}
@@ -524,11 +581,6 @@ export function ServicesPage() {
             name="name"
             label={t('servicesPage.fields.name')}
           />
-          <FormInput<UpdateServiceFormData>
-            name="pricePerUnit"
-            label={t('servicesPage.fields.price')}
-            money
-          />
           <FormSelect<UpdateServiceFormData>
             name="unitType"
             label={t('servicesPage.fields.unitType')}
@@ -552,6 +604,11 @@ export function ServicesPage() {
             className="[&>label]:sr-only"
           />
         </FormSection>
+
+        <PriceSection
+          scope={editScope}
+          unit={serviceUnits[editUnit] ?? editUnit}
+        />
 
         <FormSection
           title={t('servicesPage.fields.workerRates')}

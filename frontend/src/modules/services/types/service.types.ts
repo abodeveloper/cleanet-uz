@@ -2,6 +2,11 @@ export interface Service {
   id: string;
   name: string;
   pricePerUnit: string;
+  /**
+   * Joyida yuvish narxi — faqat «ikkalasi» doirasida. `null` = sex narxi
+   * bilan bir xil. Tanlov: `catalogUnitPrice`.
+   */
+  onSitePricePerUnit: string | null;
   unitType: 'sq_meter' | 'piece' | 'kg';
   /** Sex / joyida / ikkalasi. */
   fulfillmentScope: 'workshop' | 'on_site' | 'both';

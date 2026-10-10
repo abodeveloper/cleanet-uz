@@ -8,9 +8,11 @@ import { CompensationPlan } from '../../entities/compensation-plan.entity';
 import { MoneyPlace } from '../../entities/money-place.entity';
 import {
   MoneyPlaceKind,
+  OrderFulfillmentMode,
   ServiceFulfillmentScope,
   UserRole,
 } from '../../common/enums';
+import { catalogUnitPrice } from '../../common/utils/order-pricing.util';
 import { TenantService } from '../../common/services/tenant.service';
 import {
   buildReadiness,
@@ -22,6 +24,23 @@ import {
   workSidesForRole,
 } from '../../common/settings/company-readiness';
 import { PayrollService } from '../payroll/payroll.service';
+
+/**
+ * Xizmat qaysi bajarish turida NARXLI. «Ikkalasi» doirasida sex va joyida
+ * narxi alohida bo'lishi mumkin — buyurtma ochishdagi tekshiruv
+ * (`assertCanOpenOrder`) bilan bir xil qoida, aks holda ro'yxat «tayyor»
+ * deb tursa-yu, buyurtma ochilmasdi.
+ */
+function pricedScopesOf(service: Service): ServiceFulfillmentScope[] {
+  const workshop = catalogUnitPrice(service, OrderFulfillmentMode.WORKSHOP) > 0;
+  if (service.fulfillmentScope !== ServiceFulfillmentScope.BOTH) {
+    return workshop ? [service.fulfillmentScope] : [];
+  }
+  const onSite = catalogUnitPrice(service, OrderFulfillmentMode.ON_SITE) > 0;
+  if (workshop && onSite) return [ServiceFulfillmentScope.BOTH];
+  if (workshop) return [ServiceFulfillmentScope.WORKSHOP];
+  return onSite ? [ServiceFulfillmentScope.ON_SITE] : [];
+}
 
 /**
  * Korxonaning ishga tayyorlik RO'YXATI — qoidalar
@@ -97,9 +116,7 @@ export class ReadinessService {
     }
 
     const items = buildReadiness({
-      pricedServiceScopes: services
-        .filter((s) => Number(s.pricePerUnit) > 0)
-        .map((s) => s.fulfillmentScope),
+      pricedServiceScopes: services.flatMap(pricedScopesOf),
       onSiteInUse:
         staff.some((u) => u.role === UserRole.ON_SITE_WASHER) ||
         services.some(

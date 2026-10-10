@@ -126,7 +126,7 @@ import {
   getDriverElapsedContext,
 } from "./task-card.utils";
 import { isDriverPickupPendingIntake } from "@/modules/orders";
-import { filterServicesForFulfillment } from "@/modules/services";
+import { catalogForFulfillment } from "@/modules/services";
 import { TaskCardFooter, type TaskCardSecondaryAction } from "./TaskCardFooter";
 
 type AdvanceFormData = AdvanceCollectFormData & {
@@ -266,7 +266,7 @@ export function DriverTaskCard({
   const [returnItemIds, setReturnItemIds] = useState<string[]>([]);
   const services = useMemo(
     () =>
-      filterServicesForFulfillment(formData?.services ?? [], "workshop"),
+      catalogForFulfillment(formData?.services ?? [], "workshop"),
     [formData?.services],
   );
   const readOnly =

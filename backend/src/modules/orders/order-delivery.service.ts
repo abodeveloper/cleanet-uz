@@ -1267,6 +1267,7 @@ export class OrderDeliveryService {
         service,
         order.servicePriceOverrides,
         item.serviceId,
+        order.fulfillmentMode,
       );
     };
     const splitSubtotal = splitItems.reduce((s, i) => s + lineTotalOf(i), 0);
@@ -1284,7 +1285,25 @@ export class OrderDeliveryService {
     const subOrderNumber =
       await this.orderNumberService.getNextOrderNumber(companyId);
 
+    // Shartli kelishilgan narx («50 m² dan») JAMI hajmga qaraydi. Ajratishda
+    // hajm allaqachon yakunlangan (buyumlar qadoqlangan), lekin ikkala
+    // buyurtma alohida sanalsa har biri chegaradan tushib, mijoz kelishilgan
+    // narxni yo'qotardi. Shuning uchun HOZIR amaldagi narx ikkalasida ham
+    // shartsiz qoida bo'lib qotiriladi.
+    const frozenRules =
+      order.servicePriceOverrides?.map((row) => ({
+        serviceId: row.serviceId,
+        unitPrice: row.unitPrice,
+        minQuantity: null,
+      })) ?? null;
+
     const run = async (manager: EntityManager): Promise<Order> => {
+      order.servicePriceRules = frozenRules;
+      await manager.update(
+        Order,
+        { id: order.id },
+        { servicePriceRules: frozenRules },
+      );
       const subOrder = manager.create(Order, {
         companyId,
         orderNumber: subOrderNumber,
@@ -1311,6 +1330,7 @@ export class OrderDeliveryService {
         discountPercent: order.discountPercent,
         discountValue: subFixedDiscount.toFixed(2),
         servicePriceOverrides: order.servicePriceOverrides,
+        servicePriceRules: frozenRules,
         notes: `Asosiy buyurtma #${order.orderNumber} dan ajratilgan`,
       });
 

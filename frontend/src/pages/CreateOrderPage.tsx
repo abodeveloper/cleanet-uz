@@ -56,7 +56,7 @@ import {
 } from "@/modules/follow-ups";
 import { resolvePendingFollowUpBanner } from "@/modules/follow-ups/utils/pending-follow-up-banner";
 import { useOrderFormData } from "@/modules/orders";
-import { filterServicesForFulfillment } from "@/modules/services";
+import { catalogForFulfillment } from "@/modules/services";
 import { useSubscriptionWriteBlocked } from "@/modules/subscription";
 import { SubscriptionLockedNotice } from "@/components/subscription/SubscriptionLockedNotice";
 import { phoneSchema } from "@/schemas/common";
@@ -177,7 +177,7 @@ export function CreateOrderPage() {
   const isOnSite = fulfillmentMode === "on_site";
   const catalogServices = useMemo(
     () =>
-      filterServicesForFulfillment(
+      catalogForFulfillment(
         formData?.services ?? [],
         fulfillmentMode === "on_site" ? "on_site" : "workshop",
       ),

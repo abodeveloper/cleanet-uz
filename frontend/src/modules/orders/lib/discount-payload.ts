@@ -1,3 +1,4 @@
+import { ruleRowThreshold } from './discount-form';
 import type { CreateOrderFormData } from '../schemas/order.schema';
 import type { UpdateOrderAdminFormData } from '../schemas/admin-order.schema';
 
@@ -30,6 +31,9 @@ export function buildDiscountPayload(data: DiscountFormData) {
           .map((row) => ({
             serviceId: row.serviceId,
             unitPrice: Number(row.unitPrice),
+            // Switch o'chiq bo'lsa shart YO'Q — maydonda eski son qolgan bo'lsa ham.
+            minQuantity:
+              row.conditional === false ? null : ruleRowThreshold(row) || null,
           }))
       : [],
   };

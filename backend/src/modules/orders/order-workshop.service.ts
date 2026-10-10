@@ -1,3 +1,4 @@
+import { unconditionalOverrides } from '../../common/utils/price-rules.util';
 import {
   BadRequestException,
   ForbiddenException,
@@ -512,15 +513,17 @@ export class OrderWorkshopService {
       item.unitPrice = resolveItemUnitPrice(
         { unitPrice: dto.unitPrice.toFixed(2) },
         service,
-        item.order.servicePriceOverrides,
+        unconditionalOverrides(item.order.servicePriceRules),
         item.serviceId,
+        item.order.fulfillmentMode,
       ).toFixed(2);
     } else if (!item.unitPrice) {
       item.unitPrice = resolveItemUnitPrice(
         item,
         service,
-        item.order.servicePriceOverrides,
+        unconditionalOverrides(item.order.servicePriceRules),
         item.serviceId,
+        item.order.fulfillmentMode,
       ).toFixed(2);
     }
 

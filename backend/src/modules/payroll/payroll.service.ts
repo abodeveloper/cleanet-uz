@@ -5243,6 +5243,7 @@ export class PayrollService {
         item.service,
         item.order?.servicePriceOverrides,
         item.serviceId,
+        item.order?.fulfillmentMode,
       );
       return {
         measure,

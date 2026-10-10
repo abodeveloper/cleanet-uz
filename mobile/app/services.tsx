@@ -193,6 +193,12 @@ function ServiceCard({
           <Text variant="caption" tone="muted">
             {formatMoney(service.pricePerUnit)} /{' '}
             {labels.serviceUnits[service.unitType] ?? service.unitType}
+            {service.fulfillmentScope === 'both' &&
+            service.onSitePricePerUnit != null
+              ? ` · ${t('servicesPage.fields.onSitePriceShort', {
+                  price: formatMoney(service.onSitePricePerUnit),
+                })}`
+              : null}
             {' · '}
             {t(`servicesPage.scopes.${service.fulfillmentScope ?? 'both'}`)}
           </Text>
@@ -242,6 +248,7 @@ function ServiceSheet({
 
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
+  const [onSitePrice, setOnSitePrice] = useState('');
   const [unitType, setUnitType] = useState<Service['unitType']>('sq_meter');
   const [fulfillmentScope, setFulfillmentScope] =
     useState<Service['fulfillmentScope']>('both');
@@ -262,6 +269,7 @@ function ServiceSheet({
     if (!visible) return;
     setName(service?.name ?? '');
     setPrice(service?.pricePerUnit ?? '');
+    setOnSitePrice(service?.onSitePricePerUnit ?? '');
     setUnitType(service?.unitType ?? 'sq_meter');
     setFulfillmentScope(service?.fulfillmentScope ?? 'both');
     setWasherRate(rateValue(service?.washerRate));
@@ -287,6 +295,7 @@ function ServiceSheet({
   const unitLabel = labels.serviceUnits[unitType] ?? unitType;
   const showWorkshopRates = fulfillmentScope !== 'on_site';
   const showOnSiteRate = fulfillmentScope !== 'workshop';
+  const bothScopes = fulfillmentScope === 'both';
 
   return (
     <>
@@ -304,12 +313,6 @@ function ServiceSheet({
             label={t('servicesPage.fields.name')}
             value={name}
             onChangeText={setName}
-            required
-          />
-          <NumberField
-            label={t('servicesPage.fields.price')}
-            value={price}
-            onChangeValue={setPrice}
             required
           />
           <Select
@@ -345,6 +348,36 @@ function ServiceSheet({
               label: t(o.labelKey),
             }))}
           />
+        </Card>
+
+        {/* Narx doiradan KEYIN: «ikkalasi» da sexda va joyida alohida (web
+            `PriceSection` bilan bir xil). Bo'sh joyida narxi = sex narxi. */}
+        <Card className="gap-3">
+          <CardHeader
+            title={t('servicesPage.sections.price')}
+            subtitle={
+              bothScopes ? t('servicesPage.fields.priceBothHint') : undefined
+            }
+          />
+          <NumberField
+            label={t(
+              bothScopes
+                ? 'servicesPage.fields.workshopPrice'
+                : 'servicesPage.fields.price',
+            )}
+            value={price}
+            onChangeValue={setPrice}
+            hint={`so'm/${unitLabel}`}
+            required
+          />
+          {bothScopes ? (
+            <NumberField
+              label={t('servicesPage.fields.onSitePrice')}
+              value={onSitePrice}
+              onChangeValue={setOnSitePrice}
+              hint={t('servicesPage.fields.onSitePriceHint')}
+            />
+          ) : null}
         </Card>
 
         <Card className="gap-3">
@@ -398,6 +431,7 @@ function ServiceSheet({
             const payload = {
               name: name.trim(),
               pricePerUnit: price,
+              onSitePricePerUnit: onSitePrice,
               unitType,
               fulfillmentScope,
               washerRate: washerRate || '0',

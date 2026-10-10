@@ -29,6 +29,23 @@ import {
   type RateChangeOutcome,
 } from '../payroll/rate-change/pay-rate-change.service';
 
+/**
+ * Joyida yuvish narxi faqat «ikkalasi» doirasida ma'noli: faqat sexdagi
+ * xizmatda u hech qachon ishlatilmaydi, faqat joyidagida esa narxning o'zi
+ * `pricePerUnit`. Doira o'zgarganda eski qiymat qolsa — doira qaytib
+ * «ikkalasi» bo'lganda unutilgan narx jimgina tirilardi. Sex narxiga teng
+ * qiymat ham saqlanmaydi: «alohida narx yo'q» bilan bir xil ma'no.
+ */
+function normalizeOnSitePrice(service: Service): void {
+  if (
+    service.fulfillmentScope !== ServiceFulfillmentScope.BOTH ||
+    service.onSitePricePerUnit == null ||
+    Number(service.onSitePricePerUnit) === Number(service.pricePerUnit)
+  ) {
+    service.onSitePricePerUnit = null;
+  }
+}
+
 @Injectable()
 export class ServicesService {
   constructor(
@@ -43,6 +60,7 @@ export class ServicesService {
     return {
       name: service.name,
       pricePerUnit: service.pricePerUnit,
+      onSitePricePerUnit: service.onSitePricePerUnit,
       unitType: service.unitType,
       fulfillmentScope: service.fulfillmentScope,
       washerRate: service.washerRate,
@@ -122,10 +140,12 @@ export class ServicesService {
       pricePerUnit: dto.pricePerUnit.toString(),
       unitType: dto.unitType,
       fulfillmentScope: dto.fulfillmentScope ?? ServiceFulfillmentScope.BOTH,
+      onSitePricePerUnit: dto.onSitePricePerUnit?.toString() ?? null,
       washerRate: (dto.washerRate ?? 0).toString(),
       packagerRate: (dto.packagerRate ?? 0).toString(),
       onSiteWasherRate: (dto.onSiteWasherRate ?? 0).toString(),
     });
+    normalizeOnSitePrice(service);
     const saved = await this.serviceRepo.save(service);
     await this.domainAudit.record({
       entityType: DomainAuditEntityType.SERVICE,
@@ -177,6 +197,10 @@ export class ServicesService {
       fulfillmentScope: dto.fulfillmentScope ?? fresh.fulfillmentScope,
       isActive: dto.isActive ?? fresh.isActive,
     });
+    if (dto.onSitePricePerUnit !== undefined) {
+      fresh.onSitePricePerUnit = dto.onSitePricePerUnit?.toString() ?? null;
+    }
+    normalizeOnSitePrice(fresh);
     const saved = await this.serviceRepo.save(fresh);
     await this.domainAudit.record({
       entityType: DomainAuditEntityType.SERVICE,

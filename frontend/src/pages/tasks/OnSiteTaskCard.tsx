@@ -83,7 +83,7 @@ import {
   useStartOnSiteWork,
   useStartOnSiteRewashWork,
 } from "@/modules/orders";
-import { filterServicesForFulfillment } from "@/modules/services";
+import { catalogForFulfillment } from "@/modules/services";
 import { PickupLinesEditor } from "./PickupLinesEditor";
 import {
   buildPickupPayload,
@@ -140,7 +140,7 @@ export function OnSiteTaskCard({
   const correctItem = useCorrectOrderItem(task.id);
   const { data: formData } = useOrderFormData();
   const catalogServices = useMemo(
-    () => filterServicesForFulfillment(formData?.services ?? [], "on_site"),
+    () => catalogForFulfillment(formData?.services ?? [], "on_site"),
     [formData?.services],
   );
   const [lines, setLines] = useState<PickupLine[]>([createPickupLine()]);

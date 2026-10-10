@@ -5,6 +5,11 @@ import {
   type OrderItem,
   type OrderPayment,
 } from '@/modules/orders';
+import { catalogUnitPrice } from '@/modules/services';
+import {
+  describePriceRules,
+  type PriceRuleView,
+} from '@/modules/orders/utils/price-rules';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -18,6 +23,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { cn, formatMoney, formatMeasureValue, formatSqMeterLabel } from '@/lib/utils';
+import { formatNumber } from '@/lib/number-format';
 import { mediaUrl } from '@/lib/media-url';
 import { computeOrderDiscountBreakdown, resolveOrderDiscountInputs } from '@/lib/order-discount';
 import { computeItemLineTotal, isOrderPricingIncomplete } from '@/lib/order-pricing';
@@ -68,7 +74,11 @@ interface OrderPricingCardProps {
   discountPercent?: string;
   discountValue?: string;
   servicePriceOverrides?: { serviceId: string; unitPrice: string; serviceName?: string | null }[] | null;
+  /** Operator kelishgan qoidalar (shartli bo'lishi mumkin) — ro'yxat shundan. */
+  servicePriceRules?: PriceRuleView[] | null;
   services?: { id: string; name: string; pricePerUnit: string }[];
+  /** Katalog narxi shu bo'yicha tanlanadi (joyida yuvishning o'z narxi bor). */
+  fulfillmentMode?: 'workshop' | 'on_site' | null;
   payments?: OrderPayment[];
   /** Berilsa — kutilayotgan har bir to'lov qatorida "Tasdiqlash" tugmasi chiqadi (admin/operator). */
   onConfirmPayment?: (payment: OrderPayment) => void;
@@ -115,7 +125,9 @@ export function OrderPricingCard({
   discountPercent,
   discountValue,
   servicePriceOverrides,
+  servicePriceRules,
   services,
+  fulfillmentMode,
   payments,
   onConfirmPayment,
   isConfirming,
@@ -125,7 +137,7 @@ export function OrderPricingCard({
   const showPaymentActions = !!onConfirmPayment || !!onRefundPayment;
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
-  const { paymentMethods } = useLabels();
+  const { paymentMethods, serviceUnits } = useLabels();
   const methodLabel = (m: string) =>
     paymentMethods.find((x) => x.value === m)?.label ?? m;
   // Eng eski to'lov birinchi bo'lib ko'rinsin (yig'ilish tartibida)
@@ -154,7 +166,13 @@ export function OrderPricingCard({
 
   const overrides =
     servicePriceOverrides?.filter((o) => o.serviceId) ?? [];
-  const hasServiceOverrides = overrides.length > 0;
+  // Ro'yxat QOIDALARDAN: shartli narx chegaraga yetmaguncha amaldagi
+  // ro'yxatda yo'q, lekin kelishuv bor — u ham ko'rinsin.
+  const ruleStates = describePriceRules(
+    servicePriceRules ?? servicePriceOverrides,
+    items,
+  );
+  const hasServiceOverrides = ruleStates.length > 0;
 
   // Build service name map: override.serviceName → items → formData services
   const serviceNameMap = new Map<string, string>();
@@ -177,7 +195,10 @@ export function OrderPricingCard({
   const computedLines = items.map((item) => {
     const service = item.service
       ? {
-          pricePerUnit: item.service.pricePerUnit ?? '0',
+          pricePerUnit: catalogUnitPrice(
+            { ...item.service, pricePerUnit: item.service.pricePerUnit ?? '0' },
+            fulfillmentMode,
+          ),
           unitType: item.service.unitType ?? 'piece',
         }
       : undefined;
@@ -362,23 +383,55 @@ export function OrderPricingCard({
                 {t('orderDetail.discount.serviceOverrides')}
               </p>
               <ul className="space-y-1.5 text-xs text-muted-foreground">
-                {overrides.map((override) => {
-                  const serviceName = serviceNameMap.get(override.serviceId);
-                  const defaultPrice = services?.find((s) => s.id === override.serviceId)?.pricePerUnit;
+                {ruleStates.map(({ rule, threshold, volume, unitType, active }) => {
+                  const serviceName = serviceNameMap.get(rule.serviceId);
+                  const defaultPrice = services?.find((s) => s.id === rule.serviceId)?.pricePerUnit;
+                  const unit = unitType ? (serviceUnits[unitType] ?? unitType) : '';
                   return (
-                    <li key={override.serviceId} className="flex items-center justify-between gap-2 pl-5">
-                      <span className="inline-flex min-w-0 items-center gap-1.5">
-                        <Package className="size-3 shrink-0" aria-hidden />
-                        <span className="truncate">{serviceName ?? override.serviceId}</span>
-                      </span>
-                      <span className="shrink-0 tabular-nums">
-                        {formatMoney(override.unitPrice)}
-                        {defaultPrice && (
-                          <span className="ml-1 line-through opacity-70">
-                            {formatMoney(defaultPrice)}
+                    <li
+                      key={`${rule.serviceId}:${threshold}`}
+                      className={cn('space-y-0.5 pl-5', !active && 'opacity-70')}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex min-w-0 items-center gap-1.5">
+                          <Package className="size-3 shrink-0" aria-hidden />
+                          <span className="truncate">
+                            {serviceName ?? rule.serviceName ?? rule.serviceId}
+                            {threshold > 0
+                              ? ` · ${t('orderDetail.discount.ruleFrom', {
+                                  min: formatNumber(threshold),
+                                  unit,
+                                })}`
+                              : null}
                           </span>
-                        )}
-                      </span>
+                        </span>
+                        <span className="shrink-0 tabular-nums">
+                          {formatMoney(rule.unitPrice)}
+                          {defaultPrice && (
+                            <span className="ml-1 line-through opacity-70">
+                              {formatMoney(defaultPrice)}
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                      {threshold > 0 ? (
+                        <p
+                          className={cn(
+                            'pl-[18px]',
+                            active && 'text-emerald-700 dark:text-emerald-400',
+                          )}
+                        >
+                          {active
+                            ? t('orderDetail.discount.ruleActive')
+                            : volume > 0
+                              ? t('orderDetail.discount.ruleProgress', {
+                                  volume: formatNumber(volume),
+                                  min: formatNumber(threshold),
+                                  unit,
+                                })
+                              : t('orderDetail.discount.ruleWaiting')}
+                        </p>
+                      ) : null}
                     </li>
                   );
                 })}

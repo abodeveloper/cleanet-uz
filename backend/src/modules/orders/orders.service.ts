@@ -29,8 +29,15 @@ import {
 } from '../../common/settings/company-readiness';
 import {
   applyOrderDiscountFromOrder,
+  catalogUnitPrice,
   computeItemLineTotal,
 } from '../../common/utils/order-pricing.util';
+import {
+  findDuplicateRule,
+  isConditionalRule,
+  resolvePriceRules,
+  type ServicePriceRule,
+} from '../../common/utils/price-rules.util';
 import { assertServiceMatchesFulfillment } from '../../common/utils/service-fulfillment.util';
 import { AuthUser } from '../../common/interfaces/auth.interface';
 import { OrderLifecycleService } from '../../common/services/order-lifecycle.service';
@@ -67,8 +74,55 @@ import {
   CancelOrderDto,
   CancelOrderItemDto,
   MarkItemLostDto,
+  ServicePriceOverrideDto,
 } from './dto/order.dto';
 import { PayReadinessService } from '../payroll/pay-readiness.service';
+
+/**
+ * Kelishilgan narx qatorlari → qoidalar. Bitta xizmatda bir xil chegarali
+ * ikki qator rad etiladi — qaysi biri amal qilishi noaniq bo'lardi.
+ */
+function toPriceRules(
+  rows: ServicePriceOverrideDto[] | undefined,
+): ServicePriceRule[] | null {
+  const rules = (rows ?? [])
+    .filter((row) => row.serviceId)
+    .map((row) => ({
+      serviceId: row.serviceId,
+      unitPrice: row.unitPrice.toFixed(2),
+      minQuantity:
+        row.minQuantity != null && row.minQuantity > 0
+          ? row.minQuantity.toFixed(2)
+          : null,
+    }));
+  if (findDuplicateRule(rules)) {
+    throw new BadRequestException(
+      'Bitta xizmatga bir xil hajm chegarasi bilan ikkita narx kiritilgan',
+    );
+  }
+  return rules.length ? rules : null;
+}
+
+/**
+ * Eski mijoz (yangilanmagan mobil ilova) chegirmani tahrirlaganda
+ * kelishilgan narxlarni «saqlab qolish» uchun javobdagi `servicePriceOverrides`
+ * ni — ya'ni AMALDAGI narxlarni — shartsiz qayta yuboradi. Uni qoida deb
+ * qabul qilsak shartli narx jimgina yo'qolardi (yoki chegaraga yetmasdan
+ * qotib qolardi). Yuborilgan qatorlar aynan amaldagi narxlar bo'lsa va
+ * qoidalarda shart bor bo'lsa — bu o'zgarish emas, qayta yuborish.
+ */
+function isStaleRulesResend(
+  order: Order,
+  rows: ServicePriceOverrideDto[],
+): boolean {
+  if (!order.servicePriceRules?.some(isConditionalRule)) return false;
+  if (rows.some((row) => row.minQuantity != null)) return false;
+  const key = (r: { serviceId: string; unitPrice: string | number }) =>
+    `${r.serviceId}:${Number(r.unitPrice).toFixed(2)}`;
+  const sent = rows.map(key).sort().join('|');
+  const current = (order.servicePriceOverrides ?? []).map(key).sort().join('|');
+  return sent === current;
+}
 
 @Injectable()
 export class OrdersService {
@@ -223,14 +277,10 @@ export class OrdersService {
         dto.fulfillmentMode ?? OrderFulfillmentMode.WORKSHOP;
       const isOnSite = fulfillmentMode === OrderFulfillmentMode.ON_SITE;
 
-      // Buyum qatorlaridan OLDIN kerak: qator narxi kelishilgan narx
-      // (override) ni ham hisobga oladi, aks holda yaratishdagi summa bilan
-      // birinchi qayta hisoblashdagi summa bir-biriga to'g'ri kelmasdi.
-      const servicePriceOverrides =
-        dto.servicePriceOverrides?.map((entry) => ({
-          serviceId: entry.serviceId,
-          unitPrice: entry.unitPrice.toFixed(2),
-        })) ?? null;
+      // Kelishilgan narx QOIDALARI (shartli bo'lishi mumkin). Amaldagi
+      // narxlar barcha buyum kiritilgach jami o'lchovdan chiqariladi.
+      const servicePriceRules = toPriceRules(dto.servicePriceOverrides);
+      const ruleItems: { item: OrderItem; service: Service }[] = [];
 
       for (let i = 0; i < itemsDto.length; i++) {
         const itemDto = itemsDto[i];
@@ -270,7 +320,7 @@ export class OrdersService {
         const unitPrice =
           itemDto.unitPrice != null
             ? itemDto.unitPrice
-            : Number(service.pricePerUnit);
+            : catalogUnitPrice(service, fulfillmentMode);
 
         const item = manager.create(OrderItem, {
           companyId,
@@ -285,14 +335,23 @@ export class OrdersService {
           itemStatus: OrderLifecycleStatus.PENDING,
         });
         items.push(item);
+        ruleItems.push({ item, service });
+      }
 
-        // Qator summasi `recalculateOrderTotal` bilan BIR XIL funksiyadan —
-        // ikki joyda ikki xil hisob bo'lmasligi uchun.
+      // Qator summasi `recalculateOrderTotal` bilan BIR XIL funksiyadan —
+      // ikki joyda ikki xil hisob bo'lmasligi uchun. Shartli narx JAMI
+      // o'lchovga qaraydi, shuning uchun hamma buyum yig'ilgandan keyin.
+      const servicePriceOverrides = resolvePriceRules(
+        servicePriceRules,
+        ruleItems.map(({ item, service }) => ({ ...item, service })),
+      );
+      for (const { item, service } of ruleItems) {
         totalAmount += computeItemLineTotal(
           item,
           service,
           servicePriceOverrides,
           service.id,
+          fulfillmentMode,
         );
       }
 
@@ -399,6 +458,7 @@ export class OrdersService {
         discountPercent,
         discountValue,
         servicePriceOverrides,
+        servicePriceRules,
         notes: dto.notes ?? null,
         driverNote: !isOnSite
           ? pickupMode === OrderLogisticsMode.DRIVER
@@ -527,7 +587,14 @@ export class OrdersService {
       .createQueryBuilder('s')
       .where('s.company_id = :companyId', { companyId })
       .andWhere('s.is_active = true')
-      .andWhere('s.price_per_unit > 0')
+      // Joyida yuvishda o'z narxi bo'lsa O'SHA tekshiriladi (`catalogUnitPrice`
+      // bilan bir xil qoida) — sex narxi bor-u joyida narxi 0 bo'lgan xizmat
+      // joyida yuvish buyurtmasini «narxli» qilmasin.
+      .andWhere(
+        isOnSite
+          ? 'COALESCE(s.on_site_price_per_unit, s.price_per_unit) > 0'
+          : 's.price_per_unit > 0',
+      )
       .andWhere('s.fulfillment_scope IN (:...scopes)', {
         scopes: [
           isOnSite
@@ -1404,11 +1471,13 @@ export class OrdersService {
       order.discountValue = dto.discountValue.toFixed(2);
       touched = true;
     }
-    if (dto.servicePriceOverrides !== undefined) {
-      order.servicePriceOverrides = dto.servicePriceOverrides.map((row) => ({
-        serviceId: row.serviceId,
-        unitPrice: row.unitPrice.toFixed(2),
-      }));
+    // Amaldagi narxlar (`servicePriceOverrides`) bu yerda YOZILMAYDI —
+    // pastdagi `recalculateOrderTotal` ularni qoidadan chiqaradi.
+    if (
+      dto.servicePriceOverrides !== undefined &&
+      !isStaleRulesResend(order, dto.servicePriceOverrides)
+    ) {
+      order.servicePriceRules = toPriceRules(dto.servicePriceOverrides);
       touched = true;
     }
 
@@ -1607,8 +1676,9 @@ export class OrdersService {
       discountType: order.discountType,
       discountPercent: order.discountPercent,
       discountValue: order.discountValue,
-      servicePriceOverrides: order.servicePriceOverrides
-        ? JSON.stringify(order.servicePriceOverrides)
+      // Operator kelishgan QOIDA kuzatiladi; amaldagi narx undan kelib chiqadi.
+      servicePriceOverrides: order.servicePriceRules
+        ? JSON.stringify(order.servicePriceRules)
         : null,
       totalAmount: order.totalAmount,
     };

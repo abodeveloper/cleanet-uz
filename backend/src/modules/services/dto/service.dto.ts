@@ -26,6 +26,16 @@ export class CreateServiceDto {
   @IsNumber()
   pricePerUnit: number;
 
+  @ApiPropertyOptional({
+    description:
+      "Joyida yuvish narxi (faqat «ikkalasi» doirasida). null — sex narxi bilan bir xil",
+    nullable: true,
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  onSitePricePerUnit?: number | null;
+
   @ApiProperty({ enum: ServiceUnitType })
   @IsEnum(ServiceUnitType)
   unitType: ServiceUnitType;
@@ -68,6 +78,16 @@ export class UpdateServiceDto {
   @IsOptional()
   @IsNumber()
   pricePerUnit?: number;
+
+  @ApiPropertyOptional({
+    description:
+      "Joyida yuvish narxi (faqat «ikkalasi» doirasida). null — sex narxi bilan bir xil",
+    nullable: true,
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  onSitePricePerUnit?: number | null;
 
   @ApiPropertyOptional({ enum: ServiceUnitType })
   @IsOptional()

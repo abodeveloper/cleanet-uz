@@ -22,6 +22,7 @@ import { AuthUser } from '../../common/interfaces/auth.interface';
 import { TenantService } from '../../common/services/tenant.service';
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
 import { clearItemStageLocations } from '../../common/utils/item-stage-locations.util';
+import { catalogUnitPriceField } from '../../common/utils/order-pricing.util';
 import { liveOrderItems } from '../../common/utils/order-items.util';
 import {
   findOnlinePendingOrderPayment,
@@ -464,7 +465,11 @@ export class OrderOnSiteService {
                       id: item.service.id,
                       name: item.service.name,
                       unitType: item.service.unitType,
-                      pricePerUnit: item.service.pricePerUnit,
+                      // Joyida narxi — mijoz xom sex narxini ko'rmasin.
+                      pricePerUnit: catalogUnitPriceField(
+                        item.service,
+                        order.fulfillmentMode,
+                      ),
                     }
                   : null,
               };

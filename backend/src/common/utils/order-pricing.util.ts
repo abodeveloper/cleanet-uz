@@ -1,4 +1,8 @@
-import { OrderDiscountType, ServiceUnitType } from '../enums';
+import {
+  OrderDiscountType,
+  OrderFulfillmentMode,
+  ServiceUnitType,
+} from '../enums';
 
 export interface ServicePriceOverride {
   serviceId: string;
@@ -13,7 +17,29 @@ export interface PricedItemInput {
 
 export interface PricedServiceInput {
   pricePerUnit: string;
+  /** Joyida yuvish narxi; bo'sh = sex narxi bilan bir xil. */
+  onSitePricePerUnit?: string | null;
   unitType: ServiceUnitType;
+}
+
+/**
+ * Katalog narxi buyurtmaning BAJARISH TURIGA qarab: joyida yuvishda
+ * `onSitePricePerUnit` (berilgan bo'lsa), aks holda asosiy narx.
+ * Katalogdan narx o'qiydigan har joy SHU funksiyani chaqirsin — aks holda
+ * joyida yuvish buyurtmasi jimgina sex narxida baholanardi.
+ */
+export function catalogUnitPrice(
+  service: Pick<PricedServiceInput, 'pricePerUnit' | 'onSitePricePerUnit'>,
+  fulfillmentMode: OrderFulfillmentMode | null | undefined,
+): number {
+  if (
+    fulfillmentMode === OrderFulfillmentMode.ON_SITE &&
+    service.onSitePricePerUnit != null &&
+    service.onSitePricePerUnit !== ''
+  ) {
+    return Number(service.onSitePricePerUnit);
+  }
+  return Number(service.pricePerUnit);
 }
 
 export interface OrderDiscountInput {
@@ -72,11 +98,28 @@ export function resolveAgreedUnitPrice(
   return Number.isFinite(price) ? price : null;
 }
 
+/**
+ * API javobidagi katalog narxi maydoni — buyurtma rejimi bo'yicha HAL
+ * QILINGAN. Mijoz xom `pricePerUnit` ni olib o'zi tanlasa, har ekranda
+ * rejimni unutish xavfi bor edi.
+ */
+export function catalogUnitPriceField(
+  service:
+    | Pick<PricedServiceInput, 'pricePerUnit' | 'onSitePricePerUnit'>
+    | null
+    | undefined,
+  fulfillmentMode: OrderFulfillmentMode | null | undefined,
+): string | null {
+  if (!service) return null;
+  return catalogUnitPrice(service, fulfillmentMode).toFixed(2);
+}
+
 export function resolveItemUnitPrice(
   item: PricedItemInput,
   service: PricedServiceInput,
-  overrides?: ServicePriceOverride[] | null,
-  serviceId?: string,
+  overrides: ServicePriceOverride[] | null | undefined,
+  serviceId: string | undefined,
+  fulfillmentMode: OrderFulfillmentMode | null | undefined,
 ): number {
   // Xizmat-narx override'i (admin buyurtmaga qo'llagan chegirma) buyum narxidan
   // ustun turadi — aks holda buyum narxi allaqachon o'rnatilgan bo'lsa (yetkazish
@@ -90,16 +133,23 @@ export function resolveItemUnitPrice(
   if (item.unitPrice != null && item.unitPrice !== '') {
     return Number(item.unitPrice);
   }
-  return Number(service.pricePerUnit);
+  return catalogUnitPrice(service, fulfillmentMode);
 }
 
 export function computeItemLineTotal(
   item: PricedItemInput,
   service: PricedServiceInput,
-  overrides?: ServicePriceOverride[] | null,
-  serviceId?: string,
+  overrides: ServicePriceOverride[] | null | undefined,
+  serviceId: string | undefined,
+  fulfillmentMode: OrderFulfillmentMode | null | undefined,
 ): number {
-  const unitPrice = resolveItemUnitPrice(item, service, overrides, serviceId);
+  const unitPrice = resolveItemUnitPrice(
+    item,
+    service,
+    overrides,
+    serviceId,
+    fulfillmentMode,
+  );
   // SQ_METER — maydon (m²), KG — vazn (kg): ikkalasi ham `area` maydonida
   // saqlanadigan kasrli o'lchovga narxni ko'paytiradi.
   if (

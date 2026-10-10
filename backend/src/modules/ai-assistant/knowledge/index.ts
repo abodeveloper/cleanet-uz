@@ -334,6 +334,8 @@ To‘lovni shu bosqichda yoki keyin (yopish paytida) kiritish mumkin; to‘lanma
       'chegirma',
       'narx sozlash',
       'kelishilgan narx',
+      'hajm chegirmasi',
+      'm2 dan',
       'nuqson',
       'muddat',
       'va’da',
@@ -358,6 +360,17 @@ Buyurtma darajasi:
 - Shoshilinch — alohida tugma («Shoshilinchga olish» / «Shoshilinchdan chiqarish»), sabab so‘raladi.
 - Izohlar — «Mijoz» kartasidagi tugma (ichki izoh, haydovchi/joyida izoh, yetkazish eslatmasi).
 - Narx sozlash — «Narx tafsilotlari» kartasidagi tugma. Ikki mustaqil sozlama: kelishilgan xizmat narxi (katalogdan past/yuqori) va buyurtma chegirmasi (foiz/summa).
+- Kelishilgan xizmat narxi HAJMGA bog'liq bo'lishi mumkin («Qaysi hajmdan»):
+  masalan «Gilam — 50 m² dan oshsa 11 000 so'm». Bu faqat operator yozgan
+  buyurtmaga taalluqli, hamma buyurtmaga emas. Shart buyurtmadagi shu
+  xizmatning JAMI o'lchovi (m² / kg / dona) bo'yicha tekshiriladi, chegaraga
+  yetgach narx BUTUN hajmga qo'llanadi. m² sexda o'lchanadi, shuning uchun
+  narx o'lchovdan keyin o'zi qo'llanadi; bekor qilingan yoki sexga kelmagan
+  buyum sanalmaydi, bizda yo'qolgani sanaladi. Bitta xizmatga bir nechta
+  pog'ona qo'yish mumkin (50 m² dan 11 000, 100 m² dan 10 000) — eng
+  kattasi amal qiladi. Narx so'mda yoki tizim narxidan foizda kiritiladi
+  (foiz so'mga aylantirib saqlanadi). Narx kartasida har qoida holati bilan
+  ko'rinadi: «Amalda» yoki «Hozir 32 / 50 m²».
 
 Buyum darajasi (har bir qator/karta):
 - O‘lcham va narx — buyum qatoridagi tuzatish (holat o‘zgarmaydi; sabab jurnalga tushadi).
@@ -1134,6 +1147,12 @@ Xizmatlar (/services): nom, birlik (m² / dona / kg), narx, faol/nofaol,
 bajarish doirasi (fulfillmentScope).
 - fulfillmentScope: workshop — faqat sexda; on_site — faqat joyida;
   both — ikkalasida ham (default). Buyurtmada faqat mos xizmatlar tanlanadi.
+- Sexda va joyida narx HAR XIL bo'lishi mumkin: «Sexda va joyida» doirasidagi
+  xizmatda ikkita narx kiritiladi — «Sexda narx» va «Joyida narx» (joyida
+  yuvishga yo'l va vaqt qo'shiladi). «Joyida narx» bo'sh qoldirilsa sex narxi
+  ishlatiladi. Buyurtma o'z turining narxini oladi: joyida yuvish buyurtmasi —
+  joyida narxini, sex buyurtmasi — sex narxini. Faqat sexda yoki faqat joyida
+  xizmatda bitta narx bo'ladi.
 - Buyurtma bandlari shu katalogdan tanlanadi.
 - kg va m² da narx = o‘lchov × birlik narxi; dona da narx = soni × narx.
 - KATALOG NARXINI O‘ZGARTIRISH ESKI BUYURTMALARGA TA’SIR QILMAYDI: birlik

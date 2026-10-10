@@ -1,4 +1,8 @@
 import {
+  resolvePriceRules,
+  unconditionalOverrides,
+} from '../../common/utils/price-rules.util';
+import {
   BadRequestException,
   ForbiddenException,
   Injectable,
@@ -446,8 +450,11 @@ export class OrderSupportService {
                 : null,
           },
           service,
-          order.servicePriceOverrides,
+          // Buyumga faqat SHARTSIZ kelishilgan narx muzlatiladi — shartli
+          // narx hajmga bog'liq va qayta hisoblashda qo'llanadi.
+          unconditionalOverrides(order.servicePriceRules),
           service.id,
+          order.fulfillmentMode,
         );
         const item = this.itemRepo.create({
           companyId,
@@ -696,6 +703,15 @@ export class OrderSupportService {
     });
     if (!order) return;
 
+    // Kelishilgan narx shartli bo'lishi mumkin («50 m² dan») — amaldagi
+    // narxlar har qayta hisoblashda JAMI o'lchovdan qayta chiqariladi:
+    // o'lchov kiritildi, buyum qo'shildi yoki bekor qilindi — hammasi shu
+    // yerdan o'tadi.
+    order.servicePriceOverrides = resolvePriceRules(
+      order.servicePriceRules,
+      order.items,
+    );
+
     let subtotal = 0;
     for (const item of order.items) {
       // Bekor qilingan / yo'qolgan buyum uchun mijoz TO'LAMAYDI.
@@ -707,6 +723,7 @@ export class OrderSupportService {
         service,
         order.servicePriceOverrides,
         item.serviceId,
+        order.fulfillmentMode,
       );
     }
 
@@ -868,19 +885,26 @@ export class OrderSupportService {
 
     const activityLogs = await this.activityLogService.findByOrderId(id);
 
-    if (order.servicePriceOverrides?.length) {
-      const overrideServiceIds = order.servicePriceOverrides.map(
-        (o) => o.serviceId,
-      );
+    if (
+      order.servicePriceOverrides?.length ||
+      order.servicePriceRules?.length
+    ) {
+      const overrideServiceIds = [
+        ...(order.servicePriceOverrides ?? []),
+        ...(order.servicePriceRules ?? []),
+      ].map((o) => o.serviceId);
       const overrideServices = await this.serviceRepo.find({
         where: { id: In(overrideServiceIds), companyId },
         select: ['id', 'name'],
       });
       const nameById = new Map(overrideServices.map((s) => [s.id, s.name]));
-      order.servicePriceOverrides = order.servicePriceOverrides.map((o) => ({
-        ...o,
-        serviceName: nameById.get(o.serviceId) ?? null,
-      }));
+      const withName = <T extends { serviceId: string }>(rows: T[] | null) =>
+        rows?.map((o) => ({
+          ...o,
+          serviceName: nameById.get(o.serviceId) ?? null,
+        })) ?? null;
+      order.servicePriceOverrides = withName(order.servicePriceOverrides);
+      order.servicePriceRules = withName(order.servicePriceRules);
     }
 
     return Object.assign(order, { activityLogs });

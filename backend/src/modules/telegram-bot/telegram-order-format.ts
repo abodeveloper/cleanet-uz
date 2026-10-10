@@ -1,4 +1,8 @@
 import {
+  ruleThreshold,
+  type ServicePriceRule,
+} from '../../common/utils/price-rules.util';
+import {
   OrderDiscountType,
   OrderFulfillmentMode,
   OrderLifecycleStatus,
@@ -9,7 +13,6 @@ import {
 import {
   computeItemLineTotal,
   computeOrderDiscountBreakdown,
-  resolveAgreedUnitPrice,
   resolveItemUnitPrice,
   resolveOrderDiscountInputs,
 } from '../../common/utils/order-pricing.util';
@@ -241,6 +244,7 @@ function itemLineTotal(order: Order, item: OrderItem): number {
     item.service,
     order.servicePriceOverrides,
     item.serviceId,
+    order.fulfillmentMode,
   );
 }
 
@@ -252,6 +256,7 @@ function itemUnitRate(order: Order, item: OrderItem): string | null {
     item.service,
     order.servicePriceOverrides,
     item.serviceId,
+    order.fulfillmentMode,
   );
   if (!Number.isFinite(price) || price <= 0) return null;
   return formatUnitRate(price, item.service.unitType);
@@ -295,15 +300,28 @@ function appendScheduleLines(lines: string[], order: Order): void {
   }
 }
 
+function agreedRules(order: Order): ServicePriceRule[] {
+  // Qoida (shartli bo'lishi mumkin) — eski buyurtmada faqat amaldagi narx bor.
+  return order.servicePriceRules ?? order.servicePriceOverrides ?? [];
+}
+
 function hasAgreedTerms(order: Order): boolean {
   const { percent, amount } = resolveOrderDiscountInputs(order);
   if (percent > 0 || amount > 0) return true;
-  return (order.servicePriceOverrides?.length ?? 0) > 0;
+  return agreedRules(order).length > 0;
 }
+
+const UNIT_SHORT: Record<string, string> = {
+  [ServiceUnitType.SQ_METER]: 'm²',
+  [ServiceUnitType.KG]: 'kg',
+  [ServiceUnitType.PIECE]: 'dona',
+};
 
 /**
  * O‘lcham hali yo‘q, lekin yaratishda kelishilgan chegirma / narx bor.
- * Yakuniy summa 0 bo‘lsa ham shartlar yashirilmasin.
+ * Yakuniy summa 0 bo‘lsa ham shartlar yashirilmasin. Shartli narx
+ * («50 m² dan») shartining o'zi bilan aytiladi — mijoz nimaga kelishganini
+ * bilsin.
  */
 function appendAgreedTerms(lines: string[], order: Order): void {
   lines.push(muted('Kelishilgan shartlar — yakuniy summa o‘lchovdan keyin:'));
@@ -316,33 +334,28 @@ function appendAgreedTerms(lines: string[], order: Order): void {
     lines.push(iconLine('🏷', 'Chegirma', formatSom(amount)));
   }
 
-  const seen = new Set<string>();
-  for (const item of order.items ?? []) {
-    if (!item.serviceId || seen.has(item.serviceId)) continue;
-    const agreed = resolveAgreedUnitPrice(
-      item.serviceId,
-      order.servicePriceOverrides,
-    );
-    if (agreed == null || agreed <= 0) continue;
-    seen.add(item.serviceId);
-    const name = item.service?.name ?? 'Xizmat';
+  const serviceById = new Map(
+    (order.items ?? [])
+      .filter((item) => item.service)
+      .map((item) => [item.serviceId, item.service]),
+  );
+  for (const rule of agreedRules(order)) {
+    if (!rule.serviceId) continue;
+    const agreed = Number(rule.unitPrice);
+    if (!Number.isFinite(agreed) || agreed <= 0) continue;
+    const service = serviceById.get(rule.serviceId);
+    const name = service?.name ?? 'Kelishilgan narx';
+    const threshold = ruleThreshold(rule);
+    const condition =
+      threshold > 0
+        ? `, ${trimNum(threshold)} ${UNIT_SHORT[service?.unitType ?? ''] ?? ''} dan`.trimEnd()
+        : '';
     lines.push(
       iconLine(
         '📌',
-        `${name} (kelishilgan)`,
-        formatUnitRate(agreed, item.service?.unitType),
+        `${name} (kelishilgan${condition})`,
+        formatUnitRate(agreed, service?.unitType),
       ),
-    );
-  }
-
-  // Override buyumda yo‘q, lekin orderda bor (kam uchraydi).
-  for (const row of order.servicePriceOverrides ?? []) {
-    if (!row.serviceId || seen.has(row.serviceId)) continue;
-    const agreed = Number(row.unitPrice);
-    if (!Number.isFinite(agreed) || agreed <= 0) continue;
-    seen.add(row.serviceId);
-    lines.push(
-      iconLine('📌', 'Kelishilgan narx', formatUnitRate(agreed, null)),
     );
   }
 }

@@ -36,6 +36,7 @@ import {
   slotCodes,
 } from '../../common/settings/slot-layouts';
 import { getNextItemStatusForRole } from '../../common/utils/item-status.util';
+import { catalogUnitPriceField } from '../../common/utils/order-pricing.util';
 import {
   buildOrderItemStageProgress,
   terminalItemFields,
@@ -982,7 +983,10 @@ export class OrderQueryService {
       customerPhone: item.order?.customer?.phoneNumber ?? null,
       serviceName: item.service?.name ?? '',
       unitType: item.service?.unitType ?? null,
-      catalogUnitPrice: item.service?.pricePerUnit ?? null,
+      catalogUnitPrice: catalogUnitPriceField(
+            item.service,
+            item.order?.fulfillmentMode,
+          ),
       servicePriceOverrides: item.order?.servicePriceOverrides ?? null,
       quantity: item.quantity,
       area: item.area,
@@ -1048,7 +1052,14 @@ export class OrderQueryService {
 
     const services = await this.serviceRepo.find({
       where: { companyId, isActive: true },
-      select: ['id', 'name', 'unitType', 'pricePerUnit', 'fulfillmentScope'],
+      select: [
+        'id',
+        'name',
+        'unitType',
+        'pricePerUnit',
+        'onSitePricePerUnit',
+        'fulfillmentScope',
+      ],
       order: { name: 'ASC' },
     });
 
@@ -1805,7 +1816,10 @@ export class OrderQueryService {
                 serviceId: item.serviceId,
                 serviceName: item.service?.name ?? '',
                 unitType: item.service?.unitType ?? null,
-                servicePricePerUnit: item.service?.pricePerUnit ?? null,
+                servicePricePerUnit: catalogUnitPriceField(
+              item.service,
+              order.fulfillmentMode,
+            ),
                 unitPrice: item.unitPrice,
                 quantity: item.quantity,
                 area: item.area,
@@ -2207,7 +2221,10 @@ export class OrderQueryService {
           ),
           isPackLead: packLead?.workerId === user.userId,
           unitPrice: item.unitPrice,
-          catalogUnitPrice: item.service?.pricePerUnit ?? null,
+          catalogUnitPrice: catalogUnitPriceField(
+            item.service,
+            item.order?.fulfillmentMode,
+          ),
           servicePriceOverrides: item.order?.servicePriceOverrides ?? null,
           isRewash: item.isRewash,
           washCount: washCounts.get(item.id)?.washCount ?? 0,
@@ -2361,7 +2378,10 @@ export class OrderQueryService {
           leadPackagerId:
             role === WorkLogRole.PACKAGER ? (lead?.workerId ?? null) : null,
           unitPrice: item.unitPrice,
-          catalogUnitPrice: item.service?.pricePerUnit ?? null,
+          catalogUnitPrice: catalogUnitPriceField(
+            item.service,
+            item.order?.fulfillmentMode,
+          ),
           servicePriceOverrides: item.order?.servicePriceOverrides ?? null,
           isRewash: item.isRewash,
           washCount: washCounts.get(item.id)?.washCount ?? 0,
@@ -3488,7 +3508,10 @@ export class OrderQueryService {
             itemStatus: item.itemStatus,
             serviceName: item.service?.name ?? '',
             unitType: item.service?.unitType ?? null,
-            servicePricePerUnit: item.service?.pricePerUnit ?? null,
+            servicePricePerUnit: catalogUnitPriceField(
+              item.service,
+              order.fulfillmentMode,
+            ),
             unitPrice: item.unitPrice,
             quantity: item.quantity,
             area: item.area,
@@ -3786,7 +3809,10 @@ export class OrderQueryService {
         itemStatus: item.itemStatus,
         serviceName: item.service?.name ?? '',
         unitType: item.service?.unitType ?? null,
-        servicePricePerUnit: item.service?.pricePerUnit ?? null,
+        servicePricePerUnit: catalogUnitPriceField(
+              item.service,
+              order.fulfillmentMode,
+            ),
         unitPrice: item.unitPrice,
         quantity: item.quantity,
         area: item.area,
@@ -4148,7 +4174,10 @@ export class OrderQueryService {
             itemStatus: item.itemStatus,
             serviceName: item.service?.name ?? '',
             unitType: item.service?.unitType ?? null,
-            servicePricePerUnit: item.service?.pricePerUnit ?? null,
+            servicePricePerUnit: catalogUnitPriceField(
+              item.service,
+              order.fulfillmentMode,
+            ),
             unitPrice: item.unitPrice,
             quantity: item.quantity,
             area: item.area,

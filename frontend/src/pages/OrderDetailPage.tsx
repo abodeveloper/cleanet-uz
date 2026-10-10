@@ -171,7 +171,7 @@ import {
   resolveOrderStatusLabels,
 } from "@/lib/order-status-labels";
 import { foundConfirmWarnings } from "@/modules/losses";
-import { filterServicesForFulfillment } from "@/modules/services";
+import { catalogForFulfillment, catalogUnitPrice } from "@/modules/services";
 import { RewashBadge } from "./tasks/TaskCards";
 import {
   useConfirmHandover,
@@ -634,7 +634,7 @@ export function OrderDetailPage() {
   const { data: formData } = useOrderFormData();
   const catalogServices = useMemo(
     () =>
-      filterServicesForFulfillment(
+      catalogForFulfillment(
         formData?.services ?? [],
         order?.fulfillmentMode === "on_site" ? "on_site" : "workshop",
       ),
@@ -1875,7 +1875,13 @@ export function OrderDetailPage() {
                   order.items.map((item, index) => {
                     const service = item.service
                       ? {
-                          pricePerUnit: item.service.pricePerUnit ?? "0",
+                          pricePerUnit: catalogUnitPrice(
+                            {
+                              ...item.service,
+                              pricePerUnit: item.service.pricePerUnit ?? "0",
+                            },
+                            order.fulfillmentMode,
+                          ),
                           unitType: item.service.unitType ?? "piece",
                         }
                       : undefined;
@@ -2279,7 +2285,9 @@ export function OrderDetailPage() {
         discountPercent={order.discountPercent}
         discountValue={order.discountValue}
         servicePriceOverrides={order.servicePriceOverrides}
+        servicePriceRules={order.servicePriceRules}
         services={catalogServices}
+        fulfillmentMode={order.fulfillmentMode}
         payments={order.payments}
         onConfirmPayment={
           showConfirmHandover ? setConfirmingPayment : undefined

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { validateUrgentReason } from '@/modules/orders/schemas/order.schema';
-import { validatePricingAdjustmentFields } from '@/modules/orders/lib/discount-form';
+import { validatePricingAdjustmentFields, servicePriceRuleRowSchema } from '@/modules/orders/lib/discount-form';
 import { CUSTOMER_SEGMENTS, CUSTOMER_SOURCES } from '@/modules/customers/constants';
 import { optionalPhoneSchema, phoneSchema } from '@/schemas/common';
 import {
@@ -8,10 +8,7 @@ import {
   OPERATOR_DECLINE_REASONS,
 } from '@/modules/follow-ups/operator-call-reasons';
 
-const servicePriceOverrideSchema = z.object({
-  serviceId: z.string(),
-  unitPrice: z.string(),
-});
+const servicePriceOverrideSchema = servicePriceRuleRowSchema;
 
 export const OPERATOR_CALL_OUTCOMES = ['order', 'follow_up', 'declined'] as const;
 

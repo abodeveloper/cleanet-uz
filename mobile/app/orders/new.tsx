@@ -17,7 +17,7 @@ import {
 } from '@/modules/follow-ups';
 import { operatorCallSchema } from '@/modules/follow-ups/schemas/operator-call.schema';
 import { useOrderFormData } from '@/modules/orders';
-import { filterServicesForFulfillment } from '@/modules/services';
+import { catalogForFulfillment } from '@/modules/services';
 import { useSubscriptionWriteBlocked } from '@/modules/subscription';
 import { phoneSchema } from '@/schemas/common';
 import { queryKeys } from '~/api';
@@ -206,7 +206,7 @@ export default function CreateOrderScreen() {
 
   const catalogServices = useMemo(
     () =>
-      filterServicesForFulfillment(
+      catalogForFulfillment(
         formData?.services ?? [],
         form.fulfillmentMode === 'on_site' ? 'on_site' : 'workshop',
       ),
