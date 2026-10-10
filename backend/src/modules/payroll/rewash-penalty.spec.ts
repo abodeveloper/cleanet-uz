@@ -26,35 +26,33 @@ describe('qayta yuvish jarimasi — qaytarish paytida', () => {
           mode: RewashPenaltyMode.PER_RETURN,
           freeQuota: 3,
           returnsBefore: 0,
-          chargedBefore: 0,
         }),
       ).toBe(true);
     });
 
-    it('bepul kvota — oyning birinchi N tasi bepul', () => {
+    it('limit — oxirgi N ta ishdagi birinchi K tasi bepul', () => {
       const ask = (returnsBefore: number) =>
         isReturnChargeable({
           mode: RewashPenaltyMode.FREE_QUOTA,
           freeQuota: 2,
           returnsBefore,
-          chargedBefore: 0,
         });
       expect(ask(0)).toBe(false); // 1-chi
       expect(ask(1)).toBe(false); // 2-chi
       expect(ask(2)).toBe(true); // 3-chi
     });
 
-    it('kamida N ta bo‘lsa — oyda BIR MARTA', () => {
-      const ask = (returnsBefore: number, chargedBefore: number) =>
+    it('eski «Bir martalik» — «Limit + jarima» kabi o‘qiladi', () => {
+      // Rejim olib tashlangan (u ham oylik sanoq edi); eski versiyalar
+      // amaldagi limit qoidasi bilan ishlaydi.
+      const ask = (returnsBefore: number) =>
         isReturnChargeable({
           mode: RewashPenaltyMode.FLAT_IF_ANY,
           freeQuota: 2,
           returnsBefore,
-          chargedBefore,
         });
-      expect(ask(0, 0)).toBe(false); // hali bitta
-      expect(ask(1, 0)).toBe(true); // ikkinchisi — yoziladi
-      expect(ask(5, 1)).toBe(false); // allaqachon yozilgan
+      expect(ask(1)).toBe(false);
+      expect(ask(2)).toBe(true);
     });
 
     it('eskirgan foiz chegarasi — har qaytarish kabi o‘qiladi', () => {
@@ -65,7 +63,6 @@ describe('qayta yuvish jarimasi — qaytarish paytida', () => {
           mode: RewashPenaltyMode.RATE_THRESHOLD,
           freeQuota: 0,
           returnsBefore: 0,
-          chargedBefore: 0,
         }),
       ).toBe(true);
     });

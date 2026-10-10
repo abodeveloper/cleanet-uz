@@ -14,8 +14,9 @@ export function rewashApplicableForRole(
 }
 
 // ─── «Qayta yuvish» sahifasi (`/rewash`) ───────────────────────────
-// Backend `rewash-overview.ts` bilan bir xil shakl. Oyna — KALENDAR OYI
-// (limit ham shu oyna bilan sanaladi).
+// Backend `rewash-overview.ts` bilan bir xil shakl. Sahifa oynasi — KALENDAR
+// OYI (hisobot). Limit esa oyga emas, ISHGA bog'liq: xodimning oxirgi N ta
+// ishida K tagacha qaytish bepul (`windowSize`, `freeQuota`).
 
 export type RewashMode = RewashPenaltyMode;
 
@@ -27,13 +28,20 @@ export interface RewashRule {
   mode: RewashMode;
   amount: number;
   freeQuota: number;
+  /** «Limit + jarima» oynasi — xodimning oxirgi N ta ishi. */
+  windowSize: number;
   internalWasherPercent: number;
   clientWasherPercent: number;
 }
 
-export type RewashLimit =
-  | { kind: 'quota'; quota: number; used: number; remaining: number }
-  | { kind: 'once'; need: number; charged: boolean; remaining: number };
+/** Xodim oynasining HOZIRGI holati: oxirgi `window` ta ishida `used` ta qaytish. */
+export type RewashLimit = {
+  kind: 'window';
+  quota: number;
+  window: number;
+  used: number;
+  remaining: number;
+};
 
 /** Nega jarima yozildi / yozilmadi (backend `rewashChargeStatus`). */
 export type RewashChargeStatus = 'charged' | 'free' | 'no_share' | 'cancelled' | 'off' | 'none';
@@ -101,7 +109,7 @@ export interface RewashOverview {
   pending?: RewashRule | null;
 }
 
-/** Limit ustuni faqat sanoqqa bog'liq rejimlarda bor. */
+/** Limit ustuni faqat «Limit + jarima» da bor (eski «Bir martalik» ham shunga o'qiladi). */
 export function rewashHasLimit(mode: RewashMode): boolean {
   return mode === 'free_quota' || mode === 'flat_if_any';
 }
@@ -136,18 +144,24 @@ export function rewashChargeNoteKey(status: RewashChargeStatus): string | null {
 export function rewashLimitView(
   limit: RewashLimit | null,
 ): { key: string; params: Record<string, number>; tone: 'muted' | 'warning' | 'danger' } | null {
-  if (!limit) return null;
-  if (limit.kind === 'quota') {
-    if (limit.used > limit.quota) {
-      return { key: 'rewashPage.limit.over', params: { count: limit.used - limit.quota }, tone: 'danger' };
-    }
-    if (limit.used === limit.quota) {
-      return { key: 'rewashPage.limit.used', params: { quota: limit.quota }, tone: 'warning' };
-    }
-    return { key: 'rewashPage.limit.free', params: { used: limit.used, quota: limit.quota }, tone: 'muted' };
+  // Eski javob (oylik limit davri) — boshqa shakl; ko'rsatilmaydi.
+  if (!limit || limit.kind !== 'window') return null;
+  const window = limit.window;
+  if (limit.used > limit.quota) {
+    return {
+      key: 'rewashPage.limit.over',
+      params: { count: limit.used - limit.quota, window },
+      tone: 'danger',
+    };
   }
-  if (limit.charged) return { key: 'rewashPage.limit.charged', params: {}, tone: 'danger' };
-  return { key: 'rewashPage.limit.until', params: { count: limit.remaining }, tone: 'muted' };
+  if (limit.used === limit.quota) {
+    return { key: 'rewashPage.limit.used', params: { quota: limit.quota, window }, tone: 'warning' };
+  }
+  return {
+    key: 'rewashPage.limit.free',
+    params: { used: limit.used, quota: limit.quota, window },
+    tone: 'muted',
+  };
 }
 
 // ─── Qoida versiyalari (`/payroll/rewash/rule`) ────────────────────
@@ -168,8 +182,29 @@ export interface RewashRuleState {
 
 export type RewashRuleInput = Pick<
   RewashRule,
-  'enabled' | 'mode' | 'amount' | 'freeQuota' | 'internalWasherPercent' | 'clientWasherPercent'
+  | 'enabled'
+  | 'mode'
+  | 'amount'
+  | 'freeQuota'
+  | 'windowSize'
+  | 'internalWasherPercent'
+  | 'clientWasherPercent'
 >;
+
+/** Oyna — backend `DEFAULT_REWASH_WINDOW` / `MAX_REWASH_WINDOW` bilan bir xil. */
+export const DEFAULT_REWASH_WINDOW = 100;
+export const MAX_REWASH_WINDOW = 1000;
+
+/**
+ * Limit sozlamasi to'g'rimi: oyna 1…1000, bepul son oynadan KICHIK
+ * («100 ta ishda 100 tasi bepul» — jarima hech qachon tushmaydi). Server
+ * ham shu qoidani tekshiradi.
+ */
+export function rewashLimitInvalid(input: Pick<RewashRuleInput, 'mode' | 'freeQuota' | 'windowSize'>): boolean {
+  if (input.mode !== 'free_quota') return false;
+  const window = Math.floor(input.windowSize);
+  return window < 1 || window > MAX_REWASH_WINDOW || Math.floor(input.freeQuota) >= window;
+}
 
 const TASHKENT_OFFSET_MS = 5 * 3600 * 1000;
 
@@ -185,7 +220,11 @@ export function isRewashChangeFavourable(current: RewashRuleInput, next: RewashR
   if (Math.abs(current.internalWasherPercent - next.internalWasherPercent) >= 0.0005) return false;
   if (Math.abs(current.clientWasherPercent - next.clientWasherPercent) >= 0.0005) return false;
   if (next.amount > current.amount + 0.004) return false;
-  if (next.mode !== 'per_return' && next.freeQuota < current.freeQuota) return false;
+  if (next.mode !== 'per_return') {
+    if (next.freeQuota < current.freeQuota) return false;
+    // Katta oynada ko'proq qaytish to'planadi — og'irroq.
+    if (next.windowSize > current.windowSize) return false;
+  }
   return true;
 }
 
@@ -212,17 +251,19 @@ export function rewashEffectiveNote(
 
 /** Qoidaning bir jumlali ma'nosi (i18n kaliti + parametrlar). */
 export function rewashRuleSentence(
-  rule: Pick<RewashRule, 'enabled' | 'mode' | 'freeQuota'>,
+  rule: Pick<RewashRule, 'enabled' | 'mode' | 'freeQuota'> & { windowSize?: number | null },
 ): { key: string; params: Record<string, number> } {
   if (!rule.enabled) return { key: 'rewashPage.sentence.off', params: {} };
-  if (rule.mode === 'free_quota') {
-    return {
-      key: rule.freeQuota > 0 ? 'rewashPage.sentence.quota' : 'rewashPage.sentence.each',
-      params: { quota: rule.freeQuota, next: rule.freeQuota + 1 },
-    };
-  }
-  if (rule.mode === 'flat_if_any') {
-    return { key: 'rewashPage.sentence.once', params: { quota: Math.max(1, rule.freeQuota) } };
+  // Eski «Bir martalik» ham limit kabi o'qiladi (backend `effectiveRewashMode`).
+  if (rule.mode === 'free_quota' || rule.mode === 'flat_if_any') {
+    // Oynasiz eski xabar (oylik limit davri) — oynani o'ylab topmaymiz.
+    if (rule.freeQuota > 0 && rule.windowSize) {
+      return {
+        key: 'rewashPage.sentence.quota',
+        params: { quota: rule.freeQuota, next: rule.freeQuota + 1, window: rule.windowSize },
+      };
+    }
+    if (rule.freeQuota > 0) return { key: 'rewashPage.sentence.limited', params: {} };
   }
   return { key: 'rewashPage.sentence.each', params: {} };
 }
@@ -232,6 +273,7 @@ export type RewashRuleField =
   | 'mode'
   | 'amount'
   | 'freeQuota'
+  | 'windowSize'
   | 'internalWasherPercent'
   | 'clientWasherPercent';
 
@@ -242,6 +284,7 @@ export function rewashRuleDiff(a: RewashRuleInput, b: RewashRuleInput): RewashRu
   if (a.mode !== b.mode) out.push('mode');
   if (Math.abs(a.amount - b.amount) >= 0.005) out.push('amount');
   if (a.freeQuota !== b.freeQuota) out.push('freeQuota');
+  if (a.windowSize !== b.windowSize) out.push('windowSize');
   if (Math.abs(a.internalWasherPercent - b.internalWasherPercent) >= 0.0005) {
     out.push('internalWasherPercent');
   }

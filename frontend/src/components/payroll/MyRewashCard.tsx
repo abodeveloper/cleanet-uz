@@ -191,12 +191,12 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 /**
- * Bepul limit — katakchalar: ishlatilgani to'ladi, qolgani bo'sh, limitdan
+ * Bepul limit — xodimning OXIRGI N ta ishi bo'yicha (oy emas). Katakchalar: ishlatilgani to'ladi, qolgani bo'sh, limitdan
  * oshgani qizil. «Bepul 2/3» matnidan ko'ra bir qarashda o'qiladi.
  */
 function QuotaMeter({ limit }: { limit: RewashLimit | null }) {
   const { t } = useTranslation();
-  if (!limit || limit.kind !== 'quota' || limit.quota <= 0) return null;
+  if (!limit || limit.kind !== 'window' || limit.quota <= 0) return null;
   const over = Math.max(0, limit.used - limit.quota);
   const cells = Array.from({ length: limit.quota + over }, (_, i) => i);
   return (
@@ -220,10 +220,10 @@ function QuotaMeter({ limit }: { limit: RewashLimit | null }) {
       </div>
       <p className="text-[11px] text-muted-foreground">
         {over > 0
-          ? t('myRewash.quotaOver', { quota: limit.quota, over })
+          ? t('myRewash.quotaOver', { quota: limit.quota, over, window: limit.window })
           : limit.remaining > 0
-            ? t('myRewash.quotaLeft', { left: limit.remaining, quota: limit.quota })
-            : t('myRewash.quotaDone', { quota: limit.quota })}
+            ? t('myRewash.quotaLeft', { left: limit.remaining, quota: limit.quota, window: limit.window })
+            : t('myRewash.quotaDone', { quota: limit.quota, window: limit.window })}
       </p>
     </div>
   );

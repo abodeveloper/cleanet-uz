@@ -313,6 +313,7 @@ export class OrderSupportService {
         status: c?.status ?? 'off',
         ordinal: c?.ordinal ?? null,
         quota: c?.quota ?? null,
+        window: c?.window ?? null,
         mode: c?.mode ?? null,
       };
     });

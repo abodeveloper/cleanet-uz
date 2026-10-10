@@ -138,6 +138,15 @@ export class OrderItemWorkLog extends BaseTenantEntity {
   })
   rewashExtraCategories: string[];
 
+  /**
+   * Qaytish paytida «Limit + jarima» oynasida (xodimning oxirgi N ta ishi)
+   * bu NECHANCHI qaytish edi. Qaror o'sha paytda qilinadi va shu yerda
+   * muhrlanadi: oyna keyingi ish bilan siljiydi, ya'ni keyin qayta
+   * hisoblab bo'lmaydi. Bo'sh — eski (oylik limit) yoki limitsiz qaytish.
+   */
+  @Column({ name: 'rewash_window_ordinal', type: 'int', nullable: true })
+  rewashWindowOrdinal: number | null;
+
   /** Ish haqi to'langan payt (payroll yopilganda). null = hali to'lanmagan. */
   @Column({ name: 'paid_at', type: 'timestamptz', nullable: true })
   paidAt: Date | null;

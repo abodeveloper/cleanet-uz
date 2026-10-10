@@ -2,13 +2,20 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { WorkLogRole, WorkLogStatus } from '../../common/enums';
+import { RewashPenaltyMode } from '../../entities/payroll-settings.entity';
 import { TenantService } from '../../common/services/tenant.service';
 import {
   businessDateKey,
   businessMonthStartUtc,
 } from '../../common/utils/business-time.util';
 import { OrderItemWorkLog } from '../../entities/order-item-work-log.entity';
-import { RewashRuleService, ruleAtFrom } from './rewash-rule.service';
+import {
+  RewashRuleService,
+  rewashCountFrom,
+  ruleAtFrom,
+  type ResolvedRewashRule,
+} from './rewash-rule.service';
+import { windowReturnCounts } from './rewash-window';
 import {
   buildRewashOverview,
   rewashLimitFor,
@@ -42,6 +49,7 @@ interface RawRow {
   penalty: string | null;
   penalty_cancelled_at: Date | null;
   pay_back: string | null;
+  window_ordinal: number | null;
 }
 
 /**
@@ -106,6 +114,7 @@ export class RewashOverviewService {
         'pen.amount AS penalty',
         'pen.cancelled_at AS penalty_cancelled_at',
         'back.amount AS pay_back',
+        'w.rewash_window_ordinal AS window_ordinal',
       ])
       .where('w.company_id = :companyId', { companyId })
       .andWhere('w.status = :status', { status: WorkLogStatus.RETURNED })
@@ -132,6 +141,7 @@ export class RewashOverviewService {
       penalty: r.penalty_cancelled_at ? 0 : Number(r.penalty) || 0,
       penaltyCancelled: !!r.penalty_cancelled_at && Number(r.penalty) > 0,
       payBack: Number(r.pay_back) || 0,
+      windowOrdinal: r.window_ordinal != null ? Number(r.window_ordinal) : null,
     }));
 
     const handled = await this.handledInMonth(companyId, from, to);
@@ -140,12 +150,20 @@ export class RewashOverviewService {
     // limit esa oyning amaldagi (oxirgi) qoidasi bilan.
     const versions = await this.rules.versions(companyId);
     const now = new Date();
-    const monthRule = ruleAtFrom(versions, now < to ? now : new Date(to.getTime() - 1));
+    // Limit holati — oy oxiriga (joriy oyda — hozirga) qadar.
+    const asOf = now < to ? now : new Date(to.getTime() - 1);
+    const monthRule = ruleAtFrom(versions, asOf);
     const pending = now < to ? (versions.find((v) => v.effectiveFrom > now) ?? null) : null;
 
+    const windowUsed = await this.windowUsed(
+      companyId,
+      monthRule,
+      [...new Set(rows.map((r) => r.workerId))],
+      asOf,
+    );
     const overview = buildRewashOverview(month, monthRule, rows, handled, {
       ruleAt: (at) => ruleAtFrom(versions, at),
-      monthStart: from,
+      windowUsed,
     });
     return {
       ...overview,
@@ -167,6 +185,21 @@ export class RewashOverviewService {
   async mine(workerId: string, monthParam?: string) {
     const all = await this.overview(monthParam);
     const row = all.workers.find((w) => w.workerId === workerId) ?? null;
+    // Shu oyda qaytishi bo'lmagan xodimning oynasida ham o'tgan oylardagi
+    // qaytish turgan bo'lishi mumkin — limit undan hisoblanadi.
+    const limit =
+      row?.limit ??
+      rewashLimitFor(
+        all.rule,
+        (
+          await this.windowUsed(
+            this.tenantService.requireCompanyId(),
+            all.rule as ResolvedRewashRule,
+            [workerId],
+            new Date(),
+          )
+        ).get(workerId) ?? 0,
+      );
     const events = all.events
       .filter((e) => e.charges.some((c) => c.workerId === workerId))
       .map((e) => ({ ...e, charges: e.charges.filter((c) => c.workerId === workerId) }));
@@ -181,11 +214,28 @@ export class RewashOverviewService {
         penalty: row?.penalty ?? 0,
         payBack: row?.payBack ?? 0,
         total: row?.total ?? 0,
-        // Qaytish bo'lmasa ham limit ko'rinsin («Bepul 0/3»).
-        limit: row?.limit ?? rewashLimitFor(all.rule, 0, false),
+        // Qaytish bo'lmasa ham limit ko'rinsin («Bepul 0/2»).
+        limit,
       },
       events: events.slice(0, 10),
     };
+  }
+
+  /** Xodimlar oynasidagi hozirgi qaytishlar — faqat «Limit + jarima» da. */
+  private async windowUsed(
+    companyId: string,
+    rule: ResolvedRewashRule,
+    workerIds: string[],
+    asOf: Date,
+  ): Promise<Map<string, number>> {
+    if (!rule.enabled || rule.mode !== RewashPenaltyMode.FREE_QUOTA) return new Map();
+    return windowReturnCounts(this.workLogRepo.manager, {
+      companyId,
+      workerIds,
+      windowSize: rule.windowSize,
+      countFrom: rewashCountFrom(rule),
+      asOf,
+    });
   }
 
   /**

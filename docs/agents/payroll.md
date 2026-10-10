@@ -1603,9 +1603,9 @@ rahbar + kassir): qoida va oy natijasi bitta sahifada. Ilgari qoida
 «bu oy kimdan qancha ushlandi» degan savolga hamma xodim bo'yicha javob
 yo'q edi — har kartani birma-bir ochish kerak edi.
 
-- **Oyna — KALENDAR OYI** (`?month=YYYY-MM`), jarima limiti bilan bir xil
-  (`rewashMonthStart`). To'lov ritmiga bog'lanmaydi: ritm xodimga qarab
-  har xil, «N tasi bepul» esa hammaga bir xil bo'lishi kerak.
+- **Sahifa oynasi — KALENDAR OYI** (`?month=YYYY-MM`) — bu HISOBOT oynasi.
+  Jarima limiti esa oyga emas, ISHGA bog'liq (pastda «Limit — oxirgi N ta
+  ish»). To'lov ritmiga ham bog'lanmaydi: ritm xodimga qarab har xil.
 - **Summa hisob yozuvlarining O'ZIDAN** (`GET /payroll/rewash`,
   `RewashOverviewService` → sof `buildRewashOverview`): qaytarilgan ish
   yozuvi + unga bog'langan qat'iy jarima (`penalty_adjustment_id`) va
@@ -1614,7 +1614,8 @@ yo'q edi — har kartani birma-bir ochish kerak edi.
   raqam doim bir xil.
 - **Bitta qaytarish = buyum + qaytarish payti** (bir nechta ish yozuvi
   bo'lishi mumkin). Bir gilam bir oyda ikki marta qaytsa — ikki qaytarish.
-- **Limit ustuni** faqat «Limit + jarima» va «Bir martalik» rejimlarida.
+- **Limit ustuni** faqat «Limit + jarima» da: xodim oynasining HOZIRGI
+  holati (oy oxiriga yoki hozirga), `windowReturnCounts` dan.
 - **Qoida oynasi** (`RewashRuleDialog`) faqat qayta yuvish maydonlarini
   yuboradi — u ish TARIFI emas, «qachondan» so'ralmaydi. Tahrir faqat
   rahbar (`canManageRewashRule`). Mobil faqat o'qiydi.
@@ -1622,13 +1623,38 @@ yo'q edi — har kartani birma-bir ochish kerak edi.
 Guardlar: `modules/payroll/rewash-overview.spec.ts` (backend),
 `pages/rewash-page.spec.ts` (frontend + mobil).
 
-**Odatiy qoida — «Limit + jarima», oyiga 3 tasi bepul**
-(`DEFAULT_REWASH_MODE`, `DEFAULT_REWASH_FREE_QUOTA`). «Har biriga» bir marta
-adashgan xodimni ham jazolaydi; limit xatoni TAKRORIY xatodan ajratadi.
-Jarima baribir o'chiq holda keladi. Migratsiya `1792290000000-RewashDefaultFreeQuota`
-faqat qoidaga tegmagan korxonani ko'chiradi (o'chiq + «Har biriga» + limit 0).
+**Odatiy qoida — «Limit + jarima», oxirgi 100 ta ishda 2 tasi bepul**
+(`DEFAULT_REWASH_MODE`, `DEFAULT_REWASH_FREE_QUOTA`, `DEFAULT_REWASH_WINDOW`).
+«Har biriga» bir marta adashgan xodimni ham jazolaydi; limit xatoni TAKRORIY
+xatodan ajratadi. Jarima baribir o'chiq holda keladi. Usul faqat IKKITA:
+«Har biriga» va «Limit + jarima». «Bir martalik» (`flat_if_any`) olib
+tashlangan — u ham oylik sanoq edi; eski versiyalar `effectiveRewashMode`
+bilan «Limit + jarima» kabi o'qiladi.
 
-**Limit sanog'i — QAYTARISH bo'yicha, buyum bo'yicha emas (MUHIM).**
+**Limit — OXIRGI N TA ISH, oy emas (MUHIM).** «Oyiga 3 tasi bepul» 600 ta
+va 40 ta gilam yuvgan ikki xodimga bir xil limit berardi — ko'p ishlagan
+odam jazolanardi (0,5% va 7,5% bir xil baholanardi). Endi: xodimning shu
+paytgacha tugatilgan oxirgi N ta ish yozuvi (yuvish, qadoqlash, joyida
+yuvish; `counted`/`returned`) ichida K tagacha qaytish bepul. N
+(`window_size`, 1…1000) va K (`free_quota`) ni korxona sozlaydi, K < N
+(server va oyna tekshiradi). «Ish» — ish YOZUVI, dona bo'yicha: jamoa bo'lib
+yuvilgan gilam har ishtirokchida bitta ish, qayta yuvilgan gilam — yangi ish.
+- **Qaror qaytish PAYTIDA va MUHRLANADI** (`order_item_work_logs.
+  rewash_window_ordinal`). Oyna keyingi ish bilan siljiydi, shuning uchun
+  keyin qayta hisoblab bo'lmaydi — `RATE_THRESHOLD` (foiz) aynan shu sababdan
+  olib tashlangan edi. Sahifadagi «limit ichida» belgisi muhrdan o'qiladi;
+  muhrsiz eski qaytarishlar uchun eski xronologik sanoq zaxira.
+- **Sanoq qoida (versiya) kuchga kirgan paytdan** (`rewashCountFrom`): yangi
+  qoida — yangi sanoq. Oyna SQL'i BITTA joyda (`rewash-window.ts` →
+  `windowReturnCounts`): jarima ham, sahifa ham shuni chaqiradi.
+- Oynani kattalashtirish — xodimga og'irroq (ko'proq qaytish to'planadi),
+  kichraytirish — foydaliroq (`isRewashChangeFavourable`).
+- Migratsiya `1792590000000-RewashWorkWindow`: limitli qoidasi YONIQ
+  korxonada amaldagi qoida nusxasi HOZIRDAN yangi versiya bo'ladi — oylik
+  davrdagi qaytishlar yangi oynada xodimga qarshi sanalmaydi; «Bir
+  martalik» → limit (birinchi N−1 tasi bepul).
+
+**Oyna ichida sanoq — QAYTARISH bo'yicha, buyum bo'yicha emas (MUHIM).**
 Bitta qaytarish = buyum + qaytarish payti (soniyagacha). Bir gilam ikkinchi
 marta qaytsa — ikkinchi xato. Ilgari `COUNT(DISTINCT order_item_id)` va
 joriy BUYUM chiqarilardi: qayta qaytgan gilamning birinchi qaytishi sanoqdan
@@ -1654,7 +1680,7 @@ olardi), o'tgan oylar esa joriy qoida bilan o'qilardi.
 - Yoqilgan qoidaning o'zgarishi — KEYINGI OY boshidan (Toshkent 1-kun);
   bitta kutilayotgan o'zgarish, bekor qilsa bo'ladi (`DELETE …/pending`).
 - O'chirish — darhol (xodim foydasiga); o'chiqdan yoqish — darhol, limit
-  shu paytdan sanaladi (`rewashWindowStart`).
+  shu paytdan sanaladi (`rewashCountFrom`).
 - Joriy qoida bo'yicha HALI BIRORTA QAYTISH bo'lmagan bo'lsa — darhol
   (`isLocked`): qoida hech kimga qo'llanmagan, chalkashadigan narsa yo'q.
   Yangi korxona birinchi kunlari sozlamani bemalol tuzatadi (5-oktabrda
@@ -1683,9 +1709,9 @@ oynada oldindan aytiladi.
 
 **Xodim pul tomonini BILADI.**
 - Qaytish paytida `rewash_charged` hodisasi yoziladi (o'sha tranzaksiyada,
-  metadata'da har xodim: jarima, qaytarilgan haq, holat, oyning nechanchi
-  qaytishi, limit). Xabar navbatdan ketadi: «Qayta yuvish: hisobingizdan
-  48 850 so'm ushlandi — #29 · Jarima · Ish haqi · Oyning 4-qaytishi · Bepul
+  metadata'da har xodim: jarima, qaytarilgan haq, holat, oxirgi N ta ishda
+  nechanchi qaytish, oyna, limit). Xabar navbatdan ketadi: «Qayta yuvish: hisobingizdan
+  48 850 so'm ushlandi — #29 · Jarima · Ish haqi · Oxirgi 100 ta ishingizda 4-qaytish · Bepul
   limit». Limit ichida — «jarima yozilmadi»; jarima o'chiq/ulush 0% —
   «ish haqi qaytarildi». Mavzusi «Ish haqi», «qayta yuving» vazifa xabaridan
   ALOHIDA.

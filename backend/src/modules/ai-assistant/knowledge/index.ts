@@ -239,7 +239,7 @@ Muhim yo‘llar (qaysi sahifada nima bor):
 - /rules — Tartib-qoidalar (korxonaning ichki tartib-qoidalari va xodim vazifalari; hamma rolda bor, agar korxona uni o‘chirmagan bo‘lsa)
 - /losses — Yo‘qotishlar (yo‘qolgan va sexga kelmagan buyumlar bo‘yicha ishlar; sozlanadigan amal — default faqat rahbar)
 - /incentives — Rag‘batlar (Moliya guruhida: rag‘bat qoidalari, joriy davr holati va natijalar; yaratish faqat rahbar, kassir ko‘radi). Ilgari Sozlamalarda edi
-- /rewash — Qayta yuvish (Moliya guruhida, «Rag‘batlar» yonida): oy bo‘yicha qaytgan gilamlar, har xodimdan ushlangan summa (qat’iy jarima + qaytarilgan ish haqi), limit holati («N tasi bepul» rejimida necha ta qoldi) va qaytarishlar ro‘yxati; qoidani o‘zgartirish shu sahifada, faqat rahbar, kassir ko‘radi. Ilgari qoida «Sozlamalar → Ish haqi tariflari» ichida edi
+- /rewash — Qayta yuvish (Moliya guruhida, «Rag‘batlar» yonida): oy bo‘yicha qaytgan gilamlar, har xodimdan ushlangan summa (qat’iy jarima + qaytarilgan ish haqi), limit holati («Limit + jarima» da xodimning oxirgi N ta ishida necha ta bepul qaytish qoldi) va qaytarishlar ro‘yxati; qoidani o‘zgartirish shu sahifada, faqat rahbar, kassir ko‘radi. Ilgari qoida «Sozlamalar → Ish haqi tariflari» ichida edi
 - /settings — Profil, parol, Telegram, korxona/platforma sozlamalari
 Agar menyuda biror bo‘lim ko‘rinmasa — rolga ruxsat berilmagan.
 `.trim(),
@@ -1054,16 +1054,21 @@ Qatordagi summa — BUGUN beriladigani: davr oxiridan keyin ishlangani
 Jarimalar BITTA yo‘l bilan: yuzaga kelgan paytda xodim hisobiga
 yoziladi va qoldiqdan ayiriladi. Ish haqini yopish jarima USHLAMAYDI —
 u faqat ishlab topilganni hisoblaydi. Qayta yuvish jarimasi gilam
-qaytarilgan payt yoziladi (kalendar oyi bo‘yicha: har qaytarish /
-birinchi N ta bepul / oyda bir marta) — odatiy qoida «Limit + jarima»:
-oyning birinchi 3 tasi bepul, undan keyingisiga jarima (sozlanadi).
+qaytarilgan payt yoziladi. Ikki usul: «Har biriga» (har qaytishga jarima)
+va «Limit + jarima» (odatiy): xodimning OXIRGI N ta ishida K tagacha qaytish
+bepul, undan keyingisiga jarima — odatiy 100 ta ishda 2 ta, N va K ni korxona
+sozlaydi. Limit OYGA emas, ISH HAJMIGA bog‘liq: ko‘p ishlagan xodim ko‘p
+ishlagani uchun jazolanmaydi. Ish = ish yozuvi (yuvish, qadoqlash, joyida
+yuvish; jamoa bo‘lib yuvilgan gilam har ishtirokchida bitta ish), dona
+bo‘yicha. Qaror qaytish paytida qilinadi va keyin o‘zgarmaydi. «Bir
+martalik» usuli endi yo‘q.
 Qoida o‘zgarishi KEYINGI OYNING 1-sanasidan kuchga kiradi (oy davomida
 bitta qoida); jarimani o‘chirish yoki o‘chiqdan yoqish — darhol. Joriy qoida
 bo‘yicha hali birorta gilam qaytmagan bo‘lsa (masalan, yangi korxona sozlayotganda)
 o‘zgarish ham darhol kuchga kiradi. Xodim foydasiga o‘zgarish (summa kamaydi, limit oshdi) ham
 darhol; og‘irroq o‘zgarish — keyingi oydan. Qayta yuvishda xodimga «hisobingizdan
-qancha ushlandi» xabari boradi (jarima, qaytarilgan ish haqi, oyning nechanchi
-qaytishi, limit); qoida o‘zgarsa sex xodimlariga oldindan xabar ketadi. Xodim
+qancha ushlandi» xabari boradi (jarima, qaytarilgan ish haqi, oxirgi N ta
+ishida nechanchi qaytish, limit); qoida o‘zgarsa sex xodimlariga oldindan xabar ketadi. Xodim
 o‘z holatini «Natijalarim → Qayta yuvish» bo‘limida ko‘radi (limit, qoida, oxirgi
 qaytishlar); bosh sahifadagi «Bugun» kartasida bir qatorli xulosa, «Hisobim»da
 shu oy qancha ushlangani. Rag‘bat rejalari ham «Natijalarim → Rag‘bat» da,

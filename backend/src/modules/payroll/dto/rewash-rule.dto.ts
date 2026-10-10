@@ -2,15 +2,20 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsBoolean, IsIn, IsInt, IsNumber, Max, Min } from 'class-validator';
 import { RewashPenaltyMode } from '../../../entities/payroll-settings.entity';
+import { MAX_REWASH_WINDOW } from '../rewash-penalty.rules';
 
-/** Qayta yuvish qoidasi (`PUT /payroll/rewash/rule`). `rate_threshold` tanlanmaydi. */
+/**
+ * Qayta yuvish qoidasi (`PUT /payroll/rewash/rule`). Faqat ikki rejim:
+ * «Har biriga» va «Limit + jarima» (oxirgi N ta ishda K tasi bepul).
+ * `rate_threshold` va `flat_if_any` tanlanmaydi — faqat tarixda.
+ */
 export class SaveRewashRuleDto {
   @ApiProperty()
   @IsBoolean()
   enabled: boolean;
 
-  @ApiProperty({ enum: [RewashPenaltyMode.PER_RETURN, RewashPenaltyMode.FREE_QUOTA, RewashPenaltyMode.FLAT_IF_ANY] })
-  @IsIn([RewashPenaltyMode.PER_RETURN, RewashPenaltyMode.FREE_QUOTA, RewashPenaltyMode.FLAT_IF_ANY])
+  @ApiProperty({ enum: [RewashPenaltyMode.PER_RETURN, RewashPenaltyMode.FREE_QUOTA] })
+  @IsIn([RewashPenaltyMode.PER_RETURN, RewashPenaltyMode.FREE_QUOTA])
   mode: RewashPenaltyMode;
 
   @ApiProperty({ description: "Jarima summasi (so'm)" })
@@ -19,12 +24,19 @@ export class SaveRewashRuleDto {
   @Min(0)
   amount: number;
 
-  @ApiProperty({ description: 'Bepul limit (free_quota) yoki minimal son (flat_if_any)' })
+  @ApiProperty({ description: 'Bepul limit — oynadagi bepul qaytishlar soni (K)' })
   @Type(() => Number)
   @IsInt()
   @Min(0)
   @Max(100)
   freeQuota: number;
+
+  @ApiProperty({ description: 'Limit oynasi — xodimning oxirgi N ta ishi' })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(MAX_REWASH_WINDOW)
+  windowSize: number;
 
   @ApiProperty({ description: 'Sex ichida — yuvuvchi ulushi, %' })
   @Type(() => Number)

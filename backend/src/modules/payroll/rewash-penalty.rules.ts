@@ -21,61 +21,64 @@ import { businessMonthStartUtc } from '../../common/utils/business-time.util';
  */
 
 /**
- * Sanoq oynasi — KALENDAR oyi (ish haqi davri emas, ataylab).
+ * «Limit + jarima» ODDIY qoida: xodimning OXIRGI N ta ishida K tagacha
+ * qaytish bepul, undan keyingisiga jarima. N va K ni korxona sozlaydi.
  *
- * Nega davr emas: jarima qaytarish PAYTIDA yoziladi, davr esa o'sha
- * paytda hali mavjud emas — uning chegarasini kimdir yopganda belgilaydi.
- * Bundan tashqari oyna davrga bog'lansa, «N ta bepul» ning ma'nosi
- * rahbar yopish ritmini o'zgartirgani zahoti jimgina o'zgarardi
- * (haftalik yopishda oyiga 12+ ta bepul bo'lib ketardi).
+ * Nega oyga emas, ISHGA bog'langan: «oyiga 3 tasi bepul» 600 ta va 40 ta
+ * gilam yuvgan ikki yuvuvchiga bir xil limit berardi — ko'p ishlagan odam
+ * jazolanardi (0,5% va 7,5% bir xil baholanardi). Oxirgi N ta ish oynasi
+ * qaytishni ish HAJMIGA nisbatan o'lchaydi.
  *
- * Chegara BIZNES mintaqasida (Tashkent 1-kun 00:00): jarayon UTC'da
- * ishlaydi, shuning uchun uni qo'lda hisoblash oy boshini 5 soatga
- * siljitardi.
- */
-/**
- * ODATIY qoida — «Limit + jarima»: oyning birinchi N tasi bepul, undan
- * keyingilariga jarima. Har qaytarishga jarima («Har biriga») bir marta
- * adashgan yangi xodimni ham jazolaydi; limit esa xato bilan TAKRORIY
- * xatoni ajratadi — rahbar so'ragan odatiy ish tartibi shu.
+ * Shu bilan birga qaror QAYTISH PAYTIDA qilinadi va orqaga o'zgarmaydi
+ * (yuqoridagi `RATE_THRESHOLD` xatosi takrorlanmaydi): oyna «hozirgacha
+ * bajarilgan oxirgi N ta ish» — keyingi ish uni siljitadi, lekin
+ * allaqachon yozilgan jarimaga tegmaydi. Natija ish yozuviga muhrlanadi
+ * (`rewash_window_ordinal`).
+ *
+ * «Ish» = ish YOZUVI (yuvish, qadoqlash, joyida yuvish): jamoa bo'lib
+ * yuvilgan gilam har ishtirokchida bitta ish, qayta yuvilgan gilam esa
+ * yangi ish. Dona bo'yicha — m² bo'yicha emas.
+ *
+ * «Bir martalik» (`FLAT_IF_ANY`) rejimi ham OLIB TASHLANGAN: u ham oylik
+ * sanoq edi. Eski versiyalar «Limit + jarima» kabi o'qiladi.
  *
  * Bu «defaultlar bugungi xatti-harakat» qoidasidan ATAYLAB istisno: jarima
- * baribir o'chiq holda keladi (`rewash_penalty_enabled = false`), ya'ni
- * yoqilgan zahoti shu rejim bilan boshlanadi.
+ * baribir o'chiq holda keladi (`rewash_penalty_enabled = false`).
  */
 export const DEFAULT_REWASH_MODE = RewashPenaltyMode.FREE_QUOTA;
-export const DEFAULT_REWASH_FREE_QUOTA = 3;
+export const DEFAULT_REWASH_FREE_QUOTA = 2;
+export const DEFAULT_REWASH_WINDOW = 100;
+/** Oyna chegaralari — DTO va oyna shu sonlarni ishlatadi. */
+export const MAX_REWASH_WINDOW = 1000;
 
+/** «Qayta yuvish» sahifasining HISOBOT oyi (limit emas — u ishga bog'liq). */
 export function rewashMonthStart(at: Date): Date {
   return businessMonthStartUtc(at);
+}
+
+/** Saqlangan rejim — hisobda amal qiladigan rejimga (eskilari bekor). */
+export function effectiveRewashMode(mode: RewashPenaltyMode): RewashPenaltyMode {
+  if (mode === RewashPenaltyMode.FLAT_IF_ANY) return RewashPenaltyMode.FREE_QUOTA;
+  if (mode === RewashPenaltyMode.RATE_THRESHOLD) return RewashPenaltyMode.PER_RETURN;
+  return mode;
 }
 
 /**
  * Shu qaytarish uchun jarima yozilishi kerakmi.
  *
- * @param returnsBefore shu oyda SHU xodimning oldingi qaytarishlari soni
- * @param chargedBefore shulardan jarima yozilganlari soni
+ * @param returnsBefore xodimning oxirgi N ta ishi ichidagi BOSHQA
+ *   qaytishlar soni (joriysisiz)
  */
 export function isReturnChargeable(input: {
   mode: RewashPenaltyMode;
   freeQuota: number;
   returnsBefore: number;
-  chargedBefore: number;
 }): boolean {
   const quota = Math.max(0, Math.floor(Number(input.freeQuota) || 0));
-  switch (input.mode) {
-    case RewashPenaltyMode.FREE_QUOTA:
-      // Oyning birinchi N tasi bepul.
-      return input.returnsBefore >= quota;
-    case RewashPenaltyMode.FLAT_IF_ANY: {
-      // Oyda kamida N ta bo'lsa — BIR MARTA. Shuning uchun N-chisida
-      // yoziladi va undan keyin takrorlanmaydi.
-      const need = Math.max(1, quota || 1);
-      return input.chargedBefore === 0 && input.returnsBefore + 1 >= need;
-    }
-    default:
-      return true;
+  if (effectiveRewashMode(input.mode) === RewashPenaltyMode.FREE_QUOTA) {
+    return input.returnsBefore >= quota;
   }
+  return true;
 }
 
 /** Mijoz qaytardimi (sexdan tashqari) — split shunga qarab boshqacha. */
@@ -196,15 +199,13 @@ export function rewashRuleSentenceUz(rule: {
   enabled: boolean;
   mode: RewashPenaltyMode;
   freeQuota: number;
+  windowSize: number;
 }): string {
   if (!rule.enabled) {
     return "Jarima qo'llanmaydi — qaytgan buyum uchun faqat to'langan ish haqi qaytariladi";
   }
-  if (rule.mode === RewashPenaltyMode.FREE_QUOTA && rule.freeQuota > 0) {
-    return `Har oyning dastlabki ${rule.freeQuota} ta qaytishi kechiriladi, ${rule.freeQuota + 1}-sidan jarima`;
-  }
-  if (rule.mode === RewashPenaltyMode.FLAT_IF_ANY) {
-    return `Oyda ${Math.max(1, rule.freeQuota)} ta qaytish to'planganda bir martalik jarima`;
+  if (effectiveRewashMode(rule.mode) === RewashPenaltyMode.FREE_QUOTA && rule.freeQuota > 0) {
+    return `Oxirgi ${rule.windowSize} ta ishingizda ${rule.freeQuota} tagacha qaytish kechiriladi, ${rule.freeQuota + 1}-sidan jarima`;
   }
   return 'Har bir qaytgan buyum uchun jarima';
 }

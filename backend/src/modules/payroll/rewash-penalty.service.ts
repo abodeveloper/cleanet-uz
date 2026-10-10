@@ -15,29 +15,31 @@ import {
   PayrollAdjustmentType,
 } from '../../entities/payroll-adjustment.entity';
 import { LedgerService } from '../ledger/ledger.service';
-import { RewashRuleService, rewashWindowStart } from './rewash-rule.service';
+import { RewashRuleService, rewashCountFrom } from './rewash-rule.service';
 import {
   distributeRewashEventAmount,
   isClientRewashReturn,
   isReturnChargeable,
   resolveRewashSplit,
   latestReturn,
-  rewashMonthStart,
 } from './rewash-penalty.rules';
+import { windowReturnCounts } from './rewash-window';
 
 /**
  * Bitta qaytarish bo'yicha xodim xulosasi — jarima yozildimi va nega,
- * shu oyda nechanchi qaytish. Bildirishnoma shundan yoziladi (hodisa
+ * oxirgi N ta ishida nechanchi qaytish. Bildirishnoma shundan yoziladi (hodisa
  * metadata'si — commit bo'lmagan qatorni tinglovchi ko'rmaydi).
  */
 export interface RewashChargeSummary {
   workerId: string;
   penalty: number;
   status: 'charged' | 'free' | 'no_share' | 'off';
-  /** Shu oyda (qoida oynasida) nechanchi qaytish; jarima o'chiq — null. */
+  /** Oxirgi N ta ishida nechanchi qaytish; jarima o'chiq — null. */
   ordinal: number | null;
-  /** Bepul limit / bir martalik chegara; «Har biriga» — null. */
+  /** Bepul limit (K); «Har biriga» — null. */
   quota: number | null;
+  /** Limit oynasi (N ta ish); «Har biriga» — null. */
+  window: number | null;
   mode: RewashPenaltyMode;
 }
 
@@ -118,6 +120,7 @@ export class RewashPenaltyService {
         status: 'off' as const,
         ordinal: null,
         quota: null,
+        window: null,
         mode: rule.mode,
       }));
     }
@@ -132,10 +135,10 @@ export class RewashPenaltyService {
     );
     const byLog = distributeRewashEventAmount(logs, fixed, split);
 
-    // Limit oynasi: oy boshi yoki qoida kuchga kirgan payt (qaysi biri
-    // keyin). Jarima oy o'rtasida YOQILSA, undan oldingi qaytarishlar
-    // «bepul limit» ni yeb qo'ymaydi.
-    const monthStart = rewashWindowStart(rule, rewashMonthStart(now));
+    // Limit sanog'i qoida kuchga kirgan paytdan: jarima YOQILSA (yoki
+    // qoida o'zgarsa), undan oldingi qaytarishlar «bepul limit» ni yeb
+    // qo'ymaydi. Oyna esa xodimning oxirgi N ta ishi.
+    const countFrom = rewashCountFrom(rule);
     const item = await manager.findOne(OrderItem, {
       where: { id: orderItemId, companyId },
     });
@@ -153,34 +156,55 @@ export class RewashPenaltyService {
 
     // Xodim bo'yicha xulosa — bildirishnoma («4-qaytish, limit tugagan»).
     const summary = new Map<string, RewashChargeSummary>();
-    const quota = rule.mode === RewashPenaltyMode.PER_RETURN ? null : rule.freeQuota;
+    const limited = rule.mode === RewashPenaltyMode.FREE_QUOTA;
+    const quota = limited ? rule.freeQuota : null;
+    const window = limited ? rule.windowSize : null;
+    const currentIds = logs.map((l) => l.id);
+    const returnsBeforeOf = new Map<string, number>();
 
     for (const log of logs) {
       const amount = roundMoney(byLog.get(log.id) ?? 0);
-      const counters = await this.monthCounters(
-        manager,
-        companyId,
-        log.workerId,
-        monthStart,
-        logs.map((l) => l.id),
-      );
+      let returnsBefore = returnsBeforeOf.get(log.workerId);
+      if (returnsBefore == null) {
+        const counts = await windowReturnCounts(manager, {
+          companyId,
+          workerIds: [log.workerId],
+          windowSize: rule.windowSize,
+          countFrom,
+          asOf: now,
+          excludeLogIds: currentIds,
+        });
+        returnsBefore = counts.get(log.workerId) ?? 0;
+        returnsBeforeOf.set(log.workerId, returnsBefore);
+      }
+      const ordinal = returnsBefore + 1;
       const entry =
         summary.get(log.workerId) ??
         ({
           workerId: log.workerId,
           penalty: 0,
           status: 'no_share',
-          ordinal: counters.returnsBefore + 1,
+          ordinal,
           quota,
+          window,
           mode: rule.mode,
         } satisfies RewashChargeSummary);
       summary.set(log.workerId, entry);
+      // Natija MUHRLANADI — oyna keyingi ish bilan siljiydi, «Qayta yuvish»
+      // sahifasi esa «limit ichida edimi?» ni shu yerdan o'qiydi.
+      if (limited) {
+        await manager.update(
+          OrderItemWorkLog,
+          { id: log.id, companyId },
+          { rewashWindowOrdinal: ordinal },
+        );
+      }
       if (amount <= 0) continue;
 
       const chargeable = isReturnChargeable({
         mode: rule.mode,
         freeQuota: rule.freeQuota,
-        ...counters,
+        returnsBefore,
       });
       if (!chargeable) {
         if (entry.status !== 'charged') entry.status = 'free';
@@ -222,46 +246,5 @@ export class RewashPenaltyService {
       );
     }
     return [...summary.values()];
-  }
-
-  /**
-   * Shu oyda xodimning oldingi qaytarishlari. Bitta QAYTARISH = bitta buyum
-   * + bitta qaytarish payti: bir gilamda ikkita ish yozuvi bo'lsa ham bu
-   * bitta qaytarish, lekin o'sha gilam ikkinchi marta qaytsa — bu IKKINCHI
-   * xato. Faqat hozir hisoblanayotgan yozuvlar chiqariladi.
-   *
-   * Ilgari sanoq `COUNT(DISTINCT order_item_id)` va joriy BUYUM chiqarib
-   * tashlanardi: bir gilam qayta qaytganda uning birinchi qaytishi
-   * sanoqdan tushib qolardi va «3 tasi bepul» limitidan oshgan xodimga
-   * jarima yozilmasdi («Qayta yuvish» sahifasida ko'rinib qolgan).
-   */
-  private async monthCounters(
-    manager: EntityManager,
-    companyId: string,
-    workerId: string,
-    monthStart: Date,
-    currentLogIds: string[],
-  ): Promise<{ returnsBefore: number; chargedBefore: number }> {
-    const returnKey =
-      "w.order_item_id::text || '|' || date_trunc('second', w.returned_at)::text";
-    const base = manager
-      .createQueryBuilder(OrderItemWorkLog, 'w')
-      .select(`COUNT(DISTINCT ${returnKey})`, 'cnt')
-      .where('w.company_id = :companyId', { companyId })
-      .andWhere('w.worker_id = :workerId', { workerId })
-      .andWhere('w.status = :status', { status: WorkLogStatus.RETURNED })
-      .andWhere('w.returned_at >= :monthStart', { monthStart })
-      .andWhere('w.id NOT IN (:...currentLogIds)', { currentLogIds });
-
-    const total = await base.clone().getRawOne<{ cnt: string }>();
-    const charged = await base
-      .clone()
-      .andWhere('w.penalty_adjustment_id IS NOT NULL')
-      .getRawOne<{ cnt: string }>();
-
-    return {
-      returnsBefore: Number(total?.cnt) || 0,
-      chargedBefore: Number(charged?.cnt) || 0,
-    };
   }
 }

@@ -327,12 +327,14 @@ export function useRenderNotification() {
     if (data.penalty != null) params.penalty = formatNumber(String(data.penalty));
     if (data.payBack != null) params.payBack = formatNumber(String(data.payBack));
     // Qayta yuvish qoidasi xom keladi — jumla foydalanuvchi tilida
-    // («Har oyning dastlabki 3 ta qaytishi kechiriladi…»), summa alohida.
+    // («Oxirgi 100 ta ishda 2 tagacha qaytish kechiriladi…»), summa alohida.
+    // Eski xabarda `windowSize` yo'q — jumla oynani o'ylab topmaydi.
     if (data.rewashRule && typeof data.rewashRule === 'object') {
       const rule = data.rewashRule as {
         enabled: boolean;
         mode: RewashRule['mode'];
         freeQuota: number;
+        windowSize?: number | null;
         amount: number;
       };
       const sentence = rewashRuleSentence(rule);

@@ -13,8 +13,11 @@ import { isClientRewashReturn } from './rewash-penalty.rules';
  * kirmaydi, lekin qaytarishning o'zi sanaladi va qatorda «bekor qilingan»
  * bo'lib turadi (izsiz yo'qolmasin).
  *
- * Oyna — KALENDAR OYI: limit ham shu oyna bilan sanaladi
- * (`rewashMonthStart`), ya'ni «qoldi» ustuni jarima yozilishi bilan bir xil.
+ * Oyna — KALENDAR OYI (hisobot). Limit esa oyga emas, ISHGA bog'liq —
+ * xodimning oxirgi N ta ishi (`rewash-penalty.rules.ts`). Shuning uchun
+ * «limit ichida edimi?» qaytish paytida muhrlangan raqamdan
+ * (`windowOrdinal`) o'qiladi, «limit» ustuni esa oynaning HOZIRGI holati
+ * (`windowUsed` — servis hisoblaydi).
  */
 
 export interface RewashLogRow {
@@ -42,6 +45,8 @@ export interface RewashLogRow {
   penaltyCancelled: boolean;
   /** Bekor qilinmagan qaytarilgan ish haqi; yo'q bo'lsa 0. */
   payBack: number;
+  /** Qaytish paytida limit oynasida nechanchi edi (muhrlangan); eski — null. */
+  windowOrdinal?: number | null;
 }
 
 export interface RewashRule {
@@ -51,13 +56,23 @@ export interface RewashRule {
   mode: RewashPenaltyMode;
   amount: number;
   freeQuota: number;
+  /** Limit oynasi — xodimning oxirgi N ta ishi. */
+  windowSize: number;
   internalWasherPercent: number;
   clientWasherPercent: number;
 }
 
-export type RewashLimit =
-  | { kind: 'quota'; quota: number; used: number; remaining: number }
-  | { kind: 'once'; need: number; charged: boolean; remaining: number };
+/**
+ * Limit holati — xodimning oxirgi `window` ta ishida `used` ta qaytish,
+ * `quota` tasi bepul. Faqat «Limit + jarima» rejimida.
+ */
+export type RewashLimit = {
+  kind: 'window';
+  quota: number;
+  window: number;
+  used: number;
+  remaining: number;
+};
 
 /**
  * Nega shu xodimdan jarima yozildi yoki YOZILMADI — qatorda aytiladi.
@@ -136,8 +151,11 @@ export interface RewashOverview {
 export interface RewashBuildOptions {
   /** Har qaytarish O'SHA paytdagi qoida bilan izohlanadi (versiyalar). */
   ruleAt?: (at: Date) => RewashRule & { versionId?: string | null };
-  /** Oy boshi — limit oynasi shu yoki qoida kuchga kirgan payt (keyingisi). */
-  monthStart?: Date;
+  /**
+   * Xodim oynasidagi HOZIRGI qaytishlar soni (oxirgi N ta ish ichida, qoida
+   * kuchga kirgandan beri) — «limit» ustuni. Bo'lmasa limit 0 dan.
+   */
+  windowUsed?: Map<string, number>;
 }
 
 export interface RewashHandled {
@@ -152,16 +170,16 @@ const eventKey = (row: RewashLogRow) =>
 const pct = (part: number, whole: number) =>
   whole > 0 ? Math.round((part / whole) * 1000) / 10 : null;
 
-export function rewashLimitFor(rule: RewashRule, returns: number, charged: boolean): RewashLimit | null {
+export function rewashLimitFor(rule: RewashRule, used: number): RewashLimit | null {
+  if (rule.mode !== RewashPenaltyMode.FREE_QUOTA) return null;
   const quota = Math.max(0, Math.floor(rule.freeQuota || 0));
-  if (rule.mode === RewashPenaltyMode.FREE_QUOTA) {
-    return { kind: 'quota', quota, used: returns, remaining: Math.max(0, quota - returns) };
-  }
-  if (rule.mode === RewashPenaltyMode.FLAT_IF_ANY) {
-    const need = Math.max(1, quota || 1);
-    return { kind: 'once', need, charged, remaining: charged ? 0 : Math.max(0, need - returns) };
-  }
-  return null;
+  return {
+    kind: 'window',
+    quota,
+    window: Math.max(1, Math.floor(rule.windowSize || 0)),
+    used,
+    remaining: Math.max(0, quota - used),
+  };
 }
 
 /**
@@ -178,7 +196,7 @@ export function rewashChargeStatus(
     source: 'client' | 'shop';
     /** Shu qaytarishda ikkinchi rol (yuvuvchi/qadoqlovchi) ham bormi. */
     otherRolePresent: boolean;
-    /** Xodimning shu oydagi nechanchi qaytarishi (1 dan). */
+    /** Limit oynasida nechanchi qaytarish (1 dan; muhrlangan yoki eski sanoq). */
     ordinal: number;
   },
 ): RewashChargeStatus {
@@ -198,7 +216,6 @@ export function rewashChargeStatus(
   if (rule.mode === RewashPenaltyMode.FREE_QUOTA) {
     return input.ordinal <= quota ? 'free' : 'none';
   }
-  if (rule.mode === RewashPenaltyMode.FLAT_IF_ANY) return 'free';
   return 'none';
 }
 
@@ -211,13 +228,6 @@ export function buildRewashOverview(
   eventLimit = 200,
 ): RewashOverview {
   const ruleAt = options.ruleAt ?? (() => rule);
-  const windowOf = (r: RewashRule) =>
-    options.monthStart && r.effectiveFrom && r.effectiveFrom > options.monthStart
-      ? r.effectiveFrom
-      : (options.monthStart ?? new Date(0));
-  // Limit — oyning AMALDAGI qoidasi oynasida sanaladi.
-  const limitWindow = windowOf(rule).getTime();
-  const limitCount = new Map<string, number>();
   const groups = new Map<string, RewashLogRow[]>();
   for (const row of [...rows].sort((a, b) => a.returnedAt.getTime() - b.returnedAt.getTime())) {
     const key = eventKey(row);
@@ -227,15 +237,18 @@ export function buildRewashOverview(
   }
 
   const events: (RewashEvent & { at: number })[] = [];
-  const workers = new Map<string, RewashWorkerRow & { keys: Set<string>; chargedOnce: boolean }>();
-  // Xronologik tartibda xodimning nechanchi qaytarishi (limit shunday sanaladi).
+  const workers = new Map<string, RewashWorkerRow & { keys: Set<string> }>();
+  // ZAXIRA: muhrlanmagan (eski, oylik limit davridagi) qaytarishlar uchun
+  // xronologik tartib raqami — qoida versiyasi ichida.
   const ordinals = new Map<string, number>();
 
   for (const [key, logs] of groups) {
     const first = logs[0]!;
     const eventRule = ruleAt(first.returnedAt);
     const versionKey = String(
-      ('versionId' in eventRule ? eventRule.versionId : null) ?? windowOf(eventRule).getTime(),
+      ('versionId' in eventRule ? eventRule.versionId : null) ??
+        eventRule.effectiveFrom?.getTime() ??
+        0,
     );
     const source = isClientRewashReturn(first.returnedByRole) ? 'client' : 'shop';
     const roles = new Set(logs.map((l) => l.role));
@@ -247,10 +260,9 @@ export function buildRewashOverview(
       const k = `${id}|${versionKey}`;
       const n = (ordinals.get(k) ?? 0) + 1;
       ordinals.set(k, n);
-      ordinalOf.set(id, n);
-      if (first.returnedAt.getTime() >= limitWindow) {
-        limitCount.set(id, (limitCount.get(id) ?? 0) + 1);
-      }
+      // Muhrlangan raqam (qaytish paytidagi oyna) ustun — sanoq zaxira.
+      const sealed = logs.find((l) => l.workerId === id && l.windowOrdinal != null);
+      ordinalOf.set(id, sealed?.windowOrdinal ?? n);
     }
 
     for (const row of logs) {
@@ -297,14 +309,12 @@ export function buildRewashOverview(
           total: 0,
           limit: null,
           keys: new Set(),
-          chargedOnce: false,
         };
         workers.set(row.workerId, worker);
       }
       worker.keys.add(key);
       worker.penalty = roundMoney(worker.penalty + row.penalty);
       worker.payBack = roundMoney(worker.payBack + row.payBack);
-      if (row.penalty > 0) worker.chargedOnce = true;
     }
 
     events.push({
@@ -326,14 +336,14 @@ export function buildRewashOverview(
   }
 
   const workerRows: RewashWorkerRow[] = [...workers.values()]
-    .map(({ keys, chargedOnce, ...w }) => ({
+    .map(({ keys, ...w }) => ({
       ...w,
       returns: keys.size,
       // Ishlagani qaytganidan kam bo'lishi mumkin (o'tgan oy ishlagani shu
       // oy qaytgan) — ulush 100% dan oshib, yolg'on ko'rinmasin.
       rate: w.handled != null && w.handled >= keys.size ? pct(keys.size, w.handled) : null,
       total: roundMoney(w.penalty + w.payBack),
-      limit: rewashLimitFor(rule, limitCount.get(w.workerId) ?? 0, chargedOnce),
+      limit: rewashLimitFor(rule, options.windowUsed?.get(w.workerId) ?? 0),
     }))
     .sort((a, b) => b.total - a.total || b.returns - a.returns || a.name.localeCompare(b.name));
 

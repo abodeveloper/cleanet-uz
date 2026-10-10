@@ -5,6 +5,9 @@ import { canAccessRoute, getNavItems } from '@/lib/role-access';
 import {
   rewashEffectiveNote,
   rewashHasLimit,
+  rewashLimitInvalid,
+  rewashLimitView,
+  rewashRuleSentence,
   rewashNextMonthStart,
 } from '@/modules/payroll';
 
@@ -70,6 +73,7 @@ describe('«Qayta yuvish» sahifasi', () => {
       mode: 'free_quota' as const,
       amount: 30_000,
       freeQuota: 3,
+      windowSize: 100,
       internalWasherPercent: 100,
       clientWasherPercent: 60,
     };
@@ -83,6 +87,9 @@ describe('«Qayta yuvish» sahifasi', () => {
     expect(rewashEffectiveNote(r, { ...r, amount: 20_000 }, now).reason).toBe('favourable');
     expect(rewashEffectiveNote(r, { ...r, freeQuota: 5 }, now).reason).toBe('favourable');
     expect(rewashEffectiveNote(r, { ...r, amount: 20_000, freeQuota: 2 }, now).reason).toBe('scheduled');
+    // Oyna: kichraysa — yengilroq, kattalashsa — og'irroq.
+    expect(rewashEffectiveNote(r, { ...r, windowSize: 50 }, now).reason).toBe('favourable');
+    expect(rewashEffectiveNote(r, { ...r, windowSize: 200 }, now).reason).toBe('scheduled');
     // Hali qaytish bo'lmagan (yangi korxona sozlayapti) — darhol.
     expect(rewashEffectiveNote(r, { ...r, amount: 50_000 }, now, false).reason).toBe('fresh');
     expect(rewashEffectiveNote(r, { ...r, enabled: false }, now).reason).toBe('off');
@@ -101,9 +108,39 @@ describe('«Qayta yuvish» sahifasi', () => {
     expect(src).not.toContain('useUpdatePayrollSettings');
   });
 
-  it('limit ustuni faqat sanoqqa bog‘liq rejimlarda', () => {
+  it('limit ustuni faqat «Limit + jarima» da', () => {
     expect(rewashHasLimit('per_return')).toBe(false);
     expect(rewashHasLimit('free_quota')).toBe(true);
+    // Eski «Bir martalik» — limit kabi o'qiladi.
     expect(rewashHasLimit('flat_if_any')).toBe(true);
+  });
+
+  /*
+   * Limit OYGA emas, ISHGA bog'liq: «xodimning oxirgi N ta ishida K tasi
+   * bepul» (N va K sozlanadi). Oylik limit 600 ta va 40 ta yuvgan odamga
+   * bir xil «3 tasi bepul» berardi — ko'p ishlagan jazolanardi.
+   */
+  it('limit — oxirgi N ta ish; «Bir martalik» tanlanmaydi', () => {
+    const dialog = read('../components/payroll/RewashRuleDialog.tsx');
+    expect(dialog).not.toContain("id: 'flat_if_any'");
+    expect(dialog).toContain('windowSize:');
+    expect(dialog).toContain('rewashLimitInvalid(');
+    // Bepul son oynadan kichik bo'lishi shart («100 tadan 100 tasi» — jarima yo'q).
+    expect(rewashLimitInvalid({ mode: 'free_quota', freeQuota: 2, windowSize: 100 })).toBe(false);
+    expect(rewashLimitInvalid({ mode: 'free_quota', freeQuota: 100, windowSize: 100 })).toBe(true);
+    expect(rewashLimitInvalid({ mode: 'free_quota', freeQuota: 0, windowSize: 0 })).toBe(true);
+    expect(rewashLimitInvalid({ mode: 'per_return', freeQuota: 100, windowSize: 0 })).toBe(false);
+    // Jumla oynani aytadi; oynasiz eski xabarda oynani o'ylab topmaydi.
+    expect(rewashRuleSentence({ enabled: true, mode: 'free_quota', freeQuota: 2, windowSize: 100 })).toEqual({
+      key: 'rewashPage.sentence.quota',
+      params: { quota: 2, next: 3, window: 100 },
+    });
+    expect(rewashRuleSentence({ enabled: true, mode: 'free_quota', freeQuota: 3 }).key).toBe(
+      'rewashPage.sentence.limited',
+    );
+    // Limit holati — oyna bilan.
+    expect(
+      rewashLimitView({ kind: 'window', quota: 2, window: 100, used: 3, remaining: 0 }),
+    ).toEqual({ key: 'rewashPage.limit.over', params: { count: 1, window: 100 }, tone: 'danger' });
   });
 });

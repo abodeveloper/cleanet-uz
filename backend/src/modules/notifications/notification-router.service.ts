@@ -688,8 +688,8 @@ export class NotificationRouterService {
       }
 
       // Qayta yuvish uchun hisobdan ushlandi — har xodimga SHAXSIY xabar:
-      // qancha jarima, qancha ish haqi qaytdi, oyning nechanchi qaytishi va
-      // limit holati. Raqamlar HODISADAN (commit bo'lmagan jarima qatorini
+      // qancha jarima, qancha ish haqi qaytdi, oxirgi N ta ishida nechanchi
+      // qaytish va limit holati. Raqamlar HODISADAN (commit bo'lmagan jarima qatorini
       // tinglovchi ko'rmaydi). «Qayta yuving» vazifa xabaridan ataylab
       // alohida: u — ish, bu — pul (mavzusi «Ish haqi»).
       case OrderActivityType.REWASH_CHARGED: {
@@ -701,6 +701,8 @@ export class NotificationRouterService {
               status: 'charged' | 'free' | 'no_share' | 'off';
               ordinal: number | null;
               quota: number | null;
+              /** Limit oynasi (oxirgi N ta ish); eski hodisada yo'q. */
+              window?: number | null;
               mode: string | null;
             }[])
           : [];
@@ -712,11 +714,14 @@ export class NotificationRouterService {
           // «Bepul limit» faqat «Limit + jarima» rejimida ma'noli.
           const quota = r.mode === 'free_quota' && r.quota != null ? r.quota : null;
           const ordinal = r.ordinal != null ? r.ordinal : null;
+          // Oyna yo'q — eski (oylik limit) hodisa: «N-qaytish» ni oynasiz
+          // aytib bo'lmaydi, shuning uchun bu qism tushib qoladi.
+          const window = quota != null && r.window != null ? r.window : null;
           const common = {
             shortId,
             url: '/my-account?filter=penalty',
             ...(payBack > 0 ? { payBack } : {}),
-            ...(ordinal != null ? { ordinal } : {}),
+            ...(ordinal != null && window != null ? { ordinal, window } : {}),
             ...(quota != null ? { quota } : {}),
           };
           if (penalty > 0) {
@@ -728,7 +733,9 @@ export class NotificationRouterService {
                 shortId ? `Buyum: ${shortId}` : null,
                 `Jarima: ${formatSom(penalty)}`,
                 payBack > 0 ? `Ish haqi: ${formatSom(payBack)}` : null,
-                ordinal != null ? `Oyning ${ordinal}-qaytishi` : null,
+                ordinal != null && window != null
+                  ? `Oxirgi ${window} ta ishingizda ${ordinal}-qaytish`
+                  : null,
                 quota != null ? `Bepul limit: ${quota} ta` : null,
               ),
               data: data('rewash_charged', { ...common, amount: penalty + payBack, penalty }),
@@ -740,7 +747,9 @@ export class NotificationRouterService {
               title: `Qayta yuvish: jarima yozilmadi, limit ichida — #${n}`,
               body: facts(
                 shortId ? `Buyum: ${shortId}` : null,
-                ordinal != null && quota != null ? `Bepul: ${ordinal}/${quota}` : null,
+                ordinal != null && quota != null && window != null
+                  ? `Bepul: ${ordinal}/${quota} (oxirgi ${window} ta ishda)`
+                  : null,
                 payBack > 0 ? `Ish haqi qaytarildi: ${formatSom(payBack)}` : null,
               ),
               data: data('rewash_charged_free', common),

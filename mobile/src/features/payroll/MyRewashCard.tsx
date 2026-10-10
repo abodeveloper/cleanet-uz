@@ -57,7 +57,7 @@ export function MyRewashCard({ compact = false }: { compact?: boolean } = {}) {
   const sentence = rewashRuleSentence(data.rule);
   const limit = rewashLimitView(data.me.limit);
   const next = data.pending ? rewashRuleSentence(data.pending) : null;
-  const quota = data.me.limit?.kind === 'quota' ? data.me.limit : null;
+  const quota = data.me.limit?.kind === 'window' ? data.me.limit : null;
 
   return (
     <Card>
@@ -94,10 +94,10 @@ export function MyRewashCard({ compact = false }: { compact?: boolean } = {}) {
           />
           <Text variant="caption" tone="muted">
             {quota.used > quota.quota
-              ? t('myRewash.quotaOver', { quota: quota.quota, over: quota.used - quota.quota })
+              ? t('myRewash.quotaOver', { quota: quota.quota, over: quota.used - quota.quota, window: quota.window })
               : quota.remaining > 0
-                ? t('myRewash.quotaLeft', { left: quota.remaining, quota: quota.quota })
-                : t('myRewash.quotaDone', { quota: quota.quota })}
+                ? t('myRewash.quotaLeft', { left: quota.remaining, quota: quota.quota, window: quota.window })
+                : t('myRewash.quotaDone', { quota: quota.quota, window: quota.window })}
           </Text>
         </View>
       ) : null}

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, IsNull, MoreThan, MoreThanOrEqual, Repository } from 'typeorm';
 import {
@@ -27,6 +27,8 @@ import { RewashRuleVersion } from '../../entities/rewash-rule-version.entity';
 import {
   DEFAULT_REWASH_FREE_QUOTA,
   DEFAULT_REWASH_MODE,
+  DEFAULT_REWASH_WINDOW,
+  effectiveRewashMode,
   rewashRuleSentenceUz,
 } from './rewash-penalty.rules';
 
@@ -38,6 +40,8 @@ export interface ResolvedRewashRule {
   mode: RewashPenaltyMode;
   amount: number;
   freeQuota: number;
+  /** «Limit + jarima» oynasi — xodimning oxirgi N ta ishi. */
+  windowSize: number;
   internalWasherPercent: number;
   clientWasherPercent: number;
 }
@@ -47,6 +51,7 @@ export interface RewashRuleInput {
   mode: RewashPenaltyMode;
   amount: number;
   freeQuota: number;
+  windowSize: number;
   internalWasherPercent: number;
   clientWasherPercent: number;
 }
@@ -58,9 +63,11 @@ export function toResolvedRule(v: RewashRuleVersion): ResolvedRewashRule {
     versionId: v.id,
     effectiveFrom: v.effectiveFrom,
     enabled: v.enabled,
-    mode: v.mode === RewashPenaltyMode.RATE_THRESHOLD ? RewashPenaltyMode.PER_RETURN : v.mode,
+    // Eski rejimlar («foiz», «bir martalik») amaldagisiga o'qiladi.
+    mode: effectiveRewashMode(v.mode),
     amount: Number(v.amount) || 0,
     freeQuota: Math.max(0, v.freeQuota ?? 0),
+    windowSize: Math.max(1, v.windowSize ?? DEFAULT_REWASH_WINDOW),
     internalWasherPercent: Number(v.internalWasherPercent),
     clientWasherPercent: Number(v.clientWasherPercent),
   };
@@ -87,14 +94,20 @@ export function defaultRule(): ResolvedRewashRule {
     mode: DEFAULT_REWASH_MODE,
     amount: 0,
     freeQuota: DEFAULT_REWASH_FREE_QUOTA,
+    windowSize: DEFAULT_REWASH_WINDOW,
     internalWasherPercent: 100,
     clientWasherPercent: 60,
   };
 }
 
-/** Limit sanog'i oynasining boshi: oy boshi yoki qoida kuchga kirgan payt (qaysi biri keyin). */
-export function rewashWindowStart(rule: ResolvedRewashRule, monthStart: Date): Date {
-  return rule.effectiveFrom > monthStart ? rule.effectiveFrom : monthStart;
+/**
+ * Limit sanog'i qaysi paytdan: qoida (versiya) kuchga kirgan payt. Yangi
+ * qoida — yangi sanoq: undan oldingi qaytishlar boshqa shart bilan
+ * baholangan (yoki umuman baholanmagan — jarima o'chiq edi), ular yangi
+ * limitni yeb qo'ymasin. Oyna esa ish bo'yicha (`windowSize`).
+ */
+export function rewashCountFrom(rule: ResolvedRewashRule): Date {
+  return rule.effectiveFrom;
 }
 
 /** Keyingi biznes oyining boshi (Toshkent 1-kun 00:00) UTC'da. */
@@ -109,6 +122,7 @@ const sameRule = (a: RewashRuleInput, b: ResolvedRewashRule) =>
   a.mode === b.mode &&
   Math.abs(a.amount - b.amount) < 0.005 &&
   a.freeQuota === b.freeQuota &&
+  a.windowSize === b.windowSize &&
   Math.abs(a.internalWasherPercent - b.internalWasherPercent) < 0.0005 &&
   Math.abs(a.clientWasherPercent - b.clientWasherPercent) < 0.0005;
 
@@ -127,7 +141,7 @@ const sameRule = (a: RewashRuleInput, b: ResolvedRewashRule) =>
  */
 /**
  * O'zgarish xodim FOYDASIGAMI — hech kimga zarar yo'q: summa kamaydi va/yoki
- * bepul limit (yoki bir martalik chegara) oshdi, usul va ulushlar o'sha.
+ * bepul limit oshdi yoki oyna kichraydi, usul va ulushlar o'sha.
  * Ulush o'zgarishi «foydali» emas: bir tomonning yuki kamaysa, ikkinchisiniki
  * oshadi. Usul o'zgarishining ta'sirini oldindan aytib bo'lmaydi.
  */
@@ -140,7 +154,12 @@ export function isRewashChangeFavourable(
   if (Math.abs(current.clientWasherPercent - next.clientWasherPercent) >= 0.0005) return false;
   if (next.amount > current.amount + 0.004) return false;
   // «Har biriga» rejimida limit ishlatilmaydi — uning qiymati ta'sir qilmaydi.
-  if (next.mode !== RewashPenaltyMode.PER_RETURN && next.freeQuota < current.freeQuota) return false;
+  // Limit: bepul son kamaysa YOKI oyna kattalashsa og'irroq (katta oynada
+  // ko'proq qaytish to'planadi).
+  if (next.mode !== RewashPenaltyMode.PER_RETURN) {
+    if (next.freeQuota < current.freeQuota) return false;
+    if (next.windowSize > current.windowSize) return false;
+  }
   return true;
 }
 
@@ -250,6 +269,7 @@ export class RewashRuleService {
             enabled: rule.enabled,
             mode: rule.mode,
             freeQuota: rule.freeQuota,
+            windowSize: rule.windowSize,
             amount: rule.amount,
           },
           ...(effective
@@ -331,6 +351,16 @@ export class RewashRuleService {
    * kutilayotgani bekor qilinadi («fikrimdan qaytdim»).
    */
   async save(companyId: string, input: RewashRuleInput, actor: AuthUser, now = new Date()) {
+    // «100 ta ishda 100 tasi bepul» — jarima hech qachon tushmaydi, ya'ni
+    // qoida yoqilgan-u, ishlamaydi. Rahbarga ochiq aytiladi.
+    if (
+      input.mode === RewashPenaltyMode.FREE_QUOTA &&
+      Math.floor(input.freeQuota) >= Math.floor(input.windowSize)
+    ) {
+      throw new BadRequestException(
+        "Bepul limit ishlar sonidan kichik bo'lishi kerak",
+      );
+    }
     const current = await this.ruleAt(companyId, now);
     await this.cancelFuture(companyId, now);
 
@@ -348,6 +378,7 @@ export class RewashRuleService {
         mode: input.mode,
         amount: input.amount.toFixed(2),
         freeQuota: Math.max(0, Math.floor(input.freeQuota)),
+        windowSize: Math.max(1, Math.floor(input.windowSize)),
         internalWasherPercent: input.internalWasherPercent.toFixed(3),
         clientWasherPercent: input.clientWasherPercent.toFixed(3),
         createdById: actor.userId,
@@ -416,14 +447,10 @@ export class RewashRuleService {
         companyId,
         effectiveFrom: EPOCH,
         enabled: s?.rewashPenaltyEnabled ?? false,
-        mode:
-          !s || s.rewashPenaltyMode === RewashPenaltyMode.RATE_THRESHOLD
-            ? s
-              ? RewashPenaltyMode.PER_RETURN
-              : DEFAULT_REWASH_MODE
-            : s.rewashPenaltyMode,
+        mode: s ? effectiveRewashMode(s.rewashPenaltyMode) : DEFAULT_REWASH_MODE,
         amount: s?.rewashPenaltyFixed ?? '0',
         freeQuota: s?.rewashFreeQuota ?? DEFAULT_REWASH_FREE_QUOTA,
+        windowSize: DEFAULT_REWASH_WINDOW,
         internalWasherPercent: s?.rewashSplitInternalWasherPercent ?? '100',
         clientWasherPercent: s?.rewashSplitClientWasherPercent ?? '60',
       }),

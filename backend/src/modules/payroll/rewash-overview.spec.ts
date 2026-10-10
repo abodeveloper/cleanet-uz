@@ -13,6 +13,7 @@ const rule = (over: Partial<RewashRule> = {}): RewashRule => ({
   mode: RewashPenaltyMode.PER_RETURN,
   amount: 30_000,
   freeQuota: 0,
+  windowSize: 100,
   internalWasherPercent: 100,
   clientWasherPercent: 60,
   ...over,
@@ -104,26 +105,29 @@ describe('«Qayta yuvish» sahifasi — oylik yig‘indi', () => {
     expect(o.totals.returns).toBe(2);
   });
 
-  it('limit: «N tasi bepul» — qolgani; «Har biriga» da limit yo‘q', () => {
+  it('limit — oxirgi N ta ish oynasidagi HOZIRGI qaytishlar; «Har biriga» da yo‘q', () => {
     const rows = [row({}), row({ orderItemId: 'item-2' })];
     expect(buildRewashOverview('2026-09', rule(), rows).workers[0].limit).toBeNull();
+    // Limit oydagi qaytishlardan emas, servis hisoblagan oynadan.
     expect(
-      buildRewashOverview('2026-09', rule({ mode: RewashPenaltyMode.FREE_QUOTA, freeQuota: 3 }), rows)
-        .workers[0].limit,
-    ).toEqual({ kind: 'quota', quota: 3, used: 2, remaining: 1 });
+      buildRewashOverview(
+        '2026-09',
+        rule({ mode: RewashPenaltyMode.FREE_QUOTA, freeQuota: 2, windowSize: 50 }),
+        rows,
+        undefined,
+        { windowUsed: new Map([['w1', 3]]) },
+      ).workers[0].limit,
+    ).toEqual({ kind: 'window', quota: 2, window: 50, used: 3, remaining: 0 });
   });
 
-  it('limit: «Bir martalik» — yozilgach tugaydi', () => {
-    const r = rule({ mode: RewashPenaltyMode.FLAT_IF_ANY, freeQuota: 3 });
-    expect(buildRewashOverview('2026-09', r, [row({})]).workers[0].limit).toEqual({
-      kind: 'once',
-      need: 3,
-      charged: false,
-      remaining: 2,
-    });
-    expect(
-      buildRewashOverview('2026-09', r, [row({ penalty: 30_000 })]).workers[0].limit,
-    ).toMatchObject({ charged: true, remaining: 0 });
+  it('«limit ichida» — qaytish paytida MUHRLANGAN raqamdan', () => {
+    const quota = rule({ mode: RewashPenaltyMode.FREE_QUOTA, freeQuota: 2 });
+    // Oyda birinchi qaytish, lekin oynada 3-chi edi (o'tgan oy qaytganlari) —
+    // «limit ichida» deyilmaydi.
+    const o = buildRewashOverview('2026-09', quota, [row({ windowOrdinal: 3 })]);
+    expect(o.events[0].charges[0].status).toBe('none');
+    const o2 = buildRewashOverview('2026-09', quota, [row({ windowOrdinal: 2 })]);
+    expect(o2.events[0].charges[0].status).toBe('free');
   });
 
   it('jarimasiz qatorning sababi aytiladi', () => {
@@ -177,8 +181,10 @@ describe('«Qayta yuvish» sahifasi — oylik yig‘indi', () => {
     // Ilgari buyum bo'yicha sanalar va joriy buyum chiqarilardi — qayta
     // qaytgan gilamning birinchi qaytishi sanoqdan tushib qolardi.
     expect(src).not.toContain('order_item_id <> :currentItemId');
-    expect(src).toContain("date_trunc('second', w.returned_at)");
-    expect(src).toContain('w.id NOT IN (:...currentLogIds)');
+    expect(src).toContain('excludeLogIds: currentIds');
+    const win = readFileSync(join(__dirname, 'rewash-window.ts'), 'utf8');
+    expect(win).toContain("date_trunc('second', w.returned_at)");
+    expect(win).toContain('NOT (w.id = ANY(');
   });
 
   it('jarima faqat SHU qaytarishga — oldingi bepul qaytarish ilashmaydi', () => {
@@ -193,7 +199,8 @@ describe('«Qayta yuvish» sahifasi — oylik yig‘indi', () => {
     expect(src).toContain('r.penalty_cancelled_at ? 0');
     expect(src).toContain("'back.cancelled_at IS NULL'");
     expect(src).toContain('WorkLogStatus.RETURNED');
-    // Oyna — kalendar oyi (limit bilan bir xil).
+    // Hisobot oynasi — kalendar oyi; limit esa ish oynasidan.
     expect(src).toContain('businessMonthStartUtc');
+    expect(src).toContain('windowReturnCounts(');
   });
 });

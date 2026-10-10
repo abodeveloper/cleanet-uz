@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Coins, RotateCcw, Scale, type LucideIcon } from 'lucide-react';
+import { Check, RotateCcw, Scale, type LucideIcon } from 'lucide-react';
 import {
   Dialog,
   DialogBody,
@@ -19,7 +19,9 @@ import { InfoCallout } from '@/components/common';
 import { appToast } from '@/lib/app-toast';
 import { useFormatDate, useTranslation } from '@/i18n';
 import {
+  DEFAULT_REWASH_WINDOW,
   rewashEffectiveNote,
+  rewashLimitInvalid,
   useRewashRule,
   useSaveRewashRule,
   type RewashPenaltyMode,
@@ -33,15 +35,14 @@ import {
 } from './settings-form-parts';
 
 /**
- * Tanlanadigan rejimlar. `rate_threshold` ATAYLAB yo'q: qaytarish foizi
- * keyingi ishga qarab o'zgaradi, ya'ni allaqachon yozilgan jarimani
- * qaytarib olish kerak bo'lardi. Jarima qaytarish PAYTIDA yoziladi,
- * shuning uchun qoida orqaga o'zgarmasligi shart.
+ * Tanlanadigan rejimlar — IKKITA. `rate_threshold` ATAYLAB yo'q: qaytarish
+ * foizi keyingi ishga qarab o'zgaradi, ya'ni allaqachon yozilgan jarimani
+ * qaytarib olish kerak bo'lardi. `flat_if_any` («Bir martalik») ham yo'q:
+ * u oylik sanoq edi, limit esa endi ISHGA bog'liq (oxirgi N ta ish).
  */
 const REWASH_MODES: { id: RewashPenaltyMode; icon: LucideIcon }[] = [
   { id: 'per_return', icon: RotateCcw },
   { id: 'free_quota', icon: Scale },
-  { id: 'flat_if_any', icon: Coins },
 ];
 
 interface Form {
@@ -49,6 +50,7 @@ interface Form {
   mode: RewashPenaltyMode;
   amount: string;
   quota: string;
+  window: string;
   internal: string;
   client: string;
 }
@@ -57,9 +59,10 @@ interface Form {
 function formOf(r: RewashRule): Form {
   return {
     enabled: r.enabled,
-    mode: r.mode !== 'rate_threshold' ? r.mode : 'free_quota',
+    mode: r.mode === 'per_return' ? 'per_return' : 'free_quota',
     amount: normalizeNumberInputValue(r.amount),
     quota: normalizeNumberInputValue(String(r.freeQuota ?? 0)),
+    window: normalizeNumberInputValue(String(r.windowSize || DEFAULT_REWASH_WINDOW)),
     internal: normalizeNumberInputValue(r.internalWasherPercent),
     client: normalizeNumberInputValue(r.clientWasherPercent),
   };
@@ -101,11 +104,12 @@ export function RewashRuleDialog({
     enabled: form.enabled,
     mode: form.mode,
     amount: Number(form.amount) || 0,
-    freeQuota:
-      form.mode === 'flat_if_any' ? Math.max(1, Number(form.quota) || 1) : Number(form.quota) || 0,
+    freeQuota: Math.floor(Number(form.quota) || 0),
+    windowSize: Math.floor(Number(form.window) || 0),
     internalWasherPercent: pct(form.internal),
     clientWasherPercent: pct(form.client),
   };
+  const limitInvalid = form.enabled && rewashLimitInvalid(input);
   const note = rewashEffectiveNote(state.current, input, new Date(), state.locked);
   const noteText =
     note.reason === 'scheduled'
@@ -215,25 +219,44 @@ export function RewashRuleDialog({
                   />
                 </SettingsFieldRow>
                 {form.mode === 'free_quota' ? (
-                  <SettingsFieldRow label={t('payrollSettings.rewashFreeQuota')}>
-                    <RateInput
-                      value={form.quota}
-                      onChange={(quota) => set({ quota })}
-                      suffix={t('payrollSettings.rewashFreeQuotaSuffix')}
-                    />
-                  </SettingsFieldRow>
-                ) : null}
-                {form.mode === 'flat_if_any' ? (
-                  <SettingsFieldRow label={t('payrollSettings.rewashFlatMinCount')}>
-                    <RateInput
-                      value={form.quota === '0' ? '1' : form.quota}
-                      onChange={(quota) => set({ quota })}
-                      suffix={t('payrollSettings.rewashFreeQuotaSuffix')}
-                    />
-                  </SettingsFieldRow>
+                  <>
+                    {/* Limit ISHGA bog'liq: «oxirgi N ta ishda K tasi bepul». */}
+                    <SettingsFieldRow
+                      label={t('payrollSettings.rewashWindow')}
+                      hint={t('payrollSettings.rewashWindowHint')}
+                    >
+                      <RateInput
+                        value={form.window}
+                        onChange={(window) => set({ window })}
+                        suffix={t('payrollSettings.rewashWindowSuffix')}
+                      />
+                    </SettingsFieldRow>
+                    <SettingsFieldRow label={t('payrollSettings.rewashFreeQuota')}>
+                      <RateInput
+                        value={form.quota}
+                        onChange={(quota) => set({ quota })}
+                        suffix={t('payrollSettings.rewashFreeQuotaSuffix')}
+                      />
+                    </SettingsFieldRow>
+                  </>
                 ) : null}
               </div>
             </SettingsPanel>
+            {form.mode === 'free_quota' ? (
+              limitInvalid ? (
+                <InfoCallout tone="warning">
+                  {t('payrollSettings.rewashLimitInvalid')}
+                </InfoCallout>
+              ) : (
+                <InfoCallout>
+                  {t('payrollSettings.rewashLimitPreview', {
+                    window: input.windowSize,
+                    quota: input.freeQuota,
+                    next: input.freeQuota + 1,
+                  })}
+                </InfoCallout>
+              )
+            ) : null}
 
             <SettingsPanel>
               <SettingsPanelHead
@@ -277,7 +300,7 @@ export function RewashRuleDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t('common.actions.cancel')}
           </Button>
-          <Button onClick={submit} disabled={save.isPending}>
+          <Button onClick={submit} disabled={save.isPending || limitInvalid}>
             {save.isPending ? t('common.actions.saving') : t('common.actions.save')}
           </Button>
         </DialogFooter>

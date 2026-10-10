@@ -6,7 +6,7 @@ import {
   defaultRule,
   nextMonthStart,
   rewashEffectiveFrom,
-  rewashWindowStart,
+  rewashCountFrom,
   ruleAtFrom,
   type ResolvedRewashRule,
 } from './rewash-rule.service';
@@ -54,6 +54,9 @@ describe('qayta yuvish qoidasi — qachondan kuchga kiradi', () => {
     expect(eff({ amount: 20_000 })).toBe('favourable');
     expect(eff({ freeQuota: 5 })).toBe('favourable');
     expect(eff({ amount: 20_000, freeQuota: 5 })).toBe('favourable');
+    // Oyna: kichraysa — yengilroq, kattalashsa — og'irroq (ko'proq qaytish to'planadi).
+    expect(eff({ windowSize: 50 })).toBe('favourable');
+    expect(eff({ windowSize: 200 })).toBe('scheduled');
     expect(eff({ amount: 50_000 })).toBe('scheduled');
     expect(eff({ freeQuota: 2 })).toBe('scheduled');
     // Biri foydali, biri zararli — hammasi keyingi oydan.
@@ -73,14 +76,14 @@ describe('qayta yuvish qoidasi — qachondan kuchga kiradi', () => {
     );
   });
 
-  it('versiya — o‘sha paytdagisi; limit oynasi qoida kuchga kirgan paytdan', () => {
-    const oct = new Date('2026-09-30T19:00:00Z');
+  it('versiya — o‘sha paytdagisi; limit sanog‘i qoida kuchga kirgan paytdan', () => {
     const v1 = rule({ versionId: 'a', effectiveFrom: new Date(0), mode: RewashPenaltyMode.PER_RETURN });
     const v2 = rule({ versionId: 'b', effectiveFrom: new Date('2026-10-10T05:00:00Z') });
     expect(ruleAtFrom([v1, v2], new Date('2026-10-05T00:00:00Z')).versionId).toBe('a');
     expect(ruleAtFrom([v1, v2], new Date('2026-10-12T00:00:00Z')).versionId).toBe('b');
-    expect(rewashWindowStart(v2, oct)).toEqual(v2.effectiveFrom);
-    expect(rewashWindowStart(v1, oct)).toEqual(oct);
+    // Oy boshi EMAS — limit ishga bog'langan, oy chegarasi yo'q.
+    expect(rewashCountFrom(v2)).toEqual(v2.effectiveFrom);
+    expect(rewashCountFrom(v1)).toEqual(v1.effectiveFrom);
   });
 });
 
@@ -108,8 +111,7 @@ describe('sahifa — har qaytarish o‘z paytidagi qoida bilan', () => {
     ...over,
   });
 
-  it('oy o‘rtasida yoqilgan limit — oldingi qaytarishlar limitni yemaydi', () => {
-    const monthStart = new Date('2026-09-30T19:00:00Z');
+  it('oy o‘rtasida yoqilgan limit — oldingi qaytarishlar «jarima o‘chiq»', () => {
     const off = rule({ versionId: 'off', effectiveFrom: new Date(0), enabled: false });
     const on = rule({
       versionId: 'on',
@@ -123,16 +125,16 @@ describe('sahifa — har qaytarish o‘z paytidagi qoida bilan', () => {
       [
         row('2026-10-02T08:00:00Z'),
         row('2026-10-03T08:00:00Z'),
-        row('2026-10-11T08:00:00Z'),
+        row('2026-10-11T08:00:00Z', { windowOrdinal: 1 }),
       ],
       undefined,
-      { ruleAt: (at) => ruleAtFrom([off, on], at), monthStart },
+      { ruleAt: (at) => ruleAtFrom([off, on], at), windowUsed: new Map([['w1', 1]]) },
     );
     const byDay = Object.fromEntries(o.events.map((e) => [e.returnedAt.slice(0, 10), e.charges[0].status]));
     // Yoqilishidan oldingilari — «jarima o'chiq», yoqilgandan keyingi birinchisi — limit ichida.
     expect(byDay).toEqual({ '2026-10-02': 'off', '2026-10-03': 'off', '2026-10-11': 'free' });
-    // Limit faqat yoqilgan paytdan sanaladi: 1/1, oshmagan.
-    expect(o.workers[0].limit).toEqual({ kind: 'quota', quota: 1, used: 1, remaining: 0 });
+    // Limit — servis hisoblagan oyna (yoqilgan paytdan): 1/1, oshmagan.
+    expect(o.workers[0].limit).toEqual({ kind: 'window', quota: 1, window: 100, used: 1, remaining: 0 });
   });
 
   it('eski `PUT /payroll/settings` qoidani yozmaydi — manba versiyalar', () => {

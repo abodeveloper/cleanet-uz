@@ -4,6 +4,7 @@ import {
   History,
   Pencil,
   Power,
+  Scale,
   ShieldCheck,
   Undo2,
   Wallet,
@@ -119,12 +120,13 @@ function CurrentRuleCard({
               <p className="text-lg font-semibold tabular-nums">{formatMoney(rule.amount)}</p>
               <p className="text-[11px] text-muted-foreground">{t('rewashPage.rule.tiles.amountSub')}</p>
             </RuleTile>
-            <RuleTile icon={CalendarRange} label={t(`rewashPage.rule.tiles.limit.${rule.mode}`)}>
+            <RuleTile icon={CalendarRange} label={t("rewashPage.rule.tiles.limitTitle")}>
               <p className="text-lg font-semibold tabular-nums">
                 {rule.mode === 'per_return'
                   ? t('rewashPage.rule.tiles.noLimit')
-                  : t('rewashPage.rule.tiles.perMonth', {
-                      count: rule.mode === 'flat_if_any' ? Math.max(1, rule.freeQuota) : rule.freeQuota,
+                  : t('rewashPage.rule.tiles.perWindow', {
+                      count: rule.freeQuota,
+                      window: rule.windowSize,
                     })}
               </p>
               <p className="text-[11px] text-muted-foreground">
@@ -191,7 +193,9 @@ function fieldValue(
     case 'amount':
       return formatMoney(rule.amount);
     case 'freeQuota':
-      return t('rewashPage.rule.tiles.perMonth', { count: rule.freeQuota });
+      return t('rewashPage.rule.tiles.freeCount', { count: rule.freeQuota });
+    case 'windowSize':
+      return t('rewashPage.rule.tiles.windowCount', { count: rule.windowSize });
     case 'internalWasherPercent':
       return `${rule.internalWasherPercent}%`;
     case 'clientWasherPercent':
@@ -278,6 +282,8 @@ function HowItWorks({ className }: { className?: string }) {
   const { t } = useTranslation();
   const steps: { icon: LucideIcon; key: string }[] = [
     { icon: Wallet, key: 'instant' },
+    // Limit oyga emas, ishga bog'liq — rahbar buni «oyiga N ta» deb o'ylamasin.
+    { icon: Scale, key: 'window' },
     { icon: CalendarRange, key: 'month' },
     { icon: Power, key: 'off' },
   ];

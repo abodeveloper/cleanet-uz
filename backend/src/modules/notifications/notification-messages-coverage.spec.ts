@@ -118,6 +118,7 @@ const SAMPLE: Record<string, string> = {
   penalty: '30 000',
   payBack: '17 400',
   ordinal: '4',
+  window: '100',
   quota: '3',
   ruleAmount: '30 000',
   more: '2',
