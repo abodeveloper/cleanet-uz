@@ -184,7 +184,7 @@ export class CompanyFieldRulesService {
     if (!result.ok) {
       throw new BadRequestException(emptyMessage);
     }
-    return matchSlot(intake, result.value, 'Sexdagi joy');
+    return matchSlot(intake, result.value, 'Sexdagi qabul joyi');
   }
 
   /** Ombor joyi — rejim VA sxema bo'yicha (quritish bilan bir xil). */

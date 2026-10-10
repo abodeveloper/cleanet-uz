@@ -268,7 +268,7 @@ export const uzLatn = {
       returnedForRewash: 'Buyum(lar) qayta yuvishga qaytarildi',
       cancelled: 'Buyurtma bekor qilindi',
       intakeConfirmed: 'Sexga qabul qilindi',
-      intakeLocationUpdated: 'Sexdagi joy yangilandi',
+      intakeLocationUpdated: 'Sexdagi qabul joyi yangilandi',
       storageConfirmed: 'Buyurtma omborga joylashtirildi',
       storageUpdated: 'Ombor ma\'lumotlari yangilandi',
       itemStatusUpdated: 'Buyum holati yangilandi',
@@ -5856,7 +5856,7 @@ export const uzLatn = {
       pickupMode: 'Olib kelish',
       deliveryMode: 'Yetkazish',
       fulfillmentMode: 'Bajarish turi',
-      intakeLocation: 'Sexdagi joy',
+      intakeLocation: 'Sexdagi qabul joyi',
     },
     /** Jadval/kartada — bosqich aniq ko‘rinsin (sozlamadagi qisqa nom emas). */
     physicalLocationLabels: {
@@ -5918,7 +5918,7 @@ export const uzLatn = {
       discountValue: 'Chegirma summasi',
       servicePriceOverrides: 'Xizmat narxlari',
       totalAmount: 'Yakuniy summa',
-      intakeLocation: 'Sexdagi joy',
+      intakeLocation: 'Sexdagi qabul joyi',
       warehouseLocation: 'Ombor joyi',
       storageReason: 'Omborga qo\u2019yish sababi',
       rackNumber: 'Javon raqami',
@@ -6122,7 +6122,7 @@ export const uzLatn = {
       },
     },
     intakeLocation: {
-      title: 'Sexdagi joyni o\u2019zgartirish',
+      title: 'Sexdagi qabul joyini o\u2019zgartirish',
       description:
         'Buyumlar boshqa joyga ko\u2019chirilgan bo\u2019lsa, yangi joyni yozing \u2014 keyin izlab yurilmasin.',
     },
@@ -6931,7 +6931,7 @@ export const uzLatn = {
       customerHandOff: 'Sexga topshirish',
       customerReadyHint:
         'Buyumlar yozilgan — kerak bo‘lsa tahrirlang, keyin joyiga qo‘yib «Qabul qildim» bosing.',
-      locationLabel: 'Sexdagi joy',
+      locationLabel: 'Sexdagi qabul joyi',
       locationPlaceholder: "Masalan: 2-blok, 5-qator",
       locationHint: 'Buyumlarni qayerga qo\u2019yganingizni yozing \u2014 keyin topish oson bo\u2019ladi',
       broughtBy: 'Keltirdi: {{name}}',
@@ -7032,7 +7032,7 @@ export const uzLatn = {
         pack: 'Qadoqlash',
       },
       description: {
-        wash: 'Quritish va sexdagi joyda hozir nima turganini ko‘ring. Bu ish navbati emas — zaxira.',
+        wash: 'Quritish va sexdagi qabul joyida hozir nima turganini ko‘ring. Bu ish navbati emas — zaxira.',
         pack: 'Qadoqlash javonida hozir nima turganini ko‘ring. Bu ish navbati emas — zaxira.',
       },
       departmentHint: {
@@ -7054,7 +7054,7 @@ export const uzLatn = {
       section: {
         drying: 'Quritish',
         packaging_rack: 'Qadoqlash javoni',
-        intake: 'Sexdagi joy',
+        intake: 'Sexdagi qabul joyi',
       },
       sectionHint: {
         drying: 'Yuvilgan buyumlar quriyotgan joylar',
@@ -9428,7 +9428,7 @@ export const uzLatn = {
           'Bir joyga bir nechta buyurtma sig‘adi; tanlovda bandlik ko‘rinadi. Omborda tezkor belgi yo‘q — bu yerda ish allaqachon tugagan.',
       },
       intakeLocations: {
-        title: 'Sexdagi joy',
+        title: 'Sexdagi qabul joyi',
         description:
           'Qabulda buyurtma qayerga qo‘yilishini oldindan belgilang. Xodim tayyor joylardan tanlaydi — chalkash yozuvlar qolmaydi.',
         enabled: 'Joy sxemasini yoqish',
@@ -9497,7 +9497,7 @@ export const uzLatn = {
         },
         fields: {
           intake_location: {
-            label: 'Sexdagi joy',
+            label: 'Sexdagi qabul joyi',
             hint: 'Qabulda: buyurtma sexning qaysi qismiga qo\'yildi',
           },
           drying_location: {

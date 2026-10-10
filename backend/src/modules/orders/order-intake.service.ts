@@ -159,7 +159,7 @@ export class OrderIntakeService {
     );
     if (mode === 'off') {
       throw new BadRequestException(
-        "Sexdagi joy sozlamada o'chirilgan — avval uni yoqing",
+        "Sexdagi qabul joyi sozlamada o'chirilgan — avval uni yoqing",
       );
     }
 

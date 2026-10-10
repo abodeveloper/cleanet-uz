@@ -270,7 +270,7 @@ export const uzCyrl: TranslationSchema = {
       returnedForRewash: 'Буюм(лар) қайта ювишга қайтарилди',
       cancelled: 'Буюртма бекор қилинди',
       intakeConfirmed: 'Сехга қабул қилинди',
-      intakeLocationUpdated: 'Сехдаги жой янгиланди',
+      intakeLocationUpdated: 'Сехдаги қабул жойи янгиланди',
       storageConfirmed: 'Буюртма омборга жойлаштирилди',
       storageUpdated: 'Омбор маълумотлари янгиланди',
       itemStatusUpdated: 'Буюм ҳолати янгиланди',
@@ -5845,10 +5845,10 @@ export const uzCyrl: TranslationSchema = {
       pickupMode: 'Олиб келиш',
       deliveryMode: 'Етказиш',
       fulfillmentMode: 'Бажариш тури',
-      intakeLocation: 'Сехдаги жой',
+      intakeLocation: 'Сехдаги қабул жойи',
     },
     physicalLocationLabels: {
-      intake_location: 'Сехда qabul жойи',
+      intake_location: 'Сехдаги қабул жойи',
       drying_location: 'Қуритишдаги жой',
       packaging_rack: 'Қадоқлаш жавони',
       warehouse_location: 'Омбор жойи',
@@ -5899,7 +5899,7 @@ export const uzCyrl: TranslationSchema = {
       discountValue: 'Чегирма суммаси',
       servicePriceOverrides: 'Хизмат нархлари',
       totalAmount: 'Якуний сумма',
-      intakeLocation: 'Сехдаги жой',
+      intakeLocation: 'Сехдаги қабул жойи',
       warehouseLocation: 'Омбор жойи',
       storageReason: 'Омборга қўйиш сабаби',
       rackNumber: 'Жавон рақами',
@@ -6101,7 +6101,7 @@ export const uzCyrl: TranslationSchema = {
       },
     },
     intakeLocation: {
-      title: 'Сехдаги жойни ўзгартириш',
+      title: 'Сехдаги қабул жойини ўзгартириш',
       description:
         'Буюмлар бошқа жойга кўчирилган бўлса, янги жойни ёзинг — кейин излаб юрилмасин.',
     },
@@ -6902,7 +6902,7 @@ export const uzCyrl: TranslationSchema = {
       customerHandOff: 'Цехга топшириш',
       customerReadyHint:
         'Буюмлар ёзилган — керак бўлса таҳрирланг, кейин жойига қўйиб «Қабул қилдим» босинг.',
-      locationLabel: 'Сехдаги жой',
+      locationLabel: 'Сехдаги қабул жойи',
       locationPlaceholder: 'Масалан: 2-блок, 5-қатор',
       locationHint: 'Буюмларни қаерга қўйганингизни ёзинг — кейин топиш осон бўлади',
       broughtBy: 'Келтирди: {{name}}',
@@ -7003,7 +7003,7 @@ export const uzCyrl: TranslationSchema = {
         pack: 'Қадоқлаш',
       },
       description: {
-        wash: 'Қуритиш ва сехдаги жойда ҳозир нима турганини кўринг. Бу иш навбати эмас — захира.',
+        wash: 'Қуритиш ва сехдаги қабул жойида ҳозир нима турганини кўринг. Бу иш навбати эмас — захира.',
         pack: 'Қадоқлаш жавонида ҳозир нима турганини кўринг. Бу иш навбати эмас — захира.',
       },
       departmentHint: {
@@ -7022,7 +7022,7 @@ export const uzCyrl: TranslationSchema = {
       section: {
         drying: 'Қуритиш',
         packaging_rack: 'Қадоқлаш жавони',
-        intake: 'Сехдаги жой',
+        intake: 'Сехдаги қабул жойи',
       },
       sectionHint: {
         drying: 'Ювилган буюмлар қурияётган жойлар',
@@ -9392,7 +9392,7 @@ export const uzCyrl: TranslationSchema = {
           'Бир жойга бир нечта буюртма сиғади; танловда бандлик кўринади. Омборда тезкор белги йўқ — бу ерда иш аллақачон тугаган.',
       },
       intakeLocations: {
-        title: 'Сехдаги жой',
+        title: 'Сехдаги қабул жойи',
         description:
           'Қабулда буюртма қаерга қўйилишини олдиндан белгиланг. Ходим тайёр жойлардан танлайди — чалкаш ёзувлар қолмайди.',
         enabled: 'Жой схемасини ёқиш',
@@ -9461,7 +9461,7 @@ export const uzCyrl: TranslationSchema = {
         },
         fields: {
           intake_location: {
-            label: 'Сехдаги жой',
+            label: 'Сехдаги қабул жойи',
             hint: 'Қабулда: буюртма сехнинг қайси қисмига қўйилди',
           },
           drying_location: {

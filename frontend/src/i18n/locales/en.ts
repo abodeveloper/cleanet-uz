@@ -270,7 +270,7 @@ export const en: TranslationSchema = {
       returnedForRewash: 'Item(s) sent back for rewash',
       cancelled: 'Order cancelled',
       intakeConfirmed: 'Accepted at workshop',
-      intakeLocationUpdated: 'Workshop spot updated',
+      intakeLocationUpdated: 'Workshop intake spot updated',
       storageConfirmed: 'Order placed in warehouse',
       storageUpdated: 'Warehouse details updated',
       itemStatusUpdated: 'Item status updated',
@@ -5819,7 +5819,7 @@ export const en: TranslationSchema = {
       pickupMode: 'Pickup',
       deliveryMode: 'Delivery',
       fulfillmentMode: 'Fulfillment mode',
-      intakeLocation: 'Workshop spot',
+      intakeLocation: 'Workshop intake spot',
     },
     physicalLocationLabels: {
       intake_location: 'Workshop intake spot',
@@ -5872,7 +5872,7 @@ export const en: TranslationSchema = {
       discountValue: 'Discount amount',
       servicePriceOverrides: 'Service prices',
       totalAmount: 'Order total',
-      intakeLocation: 'Workshop spot',
+      intakeLocation: 'Workshop intake spot',
       warehouseLocation: 'Warehouse spot',
       storageReason: 'Storage reason',
       rackNumber: 'Rack number',
@@ -6074,7 +6074,7 @@ export const en: TranslationSchema = {
       },
     },
     intakeLocation: {
-      title: 'Change the workshop spot',
+      title: 'Change the workshop intake spot',
       description:
         'If the items were moved elsewhere, record the new spot so nobody has to hunt for them later.',
     },
@@ -6872,7 +6872,7 @@ export const en: TranslationSchema = {
       customerHandOff: 'Hand to workshop',
       customerReadyHint:
         'Items are recorded — edit if needed, then place them and tap «Accepted».',
-      locationLabel: 'Workshop spot',
+      locationLabel: 'Workshop intake spot',
       locationPlaceholder: 'e.g. block 2, row 5',
       locationHint: 'Note where you put the items so they are easy to find later',
       broughtBy: 'Brought by: {{name}}',
@@ -6992,7 +6992,7 @@ export const en: TranslationSchema = {
       section: {
         drying: 'Drying',
         packaging_rack: 'Packaging rack',
-        intake: 'Intake spot',
+        intake: 'Workshop intake spot',
       },
       sectionHint: {
         drying: 'Where washed items are drying',
@@ -9358,7 +9358,7 @@ export const en: TranslationSchema = {
           'One slot can hold several orders; occupancy shows in the picker. No express marks here — work is already done.',
       },
       intakeLocations: {
-        title: 'Workshop spot',
+        title: 'Workshop intake spot',
         description:
           'Decide in advance where intake orders go. Staff pick a ready spot — no messy free text.',
         enabled: 'Enable slot layout',
@@ -9427,7 +9427,7 @@ export const en: TranslationSchema = {
         },
         fields: {
           intake_location: {
-            label: 'Workshop spot',
+            label: 'Workshop intake spot',
             hint: 'At intake: where in the workshop the order was placed',
           },
           drying_location: {

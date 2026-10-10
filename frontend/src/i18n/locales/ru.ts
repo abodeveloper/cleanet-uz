@@ -270,7 +270,7 @@ export const ru: TranslationSchema = {
       returnedForRewash: 'Предмет(ы) возвращены на перестирку',
       cancelled: 'Заказ отменён',
       intakeConfirmed: 'Принято в цех',
-      intakeLocationUpdated: 'Место в цехе обновлено',
+      intakeLocationUpdated: 'Место приёмки в цехе обновлено',
       storageConfirmed: 'Заказ размещён на складе',
       storageUpdated: 'Данные склада обновлены',
       itemStatusUpdated: 'Статус позиции обновлён',
@@ -5822,7 +5822,7 @@ export const ru: TranslationSchema = {
       pickupMode: 'Забор',
       deliveryMode: 'Доставка',
       fulfillmentMode: 'Формат выполнения',
-      intakeLocation: 'Место в цехе',
+      intakeLocation: 'Место приёмки в цехе',
     },
     physicalLocationLabels: {
       intake_location: 'Место приёмки в цехе',
@@ -5875,7 +5875,7 @@ export const ru: TranslationSchema = {
       discountValue: 'Сумма скидки',
       servicePriceOverrides: 'Цены услуг',
       totalAmount: 'Итоговая сумма',
-      intakeLocation: 'Место в цехе',
+      intakeLocation: 'Место приёмки в цехе',
       warehouseLocation: 'Место на складе',
       storageReason: 'Причина размещения',
       rackNumber: 'Номер полки',
@@ -6077,7 +6077,7 @@ export const ru: TranslationSchema = {
       },
     },
     intakeLocation: {
-      title: 'Изменить место в цехе',
+      title: 'Изменить место приёмки в цехе',
       description:
         'Если вещи перенесли в другое место, укажите новое — чтобы потом не искать.',
     },
@@ -6878,7 +6878,7 @@ export const ru: TranslationSchema = {
       customerHandOff: 'Передать в цех',
       customerReadyHint:
         'Вещи записаны — при необходимости измените, затем укажите место и нажмите «Принял».',
-      locationLabel: 'Место в цехе',
+      locationLabel: 'Место приёмки в цехе',
       locationPlaceholder: 'Например: блок 2, ряд 5',
       locationHint: 'Укажите, куда положили вещи — потом будет легко найти',
       broughtBy: 'Привёз: {{name}}',
@@ -6998,7 +6998,7 @@ export const ru: TranslationSchema = {
       section: {
         drying: 'Сушка',
         packaging_rack: 'Стеллаж упаковки',
-        intake: 'Место в цехе',
+        intake: 'Место приёмки в цехе',
       },
       sectionHint: {
         drying: 'Где сушатся уже вымытые вещи',
@@ -9366,7 +9366,7 @@ export const ru: TranslationSchema = {
           'В одно место можно положить несколько заказов; занятость видна при выборе. Отметки «срочно» на складе нет — работа уже закончена.',
       },
       intakeLocations: {
-        title: 'Место в цехе',
+        title: 'Место приёмки в цехе',
         description:
           'Заранее решите, куда ставить заказ при приёмке. Сотрудник выбирает готовое место — без путаницы в тексте.',
         enabled: 'Включить схему мест',
@@ -9435,7 +9435,7 @@ export const ru: TranslationSchema = {
         },
         fields: {
           intake_location: {
-            label: 'Место в цехе',
+            label: 'Место приёмки в цехе',
             hint: 'При приёме: куда в цехе положили заказ',
           },
           drying_location: {

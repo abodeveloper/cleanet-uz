@@ -382,7 +382,7 @@ shuning uchun holat bo'yicha filtrlash noto'g'ri bo'lardi.
 Sozlamalarda uchala chiziqli javon bitta komponentdan chiziladi
 (`LinearSlotsCard`), omborda `withExpress={false}`.
 
-Sozlamalar UI: «Sozlamalar → Ish qoidalari → Sexdagi joy / Quritish
+Sozlamalar UI: «Sozlamalar → Ish qoidalari → Sexdagi qabul joyi / Quritish
 joylari / Ombor joylari».
 
 **Ombor izlari yetkazish REJALASHTIRILGANDA tozalanmaydi (MUHIM).**
