@@ -71,7 +71,7 @@ export class RulesService {
     );
   }
 
-  /** Xodim ko'radigan ro'yxat: o'chirilgan bo'lsa bo'sh, aks holda rol bo'yicha. */
+  /** Xodim ko'radigan ro'yxat: o'chirilgan bo'lsa bo'sh, aks holda FAQAT o'z roliniki. */
   async listForUser(user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
     const company = await this.requireCompany(companyId);
@@ -79,16 +79,22 @@ export class RulesService {
       return { enabled: false, version: company.rulesVersion, sections: [] };
     }
 
-    const all = await this.resolve(companyId);
+    // Xodimga FAQAT o'ziga tegishlisi: umumiy bo'limlar va o'z roliniki.
+    // Ilgari hamma bo'lim yuborilar va sahifa «Menga tegishli / Hammasi»
+    // deb ikkiga bo'linardi — haydovchiga kassir qoidasini ko'rsatish
+    // shart emas, u o'z vazifasini izlaydi. To'liq ro'yxat faqat tahrir
+    // ko'rinishida (`listForEditor`).
     const role = user.role;
+    const sections = role
+      ? sectionsForRole(await this.resolve(companyId), role)
+      : [];
     return {
       enabled: true,
       version: company.rulesVersion,
-      // `mine` — rolga tegishli bo'limlar, `sections` — hammasi. Ikkalasi
-      // bitta so'rovda: sahifada «Menga tegishli» va «Hammasi» yonma-yon
-      // turadi va ular orasida almashish qayta so'rov talab qilmasin.
-      mine: role ? sectionsForRole(all, role).map((s) => s.key) : [],
-      sections: all,
+      // Eski mobil ilova «Menga tegishli» ni shu kalitlardan emas, rollardan
+      // hisoblaydi; maydon shartnoma buzilmasin deb qoladi.
+      mine: sections.map((s) => s.key),
+      sections,
     };
   }
 

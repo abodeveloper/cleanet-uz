@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { View } from 'react-native';
 import { BookMarked } from 'lucide-react-native';
 import { useRules } from '@/modules/rules';
@@ -9,14 +9,10 @@ import {
   EmptyState,
   Screen,
   ScreenHeader,
-  SegmentedControl,
   SkeletonList,
   Text,
 } from '~/components/ui';
 import { useTranslation } from '~/i18n';
-import { useAuthStore } from '~/stores/auth-store';
-
-type View$ = 'mine' | 'all';
 
 /**
  * «Tartib-qoidalar» — faqat O'QISH.
@@ -24,23 +20,15 @@ type View$ = 'mine' | 'all';
  * Tahrir ATAYLAB mobilda yo'q: qo'llanma uzun matn, uni telefonda
  * yozish amalda ishlamaydi. Matnni rahbar kompyuterda yozadi, xodim esa
  * uni aynan shu yerda — ish joyida, qo'lidagi telefonda o'qiydi.
+ *
+ * Bo'lim tanlovi YO'Q: server faqat umumiy va xodimning o'z roliga
+ * tegishli qoidalarni yuboradi — boshqa rolning qoidasi unga kerak emas.
  */
 export default function RulesScreen() {
   const { t } = useTranslation();
-  const role = useAuthStore((s) => s.user?.role);
-  const [view, setView] = useState<View$>('mine');
   const { data, isLoading, refetch, isRefetching } = useRules();
 
-  const sections = useMemo(() => data?.sections ?? [], [data]);
-  const mine = useMemo(
-    () =>
-      role
-        ? sections.filter((s) => s.roles.length === 0 || s.roles.includes(role))
-        : sections,
-    [sections, role],
-  );
-
-  const visible = view === 'mine' ? mine : sections;
+  const visible = useMemo(() => data?.sections ?? [], [data]);
 
   return (
     <>
@@ -57,19 +45,10 @@ export default function RulesScreen() {
           />
         ) : (
           <>
-            <SegmentedControl<View$>
-              value={view}
-              onChange={setView}
-              options={[
-                { value: 'mine', label: t('rules.views.mine'), count: mine.length },
-                { value: 'all', label: t('rules.views.all'), count: sections.length },
-              ]}
-            />
-
             {visible.length === 0 ? (
               <EmptyState
                 icon={BookMarked}
-                title={t(view === 'mine' ? 'rules.emptyMine' : 'rules.empty')}
+                title={t('rules.empty')}
               />
             ) : (
               visible.map((section) => (

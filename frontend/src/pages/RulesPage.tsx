@@ -95,7 +95,8 @@ export function RulesPage() {
     );
   }, [sections, role]);
 
-  const visible = view === 'mine' ? mine : sections;
+  // Tahrirchi bo'lmagan odamda ro'yxat allaqachon serverda filtrlangan.
+  const visible = canEdit && view === 'all' ? sections : mine;
 
   const handleSubmit = async (values: RuleSectionFormData) => {
     const payload = {
@@ -190,27 +191,32 @@ export function RulesPage() {
         }
       />
 
-      <Tabs value={view} onValueChange={(v) => setView(v as View)}>
-        <div className={segmentTabsShell}>
-          <TabsList className={segmentTabsList}>
-            <TabsTrigger value="mine" className={segmentTabsTrigger}>
-              {t('rules.views.mine')}
-              <span className={segmentTabsCountBadge}>{mine.length}</span>
-            </TabsTrigger>
-            <TabsTrigger value="all" className={segmentTabsTrigger}>
-              {t('rules.views.all')}
-              <span className={segmentTabsCountBadge}>{sections.length}</span>
-            </TabsTrigger>
-          </TabsList>
-        </div>
-      </Tabs>
+      {/* Bo'lim almashtirgich FAQAT tahrirchida: u hamma rol bo'limlarini
+          tahrirlaydi. Oddiy xodimga server faqat umumiy va o'z roliga
+          tegishlisini yuboradi — tanlaydigan narsa yo'q. */}
+      {canEdit ? (
+        <Tabs value={view} onValueChange={(v) => setView(v as View)}>
+          <div className={segmentTabsShell}>
+            <TabsList className={segmentTabsList}>
+              <TabsTrigger value="mine" className={segmentTabsTrigger}>
+                {t('rules.views.mine')}
+                <span className={segmentTabsCountBadge}>{mine.length}</span>
+              </TabsTrigger>
+              <TabsTrigger value="all" className={segmentTabsTrigger}>
+                {t('rules.views.all')}
+                <span className={segmentTabsCountBadge}>{sections.length}</span>
+              </TabsTrigger>
+            </TabsList>
+          </div>
+        </Tabs>
+      ) : null}
 
       {isLoading ? (
         <LoadingState />
       ) : visible.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            {view === 'mine' ? t('rules.emptyMine') : t('rules.empty')}
+            {canEdit && view === 'mine' ? t('rules.emptyMine') : t('rules.empty')}
           </CardContent>
         </Card>
       ) : (
