@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Split,
   Trash2,
+  TriangleAlert,
   Truck,
   UserCog,
   XCircle,
@@ -18,6 +19,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import type { OrderDetail } from '@/modules/orders';
 import {
+  setOrderUrgentSchema,
   useAssignDeliveryDriver,
   useAssignOnSiteWasher,
   useAssignPickupDriver,
@@ -26,10 +28,12 @@ import {
   useDeleteOrder,
   useOrderFormData,
   useRequestStorage,
+  useSetOrderUrgent,
   useSplitOrder,
   useUpdateLogisticsMode,
   useUpdateOrderAdmin,
 } from '@/modules/orders';
+import { useCompanyAllowedActions } from '@/modules/companies/hooks/useCompanyBranding';
 import {
   Button,
   CheckboxRow,
@@ -51,6 +55,7 @@ import { useLabels, useTranslation } from '~/i18n';
 import { toDatetimeLocalValue } from '~/lib/format-date';
 import {
   canDeleteOrder,
+  canDoAction,
   canEditOrderDetails,
   canAccessOperationsBoards,
   canCloseOrder,
@@ -70,6 +75,7 @@ type Action =
   | 'deliveryMode'
   | 'dropOff'
   | 'cancel'
+  | 'urgent'
   | 'split'
   | 'delete'
   | 'editSchedule'
@@ -98,6 +104,7 @@ export function OrderActionsSheet({
   const labels = useLabels();
   const router = useRouter();
   const role = useCurrentRole();
+  const allowedActions = useCompanyAllowedActions();
 
   const [action, setAction] = useState<Action>(null);
 
@@ -111,6 +118,14 @@ export function OrderActionsSheet({
     canManageFlow: canAccessOperationsBoards(role),
     canClose: canCloseOrder(role),
     canDelete: canDeleteOrder(role),
+    // Sozlanadigan amal (haydovchiga ham berilishi mumkin) — web bilan bir
+    // manba, server ham shu huquqni tekshiradi.
+    canMarkUrgent: canDoAction(
+      role,
+      'order_mark_urgent',
+      undefined,
+      allowedActions,
+    ),
   });
 
   const close = () => {
@@ -128,6 +143,23 @@ export function OrderActionsSheet({
         scrollable
       >
         <View className="overflow-hidden rounded-xl border border-border">
+          {actions.markUrgent ? (
+            <>
+              <ListRow
+                icon={TriangleAlert}
+                iconTone={order.isUrgent ? 'muted' : 'warning'}
+                title={t(
+                  order.isUrgent
+                    ? 'orderDetail.urgent.clearAction'
+                    : 'orderDetail.urgent.markAction',
+                )}
+                subtitle={order.isUrgent ? order.urgentReason ?? undefined : undefined}
+                onPress={() => setAction('urgent')}
+              />
+              <Divider inset />
+            </>
+          ) : null}
+
           {actions.editOrder ? (
             <>
               <ListRow
@@ -314,6 +346,11 @@ export function OrderActionsSheet({
         visible={action === 'cancel'}
         onClose={close}
       />
+      <UrgentSheet
+        order={order}
+        visible={action === 'urgent'}
+        onClose={close}
+      />
       <SplitSheet order={order} visible={action === 'split'} onClose={close} />
       <DriverSheet
         order={order}
@@ -445,6 +482,76 @@ function CancelSheet({
             { category, reason: reason.trim() },
             { onSuccess: onClose },
           )
+        }
+      />
+    </Sheet>
+  );
+}
+
+/**
+ * Shoshilinchga olish / chiqarish — web `OrderUrgentDialog` bilan bir xil:
+ * sxema (`setOrderUrgentSchema`) va hook ulashilgan. Turni va va'dani
+ * o'zgartirmaydi, faqat navbatdagi o'rnini. Olishda sabab MAJBURIY.
+ */
+function UrgentSheet({
+  order,
+  visible,
+  onClose,
+}: {
+  order: OrderDetail;
+  visible: boolean;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const setUrgent = useSetOrderUrgent(order.id);
+  const makeUrgent = !order.isUrgent;
+  const [reason, setReason] = useState('');
+
+  useEffect(() => {
+    if (visible) setReason('');
+  }, [visible]);
+
+  const parsed = setOrderUrgentSchema.safeParse({ isUrgent: makeUrgent, reason });
+
+  return (
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      title={t(
+        makeUrgent ? 'orderDetail.urgent.markTitle' : 'orderDetail.urgent.clearTitle',
+      )}
+      subtitle={t(
+        makeUrgent
+          ? 'orderDetail.urgent.markDescription'
+          : 'orderDetail.urgent.clearDescription',
+      )}
+      scrollable
+    >
+      <TextField
+        label={t('createOrder.fields.urgentReason')}
+        placeholder={t('createOrder.fields.urgentReasonPlaceholder')}
+        hint={t(
+          makeUrgent
+            ? 'createOrder.fields.urgentReasonHint'
+            : 'orderDetail.urgent.clearReasonHint',
+        )}
+        value={reason}
+        onChangeText={setReason}
+        multiline
+        required={makeUrgent}
+      />
+      <Button
+        label={t(
+          makeUrgent ? 'orderDetail.urgent.markSubmit' : 'orderDetail.urgent.clearSubmit',
+        )}
+        size="lg"
+        fullWidth
+        haptic="success"
+        loading={setUrgent.isPending}
+        disabled={!parsed.success}
+        onPress={() =>
+          parsed.success &&
+          setUrgent.mutate(parsed.data, { onSuccess: onClose })
         }
       />
     </Sheet>

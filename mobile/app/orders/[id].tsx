@@ -77,6 +77,7 @@ import {
   canAccessOperationsBoards,
   canCloseOrder,
   canDeleteOrder,
+  canDoAction,
   canEditOrderDetails,
   canReceiveCash,
 } from '~/lib/role-access';
@@ -191,6 +192,14 @@ export default function OrderDetailScreen() {
     canManageFlow: canAccessOperationsBoards(role),
     canClose: canCloseOrder(role),
     canDelete: canDeleteOrder(role),
+    // «⋮» tugmasi shoshilinch huquqi bilan ham ochiladi (haydovchida
+    // boshqa amal bo'lmasligi mumkin) — varaq bilan bir xil manba.
+    canMarkUrgent: canDoAction(
+      role,
+      'order_mark_urgent',
+      permissions,
+      allowedActions,
+    ),
   });
 
   const pendingPayments = (order.payments ?? []).filter(

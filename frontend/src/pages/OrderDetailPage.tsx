@@ -808,9 +808,8 @@ export function OrderDetailPage() {
   );
   const canAssignOnSiteWasher = actions.assignOnSiteWasher;
   const canEditOrder = actions.editOrder;
-  // Joyida yuvishda shoshilinch YO'Q — navbat emas, tashrif jadvali:
-  // «tezroq» degani tashrif vaqtini oldinga surish (server ham rad etadi).
-  const canMarkUrgent = actions.markUrgent && !isOnSite;
+  // Joyida yuvishda shoshilinch YO'Q — qoida `resolveOrderActions` da.
+  const canMarkUrgent = actions.markUrgent;
   const canCancelOrder = actions.cancel;
 
   const handleCancelOrder = async () => {

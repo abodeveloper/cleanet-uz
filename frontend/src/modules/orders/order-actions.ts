@@ -128,8 +128,12 @@ export function resolveOrderActions(
   const actions: OrderActions = {
     editOrder,
     // Yopilgan/bekor qilingan buyurtmada navbat degan narsa qolmaydi.
+    // Joyida yuvishda shoshilinch umuman YO'Q — navbat emas, tashrif
+    // jadvali (server ham rad etadi). Qoida shu yerda, ekranda emas:
+    // aks holda mobil uni bilmasdi.
     markUrgent:
       Boolean(roles.canMarkUrgent) &&
+      !isOnSite &&
       order.status !== 'completed' &&
       order.status !== 'cancelled',
     cancel:
@@ -194,6 +198,7 @@ export function resolveOrderActions(
    * hamma amal taqiqlangan bo'lishi mumkin.
    */
   actions.any =
+    actions.markUrgent ||
     actions.editOrder ||
     actions.cancel ||
     actions.addItems ||
