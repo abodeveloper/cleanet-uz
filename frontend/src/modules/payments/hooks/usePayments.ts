@@ -351,6 +351,8 @@ export function useSettleStaffLiability() {
     }) => paymentsApi.settleStaffLiability(id, { method, note }),
     onSuccess: () => {
       invalidatePaymentQueries(queryClient);
+      // «Ish haqidan» undirilsa xodim qoldig'i kamayadi.
+      queryClient.invalidateQueries({ queryKey: ['payroll'] });
       appToast.success('toast.payments.liabilitySettled');
     },
     onError: appToast.fromError,

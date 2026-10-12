@@ -397,6 +397,7 @@ export function useRecordPayment() {
     onSuccess: (res: { split?: { salary: number; advance: number } | null }) => {
       qc.invalidateQueries({ queryKey: [KEY, 'accounts'] });
       qc.invalidateQueries({ queryKey: [KEY, 'account'] });
+      qc.invalidateQueries({ queryKey: [KEY, 'payday'] });
       qc.invalidateQueries({ queryKey: ['reports', 'finance', 'cash-close'] });
       qc.invalidateQueries({ queryKey: ['ledger'] });
       qc.invalidateQueries({ queryKey: queryKeys.expenses.all });
@@ -423,6 +424,7 @@ export function useRecordAdjustment() {
     onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: [KEY, 'accounts'] });
       qc.invalidateQueries({ queryKey: [KEY, 'account'] });
+      qc.invalidateQueries({ queryKey: [KEY, 'payday'] });
       qc.invalidateQueries({ queryKey: [KEY, 'account-penalties'] });
       qc.invalidateQueries({ queryKey: [KEY, 'me-penalties'] });
       qc.invalidateQueries({ queryKey: ['reports', 'finance', 'cash-close'] });
@@ -445,6 +447,7 @@ export function useDeleteAdjustment() {
     onSuccess: (_data, { kind }) => {
       qc.invalidateQueries({ queryKey: [KEY, 'accounts'] });
       qc.invalidateQueries({ queryKey: [KEY, 'account'] });
+      qc.invalidateQueries({ queryKey: [KEY, 'payday'] });
       qc.invalidateQueries({ queryKey: [KEY, 'account-penalties'] });
       qc.invalidateQueries({ queryKey: [KEY, 'me-penalties'] });
       qc.invalidateQueries({ queryKey: ['reports', 'finance', 'cash-close'] });
@@ -467,6 +470,7 @@ export function useCancelAdjustment() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [KEY, 'accounts'] });
       qc.invalidateQueries({ queryKey: [KEY, 'account'] });
+      qc.invalidateQueries({ queryKey: [KEY, 'payday'] });
       qc.invalidateQueries({ queryKey: [KEY, 'account-penalties'] });
       qc.invalidateQueries({ queryKey: [KEY, 'me-penalties'] });
       qc.invalidateQueries({ queryKey: queryKeys.expenses.all });
@@ -487,6 +491,7 @@ export function useUpdatePayment() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [KEY, 'accounts'] });
       qc.invalidateQueries({ queryKey: [KEY, 'account'] });
+      qc.invalidateQueries({ queryKey: [KEY, 'payday'] });
       qc.invalidateQueries({ queryKey: ['reports', 'finance', 'cash-close'] });
       qc.invalidateQueries({ queryKey: queryKeys.expenses.all });
       appToast.success('toast.payroll.paymentUpdated');
@@ -502,6 +507,7 @@ export function useDeletePayment() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [KEY, 'accounts'] });
       qc.invalidateQueries({ queryKey: [KEY, 'account'] });
+      qc.invalidateQueries({ queryKey: [KEY, 'payday'] });
       qc.invalidateQueries({ queryKey: ['reports', 'finance', 'cash-close'] });
       qc.invalidateQueries({ queryKey: queryKeys.expenses.all });
       appToast.success('toast.payroll.paymentDeleted');

@@ -10,6 +10,9 @@ import {
 function invalidateExpenses(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.invalidateQueries({ queryKey: queryKeys.expenses.all });
   queryClient.invalidateQueries({ queryKey: queryKeys.reports.financeSummary });
+  // Cho'ntak chiqimi xodim QOLDIG'IGA kiradi — xodim hisoblari va «Maosh
+  // berish» ro'yxati eski summada qolmasin.
+  queryClient.invalidateQueries({ queryKey: ['payroll'] });
 }
 
 export function useExpenseSummary(
