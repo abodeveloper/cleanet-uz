@@ -1,6 +1,5 @@
 import axios from 'axios';
 import type {
-  AttendanceDirection,
   KioskConfirmResult,
   KioskIdentifyResult,
   KioskInfo,
@@ -80,8 +79,18 @@ export const kioskApi = {
       .post<KioskIdentifyResult>('/attendance/kiosk/verify', frameForm(frame, { userId }))
       .then((r) => r.data),
 
-  confirm: (ticket: string, direction: AttendanceDirection) =>
+  /** Kelish yoki ketishni SERVER aniqlaydi (bazadagi ochiq kelishdan). */
+  confirm: (ticket: string) =>
     client
-      .post<KioskConfirmResult>('/attendance/kiosk/confirm', { ticket, direction })
+      .post<KioskConfirmResult>('/attendance/kiosk/confirm', { ticket })
+      .then((r) => r.data),
+
+  /**
+   * Tanilgan odamning KIRITILGAN yuz rasmi — faqat amaldagi chipta bilan.
+   * Blob bo'lib olinadi va keshlanmaydi (biometrik ma'lumot).
+   */
+  ticketPhoto: (ticket: string) =>
+    client
+      .get<Blob>(`/attendance/kiosk/ticket/${ticket}/photo`, { responseType: 'blob' })
       .then((r) => r.data),
 };

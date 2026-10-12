@@ -18,7 +18,6 @@ import {
   formatMinuteOfDay,
   formatTimeOf,
   minuteOfDayOf,
-  type AttendanceDirection,
   type KioskConfirmResult,
   type KioskIdentifyResult,
 } from '@/modules/attendance';
@@ -35,6 +34,12 @@ type View =
 /** Tasdiqlash ekrani va natija shuncha vaqtdan keyin o'zi yopiladi. */
 const CONFIRM_TIMEOUT_MS = 20_000;
 const DONE_TIMEOUT_MS = 4_000;
+/**
+ * Tanilgan odam shuncha soniyadan keyin O'ZI yoziladi. Kelish yoki ketish
+ * ekanini server bazadan biladi — odamdan so'ralmaydi, faqat «bu menmi?»
+ * ni rasmdan tekshirib, xato bo'lsa «Bu men emas» bosadi.
+ */
+const AUTO_CONFIRM_SECONDS = 5;
 
 function useClock() {
   const [now, setNow] = useState(() => new Date());
@@ -159,10 +164,10 @@ export function KioskPage() {
     }
   };
 
-  const confirm = async (match: Matched, direction: AttendanceDirection) => {
+  const confirm = async (match: Matched) => {
     setView({ name: 'busy' });
     try {
-      setView({ name: 'done', result: await kioskApi.confirm(match.ticket, direction) });
+      setView({ name: 'done', result: await kioskApi.confirm(match.ticket) });
     } catch (err) {
       handle(err);
     }
@@ -319,41 +324,13 @@ export function KioskPage() {
   }
 
   if (view.name === 'confirm') {
-    const { match } = view;
-    const other: AttendanceDirection = match.next === 'in' ? 'out' : 'in';
     return shell(
-      <>
-        <div className="space-y-2">
-          <p className="text-4xl font-bold tracking-tight">{match.user.fullName}</p>
-          <p className="text-lg text-foreground/60">
-            {t(match.next === 'in' ? 'attendance.kiosk.askIn' : 'attendance.kiosk.askOut')}
-          </p>
-        </div>
-        <div className="flex w-full max-w-md flex-col gap-3">
-          <Button
-            type="button"
-            size="lg"
-            className="h-16 rounded-2xl text-xl font-semibold"
-            onClick={() => void confirm(match, match.next)}
-          >
-            {match.next === 'in' ? <LogIn className="size-6" /> : <LogOut className="size-6" />}
-            {t(match.next === 'in' ? 'attendance.my.checkIn' : 'attendance.my.checkOut')}
-          </Button>
-          <Button
-            type="button"
-            size="lg"
-            variant="outline"
-            className="h-12 rounded-2xl"
-            onClick={() => void confirm(match, other)}
-          >
-            {t(other === 'in' ? 'attendance.my.checkIn' : 'attendance.my.checkOut')}
-          </Button>
-          <Button type="button" variant="ghost" className="h-12" onClick={() => reset()}>
-            <X className="size-4" />
-            {t('attendance.kiosk.notMe')}
-          </Button>
-        </div>
-      </>,
+      <KioskConfirm
+        key={view.match.ticket}
+        match={view.match}
+        onConfirm={() => void confirm(view.match)}
+        onCancel={() => reset()}
+      />,
     );
   }
 
@@ -406,7 +383,6 @@ export function KioskPage() {
           <>
             <p className="text-2xl font-semibold">{t('attendance.kiosk.lookTitle')}</p>
             <p className="text-sm text-foreground/60">{t('attendance.kiosk.lookHint')}</p>
-            <p className="text-xs text-foreground/45">{t('attendance.check.note')}</p>
           </>
         )}
       </div>
@@ -432,5 +408,122 @@ export function KioskPage() {
         </Button>
       </div>
     </>,
+  );
+}
+
+/** Chipta bilan olinadigan kiritilgan yuz rasmi (blob → vaqtinchalik URL). */
+function useTicketPhoto(ticket: string): string | null {
+  const photo = useQuery({
+    queryKey: ['attendance', 'kiosk', 'ticket-photo', ticket],
+    queryFn: () => kioskApi.ticketPhoto(ticket),
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
+  });
+  const url = useMemo(() => (photo.data ? URL.createObjectURL(photo.data) : null), [photo.data]);
+  useEffect(() => () => {
+    if (url) URL.revokeObjectURL(url);
+  }, [url]);
+  return url;
+}
+
+function initialsOf(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('');
+}
+
+/**
+ * «Bu menmi?» ekrani: tepada tizimga KIRITILGAN rasm (odam o'zini ko'rib
+ * tekshiradi), ism va server aniqlagan YAGONA amal. Teskari amal tugmasi
+ * ataylab yo'q — kelgan odam xato bosib «ketdi» bo'lib yozilmasin.
+ */
+function KioskConfirm({
+  match,
+  onConfirm,
+  onCancel,
+}: {
+  match: Matched;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation();
+  const photoUrl = useTicketPhoto(match.ticket);
+  const [seconds, setSeconds] = useState(AUTO_CONFIRM_SECONDS);
+  const fired = useRef(false);
+  const fire = useCallback(() => {
+    if (fired.current) return;
+    fired.current = true;
+    onConfirm();
+  }, [onConfirm]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setSeconds((s) => Math.max(0, s - 1)), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  useEffect(() => {
+    if (seconds === 0) fire();
+  }, [seconds, fire]);
+
+  const arriving = match.next === 'in';
+  const Icon = arriving ? LogIn : LogOut;
+  return (
+    <>
+      <div className="flex flex-col items-center gap-5">
+        <div className="relative">
+          <div className="size-44 overflow-hidden rounded-full bg-foreground/10 ring-4 ring-primary/70">
+            {photoUrl ? (
+              <img src={photoUrl} alt="" className="size-full object-cover" />
+            ) : (
+              <span className="flex size-full items-center justify-center text-5xl font-semibold text-foreground/60">
+                {initialsOf(match.user.fullName)}
+              </span>
+            )}
+          </div>
+          <span
+            className={cn(
+              'absolute -bottom-1 right-2 flex size-12 items-center justify-center rounded-full ring-4 ring-background',
+              arriving ? 'bg-emerald-500 text-white' : 'bg-sky-500 text-white',
+            )}
+          >
+            <Icon className="size-6" />
+          </span>
+        </div>
+        <div className="space-y-2">
+          <p className="text-4xl font-bold tracking-tight">{match.user.fullName}</p>
+          <p className="text-xl text-foreground/70">
+            {t(arriving ? 'attendance.kiosk.willIn' : 'attendance.kiosk.willOut')}
+          </p>
+        </div>
+      </div>
+      <div className="flex w-full max-w-md flex-col gap-3">
+        <Button
+          type="button"
+          size="lg"
+          className="relative h-16 overflow-hidden rounded-2xl text-xl font-semibold"
+          onClick={fire}
+        >
+          <span
+            aria-hidden
+            className="absolute inset-y-0 left-0 bg-primary-foreground/15 transition-[width] duration-1000 ease-linear"
+            style={{ width: `${((AUTO_CONFIRM_SECONDS - seconds) / AUTO_CONFIRM_SECONDS) * 100}%` }}
+          />
+          <Icon className="relative size-6" />
+          <span className="relative">
+            {t(arriving ? 'attendance.my.checkIn' : 'attendance.my.checkOut')}
+          </span>
+        </Button>
+        <p className="text-sm text-foreground/50 tabular-nums">
+          {t('attendance.kiosk.autoIn', { seconds: String(seconds) })}
+        </p>
+        <Button type="button" variant="outline" className="h-14 rounded-2xl text-lg" onClick={onCancel}>
+          <X className="size-5" />
+          {t('attendance.kiosk.notMe')}
+        </Button>
+      </div>
+    </>
   );
 }

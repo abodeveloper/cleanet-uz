@@ -9,10 +9,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomBytes, randomInt } from 'crypto';
 import { IsNull, Repository } from 'typeorm';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
-import {
-  isAttendanceTracked,
-  type AttendanceDirection,
-} from '../../common/settings/attendance-rules';
+import { isAttendanceTracked } from '../../common/settings/attendance-rules';
 import { AttendanceChallenge } from '../../entities/attendance-challenge.entity';
 import { AttendanceKiosk } from '../../entities/attendance-kiosk.entity';
 import { User } from '../../entities/user.entity';
@@ -94,7 +91,9 @@ export class AttendanceKioskService {
       lastSeenAt: k.lastSeenAt?.toISOString() ?? null,
       /** `false` — kod berilgan, planshet hali ulanmagan. */
       paired: Boolean(k.tokenHash),
-      pairingExpiresAt: k.tokenHash ? null : (k.pairingExpiresAt?.toISOString() ?? null),
+      pairingExpiresAt: k.tokenHash
+        ? null
+        : (k.pairingExpiresAt?.toISOString() ?? null),
     };
   }
 
@@ -106,7 +105,11 @@ export class AttendanceKioskService {
     });
     const now = Date.now();
     return rows
-      .filter((k) => k.tokenHash || (k.pairingExpiresAt && k.pairingExpiresAt.getTime() > now))
+      .filter(
+        (k) =>
+          k.tokenHash ||
+          (k.pairingExpiresAt && k.pairingExpiresAt.getTime() > now),
+      )
       .map((k) => this.view(k));
   }
 
@@ -149,7 +152,9 @@ export class AttendanceKioskService {
       RETURNING id`,
       [hashKioskToken(normalizePairingCode(code)), hashKioskToken(token)],
     );
-    const rows = (Array.isArray(raw) && Array.isArray(raw[0]) ? raw[0] : raw) as { id: string }[];
+    const rows = (
+      Array.isArray(raw) && Array.isArray(raw[0]) ? raw[0] : raw
+    ) as { id: string }[];
     if (!rows[0]) {
       throw new BadRequestException(
         'Kod noto‘g‘ri yoki muddati o‘tgan. Rahbardan yangi kod so‘rang.',
@@ -182,8 +187,14 @@ export class AttendanceKioskService {
       );
     }
     const now = Date.now();
-    if (!kiosk.lastSeenAt || now - kiosk.lastSeenAt.getTime() > KIOSK_SEEN_THROTTLE_MS) {
-      await this.kioskRepo.update({ id: kiosk.id }, { lastSeenAt: new Date(now) });
+    if (
+      !kiosk.lastSeenAt ||
+      now - kiosk.lastSeenAt.getTime() > KIOSK_SEEN_THROTTLE_MS
+    ) {
+      await this.kioskRepo.update(
+        { id: kiosk.id },
+        { lastSeenAt: new Date(now) },
+      );
     }
     return kiosk;
   }
@@ -192,7 +203,9 @@ export class AttendanceKioskService {
     const ctx = await this.attendance.loadCompany(kiosk.companyId);
     // Qurilma xodim sessiyasi emas — korxona holati shu yerda tekshiriladi.
     if (!ctx.company.isActive) {
-      throw new BadRequestException('Korxona faol emas — davomat belgilanmaydi.');
+      throw new BadRequestException(
+        'Korxona faol emas — davomat belgilanmaydi.',
+      );
     }
     if (!ctx.company.attendanceEnabled || !ctx.rules.methods.kiosk) {
       throw new BadRequestException(
@@ -285,11 +298,20 @@ export class AttendanceKioskService {
     const analysis = await this.faceAuth.analyzeFrame(frame);
     const verdict = identifyFace(analysis, faces);
     if (!verdict.ok) return this.rejected(verdict.reason);
-    return this.ticket(kiosk, tracked.get(verdict.userId)!, verdict.similarity, frame);
+    return this.ticket(
+      kiosk,
+      tracked.get(verdict.userId)!,
+      verdict.similarity,
+      frame,
+    );
   }
 
   /** Xodim ismini o'zi tanladi — kadr AYNAN shu odam bilan solishtiriladi. */
-  async verify(kiosk: AttendanceKiosk, userId: string, frame: Buffer | undefined) {
+  async verify(
+    kiosk: AttendanceKiosk,
+    userId: string,
+    frame: Buffer | undefined,
+  ) {
     if (!frame) throw new BadRequestException('Kadr yuborilmadi');
     await this.context(kiosk);
     const user = await this.attendance.trackedUser(kiosk.companyId, userId);
@@ -299,7 +321,10 @@ export class AttendanceKioskService {
         'Bu xodimning yuzi tizimga kiritilmagan. Rahbarga murojaat qiling.',
       );
     }
-    const verdict = judgePresence(await this.faceAuth.analyzeFrame(frame), enrolled);
+    const verdict = judgePresence(
+      await this.faceAuth.analyzeFrame(frame),
+      enrolled,
+    );
     if (!verdict.ok) {
       // Ismni tanlab, yuzi mos kelmadi — birovning nomidan belgilashga urinish.
       if (isSecurityReject(verdict.reason)) {
@@ -314,13 +339,45 @@ export class AttendanceKioskService {
       const out = this.rejected(verdict.reason);
       return out.status === 'retry'
         ? out
-        : { status: 'retry' as const, message: FACE_REJECT_MESSAGES.face_mismatch };
+        : {
+            status: 'retry' as const,
+            message: FACE_REJECT_MESSAGES.face_mismatch,
+          };
     }
     return this.ticket(kiosk, user, verdict.similarity, frame);
   }
 
+  /**
+   * Tanilgan xodimning KIRITILGAN yuz rasmi — u ekranda o'zini ko'rib,
+   * «bu menmi?» ni tekshirsin. Faqat amaldagi (ishlatilmagan, muddati
+   * o'tmagan) va SHU qurilmaga berilgan chipta bilan: chipta esa faqat yuz
+   * mos kelganda beriladi, ya'ni ism tanlab birovning rasmini ochib
+   * bo'lmaydi.
+   */
+  async ticketPhoto(
+    kiosk: AttendanceKiosk,
+    ticket: string,
+  ): Promise<Buffer | null> {
+    const row = await this.challengeRepo.findOne({
+      where: {
+        id: ticket,
+        kioskId: kiosk.id,
+        kind: 'kiosk',
+        consumedAt: IsNull(),
+      },
+    });
+    if (!row || row.expiresAt.getTime() < Date.now()) return null;
+    return this.faceAuth.photo(kiosk.companyId, row.userId);
+  }
+
   /** «Ha, bu men» — chipta bir marta ishlatiladi. */
-  async confirm(kiosk: AttendanceKiosk, ticket: string, direction: AttendanceDirection) {
+  /**
+   * Yo'nalishni (kelish/ketish) MIJOZ emas, server aytadi — bazadagi ochiq
+   * kelishdan (`nextDirection`). Qurilmada «keldim/ketdim» tanlovi yo'q:
+   * odam faqat «bu menmi?» ni tasdiqlaydi. Tanlov berilsa xato bosilgan
+   * «ketdim» kelgan odamni ishdan ketgan qilib yozardi.
+   */
+  async confirm(kiosk: AttendanceKiosk, ticket: string) {
     const ctx = await this.context(kiosk);
     const raw: unknown = await this.challengeRepo.query(
       `UPDATE attendance_challenges
@@ -347,7 +404,11 @@ export class AttendanceKioskService {
     }
     // Kadr chiptada qolmaydi — yozuvga ko'chadi (yoki pastda xato bo'lsa yo'qoladi).
     await this.challengeRepo.update({ id: row.id }, { photo: null });
-    const user = await this.attendance.trackedUser(kiosk.companyId, row.user_id);
+    const user = await this.attendance.trackedUser(
+      kiosk.companyId,
+      row.user_id,
+    );
+    const direction = await this.attendance.nextDirection(user.id);
     const result = await this.attendance.mark({
       photo: row.photo,
       ctx,

@@ -12,6 +12,7 @@ import {
   resolveDayState,
   resolveSchedule,
   sanitizeUserSchedule,
+  isOpenCheckIn,
   trackingStartDate,
   workDateOf,
   type AttendanceDayInput,
@@ -122,6 +123,26 @@ describe('davomat qoidalari', () => {
       expect(earlyLeaveMinutesFor(MONDAY, 540, 1080, at(MONDAY, 18, 40))).toBe(0);
       // 20:00–06:00: ertasi kuni 05:00 da ketgan — bir soat erta.
       expect(earlyLeaveMinutesFor(MONDAY, 1200, 360, at('2026-10-13', 5))).toBe(60);
+    });
+  });
+
+  describe('ochiq kelish (keyingi belgilash — ketishmi)', () => {
+    const rec = (workDate: string, start = 540, end = 1080) => ({
+      workDate,
+      scheduledStart: start,
+      scheduledEnd: end,
+    });
+    it('bugungi kelish ochiq', () => {
+      expect(isOpenCheckIn(rec(MONDAY), at(MONDAY, 17))).toBe(true);
+    });
+    it('kechagi kunduzgi kelish ochiq EMAS — ertasi kuni bu yangi kelish', () => {
+      // Kecha 14:00 da kelib ketishni unutgan; bugun 08:50 — «keldi».
+      expect(isOpenCheckIn(rec('2026-10-11'), at(MONDAY, 8, 50))).toBe(false);
+    });
+    it('tungi smena ertalabgacha ochiq, keyin yopiladi', () => {
+      const night = rec('2026-10-11', 1200, 360); // 20:00–06:00
+      expect(isOpenCheckIn(night, at(MONDAY, 6, 30))).toBe(true);
+      expect(isOpenCheckIn(night, at(MONDAY, 13))).toBe(false);
     });
   });
 

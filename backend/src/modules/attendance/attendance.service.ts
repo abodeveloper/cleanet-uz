@@ -33,6 +33,7 @@ import {
   resolveDayState,
   resolveSchedule,
   sanitizeUserSchedule,
+  isOpenCheckIn,
   trackingStartDate,
   workDateOf,
   workedMinutes,
@@ -77,7 +78,7 @@ import type {
  * Ketish shu vaqt ichidagi ochiq kelishga yoziladi. Undan eski ochiq yozuv —
  * ketishni unutgan kun: yangi kunga ulanmaydi, rahbar tuzatadi.
  */
-const OPEN_RECORD_MAX_MS = 20 * 60 * 60_000;
+const OPEN_RECORD_MAX_MS = 48 * 60 * 60_000;
 /** Kelgandan keyin shu vaqt ichida «ketdim» — ikki marta bosilgan tugma. */
 const MIN_STAY_MS = 60_000;
 /** Tabel bir so'rovda shuncha kundan ko'p emas. */
@@ -435,8 +436,9 @@ export class AttendanceService {
   }
 
   /** Hali yopilmagan kelish — «ketdim» shunga yoziladi. */
-  private openRecord(userId: string, now: Date) {
-    return this.recordRepo.findOne({
+  /** Hali yopilmagan kelish — «ketdim» shunga yoziladi (`isOpenCheckIn`). */
+  private async openRecord(userId: string, now: Date): Promise<AttendanceRecord | null> {
+    const candidates = await this.recordRepo.find({
       where: {
         userId,
         checkInAt: MoreThan(new Date(now.getTime() - OPEN_RECORD_MAX_MS)),
@@ -445,6 +447,7 @@ export class AttendanceService {
       },
       order: { checkInAt: 'DESC' },
     });
+    return candidates.find((r) => isOpenCheckIn(r, now)) ?? null;
   }
 
   private trackedFrom(user: User, enabledFrom: string | null): string | null {

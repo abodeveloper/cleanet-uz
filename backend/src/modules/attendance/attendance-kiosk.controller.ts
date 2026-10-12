@@ -2,9 +2,13 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Headers,
+  NotFoundException,
+  Param,
   ParseUUIDPipe,
   Post,
+  StreamableFile,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -65,7 +69,10 @@ export class AttendanceKioskController {
     @UploadedFile() frame: Express.Multer.File | undefined,
     @Headers(KIOSK_HEADER) token?: string,
   ) {
-    return this.kiosks.identify(await this.kiosks.resolve(token), frame?.buffer);
+    return this.kiosks.identify(
+      await this.kiosks.resolve(token),
+      frame?.buffer,
+    );
   }
 
   @Post('verify')
@@ -84,16 +91,30 @@ export class AttendanceKioskController {
     );
   }
 
+  @Get('ticket/:ticket/photo')
+  @Header('Content-Type', 'image/jpeg')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({
+    summary: 'Tanilgan xodimning kiritilgan rasmi (chipta bilan)',
+  })
+  async ticketPhoto(
+    @Param('ticket', ParseUUIDPipe) ticket: string,
+    @Headers(KIOSK_HEADER) token?: string,
+  ) {
+    const photo = await this.kiosks.ticketPhoto(
+      await this.kiosks.resolve(token),
+      ticket,
+    );
+    if (!photo) throw new NotFoundException('Rasm yo‘q');
+    return new StreamableFile(photo);
+  }
+
   @Post('confirm')
   @ApiOperation({ summary: 'Davomatni yozish (chipta bilan)' })
   async confirm(
     @Body() dto: KioskConfirmDto,
     @Headers(KIOSK_HEADER) token?: string,
   ) {
-    return this.kiosks.confirm(
-      await this.kiosks.resolve(token),
-      dto.ticket,
-      dto.direction,
-    );
+    return this.kiosks.confirm(await this.kiosks.resolve(token), dto.ticket);
   }
 }

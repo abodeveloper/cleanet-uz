@@ -550,6 +550,33 @@ export function trackingStartDate(
     : day;
 }
 
+/** Tungi smenada ish tugaganidan keyin ham ketishni shuncha vaqt belgilash mumkin. */
+export const OVERNIGHT_CHECKOUT_GRACE_MS = 6 * 60 * 60_000;
+
+/**
+ * Ketishi belgilanmagan kelish HALI OCHIQmi — ya'ni keyingi belgilash
+ * «ketish» bo'ladimi.
+ *
+ * Faqat BUGUNGI kelish ochiq. Kechagisi faqat tungi smenada (tugash vaqti
+ * boshlanishdan oldin) va ish tugaganidan keyin bir necha soat ichida.
+ * Ilgari «oxirgi 20 soat» edi: kecha 14:00 da kelib ketishni unutgan
+ * xodim bugun 08:50 da kelganda tizim uni «ishdan ketyapti» deb o'ylardi.
+ */
+export function isOpenCheckIn(
+  record: { workDate: string; scheduledStart: number | null; scheduledEnd: number | null },
+  now: Date,
+): boolean {
+  const today = workDateOf(now);
+  if (record.workDate === today) return true;
+  if (record.workDate !== addDays(today, -1)) return false;
+  const { scheduledStart: start, scheduledEnd: end } = record;
+  if (start === null || end === null || end > start) return false;
+  return (
+    now.getTime() <=
+    scheduledEndAt(record.workDate, start, end).getTime() + OVERNIGHT_CHECKOUT_GRACE_MS
+  );
+}
+
 /** Ishlangan daqiqalar. Ketish belgilanmagan bo'lsa — noma'lum (`null`). */
 export function workedMinutes(
   checkInAt: Date | null,

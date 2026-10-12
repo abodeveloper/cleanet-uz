@@ -267,7 +267,6 @@ export function AttendanceCheckScreen({
       backDisabled={phase === 'sending'}
       onBack={onClose}
       headerEnd={geoChip}
-      note={t('attendance.check.note')}
       camera={
         <FaceCameraView
           size="screen"

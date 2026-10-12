@@ -2560,6 +2560,27 @@ kadr o'sha odam bilan solishtiriladi. Qurilma umumiy `api` mijozini
 ishlatmaydi (`modules/attendance/api/kiosk.api.ts`): uning 401 i
 «qurilma o'chirilgan», «sessiya tugadi» emas.
 
+**Qurilmada «keldim / ketdim» TANLOVI YO'Q.** Yo'nalishni SERVER bazadan
+aniqlaydi (`nextDirection` → `openRecord` → `isOpenCheckIn`):
+`/kiosk/confirm` mijoz yuborgan `direction` ni e'tiborga OLMAYDI (maydon
+eski sahifalar uchun DTO'da qoldi). Ilgari ekranda ikkala tugma turardi va
+foydalanuvchi «bazadan o'zi bilmaydimi?» deb ko'rsatgan — xato bosilgan
+«ketdim» kelgan odamni ishdan ketgan qilib yozardi. Ochiq kelish — faqat
+BUGUNGI yoki tungi smenaning (kecha boshlangan, oxiri + 6 soat ichida)
+yopilmagan kelishi; oddiy «oxirgi 20 soat» oynasi ertasi kungi kelishni
+«ketdi» deb yozardi.
+
+Tasdiq ekrani (`KioskConfirm`): tepada odamning tizimga KIRITILGAN yuz
+rasmi (o'zini ko'rib tekshiradi), ism, server aniqlagan yagona amal va
+5 soniyadan keyin O'ZI yoziladi; xato bo'lsa «Bu men emas». Rasm faqat
+amaldagi chipta bilan (`GET /attendance/kiosk/ticket/:ticket/photo`,
+`no-store`, blob) — chipta yuz mos kelgandagina beriladi, ya'ni ism tanlab
+birovning rasmini ochib bo'lmaydi.
+
+**Xodim ekranlarida saqlash muddati haqida izoh YO'Q** (foydalanuvchi:
+«izoh ko'payib ketgan»). Suratning 90 kun saqlanishi rozilik matnida va
+rahbarning sozlamalarida aytiladi — belgilash ekranida emas.
+
 **Hukmlar sof funksiyalarda:** jadval, kechikish, joy, kun holati —
 `common/settings/attendance-rules.ts`; yuz — `face-auth/face-rules.ts`.
 Yozuv BITTA joyda yoziladi: `AttendanceService.mark` (telefon ham,

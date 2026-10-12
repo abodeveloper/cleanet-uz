@@ -135,7 +135,13 @@ export class KioskConfirmDto {
   @IsUUID()
   ticket: string;
 
-  @ApiProperty({ enum: ['in', 'out'] })
+  /**
+   * E'TIBORGA OLINMAYDI — yo'nalishni server bazadan o'zi aniqlaydi
+   * (`nextDirection`). Maydon eski qurilma sahifalari yuborgani uchun
+   * qoldi: o'chirilsa so'rov «maydon ortiqcha» bo'lib rad etilardi.
+   */
+  @ApiPropertyOptional({ enum: ['in', 'out'], deprecated: true })
+  @IsOptional()
   @IsIn(['in', 'out'])
-  direction: 'in' | 'out';
+  direction?: 'in' | 'out';
 }
