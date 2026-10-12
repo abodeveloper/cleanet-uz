@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
   CalendarCheck2,
   CalendarDays,
@@ -37,19 +37,17 @@ import {
   parseMinuteOfDay,
   useAttendanceKiosks,
   useAttendanceSettings,
-  useCreateAttendanceKiosk,
   useRevokeAttendanceKiosk,
   useUpdateAttendanceSettings,
   type AttendanceKiosk,
   type AttendanceRules,
 } from '@/modules/attendance';
-import { kioskToken } from '@/modules/attendance/api/kiosk.api';
-import { useAuthStore } from '@/stores/auth-store';
 import {
   AttendanceScheduleDialog,
   type AttendanceScheduleTarget,
 } from './AttendanceScheduleDialog';
 import { HolidayEditor } from './HolidayEditor';
+import { KioskPairingDialog } from './KioskPairingDialog';
 import { WeekdayPicker } from './WeekdayPicker';
 import { WorkshopLocationPicker } from './WorkshopLocationPicker';
 
@@ -201,18 +199,14 @@ export function AttendanceSettingsTab() {
   const { t } = useTranslation();
   const labels = useLabels();
   const { formatDate } = useFormatDate();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const logout = useAuthStore((s) => s.logout);
   const { data, isLoading } = useAttendanceSettings();
   const kiosks = useAttendanceKiosks();
   const update = useUpdateAttendanceSettings();
-  const createKiosk = useCreateAttendanceKiosk();
   const revokeKiosk = useRevokeAttendanceKiosk();
 
   // Tahrir boshlanmaguncha forma serverdagi qiymatni ko'rsatadi.
   const [draft, setDraft] = useState<FormState | null>(null);
-  const [kioskName, setKioskName] = useState('');
   const [connectOpen, setConnectOpen] = useState(false);
   const [revoking, setRevoking] = useState<AttendanceKiosk | null>(null);
   const [scheduling, setScheduling] = useState<AttendanceScheduleTarget | null>(null);
@@ -295,18 +289,6 @@ export function AttendanceSettingsTab() {
       },
     );
   };
-
-  // Qurilma kaliti faqat shu javobda keladi va SHU brauzerda qoladi.
-  // Rahbar hisobidan chiqiladi — planshetda uning sessiyasi qolmasin.
-  const connectThisDevice = () =>
-    createKiosk.mutate(kioskName.trim(), {
-      onSuccess: (created) => {
-        kioskToken.set(created.token);
-        logout();
-        navigate('/kiosk');
-      },
-      onError: (err) => appToast.fromError(err),
-    });
 
   const scheduleLabel = (s: (typeof data.staff)[number]) => {
     const own = s.schedule;
@@ -508,10 +490,7 @@ export function AttendanceSettingsTab() {
               type="button"
               variant="outline"
               disabled={!data.enabled || !form.kiosk}
-              onClick={() => {
-                setKioskName('');
-                setConnectOpen(true);
-              }}
+              onClick={() => setConnectOpen(true)}
             >
               <Tablet className="size-4" />
               {t('attendance.kiosk.connect')}
@@ -543,9 +522,11 @@ export function AttendanceSettingsTab() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold">{k.name}</p>
                       <p className="text-xs text-muted-foreground">
-                        {k.lastSeenAt
-                          ? t('attendance.kiosk.lastSeen', { date: formatDate(k.lastSeenAt) })
-                          : t('attendance.kiosk.neverSeen')}
+                        {k.paired === false
+                          ? t('attendance.kiosk.pair.pendingRow')
+                          : k.lastSeenAt
+                            ? t('attendance.kiosk.lastSeen', { date: formatDate(k.lastSeenAt) })
+                            : t('attendance.kiosk.neverSeen')}
                       </p>
                     </div>
                     <span
@@ -557,7 +538,13 @@ export function AttendanceSettingsTab() {
                       )}
                     >
                       <span className={cn('size-1.5 rounded-full', online ? 'bg-emerald-500' : 'bg-muted-foreground/50')} />
-                      {t(online ? 'attendance.kiosk.online' : 'attendance.kiosk.offline')}
+                      {t(
+                        k.paired === false
+                          ? 'attendance.kiosk.pair.pending'
+                          : online
+                            ? 'attendance.kiosk.online'
+                            : 'attendance.kiosk.offline',
+                      )}
                     </span>
                     <Button
                       type="button"
@@ -705,28 +692,7 @@ export function AttendanceSettingsTab() {
         </div>
       )}
 
-      <ConfirmDialog
-        open={connectOpen}
-        onOpenChange={setConnectOpen}
-        title={t('attendance.kiosk.connectTitle')}
-        description={t('attendance.kiosk.connectDescription')}
-        confirmLabel={t('attendance.kiosk.connectConfirm')}
-        confirmVariant="default"
-        confirmDisabled={kioskName.trim().length < 2}
-        isLoading={createKiosk.isPending}
-        onConfirm={connectThisDevice}
-      >
-        <label className="block space-y-1.5 text-xs font-medium text-muted-foreground">
-          {t('attendance.kiosk.name')}
-          <Input
-            value={kioskName}
-            onChange={(e) => setKioskName(e.target.value)}
-            placeholder={t('attendance.kiosk.namePlaceholder')}
-            maxLength={80}
-          />
-        </label>
-        <InfoCallout tone="warning">{t('attendance.kiosk.connectWarning')}</InfoCallout>
-      </ConfirmDialog>
+      {connectOpen && <KioskPairingDialog onClose={() => setConnectOpen(false)} />}
 
       <ConfirmDialog
         open={revoking !== null}

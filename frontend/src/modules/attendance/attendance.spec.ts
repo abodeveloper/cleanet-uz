@@ -347,6 +347,16 @@ describe('davomat — tarjimalar va ulanish', () => {
     expect(read('components', 'attendance', 'AttendanceSettingsTab.tsx')).toContain('<HolidayEditor');
   });
 
+  it('qurilma ulash kodi bilan ulanadi — planshetda rahbar tizimga kirmaydi', () => {
+    const tab = read('components', 'attendance', 'AttendanceSettingsTab.tsx');
+    expect(tab).toContain('<KioskPairingDialog');
+    // Eski yo'l: rahbar hisobidan chiqib, shu brauzerni qurilma qilish.
+    expect(tab).not.toMatch(/kioskToken\.set|logout\(\)/);
+    const kiosk = read('pages', 'KioskPage.tsx');
+    expect(kiosk).toContain('kioskApi.pair(');
+    expect(kiosk).not.toContain("to=\"/login\"");
+  });
+
   it('eslatma ishni to‘smaydi — faqat qator, yo‘naltirish yo‘q', () => {
     expect(read('components', 'attendance', 'AttendanceReminder.tsx')).not.toMatch(
       /Navigate|useNavigate|disabled/,

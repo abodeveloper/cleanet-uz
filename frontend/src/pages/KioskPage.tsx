@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
 import { Check, LogIn, LogOut, ScanFace, Search, TabletSmartphone, X } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { Button } from '@/components/ui/button';
@@ -58,6 +57,27 @@ function useClock() {
 export function KioskPage() {
   const { t } = useTranslation();
   const [hasToken, setHasToken] = useState(() => Boolean(kioskToken.get()));
+  // Ulash kodi: QR'dan (`?code=`) kelsa — darrov kiritilgan holda.
+  const [pairCode, setPairCode] = useState(
+    () => new URLSearchParams(window.location.search).get('code')?.toUpperCase() ?? '',
+  );
+  const [pairing, setPairing] = useState(false);
+  const [pairError, setPairError] = useState<string | null>(null);
+  const pairWith = async (code: string) => {
+    setPairing(true);
+    setPairError(null);
+    try {
+      const { token } = await kioskApi.pair(code);
+      kioskToken.set(token);
+      // Kod manzilda qolmasin.
+      window.history.replaceState(null, '', '/kiosk');
+      setHasToken(true);
+    } catch (err) {
+      setPairError(kioskErrorMessage(err) ?? t('attendance.kiosk.failed'));
+    } finally {
+      setPairing(false);
+    }
+  };
   const info = useQuery({
     queryKey: ['attendance', 'kiosk', 'info'],
     queryFn: kioskApi.info,
@@ -185,9 +205,9 @@ export function KioskPage() {
           <p className="truncate text-base font-semibold">
             {info.data?.companyName ?? t('attendance.kiosk.title')}
           </p>
-          <p className="truncate text-xs text-foreground/50">
-            {info.data?.kioskName ?? t('attendance.kiosk.title')}
-          </p>
+          {info.data?.kioskName && (
+            <p className="truncate text-xs text-foreground/50">{info.data.kioskName}</p>
+          )}
         </div>
         <p className="text-3xl font-bold tracking-tight tabular-nums">{clock}</p>
       </header>
@@ -200,18 +220,41 @@ export function KioskPage() {
 
   if (!connected) {
     return shell(
-      <>
+      <form
+        className="flex w-full max-w-md flex-col items-center gap-6"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void pairWith(pairCode);
+        }}
+      >
         <span className="flex size-20 items-center justify-center rounded-full bg-white/5 text-foreground/60">
           <TabletSmartphone className="size-10" />
         </span>
-        <div className="max-w-md space-y-2">
+        <div className="space-y-2">
           <p className="text-2xl font-semibold">{t('attendance.kiosk.notConnected')}</p>
-          <p className="text-sm text-foreground/60">{t('attendance.kiosk.notConnectedHint')}</p>
+          <p className="text-sm text-foreground/60">{t('attendance.kiosk.enterCodeHint')}</p>
         </div>
-        <Button asChild size="lg" className="rounded-full">
-          <Link to="/login">{t('attendance.kiosk.toLogin')}</Link>
+        <Input
+          autoFocus
+          value={pairCode}
+          onChange={(e) => setPairCode(e.target.value.toUpperCase())}
+          placeholder="XXXX-XXXX"
+          autoCapitalize="characters"
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={12}
+          className="h-16 text-center font-mono text-3xl tracking-widest placeholder:text-2xl md:text-3xl"
+        />
+        {pairError && <p className="text-sm font-medium text-destructive">{pairError}</p>}
+        <Button
+          type="submit"
+          size="lg"
+          className="h-14 w-full rounded-2xl text-lg font-semibold"
+          disabled={pairing || pairCode.replace(/[^A-Z0-9]/gi, '').length < 8}
+        >
+          {t('attendance.kiosk.connectWithCode')}
         </Button>
-      </>,
+      </form>,
     );
   }
 

@@ -250,6 +250,14 @@ export interface AttendanceKiosk {
   name: string;
   createdAt: string;
   lastSeenAt: string | null;
+  /** `false` — ulash kodi berilgan, planshet hali ulanmagan. */
+  paired?: boolean;
+  pairingExpiresAt?: string | null;
+}
+
+/** Yangi qurilma uchun ulash kodi — faqat yaratilgan javobda keladi. */
+export interface AttendanceKioskPairing extends AttendanceKiosk {
+  code: string;
 }
 
 export interface UpsertAttendanceRecordInput {

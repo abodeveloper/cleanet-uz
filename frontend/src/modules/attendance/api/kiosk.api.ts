@@ -59,6 +59,10 @@ const frameForm = (frame: Blob, extra: Record<string, string> = {}) => {
 };
 
 export const kioskApi = {
+  /** Ulash kodi bilan ulanadi — kalit faqat shu javobda keladi. */
+  pair: (code: string) =>
+    client.post<{ token: string }>('/attendance/kiosk/pair', { code }).then((r) => r.data),
+
   info: () => client.get<KioskInfo>('/attendance/kiosk/info').then((r) => r.data),
 
   staff: () =>

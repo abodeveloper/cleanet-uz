@@ -3,6 +3,7 @@ import type {
   AttendanceDirection,
   AttendanceEvent,
   AttendanceKiosk,
+  AttendanceKioskPairing,
   AttendanceMarkResult,
   AttendanceMe,
   AttendanceRecord,
@@ -92,7 +93,7 @@ export const attendanceApi = {
 
   createKiosk: (name: string) =>
     api
-      .post<AttendanceKiosk & { token: string }>('/attendance/kiosks', { name })
+      .post<AttendanceKioskPairing>('/attendance/kiosks', { name })
       .then((r) => r.data),
 
   revokeKiosk: (id: string) =>

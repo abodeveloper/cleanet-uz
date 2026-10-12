@@ -135,7 +135,14 @@ describe('davomat oqimi', () => {
     }
   });
 
-  it('qurilmaning har endpointi kalitni tekshiradi', () => {
+  it('qurilma ulash kodi: bir martalik, muddatli, xesh, qattiq cheklangan', () => {
+    expect(kiosk).toMatch(/WHERE pairing_code_hash = \$1[\s\S]*token_hash IS NULL[\s\S]*pairing_expires_at > now\(\)/);
+    expect(kiosk).toContain('pairingCodeHash: hashKioskToken(normalizePairingCode(code))');
+    const i = kioskController.indexOf("@Post('pair')");
+    expect(kioskController.slice(i, i + 120)).toContain('limit: 10');
+  });
+
+  it('qurilmaning har endpointi kalitni tekshiradi (ulashdan tashqari)', () => {
     const handlers = kioskController.match(/^ {2}async \w+\(/gm) ?? [];
     const resolves = kioskController.match(/await this\.kiosks\.resolve\(token\)/g) ?? [];
     expect(handlers.length).toBeGreaterThan(0);

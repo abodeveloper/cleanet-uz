@@ -15,7 +15,7 @@ import { memoryStorage } from 'multer';
 import { Public } from '../../common/decorators/roles.decorator';
 import { faceImageUpload } from '../face-auth/face-upload';
 import { AttendanceKioskService } from './attendance-kiosk.service';
-import { KioskConfirmDto } from './dto/attendance.dto';
+import { KioskConfirmDto, KioskPairDto } from './dto/attendance.dto';
 
 const KIOSK_HEADER = 'x-kiosk-token';
 
@@ -32,6 +32,18 @@ const KIOSK_HEADER = 'x-kiosk-token';
 @Controller('attendance/kiosk')
 export class AttendanceKioskController {
   constructor(private readonly kiosks: AttendanceKioskService) {}
+
+  /**
+   * Planshet ulash kodini kiritadi. Kalit tekshirilmaydi — u aynan shu yerda
+   * beriladi. Taxminlab topishga qarshi: kod 8 belgili, 10 daqiqa amal
+   * qiladi va bu yo'l alohida qattiq cheklangan.
+   */
+  @Post('pair')
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @ApiOperation({ summary: 'Qurilmani ulash kodi bilan ulash' })
+  pair(@Body() dto: KioskPairDto) {
+    return this.kiosks.pair(dto.code);
+  }
 
   @Get('info')
   @ApiOperation({ summary: 'Qurilma va korxona nomi' })

@@ -230,9 +230,9 @@ export class AttendanceController {
 
   @Post('kiosks')
   @Roles(UserRole.COMPANY_ADMIN)
-  @ApiOperation({ summary: 'Qurilmani ulash (kalit faqat shu javobda)' })
+  @ApiOperation({ summary: 'Qurilma qo‘shish — ulash kodi (faqat shu javobda)' })
   createKiosk(@CurrentUser() user: AuthUser, @Body() dto: CreateAttendanceKioskDto) {
-    return this.kiosks.create(user, dto.name);
+    return this.kiosks.createPairing(user, dto.name);
   }
 
   @Delete('kiosks/:id')

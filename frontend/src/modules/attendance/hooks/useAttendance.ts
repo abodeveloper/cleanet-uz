@@ -79,11 +79,13 @@ export function useAttendanceSettings(enabled = true) {
   });
 }
 
-export function useAttendanceKiosks(enabled = true) {
+export function useAttendanceKiosks(enabled = true, pollMs?: number) {
   return useQuery({
     queryKey: attendanceKeys.kiosks,
     queryFn: attendanceApi.kiosks,
     enabled,
+    // Ulash kodi ko'rsatilganda — planshet ulanganini o'zi ko'rsin.
+    refetchInterval: pollMs,
   });
 }
 

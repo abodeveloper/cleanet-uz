@@ -123,6 +123,13 @@ export class CreateAttendanceKioskDto {
   name: string;
 }
 
+export class KioskPairDto {
+  @ApiProperty({ description: 'Ulash kodi (masalan K7QM-3XPA)' })
+  @IsString()
+  @Length(8, 12)
+  code: string;
+}
+
 export class KioskConfirmDto {
   @ApiProperty()
   @IsUUID()

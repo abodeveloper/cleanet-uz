@@ -6,7 +6,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { createHash, randomBytes } from 'crypto';
+import { createHash, randomBytes, randomInt } from 'crypto';
 import { IsNull, Repository } from 'typeorm';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import {
@@ -40,6 +40,26 @@ const RETRY_REASONS: ReadonlySet<FacePresenceReject> = new Set([
   'not_frontal',
 ]);
 
+/** Ulash kodi shuncha vaqt amal qiladi. */
+export const KIOSK_PAIRING_TTL_MS = 10 * 60_000;
+/** Adashtirmaydigan belgilar: 0/O, 1/I/L yo'q. */
+const PAIRING_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const PAIRING_LENGTH = 8;
+
+/** «K7QM-3XPA» — ikki bo'lak, o'qish va yozish oson. */
+function pairingCode(): string {
+  let out = '';
+  for (let i = 0; i < PAIRING_LENGTH; i++) {
+    out += PAIRING_ALPHABET[randomInt(PAIRING_ALPHABET.length)];
+  }
+  return `${out.slice(0, 4)}-${out.slice(4)}`;
+}
+
+/** Kiritilgan kod: chiziq, bo'shliq va kichik harf ahamiyatsiz. */
+export function normalizePairingCode(code: string): string {
+  return code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
 export function hashKioskToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
@@ -72,33 +92,70 @@ export class AttendanceKioskService {
       name: k.name,
       createdAt: k.createdAt.toISOString(),
       lastSeenAt: k.lastSeenAt?.toISOString() ?? null,
+      /** `false` — kod berilgan, planshet hali ulanmagan. */
+      paired: Boolean(k.tokenHash),
+      pairingExpiresAt: k.tokenHash ? null : (k.pairingExpiresAt?.toISOString() ?? null),
     };
   }
 
+  /** Ulangan qurilmalar va muddati o'tmagan ulash kodlari. */
   async list(companyId: string) {
     const rows = await this.kioskRepo.find({
       where: { companyId, revokedAt: IsNull() },
       order: { createdAt: 'ASC' },
     });
-    return rows.map((k) => this.view(k));
+    const now = Date.now();
+    return rows
+      .filter((k) => k.tokenHash || (k.pairingExpiresAt && k.pairingExpiresAt.getTime() > now))
+      .map((k) => this.view(k));
   }
 
   /**
-   * Kalit FAQAT shu javobda ko'rinadi — bazada xeshi turadi. Rahbar uni
-   * qurilmaning o'zida yaratadi va brauzer saqlab qoladi.
+   * Ulash kodi. Kod FAQAT shu javobda ko'rinadi (bazada xeshi), bir
+   * martalik va `KIOSK_PAIRING_TTL_MS` ichida amal qiladi. Belgilar
+   * adashtirmaydigan to'plamdan (0/O, 1/I yo'q) — planshetga qo'lda yoziladi.
    */
-  async create(actor: AuthUser, name: string) {
+  async createPairing(actor: AuthUser, name: string) {
     if (!actor.companyId) throw new ForbiddenException('Korxona topilmadi');
-    const token = randomBytes(32).toString('hex');
+    const code = pairingCode();
     const saved = await this.kioskRepo.save(
       this.kioskRepo.create({
         companyId: actor.companyId,
         name: name.trim(),
-        tokenHash: hashKioskToken(token),
+        tokenHash: null,
+        pairingCodeHash: hashKioskToken(normalizePairingCode(code)),
+        pairingExpiresAt: new Date(Date.now() + KIOSK_PAIRING_TTL_MS),
         createdById: actor.userId,
       }),
     );
-    return { ...this.view(saved), token };
+    return { ...this.view(saved), code };
+  }
+
+  /**
+   * Planshet kodni kiritdi. Kod muddati o'tmagan va hali ishlatilmagan
+   * bo'lsa — qurilma kaliti beriladi (FAQAT shu javobda), kod esa o'chadi.
+   * Atomar: bitta kod ikki planshetni ulay olmaydi.
+   */
+  async pair(code: string) {
+    const token = randomBytes(32).toString('hex');
+    const raw: unknown = await this.kioskRepo.query(
+      `UPDATE attendance_kiosks
+          SET token_hash = $2, pairing_code_hash = NULL, pairing_expires_at = NULL,
+              paired_at = now(), last_seen_at = now()
+        WHERE pairing_code_hash = $1
+          AND token_hash IS NULL
+          AND revoked_at IS NULL
+          AND pairing_expires_at > now()
+      RETURNING id`,
+      [hashKioskToken(normalizePairingCode(code)), hashKioskToken(token)],
+    );
+    const rows = (Array.isArray(raw) && Array.isArray(raw[0]) ? raw[0] : raw) as { id: string }[];
+    if (!rows[0]) {
+      throw new BadRequestException(
+        'Kod noto‘g‘ri yoki muddati o‘tgan. Rahbardan yangi kod so‘rang.',
+      );
+    }
+    return { token };
   }
 
   async revoke(companyId: string, id: string) {

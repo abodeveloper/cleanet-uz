@@ -2547,8 +2547,14 @@ orqali KIRISH sozlamasidan mustaqil, lekin kiritilgan yuz bitta
 
 Qurilma (`/kiosk`, menyuda YO'Q) — eshik oldidagi planshet. U xodim
 sessiyasi EMAS: kaliti (`x-kiosk-token`, bazada xeshi) faqat
-`attendance/kiosk/*` ni chaqira oladi. Rahbar uni qurilmaning O'ZIDA
-ulaydi («Shu qurilmani ulash» → hisobdan chiqadi → `/kiosk`). Tanimasa
+`attendance/kiosk/*` ni chaqira oladi. **ULASH KODI bilan ulanadi:** rahbar
+o'z kompyuterida «Qurilma qo'shish» → nom → kod (8 belgi, 10 daqiqa, bir
+martalik, bazada xesh) va QR; planshetda `/kiosk` ochilib kod kiritiladi
+(`POST /attendance/kiosk/pair`, alohida qattiq cheklangan). Ilgari rahbar
+planshetning O'ZIDA o'z paroli bilan tizimga kirishi kerak edi —
+foydalanuvchi «yangi xodim profili yarataymi?» deb chalkashgan, sexdagi
+ekranga rahbar parolini yozish esa xavfli. Oyna planshet ulanishini o'zi
+kutadi (ro'yxat har 3 soniyada). Tanimasa
 (`unknown` / `ambiguous`) tizim TAXMIN QILMAYDI — xodim ismini tanlaydi va
 kadr o'sha odam bilan solishtiriladi. Qurilma umumiy `api` mijozini
 ishlatmaydi (`modules/attendance/api/kiosk.api.ts`): uning 401 i
