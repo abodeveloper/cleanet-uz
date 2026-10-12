@@ -11481,6 +11481,7 @@ export const uzLatn = {
       savedToast: 'Davomat saqlandi',
     },
     schedule: {
+      companyShort: 'Korxona jadvali',
       hours: 'Ish vaqti va kunlari',
       ownNow: 'shaxsiy jadval',
       companyNow: 'korxona jadvali',
@@ -11495,6 +11496,21 @@ export const uzLatn = {
       savedToast: 'Jadval saqlandi',
     },
     settings: {
+      rulesTitle: 'Qoidalar',
+      unsaved: 'O‘zgarishlar saqlanmagan',
+      staffCount: '{{count}} xodimdan davomat so‘raladi',
+      staffCustom: '{{count}} tasida shaxsiy jadval',
+      staffExempt: '{{count}} tasi ozod',
+      faceReady: 'Kiritilgan',
+      faceMissing: 'Kiritilmagan',
+      summary: {
+        locationSet: 'sex joyi belgilangan',
+        noLocation: 'sex joyi belgilanmagan',
+      },
+      columns: {
+        schedule: 'Jadval',
+        face: 'Yuz',
+      },
       title: 'Davomat',
       on: 'Yoqilgan',
       off: 'O‘chirilgan',
@@ -11541,6 +11557,13 @@ export const uzLatn = {
       staffHint: 'Smenada ishlaydigan yoki boshqa vaqtda keladigan xodimga shaxsiy jadval bering.',
     },
     kiosk: {
+      online: 'Ishlayapti',
+      offline: 'Faol emas',
+      steps: {
+        one: 'Planshet yoki kamerali noutbukni sex eshigi oldiga qo‘ying.',
+        two: 'Shu qurilmada tizimga kiring va bu yerda «Shu qurilmani ulash» ni bosing.',
+        three: 'Qurilmada davomat sahifasi ochiladi — xodimlar kameraga qarab belgilaydi.',
+      },
       title: 'Davomat qurilmasi',
       settingsTitle: 'Korxonadagi qurilmalar',
       settingsHint: 'Eshik oldiga qo‘yiladigan planshet yoki kamerali noutbuk. Unda faqat davomat sahifasi ochiladi.',

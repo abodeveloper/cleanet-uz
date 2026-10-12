@@ -239,6 +239,7 @@ export interface AttendanceSettings {
     userId: string;
     fullName: string;
     role: string;
+    avatarUrl?: string | null;
     hasFace: boolean;
     schedule: AttendanceUserSchedule | null;
   }[];

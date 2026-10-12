@@ -11406,6 +11406,7 @@ export const en: TranslationSchema = {
       savedToast: 'Attendance saved',
     },
     schedule: {
+      companyShort: 'Company schedule',
       hours: 'Working hours and days',
       ownNow: 'own schedule',
       companyNow: 'company schedule',
@@ -11420,6 +11421,21 @@ export const en: TranslationSchema = {
       savedToast: 'Schedule saved',
     },
     settings: {
+      rulesTitle: 'Rules',
+      unsaved: 'Unsaved changes',
+      staffCount: '{{count}} staff are asked to check in',
+      staffCustom: 'own schedule: {{count}}',
+      staffExempt: 'exempt: {{count}}',
+      faceReady: 'Enrolled',
+      faceMissing: 'Not enrolled',
+      summary: {
+        locationSet: 'workshop location set',
+        noLocation: 'no workshop location',
+      },
+      columns: {
+        schedule: 'Schedule',
+        face: 'Face',
+      },
       title: 'Attendance',
       on: 'On',
       off: 'Off',
@@ -11466,6 +11482,13 @@ export const en: TranslationSchema = {
       staffHint: 'Give an own schedule to people who work shifts or other hours.',
     },
     kiosk: {
+      online: 'Online',
+      offline: 'Inactive',
+      steps: {
+        one: 'Put a tablet or a laptop with a camera by the workshop door.',
+        two: 'Sign in on that device and press “Connect this device” here.',
+        three: 'The attendance page opens on it — staff check in by looking at the camera.',
+      },
       title: 'Attendance device',
       settingsTitle: 'Workshop devices',
       settingsHint: 'A tablet or a laptop with a camera by the door. It only shows the attendance page.',

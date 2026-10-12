@@ -1332,6 +1332,7 @@ export class AttendanceService {
           userId: u.id,
           fullName: u.fullName,
           role: u.role,
+          avatarUrl: u.avatarUrl,
           hasFace: withFace.has(u.id),
           schedule: u.attendanceSchedule ?? null,
         })),

@@ -2,23 +2,30 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   CalendarCheck2,
-  CalendarClock,
-  MapPin,
-  PartyPopper,
-  Wallet,
+  Check,
+  Pencil,
   ScanFace,
   Smartphone,
   Tablet,
   Trash2,
+  type LucideIcon,
 } from 'lucide-react';
 import { useFormatDate, useLabels, useTranslation } from '@/i18n';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
-import { ConfirmDialog, InfoCallout, LoadingState } from '@/components/common';
+import { ConfirmDialog, InfoCallout, LoadingState, UserAvatar } from '@/components/common';
 import { PersonCell } from '@/components/common/PersonCell';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
@@ -101,38 +108,91 @@ function toRules(f: FormState): AttendanceRules | null {
   };
 }
 
-function Section({
-  icon: Icon,
+/** Sozlamalar ro'yxatining bir qatori: chapda nima va nega, o'ngda boshqaruv. */
+function Row({
   title,
   hint,
   children,
 }: {
-  icon: typeof MapPin;
   title: string;
   hint?: string;
   children: React.ReactNode;
 }) {
   return (
-    <section className="space-y-3">
-      <div className="flex items-start gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-          <Icon className="size-4" />
-        </span>
-        <div className="min-w-0">
-          <p className="text-sm font-semibold">{title}</p>
-          {hint && <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p>}
-        </div>
+    <div className="grid gap-3 py-5 first:pt-0 last:pb-0 md:grid-cols-[minmax(0,15rem)_1fr] md:gap-8">
+      <div className="min-w-0">
+        <p className="text-sm font-semibold">{title}</p>
+        {hint && <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{hint}</p>}
       </div>
-      <div className="sm:pl-12">{children}</div>
-    </section>
+      <div className="min-w-0">{children}</div>
+    </div>
   );
 }
 
+/** Tanlanadigan katta tugma (belgilash usuli). */
+function MethodToggle({
+  icon: Icon,
+  title,
+  hint,
+  checked,
+  onChange,
+}: {
+  icon: LucideIcon;
+  title: string;
+  hint: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={checked}
+      onClick={() => onChange(!checked)}
+      className={cn(
+        'flex items-start gap-3 rounded-xl p-3.5 text-left ring-1 transition',
+        checked ? 'bg-primary/[0.07] ring-primary/40' : 'bg-muted/40 ring-transparent hover:bg-muted/70',
+      )}
+    >
+      <span
+        className={cn(
+          'flex size-9 shrink-0 items-center justify-center rounded-lg transition',
+          checked ? 'bg-primary text-primary-foreground' : 'bg-background text-muted-foreground',
+        )}
+      >
+        <Icon className="size-4" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center justify-between gap-2 text-sm font-semibold">
+          {title}
+          <span
+            className={cn(
+              'flex size-5 items-center justify-center rounded-full ring-1',
+              checked ? 'bg-primary text-primary-foreground ring-primary' : 'ring-border',
+            )}
+          >
+            {checked && <Check className="size-3" strokeWidth={3} />}
+          </span>
+        </span>
+        <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{hint}</span>
+      </span>
+    </button>
+  );
+}
+
+/** Qurilma «hozir ishlayapti»mi — so'nggi 15 daqiqada murojaat qilgan bo'lsa. */
+const KIOSK_ONLINE_MS = 15 * 60_000;
+
 /**
- * «Sozlamalar → Davomat»: o'chirgich, belgilash usullari, ish jadvali, sex
- * joyi, korxonadagi qurilmalar va xodimlarning shaxsiy jadvali — BITTA
- * joyda, chunki yoqishdan oldin hammasi ko'rinib turishi kerak (yuzi
- * kiritilmagan xodim belgilay olmaydi).
+ * «Sozlamalar → Davomat». To'rt blok, hammasi bitta joyda — yoqishdan oldin
+ * nima yetishmayotgani ko'rinsin:
+ * 1. holat va o'chirgich (+ hozirgi sozlama bitta qatorda);
+ * 2. qoidalar — chapda nima va nega, o'ngda boshqaruv; saqlash tugmasi
+ *    faqat o'zgarish bo'lganda pastda yopishib turadi;
+ * 3. korxonadagi qurilmalar — holati bilan, bo'sh bo'lsa qanday ulash;
+ * 4. xodimlar — jadval: kim, qaysi jadval, yuzi bormi, o'zgartirish.
+ *
+ * Avvalgi ko'rinish bir-biriga yopishgan bo'limlar va ustunsiz ro'yxat edi —
+ * foydalanuvchi «xunuk» degan.
  */
 export function AttendanceSettingsTab() {
   const { t } = useTranslation();
@@ -153,6 +213,8 @@ export function AttendanceSettingsTab() {
   const [connectOpen, setConnectOpen] = useState(false);
   const [revoking, setRevoking] = useState<AttendanceKiosk | null>(null);
   const [scheduling, setScheduling] = useState<AttendanceScheduleTarget | null>(null);
+  // Qurilma holati sahifa ochilgan payt bo'yicha (render ichida soat o'qilmaydi).
+  const [now] = useState(() => Date.now());
 
   if (isLoading || !data) return <LoadingState />;
 
@@ -162,7 +224,21 @@ export function AttendanceSettingsTab() {
   const rules = toRules(form);
   const location = formLocation(form);
   const dirty = JSON.stringify(toForm(data.rules)) !== JSON.stringify(form);
-  const withoutFace = data.staff.filter((s) => !s.hasFace && !s.schedule?.exempt);
+  const tracked = data.staff.filter((s) => !s.schedule?.exempt);
+  const withoutFace = tracked.filter((s) => !s.hasFace);
+  const custom = data.staff.filter((s) => s.schedule && !s.schedule.exempt).length;
+  const exempt = data.staff.length - tracked.length;
+  const kioskList = kiosks.data ?? [];
+
+  const daysText = (days: number[]) => days.map((d) => t(`attendance.weekdays.${d}`)).join(', ');
+  const summary = [
+    [data.rules.methods.phone && t('attendance.settings.method.phone'), data.rules.methods.kiosk && t('attendance.settings.method.kiosk')]
+      .filter(Boolean)
+      .join(' + '),
+    `${formatMinuteOfDay(data.rules.workStart)}–${formatMinuteOfDay(data.rules.workEnd)}`,
+    daysText(data.rules.workDays),
+    t(data.rules.location ? 'attendance.settings.summary.locationSet' : 'attendance.settings.summary.noLocation'),
+  ];
 
   // Menyu bandi `/companies/branding` bayrog'iga qaraydi.
   const refreshNav = () =>
@@ -208,14 +284,28 @@ export function AttendanceSettingsTab() {
       onError: (err) => appToast.fromError(err),
     });
 
+  const scheduleLabel = (s: (typeof data.staff)[number]) => {
+    const own = s.schedule;
+    if (own?.exempt) return { text: t('attendance.schedule.exemptShort'), tone: 'muted' as const };
+    if (own) {
+      return {
+        text: `${formatMinuteOfDay(own.workStart ?? data.rules.workStart)}–${formatMinuteOfDay(own.workEnd ?? data.rules.workEnd)}`,
+        sub: own.workDays ? daysText(own.workDays) : null,
+        tone: 'custom' as const,
+      };
+    }
+    return { text: t('attendance.schedule.companyShort'), tone: 'default' as const };
+  };
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 pb-20">
+      {/* 1. Holat */}
       <Card>
-        <CardContent className="space-y-5 p-5 sm:p-6">
-          <div className="flex items-center gap-3.5">
+        <CardContent className="space-y-4 p-5 sm:p-6">
+          <div className="flex items-start gap-4">
             <span
               className={cn(
-                'flex size-12 shrink-0 items-center justify-center rounded-2xl',
+                'flex size-12 shrink-0 items-center justify-center rounded-xl',
                 data.enabled
                   ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400'
                   : 'bg-primary/10 text-primary',
@@ -223,31 +313,40 @@ export function AttendanceSettingsTab() {
             >
               <CalendarCheck2 className="size-6" />
             </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-muted-foreground">
+            <div className="min-w-0 flex-1 space-y-1">
+              <p className="flex items-center gap-2 text-xl font-bold tracking-tight">
                 {t('attendance.settings.title')}
-              </p>
-              <p className="flex items-center gap-2 text-xl font-bold tracking-tight sm:text-2xl">
                 <span
                   className={cn(
-                    'size-2 shrink-0 rounded-full',
-                    data.enabled ? 'bg-emerald-500' : 'bg-muted-foreground/40',
+                    'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold',
+                    data.enabled
+                      ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
+                      : 'bg-muted text-muted-foreground',
                   )}
-                />
-                {t(data.enabled ? 'attendance.settings.on' : 'attendance.settings.off')}
+                >
+                  <span
+                    className={cn(
+                      'size-1.5 rounded-full',
+                      data.enabled ? 'bg-emerald-500' : 'bg-muted-foreground/50',
+                    )}
+                  />
+                  {t(data.enabled ? 'attendance.settings.on' : 'attendance.settings.off')}
+                </span>
               </p>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                {t('attendance.settings.description')}
+              </p>
+              {data.enabled && (
+                <p className="text-sm font-medium text-foreground/80">{summary.join(' · ')}</p>
+              )}
             </div>
             <Switch
               checked={data.enabled}
               disabled={update.isPending || (!data.enabled && !data.engineReady)}
               aria-label={t('attendance.settings.title')}
-              className="scale-125"
               onCheckedChange={toggle}
             />
           </div>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {t('attendance.settings.description')}
-          </p>
           {!data.engineReady && (
             <InfoCallout tone="warning">{t('faceLogin.settings.engineMissing')}</InfoCallout>
           )}
@@ -262,147 +361,111 @@ export function AttendanceSettingsTab() {
         </CardContent>
       </Card>
 
+      {/* 2. Qoidalar */}
       <Card>
-        <CardContent className="space-y-6 p-5 sm:p-6">
-          <Section
-            icon={ScanFace}
-            title={t('attendance.settings.methods')}
-            hint={t('attendance.settings.methodsHint')}
-          >
-            <div className="grid gap-2 sm:grid-cols-2">
-              {(
-                [
-                  ['phone', Smartphone],
-                  ['kiosk', Tablet],
-                ] as const
-              ).map(([key, Icon]) => (
-                <label
-                  key={key}
-                  className="flex items-start gap-3 rounded-xl bg-muted/40 p-3.5"
-                >
-                  <Switch
-                    checked={form[key]}
-                    onCheckedChange={(v) => set(key, v)}
-                    className="mt-0.5"
-                  />
-                  <span className="min-w-0 space-y-0.5">
-                    <span className="flex items-center gap-1.5 text-sm font-semibold">
-                      <Icon className="size-4" />
-                      {t(`attendance.settings.method.${key}`)}
-                    </span>
-                    <span className="block text-xs leading-relaxed text-muted-foreground">
-                      {t(`attendance.settings.method.${key}Hint`)}
-                    </span>
-                  </span>
-                </label>
-              ))}
-            </div>
-          </Section>
-
-          <Section
-            icon={CalendarClock}
-            title={t('attendance.settings.schedule')}
-            hint={t('attendance.settings.scheduleHint')}
-          >
-            <div className="space-y-3">
-              <div className="grid gap-3 sm:grid-cols-3">
-                <label className="space-y-1.5 text-xs font-medium text-muted-foreground">
-                  {t('attendance.settings.workStart')}
-                  <Input
-                    type="time"
-                    value={form.workStart}
-                    onChange={(e) => set('workStart', e.target.value)}
-                  />
-                </label>
-                <label className="space-y-1.5 text-xs font-medium text-muted-foreground">
-                  {t('attendance.settings.workEnd')}
-                  <Input
-                    type="time"
-                    value={form.workEnd}
-                    onChange={(e) => set('workEnd', e.target.value)}
-                  />
-                </label>
-                <label className="space-y-1.5 text-xs font-medium text-muted-foreground">
-                  {t('attendance.settings.grace')}
-                  <Input
-                    type="number"
-                    min={0}
-                    max={120}
-                    value={form.graceMinutes}
-                    onChange={(e) => set('graceMinutes', e.target.value)}
-                  />
-                </label>
+        <CardContent className="p-5 sm:p-6">
+          <p className="mb-5 text-base font-semibold">{t('attendance.settings.rulesTitle')}</p>
+          <div className="divide-y divide-border/60 dark:divide-white/10">
+            <Row title={t('attendance.settings.methods')} hint={t('attendance.settings.methodsHint')}>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <MethodToggle
+                  icon={Smartphone}
+                  title={t('attendance.settings.method.phone')}
+                  hint={t('attendance.settings.method.phoneHint')}
+                  checked={form.phone}
+                  onChange={(v) => set('phone', v)}
+                />
+                <MethodToggle
+                  icon={Tablet}
+                  title={t('attendance.settings.method.kiosk')}
+                  hint={t('attendance.settings.method.kioskHint')}
+                  checked={form.kiosk}
+                  onChange={(v) => set('kiosk', v)}
+                />
               </div>
-              <WeekdayPicker value={form.workDays} onChange={(d) => set('workDays', d)} />
-            </div>
-          </Section>
+            </Row>
 
-          <Section
-            icon={Wallet}
-            title={t('attendance.pay.title')}
-            hint={t('attendance.pay.hint')}
-          >
-            <label className="flex items-start gap-3 rounded-xl bg-muted/40 p-3.5">
-              <Switch
-                checked={form.paysWorkDay}
-                onCheckedChange={(v) => set('paysWorkDay', v)}
-                className="mt-0.5"
+            <Row title={t('attendance.settings.schedule')} hint={t('attendance.settings.scheduleHint')}>
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-end gap-3">
+                  <label className="space-y-1.5 text-xs font-medium text-muted-foreground">
+                    {t('attendance.settings.workStart')}
+                    <Input
+                      type="time"
+                      value={form.workStart}
+                      onChange={(e) => set('workStart', e.target.value)}
+                      className="w-32"
+                    />
+                  </label>
+                  <span className="pb-2.5 text-muted-foreground">—</span>
+                  <label className="space-y-1.5 text-xs font-medium text-muted-foreground">
+                    {t('attendance.settings.workEnd')}
+                    <Input
+                      type="time"
+                      value={form.workEnd}
+                      onChange={(e) => set('workEnd', e.target.value)}
+                      className="w-32"
+                    />
+                  </label>
+                  <label className="space-y-1.5 text-xs font-medium text-muted-foreground">
+                    {t('attendance.settings.grace')}
+                    <Input
+                      type="number"
+                      min={0}
+                      max={120}
+                      value={form.graceMinutes}
+                      onChange={(e) => set('graceMinutes', e.target.value)}
+                      className="w-28"
+                    />
+                  </label>
+                </div>
+                <WeekdayPicker value={form.workDays} onChange={(d) => set('workDays', d)} />
+              </div>
+            </Row>
+
+            <Row title={t('attendance.holidays.title')} hint={t('attendance.holidays.hint')}>
+              <HolidayEditor value={form.holidays} onChange={(h) => set('holidays', h)} />
+            </Row>
+
+            <Row title={t('attendance.settings.location')} hint={t('attendance.settings.locationHint')}>
+              <WorkshopLocationPicker
+                value={location}
+                onChange={(next) =>
+                  setDraft({
+                    ...form,
+                    lat: next ? String(next.lat) : '',
+                    lng: next ? String(next.lng) : '',
+                    radius: String(next?.radius ?? DEFAULT_RADIUS),
+                  })
+                }
               />
-              <span className="min-w-0 space-y-0.5">
-                <span className="block text-sm font-semibold">{t('attendance.pay.toggle')}</span>
-                <span className="block text-xs leading-relaxed text-muted-foreground">
-                  {t('attendance.pay.toggleHint')}
+            </Row>
+
+            <Row title={t('attendance.pay.title')} hint={t('attendance.pay.hint')}>
+              <label className="flex items-start gap-3 rounded-xl bg-muted/40 p-3.5">
+                <span className="min-w-0 flex-1 space-y-0.5">
+                  <span className="block text-sm font-semibold">{t('attendance.pay.toggle')}</span>
+                  <span className="block text-xs leading-relaxed text-muted-foreground">
+                    {t('attendance.pay.toggleHint')}
+                  </span>
                 </span>
-              </span>
-            </label>
-          </Section>
-
-          <Section
-            icon={PartyPopper}
-            title={t('attendance.holidays.title')}
-            hint={t('attendance.holidays.hint')}
-          >
-            <HolidayEditor value={form.holidays} onChange={(h) => set('holidays', h)} />
-          </Section>
-
-          <Section
-            icon={MapPin}
-            title={t('attendance.settings.location')}
-            hint={t('attendance.settings.locationHint')}
-          >
-            <WorkshopLocationPicker
-              value={location}
-              onChange={(next) =>
-                setDraft({
-                  ...form,
-                  lat: next ? String(next.lat) : '',
-                  lng: next ? String(next.lng) : '',
-                  radius: String(next?.radius ?? DEFAULT_RADIUS),
-                })
-              }
-            />
-          </Section>
-
-          <div className="flex justify-end">
-            <Button
-              type="button"
-              disabled={!dirty || !rules || update.isPending}
-              onClick={save}
-            >
-              {t('common.actions.save')}
-            </Button>
+                <Switch
+                  checked={form.paysWorkDay}
+                  onCheckedChange={(v) => set('paysWorkDay', v)}
+                />
+              </label>
+            </Row>
           </div>
         </CardContent>
       </Card>
 
+      {/* 3. Qurilmalar */}
       <Card>
         <CardContent className="space-y-4 p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 space-y-0.5">
               <p className="text-base font-semibold">{t('attendance.kiosk.settingsTitle')}</p>
-              <p className="text-sm text-muted-foreground">
-                {t('attendance.kiosk.settingsHint')}
-              </p>
+              <p className="text-sm text-muted-foreground">{t('attendance.kiosk.settingsHint')}</p>
             </div>
             <Button
               type="button"
@@ -417,100 +480,193 @@ export function AttendanceSettingsTab() {
               {t('attendance.kiosk.connect')}
             </Button>
           </div>
-          {(kiosks.data ?? []).length === 0 ? (
-            <p className="rounded-xl bg-muted/40 px-4 py-6 text-center text-sm text-muted-foreground">
-              {t('attendance.kiosk.none')}
-            </p>
-          ) : (
-            <ul className="space-y-2">
-              {(kiosks.data ?? []).map((k) => (
-                <li key={k.id} className="flex items-center gap-3 rounded-xl bg-muted/40 p-3">
-                  <Tablet className="size-5 shrink-0 text-muted-foreground" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold">{k.name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {k.lastSeenAt
-                        ? t('attendance.kiosk.lastSeen', { date: formatDate(k.lastSeenAt) })
-                        : t('attendance.kiosk.neverSeen')}
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t('attendance.kiosk.revoke')}
-                    onClick={() => setRevoking(k)}
-                  >
-                    <Trash2 className="size-4" />
-                  </Button>
+          {kioskList.length === 0 ? (
+            <ol className="grid gap-2 sm:grid-cols-3">
+              {(['one', 'two', 'three'] as const).map((step, i) => (
+                <li key={step} className="flex gap-3 rounded-xl bg-muted/40 p-3.5">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-background text-sm font-semibold text-muted-foreground">
+                    {i + 1}
+                  </span>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {t(`attendance.kiosk.steps.${step}`)}
+                  </p>
                 </li>
               ))}
+            </ol>
+          ) : (
+            <ul className="divide-y divide-border/60 rounded-xl ring-1 ring-border/60 dark:divide-white/10">
+              {kioskList.map((k) => {
+                const online =
+                  k.lastSeenAt != null && now - new Date(k.lastSeenAt).getTime() < KIOSK_ONLINE_MS;
+                return (
+                  <li key={k.id} className="flex items-center gap-3 px-4 py-3">
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                      <Tablet className="size-4" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold">{k.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {k.lastSeenAt
+                          ? t('attendance.kiosk.lastSeen', { date: formatDate(k.lastSeenAt) })
+                          : t('attendance.kiosk.neverSeen')}
+                      </p>
+                    </div>
+                    <span
+                      className={cn(
+                        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium',
+                        online
+                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
+                          : 'bg-muted text-muted-foreground',
+                      )}
+                    >
+                      <span className={cn('size-1.5 rounded-full', online ? 'bg-emerald-500' : 'bg-muted-foreground/50')} />
+                      {t(online ? 'attendance.kiosk.online' : 'attendance.kiosk.offline')}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={t('attendance.kiosk.revoke')}
+                      onClick={() => setRevoking(k)}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </CardContent>
       </Card>
 
+      {/* 4. Xodimlar */}
       <Card>
         <CardContent className="space-y-4 p-5 sm:p-6">
           <div className="space-y-0.5">
             <p className="text-base font-semibold">{t('attendance.settings.staffTitle')}</p>
             <p className="text-sm text-muted-foreground">
-              {t('attendance.settings.staffHint')}
+              {[
+                t('attendance.settings.staffCount', { count: tracked.length }),
+                custom > 0 && t('attendance.settings.staffCustom', { count: custom }),
+                exempt > 0 && t('attendance.settings.staffExempt', { count: exempt }),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </p>
           </div>
-          <ul className="divide-y divide-border/50 dark:divide-white/10">
-            {data.staff.map((s) => {
-              const own = s.schedule;
-              return (
-                <li key={s.userId} className="flex flex-wrap items-center gap-3 py-2.5">
-                  <div className="min-w-0 flex-1">
-                    <PersonCell
-                      name={s.fullName}
-                      role={s.role}
-                      roleLabel={labels.roles[s.role as keyof typeof labels.roles]}
-                    />
-                    <p className="mt-1.5 text-xs text-muted-foreground">
-                      {own?.exempt
-                        ? t('attendance.schedule.exemptShort')
-                        : own
-                          ? t('attendance.schedule.custom', {
-                              start: formatMinuteOfDay(own.workStart ?? data.rules.workStart),
-                              end: formatMinuteOfDay(own.workEnd ?? data.rules.workEnd),
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t('attendance.columns.employee')}</TableHead>
+                <TableHead>{t('attendance.settings.columns.schedule')}</TableHead>
+                <TableHead>{t('attendance.settings.columns.face')}</TableHead>
+                <TableHead className="w-10" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {[...data.staff]
+                // Ish qolganlar tepada: yuzi yo'q, keyin qolganlar.
+                .sort(
+                  (a, b) =>
+                    Number(a.hasFace || a.schedule?.exempt === true) -
+                      Number(b.hasFace || b.schedule?.exempt === true) ||
+                    a.fullName.localeCompare(b.fullName),
+                )
+                .map((s) => {
+                  const own = s.schedule;
+                  const sch = scheduleLabel(s);
+                  return (
+                    <TableRow key={s.userId}>
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <UserAvatar avatarUrl={s.avatarUrl} fullName={s.fullName} className="size-9" />
+                          <PersonCell
+                            name={s.fullName}
+                            role={s.role}
+                            roleLabel={labels.roles[s.role as keyof typeof labels.roles]}
+                          />
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <p
+                          className={cn(
+                            'text-sm',
+                            sch.tone === 'custom'
+                              ? 'font-semibold tabular-nums'
+                              : 'text-muted-foreground',
+                          )}
+                        >
+                          {sch.text}
+                        </p>
+                        {sch.tone === 'custom' && sch.sub && (
+                          <p className="text-xs text-muted-foreground">{sch.sub}</p>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {own?.exempt ? (
+                          <span className="text-sm text-muted-foreground">—</span>
+                        ) : s.hasFace ? (
+                          <span className="inline-flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-400">
+                            <Check className="size-4" />
+                            {t('attendance.settings.faceReady')}
+                          </span>
+                        ) : (
+                          <Link
+                            to="/settings?tab=face-login"
+                            className="inline-flex items-center gap-1.5 text-sm font-medium text-amber-700 hover:underline dark:text-amber-400"
+                          >
+                            <ScanFace className="size-4" />
+                            {t('attendance.settings.faceMissing')}
+                          </Link>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={t('attendance.schedule.title')}
+                          title={t('attendance.schedule.title')}
+                          onClick={() =>
+                            setScheduling({
+                              userId: s.userId,
+                              fullName: s.fullName,
+                              own,
+                              effective: {
+                                workStart: own?.workStart ?? data.rules.workStart,
+                                workEnd: own?.workEnd ?? data.rules.workEnd,
+                                workDays: own?.workDays ?? data.rules.workDays,
+                              },
                             })
-                          : t('attendance.schedule.company')}
-                      {!s.hasFace && !own?.exempt && (
-                        <span className="text-amber-600 dark:text-amber-400">
-                          {' · '}
-                          {t('attendance.board.noFace')}
-                        </span>
-                      )}
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() =>
-                      setScheduling({
-                        userId: s.userId,
-                        fullName: s.fullName,
-                        own,
-                        effective: {
-                          workStart: own?.workStart ?? data.rules.workStart,
-                          workEnd: own?.workEnd ?? data.rules.workEnd,
-                          workDays: own?.workDays ?? data.rules.workDays,
-                        },
-                      })
-                    }
-                  >
-                    {t('attendance.schedule.change')}
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
+                          }
+                        >
+                          <Pencil className="size-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+            </TableBody>
+          </Table>
         </CardContent>
       </Card>
+
+      {/* Saqlash — faqat o'zgarish bo'lganda, ekran pastida yopishib turadi. */}
+      {dirty && (
+        <div className="sticky bottom-4 z-20">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card px-4 py-3 shadow-lg ring-1 ring-border">
+            <p className="text-sm font-medium">{t('attendance.settings.unsaved')}</p>
+            <div className="flex gap-2">
+              <Button type="button" variant="ghost" onClick={() => setDraft(null)}>
+                {t('common.actions.cancel')}
+              </Button>
+              <Button type="button" disabled={!rules || update.isPending} onClick={save}>
+                {t('common.actions.save')}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <ConfirmDialog
         open={connectOpen}

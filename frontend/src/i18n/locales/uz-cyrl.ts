@@ -11446,6 +11446,7 @@ export const uzCyrl: TranslationSchema = {
       savedToast: 'Давомат сақланди',
     },
     schedule: {
+      companyShort: 'Корхона жадвали',
       hours: 'Иш вақти ва кунлари',
       ownNow: 'шахсий жадвал',
       companyNow: 'корхона жадвали',
@@ -11460,6 +11461,21 @@ export const uzCyrl: TranslationSchema = {
       savedToast: 'Жадвал сақланди',
     },
     settings: {
+      rulesTitle: 'Қоидалар',
+      unsaved: 'Ўзгаришлар сақланмаган',
+      staffCount: '{{count}} ходимдан давомат сўралади',
+      staffCustom: '{{count}} тасида шахсий жадвал',
+      staffExempt: '{{count}} таси озод',
+      faceReady: 'Киритилган',
+      faceMissing: 'Киритилмаган',
+      summary: {
+        locationSet: 'цех жойи белгиланган',
+        noLocation: 'цех жойи белгиланмаган',
+      },
+      columns: {
+        schedule: 'Жадвал',
+        face: 'Юз',
+      },
       title: 'Давомат',
       on: 'Ёқилган',
       off: 'Ўчирилган',
@@ -11506,6 +11522,13 @@ export const uzCyrl: TranslationSchema = {
       staffHint: 'Сменада ишлайдиган ёки бошқа вақтда келадиган ходимга шахсий жадвал беринг.',
     },
     kiosk: {
+      online: 'Ишлаяпти',
+      offline: 'Фаол эмас',
+      steps: {
+        one: 'Планшет ёки камерали ноутбукни цех эшиги олдига қўйинг.',
+        two: 'Шу қурилмада тизимга киринг ва бу ерда «Шу қурилмани улаш» ни босинг.',
+        three: 'Қурилмада давомат саҳифаси очилади — ходимлар камерага қараб белгилайди.',
+      },
       title: 'Давомат қурилмаси',
       settingsTitle: 'Корхонадаги қурилмалар',
       settingsHint: 'Эшик олдига қўйиладиган планшет ёки камерали ноутбук. Унда фақат давомат саҳифаси очилади.',
