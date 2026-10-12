@@ -79,13 +79,23 @@ describe('yuz orqali kirish — mijozlar', () => {
   });
 
   it('rozilik va kirish izohi saqlanadigan narsani AYTADI', () => {
-    // Rad etilgan urinish kadrlari 90 kun saqlanadi — matn buni yashirsa,
-    // rozilik yolg'on bo'lib qoladi (CLAUDE.md: saqlanadigan narsa o'zgarsa
-    // matn ham o'zgaradi). «Saqlanmaydi» deb qayta yozilsa bu test qizil.
+    // Rad etilgan urinish kadrlari 90 kun saqlanadi — izoh buni yashirsa,
+    // yolg'on bo'lib qoladi (CLAUDE.md: saqlanadigan narsa o'zgarsa matn ham
+    // o'zgaradi). «Saqlanmaydi» deb qayta yozilsa bu test qizil.
+    // Rozilik matni ATAYLAB qisqa (foydalanuvchi: «muddat kerak emas») —
+    // muddatni aytmaydi, lekin rasm SAQLANISHI va suratga olinishini aytadi.
+    const CONSENT_STORES: Record<string, RegExp> = {
+      'uz-latn': /saqlanishiga.*suratga olinib/,
+      'uz-cyrl': /сақланишига.*суратга олиниб/,
+      ru: /хранение.*фотопроверку/,
+      en: /stored.*photographed/,
+    };
     for (const loc of ['uz-latn', 'uz-cyrl', 'ru', 'en']) {
       const text = read(`frontend/src/i18n/locales/${loc}.ts`);
       const block = text.slice(text.indexOf('\n  faceLogin: {'));
-      for (const key of ['consent', 'secureNote', 'privacy']) {
+      const consent = block.match(/\n      consent: ([^\n]+)/)?.[1] ?? '';
+      expect({ loc, stores: CONSENT_STORES[loc].test(consent) }).toEqual({ loc, stores: true });
+      for (const key of ['secureNote', 'privacy']) {
         const line = block.match(new RegExp(`\\n      ${key}: ([^\\n]+)`))?.[1] ?? '';
         expect({ loc, key, has90: line.includes('90') }).toEqual({
           loc,

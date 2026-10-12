@@ -2400,9 +2400,11 @@ ichkarida bo'lgan begona odam 7 kun qolavermasin. Kechikish — ko'pi bilan
   egasiga havolasiz). Guardlar: `face-attempts.spec.ts`,
   `face-login-flow.spec.ts`.
 - **Rozilik majburiy** (`consent_at`): yuz — biometrik ma'lumot. Rozilik
-  matni rasm, iz VA rad etilgan urinish kadrlari (90 kun) saqlanishini
-  aytadi — saqlanadigan narsa o'zgarsa matnni ham yangila (guard:
-  `face-login.spec.ts`, uchala matnda «90»).
+  matni ATAYLAB QISQA: rasm saqlanishi va kirish/davomatda suratga olinishi.
+  Muddat («90 kun») va tafsilot unda YO'Q — foydalanuvchi «kerak emas»
+  degan. Lekin matn saqlanishni YASHIRMAYDI (guard: `face-login.spec.ts`
+  roziliqda «saqlanadi + suratga olinadi» ni, `secureNote` / `privacy` da
+  «90» ni tekshiradi).
 - **Rahbar o'z yuzisiz YOQA OLMAYDI** (`assertCanEnable`) va yoniq
   paytda o'z yuzini o'chira olmaydi — aks holda o'zini qulflab qo'yardi.
 - **Super admin tekshirilmaydi** (platformaniki). Platforma sozlamani
@@ -2578,8 +2580,8 @@ amaldagi chipta bilan (`GET /attendance/kiosk/ticket/:ticket/photo`,
 birovning rasmini ochib bo'lmaydi.
 
 **Xodim ekranlarida saqlash muddati haqida izoh YO'Q** (foydalanuvchi:
-«izoh ko'payib ketgan»). Suratning 90 kun saqlanishi rozilik matnida va
-rahbarning sozlamalarida aytiladi — belgilash ekranida emas.
+«izoh ko'payib ketgan»). Suratning 90 kun saqlanishi faqat rahbarning
+sozlamalarida aytiladi — belgilash ekranida ham, rozilikda ham emas.
 
 **Hukmlar sof funksiyalarda:** jadval, kechikish, joy, kun holati —
 `common/settings/attendance-rules.ts`; yuz — `face-auth/face-rules.ts`.
@@ -2630,8 +2632,9 @@ qurilma ham) — aks holda «kechikdi» ikki usulda ikki xil hisoblanardi.
   turadi — `attendance_challenges.photo`, tasdiqlangach tozalanadi).
   Yuz O'TMAGAN urinish kadrlari saqlanmaydi. Vaqt qo'lda tuzatilsa o'sha
   tomonning surati o'chadi (u endi o'sha vaqtga tegishli emas). Xodimga
-  belgilash oynasida va qurilmada ochiq aytiladi, rozilik matni ham shuni
-  aytadi — saqlanadigan narsa o'zgarsa matnlarni ham yangila.
+  belgilash ekranlarida aytilMAYDI (foydalanuvchi: «izoh ko'payib
+  ketgan») — rozilik matni suratga olinishini qisqa aytadi, muddat
+  rahbarning sozlamalarida.
 - **Sinov jadvali kirishnikidan ALOHIDA** (`attendance_challenges`):
   `auth_face_challenges` dagi sinov o'tsa TOKEN beriladi, bitta jadval
   parolsiz token olish yo'lini ochardi. Yuz xatosi 401 EMAS, 400 —

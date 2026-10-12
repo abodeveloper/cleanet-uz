@@ -4803,7 +4803,7 @@ export const en: TranslationSchema = {
       title: 'Add face',
       titleReplace: 'Replace face',
       hint: 'The employee looks straight at the camera: face well lit, no glasses or mask, one person in frame.',
-      consent: 'The employee agrees to their face photo and its numeric face print being stored for sign-in and attendance checks, and to the photo taken at each attendance check-in and frames from failed face sign-in attempts being kept for 90 days.',
+      consent: 'The employee agrees to their face photo being stored and to being photographed for checks at sign-in and attendance.',
       capture: 'Take photo',
       saving: 'Saving…',
       upload: 'Upload photo',

@@ -4821,7 +4821,7 @@ export const uzLatn = {
       title: 'Yuzni kiritish',
       titleReplace: 'Yuzni almashtirish',
       hint: 'Xodim kameraga to‘g‘ri qarasin: yuz yorug‘da, ko‘zoynak va niqobsiz, kadrda bitta odam.',
-      consent: 'Xodim yuz rasmi va uning raqamli izi kirishda va davomatni belgilashda tekshirish uchun saqlanishiga, davomat belgilangan paytdagi surat va yuz mos kelmagan kirish urinishlarining kadrlari esa 90 kun saqlanishiga rozi.',
+      consent: 'Xodim yuz rasmi saqlanishiga hamda kirish va davomat paytida suratga olinib tekshirilishiga rozi.',
       capture: 'Suratga olish',
       saving: 'Saqlanmoqda…',
       upload: 'Rasm yuklash',
