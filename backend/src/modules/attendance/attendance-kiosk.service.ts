@@ -22,8 +22,6 @@ import { FaceAuthService } from '../face-auth/face-auth.service';
 import {
   FACE_REJECT_MESSAGES,
   identifyFace,
-  isSecurityReject,
-  judgePresence,
   type FacePresenceReject,
   type FaceRejectReason,
 } from '../face-auth/face-rules';
@@ -248,16 +246,6 @@ export class AttendanceKioskService {
     };
   }
 
-  /** Tanimaganda xodim ismini o'zi tanlaydigan ro'yxat. */
-  async staff(kiosk: AttendanceKiosk) {
-    await this.context(kiosk);
-    const { tracked, faces } = await this.candidates(kiosk.companyId);
-    return faces
-      .map((f) => tracked.get(f.userId)!)
-      .map((u) => ({ userId: u.id, fullName: u.fullName }))
-      .sort((a, b) => a.fullName.localeCompare(b.fullName));
-  }
-
   private async ticket(
     kiosk: AttendanceKiosk,
     rules: AttendanceRules,
@@ -312,7 +300,10 @@ export class AttendanceKioskService {
         message: FACE_REJECT_MESSAGES[reason as FaceRejectReason],
       };
     }
-    // Tanimadi, ikki nomzod yaqin yoki tirik emas — tizim taxmin qilmaydi.
+    // Tanimadi, ikki nomzod yaqin yoki tirik emas — tizim taxmin qilmaydi,
+    // odam qayta qaraydi. Ism tanlash ATAYLAB yo'q: u yuzni yumshoqroq
+    // chegara (1:1) bilan solishtirar va eshik oldida butun ro'yxatni
+    // ko'rsatardi — hamkasbiga o'xshagan odam uning nomidan belgilay olardi.
     return { status: 'unknown' as const };
   }
 
@@ -331,47 +322,6 @@ export class AttendanceKioskService {
       verdict.similarity,
       frame,
     );
-  }
-
-  /** Xodim ismini o'zi tanladi — kadr AYNAN shu odam bilan solishtiriladi. */
-  async verify(
-    kiosk: AttendanceKiosk,
-    userId: string,
-    frame: Buffer | undefined,
-  ) {
-    if (!frame) throw new BadRequestException('Kadr yuborilmadi');
-    const ctx = await this.context(kiosk);
-    const user = await this.attendance.trackedUser(kiosk.companyId, userId);
-    const enrolled = await this.faceAuth.embeddingOf(user.id);
-    if (!enrolled) {
-      throw new BadRequestException(
-        'Bu xodimning yuzi tizimga kiritilmagan. Rahbarga murojaat qiling.',
-      );
-    }
-    const verdict = judgePresence(
-      await this.faceAuth.analyzeFrame(frame),
-      enrolled,
-    );
-    if (!verdict.ok) {
-      // Ismni tanlab, yuzi mos kelmadi — birovning nomidan belgilashga urinish.
-      if (isSecurityReject(verdict.reason)) {
-        await this.attendance.recordRejectedAttempt({
-          companyId: kiosk.companyId,
-          user,
-          source: 'kiosk',
-          reason: verdict.reason,
-          frame,
-        });
-      }
-      const out = this.rejected(verdict.reason);
-      return out.status === 'retry'
-        ? out
-        : {
-            status: 'retry' as const,
-            message: FACE_REJECT_MESSAGES.face_mismatch,
-          };
-    }
-    return this.ticket(kiosk, ctx.rules, user, verdict.similarity, frame);
   }
 
   /**

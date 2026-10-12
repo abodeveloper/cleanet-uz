@@ -2557,8 +2557,15 @@ planshetning O'ZIDA o'z paroli bilan tizimga kirishi kerak edi —
 foydalanuvchi «yangi xodim profili yarataymi?» deb chalkashgan, sexdagi
 ekranga rahbar parolini yozish esa xavfli. Oyna planshet ulanishini o'zi
 kutadi (ro'yxat har 3 soniyada). Tanimasa
-(`unknown` / `ambiguous`) tizim TAXMIN QILMAYDI — xodim ismini tanlaydi va
-kadr o'sha odam bilan solishtiriladi. Qurilma umumiy `api` mijozini
+(`unknown` / `ambiguous`) tizim TAXMIN QILMAYDI — odam qayta qaraydi
+(«Tanilmadi — kameraga to'g'ri qarang»); 2 daqiqa ichida 3 marta
+tanimasa: «yuzingiz kiritilmagan bo'lishi mumkin — rahbarga ayting».
+**Ismni ro'yxatdan TANLASH YO'Q va qaytarilmasin:** avval bor edi, lekin
+ism tanlanganda yuz YUMSHOQROQ chegara (1:1, 0.4; tanishda 0.5) bilan
+solishtirilardi — hamkasbiga o'xshagan odam uning nomidan belgilay olardi,
+eshik oldida esa butun xodimlar ro'yxati ko'rinib turardi (foydalanuvchi
+rad etgan). `kiosk/staff` va `kiosk/verify` olib tashlangan; guard
+`attendance-flow.spec.ts` va frontend `attendance.spec.ts`. Qurilma umumiy `api` mijozini
 ishlatmaydi (`modules/attendance/api/kiosk.api.ts`): uning 401 i
 «qurilma o'chirilgan», «sessiya tugadi» emas.
 
@@ -2789,9 +2796,11 @@ auditoriya, odatdagi qoida bo'yicha:
   allaqachon yozilgan. Xodim o'zi haqidagi kuzatuvchi xabarini olmaydi.
 
 **Yuz MOS KELMAGAN urinish yoziladi** (`recordRejectedAttempt`, tarixda
-`face_rejected`): kimdir xodimning hisobidan (telefonda) yoki uning ismini
-tanlab (qurilmada) belgilashga uringan. Faqat XAVFSIZLIK sababida
-(`isSecurityReject`) — sifat xatosi («yuz topilmadi») yozilmaydi. Kadr
+`face_rejected`): kimdir xodimning hisobidan (telefonda) belgilashga
+uringan. Faqat XAVFSIZLIK sababida
+(`isSecurityReject`) — sifat xatosi («yuz topilmadi») yozilmaydi.
+Hozir faqat TELEFONDA: qurilmada ism tanlash yo'q, ya'ni tanilmagan yuz
+kimning nomidan urinayotgani noma'lum. Kadr
 dalil bo'lib saqlanadi (bir akkauntga kuniga 5 tagacha), «Bugun» jadvalida
 qizil belgi chiqadi va u o'sha kunning tarixiga olib boradi
 (`?view=timesheet&user=&date=`).

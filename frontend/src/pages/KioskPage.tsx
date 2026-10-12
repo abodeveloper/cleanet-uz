@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Check, LogIn, LogOut, ScanFace, Search, TabletSmartphone, X } from 'lucide-react';
+import { Check, LogIn, LogOut, ScanFace, TabletSmartphone, X } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -30,7 +30,6 @@ type View =
   | { name: 'idle'; message?: string }
   | { name: 'busy' }
   | { name: 'confirm'; match: Matched }
-  | { name: 'pick' }
   | { name: 'done'; result: KioskConfirmResult };
 
 /** Tasdiqlash ekrani va natija shuncha vaqtdan keyin o'zi yopiladi. */
@@ -47,6 +46,14 @@ const AUTO_CONFIRM_SECONDS = 5;
  * haqiqatan ketayotgan odam «Ishdan ketyapman» ni bosishga ulgursin.
  */
 const REPEAT_CLOSE_SECONDS = 8;
+/**
+ * Ketma-ket shuncha marta tanimasa — «rahbarga ayting». Ism ro'yxatidan
+ * tanlash ATAYLAB yo'q: u yuzni yumshoqroq chegara bilan solishtirar va
+ * eshik oldida butun xodimlar ro'yxatini ko'rsatardi.
+ */
+const MAX_MISSES = 3;
+/** Shundan eski tanimaslik sanalmaydi — keyingi odam oldingisining hisobini olmasin. */
+const MISS_WINDOW_MS = 2 * 60_000;
 
 function useClock() {
   const [now, setNow] = useState(() => new Date());
@@ -60,8 +67,8 @@ function useClock() {
 /**
  * Korxonadagi davomat qurilmasi — sex eshigi oldidagi planshetda doim ochiq
  * turadigan sahifa. Xodim hisobiga kirmaydi: kameraga qaraydi, tizim uni
- * taniydi va «ishga keldingizmi?» deb so'raydi. Tanimasa — ismini o'zi
- * tanlaydi va yuz o'sha odam bilan solishtiriladi.
+ * taniydi va kelish yoki ketishni o'zi aniqlaydi. Tanimasa — odam qayta
+ * qaraydi; bir necha marta tanimasa rahbarga murojaat qiladi.
  *
  * Sahifa doim qorong'i (`dark`): yuz yorug'roq ko'rinadi va ekran kun
  * bo'yi yonib turganda ko'zni charchatmaydi.
@@ -104,18 +111,10 @@ export function KioskPage() {
   const camera = useFaceCamera(active);
   const clock = useClock();
   const [view, setView] = useState<View>({ name: 'idle' });
-  const [pickFor, setPickFor] = useState<string | null>(null);
-  const [search, setSearch] = useState('');
-  const staff = useQuery({
-    queryKey: ['attendance', 'kiosk', 'staff'],
-    queryFn: kioskApi.staff,
-    enabled: active && view.name === 'pick',
-  });
   const timer = useRef<number | null>(null);
+  const misses = useRef<number[]>([]);
 
   const reset = useCallback((message?: string) => {
-    setPickFor(null);
-    setSearch('');
     setView({ name: 'idle', message });
   }, []);
 
@@ -126,7 +125,7 @@ export function KioskPage() {
   // Tasdiqlash va natija ekranida qolib ketilmasin: keyingi odam kutyapti.
   useEffect(() => {
     if (timer.current) window.clearTimeout(timer.current);
-    if (view.name === 'confirm' || view.name === 'pick') {
+    if (view.name === 'confirm') {
       timer.current = window.setTimeout(() => reset(), CONFIRM_TIMEOUT_MS);
     } else if (view.name === 'done') {
       timer.current = window.setTimeout(() => reset(), DONE_TIMEOUT_MS);
@@ -146,26 +145,28 @@ export function KioskPage() {
   };
 
   const onResult = (result: KioskIdentifyResult) => {
-    if (result.status === 'matched') setView({ name: 'confirm', match: result });
-    else if (result.status === 'retry') reset(result.message);
-    else setView({ name: 'pick' });
+    if (result.status === 'matched') {
+      misses.current = [];
+      setView({ name: 'confirm', match: result });
+    } else if (result.status === 'retry') {
+      reset(result.message);
+    } else {
+      const now = Date.now();
+      misses.current = [...misses.current.filter((at) => now - at < MISS_WINDOW_MS), now];
+      reset(
+        t(
+          misses.current.length >= MAX_MISSES
+            ? 'attendance.kiosk.notRecognizedFinal'
+            : 'attendance.kiosk.notRecognized',
+        ),
+      );
+    }
   };
 
   const scan = async () => {
     setView({ name: 'busy' });
     try {
       onResult(await kioskApi.identify(await camera.capture()));
-    } catch (err) {
-      handle(err);
-    }
-  };
-
-  const verify = async (userId: string) => {
-    setPickFor(userId);
-    try {
-      const result = await kioskApi.verify(userId, await camera.capture());
-      if (result.status === 'matched') setView({ name: 'confirm', match: result });
-      else reset(result.status === 'retry' ? result.message : t('attendance.kiosk.failed'));
     } catch (err) {
       handle(err);
     }
@@ -180,16 +181,10 @@ export function KioskPage() {
     }
   };
 
-  const people = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return (staff.data ?? []).filter((u) => !q || u.fullName.toLowerCase().includes(q));
-  }, [staff.data, search]);
-
   const idleMessage = view.name === 'idle' ? view.message : undefined;
   const cameraVisible = view.name === 'idle' || view.name === 'busy';
   // Kamera elementi BITTA va doim sahnada: ko'rinish almashganda qayta
   // yaratilsa oqim yangi elementga ulanmaydi va doira qorayib qoladi.
-  // Yashirilganda ham kadr olinadi (ism tanlanganda).
   const cameraNode = active ? (
     <div
       className={cn(
@@ -341,46 +336,6 @@ export function KioskPage() {
     );
   }
 
-  if (view.name === 'pick') {
-    return shell(
-      <div className="flex w-full max-w-lg flex-col gap-4">
-        <div className="space-y-1">
-          <p className="text-2xl font-semibold">{t('attendance.kiosk.pickTitle')}</p>
-          <p className="text-sm text-foreground/60">{t('attendance.kiosk.pickHint')}</p>
-        </div>
-        <div className="relative">
-          <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-foreground/40" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t('attendance.kiosk.search')}
-            className="h-12 pl-9 text-base"
-          />
-        </div>
-        <ul className="max-h-[50vh] space-y-1.5 overflow-y-auto text-left">
-          {people.map((u) => (
-            <li key={u.userId}>
-              <button
-                type="button"
-                disabled={pickFor !== null}
-                onClick={() => void verify(u.userId)}
-                className={cn(
-                  'flex h-14 w-full items-center rounded-xl bg-white/5 px-4 text-lg font-medium transition hover:bg-white/10',
-                  pickFor === u.userId && 'bg-primary/20',
-                )}
-              >
-                {u.fullName}
-              </button>
-            </li>
-          ))}
-        </ul>
-        <Button type="button" variant="ghost" className="h-12" onClick={() => reset()}>
-          {t('attendance.kiosk.cancel')}
-        </Button>
-      </div>,
-    );
-  }
-
   return shell(
     <>
       <div className="min-h-14 space-y-1" aria-live="polite">
@@ -403,15 +358,6 @@ export function KioskPage() {
         >
           <ScanFace className="size-6" />
           {t('attendance.kiosk.scan')}
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          className="h-12 text-foreground/60"
-          disabled={!camera.ready || view.name === 'busy'}
-          onClick={() => setView({ name: 'pick' })}
-        >
-          {t('attendance.kiosk.pickInstead')}
         </Button>
       </div>
     </>,

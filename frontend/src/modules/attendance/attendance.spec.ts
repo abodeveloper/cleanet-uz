@@ -374,5 +374,10 @@ describe('qurilma — faqat KELISH o\'zi yoziladi', () => {
     // Yaqinda kelgan odam ketishni faqat IKKI bosishda yozadi: «Ishdan
     // ketyapman» oddiy ketish qadamini ochadi, o'zi yozmaydi.
     expect(page).toContain('onClick={() => setLeaving(true)}');
+    // Tanimasa — faqat qayta urinish. Ism ro'yxati (yumshoq 1:1 chegara,
+    // eshik oldida hamma ism) qaytarilmasin.
+    expect(page).not.toMatch(/name: 'pick'|kioskApi\.(verify|staff)/);
+    expect(read('modules', 'attendance', 'api', 'kiosk.api.ts')).not.toMatch(/kiosk\/(verify|staff)/);
+    expect(page).toContain('attendance.kiosk.notRecognizedFinal');
   });
 });

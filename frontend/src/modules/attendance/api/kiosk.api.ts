@@ -65,19 +65,9 @@ export const kioskApi = {
 
   info: () => client.get<KioskInfo>('/attendance/kiosk/info').then((r) => r.data),
 
-  staff: () =>
-    client
-      .get<{ userId: string; fullName: string }[]>('/attendance/kiosk/staff')
-      .then((r) => r.data),
-
   identify: (frame: Blob) =>
     client
       .post<KioskIdentifyResult>('/attendance/kiosk/identify', frameForm(frame))
-      .then((r) => r.data),
-
-  verify: (userId: string, frame: Blob) =>
-    client
-      .post<KioskIdentifyResult>('/attendance/kiosk/verify', frameForm(frame, { userId }))
       .then((r) => r.data),
 
   /**

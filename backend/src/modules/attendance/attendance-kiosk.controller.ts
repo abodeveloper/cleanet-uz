@@ -55,12 +55,6 @@ export class AttendanceKioskController {
     return this.kiosks.info(await this.kiosks.resolve(token));
   }
 
-  @Get('staff')
-  @ApiOperation({ summary: 'Tanimaganda — ism tanlash ro‘yxati' })
-  async staff(@Headers(KIOSK_HEADER) token?: string) {
-    return this.kiosks.staff(await this.kiosks.resolve(token));
-  }
-
   @Post('identify')
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Kadrdagi xodimni tanish' })
@@ -71,22 +65,6 @@ export class AttendanceKioskController {
   ) {
     return this.kiosks.identify(
       await this.kiosks.resolve(token),
-      frame?.buffer,
-    );
-  }
-
-  @Post('verify')
-  @ApiConsumes('multipart/form-data')
-  @ApiOperation({ summary: 'Tanlangan xodimni yuzi bilan tasdiqlash' })
-  @UseInterceptors(FileInterceptor('frame', faceImageUpload(memoryStorage())))
-  async verify(
-    @UploadedFile() frame: Express.Multer.File | undefined,
-    @Body('userId', ParseUUIDPipe) userId: string,
-    @Headers(KIOSK_HEADER) token?: string,
-  ) {
-    return this.kiosks.verify(
-      await this.kiosks.resolve(token),
-      userId,
       frame?.buffer,
     );
   }

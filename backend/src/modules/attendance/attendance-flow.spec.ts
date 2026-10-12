@@ -92,13 +92,20 @@ describe('davomat oqimi', () => {
     expect(service).not.toMatch(/eventRepo\.(update|delete|remove)\(/);
   });
 
-  it('yuz mos kelmagan urinish yoziladi — faqat XAVFSIZLIK sababida, ikkala usulda', () => {
-    for (const src of [service, kiosk]) {
-      expect(src).toMatch(/if \(isSecurityReject\(verdict\.reason\)\) \{\s*await this\.(attendance\.)?recordRejectedAttempt\(/);
-    }
+  it('yuz mos kelmagan urinish yoziladi — faqat XAVFSIZLIK sababida (telefonda)', () => {
+    expect(service).toMatch(/if \(isSecurityReject\(verdict\.reason\)\) \{\s*await this\.(attendance\.)?recordRejectedAttempt\(/);
     expect(service).toContain("type: 'face_rejected'");
     // Surat soni cheklangan — baza spam bilan to'lmasin.
     expect(service).toContain('REJECTED_PHOTOS_PER_DAY');
+  });
+
+  it('qurilmada ISM TANLASH yo\'q — tanimasa faqat qayta urinish', () => {
+    // Ism tanlanganda yuz yumshoqroq chegara (1:1) bilan solishtirilardi va
+    // eshik oldida butun ro'yxat ko'rinardi — hamkasbiga o'xshagan odam uning
+    // nomidan belgilay olardi. Qaytarilmasin.
+    const controller = read('attendance-kiosk.controller.ts');
+    expect(controller).not.toMatch(/@(Get|Post)\('(staff|verify)'\)/);
+    expect(kiosk).not.toMatch(/async (staff|verify)\(/);
   });
 
   it('xabar AMALNI yiqitmaydi va takrorlanmaydi', () => {
