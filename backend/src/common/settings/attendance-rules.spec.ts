@@ -14,7 +14,6 @@ import {
   sanitizeUserSchedule,
   isOpenCheckIn,
   kioskStep,
-  KIOSK_REPEAT_MINUTES,
   trackingStartDate,
   workDateOf,
   type AttendanceDayInput,
@@ -31,18 +30,26 @@ describe('davomat qoidalari', () => {
     it('bo‘sh sozlama — defaultlar', () => {
       expect(resolveAttendanceRules({})).toEqual(ATTENDANCE_DEFAULTS);
       // Ish haqiga ta'sir — faqat aniq `true` bilan.
-      expect(resolveAttendanceRules({ paysWorkDay: 'yes' }).paysWorkDay).toBe(false);
-      expect(resolveAttendanceRules({ paysWorkDay: true }).paysWorkDay).toBe(true);
+      expect(resolveAttendanceRules({ paysWorkDay: 'yes' }).paysWorkDay).toBe(
+        false,
+      );
+      expect(resolveAttendanceRules({ paysWorkDay: true }).paysWorkDay).toBe(
+        true,
+      );
       expect(resolveAttendanceRules(null)).toEqual(ATTENDANCE_DEFAULTS);
     });
 
     it('ikkala usul ham o‘chirilsa telefon qoladi — aks holda hech kim belgilay olmasdi', () => {
-      const r = resolveAttendanceRules({ methods: { phone: false, kiosk: false } });
+      const r = resolveAttendanceRules({
+        methods: { phone: false, kiosk: false },
+      });
       expect(r.methods).toEqual({ phone: true, kiosk: false });
     });
 
     it('faqat qurilma — telefon o‘chiq qoladi', () => {
-      const r = resolveAttendanceRules({ methods: { phone: false, kiosk: true } });
+      const r = resolveAttendanceRules({
+        methods: { phone: false, kiosk: true },
+      });
       expect(r.methods).toEqual({ phone: false, kiosk: true });
     });
 
@@ -60,7 +67,9 @@ describe('davomat qoidalari', () => {
     });
 
     it('(0, 0) nuqta sex joyi emas — brauzer joy bermagandagi qiymat', () => {
-      expect(resolveAttendanceRules({ location: { lat: 0, lng: 0 } }).location).toBeNull();
+      expect(
+        resolveAttendanceRules({ location: { lat: 0, lng: 0 } }).location,
+      ).toBeNull();
     });
 
     it('xodim jadvali faqat berilgan maydonni almashtiradi', () => {
@@ -75,7 +84,9 @@ describe('davomat qoidalari', () => {
     it('rahbardan va ozod qilingan xodimdan davomat so‘ralmaydi', () => {
       expect(isAttendanceTracked(UserRole.COMPANY_ADMIN)).toBe(false);
       expect(isAttendanceTracked(UserRole.WASHER)).toBe(true);
-      expect(isAttendanceTracked(UserRole.WASHER, { exempt: true })).toBe(false);
+      expect(isAttendanceTracked(UserRole.WASHER, { exempt: true })).toBe(
+        false,
+      );
     });
   });
 
@@ -98,8 +109,12 @@ describe('davomat qoidalari', () => {
     });
 
     it('erta ketishda ham ruxsat bor: ichida — erta emas, undan ko‘p — to‘liq sanaladi', () => {
-      expect(earlyLeaveMinutesFor(MONDAY, 540, 1080, at(MONDAY, 17, 52), 10)).toBe(0);
-      expect(earlyLeaveMinutesFor(MONDAY, 540, 1080, at(MONDAY, 16, 40), 10)).toBe(80);
+      expect(
+        earlyLeaveMinutesFor(MONDAY, 540, 1080, at(MONDAY, 17, 52), 10),
+      ).toBe(0);
+      expect(
+        earlyLeaveMinutesFor(MONDAY, 540, 1080, at(MONDAY, 16, 40), 10),
+      ).toBe(80);
     });
 
     it('erta ketgan kun belgilanadi — kelgan, lekin ish oxirigacha qolmagan', () => {
@@ -121,10 +136,16 @@ describe('davomat qoidalari', () => {
     });
 
     it('erta ketish; tungi smenada tugash ertasi kuni', () => {
-      expect(earlyLeaveMinutesFor(MONDAY, 540, 1080, at(MONDAY, 17, 30))).toBe(30);
-      expect(earlyLeaveMinutesFor(MONDAY, 540, 1080, at(MONDAY, 18, 40))).toBe(0);
+      expect(earlyLeaveMinutesFor(MONDAY, 540, 1080, at(MONDAY, 17, 30))).toBe(
+        30,
+      );
+      expect(earlyLeaveMinutesFor(MONDAY, 540, 1080, at(MONDAY, 18, 40))).toBe(
+        0,
+      );
       // 20:00–06:00: ertasi kuni 05:00 da ketgan — bir soat erta.
-      expect(earlyLeaveMinutesFor(MONDAY, 1200, 360, at('2026-10-13', 5))).toBe(60);
+      expect(earlyLeaveMinutesFor(MONDAY, 1200, 360, at('2026-10-13', 5))).toBe(
+        60,
+      );
     });
   });
 
@@ -165,8 +186,13 @@ describe('davomat qoidalari', () => {
 
     it('bayram kuni «kelmadi» emas, kelgan odam kechikmagan', () => {
       expect(
-        resolveDayState({ workDate: MONDAY, now: at(MONDAY, 12), schedule: s, trackedFrom: null, record: null })
-          .state,
+        resolveDayState({
+          workDate: MONDAY,
+          now: at(MONDAY, 12),
+          schedule: s,
+          trackedFrom: null,
+          record: null,
+        }).state,
       ).toBe('day_off');
       expect(lateMinutesFor(s, MONDAY, at(MONDAY, 11))).toBe(0);
     });
@@ -178,7 +204,10 @@ describe('davomat qoidalari', () => {
     const far = { lat: 41.33, lng: 69.2797, accuracy: 20 }; // ~2 km
 
     it('sex joyi sozlanmagan — hech narsa tekshirilmaydi', () => {
-      expect(judgeLocation({ location: null, role: UserRole.WASHER, geo: null }).reasons).toEqual([]);
+      expect(
+        judgeLocation({ location: null, role: UserRole.WASHER, geo: null })
+          .reasons,
+      ).toEqual([]);
     });
 
     it('doira ichida — joyida', () => {
@@ -188,21 +217,30 @@ describe('davomat qoidalari', () => {
     });
 
     it('uzoqda — RAD ETILMAYDI, rahbar ko‘rib chiqadi', () => {
-      expect(judgeLocation({ location, role: UserRole.WASHER, geo: far }).reasons).toEqual(['outside_zone']);
+      expect(
+        judgeLocation({ location, role: UserRole.WASHER, geo: far }).reasons,
+      ).toEqual(['outside_zone']);
     });
 
     it('joy berilmagan — ko‘rib chiqishga', () => {
-      expect(judgeLocation({ location, role: UserRole.PACKAGER, geo: null }).reasons).toEqual(['no_location']);
+      expect(
+        judgeLocation({ location, role: UserRole.PACKAGER, geo: null }).reasons,
+      ).toEqual(['no_location']);
     });
 
     it('doiradan biroz tashqarida, lekin GPS xatosi ichida — joyida', () => {
       const edge = { lat: 41.3127, lng: 69.2797, accuracy: 60 }; // ~178 m
-      expect(judgeLocation({ location, role: UserRole.WASHER, geo: edge }).reasons).toEqual([]);
+      expect(
+        judgeLocation({ location, role: UserRole.WASHER, geo: edge }).reasons,
+      ).toEqual([]);
     });
 
     it('juda noaniq joy (kompyuter) aniqlik hisobiga «sexda» bo‘lib qolmaydi', () => {
       const vague = { ...far, accuracy: 5000 };
-      expect(judgeLocation({ location, role: UserRole.OPERATOR, geo: vague }).reasons).toEqual(['low_accuracy']);
+      expect(
+        judgeLocation({ location, role: UserRole.OPERATOR, geo: vague })
+          .reasons,
+      ).toEqual(['low_accuracy']);
     });
 
     it('haydovchi va joyida yuvuvchining joyi yoziladi, lekin hukm qilinmaydi', () => {
@@ -222,7 +260,9 @@ describe('davomat qoidalari', () => {
       trackedFrom: '2026-10-01',
       record: null,
     };
-    const rec = (over: Partial<NonNullable<AttendanceDayInput['record']>> = {}) => ({
+    const rec = (
+      over: Partial<NonNullable<AttendanceDayInput['record']>> = {},
+    ) => ({
       checkInAt: at(MONDAY, 8, 55),
       checkOutAt: null,
       lateMinutes: 0,
@@ -232,53 +272,102 @@ describe('davomat qoidalari', () => {
     });
 
     it('ish boshlanishidan oldin — «hali kelmagan», kelmagan EMAS', () => {
-      expect(resolveDayState({ ...base, now: at(MONDAY, 8, 30) }).state).toBe('not_yet');
-      expect(resolveDayState({ ...base, now: at(MONDAY, 9, 10) }).state).toBe('not_yet');
+      expect(resolveDayState({ ...base, now: at(MONDAY, 8, 30) }).state).toBe(
+        'not_yet',
+      );
+      expect(resolveDayState({ ...base, now: at(MONDAY, 9, 10) }).state).toBe(
+        'not_yet',
+      );
     });
 
     it('ruxsat o‘tgach belgilamagan — kelmagan', () => {
-      expect(resolveDayState({ ...base, now: at(MONDAY, 9, 11) }).state).toBe('absent');
+      expect(resolveDayState({ ...base, now: at(MONDAY, 9, 11) }).state).toBe(
+        'absent',
+      );
     });
 
     it('kelgan / kechikkan / ketgan', () => {
-      expect(resolveDayState({ ...base, record: rec() })).toMatchObject({ state: 'present', late: false });
-      expect(resolveDayState({ ...base, record: rec({ lateMinutes: 23 }) }).late).toBe(true);
-      expect(resolveDayState({ ...base, record: rec({ checkOutAt: at(MONDAY, 18) }) }).state).toBe('left');
+      expect(resolveDayState({ ...base, record: rec() })).toMatchObject({
+        state: 'present',
+        late: false,
+      });
+      expect(
+        resolveDayState({ ...base, record: rec({ lateMinutes: 23 }) }).late,
+      ).toBe(true);
+      expect(
+        resolveDayState({
+          ...base,
+          record: rec({ checkOutAt: at(MONDAY, 18) }),
+        }).state,
+      ).toBe('left');
     });
 
     it('rad etilgan yozuv hisobga kirmaydi', () => {
-      expect(resolveDayState({ ...base, record: rec({ reviewStatus: 'rejected' }) }).state).toBe('absent');
+      expect(
+        resolveDayState({ ...base, record: rec({ reviewStatus: 'rejected' }) })
+          .state,
+      ).toBe('absent');
     });
 
     it('joyi shubhali yozuv — kelgan, lekin qaror kutmoqda', () => {
-      expect(resolveDayState({ ...base, record: rec({ reviewStatus: 'pending' }) })).toMatchObject({ state: 'present', review: true });
+      expect(
+        resolveDayState({ ...base, record: rec({ reviewStatus: 'pending' }) }),
+      ).toMatchObject({ state: 'present', review: true });
     });
 
     it('o‘tgan kunda ketish belgilanmagan — kun YO‘QOLMAYDI, belgi qo‘yiladi', () => {
-      const v = resolveDayState({ ...base, now: at('2026-10-13', 10), record: rec() });
+      const v = resolveDayState({
+        ...base,
+        now: at('2026-10-13', 10),
+        record: rec(),
+      });
       expect(v).toMatchObject({ state: 'present', missingCheckout: true });
-      expect(resolveDayState({ ...base, record: rec() }).missingCheckout).toBe(false);
+      expect(resolveDayState({ ...base, record: rec() }).missingCheckout).toBe(
+        false,
+      );
     });
 
     it('dam olish kuni kelmagan sanalmaydi; kelgan bo‘lsa — kelgan', () => {
       const sunday = { ...base, workDate: SUNDAY, now: at(SUNDAY, 15) };
       expect(resolveDayState(sunday).state).toBe('day_off');
-      expect(resolveDayState({ ...sunday, record: rec({ checkInAt: at(SUNDAY, 10) }) }).state).toBe('present');
+      expect(
+        resolveDayState({
+          ...sunday,
+          record: rec({ checkInAt: at(SUNDAY, 10) }),
+        }).state,
+      ).toBe('present');
     });
 
     it('sababli kun — kelmagan emas', () => {
       const absent = rec({ checkInAt: null, absenceKind: 'sick' });
-      expect(resolveDayState({ ...base, record: absent }).state).toBe('excused');
-      expect(resolveDayState({ ...base, record: { ...absent, absenceKind: 'unexcused' } }).state).toBe('absent');
+      expect(resolveDayState({ ...base, record: absent }).state).toBe(
+        'excused',
+      );
+      expect(
+        resolveDayState({
+          ...base,
+          record: { ...absent, absenceKind: 'unexcused' },
+        }).state,
+      ).toBe('absent');
     });
 
     it('ish boshlangach yoqilgan kun sanalmaydi — jamoa «kelmagan» bo‘lib chiqmasin', () => {
-      expect(trackingStartDate(at(MONDAY, 8), ATTENDANCE_DEFAULTS)).toBe(MONDAY);
-      expect(trackingStartDate(at(MONDAY, 10, 45), ATTENDANCE_DEFAULTS)).toBe('2026-10-13');
+      expect(trackingStartDate(at(MONDAY, 8), ATTENDANCE_DEFAULTS)).toBe(
+        MONDAY,
+      );
+      expect(trackingStartDate(at(MONDAY, 10, 45), ATTENDANCE_DEFAULTS)).toBe(
+        '2026-10-13',
+      );
     });
 
     it('davomat yoqilishidan / ishga kirishdan oldingi kunlar sanalmaydi', () => {
-      expect(resolveDayState({ ...base, workDate: '2026-09-28', trackedFrom: '2026-10-01' }).state).toBe('none');
+      expect(
+        resolveDayState({
+          ...base,
+          workDate: '2026-09-28',
+          trackedFrom: '2026-10-01',
+        }).state,
+      ).toBe('none');
     });
   });
 });
@@ -295,37 +384,95 @@ describe('qurilma qadami (kioskStep)', () => {
   });
 
   it('kelmagan odam — kelish', () => {
-    expect(kioskStep({ open: null, lastCheckOutAt: null, now: at('09:00') })).toEqual({
+    expect(
+      kioskStep({
+        open: null,
+        lastCheckOutAt: null,
+        repeatMinutes: 30,
+        now: at('09:00'),
+      }),
+    ).toEqual({
       action: 'in',
     });
   });
 
   it('kelganidan keyin tez orada yana qarasa — HECH NARSA yozilmaydi', () => {
-    expect(kioskStep({ open: open('09:00'), lastCheckOutAt: null, now: at('09:02') })).toEqual({
+    expect(
+      kioskStep({
+        open: open('09:00'),
+        lastCheckOutAt: null,
+        repeatMinutes: 30,
+        now: at('09:02'),
+      }),
+    ).toEqual({
       action: 'repeat',
       direction: 'in',
       at: at('09:00'),
     });
   });
 
-  it(`${KIOSK_REPEAT_MINUTES} daqiqadan keyin — ketish, erta bo'lsa necha daqiqa`, () => {
-    expect(kioskStep({ open: open('09:00'), lastCheckOutAt: null, now: at('12:00') })).toEqual({
+  it(`30 daqiqadan keyin — ketish, erta bo'lsa necha daqiqa`, () => {
+    expect(
+      kioskStep({
+        open: open('09:00'),
+        lastCheckOutAt: null,
+        repeatMinutes: 30,
+        now: at('12:00'),
+      }),
+    ).toEqual({
       action: 'out',
       earlyMinutes: 360,
     });
-    expect(kioskStep({ open: open('09:00'), lastCheckOutAt: null, now: at('17:55') })).toEqual({
+    expect(
+      kioskStep({
+        open: open('09:00'),
+        lastCheckOutAt: null,
+        repeatMinutes: 30,
+        now: at('17:55'),
+      }),
+    ).toEqual({
       action: 'out',
       earlyMinutes: 0,
     });
   });
 
-  it('ketganidan keyin tez orada yana qarasa — ketish bekor bo\'lmaydi', () => {
-    expect(kioskStep({ open: null, lastCheckOutAt: at('18:00'), now: at('18:05') })).toEqual({
+  it("oraliq korxona sozlamasidan: 5 daqiqa bo'lsa 09:10 da ketish", () => {
+    expect(
+      kioskStep({
+        open: open('09:00'),
+        lastCheckOutAt: null,
+        repeatMinutes: 5,
+        now: at('09:10'),
+      }),
+    ).toMatchObject({ action: 'out' });
+    expect(resolveAttendanceRules({}).repeatMinutes).toBe(30);
+    expect(resolveAttendanceRules({ repeatMinutes: 0 }).repeatMinutes).toBe(1);
+    expect(resolveAttendanceRules({ repeatMinutes: 9999 }).repeatMinutes).toBe(
+      240,
+    );
+  });
+
+  it("ketganidan keyin tez orada yana qarasa — ketish bekor bo'lmaydi", () => {
+    expect(
+      kioskStep({
+        open: null,
+        lastCheckOutAt: at('18:00'),
+        repeatMinutes: 30,
+        now: at('18:05'),
+      }),
+    ).toEqual({
       action: 'repeat',
       direction: 'out',
       at: at('18:00'),
     });
-    expect(kioskStep({ open: null, lastCheckOutAt: at('13:00'), now: at('14:00') })).toEqual({
+    expect(
+      kioskStep({
+        open: null,
+        lastCheckOutAt: at('13:00'),
+        repeatMinutes: 30,
+        now: at('14:00'),
+      }),
+    ).toEqual({
       action: 'in',
     });
   });

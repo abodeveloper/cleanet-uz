@@ -9,7 +9,10 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomBytes, randomInt } from 'crypto';
 import { IsNull, Repository } from 'typeorm';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
-import { isAttendanceTracked } from '../../common/settings/attendance-rules';
+import {
+  type AttendanceRules,
+  isAttendanceTracked,
+} from '../../common/settings/attendance-rules';
 import { AttendanceChallenge } from '../../entities/attendance-challenge.entity';
 import { AttendanceKiosk } from '../../entities/attendance-kiosk.entity';
 import { User } from '../../entities/user.entity';
@@ -255,6 +258,7 @@ export class AttendanceKioskService {
 
   private async ticket(
     kiosk: AttendanceKiosk,
+    rules: AttendanceRules,
     user: User,
     similarity: number,
     frame: Buffer,
@@ -275,7 +279,7 @@ export class AttendanceKioskService {
       status: 'matched' as const,
       ticket: saved.id,
       user: { id: user.id, fullName: user.fullName, avatarUrl: user.avatarUrl },
-      ...(await this.stepView(user.id)),
+      ...(await this.stepView(user.id, rules.repeatMinutes)),
     };
   }
 
@@ -283,8 +287,8 @@ export class AttendanceKioskService {
    * Ekranga qadam: `next` (eski sahifalar ham o'qiydi) va `step`. «Qayta
    * qaradi» bo'lsa `next` ham bor — lekin tasdiqlash baribir rad etiladi.
    */
-  private async stepView(userId: string) {
-    const step = await this.attendance.kioskStepFor(userId);
+  private async stepView(userId: string, repeatMinutes: number) {
+    const step = await this.attendance.kioskStepFor(userId, repeatMinutes);
     return {
       next: step.action === 'repeat' ? step.direction : step.action,
       step:
@@ -312,13 +316,14 @@ export class AttendanceKioskService {
   /** Kadrdagi odam kim. Topilsa — tasdiqlash uchun qisqa muddatli chipta. */
   async identify(kiosk: AttendanceKiosk, frame: Buffer | undefined) {
     if (!frame) throw new BadRequestException('Kadr yuborilmadi');
-    await this.context(kiosk);
+    const ctx = await this.context(kiosk);
     const { tracked, faces } = await this.candidates(kiosk.companyId);
     const analysis = await this.faceAuth.analyzeFrame(frame);
     const verdict = identifyFace(analysis, faces);
     if (!verdict.ok) return this.rejected(verdict.reason);
     return this.ticket(
       kiosk,
+      ctx.rules,
       tracked.get(verdict.userId)!,
       verdict.similarity,
       frame,
@@ -332,7 +337,7 @@ export class AttendanceKioskService {
     frame: Buffer | undefined,
   ) {
     if (!frame) throw new BadRequestException('Kadr yuborilmadi');
-    await this.context(kiosk);
+    const ctx = await this.context(kiosk);
     const user = await this.attendance.trackedUser(kiosk.companyId, userId);
     const enrolled = await this.faceAuth.embeddingOf(user.id);
     if (!enrolled) {
@@ -363,7 +368,7 @@ export class AttendanceKioskService {
             message: FACE_REJECT_MESSAGES.face_mismatch,
           };
     }
-    return this.ticket(kiosk, user, verdict.similarity, frame);
+    return this.ticket(kiosk, ctx.rules, user, verdict.similarity, frame);
   }
 
   /**
@@ -427,7 +432,10 @@ export class AttendanceKioskService {
       kiosk.companyId,
       row.user_id,
     );
-    const step = await this.attendance.kioskStepFor(user.id);
+    const step = await this.attendance.kioskStepFor(
+      user.id,
+      ctx.rules.repeatMinutes,
+    );
     if (step.action === 'repeat') {
       // Yaqinda belgilangan: qayta qarash «ketdi» bo'lib yozilmasin.
       throw new BadRequestException(

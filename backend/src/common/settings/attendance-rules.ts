@@ -14,7 +14,12 @@ import { BUSINESS_UTC_OFFSET_MINUTES } from '../utils/date-range.util';
 const MINUTES_IN_DAY = 24 * 60;
 
 /** Belgilash usuli. `device` — tashqi apparat (kelajakda), `manual` — rahbar. */
-export const ATTENDANCE_SOURCES = ['phone', 'kiosk', 'device', 'manual'] as const;
+export const ATTENDANCE_SOURCES = [
+  'phone',
+  'kiosk',
+  'device',
+  'manual',
+] as const;
 export type AttendanceSource = (typeof ATTENDANCE_SOURCES)[number];
 
 export type AttendanceDirection = 'in' | 'out';
@@ -23,7 +28,8 @@ export type AttendanceDirection = 'in' | 'out';
 export const ATTENDANCE_ABSENCE_KINDS = ['sick', 'leave', 'unexcused'] as const;
 export type AttendanceAbsenceKind = (typeof ATTENDANCE_ABSENCE_KINDS)[number];
 
-export type AttendanceReviewStatus = 'none' | 'pending' | 'approved' | 'rejected';
+export type AttendanceReviewStatus =
+  'none' | 'pending' | 'approved' | 'rejected';
 
 export interface AttendanceLocation {
   lat: number;
@@ -58,6 +64,12 @@ export interface AttendanceRules {
    * rahbar qarori bilan jarima, `payroll.md`). Default `false`.
    */
   paysWorkDay: boolean;
+  /**
+   * Qurilmada kelish yoki ketishdan shuncha daqiqa ichida yuz yana tanilsa
+   * HECH NARSA yozilmaydi («allaqachon belgilangan»). Kameraga yana qaragan
+   * xodim darrov «ketdi» bo'lib qolmasin (`kioskStep`).
+   */
+  repeatMinutes: number;
 }
 
 export interface AttendanceHoliday {
@@ -78,6 +90,7 @@ export const ATTENDANCE_DEFAULTS: AttendanceRules = {
   location: null,
   holidays: [],
   paysWorkDay: false,
+  repeatMinutes: 30,
 };
 
 /**
@@ -104,6 +117,7 @@ export const ATTENDANCE_PHOTO_RETENTION_DAYS = 90;
 
 export const ATTENDANCE_RADIUS_LIMITS = { min: 30, max: 2000, default: 150 };
 export const ATTENDANCE_GRACE_MAX = 120;
+export const ATTENDANCE_REPEAT_LIMITS = { min: 1, max: 240 };
 
 /**
  * Xodimning shaxsiy jadvali — korxona jadvalini ALMASHTIRADI (faqat
@@ -146,7 +160,9 @@ function minuteOfDay(v: unknown): number | null {
 function weekDays(v: unknown): number[] | null {
   if (!Array.isArray(v)) return null;
   const days = [...new Set(v.map(num))]
-    .filter((d): d is number => d !== null && Number.isInteger(d) && d >= 1 && d <= 7)
+    .filter(
+      (d): d is number => d !== null && Number.isInteger(d) && d >= 1 && d <= 7,
+    )
     .sort((a, b) => a - b);
   return days.length > 0 ? days : null;
 }
@@ -177,6 +193,7 @@ export function resolveAttendanceRules(stored: unknown): AttendanceRules {
   const phone = methods.phone !== false;
   const kiosk = methods.kiosk !== false;
   const grace = num(s.graceMinutes);
+  const repeat = num(s.repeatMinutes);
   return {
     // Ikkalasi ham o'chiq bo'lsa hech kim belgilay olmasdi — telefon qoladi.
     methods: { phone: phone || !kiosk, kiosk },
@@ -190,6 +207,13 @@ export function resolveAttendanceRules(stored: unknown): AttendanceRules {
     location: sanitizeLocation(s.location),
     holidays: sanitizeHolidays(s.holidays),
     paysWorkDay: s.paysWorkDay === true,
+    repeatMinutes:
+      repeat === null
+        ? ATTENDANCE_DEFAULTS.repeatMinutes
+        : Math.min(
+            ATTENDANCE_REPEAT_LIMITS.max,
+            Math.max(ATTENDANCE_REPEAT_LIMITS.min, Math.round(repeat)),
+          ),
   };
 }
 
@@ -202,8 +226,10 @@ function sanitizeHolidays(v: unknown): AttendanceHoliday[] {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
     // `2026-02-30` kabi mavjud bo'lmagan sana tashlanadi.
     const d = new Date(`${date}T00:00:00Z`);
-    if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== date) continue;
-    const name = typeof item.name === 'string' ? item.name.trim().slice(0, 60) : '';
+    if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== date)
+      continue;
+    const name =
+      typeof item.name === 'string' ? item.name.trim().slice(0, 60) : '';
     byDate.set(date, { date, name });
   }
   return [...byDate.values()]
@@ -212,12 +238,17 @@ function sanitizeHolidays(v: unknown): AttendanceHoliday[] {
 }
 
 /** Shu kun bayrammi — nomi bilan (nomsiz bo'lsa bo'sh satr). */
-export function holidayOn(rules: Pick<AttendanceRules, 'holidays'>, workDate: string): AttendanceHoliday | null {
+export function holidayOn(
+  rules: Pick<AttendanceRules, 'holidays'>,
+  workDate: string,
+): AttendanceHoliday | null {
   return rules.holidays.find((h) => h.date === workDate) ?? null;
 }
 
 /** Xodim jadvalini tozalaydi; hech narsa qolmasa `null` (= korxona jadvali). */
-export function sanitizeUserSchedule(input: unknown): AttendanceUserSchedule | null {
+export function sanitizeUserSchedule(
+  input: unknown,
+): AttendanceUserSchedule | null {
   if (!isRecord(input)) return null;
   const out: AttendanceUserSchedule = {};
   if (input.exempt === true) out.exempt = true;
@@ -240,7 +271,9 @@ export function resolveSchedule(
     graceMinutes: rules.graceMinutes,
     workDays: user?.workDays ?? rules.workDays,
     holidays: rules.holidays.map((h) => h.date),
-    holidayNames: Object.fromEntries(rules.holidays.map((h) => [h.date, h.name])),
+    holidayNames: Object.fromEntries(
+      rules.holidays.map((h) => [h.date, h.name]),
+    ),
   };
 }
 
@@ -314,7 +347,10 @@ export function addDays(workDate: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-export function isWorkDay(schedule: ResolvedSchedule, workDate: string): boolean {
+export function isWorkDay(
+  schedule: ResolvedSchedule,
+  workDate: string,
+): boolean {
   if (schedule.holidays?.includes(workDate)) return false;
   return schedule.workDays.includes(isoWeekdayOf(workDate));
 }
@@ -419,9 +455,7 @@ export function sanitizeGeoFix(input: {
 export const ATTENDANCE_MAX_ACCURACY_M = 200;
 
 export type AttendanceReviewReason =
-  | 'no_location'
-  | 'outside_zone'
-  | 'low_accuracy';
+  'no_location' | 'outside_zone' | 'low_accuracy';
 
 /**
  * Joy hukmi. Bo'sh ro'yxat — joy joyida. Sabab bo'lsa yozuv RAD ETILMAYDI,
@@ -459,13 +493,7 @@ export function judgeLocation(input: {
  *   yoqilmagan edi).
  */
 export type AttendanceDayState =
-  | 'present'
-  | 'left'
-  | 'not_yet'
-  | 'absent'
-  | 'excused'
-  | 'day_off'
-  | 'none';
+  'present' | 'left' | 'not_yet' | 'absent' | 'excused' | 'day_off' | 'none';
 
 export interface AttendanceDayInput {
   workDate: string;
@@ -499,17 +527,25 @@ export interface AttendanceDayVerdict {
  * Bir xodimning bir kuni. Rad etilgan yozuv «kelmagan» sanaladi — rahbar
  * «bu belgilash sexdan qilinmagan» degan.
  */
-export function resolveDayState(input: AttendanceDayInput): AttendanceDayVerdict {
+export function resolveDayState(
+  input: AttendanceDayInput,
+): AttendanceDayVerdict {
   const { workDate, now, schedule, trackedFrom, record } = input;
   const today = workDateOf(now);
-  const base = { late: false, earlyLeave: false, review: false, missingCheckout: false };
+  const base = {
+    late: false,
+    earlyLeave: false,
+    review: false,
+    missingCheckout: false,
+  };
 
   const counted = record && record.reviewStatus !== 'rejected' ? record : null;
   if (counted?.checkInAt) {
     return {
       state: counted.checkOutAt ? 'left' : 'present',
       late: counted.lateMinutes > 0,
-      earlyLeave: Boolean(counted.checkOutAt) && (counted.earlyLeaveMinutes ?? 0) > 0,
+      earlyLeave:
+        Boolean(counted.checkOutAt) && (counted.earlyLeaveMinutes ?? 0) > 0,
       review: counted.reviewStatus === 'pending',
       missingCheckout: !counted.checkOutAt && workDate < today,
     };
@@ -528,7 +564,10 @@ export function resolveDayState(input: AttendanceDayInput): AttendanceDayVerdict
       workDate,
       schedule.workStart + schedule.graceMinutes,
     );
-    return { ...base, state: now.getTime() <= deadline.getTime() ? 'not_yet' : 'absent' };
+    return {
+      ...base,
+      state: now.getTime() <= deadline.getTime() ? 'not_yet' : 'absent',
+    };
   }
   return { ...base, state: 'absent' };
 }
@@ -563,7 +602,11 @@ export const OVERNIGHT_CHECKOUT_GRACE_MS = 6 * 60 * 60_000;
  * xodim bugun 08:50 da kelganda tizim uni «ishdan ketyapti» deb o'ylardi.
  */
 export function isOpenCheckIn(
-  record: { workDate: string; scheduledStart: number | null; scheduledEnd: number | null },
+  record: {
+    workDate: string;
+    scheduledStart: number | null;
+    scheduledEnd: number | null;
+  },
   now: Date,
 ): boolean {
   const today = workDateOf(now);
@@ -573,7 +616,8 @@ export function isOpenCheckIn(
   if (start === null || end === null || end > start) return false;
   return (
     now.getTime() <=
-    scheduledEndAt(record.workDate, start, end).getTime() + OVERNIGHT_CHECKOUT_GRACE_MS
+    scheduledEndAt(record.workDate, start, end).getTime() +
+      OVERNIGHT_CHECKOUT_GRACE_MS
   );
 }
 
@@ -583,16 +627,11 @@ export function workedMinutes(
   checkOutAt: Date | null,
 ): number | null {
   if (!checkInAt || !checkOutAt) return null;
-  return Math.max(0, Math.floor((checkOutAt.getTime() - checkInAt.getTime()) / 60_000));
+  return Math.max(
+    0,
+    Math.floor((checkOutAt.getTime() - checkInAt.getTime()) / 60_000),
+  );
 }
-
-/**
- * Qurilmada QAYTA qaralgan deb hisoblanadigan oraliq. Shu vaqt ichida yuzi
- * yana tanilgan odam uchun hech narsa yozilmaydi — faqat «allaqachon
- * belgilangan» deyiladi. Ilgari kelganidan bir daqiqa o'tib kameraga yana
- * qaragan xodim darrov «ketdi» bo'lib yozilardi (foydalanuvchi topgan).
- */
-export const KIOSK_REPEAT_MINUTES = 30;
 
 export type KioskStep =
   | { action: 'in' }
@@ -619,9 +658,11 @@ export function kioskStep(input: {
   } | null;
   lastCheckOutAt: Date | null;
   now: Date;
+  /** Korxona sozlamasi — `AttendanceRules.repeatMinutes`. */
+  repeatMinutes: number;
 }): KioskStep {
   const { open, lastCheckOutAt, now } = input;
-  const repeatMs = KIOSK_REPEAT_MINUTES * 60_000;
+  const repeatMs = input.repeatMinutes * 60_000;
   if (open) {
     if (open.checkInAt && now.getTime() - open.checkInAt.getTime() < repeatMs) {
       return { action: 'repeat', direction: 'in', at: open.checkInAt };
@@ -629,7 +670,13 @@ export function kioskStep(input: {
     const { scheduledStart: start, scheduledEnd: end } = open;
     const earlyMinutes =
       start !== null && end !== null
-        ? earlyLeaveMinutesFor(open.workDate, start, end, now, open.graceMinutes)
+        ? earlyLeaveMinutesFor(
+            open.workDate,
+            start,
+            end,
+            now,
+            open.graceMinutes,
+          )
         : 0;
     return { action: 'out', earlyMinutes };
   }

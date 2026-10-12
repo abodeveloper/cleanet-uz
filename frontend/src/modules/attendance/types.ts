@@ -35,6 +35,8 @@ export interface AttendanceRules {
   holidays: AttendanceHoliday[];
   /** «Faqat ishlagan kuni» maoshda davomat bilan kelgan kun ham ish kuni (faqat qo'shadi). */
   paysWorkDay?: boolean;
+  /** Qurilmada shu daqiqa ichida qayta qaralsa hech narsa yozilmaydi. */
+  repeatMinutes?: number;
 }
 
 export interface AttendanceHoliday {

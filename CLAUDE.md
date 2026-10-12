@@ -2579,8 +2579,10 @@ shuni chaqiradi, ekran bilan server zid bo'lmasin):
   oldin bo'lsa «Ish tugashiga … bor — erta ketish yoziladi». Avval ketish ham
   o'zi yozilardi va kelganidan keyin kameraga yana qaragan xodim darrov
   «ketdi» bo'lib qolardi (foydalanuvchi topgan);
-- **qayta qarash** — kelish yoki ketishdan `KIOSK_REPEAT_MINUTES` (30)
-  ichida yuz yana tanilsa HECH NARSA yozilmaydi: «Kelganingiz 09:00 da
+- **qayta qarash** — kelish yoki ketishdan `rules.repeatMinutes` ichida
+  (SOZLANADI: default 30, 1–240 daqiqa, «Sozlamalar → Davomat → Qayta
+  qarash oralig'i», faqat qurilma yoqilganda ko'rinadi) yuz yana tanilsa
+  HECH NARSA yozilmaydi: «Kelganingiz 09:00 da
   belgilangan», ekran o'zi yopiladi; server tasdiqni ham rad etadi.
   Shu oraliqda haqiqatan ketgan odamni rahbar qo'lda kiritadi.
 Tasdiq ekrani (`KioskConfirm`): tepada odamning tizimga KIRITILGAN yuz

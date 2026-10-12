@@ -9,7 +9,15 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomInt } from 'crypto';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { Between, In, IsNull, LessThan, MoreThan, Not, Repository } from 'typeorm';
+import {
+  Between,
+  In,
+  IsNull,
+  LessThan,
+  MoreThan,
+  Not,
+  Repository,
+} from 'typeorm';
 import {
   DomainAuditAction,
   DomainAuditEntityType,
@@ -171,7 +179,9 @@ export class AttendanceService {
   // ── Umumiy ──────────────────────────────────────────────────────────────
 
   async loadCompany(companyId: string): Promise<CompanyAttendance> {
-    const company = await this.companyRepo.findOne({ where: { id: companyId } });
+    const company = await this.companyRepo.findOne({
+      where: { id: companyId },
+    });
     if (!company) throw new NotFoundException('Korxona topilmadi');
     const rules = resolveAttendanceRules(company.attendanceRules);
     return {
@@ -226,10 +236,15 @@ export class AttendanceService {
   // ── Belgilash surati ────────────────────────────────────────────────────
 
   private photoCutoff(): Date {
-    return new Date(Date.now() - ATTENDANCE_PHOTO_RETENTION_DAYS * 24 * 60 * 60_000);
+    return new Date(
+      Date.now() - ATTENDANCE_PHOTO_RETENTION_DAYS * 24 * 60 * 60_000,
+    );
   }
 
-  private livePhotoId(meta: AttendanceMarkMeta | null, at: Date | null): string | null {
+  private livePhotoId(
+    meta: AttendanceMarkMeta | null,
+    at: Date | null,
+  ): string | null {
     return meta?.photoId && at && at.getTime() > this.photoCutoff().getTime()
       ? meta.photoId
       : null;
@@ -254,12 +269,20 @@ export class AttendanceService {
   ): Promise<string | null> {
     try {
       const saved = await this.photoRepo.save(
-        this.photoRepo.create({ companyId: record.companyId, recordId: record.id, side, photo }),
+        this.photoRepo.create({
+          companyId: record.companyId,
+          recordId: record.id,
+          side,
+          photo,
+        }),
       );
       return saved.id;
     } catch (err) {
       // Surat — dalil, belgilashning sharti emas: xodim baribir belgilangan.
-      this.logger.error(`Davomat surati saqlanmadi (${record.id})`, err as Error);
+      this.logger.error(
+        `Davomat surati saqlanmadi (${record.id})`,
+        err as Error,
+      );
       return null;
     }
   }
@@ -291,7 +314,9 @@ export class AttendanceService {
    * Xato amalni yiqitmaydi (yozuv allaqachon saqlangan), lekin logga tushadi.
    */
   private async logEvent(input: {
-    record: Pick<AttendanceRecord, 'companyId' | 'userId' | 'workDate'> & { id: string | null };
+    record: Pick<AttendanceRecord, 'companyId' | 'userId' | 'workDate'> & {
+      id: string | null;
+    };
     type: string;
     actor: { id: string | null; name: string | null };
     source?: AttendanceSource | null;
@@ -318,7 +343,10 @@ export class AttendanceService {
         }),
       );
     } catch (err) {
-      this.logger.error(`Davomat tarixi yozilmadi (${input.type})`, err as Error);
+      this.logger.error(
+        `Davomat tarixi yozilmadi (${input.type})`,
+        err as Error,
+      );
     }
   }
 
@@ -365,7 +393,12 @@ export class AttendanceService {
         }
       }
       await this.logEvent({
-        record: { id: null, companyId: input.companyId, userId: input.user.id, workDate },
+        record: {
+          id: null,
+          companyId: input.companyId,
+          userId: input.user.id,
+          workDate,
+        },
         type: 'face_rejected',
         // Kim urinib ko'rgani NOMA'LUM — aynan shuni surat ko'rsatadi.
         actor: { id: null, name: null },
@@ -407,7 +440,9 @@ export class AttendanceService {
       after: e.after,
       note: e.note,
       photoId:
-        options.withPhotos && e.photoId && e.createdAt.getTime() > cutoff ? e.photoId : null,
+        options.withPhotos && e.photoId && e.createdAt.getTime() > cutoff
+          ? e.photoId
+          : null,
     }));
   }
 
@@ -439,7 +474,10 @@ export class AttendanceService {
 
   /** Hali yopilmagan kelish — «ketdim» shunga yoziladi. */
   /** Hali yopilmagan kelish — «ketdim» shunga yoziladi (`isOpenCheckIn`). */
-  private async openRecord(userId: string, now: Date): Promise<AttendanceRecord | null> {
+  private async openRecord(
+    userId: string,
+    now: Date,
+  ): Promise<AttendanceRecord | null> {
     const candidates = await this.recordRepo.find({
       where: {
         userId,
@@ -489,7 +527,10 @@ export class AttendanceService {
       Boolean(user) &&
       isAttendanceTracked(user!.role, user!.attendanceSchedule);
     if (!user || !tracked) {
-      return { enabled: ctx.company.attendanceEnabled, tracked: false as const };
+      return {
+        enabled: ctx.company.attendanceEnabled,
+        tracked: false as const,
+      };
     }
 
     const now = new Date();
@@ -497,7 +538,9 @@ export class AttendanceService {
     const today = workDateOf(now);
     const record =
       open ??
-      (await this.recordRepo.findOne({ where: { userId: user.id, workDate: today } }));
+      (await this.recordRepo.findOne({
+        where: { userId: user.id, workDate: today },
+      }));
     const schedule = resolveSchedule(ctx.rules, user.attendanceSchedule);
     const workDate = open?.workDate ?? today;
 
@@ -509,7 +552,8 @@ export class AttendanceService {
       hasFace: await this.faceAuth.hasProfile(user.id),
       engineReady: this.faceAuth.engineReady(),
       next: (open ? 'out' : 'in') as AttendanceDirection,
-      locationChecked: Boolean(ctx.rules.location) && isLocationBound(user.role),
+      locationChecked:
+        Boolean(ctx.rules.location) && isLocationBound(user.role),
       schedule: {
         workStart: schedule.workStart,
         workEnd: schedule.workEnd,
@@ -681,14 +725,27 @@ export class AttendanceService {
    * Qurilmadagi keyingi qadam (`kioskStep`): kelish, ketish yoki «yaqinda
    * belgilangan — hech narsa yozilmaydi».
    */
-  async kioskStepFor(userId: string, now = new Date()): Promise<KioskStep> {
+  async kioskStepFor(
+    userId: string,
+    repeatMinutes: number,
+    now = new Date(),
+  ): Promise<KioskStep> {
     const open = await this.openRecord(userId, now);
     const today = open
       ? null
       : await this.recordRepo.findOne({
-          where: { userId, workDate: workDateOf(now), checkOutAt: Not(IsNull()) },
+          where: {
+            userId,
+            workDate: workDateOf(now),
+            checkOutAt: Not(IsNull()),
+          },
         });
-    return kioskStep({ open, lastCheckOutAt: today?.checkOutAt ?? null, now });
+    return kioskStep({
+      open,
+      lastCheckOutAt: today?.checkOutAt ?? null,
+      now,
+      repeatMinutes,
+    });
   }
 
   /**
@@ -730,12 +787,20 @@ export class AttendanceService {
         where: { userId: user.id, workDate },
       });
       before = this.stateOf(existing);
-      if (existing?.checkInAt && !existing.checkOutAt && existing.reviewStatus !== 'rejected') {
+      if (
+        existing?.checkInAt &&
+        !existing.checkOutAt &&
+        existing.reviewStatus !== 'rejected'
+      ) {
         throw new BadRequestException(
           'Bugun ishga kelganingiz allaqachon belgilangan.',
         );
       }
-      if (existing?.checkInAt && existing.checkOutAt && existing.reviewStatus !== 'rejected') {
+      if (
+        existing?.checkInAt &&
+        existing.checkOutAt &&
+        existing.reviewStatus !== 'rejected'
+      ) {
         // Xato bosilgan «ketdim» — ketish bekor qilinadi, kun kelgan
         // vaqtidan davom etadi (kechikish qayta hisoblanmaydi).
         existing.checkOutAt = null;
@@ -748,7 +813,13 @@ export class AttendanceService {
         record = existing;
         resumed = true;
       } else {
-        record = existing ?? this.recordRepo.create({ companyId: ctx.company.id, userId: user.id, workDate });
+        record =
+          existing ??
+          this.recordRepo.create({
+            companyId: ctx.company.id,
+            userId: user.id,
+            workDate,
+          });
         record.checkInAt = now;
         record.checkInSource = source;
         record.checkInMeta = meta;
@@ -762,8 +833,11 @@ export class AttendanceService {
         // Sanoq boshlanmagan kunda (davomat ish boshlangach yoqilgan)
         // «kechikdi» degan hukm yo'q — belgilash imkoni endi paydo bo'ldi.
         const counted =
-          !ctx.enabledFrom || workDate >= this.trackedFrom(user, ctx.enabledFrom)!;
-        record.lateMinutes = counted ? lateMinutesFor(schedule, workDate, now) : 0;
+          !ctx.enabledFrom ||
+          workDate >= this.trackedFrom(user, ctx.enabledFrom)!;
+        record.lateMinutes = counted
+          ? lateMinutesFor(schedule, workDate, now)
+          : 0;
         record.earlyLeaveMinutes = 0;
         record.reviewStatus = flags.length > 0 ? 'pending' : 'none';
         record.reviewReasons = flags;
@@ -773,9 +847,7 @@ export class AttendanceService {
     } else {
       const open = await this.openRecord(user.id, now);
       if (!open?.checkInAt) {
-        throw new BadRequestException(
-          'Avval ishga kelganingizni belgilang.',
-        );
+        throw new BadRequestException('Avval ishga kelganingizni belgilang.');
       }
       before = this.stateOf(open);
       if (now.getTime() - open.checkInAt.getTime() < MIN_STAY_MS) {
@@ -826,14 +898,20 @@ export class AttendanceService {
     if (!resumed && input.photo) {
       photoId = await this.savePhoto(record, direction, input.photo);
       if (photoId) {
-        if (direction === 'in') record.checkInMeta = { ...record.checkInMeta, photoId };
+        if (direction === 'in')
+          record.checkInMeta = { ...record.checkInMeta, photoId };
         else record.checkOutMeta = { ...record.checkOutMeta, photoId };
         record = await this.recordRepo.save(record);
       }
     }
     if (!resumed) {
       if (direction === 'in' && record.lateMinutes > 0) {
-        await this.notifier.late(ctx.company.id, user, record.lateMinutes, clockOf(now));
+        await this.notifier.late(
+          ctx.company.id,
+          user,
+          record.lateMinutes,
+          clockOf(now),
+        );
       }
       if (direction === 'out' && record.earlyLeaveMinutes > 0) {
         await this.notifier.earlyLeave(
@@ -843,11 +921,16 @@ export class AttendanceService {
           clockOf(now),
         );
       }
-      if (flags.length > 0) await this.notifier.reviewPending(ctx.company.id, user);
+      if (flags.length > 0)
+        await this.notifier.reviewPending(ctx.company.id, user);
     }
     await this.logEvent({
       record,
-      type: resumed ? 'check_out_undone' : direction === 'in' ? 'check_in' : 'check_out',
+      type: resumed
+        ? 'check_out_undone'
+        : direction === 'in'
+          ? 'check_in'
+          : 'check_out',
       actor: { id: user.id, name: user.fullName },
       source,
       before,
@@ -910,7 +993,10 @@ export class AttendanceService {
       if (row.record?.checkInAt || row.record?.absenceKind) continue;
       if (row.state !== 'not_yet' && row.state !== 'absent') continue;
       const start = row.schedule.workStart;
-      if (now >= start && now < start + AttendanceService.REMINDER_WINDOW_MINUTES) {
+      if (
+        now >= start &&
+        now < start + AttendanceService.REMINDER_WINDOW_MINUTES
+      ) {
         await this.notifier.reminder(
           companyId,
           row.userId,
@@ -920,13 +1006,17 @@ export class AttendanceService {
       }
       if (
         row.state === 'absent' &&
-        now >= start + row.graceMinutes + AttendanceService.ABSENT_NOTICE_DELAY_MINUTES &&
+        now >=
+          start +
+            row.graceMinutes +
+            AttendanceService.ABSENT_NOTICE_DELAY_MINUTES &&
         now < row.schedule.workEnd
       ) {
         absent.push({ id: row.userId, fullName: row.fullName });
       }
     }
-    if (absent.length > 0) await this.notifier.absent(companyId, absent, board.workDate);
+    if (absent.length > 0)
+      await this.notifier.absent(companyId, absent, board.workDate);
   }
 
   /** Xodimning o'z tarixi (oy). */
@@ -947,7 +1037,9 @@ export class AttendanceService {
       },
       order: { fullName: 'ASC' },
     });
-    return users.filter((u) => isAttendanceTracked(u.role, u.attendanceSchedule));
+    return users.filter((u) =>
+      isAttendanceTracked(u.role, u.attendanceSchedule),
+    );
   }
 
   /** «Bugun» taxtasi: avval xulosa, keyin har xodim. */
@@ -1032,7 +1124,12 @@ export class AttendanceService {
   }
 
   /** Tabel: xodim × kun, jami bilan. */
-  async timesheet(companyId: string, from: string, to: string, onlyUserId?: string) {
+  async timesheet(
+    companyId: string,
+    from: string,
+    to: string,
+    onlyUserId?: string,
+  ) {
     if (to < from) throw new BadRequestException('Davr noto‘g‘ri');
     const days: string[] = [];
     for (let d = from; d <= to; d = addDays(d, 1)) {
@@ -1061,7 +1158,13 @@ export class AttendanceService {
       const schedule = resolveSchedule(ctx.rules, u.attendanceSchedule);
       const trackedFrom = this.trackedFrom(u, ctx.enabledFrom);
       const dayViews = days.map((d) =>
-        this.dayView(d, now, schedule, trackedFrom, byKey.get(`${u.id}:${d}`) ?? null),
+        this.dayView(
+          d,
+          now,
+          schedule,
+          trackedFrom,
+          byKey.get(`${u.id}:${d}`) ?? null,
+        ),
       );
       const totals = {
         workedDays: 0,
@@ -1124,14 +1227,17 @@ export class AttendanceService {
     this.assertNotOwnRecord(actor, user.id);
 
     const hasIn = dto.checkInMinute !== undefined && dto.checkInMinute !== null;
-    const hasOut = dto.checkOutMinute !== undefined && dto.checkOutMinute !== null;
+    const hasOut =
+      dto.checkOutMinute !== undefined && dto.checkOutMinute !== null;
     if (dto.absenceKind && (hasIn || hasOut)) {
       throw new BadRequestException(
         'Kelmagan kunga kelish yoki ketish vaqti yozilmaydi',
       );
     }
     if (hasOut && !hasIn) {
-      throw new BadRequestException('Ketish vaqti uchun kelish vaqti ham kerak');
+      throw new BadRequestException(
+        'Ketish vaqti uchun kelish vaqti ham kerak',
+      );
     }
 
     const existing = await this.recordRepo.findOne({
@@ -1160,7 +1266,11 @@ export class AttendanceService {
 
     const record =
       existing ??
-      this.recordRepo.create({ companyId, userId: user.id, workDate: dto.workDate });
+      this.recordRepo.create({
+        companyId,
+        userId: user.id,
+        workDate: dto.workDate,
+      });
     const schedule = resolveSchedule(ctx.rules, user.attendanceSchedule);
 
     if (dto.absenceKind) {
@@ -1202,9 +1312,16 @@ export class AttendanceService {
       record.checkInAt = checkIn;
       record.scheduledStart = start;
       record.scheduledEnd = end;
-      record.graceMinutes = existing ? record.graceMinutes : schedule.graceMinutes;
+      record.graceMinutes = existing
+        ? record.graceMinutes
+        : schedule.graceMinutes;
       record.lateMinutes = lateMinutesFor(
-        { ...schedule, workStart: start, workEnd: end, graceMinutes: record.graceMinutes },
+        {
+          ...schedule,
+          workStart: start,
+          workEnd: end,
+          graceMinutes: record.graceMinutes,
+        },
         dto.workDate,
         checkIn,
       );
@@ -1226,7 +1343,13 @@ export class AttendanceService {
         }
         record.checkOutAt = checkOut;
         record.earlyLeaveMinutes = isWorkDay(schedule, dto.workDate)
-          ? earlyLeaveMinutesFor(dto.workDate, start, end, checkOut, record.graceMinutes)
+          ? earlyLeaveMinutesFor(
+              dto.workDate,
+              start,
+              end,
+              checkOut,
+              record.graceMinutes,
+            )
           : 0;
       } else {
         record.checkOutAt = null;
@@ -1244,7 +1367,10 @@ export class AttendanceService {
     }
 
     // Rahbar yozuvni o'zi ko'rib tuzatdi — kutayotgan qaror shu bilan yopiladi.
-    if (record.reviewStatus === 'pending' || record.reviewStatus === 'rejected') {
+    if (
+      record.reviewStatus === 'pending' ||
+      record.reviewStatus === 'rejected'
+    ) {
       record.reviewStatus = 'approved';
       record.reviewedById = actor.userId;
       record.reviewedAt = now;
@@ -1309,7 +1435,9 @@ export class AttendanceService {
   /** Xodimning shaxsiy jadvali (smena) yoki davomatdan ozod qilish. */
   async setUserSchedule(actor: AuthUser, userId: string, schedule: unknown) {
     const companyId = this.requireCompany(actor);
-    const user = await this.userRepo.findOne({ where: { id: userId, companyId } });
+    const user = await this.userRepo.findOne({
+      where: { id: userId, companyId },
+    });
     if (!user) throw new NotFoundException('Xodim topilmadi');
     if (user.role === UserRole.COMPANY_ADMIN) {
       throw new BadRequestException('Rahbardan davomat so‘ralmaydi');
@@ -1325,7 +1453,12 @@ export class AttendanceService {
       action: DomainAuditAction.UPDATE,
       actor,
       note: 'attendance_schedule',
-      snapshot: { userId: user.id, fullName: user.fullName, before, after: clean },
+      snapshot: {
+        userId: user.id,
+        fullName: user.fullName,
+        before,
+        after: clean,
+      },
       companyId,
     });
     return { userId: user.id, schedule: clean };
@@ -1336,7 +1469,10 @@ export class AttendanceService {
   async settings(companyId: string) {
     const ctx = await this.loadCompany(companyId);
     const [users, faces] = await Promise.all([
-      this.userRepo.find({ where: { companyId, isActive: true }, order: { fullName: 'ASC' } }),
+      this.userRepo.find({
+        where: { companyId, isActive: true },
+        order: { fullName: 'ASC' },
+      }),
       this.faceAuth.companyEmbeddings(companyId),
     ]);
     const withFace = new Set(faces.map((f) => f.userId));
@@ -1346,7 +1482,11 @@ export class AttendanceService {
       engineReady: this.faceAuth.engineReady(),
       rules: ctx.rules,
       staff: users
-        .filter((u) => u.role !== UserRole.COMPANY_ADMIN && u.role !== UserRole.SUPER_ADMIN)
+        .filter(
+          (u) =>
+            u.role !== UserRole.COMPANY_ADMIN &&
+            u.role !== UserRole.SUPER_ADMIN,
+        )
         .map((u) => ({
           userId: u.id,
           fullName: u.fullName,
@@ -1369,7 +1509,10 @@ export class AttendanceService {
     if (dto.rules !== undefined) {
       company.attendanceRules = resolveAttendanceRules(dto.rules);
     }
-    if (dto.enabled !== undefined && dto.enabled !== company.attendanceEnabled) {
+    if (
+      dto.enabled !== undefined &&
+      dto.enabled !== company.attendanceEnabled
+    ) {
       if (dto.enabled && !this.faceAuth.engineReady()) {
         throw new BadRequestException(
           'Yuz modeli serverda o‘rnatilmagan — davomatni yoqib bo‘lmaydi.',

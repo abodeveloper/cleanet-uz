@@ -65,7 +65,11 @@ interface FormState {
   radius: string;
   holidays: AttendanceRules['holidays'];
   paysWorkDay: boolean;
+  repeatMinutes: string;
 }
+
+/** Server defaulti bilan bir xil (`ATTENDANCE_DEFAULTS.repeatMinutes`). */
+const DEFAULT_REPEAT_MINUTES = 30;
 
 const toForm = (r: AttendanceRules): FormState => ({
   phone: r.methods.phone,
@@ -79,6 +83,7 @@ const toForm = (r: AttendanceRules): FormState => ({
   radius: String(r.location?.radius ?? DEFAULT_RADIUS),
   holidays: r.holidays ?? [],
   paysWorkDay: r.paysWorkDay === true,
+  repeatMinutes: String(r.repeatMinutes ?? DEFAULT_REPEAT_MINUTES),
 });
 
 /** Xaritada belgilangan nuqta; belgilanmagan bo'lsa `null`. */
@@ -95,7 +100,9 @@ function toRules(f: FormState): AttendanceRules | null {
   const workStart = parseMinuteOfDay(f.workStart);
   const workEnd = parseMinuteOfDay(f.workEnd);
   const grace = Number(f.graceMinutes);
+  const repeat = Number(f.repeatMinutes);
   if (workStart === null || workEnd === null || !Number.isFinite(grace)) return null;
+  if (!Number.isFinite(repeat) || repeat < 1) return null;
   if (f.workDays.length === 0 || (!f.phone && !f.kiosk)) return null;
   return {
     methods: { phone: f.phone, kiosk: f.kiosk },
@@ -106,6 +113,7 @@ function toRules(f: FormState): AttendanceRules | null {
     location: formLocation(f),
     holidays: f.holidays,
     paysWorkDay: f.paysWorkDay,
+    repeatMinutes: repeat,
   };
 }
 
@@ -403,6 +411,25 @@ export function AttendanceSettingsTab() {
                 />
               </div>
             </Row>
+
+            {form.kiosk && (
+              <Row
+                title={t('attendance.settings.repeat')}
+                hint={t('attendance.settings.repeatHint')}
+              >
+                <label className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+                  <Input
+                    type="number"
+                    min={1}
+                    max={240}
+                    value={form.repeatMinutes}
+                    onChange={(e) => set('repeatMinutes', e.target.value)}
+                    className="w-28"
+                  />
+                  {t('attendance.settings.repeatUnit')}
+                </label>
+              </Row>
+            )}
 
             <Row title={t('attendance.settings.schedule')} hint={t('attendance.settings.scheduleHint')}>
               <div className="space-y-3">
