@@ -108,6 +108,11 @@ describe('davomat oqimi', () => {
     expect(kiosk).not.toMatch(/async (staff|verify)\(/);
   });
 
+  it('qurilma obuna tugaganda ham YOZMAYDI (u ochiq marshrut — guard o\'tkazadi)', () => {
+    expect(kiosk).toMatch(/companyAccess\.getSnapshot\(kiosk\.companyId\)/);
+    expect(kiosk).toMatch(/mode !== SubscriptionAccessMode\.FULL\)\s*\{\s*throw new SubscriptionBlockedException/);
+  });
+
   it('xabar AMALNI yiqitmaydi va takrorlanmaydi', () => {
     const notifier = read('attendance-notifier.service.ts');
     // Yuborish bitta joyda va xatoni yutadi (davomat allaqachon yozilgan).

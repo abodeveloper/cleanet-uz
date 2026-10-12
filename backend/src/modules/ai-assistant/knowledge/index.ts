@@ -1428,15 +1428,34 @@ o‘chiq); o‘chiq bo‘lsa menyu bandi ham yo‘q.
      boshni buyruq bo‘yicha burish) → joy. Yuz xodimning KIRITILGAN yuzi
      bilan solishtiriladi.
   2) Korxonadagi qurilmada (/kiosk — eshik oldidagi planshet): xodim
-     hisobiga kirmaydi, kameraga qaraydi, tizim uni taniydi va
-     «ishga keldingizmi?» deb so‘raydi. Tanimasa xodim ismini ro‘yxatdan
-     tanlaydi. Joy so‘ralmaydi — qurilma sexda turadi.
+     hisobiga kirmaydi, kameraga qarab «Belgilash» ni bosadi, tizim uni
+     taniydi va ekranda uning kiritilgan rasmi va ismi chiqadi. Joy
+     so‘ralmaydi — qurilma sexda turadi.
+- Qurilmada kelish yoki ketish ekanini TIZIM o‘zi biladi (bugun kelgan-
+  kelmaganiga qarab), odam tanlamaydi:
+  - kelish — bir necha soniyada o‘zi yoziladi (adashsa «Bu men emas»);
+  - ketish — HECH QACHON o‘zi yozilmaydi, faqat «Ishdan ketdim» bosilsa;
+    ish tugashidan oldin bo‘lsa «erta ketish yoziladi» deb ogohlantiradi;
+  - kelgan yoki ketganidan keyin qisqa vaqt ichida (sozlama «Qayta qarash
+    oralig‘i», odatda 30 daqiqa) yana qarasa hech narsa yozilmaydi —
+    «allaqachon belgilangan» deydi. Shu vaqt ichida haqiqatan ketayotgan
+    bo‘lsa o‘sha ekranda «Ishdan ketyapman» ni bosadi.
+- Qurilma tanimasa ism ro‘yxatidan tanlash YO‘Q: kameraga to‘g‘ri qarab
+  qayta urinadi; bir necha marta tanimasa yuzi kiritilmagan bo‘lishi
+  mumkin — rahbarga aytadi, u vaqtni qo‘lda kiritadi.
+- Qurilmani rahbar ULASH KODI bilan ulaydi: «Sozlamalar → Davomat →
+  Qurilma qo‘shish» → nom → kod va QR; planshetda /kiosk ochilib kod
+  kiritiladi. Planshetga rahbar paroli bilan kirish shart emas.
 - Yuz kuniga IKKI marta so‘raladi: kelganda va ketganda. Har kirishda
   emas. Yuzi kiritilmagan xodim belgilay olmaydi — yuzni rahbar
   «Sozlamalar → Yuz orqali kirish» da kiritadi (kirish uchun ham,
   davomat uchun ham bitta yuz).
 - Kechikish: ish boshlanishidan keyin ruxsat etilgan daqiqagacha
-  «vaqtida». Undan o‘tsa kechikish ish BOSHIDAN sanaladi.
+  «vaqtida». Undan o‘tsa kechikish ish BOSHIDAN sanaladi. Erta ketish
+  ham shu qoida bilan: ruxsatdan ko‘p oldin ketsa ish oxirigacha qolgan
+  vaqt «erta ketdi» bo‘lib yoziladi.
+- Bayram kunlari («Sozlamalar → Davomat») hech kim «kelmadi» deb
+  sanalmaydi, kelgan odam kechikkan hisoblanmaydi.
 - Joy shubhali bo‘lsa (sexdan uzoq, joy berilmagan, juda noaniq) belgilash
   RAD ETILMAYDI: yozuv «rahbar ko‘rib chiqadi» belgisi bilan saqlanadi,
   rahbar yoki menejer tasdiqlaydi yoki rad etadi. Rad etilgan yozuv
@@ -1444,20 +1463,25 @@ o‘chiq); o‘chiq bo‘lsa menyu bandi ham yo‘q.
   lekin sex doirasi bilan solishtirilmaydi.
 - Ketishni unutgan xodimning kuni YO‘QOLMAYDI: «ketish belgilanmagan»
   bo‘lib turadi, rahbar vaqtni sabab bilan qo‘lda kiritadi.
-- Xato bosilgan «ketdim»: o‘sha kuni yana «keldim» belgilansa ketish
-  bekor qilinadi, kun kelgan vaqtidan davom etadi.
-- Kelmagan kunga rahbar sabab qo‘yadi: kasal, ruxsat bilan, sababsiz.
-  Dam olish kuni «kelmagan» sanalmaydi.
+- Kelmagan kunga rahbar sabab qo‘yadi: «Sababli» (kasal, ruxsat olgan,
+  ta’tilda — «kelmadi» deb sanalmaydi) yoki «Sababsiz». Dam olish kuni
+  «kelmagan» sanalmaydi.
 - Rahbar va menejer: «Bugun» (kim keldi, kim kechikdi, kim yo‘q) va
-  «Tabel» (oy bo‘yicha kunlar, kechikishlar, ishlangan soat). Qo‘lda
-  tuzatishda sabab MAJBURIY va yozuvda «qo‘lda» deb turadi.
+  «Tabel» (har xodimga bitta qator; bosilsa oyi kalendar bo‘lib ochiladi).
+  Qo‘lda tuzatishda sabab MAJBURIY, har vaqtning (kelish, ketish) o‘z
+  sababi bor. O‘z davomatini o‘zi tuzatmaydi — menejernikini rahbar.
+- Har o‘zgarish TARIXDA qoladi: kim, qachon, nimadan nimaga va nega.
+  Xodim o‘z tarixini «Mening davomatim» da kunni bosib ko‘radi.
+- Belgilash paytidagi surat saqlanadi (90 kun) — uni faqat rahbar va
+  menejer ko‘radi, «haqiqatan kim belgiladi?» ni tekshirish uchun.
 - Rahbarning o‘zidan davomat so‘ralmaydi. Alohida xodimni ham ozod qilish
   yoki unga shaxsiy jadval (smena) berish mumkin.
-- Davomat ISH HAQINI o‘zgartirmaydi va ishni TO‘SMAYDI: belgilamagan
-  xodim ham ishlay oladi, kunlik stavka kuni avvalgidek bajarilgan ishdan
-  sanaladi. Kechikish uchun jarima avtomatik yozilmaydi — uni rahbar
-  ish haqi oynasidan o‘zi qo‘yadi.
-- Kadrlar saqlanmaydi: tekshiriladi va tashlab yuboriladi.
+- Davomat ishni TO‘SMAYDI: belgilamagan xodim ham ishlay oladi. Kechikish
+  uchun jarima avtomatik yozilmaydi — uni rahbar ish haqi oynasidan o‘zi
+  qo‘yadi. Ish haqiga ta’siri FAQAT bitta sozlama bilan: «faqat ishlagan
+  kuni» maoshli xodimga davomat bilan kelgan kun ham ish kuni sanalsin
+  («Sozlamalar → Davomat», default o‘chiq). U kunni faqat QO‘SHADI,
+  hech qachon olib tashlamaydi.
 `.trim(),
   },
   {

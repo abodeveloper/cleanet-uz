@@ -2816,9 +2816,17 @@ sanasi qat'iy bayramlari bitta tugma bilan qo'shiladi (`UZ_FIXED_HOLIDAYS`,
 backend va frontendda bir xil — guard solishtiradi); Ramazon va Qurbon hayiti
 har yili ko'chgani uchun AVTOMATIK EMAS, qo'lda kiritiladi.
 
-**Hali qilinmagan:** mobil
-ilova ekrani, tashqi apparat; qurilma obuna blokini tekshirmaydi (faqat
-korxona faolligini).
+**Qurilma obuna holatiga bo'ysunadi.** `kiosk/*` ochiq (`@Public`)
+marshrut, ya'ni `CompanySubscriptionGuard` uni o'tkazib yuboradi — shuning
+uchun `AttendanceKioskService.context` o'zi `companyAccess.getSnapshot`
+ni tekshiradi: obuna to'liq bo'lmasa (`FULL` emas) tanish va yozish 402
+bilan to'xtaydi, telefondagi belgilash bilan BIR XIL qoida. Avval faqat
+korxona faolligi tekshirilardi va obunasi tugagan korxona qurilmasi
+yozishda davom etardi.
+
+**Hali qilinmagan:** mobil ilova ekrani (menyu bandi mobilda chiqmaydi —
+`NavFlags.attendance` uzatilmaydi), tabelni Excel'ga chiqarish, tushlik
+tanaffusi (ishlangan vaqtdan ayirilmaydi), tashqi apparat (`device`).
 
 Guardlar: `common/settings/attendance-rules.spec.ts`,
 `modules/attendance/attendance-flow.spec.ts` (backend),

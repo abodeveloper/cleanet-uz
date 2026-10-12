@@ -18,6 +18,9 @@ import {
 import { AttendanceChallenge } from '../../entities/attendance-challenge.entity';
 import { AttendanceKiosk } from '../../entities/attendance-kiosk.entity';
 import { User } from '../../entities/user.entity';
+import { SubscriptionAccessMode } from '../../common/enums';
+import { SubscriptionBlockedException } from '../../common/exceptions/subscription-blocked.exception';
+import { CompanyAccessService } from '../../common/services/company-access.service';
 import { FaceAuthService } from '../face-auth/face-auth.service';
 import {
   FACE_REJECT_MESSAGES,
@@ -82,6 +85,7 @@ export class AttendanceKioskService {
     private readonly userRepo: Repository<User>,
     private readonly attendance: AttendanceService,
     private readonly faceAuth: FaceAuthService,
+    private readonly companyAccess: CompanyAccessService,
   ) {}
 
   // ── Rahbar: qurilmalarni boshqarish ─────────────────────────────────────
@@ -208,6 +212,16 @@ export class AttendanceKioskService {
     if (!ctx.company.isActive) {
       throw new BadRequestException(
         'Korxona faol emas — davomat belgilanmaydi.',
+      );
+    }
+    // Qurilma ochiq (`@Public`) marshrut — obuna guard'i uni o'tkazib
+    // yuboradi. Telefonda belgilash (POST) obuna tugaganda to'xtaydi,
+    // qurilmada ham shunday bo'lsin: qoida BITTA — `getSnapshot`.
+    const access = await this.companyAccess.getSnapshot(kiosk.companyId);
+    if (access.mode !== SubscriptionAccessMode.FULL) {
+      throw new SubscriptionBlockedException(
+        access,
+        await this.companyAccess.getSupportContacts(),
       );
     }
     if (!ctx.company.attendanceEnabled || !ctx.rules.methods.kiosk) {
