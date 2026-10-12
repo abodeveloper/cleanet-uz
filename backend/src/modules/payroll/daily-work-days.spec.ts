@@ -35,9 +35,22 @@ describe('payroll daily work days', () => {
     // Rad etilgan va qaror kutayotgan belgilash pul bermaydi.
     expect(service).toContain("r.review_status IN ('none', 'approved')");
     expect(service).toContain('r.absence_kind IS NULL');
-    expect(service).toContain('markDay(r.user_id, new Date(r.check_in_at))');
+    expect(service).toContain("markDay(r.user_id, new Date(r.check_in_at), 'attendance')");
     // Davomat hech qayerda kunni olib tashlamaydi.
     expect(service).not.toMatch(/attendance_records[\s\S]{0,400}(unmark|deleteDay|\.delete\()/);
+  });
+
+  it('«Ish kunlari» kalendari ish haqi sanaydigan kunlarni AYNAN o\'sha funksiyadan oladi', () => {
+    // Avval kalendar o'zicha hisoblardi: davomat bilan kelgan kun to'lanar-u
+    // kalendarda chiqmasdi, kassir/rahbarda esa oyning HAMMA kuni chiqardi.
+    const card = service.slice(service.indexOf('async getWorkerActivityDays('));
+    expect(card).toMatch(
+      /rates\.wageType === WageType\.DAILY && rates\.dailyRate > 0\) \{\s*await this\.collectDailyActivityDays\(/,
+    );
+    // Har kalendar kuni faqat «Har kuni» maoshda.
+    expect(card).toContain('!hasWorkRates(worker.role) && rates.wageType === WageType.DAILY_FIXED');
+    expect(service).toContain("markDay(r.actor, new Date(r.at), 'office')");
+    expect(service).toContain("markDay(r.user_id, new Date(r.check_in_at), 'attendance')");
   });
 
   it('activity-days endpoint xodim kalendari uchun', () => {

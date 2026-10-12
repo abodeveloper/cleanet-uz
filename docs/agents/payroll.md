@@ -591,6 +591,14 @@ yozilishini tanlaydi:
   tasdiqlagach sanaladi; davr yopilgandan keyin tasdiqlansa `markDay` o'sha
   kunni o'tkazib yuboradi (ikki marta to'lamaslik qoidasi), shuning uchun
   davrni yopishdan oldin tasdiqlash kerak.
+  «Ish kunlari» kalendari (`getWorkerActivityDays`) «Faqat ishlagan kuni»
+  maoshda o'sha funksiyaning O'ZINI chaqiradi va manbani belgilaydi
+  (`markDay(..., 'office' | 'attendance')`) — kalendar to'lanadigan
+  kunlardan farq qilmasin. Avval u o'zicha hisoblardi: davomat bilan
+  kelgan kun to'lanar-u kalendarda chiqmasdi, ish tarifi yo'q lavozimda
+  (kassir, rahbar) esa oyning HAMMA kuni chiqardi. Har kalendar kuni
+  (`mode: 'calendar'`) endi faqat «Har kuni» (`daily_fixed`) maoshda.
+  Guard: `daily-work-days.spec.ts`.
 - **Avans YO'Q** — hamma pul ishlab topilgan (oklad oy oxirida
   berilmaydi); ko'p berilsa qoldiq minusga o'tadi. Avans/«oylik faqat
   o'tgan oy uchun»/forecast kodi faqat eski `monthly` reja uchun qolgan

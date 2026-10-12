@@ -560,6 +560,9 @@ function uzDayRange(fromKey: string, toKey: string): string {
  * bo'lgan lavozimlar (`collectDailyActivityDays`). Ularning ishini tizim
  * ish yozuvi bilan to'liq ko'rmaydi.
  */
+/** Ish yozuvidan tashqari ish kuni manbalari (`collectDailyActivityDays`). */
+type ActivityDaySource = 'office' | 'attendance';
+
 const OFFICE_ACTIVITY_ROLES = new Set<string>([
   UserRole.OPERATOR,
   UserRole.MANAGER,
@@ -6581,7 +6584,16 @@ export class PayrollService {
     users: User[];
     userById: Map<string, User>;
     resolveFor: (u: User) => ResolvedRates;
-    markDay: (workerId: string, at: Date | null | undefined) => void;
+    /**
+     * `source` — faqat ish yozuvidan BOSHQA manba uchun («Ish kunlari»
+     * kalendari kunni NEGA sanalganini aytishi uchun): tizimdagi amal yoki
+     * davomat. Ish haqi hisobi unga qaramaydi.
+     */
+    markDay: (
+      workerId: string,
+      at: Date | null | undefined,
+      source?: ActivityDaySource,
+    ) => void;
     markDayKey: (workerId: string, key: string) => void;
   }): Promise<void> {
     const {
@@ -6701,7 +6713,7 @@ export class PayrollService {
            WHERE actor = ANY($2::uuid[]) AND at BETWEEN $3 AND $4`,
           [companyId, officeIds, from, to],
         );
-      for (const r of rows) markDay(r.actor, new Date(r.at));
+      for (const r of rows) markDay(r.actor, new Date(r.at), 'office');
     }
 
     // DAVOMAT — korxona «ish kuni sanalsin» deb yoqqan bo'lsa (har rolda).
@@ -6723,7 +6735,9 @@ export class PayrollService {
             AND r.review_status IN ('none', 'approved')`,
         [companyId, [...dailyIds], from, to],
       );
-    for (const r of attendanceRows) markDay(r.user_id, new Date(r.check_in_at));
+    for (const r of attendanceRows) {
+      markDay(r.user_id, new Date(r.check_in_at), 'attendance');
+    }
   }
 
   // ─── Hisobot uchun baholash ───────────────────────────────────
@@ -8793,17 +8807,17 @@ export class PayrollService {
       if (bump) d[bump] += 1;
     };
 
-    const mode: 'activity' | 'calendar' = hasWorkRates(worker.role)
-      ? 'activity'
-      : 'calendar';
+    // «Har kuni» maoshli, ish tarifi yo'q lavozim — davrning har kalendar
+    // kuni. «Faqat ishlagan kuni» da esa ish haqi hisobi sanaydigan kunlar
+    // (pastda) — avval bu ham hamma kunni ko'rsatar va kalendar to'langan
+    // kunlardan farq qilardi.
+    const mode: 'activity' | 'calendar' =
+      !hasWorkRates(worker.role) && rates.wageType === WageType.DAILY_FIXED
+        ? 'calendar'
+        : 'activity';
 
     if (mode === 'calendar') {
-      // Kunlik kassir/rahbar — davr kalendar kunlari (ish signali yo‘q).
-      if (
-        (rates.wageType === WageType.DAILY ||
-          rates.wageType === WageType.DAILY_FIXED) &&
-        rates.dailyRate > 0
-      ) {
+      if (rates.dailyRate > 0) {
         const startKey = this.businessDayKey(from);
         const endKey = this.businessDayKey(to);
         let [y, m, d] = startKey.split('-').map(Number);
@@ -8890,6 +8904,25 @@ export class PayrollService {
           addAt(o.createdAt, 'operator', 'orderCount');
         }
       }
+    }
+
+    // «Faqat ishlagan kuni» — kalendar ish haqi sanaydigan kunlar bilan
+    // AYNAN BIR XIL bo'lsin: o'sha funksiyaning o'zi chaqiriladi. Ish
+    // yozuvlari yuqorida tafsilot bilan qo'shilgan; bu yerdan faqat boshqa
+    // manbalar keladi — tizimdagi amal (ofis) va davomat bilan kelgan kun.
+    if (rates.wageType === WageType.DAILY && rates.dailyRate > 0) {
+      await this.collectDailyActivityDays({
+        companyId,
+        from,
+        to,
+        users: [worker],
+        userById: new Map([[worker.id, worker]]),
+        resolveFor: () => rates,
+        markDay: (_id, at, source) => {
+          if (source) addAt(at, source);
+        },
+        markDayKey: () => undefined,
+      });
     }
 
     const days = [...byDay.entries()]

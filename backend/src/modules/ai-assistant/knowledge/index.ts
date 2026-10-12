@@ -871,8 +871,14 @@ Ish haqi roli/rejasiga bog‘liq (yagona katalog — role-pay):
   topshirgan yoki mijozga yetkazgan payt — va buyurtma keyin bekor qilinsa
   ham saqlanadi: safar bajarilgan. Foiz bilan birga ishlatilishi mumkin
   (foiz baribir yakunlanganda). Sozlama: «Ish haqi → Tariflar → Haydovchi».
-  Xodim sahifasi «Ish kunlari» tabida oy kalendari + kunlar jadvali bor
-  («Ish qayd etilgan kunlar» — davomat emas). «Ish haqi» tabida faqat
+  Xodim sahifasi «Ish kunlari» tabida oy kalendari + kunlar jadvali bor.
+  «Faqat ishlagan kuni» maoshda kalendar AYNAN kunlik haq yoziladigan
+  kunlarni ko‘rsatadi va har kun yonida sababi: bajarilgan ish (yuvdi,
+  olib keldi, buyurtma ochdi), «Tizimda ishladi» (kassir, rahbar kabi
+  lavozimlar) yoki «Davomat bilan keldi» (davomat sozlamasida «ish kuni
+  sanalsin» yoqilgan bo‘lsa). «Har kuni» maoshda oyning har kuni sanaladi.
+  Bu kalendar davomatning o‘rnini bosmaydi: kechikish va kelmaganlik
+  «Davomat» sahifasida. «Ish haqi» tabida faqat
   kompensatsiya rejasi (maosh/tarif) sozlanadi. KPI/sifat statistikasi
   alohida: Hisobotlar → Xodimlar → xodim (/reports/workforce/:id);
   xodim o‘zinikini «Natijalarim → Statistika» da ko‘radi.

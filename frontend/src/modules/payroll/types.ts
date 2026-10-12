@@ -534,6 +534,10 @@ export type WorkerActivityKind =
   | 'pickup'
   | 'delivery'
   | 'operator'
+  /** «Faqat ishlagan kuni»: tizimda amal bajargan kun (ofis lavozimi). */
+  | 'office'
+  /** «Faqat ishlagan kuni»: davomat bilan kelgan kun (korxona yoqqan bo'lsa). */
+  | 'attendance'
   | 'calendar';
 
 export interface WorkerActivityDay {

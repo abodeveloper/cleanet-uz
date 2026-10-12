@@ -65,6 +65,14 @@ function daySummary(
   if (day.orderCount > 0) {
     parts.push(t('workerActivity.orders', { count: day.orderCount }));
   }
+  // Ish yozuvidan tashqari manbalar — kun NEGA sanalganini aytadi
+  // (ish haqi hisobi aynan shu kunlarni oladi).
+  if (day.kinds.includes('office') && parts.length === 0) {
+    parts.push(t('workerActivity.officeDay'));
+  }
+  if (day.kinds.includes('attendance')) {
+    parts.push(t('workerActivity.attendanceDay'));
+  }
   if (day.kinds.includes('calendar') && parts.length === 0) {
     parts.push(t('workerActivity.calendarDay'));
   }
