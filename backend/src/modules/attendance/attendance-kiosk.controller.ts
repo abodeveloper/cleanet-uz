@@ -115,6 +115,10 @@ export class AttendanceKioskController {
     @Body() dto: KioskConfirmDto,
     @Headers(KIOSK_HEADER) token?: string,
   ) {
-    return this.kiosks.confirm(await this.kiosks.resolve(token), dto.ticket);
+    return this.kiosks.confirm(
+      await this.kiosks.resolve(token),
+      dto.ticket,
+      dto.direction,
+    );
   }
 }

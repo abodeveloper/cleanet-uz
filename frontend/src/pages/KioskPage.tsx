@@ -18,6 +18,7 @@ import {
   formatMinuteOfDay,
   formatTimeOf,
   minuteOfDayOf,
+  type AttendanceDirection,
   type KioskConfirmResult,
   type KioskStep,
   type KioskIdentifyResult,
@@ -41,8 +42,11 @@ const DONE_TIMEOUT_MS = 4_000;
  * ni rasmdan tekshirib, xato bo'lsa «Bu men emas» bosadi.
  */
 const AUTO_CONFIRM_SECONDS = 5;
-/** «Allaqachon belgilangan» ekrani shuncha soniyada o'zi yopiladi. */
-const REPEAT_CLOSE_SECONDS = 4;
+/**
+ * «Allaqachon belgilangan» ekrani shuncha soniyada o'zi yopiladi —
+ * haqiqatan ketayotgan odam «Ishdan ketyapman» ni bosishga ulgursin.
+ */
+const REPEAT_CLOSE_SECONDS = 8;
 
 function useClock() {
   const [now, setNow] = useState(() => new Date());
@@ -167,10 +171,10 @@ export function KioskPage() {
     }
   };
 
-  const confirm = async (match: Matched) => {
+  const confirm = async (match: Matched, direction?: AttendanceDirection) => {
     setView({ name: 'busy' });
     try {
-      setView({ name: 'done', result: await kioskApi.confirm(match.ticket) });
+      setView({ name: 'done', result: await kioskApi.confirm(match.ticket, direction) });
     } catch (err) {
       handle(err);
     }
@@ -331,7 +335,7 @@ export function KioskPage() {
       <KioskConfirm
         key={view.match.ticket}
         match={view.match}
-        onConfirm={() => void confirm(view.match)}
+        onConfirm={(direction) => void confirm(view.match, direction)}
         onCancel={() => reset()}
       />,
     );
@@ -454,13 +458,22 @@ function KioskConfirm({
   onCancel,
 }: {
   match: Matched;
-  onConfirm: () => void;
+  /** `direction` — faqat ATAYLAB bosilgan «Ishdan ketyapman» da. */
+  onConfirm: (direction?: AttendanceDirection) => void;
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
   const photoUrl = useTicketPhoto(match.ticket);
-  const step: KioskStep =
+  const detected: KioskStep =
     match.step ?? (match.next === 'in' ? { action: 'in' } : { action: 'out', earlyMinutes: 0 });
+  // Yaqinda kelgan odam ketishni ATAYLAB tanladi — oddiy ketish qadamiga
+  // o'tadi (o'zi yozilmaydi, erta bo'lsa ogohlantiradi).
+  const [leaving, setLeaving] = useState(false);
+  const canLeave = detected.action === 'repeat' && detected.direction === 'in';
+  const step: KioskStep =
+    leaving && detected.action === 'repeat'
+      ? { action: 'out', earlyMinutes: detected.earlyMinutes ?? 0 }
+      : detected;
   const countdown =
     step.action === 'in' ? AUTO_CONFIRM_SECONDS : step.action === 'repeat' ? REPEAT_CLOSE_SECONDS : null;
   const [seconds, setSeconds] = useState(countdown ?? 0);
@@ -468,8 +481,8 @@ function KioskConfirm({
   const fire = useCallback(() => {
     if (fired.current) return;
     fired.current = true;
-    onConfirm();
-  }, [onConfirm]);
+    onConfirm(leaving ? 'out' : undefined);
+  }, [onConfirm, leaving]);
 
   useEffect(() => {
     if (countdown === null) return;
@@ -532,9 +545,22 @@ function KioskConfirm({
       </div>
       <div className="flex w-full max-w-md flex-col gap-3">
         {step.action === 'repeat' ? (
-          <Button type="button" size="lg" className="h-16 rounded-2xl text-xl font-semibold" onClick={onCancel}>
-            {t('attendance.kiosk.ok')}
-          </Button>
+          <>
+            <Button type="button" size="lg" className="h-16 rounded-2xl text-xl font-semibold" onClick={onCancel}>
+              {t('attendance.kiosk.ok')}
+            </Button>
+            {canLeave && (
+              <Button
+                type="button"
+                variant="outline"
+                className="h-14 rounded-2xl text-lg"
+                onClick={() => setLeaving(true)}
+              >
+                <LogOut className="size-5" />
+                {t('attendance.kiosk.leaveNow')}
+              </Button>
+            )}
+          </>
         ) : (
           <>
             <Button

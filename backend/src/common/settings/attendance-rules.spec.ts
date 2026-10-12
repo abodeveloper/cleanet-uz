@@ -14,6 +14,7 @@ import {
   sanitizeUserSchedule,
   isOpenCheckIn,
   kioskStep,
+  kioskConfirmDirection,
   trackingStartDate,
   workDateOf,
   type AttendanceDayInput,
@@ -408,6 +409,8 @@ describe('qurilma qadami (kioskStep)', () => {
       action: 'repeat',
       direction: 'in',
       at: at('09:00'),
+      // Ketish tugmasi uchun: 18:00 gacha 8 soat 58 daqiqa.
+      earlyMinutes: 538,
     });
   });
 
@@ -475,5 +478,35 @@ describe('qurilma qadami (kioskStep)', () => {
     ).toEqual({
       action: 'in',
     });
+  });
+});
+
+describe("qurilmada tasdiqlanadigan yo'nalish (kioskConfirmDirection)", () => {
+  const t = new Date('2026-10-12T09:00:00+05:00');
+  it("odatda — qadamning o'zi, so'ralgani e'tiborsiz", () => {
+    expect(kioskConfirmDirection({ action: 'in' }, 'out')).toBe('in');
+    expect(
+      kioskConfirmDirection({ action: 'out', earlyMinutes: 0 }, 'in'),
+    ).toBe('out');
+  });
+  it("yaqinda kelgan — faqat ATAYLAB bosilgan ketish o'tadi", () => {
+    const step = {
+      action: 'repeat' as const,
+      direction: 'in' as const,
+      at: t,
+      earlyMinutes: 500,
+    };
+    expect(kioskConfirmDirection(step, undefined)).toBeNull();
+    expect(kioskConfirmDirection(step, 'in')).toBeNull();
+    expect(kioskConfirmDirection(step, 'out')).toBe('out');
+  });
+  it('yaqinda ketgan — hech narsa yozilmaydi', () => {
+    const step = {
+      action: 'repeat' as const,
+      direction: 'out' as const,
+      at: t,
+    };
+    expect(kioskConfirmDirection(step, 'in')).toBeNull();
+    expect(kioskConfirmDirection(step, 'out')).toBeNull();
   });
 });

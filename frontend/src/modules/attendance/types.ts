@@ -288,7 +288,11 @@ export interface KioskInfo {
 export type KioskStep =
   | { action: 'in' }
   | { action: 'out'; earlyMinutes: number }
-  | { action: 'repeat'; direction: AttendanceDirection; at: string };
+  /**
+   * Yaqinda belgilangan — hech narsa O'ZI yozilmaydi. Kelganidan keyin
+   * ketishni faqat ATAYLAB bosib yozish mumkin (`earlyMinutes` — o'sha uchun).
+   */
+  | { action: 'repeat'; direction: AttendanceDirection; at: string; earlyMinutes?: number };
 
 export type KioskIdentifyResult =
   | {

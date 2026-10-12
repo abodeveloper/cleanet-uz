@@ -10,7 +10,9 @@ import { createHash, randomBytes, randomInt } from 'crypto';
 import { IsNull, Repository } from 'typeorm';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import {
+  type AttendanceDirection,
   type AttendanceRules,
+  kioskConfirmDirection,
   isAttendanceTracked,
 } from '../../common/settings/attendance-rules';
 import { AttendanceChallenge } from '../../entities/attendance-challenge.entity';
@@ -297,6 +299,7 @@ export class AttendanceKioskService {
               action: 'repeat' as const,
               direction: step.direction,
               at: step.at.toISOString(),
+              earlyMinutes: step.direction === 'in' ? step.earlyMinutes : 0,
             }
           : step,
     };
@@ -401,7 +404,11 @@ export class AttendanceKioskService {
    * odam faqat «bu menmi?» ni tasdiqlaydi. Tanlov berilsa xato bosilgan
    * «ketdim» kelgan odamni ishdan ketgan qilib yozardi.
    */
-  async confirm(kiosk: AttendanceKiosk, ticket: string) {
+  async confirm(
+    kiosk: AttendanceKiosk,
+    ticket: string,
+    requested?: AttendanceDirection,
+  ) {
     const ctx = await this.context(kiosk);
     const raw: unknown = await this.challengeRepo.query(
       `UPDATE attendance_challenges
@@ -436,15 +443,16 @@ export class AttendanceKioskService {
       user.id,
       ctx.rules.repeatMinutes,
     );
-    if (step.action === 'repeat') {
-      // Yaqinda belgilangan: qayta qarash «ketdi» bo'lib yozilmasin.
+    // Yaqinda belgilangan bo'lsa qayta qarash «ketdi» bo'lib yozilmaydi —
+    // faqat ATAYLAB bosilgan «Ishdan ketyapman» o'tadi.
+    const direction = kioskConfirmDirection(step, requested);
+    if (!direction) {
       throw new BadRequestException(
-        step.direction === 'in'
-          ? 'Kelganingiz allaqachon belgilangan.'
-          : 'Ketganingiz allaqachon belgilangan.',
+        step.action === 'repeat' && step.direction === 'out'
+          ? 'Ketganingiz allaqachon belgilangan.'
+          : 'Kelganingiz allaqachon belgilangan.',
       );
     }
-    const direction = step.action;
     const result = await this.attendance.mark({
       photo: row.photo,
       ctx,

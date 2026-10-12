@@ -1,5 +1,6 @@
 import axios from 'axios';
 import type {
+  AttendanceDirection,
   KioskConfirmResult,
   KioskIdentifyResult,
   KioskInfo,
@@ -79,10 +80,14 @@ export const kioskApi = {
       .post<KioskIdentifyResult>('/attendance/kiosk/verify', frameForm(frame, { userId }))
       .then((r) => r.data),
 
-  /** Kelish yoki ketishni SERVER aniqlaydi (bazadagi ochiq kelishdan). */
-  confirm: (ticket: string) =>
+  /**
+   * Kelish yoki ketishni SERVER aniqlaydi (bazadagi ochiq kelishdan).
+   * `direction` faqat yaqinda kelgan odam ATAYLAB bosgan «Ishdan
+   * ketyapman» uchun — boshqa holatda server unga qaramaydi.
+   */
+  confirm: (ticket: string, direction?: AttendanceDirection) =>
     client
-      .post<KioskConfirmResult>('/attendance/kiosk/confirm', { ticket })
+      .post<KioskConfirmResult>('/attendance/kiosk/confirm', { ticket, direction })
       .then((r) => r.data),
 
   /**

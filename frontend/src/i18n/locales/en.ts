@@ -11555,6 +11555,7 @@ export const en: TranslationSchema = {
       repeatIn: 'Your arrival was already recorded at {{time}}',
       repeatOut: 'Your departure was already recorded at {{time}}',
       ok: 'OK',
+      leaveNow: "I'm leaving",
       notMe: 'That is not me',
       failed: 'Face not confirmed. Try again.',
     },

@@ -637,8 +637,13 @@ export type KioskStep =
   | { action: 'in' }
   /** `earlyMinutes` > 0 — ish tugashidan oldin ketyapti (ruxsatdan tashqari). */
   | { action: 'out'; earlyMinutes: number }
-  /** Yaqinda belgilangan — hech narsa yozilmaydi. */
-  | { action: 'repeat'; direction: 'in' | 'out'; at: Date };
+  /**
+   * Yaqinda belgilangan — hech narsa O'ZI yozilmaydi. Kelganidan keyin
+   * (`direction: 'in'`) ketishni faqat ATAYLAB tugma bilan yozish mumkin
+   * (`earlyMinutes` — o'sha tugma uchun ogohlantirish).
+   */
+  | { action: 'repeat'; direction: 'in'; at: Date; earlyMinutes: number }
+  | { action: 'repeat'; direction: 'out'; at: Date };
 
 /**
  * Qurilma yuzi tanilgan odam uchun NIMA qilishini aytadi — kelish, ketish
@@ -664,9 +669,6 @@ export function kioskStep(input: {
   const { open, lastCheckOutAt, now } = input;
   const repeatMs = input.repeatMinutes * 60_000;
   if (open) {
-    if (open.checkInAt && now.getTime() - open.checkInAt.getTime() < repeatMs) {
-      return { action: 'repeat', direction: 'in', at: open.checkInAt };
-    }
     const { scheduledStart: start, scheduledEnd: end } = open;
     const earlyMinutes =
       start !== null && end !== null
@@ -678,10 +680,33 @@ export function kioskStep(input: {
             open.graceMinutes,
           )
         : 0;
+    if (open.checkInAt && now.getTime() - open.checkInAt.getTime() < repeatMs) {
+      // Hech narsa O'ZI yozilmaydi, lekin ketish ATAYLAB bosilsa yoziladi —
+      // `earlyMinutes` shu tugma uchun (`kioskStepAllows`).
+      return {
+        action: 'repeat',
+        direction: 'in',
+        at: open.checkInAt,
+        earlyMinutes,
+      };
+    }
     return { action: 'out', earlyMinutes };
   }
   if (lastCheckOutAt && now.getTime() - lastCheckOutAt.getTime() < repeatMs) {
     return { action: 'repeat', direction: 'out', at: lastCheckOutAt };
   }
   return { action: 'in' };
+}
+
+/**
+ * Qurilmada tasdiqlanadigan yo'nalish. Odatda qadamning o'zi; «qayta
+ * qarash» da faqat bitta istisno — kelganidan keyin ATAYLAB bosilgan
+ * «Ishdan ketyapman». Aks holda `null` (hech narsa yozilmaydi).
+ */
+export function kioskConfirmDirection(
+  step: KioskStep,
+  requested: 'in' | 'out' | undefined,
+): 'in' | 'out' | null {
+  if (step.action !== 'repeat') return step.action;
+  return step.direction === 'in' && requested === 'out' ? 'out' : null;
 }

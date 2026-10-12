@@ -11595,6 +11595,7 @@ export const uzCyrl: TranslationSchema = {
       repeatIn: 'Келганингиз {{time}} да белгиланган',
       repeatOut: 'Кетганингиз {{time}} да белгиланган',
       ok: 'Яхши',
+      leaveNow: 'Ишдан кетяпман',
       notMe: 'Бу мен эмас',
       failed: 'Юз тасдиқланмади. Қайтадан уриниб кўринг.',
     },

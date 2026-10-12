@@ -33,7 +33,9 @@ export class UpdateAttendanceSettingsDto {
 }
 
 export class AttendanceDateQueryDto {
-  @ApiPropertyOptional({ description: 'Biznes kuni, YYYY-MM-DD (odatiy — bugun)' })
+  @ApiPropertyOptional({
+    description: 'Biznes kuni, YYYY-MM-DD (odatiy — bugun)',
+  })
   @IsOptional()
   @Matches(WORK_DATE)
   date?: string;
@@ -136,11 +138,11 @@ export class KioskConfirmDto {
   ticket: string;
 
   /**
-   * E'TIBORGA OLINMAYDI — yo'nalishni server bazadan o'zi aniqlaydi
-   * (`nextDirection`). Maydon eski qurilma sahifalari yuborgani uchun
-   * qoldi: o'chirilsa so'rov «maydon ortiqcha» bo'lib rad etilardi.
+   * Yo'nalishni server bazadan o'zi aniqlaydi (`kioskStep`), bu maydon uni
+   * O'ZGARTIRMAYDI. Yagona istisno: yaqinda kelgan odam ATAYLAB bosgan
+   * «Ishdan ketyapman» (`'out'`, `kioskConfirmDirection`).
    */
-  @ApiPropertyOptional({ enum: ['in', 'out'], deprecated: true })
+  @ApiPropertyOptional({ enum: ['in', 'out'] })
   @IsOptional()
   @IsIn(['in', 'out'])
   direction?: 'in' | 'out';

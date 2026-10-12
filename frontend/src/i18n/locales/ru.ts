@@ -11564,6 +11564,7 @@ export const ru: TranslationSchema = {
       repeatIn: 'Ваш приход уже отмечен в {{time}}',
       repeatOut: 'Ваш уход уже отмечен в {{time}}',
       ok: 'Хорошо',
+      leaveNow: 'Я ухожу',
       notMe: 'Это не я',
       failed: 'Лицо не подтверждено. Попробуйте ещё раз.',
     },

@@ -2583,8 +2583,12 @@ shuni chaqiradi, ekran bilan server zid bo'lmasin):
   (SOZLANADI: default 30, 1–240 daqiqa, «Sozlamalar → Davomat → Qayta
   qarash oralig'i», faqat qurilma yoqilganda ko'rinadi) yuz yana tanilsa
   HECH NARSA yozilmaydi: «Kelganingiz 09:00 da
-  belgilangan», ekran o'zi yopiladi; server tasdiqni ham rad etadi.
-  Shu oraliqda haqiqatan ketgan odamni rahbar qo'lda kiritadi.
+  belgilangan», ekran o'zi yopiladi (8 soniya); server tasdiqni ham rad
+  etadi. Kelganidan keyin haqiqatan ketayotgan odam uchun o'sha ekranda
+  «Ishdan ketyapman» bor — u oddiy ketish qadamini ochadi (erta ketish
+  ogohlantirishi bilan), ya'ni ketish IKKI ATAYLAB bosishda yoziladi.
+  Server buni faqat shu holatda qabul qiladi (`kioskConfirmDirection`:
+  so'ralgan `direction` boshqa hech qachon qadamni o'zgartirmaydi).
 Tasdiq ekrani (`KioskConfirm`): tepada odamning tizimga KIRITILGAN yuz
 rasmi (o'zini ko'rib tekshiradi), ism va shu qadam; xato bo'lsa «Bu men
 emas». Guard: `attendance-rules.spec.ts` (`kioskStep`) va frontend

@@ -11630,6 +11630,7 @@ export const uzLatn = {
       repeatIn: 'Kelganingiz {{time}} da belgilangan',
       repeatOut: 'Ketganingiz {{time}} da belgilangan',
       ok: 'Yaxshi',
+      leaveNow: 'Ishdan ketyapman',
       notMe: 'Bu men emas',
       failed: 'Yuz tasdiqlanmadi. Qaytadan urinib ko‘ring.',
     },

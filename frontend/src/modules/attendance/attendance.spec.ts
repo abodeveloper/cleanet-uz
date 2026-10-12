@@ -371,5 +371,8 @@ describe('qurilma — faqat KELISH o\'zi yoziladi', () => {
     expect(page).toContain("if (step.action === 'in') fire();");
     expect(page).toContain("step.action === 'in' ? AUTO_CONFIRM_SECONDS");
     expect(page).not.toMatch(/confirm\(match, other\)/);
+    // Yaqinda kelgan odam ketishni faqat IKKI bosishda yozadi: «Ishdan
+    // ketyapman» oddiy ketish qadamini ochadi, o'zi yozmaydi.
+    expect(page).toContain('onClick={() => setLeaving(true)}');
   });
 });
