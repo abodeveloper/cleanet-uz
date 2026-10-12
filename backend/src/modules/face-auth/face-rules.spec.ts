@@ -2,9 +2,11 @@ import { headPose, l2normalize, type Landmarks } from './face-geometry';
 import {
   expectedYawSign,
   FACE_MATCH_THRESHOLD,
+  identifyFace,
   isSecurityReject,
   judgeChallenge,
   judgeEnrollment,
+  judgePresence,
   type FrameAnalysis,
 } from './face-rules';
 
@@ -172,5 +174,34 @@ describe('Bosh holati va buyruq yo‘nalishi', () => {
     expect(headPose(face(72)).yaw).toBeGreaterThan(0);
     expect(expectedYawSign('turn_left')).toBe(1);
     expect(expectedYawSign('turn_right')).toBe(-1);
+  });
+});
+
+describe('Davomat qurilmasi — rasm/ekran bilan aldash', () => {
+  const staff = [
+    { userId: 'me', embedding: me },
+    { userId: 'other', embedding: stranger },
+  ];
+
+  it('tirik odam — tanilib o‘tadi', () => {
+    expect(identifyFace(frame(), staff)).toMatchObject({ ok: true, userId: 'me' });
+    expect(judgePresence(frame(), me)).toMatchObject({ ok: true });
+  });
+
+  it('xodimning SURATI yoki ekrandagi rasmi (tiriklik past) — tanilmaydi', () => {
+    // Yuz aynan xodimniki bo'lsa ham: tiriklik tekshiruvi yuz solishtirishdan OLDIN.
+    expect(identifyFace(frame({ liveness: 0.2 }), staff)).toEqual({
+      ok: false,
+      reason: 'spoof',
+    });
+    expect(judgePresence(frame({ liveness: 0.2 }), me)).toEqual({
+      ok: false,
+      reason: 'spoof',
+    });
+  });
+
+  it('ismni tanlab surat ko‘rsatish — xavfsizlik urinishi sifatida yoziladi', () => {
+    const verdict = judgePresence(frame({ liveness: 0.2 }), me);
+    expect(verdict.ok === false && isSecurityReject(verdict.reason)).toBe(true);
   });
 });
