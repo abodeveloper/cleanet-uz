@@ -11,6 +11,20 @@ import type {
   AttendanceTodaySummary,
 } from './types';
 
+/**
+ * O'zbekistonning SANASI QAT'IY bayramlari — backenddagi `UZ_FIXED_HOLIDAYS`
+ * bilan bir xil. Ramazon va Qurbon hayiti har yili ko'chadi — qo'lda.
+ */
+export const UZ_FIXED_HOLIDAYS: { monthDay: string; name: string }[] = [
+  { monthDay: '01-01', name: 'Yangi yil' },
+  { monthDay: '03-08', name: 'Xalqaro xotin-qizlar kuni' },
+  { monthDay: '03-21', name: 'Navro‘z' },
+  { monthDay: '05-09', name: 'Xotira va qadrlash kuni' },
+  { monthDay: '09-01', name: 'Mustaqillik kuni' },
+  { monthDay: '10-01', name: 'O‘qituvchi va murabbiylar kuni' },
+  { monthDay: '12-08', name: 'Konstitutsiya kuni' },
+];
+
 /** Backenddagi `BUSINESS_UTC_OFFSET_MINUTES` — Toshkent, UTC+5, DST yo'q. */
 const BUSINESS_OFFSET_MINUTES = 5 * 60;
 

@@ -11091,6 +11091,18 @@ export const en: TranslationSchema = {
     },
   },
   attendance: {
+    holidays: {
+      title: 'Holidays and days off',
+      hint: 'Nobody counts as absent on these days; anyone who comes in is not counted as late.',
+      empty: 'No upcoming holidays added',
+      namePlaceholder: 'Name (e.g. Eid al-Fitr)',
+      add: 'Add',
+      remove: 'Remove',
+      addUz: 'Add Uzbekistan holidays ({{count}})',
+      movableHint: 'Eid al-Fitr and Eid al-Adha move every year — add them manually once the date is announced.',
+      dayIs: 'Holiday: {{name}}',
+      unnamed: 'day off',
+    },
     history: {
       title: 'Change history',
       empty: 'No history for this day (history started being recorded later).',

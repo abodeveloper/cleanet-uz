@@ -146,7 +146,11 @@ export function AttendanceTodayBoard() {
     if (r.state === 'excused' && r.record?.absenceKind) {
       return t(`attendance.edit.mode.${r.record.absenceKind}`);
     }
-    if (r.state === 'day_off') return t('attendance.state.day_off');
+    if (r.state === 'day_off') {
+      return r.holiday != null
+        ? t('attendance.holidays.dayIs', { name: r.holiday || t('attendance.holidays.unnamed') })
+        : t('attendance.state.day_off');
+    }
     if (r.state === 'absent') return t('attendance.board.absentHint');
     return t('attendance.board.notYetHint');
   };

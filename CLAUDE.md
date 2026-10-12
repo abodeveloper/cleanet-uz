@@ -2750,6 +2750,13 @@ qizil belgi chiqadi va u o'sha kunning tarixiga olib boradi
 «Mening davomatim»da kun bosilganda): kim, qachon, nimani o'zgartirgan va
 nega. Suratlar berilmaydi — ular rahbar va menejer huquqi.
 
+**Bayram kunlari** (`rules.holidays`, «Sozlamalar → Davomat»): sana va nom,
+butun korxonaga. Bu kuni hech kim «kelmadi» deb sanalmaydi, kelgan odam
+kechikkan hisoblanmaydi (`isWorkDay` bayramni ham tekshiradi). O'zbekistonning
+sanasi qat'iy bayramlari bitta tugma bilan qo'shiladi (`UZ_FIXED_HOLIDAYS`,
+backend va frontendda bir xil — guard solishtiradi); Ramazon va Qurbon hayiti
+har yili ko'chgani uchun AVTOMATIK EMAS, qo'lda kiritiladi.
+
 **Hali qilinmagan:** kunlik stavkani davomatga ulash sozlamasi, mobil
 ilova ekrani, tashqi apparat; qurilma obuna blokini tekshirmaydi (faqat
 korxona faolligini).

@@ -6,6 +6,7 @@ import { ru } from '@/i18n/locales/ru';
 import { uzCyrl } from '@/i18n/locales/uz-cyrl';
 import { uzLatn } from '@/i18n/locales/uz-latn';
 import {
+  UZ_FIXED_HOLIDAYS,
   ATTENDANCE_GROUPS,
   eventChanges,
   attendanceGroup,
@@ -215,6 +216,8 @@ describe('davomat — tarjimalar va ulanish', () => {
     ]),
     ...['forgot', 'phoneDead', 'deviceDown'].map((k) => `attendance.edit.quick.${k}`),
     'attendance.state.earlyLeave',
+    'attendance.holidays.dayIs',
+    'attendance.holidays.unnamed',
     'attendance.review.approvedToast',
     'attendance.review.rejectedToast',
     ...reasons.map((r) => reviewReasonKey(`in:${r}`)),
@@ -331,6 +334,17 @@ describe('davomat — tarjimalar va ulanish', () => {
     for (const f of ['AttendanceMonthDialog.tsx', 'AttendanceMyMonth.tsx']) {
       expect(read('components', 'attendance', f)).toContain('<AttendanceMonthCalendar');
     }
+  });
+
+  it('qat‘iy bayramlar backend bilan bir xil', () => {
+    const backend = readFileSync(
+      resolve(src, '..', '..', 'backend', 'src', 'common', 'settings', 'attendance-rules.ts'),
+      'utf8',
+    );
+    for (const h of UZ_FIXED_HOLIDAYS) {
+      expect(backend).toContain(`{ monthDay: '${h.monthDay}', name: '${h.name}' }`);
+    }
+    expect(read('components', 'attendance', 'AttendanceSettingsTab.tsx')).toContain('<HolidayEditor');
   });
 
   it('eslatma ishni to‘smaydi — faqat qator, yo‘naltirish yo‘q', () => {

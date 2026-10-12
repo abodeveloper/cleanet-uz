@@ -44,7 +44,23 @@ export interface AttendanceRules {
   workDays: number[];
   /** Sex joyi. `null` — joy tekshirilmaydi (faqat yoziladi). */
   location: AttendanceLocation | null;
+  /**
+   * Bayram va maxsus dam olish kunlari — butun korxonaga. Bu kuni hech kim
+   * «kelmadi» deb sanalmaydi; kelgan odam esa kechikkan hisoblanmaydi
+   * (dam olish kunida ishlagandek). Haftalik jadval bayramni bilmasdi va
+   * birinchi bayramdayoq butun jamoa «kelmagan» bo'lib chiqardi.
+   */
+  holidays: AttendanceHoliday[];
 }
+
+export interface AttendanceHoliday {
+  /** `YYYY-MM-DD`. */
+  date: string;
+  name: string;
+}
+
+/** Ro'yxat cheksiz o'smasin — bir necha yillik bayram sig'adi. */
+export const ATTENDANCE_HOLIDAYS_MAX = 120;
 
 export const ATTENDANCE_DEFAULTS: AttendanceRules = {
   methods: { phone: true, kiosk: true },
@@ -53,7 +69,23 @@ export const ATTENDANCE_DEFAULTS: AttendanceRules = {
   graceMinutes: 10,
   workDays: [1, 2, 3, 4, 5, 6],
   location: null,
+  holidays: [],
 };
+
+/**
+ * O'zbekistonning SANASI QAT'IY bayramlari — «qo'shish» tugmasi uchun
+ * namuna, avtomatik qo'llanmaydi (korxona o'zi tanlaydi). Ramazon va
+ * Qurbon hayiti har yili ko'chadi — ular qo'lda kiritiladi.
+ */
+export const UZ_FIXED_HOLIDAYS: { monthDay: string; name: string }[] = [
+  { monthDay: '01-01', name: 'Yangi yil' },
+  { monthDay: '03-08', name: 'Xalqaro xotin-qizlar kuni' },
+  { monthDay: '03-21', name: 'Navro‘z' },
+  { monthDay: '05-09', name: 'Xotira va qadrlash kuni' },
+  { monthDay: '09-01', name: 'Mustaqillik kuni' },
+  { monthDay: '10-01', name: 'O‘qituvchi va murabbiylar kuni' },
+  { monthDay: '12-08', name: 'Konstitutsiya kuni' },
+];
 
 /**
  * Belgilash surati shuncha kun saqlanadi, keyin o'chiriladi. Rad etilgan
@@ -77,6 +109,10 @@ export interface AttendanceUserSchedule {
 }
 
 export interface ResolvedSchedule {
+  /** Bayram sanalari (`YYYY-MM-DD`) — ish kuni emas. */
+  holidays?: readonly string[];
+  /** Sana → bayram nomi (ekranda ko'rsatish uchun). */
+  holidayNames?: Readonly<Record<string, string>>;
   workStart: number;
   workEnd: number;
   graceMinutes: number;
@@ -144,7 +180,31 @@ export function resolveAttendanceRules(stored: unknown): AttendanceRules {
         : Math.min(ATTENDANCE_GRACE_MAX, Math.max(0, Math.round(grace))),
     workDays: weekDays(s.workDays) ?? ATTENDANCE_DEFAULTS.workDays,
     location: sanitizeLocation(s.location),
+    holidays: sanitizeHolidays(s.holidays),
   };
+}
+
+function sanitizeHolidays(v: unknown): AttendanceHoliday[] {
+  if (!Array.isArray(v)) return [];
+  const byDate = new Map<string, AttendanceHoliday>();
+  for (const item of v) {
+    if (!isRecord(item)) continue;
+    const date = typeof item.date === 'string' ? item.date.trim() : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    // `2026-02-30` kabi mavjud bo'lmagan sana tashlanadi.
+    const d = new Date(`${date}T00:00:00Z`);
+    if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== date) continue;
+    const name = typeof item.name === 'string' ? item.name.trim().slice(0, 60) : '';
+    byDate.set(date, { date, name });
+  }
+  return [...byDate.values()]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-ATTENDANCE_HOLIDAYS_MAX);
+}
+
+/** Shu kun bayrammi — nomi bilan (nomsiz bo'lsa bo'sh satr). */
+export function holidayOn(rules: Pick<AttendanceRules, 'holidays'>, workDate: string): AttendanceHoliday | null {
+  return rules.holidays.find((h) => h.date === workDate) ?? null;
 }
 
 /** Xodim jadvalini tozalaydi; hech narsa qolmasa `null` (= korxona jadvali). */
@@ -170,6 +230,8 @@ export function resolveSchedule(
     workEnd: user?.workEnd ?? rules.workEnd,
     graceMinutes: rules.graceMinutes,
     workDays: user?.workDays ?? rules.workDays,
+    holidays: rules.holidays.map((h) => h.date),
+    holidayNames: Object.fromEntries(rules.holidays.map((h) => [h.date, h.name])),
   };
 }
 
@@ -244,6 +306,7 @@ export function addDays(workDate: string, days: number): string {
 }
 
 export function isWorkDay(schedule: ResolvedSchedule, workDate: string): boolean {
+  if (schedule.holidays?.includes(workDate)) return false;
   return schedule.workDays.includes(isoWeekdayOf(workDate));
 }
 

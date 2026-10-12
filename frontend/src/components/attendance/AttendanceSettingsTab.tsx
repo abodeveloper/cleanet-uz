@@ -4,6 +4,7 @@ import {
   CalendarCheck2,
   CalendarClock,
   MapPin,
+  PartyPopper,
   ScanFace,
   Smartphone,
   Tablet,
@@ -37,6 +38,7 @@ import {
   AttendanceScheduleDialog,
   type AttendanceScheduleTarget,
 } from './AttendanceScheduleDialog';
+import { HolidayEditor } from './HolidayEditor';
 import { WeekdayPicker } from './WeekdayPicker';
 import { WorkshopLocationPicker } from './WorkshopLocationPicker';
 
@@ -52,6 +54,7 @@ interface FormState {
   lat: string;
   lng: string;
   radius: string;
+  holidays: AttendanceRules['holidays'];
 }
 
 const toForm = (r: AttendanceRules): FormState => ({
@@ -64,6 +67,7 @@ const toForm = (r: AttendanceRules): FormState => ({
   lat: r.location ? String(r.location.lat) : '',
   lng: r.location ? String(r.location.lng) : '',
   radius: String(r.location?.radius ?? DEFAULT_RADIUS),
+  holidays: r.holidays ?? [],
 });
 
 /** Xaritada belgilangan nuqta; belgilanmagan bo'lsa `null`. */
@@ -89,6 +93,7 @@ function toRules(f: FormState): AttendanceRules | null {
     graceMinutes: grace,
     workDays: f.workDays,
     location: formLocation(f),
+    holidays: f.holidays,
   };
 }
 
@@ -326,6 +331,14 @@ export function AttendanceSettingsTab() {
               </div>
               <WeekdayPicker value={form.workDays} onChange={(d) => set('workDays', d)} />
             </div>
+          </Section>
+
+          <Section
+            icon={PartyPopper}
+            title={t('attendance.holidays.title')}
+            hint={t('attendance.holidays.hint')}
+          >
+            <HolidayEditor value={form.holidays} onChange={(h) => set('holidays', h)} />
           </Section>
 
           <Section

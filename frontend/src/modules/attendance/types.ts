@@ -31,6 +31,14 @@ export interface AttendanceRules {
   /** 1 = dushanba … 7 = yakshanba. */
   workDays: number[];
   location: AttendanceLocation | null;
+  /** Bayram va maxsus dam olish kunlari. */
+  holidays: AttendanceHoliday[];
+}
+
+export interface AttendanceHoliday {
+  /** `YYYY-MM-DD`. */
+  date: string;
+  name: string;
 }
 
 export interface AttendanceUserSchedule {
@@ -110,6 +118,8 @@ export interface AttendanceEditInfo {
 
 export interface AttendanceDay {
   workDate: string;
+  /** Bayram nomi — korxona bayrami bo'lsa (nomsiz bo'lsa bo'sh satr). */
+  holiday?: string | null;
   state: AttendanceDayState;
   late: boolean;
   /** Ish vaqti tugashidan oldin ketgan. */

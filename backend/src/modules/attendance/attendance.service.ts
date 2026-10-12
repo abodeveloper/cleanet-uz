@@ -119,6 +119,8 @@ export interface AttendanceEditInfo {
 
 export interface AttendanceDayView extends AttendanceDayVerdict {
   workDate: string;
+  /** Bayram nomi — shu kun korxona bayrami bo'lsa. */
+  holiday: string | null;
   record: AttendanceRecordView | null;
 }
 
@@ -457,8 +459,12 @@ export class AttendanceService {
     trackedFrom: string | null,
     record: AttendanceRecord | null,
   ): AttendanceDayView {
+    const holiday = schedule.holidays?.includes(workDate)
+      ? (schedule.holidayNames?.[workDate] ?? '')
+      : null;
     return {
       workDate,
+      holiday,
       ...resolveDayState({ workDate, now, schedule, trackedFrom, record }),
       record: record ? this.toView(record) : null,
     };

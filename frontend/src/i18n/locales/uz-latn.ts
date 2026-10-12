@@ -11166,6 +11166,18 @@ export const uzLatn = {
     },
   },
   attendance: {
+    holidays: {
+      title: 'Bayram va dam olish kunlari',
+      hint: 'Bu kunlarda hech kim «kelmadi» deb sanalmaydi; ishga kelgan odam kechikkan hisoblanmaydi.',
+      empty: 'Kelgusi bayram kiritilmagan',
+      namePlaceholder: 'Nomi (masalan: Ramazon hayiti)',
+      add: 'Qo‘shish',
+      remove: 'O‘chirish',
+      addUz: 'O‘zbekiston bayramlarini qo‘shish ({{count}} ta)',
+      movableHint: 'Ramazon va Qurbon hayiti har yili ko‘chadi — ularni sanasi e’lon qilingach qo‘lda kiriting.',
+      dayIs: 'Bayram: {{name}}',
+      unnamed: 'dam olish kuni',
+    },
     history: {
       title: 'O‘zgarishlar tarixi',
       empty: 'Bu kun bo‘yicha tarix yo‘q (tarix yozilishi keyin boshlangan).',

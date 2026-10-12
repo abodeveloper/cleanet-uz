@@ -122,6 +122,30 @@ describe('davomat qoidalari', () => {
     });
   });
 
+  describe('bayram kunlari', () => {
+    const rules = resolveAttendanceRules({
+      holidays: [
+        { date: '2026-10-12', name: 'Bayram' },
+        { date: '2026-02-30', name: 'mavjud emas' },
+        { date: 'x', name: 'yaroqsiz' },
+        { date: '2026-10-12', name: 'takror' },
+      ],
+    });
+    const s = resolveSchedule(rules);
+
+    it('yaroqsiz va takror sana tashlanadi', () => {
+      expect(rules.holidays).toEqual([{ date: '2026-10-12', name: 'takror' }]);
+    });
+
+    it('bayram kuni «kelmadi» emas, kelgan odam kechikmagan', () => {
+      expect(
+        resolveDayState({ workDate: MONDAY, now: at(MONDAY, 12), schedule: s, trackedFrom: null, record: null })
+          .state,
+      ).toBe('day_off');
+      expect(lateMinutesFor(s, MONDAY, at(MONDAY, 11))).toBe(0);
+    });
+  });
+
   describe('joy', () => {
     const location = { lat: 41.3111, lng: 69.2797, radius: 150 };
     const near = { lat: 41.3115, lng: 69.2799, accuracy: 20 }; // ~50 m

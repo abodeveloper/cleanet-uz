@@ -172,7 +172,13 @@ function DayDetail({
             {worked && line(t('attendance.columns.worked'), t(worked.key, worked.params))}
           </dl>
         ) : (
-          <p className="text-sm text-muted-foreground">{t(dayStatus(day).key)}</p>
+          <p className="text-sm text-muted-foreground">
+            {day.holiday != null
+              ? t('attendance.holidays.dayIs', {
+                  name: day.holiday || t('attendance.holidays.unnamed'),
+                })
+              : t(dayStatus(day).key)}
+          </p>
         )}
 
         {(late || early) && (
