@@ -279,12 +279,23 @@ export interface KioskInfo {
   engineReady: boolean;
 }
 
+/**
+ * Qurilmada tanilgan odam uchun qadam: kelish (o'zi yoziladi), ketish
+ * (faqat tugma bilan) yoki «yaqinda belgilangan» (hech narsa yozilmaydi).
+ */
+export type KioskStep =
+  | { action: 'in' }
+  | { action: 'out'; earlyMinutes: number }
+  | { action: 'repeat'; direction: AttendanceDirection; at: string };
+
 export type KioskIdentifyResult =
   | {
       status: 'matched';
       ticket: string;
       user: { id: string; fullName: string; avatarUrl: string | null };
       next: AttendanceDirection;
+      /** Server aniqlagan qadam (`kioskStep`); eski serverda yo'q. */
+      step?: KioskStep;
     }
   /** Kadr yaroqsiz — odam qayta qaraydi. */
   | { status: 'retry'; message: string }

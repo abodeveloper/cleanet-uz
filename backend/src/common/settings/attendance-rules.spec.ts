@@ -13,6 +13,8 @@ import {
   resolveSchedule,
   sanitizeUserSchedule,
   isOpenCheckIn,
+  kioskStep,
+  KIOSK_REPEAT_MINUTES,
   trackingStartDate,
   workDateOf,
   type AttendanceDayInput,
@@ -277,6 +279,54 @@ describe('davomat qoidalari', () => {
 
     it('davomat yoqilishidan / ishga kirishdan oldingi kunlar sanalmaydi', () => {
       expect(resolveDayState({ ...base, workDate: '2026-09-28', trackedFrom: '2026-10-01' }).state).toBe('none');
+    });
+  });
+});
+
+describe('qurilma qadami (kioskStep)', () => {
+  // Toshkent = UTC+5: 09:00 → 04:00Z, ish 09:00–18:00.
+  const at = (hhmm: string) => new Date(`2026-10-12T${hhmm}:00+05:00`);
+  const open = (checkIn: string) => ({
+    checkInAt: at(checkIn),
+    workDate: '2026-10-12',
+    scheduledStart: 9 * 60,
+    scheduledEnd: 18 * 60,
+    graceMinutes: 10,
+  });
+
+  it('kelmagan odam — kelish', () => {
+    expect(kioskStep({ open: null, lastCheckOutAt: null, now: at('09:00') })).toEqual({
+      action: 'in',
+    });
+  });
+
+  it('kelganidan keyin tez orada yana qarasa — HECH NARSA yozilmaydi', () => {
+    expect(kioskStep({ open: open('09:00'), lastCheckOutAt: null, now: at('09:02') })).toEqual({
+      action: 'repeat',
+      direction: 'in',
+      at: at('09:00'),
+    });
+  });
+
+  it(`${KIOSK_REPEAT_MINUTES} daqiqadan keyin — ketish, erta bo'lsa necha daqiqa`, () => {
+    expect(kioskStep({ open: open('09:00'), lastCheckOutAt: null, now: at('12:00') })).toEqual({
+      action: 'out',
+      earlyMinutes: 360,
+    });
+    expect(kioskStep({ open: open('09:00'), lastCheckOutAt: null, now: at('17:55') })).toEqual({
+      action: 'out',
+      earlyMinutes: 0,
+    });
+  });
+
+  it('ketganidan keyin tez orada yana qarasa — ketish bekor bo\'lmaydi', () => {
+    expect(kioskStep({ open: null, lastCheckOutAt: at('18:00'), now: at('18:05') })).toEqual({
+      action: 'repeat',
+      direction: 'out',
+      at: at('18:00'),
+    });
+    expect(kioskStep({ open: null, lastCheckOutAt: at('13:00'), now: at('14:00') })).toEqual({
+      action: 'in',
     });
   });
 });

@@ -34,6 +34,8 @@ import {
   resolveSchedule,
   sanitizeUserSchedule,
   isOpenCheckIn,
+  kioskStep,
+  type KioskStep,
   trackingStartDate,
   workDateOf,
   workedMinutes,
@@ -673,6 +675,20 @@ export class AttendanceService {
   /** Xodim uchun keyingi qadam — qurilma ham shuni so'raydi. */
   async nextDirection(userId: string): Promise<AttendanceDirection> {
     return (await this.openRecord(userId, new Date())) ? 'out' : 'in';
+  }
+
+  /**
+   * Qurilmadagi keyingi qadam (`kioskStep`): kelish, ketish yoki «yaqinda
+   * belgilangan — hech narsa yozilmaydi».
+   */
+  async kioskStepFor(userId: string, now = new Date()): Promise<KioskStep> {
+    const open = await this.openRecord(userId, now);
+    const today = open
+      ? null
+      : await this.recordRepo.findOne({
+          where: { userId, workDate: workDateOf(now), checkOutAt: Not(IsNull()) },
+        });
+    return kioskStep({ open, lastCheckOutAt: today?.checkOutAt ?? null, now });
   }
 
   /**

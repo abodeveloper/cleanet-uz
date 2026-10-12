@@ -2572,9 +2572,21 @@ BUGUNGI yoki tungi smenaning (kecha boshlangan, oxiri + 6 soat ichida)
 yopilmagan kelishi; oddiy «oxirgi 20 soat» oynasi ertasi kungi kelishni
 «ketdi» deb yozardi.
 
+Qadam BITTA sof funksiyada — `kioskStep` (chipta ham, `/kiosk/confirm` ham
+shuni chaqiradi, ekran bilan server zid bo'lmasin):
+- **kelish** — 5 soniyadan keyin O'ZI yoziladi;
+- **ketish — HECH QACHON o'zi yozilmaydi**, faqat tugma bilan; ish tugashidan
+  oldin bo'lsa «Ish tugashiga … bor — erta ketish yoziladi». Avval ketish ham
+  o'zi yozilardi va kelganidan keyin kameraga yana qaragan xodim darrov
+  «ketdi» bo'lib qolardi (foydalanuvchi topgan);
+- **qayta qarash** — kelish yoki ketishdan `KIOSK_REPEAT_MINUTES` (30)
+  ichida yuz yana tanilsa HECH NARSA yozilmaydi: «Kelganingiz 09:00 da
+  belgilangan», ekran o'zi yopiladi; server tasdiqni ham rad etadi.
+  Shu oraliqda haqiqatan ketgan odamni rahbar qo'lda kiritadi.
 Tasdiq ekrani (`KioskConfirm`): tepada odamning tizimga KIRITILGAN yuz
-rasmi (o'zini ko'rib tekshiradi), ism, server aniqlagan yagona amal va
-5 soniyadan keyin O'ZI yoziladi; xato bo'lsa «Bu men emas». Rasm faqat
+rasmi (o'zini ko'rib tekshiradi), ism va shu qadam; xato bo'lsa «Bu men
+emas». Guard: `attendance-rules.spec.ts` (`kioskStep`) va frontend
+`attendance.spec.ts`. Rasm faqat
 amaldagi chipta bilan (`GET /attendance/kiosk/ticket/:ticket/photo`,
 `no-store`, blob) — chipta yuz mos kelgandagina beriladi, ya'ni ism tanlab
 birovning rasmini ochib bo'lmaydi.

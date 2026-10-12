@@ -363,3 +363,13 @@ describe('davomat — tarjimalar va ulanish', () => {
     );
   });
 });
+
+describe('qurilma — faqat KELISH o\'zi yoziladi', () => {
+  it('ketish o\'zi yozilmaydi, qayta qarash hech narsa yozmaydi', () => {
+    // Kameraga yana qaragan odam darrov «ketdi» bo'lib qolardi (foydalanuvchi topgan).
+    const page = read('pages', 'KioskPage.tsx');
+    expect(page).toContain("if (step.action === 'in') fire();");
+    expect(page).toContain("step.action === 'in' ? AUTO_CONFIRM_SECONDS");
+    expect(page).not.toMatch(/confirm\(match, other\)/);
+  });
+});

@@ -19,6 +19,7 @@ import {
   formatTimeOf,
   minuteOfDayOf,
   type KioskConfirmResult,
+  type KioskStep,
   type KioskIdentifyResult,
 } from '@/modules/attendance';
 
@@ -40,6 +41,8 @@ const DONE_TIMEOUT_MS = 4_000;
  * ni rasmdan tekshirib, xato bo'lsa «Bu men emas» bosadi.
  */
 const AUTO_CONFIRM_SECONDS = 5;
+/** «Allaqachon belgilangan» ekrani shuncha soniyada o'zi yopiladi. */
+const REPEAT_CLOSE_SECONDS = 4;
 
 function useClock() {
   const [now, setNow] = useState(() => new Date());
@@ -438,8 +441,12 @@ function initialsOf(name: string): string {
 
 /**
  * «Bu menmi?» ekrani: tepada tizimga KIRITILGAN rasm (odam o'zini ko'rib
- * tekshiradi), ism va server aniqlagan YAGONA amal. Teskari amal tugmasi
- * ataylab yo'q — kelgan odam xato bosib «ketdi» bo'lib yozilmasin.
+ * tekshiradi), ism va server aniqlagan YAGONA qadam (`kioskStep`):
+ * - kelish — bir necha soniyadan keyin O'ZI yoziladi;
+ * - ketish — HECH QACHON o'zi yozilmaydi, faqat tugma bilan (erta bo'lsa
+ *   ogohlantiradi): kameraga yana qaragan odam «ketdi» bo'lib qolmasin;
+ * - yaqinda belgilangan — hech narsa yozilmaydi, ekran o'zi yopiladi.
+ * Teskari amal tugmasi ataylab yo'q.
  */
 function KioskConfirm({
   match,
@@ -452,7 +459,11 @@ function KioskConfirm({
 }) {
   const { t } = useTranslation();
   const photoUrl = useTicketPhoto(match.ticket);
-  const [seconds, setSeconds] = useState(AUTO_CONFIRM_SECONDS);
+  const step: KioskStep =
+    match.step ?? (match.next === 'in' ? { action: 'in' } : { action: 'out', earlyMinutes: 0 });
+  const countdown =
+    step.action === 'in' ? AUTO_CONFIRM_SECONDS : step.action === 'repeat' ? REPEAT_CLOSE_SECONDS : null;
+  const [seconds, setSeconds] = useState(countdown ?? 0);
   const fired = useRef(false);
   const fire = useCallback(() => {
     if (fired.current) return;
@@ -461,15 +472,32 @@ function KioskConfirm({
   }, [onConfirm]);
 
   useEffect(() => {
+    if (countdown === null) return;
     const id = window.setInterval(() => setSeconds((s) => Math.max(0, s - 1)), 1000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [countdown]);
   useEffect(() => {
-    if (seconds === 0) fire();
-  }, [seconds, fire]);
+    if (countdown === null || seconds > 0) return;
+    if (step.action === 'in') fire();
+    else onCancel();
+  }, [countdown, seconds, step.action, fire, onCancel]);
 
-  const arriving = match.next === 'in';
-  const Icon = arriving ? LogIn : LogOut;
+  const direction = step.action === 'repeat' ? step.direction : step.action;
+  const Icon = step.action === 'repeat' ? Check : direction === 'in' ? LogIn : LogOut;
+  const badgeTone =
+    step.action === 'repeat'
+      ? 'bg-foreground/60 text-background'
+      : direction === 'in'
+        ? 'bg-emerald-500 text-white'
+        : 'bg-sky-500 text-white';
+  const headline =
+    step.action === 'repeat'
+      ? t(step.direction === 'in' ? 'attendance.kiosk.repeatIn' : 'attendance.kiosk.repeatOut', {
+          time: formatTimeOf(step.at),
+        })
+      : t(step.action === 'in' ? 'attendance.kiosk.willIn' : 'attendance.kiosk.willOut');
+  const early = step.action === 'out' && step.earlyMinutes > 0 ? durationText(step.earlyMinutes) : null;
+
   return (
     <>
       <div className="flex flex-col items-center gap-5">
@@ -486,7 +514,7 @@ function KioskConfirm({
           <span
             className={cn(
               'absolute -bottom-1 right-2 flex size-12 items-center justify-center rounded-full ring-4 ring-background',
-              arriving ? 'bg-emerald-500 text-white' : 'bg-sky-500 text-white',
+              badgeTone,
             )}
           >
             <Icon className="size-6" />
@@ -494,35 +522,50 @@ function KioskConfirm({
         </div>
         <div className="space-y-2">
           <p className="text-4xl font-bold tracking-tight">{match.user.fullName}</p>
-          <p className="text-xl text-foreground/70">
-            {t(arriving ? 'attendance.kiosk.willIn' : 'attendance.kiosk.willOut')}
-          </p>
+          <p className="text-xl text-foreground/70">{headline}</p>
+          {early && (
+            <p className="text-base text-amber-400">
+              {t('attendance.kiosk.earlyOut', { duration: t(early.key, early.params) })}
+            </p>
+          )}
         </div>
       </div>
       <div className="flex w-full max-w-md flex-col gap-3">
-        <Button
-          type="button"
-          size="lg"
-          className="relative h-16 overflow-hidden rounded-2xl text-xl font-semibold"
-          onClick={fire}
-        >
-          <span
-            aria-hidden
-            className="absolute inset-y-0 left-0 bg-primary-foreground/15 transition-[width] duration-1000 ease-linear"
-            style={{ width: `${((AUTO_CONFIRM_SECONDS - seconds) / AUTO_CONFIRM_SECONDS) * 100}%` }}
-          />
-          <Icon className="relative size-6" />
-          <span className="relative">
-            {t(arriving ? 'attendance.my.checkIn' : 'attendance.my.checkOut')}
-          </span>
-        </Button>
-        <p className="text-sm text-foreground/50 tabular-nums">
-          {t('attendance.kiosk.autoIn', { seconds: String(seconds) })}
-        </p>
-        <Button type="button" variant="outline" className="h-14 rounded-2xl text-lg" onClick={onCancel}>
-          <X className="size-5" />
-          {t('attendance.kiosk.notMe')}
-        </Button>
+        {step.action === 'repeat' ? (
+          <Button type="button" size="lg" className="h-16 rounded-2xl text-xl font-semibold" onClick={onCancel}>
+            {t('attendance.kiosk.ok')}
+          </Button>
+        ) : (
+          <>
+            <Button
+              type="button"
+              size="lg"
+              className="relative h-16 overflow-hidden rounded-2xl text-xl font-semibold"
+              onClick={fire}
+            >
+              {countdown !== null && (
+                <span
+                  aria-hidden
+                  className="absolute inset-y-0 left-0 bg-primary-foreground/15 transition-[width] duration-1000 ease-linear"
+                  style={{ width: `${((countdown - seconds) / countdown) * 100}%` }}
+                />
+              )}
+              <Icon className="relative size-6" />
+              <span className="relative">
+                {t(direction === 'in' ? 'attendance.my.checkIn' : 'attendance.my.checkOut')}
+              </span>
+            </Button>
+            {countdown !== null && (
+              <p className="text-sm text-foreground/50 tabular-nums">
+                {t('attendance.kiosk.autoIn', { seconds: String(seconds) })}
+              </p>
+            )}
+            <Button type="button" variant="outline" className="h-14 rounded-2xl text-lg" onClick={onCancel}>
+              <X className="size-5" />
+              {t('attendance.kiosk.notMe')}
+            </Button>
+          </>
+        )}
       </div>
     </>
   );

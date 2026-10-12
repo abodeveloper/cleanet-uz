@@ -585,3 +585,56 @@ export function workedMinutes(
   if (!checkInAt || !checkOutAt) return null;
   return Math.max(0, Math.floor((checkOutAt.getTime() - checkInAt.getTime()) / 60_000));
 }
+
+/**
+ * Qurilmada QAYTA qaralgan deb hisoblanadigan oraliq. Shu vaqt ichida yuzi
+ * yana tanilgan odam uchun hech narsa yozilmaydi — faqat «allaqachon
+ * belgilangan» deyiladi. Ilgari kelganidan bir daqiqa o'tib kameraga yana
+ * qaragan xodim darrov «ketdi» bo'lib yozilardi (foydalanuvchi topgan).
+ */
+export const KIOSK_REPEAT_MINUTES = 30;
+
+export type KioskStep =
+  | { action: 'in' }
+  /** `earlyMinutes` > 0 — ish tugashidan oldin ketyapti (ruxsatdan tashqari). */
+  | { action: 'out'; earlyMinutes: number }
+  /** Yaqinda belgilangan — hech narsa yozilmaydi. */
+  | { action: 'repeat'; direction: 'in' | 'out'; at: Date };
+
+/**
+ * Qurilma yuzi tanilgan odam uchun NIMA qilishini aytadi — kelish, ketish
+ * yoki «allaqachon belgilangan». Qaror BITTA joyda: chipta ham, tasdiqlash
+ * ham shuni chaqiradi (ekran bilan server bir-biriga zid bo'lmasin).
+ *
+ * `open` — hali yopilmagan kelish (`isOpenCheckIn` dan o'tgan);
+ * `lastCheckOutAt` — bugungi yozuvning ketish vaqti (ochiq kelish yo'q bo'lsa).
+ */
+export function kioskStep(input: {
+  open: {
+    checkInAt: Date | null;
+    workDate: string;
+    scheduledStart: number | null;
+    scheduledEnd: number | null;
+    graceMinutes: number;
+  } | null;
+  lastCheckOutAt: Date | null;
+  now: Date;
+}): KioskStep {
+  const { open, lastCheckOutAt, now } = input;
+  const repeatMs = KIOSK_REPEAT_MINUTES * 60_000;
+  if (open) {
+    if (open.checkInAt && now.getTime() - open.checkInAt.getTime() < repeatMs) {
+      return { action: 'repeat', direction: 'in', at: open.checkInAt };
+    }
+    const { scheduledStart: start, scheduledEnd: end } = open;
+    const earlyMinutes =
+      start !== null && end !== null
+        ? earlyLeaveMinutesFor(open.workDate, start, end, now, open.graceMinutes)
+        : 0;
+    return { action: 'out', earlyMinutes };
+  }
+  if (lastCheckOutAt && now.getTime() - lastCheckOutAt.getTime() < repeatMs) {
+    return { action: 'repeat', direction: 'out', at: lastCheckOutAt };
+  }
+  return { action: 'in' };
+}

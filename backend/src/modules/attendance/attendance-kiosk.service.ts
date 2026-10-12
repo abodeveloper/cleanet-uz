@@ -275,7 +275,26 @@ export class AttendanceKioskService {
       status: 'matched' as const,
       ticket: saved.id,
       user: { id: user.id, fullName: user.fullName, avatarUrl: user.avatarUrl },
-      next: await this.attendance.nextDirection(user.id),
+      ...(await this.stepView(user.id)),
+    };
+  }
+
+  /**
+   * Ekranga qadam: `next` (eski sahifalar ham o'qiydi) va `step`. «Qayta
+   * qaradi» bo'lsa `next` ham bor — lekin tasdiqlash baribir rad etiladi.
+   */
+  private async stepView(userId: string) {
+    const step = await this.attendance.kioskStepFor(userId);
+    return {
+      next: step.action === 'repeat' ? step.direction : step.action,
+      step:
+        step.action === 'repeat'
+          ? {
+              action: 'repeat' as const,
+              direction: step.direction,
+              at: step.at.toISOString(),
+            }
+          : step,
     };
   }
 
@@ -408,7 +427,16 @@ export class AttendanceKioskService {
       kiosk.companyId,
       row.user_id,
     );
-    const direction = await this.attendance.nextDirection(user.id);
+    const step = await this.attendance.kioskStepFor(user.id);
+    if (step.action === 'repeat') {
+      // Yaqinda belgilangan: qayta qarash «ketdi» bo'lib yozilmasin.
+      throw new BadRequestException(
+        step.direction === 'in'
+          ? 'Kelganingiz allaqachon belgilangan.'
+          : 'Ketganingiz allaqachon belgilangan.',
+      );
+    }
+    const direction = step.action;
     const result = await this.attendance.mark({
       photo: row.photo,
       ctx,
