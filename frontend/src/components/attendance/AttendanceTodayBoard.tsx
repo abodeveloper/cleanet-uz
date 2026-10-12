@@ -1,11 +1,15 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  CalendarCheck2,
+  AlarmClock,
   CalendarClock,
+  CircleCheck,
+  DoorOpen,
+  Hourglass,
+  LogOut,
+  UserX,
+  type LucideIcon,
   Check,
-  ChevronLeft,
-  ChevronRight,
   MoreHorizontal,
   Pencil,
   ScanFace,
@@ -17,6 +21,7 @@ import { EmptyState, LoadingState, UserAvatar } from '@/components/common';
 import { PersonCell } from '@/components/common/PersonCell';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { MetricCard, type MetricTone } from '@/pages/dashboard/_components';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -40,15 +45,17 @@ import {
   durationText,
   formatTimeOf,
   reviewReasonKey,
+  todayMetrics,
   todayVerdict,
+  type TodayMetricKind,
   useAttendanceToday,
   useReviewAttendance,
   type AttendanceGroup,
   type AttendanceTodayRow,
-  type AttendanceTone,
 } from '@/modules/attendance';
 import { useAuthStore } from '@/stores/auth-store';
 import { AttendancePhotoButton } from './AttendancePhotoButton';
+import { AttendanceVerdictCard, PeriodSwitcher } from './AttendanceVerdictCard';
 import {
   AttendancePhotoLightbox,
   type AttendancePhotoTarget,
@@ -61,13 +68,6 @@ import {
   AttendanceScheduleDialog,
   type AttendanceScheduleTarget,
 } from './AttendanceScheduleDialog';
-
-const VERDICT_CLASS: Record<AttendanceTone, string> = {
-  ok: 'text-emerald-700 dark:text-emerald-400',
-  warn: 'text-amber-700 dark:text-amber-400',
-  bad: 'text-destructive',
-  muted: 'text-foreground',
-};
 
 /** Bo'lim sarlavhasidagi nuqta — ohang bo'lim nomidan oldin ko'rinadi. */
 const GROUP_DOT: Record<AttendanceGroup, string> = {
@@ -83,6 +83,24 @@ const GROUP_DOT: Record<AttendanceGroup, string> = {
 /** Tizim hukmi belgisi: kechikdi, erta ketdi. */
 const FLAG_CLASS =
   'inline-flex rounded-full bg-amber-100 px-2 py-0.5 font-medium whitespace-nowrap text-amber-800 dark:bg-amber-950/40 dark:text-amber-300';
+
+const METRIC_ICON: Record<TodayMetricKind, LucideIcon> = {
+  arrived: CircleCheck,
+  late: AlarmClock,
+  earlyLeave: LogOut,
+  absent: UserX,
+  notYet: Hourglass,
+  missingCheckout: DoorOpen,
+};
+
+const METRIC_TONE: Record<TodayMetricKind, MetricTone> = {
+  arrived: 'green',
+  late: 'amber',
+  earlyLeave: 'amber',
+  absent: 'red',
+  notYet: 'blue',
+  missingCheckout: 'amber',
+};
 
 /**
  * «Bugun» taxtasi.
@@ -123,11 +141,7 @@ export function AttendanceTodayBoard() {
   const visible = data.rows.filter((r) => r.state !== 'none');
   const rows = visible;
   const s = data.summary;
-  const notes = [
-    (s.earlyLeave ?? 0) > 0 && t('attendance.board.earlyLeaveCount', { count: s.earlyLeave ?? 0 }),
-    s.missingCheckout > 0 && t('attendance.board.missingCheckout', { count: s.missingCheckout }),
-    s.withoutFace > 0 && t('attendance.board.withoutFace', { count: s.withoutFace }),
-  ].filter(Boolean);
+  const metrics = counted && s.expected > 0 ? todayMetrics(s, data.isToday) : [];
 
   const decide = (id: string, decision: 'approve' | 'reject') =>
     review.mutate(
@@ -390,76 +404,72 @@ export function AttendanceTodayBoard() {
 
   return (
     <div className="space-y-4">
-      <Card>
-        <CardContent className="p-5 sm:p-6">
-          <div className="flex items-start gap-4">
-            <span className="hidden size-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary sm:flex">
-              <CalendarCheck2 className="size-6" />
-            </span>
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="-ml-2 flex items-center">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-8"
-                  aria-label={t('attendance.board.prevDay')}
-                  disabled={date <= firstDay}
-                  onClick={() => setDate(addDays(date, -1))}
+      <AttendanceVerdictCard
+        switcher={
+          <PeriodSwitcher
+            label={date === today ? t('attendance.board.todayDate', { date: dateLabel }) : dateLabel}
+            prevLabel={t('attendance.board.prevDay')}
+            nextLabel={t('attendance.board.nextDay')}
+            onPrev={() => setDate(addDays(date, -1))}
+            onNext={() => setDate(addDays(date, 1))}
+            prevDisabled={date <= firstDay}
+            nextDisabled={date >= today}
+          />
+        }
+        tone={verdict.tone}
+        title={t(verdict.key, verdict.params)}
+      >
+        {!counted && (
+          <p className="text-sm text-muted-foreground">
+            {t('attendance.board.notCountedHint')}
+          </p>
+        )}
+        {s.withoutFace > 0 && (
+          <p className="text-sm text-muted-foreground">
+            {t('attendance.board.withoutFace', { count: s.withoutFace })}
+            {isOwner && (
+              <>
+                {' · '}
+                <Link
+                  to="/settings?tab=face-login"
+                  className="font-medium text-primary underline underline-offset-2"
                 >
-                  <ChevronLeft className="size-4" />
-                </Button>
-                <p className="px-1 text-sm font-medium text-muted-foreground">
-                  {date === today
-                    ? t('attendance.board.todayDate', { date: dateLabel })
-                    : dateLabel}
-                </p>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-8"
-                  aria-label={t('attendance.board.nextDay')}
-                  disabled={date >= today}
-                  onClick={() => setDate(addDays(date, 1))}
-                >
-                  <ChevronRight className="size-4" />
-                </Button>
-              </div>
-              <p
-                className={cn(
-                  'text-2xl font-bold tracking-tight sm:text-3xl',
-                  VERDICT_CLASS[verdict.tone],
-                )}
-              >
-                {t(verdict.key, verdict.params)}
-              </p>
-              {!counted && (
-                <p className="text-sm text-muted-foreground">
-                  {t('attendance.board.notCountedHint')}
-                </p>
-              )}
-              {(notes.length > 0 || (isOwner && s.withoutFace > 0)) && (
-                <p className="text-sm text-muted-foreground">
-                  {notes.join(' · ')}
-                  {isOwner && s.withoutFace > 0 && (
-                    <>
-                      {' · '}
-                      <Link
-                        to="/settings?tab=face-login"
-                        className="font-medium text-primary underline underline-offset-2"
-                      >
-                        {t('attendance.settings.enrollLink')}
-                      </Link>
-                    </>
-                  )}
-                </p>
-              )}
-            </div>
-          </div>
+                  {t('attendance.settings.enrollLink')}
+                </Link>
+              </>
+            )}
+          </p>
+        )}
+      </AttendanceVerdictCard>
 
-        </CardContent>
-      </Card>
+      {metrics.length > 0 && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {metrics.map((metric) => (
+            <MetricCard
+              key={metric.kind}
+              label={t(`attendance.board.metric.${metric.kind}`)}
+              value={metric.count}
+              icon={METRIC_ICON[metric.kind]}
+              tone={metric.count > 0 ? METRIC_TONE[metric.kind] : 'default'}
+              hint={
+                metric.kind === 'absent' || metric.kind === 'notYet'
+                  ? t(`attendance.board.metricHint.${metric.kind}`)
+                  : undefined
+              }
+              sub={
+                metric.kind === 'arrived'
+                  ? [
+                      t('attendance.board.metric.of', { count: s.expected }),
+                      s.excused > 0 && t('attendance.board.excused', { count: s.excused }),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')
+                  : undefined
+              }
+            />
+          ))}
+        </div>
+      )}
 
       {groups.length === 0 ? (
         counted ? (

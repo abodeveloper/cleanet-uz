@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CalendarRange, ChevronLeft, ChevronRight } from 'lucide-react';
+import { AlarmClock, ChevronRight, DoorOpen, LogOut, UserX, type LucideIcon } from 'lucide-react';
 import { useFormatDate, useLabels, useTranslation } from '@/i18n';
 import { EmptyState, LoadingState, UserAvatar } from '@/components/common';
 import { PersonCell } from '@/components/common/PersonCell';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { MetricCard, type MetricTone } from '@/pages/dashboard/_components';
 import {
   Table,
   TableBody,
@@ -20,13 +20,16 @@ import {
   durationText,
   monthIssueScore,
   monthRange,
+  monthMetrics,
   monthVerdict,
   personMonthNotes,
   shiftMonth,
   useAttendanceTimesheet,
   type AttendanceTone,
+  type MonthMetricKind,
 } from '@/modules/attendance';
 import { AttendanceMonthDialog } from './AttendanceMonthDialog';
+import { AttendanceVerdictCard, PeriodSwitcher } from './AttendanceVerdictCard';
 import {
   AttendanceRecordDialog,
   type AttendanceEditTarget,
@@ -37,6 +40,20 @@ const TONE_CLASS: Record<AttendanceTone, string> = {
   warn: 'text-amber-700 dark:text-amber-400',
   bad: 'text-destructive',
   muted: 'text-muted-foreground',
+};
+
+const METRIC_ICON: Record<MonthMetricKind, LucideIcon> = {
+  absent: UserX,
+  late: AlarmClock,
+  earlyLeave: LogOut,
+  missing: DoorOpen,
+};
+
+const METRIC_TONE: Record<MonthMetricKind, MetricTone> = {
+  absent: 'red',
+  late: 'amber',
+  earlyLeave: 'amber',
+  missing: 'amber',
 };
 
 /** Oy tanlovi — tabel va xodimning o'z oyi ulashadi. */
@@ -52,32 +69,14 @@ export function MonthSwitcher({
   const [y, m] = month.split('-').map(Number);
   const current = businessToday().slice(0, 7);
   return (
-    <div className="-ml-2 flex items-center">
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="size-8"
-        aria-label={t('attendance.timesheet.prevMonth')}
-        onClick={() => onChange(shiftMonth(month, -1))}
-      >
-        <ChevronLeft className="size-4" />
-      </Button>
-      <p className="px-1 text-sm font-medium text-muted-foreground capitalize">
-        {formatMonth(y, m - 1)}
-      </p>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="size-8"
-        aria-label={t('attendance.timesheet.nextMonth')}
-        disabled={month >= current}
-        onClick={() => onChange(shiftMonth(month, 1))}
-      >
-        <ChevronRight className="size-4" />
-      </Button>
-    </div>
+    <PeriodSwitcher
+      label={<span className="capitalize">{formatMonth(y, m - 1)}</span>}
+      prevLabel={t('attendance.timesheet.prevMonth')}
+      nextLabel={t('attendance.timesheet.nextMonth')}
+      onPrev={() => onChange(shiftMonth(month, -1))}
+      onNext={() => onChange(shiftMonth(month, 1))}
+      nextDisabled={month >= current}
+    />
   );
 }
 
@@ -107,8 +106,7 @@ export function AttendanceTimesheet() {
 
   const all = data?.rows ?? [];
   const verdict = monthVerdict(all);
-  const absent = all.reduce((n, r) => n + r.totals.absentDays, 0);
-  const late = all.reduce((n, r) => n + r.totals.lateCount, 0);
+  const metrics = monthMetrics(all);
   const rows = [...all].sort(
     (a, b) =>
       monthIssueScore(b.totals) - monthIssueScore(a.totals) ||
@@ -120,33 +118,30 @@ export function AttendanceTimesheet() {
 
   return (
     <div className="space-y-4">
-      <Card>
-        <CardContent className="flex items-start gap-4 p-5 sm:p-6">
-          <span className="hidden size-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary sm:flex">
-            <CalendarRange className="size-6" />
-          </span>
-          <div className="min-w-0 flex-1 space-y-1">
-            <MonthSwitcher month={month} onChange={setMonth} />
-            {data && (
-              <>
-                <p
-                  className={cn(
-                    'text-2xl font-bold tracking-tight sm:text-3xl',
-                    verdict.tone === 'muted' ? 'text-foreground' : TONE_CLASS[verdict.tone],
-                  )}
-                >
-                  {t(verdict.key, verdict.params)}
-                </p>
-                {absent + late > 0 && (
-                  <p className="text-sm text-muted-foreground">
-                    {t('attendance.month.summary', { absent, late })}
-                  </p>
-                )}
-              </>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+      <AttendanceVerdictCard
+        switcher={<MonthSwitcher month={month} onChange={setMonth} />}
+        tone={verdict.tone}
+        title={data ? t(verdict.key, verdict.params) : undefined}
+      />
+
+      {data && verdict.key !== 'attendance.month.verdictEmpty' && (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {metrics.map((metric) => (
+            <MetricCard
+              key={metric.kind}
+              label={t(`attendance.month.metric.${metric.kind}`)}
+              value={metric.count}
+              icon={METRIC_ICON[metric.kind]}
+              tone={metric.count > 0 ? METRIC_TONE[metric.kind] : 'default'}
+              sub={
+                metric.people > 0
+                  ? t('attendance.month.metric.people', { count: metric.people })
+                  : undefined
+              }
+            />
+          ))}
+        </div>
+      )}
 
       {isLoading || !data ? (
         <LoadingState />

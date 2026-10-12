@@ -245,6 +245,67 @@ export function monthVerdict(rows: { totals: MonthTotals }[]): TextKey & { tone:
   };
 }
 
+export type TodayMetricKind =
+  | 'arrived'
+  | 'late'
+  | 'earlyLeave'
+  | 'absent'
+  | 'notYet'
+  | 'missingCheckout';
+
+/**
+ * «Bugun» xulosasi ostidagi ko'rsatkichlar. Oxirgi katak kunga qarab
+ * almashadi: BUGUN «hali kelmagan» muhim (odam yo'lda bo'lishi mumkin),
+ * o'tgan kunda esa hech kim «hali» kelmaydi — u yerda savol «ketishini
+ * kim belgilamadi?». Kataklar soni o'zgarmasin, joyi sakramasin.
+ */
+export function todayMetrics(
+  s: AttendanceTodaySummary,
+  isToday: boolean,
+): { kind: TodayMetricKind; count: number }[] {
+  return [
+    { kind: 'arrived', count: s.arrived },
+    { kind: 'late', count: s.late },
+    { kind: 'earlyLeave', count: s.earlyLeave ?? 0 },
+    { kind: 'absent', count: s.absent },
+    isToday
+      ? { kind: 'notYet', count: s.notYet }
+      : { kind: 'missingCheckout', count: s.missingCheckout },
+  ];
+}
+
+export type MonthMetricKind = 'absent' | 'late' | 'earlyLeave' | 'missing';
+
+export interface MonthMetric {
+  kind: MonthMetricKind;
+  /** Oy bo'yicha jami (kun yoki marta). */
+  count: number;
+  /** Shu kamchilik nechta xodimda bor. */
+  people: number;
+}
+
+/**
+ * Oy xulosasi ostidagi ko'rsatkichlar — xulosa sanagan HAR kamchilik
+ * turi (`monthIssueScore` bilan bir xil to'rttasi). Nolga tenglari ham
+ * qaytadi: kataklar joyi o'zgarmasin, «0» esa «yaxshi» degan javob.
+ * Ilgari faqat kelmagan va kechikish sanalardi: «6 tasida kamchilik bor»
+ * ostida 3 + 2 turar, erta ketgan va ketishni belgilamaganlar hech
+ * qayerda ko'rinmasdi.
+ */
+export function monthMetrics(rows: { totals: MonthTotals }[]): MonthMetric[] {
+  const pick: Record<MonthMetricKind, (t: MonthTotals) => number> = {
+    absent: (t) => t.absentDays,
+    late: (t) => t.lateCount,
+    earlyLeave: (t) => t.earlyLeaveCount ?? 0,
+    missing: (t) => t.missingCheckout,
+  };
+  return (Object.keys(pick) as MonthMetricKind[]).map((kind) => ({
+    kind,
+    count: rows.reduce((n, r) => n + pick[kind](r.totals), 0),
+    people: rows.filter((r) => pick[kind](r.totals) > 0).length,
+  }));
+}
+
 /** Xodimning oyi SO'Z bilan: nima bo'lgani, eng og'iri birinchi. */
 export function personMonthNotes(t: MonthTotals): (TextKey & { tone: AttendanceTone })[] {
   const notes: (TextKey & { tone: AttendanceTone })[] = [];

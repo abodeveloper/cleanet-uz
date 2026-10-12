@@ -2737,6 +2737,21 @@ qayta chizilgan, har safar foydalanuvchi rad etgan:
    tushunmayapman, har birida alohida kunlar chalkashtiryapti, elementlar
    ko'payib ketgan».
 Qaytarma. Hozirgi shakl:
+- **Xulosa kartasi ikkala tabda BITTA** (`AttendanceVerdictCard` +
+  `PeriodSwitcher`): tepada davr tanlovi (ramkali `‹ | nom | ›`), ostida
+  holat ikonkasi bilan xulosa — ODDIY sarlavha o'lchamida. Avval xulosa
+  `3xl` harfda edi, strelkalar esa matnga yopishib turardi; foydalanuvchi
+  «yozuvlar juda katta, tartib yo'q» degan.
+- **Raqamlar xulosa OSTIDA, `MetricCard` kataklarida** — matnga `·` bilan
+  tizilmaydi (foydalanuvchi so'ragan). «Bugun»: Keldi / Kechikdi / Erta
+  ketdi / Kelmadi + bugun «Hali kelmagan», o'tgan kunda «Ketish
+  belgilanmagan» (`todayMetrics`). «Tabel»: to'rt kamchilik turi, har
+  birida «N xodimda» (`monthMetrics`). Nol ham chiziladi (kulrang) —
+  kataklar joyi sakramasin. Kataklar xulosa sanagan AYNAN o'sha turlarni
+  sanaydi: ilgari «6 tasida kamchilik bor» ostida faqat kelmagan +
+  kechikish (3 + 2) turar, erta ketgan va ketishni belgilamagan odam
+  hech qayerda ko'rinmasdi. Bu — xulosaning ISBOTI, diagramma emas;
+  xulosa jumlasi tepada qoladi.
 - **«Bugun»:** tepada xulosa bitta jumla. Pastda BITTA jadval (Xodim /
   Keldi / Ketdi / Ishladi / Izoh), ichida HOLAT bo'yicha bo'lim
   sarlavhalari (`ATTENDANCE_GROUPS`, `attendanceGroup`): rahbardan amal

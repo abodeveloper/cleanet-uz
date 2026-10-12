@@ -16,11 +16,13 @@ import {
   formatTimeOf,
   minutesUntilWorkEnd,
   monthRange,
+  monthMetrics,
   monthVerdict,
   personMonthNotes,
   parseMinuteOfDay,
   reviewReasonKey,
   shiftMonth,
+  todayMetrics,
   todayVerdict,
 } from './attendance-text';
 import type { AttendanceTimesheetTotals, AttendanceTodaySummary } from './types';
@@ -164,6 +166,41 @@ describe('davomat — taxta va tabel mantig‘i', () => {
     const v = monthVerdict([{ totals: totals() }, { totals: totals({ absentDays: 1 }) }]);
     expect(v).toMatchObject({ params: { people: 1, total: 2 }, tone: 'bad' });
     expect(monthVerdict([{ totals: totals({ lateCount: 2 }) }]).tone).toBe('warn');
+  });
+
+  it('bugungi ko‘rsatkichlar: oxirgi katak kunga qarab almashadi', () => {
+    const s = summary({ arrived: 9, late: 2, absent: 1, notYet: 2, missingCheckout: 3 });
+    // Bugun — «hali kelmagan»; o'tgan kunda hech kim «hali» kelmaydi.
+    expect(todayMetrics(s, true).map((m) => m.kind)).toEqual([
+      'arrived',
+      'late',
+      'earlyLeave',
+      'absent',
+      'notYet',
+    ]);
+    expect(todayMetrics(s, false).at(-1)).toEqual({ kind: 'missingCheckout', count: 3 });
+    expect(todayMetrics(s, true)).toHaveLength(todayMetrics(s, false).length);
+  });
+
+  it('oy ko‘rsatkichlari xulosa sanagan HAR kamchilik turini aytadi', () => {
+    // «6 tasida kamchilik bor» ostida faqat kelmagan + kechikish turardi —
+    // erta ketgan va ketishni belgilamagan odam qatorda ko'rinmasdi.
+    const rows = [
+      { totals: totals({ absentDays: 2 }) },
+      { totals: totals({ lateCount: 1 }) },
+      { totals: totals({ earlyLeaveCount: 1 }) },
+      { totals: totals({ missingCheckout: 1 }) },
+      { totals: totals() },
+    ];
+    expect(monthVerdict(rows).params).toMatchObject({ people: 4 });
+    expect(monthMetrics(rows)).toEqual([
+      { kind: 'absent', count: 2, people: 1 },
+      { kind: 'late', count: 1, people: 1 },
+      { kind: 'earlyLeave', count: 1, people: 1 },
+      { kind: 'missing', count: 1, people: 1 },
+    ]);
+    // Nol ham qaytadi — kataklar joyi o'zgarmaydi.
+    expect(monthMetrics([{ totals: totals() }]).map((m) => m.count)).toEqual([0, 0, 0, 0]);
   });
 
   it('xodimning oyi so‘z bilan — eng og‘iri birinchi', () => {
