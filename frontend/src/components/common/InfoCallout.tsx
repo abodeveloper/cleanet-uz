@@ -54,6 +54,7 @@ export function InfoCallout({
   children,
   className,
   size,
+  compact: compactProp,
 }: {
   tone?: InfoCalloutTone;
   icon?: LucideIcon;
@@ -61,6 +62,12 @@ export function InfoCallout({
   children: React.ReactNode;
   className?: string;
   size?: 'default' | 'sm';
+  /**
+   * Bir qatorli matn, lekin ichida havola bor (oddiy satr emas) — baribir
+   * ixcham chizilsin: ikonka markazda, matn odatiy o'lchamda. Aks holda
+   * havolali qisqa ogohlantirish ikonkasi tepaga, matni mayda bo'lib qolardi.
+   */
+  compact?: boolean;
 }) {
   const inDialog = useInDialog();
   const sm = (size ?? (inDialog ? 'sm' : 'default')) === 'sm';
@@ -69,7 +76,8 @@ export function InfoCallout({
   // Sarlavhasiz qisqa matn — ikonka matn bilan vertikal markazda
   // (chap chetdan chiqadi, gorizontal markazlanmaydi).
   const compact =
-    !title && (typeof children === 'string' || typeof children === 'number');
+    compactProp ??
+    (!title && (typeof children === 'string' || typeof children === 'number'));
 
   return (
     <div

@@ -2,7 +2,10 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   CalendarCheck2,
+  CalendarDays,
   Check,
+  Clock,
+  MapPin,
   Pencil,
   ScanFace,
   Smartphone,
@@ -231,13 +234,34 @@ export function AttendanceSettingsTab() {
   const kioskList = kiosks.data ?? [];
 
   const daysText = (days: number[]) => days.map((d) => t(`attendance.weekdays.${d}`)).join(', ');
-  const summary = [
-    [data.rules.methods.phone && t('attendance.settings.method.phone'), data.rules.methods.kiosk && t('attendance.settings.method.kiosk')]
-      .filter(Boolean)
-      .join(' + '),
-    `${formatMinuteOfDay(data.rules.workStart)}–${formatMinuteOfDay(data.rules.workEnd)}`,
-    daysText(data.rules.workDays),
-    t(data.rules.location ? 'attendance.settings.summary.locationSet' : 'attendance.settings.summary.noLocation'),
+  const summary: { icon: LucideIcon; label: string; value: string }[] = [
+    {
+      icon: ScanFace,
+      label: t('attendance.settings.summary.methods'),
+      value: [
+        data.rules.methods.phone && t('attendance.settings.summary.phone'),
+        data.rules.methods.kiosk && t('attendance.settings.summary.kiosk'),
+      ]
+        .filter(Boolean)
+        .join(', '),
+    },
+    {
+      icon: Clock,
+      label: t('attendance.settings.summary.hours'),
+      value: `${formatMinuteOfDay(data.rules.workStart)}–${formatMinuteOfDay(data.rules.workEnd)}`,
+    },
+    {
+      icon: CalendarDays,
+      label: t('attendance.settings.summary.days'),
+      value: daysText(data.rules.workDays),
+    },
+    {
+      icon: MapPin,
+      label: t('attendance.settings.summary.location'),
+      value: data.rules.location
+        ? t('attendance.settings.summary.radius', { meters: data.rules.location.radius })
+        : t('attendance.settings.summary.notSet'),
+    },
   ];
 
   // Menyu bandi `/companies/branding` bayrog'iga qaraydi.
@@ -337,7 +361,20 @@ export function AttendanceSettingsTab() {
                 {t('attendance.settings.description')}
               </p>
               {data.enabled && (
-                <p className="text-sm font-medium text-foreground/80">{summary.join(' · ')}</p>
+                // Hozirgi sozlama — har biri alohida chip: nuqta bilan
+                // ulangan bitta qatorda nima qayerda tugashi bilinmasdi.
+                <ul className="flex flex-wrap gap-1.5 pt-2">
+                  {summary.map((item) => (
+                    <li
+                      key={item.label}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-muted px-2.5 py-1 text-xs"
+                    >
+                      <item.icon className="size-3.5 text-muted-foreground" />
+                      <span className="text-muted-foreground">{item.label}</span>
+                      <span className="font-semibold">{item.value}</span>
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
             <Switch
@@ -351,7 +388,7 @@ export function AttendanceSettingsTab() {
             <InfoCallout tone="warning">{t('faceLogin.settings.engineMissing')}</InfoCallout>
           )}
           {withoutFace.length > 0 && (
-            <InfoCallout tone="warning">
+            <InfoCallout tone="warning" compact>
               {t('attendance.settings.withoutFace', { count: withoutFace.length })}{' '}
               <Link to="/settings?tab=face-login" className="font-medium underline">
                 {t('attendance.settings.enrollLink')}
