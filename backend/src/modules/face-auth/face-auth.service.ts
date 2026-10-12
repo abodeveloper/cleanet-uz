@@ -83,6 +83,32 @@ export class FaceAuthService {
     return Boolean(await this.currentProfile(userId));
   }
 
+  // ── Boshqa modullar uchun (davomat) ─────────────────────────────────────
+
+  engineReady(): boolean {
+    return this.engine.isReady();
+  }
+
+  /** Kadr tahlili. Hukm chaqiruvchida (`face-rules.ts` sof funksiyalari). */
+  analyzeFrame(image: Buffer) {
+    return this.engine.analyze(image);
+  }
+
+  /** Xodimning joriy yuz izi; kiritilmagan bo'lsa `null`. */
+  async embeddingOf(userId: string): Promise<number[] | null> {
+    return (await this.currentProfile(userId))?.embedding ?? null;
+  }
+
+  /** Korxonadagi kiritilgan yuzlar — qurilma kimligini shular ichidan topadi. */
+  async companyEmbeddings(
+    companyId: string,
+  ): Promise<{ userId: string; embedding: number[] }[]> {
+    const profiles = await this.profileRepo.find({ where: { companyId } });
+    return profiles
+      .filter((p) => p.modelVersion === FACE_MODEL_VERSION)
+      .map((p) => ({ userId: p.userId, embedding: p.embedding }));
+  }
+
   // ── Kirish ──────────────────────────────────────────────────────────────
 
   /**

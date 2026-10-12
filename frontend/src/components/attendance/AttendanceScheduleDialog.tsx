@@ -1,0 +1,156 @@
+import { useState } from 'react';
+import { CalendarClock, UserMinus } from 'lucide-react';
+import { useTranslation } from '@/i18n';
+import { appToast } from '@/lib/app-toast';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
+import { cn } from '@/lib/utils';
+import {
+  formatMinuteOfDay,
+  parseMinuteOfDay,
+  useSetAttendanceSchedule,
+  type AttendanceUserSchedule,
+} from '@/modules/attendance';
+import { WeekdayPicker } from './WeekdayPicker';
+
+export interface AttendanceScheduleTarget {
+  userId: string;
+  fullName: string;
+  /** Xodimning shaxsiy jadvali (bo'lsa). */
+  own: AttendanceUserSchedule | null;
+  /** Hozir amal qilayotgan jadval — forma shu bilan to'ldiriladi. */
+  effective: { workStart: number; workEnd: number; workDays: number[] };
+}
+
+/**
+ * Xodimning shaxsiy jadvali: smena yoki boshqa ish kunlari. «Korxona
+ * jadvali» ga qaytarish — shaxsiy jadvalni o'chirish, boshqa hech narsa emas.
+ */
+export function AttendanceScheduleDialog({
+  target,
+  onClose,
+}: {
+  target: AttendanceScheduleTarget;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const save = useSetAttendanceSchedule();
+  const [exempt, setExempt] = useState(target.own?.exempt === true);
+  const [start, setStart] = useState(formatMinuteOfDay(target.effective.workStart));
+  const [end, setEnd] = useState(formatMinuteOfDay(target.effective.workEnd));
+  const [days, setDays] = useState(target.effective.workDays);
+
+  const startMinute = parseMinuteOfDay(start);
+  const endMinute = parseMinuteOfDay(end);
+  const valid = exempt || (startMinute !== null && endMinute !== null && days.length > 0);
+
+  const submit = (schedule: AttendanceUserSchedule | null) =>
+    save.mutate(
+      { userId: target.userId, schedule },
+      {
+        onSuccess: () => {
+          appToast.success('attendance.schedule.savedToast');
+          onClose();
+        },
+        onError: (err) => appToast.fromError(err),
+      },
+    );
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{t('attendance.schedule.title')}</DialogTitle>
+        </DialogHeader>
+        <DialogBody className="space-y-5">
+          <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted/40 px-4 py-3">
+            <p className="min-w-0 truncate text-sm font-semibold">{target.fullName}</p>
+            <p className="shrink-0 text-xs text-muted-foreground">
+              {t(target.own ? 'attendance.schedule.ownNow' : 'attendance.schedule.companyNow')}
+            </p>
+          </div>
+
+          <div className={cn('space-y-4 transition-opacity', exempt && 'pointer-events-none opacity-40')}>
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              <CalendarClock className="size-4 text-muted-foreground" />
+              {t('attendance.schedule.hours')}
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="space-y-1.5 text-xs font-medium text-muted-foreground">
+                {t('attendance.settings.workStart')}
+                <Input type="time" value={start} onChange={(e) => setStart(e.target.value)} />
+              </label>
+              <label className="space-y-1.5 text-xs font-medium text-muted-foreground">
+                {t('attendance.settings.workEnd')}
+                <Input type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
+              </label>
+            </div>
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-muted-foreground">
+                {t('attendance.settings.workDays')}
+              </p>
+              <WeekdayPicker value={days} onChange={setDays} />
+            </div>
+          </div>
+
+          <label className="flex items-center gap-3 rounded-2xl bg-muted/40 p-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-background text-muted-foreground">
+              <UserMinus className="size-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold">
+                {t('attendance.schedule.exempt')}
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                {t('attendance.schedule.exemptHint')}
+              </span>
+            </span>
+            <Switch checked={exempt} onCheckedChange={setExempt} />
+          </label>
+        </DialogBody>
+        <DialogFooter>
+          {target.own && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="sm:mr-auto"
+              disabled={save.isPending}
+              onClick={() => submit(null)}
+            >
+              {t('attendance.schedule.reset')}
+            </Button>
+          )}
+          <Button type="button" variant="outline" onClick={onClose}>
+            {t('common.actions.cancel')}
+          </Button>
+          <Button
+            type="button"
+            disabled={!valid || save.isPending}
+            onClick={() =>
+              submit(
+                exempt
+                  ? { exempt: true }
+                  : {
+                      workStart: startMinute as number,
+                      workEnd: endMinute as number,
+                      workDays: days,
+                    },
+              )
+            }
+          >
+            {t('common.actions.save')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

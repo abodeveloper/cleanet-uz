@@ -1,0 +1,130 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { attendanceApi } from '../api/attendance.api';
+import type {
+  AttendanceRules,
+  AttendanceUserSchedule,
+  UpsertAttendanceRecordInput,
+} from '../types';
+
+/** Kalitlar shu modulda: web va mobil `@/api` ni har xil bog'laydi. */
+export const attendanceKeys = {
+  all: ['attendance'] as const,
+  me: ['attendance', 'me'] as const,
+  myHistory: (from: string, to: string) =>
+    ['attendance', 'me', 'history', from, to] as const,
+  today: (date?: string) => ['attendance', 'today', date ?? 'today'] as const,
+  timesheet: (from: string, to: string) =>
+    ['attendance', 'timesheet', from, to] as const,
+  history: (userId: string, date: string) => ['attendance', 'history', userId, date] as const,
+  settings: ['attendance', 'settings'] as const,
+  kiosks: ['attendance', 'kiosks'] as const,
+};
+
+export function useAttendanceMe(enabled = true) {
+  return useQuery({
+    queryKey: attendanceKeys.me,
+    queryFn: attendanceApi.me,
+    enabled,
+    // «Hali kelmagan» → «kelmagan» chegarasi vaqt o'tishi bilan o'zgaradi.
+    refetchInterval: 5 * 60_000,
+  });
+}
+
+export function useMyAttendanceHistory(from: string, to: string, enabled = true) {
+  return useQuery({
+    queryKey: attendanceKeys.myHistory(from, to),
+    queryFn: () => attendanceApi.myHistory(from, to),
+    enabled,
+  });
+}
+
+export function useAttendanceToday(date: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: attendanceKeys.today(date),
+    queryFn: () => attendanceApi.today(date),
+    enabled,
+    refetchInterval: 60_000,
+  });
+}
+
+export function useAttendanceTimesheet(from: string, to: string, enabled = true) {
+  return useQuery({
+    queryKey: attendanceKeys.timesheet(from, to),
+    queryFn: () => attendanceApi.timesheet(from, to),
+    enabled,
+  });
+}
+
+export function useAttendanceHistory(userId: string, date: string, enabled: boolean) {
+  return useQuery({
+    queryKey: attendanceKeys.history(userId, date),
+    queryFn: () => attendanceApi.history(userId, date),
+    enabled,
+  });
+}
+
+export function useMyAttendanceDayHistory(date: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['attendance', 'me', 'day-history', date] as const,
+    queryFn: () => attendanceApi.myDayHistory(date),
+    enabled,
+  });
+}
+
+export function useAttendanceSettings(enabled = true) {
+  return useQuery({
+    queryKey: attendanceKeys.settings,
+    queryFn: attendanceApi.settings,
+    enabled,
+  });
+}
+
+export function useAttendanceKiosks(enabled = true) {
+  return useQuery({
+    queryKey: attendanceKeys.kiosks,
+    queryFn: attendanceApi.kiosks,
+    enabled,
+  });
+}
+
+/** Davomatga tegadigan har amal butun modul keshini yangilaydi. */
+function useAttendanceMutation<TVars, TData>(fn: (vars: TVars) => Promise<TData>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: attendanceKeys.all }),
+  });
+}
+
+export const useAttendanceChallenge = () =>
+  useMutation({ mutationFn: attendanceApi.challenge });
+
+export const useAttendanceCheck = () =>
+  useAttendanceMutation((form: FormData) => attendanceApi.check(form));
+
+export const useUpsertAttendanceRecord = () =>
+  useAttendanceMutation((input: UpsertAttendanceRecordInput) =>
+    attendanceApi.upsertRecord(input),
+  );
+
+export const useReviewAttendance = () =>
+  useAttendanceMutation((v: { id: string; decision: 'approve' | 'reject' }) =>
+    attendanceApi.review(v.id, v.decision),
+  );
+
+export const useSetAttendanceSchedule = () =>
+  useAttendanceMutation(
+    (v: { userId: string; schedule: AttendanceUserSchedule | null }) =>
+      attendanceApi.setSchedule(v.userId, v.schedule),
+  );
+
+export const useUpdateAttendanceSettings = () =>
+  useAttendanceMutation((v: { enabled?: boolean; rules?: AttendanceRules }) =>
+    attendanceApi.updateSettings(v),
+  );
+
+export const useCreateAttendanceKiosk = () =>
+  useAttendanceMutation((name: string) => attendanceApi.createKiosk(name));
+
+export const useRevokeAttendanceKiosk = () =>
+  useAttendanceMutation((id: string) => attendanceApi.revokeKiosk(id));

@@ -191,6 +191,15 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   // Smena FARQ bilan topshirildi — rahbarga (kassa-model.md, 6-qoida)
   'cash_shift_shortage',
   'cash_shift_surplus',
+  // Davomat: kuzatuvchiga (kechikdi / erta ketdi / kelmadi), qaror kerak
+  // (joy shubhali / yuz mos kelmadi) va xodimning o'ziga (eslatma / o'zgartirildi)
+  'attendance_late',
+  'attendance_early_leave',
+  'attendance_absent',
+  'attendance_review_pending',
+  'attendance_face_rejected',
+  'attendance_reminder',
+  'attendance_changed',
   // Ichki tartib-qoidalar yangilandi (izohli va izohsiz variant)
   'rules_updated',
   'rules_updated_note',

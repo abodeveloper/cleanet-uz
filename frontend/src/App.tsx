@@ -61,6 +61,8 @@ import { CashHandoverPage } from '@/pages/CashHandoverPage';
 import { DriverMyCashPage } from '@/pages/DriverMyCashPage';
 import { RulesPage } from '@/pages/RulesPage';
 import { LossesPage } from '@/pages/LossesPage';
+import { AttendancePage } from '@/pages/AttendancePage';
+import { KioskPage } from '@/pages/KioskPage';
 import { IncentivesPage } from '@/pages/IncentivesPage';
 import { IncentiveDetailPage } from '@/pages/IncentiveDetailPage';
 import { LossCaseDetailPage } from '@/pages/LossCaseDetailPage';
@@ -133,6 +135,8 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<GuestRoute><LoginPage /></GuestRoute>} />
+      {/* Korxonadagi davomat qurilmasi — xodim sessiyasisiz, o'z kaliti bilan. */}
+      <Route path="/kiosk" element={<KioskPage />} />
       <Route
         path="/"
         element={
@@ -479,6 +483,10 @@ function AppRoutes() {
         <Route
           path="rules"
           element={<GuardedPage path="/rules" element={<RulesPage />} />}
+        />
+        <Route
+          path="attendance"
+          element={<GuardedPage path="/attendance" element={<AttendancePage />} />}
         />
         <Route
           path="losses"

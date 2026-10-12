@@ -1,4 +1,5 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
+import { DEMO_AVATAR_DIR, writeDemoAvatar } from './demo-avatars';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import {
@@ -278,6 +279,8 @@ export class SeedService implements OnModuleInit {
       await this.userRepo.save(exists);
     }
 
+    await this.seedDemoAvatars(demoCompany.id);
+
     const services = [
       {
         name: 'Gilam yuvish',
@@ -416,6 +419,26 @@ export class SeedService implements OnModuleInit {
    * Operator/menejer/kassir ham rejasiz qolmasin — ish tariflari
    * (foiz/dona) va asosiy maosh demo qiymatlari bilan.
    */
+  /**
+   * Demo xodimlariga chizilgan avatar. Faqat rasmi YO'Q xodimga qo'yiladi —
+   * qo'lda yuklangan rasm almashtirilmaydi. Rahbarga tegilmaydi.
+   * Alohida ishlatish: `npm run db:seed-avatars`.
+   */
+  async seedDemoAvatars(companyId: string): Promise<number> {
+    const staff = await this.userRepo.find({ where: { companyId } });
+    let updated = 0;
+    for (const user of staff) {
+      if (user.role === UserRole.COMPANY_ADMIN) continue;
+      if (user.avatarUrl && !user.avatarUrl.includes(`/${DEMO_AVATAR_DIR}/`)) continue;
+      const avatarUrl = writeDemoAvatar(user.phone, user.fullName);
+      if (user.avatarUrl !== avatarUrl) {
+        await this.userRepo.update({ id: user.id }, { avatarUrl });
+        updated += 1;
+      }
+    }
+    return updated;
+  }
+
   private async seedPayrollDefaults(companyId: string) {
     let settings = await this.payrollSettingsRepo.findOne({
       where: { companyId },

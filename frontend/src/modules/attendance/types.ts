@@ -1,0 +1,275 @@
+/**
+ * Davomat — backend shartnomasi (`backend/src/modules/attendance`).
+ * Hukm serverda: bu yerda faqat tiplar.
+ */
+export type AttendanceDirection = 'in' | 'out';
+export type AttendanceSource = 'phone' | 'kiosk' | 'device' | 'manual';
+export type AttendanceAbsenceKind = 'sick' | 'leave' | 'unexcused';
+export type AttendanceReviewStatus = 'none' | 'pending' | 'approved' | 'rejected';
+
+export type AttendanceDayState =
+  | 'present'
+  | 'left'
+  | 'not_yet'
+  | 'absent'
+  | 'excused'
+  | 'day_off'
+  | 'none';
+
+export interface AttendanceLocation {
+  lat: number;
+  lng: number;
+  radius: number;
+}
+
+export interface AttendanceRules {
+  methods: { phone: boolean; kiosk: boolean };
+  /** Kun boshidan daqiqa (540 = 09:00). */
+  workStart: number;
+  workEnd: number;
+  graceMinutes: number;
+  /** 1 = dushanba … 7 = yakshanba. */
+  workDays: number[];
+  location: AttendanceLocation | null;
+}
+
+export interface AttendanceUserSchedule {
+  exempt?: boolean;
+  workStart?: number;
+  workEnd?: number;
+  workDays?: number[];
+}
+
+export interface AttendanceRecord {
+  id: string;
+  userId: string;
+  workDate: string;
+  checkInAt: string | null;
+  checkOutAt: string | null;
+  checkInSource: AttendanceSource | null;
+  checkOutSource: AttendanceSource | null;
+  lateMinutes: number;
+  earlyLeaveMinutes: number;
+  workedMinutes: number | null;
+  reviewStatus: AttendanceReviewStatus;
+  /** `in:outside_zone`, `out:no_location` … */
+  reviewReasons: string[];
+  checkInDistance: number | null;
+  checkOutDistance: number | null;
+  absenceKind: AttendanceAbsenceKind | null;
+  /** Kelmagan kunning izohi. */
+  note: string | null;
+  /** Qo'lda kiritilgan vaqtning O'Z sababi, kim va qachon (bo'lmasa `null`). */
+  checkInEdit?: AttendanceEditInfo | null;
+  checkOutEdit?: AttendanceEditInfo | null;
+  /** Belgilash surati (bor va saqlanish muddati — 90 kun — o'tmagan bo'lsa). */
+  checkInPhotoId?: string | null;
+  checkOutPhotoId?: string | null;
+  edited: boolean;
+}
+
+/** Hodisadan oldingi / keyingi holat. */
+export interface AttendanceEventState {
+  checkInAt: string | null;
+  checkOutAt: string | null;
+  absenceKind: string | null;
+}
+
+export type AttendanceEventType =
+  | 'check_in'
+  | 'check_out'
+  | 'check_out_undone'
+  | 'manual'
+  | 'absence'
+  | 'removed'
+  | 'review_approved'
+  | 'review_rejected'
+  /** Shu hisobdan belgilashga urinildi, yuz mos kelmadi (belgilash rad etilgan). */
+  | 'face_rejected';
+
+/** Davomat TARIXI qatori — kim, nimani, nimadan nimaga. */
+export interface AttendanceEvent {
+  id: string;
+  at: string;
+  type: AttendanceEventType;
+  actorName: string | null;
+  /** Xodimning o'zi qilgan (belgilash) — yoki boshqa odam (tuzatish). */
+  self: boolean;
+  source: AttendanceSource | null;
+  before: AttendanceEventState | null;
+  after: AttendanceEventState | null;
+  note: string | null;
+  photoId: string | null;
+}
+
+export interface AttendanceEditInfo {
+  note: string | null;
+  byName: string | null;
+  at: string | null;
+}
+
+export interface AttendanceDay {
+  workDate: string;
+  state: AttendanceDayState;
+  late: boolean;
+  /** Ish vaqti tugashidan oldin ketgan. */
+  earlyLeave?: boolean;
+  review: boolean;
+  missingCheckout: boolean;
+  record: AttendanceRecord | null;
+}
+
+export type AttendanceMe =
+  | { enabled: boolean; tracked: false }
+  | {
+      enabled: true;
+      tracked: true;
+      phoneAllowed: boolean;
+      kioskAllowed: boolean;
+      hasFace: boolean;
+      engineReady: boolean;
+      next: AttendanceDirection;
+      /** Joy sex doirasi bilan solishtiriladimi (haydovchida — yo'q). */
+      locationChecked: boolean;
+      schedule: {
+        workStart: number;
+        workEnd: number;
+        graceMinutes: number;
+        workDays: number[];
+      };
+      day: AttendanceDay;
+    };
+
+export interface AttendanceMarkResult {
+  direction: AttendanceDirection;
+  /** Xato bosilgan «ketdim» bekor qilindi — kun davom etadi. */
+  resumed: boolean;
+  underReview: boolean;
+  reviewReasons: string[];
+  record: AttendanceRecord;
+}
+
+export interface AttendanceTodaySummary {
+  expected: number;
+  arrived: number;
+  late: number;
+  earlyLeave?: number;
+  absent: number;
+  notYet: number;
+  excused: number;
+  dayOff: number;
+  review: number;
+  missingCheckout: number;
+  withoutFace: number;
+}
+
+export interface AttendanceTodayRow extends AttendanceDay {
+  userId: string;
+  fullName: string;
+  role: string;
+  avatarUrl: string | null;
+  hasFace: boolean;
+  customSchedule: boolean;
+  /** Bugun shu hisobdan yuz mos kelmay rad etilgan urinishlar soni. */
+  rejectedAttempts?: number;
+  schedule: { workStart: number; workEnd: number; workDays: number[] };
+}
+
+export interface AttendanceToday {
+  enabled: boolean;
+  workDate: string;
+  isToday: boolean;
+  /** Sanoq shu kundan boshlanadi; undan oldingi kunlar sanalmaydi. */
+  trackedFrom: string | null;
+  /** Davomat yoqilgan kun — undan oldinga varaqlanmaydi. */
+  enabledDate: string | null;
+  summary: AttendanceTodaySummary;
+  rows: AttendanceTodayRow[];
+}
+
+export interface AttendanceTimesheetTotals {
+  workedDays: number;
+  lateCount: number;
+  lateMinutes: number;
+  absentDays: number;
+  excusedDays: number;
+  earlyLeaveCount?: number;
+  earlyLeaveMinutes?: number;
+  workedMinutes: number;
+  missingCheckout: number;
+  review: number;
+}
+
+export interface AttendanceTimesheetRow {
+  userId: string;
+  fullName: string;
+  role: string;
+  avatarUrl?: string | null;
+  days: AttendanceDay[];
+  totals: AttendanceTimesheetTotals;
+}
+
+export interface AttendanceTimesheet {
+  enabled: boolean;
+  from: string;
+  to: string;
+  days: string[];
+  rows: AttendanceTimesheetRow[];
+}
+
+export interface AttendanceSettings {
+  enabled: boolean;
+  enabledAt: string | null;
+  /** Yuz modeli serverda o'rnatilganmi — yo'q bo'lsa yoqib bo'lmaydi. */
+  engineReady: boolean;
+  rules: AttendanceRules;
+  staff: {
+    userId: string;
+    fullName: string;
+    role: string;
+    hasFace: boolean;
+    schedule: AttendanceUserSchedule | null;
+  }[];
+}
+
+export interface AttendanceKiosk {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastSeenAt: string | null;
+}
+
+export interface UpsertAttendanceRecordInput {
+  userId: string;
+  workDate: string;
+  checkInMinute?: number | null;
+  checkOutMinute?: number | null;
+  absenceKind?: AttendanceAbsenceKind | null;
+  note: string;
+}
+
+// ── Korxonadagi qurilma ─────────────────────────────────────────────────
+
+export interface KioskInfo {
+  kioskName: string;
+  companyName: string;
+  logoUrl: string | null;
+  enabled: boolean;
+  engineReady: boolean;
+}
+
+export type KioskIdentifyResult =
+  | {
+      status: 'matched';
+      ticket: string;
+      user: { id: string; fullName: string; avatarUrl: string | null };
+      next: AttendanceDirection;
+    }
+  /** Kadr yaroqsiz — odam qayta qaraydi. */
+  | { status: 'retry'; message: string }
+  /** Tanimadi — xodim ismini o'zi tanlaydi. */
+  | { status: 'unknown' };
+
+export interface KioskConfirmResult extends AttendanceMarkResult {
+  fullName: string;
+}

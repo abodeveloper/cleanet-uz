@@ -236,6 +236,81 @@ export function judgeEnrollment(
   return { ok: true };
 }
 
+// ── Davomat qurilmasi (kiosk): bitta kadr ──────────────────────────────
+
+/**
+ * Qurilmada bosh burish buyrug'i YO'Q (ertalab navbatda turgan o'n kishining
+ * har biri bosh burishi sekin), shuning uchun burchak chegarasi kirishdagidan
+ * yumshoqroq: odam ekranga qaraydi, kameraga emas.
+ */
+export const FACE_PRESENCE_MAX_YAW = 0.25;
+/**
+ * KIM ekanini bir nechta xodim ichidan topish (1:N) — bittani tasdiqlashdan
+ * qat'iyroq: nomzodlar ko'p bo'lgani sari tasodifiy o'xshashlik ehtimoli
+ * oshadi, xato esa «boshqa odamga davomat yozildi» degani.
+ */
+export const FACE_IDENTIFY_THRESHOLD = 0.5;
+/** Birinchi va ikkinchi nomzod orasidagi eng kam farq (aka-uka, o'xshashlar). */
+export const FACE_IDENTIFY_MARGIN = 0.08;
+
+export type FacePresenceReject = FaceRejectReason | 'unknown' | 'ambiguous';
+
+function presenceQuality(f: FrameAnalysis): FaceRejectReason | null {
+  const q = frameQuality(f);
+  if (q) return q;
+  if (Math.abs(f.yaw) > FACE_PRESENCE_MAX_YAW) return 'not_frontal';
+  if (f.liveness < FACE_LIVENESS_MIN) return 'spoof';
+  return null;
+}
+
+/** Bitta kadr — aynan SHU xodimmi (qurilmada ismini o'zi tanlaganda). */
+export function judgePresence(
+  frame: FrameAnalysis,
+  enrolled: readonly number[],
+): FaceVerdict {
+  const q = presenceQuality(frame);
+  if (q) return { ok: false, reason: q };
+  const similarity = cosine(frame.embedding, enrolled);
+  if (similarity < FACE_MATCH_THRESHOLD) {
+    return { ok: false, reason: 'face_mismatch', similarity };
+  }
+  return { ok: true, similarity };
+}
+
+/**
+ * Kadrdagi odam korxona xodimlaridan QAYSI BIRI. Topilmasa (`unknown`) yoki
+ * ikki nomzod bir-biriga yaqin bo'lsa (`ambiguous`) tizim taxmin qilmaydi —
+ * xodim ismini o'zi tanlaydi va yuz o'sha odam bilan solishtiriladi.
+ */
+export function identifyFace(
+  frame: FrameAnalysis,
+  candidates: readonly { userId: string; embedding: readonly number[] }[],
+):
+  | { ok: true; userId: string; similarity: number }
+  | { ok: false; reason: FacePresenceReject } {
+  const q = presenceQuality(frame);
+  if (q) return { ok: false, reason: q };
+
+  let best: { userId: string; similarity: number } | null = null;
+  let second = -1;
+  for (const c of candidates) {
+    const similarity = cosine(frame.embedding, c.embedding);
+    if (!best || similarity > best.similarity) {
+      if (best) second = best.similarity;
+      best = { userId: c.userId, similarity };
+    } else if (similarity > second) {
+      second = similarity;
+    }
+  }
+  if (!best || best.similarity < FACE_IDENTIFY_THRESHOLD) {
+    return { ok: false, reason: 'unknown' };
+  }
+  if (best.similarity - second < FACE_IDENTIFY_MARGIN) {
+    return { ok: false, reason: 'ambiguous' };
+  }
+  return { ok: true, ...best };
+}
+
 /** Foydalanuvchiga ko'rinadigan matn — rad etish sababi bo'yicha. */
 export const FACE_REJECT_MESSAGES: Record<FaceRejectReason, string> = {
   no_face: 'Yuz topilmadi. Kameraga to‘g‘ri qarang va yorug‘roq joyga o‘ting.',

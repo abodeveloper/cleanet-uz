@@ -1,0 +1,353 @@
+import { useState } from 'react';
+import { ChevronDown, History, Pencil } from 'lucide-react';
+import { useFormatDate, useTranslation } from '@/i18n';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+import {
+  businessToday,
+  dayStatus,
+  durationText,
+  formatTimeOf,
+  useAttendanceHistory,
+  useMyAttendanceDayHistory,
+  type AttendanceDay,
+  type AttendanceEditInfo,
+  type AttendanceTimesheetRow,
+  type AttendanceTone,
+} from '@/modules/attendance';
+import { AttendanceHistoryList } from './AttendanceHistoryList';
+import { AttendancePhotoButton } from './AttendancePhotoButton';
+import {
+  AttendancePhotoLightbox,
+  type AttendancePhotoTarget,
+} from './AttendancePhotoLightbox';
+
+/** To'ldirilgan katak — xodim sahifasidagi «ishlagan kunlari» kalendari uslubida. */
+const CELL_CLASS: Record<AttendanceTone, string> = {
+  ok: 'bg-primary font-semibold text-primary-foreground',
+  warn: 'bg-amber-400 font-semibold text-amber-950',
+  bad: 'bg-destructive font-semibold text-white',
+  muted: 'bg-muted font-medium text-muted-foreground',
+};
+
+const FLAG_CLASS =
+  'inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-amber-800 dark:bg-amber-950/40 dark:text-amber-300';
+
+const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
+
+/** 1 = dushanba … 7 = yakshanba (faqat kalendar arifmetikasi). */
+function isoWeekday(workDate: string): number {
+  const [y, m, d] = workDate.split('-').map(Number);
+  const day = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return day === 0 ? 7 : day;
+}
+
+/**
+ * Kim ko'ryapti. Rahbar/menejer — tuzatadi va suratlarni ko'radi; xodimning
+ * o'zi — faqat o'qiydi (tarixi suratlarsiz keladi).
+ */
+export type AttendanceCalendarViewer =
+  | { kind: 'manager'; userId: string; onEditDay: (day: AttendanceDay) => void }
+  | { kind: 'self' };
+
+/** Tarix manbasi ko'ruvchiga qarab: rahbar — xodim bo'yicha, xodim — o'ziniki. */
+function useDayHistory(viewer: AttendanceCalendarViewer, workDate: string, open: boolean) {
+  const manager = useAttendanceHistory(
+    viewer.kind === 'manager' ? viewer.userId : '',
+    workDate,
+    open && viewer.kind === 'manager',
+  );
+  const self = useMyAttendanceDayHistory(workDate, open && viewer.kind === 'self');
+  return viewer.kind === 'manager' ? manager : self;
+}
+
+/**
+ * Tanlangan kun: tepada nima bo'lgani YORLIQLI qatorlar bilan (Keldi /
+ * Ketdi / Ishladi — har vaqt yonida o'z usuli va, qo'lda kiritilgan
+ * bo'lsa, o'z sababi), ostida ALOHIDA blokda o'zgarishlar tarixi.
+ *
+ * Tarix kun kartasining ICHIDA edi va u bilan bitta yashil fonda aralashib
+ * turardi — foydalanuvchi «tartibsiz» degan. Endi ikki blok: «hozir
+ * qanday» va «qanday shu holga kelgan».
+ */
+function DayDetail({
+  day,
+  viewer,
+  historyOpen,
+  onPhoto,
+}: {
+  day: AttendanceDay;
+  viewer: AttendanceCalendarViewer;
+  historyOpen: boolean;
+  onPhoto: (target: AttendancePhotoTarget) => void;
+}) {
+  const { t } = useTranslation();
+  const { formatDateAbsolute } = useFormatDate();
+  const today = businessToday();
+  const r = day.record;
+  // Qo'lda o'zgartirilgan kunda tarix darrov ochiq: aynan shu kerak.
+  const [open, setOpen] = useState(historyOpen || Boolean(r?.edited));
+  const history = useDayHistory(viewer, day.workDate, open);
+  const worked = r?.workedMinutes != null ? durationText(r.workedMinutes) : null;
+  const late = r && r.lateMinutes > 0 && day.late ? durationText(r.lateMinutes) : null;
+  const early =
+    r && r.earlyLeaveMinutes > 0 && day.earlyLeave ? durationText(r.earlyLeaveMinutes) : null;
+  const canEdit = viewer.kind === 'manager' && day.workDate <= today;
+
+  /** Bir vaqt: qiymati, usuli va (qo'lda kiritilgan bo'lsa) O'Z sababi. */
+  const line = (
+    label: string,
+    value: string,
+    hint?: string | null,
+    edit?: AttendanceEditInfo | null,
+    photoId?: string | null,
+  ) => (
+    <div className="flex items-baseline gap-3">
+      <dt className="w-16 shrink-0 text-xs text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 text-sm">
+        <span className="font-semibold tabular-nums">{value}</span>
+        {hint && <span className="ml-2 text-xs text-muted-foreground">{hint}</span>}
+        {photoId && viewer.kind === 'manager' && (
+          <span className="ml-2 inline-block align-middle">
+            <AttendancePhotoButton
+              onClick={() => onPhoto({ photoId, caption: `${label} ${value}` })}
+            />
+          </span>
+        )}
+        {edit?.note && (
+          <span className="mt-0.5 block text-xs text-muted-foreground">
+            <span className="font-medium text-foreground/70">
+              {t('attendance.month.reason')}
+            </span>{' '}
+            {edit.note}
+            {edit.byName && ` · ${edit.byName}`}
+          </span>
+        )}
+      </dd>
+    </div>
+  );
+
+  return (
+    <div className="space-y-3">
+      <div className="space-y-3 rounded-2xl bg-linear-to-br from-primary/12 via-primary/6 to-transparent px-4 py-3.5 ring-1 ring-primary/25">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm font-semibold tracking-tight">
+            {formatDateAbsolute(`${day.workDate}T12:00:00+05:00`)}
+          </p>
+          {canEdit && viewer.kind === 'manager' && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => viewer.onEditDay(day)}
+            >
+              <Pencil className="size-4" />
+              {t('attendance.month.editDay')}
+            </Button>
+          )}
+        </div>
+
+        {r?.checkInAt ? (
+          <dl className="space-y-1.5">
+            {line(
+              t('attendance.columns.checkIn'),
+              formatTimeOf(r.checkInAt),
+              r.checkInSource && t(`attendance.source.${r.checkInSource}`),
+              r.checkInEdit,
+              r.checkInPhotoId,
+            )}
+            {line(
+              t('attendance.columns.checkOut'),
+              r.checkOutAt ? formatTimeOf(r.checkOutAt) : '—',
+              r.checkOutAt
+                ? r.checkOutSource && t(`attendance.source.${r.checkOutSource}`)
+                : t(
+                    day.missingCheckout
+                      ? 'attendance.board.notMarked'
+                      : 'attendance.board.stillHere',
+                  ),
+              r.checkOutAt ? r.checkOutEdit : null,
+              r.checkOutAt ? r.checkOutPhotoId : null,
+            )}
+            {worked && line(t('attendance.columns.worked'), t(worked.key, worked.params))}
+          </dl>
+        ) : (
+          <p className="text-sm text-muted-foreground">{t(dayStatus(day).key)}</p>
+        )}
+
+        {(late || early) && (
+          <div className="flex flex-wrap gap-1.5">
+            {late && (
+              <span className={FLAG_CLASS}>
+                {t('attendance.board.lateBy', { duration: t(late.key, late.params) })}
+              </span>
+            )}
+            {early && (
+              <span className={FLAG_CLASS}>
+                {t('attendance.board.earlyBy', { duration: t(early.key, early.params) })}
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* Umumiy izoh — faqat kelmagan kunniki; kelgan kunda sabab har
+            vaqtning o'z qatorida. */}
+        {r?.note && !r.checkInAt && (
+          <p className="text-xs text-muted-foreground">{r.note}</p>
+        )}
+      </div>
+
+      <div className="rounded-2xl bg-muted/40">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+          className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-semibold"
+        >
+          <History className="size-4 text-muted-foreground" />
+          <span className="flex-1">{t('attendance.history.title')}</span>
+          <ChevronDown
+            className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-180')}
+          />
+        </button>
+        {open && (
+          <div className="px-4 pb-4">
+            <AttendanceHistoryList
+              events={history.data}
+              loading={history.isLoading}
+              onPhoto={viewer.kind === 'manager' ? onPhoto : undefined}
+            />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Bir xodimning oyi — xodim sahifasidagi «Ishlagan kunlari» kalendari
+ * (`WorkerActivityDaysCard`) bilan BIR XIL shaklda: ixcham kataklar, holati
+ * bor kun to'ldirilgan, bugun burchakdagi nuqta bilan. Kun tanlanadi va
+ * ostida o'sha kun ochiladi.
+ *
+ * Rahbarning tabel oynasi ham, xodimning «Mening davomatim» sahifasi ham
+ * SHU komponentni ishlatadi — bir xil kalendar ikki joyda ikki xil
+ * chizilmasin. Farqi faqat `viewer` da (tuzatish va suratlar).
+ */
+export function AttendanceMonthCalendar({
+  row,
+  viewer,
+  focusDate,
+}: {
+  row: Pick<AttendanceTimesheetRow, 'days'>;
+  viewer: AttendanceCalendarViewer;
+  /** Xabardan kelinganda: shu kun tanlanadi va tarixi ochiq turadi. */
+  focusDate?: string | null;
+}) {
+  const { t } = useTranslation();
+  const { formatDateAbsolute } = useFormatDate();
+  const today = businessToday();
+  const lead = row.days.length > 0 ? isoWeekday(row.days[0].workDate) - 1 : 0;
+  // Odatiy tanlov — bugun (shu oyda bo'lsa), aks holda oxirgi yozuvli kun.
+  const [selected, setSelected] = useState<string | null>(
+    () =>
+      row.days.find((d) => d.workDate === focusDate)?.workDate ??
+      row.days.find((d) => d.workDate === today)?.workDate ??
+      [...row.days].reverse().find((d) => d.record)?.workDate ??
+      null,
+  );
+  const [photo, setPhoto] = useState<AttendancePhotoTarget | null>(null);
+  const day = row.days.find((d) => d.workDate === selected) ?? null;
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-2xl bg-linear-to-b from-muted/40 to-muted/15 p-2.5 ring-1 ring-border/50 sm:p-3">
+        <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+          {WEEKDAYS.map((d) => (
+            <div
+              key={d}
+              className="pb-1.5 text-center text-[10px] font-semibold tracking-wider text-muted-foreground/80 uppercase"
+            >
+              {t(`attendance.weekdays.${d}`)}
+            </div>
+          ))}
+          {Array.from({ length: lead }, (_, i) => (
+            <div key={`lead-${i}`} className="h-11 sm:h-12" />
+          ))}
+          {row.days.map((d) => {
+            const status = dayStatus(d);
+            // Holati bor kun to'ldiriladi; kelajak, dam olish va
+            // sanalmaydigan kun — faqat raqam.
+            const filled =
+              d.state === 'present' ||
+              d.state === 'left' ||
+              d.state === 'absent' ||
+              d.state === 'excused';
+            const isToday = d.workDate === today;
+            const isSelected = d.workDate === selected;
+            return (
+              <button
+                key={d.workDate}
+                type="button"
+                aria-pressed={isSelected}
+                aria-current={isToday ? 'date' : undefined}
+                title={`${formatDateAbsolute(`${d.workDate}T12:00:00+05:00`)} — ${t(status.key)}`}
+                onClick={() => setSelected(d.workDate)}
+                className={cn(
+                  'relative flex h-11 items-center justify-center rounded-xl text-[13px] tabular-nums transition-[box-shadow,filter] duration-150 outline-none sm:h-12 sm:text-sm',
+                  'focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+                  filled
+                    ? cn(CELL_CLASS[status.tone], 'hover:brightness-110')
+                    : cn(
+                        'hover:bg-muted/60',
+                        isToday ? 'font-semibold text-foreground' : 'text-muted-foreground/40',
+                      ),
+                  isSelected && 'z-1 ring-2 ring-primary ring-offset-2 ring-offset-background',
+                )}
+              >
+                {isToday && (
+                  <span
+                    aria-hidden
+                    className={cn(
+                      'absolute top-1.5 right-1.5 size-1.5 rounded-full',
+                      filled ? 'bg-white' : 'bg-amber-500',
+                    )}
+                  />
+                )}
+                {Number(d.workDate.slice(8))}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+        {(
+          [
+            ['ok', 'attendance.legend.present'],
+            ['warn', 'attendance.legend.lateOrEarly'],
+            ['bad', 'attendance.state.absent'],
+            ['muted', 'attendance.state.excused'],
+          ] as const
+        ).map(([tone, key]) => (
+          <li key={key} className="flex items-center gap-1.5">
+            <span className={cn('size-3 rounded', CELL_CLASS[tone])} />
+            {t(key)}
+          </li>
+        ))}
+      </ul>
+
+      {day && (
+        <DayDetail
+          // Kun almashganda tarix o'z holatidan boshlansin.
+          key={day.workDate}
+          day={day}
+          viewer={viewer}
+          historyOpen={day.workDate === focusDate}
+          onPhoto={setPhoto}
+        />
+      )}
+      {photo && <AttendancePhotoLightbox target={photo} onClose={() => setPhoto(null)} />}
+    </div>
+  );
+}

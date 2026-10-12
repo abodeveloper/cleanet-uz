@@ -29,6 +29,8 @@ export type NotificationTopicKey =
   // muddati o'tdimi). Auditoriyasi ham boshqacha — `LOSS_RESOLVE`.
   | 'losses'
   | 'payroll'
+  // Davomat: kechikish, kelmaganlik, joyi shubhali belgilash, eslatma.
+  | 'attendance'
   | 'rules'
   | 'subscription'
   // Mijozlar (tashqi)
@@ -694,6 +696,55 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     ],
   },
   {
+    key: 'attendance',
+    audience: 'staff',
+    channels: STAFF_CHANNELS,
+    examples: [
+      {
+        id: 'attendance_late',
+        text: 'Xodim ishga kechikib keldi',
+        who: 'Korxona rahbari va menejer',
+        when: 'Xodim ruxsat etilgan vaqtdan keyin kelganini belgilaganda',
+      },
+      {
+        id: 'attendance_early_leave',
+        text: 'Xodim ish vaqti tugashidan oldin ketdi',
+        who: 'Korxona rahbari va menejer',
+        when: 'Xodim ish vaqti tugashidan ancha oldin ketganini belgilaganda',
+      },
+      {
+        id: 'attendance_absent',
+        text: 'Xodimlar ishga kelmadi',
+        who: 'Korxona rahbari va menejer',
+        when: 'Ish boshlanganidan yarim soat o‘tib ham belgilamaganlar bo‘lsa — bitta ro‘yxat bilan',
+      },
+      {
+        id: 'attendance_review_pending',
+        text: 'Davomat belgilashi qaroringizni kutmoqda',
+        who: 'Korxona rahbari va menejer',
+        when: 'Yuz tasdiqlangan, lekin belgilash joyi shubhali bo‘lganda',
+      },
+      {
+        id: 'attendance_face_rejected',
+        text: 'Davomatda yuz mos kelmadi',
+        who: 'Korxona rahbari va menejer',
+        when: 'Kimdir xodimning hisobidan belgilashga urinib, yuzi mos kelmaganda',
+      },
+      {
+        id: 'attendance_reminder',
+        text: 'Ishga kelganingizni belgilang',
+        who: 'Belgilamagan xodimning o‘zi',
+        when: 'Ish vaqti boshlangan, lekin kelgani hali belgilanmagan bo‘lsa',
+      },
+      {
+        id: 'attendance_changed',
+        text: 'Davomatingiz o‘zgartirildi',
+        who: 'Davomati o‘zgartirilgan xodim',
+        when: 'Rahbar yoki menejer vaqtni qo‘lda tuzatganda yoki «kelmadi» deb belgilaganda',
+      },
+    ],
+  },
+  {
     key: 'cashbox',
     audience: 'staff',
     channels: STAFF_CHANNELS,
@@ -1215,6 +1266,13 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
 
   expense_pending: 'expense',
   expense_cash_ack: 'expense',
+  attendance_late: 'attendance',
+  attendance_early_leave: 'attendance',
+  attendance_absent: 'attendance',
+  attendance_review_pending: 'attendance',
+  attendance_face_rejected: 'attendance',
+  attendance_reminder: 'attendance',
+  attendance_changed: 'attendance',
   money_transfer_pending: 'cashbox',
   money_transfer_confirmed: 'cashbox',
   money_transfer_rejected: 'cashbox',

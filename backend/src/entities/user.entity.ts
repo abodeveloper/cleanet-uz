@@ -7,6 +7,7 @@ import {
   OneToMany,
 } from 'typeorm';
 import { UserRole } from '../common/enums';
+import type { AttendanceUserSchedule } from '../common/settings/attendance-rules';
 import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
 import { Company } from './company.entity';
 import { Order } from './order.entity';
@@ -124,6 +125,14 @@ export class User extends BaseTenantEntity {
    */
   @Column({ name: 'first_login_at', type: 'timestamptz', nullable: true })
   firstLoginAt: Date | null;
+
+  /**
+   * Shaxsiy davomat jadvali — korxona jadvalini almashtiradi (smena, boshqa
+   * boshlanish vaqti) yoki xodimni davomatdan ozod qiladi (`exempt`).
+   * `null` = korxona jadvali (`attendance-rules.ts` → `resolveSchedule`).
+   */
+  @Column({ name: 'attendance_schedule', type: 'jsonb', nullable: true })
+  attendanceSchedule: AttendanceUserSchedule | null;
 
   @ManyToOne(() => Company, (company) => company.users, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'company_id' })

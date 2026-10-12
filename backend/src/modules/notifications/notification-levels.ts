@@ -46,6 +46,11 @@ export const WATCH_LEVEL_BY_TYPE: Readonly<Record<string, WatchLevel>> = {
   urgent_stuck_pack: 'problem',
   urgent_stuck_ready: 'problem',
   promise_deadline_overdue: 'problem',
+  // Davomat: kuzatuvchi nusxasi. Joy shubhali va yuz mos kelmadi bu
+  // yerda YO'Q — ular qaror talab qiladi, o'chirib bo'lmaydi.
+  attendance_late: 'problem',
+  attendance_early_leave: 'problem',
+  attendance_absent: 'problem',
 
   // ===== Sex oqimi — buyum sex ichida bir bosqichdan ikkinchisiga =====
   intake_pending: 'workshop',

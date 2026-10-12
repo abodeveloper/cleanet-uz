@@ -77,6 +77,11 @@ const NON_MESSAGE_KEYS = new Set(['fmt', 'method']);
  * `amount`/`debt` ATAYLAB valyutasiz: valyuta so'zi shablonda turadi.
  */
 const SAMPLE: Record<string, string> = {
+  // Davomat: xodim ismi, vaqt, kelmaganlar ro'yxati va soni.
+  employee: 'Umid Qodirov',
+  time: '09:23',
+  names: 'Umid Qodirov, Doston Mahmudov',
+  count: '2',
   from: 'Sevara kassasi',
   to: 'Rahbar kassasi',
   n: '16',

@@ -2529,6 +2529,245 @@ mobil `app/settings/devices.tsx`. Umumiy qatlam `modules/sessions`
 `deviceName` yuboradi — RN brauzer User-Agent'ini bermaydi.
 Guard: `modules/auth/session-revoke.spec.ts`.
 
+## Davomat — yuz bilan «keldim / ketdim»
+
+Korxona sozlamasi `companies.attendance_enabled` (default **`false`**).
+Yoqilsa xodim ishga kelgani va ketganini YUZI bilan belgilaydi. Yuz
+kuniga ikki marta so'raladi (kelish, ketish) — har kirishda emas. Yuz
+orqali KIRISH sozlamasidan mustaqil, lekin kiritilgan yuz bitta
+(`user_face_profiles`) va model ham bitta (`FaceAuthService`).
+
+**Ikki usul, korxona birini yoki ikkalasini yoqadi** (`rules.methods`):
+
+| | O'z telefoni (`phone`) | Korxonadagi qurilma (`kiosk`) |
+|---|---|---|
+| Kim ekani | xodim o'z hisobida | yuzidan taniydi (1:N, `identifyFace`) |
+| Tiriklik | boshni burish buyrug'i (`judgeChallenge`) | faqat avtomatik (`judgePresence`) |
+| Joy | sex doirasi bilan solishtiriladi | so'ralmaydi — qurilma sexda turadi |
+
+Qurilma (`/kiosk`, menyuda YO'Q) — eshik oldidagi planshet. U xodim
+sessiyasi EMAS: kaliti (`x-kiosk-token`, bazada xeshi) faqat
+`attendance/kiosk/*` ni chaqira oladi. Rahbar uni qurilmaning O'ZIDA
+ulaydi («Shu qurilmani ulash» → hisobdan chiqadi → `/kiosk`). Tanimasa
+(`unknown` / `ambiguous`) tizim TAXMIN QILMAYDI — xodim ismini tanlaydi va
+kadr o'sha odam bilan solishtiriladi. Qurilma umumiy `api` mijozini
+ishlatmaydi (`modules/attendance/api/kiosk.api.ts`): uning 401 i
+«qurilma o'chirilgan», «sessiya tugadi» emas.
+
+**Hukmlar sof funksiyalarda:** jadval, kechikish, joy, kun holati —
+`common/settings/attendance-rules.ts`; yuz — `face-auth/face-rules.ts`.
+Yozuv BITTA joyda yoziladi: `AttendanceService.mark` (telefon ham,
+qurilma ham) — aks holda «kechikdi» ikki usulda ikki xil hisoblanardi.
+
+**Qarorlar (o'zgartirishdan oldin so'ra):**
+- **Davomat ishni TO'SMAYDI va ish haqini O'ZGARTIRMAYDI.** Belgilamagan
+  xodim ham ishlay oladi (`AttendanceReminder` faqat eslatadi). Kunlik
+  stavka kuni avvalgidek ISHDAN sanaladi (`collectDailyActivityDays`).
+  Kechikish jarimasi avtomatik yozilmaydi — rahbar qarori.
+- **Joy shubhali bo'lsa yozuv RAD ETILMAYDI** — `review_status = pending`,
+  rahbar/menejer tasdiqlaydi yoki rad etadi (`judgeLocation`). Bino ichida
+  GPS adashadi; yuz allaqachon tasdiqlangan, noaniq qolgani faqat QAYERDA.
+  Rad etilgan yozuv hisobga kirmaydi. Haydovchi va joyida yuvuvchining
+  joyi yoziladi, lekin hukm qilinmaydi (`isLocationBound`).
+- **Ketishni unutgan kun YO'QOLMAYDI** (`missingCheckout`); rahbar vaqtni
+  sabab bilan qo'lda kiritadi. Xato bosilgan «ketdim» — o'sha kuni yana
+  «keldim» ketishni bekor qiladi.
+- **Erta ketish kechikish bilan BIR XIL qoida** (`earlyLeaveMinutesFor`):
+  ruxsat ichida (masalan 10 daqiqa oldin) — erta emas, undan ko'p bo'lsa
+  ish oxirigacha qolgan vaqt to'liq yoziladi. Dastlab u bazaga yozilardi-yu,
+  HECH QAYERDA ko'rsatilmasdi (foydalanuvchi topgan). Endi: xodimga tugmani
+  bosishdan OLDIN ogohlantirish (`minutesUntilWorkEnd`), natija ekranida,
+  taxtaning «Izoh» ustunida, kalendar oynasida va tabelda alohida ustun.
+  Yozilgan har hukmni ko'rsatadigan joy bo'lsin — guard buni tekshiradi.
+- **Kelmagan kun uchun qator YO'Q** — «kelmadi» hisoblanadi
+  (`resolveDayState`). Qator faqat rahbar sabab qo'yganda (`absence_kind`).
+- **Rahbardan davomat so'ralmaydi** (`isAttendanceTracked`); alohida
+  xodimni ozod qilish yoki smena berish — `users.attendance_schedule`.
+- **Sanoq yoqilgan kundan** (`attendance_enabled_at`, `trackingStartDate`):
+  ish boshlangach yoqilgan bo'lsa o'sha kun ham sanalmaydi — aks holda
+  butun jamoa darhol «kelmagan» bo'lib chiqardi.
+- **Jadval kelgan paytda MUZLATILADI** (`scheduled_*`, `grace_minutes`):
+  sozlama o'zgarsa o'tgan kunlarning hukmi o'zgarmasin.
+- **Belgilash SURATI saqlanadi — 90 kun** (`attendance_photos`,
+  `ATTENDANCE_PHOTO_RETENTION_DAYS`). Dastlab kadrlar umuman saqlanmasdi;
+  foydalanuvchi «telefon yoki qurilma orqali belgilangan bo'lsa o'sha
+  paytdagi surat saqlansin» degan — rahbar «haqiqatan kim belgiladi?» ni
+  ko'rib tekshirishi uchun. Yuz rasmlari bilan BIR XIL qoidalar:
+  kichraytirilgan (`shrinkPhoto` → 480 px, EXIF'siz), BAZADA (`/uploads`
+  ga hech qachon), faqat `GET /attendance/records/:id/photo/:side` orqali
+  (rahbar va menejer, token bilan, `no-store`), mijozda keshlanmaydi
+  (`AttendancePhotoLightbox`). Har belgilashdan BITTA kadr: telefonda
+  to'g'ri qaragani, qurilmada tanilgan kadr (u tasdiqlanguncha chiptada
+  turadi — `attendance_challenges.photo`, tasdiqlangach tozalanadi).
+  Yuz O'TMAGAN urinish kadrlari saqlanmaydi. Vaqt qo'lda tuzatilsa o'sha
+  tomonning surati o'chadi (u endi o'sha vaqtga tegishli emas). Xodimga
+  belgilash oynasida va qurilmada ochiq aytiladi, rozilik matni ham shuni
+  aytadi — saqlanadigan narsa o'zgarsa matnlarni ham yangila.
+- **Sinov jadvali kirishnikidan ALOHIDA** (`attendance_challenges`):
+  `auth_face_challenges` dagi sinov o'tsa TOKEN beriladi, bitta jadval
+  parolsiz token olish yo'lini ochardi. Yuz xatosi 401 EMAS, 400 —
+  mijoz 401 da xodimni tizimdan chiqarib yuboradi.
+
+**Ruxsat:** `me/*` — hamma; taxta, tabel, qo'lda tuzatish, qaror, xodim
+jadvali — rahbar va menejer (`canManageAttendance`); sozlama va
+qurilmalar — faqat rahbar. Hozircha qat'iy rollar, sozlanadigan amal
+emas. Qo'lda tuzatishda sabab MAJBURIY, iz qatorning o'zida
+(`edited_by_id`, `note`); manba `manual` bo'ladi.
+
+**Sex joyi XARITADA belgilanadi** (`WorkshopLocationPicker`, Leaflet +
+OpenStreetMap — mijoz joylashuvi bilan bir xil kutubxona): nuqta bosiladi
+yoki suriladi, doira jonli chiziladi. Kenglik/uzunlik maydonlari ATAYLAB
+yo'q — avval shunday edi va foydalanuvchi «judayam sodda» deb rad etgan:
+rahbar koordinatani bilmaydi, binosini esa xaritadan taniydi.
+
+**Kechikish soat va daqiqa bilan** (`durationText`): «111 daqiqa
+kechikdingiz» emas, «1 soat 51 daqiqa». Natija ekranining yo'nalishi oyna
+OCHILGANDA muzlatiladi — belgilangach `next` almashadi va sarlavha
+«Ishdan ketdim» bo'lib qolardi (foydalanuvchi sinovda ko'rgan).
+
+**Qo'lda tuzatish sababi HAR VAQTNING o'zida** (`check_in_meta.note` /
+`check_out_meta.note` + kim va qachon; `AttendanceEditInfo`). Kelish va
+ketish — ikki alohida hodisa: ertalab «belgilashni unutgan», kechqurun
+«telefoni o'chgan». Dastlab yozuvda BITTA umumiy izoh edi va ikkinchi
+tuzatish birinchisining sababini o'chirib yuborardi (foydalanuvchi topgan).
+Sabab faqat O'ZGARGAN vaqtga yoziladi, shuning uchun telefonda belgilangan
+kelish, ketish qo'lda kiritilganda «qo'lda» bo'lib qolmaydi. Tuzatish
+oynasi qaysi vaqt o'zgarganini biladi va savolni shunga beradi; hech narsa
+o'zgarmagan bo'lsa saqlanmaydi. Umumiy `note` endi faqat kelmagan kunniki
+(eski yozuvlardagi izoh zaxira bo'lib o'qiladi).
+
+**TARIX — faqat qo'shiladi** (`attendance_events`, `logEvent`). Yozuv
+(`attendance_records`) faqat JORIY holatni saqlaydi: rahbar vaqtni qo'lda
+tuzatsa, xodim o'zi belgilagan vaqt izsiz almashardi (foydalanuvchi
+topgan). Endi davomatni o'zgartiradigan HAR yo'l hodisa yozadi — KIM,
+NIMANI, NIMADAN NIMAGA (`before` / `after`), sabab va surat:
+`check_in`, `check_out`, `check_out_undone` (xodimning o'zi), `manual`,
+`absence`, `removed` (qo'lda), `review_approved` / `review_rejected`.
+- Yozuvga FK YO'Q: yozuv o'chirilsa ham tarix qoladi (xodim + kun bo'yicha).
+- **Surat HODISAGA tegishli** (`photo_id`), yozuvning tomoniga emas: vaqt
+  qo'lda tuzatilsa joriy vaqt yonidagi «Surat» yo'qoladi (u endi o'sha
+  vaqtniki emas), lekin asl belgilashning surati TARIXDA qoladi. Suratlar
+  faqat muddat (90 kun) bo'yicha o'chiriladi.
+- Ekranda: kalendar oynasida tanlangan kun ostidagi «O'zgarishlar tarixi»
+  (yopiq turadi, ochilganda so'raladi) — vaqt, kim, «Keldi: 11:02 → 09:03».
+- Yangi yozish yo'li qo'shsang `logEvent` ni chaqir — guard hodisalar
+  sonini va tarix o'zgartirilmasligini tekshiradi.
+
+**O'z davomatini o'zi tuzatmaydi** (`assertNotOwnRecord`): menejer ham
+davomat belgilaydi, tuzatish huquqi bilan u o'z kechikishini o'zi o'chira
+olardi. Uniki — rahbar orqali (tuzatish, joy bo'yicha qaror, jadval).
+Xodim jadvali o'zgarishi nazorat jurnaliga tushadi
+(`note: 'attendance_schedule'`).
+
+**Manba maydoni** (`check_in_source`): `phone | kiosk | device | manual`.
+`device` — tashqi apparat (Hikvision va h.k.) uchun band qilingan, hali
+ulanmagan: yangi kirish eshigi qo'shilganda tabel, kechikish va boshqa
+hamma narsa o'zgarmaydi.
+
+**UI:** `/attendance` — xodimga «Mening davomatim» (karta + oy), rahbar
+va menejerga «Bugun» va «Tabel». «Sozlamalar → Davomat»
+(`?tab=attendance`). Menyu bandi faqat `NavFlags.attendance === true` da —
+bayroqni uzatmaydigan mijozda (mobil: ekrani hali yo'q) chiqmaydi. Umumiy
+sof qatlam: `frontend/src/modules/attendance` (vaqt Toshkent bo'yicha,
+brauzer mintaqasiga qaramaydi).
+
+**«Bugun» va «Tabel» — XULOSA va SO'Z, diagramma EMAS (MUHIM).** Uch marta
+qayta chizilgan, har safar foydalanuvchi rad etgan:
+1. besh ustunli jadval («—» to'la kataklar) + 31 ustunli nuqtalar to'ri —
+   «judayam xunuk va tushunarsiz»;
+2. rangli kun chizig'i, ulush chizig'i, filtr tugmalari + har xodim
+   qatorida alohida kunlar tasmasi — «sariq-yashil narsalarni
+   tushunmayapman, har birida alohida kunlar chalkashtiryapti, elementlar
+   ko'payib ketgan».
+Qaytarma. Hozirgi shakl:
+- **«Bugun»:** tepada xulosa bitta jumla. Pastda BITTA jadval (Xodim /
+  Keldi / Ketdi / Ishladi / Izoh), ichida HOLAT bo'yicha bo'lim
+  sarlavhalari (`ATTENDANCE_GROUPS`, `attendanceGroup`): rahbardan amal
+  kutayotganlar birinchi va amal QATORNING O'ZIDA («Tasdiqlash», «Sabab
+  qo'yish», «Vaqtni kiritish»). Vaqti yo'q qatorda (kelmagan, sababli, dam
+  olish) uchta bo'sh katak o'rniga BITTA jumla (`colSpan`) — birinchi
+  jadval aynan «—» ga to'lgani uchun rad etilgan. Bo'limlar alohida karta
+  bo'lgan oraliq variantda matn ekran o'rtasida suzib qolardi; ustunlar
+  bir chiziqda bo'lgani ma'qul topildi. Alohida filtr, chiziq va holat
+  belgisi YO'Q.
+- **«Tabel»:** tepada oy xulosasi (`monthVerdict`), keyin har xodimga
+  BITTA qator: oyi so'z bilan (`personMonthNotes`) va to'rt raqam (kelgan
+  kun, kechikish, kelmagan, ishlangan vaqt). Kamchiligi borlar tepada.
+  Kunlar ro'yxatda YO'Q: qator bosilsa xodimning oyi ODDIY KALENDAR bo'lib
+  ochiladi (`AttendanceMonthDialog`). Shakli xodim sahifasidagi «Ishlagan
+  kunlari» kalendari (`WorkerActivityDaysCard`) bilan BIR XIL — ixcham
+  to'ldirilgan kataklar, bugun burchakdagi nuqta bilan; kun tanlanadi,
+  ostida nima bo'lgani so'z bilan chiqadi va «Tuzatish» tugmasi turadi.
+- **Kalendar va tarix BITTA komponent** (`AttendanceMonthCalendar`,
+  `AttendanceHistoryList`): rahbarning tabel oynasi ham, xodimning «Mening
+  davomatim» sahifasi ham shuni ishlatadi — farqi faqat `viewer`
+  (`manager`: tuzatish va suratlar; `self`: faqat o'qish). Xodim sahifasi
+  avval sanalar ro'yxati edi («judayam yomon» deb rad etilgan).
+- **Tanlangan kun ikki blok:** «hozir qanday» (Keldi / Ketdi / Ishladi,
+  har vaqt yonida o'z usuli va sababi) va ALOHIDA «O'zgarishlar tarixi».
+  Tarix kun kartasining ichida turganda «tartibsiz» ko'ringan. Tarix —
+  vaqt chizig'i: soat, nuqta (yashil — o'zi, sariq — qo'lda, qizil —
+  o'chirish/rad), KIM nima qilgani bitta jumla; takror yo'q (xodim o'zi
+  belgilaganda vaqt qayta yozilmaydi, o'chirishda bitta chizilgan qator).
+  Qo'lda o'zgartirilgan kunda tarix darrov ochiq.
+- **Xodimning bugungi kartasi** (`AttendanceMyCard`): holat bitta jumla,
+  yagona katta amal va uch ko'rsatkich (Keldi / Ketdi / Ishladi).
+- **Rol — rangli belgi** (`PersonCell` / `roleToneClass`), ism ostidagi
+  kulrang matn emas: loyihadagi boshqa ro'yxatlar bilan bir xil.
+- **Sanoq boshlanmagan kun** (`trackedFrom` dan oldin) «hech kim
+  kutilmaydi» EMAS: «Davomat bugun yoqildi — sanoq ertadan boshlanadi».
+  Yoqilgan kundan oldinga varaqlanmaydi, o'sha kuni «kechikdi» hukmi ham
+  yozilmaydi (`mark` → `counted`).
+Ekranni o'zgartirganda KO'RIB tekshir (xotiradagi headless usul).
+
+**Bildirishnomalar** (`AttendanceNotifier`, mavzu `attendance`). Ikki
+auditoriya, odatdagi qoida bo'yicha:
+- KUZATUVCHI (rahbar va menejer, `watch: true`, «muammo» darajasi —
+  o'chirish mumkin): `attendance_late`, `attendance_early_leave`,
+  `attendance_absent`. Kelmaganlar BITTA ro'yxat bilan (har kishiga alohida
+  xabar shovqin bo'lardi); har xodim kuniga bir marta sanaladi
+  (`attAbsent:<user>:<kun>`), keyingi tekshiruvda faqat yangilar ketadi.
+- QAROR kerak (darajasiz — doim keladi): `attendance_review_pending` (joy
+  shubhali), `attendance_face_rejected` (yuz mos kelmadi, soatiga bitta).
+- Xodimning O'ZIGA: `attendance_reminder` (ish boshlandi, belgilamagan —
+  kuniga bir marta, ish boshidan 3 soat ichida) va `attendance_changed`
+  (davomati qo'lda o'zgartirildi: kim va nega).
+- Eslatma va «kelmadi» VAQTDAN kelib chiqadi (`scanAbsences`, har 5
+  daqiqa) — navbatdan emas, o'z `claim` kaliti bilan. «Kelmadi» xabari
+  ruxsatdan 30 daqiqa keyin: odam yo'lda bo'lishi mumkin.
+- Xabar yuborilmasa AMAL YIQILMAYDI (`send` xatoni yutadi) — davomat
+  allaqachon yozilgan. Xodim o'zi haqidagi kuzatuvchi xabarini olmaydi.
+
+**Yuz MOS KELMAGAN urinish yoziladi** (`recordRejectedAttempt`, tarixda
+`face_rejected`): kimdir xodimning hisobidan (telefonda) yoki uning ismini
+tanlab (qurilmada) belgilashga uringan. Faqat XAVFSIZLIK sababida
+(`isSecurityReject`) — sifat xatosi («yuz topilmadi») yozilmaydi. Kadr
+dalil bo'lib saqlanadi (bir akkauntga kuniga 5 tagacha), «Bugun» jadvalida
+qizil belgi chiqadi va u o'sha kunning tarixiga olib boradi
+(`?view=timesheet&user=&date=`).
+
+**Xodim O'Z tarixini ko'radi** (`GET /attendance/me/day-history`,
+«Mening davomatim»da kun bosilganda): kim, qachon, nimani o'zgartirgan va
+nega. Suratlar berilmaydi — ular rahbar va menejer huquqi.
+
+**Hali qilinmagan:** kunlik stavkani davomatga ulash sozlamasi, mobil
+ilova ekrani, tashqi apparat; qurilma obuna blokini tekshirmaydi (faqat
+korxona faolligini).
+
+Guardlar: `common/settings/attendance-rules.spec.ts`,
+`modules/attendance/attendance-flow.spec.ts` (backend),
+`modules/attendance/attendance.spec.ts` (frontend).
+
+## Demo avatarlar — chizilgan, surat EMAS
+
+Demo korxona xodimlariga profil rasmi `modules/seed/demo-avatars.ts` dan
+CHIZILADI (ismdan kelib chiqadigan SVG, har safar bir xil) va
+`/uploads/demo-avatars` ga yoziladi. Haqiqiy odam surati ishlatilmaydi.
+Seed (`seedDemoAvatars`) faqat rasmi YO'Q xodimga qo'yadi — qo'lda
+yuklangan rasm almashtirilmaydi, rahbarga tegilmaydi. Mavjud bazaga
+qo'yish: `npm run db:seed-avatars`. Bu YUZ IZI EMAS — yuz orqali kirish va
+davomat uchun haqiqiy yuz alohida kiritiladi.
+
 ## Fayl yuklash — foydalanuvchi SO'ROVDAN olinadi
 
 Multer callbacklari (`destination`, `filename`, `fileFilter`) fayl oqimi

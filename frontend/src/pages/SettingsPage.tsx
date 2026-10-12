@@ -40,6 +40,7 @@ import {
   Zap,
   type LucideIcon,
   ScanFace,
+  CalendarCheck2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth-store";
@@ -106,6 +107,7 @@ import { canTuneWatchNotifications } from "@/modules/notifications";
 import { TelephonySettingsTab } from "@/components/telephony/TelephonySettingsTab";
 import { CompanyClickSettingsTab } from "@/components/company-click/CompanyClickSettingsTab";
 import { FaceLoginSettingsTab } from "@/components/face-auth/FaceLoginSettingsTab";
+import { AttendanceSettingsTab } from "@/components/attendance/AttendanceSettingsTab";
 import { PayrollRatesTab } from "@/components/payroll/PayrollRatesTab";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -659,6 +661,7 @@ export function SettingsPage() {
         "work-rules",
         "retention",
         "face-login",
+        "attendance",
         "payroll",
         "notifications",
         "subscription",
@@ -971,6 +974,12 @@ export function SettingsPage() {
             <TabsTrigger value="face-login" className={settingsNavItem}>
               <ScanFace className="size-4 shrink-0" />
               {t("settings.tabs.faceLogin")}
+            </TabsTrigger>
+          )}
+          {isCompanyAdmin && (
+            <TabsTrigger value="attendance" className={settingsNavItem}>
+              <CalendarCheck2 className="size-4 shrink-0" />
+              {t("settings.tabs.attendance")}
             </TabsTrigger>
           )}
           {isCompanyAdmin && (
@@ -2280,6 +2289,12 @@ export function SettingsPage() {
           {isCompanyAdmin && (
             <TabsContent value="face-login" className="mt-0">
               <FaceLoginSettingsTab />
+            </TabsContent>
+          )}
+
+          {isCompanyAdmin && (
+            <TabsContent value="attendance" className="mt-0">
+              <AttendanceSettingsTab />
             </TabsContent>
           )}
 

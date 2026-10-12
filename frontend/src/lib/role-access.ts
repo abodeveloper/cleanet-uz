@@ -37,6 +37,7 @@ import {
   Layers,
   UserRound,
   CalendarCheck,
+  CalendarCheck2,
   Activity,
   Truck,
   Wind,
@@ -673,6 +674,26 @@ export function canAccessWorkforceReports(
 export interface NavFlags {
   /** Ichki tartib-qoidalar bo'limi yoqilganmi. Berilmasa — yoqilgan. */
   internalRules?: boolean;
+  /**
+   * Davomat moduli yoqilganmi. Berilmasa — O'CHIQ: modul default o'chiq,
+   * va bayroqni uzatmaydigan mijozda (hali ekrani yo'q mobil) band
+   * chiqmasligi kerak.
+   */
+  attendance?: boolean;
+}
+
+/** Kun taxtasi, tabel va qo'lda tuzatish — rahbar va menejer (serverda ham). */
+export function canManageAttendance(role: UserRole | undefined): boolean {
+  return role === 'company_admin' || role === 'manager';
+}
+
+/**
+ * «Davomat» bandi — korxona modulni yoqqan bo'lsa HAMMA rolda: xodim
+ * o'zinikini belgilaydi va ko'radi, rahbar va menejer — taxta va tabel.
+ */
+function withAttendance(flags?: NavFlags): NavItem[] {
+  if (flags?.attendance !== true) return [];
+  return [{ to: '/attendance', labelKey: 'nav.attendance', icon: CalendarCheck2 }];
 }
 
 /**
@@ -812,6 +833,8 @@ export function getNavItems(
       { to: '/finance/expenses', labelKey: 'nav.expenses', icon: TrendingDown },
     );
 
+    items.push(...withAttendance(flags));
+
     const fieldRules = rulesNavItem(flags);
     if (fieldRules) items.push(fieldRules);
 
@@ -836,6 +859,7 @@ export function getNavItems(
       callsNavGroup(),
       operationsNavGroup(role, perms, allowedActions),
       { to: '/customers', labelKey: 'nav.customers', icon: Users },
+      ...withAttendance(flags),
       ...withLosses(role, perms, allowedActions),
       ...withRules(flags),
       { to: '/settings', labelKey: 'nav.settings', icon: Settings },
@@ -861,6 +885,7 @@ export function getNavItems(
       operationsNavGroup(role, perms, allowedActions),
       reportsNavGroup(false),
       { to: '/customers', labelKey: 'nav.customers', icon: Users },
+      ...withAttendance(flags),
       ...withLosses(role, perms, allowedActions),
       ...withRules(flags),
       { to: '/settings', labelKey: 'nav.settings', icon: Settings },
@@ -880,6 +905,7 @@ export function getNavItems(
       // guruhi emas, faqat xodimlar statistikasi.
       { to: '/reports/workforce', labelKey: 'nav.workforceStats', icon: ChartColumn },
       { to: '/customers', labelKey: 'nav.customers', icon: Users },
+      ...withAttendance(flags),
       ...withLosses(role, perms, allowedActions),
       ...withRules(flags),
       { to: '/settings', labelKey: 'nav.settings', icon: Settings },
@@ -920,6 +946,7 @@ export function getNavItems(
     items.push({ to: '/users', labelKey: 'nav.users', icon: UserCog });
   }
 
+  items.push(...withAttendance(flags));
   items.push(...withLosses(role, perms, allowedActions));
   items.push(...withRules(flags));
   items.push({
@@ -959,6 +986,10 @@ export function canAccessRoute(
   // menyu bandi yo'qoladi, marshrutni esa sahifaning o'zi yopadi (server
   // `enabled: false` qaytaradi) — bu yerda rol bo'yicha cheklov yo'q.
   if (pathname.startsWith('/rules')) return true;
+
+  // Davomat — hamma rolga ochiq (xodim o'zinikini ko'radi). Modul o'chiq
+  // bo'lsa sahifaning o'zi yopadi; taxta va tabelni server rol bilan to'sadi.
+  if (pathname.startsWith('/attendance')) return true;
 
   // Buyum sahifasi (to'liq ma'lumot va tarix) — admin va menejer.
   // Haqiqiy manzil `/orders/<buyurtma>/items/<buyum>`, ya'ni `/orders/items`

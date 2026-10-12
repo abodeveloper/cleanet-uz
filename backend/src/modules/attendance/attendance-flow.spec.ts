@@ -1,0 +1,180 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+
+/**
+ * Davomat oqimi — manba matnidan tekshiriladigan qoidalar. Har biri bir
+ * marta buzilsa jim ishlayveradigan xato: test yiqilmasa hech kim sezmaydi.
+ */
+const read = (...p: string[]) => readFileSync(join(__dirname, ...p), 'utf8');
+const service = read('attendance.service.ts');
+const kiosk = read('attendance-kiosk.service.ts');
+const kioskController = read('attendance-kiosk.controller.ts');
+const controller = read('attendance.controller.ts');
+const challengeEntity = read('..', '..', 'entities', 'attendance-challenge.entity.ts');
+
+describe('davomat oqimi', () => {
+  it('yozuv BITTA joyda yoziladi — telefon ham, qurilma ham `mark` orqali', () => {
+    expect(kiosk).toContain('this.attendance.mark(');
+    expect(kiosk).not.toMatch(/recordRepo|AttendanceRecord\b/);
+    expect(service.match(/async mark\(/g)).toHaveLength(1);
+  });
+
+  it('davomat sinovi kirish sinovidan ALOHIDA jadvalda (token olish yo‘li bo‘lmasin)', () => {
+    expect(challengeEntity).toContain("@Entity('attendance_challenges')");
+    expect(service).not.toContain('auth_face_challenges');
+    expect(service).not.toContain('AuthFaceChallenge');
+    expect(kiosk).not.toContain('AuthFaceChallenge');
+  });
+
+  it('yuz o‘tmasa 401 emas — mijoz xodimni tizimdan chiqarib yubormasin', () => {
+    expect(service).not.toContain('UnauthorizedException');
+  });
+
+  it('urinish kadr tahlilidan OLDIN, atomar sanaladi', () => {
+    const update = service.indexOf('SET attempts = attempts + 1');
+    const analyze = service.indexOf('this.faceAuth.analyzeFrame(');
+    expect(update).toBeGreaterThan(-1);
+    expect(analyze).toBeGreaterThan(update);
+  });
+
+  it('surat DISKKA yozilmaydi — faqat bazaga, kichraytirilib, muddat bilan', () => {
+    for (const src of [controller, kioskController]) {
+      expect(src).toContain('memoryStorage()');
+      expect(src).not.toContain('diskStorage');
+    }
+    for (const src of [service, kiosk]) {
+      expect(src).not.toMatch(/writeFile|\/uploads/);
+    }
+    // Xom kadr saqlanmaydi: har ikki yo'l `shrinkPhoto` dan o'tadi.
+    expect(service).toContain('photo: await this.shrinkPhoto(input.front)');
+    expect(kiosk).toContain('photo: await this.attendance.shrinkPhoto(frame)');
+    expect(service).toContain('ATTENDANCE_PHOTO_RETENTION_DAYS');
+    expect(service).toMatch(/@Cron\([^)]*\)\s*async purgeExpired/);
+  });
+
+  it('suratni faqat rahbar va menejer oladi, keshlanmaydi; muddati o‘tgani berilmaydi', () => {
+    const i = controller.indexOf("@Get('photos/:id')");
+    expect(i).toBeGreaterThan(-1);
+    const block = controller.slice(i, i + 320);
+    expect(block).toContain('@Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER)');
+    expect(block).toContain("'private, no-store'");
+    expect(service).toMatch(/p\.companyId = :companyId[\s\S]*p\.createdAt > :cutoff/);
+  });
+
+  it('kadr chiptada qolmaydi; suratlar qo‘lda tuzatishda O‘CHIRILMAYDI (tarixda qoladi)', () => {
+    expect(kiosk).toContain('{ photo: null }');
+    // Yagona o'chirish — muddati o'tganlarni tozalash.
+    expect(service.match(/photoRepo\.delete\(/g)).toHaveLength(1);
+    expect(service).toContain('photoRepo.delete({ createdAt: LessThan(this.photoCutoff()) })');
+  });
+
+  it('davomatni o‘zgartiradigan HAR yo‘l tarixga yozadi', () => {
+    // Belgilash, qo'lda tuzatish, o'chirish va joy bo'yicha qaror.
+    for (const type of [
+      "'check_out_undone'",
+      "'check_in'",
+      "'check_out'",
+      "'removed'",
+      "'absence'",
+      "'manual'",
+      "'review_approved'",
+      "'review_rejected'",
+    ]) {
+      expect({ type, logged: service.includes(type) }).toEqual({ type, logged: true });
+    }
+    const saves = service.match(/recordRepo\.(save|delete)\(/g) ?? [];
+    const logs = service.match(/await this\.logEvent\(/g) ?? [];
+    // mark: 1 ta hodisa (ikki save); upsertManual: o'chirish va saqlash;
+    // review; rad etilgan urinish.
+    expect(saves.length).toBeGreaterThanOrEqual(4);
+    expect(logs).toHaveLength(5);
+    // Tarix faqat QO'SHILADI.
+    expect(service).not.toMatch(/eventRepo\.(update|delete|remove)\(/);
+  });
+
+  it('yuz mos kelmagan urinish yoziladi — faqat XAVFSIZLIK sababida, ikkala usulda', () => {
+    for (const src of [service, kiosk]) {
+      expect(src).toMatch(/if \(isSecurityReject\(verdict\.reason\)\) \{\s*await this\.(attendance\.)?recordRejectedAttempt\(/);
+    }
+    expect(service).toContain("type: 'face_rejected'");
+    // Surat soni cheklangan — baza spam bilan to'lmasin.
+    expect(service).toContain('REJECTED_PHOTOS_PER_DAY');
+  });
+
+  it('xabar AMALNI yiqitmaydi va takrorlanmaydi', () => {
+    const notifier = read('attendance-notifier.service.ts');
+    // Yuborish bitta joyda va xatoni yutadi (davomat allaqachon yozilgan).
+    expect(notifier.match(/this\.notifications\.deliver\(/g)).toHaveLength(1);
+    expect(notifier).toMatch(/try \{\s*await this\.notifications\.deliver\(/);
+    for (const key of ['attFace:', 'attRemind:', 'attAbsent:']) {
+      expect(notifier).toContain(key);
+    }
+    // Kuzatuvchi nusxasi belgilangan — shaxsiy sozlama ishlasin.
+    for (const type of ['attendance_late', 'attendance_early_leave', 'attendance_absent']) {
+      const i = notifier.indexOf(`type: '${type}'`);
+      expect({ type, watch: notifier.slice(i, i + 60).includes('watch: true') }).toEqual({
+        type,
+        watch: true,
+      });
+    }
+    // Qaror kerak bo'lgan ikkitasi kuzatuvchi EMAS — o'chirib bo'lmaydi.
+    for (const type of ['attendance_review_pending', 'attendance_face_rejected']) {
+      const i = notifier.indexOf(`type: '${type}'`);
+      expect(notifier.slice(i, i + 60)).not.toContain('watch: true');
+    }
+  });
+
+  it('o‘z davomatini o‘zi tuzatmaydi va tasdiqlamaydi (menejer ham belgilaydi)', () => {
+    for (const fn of ['async upsertManual(', 'async review(', 'async setUserSchedule(']) {
+      const i = service.indexOf(fn);
+      const next = service.indexOf('\n  async ', i + 10);
+      expect({ fn, guarded: service.slice(i, next).includes('this.assertNotOwnRecord(') }).toEqual({
+        fn,
+        guarded: true,
+      });
+    }
+  });
+
+  it('qurilmaning har endpointi kalitni tekshiradi', () => {
+    const handlers = kioskController.match(/^ {2}async \w+\(/gm) ?? [];
+    const resolves = kioskController.match(/await this\.kiosks\.resolve\(token\)/g) ?? [];
+    expect(handlers.length).toBeGreaterThan(0);
+    expect(resolves).toHaveLength(handlers.length);
+  });
+
+  it('qurilma kaliti bazada xesh holida', () => {
+    expect(kiosk).toContain('tokenHash: hashKioskToken(token)');
+    expect(kiosk).not.toMatch(/where: \{ token:/);
+  });
+
+  it('qurilma chiptasi bir martalik va o‘sha qurilmaga bog‘langan', () => {
+    expect(kiosk).toMatch(/SET consumed_at = now\(\)[\s\S]*kiosk_id = \$2[\s\S]*consumed_at IS NULL[\s\S]*expires_at > now\(\)/);
+  });
+
+  it('joy faqat telefonda hukm qilinadi — qurilma joyidan qimirlamaydi', () => {
+    expect(service).toMatch(/source === 'phone'\s*\?\s*judgeLocation/);
+  });
+
+  it('qo‘lda tuzatish sababi HAR VAQTNING o‘zida — kelish va ketish alohida', () => {
+    // Sabab faqat o'zgargan tomonga yoziladi; umumiy `note` kelgan kunda bo'sh.
+    expect(service).toMatch(/record\.checkInSource = 'manual';\s*record\.checkInMeta = stamp;/);
+    expect(service).toMatch(/record\.checkOutSource = 'manual';\s*record\.checkOutMeta = stamp;/);
+    expect(service).toContain('record.note = dto.absenceKind ? dto.note.trim() : null;');
+    expect(service).toContain('checkInEdit: this.editInfo(');
+    expect(service).toContain('checkOutEdit: this.editInfo(');
+  });
+
+  it('taxta, tabel va tuzatish — rahbar va menejer; sozlama va qurilma — faqat rahbar', () => {
+    const rolesOf = (route: string) => {
+      const i = controller.indexOf(route);
+      expect(i).toBeGreaterThan(-1);
+      return controller.slice(i, i + 160).match(/@Roles\(([^)]*)\)/)?.[1] ?? '';
+    };
+    for (const r of ["@Get('today')", "@Get('timesheet')", "@Put('records')"]) {
+      expect(rolesOf(r)).toContain('MANAGER');
+    }
+    for (const r of ["@Put('settings')", "@Post('kiosks')", "@Delete('kiosks/:id')"]) {
+      expect(rolesOf(r)).toBe('UserRole.COMPANY_ADMIN');
+    }
+  });
+});

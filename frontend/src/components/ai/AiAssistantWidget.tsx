@@ -16,6 +16,7 @@ import { getAssistantPages, useAskAssistant } from '@/modules/ai-assistant';
 import {
   useCompanyPermissions,
   useCompanyAllowedActions,
+  useAttendanceEnabled,
   useInternalRulesEnabled,
 } from '@/modules/companies';
 import {
@@ -93,6 +94,7 @@ export function AiAssistantWidget() {
   const perms = useCompanyPermissions();
   const allowedActions = useCompanyAllowedActions();
   const internalRules = useInternalRulesEnabled();
+  const attendance = useAttendanceEnabled();
 
   const messages: AssistantChatMessage[] = useMemo(
     () => threads?.find((t) => t.id === activeId)?.messages ?? [],
@@ -198,6 +200,7 @@ export function AiAssistantWidget() {
         history,
         pages: getAssistantPages(userRole, t, perms, allowedActions, {
           internalRules,
+          attendance,
         }),
       });
       appendMessage({

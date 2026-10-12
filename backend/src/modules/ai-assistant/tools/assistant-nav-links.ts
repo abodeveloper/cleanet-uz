@@ -210,6 +210,9 @@ const PAGES: PageDef[] = [
   // DIQQAT: /my-reports bu yerda YO‘Q — u marshrut sifatida ochiladi, lekin
   // hech kimning menyusida turmaydi. Menyuda yo‘q sahifani AI aytmasligi kerak.
   { href: '/rules', label: 'Tartib-qoidalar', roles: ALL_COMPANY },
+  // Davomat — korxona modulni yoqqan bo'lsa hamma rolda (xodim o'zinikini
+  // belgilaydi va ko'radi; rahbar va menejer — kun taxtasi va tabel).
+  { href: '/attendance', label: 'Davomat', roles: ALL_COMPANY },
   // Yo'qotish ishlari — sozlanadigan amal (`loss_resolve`). Zaxira
   // lug'atda SOZLAMADA TANLASH MUMKIN bo'lgan rollar turadi (default
   // faqat rahbar): server har bir yo'lni baribir qayta tekshiradi.
@@ -308,6 +311,7 @@ const PREFIX_TO_HREF: Record<string, string> = {
   '/my-cash': '/my-cash',
   '/my-account': '/my-account',
   '/losses': '/losses',
+  '/attendance': '/attendance',
   '/incentives': '/incentives',
   '/rewash': '/rewash',
 };

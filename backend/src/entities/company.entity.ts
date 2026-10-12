@@ -6,6 +6,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import type { AttendanceRules } from '../common/settings/attendance-rules';
 import { SubscriptionStatus, TelephonyProviderKind } from '../common/enums';
 import { User } from './user.entity';
 import type { CompanyActionPermissions } from '../common/permissions/action-permissions';
@@ -221,6 +222,34 @@ export class Company {
    */
   @Column({ name: 'face_login_required', type: 'boolean', default: false })
   faceLoginRequired: boolean;
+
+  /**
+   * Davomat moduli yoqilganmi. Default `false` — bugungi xatti-harakat.
+   * Yoqilsa xodimlar ishga kelgani va ketganini yuz orqali belgilaydi
+   * (o'z telefonida yoki korxonadagi qurilmada).
+   */
+  @Column({ name: 'attendance_enabled', type: 'boolean', default: false })
+  attendanceEnabled: boolean;
+
+  /**
+   * Davomat qachon yoqilgan. Shu kundan OLDINGI kunlar sanalmaydi — aks
+   * holda oy o'rtasida yoqilgan korxonada hamma xodim oy boshidan beri
+   * «kelmagan» bo'lib chiqardi.
+   */
+  @Column({ name: 'attendance_enabled_at', type: 'timestamptz', nullable: true })
+  attendanceEnabledAt: Date | null;
+
+  /**
+   * Davomat qoidalari: usullar, ish jadvali, kechikishga ruxsat, sex joyi
+   * (`common/settings/attendance-rules.ts`). Bo'sh `{}` = defaultlar.
+   */
+  @Column({
+    name: 'attendance_rules',
+    type: 'jsonb',
+    nullable: false,
+    default: () => "'{}'::jsonb",
+  })
+  attendanceRules: Partial<AttendanceRules>;
 
   /**
    * Rahbar hisobidagi ZAXIRA: korxonada doim qolishi kerak bo'lgan pul

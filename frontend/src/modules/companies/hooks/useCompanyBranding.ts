@@ -27,6 +27,8 @@ export interface CompanyBranding {
   fieldRules?: CompanyFieldRules;
   /** Ichki tartib-qoidalar bo'limi yoqilganmi. */
   internalRulesEnabled?: boolean;
+  /** Davomat moduli yoqilganmi (default o'chiq). */
+  attendanceEnabled?: boolean;
   /** IP telefoniya yoqilganmi — xodim ichki raqami shu bayroqqa qaraydi. */
   telephonyEnabled?: boolean;
   /** Click onlayn tayyor — QR/havola; aks holda qo‘lda Click. */
@@ -141,6 +143,15 @@ export function useCompanyFieldRules(): CompanyFieldRules | undefined {
 export function useInternalRulesEnabled(): boolean {
   const { data } = useCompanyBranding();
   return data?.internalRulesEnabled !== false;
+}
+
+/**
+ * Davomat moduli yoqilganmi. Yuklanmaguncha `false` — modul default
+ * o'chiq, band faqat aniq yoqilgan korxonada chiqadi.
+ */
+export function useAttendanceEnabled(): boolean {
+  const { data } = useCompanyBranding();
+  return data?.attendanceEnabled === true;
 }
 
 /**

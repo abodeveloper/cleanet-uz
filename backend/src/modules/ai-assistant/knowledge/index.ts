@@ -238,6 +238,8 @@ Muhim yo‘llar (qaysi sahifada nima bor):
 - /my-cash — Kassaga topshirish (haydovchi/joyida yuvuvchi: yig‘ilgan pulni kassirga berish + «Kechishlar» tabi: kutilayotgan/tasdiqlangan/rad etilgan so‘rovlar va jarimalar)
 - /rules — Tartib-qoidalar (korxonaning ichki tartib-qoidalari va xodim vazifalari; hamma rolda bor, agar korxona uni o‘chirmagan bo‘lsa)
 - /losses — Yo‘qotishlar (yo‘qolgan va sexga kelmagan buyumlar bo‘yicha ishlar; sozlanadigan amal — default faqat rahbar)
+- /attendance — Davomat (korxona yoqqan bo‘lsa hamma rolda: xodim ishga kelgani va ketganini yuz orqali belgilaydi va o‘z oyini ko‘radi; rahbar va menejerga «Bugun» taxtasi va «Tabel»)
+- /kiosk — Davomat qurilmasi (menyuda YO‘Q: sex eshigi oldidagi planshetda ochiq turadigan sahifa, xodim hisobiga kirmasdan yuzi bilan belgilaydi; qurilmani rahbar «Sozlamalar → Davomat» da ulaydi)
 - /incentives — Rag‘batlar (Moliya guruhida: rag‘bat qoidalari, joriy davr holati va natijalar; yaratish faqat rahbar, kassir ko‘radi). Ilgari Sozlamalarda edi
 - /rewash — Qayta yuvish (Moliya guruhida, «Rag‘batlar» yonida): oy bo‘yicha qaytgan gilamlar, har xodimdan ushlangan summa (qat’iy jarima + qaytarilgan ish haqi), limit holati («Limit + jarima» da xodimning oxirgi N ta ishida necha ta bepul qaytish qoldi) va qaytarishlar ro‘yxati; qoidani o‘zgartirish shu sahifada, faqat rahbar, kassir ko‘radi. Ilgari qoida «Sozlamalar → Ish haqi tariflari» ichida edi
 - /settings — Profil, parol, Telegram, korxona/platforma sozlamalari
@@ -1393,6 +1395,69 @@ sozlamalardan o‘chirgan bo‘lsa — ko‘rinmaydi).
 
 MUHIM: qoidalar matni ish TARTIBINI belgilaydi, RUXSATNI emas. Kim qaysi
 amalni bajara olishi tizim huquqlaridan keladi.
+`.trim(),
+  },
+  {
+    id: 'attendance',
+    title: 'Davomat (/attendance)',
+    pathPrefixes: ['/attendance', '/kiosk'],
+    keywords: [
+      'davomat',
+      'ishga keldim',
+      'keldim',
+      'ketdim',
+      'kechikdim',
+      'kechikish',
+      'kelmadi',
+      'tabel',
+      'ish vaqti',
+      'ish soati',
+      'jadval',
+      'smena',
+      'lokatsiya',
+      'planshet',
+      'qurilma',
+    ],
+    content: `
+«Davomat» (/attendance) — xodim ishga KELGANI va KETGANINI belgilaydi.
+Modul korxona sozlamasida yoqiladi («Sozlamalar → Davomat», default
+o‘chiq); o‘chiq bo‘lsa menyu bandi ham yo‘q.
+
+- Belgilashning ikki usuli bor, korxona birini yoki ikkalasini yoqadi:
+  1) O‘z telefonida: «Ishga keldim» → kamera (to‘g‘ri qarash, so‘ng
+     boshni buyruq bo‘yicha burish) → joy. Yuz xodimning KIRITILGAN yuzi
+     bilan solishtiriladi.
+  2) Korxonadagi qurilmada (/kiosk — eshik oldidagi planshet): xodim
+     hisobiga kirmaydi, kameraga qaraydi, tizim uni taniydi va
+     «ishga keldingizmi?» deb so‘raydi. Tanimasa xodim ismini ro‘yxatdan
+     tanlaydi. Joy so‘ralmaydi — qurilma sexda turadi.
+- Yuz kuniga IKKI marta so‘raladi: kelganda va ketganda. Har kirishda
+  emas. Yuzi kiritilmagan xodim belgilay olmaydi — yuzni rahbar
+  «Sozlamalar → Yuz orqali kirish» da kiritadi (kirish uchun ham,
+  davomat uchun ham bitta yuz).
+- Kechikish: ish boshlanishidan keyin ruxsat etilgan daqiqagacha
+  «vaqtida». Undan o‘tsa kechikish ish BOSHIDAN sanaladi.
+- Joy shubhali bo‘lsa (sexdan uzoq, joy berilmagan, juda noaniq) belgilash
+  RAD ETILMAYDI: yozuv «rahbar ko‘rib chiqadi» belgisi bilan saqlanadi,
+  rahbar yoki menejer tasdiqlaydi yoki rad etadi. Rad etilgan yozuv
+  hisobga kirmaydi. Haydovchi va joyida yuvuvchining joyi yoziladi,
+  lekin sex doirasi bilan solishtirilmaydi.
+- Ketishni unutgan xodimning kuni YO‘QOLMAYDI: «ketish belgilanmagan»
+  bo‘lib turadi, rahbar vaqtni sabab bilan qo‘lda kiritadi.
+- Xato bosilgan «ketdim»: o‘sha kuni yana «keldim» belgilansa ketish
+  bekor qilinadi, kun kelgan vaqtidan davom etadi.
+- Kelmagan kunga rahbar sabab qo‘yadi: kasal, ruxsat bilan, sababsiz.
+  Dam olish kuni «kelmagan» sanalmaydi.
+- Rahbar va menejer: «Bugun» (kim keldi, kim kechikdi, kim yo‘q) va
+  «Tabel» (oy bo‘yicha kunlar, kechikishlar, ishlangan soat). Qo‘lda
+  tuzatishda sabab MAJBURIY va yozuvda «qo‘lda» deb turadi.
+- Rahbarning o‘zidan davomat so‘ralmaydi. Alohida xodimni ham ozod qilish
+  yoki unga shaxsiy jadval (smena) berish mumkin.
+- Davomat ISH HAQINI o‘zgartirmaydi va ishni TO‘SMAYDI: belgilamagan
+  xodim ham ishlay oladi, kunlik stavka kuni avvalgidek bajarilgan ishdan
+  sanaladi. Kechikish uchun jarima avtomatik yozilmaydi — uni rahbar
+  ish haqi oynasidan o‘zi qo‘yadi.
+- Kadrlar saqlanmaydi: tekshiriladi va tashlab yuboriladi.
 `.trim(),
   },
   {

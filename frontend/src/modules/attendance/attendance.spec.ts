@@ -1,0 +1,341 @@
+import { readdirSync, readFileSync } from 'fs';
+import { join, resolve } from 'path';
+import { describe, expect, it } from 'vitest';
+import { en } from '@/i18n/locales/en';
+import { ru } from '@/i18n/locales/ru';
+import { uzCyrl } from '@/i18n/locales/uz-cyrl';
+import { uzLatn } from '@/i18n/locales/uz-latn';
+import {
+  ATTENDANCE_GROUPS,
+  eventChanges,
+  attendanceGroup,
+  dayStatus,
+  durationText,
+  formatMinuteOfDay,
+  formatTimeOf,
+  minutesUntilWorkEnd,
+  monthRange,
+  monthVerdict,
+  personMonthNotes,
+  parseMinuteOfDay,
+  reviewReasonKey,
+  shiftMonth,
+  todayVerdict,
+} from './attendance-text';
+import type { AttendanceTimesheetTotals, AttendanceTodaySummary } from './types';
+
+const src = resolve(__dirname, '..', '..');
+const read = (...p: string[]) => readFileSync(join(src, ...p), 'utf8');
+const locales = { uzLatn, uzCyrl, ru, en } as Record<string, unknown>;
+
+function lookup(root: unknown, key: string): unknown {
+  return key.split('.').reduce<unknown>(
+    (node, part) =>
+      node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined,
+    root,
+  );
+}
+
+const summary = (over: Partial<AttendanceTodaySummary>): AttendanceTodaySummary => ({
+  expected: 12,
+  arrived: 12,
+  late: 0,
+  absent: 0,
+  notYet: 0,
+  excused: 0,
+  dayOff: 0,
+  review: 0,
+  missingCheckout: 0,
+  withoutFace: 0,
+  ...over,
+});
+
+const DAY = { isToday: true, counted: true };
+
+describe('davomat matni', () => {
+  it('vaqt Toshkent bo‘yicha — brauzer mintaqasiga qaramaydi', () => {
+    expect(formatTimeOf('2026-10-12T03:54:00.000Z')).toBe('08:54');
+    expect(formatTimeOf(null)).toBe('—');
+    expect(formatMinuteOfDay(540)).toBe('09:00');
+    expect(parseMinuteOfDay('09:30')).toBe(570);
+    expect(parseMinuteOfDay('25:00')).toBeNull();
+  });
+
+  it('oy chegaralari', () => {
+    expect(monthRange('2026-02')).toEqual({ from: '2026-02-01', to: '2026-02-28' });
+    expect(shiftMonth('2026-01', -1)).toBe('2025-12');
+  });
+
+  it('davomiylik: nol qism yozilmaydi', () => {
+    expect(durationText(45).key).toBe('attendance.duration.minutes');
+    expect(durationText(480).key).toBe('attendance.duration.hours');
+    expect(durationText(520)).toEqual({
+      key: 'attendance.duration.hoursMinutes',
+      params: { h: 8, m: 40 },
+    });
+  });
+
+  it('xulosa avval yo‘qlarni aytadi, keyin kechikkanlarni', () => {
+    expect(todayVerdict(summary({ arrived: 10, absent: 1, late: 1 }), DAY).key).toBe(
+      'attendance.verdict.absentAndLate',
+    );
+    expect(todayVerdict(summary({ arrived: 11, absent: 1 }), DAY).tone).toBe('bad');
+    expect(todayVerdict(summary({ late: 2 }), DAY).key).toBe('attendance.verdict.late');
+    expect(todayVerdict(summary({}), DAY).key).toBe('attendance.verdict.allPresent');
+    expect(todayVerdict(summary({ expected: 0, arrived: 0 }), DAY).key).toBe(
+      'attendance.verdict.nobodyExpected',
+    );
+  });
+
+  it('ertalab hali kelmaganlar «yo‘q» emas — kutilmoqda', () => {
+    const v = todayVerdict(summary({ arrived: 4, notYet: 8 }), DAY);
+    expect(v).toMatchObject({ key: 'attendance.verdict.waiting', tone: 'muted' });
+  });
+
+  it('sanoq boshlanmagan kun «hech kim kutilmaydi» EMAS — hali sanalmaydi', () => {
+    const s0 = summary({ expected: 0, arrived: 0 });
+    expect(todayVerdict(s0, { isToday: true, counted: false }).key).toBe(
+      'attendance.verdict.startsTomorrow',
+    );
+    expect(todayVerdict(s0, { isToday: false, counted: false }).key).toBe(
+      'attendance.verdict.notCounted',
+    );
+  });
+
+  it('kelgan odamda bitta belgi: qaror kutmoqda > kechikdi', () => {
+    expect(dayStatus({ state: 'present', late: true, review: true }).key).toBe(
+      'attendance.state.review',
+    );
+    expect(dayStatus({ state: 'left', late: true, review: false }).key).toBe(
+      'attendance.state.lateLeft',
+    );
+    expect(dayStatus({ state: 'absent', late: false, review: false }).tone).toBe('bad');
+  });
+});
+
+describe('davomat — taxta va tabel mantig‘i', () => {
+  const totals = (o: Partial<AttendanceTimesheetTotals> = {}): AttendanceTimesheetTotals => ({
+    workedDays: 10, lateCount: 0, lateMinutes: 0, absentDays: 0, excusedDays: 0,
+    workedMinutes: 4800, missingCheckout: 0, review: 0, ...o,
+  });
+
+  it('bo‘lim: rahbardan amal kutayotgani holatdan ustun', () => {
+    const d = { state: 'present' as const, review: false, missingCheckout: false };
+    expect(attendanceGroup({ ...d, review: true })).toBe('review');
+    expect(attendanceGroup({ ...d, missingCheckout: true })).toBe('missingCheckout');
+    expect(attendanceGroup(d)).toBe('present');
+    expect(attendanceGroup({ ...d, state: 'excused' })).toBe('off');
+    expect(attendanceGroup({ ...d, state: 'none' })).toBeNull();
+  });
+
+  it('erta ketish: ogohlantirish tugma bosilishidan oldin, ruxsat ichida — yo‘q', () => {
+    const schedule = { workStart: 540, workEnd: 1080, graceMinutes: 10 };
+    expect(minutesUntilWorkEnd(schedule, 1000)).toBe(80);
+    expect(minutesUntilWorkEnd(schedule, 1072)).toBe(0);
+    expect(minutesUntilWorkEnd(schedule, 1100)).toBe(0);
+    expect(dayStatus({ state: 'left', late: false, review: false, earlyLeave: true }).key).toBe(
+      'attendance.state.earlyLeave',
+    );
+    expect(personMonthNotes(totals({ earlyLeaveCount: 2 })).map((n) => n.key)).toEqual([
+      'attendance.month.note.earlyLeave',
+    ]);
+  });
+
+  it('erta ketish hamma joyda ko‘rinadi — yozilib, ko‘rsatilmay qolmasin', () => {
+    for (const f of [
+      ['components', 'attendance', 'AttendanceTodayBoard.tsx'],
+      ['components', 'attendance', 'AttendanceMonthCalendar.tsx'],
+      ['components', 'attendance', 'AttendanceCheckScreen.tsx'],
+      ['components', 'attendance', 'AttendanceMyCard.tsx'],
+      ['pages', 'KioskPage.tsx'],
+    ]) {
+      expect({ f: f.join('/'), shown: read(...f).includes('earlyLeaveMinutes') }).toEqual({
+        f: f.join('/'),
+        shown: true,
+      });
+    }
+    expect(read('components', 'attendance', 'AttendanceTimesheet.tsx')).toContain('earlyLeaveCount');
+  });
+
+  it('oy xulosasi: nechta odamda kamchilik borligini aytadi', () => {
+    expect(monthVerdict([]).key).toBe('attendance.month.verdictEmpty');
+    expect(monthVerdict([{ totals: totals() }]).key).toBe('attendance.month.verdictClean');
+    const v = monthVerdict([{ totals: totals() }, { totals: totals({ absentDays: 1 }) }]);
+    expect(v).toMatchObject({ params: { people: 1, total: 2 }, tone: 'bad' });
+    expect(monthVerdict([{ totals: totals({ lateCount: 2 }) }]).tone).toBe('warn');
+  });
+
+  it('xodimning oyi so‘z bilan — eng og‘iri birinchi', () => {
+    const notes = personMonthNotes(totals({ absentDays: 1, lateCount: 2 }));
+    expect(notes.map((n) => n.key)).toEqual([
+      'attendance.month.note.absent',
+      'attendance.month.note.late',
+    ]);
+    expect(personMonthNotes(totals())[0].key).toBe('attendance.month.note.clean');
+    expect(personMonthNotes(totals({ workedDays: 0, workedMinutes: 0 }))).toEqual([]);
+  });
+});
+
+describe('davomat — tarjimalar va ulanish', () => {
+  const files = [
+    ...readdirSync(join(src, 'components', 'attendance')).map((f) =>
+      read('components', 'attendance', f),
+    ),
+    read('pages', 'AttendancePage.tsx'),
+    read('pages', 'KioskPage.tsx'),
+    read('modules', 'attendance', 'attendance-text.ts'),
+  ].join('\n');
+
+  const states = ['present', 'left', 'not_yet', 'absent', 'excused', 'day_off', 'none'];
+  const reasons = ['no_location', 'outside_zone', 'low_accuracy'];
+  const dynamic = [
+    ...states.map((s) => `attendance.state.${s}`),
+    ...['phone', 'kiosk', 'device', 'manual'].map((s) => `attendance.source.${s}`),
+    ...['pending', 'ok', 'denied', 'unavailable'].map((s) => `attendance.check.geo.${s}`),
+    ...['came', 'sick', 'leave', 'unexcused', 'clear'].map((s) => `attendance.edit.mode.${s}`),
+    ...['my', 'today', 'timesheet'].map((s) => `attendance.tabs.${s}`),
+    ...[1, 2, 3, 4, 5, 6, 7].map((d) => `attendance.weekdays.${d}`),
+    ...['phone', 'kiosk', 'phoneHint', 'kioskHint'].map((s) => `attendance.settings.method.${s}`),
+    ...ATTENDANCE_GROUPS.map((g) => `attendance.board.group.${g}`),
+    ...[
+      'check_in', 'check_out', 'check_out_undone', 'manual', 'absence', 'removed',
+      'review_approved', 'review_rejected', 'face_rejected',
+    ].map((k) => `attendance.history.type.${k}`),
+    'attendance.history.field.checkIn',
+    'attendance.history.field.checkOut',
+    'attendance.board.manual.in',
+    'attendance.board.manual.out',
+    ...['came', 'cameIn', 'cameOut', 'excused', 'unexcused', 'clear'].flatMap((k) => [
+      `attendance.edit.noteLabel.${k}`,
+      `attendance.edit.notePlaceholders.${k}`,
+    ]),
+    ...['excused', 'unexcused'].flatMap((k) => [
+      `attendance.edit.kind.${k}`,
+      `attendance.edit.kindHint.${k}`,
+    ]),
+    ...['forgot', 'phoneDead', 'deviceDown'].map((k) => `attendance.edit.quick.${k}`),
+    'attendance.state.earlyLeave',
+    'attendance.review.approvedToast',
+    'attendance.review.rejectedToast',
+    ...reasons.map((r) => reviewReasonKey(`in:${r}`)),
+    ...reasons.map((r) => reviewReasonKey(`out:${r}`)),
+    'nav.attendance',
+    'settings.tabs.attendance',
+  ];
+  const literal = [...files.matchAll(/'(attendance\.[A-Za-z0-9_.]+)'/g)].map((m) => m[1]);
+  const keys = [...new Set([...literal, ...dynamic])];
+
+  it('ekranlardagi har kalit to‘rtala tilda bor (xom kalit chiqmasin)', () => {
+    expect(keys.length).toBeGreaterThan(100);
+    const missing = Object.entries(locales).flatMap(([name, root]) =>
+      keys.filter((k) => typeof lookup(root, k) !== 'string').map((k) => `${name}: ${k}`),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it('ulashilgan qatlam UI import qilmaydi (mobil ham o‘qiy olsin)', () => {
+    for (const f of ['types.ts', 'attendance-text.ts', 'hooks/useAttendance.ts', 'api/attendance.api.ts', 'index.ts']) {
+      expect(read('modules', 'attendance', f)).not.toMatch(/@\/components|lucide-react/);
+    }
+    // Qurilma mijozi faqat web'da — barelga kirmaydi.
+    expect(read('modules', 'attendance', 'index.ts')).not.toContain('kiosk.api');
+  });
+
+  it('qurilma umumiy `api` mijozini ishlatmaydi — uning 401 i sessiyani yopmasin', () => {
+    const kiosk = read('modules', 'attendance', 'api', 'kiosk.api.ts');
+    expect(kiosk).not.toMatch(/from '@\/api'/);
+    expect(kiosk).toContain("'x-kiosk-token'");
+    expect(read('pages', 'KioskPage.tsx')).not.toMatch(/useAuthStore|from '@\/api'/);
+  });
+
+  it('kadr kirishdagi kamera orqali olinadi — ko‘zgulanmagan', () => {
+    for (const f of [read('components', 'attendance', 'AttendanceCheckScreen.tsx'), read('pages', 'KioskPage.tsx')]) {
+      expect(f).toContain('useFaceCamera');
+      expect(f).not.toMatch(/scaleX|scale\(-1/);
+    }
+  });
+
+  it('menyu bandi faqat modul yoqilganda; marshrut va sozlama tabi ulangan', () => {
+    const access = read('lib', 'role-access.ts');
+    expect(access).toContain("if (flags?.attendance !== true) return [];");
+    const app = read('App.tsx');
+    expect(app).toContain('path="attendance"');
+    expect(app).toContain('path="/kiosk"');
+    expect(read('pages', 'SettingsPage.tsx')).toContain('<AttendanceSettingsTab />');
+    expect(read('components', 'layout', 'DashboardLayout.tsx')).toContain('<AttendanceReminder');
+  });
+
+  it('sex joyi xaritada belgilanadi — kenglik/uzunlik qo‘lda kiritilmaydi', () => {
+    const tab = read('components', 'attendance', 'AttendanceSettingsTab.tsx');
+    expect(tab).toContain('<WorkshopLocationPicker');
+    expect(tab).not.toMatch(/set\('lat'|set\('lng'/);
+  });
+
+  it('kechikish soat va daqiqa bilan yoziladi — «111 daqiqa» emas', () => {
+    expect(files).not.toMatch(/minutes: [a-zA-Z.!]*lateMinutes/);
+    for (const [name, root] of Object.entries(locales)) {
+      const block = JSON.stringify(lookup(root, 'attendance'));
+      expect({ name, raw: block.includes('{{minutes}}') }).toEqual({ name, raw: false });
+    }
+  });
+
+  it('natija ekranining yo‘nalishi oyna ochilganda muzlatiladi', () => {
+    const card = read('components', 'attendance', 'AttendanceMyCard.tsx');
+    expect(card).toContain('direction={checking}');
+    expect(card).not.toContain('direction={next}');
+  });
+
+  it('taxta va tabelda diagramma yo‘q — xulosa va so‘z (ikki marta rad etilgan)', () => {
+    const board = read('components', 'attendance', 'AttendanceTodayBoard.tsx');
+    const sheet = read('components', 'attendance', 'AttendanceTimesheet.tsx');
+    expect(board).not.toMatch(/DayBar|segments|setFilter/);
+    // Tabel ro'yxatida kunlar YO'Q — ular xodim bosilganda, bitta kalendarda.
+    expect(sheet).toContain('<AttendanceMonthDialog');
+    expect(sheet).not.toMatch(/row\.days\.map/);
+  });
+
+  it('qo‘lda tuzatish sababi kelish va ketishda ALOHIDA ko‘rsatiladi', () => {
+    const dialog = read('components', 'attendance', 'AttendanceMonthCalendar.tsx');
+    const board = read('components', 'attendance', 'AttendanceTodayBoard.tsx');
+    for (const src of [dialog, board]) {
+      expect(src).toContain('checkInEdit');
+      expect(src).toContain('checkOutEdit');
+    }
+    // Tuzatish oynasi qaysi vaqt o'zgarganini biladi va sababni shunga so'raydi.
+    const edit = read('components', 'attendance', 'AttendanceRecordDialog.tsx');
+    expect(edit).toContain("'cameIn'");
+    expect(edit).toContain("'cameOut'");
+  });
+
+  it('tarix: nimadan nimaga o‘zgargani — faqat farq qiladigan maydon', () => {
+    const changes = eventChanges({
+      before: { checkInAt: '2026-10-12T06:02:00.000Z', checkOutAt: null, absenceKind: null },
+      after: { checkInAt: '2026-10-12T04:03:00.000Z', checkOutAt: null, absenceKind: null },
+    });
+    expect(changes).toEqual([{ field: 'checkIn', from: '11:02', to: '09:03' }]);
+    // Yangi belgilash: avval yo'q edi.
+    expect(
+      eventChanges({
+        before: { checkInAt: null, checkOutAt: null, absenceKind: null },
+        after: { checkInAt: '2026-10-12T04:03:00.000Z', checkOutAt: null, absenceKind: null },
+      }),
+    ).toEqual([{ field: 'checkIn', from: null, to: '09:03' }]);
+  });
+
+  it('tarix kalendar oynasida ko‘rinadi va surati bilan', () => {
+    // Kalendar ham, tarix ham BITTA: rahbar (surat va tuzatish bilan) va
+    // xodimning o'zi (faqat o'qish) bir xil komponentni ko'radi.
+    const calendar = read('components', 'attendance', 'AttendanceMonthCalendar.tsx');
+    expect(calendar).toContain('<AttendanceHistoryList');
+    expect(calendar).toContain("viewer.kind === 'manager' ? onPhoto : undefined");
+    for (const f of ['AttendanceMonthDialog.tsx', 'AttendanceMyMonth.tsx']) {
+      expect(read('components', 'attendance', f)).toContain('<AttendanceMonthCalendar');
+    }
+  });
+
+  it('eslatma ishni to‘smaydi — faqat qator, yo‘naltirish yo‘q', () => {
+    expect(read('components', 'attendance', 'AttendanceReminder.tsx')).not.toMatch(
+      /Navigate|useNavigate|disabled/,
+    );
+  });
+});

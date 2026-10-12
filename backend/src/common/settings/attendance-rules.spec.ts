@@ -1,0 +1,234 @@
+import { UserRole } from '../enums';
+import {
+  ATTENDANCE_DEFAULTS,
+  atMinuteOf,
+  earlyLeaveMinutesFor,
+  isAttendanceTracked,
+  isoWeekdayOf,
+  judgeLocation,
+  lateMinutesFor,
+  minuteOfDayOf,
+  resolveAttendanceRules,
+  resolveDayState,
+  resolveSchedule,
+  sanitizeUserSchedule,
+  trackingStartDate,
+  workDateOf,
+  type AttendanceDayInput,
+} from './attendance-rules';
+
+const schedule = resolveSchedule(ATTENDANCE_DEFAULTS); // 09:00–18:00, 10 daq., du–sha
+const MONDAY = '2026-10-12';
+const SUNDAY = '2026-10-18';
+/** Toshkent vaqti bo'yicha shu kunning soat:daqiqasi. */
+const at = (date: string, h: number, m = 0) => atMinuteOf(date, h * 60 + m);
+
+describe('davomat qoidalari', () => {
+  describe('sozlama', () => {
+    it('bo‘sh sozlama — defaultlar', () => {
+      expect(resolveAttendanceRules({})).toEqual(ATTENDANCE_DEFAULTS);
+      expect(resolveAttendanceRules(null)).toEqual(ATTENDANCE_DEFAULTS);
+    });
+
+    it('ikkala usul ham o‘chirilsa telefon qoladi — aks holda hech kim belgilay olmasdi', () => {
+      const r = resolveAttendanceRules({ methods: { phone: false, kiosk: false } });
+      expect(r.methods).toEqual({ phone: true, kiosk: false });
+    });
+
+    it('faqat qurilma — telefon o‘chiq qoladi', () => {
+      const r = resolveAttendanceRules({ methods: { phone: false, kiosk: true } });
+      expect(r.methods).toEqual({ phone: false, kiosk: true });
+    });
+
+    it('bema’ni qiymatlar tashlanadi, radius chegaraga qisiladi', () => {
+      const r = resolveAttendanceRules({
+        workStart: 5000,
+        graceMinutes: 999,
+        workDays: [0, 8, 'x'],
+        location: { lat: 41.3, lng: 69.2, radius: 5 },
+      });
+      expect(r.workStart).toBe(ATTENDANCE_DEFAULTS.workStart);
+      expect(r.graceMinutes).toBe(120);
+      expect(r.workDays).toEqual(ATTENDANCE_DEFAULTS.workDays);
+      expect(r.location?.radius).toBe(30);
+    });
+
+    it('(0, 0) nuqta sex joyi emas — brauzer joy bermagandagi qiymat', () => {
+      expect(resolveAttendanceRules({ location: { lat: 0, lng: 0 } }).location).toBeNull();
+    });
+
+    it('xodim jadvali faqat berilgan maydonni almashtiradi', () => {
+      const own = sanitizeUserSchedule({ workStart: 14 * 60, junk: 1 });
+      expect(own).toEqual({ workStart: 14 * 60 });
+      const s = resolveSchedule(ATTENDANCE_DEFAULTS, own);
+      expect(s.workStart).toBe(14 * 60);
+      expect(s.workEnd).toBe(ATTENDANCE_DEFAULTS.workEnd);
+      expect(sanitizeUserSchedule({})).toBeNull();
+    });
+
+    it('rahbardan va ozod qilingan xodimdan davomat so‘ralmaydi', () => {
+      expect(isAttendanceTracked(UserRole.COMPANY_ADMIN)).toBe(false);
+      expect(isAttendanceTracked(UserRole.WASHER)).toBe(true);
+      expect(isAttendanceTracked(UserRole.WASHER, { exempt: true })).toBe(false);
+    });
+  });
+
+  describe('vaqt', () => {
+    it('biznes kuni Toshkent bo‘yicha — UTC 20:00 allaqachon ertangi kun', () => {
+      expect(workDateOf(new Date('2026-10-11T20:00:00Z'))).toBe(MONDAY);
+      expect(minuteOfDayOf(new Date('2026-10-11T20:00:00Z'))).toBe(60);
+      expect(isoWeekdayOf(MONDAY)).toBe(1);
+      expect(isoWeekdayOf(SUNDAY)).toBe(7);
+    });
+
+    it('ruxsat ichida — vaqtida; undan o‘tsa ish BOSHIDAN sanaladi', () => {
+      expect(lateMinutesFor(schedule, MONDAY, at(MONDAY, 8, 54))).toBe(0);
+      expect(lateMinutesFor(schedule, MONDAY, at(MONDAY, 9, 10))).toBe(0);
+      expect(lateMinutesFor(schedule, MONDAY, at(MONDAY, 9, 23))).toBe(23);
+    });
+
+    it('dam olish kunida kelgan odam kechikmagan', () => {
+      expect(lateMinutesFor(schedule, SUNDAY, at(SUNDAY, 12))).toBe(0);
+    });
+
+    it('erta ketishda ham ruxsat bor: ichida — erta emas, undan ko‘p — to‘liq sanaladi', () => {
+      expect(earlyLeaveMinutesFor(MONDAY, 540, 1080, at(MONDAY, 17, 52), 10)).toBe(0);
+      expect(earlyLeaveMinutesFor(MONDAY, 540, 1080, at(MONDAY, 16, 40), 10)).toBe(80);
+    });
+
+    it('erta ketgan kun belgilanadi — kelgan, lekin ish oxirigacha qolmagan', () => {
+      const v = resolveDayState({
+        workDate: MONDAY,
+        now: at(MONDAY, 17),
+        schedule,
+        trackedFrom: null,
+        record: {
+          checkInAt: at(MONDAY, 9),
+          checkOutAt: at(MONDAY, 16, 40),
+          lateMinutes: 0,
+          earlyLeaveMinutes: 80,
+          reviewStatus: 'none',
+          absenceKind: null,
+        },
+      });
+      expect(v).toMatchObject({ state: 'left', earlyLeave: true });
+    });
+
+    it('erta ketish; tungi smenada tugash ertasi kuni', () => {
+      expect(earlyLeaveMinutesFor(MONDAY, 540, 1080, at(MONDAY, 17, 30))).toBe(30);
+      expect(earlyLeaveMinutesFor(MONDAY, 540, 1080, at(MONDAY, 18, 40))).toBe(0);
+      // 20:00–06:00: ertasi kuni 05:00 da ketgan — bir soat erta.
+      expect(earlyLeaveMinutesFor(MONDAY, 1200, 360, at('2026-10-13', 5))).toBe(60);
+    });
+  });
+
+  describe('joy', () => {
+    const location = { lat: 41.3111, lng: 69.2797, radius: 150 };
+    const near = { lat: 41.3115, lng: 69.2799, accuracy: 20 }; // ~50 m
+    const far = { lat: 41.33, lng: 69.2797, accuracy: 20 }; // ~2 km
+
+    it('sex joyi sozlanmagan — hech narsa tekshirilmaydi', () => {
+      expect(judgeLocation({ location: null, role: UserRole.WASHER, geo: null }).reasons).toEqual([]);
+    });
+
+    it('doira ichida — joyida', () => {
+      const r = judgeLocation({ location, role: UserRole.WASHER, geo: near });
+      expect(r.reasons).toEqual([]);
+      expect(r.distance).toBeLessThan(150);
+    });
+
+    it('uzoqda — RAD ETILMAYDI, rahbar ko‘rib chiqadi', () => {
+      expect(judgeLocation({ location, role: UserRole.WASHER, geo: far }).reasons).toEqual(['outside_zone']);
+    });
+
+    it('joy berilmagan — ko‘rib chiqishga', () => {
+      expect(judgeLocation({ location, role: UserRole.PACKAGER, geo: null }).reasons).toEqual(['no_location']);
+    });
+
+    it('doiradan biroz tashqarida, lekin GPS xatosi ichida — joyida', () => {
+      const edge = { lat: 41.3127, lng: 69.2797, accuracy: 60 }; // ~178 m
+      expect(judgeLocation({ location, role: UserRole.WASHER, geo: edge }).reasons).toEqual([]);
+    });
+
+    it('juda noaniq joy (kompyuter) aniqlik hisobiga «sexda» bo‘lib qolmaydi', () => {
+      const vague = { ...far, accuracy: 5000 };
+      expect(judgeLocation({ location, role: UserRole.OPERATOR, geo: vague }).reasons).toEqual(['low_accuracy']);
+    });
+
+    it('haydovchi va joyida yuvuvchining joyi yoziladi, lekin hukm qilinmaydi', () => {
+      for (const role of [UserRole.DRIVER, UserRole.ON_SITE_WASHER]) {
+        const r = judgeLocation({ location, role, geo: far });
+        expect(r.reasons).toEqual([]);
+        expect(r.distance).toBeGreaterThan(1000);
+      }
+    });
+  });
+
+  describe('kun holati', () => {
+    const base: AttendanceDayInput = {
+      workDate: MONDAY,
+      now: at(MONDAY, 12),
+      schedule,
+      trackedFrom: '2026-10-01',
+      record: null,
+    };
+    const rec = (over: Partial<NonNullable<AttendanceDayInput['record']>> = {}) => ({
+      checkInAt: at(MONDAY, 8, 55),
+      checkOutAt: null,
+      lateMinutes: 0,
+      reviewStatus: 'none' as const,
+      absenceKind: null,
+      ...over,
+    });
+
+    it('ish boshlanishidan oldin — «hali kelmagan», kelmagan EMAS', () => {
+      expect(resolveDayState({ ...base, now: at(MONDAY, 8, 30) }).state).toBe('not_yet');
+      expect(resolveDayState({ ...base, now: at(MONDAY, 9, 10) }).state).toBe('not_yet');
+    });
+
+    it('ruxsat o‘tgach belgilamagan — kelmagan', () => {
+      expect(resolveDayState({ ...base, now: at(MONDAY, 9, 11) }).state).toBe('absent');
+    });
+
+    it('kelgan / kechikkan / ketgan', () => {
+      expect(resolveDayState({ ...base, record: rec() })).toMatchObject({ state: 'present', late: false });
+      expect(resolveDayState({ ...base, record: rec({ lateMinutes: 23 }) }).late).toBe(true);
+      expect(resolveDayState({ ...base, record: rec({ checkOutAt: at(MONDAY, 18) }) }).state).toBe('left');
+    });
+
+    it('rad etilgan yozuv hisobga kirmaydi', () => {
+      expect(resolveDayState({ ...base, record: rec({ reviewStatus: 'rejected' }) }).state).toBe('absent');
+    });
+
+    it('joyi shubhali yozuv — kelgan, lekin qaror kutmoqda', () => {
+      expect(resolveDayState({ ...base, record: rec({ reviewStatus: 'pending' }) })).toMatchObject({ state: 'present', review: true });
+    });
+
+    it('o‘tgan kunda ketish belgilanmagan — kun YO‘QOLMAYDI, belgi qo‘yiladi', () => {
+      const v = resolveDayState({ ...base, now: at('2026-10-13', 10), record: rec() });
+      expect(v).toMatchObject({ state: 'present', missingCheckout: true });
+      expect(resolveDayState({ ...base, record: rec() }).missingCheckout).toBe(false);
+    });
+
+    it('dam olish kuni kelmagan sanalmaydi; kelgan bo‘lsa — kelgan', () => {
+      const sunday = { ...base, workDate: SUNDAY, now: at(SUNDAY, 15) };
+      expect(resolveDayState(sunday).state).toBe('day_off');
+      expect(resolveDayState({ ...sunday, record: rec({ checkInAt: at(SUNDAY, 10) }) }).state).toBe('present');
+    });
+
+    it('sababli kun — kelmagan emas', () => {
+      const absent = rec({ checkInAt: null, absenceKind: 'sick' });
+      expect(resolveDayState({ ...base, record: absent }).state).toBe('excused');
+      expect(resolveDayState({ ...base, record: { ...absent, absenceKind: 'unexcused' } }).state).toBe('absent');
+    });
+
+    it('ish boshlangach yoqilgan kun sanalmaydi — jamoa «kelmagan» bo‘lib chiqmasin', () => {
+      expect(trackingStartDate(at(MONDAY, 8), ATTENDANCE_DEFAULTS)).toBe(MONDAY);
+      expect(trackingStartDate(at(MONDAY, 10, 45), ATTENDANCE_DEFAULTS)).toBe('2026-10-13');
+    });
+
+    it('davomat yoqilishidan / ishga kirishdan oldingi kunlar sanalmaydi', () => {
+      expect(resolveDayState({ ...base, workDate: '2026-09-28', trackedFrom: '2026-10-01' }).state).toBe('none');
+    });
+  });
+});
