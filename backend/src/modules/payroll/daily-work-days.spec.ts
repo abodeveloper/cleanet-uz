@@ -29,6 +29,17 @@ describe('payroll daily work days', () => {
     expect(service).toContain('o.deliveredAt BETWEEN :from AND :to');
   });
 
+  it('davomat kuni faqat QO‘SHADI va faqat korxona yoqqanda', () => {
+    expect(service).toContain("(c.attendance_rules ->> 'paysWorkDay') = 'true'");
+    expect(service).toContain('AND c.attendance_enabled');
+    // Rad etilgan va qaror kutayotgan belgilash pul bermaydi.
+    expect(service).toContain("r.review_status IN ('none', 'approved')");
+    expect(service).toContain('r.absence_kind IS NULL');
+    expect(service).toContain('markDay(r.user_id, new Date(r.check_in_at))');
+    // Davomat hech qayerda kunni olib tashlamaydi.
+    expect(service).not.toMatch(/attendance_records[\s\S]{0,400}(unmark|deleteDay|\.delete\()/);
+  });
+
   it('activity-days endpoint xodim kalendari uchun', () => {
     const controller = readFileSync(
       join(__dirname, 'payroll.controller.ts'),

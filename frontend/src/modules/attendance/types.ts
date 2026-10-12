@@ -33,6 +33,8 @@ export interface AttendanceRules {
   location: AttendanceLocation | null;
   /** Bayram va maxsus dam olish kunlari. */
   holidays: AttendanceHoliday[];
+  /** «Faqat ishlagan kuni» maoshda davomat bilan kelgan kun ham ish kuni (faqat qo'shadi). */
+  paysWorkDay?: boolean;
 }
 
 export interface AttendanceHoliday {

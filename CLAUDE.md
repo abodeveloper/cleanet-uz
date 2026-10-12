@@ -2560,10 +2560,12 @@ Yozuv BITTA joyda yoziladi: `AttendanceService.mark` (telefon ham,
 qurilma ham) — aks holda «kechikdi» ikki usulda ikki xil hisoblanardi.
 
 **Qarorlar (o'zgartirishdan oldin so'ra):**
-- **Davomat ishni TO'SMAYDI va ish haqini O'ZGARTIRMAYDI.** Belgilamagan
-  xodim ham ishlay oladi (`AttendanceReminder` faqat eslatadi). Kunlik
-  stavka kuni avvalgidek ISHDAN sanaladi (`collectDailyActivityDays`).
-  Kechikish jarimasi avtomatik yozilmaydi — rahbar qarori.
+- **Davomat ishni TO'SMAYDI va pulni KESMAYDI.** Belgilamagan xodim ham
+  ishlay oladi (`AttendanceReminder` faqat eslatadi). Kechikish va kelmaganlik
+  jarimasi avtomatik yozilmaydi — rahbar qarori. Korxona yoqsa
+  (`rules.paysWorkDay`, default o'chiq) davomat «faqat ishlagan kuni»
+  maoshda ish kunini faqat QO'SHADI — tasdiqlangan kelish kuni
+  (`collectDailyActivityDays`, batafsil `docs/agents/payroll.md`).
 - **Joy shubhali bo'lsa yozuv RAD ETILMAYDI** — `review_status = pending`,
   rahbar/menejer tasdiqlaydi yoki rad etadi (`judgeLocation`). Bino ichida
   GPS adashadi; yuz allaqachon tasdiqlangan, noaniq qolgani faqat QAYERDA.
@@ -2757,7 +2759,7 @@ sanasi qat'iy bayramlari bitta tugma bilan qo'shiladi (`UZ_FIXED_HOLIDAYS`,
 backend va frontendda bir xil — guard solishtiradi); Ramazon va Qurbon hayiti
 har yili ko'chgani uchun AVTOMATIK EMAS, qo'lda kiritiladi.
 
-**Hali qilinmagan:** kunlik stavkani davomatga ulash sozlamasi, mobil
+**Hali qilinmagan:** mobil
 ilova ekrani, tashqi apparat; qurilma obuna blokini tekshirmaydi (faqat
 korxona faolligini).
 

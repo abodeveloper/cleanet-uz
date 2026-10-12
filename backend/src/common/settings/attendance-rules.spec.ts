@@ -27,6 +27,9 @@ describe('davomat qoidalari', () => {
   describe('sozlama', () => {
     it('bo‘sh sozlama — defaultlar', () => {
       expect(resolveAttendanceRules({})).toEqual(ATTENDANCE_DEFAULTS);
+      // Ish haqiga ta'sir — faqat aniq `true` bilan.
+      expect(resolveAttendanceRules({ paysWorkDay: 'yes' }).paysWorkDay).toBe(false);
+      expect(resolveAttendanceRules({ paysWorkDay: true }).paysWorkDay).toBe(true);
       expect(resolveAttendanceRules(null)).toEqual(ATTENDANCE_DEFAULTS);
     });
 

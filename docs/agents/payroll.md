@@ -581,8 +581,16 @@ yozilishini tanlaydi:
   alohida rejim (`daily_fixed`).
 - **Oy uzunligi** — stavka × kalendar kun: oyiga ±3% farq, ataylab.
   Oynada «≈ oyiga X so'm (30 kun)» (`CALENDAR_DAYS_PER_MONTH`).
-- **Kelmagan kun** («har kuni» rejimida) — «Jarima». Davomat/dam olish kuni
-  ATAYLAB yo'q.
+- **Kelmagan kun** («har kuni» rejimida) — «Jarima». Davomat pulni
+  KESMAYDI va bu ataylab: kelmagan kun uchun jarimani rahbar qo'yadi.
+- **Davomat faqat QO'SHADI** («faqat ishlagan kuni» rejimida, korxona
+  «Sozlamalar → Davomat → Ish haqi» da yoqsa — `attendance_rules.paysWorkDay`):
+  kelgani tasdiqlangan kun ish kuni sanaladi (`collectDailyActivityDays`).
+  Ofisdagi «kelib tizimga tegmagan kun yozilmaydi» teshigini yopadi. Rad
+  etilgan va joyi shubhali (qaror kutayotgan) belgilash sanalmaydi — rahbar
+  tasdiqlagach sanaladi; davr yopilgandan keyin tasdiqlansa `markDay` o'sha
+  kunni o'tkazib yuboradi (ikki marta to'lamaslik qoidasi), shuning uchun
+  davrni yopishdan oldin tasdiqlash kerak.
 - **Avans YO'Q** — hamma pul ishlab topilgan (oklad oy oxirida
   berilmaydi); ko'p berilsa qoldiq minusga o'tadi. Avans/«oylik faqat
   o'tgan oy uchun»/forecast kodi faqat eski `monthly` reja uchun qolgan

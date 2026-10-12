@@ -11166,6 +11166,12 @@ export const uzLatn = {
     },
   },
   attendance: {
+    pay: {
+      title: 'Ish haqi',
+      hint: 'Davomat ish haqini kamaytirmaydi: kelmagan kun uchun jarimani rahbar o‘zi qo‘yadi.',
+      toggle: 'Davomat bilan kelgan kun ish kuni sanalsin',
+      toggleHint: '«Faqat ishlagan kuni» maoshli xodimga kunlik stavka davomat bilan kelgan kuni ham yoziladi — ish qayd etilmagan bo‘lsa ham (masalan ofisda). Joyi shubhali belgilash rahbar tasdiqlaganidan keyin sanaladi; davrni yopishdan oldin tasdiqlang.',
+    },
     holidays: {
       title: 'Bayram va dam olish kunlari',
       hint: 'Bu kunlarda hech kim «kelmadi» deb sanalmaydi; ishga kelgan odam kechikkan hisoblanmaydi.',

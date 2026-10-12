@@ -5,6 +5,7 @@ import {
   CalendarClock,
   MapPin,
   PartyPopper,
+  Wallet,
   ScanFace,
   Smartphone,
   Tablet,
@@ -55,6 +56,7 @@ interface FormState {
   lng: string;
   radius: string;
   holidays: AttendanceRules['holidays'];
+  paysWorkDay: boolean;
 }
 
 const toForm = (r: AttendanceRules): FormState => ({
@@ -68,6 +70,7 @@ const toForm = (r: AttendanceRules): FormState => ({
   lng: r.location ? String(r.location.lng) : '',
   radius: String(r.location?.radius ?? DEFAULT_RADIUS),
   holidays: r.holidays ?? [],
+  paysWorkDay: r.paysWorkDay === true,
 });
 
 /** Xaritada belgilangan nuqta; belgilanmagan bo'lsa `null`. */
@@ -94,6 +97,7 @@ function toRules(f: FormState): AttendanceRules | null {
     workDays: f.workDays,
     location: formLocation(f),
     holidays: f.holidays,
+    paysWorkDay: f.paysWorkDay,
   };
 }
 
@@ -331,6 +335,26 @@ export function AttendanceSettingsTab() {
               </div>
               <WeekdayPicker value={form.workDays} onChange={(d) => set('workDays', d)} />
             </div>
+          </Section>
+
+          <Section
+            icon={Wallet}
+            title={t('attendance.pay.title')}
+            hint={t('attendance.pay.hint')}
+          >
+            <label className="flex items-start gap-3 rounded-xl bg-muted/40 p-3.5">
+              <Switch
+                checked={form.paysWorkDay}
+                onCheckedChange={(v) => set('paysWorkDay', v)}
+                className="mt-0.5"
+              />
+              <span className="min-w-0 space-y-0.5">
+                <span className="block text-sm font-semibold">{t('attendance.pay.toggle')}</span>
+                <span className="block text-xs leading-relaxed text-muted-foreground">
+                  {t('attendance.pay.toggleHint')}
+                </span>
+              </span>
+            </label>
           </Section>
 
           <Section

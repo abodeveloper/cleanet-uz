@@ -11091,6 +11091,12 @@ export const en: TranslationSchema = {
     },
   },
   attendance: {
+    pay: {
+      title: 'Pay',
+      hint: 'Attendance never reduces pay: the owner sets any penalty for an absence.',
+      toggle: 'Count a checked-in day as a worked day',
+      toggleHint: 'For staff paid “only on worked days”, the daily rate is also earned on a day they checked in — even if no work was recorded (e.g. in the office). A check-in with a doubtful location counts once approved; approve it before closing the period.',
+    },
     holidays: {
       title: 'Holidays and days off',
       hint: 'Nobody counts as absent on these days; anyone who comes in is not counted as late.',

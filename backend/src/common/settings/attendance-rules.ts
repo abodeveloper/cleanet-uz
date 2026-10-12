@@ -51,6 +51,13 @@ export interface AttendanceRules {
    * birinchi bayramdayoq butun jamoa «kelmagan» bo'lib chiqardi.
    */
   holidays: AttendanceHoliday[];
+  /**
+   * «Faqat ishlagan kuni» maoshli xodimga davomat bilan KELGAN kun ham ish
+   * kuni sanalsinmi. Faqat QO'SHADI: ish qayd etilgan kun avvalgidek
+   * sanaladi, davomat hech qachon kunni olib tashlamaydi (kelmagan kun —
+   * rahbar qarori bilan jarima, `payroll.md`). Default `false`.
+   */
+  paysWorkDay: boolean;
 }
 
 export interface AttendanceHoliday {
@@ -70,6 +77,7 @@ export const ATTENDANCE_DEFAULTS: AttendanceRules = {
   workDays: [1, 2, 3, 4, 5, 6],
   location: null,
   holidays: [],
+  paysWorkDay: false,
 };
 
 /**
@@ -181,6 +189,7 @@ export function resolveAttendanceRules(stored: unknown): AttendanceRules {
     workDays: weekDays(s.workDays) ?? ATTENDANCE_DEFAULTS.workDays,
     location: sanitizeLocation(s.location),
     holidays: sanitizeHolidays(s.holidays),
+    paysWorkDay: s.paysWorkDay === true,
   };
 }
 

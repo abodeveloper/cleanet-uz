@@ -6568,6 +6568,10 @@ export class PayrollService {
    *   nazorat — kelmay ham haq oladigan xodim uchun. Kamchiligi ochiq:
    *   kelib tizimga tegmagan kun yozilmaydi.
    *
+   * - DAVOMAT (korxona yoqqan bo'lsa, `attendance_rules.paysWorkDay`):
+   *   kelgani tasdiqlangan kun — «kelib tizimga tegmagan kun» teshigini
+   *   yopadi. Faqat qo'shadi, hech qachon kunni olib tashlamaydi.
+   *
    * Ikki marta to‘lanmaslik: markDay yopilgan payroll oralig‘ini o‘tkazib yuboradi.
    */
   private async collectDailyActivityDays(input: {
@@ -6699,6 +6703,27 @@ export class PayrollService {
         );
       for (const r of rows) markDay(r.actor, new Date(r.at));
     }
+
+    // DAVOMAT — korxona «ish kuni sanalsin» deb yoqqan bo'lsa (har rolda).
+    // Faqat QO'SHADI: kelgani tasdiqlangan kun. Rad etilgan va joyi
+    // shubhali (qaror kutayotgan) belgilash sanalmaydi — masofadan
+    // belgilab haq olish yo'li bo'lmasin; rahbar tasdiqlagach sanaladi.
+    // Kelmagan kun bu yerda HECH NARSANI kesmaydi (`payroll.md`).
+    const attendanceRows: { user_id: string; check_in_at: Date | string }[] =
+      await this.orderRepo.query(
+        `SELECT r.user_id, r.check_in_at
+           FROM attendance_records r
+           JOIN companies c ON c.id = r.company_id
+          WHERE r.company_id = $1
+            AND c.attendance_enabled
+            AND (c.attendance_rules ->> 'paysWorkDay') = 'true'
+            AND r.user_id = ANY($2::uuid[])
+            AND r.check_in_at BETWEEN $3 AND $4
+            AND r.absence_kind IS NULL
+            AND r.review_status IN ('none', 'approved')`,
+        [companyId, [...dailyIds], from, to],
+      );
+    for (const r of attendanceRows) markDay(r.user_id, new Date(r.check_in_at));
   }
 
   // ─── Hisobot uchun baholash ───────────────────────────────────
