@@ -11503,6 +11503,9 @@ export const en: TranslationSchema = {
       locationStrict: 'Reject check-ins outside the workshop',
       locationStrictOn: 'If the location is missing, imprecise or outside the zone, attendance is not recorded and the employee is told why.',
       locationStrictOff: 'The record is saved even if the location does not match, but flagged for your review — you approve or reject it. Choose this if GPS works poorly in the building.',
+      locationFree: 'Roles without a location check',
+      locationFreeNone: 'Location is checked for every role. Select a role whose work starts away from the workshop (e.g. driver) — its location is recorded but not checked.',
+      locationFreeSome: 'For the selected roles the location is recorded but not checked — they can check in from anywhere.',
       radius: 'Radius (m)',
       map: {
         hint: 'Click the map to mark the workshop',

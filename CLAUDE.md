@@ -2640,8 +2640,15 @@ qurilma ham) — aks holda «kechikdi» ikki usulda ikki xil hisoblanardi.
   qat'iy rejimda (`me.locationRequired`) joy aniqlanguncha «Boshlash» ni
   ochmaydi. `review` — GPS yomon ishlaydigan bino uchun: eski yo'l,
   rahbar/menejer tasdiqlaydi yoki rad etadi («Sozlamalar → Davomat → Sex
-  joyi» dagi o'chirgich). Haydovchi va joyida yuvuvchining joyi yoziladi,
-  lekin hukm qilinmaydi (`isLocationBound`); qurilmada joy so'ralmaydi.
+  joyi» dagi o'chirgich). Qurilmada joy so'ralmaydi.
+- **Joy HAMMA lavozimda tekshiriladi — istisno faqat SOZLAMADAN**
+  (`rules.locationFreeRoles`, default bo'sh; `isLocationBound(role,
+  freeRoles)`). Ilgari haydovchi va joyida yuvuvchi kodda qotirib ozod
+  qilingan edi (`LOCATION_FREE_ROLES`); foydalanuvchi: «kodda hal qilma —
+  ularda ham tekshirsin, kerak bo'lmasa sozlamadan». Ozod lavozimda joy
+  YOZILADI, lekin hukm qilinmaydi. Tanlov — «Sex joyi» ostidagi «Joyi
+  tekshirilmaydigan lavozimlar» (`ATTENDANCE_LOCATION_ROLES`; rahbar yo'q —
+  undan davomat so'ralmaydi). Kodga rol istisnosini QAYTARMA.
 - **Ketishni unutgan kun YO'QOLMAYDI** (`missingCheckout`); rahbar vaqtni
   sabab bilan qo'lda kiritadi. Xato bosilgan «ketdim» — o'sha kuni yana
   «keldim» ketishni bekor qiladi.

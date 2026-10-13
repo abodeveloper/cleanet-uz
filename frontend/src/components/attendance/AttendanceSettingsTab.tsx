@@ -67,7 +67,19 @@ interface FormState {
   paysWorkDay: boolean;
   repeatMinutes: string;
   locationStrict: boolean;
+  locationFreeRoles: string[];
 }
+
+/** Server ro'yxati bilan bir xil (`ATTENDANCE_LOCATION_ROLES`) — rahbardan davomat so'ralmaydi. */
+const LOCATION_ROLES = [
+  'manager',
+  'operator',
+  'cashier',
+  'washer',
+  'packager',
+  'driver',
+  'on_site_washer',
+] as const;
 
 /** Server defaulti bilan bir xil (`ATTENDANCE_DEFAULTS.repeatMinutes`). */
 const DEFAULT_REPEAT_MINUTES = 30;
@@ -86,6 +98,7 @@ const toForm = (r: AttendanceRules): FormState => ({
   paysWorkDay: r.paysWorkDay === true,
   repeatMinutes: String(r.repeatMinutes ?? DEFAULT_REPEAT_MINUTES),
   locationStrict: r.locationMode !== 'review',
+  locationFreeRoles: r.locationFreeRoles ?? [],
 });
 
 /** Xaritada belgilangan nuqta; belgilanmagan bo'lsa `null`. */
@@ -117,6 +130,7 @@ function toRules(f: FormState): AttendanceRules | null {
     paysWorkDay: f.paysWorkDay,
     repeatMinutes: repeat,
     locationMode: f.locationStrict ? 'strict' : 'review',
+    locationFreeRoles: f.locationFreeRoles,
   };
 }
 
@@ -507,6 +521,50 @@ export function AttendanceSettingsTab() {
                     onCheckedChange={(v) => set('locationStrict', v)}
                   />
                 </label>
+              )}
+              {location && (
+                <div className="mt-3 space-y-2 rounded-xl bg-muted/40 p-3.5">
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-semibold">
+                      {t('attendance.settings.locationFree')}
+                    </p>
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      {t(
+                        form.locationFreeRoles.length
+                          ? 'attendance.settings.locationFreeSome'
+                          : 'attendance.settings.locationFreeNone',
+                      )}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {LOCATION_ROLES.map((role) => {
+                      const on = form.locationFreeRoles.includes(role);
+                      return (
+                        <button
+                          key={role}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() =>
+                            set(
+                              'locationFreeRoles',
+                              on
+                                ? form.locationFreeRoles.filter((x) => x !== role)
+                                : [...form.locationFreeRoles, role],
+                            )
+                          }
+                          className={cn(
+                            'h-9 rounded-lg px-3 text-sm font-medium transition',
+                            on
+                              ? 'bg-primary text-primary-foreground'
+                              : 'bg-background text-muted-foreground hover:bg-background/70',
+                          )}
+                        >
+                          {labels.roles[role as keyof typeof labels.roles]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               )}
             </Row>
 

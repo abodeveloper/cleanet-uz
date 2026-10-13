@@ -554,12 +554,13 @@ export class AttendanceService {
       engineReady: this.faceAuth.engineReady(),
       next: (open ? 'out' : 'in') as AttendanceDirection,
       locationChecked:
-        Boolean(ctx.rules.location) && isLocationBound(user.role),
+        Boolean(ctx.rules.location) &&
+        isLocationBound(user.role, ctx.rules.locationFreeRoles),
       // Joy mos kelmasa belgilash rad etiladimi — mijoz joy aniqlanguncha
       // kutadi va ruxsat yo'q bo'lsa darrov aytadi (qaror baribir serverda).
       locationRequired:
         Boolean(ctx.rules.location) &&
-        isLocationBound(user.role) &&
+        isLocationBound(user.role, ctx.rules.locationFreeRoles) &&
         ctx.rules.locationMode === 'strict',
       schedule: {
         workStart: schedule.workStart,
@@ -588,6 +589,7 @@ export class AttendanceService {
       location: ctx.rules.location,
       role: user.role,
       geo,
+      freeRoles: ctx.rules.locationFreeRoles,
     });
     const message = locationRejection({
       mode: ctx.rules.locationMode,
@@ -800,7 +802,12 @@ export class AttendanceService {
     // Qurilma joyidan qimirlamaydi — joy faqat telefonda hukm qilinadi.
     const location =
       source === 'phone'
-        ? judgeLocation({ location: ctx.rules.location, role: user.role, geo })
+        ? judgeLocation({
+            location: ctx.rules.location,
+            role: user.role,
+            geo,
+            freeRoles: ctx.rules.locationFreeRoles,
+          })
         : { reasons: [], distance: null };
     const meta: AttendanceMarkMeta = {
       ...(geo ? { lat: geo.lat, lng: geo.lng, accuracy: geo.accuracy } : {}),

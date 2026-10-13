@@ -11578,6 +11578,9 @@ export const uzLatn = {
       locationStrict: 'Sexdan tashqarida belgilash rad etilsin',
       locationStrictOn: 'Joy aniqlanmasa, noaniq bo‘lsa yoki xodim doiradan tashqarida bo‘lsa — davomat yozilmaydi va unga sababi aytiladi.',
       locationStrictOff: 'Joy mos kelmasa ham yozuv saqlanadi, lekin «rahbar ko‘rib chiqadi» belgisi bilan — siz tasdiqlaysiz yoki rad etasiz. Binoda GPS yomon ishlasa shuni tanlang.',
+      locationFree: 'Joyi tekshirilmaydigan lavozimlar',
+      locationFreeNone: 'Hamma lavozimda joy tekshiriladi. Ishi sexdan tashqarida boshlanadigan lavozimni (masalan, haydovchi) belgilasangiz — uning joyi yoziladi, lekin tekshirilmaydi.',
+      locationFreeSome: 'Belgilangan lavozimlarda joy yoziladi, lekin tekshirilmaydi — ular istalgan joydan belgilay oladi.',
       radius: 'Doira (metr)',
       map: {
         hint: 'Sex joyini xaritada bosib belgilang',

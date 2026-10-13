@@ -74,6 +74,11 @@ export interface AttendanceRules {
    */
   locationMode: 'strict' | 'review';
   /**
+   * Joyi TEKSHIRILMAYDIGAN lavozimlar (joy baribir yoziladi). Default
+   * bo'sh — hammada tekshiriladi (`ATTENDANCE_LOCATION_ROLES` dan tanlanadi).
+   */
+  locationFreeRoles: string[];
+  /**
    * Qurilmada kelish yoki ketishdan shuncha daqiqa ichida yuz yana tanilsa
    * HECH NARSA yozilmaydi («allaqachon belgilangan»). Kameraga yana qaragan
    * xodim darrov «ketdi» bo'lib qolmasin (`kioskStep`).
@@ -101,6 +106,7 @@ export const ATTENDANCE_DEFAULTS: AttendanceRules = {
   paysWorkDay: false,
   repeatMinutes: 30,
   locationMode: 'strict',
+  locationFreeRoles: [],
 };
 
 /**
@@ -218,6 +224,11 @@ export function resolveAttendanceRules(stored: unknown): AttendanceRules {
     holidays: sanitizeHolidays(s.holidays),
     paysWorkDay: s.paysWorkDay === true,
     locationMode: s.locationMode === 'review' ? 'review' : 'strict',
+    locationFreeRoles: Array.isArray(s.locationFreeRoles)
+      ? ATTENDANCE_LOCATION_ROLES.filter((role) =>
+          (s.locationFreeRoles as unknown[]).includes(role),
+        )
+      : [],
     repeatMinutes:
       repeat === null
         ? ATTENDANCE_DEFAULTS.repeatMinutes
@@ -303,16 +314,31 @@ export function isAttendanceTracked(
 }
 
 /**
- * Bu rollarning ish joyi sex emas: haydovchi yo'lda, joyida yuvuvchi mijoz
- * manzilida. Joy YOZILADI (iz), lekin sex doirasi bilan solishtirilmaydi.
+ * Joy tekshiruvidan ozod qilish MUMKIN bo'lgan lavozimlar (rahbardan
+ * davomat so'ralmaydi). Qaysi biri ozod ekanini KORXONA tanlaydi —
+ * `rules.locationFreeRoles`, default BO'SH: hamma lavozimda tekshiriladi.
+ *
+ * Ilgari haydovchi va joyida yuvuvchi kodda qotirib ozod qilingan edi;
+ * foydalanuvchi «kodda hal qilma — ularda ham tekshirsin, kerak bo'lmasa
+ * sozlamadan o'chirilsin» degan: korxonaning haydovchisi kunni sexdan
+ * boshlashi mumkin, buni tizim bilmaydi.
  */
-const LOCATION_FREE_ROLES: ReadonlySet<string> = new Set([
+export const ATTENDANCE_LOCATION_ROLES: readonly string[] = [
+  UserRole.MANAGER,
+  UserRole.OPERATOR,
+  UserRole.CASHIER,
+  UserRole.WASHER,
+  UserRole.PACKAGER,
   UserRole.DRIVER,
   UserRole.ON_SITE_WASHER,
-]);
+];
 
-export function isLocationBound(role: UserRole | string): boolean {
-  return !LOCATION_FREE_ROLES.has(role);
+/** Joy sex doirasi bilan solishtiriladimi (ozod lavozimda faqat yoziladi). */
+export function isLocationBound(
+  role: UserRole | string,
+  freeRoles: readonly string[] = [],
+): boolean {
+  return !freeRoles.includes(role);
 }
 
 // ── Vaqt (Toshkent biznes kuni) ─────────────────────────────────────────
@@ -487,10 +513,14 @@ export function judgeLocation(input: {
   location: AttendanceLocation | null;
   role: UserRole | string;
   geo: GeoFix | null;
+  /** Korxona ozod qilgan lavozimlar (`rules.locationFreeRoles`). */
+  freeRoles?: readonly string[];
 }): { reasons: AttendanceReviewReason[]; distance: number | null } {
   const { location, role, geo } = input;
   const distance = location && geo ? distanceMeters(location, geo) : null;
-  if (!location || !isLocationBound(role)) return { reasons: [], distance };
+  if (!location || !isLocationBound(role, input.freeRoles)) {
+    return { reasons: [], distance };
+  }
   if (!geo || distance === null) return { reasons: ['no_location'], distance };
 
   const accuracy = geo.accuracy ?? 0;

@@ -278,12 +278,24 @@ describe('davomat qoidalari', () => {
       expect(resolveAttendanceRules({ locationMode: 'x' }).locationMode).toBe('strict');
     });
 
-    it('haydovchi va joyida yuvuvchining joyi yoziladi, lekin hukm qilinmaydi', () => {
+    it('haydovchi va joyida yuvuvchi ham TEKSHIRILADI — ozod qilish faqat sozlamadan', () => {
       for (const role of [UserRole.DRIVER, UserRole.ON_SITE_WASHER]) {
-        const r = judgeLocation({ location, role, geo: far });
-        expect(r.reasons).toEqual([]);
-        expect(r.distance).toBeGreaterThan(1000);
+        // Default: kodda qotirilgan istisno yo'q.
+        expect(judgeLocation({ location, role, geo: far }).reasons).toEqual([
+          'outside_zone',
+        ]);
+        // Korxona ozod qilgan bo'lsa — joy yoziladi, hukm qilinmaydi.
+        const free = judgeLocation({ location, role, geo: far, freeRoles: [role] });
+        expect(free.reasons).toEqual([]);
+        expect(free.distance).toBeGreaterThan(1000);
       }
+      expect(resolveAttendanceRules({}).locationFreeRoles).toEqual([]);
+      // Noma'lum va ruxsat etilmagan lavozim (rahbar) tashlanadi.
+      expect(
+        resolveAttendanceRules({
+          locationFreeRoles: ['driver', 'company_admin', 'x'],
+        }).locationFreeRoles,
+      ).toEqual(['driver']);
     });
   });
 

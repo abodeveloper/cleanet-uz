@@ -37,6 +37,8 @@ export interface AttendanceRules {
   paysWorkDay?: boolean;
   /** Joy mos kelmasa: `strict` — rad etiladi (default), `review` — rahbar ko'rib chiqadi. */
   locationMode?: 'strict' | 'review';
+  /** Joyi tekshirilmaydigan lavozimlar; bo'sh — hammada tekshiriladi. */
+  locationFreeRoles?: string[];
   /** Qurilmada shu daqiqa ichida qayta qaralsa hech narsa yozilmaydi. */
   repeatMinutes?: number;
 }

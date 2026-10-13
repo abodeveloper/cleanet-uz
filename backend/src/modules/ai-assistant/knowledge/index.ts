@@ -1470,8 +1470,10 @@ o‘chiq); o‘chiq bo‘lsa menyu bandi ham yo‘q.
   mumkin: «Sexdan tashqarida belgilash rad etilsin» o‘chirilsa yozuv
   saqlanadi, lekin «rahbar ko‘rib chiqadi» belgisi bilan — rahbar yoki
   menejer tasdiqlaydi yoki rad etadi; rad etilgan yozuv hisobga kirmaydi.
-  Haydovchi va joyida yuvuvchining joyi yoziladi, lekin sex doirasi bilan
-  solishtirilmaydi. Korxonadagi qurilmada joy so‘ralmaydi.
+  Joy HAMMA lavozimda tekshiriladi (haydovchi va joyida yuvuvchida ham);
+  rahbar ayrim lavozimlarni «Joyi tekshirilmaydigan lavozimlar» ga qo‘shsa
+  — ularning joyi yoziladi, lekin tekshirilmaydi. Korxonadagi qurilmada
+  joy so‘ralmaydi.
 - Ketishni unutgan xodimning kuni YO‘QOLMAYDI: «ketish belgilanmagan»
   bo‘lib turadi, rahbar vaqtni sabab bilan qo‘lda kiritadi.
 - Kelmagan kunga rahbar sabab qo‘yadi: «Sababli» (kasal, ruxsat olgan,

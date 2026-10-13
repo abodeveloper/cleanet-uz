@@ -418,3 +418,25 @@ describe('qurilma — faqat KELISH o\'zi yoziladi', () => {
     expect(page).toContain('attendance.kiosk.notRecognizedFinal');
   });
 });
+
+describe('joy tekshiruvi — lavozim istisnosi faqat sozlamadan', () => {
+  it('kodda qotirilgan ozod lavozim yo\'q, tanlov ro\'yxati server bilan bir xil', () => {
+    const rules = readFileSync(
+      resolve(src, '..', '..', 'backend', 'src', 'common', 'settings', 'attendance-rules.ts'),
+      'utf8',
+    );
+    // Haydovchi va joyida yuvuvchi ilgari kodda ozod edi — qaytarilmasin.
+    expect(rules).not.toContain('LOCATION_FREE_ROLES');
+    const backend = [
+      ...rules
+        .slice(rules.indexOf('export const ATTENDANCE_LOCATION_ROLES'))
+        .split('];')[0]
+        .matchAll(/UserRole\.([A-Z_]+)/g),
+    ].map((m) => m[1].toLowerCase());
+    const tab = read('components', 'attendance', 'AttendanceSettingsTab.tsx');
+    const web = [
+      ...tab.slice(tab.indexOf('const LOCATION_ROLES')).split('] as const')[0].matchAll(/'([a-z_]+)'/g),
+    ].map((m) => m[1]);
+    expect(web).toEqual(backend);
+  });
+});
