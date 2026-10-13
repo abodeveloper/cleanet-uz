@@ -4682,6 +4682,8 @@ export const en: TranslationSchema = {
       starting: 'Starting the camera…',
       denied: 'Camera access is blocked. Allow it in your browser settings.',
       unavailable: 'No camera found, or it is in use.',
+      timeoutTitle: 'The camera is not responding',
+      timeout: 'Your browser may be waiting for camera permission — click the camera icon in the address bar. If the camera is open in another tab or app, close it.',
       retry: 'Try again',
     },
     settings: {

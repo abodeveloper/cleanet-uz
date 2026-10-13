@@ -4700,6 +4700,8 @@ export const uzLatn = {
       starting: 'Kamera yoqilmoqda…',
       denied: 'Kameraga ruxsat berilmagan. Brauzer sozlamasida ruxsat bering.',
       unavailable: 'Kamera topilmadi yoki band.',
+      timeoutTitle: 'Kamera javob bermayapti',
+      timeout: 'Brauzer kameraga ruxsat so‘rayotgan bo‘lishi mumkin — manzil qatoridagi kamera belgisini bosing. Kamera boshqa oyna yoki ilovada ochiq bo‘lsa, uni yoping.',
       retry: 'Qayta urinish',
     },
     settings: {

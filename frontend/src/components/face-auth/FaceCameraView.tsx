@@ -56,18 +56,10 @@ export function FaceCameraView({
         </span>
         <div className="space-y-1">
           <p className="text-sm font-semibold">
-            {t(
-              error === 'denied'
-                ? 'faceLogin.camera.deniedTitle'
-                : 'faceLogin.camera.unavailableTitle',
-            )}
+            {t(`faceLogin.camera.${error}Title`)}
           </p>
           <p className="text-sm text-muted-foreground">
-            {t(
-              error === 'denied'
-                ? 'faceLogin.camera.denied'
-                : 'faceLogin.camera.unavailable',
-            )}
+            {t(`faceLogin.camera.${error}`)}
           </p>
         </div>
         <Button type="button" variant="outline" size="sm" onClick={onRetry}>

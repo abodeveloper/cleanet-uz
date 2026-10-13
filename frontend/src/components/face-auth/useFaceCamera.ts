@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-export type FaceCameraError = 'denied' | 'unavailable';
+/** `timeout` — brauzer kamera so'roviga javob bermadi (ruxsat oynasi kutyapti yoki kamera band). */
+export type FaceCameraError = 'denied' | 'unavailable' | 'timeout';
+
+/**
+ * Shuncha kutilgach «kamera javob bermayapti» deyiladi. Brauzer ruxsat
+ * oynasiga javob kutayotganda yoki kamera boshqa joyda band bo'lganda
+ * `getUserMedia` na natija, na xato qaytaradi — ilgari ekran hech narsa
+ * demasdan «Kamera yoqilmoqda…» bilan cheksiz aylanardi.
+ */
+const CAMERA_START_TIMEOUT_MS = 10_000;
 
 /**
  * Old kamera oqimi va kadr olish.
@@ -17,6 +26,8 @@ export function useFaceCamera(enabled: boolean) {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<FaceCameraError | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // Oqim kelgan sayin o'sadi — videoga ulash effekti shunga qaraydi.
+  const [streamTick, setStreamTick] = useState(0);
   // HTTP (xavfsiz bo'lmagan) manzilda brauzer kamerani umuman bermaydi.
   const supported =
     typeof navigator !== 'undefined' &&
@@ -26,6 +37,9 @@ export function useFaceCamera(enabled: boolean) {
     if (!enabled) return;
     if (!supported) return;
     let cancelled = false;
+    const timer = window.setTimeout(() => {
+      if (!cancelled && !streamRef.current) setError('timeout');
+    }, CAMERA_START_TIMEOUT_MS);
 
     navigator.mediaDevices
       .getUserMedia({
@@ -36,19 +50,20 @@ export function useFaceCamera(enabled: boolean) {
           height: { ideal: 480 },
         },
       })
-      .then(async (stream) => {
+      .then((stream) => {
+        window.clearTimeout(timer);
         if (cancelled) {
           stream.getTracks().forEach((t) => t.stop());
           return;
         }
         streamRef.current = stream;
-        const video = videoRef.current;
-        if (!video) return;
-        video.srcObject = stream;
-        await video.play().catch(() => undefined);
-        if (!cancelled) setReady(true);
+        // Kutish xabari chiqib bo'lgan bo'lsa ham (odam ruxsatni kechroq
+        // berdi) — xabar yopiladi va kamera ochiladi.
+        setError(null);
+        setStreamTick((n) => n + 1);
       })
       .catch((err: unknown) => {
+        window.clearTimeout(timer);
         if (cancelled) return;
         const name = err instanceof DOMException ? err.name : '';
         setError(
@@ -60,10 +75,31 @@ export function useFaceCamera(enabled: boolean) {
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
       streamRef.current?.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
     };
   }, [enabled, supported, attempt]);
+
+  // Oqimni videoga ulash ALOHIDA: xato ko'rinishida <video> sahnada
+  // bo'lmaydi, oqim kelganda element hali yo'q bo'lishi mumkin. Tayyorlik —
+  // birinchi kadr kelganda (`loadeddata`), `play()` va'dasiga qaramaydi:
+  // u ba'zi brauzerlarda (orqa fondagi tab) hech qachon yakunlanmaydi.
+  useEffect(() => {
+    const stream = streamRef.current;
+    const video = videoRef.current;
+    if (!stream || !video || error) return;
+    const onData = () => setReady(true);
+    if (video.srcObject !== stream) video.srcObject = stream;
+    video.addEventListener('loadeddata', onData);
+    void video.play().catch(() => undefined);
+    // Kadr allaqachon bor bo'lsa hodisa qayta kelmaydi.
+    const raf = video.readyState >= 2 ? window.requestAnimationFrame(onData) : 0;
+    return () => {
+      video.removeEventListener('loadeddata', onData);
+      if (raf) window.cancelAnimationFrame(raf);
+    };
+  }, [streamTick, error]);
 
   const capture = useCallback((): Promise<Blob> => {
     const video = videoRef.current;
