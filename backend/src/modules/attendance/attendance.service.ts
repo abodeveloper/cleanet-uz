@@ -91,8 +91,6 @@ import type {
  * ketishni unutgan kun: yangi kunga ulanmaydi, rahbar tuzatadi.
  */
 const OPEN_RECORD_MAX_MS = 48 * 60 * 60_000;
-/** Kelgandan keyin shu vaqt ichida «ketdim» — ikki marta bosilgan tugma. */
-const MIN_STAY_MS = 60_000;
 /** Tabel bir so'rovda shuncha kundan ko'p emas. */
 const TIMESHEET_MAX_DAYS = 62;
 
@@ -935,11 +933,11 @@ export class AttendanceService {
         throw new BadRequestException('Avval ishga kelganingizni belgilang.');
       }
       before = this.stateOf(open);
-      if (now.getTime() - open.checkInAt.getTime() < MIN_STAY_MS) {
-        throw new BadRequestException(
-          'Kelganingiz hozirgina belgilandi — ketishni biroz keyinroq belgilang.',
-        );
-      }
+      // «Kelganidan keyin N soniya ichida ketib bo'lmaydi» cheklovi ATAYLAB
+      // yo'q: telefonda ketish — alohida tugma va yuz tekshiruvi (tasodifan
+      // bo'lmaydi), qurilmada qayta qarashdan `kioskStep` himoya qiladi.
+      // Avval 60 soniyalik to'siq bor edi va u yuz qadamlaridan KEYIN
+      // ishlab, odamni izohsiz «Qayta urinish» ga qaytarardi.
       open.checkOutAt = now;
       open.checkOutSource = source;
       open.checkOutMeta = meta;

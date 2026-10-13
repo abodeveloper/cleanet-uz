@@ -2674,6 +2674,10 @@ qurilma ham) — aks holda «kechikdi» ikki usulda ikki xil hisoblanardi.
 - **Ketishni unutgan kun YO'QOLMAYDI** (`missingCheckout`); rahbar vaqtni
   sabab bilan qo'lda kiritadi. Xato bosilgan «ketdim» — o'sha kuni yana
   «keldim» ketishni bekor qiladi.
+  «Kelgandan keyin N soniya ichida ketib bo'lmaydi» cheklovi YO'Q (60
+  soniyalik to'siq olib tashlangan): telefonda ketish — alohida tugma va
+  yuz tekshiruvi, qurilmada `kioskStep`; to'siq yuz qadamlaridan KEYIN
+  ishlab, odamni izohsiz «Qayta urinish» ga qaytarardi.
 - **Erta ketish kechikish bilan BIR XIL qoida** (`earlyLeaveMinutesFor`):
   ruxsat ichida (masalan 10 daqiqa oldin) — erta emas, undan ko'p bo'lsa
   ish oxirigacha qolgan vaqt to'liq yoziladi. Dastlab u bazaga yozilardi-yu,
@@ -2828,6 +2832,13 @@ Qaytarma. Hozirgi shakl:
   o'chirish/rad), KIM nima qilgani bitta jumla; takror yo'q (xodim o'zi
   belgilaganda vaqt qayta yozilmaydi, o'chirishda bitta chizilgan qator).
   Qo'lda o'zgartirilgan kunda tarix darrov ochiq.
+- **Kun kartasidagi vaqt qatori — tartibi bir xil** (`DayDetail` → `line`):
+  yorliq | vaqt chapda va amallar («Xarita», «Surat» — bir xil neytral
+  chip) O'NGDA; ostida to'liq kenglikda usul · joy, qo'lda tuzatish sababi
+  va oxirida hukm belgisi (kechikdi — «Keldi» qatorida, erta ketdi —
+  «Ketdi» qatorida). Avval hammasi bitta satrga tizilib, sig'maganda
+  tartibsiz o'ralardi («har xil joylashtirilgan, juda xunuk»). Amallarni
+  alohida ustunga qo'yma — matnni siqib, ikki qatorga bo'ladi.
 - **Xodimning bugungi kartasi** (`AttendanceMyCard`): holat bitta jumla,
   yagona katta amal va uch ko'rsatkich (Keldi / Ketdi / Ishladi).
 - **Rol — rangli belgi** (`PersonCell` / `roleToneClass`), ism ostidagi

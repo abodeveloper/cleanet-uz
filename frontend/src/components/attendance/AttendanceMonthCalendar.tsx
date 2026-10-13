@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, History, MapPin, Pencil } from 'lucide-react';
+import { Camera, ChevronDown, History, MapPin, Pencil } from 'lucide-react';
 import { useFormatDate, useTranslation } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -18,7 +18,6 @@ import {
   type AttendanceTone,
 } from '@/modules/attendance';
 import { AttendanceHistoryList } from './AttendanceHistoryList';
-import { AttendancePhotoButton } from './AttendancePhotoButton';
 import {
   AttendancePlaceDialog,
   type AttendancePlaceTarget,
@@ -102,7 +101,17 @@ function DayDetail({
     r && r.earlyLeaveMinutes > 0 && day.earlyLeave ? durationText(r.earlyLeaveMinutes) : null;
   const canEdit = viewer.kind === 'manager' && day.workDate <= today;
 
-  /** Bir vaqt: qiymati, usuli va (qo'lda kiritilgan bo'lsa) O'Z sababi. */
+  const CHIP =
+    'inline-flex h-7 items-center gap-1.5 rounded-full bg-background/80 px-2.5 text-xs font-medium text-foreground/75 ring-1 ring-border/60 transition hover:bg-background hover:text-foreground';
+
+  /**
+   * Bir vaqt qatori — TARTIB har qatorda bir xil:
+   *   yorliq | 1) vaqt ........ amallar (o'ngda)
+   *          | 2) usul · joy   3) qo'lda tuzatish sababi   4) hukm belgisi
+   * Avval vaqt, usul, joy va tugmalar bitta satrga tizilib, sig'maganda
+   * tartibsiz ikkinchi qatorga o'tardi (foydalanuvchi: «har xil
+   * joylashtirib tashlangan, juda xunuk»).
+   */
   const line = (
     label: string,
     value: string,
@@ -110,54 +119,88 @@ function DayDetail({
     edit?: AttendanceEditInfo | null,
     photoId?: string | null,
     place?: AttendancePlace | null,
-  ) => (
-    <div className="flex items-baseline gap-3">
-      <dt className="w-16 shrink-0 text-xs text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 text-sm">
-        <span className="font-semibold tabular-nums">{value}</span>
-        {hint && <span className="ml-2 text-xs text-muted-foreground">{hint}</span>}
-        {/* QAYERDAN belgilagani: joyi tekshirilmaydigan lavozimda ham. */}
-        {place && (
-          <span
-            className={cn(
-              'ml-2 text-xs',
-              place.zone === 'out' ? 'font-medium text-amber-700 dark:text-amber-400' : 'text-muted-foreground',
+    flag?: string | null,
+  ) => {
+    // Vaqt yo'q («—»): izohning o'zi qiymat — bo'sh chiziq ostida matn turmasin.
+    const empty = value === '—' && Boolean(hint);
+    const meta = empty ? null : hint;
+    const actions = viewer.kind === 'manager' && (place || photoId);
+    return (
+      <div className="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0">
+        <dt className="w-14 shrink-0 pt-1 text-xs text-muted-foreground">{label}</dt>
+        <dd className="min-w-0 flex-1 space-y-1">
+          {/* 1-qator: vaqt chapda, amallar o'ngda — matn ustunini siqmaydi. */}
+          <div className="flex min-h-7 items-center gap-2">
+            {empty ? (
+              <span className="text-sm text-muted-foreground">{hint}</span>
+            ) : (
+              <span className="text-base font-semibold tabular-nums">{value}</span>
             )}
-          >
-            · {t(placeText(place).key, placeText(place).params)}
-          </span>
-        )}
-        {place && viewer.kind === 'manager' && (
-          <button
-            type="button"
-            onClick={() => onPlace({ place, caption: `${label} ${value}` })}
-            title={t('attendance.place.view')}
-            aria-label={t('attendance.place.view')}
-            className="ml-2 inline-flex h-6 items-center gap-1 rounded-full bg-muted px-2 align-middle text-[11px] font-medium text-foreground/70 transition hover:bg-muted/70"
-          >
-            <MapPin className="size-3" />
-            {t('attendance.place.short')}
-          </button>
-        )}
-        {photoId && viewer.kind === 'manager' && (
-          <span className="ml-2 inline-block align-middle">
-            <AttendancePhotoButton
-              onClick={() => onPhoto({ photoId, caption: `${label} ${value}` })}
-            />
-          </span>
-        )}
-        {edit?.note && (
-          <span className="mt-0.5 block text-xs text-muted-foreground">
-            <span className="font-medium text-foreground/70">
-              {t('attendance.month.reason')}
-            </span>{' '}
-            {edit.note}
-            {edit.byName && ` · ${edit.byName}`}
-          </span>
-        )}
-      </dd>
-    </div>
-  );
+            {actions && (
+              <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                {place && (
+                  <button
+                    type="button"
+                    onClick={() => onPlace({ place, caption: `${label} ${value}` })}
+                    title={t('attendance.place.view')}
+                    aria-label={t('attendance.place.view')}
+                    className={CHIP}
+                  >
+                    <MapPin className="size-3.5" />
+                    {t('attendance.place.short')}
+                  </button>
+                )}
+                {photoId && (
+                  <button
+                    type="button"
+                    onClick={() => onPhoto({ photoId, caption: `${label} ${value}` })}
+                    title={t('attendance.photo.view')}
+                    aria-label={t('attendance.photo.view')}
+                    className={CHIP}
+                  >
+                    <Camera className="size-3.5" />
+                    {t('attendance.photo.short')}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+          {/* 2-qator: usul va joy — to'liq kenglikda. */}
+          {(meta || place) && (
+            <p className="text-xs text-muted-foreground">
+              {meta}
+              {meta && place && ' · '}
+              {/* QAYERDAN belgilagani: joyi tekshirilmaydigan lavozimda ham. */}
+              {place && (
+                <span
+                  className={cn(
+                    place.zone === 'out' && 'font-medium text-amber-700 dark:text-amber-400',
+                  )}
+                >
+                  {t(placeText(place).key, placeText(place).params)}
+                </span>
+              )}
+            </p>
+          )}
+          {edit?.note && (
+            <p className="text-xs text-muted-foreground">
+              <span className="font-medium text-foreground/70">
+                {t('attendance.month.reason')}
+              </span>{' '}
+              {edit.note}
+              {edit.byName && ` · ${edit.byName}`}
+            </p>
+          )}
+          {/* Oxirida: tizim hukmi (kechikdi / erta ketdi). */}
+          {flag && (
+            <p>
+              <span className={FLAG_CLASS}>{flag}</span>
+            </p>
+          )}
+        </dd>
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-3">
@@ -180,7 +223,7 @@ function DayDetail({
         </div>
 
         {r?.checkInAt ? (
-          <dl className="space-y-1.5">
+          <dl className="divide-y divide-border/50">
             {line(
               t('attendance.columns.checkIn'),
               formatTimeOf(r.checkInAt),
@@ -188,6 +231,7 @@ function DayDetail({
               r.checkInEdit,
               r.checkInPhotoId,
               r.checkInPlace,
+              late ? t('attendance.board.lateBy', { duration: t(late.key, late.params) }) : null,
             )}
             {line(
               t('attendance.columns.checkOut'),
@@ -202,6 +246,9 @@ function DayDetail({
               r.checkOutAt ? r.checkOutEdit : null,
               r.checkOutAt ? r.checkOutPhotoId : null,
               r.checkOutAt ? r.checkOutPlace : null,
+              early
+                ? t('attendance.board.earlyBy', { duration: t(early.key, early.params) })
+                : null,
             )}
             {worked && line(t('attendance.columns.worked'), t(worked.key, worked.params))}
           </dl>
@@ -213,21 +260,6 @@ function DayDetail({
                 })
               : t(dayStatus(day).key)}
           </p>
-        )}
-
-        {(late || early) && (
-          <div className="flex flex-wrap gap-1.5">
-            {late && (
-              <span className={FLAG_CLASS}>
-                {t('attendance.board.lateBy', { duration: t(late.key, late.params) })}
-              </span>
-            )}
-            {early && (
-              <span className={FLAG_CLASS}>
-                {t('attendance.board.earlyBy', { duration: t(early.key, early.params) })}
-              </span>
-            )}
-          </div>
         )}
 
         {/* Umumiy izoh — faqat kelmagan kunniki; kelgan kunda sabab har
