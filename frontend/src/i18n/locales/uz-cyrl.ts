@@ -11507,6 +11507,7 @@ export const uzCyrl: TranslationSchema = {
     settings: {
       rulesTitle: 'Қоидалар',
       unsaved: 'Ўзгаришлар сақланмаган',
+      unsavedShort: 'Сақланмаган',
       staffCount: '{{count}} ходимдан давомат сўралади',
       staffCustom: '{{count}} тасида шахсий жадвал',
       staffExempt: '{{count}} таси озод',

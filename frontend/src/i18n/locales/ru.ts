@@ -11476,6 +11476,7 @@ export const ru: TranslationSchema = {
     settings: {
       rulesTitle: 'Правила',
       unsaved: 'Изменения не сохранены',
+      unsavedShort: 'Не сохранено',
       staffCount: 'Отметка требуется от {{count}} сотрудников',
       staffCustom: 'личный график: {{count}}',
       staffExempt: 'освобождены: {{count}}',

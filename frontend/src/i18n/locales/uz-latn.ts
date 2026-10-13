@@ -11542,6 +11542,7 @@ export const uzLatn = {
     settings: {
       rulesTitle: 'Qoidalar',
       unsaved: 'O‘zgarishlar saqlanmagan',
+      unsavedShort: 'Saqlanmagan',
       staffCount: '{{count}} xodimdan davomat so‘raladi',
       staffCustom: '{{count}} tasida shaxsiy jadval',
       staffExempt: '{{count}} tasi ozod',

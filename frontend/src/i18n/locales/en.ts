@@ -11467,6 +11467,7 @@ export const en: TranslationSchema = {
     settings: {
       rulesTitle: 'Rules',
       unsaved: 'Unsaved changes',
+      unsavedShort: 'Unsaved',
       staffCount: '{{count}} staff are asked to check in',
       staffCustom: 'own schedule: {{count}}',
       staffExempt: 'exempt: {{count}}',

@@ -11,6 +11,7 @@ import {
   Smartphone,
   Tablet,
   Trash2,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 import { useFormatDate, useLabels, useTranslation } from '@/i18n';
@@ -783,19 +784,52 @@ export function AttendanceSettingsTab() {
         </CardContent>
       </Card>
 
-      {/* Saqlash — faqat o'zgarish bo'lganda, ekran pastida yopishib turadi. */}
+      {/* Saqlash — faqat o'zgarish bo'lganda, ekran pastida yopishib turadi.
+          Joylashuvi ikki qo'shnisiga moslangan:
+          - telefon kengligida pastki menyu (`z-30`, qotirilgan) USTIDA turadi —
+            avval `bottom-4` edi va panel menyu ostida ko'rinmay qolardi;
+          - o'ng tomonda AI yordamchi tugmasi uchun joy qoldiriladi (`mr-16`) —
+            avval u «Saqlash» tugmasini yopib turardi. */}
       {dirty && (
-        <div className="sticky bottom-4 z-20">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card px-4 py-3 shadow-lg ring-1 ring-border">
-            <p className="text-sm font-medium">{t('attendance.settings.unsaved')}</p>
-            <div className="flex gap-2">
-              <Button type="button" variant="ghost" onClick={() => setDraft(null)}>
-                {t('common.actions.cancel')}
-              </Button>
-              <Button type="button" disabled={!rules || update.isPending} onClick={save}>
-                {t('common.actions.save')}
-              </Button>
-            </div>
+        <div className="pointer-events-none sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 mr-16 lg:bottom-8 lg:mr-[4.5rem]">
+          <div className="pointer-events-auto flex items-center gap-3 rounded-2xl bg-card/95 p-2 pl-3 shadow-xl ring-1 ring-border backdrop-blur-md sm:pl-4">
+            <span className="relative flex size-2.5 shrink-0" aria-hidden>
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-amber-400 opacity-60 motion-reduce:hidden" />
+              <span className="relative inline-flex size-2.5 rounded-full bg-amber-500" />
+            </span>
+            {/* Tor ekranda to'liq jumla kesilib qolardi («O'zgaris…»). */}
+            <p className="min-w-0 flex-1 truncate text-sm font-medium">
+              <span className="sm:hidden">{t('attendance.settings.unsavedShort')}</span>
+              <span className="hidden sm:inline">{t('attendance.settings.unsaved')}</span>
+            </p>
+            <Button
+              type="button"
+              variant="ghost"
+              className="hidden h-10 rounded-xl sm:inline-flex"
+              onClick={() => setDraft(null)}
+            >
+              {t('common.actions.cancel')}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-10 shrink-0 rounded-xl sm:hidden"
+              aria-label={t('common.actions.cancel')}
+              title={t('common.actions.cancel')}
+              onClick={() => setDraft(null)}
+            >
+              <X className="size-4" />
+            </Button>
+            <Button
+              type="button"
+              className="h-10 shrink-0 rounded-xl px-5 font-semibold"
+              disabled={!rules || update.isPending}
+              onClick={save}
+            >
+              <Check className="size-4" />
+              {t('common.actions.save')}
+            </Button>
           </div>
         </div>
       )}
