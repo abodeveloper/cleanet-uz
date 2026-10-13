@@ -2465,9 +2465,17 @@ uni ikki MUSTAQIL funksiya ishlatadi — yuz orqali kirish va davomat. Avval
 ro'yxat «Yuz orqali kirish» tabining ICHIDA edi: faqat davomatni yoqqan
 korxona yuz kiritish uchun o'chiq turgan boshqa funksiya sahifasiga
 yuborilardi (foydalanuvchi: «juda chalkash — bular mustaqil funksiyalar»).
-Ikkala tab ham yuzni O'ZI kiritmaydi, faqat holatni ko'rsatib shu tabga
-havola beradi (`FACES_TAB_HREF`); yuz ro'yxatini ularning ichiga QAYTARMA
-va davomat tabiga ikkinchi nusxasini qo'yma. Kesh kalitlari umumiy
+Ro'yxatning ikkinchi nusxasi boshqa tablarga QO'YILMAYDI, lekin **yuz
+ko'ringan joyning O'ZIDA ochiladi** (`useStaffFace`: ko'rish, kiritish /
+almashtirish, o'chirish — oynalari bilan bitta hook). Davomat jadvalidagi
+«Yuz» katagi shuni ishlatadi: «Kiritilgan» bosilsa menyu (rasmni ko'rish /
+almashtirish / o'chirish), «Yuzni kiritish» bosilsa darhol kamera oynasi.
+Oraliq variantda u yerda faqat boshqa tabga havola edi; foydalanuvchi:
+«kiritilgan yuzni o'sha joyning o'zida ko'rmoqchi bo'ladi-ku». Yuz holati
+ko'rsatiladigan yangi joy yozsang `useStaffFace` ni ishlat — o'z oynangni
+yozma (rozilik, kesh va xabar qoidalari ajralib ketadi). «Yuz orqali
+kirish» tabi esa qadamlarda holatni ko'rsatib, ro'yxatga havola beradi
+(`FACES_TAB_HREF`). Kesh kalitlari umumiy
 (`face-staff.ts`); yuz o'zgarsa davomat so'rovlari ham yangilanadi.
 
 **UI:** «Sozlamalar → Yuz orqali kirish» (`FaceLoginSettingsTab`) —

@@ -114,19 +114,29 @@ describe('yuz orqali kirish — mijozlar', () => {
 });
 
 describe('yuz — yagona joyda kiritiladi', () => {
-  it('ikkala funksiya «Xodimlar yuzlari» ga havola beradi, o‘zi kiritmaydi', () => {
+  it('yuz amallari bitta joyda; davomat jadvalida o‘sha yerning o‘zida ochiladi', () => {
     // Yuzni yuz orqali kirish ham, davomat ham ishlatadi — ro'yxat biriga
     // tegishli bo'lsa, ikkinchisini yoqqan korxona adashib qoladi.
     const login = read('frontend/src/components/face-auth/FaceLoginSettingsTab.tsx');
     expect(login).not.toContain('FaceEnrollDialog');
     expect(login).toContain('FACES_TAB_HREF');
-    expect(read('frontend/src/components/face-auth/StaffFacesCard.tsx')).toContain(
+    // Amallar BITTA hookda — ro'yxat ham, davomat jadvali ham shuni ishlatadi.
+    expect(read('frontend/src/components/face-auth/useStaffFace.tsx')).toContain(
       '<FaceEnrollDialog',
     );
+    expect(read('frontend/src/components/face-auth/StaffFacesCard.tsx')).toContain(
+      'useStaffFace()',
+    );
+    // Davomat jadvalida yuz o'sha joyning O'ZIDA ochiladi (havola emas).
+    const att = read('frontend/src/components/attendance/AttendanceSettingsTab.tsx');
+    expect(att).toContain('useStaffFace()');
+    for (const call of ['face.openView(', 'face.openEnroll(', 'face.openRemove(']) {
+      expect(att).toContain(call);
+    }
     for (const f of ['AttendanceSettingsTab.tsx', 'AttendanceTodayBoard.tsx']) {
-      const src = read(`frontend/src/components/attendance/${f}`);
-      expect(src).toContain('/settings?tab=faces');
-      expect(src).not.toContain('tab=face-login');
+      expect(read(`frontend/src/components/attendance/${f}`)).not.toContain(
+        'tab=face-login',
+      );
     }
     expect(read('frontend/src/pages/SettingsPage.tsx')).toContain('<StaffFacesCard />');
   });

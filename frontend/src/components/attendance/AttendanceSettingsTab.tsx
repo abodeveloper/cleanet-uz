@@ -4,6 +4,9 @@ import {
   CalendarCheck2,
   CalendarDays,
   Check,
+  ChevronDown,
+  Eye,
+  RefreshCw,
   Clock,
   MapPin,
   Pencil,
@@ -50,6 +53,13 @@ import {
 } from './AttendanceScheduleDialog';
 import { HolidayEditor } from './HolidayEditor';
 import { KioskPairingDialog } from './KioskPairingDialog';
+import { useStaffFace } from '@/components/face-auth/useStaffFace';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { WeekdayPicker } from './WeekdayPicker';
 import { WorkshopLocationPicker } from './WorkshopLocationPicker';
 
@@ -235,6 +245,11 @@ export function AttendanceSettingsTab() {
   // Tahrir boshlanmaguncha forma serverdagi qiymatni ko'rsatadi.
   const [draft, setDraft] = useState<FormState | null>(null);
   const [connectOpen, setConnectOpen] = useState(false);
+  const face = useStaffFace();
+  const faceOf = (s: { userId: string; fullName: string }) => ({
+    id: s.userId,
+    fullName: s.fullName,
+  });
   const [pairingKiosk, setPairingKiosk] = useState<AttendanceKiosk | null>(null);
   const [revoking, setRevoking] = useState<AttendanceKiosk | null>(null);
   const [scheduling, setScheduling] = useState<AttendanceScheduleTarget | null>(null);
@@ -785,18 +800,52 @@ export function AttendanceSettingsTab() {
                         {own?.exempt ? (
                           <span className="text-sm text-muted-foreground">—</span>
                         ) : s.hasFace ? (
-                          <span className="inline-flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-400">
-                            <Check className="size-4" />
-                            {t('attendance.settings.faceReady')}
-                          </span>
+                          // Yuz shu joyning O'ZIDA ochiladi: ko'rish, almashtirish,
+                          // o'chirish — boshqa tabga yuborilmaydi.
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <button
+                                type="button"
+                                className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm text-emerald-700 transition hover:bg-muted dark:text-emerald-400"
+                              >
+                                <Check className="size-4" />
+                                {t('attendance.settings.faceReady')}
+                                <ChevronDown className="size-3.5 opacity-60" />
+                              </button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start">
+                              {face.hasPhoto(s.userId) && (
+                                <DropdownMenuItem onSelect={() => face.openView(faceOf(s))}>
+                                  <Eye className="size-4" />
+                                  {t('faceLogin.staff.view')}
+                                </DropdownMenuItem>
+                              )}
+                              <DropdownMenuItem
+                                disabled={!data.engineReady}
+                                onSelect={() => face.openEnroll(faceOf(s))}
+                              >
+                                <RefreshCw className="size-4" />
+                                {t('faceLogin.staff.replace')}
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                className="text-destructive focus:text-destructive"
+                                onSelect={() => face.openRemove(faceOf(s))}
+                              >
+                                <Trash2 className="size-4" />
+                                {t('faceLogin.staff.remove')}
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         ) : (
-                          <Link
-                            to="/settings?tab=faces"
-                            className="inline-flex items-center gap-1.5 text-sm font-medium text-amber-700 hover:underline dark:text-amber-400"
+                          <button
+                            type="button"
+                            disabled={!data.engineReady}
+                            onClick={() => face.openEnroll(faceOf(s))}
+                            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-amber-700 transition hover:bg-muted disabled:opacity-50 dark:text-amber-400"
                           >
                             <ScanFace className="size-4" />
-                            {t('attendance.settings.faceMissing')}
-                          </Link>
+                            {t('faceLogin.staff.enroll')}
+                          </button>
                         )}
                       </TableCell>
                       <TableCell>
@@ -881,6 +930,7 @@ export function AttendanceSettingsTab() {
         </div>
       )}
 
+      {face.dialogs}
       {connectOpen && <KioskPairingDialog onClose={() => setConnectOpen(false)} />}
       {pairingKiosk && (
         <KioskPairingDialog kiosk={pairingKiosk} onClose={() => setPairingKiosk(null)} />

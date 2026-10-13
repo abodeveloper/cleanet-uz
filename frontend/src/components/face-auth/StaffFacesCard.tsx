@@ -1,19 +1,16 @@
-import { useCallback, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Eye, RefreshCw, ScanFace, Search, Trash2 } from 'lucide-react';
 import { api } from '@/api';
 import { useFormatDate, useLabels, useTranslation } from '@/i18n';
-import { appToast, getErrorMessage } from '@/lib/app-toast';
-import { ConfirmDialog, InfoCallout, LoadingState, UserAvatar } from '@/components/common';
+import { InfoCallout, LoadingState, UserAvatar } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { faceAuthApi } from '@/modules/face-auth';
 import { useAuthStore } from '@/stores/auth-store';
-import { FaceEnrollDialog } from './FaceEnrollDialog';
-import { FacePhotoLightbox } from './FacePhotoLightbox';
-import { FACE_STAFF_KEY, FACE_STATUS_KEY, type FaceStaffRow } from './face-staff';
+import { FACE_STAFF_KEY, type FaceStaffRow } from './face-staff';
+import { useStaffFace } from './useStaffFace';
 
 type StaffRow = FaceStaffRow;
 
@@ -30,16 +27,12 @@ export function StaffFacesCard() {
   const { t } = useTranslation();
   const labels = useLabels();
   const { formatDate } = useFormatDate();
-  const queryClient = useQueryClient();
   const me = useAuthStore((s) => s.user);
 
-  const [enrollFor, setEnrollFor] = useState<StaffRow | null>(null);
-  const [removeFor, setRemoveFor] = useState<StaffRow | null>(null);
-  const [viewFor, setViewFor] = useState<StaffRow | null>(null);
-  const closeView = useCallback(() => setViewFor(null), []);
   const [search, setSearch] = useState('');
 
-  const status = useQuery({ queryKey: FACE_STATUS_KEY, queryFn: faceAuthApi.status });
+  const face = useStaffFace();
+  const { status, openEnroll } = face;
   const staff = useQuery({
     queryKey: FACE_STAFF_KEY,
     queryFn: () =>
@@ -48,35 +41,6 @@ export function StaffFacesCard() {
           params: { isActive: 'true', limit: 100 },
         })
         .then((r) => r.data.data ?? []),
-  });
-
-  // Yuz holati davomat sozlamalarida ham ko'rinadi — ikkalasi yangilansin.
-  const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: FACE_STATUS_KEY });
-    void queryClient.invalidateQueries({ queryKey: ['attendance'] });
-  };
-
-  const enroll = useMutation({
-    mutationFn: ({ userId, photo }: { userId: string; photo: Blob }) => {
-      const form = new FormData();
-      form.append('photo', photo, 'face.jpg');
-      form.append('consent', 'true');
-      return faceAuthApi.enroll(userId, form);
-    },
-    onSuccess: () => {
-      setEnrollFor(null);
-      appToast.success('faceLogin.enroll.savedToast');
-      refresh();
-    },
-  });
-
-  const remove = useMutation({
-    mutationFn: (userId: string) => faceAuthApi.remove(userId),
-    onSuccess: () => {
-      setRemoveFor(null);
-      appToast.success('faceLogin.enroll.removedToast');
-      refresh();
-    },
   });
 
   if (status.isLoading || staff.isLoading || !status.data) {
@@ -116,11 +80,6 @@ export function StaffFacesCard() {
       rows: rows.filter((u) => enrolledAt.has(u.id)),
     },
   ].filter((g) => g.rows.length > 0);
-
-  const openEnroll = (u: StaffRow) => {
-    enroll.reset();
-    setEnrollFor(u);
-  };
 
   const percent = all.length ? (enrolledCount / all.length) * 100 : 0;
 
@@ -237,7 +196,7 @@ export function StaffFacesCard() {
                             {hasPhoto.has(u.id) && (
                               <RowIconButton
                                 label={t('faceLogin.staff.view')}
-                                onClick={() => setViewFor(u)}
+                                onClick={() => face.openView(u)}
                               >
                                 <Eye className="size-4" />
                               </RowIconButton>
@@ -252,10 +211,7 @@ export function StaffFacesCard() {
                             <RowIconButton
                               label={t('faceLogin.staff.remove')}
                               danger
-                              onClick={() => {
-                                remove.reset();
-                                setRemoveFor(u);
-                              }}
+                              onClick={() => face.openRemove(u)}
                             >
                               <Trash2 className="size-4" />
                             </RowIconButton>
@@ -288,42 +244,7 @@ export function StaffFacesCard() {
         </CardContent>
       </Card>
 
-      {enrollFor && (
-        <FaceEnrollDialog
-          userName={enrollFor.fullName}
-          replacing={enrolledAt.has(enrollFor.id)}
-          isPending={enroll.isPending}
-          error={enroll.error}
-          onSubmit={(photo) => enroll.mutate({ userId: enrollFor.id, photo })}
-          onClose={() => setEnrollFor(null)}
-        />
-      )}
-
-      {viewFor && (
-        <FacePhotoLightbox
-          userId={viewFor.id}
-          userName={viewFor.fullName}
-          onClose={closeView}
-        />
-      )}
-
-      {removeFor && (
-        <ConfirmDialog
-          open
-          onOpenChange={(open) => !open && setRemoveFor(null)}
-          title={t('faceLogin.staff.removeTitle')}
-          description={t(
-            required
-              ? 'faceLogin.staff.removeLocked'
-              : 'faceLogin.staff.removeDescription',
-            { name: removeFor.fullName },
-          )}
-          confirmLabel={t('faceLogin.staff.remove')}
-          isLoading={remove.isPending}
-          error={remove.error ? getErrorMessage(remove.error) : null}
-          onConfirm={() => remove.mutate(removeFor.id)}
-        />
-      )}
+      {face.dialogs}
     </div>
   );
 }
