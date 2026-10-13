@@ -398,6 +398,19 @@ describe('davomat — tarjimalar va ulanish', () => {
     expect(kiosk).not.toContain("to=\"/login\"");
   });
 
+  it('yorliq bilan maydon orasida joy bor — `space-y` yalang matnga ishlamaydi', () => {
+    // `space-y-*` faqat ELEMENTLAR orasiga joy qo'yadi: <label>matn<Input/>
+    // da matn element emas, shuning uchun yorliq maydonga yopishib qolardi.
+    const dir = join(src, 'components', 'attendance');
+    for (const file of readdirSync(dir).filter((f) => f.endsWith('.tsx'))) {
+      const text = readFileSync(join(dir, file), 'utf8');
+      expect({ file, glued: /<label\b[^>]*\bspace-y-[^>]*>\s*\{t\(/.test(text) }).toEqual({
+        file,
+        glued: false,
+      });
+    }
+  });
+
   it('eslatma faqat ish vaqti atrofida: bir soat oldindan ish tugaguncha', () => {
     const day = { workStart: 540, workEnd: 1080 };
     expect(isReminderTime(day, 120)).toBe(false); // 02:00

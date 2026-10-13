@@ -127,7 +127,7 @@ export function KioskPairingDialog({
           ) : !pairing ? (
             <>
               <p className="text-sm text-muted-foreground">{t('attendance.kiosk.pair.intro')}</p>
-              <label className="block space-y-1.5 text-xs font-medium text-muted-foreground">
+              <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
                 {t('attendance.kiosk.name')}
                 <Input
                   autoFocus

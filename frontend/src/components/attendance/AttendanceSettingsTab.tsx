@@ -453,7 +453,7 @@ export function AttendanceSettingsTab() {
             <Row title={t('attendance.settings.schedule')} hint={t('attendance.settings.scheduleHint')}>
               <div className="space-y-3">
                 <div className="flex flex-wrap items-end gap-3">
-                  <label className="space-y-1.5 text-xs font-medium text-muted-foreground">
+                  <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
                     {t('attendance.settings.workStart')}
                     <Input
                       type="time"
@@ -463,7 +463,7 @@ export function AttendanceSettingsTab() {
                     />
                   </label>
                   <span className="pb-2.5 text-muted-foreground">—</span>
-                  <label className="space-y-1.5 text-xs font-medium text-muted-foreground">
+                  <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
                     {t('attendance.settings.workEnd')}
                     <Input
                       type="time"
@@ -472,7 +472,7 @@ export function AttendanceSettingsTab() {
                       className="w-32"
                     />
                   </label>
-                  <label className="space-y-1.5 text-xs font-medium text-muted-foreground">
+                  <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
                     {t('attendance.settings.grace')}
                     <Input
                       type="number"

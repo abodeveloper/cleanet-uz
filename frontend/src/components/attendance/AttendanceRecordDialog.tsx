@@ -224,7 +224,7 @@ export function AttendanceRecordDialog({
 
               {mode === 'came' ? (
                 <div className="grid grid-cols-2 gap-3">
-                  <label className="space-y-1.5 text-xs font-medium text-muted-foreground">
+                  <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
                     {t('attendance.edit.checkIn')}
                     <Input
                       type="time"
@@ -237,7 +237,7 @@ export function AttendanceRecordDialog({
                       </span>
                     )}
                   </label>
-                  <label className="space-y-1.5 text-xs font-medium text-muted-foreground">
+                  <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
                     {t('attendance.edit.checkOut')}
                     <Input
                       type="time"
@@ -278,7 +278,7 @@ export function AttendanceRecordDialog({
 
           {changed ? (
           <div className="space-y-2">
-            <label className="block space-y-1.5 text-xs font-medium text-muted-foreground">
+            <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
               <span>
                 {t(`attendance.edit.noteLabel.${noteKind}`)}
                 <span className="text-destructive"> *</span>

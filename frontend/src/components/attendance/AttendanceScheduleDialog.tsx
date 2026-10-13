@@ -85,11 +85,11 @@ export function AttendanceScheduleDialog({
               {t('attendance.schedule.hours')}
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <label className="space-y-1.5 text-xs font-medium text-muted-foreground">
+              <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
                 {t('attendance.settings.workStart')}
                 <Input type="time" value={start} onChange={(e) => setStart(e.target.value)} />
               </label>
-              <label className="space-y-1.5 text-xs font-medium text-muted-foreground">
+              <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
                 {t('attendance.settings.workEnd')}
                 <Input type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
               </label>
