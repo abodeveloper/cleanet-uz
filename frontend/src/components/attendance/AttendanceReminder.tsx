@@ -3,7 +3,12 @@ import { useLocation } from 'react-router-dom';
 import { LogIn } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { Button } from '@/components/ui/button';
-import { formatMinuteOfDay, useAttendanceMe } from '@/modules/attendance';
+import {
+  businessNowMinute,
+  formatMinuteOfDay,
+  isReminderTime,
+  useAttendanceMe,
+} from '@/modules/attendance';
 import { AttendanceCheckScreen } from './AttendanceCheckScreen';
 
 /**
@@ -11,6 +16,7 @@ import { AttendanceCheckScreen } from './AttendanceCheckScreen';
  * sahifa tepasida bitta qator. Ish TO'SILMAYDI — belgilamagan xodim ham
  * ishlay oladi; qator faqat eslatadi va belgilagach yo'qoladi.
  *
+ * Ish boshlanishidan bir soat oldindan ish tugaguncha (`isReminderTime`).
  * Dam olish kunida va «Davomat» sahifasining o'zida chiqmaydi (u yerda
  * xuddi shu amal katta karta bo'lib turibdi).
  */
@@ -21,9 +27,14 @@ export function AttendanceReminder({ enabled }: { enabled: boolean }) {
   const [checking, setChecking] = useState(false);
 
   if (!me?.tracked) return null;
-  const waiting = me.day.state === 'not_yet' || me.day.state === 'absent';
+  // Rahbar «sababsiz kelmadi» deb qo'ygan kun — qaror berilgan, eslatilmaydi.
+  const waiting =
+    (me.day.state === 'not_yet' || me.day.state === 'absent') &&
+    !me.day.record?.absenceKind;
+  // Faqat ish vaqti atrofida: tunda yoki ish tugagach eslatish o'rinsiz.
+  const due = waiting && me.next === 'in' && isReminderTime(me.schedule, businessNowMinute());
   // Oyna ochiq turganda holat o'zgarsa ham (belgilandi) natija ko'rinib tursin.
-  if (!checking && (!waiting || me.next !== 'in' || pathname.startsWith('/attendance'))) {
+  if (!checking && (!due || pathname.startsWith('/attendance'))) {
     return null;
   }
   const canCheck = me.phoneAllowed && me.hasFace && me.engineReady;

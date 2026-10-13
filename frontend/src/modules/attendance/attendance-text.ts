@@ -352,6 +352,24 @@ export function minutesUntilWorkEnd(
   return left > schedule.graceMinutes ? left : 0;
 }
 
+/** Eslatma ish boshlanishidan shuncha daqiqa OLDIN chiqa boshlaydi. */
+export const REMINDER_LEAD_MINUTES = 60;
+
+/**
+ * «Ishga kelganingizni belgilang» eslatmasi hozir o'rinlimi: ish
+ * boshlanishidan bir soat oldindan ish TUGAGUNCHA. Avval u yarim tundan
+ * belgilanmaguncha turardi — soat 02:00 da ham, ish tugagach 22:00 da ham.
+ * Tungi smena yarim tungacha (keyingi kalendar kun — boshqa ish kuni).
+ * Bu faqat ESLATMA: «Davomat» sahifasidagi tugma vaqtga qaramaydi.
+ */
+export function isReminderTime(
+  schedule: { workStart: number; workEnd: number },
+  nowMinute: number,
+): boolean {
+  const end = schedule.workEnd > schedule.workStart ? schedule.workEnd : 24 * 60;
+  return nowMinute >= schedule.workStart - REMINDER_LEAD_MINUTES && nowMinute < end;
+}
+
 /** Hozirgi vaqt — kun boshidan daqiqa (Toshkent). */
 export function businessNowMinute(now: Date = new Date()): number {
   return minuteOfDayOf(now.toISOString());

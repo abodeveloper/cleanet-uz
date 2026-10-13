@@ -14,6 +14,7 @@ import {
   durationText,
   formatMinuteOfDay,
   formatTimeOf,
+  isReminderTime,
   minutesUntilWorkEnd,
   monthRange,
   monthMetrics,
@@ -395,6 +396,23 @@ describe('davomat — tarjimalar va ulanish', () => {
     const kiosk = read('pages', 'KioskPage.tsx');
     expect(kiosk).toContain('kioskApi.pair(');
     expect(kiosk).not.toContain("to=\"/login\"");
+  });
+
+  it('eslatma faqat ish vaqti atrofida: bir soat oldindan ish tugaguncha', () => {
+    const day = { workStart: 540, workEnd: 1080 };
+    expect(isReminderTime(day, 120)).toBe(false); // 02:00
+    expect(isReminderTime(day, 479)).toBe(false);
+    expect(isReminderTime(day, 480)).toBe(true); // 08:00
+    expect(isReminderTime(day, 1079)).toBe(true);
+    expect(isReminderTime(day, 1080)).toBe(false); // ish tugadi
+    // Tungi smena: yarim tungacha.
+    const night = { workStart: 1320, workEnd: 360 };
+    expect(isReminderTime(night, 1260)).toBe(true);
+    expect(isReminderTime(night, 1439)).toBe(true);
+    expect(isReminderTime(night, 120)).toBe(false);
+    const src = read('components', 'attendance', 'AttendanceReminder.tsx');
+    expect(src).toContain('isReminderTime(me.schedule');
+    expect(src).toContain('!me.day.record?.absenceKind');
   });
 
   it('eslatma ishni to‘smaydi — faqat qator, yo‘naltirish yo‘q', () => {

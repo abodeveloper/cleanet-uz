@@ -2620,6 +2620,12 @@ qurilma ham) — aks holda «kechikdi» ikki usulda ikki xil hisoblanardi.
   (`rules.paysWorkDay`, default o'chiq) davomat «faqat ishlagan kuni»
   maoshda ish kunini faqat QO'SHADI — tasdiqlangan kelish kuni
   (`collectDailyActivityDays`, batafsil `docs/agents/payroll.md`).
+- **Eslatma kartasi faqat ISH VAQTI atrofida** (`isReminderTime`): ish
+  boshlanishidan 1 soat oldindan (`REMINDER_LEAD_MINUTES`) ish tugaguncha,
+  va rahbar «sababsiz kelmadi» qo'ygan kunda umuman yo'q. Avval yarim tundan
+  belgilanmaguncha turardi — 02:00 da ham, ish tugagach 22:00 da ham.
+  «Davomat» sahifasidagi tugma vaqtga QARAMAYDI (erta kelgan yoki kech
+  belgilayotgan odam belgilay olsin).
 - **Joy mos kelmasa — RAD ETILADI (default)** (`rules.locationMode`:
   `strict` | `review`, `locationRejection`). Avval yozuv har doim qabul
   qilinib, `review_status = pending` ga tushardi; foydalanuvchi telefonda
