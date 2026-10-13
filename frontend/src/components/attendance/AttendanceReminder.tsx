@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { LogIn } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { Button } from '@/components/ui/button';
-import { useAttendanceMe } from '@/modules/attendance';
+import { formatMinuteOfDay, useAttendanceMe } from '@/modules/attendance';
 import { AttendanceCheckScreen } from './AttendanceCheckScreen';
 
 /**
@@ -30,19 +30,36 @@ export function AttendanceReminder({ enabled }: { enabled: boolean }) {
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-primary/[0.07] px-4 py-3">
-        <LogIn className="size-5 shrink-0 text-primary" />
-        <p className="min-w-0 flex-1 text-sm font-medium">
-          {t(
-            !me.hasFace
-              ? 'attendance.my.noFace'
-              : canCheck
-                ? 'attendance.reminder.text'
-                : 'attendance.reminder.kiosk',
-          )}
-        </p>
+      {/* Oq karta: sahifa foniga (kulrang) qorishib ketmasin — avval och
+          yashil shaffof tasma edi va fon bilan birlashib ko'rinardi. */}
+      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl bg-card p-4 shadow-sm ring-1 ring-border/60 sm:px-5">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <LogIn className="size-5" />
+        </span>
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <p className="text-sm font-semibold sm:text-base">
+            {t(
+              !me.hasFace
+                ? 'attendance.my.noFace'
+                : canCheck
+                  ? 'attendance.reminder.text'
+                  : 'attendance.reminder.kiosk',
+            )}
+          </p>
+          <p className="text-xs text-muted-foreground sm:text-sm">
+            {t('attendance.reminder.schedule', {
+              start: formatMinuteOfDay(me.schedule.workStart),
+              end: formatMinuteOfDay(me.schedule.workEnd),
+            })}
+          </p>
+        </div>
         {canCheck && (
-          <Button type="button" size="sm" onClick={() => setChecking(true)}>
+          <Button
+            type="button"
+            className="h-10 w-full rounded-xl px-5 font-semibold sm:w-auto"
+            onClick={() => setChecking(true)}
+          >
+            <LogIn className="size-4" />
             {t('attendance.my.checkIn')}
           </Button>
         )}
@@ -52,6 +69,7 @@ export function AttendanceReminder({ enabled }: { enabled: boolean }) {
           direction="in"
           locationChecked={me.locationChecked}
           locationRequired={me.locationRequired === true}
+          workshop={me.workshop ?? null}
           onClose={() => setChecking(false)}
         />
       )}

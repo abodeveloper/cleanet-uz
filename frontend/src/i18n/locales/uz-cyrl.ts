@@ -11392,8 +11392,10 @@ export const uzCyrl: TranslationSchema = {
       monthEmpty: 'Бу ойда ёзув йўқ',
       monthSummary: 'Келган кун: {{worked}} · кечикиш: {{late}} · келмаган: {{absent}}',
     },
+    distance: { m: '{{n}} м', km: '{{n}} км' },
     reminder: {
       text: 'Ишга келганингизни белгиланг',
+      schedule: 'Иш вақти: {{start}} – {{end}}',
       kiosk: 'Ишга келганингизни корхонадаги қурилмада белгиланг',
     },
     check: {
@@ -11413,12 +11415,14 @@ export const uzCyrl: TranslationSchema = {
       geoRequiredUnavailable: 'Жойлашув аниқланмади. Телефонда жойлашувни (GPS) ёқинг — жойсиз давомат белгиланмайди.',
       geoRequiredPending: 'Жой аниқланмоқда — бир неча сония кутинг.',
       geoCoarseHint: 'Жой ҳали аниқ эмас. GPSни ёқинг ёки очиқ жойга чиқинг.',
+      geoOutsideHint: 'Сиз сех ҳудудида эмассиз. Давомат фақат сехда белгиланади.',
       geo: {
         pending: 'Жой аниқланмоқда',
         ok: 'Жой аниқланди',
         denied: 'Жойга рухсат йўқ',
         unavailable: 'Жой аниқланмади',
-        okWithin: 'Жой аниқланди · ±{{meters}} м',
+        inside: 'Сех ҳудудидасиз',
+        outside: 'Сехдан {{distance}} узоқда',
         coarse: 'Жой аниқ эмас · ±{{meters}} м',
       },
     },

@@ -11361,8 +11361,10 @@ export const ru: TranslationSchema = {
       monthEmpty: 'За этот месяц записей нет',
       monthSummary: 'Дней: {{worked}} · опозданий: {{late}} · пропусков: {{absent}}',
     },
+    distance: { m: '{{n}} м', km: '{{n}} км' },
     reminder: {
       text: 'Отметьте приход на работу',
+      schedule: 'Рабочее время: {{start}} – {{end}}',
       kiosk: 'Отметьте приход на устройстве в цехе',
     },
     check: {
@@ -11382,12 +11384,14 @@ export const ru: TranslationSchema = {
       geoRequiredUnavailable: 'Место не определено. Включите геолокацию (GPS) на телефоне — без места отметка не принимается.',
       geoRequiredPending: 'Определяем место — подождите несколько секунд.',
       geoCoarseHint: 'Место пока неточное. Включите GPS или выйдите на открытое место.',
+      geoOutsideHint: 'Вы вне зоны цеха. Отметка принимается только в цехе.',
       geo: {
         pending: 'Определяем место',
         ok: 'Место определено',
         denied: 'Нет доступа к месту',
         unavailable: 'Место не определено',
-        okWithin: 'Место определено · ±{{meters}} м',
+        inside: 'Вы в зоне цеха',
+        outside: '{{distance}} от цеха',
         coarse: 'Место неточное · ±{{meters}} м',
       },
     },

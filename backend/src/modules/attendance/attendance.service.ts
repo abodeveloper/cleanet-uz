@@ -556,6 +556,14 @@ export class AttendanceService {
       locationChecked:
         Boolean(ctx.rules.location) &&
         isLocationBound(user.role, ctx.rules.locationFreeRoles),
+      // Sex nuqtasi — ekran «sexdan qancha uzoqdasiz» ni yuz qadamlaridan
+      // OLDIN ko'rsatishi uchun (hukm baribir serverda). Joyi tekshirilmaydigan
+      // xodimga berilmaydi.
+      workshop:
+        ctx.rules.location &&
+        isLocationBound(user.role, ctx.rules.locationFreeRoles)
+          ? ctx.rules.location
+          : null,
       // Joy mos kelmasa belgilash rad etiladimi — mijoz joy aniqlanguncha
       // kutadi va ruxsat yo'q bo'lsa darrov aytadi (qaror baribir serverda).
       locationRequired:

@@ -151,6 +151,8 @@ export type AttendanceMe =
       locationChecked: boolean;
       /** Joy mos kelmasa belgilash RAD ETILADI (qat'iy rejim). */
       locationRequired?: boolean;
+      /** Sex nuqtasi va doirasi — joyi tekshiriladigan xodimga. */
+      workshop?: { lat: number; lng: number; radius: number } | null;
       schedule: {
         workStart: number;
         workEnd: number;

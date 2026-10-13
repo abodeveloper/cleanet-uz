@@ -11427,8 +11427,10 @@ export const uzLatn = {
       monthEmpty: 'Bu oyda yozuv yo‘q',
       monthSummary: 'Kelgan kun: {{worked}} · kechikish: {{late}} · kelmagan: {{absent}}',
     },
+    distance: { m: '{{n}} m', km: '{{n}} km' },
     reminder: {
       text: 'Ishga kelganingizni belgilang',
+      schedule: 'Ish vaqti: {{start}} – {{end}}',
       kiosk: 'Ishga kelganingizni korxonadagi qurilmada belgilang',
     },
     check: {
@@ -11448,12 +11450,14 @@ export const uzLatn = {
       geoRequiredUnavailable: 'Joylashuv aniqlanmadi. Telefonda joylashuvni (GPS) yoqing — joysiz davomat belgilanmaydi.',
       geoRequiredPending: 'Joy aniqlanmoqda — bir necha soniya kuting.',
       geoCoarseHint: 'Joy hali aniq emas. GPSni yoqing yoki ochiq joyga chiqing.',
+      geoOutsideHint: 'Siz sex hududida emassiz. Davomat faqat sexda belgilanadi.',
       geo: {
         pending: 'Joy aniqlanmoqda',
         ok: 'Joy aniqlandi',
         denied: 'Joyga ruxsat yo‘q',
         unavailable: 'Joy aniqlanmadi',
-        okWithin: 'Joy aniqlandi · ±{{meters}} m',
+        inside: 'Sex hududidasiz',
+        outside: 'Sexdan {{distance}} uzoqda',
         coarse: 'Joy aniq emas · ±{{meters}} m',
       },
     },

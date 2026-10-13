@@ -9,7 +9,9 @@ import {
   isChallengeUsable,
 } from '@/modules/face-auth';
 import {
+  distanceText,
   durationText,
+  workshopPosition,
   formatTimeOf,
   reviewReasonKey,
   useAttendanceChallenge,
@@ -38,6 +40,7 @@ export function AttendanceCheckScreen({
   direction,
   locationChecked,
   locationRequired = false,
+  workshop = null,
   onClose,
 }: {
   direction: AttendanceDirection;
@@ -45,6 +48,8 @@ export function AttendanceCheckScreen({
   locationChecked: boolean;
   /** Joy mos kelmasa belgilash rad etiladi — joysiz boshlab bo'lmaydi. */
   locationRequired?: boolean;
+  /** Sex nuqtasi — belgi «sexdan qancha uzoqda» ni ko'rsatadi. */
+  workshop?: { lat: number; lng: number; radius: number } | null;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -249,7 +254,13 @@ export function AttendanceCheckScreen({
   // Qat'iy rejimda joysiz boshlab bo'lmaydi (server baribir rad etadi) —
   // odam sababini yuz qadamlaridan OLDIN bilsin. Noaniq nuqtada tugma ochiq:
   // server aniq xabar beradi («±850 m»), GPS esa shu orada aniqlashishi mumkin.
-  const geoBlocked = locationRequired && (geoMissing || geo.status === 'pending');
+  // Sexga nisbatan holat (aniq nuqta bo'lsa): belgi shuni aytadi.
+  const position =
+    workshop && geo.fix && !geo.coarse ? workshopPosition(workshop, geo.fix) : null;
+  const outside = position !== null && !position.inside;
+  const distanceLabel = position ? distanceText(position.distance) : null;
+  const geoBlocked =
+    locationRequired && (geoMissing || geo.status === 'pending' || outside);
   const geoHint = !locationChecked
     ? null
     : locationRequired
@@ -261,32 +272,46 @@ export function AttendanceCheckScreen({
             ? t('attendance.check.geoRequiredPending')
             : geo.coarse
               ? t('attendance.check.geoCoarseHint')
-              : null
+              : outside
+                ? t('attendance.check.geoOutsideHint')
+                : null
       : geoMissing
         ? t('attendance.check.geoMissingHint')
         : null;
+
+  // Joy tufayli boshlab bo'lmaydi va bu kutish bilan o'tmaydi (ruxsat yo'q,
+  // sexdan uzoqda) — sabab asosiy matn bo'lib chiqadi.
+  const geoStop = locationRequired && (geoMissing || outside) && geoHint !== null;
 
   const geoChip = (
     <span
       className={cn(
         'flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium',
-        geo.status === 'ok' && !geo.coarse
+        outside
+          ? 'bg-red-500/15 text-red-400'
+          : geo.status === 'ok' && !geo.coarse
           ? 'bg-emerald-500/15 text-emerald-400'
           : geo.status === 'pending'
             ? 'bg-white/10 text-foreground/60'
             : 'bg-amber-500/15 text-amber-400',
       )}
     >
-      {(geo.status === 'ok' && !geo.coarse) || geo.status === 'pending' ? (
+      {(geo.status === 'ok' && !geo.coarse && !outside) || geo.status === 'pending' ? (
         <MapPin className="size-3.5" />
       ) : (
         <MapPinOff className="size-3.5" />
       )}
-      {geo.status === 'ok' && geo.fix
-        ? t(geo.coarse ? 'attendance.check.geo.coarse' : 'attendance.check.geo.okWithin', {
-            meters: Math.round(geo.fix.accuracy),
-          })
-        : t(`attendance.check.geo.${geo.status}`)}
+      {geo.status !== 'ok' || !geo.fix
+        ? t(`attendance.check.geo.${geo.status}`)
+        : geo.coarse
+          ? t('attendance.check.geo.coarse', { meters: Math.round(geo.fix.accuracy) })
+          : position && distanceLabel
+            ? position.inside
+              ? t('attendance.check.geo.inside')
+              : t('attendance.check.geo.outside', {
+                  distance: t(distanceLabel.key, distanceLabel.params),
+                })
+            : t('attendance.check.geo.ok')}
     </span>
   );
 
@@ -336,6 +361,11 @@ export function AttendanceCheckScreen({
             <p className="text-lg font-semibold text-destructive sm:text-xl">
               {idleError}
             </p>
+          ) : phase === 'idle' && geoStop ? (
+            // Boshlab bo'lmaydi — «Boshlash ni bosing» o'rniga SABABI turadi.
+            <p className="text-lg font-semibold text-destructive sm:text-xl">
+              {geoHint}
+            </p>
           ) : (
             <>
               <p className="text-xl font-semibold tracking-tight sm:text-2xl">
@@ -344,7 +374,7 @@ export function AttendanceCheckScreen({
               {hint && <p className="text-sm text-foreground/60">{hint}</p>}
             </>
           )}
-          {phase === 'idle' && geoHint && (
+          {phase === 'idle' && geoHint && !geoStop && !idleError && (
             <p className={cn('text-sm', locationRequired ? 'text-destructive' : 'text-xs text-amber-400')}>
               {geoHint}
             </p>

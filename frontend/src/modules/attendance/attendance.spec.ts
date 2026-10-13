@@ -24,6 +24,8 @@ import {
   shiftMonth,
   todayMetrics,
   todayVerdict,
+  distanceText,
+  workshopPosition,
 } from './attendance-text';
 import type { AttendanceTimesheetTotals, AttendanceTodaySummary } from './types';
 
@@ -438,5 +440,23 @@ describe('joy tekshiruvi — lavozim istisnosi faqat sozlamadan', () => {
       ...tab.slice(tab.indexOf('const LOCATION_ROLES')).split('] as const')[0].matchAll(/'([a-z_]+)'/g),
     ].map((m) => m[1]);
     expect(web).toEqual(backend);
+  });
+});
+
+describe('sexga nisbatan joy (ekrandagi belgi)', () => {
+  const workshop = { lat: 41.305399, lng: 69.283337, radius: 100 };
+  it('belgi telefon aniqligini emas, sexgacha masofani aytadi', () => {
+    // «Joy aniqlandi · ±47 m» yonida «3,1 km uzoqdasiz» chiqardi — zid ko'rinardi.
+    const far = workshopPosition(workshop, { lat: 41.3334, lng: 69.2833, accuracy: 47 });
+    expect(far.inside).toBe(false);
+    expect(distanceText(far.distance)).toEqual({ key: 'attendance.distance.km', params: { n: '3,1' } });
+    const near = workshopPosition(workshop, { lat: 41.3056, lng: 69.2833, accuracy: 47 });
+    expect(near.inside).toBe(true);
+    // Aniqlikning faqat 50 m i hisobga olinadi (server bilan bir xil).
+    const edge = workshopPosition(workshop, { lat: 41.3072, lng: 69.283337, accuracy: 180 });
+    expect(edge.distance).toBeGreaterThan(150);
+    expect(edge.inside).toBe(false);
+    const screen = read('components', 'attendance', 'AttendanceCheckScreen.tsx');
+    expect(screen).not.toContain('okWithin');
   });
 });

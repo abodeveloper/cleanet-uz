@@ -383,3 +383,40 @@ export function eventChanges(e: Pick<AttendanceEvent, 'before' | 'after'>): Atte
   }
   return out;
 }
+
+/** Server bilan bir xil (`ATTENDANCE_ACCURACY_CREDIT_M`). */
+const ACCURACY_CREDIT_M = 50;
+
+/**
+ * Xodim sexga nisbatan qayerda — ekrandagi belgi uchun. Qoida serverdagi
+ * `judgeLocation` bilan bir xil; HUKM baribir serverda, bu faqat ko'rsatadi.
+ *
+ * Belgi telefon ANIQLIGINI («±47 m») emas, shuni aytadi: ilgari yashil
+ * «Joy aniqlandi · ±47 m» yonida «3,1 km uzoqdasiz» xatosi chiqib, ikkalasi
+ * bir-biriga zid ko'rinardi (foydalanuvchi sinovda topgan).
+ */
+export function workshopPosition(
+  workshop: { lat: number; lng: number; radius: number },
+  fix: { lat: number; lng: number; accuracy: number },
+): { inside: boolean; distance: number } {
+  const R = 6_371_000;
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const dLat = rad(fix.lat - workshop.lat);
+  const dLng = rad(fix.lng - workshop.lng);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(rad(workshop.lat)) * Math.cos(rad(fix.lat)) * Math.sin(dLng / 2) ** 2;
+  const distance = Math.round(2 * R * Math.asin(Math.min(1, Math.sqrt(h))));
+  const credit = Math.min(fix.accuracy, ACCURACY_CREDIT_M);
+  return { inside: distance - credit <= workshop.radius, distance };
+}
+
+/** «350 m» / «3,1 km» uchun kalit va son. */
+export function distanceText(meters: number): TextKey {
+  return meters < 1000
+    ? { key: 'attendance.distance.m', params: { n: Math.round(meters) } }
+    : {
+        key: 'attendance.distance.km',
+        params: { n: (meters / 1000).toFixed(1).replace('.', ',') },
+      };
+}

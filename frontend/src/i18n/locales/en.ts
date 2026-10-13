@@ -11352,8 +11352,10 @@ export const en: TranslationSchema = {
       monthEmpty: 'No records this month',
       monthSummary: 'Days: {{worked}} · late: {{late}} · absent: {{absent}}',
     },
+    distance: { m: '{{n}} m', km: '{{n}} km' },
     reminder: {
       text: 'Mark your arrival',
+      schedule: 'Working hours: {{start}} – {{end}}',
       kiosk: 'Mark your arrival on the workshop device',
     },
     check: {
@@ -11373,12 +11375,14 @@ export const en: TranslationSchema = {
       geoRequiredUnavailable: 'Location could not be determined. Turn on location (GPS) on your phone — attendance cannot be recorded without it.',
       geoRequiredPending: 'Finding your location — wait a few seconds.',
       geoCoarseHint: 'Your location is not precise yet. Turn on GPS or step outside.',
+      geoOutsideHint: 'You are outside the workshop zone. Attendance is recorded only at the workshop.',
       geo: {
         pending: 'Locating',
         ok: 'Location found',
         denied: 'Location blocked',
         unavailable: 'No location',
-        okWithin: 'Location found · ±{{meters}} m',
+        inside: 'You are at the workshop',
+        outside: '{{distance}} from the workshop',
         coarse: 'Location is imprecise · ±{{meters}} m',
       },
     },

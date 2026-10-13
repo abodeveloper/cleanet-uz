@@ -2626,8 +2626,13 @@ qurilma ham) — aks holda «kechikdi» ikki usulda ikki xil hisoblanardi.
   sinab «joyni noto'g'ri olyapti, tekshirmayapti — to'g'ri kelmasa olishi
   kerak emas» degan. Topilgan uch kamchilik va tuzatish:
   1. noaniq nuqta (Wi-Fi/antenna, yuzlab metr xato) ham «Joy aniqlandi»
-     edi — endi chip aniqlikni yozadi («±12 m»), 200 m dan yomoni «Joy aniq
-     emas» va server uni masofasidan QAT'I NAZAR `low_accuracy` deydi;
+     edi — endi 200 m dan yomoni «Joy aniq emas · ±850 m» va server uni
+     masofasidan QAT'I NAZAR `low_accuracy` deydi. Aniq nuqtada belgi
+     telefon ANIQLIGINI EMAS, sexga nisbatan holatni aytadi: «Sex
+     hududidasiz» / «Sexdan 3,1 km uzoqda» (`workshopPosition`, sex nuqtasi
+     `me.workshop` dan). Oraliq variantda «Joy aniqlandi · ±47 m» yozilar
+     va yonida «3,1 km uzoqdasiz» xatosi chiqib, foydalanuvchi «±47 nima?»
+     deb chalkashgan — aniqlik raqamini yashil belgiga QAYTARMA;
   2. telefon aytgan butun xatolik xodim foydasiga hisoblanardi («±180 m»
      bilan 250 m uzoqdagi odam o'tardi) — endi ko'pi bilan
      `ATTENDANCE_ACCURACY_CREDIT_M` (50 m);

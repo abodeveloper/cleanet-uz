@@ -186,6 +186,7 @@ export function AttendanceMyCard({ me }: { me: TrackedMe }) {
           direction={checking}
           locationChecked={me.locationChecked}
           locationRequired={me.locationRequired === true}
+          workshop={me.workshop ?? null}
           onClose={() => setChecking(null)}
         />
       )}
