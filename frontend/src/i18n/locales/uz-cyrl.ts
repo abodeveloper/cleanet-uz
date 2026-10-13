@@ -11502,8 +11502,12 @@ export const uzCyrl: TranslationSchema = {
       exemptShort: 'Давоматдан озод',
       exemptHint: 'Бу ходим тахтада ва табелда кўринмайди.',
       location: 'Жой текшируви',
-      locationHint: 'Телефонда белгилаганда цех ҳудудида экани текшириладими.',
       locationByRole: 'Лавозим бўйича',
+      locationNote: {
+        role: 'Лавозим созламасига қараб аниқланади.',
+        checked: 'Фақат цех ҳудудида белгилай олади.',
+        free: 'Исталган жойдан белгилайди — жойи ёзиб олинади.',
+      },
       locationChecked: 'Текширилади',
       locationFree: 'Текширилмайди',
       locationOwn: 'шахсий',

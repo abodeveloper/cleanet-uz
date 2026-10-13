@@ -11537,8 +11537,12 @@ export const uzLatn = {
       exemptShort: 'Davomatdan ozod',
       exemptHint: 'Bu xodim taxtada va tabelda ko‘rinmaydi.',
       location: 'Joy tekshiruvi',
-      locationHint: 'Telefonda belgilaganda sex hududida ekani tekshiriladimi.',
       locationByRole: 'Lavozim bo‘yicha',
+      locationNote: {
+        role: 'Lavozim sozlamasiga qarab aniqlanadi.',
+        checked: 'Faqat sex hududida belgilay oladi.',
+        free: 'Istalgan joydan belgilaydi — joyi yozib olinadi.',
+      },
       locationChecked: 'Tekshiriladi',
       locationFree: 'Tekshirilmaydi',
       locationOwn: 'shaxsiy',

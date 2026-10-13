@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CalendarClock, MapPin, UserMinus } from 'lucide-react';
+import { CalendarClock, Check, MapPin, UserMinus } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
 import { Button } from '@/components/ui/button';
@@ -163,26 +163,45 @@ export function AttendanceScheduleDialog({
                   <MapPin className="size-4 text-muted-foreground" />
                   {t('attendance.schedule.location')}
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  {t('attendance.schedule.locationHint')}
-                </p>
-                <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/50 p-1">
-                  {LOCATION_CHOICES.map((c) => (
-                    <button
-                      key={c.value}
-                      type="button"
-                      aria-pressed={location === c.value}
-                      onClick={() => setLocation(c.value)}
-                      className={cn(
-                        'rounded-lg px-1.5 py-2 text-xs font-medium transition-colors',
-                        location === c.value
-                          ? 'bg-background text-foreground shadow-sm'
-                          : 'text-muted-foreground hover:text-foreground',
-                      )}
-                    >
-                      {t(c.key)}
-                    </button>
-                  ))}
+                {/* Uch qator, har birida nomi va nima bo'lishi. Avval yonma-yon
+                    segment edi: tanlangani deyarli bilinmas, uzun nom esa
+                    («Lavozim bo'yicha», ruscha «Не проверяется») kesilardi. */}
+                <div className="space-y-1.5" role="radiogroup">
+                  {LOCATION_CHOICES.map((c) => {
+                    const on = location === c.value;
+                    return (
+                      <button
+                        key={c.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => setLocation(c.value)}
+                        className={cn(
+                          'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition',
+                          on
+                            ? 'bg-primary/10 ring-1 ring-primary/40'
+                            : 'bg-muted/40 hover:bg-muted/70',
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            'flex size-5 shrink-0 items-center justify-center rounded-full',
+                            on
+                              ? 'bg-primary text-primary-foreground'
+                              : 'bg-background ring-1 ring-border',
+                          )}
+                        >
+                          {on && <Check className="size-3" strokeWidth={3} />}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-sm font-medium">{t(c.key)}</span>
+                          <span className="block text-xs text-muted-foreground">
+                            {t(`attendance.schedule.locationNote.${c.value}`)}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}

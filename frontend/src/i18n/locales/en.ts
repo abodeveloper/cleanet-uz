@@ -11462,8 +11462,12 @@ export const en: TranslationSchema = {
       exemptShort: 'Exempt',
       exemptHint: 'This person is hidden from the board and the timesheet.',
       location: 'Location check',
-      locationHint: 'Whether a phone check-in must be made at the workshop.',
       locationByRole: 'By role',
+      locationNote: {
+        role: 'Follows the setting for this role.',
+        checked: 'Can only check in at the workshop.',
+        free: 'Can check in from anywhere — the location is still recorded.',
+      },
       locationChecked: 'Checked',
       locationFree: 'Not checked',
       locationOwn: 'personal',

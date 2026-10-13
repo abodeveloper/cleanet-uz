@@ -2700,7 +2700,9 @@ qurilma ham) — aks holda «kechikdi» ikki usulda ikki xil hisoblanardi.
   turlicha (bir haydovchi sexdan chiqadi, boshqasi uyidan). Qaror BITTA
   joyda: `isLocationBound(role, freeRoles, override)`; servisda
   `locationBound(ctx, user)`. Tanlov xodim jadvali oynasida («Joy
-  tekshiruvi»), «Xodimlar jadvali»da har xodimda amaldagi holat «Joy»
+  tekshiruvi» — UCH QATORLI tanlov, har birida nomi va nima bo'lishi;
+  yonma-yon segment qilma: tanlangani bilinmas, uzun nom kesilardi),
+  «Xodimlar jadvali»da har xodimda amaldagi holat «Joy»
   ustunida («shaxsiy» belgisi bilan); ustun faqat telefon usuli yoniq va
   sex nuqtasi belgilangan korxonada. Joy qoidasi JADVAL EMAS
   (`hasOwnHours`): faqat shu saqlansa xodim «korxona jadvali»da qoladi —
