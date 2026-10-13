@@ -11430,7 +11430,7 @@ export const uzCyrl: TranslationSchema = {
       geoOutsideHint: 'Сиз сех ҳудудида эмассиз. Давомат фақат сехда белгиланади.',
       geo: {
         pending: 'Жой аниқланмоқда',
-        ok: 'Жой аниқланди',
+        ok: 'Жой ёзиб олинади',
         denied: 'Жойга рухсат йўқ',
         unavailable: 'Жой аниқланмади',
         inside: 'Сех ҳудудидасиз',

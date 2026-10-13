@@ -11390,7 +11390,7 @@ export const en: TranslationSchema = {
       geoOutsideHint: 'You are outside the workshop zone. Attendance is recorded only at the workshop.',
       geo: {
         pending: 'Locating',
-        ok: 'Location found',
+        ok: 'Location is recorded',
         denied: 'Location blocked',
         unavailable: 'No location',
         inside: 'You are at the workshop',

@@ -2668,6 +2668,9 @@ qurilma ham) — aks holda «kechikdi» ikki usulda ikki xil hisoblanardi.
   YOZILADI, lekin hukm qilinmaydi. Tanlov — «Sex joyi» ostidagi «Joyi
   tekshirilmaydigan lavozimlar» (`ATTENDANCE_LOCATION_ROLES`; rahbar yo'q —
   undan davomat so'ralmaydi). Kodga rol istisnosini QAYTARMA.
+  Ozod xodimga «sizda joy tekshirilmaydi» deb AYTILMAYDI (ichki sozlama,
+  ekranga ortiqcha izoh), lekin joyi yozilayotgani yashirilmaydi: belgi
+  «Joy yozib olinadi» deydi (avval noaniq «Joy aniqlandi» edi).
 - **Ketishni unutgan kun YO'QOLMAYDI** (`missingCheckout`); rahbar vaqtni
   sabab bilan qo'lda kiritadi. Xato bosilgan «ketdim» — o'sha kuni yana
   «keldim» ketishni bekor qiladi.

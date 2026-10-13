@@ -11465,7 +11465,7 @@ export const uzLatn = {
       geoOutsideHint: 'Siz sex hududida emassiz. Davomat faqat sexda belgilanadi.',
       geo: {
         pending: 'Joy aniqlanmoqda',
-        ok: 'Joy aniqlandi',
+        ok: 'Joy yozib olinadi',
         denied: 'Joyga ruxsat yo‘q',
         unavailable: 'Joy aniqlanmadi',
         inside: 'Sex hududidasiz',
