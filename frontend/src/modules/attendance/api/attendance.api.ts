@@ -32,8 +32,11 @@ export const attendanceApi = {
       })
       .then((r) => r.data),
 
-  challenge: () =>
-    api.post<AttendanceChallenge>('/attendance/me/challenge', {}).then((r) => r.data),
+  /** Joy shu yerda ham yuboriladi — mos kelmasa server darrov rad etadi. */
+  challenge: (geo?: { lat: number; lng: number; accuracy: number } | null) =>
+    api
+      .post<AttendanceChallenge>('/attendance/me/challenge', geo ?? {})
+      .then((r) => r.data),
 
   /** `form`: challengeId, direction, front, action, (lat, lng, accuracy). */
   check: (form: FormData) =>

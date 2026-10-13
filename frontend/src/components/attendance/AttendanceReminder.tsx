@@ -51,6 +51,7 @@ export function AttendanceReminder({ enabled }: { enabled: boolean }) {
         <AttendanceCheckScreen
           direction="in"
           locationChecked={me.locationChecked}
+          locationRequired={me.locationRequired === true}
           onClose={() => setChecking(false)}
         />
       )}

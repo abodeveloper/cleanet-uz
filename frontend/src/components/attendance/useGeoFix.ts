@@ -8,17 +8,26 @@ export interface GeoFix {
 
 export type GeoStatus = 'pending' | 'ok' | 'denied' | 'unavailable';
 
+/** Server chegarasi bilan bir xil (`ATTENDANCE_MAX_ACCURACY_M`). */
+export const GEO_MAX_ACCURACY_M = 200;
+/** Shundan eski nuqta «eng aniq» bo'lsa ham almashtiriladi — odam yurgan. */
+const FIX_MAX_AGE_MS = 20_000;
+
 /**
  * Qurilma joyi. Kuzatib boriladi va ENG ANIQ natija saqlanadi: brauzer
- * avval taxminiy nuqtani (yuzlab metr) beradi, GPS bir necha soniyadan
- * keyin aniqlashadi — kamera sanog'i tugaguncha odatda yetib oladi.
+ * avval taxminiy nuqtani (Wi-Fi/antenna bo'yicha, yuzlab metr xato) beradi,
+ * GPS bir necha soniyadan keyin aniqlashadi.
  *
- * Joy bo'lmasa belgilash TO'SILMAYDI: server yozuvni «rahbar ko'rib
- * chiqadi» ga tushiradi (qaror serverda).
+ * `coarse` — nuqta bor, lekin u ishonchsiz. Ilgari bunday nuqta ham
+ * «Joy aniqlandi» deb ko'rsatilar va serverga ketardi (foydalanuvchi
+ * sinovda «joyni noto'g'ri olyapti» deb topgan).
+ *
+ * Joy mos kelmasa nima bo'lishini SERVER hal qiladi (rad etish yoki rahbar
+ * ko'rib chiqishi — korxona sozlamasi).
  */
 export function useGeoFix(enabled: boolean) {
   const [status, setStatus] = useState<GeoStatus>('pending');
-  const best = useRef<GeoFix | null>(null);
+  const best = useRef<(GeoFix & { at: number }) | null>(null);
   const [fix, setFix] = useState<GeoFix | null>(null);
 
   const supported = typeof navigator !== 'undefined' && Boolean(navigator.geolocation);
@@ -27,14 +36,17 @@ export function useGeoFix(enabled: boolean) {
     if (!enabled || !supported) return;
     const id = navigator.geolocation.watchPosition(
       (pos) => {
+        const now = Date.now();
         const next = {
           lat: pos.coords.latitude,
           lng: pos.coords.longitude,
           accuracy: pos.coords.accuracy,
+          at: now,
         };
-        if (!best.current || next.accuracy <= best.current.accuracy) {
+        const prev = best.current;
+        if (!prev || next.accuracy <= prev.accuracy || now - prev.at > FIX_MAX_AGE_MS) {
           best.current = next;
-          setFix(next);
+          setFix({ lat: next.lat, lng: next.lng, accuracy: next.accuracy });
         }
         setStatus('ok');
       },
@@ -50,6 +62,11 @@ export function useGeoFix(enabled: boolean) {
   return {
     status: supported ? status : ('unavailable' as const),
     fix,
-    current: () => best.current,
+    /** Nuqta bor, lekin aniqligi yetarli emas. */
+    coarse: fix !== null && fix.accuracy > GEO_MAX_ACCURACY_M,
+    current: (): GeoFix | null => {
+      const b = best.current;
+      return b ? { lat: b.lat, lng: b.lng, accuracy: b.accuracy } : null;
+    },
   };
 }

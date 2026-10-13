@@ -35,6 +35,8 @@ export interface AttendanceRules {
   holidays: AttendanceHoliday[];
   /** «Faqat ishlagan kuni» maoshda davomat bilan kelgan kun ham ish kuni (faqat qo'shadi). */
   paysWorkDay?: boolean;
+  /** Joy mos kelmasa: `strict` — rad etiladi (default), `review` — rahbar ko'rib chiqadi. */
+  locationMode?: 'strict' | 'review';
   /** Qurilmada shu daqiqa ichida qayta qaralsa hech narsa yozilmaydi. */
   repeatMinutes?: number;
 }
@@ -145,6 +147,8 @@ export type AttendanceMe =
       next: AttendanceDirection;
       /** Joy sex doirasi bilan solishtiriladimi (haydovchida — yo'q). */
       locationChecked: boolean;
+      /** Joy mos kelmasa belgilash RAD ETILADI (qat'iy rejim). */
+      locationRequired?: boolean;
       schedule: {
         workStart: number;
         workEnd: number;

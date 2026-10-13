@@ -37,11 +37,14 @@ type Phase = 'idle' | 'front' | 'turn' | 'sending';
 export function AttendanceCheckScreen({
   direction,
   locationChecked,
+  locationRequired = false,
   onClose,
 }: {
   direction: AttendanceDirection;
   /** Joy sex doirasi bilan solishtiriladimi — izoh shunga qarab chiqadi. */
   locationChecked: boolean;
+  /** Joy mos kelmasa belgilash rad etiladi — joysiz boshlab bo'lmaydi. */
+  locationRequired?: boolean;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -77,7 +80,9 @@ export function AttendanceCheckScreen({
     let current = challenge;
     if (!current || !isChallengeUsable(current, failed)) {
       try {
-        current = await openChallenge.mutateAsync();
+        // Joy shu yerda yuboriladi: mos kelmasa server darrov sababini aytadi
+        // va odam yuz qadamlarini bekorga o'tmaydi.
+        current = await openChallenge.mutateAsync(geo.current());
         setChallenge(current);
         setFailed(0);
       } catch (err) {
@@ -240,23 +245,48 @@ export function AttendanceCheckScreen({
   const idleError = phase === 'idle' ? error : null;
   const busy = phase !== 'idle' || openChallenge.isPending;
 
+  const geoMissing = geo.status === 'denied' || geo.status === 'unavailable';
+  // Qat'iy rejimda joysiz boshlab bo'lmaydi (server baribir rad etadi) —
+  // odam sababini yuz qadamlaridan OLDIN bilsin. Noaniq nuqtada tugma ochiq:
+  // server aniq xabar beradi («±850 m»), GPS esa shu orada aniqlashishi mumkin.
+  const geoBlocked = locationRequired && (geoMissing || geo.status === 'pending');
+  const geoHint = !locationChecked
+    ? null
+    : locationRequired
+      ? geo.status === 'denied'
+        ? t('attendance.check.geoRequiredDenied')
+        : geo.status === 'unavailable'
+          ? t('attendance.check.geoRequiredUnavailable')
+          : geo.status === 'pending'
+            ? t('attendance.check.geoRequiredPending')
+            : geo.coarse
+              ? t('attendance.check.geoCoarseHint')
+              : null
+      : geoMissing
+        ? t('attendance.check.geoMissingHint')
+        : null;
+
   const geoChip = (
     <span
       className={cn(
         'flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium',
-        geo.status === 'ok'
+        geo.status === 'ok' && !geo.coarse
           ? 'bg-emerald-500/15 text-emerald-400'
           : geo.status === 'pending'
             ? 'bg-white/10 text-foreground/60'
             : 'bg-amber-500/15 text-amber-400',
       )}
     >
-      {geo.status === 'ok' || geo.status === 'pending' ? (
+      {(geo.status === 'ok' && !geo.coarse) || geo.status === 'pending' ? (
         <MapPin className="size-3.5" />
       ) : (
         <MapPinOff className="size-3.5" />
       )}
-      {t(`attendance.check.geo.${geo.status}`)}
+      {geo.status === 'ok' && geo.fix
+        ? t(geo.coarse ? 'attendance.check.geo.coarse' : 'attendance.check.geo.okWithin', {
+            meters: Math.round(geo.fix.accuracy),
+          })
+        : t(`attendance.check.geo.${geo.status}`)}
     </span>
   );
 
@@ -292,7 +322,7 @@ export function AttendanceCheckScreen({
           type="button"
           size="lg"
           className="h-12 w-full rounded-full text-base font-semibold"
-          disabled={!camera.ready || busy}
+          disabled={!camera.ready || busy || geoBlocked}
           onClick={() => void start()}
         >
           <ScanFace className="size-5" />
@@ -314,13 +344,11 @@ export function AttendanceCheckScreen({
               {hint && <p className="text-sm text-foreground/60">{hint}</p>}
             </>
           )}
-          {phase === 'idle' &&
-            locationChecked &&
-            (geo.status === 'denied' || geo.status === 'unavailable') && (
-              <p className="text-xs text-amber-400">
-                {t('attendance.check.geoMissingHint')}
-              </p>
-            )}
+          {phase === 'idle' && geoHint && (
+            <p className={cn('text-sm', locationRequired ? 'text-destructive' : 'text-xs text-amber-400')}>
+              {geoHint}
+            </p>
+          )}
         </div>
       )}
     </FaceScanScreen>

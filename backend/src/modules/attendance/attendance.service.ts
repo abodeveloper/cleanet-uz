@@ -36,6 +36,7 @@ import {
   isLocationBound,
   isWorkDay,
   judgeLocation,
+  locationRejection,
   lateMinutesFor,
   resolveAttendanceRules,
   resolveDayState,
@@ -554,6 +555,12 @@ export class AttendanceService {
       next: (open ? 'out' : 'in') as AttendanceDirection,
       locationChecked:
         Boolean(ctx.rules.location) && isLocationBound(user.role),
+      // Joy mos kelmasa belgilash rad etiladimi — mijoz joy aniqlanguncha
+      // kutadi va ruxsat yo'q bo'lsa darrov aytadi (qaror baribir serverda).
+      locationRequired:
+        Boolean(ctx.rules.location) &&
+        isLocationBound(user.role) &&
+        ctx.rules.locationMode === 'strict',
       schedule: {
         workStart: schedule.workStart,
         workEnd: schedule.workEnd,
@@ -571,7 +578,27 @@ export class AttendanceService {
   }
 
   /** Telefonda belgilash — 1-qadam: tasodifiy buyruqli sinov. */
-  async openChallenge(actor: AuthUser) {
+  /**
+   * Qat'iy rejimda joy mos kelmasa belgilash RAD ETILADI (`locationRejection`).
+   * Ikki joyda chaqiriladi: sinov ochilishida (odam yuz qadamlarini bekorga
+   * o'tmasin) va yozishdan oldin (hukm shu yerda — mijozga ishonilmaydi).
+   */
+  private assertLocation(ctx: CompanyAttendance, user: User, geo: GeoFix | null) {
+    const verdict = judgeLocation({
+      location: ctx.rules.location,
+      role: user.role,
+      geo,
+    });
+    const message = locationRejection({
+      mode: ctx.rules.locationMode,
+      reasons: verdict.reasons,
+      distance: verdict.distance,
+      accuracy: geo?.accuracy ?? null,
+    });
+    if (message) throw new BadRequestException(message);
+  }
+
+  async openChallenge(actor: AuthUser, geo?: GeoFix | null) {
     const companyId = this.requireCompany(actor);
     const ctx = await this.loadCompany(companyId);
     this.assertEnabled(ctx);
@@ -581,6 +608,9 @@ export class AttendanceService {
       );
     }
     const user = await this.trackedUser(companyId, actor.userId);
+    // Joy yuborilgan bo'lsa — darrov tekshiriladi. Yuborilmagan (eski mijoz)
+    // bo'lsa yakuniy tekshiruv baribir `checkByPhone` da.
+    if (geo) this.assertLocation(ctx, user, geo);
     if (!this.faceAuth.engineReady()) {
       throw new ServiceUnavailableException(
         'Yuz modeli serverda o‘rnatilmagan. Administratorga murojaat qiling.',
@@ -629,6 +659,8 @@ export class AttendanceService {
     const ctx = await this.loadCompany(companyId);
     this.assertEnabled(ctx);
     const user = await this.trackedUser(companyId, actor.userId);
+    // Urinish sanalishidan OLDIN: joy mos kelmasa yuz urinishi kuymasin.
+    this.assertLocation(ctx, user, input.geo);
 
     // Atomar: urinish kadr tahlilidan OLDIN sanaladi (og'ir model chaqiruvini
     // cheksiz takrorlab bo'lmasin) — kirish sinovi bilan bir xil.

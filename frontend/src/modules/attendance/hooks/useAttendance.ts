@@ -99,7 +99,10 @@ function useAttendanceMutation<TVars, TData>(fn: (vars: TVars) => Promise<TData>
 }
 
 export const useAttendanceChallenge = () =>
-  useMutation({ mutationFn: attendanceApi.challenge });
+  useMutation({
+    mutationFn: (geo?: { lat: number; lng: number; accuracy: number } | null) =>
+      attendanceApi.challenge(geo),
+  });
 
 export const useAttendanceCheck = () =>
   useAttendanceMutation((form: FormData) => attendanceApi.check(form));

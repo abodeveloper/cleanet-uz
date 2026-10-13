@@ -1462,11 +1462,16 @@ o‘chiq); o‘chiq bo‘lsa menyu bandi ham yo‘q.
   vaqt «erta ketdi» bo‘lib yoziladi.
 - Bayram kunlari («Sozlamalar → Davomat») hech kim «kelmadi» deb
   sanalmaydi, kelgan odam kechikkan hisoblanmaydi.
-- Joy shubhali bo‘lsa (sexdan uzoq, joy berilmagan, juda noaniq) belgilash
-  RAD ETILMAYDI: yozuv «rahbar ko‘rib chiqadi» belgisi bilan saqlanadi,
-  rahbar yoki menejer tasdiqlaydi yoki rad etadi. Rad etilgan yozuv
-  hisobga kirmaydi. Haydovchi va joyida yuvuvchining joyi yoziladi,
-  lekin sex doirasi bilan solishtirilmaydi.
+- Telefonda belgilaganda joy sex doirasi bilan solishtiriladi. Odatda
+  (qat’iy rejim) joy mos kelmasa davomat YOZILMAYDI va sababi aytiladi:
+  joylashuv aniqlanmagan (GPSni yoqing, brauzerga ruxsat bering), joy aniq
+  emas (ochiq joyga chiqing) yoki sexdan uzoqda (necha metr uzoqligi
+  yoziladi). Rahbar buni «Sozlamalar → Davomat → Sex joyi» da yumshatishi
+  mumkin: «Sexdan tashqarida belgilash rad etilsin» o‘chirilsa yozuv
+  saqlanadi, lekin «rahbar ko‘rib chiqadi» belgisi bilan — rahbar yoki
+  menejer tasdiqlaydi yoki rad etadi; rad etilgan yozuv hisobga kirmaydi.
+  Haydovchi va joyida yuvuvchining joyi yoziladi, lekin sex doirasi bilan
+  solishtirilmaydi. Korxonadagi qurilmada joy so‘ralmaydi.
 - Ketishni unutgan xodimning kuni YO‘QOLMAYDI: «ketish belgilanmagan»
   bo‘lib turadi, rahbar vaqtni sabab bilan qo‘lda kiritadi.
 - Kelmagan kunga rahbar sabab qo‘yadi: «Sababli» (kasal, ruxsat olgan,

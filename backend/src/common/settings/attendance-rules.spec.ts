@@ -6,6 +6,7 @@ import {
   isAttendanceTracked,
   isoWeekdayOf,
   judgeLocation,
+  locationRejection,
   lateMinutesFor,
   minuteOfDayOf,
   resolveAttendanceRules,
@@ -217,7 +218,7 @@ describe('davomat qoidalari', () => {
       expect(r.distance).toBeLessThan(150);
     });
 
-    it('uzoqda — RAD ETILMAYDI, rahbar ko‘rib chiqadi', () => {
+    it('uzoqda — sexdan tashqarida', () => {
       expect(
         judgeLocation({ location, role: UserRole.WASHER, geo: far }).reasons,
       ).toEqual(['outside_zone']);
@@ -242,6 +243,39 @@ describe('davomat qoidalari', () => {
         judgeLocation({ location, role: UserRole.OPERATOR, geo: vague })
           .reasons,
       ).toEqual(['low_accuracy']);
+    });
+
+    it('telefon aytgan xatolik faqat 50 m gacha xodim foydasiga', () => {
+      // ~300 m uzoqda, «±180 m» — ilgari bu «joyida» bo'lib o'tardi.
+      const loose = { lat: 41.3137, lng: 69.2797, accuracy: 180 };
+      const r = judgeLocation({ location, role: UserRole.WASHER, geo: loose });
+      expect(r.distance).toBeGreaterThan(location.radius + 50);
+      expect(r.reasons).toEqual(['outside_zone']);
+    });
+
+    it('noaniq nuqta doira ICHIGA tushsa ham ishonchsiz', () => {
+      const lucky = { lat: location.lat, lng: location.lng, accuracy: 900 };
+      expect(
+        judgeLocation({ location, role: UserRole.WASHER, geo: lucky }).reasons,
+      ).toEqual(['low_accuracy']);
+    });
+
+    it('qat\'iy rejim: mos kelmasa RAD ETILADI va sababi aytiladi', () => {
+      const reject = (reasons: Parameters<typeof locationRejection>[0]['reasons'], distance: number | null, accuracy: number | null) =>
+        locationRejection({ mode: 'strict', reasons, distance, accuracy });
+      expect(reject([], 20, 10)).toBeNull();
+      expect(reject(['no_location'], null, null)).toContain('Joylashuv aniqlanmadi');
+      expect(reject(['low_accuracy'], 300, 850)).toContain('±850 m');
+      expect(reject(['outside_zone'], 350, 12)).toContain('350 m uzoqdasiz');
+      expect(reject(['outside_zone'], 2400, 12)).toContain('2,4 km');
+      // «Rahbar ko'rib chiqadi» rejimida rad etilmaydi.
+      expect(
+        locationRejection({ mode: 'review', reasons: ['outside_zone'], distance: 350, accuracy: 12 }),
+      ).toBeNull();
+      // Default — qat'iy; faqat aniq `review` yumshatadi.
+      expect(resolveAttendanceRules({}).locationMode).toBe('strict');
+      expect(resolveAttendanceRules({ locationMode: 'review' }).locationMode).toBe('review');
+      expect(resolveAttendanceRules({ locationMode: 'x' }).locationMode).toBe('strict');
     });
 
     it('haydovchi va joyida yuvuvchining joyi yoziladi, lekin hukm qilinmaydi', () => {

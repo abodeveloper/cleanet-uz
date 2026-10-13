@@ -185,6 +185,7 @@ export function AttendanceMyCard({ me }: { me: TrackedMe }) {
         <AttendanceCheckScreen
           direction={checking}
           locationChecked={me.locationChecked}
+          locationRequired={me.locationRequired === true}
           onClose={() => setChecking(null)}
         />
       )}

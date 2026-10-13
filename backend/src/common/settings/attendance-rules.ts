@@ -65,6 +65,15 @@ export interface AttendanceRules {
    */
   paysWorkDay: boolean;
   /**
+   * Telefondagi joy sex doirasiga MOS KELMASA nima bo'ladi:
+   * - `strict` (default) — belgilash RAD ETILADI: joy yo'q, noaniq yoki
+   *   sexdan tashqarida bo'lsa yozuv yozilmaydi;
+   * - `review` — yozuv «rahbar ko'rib chiqadi» belgisi bilan saqlanadi
+   *   (GPS yomon ishlaydigan bino uchun).
+   * Faqat sex joyi belgilangan bo'lsa va faqat telefonda ishlaydi.
+   */
+  locationMode: 'strict' | 'review';
+  /**
    * Qurilmada kelish yoki ketishdan shuncha daqiqa ichida yuz yana tanilsa
    * HECH NARSA yozilmaydi («allaqachon belgilangan»). Kameraga yana qaragan
    * xodim darrov «ketdi» bo'lib qolmasin (`kioskStep`).
@@ -91,6 +100,7 @@ export const ATTENDANCE_DEFAULTS: AttendanceRules = {
   holidays: [],
   paysWorkDay: false,
   repeatMinutes: 30,
+  locationMode: 'strict',
 };
 
 /**
@@ -207,6 +217,7 @@ export function resolveAttendanceRules(stored: unknown): AttendanceRules {
     location: sanitizeLocation(s.location),
     holidays: sanitizeHolidays(s.holidays),
     paysWorkDay: s.paysWorkDay === true,
+    locationMode: s.locationMode === 'review' ? 'review' : 'strict',
     repeatMinutes:
       repeat === null
         ? ATTENDANCE_DEFAULTS.repeatMinutes
@@ -453,15 +464,24 @@ export function sanitizeGeoFix(input: {
  * aniqlikni hisobga olsak har qanday nuqta «sexda» bo'lib chiqardi.
  */
 export const ATTENDANCE_MAX_ACCURACY_M = 200;
+/**
+ * Telefon aytgan xatolikning xodim foydasiga hisoblanadigan ENG KO'P qismi.
+ * Ilgari butun xatolik hisobga olinardi: «±180 m» degan telefon bilan
+ * sexdan 250 m uzoqdagi odam ham «joyida» bo'lib o'tardi (foydalanuvchi
+ * sinovda topgan).
+ */
+export const ATTENDANCE_ACCURACY_CREDIT_M = 50;
 
 export type AttendanceReviewReason =
   'no_location' | 'outside_zone' | 'low_accuracy';
 
 /**
- * Joy hukmi. Bo'sh ro'yxat — joy joyida. Sabab bo'lsa yozuv RAD ETILMAYDI,
- * «rahbar ko'rib chiqadi» ga tushadi: bino ichida GPS adashadi va haqiqiy
- * xodimni eshik oldida ushlab turish sexni to'xtatardi. Yuz allaqachon
- * tasdiqlangan — noaniq qolgani faqat QAYERDA.
+ * Joy hukmi. Bo'sh ro'yxat — joy joyida.
+ *
+ * Tartib: joy yo'q → noaniq → uzoq. Noaniq nuqta (Wi-Fi/antenna bo'yicha,
+ * yuzlab metr xato) masofasidan QAT'I NAZAR ishonchsiz: u tasodifan doira
+ * ichiga ham tushib qolishi mumkin. Sabab bo'lsa nima qilinishi —
+ * `rules.locationMode`: rad etish (`strict`) yoki rahbar ko'rib chiqishi.
  */
 export function judgeLocation(input: {
   location: AttendanceLocation | null;
@@ -473,13 +493,42 @@ export function judgeLocation(input: {
   if (!location || !isLocationBound(role)) return { reasons: [], distance };
   if (!geo || distance === null) return { reasons: ['no_location'], distance };
 
-  if (distance <= location.radius) return { reasons: [], distance };
   const accuracy = geo.accuracy ?? 0;
   if (accuracy > ATTENDANCE_MAX_ACCURACY_M) {
     return { reasons: ['low_accuracy'], distance };
   }
-  if (distance - accuracy <= location.radius) return { reasons: [], distance };
+  const credit = Math.min(accuracy, ATTENDANCE_ACCURACY_CREDIT_M);
+  if (distance - credit <= location.radius) return { reasons: [], distance };
   return { reasons: ['outside_zone'], distance };
+}
+
+/** «350 m» / «2,4 km» — rad etish xabari uchun. */
+function distanceLabel(meters: number): string {
+  return meters < 1000
+    ? `${Math.round(meters)} m`
+    : `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
+}
+
+/**
+ * Qat'iy rejimda joy mos kelmasa xodimga aytiladigan xabar (o'zbekcha —
+ * server xatosi). `null` — rad etilmaydi. Xabar NIMA qilishni ham aytadi.
+ */
+export function locationRejection(input: {
+  mode: AttendanceRules['locationMode'];
+  reasons: readonly AttendanceReviewReason[];
+  distance: number | null;
+  accuracy: number | null;
+}): string | null {
+  if (input.mode !== 'strict') return null;
+  const reason = input.reasons[0];
+  if (!reason) return null;
+  if (reason === 'no_location') {
+    return 'Joylashuv aniqlanmadi. Telefonda joylashuvni (GPS) yoqing, brauzerga ruxsat bering va qaytadan urining.';
+  }
+  if (reason === 'low_accuracy') {
+    return `Joylashuv aniq emas (±${Math.round(input.accuracy ?? 0)} m). GPSni yoqing, ochiq joyga chiqing va qaytadan urining.`;
+  }
+  return `Siz sex hududida emassiz — ${distanceLabel(input.distance ?? 0)} uzoqdasiz. Davomat faqat sexda belgilanadi.`;
 }
 
 // ── Kun holati ──────────────────────────────────────────────────────────

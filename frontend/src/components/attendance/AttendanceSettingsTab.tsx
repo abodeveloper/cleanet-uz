@@ -66,6 +66,7 @@ interface FormState {
   holidays: AttendanceRules['holidays'];
   paysWorkDay: boolean;
   repeatMinutes: string;
+  locationStrict: boolean;
 }
 
 /** Server defaulti bilan bir xil (`ATTENDANCE_DEFAULTS.repeatMinutes`). */
@@ -84,6 +85,7 @@ const toForm = (r: AttendanceRules): FormState => ({
   holidays: r.holidays ?? [],
   paysWorkDay: r.paysWorkDay === true,
   repeatMinutes: String(r.repeatMinutes ?? DEFAULT_REPEAT_MINUTES),
+  locationStrict: r.locationMode !== 'review',
 });
 
 /** Xaritada belgilangan nuqta; belgilanmagan bo'lsa `null`. */
@@ -114,6 +116,7 @@ function toRules(f: FormState): AttendanceRules | null {
     holidays: f.holidays,
     paysWorkDay: f.paysWorkDay,
     repeatMinutes: repeat,
+    locationMode: f.locationStrict ? 'strict' : 'review',
   };
 }
 
@@ -485,6 +488,26 @@ export function AttendanceSettingsTab() {
                   })
                 }
               />
+              {location && (
+                <label className="mt-3 flex items-start gap-3 rounded-xl bg-muted/40 p-3.5">
+                  <span className="min-w-0 flex-1 space-y-0.5">
+                    <span className="block text-sm font-semibold">
+                      {t('attendance.settings.locationStrict')}
+                    </span>
+                    <span className="block text-xs leading-relaxed text-muted-foreground">
+                      {t(
+                        form.locationStrict
+                          ? 'attendance.settings.locationStrictOn'
+                          : 'attendance.settings.locationStrictOff',
+                      )}
+                    </span>
+                  </span>
+                  <Switch
+                    checked={form.locationStrict}
+                    onCheckedChange={(v) => set('locationStrict', v)}
+                  />
+                </label>
+              )}
             </Row>
 
             <Row title={t('attendance.pay.title')} hint={t('attendance.pay.hint')}>

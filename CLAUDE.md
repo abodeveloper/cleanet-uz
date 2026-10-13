@@ -2620,11 +2620,28 @@ qurilma ham) — aks holda «kechikdi» ikki usulda ikki xil hisoblanardi.
   (`rules.paysWorkDay`, default o'chiq) davomat «faqat ishlagan kuni»
   maoshda ish kunini faqat QO'SHADI — tasdiqlangan kelish kuni
   (`collectDailyActivityDays`, batafsil `docs/agents/payroll.md`).
-- **Joy shubhali bo'lsa yozuv RAD ETILMAYDI** — `review_status = pending`,
-  rahbar/menejer tasdiqlaydi yoki rad etadi (`judgeLocation`). Bino ichida
-  GPS adashadi; yuz allaqachon tasdiqlangan, noaniq qolgani faqat QAYERDA.
-  Rad etilgan yozuv hisobga kirmaydi. Haydovchi va joyida yuvuvchining
-  joyi yoziladi, lekin hukm qilinmaydi (`isLocationBound`).
+- **Joy mos kelmasa — RAD ETILADI (default)** (`rules.locationMode`:
+  `strict` | `review`, `locationRejection`). Avval yozuv har doim qabul
+  qilinib, `review_status = pending` ga tushardi; foydalanuvchi telefonda
+  sinab «joyni noto'g'ri olyapti, tekshirmayapti — to'g'ri kelmasa olishi
+  kerak emas» degan. Topilgan uch kamchilik va tuzatish:
+  1. noaniq nuqta (Wi-Fi/antenna, yuzlab metr xato) ham «Joy aniqlandi»
+     edi — endi chip aniqlikni yozadi («±12 m»), 200 m dan yomoni «Joy aniq
+     emas» va server uni masofasidan QAT'I NAZAR `low_accuracy` deydi;
+  2. telefon aytgan butun xatolik xodim foydasiga hisoblanardi («±180 m»
+     bilan 250 m uzoqdagi odam o'tardi) — endi ko'pi bilan
+     `ATTENDANCE_ACCURACY_CREDIT_M` (50 m);
+  3. qat'iy rejimda joy yo'q / noaniq / uzoq bo'lsa yozuv YOZILMAYDI va
+     sababi aytiladi («350 m uzoqdasiz»). Joysiz ham rad etiladi — aks holda
+     ruxsatni o'chirib aylanib o'tish mumkin bo'lardi.
+  Tekshiruv ikki joyda (`assertLocation`): sinov ochilishida (joy
+  `me/challenge` ga ham yuboriladi — odam yuz qadamlarini bekorga o'tmasin)
+  va `checkByPhone` da urinish sanalishidan OLDIN (hukm shu yerda). Mijoz
+  qat'iy rejimda (`me.locationRequired`) joy aniqlanguncha «Boshlash» ni
+  ochmaydi. `review` — GPS yomon ishlaydigan bino uchun: eski yo'l,
+  rahbar/menejer tasdiqlaydi yoki rad etadi («Sozlamalar → Davomat → Sex
+  joyi» dagi o'chirgich). Haydovchi va joyida yuvuvchining joyi yoziladi,
+  lekin hukm qilinmaydi (`isLocationBound`); qurilmada joy so'ralmaydi.
 - **Ketishni unutgan kun YO'QOLMAYDI** (`missingCheckout`); rahbar vaqtni
   sabab bilan qo'lda kiritadi. Xato bosilgan «ketdim» — o'sha kuni yana
   «keldim» ketishni bekor qiladi.

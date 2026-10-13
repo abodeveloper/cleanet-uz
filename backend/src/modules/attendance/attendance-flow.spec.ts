@@ -113,6 +113,16 @@ describe('davomat oqimi', () => {
     expect(kiosk).toMatch(/mode !== SubscriptionAccessMode\.FULL\)\s*\{\s*throw new SubscriptionBlockedException/);
   });
 
+  it('telefonda joy mos kelmasa RAD ETILADI — urinish sanalishidan OLDIN', () => {
+    // Qat'iy rejim: joy yo'q / noaniq / sexdan tashqarida bo'lsa yozilmaydi.
+    const check = service.slice(service.indexOf('async checkByPhone('));
+    const guard = check.indexOf('this.assertLocation(ctx, user, input.geo)');
+    expect(guard).toBeGreaterThan(-1);
+    // Yuz urinishi kuymasin va og'ir model bekorga chaqirilmasin.
+    expect(guard).toBeLessThan(check.indexOf('SET attempts = attempts + 1'));
+    expect(service).toMatch(/const message = locationRejection\(\{\s*mode: ctx\.rules\.locationMode/);
+  });
+
   it('xabar AMALNI yiqitmaydi va takrorlanmaydi', () => {
     const notifier = read('attendance-notifier.service.ts');
     // Yuborish bitta joyda va xatoni yutadi (davomat allaqachon yozilgan).

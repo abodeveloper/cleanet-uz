@@ -96,8 +96,18 @@ export class AttendanceController {
 
   @Post('me/challenge')
   @ApiOperation({ summary: 'Telefonda belgilash — yuz sinovini ochish' })
-  challenge(@CurrentUser() user: AuthUser) {
-    return this.attendance.openChallenge(user);
+  challenge(
+    @CurrentUser() user: AuthUser,
+    @Body('lat') lat?: string | number,
+    @Body('lng') lng?: string | number,
+    @Body('accuracy') accuracy?: string | number,
+  ) {
+    // Joy shu yerda ham yuboriladi: mos kelmasa (qat'iy rejim) xodim yuz
+    // qadamlarini bekorga o'tmaydi — darrov sababi aytiladi.
+    return this.attendance.openChallenge(
+      user,
+      sanitizeGeoFix({ lat, lng, accuracy }),
+    );
   }
 
   @Post('me/check')
