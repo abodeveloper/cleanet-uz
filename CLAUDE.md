@@ -2459,9 +2459,20 @@ qoplamaydi). Kadrlar haqidagi izoh FAQAT kirishda va u ochiq aytadi:
 yuz tasdiqlanmasa kadr rahbarga 90 kun saqlanadi (bu ogohlantirish ham). Sozlamalar tabida chiziq/ramka emas, yumshoq fon
 (`bg-muted/40`): qorong'i mavzuda `border` qo'pol chiqadi.
 
+**Yuz kiritiladigan YAGONA joy — «Sozlamalar → Xodimlar yuzlari»**
+(`?tab=faces`, `StaffFacesCard`). Yuz xodimniki va bir marta kiritiladi;
+uni ikki MUSTAQIL funksiya ishlatadi — yuz orqali kirish va davomat. Avval
+ro'yxat «Yuz orqali kirish» tabining ICHIDA edi: faqat davomatni yoqqan
+korxona yuz kiritish uchun o'chiq turgan boshqa funksiya sahifasiga
+yuborilardi (foydalanuvchi: «juda chalkash — bular mustaqil funksiyalar»).
+Ikkala tab ham yuzni O'ZI kiritmaydi, faqat holatni ko'rsatib shu tabga
+havola beradi (`FACES_TAB_HREF`); yuz ro'yxatini ularning ichiga QAYTARMA
+va davomat tabiga ikkinchi nusxasini qo'yma. Kesh kalitlari umumiy
+(`face-staff.ts`); yuz o'zgarsa davomat so'rovlari ham yangilanadi.
+
 **UI:** «Sozlamalar → Yuz orqali kirish» (`FaceLoginSettingsTab`) —
-o'chirgich va xodimlar yuzlari BITTA joyda: yoqishdan oldin kimning yuzi
-kiritilmagani ko'rinib tursin. Yoqilgach mijoz o'zi chiqib ketadi (server
+o'chirgich, qadamlar va rad etilgan urinishlar. Yoqishdan oldin nechta
+xodimning yuzi kiritilmagani QADAMLARDA ko'rinib turadi. Yoqilgach mijoz o'zi chiqib ketadi (server
 rad etishini kutmaydi). **Mobilda faqat KIRISH** (ikki surat, tizim
 kamerasi — `expo-image-picker`, jonli oyna uchun yangi native modul
 qo'shilmagan); yuz kiritish va sozlama web'da. Web va mobil ulashadigan

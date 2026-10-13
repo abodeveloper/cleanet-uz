@@ -113,6 +113,25 @@ describe('yuz orqali kirish — mijozlar', () => {
   });
 });
 
+describe('yuz — yagona joyda kiritiladi', () => {
+  it('ikkala funksiya «Xodimlar yuzlari» ga havola beradi, o‘zi kiritmaydi', () => {
+    // Yuzni yuz orqali kirish ham, davomat ham ishlatadi — ro'yxat biriga
+    // tegishli bo'lsa, ikkinchisini yoqqan korxona adashib qoladi.
+    const login = read('frontend/src/components/face-auth/FaceLoginSettingsTab.tsx');
+    expect(login).not.toContain('FaceEnrollDialog');
+    expect(login).toContain('FACES_TAB_HREF');
+    expect(read('frontend/src/components/face-auth/StaffFacesCard.tsx')).toContain(
+      '<FaceEnrollDialog',
+    );
+    for (const f of ['AttendanceSettingsTab.tsx', 'AttendanceTodayBoard.tsx']) {
+      const src = read(`frontend/src/components/attendance/${f}`);
+      expect(src).toContain('/settings?tab=faces');
+      expect(src).not.toContain('tab=face-login');
+    }
+    expect(read('frontend/src/pages/SettingsPage.tsx')).toContain('<StaffFacesCard />');
+  });
+});
+
 describe('yuz orqali kirish — platforma qutqaradi', () => {
   it('super admin korxona sahifasida sozlamani O‘CHIRA oladi', () => {
     // Yuzi kiritilmagan rahbar qulflansa ichkaridan tuzatib bo'lmaydi.

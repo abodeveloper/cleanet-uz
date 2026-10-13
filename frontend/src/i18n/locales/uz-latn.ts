@@ -4721,7 +4721,7 @@ export const uzLatn = {
       selfFirst: 'Yoqishdan oldin o‘z yuzingizni kiriting — aks holda o‘zingiz ham kira olmay qolasiz.',
       missingWillLock: 'Yuzi kiritilmagan xodimlar: {{count}}. Yoqilgandan keyin ular kira olmaydi.',
       missingLocked: 'Yuzi kiritilmagan xodimlar: {{count}}. Ular hozir tizimga kira olmaydi.',
-      privacy: 'Kiritilgan rasmni faqat rahbar shu sahifada ko‘radi — u ochiq havola bilan berilmaydi. Muvaffaqiyatli kirish kadrlari saqlanmaydi; yuz mos kelmagan urinish kadrlari esa dalil sifatida 90 kun saqlanadi. Xodim roziligisiz yuz kiritilmaydi.',
+      privacy: 'Kiritilgan rasmni faqat rahbar «Xodimlar yuzlari»da ko‘radi — u ochiq havola bilan berilmaydi. Muvaffaqiyatli kirish kadrlari saqlanmaydi; yuz mos kelmagan urinish kadrlari esa dalil sifatida 90 kun saqlanadi. Xodim roziligisiz yuz kiritilmaydi.',
       confirmOnTitle: 'Yuz orqali kirish yoqilsinmi?',
       confirmOn: 'Hamma ochiq sessiyalar yopiladi — sizniki ham. Qaytadan parol va yuz bilan kirasiz.',
       confirmOnMissing: 'Hamma ochiq sessiyalar yopiladi — sizniki ham. Yuzi kiritilmagan {{count}} xodim kira olmaydi.',
@@ -4733,6 +4733,7 @@ export const uzLatn = {
       disabledToast: 'Yuz orqali kirish o‘chirildi',
     },
     staff: {
+      sharedNote: 'Yuz bir marta kiritiladi va ikkala joyda ishlatiladi: yuz orqali kirishda ham, davomatda ham.',
       enrollShort: 'Kiritish',
       left: 'Yuzi kiritilmagan: {{count}} xodim',
       view: 'Rasmni ko‘rish',
@@ -8902,6 +8903,7 @@ export const uzLatn = {
       telephony: 'Telefoniya',
       companyClick: 'Click to‘lov',
       faceLogin: 'Yuz orqali kirish',
+      faces: 'Xodimlar yuzlari',
       attendance: 'Davomat',
     },
     groups: {

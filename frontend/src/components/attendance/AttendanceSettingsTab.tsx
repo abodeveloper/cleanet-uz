@@ -404,7 +404,7 @@ export function AttendanceSettingsTab() {
           {withoutFace.length > 0 && (
             <InfoCallout tone="warning" compact>
               {t('attendance.settings.withoutFace', { count: withoutFace.length })}{' '}
-              <Link to="/settings?tab=face-login" className="font-medium underline">
+              <Link to="/settings?tab=faces" className="font-medium underline">
                 {t('attendance.settings.enrollLink')}
               </Link>
             </InfoCallout>
@@ -791,7 +791,7 @@ export function AttendanceSettingsTab() {
                           </span>
                         ) : (
                           <Link
-                            to="/settings?tab=face-login"
+                            to="/settings?tab=faces"
                             className="inline-flex items-center gap-1.5 text-sm font-medium text-amber-700 hover:underline dark:text-amber-400"
                           >
                             <ScanFace className="size-4" />

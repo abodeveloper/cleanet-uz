@@ -4703,7 +4703,7 @@ export const en: TranslationSchema = {
       selfFirst: 'Add your own face before turning this on — otherwise you will be locked out too.',
       missingWillLock: 'Staff without a face: {{count}}. They will not be able to sign in once this is on.',
       missingLocked: 'Staff without a face: {{count}}. They cannot sign in right now.',
-      privacy: 'Only the admin can see an added photo, on this page — it is never served by an open link. Frames from successful sign-ins are not stored; frames from attempts where the face did not match are kept as evidence for 90 days. A face is never added without the employee’s consent.',
+      privacy: 'Only the admin can see an added photo, under “Staff faces” — it is never served by an open link. Frames from successful sign-ins are not stored; frames from attempts where the face did not match are kept as evidence for 90 days. A face is never added without the employee’s consent.',
       confirmOnTitle: 'Turn on face sign-in?',
       confirmOn: 'Every open session will be closed, including yours. You will sign in again with password and face.',
       confirmOnMissing: 'Every open session will be closed, including yours. Staff without a face: {{count}} — they will not be able to sign in.',
@@ -4715,6 +4715,7 @@ export const en: TranslationSchema = {
       disabledToast: 'Face sign-in is off',
     },
     staff: {
+      sharedNote: 'A face is enrolled once and used in both places: face sign-in and attendance.',
       enrollShort: 'Add',
       left: 'Not added yet: {{count}}',
       view: 'View photo',
@@ -8834,6 +8835,7 @@ export const en: TranslationSchema = {
       telephony: 'Telephony',
       companyClick: 'Click payments',
       faceLogin: 'Face sign-in',
+      faces: 'Staff faces',
       attendance: 'Attendance',
     },
     groups: {

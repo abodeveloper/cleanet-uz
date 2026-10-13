@@ -441,7 +441,7 @@ export function AttendanceTodayBoard() {
               <>
                 {' · '}
                 <Link
-                  to="/settings?tab=face-login"
+                  to="/settings?tab=faces"
                   className="font-medium text-primary underline underline-offset-2"
                 >
                   {t('attendance.settings.enrollLink')}
