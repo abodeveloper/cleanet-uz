@@ -2563,7 +2563,11 @@ qatoridagi «Ulash kodi» tugmasi YANGI kod beradi
 (`POST /attendance/kiosks/:id/pairing`, `renewPairing` — eskisi ishlamay
 qoladi; faqat ULANMAGAN qurilmaga, aks holda ikkinchi planshet ishlab
 turgan qurilma nomi ostida ulanardi). Muddati o'tgan kod ham O'SHA qatorga
-yangilanadi — avval har safar yangi qurilma qatori ochilardi. Tanimasa
+yangilanadi — avval har safar yangi qurilma qatori ochilardi. Berilgan kod
+sahifa XOTIRASIDA eslab qolinadi (`issued`, diskka yozilmaydi): oyna qayta
+ochilsa O'SHA kod qolgan vaqti bilan chiqadi, yangi kod faqat u yo'q yoki
+muddati o'tgan bo'lsa (sahifa yangilangach) — avval har ochilishda sanoq
+10 daqiqadan boshlanib, planshetga yozilayotgan kod o'lardi. Tanimasa
 (`unknown` / `ambiguous`) tizim TAXMIN QILMAYDI — odam qayta qaraydi
 («Tanilmadi — kameraga to'g'ri qarang»); 2 daqiqa ichida 3 marta
 tanimasa: «yuzingiz kiritilmagan bo'lishi mumkin — rahbarga ayting».

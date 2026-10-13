@@ -21,6 +21,21 @@ import {
   type AttendanceKioskPairing,
 } from '@/modules/attendance';
 
+/**
+ * Berilgan kodlar — faqat shu sahifa XOTIRASIDA (bazada xeshi, diskka
+ * yozilmaydi). Oyna yopilib qayta ochilsa O'SHA kod qolgan vaqti bilan
+ * chiqadi; aks holda har ochilishda yangi kod berilib, sanoq yana 10
+ * daqiqadan boshlanar va planshetga yozib bo'lingan kod o'lardi.
+ */
+const issued = new Map<string, AttendanceKioskPairing>();
+
+function stillValid(id: string | undefined): AttendanceKioskPairing | null {
+  const p = id ? issued.get(id) : undefined;
+  if (!p?.pairingExpiresAt) return null;
+  // Tugashiga 15 soniyadan kam qolgan kodni ko'rsatish befoyda.
+  return new Date(p.pairingExpiresAt).getTime() - Date.now() > 15_000 ? p : null;
+}
+
 /** Planshetda ochiladigan manzil — joriy sayt bo'yicha. */
 function kioskUrl(code?: string): string {
   const base = `${window.location.origin}/kiosk`;
@@ -51,7 +66,15 @@ export function KioskPairingDialog({
   const create = useCreateAttendanceKiosk();
   const renew = useRenewAttendanceKioskPairing();
   const [name, setName] = useState('');
-  const [pairing, setPairing] = useState<AttendanceKioskPairing | null>(null);
+  const [pairing, setPairingState] = useState<AttendanceKioskPairing | null>(() =>
+    stillValid(kiosk?.id),
+  );
+  /** Hozir YANGI kod berildimi (eskisi o'ldi) — izoh faqat shunda chiqadi. */
+  const [renewed, setRenewed] = useState(false);
+  const setPairing = (p: AttendanceKioskPairing) => {
+    issued.set(p.id, p);
+    setPairingState(p);
+  };
   const [copied, setCopied] = useState(false);
   const renewKiosk = renew.mutateAsync;
   const kioskId = kiosk?.id;
@@ -62,10 +85,13 @@ export function KioskPairingDialog({
   // «yuklanmoqda» bo'lib qolardi.
   const asked = useRef(false);
   useEffect(() => {
-    if (!kioskId || asked.current) return;
+    if (!kioskId || asked.current || stillValid(kioskId)) return;
     asked.current = true;
     renewKiosk(kioskId)
-      .then((p) => setPairing(p))
+      .then((p) => {
+        setRenewed(true);
+        setPairing(p);
+      })
       .catch((err) => {
         appToast.fromError(err);
         onClose();
@@ -75,7 +101,11 @@ export function KioskPairingDialog({
   }, [kioskId]);
   const kiosks = useAttendanceKiosks(Boolean(pairing), pairing ? 3000 : undefined);
   const paired = Boolean(pairing && kiosks.data?.find((k) => k.id === pairing.id)?.paired);
-  const [left, setLeft] = useState(0);
+  const [left, setLeft] = useState(() =>
+    pairing?.pairingExpiresAt
+      ? Math.max(0, Math.round((new Date(pairing.pairingExpiresAt).getTime() - Date.now()) / 1000))
+      : 0,
+  );
 
   useEffect(() => {
     if (!pairing?.pairingExpiresAt || paired) return;
@@ -157,8 +187,7 @@ export function KioskPairingDialog({
               {kiosk && (
                 <p className="text-sm text-muted-foreground">
                   <span className="font-semibold text-foreground">{pairing.name}</span>
-                  {' · '}
-                  {t('attendance.kiosk.pair.renewed')}
+                  {renewed && ` · ${t('attendance.kiosk.pair.renewed')}`}
                 </p>
               )}
               <ol className="space-y-3 text-sm">
