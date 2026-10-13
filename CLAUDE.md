@@ -2657,7 +2657,13 @@ qurilma ham) — aks holda «kechikdi» ikki usulda ikki xil hisoblanardi.
   belgilagan xodimda neytral «Belgilangan joy: …» qatori — hukm emas,
   ma'lumot. Sexga nisbatan holat belgilash PAYTIDA muzlatiladi
   (`check_in_meta.zone`, `isInsideWorkshop`) — sex nuqtasi keyin o'zgarsa
-  o'tgan kunlar qayta hukm qilinmaydi; eski yozuvda faqat masofa. Leaflet:
+  o'tgan kunlar qayta hukm qilinmaydi; eski yozuvda faqat masofa.
+  Xaritada nima nima ekani YORLIQ bilan yoziladi (pastdagi rangli legenda
+  emas): sexdan tashqarida — sex belgisi, belgilangan nuqta, orasida
+  nuqtali chiziq va ustida masofa («3,1 km»); ichkarida — faqat doira va
+  nuqta (sex belgisi nuqta ustiga tushardi). Avval uzoqdan belgilanganda
+  sex doirasi bir necha pikselga kichrayib ko'rinmas, xaritada yolg'iz
+  nuqta qolardi. Tepada xulosa bitta qatorda (sariq — tashqarida). Leaflet:
   oyna portalda kech chiziladi (konteyner `useState` ref), chegaralar
   `toBounds` bilan — `circle.getBounds()` joylashmagan xaritada yiqiladi.
 - **Joy HAMMA lavozimda tekshiriladi — istisno faqat SOZLAMADAN**
