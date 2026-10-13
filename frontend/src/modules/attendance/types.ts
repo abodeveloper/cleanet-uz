@@ -56,6 +56,17 @@ export interface AttendanceUserSchedule {
   workDays?: number[];
 }
 
+/** Belgilash joyi — nuqta, telefon xatoligi va sexga nisbatan holat. */
+export interface AttendancePlace {
+  lat: number;
+  lng: number;
+  accuracy: number | null;
+  /** Sex nuqtasigacha, metr. */
+  distance: number | null;
+  /** Belgilash paytidagi hukm; eski yozuvlarda yo'q. */
+  zone: 'in' | 'out' | null;
+}
+
 export interface AttendanceRecord {
   id: string;
   userId: string;
@@ -72,6 +83,9 @@ export interface AttendanceRecord {
   reviewReasons: string[];
   checkInDistance: number | null;
   checkOutDistance: number | null;
+  /** Qayerdan belgilangani (telefonda, joy kelgan bo'lsa). */
+  checkInPlace?: AttendancePlace | null;
+  checkOutPlace?: AttendancePlace | null;
   absenceKind: AttendanceAbsenceKind | null;
   /** Kelmagan kunning izohi. */
   note: string | null;

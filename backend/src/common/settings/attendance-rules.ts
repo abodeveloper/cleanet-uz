@@ -527,9 +527,21 @@ export function judgeLocation(input: {
   if (accuracy > ATTENDANCE_MAX_ACCURACY_M) {
     return { reasons: ['low_accuracy'], distance };
   }
-  const credit = Math.min(accuracy, ATTENDANCE_ACCURACY_CREDIT_M);
-  if (distance - credit <= location.radius) return { reasons: [], distance };
+  if (isInsideWorkshop(location, geo)) return { reasons: [], distance };
   return { reasons: ['outside_zone'], distance };
+}
+
+/**
+ * Nuqta sex doirasi ichidami (telefon xatoligining 50 m gacha qismi xodim
+ * foydasiga). Hukmdan MUSTAQIL: joyi tekshirilmaydigan lavozimda ham
+ * hisoblanadi — rahbar «qayerdan belgiladi?» ni ko'rishi uchun.
+ */
+export function isInsideWorkshop(
+  location: AttendanceLocation,
+  geo: GeoFix,
+): boolean {
+  const credit = Math.min(geo.accuracy ?? 0, ATTENDANCE_ACCURACY_CREDIT_M);
+  return distanceMeters(location, geo) - credit <= location.radius;
 }
 
 /** «350 m» / «2,4 km» — rad etish xabari uchun. */

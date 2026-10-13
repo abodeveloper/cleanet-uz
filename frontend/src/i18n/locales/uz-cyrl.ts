@@ -11393,6 +11393,18 @@ export const uzCyrl: TranslationSchema = {
       monthSummary: 'Келган кун: {{worked}} · кечикиш: {{late}} · келмаган: {{absent}}',
     },
     distance: { m: '{{n}} м', km: '{{n}} км' },
+    place: {
+      title: 'Белгилаш жойи',
+      inside: 'сех ҳудудида',
+      recorded: 'жой ёзилган',
+      away: { m: 'сехдан {{n}} м узоқда', km: 'сехдан {{n}} км узоқда' },
+      view: 'Харитада кўриш',
+      short: 'Харита',
+      accuracy: 'аниқлик ±{{meters}} м',
+      legendMark: 'Белгиланган нуқта',
+      legendWorkshop: 'Сех ҳудуди',
+      markedFrom: 'Белгиланган жой: {{place}}',
+    },
     reminder: {
       text: 'Ишга келганингизни белгиланг',
       schedule: 'Иш вақти: {{start}} – {{end}}',

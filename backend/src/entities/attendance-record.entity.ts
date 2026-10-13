@@ -14,6 +14,12 @@ export interface AttendanceMarkMeta {
   accuracy?: number | null;
   /** Sex nuqtasigacha masofa (metr) — sex joyi sozlangan bo'lsa. */
   distance?: number | null;
+  /**
+   * BELGILASH PAYTIDA sex doirasiga nisbatan: ichida / tashqarida. Yozuvda
+   * muzlatiladi — sex nuqtasi yoki radius keyin o'zgarsa o'tgan kunlar
+   * qayta hukm qilinmaydi (jadval bilan bir xil qoida).
+   */
+  zone?: 'in' | 'out';
   kioskId?: string;
   similarity?: number;
   /** Shu belgilashning surati (`attendance_photos.id`). */

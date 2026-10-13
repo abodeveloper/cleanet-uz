@@ -144,6 +144,13 @@ export class AttendanceController {
 
   // ── Rahbar va menejer ───────────────────────────────────────────────────
 
+  @Get('workshop')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER)
+  @ApiOperation({ summary: 'Sex nuqtasi va doirasi — belgilash joyini xaritada ko‘rish uchun' })
+  async workshop(@CurrentUser() user: AuthUser) {
+    return this.attendance.workshop(this.companyId(user));
+  }
+
   @Get('today')
   @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER)
   @ApiOperation({ summary: 'Kun taxtasi: kim keldi, kim kechikdi, kim yo‘q' })

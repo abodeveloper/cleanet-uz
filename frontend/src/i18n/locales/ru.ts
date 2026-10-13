@@ -11362,6 +11362,18 @@ export const ru: TranslationSchema = {
       monthSummary: 'Дней: {{worked}} · опозданий: {{late}} · пропусков: {{absent}}',
     },
     distance: { m: '{{n}} м', km: '{{n}} км' },
+    place: {
+      title: 'Место отметки',
+      inside: 'в зоне цеха',
+      recorded: 'место записано',
+      away: { m: '{{n}} м от цеха', km: '{{n}} км от цеха' },
+      view: 'Показать на карте',
+      short: 'Карта',
+      accuracy: 'точность ±{{meters}} м',
+      legendMark: 'Точка отметки',
+      legendWorkshop: 'Зона цеха',
+      markedFrom: 'Место отметки: {{place}}',
+    },
     reminder: {
       text: 'Отметьте приход на работу',
       schedule: 'Рабочее время: {{start}} – {{end}}',

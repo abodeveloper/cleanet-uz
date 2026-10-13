@@ -2646,6 +2646,20 @@ qurilma ham) — aks holda «kechikdi» ikki usulda ikki xil hisoblanardi.
   ochmaydi. `review` — GPS yomon ishlaydigan bino uchun: eski yo'l,
   rahbar/menejer tasdiqlaydi yoki rad etadi («Sozlamalar → Davomat → Sex
   joyi» dagi o'chirgich). Qurilmada joy so'ralmaydi.
+- **Belgilash JOYI ekranda ko'rinadi** (`AttendanceRecordView.checkInPlace`
+  / `checkOutPlace`, `placeText`, `AttendancePlaceDialog`). Joy bazaga doim
+  yozilardi, lekin faqat «rahbar ko'rib chiqadi» holatida bitta raqam bo'lib
+  chiqardi; foydalanuvchi: «haydovchida joy saqlanadi deyilgan, lekin
+  qayerdan belgilagani hech qayerda ko'rinmaydi». Endi kalendar oynasida har
+  vaqt yonida «Telefonda · sexdan 932 m uzoqda» (sexdan tashqarida — sariq),
+  rahbar va menejerda «Xarita» tugmasi: nuqta, telefon xatoligi va sex
+  doirasi (`GET /attendance/workshop`). «Bugun» jadvalida sexdan tashqarida
+  belgilagan xodimda neytral «Belgilangan joy: …» qatori — hukm emas,
+  ma'lumot. Sexga nisbatan holat belgilash PAYTIDA muzlatiladi
+  (`check_in_meta.zone`, `isInsideWorkshop`) — sex nuqtasi keyin o'zgarsa
+  o'tgan kunlar qayta hukm qilinmaydi; eski yozuvda faqat masofa. Leaflet:
+  oyna portalda kech chiziladi (konteyner `useState` ref), chegaralar
+  `toBounds` bilan — `circle.getBounds()` joylashmagan xaritada yiqiladi.
 - **Joy HAMMA lavozimda tekshiriladi — istisno faqat SOZLAMADAN**
   (`rules.locationFreeRoles`, default bo'sh; `isLocationBound(role,
   freeRoles)`). Ilgari haydovchi va joyida yuvuvchi kodda qotirib ozod

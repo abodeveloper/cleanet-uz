@@ -11353,6 +11353,18 @@ export const en: TranslationSchema = {
       monthSummary: 'Days: {{worked}} · late: {{late}} · absent: {{absent}}',
     },
     distance: { m: '{{n}} m', km: '{{n}} km' },
+    place: {
+      title: 'Check-in location',
+      inside: 'at the workshop',
+      recorded: 'location recorded',
+      away: { m: '{{n}} m from the workshop', km: '{{n}} km from the workshop' },
+      view: 'Show on map',
+      short: 'Map',
+      accuracy: 'accuracy ±{{meters}} m',
+      legendMark: 'Check-in point',
+      legendWorkshop: 'Workshop zone',
+      markedFrom: 'Checked in from: {{place}}',
+    },
     reminder: {
       text: 'Mark your arrival',
       schedule: 'Working hours: {{start}} – {{end}}',

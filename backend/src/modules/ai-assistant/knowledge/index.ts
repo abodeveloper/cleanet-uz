@@ -1473,7 +1473,10 @@ o‘chiq); o‘chiq bo‘lsa menyu bandi ham yo‘q.
   Joy HAMMA lavozimda tekshiriladi (haydovchi va joyida yuvuvchida ham);
   rahbar ayrim lavozimlarni «Joyi tekshirilmaydigan lavozimlar» ga qo‘shsa
   — ularning joyi yoziladi, lekin tekshirilmaydi. Korxonadagi qurilmada
-  joy so‘ralmaydi.
+  joy so‘ralmaydi. Rahbar va menejer xodim QAYERDAN belgilaganini ko‘radi:
+  «Tabel» da xodimni, keyin kunni bossangiz har vaqt yonida «sex hududida»
+  yoki «sexdan … uzoqda» yoziladi, «Xarita» tugmasi esa nuqtani va sex
+  hududini xaritada ko‘rsatadi.
 - Ketishni unutgan xodimning kuni YO‘QOLMAYDI: «ketish belgilanmagan»
   bo‘lib turadi, rahbar vaqtni sabab bilan qo‘lda kiritadi.
 - Kelmagan kunga rahbar sabab qo‘yadi: «Sababli» (kasal, ruxsat olgan,

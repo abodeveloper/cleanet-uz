@@ -11428,6 +11428,18 @@ export const uzLatn = {
       monthSummary: 'Kelgan kun: {{worked}} · kechikish: {{late}} · kelmagan: {{absent}}',
     },
     distance: { m: '{{n}} m', km: '{{n}} km' },
+    place: {
+      title: 'Belgilash joyi',
+      inside: 'sex hududida',
+      recorded: 'joy yozilgan',
+      away: { m: 'sexdan {{n}} m uzoqda', km: 'sexdan {{n}} km uzoqda' },
+      view: 'Xaritada ko‘rish',
+      short: 'Xarita',
+      accuracy: 'aniqlik ±{{meters}} m',
+      legendMark: 'Belgilangan nuqta',
+      legendWorkshop: 'Sex hududi',
+      markedFrom: 'Belgilangan joy: {{place}}',
+    },
     reminder: {
       text: 'Ishga kelganingizni belgilang',
       schedule: 'Ish vaqti: {{start}} – {{end}}',

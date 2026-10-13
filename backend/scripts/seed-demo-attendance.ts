@@ -320,8 +320,8 @@ async function main() {
         const geo =
           source === 'phone'
             ? plan.kind === 'review'
-              ? { lat: 41.3121, lng: 69.2901, accuracy: 25, distance: 850 }
-              : { lat: 41.3055, lng: 69.2835, accuracy: 12, distance: 18 }
+              ? { lat: 41.3121, lng: 69.2901, accuracy: 25, distance: 850, zone: 'out' }
+              : { lat: 41.3055, lng: 69.2835, accuracy: 12, distance: 18, zone: 'in' }
             : { similarity: 0.62 + jitter(seed + 'q', 20) / 100 };
         const rec = await recRepo.save(
           recRepo.create({
@@ -338,7 +338,7 @@ async function main() {
                   editedByName: admin.fullName,
                   editedAt: at(day, 12).toISOString(),
                 }
-              : { seed: MARK, ...(plan.kind === 'review' ? { lat: 41.3121, lng: 69.2901, accuracy: 25, distance: 850 } : geo) }) as never,
+              : { seed: MARK, ...(plan.kind === 'review' ? { lat: 41.3121, lng: 69.2901, accuracy: 25, distance: 850, zone: 'out' } : geo) }) as never,
             checkOutMeta: checkOut ? ({ seed: MARK } as never) : null,
             lateMinutes: lateMinutesFor(schedule, day, finalIn),
             earlyLeaveMinutes: checkOut

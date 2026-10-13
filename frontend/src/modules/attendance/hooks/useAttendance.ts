@@ -18,6 +18,7 @@ export const attendanceKeys = {
   history: (userId: string, date: string) => ['attendance', 'history', userId, date] as const,
   settings: ['attendance', 'settings'] as const,
   kiosks: ['attendance', 'kiosks'] as const,
+  workshop: ['attendance', 'workshop'] as const,
 };
 
 export function useAttendanceMe(enabled = true) {
@@ -133,3 +134,11 @@ export const useCreateAttendanceKiosk = () =>
 
 export const useRevokeAttendanceKiosk = () =>
   useAttendanceMutation((id: string) => attendanceApi.revokeKiosk(id));
+
+/** Sex nuqtasi — xaritadagi oyna ochilganda so'raladi. */
+export const useAttendanceWorkshop = () =>
+  useQuery({
+    queryKey: attendanceKeys.workshop,
+    queryFn: attendanceApi.workshop,
+    staleTime: 5 * 60_000,
+  });

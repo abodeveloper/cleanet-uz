@@ -25,6 +25,7 @@ import {
   todayMetrics,
   todayVerdict,
   distanceText,
+  placeText,
   workshopPosition,
 } from './attendance-text';
 import type { AttendanceTimesheetTotals, AttendanceTodaySummary } from './types';
@@ -458,5 +459,20 @@ describe('sexga nisbatan joy (ekrandagi belgi)', () => {
     expect(edge.inside).toBe(false);
     const screen = read('components', 'attendance', 'AttendanceCheckScreen.tsx');
     expect(screen).not.toContain('okWithin');
+  });
+});
+
+describe('belgilash joyi ekranda ko\'rinadi', () => {
+  it('joy so\'z bilan aytiladi va kalendar uni chizadi', () => {
+    expect(placeText({ distance: 18, zone: 'in' })).toEqual({ key: 'attendance.place.inside' });
+    expect(placeText({ distance: 932, zone: 'out' })).toEqual({
+      key: 'attendance.place.away.m',
+      params: { n: 932 },
+    });
+    expect(placeText({ distance: 3100, zone: 'out' }).key).toBe('attendance.place.away.km');
+    // Joy bazada yotib, ekranda ko'rinmasdi (haydovchi qayerdan belgilagani).
+    const calendar = read('components', 'attendance', 'AttendanceMonthCalendar.tsx');
+    expect(calendar).toContain('r.checkInPlace');
+    expect(calendar).toContain('AttendancePlaceDialog');
   });
 });

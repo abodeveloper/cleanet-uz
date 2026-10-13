@@ -35,6 +35,7 @@ import {
   isAttendanceTracked,
   isLocationBound,
   isWorkDay,
+  isInsideWorkshop,
   judgeLocation,
   locationRejection,
   lateMinutesFor,
@@ -111,6 +112,13 @@ export interface AttendanceRecordView {
   /** Sex nuqtasigacha masofa (metr) — joy yozilgan va sex joyi sozlangan bo'lsa. */
   checkInDistance: number | null;
   checkOutDistance: number | null;
+  /**
+   * QAYERDAN belgilangani (telefon). Joyi tekshirilmaydigan lavozimda ham
+   * to'ladi: «joy yoziladi» degan va'da ekranda ko'rinishi uchun — ilgari u
+   * faqat bazada yotardi (foydalanuvchi topgan).
+   */
+  checkInPlace: AttendancePlace | null;
+  checkOutPlace: AttendancePlace | null;
   absenceKind: string | null;
   /** Kelmagan kunning izohi (yoki eski yozuvlardagi umumiy izoh). */
   note: string | null;
@@ -121,6 +129,16 @@ export interface AttendanceRecordView {
   checkInPhotoId: string | null;
   checkOutPhotoId: string | null;
   edited: boolean;
+}
+
+export interface AttendancePlace {
+  lat: number;
+  lng: number;
+  accuracy: number | null;
+  /** Sex nuqtasigacha, metr (sex joyi sozlangan bo'lsa). */
+  distance: number | null;
+  /** Belgilash paytidagi hukm; eski yozuvlarda yo'q. */
+  zone: 'in' | 'out' | null;
 }
 
 export interface AttendanceEditInfo {
@@ -208,6 +226,20 @@ export class AttendanceService {
     }
   }
 
+  /** Belgilash joyi — telefonda belgilangan va joy kelgan bo'lsa. */
+  private placeOf(meta: AttendanceMarkMeta | null): AttendancePlace | null {
+    if (!meta || typeof meta.lat !== 'number' || typeof meta.lng !== 'number') {
+      return null;
+    }
+    return {
+      lat: meta.lat,
+      lng: meta.lng,
+      accuracy: meta.accuracy ?? null,
+      distance: meta.distance ?? null,
+      zone: meta.zone ?? null,
+    };
+  }
+
   toView(r: AttendanceRecord): AttendanceRecordView {
     return {
       id: r.id,
@@ -224,6 +256,8 @@ export class AttendanceService {
       reviewReasons: r.reviewReasons ?? [],
       checkInDistance: r.checkInMeta?.distance ?? null,
       checkOutDistance: r.checkOutMeta?.distance ?? null,
+      checkInPlace: this.placeOf(r.checkInMeta),
+      checkOutPlace: this.placeOf(r.checkOutMeta),
       absenceKind: r.absenceKind,
       note: r.note,
       checkInEdit: this.editInfo(r.checkInSource, r.checkInMeta, r.note),
@@ -820,6 +854,10 @@ export class AttendanceService {
     const meta: AttendanceMarkMeta = {
       ...(geo ? { lat: geo.lat, lng: geo.lng, accuracy: geo.accuracy } : {}),
       ...(location.distance !== null ? { distance: location.distance } : {}),
+      // Hukm qilinmaydigan lavozimda ham yoziladi — iz ko'rinib tursin.
+      ...(geo && ctx.rules.location
+        ? { zone: isInsideWorkshop(ctx.rules.location, geo) ? 'in' : 'out' }
+        : {}),
       ...input.meta,
     };
     const flags = location.reasons.map((r) => `${direction}:${r}`);
@@ -1512,6 +1550,12 @@ export class AttendanceService {
   }
 
   // ── Sozlama ─────────────────────────────────────────────────────────────
+
+  /** Sex nuqtasi (yoki `null`) — rahbar/menejer belgilash joyini xaritada ko'radi. */
+  async workshop(companyId: string) {
+    const ctx = await this.loadCompany(companyId);
+    return { location: ctx.rules.location };
+  }
 
   async settings(companyId: string) {
     const ctx = await this.loadCompany(companyId);

@@ -91,6 +91,14 @@ export const attendanceApi = {
   updateSettings: (input: { enabled?: boolean; rules?: AttendanceRules }) =>
     api.put<AttendanceSettings>('/attendance/settings', input).then((r) => r.data),
 
+  /** Sex nuqtasi (rahbar va menejer) — belgilash joyini xaritada ko'rish uchun. */
+  workshop: () =>
+    api
+      .get<{ location: { lat: number; lng: number; radius: number } | null }>(
+        '/attendance/workshop',
+      )
+      .then((r) => r.data),
+
   kiosks: () =>
     api.get<AttendanceKiosk[]>('/attendance/kiosks').then((r) => r.data),
 

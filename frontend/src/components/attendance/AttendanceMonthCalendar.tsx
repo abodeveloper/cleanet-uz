@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, History, Pencil } from 'lucide-react';
+import { ChevronDown, History, MapPin, Pencil } from 'lucide-react';
 import { useFormatDate, useTranslation } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -8,15 +8,21 @@ import {
   dayStatus,
   durationText,
   formatTimeOf,
+  placeText,
   useAttendanceHistory,
   useMyAttendanceDayHistory,
   type AttendanceDay,
   type AttendanceEditInfo,
+  type AttendancePlace,
   type AttendanceTimesheetRow,
   type AttendanceTone,
 } from '@/modules/attendance';
 import { AttendanceHistoryList } from './AttendanceHistoryList';
 import { AttendancePhotoButton } from './AttendancePhotoButton';
+import {
+  AttendancePlaceDialog,
+  type AttendancePlaceTarget,
+} from './AttendancePlaceDialog';
 import {
   AttendancePhotoLightbox,
   type AttendancePhotoTarget,
@@ -75,11 +81,13 @@ function DayDetail({
   viewer,
   historyOpen,
   onPhoto,
+  onPlace,
 }: {
   day: AttendanceDay;
   viewer: AttendanceCalendarViewer;
   historyOpen: boolean;
   onPhoto: (target: AttendancePhotoTarget) => void;
+  onPlace: (target: AttendancePlaceTarget) => void;
 }) {
   const { t } = useTranslation();
   const { formatDateAbsolute } = useFormatDate();
@@ -101,12 +109,36 @@ function DayDetail({
     hint?: string | null,
     edit?: AttendanceEditInfo | null,
     photoId?: string | null,
+    place?: AttendancePlace | null,
   ) => (
     <div className="flex items-baseline gap-3">
       <dt className="w-16 shrink-0 text-xs text-muted-foreground">{label}</dt>
       <dd className="min-w-0 text-sm">
         <span className="font-semibold tabular-nums">{value}</span>
         {hint && <span className="ml-2 text-xs text-muted-foreground">{hint}</span>}
+        {/* QAYERDAN belgilagani: joyi tekshirilmaydigan lavozimda ham. */}
+        {place && (
+          <span
+            className={cn(
+              'ml-2 text-xs',
+              place.zone === 'out' ? 'font-medium text-amber-700 dark:text-amber-400' : 'text-muted-foreground',
+            )}
+          >
+            · {t(placeText(place).key, placeText(place).params)}
+          </span>
+        )}
+        {place && viewer.kind === 'manager' && (
+          <button
+            type="button"
+            onClick={() => onPlace({ place, caption: `${label} ${value}` })}
+            title={t('attendance.place.view')}
+            aria-label={t('attendance.place.view')}
+            className="ml-2 inline-flex h-6 items-center gap-1 rounded-full bg-muted px-2 align-middle text-[11px] font-medium text-foreground/70 transition hover:bg-muted/70"
+          >
+            <MapPin className="size-3" />
+            {t('attendance.place.short')}
+          </button>
+        )}
         {photoId && viewer.kind === 'manager' && (
           <span className="ml-2 inline-block align-middle">
             <AttendancePhotoButton
@@ -155,6 +187,7 @@ function DayDetail({
               r.checkInSource && t(`attendance.source.${r.checkInSource}`),
               r.checkInEdit,
               r.checkInPhotoId,
+              r.checkInPlace,
             )}
             {line(
               t('attendance.columns.checkOut'),
@@ -168,6 +201,7 @@ function DayDetail({
                   ),
               r.checkOutAt ? r.checkOutEdit : null,
               r.checkOutAt ? r.checkOutPhotoId : null,
+              r.checkOutAt ? r.checkOutPlace : null,
             )}
             {worked && line(t('attendance.columns.worked'), t(worked.key, worked.params))}
           </dl>
@@ -263,6 +297,7 @@ export function AttendanceMonthCalendar({
       null,
   );
   const [photo, setPhoto] = useState<AttendancePhotoTarget | null>(null);
+  const [place, setPlace] = useState<AttendancePlaceTarget | null>(null);
   const day = row.days.find((d) => d.workDate === selected) ?? null;
 
   return (
@@ -351,9 +386,11 @@ export function AttendanceMonthCalendar({
           viewer={viewer}
           historyOpen={day.workDate === focusDate}
           onPhoto={setPhoto}
+          onPlace={setPlace}
         />
       )}
       {photo && <AttendancePhotoLightbox target={photo} onClose={() => setPhoto(null)} />}
+      {place && <AttendancePlaceDialog target={place} onClose={() => setPlace(null)} />}
     </div>
   );
 }

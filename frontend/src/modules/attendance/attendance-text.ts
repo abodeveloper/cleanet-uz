@@ -420,3 +420,17 @@ export function distanceText(meters: number): TextKey {
         params: { n: (meters / 1000).toFixed(1).replace('.', ',') },
       };
 }
+
+/**
+ * Belgilash joyi so'z bilan: «sex hududida» yoki «sexdan 3,1 km uzoqda».
+ * Hukm belgilash PAYTIDA yozilgan (`zone`); eski yozuvda faqat masofa bor.
+ */
+export function placeText(place: {
+  distance: number | null;
+  zone: 'in' | 'out' | null;
+}): TextKey {
+  if (place.zone === 'in') return { key: 'attendance.place.inside' };
+  if (place.distance == null) return { key: 'attendance.place.recorded' };
+  const d = distanceText(place.distance);
+  return { key: `attendance.place.away.${d.key.endsWith('km') ? 'km' : 'm'}`, params: d.params };
+}

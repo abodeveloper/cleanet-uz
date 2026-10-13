@@ -52,6 +52,7 @@ import {
   useReviewAttendance,
   type AttendanceGroup,
   type AttendanceTodayRow,
+  placeText,
 } from '@/modules/attendance';
 import { useAuthStore } from '@/stores/auth-store';
 import { AttendancePhotoButton } from './AttendancePhotoButton';
@@ -321,6 +322,15 @@ export function AttendanceTodayBoard() {
                   </span>
                 )}
               </div>
+            )}
+            {/* Sexdan tashqarida belgilagan (joyi tekshirilmaydigan lavozim) —
+                hukm emas, ma'lumot: rahbar qayerdan belgilanganini ko'rsin. */}
+            {group !== 'review' && rec?.checkInPlace?.zone === 'out' && (
+              <p className="text-muted-foreground">
+                {t('attendance.place.markedFrom', {
+                  place: t(placeText(rec.checkInPlace).key, placeText(rec.checkInPlace).params),
+                })}
+              </p>
             )}
             {group === 'review' && rec && (
               <p className="text-amber-700 dark:text-amber-400">
