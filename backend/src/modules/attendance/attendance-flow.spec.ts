@@ -48,7 +48,9 @@ describe('davomat oqimi', () => {
     // Xom kadr saqlanmaydi: har ikki yo'l `shrinkPhoto` dan o'tadi.
     expect(service).toContain('photo: await this.shrinkPhoto(input.front)');
     expect(kiosk).toContain('photo: await this.attendance.shrinkPhoto(frame)');
-    expect(service).toContain('ATTENDANCE_PHOTO_RETENTION_DAYS');
+    // Muddat korxona sozlamasidan; tozalash ham har korxona o'zinikida.
+    expect(service).toContain('photoRetentionDays(');
+    expect(service).toContain('c.attendance_photo_retention_days');
     expect(service).toMatch(/@Cron\([^)]*\)\s*async purgeExpired/);
   });
 
@@ -64,8 +66,9 @@ describe('davomat oqimi', () => {
   it('kadr chiptada qolmaydi; suratlar qo‘lda tuzatishda O‘CHIRILMAYDI (tarixda qoladi)', () => {
     expect(kiosk).toContain('{ photo: null }');
     // Yagona o'chirish — muddati o'tganlarni tozalash.
-    expect(service.match(/photoRepo\.delete\(/g)).toHaveLength(1);
-    expect(service).toContain('photoRepo.delete({ createdAt: LessThan(this.photoCutoff()) })');
+    expect(service.match(/photoRepo\.delete\(/g)).toBeNull();
+    expect(service.match(/DELETE FROM attendance_photos/g)).toHaveLength(1);
+    expect(service).toContain('make_interval(days => c.attendance_photo_retention_days)');
   });
 
   it('davomatni o‘zgartiradigan HAR yo‘l tarixga yozadi', () => {

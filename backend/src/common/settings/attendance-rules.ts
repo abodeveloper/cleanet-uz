@@ -130,6 +130,16 @@ export const UZ_FIXED_HOLIDAYS: { monthDay: string; name: string }[] = [
  * xodimga bitta raqam aytiladi va biometrik rasm abadiy yotmaydi.
  */
 export const ATTENDANCE_PHOTO_RETENTION_DAYS = 90;
+/** Korxona sozlashi mumkin bo'lgan oraliq (kun). Cheksiz YO'Q — yuz surati. */
+export const ATTENDANCE_PHOTO_RETENTION_LIMITS = { min: 7, max: 365 } as const;
+
+/** Korxona qiymati — oraliqqa qisilgan; yo'q yoki buzuq bo'lsa standart. */
+export function photoRetentionDays(value: unknown): number {
+  const n = Math.floor(Number(value));
+  if (!Number.isFinite(n) || n <= 0) return ATTENDANCE_PHOTO_RETENTION_DAYS;
+  const { min, max } = ATTENDANCE_PHOTO_RETENTION_LIMITS;
+  return Math.min(max, Math.max(min, n));
+}
 
 export const ATTENDANCE_RADIUS_LIMITS = { min: 30, max: 2000, default: 150 };
 export const ATTENDANCE_GRACE_MAX = 120;

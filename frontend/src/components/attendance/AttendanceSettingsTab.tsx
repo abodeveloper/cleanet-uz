@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   CalendarCheck2,
   Check,
@@ -425,7 +426,14 @@ export function AttendanceSettingsTab() {
                 </span>
               </p>
               <p className="text-sm text-muted-foreground">
-                {t('attendance.settings.description')}
+                {t('attendance.settings.description')}{' '}
+                {t('attendance.settings.photoNote', {
+                  days: data.photoRetentionDays ?? 90,
+                })}{' '}
+                {/* Muddat «Jurnal muddati» da sozlanadi — shu yerda emas. */}
+                <Link to="/settings?tab=retention" className="font-medium underline">
+                  {t('attendance.settings.photoNoteLink')}
+                </Link>
               </p>
             </div>
             <Switch

@@ -262,6 +262,8 @@ export interface AttendanceSettings {
   enabledAt: string | null;
   /** Yuz modeli serverda o'rnatilganmi — yo'q bo'lsa yoqib bo'lmaydi. */
   engineReady: boolean;
+  /** Belgilash surati necha kun saqlanadi (korxona sozlamasi). */
+  photoRetentionDays?: number;
   rules: AttendanceRules;
   staff: {
     userId: string;

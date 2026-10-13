@@ -164,6 +164,14 @@ export const companySettingsSchema = z
       },
       { message: '0–3650 kun oralig‘ida butun son kiriting (0 — cheksiz)' },
     ),
+    /** Davomat belgilash surati saqlash muddati: 7–365 kun. */
+    attendancePhotoRetentionDays: z.string().refine(
+      (val) => {
+        const n = Number(val);
+        return Number.isInteger(n) && n >= 7 && n <= 365;
+      },
+      { message: '7–365 kun oralig‘ida butun son kiriting' },
+    ),
     auditRetentionDays: z
       .string()
       .refine(

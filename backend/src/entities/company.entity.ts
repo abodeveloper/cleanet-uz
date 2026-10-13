@@ -293,6 +293,14 @@ export class Company {
   orderHistoryRetentionDays: number;
 
   /**
+   * Davomat belgilash surati necha kun saqlanadi (7–365, standart 90).
+   * Avval kodda qotirilgan edi; foydalanuvchi: «jurnal muddatida sozlansin».
+   * 0/cheksiz YO'Q — bu yuz surati, muddatsiz saqlanmaydi.
+   */
+  @Column({ name: 'attendance_photo_retention_days', type: 'int', default: 90 })
+  attendancePhotoRetentionDays: number;
+
+  /**
    * Ixtiyoriy korxona mijoz boti. Sozlanganda mijozlar shu botdan foydalanadi;
    * xodimlar platforma (Cleanet) botida qoladi.
    */

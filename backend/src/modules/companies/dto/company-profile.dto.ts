@@ -188,6 +188,15 @@ export class UpdateCompanyProfileDto {
   @Max(3650)
   orderHistoryRetentionDays?: number;
 
+  /** Davomat belgilash surati necha kun saqlanadi (7–365). */
+  @ApiPropertyOptional({ minimum: 7, maximum: 365, default: 90 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(7)
+  @Max(365)
+  attendancePhotoRetentionDays?: number;
+
   /** Audit jurnallarini saqlash muddati (kun). Min 30, max 3650. */
   @ApiPropertyOptional({ minimum: 30, maximum: 3650, default: 365 })
   @IsOptional()

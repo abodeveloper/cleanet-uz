@@ -60,6 +60,8 @@ interface CompanyProfile {
   faceLoginRequired?: boolean;
   auditRetentionDays: number;
   orderHistoryRetentionDays?: number;
+  /** Davomat belgilash surati necha kun saqlanadi. */
+  attendancePhotoRetentionDays?: number;
   telegramCustomerBotEnabled?: boolean;
   telegramBotUsername?: string | null;
   telegramBotDescription?: string | null;
@@ -182,6 +184,7 @@ export const authApi = {
       ),
       auditRetentionDays: Number(data.auditRetentionDays) || 365,
       orderHistoryRetentionDays: Number(data.orderHistoryRetentionDays) || 0,
+      attendancePhotoRetentionDays: Number(data.attendancePhotoRetentionDays) || 90,
       telegramBotUsername: data.telegramBotUsername ?? '',
       telegramBotDescription: data.telegramBotDescription ?? '',
     };

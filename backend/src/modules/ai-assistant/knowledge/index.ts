@@ -1492,7 +1492,9 @@ o‘chiq); o‘chiq bo‘lsa menyu bandi ham yo‘q.
   sababi bor. O‘z davomatini o‘zi tuzatmaydi — menejernikini rahbar.
 - Har o‘zgarish TARIXDA qoladi: kim, qachon, nimadan nimaga va nega.
   Xodim o‘z tarixini «Mening davomatim» da kunni bosib ko‘radi.
-- Belgilash paytidagi surat saqlanadi (90 kun) — uni faqat rahbar va
+- Belgilash paytidagi surat saqlanadi (odatda 90 kun; muddatni rahbar
+  «Sozlamalar → Jurnal muddati → Davomat suratlari» da 7–365 kun
+  oralig'ida o'zgartiradi) — uni faqat rahbar va
   menejer ko‘radi, «haqiqatan kim belgiladi?» ni tekshirish uchun.
 - Rahbarning o‘zidan davomat so‘ralmaydi. Alohida xodimni ham ozod qilish
   yoki unga shaxsiy jadval (smena) berish mumkin.

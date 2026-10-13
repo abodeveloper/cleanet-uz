@@ -226,6 +226,7 @@ export class CompaniesService {
       faceLoginRequired: company.faceLoginRequired,
       auditRetentionDays: company.auditRetentionDays,
       orderHistoryRetentionDays: company.orderHistoryRetentionDays,
+      attendancePhotoRetentionDays: company.attendancePhotoRetentionDays,
       actionPermissions: company.actionPermissions,
       fieldRules: company.fieldRules,
       timingRules: resolveAllTimings(company.timingRules),
@@ -583,6 +584,10 @@ export class CompaniesService {
 
     if (dto.orderHistoryRetentionDays !== undefined) {
       company.orderHistoryRetentionDays = dto.orderHistoryRetentionDays;
+    }
+
+    if (dto.attendancePhotoRetentionDays !== undefined) {
+      company.attendancePhotoRetentionDays = dto.attendancePhotoRetentionDays;
     }
 
     if (dto.actionPermissions !== undefined) {
@@ -991,6 +996,7 @@ export class CompaniesService {
       warehouseLocations: resolveWarehouseLocations(company.warehouseLocations),
       auditRetentionDays: company.auditRetentionDays,
       orderHistoryRetentionDays: company.orderHistoryRetentionDays,
+      attendancePhotoRetentionDays: company.attendancePhotoRetentionDays,
       createdAt: company.createdAt,
       updatedAt: company.updatedAt,
       telegramCustomerBotEnabled: hasBot,

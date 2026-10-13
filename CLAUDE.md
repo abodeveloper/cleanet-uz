@@ -2762,8 +2762,15 @@ qurilma ham) — aks holda «kechikdi» ikki usulda ikki xil hisoblanardi.
   butun jamoa darhol «kelmagan» bo'lib chiqardi.
 - **Jadval kelgan paytda MUZLATILADI** (`scheduled_*`, `grace_minutes`):
   sozlama o'zgarsa o'tgan kunlarning hukmi o'zgarmasin.
-- **Belgilash SURATI saqlanadi — 90 kun** (`attendance_photos`,
-  `ATTENDANCE_PHOTO_RETENTION_DAYS`). Dastlab kadrlar umuman saqlanmasdi;
+- **Belgilash SURATI saqlanadi — muddati SOZLANADI**
+  (`companies.attendance_photo_retention_days`, 7–365, standart 90;
+  `photoRetentionDays`). Avval kodda 90 kun qotirilgan edi; foydalanuvchi:
+  «jurnal muddatida sozlansin». Sozlama «Sozlamalar → Jurnal muddati» da
+  (boshqa saqlash muddatlari yonida), davomat sahifasi faqat amaldagi
+  kunni aytib o'sha tabga havola beradi. Cheksiz (0) YO'Q — bu yuz surati.
+  Tozalash har korxona O'Z muddati bo'yicha, bitta so'rovda
+  (`purgeExpired`); `toView` uchun qiymat `loadCompany` da eslab qolinadi
+  (`attendance_photos`). Dastlab kadrlar umuman saqlanmasdi;
   foydalanuvchi «telefon yoki qurilma orqali belgilangan bo'lsa o'sha
   paytdagi surat saqlansin» degan — rahbar «haqiqatan kim belgiladi?» ni
   ko'rib tekshirishi uchun. Yuz rasmlari bilan BIR XIL qoidalar:

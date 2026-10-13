@@ -26,7 +26,7 @@ import {
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { DomainAuditService } from '../../common/services/domain-audit.service';
 import {
-  ATTENDANCE_PHOTO_RETENTION_DAYS,
+  photoRetentionDays,
   addDays,
   clockOf,
   minuteOfDayOf,
@@ -202,6 +202,7 @@ export class AttendanceService {
     });
     if (!company) throw new NotFoundException('Korxona topilmadi');
     const rules = resolveAttendanceRules(company.attendanceRules);
+    this.photoRetention.set(companyId, company.attendancePhotoRetentionDays);
     return {
       company,
       rules,
@@ -261,25 +262,38 @@ export class AttendanceService {
       note: r.note,
       checkInEdit: this.editInfo(r.checkInSource, r.checkInMeta, r.note),
       checkOutEdit: this.editInfo(r.checkOutSource, r.checkOutMeta, r.note),
-      checkInPhotoId: this.livePhotoId(r.checkInMeta, r.checkInAt),
-      checkOutPhotoId: this.livePhotoId(r.checkOutMeta, r.checkOutAt),
+      checkInPhotoId: this.livePhotoId(r.companyId, r.checkInMeta, r.checkInAt),
+      checkOutPhotoId: this.livePhotoId(r.companyId, r.checkOutMeta, r.checkOutAt),
       edited: Boolean(r.editedAt),
     };
   }
 
   // ── Belgilash surati ────────────────────────────────────────────────────
 
-  private photoCutoff(): Date {
-    return new Date(
-      Date.now() - ATTENDANCE_PHOTO_RETENTION_DAYS * 24 * 60 * 60_000,
-    );
+  /**
+   * Korxonaning surat saqlash muddati (kun). `toView` sinxron va korxonani
+   * yuklamaydi, shuning uchun qiymat `loadCompany` da eslab qolinadi; hali
+   * yuklanmagan bo'lsa — standart. Suratni O'CHIRISH esa bazadagi qiymat
+   * bo'yicha (`purgeExpired`), xotiraga qaramaydi.
+   */
+  private readonly photoRetention = new Map<string, number>();
+
+  private photoDays(companyId: string): number {
+    return photoRetentionDays(this.photoRetention.get(companyId));
+  }
+
+  private photoCutoff(companyId: string): Date {
+    return new Date(Date.now() - this.photoDays(companyId) * 24 * 60 * 60_000);
   }
 
   private livePhotoId(
+    companyId: string,
     meta: AttendanceMarkMeta | null,
     at: Date | null,
   ): string | null {
-    return meta?.photoId && at && at.getTime() > this.photoCutoff().getTime()
+    return meta?.photoId &&
+      at &&
+      at.getTime() > this.photoCutoff(companyId).getTime()
       ? meta.photoId
       : null;
   }
@@ -328,7 +342,9 @@ export class AttendanceService {
       .addSelect('p.photo')
       .where('p.id = :photoId', { photoId })
       .andWhere('p.companyId = :companyId', { companyId })
-      .andWhere('p.createdAt > :cutoff', { cutoff: this.photoCutoff() })
+      .andWhere('p.createdAt > :cutoff', {
+        cutoff: this.photoCutoff(companyId),
+      })
       .getOne();
     return row?.photo ?? null;
   }
@@ -462,7 +478,7 @@ export class AttendanceService {
       where: { companyId, userId, workDate },
       order: { createdAt: 'ASC' },
     });
-    const cutoff = this.photoCutoff().getTime();
+    const cutoff = this.photoCutoff(companyId).getTime();
     return events.map((e) => ({
       id: e.id,
       at: e.createdAt.toISOString(),
@@ -483,7 +499,13 @@ export class AttendanceService {
   /** Muddati o'tgan suratlar va ishlatilmagan sinovlar tozalanadi. */
   @Cron(CronExpression.EVERY_DAY_AT_4AM)
   async purgeExpired(): Promise<void> {
-    await this.photoRepo.delete({ createdAt: LessThan(this.photoCutoff()) });
+    // Har korxona O'Z muddati bo'yicha — bitta so'rovda.
+    await this.photoRepo.query(
+      `DELETE FROM attendance_photos p
+        USING companies c
+        WHERE c.id = p.company_id
+          AND p.created_at < now() - make_interval(days => c.attendance_photo_retention_days)`,
+    );
     await this.challengeRepo.delete({
       createdAt: LessThan(new Date(Date.now() - 24 * 60 * 60_000)),
     });
@@ -1586,6 +1608,7 @@ export class AttendanceService {
       enabled: ctx.company.attendanceEnabled,
       enabledAt: ctx.company.attendanceEnabledAt?.toISOString() ?? null,
       engineReady: this.faceAuth.engineReady(),
+      photoRetentionDays: this.photoDays(companyId),
       rules: ctx.rules,
       staff: users
         .filter(

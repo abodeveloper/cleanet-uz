@@ -776,6 +776,7 @@ export function SettingsPage() {
       timingRules: readTimingRules(),
       auditRetentionDays: "365",
       orderHistoryRetentionDays: "0",
+      attendancePhotoRetentionDays: "90",
       telegramBotUsername: "",
       telegramBotDescription: "",
       telegramBotToken: "",
@@ -840,6 +841,9 @@ export function SettingsPage() {
         auditRetentionDays: String(companyInfo.auditRetentionDays ?? 365),
         orderHistoryRetentionDays: String(
           companyInfo.orderHistoryRetentionDays ?? 0,
+        ),
+        attendancePhotoRetentionDays: String(
+          companyInfo.attendancePhotoRetentionDays ?? 90,
         ),
         telegramBotUsername: companyInfo.telegramBotUsername ?? "",
         telegramBotDescription: companyInfo.telegramBotDescription ?? "",
@@ -2254,6 +2258,16 @@ export function SettingsPage() {
                           "settings.company.orderHistoryRetention.label",
                         )}
                         hint={t("settings.company.orderHistoryRetention.hint")}
+                        type="number"
+                      />
+                      <FormInput<CompanySettingsFormData>
+                        name="attendancePhotoRetentionDays"
+                        label={t(
+                          "settings.company.attendancePhotoRetention.label",
+                        )}
+                        hint={t(
+                          "settings.company.attendancePhotoRetention.hint",
+                        )}
                         type="number"
                       />
                       <Button type="submit" disabled={isLoading}>
