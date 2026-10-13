@@ -53,21 +53,23 @@ export function KioskPairingDialog({
   const [name, setName] = useState('');
   const [pairing, setPairing] = useState<AttendanceKioskPairing | null>(null);
   const [copied, setCopied] = useState(false);
-  const renewKiosk = renew.mutate;
+  const renewKiosk = renew.mutateAsync;
   const kioskId = kiosk?.id;
 
   // Bir marta: takror so'rov (StrictMode) ekrandagi kodni o'ldirib qo'yardi.
+  // Natija PROMISE orqali olinadi: `mutate(…, { onSuccess })` chaqiruvi
+  // StrictMode'dagi qayta ulanishda javobini yo'qotadi va oyna abadiy
+  // «yuklanmoqda» bo'lib qolardi.
   const asked = useRef(false);
   useEffect(() => {
     if (!kioskId || asked.current) return;
     asked.current = true;
-    renewKiosk(kioskId, {
-      onSuccess: (p) => setPairing(p),
-      onError: (err) => {
+    renewKiosk(kioskId)
+      .then((p) => setPairing(p))
+      .catch((err) => {
         appToast.fromError(err);
         onClose();
-      },
-    });
+      });
     // Faqat oyna ochilganda: har renderda yangi kod eskisini o'ldirardi.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kioskId]);
@@ -93,10 +95,9 @@ export function KioskPairingDialog({
   /** Muddati o'tgan kod — O'SHA qurilmaga yangisi (yangi qator ochilmaydi). */
   const again = () => {
     if (!pairing) return;
-    renewKiosk(pairing.id, {
-      onSuccess: (p) => setPairing(p),
-      onError: (err) => appToast.fromError(err),
-    });
+    renewKiosk(pairing.id)
+      .then((p) => setPairing(p))
+      .catch((err) => appToast.fromError(err));
   };
 
   /** Kodli havola: planshetda ochilsa kod o'zi to'ldiriladi. */
