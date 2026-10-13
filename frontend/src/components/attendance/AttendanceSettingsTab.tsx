@@ -35,6 +35,7 @@ import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import {
   formatMinuteOfDay,
+  hasOwnHours,
   parseMinuteOfDay,
   useAttendanceKiosks,
   useAttendanceSettings,
@@ -250,7 +251,11 @@ export function AttendanceSettingsTab() {
   const dirty = JSON.stringify(toForm(data.rules)) !== JSON.stringify(form);
   const tracked = data.staff.filter((s) => !s.schedule?.exempt);
   const withoutFace = tracked.filter((s) => !s.hasFace);
-  const custom = data.staff.filter((s) => s.schedule && !s.schedule.exempt).length;
+  const custom = data.staff.filter(
+    (s) => !s.schedule?.exempt && hasOwnHours(s.schedule),
+  ).length;
+  // Joy faqat telefonda va sex nuqtasi belgilangan bo'lsa tekshiriladi.
+  const locationApplies = data.rules.methods.phone && Boolean(data.rules.location);
   const exempt = data.staff.length - tracked.length;
   const kioskList = kiosks.data ?? [];
 
@@ -320,7 +325,7 @@ export function AttendanceSettingsTab() {
   const scheduleLabel = (s: (typeof data.staff)[number]) => {
     const own = s.schedule;
     if (own?.exempt) return { text: t('attendance.schedule.exemptShort'), tone: 'muted' as const };
-    if (own) {
+    if (hasOwnHours(own) && own) {
       return {
         text: `${formatMinuteOfDay(own.workStart ?? data.rules.workStart)}–${formatMinuteOfDay(own.workEnd ?? data.rules.workEnd)}`,
         sub: own.workDays ? daysText(own.workDays) : null,
@@ -703,6 +708,9 @@ export function AttendanceSettingsTab() {
               <TableRow>
                 <TableHead>{t('attendance.columns.employee')}</TableHead>
                 <TableHead>{t('attendance.settings.columns.schedule')}</TableHead>
+                {locationApplies && (
+                  <TableHead>{t('attendance.schedule.locationColumn')}</TableHead>
+                )}
                 <TableHead>{t('attendance.settings.columns.face')}</TableHead>
                 <TableHead className="w-10" />
               </TableRow>
@@ -746,6 +754,33 @@ export function AttendanceSettingsTab() {
                           <p className="text-xs text-muted-foreground">{sch.sub}</p>
                         )}
                       </TableCell>
+                      {locationApplies && (
+                        <TableCell>
+                          {own?.exempt ? (
+                            <span className="text-sm text-muted-foreground">—</span>
+                          ) : (
+                            <>
+                              <p
+                                className={cn(
+                                  'text-sm',
+                                  s.locationChecked === false && 'text-muted-foreground',
+                                )}
+                              >
+                                {t(
+                                  s.locationChecked === false
+                                    ? 'attendance.schedule.locationFree'
+                                    : 'attendance.schedule.locationChecked',
+                                )}
+                              </p>
+                              {own?.location && (
+                                <p className="text-xs text-muted-foreground">
+                                  {t('attendance.schedule.locationOwn')}
+                                </p>
+                              )}
+                            </>
+                          )}
+                        </TableCell>
+                      )}
                       <TableCell>
                         {own?.exempt ? (
                           <span className="text-sm text-muted-foreground">—</span>
@@ -776,6 +811,7 @@ export function AttendanceSettingsTab() {
                               userId: s.userId,
                               fullName: s.fullName,
                               own,
+                              locationApplies,
                               effective: {
                                 workStart: own?.workStart ?? data.rules.workStart,
                                 workEnd: own?.workEnd ?? data.rules.workEnd,

@@ -389,7 +389,7 @@ export function AttendanceTodayBoard() {
                     setScheduling({
                       userId: r.userId,
                       fullName: r.fullName,
-                      own: r.customSchedule ? r.schedule : null,
+                      own: r.ownSchedule ?? (r.customSchedule ? r.schedule : null),
                       effective: r.schedule,
                     })
                   }

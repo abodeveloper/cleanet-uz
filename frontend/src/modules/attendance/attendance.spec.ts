@@ -14,6 +14,7 @@ import {
   durationText,
   formatMinuteOfDay,
   formatTimeOf,
+  hasOwnHours,
   isReminderTime,
   minutesUntilWorkEnd,
   monthRange,
@@ -409,6 +410,18 @@ describe('davomat — tarjimalar va ulanish', () => {
         glued: false,
       });
     }
+  });
+
+  it('joy tekshiruvi xodim bo‘yicha: jadvalda ko‘rinadi, oynada tanlanadi', () => {
+    const tab = read('components', 'attendance', 'AttendanceSettingsTab.tsx');
+    expect(tab).toContain("t('attendance.schedule.locationColumn')");
+    expect(tab).toContain('s.locationChecked === false');
+    const dialog = read('components', 'attendance', 'AttendanceScheduleDialog.tsx');
+    // Joyni o'zgartirish ish vaqtini muzlatmasin: vaqt faqat tegilganda yoziladi.
+    expect(dialog).toContain('if (hoursTouched) {');
+    expect(dialog).toContain("if (location !== 'role') out.location = location;");
+    expect(hasOwnHours({ location: 'free' } as never)).toBe(false);
+    expect(hasOwnHours({ workDays: [1] })).toBe(true);
   });
 
   it('eslatma faqat ish vaqti atrofida: bir soat oldindan ish tugaguncha', () => {

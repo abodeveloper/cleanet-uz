@@ -2694,6 +2694,18 @@ qurilma ham) — aks holda «kechikdi» ikki usulda ikki xil hisoblanardi.
   Ozod xodimga «sizda joy tekshirilmaydi» deb AYTILMAYDI (ichki sozlama,
   ekranga ortiqcha izoh), lekin joyi yozilayotgani yashirilmaydi: belgi
   «Joy yozib olinadi» deydi (avval noaniq «Joy aniqlandi» edi).
+  **Xodim bo'yicha ham** (`users.attendance_schedule.location`:
+  `checked` | `free`, yo'q = lavozimi bo'yicha) — shaxsiy qoida lavozim
+  sozlamasidan USTUN, ikkala tomonga: bitta lavozim ichida ham ish
+  turlicha (bir haydovchi sexdan chiqadi, boshqasi uyidan). Qaror BITTA
+  joyda: `isLocationBound(role, freeRoles, override)`; servisda
+  `locationBound(ctx, user)`. Tanlov xodim jadvali oynasida («Joy
+  tekshiruvi»), «Xodimlar jadvali»da har xodimda amaldagi holat «Joy»
+  ustunida («shaxsiy» belgisi bilan); ustun faqat telefon usuli yoniq va
+  sex nuqtasi belgilangan korxonada. Joy qoidasi JADVAL EMAS
+  (`hasOwnHours`): faqat shu saqlansa xodim «korxona jadvali»da qoladi —
+  oyna ish vaqtini faqat TEGILGANDA yozadi, aks holda joyni o'zgartirish
+  jadvalni korxonanikidan uzib muzlatardi.
 - **Ketishni unutgan kun YO'QOLMAYDI** (`missingCheckout`); rahbar vaqtni
   sabab bilan qo'lda kiritadi. Xato bosilgan «ketdim» — o'sha kuni yana
   «keldim» ketishni bekor qiladi.

@@ -12,6 +12,8 @@ import {
   resolveAttendanceRules,
   resolveDayState,
   resolveSchedule,
+  hasOwnHours,
+  isLocationBound,
   sanitizeUserSchedule,
   isOpenCheckIn,
   kioskStep,
@@ -81,6 +83,15 @@ describe('davomat qoidalari', () => {
       expect(s.workStart).toBe(14 * 60);
       expect(s.workEnd).toBe(ATTENDANCE_DEFAULTS.workEnd);
       expect(sanitizeUserSchedule({})).toBeNull();
+      // Joy qoidasi — jadval emas: faqat shu saqlansa ish vaqti korxonaniki.
+      expect(sanitizeUserSchedule({ location: 'free' })).toEqual({ location: 'free' });
+      expect(sanitizeUserSchedule({ location: 'junk' })).toBeNull();
+      expect(hasOwnHours({ location: 'free' })).toBe(false);
+      expect(hasOwnHours({ workStart: 600 })).toBe(true);
+      // Shaxsiy qoida lavozim sozlamasidan USTUN — ikkala tomonga.
+      expect(isLocationBound('driver', ['driver'])).toBe(false);
+      expect(isLocationBound('driver', ['driver'], 'checked')).toBe(true);
+      expect(isLocationBound('operator', [], 'free')).toBe(false);
     });
 
     it('rahbardan va ozod qilingan xodimdan davomat so‘ralmaydi', () => {

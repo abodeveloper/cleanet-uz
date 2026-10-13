@@ -51,6 +51,8 @@ export interface AttendanceHoliday {
 
 export interface AttendanceUserSchedule {
   exempt?: boolean;
+  /** Shaxsiy joy qoidasi; yo'q bo'lsa — lavozimi bo'yicha. */
+  location?: 'checked' | 'free';
   workStart?: number;
   workEnd?: number;
   workDays?: number[];
@@ -206,6 +208,8 @@ export interface AttendanceTodayRow extends AttendanceDay {
   avatarUrl: string | null;
   hasFace: boolean;
   customSchedule: boolean;
+  /** Xom shaxsiy sozlama (ish vaqti va/yoki joy qoidasi). */
+  ownSchedule?: AttendanceUserSchedule | null;
   /** Bugun shu hisobdan yuz mos kelmay rad etilgan urinishlar soni. */
   rejectedAttempts?: number;
   schedule: { workStart: number; workEnd: number; workDays: number[] };
@@ -265,6 +269,8 @@ export interface AttendanceSettings {
     role: string;
     avatarUrl?: string | null;
     hasFace: boolean;
+    /** Telefonda belgilaganda joyi tekshiriladimi (shaxsiy > lavozim). */
+    locationChecked?: boolean;
     schedule: AttendanceUserSchedule | null;
   }[];
 }

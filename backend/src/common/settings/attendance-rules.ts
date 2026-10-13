@@ -139,8 +139,17 @@ export const ATTENDANCE_REPEAT_LIMITS = { min: 1, max: 240 };
  * Xodimning shaxsiy jadvali — korxona jadvalini ALMASHTIRADI (faqat
  * berilgan maydonlar). `exempt` — davomat umuman so'ralmaydi.
  */
+/** Xodimning SHAXSIY joy qoidasi; yo'q bo'lsa — lavozimi bo'yicha. */
+export type AttendanceLocationOverride = 'checked' | 'free';
+
 export interface AttendanceUserSchedule {
   exempt?: boolean;
+  /**
+   * Joy tekshiruvi shu xodimga alohida: lavozim sozlamasidan USTUN.
+   * Bitta lavozim ichida ham ish turlicha — ba'zi haydovchi sexdan
+   * chiqadi, ba'zisi uyidan yo'lga tushadi.
+   */
+  location?: AttendanceLocationOverride;
   workStart?: number;
   workEnd?: number;
   workDays?: number[];
@@ -280,7 +289,19 @@ export function sanitizeUserSchedule(
   if (end !== null) out.workEnd = end;
   const days = weekDays(input.workDays);
   if (days) out.workDays = days;
+  if (input.location === 'checked' || input.location === 'free') {
+    out.location = input.location;
+  }
   return Object.keys(out).length > 0 ? out : null;
+}
+
+/** Xodimda O'Z ish vaqti/kunlari bormi (faqat joy qoidasi — jadval emas). */
+export function hasOwnHours(schedule?: AttendanceUserSchedule | null): boolean {
+  return (
+    schedule?.workStart !== undefined ||
+    schedule?.workEnd !== undefined ||
+    schedule?.workDays !== undefined
+  );
 }
 
 export function resolveSchedule(
@@ -337,7 +358,11 @@ export const ATTENDANCE_LOCATION_ROLES: readonly string[] = [
 export function isLocationBound(
   role: UserRole | string,
   freeRoles: readonly string[] = [],
+  /** Xodimning shaxsiy qoidasi — lavozimnikidan ustun. */
+  override?: AttendanceLocationOverride | null,
 ): boolean {
+  if (override === 'checked') return true;
+  if (override === 'free') return false;
   return !freeRoles.includes(role);
 }
 
@@ -515,10 +540,15 @@ export function judgeLocation(input: {
   geo: GeoFix | null;
   /** Korxona ozod qilgan lavozimlar (`rules.locationFreeRoles`). */
   freeRoles?: readonly string[];
+  /** Xodimning shaxsiy joy qoidasi (`attendance_schedule.location`). */
+  override?: AttendanceLocationOverride | null;
 }): { reasons: AttendanceReviewReason[]; distance: number | null } {
   const { location, role, geo } = input;
   const distance = location && geo ? distanceMeters(location, geo) : null;
-  if (!location || !isLocationBound(role, input.freeRoles)) {
+  if (
+    !location ||
+    !isLocationBound(role, input.freeRoles, input.override)
+  ) {
     return { reasons: [], distance };
   }
   if (!geo || distance === null) return { reasons: ['no_location'], distance };

@@ -352,6 +352,17 @@ export function minutesUntilWorkEnd(
   return left > schedule.graceMinutes ? left : 0;
 }
 
+/** Xodimda O'Z ish vaqti/kunlari bormi (faqat joy qoidasi — jadval emas). */
+export function hasOwnHours(
+  schedule?: { workStart?: number; workEnd?: number; workDays?: number[] } | null,
+): boolean {
+  return (
+    schedule?.workStart !== undefined ||
+    schedule?.workEnd !== undefined ||
+    schedule?.workDays !== undefined
+  );
+}
+
 /** Eslatma ish boshlanishidan shuncha daqiqa OLDIN chiqa boshlaydi. */
 export const REMINDER_LEAD_MINUTES = 60;
 

@@ -1472,7 +1472,11 @@ o‘chiq); o‘chiq bo‘lsa menyu bandi ham yo‘q.
   menejer tasdiqlaydi yoki rad etadi; rad etilgan yozuv hisobga kirmaydi.
   Joy HAMMA lavozimda tekshiriladi (haydovchi va joyida yuvuvchida ham);
   rahbar ayrim lavozimlarni «Joyi tekshirilmaydigan lavozimlar» ga qo‘shsa
-  — ularning joyi yoziladi, lekin tekshirilmaydi. Korxonadagi qurilmada
+  — ularning joyi yoziladi, lekin tekshirilmaydi. Alohida XODIMGA ham
+  belgilash mumkin (lavozim sozlamasidan ustun): «Sozlamalar → Davomat →
+  Xodimlar jadvali» da qalam tugmasi → «Joy tekshiruvi» (lavozim bo‘yicha /
+  tekshiriladi / tekshirilmaydi); jadvalning «Joy» ustunida har xodimda
+  qaysi biri amal qilayotgani ko‘rinadi. Korxonadagi qurilmada
   joy so‘ralmaydi. Rahbar va menejer xodim QAYERDAN belgilaganini ko‘radi:
   «Tabel» da xodimni, keyin kunni bossangiz har vaqt yonida «sex hududida»
   yoki «sexdan … uzoqda» yoziladi, «Xarita» tugmasi esa nuqtani va sex

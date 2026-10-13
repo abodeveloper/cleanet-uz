@@ -33,6 +33,7 @@ import {
   atMinuteOf,
   earlyLeaveMinutesFor,
   isAttendanceTracked,
+  hasOwnHours,
   isLocationBound,
   isWorkDay,
   isInsideWorkshop,
@@ -587,20 +588,20 @@ export class AttendanceService {
       next: (open ? 'out' : 'in') as AttendanceDirection,
       locationChecked:
         Boolean(ctx.rules.location) &&
-        isLocationBound(user.role, ctx.rules.locationFreeRoles),
+        this.locationBound(ctx, user),
       // Sex nuqtasi — ekran «sexdan qancha uzoqdasiz» ni yuz qadamlaridan
       // OLDIN ko'rsatishi uchun (hukm baribir serverda). Joyi tekshirilmaydigan
       // xodimga berilmaydi.
       workshop:
         ctx.rules.location &&
-        isLocationBound(user.role, ctx.rules.locationFreeRoles)
+        this.locationBound(ctx, user)
           ? ctx.rules.location
           : null,
       // Joy mos kelmasa belgilash rad etiladimi — mijoz joy aniqlanguncha
       // kutadi va ruxsat yo'q bo'lsa darrov aytadi (qaror baribir serverda).
       locationRequired:
         Boolean(ctx.rules.location) &&
-        isLocationBound(user.role, ctx.rules.locationFreeRoles) &&
+        this.locationBound(ctx, user) &&
         ctx.rules.locationMode === 'strict',
       schedule: {
         workStart: schedule.workStart,
@@ -618,6 +619,18 @@ export class AttendanceService {
     };
   }
 
+  /** Shu xodimning joyi tekshiriladimi: shaxsiy qoida > lavozim sozlamasi. */
+  private locationBound(
+    ctx: CompanyAttendance,
+    user: Pick<User, 'role' | 'attendanceSchedule'>,
+  ): boolean {
+    return isLocationBound(
+      user.role,
+      ctx.rules.locationFreeRoles,
+      user.attendanceSchedule?.location,
+    );
+  }
+
   /** Telefonda belgilash — 1-qadam: tasodifiy buyruqli sinov. */
   /**
    * Qat'iy rejimda joy mos kelmasa belgilash RAD ETILADI (`locationRejection`).
@@ -630,6 +643,7 @@ export class AttendanceService {
       role: user.role,
       geo,
       freeRoles: ctx.rules.locationFreeRoles,
+      override: user.attendanceSchedule?.location,
     });
     const message = locationRejection({
       mode: ctx.rules.locationMode,
@@ -847,6 +861,7 @@ export class AttendanceService {
             role: user.role,
             geo,
             freeRoles: ctx.rules.locationFreeRoles,
+            override: user.attendanceSchedule?.location,
           })
         : { reasons: [], distance: null };
     const meta: AttendanceMarkMeta = {
@@ -1157,7 +1172,9 @@ export class AttendanceService {
         role: u.role,
         avatarUrl: u.avatarUrl,
         hasFace: withFace.has(u.id),
-        customSchedule: Boolean(u.attendanceSchedule),
+        customSchedule: hasOwnHours(u.attendanceSchedule),
+        // Xom shaxsiy sozlama — oyna joy qoidasini ham ko'rsatishi uchun.
+        ownSchedule: u.attendanceSchedule ?? null,
         graceMinutes: schedule.graceMinutes,
         // Shu hisobdan yuz mos kelmay rad etilgan urinishlar (bugun).
         rejectedAttempts: rejected.get(u.id) ?? 0,
@@ -1583,6 +1600,7 @@ export class AttendanceService {
           avatarUrl: u.avatarUrl,
           hasFace: withFace.has(u.id),
           schedule: u.attendanceSchedule ?? null,
+          locationChecked: this.locationBound(ctx, u),
         })),
     };
   }
