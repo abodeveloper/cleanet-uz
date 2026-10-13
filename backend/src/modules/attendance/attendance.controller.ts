@@ -252,6 +252,16 @@ export class AttendanceController {
     return this.kiosks.createPairing(user, dto.name);
   }
 
+  @Post('kiosks/:id/pairing')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Ulanmagan qurilmaga yangi ulash kodi' })
+  renewKioskPairing(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.kiosks.renewPairing(this.companyId(user), id);
+  }
+
   @Delete('kiosks/:id')
   @Roles(UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Qurilmani o‘chirish' })

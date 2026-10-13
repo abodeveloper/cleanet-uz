@@ -234,6 +234,7 @@ export function AttendanceSettingsTab() {
   // Tahrir boshlanmaguncha forma serverdagi qiymatni ko'rsatadi.
   const [draft, setDraft] = useState<FormState | null>(null);
   const [connectOpen, setConnectOpen] = useState(false);
+  const [pairingKiosk, setPairingKiosk] = useState<AttendanceKiosk | null>(null);
   const [revoking, setRevoking] = useState<AttendanceKiosk | null>(null);
   const [scheduling, setScheduling] = useState<AttendanceScheduleTarget | null>(null);
   // Qurilma holati sahifa ochilgan payt bo'yicha (render ichida soat o'qilmaydi).
@@ -624,7 +625,7 @@ export function AttendanceSettingsTab() {
                 const online =
                   k.lastSeenAt != null && now - new Date(k.lastSeenAt).getTime() < KIOSK_ONLINE_MS;
                 return (
-                  <li key={k.id} className="flex items-center gap-3 px-4 py-3">
+                  <li key={k.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                     <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                       <Tablet className="size-4" />
                     </span>
@@ -655,6 +656,16 @@ export function AttendanceSettingsTab() {
                             : 'attendance.kiosk.offline',
                       )}
                     </span>
+                    {k.paired === false && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setPairingKiosk(k)}
+                      >
+                        {t('attendance.kiosk.pair.showCode')}
+                      </Button>
+                    )}
                     <Button
                       type="button"
                       variant="ghost"
@@ -835,6 +846,9 @@ export function AttendanceSettingsTab() {
       )}
 
       {connectOpen && <KioskPairingDialog onClose={() => setConnectOpen(false)} />}
+      {pairingKiosk && (
+        <KioskPairingDialog kiosk={pairingKiosk} onClose={() => setPairingKiosk(null)} />
+      )}
 
       <ConfirmDialog
         open={revoking !== null}

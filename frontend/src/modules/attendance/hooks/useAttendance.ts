@@ -132,6 +132,9 @@ export const useUpdateAttendanceSettings = () =>
 export const useCreateAttendanceKiosk = () =>
   useAttendanceMutation((name: string) => attendanceApi.createKiosk(name));
 
+export const useRenewAttendanceKioskPairing = () =>
+  useAttendanceMutation((id: string) => attendanceApi.renewKioskPairing(id));
+
 export const useRevokeAttendanceKiosk = () =>
   useAttendanceMutation((id: string) => attendanceApi.revokeKiosk(id));
 

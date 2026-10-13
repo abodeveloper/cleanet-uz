@@ -2556,7 +2556,14 @@ martalik, bazada xesh) va QR; planshetda `/kiosk` ochilib kod kiritiladi
 planshetning O'ZIDA o'z paroli bilan tizimga kirishi kerak edi —
 foydalanuvchi «yangi xodim profili yarataymi?» deb chalkashgan, sexdagi
 ekranga rahbar parolini yozish esa xavfli. Oyna planshet ulanishini o'zi
-kutadi (ro'yxat har 3 soniyada). Tanimasa
+kutadi (ro'yxat har 3 soniyada). Oynada havolani NUSXALASH va OCHISH
+tugmalari bor (kodli havola — planshetda ochilsa kod o'zi to'ldiriladi).
+Kod bazada xesh, qayta ko'rsatib bo'lmaydi: oyna yopilgach «Ulanmoqda»
+qatoridagi «Ulash kodi» tugmasi YANGI kod beradi
+(`POST /attendance/kiosks/:id/pairing`, `renewPairing` — eskisi ishlamay
+qoladi; faqat ULANMAGAN qurilmaga, aks holda ikkinchi planshet ishlab
+turgan qurilma nomi ostida ulanardi). Muddati o'tgan kod ham O'SHA qatorga
+yangilanadi — avval har safar yangi qurilma qatori ochilardi. Tanimasa
 (`unknown` / `ambiguous`) tizim TAXMIN QILMAYDI — odam qayta qaraydi
 («Tanilmadi — kameraga to'g'ri qarang»); 2 daqiqa ichida 3 marta
 tanimasa: «yuzingiz kiritilmagan bo'lishi mumkin — rahbarga ayting».

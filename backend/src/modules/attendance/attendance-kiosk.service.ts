@@ -142,6 +142,32 @@ export class AttendanceKioskService {
   }
 
   /**
+   * Hali ULANMAGAN qurilmaga yangi kod. Kod bazada xesh bo'lib turadi va
+   * qayta ko'rsatib bo'lmaydi — oyna yopilgach yagona yo'l yangisini berish
+   * (eskisi shu zahoti ishlamay qoladi). Avval oyna yopilsa qator
+   * «Ulanmoqda» bo'lib qolar, kodni esa hech qayerdan olib bo'lmasdi.
+   * Ulangan qurilmaga kod BERILMAYDI: u ikkinchi planshetni o'sha nom
+   * ostida ulash yo'li bo'lardi.
+   */
+  async renewPairing(companyId: string, id: string) {
+    const code = pairingCode();
+    const res = await this.kioskRepo.update(
+      { id, companyId, revokedAt: IsNull(), tokenHash: IsNull() },
+      {
+        pairingCodeHash: hashKioskToken(normalizePairingCode(code)),
+        pairingExpiresAt: new Date(Date.now() + KIOSK_PAIRING_TTL_MS),
+      },
+    );
+    if (!res.affected) {
+      throw new BadRequestException(
+        'Qurilma allaqachon ulangan yoki o‘chirilgan.',
+      );
+    }
+    const saved = await this.kioskRepo.findOneByOrFail({ id, companyId });
+    return { ...this.view(saved), code };
+  }
+
+  /**
    * Planshet kodni kiritdi. Kod muddati o'tmagan va hali ishlatilmagan
    * bo'lsa — qurilma kaliti beriladi (FAQAT shu javobda), kod esa o'chadi.
    * Atomar: bitta kod ikki planshetni ulay olmaydi.

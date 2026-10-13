@@ -160,6 +160,10 @@ describe('davomat oqimi', () => {
   it('qurilma ulash kodi: bir martalik, muddatli, xesh, qattiq cheklangan', () => {
     expect(kiosk).toMatch(/WHERE pairing_code_hash = \$1[\s\S]*token_hash IS NULL[\s\S]*pairing_expires_at > now\(\)/);
     expect(kiosk).toContain('pairingCodeHash: hashKioskToken(normalizePairingCode(code))');
+    // Yangi kod faqat ULANMAGAN qurilmaga: aks holda ikkinchi planshet
+    // ishlab turgan qurilma nomi ostida ulanardi.
+    const renew = kiosk.slice(kiosk.indexOf('async renewPairing('));
+    expect(renew.slice(0, 500)).toContain('tokenHash: IsNull()');
     const i = kioskController.indexOf("@Post('pair')");
     expect(kioskController.slice(i, i + 120)).toContain('limit: 10');
   });
@@ -202,7 +206,12 @@ describe('davomat oqimi', () => {
     for (const r of ["@Get('today')", "@Get('timesheet')", "@Put('records')"]) {
       expect(rolesOf(r)).toContain('MANAGER');
     }
-    for (const r of ["@Put('settings')", "@Post('kiosks')", "@Delete('kiosks/:id')"]) {
+    for (const r of [
+      "@Put('settings')",
+      "@Post('kiosks')",
+      "@Post('kiosks/:id/pairing')",
+      "@Delete('kiosks/:id')",
+    ]) {
       expect(rolesOf(r)).toBe('UserRole.COMPANY_ADMIN');
     }
   });

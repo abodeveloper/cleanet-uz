@@ -107,6 +107,12 @@ export const attendanceApi = {
       .post<AttendanceKioskPairing>('/attendance/kiosks', { name })
       .then((r) => r.data),
 
+  /** Hali ulanmagan qurilmaga yangi kod (eskisi ishlamay qoladi). */
+  renewKioskPairing: (id: string) =>
+    api
+      .post<AttendanceKioskPairing>(`/attendance/kiosks/${id}/pairing`)
+      .then((r) => r.data),
+
   revokeKiosk: (id: string) =>
     api.delete(`/attendance/kiosks/${id}`).then((r) => r.data),
 };

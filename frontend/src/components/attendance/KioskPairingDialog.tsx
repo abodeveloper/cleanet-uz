@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { CheckCircle2, Tablet } from 'lucide-react';
+import { Check, CheckCircle2, Copy, ExternalLink, Loader2, Tablet } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
 import { Button } from '@/components/ui/button';
@@ -16,6 +16,8 @@ import { Input } from '@/components/ui/input';
 import {
   useAttendanceKiosks,
   useCreateAttendanceKiosk,
+  useRenewAttendanceKioskPairing,
+  type AttendanceKiosk,
   type AttendanceKioskPairing,
 } from '@/modules/attendance';
 
@@ -32,12 +34,43 @@ function kioskUrl(code?: string): string {
  *
  * Kod ko'rsatilayotganda ro'yxat har 3 soniyada yangilanadi — planshet
  * ulanishi bilan oyna «Ulandi» ga o'tadi.
+ *
+ * `kiosk` berilsa — hali ULANMAGAN qurilmaning oynasi qayta ochilmoqda: kod
+ * bazada xesh, uni qayta ko'rsatib bo'lmaydi, shuning uchun darhol YANGI kod
+ * olinadi (eskisi ishlamay qoladi). Avval oyna bir yopilsa qator «Ulanmoqda»
+ * bo'lib qolar va kodni hech qayerdan olib bo'lmasdi.
  */
-export function KioskPairingDialog({ onClose }: { onClose: () => void }) {
+export function KioskPairingDialog({
+  kiosk,
+  onClose,
+}: {
+  kiosk?: AttendanceKiosk | null;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
   const create = useCreateAttendanceKiosk();
+  const renew = useRenewAttendanceKioskPairing();
   const [name, setName] = useState('');
   const [pairing, setPairing] = useState<AttendanceKioskPairing | null>(null);
+  const [copied, setCopied] = useState(false);
+  const renewKiosk = renew.mutate;
+  const kioskId = kiosk?.id;
+
+  // Bir marta: takror so'rov (StrictMode) ekrandagi kodni o'ldirib qo'yardi.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!kioskId || asked.current) return;
+    asked.current = true;
+    renewKiosk(kioskId, {
+      onSuccess: (p) => setPairing(p),
+      onError: (err) => {
+        appToast.fromError(err);
+        onClose();
+      },
+    });
+    // Faqat oyna ochilganda: har renderda yangi kod eskisini o'ldirardi.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kioskId]);
   const kiosks = useAttendanceKiosks(Boolean(pairing), pairing ? 3000 : undefined);
   const paired = Boolean(pairing && kiosks.data?.find((k) => k.id === pairing.id)?.paired);
   const [left, setLeft] = useState(0);
@@ -57,6 +90,27 @@ export function KioskPairingDialog({ onClose }: { onClose: () => void }) {
       onError: (err) => appToast.fromError(err),
     });
 
+  /** Muddati o'tgan kod — O'SHA qurilmaga yangisi (yangi qator ochilmaydi). */
+  const again = () => {
+    if (!pairing) return;
+    renewKiosk(pairing.id, {
+      onSuccess: (p) => setPairing(p),
+      onError: (err) => appToast.fromError(err),
+    });
+  };
+
+  /** Kodli havola: planshetda ochilsa kod o'zi to'ldiriladi. */
+  const copyLink = async () => {
+    if (!pairing) return;
+    try {
+      await navigator.clipboard.writeText(kioskUrl(pairing.code));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      appToast.error(t('attendance.kiosk.pair.copyFailed'));
+    }
+  };
+
   const mmss = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
 
   return (
@@ -66,7 +120,11 @@ export function KioskPairingDialog({ onClose }: { onClose: () => void }) {
           <DialogTitle>{t('attendance.kiosk.pair.title')}</DialogTitle>
         </DialogHeader>
         <DialogBody className="space-y-4">
-          {!pairing ? (
+          {!pairing && kiosk ? (
+            <div className="flex justify-center py-10">
+              <Loader2 className="size-6 animate-spin text-muted-foreground" />
+            </div>
+          ) : !pairing ? (
             <>
               <p className="text-sm text-muted-foreground">{t('attendance.kiosk.pair.intro')}</p>
               <label className="block space-y-1.5 text-xs font-medium text-muted-foreground">
@@ -95,13 +153,38 @@ export function KioskPairingDialog({ onClose }: { onClose: () => void }) {
             </div>
           ) : (
             <>
-              <ol className="space-y-2 text-sm">
+              {kiosk && (
+                <p className="text-sm text-muted-foreground">
+                  <span className="font-semibold text-foreground">{pairing.name}</span>
+                  {' · '}
+                  {t('attendance.kiosk.pair.renewed')}
+                </p>
+              )}
+              <ol className="space-y-3 text-sm">
                 <li className="flex gap-2.5">
                   <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">1</span>
-                  <span>
-                    {t('attendance.kiosk.pair.step1')}{' '}
-                    <span className="font-semibold break-all">{kioskUrl()}</span>
-                  </span>
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <p>{t('attendance.kiosk.pair.step1')}</p>
+                    <p className="truncate rounded-lg bg-muted/50 px-3 py-2 font-mono text-xs">
+                      {kioskUrl()}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="button" variant="outline" size="sm" onClick={copyLink}>
+                        {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+                        {t(
+                          copied
+                            ? 'attendance.kiosk.pair.linkCopied'
+                            : 'attendance.kiosk.pair.copyLink',
+                        )}
+                      </Button>
+                      <Button type="button" variant="outline" size="sm" asChild>
+                        <a href={kioskUrl(pairing.code)} target="_blank" rel="noreferrer">
+                          <ExternalLink className="size-4" />
+                          {t('attendance.kiosk.pair.open')}
+                        </a>
+                      </Button>
+                    </div>
+                  </div>
                 </li>
                 <li className="flex gap-2.5">
                   <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">2</span>
@@ -128,7 +211,11 @@ export function KioskPairingDialog({ onClose }: { onClose: () => void }) {
           )}
         </DialogBody>
         <DialogFooter>
-          {!pairing ? (
+          {!pairing && kiosk ? (
+            <Button type="button" variant="outline" onClick={onClose}>
+              {t('common.actions.cancel')}
+            </Button>
+          ) : !pairing ? (
             <>
               <Button type="button" variant="outline" onClick={onClose}>
                 {t('common.actions.cancel')}
@@ -144,10 +231,8 @@ export function KioskPairingDialog({ onClose }: { onClose: () => void }) {
           ) : !paired && left === 0 ? (
             <Button
               type="button"
-              onClick={() => {
-                setPairing(null);
-                start();
-              }}
+              disabled={renew.isPending}
+              onClick={again}
             >
               {t('attendance.kiosk.pair.newCode')}
             </Button>
