@@ -2846,6 +2846,24 @@ bayroqni uzatmaydigan mijozda (mobil: ekrani hali yo'q) chiqmaydi. Umumiy
 sof qatlam: `frontend/src/modules/attendance` (vaqt Toshkent bo'yicha,
 brauzer mintaqasiga qaramaydi).
 
+**«Sozlamalar → Davomat» — MAVZU-KARTALAR, qisqa matn** (`Section`).
+Avval bitta «Qoidalar» kartasi edi: chapda uzun izoh, o'ngda boshqaruv, tepada
+esa pastdagini takrorlaydigan chiplar; foydalanuvchi: «ortiqcha so'zlar,
+to'liq qayta ko'rib chiq». Endi har mavzu alohida karta — belgi, nom, BITTA
+qator izoh, ostida boshqaruv: holat → belgilash usuli → ish vaqti (+ bayram
+kunlari) → sex joyi → ish haqi → qurilmalar → xodimlar. Qoidalar:
+- kerak bo'lmagan karta CHIZILMAYDI: «Sex joyi» faqat telefon usuli yoniq
+  bo'lsa, «Qurilmalar» (ichida qayta qarash oralig'i) faqat qurilma usulida;
+- ikki holatli tanlov — o'chirgich + o'zgaruvchan matn EMAS, ikki qatorli
+  tanlov (`ChoiceRow`: «Joy mos kelmasa» → rad etiladi / rahbar ko'rib
+  chiqadi);
+- lavozim chiplari: tanlangani to'q va belgili, tanlanmagani hoshiyali
+  (avval kulrang fonda kulrang edi — farqi bilinmasdi);
+- sarlavha kartasida faqat HARAKAT talab qiladigan ogohlantirish;
+  «Yuzlarni kiritish» pastdagi xodimlar jadvaliga olib boradi (yuz o'sha
+  yerda kiritiladi).
+Yangi sozlama qo'shsang o'z kartasiga, bitta qator izoh bilan.
+
 **«Bugun» va «Tabel» — XULOSA va SO'Z, diagramma EMAS (MUHIM).** Uch marta
 qayta chizilgan, har safar foydalanuvchi rad etgan:
 1. besh ustunli jadval («—» to'la kataklar) + 31 ustunli nuqtalar to'ri —
