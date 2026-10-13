@@ -17,6 +17,7 @@ import type {
 import { API_URL, queryKeys } from '~/api';
 import { appToast } from '~/components/ui';
 import { resolveNotificationHref } from '~/features/notifications/notification-href';
+import { authApi } from '@/modules/auth/api/auth.api';
 import { useAuthStore } from '~/stores/auth-store';
 
 /**
@@ -91,6 +92,15 @@ export function useRealtimeStream() {
         void useAuthStore.getState().logout();
         routerRef.current.replace('/login');
         appToast.info('sessions.revokedHere');
+        return;
+      }
+
+      // Profil boshqa qurilmada o'zgardi (rasm, ism) — qayta o'qiymiz.
+      if (event.kind === 'profile') {
+        authApi
+          .me()
+          .then((user) => useAuthStore.getState().updateUser(user))
+          .catch(() => undefined);
         return;
       }
 

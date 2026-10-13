@@ -2517,6 +2517,18 @@ telefon almashtirsa bekordan chiqib ketardi. Bitta login bilan bir nechta
 odam ishlashi «Faol qurilmalar» ro'yxatida ko'rinadi, rahbar o'zi chiqaradi.
 Kerak bo'lib qolsa — «bitta web + bitta telefon» shaklida.
 
+**Profil boshqa qurilmalarga DARHOL yetadi.** Mijoz profilni (ism, rasm,
+korxona nomi) token bilan birga O'Z xotirasida saqlaydi va uni serverdan
+qayta so'ramasdi: bir qurilmada rasm almashtirilsa, ikkinchisida eski rasm
+keyingi kirishgacha turardi (foydalanuvchi topgan). Endi `updateProfile`,
+rasm qo'yish va o'chirish `announceProfile` → oqimga `{ kind: 'profile' }`
+yuboradi (ma'lumotsiz — faqat «qayta so'ra»), mijoz `GET /auth/me` bilan
+yangilaydi (web `useRealtimeStream`, mobil `use-realtime-stream`). Zaxira:
+web sahifa ochilganda va oynaga qaytilganda ham so'raydi (daqiqada ko'pi
+bilan bir marta) — oqim uzilgan payt va korxona logotipi shu bilan
+ushlanadi. Profilni o'zgartiradigan yangi yo'l yozsang `announceProfile`
+ni chaqir.
+
 **Qoidalar:**
 - Parolni almashtiradigan yangi yo'l yozsang `sessions.revokeAll(...)` ni
   chaqir (guard `\w+.passwordHash =` dan keyin shuni qidiradi).

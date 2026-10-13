@@ -131,3 +131,19 @@ describe('Birinchi kirish — «yangi qurilma» EMAS', () => {
     expect(users).toContain("'firstLoginAt'");
   });
 });
+
+describe('profil o‘zgarishi boshqa qurilmalarga yetadi', () => {
+  it('ism, telefon va rasm o‘zgarganda `profile` signali yuboriladi', () => {
+    // Mijoz profilni o'z xotirasida saqlaydi — signal bo'lmasa ikkinchi
+    // qurilmada eski rasm keyingi kirishgacha turardi.
+    const auth = readFileSync(join(__dirname, 'auth.service.ts'), 'utf8');
+    expect(auth).toContain("pushToUser(userId, { kind: 'profile' })");
+    expect(auth.match(/this\.announceProfile\(saved\.id\)/g)).toHaveLength(3);
+    const web = readFileSync(
+      join(__dirname, '..', '..', '..', '..', 'frontend', 'src', 'modules',
+        'notifications', 'hooks', 'useRealtimeStream.tsx'),
+      'utf8',
+    );
+    expect(web).toContain("event.kind === 'profile'");
+  });
+});

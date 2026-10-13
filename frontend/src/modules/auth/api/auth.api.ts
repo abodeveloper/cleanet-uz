@@ -101,6 +101,9 @@ export const authApi = {
       })
       .then((r) => r.data),
 
+  /** Joriy profil — boshqa qurilmada o'zgargan bo'lsa yangisi. */
+  me: () => api.get<AuthUser>('/auth/me').then((r) => r.data),
+
   updateProfile: (data: ProfileFormData) =>
     api.patch<AuthTokenResponse>('/auth/profile', data).then((r) => r.data),
 

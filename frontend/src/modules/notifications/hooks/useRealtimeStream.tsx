@@ -6,6 +6,7 @@ import { queryKeys } from '@/api';
 import { useAuthStore } from '@/stores/auth-store';
 import { translate } from '@/i18n/translate';
 import { NotificationToast } from '@/components/notifications/NotificationToast';
+import { authApi } from '@/modules/auth/api/auth.api';
 import { useRenderNotification } from '../lib/render-notification';
 import { resolveNotificationHref } from '../notification-href';
 import type {
@@ -14,6 +15,26 @@ import type {
 } from '../types/notification.types';
 
 const baseURL = import.meta.env.VITE_API_URL ?? '/api';
+
+/** Oyna qayta ochilganda profil shundan tez-tez so'ralmaydi. */
+const PROFILE_REFRESH_MS = 60_000;
+let profileRefreshedAt = 0;
+
+/**
+ * Profilni serverdan qayta o'qiydi. Mijoz uni token bilan birga O'Z
+ * xotirasida saqlaydi, shuning uchun boshqa qurilmada o'zgargan rasm yoki
+ * ism bu yerda keyingi kirishgacha eski turardi. Xato yutiladi: bu fon
+ * yangilanishi, sessiya tugagan bo'lsa buni oddiy so'rovlar hal qiladi.
+ */
+function refreshProfile(): void {
+  profileRefreshedAt = Date.now();
+  authApi
+    .me()
+    .then((user) => {
+      if (useAuthStore.getState().token) useAuthStore.getState().updateUser(user);
+    })
+    .catch(() => undefined);
+}
 
 /**
  * Operatsiya signali kelganda qaysi so'rovlar eskirgan deb belgilanadi.
@@ -84,6 +105,12 @@ export function useRealtimeStream() {
         useAuthStore.getState().logout();
         navigateRef.current('/login');
         toast.info(translate('sessions.revokedHere'));
+        return;
+      }
+
+      // Profil boshqa qurilmada o'zgardi (rasm, ism, telefon).
+      if (event.kind === 'profile') {
+        refreshProfile();
         return;
       }
 
@@ -204,4 +231,21 @@ export function useRealtimeStream() {
       source.close();
     };
   }, [token, queryClient]);
+
+  // Zaxira yo'l: oqim uzilgan paytda o'zgargan profil (yoki korxona logotipi)
+  // sahifa ochilganda va oynaga qaytilganda ushlab olinadi.
+  useEffect(() => {
+    if (!token) return;
+    const onVisible = () => {
+      if (
+        document.visibilityState === 'visible' &&
+        Date.now() - profileRefreshedAt > PROFILE_REFRESH_MS
+      ) {
+        refreshProfile();
+      }
+    };
+    onVisible();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [token]);
 }

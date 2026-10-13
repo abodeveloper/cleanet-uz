@@ -30,6 +30,7 @@ import { LoginDto } from './dto/login.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UpdatePreferencesDto } from './dto/update-preferences.dto';
 import { FaceAuthService } from '../face-auth/face-auth.service';
+import { RealtimeStreamService } from '../../common/services/realtime-stream.service';
 import { SessionsService, type ClientDevice } from './sessions.service';
 
 /** Joriy token qaysi sessiyaga tegishli — token QAYTA beriladigan joylar uchun. */
@@ -50,6 +51,7 @@ export class AuthService {
     private readonly presence: UserPresenceService,
     private readonly faceAuth: FaceAuthService,
     private readonly sessions: SessionsService,
+    private readonly stream: RealtimeStreamService,
   ) {}
 
   private formatUser(user: User) {
@@ -318,6 +320,16 @@ export class AuthService {
     return (res.affected ?? 0) > 0;
   }
 
+  /**
+   * Profil o'zgardi — foydalanuvchining BOSHQA ochiq qurilmalari qayta
+   * o'qisin. Mijoz profilni o'z xotirasida saqlaydi (token bilan birga),
+   * shuning uchun signal bo'lmasa ikkinchi qurilmada eski rasm/ism keyingi
+   * kirishgacha turardi. Ma'lumot yuborilmaydi — faqat «qayta so'ra».
+   */
+  private announceProfile(userId: string): void {
+    this.stream.pushToUser(userId, { kind: 'profile' });
+  }
+
   async getMe(userId: string) {
     const user = await this.userRepo.findOne({
       where: { id: userId },
@@ -370,6 +382,7 @@ export class AuthService {
     }
 
     const saved = await this.userRepo.save(user);
+    this.announceProfile(saved.id);
     const accessToken = await this.signToken(saved, sid, face);
     await this.extendSession(sid, accessToken);
 
@@ -487,6 +500,7 @@ export class AuthService {
 
     user.avatarUrl = avatarUrl;
     const saved = await this.userRepo.save(user);
+    this.announceProfile(saved.id);
     const accessToken = await this.signToken(saved, sid, face);
     await this.extendSession(sid, accessToken);
 
@@ -509,6 +523,7 @@ export class AuthService {
     deleteLocalUpload(user.avatarUrl);
     user.avatarUrl = null;
     const saved = await this.userRepo.save(user);
+    this.announceProfile(saved.id);
     const accessToken = await this.signToken(saved, sid, face);
     await this.extendSession(sid, accessToken);
 

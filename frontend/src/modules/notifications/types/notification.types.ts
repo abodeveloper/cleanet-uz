@@ -36,6 +36,8 @@ export type NotificationStreamEvent =
   | { kind: 'unread'; unreadCount: number }
   | { kind: 'ops'; topic: OpsStreamTopic }
   /** Shu qurilma chiqarildi (parol o'zgardi, rahbar chiqardi) — oqim uziladi. */
+  /** Profil boshqa qurilmada o'zgardi — `/auth/me` ni qayta so'ra. */
+  | { kind: 'profile' }
   | { kind: 'session_revoked'; reason?: string };
 
 // ---- Sozlamalar ----
