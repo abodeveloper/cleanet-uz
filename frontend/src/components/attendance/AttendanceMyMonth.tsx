@@ -2,24 +2,17 @@ import { useState } from 'react';
 import { useTranslation } from '@/i18n';
 import { LoadingState } from '@/components/common';
 import { Card, CardContent } from '@/components/ui/card';
-import { cn } from '@/lib/utils';
 import {
   businessToday,
   durationText,
   monthRange,
   personMonthNotes,
   useMyAttendanceHistory,
-  type AttendanceTone,
 } from '@/modules/attendance';
+import { MonthNoteChips } from './MonthNoteChips';
 import { AttendanceMonthCalendar } from './AttendanceMonthCalendar';
 import { MonthSwitcher } from './AttendanceTimesheet';
 
-const NOTE_CLASS: Record<AttendanceTone, string> = {
-  ok: 'text-emerald-700 dark:text-emerald-400',
-  warn: 'text-amber-700 dark:text-amber-400',
-  bad: 'text-destructive',
-  muted: 'text-muted-foreground',
-};
 
 /**
  * Xodimning o'z oyi: jami bitta qatorda (necha kun, qancha vaqt, nima
@@ -61,15 +54,7 @@ export function AttendanceMyMonth() {
                 </p>
               )}
             </div>
-            {notes.length > 0 && (
-              <p className="flex flex-wrap gap-x-3 text-sm">
-                {notes.map((n) => (
-                  <span key={n.key} className={cn('font-medium', NOTE_CLASS[n.tone])}>
-                    {t(n.key, n.params)}
-                  </span>
-                ))}
-              </p>
-            )}
+            <MonthNoteChips notes={notes} />
             {/* Oy almashganda tanlangan kun yangi oydan olinsin. */}
             <AttendanceMonthCalendar key={month} row={data} viewer={{ kind: 'self' }} />
           </>

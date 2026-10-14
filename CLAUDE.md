@@ -2912,6 +2912,13 @@ Qaytarma. Hozirgi shakl:
   bo'lgan oraliq variantda matn ekran o'rtasida suzib qolardi; ustunlar
   bir chiziqda bo'lgani ma'qul topildi. Alohida filtr, chiziq va holat
   belgisi YO'Q.
+- **Oy kamchiliklari — CHIP, rangli matn emas** (`MonthNoteChips`:
+  yumshoq fon + rangli nuqta). Avval «2 kun kelmadi  1 kun ketishi
+  belgilanmagan  1 kun sababli» bo'shliq bilan tizilgan rangli matn edi —
+  qayerda biri tugashi bilinmasdi (foydalanuvchi: «dizayn jihatidan
+  yoqmayapti»). «Oy bo'yicha» JADVALIDA ustuni bor sonlar (kelmagan,
+  kechikish, erta ketish) chipda TAKRORLANMAYDI (`IN_COLUMNS`) — faqat
+  ustunsiz kamchiliklar; xodim oynasi va «Mening davomatim» da hammasi.
 - **«Bugun» dan kun TO'LIQ ochiladi** (`PersonDayDialog`): xodim ismi,
   qator menyusidagi «Kunni to'liq ko'rish» va «Yuz mos kelmagan urinish»
   belgisi — «Oy bo'yicha» dagi AYNAN o'sha oynani shu kun tanlangan holda

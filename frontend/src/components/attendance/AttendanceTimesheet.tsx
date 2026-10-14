@@ -25,22 +25,23 @@ import {
   personMonthNotes,
   shiftMonth,
   useAttendanceTimesheet,
-  type AttendanceTone,
   type MonthMetricKind,
 } from '@/modules/attendance';
 import { AttendanceMonthDialog } from './AttendanceMonthDialog';
+import { MonthNoteChips } from './MonthNoteChips';
+
+/** Jadvalda o'z ustuni bor kamchiliklar. */
+const IN_COLUMNS = new Set([
+  'attendance.month.note.absent',
+  'attendance.month.note.late',
+  'attendance.month.note.earlyLeave',
+]);
 import { AttendanceVerdictCard, PeriodSwitcher } from './AttendanceVerdictCard';
 import {
   AttendanceRecordDialog,
   type AttendanceEditTarget,
 } from './AttendanceRecordDialog';
 
-const TONE_CLASS: Record<AttendanceTone, string> = {
-  ok: 'text-emerald-700 dark:text-emerald-400',
-  warn: 'text-amber-700 dark:text-amber-400',
-  bad: 'text-destructive',
-  muted: 'text-muted-foreground',
-};
 
 const METRIC_ICON: Record<MonthMetricKind, LucideIcon> = {
   absent: UserX,
@@ -188,15 +189,13 @@ export function AttendanceTimesheet() {
                             roleLabel={labels.roles[row.role as keyof typeof labels.roles]}
                           />
                         </div>
-                        {notes.length > 0 && (
-                          <p className="mt-1.5 flex flex-wrap gap-x-3 pl-[3.25rem] text-xs">
-                            {notes.map((n) => (
-                              <span key={n.key} className={cn('font-medium', TONE_CLASS[n.tone])}>
-                                {t(n.key, n.params)}
-                              </span>
-                            ))}
-                          </p>
-                        )}
+                        {/* Ustunlarda bor sonlar (kelmagan, kechikish, erta
+                            ketish) chipda TAKRORLANMAYDI — faqat ustuni
+                            yo'q kamchiliklar. */}
+                        <MonthNoteChips
+                          notes={notes.filter((n) => !IN_COLUMNS.has(n.key))}
+                          className="mt-1.5 pl-[3.25rem]"
+                        />
                       </TableCell>
                       <TableCell className="text-right text-base font-semibold tabular-nums">
                         {row.totals.workedDays}

@@ -7,22 +7,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { cn } from '@/lib/utils';
 import {
   durationText,
   personMonthNotes,
   type AttendanceDay,
   type AttendanceTimesheetRow,
-  type AttendanceTone,
 } from '@/modules/attendance';
+import { MonthNoteChips } from './MonthNoteChips';
 import { AttendanceMonthCalendar } from './AttendanceMonthCalendar';
 
-const NOTE_CLASS: Record<AttendanceTone, string> = {
-  ok: 'text-emerald-700 dark:text-emerald-400',
-  warn: 'text-amber-700 dark:text-amber-400',
-  bad: 'text-destructive',
-  muted: 'text-muted-foreground',
-};
 
 /**
  * Tabeldan ochiladigan oyna: xodim, oyi so'z bilan va kalendar
@@ -80,15 +73,7 @@ export function AttendanceMonthDialog({
             </div>
           </div>
 
-          {notes.length > 0 && (
-            <p className="flex flex-wrap gap-x-3 text-sm">
-              {notes.map((n) => (
-                <span key={n.key} className={cn('font-medium', NOTE_CLASS[n.tone])}>
-                  {t(n.key, n.params)}
-                </span>
-              ))}
-            </p>
-          )}
+          <MonthNoteChips notes={notes} />
 
           <AttendanceMonthCalendar
             row={row}
