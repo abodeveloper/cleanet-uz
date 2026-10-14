@@ -548,3 +548,17 @@ describe('belgilash joyi ekranda ko\'rinadi', () => {
     expect(calendar).toContain('AttendancePlaceDialog');
   });
 });
+
+describe('«Xodimlar jadvali» — raqamlar bosiladigan filtr', () => {
+  it('sarlavha ostida nuqta bilan tizilgan jumla emas, chiplar va qidiruv', () => {
+    const tab = read('components', 'attendance', 'AttendanceSettingsTab.tsx');
+    // Avvalgi «12 xodimdan … · 1 tasida … · 1 tasi ozod» qaytmasin.
+    expect(tab).not.toContain("attendance.settings.staffCount");
+    expect(tab).not.toMatch(/\.join\(' · '\)/);
+    // Yuzi kiritilmaganlar — eng kerakli raqam, chip bo'lib turadi.
+    expect(tab).toContain("'attendance.settings.staffFilter.noFace'");
+    expect(tab).toContain('setStaffFilter');
+    expect(tab).toContain("'attendance.settings.staffSearch'");
+    expect(tab).toContain('STAFF_SEARCH_MIN');
+  });
+});

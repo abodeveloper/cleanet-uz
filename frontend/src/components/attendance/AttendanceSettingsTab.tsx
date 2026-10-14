@@ -10,6 +10,7 @@ import {
   MapPin,
   Pencil,
   ScanFace,
+  Search,
   Smartphone,
   Tablet,
   Trash2,
@@ -35,6 +36,13 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import {
@@ -290,6 +298,18 @@ function MethodToggle({
 /** «Yuzlarni kiritish» shu kartaga olib keladi (yuz jadvalning o'zida kiritiladi). */
 const STAFF_SECTION_ID = 'attendance-staff';
 
+/**
+ * Xodimlar jadvalidagi tez filtr. Avval sarlavha ostida «12 xodimdan davomat
+ * so'raladi · 1 tasida shaxsiy jadval · 1 tasi ozod» degan jumla turardi:
+ * raqamni ko'rib, kimligini topish uchun qatorlarni ko'z bilan izlash kerak
+ * edi, eng kerakli raqam (yuzi kiritilmaganlar) esa umuman yo'q edi. Endi
+ * har raqam — bosiladigan chip.
+ */
+type StaffFilter = 'all' | 'noFace' | 'custom' | 'locationFree' | 'exempt';
+
+/** Qidiruv va lavozim tanlovi faqat ro'yxat uzun bo'lganda (kichik sexda shovqin). */
+const STAFF_SEARCH_MIN = 8;
+
 /** Qurilma «hozir ishlayapti»mi — so'nggi 15 daqiqada murojaat qilgan bo'lsa. */
 const KIOSK_ONLINE_MS = 15 * 60_000;
 
@@ -326,6 +346,9 @@ export function AttendanceSettingsTab() {
   const [pairingKiosk, setPairingKiosk] = useState<AttendanceKiosk | null>(null);
   const [revoking, setRevoking] = useState<AttendanceKiosk | null>(null);
   const [scheduling, setScheduling] = useState<AttendanceScheduleTarget | null>(null);
+  const [staffFilter, setStaffFilter] = useState<StaffFilter>('all');
+  const [staffQuery, setStaffQuery] = useState('');
+  const [staffRole, setStaffRole] = useState('all');
   // Qurilma holati sahifa ochilgan payt bo'yicha (render ichida soat o'qilmaydi).
   const [now] = useState(() => Date.now());
 
@@ -339,13 +362,43 @@ export function AttendanceSettingsTab() {
   const dirty = JSON.stringify(toForm(data.rules)) !== JSON.stringify(form);
   const tracked = data.staff.filter((s) => !s.schedule?.exempt);
   const withoutFace = tracked.filter((s) => !s.hasFace);
-  const custom = data.staff.filter(
-    (s) => !s.schedule?.exempt && hasOwnHours(s.schedule),
-  ).length;
   // Joy faqat telefonda va sex nuqtasi belgilangan bo'lsa tekshiriladi.
   const locationApplies = data.rules.methods.phone && Boolean(data.rules.location);
-  const exempt = data.staff.length - tracked.length;
   const kioskList = kiosks.data ?? [];
+
+  type StaffRow = (typeof data.staff)[number];
+  const staffMatches: Record<StaffFilter, (s: StaffRow) => boolean> = {
+    all: () => true,
+    noFace: (s) => !s.schedule?.exempt && !s.hasFace,
+    custom: (s) => !s.schedule?.exempt && hasOwnHours(s.schedule),
+    locationFree: (s) => locationApplies && !s.schedule?.exempt && s.locationChecked === false,
+    exempt: (s) => s.schedule?.exempt === true,
+  };
+  // Soni 0 bo'lgan chip chizilmaydi; «Hammasi» doim (tanlovdan chiqish yo'li).
+  const staffChips = (
+    [
+      { key: 'all', label: t('attendance.settings.staffFilter.all') },
+      { key: 'noFace', label: t('attendance.settings.staffFilter.noFace'), warn: true },
+      { key: 'custom', label: t('attendance.settings.staffFilter.custom') },
+      { key: 'locationFree', label: t('attendance.settings.staffFilter.locationFree') },
+      { key: 'exempt', label: t('attendance.settings.staffFilter.exempt') },
+    ] as { key: StaffFilter; label: string; warn?: boolean }[]
+  )
+    .map((chip) => ({ ...chip, count: data.staff.filter(staffMatches[chip.key]).length }))
+    .filter((chip) => chip.key === 'all' || chip.count > 0 || chip.key === staffFilter);
+  const staffRoles = [...new Set(data.staff.map((s) => s.role))];
+  const staffNeedle = staffQuery.trim().toLocaleLowerCase();
+  const staffRows = data.staff
+    .filter(staffMatches[staffFilter])
+    .filter((s) => staffRole === 'all' || s.role === staffRole)
+    .filter((s) => !staffNeedle || s.fullName.toLocaleLowerCase().includes(staffNeedle))
+    // Ish qolganlar tepada: yuzi yo'q, keyin qolganlar.
+    .sort(
+      (a, b) =>
+        Number(a.hasFace || a.schedule?.exempt === true) -
+          Number(b.hasFace || b.schedule?.exempt === true) ||
+        a.fullName.localeCompare(b.fullName),
+    );
 
   const daysText = (days: number[]) => days.map((d) => t(`attendance.weekdays.${d}`)).join(', ');
   // Menyu bandi `/companies/branding` bayrog'iga qaraydi.
@@ -458,11 +511,13 @@ export function AttendanceSettingsTab() {
               <button
                 type="button"
                 className="font-medium underline"
-                onClick={() =>
+                onClick={() => {
+                  // Jadvalga olib boradi va faqat yuzi yo'qlarni qoldiradi.
+                  setStaffFilter('noFace');
                   document
                     .getElementById(STAFF_SECTION_ID)
-                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                }
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
               >
                 {t('attendance.settings.enrollLink')}
               </button>
@@ -772,14 +827,72 @@ export function AttendanceSettingsTab() {
         id={STAFF_SECTION_ID}
         icon={Users}
         title={t('attendance.settings.staffTitle')}
-        hint={[
-          t('attendance.settings.staffCount', { count: tracked.length }),
-          custom > 0 && t('attendance.settings.staffCustom', { count: custom }),
-          exempt > 0 && t('attendance.settings.staffExempt', { count: exempt }),
-        ]
-          .filter(Boolean)
-          .join(' · ')}
       >
+          <div className="flex flex-wrap gap-1.5">
+            {staffChips.map((chip) => {
+              const on = staffFilter === chip.key;
+              return (
+                <button
+                  key={chip.key}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setStaffFilter(on ? 'all' : chip.key)}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium ring-1 transition',
+                    on
+                      ? 'bg-primary text-primary-foreground ring-primary'
+                      : chip.warn
+                        ? 'bg-amber-500/10 text-amber-800 ring-amber-500/30 hover:bg-amber-500/15 dark:text-amber-300'
+                        : 'bg-card ring-border hover:bg-muted',
+                  )}
+                >
+                  {chip.label}
+                  <span
+                    className={cn(
+                      'tabular-nums',
+                      on ? 'text-primary-foreground/80' : 'text-muted-foreground',
+                      !on && chip.warn && 'text-amber-700 dark:text-amber-400',
+                    )}
+                  >
+                    {chip.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {data.staff.length > STAFF_SEARCH_MIN && (
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={staffQuery}
+                  onChange={(e) => setStaffQuery(e.target.value)}
+                  placeholder={t('attendance.settings.staffSearch')}
+                  className="pl-9"
+                />
+              </div>
+              {staffRoles.length > 1 && (
+                <Select value={staffRole} onValueChange={setStaffRole}>
+                  <SelectTrigger className="w-full sm:w-[200px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">{t('attendance.settings.staffRoleAll')}</SelectItem>
+                    {staffRoles.map((role) => (
+                      <SelectItem key={role} value={role}>
+                        {labels.roles[role as keyof typeof labels.roles] ?? role}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+          )}
+          {staffRows.length === 0 ? (
+            <p className="rounded-xl bg-muted/40 px-4 py-8 text-center text-sm text-muted-foreground">
+              {t('attendance.settings.staffEmpty')}
+            </p>
+          ) : (
           <Table>
             <TableHeader>
               <TableRow>
@@ -793,15 +906,7 @@ export function AttendanceSettingsTab() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {[...data.staff]
-                // Ish qolganlar tepada: yuzi yo'q, keyin qolganlar.
-                .sort(
-                  (a, b) =>
-                    Number(a.hasFace || a.schedule?.exempt === true) -
-                      Number(b.hasFace || b.schedule?.exempt === true) ||
-                    a.fullName.localeCompare(b.fullName),
-                )
-                .map((s) => {
+              {staffRows.map((s) => {
                   const own = s.schedule;
                   const sch = scheduleLabel(s);
                   return (
@@ -939,6 +1044,7 @@ export function AttendanceSettingsTab() {
                 })}
             </TableBody>
           </Table>
+          )}
       </Section>
 
       {/* Saqlash — faqat o'zgarish bo'lganda, ekran pastida yopishib turadi.

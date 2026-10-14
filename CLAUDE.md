@@ -2874,6 +2874,17 @@ kunlari) → sex joyi → ish haqi → qurilmalar → xodimlar. Qoidalar:
   yerda kiritiladi).
 Yangi sozlama qo'shsang o'z kartasiga, bitta qator izoh bilan.
 
+**«Xodimlar jadvali» kartasida raqamlar — BOSILADIGAN CHIP, jumla emas.**
+Avval sarlavha ostida «12 xodimdan davomat so'raladi · 1 tasida shaxsiy
+jadval · 1 tasi ozod» turardi: raqamni ko'rib, kimligini qatorlardan ko'z
+bilan izlash kerak edi, eng kerakli raqam — yuzi kiritilmaganlar — esa
+umuman yo'q edi. Endi: «Hammasi · Yuzi kiritilmagan (sariq) · Shaxsiy
+jadval · Joyi tekshirilmaydi · Davomatdan ozod» — bosilsa jadval faqat
+o'shalarni qoldiradi, 0 bo'lgan chip chizilmaydi. Tepadagi «Yuzlarni
+kiritish» havolasi shu filtrni yoqib jadvalga olib boradi. Ism qidiruvi
+va lavozim tanlovi BITTA qatorda va faqat xodim 8 tadan ko'p bo'lsa
+(`STAFF_SEARCH_MIN`) — kichik sexda ular bo'sh joy egallaydi, xolos.
+
 **Ikkinchi tab nomi — «Oy bo'yicha», «Tabel» EMAS.** «Tabel» —
 buxgalteriya/kadrlar atamasi (табель учёта рабочего времени); sahifadan sex
 rahbari foydalanadi, va «Bugun | Tabel» juftligi bir xil o'qilmasdi (biri
