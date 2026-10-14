@@ -255,7 +255,13 @@ export function AttendanceTimesheet() {
           focusDate={focusDate}
           onClose={() => setOpenUserId(null)}
           onEditDay={(day) =>
-            setEditing({ userId: opened.userId, fullName: opened.fullName, day })
+            setEditing({
+              userId: opened.userId,
+              fullName: opened.fullName,
+              day,
+              // Ketishi belgilanmagan kun — yagona ish ketish vaqtini yozish.
+              focus: day.missingCheckout ? 'checkout' : undefined,
+            })
           }
         />
       )}

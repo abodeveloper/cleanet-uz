@@ -436,6 +436,22 @@ describe('davomat — tarjimalar va ulanish', () => {
     );
   });
 
+  it('ketishi belgilanmagan kun — oyna faqat ketish vaqtini so‘raydi', () => {
+    const dialog = read('components', 'attendance', 'AttendanceRecordDialog.tsx');
+    expect(dialog).toContain("target.focus === 'checkout'");
+    expect(dialog).toContain("t('attendance.edit.workEndQuick'");
+    expect(dialog).toContain("t('attendance.edit.moreEdits')");
+    // Uchala ochilish joyi ham shu rejimni beradi.
+    expect(read('components', 'attendance', 'AttendanceTodayBoard.tsx')).toContain(
+      "group === 'missingCheckout' ? 'checkout' : undefined",
+    );
+    for (const f of ['AttendanceTodayBoard.tsx', 'AttendanceTimesheet.tsx']) {
+      expect(read('components', 'attendance', f)).toContain(
+        "focus: day.missingCheckout ? 'checkout' : undefined",
+      );
+    }
+  });
+
   it('eslatma faqat ish vaqti atrofida: bir soat oldindan ish tugaguncha', () => {
     const day = { workStart: 540, workEnd: 1080 };
     expect(isReminderTime(day, 120)).toBe(false); // 02:00

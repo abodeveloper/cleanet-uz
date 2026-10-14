@@ -11272,6 +11272,7 @@ export const uzCyrl: TranslationSchema = {
       notYetHint: 'Ҳали белгиламаган',
       markReason: 'Сабаб қўйиш',
       setTime: 'Вақтни киритиш',
+      setCheckout: 'Кетиш вақтини киритиш',
       group: {
         review: 'Қарорингизни кутмоқда',
         absent: 'Келмади',
@@ -11447,6 +11448,11 @@ export const uzCyrl: TranslationSchema = {
       },
     },
     edit: {
+      checkoutTitle: 'Кетиш вақтини киритиш',
+      cameAt: 'Келди',
+      checkOutAsk: 'Қачон кетди?',
+      workEndQuick: 'Иш тугаши — {{time}}',
+      moreEdits: 'Бошқа нарсани тузатиш',
       enteredBefore: 'Аввалги сабаб: {{note}}',
       unchanged: 'Вақтни ўзгартиринг — шундан кейин сабабини ёзасиз. Келиш ва кетишнинг сабаби алоҳида сақланади.',
       noteLabel: {

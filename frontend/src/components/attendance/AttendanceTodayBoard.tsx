@@ -159,8 +159,14 @@ export function AttendanceTodayBoard() {
       },
     );
 
-  const edit = (r: AttendanceTodayRow) =>
-    setEditing({ userId: r.userId, fullName: r.fullName, day: r });
+  const edit = (r: AttendanceTodayRow, focus?: 'checkout') =>
+    setEditing({
+      userId: r.userId,
+      fullName: r.fullName,
+      day: r,
+      focus,
+      workEnd: r.schedule.workEnd,
+    });
 
   /** Vaqti yo'q qator (kelmagan, sababli, dam olish) — holati so'z bilan. */
   const describe = (r: AttendanceTodayRow): string => {
@@ -204,8 +210,13 @@ export function AttendanceTodayBoard() {
     }
     if (group === 'absent' || group === 'missingCheckout') {
       return (
-        <Button type="button" size="sm" variant="outline" onClick={() => edit(r)}>
-          {t(group === 'absent' ? 'attendance.board.markReason' : 'attendance.board.setTime')}
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => edit(r, group === 'missingCheckout' ? 'checkout' : undefined)}
+        >
+          {t(group === 'absent' ? 'attendance.board.markReason' : 'attendance.board.setCheckout')}
         </Button>
       );
     }
@@ -554,7 +565,13 @@ export function AttendanceTodayBoard() {
           onEditDay={(day) => {
             const person = data.rows.find((x) => x.userId === dayOf);
             setEditLabel(formatDateAbsolute(`${day.workDate}T12:00:00+05:00`));
-            setEditing({ userId: dayOf, fullName: person?.fullName ?? '', day });
+            setEditing({
+              userId: dayOf,
+              fullName: person?.fullName ?? '',
+              day,
+              focus: day.missingCheckout ? 'checkout' : undefined,
+              workEnd: person?.schedule.workEnd,
+            });
           }}
         />
       )}

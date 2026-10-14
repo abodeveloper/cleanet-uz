@@ -11232,6 +11232,7 @@ export const en: TranslationSchema = {
       notYetHint: 'Not checked in yet',
       markReason: 'Add a reason',
       setTime: 'Enter the time',
+      setCheckout: 'Enter check-out time',
       group: {
         review: 'Awaiting your decision',
         absent: 'Absent',
@@ -11407,6 +11408,11 @@ export const en: TranslationSchema = {
       },
     },
     edit: {
+      checkoutTitle: 'Check-out time',
+      cameAt: 'Checked in',
+      checkOutAsk: 'When did they leave?',
+      workEndQuick: 'End of shift — {{time}}',
+      moreEdits: 'Edit something else',
       enteredBefore: 'Earlier reason: {{note}}',
       unchanged: 'Change a time first, then give the reason. Arrival and departure reasons are stored separately.',
       noteLabel: {

@@ -52,6 +52,14 @@ export interface AttendanceEditTarget {
   userId: string;
   fullName: string;
   day: AttendanceDay;
+  /**
+   * Aniq vazifa bilan ochildi: `checkout` — ketishi belgilanmagan kun, ya'ni
+   * yagona ish ketish vaqtini yozish. Oyna faqat shu maydonni so'raydi;
+   * umumiy tuzatish «Boshqa narsani tuzatish» ortida.
+   */
+  focus?: 'checkout';
+  /** Xodimning ish tugash vaqti (daqiqa) — tez tanlov uchun. */
+  workEnd?: number;
 }
 
 /** Katta tanlov tugmasi: ikonka, nom va bir qator izoh. */
@@ -134,6 +142,15 @@ export function AttendanceRecordDialog({
     r?.checkOutAt ? formatMinuteOfDay(minuteOfDayOf(r.checkOutAt)) : '',
   );
   const [note, setNote] = useState('');
+  const [expanded, setExpanded] = useState(false);
+  // Ketishi belgilanmagan kun: kelish FAKT (o'qish uchun), so'raladigani —
+  // faqat ketish vaqti. Avval umumiy oyna ochilardi: «Keldi/Kelmadi»
+  // tanlovi va kelish maydoni birinchi turar, kerakli bo'sh maydon esa
+  // ikkinchi o'rinda edi — kelishni adashib o'zgartirish xavfi bor edi.
+  const focusCheckout =
+    target.focus === 'checkout' && !expanded && Boolean(r?.checkInAt) && !r?.checkOutAt;
+  const workEndText =
+    target.workEnd != null ? formatMinuteOfDay(target.workEnd) : null;
 
   const inMinute = parseMinuteOfDay(checkIn);
   const outMinute = checkOut ? parseMinuteOfDay(checkOut) : null;
@@ -192,7 +209,9 @@ export function AttendanceRecordDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{t('attendance.edit.title')}</DialogTitle>
+          <DialogTitle>
+            {t(focusCheckout ? 'attendance.edit.checkoutTitle' : 'attendance.edit.title')}
+          </DialogTitle>
         </DialogHeader>
         <DialogBody className="space-y-5">
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted/40 px-4 py-3">
@@ -200,7 +219,44 @@ export function AttendanceRecordDialog({
             <p className="shrink-0 text-sm text-muted-foreground">{dateLabel}</p>
           </div>
 
-          {mode === 'clear' ? (
+          {focusCheckout && r?.checkInAt ? (
+            <div className="space-y-3">
+              <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
+                <span className="text-muted-foreground">{t('attendance.edit.cameAt')}</span>
+                <span className="font-semibold tabular-nums">{checkIn}</span>
+                {r.checkInSource && (
+                  <span className="text-muted-foreground">
+                    · {t(`attendance.source.${r.checkInSource}`)}
+                  </span>
+                )}
+              </p>
+              <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
+                {t('attendance.edit.checkOutAsk')}
+                <Input
+                  type="time"
+                  autoFocus
+                  value={checkOut}
+                  onChange={(e) => setCheckOut(e.target.value)}
+                />
+              </label>
+              {workEndText && (
+                // Eng ko'p uchraydigan javob: ish oxirida ketgan, belgilashni
+                // unutgan. Tanlanadi, lekin majburlanmaydi.
+                <button
+                  type="button"
+                  onClick={() => setCheckOut(workEndText)}
+                  className={cn(
+                    'h-8 rounded-full px-3 text-xs font-medium transition',
+                    checkOut === workEndText
+                      ? 'bg-primary text-primary-foreground'
+                      : 'bg-muted text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {t('attendance.edit.workEndQuick', { time: workEndText })}
+                </button>
+              )}
+            </div>
+          ) : mode === 'clear' ? (
             <InfoCallout tone="warning" title={t('attendance.edit.remove')}>
               {t('attendance.edit.clearHint')}
             </InfoCallout>
@@ -276,7 +332,7 @@ export function AttendanceRecordDialog({
             </>
           )}
 
-          {changed ? (
+          {changed || focusCheckout ? (
           <div className="space-y-2">
             <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
               <span>
@@ -320,7 +376,16 @@ export function AttendanceRecordDialog({
           )}
         </DialogBody>
         <DialogFooter>
-          {r &&
+          {focusCheckout ? (
+            <Button
+              type="button"
+              variant="ghost"
+              className="sm:mr-auto"
+              onClick={() => setExpanded(true)}
+            >
+              {t('attendance.edit.moreEdits')}
+            </Button>
+          ) : r &&
             (mode === 'clear' ? (
               <Button
                 type="button"

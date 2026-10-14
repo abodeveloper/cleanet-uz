@@ -11241,6 +11241,7 @@ export const ru: TranslationSchema = {
       notYetHint: 'Ещё не отметился',
       markReason: 'Указать причину',
       setTime: 'Указать время',
+      setCheckout: 'Указать время ухода',
       group: {
         review: 'Ждут вашего решения',
         absent: 'Не пришли',
@@ -11416,6 +11417,11 @@ export const ru: TranslationSchema = {
       },
     },
     edit: {
+      checkoutTitle: 'Время ухода',
+      cameAt: 'Пришёл',
+      checkOutAsk: 'Когда ушёл?',
+      workEndQuick: 'Конец смены — {{time}}',
+      moreEdits: 'Исправить другое',
       enteredBefore: 'Прежняя причина: {{note}}',
       unchanged: 'Измените время — после этого укажете причину. Причины прихода и ухода хранятся отдельно.',
       noteLabel: {

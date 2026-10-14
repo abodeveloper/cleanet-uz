@@ -11307,6 +11307,7 @@ export const uzLatn = {
       notYetHint: 'Hali belgilamagan',
       markReason: 'Sabab qo‘yish',
       setTime: 'Vaqtni kiritish',
+      setCheckout: 'Ketish vaqtini kiritish',
       group: {
         review: 'Qaroringizni kutmoqda',
         absent: 'Kelmadi',
@@ -11482,6 +11483,11 @@ export const uzLatn = {
       },
     },
     edit: {
+      checkoutTitle: 'Ketish vaqtini kiritish',
+      cameAt: 'Keldi',
+      checkOutAsk: 'Qachon ketdi?',
+      workEndQuick: 'Ish tugashi — {{time}}',
+      moreEdits: 'Boshqa narsani tuzatish',
       enteredBefore: 'Avvalgi sabab: {{note}}',
       unchanged: 'Vaqtni o‘zgartiring — shundan keyin sababini yozasiz. Kelish va ketishning sababi alohida saqlanadi.',
       noteLabel: {

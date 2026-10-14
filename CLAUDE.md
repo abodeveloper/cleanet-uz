@@ -2912,6 +2912,16 @@ Qaytarma. Hozirgi shakl:
   bo'lgan oraliq variantda matn ekran o'rtasida suzib qolardi; ustunlar
   bir chiziqda bo'lgani ma'qul topildi. Alohida filtr, chiziq va holat
   belgisi YO'Q.
+- **Ketishi belgilanmagan kun — oyna FAQAT ketish vaqtini so'raydi**
+  (`AttendanceEditTarget.focus = 'checkout'`): sarlavha «Ketish vaqtini
+  kiritish», kelish FAKT bo'lib o'qiladi («Keldi 09:25 · Telefonda»),
+  bitta maydon (kursor shu yerda), tez tanlov «Ish tugashi — 18:00»
+  (xodim jadvalidan; majburlanmaydi) va sabab maydoni darrov ko'rinadi.
+  Umumiy oyna «Boshqa narsani tuzatish» ortida. Avval «Vaqtni kiritish»
+  umumiy oynani ochardi: «Keldi/Kelmadi» tanlovi va kelish maydoni
+  birinchi turar, kerakli bo'sh maydon ikkinchi o'rinda, sabab esa
+  yashirin edi. Barchaga birdan «18:00» qo'yish ATAYLAB YO'Q — ish soatini
+  tizim o'zi to'qib chiqargan bo'lardi (ish haqi shunga bog'liq).
 - **Oy kamchiliklari — CHIP, rangli matn emas** (`MonthNoteChips`:
   yumshoq fon + rangli nuqta). Avval «2 kun kelmadi  1 kun ketishi
   belgilanmagan  1 kun sababli» bo'shliq bilan tizilgan rangli matn edi —
