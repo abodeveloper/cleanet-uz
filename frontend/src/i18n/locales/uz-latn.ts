@@ -7986,7 +7986,13 @@ export const uzLatn = {
       stats: 'Statistika',
       days: 'Ish kunlari',
     },
+    face: {
+      title: 'Yuz',
+      description: 'Yuz orqali kirish va davomat uchun bitta yuz',
+      missingHint: 'Kiritilmaguncha davomatni belgilay olmaydi',
+    },
     tabs: {
+      attendance: 'Davomat',
       profile: 'Profil',
       account: 'Hisob',
       results: 'Natijalar',
@@ -11579,6 +11585,18 @@ export const uzLatn = {
       },
       clearHint: 'Yozuv o‘chiriladi va kun jadval bo‘yicha qayta hisoblanadi.',
       savedToast: 'Davomat saqlandi',
+    },
+    person: {
+      notEnabled: 'Korxonada davomat yoqilmagan.',
+      enableLink: 'Sozlamalar → Davomat',
+      owner: 'Korxona rahbaridan davomat so‘ralmaydi.',
+      status: 'Holati',
+      hours: 'Ish vaqti',
+      face: 'Yuz',
+      noFaceHint: 'Belgilay olmaydi — profilda kiriting',
+      noFaceHintManager: 'Belgilay olmaydi — rahbar kiritadi',
+      rulesTitle: 'Davomat qoidalari',
+      noMonth: 'Bu oyda davomat sanalmaydi.',
     },
     schedule: {
       companyShort: 'Korxona jadvali',

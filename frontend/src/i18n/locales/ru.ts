@@ -7927,7 +7927,13 @@ export const ru: TranslationSchema = {
       stats: 'Статистика',
       days: 'Рабочие дни',
     },
+    face: {
+      title: 'Лицо',
+      description: 'Одно лицо для входа по лицу и посещаемости',
+      missingHint: 'Пока лицо не внесено, отметиться нельзя',
+    },
     tabs: {
+      attendance: 'Посещаемость',
       profile: 'Профиль',
       account: 'Счёт',
       results: 'Результаты',
@@ -11513,6 +11519,18 @@ export const ru: TranslationSchema = {
       },
       clearHint: 'Запись удалится, день пересчитается по графику.',
       savedToast: 'Отметка сохранена',
+    },
+    person: {
+      notEnabled: 'Посещаемость в компании не включена.',
+      enableLink: 'Настройки → Посещаемость',
+      owner: 'От руководителя компании отметка не требуется.',
+      status: 'Статус',
+      hours: 'Рабочее время',
+      face: 'Лицо',
+      noFaceHint: 'Не может отметиться — внесите в профиле',
+      noFaceHintManager: 'Не может отметиться — внесёт руководитель',
+      rulesTitle: 'Правила посещаемости',
+      noMonth: 'В этом месяце посещаемость не учитывается.',
     },
     schedule: {
       companyShort: 'График компании',

@@ -1750,6 +1750,35 @@ export class AttendanceService {
     return { location: ctx.rules.location };
   }
 
+  /**
+   * Bitta xodimning davomat qoidalari — xodim sahifasidagi «Davomat» tabi
+   * uchun (rahbar VA menejer). Korxona sozlamalari faqat rahbarga ochiq,
+   * menejer esa jadvalni tahrirlay oladi, ya'ni unga shu xodimning qoidasi
+   * kerak. Yuz holati ham shu yerda — tab «yuzi kiritilmagan» deb aytadi.
+   */
+  async staffOne(companyId: string, userId: string) {
+    const ctx = await this.loadCompany(companyId);
+    const user = await this.userRepo.findOne({ where: { id: userId, companyId } });
+    if (!user) throw new NotFoundException('Xodim topilmadi');
+    const schedule = resolveSchedule(ctx.rules, user.attendanceSchedule);
+    return {
+      enabled: ctx.company.attendanceEnabled,
+      // Rahbardan davomat so'ralmaydi; shaxsan ozod qilingan ham shu yerda.
+      tracked: isAttendanceTracked(user.role, user.attendanceSchedule),
+      ownerRole:
+        user.role === UserRole.COMPANY_ADMIN || user.role === UserRole.SUPER_ADMIN,
+      schedule: user.attendanceSchedule ?? null,
+      effective: {
+        workStart: schedule.workStart,
+        workEnd: schedule.workEnd,
+        workDays: schedule.workDays,
+      },
+      locationApplies: ctx.rules.methods.phone && Boolean(ctx.rules.location),
+      locationChecked: this.locationBound(ctx, user),
+      hasFace: await this.faceAuth.hasProfile(user.id),
+    };
+  }
+
   async settings(companyId: string) {
     const ctx = await this.loadCompany(companyId);
     const [users, faces] = await Promise.all([

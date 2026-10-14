@@ -17,6 +17,7 @@ export const attendanceKeys = {
     ['attendance', 'timesheet', from, to] as const,
   history: (userId: string, date: string) => ['attendance', 'history', userId, date] as const,
   settings: ['attendance', 'settings'] as const,
+  staffOne: (userId: string) => ['attendance', 'staff', userId] as const,
   kiosks: ['attendance', 'kiosks'] as const,
   workshop: ['attendance', 'workshop'] as const,
 };
@@ -69,6 +70,14 @@ export function useMyAttendanceDayHistory(date: string, enabled: boolean) {
     queryKey: ['attendance', 'me', 'day-history', date] as const,
     queryFn: () => attendanceApi.myDayHistory(date),
     enabled,
+  });
+}
+
+export function useAttendanceStaff(userId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: attendanceKeys.staffOne(userId ?? ''),
+    queryFn: () => attendanceApi.staffOne(userId!),
+    enabled: enabled && Boolean(userId),
   });
 }
 

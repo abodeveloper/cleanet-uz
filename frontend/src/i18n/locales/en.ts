@@ -7920,7 +7920,13 @@ export const en: TranslationSchema = {
       stats: 'Statistics',
       days: 'Work days',
     },
+    face: {
+      title: 'Face',
+      description: 'One face for face login and attendance',
+      missingHint: 'Can’t check in until a face is enrolled',
+    },
     tabs: {
+      attendance: 'Attendance',
       profile: 'Profile',
       account: 'Account',
       results: 'Results',
@@ -11504,6 +11510,18 @@ export const en: TranslationSchema = {
       },
       clearHint: 'The record is removed and the day is judged by the schedule again.',
       savedToast: 'Attendance saved',
+    },
+    person: {
+      notEnabled: 'Attendance isn’t enabled for the company.',
+      enableLink: 'Settings → Attendance',
+      owner: 'The company owner isn’t asked to check in.',
+      status: 'Status',
+      hours: 'Working hours',
+      face: 'Face',
+      noFaceHint: 'Can’t check in — enroll in the profile',
+      noFaceHintManager: 'Can’t check in — the owner enrolls it',
+      rulesTitle: 'Attendance rules',
+      noMonth: 'Attendance isn’t counted this month.',
     },
     schedule: {
       companyShort: 'Company schedule',

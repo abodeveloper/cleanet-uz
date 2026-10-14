@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import {
   ArrowLeft,
+  CalendarCheck2,
   Ban,
   Briefcase,
   Calendar,
@@ -39,7 +40,7 @@ import {
   type UpdateUserFormData,
   type UserItem,
 } from "@/modules/users";
-import { useTelephonyEnabled } from "@/modules/companies";
+import { useAttendanceEnabled, useTelephonyEnabled } from "@/modules/companies";
 import { FormDialog, FormInput, FormSelect } from "@/components/forms";
 import {
   PageHeader,
@@ -66,6 +67,8 @@ import {
 import { MetricCard } from "@/pages/dashboard/_components";
 import { useUrlTabs } from "@/hooks/useUrlTabs";
 import { EmployeeAccountPanel } from "@/components/payroll/EmployeeAccountPanel";
+import { UserAttendancePanel } from "@/components/attendance/UserAttendancePanel";
+import { UserFaceCard } from "@/components/users/UserFaceCard";
 import { ActiveSessionsCard } from "@/components/users/ActiveSessionsCard";
 import { WorkerResultsPanel } from "@/components/reports/WorkerResultsPanel";
 import { Button } from "@/components/ui/button";
@@ -103,7 +106,7 @@ import { useLabels } from "@/i18n/useLabels";
  * yo'naltiriladi. Tab ROLGA qarab: kassir hisob va natijani, menejer faqat
  * natijani ko'radi (`/users` ro'yxati esa faqat rahbarda).
  */
-const ALL_TABS = ["profile", "account", "results", "telephony"] as const;
+const ALL_TABS = ["profile", "account", "results", "attendance", "telephony"] as const;
 type UserTab = (typeof ALL_TABS)[number];
 /** Eski `?tab=` qiymatlari (xatcho'p, bildirishnoma). */
 const TAB_ALIASES: Record<string, UserTab> = { pay: "account", activity: "results" };
@@ -208,6 +211,7 @@ export function UserDetailPage() {
   const { id } = useParams<{ id: string }>();
   const currentUser = useAuthStore((s) => s.user);
   const telephonyEnabled = useTelephonyEnabled();
+  const attendanceEnabled = useAttendanceEnabled();
   const { data: user, isLoading, error } = useUser(id);
   const role = currentUser?.role;
   const isAdmin = role === "company_admin";
@@ -227,9 +231,12 @@ export function UserDetailPage() {
             ? canSeePay
             : tb === "telephony"
               ? isAdmin && telephonyEnabled
-              : true,
+              : tb === "attendance"
+                ? // Davomatni rahbar va menejer boshqaradi (`canManageAttendance`).
+                  (isAdmin || role === "manager") && attendanceEnabled
+                : true,
       ),
-    [isAdmin, canSeePay, telephonyEnabled],
+    [isAdmin, canSeePay, telephonyEnabled, role, attendanceEnabled],
   );
   const [tab, setTab] = useUrlTabs(
     "tab",
@@ -653,6 +660,12 @@ export function UserDetailPage() {
               <ChartColumn className="size-4 shrink-0" />
               <span className="truncate">{t("users.tabs.results")}</span>
             </TabsTrigger>
+            {allowedTabs.includes("attendance") ? (
+              <TabsTrigger value="attendance" className={segmentTabsTrigger}>
+                <CalendarCheck2 className="size-4 shrink-0" />
+                <span className="truncate">{t("users.tabs.attendance")}</span>
+              </TabsTrigger>
+            ) : null}
             {isAdmin && telephonyEnabled ? (
               <TabsTrigger value="telephony" className={segmentTabsTrigger}>
                 <PhoneCall className="size-4 shrink-0" />
@@ -755,6 +768,10 @@ export function UserDetailPage() {
             onActionChange={setEmploymentAction}
             className="mt-4 shadow-(--shadow-card)"
           />
+          <UserFaceCard
+            user={{ id: user.id, fullName: user.fullName }}
+            className="mt-4 shadow-(--shadow-card)"
+          />
           <ActiveSessionsCard
             owner={{ kind: "user", userId: user.id }}
             className="mt-4 shadow-(--shadow-card)"
@@ -770,6 +787,16 @@ export function UserDetailPage() {
         <TabsContent value="results" className="mt-4 min-w-0">
           <WorkerResultsPanel workerId={user.id} />
         </TabsContent>
+
+        {allowedTabs.includes("attendance") ? (
+          <TabsContent value="attendance" className="mt-4 min-w-0">
+            <UserAttendancePanel
+              userId={user.id}
+              fullName={user.fullName}
+              isAdmin={isAdmin}
+            />
+          </TabsContent>
+        ) : null}
 
         {isAdmin && telephonyEnabled ? (
           <TabsContent value="telephony" className="mt-4 min-w-0">

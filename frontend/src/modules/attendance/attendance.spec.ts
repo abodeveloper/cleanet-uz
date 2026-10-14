@@ -723,3 +723,41 @@ describe('dam olish kunini tuzatish — «kelmadi» yo\'q, «keldi» bor', () =>
     expect(svc).toContain('workDay: isWorkDay(schedule, workDate)');
   });
 });
+
+describe('xodim sahifasi — davomat va yuz', () => {
+  it('«Davomat» tabi va yuz kartasi mavjud komponentlardan', () => {
+    const page = read('pages', 'UserDetailPage.tsx');
+    expect(page).toContain('<UserAttendancePanel');
+    expect(page).toContain('<UserFaceCard');
+    // Menejer ham ko'radi — davomatni u ham boshqaradi.
+    expect(page).toMatch(/\(isAdmin \|\| role === "manager"\) && attendanceEnabled/);
+    const panel = read('components', 'attendance', 'UserAttendancePanel.tsx');
+    // Yangi kalendar yozilmagan — «Oy bo'yicha» bilan bitta komponent.
+    expect(panel).toContain('<AttendanceMyMonth person=');
+    expect(panel).toContain('<AttendanceScheduleDialog');
+    expect(read('components', 'users', 'UserFaceCard.tsx')).toContain('useStaffFace()');
+  });
+
+  it('matnlar to\'rt tilda', () => {
+    for (const [name, loc] of Object.entries(locales)) {
+      for (const key of [
+        'users.tabs.attendance',
+        'users.face.title',
+        'users.face.description',
+        'users.face.missingHint',
+        'attendance.person.rulesTitle',
+        'attendance.person.notEnabled',
+        'attendance.person.owner',
+        'attendance.person.hours',
+        'attendance.person.face',
+        'attendance.person.noFaceHint',
+        'attendance.person.noFaceHintManager',
+        'attendance.person.noMonth',
+        'attendance.person.status',
+        'attendance.person.enableLink',
+      ]) {
+        expect(typeof lookup(loc, key), `${name}: ${key}`).toBe('string');
+      }
+    }
+  });
+});

@@ -7952,7 +7952,13 @@ export const uzCyrl: TranslationSchema = {
       stats: 'Статистика',
       days: 'Иш кунлари',
     },
+    face: {
+      title: 'Юз',
+      description: 'Юз орқали кириш ва давомат учун битта юз',
+      missingHint: 'Киритилмагунча давоматни белгилай олмайди',
+    },
     tabs: {
+      attendance: 'Давомат',
       profile: 'Профил',
       account: 'Ҳисоб',
       results: 'Натижалар',
@@ -11544,6 +11550,18 @@ export const uzCyrl: TranslationSchema = {
       },
       clearHint: 'Ёзув ўчирилади ва кун жадвал бўйича қайта ҳисобланади.',
       savedToast: 'Давомат сақланди',
+    },
+    person: {
+      notEnabled: 'Корхонада давомат ёқилмаган.',
+      enableLink: 'Созламалар → Давомат',
+      owner: 'Корхона раҳбаридан давомат сўралмайди.',
+      status: 'Ҳолати',
+      hours: 'Иш вақти',
+      face: 'Юз',
+      noFaceHint: 'Белгилай олмайди — профилда киритинг',
+      noFaceHintManager: 'Белгилай олмайди — раҳбар киритади',
+      rulesTitle: 'Давомат қоидалари',
+      noMonth: 'Бу ойда давомат саналмайди.',
     },
     schedule: {
       companyShort: 'Корхона жадвали',

@@ -356,3 +356,16 @@ export type KioskIdentifyResult =
 export interface KioskConfirmResult extends AttendanceMarkResult {
   fullName: string;
 }
+
+/** Bitta xodimning davomat qoidalari (`GET /attendance/staff/:userId`). */
+export interface AttendanceStaffInfo {
+  enabled: boolean;
+  tracked: boolean;
+  /** Korxona rahbari — undan davomat so'ralmaydi. */
+  ownerRole: boolean;
+  schedule: AttendanceUserSchedule | null;
+  effective: { workStart: number; workEnd: number; workDays: number[] };
+  locationApplies: boolean;
+  locationChecked: boolean;
+  hasFace: boolean;
+}

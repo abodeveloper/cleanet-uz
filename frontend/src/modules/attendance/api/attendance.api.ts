@@ -12,6 +12,7 @@ import type {
   AttendanceTimesheet,
   AttendanceTimesheetRow,
   AttendanceToday,
+  AttendanceStaffInfo,
   AttendanceUserSchedule,
   UpsertAttendanceRecordInput,
 } from '../types';
@@ -79,6 +80,9 @@ export const attendanceApi = {
     api
       .get<AttendanceEvent[]>('/attendance/history', { params: { userId, date } })
       .then((r) => r.data),
+
+  staffOne: (userId: string) =>
+    api.get<AttendanceStaffInfo>(`/attendance/staff/${userId}`).then((r) => r.data),
 
   setSchedule: (userId: string, schedule: AttendanceUserSchedule | null) =>
     api

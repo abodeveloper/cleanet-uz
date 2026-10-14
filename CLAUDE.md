@@ -3116,6 +3116,18 @@ bilan to'xtaydi, telefondagi belgilash bilan BIR XIL qoida. Avval faqat
 korxona faolligi tekshirilardi va obunasi tugagan korxona qurilmasi
 yozishda davom etardi.
 
+**Xodim sahifasida ham** (`/users/:id`): «Davomat» tabi
+(`UserAttendancePanel` — rahbar va menejer; davomat yoqilganda) — xodimning
+qoidalari (ish vaqti, joy tekshiruvi, yuzi) «Tahrirlash» bilan
+(`AttendanceScheduleDialog`) va oyi (`AttendanceMyMonth person=` — «Oy
+bo'yicha» dagi o'sha kalendar, tuzatish bilan). Ma'lumot
+`GET /attendance/staff/:userId` dan: korxona sozlamalari faqat rahbarga
+ochiq, menejer esa jadvalni tahrirlaydi. Profil tabida `UserFaceCard`
+(faqat rahbar, `useStaffFace` oynalari). Ilgari xodim haqida savol
+tug'ilganda davomat va yuzni boshqa bo'limlardan izlash kerak edi.
+«Ishlagan kunlari» (Natijalar) bilan davomat kalendari BIRLASHTIRILMAYDI:
+biri «qaysi kun ish haqiga sanaldi», ikkinchisi «qachon keldi-ketdi».
+
 **Hali qilinmagan:** mobil ilova ekrani (menyu bandi mobilda chiqmaydi —
 `NavFlags.attendance` uzatilmaydi), tabelni Excel'ga chiqarish, tushlik
 tanaffusi (ishlangan vaqtdan ayirilmaydi), tashqi apparat (`device`).

@@ -208,6 +208,16 @@ export class AttendanceController {
     return new StreamableFile(photo);
   }
 
+  @Get('staff/:userId')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER)
+  @ApiOperation({ summary: 'Bitta xodimning davomat qoidalari (xodim sahifasi)' })
+  staffOne(
+    @CurrentUser() user: AuthUser,
+    @Param('userId', ParseUUIDPipe) userId: string,
+  ) {
+    return this.attendance.staffOne(this.companyId(user), userId);
+  }
+
   @Put('staff/:userId/schedule')
   @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER)
   @ApiOperation({ summary: 'Xodimning shaxsiy jadvali' })
