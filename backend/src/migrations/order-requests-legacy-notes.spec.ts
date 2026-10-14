@@ -1,4 +1,4 @@
-import { parseLegacyRequestNotes } from './1792680000000-OrderRequestsLegacyNotes';
+import { parseLegacyRequestNotes } from './legacy-request-notes';
 
 describe('eski bot so‘rovi izohi → maydonlar', () => {
   it('skrinshotdagi yozuv to‘liq ajraladi', () => {
