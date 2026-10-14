@@ -11525,6 +11525,7 @@ export const en: TranslationSchema = {
       face: 'Face',
       noFaceHint: 'Can’t check in — enroll in the profile',
       noFaceHintManager: 'Can’t check in — the owner enrolls it',
+      faceReadyHint: 'Can check in on the phone and on the device',
       rulesTitle: 'Attendance rules',
       noMonth: 'Attendance isn’t counted this month.',
     },

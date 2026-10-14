@@ -1,6 +1,16 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarCheck2, Pencil } from 'lucide-react';
+import {
+  CalendarCheck2,
+  Clock,
+  MapPinCheck,
+  MapPinOff,
+  Pencil,
+  ScanFace,
+  TriangleAlert,
+  UserMinus,
+  type LucideIcon,
+} from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { InfoCallout, LoadingState } from '@/components/common';
 import { Button } from '@/components/ui/button';
@@ -16,6 +26,75 @@ import {
   type AttendanceScheduleTarget,
 } from './AttendanceScheduleDialog';
 import { AttendanceMyMonth } from './AttendanceMyMonth';
+
+type TileTone = 'primary' | 'ok' | 'warn' | 'muted';
+
+interface Tile {
+  key: string;
+  icon: LucideIcon;
+  tone: TileTone;
+  label: string;
+  value: string;
+  sub?: string;
+  /** O'ng burchakdagi kichik belgi («korxona jadvali», «shaxsiy»). */
+  badge?: string;
+  badgeStrong?: boolean;
+  extra?: React.ReactNode;
+}
+
+const ICON_TONE: Record<TileTone, string> = {
+  primary: 'bg-primary/10 text-primary',
+  ok: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400',
+  warn: 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400',
+  muted: 'bg-muted text-muted-foreground',
+};
+
+/**
+ * Bitta qoida: ikonka (holat rangida), nomi, katta qiymat va ostida nima
+ * degani. Ilgari kulrang fonda uchta matn bloki edi — qaysi biri yaxshi,
+ * qaysi biri e'tibor talab qiladi, faqat so'zni o'qib bilinardi.
+ */
+function RuleTile({ tile }: { tile: Tile }) {
+  const Icon = tile.icon;
+  return (
+    <div
+      className={cn(
+        'flex min-w-0 flex-col gap-3 rounded-2xl bg-card p-4 ring-1',
+        tile.tone === 'warn' ? 'ring-amber-300/70 dark:ring-amber-500/40' : 'ring-border/60',
+      )}
+    >
+      <div className="flex items-center gap-2.5">
+        <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-xl', ICON_TONE[tile.tone])}>
+          <Icon className="size-4.5" />
+        </span>
+        <p className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground">{tile.label}</p>
+        {tile.badge && (
+          <span
+            className={cn(
+              'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium',
+              tile.badgeStrong ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground',
+            )}
+          >
+            {tile.badge}
+          </span>
+        )}
+      </div>
+      <div className="space-y-1">
+        <p
+          className={cn(
+            'text-lg leading-tight font-semibold tracking-tight tabular-nums',
+            tile.tone === 'warn' && 'text-amber-700 dark:text-amber-400',
+            tile.tone === 'muted' && 'text-muted-foreground',
+          )}
+        >
+          {tile.value}
+        </p>
+        {tile.sub && <p className="text-xs leading-relaxed text-muted-foreground">{tile.sub}</p>}
+      </div>
+      {tile.extra}
+    </div>
+  );
+}
 
 /**
  * Xodim sahifasidagi «Davomat» tabi: shu xodimning QOIDALARI (ish vaqti,
@@ -61,43 +140,83 @@ export function UserAttendancePanel({
   const own = data.schedule;
   const exempt = own?.exempt === true;
   const custom = !exempt && hasOwnHours(own);
-  const days = data.effective.workDays.map((d) => t(`attendance.weekdays.${d}`)).join(', ');
+  const WEEK = [1, 2, 3, 4, 5, 6, 7];
 
-  const rows: { label: string; value: string; sub?: string | null; tone?: 'warn' | 'muted' }[] = [
-    exempt
-      ? { label: t('attendance.person.status'), value: t('attendance.schedule.exemptShort'), sub: t('attendance.schedule.exemptHint'), tone: 'muted' }
-      : {
-          label: t('attendance.person.hours'),
-          value: `${formatMinuteOfDay(data.effective.workStart)}–${formatMinuteOfDay(data.effective.workEnd)}`,
-          sub: `${days} · ${custom ? t('attendance.schedule.ownNow') : t('attendance.schedule.companyNow')}`,
+  const tiles: Tile[] = exempt
+    ? [
+        {
+          key: 'exempt',
+          icon: UserMinus,
+          tone: 'muted',
+          label: t('attendance.person.status'),
+          value: t('attendance.schedule.exemptShort'),
+          sub: t('attendance.schedule.exemptHint'),
         },
-    ...(!exempt && data.locationApplies
-      ? [
-          {
-            label: t('attendance.schedule.location'),
-            value: t(
-              data.locationChecked
-                ? 'attendance.schedule.locationChecked'
-                : 'attendance.schedule.locationFree',
-            ),
-            sub: own?.location ? t('attendance.schedule.locationOwn') : t('attendance.schedule.locationByRole'),
-          },
-        ]
-      : []),
-    ...(!exempt
-      ? [
-          {
-            label: t('attendance.person.face'),
-            value: t(data.hasFace ? 'faceLogin.staff.enrolledShort' : 'faceLogin.staff.filterMissing'),
-            // Yuzsiz xodim telefonda ham, qurilmada ham belgilay olmaydi.
-            sub: data.hasFace
-              ? null
-              : t(isAdmin ? 'attendance.person.noFaceHint' : 'attendance.person.noFaceHintManager'),
-            tone: data.hasFace ? undefined : ('warn' as const),
-          },
-        ]
-      : []),
-  ];
+      ]
+    : [
+        {
+          key: 'hours',
+          icon: Clock,
+          tone: 'primary',
+          label: t('attendance.person.hours'),
+          badge: t(custom ? 'attendance.schedule.ownNow' : 'attendance.schedule.companyNow'),
+          badgeStrong: custom,
+          value: `${formatMinuteOfDay(data.effective.workStart)} – ${formatMinuteOfDay(data.effective.workEnd)}`,
+          // Ish kunlari — vergulli ro'yxat emas, hafta: qaysi kun dam
+          // olish ekani ham bir qarashda ko'rinsin.
+          extra: (
+            <div className="flex gap-1">
+              {WEEK.map((d) => {
+                const on = data.effective.workDays.includes(d);
+                return (
+                  <span
+                    key={d}
+                    className={cn(
+                      'flex h-6 min-w-0 flex-1 items-center justify-center rounded-md text-[10px] font-semibold uppercase',
+                      on ? 'bg-primary/12 text-primary' : 'bg-muted/60 text-muted-foreground/50',
+                    )}
+                  >
+                    {t(`attendance.weekdays.${d}`)}
+                  </span>
+                );
+              })}
+            </div>
+          ),
+        },
+        ...(data.locationApplies
+          ? [
+              {
+                key: 'location',
+                icon: data.locationChecked ? MapPinCheck : MapPinOff,
+                tone: data.locationChecked ? ('primary' as const) : ('muted' as const),
+                label: t('attendance.schedule.location'),
+                badge: own?.location ? t('attendance.schedule.locationOwn') : undefined,
+                badgeStrong: true,
+                value: t(
+                  data.locationChecked
+                    ? 'attendance.schedule.locationChecked'
+                    : 'attendance.schedule.locationFree',
+                ),
+                sub: t(
+                  data.locationChecked
+                    ? 'attendance.schedule.locationNote.checked'
+                    : 'attendance.schedule.locationNote.free',
+                ),
+              },
+            ]
+          : []),
+        {
+          key: 'face',
+          icon: data.hasFace ? ScanFace : TriangleAlert,
+          tone: data.hasFace ? 'ok' : 'warn',
+          label: t('attendance.person.face'),
+          value: t(data.hasFace ? 'faceLogin.staff.enrolledShort' : 'faceLogin.staff.filterMissing'),
+          // Yuzsiz xodim telefonda ham, qurilmada ham belgilay olmaydi.
+          sub: data.hasFace
+            ? t('attendance.person.faceReadyHint')
+            : t(isAdmin ? 'attendance.person.noFaceHint' : 'attendance.person.noFaceHintManager'),
+        },
+      ];
 
   return (
     <div className="space-y-4">
@@ -126,23 +245,11 @@ export function UserAttendancePanel({
               {t('common.actions.edit')}
             </Button>
           </div>
-          <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-3">
-            {rows.map((r) => (
-              <div key={r.label} className="min-w-0 rounded-xl bg-muted/40 px-4 py-3">
-                <dt className="text-xs text-muted-foreground">{r.label}</dt>
-                <dd
-                  className={cn(
-                    'mt-0.5 text-sm font-semibold tabular-nums',
-                    r.tone === 'warn' && 'text-amber-700 dark:text-amber-400',
-                    r.tone === 'muted' && 'text-muted-foreground',
-                  )}
-                >
-                  {r.value}
-                </dd>
-                {r.sub && <dd className="mt-0.5 text-xs text-muted-foreground">{r.sub}</dd>}
-              </div>
+          <div className={cn('grid gap-3', tiles.length > 1 && 'sm:grid-cols-2 lg:grid-cols-3')}>
+            {tiles.map((tile) => (
+              <RuleTile key={tile.key} tile={tile} />
             ))}
-          </dl>
+          </div>
         </CardContent>
       </Card>
 

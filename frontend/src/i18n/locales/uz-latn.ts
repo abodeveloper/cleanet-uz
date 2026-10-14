@@ -11600,6 +11600,7 @@ export const uzLatn = {
       face: 'Yuz',
       noFaceHint: 'Belgilay olmaydi — profilda kiriting',
       noFaceHintManager: 'Belgilay olmaydi — rahbar kiritadi',
+      faceReadyHint: 'Telefonda ham, qurilmada ham belgilay oladi',
       rulesTitle: 'Davomat qoidalari',
       noMonth: 'Bu oyda davomat sanalmaydi.',
     },

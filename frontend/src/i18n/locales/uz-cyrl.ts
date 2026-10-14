@@ -11565,6 +11565,7 @@ export const uzCyrl: TranslationSchema = {
       face: 'Юз',
       noFaceHint: 'Белгилай олмайди — профилда киритинг',
       noFaceHintManager: 'Белгилай олмайди — раҳбар киритади',
+      faceReadyHint: 'Телефонда ҳам, қурилмада ҳам белгилай олади',
       rulesTitle: 'Давомат қоидалари',
       noMonth: 'Бу ойда давомат саналмайди.',
     },
