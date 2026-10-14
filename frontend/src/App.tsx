@@ -61,6 +61,7 @@ import { CashHandoverPage } from '@/pages/CashHandoverPage';
 import { DriverMyCashPage } from '@/pages/DriverMyCashPage';
 import { RulesPage } from '@/pages/RulesPage';
 import { LossesPage } from '@/pages/LossesPage';
+import { OrderRequestsPage } from '@/pages/OrderRequestsPage';
 import { AttendancePage } from '@/pages/AttendancePage';
 import { KioskPage } from '@/pages/KioskPage';
 import { IncentivesPage } from '@/pages/IncentivesPage';
@@ -254,6 +255,12 @@ function AppRoutes() {
               path="/follow-ups"
               element={<FollowUpsPage section="logs" />}
             />
+          }
+        />
+        <Route
+          path="order-requests"
+          element={
+            <GuardedPage path="/order-requests" element={<OrderRequestsPage />} />
           }
         />
         <Route

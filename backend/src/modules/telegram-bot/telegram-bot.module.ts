@@ -8,13 +8,14 @@ import { Service } from '../../entities/service.entity';
 import { TelegramBotSession } from '../../entities/telegram-bot-session.entity';
 import { TelegramLinkToken } from '../../entities/telegram-link-token.entity';
 import { User } from '../../entities/user.entity';
-import { CustomerFollowUp } from '../../entities/customer-follow-up.entity';
+import { CustomerOrderRequest } from '../../entities/customer-order-request.entity';
 import { TelegramChatPref } from '../../entities/telegram-chat-pref.entity';
 import { CompanyClickModule } from '../click/company-click.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { PaymentsModule } from '../payments/payments.module';
 import { CustomerBotRequestService } from './customer-bot-request.service';
 import { CustomerRatingService } from './customer-rating.service';
+import { CustomerBotCommandsSync } from './customer-bot-commands.sync';
 import { TelegramCustomerFlowService } from './telegram-customer-flow.service';
 import { OrdersModule } from '../orders/orders.module';
 import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
@@ -44,7 +45,7 @@ import { PlatformTelegramController } from './platform-telegram.controller';
       TelegramBotSession,
       TelegramLinkToken,
       TelegramChatPref,
-      CustomerFollowUp,
+      CustomerOrderRequest,
     ]),
   ],
   controllers: [
@@ -59,6 +60,7 @@ import { PlatformTelegramController } from './platform-telegram.controller';
     TelegramOnSiteTasksService,
     CustomerBotRequestService,
     CustomerRatingService,
+    CustomerBotCommandsSync,
     TelegramCustomerFlowService,
     TelegramBotService,
   ],

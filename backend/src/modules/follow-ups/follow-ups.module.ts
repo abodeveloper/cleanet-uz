@@ -8,6 +8,7 @@ import { User } from '../../entities/user.entity';
 import { CustomersModule } from '../customers/customers.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { OrdersModule } from '../orders/orders.module';
+import { OrderRequestsModule } from '../order-requests/order-requests.module';
 import { CustomerCallLogsService } from './customer-call-logs.service';
 import { FollowUpsController } from './follow-ups.controller';
 import { FollowUpsService } from './follow-ups.service';
@@ -26,6 +27,7 @@ import { SalesFollowUpConversionHandler } from './sales-follow-up-conversion.han
     CustomersModule,
     OrdersModule,
     NotificationsModule,
+    OrderRequestsModule,
   ],
   controllers: [FollowUpsController],
   providers: [

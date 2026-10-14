@@ -42,6 +42,7 @@ export {
   useActionAccess,
   useWaiverSettings,
   useAttendanceEnabled,
+  useBotOrderingEnabled,
   useInternalRulesEnabled,
   useTelephonyEnabled,
 } from './hooks/useCompanyBranding';

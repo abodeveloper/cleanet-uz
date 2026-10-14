@@ -3174,17 +3174,41 @@ bir oqimni o'zgartirmaydi, faqat yangi yozuv qo'shadi) va `hours` (null =
 kiritilmagan). UI: «Sozlamalar → Mijoz boti → Botdagi imkoniyatlar». Platforma
 boti ham shunga qaraydi.
 
-**Buyurtma so'rovi BUYURTMA EMAS** — `customer_follow_ups` (SALES,
-`reasonCategory = 'bot_request'`, `operator_id = null`), ya'ni operatorning
-mavjud «Rejalashtirilgan qo'ng'iroqlar» navbati. Alohida sahifa ochilmagan:
-ikkinchi navbat bo'lardi. Buyurtma ochilganda `SalesFollowUpConversionHandler`
-uni o'zi yopadi. Qoidalar (`CustomerBotRequestService`):
-- yangi mijoz faqat Telegram «Kontaktni ulashish» (`contact.user_id ===
-  from.id`) bilan yaratiladi — yozilgan raqam birovniki bo'lishi mumkin;
-- bir mijozda bitta ochiq so'rov (takror qo'ng'iroq bo'lmasin);
-- navbat izohi XODIM uchun o'zbekcha (`botRequestNotes`);
-- xabar `bot_order_request` — operatorlarga (bajaruvchi), rahbar/menejer
+**Buyurtma so'rovi — ALOHIDA jadval va sahifa** (`customer_order_requests`,
+«Botdan so'rovlar», `/order-requests`, modul `modules/order-requests`).
+Avval so'rov qo'ng'iroqlar navbatiga (`customer_follow_ups`) yozilardi:
+operatorning o'zi rejalashtirgan qayta qo'ng'iroqlar bilan aralashib,
+xizmat/manzil/vaqt bitta o'zbekcha izoh qatoriga tiqilgan va yorliq xom
+kalit bo'lib chiqqan edi — foydalanuvchi rad etgan. Migratsiya
+`1792670000000` eskilarini ko'chirib, navbatdan o'chiradi. Endi:
+- maydonlar TUZILGAN (yuvish turi, xizmatlar `{id,name}` muzlatilgan,
+  lokatsiya, manzil, qulay vaqt, izoh) va ekranda alohida, to'rt tilda;
+- holat: `pending` → `converted` (buyurtma ochilganda O'ZI —
+  `OrderRequestsService.convertForOrder`, sotuv qo'ng'irog'i handler'ida)
+  | `rejected` (operator, sabab majburiy) | `cancelled` (mijoz botda);
+- `new_customer` — mijoz shu so'rov bilan yaratilgan (vaqtdan taxmin EMAS);
+- yangi mijoz faqat Telegram «Raqamni ulashish» (`contact.user_id ===
+  from.id`) bilan yaratiladi; bir mijozda bitta ochiq so'rov (advisory
+  lock bilan — «Yuborish» ikki marta bosilsa ham);
+- konversiyada mijozga botda «#N buyurtma ochildi» xabari;
+- menyu bandi faqat `NavFlags.orderRequests === true` (branding
+  `botOrderingEnabled`) — mobil bayroq uzatmaydi, ekrani hali yo'q;
+- xabar `bot_order_request` — operatorlar bajaruvchi, rahbar/menejer
   kuzatuvchi; operator yo'q bo'lsa rahbar bajaruvchi.
+Mijoz o'z so'rovini botdagi «Buyurtmalarim» tepasida ko'radi va bekor
+qiladi (`req_x:` callback).
+
+**Tugmalar QISQA, qatorda ko'pi bilan 2 ta** (`MAX_BUTTONS_PER_ROW`):
+telefonda qatordagi tugmalar enini teng bo'lishadi va uzun yozuv kesilardi
+(productionda 3 tugmali qator sig'magan). Til tugmasi menyuda emas —
+«Yordam» xabari ostida va `/til` da. Eski yozuvlar `aliases` da: mijoz
+telefonida eski klaviatura qolgan bo'lishi mumkin. Guard:
+`telegram-customer-copy.spec.ts`.
+
+**Buyruqlar menyusi BITTA manba** — `CUSTOMER_BOT_COMMANDS` (uz + ru);
+korxona botiga `companies.service` (saqlashda) va server ishga tushganda
+`CustomerBotCommandsSync` yozadi. Ilgari ro'yxat ikki joyda qotirilgan
+edi va yangi buyruqlar korxona botining menyusiga yetmagan.
 
 **Baho** — `orders.customer_rating` (+ izoh), bir marta (`IsNull` sharti
 bilan update). Hodisa `CUSTOMER_RATED` jurnalga; ≤ `LOW_RATING_MAX` (3) da
@@ -3205,9 +3229,10 @@ uchun «qarzdor» bo'lib ko'rinardi.
 **Xarita** — «Aloqa» dagi sex nuqtasi davomat sozlamasidagi sex joyidan
 (`attendanceRules.location`).
 
-Guardlar: `telegram-customer-format.spec.ts`, bildirishnoma guardlari
-(yangi turlar to'rt tilda), `notification-activity-coverage.spec.ts`
-(`customer-rating.service.ts` yozuvchi sifatida ro'yxatda).
+Guardlar: `telegram-customer-format.spec.ts`, `telegram-customer-copy.spec.ts`,
+bildirishnoma guardlari (yangi turlar to'rt tilda),
+`notification-activity-coverage.spec.ts` (`customer-rating.service.ts`
+yozuvchi sifatida ro'yxatda).
 
 ## Demo avatarlar — chizilgan, surat EMAS
 

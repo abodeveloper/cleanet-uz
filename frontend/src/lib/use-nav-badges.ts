@@ -31,6 +31,8 @@ import {
 import { useExpensePendingCount } from '@/modules/expenses';
 import { useMoneyIncomingCount } from '@/modules/money';
 import { useReadiness } from '@/modules/readiness';
+import { useOrderRequestCounts } from '@/modules/order-requests';
+import { useBotOrderingEnabled } from '@/modules/companies/hooks/useCompanyBranding';
 
 export type NavBadge = { count: number; overdue: boolean };
 export type NavBadges = Partial<Record<NavBadgeKey, NavBadge>>;
@@ -76,6 +78,9 @@ export function useNavBadges(): NavBadges {
   );
   const tasks = useTasksSummary(tasksEnabled);
   const followUps = useFollowUpCounts(followUpsEnabled);
+  // Botdan so'rovlar — bayroq yoqilgan korxonada, qo'ng'iroq qiladiganlarga.
+  const botOrdering = useBotOrderingEnabled();
+  const orderRequests = useOrderRequestCounts(followUpsEnabled && botOrdering);
   const qualityStats = useQualityStats(followUpsEnabled);
   const handovers = usePendingHandovers(handoverEnabled);
   const myHandovers = useMyPendingHandovers(myCashEnabled);
@@ -188,6 +193,11 @@ export function useNavBadges(): NavBadges {
       }
     }
 
+    // Yangi so'rov — mijoz kutib turibdi: qizil ohangda.
+    if (orderRequests.data?.open) {
+      badges.orderRequests = { count: orderRequests.data.open, overdue: true };
+    }
+
     return badges;
   }, [
     opsEnabled,
@@ -199,6 +209,7 @@ export function useNavBadges(): NavBadges {
     followUpsEnabled,
     followUps.data,
     qualityStats.data,
+    orderRequests.data,
     handoverEnabled,
     handovers.data,
     waiverRequestsEnabled,

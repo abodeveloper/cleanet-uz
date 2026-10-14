@@ -51,6 +51,7 @@ import {
   Trophy,
   RefreshCw,
   ArrowLeftRight,
+  ShoppingBasket,
 } from 'lucide-react';
 import type { UserRole } from '@/stores/auth-store';
 
@@ -81,6 +82,8 @@ export type NavBadgeKey =
   | 'losses'
   | 'callsScheduled'
   | 'callsQuality'
+  /** Botdan kelgan, hali ko'rilmagan buyurtma so'rovlari. */
+  | 'orderRequests'
   /**
    * Ishga tayyorlik — sozlanmaguncha ishni to'xtatadigan bandlar soni
    * («Sozlamalar» bandida, faqat rahbarga).
@@ -680,6 +683,40 @@ export interface NavFlags {
    * chiqmasligi kerak.
    */
   attendance?: boolean;
+  /**
+   * Mijoz botidan buyurtma qabul qilinadimi («Botdan so'rovlar» bandi).
+   * Berilmasa — O'CHIQ: bayroqni uzatmaydigan mijozda (mobil — ekrani
+   * hali yo'q) ochilmaydigan band chiqmasin.
+   */
+  orderRequests?: boolean;
+}
+
+/**
+ * Qo'ng'iroq qilib buyurtma ochadiganlar — qo'ng'iroqlar bo'limi bilan bir
+ * xil rollar (rahbar, menejer, operator).
+ */
+export function canAccessOrderRequests(role: UserRole | undefined): boolean {
+  return canAccessFollowUps(role);
+}
+
+/**
+ * «Botdan so'rovlar» — «Yangi buyurtma» ning yonida: bu kiruvchi BUYURTMA,
+ * qayta qo'ng'iroq emas. Avval so'rovlar «Rejalashtirilgan qo'ng'iroqlar»
+ * ichida aralashib turardi va foydalanuvchi buni rad etgan.
+ */
+function withOrderRequests(
+  role: UserRole | undefined,
+  flags?: NavFlags,
+): NavItem[] {
+  if (flags?.orderRequests !== true || !canAccessOrderRequests(role)) return [];
+  return [
+    {
+      to: '/order-requests',
+      labelKey: 'nav.orderRequests',
+      icon: ShoppingBasket,
+      badgeKey: 'orderRequests',
+    },
+  ];
 }
 
 /** Kun taxtasi, tabel va qo'lda tuzatish — rahbar va menejer (serverda ham). */
@@ -856,6 +893,7 @@ export function getNavItems(
         excludeActivePaths: ['/orders/new'],
       },
       { to: '/orders/new', labelKey: 'nav.newOrder', icon: Phone },
+      ...withOrderRequests(role, flags),
       callsNavGroup(),
       operationsNavGroup(role, perms, allowedActions),
       { to: '/customers', labelKey: 'nav.customers', icon: Users },
@@ -881,6 +919,7 @@ export function getNavItems(
         excludeActivePaths: ['/orders/new'],
       },
       { to: '/orders/new', labelKey: 'nav.newOrder', icon: Phone },
+      ...withOrderRequests(role, flags),
       callsNavGroup(),
       operationsNavGroup(role, perms, allowedActions),
       reportsNavGroup(false),
@@ -923,6 +962,7 @@ export function getNavItems(
       excludeActivePaths: ['/orders/new'],
     },
     { to: '/orders/new', labelKey: 'nav.newOrder', icon: Phone },
+    ...withOrderRequests(role, flags),
     callsNavGroup(),
     operationsNavGroup('company_admin', perms, allowedActions),
   ];
@@ -1084,6 +1124,7 @@ export function canAccessRoute(
     return canViewCustomers(role);
   }
   if (pathname.startsWith('/follow-ups')) return canAccessFollowUps(role);
+  if (pathname.startsWith('/order-requests')) return canAccessOrderRequests(role);
   if (pathname.startsWith('/services')) return canManageServices(role);
   // Xodim KARTASI (`/users/:id`) — kassir (hisob + natija) va menejer
   // (natija) ham ochadi, tablar rolga qarab. Ro'yxat va yangi xodim — rahbar.

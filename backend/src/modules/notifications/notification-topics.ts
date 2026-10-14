@@ -647,7 +647,7 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         id: 'bot_order_request',
         text: "Mijoz Telegram botdan buyurtma so'radi — qo'ng'iroq qiling",
         who: 'Operatorlar (operator bo‘lmasa — rahbar va menejer)',
-        when: "Mijoz botda «Buyurtma berish» so'rovini yuborganda",
+        when: "Mijoz botda «Buyurtma berish» so'rovini yuborganda (so'rov «Botdan so'rovlar» bo'limida)",
       },
     ],
   },

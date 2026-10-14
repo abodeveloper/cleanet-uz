@@ -123,7 +123,7 @@ export function formatServiceCatalog(
     sectionPad(),
     muted(
       L(
-        'Yakuniy summa buyum o‘lchangandan keyin aniqlanadi va «Mening buyurtmalarim» da ko‘rinadi.',
+        'Yakuniy summa buyum o‘lchangandan keyin aniqlanadi va «Buyurtmalarim» da ko‘rinadi.',
         'Итоговая сумма определяется после замера и появится в «Мои заказы».',
       ),
     ),

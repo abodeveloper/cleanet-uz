@@ -1,3 +1,4 @@
+import { CUSTOMER_BOT_COMMANDS } from '../telegram-bot/telegram-customer-copy';
 import { sanitizeCustomerBotSettings } from '../../common/settings/customer-bot';
 import { createHash, randomBytes } from 'crypto';
 import {
@@ -518,6 +519,9 @@ export class CompaniesService {
       internalRulesEnabled: company.internalRulesEnabled,
       // «Davomat» menyu bandi va ertalabki eslatma shu bayroqqa qaraydi.
       attendanceEnabled: company.attendanceEnabled,
+      // «Botdan so'rovlar» menyu bandi — mijoz botidan buyurtma qabul qilinsa.
+      botOrderingEnabled: sanitizeCustomerBotSettings(company.customerBotSettings)
+        .ordering,
       // IP telefoniya yoqilganmi — xodimda ichki raqam maydoni shu bayroqqa qaraydi.
       telephonyEnabled: company.telephonyEnabled,
       // Click onlayn — tenderda QR/havola; o‘chirilgan = qo‘lda Click.
@@ -808,16 +812,13 @@ export class CompaniesService {
       }
     }
 
+    // Ro'yxat bot bilan BITTA manbadan — aks holda yangi buyruq botda
+    // ishlaydi-yu, menyuda ko'rinmaydi.
     const commands = await this.telegramApi.setMyCommands(
-      [
-        { command: 'start', description: 'Botni boshlash / bog‘lash' },
-        { command: 'yordam', description: 'Yordam' },
-        { command: 'buyurtmalar', description: 'Mening buyurtmalarim' },
-        { command: 'aloqa', description: 'Korxona telefoni va manzili' },
-        { command: 'bekor', description: 'Joriy amalni bekor qilish' },
-      ],
+      CUSTOMER_BOT_COMMANDS.uz,
       token,
     );
+    await this.telegramApi.setMyCommands(CUSTOMER_BOT_COMMANDS.ru, token, 'ru');
 
     const contactBits = [
       company.customerPhone?.trim() || company.phone?.trim()

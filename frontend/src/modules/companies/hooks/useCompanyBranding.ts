@@ -29,6 +29,8 @@ export interface CompanyBranding {
   internalRulesEnabled?: boolean;
   /** Davomat moduli yoqilganmi (default o'chiq). */
   attendanceEnabled?: boolean;
+  /** Mijoz botidan buyurtma qabul qilinadimi («Botdan so'rovlar» bandi). */
+  botOrderingEnabled?: boolean;
   /** IP telefoniya yoqilganmi — xodim ichki raqami shu bayroqqa qaraydi. */
   telephonyEnabled?: boolean;
   /** Click onlayn tayyor — QR/havola; aks holda qo‘lda Click. */
@@ -152,6 +154,15 @@ export function useInternalRulesEnabled(): boolean {
 export function useAttendanceEnabled(): boolean {
   const { data } = useCompanyBranding();
   return data?.attendanceEnabled === true;
+}
+
+/**
+ * Mijoz botidan buyurtma qabul qilinadimi. Yuklanmaguncha `false` — band
+ * faqat aniq yoqilgan korxonada chiqadi.
+ */
+export function useBotOrderingEnabled(): boolean {
+  const { data } = useCompanyBranding();
+  return data?.botOrderingEnabled === true;
 }
 
 /**

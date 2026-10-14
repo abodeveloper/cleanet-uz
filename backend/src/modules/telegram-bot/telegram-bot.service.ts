@@ -31,6 +31,7 @@ import {
 } from './telegram-order-format';
 import { STAFF_LOCATION_ROLES, staffBotCaps } from './telegram-role';
 import {
+  CUSTOMER_BOT_COMMANDS,
   CUSTOMER_COPY,
   ContactBits,
   contactOnlyKeyboard,
@@ -38,6 +39,7 @@ import {
   matchCustomerButton,
   prospectKeyboard,
   RATE_CALLBACK_PREFIX,
+  languageInlineRows,
 } from './telegram-customer-copy';
 import {
   isFlowState,
@@ -45,6 +47,7 @@ import {
 } from './telegram-customer-flow.service';
 import {
   BotLocale,
+  getBotLocale,
   L,
   localeFromTelegram,
   withBotLocale,
@@ -169,39 +172,15 @@ export class TelegramBotService {
   /** BotFather menyusiga buyruqlarni yozadi. */
   async syncBotCommands(): Promise<boolean> {
     if (isCompanyBotRuntime()) {
-      const uz = await this.api.setMyCommands([
-        { command: 'start', description: 'Botni boshlash / bog‘lash' },
-        { command: 'buyurtma_berish', description: 'Buyurtma berish' },
-        { command: 'buyurtmalar', description: 'Mening buyurtmalarim' },
-        { command: 'hisob', description: 'Qarz va to‘lov' },
-        { command: 'narxlar', description: 'Xizmatlar va narxlar' },
-        { command: 'aloqa', description: 'Telefon, manzil, ish vaqti' },
-        { command: 'til', description: 'Tilni almashtirish · Язык' },
-        { command: 'yordam', description: 'Yordam' },
-        { command: 'bekor', description: 'Joriy amalni bekor qilish' },
-      ]);
+      const uz = await this.api.setMyCommands(CUSTOMER_BOT_COMMANDS.uz);
       // Ruscha Telegram'da menyu ruscha ko'rinadi (buyruqning o'zi bir xil).
-      await this.api.setMyCommands(
-        [
-          { command: 'start', description: 'Начать / подключиться' },
-          { command: 'buyurtma_berish', description: 'Оформить заказ' },
-          { command: 'buyurtmalar', description: 'Мои заказы' },
-          { command: 'hisob', description: 'Долг и оплата' },
-          { command: 'narxlar', description: 'Услуги и цены' },
-          { command: 'aloqa', description: 'Телефон, адрес, часы работы' },
-          { command: 'til', description: 'Сменить язык · Til' },
-          { command: 'yordam', description: 'Помощь' },
-          { command: 'bekor', description: 'Отменить действие' },
-        ],
-        undefined,
-        'ru',
-      );
+      await this.api.setMyCommands(CUSTOMER_BOT_COMMANDS.ru, undefined, 'ru');
       return uz;
     }
     return this.api.setMyCommands([
       { command: 'start', description: 'Botni boshlash / bog‘lash' },
       { command: 'yordam', description: 'Yordam va buyruqlar' },
-      { command: 'buyurtmalar', description: 'Mening buyurtmalarim (mijoz)' },
+      { command: 'buyurtmalar', description: 'Buyurtmalarim va so‘rovim (mijoz)' },
       { command: 'hisob', description: 'Qarz va to‘lov (mijoz)' },
       { command: 'narxlar', description: 'Xizmatlar va narxlar (mijoz)' },
       { command: 'buyurtma_berish', description: 'Buyurtma berish (mijoz)' },
@@ -248,6 +227,9 @@ export class TelegramBotService {
       text === `↩️ ${BTN.CANCEL}` ||
       button === 'CANCEL'
     ) {
+      // Baho izohi kutilayotgan bo'lsa — bekor qilish «izohsiz» degani:
+      // baho rahbarga baribir yetsin.
+      await this.flow.finishPendingRating(chatId);
       await this.sessions.clear(chatId);
       const staff = await this.findStaff(chatId);
       await this.api.sendMessage(chatId, CUSTOMER_COPY.cancelled(), {
@@ -333,6 +315,14 @@ export class TelegramBotService {
       await this.handleContact(chatId, message.contact.phone_number, {
         username: tgUsername,
         linkedPhone: message.contact.phone_number,
+        // O'z raqami (boshqa odamning kontakti emas) — shundagina bazada
+        // yo'q odamni darhol buyurtma oqimiga o'tkazamiz.
+        ownContact:
+          !!message.from && message.contact.user_id === message.from.id,
+        suggestedName: [message.from?.first_name, message.from?.last_name]
+          .filter(Boolean)
+          .join(' ')
+          .trim(),
       });
       return;
     }
@@ -475,7 +465,12 @@ export class TelegramBotService {
           { replyMarkup: prospectKeyboard({ ordering: settings.ordering }) },
         );
       }
-      if (firstVisit) await this.flow.sendLanguagePicker(chatId);
+      if (firstVisit) {
+        // Taxmin qilingan tilni eslab qolamiz — aks holda tanlov oynasi
+        // mijoz tanlamaguncha har /start da qayta chiqardi.
+        await this.flow.saveLocale(chatId, getBotLocale());
+        await this.flow.sendLanguagePicker(chatId);
+      }
       return;
     }
 
@@ -776,7 +771,14 @@ export class TelegramBotService {
         ordering: ordering && Boolean(companyId),
         contact: contact ?? undefined,
       }),
-      { replyMarkup: await this.customerKeyboardFor(chatId) },
+      {
+        // Menyuda til tugmasi yo'q (qatorni siqardi) — u shu yerda.
+        // Bog'lanmagan platforma mehmoniga esa kontakt tugmasi kerakroq.
+        replyMarkup:
+          customer || isCompanyBotRuntime()
+            ? this.api.inlineKeyboard(languageInlineRows())
+            : await this.customerKeyboardFor(chatId),
+      },
     );
   }
 
@@ -866,15 +868,20 @@ export class TelegramBotService {
       return;
     }
 
-    const arg = text
-      .replace(/^\/buyurtmalar?\s*/i, '')
-      .replace(new RegExp(`^📦\\s*${BTN.MY_ORDERS}$`), '')
-      .trim();
+    // Menyu tugmasi (istalgan tilda) — argument yo'q; `/buyurtmalar 12`.
+    const arg = matchCustomerButton(text)
+      ? ''
+      : text.replace(/^\/buyurtmalar?\s*/i, '').trim();
     const num = parseInt(arg.replace(/\D/g, ''), 10);
     if (Number.isFinite(num) && num > 0 && arg) {
       await this.replyCustomerOrderDetail(chatId, customer, num);
       return;
     }
+
+    // Botdan yuborilgan, hali ko'rilmagan so'rov — tepada. Busiz mijoz
+    // so'rov yuborgach shu yerga kirib «buyurtma yo'q» ni ko'rar va
+    // so'rovi yo'qolgan deb o'ylardi.
+    const hasRequest = await this.flow.sendPendingRequest(chatId, customer);
 
     const orders = await this.orderRepo.find({
       where: { companyId: customer.companyId, customerId: customer.id },
@@ -884,9 +891,11 @@ export class TelegramBotService {
     });
 
     if (orders.length === 0) {
-      await this.api.sendMessage(chatId, CUSTOMER_COPY.ordersEmpty(), {
-        replyMarkup: await this.customerKeyboardFor(chatId),
-      });
+      if (!hasRequest) {
+        await this.api.sendMessage(chatId, CUSTOMER_COPY.ordersEmpty(), {
+          replyMarkup: await this.customerKeyboardFor(chatId),
+        });
+      }
       return;
     }
 
@@ -938,7 +947,12 @@ export class TelegramBotService {
   private async handleContact(
     chatId: string,
     rawPhone: string,
-    meta?: { username?: string | null; linkedPhone?: string | null },
+    meta?: {
+      username?: string | null;
+      linkedPhone?: string | null;
+      ownContact?: boolean;
+      suggestedName?: string;
+    },
   ): Promise<void> {
     const phone = normalizeUzPhone(rawPhone);
     if (!phone) {
@@ -960,6 +974,17 @@ export class TelegramBotService {
       if (customers.length === 0) {
         const contact = await this.resolveCompanyBotContact(runtime.companyId);
         const { ordering } = await this.flow.settingsFor(runtime.companyId);
+        // Raqami tasdiqlangan yangi odam — «topilmadi» deb to'xtatmay,
+        // darhol buyurtma so'roviga (ism so'raladi). Ilgari u «Buyurtma
+        // berish» ni bosib, kontaktni IKKINCHI marta ulashishi kerak edi.
+        if (ordering && meta?.ownContact) {
+          await this.flow.startOrderForNewContact(chatId, {
+            companyId: runtime.companyId,
+            phone,
+            suggestedName: meta.suggestedName || null,
+          });
+          return;
+        }
         await this.api.sendMessage(
           chatId,
           CUSTOMER_COPY.phoneNotFound(phone, {
@@ -1178,6 +1203,15 @@ export class TelegramBotService {
       await this.flow.handleRateCallback(
         chatId,
         data,
+        await this.findLinkedCustomer(chatId),
+        () => this.customerKeyboardFor(chatId),
+      );
+      return;
+    }
+    if (data.startsWith('req_x:')) {
+      await this.flow.handleRequestCancel(
+        chatId,
+        data.slice('req_x:'.length),
         await this.findLinkedCustomer(chatId),
         () => this.customerKeyboardFor(chatId),
       );

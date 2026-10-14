@@ -29,6 +29,7 @@ import { AttendanceModule } from './modules/attendance/attendance.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { OperationsModule } from './modules/operations/operations.module';
 import { FollowUpsModule } from './modules/follow-ups/follow-ups.module';
+import { OrderRequestsModule } from './modules/order-requests/order-requests.module';
 import { OutboxModule } from './common/outbox/outbox.module';
 import { PlatformOutboxModule } from './modules/platform-outbox/platform-outbox.module';
 import { ExpensesModule } from './modules/expenses/expenses.module';
@@ -74,6 +75,7 @@ import { SecurityAuditModule } from './common/services/security-audit.module';
     ReportsModule,
     OperationsModule,
     FollowUpsModule,
+    OrderRequestsModule,
     OutboxModule,
     PlatformOutboxModule,
     ExpensesModule,

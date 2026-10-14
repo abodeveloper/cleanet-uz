@@ -223,6 +223,7 @@ AI yordamchi FAQAT tushuntiradi; buyurtma ochmaydi, pul o‘tkazmaydi, amal baja
 Muhim yo‘llar (qaysi sahifada nima bor):
 - / — Dashboard (rolga qarab boshqa kartochkalar)
 - /orders — Buyurtmalar; /orders/new — yangi buyurtma; /orders/items — buyum tafsiloti (admin)
+- /order-requests — Botdan so'rovlar: mijozlar Telegram botdan yuborgan buyurtma so'rovlari (rahbar, menejer, operator; korxona botda buyurtma qabulini yoqgan bo'lsa)
 - /customers — Mijozlar; /customers/new — yangi mijoz; Qo'ng'iroqlar menyusi: /follow-ups/logs (jurnal), /follow-ups/scheduled (reja), /follow-ups/quality (sifat qo'ng'iroqlari), /follow-ups/quality-results (baholash natijalari), /follow-ups/telephony (telefoniya)
 - /tasks — Field vazifalar (faqat haydovchi / joyida yuvuvchi). Sex ishi — /workshop/wash va /workshop/pack
 - /intake — Sexga qabul; /workshop/wash — Yuvish; /workshop/pack — Qadoqlash
@@ -1314,9 +1315,10 @@ Jonli ma'lumot (rolga qarab): bosh sahifa KPI, moliya jamlanmasi, biznes/hisobot
   {
     id: 'customer-bot',
     title: 'Mijoz Telegram boti',
-    pathPrefixes: ['/settings', '/follow-ups'],
+    pathPrefixes: ['/settings', '/order-requests'],
     keywords: [
       'mijoz boti',
+      'botdan so‘rovlar',
       'telegram bot',
       'botdan so‘rov',
       'botdan buyurtma',
@@ -1332,7 +1334,7 @@ Jonli ma'lumot (rolga qarab): bosh sahifa KPI, moliya jamlanmasi, biznes/hisobot
     ],
     content: `
 Mijoz boti — mijoz Telegram'da korxona bilan ishlaydigan joy. Korxona o'z botini ulagan bo'lsa (Sozlamalar → Mijoz boti) o'shanda, aks holda Cleanet platforma botida. Mijoz menyusi: «Buyurtma berish», «Mening buyurtmalarim» (holat, buyumlar, summa), «Hisobim» (qarz va jarayondagi buyurtmalar qoldig'i), «Narxlar» (faol xizmatlar narxi; sexda va joyida yuvish narxi alohida), «Aloqa» (telefon, manzil, ish vaqti, xaritada sex nuqtasi), «Joylashuvni yangilash», «Til · Язык» (o'zbekcha yoki ruscha). Bazada hali yo'q odam ham korxona botida «Narxlar» va «Aloqa» ni ko'radi.
-«Buyurtma berish» — mijoz so'rov yuboradi (qayerda yuvish, xizmatlar, lokatsiya yoki manzil, qulay vaqt, izoh). Bu BUYURTMA EMAS, so'rov: u «Qo'ng'iroqlar → Rejalashtirilgan» (/follow-ups/scheduled) ro'yxatiga «Botdan so'rov» belgisi bilan tushadi va operatorlarga xabar boradi. Operator mijozga qo'ng'iroq qilib, vaqt va narxni kelishib buyurtmani odatdagidek ochadi — buyurtma ochilishi bilan so'rov o'zi yopiladi. Bazada yo'q mijoz so'rov yuborsa u avtomatik mijoz bo'lib yoziladi (manba — Telegram) va botga bog'lanadi; buning uchun u o'z raqamini «Kontaktni ulashish» tugmasi bilan beradi (yozib yuborilgan raqam qabul qilinmaydi). Bitta mijozdan bir vaqtda faqat bitta ochiq so'rov turadi.
+«Buyurtma berish» — mijoz so'rov yuboradi (qayerda yuvish, xizmatlar, lokatsiya yoki manzil, qulay vaqt, izoh). Bu BUYURTMA EMAS, so'rov: u alohida «Botdan so'rovlar» (/order-requests) sahifasiga tushadi (menyuda «Yangi buyurtma» ostida, yangi so'rovlar soni bilan) va operatorlarga xabar boradi. Qo'ng'iroqlar navbatiga aralashmaydi. Har so'rovda mijoz (botdan yangi yozilgan bo'lsa «Yangi mijoz» belgisi), yuvish turi, xizmatlar, qulay vaqt, manzil (xaritada ochish) va izoh alohida ko'rinadi. Operator «Qo'ng'iroq qilish» bilan bog'lanib, «Buyurtma ochish» ni bosadi — forma mijoz bilan ochiladi; buyurtma saqlanishi bilan so'rov o'zi «Buyurtma ochildi» bo'ladi va mijozga botda «#N buyurtma ochildi» xabari boradi. Kerak bo'lmasa «Rad etish» (sabab majburiy). Mijoz ham o'z so'rovini botdagi «Buyurtmalarim» da ko'radi va bekor qila oladi. Bazada yo'q mijoz so'rov yuborsa u avtomatik mijoz bo'lib yoziladi (manba — Telegram) va botga bog'lanadi; buning uchun u o'z raqamini «Kontaktni ulashish» tugmasi bilan beradi (yozib yuborilgan raqam qabul qilinmaydi). Bitta mijozdan bir vaqtda faqat bitta ochiq so'rov turadi.
 Baho — buyurtma yopilgach mijozga ketadigan xabar ostida 1–5 yulduz. Baho buyurtma tarixida ko'rinadi. 3 va undan past bahoda bot sababini so'raydi va rahbar hamda menejerga «Mijoz past baho qo'ydi» xabari keladi (izoh bilan). Bir buyurtmaga baho bir marta qo'yiladi.
 To'lov — korxonada onlayn Click yoqilgan bo'lsa «Hisobim» ostida summasi yakuniy (yuvilib qadoqlangan yoki yopilgan) buyurtmalar uchun «Click orqali to'lash» tugmalari chiqadi; to'lov tushgach hisob o'zi yangilanadi. Avansni bot orqali olib bo'lmaydi — uni xodim kelishadi.
 Sozlash: «Sozlamalar → Mijoz boti → Botdagi imkoniyatlar» — botdan buyurtma qabul qilish, baho so'rash va mijozlar uchun ish vaqti (kunlar va soatlar). Ish vaqtidan tashqari so'rovga bot «operator ish vaqtida qo'ng'iroq qiladi» deb javob beradi. Platforma boti ham shu sozlamaga qaraydi.

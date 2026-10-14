@@ -21,7 +21,6 @@ import { useFormatDate } from '@/i18n/useFormatDate';
 import { toDatetimeLocalValue } from '@/lib/format-date';
 import { surfaceInsetPanel } from '@/lib/semantic-surfaces';
 import { formatPhoneOrDash, toTelHref } from '@/lib/phone';
-import { BOT_REQUEST_REASON } from '@/modules/follow-ups/operator-call-reasons';
 import {
   buildFollowUpOrderHref,
   formatOperatorCallReason,
@@ -110,9 +109,7 @@ export function ScheduledFollowUpCard({ item, allowOrder = true }: Props) {
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               <CustomerSegmentBadge segment={item.customer.segment} />
               <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
-                {item.reasonCategory === BOT_REQUEST_REASON
-                  ? t('followUps.botRequestBadge')
-                  : t('followUps.scheduledBadge')}
+                {t('followUps.scheduledBadge')}
               </span>
               <span
                 className={cn(

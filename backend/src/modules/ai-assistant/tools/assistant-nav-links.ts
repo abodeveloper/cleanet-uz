@@ -50,6 +50,9 @@ const PAGES: PageDef[] = [
   },
   { href: '/orders', label: 'Buyurtmalar', roles: ALL_COMPANY },
   { href: '/orders/new', label: 'Yangi buyurtma', roles: ADMIN_OP },
+  // Mijoz botidan kelgan buyurtma so'rovlari (korxona botda buyurtma
+  // qabulini o'chirsa menyuda yo'q — server ro'yxati shunga qaraydi).
+  { href: '/order-requests', label: 'Botdan so‘rovlar', roles: ADMIN_OP },
   { href: '/debtors', label: 'Qarzdorlar', roles: ADMIN_CASH },
   {
     href: '/tasks',
@@ -267,6 +270,7 @@ const PREFIX_TO_HREF: Record<string, string> = {
   '/': '/',
   '/orders': '/orders',
   '/orders/new': '/orders/new',
+  '/order-requests': '/order-requests',
   '/customers': '/customers',
   '/debtors': '/debtors',
   '/tasks': '/tasks',

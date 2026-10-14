@@ -129,6 +129,22 @@ export class TelegramApiService {
     return result.ok;
   }
 
+  /** Xabar matni va tugmalarini joyida yangilash. */
+  async editMessageText(
+    chatId: string,
+    messageId: number,
+    text: string,
+    replyMarkup?: Record<string, unknown>,
+  ): Promise<void> {
+    await this.callApi('editMessageText', {
+      chat_id: chatId,
+      message_id: messageId,
+      text,
+      parse_mode: 'HTML',
+      ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
+    });
+  }
+
   /** Inline tugmalarni joyida yangilash (masalan xizmat belgilanganda). */
   async editMessageReplyMarkup(
     chatId: string,

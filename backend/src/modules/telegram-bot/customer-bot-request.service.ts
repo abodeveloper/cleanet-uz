@@ -2,15 +2,16 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import {
-  CustomerFollowUpStatus,
   CustomerSource,
-  FollowUpKind,
   NotificationCategory,
   OrderFulfillmentMode,
   UserRole,
 } from '../../common/enums';
 import { Customer } from '../../entities/customer.entity';
-import { CustomerFollowUp } from '../../entities/customer-follow-up.entity';
+import {
+  CustomerOrderRequest,
+  type OrderRequestWhen,
+} from '../../entities/customer-order-request.entity';
 import {
   CustomerLocationSource,
   CustomerLocationUpdate,
@@ -20,15 +21,7 @@ import { NotificationRecipientsService } from '../notifications/notification-rec
 import type { RoutedNotification } from '../notifications/notification.types';
 import { uzPhoneLocalDigits } from './telegram.types';
 
-/**
- * Botdan kelgan buyurtma so'rovi `reasonCategory` belgisi. Operator
- * navbatida («Rejalashtirilgan qo'ng'iroqlar») shu belgi bilan ajralib
- * turadi; buyurtma ochilganda oddiy sotuv qo'ng'irog'idek o'zi yopiladi
- * (`SalesFollowUpConversionHandler`).
- */
-export const BOT_REQUEST_REASON = 'bot_request';
-
-export type BotRequestWhen = 'today' | 'tomorrow' | 'agree';
+export type BotRequestWhen = OrderRequestWhen;
 
 export type BotOrderRequestInput = {
   companyId: string;
@@ -39,7 +32,7 @@ export type BotOrderRequestInput = {
   fullName: string;
   telegramUsername: string | null;
   fulfillmentMode: OrderFulfillmentMode | null;
-  serviceNames: string[];
+  services: { id: string; name: string }[];
   location: { lat: number; lng: number } | null;
   addressText: string | null;
   when: BotRequestWhen;
@@ -47,7 +40,7 @@ export type BotOrderRequestInput = {
 };
 
 export type BotOrderRequestResult =
-  | { ok: true; followUpId: string; customerId: string }
+  | { ok: true; requestId: string; customerId: string }
   | { ok: false; reason: 'pending'; since: Date };
 
 const WHEN_UZ: Record<BotRequestWhen, string> = {
@@ -57,76 +50,66 @@ const WHEN_UZ: Record<BotRequestWhen, string> = {
 };
 
 /**
- * Operator navbatidagi izoh — XODIM o'qiydi, shuning uchun o'zbekcha va
- * mijoz tilidan qat'i nazar bir xil. `·` bilan ajratilgan faktlar
- * (bildirishnoma matni bilan bir xil shakl).
+ * Mijozning botdan yuborgan buyurtma so'rovi → «Botdan so'rovlar»
+ * (`customer_order_requests`). Qo'ng'iroqlar navbatiga YOZILMAYDI: u yerda
+ * operatorning o'zi rejalashtirgan qayta qo'ng'iroqlar turadi.
  */
-export function botRequestNotes(input: {
-  fulfillmentMode: OrderFulfillmentMode | null;
-  serviceNames: string[];
-  when: BotRequestWhen;
-  location: boolean;
-  addressText: string | null;
-  comment: string | null;
-}): string {
-  const parts = ['Telegram botdan buyurtma so‘rovi'];
-  if (input.fulfillmentMode) {
-    parts.push(
-      `Bajarish: ${input.fulfillmentMode === OrderFulfillmentMode.ON_SITE ? 'joyida yuvish' : 'sexda yuvish'}`,
-    );
-  }
-  parts.push(
-    `Xizmatlar: ${input.serviceNames.length ? input.serviceNames.join(', ') : 'mijoz bilmaydi'}`,
-  );
-  parts.push(`Qulay vaqt: ${WHEN_UZ[input.when]}`);
-  if (input.addressText) parts.push(`Manzil: ${input.addressText}`);
-  else if (input.location) parts.push('Manzil: lokatsiya yuborilgan');
-  if (input.comment) parts.push(`Izoh: ${input.comment}`);
-  return parts.join(' · ');
-}
-
 @Injectable()
 export class CustomerBotRequestService {
   private readonly logger = new Logger(CustomerBotRequestService.name);
 
   constructor(
     private readonly dataSource: DataSource,
-    @InjectRepository(CustomerFollowUp)
-    private readonly followUpRepo: Repository<CustomerFollowUp>,
+    @InjectRepository(CustomerOrderRequest)
+    private readonly requestRepo: Repository<CustomerOrderRequest>,
     private readonly notifications: NotificationsService,
     private readonly recipients: NotificationRecipientsService,
   ) {}
 
-  /** Mijozning hali ko'rilmagan bot so'rovi — takror so'rovni to'sish uchun. */
-  async pendingRequest(
+  /** Mijozning hali ko'rilmagan so'rovi — takror so'rovni to'sish va botda ko'rsatish uchun. */
+  pendingRequest(
     companyId: string,
     customerId: string,
-  ): Promise<CustomerFollowUp | null> {
-    return this.followUpRepo.findOne({
-      where: {
-        companyId,
-        customerId,
-        kind: FollowUpKind.SALES,
-        status: CustomerFollowUpStatus.PENDING,
-        reasonCategory: BOT_REQUEST_REASON,
-      },
+  ): Promise<CustomerOrderRequest | null> {
+    return this.requestRepo.findOne({
+      where: { companyId, customerId, status: 'pending' },
       order: { createdAt: 'DESC' },
     });
   }
 
+  /**
+   * Mijoz o'z so'rovini botdan bekor qiladi. Faqat O'ZINIKI va faqat hali
+   * ko'rilmagan — operator ko'rib chiqqan so'rovga tegilmaydi.
+   */
+  async cancelByCustomer(
+    companyId: string,
+    customerId: string,
+    requestId: string,
+  ): Promise<boolean> {
+    const res = await this.requestRepo.update(
+      { id: requestId, companyId, customerId, status: 'pending' },
+      { status: 'cancelled', handledAt: new Date() },
+    );
+    return Boolean(res.affected);
+  }
+
   async submit(input: BotOrderRequestInput): Promise<BotOrderRequestResult> {
     const result = await this.dataSource.transaction(async (manager) => {
+      // «Yuborish» ikki marta tez bosilsa ikkala so'rov parallel keladi va
+      // «ochiq so'rov bormi» tekshiruvidan birga o'tib ketardi. Shu mijoz
+      // (korxona + raqam) bo'yicha tranzaksiya qulfi — ikkinchisi kutadi.
+      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+        `bot-request:${input.companyId}:${uzPhoneLocalDigits(input.phone) ?? input.customerId ?? input.chatId}`,
+      ]);
       const { customer, isNew } = await this.resolveCustomer(manager, input);
 
-      // Bitta ochiq so'rov yetarli: ikkinchisi operator navbatida dublikat
-      // bo'lib, bir mijozga ikki marta qo'ng'iroq qilinardi.
-      const pending = await manager.findOne(CustomerFollowUp, {
+      // Bitta ochiq so'rov yetarli: ikkinchisi dublikat bo'lib, bir
+      // mijozga ikki marta qo'ng'iroq qilinardi.
+      const pending = await manager.findOne(CustomerOrderRequest, {
         where: {
           companyId: input.companyId,
           customerId: customer.id,
-          kind: FollowUpKind.SALES,
-          status: CustomerFollowUpStatus.PENDING,
-          reasonCategory: BOT_REQUEST_REASON,
+          status: 'pending',
         },
       });
       if (pending) {
@@ -157,29 +140,25 @@ export class CustomerBotRequestService {
         await manager.save(customer);
       }
 
-      // Darhol: mijoz hozir kutib turibdi, navbatda «bugun» bo'lib chiqsin.
-      const followUp = await manager.save(
-        manager.create(CustomerFollowUp, {
+      const request = await manager.save(
+        manager.create(CustomerOrderRequest, {
           companyId: input.companyId,
           customerId: customer.id,
-          operatorId: null,
-          kind: FollowUpKind.SALES,
-          scheduledAt: new Date(),
-          status: CustomerFollowUpStatus.PENDING,
-          reasonCategory: BOT_REQUEST_REASON,
-          notes: botRequestNotes({
-            fulfillmentMode: input.fulfillmentMode,
-            serviceNames: input.serviceNames,
-            when: input.when,
-            location: Boolean(input.location),
-            addressText: input.addressText,
-            comment: input.comment,
-          }),
+          source: 'telegram',
+          status: 'pending',
+          newCustomer: isNew,
+          fulfillmentMode: input.fulfillmentMode,
+          services: input.services,
+          locationLat: input.location ? input.location.lat.toFixed(7) : null,
+          locationLng: input.location ? input.location.lng.toFixed(7) : null,
+          addressText: input.addressText,
+          preferredWhen: input.when,
+          comment: input.comment,
         }),
       );
       return {
         ok: true as const,
-        followUpId: followUp.id,
+        requestId: request.id,
         customerId: customer.id,
         customerName: customer.fullName,
         customerPhone: customer.phoneNumber,
@@ -189,7 +168,7 @@ export class CustomerBotRequestService {
 
     if (!result.ok) return result;
 
-    // Xabar yiqilsa so'rov baribir navbatda turadi — amalni yiqitmaymiz.
+    // Xabar yiqilsa so'rov baribir ro'yxatda turadi — amalni yiqitmaymiz.
     try {
       await this.notifyStaff(input, result);
     } catch (err) {
@@ -197,7 +176,7 @@ export class CustomerBotRequestService {
     }
     return {
       ok: true,
-      followUpId: result.followUpId,
+      requestId: result.requestId,
       customerId: result.customerId,
     };
   }
@@ -264,7 +243,7 @@ export class CustomerBotRequestService {
   private async notifyStaff(
     input: BotOrderRequestInput,
     created: {
-      followUpId: string;
+      requestId: string;
       customerId: string;
       customerName: string;
       customerPhone: string;
@@ -289,8 +268,8 @@ export class CustomerBotRequestService {
     const body = [
       `Mijoz: ${created.customerName}`,
       `Tel: ${created.customerPhone}`,
-      ...(input.serviceNames.length
-        ? [`Xizmatlar: ${input.serviceNames.join(', ')}`]
+      ...(input.services.length
+        ? [`Xizmatlar: ${input.services.map((x) => x.name).join(', ')}`]
         : []),
       `Qulay vaqt: ${WHEN_UZ[input.when]}`,
       "Qo'ng'iroq qilib buyurtma oching",
@@ -305,15 +284,15 @@ export class CustomerBotRequestService {
       body,
       data: {
         customerId: created.customerId,
-        followUpId: created.followUpId,
-        url: '/follow-ups/scheduled',
+        requestId: created.requestId,
+        url: '/order-requests',
         msg: created.isNew ? 'bot_order_request_new' : 'bot_order_request',
         customerName: created.customerName,
         phone: created.customerPhone,
         // Kod yuboriladi, matni foydalanuvchi tilida (`render-notification`).
         botWhen: input.when,
-        ...(input.serviceNames.length
-          ? { services: input.serviceNames.join(', ') }
+        ...(input.services.length
+          ? { services: input.services.map((x) => x.name).join(', ') }
           : {}),
       },
     } satisfies Omit<RoutedNotification, 'recipientId'>;

@@ -19,13 +19,32 @@ import { getBotLocale, L } from './telegram-locale';
 
 // ─── Tugmalar ──────────────────────────────────────────────────────────
 
-const BUTTONS = {
+/**
+ * Tugma matni QISQA bo'lsin: telefonda qatordagi tugmalar enini teng
+ * bo'lishadi va uzun yozuv kesilib qolardi (bir qatorda ko'pi bilan 2 ta).
+ * `aliases` — avvalgi uzun yozuvlar: mijoz telefonida eski klaviatura hali
+ * turgan bo'lishi mumkin, u ham tanilsin.
+ */
+const BUTTONS: Record<
+  string,
+  { emoji: string; uz: string; ru: string; aliases?: readonly string[] }
+> = {
   ORDER: { emoji: '🧺', uz: 'Buyurtma berish', ru: 'Оформить заказ' },
-  MY_ORDERS: { emoji: '📦', uz: 'Mening buyurtmalarim', ru: 'Мои заказы' },
+  MY_ORDERS: {
+    emoji: '📦',
+    uz: 'Buyurtmalarim',
+    ru: 'Мои заказы',
+    aliases: ['Mening buyurtmalarim'],
+  },
   ACCOUNT: { emoji: '💳', uz: 'Hisobim', ru: 'Мой счёт' },
   PRICES: { emoji: '💰', uz: 'Narxlar', ru: 'Цены' },
   CONTACT: { emoji: '📞', uz: 'Aloqa', ru: 'Контакты' },
-  LOCATION: { emoji: '📍', uz: 'Joylashuvni yangilash', ru: 'Обновить адрес' },
+  LOCATION: {
+    emoji: '📍',
+    uz: 'Manzilim',
+    ru: 'Мой адрес',
+    aliases: ['Joylashuvni yangilash', 'Обновить адрес'],
+  },
   HELP: { emoji: '📖', uz: 'Yordam', ru: 'Помощь' },
   // Til tugmasi IKKALA tilda bir xil — noto'g'ri tilni tanlagan odam ham
   // uni topishi kerak.
@@ -33,8 +52,9 @@ const BUTTONS = {
   CANCEL: { emoji: '↩️', uz: 'Bekor qilish', ru: 'Отмена' },
   SHARE_CONTACT: {
     emoji: '📱',
-    uz: 'Kontaktni ulashish',
-    ru: 'Поделиться контактом',
+    uz: 'Raqamni ulashish',
+    ru: 'Отправить номер',
+    aliases: ['Kontaktni ulashish', 'Поделиться контактом'],
   },
   SEND_LOCATION: {
     emoji: '📍',
@@ -46,10 +66,28 @@ const BUTTONS = {
     uz: 'Saqlangan manzil',
     ru: 'Сохранённый адрес',
   },
-  SKIP: { emoji: '⏭', uz: 'O‘tkazib yuborish', ru: 'Пропустить' },
-} as const;
+  SKIP: {
+    emoji: '⏭',
+    uz: 'O‘tkazish',
+    ru: 'Пропустить',
+    aliases: ['O‘tkazib yuborish'],
+  },
+};
 
-export type CustomerButton = keyof typeof BUTTONS;
+export type CustomerButton =
+  | 'ORDER'
+  | 'MY_ORDERS'
+  | 'ACCOUNT'
+  | 'PRICES'
+  | 'CONTACT'
+  | 'LOCATION'
+  | 'HELP'
+  | 'LANGUAGE'
+  | 'CANCEL'
+  | 'SHARE_CONTACT'
+  | 'SEND_LOCATION'
+  | 'SAVED_LOCATION'
+  | 'SKIP';
 
 /** Joriy tildagi tugma matni (emoji bilan). */
 export function cbtn(key: CustomerButton): string {
@@ -57,15 +95,21 @@ export function cbtn(key: CustomerButton): string {
   return `${b.emoji} ${getBotLocale() === 'ru' ? b.ru : b.uz}`;
 }
 
+/** Bir tugmaning tanilishi mumkin bo'lgan BARCHA yozuvlari. */
+export function customerButtonLabels(key: CustomerButton): string[] {
+  const b = BUTTONS[key];
+  return [b.uz, b.ru, ...(b.aliases ?? [])].map((l) => `${b.emoji} ${l}`);
+}
+
 /**
- * Kelgan matn qaysi tugma — IKKALA tilda solishtiriladi: til almashgan
- * paytda eski klaviatura ekranda qolgan bo'lishi mumkin.
+ * Kelgan matn qaysi tugma — IKKALA tilda va eski yozuvlar bilan
+ * solishtiriladi: til almashgan yoki bot yangilangan paytda eski
+ * klaviatura ekranda qolgan bo'lishi mumkin.
  */
 export function matchCustomerButton(text: string): CustomerButton | null {
   const t = text.trim();
   for (const key of Object.keys(BUTTONS) as CustomerButton[]) {
-    const b = BUTTONS[key];
-    if (t === `${b.emoji} ${b.uz}` || t === `${b.emoji} ${b.ru}`) return key;
+    if (customerButtonLabels(key).includes(t)) return key;
   }
   return null;
 }
@@ -76,6 +120,9 @@ type ReplyButton = {
   request_location?: boolean;
 };
 
+/** Qatorda ko'pi bilan nechta tugma — ko'proq bo'lsa yozuv kesiladi. */
+export const MAX_BUTTONS_PER_ROW = 2;
+
 function replyKeyboard(rows: ReplyButton[][], placeholder: string) {
   return {
     keyboard: rows,
@@ -85,7 +132,10 @@ function replyKeyboard(rows: ReplyButton[][], placeholder: string) {
   };
 }
 
-/** Bog'langan mijoz menyusi. */
+/**
+ * Bog'langan mijoz menyusi. Til tugmasi menyuda YO'Q — u «Yordam» ichida
+ * va `/til` buyrug'ida: kamdan-kam bosiladi, menyuda esa qatorni siqardi.
+ */
 export function customerKeyboard(opts: { ordering: boolean }) {
   const rows: ReplyButton[][] = [];
   if (opts.ordering) rows.push([{ text: cbtn('ORDER') }]);
@@ -95,7 +145,6 @@ export function customerKeyboard(opts: { ordering: boolean }) {
     [
       { text: cbtn('LOCATION'), request_location: true },
       { text: cbtn('HELP') },
-      { text: cbtn('LANGUAGE') },
     ],
   );
   return replyKeyboard(rows, L('Menyudan tanlang…', 'Выберите в меню…'));
@@ -110,17 +159,57 @@ export function prospectKeyboard(opts: { ordering: boolean }) {
   if (opts.ordering) rows.push([{ text: cbtn('ORDER') }]);
   rows.push(
     [{ text: cbtn('SHARE_CONTACT'), request_contact: true }],
-    [
-      { text: cbtn('PRICES') },
-      { text: cbtn('CONTACT') },
-      { text: cbtn('LANGUAGE') },
-    ],
+    [{ text: cbtn('PRICES') }, { text: cbtn('CONTACT') }],
+    [{ text: cbtn('LANGUAGE') }],
   );
   return replyKeyboard(
     rows,
     L('Telefon raqamingizni ulashing…', 'Поделитесь номером телефона…'),
   );
 }
+
+/** Yordam xabari ostidagi til tugmalari (menyuda til tugmasi yo'q). */
+export function languageInlineRows() {
+  return [
+    [
+      { text: '🇺🇿 O‘zbekcha', callback_data: 'lang:uz' },
+      { text: '🇷🇺 Русский', callback_data: 'lang:ru' },
+    ],
+  ];
+}
+
+/**
+ * Mijoz botining buyruqlar menyusi — korxona boti ham, platforma boti ham
+ * SHU ro'yxatdan. Ilgari korxona botiga ro'yxat `companies.service` da
+ * alohida qotirilgan edi va yangi buyruqlar u yerga yetmay qolgan.
+ */
+export const CUSTOMER_BOT_COMMANDS: Record<
+  'uz' | 'ru',
+  { command: string; description: string }[]
+> = {
+  uz: [
+    { command: 'start', description: 'Botni boshlash / bog‘lash' },
+    { command: 'buyurtma_berish', description: 'Buyurtma berish' },
+    { command: 'buyurtmalar', description: 'Buyurtmalarim va so‘rovim' },
+    { command: 'hisob', description: 'Qarz va to‘lov' },
+    { command: 'narxlar', description: 'Xizmatlar va narxlar' },
+    { command: 'aloqa', description: 'Telefon, manzil, ish vaqti' },
+    { command: 'til', description: 'Tilni almashtirish · Язык' },
+    { command: 'yordam', description: 'Yordam' },
+    { command: 'bekor', description: 'Joriy amalni bekor qilish' },
+  ],
+  ru: [
+    { command: 'start', description: 'Начать / подключиться' },
+    { command: 'buyurtma_berish', description: 'Оформить заказ' },
+    { command: 'buyurtmalar', description: 'Мои заказы и заявка' },
+    { command: 'hisob', description: 'Долг и оплата' },
+    { command: 'narxlar', description: 'Услуги и цены' },
+    { command: 'aloqa', description: 'Телефон, адрес, часы работы' },
+    { command: 'til', description: 'Сменить язык · Til' },
+    { command: 'yordam', description: 'Помощь' },
+    { command: 'bekor', description: 'Отменить действие' },
+  ],
+};
 
 export function contactOnlyKeyboard() {
   return {
@@ -151,6 +240,15 @@ export function orderLocationKeyboard(hasSaved: boolean) {
       'Joylashuv yuboring yoki manzilni yozing…',
       'Отправьте геолокацию или напишите адрес…',
     ),
+  };
+}
+
+/** Faqat «O'tkazish» — bekor qilish ma'nosiz bo'lgan joyda (baho izohi). */
+export function skipOnlyKeyboard() {
+  return {
+    keyboard: [[{ text: cbtn('SKIP') }]],
+    resize_keyboard: true,
+    one_time_keyboard: true,
   };
 }
 
@@ -225,8 +323,8 @@ function menuBullets(ordering: boolean): string[] {
     iconBullet(
       '📦',
       L(
-        '«Mening buyurtmalarim» — holat, summa, buyumlar',
-        '«Мои заказы» — статус, сумма, изделия',
+        '«Buyurtmalarim» — holat, summa, so‘rovingiz',
+        '«Мои заказы» — статус, сумма, ваша заявка',
       ),
     ),
     iconBullet(
@@ -411,7 +509,7 @@ export const CUSTOMER_COPY = {
 
   ordersList: (lines: string[]) =>
     [
-      title('📦', L('Mening buyurtmalarim', 'Мои заказы')),
+      title('📦', L('Buyurtmalarim', 'Мои заказы')),
       '',
       ...lines.map((l) => bullet(l)),
       '',
@@ -812,8 +910,8 @@ export const CUSTOMER_COPY = {
       '',
       muted(
         L(
-          'Buyurtma ochilgach, uni «Mening buyurtmalarim» da kuzatasiz.',
-          'После оформления заказ появится в «Мои заказы».',
+          'So‘rovingizni «Buyurtmalarim» da ko‘rasiz va kerak bo‘lsa bekor qilasiz.',
+          'Заявка видна в «Мои заказы» — там же её можно отменить.',
         ),
       ),
     ].join('\n'),
@@ -824,6 +922,42 @@ export const CUSTOMER_COPY = {
       '',
       L('Qaytadan boshlang.', 'Начните заново.'),
     ].join('\n'),
+
+  // ─── Yuborilgan so'rov ───
+  myRequest: (sentAt: string) =>
+    [
+      title('⏳', L('Yuborgan so‘rovingiz', 'Ваша заявка')),
+      iconLine('🕘', L('Yuborilgan', 'Отправлена'), sentAt),
+      iconLine(
+        '📌',
+        L('Holat', 'Статус'),
+        L('operator qo‘ng‘iroq qilishini kutmoqda', 'ждёт звонка оператора'),
+      ),
+      muted(
+        L(
+          'Operator vaqt va narxni kelishgach, buyurtma shu yerda chiqadi.',
+          'После звонка оператора заказ появится здесь.',
+        ),
+      ),
+    ].join('\n'),
+
+  cancelRequestBtn: () => L('✖️ So‘rovni bekor qilish', '✖️ Отменить заявку'),
+
+  requestCancelled: () =>
+    [
+      title('↩️', L('So‘rov bekor qilindi', 'Заявка отменена')),
+      '',
+      L(
+        'Kerak bo‘lsa, «Buyurtma berish» orqali qayta yuborishingiz mumkin.',
+        'При необходимости отправьте новую через «Оформить заказ».',
+      ),
+    ].join('\n'),
+
+  requestNotFound: () =>
+    L(
+      'So‘rov topilmadi — u allaqachon ko‘rib chiqilgan bo‘lishi mumkin.',
+      'Заявка не найдена — возможно, её уже обработали.',
+    ),
 
   // ─── Baho ───
   ratePrompt: () => L('⭐ Xizmatimizni baholang:', '⭐ Оцените наш сервис:'),
@@ -852,12 +986,16 @@ export const CUSTOMER_COPY = {
       L('Fikringiz rahbariyatga yetkazildi.', 'Ваш отзыв передан руководству.'),
     ].join('\n'),
 
+  rateNotFound: () =>
+    L(
+      'Bu buyurtmani baholab bo‘lmaydi — u topilmadi yoki hali yopilmagan.',
+      'Этот заказ нельзя оценить — он не найден или ещё не закрыт.',
+    ),
+
   rateAlready: () =>
     L('Bu buyurtmaga baho allaqachon qo‘yilgan.', 'Этот заказ уже оценён.'),
 
   // ─── To'lov ───
-  payDebtBtn: () => L('💳 Click orqali to‘lash', '💳 Оплатить через Click'),
-  payOrderBtn: (n: number) => L(`💳 #${n} uchun to‘lash`, `💳 Оплатить #${n}`),
 
   payLink: (amount: string) =>
     [

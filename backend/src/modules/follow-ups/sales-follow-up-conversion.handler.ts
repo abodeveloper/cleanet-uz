@@ -9,10 +9,13 @@ import {
 } from '../../common/outbox/outbox-consumer';
 import { CustomerFollowUp } from '../../entities/customer-follow-up.entity';
 import { Order } from '../../entities/order.entity';
+import { OrderRequestsService } from '../order-requests/order-requests.service';
 
 /**
  * Buyurtma ochilganda mijozning ochiq sotuv qo'ng'irog'ini avtomatik
  * "converted" qiladi — followUpId yuborilmasa ham konversiya hisoblanadi.
+ * Shu hodisada botdan kelgan buyurtma so'rovi ham yopiladi
+ * (`OrderRequestsService.convertForOrder`).
  *
  * Qaysi hodisada uyg'onishi `outbox-consumer.ts` da
  * (`SALES_FOLLOW_UP_TRIGGERS`).
@@ -29,6 +32,7 @@ export class SalesFollowUpConversionHandler implements OutboxHandler {
     private readonly followUpRepo: Repository<CustomerFollowUp>,
     @InjectRepository(Order)
     private readonly orderRepo: Repository<Order>,
+    private readonly orderRequests: OrderRequestsService,
   ) {}
 
   // Xato YUTILMAYDI: navbat uni ushlaydi, yozadi va qayta uradi.
@@ -42,9 +46,22 @@ export class SalesFollowUpConversionHandler implements OutboxHandler {
   ): Promise<void> {
     const order = await this.orderRepo.findOne({
       where: { id: orderId, companyId },
-      select: ['id', 'customerId'],
+      select: {
+        id: true,
+        companyId: true,
+        customerId: true,
+        orderNumber: true,
+        fulfillmentMode: true,
+        operatorId: true,
+        customer: { id: true, telegramChatId: true },
+      },
+      relations: { customer: true },
     });
     if (!order?.customerId) return;
+
+    // Botdan buyurtma so'rovi («Botdan so'rovlar») — o'zi idempotent va
+    // sotuv qo'ng'irog'idan MUSTAQIL: mijozda ikkalasi ham bo'lishi mumkin.
+    await this.orderRequests.convertForOrder(order);
 
     // Allaqachon bog'langan bo'lsa — qayta yozmaymiz.
     const alreadyLinked = await this.followUpRepo.findOne({

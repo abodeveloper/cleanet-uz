@@ -1,0 +1,105 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import {
+  CUSTOMER_BOT_COMMANDS,
+  customerButtonLabels,
+  customerKeyboard,
+  MAX_BUTTONS_PER_ROW,
+  matchCustomerButton,
+  prospectKeyboard,
+  type CustomerButton,
+} from './telegram-customer-copy';
+import { withBotLocale } from './telegram-locale';
+
+/**
+ * Telefonda qatordagi tugmalar enini teng bo'lishadi: qatorda 3 ta yoki
+ * uzun yozuvli tugma kesilib qolardi (productionda «Joylashuvni yangilash ·
+ * Yordam · Til» qatori sig'magan). Shu chegaralar buzilmasin.
+ */
+const MAX_LABEL = 18;
+
+type Kb = { keyboard: { text: string }[][] };
+
+const KEYBOARDS: [string, () => Kb][] = [
+  ['customer', () => customerKeyboard({ ordering: true })],
+  ['prospect', () => prospectKeyboard({ ordering: true })],
+];
+
+describe('mijoz klaviaturasi — tugmalar sig‘adi', () => {
+  for (const locale of ['uz', 'ru'] as const) {
+    for (const [name, build] of KEYBOARDS) {
+      it(`${name} (${locale}): qatorda ko‘pi bilan ${MAX_BUTTONS_PER_ROW} ta`, () => {
+        const kb = withBotLocale(locale, build);
+        for (const row of kb.keyboard) {
+          expect(row.length).toBeLessThanOrEqual(MAX_BUTTONS_PER_ROW);
+        }
+      });
+      it(`${name} (${locale}): juft qatordagi yozuv qisqa`, () => {
+        const kb = withBotLocale(locale, build);
+        const long = kb.keyboard
+          .filter((row) => row.length > 1)
+          .flat()
+          .map((b) => b.text)
+          .filter((t) => [...t].length > MAX_LABEL);
+        expect(long).toEqual([]);
+      });
+    }
+  }
+
+  it('eski yozuvlar ham taniladi (telefonda eski klaviatura qolgan)', () => {
+    expect(matchCustomerButton('📦 Mening buyurtmalarim')).toBe('MY_ORDERS');
+    expect(matchCustomerButton('📍 Joylashuvni yangilash')).toBe('LOCATION');
+    expect(matchCustomerButton('📱 Kontaktni ulashish')).toBe('SHARE_CONTACT');
+    expect(matchCustomerButton('📦 Мои заказы')).toBe('MY_ORDERS');
+  });
+
+  it('har tugma yozuvi yagona — ikki tugma bir xil matnga ega emas', () => {
+    const keys: CustomerButton[] = [
+      'ORDER',
+      'MY_ORDERS',
+      'ACCOUNT',
+      'PRICES',
+      'CONTACT',
+      'LOCATION',
+      'HELP',
+      'LANGUAGE',
+      'CANCEL',
+      'SHARE_CONTACT',
+      'SEND_LOCATION',
+      'SAVED_LOCATION',
+      'SKIP',
+    ];
+    const seen = new Map<string, CustomerButton>();
+    for (const k of keys) {
+      for (const label of customerButtonLabels(k)) {
+        const prev = seen.get(label);
+        if (prev && prev !== k) throw new Error(`${label}: ${prev} va ${k}`);
+        seen.set(label, k);
+      }
+    }
+  });
+});
+
+describe('buyruqlar menyusi — bitta manba', () => {
+  it('korxona boti ham CUSTOMER_BOT_COMMANDS dan oladi', () => {
+    const src = readFileSync(
+      join(__dirname, '..', 'companies', 'companies.service.ts'),
+      'utf8',
+    );
+    expect(src).toContain('CUSTOMER_BOT_COMMANDS.uz');
+    expect(src).toContain('CUSTOMER_BOT_COMMANDS.ru');
+  });
+
+  it('har buyruq botda ishlov topadi', () => {
+    const bot = readFileSync(
+      join(__dirname, 'telegram-bot.service.ts'),
+      'utf8',
+    );
+    for (const { command } of CUSTOMER_BOT_COMMANDS.uz) {
+      expect(bot).toContain(`/${command}`);
+    }
+    expect(CUSTOMER_BOT_COMMANDS.ru.map((c) => c.command)).toEqual(
+      CUSTOMER_BOT_COMMANDS.uz.map((c) => c.command),
+    );
+  });
+});

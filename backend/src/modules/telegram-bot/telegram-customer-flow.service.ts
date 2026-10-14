@@ -32,6 +32,7 @@ import {
   orderLocationKeyboard,
   parseRateCallback,
   prospectKeyboard,
+  skipOnlyKeyboard,
 } from './telegram-customer-copy';
 import {
   offersOnSite,
@@ -237,6 +238,45 @@ export class TelegramCustomerFlowService {
   }
 
   /**
+   * Kontaktini ulashgan, bazada yo'q odam — darhol so'rov oqimiga (ism
+   * qadamidan). Raqam allaqachon tasdiqlangan: qayta so'ralmaydi.
+   */
+  async startOrderForNewContact(
+    chatId: string,
+    input: { companyId: string; phone: string; suggestedName: string | null },
+  ): Promise<void> {
+    const draft: OrderDraft = {
+      companyId: input.companyId,
+      customerId: null,
+      phone: input.phone,
+      name: null,
+      mode: null,
+      serviceIds: [],
+      location: null,
+      useSavedLocation: false,
+      addressText: null,
+      when: null,
+      comment: null,
+    };
+    await this.askName(
+      chatId,
+      draft,
+      input.suggestedName?.slice(0, 60) || null,
+    );
+  }
+
+  /** `/bekor` baho izohi paytida — izohsiz yakunlaymiz (baho yo'qolmasin). */
+  async finishPendingRating(chatId: string): Promise<void> {
+    const session = await this.sessions.get(chatId);
+    if (session?.state !== FLOW.RATE_COMMENT) return;
+    const orderId = session.payload?.orderId;
+    const customerId = session.payload?.customerId;
+    if (typeof orderId === 'string' && typeof customerId === 'string') {
+      await this.rating.comment(customerId, orderId, null);
+    }
+  }
+
+  /**
    * Oqim ichidagi xabar. `true` — xabar shu yerda ishlandi.
    * Asosiy menyu tugmalari bu yerga kelmaydi (servis ularni avval ushlaydi).
    */
@@ -337,10 +377,12 @@ export class TelegramCustomerFlowService {
         : [...draft.serviceIds, id];
       await this.saveDraft(chatId, FLOW.ORDER_SERVICES, draft);
       if (messageId) {
+        // Matn ham yangilanadi: «Tanlandi: N ta» eskirib qolmasin.
         const services = await this.servicesFor(draft.companyId, draft.mode);
-        await this.api.editMessageReplyMarkup(
+        await this.api.editMessageText(
           chatId,
           messageId,
+          CUSTOMER_COPY.orderAskServices(draft.serviceIds.length),
           this.servicesKeyboard(services, draft.serviceIds),
         );
       }
@@ -414,22 +456,26 @@ export class TelegramCustomerFlowService {
       .join(' ')
       .trim()
       .slice(0, 60);
-    await this.saveDraft(chatId, FLOW.ORDER_NAME, draft);
-    await this.api.sendMessage(
-      chatId,
-      CUSTOMER_COPY.orderAskName(suggestion || null),
-      {
-        replyMarkup: {
-          keyboard: [
-            ...(suggestion ? [[{ text: suggestion }]] : []),
-            [{ text: cbtn('CANCEL') }],
-          ],
-          resize_keyboard: true,
-          one_time_keyboard: true,
-        },
-      },
-    );
+    await this.askName(chatId, draft, suggestion || null);
     return true;
+  }
+
+  private async askName(
+    chatId: string,
+    draft: OrderDraft,
+    suggestion: string | null,
+  ): Promise<void> {
+    await this.saveDraft(chatId, FLOW.ORDER_NAME, draft);
+    await this.api.sendMessage(chatId, CUSTOMER_COPY.orderAskName(suggestion), {
+      replyMarkup: {
+        keyboard: [
+          ...(suggestion ? [[{ text: suggestion }]] : []),
+          [{ text: cbtn('CANCEL') }],
+        ],
+        resize_keyboard: true,
+        one_time_keyboard: true,
+      },
+    });
   }
 
   private async askMode(chatId: string, draft: OrderDraft): Promise<void> {
@@ -597,7 +643,7 @@ export class TelegramCustomerFlowService {
       fullName: draft.name ?? draft.phone,
       telegramUsername: null,
       fulfillmentMode: draft.mode,
-      serviceNames: services.map((s) => s.name),
+      services: services.map((s) => ({ id: s.id, name: s.name })),
       location: draft.location,
       addressText: draft.addressText,
       when: draft.when ?? 'agree',
@@ -616,7 +662,7 @@ export class TelegramCustomerFlowService {
     }
     const settings = await this.settingsFor(draft.companyId);
     this.logger.log(
-      `Bot so'rovi: company=${draft.companyId} followUp=${result.followUpId} bot=${runtime?.botKey ?? '-'}`,
+      `Bot so'rovi: company=${draft.companyId} request=${result.requestId} bot=${runtime?.botKey ?? '-'}`,
     );
     await this.api.sendMessage(
       chatId,
@@ -684,6 +730,57 @@ export class TelegramCustomerFlowService {
       .getOne();
   }
 
+  // ─── Yuborilgan so'rov ───────────────────────────────────────────────
+
+  /** Ochiq so'rov bo'lsa kartasini yuboradi; `true` — karta chiqdi. */
+  async sendPendingRequest(
+    chatId: string,
+    customer: Customer,
+  ): Promise<boolean> {
+    const pending = await this.requests.pendingRequest(
+      customer.companyId,
+      customer.id,
+    );
+    if (!pending) return false;
+    await this.api.sendMessage(
+      chatId,
+      CUSTOMER_COPY.myRequest(formatBusinessDate(pending.createdAt) ?? '—'),
+      {
+        replyMarkup: this.api.inlineKeyboard([
+          [
+            {
+              text: CUSTOMER_COPY.cancelRequestBtn(),
+              callback_data: `req_x:${pending.id}`,
+            },
+          ],
+        ]),
+      },
+    );
+    return true;
+  }
+
+  async handleRequestCancel(
+    chatId: string,
+    followUpId: string,
+    customer: Customer | null,
+    mainKeyboard: () => Promise<Record<string, unknown>>,
+  ): Promise<void> {
+    if (!customer) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.needLink());
+      return;
+    }
+    const ok = await this.requests.cancelByCustomer(
+      customer.companyId,
+      customer.id,
+      followUpId,
+    );
+    await this.api.sendMessage(
+      chatId,
+      ok ? CUSTOMER_COPY.requestCancelled() : CUSTOMER_COPY.requestNotFound(),
+      { replyMarkup: await mainKeyboard() },
+    );
+  }
+
   // ─── Baho ────────────────────────────────────────────────────────────
 
   async handleRateCallback(
@@ -707,7 +804,7 @@ export class TelegramCustomerFlowService {
       return;
     }
     if (result === 'not_found') {
-      await this.api.sendMessage(chatId, CUSTOMER_COPY.orderNotFound(0));
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.rateNotFound());
       return;
     }
     if (result === 'ask_comment') {
@@ -715,8 +812,10 @@ export class TelegramCustomerFlowService {
         orderId: parsed.orderId,
         customerId: customer.id,
       });
+      // Faqat «O'tkazish»: «Bekor qilish» sessiyani tozalab, baho rahbarga
+      // hech qachon yetmay qolardi (hodisa izohdan keyin yoziladi).
       await this.api.sendMessage(chatId, CUSTOMER_COPY.rateAskComment(), {
-        replyMarkup: flowTextKeyboard(),
+        replyMarkup: skipOnlyKeyboard(),
       });
       return;
     }
@@ -785,7 +884,8 @@ export class TelegramCustomerFlowService {
       .getMany();
     return orders.map((o) => [
       {
-        text: `${CUSTOMER_COPY.payOrderBtn(o.orderNumber)} · ${formatSom(
+        // Qisqa: «💳 #12 · 150 000 so'm» — uzun matn tugmada kesilardi.
+        text: `💳 #${o.orderNumber} · ${formatSom(
           orderRemaining({
             total: Number(o.totalAmount) || 0,
             paid: Number(o.paidAmount) || 0,

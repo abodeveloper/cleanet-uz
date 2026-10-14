@@ -14,6 +14,7 @@ import {
   useCompanyPermissions,
   useCompanyAllowedActions,
   useAttendanceEnabled,
+  useBotOrderingEnabled,
   useInternalRulesEnabled,
 } from '@/modules/companies';
 import {
@@ -377,9 +378,11 @@ export function DashboardLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const internalRules = useInternalRulesEnabled();
   const attendance = useAttendanceEnabled();
+  const orderRequests = useBotOrderingEnabled();
   const navItems = getNavItems(user?.role, perms, allowedActions, {
     internalRules,
     attendance,
+    orderRequests,
   });
   const badges = useNavBadges();
 
