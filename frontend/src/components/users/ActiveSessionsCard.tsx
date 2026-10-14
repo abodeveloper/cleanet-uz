@@ -31,9 +31,16 @@ const ACTIVE_NOW_MS = 10 * 60_000;
  */
 export function ActiveSessionsCard({
   owner,
+  neverSignedIn = false,
   className,
 }: {
   owner: SessionsOwner;
+  /**
+   * Xodim tizimga umuman kirmagan (`hasNeverSignedIn`). Bo'sh ro'yxat ikki
+   * xil holatda bir xil «hech qaysi qurilmada kirilmagan» edi: umuman
+   * kirmagan xodim ham, kirib hamma sessiyasi yopilgani ham.
+   */
+  neverSignedIn?: boolean;
   className?: string;
 }) {
   const { t } = useTranslation();
@@ -48,7 +55,13 @@ export function ActiveSessionsCard({
 
   const summary =
     sessions.length === 0
-      ? t('sessions.summary.none')
+      ? t(
+          isMe
+            ? 'sessions.summary.none'
+            : neverSignedIn
+              ? 'sessions.summary.neverSignedIn'
+              : 'sessions.summary.noneOpen',
+        )
       : sessions.length === 1
         ? t(isMe ? 'sessions.summary.onlyThis' : 'sessions.summary.one')
         : t('sessions.summary.many', { count: sessions.length });

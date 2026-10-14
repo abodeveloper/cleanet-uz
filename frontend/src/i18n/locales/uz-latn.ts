@@ -8804,6 +8804,8 @@ export const uzLatn = {
       'Xodim hisobiga kirilgan qurilmalar. Telefon yo‘qolsa yoki xodim ketsa — shu yerdan chiqaring.',
     summary: {
       none: 'Hech qaysi qurilmada kirilmagan',
+      neverSignedIn: 'Hali tizimga kirmagan',
+      noneOpen: 'Hozir hech qaysi qurilmada ochiq emas',
       onlyThis: 'Faqat shu qurilmada kirilgan',
       one: '1 ta qurilmada kirilgan',
       many: '{{count}} ta qurilmada kirilgan',

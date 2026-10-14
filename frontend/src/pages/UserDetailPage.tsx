@@ -774,6 +774,7 @@ export function UserDetailPage() {
           />
           <ActiveSessionsCard
             owner={{ kind: "user", userId: user.id }}
+            neverSignedIn={hasNeverSignedIn(user)}
             className="mt-4 shadow-(--shadow-card)"
           />
         </TabsContent>

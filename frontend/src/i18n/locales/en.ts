@@ -8732,6 +8732,8 @@ export const en: TranslationSchema = {
       'Devices signed in to this employee’s account. If a phone is lost or the employee leaves, sign them out here.',
     summary: {
       none: 'Not signed in on any device',
+      neverSignedIn: 'Hasn’t signed in yet',
+      noneOpen: 'Not signed in on any device right now',
       onlyThis: 'Signed in on this device only',
       one: 'Signed in on 1 device',
       many: 'Signed in on {{count}} devices',
