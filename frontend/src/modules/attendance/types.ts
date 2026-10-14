@@ -41,6 +41,8 @@ export interface AttendanceRules {
   locationFreeRoles?: string[];
   /** Qurilmada shu daqiqa ichida qayta qaralsa hech narsa yozilmaydi. */
   repeatMinutes?: number;
+  /** Eslatma kartasi ish boshlanishidan shuncha daqiqa oldin chiqadi. */
+  reminderLeadMinutes?: number;
 }
 
 export interface AttendanceHoliday {
@@ -174,6 +176,7 @@ export type AttendanceMe =
         workEnd: number;
         graceMinutes: number;
         workDays: number[];
+        reminderLeadMinutes?: number;
       };
       day: AttendanceDay;
     };

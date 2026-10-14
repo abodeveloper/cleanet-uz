@@ -84,6 +84,12 @@ export interface AttendanceRules {
    * xodim darrov «ketdi» bo'lib qolmasin (`kioskStep`).
    */
   repeatMinutes: number;
+  /**
+   * «Ishga kelganingizni belgilang» kartasi ish boshlanishidan shuncha
+   * daqiqa OLDIN chiqa boshlaydi (ish tugaguncha turadi). Sex ertaroq
+   * ochiladigan korxonada odam kelganda karta hali ko'rinmasdi.
+   */
+  reminderLeadMinutes: number;
 }
 
 export interface AttendanceHoliday {
@@ -105,6 +111,7 @@ export const ATTENDANCE_DEFAULTS: AttendanceRules = {
   holidays: [],
   paysWorkDay: false,
   repeatMinutes: 30,
+  reminderLeadMinutes: 60,
   locationMode: 'strict',
   locationFreeRoles: [],
 };
@@ -144,6 +151,8 @@ export function photoRetentionDays(value: unknown): number {
 export const ATTENDANCE_RADIUS_LIMITS = { min: 30, max: 2000, default: 150 };
 export const ATTENDANCE_GRACE_MAX = 120;
 export const ATTENDANCE_REPEAT_LIMITS = { min: 1, max: 240 };
+/** Eslatma oldindan: 0 — aynan ish boshlanishida, ko'pi bilan 4 soat. */
+export const ATTENDANCE_REMINDER_LEAD_LIMITS = { min: 0, max: 240 };
 
 /**
  * Xodimning shaxsiy jadvali — korxona jadvalini ALMASHTIRADI (faqat
@@ -229,6 +238,7 @@ export function resolveAttendanceRules(stored: unknown): AttendanceRules {
   const kiosk = methods.kiosk !== false;
   const grace = num(s.graceMinutes);
   const repeat = num(s.repeatMinutes);
+  const lead = num(s.reminderLeadMinutes);
   return {
     // Ikkalasi ham o'chiq bo'lsa hech kim belgilay olmasdi — telefon qoladi.
     methods: { phone: phone || !kiosk, kiosk },
@@ -254,6 +264,13 @@ export function resolveAttendanceRules(stored: unknown): AttendanceRules {
         : Math.min(
             ATTENDANCE_REPEAT_LIMITS.max,
             Math.max(ATTENDANCE_REPEAT_LIMITS.min, Math.round(repeat)),
+          ),
+    reminderLeadMinutes:
+      lead === null
+        ? ATTENDANCE_DEFAULTS.reminderLeadMinutes
+        : Math.min(
+            ATTENDANCE_REMINDER_LEAD_LIMITS.max,
+            Math.max(ATTENDANCE_REMINDER_LEAD_LIMITS.min, Math.round(lead)),
           ),
   };
 }

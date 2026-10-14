@@ -39,6 +39,7 @@ import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import {
   formatMinuteOfDay,
+  REMINDER_LEAD_MINUTES,
   hasOwnHours,
   parseMinuteOfDay,
   useAttendanceKiosks,
@@ -79,6 +80,7 @@ interface FormState {
   holidays: AttendanceRules['holidays'];
   paysWorkDay: boolean;
   repeatMinutes: string;
+  reminderLeadMinutes: string;
   locationStrict: boolean;
   locationFreeRoles: string[];
 }
@@ -110,6 +112,7 @@ const toForm = (r: AttendanceRules): FormState => ({
   holidays: r.holidays ?? [],
   paysWorkDay: r.paysWorkDay === true,
   repeatMinutes: String(r.repeatMinutes ?? DEFAULT_REPEAT_MINUTES),
+  reminderLeadMinutes: String(r.reminderLeadMinutes ?? REMINDER_LEAD_MINUTES),
   locationStrict: r.locationMode !== 'review',
   locationFreeRoles: r.locationFreeRoles ?? [],
 });
@@ -129,8 +132,10 @@ function toRules(f: FormState): AttendanceRules | null {
   const workEnd = parseMinuteOfDay(f.workEnd);
   const grace = Number(f.graceMinutes);
   const repeat = Number(f.repeatMinutes);
+  const lead = Number(f.reminderLeadMinutes);
   if (workStart === null || workEnd === null || !Number.isFinite(grace)) return null;
   if (!Number.isFinite(repeat) || repeat < 1) return null;
+  if (!Number.isFinite(lead) || lead < 0 || lead > 240) return null;
   if (f.workDays.length === 0 || (!f.phone && !f.kiosk)) return null;
   return {
     methods: { phone: f.phone, kiosk: f.kiosk },
@@ -142,6 +147,7 @@ function toRules(f: FormState): AttendanceRules | null {
     holidays: f.holidays,
     paysWorkDay: f.paysWorkDay,
     repeatMinutes: repeat,
+    reminderLeadMinutes: lead,
     locationMode: f.locationStrict ? 'strict' : 'review',
     locationFreeRoles: f.locationFreeRoles,
   };
@@ -534,6 +540,23 @@ export function AttendanceSettingsTab() {
           </p>
           <WeekdayPicker value={form.workDays} onChange={(d) => set('workDays', d)} />
         </div>
+        {/* Eslatma kartasi qachondan chiqadi — sex ertaroq ochiladigan
+            korxonada odam kelganda karta hali ko'rinmasdi. */}
+        <label className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <span className="font-medium">{t('attendance.settings.reminderLead')}</span>
+          <Input
+            type="number"
+            min={0}
+            max={240}
+            value={form.reminderLeadMinutes}
+            onChange={(e) => set('reminderLeadMinutes', e.target.value)}
+            className="w-24"
+          />
+          <span className="text-muted-foreground">{t('attendance.settings.reminderLeadUnit')}</span>
+          <span className="basis-full text-xs text-muted-foreground">
+            {t('attendance.settings.reminderLeadHint')}
+          </span>
+        </label>
         <div className="space-y-2 border-t border-border/60 pt-4">
           <SubTitle>{t('attendance.holidays.title')}</SubTitle>
           <HolidayEditor value={form.holidays} onChange={(h) => set('holidays', h)} />

@@ -630,6 +630,8 @@ export class AttendanceService {
         workEnd: schedule.workEnd,
         graceMinutes: schedule.graceMinutes,
         workDays: schedule.workDays,
+        // Eslatma kartasi qachondan chiqadi — korxona sozlamasi.
+        reminderLeadMinutes: ctx.rules.reminderLeadMinutes,
       },
       day: this.dayView(
         workDate,

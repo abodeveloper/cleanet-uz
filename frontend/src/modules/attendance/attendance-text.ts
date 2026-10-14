@@ -374,11 +374,13 @@ export const REMINDER_LEAD_MINUTES = 60;
  * Bu faqat ESLATMA: «Davomat» sahifasidagi tugma vaqtga qaramaydi.
  */
 export function isReminderTime(
-  schedule: { workStart: number; workEnd: number },
+  schedule: { workStart: number; workEnd: number; reminderLeadMinutes?: number },
   nowMinute: number,
 ): boolean {
   const end = schedule.workEnd > schedule.workStart ? schedule.workEnd : 24 * 60;
-  return nowMinute >= schedule.workStart - REMINDER_LEAD_MINUTES && nowMinute < end;
+  // Korxona sozlamasi; eski server yubormasa — standart.
+  const lead = schedule.reminderLeadMinutes ?? REMINDER_LEAD_MINUTES;
+  return nowMinute >= schedule.workStart - lead && nowMinute < end;
 }
 
 /** Hozirgi vaqt — kun boshidan daqiqa (Toshkent). */

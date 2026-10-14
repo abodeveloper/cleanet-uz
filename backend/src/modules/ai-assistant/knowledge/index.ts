@@ -1443,10 +1443,13 @@ o‘chiq); o‘chiq bo‘lsa menyu bandi ham yo‘q.
   - kelish — bir necha soniyada o‘zi yoziladi (adashsa «Bu men emas»);
   - ketish — HECH QACHON o‘zi yozilmaydi, faqat «Ishdan ketdim» bosilsa;
     ish tugashidan oldin bo‘lsa «erta ketish yoziladi» deb ogohlantiradi;
-  - kelgan yoki ketganidan keyin qisqa vaqt ichida (sozlama «Qayta qarash
-    oralig‘i», odatda 30 daqiqa) yana qarasa hech narsa yozilmaydi —
+  - kelgan yoki ketganidan keyin qisqa vaqt ichida (sozlama «Qurilmalar →
+    Takror belgilashdan himoya», odatda 30 daqiqa) yana qarasa hech narsa yozilmaydi —
     «allaqachon belgilangan» deydi. Shu vaqt ichida haqiqatan ketayotgan
     bo‘lsa o‘sha ekranda «Ishdan ketyapman» ni bosadi.
+- «Ishga kelganingizni belgilang» kartasi ish boshlanishidan oldin chiqadi
+  (odatda 1 soat oldin; rahbar «Sozlamalar → Davomat → Ish vaqti» da
+  0–240 daqiqa qilib o‘zgartiradi) va ish tugaguncha turadi.
 - Qurilma tanimasa ism ro‘yxatidan tanlash YO‘Q: kameraga to‘g‘ri qarab
   qayta urinadi; bir necha marta tanimasa yuzi kiritilmagan bo‘lishi
   mumkin — rahbarga aytadi, u vaqtni qo‘lda kiritadi.

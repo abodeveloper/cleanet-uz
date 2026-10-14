@@ -83,6 +83,10 @@ describe('davomat qoidalari', () => {
       expect(s.workStart).toBe(14 * 60);
       expect(s.workEnd).toBe(ATTENDANCE_DEFAULTS.workEnd);
       expect(sanitizeUserSchedule({})).toBeNull();
+      // Eslatma oldindan: standart 60, 0–240 oralig'iga qisiladi.
+      expect(resolveAttendanceRules({}).reminderLeadMinutes).toBe(60);
+      expect(resolveAttendanceRules({ reminderLeadMinutes: 0 }).reminderLeadMinutes).toBe(0);
+      expect(resolveAttendanceRules({ reminderLeadMinutes: 999 }).reminderLeadMinutes).toBe(240);
       // Joy qoidasi — jadval emas: faqat shu saqlansa ish vaqti korxonaniki.
       expect(sanitizeUserSchedule({ location: 'free' })).toEqual({ location: 'free' });
       expect(sanitizeUserSchedule({ location: 'junk' })).toBeNull();

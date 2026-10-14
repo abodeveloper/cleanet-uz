@@ -2629,8 +2629,9 @@ shuni chaqiradi, ekran bilan server zid bo'lmasin):
   o'zi yozilardi va kelganidan keyin kameraga yana qaragan xodim darrov
   «ketdi» bo'lib qolardi (foydalanuvchi topgan);
 - **qayta qarash** — kelish yoki ketishdan `rules.repeatMinutes` ichida
-  (SOZLANADI: default 30, 1–240 daqiqa, «Sozlamalar → Davomat → Qayta
-  qarash oralig'i», faqat qurilma yoqilganda ko'rinadi) yuz yana tanilsa
+  (SOZLANADI: default 30, 1–240 daqiqa, «Sozlamalar → Davomat →
+  Qurilmalar → Takror belgilashdan himoya» — avval «Qayta qarash oralig'i»
+  edi va foydalanuvchi uni tushunmagan; faqat qurilma yoqilganda ko'rinadi) yuz yana tanilsa
   HECH NARSA yozilmaydi: «Kelganingiz 09:00 da
   belgilangan», ekran o'zi yopiladi (8 soniya); server tasdiqni ham rad
   etadi. Kelganidan keyin haqiqatan ketayotgan odam uchun o'sha ekranda
@@ -2663,7 +2664,9 @@ qurilma ham) — aks holda «kechikdi» ikki usulda ikki xil hisoblanardi.
   maoshda ish kunini faqat QO'SHADI — tasdiqlangan kelish kuni
   (`collectDailyActivityDays`, batafsil `docs/agents/payroll.md`).
 - **Eslatma kartasi faqat ISH VAQTI atrofida** (`isReminderTime`): ish
-  boshlanishidan 1 soat oldindan (`REMINDER_LEAD_MINUTES`) ish tugaguncha,
+  boshlanishidan `rules.reminderLeadMinutes` oldindan (SOZLANADI: standart
+  60, 0–240; «Sozlamalar → Davomat → Ish vaqti»; `me.schedule` orqali
+  keladi, eski serverda `REMINDER_LEAD_MINUTES`) ish tugaguncha,
   va rahbar «sababsiz kelmadi» qo'ygan kunda umuman yo'q. Avval yarim tundan
   belgilanmaguncha turardi — 02:00 da ham, ish tugagach 22:00 da ham.
   «Davomat» sahifasidagi tugma vaqtga QARAMAYDI (erta kelgan yoki kech
