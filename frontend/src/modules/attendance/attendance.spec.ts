@@ -689,3 +689,16 @@ describe('«Kelmasdan ish boshlab bo\'lmaydi» — sozlama va oyna', () => {
     }
   });
 });
+
+describe('oy kalendari — dam olish kuni ko\'rinadi', () => {
+  it('dam olish kuni kelajak kunlardan ajralib turadi, legendada bor', () => {
+    const cal = read('components', 'attendance', 'AttendanceMonthCalendar.tsx');
+    expect(cal).toContain("const off = d.state === 'day_off'");
+    expect(cal).toContain('OFF_CLASS');
+    expect(cal).toContain("'attendance.legend.dayOff'");
+    for (const [name, loc] of Object.entries(locales)) {
+      expect(typeof lookup(loc, 'attendance.legend.dayOff'), name).toBe('string');
+      expect(typeof lookup(loc, 'attendance.legend.holiday'), name).toBe('string');
+    }
+  });
+});

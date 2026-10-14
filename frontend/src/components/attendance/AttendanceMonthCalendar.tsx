@@ -35,6 +35,16 @@ const CELL_CLASS: Record<AttendanceTone, string> = {
   muted: 'bg-muted font-medium text-muted-foreground',
 };
 
+/**
+ * Dam olish kuni — chiziqli (shtrixli) fon. Ilgari u kelajak kunlar bilan
+ * bir xil so'nik raqam edi va «bu kun ishlanmaydimi yoki hali kelmadimi?»
+ * degan savolga kalendar javob bermasdi (foydalanuvchi ko'rsatgan). To'liq
+ * rang emas: rangli kataklar HUKM (keldi/kechikdi/kelmadi), dam olish esa
+ * hukm emas — jadval.
+ */
+const OFF_CLASS =
+  'bg-[repeating-linear-gradient(135deg,var(--color-muted)_0_5px,transparent_5px_10px)] text-muted-foreground ring-1 ring-border/60 ring-inset';
+
 const FLAG_CLASS =
   'inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-amber-800 dark:bg-amber-950/40 dark:text-amber-300';
 
@@ -356,6 +366,8 @@ export function AttendanceMonthCalendar({
               d.state === 'left' ||
               d.state === 'absent' ||
               d.state === 'excused';
+            const off = d.state === 'day_off';
+            const holiday = off && d.holiday != null;
             const isToday = d.workDate === today;
             const isSelected = d.workDate === selected;
             return (
@@ -371,7 +383,9 @@ export function AttendanceMonthCalendar({
                   'focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background',
                   filled
                     ? cn(CELL_CLASS[status.tone], 'hover:brightness-110')
-                    : cn(
+                    : off
+                      ? cn(OFF_CLASS, 'font-medium hover:brightness-95')
+                      : cn(
                         'hover:bg-muted/60',
                         isToday ? 'font-semibold text-foreground' : 'text-muted-foreground/40',
                       ),
@@ -388,6 +402,13 @@ export function AttendanceMonthCalendar({
                   />
                 )}
                 {Number(d.workDate.slice(8))}
+                {holiday && (
+                  // Bayram — oddiy dam olishdan ajralsin (nomi kun tafsilotida).
+                  <span
+                    aria-hidden
+                    className="absolute bottom-1.5 left-1/2 size-1.5 -translate-x-1/2 rounded-full bg-sky-500"
+                  />
+                )}
               </button>
             );
           })}
@@ -408,6 +429,18 @@ export function AttendanceMonthCalendar({
             {t(key)}
           </li>
         ))}
+        <li className="flex items-center gap-1.5">
+          <span className={cn('size-3 rounded', OFF_CLASS)} />
+          {t('attendance.legend.dayOff')}
+        </li>
+        {row.days.some((d) => d.state === 'day_off' && d.holiday != null) && (
+          <li className="flex items-center gap-1.5">
+            <span className="flex size-3 items-center justify-center">
+              <span className="size-1.5 rounded-full bg-sky-500" />
+            </span>
+            {t('attendance.legend.holiday')}
+          </li>
+        )}
       </ul>
 
       {day && (

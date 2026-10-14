@@ -11379,6 +11379,8 @@ export const uzLatn = {
       },
     },
     legend: {
+      dayOff: 'Dam olish kuni',
+      holiday: 'Bayram',
       lateOrEarly: 'Kechikdi yoki erta ketdi',
       present: 'Keldi',
       late: 'Kechikdi yoki qaror kutmoqda',

@@ -11304,6 +11304,8 @@ export const en: TranslationSchema = {
       },
     },
     legend: {
+      dayOff: 'Day off',
+      holiday: 'Holiday',
       lateOrEarly: 'Late or left early',
       present: 'Present',
       late: 'Late or needs review',

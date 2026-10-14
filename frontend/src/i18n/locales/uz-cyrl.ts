@@ -11344,6 +11344,8 @@ export const uzCyrl: TranslationSchema = {
       },
     },
     legend: {
+      dayOff: 'Дам олиш куни',
+      holiday: 'Байрам',
       lateOrEarly: 'Кечикди ёки эрта кетди',
       present: 'Келди',
       late: 'Кечикди ёки қарор кутмоқда',

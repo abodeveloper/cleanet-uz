@@ -11313,6 +11313,8 @@ export const ru: TranslationSchema = {
       },
     },
     legend: {
+      dayOff: 'Выходной',
+      holiday: 'Праздник',
       lateOrEarly: 'Опоздал или ушёл раньше',
       present: 'Пришёл',
       late: 'Опоздал или ждёт решения',

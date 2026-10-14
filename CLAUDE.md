@@ -3012,6 +3012,12 @@ Qaytarma. Hozirgi shakl:
   kunlari» kalendari (`WorkerActivityDaysCard`) bilan BIR XIL — ixcham
   to'ldirilgan kataklar, bugun burchakdagi nuqta bilan; kun tanlanadi,
   ostida nima bo'lgani so'z bilan chiqadi va «Tuzatish» tugmasi turadi.
+- **Dam olish kuni kalendarda CHIZIQLI fon bilan** (`OFF_CLASS`), bayram —
+  ostida ko'k nuqta; ikkalasi legendada. Ilgari dam olish kuni kelajak
+  kunlar bilan bir xil so'nik raqam edi va «ishlanmaydigan kunmi yoki hali
+  kelmadimi?» degan savolga javob yo'q edi (foydalanuvchi ko'rsatgan).
+  To'liq rang EMAS: rangli katak — hukm, dam olish esa jadval. Dam olish
+  kuni ishlagan bo'lsa, oddiy «keldi» katagi chiziladi.
 - **Kalendar va tarix BITTA komponent** (`AttendanceMonthCalendar`,
   `AttendanceHistoryList`): rahbarning tabel oynasi ham, xodimning «Mening
   davomatim» sahifasi ham shuni ishlatadi — farqi faqat `viewer`
