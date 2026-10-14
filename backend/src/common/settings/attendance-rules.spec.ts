@@ -1,5 +1,7 @@
 import { UserRole } from '../enums';
 import {
+  checkoutReminderDue,
+  CHECKOUT_REMINDER_DELAY_MINUTES,
   checkInGate,
   resolveAttendanceRules as resolveRulesForGate,
   isWorkedUnmarked,
@@ -632,5 +634,21 @@ describe('checkInGate — kelmasdan ish boshlab bo\'lmaydi', () => {
       checkInRoles: ['washer', 'operator', 'cashier', 'driver', 'x'],
     });
     expect(r.checkInRoles).toEqual(['washer', 'driver']);
+  });
+});
+
+describe('checkoutReminderDue — «Ketganingizni belgilang»', () => {
+  const day = { workStart: 540, workEnd: 1080, checkedIn: true, checkedOut: false };
+  it('ish tugaganidan 30 daqiqa keyin, undan oldin emas', () => {
+    expect(CHECKOUT_REMINDER_DELAY_MINUTES).toBe(30);
+    expect(checkoutReminderDue({ ...day, nowMinute: 1080 })).toBe(false);
+    expect(checkoutReminderDue({ ...day, nowMinute: 1109 })).toBe(false);
+    expect(checkoutReminderDue({ ...day, nowMinute: 1110 })).toBe(true);
+    expect(checkoutReminderDue({ ...day, nowMinute: 1300 })).toBe(true);
+  });
+  it('kelmagan, allaqachon ketgan yoki tungi smenada — yo\'q', () => {
+    expect(checkoutReminderDue({ ...day, nowMinute: 1200, checkedIn: false })).toBe(false);
+    expect(checkoutReminderDue({ ...day, nowMinute: 1200, checkedOut: true })).toBe(false);
+    expect(checkoutReminderDue({ workStart: 1200, workEnd: 360, checkedIn: true, checkedOut: false, nowMinute: 1430 })).toBe(false);
   });
 });

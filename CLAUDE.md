@@ -3051,7 +3051,11 @@ auditoriya, odatdagi qoida bo'yicha:
 - QAROR kerak (darajasiz — doim keladi): `attendance_review_pending` (joy
   shubhali), `attendance_face_rejected` (yuz mos kelmadi, soatiga bitta).
 - Xodimning O'ZIGA: `attendance_reminder` (ish boshlandi, belgilamagan —
-  kuniga bir marta, ish boshidan 3 soat ichida) va `attendance_changed`
+  kuniga bir marta, ish boshidan 3 soat ichida),
+  `attendance_checkout_reminder` (kelgan, lekin ish tugaganidan 30 daqiqa
+  o'tib ham ketishi belgilanmagan — kuniga bir marta, `checkoutReminderDue`;
+  tungi smenada yo'q; matn buyruq emas: «Ishni tugatgan bo'lsangiz…» —
+  odam ortiqcha ishlayotgan bo'lishi mumkin) va `attendance_changed`
   (davomati qo'lda o'zgartirildi: kim va nega).
 - Eslatma va «kelmadi» VAQTDAN kelib chiqadi (`scanAbsences`, har 5
   daqiqa) — navbatdan emas, o'z `claim` kaliti bilan. «Kelmadi» xabari

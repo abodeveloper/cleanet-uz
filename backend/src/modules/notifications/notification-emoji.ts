@@ -87,6 +87,7 @@ const TYPE_EMOJI: Record<string, string> = {
   attendance_review_pending: '📍',
   attendance_face_rejected: '🚨',
   attendance_reminder: '⏰',
+  attendance_checkout_reminder: '🚪',
   attendance_changed: '✏️',
   cash_close_surplus: '➕',
   expense_approved: '✅',

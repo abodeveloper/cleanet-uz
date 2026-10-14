@@ -226,6 +226,21 @@ export class AttendanceNotifier {
   }
 
   /**
+   * Xodimning o'ziga: ish tugadi, ketishi belgilanmagan. Kuniga bir marta
+   * (`checkoutReminderDue` — ish tugaganidan 30 daqiqa keyin). Buyruq
+   * ohangida emas: odam ish vaqtidan keyin ham ishlayotgan bo'lishi mumkin.
+   */
+  async checkoutReminder(companyId: string, userId: string, workDate: string, time: string) {
+    if (!(await this.claim(companyId, `attCheckout:${userId}:${workDate}`))) return;
+    await this.send(companyId, [userId], {
+      type: 'attendance_checkout_reminder',
+      title: 'Ketganingizni belgilang',
+      body: `Ish ${time} da tugagan · Ishni tugatgan bo‘lsangiz, ketganingizni belgilang`,
+      data: { msg: 'attendance_checkout_reminder', url: '/attendance?view=my', time },
+    });
+  }
+
+  /**
    * Kelmaganlar — rahbar va menejerga BITTA xabar (har kishiga alohida
    * emas). Har xodim kuniga bir marta sanaladi: keyingi tekshiruvda faqat
    * yangi kelmaganlar yuboriladi (smenasi kechroq boshlanadiganlar).

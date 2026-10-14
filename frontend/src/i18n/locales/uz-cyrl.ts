@@ -10534,6 +10534,11 @@ export const uzCyrl: TranslationSchema = {
         who: 'Корхона раҳбари ва менежер',
         when: 'Кимдир ходимнинг ҳисобидан белгилашга уриниб, юзи мос келмаганда',
       },
+      attendance_checkout_reminder: {
+        text: 'Кетганингизни белгиланг',
+        who: 'Кетишини белгиламаган ходимнинг ўзи',
+        when: 'Иш тугаганидан 30 дақиқа ўтиб, кетиши ҳали белгиланмаган бўлса (кунига бир марта)',
+      },
       attendance_reminder: {
         text: 'Ишга келганингизни белгиланг',
         who: 'Белгиламаган ходимнинг ўзи',
@@ -10917,6 +10922,7 @@ export const uzCyrl: TranslationSchema = {
     attendance_review_pending: { title: 'Давомат белгилаши қарорингизни кутмоқда', body: 'Ходим: {{employee}} · Жойи шубҳали — тасдиқланг ёки рад этинг' },
     attendance_face_rejected: { title: 'Давоматда юз мос келмади', body: 'Ҳисоб: {{employee}} · Кимдир шу ҳисобдан белгилашга уринди — суратни кўринг' },
     attendance_reminder: { title: 'Ишга келганингизни белгиланг', body: 'Иш вақти {{time}} да бошланган' },
+    attendance_checkout_reminder: { title: 'Кетганингизни белгиланг', body: 'Иш {{time}} да тугаган · Ишни тугатган бўлсангиз, кетганингизни белгиланг' },
     attendance_changed: { title: 'Давоматингиз ўзгартирилди', body: '{{actor}} ўзгартирди · Сабаб: {{reason}}' },
     payroll_penalty_recorded: { title: '{{actor}} сизга жарима ёзди: {{amount}} сўм', body: 'Тури: {{penaltyType}} · Сабаб: {{note}} · Сумма ҳисобингиздан айрилди' },
     payroll_bonus_recorded: { title: '{{actor}} сизга мукофот ёзди: {{amount}} сўм', body: 'Сабаб: {{note}}' },

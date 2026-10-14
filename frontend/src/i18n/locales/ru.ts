@@ -10505,6 +10505,11 @@ export const ru: TranslationSchema = {
         who: 'Руководитель и менеджер',
         when: 'Когда кто-то пытался отметиться с учётной записи сотрудника и лицо не совпало',
       },
+      attendance_checkout_reminder: {
+        text: 'Отметьте уход',
+        who: 'Сам сотрудник, не отметивший уход',
+        when: 'Через 30 минут после конца рабочего дня, если уход ещё не отмечен (раз в день)',
+      },
       attendance_reminder: {
         text: 'Отметьте приход на работу',
         who: 'Сам неотметившийся сотрудник',
@@ -10888,6 +10893,7 @@ export const ru: TranslationSchema = {
     attendance_review_pending: { title: 'Отметка посещаемости ждёт вашего решения', body: 'Сотрудник: {{employee}} · Место вызывает сомнения — подтвердите или отклоните' },
     attendance_face_rejected: { title: 'Лицо не совпало при отметке посещаемости', body: 'Учётная запись: {{employee}} · Кто-то пытался отметиться с неё — посмотрите фото' },
     attendance_reminder: { title: 'Отметьте приход на работу', body: 'Рабочий день начался в {{time}}' },
+    attendance_checkout_reminder: { title: 'Отметьте уход', body: 'Рабочий день закончился в {{time}} · Если вы закончили работу, отметьте уход' },
     attendance_changed: { title: 'Вашу посещаемость изменили', body: 'Изменил: {{actor}} · Причина: {{reason}}' },
     payroll_penalty_recorded: { title: '{{actor}} начислил вам штраф: {{amount}} сум', body: 'Тип: {{penaltyType}} · Причина: {{note}} · Сумма удержана с вашего счёта' },
     payroll_bonus_recorded: { title: '{{actor}} начислил вам премию: {{amount}} сум', body: 'Причина: {{note}}' },

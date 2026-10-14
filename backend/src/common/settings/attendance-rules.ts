@@ -802,6 +802,33 @@ export function resolveDayState(
   return { ...base, state: 'absent' };
 }
 
+/** Ish tugaganidan shuncha daqiqa keyin ketishni eslatadi. */
+export const CHECKOUT_REMINDER_DELAY_MINUTES = 30;
+
+/**
+ * «Ketganingizni belgilang» — xodimning O'ZIGA, kuniga bir marta.
+ *
+ * Qachon: BUGUN kelgani belgilangan, ketishi hali belgilanmagan va ish
+ * tugaganidan `CHECKOUT_REMINDER_DELAY_MINUTES` o'tgan. Yarim soat — odam
+ * kiyinib chiqib ketishiga yetadigan vaqt: ish tugashi bilan yuborilsa,
+ * hali sexda turgan odamga keraksiz jiringlardi.
+ *
+ * Tungi smenada (tugash boshlanishdan oldin) yuborilmaydi — u ertasi kuni
+ * tugaydi va bugungi «ish tugadi» degan payt yo'q. Ish tugashi —
+ * xodimning amaldagi jadvali (shaxsiy jadval bo'lsa — o'shanisi).
+ */
+export function checkoutReminderDue(input: {
+  nowMinute: number;
+  workStart: number;
+  workEnd: number;
+  checkedIn: boolean;
+  checkedOut: boolean;
+}): boolean {
+  if (!input.checkedIn || input.checkedOut) return false;
+  if (input.workEnd <= input.workStart) return false;
+  return input.nowMinute >= input.workEnd + CHECKOUT_REMINDER_DELAY_MINUTES;
+}
+
 /**
  * «Belgilamasdan ishlagan»: o'sha kuni tizimda ISH bajargan (buyurtma
  * jurnalida uning nomidan amal bor), lekin kelgani belgilanmagan.

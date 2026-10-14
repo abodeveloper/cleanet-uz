@@ -10569,6 +10569,11 @@ export const uzLatn = {
         who: 'Korxona rahbari va menejer',
         when: 'Kimdir xodimning hisobidan belgilashga urinib, yuzi mos kelmaganda',
       },
+      attendance_checkout_reminder: {
+        text: 'Ketganingizni belgilang',
+        who: 'Ketishini belgilamagan xodimning o‘zi',
+        when: 'Ish tugaganidan 30 daqiqa o‘tib, ketishi hali belgilanmagan bo‘lsa (kuniga bir marta)',
+      },
       attendance_reminder: {
         text: 'Ishga kelganingizni belgilang',
         who: 'Belgilamagan xodimning o‘zi',
@@ -10952,6 +10957,7 @@ export const uzLatn = {
     attendance_review_pending: { title: 'Davomat belgilashi qaroringizni kutmoqda', body: 'Xodim: {{employee}} · Joyi shubhali — tasdiqlang yoki rad eting' },
     attendance_face_rejected: { title: 'Davomatda yuz mos kelmadi', body: 'Hisob: {{employee}} · Kimdir shu hisobdan belgilashga urindi — suratni ko‘ring' },
     attendance_reminder: { title: 'Ishga kelganingizni belgilang', body: 'Ish vaqti {{time}} da boshlangan' },
+    attendance_checkout_reminder: { title: 'Ketganingizni belgilang', body: 'Ish {{time}} da tugagan · Ishni tugatgan bo‘lsangiz, ketganingizni belgilang' },
     attendance_changed: { title: 'Davomatingiz o‘zgartirildi', body: '{{actor}} o‘zgartirdi · Sabab: {{reason}}' },
     payroll_penalty_recorded: { title: '{{actor}} sizga jarima yozdi: {{amount}} so\'m', body: 'Turi: {{penaltyType}} · Sabab: {{note}} · Summa hisobingizdan ayrildi' },
     payroll_bonus_recorded: { title: '{{actor}} sizga mukofot yozdi: {{amount}} so\'m', body: 'Sabab: {{note}}' },

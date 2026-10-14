@@ -1,4 +1,5 @@
 import {
+  DoorOpen,
   ArrowLeftRight,
   Target,
   TrendingDown,
@@ -167,6 +168,7 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   attendance_review_pending: MapPin,
   attendance_face_rejected: ShieldAlert,
   attendance_reminder: AlarmClock,
+  attendance_checkout_reminder: DoorOpen,
   attendance_changed: ClipboardList,
   expense_approved: CircleCheck,
   expense_rejected: Ban,
@@ -227,6 +229,7 @@ const TYPE_TONE: Partial<Record<string, NotificationTone>> = {
   attendance_review_pending: 'warning',
   attendance_face_rejected: 'danger',
   attendance_reminder: 'warning',
+  attendance_checkout_reminder: 'warning',
   // ——— Qizil ———
   payment_handover_rejected: 'danger',
   waiver_rejected: 'danger',

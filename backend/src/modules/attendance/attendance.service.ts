@@ -32,6 +32,7 @@ import {
   minuteOfDayOf,
   atMinuteOf,
   isWorkedUnmarked,
+  checkoutReminderDue,
   checkInGate,
   checkInGateMessage,
   CHECK_IN_REQUIRED_CODE,
@@ -176,6 +177,11 @@ interface CompanyAttendance {
  * Telefon ham, korxonadagi qurilma ham yozuvni BITTA joydan yozadi
  * (`mark`) — aks holda «kech qoldi» ikki usulda ikki xil hisoblanardi.
  */
+/** «18:00» — kun boshidan daqiqa. */
+function clockOfMinute(minute: number): string {
+  return `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+}
+
 @Injectable()
 export class AttendanceService {
   private readonly logger = new Logger(AttendanceService.name);
@@ -1165,6 +1171,27 @@ export class AttendanceService {
     const now = minuteOfDayOf(new Date());
     const absent: { id: string; fullName: string; role: string }[] = [];
     for (const row of board.rows) {
+      // Kelgan, lekin ish tugaganiga yarim soat bo'lsa ham ketishini
+      // belgilamagan — o'ziga BIR marta eslatma.
+      const rec = row.record;
+      if (
+        board.isToday &&
+        rec?.checkInAt &&
+        checkoutReminderDue({
+          nowMinute: now,
+          workStart: row.schedule.workStart,
+          workEnd: row.schedule.workEnd,
+          checkedIn: rec.reviewStatus !== 'rejected',
+          checkedOut: Boolean(rec.checkOutAt),
+        })
+      ) {
+        await this.notifier.checkoutReminder(
+          companyId,
+          row.userId,
+          board.workDate,
+          clockOfMinute(row.schedule.workEnd),
+        );
+      }
       // Sanalmaydigan, dam olish va allaqachon belgilagan qatorlar kerak emas.
       if (row.record?.checkInAt || row.record?.absenceKind) continue;
       if (row.state !== 'not_yet' && row.state !== 'absent') continue;

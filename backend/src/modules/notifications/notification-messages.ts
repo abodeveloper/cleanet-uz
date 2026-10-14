@@ -199,6 +199,7 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'attendance_review_pending',
   'attendance_face_rejected',
   'attendance_reminder',
+  'attendance_checkout_reminder',
   'attendance_changed',
   // Ichki tartib-qoidalar yangilandi (izohli va izohsiz variant)
   'rules_updated',

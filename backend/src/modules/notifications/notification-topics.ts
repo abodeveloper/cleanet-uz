@@ -737,6 +737,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         when: 'Ish vaqti boshlangan, lekin kelgani hali belgilanmagan bo‘lsa',
       },
       {
+        id: 'attendance_checkout_reminder',
+        text: 'Ketganingizni belgilang',
+        who: 'Ketishini belgilamagan xodimning o‘zi',
+        when: 'Ish tugaganidan 30 daqiqa o‘tib, ketishi hali belgilanmagan bo‘lsa (kuniga bir marta)',
+      },
+      {
         id: 'attendance_changed',
         text: 'Davomatingiz o‘zgartirildi',
         who: 'Davomati o‘zgartirilgan xodim',
@@ -1272,6 +1278,7 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   attendance_review_pending: 'attendance',
   attendance_face_rejected: 'attendance',
   attendance_reminder: 'attendance',
+  attendance_checkout_reminder: 'attendance',
   attendance_changed: 'attendance',
   money_transfer_pending: 'cashbox',
   money_transfer_confirmed: 'cashbox',

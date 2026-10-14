@@ -10496,6 +10496,11 @@ export const en: TranslationSchema = {
         who: 'Owner and manager',
         when: 'When someone tried to check in from an employee’s account and the face did not match',
       },
+      attendance_checkout_reminder: {
+        text: 'Mark your departure',
+        who: 'The employee who hasn’t checked out',
+        when: '30 minutes after the shift ends, if check-out isn’t marked yet (once a day)',
+      },
       attendance_reminder: {
         text: 'Mark your arrival at work',
         who: 'The employee who has not checked in',
@@ -10879,6 +10884,7 @@ export const en: TranslationSchema = {
     attendance_review_pending: { title: 'An attendance check-in needs your decision', body: 'Employee: {{employee}} · The location is doubtful — approve or reject' },
     attendance_face_rejected: { title: 'Face did not match at attendance check-in', body: 'Account: {{employee}} · Someone tried to check in from it — view the photo' },
     attendance_reminder: { title: 'Mark your arrival at work', body: 'The shift started at {{time}}' },
+    attendance_checkout_reminder: { title: 'Mark your departure', body: 'Your shift ended at {{time}} · If you’ve finished work, please check out' },
     attendance_changed: { title: 'Your attendance was changed', body: 'Changed by {{actor}} · Reason: {{reason}}' },
     payroll_penalty_recorded: { title: '{{actor}} added a penalty: {{amount}} UZS', body: 'Type: {{penaltyType}} · Reason: {{note}} · Deducted from your account' },
     payroll_bonus_recorded: { title: '{{actor}} added a bonus: {{amount}} UZS', body: 'Reason: {{note}}' },
