@@ -702,3 +702,24 @@ describe('oy kalendari — dam olish kuni ko\'rinadi', () => {
     }
   });
 });
+
+describe('dam olish kunini tuzatish — «kelmadi» yo\'q, «keldi» bor', () => {
+  it('oyna dam olish kunida faqat kelgan vaqtni so\'raydi', () => {
+    const dlg = read('components', 'attendance', 'AttendanceRecordDialog.tsx');
+    expect(dlg).toContain("target.day.workDay === false || target.day.state === 'day_off'");
+    expect(dlg).toContain("'attendance.edit.offDay'");
+    for (const [name, loc] of Object.entries(locales)) {
+      expect(typeof lookup(loc, 'attendance.edit.offDay'), name).toBe('string');
+      expect(typeof lookup(loc, 'attendance.edit.offDayHoliday'), name).toBe('string');
+    }
+  });
+
+  it('server ham dam olish kunida «kelmadi» ni rad etadi', () => {
+    const svc = readFileSync(
+      resolve(src, '..', '..', 'backend', 'src', 'modules', 'attendance', 'attendance.service.ts'),
+      'utf8',
+    );
+    expect(svc).toContain('dto.absenceKind && !isWorkDay(schedule, dto.workDate)');
+    expect(svc).toContain('workDay: isWorkDay(schedule, workDate)');
+  });
+});

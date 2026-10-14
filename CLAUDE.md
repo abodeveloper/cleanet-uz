@@ -3012,6 +3012,15 @@ Qaytarma. Hozirgi shakl:
   kunlari» kalendari (`WorkerActivityDaysCard`) bilan BIR XIL — ixcham
   to'ldirilgan kataklar, bugun burchakdagi nuqta bilan; kun tanlanadi,
   ostida nima bo'lgani so'z bilan chiqadi va «Tuzatish» tugmasi turadi.
+- **Dam olish kunini TUZATISH mumkin, lekin faqat «keldi»** (oyna:
+  `offDay` → «Keldi/Kelmadi» tanlovi o'rnida «Dam olish kuni — xodim
+  kutilmagan. Kelib ishlagan bo'lsa, vaqtini kiriting»; server:
+  `upsertManual` dam olish/bayram kunida `absenceKind` ni rad etadi).
+  Kelganini yozish kerak — dam olish kuni ham ishlanadi va u kun tabelda
+  va «faqat ishlagan kuni» maoshda ko'rinsin. «Kelmadi» esa ma'nosiz edi
+  va oy hisobida soxta kelmagan kun hosil qilardi. Holatdan ALOHIDA
+  `workDay` maydoni bor: dam olish kuni kelgan odamning holati «keldi»,
+  lekin kun baribir dam olish kuni.
 - **Dam olish kuni kalendarda CHIZIQLI fon bilan** (`OFF_CLASS`), bayram —
   ostida ko'k nuqta; ikkalasi legendada. Ilgari dam olish kuni kelajak
   kunlar bilan bir xil so'nik raqam edi va «ishlanmaydigan kunmi yoki hali

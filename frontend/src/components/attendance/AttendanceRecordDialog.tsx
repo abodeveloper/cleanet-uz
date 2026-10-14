@@ -194,6 +194,12 @@ export function AttendanceRecordDialog({
   // ikkinchi o'rinda edi — kelishni adashib o'zgartirish xavfi bor edi.
   const focusCheckout =
     target.focus === 'checkout' && !expanded && Boolean(r?.checkInAt) && !r?.checkOutAt;
+  // Dam olish / bayram kuni: xodim kutilmagan, ya'ni «kelmadi» bo'lmaydi —
+  // faqat kelgan bo'lsa vaqti yoziladi. Eski xato yozuv (shu kunga
+  // qo'yilgan «kelmadi») bo'lsa tanlov qoladi: uni olib tashlash kerak.
+  const offDay =
+    (target.day.workDay === false || target.day.state === 'day_off') &&
+    !r?.absenceKind;
   const workEndText =
     target.workEnd != null ? formatMinuteOfDay(target.workEnd) : null;
   const firstActivityText = target.firstActivityAt
@@ -332,6 +338,15 @@ export function AttendanceRecordDialog({
             </InfoCallout>
           ) : (
             <>
+              {offDay ? (
+                <p className="rounded-2xl bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+                  {target.day.holiday != null
+                    ? t('attendance.edit.offDayHoliday', {
+                        name: target.day.holiday || t('attendance.holidays.unnamed'),
+                      })
+                    : t('attendance.edit.offDay')}
+                </p>
+              ) : (
               <div className="grid grid-cols-2 gap-2">
                 <Choice
                   icon={LogIn}
@@ -347,6 +362,7 @@ export function AttendanceRecordDialog({
                   onClick={() => setMode('absent')}
                 />
               </div>
+              )}
 
               {mode === 'came' ? (
                 <div className="grid grid-cols-2 gap-3">

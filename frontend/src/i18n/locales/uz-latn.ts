@@ -11527,6 +11527,8 @@ export const uzLatn = {
       checkOutAsk: 'Qachon ketdi?',
       workEndQuick: 'Ish tugashi — {{time}}',
       firstActivityQuick: 'Birinchi amal — {{time}}',
+      offDay: 'Dam olish kuni — xodim kutilmagan. Kelib ishlagan bo‘lsa, vaqtini kiriting.',
+      offDayHoliday: 'Bayram ({{name}}) — xodim kutilmagan. Kelib ishlagan bo‘lsa, vaqtini kiriting.',
       moreEdits: 'Boshqa narsani tuzatish',
       enteredBefore: 'Avvalgi sabab: {{note}}',
       unchanged: 'Vaqtni o‘zgartiring — shundan keyin sababini yozasiz. Kelish va ketishning sababi alohida saqlanadi.',

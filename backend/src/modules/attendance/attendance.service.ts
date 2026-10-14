@@ -155,6 +155,12 @@ export interface AttendanceDayView extends AttendanceDayVerdict {
   workDate: string;
   /** Bayram nomi — shu kun korxona bayrami bo'lsa. */
   holiday: string | null;
+  /**
+   * Jadval bo'yicha ish kunimi. Holatdan ALOHIDA: dam olish kuni kelib
+   * ishlagan odamning holati «keldi», lekin kun baribir dam olish kuni —
+   * tuzatish oynasi unda «kelmadi» tanlovini bermaydi.
+   */
+  workDay: boolean;
   record: AttendanceRecordView | null;
 }
 
@@ -574,6 +580,7 @@ export class AttendanceService {
     return {
       workDate,
       holiday,
+      workDay: isWorkDay(schedule, workDate),
       ...resolveDayState({ workDate, now, schedule, trackedFrom, record }),
       record: record ? this.toView(record) : null,
     };
@@ -1534,6 +1541,15 @@ export class AttendanceService {
         workDate: dto.workDate,
       });
     const schedule = resolveSchedule(ctx.rules, user.attendanceSchedule);
+    // Dam olish / bayram kunida «kelmadi» bo'lmaydi — odam kutilmagan edi.
+    // Ilgari yozilardi va oy hisobida soxta «kelmagan kun» paydo bo'lardi.
+    // KELGANINI yozish esa mumkin: dam olish kuni ham ishlanadi (shoshilinch
+    // buyurtma), u kun tabelda va «faqat ishlagan kuni» maoshda ko'rinsin.
+    if (dto.absenceKind && !isWorkDay(schedule, dto.workDate)) {
+      throw new BadRequestException(
+        'Dam olish kunida «kelmadi» deb yozilmaydi — bu kuni xodim kutilmagan',
+      );
+    }
 
     if (dto.absenceKind) {
       record.checkInAt = null;

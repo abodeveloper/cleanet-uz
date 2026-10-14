@@ -150,6 +150,8 @@ export interface AttendanceDay {
   workDate: string;
   /** Bayram nomi — korxona bayrami bo'lsa (nomsiz bo'lsa bo'sh satr). */
   holiday?: string | null;
+  /** Jadval bo'yicha ish kunimi (eski serverda yo'q — `undefined`). */
+  workDay?: boolean;
   state: AttendanceDayState;
   late: boolean;
   /** Ish vaqti tugashidan oldin ketgan. */

@@ -11452,6 +11452,8 @@ export const en: TranslationSchema = {
       checkOutAsk: 'When did they leave?',
       workEndQuick: 'End of shift — {{time}}',
       firstActivityQuick: 'First action — {{time}}',
+      offDay: 'Day off — not expected at work. If they came in and worked, enter the time.',
+      offDayHoliday: 'Holiday ({{name}}) — not expected at work. If they came in and worked, enter the time.',
       moreEdits: 'Edit something else',
       enteredBefore: 'Earlier reason: {{note}}',
       unchanged: 'Change a time first, then give the reason. Arrival and departure reasons are stored separately.',
