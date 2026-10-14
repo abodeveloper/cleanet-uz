@@ -219,3 +219,23 @@ describe('davomat oqimi', () => {
     }
   });
 });
+
+describe('belgilamasdan ishlagan — «kelmadi» deyilmaydi', () => {
+  it('«Bugun» buyurtma jurnalidan amalni o\'qiydi va alohida sanaydi', () => {
+    expect(service).toContain('FROM order_activity_logs');
+    expect(service).toContain('isWorkedUnmarked(view.state');
+    expect(service).toMatch(/absent: count\(\(r\) => r\.state === 'absent' && !r\.workedUnmarked\)/);
+  });
+
+  it('rahbarga «kelmadi» xabari ishlayotgan odamga ketmaydi', () => {
+    expect(service).toMatch(/row\.state === 'absent' &&\s+!row\.workedUnmarked/);
+  });
+
+  it('davomat ishni to\'smaydi — ish yo\'llarida davomat tekshiruvi yo\'q', () => {
+    const readiness = readFileSync(
+      join(__dirname, '..', 'payroll', 'pay-readiness.service.ts'),
+      'utf8',
+    );
+    expect(readiness).not.toMatch(/attendance/i);
+  });
+});

@@ -30,7 +30,8 @@ import {
   placeText,
   workshopPosition,
 } from './attendance-text';
-import type { AttendanceTimesheetTotals, AttendanceTodaySummary } from './types';
+import type { AttendanceMe, AttendanceTimesheetTotals, AttendanceTodaySummary } from './types';
+import { shouldNudgeWorkStart, WORK_NUDGE_SNOOZE_MS } from './work-start-nudge';
 
 const src = resolve(__dirname, '..', '..');
 const read = (...p: string[]) => readFileSync(join(src, ...p), 'utf8');
@@ -560,5 +561,78 @@ describe('«Xodimlar jadvali» — raqamlar bosiladigan filtr', () => {
     expect(tab).toContain('setStaffFilter');
     expect(tab).toContain("'attendance.settings.staffSearch'");
     expect(tab).toContain('STAFF_SEARCH_MIN');
+  });
+});
+
+describe('belgilamasdan ishlagan — to\'siq emas, signal', () => {
+  it('«Bugun» da alohida bo\'lim, rahbardan amal kutadi', () => {
+    const day = { state: 'absent' as const, review: false, missingCheckout: false };
+    expect(attendanceGroup({ ...day, workedUnmarked: true })).toBe('unmarked');
+    expect(attendanceGroup(day)).toBe('absent');
+    // Qarordan keyin, «kelmadi» dan oldin.
+    expect(ATTENDANCE_GROUPS.indexOf('unmarked')).toBeLessThan(ATTENDANCE_GROUPS.indexOf('absent'));
+  });
+
+  it('xulosa va ko\'rsatkich — faqat bor bo\'lsa', () => {
+    const v = todayVerdict(summary({ arrived: 10, workedUnmarked: 2 }), { isToday: true, counted: true });
+    expect(v.key).toBe('attendance.verdict.unmarked');
+    expect(todayMetrics(summary({}), true).some((m) => m.kind === 'unmarked')).toBe(false);
+    expect(todayMetrics(summary({ workedUnmarked: 2 }), true).at(-1)).toEqual({ kind: 'unmarked', count: 2 });
+    for (const [name, loc] of Object.entries(locales)) {
+      for (const key of [
+        'attendance.verdict.unmarked',
+        'attendance.board.group.unmarked',
+        'attendance.board.metric.unmarked',
+        'attendance.board.unmarkedHint',
+        'attendance.board.setCheckIn',
+        'attendance.edit.firstActivityQuick',
+        'attendance.nudge.title',
+        'attendance.nudge.text',
+        'attendance.nudge.textKiosk',
+        'attendance.nudge.later',
+        'attendance.nudge.ok',
+      ]) {
+        expect(typeof lookup(loc, key), `${name}: ${key}`).toBe('string');
+      }
+    }
+  });
+
+  it('ish boshlanganda so\'raladi: faqat kelgani yozilmagan bo\'lsa, «Keyinroq» bir soat', () => {
+    const me = (state: string, record: unknown = null) =>
+      ({
+        enabled: true,
+        tracked: true,
+        next: 'in',
+        day: { workDate: '2026-10-14', state, record, late: false, review: false, missingCheckout: false },
+      }) as unknown as AttendanceMe;
+    const now = 1_000_000_000;
+    expect(shouldNudgeWorkStart(me('not_yet'), null, now)).toBe(true);
+    expect(shouldNudgeWorkStart(me('absent'), null, now)).toBe(true);
+    expect(shouldNudgeWorkStart(me('present', { checkInAt: 'x' }), null, now)).toBe(false);
+    expect(shouldNudgeWorkStart(me('absent', { absenceKind: 'unexcused' }), null, now)).toBe(false);
+    expect(shouldNudgeWorkStart(me('day_off'), null, now)).toBe(false);
+    expect(shouldNudgeWorkStart({ enabled: true, tracked: false }, null, now)).toBe(false);
+    expect(shouldNudgeWorkStart(me('not_yet'), now - 1000, now)).toBe(false);
+    expect(shouldNudgeWorkStart(me('not_yet'), now - WORK_NUDGE_SNOOZE_MS, now)).toBe(true);
+  });
+
+  it('signal umumiy api qatlamidan — ish boshlanadigan har yo\'l', () => {
+    const api = read('modules', 'orders', 'api', 'orders.api.ts');
+    for (const route of [
+      '/claim`',
+      '/on-site/claim`',
+      '/on-site/start-work`',
+      '/on-site/join`',
+      '/measure-and-wash`',
+      '/join-wash`',
+      '/start-packaging`',
+      '/join-packaging`',
+    ]) {
+      const line = api.split('\n').find((l) => l.includes(route));
+      expect(line, route).toContain('.then(workStarted)');
+    }
+    expect(read('components', 'layout', 'DashboardLayout.tsx')).toContain('<AttendanceWorkNudge');
+    // To'siq emas: so'rov ish bajarilgandan KEYIN, faqat muvaffaqiyatda.
+    expect(read('modules', 'attendance', 'work-start-nudge.ts')).not.toMatch(/from '.*components/);
   });
 });

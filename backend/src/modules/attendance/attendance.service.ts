@@ -31,6 +31,7 @@ import {
   clockOf,
   minuteOfDayOf,
   atMinuteOf,
+  isWorkedUnmarked,
   earlyLeaveMinutesFor,
   isAttendanceTracked,
   hasOwnHours,
@@ -1126,8 +1127,11 @@ export class AttendanceService {
           `${String(Math.floor(start / 60)).padStart(2, '0')}:${String(start % 60).padStart(2, '0')}`,
         );
       }
+      // Tizimda ishlayotgan odam haqida rahbarga «kelmadi» deyilmaydi —
+      // u kelgan, faqat belgilamagan («Bugun» da alohida bo'lim).
       if (
         row.state === 'absent' &&
+        !row.workedUnmarked &&
         now >=
           start +
             row.graceMinutes +
@@ -1188,8 +1192,22 @@ export class AttendanceService {
       rejected.set(e.userId, (rejected.get(e.userId) ?? 0) + 1);
     }
 
+    const activity = await this.workActivity(
+      companyId,
+      workDate,
+      users.map((u) => u.id),
+    );
+
     const rows = users.map((u) => {
       const schedule = resolveSchedule(ctx.rules, u.attendanceSchedule);
+      const view = this.dayView(
+        workDate,
+        now,
+        schedule,
+        this.trackedFrom(u, ctx.enabledFrom),
+        byUser.get(u.id) ?? null,
+      );
+      const worked = activity.get(u.id) ?? null;
       return {
         userId: u.id,
         fullName: u.fullName,
@@ -1207,13 +1225,10 @@ export class AttendanceService {
           workEnd: schedule.workEnd,
           workDays: schedule.workDays,
         },
-        ...this.dayView(
-          workDate,
-          now,
-          schedule,
-          this.trackedFrom(u, ctx.enabledFrom),
-          byUser.get(u.id) ?? null,
-        ),
+        ...view,
+        // Tizimdagi birinchi amal — rahbar kelgan vaqtini shundan taxmin qiladi.
+        firstActivityAt: worked?.firstAt.toISOString() ?? null,
+        workedUnmarked: isWorkedUnmarked(view.state, worked !== null),
       };
     });
 
@@ -1235,16 +1250,59 @@ export class AttendanceService {
         arrived: count((r) => r.state === 'present' || r.state === 'left'),
         late: count((r) => r.late),
         earlyLeave: count((r) => r.earlyLeave),
-        absent: count((r) => r.state === 'absent'),
-        notYet: count((r) => r.state === 'not_yet'),
+        // Belgilamasdan ishlagan odam «kelmagan» ham, «hali kelmagan» ham
+        // emas — u alohida sanaladi, aks holda xulosa yolg'on gapirardi.
+        absent: count((r) => r.state === 'absent' && !r.workedUnmarked),
+        notYet: count((r) => r.state === 'not_yet' && !r.workedUnmarked),
         excused: count((r) => r.state === 'excused'),
         dayOff: count((r) => r.state === 'day_off'),
         review: count((r) => r.review),
         missingCheckout: count((r) => r.missingCheckout),
         withoutFace: count((r) => !r.hasFace),
+        workedUnmarked: count((r) => r.workedUnmarked),
       },
       rows,
     };
+  }
+
+  /**
+   * Xodimlar o'sha biznes kunida tizimda ISH bajarganmi — buyurtma
+   * jurnalidagi o'z nomidan yozilgan amallar (qabul, yuvish, qadoqlash,
+   * yetkazish, to'lov …). Barcha ish oqimlari shu jurnalga yozadi, shuning
+   * uchun alohida jadvallarni birma-bir so'rash shart emas.
+   */
+  private async workActivity(
+    companyId: string,
+    workDate: string,
+    userIds: string[],
+  ): Promise<Map<string, { firstAt: Date; count: number }>> {
+    const out = new Map<string, { firstAt: Date; count: number }>();
+    if (!userIds.length) return out;
+    const rows: { user_id: string; first_at: Date; count: number }[] =
+      await this.recordRepo.manager.query(
+        // `created_at` — mintaqasiz ustun (sessiya mintaqasida yoziladi).
+        // Chegaralar shu mintaqaga, natija esa aniq vaqtga o'giriladi —
+        // ilova jarayonining soat mintaqasi natijaga ta'sir qilmasin.
+        `SELECT performed_by_id AS user_id,
+                MIN(created_at) AT TIME ZONE current_setting('TimeZone') AS first_at,
+                COUNT(*)::int AS count
+           FROM order_activity_logs
+          WHERE company_id = $1
+            AND performed_by_id = ANY($2::uuid[])
+            AND created_at >= ($3::timestamptz AT TIME ZONE current_setting('TimeZone'))
+            AND created_at < ($4::timestamptz AT TIME ZONE current_setting('TimeZone'))
+          GROUP BY performed_by_id`,
+        [
+          companyId,
+          userIds,
+          atMinuteOf(workDate, 0).toISOString(),
+          atMinuteOf(addDays(workDate, 1), 0).toISOString(),
+        ],
+      );
+    for (const r of rows) {
+      out.set(r.user_id, { firstAt: new Date(r.first_at), count: r.count });
+    }
+    return out;
   }
 
   /** Tabel: xodim × kun, jami bilan. */

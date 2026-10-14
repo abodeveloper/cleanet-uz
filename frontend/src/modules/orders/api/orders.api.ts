@@ -1,5 +1,6 @@
 import type { SlotMap } from '../utils/slot-layouts';
 import { api } from '@/api';
+import { announceWorkStarted } from '../../attendance/work-start-nudge';
 import { fromDatetimeLocalValue } from '@/lib/format-date';
 import { buildDiscountPayload } from '../lib/discount-payload';
 import { buildPaymentPayload } from '../lib/payment-payload';
@@ -32,6 +33,15 @@ import type {
   OpsQueueCounts,
   OrderViewCounts,
 } from '../types/order.types';
+
+/**
+ * Ish boshlandi (yuvish, qadoqlash, buyurtmani olish, joyida ish) —
+ * davomat eslatmasi uchun signal. Faqat MUVAFFAQIYATLI javobdan keyin.
+ */
+const workStarted = <T>(r: { data: T }): T => {
+  announceWorkStarted();
+  return r.data;
+};
 
 export const ordersApi = {
   getById: (id: string) =>
@@ -117,7 +127,7 @@ export const ordersApi = {
       .then((r) => r.data),
 
   claimPickup: (orderId: string) =>
-    api.post(`/orders/${orderId}/claim`).then((r) => r.data),
+    api.post(`/orders/${orderId}/claim`).then(workStarted),
 
   releaseClaim: (orderId: string) =>
     api.post(`/orders/${orderId}/release-claim`).then((r) => r.data),
@@ -176,7 +186,7 @@ export const ordersApi = {
       .then((r) => r.data),
 
   claimOnSite: (orderId: string) =>
-    api.post(`/orders/${orderId}/on-site/claim`).then((r) => r.data),
+    api.post(`/orders/${orderId}/on-site/claim`).then(workStarted),
 
   releaseOnSiteClaim: (orderId: string) =>
     api.post(`/orders/${orderId}/on-site/release-claim`).then((r) => r.data),
@@ -200,7 +210,7 @@ export const ordersApi = {
       shares?: { workerId: string; percent: number }[];
     },
   ) =>
-    api.post(`/orders/${orderId}/on-site/start-work`, data).then((r) => r.data),
+    api.post(`/orders/${orderId}/on-site/start-work`, data).then(workStarted),
 
   recordOnSiteItems: (orderId: string, lines: PickupLinePayload[]) =>
     api.post(`/orders/${orderId}/on-site/items`, { lines }).then((r) => r.data),
@@ -247,7 +257,7 @@ export const ordersApi = {
       .then((r) => r.data),
 
   joinOnSite: (orderId: string) =>
-    api.post(`/orders/${orderId}/on-site/join`).then((r) => r.data),
+    api.post(`/orders/${orderId}/on-site/join`).then(workStarted),
 
   approveOnSiteWasher: (orderId: string, workerId: string) =>
     api
@@ -284,10 +294,10 @@ export const ordersApi = {
       leadWasherId?: string;
       shares?: { workerId: string; percent: number }[];
     },
-  ) => api.patch(`/orders/items/${itemId}/measure-and-wash`, data).then((r) => r.data),
+  ) => api.patch(`/orders/items/${itemId}/measure-and-wash`, data).then(workStarted),
 
   joinWash: (itemId: string) =>
-    api.patch(`/orders/items/${itemId}/join-wash`).then((r) => r.data),
+    api.patch(`/orders/items/${itemId}/join-wash`).then(workStarted),
 
   approveWasher: (itemId: string, workerId: string) =>
     api.patch(`/orders/items/${itemId}/washers/${workerId}/approve`).then((r) => r.data),
@@ -329,10 +339,10 @@ export const ordersApi = {
       leadPackagerId?: string;
       shares?: { workerId: string; percent: number }[];
     },
-  ) => api.patch(`/orders/items/${itemId}/start-packaging`, data).then((r) => r.data),
+  ) => api.patch(`/orders/items/${itemId}/start-packaging`, data).then(workStarted),
 
   joinPackaging: (itemId: string) =>
-    api.patch(`/orders/items/${itemId}/join-packaging`).then((r) => r.data),
+    api.patch(`/orders/items/${itemId}/join-packaging`).then(workStarted),
 
   approvePackager: (itemId: string, workerId: string) =>
     api.patch(`/orders/items/${itemId}/packagers/${workerId}/approve`).then((r) => r.data),

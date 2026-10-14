@@ -1,5 +1,6 @@
 import { UserRole } from '../enums';
 import {
+  isWorkedUnmarked,
   ATTENDANCE_DEFAULTS,
   atMinuteOf,
   earlyLeaveMinutesFor,
@@ -569,5 +570,18 @@ describe("qurilmada tasdiqlanadigan yo'nalish (kioskConfirmDirection)", () => {
     };
     expect(kioskConfirmDirection(step, 'in')).toBeNull();
     expect(kioskConfirmDirection(step, 'out')).toBeNull();
+  });
+});
+
+describe('isWorkedUnmarked — belgilamasdan ishlagan', () => {
+  it('faqat tizimda amal bo\'lsa va kelish yozilmagan bo\'lsa', () => {
+    expect(isWorkedUnmarked('absent', true)).toBe(true);
+    expect(isWorkedUnmarked('not_yet', true)).toBe(true);
+    expect(isWorkedUnmarked('absent', false)).toBe(false);
+    // Kelgani yozilgan, sababli yoki dam olish kuni — signal emas.
+    expect(isWorkedUnmarked('present', true)).toBe(false);
+    expect(isWorkedUnmarked('left', true)).toBe(false);
+    expect(isWorkedUnmarked('excused', true)).toBe(false);
+    expect(isWorkedUnmarked('day_off', true)).toBe(false);
   });
 });

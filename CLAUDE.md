@@ -2663,6 +2663,32 @@ qurilma ham) — aks holda «kechikdi» ikki usulda ikki xil hisoblanardi.
   (`rules.paysWorkDay`, default o'chiq) davomat «faqat ishlagan kuni»
   maoshda ish kunini faqat QO'SHADI — tasdiqlangan kelish kuni
   (`collectDailyActivityDays`, batafsil `docs/agents/payroll.md`).
+- **Belgilamaslik OQIBATSIZ QOLMAYDI — to'siq emas, ikki SIGNAL**
+  (foydalanuvchi bilan kelishilgan). Qattiq to'siq ATAYLAB yo'q: telefon
+  o'chgan, yuz tanilmagan, GPS adashgan yoki planshet internetsiz qolgan
+  kuni butun sex to'xtardi, haydovchi esa kun bo'yi yo'lda. Lekin oqibatsiz
+  qoida bir-ikki haftada o'ladi, shuning uchun:
+  1. **Ish boshlanganda so'raladi** (`AttendanceWorkNudge`): yuvish,
+     qadoqlash, buyurtmani olish, joyida ish MUVAFFAQIYATLI boshlangach,
+     kelgani yozilmagan bo'lsa — «Kelganingiz hali belgilanmagan» oynasi
+     («Ishga keldim» / «Keyinroq», bir soat qayta so'ralmaydi —
+     `shouldNudgeWorkStart`). Signal umumiy api qatlamidan
+     (`orders.api.ts` → `workStarted` → `announceWorkStarted`), ya'ni har
+     ekranga alohida ulanmaydi. Yangi «ish boshlash» chaqiruvi yozsang uni
+     ham `.then(workStarted)` bilan yoz. Ish oldin bajariladi, so'rov keyin
+     — u ishni kechiktirmaydi.
+  2. **Rahbarga FAKT** — «Bugun» da «Belgilamasdan ishlagan» bo'limi
+     (`workedUnmarked`, `isWorkedUnmarked`): o'sha biznes kunida buyurtma
+     jurnalida (`order_activity_logs.performed_by_id`) amali bor, lekin
+     kelgani yozilmagan. Ular «kelmadi» ham, «hali kelmagan» ham
+     SANALMAYDI va rahbarga «kelmadi» xabari ketmaydi — odam ishda edi.
+     Qatorda «Kelgan vaqtini kiritish»: oyna «Keldi» bilan ochiladi,
+     birinchi amal vaqti tez tanlov (majburlanmaydi). Ko'rsatkichlarda
+     katak faqat bor bo'lsa (to'r 3 × 2 bo'ladi).
+  `created_at` — mintaqasiz ustun: so'rovda chegaralar va natija
+  `AT TIME ZONE current_setting('TimeZone')` bilan o'giriladi, ilova
+  jarayonining soat mintaqasi natijani surmasin.
+  Pay-readiness (`assertCanWork`) davomatga QARAMAYDI — guard tekshiradi.
 - **Eslatma kartasi faqat ISH VAQTI atrofida** (`isReminderTime`): ish
   boshlanishidan `rules.reminderLeadMinutes` oldindan (SOZLANADI: standart
   60, 0–240; «Sozlamalar → Davomat → Ish vaqti»; `me.schedule` orqali

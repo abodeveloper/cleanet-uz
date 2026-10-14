@@ -61,6 +61,12 @@ export interface AttendanceEditTarget {
   focus?: 'checkout';
   /** Xodimning ish tugash vaqti (daqiqa) — tez tanlov uchun. */
   workEnd?: number;
+  /**
+   * Belgilamasdan ishlagan kun: tizimdagi birinchi amali. Oyna «Keldi» bilan
+   * ochiladi va shu vaqt tez tanlov bo'lib turadi (majburlanmaydi — odam
+   * undan oldinroq kelgan bo'lishi mumkin).
+   */
+  firstActivityAt?: string | null;
 }
 
 /** Katta tanlov tugmasi: ikonka, nom va bir qator izoh. */
@@ -168,7 +174,10 @@ export function AttendanceRecordDialog({
   const save = useUpsertAttendanceRecord();
   const r = target.day.record;
   const [mode, setMode] = useState<Mode>(
-    r?.absenceKind || (!r?.checkInAt && target.day.state === 'absent') ? 'absent' : 'came',
+    r?.absenceKind ||
+      (!r?.checkInAt && target.day.state === 'absent' && !target.firstActivityAt)
+      ? 'absent'
+      : 'came',
   );
   const [kind, setKind] = useState<AttendanceAbsenceKind | null>(r?.absenceKind ?? null);
   const [checkIn, setCheckIn] = useState(
@@ -187,6 +196,9 @@ export function AttendanceRecordDialog({
     target.focus === 'checkout' && !expanded && Boolean(r?.checkInAt) && !r?.checkOutAt;
   const workEndText =
     target.workEnd != null ? formatMinuteOfDay(target.workEnd) : null;
+  const firstActivityText = target.firstActivityAt
+    ? formatMinuteOfDay(minuteOfDayOf(target.firstActivityAt))
+    : null;
 
   const inMinute = parseMinuteOfDay(checkIn);
   const outMinute = checkOut ? parseMinuteOfDay(checkOut) : null;
@@ -349,6 +361,20 @@ export function AttendanceRecordDialog({
                       <span className="block font-normal">
                         {t('attendance.edit.enteredBefore', { note: r.checkInEdit.note })}
                       </span>
+                    )}
+                    {firstActivityText && (
+                      <button
+                        type="button"
+                        onClick={() => setCheckIn(firstActivityText)}
+                        className={cn(
+                          'h-8 self-start rounded-full px-3 text-xs font-medium transition',
+                          checkIn === firstActivityText
+                            ? 'bg-primary text-primary-foreground'
+                            : 'bg-muted text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        {t('attendance.edit.firstActivityQuick', { time: firstActivityText })}
+                      </button>
                     )}
                   </label>
                   <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">

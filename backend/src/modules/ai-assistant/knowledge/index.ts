@@ -1508,6 +1508,15 @@ o‘chiq); o‘chiq bo‘lsa menyu bandi ham yo‘q.
   kuni» maoshli xodimga davomat bilan kelgan kun ham ish kuni sanalsin
   («Sozlamalar → Davomat», default o‘chiq). U kunni faqat QO‘SHADI,
   hech qachon olib tashlamaydi.
+- Belgilamasdan ish boshlasa (yuvish, qadoqlash, buyurtmani olish, joyida
+  ish) — ilova o‘sha zahoti bir marta «Kelganingiz hali belgilanmagan» deb
+  so‘raydi: «Ishga keldim» yoki «Keyinroq» (bir soat qayta so‘ramaydi). Ish
+  to‘xtamaydi.
+- «Davomat → Bugun» da «Belgilamasdan ishlagan» bo‘limi: tizimda o‘sha kuni
+  ishlagan (buyurtma tarixida uning amali bor), lekin kelgani belgilanmagan
+  xodimlar. Ular «kelmadi» deb sanalmaydi va rahbarga «kelmadi» xabari
+  ketmaydi. Qatordagi «Kelgan vaqtini kiritish» bilan vaqt qo‘lda yoziladi
+  (birinchi amal vaqti tez tanlov bo‘lib turadi).
 `.trim(),
   },
   {

@@ -11282,6 +11282,7 @@ export const uzLatn = {
       worked: 'Ishladi',
     },
     verdict: {
+      unmarked: '{{count}} kishi kelganini belgilamasdan ishlagan',
       nobodyExpected: 'Dam olish kuni — hech kimdan davomat kutilmaydi',
       startsTomorrow: 'Davomat bugun yoqildi — sanoq ertadan boshlanadi',
       notCounted: 'Bu kunda davomat hali sanalmagan',
@@ -11308,7 +11309,10 @@ export const uzLatn = {
       markReason: 'Sabab qo‘yish',
       setTime: 'Vaqtni kiritish',
       setCheckout: 'Ketish vaqtini kiritish',
+      setCheckIn: 'Kelgan vaqtini kiritish',
+      unmarkedHint: 'Tizimda ishlagan (birinchi amal {{time}}), kelgani belgilanmagan',
       group: {
+        unmarked: 'Belgilamasdan ishlagan',
         review: 'Qaroringizni kutmoqda',
         absent: 'Kelmadi',
         missingCheckout: 'Ketishi belgilanmagan',
@@ -11325,6 +11329,7 @@ export const uzLatn = {
       dayOff: 'Dam olishda: {{count}}',
       withoutFace: 'Yuzi kiritilmagan: {{count}}',
       metric: {
+        unmarked: 'Belgilamasdan ishlagan',
         arrived: 'Keldi',
         late: 'Kechikdi',
         earlyLeave: 'Erta ketdi',
@@ -11449,6 +11454,13 @@ export const uzLatn = {
       legendWorkshop: 'Sex hududi',
       markedFrom: 'Belgilangan joy: {{place}}',
     },
+    nudge: {
+      title: 'Kelganingiz hali belgilanmagan',
+      text: 'Ishni boshladingiz — bugun ishga kelganingizni ham belgilang.',
+      textKiosk: 'Ishni boshladingiz — kelganingizni eshik oldidagi qurilmada belgilang.',
+      later: 'Keyinroq',
+      ok: 'Tushunarli',
+    },
     reminder: {
       text: 'Ishga kelganingizni belgilang',
       schedule: 'Ish vaqti: {{start}} – {{end}}',
@@ -11486,6 +11498,7 @@ export const uzLatn = {
       checkoutTitle: 'Ketish vaqtini kiritish',
       checkOutAsk: 'Qachon ketdi?',
       workEndQuick: 'Ish tugashi — {{time}}',
+      firstActivityQuick: 'Birinchi amal — {{time}}',
       moreEdits: 'Boshqa narsani tuzatish',
       enteredBefore: 'Avvalgi sabab: {{note}}',
       unchanged: 'Vaqtni o‘zgartiring — shundan keyin sababini yozasiz. Kelish va ketishning sababi alohida saqlanadi.',

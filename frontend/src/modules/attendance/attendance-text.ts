@@ -168,6 +168,13 @@ export function todayVerdict(
   }
   if (s.absent > 0) return { key: 'attendance.verdict.absent', params, tone: 'bad' };
   if (s.late > 0) return { key: 'attendance.verdict.late', params, tone: 'warn' };
+  if ((s.workedUnmarked ?? 0) > 0) {
+    return {
+      key: 'attendance.verdict.unmarked',
+      params: { ...params, count: s.workedUnmarked ?? 0 },
+      tone: 'warn',
+    };
+  }
   if (day.isToday && s.notYet > 0) {
     return { key: 'attendance.verdict.waiting', params, tone: 'muted' };
   }
@@ -184,6 +191,7 @@ export function todayVerdict(
  */
 export const ATTENDANCE_GROUPS = [
   'review',
+  'unmarked',
   'absent',
   'missingCheckout',
   'present',
@@ -194,10 +202,15 @@ export const ATTENDANCE_GROUPS = [
 export type AttendanceGroup = (typeof ATTENDANCE_GROUPS)[number];
 
 export function attendanceGroup(
-  day: Pick<AttendanceDay, 'state' | 'review' | 'missingCheckout'>,
+  day: Pick<AttendanceDay, 'state' | 'review' | 'missingCheckout'> & {
+    workedUnmarked?: boolean;
+  },
 ): AttendanceGroup | null {
   if (day.state === 'none') return null;
   if (day.review) return 'review';
+  // Tizimda ishlagan-u, kelgani yozilmagan: «kelmadi» deyish yolg'on,
+  // «hali kelmagan» ham — u allaqachon ishda.
+  if (day.workedUnmarked) return 'unmarked';
   if (day.state === 'absent') return 'absent';
   if (day.missingCheckout) return 'missingCheckout';
   if (day.state === 'present') return 'present';
@@ -208,11 +221,14 @@ export function attendanceGroup(
 
 /** Rahbardan amal kutadigan bo'limlar (+ kechikkanlar). */
 export function needsAttention(
-  day: Pick<AttendanceDay, 'state' | 'review' | 'missingCheckout' | 'late' | 'earlyLeave'>,
+  day: Pick<AttendanceDay, 'state' | 'review' | 'missingCheckout' | 'late' | 'earlyLeave'> & {
+    workedUnmarked?: boolean;
+  },
 ): boolean {
   const g = attendanceGroup(day);
   return (
     g === 'review' ||
+    g === 'unmarked' ||
     g === 'absent' ||
     g === 'missingCheckout' ||
     day.late ||
@@ -251,7 +267,8 @@ export type TodayMetricKind =
   | 'earlyLeave'
   | 'absent'
   | 'notYet'
-  | 'missingCheckout';
+  | 'missingCheckout'
+  | 'unmarked';
 
 /**
  * «Bugun» xulosasi ostidagi ko'rsatkichlar. Oxirgi katak kunga qarab
@@ -271,6 +288,10 @@ export function todayMetrics(
     isToday
       ? { kind: 'notYet', count: s.notYet }
       : { kind: 'missingCheckout', count: s.missingCheckout },
+    // Faqat bor bo'lsa: odatda nol va doimiy katak bo'lib joy egallardi.
+    ...((s.workedUnmarked ?? 0) > 0
+      ? [{ kind: 'unmarked' as const, count: s.workedUnmarked ?? 0 }]
+      : []),
   ];
 }
 

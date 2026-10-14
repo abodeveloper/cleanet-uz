@@ -11247,6 +11247,7 @@ export const uzCyrl: TranslationSchema = {
       worked: 'Ишлади',
     },
     verdict: {
+      unmarked: '{{count}} киши келганини белгиламасдан ишлаган',
       nobodyExpected: 'Дам олиш куни — ҳеч кимдан давомат кутилмайди',
       startsTomorrow: 'Давомат бугун ёқилди — саноқ эртадан бошланади',
       notCounted: 'Бу кунда давомат ҳали саналмаган',
@@ -11273,7 +11274,10 @@ export const uzCyrl: TranslationSchema = {
       markReason: 'Сабаб қўйиш',
       setTime: 'Вақтни киритиш',
       setCheckout: 'Кетиш вақтини киритиш',
+      setCheckIn: 'Келган вақтини киритиш',
+      unmarkedHint: 'Тизимда ишлаган (биринчи амал {{time}}), келгани белгиланмаган',
       group: {
+        unmarked: 'Белгиламасдан ишлаган',
         review: 'Қарорингизни кутмоқда',
         absent: 'Келмади',
         missingCheckout: 'Кетиши белгиланмаган',
@@ -11290,6 +11294,7 @@ export const uzCyrl: TranslationSchema = {
       dayOff: 'Дам олишда: {{count}}',
       withoutFace: 'Юзи киритилмаган: {{count}}',
       metric: {
+        unmarked: 'Белгиламасдан ишлаган',
         arrived: 'Келди',
         late: 'Кечикди',
         earlyLeave: 'Эрта кетди',
@@ -11414,6 +11419,13 @@ export const uzCyrl: TranslationSchema = {
       legendWorkshop: 'Сех ҳудуди',
       markedFrom: 'Белгиланган жой: {{place}}',
     },
+    nudge: {
+      title: 'Келганингиз ҳали белгиланмаган',
+      text: 'Ишни бошладингиз — бугун ишга келганингизни ҳам белгиланг.',
+      textKiosk: 'Ишни бошладингиз — келганингизни эшик олдидаги қурилмада белгиланг.',
+      later: 'Кейинроқ',
+      ok: 'Тушунарли',
+    },
     reminder: {
       text: 'Ишга келганингизни белгиланг',
       schedule: 'Иш вақти: {{start}} – {{end}}',
@@ -11451,6 +11463,7 @@ export const uzCyrl: TranslationSchema = {
       checkoutTitle: 'Кетиш вақтини киритиш',
       checkOutAsk: 'Қачон кетди?',
       workEndQuick: 'Иш тугаши — {{time}}',
+      firstActivityQuick: 'Биринчи амал — {{time}}',
       moreEdits: 'Бошқа нарсани тузатиш',
       enteredBefore: 'Аввалги сабаб: {{note}}',
       unchanged: 'Вақтни ўзгартиринг — шундан кейин сабабини ёзасиз. Келиш ва кетишнинг сабаби алоҳида сақланади.',

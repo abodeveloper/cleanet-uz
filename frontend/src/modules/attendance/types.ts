@@ -202,6 +202,8 @@ export interface AttendanceTodaySummary {
   review: number;
   missingCheckout: number;
   withoutFace: number;
+  /** Tizimda ishlagan, lekin kelgani belgilanmagan (eski serverda yo'q). */
+  workedUnmarked?: number;
 }
 
 export interface AttendanceTodayRow extends AttendanceDay {
@@ -216,6 +218,10 @@ export interface AttendanceTodayRow extends AttendanceDay {
   /** Bugun shu hisobdan yuz mos kelmay rad etilgan urinishlar soni. */
   rejectedAttempts?: number;
   schedule: { workStart: number; workEnd: number; workDays: number[] };
+  /** Shu kuni tizimdagi birinchi amali (buyurtma jurnali). */
+  firstActivityAt?: string | null;
+  /** Tizimda ishlagan, lekin kelgani belgilanmagan. */
+  workedUnmarked?: boolean;
 }
 
 export interface AttendanceToday {

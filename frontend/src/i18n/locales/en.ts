@@ -11207,6 +11207,7 @@ export const en: TranslationSchema = {
       worked: 'Worked',
     },
     verdict: {
+      unmarked: '{{count}} worked without checking in',
       nobodyExpected: 'Day off — nobody is expected',
       startsTomorrow: 'Attendance was turned on today — counting starts tomorrow',
       notCounted: 'Attendance was not counted on this day yet',
@@ -11233,7 +11234,10 @@ export const en: TranslationSchema = {
       markReason: 'Add a reason',
       setTime: 'Enter the time',
       setCheckout: 'Enter check-out time',
+      setCheckIn: 'Enter arrival time',
+      unmarkedHint: 'Worked in the system (first action {{time}}), check-in not marked',
       group: {
+        unmarked: 'Worked without check-in',
         review: 'Awaiting your decision',
         absent: 'Absent',
         missingCheckout: 'No check-out',
@@ -11250,6 +11254,7 @@ export const en: TranslationSchema = {
       dayOff: 'Day off: {{count}}',
       withoutFace: 'No face enrolled: {{count}}',
       metric: {
+        unmarked: 'No check-in',
         arrived: 'Arrived',
         late: 'Late',
         earlyLeave: 'Left early',
@@ -11374,6 +11379,13 @@ export const en: TranslationSchema = {
       legendWorkshop: 'Workshop zone',
       markedFrom: 'Checked in from: {{place}}',
     },
+    nudge: {
+      title: 'You haven’t checked in yet',
+      text: 'You’ve started work — please check in for today too.',
+      textKiosk: 'You’ve started work — check in on the device at the entrance.',
+      later: 'Later',
+      ok: 'Got it',
+    },
     reminder: {
       text: 'Mark your arrival',
       schedule: 'Working hours: {{start}} – {{end}}',
@@ -11411,6 +11423,7 @@ export const en: TranslationSchema = {
       checkoutTitle: 'Check-out time',
       checkOutAsk: 'When did they leave?',
       workEndQuick: 'End of shift — {{time}}',
+      firstActivityQuick: 'First action — {{time}}',
       moreEdits: 'Edit something else',
       enteredBefore: 'Earlier reason: {{note}}',
       unchanged: 'Change a time first, then give the reason. Arrival and departure reasons are stored separately.',

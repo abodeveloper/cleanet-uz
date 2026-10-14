@@ -11216,6 +11216,7 @@ export const ru: TranslationSchema = {
       worked: 'Отработал',
     },
     verdict: {
+      unmarked: '{{count}} чел. работали без отметки прихода',
       nobodyExpected: 'Выходной — отметок не ожидается',
       startsTomorrow: 'Посещаемость включена сегодня — учёт начнётся с завтрашнего дня',
       notCounted: 'В этот день посещаемость ещё не учитывалась',
@@ -11242,7 +11243,10 @@ export const ru: TranslationSchema = {
       markReason: 'Указать причину',
       setTime: 'Указать время',
       setCheckout: 'Указать время ухода',
+      setCheckIn: 'Указать время прихода',
+      unmarkedHint: 'Работал в системе (первое действие {{time}}), приход не отмечен',
       group: {
+        unmarked: 'Работали без отметки',
         review: 'Ждут вашего решения',
         absent: 'Не пришли',
         missingCheckout: 'Уход не отмечен',
@@ -11259,6 +11263,7 @@ export const ru: TranslationSchema = {
       dayOff: 'На выходном: {{count}}',
       withoutFace: 'Лицо не добавлено: {{count}}',
       metric: {
+        unmarked: 'Без отметки',
         arrived: 'Пришли',
         late: 'Опоздали',
         earlyLeave: 'Ушли рано',
@@ -11383,6 +11388,13 @@ export const ru: TranslationSchema = {
       legendWorkshop: 'Зона цеха',
       markedFrom: 'Место отметки: {{place}}',
     },
+    nudge: {
+      title: 'Приход ещё не отмечен',
+      text: 'Вы начали работу — отметьте и приход на работу.',
+      textKiosk: 'Вы начали работу — отметьте приход на устройстве у входа.',
+      later: 'Позже',
+      ok: 'Понятно',
+    },
     reminder: {
       text: 'Отметьте приход на работу',
       schedule: 'Рабочее время: {{start}} – {{end}}',
@@ -11420,6 +11432,7 @@ export const ru: TranslationSchema = {
       checkoutTitle: 'Время ухода',
       checkOutAsk: 'Когда ушёл?',
       workEndQuick: 'Конец смены — {{time}}',
+      firstActivityQuick: 'Первое действие — {{time}}',
       moreEdits: 'Исправить другое',
       enteredBefore: 'Прежняя причина: {{note}}',
       unchanged: 'Измените время — после этого укажете причину. Причины прихода и ухода хранятся отдельно.',

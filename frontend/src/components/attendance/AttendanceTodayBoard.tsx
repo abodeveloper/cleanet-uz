@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlarmClock,
+  BriefcaseBusiness,
   CalendarClock,
   CalendarDays,
   CircleCheck,
@@ -75,6 +76,7 @@ import {
 /** Bo'lim sarlavhasidagi nuqta — ohang bo'lim nomidan oldin ko'rinadi. */
 const GROUP_DOT: Record<AttendanceGroup, string> = {
   review: 'bg-amber-500',
+  unmarked: 'bg-amber-500',
   absent: 'bg-destructive',
   missingCheckout: 'bg-amber-500',
   present: 'bg-emerald-500',
@@ -94,6 +96,7 @@ const METRIC_ICON: Record<TodayMetricKind, LucideIcon> = {
   absent: UserX,
   notYet: Hourglass,
   missingCheckout: DoorOpen,
+  unmarked: BriefcaseBusiness,
 };
 
 const METRIC_TONE: Record<TodayMetricKind, MetricTone> = {
@@ -103,6 +106,7 @@ const METRIC_TONE: Record<TodayMetricKind, MetricTone> = {
   absent: 'red',
   notYet: 'blue',
   missingCheckout: 'amber',
+  unmarked: 'amber',
 };
 
 /**
@@ -166,6 +170,7 @@ export function AttendanceTodayBoard() {
       day: r,
       focus,
       workEnd: r.schedule.workEnd,
+      firstActivityAt: r.workedUnmarked ? r.firstActivityAt : null,
     });
 
   /** Vaqti yo'q qator (kelmagan, sababli, dam olish) — holati so'z bilan. */
@@ -177,6 +182,11 @@ export function AttendanceTodayBoard() {
       return r.holiday != null
         ? t('attendance.holidays.dayIs', { name: r.holiday || t('attendance.holidays.unnamed') })
         : t('attendance.state.day_off');
+    }
+    if (r.workedUnmarked && r.firstActivityAt) {
+      return t('attendance.board.unmarkedHint', {
+        time: formatTimeOf(r.firstActivityAt),
+      });
     }
     if (r.state === 'absent') return t('attendance.board.absentHint');
     return t('attendance.board.notYetHint');
@@ -206,6 +216,13 @@ export function AttendanceTodayBoard() {
             {t('attendance.review.approve')}
           </Button>
         </>
+      );
+    }
+    if (group === 'unmarked') {
+      return (
+        <Button type="button" size="sm" variant="outline" onClick={() => edit(r)}>
+          {t('attendance.board.setCheckIn')}
+        </Button>
       );
     }
     if (group === 'absent' || group === 'missingCheckout') {
@@ -479,7 +496,15 @@ export function AttendanceTodayBoard() {
       </AttendanceVerdictCard>
 
       {metrics.length > 0 && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        // «Belgilamasdan ishlagan» katagi faqat bor bo'lsa — o'shanda to'r
+        // 3 × 2 bo'ladi: yolg'iz katak yangi qatorga tushmasin, oltita tor
+        // ustunda esa yorliqlar kesilardi.
+        <div
+          className={cn(
+            'grid grid-cols-2 gap-3 sm:grid-cols-3',
+            metrics.length > 5 ? 'lg:grid-cols-3' : 'lg:grid-cols-5',
+          )}
+        >
           {metrics.map((metric) => (
             <MetricCard
               key={metric.kind}

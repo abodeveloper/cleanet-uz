@@ -721,6 +721,21 @@ export function resolveDayState(
 }
 
 /**
+ * «Belgilamasdan ishlagan»: o'sha kuni tizimda ISH bajargan (buyurtma
+ * jurnalida uning nomidan amal bor), lekin kelgani belgilanmagan.
+ *
+ * Davomat ishni TO'SMAYDI, shuning uchun belgilamaslik oqibatsiz qolardi
+ * va rahbar uni sezmasdi; «kelmadi» deb turgan qator esa yolg'on edi —
+ * odam aslida ishlagan. Bu hukm emas, FAKT: rahbar kelgan vaqtini kiritadi.
+ */
+export function isWorkedUnmarked(
+  state: AttendanceDayVerdict['state'],
+  hasActivity: boolean,
+): boolean {
+  return hasActivity && (state === 'absent' || state === 'not_yet');
+}
+
+/**
  * Davomat yoqilgandan keyin sanoq qaysi kundan boshlanadi.
  *
  * Ish boshlanib bo'lgach yoqilgan bo'lsa O'SHA kun sanalmaydi: xodimlar
