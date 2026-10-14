@@ -7903,6 +7903,9 @@ export const uzCyrl: TranslationSchema = {
       accountOpened: 'Ҳисоб очилган: {{date}}',
     },
     accountStatus: {
+      noFace: 'Юзи киритилмаган',
+      noFaceBadge: 'Кира олмайди — юзи йўқ',
+      noFaceHint: 'Юз орқали кириш ёқилган: юзи киритилмагунча тизимга кира олмайди. Босинг — юзини киритиш.',
       column: 'Ҳисоб',
       open: 'Очиқ',
       blocked: 'Блокланган',

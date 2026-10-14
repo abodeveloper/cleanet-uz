@@ -761,3 +761,23 @@ describe('xodim sahifasi — davomat va yuz', () => {
     }
   });
 });
+
+describe('xodimlar ro\'yxati — yuzi yo\'q xodim (faqat yuz orqali kirish yoqilganda)', () => {
+  it('«Hisob» ustunida belgi va filtr, sozlama o\'chiq bo\'lsa — yo\'q', () => {
+    const page = read('pages', 'UsersPage.tsx');
+    expect(page).toContain('u.isActive && u.faceMissing');
+    expect(page).toContain("...(face.required ? [{ value: 'no_face'");
+    const svc = readFileSync(
+      resolve(src, '..', '..', 'backend', 'src', 'modules', 'users', 'users.service.ts'),
+      'utf8',
+    );
+    // Maydon faqat sozlama yoqilganda yuboriladi.
+    expect(svc).toContain('company?.faceLoginRequired && workerIds.length > 0');
+    expect(svc).toContain("query.isActive === 'no_face'");
+    for (const [name, loc] of Object.entries(locales)) {
+      for (const k of ['noFace', 'noFaceBadge', 'noFaceHint']) {
+        expect(typeof lookup(loc, `users.accountStatus.${k}`), `${name}: ${k}`).toBe('string');
+      }
+    }
+  });
+});

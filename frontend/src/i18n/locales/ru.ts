@@ -7878,6 +7878,9 @@ export const ru: TranslationSchema = {
       accountOpened: 'Аккаунт создан: {{date}}',
     },
     accountStatus: {
+      noFace: 'Лицо не внесено',
+      noFaceBadge: 'Не может войти — нет лица',
+      noFaceHint: 'Вход по лицу включён: пока лицо не внесено, войти нельзя. Нажмите, чтобы внести.',
       column: 'Аккаунт',
       open: 'Открыт',
       blocked: 'Заблокирован',

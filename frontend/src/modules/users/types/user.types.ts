@@ -27,6 +27,11 @@ export interface UserItem {
    */
   payPlanMissing?: boolean;
   /**
+   * Yuzi kiritilmagan — faqat «Yuz orqali kirish» yoqilgan korxonada
+   * keladi (o'shanda bunday xodim tizimga KIRA OLMAYDI).
+   */
+  faceMissing?: boolean;
+  /**
    * Ishdan ketgan kun (oxirgi ish kuni) — ochiq ish davri yo'q bo'lsa.
    * Bloklashdan ALOHIDA: bloklangan xodim ishlayotgan bo'lishi mumkin.
    * Faqat ro'yxatda keladi.

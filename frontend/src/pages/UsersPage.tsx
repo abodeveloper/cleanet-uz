@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { Plus, UserCog, Eye, Trash2, Ban, CircleCheck } from 'lucide-react';
+import { useStaffFace } from '@/components/face-auth/useStaffFace';
+import { Plus, UserCog, Eye, Trash2, Ban, CircleCheck, ScanFace } from 'lucide-react';
 import { queryKeys } from '@/api';
 import { todayIso } from '@/modules/payroll/open-period';
 import { useAuthStore } from '@/stores/auth-store';
@@ -90,9 +91,13 @@ export function UsersPage() {
     },
   });
 
+  // «Yuz orqali kirish» yoqilgan bo'lsa yuzi yo'q xodim KIRA OLMAYDI — bu
+  // hisob holati, shuning uchun «Hisob» ustunida va filtrida turadi.
+  const face = useStaffFace();
   const statusOptions = [
     { value: 'true', label: t('users.accountStatus.open') },
     { value: 'false', label: t('users.accountStatus.blocked') },
+    ...(face.required ? [{ value: 'no_face', label: t('users.accountStatus.noFace') }] : []),
   ];
 
   const payStructureOptions = [
@@ -334,6 +339,19 @@ export function UsersPage() {
                           </span>
                         </div>
                       ) : (
+                        u.isActive && u.faceMissing ? (
+                          // Bosilsa — shu yerning o'zida yuz kiritish oynasi.
+                          <button
+                            type="button"
+                            title={t('users.accountStatus.noFaceHint')}
+                            disabled={!face.engineReady}
+                            onClick={() => face.openEnroll({ id: u.id, fullName: u.fullName })}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-destructive transition hover:bg-destructive/15"
+                          >
+                            <ScanFace className="size-3.5" />
+                            {t('users.accountStatus.noFaceBadge')}
+                          </button>
+                        ) : (
                         <Badge
                           variant={u.isActive ? 'success' : 'danger'}
                           className="whitespace-nowrap"
@@ -342,6 +360,7 @@ export function UsersPage() {
                             ? t('users.accountStatus.open')
                             : t('users.accountStatus.blocked')}
                         </Badge>
+                        )
                       )}
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
@@ -486,6 +505,7 @@ export function UsersPage() {
         onConfirm={handleToggleActive}
         isLoading={toggleActive.isPending}
       />
+      {face.dialogs}
     </div>
   );
 }

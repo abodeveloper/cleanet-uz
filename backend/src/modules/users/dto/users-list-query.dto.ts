@@ -13,9 +13,13 @@ export class UsersListQueryDto extends IntersectionType(
   @IsEnum(UserRole)
   role?: UserRole;
 
-  @ApiPropertyOptional({ enum: ['true', 'false'] })
+  /**
+   * `no_face` — hisobi ochiq, lekin yuzi kiritilmagan: «Yuz orqali kirish»
+   * yoqilgan korxonada bunday xodim tizimga KIRA OLMAYDI.
+   */
+  @ApiPropertyOptional({ enum: ['true', 'false', 'no_face'] })
   @IsOptional()
-  @IsIn(['true', 'false'])
+  @IsIn(['true', 'false', 'no_face'])
   isActive?: string;
 
   /** Ish haqi / asosiy maosh / asosiy+ish / belgilanmagan */

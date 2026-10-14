@@ -2478,6 +2478,14 @@ kirish» tabi esa qadamlarda holatni ko'rsatib, ro'yxatga havola beradi
 (`FACES_TAB_HREF`). Kesh kalitlari umumiy
 (`face-staff.ts`); yuz o'zgarsa davomat so'rovlari ham yangilanadi.
 
+**Xodimlar ro'yxatida — faqat sozlama YOQILGANDA.** Yuzi yo'q xodim kira
+olmaydi, ya'ni bu HISOB holati: «Hisob» ustunida «Ochiq» o'rniga qizil
+«Kira olmaydi — yuzi yo'q» (bosilsa yuz kiritish oynasi, `useStaffFace`),
+filtrda «Yuzi kiritilmagan» (`isActive=no_face`). `GET /users` `faceMissing`
+ni faqat `faceLoginRequired` korxonada yuboradi. Alohida «Yuz» ustuni
+ATAYLAB yo'q: jadval allaqachon sig'maydi, ko'p korxonada yuz umuman
+ishlatilmaydi, faqat davomat yoqilganda esa yuzsiz xodim kira oladi.
+
 **UI:** «Sozlamalar → Yuz orqali kirish» (`FaceLoginSettingsTab`) —
 o'chirgich, qadamlar va rad etilgan urinishlar. Yoqishdan oldin nechta
 xodimning yuzi kiritilmagani QADAMLARDA ko'rinib turadi. Yoqilgach mijoz o'zi chiqib ketadi (server

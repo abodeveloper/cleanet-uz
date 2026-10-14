@@ -7871,6 +7871,9 @@ export const en: TranslationSchema = {
       accountOpened: 'Account created: {{date}}',
     },
     accountStatus: {
+      noFace: 'No face enrolled',
+      noFaceBadge: 'Can’t sign in — no face',
+      noFaceHint: 'Face login is on: they can’t sign in until a face is enrolled. Click to enroll.',
       column: 'Account',
       open: 'Enabled',
       blocked: 'Blocked',

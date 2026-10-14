@@ -7937,6 +7937,9 @@ export const uzLatn = {
       accountOpened: 'Hisob ochilgan: {{date}}',
     },
     accountStatus: {
+      noFace: 'Yuzi kiritilmagan',
+      noFaceBadge: 'Kira olmaydi — yuzi yo‘q',
+      noFaceHint: 'Yuz orqali kirish yoqilgan: yuzi kiritilmaguncha tizimga kira olmaydi. Bosing — yuzini kiritish.',
       column: 'Hisob',
       open: 'Ochiq',
       blocked: 'Bloklangan',

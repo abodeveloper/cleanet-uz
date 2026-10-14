@@ -5,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { FACE_MODEL_VERSION } from '../face-auth/face-rules';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { AuthService } from '../auth/auth.service';
@@ -127,6 +128,12 @@ export class UsersService {
       qb.andWhere('user.isActive = true');
     } else if (query.isActive === 'false') {
       qb.andWhere('user.isActive = false');
+    } else if (query.isActive === 'no_face') {
+      qb.andWhere('user.isActive = true').andWhere(
+        `NOT EXISTS (SELECT 1 FROM user_face_profiles f
+                      WHERE f.user_id = user.id AND f.model_version = :faceVersion)`,
+        { faceVersion: FACE_MODEL_VERSION },
+      );
     }
 
     // «Belgilangan» — rahbar saqlagan reja (`configured_at`), qator borligi
@@ -214,9 +221,28 @@ export class UsersService {
       );
     }
 
+    // «Yuz orqali kirish» yoqilgan korxonada yuzi yo'q xodim KIRA OLMAYDI —
+    // bu hisob holati («bloklangan» bilan bir daraja), ro'yxatda ko'rinsin.
+    // Sozlama o'chiq bo'lsa maydon yuborilmaydi: yuz u yerda kirishga ta'sir
+    // qilmaydi (davomat uchun kerakligi «Davomat» da ko'rinadi).
+    const company = await this.companyRepo.findOne({
+      where: { id: companyId },
+      select: ['id', 'faceLoginRequired'],
+    });
+    let withFace: Set<string> | null = null;
+    if (company?.faceLoginRequired && workerIds.length > 0) {
+      const rows: { user_id: string }[] = await this.userRepo.manager.query(
+        `SELECT user_id FROM user_face_profiles
+          WHERE user_id = ANY($1::uuid[]) AND model_version = $2`,
+        [workerIds, FACE_MODEL_VERSION],
+      );
+      withFace = new Set(rows.map((r) => r.user_id));
+    }
+
     return buildPaginatedResult(
       data.map((user) => ({
         ...this.withPresence(user),
+        ...(withFace ? { faceMissing: !withFace.has(user.id) } : {}),
         payStructure: resolvePayStructure(planByWorker.get(user.id)),
         // Ishga qo'yilmaydi (to'siq) — ro'yxatda ogohlantirish bo'lib chiqadi.
         payPlanMissing:
