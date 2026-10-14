@@ -1,3 +1,4 @@
+import { AttendanceModule } from '../attendance/attendance.module';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Customer } from '../../entities/customer.entity';
@@ -40,6 +41,8 @@ import { OrdersService } from './orders.service';
     ]),
     PaymentsModule,
     PayrollModule,
+    // «Kelmasdan ish boshlab bo'lmaydi» — davomat sozlamasi.
+    AttendanceModule,
     // Yo'qotish ISHI buyum yo'qolgan joyda ochiladi — shuning uchun
     // buyurtma sohalari yo'qotish modulini biladi, teskarisi emas.
     LossesModule,

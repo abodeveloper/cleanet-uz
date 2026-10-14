@@ -1,4 +1,9 @@
 import axios from 'axios';
+import {
+  announceCheckInRequired,
+  CHECK_IN_REQUIRED_CODE,
+  type CheckInBlockReason,
+} from '@/modules/attendance/work-start-nudge';
 import { useAuthStore } from '@/stores/auth-store';
 import type {
   SubscriptionAccessMode,
@@ -77,6 +82,18 @@ api.interceptors.response.use(
         });
         return Promise.reject(new Error(data.message));
       }
+    }
+
+    // Davomat to'sig'i: kelgani belgilanmagan xodim ish boshlay olmaydi.
+    // Xato toast'i o'rniga belgilash oynasi ochiladi (`AttendanceWorkNudge`).
+    const body = error.response.data as
+      | { code?: string; message?: string; reason?: CheckInBlockReason }
+      | undefined;
+    if (body?.code === CHECK_IN_REQUIRED_CODE) {
+      announceCheckInRequired(body.reason ?? 'not_checked_in');
+      return Promise.reject(
+        Object.assign(new Error(body.message ?? ''), { code: CHECK_IN_REQUIRED_CODE }),
+      );
     }
 
     if (hasSession && !skipLogoutOn401 && status === 401) {

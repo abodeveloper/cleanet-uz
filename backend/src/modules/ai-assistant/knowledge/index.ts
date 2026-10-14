@@ -1517,6 +1517,14 @@ o‘chiq); o‘chiq bo‘lsa menyu bandi ham yo‘q.
   xodimlar. Ular «kelmadi» deb sanalmaydi va rahbarga «kelmadi» xabari
   ketmaydi. Qatordagi «Kelgan vaqtini kiritish» bilan vaqt qo‘lda yoziladi
   (birinchi amal vaqti tez tanlov bo‘lib turadi).
+- Korxona xohlasa «Kelmasdan ish boshlab bo‘lmaydi» ni yoqadi
+  («Sozlamalar → Davomat → Ishni boshlash», default o‘chiq). Unda tanlangan
+  lavozim (odatda yuvuvchi va qadoqlovchi) kelganini belgilamaguncha
+  yuvish, qadoqlash, buyurtmani olish yoki joyida ishni BOSHLAY OLMAYDI.
+  To‘silmaydi: boshlangan ishni tugatish, buyurtma ochish, to‘lov, dam olish
+  kuni, yuzi kiritilmagan xodim. Belgilay olmagan xodimga rahbar «Davomat»
+  da kelgan vaqtini kiritadi — shundan keyin ish ochiladi. Mobil ilovada
+  hozircha belgilash yo‘q: qurilmada yoki brauzerda belgilanadi.
 `.trim(),
   },
   {

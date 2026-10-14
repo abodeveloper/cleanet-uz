@@ -9,6 +9,7 @@ import {
   Clock,
   MapPin,
   Pencil,
+  Hammer,
   ScanFace,
   Search,
   Smartphone,
@@ -91,6 +92,8 @@ interface FormState {
   reminderLeadMinutes: string;
   locationStrict: boolean;
   locationFreeRoles: string[];
+  requireCheckIn: boolean;
+  checkInRoles: string[];
 }
 
 /** Server ro'yxati bilan bir xil (`ATTENDANCE_LOCATION_ROLES`) — rahbardan davomat so'ralmaydi. */
@@ -103,6 +106,14 @@ const LOCATION_ROLES = [
   'driver',
   'on_site_washer',
 ] as const;
+
+/**
+ * Server ro'yxati bilan bir xil (`ATTENDANCE_GATE_ROLES`) — «kelmasdan ish
+ * boshlab bo'lmaydi» faqat JISMONIY ish qiladiganlarga qo'llanadi.
+ */
+const GATE_ROLES = ['washer', 'packager', 'driver', 'on_site_washer'] as const;
+/** Server defaulti (`ATTENDANCE_DEFAULTS.checkInRoles`): sexdagilar. */
+const DEFAULT_GATE_ROLES = ['washer', 'packager'];
 
 /** Server defaulti bilan bir xil (`ATTENDANCE_DEFAULTS.repeatMinutes`). */
 const DEFAULT_REPEAT_MINUTES = 30;
@@ -123,6 +134,8 @@ const toForm = (r: AttendanceRules): FormState => ({
   reminderLeadMinutes: String(r.reminderLeadMinutes ?? REMINDER_LEAD_MINUTES),
   locationStrict: r.locationMode !== 'review',
   locationFreeRoles: r.locationFreeRoles ?? [],
+  requireCheckIn: r.requireCheckIn === true,
+  checkInRoles: r.checkInRoles ?? DEFAULT_GATE_ROLES,
 });
 
 /** Xaritada belgilangan nuqta; belgilanmagan bo'lsa `null`. */
@@ -158,7 +171,50 @@ function toRules(f: FormState): AttendanceRules | null {
     reminderLeadMinutes: lead,
     locationMode: f.locationStrict ? 'strict' : 'review',
     locationFreeRoles: f.locationFreeRoles,
+    requireCheckIn: f.requireCheckIn,
+    checkInRoles: f.checkInRoles,
   };
+}
+
+/**
+ * Lavozim tanlovi — chiplar. Tanlangani to'q va belgili, tanlanmagani
+ * hoshiyali: avval ikkalasi ham kulrang fonda kulrang edi va farqi
+ * bilinmasdi.
+ */
+function RoleChips({
+  roles,
+  value,
+  onChange,
+}: {
+  roles: readonly string[];
+  value: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const labels = useLabels();
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {roles.map((role) => {
+        const on = value.includes(role);
+        return (
+          <button
+            key={role}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChange(on ? value.filter((x) => x !== role) : [...value, role])}
+            className={cn(
+              'inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition',
+              on
+                ? 'bg-primary text-primary-foreground'
+                : 'bg-card text-foreground ring-1 ring-border hover:bg-muted',
+            )}
+          >
+            {on && <Check className="size-3.5" strokeWidth={3} />}
+            {labels.roles[role as keyof typeof labels.roles]}
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 /**
@@ -662,42 +718,58 @@ export function AttendanceSettingsTab() {
                     {t('attendance.settings.locationFreeHint')}
                   </p>
                 </div>
-                {/* Tanlangani to'q va belgili, tanlanmagani hoshiyali — avval
-                    ikkalasi ham kulrang fonda kulrang edi va farqi bilinmasdi. */}
-                <div className="flex flex-wrap gap-1.5">
-                  {LOCATION_ROLES.map((role) => {
-                    const on = form.locationFreeRoles.includes(role);
-                    return (
-                      <button
-                        key={role}
-                        type="button"
-                        aria-pressed={on}
-                        onClick={() =>
-                          set(
-                            'locationFreeRoles',
-                            on
-                              ? form.locationFreeRoles.filter((x) => x !== role)
-                              : [...form.locationFreeRoles, role],
-                          )
-                        }
-                        className={cn(
-                          'inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition',
-                          on
-                            ? 'bg-primary text-primary-foreground'
-                            : 'bg-card text-foreground ring-1 ring-border hover:bg-muted',
-                        )}
-                      >
-                        {on && <Check className="size-3.5" strokeWidth={3} />}
-                        {labels.roles[role as keyof typeof labels.roles]}
-                      </button>
-                    );
-                  })}
-                </div>
+                <RoleChips
+                  roles={LOCATION_ROLES}
+                  value={form.locationFreeRoles}
+                  onChange={(next) => set('locationFreeRoles', next)}
+                />
               </div>
             </>
           )}
         </Section>
       )}
+
+      {/* Ishni boshlash: eslatish yoki to'siq */}
+      <Section
+        icon={Hammer}
+        title={t('attendance.gate.title')}
+        hint={t('attendance.gate.hint')}
+      >
+        <div className="grid gap-1.5 sm:grid-cols-2" role="radiogroup">
+          <ChoiceRow
+            checked={!form.requireCheckIn}
+            title={t('attendance.gate.remind')}
+            hint={t('attendance.gate.remindHint')}
+            onSelect={() => set('requireCheckIn', false)}
+          />
+          <ChoiceRow
+            checked={form.requireCheckIn}
+            title={t('attendance.gate.block')}
+            hint={t('attendance.gate.blockHint')}
+            onSelect={() => set('requireCheckIn', true)}
+          />
+        </div>
+        {form.requireCheckIn && (
+          <>
+            <div className="space-y-2 border-t border-border/60 pt-4">
+              <div>
+                <SubTitle>{t('attendance.gate.roles')}</SubTitle>
+                <p className="text-xs text-muted-foreground">{t('attendance.gate.rolesHint')}</p>
+              </div>
+              <RoleChips
+                roles={GATE_ROLES}
+                value={form.checkInRoles}
+                onChange={(next) => set('checkInRoles', next)}
+              />
+            </div>
+            {/* Nima TO'SILMASLIGI — rahbar qaror qilishdan oldin bilsin. */}
+            <InfoCallout tone="info" title={t('attendance.gate.notBlockedTitle')}>
+              {t('attendance.gate.notBlocked')}
+            </InfoCallout>
+            <InfoCallout tone="warning">{t('attendance.gate.mobileNote')}</InfoCallout>
+          </>
+        )}
+      </Section>
 
       {/* Ish haqi */}
       <Section icon={Wallet} title={t('attendance.pay.title')}>

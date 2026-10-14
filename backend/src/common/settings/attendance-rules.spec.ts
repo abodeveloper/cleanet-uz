@@ -1,5 +1,7 @@
 import { UserRole } from '../enums';
 import {
+  checkInGate,
+  resolveAttendanceRules as resolveRulesForGate,
   isWorkedUnmarked,
   ATTENDANCE_DEFAULTS,
   atMinuteOf,
@@ -583,5 +585,52 @@ describe('isWorkedUnmarked — belgilamasdan ishlagan', () => {
     expect(isWorkedUnmarked('left', true)).toBe(false);
     expect(isWorkedUnmarked('excused', true)).toBe(false);
     expect(isWorkedUnmarked('day_off', true)).toBe(false);
+  });
+});
+
+describe('checkInGate — kelmasdan ish boshlab bo\'lmaydi', () => {
+  const rules = { requireCheckIn: true, checkInRoles: ['washer', 'packager'] };
+  const base = {
+    enabled: true,
+    rules,
+    role: 'washer',
+    schedule: null,
+    countedWorkDay: true,
+    canCheckIn: true,
+    open: false,
+    checkedOutToday: false,
+  };
+
+  it('default O\'CHIQ — sozlanmagan korxonada hech kim to\'silmaydi', () => {
+    const r = resolveRulesForGate({});
+    expect(r.requireCheckIn).toBe(false);
+    expect(r.checkInRoles).toEqual(['washer', 'packager']);
+    expect(checkInGate({ ...base, rules: r })).toBeNull();
+  });
+
+  it('kelgani yozilmagan yuvuvchi to\'siladi, kelgani ochiq bo\'lsa — yo\'q', () => {
+    expect(checkInGate(base)).toBe('not_checked_in');
+    expect(checkInGate({ ...base, open: true })).toBeNull();
+    expect(checkInGate({ ...base, checkedOutToday: true })).toBe('checked_out');
+  });
+
+  it('odam o\'zi yecha olmaydigan holatda to\'silmaydi', () => {
+    // Yuzi kiritilmagan / model yo'q — belgilay olmaydi.
+    expect(checkInGate({ ...base, canCheckIn: false })).toBeNull();
+    // Dam olish, bayram, sanoq boshlanmagan kun.
+    expect(checkInGate({ ...base, countedWorkDay: false })).toBeNull();
+    // Shaxsan ozod.
+    expect(checkInGate({ ...base, schedule: { exempt: true } })).toBeNull();
+    // Ro'yxatda yo'q lavozim (default: haydovchi, joyida yuvuvchi).
+    expect(checkInGate({ ...base, role: 'driver' })).toBeNull();
+    expect(checkInGate({ ...base, enabled: false })).toBeNull();
+  });
+
+  it('faqat jismoniy ish lavozimlari tanlanadi', () => {
+    const r = resolveRulesForGate({
+      requireCheckIn: true,
+      checkInRoles: ['washer', 'operator', 'cashier', 'driver', 'x'],
+    });
+    expect(r.checkInRoles).toEqual(['washer', 'driver']);
   });
 });

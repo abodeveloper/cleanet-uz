@@ -1,4 +1,5 @@
 import { toast } from 'sonner';
+import { isHandledByDialog } from '@/modules/attendance/work-start-nudge';
 import { translate } from '@/i18n/translate';
 import type { TranslationParams } from '@/i18n/types';
 
@@ -20,6 +21,8 @@ export const appToast = {
   },
 
   fromError(error: unknown) {
+    // Davomat to'sig'i oynada tushuntirilgan — ikkinchi marta aytilmaydi.
+    if (isHandledByDialog(error)) return;
     const message = getErrorMessage(error) ?? translate('toast.error.generic');
     toast.error(message, { id: `err:${message}` });
   },

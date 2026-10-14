@@ -32,6 +32,9 @@ import {
   minuteOfDayOf,
   atMinuteOf,
   isWorkedUnmarked,
+  checkInGate,
+  checkInGateMessage,
+  CHECK_IN_REQUIRED_CODE,
   earlyLeaveMinutesFor,
   isAttendanceTracked,
   hasOwnHours,
@@ -642,6 +645,54 @@ export class AttendanceService {
         record,
       ),
     };
+  }
+
+  /**
+   * «Kelmasdan ish boshlab bo'lmaydi» (korxona sozlamasi,
+   * `rules.requireCheckIn`). Ish BOSHLANADIGAN nuqtalardan chaqiriladi —
+   * faqat ishni O'ZI boshlayotgan odam uchun (boshqani tayinlash, ishni
+   * tugatish, buyurtma ochish va to'lov to'silmaydi). Hukm —
+   * `checkInGate`.
+   */
+  async assertCanStartWork(companyId: string, userId: string): Promise<void> {
+    const ctx = await this.loadCompany(companyId);
+    if (!ctx.company.attendanceEnabled || !ctx.rules.requireCheckIn) return;
+    const user = await this.userRepo.findOne({ where: { id: userId, companyId } });
+    if (!user || !ctx.rules.checkInRoles.includes(user.role)) return;
+
+    const now = new Date();
+    const today = workDateOf(now);
+    const schedule = resolveSchedule(ctx.rules, user.attendanceSchedule);
+    const trackedFrom = this.trackedFrom(user, ctx.enabledFrom);
+    const open = await this.openRecord(user.id, now);
+    const todayRecord = open
+      ? null
+      : await this.recordRepo.findOne({ where: { userId: user.id, workDate: today } });
+    const block = checkInGate({
+      enabled: true,
+      rules: ctx.rules,
+      role: user.role,
+      schedule: user.attendanceSchedule,
+      countedWorkDay:
+        isWorkDay(schedule, today) && (!trackedFrom || today >= trackedFrom),
+      canCheckIn:
+        this.faceAuth.engineReady() && (await this.faceAuth.hasProfile(user.id)),
+      open: Boolean(open),
+      checkedOutToday: Boolean(
+        todayRecord?.checkInAt &&
+          todayRecord.checkOutAt &&
+          todayRecord.reviewStatus !== 'rejected',
+      ),
+    });
+    if (block) {
+      // Kod bilan: web uni ushlab, xato o'rniga belgilash oynasini ochadi.
+      throw new BadRequestException({
+        statusCode: 400,
+        message: checkInGateMessage(block),
+        code: CHECK_IN_REQUIRED_CODE,
+        reason: block,
+      });
+    }
   }
 
   /** Shu xodimning joyi tekshiriladimi: shaxsiy qoida > lavozim sozlamasi. */

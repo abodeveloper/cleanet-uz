@@ -239,3 +239,41 @@ describe('belgilamasdan ishlagan — «kelmadi» deyilmaydi', () => {
     expect(readiness).not.toMatch(/attendance/i);
   });
 });
+
+describe('«Kelmasdan ish boshlab bo\'lmaydi» — faqat ish BOSHLASH nuqtalarida', () => {
+  const orders = (f: string) =>
+    readFileSync(join(__dirname, '..', 'orders', `${f}.service.ts`), 'utf8');
+  const body = (src: string, method: string) => {
+    const start = src.indexOf(`  async ${method}(`);
+    expect(start).toBeGreaterThan(-1);
+    const end = src.indexOf('\n  async ', start + 10);
+    return src.slice(start, end === -1 ? undefined : end);
+  };
+
+  it('xodim ishni O\'ZI boshlaydigan sakkiz joyda chaqiriladi', () => {
+    const starts: [string, string][] = [
+      ['order-workshop', 'measureAndWash'],
+      ['order-workshop', 'joinWash'],
+      ['order-workshop', 'startPackaging'],
+      ['order-workshop', 'joinPackaging'],
+      ['order-on-site', 'claimOnSite'],
+      ['order-on-site', 'startOnSiteWork'],
+      ['order-on-site', 'joinOnSite'],
+      ['order-intake', 'claimPickup'],
+    ];
+    for (const [file, method] of starts) {
+      expect(body(orders(file), method)).toContain(
+        'this.attendance.assertCanStartWork(companyId, user.userId)',
+      );
+    }
+    // Boshqa hech qayerda (tugatish, tayinlash, buyurtma ochish) — yo'q.
+    const total = ['order-workshop', 'order-on-site', 'order-intake', 'orders', 'order-delivery']
+      .map((f) => orders(f).split('assertCanStartWork(').length - 1)
+      .reduce((a, b) => a + b, 0);
+    expect(total).toBe(starts.length);
+  });
+
+  it('rad etish KOD bilan — web belgilash oynasini ochadi', () => {
+    expect(service).toContain('code: CHECK_IN_REQUIRED_CODE');
+  });
+});

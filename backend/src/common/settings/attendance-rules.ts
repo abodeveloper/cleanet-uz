@@ -90,6 +90,18 @@ export interface AttendanceRules {
    * ochiladigan korxonada odam kelganda karta hali ko'rinmasdi.
    */
   reminderLeadMinutes: number;
+  /**
+   * Kelgani belgilanmagan xodim ISH BOSHLAY OLMAYDI (yuvish, qadoqlash,
+   * buyurtmani olish, joyida ish). Default `false` — davomat ishni
+   * to'smaydi; korxona o'zi yoqadi. Hukm: `checkInGate`.
+   */
+  requireCheckIn: boolean;
+  /**
+   * To'siq qaysi lavozimlarga (`ATTENDANCE_GATE_ROLES` dan). Default —
+   * sexdagilar (yuvuvchi, qadoqlovchi): haydovchi va joyida yuvuvchi kun
+   * bo'yi yo'lda, ularni to'sish birinchi bo'lib ishni to'xtatardi.
+   */
+  checkInRoles: string[];
 }
 
 export interface AttendanceHoliday {
@@ -114,6 +126,8 @@ export const ATTENDANCE_DEFAULTS: AttendanceRules = {
   reminderLeadMinutes: 60,
   locationMode: 'strict',
   locationFreeRoles: [],
+  requireCheckIn: false,
+  checkInRoles: [UserRole.WASHER, UserRole.PACKAGER],
 };
 
 /**
@@ -265,6 +279,12 @@ export function resolveAttendanceRules(stored: unknown): AttendanceRules {
             ATTENDANCE_REPEAT_LIMITS.max,
             Math.max(ATTENDANCE_REPEAT_LIMITS.min, Math.round(repeat)),
           ),
+    requireCheckIn: s.requireCheckIn === true,
+    checkInRoles: Array.isArray(s.checkInRoles)
+      ? ATTENDANCE_GATE_ROLES.filter((role) =>
+          (s.checkInRoles as unknown[]).includes(role),
+        )
+      : [...ATTENDANCE_DEFAULTS.checkInRoles],
     reminderLeadMinutes:
       lead === null
         ? ATTENDANCE_DEFAULTS.reminderLeadMinutes
@@ -380,6 +400,68 @@ export const ATTENDANCE_LOCATION_ROLES: readonly string[] = [
   UserRole.DRIVER,
   UserRole.ON_SITE_WASHER,
 ];
+
+/**
+ * «Kelmasdan ish boshlab bo'lmaydi» to'sig'i qo'llanishi MUMKIN bo'lgan
+ * lavozimlar — JISMONIY ish qiladiganlar. Operator, kassir va menejer
+ * ro'yxatda YO'Q va bu ataylab: ular ish boshlash tugmasini bosmaydi, ular
+ * qiladigan amal (buyurtma ochish, to'lov) esa mijoz oldida turganda
+ * to'xtab qolmasligi kerak.
+ */
+export const ATTENDANCE_GATE_ROLES: readonly string[] = [
+  UserRole.WASHER,
+  UserRole.PACKAGER,
+  UserRole.DRIVER,
+  UserRole.ON_SITE_WASHER,
+];
+
+export type CheckInGateBlock = 'not_checked_in' | 'checked_out';
+
+/**
+ * Xodim ish BOSHLAY oladimi (`null`) yoki nega yo'q.
+ *
+ * To'siq faqat odam uni O'ZI yecha oladigan holatda qo'yiladi — aks holda
+ * ish butunlay to'xtardi:
+ * - yuzi kiritilmagan yoki yuz modeli serverda yo'q — belgilay olmaydi,
+ *   to'silmaydi (ro'yxatdagi «yuzi kiritilmagan» ogohlantirishi bor);
+ * - dam olish / bayram kuni va sanoq boshlanmagan kun — to'silmaydi;
+ * - shaxsan ozod qilingan xodim (`exempt`) — davomat so'ralmaydi.
+ * Belgilay olmagan odam uchun chiqish yo'li — rahbar kelgan vaqtini qo'lda
+ * kiritadi (iz qoladi); alohida «ruxsat» mexanizmi yo'q.
+ *
+ * Faqat ish BOSHLASH: tugatish (yuvib bo'ldim, qadoqladim, topshirdim)
+ * hech qachon to'silmaydi — boshlangan buyum oqimda qotib qolardi.
+ */
+export function checkInGate(input: {
+  enabled: boolean;
+  rules: Pick<AttendanceRules, 'requireCheckIn' | 'checkInRoles'>;
+  role: UserRole | string;
+  schedule?: AttendanceUserSchedule | null;
+  /** Bugun sanaladigan ish kunimi (jadval, bayram, sanoq boshi). */
+  countedWorkDay: boolean;
+  canCheckIn: boolean;
+  /** Ochiq kelish bor (ketish belgilanmagan). */
+  open: boolean;
+  /** Bugun kelib, ketishini belgilagan. */
+  checkedOutToday: boolean;
+}): CheckInGateBlock | null {
+  if (!input.enabled || !input.rules.requireCheckIn) return null;
+  if (!input.rules.checkInRoles.includes(input.role)) return null;
+  if (!isAttendanceTracked(input.role, input.schedule)) return null;
+  if (!input.countedWorkDay || !input.canCheckIn) return null;
+  if (input.open) return null;
+  return input.checkedOutToday ? 'checked_out' : 'not_checked_in';
+}
+
+/** To'siq matni — mobil ham, web ham server xabarini ko'rsatadi. */
+export function checkInGateMessage(block: CheckInGateBlock): string {
+  return block === 'checked_out'
+    ? 'Ishdan ketganingiz belgilangan. Ishni davom ettirish uchun qayta «Ishga keldim» deb belgilang.'
+    : 'Avval ishga kelganingizni belgilang — «Davomat» sahifasida yoki eshik oldidagi qurilmada. Belgilay olmasangiz, rahbarga ayting: u kelgan vaqtingizni kiritadi.';
+}
+
+/** Server javobidagi kod — mijoz belgilash oynasini ochadi. */
+export const CHECK_IN_REQUIRED_CODE = 'ATTENDANCE_CHECK_IN_REQUIRED';
 
 /** Joy sex doirasi bilan solishtiriladimi (ozod lavozimda faqat yoziladi). */
 export function isLocationBound(

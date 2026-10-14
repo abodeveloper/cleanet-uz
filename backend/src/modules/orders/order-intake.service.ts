@@ -55,6 +55,7 @@ import {
   ReceiveCustomerIntakeDto,
 } from './dto/order.dto';
 import { PayReadinessService } from '../payroll/pay-readiness.service';
+import { AttendanceService } from '../attendance/attendance.service';
 
 /**
  * QABUL: buyumni mijozdan olib kelish (haydovchi) yoki mijoz o'zi keltirishi,
@@ -81,6 +82,7 @@ export class OrderIntakeService {
     private readonly lossCases: LossCaseService,
     // Ishga qo'yish/tayinlashda ish haqi tayyorligi (`company-readiness.ts`).
     private readonly payReadiness: PayReadinessService,
+    private readonly attendance: AttendanceService,
   ) {}
 
   async assignDriver(id: string, dto: AssignDriverDto, user?: AuthUser) {
@@ -807,6 +809,8 @@ export class OrderIntakeService {
         'Bu buyurtmada olib kelishni mijozning o‘zi qiladi',
       );
     }
+    // Davomat: kelmasdan ishni O'ZI boshlay olmaydi (korxona yoqqan bo'lsa).
+    await this.attendance.assertCanStartWork(companyId, user.userId);
     await this.payReadiness.assertCanWork(
       companyId,
       [user.userId],

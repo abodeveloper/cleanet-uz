@@ -2689,6 +2689,32 @@ qurilma ham) — aks holda «kechikdi» ikki usulda ikki xil hisoblanardi.
   `AT TIME ZONE current_setting('TimeZone')` bilan o'giriladi, ilova
   jarayonining soat mintaqasi natijani surmasin.
   Pay-readiness (`assertCanWork`) davomatga QARAMAYDI — guard tekshiradi.
+  3. **«Kelmasdan ish boshlab bo'lmaydi» — korxona O'ZI yoqadi**
+     (`rules.requireCheckIn`, default o'chiq; `rules.checkInRoles`, default
+     yuvuvchi + qadoqlovchi; tanlov faqat `ATTENDANCE_GATE_ROLES` —
+     jismoniy ish qiladiganlar). Hukm BITTA sof funksiyada — `checkInGate`;
+     servisda `AttendanceService.assertCanStartWork`. Ta'sir doirasi
+     ATAYLAB tor (foydalanuvchi bilan kelishilgan, «qayerga ta'sir qilishini
+     yaxshilab o'ylash kerak»):
+     - TO'SILADI faqat ishni O'ZI boshlash: `measureAndWash`, `joinWash`,
+       `startPackaging`, `joinPackaging`, `claimOnSite`, `startOnSiteWork`,
+       `joinOnSite`, `claimPickup` (guard: aynan shu sakkiz joy, boshqa
+       hech qayerda). Bular `assertCanWork` bilan bir nuqtada.
+     - TO'SILMAYDI: boshlangan ishni TUGATISH (buyum oqimda qotardi),
+       boshqani tayinlash, buyurtma ochish, to'lov va kassa (mijoz oldida
+       to'xtab qolmasin), operator/kassir/menejer (ro'yxatda yo'q).
+     - Odam o'zi yecha olmaydigan holatda TO'SILMAYDI: yuzi kiritilmagan
+       yoki model yo'q, dam olish/bayram, sanoq boshlanmagan kun, shaxsan
+       ozod. Ketishni belgilagan odam ham to'siladi («qayta keldim» deydi).
+     - Chiqish yo'li — alohida «ruxsat» EMAS: rahbar kelgan vaqtini qo'lda
+       kiritadi (iz bilan), ochiq kelish paydo bo'ladi va ish ochiladi.
+     - Server `code: ATTENDANCE_CHECK_IN_REQUIRED` + `reason` bilan rad
+       etadi; web interceptor (`axios-instance.ts`) uni ushlab
+       `AttendanceWorkNudge` ni «to'siq» holatida ochadi, toast chiqmaydi
+       (`isHandledByDialog`). Mobil server matnini ko'rsatadi.
+     - **Mobil ilovada belgilash ekrani hali YO'Q** — sozlama kartasida
+       ochiq aytiladi: telefondan ishlaydigan xodim qurilmada yoki
+       brauzerda belgilaydi. Mobil davomat ekrani qilinsa bu izohni olib tashla.
 - **Eslatma kartasi faqat ISH VAQTI atrofida** (`isReminderTime`): ish
   boshlanishidan `rules.reminderLeadMinutes` oldindan (SOZLANADI: standart
   60, 0–240; «Sozlamalar → Davomat → Ish vaqti»; `me.schedule` orqali

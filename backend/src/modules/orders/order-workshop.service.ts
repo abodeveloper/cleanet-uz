@@ -57,6 +57,7 @@ import {
   UpdateItemStatusDto,
 } from './dto/order.dto';
 import { PayReadinessService } from '../payroll/pay-readiness.service';
+import { AttendanceService } from '../attendance/attendance.service';
 
 /**
  * SEX oqimi: o'lchash, yuvish, quritish, qadoqlash va jamoa (yuvuvchi/
@@ -89,6 +90,7 @@ export class OrderWorkshopService {
     private readonly support: OrderSupportService,
     // Ishga qo'yish/tayinlashda ish haqi tayyorligi (`company-readiness.ts`).
     private readonly payReadiness: PayReadinessService,
+    private readonly attendance: AttendanceService,
   ) {}
 
   async recomputePackagerShares(
@@ -553,6 +555,8 @@ export class OrderWorkshopService {
 
     // Ish haqi tayyorligi ish BOSHLANISHIDA: tarif ish tugaganda
     // muzlatiladi, 0 bo'lsa keyin tuzatib bo'lmaydi.
+    // Davomat: kelmasdan ishni O'ZI boshlay olmaydi (korxona yoqqan bo'lsa).
+    await this.attendance.assertCanStartWork(companyId, user.userId);
     await this.payReadiness.assertCanWork(
       companyId,
       [leadId, ...helperIds],
@@ -719,6 +723,8 @@ export class OrderWorkshopService {
         'Sex buyumiga faqat sex yuvuvchisi qo‘shila oladi',
       );
     }
+    // Davomat: kelmasdan ishni O'ZI boshlay olmaydi (korxona yoqqan bo'lsa).
+    await this.attendance.assertCanStartWork(companyId, user.userId);
     await this.payReadiness.assertCanWork(
       companyId,
       [user.userId],
@@ -1113,6 +1119,8 @@ export class OrderWorkshopService {
       companyId,
     );
 
+    // Davomat: kelmasdan ishni O'ZI boshlay olmaydi (korxona yoqqan bo'lsa).
+    await this.attendance.assertCanStartWork(companyId, user.userId);
     await this.payReadiness.assertCanWork(
       companyId,
       [leadId, ...helperIds],
@@ -1567,6 +1575,8 @@ export class OrderWorkshopService {
           : "Sizning so'rovingiz allaqachon yuborilgan, tasdiq kutilmoqda",
       );
     }
+    // Davomat: kelmasdan ishni O'ZI boshlay olmaydi (korxona yoqqan bo'lsa).
+    await this.attendance.assertCanStartWork(companyId, user.userId);
     await this.payReadiness.assertCanWork(
       companyId,
       [user.userId],

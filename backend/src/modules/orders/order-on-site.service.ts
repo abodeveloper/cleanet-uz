@@ -52,6 +52,7 @@ import {
 } from './dto/order.dto';
 import { DriverTasksQueryDto } from './dto/driver-tasks-query.dto';
 import { PayReadinessService } from '../payroll/pay-readiness.service';
+import { AttendanceService } from '../attendance/attendance.service';
 
 /**
  * JOYIDA yuvish oqimi (`fulfillment_mode = on_site`).
@@ -85,6 +86,7 @@ export class OrderOnSiteService {
     private readonly config: ConfigService,
     // Ishga qo'yish/tayinlashda ish haqi tayyorligi (`company-readiness.ts`).
     private readonly payReadiness: PayReadinessService,
+    private readonly attendance: AttendanceService,
   ) {}
 
   async assignOnSiteWasher(
@@ -504,6 +506,8 @@ export class OrderOnSiteService {
     }
     if (order.onSiteWasherId === user.userId)
       return this.support.findOne(orderId);
+    // Davomat: kelmasdan ishni O'ZI boshlay olmaydi (korxona yoqqan bo'lsa).
+    await this.attendance.assertCanStartWork(companyId, user.userId);
     await this.payReadiness.assertCanWork(
       companyId,
       [user.userId],
@@ -889,6 +893,8 @@ export class OrderOnSiteService {
     );
     // Ish haqi tayyorligi ish BOSHLANISHIDA (tarif tugashda muzlatiladi):
     // asosiy yuvuvchi + yordamchilar, kiritilgan va mavjud buyum xizmatlari.
+    // Davomat: kelmasdan ishni O'ZI boshlay olmaydi (korxona yoqqan bo'lsa).
+    await this.attendance.assertCanStartWork(companyId, user.userId);
     await this.payReadiness.assertCanWork(
       companyId,
       [order.onSiteWasherId ?? user.userId, ...(dto.additionalWasherIds ?? [])],
@@ -1325,6 +1331,8 @@ export class OrderOnSiteService {
     if (!items.length) {
       throw new BadRequestException('Yuvilayotgan buyum topilmadi');
     }
+    // Davomat: kelmasdan ishni O'ZI boshlay olmaydi (korxona yoqqan bo'lsa).
+    await this.attendance.assertCanStartWork(companyId, user.userId);
     await this.payReadiness.assertCanWork(
       companyId,
       [user.userId],

@@ -51,3 +51,36 @@ export function shouldNudgeWorkStart(
   if (day.state !== 'not_yet' && day.state !== 'absent') return false;
   return lastNudgedAt === null || now - lastNudgedAt >= WORK_NUDGE_SNOOZE_MS;
 }
+
+// ── To'siq: «kelmasdan ish boshlab bo'lmaydi» (korxona sozlamasi) ─────────
+
+/** Server rad javobining kodi (`CHECK_IN_REQUIRED_CODE` backendda). */
+export const CHECK_IN_REQUIRED_CODE = 'ATTENDANCE_CHECK_IN_REQUIRED';
+export type CheckInBlockReason = 'not_checked_in' | 'checked_out';
+
+type BlockListener = (reason: CheckInBlockReason) => void;
+const blockListeners = new Set<BlockListener>();
+
+/** Server ishni rad etdi — belgilash oynasi ochilsin (xato toast'i o'rniga). */
+export function announceCheckInRequired(reason: CheckInBlockReason): void {
+  for (const listener of blockListeners) listener(reason);
+}
+
+export function onCheckInRequired(listener: BlockListener): () => void {
+  blockListeners.add(listener);
+  return () => {
+    blockListeners.delete(listener);
+  };
+}
+
+/**
+ * Xato oynada allaqachon tushuntirilgan — toast takrorlamasin. Faqat oyna
+ * tinglayotgan bo'lsa (`blockListeners`), aks holda xabar yo'qolib ketardi.
+ */
+export function isHandledByDialog(error: unknown): boolean {
+  return (
+    blockListeners.size > 0 &&
+    error instanceof Error &&
+    (error as Error & { code?: string }).code === CHECK_IN_REQUIRED_CODE
+  );
+}

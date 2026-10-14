@@ -636,3 +636,56 @@ describe('belgilamasdan ishlagan — to\'siq emas, signal', () => {
     expect(read('modules', 'attendance', 'work-start-nudge.ts')).not.toMatch(/from '.*components/);
   });
 });
+
+describe('«Kelmasdan ish boshlab bo\'lmaydi» — sozlama va oyna', () => {
+  const rules = readFileSync(
+    resolve(src, '..', '..', 'backend', 'src', 'common', 'settings', 'attendance-rules.ts'),
+    'utf8',
+  );
+
+  it('lavozimlar va kod server bilan bir xil', () => {
+    const backend = [
+      ...rules
+        .slice(rules.indexOf('export const ATTENDANCE_GATE_ROLES'))
+        .split('];')[0]
+        .matchAll(/UserRole\.([A-Z_]+)/g),
+    ].map((m) => m[1].toLowerCase());
+    const tab = read('components', 'attendance', 'AttendanceSettingsTab.tsx');
+    const web = [
+      ...tab.slice(tab.indexOf('const GATE_ROLES')).split('] as const')[0].matchAll(/'([a-z_]+)'/g),
+    ].map((m) => m[1]);
+    expect(web).toEqual(backend);
+    const code = read('modules', 'attendance', 'work-start-nudge.ts').match(
+      /CHECK_IN_REQUIRED_CODE = '([A-Z_]+)'/,
+    )?.[1];
+    expect(rules).toContain(`CHECK_IN_REQUIRED_CODE = '${code}'`);
+  });
+
+  it('rad javobi toast emas, belgilash oynasi bo\'ladi', () => {
+    expect(read('api', 'axios-instance.ts')).toContain('announceCheckInRequired(');
+    expect(read('lib', 'app-toast.ts')).toContain('isHandledByDialog(error)');
+    expect(read('components', 'attendance', 'AttendanceWorkNudge.tsx')).toContain('onCheckInRequired(');
+  });
+
+  it('matnlar to\'rt tilda', () => {
+    for (const [name, loc] of Object.entries(locales)) {
+      for (const key of [
+        'attendance.gate.title',
+        'attendance.gate.block',
+        'attendance.gate.blockHint',
+        'attendance.gate.remind',
+        'attendance.gate.roles',
+        'attendance.gate.notBlocked',
+        'attendance.gate.mobileNote',
+        'attendance.nudge.requiredTitle',
+        'attendance.nudge.requiredText',
+        'attendance.nudge.requiredKiosk',
+        'attendance.nudge.checkedOutTitle',
+        'attendance.nudge.checkedOutText',
+        'attendance.nudge.cancel',
+      ]) {
+        expect(typeof lookup(loc, key), `${name}: ${key}`).toBe('string');
+      }
+    }
+  });
+});

@@ -43,6 +43,10 @@ export interface AttendanceRules {
   repeatMinutes?: number;
   /** Eslatma kartasi ish boshlanishidan shuncha daqiqa oldin chiqadi. */
   reminderLeadMinutes?: number;
+  /** Kelgani belgilanmagan xodim ish BOSHLAY OLMAYDI (default o'chiq). */
+  requireCheckIn?: boolean;
+  /** To'siq qaysi lavozimlarga (yuvuvchi, qadoqlovchi, haydovchi, joyida yuvuvchi). */
+  checkInRoles?: string[];
 }
 
 export interface AttendanceHoliday {

@@ -205,6 +205,10 @@ beforeAll(async () => {
   const payReadinessStub = {
     assertCanWork: () => Promise.resolve(undefined),
   } as never;
+  // Davomat to'sig'i — o'z spec'i bor (`attendance-rules.spec.ts`).
+  const attendanceStub = {
+    assertCanStartWork: () => Promise.resolve(undefined),
+  } as never;
 
   // Joyida yuvish — bu to'plamda sinalmaydi, lekin OrdersService uni
   // haydovchi ro'yxatida chaqiradi, shuning uchun haqiqiy nusxa beriladi.
@@ -225,6 +229,7 @@ beforeAll(async () => {
     } as never,
     { get: () => undefined } as never,
     payReadinessStub,
+    attendanceStub,
   );
 
   intake = new OrderIntakeService(
@@ -242,6 +247,7 @@ beforeAll(async () => {
     // ochilishi ham shu to'plamda sinaladi.
     new LossCaseService(ds.getRepository(OrderItemLossCase)),
     payReadinessStub,
+    attendanceStub,
   );
 
   workshop = new OrderWorkshopService(
@@ -259,6 +265,7 @@ beforeAll(async () => {
     ds,
     support,
     payReadinessStub,
+    attendanceStub,
   );
 
   service = new OrdersService(
