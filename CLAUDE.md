@@ -3124,6 +3124,14 @@ bilan to'xtaydi, telefondagi belgilash bilan BIR XIL qoida. Avval faqat
 korxona faolligi tekshirilardi va obunasi tugagan korxona qurilmasi
 yozishda davom etardi.
 
+**Jadval ustuni — HAMMA qatorda bir xil shakl** (sozlamalardagi xodimlar
+jadvali, xodim sahifasi): amaldagi vaqt va kunlar (`weekdaysText` —
+«Du–Sha», uzilganda «Du, Chor, Ju»). Korxona jadvalidagilar so'nik;
+shaxsiy jadvalda «shaxsiy» belgisi va faqat FARQ qilgan qism to'q
+(`scheduleDiff`). «Shaxsiy jadval» filtri ham shu qoida bilan sanaydi.
+Ilgari bir qatorda vaqt+kunlar, boshqasida faqat vaqt, qolganida
+«Korxona jadvali» so'zi turardi (foydalanuvchi ko'rsatgan).
+
 **Xodim sahifasida ham** (`/users/:id`): «Davomat» tabi
 (`UserAttendancePanel` — rahbar va menejer; davomat yoqilganda) — xodimning
 qoidalari (ish vaqti, joy tekshiruvi, yuzi) «Tahrirlash» bilan

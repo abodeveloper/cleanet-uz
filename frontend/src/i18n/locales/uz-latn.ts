@@ -11605,6 +11605,7 @@ export const uzLatn = {
       noMonth: 'Bu oyda davomat sanalmaydi.',
     },
     schedule: {
+      ownBadge: 'shaxsiy',
       companyShort: 'Korxona jadvali',
       hours: 'Ish vaqti va kunlari',
       ownNow: 'shaxsiy jadval',

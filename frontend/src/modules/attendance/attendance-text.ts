@@ -486,3 +486,44 @@ export function placeText(place: {
   const d = distanceText(place.distance);
   return { key: `attendance.place.away.${d.key.endsWith('km') ? 'km' : 'm'}`, params: d.params };
 }
+
+// ── Jadval: kunlar va shaxsiy farq ──────────────────────────────────────
+
+/**
+ * Ish kunlari QISQA: ketma-ket uch va undan ko'p kun — oraliq
+ * («Du–Sha»), qolgani vergul bilan («Du, Chor, Ju»). «Du, Se, Chor, Pay,
+ * Ju» bir qarashda o'qilmasdi. Web jadvallari va xodim sahifasi shu
+ * funksiyani ishlatadi — bir jadval ikki xil yozilmasin.
+ */
+export function weekdaysText(days: readonly number[], label: (day: number) => string): string {
+  const sorted = [...new Set(days)].filter((d) => d >= 1 && d <= 7).sort((a, b) => a - b);
+  const runs: number[][] = [];
+  for (const d of sorted) {
+    const last = runs[runs.length - 1];
+    if (last && last[last.length - 1] === d - 1) last.push(d);
+    else runs.push([d]);
+  }
+  return runs
+    .flatMap((run) =>
+      run.length >= 3 ? [`${label(run[0])}–${label(run[run.length - 1])}`] : run.map(label),
+    )
+    .join(', ');
+}
+
+/**
+ * Shaxsiy jadvalning korxonanikidan NIMASI farq qiladi. Ekranda faqat
+ * farq qilgan qism to'q chiziladi: vaqti bir xil, kunlari boshqa xodimda
+ * «nimasi shaxsiy?» degan savolga o'qimasdan javob bo'lsin.
+ */
+export function scheduleDiff(
+  own: { workStart?: number; workEnd?: number; workDays?: number[] } | null | undefined,
+  company: { workStart: number; workEnd: number; workDays: readonly number[] },
+): { hours: boolean; days: boolean } {
+  const hours =
+    (own?.workStart != null && own.workStart !== company.workStart) ||
+    (own?.workEnd != null && own.workEnd !== company.workEnd);
+  const days =
+    own?.workDays != null &&
+    [...own.workDays].sort().join(',') !== [...company.workDays].sort().join(',');
+  return { hours, days };
+}

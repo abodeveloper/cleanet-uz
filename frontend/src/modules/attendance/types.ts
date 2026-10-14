@@ -365,6 +365,8 @@ export interface AttendanceStaffInfo {
   ownerRole: boolean;
   schedule: AttendanceUserSchedule | null;
   effective: { workStart: number; workEnd: number; workDays: number[] };
+  /** Korxona jadvali (eski serverda yo'q). */
+  company?: { workStart: number; workEnd: number; workDays: number[] };
   locationApplies: boolean;
   locationChecked: boolean;
   hasFace: boolean;

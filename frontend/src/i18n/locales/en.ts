@@ -11530,6 +11530,7 @@ export const en: TranslationSchema = {
       noMonth: 'Attendance isn’t counted this month.',
     },
     schedule: {
+      ownBadge: 'own',
       companyShort: 'Company schedule',
       hours: 'Working hours and days',
       ownNow: 'own schedule',

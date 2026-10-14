@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils';
 import {
   formatMinuteOfDay,
   hasOwnHours,
+  scheduleDiff,
   useAttendanceStaff,
 } from '@/modules/attendance';
 import {
@@ -36,6 +37,8 @@ interface Tile {
   label: string;
   value: string;
   sub?: string;
+  /** Qiymat korxonaniki bilan bir xil (shaxsiy jadvalda farq boshqa joyda). */
+  valueMuted?: boolean;
   /** O'ng burchakdagi kichik belgi («korxona jadvali», «shaxsiy»). */
   badge?: string;
   badgeStrong?: boolean;
@@ -84,7 +87,7 @@ function RuleTile({ tile }: { tile: Tile }) {
           className={cn(
             'text-lg leading-tight font-semibold tracking-tight tabular-nums',
             tile.tone === 'warn' && 'text-amber-700 dark:text-amber-400',
-            tile.tone === 'muted' && 'text-muted-foreground',
+            (tile.tone === 'muted' || tile.valueMuted) && 'text-muted-foreground',
           )}
         >
           {tile.value}
@@ -139,7 +142,12 @@ export function UserAttendancePanel({
 
   const own = data.schedule;
   const exempt = own?.exempt === true;
-  const custom = !exempt && hasOwnHours(own);
+  // «Shaxsiy» — korxonanikidan FARQ qilsa; faqat farq qilgan qism to'q
+  // (xodimlar jadvali bilan bir qoida — `scheduleDiff`).
+  const diff = data.company
+    ? scheduleDiff(own, data.company)
+    : { hours: hasOwnHours(own), days: Boolean(own?.workDays) };
+  const custom = !exempt && (diff.hours || diff.days);
   const WEEK = [1, 2, 3, 4, 5, 6, 7];
 
   const tiles: Tile[] = exempt
@@ -162,6 +170,7 @@ export function UserAttendancePanel({
           badge: t(custom ? 'attendance.schedule.ownNow' : 'attendance.schedule.companyNow'),
           badgeStrong: custom,
           value: `${formatMinuteOfDay(data.effective.workStart)} – ${formatMinuteOfDay(data.effective.workEnd)}`,
+          valueMuted: custom && !diff.hours,
           // Ish kunlari — vergulli ro'yxat emas, hafta: qaysi kun dam
           // olish ekani ham bir qarashda ko'rinsin.
           extra: (
@@ -173,7 +182,11 @@ export function UserAttendancePanel({
                     key={d}
                     className={cn(
                       'flex h-6 min-w-0 flex-1 items-center justify-center rounded-md text-[10px] font-semibold uppercase',
-                      on ? 'bg-primary/12 text-primary' : 'bg-muted/60 text-muted-foreground/50',
+                      on
+                        ? diff.days
+                          ? 'bg-primary text-primary-foreground'
+                          : 'bg-primary/12 text-primary'
+                        : 'bg-muted/60 text-muted-foreground/50',
                     )}
                   >
                     {t(`attendance.weekdays.${d}`)}

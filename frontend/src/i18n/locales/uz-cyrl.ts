@@ -11570,6 +11570,7 @@ export const uzCyrl: TranslationSchema = {
       noMonth: 'Бу ойда давомат саналмайди.',
     },
     schedule: {
+      ownBadge: 'шахсий',
       companyShort: 'Корхона жадвали',
       hours: 'Иш вақти ва кунлари',
       ownNow: 'шахсий жадвал',

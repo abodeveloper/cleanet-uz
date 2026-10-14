@@ -11539,6 +11539,7 @@ export const ru: TranslationSchema = {
       noMonth: 'В этом месяце посещаемость не учитывается.',
     },
     schedule: {
+      ownBadge: 'личный',
       companyShort: 'График компании',
       hours: 'Рабочее время и дни',
       ownNow: 'личный график',

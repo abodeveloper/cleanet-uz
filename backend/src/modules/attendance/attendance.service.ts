@@ -1773,6 +1773,13 @@ export class AttendanceService {
         workEnd: schedule.workEnd,
         workDays: schedule.workDays,
       },
+      // Korxona jadvali — ekran shaxsiy jadvalning NIMASI farq qilishini
+      // ko'rsatadi (`scheduleDiff`).
+      company: {
+        workStart: ctx.rules.workStart,
+        workEnd: ctx.rules.workEnd,
+        workDays: ctx.rules.workDays,
+      },
       locationApplies: ctx.rules.methods.phone && Boolean(ctx.rules.location),
       locationChecked: this.locationBound(ctx, user),
       hasFace: await this.faceAuth.hasProfile(user.id),

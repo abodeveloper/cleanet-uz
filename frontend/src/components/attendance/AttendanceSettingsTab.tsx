@@ -49,7 +49,8 @@ import { cn } from '@/lib/utils';
 import {
   formatMinuteOfDay,
   REMINDER_LEAD_MINUTES,
-  hasOwnHours,
+  scheduleDiff,
+  weekdaysText,
   parseMinuteOfDay,
   useAttendanceKiosks,
   useAttendanceSettings,
@@ -426,7 +427,12 @@ export function AttendanceSettingsTab() {
   const staffMatches: Record<StaffFilter, (s: StaffRow) => boolean> = {
     all: () => true,
     noFace: (s) => !s.schedule?.exempt && !s.hasFace,
-    custom: (s) => !s.schedule?.exempt && hasOwnHours(s.schedule),
+    // Ekrandagi «shaxsiy» belgisi bilan BIR qoida: korxonanikidan farq qilsa.
+    custom: (s) => {
+      if (s.schedule?.exempt) return false;
+      const d = scheduleDiff(s.schedule, data.rules);
+      return d.hours || d.days;
+    },
     locationFree: (s) => locationApplies && !s.schedule?.exempt && s.locationChecked === false,
     exempt: (s) => s.schedule?.exempt === true,
   };
@@ -456,7 +462,7 @@ export function AttendanceSettingsTab() {
         a.fullName.localeCompare(b.fullName),
     );
 
-  const daysText = (days: number[]) => days.map((d) => t(`attendance.weekdays.${d}`)).join(', ');
+  const dayLabel = (d: number) => t(`attendance.weekdays.${d}`);
   // Menyu bandi `/companies/branding` bayrog'iga qaraydi.
   const refreshNav = () =>
     queryClient.invalidateQueries({ queryKey: queryKeys.auth.company });
@@ -489,17 +495,25 @@ export function AttendanceSettingsTab() {
     );
   };
 
+  /**
+   * Har qatorda BIR XIL shakl: vaqt va kunlar (amaldagi jadval). Korxona
+   * jadvalidagilar so'nik — ko'z o'tib ketadi; shaxsiy jadvalda faqat
+   * FARQ qilgan qism to'q va «shaxsiy» belgisi. Ilgari bir qatorda vaqt va
+   * kunlar, boshqasida faqat vaqt, qolganlarida «Korxona jadvali» degan
+   * so'z turardi — nimasi boshqa ekani ko'rinmasdi.
+   */
   const scheduleLabel = (s: (typeof data.staff)[number]) => {
     const own = s.schedule;
-    if (own?.exempt) return { text: t('attendance.schedule.exemptShort'), tone: 'muted' as const };
-    if (hasOwnHours(own) && own) {
-      return {
-        text: `${formatMinuteOfDay(own.workStart ?? data.rules.workStart)}–${formatMinuteOfDay(own.workEnd ?? data.rules.workEnd)}`,
-        sub: own.workDays ? daysText(own.workDays) : null,
-        tone: 'custom' as const,
-      };
-    }
-    return { text: t('attendance.schedule.companyShort'), tone: 'default' as const };
+    if (own?.exempt) return { exempt: true as const };
+    const company = data.rules;
+    const diff = scheduleDiff(own, company);
+    return {
+      exempt: false as const,
+      hours: `${formatMinuteOfDay(own?.workStart ?? company.workStart)}–${formatMinuteOfDay(own?.workEnd ?? company.workEnd)}`,
+      days: weekdaysText(own?.workDays ?? company.workDays, dayLabel),
+      diff,
+      own: diff.hours || diff.days,
+    };
   };
 
   return (
@@ -994,18 +1008,38 @@ export function AttendanceSettingsTab() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <p
-                          className={cn(
-                            'text-sm',
-                            sch.tone === 'custom'
-                              ? 'font-semibold tabular-nums'
-                              : 'text-muted-foreground',
-                          )}
-                        >
-                          {sch.text}
-                        </p>
-                        {sch.tone === 'custom' && sch.sub && (
-                          <p className="text-xs text-muted-foreground">{sch.sub}</p>
+                        {sch.exempt ? (
+                          <p className="text-sm text-muted-foreground">
+                            {t('attendance.schedule.exemptShort')}
+                          </p>
+                        ) : (
+                          <div className="flex items-start gap-2">
+                            <div className="min-w-0 tabular-nums">
+                              <p
+                                className={cn(
+                                  'text-sm',
+                                  sch.diff.hours ? 'font-semibold' : 'text-muted-foreground',
+                                )}
+                              >
+                                {sch.hours}
+                              </p>
+                              <p
+                                className={cn(
+                                  'text-xs',
+                                  sch.diff.days
+                                    ? 'font-semibold text-foreground'
+                                    : 'text-muted-foreground',
+                                )}
+                              >
+                                {sch.days}
+                              </p>
+                            </div>
+                            {sch.own && (
+                              <span className="mt-0.5 shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                                {t('attendance.schedule.ownBadge')}
+                              </span>
+                            )}
+                          </div>
                         )}
                       </TableCell>
                       {locationApplies && (

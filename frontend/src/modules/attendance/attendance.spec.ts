@@ -29,6 +29,8 @@ import {
   distanceText,
   placeText,
   workshopPosition,
+  scheduleDiff,
+  weekdaysText,
 } from './attendance-text';
 import type { AttendanceMe, AttendanceTimesheetTotals, AttendanceTodaySummary } from './types';
 import { shouldNudgeWorkStart, WORK_NUDGE_SNOOZE_MS } from './work-start-nudge';
@@ -779,5 +781,25 @@ describe('xodimlar ro\'yxati — yuzi yo\'q xodim (faqat yuz orqali kirish yoqil
         expect(typeof lookup(loc, `users.accountStatus.${k}`), `${name}: ${k}`).toBe('string');
       }
     }
+  });
+});
+
+describe('jadval — bir xil shakl, faqat farq ajraladi', () => {
+  const L = (d: number) => ['', 'Du', 'Se', 'Chor', 'Pay', 'Ju', 'Sha', 'Yak'][d];
+  it('kunlar qisqa: oraliq yoki vergul', () => {
+    expect(weekdaysText([1, 2, 3, 4, 5, 6], L)).toBe('Du–Sha');
+    expect(weekdaysText([1, 2, 3, 4, 5], L)).toBe('Du–Ju');
+    expect(weekdaysText([1, 3, 5], L)).toBe('Du, Chor, Ju');
+    expect(weekdaysText([1, 2, 4, 5, 6], L)).toBe('Du, Se, Pay–Sha');
+    expect(weekdaysText([6, 7], L)).toBe('Sha, Yak');
+  });
+  it('shaxsiy jadvalning nimasi farq qiladi', () => {
+    const company = { workStart: 540, workEnd: 1080, workDays: [1, 2, 3, 4, 5, 6] };
+    // Azizbek: vaqti bir xil, kunlari boshqa.
+    expect(scheduleDiff({ workStart: 540, workEnd: 1080, workDays: [1, 2, 3, 4, 5] }, company)).toEqual({ hours: false, days: true });
+    // Jahongir: faqat vaqt.
+    expect(scheduleDiff({ workStart: 600, workEnd: 1140 }, company)).toEqual({ hours: true, days: false });
+    expect(scheduleDiff(null, company)).toEqual({ hours: false, days: false });
+    expect(scheduleDiff({ location: 'free' } as never, company)).toEqual({ hours: false, days: false });
   });
 });
