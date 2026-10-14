@@ -3,16 +3,15 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   Ban,
   CheckCircle2,
+  CircleHelp,
   Clock,
   Factory,
   Home,
   Inbox,
   MapPin,
-  MessageSquareText,
   PhoneCall,
   ShoppingBasket,
   Sparkles,
-  UserRound,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -37,6 +36,7 @@ import {
 } from '@/components/ui/dialog';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
+import { UserAvatar } from '@/components/common/UserAvatar';
 import { useUrlTabs } from '@/hooks/useUrlTabs';
 import { useFormatDate, useTranslation } from '@/i18n';
 import { formatPhoneOrDash, toTelHref } from '@/lib/phone';
@@ -58,9 +58,9 @@ const VIEWS: readonly OrderRequestView[] = ['open', 'closed'];
  */
 function waitingTone(createdAt: string): string {
   const minutes = (Date.now() - new Date(createdAt).getTime()) / 60_000;
-  if (minutes < 30) return 'text-primary';
-  if (minutes < 120) return 'text-amber-600 dark:text-amber-400';
-  return 'text-destructive';
+  if (minutes < 30) return 'bg-primary/10 text-primary';
+  if (minutes < 120) return 'bg-amber-500/10 text-amber-700 dark:text-amber-400';
+  return 'bg-destructive/10 text-destructive';
 }
 
 /** Necha daqiqadan beri kutmoqda — so'z bilan, xom vaqt emas. */
@@ -121,7 +121,7 @@ export function OrderRequestsPage() {
         emptyDescription={t(`orderRequests.empty.${view}.description`)}
       >
         {(rows) => (
-          <div className="space-y-3">
+          <div className="grid gap-4 xl:grid-cols-2">
             {rows.map((request) => (
               <OrderRequestCard
                 key={request.id}
@@ -155,166 +155,184 @@ function OrderRequestCard({
     ? `https://www.google.com/maps?q=${request.location.lat},${request.location.lng}`
     : null;
   const address = request.addressText ?? customer?.address ?? null;
+  // Mijoz tanlamagan narsa — alohida «tanlanmagan» qatori emas, bitta
+  // izoh: operator nima so'rashi kerakligini biladi.
+  const unknown = [
+    !request.fulfillmentMode && t('orderRequests.ask.mode'),
+    request.services.length === 0 && t('orderRequests.ask.services'),
+    !address && !mapHref && t('orderRequests.ask.address'),
+  ].filter(Boolean) as string[];
+
+  const when = open ? (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium',
+        waitingTone(request.createdAt),
+      )}
+      title={formatDateTime(request.createdAt)}
+    >
+      <Clock className="size-3.5" />
+      {waitingLabel(request.createdAt, t)}
+    </span>
+  ) : (
+    <span className="whitespace-nowrap text-xs text-muted-foreground">
+      {formatDateTime(request.createdAt)}
+    </span>
+  );
 
   return (
-    <Card
-      className={cn(
-        'overflow-hidden',
-        open && 'border-l-[3px] border-l-primary',
-      )}
-    >
-      <CardContent className="space-y-4 p-4">
-        {/* Kim va qachondan beri kutmoqda — operatorning birinchi savoli. */}
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 items-start gap-3">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-              <UserRound className="size-5" />
+    <Card className="flex flex-col overflow-hidden">
+      <CardContent className="flex flex-1 flex-col gap-4 p-5">
+        {/* Kim va qachondan beri kutmoqda. */}
+        <div className="flex items-start gap-3">
+          <UserAvatar
+            fullName={customer?.fullName ?? '?'}
+            className="size-11"
+            fallbackClassName="bg-primary/10 text-base font-semibold text-primary"
+          />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <p className="truncate text-base font-semibold leading-tight">
+                {customer?.fullName ?? '—'}
+              </p>
+              {customer?.isNew ? (
+                <Badge variant="info" className="gap-1">
+                  <Sparkles className="size-3" />
+                  {t('orderRequests.newCustomer')}
+                </Badge>
+              ) : null}
             </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="truncate font-semibold">
-                  {customer?.fullName ?? '—'}
-                </p>
-                {customer?.isNew ? (
-                  <Badge variant="info" className="gap-1">
-                    <Sparkles className="size-3" />
-                    {t('orderRequests.newCustomer')}
-                  </Badge>
-                ) : null}
-              </div>
-              {tel ? (
-                <a
-                  href={tel}
-                  className="text-sm text-muted-foreground hover:text-foreground"
-                >
-                  {formatPhoneOrDash(customer?.phoneNumber)}
-                </a>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  {formatPhoneOrDash(customer?.phoneNumber)}
-                </p>
-              )}
-            </div>
-          </div>
-          <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground sm:flex-col sm:items-end sm:gap-0.5">
-            {open ? (
-              <span
-                className={cn(
-                  'inline-flex items-center gap-1 font-medium',
-                  waitingTone(request.createdAt),
-                )}
+            {tel ? (
+              <a
+                href={tel}
+                className="mt-0.5 inline-block whitespace-nowrap text-sm text-muted-foreground tabular-nums hover:text-primary"
               >
-                <Clock className="size-3.5" />
-                {waitingLabel(request.createdAt, t)}
-              </span>
-            ) : null}
-            <span>{formatDateTime(request.createdAt)}</span>
-          </p>
+                {formatPhoneOrDash(customer?.phoneNumber)}
+              </a>
+            ) : (
+              <p className="mt-0.5 whitespace-nowrap text-sm text-muted-foreground">
+                {formatPhoneOrDash(customer?.phoneNumber)}
+              </p>
+            )}
+            <div className="mt-2 sm:hidden">{when}</div>
+          </div>
+          {/* Keng ekranda o'ngda; telefonda raqam ostida — ismni siqmasin. */}
+          <div className="hidden shrink-0 sm:block">{when}</div>
         </div>
 
-        {/* So'rov tafsiloti — har biri o'z qatorida, bitta izoh satri emas. */}
-        <dl className="grid gap-x-6 gap-y-3 rounded-xl bg-muted/40 p-3 text-sm sm:grid-cols-2">
-          <Fact
-            icon={request.fulfillmentMode === 'on_site' ? Home : Factory}
-            label={t('orderRequests.fields.mode')}
-          >
-            {request.fulfillmentMode
-              ? t(`orderRequests.mode.${request.fulfillmentMode}`)
-              : t('orderRequests.notChosen')}
-          </Fact>
-          <Fact icon={Clock} label={t('orderRequests.fields.when')}>
-            {t(`orderRequests.when.${request.preferredWhen}`)}
-          </Fact>
-          <Fact icon={ShoppingBasket} label={t('orderRequests.fields.services')}>
-            {request.services.length ? (
-              <span className="flex flex-wrap gap-1">
-                {request.services.map((s) => (
-                  <Badge key={s.id} variant="outline">
-                    {s.name}
-                  </Badge>
-                ))}
-              </span>
-            ) : (
-              <span className="text-muted-foreground">
-                {t('orderRequests.servicesUnknown')}
-              </span>
-            )}
-          </Fact>
-          <Fact icon={MapPin} label={t('orderRequests.fields.address')}>
-            {address ? <span>{address}</span> : null}
-            {mapHref ? (
-              <a
-                href={mapHref}
-                target="_blank"
-                rel="noreferrer"
-                className={cn('text-primary hover:underline', address && 'ml-2')}
-              >
-                {t('orderRequests.openMap')}
-              </a>
+        {/* So'rovning o'zi — bitta qator chip: o'qish bir qarashda. */}
+        {request.fulfillmentMode || request.services.length || request.preferredWhen !== 'agree' ? (
+          <div className="flex flex-wrap gap-1.5">
+            {request.fulfillmentMode ? (
+              <Chip icon={request.fulfillmentMode === 'on_site' ? Home : Factory} strong>
+                {t(`orderRequests.modeShort.${request.fulfillmentMode}`)}
+              </Chip>
             ) : null}
-            {!address && !mapHref ? (
-              <span className="text-muted-foreground">
-                {t('orderRequests.addressUnknown')}
-              </span>
+            {request.preferredWhen !== 'agree' ? (
+              <Chip icon={Clock} strong>
+                {t(`orderRequests.when.${request.preferredWhen}`)}
+              </Chip>
             ) : null}
-          </Fact>
-          {request.comment ? (
-            <div className="sm:col-span-2">
-              <Fact icon={MessageSquareText} label={t('orderRequests.fields.comment')}>
-                <span className="whitespace-pre-line">{request.comment}</span>
-              </Fact>
-            </div>
-          ) : null}
-        </dl>
-
-        {open ? (
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-            <Button onClick={() => navigate(buildOrderRequestOrderHref(request))}>
-              <ShoppingBasket className="size-4" />
-              {t('orderRequests.actions.openOrder')}
-            </Button>
-            {tel ? (
-              <Button variant="outline" asChild>
-                <a href={tel}>
-                  <PhoneCall className="size-4" />
-                  {t('orderRequests.actions.call')}
-                </a>
-              </Button>
-            ) : null}
-            <Button
-              variant="outline"
-              className="text-destructive hover:text-destructive sm:ml-auto"
-              onClick={onReject}
-            >
-              <Ban className="size-4" />
-              {t('orderRequests.actions.reject')}
-            </Button>
+            {request.services.map((s) => (
+              <Chip key={s.id || s.name}>{s.name}</Chip>
+            ))}
           </div>
-        ) : (
-          <ClosedOutcome request={request} />
-        )}
+        ) : null}
+
+        {address || mapHref ? (
+          <p className="flex items-start gap-2 text-sm">
+            <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            <span className="min-w-0">
+              {address ? <span>{address}</span> : null}
+              {mapHref ? (
+                <a
+                  href={mapHref}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={cn(
+                    'font-medium text-primary hover:underline',
+                    address && 'ml-2',
+                  )}
+                >
+                  {t('orderRequests.openMap')}
+                </a>
+              ) : null}
+            </span>
+          </p>
+        ) : null}
+
+        {request.comment ? (
+          <blockquote className="border-l-2 border-primary/40 pl-3 text-sm text-foreground/80">
+            <span className="whitespace-pre-line">{request.comment}</span>
+          </blockquote>
+        ) : null}
+
+        {open && unknown.length ? (
+          <p className="flex items-start gap-2 text-sm text-muted-foreground">
+            <CircleHelp className="mt-0.5 size-4 shrink-0" />
+            <span>
+              {t('orderRequests.ask.prefix')} {unknown.join(', ')}
+            </span>
+          </p>
+        ) : null}
+
+        <div className="mt-auto border-t border-border/60 pt-4">
+          {open ? (
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+              <Button
+                className="col-span-2 sm:col-span-1"
+                onClick={() => navigate(buildOrderRequestOrderHref(request))}
+              >
+                <ShoppingBasket className="size-4" />
+                {t('orderRequests.actions.openOrder')}
+              </Button>
+              {tel ? (
+                <Button variant="outline" asChild>
+                  <a href={tel}>
+                    <PhoneCall className="size-4" />
+                    {t('orderRequests.actions.call')}
+                  </a>
+                </Button>
+              ) : null}
+              <Button
+                variant="ghost"
+                className="text-muted-foreground hover:text-destructive sm:ml-auto"
+                onClick={onReject}
+              >
+                <Ban className="size-4" />
+                {t('orderRequests.actions.reject')}
+              </Button>
+            </div>
+          ) : (
+            <ClosedOutcome request={request} />
+          )}
+        </div>
       </CardContent>
     </Card>
   );
 }
 
-function Fact({
+function Chip({
   icon: Icon,
-  label,
+  strong = false,
   children,
 }: {
-  icon: typeof Clock;
-  label: string;
+  icon?: typeof Clock;
+  strong?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-w-0 gap-2">
-      <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-      <div className="min-w-0">
-        <dt className="text-xs text-muted-foreground">{label}</dt>
-        <dd className="mt-0.5">{children}</dd>
-      </div>
-    </div>
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm',
+        strong
+          ? 'bg-primary/10 font-medium text-primary'
+          : 'bg-muted text-foreground',
+      )}
+    >
+      {Icon ? <Icon className="size-3.5" /> : null}
+      {children}
+    </span>
   );
 }
 
