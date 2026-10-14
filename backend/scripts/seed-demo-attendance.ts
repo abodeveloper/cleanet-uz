@@ -12,6 +12,11 @@
  *    erta ketgan (Umid), ketishni unutgan (Nodira), kelmagan va kasal
  *    (Doston), joyi shubhali (Jasur), qo'lda tuzatilgan va tarixi bor kun
  *    (Sardor N.).
+ *  - «Belgilamasdan ishlagan»: bugun Sardor A. (yuvuvchi) va Shoxrux
+ *    (joyida yuvuvchi) tizimda ishlayapti, lekin kelgani belgilanmagan;
+ *    o'tgan kunlardan birida ham (6 kun oldin, Sardor A.).
+ *  - «Xodimlar jadvali»: Sardor N. (haydovchi) — joyi tekshirilmaydi
+ *    (shaxsiy), Jahongir — shaxsiy jadval 10:00–19:00.
  *  - «Ish kunlari» kalendari («Faqat ishlagan kuni» maoshda): ish yozuvi,
  *    «Tizimda ishladi» (Sevara, kassir) va «Davomat bilan keldi» — Sardor A.
  *    bir kuni kelib ish qilmagan, bir kuni ishlab davomat belgilamagan.
@@ -161,6 +166,24 @@ async function main() {
       jahongir: byName('Jahongir'),
     };
 
+    // «Xodimlar jadvali» filtrlari bo'sh qolmasin: shaxsiy joy qoidasi va
+    // shaxsiy ish vaqti. Mavjud qo'lda sozlamaning ustiga YOZILMAYDI —
+    // faqat yetishmagan kalit qo'shiladi.
+    for (const [u, extra] of [
+      [U.sardorN, { location: 'free' }],
+      [U.jahongir, { workStart: 600, workEnd: 1140 }],
+    ] as const) {
+      if (!u) continue;
+      const current = (u.attendanceSchedule ?? {}) as Record<string, unknown>;
+      const merged = { ...extra, ...current };
+      if (JSON.stringify(merged) === JSON.stringify(current)) continue;
+      await ds.query(`UPDATE users SET attendance_schedule = $2 WHERE id = $1`, [
+        u.id,
+        JSON.stringify(merged),
+      ]);
+      u.attendanceSchedule = merged as never;
+    }
+
     // Ikki hafta oldin ham ishlagan bo'lsin — aks holda bu kunlar sanalmaydi.
     const empRepo = ds.getRepository(EmploymentPeriod);
     for (const u of users) {
@@ -239,6 +262,9 @@ async function main() {
     // Bugun: kimdir kechikdi, kimdir hali kelmagan.
     set(U.umid, 0, { kind: 'late', minutes: 25 });
     set(U.nilufar, 0, { kind: 'absent' });
+    // Bugun ishlayapti, lekin kelgani belgilanmagan («Belgilamasdan ishlagan»).
+    set(U.sardorA, 0, { kind: 'skip' });
+    set(U.shoxrux, 0, { kind: 'skip' });
 
     const recRepo = ds.getRepository(AttendanceRecord);
     const evRepo = ds.getRepository(AttendanceEvent);
@@ -419,6 +445,34 @@ async function main() {
     const orderRepo = ds.getRepository(Order);
     const itemRepo = ds.getRepository(OrderItem);
     const logRepo = ds.getRepository(OrderItemWorkLog);
+    /**
+     * Xodim nomidan buyurtma jurnaliga amal. Xom SQL — xabar navbatiga
+     * (outbox) TUSHMAYDI, ya'ni demo bildirishnoma yog'dirmaydi. `created_at`
+     * mintaqasiz ustun: vaqt bazaning o'z mintaqasiga o'giriladi.
+     */
+    const activity = (orderId: string, itemId: string, u: User, when: Date) =>
+      ds.query(
+        `INSERT INTO order_activity_logs
+           (company_id, order_id, order_item_id, activity_type, performed_by_id,
+            performed_by_role, metadata, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7,
+                 $8::timestamptz AT TIME ZONE current_setting('TimeZone'),
+                 $8::timestamptz AT TIME ZONE current_setting('TimeZone'))`,
+        [
+          companyId,
+          orderId,
+          itemId,
+          OrderActivityType.ITEM_STATUS_CHANGED,
+          u.id,
+          u.role,
+          JSON.stringify({
+            fromStatus: OrderLifecycleStatus.QUEUED,
+            toStatus: OrderLifecycleStatus.WASHING,
+            seed: MARK,
+          }),
+          when.toISOString(),
+        ],
+      );
     const price = Number(gilam.pricePerUnit);
     const areas = [6, 8, 9.5, 12, 7.5, 10, 6.5, 11];
     const washers = [U.azizbek, U.umid, U.sardorA].filter((u): u is User => !!u);
@@ -478,6 +532,9 @@ async function main() {
             kpiCounted: true,
           } as Partial<OrderItem>),
         );
+        // Yuvuvchining tizimdagi amali — «Bugun» shu jurnaldan «ishlagan»ni
+        // biladi (Sardor A., 6 kun oldin: davomatsiz ishlagan kun).
+        await activity(order.id, item.id, washer, washedAt);
         await logRepo.save(
           logRepo.create({
             companyId,
@@ -526,8 +583,57 @@ async function main() {
       }
     }
 
+    // ── 5. Bugun: belgilamasdan ishlayotganlar ────────────────────
+    let unmarked = 0;
+    const todayWorkers = [
+      { u: U.sardorA, minute: 9 * 60 + 14 },
+      { u: U.shoxrux, minute: 10 * 60 + 3 },
+    ];
+    for (const { u, minute } of todayWorkers) {
+      if (!u) continue;
+      const schedule = resolveSchedule(rules, u.attendanceSchedule);
+      if (!isWorkDay(schedule, today)) continue;
+      // Hali bo'lmagan vaqtga amal yozilmaydi: ertalab ishga tushirilsa —
+      // hozirdan 20 daqiqa oldin.
+      const m = Math.min(minute, nowMinute - 20);
+      if (m < 0 || taken.has(`${u.id}|${today}`)) continue;
+      const orderNumber = await orderNumbers.getNextOrderNumber(companyId);
+      const area = areas[unmarked % areas.length];
+      const order = await orderRepo.save(
+        orderRepo.create({
+          companyId,
+          orderNumber,
+          customerId: customers[(orderCount + unmarked) % customers.length].id,
+          status: OrderLifecycleStatus.WASHING,
+          operatorId: U.dilnoza?.id ?? null,
+          pickedUpAt: at(today, 8, 0),
+          subtotalAmount: (area * price).toFixed(2),
+          totalAmount: (area * price).toFixed(2),
+          paidAmount: '0.00',
+          notes: ORDER_NOTE,
+          createdAt: at(today, 7, 50),
+        } as Partial<Order>),
+      );
+      const item = await itemRepo.save(
+        itemRepo.create({
+          companyId,
+          orderId: order.id,
+          serviceId: gilam.id,
+          shortId: orderNumbers.buildShortId(orderNumber, 1),
+          area: area.toFixed(2),
+          quantity: 1,
+          unitPrice: price.toFixed(2),
+          itemStatus: OrderLifecycleStatus.WASHING,
+          workerId: u.id,
+        } as Partial<OrderItem>),
+      );
+      await activity(order.id, item.id, u, at(today, Math.floor(m / 60), m % 60));
+      unmarked += 1;
+    }
+
     console.log(`✅ Davomat: ${recordCount} ta yozuv (${start} — ${today})`);
     console.log(`✅ Ish: ${orderCount} ta buyurtma, yuvish va qadoqlash yozuvlari`);
+    console.log(`✅ Bugun belgilamasdan ishlayotgan: ${unmarked} kishi`);
     console.log('ℹ️  «Faqat ishlagan kuni»: Sevara (kassir) va Sardor Aliyev; davomat sozlamasida «ish kuni sanalsin» yoqildi.');
   } finally {
     await app.close();
