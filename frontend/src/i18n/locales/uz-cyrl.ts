@@ -11258,6 +11258,7 @@ export const uzCyrl: TranslationSchema = {
     },
     board: {
       rejectedAttempts: 'Юз мос келмаган уриниш: {{count}}',
+      openDay: 'Кунни тўлиқ кўриш',
       manual: {
         in: 'Келиш қўлда:',
         out: 'Кетиш қўлда:',

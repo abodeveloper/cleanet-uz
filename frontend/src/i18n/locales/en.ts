@@ -11218,6 +11218,7 @@ export const en: TranslationSchema = {
     },
     board: {
       rejectedAttempts: 'Face-mismatch attempts: {{count}}',
+      openDay: 'Open the day',
       manual: {
         in: 'Arrival, manual:',
         out: 'Departure, manual:',

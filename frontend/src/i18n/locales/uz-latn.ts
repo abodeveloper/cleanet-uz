@@ -11293,6 +11293,7 @@ export const uzLatn = {
     },
     board: {
       rejectedAttempts: 'Yuz mos kelmagan urinish: {{count}}',
+      openDay: 'Kunni to‘liq ko‘rish',
       manual: {
         in: 'Kelish qo‘lda:',
         out: 'Ketish qo‘lda:',

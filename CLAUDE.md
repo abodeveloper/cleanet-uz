@@ -2912,6 +2912,13 @@ Qaytarma. Hozirgi shakl:
   bo'lgan oraliq variantda matn ekran o'rtasida suzib qolardi; ustunlar
   bir chiziqda bo'lgani ma'qul topildi. Alohida filtr, chiziq va holat
   belgisi YO'Q.
+- **«Bugun» dan kun TO'LIQ ochiladi** (`PersonDayDialog`): xodim ismi,
+  qator menyusidagi «Kunni to'liq ko'rish» va «Yuz mos kelmagan urinish»
+  belgisi — «Oy bo'yicha» dagi AYNAN o'sha oynani shu kun tanlangan holda
+  ochadi (vaqt, usul, joy va xarita, surat, sabab, tarix). Ilgari jadvalda
+  faqat qisqa ma'lumot bor edi va to'liq ko'rish uchun boshqa tabga o'tib,
+  xodimni qayta izlash kerak edi (foydalanuvchi: «to'liq imkoniyat yo'q»).
+  Ikkinchi nusxa YOZILMAGAN — oy ma'lumoti olinib, o'sha komponent ochiladi.
 - **«Tabel»:** tepada oy xulosasi (`monthVerdict`), keyin har xodimga
   BITTA qator: oyi so'z bilan (`personMonthNotes`) va to'rt raqam (kelgan
   kun, kechikish, kelmagan, ishlangan vaqt). Kamchiligi borlar tepada.

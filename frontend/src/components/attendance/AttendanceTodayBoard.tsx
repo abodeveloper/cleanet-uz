@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   AlarmClock,
   CalendarClock,
+  CalendarDays,
   CircleCheck,
   DoorOpen,
   Hourglass,
@@ -56,6 +57,7 @@ import {
 } from '@/modules/attendance';
 import { useAuthStore } from '@/stores/auth-store';
 import { AttendancePhotoButton } from './AttendancePhotoButton';
+import { PersonDayDialog } from './PersonDayDialog';
 import { AttendanceVerdictCard, PeriodSwitcher } from './AttendanceVerdictCard';
 import {
   AttendancePhotoLightbox,
@@ -125,6 +127,10 @@ export function AttendanceTodayBoard() {
   const today = businessToday();
   const [date, setDate] = useState(today);
   const [editing, setEditing] = useState<AttendanceEditTarget | null>(null);
+  // Xodimning shu kuni to'liq — «Oy bo'yicha» ga o'tmasdan.
+  const [dayOf, setDayOf] = useState<string | null>(null);
+  // Kalendardan boshqa kun tuzatilsa — sarlavha o'sha kunniki.
+  const [editLabel, setEditLabel] = useState<string | null>(null);
   const [scheduling, setScheduling] = useState<AttendanceScheduleTarget | null>(null);
   const [photo, setPhoto] = useState<AttendancePhotoTarget | null>(null);
   const { data, isLoading } = useAttendanceToday(date === today ? undefined : date);
@@ -216,14 +222,18 @@ export function AttendanceTodayBoard() {
     return (
       <TableRow key={r.userId}>
         <TableCell>
-          <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setDayOf(r.userId)}
+            className="-m-1.5 flex items-center gap-3 rounded-lg p-1.5 text-left transition hover:bg-muted/60"
+          >
             <UserAvatar avatarUrl={r.avatarUrl} fullName={r.fullName} className="size-10" />
             <PersonCell
               name={r.fullName}
               role={r.role}
               roleLabel={labels.roles[r.role as keyof typeof labels.roles]}
             />
-          </div>
+          </button>
         </TableCell>
 
         {rec?.checkInAt ? (
@@ -302,12 +312,13 @@ export function AttendanceTodayBoard() {
               Yorliqsiz turganda «bu ikkisi nima?» degan savol tug'ilgan. */}
           <div className="max-w-72 space-y-1.5 text-xs">
             {(r.rejectedAttempts ?? 0) > 0 && (
-              <Link
-                to={`/attendance?view=timesheet&user=${r.userId}&date=${data.workDate}`}
+              <button
+                type="button"
+                onClick={() => setDayOf(r.userId)}
                 className="inline-flex rounded-full bg-destructive/10 px-2 py-0.5 font-medium whitespace-nowrap text-destructive hover:bg-destructive/15"
               >
                 {t('attendance.board.rejectedAttempts', { count: r.rejectedAttempts ?? 0 })}
-              </Link>
+              </button>
             )}
             {(late || early) && (
               <div className="flex flex-wrap gap-1.5">
@@ -380,6 +391,10 @@ export function AttendanceTodayBoard() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => setDayOf(r.userId)}>
+                  <CalendarDays className="size-4" />
+                  {t('attendance.board.openDay')}
+                </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => edit(r)}>
                   <Pencil className="size-4" />
                   {t('attendance.edit.title')}
@@ -531,11 +546,26 @@ export function AttendanceTodayBoard() {
       )}
 
       {photo && <AttendancePhotoLightbox target={photo} onClose={() => setPhoto(null)} />}
+      {dayOf && !editing && data && (
+        <PersonDayDialog
+          userId={dayOf}
+          date={data.workDate}
+          onClose={() => setDayOf(null)}
+          onEditDay={(day) => {
+            const person = data.rows.find((x) => x.userId === dayOf);
+            setEditLabel(formatDateAbsolute(`${day.workDate}T12:00:00+05:00`));
+            setEditing({ userId: dayOf, fullName: person?.fullName ?? '', day });
+          }}
+        />
+      )}
       {editing && (
         <AttendanceRecordDialog
           target={editing}
-          dateLabel={dateLabel}
-          onClose={() => setEditing(null)}
+          dateLabel={editLabel ?? dateLabel}
+          onClose={() => {
+            setEditing(null);
+            setEditLabel(null);
+          }}
         />
       )}
       {scheduling && (

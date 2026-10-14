@@ -424,6 +424,18 @@ describe('davomat — tarjimalar va ulanish', () => {
     expect(hasOwnHours({ workDays: [1] })).toBe(true);
   });
 
+  it('«Bugun» dan xodimning kuni TO‘LIQ ochiladi — boshqa tabga o‘tmasdan', () => {
+    // Ilgari to'liq ma'lumot (joy, xarita, sabab, tarix) faqat «Oy bo'yicha»
+    // da edi va u yerga o'tib, xodimni qayta izlash kerak edi.
+    const board = read('components', 'attendance', 'AttendanceTodayBoard.tsx');
+    expect(board).toContain('<PersonDayDialog');
+    expect(board).not.toContain('view=timesheet&user=');
+    // Ikkinchi nusxa yozilmagan — «Oy bo'yicha» dagi o'sha oyna.
+    expect(read('components', 'attendance', 'PersonDayDialog.tsx')).toContain(
+      '<AttendanceMonthDialog',
+    );
+  });
+
   it('eslatma faqat ish vaqti atrofida: bir soat oldindan ish tugaguncha', () => {
     const day = { workStart: 540, workEnd: 1080 };
     expect(isReminderTime(day, 120)).toBe(false); // 02:00

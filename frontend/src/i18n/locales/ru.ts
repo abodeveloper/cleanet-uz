@@ -11227,6 +11227,7 @@ export const ru: TranslationSchema = {
     },
     board: {
       rejectedAttempts: 'Попыток с несовпавшим лицом: {{count}}',
+      openDay: 'Открыть день',
       manual: {
         in: 'Приход вручную:',
         out: 'Уход вручную:',
