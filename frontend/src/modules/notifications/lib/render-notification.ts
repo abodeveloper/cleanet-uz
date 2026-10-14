@@ -69,6 +69,8 @@ const TYPE_TO_MSG: Record<string, string> = {
   followup_reminder: 'followup_reminder',
   quality_call_reminder: 'quality_call_reminder',
   quality_complaint: 'quality_complaint',
+  customer_rating_low: 'customer_rating_low',
+  bot_order_request: 'bot_order_request',
   express_waiting: 'express_waiting',
   urgent_waiting: 'urgent_waiting',
   order_marked_urgent: 'order_marked_urgent',
@@ -453,6 +455,14 @@ export function useRenderNotification() {
           : `${formatDateAbsolute(data.periodFrom)} — ${formatDateAbsolute(data.periodTo)}`;
     } else if (typeof data.dayKey === 'string') {
       params.period = formatDateAbsolute(data.dayKey);
+    }
+    // Botdan so'rov: mijoz tanlagan qulay vaqt — kod (`today` …).
+    if (
+      data.botWhen === 'today' ||
+      data.botWhen === 'tomorrow' ||
+      data.botWhen === 'agree'
+    ) {
+      params.botWhen = t(`notif.fmt.botWhen.${data.botWhen}`);
     }
     // Birlik — XOM kod keladi (`sqm` / `orders`), matni foydalanuvchi tilida.
     if (data.unit === 'sqm' || data.unit === 'orders') {

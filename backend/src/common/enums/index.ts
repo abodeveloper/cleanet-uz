@@ -590,6 +590,8 @@ export enum OrderActivityType {
   /** Click/terminal qisman/to‘liq rad — farq jarima yoki mijoz qarzi. */
   PAYMENT_HANDOVER_REJECTED = 'payment_handover_rejected',
   ORDER_CLOSED = 'order_closed',
+  /** Mijoz botda buyurtmaga baho qo'ydi (1–5, past bahoda izoh). */
+  CUSTOMER_RATED = 'customer_rated',
   ORDER_CANCELLED = 'order_cancelled',
   ORDER_SPLIT = 'order_split',
   ORDER_CLAIMED = 'order_claimed',

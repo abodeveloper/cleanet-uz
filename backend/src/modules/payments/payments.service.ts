@@ -2662,11 +2662,15 @@ export class PaymentsService {
    * Buyurtma uchun Click havola/QR. PENDING to‘lov yaratiladi; paidAmount
    * Complete webhook’da oshadi (pul hali kelmagan).
    * `asAdvance` — olib kelish avansi (type ADVANCE).
+   *
+   * `actor = null` — mijozning O'ZI (Telegram botdan) to'laydi. Unga faqat
+   * qoldiqni to'lash ochiq: avans summasini xodim mijoz bilan kelishadi.
    */
   async createOrderClickCheckout(
     orderId: string,
     dto: OrderClickCheckoutDto,
-    actor: AuthUser,
+    actor: AuthUser | null,
+    opts: { returnUrl?: string | null } = {},
   ) {
     const companyId = this.tenantService.requireCompanyId();
     const ready = await this.companyClick.isCheckoutReady(companyId);
@@ -2690,6 +2694,9 @@ export class PaymentsService {
       }
 
       if (asAdvance) {
+        if (!actor) {
+          throw new BadRequestException('Avans faqat xodim orqali olinadi');
+        }
         await this.assertAdvanceCollectionWindow(order, actor, companyId);
         if (!order.items.length) {
           throw new BadRequestException('Avval mijoz buyumlarini kiriting');
@@ -2768,7 +2775,7 @@ export class PaymentsService {
         previousAmount = reusable.amount;
         reusable.amount = amountStr;
         reusable.type = paymentType;
-        reusable.recordedById = actor.userId;
+        reusable.recordedById = actor?.userId ?? null;
         // Summa o‘zgadi — eski Prepare izi Click Complete ni chalkashtirmasin.
         reusable.externalPrepareId = null;
         payment = await manager.save(reusable);
@@ -2808,7 +2815,7 @@ export class PaymentsService {
             type: paymentType,
             status: PaymentStatus.PENDING,
             externalProvider: 'click',
-            recordedById: actor.userId,
+            recordedById: actor?.userId ?? null,
             collectedById: null,
             receiptUrl: null,
           }),
@@ -2818,9 +2825,13 @@ export class PaymentsService {
       const frontendUrl =
         this.config.get<string>('FRONTEND_URL')?.trim().replace(/\/+$/, '') ||
         null;
-      const returnUrl = frontendUrl
-        ? `${frontendUrl}/orders/${order.id}?clickPaid=1`
-        : null;
+      // Mijoz botdan to'lasa — botga qaytadi, xodim sahifasiga emas.
+      const returnUrl =
+        opts.returnUrl !== undefined
+          ? opts.returnUrl
+          : frontendUrl
+            ? `${frontendUrl}/orders/${order.id}?clickPaid=1`
+            : null;
 
       const paymentUrl = buildClickPaymentUrl({
         serviceId: cfg.serviceId as string,
@@ -2835,8 +2846,8 @@ export class PaymentsService {
           {
             orderId: order.id,
             activityType: OrderActivityType.PAYMENT_COLLECTED_BY_DRIVER,
-            performedById: actor.userId,
-            performedByRole: actor.role,
+            performedById: actor?.userId ?? null,
+            performedByRole: actor?.role ?? 'customer',
             metadata: {
               amount: payment.amount,
               ...(previousAmount != null ? { oldAmount: previousAmount } : {}),

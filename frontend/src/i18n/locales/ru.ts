@@ -5535,6 +5535,7 @@ export const ru: TranslationSchema = {
       qualityHistory: 'Результаты оценки',
     },
     scheduledBadge: 'Запланированный звонок',
+    botRequestBadge: 'Заявка из бота',
     queueTab: {
       description: 'Обратные звонки с указанным временем — перезвоните клиенту в назначенный момент',
     },
@@ -5959,6 +5960,8 @@ export const ru: TranslationSchema = {
       paymentCancelled: 'Оплата отменена: {{amount}}',
       paymentHandoverConfirmed: 'Наличные приняты в кассе: {{amount}} (водитель: {{driver}})',
       orderClosed: 'Заказ закрыт',
+      customerRated: 'Клиент оценил в боте: {{rating}}/5',
+      customerRatedComment: ' · комментарий: {{comment}}',
       orderSplit: 'Создан подзаказ: №{{number}} ({{count}} предм.)',
       rackNote: 'Стеллаж: {{rack}}',
       evidenceLink: 'Открыть фото доказательства',
@@ -8634,6 +8637,7 @@ export const ru: TranslationSchema = {
         payment_collected_by_driver: 'Оплата водителем',
         payment_handover_confirmed: 'Сдача в кассу',
         order_closed: 'Закрыт',
+        customer_rated: 'Оценка клиента',
         order_cancelled: 'Отменён',
         order_split: 'Разделён',
         order_claimed: 'Взят',
@@ -9587,6 +9591,19 @@ export const ru: TranslationSchema = {
         hint: 'Минимум 30, максимум 3650 дней. По умолчанию: 365.',
       },
       customerBot: {
+        features: {
+          title: 'Возможности бота',
+          description: 'Что клиент может делать в боте. Бот платформы тоже учитывает эти настройки.',
+          ordering: 'Приём заказов через бота',
+          orderingHint: 'Клиент отправляет заявку через «Оформить заказ» — она попадает в «Запланированные звонки», оператор звонит и оформляет заказ.',
+          rating: 'Просить оценку после закрытия заказа',
+          ratingHint: 'Клиент ставит 1–5 звёзд. При оценке 3 и ниже бот просит комментарий, руководителю приходит уведомление.',
+          hours: 'Часы работы для клиентов',
+          hoursHint: 'Показываются в «Контакты» бота. На заявку в нерабочее время бот ответит, что оператор позвонит в рабочие часы.',
+          open: 'Открытие',
+          close: 'Закрытие',
+          weekdays: { 1: 'Пн', 2: 'Вт', 3: 'Ср', 4: 'Чт', 5: 'Пт', 6: 'Сб', 7: 'Вс' },
+        },
         title: 'Telegram-бот для клиентов',
         description:
           'Опционально. Если пусто — клиенты в боте Cleanet. Свой бот — только для клиентов; сотрудники остаются в Cleanet.',
@@ -10474,6 +10491,16 @@ export const ru: TranslationSchema = {
         who: 'Оператор и руководитель',
         when: 'Когда клиент выразил недовольство во время звонка по качеству',
       },
+      bot_order_request: {
+        text: 'Клиент оставил заявку в Telegram-боте — позвоните',
+        who: 'Операторы (если операторов нет — руководитель и менеджер)',
+        when: 'Когда клиент отправляет заявку «Оформить заказ» в боте',
+      },
+      customer_rating_low: {
+        text: 'Клиент поставил в боте низкую оценку (1–3)',
+        who: 'Руководитель и менеджер',
+        when: 'Когда после закрытия заказа клиент ставит в боте 3 или ниже',
+      },
       money_transfer_pending: {
         text: 'Вам передали деньги — примите',
         who: 'Владелец кассы-получателя (кассир, руководитель)',
@@ -10793,6 +10820,7 @@ export const ru: TranslationSchema = {
   },
   notif: {
     fmt: {
+      botWhen: { today: 'Сегодня', tomorrow: 'Завтра', agree: 'согласует с оператором' },
       andMore: '… и ещё {{count}} чел.',
       days: '{{n}} дн.',
       daysHours: '{{d}} дн. {{h}} ч.',
@@ -10880,6 +10908,9 @@ export const ru: TranslationSchema = {
     followup_reminder: { title: 'Время повторного контакта', body: 'Клиент: {{name}} · Тел: {{phone}}' },
     quality_call_reminder: { title: 'Звонок для оценки качества', body: 'Клиент: {{name}} · Тел: {{phone}}' },
     quality_complaint: { title: 'Жалоба на качество — {{name}}', body: 'Клиент недоволен качеством услуги.' },
+    bot_order_request: { title: 'Заявка на заказ из бота', body: 'Клиент: {{customer}} · Тел: {{phone}} · Услуги: {{services}} · Удобное время: {{botWhen}} · Позвоните и оформите заказ' },
+    bot_order_request_new: { title: 'Новый клиент оставил заявку в боте', body: 'Клиент: {{customer}} · Тел: {{phone}} · Услуги: {{services}} · Удобное время: {{botWhen}} · Позвоните и оформите заказ' },
+    customer_rating_low: { title: 'Клиент поставил низкую оценку — #{{n}}', body: 'Оценка: {{rating}}/5 · Клиент: {{customer}} · Тел: {{phone}} · Комментарий: {{comment}}' },
     express_waiting: { title: 'Экспресс-заказ ещё не взяли — #{{n}}', body: 'Ждёт уже {{remaining}} · Клиент: {{customer}} · Возьмите себе.' },
     express_stuck_wash: { title: '⚡ Срочная мойка ждёт — #{{n}}', body: 'У кого: {{holder}} · Завершите в первую очередь.' },
     express_stuck_pack: { title: '⚡ Срочная упаковка ждёт — #{{n}}', body: 'У кого: {{holder}} · Завершите в первую очередь.' },

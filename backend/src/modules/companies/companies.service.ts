@@ -1,3 +1,4 @@
+import { sanitizeCustomerBotSettings } from '../../common/settings/customer-bot';
 import { createHash, randomBytes } from 'crypto';
 import {
   BadRequestException,
@@ -230,6 +231,7 @@ export class CompaniesService {
       actionPermissions: company.actionPermissions,
       fieldRules: company.fieldRules,
       timingRules: resolveAllTimings(company.timingRules),
+      customerBotSettings: sanitizeCustomerBotSettings(company.customerBotSettings),
       packagingRacks: resolvePackagingRacks(company.packagingRacks),
       dryingLocations: resolveExpressSlots(company.dryingLocations),
       intakeLocations: resolveExpressSlots(company.intakeLocations),
@@ -601,6 +603,11 @@ export class CompaniesService {
       company.fieldRules = sanitizeFieldRules(dto.fieldRules);
     }
 
+    if (dto.customerBotSettings !== undefined) {
+      company.customerBotSettings = sanitizeCustomerBotSettings(
+        dto.customerBotSettings,
+      );
+    }
     if (dto.timingRules !== undefined) {
       company.timingRules = sanitizeTimingRules(dto.timingRules);
     }
@@ -990,6 +997,7 @@ export class CompaniesService {
       actionPermissions: company.actionPermissions ?? {},
       fieldRules: company.fieldRules ?? {},
       timingRules: resolveAllTimings(company.timingRules),
+      customerBotSettings: sanitizeCustomerBotSettings(company.customerBotSettings),
       packagingRacks: resolvePackagingRacks(company.packagingRacks),
       dryingLocations: resolveExpressSlots(company.dryingLocations),
       intakeLocations: resolveExpressSlots(company.intakeLocations),

@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { NotificationChannel } from '../../../common/enums';
 import { Company } from '../../../entities/company.entity';
+import { TelegramChatPref } from '../../../entities/telegram-chat-pref.entity';
 import { companyHasCustomerBot } from '../../companies/company-telegram.util';
 import { PlatformSettingsService } from '../../platform-settings/platform-settings.service';
 import {
@@ -24,7 +25,20 @@ export class TelegramChannel implements ExternalChannel {
     private readonly platform: PlatformSettingsService,
     @InjectRepository(Company)
     private readonly companyRepo: Repository<Company>,
+    @InjectRepository(TelegramChatPref)
+    private readonly prefRepo: Repository<TelegramChatPref>,
   ) {}
+
+  /**
+   * Mijoz xabari uning tilida: router ikkala matnni tayyorlaydi
+   * (`meta.textRu`), tanlov shu yerda — chatning saqlangan tili bo'yicha.
+   */
+  private async localizedText(message: OutboundMessage): Promise<string> {
+    const textRu = message.meta?.textRu;
+    if (typeof textRu !== 'string' || !textRu) return message.text;
+    const pref = await this.prefRepo.findOne({ where: { chatId: message.to } });
+    return pref?.locale === 'ru' ? textRu : message.text;
+  }
 
   async send(message: OutboundMessage): Promise<void> {
     const audience = String(message.meta?.audience ?? '');
@@ -55,7 +69,10 @@ export class TelegramChannel implements ExternalChannel {
       );
       return;
     }
-    await this.dispatch(message, token);
+    await this.dispatch(
+      { ...message, text: isCustomer ? await this.localizedText(message) : message.text },
+      token,
+    );
   }
 
   private async dispatch(
@@ -73,6 +90,9 @@ export class TelegramChannel implements ExternalChannel {
             text: message.text,
             parse_mode: 'HTML',
             disable_web_page_preview: true,
+            ...(message.meta?.replyMarkup
+              ? { reply_markup: message.meta.replyMarkup }
+              : {}),
           }),
         },
       );

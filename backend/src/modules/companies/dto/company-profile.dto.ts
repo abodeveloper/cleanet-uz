@@ -126,6 +126,21 @@ export class UpdateCompanyProfileDto {
   timingRules?: Record<string, number>;
 
   /**
+   * Mijoz boti: buyurtma so'rovi, baho va mijozlar uchun ish vaqti.
+   * Shakl serverda tozalanadi (`sanitizeCustomerBotSettings`).
+   */
+  @ApiPropertyOptional({
+    example: {
+      ordering: true,
+      rating: true,
+      hours: { days: [1, 2, 3, 4, 5, 6], open: 540, close: 1080 },
+    },
+  })
+  @IsOptional()
+  @IsObject()
+  customerBotSettings?: Record<string, unknown>;
+
+  /**
    * Qadoqlash javoni sxemasi:
    * matritsa — `{ "mode": "grid", "rows": 3, "columns": 4 }` (12 joy),
    * chiziqli — `{ "mode": "linear", "rows": 5 }` (A…E).

@@ -21,6 +21,16 @@ import { OrderItem } from '../../entities/order-item.entity';
 import { NotificationRecipientsService } from './notification-recipients.service';
 import { RoutedNotification, RoutingResult } from './notification.types';
 import { COPY } from '../telegram-bot/telegram-copy';
+import {
+  CUSTOMER_COPY,
+  ratingKeyboard,
+} from '../telegram-bot/telegram-customer-copy';
+import { withBotLocale } from '../telegram-bot/telegram-locale';
+import { formatBusinessDate } from '../telegram-bot/telegram-order-format';
+import {
+  LOW_RATING_MAX,
+  sanitizeCustomerBotSettings,
+} from '../../common/settings/customer-bot';
 import { notificationEmoji } from './notification-emoji';
 import { actorLabelUz, paymentMethodLabelUz } from './notification-actor';
 import { formatSom } from '../../common/utils/money.util';
@@ -308,8 +318,14 @@ export class NotificationRouterService {
           result,
           order,
           isOnSite || event.activityType === OrderActivityType.ON_SITE_EN_ROUTE
-            ? `Yuvuvchimiz #${n} buyurtmangiz uchun tashrifga yo'lga chiqdi.`
-            : `Haydovchimiz #${n} buyurtmangizni olish uchun yo'lga chiqdi.`,
+            ? {
+                uz: `Yuvuvchimiz #${n} buyurtmangiz uchun tashrifga yo'lga chiqdi.`,
+                ru: `Наш мастер выехал к вам по заказу #${n}.`,
+              }
+            : {
+                uz: `Haydovchimiz #${n} buyurtmangizni olish uchun yo'lga chiqdi.`,
+                ru: `Наш водитель выехал за заказом #${n}.`,
+              },
           isOnSite || event.activityType === OrderActivityType.ON_SITE_EN_ROUTE
             ? 'customer_onsite_visit'
             : 'customer_pickup',
@@ -589,14 +605,25 @@ export class NotificationRouterService {
           await this.notifyCustomer(
             result,
             order,
-            `#${n} buyurtmangiz yetkazish vaqti yangilandi${whenStr ? ': ' + whenStr : ''}.`,
+            {
+              uz: `#${n} buyurtmangiz yetkazish vaqti yangilandi${whenStr ? ': ' + whenStr : ''}.`,
+              ru: (() => {
+                const ruWhen = withBotLocale('ru', () =>
+                  formatBusinessDate(order.deliveryScheduledAt),
+                );
+                return `Время доставки заказа #${n} изменено${ruWhen ? ': ' + ruWhen : ''}.`;
+              })(),
+            },
             'customer_delivery',
           );
         } else if (isInitialSchedule || firstSchedule) {
           await this.notifyCustomer(
             result,
             order,
-            `Hurmatli mijoz, #${n} buyurtmangiz yetkazishga tayyor.`,
+            {
+              uz: `Hurmatli mijoz, #${n} buyurtmangiz yetkazishga tayyor.`,
+              ru: `Уважаемый клиент, заказ #${n} готов к доставке.`,
+            },
             'customer_delivery',
           );
         }
@@ -608,7 +635,10 @@ export class NotificationRouterService {
         await this.notifyCustomer(
           result,
           order,
-          `Buyurtmangiz #${n} yetkazish uchun yo'lga chiqdi.`,
+          {
+            uz: `Buyurtmangiz #${n} yetkazish uchun yo'lga chiqdi.`,
+            ru: `Заказ #${n} уже в пути к вам.`,
+          },
           'customer_delivery',
         );
         break;
@@ -1043,11 +1073,28 @@ export class NotificationRouterService {
             ...(debt > 0 ? { debt } : {}),
           }),
         });
+        // Baho — faqat Telegram'da (SMS'da tugma yo'q) va korxona yoqqan
+        // bo'lsa. Joyida yuvishda ham so'raladi: xizmat sifati bir xil savol.
+        const askRating =
+          order.customerRating == null &&
+          (await this.ratingEnabled(companyId));
         await this.notifyCustomer(
           result,
           order,
-          `#${n} buyurtmangiz yakunlandi. Xizmatimizdan foydalanganingiz uchun rahmat!`,
+          {
+            uz: `#${n} buyurtmangiz yakunlandi. Xizmatimizdan foydalanganingiz uchun rahmat!`,
+            ru: `Заказ #${n} завершён. Спасибо, что выбрали нас!`,
+          },
           'customer_ready',
+          askRating
+            ? {
+                telegramFooter: {
+                  uz: withBotLocale('uz', () => CUSTOMER_COPY.ratePrompt()),
+                  ru: withBotLocale('ru', () => CUSTOMER_COPY.ratePrompt()),
+                },
+                replyMarkup: ratingKeyboard(order.id),
+              }
+            : undefined,
         );
         break;
       }
@@ -1689,6 +1736,38 @@ export class NotificationRouterService {
         break;
       }
 
+      // Mijoz botda baho qo'ydi. Faqat PAST baho xabar bo'ladi — yaxshi
+      // baho uchun har safar xabar rahbarni shovqinga ko'mardi (u buyurtma
+      // tarixida ko'rinadi). Rahbar QARORI kerak: kuzatuvchi darajasi yo'q.
+      case OrderActivityType.CUSTOMER_RATED: {
+        const rating = this.metaNum(event, 'rating');
+        if (rating == null || rating > LOW_RATING_MAX) break;
+        const comment = this.metaStr(event, 'comment');
+        const staff = await this.recipients.byRoles(companyId, [
+          UserRole.COMPANY_ADMIN,
+          UserRole.MANAGER,
+        ]);
+        this.addAll(result, staff, {
+          category: NotificationCategory.SYSTEM,
+          type: 'customer_rating_low',
+          title: `Mijoz past baho qo'ydi — #${n}`,
+          body: facts(
+            `Baho: ${rating}/5`,
+            customerLine,
+            order.customer?.phoneNumber ? `Tel: ${order.customer.phoneNumber}` : null,
+            comment ? `Izoh: ${comment}` : null,
+          ),
+          data: data('customer_rating_low', {
+            rating,
+            ...(comment ? { comment } : {}),
+            ...(order.customer?.phoneNumber
+              ? { phone: order.customer.phoneNumber }
+              : {}),
+          }),
+        });
+        break;
+      }
+
       case OrderActivityType.LOSS_CASE_RESOLVED: {
         // Natija — rahbarga: yo'qotish qanday yopilgani (tovon to'landimi,
         // zararga yozildimi) moliyaviy qaror va u nazoratda qolishi kerak.
@@ -2110,34 +2189,49 @@ export class NotificationRouterService {
     }
   }
 
+  /**
+   * Mijozga xabar. Telegram'da mijoz tanlagan tilda (`TelegramChannel`
+   * `meta.textRu` dan tanlaydi), SMS esa o'zbekcha — u yerda til tanlovi
+   * yo'q.
+   */
   private async notifyCustomer(
     result: RoutingResult,
     order: Order,
-    text: string,
+    message: string | { uz: string; ru: string },
     topic: string,
+    extra?: {
+      /** Faqat Telegram matni ostidagi qator (masalan «Baholang»). */
+      telegramFooter?: { uz: string; ru: string };
+      replyMarkup?: Record<string, unknown>;
+    },
   ) {
     const customer = order.customer;
     if (!customer) return;
+    const text = typeof message === 'string' ? message : message.uz;
+    const textRu = typeof message === 'string' ? null : message.ru;
 
     const companyName = await this.resolveCompanyName(order.companyId);
     const companyPrefix = companyName ? `[${companyName}] ` : '';
     const smsBody = `${companyPrefix}${text}`;
 
     if (customer.telegramChatId) {
+      const emoji = notificationEmoji({ topic });
+      const card = (heading: string, footer?: string) =>
+        COPY.notify(companyName, heading, null, emoji) +
+        (footer ? `\n\n${footer}` : '');
       result.outbound.push({
         channel: NotificationChannel.TELEGRAM,
         topic,
         to: customer.telegramChatId,
-        text: COPY.notify(
-          companyName,
-          text,
-          null,
-          notificationEmoji({ topic }),
-        ),
+        text: card(text, extra?.telegramFooter?.uz),
         meta: {
           orderId: order.id,
           orderNumber: order.orderNumber,
           audience: 'customer',
+          ...(textRu
+            ? { textRu: card(textRu, extra?.telegramFooter?.ru) }
+            : {}),
+          ...(extra?.replyMarkup ? { replyMarkup: extra.replyMarkup } : {}),
         },
       });
       return;
@@ -2152,6 +2246,14 @@ export class NotificationRouterService {
       text: smsBody,
       meta: { orderId: order.id, orderNumber: order.orderNumber },
     });
+  }
+
+  private async ratingEnabled(companyId: string): Promise<boolean> {
+    const company = await this.companyRepo.findOne({
+      where: { id: companyId },
+      select: ['id', 'customerBotSettings'],
+    });
+    return sanitizeCustomerBotSettings(company?.customerBotSettings).rating;
   }
 
   private async resolveCompanyName(companyId: string): Promise<string | null> {

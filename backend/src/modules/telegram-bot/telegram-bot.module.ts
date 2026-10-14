@@ -4,9 +4,18 @@ import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import { CustomerLocationUpdate } from '../../entities/customer-location-update.entity';
 import { Order } from '../../entities/order.entity';
+import { Service } from '../../entities/service.entity';
 import { TelegramBotSession } from '../../entities/telegram-bot-session.entity';
 import { TelegramLinkToken } from '../../entities/telegram-link-token.entity';
 import { User } from '../../entities/user.entity';
+import { CustomerFollowUp } from '../../entities/customer-follow-up.entity';
+import { TelegramChatPref } from '../../entities/telegram-chat-pref.entity';
+import { CompanyClickModule } from '../click/company-click.module';
+import { NotificationsModule } from '../notifications/notifications.module';
+import { PaymentsModule } from '../payments/payments.module';
+import { CustomerBotRequestService } from './customer-bot-request.service';
+import { CustomerRatingService } from './customer-rating.service';
+import { TelegramCustomerFlowService } from './telegram-customer-flow.service';
 import { OrdersModule } from '../orders/orders.module';
 import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
 import { TelegramApiService } from './telegram-api.service';
@@ -22,14 +31,20 @@ import { PlatformTelegramController } from './platform-telegram.controller';
   imports: [
     PlatformSettingsModule,
     OrdersModule,
+    PaymentsModule,
+    CompanyClickModule,
+    NotificationsModule,
     TypeOrmModule.forFeature([
       User,
       Customer,
       Company,
       Order,
+      Service,
       CustomerLocationUpdate,
       TelegramBotSession,
       TelegramLinkToken,
+      TelegramChatPref,
+      CustomerFollowUp,
     ]),
   ],
   controllers: [
@@ -42,6 +57,9 @@ import { PlatformTelegramController } from './platform-telegram.controller';
     TelegramSessionService,
     TelegramLinkService,
     TelegramOnSiteTasksService,
+    CustomerBotRequestService,
+    CustomerRatingService,
+    TelegramCustomerFlowService,
     TelegramBotService,
   ],
   exports: [TelegramApiService, TelegramBotService, TelegramLinkService],

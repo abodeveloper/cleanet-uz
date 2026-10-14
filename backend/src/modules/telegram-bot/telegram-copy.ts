@@ -107,6 +107,10 @@ export const BTN = {
   HELP: 'Yordam',
   STATUS: 'Buyurtma holati',
   MY_ORDERS: 'Mening buyurtmalarim',
+  /** Mijoz: xizmatlar katalogi va narxlar */
+  PRICES: 'Narxlar',
+  /** Mijoz: qarz va to'lanadigan summa */
+  ACCOUNT: 'Hisobim',
   SEARCH: 'Mijoz qidirish',
   CANCEL: 'Bekor qilish',
   SHARE_CONTACT: 'Kontaktni ulashish',
@@ -218,108 +222,6 @@ export const COPY = {
     ].join('\n');
   },
 
-  customerLinked: (fullName: string, companyName: string) =>
-    [
-      title('🧺', companyName),
-      '',
-      title('✅', 'Muvaffaqiyatli bog‘landi'),
-      '',
-      iconLine('👤', 'Mijoz', fullName),
-      iconLine('🏢', 'Korxona', companyName),
-      '',
-      title('✨', 'Nima qilishingiz mumkin'),
-      iconBullet('📦', '«Mening buyurtmalarim» — holat, summa, buyumlar'),
-      iconBullet('📍', '«Joylashuvni yangilash» — manzilni yangilash'),
-      iconBullet('📞', '«Aloqa» — telefon va manzil'),
-      '',
-      muted('Pastdagi menyudan foydalaning.'),
-    ].join('\n'),
-
-  customerAlreadyLinked: (
-    companyName: string,
-    opts?: { phone?: string | null; address?: string | null },
-  ) =>
-    [
-      title('🧺', companyName),
-      '',
-      title('👋', 'Xush kelibsiz'),
-      '',
-      `Siz <b>${esc(companyName)}</b> mijozisiz.`,
-      '',
-      title('✨', 'Tezkor amallar'),
-      iconBullet('📦', '«Mening buyurtmalarim» — joriy holat'),
-      iconBullet('📍', '«Joylashuvni yangilash» — manzil'),
-      iconBullet('📞', '«Aloqa» — telefon va manzil'),
-      ...COPY.companyContactLines(companyName, opts?.phone, opts?.address),
-    ].join('\n'),
-
-  /**
-   * Platforma: Cleanet brendi.
-   * Korxona boti: korxona nomi (masalan «Abbos korxonasi»).
-   */
-  customerWelcome: (
-    brandName: string,
-    companyBot = false,
-    opts?: { phone?: string | null; address?: string | null },
-  ) =>
-    [
-      title('🧺', brandName),
-      '',
-      companyBot
-        ? `<b>${esc(brandName)}</b> mijozlari uchun rasmiy yordamchi.`
-        : 'Gilam va parda yuvish xizmati uchun rasmiy yordamchi.',
-      '',
-      title('🔗', 'Bog‘lanish'),
-      iconBullet('📱', 'Telefon raqamingizni ulashing'),
-      iconBullet('⌨️', 'Yoki raqamni yozib yuboring'),
-      '',
-      muted('Pastdagi tugmani bosing.'),
-      ...(companyBot
-        ? COPY.companyContactLines(brandName, opts?.phone, opts?.address)
-        : []),
-    ].join('\n'),
-
-  /** Korxona telefon + manzil bloki (bo‘sh bo‘lsa hech narsa). */
-  companyContactLines: (
-    companyName: string,
-    phone?: string | null,
-    address?: string | null,
-  ): string[] => {
-    const phoneTrim = phone?.trim();
-    const addressTrim = address?.trim();
-    if (!phoneTrim && !addressTrim) return [];
-    const lines = [
-      '',
-      title('📞', 'Aloqa'),
-      iconLine('🏢', 'Korxona', companyName),
-    ];
-    if (phoneTrim) lines.push(iconLine('📱', 'Telefon', phoneTrim));
-    if (addressTrim) lines.push(iconLine('📍', 'Manzil', addressTrim));
-    return lines;
-  },
-
-  companyContactCard: (
-    companyName: string,
-    opts?: { phone?: string | null; address?: string | null },
-  ) => {
-    const phoneTrim = opts?.phone?.trim();
-    const addressTrim = opts?.address?.trim();
-    if (!phoneTrim && !addressTrim) {
-      return [
-        title('📞', 'Aloqa'),
-        '',
-        muted('Korxona telefoni yoki manzili hali kiritilmagan.'),
-      ].join('\n');
-    }
-    return [
-      title('📞', 'Aloqa'),
-      '',
-      iconLine('🏢', 'Korxona', companyName),
-      ...(phoneTrim ? [iconLine('📱', 'Telefon', phoneTrim)] : []),
-      ...(addressTrim ? [iconLine('📍', 'Manzil', addressTrim)] : []),
-    ].join('\n');
-  },
-
   staffHelp: (role: UserRole, companyName?: string | null) => {
     const caps = staffBotCaps(role);
     const company = companyName?.trim();
@@ -412,82 +314,6 @@ export const COPY = {
       bullet('Yoki xaritadan pin tanlab yuboring'),
       '',
       muted('Keyin telefon yoki ism bilan mijozni tanlaysiz.'),
-    ].join('\n'),
-
-  customerHelp: (
-    linked: boolean,
-    opts?: {
-      companyName?: string | null;
-      companyPhone?: string | null;
-      companyAddress?: string | null;
-    },
-  ) =>
-    [
-      title('📖', 'Mijoz uchun yo‘riqnoma'),
-      '',
-      linked
-        ? [
-            bullet('«Mening buyurtmalarim» — holat, summa, o‘lchamlar'),
-            bullet('/buyurtmalar — xuddi shu'),
-            bullet('Joylashuvni yangilang — manzil saqlanadi'),
-            bullet('«Aloqa» — telefon va manzil'),
-            bullet('/start — bog‘lanish holati'),
-          ].join('\n')
-        : [
-            bullet('/start — bog‘lanishni boshlash'),
-            bullet('Kontaktni ulashing yoki telefon yozing'),
-          ].join('\n'),
-      ...COPY.companyContactLines(
-        opts?.companyName?.trim() || 'Korxona',
-        opts?.companyPhone,
-        opts?.companyAddress,
-      ),
-      '',
-      muted(
-        opts?.companyPhone?.trim()
-          ? 'Savollar bo‘lsa, telefon orqali bog‘laning.'
-          : 'Savollar bo‘lsa, korxonaning rasmiy Telegramiga yozing.',
-      ),
-    ].join('\n'),
-
-  customerOrdersEmpty: () =>
-    [
-      title('📦', 'Buyurtmalar'),
-      '',
-      'Hozircha faol yoki yaqin buyurtma topilmadi.',
-      muted('Yangi buyurtma ochilganda shu yerdan kuzatasiz.'),
-    ].join('\n'),
-
-  customerOrdersList: (lines: string[]) =>
-    [
-      title('📦', 'Mening buyurtmalarim'),
-      '',
-      ...lines.map((l) => bullet(l)),
-      '',
-      muted('Batafsil uchun quyidagi tugmani bosing.'),
-    ].join('\n'),
-
-  customerOrderNotFound: (num: number) =>
-    [
-      title('🔍', 'Topilmadi'),
-      '',
-      `<b>#${num}</b> buyurtma siznikiga tegishli emas yoki yo‘q.`,
-    ].join('\n'),
-
-  needCustomerLink: () =>
-    [
-      title('🔗', 'Avval bog‘laning'),
-      '',
-      'Buyurtmalarni ko‘rish uchun telefon orqali mijoz sifatida bog‘laning.',
-      muted('/start — bog‘lanishni boshlash'),
-    ].join('\n'),
-
-  locationSavedCustomer: () =>
-    [
-      title('✅', 'Lokatsiya saqlandi'),
-      '',
-      'Rahmat! Manzilingiz yangilandi.',
-      muted('Kerak bo‘lsa, istalgan vaqtda qayta yuborishingiz mumkin.'),
     ].join('\n'),
 
   locationAskCustomer: () =>
@@ -611,96 +437,12 @@ export const COPY = {
       bullet('Yoki xaritadan pin tanlab yuboring'),
     ].join('\n'),
 
-  pickCompany: () =>
-    [
-      title('🏢', 'Korxonani tanlang'),
-      '',
-      'Bir nechta korxonada topildingiz. Qaysi biriga bog‘laysiz?',
-    ].join('\n'),
-
-  cancelled: () =>
-    [title('↩️', 'Bekor qilindi'), '', muted('Yangi amalni menyudan boshlang.')].join(
-      '\n',
-    ),
-
-  unknown: () =>
-    [
-      title('🤔', 'Tushunmadim'),
-      '',
-      'Menyudan tanlang yoki /yordam yuboring.',
-    ].join('\n'),
-
-  needLink: () =>
-    [
-      title('🔗', 'Avval bog‘laning'),
-      '',
-      '/start buyrug‘ini yuboring, so‘ng lokatsiya yuboring.',
-    ].join('\n'),
-
   staffUsePlatformBot: () =>
     [
       title('👷', 'Xodim boti'),
       '',
       'Xodim funksiyalari Cleanet platforma botida.',
       muted('Korxona boti faqat mijozlar uchun.'),
-    ].join('\n'),
-
-  useCompanyBot: (
-    companyName: string,
-    botUsername: string | null | undefined,
-    deepLink: string | null,
-  ) =>
-    [
-      title('🏢', companyName),
-      '',
-      'Bu korxona o‘z Telegram botidan foydalanadi.',
-      botUsername
-        ? line('Bot', `@${botUsername.replace(/^@/, '')}`)
-        : '',
-      deepLink ? `\n<a href="${esc(deepLink)}">Botni ochish</a>` : '',
-      '',
-      muted('Buyurtma holati va lokatsiya — shu botda.'),
-    ]
-      .filter(Boolean)
-      .join('\n'),
-
-  useCompanyBotsList: (lines: string[]) =>
-    [
-      title('🏢', 'Korxona botlari'),
-      '',
-      'Bu raqam korxonalarda topildi — ular o‘z botidan foydalanadi:',
-      '',
-      ...lines.map((l) => bullet(l)),
-      '',
-      muted('Kerakli botni ochib /start qiling.'),
-    ].join('\n'),
-
-  phoneInvalid: () =>
-    [
-      title('📱', 'Telefon aniqlanmadi'),
-      '',
-      'Format: <code>+998 XX XXX XX XX</code>',
-    ].join('\n'),
-
-  phoneNotFound: (
-    phone: string,
-    opts?: {
-      companyName?: string | null;
-      companyPhone?: string | null;
-      companyAddress?: string | null;
-    },
-  ) =>
-    [
-      title('🔍', 'Mijoz topilmadi'),
-      '',
-      `<code>${esc(phone)}</code> raqami bazada yo‘q.`,
-      '',
-      muted('Avval korxonaga murojaat qiling — sizni ro‘yxatga olsinlar.'),
-      ...COPY.companyContactLines(
-        opts?.companyName?.trim() || 'Korxona',
-        opts?.companyPhone,
-        opts?.companyAddress,
-      ),
     ].join('\n'),
 
   customerNotFoundSearch: () =>
@@ -742,20 +484,6 @@ export const COPY = {
       '',
       muted('Bu xabar Sozlamalar → Platforma → «Test xabar» dan yuborildi.'),
     ].join('\n'),
-
-  keyboardClosed: () => muted('Klaviatura yopildi…'),
-
-  accountTaken: () =>
-    [
-      title('⚠️', 'Band akkaunt'),
-      '',
-      'Bu Telegram akkaunt boshqa mijozga bog‘langan.',
-    ].join('\n'),
-
-  customerMissing: () =>
-    [title('🔍', 'Mijoz topilmadi'), '', muted('Qayta urinib ko‘ring.')].join(
-      '\n',
-    ),
 
   locationDataMissing: () =>
     [

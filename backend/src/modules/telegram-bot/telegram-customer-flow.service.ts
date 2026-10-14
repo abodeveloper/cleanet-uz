@@ -1,0 +1,850 @@
+import { HttpException, Injectable, Logger } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { In, Repository } from 'typeorm';
+import { TenantContext } from '../../common/context/tenant.context';
+import { OrderFulfillmentMode, OrderLifecycleStatus } from '../../common/enums';
+import {
+  CustomerBotSettings,
+  isWithinCustomerHours,
+  sanitizeCustomerBotSettings,
+} from '../../common/settings/customer-bot';
+import { Company } from '../../entities/company.entity';
+import { Customer } from '../../entities/customer.entity';
+import { Order } from '../../entities/order.entity';
+import { Service } from '../../entities/service.entity';
+import { TelegramChatPref } from '../../entities/telegram-chat-pref.entity';
+import { CompanyClickService } from '../click/company-click.service';
+import { PaymentsService } from '../payments/payments.service';
+import {
+  BotRequestWhen,
+  CustomerBotRequestService,
+} from './customer-bot-request.service';
+import { CustomerRatingService } from './customer-rating.service';
+import { getTelegramBotRuntime } from './telegram-bot-context';
+import { TelegramApiService } from './telegram-api.service';
+import {
+  CUSTOMER_COPY,
+  cbtn,
+  contactOnlyKeyboard,
+  customerKeyboard,
+  flowTextKeyboard,
+  matchCustomerButton,
+  orderLocationKeyboard,
+  parseRateCallback,
+  prospectKeyboard,
+} from './telegram-customer-copy';
+import {
+  offersOnSite,
+  offersWorkshop,
+  orderRemaining,
+} from './telegram-customer-format';
+import { BotLocale, isBotLocale, L, withBotLocale } from './telegram-locale';
+import { formatBusinessDate, formatSom } from './telegram-order-format';
+import { TelegramSessionService } from './telegram-session.service';
+import {
+  normalizeUzPhone,
+  TgMessage,
+  uzPhoneLocalDigits,
+} from './telegram.types';
+
+/** Buyurtma so'rovi va baho izohi holatlari (session `state`). */
+export const FLOW = {
+  ORDER_CONTACT: 'ord_contact',
+  ORDER_NAME: 'ord_name',
+  ORDER_MODE: 'ord_mode',
+  ORDER_SERVICES: 'ord_services',
+  ORDER_LOCATION: 'ord_location',
+  ORDER_WHEN: 'ord_when',
+  ORDER_COMMENT: 'ord_comment',
+  ORDER_CONFIRM: 'ord_confirm',
+  RATE_COMMENT: 'rate_comment',
+} as const;
+
+const FLOW_STATES: string[] = Object.values(FLOW);
+
+export function isFlowState(state: string | null | undefined): boolean {
+  return !!state && FLOW_STATES.includes(state);
+}
+
+type OrderDraft = {
+  companyId: string;
+  customerId: string | null;
+  phone: string;
+  name: string | null;
+  mode: OrderFulfillmentMode | null;
+  serviceIds: string[];
+  location: { lat: number; lng: number } | null;
+  useSavedLocation: boolean;
+  addressText: string | null;
+  when: BotRequestWhen | null;
+  comment: string | null;
+};
+
+/**
+ * To'lov ochiq bo'lgan holatlar: o'lchov tugagan (summa yakuniy).
+ * Yuvish tugamagan buyurtmada summa hali o'zgarishi mumkin — oldindan
+ * to'lov ortiqcha to'lovga aylanardi.
+ */
+const PAYABLE_STATUSES: OrderLifecycleStatus[] = [
+  OrderLifecycleStatus.PACKAGED,
+  OrderLifecycleStatus.PENDING_STORAGE,
+  OrderLifecycleStatus.IN_STORAGE,
+  OrderLifecycleStatus.READY_FOR_DELIVERY,
+  OrderLifecycleStatus.OUT_FOR_DELIVERY,
+  OrderLifecycleStatus.COMPLETED,
+];
+
+/** Bitta xabarda ko'pi bilan nechta to'lov tugmasi. */
+const MAX_PAY_BUTTONS = 5;
+
+@Injectable()
+export class TelegramCustomerFlowService {
+  private readonly logger = new Logger(TelegramCustomerFlowService.name);
+
+  constructor(
+    private readonly api: TelegramApiService,
+    private readonly sessions: TelegramSessionService,
+    private readonly requests: CustomerBotRequestService,
+    private readonly rating: CustomerRatingService,
+    private readonly payments: PaymentsService,
+    private readonly companyClick: CompanyClickService,
+    @InjectRepository(Company)
+    private readonly companyRepo: Repository<Company>,
+    @InjectRepository(Customer)
+    private readonly customerRepo: Repository<Customer>,
+    @InjectRepository(Order)
+    private readonly orderRepo: Repository<Order>,
+    @InjectRepository(Service)
+    private readonly serviceRepo: Repository<Service>,
+    @InjectRepository(TelegramChatPref)
+    private readonly prefRepo: Repository<TelegramChatPref>,
+  ) {}
+
+  // ─── Sozlama ─────────────────────────────────────────────────────────
+
+  async settingsFor(companyId: string | null): Promise<CustomerBotSettings> {
+    if (!companyId) return sanitizeCustomerBotSettings(null);
+    const company = await this.companyRepo.findOne({
+      where: { id: companyId },
+      select: ['id', 'customerBotSettings'],
+    });
+    return sanitizeCustomerBotSettings(company?.customerBotSettings);
+  }
+
+  // ─── Til ─────────────────────────────────────────────────────────────
+
+  async storedLocale(chatId: string): Promise<BotLocale | null> {
+    const pref = await this.prefRepo.findOne({ where: { chatId } });
+    return pref && isBotLocale(pref.locale) ? pref.locale : null;
+  }
+
+  async saveLocale(chatId: string, locale: BotLocale): Promise<void> {
+    await this.prefRepo.save({ chatId, locale });
+  }
+
+  async sendLanguagePicker(chatId: string): Promise<void> {
+    await this.api.sendMessage(chatId, CUSTOMER_COPY.languagePick(), {
+      replyMarkup: this.api.inlineKeyboard([
+        [
+          { text: '🇺🇿 O‘zbekcha', callback_data: 'lang:uz' },
+          { text: '🇷🇺 Русский', callback_data: 'lang:ru' },
+        ],
+      ]),
+    });
+  }
+
+  /**
+   * Til almashgach yangi tildagi klaviatura qaytariladi — eski tugmalar
+   * baribir taniladi (`matchCustomerButton` ikkala tilni ko'radi).
+   */
+  async applyLanguage(
+    chatId: string,
+    locale: BotLocale,
+    keyboard: () => Promise<Record<string, unknown>>,
+  ): Promise<void> {
+    await this.saveLocale(chatId, locale);
+    await withBotLocale(locale, async () => {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.languageSet(), {
+        replyMarkup: await keyboard(),
+      });
+    });
+  }
+
+  // ─── Buyurtma so'rovi ────────────────────────────────────────────────
+
+  async startOrder(
+    chatId: string,
+    ctx: {
+      companyId: string | null;
+      customer: Customer | null;
+      keyboard: Record<string, unknown>;
+    },
+  ): Promise<void> {
+    if (!ctx.companyId) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.needLink(), {
+        replyMarkup: ctx.keyboard,
+      });
+      return;
+    }
+    const settings = await this.settingsFor(ctx.companyId);
+    if (!settings.ordering) {
+      const company = await this.companyRepo.findOne({
+        where: { id: ctx.companyId },
+        select: ['id', 'phone', 'customerPhone'],
+      });
+      await this.api.sendMessage(
+        chatId,
+        CUSTOMER_COPY.orderingDisabled(
+          company?.customerPhone?.trim() || company?.phone?.trim() || null,
+        ),
+        { replyMarkup: ctx.keyboard },
+      );
+      return;
+    }
+
+    const draft: OrderDraft = {
+      companyId: ctx.companyId,
+      customerId: ctx.customer?.id ?? null,
+      phone: ctx.customer?.phoneNumber ?? '',
+      name: ctx.customer?.fullName ?? null,
+      mode: null,
+      serviceIds: [],
+      location: null,
+      useSavedLocation: false,
+      addressText: null,
+      when: null,
+      comment: null,
+    };
+
+    if (!ctx.customer) {
+      await this.saveDraft(chatId, FLOW.ORDER_CONTACT, draft);
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.orderAskContact(), {
+        replyMarkup: contactOnlyKeyboard(),
+      });
+      return;
+    }
+    if (
+      await this.rejectIfPending(
+        chatId,
+        draft.companyId,
+        ctx.customer.id,
+        ctx.keyboard,
+      )
+    ) {
+      return;
+    }
+    await this.askMode(chatId, draft);
+  }
+
+  /**
+   * Oqim ichidagi xabar. `true` — xabar shu yerda ishlandi.
+   * Asosiy menyu tugmalari bu yerga kelmaydi (servis ularni avval ushlaydi).
+   */
+  async handleMessage(
+    chatId: string,
+    message: TgMessage,
+    state: string,
+    payload: Record<string, unknown> | null,
+  ): Promise<boolean> {
+    if (state === FLOW.RATE_COMMENT) {
+      return this.handleRateComment(chatId, message, payload);
+    }
+    const draft = payload as OrderDraft | null;
+    if (!draft?.companyId) return false;
+    const text = message.text?.trim() ?? '';
+    const button = matchCustomerButton(text);
+
+    switch (state) {
+      case FLOW.ORDER_CONTACT:
+        return this.onContact(chatId, message, draft);
+      case FLOW.ORDER_NAME: {
+        const name = text.replace(/\s+/g, ' ').trim();
+        if (name.length < 2 || name.length > 60 || name.startsWith('/')) {
+          await this.api.sendMessage(chatId, CUSTOMER_COPY.orderAskName(null));
+          return true;
+        }
+        draft.name = name;
+        await this.askMode(chatId, draft);
+        return true;
+      }
+      case FLOW.ORDER_LOCATION: {
+        if (message.location) {
+          draft.location = {
+            lat: message.location.latitude,
+            lng: message.location.longitude,
+          };
+        } else if (button === 'SAVED_LOCATION') {
+          draft.useSavedLocation = true;
+        } else if (button === 'SKIP') {
+          // manzilni operator so'raydi
+        } else if (text && !text.startsWith('/')) {
+          draft.addressText = text.slice(0, 300);
+        } else {
+          return false;
+        }
+        await this.askWhen(chatId, draft);
+        return true;
+      }
+      case FLOW.ORDER_COMMENT: {
+        if (button !== 'SKIP') {
+          if (!text || text.startsWith('/')) return false;
+          draft.comment = text.slice(0, 500);
+        }
+        await this.askConfirm(chatId, draft);
+        return true;
+      }
+      default:
+        // Inline tugma kutilayotgan bosqichlarda matn — tugmani eslatamiz.
+        return false;
+    }
+  }
+
+  /** `ord:*` callbacklari. */
+  async handleOrderCallback(
+    chatId: string,
+    data: string,
+    messageId: number | undefined,
+    mainKeyboard: () => Promise<Record<string, unknown>>,
+  ): Promise<void> {
+    const session = await this.sessions.get(chatId);
+    const draft = session?.payload as OrderDraft | null;
+    if (data === 'ord:x') {
+      await this.sessions.clear(chatId);
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.cancelled(), {
+        replyMarkup: await mainKeyboard(),
+      });
+      return;
+    }
+    if (!session || !draft?.companyId || !session.state.startsWith('ord_')) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.flowExpired(), {
+        replyMarkup: await mainKeyboard(),
+      });
+      return;
+    }
+
+    if (data.startsWith('ord:m:') && session.state === FLOW.ORDER_MODE) {
+      draft.mode =
+        data === 'ord:m:on_site'
+          ? OrderFulfillmentMode.ON_SITE
+          : OrderFulfillmentMode.WORKSHOP;
+      await this.askServices(chatId, draft);
+      return;
+    }
+    if (data.startsWith('ord:s:') && session.state === FLOW.ORDER_SERVICES) {
+      const id = data.slice('ord:s:'.length);
+      draft.serviceIds = draft.serviceIds.includes(id)
+        ? draft.serviceIds.filter((x) => x !== id)
+        : [...draft.serviceIds, id];
+      await this.saveDraft(chatId, FLOW.ORDER_SERVICES, draft);
+      if (messageId) {
+        const services = await this.servicesFor(draft.companyId, draft.mode);
+        await this.api.editMessageReplyMarkup(
+          chatId,
+          messageId,
+          this.servicesKeyboard(services, draft.serviceIds),
+        );
+      }
+      return;
+    }
+    if (data === 'ord:sn' && session.state === FLOW.ORDER_SERVICES) {
+      await this.askLocation(chatId, draft);
+      return;
+    }
+    if (data.startsWith('ord:w:') && session.state === FLOW.ORDER_WHEN) {
+      const when = data.slice('ord:w:'.length);
+      draft.when = (['today', 'tomorrow', 'agree'] as const).includes(
+        when as BotRequestWhen,
+      )
+        ? (when as BotRequestWhen)
+        : 'agree';
+      await this.saveDraft(chatId, FLOW.ORDER_COMMENT, draft);
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.orderAskComment(), {
+        replyMarkup: flowTextKeyboard(),
+      });
+      return;
+    }
+    if (data === 'ord:ok' && session.state === FLOW.ORDER_CONFIRM) {
+      await this.submit(chatId, draft, mainKeyboard);
+    }
+  }
+
+  private async onContact(
+    chatId: string,
+    message: TgMessage,
+    draft: OrderDraft,
+  ): Promise<boolean> {
+    const contact = message.contact;
+    // Faqat O'Z kontakti: yozilgan yoki boshqa odamning ulashilgan raqami
+    // bilan begona mijoz nomidan buyurtma ochib bo'lmasin.
+    if (!contact || !message.from || contact.user_id !== message.from.id) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.orderContactNotOwn(), {
+        replyMarkup: contactOnlyKeyboard(),
+      });
+      return true;
+    }
+    const phone = normalizeUzPhone(contact.phone_number);
+    if (!phone) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.phoneInvalid(), {
+        replyMarkup: contactOnlyKeyboard(),
+      });
+      return true;
+    }
+    draft.phone = phone;
+
+    const existing = await this.findByPhone(draft.companyId, phone);
+    if (existing) {
+      draft.customerId = existing.id;
+      draft.name = existing.fullName;
+      if (
+        await this.rejectIfPending(
+          chatId,
+          draft.companyId,
+          existing.id,
+          prospectKeyboard({ ordering: true }),
+        )
+      ) {
+        return true;
+      }
+      await this.askMode(chatId, draft);
+      return true;
+    }
+
+    const suggestion = [message.from.first_name, message.from.last_name]
+      .filter(Boolean)
+      .join(' ')
+      .trim()
+      .slice(0, 60);
+    await this.saveDraft(chatId, FLOW.ORDER_NAME, draft);
+    await this.api.sendMessage(
+      chatId,
+      CUSTOMER_COPY.orderAskName(suggestion || null),
+      {
+        replyMarkup: {
+          keyboard: [
+            ...(suggestion ? [[{ text: suggestion }]] : []),
+            [{ text: cbtn('CANCEL') }],
+          ],
+          resize_keyboard: true,
+          one_time_keyboard: true,
+        },
+      },
+    );
+    return true;
+  }
+
+  private async askMode(chatId: string, draft: OrderDraft): Promise<void> {
+    const services = await this.servicesFor(draft.companyId, null);
+    const workshop = services.some(offersWorkshop);
+    const onSite = services.some(offersOnSite);
+    if (workshop && onSite) {
+      await this.saveDraft(chatId, FLOW.ORDER_MODE, draft);
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.orderAskMode(), {
+        replyMarkup: this.api.inlineKeyboard([
+          [
+            {
+              text: CUSTOMER_COPY.modeWorkshop(),
+              callback_data: 'ord:m:workshop',
+            },
+          ],
+          [
+            {
+              text: CUSTOMER_COPY.modeOnSite(),
+              callback_data: 'ord:m:on_site',
+            },
+          ],
+          [{ text: CUSTOMER_COPY.cancelBtn(), callback_data: 'ord:x' }],
+        ]),
+      });
+      return;
+    }
+    draft.mode =
+      onSite && !workshop
+        ? OrderFulfillmentMode.ON_SITE
+        : workshop
+          ? OrderFulfillmentMode.WORKSHOP
+          : null;
+    await this.askServices(chatId, draft);
+  }
+
+  private async askServices(chatId: string, draft: OrderDraft): Promise<void> {
+    const services = await this.servicesFor(draft.companyId, draft.mode);
+    if (services.length === 0) {
+      await this.askLocation(chatId, draft);
+      return;
+    }
+    await this.saveDraft(chatId, FLOW.ORDER_SERVICES, draft);
+    await this.api.sendMessage(
+      chatId,
+      CUSTOMER_COPY.orderAskServices(draft.serviceIds.length),
+      { replyMarkup: this.servicesKeyboard(services, draft.serviceIds) },
+    );
+  }
+
+  private servicesKeyboard(services: Service[], selected: string[]) {
+    return this.api.inlineKeyboard([
+      ...services.map((s) => [
+        {
+          text: `${selected.includes(s.id) ? '✅' : '▫️'} ${s.name}`.slice(
+            0,
+            64,
+          ),
+          callback_data: `ord:s:${s.id}`,
+        },
+      ]),
+      [
+        { text: CUSTOMER_COPY.continueBtn(), callback_data: 'ord:sn' },
+        { text: CUSTOMER_COPY.cancelBtn(), callback_data: 'ord:x' },
+      ],
+    ]);
+  }
+
+  private async askLocation(chatId: string, draft: OrderDraft): Promise<void> {
+    const customer = draft.customerId
+      ? await this.customerRepo.findOne({
+          where: { id: draft.customerId },
+          select: ['id', 'locationLat', 'locationLng'],
+        })
+      : null;
+    const hasSaved = Boolean(customer?.locationLat && customer?.locationLng);
+    await this.saveDraft(chatId, FLOW.ORDER_LOCATION, draft);
+    await this.api.sendMessage(
+      chatId,
+      CUSTOMER_COPY.orderAskLocation(hasSaved),
+      {
+        replyMarkup: orderLocationKeyboard(hasSaved),
+      },
+    );
+  }
+
+  private async askWhen(chatId: string, draft: OrderDraft): Promise<void> {
+    await this.saveDraft(chatId, FLOW.ORDER_WHEN, draft);
+    await this.api.sendMessage(chatId, CUSTOMER_COPY.orderAskWhen(), {
+      replyMarkup: this.api.inlineKeyboard([
+        [
+          { text: CUSTOMER_COPY.whenToday(), callback_data: 'ord:w:today' },
+          {
+            text: CUSTOMER_COPY.whenTomorrow(),
+            callback_data: 'ord:w:tomorrow',
+          },
+        ],
+        [{ text: CUSTOMER_COPY.whenAgree(), callback_data: 'ord:w:agree' }],
+        [{ text: CUSTOMER_COPY.cancelBtn(), callback_data: 'ord:x' }],
+      ]),
+    });
+  }
+
+  private async askConfirm(chatId: string, draft: OrderDraft): Promise<void> {
+    await this.saveDraft(chatId, FLOW.ORDER_CONFIRM, draft);
+    const services = draft.serviceIds.length
+      ? await this.serviceRepo.find({
+          where: { id: In(draft.serviceIds), companyId: draft.companyId },
+          select: ['id', 'name'],
+        })
+      : [];
+    const location = draft.location
+      ? L('lokatsiya yuborildi', 'геолокация отправлена')
+      : draft.useSavedLocation
+        ? L('saqlangan manzil', 'сохранённый адрес')
+        : draft.addressText;
+    await this.api.sendMessage(
+      chatId,
+      CUSTOMER_COPY.orderSummary({
+        name: draft.name ?? '—',
+        phone: draft.phone,
+        mode: draft.mode
+          ? draft.mode === OrderFulfillmentMode.ON_SITE
+            ? CUSTOMER_COPY.modeOnSite()
+            : CUSTOMER_COPY.modeWorkshop()
+          : null,
+        services: services.map((s) => s.name),
+        location,
+        when:
+          draft.when === 'today'
+            ? CUSTOMER_COPY.whenToday()
+            : draft.when === 'tomorrow'
+              ? CUSTOMER_COPY.whenTomorrow()
+              : CUSTOMER_COPY.whenAgree(),
+        comment: draft.comment,
+      }),
+      {
+        replyMarkup: this.api.inlineKeyboard([
+          [
+            { text: CUSTOMER_COPY.sendBtn(), callback_data: 'ord:ok' },
+            { text: CUSTOMER_COPY.cancelBtn(), callback_data: 'ord:x' },
+          ],
+        ]),
+      },
+    );
+  }
+
+  private async submit(
+    chatId: string,
+    draft: OrderDraft,
+    mainKeyboard: () => Promise<Record<string, unknown>>,
+  ): Promise<void> {
+    const services = draft.serviceIds.length
+      ? await this.serviceRepo.find({
+          where: { id: In(draft.serviceIds), companyId: draft.companyId },
+          select: ['id', 'name'],
+        })
+      : [];
+    const runtime = getTelegramBotRuntime();
+    const result = await this.requests.submit({
+      companyId: draft.companyId,
+      chatId,
+      customerId: draft.customerId,
+      phone: draft.phone,
+      fullName: draft.name ?? draft.phone,
+      telegramUsername: null,
+      fulfillmentMode: draft.mode,
+      serviceNames: services.map((s) => s.name),
+      location: draft.location,
+      addressText: draft.addressText,
+      when: draft.when ?? 'agree',
+      comment: draft.comment,
+    });
+    await this.sessions.clear(chatId);
+    if (!result.ok) {
+      await this.api.sendMessage(
+        chatId,
+        CUSTOMER_COPY.orderAlreadyPending(
+          formatBusinessDate(result.since) ?? '—',
+        ),
+        { replyMarkup: await mainKeyboard() },
+      );
+      return;
+    }
+    const settings = await this.settingsFor(draft.companyId);
+    this.logger.log(
+      `Bot so'rovi: company=${draft.companyId} followUp=${result.followUpId} bot=${runtime?.botKey ?? '-'}`,
+    );
+    await this.api.sendMessage(
+      chatId,
+      CUSTOMER_COPY.orderSent({
+        openNow: isWithinCustomerHours(settings.hours),
+        hours: settings.hours,
+      }),
+      // Yangi mijoz endi bog'langan — to'liq menyu.
+      { replyMarkup: await mainKeyboard() },
+    );
+  }
+
+  private async rejectIfPending(
+    chatId: string,
+    companyId: string,
+    customerId: string,
+    keyboard: Record<string, unknown>,
+  ): Promise<boolean> {
+    const pending = await this.requests.pendingRequest(companyId, customerId);
+    if (!pending) return false;
+    await this.sessions.clear(chatId);
+    await this.api.sendMessage(
+      chatId,
+      CUSTOMER_COPY.orderAlreadyPending(
+        formatBusinessDate(pending.createdAt) ?? '—',
+      ),
+      { replyMarkup: keyboard },
+    );
+    return true;
+  }
+
+  private async saveDraft(chatId: string, state: string, draft: OrderDraft) {
+    await this.sessions.set(chatId, state, { ...draft });
+  }
+
+  private servicesFor(companyId: string, mode: OrderFulfillmentMode | null) {
+    return this.serviceRepo
+      .find({
+        where: { companyId, isActive: true },
+        select: ['id', 'name', 'fulfillmentScope'],
+        order: { name: 'ASC' },
+      })
+      .then((list) =>
+        mode === OrderFulfillmentMode.ON_SITE
+          ? list.filter(offersOnSite)
+          : mode === OrderFulfillmentMode.WORKSHOP
+            ? list.filter(offersWorkshop)
+            : list,
+      );
+  }
+
+  private async findByPhone(
+    companyId: string,
+    phone: string,
+  ): Promise<Customer | null> {
+    const local = uzPhoneLocalDigits(phone);
+    if (!local) return null;
+    return this.customerRepo
+      .createQueryBuilder('c')
+      .where('c.companyId = :companyId', { companyId })
+      .andWhere(
+        `RIGHT(regexp_replace(COALESCE("c"."phone_number", ''), '\\D', '', 'g'), 9) = :local`,
+        { local },
+      )
+      .getOne();
+  }
+
+  // ─── Baho ────────────────────────────────────────────────────────────
+
+  async handleRateCallback(
+    chatId: string,
+    data: string,
+    customer: Customer | null,
+    mainKeyboard: () => Promise<Record<string, unknown>>,
+  ): Promise<void> {
+    const parsed = parseRateCallback(data);
+    if (!parsed || !customer) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.needLink());
+      return;
+    }
+    const result = await this.rating.rate(
+      customer.id,
+      parsed.orderId,
+      parsed.stars,
+    );
+    if (result === 'already') {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.rateAlready());
+      return;
+    }
+    if (result === 'not_found') {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.orderNotFound(0));
+      return;
+    }
+    if (result === 'ask_comment') {
+      await this.sessions.set(chatId, FLOW.RATE_COMMENT, {
+        orderId: parsed.orderId,
+        customerId: customer.id,
+      });
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.rateAskComment(), {
+        replyMarkup: flowTextKeyboard(),
+      });
+      return;
+    }
+    await this.api.sendMessage(chatId, CUSTOMER_COPY.rateThanks(), {
+      replyMarkup: await mainKeyboard(),
+    });
+  }
+
+  private async handleRateComment(
+    chatId: string,
+    message: TgMessage,
+    payload: Record<string, unknown> | null,
+  ): Promise<boolean> {
+    const orderId = typeof payload?.orderId === 'string' ? payload.orderId : '';
+    const customerId =
+      typeof payload?.customerId === 'string' ? payload.customerId : '';
+    const text = message.text?.trim() ?? '';
+    if (!orderId || !customerId || (!text && !message.text)) return false;
+    const skip = matchCustomerButton(text) === 'SKIP';
+    if (!skip && text.startsWith('/')) return false;
+    await this.rating.comment(customerId, orderId, skip ? null : text);
+    await this.sessions.clear(chatId);
+    await this.api.sendMessage(chatId, CUSTOMER_COPY.rateCommentThanks(), {
+      replyMarkup: customerKeyboard({
+        ordering: (
+          await this.settingsFor(await this.companyOfCustomer(customerId))
+        ).ordering,
+      }),
+    });
+    return true;
+  }
+
+  private async companyOfCustomer(customerId: string): Promise<string | null> {
+    const c = await this.customerRepo.findOne({
+      where: { id: customerId },
+      select: ['id', 'companyId'],
+    });
+    return c?.companyId ?? null;
+  }
+
+  // ─── To'lov ──────────────────────────────────────────────────────────
+
+  /**
+   * «Hisobim» ostidagi to'lov tugmalari: faqat summasi YAKUNIY buyurtmalar
+   * (`PAYABLE_STATUSES`) va faqat onlayn Click sozlangan korxonada.
+   */
+  async payButtons(customer: Customer) {
+    if (!(await this.companyClick.isCheckoutReady(customer.companyId)))
+      return [];
+    const orders = await this.orderRepo
+      .createQueryBuilder('o')
+      .select([
+        'o.id',
+        'o.orderNumber',
+        'o.totalAmount',
+        'o.paidAmount',
+        'o.waivedAmount',
+        'o.status',
+      ])
+      .where('o.companyId = :companyId', { companyId: customer.companyId })
+      .andWhere('o.customerId = :customerId', { customerId: customer.id })
+      .andWhere('o.status IN (:...statuses)', { statuses: PAYABLE_STATUSES })
+      .andWhere('(o.totalAmount - o.paidAmount - o.waivedAmount) > 0.5')
+      .orderBy('o.orderNumber', 'ASC')
+      .take(MAX_PAY_BUTTONS)
+      .getMany();
+    return orders.map((o) => [
+      {
+        text: `${CUSTOMER_COPY.payOrderBtn(o.orderNumber)} · ${formatSom(
+          orderRemaining({
+            total: Number(o.totalAmount) || 0,
+            paid: Number(o.paidAmount) || 0,
+            waived: Number(o.waivedAmount) || 0,
+          }),
+        )}`.slice(0, 64),
+        callback_data: `pay:${o.id}`,
+      },
+    ]);
+  }
+
+  async handlePayCallback(
+    chatId: string,
+    data: string,
+    customer: Customer | null,
+  ): Promise<void> {
+    if (!customer) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.needLink());
+      return;
+    }
+    const orderId = data.slice('pay:'.length);
+    const order = await this.orderRepo.findOne({
+      where: {
+        id: orderId,
+        customerId: customer.id,
+        companyId: customer.companyId,
+        status: In(PAYABLE_STATUSES),
+      },
+      select: ['id'],
+    });
+    if (!order) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.payUnavailable());
+      return;
+    }
+    const runtime = getTelegramBotRuntime();
+    const returnUrl = runtime?.botUsername
+      ? `https://t.me/${runtime.botUsername.replace(/^@/, '')}`
+      : null;
+    try {
+      const checkout = await TenantContext.run(
+        { companyId: customer.companyId, userId: '', role: 'customer' },
+        () =>
+          this.payments.createOrderClickCheckout(order.id, {}, null, {
+            returnUrl,
+          }),
+      );
+      await this.api.sendMessage(
+        chatId,
+        CUSTOMER_COPY.payLink(formatSom(checkout.amount)),
+        {
+          replyMarkup: this.api.inlineKeyboard([
+            [{ text: CUSTOMER_COPY.payOpen(), url: checkout.paymentUrl }],
+          ]),
+        },
+      );
+    } catch (err) {
+      if (!(err instanceof HttpException)) throw err;
+      this.logger.warn(`Bot Click checkout rad etildi: ${err.message}`);
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.payUnavailable());
+    }
+  }
+}

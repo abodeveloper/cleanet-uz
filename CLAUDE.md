@@ -3152,6 +3152,63 @@ Guardlar: `common/settings/attendance-rules.spec.ts`,
 `modules/attendance/attendance-flow.spec.ts` (backend),
 `modules/attendance/attendance.spec.ts` (frontend).
 
+## Mijoz Telegram boti — buyurtma so'rovi, baho, to'lov, til
+
+Mijoz matni va tugmalari BITTA faylda — `telegram-bot/telegram-customer-copy.ts`
+(`CUSTOMER_COPY`, `cbtn`, `matchCustomerButton`); xodim matni `telegram-copy.ts`
+da (o'zbekcha). Aralashtirilsa ruscha tanlagan mijoz yarim tarjima ko'rardi.
+
+**Til — parametr emas, KONTEKST** (`telegram-locale.ts`): har update
+`withBotLocale` ichida, matn `L('uz', 'ru')`. Tanlov `telegram_chat_prefs`
+da (session'da EMAS — u har amaldan keyin tozalanadi; mijoz jadvalida ham
+emas — bazada yo'q mehmon ham tanlaydi). Tanlanmagan bo'lsa Telegram tili,
+xodim esa doim o'zbekcha. Tugma IKKALA tilda taniladi — til almashganda eski
+klaviatura ekranda qolishi mumkin. Mijoz BILDIRISHNOMASI ham: router
+`{uz, ru}` beradi (`meta.textRu`), `TelegramChannel` chat tiliga qarab
+tanlaydi; SMS o'zbekcha.
+
+**Sozlama** — `companies.customer_bot_settings` (JSONB,
+`common/settings/customer-bot.ts`): `ordering`, `rating` (default **true** —
+«defaultlar bugungi xatti-harakat» qoidasidan ATAYLAB istisno: ikkalasi hech
+bir oqimni o'zgartirmaydi, faqat yangi yozuv qo'shadi) va `hours` (null =
+kiritilmagan). UI: «Sozlamalar → Mijoz boti → Botdagi imkoniyatlar». Platforma
+boti ham shunga qaraydi.
+
+**Buyurtma so'rovi BUYURTMA EMAS** — `customer_follow_ups` (SALES,
+`reasonCategory = 'bot_request'`, `operator_id = null`), ya'ni operatorning
+mavjud «Rejalashtirilgan qo'ng'iroqlar» navbati. Alohida sahifa ochilmagan:
+ikkinchi navbat bo'lardi. Buyurtma ochilganda `SalesFollowUpConversionHandler`
+uni o'zi yopadi. Qoidalar (`CustomerBotRequestService`):
+- yangi mijoz faqat Telegram «Kontaktni ulashish» (`contact.user_id ===
+  from.id`) bilan yaratiladi — yozilgan raqam birovniki bo'lishi mumkin;
+- bir mijozda bitta ochiq so'rov (takror qo'ng'iroq bo'lmasin);
+- navbat izohi XODIM uchun o'zbekcha (`botRequestNotes`);
+- xabar `bot_order_request` — operatorlarga (bajaruvchi), rahbar/menejer
+  kuzatuvchi; operator yo'q bo'lsa rahbar bajaruvchi.
+
+**Baho** — `orders.customer_rating` (+ izoh), bir marta (`IsNull` sharti
+bilan update). Hodisa `CUSTOMER_RATED` jurnalga; ≤ `LOW_RATING_MAX` (3) da
+izoh so'raladi va hodisa IZOHDAN keyin yoziladi (rahbar sababsiz xabar va
+alohida izohni o'zi bog'lamasin) → router `customer_rating_low` (rahbar +
+menejer, darajasiz). Yulduzlar buyurtma yopilganda mijoz xabari ostida
+(`meta.replyMarkup`, `ratingKeyboard`).
+
+**To'lov** — «Hisobim» ostida faqat summasi YAKUNIY buyurtmalar
+(`PAYABLE_STATUSES`: qadoqlangan va keyingi) va faqat onlayn Click sozlangan
+korxonada. `createOrderClickCheckout(…, actor = null)` — mijozning o'zi;
+avans mijozga yopiq. Qaytish manzili — bot (`t.me/...`), xodim sahifasi emas.
+
+**«Hisobim»da ikki raqam ALOHIDA:** `debtBalance` (yopilgan buyurtmalar
+qarzi) va ochiq buyurtmalar qoldig'i. Qo'shilsa mijoz hali olmagan gilami
+uchun «qarzdor» bo'lib ko'rinardi.
+
+**Xarita** — «Aloqa» dagi sex nuqtasi davomat sozlamasidagi sex joyidan
+(`attendanceRules.location`).
+
+Guardlar: `telegram-customer-format.spec.ts`, bildirishnoma guardlari
+(yangi turlar to'rt tilda), `notification-activity-coverage.spec.ts`
+(`customer-rating.service.ts` yozuvchi sifatida ro'yxatda).
+
 ## Demo avatarlar — chizilgan, surat EMAS
 
 Demo korxona xodimlariga profil rasmi `modules/seed/demo-avatars.ts` dan

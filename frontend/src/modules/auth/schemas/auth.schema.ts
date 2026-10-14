@@ -106,6 +106,31 @@ export const companySettingsSchema = z
       warehouse_location: z.enum(['off', 'optional', 'required']),
     }),
     /**
+     * Mijoz boti: buyurtma so'rovi, baho va mijozlar uchun ish vaqti.
+     * Vaqt `HH:MM` matni; yopilish ochilishdan keyin bo'lsin.
+     */
+    customerBot: z
+      .object({
+        ordering: z.boolean(),
+        rating: z.boolean(),
+        hoursEnabled: z.boolean(),
+        days: z.array(z.number().int().min(1).max(7)),
+        open: z.string(),
+        close: z.string(),
+      })
+      .refine(
+        (v) =>
+          !v.hoursEnabled ||
+          (v.days.length > 0 &&
+            /^\d{2}:\d{2}$/.test(v.open) &&
+            /^\d{2}:\d{2}$/.test(v.close) &&
+            v.close > v.open),
+        {
+          message: 'Ish kunlarini tanlang va yopilish vaqti ochilishdan keyin bo‘lsin',
+          path: ['close'],
+        },
+      ),
+    /**
      * Vaqt qoidalari (matn — inputdan keladi). Chegaralar backenddagi
      * `COMPANY_TIMING_LIMITS` bilan bir xil.
      */

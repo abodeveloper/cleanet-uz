@@ -119,13 +119,27 @@ export class TelegramApiService {
   async setMyCommands(
     commands: { command: string; description: string }[],
     tokenOverride?: string | null,
+    languageCode?: string,
   ): Promise<boolean> {
     const result = await this.callApi(
       'setMyCommands',
-      { commands },
+      languageCode ? { commands, language_code: languageCode } : { commands },
       tokenOverride,
     );
     return result.ok;
+  }
+
+  /** Inline tugmalarni joyida yangilash (masalan xizmat belgilanganda). */
+  async editMessageReplyMarkup(
+    chatId: string,
+    messageId: number,
+    replyMarkup: Record<string, unknown>,
+  ): Promise<void> {
+    await this.callApi('editMessageReplyMarkup', {
+      chat_id: chatId,
+      message_id: messageId,
+      reply_markup: replyMarkup,
+    });
   }
 
   async setWebhook(
@@ -334,25 +348,6 @@ export class TelegramApiService {
       resize_keyboard: true,
       one_time_keyboard: true,
       input_field_placeholder: 'Joylashuv yuboring yoki forward…',
-    };
-  }
-
-  customerReplyKeyboard(): Record<string, unknown> {
-    return {
-      keyboard: [
-        [{ text: `📦 ${BTN.MY_ORDERS}` }],
-        [
-          {
-            text: `📍 ${BTN.SHARE_LOCATION}`,
-            request_location: true,
-          },
-          { text: `📞 ${BTN.COMPANY_INFO}` },
-        ],
-        [{ text: `📖 ${BTN.HELP}` }],
-      ],
-      resize_keyboard: true,
-      is_persistent: true,
-      input_field_placeholder: 'Buyurtma, joylashuv yoki yordam…',
     };
   }
 

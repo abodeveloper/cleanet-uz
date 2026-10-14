@@ -19,6 +19,7 @@ import {
   RotateCcw,
   Scale,
   Split,
+  Star,
   Trash2,
   Truck,
   Undo2,
@@ -60,6 +61,8 @@ export function activityTypeIcon(type: string): LucideIcon {
       return User;
     case 'order_split':
       return Split;
+    case 'customer_rated':
+      return Star;
     case 'payment_received':
     case 'debt_repaid':
     case 'payment_collected_by_driver':

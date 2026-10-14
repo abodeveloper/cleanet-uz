@@ -150,6 +150,9 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'followup_reminder',
   'quality_call_reminder',
   'quality_complaint',
+  'customer_rating_low',
+  'bot_order_request',
+  'bot_order_request_new',
   'express_waiting',
   // Nazorat varianti: operator/rahbar ishni O'ZI bajarmaydi — unga boshqa matn
   'express_waiting_watch',

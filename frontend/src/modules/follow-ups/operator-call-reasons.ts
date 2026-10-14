@@ -19,6 +19,12 @@ export const OPERATOR_DECLINE_REASONS = [
 
 export type OperatorDeclineReason = (typeof OPERATOR_DECLINE_REASONS)[number];
 
+/**
+ * Mijoz Telegram botdan yuborgan buyurtma so'rovi (backend
+ * `BOT_REQUEST_REASON`). Sabab emas — manba: izohda so'rovning o'zi turadi.
+ */
+export const BOT_REQUEST_REASON = 'bot_request';
+
 type ReasonLabelPrefix = 'followUpDeferReasons' | 'operatorDeclineReasons';
 
 export function formatOperatorCallReason(
@@ -28,7 +34,7 @@ export function formatOperatorCallReason(
   prefix: ReasonLabelPrefix,
 ): string | null {
   const detail = note?.trim();
-  if (!category) return detail || null;
+  if (!category || category === BOT_REQUEST_REASON) return detail || null;
   const label = t(`${prefix}.${category}`);
   if (category === 'other') return detail || label;
   return detail ? `${label} — ${detail}` : label;

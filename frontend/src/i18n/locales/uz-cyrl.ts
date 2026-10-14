@@ -5558,6 +5558,7 @@ export const uzCyrl: TranslationSchema = {
       qualityHistory: 'Баҳолаш натижалари',
     },
     scheduledBadge: 'Режалаштирилган қўнғироқ',
+    botRequestBadge: 'Ботдан сўров',
     queueTab: {
       description: 'Вақти белгиланган қайта қўнғироқлар — оператор шу вақтда мижозга қўнғироқ қилади',
     },
@@ -5983,6 +5984,8 @@ export const uzCyrl: TranslationSchema = {
       paymentCancelled: 'Тўлов бекор қилинди: {{amount}}',
       paymentHandoverConfirmed: 'Кассада нақд пул қабул қилинди: {{amount}} (ҳайдовчи: {{driver}})',
       orderClosed: 'Буюртма ёпилди',
+      customerRated: 'Мижоз ботда баҳо қўйди: {{rating}}/5',
+      customerRatedComment: ' · изоҳ: {{comment}}',
       orderSplit: 'Суб-буюртма яратилди: #{{number}} ({{count}} та буюм)',
       rackNote: 'Жавон: {{rack}}',
       evidenceLink: 'Далил расмини кўриш',
@@ -8662,6 +8665,7 @@ export const uzCyrl: TranslationSchema = {
         payment_collected_by_driver: 'Ҳайдовчи тўлови',
         payment_handover_confirmed: 'Тўлов қабул қилинди',
         order_closed: 'Ёпилди',
+        customer_rated: 'Мижоз баҳоси',
         order_cancelled: 'Бекор қилинди',
         order_split: 'Ажратилди',
         order_claimed: 'Қабул қилинди',
@@ -9613,6 +9617,19 @@ export const uzCyrl: TranslationSchema = {
         hint: 'Минимум 30, максимум 3650 кун. Стандарт: 365.',
       },
       customerBot: {
+        features: {
+          title: 'Ботдаги имкониятлар',
+          description: 'Мижоз ботда нима қила олиши. Платформа боти ҳам шу созламага қарайди.',
+          ordering: 'Ботдан буюртма қабул қилиш',
+          orderingHint: 'Мижоз «Буюртма бериш» орқали сўров юборади — у «Режалаштирилган қўнғироқлар» га тушади, оператор қўнғироқ қилиб буюртма очади.',
+          rating: 'Буюртма ёпилгач баҳо сўраш',
+          ratingHint: 'Мижоз 1–5 юлдуз қўяди. 3 ва ундан паст баҳода изоҳ сўралади ва раҳбарга хабар кетади.',
+          hours: 'Мижозлар учун иш вақти',
+          hoursHint: 'Ботдаги «Алоқа» да кўринади. Иш вақтидан ташқари сўровга «оператор иш вақтида қўнғироқ қилади» деб жавоб берилади.',
+          open: 'Очилиш',
+          close: 'Ёпилиш',
+          weekdays: { 1: 'Ду', 2: 'Се', 3: 'Чор', 4: 'Пай', 5: 'Жу', 6: 'Ша', 7: 'Як' },
+        },
         title: 'Мижоз Telegram боти',
         description:
           'Ихтиёрий. Бўш қолдирилса мижозлар Cleanet ботида. Ўз бот — фақат мижозлар учун; ходимлар Cleanet ботида қолади.',
@@ -10503,6 +10520,16 @@ export const uzCyrl: TranslationSchema = {
         who: 'Оператор ва раҳбар',
         when: 'Мижоз сифат қўнғироғида норозилик билдирганда',
       },
+      bot_order_request: {
+        text: 'Мижоз Telegram ботдан буюртма сўради — қўнғироқ қилинг',
+        who: 'Операторлар (оператор бўлмаса — раҳбар ва менежер)',
+        when: 'Мижоз ботда «Буюртма бериш» сўровини юборганда',
+      },
+      customer_rating_low: {
+        text: 'Мижоз ботда паст баҳо қўйди (1–3)',
+        who: 'Раҳбар ва менежер',
+        when: 'Буюртма ёпилгач мижоз ботда 3 ёки ундан паст баҳо берганда',
+      },
       money_transfer_pending: {
         text: 'Сизга пул топширилди — қабул қилинг',
         who: 'Пулни қабул қиладиган касса эгаси (кассир, раҳбар)',
@@ -10822,6 +10849,7 @@ export const uzCyrl: TranslationSchema = {
   },
   notif: {
     fmt: {
+      botWhen: { today: 'Бугун', tomorrow: 'Эртага', agree: 'оператор билан келишади' },
       andMore: '… ва яна {{count}} киши',
       days: '{{n}} кун',
       daysHours: '{{d}} кун {{h}} соат',
@@ -10909,6 +10937,9 @@ export const uzCyrl: TranslationSchema = {
     followup_reminder: { title: 'Қайта алоқа вақти келди', body: 'Мижоз: {{name}} · Тел: {{phone}}' },
     quality_call_reminder: { title: 'Сифат баҳолаш қўнғироғи', body: 'Мижоз: {{name}} · Тел: {{phone}}' },
     quality_complaint: { title: 'Сифат бўйича шикоят — {{name}}', body: 'Мижоз хизмат сифатидан норози.' },
+    bot_order_request: { title: 'Ботдан буюртма сўрови', body: 'Мижоз: {{customer}} · Тел: {{phone}} · Хизматлар: {{services}} · Қулай вақт: {{botWhen}} · Қўнғироқ қилиб буюртма очинг' },
+    bot_order_request_new: { title: 'Ботдан янги мижоз буюртма сўради', body: 'Мижоз: {{customer}} · Тел: {{phone}} · Хизматлар: {{services}} · Қулай вақт: {{botWhen}} · Қўнғироқ қилиб буюртма очинг' },
+    customer_rating_low: { title: 'Мижоз паст баҳо қўйди — #{{n}}', body: 'Баҳо: {{rating}}/5 · Мижоз: {{customer}} · Тел: {{phone}} · Изоҳ: {{comment}}' },
     express_waiting: { title: 'Тезкор буюртма ҳали олинмади — #{{n}}', body: '{{remaining}}дан бери кутмоқда · Мижоз: {{customer}} · Ўзингизга олинг.' },
     express_stuck_wash: { title: '⚡ Тезкор ювиш кутмоқда — #{{n}}', body: 'Кимда: {{holder}} · Биринчи навбатда тугатинг.' },
     express_stuck_pack: { title: '⚡ Тезкор қадоқлаш кутмоқда — #{{n}}', body: 'Кимда: {{holder}} · Биринчи навбатда тугатинг.' },

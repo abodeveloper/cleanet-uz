@@ -611,6 +611,19 @@ export class Order extends BaseTenantEntity {
   })
   waivedAmount: string;
 
+  /**
+   * Mijozning botdagi bahosi (1–5) — buyurtma yopilgach so'raladi.
+   * Faqat BIR MARTA qo'yiladi; izoh past bahoda so'raladi.
+   */
+  @Column({ name: 'customer_rating', type: 'smallint', nullable: true })
+  customerRating: number | null;
+
+  @Column({ name: 'customer_rating_comment', type: 'text', nullable: true })
+  customerRatingComment: string | null;
+
+  @Column({ name: 'customer_rated_at', type: 'timestamptz', nullable: true })
+  customerRatedAt: Date | null;
+
   /** Oxirgi kechish izohi (to'liq tarix order_activity_logs da). */
   @Column({ name: 'waive_reason', type: 'text', nullable: true })
   waiveReason: string | null;

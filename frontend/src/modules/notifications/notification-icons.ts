@@ -150,6 +150,8 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   // Sifat nazorati
   quality_call_reminder: Sparkles,
   quality_complaint: MessageSquareWarning,
+  customer_rating_low: MessageSquareWarning,
+  bot_order_request: PhoneCall,
   // Qarz muddati
   debt_reminder: CalendarClock,
   // Chiqim tasdig'i
@@ -236,6 +238,7 @@ const TYPE_TONE: Partial<Record<string, NotificationTone>> = {
   payroll_penalty_recorded: 'danger',
   payroll_bonus_deleted: 'danger',
   quality_complaint: 'danger',
+  customer_rating_low: 'danger',
   expense_rejected: 'danger',
   security_login_bruteforce: 'danger',
   security_face_rejected: 'danger',

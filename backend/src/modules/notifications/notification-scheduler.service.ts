@@ -277,6 +277,7 @@ export class NotificationSchedulerService {
       customer.companyId,
     );
     const amount = this.money(customer.debtBalance);
+    const amountRu = amount.replace(" so'm", ' сум');
 
     const inApp: RoutedNotification[] = staff.map((recipientId) => ({
       recipientId,
@@ -317,7 +318,19 @@ export class NotificationSchedulerService {
           null,
           notificationEmoji({ type: 'debt_reminder', topic: 'customer_debt' }),
         ),
-        meta: { customerId: customer.id, audience: 'customer' },
+        meta: {
+          customerId: customer.id,
+          audience: 'customer',
+          // Mijoz botda ruscha tanlagan bo'lsa (`TelegramChannel` tanlaydi).
+          textRu: COPY.notify(
+            customer.company?.name ?? null,
+            stage === 'prior'
+              ? `Уважаемый клиент, срок оплаты долга (${amountRu}) истекает завтра.`
+              : `Уважаемый клиент, сегодня последний день оплаты долга (${amountRu}).`,
+            null,
+            notificationEmoji({ type: 'debt_reminder', topic: 'customer_debt' }),
+          ),
+        },
       });
     } else if (customer.phoneNumber) {
       outbound.push({
@@ -709,6 +722,17 @@ export class NotificationSchedulerService {
           orderId: order.id,
           orderNumber: order.orderNumber,
           audience: 'customer',
+          textRu: COPY.notify(
+            order.customer?.company?.name ?? null,
+            stage === 'prior'
+              ? `Уважаемый клиент, заказ #${n} будет готов к выдаче завтра.`
+              : `Уважаемый клиент, заказ #${n} можно забрать сегодня.`,
+            null,
+            notificationEmoji({
+              type: 'order_packaged',
+              topic: 'customer_ready',
+            }),
+          ),
         },
       });
     } else if (order.customer?.phoneNumber) {

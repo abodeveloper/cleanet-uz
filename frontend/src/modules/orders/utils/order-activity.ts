@@ -387,6 +387,14 @@ export function describeOrderActivity(
       });
     case 'order_closed':
       return t('orderDetail.activity.orderClosed');
+    case 'customer_rated':
+      // Mijoz botda baho qo'ydi — past bahoda izoh bilan.
+      return (
+        t('orderDetail.activity.customerRated', {
+          rating: String(meta.rating ?? '—'),
+        }) +
+        segment(t, 'orderDetail.activity.customerRatedComment', meta.comment, 'comment')
+      );
     case 'order_split':
       return t('orderDetail.activity.orderSplit', {
         number: String(meta.subOrderNumber ?? '—'),

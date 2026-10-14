@@ -4,6 +4,8 @@ export interface TgUser {
   first_name?: string;
   last_name?: string;
   username?: string;
+  /** Telegram ilovasining tili (`ru`, `uz`, `en` …). */
+  language_code?: string;
 }
 
 export interface TgChat {

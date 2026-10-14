@@ -1,3 +1,4 @@
+import type { CustomerBotSettings } from '../common/settings/customer-bot';
 import {
   Column,
   CreateDateColumn,
@@ -209,6 +210,18 @@ export class Company {
    */
   @Column({ name: 'internal_rules_enabled', type: 'boolean', default: true })
   internalRulesEnabled: boolean;
+
+  /**
+   * Mijoz boti: buyurtma so'rovi, baho va mijozlar uchun ish vaqti.
+   * Shakl va defaultlar — `common/settings/customer-bot.ts`
+   * (`sanitizeCustomerBotSettings`); kalit yo'q = default.
+   */
+  @Column({
+    name: 'customer_bot_settings',
+    type: 'jsonb',
+    default: () => "'{}'::jsonb",
+  })
+  customerBotSettings: Partial<CustomerBotSettings>;
 
   /**
    * Yuz orqali kirish MAJBURIYMI. Yoqilsa paroldan keyin server yuzni

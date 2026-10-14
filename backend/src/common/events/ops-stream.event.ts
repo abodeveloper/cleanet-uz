@@ -60,6 +60,8 @@ export const OPS_TOPICS_BY_ACTIVITY: Record<
   [OrderActivityType.PAYMENT_HANDOVER_CONFIRMED]: [],
   [OrderActivityType.PAYMENT_HANDOVER_REJECTED]: [],
   [OrderActivityType.ORDER_CLOSED]: ['logistics', 'queues'],
+  // Baho hech qaysi ish navbatini o'zgartirmaydi.
+  [OrderActivityType.CUSTOMER_RATED]: [],
   [OrderActivityType.ORDER_CANCELLED]: ['workshop', 'logistics', 'queues'],
   [OrderActivityType.ORDER_SPLIT]: ['workshop', 'queues'],
   [OrderActivityType.ORDER_CLAIMED]: ['logistics'],

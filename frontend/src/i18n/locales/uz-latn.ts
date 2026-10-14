@@ -5569,6 +5569,7 @@ export const uzLatn = {
       qualityHistory: 'Baholash natijalari',
     },
     scheduledBadge: 'Rejalashtirilgan qo\'ng\'iroq',
+    botRequestBadge: 'Botdan so\'rov',
     queueTab: {
       description: 'Vaqt belgilangan qayta qo\'ng\'iroqlar — operator ushbu vaqtda mijozga qo\'ng\'iroq qiladi',
     },
@@ -6003,6 +6004,8 @@ export const uzLatn = {
       paymentCancelled: 'To‘lov bekor qilindi: {{amount}}',
       paymentHandoverConfirmed: 'Kassada naqd pul qabul qilindi: {{amount}} (haydovchi: {{driver}})',
       orderClosed: 'Buyurtma yopildi',
+      customerRated: 'Mijoz botda baho qo\'ydi: {{rating}}/5',
+      customerRatedComment: ' · izoh: {{comment}}',
       orderSplit: 'Sub-buyurtma yaratildi: #{{number}} ({{count}} ta buyum)',
       rackNote: 'Javon: {{rack}}',
       evidenceLink: 'Dalil rasmini ko\'rish',
@@ -8698,6 +8701,7 @@ export const uzLatn = {
         payment_collected_by_driver: 'Haydovchi to‘lovi',
         payment_handover_confirmed: 'To\'lov qabul qilindi',
         order_closed: 'Yopildi',
+        customer_rated: 'Mijoz bahosi',
         order_cancelled: 'Bekor qilindi',
         order_split: 'Ajratildi',
         order_claimed: 'Qabul qilindi',
@@ -9649,6 +9653,19 @@ export const uzLatn = {
         hint: 'Minimum 30, maksimum 3650 kun. Standart: 365.',
       },
       customerBot: {
+        features: {
+          title: 'Botdagi imkoniyatlar',
+          description: 'Mijoz botda nima qila olishi. Platforma boti ham shu sozlamaga qaraydi.',
+          ordering: 'Botdan buyurtma qabul qilish',
+          orderingHint: 'Mijoz «Buyurtma berish» orqali so\'rov yuboradi — u «Rejalashtirilgan qo\'ng\'iroqlar» ga tushadi, operator qo\'ng\'iroq qilib buyurtma ochadi.',
+          rating: 'Buyurtma yopilgach baho so\'rash',
+          ratingHint: 'Mijoz 1–5 yulduz qo\'yadi. 3 va undan past bahoda izoh so\'raladi va rahbarga xabar ketadi.',
+          hours: 'Mijozlar uchun ish vaqti',
+          hoursHint: 'Botdagi «Aloqa» da ko\'rinadi. Ish vaqtidan tashqari so\'rovga «operator ish vaqtida qo\'ng\'iroq qiladi» deb javob beriladi.',
+          open: 'Ochilish',
+          close: 'Yopilish',
+          weekdays: { 1: 'Du', 2: 'Se', 3: 'Chor', 4: 'Pay', 5: 'Ju', 6: 'Sha', 7: 'Yak' },
+        },
         title: 'Mijoz Telegram boti',
         description:
           'Ixtiyoriy. Bo‘sh qoldirilsa mijozlar Cleanet botidan foydalanadi. O‘z botingiz — faqat mijozlar uchun; xodimlar Cleanet botida qoladi.',
@@ -10538,6 +10555,16 @@ export const uzLatn = {
         who: 'Operator va rahbar',
         when: 'Mijoz sifat qo\'ng\'irog\'ida norozilik bildirganda',
       },
+      bot_order_request: {
+        text: 'Mijoz Telegram botdan buyurtma so\'radi — qo\'ng\'iroq qiling',
+        who: 'Operatorlar (operator bo\'lmasa — rahbar va menejer)',
+        when: 'Mijoz botda «Buyurtma berish» so\'rovini yuborganda',
+      },
+      customer_rating_low: {
+        text: 'Mijoz botda past baho qo\'ydi (1–3)',
+        who: 'Rahbar va menejer',
+        when: 'Buyurtma yopilgach mijoz botda 3 yoki undan past baho berganda',
+      },
       money_transfer_pending: {
         text: 'Sizga pul topshirildi — qabul qiling',
         who: 'Pulni qabul qiladigan kassa egasi (kassir, rahbar)',
@@ -10857,6 +10884,7 @@ export const uzLatn = {
   },
   notif: {
     fmt: {
+      botWhen: { today: 'Bugun', tomorrow: 'Ertaga', agree: 'operator bilan kelishadi' },
       andMore: '… va yana {{count}} kishi',
       days: '{{n}} kun',
       daysHours: '{{d}} kun {{h}} soat',
@@ -10944,6 +10972,9 @@ export const uzLatn = {
     followup_reminder: { title: 'Qayta aloqa vaqti keldi', body: 'Mijoz: {{name}} · Tel: {{phone}}' },
     quality_call_reminder: { title: 'Sifat baholash qo\'ng\'irog\'i', body: 'Mijoz: {{name}} · Tel: {{phone}}' },
     quality_complaint: { title: 'Sifat bo\'yicha shikoyat — {{name}}', body: 'Mijoz xizmat sifatidan norozi.' },
+    bot_order_request: { title: 'Botdan buyurtma so\'rovi', body: 'Mijoz: {{customer}} · Tel: {{phone}} · Xizmatlar: {{services}} · Qulay vaqt: {{botWhen}} · Qo\'ng\'iroq qilib buyurtma oching' },
+    bot_order_request_new: { title: 'Botdan yangi mijoz buyurtma so\'radi', body: 'Mijoz: {{customer}} · Tel: {{phone}} · Xizmatlar: {{services}} · Qulay vaqt: {{botWhen}} · Qo\'ng\'iroq qilib buyurtma oching' },
+    customer_rating_low: { title: 'Mijoz past baho qo\'ydi — #{{n}}', body: 'Baho: {{rating}}/5 · Mijoz: {{customer}} · Tel: {{phone}} · Izoh: {{comment}}' },
     express_waiting: { title: 'Tezkor buyurtma hali olinmadi — #{{n}}', body: '{{remaining}}dan beri kutmoqda · Mijoz: {{customer}} · O\'zingizga oling.' },
     express_stuck_wash: { title: '⚡ Tezkor yuvish kutmoqda — #{{n}}', body: 'Kimda: {{holder}} · Birinchi navbatda tugating.' },
     express_stuck_pack: { title: '⚡ Tezkor qadoqlash kutmoqda — #{{n}}', body: 'Kimda: {{holder}} · Birinchi navbatda tugating.' },

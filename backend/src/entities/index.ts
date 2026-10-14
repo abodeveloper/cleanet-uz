@@ -8,6 +8,7 @@ export {
   CustomerLocationSource,
 } from './customer-location-update.entity';
 export { TelegramBotSession } from './telegram-bot-session.entity';
+export { TelegramChatPref } from './telegram-chat-pref.entity';
 export { TelegramLinkToken } from './telegram-link-token.entity';
 export { AuthOtpCode, AuthOtpPurpose } from './auth-otp-code.entity';
 export { AuthFaceChallenge } from './auth-face-challenge.entity';

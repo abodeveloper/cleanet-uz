@@ -643,6 +643,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         who: "Mas'ul operator va rahbar",
         when: "Rejalashtirilgan qayta qo'ng'iroq vaqti kelganda",
       },
+      {
+        id: 'bot_order_request',
+        text: "Mijoz Telegram botdan buyurtma so'radi — qo'ng'iroq qiling",
+        who: 'Operatorlar (operator bo‘lmasa — rahbar va menejer)',
+        when: "Mijoz botda «Buyurtma berish» so'rovini yuborganda",
+      },
     ],
   },
   {
@@ -661,6 +667,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         text: "Sifat bo'yicha shikoyat keldi",
         who: 'Operator va rahbar',
         when: "Mijoz sifat qo'ng'irog'ida norozilik bildirganda",
+      },
+      {
+        id: 'customer_rating_low',
+        text: "Mijoz botda past baho qo'ydi (1–3)",
+        who: 'Rahbar va menejer',
+        when: 'Buyurtma yopilgach mijoz botda 3 yoki undan past baho berganda',
       },
     ],
   },
@@ -1264,9 +1276,11 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   promise_deadline_overdue: 'promise',
 
   followup_reminder: 'followup',
+  bot_order_request: 'followup',
 
   quality_call_reminder: 'quality',
   quality_complaint: 'quality',
+  customer_rating_low: 'quality',
 
   debt_reminder: 'debt',
 

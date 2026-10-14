@@ -20,6 +20,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Form } from '@/components/ui/form';
 import { PasswordInput } from '@/components/ui/password-input';
 import type { CompanySettingsFormData } from '@/modules/auth';
+import { CustomerBotFeaturesCard } from './CustomerBotFeaturesCard';
 
 const SETUP_STEPS = [
   'settings.company.customerBot.step1',
@@ -129,6 +130,8 @@ export function CustomerBotTab({
               </ol>
             </CardContent>
           </Card>
+
+          <CustomerBotFeaturesCard form={form} />
 
           <Card>
             <SectionHeader

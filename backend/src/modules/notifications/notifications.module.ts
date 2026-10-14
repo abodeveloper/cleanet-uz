@@ -9,6 +9,7 @@ import { User } from '../../entities/user.entity';
 import { Customer } from '../../entities/customer.entity';
 import { CustomerFollowUp } from '../../entities/customer-follow-up.entity';
 import { Company } from '../../entities/company.entity';
+import { TelegramChatPref } from '../../entities/telegram-chat-pref.entity';
 import { UserPushToken } from '../../entities/user-push-token.entity';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsService } from './notifications.service';
@@ -30,6 +31,7 @@ import { OrderItemLossCase } from '../../entities/order-item-loss-case.entity';
   imports: [
     PlatformSettingsModule,
     TypeOrmModule.forFeature([
+      TelegramChatPref,
       Notification,
       NotificationReminder,
       CompanyNotificationSettings,

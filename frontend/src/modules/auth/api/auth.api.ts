@@ -39,6 +39,13 @@ interface CompanyTelegramBotSync {
   message: string | null;
 }
 
+export interface CustomerBotSettingsDto {
+  ordering: boolean;
+  rating: boolean;
+  /** Daqiqada (kun boshidan, Toshkent); `null` — kiritilmagan. */
+  hours: { days: number[]; open: number; close: number } | null;
+}
+
 interface CompanyProfile {
   id: string;
   name: string;
@@ -77,6 +84,8 @@ interface CompanyProfile {
   fieldRules?: Record<string, string>;
   /** Vaqt qoidalari — hisoblangan holda (backend defaultlari qo'llangan). */
   timingRules?: Record<string, number>;
+  /** Mijoz boti sozlamasi (backend defaultlari qo'llangan). */
+  customerBotSettings?: CustomerBotSettingsDto;
   /** Qadoqlash javoni sxemasi; `rows: 0` — sozlanmagan. */
   packagingRacks?: { mode: 'grid' | 'linear'; rows: number; columns: number };
   /** Quritish joylari (chiziqli) va «tezkor uchun» belgilari. */
@@ -175,6 +184,19 @@ export const authApi = {
       warehouseLocations: data.warehouseLocations.enabled
         ? { rows: Number(data.warehouseLocations.rows) || 0 }
         : { rows: 0 },
+      // Ish vaqti o'chirilsa `null` — botda umuman aytilmaydi.
+      customerBotSettings: {
+        ordering: data.customerBot.ordering,
+        rating: data.customerBot.rating,
+        hours:
+          data.customerBot.hoursEnabled && data.customerBot.days.length
+            ? {
+                days: data.customerBot.days,
+                open: data.customerBot.open,
+                close: data.customerBot.close,
+              }
+            : null,
+      },
       // Formadagi matnlar songa aylantiriladi; chegaralarni backend qisadi.
       timingRules: Object.fromEntries(
         Object.entries(data.timingRules).map(([code, value]) => [

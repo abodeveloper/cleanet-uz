@@ -5532,6 +5532,7 @@ export const en: TranslationSchema = {
       qualityHistory: 'Assessment results',
     },
     scheduledBadge: 'Scheduled callback',
+    botRequestBadge: 'Bot request',
     queueTab: {
       description: 'Callbacks with a set date and time — call the customer at the scheduled moment',
     },
@@ -5956,6 +5957,8 @@ export const en: TranslationSchema = {
       paymentCancelled: 'Payment cancelled: {{amount}}',
       paymentHandoverConfirmed: 'Cash confirmed at office: {{amount}} (driver: {{driver}})',
       orderClosed: 'Order closed',
+      customerRated: 'Customer rated in the bot: {{rating}}/5',
+      customerRatedComment: ' · comment: {{comment}}',
       orderSplit: 'Sub-order created: #{{number}} ({{count}} items)',
       rackNote: 'Rack: {{rack}}',
       evidenceLink: 'View evidence photo',
@@ -8626,6 +8629,7 @@ export const en: TranslationSchema = {
         payment_collected_by_driver: 'Driver payment',
         payment_handover_confirmed: 'Payment accepted',
         order_closed: 'Closed',
+        customer_rated: 'Customer rating',
         order_cancelled: 'Cancelled',
         order_split: 'Split',
         order_claimed: 'Claimed',
@@ -9579,6 +9583,19 @@ export const en: TranslationSchema = {
         hint: 'Minimum 30, maximum 3650 days. Default: 365.',
       },
       customerBot: {
+        features: {
+          title: 'Bot features',
+          description: 'What customers can do in the bot. The platform bot follows these settings too.',
+          ordering: 'Accept orders via the bot',
+          orderingHint: 'The customer sends a request via «Order» — it lands in «Scheduled calls», an operator calls and opens the order.',
+          rating: 'Ask for a rating after an order closes',
+          ratingHint: 'The customer gives 1–5 stars. For 3 or lower the bot asks for a comment and the owner is notified.',
+          hours: 'Opening hours for customers',
+          hoursHint: 'Shown in the bot’s «Contacts». Requests outside hours get a reply that the operator will call during working hours.',
+          open: 'Opens',
+          close: 'Closes',
+          weekdays: { 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat', 7: 'Sun' },
+        },
         title: 'Customer Telegram bot',
         description:
           'Optional. If empty, customers use Cleanet. Your own bot is for customers only; staff stay on Cleanet.',
@@ -10465,6 +10482,16 @@ export const en: TranslationSchema = {
         who: 'Operator and admin',
         when: 'When the customer expresses dissatisfaction during the quality call',
       },
+      bot_order_request: {
+        text: 'A customer requested an order in the Telegram bot — call them',
+        who: 'Operators (if none — owner and manager)',
+        when: 'When a customer sends an «Order» request in the bot',
+      },
+      customer_rating_low: {
+        text: 'A customer left a low rating in the bot (1–3)',
+        who: 'Owner and manager',
+        when: 'When a customer rates a closed order 3 or lower in the bot',
+      },
       money_transfer_pending: {
         text: 'Money was handed to you — confirm receipt',
         who: 'Owner of the receiving drawer (cashier, manager)',
@@ -10784,6 +10811,7 @@ export const en: TranslationSchema = {
   },
   notif: {
     fmt: {
+      botWhen: { today: 'Today', tomorrow: 'Tomorrow', agree: 'will agree with the operator' },
       andMore: '… and {{count}} more',
       days: '{{n}} d',
       daysHours: '{{d}} d {{h}} h',
@@ -10871,6 +10899,9 @@ export const en: TranslationSchema = {
     followup_reminder: { title: 'Time to follow up', body: 'Customer: {{name}} · Phone: {{phone}}' },
     quality_call_reminder: { title: 'Quality check call', body: 'Customer: {{name}} · Phone: {{phone}}' },
     quality_complaint: { title: 'Quality complaint — {{name}}', body: 'The customer is dissatisfied with the service quality.' },
+    bot_order_request: { title: 'Order request from the bot', body: 'Customer: {{customer}} · Phone: {{phone}} · Services: {{services}} · Preferred time: {{botWhen}} · Call and open an order' },
+    bot_order_request_new: { title: 'New customer requested an order in the bot', body: 'Customer: {{customer}} · Phone: {{phone}} · Services: {{services}} · Preferred time: {{botWhen}} · Call and open an order' },
+    customer_rating_low: { title: 'Customer left a low rating — #{{n}}', body: 'Rating: {{rating}}/5 · Customer: {{customer}} · Phone: {{phone}} · Comment: {{comment}}' },
     express_waiting: { title: 'Express order not taken yet — #{{n}}', body: 'Waiting for {{remaining}} · Customer: {{customer}} · Take it.' },
     express_stuck_wash: { title: '⚡ Express wash is waiting — #{{n}}', body: 'With {{holder}} · Finish it first.' },
     express_stuck_pack: { title: '⚡ Express packaging is waiting — #{{n}}', body: 'With {{holder}} · Finish it first.' },

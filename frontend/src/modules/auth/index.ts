@@ -1,5 +1,5 @@
 export { authApi } from './api/auth.api';
-export type { CompanyProfile } from './api/auth.api';
+export type { CompanyProfile, CustomerBotSettingsDto } from './api/auth.api';
 export {
   loginSchema,
   profileSchema,
