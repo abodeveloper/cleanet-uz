@@ -11162,7 +11162,7 @@ export const ru: TranslationSchema = {
     subtitle: 'Кто пришёл, кто опоздал и кого нет',
     tabs: {
       today: 'Сегодня',
-      timesheet: 'Табель',
+      timesheet: 'За месяц',
       my: 'Моя посещаемость',
     },
     disabled: {
@@ -11476,7 +11476,7 @@ export const ru: TranslationSchema = {
       custom: 'личный график: {{start}} – {{end}}',
       exempt: 'Отметка не требуется',
       exemptShort: 'Освобождён от отметок',
-      exemptHint: 'Сотрудник не будет виден на доске и в табеле.',
+      exemptHint: 'Сотрудник не будет виден в списках «Сегодня» и «За месяц».',
       location: 'Проверка места',
       locationByRole: 'По должности',
       locationNote: {

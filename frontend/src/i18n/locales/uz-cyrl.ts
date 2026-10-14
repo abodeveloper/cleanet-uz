@@ -11193,7 +11193,7 @@ export const uzCyrl: TranslationSchema = {
     subtitle: 'Ким ишга келди, ким кечикди ва ким йўқ',
     tabs: {
       today: 'Бугун',
-      timesheet: 'Табель',
+      timesheet: 'Ой бўйича',
       my: 'Менинг давоматим',
     },
     disabled: {
@@ -11507,7 +11507,7 @@ export const uzCyrl: TranslationSchema = {
       custom: 'шахсий жадвал: {{start}} – {{end}}',
       exempt: 'Давомат сўралмайди',
       exemptShort: 'Давоматдан озод',
-      exemptHint: 'Бу ходим тахтада ва табелда кўринмайди.',
+      exemptHint: 'Бу ходим «Бугун» ва «Ой бўйича» рўйхатларида кўринмайди.',
       location: 'Жой текшируви',
       locationByRole: 'Лавозим бўйича',
       locationNote: {

@@ -2871,6 +2871,13 @@ kunlari) → sex joyi → ish haqi → qurilmalar → xodimlar. Qoidalar:
   yerda kiritiladi).
 Yangi sozlama qo'shsang o'z kartasiga, bitta qator izoh bilan.
 
+**Ikkinchi tab nomi — «Oy bo'yicha», «Tabel» EMAS.** «Tabel» —
+buxgalteriya/kadrlar atamasi (табель учёта рабочего времени); sahifadan sex
+rahbari foydalanadi, va «Bugun | Tabel» juftligi bir xil o'qilmasdi (biri
+vaqt, biri hujjat nomi). Foydalanuvchi so'ragan, kelishilgan. Kodda kalit
+avvalgidek `timesheet` (`?view=timesheet`) — faqat ko'rinadigan nom
+o'zgargan. Quyidagi matnda «Tabel» deb yozilgan joylar shu tabni anglatadi.
+
 **«Bugun» va «Tabel» — XULOSA va SO'Z, diagramma EMAS (MUHIM).** Uch marta
 qayta chizilgan, har safar foydalanuvchi rad etgan:
 1. besh ustunli jadval («—» to'la kataklar) + 31 ustunli nuqtalar to'ri —

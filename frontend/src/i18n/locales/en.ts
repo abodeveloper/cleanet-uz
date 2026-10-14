@@ -11153,7 +11153,7 @@ export const en: TranslationSchema = {
     subtitle: 'Who is in, who is late and who is absent',
     tabs: {
       today: 'Today',
-      timesheet: 'Timesheet',
+      timesheet: 'Month',
       my: 'My attendance',
     },
     disabled: {
@@ -11467,7 +11467,7 @@ export const en: TranslationSchema = {
       custom: 'own schedule: {{start}} – {{end}}',
       exempt: 'No attendance required',
       exemptShort: 'Exempt',
-      exemptHint: 'This person is hidden from the board and the timesheet.',
+      exemptHint: 'This person is hidden from the Today and Month lists.',
       location: 'Location check',
       locationByRole: 'By role',
       locationNote: {

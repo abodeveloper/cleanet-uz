@@ -11228,7 +11228,7 @@ export const uzLatn = {
     subtitle: 'Kim ishga keldi, kim kechikdi va kim yo‘q',
     tabs: {
       today: 'Bugun',
-      timesheet: 'Tabel',
+      timesheet: 'Oy bo‘yicha',
       my: 'Mening davomatim',
     },
     disabled: {
@@ -11542,7 +11542,7 @@ export const uzLatn = {
       custom: 'shaxsiy jadval: {{start}} – {{end}}',
       exempt: 'Davomat so‘ralmaydi',
       exemptShort: 'Davomatdan ozod',
-      exemptHint: 'Bu xodim taxtada va tabelda ko‘rinmaydi.',
+      exemptHint: 'Bu xodim «Bugun» va «Oy bo‘yicha» ro‘yxatlarida ko‘rinmaydi.',
       location: 'Joy tekshiruvi',
       locationByRole: 'Lavozim bo‘yicha',
       locationNote: {

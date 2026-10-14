@@ -1416,6 +1416,7 @@ amalni bajara olishi tizim huquqlaridan keladi.
       'kechikish',
       'kelmadi',
       'tabel',
+      'oy bo‘yicha',
       'ish vaqti',
       'ish soati',
       'jadval',
@@ -1478,7 +1479,7 @@ o‘chiq); o‘chiq bo‘lsa menyu bandi ham yo‘q.
   tekshiriladi / tekshirilmaydi); jadvalning «Joy» ustunida har xodimda
   qaysi biri amal qilayotgani ko‘rinadi. Korxonadagi qurilmada
   joy so‘ralmaydi. Rahbar va menejer xodim QAYERDAN belgilaganini ko‘radi:
-  «Tabel» da xodimni, keyin kunni bossangiz har vaqt yonida «sex hududida»
+  «Oy bo‘yicha» da xodimni, keyin kunni bossangiz har vaqt yonida «sex hududida»
   yoki «sexdan … uzoqda» yoziladi, «Xarita» tugmasi esa nuqtani va sex
   hududini xaritada ko‘rsatadi.
 - Ketishni unutgan xodimning kuni YO‘QOLMAYDI: «ketish belgilanmagan»
@@ -1487,7 +1488,7 @@ o‘chiq); o‘chiq bo‘lsa menyu bandi ham yo‘q.
   ta’tilda — «kelmadi» deb sanalmaydi) yoki «Sababsiz». Dam olish kuni
   «kelmagan» sanalmaydi.
 - Rahbar va menejer: «Bugun» (kim keldi, kim kechikdi, kim yo‘q) va
-  «Tabel» (har xodimga bitta qator; bosilsa oyi kalendar bo‘lib ochiladi).
+  «Oy bo‘yicha» (har xodimga bitta qator; bosilsa oyi kalendar bo‘lib ochiladi).
   Qo‘lda tuzatishda sabab MAJBURIY, har vaqtning (kelish, ketish) o‘z
   sababi bor. O‘z davomatini o‘zi tuzatmaydi — menejernikini rahbar.
 - Har o‘zgarish TARIXDA qoladi: kim, qachon, nimadan nimaga va nega.
