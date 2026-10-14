@@ -10838,6 +10838,7 @@ export const uzLatn = {
   },
   notif: {
     fmt: {
+      andMore: '… va yana {{count}} kishi',
       days: '{{n}} kun',
       daysHours: '{{d}} kun {{h}} soat',
       money: '{{amount}} so\'m',
@@ -10945,8 +10946,8 @@ export const uzLatn = {
     cash_shift_shortage: { title: '{{actor}} smenani kamomad bilan topshirdi', body: 'Kamomad: {{amount}} so‘m · Sabab: {{reason}}' },
     cash_shift_surplus: { title: '{{actor}} smenani ortiqcha pul bilan topshirdi', body: 'Ortiqcha: {{amount}} so‘m · Sabab: {{reason}}' },
     cash_close_surplus: { title: '{{actor}} kunni ortiqcha pul bilan yopdi', body: 'Ortiqcha: {{amount}} so‘m · Kassa: {{from}} · Sabab: {{reason}}' },
-    attendance_late: { title: '{{employee}} {{remaining}} kechikdi', body: 'Keldi: {{time}}' },
-    attendance_early_leave: { title: '{{employee}} {{remaining}} erta ketdi', body: 'Ketdi: {{time}}' },
+    attendance_late: { title: '{{employee}} {{remaining}} kechikdi', body: 'Keldi: {{time}} · Ish boshlanishi: {{start}}' },
+    attendance_early_leave: { title: '{{employee}} {{remaining}} erta ketdi', body: 'Ketdi: {{time}} · Ish tugashi: {{end}}' },
     attendance_absent: { title: 'Ishga kelmaganlar: {{count}} kishi', body: '{{names}}' },
     attendance_review_pending: { title: 'Davomat belgilashi qaroringizni kutmoqda', body: 'Xodim: {{employee}} · Joyi shubhali — tasdiqlang yoki rad eting' },
     attendance_face_rejected: { title: 'Davomatda yuz mos kelmadi', body: 'Hisob: {{employee}} · Kimdir shu hisobdan belgilashga urindi — suratni ko‘ring' },

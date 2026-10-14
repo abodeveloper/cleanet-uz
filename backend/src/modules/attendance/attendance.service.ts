@@ -1085,6 +1085,7 @@ export class AttendanceService {
           user,
           record.lateMinutes,
           clockOf(now),
+          record.scheduledStart,
         );
       }
       if (direction === 'out' && record.earlyLeaveMinutes > 0) {
@@ -1093,6 +1094,7 @@ export class AttendanceService {
           user,
           record.earlyLeaveMinutes,
           clockOf(now),
+          record.scheduledEnd,
         );
       }
       if (flags.length > 0)
@@ -1161,7 +1163,7 @@ export class AttendanceService {
   private async scanCompany(companyId: string): Promise<void> {
     const board = await this.today(companyId);
     const now = minuteOfDayOf(new Date());
-    const absent: { id: string; fullName: string }[] = [];
+    const absent: { id: string; fullName: string; role: string }[] = [];
     for (const row of board.rows) {
       // Sanalmaydigan, dam olish va allaqachon belgilagan qatorlar kerak emas.
       if (row.record?.checkInAt || row.record?.absenceKind) continue;
@@ -1189,7 +1191,7 @@ export class AttendanceService {
             AttendanceService.ABSENT_NOTICE_DELAY_MINUTES &&
         now < row.schedule.workEnd
       ) {
-        absent.push({ id: row.userId, fullName: row.fullName });
+        absent.push({ id: row.userId, fullName: row.fullName, role: row.role });
       }
     }
     if (absent.length > 0)

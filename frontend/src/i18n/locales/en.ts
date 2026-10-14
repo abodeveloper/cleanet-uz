@@ -10765,6 +10765,7 @@ export const en: TranslationSchema = {
   },
   notif: {
     fmt: {
+      andMore: '… and {{count}} more',
       days: '{{n}} d',
       daysHours: '{{d}} d {{h}} h',
       money: '{{amount}} UZS',
@@ -10872,8 +10873,8 @@ export const en: TranslationSchema = {
     cash_shift_shortage: { title: '{{actor}} handed over the shift with a shortage', body: 'Shortage: {{amount}} UZS · Reason: {{reason}}' },
     cash_shift_surplus: { title: '{{actor}} handed over the shift with a surplus', body: 'Surplus: {{amount}} UZS · Reason: {{reason}}' },
     cash_close_surplus: { title: '{{actor}} closed the day with a surplus', body: 'Surplus: {{amount}} UZS · Cashbox: {{from}} · Reason: {{reason}}' },
-    attendance_late: { title: '{{employee}} is {{remaining}} late', body: 'Arrived: {{time}}' },
-    attendance_early_leave: { title: '{{employee}} left {{remaining}} early', body: 'Left: {{time}}' },
+    attendance_late: { title: '{{employee}} is {{remaining}} late', body: 'Arrived: {{time}} · Work starts: {{start}}' },
+    attendance_early_leave: { title: '{{employee}} left {{remaining}} early', body: 'Left: {{time}} · Work ends: {{end}}' },
     attendance_absent: { title: 'Not at work: {{count}}', body: '{{names}}' },
     attendance_review_pending: { title: 'An attendance check-in needs your decision', body: 'Employee: {{employee}} · The location is doubtful — approve or reject' },
     attendance_face_rejected: { title: 'Face did not match at attendance check-in', body: 'Account: {{employee}} · Someone tried to check in from it — view the photo' },

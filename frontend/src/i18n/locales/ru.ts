@@ -10774,6 +10774,7 @@ export const ru: TranslationSchema = {
   },
   notif: {
     fmt: {
+      andMore: '… и ещё {{count}} чел.',
       days: '{{n}} дн.',
       daysHours: '{{d}} дн. {{h}} ч.',
       money: '{{amount}} сум',
@@ -10881,8 +10882,8 @@ export const ru: TranslationSchema = {
     cash_shift_shortage: { title: '{{actor}} сдал(а) смену с недостачей', body: 'Недостача: {{amount}} сум · Причина: {{reason}}' },
     cash_shift_surplus: { title: '{{actor}} сдал(а) смену с излишком', body: 'Излишек: {{amount}} сум · Причина: {{reason}}' },
     cash_close_surplus: { title: '{{actor}} закрыл день с излишком', body: 'Излишек: {{amount}} сум · Касса: {{from}} · Причина: {{reason}}' },
-    attendance_late: { title: '{{employee}}: опоздание {{remaining}}', body: 'Пришёл: {{time}}' },
-    attendance_early_leave: { title: '{{employee}}: ушёл раньше на {{remaining}}', body: 'Ушёл: {{time}}' },
+    attendance_late: { title: '{{employee}}: опоздание {{remaining}}', body: 'Пришёл: {{time}} · Начало работы: {{start}}' },
+    attendance_early_leave: { title: '{{employee}}: ушёл раньше на {{remaining}}', body: 'Ушёл: {{time}} · Конец работы: {{end}}' },
     attendance_absent: { title: 'Не пришли на работу: {{count}}', body: '{{names}}' },
     attendance_review_pending: { title: 'Отметка посещаемости ждёт вашего решения', body: 'Сотрудник: {{employee}} · Место вызывает сомнения — подтвердите или отклоните' },
     attendance_face_rejected: { title: 'Лицо не совпало при отметке посещаемости', body: 'Учётная запись: {{employee}} · Кто-то пытался отметиться с неё — посмотрите фото' },

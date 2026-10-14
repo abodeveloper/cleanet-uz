@@ -10803,6 +10803,7 @@ export const uzCyrl: TranslationSchema = {
   },
   notif: {
     fmt: {
+      andMore: '… ва яна {{count}} киши',
       days: '{{n}} кун',
       daysHours: '{{d}} кун {{h}} соат',
       money: '{{amount}} сўм',
@@ -10910,8 +10911,8 @@ export const uzCyrl: TranslationSchema = {
     cash_shift_shortage: { title: '{{actor}} сменани камомад билан топширди', body: 'Камомад: {{amount}} сўм · Сабаб: {{reason}}' },
     cash_shift_surplus: { title: '{{actor}} сменани ортиқча пул билан топширди', body: 'Ортиқча: {{amount}} сўм · Сабаб: {{reason}}' },
     cash_close_surplus: { title: '{{actor}} кунни ортиқча пул билан ёпди', body: 'Ортиқча: {{amount}} сўм · Касса: {{from}} · Сабаб: {{reason}}' },
-    attendance_late: { title: '{{employee}} {{remaining}} кечикди', body: 'Келди: {{time}}' },
-    attendance_early_leave: { title: '{{employee}} {{remaining}} эрта кетди', body: 'Кетди: {{time}}' },
+    attendance_late: { title: '{{employee}} {{remaining}} кечикди', body: 'Келди: {{time}} · Иш бошланиши: {{start}}' },
+    attendance_early_leave: { title: '{{employee}} {{remaining}} эрта кетди', body: 'Кетди: {{time}} · Иш тугаши: {{end}}' },
     attendance_absent: { title: 'Ишга келмаганлар: {{count}} киши', body: '{{names}}' },
     attendance_review_pending: { title: 'Давомат белгилаши қарорингизни кутмоқда', body: 'Ходим: {{employee}} · Жойи шубҳали — тасдиқланг ёки рад этинг' },
     attendance_face_rejected: { title: 'Давоматда юз мос келмади', body: 'Ҳисоб: {{employee}} · Кимдир шу ҳисобдан белгилашга уринди — суратни кўринг' },

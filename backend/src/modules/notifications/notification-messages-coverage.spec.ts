@@ -80,6 +80,8 @@ const SAMPLE: Record<string, string> = {
   // Davomat: xodim ismi, vaqt, kelmaganlar ro'yxati va soni.
   employee: 'Umid Qodirov',
   time: '09:23',
+  start: '09:00',
+  end: '18:00',
   names: 'Umid Qodirov, Doston Mahmudov',
   count: '2',
   from: 'Sevara kassasi',

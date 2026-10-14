@@ -192,6 +192,35 @@ function resolveNotifMsg(
   return msg;
 }
 
+/** Ro'yxatda ko'pi bilan shuncha odam; qolgani «yana N kishi». */
+export const NOTIFICATION_PEOPLE_MAX = 8;
+
+export function peopleLines(raw: unknown, t: TFn): string[] | null {
+  if (!Array.isArray(raw) || raw.length === 0) return null;
+  const people = raw
+    .map((p) =>
+      p && typeof p === 'object'
+        ? actorText(
+            typeof (p as { role?: unknown }).role === 'string'
+              ? ((p as { role: string }).role)
+              : null,
+            typeof (p as { name?: unknown }).name === 'string'
+              ? ((p as { name: string }).name)
+              : null,
+            t,
+          )
+        : null,
+    )
+    .filter((x): x is string => Boolean(x));
+  if (people.length === 0) return null;
+  const shown = people.slice(0, NOTIFICATION_PEOPLE_MAX);
+  const rest = people.length - shown.length;
+  return [
+    ...shown.map((p) => `• ${p}`),
+    ...(rest > 0 ? [t('notif.fmt.andMore', { count: rest })] : []),
+  ];
+}
+
 export function useRenderNotification() {
   const { t } = useTranslation();
   const { formatDateTime, formatDateAbsolute } = useFormatDate();
@@ -288,6 +317,14 @@ export function useRenderNotification() {
     );
     if (actor) params.actor = actor;
     else if (data.actorUnknown === true) params.actor = t('notif.fmt.someone');
+    // Davomat: xodim LAVOZIM + ISM bilan («Yuvuvchi Azizbek Usmonov»).
+    // Eski yozuvlarda lavozim yo'q — faqat ism qoladi.
+    const employee = actorText(
+      typeof data.employeeRole === 'string' ? data.employeeRole : null,
+      typeof data.employee === 'string' ? data.employee : null,
+      t,
+    );
+    if (employee) params.employee = employee;
     if (typeof data.customerName === 'string' && data.customerName) {
       params.customer = data.customerName;
     }
@@ -448,8 +485,16 @@ export function useRenderNotification() {
     const bodyTpl = t(bodyKey);
     const lines =
       bodyTpl === bodyKey ? [] : fillSegments(bodyTpl, params);
+    // Odamlar RO'YXATI (masalan, ishga kelmaganlar) — har kishi o'z
+    // qatorida, lavozimi bilan. Vergul bilan tizilgan ismlar bitta
+    // xatboshiga o'ralib, kim qayerda tugashi bilinmasdi.
+    const people = peopleLines(data.people, t);
     // Shablon to'ldirilmasa (eski yozuvda parametr yo'q) — saqlangan matn.
-    const finalLines = lines.length > 0 ? lines : splitLines(n.body);
+    const finalLines = people
+      ? people
+      : lines.length > 0
+        ? lines
+        : splitLines(n.body);
 
     return {
       title,

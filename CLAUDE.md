@@ -3058,6 +3058,15 @@ auditoriya, odatdagi qoida bo'yicha:
   ruxsatdan 30 daqiqa keyin: odam yo'lda bo'lishi mumkin.
 - Xabar yuborilmasa AMAL YIQILMAYDI (`send` xatoni yutadi) — davomat
   allaqachon yozilgan. Xodim o'zi haqidagi kuzatuvchi xabarini olmaydi.
+- **Xodim — LAVOZIM + ISM** (`employeeRole` + `employee`, renderer
+  `actorText` bilan; Telegram/push `actorLabelUz`). Kechikish/erta
+  ketishda JADVAL ham aytiladi: «Keldi: 09:25 · Ish boshlanishi: 09:00».
+- **Kelmaganlar — RO'YXAT, vergul emas** (`data.people: [{name, role}]` →
+  `peopleLines`, ko'pi bilan `NOTIFICATION_PEOPLE_MAX`, qolgani «… va
+  yana N kishi»). Avval ismlar vergul bilan bitta xatboshiga tizilardi
+  (foydalanuvchi ko'rsatgan). `data.people` umumiy: odamlar ro'yxati
+  bo'lgan yangi xabar ham shu maydonni ishlatsin. Belgilamasdan
+  ishlayotgan odam ro'yxatga KIRMAYDI (`workedUnmarked`).
 
 **Yuz MOS KELMAGAN urinish yoziladi** (`recordRejectedAttempt`, tarixda
 `face_rejected`): kimdir xodimning hisobidan (telefonda) belgilashga

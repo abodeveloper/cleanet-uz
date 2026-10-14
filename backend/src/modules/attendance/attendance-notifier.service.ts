@@ -7,6 +7,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
 import { User } from '../../entities/user.entity';
 import type { RoutedNotification } from '../notifications/notification.types';
 import { NotificationsService } from '../notifications/notifications.service';
+import { actorLabelUz } from '../notifications/notification-actor';
 
 /** «1 soat 51 daqiqa» — Telegram/push matni uchun (ilovada mijoz tilida chiziladi). */
 function durationUz(minutes: number): string {
@@ -16,7 +17,23 @@ function durationUz(minutes: number): string {
   return m === 0 ? `${h} soat` : `${h} soat ${m} daqiqa`;
 }
 
-type Person = Pick<User, 'id' | 'fullName'>;
+type Person = Pick<User, 'id' | 'fullName'> & { role?: string | null };
+
+/** «09:00» — kun boshidan daqiqa. */
+function clockUz(minute: number): string {
+  return `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+}
+
+/**
+ * Xodim har doim LAVOZIM + ISM bilan («Yuvuvchi Azizbek Usmonov»):
+ * korxonada bir ismli ikki odam bo'ladi va rahbar ko'z bilan avval
+ * bosqichni ilg'aydi. Ilovada lavozim mijoz tilida chiziladi
+ * (`employeeRole`), Telegram/push uchun o'zbekcha.
+ */
+const employeeData = (p: Person) => ({
+  employee: p.fullName,
+  ...(p.role ? { employeeRole: p.role } : {}),
+});
 
 /**
  * Davomat bildirishnomalari. Ikki auditoriya:
@@ -86,42 +103,52 @@ export class AttendanceNotifier {
     }
   }
 
-  async late(companyId: string, user: Person, minutes: number, time: string) {
+  async late(companyId: string, user: Person, minutes: number, time: string, start?: number | null) {
+    const who = actorLabelUz(user.role, user.fullName);
+    const startText = start != null ? clockUz(start) : null;
     await this.send(
       companyId,
       await this.watchers(companyId, user.id),
       {
         type: 'attendance_late',
         watch: true,
-        title: `${user.fullName} ${durationUz(minutes)} kechikdi`,
-        body: `Keldi: ${time}`,
+        title: `${who} ${durationUz(minutes)} kechikdi`,
+        body: [`Keldi: ${time}`, startText && `Ish boshlanishi: ${startText}`]
+          .filter(Boolean)
+          .join(' · '),
         data: {
           msg: 'attendance_late',
           url: '/attendance?view=today',
-          employee: user.fullName,
+          ...employeeData(user),
           minutes,
           time,
+          ...(startText ? { start: startText } : {}),
         },
       },
       user.id,
     );
   }
 
-  async earlyLeave(companyId: string, user: Person, minutes: number, time: string) {
+  async earlyLeave(companyId: string, user: Person, minutes: number, time: string, end?: number | null) {
+    const who = actorLabelUz(user.role, user.fullName);
+    const endText = end != null ? clockUz(end) : null;
     await this.send(
       companyId,
       await this.watchers(companyId, user.id),
       {
         type: 'attendance_early_leave',
         watch: true,
-        title: `${user.fullName} ${durationUz(minutes)} erta ketdi`,
-        body: `Ketdi: ${time}`,
+        title: `${who} ${durationUz(minutes)} erta ketdi`,
+        body: [`Ketdi: ${time}`, endText && `Ish tugashi: ${endText}`]
+          .filter(Boolean)
+          .join(' · '),
         data: {
           msg: 'attendance_early_leave',
           url: '/attendance?view=today',
-          employee: user.fullName,
+          ...employeeData(user),
           minutes,
           time,
+          ...(endText ? { end: endText } : {}),
         },
       },
       user.id,
@@ -136,11 +163,11 @@ export class AttendanceNotifier {
       {
         type: 'attendance_review_pending',
         title: 'Davomat belgilashi qaroringizni kutmoqda',
-        body: `Xodim: ${user.fullName} · Joyi shubhali — tasdiqlang yoki rad eting`,
+        body: `Xodim: ${actorLabelUz(user.role, user.fullName)} · Joyi shubhali — tasdiqlang yoki rad eting`,
         data: {
           msg: 'attendance_review_pending',
           url: '/attendance?view=today',
-          employee: user.fullName,
+          ...employeeData(user),
         },
       },
       user.id,
@@ -156,11 +183,11 @@ export class AttendanceNotifier {
     await this.send(companyId, await this.watchers(companyId, user.id), {
       type: 'attendance_face_rejected',
       title: 'Davomatda yuz mos kelmadi',
-      body: `Hisob: ${user.fullName} · Kimdir shu hisobdan belgilashga urindi — suratni ko‘ring`,
+      body: `Hisob: ${actorLabelUz(user.role, user.fullName)} · Kimdir shu hisobdan belgilashga urindi — suratni ko‘ring`,
       data: {
         msg: 'attendance_face_rejected',
         url: `/attendance?view=timesheet&user=${user.id}&date=${workDate}`,
-        employee: user.fullName,
+        ...employeeData(user),
       },
     });
   }
@@ -209,17 +236,21 @@ export class AttendanceNotifier {
       if (await this.claim(companyId, `attAbsent:${p.id}:${workDate}`)) fresh.push(p);
     }
     if (fresh.length === 0) return;
+    // RO'YXAT: har kishi alohida qatorda, lavozimi bilan. Vergul bilan
+    // tizilgan ismlar bitta xatboshiga o'ralib, kim qayerda tugashi
+    // bilinmasdi (foydalanuvchi ko'rsatgan). `names` — eski mijozlar uchun.
     const names = fresh.map((p) => p.fullName).join(', ');
     await this.send(companyId, await this.watchers(companyId), {
       type: 'attendance_absent',
       watch: true,
       title: `${fresh.length} kishi ishga kelmadi`,
-      body: names,
+      body: fresh.map((p) => `• ${actorLabelUz(p.role, p.fullName)}`).join('\n'),
       data: {
         msg: 'attendance_absent',
         url: '/attendance?view=today',
         count: fresh.length,
         names,
+        people: fresh.map((p) => ({ name: p.fullName, role: p.role ?? null })),
       },
     });
   }
