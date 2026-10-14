@@ -3071,6 +3071,9 @@ export const en: TranslationSchema = {
     },
   },
   readiness: {
+    loadFailed: 'Couldn’t load the readiness checklist',
+    loadFailedHint: 'The server returned an unexpected response. Reload the page; if it keeps happening, tell your administrator.',
+    retry: 'Try again',
     title: 'Setup readiness',
     subtitle: 'Review these settings once so the system calculates correctly',
     subtitleBlocked: 'Until {{count}} item(s) are set up, the system stops work at that point',

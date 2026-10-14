@@ -3086,6 +3086,9 @@ export const uzLatn = {
     },
   },
   readiness: {
+    loadFailed: '«Ishga tayyorlik» ro‘yxatini yuklab bo‘lmadi',
+    loadFailedHint: 'Server kutilmagan javob qaytardi. Sahifani yangilang; takrorlansa, administratorga ayting.',
+    retry: 'Qayta urinish',
     title: 'Ishga tayyorlik',
     subtitle: 'Tizim to‘g‘ri hisoblashi uchun sozlamalarni bir marta ko‘rib chiqing',
     subtitleBlocked: '{{count}} ta band sozlanmaguncha tizim o‘sha joyda ishni to‘xtatadi',

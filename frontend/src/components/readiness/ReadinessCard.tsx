@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { InfoCallout } from '@/components/common';
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
 import {
@@ -64,9 +65,35 @@ const toneOf = (item: ReadinessItem): RowTone =>
  */
 export function ReadinessCard() {
   const { t } = useTranslation();
-  const { data } = useReadiness(true);
+  const { data, isError, error, refetch, isFetching } = useReadiness(true);
   const [showDone, setShowDone] = useState(false);
 
+  // Xato — indamay yo'qolmaydi. Ilgari javob kelmasa karta umuman
+  // chizilmasdi va productionda «Ishga tayyorlik» nega yo'qligini bilib
+  // bo'lmadi: rahbar hech narsa sozlanmagan korxonani «tayyor» deb o'ylardi.
+  if (isError) {
+    const raw = error instanceof Error ? error.message : '';
+    return (
+      <InfoCallout
+        tone="warning"
+        title={t('readiness.loadFailed')}
+      >
+        <span className="block">
+          {raw && raw !== 'READINESS_BAD_RESPONSE' ? raw : t('readiness.loadFailedHint')}
+        </span>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="mt-2"
+          disabled={isFetching}
+          onClick={() => void refetch()}
+        >
+          {t('readiness.retry')}
+        </Button>
+      </InfoCallout>
+    );
+  }
   if (!data || data.done === data.total) return null;
 
   const items = [...data.items].sort(

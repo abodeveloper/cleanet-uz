@@ -120,3 +120,17 @@ describe('readinessMissingText', () => {
     expect(readinessMissingText(item({ key: 'profile' }), t)).toBeNull();
   });
 });
+
+describe('«Ishga tayyorlik» — xato INDAMAY yashirilmaydi', () => {
+  it('karta xatoni ko\'rsatadi, javob shakli tekshiriladi', async () => {
+    const { readFileSync } = await import('fs');
+    const { resolve } = await import('path');
+    const root = resolve(__dirname, '..', '..');
+    const card = readFileSync(resolve(root, 'components/readiness/ReadinessCard.tsx'), 'utf8');
+    const api = readFileSync(resolve(root, 'modules/readiness/api.ts'), 'utf8');
+    expect(card).toContain('if (isError)');
+    expect(card).toContain("t('readiness.loadFailed')");
+    // HTML (proksi xatosi) `undefined === undefined` bo'lib karta yo'qolardi.
+    expect(api).toContain('Array.isArray(r.data.items)');
+  });
+});
