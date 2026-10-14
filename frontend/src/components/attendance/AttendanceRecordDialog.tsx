@@ -3,6 +3,7 @@ import {
   CalendarOff,
   CircleSlash,
   LogIn,
+  LogOut,
   Trash2,
   UserX,
   type LucideIcon,
@@ -104,6 +105,41 @@ function Choice({
         {hint && <span className="block text-xs text-muted-foreground">{hint}</span>}
       </span>
     </button>
+  );
+}
+
+/** Kun kartasidagi bitta vaqt: belgi, nomi, katta vaqt va ostida qanday belgilangani. */
+function TimeCell({
+  icon: Icon,
+  tone,
+  label,
+  value,
+  hint,
+}: {
+  icon: LucideIcon;
+  tone: 'ok' | 'warn';
+  label: string;
+  value: string;
+  hint: string | null;
+}) {
+  return (
+    <div className="flex items-center gap-3 px-4 py-3.5">
+      <span
+        className={cn(
+          'flex size-10 shrink-0 items-center justify-center rounded-xl',
+          tone === 'ok'
+            ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400'
+            : 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400',
+        )}
+      >
+        <Icon className="size-5" />
+      </span>
+      <div className="min-w-0">
+        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className="text-lg leading-tight font-semibold tabular-nums">{value}</p>
+        {hint && <p className="truncate text-xs text-muted-foreground">{hint}</p>}
+      </div>
+    </div>
   );
 }
 
@@ -214,22 +250,44 @@ export function AttendanceRecordDialog({
           </DialogTitle>
         </DialogHeader>
         <DialogBody className="space-y-5">
-          <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted/40 px-4 py-3">
-            <p className="min-w-0 truncate text-sm font-semibold">{target.fullName}</p>
-            <p className="shrink-0 text-sm text-muted-foreground">{dateLabel}</p>
-          </div>
+          {focusCheckout && r?.checkInAt ? (
+            // Kun kartasi: kim, qaysi kun va ikki vaqt yonma-yon — kelish
+            // FAKT, ketish esa so'ralayotgan bo'sh joy (kiritilgach shu
+            // yerda ko'rinadi). Avval ism kartasi va alohida «Keldi 08:49»
+            // qatori bir-biridan uzilib turardi.
+            <div className="overflow-hidden rounded-2xl ring-1 ring-border/60">
+              <div className="flex items-center justify-between gap-3 bg-muted/40 px-4 py-2.5">
+                <p className="min-w-0 truncate text-sm font-semibold">{target.fullName}</p>
+                <p className="shrink-0 text-sm text-muted-foreground">{dateLabel}</p>
+              </div>
+              <div className="grid grid-cols-2 divide-x divide-border/60">
+                <TimeCell
+                  icon={LogIn}
+                  tone="ok"
+                  label={t('attendance.columns.checkIn')}
+                  value={checkIn}
+                  hint={r.checkInSource ? t(`attendance.source.${r.checkInSource}`) : null}
+                />
+                <TimeCell
+                  icon={LogOut}
+                  tone={outMinute !== null ? 'ok' : 'warn'}
+                  label={t('attendance.columns.checkOut')}
+                  value={outMinute !== null ? checkOut : '— : —'}
+                  hint={t(
+                    outMinute !== null ? 'attendance.source.manual' : 'attendance.board.notMarked',
+                  )}
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted/40 px-4 py-3">
+              <p className="min-w-0 truncate text-sm font-semibold">{target.fullName}</p>
+              <p className="shrink-0 text-sm text-muted-foreground">{dateLabel}</p>
+            </div>
+          )}
 
           {focusCheckout && r?.checkInAt ? (
             <div className="space-y-3">
-              <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
-                <span className="text-muted-foreground">{t('attendance.edit.cameAt')}</span>
-                <span className="font-semibold tabular-nums">{checkIn}</span>
-                {r.checkInSource && (
-                  <span className="text-muted-foreground">
-                    · {t(`attendance.source.${r.checkInSource}`)}
-                  </span>
-                )}
-              </p>
               <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
                 {t('attendance.edit.checkOutAsk')}
                 <Input

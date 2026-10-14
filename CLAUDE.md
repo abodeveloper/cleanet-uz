@@ -2914,7 +2914,9 @@ Qaytarma. Hozirgi shakl:
   belgisi YO'Q.
 - **Ketishi belgilanmagan kun — oyna FAQAT ketish vaqtini so'raydi**
   (`AttendanceEditTarget.focus = 'checkout'`): sarlavha «Ketish vaqtini
-  kiritish», kelish FAKT bo'lib o'qiladi («Keldi 09:25 · Telefonda»),
+  kiritish», tepada BITTA kun kartasi (ism · sana, ostida ikki katak:
+  «Keldi 09:25 · Telefonda» fakt va «Ketdi — : — · belgilanmagan» —
+  kiritilgach shu katak to'ladi),
   bitta maydon (kursor shu yerda), tez tanlov «Ish tugashi — 18:00»
   (xodim jadvalidan; majburlanmaydi) va sabab maydoni darrov ko'rinadi.
   Umumiy oyna «Boshqa narsani tuzatish» ortida. Avval «Vaqtni kiritish»

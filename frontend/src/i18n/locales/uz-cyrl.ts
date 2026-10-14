@@ -11449,7 +11449,6 @@ export const uzCyrl: TranslationSchema = {
     },
     edit: {
       checkoutTitle: 'Кетиш вақтини киритиш',
-      cameAt: 'Келди',
       checkOutAsk: 'Қачон кетди?',
       workEndQuick: 'Иш тугаши — {{time}}',
       moreEdits: 'Бошқа нарсани тузатиш',

@@ -11484,7 +11484,6 @@ export const uzLatn = {
     },
     edit: {
       checkoutTitle: 'Ketish vaqtini kiritish',
-      cameAt: 'Keldi',
       checkOutAsk: 'Qachon ketdi?',
       workEndQuick: 'Ish tugashi — {{time}}',
       moreEdits: 'Boshqa narsani tuzatish',

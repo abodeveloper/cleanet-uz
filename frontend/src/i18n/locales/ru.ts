@@ -11418,7 +11418,6 @@ export const ru: TranslationSchema = {
     },
     edit: {
       checkoutTitle: 'Время ухода',
-      cameAt: 'Пришёл',
       checkOutAsk: 'Когда ушёл?',
       workEndQuick: 'Конец смены — {{time}}',
       moreEdits: 'Исправить другое',

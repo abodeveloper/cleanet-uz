@@ -11409,7 +11409,6 @@ export const en: TranslationSchema = {
     },
     edit: {
       checkoutTitle: 'Check-out time',
-      cameAt: 'Checked in',
       checkOutAsk: 'When did they leave?',
       workEndQuick: 'End of shift — {{time}}',
       moreEdits: 'Edit something else',
