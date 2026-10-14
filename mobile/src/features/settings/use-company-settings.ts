@@ -121,6 +121,9 @@ function toFormValues(company: CompanyProfile): CompanySettingsFormData {
     },
     orderHistoryRetentionDays: String(company.orderHistoryRetentionDays ?? 0),
     auditRetentionDays: String(company.auditRetentionDays ?? 365),
+    // Mobilda tahrirlanmaydi (web «Jurnal muddati»), lekin saqlashda
+    // jimgina 90 ga qaytib qolmasligi kerak.
+    attendancePhotoRetentionDays: String(company.attendancePhotoRetentionDays ?? 90),
     telegramBotUsername: company.telegramBotUsername ?? '',
     telegramBotDescription: company.telegramBotDescription ?? '',
     telegramBotToken: '',
