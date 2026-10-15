@@ -35,8 +35,6 @@ type Props = {
    * Avans dialogi: provayder tanlovi + summa (ota karta sarlavhasi alohida).
    */
   simple?: boolean;
-  /** Ota kartada «Onlayn to‘lov» sarlavhasi bo‘lsa — ichkaridagi yorliq yashirin. */
-  embedded?: boolean;
   /**
    * Ochiq Click havolasi bor/yo‘q — naqd/qarz pastini qulflash uchun.
    * Yaratilganda / bekor yoki to‘lov kelganda chaqiriladi.
@@ -61,7 +59,6 @@ export function OrderClickPayPanel({
   existingAmount,
   existingPaymentId,
   simple = false,
-  embedded = false,
   onPendingChange,
   customerPhone,
 }: Props) {
@@ -86,12 +83,14 @@ export function OrderClickPayPanel({
       setAmount((prev) => prev);
       return;
     }
-    if (remaining > 0.01) {
+    // Avans summasi OLDINDAN TO'LDIRILMAYDI: avans qisman to'lov va faqat
+    // ba'zi mijozdan olinadi — «hammasini oling» deb taklif qilish noto'g'ri.
+    if (remaining > 0.01 && !asAdvance) {
       setAmount(String(Math.round(remaining)));
     } else {
       setAmount('');
     }
-  }, [remaining, orderId, unbounded]);
+  }, [remaining, orderId, unbounded, asAdvance]);
 
   useEffect(() => {
     if (existingPaymentUrl) {
@@ -195,13 +194,8 @@ export function OrderClickPayPanel({
   if (simple) {
     return (
       <div className="space-y-3">
-        <SubscriptionPayMethodPicker
-          groupLabel={t('payment.clickOnline.chooseProvider')}
-          hideGroupLabel={embedded}
-          value={method}
-          onChange={setMethod}
-          methods={payMethods}
-        />
+        {/* Payme hali ulanmagan — «Tez kunda» varianti oynaning yarmini
+            egallab, hech narsa bermasdi. Avansda faqat Click. */}
         <div className="space-y-1.5">
           <label className="text-sm font-medium">
             {t('common.fields.paymentAmount')}
@@ -216,9 +210,7 @@ export function OrderClickPayPanel({
         </div>
         <Button
           type="button"
-          variant="outline"
-          size="sm"
-          className="h-9 w-full text-xs sm:text-sm"
+          className="w-full"
           disabled={
             disabled ||
             checkout.isPending ||

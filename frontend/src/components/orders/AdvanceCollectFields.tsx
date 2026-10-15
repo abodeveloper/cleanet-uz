@@ -1,14 +1,17 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Banknote, Smartphone } from 'lucide-react';
 import { useFormContext, useFormState } from 'react-hook-form';
 import { TenderLinesInput } from '@/components/orders/TenderLinesInput';
 import { OrderClickPayPanel } from '@/components/orders/OrderClickPayPanel';
+import { OutcomeOptionGrid } from '@/components/follow-ups/OutcomeOptionGrid';
 import { defaultAdvanceTenderLines } from '@/components/orders/PaymentCollectFields';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
 import type { TenderLineData } from '@/modules/orders';
 import { useTranslation } from '@/i18n';
 import { useCompanyBranding } from '@/modules/companies';
 import { formatMoney } from '@/lib/utils';
+
+type AdvanceChannel = 'cash' | 'click';
 
 export type AdvanceCollectFormData = {
   lines: TenderLineData[];
@@ -56,9 +59,10 @@ function AdvanceSectionCard({
 }
 
 /**
- * Avans qabul qilish.
- * Onlayn: neytral «Onlayn to‘lov» kartasi + ixtiyoriy naqd.
- * `cashOnly` — havola ochiq bo‘lganda faqat naqd.
+ * Avans qabul qilish — avans faqat ba'zi mijozlardan olinadi, shuning
+ * uchun summa OLDINDAN TO'LDIRILMAYDI: haydovchi o'zi yozadi.
+ * Onlayn Click bo'lsa — avval usul (Naqd | Click), keyin o'sha usulning
+ * bitta bo'limi. `cashOnly` — havola ochiq bo'lganda faqat naqd.
  */
 export function AdvanceCollectFields({
   orderId,
@@ -80,15 +84,19 @@ export function AdvanceCollectFields({
   const cashSum = lines
     .filter((l) => l.paymentMethod === 'cash')
     .reduce((s, l) => s + (Number(l.amount) || 0), 0);
-  const clickAvailable = unbounded
-    ? Number.POSITIVE_INFINITY
-    : Math.max(0, remaining - cashSum);
 
+  const [channel, setChannel] = useState<AdvanceChannel>('cash');
   useOnValueChange(sessionKey ?? true, () => {
+    setChannel('cash');
     setValue('lines', defaultAdvanceTenderLines(remaining, onlineClick), {
       shouldValidate: true,
     });
   });
+  /** Click tanlansa naqd summasi tozalanadi — «Tayyor» naqdni yozib yubormasin. */
+  const chooseChannel = (next: AdvanceChannel) => {
+    setChannel(next);
+    if (next === 'click') setValue('lines', [], { shouldValidate: true });
+  };
 
   if (onlineClick && cashOnly) {
     return (
@@ -121,53 +129,80 @@ export function AdvanceCollectFields({
   }
 
   if (onlineClick) {
+    // BITTA savol: «Avans qanday olinadi?» → tanlangan usulning bitta
+    // bo'limi. Ilgari ikkala usul yonma-yon turardi va har birining o'z
+    // tugmasi bor edi («Havola yaratish» darhol, naqd esa pastdagi
+    // «Tayyor» bilan) — haydovchi qaysi biri nima qilishini bilmasdi.
     return (
       <div className="space-y-4">
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          {unbounded
-            ? t('tasks.driver.advanceUnknownTotalHint')
-            : t('tasks.driver.advanceMixedHint', {
-                remaining: formatMoney(String(remaining)),
-              })}
-        </p>
+        {unbounded ? (
+          <p className="text-sm text-muted-foreground">
+            {t('tasks.driver.advanceUnknownTotalHint')}
+          </p>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {t('tasks.driver.advanceOrderTotal', {
+              remaining: formatMoney(String(remaining)),
+            })}
+          </p>
+        )}
 
-        <AdvanceSectionCard
-          icon={<Smartphone className="size-4" />}
-          title={t('tasks.driver.advanceChannelOnline')}
-          hint={t('tasks.driver.advanceChannelOnlineHint')}
-        >
-          <OrderClickPayPanel
-            orderId={orderId}
-            remaining={unbounded ? 0 : clickAvailable}
-            unbounded={unbounded}
-            asAdvance
-            disabled={disabled}
-            simple
-            embedded
-            customerPhone={customerPhone}
+        <div className="space-y-2">
+          <p className="text-sm font-medium">{t('tasks.driver.advanceChannelLabel')}</p>
+          <OutcomeOptionGrid<AdvanceChannel>
+            value={channel}
+            onChange={chooseChannel}
+            options={[
+              {
+                value: 'cash',
+                icon: Banknote,
+                tone: 'primary',
+                label: t('tasks.driver.advanceChannelCash'),
+              },
+              {
+                value: 'click',
+                icon: Smartphone,
+                tone: 'primary',
+                label: t('tasks.driver.advanceChannelClick'),
+              },
+            ]}
+            columns={2}
           />
-        </AdvanceSectionCard>
+        </div>
 
-        <AdvanceSectionCard
-          icon={<Banknote className="size-4" />}
-          title={t('tasks.driver.advanceCashOptional')}
-          hint={t('tasks.driver.advanceChannelCashHint')}
-        >
-          <TenderLinesInput
-            value={lines}
-            onChange={(next) =>
-              setValue('lines', next, { shouldValidate: true })
-            }
-            remaining={unbounded ? 0 : remaining}
-            unbounded={unbounded}
-            disabled={disabled}
-            layout="optionalCash"
-            showReceiptErrors={submitCount > 0}
-          />
-          {cashSum > 0.01 && cashHandoverHint ? (
-            <p className="text-xs text-muted-foreground">{cashHandoverHint}</p>
-          ) : null}
-        </AdvanceSectionCard>
+        {channel === 'cash' ? (
+          <div className="space-y-2">
+            <TenderLinesInput
+              value={lines}
+              onChange={(next) =>
+                setValue('lines', next, { shouldValidate: true })
+              }
+              remaining={unbounded ? 0 : remaining}
+              unbounded={unbounded}
+              disabled={disabled}
+              layout="optionalCash"
+              showReceiptErrors={submitCount > 0}
+            />
+            <p className="text-xs text-muted-foreground">
+              {cashHandoverHint ?? t('tasks.driver.advanceChannelCashHint')}
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <p className="text-xs text-muted-foreground">
+              {t('tasks.driver.advanceChannelClickHint')}
+            </p>
+            <OrderClickPayPanel
+              orderId={orderId}
+              remaining={unbounded ? 0 : remaining}
+              unbounded={unbounded}
+              asAdvance
+              disabled={disabled}
+              simple
+              customerPhone={customerPhone}
+            />
+          </div>
+        )}
       </div>
     );
   }
