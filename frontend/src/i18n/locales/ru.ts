@@ -4684,6 +4684,8 @@ export const ru: TranslationSchema = {
       openLink: 'Открыть ссылку',
       shareLink: 'Отправить клиенту',
       smsToCustomer: 'SMS: {{phone}}',
+      sendToBot: 'Отправить клиенту в бот',
+      botSent: 'Ссылка отправлена клиенту в бот',
       shareTelegram: 'Через Telegram',
       shareSms: 'Через SMS',
       ownAppWarning:

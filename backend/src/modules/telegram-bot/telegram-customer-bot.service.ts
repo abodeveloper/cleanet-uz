@@ -13,6 +13,10 @@ import {
 import { Order } from '../../entities/order.entity';
 import { Service } from '../../entities/service.entity';
 import { TelegramApiService } from './telegram-api.service';
+import {
+  CustomerPayLinkService,
+  PAY_REQUEST_CALLBACK_PREFIX,
+} from './customer-pay-link.service';
 import { getTelegramBotRuntime } from './telegram-bot-context';
 import {
   ContactBits,
@@ -75,6 +79,7 @@ export class TelegramCustomerBotService {
     private readonly api: TelegramApiService,
     private readonly sessions: TelegramSessionService,
     private readonly flow: TelegramCustomerFlowService,
+    private readonly payLinks: CustomerPayLinkService,
     @InjectRepository(Customer)
     private readonly customerRepo: Repository<Customer>,
     @InjectRepository(Company)
@@ -251,6 +256,16 @@ export class TelegramCustomerBotService {
         chatId,
         data,
         await this.findLinked(chatId),
+      );
+      return;
+    }
+    if (data.startsWith(PAY_REQUEST_CALLBACK_PREFIX)) {
+      // Xodim yuborgan to'lov so'rovi — AMALDAGI havola beriladi.
+      await this.payLinks.handleCustomerTap(
+        chatId,
+        data.slice(PAY_REQUEST_CALLBACK_PREFIX.length),
+        await this.findLinked(chatId),
+        this.companyId(),
       );
       return;
     }

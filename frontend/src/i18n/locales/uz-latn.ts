@@ -4699,6 +4699,8 @@ export const uzLatn = {
       openLink: 'Havolani ochish',
       shareLink: 'Mijozga yuborish',
       smsToCustomer: 'SMS: {{phone}}',
+      sendToBot: 'Mijozga botda yuborish',
+      botSent: 'Havola mijozga botda yuborildi',
       shareTelegram: 'Telegram orqali',
       shareSms: 'SMS orqali',
       ownAppWarning:

@@ -852,6 +852,58 @@ export const CUSTOMER_COPY = {
 
   payOpen: () => L('💳 Click’da to‘lash', '💳 Оплатить в Click'),
 
+  /**
+   * Xodim (haydovchi) Click havolasini botga yubordi. Tugma havolaning
+   * O'ZINI emas, buyurtmani olib yuradi: summa o'zgarsa yoki havola bekor
+   * qilinsa ham bosilganda AMALDAGI havola beriladi.
+   */
+  payRequest: (opts: {
+    orderNumber: number;
+    amount: string;
+    advance: boolean;
+    from: string | null;
+  }) =>
+    [
+      title(
+        '💳',
+        opts.advance
+          ? L('Avans to‘lovi', 'Предоплата')
+          : L('To‘lov so‘rovi', 'Запрос на оплату'),
+      ),
+      '',
+      card([
+        fact(L('Buyurtma', 'Заказ'), `#${opts.orderNumber}`),
+        fact(L('Summa', 'Сумма'), opts.amount),
+        opts.from ? fact(L('So‘radi', 'Запросил'), opts.from) : '',
+      ]),
+      muted(
+        L(
+          'Pastdagi tugma Click to‘lov sahifasini ochadi.',
+          'Кнопка ниже откроет страницу оплаты Click.',
+        ),
+      ),
+    ].join('\n'),
+
+  payRequestBtn: () => L('💳 To‘lash', '💳 Оплатить'),
+
+  /** Bosilganda amaldagi havola yo'q: to'langan yoki bekor/muddati o'tgan. */
+  payRequestGone: (paid: boolean) =>
+    paid
+      ? [
+          title('✅', L('To‘langan', 'Оплачено')),
+          L(
+            'Bu buyurtma bo‘yicha to‘lov allaqachon qabul qilingan.',
+            'Оплата по этому заказу уже получена.',
+          ),
+        ].join('\n')
+      : [
+          title('⏱', L('So‘rov amalda emas', 'Запрос неактуален')),
+          L(
+            'Bu to‘lov so‘rovi bekor qilingan yoki muddati o‘tgan. Kerak bo‘lsa, xodim yangisini yuboradi.',
+            'Запрос отменён или истёк. При необходимости сотрудник пришлёт новый.',
+          ),
+        ].join('\n'),
+
   payUnavailable: () =>
     [
       title('💳', L('To‘lov', 'Оплата')),

@@ -79,7 +79,7 @@ export class TelegramApiService {
       parseMode?: 'HTML' | 'Markdown' | null;
       token?: string | null;
     },
-  ): Promise<void> {
+  ): Promise<boolean> {
     const body: Record<string, unknown> = { chat_id: chatId, text };
     if (options?.replyMarkup) body.reply_markup = options.replyMarkup;
     const parseMode =
@@ -91,6 +91,7 @@ export class TelegramApiService {
     if (!result.ok && !result.description?.includes('Token')) {
       this.logger.warn(`sendMessage muvaffaqiyatsiz: ${result.description}`);
     }
+    return result.ok;
   }
 
   async sendLocation(

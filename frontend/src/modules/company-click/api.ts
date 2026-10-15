@@ -45,3 +45,20 @@ export const orderClickApi = {
       })
       .then((r) => r.data),
 };
+
+/** Havolani mijozga KORXONA botida yuborish mumkinmi (`reason` — nega yo'q). */
+export type ClickBotShareStatus = {
+  available: boolean;
+  reason: 'no_bot' | 'not_linked' | 'not_pending' | null;
+};
+
+export const clickBotShareApi = {
+  status: (paymentId: string) =>
+    api
+      .get<ClickBotShareStatus>(`/payments/${paymentId}/click/bot-share`)
+      .then((r) => r.data),
+  send: (paymentId: string) =>
+    api
+      .post<{ sent: true }>(`/payments/${paymentId}/click/bot-share`)
+      .then((r) => r.data),
+};

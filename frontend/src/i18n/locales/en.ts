@@ -4681,6 +4681,8 @@ export const en: TranslationSchema = {
       openLink: 'Open link',
       shareLink: 'Send to customer',
       smsToCustomer: 'SMS: {{phone}}',
+      sendToBot: 'Send to customer in bot',
+      botSent: 'Link sent to the customer in the bot',
       shareTelegram: 'Via Telegram',
       shareSms: 'Via SMS',
       ownAppWarning:

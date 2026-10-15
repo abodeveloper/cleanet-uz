@@ -4696,6 +4696,8 @@ export const uzCyrl: TranslationSchema = {
       openLink: 'Ҳаволани очиш',
       shareLink: 'Мижозга юбориш',
       smsToCustomer: 'SMS: {{phone}}',
+      sendToBot: 'Мижозга ботда юбориш',
+      botSent: 'Ҳавола мижозга ботда юборилди',
       shareTelegram: 'Telegram орқали',
       shareSms: 'SMS орқали',
       ownAppWarning:

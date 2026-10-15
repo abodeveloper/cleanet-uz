@@ -7,7 +7,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCancelAdvance } from '@/modules/payments';
 import {
   buildSmsPayLink,
+  useClickBotShare,
   useOrderClickCheckout,
+  useSendClickToBot,
 } from '@/modules/company-click';
 import { useCompanyBranding } from '@/modules/companies';
 import {
@@ -114,6 +116,9 @@ export function PendingClickPaySheet({
   const [url, setUrl] = useState(paymentUrl);
   const [linkAmount, setLinkAmount] = useState(amount);
   const [activePaymentId, setActivePaymentId] = useState(paymentId);
+  // Mijoz korxona botiga ulangan bo'lsa — havolani o'sha yerga yuborish.
+  const botShare = useClickBotShare(activePaymentId);
+  const sendToBot = useSendClickToBot();
   const [editOpen, setEditOpen] = useState(false);
   const [newAmount, setNewAmount] = useState(
     amount != null ? String(Math.round(Number(amount))) : '',
@@ -224,6 +229,15 @@ export function PendingClickPaySheet({
             appToast.success('payment.clickOnline.linkCopied');
           }}
         />
+        {botShare.data?.available && activePaymentId ? (
+          <Button
+            label={t('payment.clickOnline.sendToBot')}
+            size="sm"
+            fullWidth
+            disabled={sendToBot.isPending}
+            onPress={() => sendToBot.mutate(activePaymentId)}
+          />
+        ) : null}
         {smsLink ? (
           <Button
             label={t('payment.clickOnline.smsToCustomer', {

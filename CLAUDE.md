@@ -3313,6 +3313,21 @@ menejer, darajasiz). Yulduzlar buyurtma yopilganda mijoz xabari ostida
 korxonada. `createOrderClickCheckout(…, actor = null)` — mijozning o'zi;
 avans mijozga yopiq. Qaytish manzili — bot (`t.me/...`), xodim sahifasi emas.
 
+**Xodimning Click havolasi botga** (`CustomerPayLinkService`,
+`GET|POST /payments/:paymentId/click/bot-share`). Haydovchi avans yoki
+to'lov havolasini ochganda u faqat uning ekranida (QR) turardi — bot
+bundan bexabar edi («Hisobim» faqat qadoqlangan buyurtmani ko'rsatadi).
+Endi Click oynasida «Mijozga botda yuborish» (web `ClickPayLinkBlock`,
+mobil `PendingClickPaySheet`) — faqat yuborib BO'LADIGAN holatda
+(korxona boti bor, mijoz unga ulangan, havola amalda; aks holda tugma
+chizilmaydi). AVTOMATIK yuborilmaydi: summani xodim mijoz bilan kelishadi.
+**Tugma havolani emas, BUYURTMANI olib yuradi** (`cpay:<orderId>`):
+summani o'zgartirish YANGI to'lov yozuvi yaratadi, URL tugmasi eski
+summaga olib borardi. Bosilganda bot AMALDAGI PENDING Click havolasini
+beradi; yo'q bo'lsa «To'langan» yoki «So'rov amalda emas». Ruxsat havola
+yaratish bilan bir xil; haydovchi/joyida yuvuvchi — faqat o'ziga
+tayinlangan buyurtmada. Guard: `telegram-bot/customer-pay-link.spec.ts`.
+
 **«Hisobim»da ikki raqam ALOHIDA:** `debtBalance` (yopilgan buyurtmalar
 qarzi) va ochiq buyurtmalar qoldig'i. Qo'shilsa mijoz hali olmagan gilami
 uchun «qarzdor» bo'lib ko'rinardi.

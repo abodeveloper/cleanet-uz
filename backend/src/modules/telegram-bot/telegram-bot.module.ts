@@ -21,6 +21,9 @@ import { PlatformSettingsModule } from '../platform-settings/platform-settings.m
 import { TelegramApiService } from './telegram-api.service';
 import { TelegramBotService } from './telegram-bot.service';
 import { TelegramCustomerBotService } from './telegram-customer-bot.service';
+import { CustomerPayLinkService } from './customer-pay-link.service';
+import { CustomerPayLinkController } from './customer-pay-link.controller';
+import { Payment } from '../../entities/payment.entity';
 import { TelegramLinkController } from './telegram-link.controller';
 import { TelegramLinkService } from './telegram-link.service';
 import { TelegramOnSiteTasksService } from './telegram-onsite-tasks.service';
@@ -46,9 +49,11 @@ import { PlatformTelegramController } from './platform-telegram.controller';
       TelegramLinkToken,
       TelegramChatPref,
       CustomerOrderRequest,
+      Payment,
     ]),
   ],
   controllers: [
+    CustomerPayLinkController,
     TelegramWebhookController,
     TelegramLinkController,
     PlatformTelegramController,
@@ -63,6 +68,7 @@ import { PlatformTelegramController } from './platform-telegram.controller';
     TelegramCustomerFlowService,
     TelegramBotService,
     TelegramCustomerBotService,
+    CustomerPayLinkService,
   ],
   exports: [TelegramApiService, TelegramBotService, TelegramLinkService],
 })

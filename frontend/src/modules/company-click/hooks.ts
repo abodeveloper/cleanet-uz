@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { appToast } from '@/lib/app-toast';
 import {
+  clickBotShareApi,
   companyClickApi,
   orderClickApi,
   type UpdateCompanyClickSettingsPayload,
@@ -45,5 +46,27 @@ export function useOrderClickCheckout() {
       queryClient.invalidateQueries({ queryKey: ['orders', 'intake-count'] });
       queryClient.invalidateQueries({ queryKey: ['orders'] });
     },
+  });
+}
+
+/**
+ * «Mijozga botda yuborish» tugmasi faqat yuborib BO'LADIGAN holatda
+ * ko'rsatiladi (korxona boti bor, mijoz unga ulangan, havola amalda).
+ */
+export function useClickBotShare(paymentId: string | null | undefined) {
+  return useQuery({
+    queryKey: ['payments', paymentId, 'click-bot-share'],
+    queryFn: () => clickBotShareApi.status(paymentId!),
+    enabled: Boolean(paymentId),
+    staleTime: 30_000,
+  });
+}
+
+export function useSendClickToBot() {
+  return useMutation({
+    mutationFn: (paymentId: string) => clickBotShareApi.send(paymentId),
+    onSuccess: () => appToast.success('payment.clickOnline.botSent'),
+    // Server sababini aytadi (mijoz botni to'xtatgan, havola eskirgan…).
+    onError: (err) => appToast.fromError(err),
   });
 }

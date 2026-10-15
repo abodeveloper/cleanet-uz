@@ -30,7 +30,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCancelAdvance } from '@/modules/payments';
 import {
   buildSmsPayLink,
+  useClickBotShare,
   useOrderClickCheckout,
+  useSendClickToBot,
   withClickReturnUrl,
 } from '@/modules/company-click';
 import { useCompanyBranding } from '@/modules/companies/hooks/useCompanyBranding';
@@ -122,6 +124,10 @@ export function ClickPayLinkBlock({
   const [recreating, setRecreating] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [activePaymentId, setActivePaymentId] = useState(paymentId);
+  // Mijoz korxona botiga ulangan bo'lsa — havolani o'sha yerga yuborish
+  // (QR skaner qilish yoki messenjerda qo'lda yuborish shart emas).
+  const botShare = useClickBotShare(activePaymentId);
+  const sendToBot = useSendClickToBot();
 
   useEffect(() => {
     setUrl(paymentUrl);
@@ -278,6 +284,19 @@ export function ClickPayLinkBlock({
           <Copy className="size-3.5" />
           {t('payment.clickOnline.copyLink')}
         </Button>
+        {botShare.data?.available && activePaymentId ? (
+          <Button
+            type="button"
+            variant="default"
+            size="sm"
+            className={actionBtn}
+            disabled={sendToBot.isPending}
+            onClick={() => sendToBot.mutate(activePaymentId)}
+          >
+            <Send className="size-3.5" />
+            {t('payment.clickOnline.sendToBot')}
+          </Button>
+        ) : null}
         {smsLink ? (
           <Button
             type="button"
