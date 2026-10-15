@@ -1,6 +1,10 @@
 import { useRouter } from "expo-router";
 import { liveItems } from "@/modules/orders/utils/terminal-item";
-import { isOrderPricingIncomplete } from "@/lib/order-pricing";
+import {
+  isOrderPricingIncomplete,
+  orderItemsForPricingCheck,
+  resolveAdvanceRemaining,
+} from "@/lib/order-pricing";
 import {
   Archive,
   Ban,
@@ -14,6 +18,7 @@ import {
   Truck,
   Undo2,
   Zap,
+  Smartphone,
 } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
@@ -44,7 +49,11 @@ import {
   useUndoEnRoute,
   useUndoPickupInVan,
 } from "@/modules/orders";
-import { useCancelAdvance } from "@/modules/payments";
+import {
+  resolveAdvanceActions,
+  useCancelAdvance,
+  type AdvanceDialogMode,
+} from "@/modules/payments";
 import { useCompanyBranding } from "@/modules/companies";
 import { useFormatDate, useTranslation } from "~/i18n";
 import { formatMoney } from "~/lib/format";
@@ -116,7 +125,9 @@ export function DriverTaskCard({
   const [pickupOpen, setPickupOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [advanceOpen, setAdvanceOpen] = useState(false);
-  const [advanceCashOnly, setAdvanceCashOnly] = useState(false);
+  const [advanceMode, setAdvanceMode] = useState<AdvanceDialogMode | "edit">(
+    "full",
+  );
   const [cancelOnlineOpen, setCancelOnlineOpen] = useState(false);
   const [returnOpen, setReturnOpen] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
@@ -203,14 +214,22 @@ export function DriverTaskCard({
     stage === "en_route" &&
     task.isAssignedToMe &&
     (task.items?.length ?? 0) > 0;
-  const canCollectAdvance =
-    advanceWindow && !task.hasAdvance && !task.pendingOnlineAdvance;
-  const canAddCashAdvance =
-    advanceWindow &&
-    Boolean(task.pendingOnlineAdvance) &&
-    !task.pendingAdvance &&
-    !task.hasAdvance;
-  const canEditAdvance = advanceWindow && Boolean(task.pendingAdvance);
+  // Qaysi avans tugmasi chiqishi — web/mobil, haydovchi/sex uchun bitta qoida.
+  const advanceActions = resolveAdvanceActions({
+    onlineClick,
+    window: advanceWindow,
+    hasAdvance: !!task.hasAdvance,
+    pendingAdvance: !!task.pendingAdvance,
+    pendingOnlineAdvance: !!task.pendingOnlineAdvance,
+    remaining: resolveAdvanceRemaining(
+      task.totalAmount,
+      task.paidAmount,
+      orderItemsForPricingCheck(task.items ?? []),
+    ),
+    pricingIncomplete: isOrderPricingIncomplete(
+      orderItemsForPricingCheck(task.items ?? []),
+    ),
+  });
   const hasItems = (task.itemCount ?? 0) > 0;
   const customer = task.customer;
   // Manzil faqat mijozga borish/olib kelish yoki yetkazish paytida.
@@ -375,9 +394,8 @@ export function DriverTaskCard({
     canSwitchOrderType ||
     (phase === "pickup" && stage === "en_route" && hasItems) ||
     (phase === "pickup" && stage === "in_van") ||
-    canCollectAdvance ||
-    canAddCashAdvance ||
-    canEditAdvance ||
+    Boolean(advanceActions.open) ||
+    advanceActions.edit ||
     Boolean(task.pendingOnlineAdvance) ||
     canUndoDeliveryEnRoute ||
     (phase === "delivery" && stage === "en_route");
@@ -704,22 +722,38 @@ export function DriverTaskCard({
                     onPress={() => setConfirm("undoCompletePickup")}
                   />
                 ) : null}
-                {canCollectAdvance || canAddCashAdvance || canEditAdvance ? (
+                {advanceActions.edit ? (
                   <Button
                     label={
-                      canEditAdvance
-                        ? onlineClick
-                          ? t("tasks.driver.editCashAdvance")
-                          : t("tasks.driver.editAdvance")
-                        : canAddCashAdvance
-                          ? t("tasks.driver.addCashAdvance")
-                          : t("tasks.driver.collectAdvance")
+                      onlineClick
+                        ? t("tasks.driver.editCashAdvance")
+                        : t("tasks.driver.editAdvance")
                     }
                     icon={Banknote}
                     variant="outline"
                     fullWidth
                     onPress={() => {
-                      setAdvanceCashOnly(canAddCashAdvance);
+                      setAdvanceMode("edit");
+                      setAdvanceOpen(true);
+                    }}
+                  />
+                ) : null}
+                {advanceActions.open ? (
+                  <Button
+                    label={
+                      advanceActions.first
+                        ? t("tasks.driver.collectAdvance")
+                        : advanceActions.open === "cashOnly"
+                          ? t("tasks.driver.addCashAdvance")
+                          : advanceActions.open === "clickOnly"
+                            ? t("tasks.driver.addClickAdvance")
+                            : t("tasks.driver.addMoreAdvance")
+                    }
+                    icon={advanceActions.open === "clickOnly" ? Smartphone : Banknote}
+                    variant="outline"
+                    fullWidth
+                    onPress={() => {
+                      setAdvanceMode(advanceActions.open ?? "full");
                       setAdvanceOpen(true);
                     }}
                   />
@@ -943,11 +977,8 @@ export function DriverTaskCard({
       <DriverAdvanceSheet
         task={task}
         visible={advanceOpen}
-        cashOnly={advanceCashOnly}
-        onClose={() => {
-          setAdvanceOpen(false);
-          setAdvanceCashOnly(false);
-        }}
+        mode={advanceMode}
+        onClose={() => setAdvanceOpen(false)}
       />
 
       <ConfirmSheet

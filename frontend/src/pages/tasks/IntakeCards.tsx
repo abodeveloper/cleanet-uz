@@ -12,6 +12,7 @@ import {
   PackageX,
   PackagePlus,
   Banknote,
+  Smartphone,
   XCircle,
 } from "lucide-react";
 import {
@@ -30,6 +31,8 @@ import {
   useUpdateAdvance,
   useCancelAdvance,
   useUploadPaymentReceipt,
+  resolveAdvanceActions,
+  type AdvanceDialogMode,
 } from "@/modules/payments";
 import { nonCashTenderMissingReceipt } from "@/modules/payments/utils/tender-receipt";
 import { ConfirmDialog, MultiImageUpload, ImageUpload } from "@/components/common";
@@ -109,6 +112,7 @@ import {
 import { useLabels } from "@/i18n/useLabels";
 import { toNumberValue } from "@/lib/number-format";
 import {
+  isOrderPricingIncomplete,
   orderItemsForPricingCheck,
   resolveAdvanceRemaining,
 } from "@/lib/order-pricing";
@@ -291,7 +295,7 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
   const [expectedAt, setExpectedAt] = useState("");
   const [advanceOpen, setAdvanceOpen] = useState(false);
   const [editingAdvanceId, setEditingAdvanceId] = useState<string | null>(null);
-  const [advanceCashOnly, setAdvanceCashOnly] = useState(false);
+  const [advanceMode, setAdvanceMode] = useState<AdvanceDialogMode>("full");
   const [cancelAdvanceOpen, setCancelAdvanceOpen] = useState<
     null | "cash" | "online"
   >(null);
@@ -325,21 +329,19 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
     orderItemsForPricingCheck(order.items ?? []),
   );
   const advanceWindow = customerWaiting || customerIntake;
-  const canCollectAdvance =
-    canCollectOrderAdvance(role) &&
-    advanceWindow &&
-    hasItems &&
-    !order.hasAdvance &&
-    !order.pendingOnlineAdvance;
-  const canAddCashAdvance =
-    canCollectOrderAdvance(role) &&
-    advanceWindow &&
-    hasItems &&
-    !!order.pendingOnlineAdvance &&
-    !order.pendingAdvance &&
-    !order.hasAdvance;
-  const canEditAdvance =
-    canCollectOrderAdvance(role) && advanceWindow && !!order.pendingAdvance;
+  // Qaysi avans tugmasi chiqishi — web/mobil, haydovchi/sex uchun bitta qoida.
+  const advanceActions = resolveAdvanceActions({
+    onlineClick,
+    window: canCollectOrderAdvance(role) && advanceWindow && hasItems,
+    hasAdvance: !!order.hasAdvance,
+    pendingAdvance: !!order.pendingAdvance,
+    pendingOnlineAdvance: !!order.pendingOnlineAdvance,
+    remaining: advanceRemaining,
+    pricingIncomplete: isOrderPricingIncomplete(
+      orderItemsForPricingCheck(order.items ?? []),
+    ),
+  });
+  const canEditAdvance = advanceActions.edit;
   /**
    * Sexdagi joy. `null` = odam hali tanlamagan — bunda tezkor/shoshilinch
    * buyurtmaga «tezkor uchun» ajratilgan joylardan eng bo'shi taklif
@@ -494,10 +496,10 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
 
   const acceptBusy = confirmIntake.isPending || receiveCustomer.isPending;
 
-  const openAdvance = (edit = false, cashOnly = false) => {
+  const openAdvance = (edit = false, mode: AdvanceDialogMode = "full") => {
     if (edit && order.pendingAdvance) {
       setEditingAdvanceId(order.pendingAdvance.id);
-      setAdvanceCashOnly(false);
+      setAdvanceMode("full");
       advanceForm.reset({
         lines: [],
         amount: String(Number(order.pendingAdvance.amount) || ""),
@@ -509,9 +511,12 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
       setAdvanceCardId(order.pendingAdvance.placeId ?? null);
     } else {
       setEditingAdvanceId(null);
-      setAdvanceCashOnly(cashOnly);
+      setAdvanceMode(mode);
       advanceForm.reset({
-        lines: defaultAdvanceTenderLines(advanceRemaining, onlineClick),
+        lines: defaultAdvanceTenderLines(
+          advanceRemaining,
+          onlineClick || mode !== "full",
+        ),
         amount: "",
         paymentMethod: "cash",
       });
@@ -552,7 +557,7 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
         }))
         .filter((l) => l.amount > 0.01);
       if (lines.length === 0) {
-        if (onlineClick && !advanceCashOnly) {
+        if (onlineClick && advanceMode !== "cashOnly") {
           setAdvanceOpen(false);
         }
         return;
@@ -607,21 +612,19 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
       disabled: acceptBusy,
     });
   }
-  if (canCollectAdvance) {
+  if (advanceActions.open) {
+    const mode = advanceActions.open;
     secondary.push({
       key: "collect-advance",
-      label: t("tasks.driver.collectAdvance"),
-      icon: Banknote,
-      onClick: () => openAdvance(false),
-      disabled: collectAdvance.isPending,
-    });
-  }
-  if (canAddCashAdvance) {
-    secondary.push({
-      key: "add-cash-advance",
-      label: t("tasks.driver.addCashAdvance"),
-      icon: Banknote,
-      onClick: () => openAdvance(false, true),
+      label: advanceActions.first
+        ? t("tasks.driver.collectAdvance")
+        : mode === "cashOnly"
+          ? t("tasks.driver.addCashAdvance")
+          : mode === "clickOnly"
+            ? t("tasks.driver.addClickAdvance")
+            : t("tasks.driver.addMoreAdvance"),
+      icon: mode === "clickOnly" ? Smartphone : Banknote,
+      onClick: () => openAdvance(false, mode),
       disabled: collectAdvance.isPending,
     });
   }
@@ -1383,21 +1386,25 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
             ? onlineClick
               ? t("tasks.driver.editCashAdvance")
               : t("tasks.driver.editAdvance")
-            : advanceCashOnly
+            : advanceMode === "cashOnly"
               ? t("tasks.driver.addCashAdvanceTitle")
-              : t("tasks.driver.advanceDialogTitle")
+              : advanceMode === "clickOnly"
+                ? t("tasks.driver.addClickAdvanceTitle")
+                : t("tasks.driver.advanceDialogTitle")
         }
         description={
-          advanceCashOnly
+          advanceMode === "cashOnly"
             ? t("tasks.driver.addCashAdvanceDesc")
-            : t("tasks.driver.advanceDialogDescription")
+            : advanceMode === "clickOnly"
+              ? t("tasks.driver.addClickAdvanceDesc")
+              : t("tasks.driver.advanceDialogDescription")
         }
         form={advanceForm}
         onSubmit={submitAdvance}
         submitLabel={
           editingAdvanceId
             ? t("common.actions.save")
-            : advanceCashOnly
+            : advanceMode === "cashOnly"
               ? t("tasks.driver.addCashAdvance")
               : onlineClick && !(advanceCashSum > 0.01)
                 ? t("tasks.driver.advanceDone")
@@ -1463,7 +1470,7 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
             disabled={collectAdvance.isPending || updateAdvance.isPending}
             cashHandoverHint={t("tasks.driver.cashHandoverHint")}
             sessionKey={advanceOpen}
-            cashOnly={advanceCashOnly}
+            mode={advanceMode}
             customerPhone={order.customer?.phoneNumber}
           />
         )}

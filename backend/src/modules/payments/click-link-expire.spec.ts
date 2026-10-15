@@ -152,3 +152,93 @@ describe('Click havola — kerak bo\'lmay qolganda yopiladi', () => {
     expect(helper).toContain('PaymentType.ORDER');
   });
 });
+
+/**
+ * Naqd avans yozilgach ochiq havola QOLDIQQA MOSLANADI — jimgina yopilib
+ * qolmaydi. Aralash avans ketma-ket to'lovlar: avval havola, keyin naqd.
+ */
+describe('naqd olingach Click havolasi qoldiqqa moslanadi', () => {
+  function fit(links: Record<string, unknown>[], order: Record<string, unknown> = {}) {
+    const svc = Object.create(PaymentsService.prototype) as PaymentsService;
+    const saved: Record<string, unknown>[] = [];
+    const logs: Record<string, unknown>[] = [];
+    Object.assign(svc, {
+      waiverRequests: {
+        sumPendingForOrder: async () => 0,
+        orderRemainingBalance: (o: { totalAmount: string; paidAmount: string }) =>
+          Math.max(0, Number(o.totalAmount) - Number(o.paidAmount)),
+      },
+      activityLogService: { log: async (e: Record<string, unknown>) => logs.push(e) },
+    });
+    const manager = {
+      find: async () => links,
+      save: async (row: Record<string, unknown>) => saved.push({ ...row }),
+    };
+    const fullOrder = {
+      id: 'o1',
+      companyId: 'c1',
+      totalAmount: '300000',
+      paidAmount: '150000',
+      items: [{ service: { unitType: 'piece' }, area: null }],
+      ...order,
+    };
+    const run = () =>
+      (svc as unknown as {
+        fitClickLinksToBalance: (m: unknown, o: unknown, a: unknown) => Promise<unknown>;
+      }).fitClickLinksToBalance(manager, fullOrder, { userId: 'u1', role: 'driver' });
+    return { run, saved, logs };
+  }
+  const link = (over: Record<string, unknown> = {}) => ({
+    id: 'p1',
+    amount: '200000.00',
+    type: 'advance',
+    status: PaymentStatus.PENDING,
+    externalPrepareId: null,
+    ...over,
+  });
+
+  it('havola qoldiqdan katta — summasi qoldiqqa kamaytiriladi, yopilmaydi', async () => {
+    const { run, saved, logs } = fit([link()]);
+    expect(await run()).toEqual([{ paymentId: 'p1', from: '200000.00', to: '150000.00' }]);
+    expect(saved[0]).toMatchObject({ amount: '150000.00', status: PaymentStatus.PENDING });
+    expect((logs[0] as { metadata: Record<string, unknown> }).metadata).toMatchObject({
+      fittedToCash: true,
+      edited: true,
+      oldAmount: '200000.00',
+    });
+  });
+
+  it('qoldiq qolmadi — havola yopiladi', async () => {
+    const { run, saved } = fit([link()], { paidAmount: '300000' });
+    expect(await run()).toEqual([{ paymentId: 'p1', from: '200000.00', to: null }]);
+    expect(saved[0]).toMatchObject({ status: PaymentStatus.REJECTED });
+  });
+
+  it('havola sig‘adi — tegilmaydi', async () => {
+    const { run, saved } = fit([link({ amount: '100000.00' })]);
+    expect(await run()).toEqual([]);
+    expect(saved).toEqual([]);
+  });
+
+  it('mijoz havolani ochgan (Prepare) — naqd qoldiqdan oshsa rad etiladi', async () => {
+    const { run } = fit([link({ externalPrepareId: '42' })]);
+    await expect(run()).rejects.toThrow(/Click havolasini ochgan/);
+  });
+
+  it('narx noma‘lum avans — havolaga tegilmaydi', async () => {
+    const { run, saved } = fit([link()], {
+      totalAmount: '0',
+      items: [{ service: { unitType: 'sq_meter' }, area: null }],
+    });
+    expect(await run()).toEqual([]);
+    expect(saved).toEqual([]);
+  });
+
+  it('naqd avans va uning tahriri moslashni chaqiradi', () => {
+    const src = readFileSync(join(__dirname, 'payments.service.ts'), 'utf8');
+    const collect = src.slice(src.indexOf('  async collectAdvance('), src.indexOf('  private async assertAdvanceCollectionWindow('));
+    expect(collect).toContain('fitClickLinksToBalance(');
+    const update = src.slice(src.indexOf('  async updateAdvance('), src.indexOf('  async cancelAdvance('));
+    expect(update).toContain('fitClickLinksToBalance(');
+  });
+});

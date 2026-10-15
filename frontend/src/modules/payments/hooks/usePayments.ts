@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
-import { paymentsApi } from '../api/payments.api';
+import { formatMoney } from '@/lib/utils';
+import { paymentsApi, type AdvanceResult } from '../api/payments.api';
 
 function invalidatePaymentQueries(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.invalidateQueries({ queryKey: queryKeys.payments.pendingHandover });
@@ -121,6 +122,20 @@ export function useConfirmDriverHandover() {
   });
 }
 
+/**
+ * Naqd olingach server ochiq Click havolasini qoldiqqa moslagan bo'lsa —
+ * haydovchi bilsin: mijozdagi eski QR endi boshqa summada.
+ */
+function announceClickLinkFits(result: AdvanceResult | undefined) {
+  for (const fit of result?.clickLinkFits ?? []) {
+    if (fit.to == null) appToast.success('toast.payments.clickLinkClosed');
+    else
+      appToast.success('toast.payments.clickLinkShrunk', {
+        amount: formatMoney(fit.to),
+      });
+  }
+}
+
 export function useCollectAdvance() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -149,12 +164,13 @@ export function useCollectAdvance() {
             paymentMethod: paymentMethod!,
             receiptUrl,
           }),
-    onSuccess: () => {
+    onSuccess: (result) => {
       invalidatePaymentQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: ['orders', 'my-tasks'] });
       queryClient.invalidateQueries({ queryKey: ['orders', 'intake'] });
       queryClient.invalidateQueries({ queryKey: ['orders', 'intake-count'] });
       appToast.success('toast.payments.advanceCollected');
+      announceClickLinkFits(result);
     },
     onError: appToast.fromError,
   });
@@ -176,12 +192,13 @@ export function useUpdateAdvance() {
       receiptUrl?: string;
       placeId?: string | null;
     }) => paymentsApi.updateAdvance(paymentId, { amount, paymentMethod, receiptUrl, placeId }),
-    onSuccess: () => {
+    onSuccess: (result) => {
       invalidatePaymentQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: ['orders', 'my-tasks'] });
       queryClient.invalidateQueries({ queryKey: ['orders', 'intake'] });
       queryClient.invalidateQueries({ queryKey: ['orders', 'intake-count'] });
       appToast.success('toast.payments.advanceUpdated');
+      announceClickLinkFits(result);
     },
     onError: appToast.fromError,
   });

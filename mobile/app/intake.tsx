@@ -1,6 +1,15 @@
 import { REWASH_CATEGORIES } from '@/modules/orders/rewash-categories';
 import { useRouter } from "expo-router";
-import { Banknote, Inbox, Package } from "lucide-react-native";
+import { Banknote, Inbox, Package, Smartphone } from "lucide-react-native";
+import {
+  resolveAdvanceActions,
+  type AdvanceDialogMode,
+} from "@/modules/payments";
+import {
+  isOrderPricingIncomplete,
+  orderItemsForPricingCheck,
+  resolveAdvanceRemaining,
+} from "@/lib/order-pricing";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import {
@@ -157,7 +166,9 @@ function IntakeCard({ order }: { order: IntakeOrder }) {
   const [open, setOpen] = useState(false);
   const [customerOpen, setCustomerOpen] = useState(false);
   const [advanceOpen, setAdvanceOpen] = useState(false);
-  const [advanceCashOnly, setAdvanceCashOnly] = useState(false);
+  const [advanceMode, setAdvanceMode] = useState<AdvanceDialogMode | "edit">(
+    "full",
+  );
   /**
    * Sexdagi joy. `null` = odam hali tanlamagan — bunda tezkor/shoshilinch
    * buyurtmaga «tezkor uchun» ajratilgan joylardan eng bo'shi taklif
@@ -222,18 +233,22 @@ function IntakeCard({ order }: { order: IntakeOrder }) {
   const needsDisposition = order.intakeReason === "not_accepted";
   const acceptBusy = confirmIntake.isPending || receiveCustomer.isPending;
   const advanceWindow = customerWaiting || customerIntake;
-  const canCollectAdvance =
-    advanceWindow &&
-    hasItems &&
-    !order.hasAdvance &&
-    !order.pendingOnlineAdvance;
-  const canAddCashAdvance =
-    advanceWindow &&
-    hasItems &&
-    Boolean(order.pendingOnlineAdvance) &&
-    !order.pendingAdvance &&
-    !order.hasAdvance;
-  const canEditAdvance = advanceWindow && !!order.pendingAdvance;
+  // Qaysi avans tugmasi chiqishi — web/mobil, haydovchi/sex uchun bitta qoida.
+  const advanceActions = resolveAdvanceActions({
+    onlineClick,
+    window: advanceWindow && hasItems,
+    hasAdvance: !!order.hasAdvance,
+    pendingAdvance: !!order.pendingAdvance,
+    pendingOnlineAdvance: !!order.pendingOnlineAdvance,
+    remaining: resolveAdvanceRemaining(
+      order.totalAmount,
+      order.paidAmount,
+      orderItemsForPricingCheck(order.items ?? []),
+    ),
+    pricingIncomplete: isOrderPricingIncomplete(
+      orderItemsForPricingCheck(order.items ?? []),
+    ),
+  });
 
   const cardTone = resolveOrderHighlightTone({
     orderType: order.orderType,
@@ -337,16 +352,12 @@ function IntakeCard({ order }: { order: IntakeOrder }) {
           />
         ) : null}
 
-        {canCollectAdvance || canAddCashAdvance || canEditAdvance ? (
+        {advanceActions.edit ? (
           <Button
             label={
-              canEditAdvance
-                ? onlineClick
-                  ? t("tasks.driver.editCashAdvance")
-                  : t("tasks.driver.editAdvance")
-                : canAddCashAdvance
-                  ? t("tasks.driver.addCashAdvance")
-                  : t("tasks.driver.collectAdvance")
+              onlineClick
+                ? t("tasks.driver.editCashAdvance")
+                : t("tasks.driver.editAdvance")
             }
             icon={Banknote}
             variant="outline"
@@ -354,7 +365,29 @@ function IntakeCard({ order }: { order: IntakeOrder }) {
             fullWidth
             className="mt-2"
             onPress={() => {
-              setAdvanceCashOnly(canAddCashAdvance);
+              setAdvanceMode("edit");
+              setAdvanceOpen(true);
+            }}
+          />
+        ) : null}
+        {advanceActions.open ? (
+          <Button
+            label={
+              advanceActions.first
+                ? t("tasks.driver.collectAdvance")
+                : advanceActions.open === "cashOnly"
+                  ? t("tasks.driver.addCashAdvance")
+                  : advanceActions.open === "clickOnly"
+                    ? t("tasks.driver.addClickAdvance")
+                    : t("tasks.driver.addMoreAdvance")
+            }
+            icon={advanceActions.open === "clickOnly" ? Smartphone : Banknote}
+            variant="outline"
+            size="md"
+            fullWidth
+            className="mt-2"
+            onPress={() => {
+              setAdvanceMode(advanceActions.open ?? "full");
               setAdvanceOpen(true);
             }}
           />
@@ -380,11 +413,8 @@ function IntakeCard({ order }: { order: IntakeOrder }) {
       <DriverAdvanceSheet
         task={order}
         visible={advanceOpen}
-        cashOnly={advanceCashOnly}
-        onClose={() => {
-          setAdvanceOpen(false);
-          setAdvanceCashOnly(false);
-        }}
+        mode={advanceMode}
+        onClose={() => setAdvanceOpen(false)}
       />
 
       <PickupLinesSheet

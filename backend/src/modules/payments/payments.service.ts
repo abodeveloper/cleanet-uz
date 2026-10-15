@@ -93,6 +93,13 @@ import { OrderClickCheckoutDto } from '../click/dto/company-click.dto';
  * Onlayn Click havolasi faqat AXLAT sifatida shuncha kundan keyin yopiladi
  * (sozlama EMAS). Asosiy yopish — havola to'lab bo'lmaydigan bo'lganda.
  */
+/** Naqd olingach qoldiqqa moslangan Click havolasi (`to: null` — yopildi). */
+export type ClickLinkFit = {
+  paymentId: string;
+  from: string;
+  to: string | null;
+};
+
 export const CLICK_LINK_MAX_AGE_DAYS = 7;
 
 @Injectable()
@@ -663,6 +670,11 @@ export class PaymentsService {
 
       order.paidAmount = (Number(order.paidAmount) + paid).toFixed(2);
       await manager.save(order);
+      const clickLinkFits = await this.fitClickLinksToBalance(
+        manager,
+        order,
+        user,
+      );
 
       await this.activityLogService.log({
         orderId: order.id,
@@ -689,10 +701,11 @@ export class PaymentsService {
         },
       });
 
-      return manager.findOne(Order, {
+      const result = await manager.findOne(Order, {
         where: { id: orderId },
         relations: ['customer', 'payments', 'payments.collectedBy'],
       });
+      return Object.assign(result ?? {}, { clickLinkFits });
     });
   }
 
@@ -1120,9 +1133,17 @@ export class PaymentsService {
       await manager.save(payment);
 
       const delta = dto.amount - oldAmount;
+      let clickLinkFits: ClickLinkFit[] = [];
       if (Math.abs(delta) > 0.001) {
         order.paidAmount = (Number(order.paidAmount) + delta).toFixed(2);
         await manager.save(order);
+        if (delta > 0) {
+          clickLinkFits = await this.fitClickLinksToBalance(
+            manager,
+            order,
+            user,
+          );
+        }
       }
 
       await this.activityLogService.log({
@@ -1141,10 +1162,11 @@ export class PaymentsService {
         },
       });
 
-      return manager.findOne(Order, {
+      const result = await manager.findOne(Order, {
         where: { id: order.id },
         relations: ['customer', 'payments', 'payments.collectedBy'],
       });
+      return Object.assign(result ?? {}, { clickLinkFits });
     });
   }
 
@@ -3133,6 +3155,92 @@ export class PaymentsService {
     }
 
     return { cancelled, unresolved };
+  }
+
+  /**
+   * Naqd avans yozilgach OCHIQ Click havolalari qoldiqqa moslanadi — havola
+   * jimgina yopilib qolmasin (haydovchi mijozga bergan havola sababsiz
+   * ishlamay qolardi). Mijoz havolani hali OCHMAGAN bo'lsa (Prepare yo'q)
+   * summasi qoldiqqa QISQARTIRILADI, qoldiq qolmasa yopiladi. Ochgan bo'lsa
+   * naqd RAD ETILADI: pul ayni paytda Click'da olinayotgan bo'lishi mumkin.
+   * Narx hali noma'lum avans erkin — tegilmaydi (avans qoidasi bilan bir xil).
+   * Natija mijozga qaytadi: ekran «havola summasi tushirildi» deb aytadi.
+   */
+  private async fitClickLinksToBalance(
+    manager: DataSource['manager'],
+    order: Order,
+    actor: AuthUser,
+  ): Promise<ClickLinkFit[]> {
+    if (!this.isOrderPricingFinalized(order)) return [];
+    const links = await manager.find(Payment, {
+      where: {
+        orderId: order.id,
+        companyId: order.companyId,
+        status: PaymentStatus.PENDING,
+        externalProvider: 'click',
+      },
+      order: { createdAt: 'ASC' },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (links.length === 0) return [];
+
+    const pendingWaivers = await this.waiverRequests.sumPendingForOrder(
+      manager,
+      order.id,
+    );
+    let room = this.waiverRequests.orderRemainingBalance(order, pendingWaivers);
+    // Mijoz ochgan havolalar o'zgartirilmaydi — joy avval ularga.
+    for (const link of links) {
+      if (link.externalPrepareId == null) continue;
+      room -= Number(link.amount);
+      if (room < -0.01) {
+        throw new BadRequestException(
+          'Mijoz Click havolasini ochgan — naqd summasi qoldiqdan oshmasin. ' +
+            'Avval Click to‘lovi tugashini kuting.',
+        );
+      }
+    }
+
+    const fits: ClickLinkFit[] = [];
+    for (const link of links) {
+      if (link.externalPrepareId != null) continue;
+      const amount = Number(link.amount);
+      if (amount <= room + 0.01) {
+        room -= amount;
+        continue;
+      }
+      const from = link.amount;
+      const next = Math.max(0, room);
+      if (next > 0.01) {
+        link.amount = next.toFixed(2);
+        room = 0;
+      } else {
+        link.status = PaymentStatus.REJECTED;
+      }
+      await manager.save(link);
+      const closed = link.status === PaymentStatus.REJECTED;
+      fits.push({ paymentId: link.id, from, to: closed ? null : link.amount });
+      await this.activityLogService.log(
+        {
+          orderId: order.id,
+          activityType: OrderActivityType.PAYMENT_COLLECTED_BY_DRIVER,
+          performedById: actor.userId,
+          performedByRole: actor.role,
+          metadata: {
+            amount: closed ? from : link.amount,
+            ...(closed ? {} : { oldAmount: from }),
+            paymentMethod: PaymentMethod.CLICK,
+            advance: link.type === PaymentType.ADVANCE,
+            onlineClick: true,
+            fittedToCash: true,
+            ...(closed ? { cancelled: true } : { edited: true }),
+            paymentId: link.id,
+          },
+        },
+        manager,
+      );
+    }
+    return fits;
   }
 
   /**

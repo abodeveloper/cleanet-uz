@@ -71,12 +71,14 @@ export function AdvanceClickPayPanel({
 
   useEffect(() => {
     if (unbounded) return;
-    if (remaining > 0.01) {
+    // Avans summasi OLDINDAN TO'LDIRILMAYDI (web bilan bir xil): avans
+    // qisman to'lov va faqat ba'zi mijozdan olinadi.
+    if (remaining > 0.01 && !asAdvance) {
       setAmount(String(Math.round(remaining)));
     } else {
       setAmount('');
     }
-  }, [remaining, orderId, unbounded]);
+  }, [remaining, orderId, unbounded, asAdvance]);
 
   useEffect(() => {
     if (existingPaymentUrl) {
@@ -192,54 +194,57 @@ export function AdvanceClickPayPanel({
 
   return (
     <View className="gap-3">
-      {!embedded ? (
+      {!embedded && !asAdvance ? (
         <Text className="text-sm font-medium">
           {t('payment.clickOnline.chooseProvider')}
         </Text>
       ) : null}
-      <View className="gap-2">
-        {methods.map((item) => {
-          const selected = method === item.id;
-          return (
-            <Pressable
-              key={item.id}
-              accessibilityRole="radio"
-              accessibilityLabel={item.label}
-              accessibilityState={{
-                selected,
-                disabled: !item.available,
-              }}
-              disabled={!item.available || disabled}
-              onPress={() => {
-                if (item.available) setMethod(item.id);
-              }}
-              className={cn(
-                'min-h-16 flex-row items-center gap-3 rounded-2xl border-2 px-3 py-3',
-                !item.available && 'opacity-70',
-                item.available && selected
-                  ? 'border-primary bg-primary/5'
-                  : 'border-border bg-card',
-              )}
-            >
-              {item.badge}
-              <View className="min-w-0 flex-1">
-                {!item.available ? (
-                  <Text variant="caption" className="text-muted-foreground">
-                    {t('payment.clickOnline.paymeSoon')}
-                  </Text>
-                ) : null}
-              </View>
-              {item.available && selected ? (
-                <View className="size-6 items-center justify-center rounded-full bg-primary">
-                  <Check size={14} color="#fff" strokeWidth={2.5} />
+      {/* Payme hali ulanmagan — avansda faqat Click (web bilan bir xil). */}
+      {asAdvance ? null : (
+        <View className="gap-2">
+          {methods.map((item) => {
+            const selected = method === item.id;
+            return (
+              <Pressable
+                key={item.id}
+                accessibilityRole="radio"
+                accessibilityLabel={item.label}
+                accessibilityState={{
+                  selected,
+                  disabled: !item.available,
+                }}
+                disabled={!item.available || disabled}
+                onPress={() => {
+                  if (item.available) setMethod(item.id);
+                }}
+                className={cn(
+                  'min-h-16 flex-row items-center gap-3 rounded-2xl border-2 px-3 py-3',
+                  !item.available && 'opacity-70',
+                  item.available && selected
+                    ? 'border-primary bg-primary/5'
+                    : 'border-border bg-card',
+                )}
+              >
+                {item.badge}
+                <View className="min-w-0 flex-1">
+                  {!item.available ? (
+                    <Text variant="caption" className="text-muted-foreground">
+                      {t('payment.clickOnline.paymeSoon')}
+                    </Text>
+                  ) : null}
                 </View>
-              ) : (
-                <View className="size-6 rounded-full border-2 border-muted-foreground/30" />
-              )}
-            </Pressable>
-          );
-        })}
-      </View>
+                {item.available && selected ? (
+                  <View className="size-6 items-center justify-center rounded-full bg-primary">
+                    <Check size={14} color="#fff" strokeWidth={2.5} />
+                  </View>
+                ) : (
+                  <View className="size-6 rounded-full border-2 border-muted-foreground/30" />
+                )}
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
 
       <NumberField
         label={t('common.fields.paymentAmount')}

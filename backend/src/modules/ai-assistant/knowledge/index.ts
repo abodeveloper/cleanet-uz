@@ -81,6 +81,7 @@ Haydovchi:
 - Buyurtmalar ro‘yxatini sex rejimida ko‘rish mumkin (o‘qish/cheklangan).
 - Chiqim kiritish (o‘ziniki, tasdiqqa boradi). Ombor/qabul/admin moliyasi yo‘q.
 Oqim: vazifani ko‘rish → yo‘lda (buyum yozish, tahrir, nuqson, avans) → «Mashinaga oldim» → mashinada faqat «Olib kelindi» (sexga topshirish) → yig‘ilgan naqdni kassaga topshirish. Tahrir/avans uchun «Mashinadan qaytarish». Yetkazishda mijoz olmasa «Sexga qaytarish».
+Avans (onlayn Click yoqilgan korxonada): «Avans qabul qilish» → «Avans qanday olinadi?» — Naqd yoki Click; bir marta bitta usul. Aralash avans ketma-ket olinadi: Click havolasi ochiq bo‘lsa «Naqd qo‘shish», naqd olingan bo‘lsa «Click bilan qo‘shish» (havola qolgan summadan oshmaydi). Havoladan keyin naqd olinsa, havola summasi qoldiqqa o‘zi kamaytiriladi (mijozga yangi QR ko‘rsatiladi), qoldiq qolmasa havola yopiladi; mijoz havolani ochib bo‘lgan bo‘lsa naqd qoldiqdan oshmasligi kerak.
 `.trim(),
 
   washer: `

@@ -35,7 +35,7 @@ export interface CompanyBranding {
   telephonyEnabled?: boolean;
   /** Click onlayn tayyor — QR/havola; aks holda qo‘lda Click. */
   clickOnlineReady?: boolean;
-  /** Muddat sozlamalari (Click havola TTL va boshqalar). */
+  /** Muddat sozlamalari (quritish, eslatmalar va boshqalar). */
   timingRules?: Record<string, number>;
 }
 

@@ -72,6 +72,8 @@ import {
   useUpdateAdvance,
   useCancelAdvance,
   useUploadPaymentReceipt,
+  resolveAdvanceActions,
+  type AdvanceDialogMode,
 } from "@/modules/payments";
 import { nonCashTenderMissingReceipt } from "@/modules/payments/utils/tender-receipt";
 import { Button } from "@/components/ui/button";
@@ -93,6 +95,7 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { formatMoney, orderCardHighlightClass, cn } from "@/lib/utils";
 import {
   orderItemsForPricingCheck,
+  isOrderPricingIncomplete,
   resolveAdvanceRemaining,
 } from "@/lib/order-pricing";
 import { surfaceWarning } from "@/lib/semantic-surfaces";
@@ -213,7 +216,7 @@ export function DriverTaskCard({
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [advanceOpen, setAdvanceOpen] = useState(false);
   const [editingAdvanceId, setEditingAdvanceId] = useState<string | null>(null);
-  const [advanceCashOnly, setAdvanceCashOnly] = useState(false);
+  const [advanceMode, setAdvanceMode] = useState<AdvanceDialogMode>("full");
   // Chek (kvitansiya) rasmi URL'i — click/terminal to'lovlari uchun ixtiyoriy.
   const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
   /** Avansni tahrirlashda — kartaga o'tkazma qaysi kartaga. */
@@ -448,24 +451,15 @@ export function DriverTaskCard({
     setReturnStorageOpen(false);
   };
 
-  const openCollectAdvance = () => {
+  const openAdvance = (mode: AdvanceDialogMode) => {
     setEditingAdvanceId(null);
-    setAdvanceCashOnly(false);
+    setAdvanceMode(mode);
     setReceiptUrl(null);
     advanceForm.reset({
-      lines: defaultAdvanceTenderLines(advanceRemaining, onlineClick),
-      amount: "",
-      paymentMethod: "cash",
-    });
-    setAdvanceOpen(true);
-  };
-
-  const openAddCashAdvance = () => {
-    setEditingAdvanceId(null);
-    setAdvanceCashOnly(true);
-    setReceiptUrl(null);
-    advanceForm.reset({
-      lines: defaultAdvanceTenderLines(advanceRemaining, true),
+      lines: defaultAdvanceTenderLines(
+        advanceRemaining,
+        onlineClick || mode !== "full",
+      ),
       amount: "",
       paymentMethod: "cash",
     });
@@ -475,7 +469,7 @@ export function DriverTaskCard({
   const openEditAdvance = () => {
     if (!task.pendingAdvance) return;
     setEditingAdvanceId(task.pendingAdvance.id);
-    setAdvanceCashOnly(false);
+    setAdvanceMode("full");
     setReceiptUrl(task.pendingAdvance.receiptUrl ?? null);
     setAdvanceCardId(task.pendingAdvance.placeId ?? null);
     advanceForm.reset({
@@ -518,7 +512,7 @@ export function DriverTaskCard({
         }))
         .filter((l) => l.amount > 0.01);
       if (lines.length === 0) {
-        if (onlineClick && !advanceCashOnly) {
+        if (onlineClick && advanceMode !== "cashOnly") {
           setAdvanceOpen(false);
         }
         return;
@@ -563,17 +557,19 @@ export function DriverTaskCard({
 
   const advancePickupWindow =
     atCustomer && task.isAssignedToMe && task.items.length > 0;
-  // Onlayn havola PENDING — avans «ochiq» hisoblanadi, to‘liq forma qayta ochilmasin.
-  const canCollectAdvance =
-    advancePickupWindow && !task.hasAdvance && !task.pendingOnlineAdvance;
-  // Havola bor, naqd yo‘q — faqat naqd qo‘shish.
-  const canAddCashAdvance =
-    advancePickupWindow &&
-    !!task.pendingOnlineAdvance &&
-    !task.pendingAdvance &&
-    !task.hasAdvance;
-  // Kutilayotgan (tasdiqlanmagan) naqd/manual avansni tahrirlash/bekor qilish.
-  const canEditAdvance = advancePickupWindow && !!task.pendingAdvance;
+  // Qaysi avans tugmasi chiqishi — web/mobil, haydovchi/sex uchun bitta qoida.
+  const advanceActions = resolveAdvanceActions({
+    onlineClick,
+    window: advancePickupWindow,
+    hasAdvance: !!task.hasAdvance,
+    pendingAdvance: !!task.pendingAdvance,
+    pendingOnlineAdvance: !!task.pendingOnlineAdvance,
+    remaining: advanceRemaining,
+    pricingIncomplete: isOrderPricingIncomplete(
+      orderItemsForPricingCheck(task.items),
+    ),
+  });
+  const canEditAdvance = advanceActions.edit;
 
   const pickupEditing =
     atCustomer && (task.items.length === 0 || editingPickup);
@@ -709,21 +705,19 @@ export function DriverTaskCard({
       disabled: undoCompletePickup.isPending,
     });
   }
-  if (canCollectAdvance) {
+  if (advanceActions.open) {
+    const mode = advanceActions.open;
     secondaryActions.push({
       key: "collect-advance",
-      label: t("tasks.driver.collectAdvance"),
-      icon: Banknote,
-      onClick: openCollectAdvance,
-      disabled: collectAdvance.isPending,
-    });
-  }
-  if (canAddCashAdvance) {
-    secondaryActions.push({
-      key: "add-cash-advance",
-      label: t("tasks.driver.addCashAdvance"),
-      icon: Banknote,
-      onClick: openAddCashAdvance,
+      label: advanceActions.first
+        ? t("tasks.driver.collectAdvance")
+        : mode === "cashOnly"
+          ? t("tasks.driver.addCashAdvance")
+          : mode === "clickOnly"
+            ? t("tasks.driver.addClickAdvance")
+            : t("tasks.driver.addMoreAdvance"),
+      icon: mode === "clickOnly" ? Smartphone : Banknote,
+      onClick: () => openAdvance(mode),
       disabled: collectAdvance.isPending,
     });
   }
@@ -1566,21 +1560,25 @@ export function DriverTaskCard({
             ? onlineClick
               ? t("tasks.driver.editCashAdvance")
               : t("tasks.driver.editAdvance")
-            : advanceCashOnly
+            : advanceMode === "cashOnly"
               ? t("tasks.driver.addCashAdvanceTitle")
-              : t("tasks.driver.advanceDialogTitle")
+              : advanceMode === "clickOnly"
+                ? t("tasks.driver.addClickAdvanceTitle")
+                : t("tasks.driver.advanceDialogTitle")
         }
         description={
-          advanceCashOnly
+          advanceMode === "cashOnly"
             ? t("tasks.driver.addCashAdvanceDesc")
-            : t("tasks.driver.advanceDialogDescription")
+            : advanceMode === "clickOnly"
+              ? t("tasks.driver.addClickAdvanceDesc")
+              : t("tasks.driver.advanceDialogDescription")
         }
         form={advanceForm}
         onSubmit={submitAdvance}
         submitLabel={
           editingAdvanceId
             ? t("common.actions.save")
-            : advanceCashOnly
+            : advanceMode === "cashOnly"
               ? t("tasks.driver.addCashAdvance")
               : onlineClick && !(advanceCashSum > 0.01)
                 ? t("tasks.driver.advanceDone")
@@ -1638,7 +1636,7 @@ export function DriverTaskCard({
             disabled={collectAdvance.isPending || updateAdvance.isPending}
             cashHandoverHint={t("tasks.driver.cashHandoverHint")}
             sessionKey={advanceOpen}
-            cashOnly={advanceCashOnly}
+            mode={advanceMode}
             customerPhone={task.customer?.phoneNumber}
           />
         )}

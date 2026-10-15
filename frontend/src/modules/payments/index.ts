@@ -36,3 +36,8 @@ export {
   useUnresolvedClickPayments,
   useReconcileClickPayment,
 } from './hooks/usePayments';
+export {
+  resolveAdvanceActions,
+  type AdvanceDialogMode,
+  type AdvanceActions,
+} from './utils/advance-actions';

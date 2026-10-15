@@ -28,6 +28,12 @@ export interface DriverHandoverGroup {
   payments: PendingHandoverPayment[];
 }
 
+/** Naqd olingach qoldiqqa moslangan Click havolasi (`to: null` — yopildi). */
+export type ClickLinkFit = { paymentId: string; from: string; to: string | null };
+
+/** Avans yozilganda server ochiq havolalarni ham moslaydi — natija shu yerda. */
+export type AdvanceResult = OrderDetail & { clickLinkFits?: ClickLinkFit[] };
+
 export const paymentsApi = {
   getPendingHandovers: () =>
     api.get<PendingHandoverPayment[]>('/payments/pending-handover').then((r) => r.data),
@@ -85,7 +91,7 @@ export const paymentsApi = {
         },
   ) =>
     api
-      .post<OrderDetail>(`/payments/orders/${orderId}/collect-advance`, data)
+      .post<AdvanceResult>(`/payments/orders/${orderId}/collect-advance`, data)
       .then((r) => r.data),
 
   updateAdvance: (
@@ -93,7 +99,7 @@ export const paymentsApi = {
     data: { amount: number; paymentMethod: string; receiptUrl?: string; placeId?: string | null },
   ) =>
     api
-      .patch<OrderDetail>(`/payments/advance/${paymentId}`, data)
+      .patch<AdvanceResult>(`/payments/advance/${paymentId}`, data)
       .then((r) => r.data),
 
   uploadReceipt: (file: File) => {

@@ -315,6 +315,18 @@ export function describeOrderActivity(
       });
     case 'payment_collected_by_driver':
     case 'payment_collected_by_on_site_washer':
+      if (meta.fittedToCash === true && meta.onlineClick) {
+        // Naqd olingach havola qoldiqqa moslandi: kamaytirildi yoki
+        // (qoldiq qolmagani uchun) yopildi.
+        return meta.cancelled === true
+          ? t('orderDetail.activity.onlineLinkClosedByCash', {
+              amount: moneyLabel(meta.amount),
+            })
+          : t('orderDetail.activity.onlineLinkShrunkByCash', {
+              from: moneyLabel(meta.oldAmount),
+              amount: moneyLabel(meta.amount),
+            });
+      }
       if (meta.cancelled === true) {
         if (meta.notPayable === true && meta.onlineClick) {
           // Havola keraksiz bo'lib qolgani uchun yopildi (naqd olingan,
