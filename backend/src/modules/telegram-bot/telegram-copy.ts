@@ -54,6 +54,30 @@ export function iconBullet(emoji: string, text: string): string {
   return `${emoji} ${esc(text)}`;
 }
 
+// ─── Mijoz xabarlari uchun dizayn bloklari ─────────────────────────────
+//
+// Qoida: emoji faqat SARLAVHADA (bitta), faktlar oddiy matnda va QIYMAT
+// qalin; bir-biriga tegishli faktlar KARTA ichida (Telegram blockquote —
+// chap tomonida rangli chiziq). Ilgari har qatorda emoji va qalin yorliq
+// turardi («📱 Telefon: …, 📍 Manzil: …») va ko'z muhimini ajratmasdi.
+
+/** «Yorliq: <b>qiymat</b>» — emoji yo'q, ko'z qiymatga tushadi. */
+export function fact(label: string, value: string): string {
+  return `${esc(label)}: <b>${esc(value)}</b>`;
+}
+
+/** Karta: bir-biriga tegishli qatorlar (qatorlar allaqachon HTML). */
+export function card(lines: string[]): string {
+  const body = lines.filter((l) => l !== '').join('\n');
+  return body ? `<blockquote>${body}</blockquote>` : '';
+}
+
+/** Yig'iladigan karta: uzun, kamdan-kam kerak ma'lumot (yopiq turadi). */
+export function foldCard(lines: string[]): string {
+  const body = lines.filter((l) => l !== '').join('\n');
+  return body ? `<blockquote expandable>${body}</blockquote>` : '';
+}
+
 /** Cleanet brendi sarlavhasi — chiziqsiz, faqat ikonka + nom. */
 export function brandHeader(subtitle?: string | null): string[] {
   const lines = [title('🧺', 'Cleanet')];

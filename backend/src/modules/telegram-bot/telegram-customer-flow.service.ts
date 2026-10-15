@@ -513,7 +513,11 @@ export class TelegramCustomerFlowService {
               callback_data: 'ord:m:on_site',
             },
           ],
-          [{ text: CUSTOMER_COPY.cancelBtn(), callback_data: 'ord:x' }],
+          [{
+            text: CUSTOMER_COPY.cancelBtn(),
+            callback_data: 'ord:x',
+            style: 'danger',
+          }],
         ]),
       });
       return;
@@ -554,7 +558,11 @@ export class TelegramCustomerFlowService {
       ]),
       [
         { text: CUSTOMER_COPY.continueBtn(), callback_data: 'ord:sn' },
-        { text: CUSTOMER_COPY.cancelBtn(), callback_data: 'ord:x' },
+        {
+            text: CUSTOMER_COPY.cancelBtn(),
+            callback_data: 'ord:x',
+            style: 'danger',
+          },
       ],
     ]);
   }
@@ -589,7 +597,11 @@ export class TelegramCustomerFlowService {
           },
         ],
         [{ text: CUSTOMER_COPY.whenAgree(), callback_data: 'ord:w:agree' }],
-        [{ text: CUSTOMER_COPY.cancelBtn(), callback_data: 'ord:x' }],
+        [{
+            text: CUSTOMER_COPY.cancelBtn(),
+            callback_data: 'ord:x',
+            style: 'danger',
+          }],
       ]),
     });
   }
@@ -630,8 +642,16 @@ export class TelegramCustomerFlowService {
       {
         replyMarkup: this.api.inlineKeyboard([
           [
-            { text: CUSTOMER_COPY.sendBtn(), callback_data: 'ord:ok' },
-            { text: CUSTOMER_COPY.cancelBtn(), callback_data: 'ord:x' },
+            {
+              text: CUSTOMER_COPY.sendBtn(),
+              callback_data: 'ord:ok',
+              style: 'success',
+            },
+            {
+            text: CUSTOMER_COPY.cancelBtn(),
+            callback_data: 'ord:x',
+            style: 'danger',
+          },
           ],
         ]),
       },
@@ -772,6 +792,7 @@ export class TelegramCustomerFlowService {
             {
               text: CUSTOMER_COPY.cancelRequestBtn(),
               callback_data: `req_x:${pending.id}`,
+              style: 'danger',
             },
           ],
         ]),
@@ -958,7 +979,13 @@ export class TelegramCustomerFlowService {
         CUSTOMER_COPY.payLink(formatSom(checkout.amount)),
         {
           replyMarkup: this.api.inlineKeyboard([
-            [{ text: CUSTOMER_COPY.payOpen(), url: checkout.paymentUrl }],
+            [
+              {
+                text: CUSTOMER_COPY.payOpen(),
+                url: checkout.paymentUrl,
+                style: 'success',
+              },
+            ],
           ]),
         },
       );

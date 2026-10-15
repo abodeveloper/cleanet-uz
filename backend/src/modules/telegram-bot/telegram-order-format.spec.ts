@@ -78,7 +78,7 @@ describe('formatCustomerOrderDetail', () => {
     expect(text).not.toContain('<b>Yakuniy summa:</b> 0 so‘m');
   });
 
-  it('shows percent discount and debt clearly', () => {
+  it('shows percent discount; open order remainder is NOT debt', () => {
     const text = formatCustomerOrderDetail(
       baseOrder({
         status: OrderLifecycleStatus.PACKAGED,
@@ -105,10 +105,13 @@ describe('formatCustomerOrderDetail', () => {
     );
     expect(text).toContain('Chegirma (10%)');
     expect(text).toContain('−30 000 so‘m');
-    expect(text).toContain('Qarz');
-    expect(text).toContain('170 000 so‘m');
-    expect(text).toMatch(/Xizmatlar jami:<\/b> /);
-    expect(text).not.toMatch(/Xizmatlar jami<\/b> = /);
+    // Ochiq buyurtma: qoldiq topshirilganda to'lanadi — «Qarz» emas
+    // («Hisobim» dagi qoida bilan bir xil).
+    expect(text).toContain('To‘lanadi: <b>170 000 so‘m</b>');
+    expect(text).not.toContain('Qarz');
+    expect(text).toContain('Xizmatlar jami: 300 000 so‘m');
+    // Hisob — karta (blockquote) ichida.
+    expect(text).toMatch(/<blockquote>Xizmatlar jami/);
   });
 
   it('shows waived amount as kechish', () => {
@@ -133,7 +136,7 @@ describe('formatCustomerOrderDetail', () => {
     );
     expect(text).toContain('Kechish');
     expect(text).toContain('−20 000 so‘m');
-    expect(text).toMatch(/Kechish:<\/b>/);
+    expect(text).toContain('Kechish: −20 000 so‘m');
     expect(text).not.toContain('Kechirish');
   });
 
@@ -179,17 +182,17 @@ describe('formatCustomerOrderDetail', () => {
     );
     expect(text).toMatch(/11 000 so‘m\/m²/);
     expect(text).toContain('o‘lcham kutilmoqda');
-    expect(text).toContain('= 132 000 so‘m');
+    expect(text).toContain('— <b>132 000 so‘m</b>');
     expect(text).toContain('Chegirma (5%)');
     // Progress sarlavhada; pastki footer yo‘q — Hisobga yopishmasin.
-    expect(text).toContain('Buyumlar · 0/2 yuvildi');
+    expect(text).toContain('<b>Buyumlar</b> · 0/2 yuvildi');
     expect(text).not.toContain('buyum yuvishdan o‘tdi');
     // Tezkor — Buyurtma #N dan keyin, bo‘sh qator bilan.
-    expect(text).toMatch(/Buyurtma #1<\/b>\n\n🚀 Tezkor xizmat/);
+    expect(text).toMatch(/Buyurtma #1<\/b>\n🚀 Tezkor xizmat/);
     // `=` faqat buyum ko‘paytmasida; Hisobda `:`.
-    expect(text).toMatch(/11 000 so‘m\/m² = 132 000 so‘m/);
-    expect(text).toMatch(/Xizmatlar jami:<\/b> /);
-    expect(text).not.toMatch(/Xizmatlar jami<\/b> = /);
+    // Summa nom yonida, isboti (o'lcham × narx) ostida.
+    expect(text).toMatch(/<b>132 000 so‘m<\/b>\n<i>[^<]*× 11 000 so‘m\/m²<\/i>/);
+    expect(text).toMatch(/Xizmatlar jami: /);
   });
 
   it('shows agreed discount and rate before any measure', () => {

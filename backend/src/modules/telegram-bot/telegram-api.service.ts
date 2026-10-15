@@ -9,6 +9,8 @@ export type TelegramInlineButton = {
   text: string;
   callback_data?: string;
   url?: string;
+  /** Tugma rangi (Bot API `style`): yashil / qizil / ko'k. */
+  style?: 'success' | 'danger' | 'primary';
 };
 
 /** Telegram Bot API o'ralmasi. Runtime kontekst (ALS) yoki aniq token. */
@@ -397,6 +399,7 @@ export class TelegramApiService {
           const out: Record<string, string> = { text: btn.text };
           if (btn.url) out.url = btn.url;
           else if (btn.callback_data) out.callback_data = btn.callback_data;
+          if (btn.style) out.style = btn.style;
           return out;
         }),
       ),

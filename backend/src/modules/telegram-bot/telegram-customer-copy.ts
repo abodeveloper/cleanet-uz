@@ -7,14 +7,7 @@
  */
 import type { CustomerBotHours } from '../../common/settings/customer-bot';
 import { clockText } from '../../common/settings/customer-bot';
-import {
-  bullet,
-  esc,
-  iconBullet,
-  iconLine,
-  muted,
-  title,
-} from './telegram-copy';
+import { card, esc, fact, muted, title } from './telegram-copy';
 import { getBotLocale, L } from './telegram-locale';
 
 // ─── Tugmalar ──────────────────────────────────────────────────────────
@@ -114,10 +107,18 @@ export function matchCustomerButton(text: string): CustomerButton | null {
   return null;
 }
 
+/**
+ * Telegram tugma rangi (Bot API: `style`). Ataylab KAM ishlatiladi —
+ * ekranda bitta asosiy harakat yashil, bekor qilish qizil; qolgani odatiy.
+ * Hamma tugma rangli bo'lsa hech biri ajralib turmaydi.
+ */
+export type ButtonStyle = 'success' | 'danger' | 'primary';
+
 type ReplyButton = {
   text: string;
   request_contact?: boolean;
   request_location?: boolean;
+  style?: ButtonStyle;
 };
 
 /** Qatorda ko'pi bilan nechta tugma — ko'proq bo'lsa yozuv kesiladi. */
@@ -138,7 +139,7 @@ function replyKeyboard(rows: ReplyButton[][], placeholder: string) {
  */
 export function customerKeyboard(opts: { ordering: boolean }) {
   const rows: ReplyButton[][] = [];
-  if (opts.ordering) rows.push([{ text: cbtn('ORDER') }]);
+  if (opts.ordering) rows.push([{ text: cbtn('ORDER'), style: 'success' }]);
   rows.push(
     [{ text: cbtn('MY_ORDERS') }, { text: cbtn('ACCOUNT') }],
     [{ text: cbtn('PRICES') }, { text: cbtn('CONTACT') }],
@@ -156,7 +157,7 @@ export function customerKeyboard(opts: { ordering: boolean }) {
  */
 export function prospectKeyboard(opts: { ordering: boolean }) {
   const rows: ReplyButton[][] = [];
-  if (opts.ordering) rows.push([{ text: cbtn('ORDER') }]);
+  if (opts.ordering) rows.push([{ text: cbtn('ORDER'), style: 'success' }]);
   rows.push(
     [{ text: cbtn('SHARE_CONTACT'), request_contact: true }],
     [{ text: cbtn('PRICES') }, { text: cbtn('CONTACT') }],
@@ -289,59 +290,33 @@ export type ContactBits = {
   hours?: CustomerBotHours | null;
 };
 
-function contactLines(companyName: string, c?: ContactBits): string[] {
+/** Aloqa — karta ichida, emojisiz qatorlar. */
+function contactCard(c?: ContactBits): string {
   const phone = c?.phone?.trim();
   const address = c?.address?.trim();
-  if (!phone && !address && !c?.hours) return [];
-  const lines = [
-    '',
-    title('📞', L('Aloqa', 'Контакты')),
-    iconLine('🏢', L('Korxona', 'Компания'), companyName),
-  ];
-  if (phone) lines.push(iconLine('📱', L('Telefon', 'Телефон'), phone));
-  if (address) lines.push(iconLine('📍', L('Manzil', 'Адрес'), address));
-  if (c?.hours)
-    lines.push(
-      iconLine('🕘', L('Ish vaqti', 'Часы работы'), hoursText(c.hours)),
-    );
-  return lines;
+  return card([
+    phone ? fact(L('Telefon', 'Телефон'), phone) : '',
+    address ? fact(L('Manzil', 'Адрес'), address) : '',
+    c?.hours ? fact(L('Ish vaqti', 'Часы работы'), hoursText(c.hours)) : '',
+  ]);
 }
 
-function menuBullets(ordering: boolean): string[] {
+/**
+ * Menyu tugmalari nima qilishi — FAQAT «Yordam» da. Salomlashuvda
+ * takrorlanmaydi: tugmalar ekranda allaqachon turibdi.
+ */
+function menuGuide(ordering: boolean): string[] {
   return [
     ...(ordering
       ? [
-          iconBullet(
-            '🧺',
-            L(
-              '«Buyurtma berish» — gilam yuvishga so‘rov',
-              '«Оформить заказ» — заявка на стирку',
-            ),
-          ),
+          `${cbtn('ORDER')} — ${esc(L('yuvishga so‘rov', 'заявка на стирку'))}`,
         ]
       : []),
-    iconBullet(
-      '📦',
-      L(
-        '«Buyurtmalarim» — holat, summa, so‘rovingiz',
-        '«Мои заказы» — статус, сумма, ваша заявка',
-      ),
-    ),
-    iconBullet(
-      '💳',
-      L('«Hisobim» — qarz va to‘lov', '«Мой счёт» — долг и оплата'),
-    ),
-    iconBullet(
-      '💰',
-      L('«Narxlar» — xizmatlar va narxlar', '«Цены» — услуги и цены'),
-    ),
-    iconBullet(
-      '📞',
-      L(
-        '«Aloqa» — telefon, manzil, xarita',
-        '«Контакты» — телефон, адрес, карта',
-      ),
-    ),
+    `${cbtn('MY_ORDERS')} — ${esc(L('holat va summa', 'статус и сумма'))}`,
+    `${cbtn('ACCOUNT')} — ${esc(L('qarz va to‘lov', 'долг и оплата'))}`,
+    `${cbtn('PRICES')} — ${esc(L('xizmatlar narxi', 'цены на услуги'))}`,
+    `${cbtn('CONTACT')} — ${esc(L('telefon, manzil, xarita', 'телефон, адрес, карта'))}`,
+    `${cbtn('LOCATION')} — ${esc(L('manzilni saqlash', 'сохранить адрес'))}`,
   ];
 }
 
@@ -354,66 +329,53 @@ export const CUSTOMER_COPY = {
   ) =>
     [
       title('🧺', brandName),
+      L(
+        'Gilam va parda yuvish — rasmiy bot.',
+        'Стирка ковров и штор — официальный бот.',
+      ),
       '',
       L(
-        `<b>${esc(brandName)}</b> mijozlari uchun rasmiy yordamchi.`,
-        `Официальный помощник для клиентов <b>${esc(brandName)}</b>.`,
+        'Telefon raqamingizni ulashing — buyurtmalaringiz, hisobingiz va to‘lov shu yerda bo‘ladi.',
+        'Поделитесь номером телефона — здесь будут ваши заказы, счёт и оплата.',
       ),
-      '',
-      title('🔗', L('Bog‘lanish', 'Подключение')),
-      iconBullet(
-        '📱',
-        L('Telefon raqamingizni ulashing', 'Поделитесь номером телефона'),
-      ),
-      iconBullet('⌨️', L('Yoki raqamni yozib yuboring', 'Или напишите номер')),
       '',
       muted(
         opts.ordering
           ? L(
-              'Bog‘lanmasdan ham buyurtma berishingiz, «Narxlar» va «Aloqa» ni ko‘rishingiz mumkin.',
-              'Без подключения можно оформить заказ и посмотреть «Цены» и «Контакты».',
+              'Ulashmasdan ham buyurtma berish va narxlarni ko‘rish mumkin.',
+              'Без номера тоже можно оформить заказ и посмотреть цены.',
             )
           : L(
-              'Bog‘lanmasdan ham «Narxlar» va «Aloqa» ni ko‘rishingiz mumkin.',
-              'Без подключения доступны «Цены» и «Контакты».',
+              'Ulashmasdan ham narxlar va aloqani ko‘rish mumkin.',
+              'Без номера доступны цены и контакты.',
             ),
       ),
-      ...contactLines(brandName, opts.contact),
     ].join('\n'),
 
-  linked: (fullName: string, companyName: string, ordering: boolean) =>
+  linked: (fullName: string, companyName: string, _ordering: boolean) =>
     [
-      title('🧺', companyName),
+      title('✅', L('Bog‘landingiz', 'Вы подключены')),
+      L(
+        `${esc(fullName)}, endi <b>${esc(companyName)}</b> dagi buyurtmalaringiz va hisobingiz shu yerda.`,
+        `${esc(fullName)}, теперь ваши заказы и счёт в <b>${esc(companyName)}</b> — здесь.`,
+      ),
       '',
-      title('✅', L('Muvaffaqiyatli bog‘landi', 'Успешно подключено')),
-      '',
-      iconLine('👤', L('Mijoz', 'Клиент'), fullName),
-      iconLine('🏢', L('Korxona', 'Компания'), companyName),
-      '',
-      title('✨', L('Nima qilishingiz mumkin', 'Что можно сделать')),
-      ...menuBullets(ordering),
-      '',
-      muted(L('Pastdagi menyudan foydalaning.', 'Пользуйтесь меню ниже.')),
+      muted(L('Pastdagi menyudan tanlang.', 'Выберите в меню ниже.')),
     ].join('\n'),
 
   alreadyLinked: (
     companyName: string,
-    ordering: boolean,
-    contact?: ContactBits,
+    _ordering: boolean,
+    _contact?: ContactBits,
   ) =>
     [
-      title('🧺', companyName),
-      '',
-      title('👋', L('Xush kelibsiz', 'Добро пожаловать')),
-      '',
+      title('👋', L('Xush kelibsiz!', 'С возвращением!')),
       L(
         `Siz <b>${esc(companyName)}</b> mijozisiz.`,
         `Вы клиент <b>${esc(companyName)}</b>.`,
       ),
       '',
-      title('✨', L('Tezkor amallar', 'Быстрые действия')),
-      ...menuBullets(ordering),
-      ...contactLines(companyName, contact),
+      muted(L('Pastdagi menyudan tanlang.', 'Выберите в меню ниже.')),
     ].join('\n'),
 
   help: (
@@ -423,76 +385,59 @@ export const CUSTOMER_COPY = {
       ordering: boolean;
       contact?: ContactBits;
     },
-  ) =>
-    [
-      title('📖', L('Mijoz uchun yo‘riqnoma', 'Справка для клиента')),
+  ) => {
+    const phone = opts.contact?.phone?.trim();
+    return [
+      title('📖', L('Yordam', 'Помощь')),
       '',
       ...(linked
-        ? [
-            ...menuBullets(opts.ordering),
-            bullet(
-              L(
-                'Joylashuvni yangilang — manzil saqlanadi',
-                'Обновите геолокацию — адрес сохранится',
-              ),
-            ),
-            bullet(
-              L(
-                '«Til · Язык» — tilni almashtirish',
-                '«Til · Язык» — сменить язык',
-              ),
-            ),
-            bullet(
-              L('/start — bog‘lanish holati', '/start — статус подключения'),
-            ),
-          ]
+        ? [card(menuGuide(opts.ordering))]
         : [
-            bullet(
-              L(
-                '/start — bog‘lanishni boshlash',
-                '/start — начать подключение',
+            card([
+              esc(
+                L(
+                  '1. Telefon raqamingizni ulashing yoki yozing',
+                  '1. Поделитесь номером или напишите его',
+                ),
               ),
-            ),
-            bullet(
-              L(
-                'Kontaktni ulashing yoki telefon yozing',
-                'Поделитесь контактом или напишите номер',
+              esc(
+                L(
+                  '2. Buyurtmalaringiz va hisobingiz shu yerda chiqadi',
+                  '2. Здесь появятся ваши заказы и счёт',
+                ),
               ),
-            ),
-            bullet(
+            ]),
+            muted(
               L(
-                '«Narxlar» va «Aloqa» — bog‘lanmasdan ham ochiladi',
-                '«Цены» и «Контакты» доступны без подключения',
+                'Narxlar va aloqa ulashmasdan ham ochiladi.',
+                'Цены и контакты доступны и без номера.',
               ),
             ),
           ]),
-      ...contactLines(
-        opts.companyName?.trim() || L('Korxona', 'Компания'),
-        opts.contact,
-      ),
       '',
-      muted(
-        opts.contact?.phone?.trim()
-          ? L(
-              'Savollar bo‘lsa, telefon orqali bog‘laning.',
-              'Если есть вопросы — позвоните нам.',
-            )
-          : L(
-              'Savollar bo‘lsa, korxonaga murojaat qiling.',
-              'Если есть вопросы — обратитесь в компанию.',
+      phone
+        ? L(
+            `Savol bo‘lsa: <b>${esc(phone)}</b>`,
+            `Вопросы: <b>${esc(phone)}</b>`,
+          )
+        : muted(
+            L(
+              'Savol bo‘lsa — korxonaga murojaat qiling.',
+              'Вопросы — обратитесь в компанию.',
             ),
-      ),
-    ].join('\n'),
+          ),
+      muted(L('Tilni almashtirish — pastda.', 'Сменить язык — ниже.')),
+    ].join('\n');
+  },
 
   ordersEmpty: () =>
     [
-      title('📦', L('Buyurtmalar', 'Заказы')),
-      '',
-      L('Hozircha buyurtma topilmadi.', 'Заказов пока нет.'),
+      title('📦', L('Buyurtmalarim', 'Мои заказы')),
+      L('Hozircha buyurtma yo‘q.', 'Заказов пока нет.'),
       muted(
         L(
-          'Yangi buyurtma ochilganda shu yerdan kuzatasiz.',
-          'Новый заказ можно будет отслеживать здесь.',
+          'Buyurtma ochilganda holatini shu yerdan kuzatasiz.',
+          'Когда заказ откроется, статус будет здесь.',
         ),
       ),
     ].join('\n'),
@@ -501,49 +446,54 @@ export const CUSTOMER_COPY = {
     [
       title('📦', L('Buyurtmalarim', 'Мои заказы')),
       '',
-      ...lines.map((l) => bullet(l)),
-      '',
+      card(lines),
       muted(
-        L(
-          'Batafsil uchun quyidagi tugmani bosing.',
-          'Нажмите кнопку для подробностей.',
-        ),
+        L('Batafsil — pastdagi tugmani bosing.', 'Подробнее — кнопки ниже.'),
       ),
     ].join('\n'),
 
   orderNotFound: (num: number) =>
     [
       title('🔍', L('Topilmadi', 'Не найдено')),
-      '',
       L(
-        `<b>#${num}</b> buyurtma siznikiga tegishli emas yoki yo‘q.`,
-        `Заказ <b>#${num}</b> не найден или не принадлежит вам.`,
+        `<b>#${num}</b> buyurtma topilmadi.`,
+        `Заказ <b>#${num}</b> не найден.`,
       ),
     ].join('\n'),
 
   needLink: () =>
     [
-      title('🔗', L('Avval bog‘laning', 'Сначала подключитесь')),
-      '',
+      title('📱', L('Raqamingizni ulashing', 'Поделитесь номером')),
       L(
-        'Bu bo‘lim uchun telefon orqali mijoz sifatida bog‘laning.',
-        'Для этого раздела подключитесь как клиент по номеру телефона.',
+        'Bu bo‘lim uchun telefon raqamingiz kerak — pastdagi tugmani bosing.',
+        'Для этого раздела нужен ваш номер — нажмите кнопку ниже.',
       ),
-      muted(L('/start — bog‘lanishni boshlash', '/start — начать подключение')),
     ].join('\n'),
 
   locationSaved: () =>
     [
-      title('✅', L('Lokatsiya saqlandi', 'Геолокация сохранена')),
-      '',
-      L('Rahmat! Manzilingiz yangilandi.', 'Спасибо! Адрес обновлён.'),
+      title('✅', L('Manzil saqlandi', 'Адрес сохранён')),
+      muted(
+        L(
+          'Keyingi buyurtmada uni bir bosishda tanlaysiz.',
+          'В следующем заказе выберете его одним нажатием.',
+        ),
+      ),
     ].join('\n'),
 
   phoneInvalid: () =>
     [
-      title('📱', L('Telefon aniqlanmadi', 'Номер не распознан')),
-      '',
-      L('Format:', 'Формат:') + ' <code>+998 XX XXX XX XX</code>',
+      title('📱', L('Raqam aniqlanmadi', 'Номер не распознан')),
+      L(
+        'Shu ko‘rinishda yozing: <code>+998 90 123 45 67</code>',
+        'Напишите в формате: <code>+998 90 123 45 67</code>',
+      ),
+      muted(
+        L(
+          'Yoki pastdagi «Raqamni ulashish» tugmasini bosing.',
+          'Или нажмите «Отправить номер» ниже.',
+        ),
+      ),
     ].join('\n'),
 
   phoneNotFound: (
@@ -555,67 +505,52 @@ export const CUSTOMER_COPY = {
     },
   ) =>
     [
-      title('🔍', L('Mijoz topilmadi', 'Клиент не найден')),
-      '',
+      title('👋', L('Siz hali mijozimiz emassiz', 'Вы ещё не наш клиент')),
       L(
         `<code>${esc(phone)}</code> raqami bazada yo‘q.`,
-        `Номер <code>${esc(phone)}</code> не найден в базе.`,
+        `Номера <code>${esc(phone)}</code> нет в базе.`,
       ),
       '',
-      ...(opts?.ordering
-        ? [
+      opts?.ordering
+        ? L(
+            'Birinchi buyurtmani shu yerdan bering — «Buyurtma berish» tugmasi.',
+            'Оформите первый заказ прямо здесь — кнопка «Оформить заказ».',
+          )
+        : muted(
             L(
-              'Birinchi buyurtmani shu yerdan berishingiz mumkin — «Buyurtma berish» tugmasini bosing.',
-              'Первый заказ можно оформить прямо здесь — нажмите «Оформить заказ».',
+              'Birinchi buyurtmada operator sizni ro‘yxatga oladi — keyin shu raqam bilan bog‘lanasiz.',
+              'При первом заказе оператор внесёт вас в базу — затем подключитесь по этому номеру.',
             ),
-          ]
-        : [
-            muted(
-              L(
-                'Birinchi buyurtmangizda operator sizni ro‘yxatga oladi — shundan keyin shu raqam bilan bog‘lanasiz.',
-                'При первом заказе оператор внесёт вас в базу — после этого подключитесь по этому номеру.',
-              ),
-            ),
-          ]),
-      ...(opts?.companyName
-        ? contactLines(opts.companyName, opts.contact)
-        : []),
+          ),
     ].join('\n'),
 
   accountTaken: () =>
     [
-      title('⚠️', L('Band akkaunt', 'Аккаунт занят')),
-      '',
+      title('⚠️', L('Akkaunt band', 'Аккаунт занят')),
       L(
-        'Bu Telegram akkaunt boshqa mijozga bog‘langan.',
-        'Этот Telegram-аккаунт привязан к другому клиенту.',
+        'Bu Telegram akkaunt boshqa mijozga bog‘langan. Korxonaga murojaat qiling.',
+        'Этот Telegram-аккаунт привязан к другому клиенту. Обратитесь в компанию.',
       ),
     ].join('\n'),
 
   cancelled: () =>
     [
       title('↩️', L('Bekor qilindi', 'Отменено')),
-      '',
-      muted(
-        L('Yangi amalni menyudan boshlang.', 'Начните новое действие из меню.'),
-      ),
+      muted(L('Menyudan davom eting.', 'Продолжайте из меню.')),
     ].join('\n'),
 
   unknown: () =>
     [
       title('🤔', L('Tushunmadim', 'Не понял')),
-      '',
       L(
-        'Menyudan tanlang yoki /yordam yuboring.',
-        'Выберите в меню или отправьте /help.',
+        'Pastdagi menyudan tanlang yoki /yordam yuboring.',
+        'Выберите в меню ниже или отправьте /help.',
       ),
     ].join('\n'),
 
   // ─── Til ───
   languagePick: () =>
-    [title('🌐', 'Til · Язык'), '', 'Tilni tanlang:', 'Выберите язык:'].join(
-      '\n',
-    ),
+    [title('🌐', 'Til · Язык'), 'Tilni tanlang · Выберите язык'].join('\n'),
 
   languageSet: () => L('✅ Til: o‘zbekcha', '✅ Язык: русский'),
 
@@ -623,20 +558,18 @@ export const CUSTOMER_COPY = {
   orderingDisabled: (phone: string | null) =>
     [
       title('🧺', L('Buyurtma berish', 'Оформить заказ')),
-      '',
       L(
         'Buyurtmani telefon orqali qabul qilamiz.',
         'Заказы принимаем по телефону.',
       ),
-      ...(phone ? [iconLine('📱', L('Telefon', 'Телефон'), phone)] : []),
+      ...(phone ? ['', fact(L('Telefon', 'Телефон'), phone)] : []),
     ].join('\n'),
 
   orderAskContact: () =>
     [
       title('🧺', L('Buyurtma berish', 'Оформить заказ')),
-      '',
       L(
-        'Operator siz bilan bog‘lanishi uchun telefon raqamingizni pastdagi tugma bilan ulashing.',
+        'Operator siz bilan bog‘lanishi uchun raqamingizni pastdagi tugma bilan ulashing.',
         'Чтобы оператор связался с вами, поделитесь номером кнопкой ниже.',
       ),
     ].join('\n'),
@@ -644,24 +577,21 @@ export const CUSTOMER_COPY = {
   orderContactNotOwn: () =>
     [
       title('📱', L('O‘z raqamingiz kerak', 'Нужен ваш номер')),
-      '',
       L(
-        'Iltimos, raqamni yozmasdan, pastdagi «Kontaktni ulashish» tugmasini bosing — shunda raqam haqiqatan sizniki ekani tasdiqlanadi.',
-        'Пожалуйста, не вводите номер вручную — нажмите «Поделиться контактом», так номер подтвердится.',
+        'Raqamni yozmang — pastdagi «Raqamni ulashish» tugmasini bosing. Shunda raqam sizniki ekani tasdiqlanadi.',
+        'Не вводите номер вручную — нажмите «Отправить номер» ниже. Так номер подтвердится.',
       ),
     ].join('\n'),
 
   orderAskName: (suggestion: string | null) =>
     [
       title('👤', L('Ismingiz', 'Ваше имя')),
-      '',
       L(
         'Sizga qanday murojaat qilaylik? Ismingizni yozing.',
         'Как к вам обращаться? Напишите имя.',
       ),
       ...(suggestion
         ? [
-            '',
             muted(
               L(
                 `Yoki pastdagi «${suggestion}» tugmasini bosing.`,
@@ -674,11 +604,10 @@ export const CUSTOMER_COPY = {
 
   orderAlreadyPending: (at: string) =>
     [
-      title('⏳', L('So‘rovingiz qabul qilingan', 'Ваша заявка уже принята')),
-      '',
+      title('⏳', L('So‘rovingiz navbatda', 'Ваша заявка в очереди')),
       L(
-        `${at} da yuborgan so‘rovingiz operator navbatida. Tez orada qo‘ng‘iroq qilamiz.`,
-        `Заявка от ${at} уже в очереди оператора. Скоро позвоним.`,
+        `${at} da yuborgan so‘rovingizni operator ko‘radi va tez orada qo‘ng‘iroq qiladi.`,
+        `Заявку от ${at} оператор увидит и скоро позвонит.`,
       ),
       muted(
         L(
@@ -692,32 +621,21 @@ export const CUSTOMER_COPY = {
     [
       title('🧺', L('Qayerda yuvamiz?', 'Где стираем?')),
       '',
-      iconBullet(
-        '🏭',
-        L(
-          'Sexda — gilamni olib ketamiz va yuvib qaytaramiz',
-          'В цехе — заберём ковёр и вернём чистым',
-        ),
-      ),
-      iconBullet(
-        '🏠',
-        L(
-          'Joyida — yuvuvchi manzilingizga keladi',
-          'На месте — мастер приедет к вам',
-        ),
-      ),
+      card([
+        `<b>${esc(L('Sexda', 'В цехе'))}</b> — ${esc(L('olib ketamiz, yuvib qaytaramiz', 'заберём и вернём чистым'))}`,
+        `<b>${esc(L('Joyida', 'На месте'))}</b> — ${esc(L('yuvuvchi manzilingizga keladi', 'мастер приедет к вам'))}`,
+      ]),
     ].join('\n'),
 
-  modeWorkshop: () => L('🏭 Sexda yuvish', '🏭 Стирка в цехе'),
-  modeOnSite: () => L('🏠 Joyida yuvish', '🏠 Стирка на месте'),
+  modeWorkshop: () => L('🏭 Sexda', '🏭 В цехе'),
+  modeOnSite: () => L('🏠 Joyida', '🏠 На месте'),
 
   orderAskServices: (selected: number) =>
     [
       title('🧾', L('Nimani yuvamiz?', 'Что стираем?')),
-      '',
       L(
-        'Bir yoki bir nechtasini belgilang, so‘ng «Davom etish».',
-        'Отметьте одно или несколько, затем «Далее».',
+        'Belgilang va «Davom etish» ni bosing.',
+        'Отметьте и нажмите «Далее».',
       ),
       muted(
         selected > 0
@@ -729,22 +647,21 @@ export const CUSTOMER_COPY = {
       ),
     ].join('\n'),
 
-  continueBtn: () => L('➡️ Davom etish', '➡️ Далее'),
+  continueBtn: () => L('Davom etish →', 'Далее →'),
 
   orderAskLocation: (hasSaved: boolean) =>
     [
       title('📍', L('Manzil', 'Адрес')),
-      '',
       L(
-        'Joylashuvingizni yuboring yoki manzilni yozing.',
+        'Joylashuvni yuboring yoki manzilni yozing.',
         'Отправьте геолокацию или напишите адрес.',
       ),
       ...(hasSaved
         ? [
             muted(
               L(
-                'Avvalgi manzilingiz saqlangan — uni tanlashingiz mumkin.',
-                'Ваш прошлый адрес сохранён — можно выбрать его.',
+                'Saqlangan manzilingizni bir bosishda tanlashingiz mumkin.',
+                'Сохранённый адрес можно выбрать одним нажатием.',
               ),
             ),
           ]
@@ -754,10 +671,11 @@ export const CUSTOMER_COPY = {
   orderAskWhen: () =>
     [
       title('🕘', L('Qachon qulay?', 'Когда удобно?')),
-      '',
-      L(
-        'Operator aniq vaqtni siz bilan kelishadi.',
-        'Точное время оператор согласует с вами.',
+      muted(
+        L(
+          'Aniq vaqtni operator siz bilan kelishadi.',
+          'Точное время оператор согласует с вами.',
+        ),
       ),
     ].join('\n'),
 
@@ -768,11 +686,11 @@ export const CUSTOMER_COPY = {
   orderAskComment: () =>
     [
       title('✍️', L('Izoh', 'Комментарий')),
-      '',
       L(
-        'Qo‘shimcha ma’lumot yozing (masalan: 2 ta gilam, 3×4 m) yoki o‘tkazib yuboring.',
-        'Добавьте детали (например: 2 ковра, 3×4 м) или пропустите.',
+        'Qo‘shimcha ma’lumot yozing yoki o‘tkazib yuboring.',
+        'Добавьте детали или пропустите.',
       ),
+      muted(L('Masalan: 2 ta gilam, 3×4 m', 'Например: 2 ковра, 3×4 м')),
     ].join('\n'),
 
   orderSummary: (s: {
@@ -787,29 +705,33 @@ export const CUSTOMER_COPY = {
     [
       title('📝', L('So‘rovni tekshiring', 'Проверьте заявку')),
       '',
-      iconLine('👤', L('Ism', 'Имя'), s.name),
-      iconLine('📱', L('Telefon', 'Телефон'), s.phone),
-      ...(s.mode ? [iconLine('🧺', L('Yuvish', 'Стирка'), s.mode)] : []),
-      iconLine(
-        '🧾',
-        L('Xizmatlar', 'Услуги'),
-        s.services.length
-          ? s.services.join(', ')
-          : L('operator aniqlaydi', 'уточнит оператор'),
+      card([
+        fact(L('Ism', 'Имя'), s.name),
+        fact(L('Telefon', 'Телефон'), s.phone),
+        s.mode ? fact(L('Yuvish', 'Стирка'), s.mode) : '',
+        fact(
+          L('Xizmatlar', 'Услуги'),
+          s.services.length
+            ? s.services.join(', ')
+            : L('operator aniqlaydi', 'уточнит оператор'),
+        ),
+        fact(
+          L('Manzil', 'Адрес'),
+          s.location ?? L('operator so‘raydi', 'уточнит оператор'),
+        ),
+        fact(L('Qulay vaqt', 'Удобное время'), s.when),
+        s.comment ? fact(L('Izoh', 'Комментарий'), s.comment) : '',
+      ]),
+      muted(
+        L(
+          'Hammasi to‘g‘ri bo‘lsa — «Yuborish».',
+          'Если всё верно — «Отправить».',
+        ),
       ),
-      iconLine(
-        '📍',
-        L('Manzil', 'Адрес'),
-        s.location ?? L('operator so‘raydi', 'уточнит оператор'),
-      ),
-      iconLine('🕘', L('Qulay vaqt', 'Удобное время'), s.when),
-      ...(s.comment
-        ? [iconLine('✍️', L('Izoh', 'Комментарий'), s.comment)]
-        : []),
     ].join('\n'),
 
   sendBtn: () => L('✅ Yuborish', '✅ Отправить'),
-  cancelBtn: () => L('✖️ Bekor qilish', '✖️ Отмена'),
+  cancelBtn: () => L('Bekor qilish', 'Отмена'),
 
   orderSent: (opts: {
     openNow: boolean | null;
@@ -817,7 +739,6 @@ export const CUSTOMER_COPY = {
   }) =>
     [
       title('✅', L('So‘rovingiz qabul qilindi', 'Заявка принята')),
-      '',
       opts.openNow === false && opts.hours
         ? L(
             `Hozir ish vaqti emas (${hoursText(opts.hours)}). Operator ish vaqtida qo‘ng‘iroq qiladi.`,
@@ -830,8 +751,8 @@ export const CUSTOMER_COPY = {
       '',
       muted(
         L(
-          'So‘rovingizni «Buyurtmalarim» da ko‘rasiz va kerak bo‘lsa bekor qilasiz.',
-          'Заявка видна в «Мои заказы» — там же её можно отменить.',
+          'So‘rov «Buyurtmalarim» da turadi — u yerdan bekor qilish ham mumkin.',
+          'Заявка в «Мои заказы» — там же её можно отменить.',
         ),
       ),
     ].join('\n'),
@@ -839,7 +760,6 @@ export const CUSTOMER_COPY = {
   flowExpired: () =>
     [
       title('⏱', L('Vaqt tugadi', 'Время истекло')),
-      '',
       L('Qaytadan boshlang.', 'Начните заново.'),
     ].join('\n'),
 
@@ -847,29 +767,31 @@ export const CUSTOMER_COPY = {
   myRequest: (sentAt: string) =>
     [
       title('⏳', L('Yuborgan so‘rovingiz', 'Ваша заявка')),
-      iconLine('🕘', L('Yuborilgan', 'Отправлена'), sentAt),
-      iconLine(
-        '📌',
-        L('Holat', 'Статус'),
-        L('operator qo‘ng‘iroq qilishini kutmoqda', 'ждёт звонка оператора'),
-      ),
+      card([
+        fact(L('Yuborilgan', 'Отправлена'), sentAt),
+        fact(
+          L('Holat', 'Статус'),
+          L('operator qo‘ng‘irog‘ini kuting', 'ждите звонка оператора'),
+        ),
+      ]),
       muted(
         L(
-          'Operator vaqt va narxni kelishgach, buyurtma shu yerda chiqadi.',
-          'После звонка оператора заказ появится здесь.',
+          'Vaqt va narx kelishilgach, buyurtma shu yerda chiqadi.',
+          'После согласования заказ появится здесь.',
         ),
       ),
     ].join('\n'),
 
-  cancelRequestBtn: () => L('✖️ So‘rovni bekor qilish', '✖️ Отменить заявку'),
+  cancelRequestBtn: () => L('So‘rovni bekor qilish', 'Отменить заявку'),
 
   requestCancelled: () =>
     [
       title('↩️', L('So‘rov bekor qilindi', 'Заявка отменена')),
-      '',
-      L(
-        'Kerak bo‘lsa, «Buyurtma berish» orqali qayta yuborishingiz mumkin.',
-        'При необходимости отправьте новую через «Оформить заказ».',
+      muted(
+        L(
+          'Kerak bo‘lsa, «Buyurtma berish» orqali yangisini yuboring.',
+          'При необходимости отправьте новую через «Оформить заказ».',
+        ),
       ),
     ].join('\n'),
 
@@ -880,19 +802,18 @@ export const CUSTOMER_COPY = {
     ),
 
   // ─── Baho ───
-  ratePrompt: () => L('⭐ Xizmatimizni baholang:', '⭐ Оцените наш сервис:'),
+  ratePrompt: () =>
+    L('⭐ <b>Xizmatimizni baholang</b>', '⭐ <b>Оцените наш сервис</b>'),
 
   rateThanks: () =>
     [
       title('💚', L('Rahmat!', 'Спасибо!')),
-      '',
       L('Bahoyingiz biz uchun muhim.', 'Ваша оценка очень важна для нас.'),
     ].join('\n'),
 
   rateAskComment: () =>
     [
       title('😔', L('Uzr so‘raymiz', 'Нам очень жаль')),
-      '',
       L(
         'Nima yoqmadi? Yozib qoldiring — rahbariyat albatta ko‘rib chiqadi.',
         'Что не понравилось? Напишите — руководство обязательно разберётся.',
@@ -902,7 +823,6 @@ export const CUSTOMER_COPY = {
   rateCommentThanks: () =>
     [
       title('🙏', L('Rahmat', 'Спасибо')),
-      '',
       L('Fikringiz rahbariyatga yetkazildi.', 'Ваш отзыв передан руководству.'),
     ].join('\n'),
 
@@ -921,16 +841,11 @@ export const CUSTOMER_COPY = {
     [
       title('💳', L('To‘lov', 'Оплата')),
       '',
-      iconLine('💰', L('Summa', 'Сумма'), amount),
-      '',
-      L(
-        'Pastdagi tugma Click sahifasini ochadi.',
-        'Кнопка ниже откроет страницу Click.',
-      ),
+      card([fact(L('Summa', 'Сумма'), amount)]),
       muted(
         L(
-          'To‘lov tushgach, hisobingiz o‘zi yangilanadi.',
-          'После оплаты счёт обновится автоматически.',
+          'Pastdagi tugma Click sahifasini ochadi. To‘lov tushgach hisobingiz o‘zi yangilanadi.',
+          'Кнопка ниже откроет Click. После оплаты счёт обновится сам.',
         ),
       ),
     ].join('\n'),
@@ -940,7 +855,6 @@ export const CUSTOMER_COPY = {
   payUnavailable: () =>
     [
       title('💳', L('To‘lov', 'Оплата')),
-      '',
       L('Hozircha to‘lanadigan summa yo‘q.', 'Сейчас нечего оплачивать.'),
     ].join('\n'),
 };

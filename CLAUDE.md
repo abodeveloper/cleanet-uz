@@ -3245,6 +3245,28 @@ kalit bo'lib chiqqan edi — foydalanuvchi rad etgan. Migratsiya
 Mijoz o'z so'rovini botdagi «Buyurtmalarim» tepasida ko'radi va bekor
 qiladi (`req_x:` callback).
 
+**Mijoz xabarlari dizayni — sarlavhada BITTA emoji, faktlar KARTADA.**
+Ilgari har qatorda emoji va qalin yorliq turardi («📱 Telefon: …,
+📍 Manzil: …»), salomlashuv menyu tugmalarini matnda takrorlar, har
+xabar oxiriga to'liq «Aloqa» bloki qo'shilardi — foydalanuvchi «chiroyli
+emas» degan. Endi (`telegram-copy.ts` → `fact`, `card`, `foldCard`):
+- emoji faqat sarlavhada; fakt — «Yorliq: <b>qiymat</b>» (ko'z qiymatga);
+- bir-biriga tegishli faktlar `card` ichida (Telegram blockquote —
+  rangli chiziqli karta); `iconLine` / `iconBullet` / `sectionPad` mijoz
+  matnida ISHLATILMAYDI (guard);
+- buyum qatori IKKI qator: nom — <b>summa</b>, ostida kursivda isboti
+  (o'lcham × narx; o'lchanmagan bo'lsa «×» emas «·»);
+- ochiq buyurtma qoldig'i «To'lanadi», «Qarz» faqat yopilganda
+  («Hisobim» qoidasi bilan bir xil);
+- menyu tugmalari matnda faqat «Yordam» da, «Aloqa» — faqat o'z tugmasida.
+**Rangli tugma** (Bot API `style`) — ekranda BITTA asosiy harakat yashil
+(`success`: «Buyurtma berish», «Yuborish», Click'da to'lash), bekor
+qilish qizil (`danger`); qolgani odatiy. `TelegramApiService.inlineKeyboard`
+`style` ni o'tkazadi (ilgari ortiqcha maydonlarni tashlab yuborardi).
+`icon_custom_emoji_id` ATAYLAB ishlatilmaydi — bot egasida Premium bo'lishi
+shart. Xabarni o'zgartirganda KO'RIB tekshir (Telegram ko'rinishidagi
+preview sahifa + headless skrinshot). Guard: `telegram-customer-copy.spec.ts`.
+
 **Tugmalar QISQA, qatorda ko'pi bilan 2 ta** (`MAX_BUTTONS_PER_ROW`):
 telefonda qatordagi tugmalar enini teng bo'lishadi va uzun yozuv kesilardi
 (productionda 3 tugmali qator sig'magan). Til tugmasi menyuda emas —

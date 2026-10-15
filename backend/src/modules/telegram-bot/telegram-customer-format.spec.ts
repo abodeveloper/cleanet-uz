@@ -78,7 +78,8 @@ describe('formatCustomerAccount', () => {
       ],
     });
     expect(text).toContain('Qarzingiz yo‘q');
-    expect(text).toContain('to‘lanadi: 70 000 so‘m');
+    expect(text).toContain('to‘lanadi: <b>70 000 so‘m</b>');
+    expect(text).not.toMatch(/Qarz:/);
   });
 
   it('yopilgan buyurtmalar qarzi muddati bilan', () => {

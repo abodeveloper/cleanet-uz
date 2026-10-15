@@ -10,14 +10,7 @@ import {
 } from '../../common/enums';
 import type { CustomerBotHours } from '../../common/settings/customer-bot';
 import { catalogUnitPrice } from '../../common/utils/order-pricing.util';
-import {
-  esc,
-  iconBullet,
-  iconLine,
-  muted,
-  sectionPad,
-  title,
-} from './telegram-copy';
+import { card, esc, fact, muted, title } from './telegram-copy';
 import { hoursText } from './telegram-customer-copy';
 import { L } from './telegram-locale';
 import { formatSom, formatUnitRate } from './telegram-order-format';
@@ -45,19 +38,16 @@ export function offersOnSite(
 function priceLine(s: CatalogService, mode: OrderFulfillmentMode): string {
   const price = catalogUnitPrice(s, mode);
   if (!Number.isFinite(price) || price <= 0) {
-    return iconBullet(
-      '🔹',
-      `${s.name} — ${L('narxi kelishiladi', 'цена по договорённости')}`,
-    );
+    return `${esc(s.name)} — ${esc(L('narxi kelishiladi', 'цена по договорённости'))}`;
   }
-  return `🔹 ${esc(s.name)} — <b>${esc(formatUnitRate(price, s.unitType))}</b>`;
+  return `${esc(s.name)} — <b>${esc(formatUnitRate(price, s.unitType))}</b>`;
 }
 
 /**
  * Xizmatlar va narxlar. Korxonada ikkala bajarish turi bo'lsa narxlar
  * ikki bo'limga ajraladi — joyida yuvishning narxi boshqacha bo'lishi
  * mumkin (`catalogUnitPrice`), bitta ro'yxatda esa qaysi narx qaysi
- * xizmatniki ekani noaniq bo'lardi.
+ * xizmatniki ekani noaniq bo'lardi. Har bo'lim — alohida karta.
  */
 export function formatServiceCatalog(
   companyName: string,
@@ -68,19 +58,16 @@ export function formatServiceCatalog(
   const onSite = sorted.filter(offersOnSite);
 
   const lines: string[] = [
-    title('🧺', companyName),
-    '',
-    title('💰', L('Xizmatlar va narxlar', 'Услуги и цены')),
+    title('💰', L('Narxlar', 'Цены')),
+    muted(companyName),
   ];
 
   if (sorted.length === 0) {
     lines.push(
       '',
-      muted(
-        L(
-          'Narxlar hali kiritilmagan. Aniq narxni telefon orqali so‘rang.',
-          'Цены ещё не внесены. Уточните по телефону.',
-        ),
+      L(
+        'Narxlar hali kiritilmagan. Aniq narxni telefon orqali so‘rang.',
+        'Цены ещё не внесены. Уточните по телефону.',
       ),
     );
     return lines.join('\n');
@@ -92,39 +79,22 @@ export function formatServiceCatalog(
       workshop.length > 0
         ? OrderFulfillmentMode.WORKSHOP
         : OrderFulfillmentMode.ON_SITE;
-    lines.push('', ...sorted.map((s) => priceLine(s, mode)));
+    lines.push('', card(sorted.map((s) => priceLine(s, mode))));
   } else {
     lines.push(
       '',
-      sectionPad(),
-      title('🏭', L('Sexda yuvish', 'Стирка в цехе')),
-      muted(
-        L(
-          'Gilamni olib ketamiz, yuvib qaytaramiz.',
-          'Заберём ковёр и вернём чистым.',
-        ),
-      ),
-      ...workshop.map((s) => priceLine(s, OrderFulfillmentMode.WORKSHOP)),
-      '',
-      sectionPad(),
-      title('🏠', L('Joyida yuvish', 'Стирка на месте')),
-      muted(
-        L(
-          'Yuvuvchi manzilingizga kelib yuvadi.',
-          'Мастер приедет и постирает у вас.',
-        ),
-      ),
-      ...onSite.map((s) => priceLine(s, OrderFulfillmentMode.ON_SITE)),
+      `<b>${esc(L('Sexda yuvish', 'Стирка в цехе'))}</b> · ${esc(L('olib ketamiz, yuvib qaytaramiz', 'заберём и вернём чистым'))}`,
+      card(workshop.map((s) => priceLine(s, OrderFulfillmentMode.WORKSHOP))),
+      `<b>${esc(L('Joyida yuvish', 'Стирка на месте'))}</b> · ${esc(L('yuvuvchi manzilingizga keladi', 'мастер приедет к вам'))}`,
+      card(onSite.map((s) => priceLine(s, OrderFulfillmentMode.ON_SITE))),
     );
   }
 
   lines.push(
-    '',
-    sectionPad(),
     muted(
       L(
-        'Yakuniy summa buyum o‘lchangandan keyin aniqlanadi va «Buyurtmalarim» da ko‘rinadi.',
-        'Итоговая сумма определяется после замера и появится в «Мои заказы».',
+        'Yakuniy summa buyum o‘lchangandan keyin aniqlanadi.',
+        'Итоговая сумма — после замера изделий.',
       ),
     ),
   );
@@ -163,10 +133,9 @@ export function formatCustomerAccount(input: {
   openOrders: AccountOrder[];
 }): string {
   const lines: string[] = [
-    title('🧺', input.companyName),
-    '',
     title('💳', L('Hisobim', 'Мой счёт')),
-    iconLine('👤', L('Mijoz', 'Клиент'), input.fullName),
+    muted(`${input.fullName} · ${input.companyName}`),
+    '',
   ];
 
   const debt = input.debtBalance > 0.5 ? input.debtBalance : 0;
@@ -176,19 +145,14 @@ export function formatCustomerAccount(input: {
   }));
   const openDue = open.reduce((sum, o) => sum + o.remaining, 0);
 
-  lines.push('', sectionPad());
   if (debt > 0) {
-    lines.push(iconLine('⚠️', L('Qarz', 'Долг'), formatSom(debt)));
-    if (input.debtDueText) {
-      lines.push(
-        iconLine(
-          '📆',
-          L('Qarz muddati', 'Срок оплаты долга'),
-          input.debtDueText,
-        ),
-      );
-    }
     lines.push(
+      card([
+        fact(L('Qarz', 'Долг'), formatSom(debt)),
+        input.debtDueText
+          ? fact(L('To‘lash muddati', 'Оплатить до'), input.debtDueText)
+          : '',
+      ]),
       muted(
         L(
           'Yopilgan buyurtmalar bo‘yicha to‘lanmagan summa.',
@@ -197,35 +161,27 @@ export function formatCustomerAccount(input: {
       ),
     );
   } else {
-    lines.push(iconBullet('✅', L('Qarzingiz yo‘q', 'Долгов нет')));
+    lines.push(`✅ <b>${esc(L('Qarzingiz yo‘q', 'Долгов нет'))}</b>`);
   }
 
   if (open.length > 0) {
     lines.push(
       '',
-      sectionPad(),
-      title(
-        '📦',
-        L(
-          `Jarayondagi buyurtmalar · ${open.length} ta`,
-          `Заказы в работе · ${open.length}`,
-        ),
+      `<b>${esc(L('Jarayonda', 'В работе'))}</b> · ${esc(L(`${open.length} ta buyurtma`, `заказов: ${open.length}`))}`,
+      card(
+        open.map((o) => {
+          const money =
+            o.total <= 0.5
+              ? esc(L('summa o‘lchovdan keyin', 'сумма после замера'))
+              : o.remaining > 0.5
+                ? `${esc(L('to‘lanadi', 'к оплате'))}: <b>${esc(formatSom(o.remaining))}</b>`
+                : esc(L('to‘langan', 'оплачено'));
+          return `#${o.orderNumber} · ${esc(o.statusTitle)} — ${money}`;
+        }),
       ),
     );
-    for (const o of open) {
-      const money =
-        o.total <= 0.5
-          ? L('summa o‘lchovdan keyin', 'сумма после замера')
-          : o.remaining > 0.5
-            ? `${L('to‘lanadi', 'к оплате')}: ${formatSom(o.remaining)}`
-            : L('to‘langan', 'оплачено');
-      lines.push(
-        iconBullet('🔹', `#${o.orderNumber} · ${o.statusTitle} · ${money}`),
-      );
-    }
     if (openDue > 0.5) {
       lines.push(
-        '',
         muted(
           L(
             `Buyumlar topshirilganda jami ${formatSom(openDue)} to‘lanadi.`,
@@ -253,7 +209,7 @@ export function companyMapUrl(location: { lat: number; lng: number }): string {
   return `https://www.google.com/maps?q=${location.lat},${location.lng}`;
 }
 
-/** Aloqa kartasi: kim, qayerda, qachon, qanday bog'lanish. */
+/** Aloqa kartasi: kim, qayerda, qachon. Xarita — xabar ostidagi tugma. */
 export function formatCompanyContact(
   contact: CompanyContact,
   openNow: boolean | null = null,
@@ -261,57 +217,39 @@ export function formatCompanyContact(
   const phone = contact.phone?.trim();
   const address = contact.address?.trim();
   const description = contact.description?.trim();
-  const lines: string[] = [title('🧺', contact.name)];
+  const lines: string[] = [title('📞', contact.name)];
   if (description) lines.push(muted(description));
-  lines.push('', title('📞', L('Aloqa', 'Контакты')));
+  lines.push('');
 
   if (!phone && !address && !contact.location && !contact.hours) {
     lines.push(
-      '',
-      muted(
-        L(
-          'Korxona telefoni yoki manzili hali kiritilmagan.',
-          'Телефон и адрес компании ещё не указаны.',
-        ),
+      L(
+        'Korxona telefoni yoki manzili hali kiritilmagan.',
+        'Телефон и адрес компании ещё не указаны.',
       ),
     );
     return lines.join('\n');
   }
-  if (phone) lines.push(iconLine('📱', L('Telefon', 'Телефон'), phone));
-  if (address) lines.push(iconLine('📍', L('Manzil', 'Адрес'), address));
-  if (contact.hours) {
-    const state =
-      openNow === true
-        ? L(' · hozir ochiq', ' · сейчас открыто')
-        : openNow === false
-          ? L(' · hozir yopiq', ' · сейчас закрыто')
-          : '';
-    lines.push(
-      iconLine(
-        '🕘',
-        L('Ish vaqti', 'Часы работы'),
-        `${hoursText(contact.hours)}${state}`,
-      ),
-    );
-  }
+  lines.push(
+    card([
+      phone ? fact(L('Telefon', 'Телефон'), phone) : '',
+      address ? fact(L('Manzil', 'Адрес'), address) : '',
+      contact.hours
+        ? fact(L('Ish vaqti', 'Часы работы'), hoursText(contact.hours))
+        : '',
+      contact.hours && openNow !== null
+        ? openNow
+          ? `🟢 ${esc(L('Hozir ochiq', 'Сейчас открыто'))}`
+          : `🔴 ${esc(L('Hozir yopiq', 'Сейчас закрыто'))}`
+        : '',
+    ]),
+  );
   if (contact.location) {
     lines.push(
-      '',
       muted(
         L(
-          'Xaritada ochish uchun pastdagi tugmani bosing.',
-          'Нажмите кнопку ниже, чтобы открыть карту.',
-        ),
-      ),
-    );
-  }
-  if (phone) {
-    lines.push(
-      '',
-      muted(
-        L(
-          'Raqam ustiga bossangiz — qo‘ng‘iroq qilish mumkin.',
-          'Нажмите на номер, чтобы позвонить.',
+          'Xaritada ko‘rish — pastdagi tugma.',
+          'Посмотреть на карте — кнопка ниже.',
         ),
       ),
     );

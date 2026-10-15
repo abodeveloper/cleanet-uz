@@ -103,3 +103,37 @@ describe('buyruqlar menyusi — bitta manba', () => {
     );
   });
 });
+
+/**
+ * Dizayn qoidasi: emoji faqat SARLAVHADA, faktlar karta (blockquote)
+ * ichida; rangli tugma ekranda BITTA asosiy harakat. Ilgari har qatorda
+ * emoji va qalin yorliq turardi («📱 Telefon: …, 📍 Manzil: …») — ko'z
+ * muhimini ajratmasdi.
+ */
+describe('mijoz boti dizayni', () => {
+  it('menyuda faqat «Buyurtma berish» rangli (yashil)', () => {
+    for (const kb of [
+      customerKeyboard({ ordering: true }),
+      prospectKeyboard({ ordering: true }),
+    ]) {
+      const styled = kb.keyboard
+        .flat()
+        .filter((b) => (b as { style?: string }).style);
+      expect(styled).toHaveLength(1);
+      expect((styled[0] as { style?: string }).style).toBe('success');
+    }
+    const plain = customerKeyboard({ ordering: false }).keyboard.flat();
+    expect(plain.some((b) => (b as { style?: string }).style)).toBe(false);
+  });
+
+  it('mijoz matnlarida qatorma-qator emoji (iconLine/iconBullet) yo‘q', () => {
+    for (const file of [
+      'telegram-customer-copy.ts',
+      'telegram-customer-format.ts',
+      'telegram-order-format.ts',
+    ]) {
+      const src = readFileSync(join(__dirname, file), 'utf8');
+      expect(src).not.toMatch(/\biconLine\(|\biconBullet\(|\bsectionPad\(/);
+    }
+  });
+});
