@@ -72,7 +72,6 @@ import {
   type ProfileFormData,
   type PasswordChangeFormData,
   type CompanySettingsFormData,
-  type CustomerBotSettingsDto,
 } from "@/modules/auth";
 import {
   useUploadCompanyLogo,
@@ -132,6 +131,7 @@ import { ActionPermissionSettingsCard } from "@/components/settings/ActionPermis
 import { useUrlTabs } from "@/hooks/useUrlTabs";
 import { ReadinessCard } from "@/components/readiness/ReadinessCard";
 import { telegramBenefitKeys } from "@/lib/telegram-bot-caps";
+import { readCustomerBotForm } from "@/modules/auth/schemas/customer-bot-form";
 
 // Chap tomonda vertikal navigatsiya (desktop), mobil'da tepada gorizontal scroll.
 // Active uslub asosiy sidebar bilan bir xil: yumshoq primary fon + yashil ikonka.
@@ -303,24 +303,6 @@ const TIMING_DEFAULTS: Record<(typeof TIMING_FIELDS)[number], number> = {
   express_lead_days: 1,
   promise_hour: 18,
 };
-
-function clockOf(minute: number): string {
-  return `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
-}
-
-/** Mijoz boti sozlamasi → forma. Ish vaqti kiritilmagan bo'lsa Du–Sha 09:00–18:00 taklif. */
-function readCustomerBot(
-  stored?: CustomerBotSettingsDto,
-): CompanySettingsFormData["customerBot"] {
-  return {
-    ordering: stored?.ordering ?? true,
-    rating: stored?.rating ?? true,
-    hoursEnabled: Boolean(stored?.hours),
-    days: stored?.hours?.days ?? [1, 2, 3, 4, 5, 6],
-    open: clockOf(stored?.hours?.open ?? 540),
-    close: clockOf(stored?.hours?.close ?? 1080),
-  };
-}
 
 function readTimingRules(
   stored?: Record<string, number>,
@@ -793,7 +775,7 @@ export function SettingsPage() {
       intakeLocations: readDryingLocations(),
       warehouseLocations: readDryingLocations(),
       timingRules: readTimingRules(),
-      customerBot: readCustomerBot(),
+      customerBot: readCustomerBotForm(),
       auditRetentionDays: "365",
       orderHistoryRetentionDays: "0",
       attendancePhotoRetentionDays: "90",
@@ -858,7 +840,7 @@ export function SettingsPage() {
           companyInfo.warehouseLocations,
         ),
         timingRules: readTimingRules(companyInfo.timingRules),
-        customerBot: readCustomerBot(companyInfo.customerBotSettings),
+        customerBot: readCustomerBotForm(companyInfo.customerBotSettings),
         auditRetentionDays: String(companyInfo.auditRetentionDays ?? 365),
         orderHistoryRetentionDays: String(
           companyInfo.orderHistoryRetentionDays ?? 0,

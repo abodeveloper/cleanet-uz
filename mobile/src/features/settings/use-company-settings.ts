@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import { authApi, type CompanyProfile } from '@/modules/auth/api/auth.api';
 import type { CompanySettingsFormData } from '@/modules/auth/schemas/auth.schema';
+import { readCustomerBotForm } from '@/modules/auth/schemas/customer-bot-form';
 import {
   emptyActionForm,
   type ActionPermissionFormValue,
@@ -94,6 +95,8 @@ function toFormValues(company: CompanyProfile): CompanySettingsFormData {
         'required') as 'off' | 'optional' | 'required',
     },
     timingRules: readTimingRules(company.timingRules),
+    // Mobilda tahrirlanmaydi (web «Mijoz boti»), lekin saqlashda yo'qolmasin.
+    customerBot: readCustomerBotForm(company.customerBotSettings),
     // Javon va quritish sxemasi mobil sozlamalarida tahrirlanmaydi
     // (web'dagi «Ish qoidalari»da), lekin saqlashda yo'qolmasligi kerak.
     dryingLocations: {

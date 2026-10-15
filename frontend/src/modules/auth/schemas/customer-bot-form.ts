@@ -1,0 +1,25 @@
+import type { CustomerBotSettingsDto } from '../api/auth.api';
+import type { CompanySettingsFormData } from './auth.schema';
+
+function clockOf(minute: number): string {
+  return `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+}
+
+/**
+ * Mijoz boti sozlamasi → forma. Ish vaqti kiritilmagan bo'lsa Du–Sha
+ * 09:00–18:00 taklif. Web va mobil BITTA funksiyadan: mobil formada bu
+ * maydon yo'q edi va korxona sozlamasini saqlash `customerBot.ordering`
+ * da yiqilardi.
+ */
+export function readCustomerBotForm(
+  stored?: CustomerBotSettingsDto,
+): CompanySettingsFormData['customerBot'] {
+  return {
+    ordering: stored?.ordering ?? true,
+    rating: stored?.rating ?? true,
+    hoursEnabled: Boolean(stored?.hours),
+    days: stored?.hours?.days ?? [1, 2, 3, 4, 5, 6],
+    open: clockOf(stored?.hours?.open ?? 540),
+    close: clockOf(stored?.hours?.close ?? 1080),
+  };
+}
