@@ -131,30 +131,30 @@ export function OrderRequestsPage() {
         </div>
       </Tabs>
 
-      <div className="mx-auto max-w-3xl">
-        <PaginatedListView<OrderRequest>
-          queryKey={[...orderRequestKeys.all, 'page', view]}
-          url="/order-requests"
-          params={{ view }}
-          bare
-          refetchInterval={view === 'open' ? 30_000 : false}
-          loadingState={<LoadingState />}
-          emptyTitle={t(`orderRequests.empty.${view}.title`)}
-          emptyDescription={t(`orderRequests.empty.${view}.description`)}
-        >
-          {(rows) => (
-            <div className="space-y-4">
-              {rows.map((request) => (
-                <OrderRequestCard
-                  key={request.id}
-                  request={request}
-                  onCall={() => setCalling(request)}
-                />
-              ))}
-            </div>
-          )}
-        </PaginatedListView>
-      </div>
+      <PaginatedListView<OrderRequest>
+        queryKey={[...orderRequestKeys.all, 'page', view]}
+        url="/order-requests"
+        params={{ view }}
+        bare
+        refetchInterval={view === 'open' ? 30_000 : false}
+        loadingState={<LoadingState />}
+        emptyTitle={t(`orderRequests.empty.${view}.title`)}
+        emptyDescription={t(`orderRequests.empty.${view}.description`)}
+      >
+        {(rows) => (
+          // Tablar bilan BIR kenglikda: tor o'rta ustun keng tab qatori
+          // ostida «tushib qolgan» bo'lib ko'rinardi.
+          <div className="grid items-start gap-4 xl:grid-cols-2">
+            {rows.map((request) => (
+              <OrderRequestCard
+                key={request.id}
+                request={request}
+                onCall={() => setCalling(request)}
+              />
+            ))}
+          </div>
+        )}
+      </PaginatedListView>
 
       <CallOutcomeDialog request={calling} onClose={() => setCalling(null)} />
     </div>
