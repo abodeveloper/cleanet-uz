@@ -11,9 +11,13 @@ import {
   PaymeLogo,
 } from '@/components/subscription/payment-method-logos';
 import { useOrderClickCheckout } from '@/modules/company-click';
-import { formatMoney } from '@/lib/utils';
+import { cn, formatMoney } from '@/lib/utils';
 
 type OnlinePayMethod = 'click' | 'payme';
+
+/** Xato summa: chegara ham, fokus halqasi ham qizil (yashil halqa uni bosmasin). */
+const INVALID_INPUT =
+  'border-destructive focus-visible:border-destructive focus-visible:ring-destructive/20';
 
 type Props = {
   orderId: string;
@@ -112,6 +116,18 @@ export function OrderClickPayPanel({
     onPendingChange?.(Boolean(paymentUrl));
   }, [paymentUrl, onPendingChange]);
 
+  /** Qoldiqdan oshgan summa — maydon OSTIDA darhol aytiladi, tugma o'chadi.
+   *  Ilgari faqat bosilganda burchakdagi toast chiqardi va oyna ochiq
+   *  turganda u xira fon ostida ko'rinmasdi. */
+  const amountNum = Number(amount);
+  const overLimit =
+    !unbounded && amount !== '' && amountNum > remaining + 0.01;
+  const amountError = overLimit
+    ? t('payment.clickOnline.amountTooHigh', {
+        remaining: formatMoney(String(remaining)),
+      })
+    : null;
+
   const create = async () => {
     if (method !== 'click') {
       appToast.error(t('payment.clickOnline.paymeSoon'));
@@ -205,8 +221,12 @@ export function OrderClickPayPanel({
             onChange={setAmount}
             disabled={disabled || checkout.isPending}
             placeholder={t('common.fields.paymentAmount')}
-            className="w-full"
+            className={cn('w-full', overLimit && INVALID_INPUT)}
+            aria-invalid={overLimit}
           />
+          {amountError ? (
+            <p className="text-xs text-destructive">{amountError}</p>
+          ) : null}
         </div>
         <Button
           type="button"
@@ -215,6 +235,7 @@ export function OrderClickPayPanel({
             disabled ||
             checkout.isPending ||
             (!unbounded && !(remaining > 0.01)) ||
+            overLimit ||
             method !== 'click'
           }
           onClick={() => void create()}
@@ -267,7 +288,8 @@ export function OrderClickPayPanel({
             onChange={setAmount}
             disabled={disabled || checkout.isPending}
             placeholder={t('common.fields.paymentAmount')}
-            className="w-full sm:flex-1"
+            className={cn('w-full sm:flex-1', overLimit && INVALID_INPUT)}
+            aria-invalid={overLimit}
           />
           <Button
             type="button"
@@ -276,6 +298,7 @@ export function OrderClickPayPanel({
               disabled ||
               checkout.isPending ||
               (!unbounded && !(remaining > 0.01)) ||
+              overLimit ||
               method !== 'click'
             }
             onClick={() => void create()}
@@ -288,6 +311,9 @@ export function OrderClickPayPanel({
             {t('payment.clickOnline.createLink')}
           </Button>
         </div>
+        {amountError ? (
+          <p className="text-xs text-destructive">{amountError}</p>
+        ) : null}
       </div>
     </div>
   );

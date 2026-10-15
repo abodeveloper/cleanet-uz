@@ -100,6 +100,15 @@ export function AdvanceClickPayPanel({
     onPendingChange?.(Boolean(paymentUrl));
   }, [paymentUrl, onPendingChange]);
 
+  /** Qoldiqdan oshgan summa — maydon ostida darhol, tugma o'chadi (web bilan bir xil). */
+  const amountNum = toNumberValue(amount) ?? 0;
+  const overLimit = !unbounded && amount !== '' && amountNum > remaining + 0.01;
+  const amountError = overLimit
+    ? t('payment.clickOnline.amountTooHigh', {
+        remaining: formatMoney(String(remaining)),
+      })
+    : undefined;
+
   const create = async () => {
     if (method !== 'click') {
       appToast.error(t('payment.clickOnline.paymeSoon'));
@@ -251,6 +260,7 @@ export function AdvanceClickPayPanel({
         value={amount}
         onChangeValue={setAmount}
         editable={!disabled && !checkout.isPending}
+        error={amountError}
       />
       <Button
         label={t('payment.clickOnline.createLink')}
@@ -262,6 +272,7 @@ export function AdvanceClickPayPanel({
           disabled ||
           checkout.isPending ||
           method !== 'click' ||
+          overLimit ||
           (!unbounded && !(remaining > 0.01))
         }
         onPress={() => void create()}
