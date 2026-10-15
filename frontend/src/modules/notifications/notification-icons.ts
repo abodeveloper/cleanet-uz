@@ -152,6 +152,7 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   quality_complaint: MessageSquareWarning,
   customer_rating_low: MessageSquareWarning,
   bot_order_request: PhoneCall,
+  order_request_callback: PhoneCall,
   // Qarz muddati
   debt_reminder: CalendarClock,
   // Chiqim tasdig'i

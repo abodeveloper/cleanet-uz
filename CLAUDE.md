@@ -3183,13 +3183,37 @@ kalit bo'lib chiqqan edi — foydalanuvchi rad etgan. Migratsiya
 `1792670000000` eskilarini ko'chirib, navbatdan o'chiradi. Endi:
 - maydonlar TUZILGAN (yuvish turi, xizmatlar `{id,name}` muzlatilgan,
   lokatsiya, manzil, qulay vaqt, izoh) va ekranda alohida, to'rt tilda;
-- holat: `pending` → `converted` (buyurtma ochilganda O'ZI —
-  `OrderRequestsService.convertForOrder`, sotuv qo'ng'irog'i handler'ida)
-  | `rejected` (operator, sabab majburiy) | `cancelled` (mijoz botda);
+- **«Rad etish» tugmasi YO'Q — QO'NG'IROQ NATIJASI bor** (foydalanuvchi
+  bitta «Rad etish» ni rad etgan: u besh xil vaziyatni aralashtirardi va
+  mijoz qorong'ida qolardi). Kartada yagona amal «Qo'ng'iroq qilish»: u
+  «X hozir qo'ng'iroq qilyapti» belgisini qo'yadi (`calling_*`, 10 daqiqa,
+  TO'SIQ EMAS) va natija oynasini ochadi:
+  - «Kelishildi» → buyurtma formasi so'rov ma'lumoti bilan (`customerId`,
+    `phone`, `fulfillmentMode`, `notes` URL'da); buyurtma saqlanganda
+    `converted` O'ZI (`OrderRequestsService.convertForOrder`, sotuv
+    qo'ng'irog'i handler'ida) va mijozga «#N buyurtma ochildi»;
+  - «Javob bermadi» → `attempts` + `attempt_log`, mijozga botda xabar;
+    `ORDER_REQUEST_MAX_ATTEMPTS` (3) dan keyin `unreachable` + xabar;
+  - «Keyinroq» → `callback_at`; vaqt kelganda belgilagan operatorga
+    `order_request_callback` (cron, claim kaliti vaqt bilan);
+  - «Voz kechdi» → `declined` + `decline_reason` kodi, mijozga
+    xushmuomala xabar;
+  - «Soxta» → `fake`, chat `ORDER_REQUEST_BLOCK_DAYS` (30) kun to'siladi
+    (`blocked_until`; bot «Buyurtma berish» ni ko'rsatmaydi, server ham
+    qabul qilmaydi), shu so'rov bilan yaratilgan buyurtmasiz mijoz
+    O'CHIRILADI (`customer_id` → SET NULL, ism/raqam nusxasi so'rovda
+    qoladi); mijozga hech narsa yozilmaydi. To'siqni rahbar oladi.
+  Mijozga xabarlar `meta.textRu` bilan uning tilida.
+- Ochiq ro'yxat tartibi: vaqti kelganlar (yangi + vaqti yetgan qayta
+  qo'ng'iroq) eng uzoq kutgani tepada, kelajakdagi qayta qo'ng'iroq
+  pastda; badge (`counts.due`) kelajakdagilarni sanamaydi;
 - `new_customer` — mijoz shu so'rov bilan yaratilgan (vaqtdan taxmin EMAS);
 - yangi mijoz faqat Telegram «Raqamni ulashish» (`contact.user_id ===
   from.id`) bilan yaratiladi; bir mijozda bitta ochiq so'rov (advisory
   lock bilan — «Yuborish» ikki marta bosilsa ham);
+- kartada so'rov BITTA JUMLA (`headline`) + yorliqli qatorlar (xizmat,
+  qachon, manzil, izoh) va mijoz konteksti (yangi / doimiy · N buyurtma ·
+  qarz). Yorliqsiz chiplar «tushunarsiz» deb rad etilgan;
 - konversiyada mijozga botda «#N buyurtma ochildi» xabari;
 - menyu bandi faqat `NavFlags.orderRequests === true` (branding
   `botOrderingEnabled`) — mobil bayroq uzatmaydi, ekrani hali yo'q;
@@ -3204,6 +3228,11 @@ telefonda qatordagi tugmalar enini teng bo'lishadi va uzun yozuv kesilardi
 «Yordam» xabari ostida va `/til` da. Eski yozuvlar `aliases` da: mijoz
 telefonida eski klaviatura qolgan bo'lishi mumkin. Guard:
 `telegram-customer-copy.spec.ts`.
+
+**Migratsiya faylidan FAQAT migratsiya klassi eksport qilinadi.** TypeORM
+glob'dagi fayldan har eksport qilingan funksiyani migratsiya deb `new`
+qiladi — yordamchi funksiya eksporti production deployni yiqitgan
+(`migration-exports.spec.ts`). Yordamchi raqamsiz nomli faylga.
 
 **Buyruqlar menyusi BITTA manba** — `CUSTOMER_BOT_COMMANDS` (uz + ru);
 korxona botiga `companies.service` (saqlashda) va server ishga tushganda

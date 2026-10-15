@@ -153,6 +153,7 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'customer_rating_low',
   'bot_order_request',
   'bot_order_request_new',
+  'order_request_callback',
   'express_waiting',
   // Nazorat varianti: operator/rahbar ishni O'ZI bajarmaydi — unga boshqa matn
   'express_waiting_watch',

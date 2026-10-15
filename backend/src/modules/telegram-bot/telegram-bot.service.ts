@@ -586,7 +586,7 @@ export class TelegramBotService {
     chatId: string,
   ): Promise<Record<string, unknown>> {
     const companyId = await this.companyIdForChat(chatId);
-    const { ordering } = await this.flow.settingsFor(companyId);
+    const ordering = await this.flow.orderingFor(companyId, chatId);
     if (await this.findLinkedCustomer(chatId)) {
       return customerKeyboard({ ordering });
     }

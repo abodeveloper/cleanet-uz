@@ -644,6 +644,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         when: "Rejalashtirilgan qayta qo'ng'iroq vaqti kelganda",
       },
       {
+        id: 'order_request_callback',
+        text: "Botdan so'rov: belgilangan qayta qo'ng'iroq vaqti keldi",
+        who: "Qayta qo'ng'iroqni belgilagan operator",
+        when: "«Botdan so'rovlar» da belgilangan vaqt kelganda",
+      },
+      {
         id: 'bot_order_request',
         text: "Mijoz Telegram botdan buyurtma so'radi — qo'ng'iroq qiling",
         who: 'Operatorlar (operator bo‘lmasa — rahbar va menejer)',
@@ -1277,6 +1283,7 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
 
   followup_reminder: 'followup',
   bot_order_request: 'followup',
+  order_request_callback: 'followup',
 
   quality_call_reminder: 'quality',
   quality_complaint: 'quality',

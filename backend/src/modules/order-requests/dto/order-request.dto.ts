@@ -1,25 +1,47 @@
-import { ApiPropertyOptional, ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsDateString,
   IsIn,
   IsOptional,
   IsString,
   MaxLength,
-  MinLength,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination.dto';
+import {
+  ORDER_REQUEST_DECLINE_REASONS,
+  type OrderRequestDeclineReason,
+} from '../../../entities/customer-order-request.entity';
 
 export class OrderRequestsQueryDto extends PaginationQueryDto {
-  /** `open` — yangi (ko'rilmagan), `closed` — ko'rib chiqilgan. */
+  /** `open` — ochiq (qo'ng'iroq kutmoqda), `closed` — ko'rib chiqilgan. */
   @ApiPropertyOptional({ enum: ['open', 'closed'] })
   @IsOptional()
   @IsIn(['open', 'closed'])
   view?: 'open' | 'closed';
 }
 
-export class RejectOrderRequestDto {
-  @ApiProperty({ description: 'Rad etish sababi (majburiy)' })
+/**
+ * Qo'ng'iroq natijasi. «Kelishildi» bu yerda YO'Q: u buyurtma formasiga
+ * olib boradi va so'rov buyurtma saqlanganda o'zi yopiladi.
+ */
+export class OrderRequestOutcomeDto {
+  @ApiProperty({ enum: ['no_answer', 'callback', 'declined', 'fake'] })
+  @IsIn(['no_answer', 'callback', 'declined', 'fake'])
+  result: 'no_answer' | 'callback' | 'declined' | 'fake';
+
+  @ApiPropertyOptional({ description: "Qayta qo'ng'iroq vaqti (callback)" })
+  @IsOptional()
+  @IsDateString()
+  callbackAt?: string;
+
+  @ApiPropertyOptional({ enum: ORDER_REQUEST_DECLINE_REASONS })
+  @IsOptional()
+  @IsIn([...ORDER_REQUEST_DECLINE_REASONS])
+  declineReason?: OrderRequestDeclineReason;
+
+  @ApiPropertyOptional()
+  @IsOptional()
   @IsString()
-  @MinLength(2)
   @MaxLength(500)
-  reason: string;
+  note?: string;
 }

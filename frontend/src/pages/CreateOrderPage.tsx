@@ -132,6 +132,19 @@ export function CreateOrderPage() {
       followUpId: urlFollowUpId,
       customerId: searchParams.get("customerId") ?? "",
       lookupPhone: searchParams.get("phone") ?? "",
+      // «Botdan so'rovlar» → «Kelishildi»: mijoz tanlagan yuvish turi va
+      // so'rov izohi (xizmatlar + mijoz gapi) qayta kiritilmasin.
+      ...(searchParams.get("fulfillmentMode") === "on_site" ||
+      searchParams.get("fulfillmentMode") === "workshop"
+        ? {
+            fulfillmentMode: searchParams.get("fulfillmentMode") as
+              | "on_site"
+              | "workshop",
+          }
+        : {}),
+      ...(searchParams.get("notes")
+        ? { notes: searchParams.get("notes")!.slice(0, 1000) }
+        : {}),
       followUpScheduledAt: defaultFollowUpDatetime(),
     },
   });

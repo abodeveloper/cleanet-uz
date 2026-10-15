@@ -194,8 +194,8 @@ export function useNavBadges(): NavBadges {
     }
 
     // Yangi so'rov — mijoz kutib turibdi: qizil ohangda.
-    if (orderRequests.data?.open) {
-      badges.orderRequests = { count: orderRequests.data.open, overdue: true };
+    if (orderRequests.data?.due) {
+      badges.orderRequests = { count: orderRequests.data.due, overdue: true };
     }
 
     return badges;

@@ -1,7 +1,32 @@
 /** Mijoz botdan yuborgan buyurtma so'rovi (`GET /order-requests`). */
-export type OrderRequestStatus = 'pending' | 'converted' | 'rejected' | 'cancelled';
+export type OrderRequestStatus =
+  | 'pending'
+  | 'converted'
+  | 'declined'
+  | 'fake'
+  | 'unreachable'
+  | 'cancelled';
 export type OrderRequestWhen = 'today' | 'tomorrow' | 'agree';
 export type OrderRequestView = 'open' | 'closed';
+
+export const ORDER_REQUEST_DECLINE_REASONS = [
+  'price',
+  'schedule',
+  'not_needed',
+  'went_elsewhere',
+  'out_of_area',
+  'other',
+] as const;
+export type OrderRequestDeclineReason =
+  (typeof ORDER_REQUEST_DECLINE_REASONS)[number];
+
+export type OrderRequestAttempt = {
+  at: string;
+  byId: string | null;
+  byName: string | null;
+  result: 'no_answer' | 'callback';
+  callbackAt?: string | null;
+};
 
 export interface OrderRequest {
   id: string;
@@ -14,27 +39,41 @@ export interface OrderRequest {
   addressText: string | null;
   preferredWhen: OrderRequestWhen;
   comment: string | null;
-  rejectReason: string | null;
+  /** Operator izohi (voz kechish / soxta). */
+  note: string | null;
+  declineReason: OrderRequestDeclineReason | null;
+  attempts: number;
+  maxAttempts: number;
+  attemptLog: OrderRequestAttempt[];
+  callbackAt: string | null;
+  calling: { id: string; fullName: string; at: string } | null;
+  blockedUntil: string | null;
   handledAt: string | null;
   handledBy: { id: string; fullName: string } | null;
   order: { id: string; orderNumber: number } | null;
   customer: {
-    id: string;
+    id: string | null;
     fullName: string;
     phoneNumber: string;
     address: string | null;
     /** Shu so'rov bilan bazaga yangi yozilgan mijoz. */
     isNew: boolean;
-  } | null;
+    /** Soxta so'rov tozalangach mijoz yozuvi yo'q. */
+    removed: boolean;
+    ordersCount: number;
+    debt: number;
+  };
 }
 
 export interface OrderRequestCounts {
   open: number;
   closed: number;
+  /** Hozir qilinadigan (kelajakdagi qayta qo'ng'iroqsiz) — badge shu. */
+  due: number;
 }
 
-export interface OrderRequestListResponse {
-  data: OrderRequest[];
-  meta: { total: number; page: number; limit: number; totalPages: number };
-  counts: OrderRequestCounts;
-}
+export type OrderRequestOutcomeInput =
+  | { result: 'no_answer' }
+  | { result: 'callback'; callbackAt: string }
+  | { result: 'declined'; declineReason: OrderRequestDeclineReason; note?: string }
+  | { result: 'fake'; note?: string };

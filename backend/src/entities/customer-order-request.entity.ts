@@ -15,15 +15,47 @@ import { User } from './user.entity';
  * izoh qatoriga sig'dirilgan edi — foydalanuvchi rad etgan.
  */
 export const ORDER_REQUEST_STATUSES = [
-  /** Yangi — operator hali ko'rmagan. */
+  /** Ochiq — qo'ng'iroq kutmoqda (urinishlar yoki qayta qo'ng'iroq bo'lishi mumkin). */
   'pending',
-  /** Mijozga buyurtma ochildi (`order_id`). */
+  /** Kelishildi — mijozga buyurtma ochildi (`order_id`). */
   'converted',
-  /** Operator rad etdi (sabab bilan). */
-  'rejected',
+  /** Mijoz voz kechdi (`decline_reason` + izoh). */
+  'declined',
+  /** Soxta yoki xato so'rov — Telegram akkaunt `blocked_until` gacha to'silgan. */
+  'fake',
+  /** 3 urinishda ham javob bermadi — avtomatik yopildi. */
+  'unreachable',
   /** Mijozning o'zi botda bekor qildi. */
   'cancelled',
 ] as const;
+
+/** Shuncha javobsiz urinishdan keyin so'rov o'zi yopiladi. */
+export const ORDER_REQUEST_MAX_ATTEMPTS = 3;
+/** «Hozir qo'ng'iroq qilyapti» belgisi shuncha daqiqa ko'rinadi. */
+export const ORDER_REQUEST_CALLING_MINUTES = 10;
+/** Soxta so'rovdan keyin Telegram akkaunt shuncha kun to'siladi. */
+export const ORDER_REQUEST_BLOCK_DAYS = 30;
+
+/** Voz kechish sababi — qo'ng'iroqlar bo'limidagi bilan bir xil kodlar. */
+export const ORDER_REQUEST_DECLINE_REASONS = [
+  'price',
+  'schedule',
+  'not_needed',
+  'went_elsewhere',
+  'out_of_area',
+  'other',
+] as const;
+export type OrderRequestDeclineReason =
+  (typeof ORDER_REQUEST_DECLINE_REASONS)[number];
+
+/** Har qo'ng'iroq urinishi — tarix (kim, qachon, nima bo'ldi). */
+export type OrderRequestAttempt = {
+  at: string;
+  byId: string | null;
+  byName: string | null;
+  result: 'no_answer' | 'callback';
+  callbackAt?: string | null;
+};
 export type OrderRequestStatus = (typeof ORDER_REQUEST_STATUSES)[number];
 
 export type OrderRequestWhen = 'today' | 'tomorrow' | 'agree';
@@ -34,12 +66,34 @@ export type OrderRequestService = { id: string; name: string };
 @Index(['companyId', 'status', 'createdAt'])
 @Index(['companyId', 'customerId'])
 export class CustomerOrderRequest extends BaseTenantEntity {
-  @Column({ name: 'customer_id', type: 'uuid' })
-  customerId: string;
+  /** Soxta so'rov bilan yaratilgan mijoz o'chirilsa — null (so'rov tarixda qoladi). */
+  @Column({ name: 'customer_id', type: 'uuid', nullable: true })
+  customerId: string | null;
 
-  @ManyToOne(() => Customer, { onDelete: 'CASCADE' })
+  @ManyToOne(() => Customer, { onDelete: 'SET NULL', nullable: true })
   @JoinColumn({ name: 'customer_id' })
-  customer: Customer;
+  customer: Customer | null;
+
+  /** Yuborilgan paytdagi ism/raqam — mijoz o'chirilsa ham kim yozgani ko'rinsin. */
+  @Column({
+    name: 'customer_name',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  customerName: string | null;
+
+  @Column({
+    name: 'customer_phone',
+    type: 'varchar',
+    length: 32,
+    nullable: true,
+  })
+  customerPhone: string | null;
+
+  /** Qaysi Telegram chatdan — javob yuborish va soxta bo'lsa to'sish uchun. */
+  @Column({ name: 'chat_id', type: 'varchar', length: 64, nullable: true })
+  chatId: string | null;
 
   /** Hozircha faqat `telegram`; kelajakda sayt formasi ham bo'lishi mumkin. */
   @Column({ type: 'varchar', length: 16, default: 'telegram' })
@@ -114,6 +168,38 @@ export class CustomerOrderRequest extends BaseTenantEntity {
   @Column({ name: 'handled_at', type: 'timestamptz', nullable: true })
   handledAt: Date | null;
 
+  /** Operator izohi (voz kechish / soxta sababi matni). */
   @Column({ name: 'reject_reason', type: 'text', nullable: true })
   rejectReason: string | null;
+
+  @Column({
+    name: 'decline_reason',
+    type: 'varchar',
+    length: 32,
+    nullable: true,
+  })
+  declineReason: OrderRequestDeclineReason | null;
+
+  @Column({ type: 'int', default: 0 })
+  attempts: number;
+
+  @Column({ name: 'attempt_log', type: 'jsonb', default: () => "'[]'::jsonb" })
+  attemptLog: OrderRequestAttempt[];
+
+  @Column({ name: 'calling_by_id', type: 'uuid', nullable: true })
+  callingById: string | null;
+
+  @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'calling_by_id' })
+  callingBy: User | null;
+
+  @Column({ name: 'calling_at', type: 'timestamptz', nullable: true })
+  callingAt: Date | null;
+
+  @Column({ name: 'callback_at', type: 'timestamptz', nullable: true })
+  callbackAt: Date | null;
+
+  /** Soxta so'rovda — shu chat shu sanagacha botdan buyurtma bera olmaydi. */
+  @Column({ name: 'blocked_until', type: 'timestamptz', nullable: true })
+  blockedUntil: Date | null;
 }

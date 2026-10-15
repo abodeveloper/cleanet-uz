@@ -1,21 +1,22 @@
 import { api } from '@/api';
 import type {
   OrderRequestCounts,
-  OrderRequestListResponse,
-  OrderRequestView,
+  OrderRequestOutcomeInput,
 } from '../types/order-request.types';
 
 export const orderRequestsApi = {
-  list: (params: { view: OrderRequestView; page?: number; limit?: number }) =>
-    api
-      .get<OrderRequestListResponse>('/order-requests', { params })
-      .then((r) => r.data),
-
   counts: () =>
     api.get<OrderRequestCounts>('/order-requests/counts').then((r) => r.data),
 
-  reject: (id: string, reason: string) =>
+  /** «Hozir qo'ng'iroq qilyapman» — boshqa operatorlar ko'radi. */
+  calling: (id: string) =>
+    api.post<{ ok: true }>(`/order-requests/${id}/calling`).then((r) => r.data),
+
+  outcome: (id: string, data: OrderRequestOutcomeInput) =>
     api
-      .patch<{ ok: true }>(`/order-requests/${id}/reject`, { reason })
+      .post<{ ok: true; status: string }>(`/order-requests/${id}/outcome`, data)
       .then((r) => r.data),
+
+  unblock: (id: string) =>
+    api.patch<{ ok: true }>(`/order-requests/${id}/unblock`).then((r) => r.data),
 };

@@ -5,6 +5,7 @@ import {
   Param,
   ParseUUIDPipe,
   Patch,
+  Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -15,8 +16,8 @@ import { UserRole } from '../../common/enums';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import {
+  OrderRequestOutcomeDto,
   OrderRequestsQueryDto,
-  RejectOrderRequestDto,
 } from './dto/order-request.dto';
 import { OrderRequestsService } from './order-requests.service';
 
@@ -44,14 +45,33 @@ export class OrderRequestsController {
     return this.service.counts();
   }
 
-  @Patch(':id/reject')
+  @Post(':id/calling')
   @Roles(...HANDLERS)
-  @ApiOperation({ summary: "So'rovni rad etish (sabab majburiy)" })
-  reject(
+  @ApiOperation({ summary: "«Hozir qo'ng'iroq qilyapman» belgisi" })
+  calling(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: RejectOrderRequestDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.service.reject(id, dto, user);
+    return this.service.markCalling(id, user);
+  }
+
+  @Post(':id/outcome')
+  @Roles(...HANDLERS)
+  @ApiOperation({ summary: "Qo'ng'iroq natijasi" })
+  outcome(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: OrderRequestOutcomeDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.service.outcome(id, dto, user);
+  }
+
+  @Patch(':id/unblock')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({
+    summary: "Soxta deb belgilangan chatdan to'siqni olib tashlash",
+  })
+  unblock(@Param('id', ParseUUIDPipe) id: string) {
+    return this.service.unblock(id);
   }
 }

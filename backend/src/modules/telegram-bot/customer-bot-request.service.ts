@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, MoreThan, Repository } from 'typeorm';
 import {
   CustomerSource,
   NotificationCategory,
@@ -41,7 +41,8 @@ export type BotOrderRequestInput = {
 
 export type BotOrderRequestResult =
   | { ok: true; requestId: string; customerId: string }
-  | { ok: false; reason: 'pending'; since: Date };
+  | { ok: false; reason: 'pending'; since: Date }
+  | { ok: false; reason: 'blocked' };
 
 const WHEN_UZ: Record<BotRequestWhen, string> = {
   today: 'Bugun',
@@ -78,6 +79,18 @@ export class CustomerBotRequestService {
   }
 
   /**
+   * Shu chat shu korxonada «soxta so'rov» uchun to'silganmi
+   * (`blocked_until` kelajakda). To'silgan chatga «Buyurtma berish»
+   * ko'rsatilmaydi va server ham qabul qilmaydi.
+   */
+  async isChatBlocked(companyId: string, chatId: string): Promise<boolean> {
+    const n = await this.requestRepo.count({
+      where: { companyId, chatId, blockedUntil: MoreThan(new Date()) },
+    });
+    return n > 0;
+  }
+
+  /**
    * Mijoz o'z so'rovini botdan bekor qiladi. Faqat O'ZINIKI va faqat hali
    * ko'rilmagan — operator ko'rib chiqqan so'rovga tegilmaydi.
    */
@@ -94,6 +107,9 @@ export class CustomerBotRequestService {
   }
 
   async submit(input: BotOrderRequestInput): Promise<BotOrderRequestResult> {
+    if (await this.isChatBlocked(input.companyId, input.chatId)) {
+      return { ok: false, reason: 'blocked' };
+    }
     const result = await this.dataSource.transaction(async (manager) => {
       // «Yuborish» ikki marta tez bosilsa ikkala so'rov parallel keladi va
       // «ochiq so'rov bormi» tekshiruvidan birga o'tib ketardi. Shu mijoz
@@ -147,6 +163,11 @@ export class CustomerBotRequestService {
           source: 'telegram',
           status: 'pending',
           newCustomer: isNew,
+          // Nusxa: soxta deb tozalansa ham kim yozgani ko'rinsin, chat esa
+          // javob yuborish va to'sish uchun.
+          customerName: customer.fullName,
+          customerPhone: customer.phoneNumber,
+          chatId: input.chatId,
           fulfillmentMode: input.fulfillmentMode,
           services: input.services,
           locationLat: input.location ? input.location.lat.toFixed(7) : null,

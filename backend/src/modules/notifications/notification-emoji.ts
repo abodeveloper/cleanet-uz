@@ -76,6 +76,7 @@ const TYPE_EMOJI: Record<string, string> = {
   quality_complaint: '⚠️',
   customer_rating_low: '⭐',
   bot_order_request: '🧺',
+  order_request_callback: '📞',
   expense_pending: '🧾',
   expense_cash_ack: '🧾',
   money_transfer_pending: '💵',

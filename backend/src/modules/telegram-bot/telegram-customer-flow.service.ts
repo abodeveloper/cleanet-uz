@@ -132,6 +132,20 @@ export class TelegramCustomerFlowService {
     return sanitizeCustomerBotSettings(company?.customerBotSettings);
   }
 
+  /**
+   * Shu chat uchun buyurtma qabuli: korxona sozlamasi VA soxta so'rov
+   * to'sig'i. To'silgan odamga tugma ham ko'rsatilmaydi.
+   */
+  async orderingFor(
+    companyId: string | null,
+    chatId: string,
+  ): Promise<boolean> {
+    if (!companyId) return false;
+    const { ordering } = await this.settingsFor(companyId);
+    if (!ordering) return false;
+    return !(await this.requests.isChatBlocked(companyId, chatId));
+  }
+
   // ─── Til ─────────────────────────────────────────────────────────────
 
   async storedLocale(chatId: string): Promise<BotLocale | null> {
@@ -188,7 +202,8 @@ export class TelegramCustomerFlowService {
       return;
     }
     const settings = await this.settingsFor(ctx.companyId);
-    if (!settings.ordering) {
+    const blocked = await this.requests.isChatBlocked(ctx.companyId, chatId);
+    if (!settings.ordering || blocked) {
       const company = await this.companyRepo.findOne({
         where: { id: ctx.companyId },
         select: ['id', 'phone', 'customerPhone'],
@@ -650,6 +665,12 @@ export class TelegramCustomerFlowService {
       comment: draft.comment,
     });
     await this.sessions.clear(chatId);
+    if (!result.ok && result.reason === 'blocked') {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.orderingDisabled(null), {
+        replyMarkup: await mainKeyboard(),
+      });
+      return;
+    }
     if (!result.ok) {
       await this.api.sendMessage(
         chatId,

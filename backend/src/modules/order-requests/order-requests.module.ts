@@ -1,6 +1,10 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Company } from '../../entities/company.entity';
+import { Customer } from '../../entities/customer.entity';
+import { NotificationReminder } from '../../entities/notification-reminder.entity';
+import { Order } from '../../entities/order.entity';
+import { User } from '../../entities/user.entity';
 import { CustomerOrderRequest } from '../../entities/customer-order-request.entity';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { OrderRequestsController } from './order-requests.controller';
@@ -8,7 +12,14 @@ import { OrderRequestsService } from './order-requests.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([CustomerOrderRequest, Company]),
+    TypeOrmModule.forFeature([
+      CustomerOrderRequest,
+      Company,
+      Customer,
+      Order,
+      User,
+      NotificationReminder,
+    ]),
     NotificationsModule,
   ],
   controllers: [OrderRequestsController],
