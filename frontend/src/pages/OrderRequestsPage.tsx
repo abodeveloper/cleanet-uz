@@ -17,6 +17,7 @@ import {
 import { toast } from 'sonner';
 import {
   InfoCallout,
+  LoadingState,
   PageHeader,
   PaginatedListView,
   segmentTabsCountBadge,
@@ -137,6 +138,7 @@ export function OrderRequestsPage() {
           params={{ view }}
           bare
           refetchInterval={view === 'open' ? 30_000 : false}
+          loadingState={<LoadingState />}
           emptyTitle={t(`orderRequests.empty.${view}.title`)}
           emptyDescription={t(`orderRequests.empty.${view}.description`)}
         >

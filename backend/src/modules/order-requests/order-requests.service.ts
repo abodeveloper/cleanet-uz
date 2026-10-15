@@ -108,12 +108,17 @@ export class OrderRequestsService {
       // Navbat tartibi: vaqti KELGANLAR (yangi so'rov yoki vaqti yetgan
       // qayta qo'ng'iroq) eng uzoq kutgani tepada; kelajakdagi qayta
       // qo'ng'iroqlar pastda — ular hozir ish emas.
+      // Ifoda select'ga NOMLI ustun bo'lib qo'shiladi: skip/take + join'da
+      // TypeORM orderBy'dagi xom ifodani «alias.ustun» deb o'qib yiqiladi
+      // («"CASE WHEN r" alias was not found»).
       qb.andWhere('r.status = :status', { status: 'pending' })
-        .orderBy(
-          'CASE WHEN r.callbackAt IS NOT NULL AND r.callbackAt > now() THEN 1 ELSE 0 END',
-          'ASC',
+        .addSelect(
+          'CASE WHEN r.callback_at IS NOT NULL AND r.callback_at > now() THEN 1 ELSE 0 END',
+          'later_rank',
         )
-        .addOrderBy('COALESCE(r.callbackAt, r.createdAt)', 'ASC');
+        .addSelect('COALESCE(r.callback_at, r.created_at)', 'due_at')
+        .orderBy('later_rank', 'ASC')
+        .addOrderBy('due_at', 'ASC');
     } else {
       qb.andWhere('r.status IN (:...statuses)', { statuses: CLOSED }).orderBy(
         'r.updatedAt',

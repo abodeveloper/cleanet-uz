@@ -25,6 +25,11 @@ interface PaginatedListViewProps<T> {
   /** Har bir qator alohida Card bo'lsa, tashqi Card o'ramasiz ko'rsatish */
   bare?: boolean;
   refetchInterval?: number | false;
+  /**
+   * Yuklanish ko'rinishi. Bermasa — umumiy skelet; sahifa boshqa
+   * sahifalardagidek `LoadingState` ko'rsatishi kerak bo'lsa shu bilan.
+   */
+  loadingState?: ReactNode;
   children: (data: T[], context: PaginatedListRenderContext) => ReactNode;
 }
 
@@ -39,6 +44,7 @@ export function PaginatedListView<T>({
   onClearFilters,
   bare = false,
   refetchInterval,
+  loadingState,
   children,
 }: PaginatedListViewProps<T>) {
   const { t } = useTranslation();
@@ -56,7 +62,9 @@ export function PaginatedListView<T>({
 
   if (isLoading && !data.length) {
     return (
-      <ListLoadingState bare={bare} rows={5} variant={bare ? 'cards' : 'table'} />
+      loadingState ?? (
+        <ListLoadingState bare={bare} rows={5} variant={bare ? 'cards' : 'table'} />
+      )
     );
   }
 
