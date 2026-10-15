@@ -420,7 +420,6 @@ export const uzLatn = {
     },
     mode: { workshop: 'Sexda yuvish', on_site: 'Joyida yuvish', none: 'Turi tanlanmagan' },
     whenLabel: { workshop: 'Olib ketish', on_site: 'Usta kelishi', none: 'Vaqt' },
-    call: { dial: 'Qo\'ng\'iroq', copy: 'Raqamdan nusxa olish', copied: 'Raqam nusxalandi', close: 'Yopish' },
     waiting: {
       justNow: 'hozirgina',
       minutes: '{{count}} daqiqadan beri kutmoqda',
@@ -434,6 +433,8 @@ export const uzLatn = {
       removed: 'mijoz yozuvi o\'chirilgan',
     },
     rows: {
+      mode: 'Yuvish turi',
+      address: 'Manzil',
       services: 'Xizmat',
       comment: 'Mijoz izohi',
     },
@@ -443,6 +444,7 @@ export const uzLatn = {
       agree: 'Qo\'ng\'iroqda kelishiladi',
     },
     unknown: {
+      address: 'ko\'rsatmagan — qo\'ng\'iroqda so\'rang',
       servicesShort: 'xizmat tanlanmagan',
     },
     openMap: 'Xaritada ochish',
@@ -457,12 +459,12 @@ export const uzLatn = {
       callback: 'keyinroq qo\'ng\'iroq qilishni so\'radi — {{when}}',
     },
     actions: {
+      recordOutcome: 'Natijani yozish',
       call: 'Qo\'ng\'iroq qilish',
       unblock: 'To\'siqni olib tashlash',
     },
     outcome: {
       title: 'Qo\'ng\'iroq natijasi',
-      question: 'Natija',
       agreed: {
         title: 'Kelishildi',
         hint: 'Buyurtma formasi so\'rov ma\'lumoti bilan ochiladi. Saqlangach mijozga botda «buyurtma ochildi» xabari boradi.',
@@ -482,16 +484,19 @@ export const uzLatn = {
         hint: 'So\'rov yopiladi, mijozga botda xushmuomala javob boradi.',
       },
       fake: {
+        link: 'Soxta yoki xato so\'rov deb belgilash',
         title: 'Soxta yoki xato so\'rov',
         hint: 'Raqam boshqa odamniki, hazil yoki tasodifiy so\'rov.',
         warning: 'So\'rov yopiladi, bu Telegram akkaunt 30 kun botdan buyurtma bera olmaydi. Bot shu so\'rov bilan yaratgan va buyurtmasi yo\'q mijoz bazadan o\'chiriladi. Mijozga hech narsa yozilmaydi.',
       },
       quick: {
         inHour: '1 soatdan keyin',
+        inHourShort: '+1 soat',
       },
       callbackPick: 'Qachon qayta qo\'ng\'iroq qilasiz?',
       day: { d0: 'Bugun', d1: 'Ertaga', d2: 'Indinga' },
       callbackSubmit: 'Eslatma: {{when}}',
+      reasonLabel: 'Sabab',
       notePlaceholder: 'Izoh (ixtiyoriy)',
       save: 'Saqlash',
     },

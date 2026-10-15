@@ -422,7 +422,6 @@ export const ru: TranslationSchema = {
     },
     mode: { workshop: 'Стирка в цехе', on_site: 'Стирка на месте', none: 'Тип не выбран' },
     whenLabel: { workshop: 'Забрать', on_site: 'Приезд мастера', none: 'Время' },
-    call: { dial: 'Позвонить', copy: 'Скопировать номер', copied: 'Номер скопирован', close: 'Закрыть' },
     waiting: {
       justNow: 'только что',
       minutes: 'ждёт {{count}} мин',
@@ -436,6 +435,8 @@ export const ru: TranslationSchema = {
       removed: 'запись клиента удалена',
     },
     rows: {
+      mode: 'Тип стирки',
+      address: 'Адрес',
       services: 'Услуга',
       comment: 'Комментарий',
     },
@@ -445,6 +446,7 @@ export const ru: TranslationSchema = {
       agree: 'Договоримся по телефону',
     },
     unknown: {
+      address: 'не указан — уточните по телефону',
       servicesShort: 'услуга не выбрана',
     },
     openMap: 'Открыть на карте',
@@ -459,12 +461,12 @@ export const ru: TranslationSchema = {
       callback: 'просил перезвонить — {{when}}',
     },
     actions: {
+      recordOutcome: 'Записать результат',
       call: 'Позвонить',
       unblock: 'Снять блокировку',
     },
     outcome: {
       title: 'Результат звонка',
-      question: 'Результат',
       agreed: {
         title: 'Договорились',
         hint: 'Откроется форма заказа с данными заявки. После сохранения клиент получит в боте «заказ оформлен».',
@@ -484,16 +486,19 @@ export const ru: TranslationSchema = {
         hint: 'Заявка закроется, клиенту в бот придёт вежливый ответ.',
       },
       fake: {
+        link: 'Отметить как ложную или ошибочную заявку',
         title: 'Фейк или ошибка',
         hint: 'Чужой номер, шутка или случайная заявка.',
         warning: 'Заявка закроется, этот Telegram-аккаунт 30 дней не сможет оформлять заказы через бот. Клиент, созданный этой заявкой и без заказов, будет удалён. Клиенту ничего не пишем.',
       },
       quick: {
         inHour: 'Через 1 час',
+        inHourShort: '+1 час',
       },
       callbackPick: 'Когда перезвонить?',
       day: { d0: 'Сегодня', d1: 'Завтра', d2: 'Послезавтра' },
       callbackSubmit: 'Напомнить: {{when}}',
+      reasonLabel: 'Причина',
       notePlaceholder: 'Комментарий (необязательно)',
       save: 'Сохранить',
     },

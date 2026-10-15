@@ -422,7 +422,6 @@ export const en: TranslationSchema = {
     },
     mode: { workshop: 'Workshop wash', on_site: 'On-site wash', none: 'Type not chosen' },
     whenLabel: { workshop: 'Pick-up', on_site: 'Visit', none: 'Time' },
-    call: { dial: 'Call', copy: 'Copy number', copied: 'Number copied', close: 'Close' },
     waiting: {
       justNow: 'just now',
       minutes: 'waiting {{count}} min',
@@ -436,6 +435,8 @@ export const en: TranslationSchema = {
       removed: 'customer record removed',
     },
     rows: {
+      mode: 'Wash type',
+      address: 'Address',
       services: 'Service',
       comment: 'Comment',
     },
@@ -445,6 +446,7 @@ export const en: TranslationSchema = {
       agree: 'Agree by phone',
     },
     unknown: {
+      address: 'not given — ask on the call',
       servicesShort: 'no service chosen',
     },
     openMap: 'Open map',
@@ -459,12 +461,12 @@ export const en: TranslationSchema = {
       callback: 'asked to call back — {{when}}',
     },
     actions: {
+      recordOutcome: 'Record outcome',
       call: 'Call',
       unblock: 'Remove block',
     },
     outcome: {
       title: 'Call result',
-      question: 'Outcome',
       agreed: {
         title: 'Agreed',
         hint: 'The order form opens with the request data. Once saved, the customer gets «order opened» in the bot.',
@@ -484,16 +486,19 @@ export const en: TranslationSchema = {
         hint: 'The request closes and the customer gets a polite reply in the bot.',
       },
       fake: {
+        link: 'Mark as fake or mistaken request',
         title: 'Fake or mistaken request',
         hint: 'Someone else’s number, a joke or an accidental request.',
         warning: 'The request closes and this Telegram account cannot order through the bot for 30 days. A customer created by this request with no orders is removed. Nothing is sent to them.',
       },
       quick: {
         inHour: 'In 1 hour',
+        inHourShort: '+1 hour',
       },
       callbackPick: 'When to call back?',
       day: { d0: 'Today', d1: 'Tomorrow', d2: 'Day after' },
       callbackSubmit: 'Remind: {{when}}',
+      reasonLabel: 'Reason',
       notePlaceholder: 'Note (optional)',
       save: 'Save',
     },

@@ -422,7 +422,6 @@ export const uzCyrl: TranslationSchema = {
     },
     mode: { workshop: 'Цехда ювиш', on_site: 'Жойида ювиш', none: 'Тури танланмаган' },
     whenLabel: { workshop: 'Олиб кетиш', on_site: 'Уста келиши', none: 'Вақт' },
-    call: { dial: 'Қўнғироқ', copy: 'Рақамдан нусха олиш', copied: 'Рақам нусхаланди', close: 'Ёпиш' },
     waiting: {
       justNow: 'ҳозиргина',
       minutes: '{{count}} дақиқадан бери кутмоқда',
@@ -436,6 +435,8 @@ export const uzCyrl: TranslationSchema = {
       removed: 'мижоз ёзуви ўчирилган',
     },
     rows: {
+      mode: 'Ювиш тури',
+      address: 'Манзил',
       services: 'Хизмат',
       comment: 'Мижоз изоҳи',
     },
@@ -445,6 +446,7 @@ export const uzCyrl: TranslationSchema = {
       agree: 'Қўнғироқда келишилади',
     },
     unknown: {
+      address: 'кўрсатмаган — қўнғироқда сўранг',
       servicesShort: 'хизмат танланмаган',
     },
     openMap: 'Харитада очиш',
@@ -459,12 +461,12 @@ export const uzCyrl: TranslationSchema = {
       callback: 'кейинроқ қўнғироқ қилишни сўради — {{when}}',
     },
     actions: {
+      recordOutcome: 'Натижани ёзиш',
       call: 'Қўнғироқ қилиш',
       unblock: 'Тўсиқни олиб ташлаш',
     },
     outcome: {
       title: 'Қўнғироқ натижаси',
-      question: 'Натижа',
       agreed: {
         title: 'Келишилди',
         hint: 'Буюртма формаси сўров маълумоти билан очилади. Сақлангач мижозга ботда «буюртма очилди» хабари боради.',
@@ -484,16 +486,19 @@ export const uzCyrl: TranslationSchema = {
         hint: 'Сўров ёпилади, мижозга ботда хушмуомала жавоб боради.',
       },
       fake: {
+        link: 'Сохта ёки хато сўров деб белгилаш',
         title: 'Сохта ёки хато сўров',
         hint: 'Рақам бошқа одамники, ҳазил ёки тасодифий сўров.',
         warning: 'Сўров ёпилади, бу Telegram аккаунт 30 кун ботдан буюртма бера олмайди. Бот шу сўров билан яратган ва буюртмаси йўқ мижоз базадан ўчирилади. Мижозга ҳеч нарса ёзилмайди.',
       },
       quick: {
         inHour: '1 соатдан кейин',
+        inHourShort: '+1 соат',
       },
       callbackPick: 'Қачон қайта қўнғироқ қиласиз?',
       day: { d0: 'Бугун', d1: 'Эртага', d2: 'Индинга' },
       callbackSubmit: 'Эслатма: {{when}}',
+      reasonLabel: 'Сабаб',
       notePlaceholder: 'Изоҳ (ихтиёрий)',
       save: 'Сақлаш',
     },

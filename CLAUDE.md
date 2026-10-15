@@ -3234,17 +3234,22 @@ kalit bo'lib chiqqan edi — foydalanuvchi rad etgan. Migratsiya
 - yangi mijoz faqat Telegram «Raqamni ulashish» (`contact.user_id ===
   from.id`) bilan yaratiladi; bir mijozda bitta ochiq so'rov (advisory
   lock bilan — «Yuborish» ikki marta bosilsa ham);
-- ro'yxat — har so'rov BITTA ixcham qator (kim | nima so'radi | kutish +
-  tugma), telefonda ustma-ust. Avval katta karta edi va bitta so'rov yarim
-  ekranni egallardi (foydalanuvchi rad etgan). Qatorda: «Sexda yuvish ·
-  Gilam», ostida «Olib ketish: Bugun» + manzil, izoh, oxirgi urinish;
+- **Karta va natija oynasi — «Qo'ng'iroqlar» sahifasi NAQSHIDA**
+  (`ScheduledFollowUpCard`, `OutcomeOptionGrid`, `FollowUpCompleteFields`
+  ranglari). O'zicha uslub ATAYLAB yo'q: bir qatorli ro'yxat va mustaqil
+  chizilgan karta sinab ko'rilgan, ikkalasi «asosiy dizaynga o'xshamaydi,
+  tartibsiz» deb rad etilgan. Karta: chap rangli chiziq (kutish),
+  ikonkali bosh qism (ism, raqam, belgilar), ichida «ikonka · yorliq ·
+  qiymat» panel (yuvish turi, xizmat, olib ketish/usta kelishi, manzil),
+  izoh, pastda «Natijani yozish» + «Qo'ng'iroq qilish». Natija oynasi —
+  4 katak (Kelishildi / Keyinroq / Voz kechdi / Javob bermadi), «Soxta»
+  pastda kichik havola (kamdan-kam va qaytmas oqibatli);
 - **«Qachon» — NIMANING vaqti bilan** (`orderRequests.whenLabel`): sexda
   «Olib ketish», joyida «Usta kelishi». Avval «Qachon: Operator bilan
   kelishadi» / botda «Qachon qulay?» edi va nima so'ralgani tushunarsiz
   edi. Bot savoli ham shunday (`orderAskWhen(mode)`), xodim xabari ham;
-- qo'ng'iroq oynasi: katta raqam (nusxa / qo'ng'iroq), 5 natija ixcham
-  to'rda, izoh faqat tanlanganda; qayta qo'ng'iroq vaqti KUN va SOAT
-  tugmalari bilan (brauzerning xom datetime maydoni EMAS);
+- qayta qo'ng'iroq vaqti KUN va SOAT tugmalari bilan (brauzerning xom
+  datetime maydoni EMAS);
 - oyna NATIJASIZ yopilsa «X qo'ng'iroq qilyapti» belgisi olinadi
   (`DELETE /order-requests/:id/calling`, faqat o'z belgisi) — aks holda
   hech kim gaplashmayotgan mijoz 10 daqiqa «band» ko'rinardi;
