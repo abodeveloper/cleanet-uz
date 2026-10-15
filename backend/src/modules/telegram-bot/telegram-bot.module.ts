@@ -21,6 +21,7 @@ import { OrdersModule } from '../orders/orders.module';
 import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
 import { TelegramApiService } from './telegram-api.service';
 import { TelegramBotService } from './telegram-bot.service';
+import { TelegramCustomerBotService } from './telegram-customer-bot.service';
 import { TelegramLinkController } from './telegram-link.controller';
 import { TelegramLinkService } from './telegram-link.service';
 import { TelegramOnSiteTasksService } from './telegram-onsite-tasks.service';
@@ -63,6 +64,7 @@ import { PlatformTelegramController } from './platform-telegram.controller';
     CustomerBotCommandsSync,
     TelegramCustomerFlowService,
     TelegramBotService,
+    TelegramCustomerBotService,
   ],
   exports: [TelegramApiService, TelegramBotService, TelegramLinkService],
 })

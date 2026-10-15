@@ -1,0 +1,726 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { In, Not, Repository } from 'typeorm';
+import { OrderLifecycleStatus } from '../../common/enums';
+import { resolveAttendanceRules } from '../../common/settings/attendance-rules';
+import { isWithinCustomerHours } from '../../common/settings/customer-bot';
+import { Company } from '../../entities/company.entity';
+import { Customer } from '../../entities/customer.entity';
+import {
+  CustomerLocationSource,
+  CustomerLocationUpdate,
+} from '../../entities/customer-location-update.entity';
+import { Order } from '../../entities/order.entity';
+import { Service } from '../../entities/service.entity';
+import { TelegramApiService } from './telegram-api.service';
+import { getTelegramBotRuntime } from './telegram-bot-context';
+import {
+  ContactBits,
+  CUSTOMER_COPY,
+  customerKeyboard,
+  languageInlineRows,
+  matchCustomerButton,
+  prospectKeyboard,
+  RATE_CALLBACK_PREFIX,
+} from './telegram-customer-copy';
+import {
+  isFlowState,
+  TelegramCustomerFlowService,
+} from './telegram-customer-flow.service';
+import {
+  CompanyContact,
+  companyMapUrl,
+  formatCompanyContact,
+  formatCustomerAccount,
+  formatServiceCatalog,
+} from './telegram-customer-format';
+import {
+  findCustomersByPhone,
+  recordCustomerLocation,
+} from './telegram-customer-lookup';
+import { getBotLocale, L, withBotLocale } from './telegram-locale';
+import {
+  customerFacingStatus,
+  formatBusinessDate,
+  formatCustomerOrderButton,
+  formatCustomerOrderDetail,
+  formatOrderListLine,
+} from './telegram-order-format';
+import { TelegramSessionService } from './telegram-session.service';
+import {
+  normalizeUzPhone,
+  TgCallbackQuery,
+  TgMessage,
+} from './telegram.types';
+
+const AWAIT_CUSTOMER_CONTACT = 'await_customer_contact';
+
+/**
+ * KORXONA mijoz boti — faqat mijoz bilan ishlaydi.
+ *
+ * Bu yerda xodim TANILMAYDI va tanilmasligi kerak: korxona botida super
+ * admin ham, rahbar ham, kassir ham oddiy mijoz. Ilgari bitta servis ikkala
+ * botni xizmat qilardi va «Yordam» / «Bekor qilish» chatni xodimlar
+ * jadvalidan ham qidirardi — mijoz sifatida yozgan xodimga to'satdan xodim
+ * menyusi chiqardi. Xodim ishi faqat platforma botida
+ * (`TelegramBotService`). Guard: `telegram-bot-split.spec.ts`.
+ *
+ * Har so'rov AYNAN shu bot korxonasi doirasida: bitta Telegram akkaunt bir
+ * necha korxonaning mijozi bo'lishi mumkin (har birida o'z mijoz yozuvi,
+ * indeks `(company_id, telegram_chat_id)`).
+ */
+@Injectable()
+export class TelegramCustomerBotService {
+  constructor(
+    private readonly api: TelegramApiService,
+    private readonly sessions: TelegramSessionService,
+    private readonly flow: TelegramCustomerFlowService,
+    @InjectRepository(Customer)
+    private readonly customerRepo: Repository<Customer>,
+    @InjectRepository(Company)
+    private readonly companyRepo: Repository<Company>,
+    @InjectRepository(Order)
+    private readonly orderRepo: Repository<Order>,
+    @InjectRepository(Service)
+    private readonly serviceRepo: Repository<Service>,
+    @InjectRepository(CustomerLocationUpdate)
+    private readonly locationAuditRepo: Repository<CustomerLocationUpdate>,
+  ) {}
+
+  /** Webhook korxona boti uchun ochadi — runtime'da korxona doim bor. */
+  private companyId(): string {
+    const companyId = getTelegramBotRuntime()?.companyId;
+    if (!companyId) {
+      throw new Error('Mijoz boti korxona kontekstisiz chaqirildi');
+    }
+    return companyId;
+  }
+
+  // ─── Xabar ──────────────────────────────────────────────────────────
+
+  async handleMessage(message: TgMessage): Promise<void> {
+    const chatId = String(message.chat.id);
+    const text = message.text?.trim() ?? '';
+    const tgUsername = message.from?.username ?? null;
+
+    if (tgUsername) await this.refreshUsername(chatId, tgUsername);
+
+    // Tugmalar ikkala tilda taniladi (`matchCustomerButton`).
+    const button = matchCustomerButton(text);
+
+    if (text.startsWith('/start')) {
+      await this.handleStart(chatId);
+      return;
+    }
+    if (text === '/til' || text === '/language' || button === 'LANGUAGE') {
+      await this.flow.sendLanguagePicker(chatId);
+      return;
+    }
+    if (text === '/yordam' || text === '/help' || button === 'HELP') {
+      await this.sendHelp(chatId);
+      return;
+    }
+    if (text === '/bekor' || button === 'CANCEL') {
+      // Baho izohi kutilayotgan bo'lsa — bekor qilish «izohsiz» degani:
+      // baho rahbarga baribir yetsin.
+      await this.flow.finishPendingRating(chatId);
+      await this.sessions.clear(chatId);
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.cancelled(), {
+        replyMarkup: await this.keyboardFor(chatId),
+      });
+      return;
+    }
+
+    // Buyurtma so'rovi / baho izohi oqimi: menyu tugmasi bo'lmagan har
+    // qanday xabar (kontakt, lokatsiya, matn) avval oqimga.
+    const flowSession = await this.sessions.get(chatId);
+    if (
+      flowSession &&
+      isFlowState(flowSession.state) &&
+      (!button || button === 'SKIP' || button === 'SAVED_LOCATION')
+    ) {
+      const handled = await this.flow.handleMessage(
+        chatId,
+        message,
+        flowSession.state,
+        flowSession.payload,
+      );
+      if (handled) return;
+    }
+
+    if (text === '/buyurtma_berish' || button === 'ORDER') {
+      await this.flow.startOrder(chatId, {
+        companyId: this.companyId(),
+        customer: await this.findLinked(chatId),
+        keyboard: await this.keyboardFor(chatId),
+      });
+      return;
+    }
+    if (text.startsWith('/buyurtma') || button === 'MY_ORDERS') {
+      await this.sendOrders(chatId, text);
+      return;
+    }
+    if (button === 'CONTACT' || text === '/aloqa') {
+      await this.sendCompanyContact(chatId);
+      return;
+    }
+    if (button === 'PRICES' || text === '/narxlar') {
+      await this.sendServiceCatalog(chatId);
+      return;
+    }
+    if (button === 'ACCOUNT' || text === '/hisob') {
+      await this.sendAccount(chatId);
+      return;
+    }
+
+    if (message.contact) {
+      await this.handleContact(chatId, message.contact.phone_number, {
+        username: tgUsername,
+        // O'z raqami (boshqa odamning kontakti emas) — shundagina bazada
+        // yo'q odamni darhol buyurtma oqimiga o'tkazamiz.
+        ownContact:
+          !!message.from && message.contact.user_id === message.from.id,
+        suggestedName: [message.from?.first_name, message.from?.last_name]
+          .filter(Boolean)
+          .join(' ')
+          .trim(),
+      });
+      return;
+    }
+
+    if (message.location) {
+      await this.handleLocation(
+        chatId,
+        message.location.latitude,
+        message.location.longitude,
+      );
+      return;
+    }
+
+    if (flowSession?.state === AWAIT_CUSTOMER_CONTACT && text) {
+      await this.handleContact(chatId, text, { username: tgUsername });
+      return;
+    }
+
+    await this.api.sendMessage(chatId, CUSTOMER_COPY.unknown());
+  }
+
+  // ─── Tugma (inline) ─────────────────────────────────────────────────
+
+  async handleCallback(cb: TgCallbackQuery): Promise<void> {
+    const chatId = String(cb.message?.chat.id ?? cb.from.id);
+    const data = cb.data ?? '';
+    await this.api.answerCallbackQuery(cb.id, '✅');
+
+    if (data === 'lang:uz' || data === 'lang:ru') {
+      const locale = data === 'lang:ru' ? 'ru' : 'uz';
+      await this.flow.applyLanguage(chatId, locale, () =>
+        withBotLocale(locale, () => this.keyboardFor(chatId)),
+      );
+      return;
+    }
+    if (data.startsWith('ord:')) {
+      await this.flow.handleOrderCallback(
+        chatId,
+        data,
+        cb.message?.message_id,
+        () => this.keyboardFor(chatId),
+      );
+      return;
+    }
+    if (data.startsWith(RATE_CALLBACK_PREFIX)) {
+      await this.flow.handleRateCallback(
+        chatId,
+        data,
+        await this.findLinked(chatId),
+        () => this.keyboardFor(chatId),
+      );
+      return;
+    }
+    if (data.startsWith('req_x:')) {
+      await this.flow.handleRequestCancel(
+        chatId,
+        data.slice('req_x:'.length),
+        await this.findLinked(chatId),
+        () => this.keyboardFor(chatId),
+      );
+      return;
+    }
+    if (data.startsWith('pay:')) {
+      await this.flow.handlePayCallback(
+        chatId,
+        data,
+        await this.findLinked(chatId),
+      );
+      return;
+    }
+    if (data.startsWith('co:')) {
+      const customer = await this.findLinked(chatId);
+      if (!customer) {
+        await this.api.sendMessage(chatId, CUSTOMER_COPY.needLink(), {
+          replyMarkup: await this.keyboardFor(chatId),
+        });
+        return;
+      }
+      const orderNumber = parseInt(data.slice('co:'.length), 10);
+      if (!Number.isFinite(orderNumber) || orderNumber <= 0) {
+        await this.api.sendMessage(chatId, CUSTOMER_COPY.ordersEmpty(), {
+          replyMarkup: await this.keyboardFor(chatId),
+        });
+        return;
+      }
+      await this.sendOrderDetail(chatId, customer, orderNumber);
+    }
+  }
+
+  // ─── /start va bog'lanish ───────────────────────────────────────────
+
+  private async handleStart(chatId: string): Promise<void> {
+    const companyId = this.companyId();
+    // Birinchi tashrifda tilni eslab qolamiz va almashtirishni taklif
+    // qilamiz — ruscha Telegram'li mijozga avtomatik ruscha chiqadi.
+    const firstVisit = !(await this.flow.storedLocale(chatId));
+    const contact = await this.loadCompanyContact(companyId);
+    const settings = await this.flow.settingsFor(companyId);
+    const bits = this.contactBits(contact, settings.hours);
+    const name = contact?.name ?? L('Korxona', 'Компания');
+
+    if (await this.findLinked(chatId)) {
+      await this.api.sendMessage(
+        chatId,
+        CUSTOMER_COPY.alreadyLinked(name, settings.ordering, bits),
+        { replyMarkup: customerKeyboard({ ordering: settings.ordering }) },
+      );
+    } else {
+      await this.sessions.set(chatId, AWAIT_CUSTOMER_CONTACT, null);
+      await this.api.sendMessage(
+        chatId,
+        CUSTOMER_COPY.welcome(name, {
+          ordering: settings.ordering,
+          contact: bits,
+        }),
+        { replyMarkup: prospectKeyboard({ ordering: settings.ordering }) },
+      );
+    }
+    if (firstVisit) {
+      // Taxmin qilingan tilni eslab qolamiz — aks holda tanlov oynasi
+      // mijoz tanlamaguncha har /start da qayta chiqardi.
+      await this.flow.saveLocale(chatId, getBotLocale());
+      await this.flow.sendLanguagePicker(chatId);
+    }
+  }
+
+  private async handleContact(
+    chatId: string,
+    rawPhone: string,
+    meta: {
+      username?: string | null;
+      ownContact?: boolean;
+      suggestedName?: string;
+    },
+  ): Promise<void> {
+    const phone = normalizeUzPhone(rawPhone);
+    if (!phone) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.phoneInvalid());
+      return;
+    }
+    const companyId = this.companyId();
+    const customers = await findCustomersByPhone(
+      this.customerRepo,
+      phone,
+      companyId,
+    );
+    if (customers.length > 0) {
+      await this.linkCustomer(chatId, customers[0], {
+        username: meta.username,
+        linkedPhone: phone,
+      });
+      return;
+    }
+
+    const contact = await this.resolveContact(companyId);
+    const { ordering } = await this.flow.settingsFor(companyId);
+    // Raqami tasdiqlangan yangi odam — «topilmadi» deb to'xtatmay, darhol
+    // buyurtma so'roviga (ism so'raladi). Ilgari u «Buyurtma berish» ni
+    // bosib, kontaktni IKKINCHI marta ulashishi kerak edi.
+    if (ordering && meta.ownContact) {
+      await this.flow.startOrderForNewContact(chatId, {
+        companyId,
+        phone,
+        suggestedName: meta.suggestedName || null,
+      });
+      return;
+    }
+    await this.api.sendMessage(
+      chatId,
+      CUSTOMER_COPY.phoneNotFound(phone, {
+        companyName: contact.name,
+        ordering,
+        contact,
+      }),
+      { replyMarkup: prospectKeyboard({ ordering }) },
+    );
+    await this.sessions.clear(chatId);
+  }
+
+  private async linkCustomer(
+    chatId: string,
+    customer: Customer,
+    meta: { username?: string | null; linkedPhone: string },
+  ): Promise<void> {
+    // Band bo'lishi faqat SHU korxona ichida: boshqa korxonada shu odamning
+    // o'z mijoz yozuvi bo'lishi normal holat.
+    const taken = await this.customerRepo.findOne({
+      where: { telegramChatId: chatId, companyId: customer.companyId },
+      select: ['id'],
+    });
+    if (taken && taken.id !== customer.id) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.accountTaken());
+      return;
+    }
+
+    customer.telegramChatId = chatId;
+    const cleanUser = meta.username?.replace(/^@/, '').trim();
+    if (cleanUser) customer.telegramUsername = cleanUser;
+    customer.telegramLinkedPhone = meta.linkedPhone;
+    await this.customerRepo.save(customer);
+    await this.sessions.clear(chatId);
+
+    const companyName =
+      customer.company?.name ??
+      (await this.companyRepo.findOne({ where: { id: customer.companyId } }))
+        ?.name ??
+      L('Korxona', 'Компания');
+    const { ordering } = await this.flow.settingsFor(customer.companyId);
+    await this.api.sendMessage(
+      chatId,
+      CUSTOMER_COPY.linked(customer.fullName, companyName, ordering),
+      { replyMarkup: customerKeyboard({ ordering }) },
+    );
+  }
+
+  /** @username o'zgargan bo'lsa yangilaydi (faqat shu korxonadagi yozuv). */
+  private async refreshUsername(chatId: string, username: string) {
+    const clean = username.replace(/^@/, '').trim();
+    if (!clean) return;
+    await this.customerRepo
+      .createQueryBuilder()
+      .update(Customer)
+      .set({ telegramUsername: clean })
+      .where('company_id = :companyId', { companyId: this.companyId() })
+      .andWhere('telegram_chat_id = :chatId', { chatId })
+      .andWhere(
+        '(telegram_username IS NULL OR telegram_username <> :clean)',
+        { clean },
+      )
+      .execute();
+  }
+
+  private async handleLocation(chatId: string, lat: number, lng: number) {
+    const customer = await this.findLinked(chatId);
+    if (!customer) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.needLink(), {
+        replyMarkup: await this.keyboardFor(chatId),
+      });
+      return;
+    }
+    await recordCustomerLocation(
+      this.customerRepo,
+      this.locationAuditRepo,
+      customer,
+      lat,
+      lng,
+      CustomerLocationSource.TELEGRAM_CUSTOMER,
+      null,
+    );
+    await this.api.sendMessage(chatId, CUSTOMER_COPY.locationSaved(), {
+      replyMarkup: await this.keyboardFor(chatId),
+    });
+  }
+
+  // ─── Menyu ──────────────────────────────────────────────────────────
+
+  private async sendHelp(chatId: string): Promise<void> {
+    const companyId = this.companyId();
+    const customer = await this.findLinked(chatId);
+    const contact = await this.resolveContact(companyId);
+    const { ordering } = await this.flow.settingsFor(companyId);
+    await this.api.sendMessage(
+      chatId,
+      CUSTOMER_COPY.help(Boolean(customer), {
+        companyName: contact.name,
+        ordering,
+        contact,
+      }),
+      // Menyuda til tugmasi yo'q (qatorni siqardi) — u shu yerda.
+      { replyMarkup: this.api.inlineKeyboard(languageInlineRows()) },
+    );
+  }
+
+  private async sendCompanyContact(chatId: string): Promise<void> {
+    const contact = await this.loadCompanyContact(this.companyId());
+    const keyboard = await this.keyboardFor(chatId);
+    if (!contact) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.needLink(), {
+        replyMarkup: keyboard,
+      });
+      return;
+    }
+    const text = formatCompanyContact(
+      contact,
+      isWithinCustomerHours(contact.hours),
+    );
+    if (contact.location) {
+      // Inline tugma bilan klaviatura bitta xabarda bo'lolmaydi: avval
+      // menyu, keyin xarita tugmasi bilan karta.
+      await this.api.sendMessage(chatId, text, {
+        replyMarkup: this.api.inlineKeyboard([
+          [
+            {
+              text: L('🗺 Xaritada ochish', '🗺 Открыть карту'),
+              url: companyMapUrl(contact.location),
+            },
+          ],
+        ]),
+      });
+      await this.api.sendLocation(
+        chatId,
+        contact.location.lat,
+        contact.location.lng,
+      );
+      return;
+    }
+    await this.api.sendMessage(chatId, text, { replyMarkup: keyboard });
+  }
+
+  private async sendServiceCatalog(chatId: string): Promise<void> {
+    const companyId = this.companyId();
+    const [company, services] = await Promise.all([
+      this.companyRepo.findOne({
+        where: { id: companyId },
+        select: ['id', 'name'],
+      }),
+      this.serviceRepo.find({
+        where: { companyId, isActive: true },
+        select: [
+          'id',
+          'name',
+          'pricePerUnit',
+          'onSitePricePerUnit',
+          'unitType',
+          'fulfillmentScope',
+        ],
+      }),
+    ]);
+    await this.api.sendMessage(
+      chatId,
+      formatServiceCatalog(
+        company?.name?.trim() || L('Korxona', 'Компания'),
+        services,
+      ),
+      { replyMarkup: await this.keyboardFor(chatId) },
+    );
+  }
+
+  private async sendAccount(chatId: string): Promise<void> {
+    const customer = await this.findLinked(chatId);
+    if (!customer) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.needLink(), {
+        replyMarkup: await this.keyboardFor(chatId),
+      });
+      return;
+    }
+    const open = await this.orderRepo.find({
+      where: {
+        companyId: customer.companyId,
+        customerId: customer.id,
+        status: Not(
+          In([OrderLifecycleStatus.COMPLETED, OrderLifecycleStatus.CANCELLED]),
+        ),
+      },
+      order: { orderNumber: 'DESC' },
+      take: 10,
+    });
+    const payRows = await this.flow.payButtons(customer);
+    await this.api.sendMessage(
+      chatId,
+      formatCustomerAccount({
+        companyName:
+          customer.company?.name?.trim() || L('Korxona', 'Компания'),
+        fullName: customer.fullName,
+        debtBalance: Number(customer.debtBalance) || 0,
+        debtDueText: formatBusinessDate(customer.debtDueAt),
+        openOrders: open.map((o) => ({
+          orderNumber: o.orderNumber,
+          statusTitle: customerFacingStatus(o.status, o.fulfillmentMode).title,
+          total: Number(o.totalAmount) || 0,
+          paid: Number(o.paidAmount) || 0,
+          waived: Number(o.waivedAmount) || 0,
+        })),
+      }),
+      {
+        // Onlayn Click bo'lsa — to'lov tugmalari (inline); menyu klaviaturasi
+        // doimiy, u ekrandan ketmaydi.
+        replyMarkup: payRows.length
+          ? this.api.inlineKeyboard(payRows)
+          : await this.keyboardFor(chatId),
+      },
+    );
+  }
+
+  /** «Buyurtmalarim» va `/buyurtmalar 12`. */
+  private async sendOrders(chatId: string, text: string): Promise<void> {
+    const customer = await this.findLinked(chatId);
+    if (!customer) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.needLink(), {
+        replyMarkup: await this.keyboardFor(chatId),
+      });
+      return;
+    }
+
+    // Menyu tugmasi (istalgan tilda) — argument yo'q; `/buyurtmalar 12`.
+    const arg = matchCustomerButton(text)
+      ? ''
+      : text.replace(/^\/buyurtmalar?\s*/i, '').trim();
+    const num = parseInt(arg.replace(/\D/g, ''), 10);
+    if (Number.isFinite(num) && num > 0 && arg) {
+      await this.sendOrderDetail(chatId, customer, num);
+      return;
+    }
+
+    // Botdan yuborilgan, hali ko'rilmagan so'rov — tepada. Busiz mijoz
+    // so'rov yuborgach shu yerga kirib «buyurtma yo'q» ni ko'rar va
+    // so'rovi yo'qolgan deb o'ylardi.
+    const hasRequest = await this.flow.sendPendingRequest(chatId, customer);
+
+    const orders = await this.orderRepo.find({
+      where: { companyId: customer.companyId, customerId: customer.id },
+      relations: ['items', 'items.service', 'customer'],
+      order: { orderNumber: 'DESC' },
+      take: 8,
+    });
+
+    if (orders.length === 0) {
+      if (!hasRequest) {
+        await this.api.sendMessage(chatId, CUSTOMER_COPY.ordersEmpty(), {
+          replyMarkup: await this.keyboardFor(chatId),
+        });
+      }
+      return;
+    }
+
+    if (orders.length === 1) {
+      await this.api.sendMessage(chatId, formatCustomerOrderDetail(orders[0]), {
+        replyMarkup: await this.keyboardFor(chatId),
+      });
+      return;
+    }
+
+    const lines = orders.map((o) => formatOrderListLine(o));
+    const rows = orders.map((o) => [
+      {
+        text: formatCustomerOrderButton(o),
+        callback_data: `co:${o.orderNumber}`,
+      },
+    ]);
+    await this.api.sendMessage(chatId, CUSTOMER_COPY.ordersList(lines), {
+      replyMarkup: this.api.inlineKeyboard(rows),
+    });
+  }
+
+  private async sendOrderDetail(
+    chatId: string,
+    customer: Customer,
+    orderNumber: number,
+  ): Promise<void> {
+    const order = await this.orderRepo.findOne({
+      where: {
+        companyId: customer.companyId,
+        customerId: customer.id,
+        orderNumber,
+      },
+      relations: ['items', 'items.service', 'customer'],
+    });
+    await this.api.sendMessage(
+      chatId,
+      order
+        ? formatCustomerOrderDetail(order)
+        : CUSTOMER_COPY.orderNotFound(orderNumber),
+      { replyMarkup: await this.keyboardFor(chatId) },
+    );
+  }
+
+  // ─── Yordamchilar ───────────────────────────────────────────────────
+
+  private findLinked(chatId: string): Promise<Customer | null> {
+    return this.customerRepo.findOne({
+      where: { telegramChatId: chatId, companyId: this.companyId() },
+      relations: ['company'],
+    });
+  }
+
+  /**
+   * Bog'langan mijozga to'liq menyu, mehmonga ochiq qism. «Buyurtma
+   * berish» tugmasi korxona sozlamasiga bog'liq.
+   */
+  private async keyboardFor(chatId: string): Promise<Record<string, unknown>> {
+    const ordering = await this.flow.orderingFor(this.companyId(), chatId);
+    return (await this.findLinked(chatId))
+      ? customerKeyboard({ ordering })
+      : prospectKeyboard({ ordering });
+  }
+
+  private contactBits(
+    contact: CompanyContact | null,
+    hours: ContactBits['hours'],
+  ): ContactBits {
+    return {
+      phone: contact?.phone ?? null,
+      address: contact?.address ?? null,
+      hours: hours ?? null,
+    };
+  }
+
+  /** Nom / mijozlar aloqa telefoni / manzil / ish vaqti. */
+  private async resolveContact(
+    companyId: string,
+  ): Promise<ContactBits & { name: string }> {
+    const contact = await this.loadCompanyContact(companyId);
+    return {
+      name: contact?.name ?? L('Korxona', 'Компания'),
+      phone: contact?.phone ?? null,
+      address: contact?.address ?? null,
+      hours: contact?.hours ?? null,
+    };
+  }
+
+  private async loadCompanyContact(
+    companyId: string,
+  ): Promise<CompanyContact | null> {
+    const company = await this.companyRepo.findOne({
+      where: { id: companyId },
+      select: [
+        'id',
+        'name',
+        'phone',
+        'customerPhone',
+        'address',
+        'telegramBotDescription',
+        'attendanceRules',
+      ],
+    });
+    if (!company) return null;
+    // Sex nuqtasi davomat sozlamasida bir marta xaritada belgilanadi —
+    // mijozga «qayerga olib boraman?» degan savolga javob shu nuqta.
+    const location = resolveAttendanceRules(company.attendanceRules).location;
+    const settings = await this.flow.settingsFor(companyId);
+    return {
+      name: company.name?.trim() || L('Korxona', 'Компания'),
+      phone: company.customerPhone?.trim() || company.phone?.trim() || null,
+      address: company.address?.trim() || null,
+      location: location ? { lat: location.lat, lng: location.lng } : null,
+      description: company.telegramBotDescription?.trim() || null,
+      hours: settings.hours,
+    };
+  }
+}

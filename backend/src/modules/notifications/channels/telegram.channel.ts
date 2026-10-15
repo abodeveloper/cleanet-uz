@@ -13,8 +13,10 @@ import {
 
 /**
  * Telegram kanali.
- * - Xodim (meta.audience !== 'customer'): doim platforma boti
- * - Mijoz: korxona o‘z botini sozlagan bo‘lsa — shu token; aks holda platforma
+ * - Xodim (meta.audience !== 'customer'): doim platforma boti.
+ * - Mijoz: FAQAT korxonaning o'z boti. Boti yo'q korxona mijoziga Telegram
+ *   xabari yuborilmaydi — platforma boti xodimlar uchun, mijoz uni
+ *   ishlatmaydi (va unga hech qachon /start bosmagan bo'lishi mumkin).
  */
 @Injectable()
 export class TelegramChannel implements ExternalChannel {
@@ -45,21 +47,21 @@ export class TelegramChannel implements ExternalChannel {
     const isCustomer = audience === 'customer';
 
     let token: string | null = null;
-    if (isCustomer && message.companyId) {
-      const company = await this.companyRepo.findOne({
-        where: { id: message.companyId },
-        select: [
-          'id',
-          'telegramBotToken',
-          'telegramBotUsername',
-        ],
-      });
-      if (companyHasCustomerBot(company)) {
-        token = company!.telegramBotToken!.trim();
+    if (isCustomer) {
+      const company = message.companyId
+        ? await this.companyRepo.findOne({
+            where: { id: message.companyId },
+            select: ['id', 'telegramBotToken', 'telegramBotUsername'],
+          })
+        : null;
+      if (!companyHasCustomerBot(company)) {
+        this.logger.debug(
+          `Mijoz xabari: korxona boti yo'q — Telegram'ga yuborilmadi. To: ${message.to}`,
+        );
+        return;
       }
-    }
-
-    if (!token) {
+      token = company!.telegramBotToken!.trim();
+    } else {
       token = (await this.platform.getTelegramConfig()).token;
     }
 

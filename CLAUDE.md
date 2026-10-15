@@ -3154,6 +3154,30 @@ Guardlar: `common/settings/attendance-rules.spec.ts`,
 
 ## Mijoz Telegram boti — buyurtma so'rovi, baho, to'lov, til
 
+**Ikki bot — ikki auditoriya, aralashmaydi (MUHIM).** Cleanet (platforma)
+boti — FAQAT XODIMLAR (`telegram-bot.service.ts`); korxona boti — FAQAT
+MIJOZLAR (`telegram-customer-bot.service.ts`). Kirish nuqtasi
+(`handleUpdate`) runtime bo'yicha bo'ladi. Ilgari bitta servis ikkalasini
+xizmat qilardi: platforma botida `/start` avval mijozni, keyin xodimni
+qidirardi, korxona botida esa «Yordam»/«Bekor qilish» chatni xodimlar
+jadvalidan ham izlardi — super admin o'z korxonasining botini mijoz
+sifatida sinaganda xodim deb tanilgan (foydalanuvchi topgan). Endi:
+- korxona botida xodim TANILMAYDI — u yerda rahbar ham oddiy mijoz;
+- platforma botida mijoz oqimi YO'Q — xodim bo'lmagan odamga «korxonangiz
+  botiga yozing» (`COPY.platformNotStaff`). Platforma boti qaysi korxonaga
+  yozilayotganini bilmaydi, ya'ni u yerda yangi mijoz baribir buyurtma bera
+  olmasdi;
+- mijozga Telegram xabari FAQAT korxona boti orqali (`TelegramChannel`):
+  boti yo'q korxona mijoziga Telegram xabari bormaydi, platforma botiga
+  zaxira YO'Q;
+- mijoz chati KORXONA bo'yicha: indeks `(company_id, telegram_chat_id)`,
+  har qidiruv `companyId` bilan. Bir odam bir necha korxonaning mijozi
+  bo'lishi tabiiy — ilgari cheklov global edi va B korxona boti A korxona
+  mijozini «band» deb rad etardi yoki chatga jimgina ulamasdi.
+Migratsiya `1792700000000-CustomerChatPerCompany`: indeksni almashtiradi va
+boti YO'Q korxona mijozlarining (platforma orqali ulangan) chatini
+tozalaydi. Guard: `telegram-bot/telegram-bot-split.spec.ts`.
+
 Mijoz matni va tugmalari BITTA faylda — `telegram-bot/telegram-customer-copy.ts`
 (`CUSTOMER_COPY`, `cbtn`, `matchCustomerButton`); xodim matni `telegram-copy.ts`
 da (o'zbekcha). Aralashtirilsa ruscha tanlagan mijoz yarim tarjima ko'rardi.
@@ -3161,8 +3185,8 @@ da (o'zbekcha). Aralashtirilsa ruscha tanlagan mijoz yarim tarjima ko'rardi.
 **Til — parametr emas, KONTEKST** (`telegram-locale.ts`): har update
 `withBotLocale` ichida, matn `L('uz', 'ru')`. Tanlov `telegram_chat_prefs`
 da (session'da EMAS — u har amaldan keyin tozalanadi; mijoz jadvalida ham
-emas — bazada yo'q mehmon ham tanlaydi). Tanlanmagan bo'lsa Telegram tili,
-xodim esa doim o'zbekcha. Tugma IKKALA tilda taniladi — til almashganda eski
+emas — bazada yo'q mehmon ham tanlaydi). Tanlanmagan bo'lsa Telegram tili;
+platforma boti (xodim) doim o'zbekcha. Tugma IKKALA tilda taniladi — til almashganda eski
 klaviatura ekranda qolishi mumkin. Mijoz BILDIRISHNOMASI ham: router
 `{uz, ru}` beradi (`meta.textRu`), `TelegramChannel` chat tiliga qarab
 tanlaydi; SMS o'zbekcha.
@@ -3171,8 +3195,7 @@ tanlaydi; SMS o'zbekcha.
 `common/settings/customer-bot.ts`): `ordering`, `rating` (default **true** —
 «defaultlar bugungi xatti-harakat» qoidasidan ATAYLAB istisno: ikkalasi hech
 bir oqimni o'zgartirmaydi, faqat yangi yozuv qo'shadi) va `hours` (null =
-kiritilmagan). UI: «Sozlamalar → Mijoz boti → Botdagi imkoniyatlar». Platforma
-boti ham shunga qaraydi.
+kiritilmagan). UI: «Sozlamalar → Mijoz boti → Botdagi imkoniyatlar».
 
 **Buyurtma so'rovi — ALOHIDA jadval va sahifa** (`customer_order_requests`,
 «Botdan so'rovlar», `/order-requests`, modul `modules/order-requests`).

@@ -9711,7 +9711,7 @@ export const en: TranslationSchema = {
       customerBot: {
         features: {
           title: 'Bot features',
-          description: 'What customers can do in the bot. The platform bot follows these settings too.',
+          description: 'What customers can do in the bot.',
           ordering: 'Accept orders via the bot',
           orderingHint: 'The customer sends a request via «Order» — it lands in «Bot requests», an operator calls and opens the order.',
           rating: 'Ask for a rating after an order closes',
@@ -9724,7 +9724,7 @@ export const en: TranslationSchema = {
         },
         title: 'Customer Telegram bot',
         description:
-          'Optional. If empty, customers use Cleanet. Your own bot is for customers only; staff stay on Cleanet.',
+          'Customers are served on Telegram only by your company’s own bot: order requests, order status, payment, rating. The Cleanet bot is for staff only. Until a bot is connected, customers get no Telegram messages.',
         guideTitle: 'How to connect',
         guideDescription:
           'Create a customer bot in BotFather and link it here for your company.',
@@ -9740,9 +9740,9 @@ export const en: TranslationSchema = {
         healthTitle: '2. Status & checks',
         healthDescription: 'Whether the bot is on, connection works, and any errors.',
         enabled: 'Company customer bot is enabled',
-        disabledHint: 'Customers currently use the Cleanet platform bot.',
+        disabledHint: 'No bot connected — customers can’t order via the bot and get no Telegram messages.',
         disableHint:
-          'To disable, clear the username and save — customers return to Cleanet.',
+          'To disable, clear the username and save — Telegram messages to customers will stop.',
         statusOn: 'Enabled',
         statusOff: 'Disabled',
         statusOk: 'Connected',
@@ -10151,7 +10151,7 @@ export const en: TranslationSchema = {
     description: 'Control which notifications are sent and through which channel',
     save: 'Save',
     saved: 'Settings saved',
-    providerHint: 'Telegram messages are delivered by the Cleanet bot — to staff and customers alike (if the company connected its own customer bot, that one writes to customers). SMS is not sent yet: the provider is not connected.',
+    providerHint: 'Staff get Telegram messages from the Cleanet bot, customers — from the company’s own customer bot (without one, customers get no Telegram messages). SMS is not sent yet: the provider is not connected.',
     audiences: { staff: 'Staff', customer: 'Customers' },
     channels: {
       in_app: 'In-app',

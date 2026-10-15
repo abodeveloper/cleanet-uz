@@ -179,8 +179,8 @@ export function languageInlineRows() {
 }
 
 /**
- * Mijoz botining buyruqlar menyusi — korxona boti ham, platforma boti ham
- * SHU ro'yxatdan. Ilgari korxona botiga ro'yxat `companies.service` da
+ * Korxona mijoz botining buyruqlar menyusi — SHU ro'yxatdan (platforma
+ * boti xodimlar uchun, mijoz buyruqlari unda yo'q). Ilgari korxona botiga ro'yxat `companies.service` da
  * alohida qotirilgan edi va yangi buyruqlar u yerga yetmay qolgan.
  */
 export const CUSTOMER_BOT_COMMANDS: Record<
@@ -350,21 +350,15 @@ function menuBullets(ordering: boolean): string[] {
 export const CUSTOMER_COPY = {
   welcome: (
     brandName: string,
-    companyBot: boolean,
     opts: { ordering: boolean; contact?: ContactBits },
   ) =>
     [
       title('🧺', brandName),
       '',
-      companyBot
-        ? L(
-            `<b>${esc(brandName)}</b> mijozlari uchun rasmiy yordamchi.`,
-            `Официальный помощник для клиентов <b>${esc(brandName)}</b>.`,
-          )
-        : L(
-            'Gilam va parda yuvish xizmati uchun rasmiy yordamchi.',
-            'Официальный помощник службы стирки ковров и штор.',
-          ),
+      L(
+        `<b>${esc(brandName)}</b> mijozlari uchun rasmiy yordamchi.`,
+        `Официальный помощник для клиентов <b>${esc(brandName)}</b>.`,
+      ),
       '',
       title('🔗', L('Bog‘lanish', 'Подключение')),
       iconBullet(
@@ -372,23 +366,19 @@ export const CUSTOMER_COPY = {
         L('Telefon raqamingizni ulashing', 'Поделитесь номером телефона'),
       ),
       iconBullet('⌨️', L('Yoki raqamni yozib yuboring', 'Или напишите номер')),
-      ...(companyBot
-        ? [
-            '',
-            muted(
-              opts.ordering
-                ? L(
-                    'Bog‘lanmasdan ham buyurtma berishingiz, «Narxlar» va «Aloqa» ni ko‘rishingiz mumkin.',
-                    'Без подключения можно оформить заказ и посмотреть «Цены» и «Контакты».',
-                  )
-                : L(
-                    'Bog‘lanmasdan ham «Narxlar» va «Aloqa» ni ko‘rishingiz mumkin.',
-                    'Без подключения доступны «Цены» и «Контакты».',
-                  ),
+      '',
+      muted(
+        opts.ordering
+          ? L(
+              'Bog‘lanmasdan ham buyurtma berishingiz, «Narxlar» va «Aloqa» ni ko‘rishingiz mumkin.',
+              'Без подключения можно оформить заказ и посмотреть «Цены» и «Контакты».',
+            )
+          : L(
+              'Bog‘lanmasdan ham «Narxlar» va «Aloqa» ni ko‘rishingiz mumkin.',
+              'Без подключения доступны «Цены» и «Контакты».',
             ),
-            ...contactLines(brandName, opts.contact),
-          ]
-        : ['', muted(L('Pastdagi tugmani bosing.', 'Нажмите кнопку ниже.'))]),
+      ),
+      ...contactLines(brandName, opts.contact),
     ].join('\n'),
 
   linked: (fullName: string, companyName: string, ordering: boolean) =>
@@ -592,57 +582,6 @@ export const CUSTOMER_COPY = {
         : []),
     ].join('\n'),
 
-  useCompanyBot: (
-    companyName: string,
-    botUsername: string | null | undefined,
-    deepLink: string | null,
-  ) =>
-    [
-      title('🏢', companyName),
-      '',
-      L(
-        'Bu korxona o‘z Telegram botidan foydalanadi.',
-        'У этой компании свой Telegram-бот.',
-      ),
-      botUsername
-        ? iconLine('🤖', L('Bot', 'Бот'), `@${botUsername.replace(/^@/, '')}`)
-        : '',
-      deepLink
-        ? `\n<a href="${esc(deepLink)}">${L('Botni ochish', 'Открыть бота')}</a>`
-        : '',
-    ]
-      .filter(Boolean)
-      .join('\n'),
-
-  useCompanyBotsList: (lines: string[]) =>
-    [
-      title('🏢', L('Korxona botlari', 'Боты компаний')),
-      '',
-      L(
-        'Bu raqam korxonalarda topildi — ular o‘z botidan foydalanadi:',
-        'Номер найден в компаниях, у которых свой бот:',
-      ),
-      '',
-      ...lines.map((l) => bullet(l)),
-      '',
-      muted(
-        L(
-          'Kerakli botni ochib /start qiling.',
-          'Откройте нужного бота и нажмите /start.',
-        ),
-      ),
-    ].join('\n'),
-
-  pickCompany: () =>
-    [
-      title('🏢', L('Korxonani tanlang', 'Выберите компанию')),
-      '',
-      L(
-        'Bir nechta korxonada topildingiz. Qaysi biriga bog‘laysiz?',
-        'Вы найдены в нескольких компаниях. К какой подключиться?',
-      ),
-    ].join('\n'),
-
   accountTaken: () =>
     [
       title('⚠️', L('Band akkaunt', 'Аккаунт занят')),
@@ -650,25 +589,6 @@ export const CUSTOMER_COPY = {
       L(
         'Bu Telegram akkaunt boshqa mijozga bog‘langan.',
         'Этот Telegram-аккаунт привязан к другому клиенту.',
-      ),
-    ].join('\n'),
-
-  customerMissing: () =>
-    [
-      title('🔍', L('Mijoz topilmadi', 'Клиент не найден')),
-      '',
-      muted(L('Qayta urinib ko‘ring.', 'Попробуйте ещё раз.')),
-    ].join('\n'),
-
-  wrongCompany: () =>
-    [
-      title('🔍', L('Mijoz topilmadi', 'Клиент не найден')),
-      '',
-      muted(
-        L(
-          'Boshqa korxonaga tegishli yoki o‘chirilgan.',
-          'Относится к другой компании или удалён.',
-        ),
       ),
     ].join('\n'),
 

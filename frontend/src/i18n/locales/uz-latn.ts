@@ -9781,7 +9781,7 @@ export const uzLatn = {
       customerBot: {
         features: {
           title: 'Botdagi imkoniyatlar',
-          description: 'Mijoz botda nima qila olishi. Platforma boti ham shu sozlamaga qaraydi.',
+          description: 'Mijoz botda nima qila olishi.',
           ordering: 'Botdan buyurtma qabul qilish',
           orderingHint: 'Mijoz «Buyurtma berish» orqali so\'rov yuboradi — u «Botdan so\'rovlar» bo\'limiga tushadi, operator qo\'ng\'iroq qilib buyurtma ochadi.',
           rating: 'Buyurtma yopilgach baho so\'rash',
@@ -9794,7 +9794,7 @@ export const uzLatn = {
         },
         title: 'Mijoz Telegram boti',
         description:
-          'Ixtiyoriy. Bo‘sh qoldirilsa mijozlar Cleanet botidan foydalanadi. O‘z botingiz — faqat mijozlar uchun; xodimlar Cleanet botida qoladi.',
+          'Mijozlar bilan Telegram orqali faqat korxonangizning o‘z boti ishlaydi: buyurtma so‘rovi, buyurtma holati, to‘lov, baho. Cleanet boti — faqat xodimlar uchun. Bot ulanmaguncha mijozlarga Telegram xabari bormaydi.',
         guideTitle: 'Qanday ulanadi?',
         guideDescription:
           'Korxonangiz uchun alohida mijoz botini BotFather orqali yaratib, shu yerga ulang.',
@@ -9812,9 +9812,9 @@ export const uzLatn = {
         healthDescription:
           'Bot yoqilganmi, ulanish ishlayaptimi va xato bormi.',
         enabled: 'Korxona mijoz boti yoqilgan',
-        disabledHint: 'Hozir mijozlar platforma (Cleanet) botidan foydalanadi.',
+        disabledHint: 'Bot ulanmagan — mijozlar botdan buyurtma bera olmaydi va ularga Telegram xabari bormaydi.',
         disableHint:
-          'O‘chirish uchun username ni bo‘sh qoldirib saqlang — mijozlar yana Cleanet botiga qaytadi.',
+          'O‘chirish uchun username ni bo‘sh qoldirib saqlang — mijozlarga Telegram xabari to‘xtaydi.',
         statusOn: 'Yoqilgan',
         statusOff: 'O‘chirilgan',
         statusOk: 'Ulangan',
@@ -10224,7 +10224,7 @@ export const uzLatn = {
     description: 'Qaysi bildirishnomalar va qaysi kanal orqali borishini boshqaring',
     save: 'Saqlash',
     saved: 'Sozlamalar saqlandi',
-    providerHint: 'Telegram xabarlarini Cleanet boti yetkazadi — xodimlarga ham, mijozlarga ham (korxona o‘z mijoz botini ulagan bo‘lsa, mijozlarga o‘sha bot yozadi). SMS hozircha yuborilmaydi: provayder ulanmagan.',
+    providerHint: 'Xodimlarga Telegram xabarini Cleanet boti, mijozlarga — korxonaning o‘z mijoz boti yetkazadi (bot ulanmagan bo‘lsa mijozga Telegram xabari bormaydi). SMS hozircha yuborilmaydi: provayder ulanmagan.',
     audiences: { staff: 'Xodimlar', customer: 'Mijozlar' },
     channels: {
       in_app: 'Ilovada',

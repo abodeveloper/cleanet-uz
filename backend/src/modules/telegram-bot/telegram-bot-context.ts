@@ -8,7 +8,7 @@ export type TelegramBotRuntime = {
   companyId: string | null;
   token: string;
   botUsername: string | null;
-  /** platform = xodim + default mijoz; company = faqat shu korxona mijozlari */
+  /** platform = faqat xodimlar; company = faqat shu korxona mijozlari */
   kind: 'platform' | 'company';
 };
 

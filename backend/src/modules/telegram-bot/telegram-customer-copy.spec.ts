@@ -92,7 +92,7 @@ describe('buyruqlar menyusi — bitta manba', () => {
 
   it('har buyruq botda ishlov topadi', () => {
     const bot = readFileSync(
-      join(__dirname, 'telegram-bot.service.ts'),
+      join(__dirname, 'telegram-customer-bot.service.ts'),
       'utf8',
     );
     for (const { command } of CUSTOMER_BOT_COMMANDS.uz) {

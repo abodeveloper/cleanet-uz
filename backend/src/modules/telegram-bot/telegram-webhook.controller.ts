@@ -36,7 +36,7 @@ export class TelegramWebhookController {
     private readonly companyRepo: Repository<Company>,
   ) {}
 
-  /** Cleanet platforma boti (xodim + default mijoz). */
+  /** Cleanet platforma boti — faqat xodimlar (mijozlar korxona botida). */
   @Public()
   @Post('webhook')
   @HttpCode(200)

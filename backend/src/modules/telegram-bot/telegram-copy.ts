@@ -437,12 +437,38 @@ export const COPY = {
       bullet('Yoki xaritadan pin tanlab yuboring'),
     ].join('\n'),
 
-  staffUsePlatformBot: () =>
+  /**
+   * Platforma boti faqat xodimlar uchun. Mijoz bu yerga adashib kelsa —
+   * korxonasining botiga yuboriladi. Ikki tilda: u hali til tanlamagan
+   * mijoz bo'lishi mumkin.
+   */
+  platformNotStaff: () =>
     [
-      title('👷', 'Xodim boti'),
+      title('👷', 'Cleanet — xodimlar boti'),
       '',
-      'Xodim funksiyalari Cleanet platforma botida.',
-      muted('Korxona boti faqat mijozlar uchun.'),
+      'Bu bot korxona xodimlari uchun.',
+      'Mijoz bo‘lsangiz, buyurtma bergan korxonangizning Telegram botiga yozing.',
+      '',
+      muted(
+        'Xodim bo‘lsangiz: «Sozlamalar → Telegram» → «Telegramni bog‘lash».',
+      ),
+      '',
+      'Это бот для сотрудников компаний.',
+      'Если вы клиент, напишите в Telegram-бот вашей компании.',
+    ].join('\n'),
+
+  cancelled: () =>
+    [
+      title('↩️', 'Bekor qilindi'),
+      '',
+      muted('Yangi amalni menyudan boshlang.'),
+    ].join('\n'),
+
+  unknown: () =>
+    [
+      title('🤔', 'Tushunmadim'),
+      '',
+      'Menyudan tanlang yoki /yordam yuboring.',
     ].join('\n'),
 
   customerNotFoundSearch: () =>

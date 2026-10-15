@@ -233,8 +233,12 @@ export class CustomerBotRequestService {
           .getOne()
       : null;
 
+    // Chat faqat SHU korxona ichida band bo'lishi mumkin: boshqa korxonada
+    // shu odamning o'z mijoz yozuvi bo'lishi normal. Ilgari tekshiruv global
+    // edi va boshqa korxona mijozi bu yerda chatga jimgina ULANMASDI —
+    // keyingi /start da bot uni tanimay, raqamni qayta so'rardi.
     const chatTaken = await manager.findOne(Customer, {
-      where: { telegramChatId: input.chatId },
+      where: { telegramChatId: input.chatId, companyId: input.companyId },
       select: ['id'],
     });
     const linkChat = (c: Customer) => {
