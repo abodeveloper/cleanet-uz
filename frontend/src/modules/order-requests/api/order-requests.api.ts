@@ -11,6 +11,9 @@ export const orderRequestsApi = {
   /** «Hozir qo'ng'iroq qilyapman» — boshqa operatorlar ko'radi. */
   calling: (id: string) =>
     api.post<{ ok: true }>(`/order-requests/${id}/calling`).then((r) => r.data),
+  /** Natijasiz yopildi — «qo'ng'iroq qilyapti» belgisini olish. */
+  releaseCalling: (id: string) =>
+    api.delete<{ ok: true }>(`/order-requests/${id}/calling`).then((r) => r.data),
 
   outcome: (id: string, data: OrderRequestOutcomeInput) =>
     api

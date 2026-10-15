@@ -587,7 +587,7 @@ export class TelegramCustomerFlowService {
 
   private async askWhen(chatId: string, draft: OrderDraft): Promise<void> {
     await this.saveDraft(chatId, FLOW.ORDER_WHEN, draft);
-    await this.api.sendMessage(chatId, CUSTOMER_COPY.orderAskWhen(), {
+    await this.api.sendMessage(chatId, CUSTOMER_COPY.orderAskWhen(draft.mode ?? null), {
       replyMarkup: this.api.inlineKeyboard([
         [
           { text: CUSTOMER_COPY.whenToday(), callback_data: 'ord:w:today' },
@@ -637,6 +637,7 @@ export class TelegramCustomerFlowService {
             : draft.when === 'tomorrow'
               ? CUSTOMER_COPY.whenTomorrow()
               : CUSTOMER_COPY.whenAgree(),
+        whenLabel: CUSTOMER_COPY.whenLabel(draft.mode ?? null),
         comment: draft.comment,
       }),
       {

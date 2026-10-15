@@ -47,7 +47,7 @@ export type BotOrderRequestResult =
 const WHEN_UZ: Record<BotRequestWhen, string> = {
   today: 'Bugun',
   tomorrow: 'Ertaga',
-  agree: 'Operator bilan kelishadi',
+  agree: 'qo‘ng‘iroqda kelishiladi',
 };
 
 /**
@@ -296,7 +296,15 @@ export class CustomerBotRequestService {
       ...(input.services.length
         ? [`Xizmatlar: ${input.services.map((x) => x.name).join(', ')}`]
         : []),
-      `Qulay vaqt: ${WHEN_UZ[input.when]}`,
+      // NIMANING vaqti — aniq: «Qulay vaqt» deyilganda nima so'ralgani
+      // tushunarsiz edi.
+      `${
+        input.fulfillmentMode === OrderFulfillmentMode.ON_SITE
+          ? 'Usta kelishi'
+          : input.fulfillmentMode === OrderFulfillmentMode.WORKSHOP
+            ? 'Olib ketish'
+            : 'Vaqt'
+      }: ${WHEN_UZ[input.when]}`,
       "Qo'ng'iroq qilib buyurtma oching",
     ].join(' · ');
 

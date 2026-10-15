@@ -4,6 +4,7 @@ export {
   useMarkOrderRequestCalling,
   useOrderRequestCounts,
   useOrderRequestOutcome,
+  useReleaseOrderRequestCalling,
   useUnblockOrderRequest,
 } from './hooks/useOrderRequests';
 export {

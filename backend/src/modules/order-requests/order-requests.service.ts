@@ -173,6 +173,21 @@ export class OrderRequestsService {
     return { ok: true };
   }
 
+  /**
+   * Oyna natijasiz yopildi — belgini olib tashlaydi. Aks holda boshqa
+   * operatorlar 10 daqiqa davomida «X hozir qo'ng'iroq qilyapti» ni ko'rib,
+   * aslida hech kim gaplashmayotgan mijozni kutib turardi. Faqat O'Z
+   * belgisi: boshqaning belgisini bekorga o'chirib yubormasin.
+   */
+  async releaseCalling(id: string, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    await this.repo.update(
+      { id, companyId, status: 'pending', callingById: user.userId },
+      { callingById: null, callingAt: null },
+    );
+    return { ok: true };
+  }
+
   async outcome(id: string, dto: OrderRequestOutcomeDto, user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
     const request = await this.repo.findOne({

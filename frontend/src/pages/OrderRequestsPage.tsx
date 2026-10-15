@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Ban,
   CalendarClock,
   CheckCircle2,
-  Clock,
+  Copy,
   Inbox,
+  MapPin,
+  Phone,
   PhoneCall,
   PhoneMissed,
   ShieldAlert,
@@ -28,7 +30,6 @@ import {
 import { UserAvatar } from '@/components/common/UserAvatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import {
   Dialog,
   DialogBody,
@@ -38,12 +39,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { useUrlTabs } from '@/hooks/useUrlTabs';
 import { useFormatDate, useTranslation } from '@/i18n';
-import { toDatetimeLocalValue } from '@/lib/format-date';
 import { formatPhoneOrDash, toTelHref } from '@/lib/phone';
 import { cn, formatMoney } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth-store';
@@ -54,6 +53,7 @@ import {
   useMarkOrderRequestCalling,
   useOrderRequestCounts,
   useOrderRequestOutcome,
+  useReleaseOrderRequestCalling,
   useUnblockOrderRequest,
   type OrderRequest,
   type OrderRequestDeclineReason,
@@ -63,6 +63,10 @@ import {
 const VIEWS: readonly OrderRequestView[] = ['open', 'closed'];
 
 type T = (key: string, params?: Record<string, string | number>) => string;
+
+type Mode = 'workshop' | 'on_site' | 'none';
+
+const modeOf = (r: OrderRequest): Mode => r.fulfillmentMode ?? 'none';
 
 /** Kutish uzaygani sari rang: 30 daqiqagacha odatiy, 2 soatgacha sariq, keyin qizil. */
 function waitingTone(since: string): string {
@@ -81,9 +85,21 @@ function waitingLabel(since: string, t: T): string {
   return t('orderRequests.waiting.days', { count: Math.floor(hours / 24) });
 }
 
-/** So'rovning BITTA jumla bilan mazmuni — «nima so'radi?». */
-function requestHeadline(request: OrderRequest, t: T): string {
-  return t(`orderRequests.headline.${request.fulfillmentMode ?? 'none'}`);
+/**
+ * «Qachon?» — NIMANING vaqti ekani bilan: sexda «Olib ketish: Bugun»,
+ * joyida «Usta kelishi: Ertaga». Ilgari «Qachon: Operator bilan
+ * kelishadi» yozilardi va nima so'ralgani tushunarsiz edi.
+ */
+function whenText(r: OrderRequest, t: T): string {
+  return `${t(`orderRequests.whenLabel.${modeOf(r)}`)}: ${t(`orderRequests.when.${r.preferredWhen}`)}`;
+}
+
+/** «Sexda yuvish · Gilam, Parda» — so'rov bir qatorda. */
+function whatText(r: OrderRequest, t: T): string {
+  const services = r.services.length
+    ? r.services.map((s) => s.name).join(', ')
+    : t('orderRequests.unknown.servicesShort');
+  return `${t(`orderRequests.mode.${modeOf(r)}`)} · ${services}`;
 }
 
 /** Buyurtma formasidagi izoh — xizmatlar va mijoz gapi, operator tilida. */
@@ -94,7 +110,7 @@ function orderNotes(request: OrderRequest, t: T): string {
       `${t('orderRequests.rows.services')}: ${request.services.map((s) => s.name).join(', ')}`,
     );
   }
-  parts.push(`${t('orderRequests.rows.when')}: ${t(`orderRequests.when.${request.preferredWhen}`)}`);
+  parts.push(whenText(request, t));
   if (request.comment) parts.push(`${t('orderRequests.rows.comment')}: ${request.comment}`);
   return parts.join(' · ');
 }
@@ -131,39 +147,44 @@ export function OrderRequestsPage() {
         </div>
       </Tabs>
 
+      {/*
+        Ro'yxat — har so'rov BITTA ixcham qator (pochta qutisidagidek).
+        Ilgari har so'rov katta karta edi: bitta so'rov yarim ekranni
+        egallab, yonida bo'sh joy qolardi va ro'yxat ko'z bilan
+        qamralmasdi (foydalanuvchi ko'rsatgan).
+      */}
       <PaginatedListView<OrderRequest>
         queryKey={[...orderRequestKeys.all, 'page', view]}
         url="/order-requests"
         params={{ view }}
-        bare
         refetchInterval={view === 'open' ? 30_000 : false}
         loadingState={<LoadingState />}
         emptyTitle={t(`orderRequests.empty.${view}.title`)}
         emptyDescription={t(`orderRequests.empty.${view}.description`)}
       >
         {(rows) => (
-          // Tablar bilan BIR kenglikda: tor o'rta ustun keng tab qatori
-          // ostida «tushib qolgan» bo'lib ko'rinardi.
-          <div className="grid items-start gap-4 xl:grid-cols-2">
+          <ul className="divide-y divide-border">
             {rows.map((request) => (
-              <OrderRequestCard
+              <RequestRow
                 key={request.id}
                 request={request}
                 onCall={() => setCalling(request)}
               />
             ))}
-          </div>
+          </ul>
         )}
       </PaginatedListView>
 
-      <CallOutcomeDialog request={calling} onClose={() => setCalling(null)} />
+      {calling ? (
+        <CallDialog request={calling} onClose={() => setCalling(null)} />
+      ) : null}
     </div>
   );
 }
 
-// ─── Karta ─────────────────────────────────────────────────────────────
+// ─── Qator ─────────────────────────────────────────────────────────────
 
-function OrderRequestCard({
+function RequestRow({
   request,
   onCall,
 }: {
@@ -171,7 +192,6 @@ function OrderRequestCard({
   onCall: () => void;
 }) {
   const { t } = useTranslation();
-  const { formatDateTime } = useFormatDate();
   const open = request.status === 'pending';
   const customer = request.customer;
   const tel = toTelHref(customer.phoneNumber);
@@ -179,132 +199,139 @@ function OrderRequestCard({
     ? `https://www.google.com/maps?q=${request.location.lat},${request.location.lng}`
     : null;
   const address = request.addressText ?? customer.address ?? null;
-  // Qayta qo'ng'iroq vaqti bo'lsa kutish shundan sanaladi.
-  const waitingSince =
-    request.callbackAt && new Date(request.callbackAt).getTime() <= Date.now()
-      ? request.callbackAt
-      : request.createdAt;
-  const futureCallback =
-    request.callbackAt && new Date(request.callbackAt).getTime() > Date.now();
-
-  const when =
-    open && !futureCallback ? (
-      <span
-        className={cn(
-          'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium',
-          waitingTone(waitingSince),
-        )}
-        title={formatDateTime(request.createdAt)}
-      >
-        <Clock className="size-3.5" />
-        {waitingLabel(waitingSince, t)}
-      </span>
-    ) : (
-      <span className="whitespace-nowrap text-xs text-muted-foreground">
-        {formatDateTime(request.createdAt)}
-      </span>
-    );
+  const someoneCalling = open && request.calling;
 
   return (
-    <Card className={cn('overflow-hidden', !open && 'opacity-90')}>
-      <CardContent className="p-0">
-        {/* 1. KIM — va mijoz kimligi haqida kontekst (yangi / doimiy). */}
-        <div className="flex items-start gap-3 p-5 pb-4">
-          <UserAvatar
-            fullName={customer.fullName}
-            className="size-11"
-            fallbackClassName="bg-primary/10 text-base font-semibold text-primary"
-          />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-base font-semibold leading-tight">
-              {customer.fullName}
-            </p>
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-              {tel ? (
-                <a href={tel} className="whitespace-nowrap tabular-nums hover:text-primary">
-                  {formatPhoneOrDash(customer.phoneNumber)}
-                </a>
-              ) : (
-                <span className="whitespace-nowrap">{formatPhoneOrDash(customer.phoneNumber)}</span>
-              )}
-              <CustomerContext request={request} />
-            </div>
-            <div className="mt-2 sm:hidden">{when}</div>
+    <li
+      className={cn(
+        'grid gap-x-6 gap-y-3 px-4 py-4 sm:px-5 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_auto] lg:items-center',
+        someoneCalling && 'bg-primary/4',
+      )}
+    >
+      {/* KIM */}
+      <div className="flex min-w-0 items-start gap-3">
+        <UserAvatar
+          fullName={customer.fullName}
+          className="size-10"
+          fallbackClassName="bg-primary/10 font-semibold text-primary"
+        />
+        <div className="min-w-0">
+          <p className="truncate font-semibold leading-tight">{customer.fullName}</p>
+          {tel ? (
+            <a
+              href={tel}
+              className="text-sm tabular-nums text-muted-foreground hover:text-primary"
+            >
+              {formatPhoneOrDash(customer.phoneNumber)}
+            </a>
+          ) : (
+            <span className="text-sm text-muted-foreground">
+              {formatPhoneOrDash(customer.phoneNumber)}
+            </span>
+          )}
+          <div className="mt-1 flex flex-wrap gap-1">
+            <CustomerContext request={request} />
           </div>
-          {/* Keng ekranda o'ngda; telefonda ism ostida — ismni siqmasin. */}
-          <div className="hidden shrink-0 sm:block">{when}</div>
         </div>
+      </div>
 
-        {/* 2. NIMA SO'RADI — jumla, so'ng yorliqli qatorlar. */}
-        <div className="border-y border-border/60 bg-muted/30 px-5 py-4">
-          <p className="font-medium">{requestHeadline(request, t)}</p>
-          <dl className="mt-3 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-2 text-sm">
-            <Row label={t('orderRequests.rows.services')}>
-              {request.services.length ? (
-                request.services.map((s) => s.name).join(', ')
-              ) : (
-                <Muted>{t('orderRequests.unknown.services')}</Muted>
-              )}
-            </Row>
-            <Row label={t('orderRequests.rows.when')}>
-              {t(`orderRequests.when.${request.preferredWhen}`)}
-            </Row>
-            <Row label={t('orderRequests.rows.address')}>
-              {address ? <span>{address}</span> : null}
-              {mapHref ? (
-                <a
-                  href={mapHref}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={cn('font-medium text-primary hover:underline', address && 'ml-2')}
-                >
-                  {t('orderRequests.openMap')}
-                </a>
-              ) : null}
-              {!address && !mapHref ? <Muted>{t('orderRequests.unknown.address')}</Muted> : null}
-            </Row>
-            {request.comment ? (
-              <Row label={t('orderRequests.rows.comment')}>
-                <span className="whitespace-pre-line">«{request.comment}»</span>
-              </Row>
-            ) : null}
-          </dl>
-        </div>
+      {/* NIMA SO'RADI */}
+      <div className="min-w-0 space-y-1 text-sm">
+        <p className="font-medium">{whatText(request, t)}</p>
+        {/* Ajratgich «·» yo'q — telefonda qator uzilganda u oxirida osilib
+            qolardi; manzilni ikonka o'zi ajratadi. */}
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-muted-foreground">
+          <span>{whenText(request, t)}</span>
+          {mapHref ? (
+            <a
+              href={mapHref}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+            >
+              <MapPin className="size-3.5" />
+              {address ?? t('orderRequests.openMap')}
+            </a>
+          ) : address ? (
+            <span className="inline-flex items-center gap-1">
+              <MapPin className="size-3.5" />
+              {address}
+            </span>
+          ) : null}
+        </p>
+        {request.comment ? (
+          <p className="line-clamp-2 text-muted-foreground" title={request.comment}>
+            «{request.comment}»
+          </p>
+        ) : null}
+        {open ? <OpenState request={request} /> : null}
+      </div>
 
-        {/* 3. HOLAT va AMAL. */}
-        <div className="space-y-3 p-5 pt-4">
-          {open ? <OpenState request={request} /> : <ClosedOutcome request={request} />}
-          {open ? (
-            <Button className="w-full sm:w-auto" onClick={onCall}>
+      {/* HOLAT va AMAL */}
+      <div className="flex flex-wrap items-center gap-3 lg:flex-col lg:items-end lg:gap-2">
+        {open ? (
+          <>
+            <WaitingChip request={request} />
+            <Button
+              variant={someoneCalling ? 'outline' : 'default'}
+              className="max-lg:flex-1"
+              onClick={onCall}
+            >
               <PhoneCall className="size-4" />
               {t('orderRequests.actions.call')}
             </Button>
-          ) : null}
-        </div>
-      </CardContent>
-    </Card>
+          </>
+        ) : (
+          <ClosedOutcome request={request} />
+        )}
+      </div>
+    </li>
   );
 }
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+function WaitingChip({ request }: { request: OrderRequest }) {
+  const { t } = useTranslation();
+  const { formatDateTime } = useFormatDate();
+  const futureCallback =
+    request.callbackAt && new Date(request.callbackAt).getTime() > Date.now();
+  if (futureCallback) {
+    return (
+      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+        <CalendarClock className="size-3.5" />
+        {t('orderRequests.state.callbackShort', {
+          when: formatDateTime(request.callbackAt!),
+        })}
+      </span>
+    );
+  }
+  // Qayta qo'ng'iroq vaqti kelgan bo'lsa kutish shundan sanaladi.
+  const since =
+    request.callbackAt && new Date(request.callbackAt).getTime() <= Date.now()
+      ? request.callbackAt
+      : request.createdAt;
   return (
-    <>
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="min-w-0">{children}</dd>
-    </>
+    <span
+      className={cn(
+        'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium',
+        waitingTone(since),
+      )}
+      title={formatDateTime(request.createdAt)}
+    >
+      {waitingLabel(since, t)}
+    </span>
   );
 }
 
-function Muted({ children }: { children: React.ReactNode }) {
-  return <span className="text-muted-foreground">{children}</span>;
-}
-
-/** «Yangi mijoz» yoki «Doimiy mijoz · 5 ta buyurtma» (+ qarz). */
+/** «Yangi mijoz» yoki «Doimiy · 5 ta buyurtma» (+ qarz). */
 function CustomerContext({ request }: { request: OrderRequest }) {
   const { t } = useTranslation();
   const c = request.customer;
   if (c.removed) {
-    return <span>· {t('orderRequests.customer.removed')}</span>;
+    return (
+      <span className="text-xs text-muted-foreground">
+        {t('orderRequests.customer.removed')}
+      </span>
+    );
   }
   return (
     <>
@@ -314,9 +341,9 @@ function CustomerContext({ request }: { request: OrderRequest }) {
           {t('orderRequests.customer.new')}
         </Badge>
       ) : (
-        <span className="whitespace-nowrap">
-          · {t('orderRequests.customer.regular', { count: c.ordersCount })}
-        </span>
+        <Badge variant="muted" className="whitespace-nowrap">
+          {t('orderRequests.customer.regularShort', { count: c.ordersCount })}
+        </Badge>
       )}
       {c.debt > 0 ? (
         <Badge variant="warning" className="whitespace-nowrap">
@@ -327,73 +354,36 @@ function CustomerContext({ request }: { request: OrderRequest }) {
   );
 }
 
-/** Ochiq so'rov holati: kim gaplashyapti, urinishlar, qayta qo'ng'iroq. */
+/** Ochiq so'rov: kim gaplashyapti, oxirgi urinish — qisqa qatorlar. */
 function OpenState({ request }: { request: OrderRequest }) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
-  const lines: React.ReactNode[] = [];
-
-  if (request.calling) {
-    lines.push(
-      <p key="calling" className="flex items-center gap-2 font-medium text-primary">
-        <PhoneCall className="size-4 animate-pulse" />
-        {t('orderRequests.state.calling', { name: request.calling.fullName })}
-      </p>,
-    );
-  }
-  if (request.callbackAt) {
-    const due = new Date(request.callbackAt).getTime() <= Date.now();
-    lines.push(
-      <p
-        key="callback"
-        className={cn('flex items-center gap-2', due ? 'font-medium text-amber-700 dark:text-amber-400' : '')}
-      >
-        <CalendarClock className="size-4" />
-        {t(due ? 'orderRequests.state.callbackDue' : 'orderRequests.state.callback', {
-          when: formatDateTime(request.callbackAt),
-        })}
-      </p>,
-    );
-  }
-  if (request.attemptLog.length) {
-    lines.push(
-      <ul key="log" className="space-y-1 text-muted-foreground">
-        {request.attemptLog.map((a, i) => (
-          <li key={`${a.at}-${i}`} className="flex gap-2">
-            <span className="tabular-nums">{formatDateTime(a.at)}</span>
-            <span>·</span>
-            <span>
-              {a.byName ? `${a.byName} — ` : ''}
-              {a.result === 'no_answer'
-                ? t('orderRequests.attempt.no_answer')
-                : t('orderRequests.attempt.callback', {
-                    when: a.callbackAt ? formatDateTime(a.callbackAt) : '—',
-                  })}
-            </span>
-          </li>
-        ))}
-      </ul>,
-    );
-  }
-  if (!lines.length) {
-    lines.push(
-      <p key="new" className="text-muted-foreground">
-        {t('orderRequests.state.notCalled')}
-      </p>,
-    );
-  }
+  const last = request.attemptLog[request.attemptLog.length - 1];
   return (
-    <div className="space-y-2 text-sm">
-      {request.attempts > 0 ? (
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+    <>
+      {request.calling ? (
+        <p className="flex items-center gap-1.5 font-medium text-primary">
+          <PhoneCall className="size-3.5 animate-pulse" />
+          {t('orderRequests.state.calling', { name: request.calling.fullName })}
+        </p>
+      ) : null}
+      {request.attempts > 0 && last ? (
+        <p className="text-xs text-muted-foreground">
           {t('orderRequests.state.attempts', {
             count: request.attempts,
             max: request.maxAttempts,
           })}
+          {' · '}
+          {formatDateTime(last.at)}
+          {last.byName ? ` · ${last.byName}` : ''}
+          {' — '}
+          {/* Qayta qo'ng'iroq vaqti o'ngdagi chipda — bu yerda takrorlanmaydi. */}
+          {last.result === 'no_answer'
+            ? t('orderRequests.attempt.no_answer')
+            : t('orderRequests.attempt.callbackAsked')}
         </p>
       ) : null}
-      {lines}
-    </div>
+    </>
   );
 }
 
@@ -414,7 +404,7 @@ function ClosedOutcome({ request }: { request: OrderRequest }) {
     switch (request.status) {
       case 'converted':
         return (
-          <span className="flex items-center gap-2 font-medium text-primary">
+          <span className="flex items-center gap-1.5 font-medium text-primary lg:justify-end">
             <CheckCircle2 className="size-4" />
             {t('orderRequests.closed.converted')}
             {request.order ? (
@@ -426,7 +416,7 @@ function ClosedOutcome({ request }: { request: OrderRequest }) {
         );
       case 'declined':
         return (
-          <span className="flex items-center gap-2 font-medium">
+          <span className="flex items-center gap-1.5 font-medium lg:justify-end">
             <ThumbsDown className="size-4 text-muted-foreground" />
             {t('orderRequests.closed.declined')}
             {request.declineReason ? (
@@ -438,21 +428,21 @@ function ClosedOutcome({ request }: { request: OrderRequest }) {
         );
       case 'fake':
         return (
-          <span className="flex items-center gap-2 font-medium text-destructive">
+          <span className="flex items-center gap-1.5 font-medium text-destructive lg:justify-end">
             <ShieldAlert className="size-4" />
             {t('orderRequests.closed.fake')}
           </span>
         );
       case 'unreachable':
         return (
-          <span className="flex items-center gap-2 font-medium">
+          <span className="flex items-center gap-1.5 font-medium lg:justify-end">
             <PhoneMissed className="size-4 text-muted-foreground" />
             {t('orderRequests.closed.unreachable', { count: request.attempts })}
           </span>
         );
       default:
         return (
-          <span className="flex items-center gap-2 font-medium">
+          <span className="flex items-center gap-1.5 font-medium lg:justify-end">
             <Undo2 className="size-4 text-muted-foreground" />
             {t('orderRequests.closed.cancelled')}
           </span>
@@ -461,15 +451,17 @@ function ClosedOutcome({ request }: { request: OrderRequest }) {
   })();
 
   return (
-    <div className="space-y-1.5 text-sm">
+    <div className="space-y-1 text-sm lg:text-right">
       {head}
       {meta && request.status !== 'cancelled' ? (
-        <p className="text-muted-foreground">{meta}</p>
+        <p className="text-xs text-muted-foreground">{meta}</p>
       ) : null}
-      {request.note ? <p className="text-muted-foreground">«{request.note}»</p> : null}
+      {request.note ? (
+        <p className="text-xs text-muted-foreground">«{request.note}»</p>
+      ) : null}
       {request.status === 'fake' && request.blockedUntil ? (
-        <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
-          <Ban className="size-4" />
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground lg:justify-end">
+          <Ban className="size-3.5" />
           {t('orderRequests.closed.blocked', {
             date: formatDateAbsolute(request.blockedUntil),
           })}
@@ -492,11 +484,11 @@ function ClosedOutcome({ request }: { request: OrderRequest }) {
   );
 }
 
-// ─── Qo'ng'iroq natijasi ───────────────────────────────────────────────
+// ─── Qo'ng'iroq oynasi ─────────────────────────────────────────────────
 
 type Choice = 'agreed' | 'no_answer' | 'callback' | 'declined' | 'fake';
 
-const CHOICES: { value: Choice; icon: typeof Clock }[] = [
+const CHOICES: { value: Choice; icon: typeof PhoneCall }[] = [
   { value: 'agreed', icon: CheckCircle2 },
   { value: 'no_answer', icon: PhoneMissed },
   { value: 'callback', icon: CalendarClock },
@@ -504,64 +496,115 @@ const CHOICES: { value: Choice; icon: typeof Clock }[] = [
   { value: 'fake', icon: ShieldAlert },
 ];
 
-function quickTimes(t: T): { label: string; at: Date }[] {
-  const now = new Date();
-  const inHour = new Date(now.getTime() + 60 * 60_000);
-  const evening = new Date(now);
-  evening.setHours(18, 0, 0, 0);
-  const tomorrow = new Date(now);
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  tomorrow.setHours(10, 0, 0, 0);
-  return [
-    { label: t('orderRequests.outcome.quick.inHour'), at: inHour },
-    ...(evening.getTime() > inHour.getTime()
-      ? [{ label: t('orderRequests.outcome.quick.evening'), at: evening }]
-      : []),
-    { label: t('orderRequests.outcome.quick.tomorrow'), at: tomorrow },
-  ];
+/** Qayta qo'ng'iroq soatlari — ish kunining odatiy oralig'i. */
+const CALLBACK_HOURS = [9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20];
+
+function atDayHour(dayOffset: number, hour: number): Date {
+  const d = new Date();
+  d.setDate(d.getDate() + dayOffset);
+  d.setHours(hour, 0, 0, 0);
+  return d;
 }
 
 /**
- * «Qo'ng'iroq qilish» — oyna ochiladi, raqam bosiladigan bo'ladi va
- * boshqa operatorlar «X hozir qo'ng'iroq qilyapti» ni ko'radi. Gaplashib
- * bo'lgach NATIJA tanlanadi; har natijaning oqibati tanlov ostida yozilgan.
+ * Qayta qo'ng'iroq vaqti — KUN va SOAT tugmalari bilan. Ilgari brauzerning
+ * xom «dd.mm.yyyy, --:--» maydoni turardi: operator mijoz bilan
+ * gaplashayotganda uni to'ldirish noqulay edi.
  */
-function CallOutcomeDialog({
+function CallbackPicker({
+  value,
+  onChange,
+}: {
+  value: Date | null;
+  onChange: (d: Date) => void;
+}) {
+  const { t } = useTranslation();
+  const [day, setDay] = useState(0);
+  const [inHour] = useState(() => new Date(Date.now() + 60 * 60_000));
+  const now = Date.now();
+  const chip = (active: boolean) =>
+    cn(
+      'rounded-lg border px-3 py-1.5 text-sm tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+      active
+        ? 'border-primary bg-primary text-primary-foreground'
+        : 'border-border bg-background hover:bg-muted',
+    );
+  const same = (a: Date | null, b: Date) =>
+    !!a && Math.abs(a.getTime() - b.getTime()) < 60_000;
+
+  return (
+    <div className="space-y-2.5">
+      <p className="text-sm font-medium">{t('orderRequests.outcome.callbackPick')}</p>
+      <button
+        type="button"
+        className={chip(same(value, inHour))}
+        onClick={() => onChange(inHour)}
+      >
+        {t('orderRequests.outcome.quick.inHour')}
+      </button>
+      <div className="grid grid-cols-3 gap-1.5">
+        {[0, 1, 2].map((d) => (
+          <button
+            key={d}
+            type="button"
+            className={chip(day === d && !same(value, inHour))}
+            onClick={() => setDay(d)}
+          >
+            {t(`orderRequests.outcome.day.d${d}`)}
+          </button>
+        ))}
+      </div>
+      <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-6">
+        {CALLBACK_HOURS.map((h) => {
+          const at = atDayHour(day, h);
+          return (
+            <button
+              key={h}
+              type="button"
+              disabled={at.getTime() <= now}
+              className={chip(same(value, at))}
+              onClick={() => onChange(at)}
+            >
+              {String(h).padStart(2, '0')}:00
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * «Qo'ng'iroq qilish»: oyna ochiladi va boshqa operatorlar «X hozir
+ * qo'ng'iroq qilyapti» ni ko'radi (to'siq emas). Gaplashib bo'lgach
+ * NATIJA tanlanadi. Natijasiz yopilsa belgi OLIB TASHLANADI — aks holda
+ * hech kim gaplashmayotgan mijoz 10 daqiqa «band» ko'rinardi.
+ */
+function CallDialog({
   request,
   onClose,
 }: {
-  request: OrderRequest | null;
+  request: OrderRequest;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const { formatDateTime } = useFormatDate();
   const navigate = useNavigate();
   const markCalling = useMarkOrderRequestCalling();
+  const releaseCalling = useReleaseOrderRequestCalling();
   const save = useOrderRequestOutcome();
   const [choice, setChoice] = useState<Choice | null>(null);
-  const [callbackAt, setCallbackAt] = useState('');
+  const [callbackAt, setCallbackAt] = useState<Date | null>(null);
   const [reason, setReason] = useState<OrderRequestDeclineReason | null>(null);
   const [note, setNote] = useState('');
-  const requestId = request?.id;
   const { mutate: markCallingMutate } = markCalling;
 
-  // Oyna ochilishi = «qo'ng'iroq qilyapman» (har so'rovga bir marta).
   useEffect(() => {
-    if (requestId) markCallingMutate(requestId);
-  }, [requestId, markCallingMutate]);
+    markCallingMutate(request.id);
+  }, [request.id, markCallingMutate]);
 
-  const reset = () => {
-    setChoice(null);
-    setCallbackAt('');
-    setReason(null);
-    setNote('');
-  };
-  const close = () => {
-    reset();
-    onClose();
-  };
-
-  if (!request) return null;
   const tel = toTelHref(request.customer.phoneNumber);
+  const phone = formatPhoneOrDash(request.customer.phoneNumber);
   const lastAttempt = request.attempts + 1 >= request.maxAttempts;
   const canSave =
     choice === 'agreed' ||
@@ -570,19 +613,23 @@ function CallOutcomeDialog({
     (choice === 'callback' && !!callbackAt) ||
     (choice === 'declined' && !!reason);
 
+  const dismiss = () => {
+    releaseCalling.mutate(request.id);
+    onClose();
+  };
+
   const submit = async () => {
     if (!choice) return;
     if (choice === 'agreed') {
-      const href = buildOrderRequestOrderHref(request, orderNotes(request, t));
-      close();
-      navigate(href);
+      onClose();
+      navigate(buildOrderRequestOrderHref(request, orderNotes(request, t)));
       return;
     }
     await save.mutateAsync({
       id: request.id,
       data:
         choice === 'callback'
-          ? { result: 'callback', callbackAt: new Date(callbackAt).toISOString() }
+          ? { result: 'callback', callbackAt: callbackAt!.toISOString() }
           : choice === 'declined'
             ? { result: 'declined', declineReason: reason!, note: note.trim() || undefined }
             : choice === 'fake'
@@ -590,136 +637,147 @@ function CallOutcomeDialog({
               : { result: 'no_answer' },
     });
     toast.success(t(`orderRequests.toast.${choice}`));
-    close();
+    onClose();
   };
 
+  const hint = useMemo(() => {
+    if (!choice) return null;
+    const key =
+      choice === 'no_answer' && lastAttempt
+        ? 'orderRequests.outcome.no_answer.hintLast'
+        : `orderRequests.outcome.${choice}.hint`;
+    return t(key, { count: request.attempts + 1, max: request.maxAttempts });
+  }, [choice, lastAttempt, request.attempts, request.maxAttempts, t]);
+
+  const context = [
+    whenText(request, t),
+    request.attempts > 0
+      ? t('orderRequests.state.attempts', {
+          count: request.attempts,
+          max: request.maxAttempts,
+        })
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
   return (
-    <Dialog open onOpenChange={(o) => (!o ? close() : undefined)}>
+    <Dialog open onOpenChange={(o) => (!o ? dismiss() : undefined)}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{t('orderRequests.outcome.title')}</DialogTitle>
-          <DialogDescription>
-            {request.customer.fullName}
-            {tel ? (
-              <>
-                {' · '}
-                <a href={tel} className="font-semibold text-primary tabular-nums hover:underline">
-                  {formatPhoneOrDash(request.customer.phoneNumber)}
-                </a>
-              </>
-            ) : null}
-          </DialogDescription>
+          <DialogTitle>{request.customer.fullName}</DialogTitle>
+          <DialogDescription>{whatText(request, t)}</DialogDescription>
         </DialogHeader>
-        <DialogBody className="space-y-2">
-          <p className="text-sm text-muted-foreground">{t('orderRequests.outcome.question')}</p>
-          {CHOICES.map(({ value, icon: Icon }) => {
-            const selected = choice === value;
-            const hintKey =
-              value === 'no_answer' && lastAttempt
-                ? 'orderRequests.outcome.no_answer.hintLast'
-                : `orderRequests.outcome.${value}.hint`;
-            return (
-              <div
-                key={value}
-                className={cn(
-                  'rounded-xl border transition-colors',
-                  selected ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/50',
-                )}
+        <DialogBody className="space-y-5">
+          {/* 1. QO'NG'IROQ — raqam katta, bosiladigan. */}
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 rounded-xl border bg-muted/30 p-3">
+              <Phone className="size-5 shrink-0 text-primary" />
+              <span className="flex-1 text-lg font-semibold tabular-nums">{phone}</span>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                aria-label={t('orderRequests.call.copy')}
+                title={t('orderRequests.call.copy')}
+                onClick={async () => {
+                  await navigator.clipboard?.writeText(request.customer.phoneNumber);
+                  toast.success(t('orderRequests.call.copied'));
+                }}
               >
-                <button
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => setChoice(value)}
-                  className="flex w-full items-start gap-3 p-3 text-left"
-                >
-                  <Icon
+                <Copy className="size-4" />
+              </Button>
+              {tel ? (
+                <Button asChild size="sm">
+                  <a href={tel}>
+                    <PhoneCall className="size-4" />
+                    {t('orderRequests.call.dial')}
+                  </a>
+                </Button>
+              ) : null}
+            </div>
+            <p className="text-xs text-muted-foreground">{context}</p>
+          </div>
+
+          {/* 2. NATIJA */}
+          <div className="space-y-2">
+            <p className="text-sm font-medium">{t('orderRequests.outcome.question')}</p>
+            <div className="grid grid-cols-2 gap-2">
+              {CHOICES.map(({ value, icon: Icon }) => {
+                const selected = choice === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setChoice(value)}
                     className={cn(
-                      'mt-0.5 size-5 shrink-0',
-                      selected ? 'text-primary' : 'text-muted-foreground',
-                      value === 'fake' && selected && 'text-destructive',
+                      'flex items-center gap-2 rounded-lg border px-3 py-2.5 text-left text-sm font-medium transition-colors',
+                      value === 'agreed' && 'col-span-2',
+                      selected
+                        ? value === 'fake'
+                          ? 'border-destructive bg-destructive/5 text-destructive'
+                          : 'border-primary bg-primary/5 text-primary'
+                        : 'border-border hover:bg-muted/60',
                     )}
-                  />
-                  <span className="min-w-0">
-                    <span className="block font-medium">
-                      {t(`orderRequests.outcome.${value}.title`)}
-                    </span>
-                    <span className="block text-xs text-muted-foreground">
-                      {t(hintKey, { count: request.attempts + 1, max: request.maxAttempts })}
-                    </span>
-                  </span>
-                </button>
+                  >
+                    <Icon className="size-4 shrink-0" />
+                    {t(`orderRequests.outcome.${value}.title`)}
+                  </button>
+                );
+              })}
+            </div>
+            {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+          </div>
 
-                {selected && value === 'callback' ? (
-                  <div className="space-y-2 px-3 pb-3 pl-11">
-                    <div className="flex flex-wrap gap-1.5">
-                      {quickTimes(t).map((q) => (
-                        <Button
-                          key={q.label}
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setCallbackAt(toDatetimeLocalValue(q.at.toISOString()))}
-                        >
-                          {q.label}
-                        </Button>
-                      ))}
-                    </div>
-                    <Input
-                      type="datetime-local"
-                      value={callbackAt}
-                      onChange={(e) => setCallbackAt(e.target.value)}
-                      className="h-9 w-56"
-                    />
-                  </div>
-                ) : null}
+          {choice === 'callback' ? (
+            <CallbackPicker value={callbackAt} onChange={setCallbackAt} />
+          ) : null}
 
-                {selected && value === 'declined' ? (
-                  <div className="space-y-2 px-3 pb-3 pl-11">
-                    <div className="flex flex-wrap gap-1.5">
-                      {ORDER_REQUEST_DECLINE_REASONS.map((r) => (
-                        <button
-                          key={r}
-                          type="button"
-                          aria-pressed={reason === r}
-                          onClick={() => setReason(r)}
-                          className={cn(
-                            'rounded-full border px-3 py-1 text-sm transition-colors',
-                            reason === r
-                              ? 'border-primary bg-primary text-primary-foreground'
-                              : 'border-border hover:bg-muted',
-                          )}
-                        >
-                          {t(`orderRequests.declineReasons.${r}`)}
-                        </button>
-                      ))}
-                    </div>
-                    <Textarea
-                      rows={2}
-                      value={note}
-                      onChange={(e) => setNote(e.target.value)}
-                      placeholder={t('orderRequests.outcome.notePlaceholder')}
-                    />
-                  </div>
-                ) : null}
-
-                {selected && value === 'fake' ? (
-                  <div className="space-y-2 px-3 pb-3 pl-11">
-                    <InfoCallout tone="warning">{t('orderRequests.outcome.fake.warning')}</InfoCallout>
-                    <Textarea
-                      rows={2}
-                      value={note}
-                      onChange={(e) => setNote(e.target.value)}
-                      placeholder={t('orderRequests.outcome.notePlaceholder')}
-                    />
-                  </div>
-                ) : null}
+          {choice === 'declined' ? (
+            <div className="space-y-2">
+              <div className="flex flex-wrap gap-1.5">
+                {ORDER_REQUEST_DECLINE_REASONS.map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    aria-pressed={reason === r}
+                    onClick={() => setReason(r)}
+                    className={cn(
+                      'rounded-full border px-3 py-1 text-sm transition-colors',
+                      reason === r
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'border-border hover:bg-muted',
+                    )}
+                  >
+                    {t(`orderRequests.declineReasons.${r}`)}
+                  </button>
+                ))}
               </div>
-            );
-          })}
+              <Textarea
+                rows={2}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder={t('orderRequests.outcome.notePlaceholder')}
+              />
+            </div>
+          ) : null}
+
+          {choice === 'fake' ? (
+            <div className="space-y-2">
+              <InfoCallout tone="warning">{t('orderRequests.outcome.fake.warning')}</InfoCallout>
+              <Textarea
+                rows={2}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder={t('orderRequests.outcome.notePlaceholder')}
+              />
+            </div>
+          ) : null}
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={close}>
-            {t('common.actions.cancel')}
+          <Button variant="outline" onClick={dismiss}>
+            {t('orderRequests.call.close')}
           </Button>
           <Button
             disabled={!canSave || save.isPending}
@@ -728,7 +786,11 @@ function CallOutcomeDialog({
           >
             {choice === 'agreed'
               ? t('orderRequests.outcome.agreed.submit')
-              : t('orderRequests.outcome.save')}
+              : choice === 'callback' && callbackAt
+                ? t('orderRequests.outcome.callbackSubmit', {
+                    when: formatDateTime(callbackAt.toISOString()),
+                  })
+                : t('orderRequests.outcome.save')}
           </Button>
         </DialogFooter>
       </DialogContent>

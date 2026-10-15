@@ -668,20 +668,41 @@ export const CUSTOMER_COPY = {
         : []),
     ].join('\n'),
 
-  orderAskWhen: () =>
+  /**
+   * «Qachon?» — NIMA vaqti so'ralayotgani aniq aytiladi. Ilgari «Qachon
+   * qulay?» deyilardi va mijoz ham, operator ham nimaning vaqti ekanini
+   * tushunmasdi (foydalanuvchi ko'rsatgan): sexda — gilamni olib ketish,
+   * joyida — usta kelishi.
+   */
+  orderAskWhen: (mode: 'workshop' | 'on_site' | null) =>
     [
-      title('🕘', L('Qachon qulay?', 'Когда удобно?')),
+      title(
+        '🕘',
+        mode === 'on_site'
+          ? L('Usta qachon kelsin?', 'Когда приехать мастеру?')
+          : mode === 'workshop'
+            ? L('Gilamni qachon olib ketaylik?', 'Когда забрать ковёр?')
+            : L('Qachon kelaylik?', 'Когда приехать?'),
+      ),
       muted(
         L(
-          'Aniq vaqtni operator siz bilan kelishadi.',
-          'Точное время оператор согласует с вами.',
+          'Aniq soatni operator qo‘ng‘iroqda siz bilan kelishadi.',
+          'Точный час оператор согласует с вами по телефону.',
         ),
       ),
     ].join('\n'),
 
+  /** So'rov xulosasidagi yorliq — savol bilan bir xil ma'noda. */
+  whenLabel: (mode: 'workshop' | 'on_site' | null) =>
+    mode === 'on_site'
+      ? L('Usta kelishi', 'Приезд мастера')
+      : mode === 'workshop'
+        ? L('Olib ketish', 'Забрать')
+        : L('Vaqt', 'Время'),
+
   whenToday: () => L('Bugun', 'Сегодня'),
   whenTomorrow: () => L('Ertaga', 'Завтра'),
-  whenAgree: () => L('Operator bilan kelishaman', 'Договорюсь с оператором'),
+  whenAgree: () => L('Qo‘ng‘iroqda kelishamiz', 'Обсудим по телефону'),
 
   orderAskComment: () =>
     [
@@ -700,6 +721,7 @@ export const CUSTOMER_COPY = {
     services: string[];
     location: string | null;
     when: string;
+    whenLabel: string;
     comment: string | null;
   }) =>
     [
@@ -719,7 +741,7 @@ export const CUSTOMER_COPY = {
           L('Manzil', 'Адрес'),
           s.location ?? L('operator so‘raydi', 'уточнит оператор'),
         ),
-        fact(L('Qulay vaqt', 'Удобное время'), s.when),
+        fact(s.whenLabel, s.when),
         s.comment ? fact(L('Izoh', 'Комментарий'), s.comment) : '',
       ]),
       muted(

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -53,6 +54,18 @@ export class OrderRequestsController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.service.markCalling(id, user);
+  }
+
+  @Delete(':id/calling')
+  @Roles(...HANDLERS)
+  @ApiOperation({
+    summary: "Qo'ng'iroq natijasiz tugadi — «qo'ng'iroq qilyapti» belgisini olish",
+  })
+  releaseCalling(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.service.releaseCalling(id, user);
   }
 
   @Post(':id/outcome')

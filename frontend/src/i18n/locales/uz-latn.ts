@@ -418,6 +418,9 @@ export const uzLatn = {
         description: 'Natijasi yozilgan so\'rovlar shu yerda saqlanadi.',
       },
     },
+    mode: { workshop: 'Sexda yuvish', on_site: 'Joyida yuvish', none: 'Turi tanlanmagan' },
+    whenLabel: { workshop: 'Olib ketish', on_site: 'Usta kelishi', none: 'Vaqt' },
+    call: { dial: 'Qo\'ng\'iroq', copy: 'Raqamdan nusxa olish', copied: 'Raqam nusxalandi', close: 'Yopish' },
     waiting: {
       justNow: 'hozirgina',
       minutes: '{{count}} daqiqadan beri kutmoqda',
@@ -426,39 +429,30 @@ export const uzLatn = {
     },
     customer: {
       new: 'Yangi mijoz',
-      regular: 'Doimiy mijoz · {{count}} ta buyurtma',
+      regularShort: '{{count}} ta buyurtma',
       debt: 'Qarzi: {{amount}}',
       removed: 'mijoz yozuvi o\'chirilgan',
     },
-    headline: {
-      workshop: 'Gilamni olib ketib, sexda yuvishni so\'radi',
-      on_site: 'Uyiga kelib, joyida yuvishni so\'radi',
-      none: 'Buyurtma berdi — yuvish turini tanlamagan',
-    },
     rows: {
       services: 'Xizmat',
-      when: 'Qachon',
-      address: 'Manzil',
       comment: 'Mijoz izohi',
     },
     when: {
       today: 'Bugun',
       tomorrow: 'Ertaga',
-      agree: 'Operator bilan kelishadi',
+      agree: 'Qo\'ng\'iroqda kelishiladi',
     },
     unknown: {
-      services: 'Tanlamagan — qo\'ng\'iroqda aniqlang',
-      address: 'Ko\'rsatmagan — qo\'ng\'iroqda so\'rang',
+      servicesShort: 'xizmat tanlanmagan',
     },
     openMap: 'Xaritada ochish',
     state: {
-      notCalled: 'Hali hech kim qo\'ng\'iroq qilmagan',
       calling: '{{name}} hozir qo\'ng\'iroq qilyapti',
       attempts: '{{count}}/{{max}} urinish',
-      callback: 'Qayta qo\'ng\'iroq: {{when}}',
-      callbackDue: 'Qayta qo\'ng\'iroq vaqti keldi ({{when}})',
+      callbackShort: 'Qayta qo\'ng\'iroq: {{when}}',
     },
     attempt: {
+      callbackAsked: 'keyinroq qo\'ng\'iroq qilishni so\'radi',
       no_answer: 'javob bermadi',
       callback: 'keyinroq qo\'ng\'iroq qilishni so\'radi — {{when}}',
     },
@@ -468,7 +462,7 @@ export const uzLatn = {
     },
     outcome: {
       title: 'Qo\'ng\'iroq natijasi',
-      question: 'Gaplashib bo\'lgach natijani tanlang:',
+      question: 'Natija',
       agreed: {
         title: 'Kelishildi',
         hint: 'Buyurtma formasi so\'rov ma\'lumoti bilan ochiladi. Saqlangach mijozga botda «buyurtma ochildi» xabari boradi.',
@@ -494,9 +488,10 @@ export const uzLatn = {
       },
       quick: {
         inHour: '1 soatdan keyin',
-        evening: 'Bugun 18:00',
-        tomorrow: 'Ertaga 10:00',
       },
+      callbackPick: 'Qachon qayta qo\'ng\'iroq qilasiz?',
+      day: { d0: 'Bugun', d1: 'Ertaga', d2: 'Indinga' },
+      callbackSubmit: 'Eslatma: {{when}}',
       notePlaceholder: 'Izoh (ixtiyoriy)',
       save: 'Saqlash',
     },

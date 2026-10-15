@@ -420,6 +420,9 @@ export const ru: TranslationSchema = {
         description: 'Здесь хранятся заявки с отмеченным результатом.',
       },
     },
+    mode: { workshop: 'Стирка в цехе', on_site: 'Стирка на месте', none: 'Тип не выбран' },
+    whenLabel: { workshop: 'Забрать', on_site: 'Приезд мастера', none: 'Время' },
+    call: { dial: 'Позвонить', copy: 'Скопировать номер', copied: 'Номер скопирован', close: 'Закрыть' },
     waiting: {
       justNow: 'только что',
       minutes: 'ждёт {{count}} мин',
@@ -428,39 +431,30 @@ export const ru: TranslationSchema = {
     },
     customer: {
       new: 'Новый клиент',
-      regular: 'Постоянный клиент · заказов: {{count}}',
+      regularShort: 'заказов: {{count}}',
       debt: 'Долг: {{amount}}',
       removed: 'запись клиента удалена',
     },
-    headline: {
-      workshop: 'Просит забрать ковёр и постирать в цехе',
-      on_site: 'Просит приехать и постирать на месте',
-      none: 'Оставил заявку — вид стирки не выбран',
-    },
     rows: {
       services: 'Услуга',
-      when: 'Когда',
-      address: 'Адрес',
       comment: 'Комментарий',
     },
     when: {
       today: 'Сегодня',
       tomorrow: 'Завтра',
-      agree: 'Согласует с оператором',
+      agree: 'Договоримся по телефону',
     },
     unknown: {
-      services: 'Не выбрано — уточните при звонке',
-      address: 'Не указан — спросите при звонке',
+      servicesShort: 'услуга не выбрана',
     },
     openMap: 'Открыть на карте',
     state: {
-      notCalled: 'Ещё никто не звонил',
       calling: '{{name}} сейчас звонит',
       attempts: 'Попыток: {{count}}/{{max}}',
-      callback: 'Перезвонить: {{when}}',
-      callbackDue: 'Пора перезвонить ({{when}})',
+      callbackShort: 'Перезвонить: {{when}}',
     },
     attempt: {
+      callbackAsked: 'попросил перезвонить позже',
       no_answer: 'не ответил',
       callback: 'просил перезвонить — {{when}}',
     },
@@ -470,7 +464,7 @@ export const ru: TranslationSchema = {
     },
     outcome: {
       title: 'Результат звонка',
-      question: 'После разговора выберите результат:',
+      question: 'Результат',
       agreed: {
         title: 'Договорились',
         hint: 'Откроется форма заказа с данными заявки. После сохранения клиент получит в боте «заказ оформлен».',
@@ -496,9 +490,10 @@ export const ru: TranslationSchema = {
       },
       quick: {
         inHour: 'Через 1 час',
-        evening: 'Сегодня 18:00',
-        tomorrow: 'Завтра 10:00',
       },
+      callbackPick: 'Когда перезвонить?',
+      day: { d0: 'Сегодня', d1: 'Завтра', d2: 'Послезавтра' },
+      callbackSubmit: 'Напомнить: {{when}}',
       notePlaceholder: 'Комментарий (необязательно)',
       save: 'Сохранить',
     },

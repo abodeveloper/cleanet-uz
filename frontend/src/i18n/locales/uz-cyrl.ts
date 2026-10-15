@@ -420,6 +420,9 @@ export const uzCyrl: TranslationSchema = {
         description: 'Натижаси ёзилган сўровлар шу йерда сақланади.',
       },
     },
+    mode: { workshop: 'Цехда ювиш', on_site: 'Жойида ювиш', none: 'Тури танланмаган' },
+    whenLabel: { workshop: 'Олиб кетиш', on_site: 'Уста келиши', none: 'Вақт' },
+    call: { dial: 'Қўнғироқ', copy: 'Рақамдан нусха олиш', copied: 'Рақам нусхаланди', close: 'Ёпиш' },
     waiting: {
       justNow: 'ҳозиргина',
       minutes: '{{count}} дақиқадан бери кутмоқда',
@@ -428,39 +431,30 @@ export const uzCyrl: TranslationSchema = {
     },
     customer: {
       new: 'Янги мижоз',
-      regular: 'Доимий мижоз · {{count}} та буюртма',
+      regularShort: '{{count}} та буюртма',
       debt: 'Қарзи: {{amount}}',
       removed: 'мижоз ёзуви ўчирилган',
     },
-    headline: {
-      workshop: 'Гиламни олиб кетиб, сехда ювишни сўради',
-      on_site: 'Уйига келиб, жойида ювишни сўради',
-      none: 'Буюртма берди — ювиш турини танламаган',
-    },
     rows: {
       services: 'Хизмат',
-      when: 'Қачон',
-      address: 'Манзил',
       comment: 'Мижоз изоҳи',
     },
     when: {
       today: 'Бугун',
       tomorrow: 'Эртага',
-      agree: 'Оператор билан келишади',
+      agree: 'Қўнғироқда келишилади',
     },
     unknown: {
-      services: 'Танламаган — қўнғироқда аниқланг',
-      address: 'Кўрсатмаган — қўнғироқда сўранг',
+      servicesShort: 'хизмат танланмаган',
     },
     openMap: 'Харитада очиш',
     state: {
-      notCalled: 'Ҳали ҳеч ким қўнғироқ қилмаган',
       calling: '{{name}} ҳозир қўнғироқ қиляпти',
       attempts: '{{count}}/{{max}} уриниш',
-      callback: 'Қайта қўнғироқ: {{when}}',
-      callbackDue: 'Қайта қўнғироқ вақти келди ({{when}})',
+      callbackShort: 'Қайта қўнғироқ: {{when}}',
     },
     attempt: {
+      callbackAsked: 'кейинроқ қўнғироқ қилишни сўради',
       no_answer: 'жавоб бермади',
       callback: 'кейинроқ қўнғироқ қилишни сўради — {{when}}',
     },
@@ -470,7 +464,7 @@ export const uzCyrl: TranslationSchema = {
     },
     outcome: {
       title: 'Қўнғироқ натижаси',
-      question: 'Гаплашиб бўлгач натижани танланг:',
+      question: 'Натижа',
       agreed: {
         title: 'Келишилди',
         hint: 'Буюртма формаси сўров маълумоти билан очилади. Сақлангач мижозга ботда «буюртма очилди» хабари боради.',
@@ -496,9 +490,10 @@ export const uzCyrl: TranslationSchema = {
       },
       quick: {
         inHour: '1 соатдан кейин',
-        evening: 'Бугун 18:00',
-        tomorrow: 'Эртага 10:00',
       },
+      callbackPick: 'Қачон қайта қўнғироқ қиласиз?',
+      day: { d0: 'Бугун', d1: 'Эртага', d2: 'Индинга' },
+      callbackSubmit: 'Эслатма: {{when}}',
       notePlaceholder: 'Изоҳ (ихтиёрий)',
       save: 'Сақлаш',
     },

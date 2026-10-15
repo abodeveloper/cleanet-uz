@@ -420,6 +420,9 @@ export const en: TranslationSchema = {
         description: 'Requests with a recorded result are kept here.',
       },
     },
+    mode: { workshop: 'Workshop wash', on_site: 'On-site wash', none: 'Type not chosen' },
+    whenLabel: { workshop: 'Pick-up', on_site: 'Visit', none: 'Time' },
+    call: { dial: 'Call', copy: 'Copy number', copied: 'Number copied', close: 'Close' },
     waiting: {
       justNow: 'just now',
       minutes: 'waiting {{count}} min',
@@ -428,39 +431,30 @@ export const en: TranslationSchema = {
     },
     customer: {
       new: 'New customer',
-      regular: 'Regular customer · {{count}} orders',
+      regularShort: '{{count}} orders',
       debt: 'Owes: {{amount}}',
       removed: 'customer record removed',
     },
-    headline: {
-      workshop: 'Wants the rug picked up and cleaned in the workshop',
-      on_site: 'Wants on-site cleaning at home',
-      none: 'Left a request — cleaning type not chosen',
-    },
     rows: {
       services: 'Service',
-      when: 'When',
-      address: 'Address',
       comment: 'Comment',
     },
     when: {
       today: 'Today',
       tomorrow: 'Tomorrow',
-      agree: 'Will agree with the operator',
+      agree: 'Agree by phone',
     },
     unknown: {
-      services: 'Not chosen — clarify on the call',
-      address: 'Not given — ask on the call',
+      servicesShort: 'no service chosen',
     },
     openMap: 'Open map',
     state: {
-      notCalled: 'Nobody has called yet',
       calling: '{{name}} is calling now',
       attempts: '{{count}}/{{max}} attempts',
-      callback: 'Call back: {{when}}',
-      callbackDue: 'Time to call back ({{when}})',
+      callbackShort: 'Call back: {{when}}',
     },
     attempt: {
+      callbackAsked: 'asked to call back later',
       no_answer: 'no answer',
       callback: 'asked to call back — {{when}}',
     },
@@ -470,7 +464,7 @@ export const en: TranslationSchema = {
     },
     outcome: {
       title: 'Call result',
-      question: 'After the call, choose the result:',
+      question: 'Outcome',
       agreed: {
         title: 'Agreed',
         hint: 'The order form opens with the request data. Once saved, the customer gets «order opened» in the bot.',
@@ -496,9 +490,10 @@ export const en: TranslationSchema = {
       },
       quick: {
         inHour: 'In 1 hour',
-        evening: 'Today 18:00',
-        tomorrow: 'Tomorrow 10:00',
       },
+      callbackPick: 'When to call back?',
+      day: { d0: 'Today', d1: 'Tomorrow', d2: 'Day after' },
+      callbackSubmit: 'Remind: {{when}}',
       notePlaceholder: 'Note (optional)',
       save: 'Save',
     },

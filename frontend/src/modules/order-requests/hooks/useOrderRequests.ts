@@ -30,6 +30,10 @@ export function useMarkOrderRequestCalling() {
   return useInvalidating((id: string) => orderRequestsApi.calling(id));
 }
 
+export function useReleaseOrderRequestCalling() {
+  return useInvalidating((id: string) => orderRequestsApi.releaseCalling(id));
+}
+
 export function useOrderRequestOutcome() {
   return useInvalidating((vars: { id: string; data: OrderRequestOutcomeInput }) =>
     orderRequestsApi.outcome(vars.id, vars.data),

@@ -3234,9 +3234,20 @@ kalit bo'lib chiqqan edi — foydalanuvchi rad etgan. Migratsiya
 - yangi mijoz faqat Telegram «Raqamni ulashish» (`contact.user_id ===
   from.id`) bilan yaratiladi; bir mijozda bitta ochiq so'rov (advisory
   lock bilan — «Yuborish» ikki marta bosilsa ham);
-- kartada so'rov BITTA JUMLA (`headline`) + yorliqli qatorlar (xizmat,
-  qachon, manzil, izoh) va mijoz konteksti (yangi / doimiy · N buyurtma ·
-  qarz). Yorliqsiz chiplar «tushunarsiz» deb rad etilgan;
+- ro'yxat — har so'rov BITTA ixcham qator (kim | nima so'radi | kutish +
+  tugma), telefonda ustma-ust. Avval katta karta edi va bitta so'rov yarim
+  ekranni egallardi (foydalanuvchi rad etgan). Qatorda: «Sexda yuvish ·
+  Gilam», ostida «Olib ketish: Bugun» + manzil, izoh, oxirgi urinish;
+- **«Qachon» — NIMANING vaqti bilan** (`orderRequests.whenLabel`): sexda
+  «Olib ketish», joyida «Usta kelishi». Avval «Qachon: Operator bilan
+  kelishadi» / botda «Qachon qulay?» edi va nima so'ralgani tushunarsiz
+  edi. Bot savoli ham shunday (`orderAskWhen(mode)`), xodim xabari ham;
+- qo'ng'iroq oynasi: katta raqam (nusxa / qo'ng'iroq), 5 natija ixcham
+  to'rda, izoh faqat tanlanganda; qayta qo'ng'iroq vaqti KUN va SOAT
+  tugmalari bilan (brauzerning xom datetime maydoni EMAS);
+- oyna NATIJASIZ yopilsa «X qo'ng'iroq qilyapti» belgisi olinadi
+  (`DELETE /order-requests/:id/calling`, faqat o'z belgisi) — aks holda
+  hech kim gaplashmayotgan mijoz 10 daqiqa «band» ko'rinardi;
 - konversiyada mijozga botda «#N buyurtma ochildi» xabari;
 - menyu bandi faqat `NavFlags.orderRequests === true` (branding
   `botOrderingEnabled`) — mobil bayroq uzatmaydi, ekrani hali yo'q;
