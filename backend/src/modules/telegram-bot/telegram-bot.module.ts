@@ -15,7 +15,6 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { PaymentsModule } from '../payments/payments.module';
 import { CustomerBotRequestService } from './customer-bot-request.service';
 import { CustomerRatingService } from './customer-rating.service';
-import { CustomerBotCommandsSync } from './customer-bot-commands.sync';
 import { TelegramCustomerFlowService } from './telegram-customer-flow.service';
 import { OrdersModule } from '../orders/orders.module';
 import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
@@ -61,7 +60,6 @@ import { PlatformTelegramController } from './platform-telegram.controller';
     TelegramOnSiteTasksService,
     CustomerBotRequestService,
     CustomerRatingService,
-    CustomerBotCommandsSync,
     TelegramCustomerFlowService,
     TelegramBotService,
     TelegramCustomerBotService,

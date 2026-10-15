@@ -1,3 +1,4 @@
+import { CustomerBotHealer } from './customer-bot-healer';
 import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { SecurityAuditModule } from '../../common/services/security-audit.module';
@@ -24,7 +25,7 @@ import { CompaniesService } from './companies.service';
     FaceAuthModule,
   ],
   controllers: [CompaniesController],
-  providers: [CompaniesService],
+  providers: [CompaniesService, CustomerBotHealer],
   exports: [CompaniesService],
 })
 export class CompaniesModule {}

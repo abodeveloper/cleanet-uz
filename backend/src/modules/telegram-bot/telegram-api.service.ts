@@ -285,6 +285,29 @@ export class TelegramApiService {
     return { ok: result.ok, description: result.description };
   }
 
+  /**
+   * Bot profilidagi joriy qiymat (`getMyName` / `getMyDescription` /
+   * `getMyShortDescription`). Server ishga tushganda faqat FARQ bo'lsa
+   * yozish uchun: `setMyName` Telegramda qattiq cheklangan.
+   */
+  async getMyProfileText(
+    field: 'name' | 'description' | 'short_description',
+    tokenOverride?: string | null,
+  ): Promise<string | null> {
+    const method =
+      field === 'name'
+        ? 'getMyName'
+        : field === 'description'
+          ? 'getMyDescription'
+          : 'getMyShortDescription';
+    const result = await this.callApi(method, {}, tokenOverride);
+    if (!result.ok || !result.result || typeof result.result !== 'object') {
+      return null;
+    }
+    const value = (result.result as Record<string, unknown>)[field];
+    return typeof value === 'string' ? value : '';
+  }
+
   async getWebhookInfo(
     tokenOverride?: string | null,
   ): Promise<Record<string, unknown> | null> {

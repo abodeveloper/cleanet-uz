@@ -3259,8 +3259,25 @@ qiladi — yordamchi funksiya eksporti production deployni yiqitgan
 
 **Buyruqlar menyusi BITTA manba** — `CUSTOMER_BOT_COMMANDS` (uz + ru);
 korxona botiga `companies.service` (saqlashda) va server ishga tushganda
-`CustomerBotCommandsSync` yozadi. Ilgari ro'yxat ikki joyda qotirilgan
+`CustomerBotHealer` yozadi. Ilgari ro'yxat ikki joyda qotirilgan
 edi va yangi buyruqlar korxona botining menyusiga yetmagan.
+
+**Deploy'dan keyin bot O'ZI tuzaladi** (`CustomerBotHealer` →
+`CompaniesService.healCustomerBots`, FAQAT `NODE_ENV=production`): webhook
+manzili kutilganidan farq qilsa qayta ulanadi, buyruqlar yoziladi, tavsif /
+qisqa tavsif / nom esa faqat FARQ bo'lsa (`setMyName` Telegramda qattiq
+cheklangan; profil rasmi faqat saqlashda). Profil matni BITTA joyda —
+`customerBotProfile` (saqlash ham, tekshiruv ham). Ilgari bularning
+hammasi faqat «Botni saqlash» da yozilardi.
+
+**Lokal muhit ishlayotgan serverning botini O'G'IRLAMAYDI.** Bitta tokenda
+webhook BITTA. Lokal bazada production tokeni bo'lgan: lokalda «Saqlash»
+webhook'ni ngrok'ga ko'chirgan va serverdagi bot «eski holatda» qolib,
+faqat serverda qayta saqlash tuzatgan (foydalanuvchi topgan). Endi
+production bo'lmagan muhitda `webhookOwnedElsewhere` bot boshqa (vaqtinchalik
+bo'lmagan — `DEV_WEBHOOK_HOST`) serverga ulangan bo'lsa webhook'ni
+ko'chirmaydi va «test bot oching» deydi; healer ham lokalda ishlamaydi.
+Guard: `companies/customer-bot-healer.spec.ts`.
 
 **Baho** — `orders.customer_rating` (+ izoh), bir marta (`IsNull` sharti
 bilan update). Hodisa `CUSTOMER_RATED` jurnalga; ≤ `LOW_RATING_MAX` (3) da

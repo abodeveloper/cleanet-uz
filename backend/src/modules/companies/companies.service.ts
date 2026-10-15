@@ -9,7 +9,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, In, IsNull, Not, Repository } from 'typeorm';
 import {
   DomainAuditAction,
   DomainAuditEntityType,
@@ -81,8 +81,11 @@ import { UpdateCompanyProfileDto } from './dto/company-profile.dto';
 import { FaceAuthService } from '../face-auth/face-auth.service';
 import { CompaniesListQueryDto } from './dto/companies-list-query.dto';
 import {
+  BOT_OWNED_ELSEWHERE_MESSAGE,
   companyBotDeepLink,
   companyHasCustomerBot,
+  customerBotProfile,
+  DEV_WEBHOOK_HOST,
 } from './company-telegram.util';
 
 type TelegramBotHealth = {
@@ -801,6 +804,10 @@ export class CompaniesService {
       webhookOk = false;
       webhookMessage =
         'Ulanish avtomatik sozlanmadi — Cleanet yordamiga murojaat qiling.';
+    } else if (await this.webhookOwnedElsewhere(token, url)) {
+      // Lokal muhitda ishlayotgan serverning botini o'g'irlamaslik uchun.
+      webhookOk = false;
+      webhookMessage = BOT_OWNED_ELSEWHERE_MESSAGE;
     } else {
       const webhook = await this.telegramApi.setWebhook(url, secret, token);
       webhookOk = webhook.ok;
@@ -820,31 +827,16 @@ export class CompaniesService {
     );
     await this.telegramApi.setMyCommands(CUSTOMER_BOT_COMMANDS.ru, token, 'ru');
 
-    const contactBits = [
-      company.customerPhone?.trim() || company.phone?.trim()
-        ? `Tel: ${(company.customerPhone?.trim() || company.phone?.trim())!}`
-        : null,
-      company.address?.trim() ? `Manzil: ${company.address.trim()}` : null,
-    ].filter(Boolean);
-    const contactHint = contactBits.length ? ` ${contactBits.join('. ')}.` : '';
-    const customDesc = company.telegramBotDescription?.trim() || '';
-    const botDescription =
-      customDesc ||
-      `${company.name} mijozlari uchun rasmiy yordamchi bot.${contactHint} Buyurtma holati va joylashuvni shu yerdan kuzating.`;
-    // Qisqa description (chat ro‘yxati / profil ostidagi matn) — custom bo‘lsa undan
-    const shortDescription = customDesc
-      ? customDesc.slice(0, 120)
-      : `${company.name} — mijoz boti`;
-
+    const profile = customerBotProfile(company);
     const description = await this.telegramApi.setMyDescription(
-      botDescription,
+      profile.description,
       token,
     );
     const short = await this.telegramApi.setMyShortDescription(
-      shortDescription,
+      profile.shortDescription,
       token,
     );
-    const nameResult = await this.telegramApi.setMyName(company.name, token);
+    const nameResult = await this.telegramApi.setMyName(profile.name, token);
     const photoResult = await this.syncCompanyBotPhoto(company, token);
 
     const profileOk = description.ok && short.ok;
@@ -870,6 +862,95 @@ export class CompaniesService {
             ? `Webhook xato. Description: ${profileOk ? 'OK' : 'xato'}`
             : null),
     };
+  }
+
+  /**
+   * Lokal (production bo'lmagan) server ishlayotgan serverning botiga
+   * ulanmoqchimi? Bitta bot tokenida webhook BITTA: lokal bazada production
+   * botining tokeni bo'lsa, lokalda «Saqlash» webhook'ni o'ziga ko'chirib,
+   * haqiqiy mijozlarning xabarlari serverga yetmay qolardi (production'da
+   * bot «eski» bo'lib qolgan, faqat serverda qayta saqlash tuzatardi).
+   * Bo'sh, xuddi shu yoki vaqtinchalik (ngrok, localhost) manzildan
+   * ko'chirishga ruxsat — test bot bilan ishlash odatdagidek.
+   */
+  private async webhookOwnedElsewhere(
+    token: string,
+    expectedUrl: string,
+  ): Promise<boolean> {
+    if (process.env.NODE_ENV === 'production') return false;
+    const info = await this.telegramApi.getWebhookInfo(token);
+    const current = typeof info?.url === 'string' ? info.url : '';
+    if (!current) return false;
+    const host = (u: string) => {
+      try {
+        return new URL(u).hostname;
+      } catch {
+        return '';
+      }
+    };
+    const currentHost = host(current);
+    if (currentHost === host(expectedUrl)) return false;
+    return !DEV_WEBHOOK_HOST.test(currentHost);
+  }
+
+  /**
+   * Production server ishga tushganda korxona botlarini o'zi tuzatadi:
+   * webhook manzili, buyruqlar menyusi, tavsif va nom. Ilgari bular faqat
+   * rahbar «Botni saqlash» ni bosganda yozilardi — deploy'dan keyin bot
+   * eski holatda qolib ketardi. Profil maydonlari faqat FARQ bo'lsa
+   * yoziladi (`setMyName` Telegramda qattiq cheklangan); profil rasmi
+   * yuklanmaydi — u faqat saqlashda.
+   */
+  async healCustomerBots(): Promise<{ checked: number; fixed: number }> {
+    const companies = await this.companyRepo.find({
+      where: { telegramBotToken: Not(IsNull()), isActive: true },
+    });
+    let checked = 0;
+    let fixed = 0;
+    for (const company of companies) {
+      if (!companyHasCustomerBot(company)) continue;
+      checked += 1;
+      const token = company.telegramBotToken!.trim();
+      const secret = company.telegramWebhookSecret?.trim() || null;
+      let changed = false;
+
+      const url = await this.companyWebhookUrl(company.id);
+      if (url && secret) {
+        const info = await this.telegramApi.getWebhookInfo(token);
+        if (info && info.url !== url) {
+          const res = await this.telegramApi.setWebhook(url, secret, token);
+          if (res.ok) changed = true;
+          this.logger.warn(
+            `Company ${company.id}: webhook ${String(info.url || "(bo'sh)")} → ${url} (${res.ok ? 'tuzatildi' : res.description})`,
+          );
+        }
+      }
+
+      await this.telegramApi.setMyCommands(CUSTOMER_BOT_COMMANDS.uz, token);
+      await this.telegramApi.setMyCommands(CUSTOMER_BOT_COMMANDS.ru, token, 'ru');
+
+      const profile = customerBotProfile(company);
+      const fields: [
+        'name' | 'description' | 'short_description',
+        string,
+        () => Promise<{ ok: boolean }>,
+      ][] = [
+        ['description', profile.description, () =>
+          this.telegramApi.setMyDescription(profile.description, token)],
+        ['short_description', profile.shortDescription, () =>
+          this.telegramApi.setMyShortDescription(profile.shortDescription, token)],
+        ['name', profile.name, () =>
+          this.telegramApi.setMyName(profile.name, token)],
+      ];
+      for (const [field, expected, write] of fields) {
+        const current = await this.telegramApi.getMyProfileText(field, token);
+        if (current !== null && current !== expected) {
+          if ((await write()).ok) changed = true;
+        }
+      }
+      if (changed) fixed += 1;
+    }
+    return { checked, fixed };
   }
 
   /** Logo bor bo‘lsa Telegram profil rasmini yangilaydi; yo‘q bo‘lsa o‘chiradi. */
