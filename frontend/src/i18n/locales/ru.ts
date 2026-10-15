@@ -4672,7 +4672,6 @@ export const ru: TranslationSchema = {
       linkCopied: 'Ссылка скопирована',
       linkCopyFailed: 'Не удалось скопировать',
       afterCreate: 'После оплаты заказ обновится сам.',
-      validForMinutes: 'Оплатите примерно за {{minutes}} мин.',
       reconcileConfirmed: 'Оплата Click подтверждена',
       reconcileRejected: 'Ссылка Click закрыта',
       reconcileUnchanged: 'Click пока не ответил — проверьте позже',
@@ -6082,6 +6081,7 @@ export const ru: TranslationSchema = {
       onlineAdvanceCreated: 'Открыта ссылка аванса Click: {{amount}}',
       onlineAdvanceEdited: 'Сумма аванса Click изменена: {{amount}}',
       onlineAdvanceCancelled: 'Ссылка аванса Click отменена: {{amount}}',
+      onlineLinkNotPayable: 'Ссылка Click закрыта — эта сумма по заказу больше не к оплате: {{amount}}',
       onlineAdvanceExpired: 'Срок ссылки аванса Click истёк: {{amount}}',
       onlinePaymentExpired: 'Срок ссылки оплаты Click истёк: {{amount}}',
       advanceCancelled: 'Аванс отменён: {{amount}}',
@@ -6867,6 +6867,7 @@ export const ru: TranslationSchema = {
       advanceChannelOnlineHint: 'Click или Payme — покажите клиенту QR или ссылку',
       advanceCashOptional: 'Наличные (необязательно)',
       advanceClickOptional: 'Онлайн-оплата (необязательно)',
+      advanceOrderTotal: 'Сумма заказа: {{remaining}}. Аванс необязателен — укажите, сколько дал клиент.',
       advanceMixedHint:
         'Итого: {{remaining}}. Можно ссылку Click, наличные или оба сразу.',
       advanceHint: 'При выборе наличных вы сдаёте деньги в кассу офиса. Сумма любая.',
@@ -9481,11 +9482,6 @@ export const ru: TranslationSchema = {
             label: 'Расследование потери',
             hint: 'Решение ожидается за столько дней. 0 — без срока и напоминания.',
             unit: 'дн.',
-          },
-          click_link_minutes: {
-            label: 'Срок ссылки Click',
-            hint: 'Если не оплатят — ссылка закроется через столько минут. 0 — не закрывается сама.',
-            unit: 'мин',
           },
           urgent_wait_minutes: {
             label: 'Ожидание срочного',

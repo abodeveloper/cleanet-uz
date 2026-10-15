@@ -11,7 +11,6 @@ import {
   useOrderClickCheckout,
   useSendClickToBot,
 } from '@/modules/company-click';
-import { useCompanyBranding } from '@/modules/companies';
 import {
   Button,
   ConfirmSheet,
@@ -106,12 +105,8 @@ export function PendingClickPaySheet({
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const { data: branding } = useCompanyBranding();
   const cancel = useCancelAdvance();
   const checkout = useOrderClickCheckout();
-  const linkTtlMinutes = Number(
-    branding?.timingRules?.click_link_minutes ?? 60,
-  );
 
   const [url, setUrl] = useState(paymentUrl);
   const [linkAmount, setLinkAmount] = useState(amount);
@@ -313,11 +308,6 @@ export function PendingClickPaySheet({
         className="mt-4 text-center text-muted-foreground"
       >
         {t('payment.clickOnline.afterCreate')}
-        {linkTtlMinutes > 0
-          ? ` ${t('payment.clickOnline.validForMinutes', {
-              minutes: linkTtlMinutes,
-            })}`
-          : ''}
       </Text>
     </Sheet>
 

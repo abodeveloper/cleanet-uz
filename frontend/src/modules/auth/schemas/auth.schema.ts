@@ -144,7 +144,6 @@ export const companySettingsSchema = z
       promise_notice_days: numberInRange(0, 14),
       quality_call_hour: numberInRange(0, 23),
       loss_investigation_days: numberInRange(0, 60),
-      click_link_minutes: numberInRange(0, 1440),
       express_wait_minutes: numberInRange(5, 480),
       express_stage_minutes: numberInRange(5, 1440),
       urgent_wait_minutes: numberInRange(5, 480),

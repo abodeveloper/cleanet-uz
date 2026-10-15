@@ -66,16 +66,6 @@ export const COMPANY_TIMINGS = {
    * yotardi.
    */
   LOSS_INVESTIGATION_DAYS: 'loss_investigation_days',
-  /**
-   * Onlayn Click havolasi (avans/yakuniy) shuncha daqiqada to‘lanmasa
-   * avtomatik yopiladi. Prepare bo‘lgan (mijoz to‘lovni boshlagan) qator
-   * TEGLIMAYDI — pul olingan bo‘lishi mumkin.
-   *
-   * 0 — avto-yopish yo‘q.
-   * Defaulti 60 — haydovchi kartasida «kutilmoqda» abadiy qolmasin
-   * («defaultlar bugungi xatti-harakat» dan ATAYLAB istisno).
-   */
-  CLICK_LINK_MINUTES: 'click_link_minutes',
 } as const;
 
 export type CompanyTimingCode =
@@ -98,7 +88,6 @@ export const COMPANY_TIMING_DEFAULTS: Record<CompanyTimingCode, number> = {
   [COMPANY_TIMINGS.EXPRESS_LEAD_DAYS]: 1,
   [COMPANY_TIMINGS.PROMISE_HOUR]: 18,
   [COMPANY_TIMINGS.LOSS_INVESTIGATION_DAYS]: 3,
-  [COMPANY_TIMINGS.CLICK_LINK_MINUTES]: 60,
 };
 
 /** Ruxsat etilgan oraliq — sozlamada bema'ni qiymat saqlanib qolmasin. */
@@ -122,7 +111,6 @@ export const COMPANY_TIMING_LIMITS: Record<
   [COMPANY_TIMINGS.EXPRESS_LEAD_DAYS]: { min: 0, max: 30 },
   [COMPANY_TIMINGS.PROMISE_HOUR]: { min: 0, max: 23 },
   [COMPANY_TIMINGS.LOSS_INVESTIGATION_DAYS]: { min: 0, max: 60 },
-  [COMPANY_TIMINGS.CLICK_LINK_MINUTES]: { min: 0, max: 1440 },
 };
 
 export const COMPANY_TIMING_CODES = Object.keys(

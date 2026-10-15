@@ -3,8 +3,8 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { PaymentsService } from './payments.service';
 
 /**
- * Onlayn Click PENDING tozalash — obuna Click TTL bilan bir xil g‘oya,
- * lekin buyurtma to‘lovlari uchun (korxona `click_link_minutes`).
+ * Onlayn Click PENDING tozalash: to'lab bo'lmaydigan havola yopiladi,
+ * qolganlari faqat `CLICK_LINK_MAX_AGE_DAYS` dan keyin (axlat).
  */
 @Injectable()
 export class PaymentSchedulerService {
@@ -12,7 +12,7 @@ export class PaymentSchedulerService {
 
   constructor(private readonly payments: PaymentsService) {}
 
-  /** 10 daqiqada bir — 60 daqiqa TTL da «kutilmoqda» uzoq osilib qolmasin. */
+  /** 10 daqiqada bir — to'lab bo'lmaydigan havola uzoq «kutilmoqda» qolmasin. */
   @Cron(CronExpression.EVERY_10_MINUTES)
   async expireClickLinks(): Promise<void> {
     try {

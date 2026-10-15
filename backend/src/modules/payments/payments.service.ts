@@ -77,8 +77,6 @@ import { WaiverRequest } from '../../entities/waiver-request.entity';
 import { StaffLiability } from '../../entities/staff-liability.entity';
 import { WaiverRequestsService } from './waiver-requests.service';
 import { CompanyClickService } from '../click/company-click.service';
-import { CompanyTimingsService } from '../../common/services/company-timings.service';
-import { COMPANY_TIMINGS } from '../../common/settings/timing-rules';
 import {
   buildClickPaymentUrl,
   encodeClickTransParam,
@@ -90,6 +88,12 @@ import {
   isClickMerchantPaid,
 } from '../click/click-merchant.client';
 import { OrderClickCheckoutDto } from '../click/dto/company-click.dto';
+
+/**
+ * Onlayn Click havolasi faqat AXLAT sifatida shuncha kundan keyin yopiladi
+ * (sozlama EMAS). Asosiy yopish — havola to'lab bo'lmaydigan bo'lganda.
+ */
+export const CLICK_LINK_MAX_AGE_DAYS = 7;
 
 @Injectable()
 export class PaymentsService {
@@ -115,7 +119,6 @@ export class PaymentsService {
     private readonly companyPermissions: CompanyPermissionsService,
     private readonly companyClick: CompanyClickService,
     private readonly config: ConfigService,
-    private readonly companyTimings: CompanyTimingsService,
   ) {}
 
   /**
@@ -3085,6 +3088,19 @@ export class PaymentsService {
    * Prepare qilingan qator TEGLIMAYDI (pul olingan bo‘lishi mumkin) —
    * obuna Click TTL bilan bir xil qoida.
    */
+  /**
+   * Onlayn Click havolasini yopish — SOAT bo'yicha emas, HAVOLA KERAK
+   * BO'LMAY QOLGANDA. Ilgari korxona sozlamasi («Click havolasi muddati»,
+   * 60 daqiqa) bilan yopilardi: botga/SMS'ga yuborilgan havola mijoz
+   * 61-daqiqada ochganda Click'da «to'lov topilmadi» bo'lardi, joyida esa
+   * naqd olingandan keyin ham bir soat ishlab, ikki marta to'lovga yo'l
+   * qo'yardi. Endi:
+   * - to'lab bo'lmaydigan havola (buyurtma bekor / to'liq to'langan /
+   *   havola summasi qoldiqdan katta) — darhol yopiladi (`clickPayable`);
+   * - qolganlari faqat AXLAT sifatida, `CLICK_LINK_MAX_AGE_DAYS` dan keyin.
+   * Ortiqcha to'lovning HAQIQIY himoyasi — Prepare'dagi o'sha tekshiruv
+   * (`voidUnpayableClick`). Prepare bo'lgan qator TEGILMAYDI.
+   */
   async expireStaleClickPayments(
     now = new Date(),
   ): Promise<{ cancelled: number; unresolved: number }> {
@@ -3099,38 +3115,62 @@ export class PaymentsService {
       take: 300,
     });
 
-    const timings = await this.companyTimings.forCompanies(
-      candidates.map((p) => p.companyId),
-    );
-
     let cancelled = 0;
     let unresolved = 0;
+    const maxAgeMs = CLICK_LINK_MAX_AGE_DAYS * 86_400_000;
 
     for (const row of candidates) {
-      const ttl =
-        timings.get(row.companyId)?.[COMPANY_TIMINGS.CLICK_LINK_MINUTES] ?? 60;
-      // 0 = avto-yopish o‘chirilgan.
-      if (ttl <= 0) continue;
-
-      const ageMs = now.getTime() - row.createdAt.getTime();
-      if (ageMs < ttl * 60_000) continue;
-
+      const tooOld = now.getTime() - row.createdAt.getTime() >= maxAgeMs;
       if (row.externalPrepareId != null) {
-        unresolved += 1;
+        if (tooOld) unresolved += 1;
         continue;
       }
-
-      const did = await this.withPaymentTenant(row.companyId, () =>
-        this.expireOneClickPayment(row.id),
-      );
+      const did = await this.withPaymentTenant(row.companyId, async () => {
+        if (tooOld) return this.expireOneClickPayment(row.id, 'expired');
+        return this.voidUnpayableClick(row.id);
+      });
       if (did) cancelled += 1;
     }
 
     return { cancelled, unresolved };
   }
 
-  /** Bitta PENDING Click — qulf bilan REJECTED + jurnal. */
-  private async expireOneClickPayment(paymentId: string): Promise<boolean> {
+  /**
+   * Click havolasi hali to'lansa bo'ladimi: buyurtma ochiq va (narx ma'lum
+   * bo'lsa) havola summasi joriy qoldiqdan oshmaydi. Narx hali noma'lum
+   * avans (o'lchanmagan gilam) — erkin, avans qoidasi bilan bir xil.
+   */
+  private clickPayable(order: Order, amount: number): boolean {
+    if (order.status === OrderLifecycleStatus.CANCELLED) return false;
+    if (!this.isOrderPricingFinalized(order)) return true;
+    return amount <= this.waiverRequests.orderRemainingBalance(order) + 0.01;
+  }
+
+  /**
+   * To'lab bo'lmaydigan PENDING Click'ni yopadi (true — yopildi). Click
+   * Prepare'da ham chaqiriladi: eski havola keyin to'lanib ortiqcha to'lov
+   * bo'lmasin (naqd olingan, buyurtma to'langan yoki bekor qilingan).
+   */
+  async voidUnpayableClick(paymentId: string): Promise<boolean> {
+    const payment = await this.paymentRepo.findOne({ where: { id: paymentId } });
+    if (!payment || payment.status !== PaymentStatus.PENDING) return false;
+    const order = await this.orderRepo.findOne({
+      where: { id: payment.orderId },
+      relations: ['items', 'items.service'],
+    });
+    if (!order) return false;
+    if (this.clickPayable(order, Number(payment.amount))) return false;
+    // Webhook so'rov kontekstisiz keladi — jurnal korxonani kontekstdan oladi.
+    return this.withPaymentTenant(payment.companyId, () =>
+      this.expireOneClickPayment(payment.id, 'not_payable'),
+    );
+  }
+
+  /** Bitta PENDING Click — qulf bilan REJECTED + jurnal (sababi bilan). */
+  private async expireOneClickPayment(
+    paymentId: string,
+    reason: 'expired' | 'not_payable',
+  ): Promise<boolean> {
     return this.dataSource.transaction(async (manager) => {
       const payment = await manager.findOne(Payment, {
         where: { id: paymentId },
@@ -3156,7 +3196,7 @@ export class PaymentsService {
             advance: payment.type === PaymentType.ADVANCE,
             cancelled: true,
             onlineClick: true,
-            expired: true,
+            ...(reason === 'expired' ? { expired: true } : { notPayable: true }),
             paymentId: payment.id,
             recordedById: payment.recordedById,
           },

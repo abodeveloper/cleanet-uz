@@ -35,7 +35,6 @@ import {
   useSendClickToBot,
   withClickReturnUrl,
 } from '@/modules/company-click';
-import { useCompanyBranding } from '@/modules/companies/hooks/useCompanyBranding';
 import { formatMoney, cn } from '@/lib/utils';
 
 type OnlineProvider = 'click' | 'payme';
@@ -105,14 +104,8 @@ export function ClickPayLinkBlock({
 }: LinkProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const { data: branding } = useCompanyBranding();
   const cancel = useCancelAdvance();
   const checkout = useOrderClickCheckout();
-  const linkTtlMinutes = Number(branding?.timingRules?.click_link_minutes ?? 60);
-  const ttlHint =
-    linkTtlMinutes > 0
-      ? t('payment.clickOnline.validForMinutes', { minutes: linkTtlMinutes })
-      : null;
   void createdAt;
   const [url, setUrl] = useState(paymentUrl);
   const [linkAmount, setLinkAmount] = useState(amount);
@@ -241,11 +234,6 @@ export function ClickPayLinkBlock({
         {linkAmount != null && Number(linkAmount) > 0 ? (
           <p className="mt-0.5 text-base font-semibold tabular-nums">
             {formatMoney(String(linkAmount))}
-          </p>
-        ) : null}
-        {ttlHint ? (
-          <p className="mt-1 text-xs text-amber-900/70 dark:text-amber-200/70">
-            {ttlHint}
           </p>
         ) : null}
       </div>

@@ -4684,7 +4684,6 @@ export const uzCyrl: TranslationSchema = {
       linkCopied: 'Ҳавола нусхаланди',
       linkCopyFailed: 'Нусхаланмади',
       afterCreate: 'Мижоз тўлагач буюртма ўзи янгиланади.',
-      validForMinutes: 'Тахминан {{minutes}} дақиқа ичида тўланг.',
       reconcileConfirmed: 'Click тўлови тасдиқланди',
       reconcileRejected: 'Click ҳаволаси ёпилди',
       reconcileUnchanged: 'Click ҳали жавоб бермади — кейинроқ текширинг',
@@ -6106,6 +6105,7 @@ export const uzCyrl: TranslationSchema = {
       onlineAdvanceCreated: 'Click аванс ҳаволаси очилди: {{amount}}',
       onlineAdvanceEdited: 'Click аванс суммаси ўзгарди: {{amount}}',
       onlineAdvanceCancelled: 'Click аванс ҳаволаси бекор қилинди: {{amount}}',
+      onlineLinkNotPayable: 'Click ҳаволаси ёпилди — буюртмада бу сумма энди тўланмайди: {{amount}}',
       onlineAdvanceExpired: 'Click аванс ҳаволасининг муддати ўтди: {{amount}}',
       onlinePaymentExpired: 'Click тўлов ҳаволасининг муддати ўтди: {{amount}}',
       advanceCancelled: 'Аванс бекор қилинди: {{amount}}',
@@ -6891,6 +6891,7 @@ export const uzCyrl: TranslationSchema = {
       advanceChannelOnlineHint: 'Click ёки Payme — мижозга QR ёки havola bering',
       advanceCashOptional: 'Нақд (ихтиёрий)',
       advanceClickOptional: 'Онлайн тўлов (ихтиёрий)',
+      advanceOrderTotal: 'Буюртма суммаси: {{remaining}}. Аванс ихтиёрий — мижоз қанча берса, шуни ёзинг.',
       advanceMixedHint:
         'Жами: {{remaining}}. Click ҳаволаси, нақд ёки иккаласини бирга олишингиз мумкин.',
       advanceHint: 'Нақд танланса, пулни корхона кассасига топширасиз. Сумма исталган бўлиши мумкин.',
@@ -9507,11 +9508,6 @@ export const uzCyrl: TranslationSchema = {
             label: 'Йўқотиш тергови',
             hint: 'Қарор шунча кун ичида кутилади. 0 — муддат ва эслатма йўқ.',
             unit: 'кун',
-          },
-          click_link_minutes: {
-            label: 'Click ҳавола муддати',
-            hint: 'Тўланмаса шунча дақиқадан кейин ҳавола ёпилади. 0 — ўзи ёпилмайди.',
-            unit: 'дақиқа',
           },
           urgent_wait_minutes: {
             label: 'Шошилинч кутиши',

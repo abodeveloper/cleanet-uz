@@ -1,78 +1,115 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import { OrderLifecycleStatus, PaymentStatus } from '../../common/enums';
+import { CLICK_LINK_MAX_AGE_DAYS, PaymentsService } from './payments.service';
 
 /**
- * Qaysi PENDING Click yopiladi — sof qaror (scheduler shu qoidalarni takrorlaydi).
+ * Onlayn Click havolasi SOAT bo'yicha emas, KERAK BO'LMAY QOLGANDA yopiladi.
+ *
+ * Ilgari korxona sozlamasi (60 daqiqa) bilan yopilardi: botga/SMS'ga
+ * yuborilgan havola 61-daqiqada Click'da «to'lov topilmadi» bo'lardi, joyida
+ * esa naqd olingandan keyin ham bir soat ishlab, ikki marta to'lovga yo'l
+ * qo'yardi (Prepare faqat «summa havoladagiga tengmi» ni tekshirardi).
  */
-function shouldExpireClickLink(input: {
-  ageMs: number;
-  ttlMinutes: number;
-  externalPrepareId: string | null;
-}): 'expire' | 'unresolved' | 'skip' {
-  if (input.ttlMinutes <= 0) return 'skip';
-  if (input.ageMs < input.ttlMinutes * 60_000) return 'skip';
-  if (input.externalPrepareId != null) return 'unresolved';
-  return 'expire';
+function harness(over: {
+  payment?: Record<string, unknown>;
+  order?: Record<string, unknown>;
+  candidates?: Record<string, unknown>[];
+}) {
+  const payment = {
+    id: 'p1',
+    orderId: 'o1',
+    companyId: 'c1',
+    amount: '100000.00',
+    status: PaymentStatus.PENDING,
+    externalProvider: 'click',
+    externalPrepareId: null,
+    createdAt: new Date(),
+    ...over.payment,
+  };
+  const order = {
+    id: 'o1',
+    status: OrderLifecycleStatus.PACKAGED,
+    totalAmount: '100000',
+    paidAmount: '0',
+    waivedAmount: '0',
+    items: [{ service: { unitType: 'piece' }, area: null }],
+    ...over.order,
+  };
+  const svc = Object.create(PaymentsService.prototype) as PaymentsService;
+  const expired: { id: string; reason: string }[] = [];
+  Object.assign(svc, {
+    paymentRepo: {
+      findOne: async () => payment,
+      find: async () => over.candidates ?? [payment],
+    },
+    orderRepo: { findOne: async () => order },
+    waiverRequests: {
+      orderRemainingBalance: (o: typeof order) =>
+        Math.max(0, Number(o.totalAmount) - Number(o.paidAmount) - Number(o.waivedAmount)),
+    },
+    withPaymentTenant: (_c: string, fn: () => Promise<unknown>) => fn(),
+    expireOneClickPayment: async (id: string, reason: string) => {
+      expired.push({ id, reason });
+      return true;
+    },
+  });
+  return { svc, expired };
 }
 
-describe('Click havola avto-yopish', () => {
-  it('TTL o‘tgan Prepare-siz — yopiladi', () => {
-    expect(
-      shouldExpireClickLink({
-        ageMs: 90 * 60_000,
-        ttlMinutes: 60,
-        externalPrepareId: null,
-      }),
-    ).toBe('expire');
+describe('Click havola — kerak bo\'lmay qolganda yopiladi', () => {
+  it('qoldiq havoladan kam (naqd olingan) — yopiladi, ortiqcha to\'lov yo\'q', async () => {
+    const { svc, expired } = harness({ order: { paidAmount: '50000' } });
+    expect(await svc.voidUnpayableClick('p1')).toBe(true);
+    expect(expired).toEqual([{ id: 'p1', reason: 'not_payable' }]);
   });
 
-  it('Prepare bor — unresolved (pul olingan bo‘lishi mumkin)', () => {
-    expect(
-      shouldExpireClickLink({
-        ageMs: 90 * 60_000,
-        ttlMinutes: 60,
-        externalPrepareId: '210000001',
-      }),
-    ).toBe('unresolved');
+  it('buyurtma bekor — yopiladi', async () => {
+    const { svc } = harness({ order: { status: OrderLifecycleStatus.CANCELLED } });
+    expect(await svc.voidUnpayableClick('p1')).toBe(true);
   });
 
-  it('TTL 0 — o‘chirilgan', () => {
-    expect(
-      shouldExpireClickLink({
-        ageMs: 90 * 60_000,
-        ttlMinutes: 0,
-        externalPrepareId: null,
-      }),
-    ).toBe('skip');
+  it('qoldiq yetarli — havola ishlayveradi (soat o\'tsa ham)', async () => {
+    const { svc, expired } = harness({
+      payment: { createdAt: new Date(Date.now() - 5 * 3600_000) },
+    });
+    expect(await svc.voidUnpayableClick('p1')).toBe(false);
+    expect(expired).toEqual([]);
   });
 
-  it('TTL hali o‘tmagan', () => {
-    expect(
-      shouldExpireClickLink({
-        ageMs: 10 * 60_000,
-        ttlMinutes: 60,
-        externalPrepareId: null,
-      }),
-    ).toBe('skip');
+  it('narx hali noma\'lum (o\'lchanmagan gilam) — avans erkin', async () => {
+    const { svc } = harness({
+      payment: { amount: '300000.00' },
+      order: { totalAmount: '0', items: [{ service: { unitType: 'sq_meter' }, area: null }] },
+    });
+    expect(await svc.voidUnpayableClick('p1')).toBe(false);
   });
 
-  it('servis va scheduler bog‘langan', () => {
-    const root = join(__dirname);
-    const service = readFileSync(join(root, 'payments.service.ts'), 'utf8');
-    const scheduler = readFileSync(
-      join(root, 'payment-scheduler.service.ts'),
-      'utf8',
-    );
-    const mod = readFileSync(join(root, 'payments.module.ts'), 'utf8');
+  it(`${CLICK_LINK_MAX_AGE_DAYS} kundan eski — axlat sifatida yopiladi`, async () => {
+    const old = { createdAt: new Date(Date.now() - (CLICK_LINK_MAX_AGE_DAYS + 1) * 86_400_000) };
+    const { svc, expired } = harness({ payment: old, candidates: [{ id: 'p1', companyId: 'c1', externalPrepareId: null, ...old }] });
+    const res = await svc.expireStaleClickPayments();
+    expect(res.cancelled).toBe(1);
+    expect(expired[0].reason).toBe('expired');
+  });
 
-    expect(service).toContain('expireStaleClickPayments');
-    expect(service).toContain('CLICK_LINK_MINUTES');
-    expect(service).toContain('expired: true');
-    expect(service).toContain('reconcileStalePreparedClickPayments');
+  it('Prepare bor — tegilmaydi (pul olingan bo\'lishi mumkin)', async () => {
+    const row = { id: 'p1', companyId: 'c1', externalPrepareId: '21', createdAt: new Date(Date.now() - 10 * 86_400_000) };
+    const { svc, expired } = harness({ candidates: [row] });
+    const res = await svc.expireStaleClickPayments();
+    expect(res).toEqual({ cancelled: 0, unresolved: 1 });
+    expect(expired).toEqual([]);
+  });
+
+  it('Click Prepare ham shu tekshiruvdan o\'tadi; korxona sozlamasi yo\'q', () => {
+    const webhook = readFileSync(join(__dirname, '..', 'click', 'click-webhook.service.ts'), 'utf8');
+    const prepare = webhook.slice(webhook.indexOf('private async preparePayment('), webhook.indexOf('private async completePayment('));
+    expect(prepare).toMatch(/voidUnpayableClick[\s\S]*?TRANSACTION_CANCELLED/);
+    const timings = readFileSync(join(__dirname, '..', '..', 'common', 'settings', 'timing-rules.ts'), 'utf8');
+    expect(timings).not.toContain('click_link_minutes');
+    const scheduler = readFileSync(join(__dirname, 'payment-scheduler.service.ts'), 'utf8');
     expect(scheduler).toContain('EVERY_10_MINUTES');
     expect(scheduler).toContain('expireStaleClickPayments');
-    expect(scheduler).toContain('reconcilePreparedClick');
-    expect(mod).toContain('PaymentSchedulerService');
   });
 
   it('yakuniy Click (ORDER) havolasini ham bekor qilish mumkin', () => {

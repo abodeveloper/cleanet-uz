@@ -233,7 +233,6 @@ const TIMING_GROUPS = [
       // Yo'qotish tergovi muddati ham shu guruhda: qiymatning yagona
       // ta'siri — eslatma qachon ketishi.
       "loss_investigation_days",
-      "click_link_minutes",
     ],
   },
   {
@@ -265,7 +264,6 @@ const TIMING_LIMITS: Record<string, { min: number; max: number }> = {
   promise_notice_days: { min: 0, max: 14 },
   quality_call_hour: { min: 0, max: 23 },
   loss_investigation_days: { min: 0, max: 60 },
-  click_link_minutes: { min: 0, max: 1440 },
   express_wait_minutes: { min: 5, max: 480 },
   express_stage_minutes: { min: 5, max: 1440 },
   urgent_wait_minutes: { min: 5, max: 480 },
@@ -294,7 +292,6 @@ const TIMING_DEFAULTS: Record<(typeof TIMING_FIELDS)[number], number> = {
   promise_notice_days: 1,
   quality_call_hour: 10,
   loss_investigation_days: 3,
-  click_link_minutes: 60,
   express_wait_minutes: 20,
   express_stage_minutes: 45,
   urgent_wait_minutes: 10,

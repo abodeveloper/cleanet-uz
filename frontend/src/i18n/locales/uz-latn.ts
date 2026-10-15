@@ -4687,7 +4687,6 @@ export const uzLatn = {
       linkCopyFailed: 'Nusxalanmadi',
       afterCreate:
         'Mijoz to‘lagach buyurtma o‘zi yangilanadi.',
-      validForMinutes: 'Taxminan {{minutes}} daqiqa ichida to‘lang.',
       reconcileConfirmed: 'Click to‘lovi tasdiqlandi',
       reconcileRejected: 'Click havolasi yopildi',
       reconcileUnchanged: 'Click hali javob bermadi — keyinroq tekshiring',
@@ -6126,6 +6125,7 @@ export const uzLatn = {
       onlineAdvanceCreated: 'Click avans havolasi ochildi: {{amount}}',
       onlineAdvanceEdited: 'Click avans summasi o‘zgardi: {{amount}}',
       onlineAdvanceCancelled: 'Click avans havolasi bekor qilindi: {{amount}}',
+      onlineLinkNotPayable: 'Click havolasi yopildi — buyurtmada bu summa endi to‘lanmaydi: {{amount}}',
       onlineAdvanceExpired: 'Click avans havolasining muddati o‘tdi: {{amount}}',
       onlinePaymentExpired: 'Click to‘lov havolasining muddati o‘tdi: {{amount}}',
       advanceCancelled: 'Avans bekor qilindi: {{amount}}',
@@ -6920,6 +6920,7 @@ export const uzLatn = {
       advanceChannelOnlineHint: 'Click yoki Payme — mijozga QR yoki havola bering',
       advanceCashOptional: 'Naqd (ixtiyoriy)',
       advanceClickOptional: 'Onlayn to‘lov (ixtiyoriy)',
+      advanceOrderTotal: 'Buyurtma summasi: {{remaining}}. Avans ixtiyoriy — mijoz qancha bersa, shuni yozing.',
       advanceMixedHint:
         'Jami: {{remaining}}. Click havolasi, naqd yoki ikkalasini birga olishingiz mumkin.',
       advanceHint: 'Naqd tanlansa, pulni korxona kassasiga topshirasiz. Summa istalgan bo\'lishi mumkin.',
@@ -9543,11 +9544,6 @@ export const uzLatn = {
             label: 'Yo‘qotish tergovi',
             hint: 'Qaror shuncha kun ichida kutiladi. 0 — muddat va eslatma yo‘q.',
             unit: 'kun',
-          },
-          click_link_minutes: {
-            label: 'Click havola muddati',
-            hint: 'To‘lanmasa shuncha daqiqadan keyin havola yopiladi. 0 — o‘zi yopilmaydi.',
-            unit: 'daqiqa',
           },
           urgent_wait_minutes: {
             label: 'Shoshilinch kutishi',

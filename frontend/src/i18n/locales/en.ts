@@ -4669,7 +4669,6 @@ export const en: TranslationSchema = {
       linkCopied: 'Link copied',
       linkCopyFailed: 'Could not copy',
       afterCreate: 'The order updates after payment.',
-      validForMinutes: 'Pay within about {{minutes}} minutes.',
       reconcileConfirmed: 'Click payment confirmed',
       reconcileRejected: 'Click link closed',
       reconcileUnchanged: 'Click has not answered yet — try again later',
@@ -6079,6 +6078,7 @@ export const en: TranslationSchema = {
       onlineAdvanceCreated: 'Click advance link opened: {{amount}}',
       onlineAdvanceEdited: 'Click advance amount changed: {{amount}}',
       onlineAdvanceCancelled: 'Click advance link cancelled: {{amount}}',
+      onlineLinkNotPayable: 'Click link closed — this amount is no longer payable on the order: {{amount}}',
       onlineAdvanceExpired: 'Click advance link expired: {{amount}}',
       onlinePaymentExpired: 'Click payment link expired: {{amount}}',
       advanceCancelled: 'Advance cancelled: {{amount}}',
@@ -6861,6 +6861,7 @@ export const en: TranslationSchema = {
       advanceChannelOnlineHint: 'Click or Payme — show the customer a QR or link',
       advanceCashOptional: 'Cash (optional)',
       advanceClickOptional: 'Online payment (optional)',
+      advanceOrderTotal: 'Order total: {{remaining}}. The advance is optional — enter what the customer pays.',
       advanceMixedHint:
         'Total: {{remaining}}. You can take a Click link, cash, or both.',
       advanceHint: 'If cash is selected, you hand the money to the office cashier. Any amount is allowed.',
@@ -9473,11 +9474,6 @@ export const en: TranslationSchema = {
             label: 'Loss investigation',
             hint: 'Decision expected within this many days. 0 — no deadline or reminder.',
             unit: 'days',
-          },
-          click_link_minutes: {
-            label: 'Click link lifetime',
-            hint: 'Unpaid link closes after this many minutes. 0 — never auto-closes.',
-            unit: 'min',
           },
           urgent_wait_minutes: {
             label: 'Urgent idle wait',

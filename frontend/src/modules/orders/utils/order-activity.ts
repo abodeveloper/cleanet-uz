@@ -316,6 +316,14 @@ export function describeOrderActivity(
     case 'payment_collected_by_driver':
     case 'payment_collected_by_on_site_washer':
       if (meta.cancelled === true) {
+        if (meta.notPayable === true && meta.onlineClick) {
+          // Havola keraksiz bo'lib qolgani uchun yopildi (naqd olingan,
+          // buyurtma to'langan yoki bekor) — mijoz eski havolani to'lab
+          // ortiqcha pul bermasin.
+          return t('orderDetail.activity.onlineLinkNotPayable', {
+            amount: moneyLabel(meta.amount),
+          });
+        }
         if (meta.expired === true && meta.onlineClick) {
           return t(
             meta.advance
