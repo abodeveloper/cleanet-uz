@@ -14,6 +14,7 @@ import {
 import {
   Button,
   ConfirmSheet,
+  IconButton,
   NumberField,
   Sheet,
   Text,
@@ -70,7 +71,10 @@ export function PendingClickPayRow(props: Props) {
             )}
           </Text>
           {props.amount != null && Number(props.amount) > 0 ? (
-            <Text className="text-sm font-medium tabular-nums" numberOfLines={1}>
+            <Text
+              className="text-sm font-medium tabular-nums"
+              numberOfLines={1}
+            >
               {formatMoney(props.amount)}
             </Text>
           ) : null}
@@ -144,6 +148,7 @@ export function PendingClickPaySheet({
   }, [visible, queryClient]);
 
   const busy = cancel.isPending || checkout.isPending || recreating;
+  const botAvailable = Boolean(botShare.data?.available && activePaymentId);
 
   const smsLink = buildSmsPayLink(customerPhone, url);
 
@@ -188,180 +193,210 @@ export function PendingClickPaySheet({
 
   return (
     <>
-    <Sheet
-      visible={visible}
-      onClose={onClose}
-      title={
-        asAdvance
-          ? t('tasks.driver.onlineAdvancePending')
-          : t('tasks.driver.onlinePaymentPending')
-      }
-      subtitle={t('payment.clickOnline.showQrHint')}
-      scrollable
-    >
-      <View className="items-center gap-3">
-        <ClickBrandBadge />
-        <View className="rounded-xl bg-white p-3">
-          <QRCode value={url} size={200} />
+      <Sheet
+        visible={visible}
+        onClose={onClose}
+        title={
+          asAdvance
+            ? t('tasks.driver.onlineAdvancePending')
+            : t('tasks.driver.onlinePaymentPending')
+        }
+        subtitle={t('payment.clickOnline.showQrHint')}
+        scrollable
+      >
+        {/* Web `ClickPayLinkBlock` bilan bir xil ierarxiya: holat → QR →
+          BITTA asosiy yuborish → ikkinchi darajali qator → kichik boshqaruv.
+          Ilgari yetti tugma ustma-ust, eng baqirog'i — to'liq qizil
+          «Bekor qilish» edi. */}
+        <View className="flex-row items-center justify-between gap-3 rounded-xl bg-muted/50 px-3.5 py-3">
+          <View className="min-w-0 flex-1">
+            <Text className="text-sm font-medium">
+              {t('payment.clickOnline.awaitingCustomer')}
+            </Text>
+            <Text variant="caption" className="mt-0.5 text-muted-foreground">
+              {t('payment.clickOnline.autoRefreshHint')}
+            </Text>
+          </View>
+          {linkAmount != null && Number(linkAmount) > 0 ? (
+            <Text className="text-base font-semibold tabular-nums">
+              {formatMoney(linkAmount)}
+            </Text>
+          ) : null}
+          <IconButton
+            icon={RefreshCw}
+            size={36}
+            accessibilityLabel={t('payment.clickOnline.refreshStatus')}
+            disabled={refreshing}
+            onPress={() => {
+              if (refreshing) return;
+              setRefreshing(true);
+              void queryClient.invalidateQueries({ queryKey: ['orders'] });
+              setTimeout(() => setRefreshing(false), 900);
+            }}
+          />
         </View>
-        {linkAmount != null && Number(linkAmount) > 0 ? (
-          <Text className="text-center text-base font-semibold tabular-nums">
-            {t('payment.clickOnline.linkAmount', {
-              amount: formatMoney(linkAmount),
-            })}
-          </Text>
-        ) : null}
-      </View>
 
-      <View className="mt-4 gap-2">
-        <Button
-          label={t('payment.clickOnline.copyLink')}
-          variant="secondary"
-          size="sm"
-          fullWidth
-          onPress={async () => {
-            await Clipboard.setStringAsync(url);
-            appToast.success('payment.clickOnline.linkCopied');
-          }}
-        />
-        {botShare.data?.available && activePaymentId ? (
-          <Button
-            label={t('payment.clickOnline.sendToBot')}
-            size="sm"
-            fullWidth
-            disabled={sendToBot.isPending}
-            onPress={() => sendToBot.mutate(activePaymentId)}
-          />
-        ) : null}
-        {smsLink ? (
-          <Button
-            label={t('payment.clickOnline.smsToCustomer', {
-              phone: customerPhone ?? "",
-            })}
-            size="sm"
-            fullWidth
-            onPress={() => void Linking.openURL(smsLink)}
-          />
-        ) : null}
-        <Button
-          label={t('payment.clickOnline.shareLink')}
-          variant="secondary"
-          size="sm"
-          fullWidth
-          onPress={() => void Share.share({ message: url })}
-        />
-        {/* `Linking.openURL` EMAS — telefonda Click bo'lsa havola haydovchining
+        <View className="mt-4 items-center gap-2">
+          <ClickBrandBadge />
+          <View className="rounded-xl border border-border/60 bg-white p-3">
+            <QRCode value={url} size={200} />
+          </View>
+        </View>
+
+        <View className="mt-4 gap-2">
+          {botAvailable ? (
+            <Button
+              label={t('payment.clickOnline.sendToBot')}
+              fullWidth
+              disabled={sendToBot.isPending}
+              onPress={() =>
+                activePaymentId && sendToBot.mutate(activePaymentId)
+              }
+            />
+          ) : smsLink ? (
+            <Button
+              label={t('payment.clickOnline.smsToCustomer', {
+                phone: customerPhone ?? '',
+              })}
+              fullWidth
+              onPress={() => void Linking.openURL(smsLink)}
+            />
+          ) : null}
+          <View className="flex-row gap-2">
+            {botAvailable && smsLink ? (
+              <View className="flex-1">
+                <Button
+                  label={t('payment.clickOnline.shareSms')}
+                  variant="outline"
+                  size="sm"
+                  fullWidth
+                  onPress={() => void Linking.openURL(smsLink)}
+                />
+              </View>
+            ) : null}
+            <View className="flex-1">
+              <Button
+                label={t('payment.clickOnline.copyShort')}
+                variant="outline"
+                size="sm"
+                fullWidth
+                onPress={async () => {
+                  await Clipboard.setStringAsync(url);
+                  appToast.success('payment.clickOnline.linkCopied');
+                }}
+              />
+            </View>
+            <View className="flex-1">
+              <Button
+                label={t('payment.clickOnline.shareShort')}
+                variant="outline"
+                size="sm"
+                fullWidth
+                onPress={() => void Share.share({ message: url })}
+              />
+            </View>
+          </View>
+          {/* `Linking.openURL` EMAS — telefonda Click bo'lsa havola haydovchining
             o'z akkauntida ochilardi (ClickPayWebView izohi). */}
-        {isClickWebViewAvailable ? (
-          <Button
-            label={t('mobile.clickPay.payHere')}
-            variant="outline"
-            size="sm"
-            fullWidth
-            onPress={() => setPayInApp(true)}
+          {isClickWebViewAvailable ? (
+            <Button
+              label={t('mobile.clickPay.payHere')}
+              variant="ghost"
+              size="sm"
+              fullWidth
+              onPress={() => setPayInApp(true)}
+            />
+          ) : null}
+          {/* Varaq ICHIDA — iOS yonma-yon ikkinchi Modal'ni ko'rsatmaydi. */}
+          <ClickPayWebView
+            url={url}
+            visible={payInApp}
+            onClose={closePayInApp}
           />
-        ) : null}
-        {/* Varaq ICHIDA — iOS yonma-yon ikkinchi Modal'ni ko'rsatmaydi. */}
-        <ClickPayWebView
-          url={url}
-          visible={payInApp}
-          onClose={closePayInApp}
+        </View>
+
+        <View className="mt-3 flex-row items-center justify-center gap-2 border-t border-border/60 pt-2">
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy}
+            onPress={openEdit}
+            className="min-h-11 justify-center px-3"
+          >
+            <Text className="text-sm text-muted-foreground">
+              {t('payment.clickOnline.changeAmount')}
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy}
+            onPress={() => setConfirmCancel(true)}
+            className="min-h-11 justify-center px-3"
+          >
+            <Text className="text-sm" tone="destructive">
+              {t('payment.clickOnline.cancelShort')}
+            </Text>
+          </Pressable>
+        </View>
+
+        <Text
+          variant="caption"
+          className="mt-4 text-center text-muted-foreground"
+        >
+          {t('payment.clickOnline.afterCreate')}
+        </Text>
+      </Sheet>
+
+      <Sheet
+        visible={editOpen}
+        onClose={() => {
+          if (!busy) setEditOpen(false);
+        }}
+        title={t('payment.clickOnline.changeAmount')}
+        subtitle={t('payment.clickOnline.changeAmountDesc')}
+      >
+        <NumberField
+          label={t('common.fields.paymentAmount')}
+          value={newAmount}
+          onChangeValue={setNewAmount}
+          editable={!busy}
         />
         <Button
-          label={t('payment.clickOnline.refreshStatus')}
+          label={t('payment.clickOnline.recreateLink')}
+          size="lg"
+          fullWidth
+          loading={busy}
+          disabled={busy}
+          onPress={() => void applyNewAmount()}
+        />
+        <Button
+          label={t('common.actions.cancel')}
           variant="ghost"
           size="sm"
           fullWidth
-          icon={RefreshCw}
-          loading={refreshing}
-          disabled={refreshing}
-          onPress={() => {
-            if (refreshing) return;
-            setRefreshing(true);
-            void queryClient.invalidateQueries({ queryKey: ['orders'] });
-            setTimeout(() => setRefreshing(false), 900);
-          }}
-        />
-      </View>
-
-      <View className="mt-4 gap-2 border-t border-border/60 pt-4">
-        <Button
-          label={t('payment.clickOnline.changeAmount')}
-          variant="outline"
-          size="sm"
-          fullWidth
           disabled={busy}
-          onPress={openEdit}
+          onPress={() => setEditOpen(false)}
         />
-        <Button
-          label={t('tasks.driver.cancelOnlineAdvance')}
-          variant="destructive"
-          size="sm"
-          fullWidth
-          disabled={busy}
-          onPress={() => setConfirmCancel(true)}
-        />
-      </View>
+      </Sheet>
 
-      <Text
-        variant="caption"
-        className="mt-4 text-center text-muted-foreground"
-      >
-        {t('payment.clickOnline.afterCreate')}
-      </Text>
-    </Sheet>
-
-    <Sheet
-      visible={editOpen}
-      onClose={() => {
-        if (!busy) setEditOpen(false);
-      }}
-      title={t('payment.clickOnline.changeAmount')}
-      subtitle={t('payment.clickOnline.changeAmountDesc')}
-    >
-      <NumberField
-        label={t('common.fields.paymentAmount')}
-        value={newAmount}
-        onChangeValue={setNewAmount}
-        editable={!busy}
+      <ConfirmSheet
+        visible={confirmCancel}
+        onClose={() => setConfirmCancel(false)}
+        title={
+          asAdvance
+            ? t('tasks.driver.cancelOnlineAdvanceTitle')
+            : t('tasks.driver.cancelOnlinePaymentTitle')
+        }
+        description={t('tasks.driver.cancelOnlineAdvanceDesc')}
+        confirmLabel={t('tasks.driver.cancelOnlineAdvance')}
+        destructive
+        loading={cancel.isPending}
+        onConfirm={async () => {
+          await cancel.mutateAsync(activePaymentId);
+          setConfirmCancel(false);
+          onCancelled?.();
+          onClose();
+        }}
       />
-      <Button
-        label={t('payment.clickOnline.recreateLink')}
-        size="lg"
-        fullWidth
-        loading={busy}
-        disabled={busy}
-        onPress={() => void applyNewAmount()}
-      />
-      <Button
-        label={t('common.actions.cancel')}
-        variant="ghost"
-        size="sm"
-        fullWidth
-        disabled={busy}
-        onPress={() => setEditOpen(false)}
-      />
-    </Sheet>
-
-    <ConfirmSheet
-      visible={confirmCancel}
-      onClose={() => setConfirmCancel(false)}
-      title={
-        asAdvance
-          ? t('tasks.driver.cancelOnlineAdvanceTitle')
-          : t('tasks.driver.cancelOnlinePaymentTitle')
-      }
-      description={t('tasks.driver.cancelOnlineAdvanceDesc')}
-      confirmLabel={t('tasks.driver.cancelOnlineAdvance')}
-      destructive
-      loading={cancel.isPending}
-      onConfirm={async () => {
-        await cancel.mutateAsync(activePaymentId);
-        setConfirmCancel(false);
-        onCancelled?.();
-        onClose();
-      }}
-    />
     </>
   );
 }

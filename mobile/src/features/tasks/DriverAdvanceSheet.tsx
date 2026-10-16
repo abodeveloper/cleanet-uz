@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { Banknote, Smartphone } from 'lucide-react-native';
 import type { TenderLineData } from '@/modules/orders';
 import {
   useCancelAdvance,
@@ -12,12 +11,15 @@ import { useCompanyBranding } from '@/modules/companies';
 import { useActiveCards } from '@/modules/money';
 import { TenderLinesInput } from '~/features/payments/TenderLinesInput';
 import { AdvanceClickPayPanel } from '~/features/payments/AdvanceClickPayPanel';
+import { useOrderClickCheckout } from '@/modules/company-click';
 import { OutcomeOptionGrid } from '~/features/follow-ups/OutcomeOptionGrid';
+import { Banknote, Smartphone } from 'lucide-react-native';
 import {
   Button,
   ConfirmSheet,
   ImagePickerField,
   NumberField,
+  Callout,
   Select,
   Sheet,
   Text,
@@ -102,15 +104,25 @@ export function DriverAdvanceSheet({
   const editCard = editCardPick ?? (cards.length === 1 ? cards[0].id : null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [validationAttempted, setValidationAttempted] = useState(false);
+  const checkout = useOrderClickCheckout();
   const [channel, setChannel] = useState<AdvanceChannel>('cash');
-  /** Havola yaratildi — tanlov yopiladi, havola ko'rinib turadi. */
-  const [linkOpen, setLinkOpen] = useState(false);
+  /** Onlayn: BITTA summa maydoni (web `AdvanceCollectFields` bilan bir xil). */
+  const [amount, setAmount] = useState('');
+  const [amountError, setAmountError] = useState<string | null>(null);
+  /** Shu oynada yaratilgan havola — o'rnida QR bloki, tugma «Tayyor». */
+  const [link, setLink] = useState<{
+    paymentUrl: string;
+    amount: string;
+    paymentId: string;
+  } | null>(null);
 
   useEffect(() => {
     if (!visible) return;
     setValidationAttempted(false);
-    setChannel('cash');
-    setLinkOpen(false);
+    setChannel(mode === 'clickOnly' ? 'click' : 'cash');
+    setAmount('');
+    setAmountError(null);
+    setLink(null);
     if (pending) {
       setEditAmount(pending.amount ?? '');
       setEditMethod((pending.paymentMethod as Method) ?? 'cash');
@@ -135,11 +147,17 @@ export function DriverAdvanceSheet({
     (s, l) => s + (toNumberValue(l.amount) ?? 0),
     0,
   );
-  const chooseChannel = (next: AdvanceChannel) => {
-    setChannel(next);
-    // Click tanlansa naqd summasi tozalanadi — «Tayyor» uni yozib yubormasin.
-    if (next === 'click') setLines([]);
-  };
+  const effectiveChannel: AdvanceChannel =
+    mode === 'clickOnly' ? 'click' : mode === 'cashOnly' ? 'cash' : channel;
+  // Yozilayotganda tekshiriladi — xato maydon tagida, bosishdan oldin.
+  const amountValue = toNumberValue(amount) ?? 0;
+  const overLimit =
+    !unbounded && amount !== '' && amountValue > remaining + 0.01;
+  const shownAmountError = overLimit
+    ? t('payment.clickOnline.amountTooHigh', {
+        remaining: formatMoney(String(remaining)),
+      })
+    : amountError;
 
   const paymentMethodOptions = onlineClick
     ? labels.paymentMethods.filter((m) => m.value === 'cash')
@@ -160,23 +178,6 @@ export function DriverAdvanceSheet({
     : mode === 'clickOnly'
       ? t('tasks.driver.addClickAdvanceDesc')
       : t('tasks.driver.advanceDialogDescription');
-
-  const clickSection = (
-    <View className="gap-2">
-      <Text variant="caption" className="text-muted-foreground">
-        {t('tasks.driver.advanceChannelClickHint')}
-      </Text>
-      <AdvanceClickPayPanel
-        orderId={task.id}
-        remaining={unbounded ? 0 : remaining}
-        unbounded={unbounded}
-        disabled={collect.isPending}
-        embedded
-        onPendingChange={setLinkOpen}
-        customerPhone={task.customer?.phoneNumber}
-      />
-    </View>
-  );
 
   return (
     <>
@@ -234,50 +235,49 @@ export function DriverAdvanceSheet({
               </>
             ) : null}
           </>
-        ) : onlineClick && cashOnly ? (
-          <View className="gap-2">
-            <TenderLinesInput
-              value={lines}
-              onChange={setLines}
-              remaining={unbounded ? 0 : remaining}
-              unbounded={unbounded}
-              disabled={collect.isPending}
-              layout="optionalCash"
-              showReceiptErrors={validationAttempted}
-            />
-            <Text variant="caption" className="text-muted-foreground">
-              {t('tasks.driver.advanceChannelCashHint')}
-            </Text>
-          </View>
-        ) : onlineClick && mode === 'clickOnly' ? (
-          <View className="gap-4">
-            <Text variant="caption" className="text-muted-foreground">
-              {unbounded
-                ? t('tasks.driver.advanceUnknownTotalHint')
-                : t('tasks.driver.advanceRestViaClick', {
-                    remaining: formatMoney(String(remaining)),
-                  })}
-            </Text>
-            {clickSection}
-          </View>
+        ) : onlineClick && link ? (
+          <AdvanceClickPayPanel
+            orderId={task.id}
+            remaining={unbounded ? 0 : remaining}
+            unbounded={unbounded}
+            existingPaymentUrl={link.paymentUrl}
+            existingAmount={link.amount}
+            existingPaymentId={link.paymentId}
+            embedded
+            customerPhone={task.customer?.phoneNumber}
+          />
         ) : onlineClick ? (
-          // BITTA savol: «Avans qanday olinadi?» → tanlangan usul bo'limi.
+          // Web bilan bir xil: summa qatori → usul kartalari → BITTA summa →
+          // tanlangan usul nima qilishini aytadigan izoh; pastda BITTA tugma.
           <View className="gap-4">
-            <Text variant="caption" className="text-muted-foreground">
-              {unbounded
-                ? t('tasks.driver.advanceUnknownTotalHint')
-                : t('tasks.driver.advanceOrderTotal', {
-                    remaining: formatMoney(String(remaining)),
-                  })}
-            </Text>
-            {linkOpen ? null : (
+            {unbounded ? (
+              <Callout
+                tone="warning"
+                title={t('tasks.driver.advanceUnknownTotalHint')}
+              />
+            ) : (
+              <View className="flex-row items-center justify-between gap-3 rounded-xl bg-muted/50 px-3.5 py-3">
+                <Text className="text-sm text-muted-foreground">
+                  {mode === 'clickOnly'
+                    ? t('tasks.driver.advanceSummaryRest')
+                    : t('tasks.driver.advanceSummaryTotal')}
+                </Text>
+                <Text className="text-base font-semibold tabular-nums">
+                  {formatMoney(String(remaining))}
+                </Text>
+              </View>
+            )}
+            {mode === 'full' ? (
               <View className="gap-2">
                 <Text className="text-sm font-medium">
                   {t('tasks.driver.advanceChannelLabel')}
                 </Text>
                 <OutcomeOptionGrid<AdvanceChannel>
                   value={channel}
-                  onChange={chooseChannel}
+                  onChange={(v) => {
+                    setChannel(v);
+                    setAmountError(null);
+                  }}
                   options={[
                     {
                       value: 'cash',
@@ -294,24 +294,30 @@ export function DriverAdvanceSheet({
                   ]}
                 />
               </View>
-            )}
-            {channel === 'cash' ? (
-              <View className="gap-2">
-                <TenderLinesInput
-                  value={lines}
-                  onChange={setLines}
-                  remaining={unbounded ? 0 : remaining}
-                  unbounded={unbounded}
-                  disabled={collect.isPending}
-                  layout="optionalCash"
-                  showReceiptErrors={validationAttempted}
-                />
-                <Text variant="caption" className="text-muted-foreground">
-                  {t('tasks.driver.advanceChannelCashHint')}
-                </Text>
-              </View>
+            ) : null}
+            <NumberField
+              label={t('tasks.driver.advanceAmountLabel')}
+              value={amount}
+              onChangeValue={(v) => {
+                setAmount(v);
+                setAmountError(null);
+              }}
+              error={shownAmountError ?? undefined}
+            />
+            {effectiveChannel === 'click' ? (
+              <Callout
+                tone="info"
+                icon={Smartphone}
+                title={t('tasks.driver.advanceClickNoteTitle')}
+                description={t('tasks.driver.advanceClickNote')}
+              />
             ) : (
-              clickSection
+              <Callout
+                tone="info"
+                icon={Banknote}
+                title={t('tasks.driver.advanceCashNoteTitle')}
+                description={t('tasks.driver.advanceCashNote')}
+              />
             )}
           </View>
         ) : (
@@ -337,13 +343,13 @@ export function DriverAdvanceSheet({
 
         <Button
           className="mt-4"
-          loading={collect.isPending || update.isPending}
+          loading={collect.isPending || update.isPending || checkout.isPending}
           disabled={
             pending
               ? !(editValue > 0)
-              : cashOnly
-                ? !(tenderSum > 0.01)
-                : !onlineClick && !(tenderSum > 0.01)
+              : onlineClick
+                ? !link && overLimit
+                : !(tenderSum > 0.01)
           }
           onPress={async () => {
             setValidationAttempted(true);
@@ -355,6 +361,36 @@ export function DriverAdvanceSheet({
                 paymentMethod: editMethod,
                 receiptUrl: editReceipt,
                 placeId: editMethod === 'click' ? editCard : null,
+              });
+              onClose();
+              return;
+            }
+            if (onlineClick) {
+              if (link) {
+                onClose();
+                return;
+              }
+              if (!(amountValue > 0)) {
+                setAmountError(t('tasks.driver.advanceAmountRequired'));
+                return;
+              }
+              if (overLimit) return;
+              if (effectiveChannel === 'click') {
+                const res = await checkout.mutateAsync({
+                  orderId: task.id,
+                  amount: amountValue,
+                  asAdvance: true,
+                });
+                setLink({
+                  paymentUrl: res.paymentUrl,
+                  amount: String(res.amount),
+                  paymentId: res.paymentId,
+                });
+                return;
+              }
+              await collect.mutateAsync({
+                orderId: task.id,
+                lines: [{ paymentMethod: 'cash', amount: amountValue }],
               });
               onClose();
               return;
@@ -373,13 +409,8 @@ export function DriverAdvanceSheet({
                     : undefined,
               }))
               .filter((l) => l.amount > 0.01);
-            if (payload.length === 0) {
-              if (onlineClick && !cashOnly) {
-                onClose();
-              }
-              return;
-            }
-            if (!onlineClick && tenderReceiptMissing) return;
+            if (payload.length === 0) return;
+            if (tenderReceiptMissing) return;
             await collect.mutateAsync({
               orderId: task.id,
               lines: payload,
@@ -389,11 +420,15 @@ export function DriverAdvanceSheet({
           label={
             pending
               ? t('common.actions.save')
-              : cashOnly
-                ? t('tasks.driver.addCashAdvance')
-                : onlineClick && !(tenderSum > 0.01)
+              : !onlineClick
+                ? t('tasks.driver.collectAdvance')
+                : link
                   ? t('tasks.driver.advanceDone')
-                  : t('tasks.driver.collectAdvance')
+                  : effectiveChannel === 'click'
+                    ? t('payment.clickOnline.createLink')
+                    : cashOnly
+                      ? t('tasks.driver.addCashAdvance')
+                      : t('tasks.driver.saveCashAdvance')
           }
         />
 

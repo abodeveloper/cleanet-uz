@@ -103,6 +103,7 @@ import {
   AdvanceCollectFields,
   type AdvanceCollectFormData,
 } from "@/components/orders/AdvanceCollectFields";
+import { useOnlineAdvance } from "@/components/orders/use-online-advance";
 import { PendingClickPayTrigger } from "@/components/orders/ClickPayLinkBlock";
 import {
   COMPANY_FIELDS,
@@ -313,21 +314,17 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
     control: advanceForm.control,
     name: "paymentMethod",
   });
-  const advanceLines = useWatch({
-    control: advanceForm.control,
-    name: "lines",
-  });
   const { submitCount: advanceSubmitCount } = useFormState({
     control: advanceForm.control,
   });
-  const advanceCashSum = (advanceLines ?? [])
-    .filter((l) => l.paymentMethod === "cash")
-    .reduce((s, l) => s + (Number(l.amount) || 0), 0);
   const advanceRemaining = resolveAdvanceRemaining(
     order.totalAmount,
     order.paidAmount,
     orderItemsForPricingCheck(order.items ?? []),
   );
+  // Onlayn Click: oynaning BITTA asosiy tugmasi (naqdni saqlash / havola).
+  const onlineAdvance = useOnlineAdvance(order.id, advanceRemaining);
+  const advanceChannel = useWatch({ control: advanceForm.control, name: "channel" });
   const advanceWindow = customerWaiting || customerIntake;
   // Qaysi avans tugmasi chiqishi — web/mobil, haydovchi/sex uchun bitta qoida.
   const advanceActions = resolveAdvanceActions({
@@ -512,6 +509,7 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
     } else {
       setEditingAdvanceId(null);
       setAdvanceMode(mode);
+      onlineAdvance.reset();
       advanceForm.reset({
         lines: defaultAdvanceTenderLines(
           advanceRemaining,
@@ -544,6 +542,20 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
         receiptUrl: receipt,
         placeId: data.paymentMethod === "click" ? advanceCardId : null,
       });
+    } else if (onlineClick) {
+      const outcome = await onlineAdvance.submit(data, (message) =>
+        advanceForm.setError("advanceAmount", { message }),
+      );
+      if (outcome.kind === "stay") return;
+      if (outcome.kind === "cash") {
+        await collectAdvance.mutateAsync({
+          orderId: order.id,
+          lines: outcome.lines.map((l) => ({
+            paymentMethod: l.paymentMethod,
+            amount: Number(l.amount),
+          })),
+        });
+      }
     } else {
       const lines = (data.lines ?? [])
         .map((l) => ({
@@ -556,13 +568,8 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
           placeId: l.paymentMethod === "click" ? l.placeId || undefined : undefined,
         }))
         .filter((l) => l.amount > 0.01);
-      if (lines.length === 0) {
-        if (onlineClick && advanceMode !== "cashOnly") {
-          setAdvanceOpen(false);
-        }
-        return;
-      }
-      if (!onlineClick && nonCashTenderMissingReceipt(data.lines ?? [])) {
+      if (lines.length === 0) return;
+      if (nonCashTenderMissingReceipt(data.lines ?? [])) {
         advanceForm.setError("lines", {
           message: t("payment.tender.receiptRequired"),
         });
@@ -1393,25 +1400,35 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
                 : t("tasks.driver.advanceDialogTitle")
         }
         description={
-          advanceMode === "cashOnly"
-            ? t("tasks.driver.addCashAdvanceDesc")
-            : advanceMode === "clickOnly"
-              ? t("tasks.driver.addClickAdvanceDesc")
-              : t("tasks.driver.advanceDialogDescription")
+          editingAdvanceId
+            ? t("tasks.driver.advanceDialogDescription")
+            : advanceMode === "cashOnly"
+              ? t("tasks.driver.addCashAdvanceDesc")
+              : advanceMode === "clickOnly"
+                ? t("tasks.driver.addClickAdvanceDesc")
+                : t("tasks.driver.advanceDialogDescription")
         }
         form={advanceForm}
         onSubmit={submitAdvance}
         submitLabel={
           editingAdvanceId
             ? t("common.actions.save")
-            : advanceMode === "cashOnly"
-              ? t("tasks.driver.addCashAdvance")
-              : onlineClick && !(advanceCashSum > 0.01)
+            : !onlineClick
+              ? t("tasks.driver.collectAdvance")
+              : onlineAdvance.link
                 ? t("tasks.driver.advanceDone")
-                : t("tasks.driver.collectAdvance")
+                : advanceMode === "clickOnly" || advanceChannel === "click"
+                  ? t("payment.clickOnline.createLink")
+                  : advanceMode === "cashOnly"
+                    ? t("tasks.driver.addCashAdvance")
+                    : t("tasks.driver.saveCashAdvance")
         }
         loadingLabel={t("tasks.driver.paymentSubmitting")}
-        isSubmitting={collectAdvance.isPending || updateAdvance.isPending}
+        isSubmitting={
+          collectAdvance.isPending ||
+          updateAdvance.isPending ||
+          onlineAdvance.isPending
+        }
       >
         {Number(order.advanceTotal ?? 0) > 0 ? (
           <p className="rounded-md bg-muted px-3 py-2 text-sm">
@@ -1471,6 +1488,8 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
             cashHandoverHint={t("tasks.driver.cashHandoverHint")}
             sessionKey={advanceOpen}
             mode={advanceMode}
+            link={onlineAdvance.link}
+            onLinkChange={onlineAdvance.setLink}
             customerPhone={order.customer?.phoneNumber}
           />
         )}

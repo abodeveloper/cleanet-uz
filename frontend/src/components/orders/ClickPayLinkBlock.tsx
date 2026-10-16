@@ -21,7 +21,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { ConfirmDialog, InfoCallout } from '@/components/common';
+import { ConfirmDialog } from '@/components/common';
 import {
   ClickLogo,
   PaymeLogo,
@@ -58,7 +58,9 @@ function isTouchDevice(): boolean {
  * ulashish bo'lmasa Telegram/SMS tanlovi chiqadi.
  */
 function canShare(): boolean {
-  return typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+  return (
+    typeof navigator !== 'undefined' && typeof navigator.share === 'function'
+  );
 }
 
 type LinkProps = {
@@ -172,9 +174,11 @@ export function ClickPayLinkBlock({
 
   const busy = cancel.isPending || checkout.isPending || recreating;
   const canManage = Boolean(activePaymentId && orderId);
-  const actionBtn =
-    'h-9 w-full text-xs sm:text-sm [&_svg]:size-3.5 whitespace-normal leading-snug';
-  const manageStack = 'flex flex-col gap-2';
+  const botAvailable = Boolean(botShare.data?.available && activePaymentId);
+  // Telefonda havola brauzerda emas, xodimning O'Z Click ilovasida ochiladi —
+  // u yerdan to'lash xodimning pulidan ketardi. Shuning uchun «Ochish» faqat
+  // kompyuterda (avval telefonda ogohlantirish bilan ko'rsatilardi).
+  const showOpen = !isTouchDevice();
 
   const openEdit = () => {
     setNewAmount(
@@ -225,99 +229,133 @@ export function ClickPayLinkBlock({
     onLinkSettled?.(null);
   };
 
+  /*
+   * Ierarxiya: holat → QR → BITTA asosiy yuborish → ikkinchi darajali
+   * qator → kichik boshqaruv havolalari. Ilgari yetti tugma bir xil kenglikda
+   * ustma-ust turardi va eng baqiroq tugma — to'liq qizil «Bekor qilish» edi.
+   */
+  const primary = botAvailable ? (
+    <Button
+      type="button"
+      className="w-full"
+      disabled={sendToBot.isPending}
+      onClick={() => activePaymentId && sendToBot.mutate(activePaymentId)}
+    >
+      <Send className="size-4" />
+      {t('payment.clickOnline.sendToBot')}
+    </Button>
+  ) : smsLink ? (
+    <Button type="button" className="w-full" asChild>
+      <a href={smsLink}>
+        <MessageSquare className="size-4" />
+        {t('payment.clickOnline.smsToCustomer', { phone: customerPhone ?? '' })}
+      </a>
+    </Button>
+  ) : null;
+  const secondaryBtn = 'h-9 flex-1 text-xs sm:text-sm [&_svg]:size-3.5';
+
   return (
-    <div className={cn('space-y-3', className)}>
-      <div className="rounded-lg border border-amber-200/80 bg-amber-50 px-3 py-2 text-center text-sm text-amber-950 dark:border-amber-800/40 dark:bg-amber-950/30 dark:text-amber-100">
-        <p className="font-medium">
-          {t('payment.clickOnline.waitingConfirm')}
-        </p>
-        {linkAmount != null && Number(linkAmount) > 0 ? (
-          <p className="mt-0.5 text-base font-semibold tabular-nums">
-            {formatMoney(String(linkAmount))}
+    <div className={cn('space-y-4', className)}>
+      <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 px-3.5 py-2.5">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 text-sm font-medium">
+            <span className="relative flex size-2">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary/60" />
+              <span className="relative inline-flex size-2 rounded-full bg-primary" />
+            </span>
+            {t('payment.clickOnline.awaitingCustomer')}
           </p>
-        ) : null}
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {t('payment.clickOnline.autoRefreshHint')}
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          {linkAmount != null && Number(linkAmount) > 0 ? (
+            <span className="text-base font-semibold tabular-nums">
+              {formatMoney(String(linkAmount))}
+            </span>
+          ) : null}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-8 text-muted-foreground"
+            disabled={refreshing}
+            onClick={refreshStatus}
+            aria-label={t('payment.clickOnline.refreshStatus')}
+            title={t('payment.clickOnline.refreshStatus')}
+          >
+            <RefreshCw className={cn('size-4', refreshing && 'animate-spin')} />
+          </Button>
+        </div>
       </div>
 
-      <div className="flex flex-col items-center gap-3">
+      <div className="flex flex-col items-center gap-2">
         {!compact ? (
-          <div className="flex justify-center">
-            {provider === 'payme' ? (
-              <PaymeLogo className="h-8" />
-            ) : (
-              <ClickLogo className="h-8" />
-            )}
-          </div>
+          provider === 'payme' ? (
+            <PaymeLogo className="h-8" />
+          ) : (
+            <ClickLogo className="h-8" />
+          )
         ) : null}
-        <div className="rounded-xl bg-white p-3 shadow-sm">
+        <div className="rounded-xl border border-border/60 bg-white p-3">
           <QRCodeSVG
             value={url}
-            size={compact ? 148 : 180}
+            size={compact ? 168 : 188}
             level="M"
             marginSize={1}
           />
         </div>
-        <p className="max-w-[16rem] text-center text-xs text-muted-foreground">
+        <p className="max-w-[18rem] text-center text-xs text-muted-foreground">
           {t('payment.clickOnline.showQrHint')}
         </p>
       </div>
 
-      <div className="flex flex-col gap-2">
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          className={actionBtn}
-          onClick={() => void copy()}
-        >
-          <Copy className="size-3.5" />
-          {t('payment.clickOnline.copyLink')}
-        </Button>
-        {botShare.data?.available && activePaymentId ? (
+      <div className="space-y-2">
+        {primary}
+        <div className="flex gap-2">
+          {botAvailable && smsLink ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className={secondaryBtn}
+              asChild
+            >
+              <a href={smsLink}>
+                <MessageSquare />
+                {t('payment.clickOnline.shareSms')}
+              </a>
+            </Button>
+          ) : null}
           <Button
             type="button"
-            variant="default"
+            variant="outline"
             size="sm"
-            className={actionBtn}
-            disabled={sendToBot.isPending}
-            onClick={() => sendToBot.mutate(activePaymentId)}
+            className={secondaryBtn}
+            onClick={() => void copy()}
           >
-            <Send className="size-3.5" />
-            {t('payment.clickOnline.sendToBot')}
+            <Copy />
+            {t('payment.clickOnline.copyShort')}
           </Button>
-        ) : null}
-        {smsLink ? (
           <Button
             type="button"
-            variant="default"
+            variant="outline"
             size="sm"
-            className={actionBtn}
-            asChild
+            className={secondaryBtn}
+            onClick={() => void share()}
           >
-            <a href={smsLink}>
-              <MessageSquare className="size-3.5" />
-              {t('payment.clickOnline.smsToCustomer', {
-                phone: customerPhone ?? "",
-              })}
-            </a>
+            <Share2 />
+            {t('payment.clickOnline.shareShort')}
           </Button>
-        ) : null}
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          className={actionBtn}
-          onClick={() => void share()}
-        >
-          <Share2 className="size-3.5" />
-          {t('payment.clickOnline.shareLink')}
-        </Button>
+        </div>
         {shareFallback ? (
           <div className="grid grid-cols-2 gap-2">
             <Button
               type="button"
               variant="outline"
               size="sm"
-              className={actionBtn}
+              className={secondaryBtn}
               asChild
             >
               <a
@@ -325,7 +363,7 @@ export function ClickPayLinkBlock({
                 target="_blank"
                 rel="noreferrer"
               >
-                <Send className="size-3.5" />
+                <Send />
                 {t('payment.clickOnline.shareTelegram')}
               </a>
             </Button>
@@ -333,76 +371,64 @@ export function ClickPayLinkBlock({
               type="button"
               variant="outline"
               size="sm"
-              className={actionBtn}
+              className={secondaryBtn}
               asChild
             >
               <a href={`sms:?&body=${encodeURIComponent(url)}`}>
-                <MessageSquare className="size-3.5" />
+                <MessageSquare />
                 {t('payment.clickOnline.shareSms')}
               </a>
             </Button>
           </div>
         ) : null}
-        {isTouchDevice() ? (
-          <InfoCallout tone="warning">
-            {t('payment.clickOnline.ownAppWarning')}
-          </InfoCallout>
-        ) : null}
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className={actionBtn}
-          asChild
-        >
-          <a
-            href={withClickReturnUrl(url, window.location.href)}
-            target="_blank"
-            rel="noreferrer"
-          >
-            <ExternalLink className="size-3.5" />
-            {t('payment.clickOnline.openLink')}
-          </a>
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className={cn(actionBtn, 'text-muted-foreground')}
-          disabled={refreshing}
-          onClick={refreshStatus}
-        >
-          <RefreshCw
-            className={cn('size-3.5', refreshing && 'animate-spin')}
-          />
-          {t('payment.clickOnline.refreshStatus')}
-        </Button>
       </div>
 
-      {canManage ? (
-        <div className={cn(manageStack, 'border-t border-border/60 pt-3')}>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className={actionBtn}
-            disabled={busy}
-            onClick={openEdit}
-          >
-            <Pencil className="size-3.5" />
-            {t('payment.clickOnline.changeAmount')}
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            className={actionBtn}
-            disabled={busy}
-            onClick={() => setConfirmCancel(true)}
-          >
-            <X className="size-3.5" />
-            {t('tasks.driver.cancelOnlineAdvance')}
-          </Button>
+      {canManage || showOpen ? (
+        <div className="flex flex-wrap items-center justify-center gap-x-1 border-t border-border/60 pt-3">
+          {canManage ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 text-muted-foreground [&_svg]:size-3.5"
+              disabled={busy}
+              onClick={openEdit}
+            >
+              <Pencil />
+              {t('payment.clickOnline.changeAmount')}
+            </Button>
+          ) : null}
+          {showOpen ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 text-muted-foreground [&_svg]:size-3.5"
+              asChild
+            >
+              <a
+                href={withClickReturnUrl(url, window.location.href)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <ExternalLink />
+                {t('payment.clickOnline.openLink')}
+              </a>
+            </Button>
+          ) : null}
+          {canManage ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 text-destructive hover:bg-destructive/10 hover:text-destructive [&_svg]:size-3.5"
+              disabled={busy}
+              onClick={() => setConfirmCancel(true)}
+            >
+              <X />
+              {t('payment.clickOnline.cancelShort')}
+            </Button>
+          ) : null}
         </div>
       ) : null}
 
