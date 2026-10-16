@@ -5,11 +5,6 @@ import { appToast } from '@/lib/app-toast';
 import { Button } from '@/components/ui/button';
 import { MoneyInput } from '@/components/ui/money-input';
 import { ClickPayLinkBlock } from '@/components/orders/ClickPayLinkBlock';
-import { SubscriptionPayMethodPicker } from '@/components/subscription/SubscriptionPayMethodPicker';
-import {
-  ClickLogo,
-  PaymeLogo,
-} from '@/components/subscription/payment-method-logos';
 import { useOrderClickCheckout } from '@/modules/company-click';
 import { cn, formatMoney } from '@/lib/utils';
 
@@ -68,7 +63,8 @@ export function OrderClickPayPanel({
 }: Props) {
   const { t } = useTranslation();
   const checkout = useOrderClickCheckout();
-  const [method, setMethod] = useState<OnlinePayMethod>('click');
+  // Payme hali ulanmagan — usul har doim Click.
+  const method: OnlinePayMethod = 'click';
   const [amount, setAmount] = useState('');
   const [paymentUrl, setPaymentUrl] = useState<string | null>(
     existingPaymentUrl ?? null,
@@ -190,21 +186,6 @@ export function OrderClickPayPanel({
     );
   }
 
-  const payMethods = [
-    {
-      id: 'click' as const,
-      logo: <ClickLogo />,
-      label: t('payment.click'),
-      available: true,
-    },
-    {
-      id: 'payme' as const,
-      logo: <PaymeLogo />,
-      label: t('payment.payme'),
-      available: false,
-      soonLabel: t('payment.clickOnline.paymeSoon'),
-    },
-  ];
 
   // Avans kartasi ichida: Click/Payme tanlovi + summa + havola.
   if (simple) {
@@ -276,12 +257,6 @@ export function OrderClickPayPanel({
       </div>
 
       <div className="space-y-3">
-        <SubscriptionPayMethodPicker
-          groupLabel={t('payment.clickOnline.chooseProvider')}
-          value={method}
-          onChange={setMethod}
-          methods={payMethods}
-        />
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <MoneyInput
             value={amount}
@@ -291,8 +266,10 @@ export function OrderClickPayPanel({
             className={cn('w-full sm:flex-1', overLimit && INVALID_INPUT)}
             aria-invalid={overLimit}
           />
+          {/* Chegarali — oynada asosiy (yashil) tugma faqat pastda. */}
           <Button
             type="button"
+            variant="outline"
             className="w-full sm:w-auto"
             disabled={
               disabled ||

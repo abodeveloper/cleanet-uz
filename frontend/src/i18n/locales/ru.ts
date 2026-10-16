@@ -4747,8 +4747,7 @@ export const ru: TranslationSchema = {
     collect: {
       modeCollect: 'Деньги получены',
       modeCollectHint: 'Принято наличными или Click',
-      modeCollectHintOnline:
-        'Создайте ссылку Click и дождитесь. После оплаты можно снова Click на остаток — или наличные / долг / списание.',
+      modeCollectHintOnline: 'Наличными или через Click',
       modeNone: 'Деньги не получены',
       modeNoneHint: 'Клиент сейчас не платит — {{amount}} в долг или списание',
       noneBanner:

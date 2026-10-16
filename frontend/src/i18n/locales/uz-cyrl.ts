@@ -4759,8 +4759,7 @@ export const uzCyrl: TranslationSchema = {
     collect: {
       modeCollect: 'Пул олинди',
       modeCollectHint: 'Нақд ёки Click орқали қабул қилинди',
-      modeCollectHintOnline:
-        'Click ҳаволасини яратинг ва кутиб туринг. Тўлов келгач қолдиқ учун яна Click, нақд ёки қарз/кечиш очилади.',
+      modeCollectHintOnline: 'Нақд ёки Click орқали',
       modeNone: 'Пул олинмади',
       modeNoneHint: 'Мижоз ҳозир тўламайди — {{amount}} қарз ёки кечиш',
       noneBanner:

@@ -303,17 +303,17 @@ export function PaymentCollectFields({
           ) : null}
 
           {waitForClick ? (
-            <p className="rounded-lg border border-primary/25 bg-primary/5 px-3 py-2 text-sm text-muted-foreground">
+            <InfoCallout tone="primary">
               {t("payment.collect.waitForClick")}
-            </p>
+            </InfoCallout>
           ) : (
             <>
               {showAnotherClickHint ? (
-                <p className="rounded-lg border border-border/70 bg-muted/30 px-3 py-2 text-sm text-muted-foreground">
+                <InfoCallout tone="info">
                   {t("payment.collect.anotherClickHint", {
                     amount: formatMoney(clickAvailable),
                   })}
-                </p>
+                </InfoCallout>
               ) : null}
               <div className="space-y-1.5">
                 <label className="text-sm font-medium">

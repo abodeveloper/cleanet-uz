@@ -4762,8 +4762,7 @@ export const uzLatn = {
     collect: {
       modeCollect: 'Pul olindi',
       modeCollectHint: 'Naqd, Click orqali qabul qilindi',
-      modeCollectHintOnline:
-        'Click havolasini yarating va kutib turing. To‘lov kelgach qoldiq uchun yana Click, naqd yoki qarz/kechish ochiladi.',
+      modeCollectHintOnline: 'Naqd yoki Click orqali',
       modeNone: 'Pul olinmadi',
       modeNoneHint: 'Mijoz hozir to‘lamaydi — {{amount}} qarz yoki kechish',
       noneBanner:

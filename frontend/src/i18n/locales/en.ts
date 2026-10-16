@@ -4744,8 +4744,7 @@ export const en: TranslationSchema = {
     collect: {
       modeCollect: 'Payment received',
       modeCollectHint: 'Collected via cash or Click',
-      modeCollectHintOnline:
-        'Create a Click link and wait. After it pays, you can create another Click for the rest, or use cash / debt / waiver.',
+      modeCollectHintOnline: 'Cash or via Click',
       modeNone: 'No payment',
       modeNoneHint: 'Customer is not paying now — {{amount}} as debt or waiver',
       noneBanner:
