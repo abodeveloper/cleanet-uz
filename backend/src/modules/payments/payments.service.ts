@@ -89,10 +89,6 @@ import {
 } from '../click/click-merchant.client';
 import { OrderClickCheckoutDto } from '../click/dto/company-click.dto';
 
-/**
- * Onlayn Click havolasi faqat AXLAT sifatida shuncha kundan keyin yopiladi
- * (sozlama EMAS). Asosiy yopish — havola to'lab bo'lmaydigan bo'lganda.
- */
 /** Naqd olingach qoldiqqa moslangan Click havolasi (`to: null` — yopildi). */
 export type ClickLinkFit = {
   paymentId: string;
@@ -100,7 +96,12 @@ export type ClickLinkFit = {
   to: string | null;
 };
 
-export const CLICK_LINK_MAX_AGE_DAYS = 7;
+/**
+ * Prepare kelgan, lekin Complete kelmagan Click shuncha kundan keyin
+ * «hal qilinmagan» deb sanaladi (nazorat uchun). Havolaning O'ZIGA muddat
+ * YO'Q — u buyurtma hayoti bilan yashaydi (`expireStaleClickPayments`).
+ */
+export const CLICK_PREPARE_STUCK_DAYS = 7;
 
 @Injectable()
 export class PaymentsService {
@@ -513,6 +514,14 @@ export class PaymentsService {
           `To'lov va kechish summasi qoldiqdan (${remaining.toFixed(2)}) oshmasligi kerak`,
         );
       }
+      // Mijoz shu payt Click orqali to'layotgan bo'lsa (Prepare) — o'sha pul
+      // ham kelyapti: naqd u bilan birga qoldiqdan oshmasin (ortiqcha to'lov).
+      await this.assertPreparedClickFits(
+        manager,
+        order.id,
+        companyId,
+        remaining - paid - waive,
+      );
 
       if (waive > 0) {
         const company = await this.getCompanySettings(manager, companyId);
@@ -536,6 +545,7 @@ export class PaymentsService {
           order.id,
           companyId,
           user,
+          'debt',
         );
         await this.closeAndRecordDebt(manager, order, user, dto.debtDueAt);
         return manager.findOne(Order, {
@@ -579,6 +589,15 @@ export class PaymentsService {
       // Mijoz qarzi: yig'ilgan summa darhol hisobdan tushadi (PENDING = haydovchi
       // ↔ kassa, mijozga aloqasi yo'q). Buyurtma yopiladi, qoldiq bo'lsa qarz.
       order.paidAmount = (Number(order.paidAmount) + paid).toFixed(2);
+      // Buyurtma yopiladi — ochilmagan Click havolasi ham (qolgan qarz bo'lsa
+      // mijoz keyin botdan yangi havola oladi; ikki yo'l bo'lmasin).
+      await this.cancelUnpreparedOnlineOrderClicks(
+        manager,
+        order.id,
+        companyId,
+        user,
+        'closed',
+      );
       await this.closeAndRecordDebt(manager, order, user, dto.debtDueAt);
 
       return manager.findOne(Order, {
@@ -884,6 +903,14 @@ export class PaymentsService {
           `To'lov va kechish summasi qoldiqdan (${remaining.toFixed(2)}) oshmasligi kerak`,
         );
       }
+      // Mijoz shu payt Click orqali to'layotgan bo'lsa (Prepare) — o'sha pul
+      // ham kelyapti: naqd u bilan birga qoldiqdan oshmasin (ortiqcha to'lov).
+      await this.assertPreparedClickFits(
+        manager,
+        order.id,
+        companyId,
+        remaining - paid - waive,
+      );
 
       if (waive > 0) {
         const company = await this.getCompanySettings(manager, companyId);
@@ -922,6 +949,7 @@ export class PaymentsService {
           order.id,
           companyId,
           user,
+          'debt',
         );
         await this.closeAndRecordDebt(manager, order, user, dto.debtDueAt);
         return manager.findOne(Order, {
@@ -959,6 +987,15 @@ export class PaymentsService {
       );
 
       order.paidAmount = (Number(order.paidAmount) + paid).toFixed(2);
+      // Buyurtma yopiladi — ochilmagan Click havolasi ham (qolgan qarz bo'lsa
+      // mijoz keyin botdan yangi havola oladi; ikki yo'l bo'lmasin).
+      await this.cancelUnpreparedOnlineOrderClicks(
+        manager,
+        order.id,
+        companyId,
+        user,
+        'closed',
+      );
       await this.closeAndRecordDebt(manager, order, user, dto.debtDueAt);
 
       return manager.findOne(Order, {
@@ -1922,6 +1959,14 @@ export class PaymentsService {
           `To'lov va kechish summasi qoldiqdan (${remaining.toFixed(2)}) oshmasligi kerak`,
         );
       }
+      // Mijoz shu payt Click orqali to'layotgan bo'lsa (Prepare) — o'sha pul
+      // ham kelyapti: naqd u bilan birga qoldiqdan oshmasin (ortiqcha to'lov).
+      await this.assertPreparedClickFits(
+        manager,
+        order.id,
+        companyId,
+        remaining - paid - waive,
+      );
 
       if (waive > 0) {
         const company = await this.getCompanySettings(manager, companyId);
@@ -1944,6 +1989,7 @@ export class PaymentsService {
           order.id,
           companyId,
           user,
+          'debt',
         );
         await this.closeAndRecordDebt(manager, order, user, dto.debtDueAt);
       } else {
@@ -1958,6 +2004,13 @@ export class PaymentsService {
           confirmedById: user?.userId ?? null,
           confirmedAt: new Date(),
         });
+        await this.cancelUnpreparedOnlineOrderClicks(
+          manager,
+          order.id,
+          companyId,
+          user ?? null,
+          'closed',
+        );
         await this.finalizePayment(
           manager,
           order,
@@ -2310,6 +2363,18 @@ export class PaymentsService {
           `Kechishni to‘liq qo‘llab bo‘lmadi — qoldiq yetarli emas ` +
             `(so‘ralgan ${waive.toFixed(2)}, qo‘llanilmagan ${waiveLeft.toFixed(2)})`,
         );
+      }
+
+      // Kassada qarz to'landi — botdan ochilgan qarz havolasi qoldiqqa moslansin
+      // (kamaytiriladi yoki yopiladi), mijoz ortiqcha to'lamasin.
+      const touched = new Set([
+        ...allocations.map((a) => a.orderId),
+        ...waived.map((w) => w.orderId),
+      ]);
+      for (const order of orders) {
+        if (touched.has(order.id)) {
+          await this.fitClickLinksToBalance(manager, order, user);
+        }
       }
 
       const newDebt = await this.recomputeCustomerDebt(manager, customerId);
@@ -2741,10 +2806,12 @@ export class PaymentsService {
         order,
         pendingWaivers,
       );
-      // Onlayn PENDING Click hali paidAmount ga kirmagan — qoldiqdan ayirmaymiz,
-      // lekin yangi summa qoldiqdan oshmasin.
-      // Prepare YO‘Q + shu tur — yangi checkout bilan almashtiriladi, shuning
-      // uchun «band» emas (aks holda summani oshirish imkonsiz bo‘lardi).
+      // BITTA HAVOLA qoidasi: buyurtmada mijoz to'lay oladigan havola bitta.
+      // Prepare YO'Q havola (turi qanday bo'lmasin — avans ham, yakuniy ham)
+      // yangisi bilan ALMASHTIRILADI, ya'ni joy egallamaydi. Faqat mijoz HOZIR
+      // to'layotgani (Prepare bor) band. Ilgari boshqa turdagi havola band
+      // sanalardi: yetkazishda ochiq avans havolasi bo'lsa yakuniy havola
+      // qoldiqdan kam chiqar va mijoz IKKITA havolani to'lashi kerak bo'lardi.
       const onlinePending = await manager
         .createQueryBuilder(Payment, 'p')
         .where('p.order_id = :orderId', { orderId: order.id })
@@ -2753,10 +2820,12 @@ export class PaymentsService {
         .andWhere('p.external_provider = :prov', { prov: 'click' })
         .getMany();
       const paymentType = asAdvance ? PaymentType.ADVANCE : PaymentType.ORDER;
-      const reserved = onlinePending.reduce((s, p) => {
-        if (p.type === paymentType && p.externalPrepareId == null) return s;
-        return s + Number(p.amount);
-      }, 0);
+      const replaceable = onlinePending.filter(
+        (p) => p.externalPrepareId == null,
+      );
+      const reserved = onlinePending
+        .filter((p) => p.externalPrepareId != null)
+        .reduce((s, p) => s + Number(p.amount), 0);
       const available = Math.max(0, remaining - reserved);
 
       const amount = dto.amount ?? available;
@@ -2782,55 +2851,27 @@ export class PaymentsService {
       }
       const amountStr = amount.toFixed(2);
 
-      // Qayta ishlatish: bir xil summa/tur, Prepare yo‘q yoki mos.
-      const reusable = onlinePending.find(
-        (row) =>
-          row.type === paymentType &&
-          (Number(row.amount) === amount || row.externalPrepareId == null),
-      );
+      // Shu turdagi ochilmagan havola qayta ishlatiladi (id o'zgarmaydi —
+      // botdagi tugma va kartadagi QR shu yozuvga bog'langan).
+      const reusable = replaceable.find((row) => row.type === paymentType);
 
       let payment: Payment;
       /** Bildirishnoma: yangi havola / summa o‘zgarishi (bekor EMAS). */
       let linkChange: 'none' | 'created' | 'edited' = 'none';
       let previousAmount: string | null = null;
 
-      if (reusable && Number(reusable.amount) === amount) {
-        payment = reusable;
-      } else if (reusable && reusable.externalPrepareId == null) {
-        previousAmount = reusable.amount;
-        reusable.amount = amountStr;
-        reusable.type = paymentType;
-        reusable.recordedById = actor?.userId ?? null;
-        // Summa o‘zgadi — eski Prepare izi Click Complete ni chalkashtirmasin.
-        reusable.externalPrepareId = null;
-        payment = await manager.save(reusable);
-        for (const row of onlinePending) {
-          if (row.id === reusable.id) continue;
-          if (row.externalPrepareId != null) continue;
-          if (row.type !== paymentType) continue;
-          row.status = PaymentStatus.REJECTED;
-          await manager.save(row);
-        }
-        if (Math.abs(Number(previousAmount) - amount) > 0.01) {
+      if (reusable) {
+        if (Math.abs(Number(reusable.amount) - amount) > 0.01) {
+          previousAmount = reusable.amount;
+          reusable.amount = amountStr;
+          reusable.recordedById = actor?.userId ?? null;
+          payment = await manager.save(reusable);
           linkChange = 'edited';
+        } else {
+          payment = reusable;
         }
       } else {
-        const replaced = onlinePending.filter(
-          (row) =>
-            row.externalPrepareId == null && row.type === paymentType,
-        );
-        if (replaced.length > 0) {
-          previousAmount = replaced[0].amount;
-          linkChange = 'edited';
-        } else if (asAdvance) {
-          linkChange = 'created';
-        }
-        for (const row of onlinePending) {
-          if (row.externalPrepareId != null) continue;
-          if (row.type !== paymentType) continue;
-          row.status = PaymentStatus.REJECTED;
-          await manager.save(row);
-        }
+        if (asAdvance) linkChange = 'created';
         payment = await manager.save(
           manager.create(Payment, {
             companyId,
@@ -2844,6 +2885,32 @@ export class PaymentsService {
             collectedById: null,
             receiptUrl: null,
           }),
+        );
+      }
+
+      // Qolgan ochilmagan havolalar (boshqa turdagisi ham) yopiladi — mijozda
+      // doim BITTA to'g'ri havola. Jurnalda «almashtirildi» deb turadi.
+      for (const row of replaceable) {
+        if (row.id === payment.id) continue;
+        row.status = PaymentStatus.REJECTED;
+        await manager.save(row);
+        await this.activityLogService.log(
+          {
+            orderId: order.id,
+            activityType: OrderActivityType.PAYMENT_COLLECTED_BY_DRIVER,
+            performedById: actor?.userId ?? null,
+            performedByRole: actor?.role ?? 'customer',
+            metadata: {
+              amount: row.amount,
+              paymentMethod: PaymentMethod.CLICK,
+              advance: row.type === PaymentType.ADVANCE,
+              onlineClick: true,
+              cancelled: true,
+              replaced: true,
+              paymentId: row.id,
+            },
+          },
+          manager,
         );
       }
 
@@ -2960,14 +3027,16 @@ export class PaymentsService {
     manager: DataSource['manager'],
     orderId: string,
     companyId: string,
-    user?: AuthUser | null,
+    user: AuthUser | null | undefined,
+    reason: 'debt' | 'closed',
   ): Promise<number> {
     const rows = await manager.find(Payment, {
       where: {
         orderId,
         companyId,
         status: PaymentStatus.PENDING,
-        type: PaymentType.ORDER,
+        // Avans havolasi ham: buyurtma yopilgach u «ikkinchi yo'l» bo'lib
+        // qolardi (ilgari faqat yakuniy havola yopilardi).
         externalProvider: 'click',
       },
     });
@@ -2986,10 +3055,10 @@ export class PaymentsService {
           metadata: {
             amount: payment.amount,
             paymentMethod: PaymentMethod.CLICK,
-            advance: false,
+            advance: payment.type === PaymentType.ADVANCE,
             cancelled: true,
             onlineClick: true,
-            closedAsDebt: true,
+            ...(reason === 'debt' ? { closedAsDebt: true } : { orderClosed: true }),
             paymentId: payment.id,
             recordedById: payment.recordedById,
           },
@@ -3105,56 +3174,32 @@ export class PaymentsService {
   }
 
   /**
-   * To‘lanmagan onlayn Click PENDING — muddati o‘tgach yopiladi.
-   *
-   * Prepare qilingan qator TEGLIMAYDI (pul olingan bo‘lishi mumkin) —
-   * obuna Click TTL bilan bir xil qoida.
+   * Mijoz HOZIR to'layotgan Click (Prepare bor, Complete yo'q) summasi
+   * `room` dan (qoldiq − shu yozuvdagi naqd) oshsa rad etadi: aks holda
+   * naqd va Click ikkalasi tushib, mijoz ortiqcha to'lardi.
    */
-  /**
-   * Onlayn Click havolasini yopish — SOAT bo'yicha emas, HAVOLA KERAK
-   * BO'LMAY QOLGANDA. Ilgari korxona sozlamasi («Click havolasi muddati»,
-   * 60 daqiqa) bilan yopilardi: botga/SMS'ga yuborilgan havola mijoz
-   * 61-daqiqada ochganda Click'da «to'lov topilmadi» bo'lardi, joyida esa
-   * naqd olingandan keyin ham bir soat ishlab, ikki marta to'lovga yo'l
-   * qo'yardi. Endi:
-   * - to'lab bo'lmaydigan havola (buyurtma bekor / to'liq to'langan /
-   *   havola summasi qoldiqdan katta) — darhol yopiladi (`clickPayable`);
-   * - qolganlari faqat AXLAT sifatida, `CLICK_LINK_MAX_AGE_DAYS` dan keyin.
-   * Ortiqcha to'lovning HAQIQIY himoyasi — Prepare'dagi o'sha tekshiruv
-   * (`voidUnpayableClick`). Prepare bo'lgan qator TEGILMAYDI.
-   */
-  async expireStaleClickPayments(
-    now = new Date(),
-  ): Promise<{ cancelled: number; unresolved: number }> {
-    // Kamida 1 daqiqa kutamiz — webhook hali yo‘lda bo‘lishi mumkin.
-    const candidates = await this.paymentRepo.find({
+  private async assertPreparedClickFits(
+    manager: DataSource['manager'],
+    orderId: string,
+    companyId: string,
+    room: number,
+  ): Promise<void> {
+    const prepared = await manager.find(Payment, {
       where: {
+        orderId,
+        companyId,
         status: PaymentStatus.PENDING,
         externalProvider: 'click',
-        createdAt: LessThan(new Date(now.getTime() - 60_000)),
+        externalPrepareId: Not(IsNull()),
       },
-      order: { createdAt: 'ASC' },
-      take: 300,
     });
-
-    let cancelled = 0;
-    let unresolved = 0;
-    const maxAgeMs = CLICK_LINK_MAX_AGE_DAYS * 86_400_000;
-
-    for (const row of candidates) {
-      const tooOld = now.getTime() - row.createdAt.getTime() >= maxAgeMs;
-      if (row.externalPrepareId != null) {
-        if (tooOld) unresolved += 1;
-        continue;
-      }
-      const did = await this.withPaymentTenant(row.companyId, async () => {
-        if (tooOld) return this.expireOneClickPayment(row.id, 'expired');
-        return this.voidUnpayableClick(row.id);
-      });
-      if (did) cancelled += 1;
+    const sum = prepared.reduce((s, p) => s + Number(p.amount), 0);
+    if (sum > Math.max(0, room) + 0.01) {
+      throw new BadRequestException(
+        `Mijoz hozir Click orqali ${sum.toFixed(2)} to‘layapti — ` +
+          'naqd summasi u bilan birga qoldiqdan oshmasin. Click to‘lovi tugashini kuting.',
+      );
     }
-
-    return { cancelled, unresolved };
   }
 
   /**
@@ -3244,53 +3289,117 @@ export class PaymentsService {
   }
 
   /**
-   * Click havolasi hali to'lansa bo'ladimi: buyurtma ochiq va (narx ma'lum
-   * bo'lsa) havola summasi joriy qoldiqdan oshmaydi. Narx hali noma'lum
-   * avans (o'lchanmagan gilam) — erkin, avans qoidasi bilan bir xil.
+   * Ochiq Click havolalarini buyurtma holatiga moslaydi (har daqiqa).
+   * Havolaning MUDDATI YO'Q — u BUYURTMA HAYOTI bilan yashaydi. Ilgari avval
+   * 60 daqiqa (korxona sozlamasi), keyin 7 kun bilan yopilardi: gilam sexda
+   * uzoq tursa mijozga berilgan avans havolasi sababsiz ishlamay qolardi.
+   * Endi «buyurtmada doim BITTA to'g'ri havola» qoidasi:
+   * - buyurtma bekor yoki yopilgan (avans havolasi) — yopiladi;
+   * - havola qoldiqdan katta — QOLDIQQA KAMAYTIRILADI, qoldiq 0 — yopiladi;
+   * - Prepare bo'lgan qator TEGILMAYDI (pul olinayotgan bo'lishi mumkin).
+   * Ortiqcha to'lovning oxirgi himoyasi — Prepare'dagi o'sha tekshiruv
+   * (`reconcileClickLink`).
    */
-  private clickPayable(order: Order, amount: number): boolean {
-    if (order.status === OrderLifecycleStatus.CANCELLED) return false;
-    if (!this.isOrderPricingFinalized(order)) return true;
-    return amount <= this.waiverRequests.orderRemainingBalance(order) + 0.01;
+  async expireStaleClickPayments(
+    now = new Date(),
+  ): Promise<{ cancelled: number; unresolved: number }> {
+    let cancelled = 0;
+    let unresolved = 0;
+    const stuckMs = CLICK_PREPARE_STUCK_DAYS * 86_400_000;
+    const BATCH = 300;
+    // Kamida 1 daqiqa kutamiz — webhook hali yo‘lda bo‘lishi mumkin.
+    // Muddat yo'qligi sababli ro'yxat o'sib boradi — sahifalab o'qiymiz.
+    let cursor: Date | null = null;
+    for (;;) {
+      const batch = await this.paymentRepo.find({
+        where: {
+          status: PaymentStatus.PENDING,
+          externalProvider: 'click',
+          createdAt: LessThan(
+            cursor ?? new Date(now.getTime() - 60_000),
+          ),
+        },
+        order: { createdAt: 'DESC' },
+        take: BATCH,
+      });
+      for (const row of batch) {
+        if (row.externalPrepareId != null) {
+          if (now.getTime() - row.createdAt.getTime() >= stuckMs) unresolved += 1;
+          continue;
+        }
+        const outcome = await this.withPaymentTenant(row.companyId, () =>
+          this.reconcileClickLink(row.id),
+        );
+        if (outcome !== 'ok') cancelled += 1;
+      }
+      if (batch.length < BATCH) break;
+      cursor = batch[batch.length - 1].createdAt;
+    }
+    return { cancelled, unresolved };
   }
 
   /**
-   * To'lab bo'lmaydigan PENDING Click'ni yopadi (true — yopildi). Click
-   * Prepare'da ham chaqiriladi: eski havola keyin to'lanib ortiqcha to'lov
-   * bo'lmasin (naqd olingan, buyurtma to'langan yoki bekor qilingan).
+   * Havola buyurtma holatiga mosmi: `ok` — o'zgarmadi; `shrunk` — summasi
+   * qoldiqqa kamaytirildi; `closed` — yopildi. Click Prepare'da ham
+   * chaqiriladi: `ok` bo'lmasa o'sha to'lov rad etiladi (ortiqcha to'lov
+   * bo'lmasin), mijoz esa botdan amaldagi havolani oladi.
    */
-  async voidUnpayableClick(paymentId: string): Promise<boolean> {
+  async reconcileClickLink(
+    paymentId: string,
+  ): Promise<'ok' | 'shrunk' | 'closed'> {
     const payment = await this.paymentRepo.findOne({ where: { id: paymentId } });
-    if (!payment || payment.status !== PaymentStatus.PENDING) return false;
+    if (!payment || payment.status !== PaymentStatus.PENDING) return 'ok';
+    if (payment.externalPrepareId != null) return 'ok';
     const order = await this.orderRepo.findOne({
       where: { id: payment.orderId },
       relations: ['items', 'items.service'],
     });
-    if (!order) return false;
-    if (this.clickPayable(order, Number(payment.amount))) return false;
+    if (!order) return 'ok';
+
+    const amount = Number(payment.amount);
+    const closedOrder =
+      order.status === OrderLifecycleStatus.CANCELLED ||
+      (order.status === OrderLifecycleStatus.COMPLETED &&
+        payment.type === PaymentType.ADVANCE);
+    let target: number | null = amount;
+    if (closedOrder) {
+      target = null;
+    } else if (this.isOrderPricingFinalized(order)) {
+      const remaining = this.waiverRequests.orderRemainingBalance(order);
+      if (amount > remaining + 0.01) target = remaining > 0.01 ? remaining : null;
+    }
+    if (target === amount) return 'ok';
+
     // Webhook so'rov kontekstisiz keladi — jurnal korxonani kontekstdan oladi.
     return this.withPaymentTenant(payment.companyId, () =>
-      this.expireOneClickPayment(payment.id, 'not_payable'),
+      this.applyClickLinkChange(payment.id, target, closedOrder),
     );
   }
 
-  /** Bitta PENDING Click — qulf bilan REJECTED + jurnal (sababi bilan). */
-  private async expireOneClickPayment(
+  /** Bitta PENDING Click — qulf bilan kamaytirish yoki yopish + jurnal. */
+  private async applyClickLinkChange(
     paymentId: string,
-    reason: 'expired' | 'not_payable',
-  ): Promise<boolean> {
+    target: number | null,
+    orderClosed: boolean,
+  ): Promise<'ok' | 'shrunk' | 'closed'> {
     return this.dataSource.transaction(async (manager) => {
       const payment = await manager.findOne(Payment, {
         where: { id: paymentId },
         lock: { mode: 'pessimistic_write' },
       });
-      if (!payment || payment.externalProvider !== 'click') return false;
-      if (payment.status !== PaymentStatus.PENDING) return false;
+      if (!payment || payment.externalProvider !== 'click') return 'ok';
+      if (payment.status !== PaymentStatus.PENDING) return 'ok';
       // Race: webhook Prepare yozgan bo‘lishi mumkin.
-      if (payment.externalPrepareId != null) return false;
+      if (payment.externalPrepareId != null) return 'ok';
 
-      payment.status = PaymentStatus.REJECTED;
+      const from = payment.amount;
+      if (target == null) {
+        payment.status = PaymentStatus.REJECTED;
+      } else {
+        payment.amount = target.toFixed(2);
+      }
       await manager.save(payment);
+      const closed = target == null;
 
       await this.activityLogService.log(
         {
@@ -3299,12 +3408,14 @@ export class PaymentsService {
           performedById: null,
           performedByRole: null,
           metadata: {
-            amount: payment.amount,
+            amount: closed ? from : payment.amount,
+            ...(closed ? {} : { oldAmount: from }),
             paymentMethod: PaymentMethod.CLICK,
             advance: payment.type === PaymentType.ADVANCE,
-            cancelled: true,
             onlineClick: true,
-            ...(reason === 'expired' ? { expired: true } : { notPayable: true }),
+            ...(closed
+              ? { cancelled: true, ...(orderClosed ? { orderClosed: true } : { notPayable: true }) }
+              : { edited: true, fittedToBalance: true }),
             paymentId: payment.id,
             recordedById: payment.recordedById,
           },
@@ -3312,7 +3423,7 @@ export class PaymentsService {
         manager,
       );
 
-      return true;
+      return closed ? 'closed' : 'shrunk';
     });
   }
 

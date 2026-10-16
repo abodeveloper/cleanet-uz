@@ -3,8 +3,9 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { PaymentsService } from './payments.service';
 
 /**
- * Onlayn Click PENDING tozalash: to'lab bo'lmaydigan havola yopiladi,
- * qolganlari faqat `CLICK_LINK_MAX_AGE_DAYS` dan keyin (axlat).
+ * Onlayn Click havolalarini buyurtma holatiga moslash: qoldiqdan katta
+ * havola kamaytiriladi, keraksizi yopiladi. Havolaning muddati YO'Q —
+ * buyurtma hayoti bilan yashaydi.
  */
 @Injectable()
 export class PaymentSchedulerService {
@@ -12,14 +13,17 @@ export class PaymentSchedulerService {
 
   constructor(private readonly payments: PaymentsService) {}
 
-  /** 10 daqiqada bir — to'lab bo'lmaydigan havola uzoq «kutilmoqda» qolmasin. */
-  @Cron(CronExpression.EVERY_10_MINUTES)
+  /**
+   * Har daqiqa — narx o'zgarsa yoki buyurtma bekor qilinsa havola uzoq
+   * eski summada qolmasin (so'rov faqat ochiq Click qatorlarini o'qiydi).
+   */
+  @Cron(CronExpression.EVERY_MINUTE)
   async expireClickLinks(): Promise<void> {
     try {
       const { cancelled, unresolved } =
         await this.payments.expireStaleClickPayments();
       if (cancelled > 0) {
-        this.logger.log(`Click PENDING muddati o‘tdi: ${cancelled}`);
+        this.logger.log(`Click havola moslandi (kamaytirildi/yopildi): ${cancelled}`);
       }
       if (unresolved > 0) {
         this.logger.warn(

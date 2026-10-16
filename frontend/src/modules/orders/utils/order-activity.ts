@@ -327,6 +327,27 @@ export function describeOrderActivity(
               amount: moneyLabel(meta.amount),
             });
       }
+      if (meta.fittedToBalance === true && meta.onlineClick) {
+        // Narx o'zgargani uchun havola qoldiqqa kamaytirildi (tizim).
+        return t('orderDetail.activity.onlineLinkShrunkToBalance', {
+          from: moneyLabel(meta.oldAmount),
+          amount: moneyLabel(meta.amount),
+        });
+      }
+      if (meta.cancelled === true && meta.onlineClick) {
+        // «Bitta havola» qoidasi: yangisi bilan almashtirildi yoki buyurtma
+        // yopilgani uchun yopildi — sababi bilan, umumiy «bekor» emas.
+        if (meta.replaced === true) {
+          return t('orderDetail.activity.onlineLinkReplaced', {
+            amount: moneyLabel(meta.amount),
+          });
+        }
+        if (meta.orderClosed === true || meta.closedAsDebt === true) {
+          return t('orderDetail.activity.onlineLinkClosedWithOrder', {
+            amount: moneyLabel(meta.amount),
+          });
+        }
+      }
       if (meta.cancelled === true) {
         if (meta.notPayable === true && meta.onlineClick) {
           // Havola keraksiz bo'lib qolgani uchun yopildi (naqd olingan,

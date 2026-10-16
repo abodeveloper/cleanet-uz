@@ -258,11 +258,12 @@ export class ClickWebhookService {
       };
     }
 
-    // Havola to'lab bo'lmaydigan bo'lib qolgan (naqd olingan, buyurtma
-    // to'langan yoki bekor) — ORTIQCHA TO'LOV bo'lmasin. Ilgari faqat
-    // «summa havoladagiga tengmi» tekshirilardi va bu himoya 60 daqiqalik
-    // muddatga tayanardi.
-    if (await this.payments.voidUnpayableClick(input.payment.id)) {
+    // Havola buyurtmaga mos emas (naqd olingan, narx kamaygan, buyurtma
+    // yopilgan yoki bekor) — ORTIQCHA TO'LOV bo'lmasin. Havola qoldiqqa
+    // kamaytiriladi yoki yopiladi va SHU to'lov rad etiladi; mijoz botdan
+    // amaldagi havolani oladi. Ilgari faqat «summa havoladagiga tengmi»
+    // tekshirilardi va himoya 60 daqiqalik muddatga tayanardi.
+    if ((await this.payments.reconcileClickLink(input.payment.id)) !== 'ok') {
       return {
         click_trans_id: input.clickTransId,
         merchant_trans_id: input.merchantTransId,
