@@ -90,7 +90,7 @@ describe('Mijozga «buyurtma tayyor»', () => {
     expect(msg.text).toContain('Buyumlar soni: <b>2 ta</b>');
     expect(msg.text).toContain('100 000');
     // Vaqt kelishilmagan — keyingi qadam aytiladi.
-    expect(msg.text).toContain("bog'lanamiz");
+    expect(msg.text).toContain('bog‘lanamiz');
     expect(String(msg.meta?.textRu)).toContain('Заказ #7 готов');
   });
 
@@ -101,7 +101,7 @@ describe('Mijozga «buyurtma tayyor»', () => {
     );
     const [msg] = customerMessages(r);
     expect(msg.text).toContain('olib ketishingiz mumkin');
-    expect(msg.text).not.toContain("bog'lanamiz");
+    expect(msg.text).not.toContain('bog‘lanamiz');
   });
 
   it('operatorga ham bitta «Buyurtma tayyor»', async () => {
@@ -194,7 +194,7 @@ describe('Mijozga «yetkazish vaqti belgilandi»', () => {
     const [msg] = customerMessages(r);
     expect(msg.text).toContain('yetkazish vaqti belgilandi');
     expect(msg.text).toContain('Vaqt:');
-    expect(msg.text).toContain("To'lanadi");
+    expect(msg.text).toContain('To‘lanadi');
   });
 
   it('vaqtsiz rejalashtirishda xabar yo‘q — bu «tayyor» ning takrori bo‘lardi', async () => {

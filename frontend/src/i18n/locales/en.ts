@@ -10812,12 +10812,12 @@ export const en: TranslationSchema = {
         when: 'On the morning of the debt due date',
       },
       customer_pickup_en_route: {
-        text: 'Our driver is on the way to collect your order',
+        text: 'Our driver is on the way — with name',
         who: 'Customer (SMS/Telegram)',
         when: 'When the driver sets off to the customer',
       },
       customer_onsite_en_route: {
-        text: 'Our washer is on the way for the visit',
+        text: 'Our specialist is on the way — with name',
         who: 'Customer (SMS/Telegram)',
         when: 'When the on-site washer sets off to the customer',
       },

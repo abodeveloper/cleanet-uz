@@ -74,6 +74,13 @@ Qarz holati — «💳 Hisobim» bo'limida.
 - Tugmalar qisqa, qatorda ko'pi bilan 2 ta, ekranda BITTA yashil asosiy
   harakat (`style: 'success'`).
 - SMS — bitta qator, o'zbekcha, faktlar vergul bilan, oxirida nuqta.
+- Mijoz matnida tutuq belgisi `‘` (o‘, g‘, to‘lov) — butun bot shunday.
+  Oddiy `'` bilan yozilgani bir xabarda aralashib qoladi («To'lanadi:
+  … so‘m»).
+- Sarlavha oxirida nuqta yo'q. Bitta tushuncha — bitta so'z: joyida
+  yuvishda mijozga doim «usta» («yuvuvchi» — ichki lavozim nomi).
+- Xodimning shaxsiy telefoni mijozga yozilmaydi (kirish raqami) — faqat
+  ismi.
 
 ## 4. Xodimga (ichki bildirishnoma, Telegram, push)
 

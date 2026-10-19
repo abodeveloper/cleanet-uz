@@ -252,12 +252,15 @@ describe('formatCustomerOrderDetail', () => {
         } as never,
       }),
     );
-    expect(text).toContain('Yetkazilgan vaqt');
+    // «Topshirilgan» — o'zi olib ketgan mijozga ham to'g'ri.
+    expect(text).toContain('Topshirilgan vaqt');
     expect(text).not.toContain('Yetkazish vaqti');
     expect(text).toMatch(/19:30/); // 14:30 UTC → Tashkent
     expect(text).toContain('Qarz');
-    expect(text).toContain('Qarz muddati');
-    expect(text).toMatch(/18:00/); // debt due 13:00 UTC
+    // Muddat KUN bo'yicha kiritiladi (`type="date"`) — soatsiz, yopilish
+    // xabaridagi yorliq bilan bir xil.
+    expect(text).toContain('To‘lash muddati');
+    expect(text).toContain('20-sentabr');
   });
 
   it('subtracts kechish when computing debt', () => {

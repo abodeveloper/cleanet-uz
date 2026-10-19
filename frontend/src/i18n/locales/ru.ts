@@ -10821,12 +10821,12 @@ export const ru: TranslationSchema = {
         when: 'Утром в день наступления срока долга',
       },
       customer_pickup_en_route: {
-        text: 'Наш водитель выехал за вашим заказом',
+        text: 'Водитель выехал за заказом — с именем',
         who: 'Клиент (SMS/Telegram)',
         when: 'Когда водитель выехал к клиенту',
       },
       customer_onsite_en_route: {
-        text: 'Наш мойщик выехал на визит',
+        text: 'Мастер выехал — с именем',
         who: 'Клиент (SMS/Telegram)',
         when: 'Когда мойщик на месте выехал к клиенту',
       },

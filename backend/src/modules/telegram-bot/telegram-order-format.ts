@@ -67,7 +67,7 @@ export function customerFacingStatus(
         ? {
             emoji: '📅',
             title: L('Tashrif rejalashtirilgan', 'Визит запланирован'),
-            hint: L('Yuvuvchi kelishgan vaqtda manzilingizga boradi.', 'Мастер приедет по вашему адресу в согласованное время.'),
+            hint: L('Usta kelishilgan vaqtda manzilingizga boradi.', 'Мастер приедет по вашему адресу в согласованное время.'),
           }
         : {
             emoji: '📝',
@@ -91,7 +91,7 @@ export function customerFacingStatus(
         ? {
             emoji: '⏳',
             title: L('Ish navbatida', 'В очереди'),
-            hint: L('Yuvuvchi tez orada ishni boshlaydi.', 'Мастер скоро начнёт работу.'),
+            hint: L('Usta tez orada ishni boshlaydi.', 'Мастер скоро начнёт работу.'),
           }
         : {
             emoji: '⏳',
@@ -305,15 +305,17 @@ function scheduleLine(order: Order): string | null {
   const visitAt = formatBusinessDate(order.onSiteScheduledAt);
   const onSite = order.fulfillmentMode === OrderFulfillmentMode.ON_SITE;
 
+  // «Topshirilgan» — o'zi olib ketgan mijozga ham to'g'ri («yetkazilgan» emas).
   if (completed && deliveredAt) {
-    return fact(L('Yetkazilgan vaqt', 'Доставлено'), deliveredAt);
+    return fact(L('Topshirilgan vaqt', 'Передано'), deliveredAt);
   }
   // Yopilgan, lekin deliveredAt yo‘q — eskirgan reja «Ertaga» deb yolg‘on.
   if (completed) return null;
 
   if (onSite && visitAt) return fact(L('Tashrif vaqti', 'Время визита'), visitAt);
   if (deliveryAt) return fact(L('Yetkazish vaqti', 'Время доставки'), deliveryAt);
-  if (promisedAt) return fact(L('Va’da muddati', 'Срок готовности'), promisedAt);
+  // «Va'da muddati» — ichki atama; mijoz uchun javob: qachon tayyor.
+  if (promisedAt) return fact(L('Tayyor bo‘ladi', 'Будет готов'), promisedAt);
   return null;
 }
 
@@ -467,8 +469,9 @@ function billingBlock(order: Order): string[] {
   if (remaining > 0.5) {
     if (completed) {
       rows.push(fact(L('Qarz', 'Долг'), formatSom(remaining)));
-      const debtDue = formatBusinessDate(order.customer?.debtDueAt);
-      if (debtDue) rows.push(row(L('Qarz muddati', 'Срок оплаты долга'), debtDue));
+      // Kun bo'yicha kelishiladi — soatsiz; yorliq yopilish xabari bilan bir xil.
+      const debtDue = formatBusinessDay(order.customer?.debtDueAt);
+      if (debtDue) rows.push(fact(L('To‘lash muddati', 'Срок оплаты'), debtDue));
       out.push(
         card(rows),
         muted(

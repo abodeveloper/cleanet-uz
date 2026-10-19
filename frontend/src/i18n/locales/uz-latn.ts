@@ -10885,12 +10885,12 @@ export const uzLatn = {
         when: 'Qarz to\'lash muddati kelgan kuni ertalab',
       },
       customer_pickup_en_route: {
-        text: 'Haydovchimiz buyurtmangizni olishga chiqdi',
+        text: 'Haydovchimiz yo‘lga chiqdi — ismi bilan',
         who: 'Mijoz (SMS/Telegram)',
         when: 'Haydovchi mijozga yo\'lga chiqqanda',
       },
       customer_onsite_en_route: {
-        text: 'Yuvuvchimiz tashrifga yo\'lga chiqdi',
+        text: 'Ustamiz yo‘lga chiqdi — ismi bilan',
         who: 'Mijoz (SMS/Telegram)',
         when: 'Joyida yuvuvchi mijozga yo\'lga chiqqanda',
       },

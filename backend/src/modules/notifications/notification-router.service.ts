@@ -346,16 +346,18 @@ export class NotificationRouterService {
           order,
           isOnSite || event.activityType === OrderActivityType.ON_SITE_EN_ROUTE
             ? {
-                uz: `Yuvuvchimiz #${n} buyurtmangiz uchun tashrifga yo'lga chiqdi.`,
-                ru: `Наш мастер выехал к вам по заказу #${n}.`,
+                uz: `Ustamiz #${n} buyurtmangiz uchun yo‘lga chiqdi`,
+                ru: `Наш мастер выехал к вам по заказу #${n}`,
               }
             : {
-                uz: `Haydovchimiz #${n} buyurtmangizni olish uchun yo'lga chiqdi.`,
-                ru: `Наш водитель выехал за заказом #${n}.`,
+                uz: `Haydovchimiz #${n} buyurtmangizni olish uchun yo‘lga chiqdi`,
+                ru: `Наш водитель выехал за заказом #${n}`,
               },
           isOnSite || event.activityType === OrderActivityType.ON_SITE_EN_ROUTE
             ? 'customer_onsite_visit'
             : 'customer_pickup',
+          // KIM keladi — mijoz eshikni kimga ochishini bilsin.
+          { facts: this.customerFacts(() => [this.comingFact(actor, isOnSite || event.activityType === OrderActivityType.ON_SITE_EN_ROUTE)]) },
         );
         break;
       }
@@ -597,7 +599,7 @@ export class NotificationRouterService {
             ...(!selfPickup && !scheduled
               ? {
                   note: {
-                    uz: "Yetkazish vaqtini kelishish uchun siz bilan bog'lanamiz.",
+                    uz: 'Yetkazish vaqtini kelishish uchun siz bilan bog‘lanamiz.',
                     ru: 'Мы свяжемся с вами, чтобы согласовать время доставки.',
                   },
                 }
@@ -698,7 +700,7 @@ export class NotificationRouterService {
             result,
             order,
             {
-              uz: `#${n} buyurtmangizni yetkazish vaqti o'zgardi`,
+              uz: `#${n} buyurtmangizni yetkazish vaqti o‘zgardi`,
               ru: `Время доставки заказа #${n} изменено`,
             },
             'customer_delivery',
@@ -747,12 +749,17 @@ export class NotificationRouterService {
           result,
           order,
           {
-            uz: `#${n} buyurtmangiz yo'lda — haydovchi sizga kelyapti`,
+            uz: `#${n} buyurtmangiz yo‘lda — haydovchi sizga kelyapti`,
             ru: `Заказ #${n} в пути — водитель едет к вам`,
           },
           'customer_delivery',
-          // Pulni tayyorlab qo'yish uchun — haydovchi eshik oldida kutmasin.
-          { facts: this.customerFacts(() => [this.dueFact(order)]) },
+          // Kim olib kelyapti va pulni tayyorlab qo'yish uchun summa.
+          {
+            facts: this.customerFacts(() => [
+              this.comingFact(actor, false),
+              this.dueFact(order),
+            ]),
+          },
         );
         break;
       }
@@ -2467,10 +2474,20 @@ export class NotificationRouterService {
     );
   }
 
+  /** «Haydovchi: Bekzod» / «Usta: …» — yo'lga chiqqan xodim (ism bo'lsa). */
+  private comingFact(
+    actor: NotificationActor,
+    onSite: boolean,
+  ): readonly [string, string] | null {
+    const name = actor.name?.trim();
+    if (!name) return null;
+    return [onSite ? L('Usta', 'Мастер') : L('Haydovchi', 'Водитель'), name];
+  }
+
   /** «To'lanadi: …» fakti — to'lanadigan narsa bo'lsa. */
   private dueFact(order: Order): readonly [string, string] | null {
     const due = this.amountDue(order);
-    return due > 0 ? [L("To'lanadi", 'К оплате'), formatSomL(due)] : null;
+    return due > 0 ? [L('To‘lanadi', 'К оплате'), formatSomL(due)] : null;
   }
 
   private async ratingEnabled(companyId: string): Promise<boolean> {

@@ -623,7 +623,7 @@ export const CUSTOMER_COPY = {
       '',
       card([
         `<b>${esc(L('Sexda', 'В цехе'))}</b> — ${esc(L('olib ketamiz, yuvib qaytaramiz', 'заберём и вернём чистым'))}`,
-        `<b>${esc(L('Joyida', 'На месте'))}</b> — ${esc(L('yuvuvchi manzilingizga keladi', 'мастер приедет к вам'))}`,
+        `<b>${esc(L('Joyida', 'На месте'))}</b> — ${esc(L('usta manzilingizga keladi', 'мастер приедет к вам'))}`,
       ]),
     ].join('\n'),
 
@@ -830,7 +830,7 @@ export const CUSTOMER_COPY = {
   rateThanks: () =>
     [
       title('💚', L('Rahmat!', 'Спасибо!')),
-      L('Bahoyingiz biz uchun muhim.', 'Ваша оценка очень важна для нас.'),
+      L('Bahoingiz biz uchun muhim.', 'Ваша оценка очень важна для нас.'),
     ].join('\n'),
 
   /** Yuqori bahodan keyin — izoh IXTIYORIY (maqtov, taklif). */

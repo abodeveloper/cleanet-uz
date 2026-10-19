@@ -837,7 +837,7 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     examples: [
       {
         id: 'customer_pickup_en_route',
-        text: 'Haydovchimiz buyurtmangizni olishga chiqdi',
+        text: 'Haydovchimiz yo‘lga chiqdi — ismi bilan',
         who: 'Mijoz (SMS/Telegram)',
         when: "Haydovchi mijozga yo'lga chiqqanda",
       },
@@ -850,7 +850,7 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     examples: [
       {
         id: 'customer_onsite_en_route',
-        text: "Yuvuvchimiz tashrifga yo'lga chiqdi",
+        text: 'Ustamiz yo‘lga chiqdi — ismi bilan',
         who: 'Mijoz (SMS/Telegram)',
         when: "Joyida yuvuvchi mijozga yo'lga chiqqanda",
       },
