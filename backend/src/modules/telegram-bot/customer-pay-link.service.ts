@@ -17,7 +17,6 @@ import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import { Order } from '../../entities/order.entity';
 import { Payment } from '../../entities/payment.entity';
-import { CompanyClickService } from '../click/company-click.service';
 import { companyHasCustomerBot } from '../companies/company-telegram.util';
 import { TelegramApiService } from './telegram-api.service';
 import { CUSTOMER_COPY } from './telegram-customer-copy';
@@ -47,8 +46,8 @@ export type BotShareUnavailable = 'no_bot' | 'not_linked' | 'not_pending';
  * Xabardagi tugma havolaning O'ZINI emas, BUYURTMANI olib yuradi
  * (`cpay:<orderId>`). Summani o'zgartirish YANGI to'lov yozuvi yaratadi va
  * eskisini almashtiradi — URL tugmasi bo'lsa eski xabar eskirgan summaga
- * olib borardi. Bosilganda bot AMALDAGI havolani topadi; yo'q bo'lsa
- * «to'langan» yoki «so'rov amalda emas» deydi.
+ * olib borardi. Bosilganda bot AMALDAGI havolani beradi — botdagi
+ * «To'lash» bilan bir xil yo'l (`sendPayLink`).
  *
  * Avtomatik YUBORILMAYDI — xodim summani mijoz bilan kelishib, o'zi
  * bosadi. Ruxsat havola yaratish bilan bir xil (haydovchi — faqat o'ziga
@@ -59,7 +58,6 @@ export class CustomerPayLinkService {
   constructor(
     private readonly tenantService: TenantService,
     private readonly api: TelegramApiService,
-    private readonly companyClick: CompanyClickService,
     private readonly flow: TelegramCustomerFlowService,
     @InjectRepository(Payment)
     private readonly paymentRepo: Repository<Payment>,
@@ -175,9 +173,9 @@ export class CustomerPayLinkService {
   // ─── Mijoz tomoni (korxona boti) ────────────────────────────────────
 
   /**
-   * Mijoz `cpay:<orderId>` ni bosdi: AMALDAGI Click havolasini beradi.
-   * Faqat o'z buyurtmasi; havola yangi yaratilmaydi — summani xodim
-   * kelishgan, mijoz uni o'zgartira olmaydi.
+   * Mijoz `cpay:<orderId>` ni bosdi. Botdagi «To'lash» bilan BIR XIL yo'l
+   * (`TelegramCustomerFlowService.sendPayLink`): amaldagi havola o'zgarmay
+   * beriladi, yo'q bo'lsa va summa yakuniy bo'lsa — butun qoldiqqa yangisi.
    */
   async handleCustomerTap(
     chatId: string,
@@ -185,59 +183,11 @@ export class CustomerPayLinkService {
     customer: Customer | null,
     companyId: string,
   ): Promise<void> {
-    const order = customer
-      ? await this.orderRepo.findOne({
-          where: { id: orderId, companyId, customerId: customer.id },
-        })
-      : null;
-    if (!order) {
-      await this.api.sendMessage(chatId, CUSTOMER_COPY.payUnavailable());
-      return;
-    }
-    const pending = await this.paymentRepo.findOne({
-      where: {
-        orderId: order.id,
-        companyId,
-        status: PaymentStatus.PENDING,
-        externalProvider: 'click',
-      },
-      order: { createdAt: 'DESC' },
-    });
-    const cfg = pending
-      ? await this.companyClick.getConfigForCompany(companyId)
-      : null;
-    const company = await this.companyRepo.findOne({
-      where: { id: companyId },
-      select: ['id', 'telegramBotUsername'],
-    });
-    const bot = company?.telegramBotUsername?.trim().replace(/^@/, '');
-    const url =
-      pending && cfg
-        ? this.companyClick.buildPaymentUrl({
-            cfg,
-            paymentId: pending.id,
-            amount: pending.amount,
-            returnUrl: bot ? `https://t.me/${bot}` : null,
-          })
-        : null;
-
-    if (!pending || !url) {
-      const remaining =
-        Number(order.totalAmount) -
-        Number(order.paidAmount) -
-        Number(order.waivedAmount);
-      const paid = Number(order.totalAmount) > 0.5 && remaining <= 0.5;
-      await this.api.sendMessage(chatId, CUSTOMER_COPY.payRequestGone(paid));
-      return;
-    }
-    await this.api.sendMessage(
+    // Boshqa korxona botidan kelgan mijoz bu buyurtmani ko'rmasin.
+    await this.flow.sendPayLink(
       chatId,
-      CUSTOMER_COPY.payLink(formatSom(pending.amount)),
-      {
-        replyMarkup: this.api.inlineKeyboard([
-          [{ text: CUSTOMER_COPY.payOpen(), url, style: 'success' }],
-        ]),
-      },
+      orderId,
+      customer && customer.companyId === companyId ? customer : null,
     );
   }
 }

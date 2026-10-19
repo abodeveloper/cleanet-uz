@@ -2,7 +2,11 @@ import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { TenantContext } from '../../common/context/tenant.context';
-import { OrderFulfillmentMode, OrderLifecycleStatus } from '../../common/enums';
+import {
+  OrderFulfillmentMode,
+  OrderLifecycleStatus,
+  PaymentStatus,
+} from '../../common/enums';
 import {
   CustomerBotSettings,
   isWithinCustomerHours,
@@ -11,6 +15,7 @@ import {
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import { Order } from '../../entities/order.entity';
+import { Payment } from '../../entities/payment.entity';
 import { Service } from '../../entities/service.entity';
 import { TelegramChatPref } from '../../entities/telegram-chat-pref.entity';
 import { CompanyClickService } from '../click/company-click.service';
@@ -945,24 +950,69 @@ export class TelegramCustomerFlowService {
     data: string,
     customer: Customer | null,
   ): Promise<void> {
+    await this.sendPayLink(chatId, data.slice('pay:'.length), customer);
+  }
+
+  /**
+   * Botdagi BARCHA to'lov tugmalari shu yerdan o'tadi: «Hisobim → To'lash»
+   * (`pay:`) ham, xodim yuborgan so'rov (`cpay:`) ham. Buyurtmada BITTA
+   * to'lov so'rovi bor va mijoz uni AYNAN oladi:
+   * - mijoz Click'da hozir to'layapti (Prepare) — «to'lov jarayonda»;
+   * - ochiq havola bor — o'sha, xodim belgilagan summa bilan (o'zgarmaydi,
+   *   qoida `createOrderClickCheckout` da qulf ostida);
+   * - havola yo'q va summa yakuniy — butun qoldiqqa yangisi;
+   * - aks holda (masalan avans so'rovi bekor qilingan) — «amalda emas».
+   * Ilgari ikki tugma ikki xil ishlardi: «To'lash» haydovchining havolasini
+   * butun qoldiqqa qayta yozardi, `cpay:` esa amaldagisini berardi.
+   */
+  async sendPayLink(
+    chatId: string,
+    orderId: string,
+    customer: Customer | null,
+  ): Promise<void> {
     if (!customer) {
       await this.api.sendMessage(chatId, CUSTOMER_COPY.needLink());
       return;
     }
-    const orderId = data.slice('pay:'.length);
     const order = await this.orderRepo.findOne({
       where: {
         id: orderId,
         customerId: customer.id,
         companyId: customer.companyId,
-        status: In(PAYABLE_STATUSES),
       },
-      select: ['id'],
     });
     if (!order) {
       await this.api.sendMessage(chatId, CUSTOMER_COPY.payUnavailable());
       return;
     }
+    const remaining = orderRemaining({
+      total: Number(order.totalAmount) || 0,
+      paid: Number(order.paidAmount) || 0,
+      waived: Number(order.waivedAmount) || 0,
+    });
+    const pending = await this.orderRepo.manager.find(Payment, {
+      where: {
+        orderId: order.id,
+        companyId: customer.companyId,
+        status: PaymentStatus.PENDING,
+        externalProvider: 'click',
+      },
+    });
+    const inProgress = pending.find((p) => p.externalPrepareId != null);
+    if (inProgress) {
+      await this.api.sendMessage(
+        chatId,
+        CUSTOMER_COPY.payInProgress(formatSom(inProgress.amount)),
+      );
+      return;
+    }
+    const hasOpen = pending.length > 0;
+    if (!hasOpen && !PAYABLE_STATUSES.includes(order.status)) {
+      const paid = Number(order.totalAmount) > 0.5 && remaining <= 0.5;
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.payRequestGone(paid));
+      return;
+    }
+
     const runtime = getTelegramBotRuntime();
     const returnUrl = runtime?.botUsername
       ? `https://t.me/${runtime.botUsername.replace(/^@/, '')}`
@@ -975,9 +1025,13 @@ export class TelegramCustomerFlowService {
             returnUrl,
           }),
       );
+      const amount = Number(checkout.amount) || 0;
       await this.api.sendMessage(
         chatId,
-        CUSTOMER_COPY.payLink(formatSom(checkout.amount)),
+        CUSTOMER_COPY.payLink(
+          formatSom(checkout.amount),
+          amount + 0.5 < remaining ? formatSom(remaining) : null,
+        ),
         {
           replyMarkup: this.api.inlineKeyboard([
             [

@@ -3370,10 +3370,23 @@ mobil `PendingClickPaySheet`) — faqat yuborib BO'LADIGAN holatda
 chizilmaydi). AVTOMATIK yuborilmaydi: summani xodim mijoz bilan kelishadi.
 **Tugma havolani emas, BUYURTMANI olib yuradi** (`cpay:<orderId>`):
 summani o'zgartirish YANGI to'lov yozuvi yaratadi, URL tugmasi eski
-summaga olib borardi. Bosilganda bot AMALDAGI PENDING Click havolasini
-beradi; yo'q bo'lsa «To'langan» yoki «So'rov amalda emas». Ruxsat havola
+summaga olib borardi. Bosilganda bot AMALDAGI havolani beradi
+(pastdagi «Bitta to'lov so'rovi»). Ruxsat havola
 yaratish bilan bir xil; haydovchi/joyida yuvuvchi — faqat o'ziga
 tayinlangan buyurtmada. Guard: `telegram-bot/customer-pay-link.spec.ts`.
+
+**Bitta to'lov so'rovi — summani XODIM belgilaydi, mijoz uni AYNAN oladi
+(MUHIM).** Botdagi BARCHA to'lov tugmalari — «Hisobim → To'lash» (`pay:`)
+va xodim yuborgan so'rov (`cpay:`) — bitta funksiyadan o'tadi
+(`TelegramCustomerFlowService.sendPayLink`): mijoz hozir to'layapti →
+«to'lov jarayonda»; ochiq havola bor → o'sha, o'zgarmay (summa qoldiqdan
+kam bo'lsa «Buyurtma qoldig'i» ham yoziladi); yo'q va summa yakuniy →
+butun qoldiqqa yangisi; aks holda «amalda emas». Ilgari ikki tugma ikki
+xil ishlardi va «To'lash» haydovchining «20 000 Click, qolgani naqd»
+havolasini butun qoldiqqa QAYTA YOZARDI: haydovchining QR'i Click'da summa
+mos kelmay rad etilar, kelishuv jimgina buzilardi. Qaror serverda, qulf
+ostida: `createOrderClickCheckout` aktorsiz (mijoz) chaqirilsa ochiq
+havolani tegmay qaytaradi. Guard: `telegram-bot/customer-pay-flow.spec.ts`.
 
 **Ochiq havola ≠ «to'lov kutilmoqda» (MUHIM).** Mijoz botda «To'lash»ni
 bosib to'lamay qo'yishi odatiy, havolaning esa muddati yo'q. Ilgari

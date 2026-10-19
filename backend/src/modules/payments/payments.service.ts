@@ -2828,6 +2828,32 @@ export class PaymentsService {
         .reduce((s, p) => s + Number(p.amount), 0);
       const available = Math.max(0, remaining - reserved);
 
+      // MIJOZ (aktor yo'q) ochiq havolani O'ZGARTIRMAYDI — uni AYNAN oladi.
+      // Summani faqat xodim belgilaydi: u mijoz bilan kelishuv («20 000
+      // Click, qolgani naqd»). Ilgari botdagi «To'lash» shu yozuvni butun
+      // qoldiqqa qayta yozardi: haydovchining QR'i Click'da summa mos
+      // kelmagani uchun rad etilar, kelishuv esa jimgina buzilardi. Qaror
+      // shu yerda (qulf ostida), ya'ni botning ikkala tugmasi ham, bir
+      // vaqtda kelgan so'rovlar ham bitta havolaga tushadi.
+      if (!actor && replaceable.length > 0) {
+        const current = [...replaceable].sort(
+          (a, b) =>
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+        )[0];
+        return {
+          paymentId: current.id,
+          orderId: order.id,
+          amount: current.amount,
+          paymentUrl: buildClickPaymentUrl({
+            serviceId: cfg.serviceId as string,
+            merchantId: cfg.merchantId as string,
+            amount: current.amount,
+            merchantTransId: current.id,
+            returnUrl: opts.returnUrl ?? null,
+          }),
+        };
+      }
+
       const amount = dto.amount ?? available;
       if (!(amount > 0)) {
         throw new BadRequestException('To‘lov summasi yo‘q');

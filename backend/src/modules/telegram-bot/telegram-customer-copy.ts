@@ -859,11 +859,21 @@ export const CUSTOMER_COPY = {
 
   // ─── To'lov ───
 
-  payLink: (amount: string) =>
+  /**
+   * `orderRemaining` faqat havola qoldiqdan KAM bo'lsa beriladi: xodim
+   * mijoz bilan qismini Click'da kelishgan (qolgani naqd) — mijoz nega
+   * butun summa emasligini ko'rsin.
+   */
+  payLink: (amount: string, orderRemaining?: string | null) =>
     [
       title('💳', L('To‘lov', 'Оплата')),
       '',
-      card([fact(L('Summa', 'Сумма'), amount)]),
+      card([
+        fact(L('Summa', 'Сумма'), amount),
+        orderRemaining
+          ? fact(L('Buyurtma qoldig‘i', 'Остаток по заказу'), orderRemaining)
+          : '',
+      ]),
       muted(
         L(
           'Pastdagi tugma Click sahifasini ochadi. To‘lov tushgach hisobingiz o‘zi yangilanadi.',
@@ -925,6 +935,20 @@ export const CUSTOMER_COPY = {
             'Запрос отменён или истёк. При необходимости сотрудник пришлёт новый.',
           ),
         ].join('\n'),
+
+  /** Mijoz to'lovni Click'da AYNAN HOZIR tasdiqlayapti — yangi havola yo'q. */
+  payInProgress: (amount: string) =>
+    [
+      title('⏳', L('To‘lov jarayonda', 'Оплата в процессе')),
+      '',
+      card([fact(L('Summa', 'Сумма'), amount)]),
+      muted(
+        L(
+          'Click’da to‘lov tasdiqlanmoqda. Tugagach hisobingiz o‘zi yangilanadi.',
+          'Оплата подтверждается в Click. После завершения счёт обновится сам.',
+        ),
+      ),
+    ].join('\n'),
 
   payUnavailable: () =>
     [

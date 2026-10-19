@@ -1,0 +1,122 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import {
+  OrderLifecycleStatus,
+  PaymentStatus,
+} from '../../common/enums';
+import { TelegramApiService } from './telegram-api.service';
+import { TelegramCustomerFlowService } from './telegram-customer-flow.service';
+
+/**
+ * Buyurtmada BITTA to'lov so'rovi — mijoz uni AYNAN oladi.
+ *
+ * Holat: haydovchi mijoz bilan «20 000 Click, qolgani naqd» kelishib havola
+ * yaratdi, mijoz esa botda «Hisobim → To'lash» ni bosdi. Ilgari bot shu
+ * havolani butun qoldiqqa (268 000) qayta yozardi: haydovchining QR'i
+ * Click'da summa mos kelmay rad etilar, kelishuv jimgina buzilardi.
+ */
+const ORDER = 'o1';
+const customer = { id: 'cu1', companyId: 'c1' } as never;
+
+function setup(over: {
+  pending?: Record<string, unknown>[];
+  status?: OrderLifecycleStatus;
+  checkoutAmount?: string;
+} = {}) {
+  const sent: { text: string; opts?: Record<string, unknown> }[] = [];
+  const api = {
+    sendMessage: jest.fn(async (_c: string, text: string, opts?: Record<string, unknown>) => {
+      sent.push({ text, opts });
+      return true;
+    }),
+    inlineKeyboard: TelegramApiService.prototype.inlineKeyboard,
+  };
+  const payments = {
+    createOrderClickCheckout: jest.fn(async () => ({
+      paymentId: 'p1',
+      orderId: ORDER,
+      amount: over.checkoutAmount ?? '20000.00',
+      paymentUrl: 'https://my.click.uz/pay?id=p1',
+    })),
+  };
+  const order = {
+    id: ORDER,
+    status: over.status ?? OrderLifecycleStatus.OUT_FOR_DELIVERY,
+    totalAmount: '288000',
+    paidAmount: '20000',
+    waivedAmount: '0',
+  };
+  const orderRepo = {
+    findOne: async () => order,
+    manager: { find: async () => over.pending ?? [] },
+  };
+  const flow = new TelegramCustomerFlowService(
+    api as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    payments as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    orderRepo as never,
+    {} as never,
+    {} as never,
+  );
+  return { flow, sent, payments };
+}
+
+const openLink = {
+  id: 'p1',
+  amount: '20000.00',
+  status: PaymentStatus.PENDING,
+  externalProvider: 'click',
+  externalPrepareId: null,
+};
+
+describe('Botdagi to‘lov — bitta so‘rov', () => {
+  it('haydovchi ochgan havola o‘zgarmay beriladi, qoldiq ham aytiladi', async () => {
+    const { flow, sent, payments } = setup({ pending: [openLink] });
+    await flow.sendPayLink('555', ORDER, customer);
+    // Server qarori: aktor yo'q → mavjud havola AYNAN qaytadi.
+    expect(payments.createOrderClickCheckout).toHaveBeenCalledWith(
+      ORDER,
+      {},
+      null,
+      expect.anything(),
+    );
+    expect(sent[0].text).toContain('20 000');
+    expect(sent[0].text).toContain('268 000'); // buyurtma qoldig'i
+  });
+
+  it('mijoz hozir to‘layotgan bo‘lsa — yangi havola YO‘Q', async () => {
+    const { flow, sent, payments } = setup({
+      pending: [{ ...openLink, externalPrepareId: '777' }],
+    });
+    await flow.sendPayLink('555', ORDER, customer);
+    expect(payments.createOrderClickCheckout).not.toHaveBeenCalled();
+    expect(sent[0].text).toContain('jarayonda');
+  });
+
+  it('havola yo‘q va summa yakuniy emas — «amalda emas»', async () => {
+    const { flow, sent, payments } = setup({
+      status: OrderLifecycleStatus.WASHING,
+    });
+    await flow.sendPayLink('555', ORDER, customer);
+    expect(payments.createOrderClickCheckout).not.toHaveBeenCalled();
+    expect(sent[0].text).toContain('amalda emas');
+  });
+
+  it('server: mijoz ochiq havolani O‘ZGARTIRMAYDI', () => {
+    const src = readFileSync(
+      resolve(__dirname, '../payments/payments.service.ts'),
+      'utf8',
+    );
+    const fn = src.slice(src.indexOf('async createOrderClickCheckout('));
+    const guard = fn.indexOf('if (!actor && replaceable.length > 0)');
+    // Qaror summa hisoblanishidan va havola tahriridan OLDIN turishi shart.
+    expect(guard).toBeGreaterThan(0);
+    expect(guard).toBeLessThan(fn.indexOf('const amount = dto.amount ?? available'));
+    expect(guard).toBeLessThan(fn.indexOf('reusable.amount = amountStr'));
+  });
+});

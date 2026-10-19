@@ -65,20 +65,19 @@ function setup(over: {
       'id' in where ? payment : (over.pending === undefined ? payment : over.pending),
     ),
   };
+  const flow = {
+    storedLocale: async () => null,
+    sendPayLink: jest.fn(async () => undefined),
+  };
   const svc = new CustomerPayLinkService(
     { requireCompanyId: () => COMPANY } as never,
     api as never,
-    {
-      getConfigForCompany: async () => ({ merchantId: 'm', serviceId: 's' }),
-      buildPaymentUrl: ({ paymentId, amount }: { paymentId: string; amount: string }) =>
-        `https://my.click.uz/pay?id=${paymentId}&a=${amount}`,
-    } as never,
-    { storedLocale: async () => null } as never,
+    flow as never,
     paymentRepo as never,
     { findOne: async () => order } as never,
     { findOne: async () => company } as never,
   );
-  return { svc, sent, api };
+  return { svc, sent, api, flow };
 }
 
 const driver = (userId: string) =>
@@ -139,41 +138,23 @@ describe('Click havolasini botga yuborish — xodim', () => {
 });
 
 describe('Click havolasini botga yuborish — mijoz bosdi', () => {
-  const customer = { id: 'cu1' } as never;
-
-  it('AMALDAGI havola beriladi (summa o‘zgargan bo‘lsa yangisi)', async () => {
-    const { svc, sent } = setup({
-      pending: {
-        id: 'p2',
-        amount: '120000.00',
-        status: PaymentStatus.PENDING,
-        externalProvider: 'click',
-      },
-    });
+  // Mijoz tomoni botdagi «To'lash» bilan BIR XIL yo'ldan o'tadi
+  // (`sendPayLink`, tafsiloti `customer-pay-flow.spec.ts` da).
+  it('`cpay:` va «To‘lash» bitta funksiyaga tushadi', async () => {
+    const { svc, flow } = setup();
+    const customer = { id: 'cu1', companyId: COMPANY } as never;
     await svc.handleCustomerTap('555', ORDER, customer, COMPANY);
-    const kb = sent[0].opts?.replyMarkup as {
-      inline_keyboard: { url?: string }[][];
-    };
-    expect(kb.inline_keyboard[0][0].url).toContain('id=p2');
-    expect(sent[0].text).toContain('120 000 so‘m');
+    expect(flow.sendPayLink).toHaveBeenCalledWith('555', ORDER, customer);
   });
 
-  it('amaldagi havola yo‘q — to‘langan yoki eskirgan deb aytiladi', async () => {
-    const paid = setup({
-      pending: null,
-      order: { totalAmount: '100000', paidAmount: '100000' },
-    });
-    await paid.svc.handleCustomerTap('555', ORDER, customer, COMPANY);
-    expect(paid.sent[0].text).toContain('To‘langan');
-
-    const gone = setup({ pending: null, order: { totalAmount: '0' } });
-    await gone.svc.handleCustomerTap('555', ORDER, customer, COMPANY);
-    expect(gone.sent[0].text).toContain('amalda emas');
-  });
-
-  it('bog‘lanmagan chat boshqaning buyurtmasini ocha olmaydi', async () => {
-    const { svc, sent } = setup();
-    await svc.handleCustomerTap('555', ORDER, null, COMPANY);
-    expect(sent[0].opts?.replyMarkup).toBeUndefined();
+  it('boshqa korxona mijozi buyurtmani ocha olmaydi', async () => {
+    const { svc, flow } = setup();
+    await svc.handleCustomerTap(
+      '555',
+      ORDER,
+      { id: 'cu1', companyId: 'boshqa' } as never,
+      COMPANY,
+    );
+    expect(flow.sendPayLink).toHaveBeenCalledWith('555', ORDER, null);
   });
 });
