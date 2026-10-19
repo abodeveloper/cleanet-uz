@@ -180,6 +180,43 @@ describe('«Tayyor» mijozga BIR marta', () => {
   });
 });
 
+describe('Mijozga «yo‘lga chiqdi» — kim va uning raqami', () => {
+  const withPhone = new NotificationRouterService(
+    {
+      ...(recipients as object),
+      actorById: async () => ({
+        name: 'Bekzod Ergashev',
+        role: UserRole.DRIVER,
+        phone: '+998901234567',
+      }),
+    } as never,
+    { findOne: async () => ({ id: 'co-1', name: 'Toza Gilam' }) } as never,
+    { valueOf: async () => 0 } as never,
+    { count: async () => 0 } as never,
+  );
+
+  it('olib ketishda haydovchi ismi va telefoni', async () => {
+    const r = await withPhone.resolve(
+      event(OrderActivityType.EN_ROUTE_CONFIRMED, { performedById: 'driver-1' }),
+      order(),
+    );
+    const [msg] = customerMessages(r);
+    expect(msg.text).toContain('Haydovchi: <b>Bekzod Ergashev</b>');
+    expect(msg.text).toContain('Telefon: <b>+998901234567</b>');
+    expect(String(msg.meta?.textRu)).toContain('Телефон');
+  });
+
+  it('yetkazishda ham — raqam va to‘lanadigan summa', async () => {
+    const r = await withPhone.resolve(
+      event(OrderActivityType.DELIVERY_STARTED, { performedById: 'driver-1' }),
+      order(),
+    );
+    const [msg] = customerMessages(r);
+    expect(msg.text).toContain('+998901234567');
+    expect(msg.text).toContain('To‘lanadi');
+  });
+});
+
 describe('Mijozga «yetkazish vaqti belgilandi»', () => {
   it('vaqt va to‘lanadigan summa bilan', async () => {
     const r = await router.resolve(

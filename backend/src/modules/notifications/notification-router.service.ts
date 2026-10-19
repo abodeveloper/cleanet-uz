@@ -357,7 +357,7 @@ export class NotificationRouterService {
             ? 'customer_onsite_visit'
             : 'customer_pickup',
           // KIM keladi — mijoz eshikni kimga ochishini bilsin.
-          { facts: this.customerFacts(() => [this.comingFact(actor, isOnSite || event.activityType === OrderActivityType.ON_SITE_EN_ROUTE)]) },
+          { facts: this.customerFacts(() => this.comingFacts(actor, isOnSite || event.activityType === OrderActivityType.ON_SITE_EN_ROUTE)) },
         );
         break;
       }
@@ -756,7 +756,7 @@ export class NotificationRouterService {
           // Kim olib kelyapti va pulni tayyorlab qo'yish uchun summa.
           {
             facts: this.customerFacts(() => [
-              this.comingFact(actor, false),
+              ...this.comingFacts(actor, false),
               this.dueFact(order),
             ]),
           },
@@ -2303,7 +2303,12 @@ export class NotificationRouterService {
       event.performedById,
     );
     const role = found.role ?? event.performedByRole ?? null;
-    return { role, name: found.name, label: actorLabelUz(role, found.name) };
+    return {
+      role,
+      name: found.name,
+      label: actorLabelUz(role, found.name),
+      phone: found.phone ?? null,
+    };
   }
 
   // ---- Yordamchilar ----
@@ -2474,14 +2479,23 @@ export class NotificationRouterService {
     );
   }
 
-  /** «Haydovchi: Bekzod» / «Usta: …» — yo'lga chiqqan xodim (ism bo'lsa). */
-  private comingFact(
+  /**
+   * «Haydovchi: Bekzod» + «Telefon: …» — yo'lga chiqqan xodim. Raqam
+   * mijozga ATAYLAB beriladi (rahbar qarori): manzilni topolmagan
+   * haydovchi va darvoza oldidagi mijoz bir-biriga to'g'ridan-to'g'ri
+   * qo'ng'iroq qila olsin, sex orqali emas.
+   */
+  private comingFacts(
     actor: NotificationActor,
     onSite: boolean,
-  ): readonly [string, string] | null {
+  ): (readonly [string, string] | null)[] {
     const name = actor.name?.trim();
-    if (!name) return null;
-    return [onSite ? L('Usta', 'Мастер') : L('Haydovchi', 'Водитель'), name];
+    if (!name) return [];
+    const phone = actor.phone?.trim();
+    return [
+      [onSite ? L('Usta', 'Мастер') : L('Haydovchi', 'Водитель'), name],
+      phone ? [L('Telefon', 'Телефон'), phone] : null,
+    ];
   }
 
   /** «To'lanadi: …» fakti — to'lanadigan narsa bo'lsa. */

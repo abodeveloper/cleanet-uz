@@ -140,11 +140,15 @@ export class NotificationRecipientsService {
   async actorById(
     companyId: string,
     userId: string,
-  ): Promise<{ name: string | null; role: string | null }> {
+  ): Promise<{ name: string | null; role: string | null; phone: string | null }> {
     const user = await this.userRepo.findOne({
       where: { id: userId, companyId },
-      select: ['id', 'fullName', 'role'],
+      select: ['id', 'fullName', 'role', 'phone'],
     });
-    return { name: user?.fullName ?? null, role: user?.role ?? null };
+    return {
+      name: user?.fullName ?? null,
+      role: user?.role ?? null,
+      phone: user?.phone ?? null,
+    };
   }
 }

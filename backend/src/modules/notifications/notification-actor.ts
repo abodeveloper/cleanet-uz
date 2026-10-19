@@ -35,6 +35,11 @@ export interface NotificationActor {
   name: string | null;
   /** «Haydovchi Bekzod Ergashev» — Telegram/push matni uchun. */
   label: string;
+  /**
+   * Faqat MIJOZGA «yo'lga chiqdi / yo'lda» xabarida — mijoz kelayotgan
+   * odamning o'ziga qo'ng'iroq qilsin (yo'l, darvoza, qavat).
+   */
+  phone?: string | null;
 }
 
 export function actorLabelUz(

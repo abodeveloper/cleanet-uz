@@ -2300,7 +2300,8 @@ o'nlab haydovchi bor.
 ### Mijoz yo'li — faqat mijoz uchun YANGILIK bo'lgan nuqtada
 
 Mijoz (korxona boti yoki SMS, `notifyCustomer`) oladi: haydovchi yo'lga
-chiqdi → **buyurtma tayyor** (tirik buyumlar soni + to'lanadigan qoldiq;
+chiqdi (ismi va TELEFONI — rahbar qarori, `comingFacts`; yetkazishda va
+ustada ham) → **buyurtma tayyor** (tirik buyumlar soni + to'lanadigan qoldiq;
 o'zi oladiganga «olib ketishingiz mumkin», yetkaziladiganga «vaqtni
 kelishish uchun bog'lanamiz») → yetkazish vaqti belgilandi (FAQAT vaqt
 bo'lsa) / o'zgardi → yo'lda (to'lanadigan summa bilan) → yakunlandi (jami,

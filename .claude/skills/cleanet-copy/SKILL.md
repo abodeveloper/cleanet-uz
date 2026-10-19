@@ -79,8 +79,9 @@ Qarz holati — «💳 Hisobim» bo'limida.
   … so‘m»).
 - Sarlavha oxirida nuqta yo'q. Bitta tushuncha — bitta so'z: joyida
   yuvishda mijozga doim «usta» («yuvuvchi» — ichki lavozim nomi).
-- Xodimning shaxsiy telefoni mijozga yozilmaydi (kirish raqami) — faqat
-  ismi.
+- Xodim telefoni mijozga FAQAT «yo'lga chiqdi / yo'lda» xabarida
+  (haydovchi yoki usta, `comingFacts`) — rahbar qarori: kelayotgan odam
+  bilan mijoz to'g'ridan-to'g'ri gaplashsin. Boshqa xabarlarda faqat ism.
 
 ## 4. Xodimga (ichki bildirishnoma, Telegram, push)
 
