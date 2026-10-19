@@ -344,6 +344,12 @@ export default function CustomerDetailScreen() {
               label={t('customers.detail.registeredAt')}
               value={formatDate(customer.createdAt)}
             />
+            {customer.ratings ? (
+              <StatRow
+                label={t('customerRating.title')}
+                value={`${customer.ratings.average.toFixed(1)} / 5 · ${t('customerRating.count', { count: customer.ratings.count })}`}
+              />
+            ) : null}
             <StatRow
               label={t('customers.fields.segment')}
               value={t(`customerSegment.${customer.segment}`)}

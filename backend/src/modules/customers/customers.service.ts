@@ -352,6 +352,41 @@ export class CustomersService {
       ...customer,
       lastLocationSource: lastLoc?.source ?? null,
       lastLocationAt: lastLoc?.createdAt?.toISOString() ?? null,
+      ratings: await this.ratingSummary(customer.id, companyId),
+    };
+  }
+
+  /**
+   * Mijozning botdagi baholari: o'rtacha, soni va oxirgilari (izoh bilan).
+   * Ilgari baho faqat bazaga yozilar, hech qayerda ko'rinmasdi.
+   */
+  private async ratingSummary(customerId: string, companyId: string) {
+    const rated = await this.orderRepo
+      .createQueryBuilder('o')
+      .select([
+        'o.id',
+        'o.orderNumber',
+        'o.customerRating',
+        'o.customerRatingComment',
+        'o.customerRatedAt',
+      ])
+      .where('o.companyId = :companyId', { companyId })
+      .andWhere('o.customerId = :customerId', { customerId })
+      .andWhere('o.customerRating IS NOT NULL')
+      .orderBy('o.customerRatedAt', 'DESC', 'NULLS LAST')
+      .getMany();
+    if (rated.length === 0) return null;
+    const sum = rated.reduce((acc, o) => acc + (o.customerRating ?? 0), 0);
+    return {
+      average: Math.round((sum / rated.length) * 10) / 10,
+      count: rated.length,
+      recent: rated.slice(0, 5).map((o) => ({
+        orderId: o.id,
+        orderNumber: o.orderNumber,
+        rating: o.customerRating,
+        comment: o.customerRatingComment,
+        ratedAt: o.customerRatedAt?.toISOString() ?? null,
+      })),
     };
   }
 

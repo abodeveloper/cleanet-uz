@@ -6,6 +6,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   AlertCircle,
   ArrowLeft,
+  Star,
   Ban,
   Banknote,
   Calendar,
@@ -88,6 +89,7 @@ import {
   TableIndexCell,
   ConfirmDialog,
   InfoCallout,
+  RatingStars,
 } from "@/components/common";
 import { HandoverConfirmDialog } from "@/components/payments/HandoverConfirmDialog";
 import {
@@ -1363,6 +1365,28 @@ export function OrderDetailPage() {
                 }
               />
             )}
+            {order.customerRating ? (
+              <InfoRow
+                icon={Star}
+                tone="amber"
+                label={t("customerRating.title")}
+                value={
+                  <span className="flex flex-col gap-1">
+                    <span className="inline-flex items-center gap-2">
+                      <RatingStars rating={order.customerRating} />
+                      <span className="text-xs text-muted-foreground">
+                        {t("customerRating.viaBot")}
+                      </span>
+                    </span>
+                    {order.customerRatingComment ? (
+                      <span className="text-muted-foreground">
+                        «{order.customerRatingComment}»
+                      </span>
+                    ) : null}
+                  </span>
+                }
+              />
+            ) : null}
             {(order.intakeLocation || canEditIntakeLocation) && (
               <InfoRow
                 icon={MapPinned}

@@ -10,6 +10,7 @@ export {
 } from './PageHeader';
 export { SectionHeader } from './SectionHeader';
 export { InfoCallout } from './InfoCallout';
+export { RatingStars } from './RatingStars';
 export { PaginatedListView, PaginatedListViewControlled, type PaginatedListRenderContext } from './PaginatedListView';
 export { TableIndexHead, TableIndexCell } from './TableIndex';
 export { getTableRowNumber } from './table-index.util';

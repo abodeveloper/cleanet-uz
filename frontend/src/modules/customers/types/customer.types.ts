@@ -20,6 +20,8 @@ export interface Customer {
   telegramLinkedPhone?: string | null;
   lastLocationSource?: 'erp' | 'telegram_staff' | 'telegram_customer' | null;
   lastLocationAt?: string | null;
+  /** Botdagi baholar: o'rtacha, soni, oxirgi 5 tasi (izoh bilan). */
+  ratings?: CustomerRatingSummary | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -41,3 +43,15 @@ export interface DebtorsSummary {
   overdueCount: number;
   overdueAmount: string;
 }
+
+export type CustomerRatingSummary = {
+  average: number;
+  count: number;
+  recent: {
+    orderId: string;
+    orderNumber: number;
+    rating: number;
+    comment: string | null;
+    ratedAt: string | null;
+  }[];
+};

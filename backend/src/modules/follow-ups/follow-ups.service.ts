@@ -859,9 +859,25 @@ export class FollowUpsService {
             id: item.order.id,
             orderNumber: item.order.orderNumber,
             fulfillmentMode: item.order.fulfillmentMode ?? 'workshop',
+            ...this.botRating(item),
           }
         : null,
       createdAt: item.createdAt,
+    };
+  }
+
+  /**
+   * Mijozning botdagi bahosi — qo'ng'iroq kartasida (operator muammoni
+   * bilib qo'ng'iroq qilsin) va tarixda («botda baholadi» — operatorsiz
+   * yopilgan). Qoida: `QualityFollowUpHandler.applyBotRating`.
+   */
+  private botRating(item: CustomerFollowUp) {
+    if (item.kind !== FollowUpKind.QUALITY || !item.order?.customerRating) {
+      return {};
+    }
+    return {
+      customerRating: item.order.customerRating,
+      customerRatingComment: item.order.customerRatingComment ?? null,
     };
   }
 
@@ -900,6 +916,7 @@ export class FollowUpsService {
             orderNumber: item.order.orderNumber,
             deliveredAt: item.order.deliveredAt,
             fulfillmentMode: item.order.fulfillmentMode ?? 'workshop',
+            ...this.botRating(item),
           }
         : null,
       createdAt: item.createdAt,

@@ -3,9 +3,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
   CustomerFollowUpStatus,
+  CustomerSatisfaction,
   FollowUpKind,
+  OrderActivityType,
   OrderLifecycleStatus,
 } from '../../common/enums';
+import { LOW_RATING_MAX } from '../../common/settings/customer-bot';
 import type { OrderActivityEvent } from '../../common/events/order-activity.event';
 import {
   OutboxConsumer,
@@ -48,7 +51,62 @@ export class QualityFollowUpHandler implements OutboxHandler {
 
   // Xato YUTILMAYDI: navbat uni ushlaydi, yozadi va qayta uradi.
   async handle(event: OrderActivityEvent): Promise<void> {
+    if (event.activityType === OrderActivityType.CUSTOMER_RATED) {
+      await this.applyBotRating(event.companyId, event.orderId);
+      return;
+    }
     await this.scheduleQualityCall(event.companyId, event.orderId);
+  }
+
+  /**
+   * Mijoz botda baholagan bo'lsa sifat qo'ng'irog'i shu bahoga moslanadi —
+   * ikki alohida sifat tizimi (bot yulduzlari ↔ operator qo'ng'irog'i)
+   * bitta ish bo'lsin:
+   * - 4–5 ⭐ — qo'ng'iroq «Rozi» bo'lib O'ZI yopiladi (`operator_id` bo'sh =
+   *   botdan yopilgan). Mijozdan javobini bilib turib yana so'rash uni
+   *   bezovta qilardi, operator vaqti esa bekor ketardi;
+   * - 1–3 ⭐ — qo'ng'iroq qoladi va DARHOL navbatga chiqadi (ertangi soatni
+   *   kutmaydi); kartada baho va izoh turadi, operator muammoni bilib
+   *   qo'ng'iroq qiladi.
+   * Qo'ng'iroq hali yaratilmagan bo'lsa (`scheduleQualityCall`) o'sha yerda
+   * shu qoida qo'llanadi. Ikkala yo'l ham IDEMPOTENT: faqat PENDING qatorga
+   * tegiladi.
+   */
+  private async applyBotRating(
+    companyId: string,
+    orderId: string,
+  ): Promise<void> {
+    const order = await this.orderRepo.findOne({
+      where: { id: orderId, companyId },
+      select: ['id', 'customerRating'],
+    });
+    if (!order?.customerRating) return;
+    const followUp = await this.followUpRepo.findOne({
+      where: {
+        companyId,
+        orderId,
+        kind: FollowUpKind.QUALITY,
+        status: CustomerFollowUpStatus.PENDING,
+      },
+    });
+    if (!followUp) return;
+    this.fitToBotRating(followUp, order.customerRating);
+    await this.followUpRepo.save(followUp);
+  }
+
+  /** Baho bo'yicha qo'ng'iroq holati — yaratishda ham, keyin ham bir xil. */
+  private fitToBotRating(followUp: CustomerFollowUp, rating: number): void {
+    if (rating > LOW_RATING_MAX) {
+      followUp.status = CustomerFollowUpStatus.COMPLETED;
+      followUp.completedAt = new Date();
+      followUp.satisfaction = CustomerSatisfaction.SATISFIED;
+      followUp.hasComplaint = false;
+      return;
+    }
+    const now = new Date();
+    if (followUp.scheduledAt.getTime() > now.getTime()) {
+      followUp.scheduledAt = now;
+    }
   }
 
   private async scheduleQualityCall(
@@ -96,16 +154,19 @@ export class QualityFollowUpHandler implements OutboxHandler {
     });
     if (sameDay) return;
 
-    await this.followUpRepo.save(
-      this.followUpRepo.create({
-        companyId,
-        customerId: order.customerId,
-        operatorId: null,
-        kind: FollowUpKind.QUALITY,
-        scheduledAt,
-        status: CustomerFollowUpStatus.PENDING,
-        orderId,
-      }),
-    );
+    const followUp = this.followUpRepo.create({
+      companyId,
+      customerId: order.customerId,
+      operatorId: null,
+      kind: FollowUpKind.QUALITY,
+      scheduledAt,
+      status: CustomerFollowUpStatus.PENDING,
+      orderId,
+    });
+    // Mijoz botda allaqachon baholagan bo'lishi mumkin (baho tez keladi).
+    if (order.customerRating) {
+      this.fitToBotRating(followUp, order.customerRating);
+    }
+    await this.followUpRepo.save(followUp);
   }
 }

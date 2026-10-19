@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import {
+  RatingStars,
   TableIndexCell,
   TableIndexHead,
 } from '@/components/common';
@@ -94,6 +95,9 @@ export function QualityHistoryTable({
                 <Badge variant={resultBadgeVariant(item.satisfaction)}>
                   {t(resultLabelKey(item.satisfaction))}
                 </Badge>
+                {item.order?.customerRating ? (
+                  <RatingStars rating={item.order.customerRating} />
+                ) : null}
                 {item.hasComplaint && item.satisfaction !== 'dissatisfied' ? (
                   <Badge variant="danger">
                     {t('followUps.quality.history.complaintBadge')}
@@ -124,7 +128,12 @@ export function QualityHistoryTable({
               )}
             </TableCell>
             <TableCell className="whitespace-nowrap">
-              {item.operator?.fullName ?? '—'}
+              {item.operator?.fullName ??
+                // Operatorsiz yopilgan sifat qo'ng'irog'i — mijoz botda
+                // yuqori baho qo'ygan (`applyBotRating`).
+                (item.order?.customerRating
+                  ? t('customerRating.closedByBot')
+                  : '—')}
             </TableCell>
             <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
               {item.completedAt ? formatDateTime(item.completedAt) : '—'}
@@ -132,6 +141,10 @@ export function QualityHistoryTable({
             <TableCell className="max-w-[280px] truncate text-sm text-muted-foreground">
               {item.outcomeNote ? (
                 <span title={item.outcomeNote}>{item.outcomeNote}</span>
+              ) : item.order?.customerRatingComment ? (
+                <span title={item.order.customerRatingComment}>
+                  «{item.order.customerRatingComment}»
+                </span>
               ) : (
                 '—'
               )}

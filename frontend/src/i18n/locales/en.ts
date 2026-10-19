@@ -5589,6 +5589,14 @@ export const en: TranslationSchema = {
       },
     },
   },
+  customerRating: {
+    title: 'Customer rating',
+    viaBot: 'rated in the bot',
+    count: '{{count}} ratings',
+    recentTitle: 'Customer ratings',
+    inBot: 'Rating in the bot:',
+    closedByBot: 'Rated in the bot',
+  },
   followUps: {
     title: 'Calls',
     description: 'Operator calls, scheduled callbacks, and quality assessment',

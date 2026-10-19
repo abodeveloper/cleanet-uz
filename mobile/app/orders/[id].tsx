@@ -389,6 +389,17 @@ export default function OrderDetailScreen() {
                   icon={MapPin}
                 />
               ) : null}
+              {order.customerRating ? (
+                <StatRow
+                  label={t('customerRating.title')}
+                  value={`${'★'.repeat(order.customerRating) + '☆'.repeat(5 - order.customerRating)} · ${t('customerRating.viaBot')}`}
+                />
+              ) : null}
+              {order.customerRatingComment ? (
+                <Text variant="caption" tone="muted">
+                  «{order.customerRatingComment}»
+                </Text>
+              ) : null}
               {order.customer?.phoneNumber ? (
                 <Button
                   label={t('common.actions.call')}

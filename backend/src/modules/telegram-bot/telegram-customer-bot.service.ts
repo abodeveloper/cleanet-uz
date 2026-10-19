@@ -26,6 +26,7 @@ import {
   matchCustomerButton,
   prospectKeyboard,
   RATE_CALLBACK_PREFIX,
+  RATE_COMMENT_CALLBACK_PREFIX,
 } from './telegram-customer-copy';
 import {
   isFlowState,
@@ -239,7 +240,14 @@ export class TelegramCustomerBotService {
         chatId,
         data,
         await this.findLinked(chatId),
-        () => this.keyboardFor(chatId),
+      );
+      return;
+    }
+    if (data.startsWith(RATE_COMMENT_CALLBACK_PREFIX)) {
+      await this.flow.handleRateCommentCallback(
+        chatId,
+        data,
+        await this.findLinked(chatId),
       );
       return;
     }

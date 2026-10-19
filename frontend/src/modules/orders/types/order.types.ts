@@ -959,6 +959,10 @@ export interface OrderPayment {
 export interface OrderDetail {
   id: string;
   orderNumber: number;
+  /** Mijozning botdagi bahosi (1–5) va izohi — buyurtma yopilgach. */
+  customerRating?: number | null;
+  customerRatingComment?: string | null;
+  customerRatedAt?: string | null;
   status: string;
   fulfillmentMode?: 'workshop' | 'on_site';
   onSiteWasherId?: string | null;

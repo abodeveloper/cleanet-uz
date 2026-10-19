@@ -79,7 +79,17 @@ export class CustomerRatingService {
         { customerRatingComment: clean },
       );
     }
-    await this.logRated(order.companyId, order.id, order.customerRating, clean);
+    // Yuqori baho hodisasi `rate()` da allaqachon yozilgan — ixtiyoriy izoh
+    // uni takrorlamaydi (jurnalda ikki marta «baholadi» turardi). Izoh
+    // buyurtma tafsilotida ko'rinadi.
+    if (order.customerRating <= LOW_RATING_MAX) {
+      await this.logRated(
+        order.companyId,
+        order.id,
+        order.customerRating,
+        clean,
+      );
+    }
     return true;
   }
 

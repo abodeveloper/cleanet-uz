@@ -5626,6 +5626,14 @@ export const uzLatn = {
       },
     },
   },
+  customerRating: {
+    title: 'Mijoz bahosi',
+    viaBot: 'botda baholadi',
+    count: '{{count}} ta baho',
+    recentTitle: 'Mijoz baholari',
+    inBot: 'Botdagi baho:',
+    closedByBot: 'Botda baholadi',
+  },
   followUps: {
     title: 'Qo\'ng\'iroqlar',
     description: 'Operator qo\'ng\'iroqlari, rejalashtirilgan qayta aloqa va sifat bahosi',

@@ -37,6 +37,7 @@ import {
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { FulfillmentModeBadge } from '@/components/orders/FulfillmentModeBadge';
+import { RatingStars } from '@/components/common';
 import { QualityFeedbackOutcomeGrid } from '@/components/follow-ups/OutcomeOptionGrid';
 
 function accentClass(urgency: FollowUpQueueItem['urgency'], locked: boolean) {
@@ -151,6 +152,21 @@ export function QualityCallCard({ item }: { item: FollowUpQueueItem }) {
                   date: formatDateTime(completionAt),
                 })}
               </p>
+            ) : null}
+            {/* Mijoz botda baholagan — operator muammoni bilib qo'ng'iroq
+                qilsin (yuqori baho qo'ng'iroqni o'zi yopadi). */}
+            {item.order.customerRating ? (
+              <div className="space-y-0.5 pt-0.5">
+                <p className="flex flex-wrap items-center gap-2 text-xs font-medium">
+                  {t('customerRating.inBot')}
+                  <RatingStars rating={item.order.customerRating} />
+                </p>
+                {item.order.customerRatingComment ? (
+                  <p className="text-xs text-muted-foreground">
+                    «{item.order.customerRatingComment}»
+                  </p>
+                ) : null}
+              </div>
             ) : null}
           </div>
         ) : null}

@@ -23,6 +23,9 @@ export const QUALITY_FOLLOW_UP_TRIGGERS: OrderActivityType[] = [
   // qarab biri chiqadi (to'lovsiz yetkazish / to'lov bilan yopish).
   OrderActivityType.DELIVERY_COMPLETED,
   OrderActivityType.ORDER_CLOSED,
+  // Mijoz botda baholadi — qo'ng'iroq shu baho bilan yopiladi yoki
+  // birinchi navbatga chiqadi (`QualityFollowUpHandler.applyBotRating`).
+  OrderActivityType.CUSTOMER_RATED,
 ];
 
 /** Sotuv konversiyasini uyg'otadigan hodisalar. */

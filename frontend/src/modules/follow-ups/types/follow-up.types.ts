@@ -41,6 +41,9 @@ export type FollowUpQueueItem = {
     orderNumber: number;
     deliveredAt: string | null;
     fulfillmentMode?: 'workshop' | 'on_site';
+    /** Sifat qo'ng'irog'i: mijoz botda qo'ygan baho va izoh. */
+    customerRating?: number | null;
+    customerRatingComment?: string | null;
   } | null;
   createdAt: string;
 };
@@ -91,6 +94,9 @@ export type FollowUpHistoryItem = {
     id: string;
     orderNumber: number;
     fulfillmentMode?: 'workshop' | 'on_site';
+    /** Sifat qo'ng'irog'i: mijoz botda qo'ygan baho va izoh. */
+    customerRating?: number | null;
+    customerRatingComment?: string | null;
   } | null;
   createdAt: string;
 };

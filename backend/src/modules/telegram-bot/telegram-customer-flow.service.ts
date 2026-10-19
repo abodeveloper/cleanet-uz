@@ -36,6 +36,7 @@ import {
   matchCustomerButton,
   orderLocationKeyboard,
   parseRateCallback,
+  RATE_COMMENT_CALLBACK_PREFIX,
   prospectKeyboard,
   skipOnlyKeyboard,
 } from './telegram-customer-copy';
@@ -841,7 +842,6 @@ export class TelegramCustomerFlowService {
     chatId: string,
     data: string,
     customer: Customer | null,
-    mainKeyboard: () => Promise<Record<string, unknown>>,
   ): Promise<void> {
     const parsed = parseRateCallback(data);
     if (!parsed || !customer) {
@@ -873,8 +873,49 @@ export class TelegramCustomerFlowService {
       });
       return;
     }
+    // Yuqori baho: izoh IXTIYORIY — xabar ostida tugma (maqtov va taklif
+    // ham kerak; ilgari izoh faqat past bahoda so'ralardi).
     await this.api.sendMessage(chatId, CUSTOMER_COPY.rateThanks(), {
-      replyMarkup: await mainKeyboard(),
+      replyMarkup: this.api.inlineKeyboard([
+        [
+          {
+            text: CUSTOMER_COPY.rateCommentBtn(),
+            callback_data: `${RATE_COMMENT_CALLBACK_PREFIX}${parsed.orderId}`,
+          },
+        ],
+      ]),
+    });
+  }
+
+  /** «✍️ Izoh qoldirish» — baholangan, hali izohsiz buyurtmaga. */
+  async handleRateCommentCallback(
+    chatId: string,
+    data: string,
+    customer: Customer | null,
+  ): Promise<void> {
+    if (!customer) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.needLink());
+      return;
+    }
+    const orderId = data.slice(RATE_COMMENT_CALLBACK_PREFIX.length);
+    const order = await this.orderRepo.findOne({
+      where: { id: orderId, customerId: customer.id },
+      select: ['id', 'customerRating', 'customerRatingComment'],
+    });
+    if (!order?.customerRating) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.rateNotFound());
+      return;
+    }
+    if (order.customerRatingComment) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.rateCommentThanks());
+      return;
+    }
+    await this.sessions.set(chatId, FLOW.RATE_COMMENT, {
+      orderId,
+      customerId: customer.id,
+    });
+    await this.api.sendMessage(chatId, CUSTOMER_COPY.rateAskOptionalComment(), {
+      replyMarkup: skipOnlyKeyboard(),
     });
   }
 

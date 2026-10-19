@@ -5592,6 +5592,14 @@ export const ru: TranslationSchema = {
       },
     },
   },
+  customerRating: {
+    title: 'Оценка клиента',
+    viaBot: 'оценил в боте',
+    count: 'Оценок: {{count}}',
+    recentTitle: 'Оценки клиента',
+    inBot: 'Оценка в боте:',
+    closedByBot: 'Оценил в боте',
+  },
   followUps: {
     title: 'Звонки',
     description: 'Звонки оператора, запланированные перезвоны и оценка качества',

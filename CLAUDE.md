@@ -3355,6 +3355,25 @@ alohida izohni o'zi bog'lamasin) → router `customer_rating_low` (rahbar +
 menejer, darajasiz). Yulduzlar buyurtma yopilganda mijoz xabari ostida
 (`meta.replyMarkup`, `ratingKeyboard`).
 
+**Baho va sifat qo'ng'irog'i — BITTA ish (MUHIM).** Ilgari baho faqat
+bazaga yozilib, hech qayerda ko'rinmasdi, sifat qo'ng'irog'i esa undan
+bexabar edi: 5 ⭐ qo'ygan mijozga ertasi kuni yana qo'ng'iroq qilinardi,
+1 ⭐ va izoh qoldirganiga operator muammoni bilmay qo'ng'iroq qilardi.
+- `CUSTOMER_RATED` sifat qo'ng'irog'i iste'molchisini ham uyg'otadi
+  (`QUALITY_FOLLOW_UP_TRIGGERS`, `QualityFollowUpHandler.applyBotRating`):
+  4–5 ⭐ — qo'ng'iroq «Rozi» bo'lib O'ZI yopiladi (`operator_id` bo'sh =
+  botda baholangan; hisobot shu bilan sanaydi); 1–3 ⭐ — qo'ng'iroq qoladi
+  va darhol navbatga chiqadi (`scheduled_at` = hozir). Qo'ng'iroq bahodan
+  KEYIN yaratilsa ham shu qoida (`fitToBotRating`).
+- Ko'rinadi: buyurtma tafsilotida (mijoz kartasi, web va mobil), mijoz
+  sahifasida (o'rtacha, soni, oxirgi 5 tasi izohi bilan —
+  `customers.findOne` → `ratings`), sifat qo'ng'irog'i kartasida va
+  tarixida («Botda baholadi»). Yulduzlar — `RatingStars`.
+- Izoh HAMMA bahoda: 1–3 da so'raladi, 4–5 da «Rahmat» ostida ixtiyoriy
+  «✍️ Izoh qoldirish» (`rcm:`). Yuqori bahoning izohi jurnalga ikkinchi
+  «baholadi» yozuvini qo'shmaydi.
+Guard: `follow-ups/quality-bot-rating.spec.ts`.
+
 **To'lov** — «Hisobim» ostida faqat summasi YAKUNIY buyurtmalar
 (`PAYABLE_STATUSES`: qadoqlangan va keyingi) va faqat onlayn Click sozlangan
 korxonada. `createOrderClickCheckout(…, actor = null)` — mijozning o'zi;

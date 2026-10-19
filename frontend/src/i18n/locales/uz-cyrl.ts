@@ -5615,6 +5615,14 @@ export const uzCyrl: TranslationSchema = {
       },
     },
   },
+  customerRating: {
+    title: 'Мижоз баҳоси',
+    viaBot: 'ботда баҳолади',
+    count: '{{count}} та баҳо',
+    recentTitle: 'Мижоз баҳолари',
+    inBot: 'Ботдаги баҳо:',
+    closedByBot: 'Ботда баҳолади',
+  },
   followUps: {
     title: 'Қўнғироқлар',
     description: 'Оператор қўнғироқлари, режалаштирилган қайта алоқа ва сифат баҳоси',

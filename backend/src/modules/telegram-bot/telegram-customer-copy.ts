@@ -833,6 +833,18 @@ export const CUSTOMER_COPY = {
       L('Bahoyingiz biz uchun muhim.', 'Ваша оценка очень важна для нас.'),
     ].join('\n'),
 
+  /** Yuqori bahodan keyin — izoh IXTIYORIY (maqtov, taklif). */
+  rateCommentBtn: () => L('✍️ Izoh qoldirish', '✍️ Оставить отзыв'),
+
+  rateAskOptionalComment: () =>
+    [
+      title('✍️', L('Fikringiz', 'Ваш отзыв')),
+      L(
+        'Nima yoqdi yoki nimani yaxshilashimiz mumkin? Yozib qoldiring.',
+        'Что понравилось или что можно улучшить? Напишите нам.',
+      ),
+    ].join('\n'),
+
   rateAskComment: () =>
     [
       title('😔', L('Uzr so‘raymiz', 'Нам очень жаль')),
@@ -969,6 +981,9 @@ export const CUSTOMER_COPY = {
       L('Hozircha to‘lanadigan summa yo‘q.', 'Сейчас нечего оплачивать.'),
     ].join('\n'),
 };
+
+/** `rcm:<orderId>` — yuqori bahodan keyin ixtiyoriy izoh. */
+export const RATE_COMMENT_CALLBACK_PREFIX = 'rcm:';
 
 /** `rate:<orderId>:<n>` — 64 baytdan oshmaydi (uuid 36 + 7). */
 export const RATE_CALLBACK_PREFIX = 'rate:';
