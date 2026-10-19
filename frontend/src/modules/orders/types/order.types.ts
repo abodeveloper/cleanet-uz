@@ -219,6 +219,10 @@ export interface DriverTask {
     paymentUrl?: string | null;
     /** Havola ochilgan vaqt — muddat hisobi uchun. */
     createdAt?: string | null;
+    /** Mijoz hozir Click orqali to'layapti (Prepare o'tgan). */
+    inProgress?: boolean;
+    /** Havolani mijozning o'zi botdan ochgan. */
+    byCustomer?: boolean;
   } | null;
   /** Yakuniy (yetkazish/yopish) Click havolasi — hali to‘lanmagan. */
   pendingOnlinePayment?: {
@@ -226,6 +230,10 @@ export interface DriverTask {
     amount: string;
     paymentUrl?: string | null;
     createdAt?: string | null;
+    /** Mijoz hozir Click orqali to'layapti (Prepare o'tgan). */
+    inProgress?: boolean;
+    /** Havolani mijozning o'zi botdan ochgan. */
+    byCustomer?: boolean;
   } | null;
   /** Buyurtmaga umuman avans olinganmi (tasdiqlangan yoki qo‘lda kutilayotgan). */
   hasAdvance?: boolean;
@@ -537,6 +545,10 @@ export interface OperatorReadyOrder {
     amount: string;
     paymentUrl?: string | null;
     createdAt?: string | null;
+    /** Mijoz hozir Click orqali to'layapti (Prepare o'tgan). */
+    inProgress?: boolean;
+    /** Havolani mijozning o'zi botdan ochgan. */
+    byCustomer?: boolean;
   } | null;
   itemCount: number;
   servicePriceOverrides?: { serviceId: string; unitPrice: string }[] | null;
@@ -640,12 +652,20 @@ export interface IntakeOrder {
     amount: string;
     paymentUrl?: string | null;
     createdAt?: string | null;
+    /** Mijoz hozir Click orqali to'layapti (Prepare o'tgan). */
+    inProgress?: boolean;
+    /** Havolani mijozning o'zi botdan ochgan. */
+    byCustomer?: boolean;
   } | null;
   pendingOnlinePayment?: {
     id: string;
     amount: string;
     paymentUrl?: string | null;
     createdAt?: string | null;
+    /** Mijoz hozir Click orqali to'layapti (Prepare o'tgan). */
+    inProgress?: boolean;
+    /** Havolani mijozning o'zi botdan ochgan. */
+    byCustomer?: boolean;
   } | null;
   discountType?: string | null;
   discountPercent?: string | null;
@@ -987,12 +1007,20 @@ export interface OrderDetail {
     amount: string;
     paymentUrl?: string | null;
     createdAt?: string | null;
+    /** Mijoz hozir Click orqali to'layapti (Prepare o'tgan). */
+    inProgress?: boolean;
+    /** Havolani mijozning o'zi botdan ochgan. */
+    byCustomer?: boolean;
   } | null;
   pendingOnlinePayment?: {
     id: string;
     amount: string;
     paymentUrl?: string | null;
     createdAt?: string | null;
+    /** Mijoz hozir Click orqali to'layapti (Prepare o'tgan). */
+    inProgress?: boolean;
+    /** Havolani mijozning o'zi botdan ochgan. */
+    byCustomer?: boolean;
   } | null;
   discountType?: string;
   discountPercent?: string;

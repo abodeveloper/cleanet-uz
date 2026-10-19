@@ -3375,6 +3375,24 @@ beradi; yo'q bo'lsa «To'langan» yoki «So'rov amalda emas». Ruxsat havola
 yaratish bilan bir xil; haydovchi/joyida yuvuvchi — faqat o'ziga
 tayinlangan buyurtmada. Guard: `telegram-bot/customer-pay-link.spec.ts`.
 
+**Ochiq havola ≠ «to'lov kutilmoqda» (MUHIM).** Mijoz botda «To'lash»ni
+bosib to'lamay qo'yishi odatiy, havolaning esa muddati yo'q. Ilgari
+bunday havola haydovchining yakunlash oynasini QULFLARDI (naqd va qarz
+yopiq, tasdiqlash to'silgan) va kartada «Click to'lovi kutilmoqda» deb
+turardi. Endi backend havola holatini beradi (`onlineClickLinkState`:
+`inProgress` — Click Prepare o'tgan, mijoz AYNAN HOZIR to'layapti;
+`byCustomer` — botdan ochilgan), ekran esa BITTA sof funksiyadan o'qiydi
+(`modules/payments/utils/click-link-state.ts`, web va mobil):
+- qulf faqat `inProgress` da (`clickLinkBlocksCollection`) — faqat o'shanda
+  naqd olish ikki marta to'lov bo'lishi mumkin;
+- shunchaki ochiq havolada naqd va tasdiq OCHIQ: server yakunlashda
+  tayyorlanmagan havolani yopadi (`cancelUnpreparedOnlineOrderClicks`),
+  naqdda qoldiqqa moslaydi (`fitClickLinksToBalance`), Prepare'da esa
+  `reconcileClickLink` ortiqcha to'lovni rad etadi;
+- sarlavha rost (`clickLinkLabelKey`): «Mijoz botda Click havolasini
+  ochgan — hali to'lamagan» / «Mijoz hozir Click orqali to'layapti».
+Guard: `modules/payments/utils/click-link-state.spec.ts`.
+
 **«Hisobim»da ikki raqam ALOHIDA:** `debtBalance` (yopilgan buyurtmalar
 qarzi) va ochiq buyurtmalar qoldig'i. Qo'shilsa mijoz hali olmagan gilami
 uchun «qarzdor» bo'lib ko'rinardi.

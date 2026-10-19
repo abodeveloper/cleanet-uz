@@ -79,6 +79,12 @@ type LinkProps = {
    * «Summani o‘zgartirish / Bekor» ustma-ust (tor ekran).
    */
   compact?: boolean;
+  /**
+   * Holat qatori. Berilmasa — «Mijoz to'lashi kutilmoqda» (xodim QR
+   * ko'rsatgan holat). Mijoz botda ochgan yoki hozir to'layotgan havolada
+   * rost matn beriladi (`clickLinkLabelKey`).
+   */
+  statusLabel?: string | null;
   /** Mijoz raqami — SMS havolani to'g'ridan-to'g'ri unga tayyorlaydi. */
   customerPhone?: string | null;
   /** Havola o‘zgarganda yoki bekor qilinganda (dialogni yopish uchun). */
@@ -92,6 +98,7 @@ type LinkProps = {
  * `paymentId` berilsa: summani o‘zgartirish va havolani bekor qilish.
  */
 export function ClickPayLinkBlock({
+  statusLabel,
   paymentUrl,
   amount,
   className,
@@ -263,7 +270,7 @@ export function ClickPayLinkBlock({
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary/60" />
               <span className="relative inline-flex size-2 rounded-full bg-primary" />
             </span>
-            {t('payment.clickOnline.awaitingCustomer')}
+            {statusLabel || t('payment.clickOnline.awaitingCustomer')}
           </p>
           <p className="mt-0.5 text-xs text-muted-foreground">
             {t('payment.clickOnline.autoRefreshHint')}

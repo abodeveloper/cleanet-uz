@@ -6,6 +6,10 @@ import QRCode from 'react-native-qrcode-svg';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCancelAdvance } from '@/modules/payments';
 import {
+  clickLinkLabelKey,
+  type OnlineClickLinkLike,
+} from '@/modules/payments/utils/click-link-state';
+import {
   buildSmsPayLink,
   useClickBotShare,
   useOrderClickCheckout,
@@ -34,6 +38,8 @@ type Props = {
   paymentUrl: string;
   amount?: string | number | null;
   asAdvance?: boolean;
+  /** Havola holati — sarlavha shunga qarab (`clickLinkLabelKey`). */
+  link?: OnlineClickLinkLike | null;
   /** Mijoz raqami — SMS havola to'g'ridan-to'g'ri unga. */
   customerPhone?: string | null;
 };
@@ -64,11 +70,7 @@ export function PendingClickPayRow(props: Props) {
             className="text-muted-foreground"
             numberOfLines={1}
           >
-            {t(
-              props.asAdvance === false
-                ? 'tasks.driver.onlinePaymentPending'
-                : 'tasks.driver.onlineAdvancePending',
-            )}
+            {t(clickLinkLabelKey(props.link, props.asAdvance !== false))}
           </Text>
           {props.amount != null && Number(props.amount) > 0 ? (
             <Text
@@ -98,6 +100,7 @@ export function PendingClickPaySheet({
   amount,
   asAdvance = true,
   customerPhone,
+  link,
   visible,
   onClose,
   onCancelled,
@@ -126,6 +129,11 @@ export function PendingClickPaySheet({
   const [recreating, setRecreating] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [payInApp, setPayInApp] = useState(false);
+  // Holat faqat serverdagi O'SHA havolaga tegishli (web `OrderClickPayPanel`).
+  const linkStatus =
+    activePaymentId === paymentId && (link?.inProgress || link?.byCustomer)
+      ? t(clickLinkLabelKey(link, asAdvance))
+      : null;
 
   useEffect(() => {
     if (!visible) return;
@@ -211,7 +219,7 @@ export function PendingClickPaySheet({
         <View className="flex-row items-center justify-between gap-3 rounded-xl bg-muted/50 px-3.5 py-3">
           <View className="min-w-0 flex-1">
             <Text className="text-sm font-medium">
-              {t('payment.clickOnline.awaitingCustomer')}
+              {linkStatus ?? t('payment.clickOnline.awaitingCustomer')}
             </Text>
             <Text variant="caption" className="mt-0.5 text-muted-foreground">
               {t('payment.clickOnline.autoRefreshHint')}

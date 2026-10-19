@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Loader2, QrCode } from 'lucide-react';
+import {
+  clickLinkLabelKey,
+  type OnlineClickLinkLike,
+} from '@/modules/payments/utils/click-link-state';
 import { useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
 import { Button } from '@/components/ui/button';
@@ -30,6 +34,8 @@ type Props = {
   existingPaymentUrl?: string | null;
   existingAmount?: string | number | null;
   existingPaymentId?: string | null;
+  /** Serverdagi havolaning holati (mijoz ochganmi, hozir to'layaptimi). */
+  existingLinkState?: OnlineClickLinkLike | null;
   /**
    * Avans dialogi: provayder tanlovi + summa (ota karta sarlavhasi alohida).
    */
@@ -57,6 +63,7 @@ export function OrderClickPayPanel({
   existingPaymentUrl,
   existingAmount,
   existingPaymentId,
+  existingLinkState,
   simple = false,
   onPendingChange,
   customerPhone,
@@ -164,6 +171,15 @@ export function OrderClickPayPanel({
   if (paymentUrl) {
     return (
       <ClickPayLinkBlock
+        statusLabel={
+          // Holat faqat serverdagi O'SHA havolaga tegishli — xodim yangisini
+          // yaratsa u oddiy «mijoz to'lashi kutilmoqda» bo'ladi.
+          linkPaymentId &&
+          linkPaymentId === existingPaymentId &&
+          (existingLinkState?.inProgress || existingLinkState?.byCustomer)
+            ? t(clickLinkLabelKey(existingLinkState, Boolean(asAdvance)))
+            : null
+        }
         paymentUrl={paymentUrl}
         amount={linkAmount}
         paymentId={linkPaymentId ?? undefined}

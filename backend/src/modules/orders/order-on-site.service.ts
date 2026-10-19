@@ -29,6 +29,7 @@ import {
   hasSettledAdvance,
   sumSettledAdvanceTotal,
   sumSettledPaidByMethod,
+  onlineClickLinkState,
 } from '../../common/utils/advance-payment.util';
 import { ConfigService } from '@nestjs/config';
 import { CompanyClickService } from '../click/company-click.service';
@@ -212,6 +213,7 @@ export class OrderOnSiteService {
       createdAt: row.createdAt
         ? new Date(row.createdAt).toISOString()
         : null,
+      ...onlineClickLinkState(row),
     };
   }
 

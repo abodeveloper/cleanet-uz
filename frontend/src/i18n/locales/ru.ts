@@ -4754,10 +4754,9 @@ export const ru: TranslationSchema = {
         'Деньги не получены — в кассу сдавать нечего. Ниже оставьте {{amount}} в долг, спишите или разделите оба варианта.',
       noneCancelsClick:
         'Открытая ссылка Click ({{amount}}) закроется при подтверждении — отменять вручную не нужно.',
-      waitForClick:
-        'Ожидаем Click — наличные и долг/списание закрыты. После оплаты снова можно Click на остаток. Если не платит — «Деньги не получены».',
-      waitBlocksConfirm:
-        'Оплата Click ещё не пришла. Подождите, отмените ссылку или выберите «Деньги не получены».',
+      waitForClick: 'Клиент сейчас оплачивает через Click — наличные и долг/списание закрыты. После оплаты остаток можно принять наличными или новой ссылкой Click.',
+      openClickHint: 'Ссылка Click открыта — если клиент оплатит, сумма обновится здесь. Если примете наличные или подтвердите, ссылка сама подстроится под остаток или закроется.',
+      waitBlocksConfirm: 'Клиент сейчас оплачивает через Click. Дождитесь завершения оплаты.',
       anotherClickHint:
         'Остаток: {{amount}}. Можно создать ещё одну ссылку Click — или ниже наличные / долг / списание.',
     },
@@ -6857,7 +6856,9 @@ export const ru: TranslationSchema = {
       cancelOnlinePaymentTitle: 'Отменить ссылку оплаты Click',
       onlineAdvancePending: 'Ожидается аванс Click',
       onlineAdvancePendingPayme: 'Ожидается аванс Payme',
-      onlinePaymentPending: 'Ожидается оплата Click',
+      onlinePaymentPending: 'Ссылка Click открыта — ещё не оплачено',
+      onlinePaymentOpenedByCustomer: 'Клиент открыл ссылку Click в боте — ещё не оплатил',
+      onlineClickInProgress: 'Клиент сейчас оплачивает через Click',
       advanceCollectedLabel: 'Аванс принят',
       advancePaidLabel: 'Аванс, полученный заранее',
       alreadyPaidLabel: 'Частично оплачено',

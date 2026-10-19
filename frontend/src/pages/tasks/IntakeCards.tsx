@@ -96,6 +96,7 @@ import { toDatetimeLocalValue } from "@/lib/format-date";
 import { canCollectOrderAdvance } from "@/lib/role-access";
 import { useAuthStore } from "@/stores/auth-store";
 import { orderCardHighlightClass, cn, formatMoney } from "@/lib/utils";
+import { clickLinkLabelKey } from "@/modules/payments/utils/click-link-state";
 import { useTranslation } from "@/i18n";
 import { useCompanyBranding, useCompanyFieldRules } from "@/modules/companies";
 import { defaultAdvanceTenderLines } from "@/components/orders/PaymentCollectFields";
@@ -904,6 +905,7 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
       {order.pendingOnlineAdvance?.paymentUrl ? (
         <div className="px-4 pb-3">
           <PendingClickPayTrigger
+            label={t(clickLinkLabelKey(order.pendingOnlineAdvance, true))}
             paymentUrl={order.pendingOnlineAdvance.paymentUrl}
             amount={order.pendingOnlineAdvance.amount}
             paymentId={order.pendingOnlineAdvance.id}

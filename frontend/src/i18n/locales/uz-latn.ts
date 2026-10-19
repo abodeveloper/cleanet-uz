@@ -4769,10 +4769,9 @@ export const uzLatn = {
         'Hozir pul olinmadi — kassaga topshirish yo‘q. Pastda {{amount}} ni qarzga qoldiring, keching yoki ikkalasini birga bo‘ling.',
       noneCancelsClick:
         'Ochiq Click havolasi ({{amount}}) tasdiqlanganda avtomatik yopiladi — qo‘lda bekor qilish shart emas.',
-      waitForClick:
-        'Click to‘lovi kutilmoqda — naqd va qarz/kechish yopiq. Kelgach qoldiq uchun yana Click ham ochiladi. Hozir to‘lamasa «Pul olinmadi»ni tanlang.',
-      waitBlocksConfirm:
-        'Click to‘lovi hali kelmadi. Kutib turing, havolani bekor qiling yoki «Pul olinmadi»ni tanlang.',
+      waitForClick: 'Mijoz hozir Click orqali to‘layapti — naqd va qarz/kechish yopiq. To‘lov kelgach qoldiq uchun naqd yoki yana Click ochiladi.',
+      openClickHint: 'Click havolasi ochiq — mijoz to‘lasa summa shu yerda yangilanadi. Naqd olsangiz yoki tasdiqlasangiz, havola o‘zi qoldiqqa moslanadi yoki yopiladi.',
+      waitBlocksConfirm: 'Mijoz hozir Click orqali to‘layapti. To‘lov tugashini kuting.',
       anotherClickHint:
         'Qoldiq: {{amount}}. Yana Click havolasi yaratishingiz mumkin — yoki pastda naqd / qarz / kechish.',
     },
@@ -6910,7 +6909,9 @@ export const uzLatn = {
       cancelOnlinePaymentTitle: 'Click to‘lov havolasini bekor qilish',
       onlineAdvancePending: 'Click avans kutilmoqda',
       onlineAdvancePendingPayme: 'Payme avans kutilmoqda',
-      onlinePaymentPending: 'Click to‘lovi kutilmoqda',
+      onlinePaymentPending: 'Click havolasi ochiq — hali to‘lanmagan',
+      onlinePaymentOpenedByCustomer: 'Mijoz botda Click havolasini ochgan — hali to‘lamagan',
+      onlineClickInProgress: 'Mijoz hozir Click orqali to‘layapti',
       advanceCollectedLabel: 'Avans olindi',
       advancePaidLabel: 'Oldindan olingan avans',
       alreadyPaidLabel: 'Qisman to‘langan',

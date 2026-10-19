@@ -4751,10 +4751,9 @@ export const en: TranslationSchema = {
         'No money collected — nothing to hand over to cash. Below, leave {{amount}} as debt, waive it, or split both.',
       noneCancelsClick:
         'The open Click link ({{amount}}) will close on confirm — no need to cancel it manually.',
-      waitForClick:
-        'Waiting for Click — cash and debt/waiver are locked. When it arrives, another Click for the remainder also unlocks. If they are not paying now, choose «No payment».',
-      waitBlocksConfirm:
-        'Click payment has not arrived yet. Wait, cancel the link, or choose «No payment».',
+      waitForClick: 'The customer is paying via Click right now — cash and debt/write-off are locked. Once it arrives, take the rest in cash or another Click link.',
+      openClickHint: 'Click link is open — if the customer pays, the amount updates here. If you take cash or confirm, the link adjusts to the balance or closes by itself.',
+      waitBlocksConfirm: 'The customer is paying via Click right now. Wait for the payment to finish.',
       anotherClickHint:
         'Remainder: {{amount}}. You can create another Click link — or use cash / debt / waiver below.',
     },
@@ -6851,7 +6850,9 @@ export const en: TranslationSchema = {
       cancelOnlinePaymentTitle: 'Cancel Click payment link',
       onlineAdvancePending: 'Click advance pending',
       onlineAdvancePendingPayme: 'Payme advance pending',
-      onlinePaymentPending: 'Click payment pending',
+      onlinePaymentPending: 'Click link open — not paid yet',
+      onlinePaymentOpenedByCustomer: 'Customer opened a Click link in the bot — not paid yet',
+      onlineClickInProgress: 'Customer is paying via Click right now',
       advanceCollectedLabel: 'Advance collected',
       advancePaidLabel: 'Prepaid advance',
       alreadyPaidLabel: 'Partially paid',

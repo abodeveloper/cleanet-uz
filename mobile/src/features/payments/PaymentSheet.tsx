@@ -9,6 +9,7 @@ import {
   useCompanyBranding,
   useWaiverSettings,
 } from "@/modules/companies/hooks/useCompanyBranding";
+import { clickLinkBlocksCollection } from "@/modules/payments/utils/click-link-state";
 import { useTranslation, useLabels } from "~/i18n";
 import { useActiveCards } from "@/modules/money";
 import { formatMoney, toNumberValue } from "~/lib/format";
@@ -33,6 +34,8 @@ export type ExistingOnlinePayment = {
   amount: string;
   paymentUrl?: string | null;
   createdAt?: string | null;
+  inProgress?: boolean;
+  byCustomer?: boolean;
 };
 
 /**
@@ -119,8 +122,13 @@ export function PaymentSheet({
     }
   }, [existingOnlinePayment?.paymentUrl, existingOnlinePayment?.id]);
 
+  // Web `PaymentCollectFields` bilan bir xil: qulf faqat mijoz HOZIR
+  // to'layotganda. Ochiq havolani naqd yoki tasdiq o'zi moslaydi/yopadi.
   const waitForClick =
-    onlineClick && mode === "collect" && clickPending && amountDue > 0.01;
+    onlineClick &&
+    mode === "collect" &&
+    amountDue > 0.01 &&
+    clickLinkBlocksCollection(existingOnlinePayment);
 
   useEffect(() => {
     if (!waitForClick) return;
@@ -132,7 +140,9 @@ export function PaymentSheet({
   }, [waitForClick]);
 
   const paid = toNumberValue(amount) ?? 0;
-  const reservedOnline = Number(existingOnlinePayment?.amount ?? 0);
+  const reservedOnline = waitForClick
+    ? Number(existingOnlinePayment?.amount ?? 0)
+    : 0;
   const clickAvailable = Math.max(0, amountDue - paid);
   const waiveCap =
     mode === "none"
@@ -221,7 +231,9 @@ export function PaymentSheet({
             <Text variant="caption" tone="muted">
               {t("payment.collect.noneCancelsClick", {
                 amount: formatMoney(
-                  reservedOnline > 0.01 ? reservedOnline : amountDue,
+                  reservedOnline > 0.01
+                  ? reservedOnline
+                  : Number(existingOnlinePayment?.amount ?? amountDue),
                 ),
               })}
             </Text>
@@ -238,6 +250,7 @@ export function PaymentSheet({
             existingPaymentUrl={existingOnlinePayment?.paymentUrl}
             existingAmount={existingOnlinePayment?.amount}
             existingPaymentId={existingOnlinePayment?.id}
+            existingLinkState={existingOnlinePayment}
             embedded
             onPendingChange={setClickPending}
             customerPhone={customerPhone}
@@ -248,7 +261,11 @@ export function PaymentSheet({
             </Text>
           ) : (
             <>
-              {showAnotherClickHint ? (
+              {clickPending ? (
+                <Text variant="caption" tone="muted">
+                  {t("payment.collect.openClickHint")}
+                </Text>
+              ) : showAnotherClickHint ? (
                 <Text variant="caption" tone="muted">
                   {t("payment.collect.anotherClickHint", {
                     amount: formatMoney(clickAvailable),
@@ -344,14 +361,16 @@ export function PaymentSheet({
           <Text variant="caption" tone="muted">
             {t("payment.collect.noneCancelsClick", {
               amount: formatMoney(
-                reservedOnline > 0.01 ? reservedOnline : amountDue,
+                reservedOnline > 0.01
+                  ? reservedOnline
+                  : Number(existingOnlinePayment?.amount ?? amountDue),
               ),
             })}
           </Text>
         ) : null}
         {waitForClick && reservedOnline > 0.01 ? (
           <StatRow
-            label={t("tasks.driver.onlinePaymentPending")}
+            label={t("tasks.driver.onlineClickInProgress")}
             value={formatMoney(reservedOnline)}
           />
         ) : null}

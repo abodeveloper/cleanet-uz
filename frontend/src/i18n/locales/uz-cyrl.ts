@@ -4766,10 +4766,9 @@ export const uzCyrl: TranslationSchema = {
         'Ҳозир пул олинмади — кассага топшириш йўқ. Пастда {{amount}} ни қарзга қолдиринг, кечинг ёки иккаласини бирга бўлинг.',
       noneCancelsClick:
         'Очиқ Click ҳаволаси ({{amount}}) тасдиқланганда автомат ёпилади — қўлда бекор қилиш шарт эмас.',
-      waitForClick:
-        'Click тўлови кутилмоқда — нақд ва қарз/кечиш ёпиқ. Келгач қолдиқ учун яна Click ҳам очилади. Ҳозир тўламаса «Пул олинмади»ни танланг.',
-      waitBlocksConfirm:
-        'Click тўлови ҳали келмади. Кутиб туринг, ҳаволани бекор қилинг ёки «Пул олинмади»ни танланг.',
+      waitForClick: 'Мижоз ҳозир Click орқали тўлаяпти — нақд ва қарз/кечиш ёпиқ. Тўлов келгач қолдиқ учун нақд ёки яна Click очилади.',
+      openClickHint: 'Click ҳаволаси очиқ — мижоз тўласа сумма шу ерда янгиланади. Нақд олсангиз ёки тасдиқласангиз, ҳавола ўзи қолдиққа мосланади ёки ёпилади.',
+      waitBlocksConfirm: 'Мижоз ҳозир Click орқали тўлаяпти. Тўлов тугашини кутинг.',
       anotherClickHint:
         'Қолдиқ: {{amount}}. Яна Click ҳаволаси яратишингиз мумкин — ёки пастда нақд / қарз / кечиш.',
     },
@@ -6881,7 +6880,9 @@ export const uzCyrl: TranslationSchema = {
       cancelOnlinePaymentTitle: 'Click тўлов ҳаволасини бекор қилиш',
       onlineAdvancePending: 'Click аванс кутилмоқда',
       onlineAdvancePendingPayme: 'Payme аванс кутилмоқда',
-      onlinePaymentPending: 'Click тўлови кутилмоқда',
+      onlinePaymentPending: 'Click ҳаволаси очиқ — ҳали тўланмаган',
+      onlinePaymentOpenedByCustomer: 'Мижоз ботда Click ҳаволасини очган — ҳали тўламаган',
+      onlineClickInProgress: 'Мижоз ҳозир Click орқали тўлаяпти',
       advanceCollectedLabel: 'Аванс олинди',
       advancePaidLabel: 'Олдиндан олинган аванс',
       alreadyPaidLabel: 'Қисман тўланган',

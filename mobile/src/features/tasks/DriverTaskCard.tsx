@@ -643,6 +643,7 @@ export function DriverTaskCard({
               paymentId={task.pendingOnlineAdvance.id}
               paymentUrl={task.pendingOnlineAdvance.paymentUrl}
               amount={task.pendingOnlineAdvance.amount}
+              link={task.pendingOnlineAdvance}
               asAdvance
             />
           ) : null}
@@ -653,6 +654,7 @@ export function DriverTaskCard({
               paymentId={task.pendingOnlinePayment.id}
               paymentUrl={task.pendingOnlinePayment.paymentUrl}
               amount={task.pendingOnlinePayment.amount}
+              link={task.pendingOnlinePayment}
               asAdvance={false}
             />
           ) : null}

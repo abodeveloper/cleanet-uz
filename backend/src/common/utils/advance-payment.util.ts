@@ -17,6 +17,8 @@ export type AdvancePaymentLike = {
   collectedById?: string | null;
   recordedById?: string | null;
   externalProvider?: string | null;
+  /** Click Prepare — mijoz to'lovni HOZIR tasdiqlayapti. */
+  externalPrepareId?: string | number | null;
   createdAt?: Date | string | null;
 };
 
@@ -138,4 +140,27 @@ export function findOnlinePendingOrderPayment(
   payments: AdvancePaymentLike[],
 ): AdvancePaymentLike | undefined {
   return payments.find(isOnlinePendingOrderPayment);
+}
+
+/**
+ * Ochiq onlayn Click havolasining HOLATI — ekran shu ikki belgiga qaraydi.
+ *
+ * - `inProgress` — mijoz to'lovni AYNAN HOZIR tasdiqlayapti (Click Prepare
+ *   o'tgan). Faqat shu payt naqd olish ikki marta to'lovga olib kelishi
+ *   mumkin, shuning uchun yakunlash oynasi faqat shunda kutadi.
+ * - `byCustomer` — havolani mijozning o'zi botdan ochgan (xodim emas).
+ *
+ * Shunchaki ochilgan havola «to'lov kutilmoqda» EMAS: mijoz botda tugmani
+ * bosib, to'lamay qo'yishi odatiy hol. Naqd olinsa yoki buyurtma yopilsa
+ * Click Prepare'da `reconcileClickLink` havolani qoldiqqa kichraytiradi
+ * yoki yopadi — ortiqcha to'lov bo'lmaydi.
+ */
+export function onlineClickLinkState(pay: AdvancePaymentLike): {
+  inProgress: boolean;
+  byCustomer: boolean;
+} {
+  return {
+    inProgress: pay.externalPrepareId != null,
+    byCustomer: pay.recordedById == null,
+  };
 }

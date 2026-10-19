@@ -100,6 +100,7 @@ import {
   resolveAdvanceRemaining,
 } from "@/lib/order-pricing";
 import { surfaceWarning } from "@/lib/semantic-surfaces";
+import { clickLinkLabelKey } from "@/modules/payments/utils/click-link-state";
 import { useTranslation, useFormatDate } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
 import { PickupLinesEditor } from "./PickupLinesEditor";
@@ -1112,6 +1113,7 @@ export function DriverTaskCard({
           {phase === "pickup" && task.pendingOnlineAdvance?.paymentUrl ? (
             <PendingClickPayTrigger
               paymentUrl={task.pendingOnlineAdvance.paymentUrl}
+              label={t(clickLinkLabelKey(task.pendingOnlineAdvance, true))}
               amount={task.pendingOnlineAdvance.amount}
               paymentId={task.pendingOnlineAdvance.id}
               orderId={task.id}
@@ -1122,7 +1124,7 @@ export function DriverTaskCard({
             <InfoRow
               icon={Smartphone}
               iconTone="amber"
-              label={t("tasks.driver.onlineAdvancePending")}
+              label={t(clickLinkLabelKey(task.pendingOnlineAdvance, true))}
               value={formatMoney(task.pendingOnlineAdvance.amount)}
             />
           ) : null}
@@ -1131,6 +1133,7 @@ export function DriverTaskCard({
           task.pendingOnlineAdvance?.paymentUrl ? (
             <PendingClickPayTrigger
               paymentUrl={task.pendingOnlineAdvance.paymentUrl}
+              label={t(clickLinkLabelKey(task.pendingOnlineAdvance, true))}
               amount={task.pendingOnlineAdvance.amount}
               paymentId={task.pendingOnlineAdvance.id}
               orderId={task.id}
@@ -1143,7 +1146,7 @@ export function DriverTaskCard({
             <InfoRow
               icon={Smartphone}
               iconTone="amber"
-              label={t("tasks.driver.onlineAdvancePending")}
+              label={t(clickLinkLabelKey(task.pendingOnlineAdvance, true))}
               value={formatMoney(task.pendingOnlineAdvance.amount)}
             />
           ) : null}
@@ -1152,6 +1155,7 @@ export function DriverTaskCard({
           task.pendingOnlinePayment?.paymentUrl ? (
             <PendingClickPayTrigger
               paymentUrl={task.pendingOnlinePayment.paymentUrl}
+              label={t(clickLinkLabelKey(task.pendingOnlinePayment, false))}
               amount={task.pendingOnlinePayment.amount}
               paymentId={task.pendingOnlinePayment.id}
               orderId={task.id}
@@ -1164,7 +1168,7 @@ export function DriverTaskCard({
             <InfoRow
               icon={Smartphone}
               iconTone="amber"
-              label={t("tasks.driver.onlinePaymentPending")}
+              label={t(clickLinkLabelKey(task.pendingOnlinePayment, false))}
               value={formatMoney(task.pendingOnlinePayment.amount)}
             />
           ) : null}

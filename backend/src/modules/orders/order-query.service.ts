@@ -50,6 +50,7 @@ import {
   hasSettledAdvance,
   sumSettledAdvanceTotal,
   sumSettledPaidByMethod,
+  onlineClickLinkState,
 } from '../../common/utils/advance-payment.util';
 import { AuthUser } from '../../common/interfaces/auth.interface';
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
@@ -274,6 +275,7 @@ export class OrderQueryService {
       createdAt: row.createdAt
         ? new Date(row.createdAt).toISOString()
         : null,
+      ...onlineClickLinkState(row),
     };
   }
 

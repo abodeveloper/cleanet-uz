@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useOrderClickCheckout } from '@/modules/company-click';
+import type { OnlineClickLinkLike } from '@/modules/payments/utils/click-link-state';
 import { PendingClickPaySheet } from '~/features/tasks/PendingClickPayRow';
 import { Button, NumberField, Text } from '~/components/ui';
 import { useTranslation } from '~/i18n';
@@ -23,6 +24,8 @@ type Props = {
   existingPaymentUrl?: string | null;
   existingAmount?: string | number | null;
   existingPaymentId?: string | null;
+  /** Serverdagi havolaning holati (mijoz ochganmi, hozir to'layaptimi). */
+  existingLinkState?: OnlineClickLinkLike | null;
   /** Ochiq havola — pastki naqd/qarzni qulflash uchun. */
   onPendingChange?: (pending: boolean) => void;
   /** Mijoz raqami — SMS havola to'g'ridan-to'g'ri unga. */
@@ -44,6 +47,7 @@ export function AdvanceClickPayPanel({
   existingPaymentUrl,
   existingAmount,
   existingPaymentId,
+  existingLinkState,
   onPendingChange,
   customerPhone,
 }: Props) {
@@ -169,6 +173,7 @@ export function AdvanceClickPayPanel({
           amount={linkAmount}
           asAdvance={asAdvance}
           customerPhone={customerPhone}
+          link={paymentId === existingPaymentId ? existingLinkState : null}
           visible={sheetOpen}
           onClose={() => setSheetOpen(false)}
           onCancelled={() => {

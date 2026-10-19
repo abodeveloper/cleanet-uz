@@ -10,6 +10,7 @@ import { useTranslation } from "@/i18n";
 import { cn, formatMoney } from "@/lib/utils";
 import { useCompanyBranding } from "@/modules/companies";
 import { InfoCallout } from "@/components/common";
+import { clickLinkBlocksCollection } from "@/modules/payments/utils/click-link-state";
 
 export type PaymentCollectMode = "collect" | "none";
 
@@ -19,6 +20,8 @@ export type ExistingOnlinePayment = {
   amount: string;
   paymentUrl?: string | null;
   createdAt?: string | null;
+  inProgress?: boolean;
+  byCustomer?: boolean;
 };
 
 type Props = {
@@ -103,9 +106,17 @@ export function PaymentCollectFields({
   /** Bir Click kelib qoldiq qolganda — yana havola mumkinligini aytamiz. */
   const [showAnotherClickHint, setShowAnotherClickHint] = useState(false);
   const onlineClick = Boolean(branding?.clickOnlineReady);
-  /** Ochiq Click — naqd/qarz pastini qulflash. */
+  /**
+   * Naqd/qarz faqat mijoz to'lovni AYNAN HOZIR tasdiqlayotganda qulflanadi
+   * (`clickLinkBlocksCollection`). Shunchaki ochilgan havola (mijoz botda
+   * bosib to'lamagan yoki haydovchi QR ko'rsatgan) qulflamaydi: naqd olinsa
+   * yoki tasdiqlansa server havolani o'zi qoldiqqa moslaydi yoki yopadi.
+   */
   const waitForClick =
-    onlineClick && mode === "collect" && clickPending && remaining > 0.01;
+    onlineClick &&
+    mode === "collect" &&
+    remaining > 0.01 &&
+    clickLinkBlocksCollection(existingOnlinePayment);
 
   const lines = watch("lines") ?? [];
   const sumLines = lines.reduce((s, l) => s + (Number(l.amount) || 0), 0);
@@ -115,7 +126,11 @@ export function PaymentCollectFields({
    * «Pul olindi»: ochiq Click band — qoldiq faqat Click’dan tashqari.
    * «Pul olinmadi»: to‘liq qarz/kechish; tasdiqda havola bekor qilinadi.
    */
-  const reservedOnline = Number(existingOnlinePayment?.amount ?? 0);
+  // Band summa — faqat hozir to'lanayotgan havola: ochiq havola tasdiqda
+  // yopiladi, ya'ni uni «to'lanadi» deb sanash qarzni yashirardi.
+  const reservedOnline = waitForClick
+    ? Number(existingOnlinePayment?.amount ?? 0)
+    : 0;
   const leftover =
     mode === "none"
       ? Math.max(0, remaining)
@@ -297,6 +312,7 @@ export function PaymentCollectFields({
               existingPaymentUrl={existingOnlinePayment?.paymentUrl}
               existingAmount={existingOnlinePayment?.amount}
               existingPaymentId={existingOnlinePayment?.id}
+              existingLinkState={existingOnlinePayment}
               onPendingChange={setClickPending}
               customerPhone={customerPhone}
             />
@@ -308,7 +324,11 @@ export function PaymentCollectFields({
             </InfoCallout>
           ) : (
             <>
-              {showAnotherClickHint ? (
+              {clickPending ? (
+                <InfoCallout tone="info">
+                  {t("payment.collect.openClickHint")}
+                </InfoCallout>
+              ) : showAnotherClickHint ? (
                 <InfoCallout tone="info">
                   {t("payment.collect.anotherClickHint", {
                     amount: formatMoney(clickAvailable),
