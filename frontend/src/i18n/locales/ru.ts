@@ -434,6 +434,8 @@ export const ru: TranslationSchema = {
       debtHint: 'Неоплаченная сумма по закрытым заказам.',
       openDue: 'При получении изделий к оплате {{amount}}',
       payHint: 'Чтобы оплатить, откройте заказ с долгом — там кнопка «Оплатить».',
+      header: 'Счёт',
+      openDueTitle: 'К оплате при получении',
     },
     sections: {
       open: 'В работе',
@@ -475,6 +477,9 @@ export const ru: TranslationSchema = {
       paid: 'Оплата уже произведена.',
       gone: 'Оплата сейчас недоступна — оплатите при получении.',
       unavailable: 'Онлайн-оплата сейчас недоступна.',
+      header: 'Оплата',
+      partialHint: 'Остаток можно оплатить при получении.',
+      mainButton: 'Оплатить · {{amount}}',
     },
     rate: {
       ask: 'Оцените ⭐',
@@ -491,6 +496,7 @@ export const ru: TranslationSchema = {
       services: 'Услуга',
       cancel: 'Отменить заявку',
       cancelConfirm: 'Отменить заявку?',
+      header: 'Заявка',
     },
     newOrder: {
       cta: 'Оформить заказ',
@@ -547,6 +553,14 @@ export const ru: TranslationSchema = {
       closedNow: 'Сейчас закрыто',
       openMap: 'Открыть на карте',
       empty: 'Телефон и адрес компании ещё не указаны.',
+      addressHeader: 'Адрес',
+    },
+    quick: {
+      order: 'Заказ',
+      orders: 'Заказы',
+      pay: 'Оплатить',
+      prices: 'Цены',
+      call: 'Звонок',
     },
   },
   orderRequests: {

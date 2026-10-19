@@ -18,6 +18,27 @@ export interface TelegramWebApp {
     notificationOccurred(type: 'error' | 'success' | 'warning'): void;
     selectionChanged(): void;
   };
+  /** Pastdagi tizim tugmasi — Telegram uni o'zi chizadi (mavzu rangida). */
+  MainButton?: {
+    setParams(p: {
+      text?: string;
+      color?: string;
+      text_color?: string;
+      is_active?: boolean;
+      is_visible?: boolean;
+      has_shine_effect?: boolean;
+    }): void;
+    show(): void;
+    hide(): void;
+    enable(): void;
+    disable(): void;
+    showProgress(leaveActive?: boolean): void;
+    hideProgress(): void;
+    onClick(cb: () => void): void;
+    offClick(cb: () => void): void;
+  };
+  isVersionAtLeast?(version: string): boolean;
+  setBottomBarColor?(color: string): void;
   BackButton: {
     show(): void;
     hide(): void;

@@ -2,13 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Clock, MapPin, Navigation, Phone } from 'lucide-react';
-import { LoadingState } from '@/components/common';
-import { Button } from '@/components/ui/button';
+import { Clock, MapPin, Phone } from 'lucide-react';
 import { buildMapLink, configureLeafletIcons } from '@/lib/map-utils';
-import { cn } from '@/lib/utils';
 import { customerAppApi, type CustomerAppCatalogService } from '@/modules/customer-app';
-import { Card, CardTitle, CenterNote, Retry, useApp } from './shared';
+import { CenterNote, Retry, haptic, useApp } from './shared';
+import { Cell, IconTile, ScreenSkeleton, Section, TILE } from './ui';
 
 configureLeafletIcons(L);
 
@@ -31,63 +29,63 @@ export function PricesTab() {
   const { t } = useApp();
   const { data, isError, refetch } = useCatalog();
   if (isError) return <Retry t={t} onRetry={() => void refetch()} />;
-  if (!data) return <LoadingState />;
+  if (!data) return <ScreenSkeleton />;
   const both = data.workshop.length > 0 && data.onSite.length > 0;
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-bold">{t('customerApp.tabs.prices')}</h1>
+    <div className="space-y-6">
+      <h1 className="px-1 pt-2 text-[28px] font-bold leading-tight">
+        {t('customerApp.tabs.prices')}
+      </h1>
       {!data.workshop.length && !data.onSite.length ? (
         <CenterNote>{t('customerApp.prices.empty')}</CenterNote>
       ) : null}
       {data.workshop.length ? (
-        <PriceList
-          title={both ? t('customerApp.prices.workshop') : null}
+        <PriceSection
+          header={both ? t('customerApp.prices.workshop') : undefined}
+          footer={!data.onSite.length || !both ? t('customerApp.prices.note') : undefined}
           services={data.workshop}
         />
       ) : null}
       {data.onSite.length ? (
-        <PriceList
-          title={both ? t('customerApp.prices.onSite') : null}
+        <PriceSection
+          header={both ? t('customerApp.prices.onSite') : undefined}
+          footer={t('customerApp.prices.note')}
           services={data.onSite}
         />
       ) : null}
-      <p className="px-1 text-xs text-muted-foreground">{t('customerApp.prices.note')}</p>
     </div>
   );
 }
 
-function PriceList({
-  title,
+function PriceSection({
+  header,
+  footer,
   services,
 }: {
-  title: string | null;
+  header?: string;
+  footer?: string;
   services: CustomerAppCatalogService[];
 }) {
   const { t } = useApp();
   return (
-    <Card className="p-0">
-      {title ? (
-        <div className="px-4 pt-4">
-          <CardTitle>{title}</CardTitle>
-        </div>
-      ) : null}
-      <ul className={cn('divide-y divide-border', !title && 'pt-1')}>
-        {services.map((s) => (
-          <li key={s.id} className="flex items-baseline justify-between gap-3 px-4 py-3">
-            <span className="font-medium">{s.name}</span>
-            <span
-              className={cn(
-                'shrink-0 text-right text-sm',
-                s.price ? 'font-semibold tabular-nums' : 'text-muted-foreground',
-              )}
-            >
-              {s.price ?? t('customerApp.prices.byAgreement')}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </Card>
+    <Section header={header} footer={footer}>
+      {services.map((s) => (
+        <Cell
+          key={s.id}
+          title={s.name}
+          after={
+            s.price ? (
+              <span className="text-[15px] font-medium text-(--app-text) tabular-nums">
+                {s.price}
+              </span>
+            ) : (
+              <span className="text-[15px]">{t('customerApp.prices.byAgreement')}</span>
+            )
+          }
+        />
+      ))}
+    </Section>
   );
 }
 
@@ -95,73 +93,73 @@ export function ContactTab() {
   const { t, webApp } = useApp();
   const { data, isError, refetch } = useCatalog();
   if (isError) return <Retry t={t} onRetry={() => void refetch()} />;
-  if (!data) return <LoadingState />;
+  if (!data) return <ScreenSkeleton />;
   const c = data.contact;
-  const openLink = (url: string) =>
-    webApp.openLink ? webApp.openLink(url) : window.open(url, '_blank');
+  const openLink = (url: string) => {
+    haptic(webApp, 'tap');
+    if (webApp.openLink) webApp.openLink(url);
+    else window.open(url, '_blank');
+  };
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-bold">{c.name}</h1>
+    <div className="space-y-6">
+      <header className="tg-in px-1 pt-2">
+        <h1 className="text-[28px] font-bold leading-tight">{c.name}</h1>
         {c.description ? (
-          <p className="mt-1 text-sm text-muted-foreground">{c.description}</p>
+          <p className="mt-1 text-[15px] text-(--app-hint)">{c.description}</p>
         ) : null}
-      </div>
+      </header>
 
-      {c.hours ? (
-        <Card className="flex items-center gap-3">
-          <Clock className="size-5 shrink-0 text-muted-foreground" />
-          <div className="min-w-0 flex-1">
-            <p className="text-sm text-muted-foreground">{t('customerApp.contact.hours')}</p>
-            <p className="font-medium">{c.hours}</p>
-          </div>
-          {c.openNow !== null ? (
-            <span
-              className={cn(
-                'shrink-0 rounded-full px-2.5 py-1 text-xs font-medium',
-                c.openNow
-                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-                  : 'bg-muted text-muted-foreground',
-              )}
-            >
-              {c.openNow ? t('customerApp.contact.openNow') : t('customerApp.contact.closedNow')}
-            </span>
+      {c.phone || c.hours ? (
+        <Section>
+          {c.phone ? (
+            <Cell
+              href={`tel:${c.phone}`}
+              before={<IconTile icon={Phone} color={TILE.green} />}
+              title={t('customerApp.call')}
+              subtitle={c.phone}
+              chevron
+            />
           ) : null}
-        </Card>
-      ) : null}
-
-      {c.phone ? (
-        <Button asChild size="lg" className="w-full">
-          <a href={`tel:${c.phone}`}>
-            <Phone className="size-4" />
-            {t('customerApp.call')} · {c.phone}
-          </a>
-        </Button>
+          {c.hours ? (
+            <Cell
+              before={<IconTile icon={Clock} color={TILE.orange} />}
+              title={t('customerApp.contact.hours')}
+              subtitle={c.hours}
+              after={
+                c.openNow !== null ? (
+                  <span
+                    className="rounded-full px-2.5 py-1 text-[13px] font-medium"
+                    style={
+                      c.openNow
+                        ? { background: 'rgba(52,199,89,0.15)', color: '#34c759' }
+                        : { background: 'color-mix(in srgb, var(--app-hint) 18%, transparent)' }
+                    }
+                  >
+                    {c.openNow
+                      ? t('customerApp.contact.openNow')
+                      : t('customerApp.contact.closedNow')}
+                  </span>
+                ) : null
+              }
+            />
+          ) : null}
+        </Section>
       ) : null}
 
       {c.address || c.location ? (
-        <Card className="space-y-3">
-          {c.address ? (
-            <p className="flex items-start gap-2 text-sm">
-              <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-              {c.address}
-            </p>
-          ) : null}
-          {c.location ? (
-            <>
-              <StaticMap lat={c.location.lat} lng={c.location.lng} />
-              <Button
-                variant="outline"
-                className="w-full"
-                onClick={() => openLink(buildMapLink(c.location!.lat, c.location!.lng))}
-              >
-                <Navigation className="size-4" />
-                {t('customerApp.contact.openMap')}
-              </Button>
-            </>
-          ) : null}
-        </Card>
+        <Section header={t('customerApp.contact.addressHeader')}>
+          {c.location ? <StaticMap lat={c.location.lat} lng={c.location.lng} /> : null}
+          <Cell
+            before={<IconTile icon={MapPin} color={TILE.red} />}
+            title={c.address ?? t('customerApp.contact.openMap')}
+            subtitle={c.location && c.address ? t('customerApp.contact.openMap') : undefined}
+            onClick={
+              c.location ? () => openLink(buildMapLink(c.location!.lat, c.location!.lng)) : undefined
+            }
+            chevron={Boolean(c.location)}
+          />
+        </Section>
       ) : null}
 
       {!c.phone && !c.address && !c.location && !c.hours ? (
@@ -188,9 +186,7 @@ function StaticMap({ lat, lng }: { lat: number; lng: number }) {
         touchZoom: false,
         attributionControl: false,
       });
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-      }).addTo(map);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
       L.marker([lat, lng]).addTo(map);
       return () => {
         map.remove();
@@ -200,5 +196,5 @@ function StaticMap({ lat, lng }: { lat: number; lng: number }) {
     }
   }, [lat, lng]);
   if (failed) return null;
-  return <div ref={ref} className="h-40 overflow-hidden rounded-xl bg-muted" />;
+  return <div ref={ref} className="h-44 bg-(--app-bg)" />;
 }

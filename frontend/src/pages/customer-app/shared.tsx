@@ -1,12 +1,10 @@
 import { createContext, useCallback, useContext, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, CircleAlert, RefreshCw } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { CircleAlert, RefreshCw } from 'lucide-react';
 import { resources } from '@/i18n/resources';
 import type { Locale, TranslationParams } from '@/i18n';
 import { getNestedValue, interpolate } from '@/i18n/utils';
 import { formatNumber } from '@/lib/number-format';
-import { cn } from '@/lib/utils';
 import type {
   CustomerAppLocale,
   CustomerAppProgress,
@@ -91,150 +89,49 @@ export function money(t: T, amount: number) {
   return t('customerApp.som', { amount: formatNumber(Math.round(amount)) });
 }
 
-export function Card({
-  children,
-  className,
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
+/** Xato — qayta urinish bilan (Telegram ekranlari uslubida). */
+export function Retry({ t, onRetry }: { t: T; onRetry: () => void }) {
   return (
-    <section
-      className={cn(
-        'rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card)]',
-        className,
-      )}
-    >
-      {children}
-    </section>
-  );
-}
-
-export function CardTitle({ children }: { children: React.ReactNode }) {
-  return (
-    <h2 className="mb-3 text-sm font-semibold text-muted-foreground">
-      {children}
-    </h2>
+    <div className="flex flex-col items-center gap-3 px-8 pt-28 text-center">
+      <CircleAlert className="size-10 text-(--app-hint)" />
+      <p className="text-[15px]">{t('customerApp.error')}</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="flex items-center gap-1.5 text-[17px] text-(--app-accent)"
+      >
+        <RefreshCw className="size-4" />
+        {t('customerApp.retry')}
+      </button>
+    </div>
   );
 }
 
 export function CenterNote({ children }: { children: React.ReactNode }) {
   return (
-    <p className="mx-auto mt-16 max-w-xs text-center text-sm text-muted-foreground">
+    <p className="mx-auto max-w-xs px-6 pt-20 text-center text-[15px] text-(--app-hint)">
       {children}
     </p>
   );
 }
 
-export function Retry({ t, onRetry }: { t: T; onRetry: () => void }) {
-  return (
-    <div className="mt-24 flex flex-col items-center gap-3 text-center">
-      <CircleAlert className="size-8 text-muted-foreground" />
-      <p className="text-sm">{t('customerApp.error')}</p>
-      <Button variant="outline" onClick={onRetry}>
-        <RefreshCw className="size-4" />
-        {t('customerApp.retry')}
-      </Button>
-    </div>
-  );
-}
-
-/** Ixcham bosqich chizig'i — bosh ekran kartasi uchun. */
+/** Ixcham bosqich chizig'i — ro'yxat qatori ostida. */
 export function StageBar({ stages }: { stages: CustomerAppProgress['stages'] }) {
-  const current = stages.findIndex((s) => s.state === 'current');
-  const label = stages[current]?.title ?? stages[stages.length - 1]?.title;
   return (
-    <div className="space-y-1.5">
-      <div className="flex gap-1">
-        {stages.map((s, i) => (
-          <span
-            key={i}
-            className={cn(
-              'h-1.5 flex-1 rounded-full',
-              s.state === 'done' && 'bg-primary',
-              s.state === 'current' && 'bg-primary/60 animate-pulse',
-              s.state === 'todo' && 'bg-muted',
-            )}
-          />
-        ))}
-      </div>
-      {label ? (
-        <p className="text-xs text-muted-foreground">
-          {current >= 0 ? `${current + 1}/${stages.length} · ` : ''}
-          {label}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-/** To'liq bosqichlar — buyurtma tafsilotida. */
-export function StageList({ stages }: { stages: CustomerAppProgress['stages'] }) {
-  return (
-    <ol>
+    <div className="flex gap-1">
       {stages.map((s, i) => (
-        <li key={i} className="flex gap-3">
-          <span className="flex flex-col items-center">
-            <span
-              className={cn(
-                'flex size-5 items-center justify-center rounded-full border-2',
-                s.state === 'done' && 'border-primary bg-primary text-primary-foreground',
-                s.state === 'current' && 'border-primary bg-background',
-                s.state === 'todo' && 'border-border bg-background',
-              )}
-            >
-              {s.state === 'done' ? <Check className="size-3" /> : null}
-              {s.state === 'current' ? (
-                <span className="size-2 rounded-full bg-primary" />
-              ) : null}
-            </span>
-            {i < stages.length - 1 ? (
-              <span
-                className={cn(
-                  'my-0.5 min-h-4 w-0.5 flex-1',
-                  s.state === 'done' ? 'bg-primary' : 'bg-border',
-                )}
-              />
-            ) : null}
-          </span>
-          <span
-            className={cn(
-              'pb-3 text-sm leading-5',
-              s.state === 'current' && 'font-semibold',
-              s.state === 'todo' && 'text-muted-foreground',
-            )}
-          >
-            {s.title}
-          </span>
-        </li>
+        <span
+          key={i}
+          className="h-1 flex-1 rounded-full"
+          style={{
+            background:
+              s.state === 'todo'
+                ? 'color-mix(in srgb, var(--app-hint) 25%, transparent)'
+                : 'var(--app-button)',
+            opacity: s.state === 'current' ? 0.55 : 1,
+          }}
+        />
       ))}
-    </ol>
-  );
-}
-
-export function Row({
-  label,
-  value,
-  strong,
-  tone,
-}: {
-  label: string;
-  value: string;
-  strong?: boolean;
-  tone?: 'danger';
-}) {
-  return (
-    <div className="flex items-baseline justify-between gap-3">
-      <span className="text-muted-foreground">{label}</span>
-      <span
-        className={cn(
-          'text-right tabular-nums',
-          strong && 'font-semibold',
-          tone === 'danger' && 'text-destructive',
-        )}
-      >
-        {value}
-      </span>
     </div>
   );
 }
@@ -246,3 +143,4 @@ export function confirmAsk(webApp: TelegramWebApp, message: string): Promise<boo
     else resolve(window.confirm(message));
   });
 }
+

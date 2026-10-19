@@ -3500,6 +3500,16 @@ Narxlar, Aloqa; ichki ekranlar — buyurtma tafsiloti va yangi buyurtma
   `telegram-order-format.ts` (`customerFacingStatus`, `customerItemView`,
   `customerScheduleFact`), `companyContactOf`, `hoursText`; bosqichlar —
   `customerStages` (mavjud bo'lmagan qadam chizilmaydi).
+- **Ko'rinish — Telegram'NIKI, xodim interfeysiniki EMAS** (`ui.tsx`).
+  Telegram talabi: Mini App «native» ko'rinsin. Shuning uchun ranglar
+  foydalanuvchi mavzusidan (`--tg-theme-*` → `--app-*`, Telegram tashqarisida
+  iOS zaxira ranglari), tizim shrifti, guruhlangan bo'limlar (`Section`),
+  ikonka plitkali qatorlar (`Cell` + `IconTile`), segment, skeleton va
+  asosiy amal — Telegram'ning TIZIM tugmasi (`MainAction` → `MainButton`;
+  tashqarida xuddi shunday zaxira). Birinchi variant brend yashili va web
+  kartalari bilan edi — foydalanuvchi «juda sodda, mini app'ga o'xshamaydi»
+  deb rad etgan. Xodim komponentlari (`Card`, `Button`, `InfoCallout`) bu
+  yerda ATAYLAB ishlatilmaydi.
 - Buyurtma formasida hamma qadam IXTIYORIY (botdagidek): operator baribir
   qo'ng'iroq qiladi; majburlansa mijoz o'ylamay biror narsa tanlardi.
 - Frontend umumiy `api` mijozini va til do'konini ISHLATMAYDI (xodim

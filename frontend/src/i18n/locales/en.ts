@@ -434,6 +434,8 @@ export const en: TranslationSchema = {
       debtHint: 'Unpaid amount for closed orders.',
       openDue: '{{amount}} is due when items are handed over',
       payHint: 'To pay, open the order with the debt — the «Pay» button is there.',
+      header: 'Account',
+      openDueTitle: 'Due at handover',
     },
     sections: {
       open: 'In progress',
@@ -475,6 +477,9 @@ export const en: TranslationSchema = {
       paid: 'Payment is already made.',
       gone: 'Payment is not available now — pay when items are handed over.',
       unavailable: 'Online payment is not available now.',
+      header: 'Payment',
+      partialHint: 'The rest can be paid at handover.',
+      mainButton: 'Pay · {{amount}}',
     },
     rate: {
       ask: 'Rate ⭐',
@@ -491,6 +496,7 @@ export const en: TranslationSchema = {
       services: 'Service',
       cancel: 'Cancel request',
       cancelConfirm: 'Cancel the request?',
+      header: 'Request',
     },
     newOrder: {
       cta: 'Place an order',
@@ -547,6 +553,14 @@ export const en: TranslationSchema = {
       closedNow: 'Closed now',
       openMap: 'Open in maps',
       empty: 'Company phone and address are not set yet.',
+      addressHeader: 'Address',
+    },
+    quick: {
+      order: 'Order',
+      orders: 'Orders',
+      pay: 'Pay',
+      prices: 'Prices',
+      call: 'Call',
     },
   },
   orderRequests: {

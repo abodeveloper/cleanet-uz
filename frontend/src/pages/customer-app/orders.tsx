@@ -1,10 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronRight, CreditCard, Loader2, Star } from 'lucide-react';
-import { LoadingState } from '@/components/common';
-import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
+import { Check, CircleCheck, CreditCard, Star } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   customerAppApi,
@@ -13,87 +10,49 @@ import {
   type CustomerAppPayResult,
 } from '@/modules/customer-app';
 import {
-  Card,
-  CardTitle,
   CenterNote,
   Retry,
-  Row,
-  StageList,
   haptic,
   money,
   useApp,
   useBackButton,
   type T,
 } from './shared';
+import {
+  Cell,
+  IconTile,
+  MainAction,
+  ScreenSkeleton,
+  Section,
+  Segmented,
+  TILE,
+} from './ui';
 
 export const overviewKey = (locale: string) => ['customer-app', 'overview', locale];
 export const orderKey = (n: number, locale: string) => ['customer-app', 'order', n, locale];
 
-// ─── Ro'yxat ───────────────────────────────────────────────────────────
-
-export function OrderList({ orders }: { orders: CustomerAppOrderSummary[] }) {
-  const { t, go } = useApp();
-  return (
-    <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
-      {orders.map((o) => (
-        <button
-          key={o.orderNumber}
-          type="button"
-          onClick={() => go(`o/${o.orderNumber}`)}
-          className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors active:bg-muted/60"
-        >
-          <span className="text-xl" aria-hidden>
-            {o.emoji}
-          </span>
-          {/* Holat nomi kesilmaydi — u qatorning asosiy javobi. */}
-          <span className="min-w-0 flex-1">
-            <span className="block font-medium leading-snug">
-              #{o.orderNumber} · {o.statusTitle}
-            </span>
-            <span className="block truncate text-xs text-muted-foreground">
-              {o.canRate
-                ? t('customerApp.rate.ask')
-                : o.itemCount > 0
-                  ? t('customerApp.order.items', { count: o.itemCount })
-                  : o.statusHint}
-            </span>
-          </span>
-          <OrderMoney t={t} order={o} />
-          <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-        </button>
-      ))}
-    </div>
-  );
-}
-
-export function OrderMoney({ t, order }: { t: T; order: CustomerAppOrderSummary }) {
+/** Qator o'ng tomoni: summa va uning ma'nosi (to'lanadi / qarz / to'langan). */
+export function OrderAfter({ order }: { order: CustomerAppOrderSummary }) {
+  const { t } = useApp();
   if (order.cancelled) {
-    return (
-      <span className="text-xs text-muted-foreground">{t('customerApp.order.cancelled')}</span>
-    );
+    return <span className="text-[14px]">{t('customerApp.order.cancelled')}</span>;
   }
-  if (order.total <= 0) {
-    return (
-      <span className="max-w-24 text-right text-xs text-muted-foreground">
-        {t('customerApp.order.priceLater')}
-      </span>
-    );
-  }
+  if (order.total <= 0) return null;
   const due = order.remaining > 0;
   return (
-    <span className="text-right">
-      <span className="block text-sm font-semibold tabular-nums">
+    <span className="block leading-tight">
+      <span className="block text-[15px] font-semibold text-(--app-text) tabular-nums">
         {money(t, due ? order.remaining : order.total)}
       </span>
       <span
-        className={cn(
-          'block text-xs',
-          due
+        className="block text-[12px]"
+        style={{
+          color: due
             ? order.closed
-              ? 'text-destructive'
-              : 'text-muted-foreground'
-            : 'text-emerald-700 dark:text-emerald-400',
-        )}
+              ? 'var(--app-destructive)'
+              : 'var(--app-hint)'
+            : '#34c759',
+        }}
       >
         {due
           ? order.closed
@@ -105,42 +64,69 @@ export function OrderMoney({ t, order }: { t: T; order: CustomerAppOrderSummary 
   );
 }
 
+export function OrderCells({ orders }: { orders: CustomerAppOrderSummary[] }) {
+  const { t, go } = useApp();
+  return (
+    <>
+      {orders.map((o) => (
+        <Cell
+          key={o.orderNumber}
+          onClick={() => go(`o/${o.orderNumber}`)}
+          before={<IconTile emoji={o.emoji} size={40} />}
+          title={<span className="font-medium">{o.statusTitle}</span>}
+          subtitle={
+            o.canRate
+              ? `#${o.orderNumber} · ${t('customerApp.rate.ask')}`
+              : o.itemCount > 0
+                ? `#${o.orderNumber} · ${t('customerApp.order.items', { count: o.itemCount })}`
+                : `#${o.orderNumber}`
+          }
+          after={<OrderAfter order={o} />}
+          chevron
+        />
+      ))}
+    </>
+  );
+}
+
 export function OrdersTab() {
-  const { t, locale } = useApp();
+  const { t, locale, webApp } = useApp();
   const [view, setView] = useState<'open' | 'closed'>('open');
   const { data, isError, refetch } = useQuery({
     queryKey: overviewKey(locale),
     queryFn: () => customerAppApi.overview(locale),
   });
   if (isError) return <Retry t={t} onRetry={() => void refetch()} />;
-  if (!data) return <LoadingState />;
+  if (!data) return <ScreenSkeleton />;
   const open = data.orders.filter((o) => !o.closed);
   const closed = data.orders.filter((o) => o.closed);
   const list = view === 'open' ? open : closed;
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-bold">{t('customerApp.tabs.orders')}</h1>
-      <div className="grid grid-cols-2 rounded-xl bg-muted p-1 text-sm">
-        {(['open', 'closed'] as const).map((v) => (
-          <button
-            key={v}
-            type="button"
-            onClick={() => setView(v)}
-            className={cn(
-              'rounded-lg py-1.5 font-medium transition-colors',
-              view === v ? 'bg-card shadow-sm' : 'text-muted-foreground',
-            )}
-          >
-            {t(`customerApp.sections.${v}`)} · {(v === 'open' ? open : closed).length}
-          </button>
-        ))}
-      </div>
+    <div className="space-y-5">
+      <h1 className="px-1 pt-2 text-[28px] font-bold leading-tight">
+        {t('customerApp.tabs.orders')}
+      </h1>
+      <Segmented
+        value={view}
+        onChange={(v) => {
+          haptic(webApp, 'select');
+          setView(v);
+        }}
+        options={[
+          { value: 'open', label: `${t('customerApp.sections.open')} · ${open.length}` },
+          { value: 'closed', label: `${t('customerApp.sections.closed')} · ${closed.length}` },
+        ]}
+      />
       {list.length ? (
-        <OrderList orders={list} />
+        <Section key={view}>
+          <OrderCells orders={list} />
+        </Section>
       ) : (
         <CenterNote>
-          {view === 'open' ? t('customerApp.ordersEmptyOpen') : t('customerApp.ordersEmptyClosed')}
+          {view === 'open'
+            ? t('customerApp.ordersEmptyOpen')
+            : t('customerApp.ordersEmptyClosed')}
         </CenterNote>
       )}
     </div>
@@ -150,7 +136,7 @@ export function OrdersTab() {
 // ─── Tafsilot ──────────────────────────────────────────────────────────
 
 export function OrderScreen() {
-  const { t, locale, go } = useApp();
+  const { t, locale } = useApp();
   const { orderNumber } = useParams();
   const n = Number(orderNumber);
   const back = useCallback(() => window.history.back(), []);
@@ -162,158 +148,199 @@ export function OrderScreen() {
     enabled: Number.isFinite(n),
   });
   if (isError) return <Retry t={t} onRetry={() => void refetch()} />;
-  if (!data) return <LoadingState />;
+  if (!data) return <ScreenSkeleton />;
 
   return (
-    <div className="space-y-4">
-      <header className="space-y-1">
-        <button
-          type="button"
-          onClick={() => go('orders')}
-          className="text-xs font-medium text-muted-foreground"
+    <div className={cn('space-y-6', data.canPay && 'pb-24')}>
+      <header className="tg-in flex flex-col items-center pt-2 text-center">
+        <span
+          className="tg-pop flex size-20 items-center justify-center rounded-full text-[40px]"
+          style={{ background: 'color-mix(in srgb, var(--app-button) 14%, var(--app-section))' }}
         >
-          {t('customerApp.tabs.orders')}
-        </button>
-        <h1 className="text-xl font-bold">
+          {data.emoji}
+        </span>
+        <p className="mt-3 text-[15px] text-(--app-hint)">
           {t('customerApp.order.title', { number: data.orderNumber })}
-        </h1>
-        <p className="font-medium">
-          <span aria-hidden>{data.emoji}</span> {data.statusTitle}
         </p>
-        <p className="text-sm text-muted-foreground">{data.statusHint}</p>
-        {data.schedule ? (
-          <p className="text-sm">
-            {data.schedule.label}: <b>{data.schedule.value}</b>
-          </p>
-        ) : null}
+        <h1 className="text-[22px] font-semibold leading-tight">{data.statusTitle}</h1>
+        <p className="mt-1 max-w-xs text-[15px] text-(--app-hint)">{data.statusHint}</p>
       </header>
 
-      {data.canRate ? <RateCard order={data} /> : null}
-      {data.rating ? <RatedCard order={data} /> : null}
-      {data.canPay ? <PayCard order={data} /> : null}
+      {data.schedule ? (
+        <Section>
+          <Cell
+            title={data.schedule.label}
+            after={<span className="font-medium text-(--app-text)">{data.schedule.value}</span>}
+          />
+        </Section>
+      ) : null}
+
+      {data.canRate ? <RateSection order={data} /> : null}
+      {data.rating ? <RatedSection order={data} /> : null}
 
       {data.stages.length ? (
-        <Card>
-          <CardTitle>{t('customerApp.detail.stages')}</CardTitle>
-          <StageList stages={data.stages} />
-        </Card>
+        <Section header={t('customerApp.detail.stages')}>
+          {data.stages.map((s, i) => (
+            <Cell
+              key={i}
+              before={
+                <span
+                  className="flex size-7.5 items-center justify-center rounded-full"
+                  style={{
+                    background:
+                      s.state === 'done'
+                        ? 'var(--app-button)'
+                        : s.state === 'current'
+                          ? 'color-mix(in srgb, var(--app-button) 18%, transparent)'
+                          : 'color-mix(in srgb, var(--app-hint) 15%, transparent)',
+                    color: 'var(--app-button-text)',
+                  }}
+                >
+                  {s.state === 'done' ? <Check className="size-4" strokeWidth={3} /> : null}
+                  {s.state === 'current' ? (
+                    <span className="size-2.5 animate-pulse rounded-full bg-(--app-button)" />
+                  ) : null}
+                </span>
+              }
+              title={
+                <span
+                  className={cn(
+                    s.state === 'current' && 'font-semibold',
+                    s.state === 'todo' && 'text-(--app-hint)',
+                  )}
+                >
+                  {s.title}
+                </span>
+              }
+            />
+          ))}
+        </Section>
       ) : null}
-      <Items t={t} order={data} />
-      <Billing t={t} order={data} />
+
+      <ItemsSection t={t} order={data} />
+      <BillingSection t={t} order={data} />
+      {data.canPay ? <PayAction order={data} /> : null}
     </div>
   );
 }
 
-function Items({ t, order }: { t: T; order: CustomerAppOrderDetail }) {
+function ItemsSection({ t, order }: { t: T; order: CustomerAppOrderDetail }) {
   return (
-    <Card>
-      <CardTitle>{t('customerApp.detail.items')}</CardTitle>
+    <Section
+      header={t('customerApp.detail.items')}
+      footer={order.items.length === 0 ? t('customerApp.detail.itemsEmpty') : undefined}
+    >
       {order.items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t('customerApp.detail.itemsEmpty')}</p>
+        <Cell title={<span className="text-(--app-hint)">—</span>} />
       ) : (
-        <ul className="divide-y divide-border">
-          {order.items.map((item, i) => (
-            <li key={i} className="py-2 first:pt-0 last:pb-0">
-              <div className="flex items-baseline justify-between gap-3">
+        order.items.map((item, i) => (
+          <Cell
+            key={i}
+            title={<span className={cn(item.terminal && 'text-(--app-hint) line-through')}>{item.name}</span>}
+            subtitle={
+              item.terminal
+                ? t(
+                    item.terminal === 'cancelled'
+                      ? 'customerApp.detail.itemCancelled'
+                      : 'customerApp.detail.itemLost',
+                  )
+                : [item.measure, item.rate]
+                    .filter(Boolean)
+                    .join(/\d/.test(item.measure) ? ' × ' : ' · ')
+            }
+            after={
+              item.sum > 0 ? (
                 <span
                   className={cn(
-                    'font-medium',
-                    item.terminal && 'text-muted-foreground line-through',
+                    'font-medium tabular-nums text-(--app-text)',
+                    item.terminal && 'text-(--app-hint) line-through',
                   )}
                 >
-                  {item.name}
+                  {money(t, item.sum)}
                 </span>
-                {item.sum > 0 ? (
-                  <span
-                    className={cn(
-                      'shrink-0 font-semibold tabular-nums',
-                      item.terminal && 'text-muted-foreground line-through',
-                    )}
-                  >
-                    {money(t, item.sum)}
-                  </span>
-                ) : null}
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {item.terminal
-                  ? t(
-                      item.terminal === 'cancelled'
-                        ? 'customerApp.detail.itemCancelled'
-                        : 'customerApp.detail.itemLost',
-                    )
-                  : [item.measure, item.rate]
-                      .filter(Boolean)
-                      .join(/\d/.test(item.measure) ? ' × ' : ' · ')}
-              </p>
-            </li>
-          ))}
-        </ul>
+              ) : null
+            }
+          />
+        ))
       )}
-    </Card>
+    </Section>
   );
 }
 
-function Billing({ t, order }: { t: T; order: CustomerAppOrderDetail }) {
+function BillingSection({ t, order }: { t: T; order: CustomerAppOrderDetail }) {
   if (order.cancelled) return null;
   const { subtotal, discount, waived, debtDue } = order.billing;
   if (order.total <= 0) {
     return (
-      <Card className="text-sm text-muted-foreground">
-        {t('customerApp.detail.priceLater')}
-      </Card>
+      <Section header={t('customerApp.detail.billing')} footer={t('customerApp.detail.priceLater')}>
+        <Cell title={t('customerApp.detail.total')} after="—" />
+      </Section>
     );
   }
+  const value = (v: string, cls?: string) => (
+    <span className={cn('tabular-nums text-(--app-text)', cls)}>{v}</span>
+  );
+  const due = order.remaining > 0;
   return (
-    <Card className="space-y-2 text-sm">
-      <CardTitle>{t('customerApp.detail.billing')}</CardTitle>
+    <Section
+      header={t('customerApp.detail.billing')}
+      footer={due && !order.closed ? t('customerApp.detail.payOnDelivery') : undefined}
+    >
       {subtotal > 0 && (discount > 0 || waived > 0) ? (
-        <Row label={t('customerApp.detail.subtotal')} value={money(t, subtotal)} />
+        <Cell title={t('customerApp.detail.subtotal')} after={value(money(t, subtotal))} />
       ) : null}
       {discount > 0 ? (
-        <Row label={t('customerApp.detail.discount')} value={`−${money(t, discount)}`} />
+        <Cell title={t('customerApp.detail.discount')} after={value(`−${money(t, discount)}`)} />
       ) : null}
       {waived > 0 ? (
-        <Row label={t('customerApp.detail.waived')} value={`−${money(t, waived)}`} />
+        <Cell title={t('customerApp.detail.waived')} after={value(`−${money(t, waived)}`)} />
       ) : null}
-      <Row label={t('customerApp.detail.total')} value={money(t, order.total)} strong />
-      <Row label={t('customerApp.detail.paid')} value={money(t, order.paid)} />
-      {order.remaining > 0 ? (
+      <Cell
+        title={<span className="font-semibold">{t('customerApp.detail.total')}</span>}
+        after={value(money(t, order.total), 'font-semibold')}
+      />
+      <Cell title={t('customerApp.detail.paid')} after={value(money(t, order.paid))} />
+      {due ? (
         <>
-          <Row
-            label={order.closed ? t('customerApp.detail.debt') : t('customerApp.detail.toPay')}
-            value={money(t, order.remaining)}
-            strong
-            tone={order.closed ? 'danger' : undefined}
+          <Cell
+            title={
+              <span className="font-semibold">
+                {order.closed ? t('customerApp.detail.debt') : t('customerApp.detail.toPay')}
+              </span>
+            }
+            after={
+              <span
+                className="font-semibold tabular-nums"
+                style={{ color: order.closed ? 'var(--app-destructive)' : 'var(--app-text)' }}
+              >
+                {money(t, order.remaining)}
+              </span>
+            }
           />
           {order.closed && debtDue ? (
-            <Row label={t('customerApp.detail.debtDue')} value={debtDue} />
-          ) : null}
-          {!order.closed ? (
-            <p className="text-xs text-muted-foreground">
-              {t('customerApp.detail.payOnDelivery')}
-            </p>
+            <Cell title={t('customerApp.detail.debtDue')} after={value(debtDue)} />
           ) : null}
         </>
       ) : (
-        <p className="flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-400">
-          <Check className="size-4" />
-          {t('customerApp.detail.fullyPaid')}
-        </p>
+        <Cell
+          before={<IconTile icon={CircleCheck} color={TILE.green} />}
+          title={t('customerApp.detail.fullyPaid')}
+        />
       )}
-    </Card>
+    </Section>
   );
 }
 
 // ─── To'lash ───────────────────────────────────────────────────────────
 
 /**
- * «To'lash» — qaror SERVERDA, botdagi tugmalar bilan bitta
- * (`resolvePayLink`): xodim kelishgan qismli havola o'zgarmaydi,
- * «Hammasini to'lash» — mijozning ATAYLAB tanlovi.
+ * «To'lash» — pastdagi asosiy tugma. Qaror SERVERDA, botdagi tugmalar bilan
+ * bitta (`resolvePayLink`): xodim kelishgan qismli havola o'zgarmaydi,
+ * «Hammasini to'lash» — mijozning ATAYLAB tanlovi (alohida qator).
  */
-function PayCard({ order }: { order: CustomerAppOrderDetail }) {
+function PayAction({ order }: { order: CustomerAppOrderDetail }) {
   const { t, webApp } = useApp();
-  const [busy, setBusy] = useState<'part' | 'full' | null>(null);
+  const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<CustomerAppPayResult | null>(null);
 
   const open = (url: string) => {
@@ -323,16 +350,17 @@ function PayCard({ order }: { order: CustomerAppOrderDetail }) {
   };
 
   const request = async (full: boolean) => {
-    setBusy(full ? 'full' : 'part');
+    setBusy(true);
     try {
       const r = await customerAppApi.pay(order.orderNumber, full);
       setResult(r);
-      // Butun qoldiqqa yoki xodim kelishmagan havola — darhol ochiladi.
       if (r.kind === 'link' && (full || r.amount + 0.5 >= r.remaining)) open(r.url);
+      else if (r.kind !== 'link') haptic(webApp, 'error');
     } catch {
       setResult({ kind: 'unavailable' });
+      haptic(webApp, 'error');
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
@@ -340,40 +368,28 @@ function PayCard({ order }: { order: CustomerAppOrderDetail }) {
     result?.kind === 'link' && result.amount + 0.5 < result.remaining ? result : null;
 
   return (
-    <Card className="space-y-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="text-sm text-muted-foreground">
-          {order.closed ? t('customerApp.detail.debt') : t('customerApp.detail.toPay')}
-        </span>
-        <span className="text-xl font-bold tabular-nums">{money(t, order.remaining)}</span>
-      </div>
+    <>
       {partial ? (
-        <>
-          <p className="text-sm">
-            {t('customerApp.pay.partial', { amount: money(t, partial.amount) })}
-          </p>
-          <Button className="w-full" onClick={() => open(partial.url)}>
-            <CreditCard className="size-4" />
-            {t('customerApp.pay.part', { amount: money(t, partial.amount) })}
-          </Button>
-          <Button
-            className="w-full"
-            variant="outline"
-            disabled={busy !== null}
-            onClick={() => void request(true)}
-          >
-            {busy === 'full' ? <Loader2 className="size-4 animate-spin" /> : null}
-            {t('customerApp.pay.all', { amount: money(t, partial.remaining) })}
-          </Button>
-        </>
-      ) : (
-        <Button className="w-full" disabled={busy !== null} onClick={() => void request(false)}>
-          {busy ? <Loader2 className="size-4 animate-spin" /> : <CreditCard className="size-4" />}
-          {t('customerApp.pay.button')}
-        </Button>
-      )}
+        <Section header={t('customerApp.pay.header')} footer={t('customerApp.pay.partialHint')}>
+          <Cell
+            before={<IconTile icon={CreditCard} color={TILE.blue} />}
+            title={t('customerApp.pay.part', { amount: money(t, partial.amount) })}
+            subtitle={t('customerApp.pay.partial', { amount: money(t, partial.amount) })}
+            onClick={() => open(partial.url)}
+            tone="accent"
+            chevron
+          />
+          <Cell
+            before={<IconTile icon={CreditCard} color={TILE.green} />}
+            title={t('customerApp.pay.all', { amount: money(t, partial.remaining) })}
+            onClick={busy ? undefined : () => void request(true)}
+            tone="accent"
+            chevron
+          />
+        </Section>
+      ) : null}
       {result && result.kind !== 'link' ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="px-4 text-center text-[14px] text-(--app-hint)">
           {result.kind === 'in_progress'
             ? t('customerApp.pay.inProgress', { amount: money(t, result.amount) })
             : result.kind === 'gone'
@@ -381,7 +397,14 @@ function PayCard({ order }: { order: CustomerAppOrderDetail }) {
               : t('customerApp.pay.unavailable')}
         </p>
       ) : null}
-    </Card>
+      <MainAction
+        webApp={webApp}
+        visible={!partial}
+        text={t('customerApp.pay.mainButton', { amount: money(t, order.remaining) })}
+        progress={busy}
+        onClick={() => void request(false)}
+      />
+    </>
   );
 }
 
@@ -390,7 +413,7 @@ function PayCard({ order }: { order: CustomerAppOrderDetail }) {
 /** Past bahoda (1–3) izoh so'raladi — rahbar sababsiz xabar olmasin. */
 const LOW_RATING_MAX = 3;
 
-function RateCard({ order }: { order: CustomerAppOrderDetail }) {
+function RateSection({ order }: { order: CustomerAppOrderDetail }) {
   const { t, webApp, locale } = useApp();
   const qc = useQueryClient();
   const [stars, setStars] = useState(0);
@@ -417,9 +440,11 @@ function RateCard({ order }: { order: CustomerAppOrderDetail }) {
   };
 
   return (
-    <Card className="space-y-3">
-      <p className="font-semibold">{t('customerApp.rate.title')}</p>
-      <div className="flex justify-center gap-2">
+    <Section
+      header={t('customerApp.rate.title')}
+      footer={failed ? <span className="text-(--app-destructive)">{t('customerApp.error')}</span> : undefined}
+    >
+      <div className="flex justify-center gap-1 px-4 py-4">
         {[1, 2, 3, 4, 5].map((s) => (
           <button
             key={s}
@@ -429,66 +454,68 @@ function RateCard({ order }: { order: CustomerAppOrderDetail }) {
               setStars(s);
               haptic(webApp, 'select');
             }}
-            className="p-1"
+            className="p-1 transition-transform active:scale-90"
           >
             <Star
-              className={cn(
-                'size-9 transition-colors',
-                s <= stars ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground/40',
-              )}
+              className="size-10 transition-colors"
+              style={
+                s <= stars
+                  ? { fill: '#ffcc00', color: '#ffcc00' }
+                  : { color: 'color-mix(in srgb, var(--app-hint) 45%, transparent)' }
+              }
             />
           </button>
         ))}
       </div>
       {stars > 0 ? (
         <>
-          <Textarea
-            value={comment}
-            onChange={(e) => setComment(e.target.value.slice(0, 1000))}
-            rows={3}
-            placeholder={
-              stars <= LOW_RATING_MAX
-                ? t('customerApp.rate.lowPlaceholder')
-                : t('customerApp.rate.highPlaceholder')
-            }
+          <div className="tg-cell px-4 py-2" style={{ ['--tg-inset' as string]: '16px' }}>
+            <textarea
+              value={comment}
+              onChange={(e) => setComment(e.target.value.slice(0, 1000))}
+              rows={3}
+              placeholder={
+                stars <= LOW_RATING_MAX
+                  ? t('customerApp.rate.lowPlaceholder')
+                  : t('customerApp.rate.highPlaceholder')
+              }
+              className="w-full resize-none bg-transparent text-[17px] outline-none placeholder:text-(--app-hint)"
+            />
+          </div>
+          <Cell
+            title={<span className="block text-center font-semibold">{t('customerApp.rate.send')}</span>}
+            tone="accent"
+            onClick={busy ? undefined : () => void send()}
           />
-          <Button className="w-full" disabled={busy} onClick={() => void send()}>
-            {busy ? <Loader2 className="size-4 animate-spin" /> : null}
-            {t('customerApp.rate.send')}
-          </Button>
-          {failed ? (
-            <p className="text-sm text-destructive">{t('customerApp.error')}</p>
-          ) : null}
         </>
       ) : null}
-    </Card>
+    </Section>
   );
 }
 
-function RatedCard({ order }: { order: CustomerAppOrderDetail }) {
+function RatedSection({ order }: { order: CustomerAppOrderDetail }) {
   const { t } = useApp();
   if (!order.rating) return null;
   return (
-    <Card className="space-y-1">
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-sm text-muted-foreground">{t('customerApp.rate.yours')}</span>
-        <span className="flex gap-0.5">
-          {[1, 2, 3, 4, 5].map((s) => (
-            <Star
-              key={s}
-              className={cn(
-                'size-4',
-                s <= order.rating!.stars
-                  ? 'fill-amber-400 text-amber-400'
-                  : 'text-muted-foreground/40',
-              )}
-            />
-          ))}
-        </span>
-      </div>
-      {order.rating.comment ? (
-        <p className="text-sm">«{order.rating.comment}»</p>
-      ) : null}
-    </Card>
+    <Section header={t('customerApp.rate.yours')}>
+      <Cell
+        title={
+          <span className="flex gap-0.5">
+            {[1, 2, 3, 4, 5].map((s) => (
+              <Star
+                key={s}
+                className="size-5"
+                style={
+                  s <= order.rating!.stars
+                    ? { fill: '#ffcc00', color: '#ffcc00' }
+                    : { color: 'color-mix(in srgb, var(--app-hint) 45%, transparent)' }
+                }
+              />
+            ))}
+          </span>
+        }
+        subtitle={order.rating.comment ? `«${order.rating.comment}»` : undefined}
+      />
+    </Section>
   );
 }

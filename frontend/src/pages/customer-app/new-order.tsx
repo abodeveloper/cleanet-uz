@@ -3,11 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Check, CircleCheck, Home, Loader2, LocateFixed, Truck } from 'lucide-react';
-import { LoadingState } from '@/components/common';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
+import { Check, Home, Loader2, LocateFixed, Truck } from 'lucide-react';
 import {
   configureLeafletIcons,
   getBrowserGeolocation,
@@ -15,21 +11,16 @@ import {
   reverseGeocode,
   safeInvalidateMapSize,
 } from '@/lib/map-utils';
-import { cn } from '@/lib/utils';
-import {
-  customerAppApi,
-  type CustomerAppRequestWhen,
-} from '@/modules/customer-app';
+import { customerAppApi, type CustomerAppRequestWhen } from '@/modules/customer-app';
 import { useCatalog } from './info';
 import { overviewKey } from './orders';
-import { Card, CardTitle, Retry, haptic, useApp, useBackButton } from './shared';
+import { Retry, haptic, useApp, useBackButton } from './shared';
+import { Cell, IconTile, MainAction, ScreenSkeleton, Section, Segmented, TILE } from './ui';
 
 configureLeafletIcons(L);
 
 type Mode = 'workshop' | 'on_site';
 type Point = { lat: number; lng: number };
-
-const WHEN: CustomerAppRequestWhen[] = ['today', 'tomorrow', 'agree'];
 
 /**
  * Buyurtma berish — botdagi savol-javobning BITTA ekrandagi shakli. Server
@@ -56,22 +47,16 @@ export function NewOrderScreen() {
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
 
-  if (isError) return <Retry t={t} onRetry={() => void refetch()} />;
-  if (!data) return <LoadingState />;
-
-  const both = data.workshop.length > 0 && data.onSite.length > 0;
+  const both = Boolean(data && data.workshop.length > 0 && data.onSite.length > 0);
   // Bitta tur bo'lsa savol berilmaydi — u o'zi tanlangan.
-  const effectiveMode: Mode | null =
-    mode ?? (both ? null : data.onSite.length && !data.workshop.length ? 'on_site' : 'workshop');
-  const services = effectiveMode === 'on_site' ? data.onSite : data.workshop;
+  const effectiveMode: Mode | null = !data
+    ? null
+    : (mode ?? (both ? null : data.onSite.length && !data.workshop.length ? 'on_site' : 'workshop'));
+  const services = !data ? [] : effectiveMode === 'on_site' ? data.onSite : data.workshop;
   const modeKey = effectiveMode ?? 'workshop';
 
-  const toggle = (id: string) => {
-    haptic(webApp, 'select');
-    setServiceIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
-  };
-
   const submit = async () => {
+    if (!effectiveMode) return;
     setBusy(true);
     setError(null);
     try {
@@ -103,96 +88,89 @@ export function NewOrderScreen() {
 
   if (sent) {
     return (
-      <div className="mt-20 flex flex-col items-center gap-3 text-center">
-        <CircleCheck className="size-14 text-primary" />
-        <h1 className="text-xl font-bold">{t('customerApp.newOrder.sentTitle')}</h1>
-        <p className="max-w-xs text-sm text-muted-foreground">
-          {t('customerApp.newOrder.sentText')}
-        </p>
-        <Button className="mt-2" onClick={() => go()}>
-          {t('customerApp.newOrder.toHome')}
-        </Button>
-      </div>
+      <>
+        <div className="flex flex-col items-center px-8 pt-24 text-center">
+          <span className="tg-pop flex size-24 items-center justify-center rounded-full bg-[#34c759] text-white">
+            <Check className="size-12" strokeWidth={3} />
+          </span>
+          <h1 className="mt-6 text-[24px] font-semibold">{t('customerApp.newOrder.sentTitle')}</h1>
+          <p className="mt-2 text-[16px] text-(--app-hint)">{t('customerApp.newOrder.sentText')}</p>
+        </div>
+        <MainAction webApp={webApp} text={t('customerApp.newOrder.toHome')} onClick={() => go()} />
+      </>
     );
   }
 
+  if (isError) return <Retry t={t} onRetry={() => void refetch()} />;
+  if (!data) return <ScreenSkeleton />;
+
+  const toggle = (id: string) => {
+    haptic(webApp, 'select');
+    setServiceIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+  };
+
   return (
-    <div className="space-y-4 pb-24">
-      <h1 className="text-xl font-bold">{t('customerApp.newOrder.title')}</h1>
+    <div className="space-y-6 pb-28">
+      <h1 className="px-1 pt-2 text-[28px] font-bold leading-tight">
+        {t('customerApp.newOrder.title')}
+      </h1>
 
       {both ? (
-        <Card>
-          <CardTitle>{t('customerApp.newOrder.modeQ')}</CardTitle>
-          <div className="grid grid-cols-2 gap-2">
-            {(['workshop', 'on_site'] as const).map((m) => {
-              const Icon = m === 'workshop' ? Truck : Home;
-              return (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => {
-                    haptic(webApp, 'select');
-                    setMode(m);
-                    setServiceIds([]);
-                  }}
-                  className={cn(
-                    'flex flex-col items-start gap-1 rounded-xl border-2 p-3 text-left transition-colors',
-                    effectiveMode === m ? 'border-primary bg-primary/5' : 'border-border',
-                  )}
-                >
-                  <Icon className={cn('size-5', effectiveMode === m ? 'text-primary' : 'text-muted-foreground')} />
-                  <span className="text-sm font-semibold">
-                    {t(`customerApp.newOrder.mode.${m}`)}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {t(`customerApp.newOrder.modeHint.${m}`)}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </Card>
+        <Section header={t('customerApp.newOrder.modeQ')}>
+          {(['workshop', 'on_site'] as const).map((m) => (
+            <Cell
+              key={m}
+              onClick={() => {
+                haptic(webApp, 'select');
+                setMode(m);
+                setServiceIds([]);
+              }}
+              before={
+                <IconTile icon={m === 'workshop' ? Truck : Home} color={m === 'workshop' ? TILE.blue : TILE.purple} />
+              }
+              title={t(`customerApp.newOrder.mode.${m}`)}
+              subtitle={t(`customerApp.newOrder.modeHint.${m}`)}
+              after={effectiveMode === m ? <Check className="size-5 text-(--app-accent)" strokeWidth={2.6} /> : null}
+            />
+          ))}
+        </Section>
       ) : null}
 
       {effectiveMode && services.length ? (
-        <Card className="p-0">
-          <div className="px-4 pt-4">
-            <CardTitle>{t('customerApp.newOrder.servicesQ')}</CardTitle>
-          </div>
-          <ul className="divide-y divide-border">
-            {services.map((s) => {
-              const on = serviceIds.includes(s.id);
-              return (
-                <li key={s.id}>
-                  <button
-                    type="button"
-                    onClick={() => toggle(s.id)}
-                    className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-muted/60"
+        <Section header={t('customerApp.newOrder.servicesQ')} footer={t('customerApp.prices.note')}>
+          {services.map((s) => {
+            const on = serviceIds.includes(s.id);
+            return (
+              <Cell
+                key={s.id}
+                onClick={() => toggle(s.id)}
+                before={
+                  <span
+                    className="flex size-5.5 shrink-0 items-center justify-center rounded-full border-2 transition-colors"
+                    style={
+                      on
+                        ? { background: 'var(--app-button)', borderColor: 'var(--app-button)', color: 'var(--app-button-text)' }
+                        : { borderColor: 'color-mix(in srgb, var(--app-hint) 60%, transparent)' }
+                    }
                   >
-                    <span
-                      className={cn(
-                        'flex size-5 shrink-0 items-center justify-center rounded-md border-2',
-                        on ? 'border-primary bg-primary text-primary-foreground' : 'border-border',
-                      )}
-                    >
-                      {on ? <Check className="size-3.5" /> : null}
-                    </span>
-                    <span className="min-w-0 flex-1 font-medium">{s.name}</span>
-                    <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
-                      {s.price ?? t('customerApp.prices.byAgreement')}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </Card>
+                    {on ? <Check className="size-3.5" strokeWidth={3} /> : null}
+                  </span>
+                }
+                title={s.name}
+                after={
+                  <span className="text-[15px] tabular-nums">
+                    {s.price ?? t('customerApp.prices.byAgreement')}
+                  </span>
+                }
+              />
+            );
+          })}
+        </Section>
       ) : null}
 
       {effectiveMode ? (
         <>
-          <Card className="space-y-3">
-            <CardTitle>{t(`customerApp.newOrder.placeQ.${modeKey}`)}</CardTitle>
+          <Section header={t(`customerApp.newOrder.placeQ.${modeKey}`)}>
             <MapPicker
               value={point}
               onChange={(p, found) => {
@@ -200,65 +178,57 @@ export function NewOrderScreen() {
                 if (found && !address.trim()) setAddress(found);
               }}
             />
-            <Input
-              value={address}
-              onChange={(e) => setAddress(e.target.value.slice(0, 300))}
-              placeholder={t('customerApp.newOrder.addressPlaceholder')}
-            />
-          </Card>
-
-          <Card>
-            <CardTitle>{t(`customerApp.newOrder.whenQ.${modeKey}`)}</CardTitle>
-            <div className="grid grid-cols-3 gap-2">
-              {WHEN.map((w) => (
-                <button
-                  key={w}
-                  type="button"
-                  onClick={() => {
-                    haptic(webApp, 'select');
-                    setWhen(w);
-                  }}
-                  className={cn(
-                    'rounded-xl border-2 px-2 py-2.5 text-sm font-medium transition-colors',
-                    when === w ? 'border-primary bg-primary/5' : 'border-border',
-                  )}
-                >
-                  {t(`customerApp.newOrder.when.${w}`)}
-                </button>
-              ))}
+            <div className="tg-cell px-4 py-3" style={{ ['--tg-inset' as string]: '16px' }}>
+              <input
+                value={address}
+                onChange={(e) => setAddress(e.target.value.slice(0, 300))}
+                placeholder={t('customerApp.newOrder.addressPlaceholder')}
+                className="w-full bg-transparent text-[17px] outline-none placeholder:text-(--app-hint)"
+              />
             </div>
-          </Card>
+          </Section>
 
-          <Card>
-            <CardTitle>{t('customerApp.newOrder.commentQ')}</CardTitle>
-            <Textarea
-              value={comment}
-              onChange={(e) => setComment(e.target.value.slice(0, 500))}
-              rows={3}
-              placeholder={t('customerApp.newOrder.commentPlaceholder')}
-            />
-          </Card>
+          <Section header={t(`customerApp.newOrder.whenQ.${modeKey}`)}>
+            <div className="p-2">
+              <Segmented
+                value={when}
+                onChange={(w) => {
+                  haptic(webApp, 'select');
+                  setWhen(w);
+                }}
+                options={(['today', 'tomorrow', 'agree'] as const).map((w) => ({
+                  value: w,
+                  label: t(`customerApp.newOrder.when.${w}`),
+                }))}
+              />
+            </div>
+          </Section>
+
+          <Section header={t('customerApp.newOrder.commentQ')} footer={t('customerApp.newOrder.submitHint')}>
+            <div className="px-4 py-3">
+              <textarea
+                value={comment}
+                onChange={(e) => setComment(e.target.value.slice(0, 500))}
+                rows={3}
+                placeholder={t('customerApp.newOrder.commentPlaceholder')}
+                className="w-full resize-none bg-transparent text-[17px] outline-none placeholder:text-(--app-hint)"
+              />
+            </div>
+          </Section>
         </>
       ) : null}
 
-      {/* Asosiy amal — pastda doim ko'rinadi. */}
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background/95 px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-3 backdrop-blur">
-        <div className="mx-auto max-w-lg space-y-2">
-          {error ? <p className="text-center text-sm text-destructive">{error}</p> : null}
-          <Button
-            size="lg"
-            className="w-full"
-            disabled={busy || !effectiveMode}
-            onClick={() => void submit()}
-          >
-            {busy ? <Loader2 className="size-4 animate-spin" /> : null}
-            {t('customerApp.newOrder.submit')}
-          </Button>
-          <p className="text-center text-xs text-muted-foreground">
-            {t('customerApp.newOrder.submitHint')}
-          </p>
-        </div>
-      </div>
+      {error ? (
+        <p className="px-4 text-center text-[15px] text-(--app-destructive)">{error}</p>
+      ) : null}
+
+      <MainAction
+        webApp={webApp}
+        text={t('customerApp.newOrder.submit')}
+        disabled={!effectiveMode}
+        progress={busy}
+        onClick={() => void submit()}
+      />
     </div>
   );
 }
@@ -306,6 +276,7 @@ function MapPicker({
       center: center as L.LatLngExpression,
       zoom: value ? 16 : 12,
       attributionControl: false,
+      zoomControl: false,
     });
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
     map.on('click', (e: L.LeafletMouseEvent) => {
@@ -339,28 +310,31 @@ function MapPicker({
   };
 
   return (
-    <div className="space-y-2">
-      <div className="relative">
-        <div ref={ref} className="h-52 overflow-hidden rounded-xl bg-muted" />
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className="absolute bottom-2 right-2 z-[400] bg-card shadow"
-          disabled={locating}
-          onClick={() => void locate()}
-        >
-          {locating ? <Loader2 className="size-4 animate-spin" /> : <LocateFixed className="size-4" />}
-          {t('customerApp.newOrder.myLocation')}
-        </Button>
-      </div>
-      <p className={cn('text-xs', locError ? 'text-destructive' : 'text-muted-foreground')}>
-        {locError
-          ? t('customerApp.newOrder.locationError')
-          : value
-            ? t('customerApp.newOrder.pointSet')
-            : t('customerApp.newOrder.tapMap')}
-      </p>
-    </div>
+    <>
+      <div ref={ref} className="h-48 bg-(--app-bg)" />
+      <Cell
+        onClick={locating ? undefined : () => void locate()}
+        before={
+          locating ? (
+            <span className="flex size-7.5 items-center justify-center">
+              <Loader2 className="size-5 animate-spin text-(--app-accent)" />
+            </span>
+          ) : (
+            <IconTile icon={LocateFixed} color={TILE.blue} />
+          )
+        }
+        title={t('customerApp.newOrder.myLocation')}
+        tone="accent"
+        subtitle={
+          locError ? (
+            <span className="text-(--app-destructive)">{t('customerApp.newOrder.locationError')}</span>
+          ) : value ? (
+            t('customerApp.newOrder.pointSet')
+          ) : (
+            t('customerApp.newOrder.tapMap')
+          )
+        }
+      />
+    </>
   );
 }

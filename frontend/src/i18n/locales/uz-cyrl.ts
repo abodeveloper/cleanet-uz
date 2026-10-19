@@ -434,6 +434,8 @@ export const uzCyrl: TranslationSchema = {
       debtHint: 'Ёпилган буюртмалар бўйича тўланмаган сумма.',
       openDue: 'Буюмлар топширилганда {{amount}} тўланади',
       payHint: 'Тўлаш учун қарзли буюртмани очинг — «Тўлаш» тугмаси ўша ерда.',
+      header: 'Ҳисоб',
+      openDueTitle: 'Топширилганда тўланади',
     },
     sections: {
       open: 'Жараёнда',
@@ -475,6 +477,9 @@ export const uzCyrl: TranslationSchema = {
       paid: 'Тўлов аллақачон қилинган.',
       gone: 'Тўлов ҳозир амалда эмас — буюм топширилганда тўланади.',
       unavailable: 'Онлайн тўлов ҳозир мавжуд эмас.',
+      header: 'Тўлов',
+      partialHint: 'Қолганини буюм топширилганда тўлашингиз мумкин.',
+      mainButton: 'Тўлаш · {{amount}}',
     },
     rate: {
       ask: 'Баҳоланг ⭐',
@@ -491,6 +496,7 @@ export const uzCyrl: TranslationSchema = {
       services: 'Хизмат',
       cancel: 'Сўровни бекор қилиш',
       cancelConfirm: 'Сўровни бекор қиласизми?',
+      header: 'Сўров',
     },
     newOrder: {
       cta: 'Буюртма бериш',
@@ -547,6 +553,14 @@ export const uzCyrl: TranslationSchema = {
       closedNow: 'Ҳозир ёпиқ',
       openMap: 'Харитада очиш',
       empty: 'Корхона телефони ва манзили ҳали киритилмаган.',
+      addressHeader: 'Манзил',
+    },
+    quick: {
+      order: 'Буюртма',
+      orders: 'Буюртмалар',
+      pay: 'Тўлаш',
+      prices: 'Нархлар',
+      call: 'Қўнғироқ',
     },
   },
   orderRequests: {

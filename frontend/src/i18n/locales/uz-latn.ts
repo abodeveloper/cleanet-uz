@@ -432,6 +432,8 @@ export const uzLatn = {
       debtHint: 'Yopilgan buyurtmalar bo‘yicha to‘lanmagan summa.',
       openDue: 'Buyumlar topshirilganda {{amount}} to‘lanadi',
       payHint: 'To‘lash uchun qarzli buyurtmani oching — «To‘lash» tugmasi o‘sha yerda.',
+      header: 'Hisob',
+      openDueTitle: 'Topshirilganda to‘lanadi',
     },
     sections: {
       open: 'Jarayonda',
@@ -473,6 +475,9 @@ export const uzLatn = {
       paid: 'To‘lov allaqachon qilingan.',
       gone: 'To‘lov hozir amalda emas — buyum topshirilganda to‘lanadi.',
       unavailable: 'Onlayn to‘lov hozir mavjud emas.',
+      header: 'To‘lov',
+      partialHint: 'Qolganini buyum topshirilganda to‘lashingiz mumkin.',
+      mainButton: 'To‘lash · {{amount}}',
     },
     rate: {
       ask: 'Baholang ⭐',
@@ -489,6 +494,7 @@ export const uzLatn = {
       services: 'Xizmat',
       cancel: 'So‘rovni bekor qilish',
       cancelConfirm: 'So‘rovni bekor qilasizmi?',
+      header: 'So‘rov',
     },
     newOrder: {
       cta: 'Buyurtma berish',
@@ -545,6 +551,14 @@ export const uzLatn = {
       closedNow: 'Hozir yopiq',
       openMap: 'Xaritada ochish',
       empty: 'Korxona telefoni va manzili hali kiritilmagan.',
+      addressHeader: 'Manzil',
+    },
+    quick: {
+      order: 'Buyurtma',
+      orders: 'Buyurtmalar',
+      pay: 'To‘lash',
+      prices: 'Narxlar',
+      call: 'Qo‘ng‘iroq',
     },
   },
   orderRequests: {
