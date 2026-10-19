@@ -17,6 +17,8 @@ export type TelegramInlineButton = {
 @Injectable()
 export class TelegramApiService {
   private readonly logger = new Logger(TelegramApiService.name);
+  /** Yuklangan rasmlarning `file_id` si — `sendPhoto` qayta yuklamasin. */
+  private readonly photoFileIds = new Map<string, string>();
 
   constructor(private readonly platform: PlatformSettingsService) {}
 
@@ -92,6 +94,87 @@ export class TelegramApiService {
       this.logger.warn(`sendMessage muvaffaqiyatsiz: ${result.description}`);
     }
     return result.ok;
+  }
+
+  /**
+   * Rasm + izoh (salomlashuv banneri). Fayl bir marta yuklanadi, keyin
+   * Telegram bergan `file_id` ishlatiladi (`photoFileIds`, kalit — bot +
+   * fayl yo'li): har `/start` da faylni qayta yuborish ortiqcha trafik.
+   * Server qayta ishga tushsa birinchi yuborish yana faylni yuklaydi.
+   */
+  async sendPhoto(
+    chatId: string,
+    filePath: string,
+    caption: string,
+    options?: {
+      replyMarkup?: Record<string, unknown>;
+      token?: string | null;
+    },
+  ): Promise<boolean> {
+    const token = options?.token ?? (await this.getToken());
+    if (!token) return false;
+    const cacheKey = `${token.slice(0, 12)}:${filePath}`;
+    const cached = this.photoFileIds.get(cacheKey);
+    const base: Record<string, string> = {
+      chat_id: chatId,
+      caption: caption.slice(0, 1024),
+      parse_mode: 'HTML',
+      ...(options?.replyMarkup
+        ? { reply_markup: JSON.stringify(options.replyMarkup) }
+        : {}),
+    };
+    try {
+      let res: Response;
+      if (cached) {
+        res = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...base,
+            ...(options?.replyMarkup
+              ? { reply_markup: options.replyMarkup }
+              : {}),
+            photo: cached,
+          }),
+        });
+      } else {
+        const { readFile } = await import('fs/promises');
+        const { basename } = await import('path');
+        const buf = await readFile(filePath);
+        const name = basename(filePath) || 'welcome.jpg';
+        const form = new FormData();
+        for (const [k, v] of Object.entries(base)) form.append(k, v);
+        form.append(
+          'photo',
+          new Blob([new Uint8Array(buf)], {
+            type: name.toLowerCase().endsWith('.png')
+              ? 'image/png'
+              : 'image/jpeg',
+          }),
+          name,
+        );
+        res = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, {
+          method: 'POST',
+          body: form,
+        });
+      }
+      const json = (await res.json()) as {
+        ok: boolean;
+        description?: string;
+        result?: { photo?: { file_id: string }[] };
+      };
+      if (!json.ok) {
+        this.logger.warn(`sendPhoto muvaffaqiyatsiz: ${json.description}`);
+        return false;
+      }
+      const sizes = json.result?.photo ?? [];
+      const largest = sizes[sizes.length - 1]?.file_id;
+      if (largest) this.photoFileIds.set(cacheKey, largest);
+      return true;
+    } catch (err) {
+      this.logger.warn(`sendPhoto xato: ${String(err)}`);
+      return false;
+    }
   }
 
   async sendLocation(
@@ -193,10 +276,14 @@ export class TelegramApiService {
   async setMyDescription(
     description: string,
     tokenOverride?: string | null,
+    languageCode?: string,
   ): Promise<{ ok: boolean; description?: string }> {
     const result = await this.callApi(
       'setMyDescription',
-      { description: description.slice(0, 512) },
+      {
+        description: description.slice(0, 512),
+        ...(languageCode ? { language_code: languageCode } : {}),
+      },
       tokenOverride,
     );
     return { ok: result.ok, description: result.description };
@@ -205,10 +292,14 @@ export class TelegramApiService {
   async setMyShortDescription(
     shortDescription: string,
     tokenOverride?: string | null,
+    languageCode?: string,
   ): Promise<{ ok: boolean; description?: string }> {
     const result = await this.callApi(
       'setMyShortDescription',
-      { short_description: shortDescription.slice(0, 120) },
+      {
+        short_description: shortDescription.slice(0, 120),
+        ...(languageCode ? { language_code: languageCode } : {}),
+      },
       tokenOverride,
     );
     return { ok: result.ok, description: result.description };
@@ -296,6 +387,7 @@ export class TelegramApiService {
   async getMyProfileText(
     field: 'name' | 'description' | 'short_description',
     tokenOverride?: string | null,
+    languageCode?: string,
   ): Promise<string | null> {
     const method =
       field === 'name'
@@ -303,7 +395,11 @@ export class TelegramApiService {
         : field === 'description'
           ? 'getMyDescription'
           : 'getMyShortDescription';
-    const result = await this.callApi(method, {}, tokenOverride);
+    const result = await this.callApi(
+      method,
+      languageCode ? { language_code: languageCode } : {},
+      tokenOverride,
+    );
     if (!result.ok || !result.result || typeof result.result !== 'object') {
       return null;
     }

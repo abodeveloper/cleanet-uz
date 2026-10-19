@@ -28,12 +28,13 @@ describe('korxona boti — o‘z-o‘zini tuzatish', () => {
     const heal = src.slice(src.indexOf('async healCustomerBots('));
     expect(heal).toMatch(/getWebhookInfo\(token\)[\s\S]*?info\.url !== url[\s\S]*?setWebhook\(/);
     // Nom faqat farq bo'lsa yoziladi — setMyName qattiq cheklangan.
-    expect(heal).toMatch(/getMyProfileText\(field, token\)[\s\S]*?current !== expected/);
+    expect(heal).toMatch(/getMyProfileText\(\s*field,\s*token,\s*lang,?\s*\)[\s\S]*?current !== expected/);
   });
 
   it('saqlash va tekshiruv profilni BITTA funksiyadan oladi', () => {
     const src = read('companies.service.ts');
-    expect(src.match(/customerBotProfile\(company\)/g)?.length).toBe(2);
+    // Saqlash, tekshiruv va «o'zgardimi» solishtiruvi — hammasi shu funksiyadan.
+    expect(src.match(/customerBotProfile\(company\)/g)?.length).toBeGreaterThanOrEqual(2);
     expect(src).not.toContain('mijozlari uchun rasmiy yordamchi bot');
   });
 

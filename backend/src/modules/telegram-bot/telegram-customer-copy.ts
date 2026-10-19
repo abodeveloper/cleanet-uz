@@ -323,15 +323,21 @@ function menuGuide(ordering: boolean): string[] {
 // ─── Matnlar ───────────────────────────────────────────────────────────
 
 export const CUSTOMER_COPY = {
+  /**
+   * `/start` — tuzilma qat'iy (nom, ulashish chaqirig'i, izoh), o'rtadagi
+   * matn KORXONANIKI (`customer_bot_settings.welcome`). Ilgari bu yerda
+   * «Gilam va parda yuvish» qotirilgan edi — parda yuvmaydigan korxona boti
+   * mijozga yo'q xizmatni va'da qilardi. Standart qator xizmat nomlamaydi.
+   */
   welcome: (
     brandName: string,
-    opts: { ordering: boolean; contact?: ContactBits },
+    opts: { ordering: boolean; contact?: ContactBits; intro?: string | null },
   ) =>
     [
       title('🧺', brandName),
-      L(
-        'Gilam va parda yuvish — rasmiy bot.',
-        'Стирка ковров и штор — официальный бот.',
+      esc(
+        opts.intro?.trim() ||
+          L('Rasmiy mijoz boti.', 'Официальный бот для клиентов.'),
       ),
       '',
       L(
@@ -367,6 +373,7 @@ export const CUSTOMER_COPY = {
     companyName: string,
     _ordering: boolean,
     _contact?: ContactBits,
+    intro?: string | null,
   ) =>
     [
       title('👋', L('Xush kelibsiz!', 'С возвращением!')),
@@ -374,6 +381,8 @@ export const CUSTOMER_COPY = {
         `Siz <b>${esc(companyName)}</b> mijozisiz.`,
         `Вы клиент <b>${esc(companyName)}</b>.`,
       ),
+      // Korxona matni (aksiya, yangilik) — bog'langan mijozga ham.
+      ...(intro?.trim() ? ['', esc(intro.trim())] : []),
       '',
       muted(L('Pastdagi menyudan tanlang.', 'Выберите в меню ниже.')),
     ].join('\n'),

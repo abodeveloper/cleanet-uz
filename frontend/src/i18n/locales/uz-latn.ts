@@ -9844,6 +9844,23 @@ export const uzLatn = {
         username: 'Bot username',
         usernameHint: 'Masalan: NavoiyGilamBot — oldida @ shart emas',
         botDescription: 'Bot tavsifi',
+        botDescriptionRu: 'Bot tavsifi (ruscha)',
+        botDescriptionRuHint: 'Ruscha Telegram\'li mijoz ko\'radi. Bo\'sh qolsa — standart ruscha tavsif.',
+        welcome: {
+          title: 'Salomlashuv xabari',
+          description: 'Mijoz /start bosganda ko\'radigan matn va rasm. Nom, raqam ulashish chaqirig\'i va menyu tugmalari o\'zgarmaydi.',
+          companyFallback: 'Korxona',
+          textUz: 'Matn (o\'zbekcha)',
+          textRu: 'Matn (ruscha)',
+          placeholderUz: 'Masalan: Gilam va ko\'rpa yuvish · 3 kunda tayyor · Birinchi buyurtmaga 10% chegirma',
+          placeholderRu: 'Например: Стирка ковров и одеял · Готово за 3 дня · Скидка 10% на первый заказ',
+          counter: '{{count}} / {{max}} belgi',
+          ruHint: 'Bo\'sh qolsa ruscha mijozga standart qator chiqadi.',
+          photo: 'Rasm (ixtiyoriy)',
+          photoHint: 'JPG yoki PNG — xabar tepasida chiqadi',
+          preview: 'Mijoz shunday ko\'radi',
+          fixedHint: 'Sarlavha, raqam ulashish chaqirig\'i va tugmalar botning ishlashi uchun kerak — ular o\'zgarmaydi.',
+        },
         botDescriptionHint:
           'Telegram profilidagi qisqa va to‘liq matn (max 512). Shu yerdagi matn «Korxona — mijoz boti» o‘rniga chiqadi.',
         botDescriptionPlaceholder:

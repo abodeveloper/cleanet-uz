@@ -117,6 +117,12 @@ export const companySettingsSchema = z
         days: z.array(z.number().int().min(1).max(7)),
         open: z.string(),
         close: z.string(),
+        // `/start` salomlashuvi — chegaralar backend bilan bir xil
+        // (`WELCOME_TEXT_MAX`); qatorlar sonini server qisadi.
+        welcomeUz: z.string().max(500),
+        welcomeRu: z.string().max(500),
+        welcomePhoto: z.string().nullable(),
+        descriptionRu: z.string().max(512),
       })
       .refine(
         (v) =>

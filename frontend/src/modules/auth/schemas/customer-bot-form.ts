@@ -21,5 +21,9 @@ export function readCustomerBotForm(
     days: stored?.hours?.days ?? [1, 2, 3, 4, 5, 6],
     open: clockOf(stored?.hours?.open ?? 540),
     close: clockOf(stored?.hours?.close ?? 1080),
+    welcomeUz: stored?.welcome?.uz ?? '',
+    welcomeRu: stored?.welcome?.ru ?? '',
+    welcomePhoto: stored?.welcomePhoto ?? null,
+    descriptionRu: stored?.descriptionRu ?? '',
   };
 }

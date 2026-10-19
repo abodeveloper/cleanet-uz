@@ -44,6 +44,12 @@ export interface CustomerBotSettingsDto {
   rating: boolean;
   /** Daqiqada (kun boshidan, Toshkent); `null` — kiritilmagan. */
   hours: { days: number[]; open: number; close: number } | null;
+  /** `/start` dagi korxona matni; `null` — standart qator. */
+  welcome?: { uz: string | null; ru: string | null };
+  /** Salomlashuv rasmi (`/uploads/...`). */
+  welcomePhoto?: string | null;
+  /** Bot tavsifining ruscha nusxasi. */
+  descriptionRu?: string | null;
 }
 
 interface CompanyProfile {
@@ -196,6 +202,14 @@ export const authApi = {
                 close: data.customerBot.close,
               }
             : null,
+        // Sozlama butunligicha qayta yoziladi — salomlashuv ham har safar
+        // yuboriladi, aks holda boshqa bo'limni saqlash uni o'chirardi.
+        welcome: {
+          uz: data.customerBot.welcomeUz.trim() || null,
+          ru: data.customerBot.welcomeRu.trim() || null,
+        },
+        welcomePhoto: data.customerBot.welcomePhoto || null,
+        descriptionRu: data.customerBot.descriptionRu.trim() || null,
       },
       // Formadagi matnlar songa aylantiriladi; chegaralarni backend qisadi.
       timingRules: Object.fromEntries(

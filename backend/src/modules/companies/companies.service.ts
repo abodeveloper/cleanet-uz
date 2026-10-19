@@ -543,6 +543,11 @@ export class CompaniesService {
     const before = this.companyAuditSnapshot(company);
     const hadBot = companyHasCustomerBot(company);
     const previousToken = company.telegramBotToken?.trim() || null;
+    const previousUsername = company.telegramBotUsername?.trim() || null;
+    // Bot profiliga (tavsif, nom, aloqa) kiradigan qiymatlar — saqlashdan
+    // keyin solishtiriladi: forma bitta va har «Saqlash» hammasini yuboradi.
+    const profileBefore = JSON.stringify(customerBotProfile(company));
+    const secretBefore = company.telegramWebhookSecret ?? null;
 
     if (dto.name !== undefined) {
       company.name = dto.name;
@@ -702,26 +707,26 @@ export class CompaniesService {
       });
     }
 
-    // Bot yoqilganda yoki o‘zgarganda — mijozlar qayta bog‘lashi kerak
-    if (
-      hasBot &&
-      (!hadBot || dto.telegramBotToken || dto.telegramBotUsername)
-    ) {
+    // Bot yoqilganda yoki BOSHQA botga almashganda — mijozlar qayta
+    // bog'lashi kerak. Faqat HAQIQIY o'zgarish: sozlamalar formasi bitta va
+    // har saqlashda username yuboriladi — ilgari shu sababdan istalgan
+    // sozlamani (muddat, javon…) saqlash BARCHA mijozlarni botdan uzardi.
+    const botChanged =
+      (saved.telegramBotToken?.trim() || null) !== previousToken ||
+      (saved.telegramBotUsername?.trim() || null) !== previousUsername;
+    if (hasBot && (!hadBot || botChanged)) {
       await this.clearCustomerTelegramLinks(saved.id);
     }
     if (!hasBot && hadBot) {
       await this.clearCustomerTelegramLinks(saved.id);
     }
 
+    // Telegram'ga faqat o'zgarganda yoziladi (`setMyName` qattiq
+    // cheklangan) — maydon YUBORILGANI emas, QIYMATI o'zgargani.
     const telegramTouched =
-      dto.telegramBotUsername !== undefined ||
-      dto.telegramBotDescription !== undefined ||
-      dto.telegramBotToken !== undefined ||
-      dto.telegramWebhookSecret !== undefined ||
-      dto.name !== undefined ||
-      dto.phone !== undefined ||
-      dto.customerPhone !== undefined ||
-      dto.address !== undefined ||
+      botChanged ||
+      (saved.telegramWebhookSecret ?? null) !== secretBefore ||
+      JSON.stringify(customerBotProfile(saved)) !== profileBefore ||
       hadBot !== hasBot;
 
     const sync = telegramTouched
@@ -836,6 +841,13 @@ export class CompaniesService {
       profile.shortDescription,
       token,
     );
+    // Ruscha Telegram'li mijoz tavsifni o'z tilida ko'rsin.
+    await this.telegramApi.setMyDescription(profile.descriptionRu, token, 'ru');
+    await this.telegramApi.setMyShortDescription(
+      profile.shortDescriptionRu,
+      token,
+      'ru',
+    );
     const nameResult = await this.telegramApi.setMyName(profile.name, token);
     const photoResult = await this.syncCompanyBotPhoto(company, token);
 
@@ -934,16 +946,25 @@ export class CompaniesService {
         'name' | 'description' | 'short_description',
         string,
         () => Promise<{ ok: boolean }>,
+        string | undefined,
       ][] = [
         ['description', profile.description, () =>
-          this.telegramApi.setMyDescription(profile.description, token)],
+          this.telegramApi.setMyDescription(profile.description, token), undefined],
         ['short_description', profile.shortDescription, () =>
-          this.telegramApi.setMyShortDescription(profile.shortDescription, token)],
+          this.telegramApi.setMyShortDescription(profile.shortDescription, token), undefined],
         ['name', profile.name, () =>
-          this.telegramApi.setMyName(profile.name, token)],
+          this.telegramApi.setMyName(profile.name, token), undefined],
+        ['description', profile.descriptionRu, () =>
+          this.telegramApi.setMyDescription(profile.descriptionRu, token, 'ru'), 'ru'],
+        ['short_description', profile.shortDescriptionRu, () =>
+          this.telegramApi.setMyShortDescription(profile.shortDescriptionRu, token, 'ru'), 'ru'],
       ];
-      for (const [field, expected, write] of fields) {
-        const current = await this.telegramApi.getMyProfileText(field, token);
+      for (const [field, expected, write, lang] of fields) {
+        const current = await this.telegramApi.getMyProfileText(
+          field,
+          token,
+          lang,
+        );
         if (current !== null && current !== expected) {
           if ((await write()).ok) changed = true;
         }

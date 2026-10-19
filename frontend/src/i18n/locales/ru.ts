@@ -9780,6 +9780,23 @@ export const ru: TranslationSchema = {
         username: 'Username бота',
         usernameHint: 'Например: NavoiyGilamBot — без @',
         botDescription: 'Описание бота',
+        botDescriptionRu: 'Описание бота (на русском)',
+        botDescriptionRuHint: 'Видит клиент с русским Telegram. Пусто — стандартное описание.',
+        welcome: {
+          title: 'Приветствие',
+          description: 'Текст и картинка, которые клиент видит после /start. Название, просьба поделиться номером и кнопки меню не меняются.',
+          companyFallback: 'Компания',
+          textUz: 'Текст (узбекский)',
+          textRu: 'Текст (русский)',
+          placeholderUz: 'Masalan: Gilam va ko\'rpa yuvish · 3 kunda tayyor · Birinchi buyurtmaga 10% chegirma',
+          placeholderRu: 'Например: Стирка ковров и одеял · Готово за 3 дня · Скидка 10% на первый заказ',
+          counter: '{{count}} / {{max}} символов',
+          ruHint: 'Пусто — клиенту на русском покажется стандартная строка.',
+          photo: 'Картинка (необязательно)',
+          photoHint: 'JPG или PNG — показывается над сообщением',
+          preview: 'Так увидит клиент',
+          fixedHint: 'Заголовок, просьба поделиться номером и кнопки нужны для работы бота — они не меняются.',
+        },
         botDescriptionHint:
           'Текст в профиле Telegram (макс. 512 символов). Если пусто — подставится автоматически.',
         botDescriptionPlaceholder:

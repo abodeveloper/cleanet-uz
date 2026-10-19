@@ -27,13 +27,56 @@ export interface CustomerBotSettings {
   rating: boolean;
   /** Mijozlar uchun ish vaqti; `null` = kiritilmagan (botda aytilmaydi). */
   hours: CustomerBotHours | null;
+  /**
+   * `/start` dagi korxona matni (taklif, aksiya, ish uslubi). Tuzilma qat'iy:
+   * sarlavha, raqam ulashish chaqirig'i va menyu tugmalari sozlanmaydi —
+   * ular bot ishlashi uchun kerak. `null` — standart qator. Til bo'yicha:
+   * ruscha bo'sh bo'lsa ruscha mijozga standart qator chiqadi.
+   */
+  welcome: { uz: string | null; ru: string | null };
+  /** Salomlashuv rasmi (banner) — `/uploads/...`; `null` — rasmsiz. */
+  welcomePhoto: string | null;
+  /**
+   * Bot tavsifining RUSCHA nusxasi («Bu bot nima qila oladi?»). O'zbekchasi
+   * `companies.telegram_bot_description` da (eski ustun). Bo'sh — ruscha
+   * standart tavsif.
+   */
+  descriptionRu: string | null;
 }
 
 export const CUSTOMER_BOT_DEFAULTS: CustomerBotSettings = {
   ordering: true,
   rating: true,
   hours: null,
+  welcome: { uz: null, ru: null },
+  welcomePhoto: null,
+  descriptionRu: null,
 };
+
+/** Salomlashuv matni chegarasi — rasm izohiga (1024) sig'sin. */
+export const WELCOME_TEXT_MAX = 500;
+/** Salomlashuvda ko'pi bilan shuncha qator — uzun matn menyuni ko'mardi. */
+export const WELCOME_LINES_MAX = 6;
+
+/** Qisqa erkin matn: bo'sh qatorlar qisiladi, qator va belgi soni cheklanadi. */
+function sanitizeWelcomeText(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const lines = v
+    .replace(/\r/g, '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l, i, arr) => l !== '' || (i > 0 && arr[i - 1] !== ''))
+    .slice(0, WELCOME_LINES_MAX);
+  const text = lines.join('\n').trim().slice(0, WELCOME_TEXT_MAX).trim();
+  return text || null;
+}
+
+/** Faqat o'z yuklamamiz — tashqi URL yoki yo'ldan chiqish qabul qilinmaydi. */
+function sanitizeUploadPath(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const p = v.trim();
+  return /^\/uploads\/[\w./-]+$/.test(p) && !p.includes('..') ? p : null;
+}
 
 /** Shu bahodan past (≤) — rahbarga xabar ketadi va izoh so'raladi. */
 export const LOW_RATING_MAX = 3;
@@ -87,6 +130,19 @@ export function sanitizeCustomerBotSettings(
         ? raw.rating
         : CUSTOMER_BOT_DEFAULTS.rating,
     hours: sanitizeHours(raw.hours),
+    welcome: {
+      uz: sanitizeWelcomeText(
+        (raw.welcome as Record<string, unknown> | undefined)?.uz,
+      ),
+      ru: sanitizeWelcomeText(
+        (raw.welcome as Record<string, unknown> | undefined)?.ru,
+      ),
+    },
+    welcomePhoto: sanitizeUploadPath(raw.welcomePhoto),
+    descriptionRu:
+      typeof raw.descriptionRu === 'string'
+        ? raw.descriptionRu.trim().slice(0, 512) || null
+        : null,
   };
 }
 

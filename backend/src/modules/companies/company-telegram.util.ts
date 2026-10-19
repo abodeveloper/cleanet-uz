@@ -1,3 +1,4 @@
+import { sanitizeCustomerBotSettings } from '../../common/settings/customer-bot';
 import type { Company } from '../../entities/company.entity';
 
 /** Korxona o‘z mijoz botini sozlaganmi (token + username). */
@@ -30,22 +31,43 @@ export function customerBotProfile(
   company: Pick<
     Company,
     'name' | 'phone' | 'customerPhone' | 'address' | 'telegramBotDescription'
-  >,
-): { description: string; shortDescription: string; name: string } {
+  > &
+    Partial<Pick<Company, 'customerBotSettings'>>,
+): {
+  description: string;
+  shortDescription: string;
+  name: string;
+  /** Ruscha Telegram'li mijozga (`language_code: 'ru'`). */
+  descriptionRu: string;
+  shortDescriptionRu: string;
+} {
   const phone = company.customerPhone?.trim() || company.phone?.trim();
-  const contactBits = [
-    phone ? `Tel: ${phone}` : null,
-    company.address?.trim() ? `Manzil: ${company.address.trim()}` : null,
-  ].filter(Boolean);
-  const contactHint = contactBits.length ? ` ${contactBits.join('. ')}.` : '';
+  const address = company.address?.trim();
+  const contact = (tel: string, addr: string) =>
+    [phone ? `${tel}: ${phone}` : null, address ? `${addr}: ${address}` : null]
+      .filter(Boolean)
+      .join('. ');
+  const uzContact = contact('Tel', 'Manzil');
+  const ruContact = contact('Тел', 'Адрес');
   const custom = company.telegramBotDescription?.trim() || '';
+  const customRu =
+    sanitizeCustomerBotSettings(company.customerBotSettings).descriptionRu ||
+    '';
   return {
     description: (
       custom ||
-      `${company.name} mijozlari uchun rasmiy yordamchi bot.${contactHint} Buyurtma berish, buyurtma holati, narxlar va to'lov shu yerda.`
+      `${company.name} mijozlari uchun rasmiy yordamchi bot.${uzContact ? ` ${uzContact}.` : ''} Buyurtma berish, buyurtma holati, narxlar va to'lov shu yerda.`
     ).slice(0, 512),
     shortDescription: (custom || `${company.name} — mijoz boti`).slice(0, 120),
     name: company.name.trim().slice(0, 64),
+    descriptionRu: (
+      customRu ||
+      `Официальный бот для клиентов ${company.name}.${ruContact ? ` ${ruContact}.` : ''} Оформление заказа, статус, цены и оплата — здесь.`
+    ).slice(0, 512),
+    shortDescriptionRu: (customRu || `${company.name} — бот для клиентов`).slice(
+      0,
+      120,
+    ),
   };
 }
 

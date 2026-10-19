@@ -21,6 +21,7 @@ import { Form } from '@/components/ui/form';
 import { PasswordInput } from '@/components/ui/password-input';
 import type { CompanySettingsFormData } from '@/modules/auth';
 import { CustomerBotFeaturesCard } from './CustomerBotFeaturesCard';
+import { CustomerBotWelcomeCard } from './CustomerBotWelcomeCard';
 
 const SETUP_STEPS = [
   'settings.company.customerBot.step1',
@@ -133,6 +134,8 @@ export function CustomerBotTab({
 
           <CustomerBotFeaturesCard form={form} />
 
+          <CustomerBotWelcomeCard form={form} />
+
           <Card>
             <SectionHeader
               icon={Bot}
@@ -153,6 +156,12 @@ export function CustomerBotTab({
                   'settings.company.customerBot.botDescriptionPlaceholder',
                 )}
                 rows={4}
+              />
+              <FormTextarea<CompanySettingsFormData>
+                name="customerBot.descriptionRu"
+                label={t('settings.company.customerBot.botDescriptionRu')}
+                hint={t('settings.company.customerBot.botDescriptionRuHint')}
+                rows={3}
               />
 
               <div className="space-y-2">

@@ -9772,6 +9772,23 @@ export const en: TranslationSchema = {
         username: 'Bot username',
         usernameHint: 'Example: NavoiyGilamBot — no @ needed',
         botDescription: 'Bot description',
+        botDescriptionRu: 'Bot description (Russian)',
+        botDescriptionRuHint: 'Shown to customers with Telegram in Russian. Empty — default description.',
+        welcome: {
+          title: 'Welcome message',
+          description: 'Text and picture the customer sees after /start. The name, phone-sharing prompt and menu buttons stay fixed.',
+          companyFallback: 'Company',
+          textUz: 'Text (Uzbek)',
+          textRu: 'Text (Russian)',
+          placeholderUz: 'Masalan: Gilam va ko\'rpa yuvish · 3 kunda tayyor · Birinchi buyurtmaga 10% chegirma',
+          placeholderRu: 'Например: Стирка ковров и одеял · Готово за 3 дня · Скидка 10% на первый заказ',
+          counter: '{{count}} / {{max}} characters',
+          ruHint: 'Empty — Russian-speaking customers see the default line.',
+          photo: 'Picture (optional)',
+          photoHint: 'JPG or PNG — shown above the message',
+          preview: 'What the customer sees',
+          fixedHint: 'The header, phone-sharing prompt and buttons keep the bot working — they don\'t change.',
+        },
         botDescriptionHint:
           'Shown on the Telegram profile (max 512 chars). If empty, an automatic text is used.',
         botDescriptionPlaceholder:

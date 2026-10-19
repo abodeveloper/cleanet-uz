@@ -3235,6 +3235,30 @@ tanlaydi; SMS o'zbekcha.
 bir oqimni o'zgartirmaydi, faqat yangi yozuv qo'shadi) va `hours` (null =
 kiritilmagan). UI: «Sozlamalar → Mijoz boti → Botdagi imkoniyatlar».
 
+**`/start` salomlashuvi — tuzilma QAT'IY, mazmun korxonaniki.** Ilgari
+matn hamma korxonada bir xil edi va «Gilam va parda yuvish» deb
+qotirilgan edi — parda yuvmaydigan korxona boti yo'q xizmatni va'da
+qilardi. Endi `customer_bot_settings`: `welcome: {uz, ru}` (≤ 500 belgi,
+≤ 6 qator, HTML emas — matn), `welcomePhoto` (`/uploads/...`, faqat o'z
+yuklamamiz; rasm + izoh bo'lib ketadi, `file_id` keshlanadi —
+`TelegramApiService.sendPhoto`), `descriptionRu` (bot tavsifining
+ruscha nusxasi, `language_code: 'ru'`). Sozlanmaydi: sarlavhadagi nom,
+raqam ulashish chaqirig'i, menyu tugmalari — bot ishlashi uchun kerak.
+Standart qator xizmat NOMLAMAYDI («Rasmiy mijoz boti»). Mijoz tilida
+matn bo'lmasa standart qator (boshqa tildagi aksiya matni ko'rsatilmaydi).
+Bog'langan mijozning «Xush kelibsiz» ida ham korxona matni. UI:
+«Sozlamalar → Mijoz boti → Salomlashuv xabari» (`CustomerBotWelcomeCard`,
+o'ngda jonli Telegram ko'rinishi). Guard: `customer-bot-welcome.spec.ts`.
+
+**Sozlamani saqlash mijozlarni botdan UZMAYDI (MUHIM).** Sozlamalar
+formasi bitta va har «Saqlash» `telegramBotUsername` ni yuboradi. Ilgari
+server username BERILGANIGA qarab `clearCustomerTelegramLinks` ni
+chaqirardi — ya'ni istalgan sozlamani (muddat, javon, ish vaqti) saqlash
+BARCHA mijozlarni botdan uzar, bot profili esa har safar Telegram'ga
+qayta yozilardi (`setMyName` qattiq cheklangan). Endi faqat QIYMAT
+o'zgarganda: `botChanged` (token yoki username), profil esa
+`customerBotProfile` oldin/keyin solishtiriladi.
+
 **Buyurtma so'rovi — ALOHIDA jadval va sahifa** (`customer_order_requests`,
 «Botdan so'rovlar», `/order-requests`, modul `modules/order-requests`).
 Avval so'rov qo'ng'iroqlar navbatiga (`customer_follow_ups`) yozilardi:

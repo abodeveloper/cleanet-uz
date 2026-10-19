@@ -1,3 +1,4 @@
+import { resolveLocalUploadPath } from '../../common/utils/upload-files.util';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Not, Repository } from 'typeorm';
@@ -319,21 +320,27 @@ export class TelegramCustomerBotService {
     const bits = this.contactBits(contact, settings.hours);
     const name = contact?.name ?? L('Korxona', 'Компания');
 
+    // Korxona matni mijoz tilida; shu tilda yozilmagan bo'lsa — standart
+    // qator (boshqa tildagi aksiya matnini ko'rsatish chalkashtirardi).
+    const intro = settings.welcome[getBotLocale()];
     if (await this.findLinked(chatId)) {
-      await this.api.sendMessage(
+      await this.sendWelcome(
         chatId,
-        CUSTOMER_COPY.alreadyLinked(name, settings.ordering, bits),
-        { replyMarkup: customerKeyboard({ ordering: settings.ordering }) },
+        CUSTOMER_COPY.alreadyLinked(name, settings.ordering, bits, intro),
+        customerKeyboard({ ordering: settings.ordering }),
+        settings.welcomePhoto,
       );
     } else {
       await this.sessions.set(chatId, AWAIT_CUSTOMER_CONTACT, null);
-      await this.api.sendMessage(
+      await this.sendWelcome(
         chatId,
         CUSTOMER_COPY.welcome(name, {
           ordering: settings.ordering,
           contact: bits,
+          intro,
         }),
-        { replyMarkup: prospectKeyboard({ ordering: settings.ordering }) },
+        prospectKeyboard({ ordering: settings.ordering }),
+        settings.welcomePhoto,
       );
     }
     if (firstVisit) {
@@ -342,6 +349,24 @@ export class TelegramCustomerBotService {
       await this.flow.saveLocale(chatId, getBotLocale());
       await this.flow.sendLanguagePicker(chatId);
     }
+  }
+
+  /**
+   * Salomlashuv: banner bo'lsa rasm + izoh, aks holda oddiy xabar. Rasm
+   * yuborilmasa (fayl o'chgan, Telegram rad etdi) matn baribir ketadi —
+   * mijoz bo'sh botga tushib qolmasin.
+   */
+  private async sendWelcome(
+    chatId: string,
+    text: string,
+    replyMarkup: Record<string, unknown>,
+    photo: string | null,
+  ): Promise<void> {
+    const path = resolveLocalUploadPath(photo);
+    if (path && (await this.api.sendPhoto(chatId, path, text, { replyMarkup }))) {
+      return;
+    }
+    await this.api.sendMessage(chatId, text, { replyMarkup });
   }
 
   private async handleContact(

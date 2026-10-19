@@ -9809,6 +9809,23 @@ export const uzCyrl: TranslationSchema = {
         username: 'Бот username',
         usernameHint: 'Масалан: NavoiyGilamBot — олдида @ шарт эмас',
         botDescription: 'Бот тавсифи',
+        botDescriptionRu: 'Бот тавсифи (русча)',
+        botDescriptionRuHint: 'Русча Telegram\'ли мижоз кўради. Бўш қолса — стандарт русча тавсиф.',
+        welcome: {
+          title: 'Саломлашув хабари',
+          description: 'Мижоз /start босганда кўрадиган матн ва расм. Ном, рақам улашиш чақириғи ва меню тугмалари ўзгармайди.',
+          companyFallback: 'Корхона',
+          textUz: 'Матн (ўзбекча)',
+          textRu: 'Матн (русча)',
+          placeholderUz: 'Масалан: Гилам ва кўрпа ювиш · 3 кунда тайёр · Биринчи буюртмага 10% чегирма',
+          placeholderRu: 'Например: Стирка ковров и одеял · Готово за 3 дня · Скидка 10% на первый заказ',
+          counter: '{{count}} / {{max}} белги',
+          ruHint: 'Бўш қолса русча мижозга стандарт қатор чиқади.',
+          photo: 'Расм (ихтиёрий)',
+          photoHint: 'JPG ёки PNG — хабар тепасида чиқади',
+          preview: 'Мижоз шундай кўради',
+          fixedHint: 'Сарлавҳа, рақам улашиш чақириғи ва тугмалар ботнинг ишлаши учун керак — улар ўзгармайди.',
+        },
         botDescriptionHint:
           'Telegram профилидаги матн (макс 512 белги). Бўш қолдирилса автоматик матн ёзилади.',
         botDescriptionPlaceholder:
