@@ -2760,7 +2760,15 @@ export class PaymentsService {
     orderId: string,
     dto: OrderClickCheckoutDto,
     actor: AuthUser | null,
-    opts: { returnUrl?: string | null } = {},
+    opts: {
+      returnUrl?: string | null;
+      /**
+       * Mijoz botda «Hammasini to'lash» ni ATAYLAB tanladi: ochiq (hali
+       * to'lanmayotgan) havola butun qoldiqqa almashtiriladi. Bu tanlovsiz
+       * mijoz xodim belgilagan summani o'zgartira olmaydi.
+       */
+      customerFullBalance?: boolean;
+    } = {},
   ) {
     const companyId = this.tenantService.requireCompanyId();
     const ready = await this.companyClick.isCheckoutReady(companyId);
@@ -2835,7 +2843,7 @@ export class PaymentsService {
       // kelmagani uchun rad etilar, kelishuv esa jimgina buzilardi. Qaror
       // shu yerda (qulf ostida), ya'ni botning ikkala tugmasi ham, bir
       // vaqtda kelgan so'rovlar ham bitta havolaga tushadi.
-      if (!actor && replaceable.length > 0) {
+      if (!actor && !opts.customerFullBalance && replaceable.length > 0) {
         const current = [...replaceable].sort(
           (a, b) =>
             new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),

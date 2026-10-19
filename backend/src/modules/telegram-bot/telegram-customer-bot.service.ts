@@ -29,6 +29,7 @@ import {
 } from './telegram-customer-copy';
 import {
   isFlowState,
+  PAY_ALL_CALLBACK_PREFIX,
   TelegramCustomerFlowService,
 } from './telegram-customer-flow.service';
 import {
@@ -248,6 +249,16 @@ export class TelegramCustomerBotService {
         data.slice('req_x:'.length),
         await this.findLinked(chatId),
         () => this.keyboardFor(chatId),
+      );
+      return;
+    }
+    if (data.startsWith(PAY_ALL_CALLBACK_PREFIX)) {
+      // Mijoz qismli havola o'rniga butun qoldiqni ATAYLAB tanladi.
+      await this.flow.sendPayLink(
+        chatId,
+        data.slice(PAY_ALL_CALLBACK_PREFIX.length),
+        await this.findLinked(chatId),
+        { fullBalance: true },
       );
       return;
     }

@@ -3386,7 +3386,13 @@ xil ishlardi va «To'lash» haydovchining «20 000 Click, qolgani naqd»
 havolasini butun qoldiqqa QAYTA YOZARDI: haydovchining QR'i Click'da summa
 mos kelmay rad etilar, kelishuv jimgina buzilardi. Qaror serverda, qulf
 ostida: `createOrderClickCheckout` aktorsiz (mijoz) chaqirilsa ochiq
-havolani tegmay qaytaradi. Guard: `telegram-bot/customer-pay-flow.spec.ts`.
+havolani tegmay qaytaradi. **Yagona istisno — mijozning ATAYLAB tanlovi:**
+havola qoldiqdan kam bo'lsa botda IKKI tugma — «💳 20 000 so'm to'lash»
+(kelishilgan qism) va «Hammasini to'lash · 268 000 so'm» (`payall:`,
+`customerFullBalance`), ikkinchisi o'sha havolani butun qoldiqqa
+almashtiradi. Aks holda unutilgan qismli havola mijozni ikki marta
+to'lashga majburlardi. Mijoz to'lov tasdiqlayotgan (Prepare) havolaga hech
+qaysi yo'l tegmaydi. Guard: `telegram-bot/customer-pay-flow.spec.ts`.
 
 **Ochiq havola ≠ «to'lov kutilmoqda» (MUHIM).** Mijoz botda «To'lash»ni
 bosib to'lamay qo'yishi odatiy, havolaning esa muddati yo'q. Ilgari

@@ -875,14 +875,27 @@ export const CUSTOMER_COPY = {
           : '',
       ]),
       muted(
-        L(
-          'Pastdagi tugma Click sahifasini ochadi. To‘lov tushgach hisobingiz o‘zi yangilanadi.',
-          'Кнопка ниже откроет Click. После оплаты счёт обновится сам.',
-        ),
+        orderRemaining
+          ? L(
+              'Bu summani xodim siz bilan kelishgan. Hammasini bir to‘lovda to‘lamoqchi bo‘lsangiz — pastdagi ikkinchi tugma.',
+              'Эту сумму согласовал с вами сотрудник. Чтобы оплатить всё сразу — вторая кнопка ниже.',
+            )
+          : L(
+              'Pastdagi tugma Click sahifasini ochadi. To‘lov tushgach hisobingiz o‘zi yangilanadi.',
+              'Кнопка ниже откроет Click. После оплаты счёт обновится сам.',
+            ),
       ),
     ].join('\n'),
 
   payOpen: () => L('💳 Click’da to‘lash', '💳 Оплатить в Click'),
+
+  /** Xodim kelishgan qism — «💳 20 000 so'm to'lash». */
+  payPartBtn: (amount: string) =>
+    L(`💳 ${amount} to‘lash`, `💳 Оплатить ${amount}`),
+
+  /** Butun qoldiq bitta to'lovda — xodimning qismli havolasi almashtiriladi. */
+  payAllBtn: (amount: string) =>
+    L(`Hammasini to‘lash · ${amount}`, `Оплатить всё · ${amount}`),
 
   /**
    * Xodim (haydovchi) Click havolasini botga yubordi. Tugma havolaning

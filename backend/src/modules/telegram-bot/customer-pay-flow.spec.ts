@@ -5,7 +5,10 @@ import {
   PaymentStatus,
 } from '../../common/enums';
 import { TelegramApiService } from './telegram-api.service';
-import { TelegramCustomerFlowService } from './telegram-customer-flow.service';
+import {
+  PAY_ALL_CALLBACK_PREFIX,
+  TelegramCustomerFlowService,
+} from './telegram-customer-flow.service';
 
 /**
  * Buyurtmada BITTA to'lov so'rovi — mijoz uni AYNAN oladi.
@@ -89,6 +92,40 @@ describe('Botdagi to‘lov — bitta so‘rov', () => {
     expect(sent[0].text).toContain('268 000'); // buyurtma qoldig'i
   });
 
+  it('qismli havolada IKKI tugma: kelishilgan summa va «Hammasini to‘lash»', async () => {
+    const { flow, sent } = setup({ pending: [openLink] });
+    await flow.sendPayLink('555', ORDER, customer);
+    const kb = sent[0].opts?.replyMarkup as {
+      inline_keyboard: { text: string; url?: string; callback_data?: string }[][];
+    };
+    expect(kb.inline_keyboard).toHaveLength(2);
+    expect(kb.inline_keyboard[0][0].url).toContain('id=p1');
+    expect(kb.inline_keyboard[0][0].text).toContain('20 000');
+    expect(kb.inline_keyboard[1][0].callback_data).toBe(
+      `${PAY_ALL_CALLBACK_PREFIX}${ORDER}`,
+    );
+    expect(kb.inline_keyboard[1][0].text).toContain('268 000');
+  });
+
+  it('«Hammasini to‘lash» — server havolani butun qoldiqqa almashtiradi', async () => {
+    const { flow, sent, payments } = setup({
+      pending: [openLink],
+      checkoutAmount: '268000.00',
+    });
+    await flow.sendPayLink('555', ORDER, customer, { fullBalance: true });
+    expect(payments.createOrderClickCheckout).toHaveBeenCalledWith(
+      ORDER,
+      {},
+      null,
+      expect.objectContaining({ customerFullBalance: true }),
+    );
+    const kb = sent[0].opts?.replyMarkup as {
+      inline_keyboard: unknown[][];
+    };
+    // Endi havola butun qoldiq — ikkinchi tugma kerak emas.
+    expect(kb.inline_keyboard).toHaveLength(1);
+  });
+
   it('mijoz hozir to‘layotgan bo‘lsa — yangi havola YO‘Q', async () => {
     const { flow, sent, payments } = setup({
       pending: [{ ...openLink, externalPrepareId: '777' }],
@@ -113,7 +150,9 @@ describe('Botdagi to‘lov — bitta so‘rov', () => {
       'utf8',
     );
     const fn = src.slice(src.indexOf('async createOrderClickCheckout('));
-    const guard = fn.indexOf('if (!actor && replaceable.length > 0)');
+    const guard = fn.indexOf(
+      'if (!actor && !opts.customerFullBalance && replaceable.length > 0)',
+    );
     // Qaror summa hisoblanishidan va havola tahriridan OLDIN turishi shart.
     expect(guard).toBeGreaterThan(0);
     expect(guard).toBeLessThan(fn.indexOf('const amount = dto.amount ?? available'));

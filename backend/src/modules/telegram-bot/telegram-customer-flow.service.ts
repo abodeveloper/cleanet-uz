@@ -91,6 +91,12 @@ type OrderDraft = {
  * Yuvish tugamagan buyurtmada summa hali o'zgarishi mumkin — oldindan
  * to'lov ortiqcha to'lovga aylanardi.
  */
+/**
+ * «Hammasini to'lash» — xodim kelishgan qismli havola o'rniga butun qoldiq.
+ * `payall:<uuid>` = 43 bayt (Telegram chegarasi 64).
+ */
+export const PAY_ALL_CALLBACK_PREFIX = 'payall:';
+
 const PAYABLE_STATUSES: OrderLifecycleStatus[] = [
   OrderLifecycleStatus.PACKAGED,
   OrderLifecycleStatus.PENDING_STORAGE,
@@ -969,6 +975,7 @@ export class TelegramCustomerFlowService {
     chatId: string,
     orderId: string,
     customer: Customer | null,
+    opts: { fullBalance?: boolean } = {},
   ): Promise<void> {
     if (!customer) {
       await this.api.sendMessage(chatId, CUSTOMER_COPY.needLink());
@@ -1023,24 +1030,42 @@ export class TelegramCustomerFlowService {
         () =>
           this.payments.createOrderClickCheckout(order.id, {}, null, {
             returnUrl,
+            customerFullBalance: opts.fullBalance === true,
           }),
       );
       const amount = Number(checkout.amount) || 0;
+      // Xodim qismini kelishgan (qolgani naqd) — ikki yo'l: kelishilgan
+      // summa yoki «Hammasini to'lash» (`payall:`), u havolani butun
+      // qoldiqqa almashtiradi. Hammasi bitta havola: to'lansa qolgan qism
+      // keyingi «To'lash» da yana taklif qilinadi.
+      const partial = amount + 0.5 < remaining;
       await this.api.sendMessage(
         chatId,
         CUSTOMER_COPY.payLink(
           formatSom(checkout.amount),
-          amount + 0.5 < remaining ? formatSom(remaining) : null,
+          partial ? formatSom(remaining) : null,
         ),
         {
           replyMarkup: this.api.inlineKeyboard([
             [
               {
-                text: CUSTOMER_COPY.payOpen(),
+                text: partial
+                  ? CUSTOMER_COPY.payPartBtn(formatSom(checkout.amount))
+                  : CUSTOMER_COPY.payOpen(),
                 url: checkout.paymentUrl,
                 style: 'success',
               },
             ],
+            ...(partial
+              ? [
+                  [
+                    {
+                      text: CUSTOMER_COPY.payAllBtn(formatSom(remaining)),
+                      callback_data: `${PAY_ALL_CALLBACK_PREFIX}${order.id}`,
+                    },
+                  ],
+                ]
+              : []),
           ]),
         },
       );
