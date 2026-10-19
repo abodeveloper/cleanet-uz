@@ -10813,14 +10813,14 @@ export const en: TranslationSchema = {
         when: 'When the on-site washer sets off to the customer',
       },
       customer_delivery_ready: {
-        text: 'Your order is ready for delivery',
+        text: 'Delivery time is set — time and amount due',
         who: 'Customer (SMS/Telegram)',
-        when: 'When the delivery is scheduled',
+        when: 'When delivery is scheduled',
       },
       customer_delivery_en_route: {
-        text: 'Your order is out for delivery',
+        text: 'Your order is on the way — with the amount due',
         who: 'Customer (SMS/Telegram)',
-        when: 'When the driver sets off to deliver',
+        when: 'When the driver leaves to deliver',
       },
       customer_delivery_rescheduled: {
         text: 'Delivery time was updated',
@@ -10907,20 +10907,25 @@ export const en: TranslationSchema = {
         who: 'Company admin',
         when: 'When the platform cancels an accepted payment record',
       },
+      customer_order_ready: {
+        text: 'Your order is ready — item count and amount due',
+        who: 'Customer (SMS/Telegram)',
+        when: 'When all items are packed',
+      },
       customer_order_closed: {
         text: 'Your order is complete — thank you!',
         who: 'Customer (SMS/Telegram)',
         when: 'When the order is fully closed',
       },
       customer_storage_prior: {
-        text: 'Your order will be ready for handover tomorrow',
+        text: 'You can pick up your order tomorrow',
         who: 'Customer (SMS/Telegram)',
-        when: 'One day before the warehouse handover',
+        when: 'Self-pickup customers: one day before the agreed date',
       },
       customer_storage_today: {
         text: 'You can pick up your order today',
         who: 'Customer (SMS/Telegram)',
-        when: 'On the warehouse handover day',
+        when: 'Self-pickup customers: on the agreed day',
       },
       customer_debt_prior: {
         text: 'Your debt payment is due tomorrow',

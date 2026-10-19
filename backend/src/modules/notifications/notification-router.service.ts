@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Not, Repository } from 'typeorm';
 import {
   NotificationCategory,
   NotificationChannel,
@@ -17,16 +17,25 @@ import { businessDateTimeLabel } from '../../common/utils/business-time.util';
 import { liveOrderItems } from '../../common/utils/order-items.util';
 import { Company } from '../../entities/company.entity';
 import { Order } from '../../entities/order.entity';
+import { OrderActivityLog } from '../../entities/order-activity-log.entity';
 import { OrderItem } from '../../entities/order-item.entity';
 import { NotificationRecipientsService } from './notification-recipients.service';
 import { RoutedNotification, RoutingResult } from './notification.types';
-import { COPY } from '../telegram-bot/telegram-copy';
+import {
+  card as factCard,
+  COPY,
+  esc,
+  fact,
+} from '../telegram-bot/telegram-copy';
 import {
   CUSTOMER_COPY,
   ratingKeyboard,
 } from '../telegram-bot/telegram-customer-copy';
-import { withBotLocale } from '../telegram-bot/telegram-locale';
-import { formatBusinessDate } from '../telegram-bot/telegram-order-format';
+import { L, withBotLocale } from '../telegram-bot/telegram-locale';
+import {
+  formatBusinessDate,
+  formatSom as formatSomL,
+} from '../telegram-bot/telegram-order-format';
 import {
   LOW_RATING_MAX,
   sanitizeCustomerBotSettings,
@@ -39,6 +48,20 @@ import { COMPANY_TIMINGS } from '../../common/settings/timing-rules';
 import type { NotificationActor } from './notification-actor';
 import type { NotificationMessageKey } from './notification-messages';
 
+/** Sex ichidagi bosqichlar — shulardan `packaged` ga o'tish «tayyor bo'ldi». */
+const WORKSHOP_STAGES: ReadonlySet<string> = new Set([
+  OrderLifecycleStatus.QUEUED,
+  OrderLifecycleStatus.WASHING,
+  OrderLifecycleStatus.WASHED,
+  OrderLifecycleStatus.PACKAGING,
+]);
+
+/** Mijoz xabari kartasidagi faktlar: `[yorliq, qiymat]`, har tilda alohida. */
+type CustomerFacts = {
+  uz: (readonly [string, string])[];
+  ru: (readonly [string, string])[];
+};
+
 // Domain hodisani -> kim xabar olishi va qanday matn ekanligiga aylantiradi.
 // Yangi qoida qo'shish = quyidagi switch'ga case qo'shish.
 @Injectable()
@@ -50,6 +73,8 @@ export class NotificationRouterService {
     @InjectRepository(Company)
     private readonly companyRepo: Repository<Company>,
     private readonly timings: CompanyTimingsService,
+    @InjectRepository(OrderActivityLog)
+    private readonly activityRepo: Repository<OrderActivityLog>,
   ) {}
 
   async resolve(
@@ -354,6 +379,11 @@ export class NotificationRouterService {
             count > 0 ? { itemCount: count } : {},
           ),
         });
+
+        // Mijozga ATAYLAB xabar yo'q: gilamni u eshik oldida o'zi bergan
+        // (yoki sexga o'zi keltirgan) — «sexga qabul qilindi» unga yangilik
+        // emas. Qabulda «kelmadi» belgisi bo'lsa esa rahbar hal qilmagan
+        // nomuvofiqlik mijozga «2 ta buyum» bo'lib erta yetib borardi.
         break;
       }
 
@@ -485,33 +515,93 @@ export class NotificationRouterService {
               data: data(packMsg, { shortId: event.shortId ?? '' }),
             });
           }
-        } else if (
-          event.toStatus === OrderLifecycleStatus.PACKAGED &&
-          this.allItemsPackaged(order)
-        ) {
-          // Barcha buyumlar qadoqlandi -> operator/admin yetkazishni rejalashtiradi.
-          //
-          // Qadoqlovchi ATAYLAB ko'rsatilmaydi: operatorga yetkazishni
-          // rejalashtirish uchun buyurtma raqami va buyum soni yetarli, kim
-          // qadoqlagani esa shovqin (buyum tarixida ko'rinadi). Bundan
-          // tashqari aktyor faqat OXIRGI buyumni qadoqlagan xodim edi —
-          // uni «qadoqlagan» deb ko'rsatish chalg'ituvchi.
-          const staff = await this.recipients.operatorsAndAdmins(companyId);
-          // Son ham TIRIK buyumlar bo'yicha: chiqib ketgani yetkazilmaydi,
-          // ya'ni «4 ta» deb yozish operatorni chalg'itardi.
-          const itemCount = this.liveItems(order).length;
-
-          this.addWatchers(result, staff, {
-            category: NotificationCategory.ORDER,
-            type: 'order_packaged',
-            title: `Buyurtma tayyor — #${n}`,
-            body: facts(
-              itemCount > 0 ? `Buyumlar soni: ${itemCount} ta` : null,
-              'Yetkazishni rejalashtiring.',
-            ),
-            data: data('order_packaged', itemCount > 0 ? { itemCount } : {}),
-          });
         }
+        break;
+      }
+
+      // Buyurtma TAYYOR — oxirgi buyum qadoqlandi.
+      //
+      // Buyum hodisasida EMAS, buyurtma holati o'zgarganda: `moveOrderItems`
+      // har buyumga alohida hodisa yozadi, navbat esa ularni commitdan
+      // keyin ishlaydi — bir nechta buyum birga qadoqlansa HAR biri
+      // buyurtmani «hammasi qadoqlangan» ko'rib, xabar N marta ketardi.
+      // `syncOrderStatus` esa holat o'zgarishini bir marta yozadi.
+      case OrderActivityType.ORDER_STATUS_CHANGED: {
+        if (!this.becameReady(event) || !this.allItemsPackaged(order)) break;
+        // Operator/admin yetkazishni rejalashtiradi.
+        //
+        // Qadoqlovchi ATAYLAB ko'rsatilmaydi: operatorga yetkazishni
+        // rejalashtirish uchun buyurtma raqami va buyum soni yetarli, kim
+        // qadoqlagani esa shovqin (buyum tarixida ko'rinadi). Bundan
+        // tashqari aktyor faqat OXIRGI buyumni qadoqlagan xodim edi —
+        // uni «qadoqlagan» deb ko'rsatish chalg'ituvchi.
+        const staff = await this.recipients.operatorsAndAdmins(companyId);
+        // Son ham TIRIK buyumlar bo'yicha: chiqib ketgani yetkazilmaydi,
+        // ya'ni «4 ta» deb yozish operatorni chalg'itardi.
+        const itemCount = this.liveItems(order).length;
+
+        this.addWatchers(result, staff, {
+          category: NotificationCategory.ORDER,
+          type: 'order_packaged',
+          title: `Buyurtma tayyor — #${n}`,
+          body: facts(
+            itemCount > 0 ? `Buyumlar soni: ${itemCount} ta` : null,
+            'Yetkazishni rejalashtiring.',
+          ),
+          data: data('order_packaged', itemCount > 0 ? { itemCount } : {}),
+        });
+
+        // Mijozga — ilgari bu xabar umuman YO'Q edi: mijoz faqat yetkazish
+        // rejalashtirilganda bilardi, o'zi olib ketadigan mijoz esa hech
+        // qachon (ombor eslatmasigacha).
+        //
+        // Faqat BIRINCHI marta. Buyum qadoqlangach tekshiruvdan o'tmay qayta
+        // yuvishga qaytsa, buyurtma yana `packaged` bo'ladi — mijoz ikkinchi
+        // «tayyor» ni olib, birinchisi yolg'on bo'lganmi deb o'ylardi.
+        // Operatorga esa har safar: u har safar yetkazishni rejalashtiradi.
+        if (await this.wasReadyBefore(event)) break;
+        const selfPickup = order.deliveryMode === OrderLogisticsMode.CUSTOMER;
+        const scheduled = selfPickup ? null : order.deliveryScheduledAt;
+        await this.notifyCustomer(
+          result,
+          order,
+          selfPickup
+            ? {
+                uz: `#${n} buyurtmangiz tayyor — olib ketishingiz mumkin`,
+                ru: `Заказ #${n} готов — можно забирать`,
+              }
+            : {
+                uz: `#${n} buyurtmangiz tayyor`,
+                ru: `Заказ #${n} готов`,
+              },
+          'customer_ready',
+          {
+            facts: this.customerFacts(() => [
+              itemCount > 0
+                ? [
+                    L('Buyumlar soni', 'Количество'),
+                    L(`${itemCount} ta`, `${itemCount} шт.`),
+                  ]
+                : null,
+              scheduled
+                ? [
+                    L('Yetkazish vaqti', 'Время доставки'),
+                    formatBusinessDate(scheduled) ?? '',
+                  ]
+                : null,
+              this.dueFact(order),
+            ]),
+            // Vaqt hali kelishilmagan bo'lsa — keyingi qadam nima ekani.
+            ...(!selfPickup && !scheduled
+              ? {
+                  note: {
+                    uz: "Yetkazish vaqtini kelishish uchun siz bilan bog'lanamiz.",
+                    ru: 'Мы свяжемся с вами, чтобы согласовать время доставки.',
+                  },
+                }
+              : {}),
+          },
+        );
         break;
       }
 
@@ -606,25 +696,44 @@ export class NotificationRouterService {
             result,
             order,
             {
-              uz: `#${n} buyurtmangiz yetkazish vaqti yangilandi${whenStr ? ': ' + whenStr : ''}.`,
-              ru: (() => {
-                const ruWhen = withBotLocale('ru', () =>
-                  formatBusinessDate(order.deliveryScheduledAt),
-                );
-                return `Время доставки заказа #${n} изменено${ruWhen ? ': ' + ruWhen : ''}.`;
-              })(),
+              uz: `#${n} buyurtmangizni yetkazish vaqti o'zgardi`,
+              ru: `Время доставки заказа #${n} изменено`,
             },
             'customer_delivery',
+            {
+              facts: this.customerFacts(() => [
+                order.deliveryScheduledAt
+                  ? [
+                      L('Yangi vaqt', 'Новое время'),
+                      formatBusinessDate(order.deliveryScheduledAt) ?? '',
+                    ]
+                  : null,
+              ]),
+            },
           );
-        } else if (isInitialSchedule || firstSchedule) {
+        } else if (
+          (isInitialSchedule || firstSchedule) &&
+          order.deliveryScheduledAt
+        ) {
+          // «Tayyor» ni mijoz qadoqlanganda oldi — bu yerda yangilik faqat
+          // VAQT. Vaqtsiz «yetkazishga tayyor» o'sha xabarning takrori bo'lardi.
           await this.notifyCustomer(
             result,
             order,
             {
-              uz: `Hurmatli mijoz, #${n} buyurtmangiz yetkazishga tayyor.`,
-              ru: `Уважаемый клиент, заказ #${n} готов к доставке.`,
+              uz: `#${n} buyurtmangizni yetkazish vaqti belgilandi`,
+              ru: `Назначено время доставки заказа #${n}`,
             },
             'customer_delivery',
+            {
+              facts: this.customerFacts(() => [
+                [
+                  L('Vaqt', 'Время'),
+                  formatBusinessDate(order.deliveryScheduledAt) ?? '',
+                ],
+                this.dueFact(order),
+              ]),
+            },
           );
         }
         break;
@@ -636,10 +745,12 @@ export class NotificationRouterService {
           result,
           order,
           {
-            uz: `Buyurtmangiz #${n} yetkazish uchun yo'lga chiqdi.`,
-            ru: `Заказ #${n} уже в пути к вам.`,
+            uz: `#${n} buyurtmangiz yo'lda — haydovchi sizga kelyapti`,
+            ru: `Заказ #${n} в пути — водитель едет к вам`,
           },
           'customer_delivery',
+          // Pulni tayyorlab qo'yish uchun — haydovchi eshik oldida kutmasin.
+          { facts: this.customerFacts(() => [this.dueFact(order)]) },
         );
         break;
       }
@@ -1086,15 +1197,24 @@ export class NotificationRouterService {
             ru: `Заказ #${n} завершён. Спасибо, что выбрали нас!`,
           },
           'customer_ready',
-          askRating
-            ? {
-                telegramFooter: {
-                  uz: withBotLocale('uz', () => CUSTOMER_COPY.ratePrompt()),
-                  ru: withBotLocale('ru', () => CUSTOMER_COPY.ratePrompt()),
-                },
-                replyMarkup: ratingKeyboard(order.id),
-              }
-            : undefined,
+          {
+            // Qarz bilan yopilgan bo'lsa mijoz buni shu yerdan bilsin —
+            // aks holda birinchi xabar qarz eslatmasi bo'lib kelardi.
+            facts: this.customerFacts(() => [
+              debt > 0
+                ? [L('Qolgan qarz', 'Остаток долга'), formatSomL(debt)]
+                : null,
+            ]),
+            ...(askRating
+              ? {
+                  telegramFooter: {
+                    uz: withBotLocale('uz', () => CUSTOMER_COPY.ratePrompt()),
+                    ru: withBotLocale('ru', () => CUSTOMER_COPY.ratePrompt()),
+                  },
+                  replyMarkup: ratingKeyboard(order.id),
+                }
+              : {}),
+          },
         );
         break;
       }
@@ -2193,6 +2313,11 @@ export class NotificationRouterService {
    * Mijozga xabar. Telegram'da mijoz tanlagan tilda (`TelegramChannel`
    * `meta.textRu` dan tanlaydi), SMS esa o'zbekcha — u yerda til tanlovi
    * yo'q.
+   *
+   * Shakl — mijoz boti qoidasi bilan bir xil: sarlavhada bitta emoji,
+   * faktlar («To'lanadi: 120 000 so'm») KARTADA (`card` + `fact`), izoh
+   * esa karta ostida oddiy matn. Faktlar ikki tilda alohida yig'iladi
+   * (`customerFacts`), chunki sana va valyuta ham tilga bog'liq.
    */
   private async notifyCustomer(
     result: RoutingResult,
@@ -2200,6 +2325,9 @@ export class NotificationRouterService {
     message: string | { uz: string; ru: string },
     topic: string,
     extra?: {
+      facts?: CustomerFacts;
+      /** Karta ostidagi izoh — Telegram'da ham, SMS'da ham. */
+      note?: { uz: string; ru: string };
       /** Faqat Telegram matni ostidagi qator (masalan «Baholang»). */
       telegramFooter?: { uz: string; ru: string };
       replyMarkup?: Record<string, unknown>;
@@ -2212,25 +2340,34 @@ export class NotificationRouterService {
 
     const companyName = await this.resolveCompanyName(order.companyId);
     const companyPrefix = companyName ? `[${companyName}] ` : '';
-    const smsBody = `${companyPrefix}${text}`;
 
     if (customer.telegramChatId) {
       const emoji = notificationEmoji({ topic });
-      const card = (heading: string, footer?: string) =>
-        COPY.notify(companyName, heading, null, emoji) +
-        (footer ? `\n\n${footer}` : '');
+      const card = (locale: 'uz' | 'ru', heading: string) => {
+        const facts = extra?.facts?.[locale] ?? [];
+        const note = extra?.note?.[locale];
+        const footer = extra?.telegramFooter?.[locale];
+        return [
+          COPY.notify(companyName, heading, null, emoji),
+          facts.length > 0
+            ? factCard(facts.map(([label, value]) => fact(label, value)))
+            : '',
+          note ? esc(note) : '',
+          footer ?? '',
+        ]
+          .filter(Boolean)
+          .join('\n\n');
+      };
       result.outbound.push({
         channel: NotificationChannel.TELEGRAM,
         topic,
         to: customer.telegramChatId,
-        text: card(text, extra?.telegramFooter?.uz),
+        text: card('uz', text),
         meta: {
           orderId: order.id,
           orderNumber: order.orderNumber,
           audience: 'customer',
-          ...(textRu
-            ? { textRu: card(textRu, extra?.telegramFooter?.ru) }
-            : {}),
+          ...(textRu ? { textRu: card('ru', textRu) } : {}),
           ...(extra?.replyMarkup ? { replyMarkup: extra.replyMarkup } : {}),
         },
       });
@@ -2239,6 +2376,17 @@ export class NotificationRouterService {
 
     const phone = customer.phoneNumber;
     if (!phone) return;
+    const smsFacts = (extra?.facts?.uz ?? [])
+      .map(([label, value]) => `${label}: ${value}`)
+      .join(', ');
+    const sentence = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
+    const smsBody = [
+      sentence(`${companyPrefix}${text}`),
+      smsFacts ? sentence(smsFacts) : '',
+      extra?.note?.uz ? sentence(extra.note.uz) : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
     result.outbound.push({
       channel: NotificationChannel.SMS,
       topic,
@@ -2246,6 +2394,41 @@ export class NotificationRouterService {
       text: smsBody,
       meta: { orderId: order.id, orderNumber: order.orderNumber },
     });
+  }
+
+  /**
+   * Mijoz xabaridagi faktlar ikki tilda. `build` ikki marta chaqiriladi —
+   * har tilning ichida, shuning uchun `L(...)`, `formatSomL` va
+   * `formatBusinessDate` o'sha tilda yozadi. Bo'sh (`null`) fakt tashlanadi.
+   */
+  private customerFacts(
+    build: () => (readonly [string, string] | null | false)[],
+  ): CustomerFacts {
+    const pick = () =>
+      build().filter((f): f is readonly [string, string] => !!f);
+    return {
+      uz: withBotLocale('uz', pick),
+      ru: withBotLocale('ru', pick),
+    };
+  }
+
+  /**
+   * Mijoz hali to'lashi kerak bo'lgan summa (avans va kechish ayirilgan).
+   * Handler buyurtmani commitdan KEYIN o'qiydi, ya'ni qator yangi.
+   */
+  private amountDue(order: Order): number {
+    return Math.max(
+      0,
+      (Number(order.totalAmount) || 0) -
+        (Number(order.paidAmount) || 0) -
+        (Number(order.waivedAmount) || 0),
+    );
+  }
+
+  /** «To'lanadi: …» fakti — to'lanadigan narsa bo'lsa. */
+  private dueFact(order: Order): readonly [string, string] | null {
+    const due = this.amountDue(order);
+    return due > 0 ? [L("To'lanadi", 'К оплате'), formatSomL(due)] : null;
   }
 
   private async ratingEnabled(companyId: string): Promise<boolean> {
@@ -2275,6 +2458,38 @@ export class NotificationRouterService {
       url: `/orders/${order.id}`,
       fulfillmentMode: order.fulfillmentMode,
     };
+  }
+
+  /**
+   * Buyurtma ilgari ham TAYYOR bo'lganmi (jurnalda shu hodisadan boshqa
+   * `→ packaged` o'tishi bor). Navbat qayta ursa ham joriy hodisa
+   * sanalmaydi — `activityLogId` chiqarib tashlanadi.
+   */
+  private async wasReadyBefore(event: OrderActivityEvent): Promise<boolean> {
+    const count = await this.activityRepo.count({
+      where: {
+        companyId: event.companyId,
+        orderId: event.orderId,
+        activityType: OrderActivityType.ORDER_STATUS_CHANGED,
+        toStatus: OrderLifecycleStatus.PACKAGED,
+        ...(event.activityLogId ? { id: Not(event.activityLogId) } : {}),
+      },
+    });
+    return count > 0;
+  }
+
+  /**
+   * Buyurtma hozirgina TAYYOR bo'ldimi: holat sex bosqichidan `packaged`
+   * ga o'tdi. Keyingi bosqichdan qaytish (yetkazishdan qaytgan buyum qayta
+   * qadoqlanganda emas, `pending_intake` → `packaged`) sanalmaydi — mijoz
+   * «tayyor» xabarini allaqachon olgan, keyingi qadamni operator aytadi.
+   */
+  private becameReady(event: OrderActivityEvent): boolean {
+    return (
+      event.toStatus === OrderLifecycleStatus.PACKAGED &&
+      !!event.fromStatus &&
+      WORKSHOP_STAGES.has(event.fromStatus)
+    );
   }
 
   /**

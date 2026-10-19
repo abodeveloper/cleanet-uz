@@ -52,6 +52,7 @@ describe('ORDER_CLOSED bildirishnomasi', () => {
     recipients,
     { findOne: async () => null } as never,
     { valueOf: async () => 0 } as never,
+    { count: async () => 0 } as never,
   );
 
   it('to‘liq to‘langan buyurtma qarzli deb ko‘rsatilmaydi', async () => {

@@ -139,8 +139,10 @@ const TYPE_EMOJI: Record<string, string> = {
 
 const TOPIC_EMOJI: Record<string, string> = {
   customer_debt: '💳',
-  customer_ready: '🧺',
+  // Brend sarlavhasi allaqachon 🧺 — bir xabarda ikki marta turmasin.
+  customer_ready: '✅',
   customer_pickup: '🚚',
+  customer_onsite_visit: '🧽',
   customer_delivery: '🚚',
   customer_status: '📦',
 };

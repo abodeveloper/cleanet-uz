@@ -18,6 +18,7 @@ import {
   NotificationChannel,
   OrderFulfillmentMode,
   OrderLifecycleStatus,
+  OrderLogisticsMode,
   OrderType,
   UserRole,
 } from '../../common/enums';
@@ -699,12 +700,18 @@ export class NotificationSchedulerService {
       },
     }));
 
+    // Mijozga — faqat o'zi olib ketadigan buyurtmada. Yetkaziladigan
+    // buyurtmada «olib ketishingiz mumkin» yolg'on bo'lardi: u yerda
+    // operator vaqtni kelishadi va mijoz «Yetkazish vaqti belgilandi»
+    // xabarini oladi. Buyum allaqachon TAYYOR (omborda turibdi), shuning
+    // uchun «tayyor bo'ladi» emas — «olib ketishingiz mumkin».
     const outbound: RoutedOutbound[] = [];
+    const selfPickup = order.deliveryMode === OrderLogisticsMode.CUSTOMER;
     const readySms =
       stage === 'prior'
-        ? `Hurmatli mijoz, #${n} buyurtmangiz ertaga topshirishga tayyor bo'ladi.`
+        ? `Hurmatli mijoz, #${n} buyurtmangizni ertaga olib ketishingiz mumkin.`
         : `Hurmatli mijoz, #${n} buyurtmangizni bugun olib ketishingiz mumkin.`;
-    if (order.customer?.telegramChatId) {
+    if (selfPickup && order.customer?.telegramChatId) {
       outbound.push({
         channel: NotificationChannel.TELEGRAM,
         topic: 'customer_ready',
@@ -725,7 +732,7 @@ export class NotificationSchedulerService {
           textRu: COPY.notify(
             order.customer?.company?.name ?? null,
             stage === 'prior'
-              ? `Уважаемый клиент, заказ #${n} будет готов к выдаче завтра.`
+              ? `Уважаемый клиент, заказ #${n} можно забрать завтра.`
               : `Уважаемый клиент, заказ #${n} можно забрать сегодня.`,
             null,
             notificationEmoji({
@@ -735,7 +742,7 @@ export class NotificationSchedulerService {
           ),
         },
       });
-    } else if (order.customer?.phoneNumber) {
+    } else if (selfPickup && order.customer?.phoneNumber) {
       outbound.push({
         channel: NotificationChannel.SMS,
         topic: 'customer_ready',

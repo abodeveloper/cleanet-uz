@@ -30,6 +30,7 @@ describe('kechish bildirishnomalari', () => {
     recipients as never,
     { findOne: async () => null } as never,
     { valueOf: async () => 0 } as never,
+    { count: async () => 0 } as never,
   );
 
   it('WAIVER_REQUESTED — kassir va rahbarga', async () => {
@@ -70,6 +71,7 @@ describe('kechish bildirishnomalari', () => {
       } as never,
       { findOne: async () => null } as never,
       { valueOf: async () => 0 } as never,
+      { count: async () => 0 } as never,
     );
 
     const event: OrderActivityEvent = {

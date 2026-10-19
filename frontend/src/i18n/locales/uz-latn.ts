@@ -10886,12 +10886,12 @@ export const uzLatn = {
         when: 'Joyida yuvuvchi mijozga yo\'lga chiqqanda',
       },
       customer_delivery_ready: {
-        text: 'Buyurtmangiz yetkazishga tayyor',
+        text: 'Yetkazish vaqti belgilandi — vaqt va to‘lanadigan summa',
         who: 'Mijoz (SMS/Telegram)',
         when: 'Yetkazish rejalashtirilganda',
       },
       customer_delivery_en_route: {
-        text: 'Buyurtmangiz yetkazish uchun yo\'lga chiqdi',
+        text: 'Buyurtmangiz yo‘lda — to‘lanadigan summa bilan',
         who: 'Mijoz (SMS/Telegram)',
         when: 'Haydovchi yetkazishga chiqqanda',
       },
@@ -10980,20 +10980,25 @@ export const uzLatn = {
         who: 'Korxona rahbari',
         when: 'Platforma qabul qilingan to‘lov yozuvini bekor qilganda',
       },
+      customer_order_ready: {
+        text: 'Buyurtmangiz tayyor — buyumlar soni va to‘lanadigan summa',
+        who: 'Mijoz (SMS/Telegram)',
+        when: 'Barcha buyumlar qadoqlanganda',
+      },
       customer_order_closed: {
         text: 'Buyurtmangiz yakunlandi — rahmat!',
         who: 'Mijoz (SMS/Telegram)',
         when: 'Buyurtma to\'liq yopilganda',
       },
       customer_storage_prior: {
-        text: 'Buyurtmangiz ertaga topshirishga tayyor bo\'ladi',
+        text: 'Buyurtmangizni ertaga olib ketishingiz mumkin',
         who: 'Mijoz (SMS/Telegram)',
-        when: 'Ombordan topshirishga bir kun qolganda',
+        when: 'O‘zi olib ketadigan mijozga: kelishilgan sanadan bir kun oldin',
       },
       customer_storage_today: {
         text: 'Buyurtmangizni bugun olib ketishingiz mumkin',
         who: 'Mijoz (SMS/Telegram)',
-        when: 'Ombordan topshirish kuni',
+        when: 'O‘zi olib ketadigan mijozga: kelishilgan kuni',
       },
       customer_debt_prior: {
         text: 'Qarz to\'lash muddatingiz ertaga tugaydi',

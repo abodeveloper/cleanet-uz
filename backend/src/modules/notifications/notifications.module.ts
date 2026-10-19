@@ -25,6 +25,7 @@ import { SmsChannel } from './channels/sms.channel';
 import { TelegramChannel } from './channels/telegram.channel';
 import { PushChannel } from './channels/push.channel';
 import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
+import { OrderActivityLog } from '../../entities/order-activity-log.entity';
 import { OrderItemLossCase } from '../../entities/order-item-loss-case.entity';
 
 @Module({
@@ -37,6 +38,8 @@ import { OrderItemLossCase } from '../../entities/order-item-loss-case.entity';
       CompanyNotificationSettings,
       Order,
       OrderItem,
+      // «Buyurtma tayyor» mijozga bir marta — oldingi o'tishlar jurnaldan.
+      OrderActivityLog,
       User,
       Customer,
       CustomerFollowUp,

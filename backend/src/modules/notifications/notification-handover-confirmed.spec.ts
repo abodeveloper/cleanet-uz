@@ -39,6 +39,7 @@ describe('PAYMENT_HANDOVER_CONFIRMED bildirishnomasi', () => {
     { findOne: async () => null } as never,
     // Quritish muddati sozlanmagan korxona (0 soat).
     { valueOf: async () => 0 } as never,
+    { count: async () => 0 } as never,
   );
 
   it('Click tasdig‘ida digital msg, usul va summa bor — naqd matniga tushmasin', async () => {
@@ -88,6 +89,7 @@ describe('PAYMENT_HANDOVER_REJECTED bildirishnomasi', () => {
     } as never,
     { findOne: async () => null } as never,
     { valueOf: async () => 0 } as never,
+    { count: async () => 0 } as never,
   );
 
   function rejectEvent(
@@ -156,6 +158,7 @@ describe('bildirishnoma tanasi', () => {
     { findOne: async () => null } as never,
     // Quritish muddati sozlanmagan korxona (0 soat).
     { valueOf: async () => 0 } as never,
+    { count: async () => 0 } as never,
   );
 
   it('kim tasdiqlagani — lavozim + ism bilan yoziladi', async () => {

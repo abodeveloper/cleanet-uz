@@ -57,6 +57,7 @@ describe('bildirishnoma auditoriyasi', () => {
     recipients,
     { findOne: async () => null } as never,
     { valueOf: async () => 0 } as never,
+    { count: async () => 0 } as never,
   );
 
   it('shoshilinchga olinganda ishchi va nazoratchi boshqa matn oladi', async () => {

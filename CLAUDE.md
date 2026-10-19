@@ -2297,6 +2297,37 @@ o'nlab haydovchi bor.
   xabarda (yangi buyurtma, tayinlash, yetkazish, eslatma, to'lov, qarz) —
   kerak. Sex/ombor/kassa ichidagi harakatda buyurtma raqami yetarli.
 
+### Mijoz yo'li — faqat mijoz uchun YANGILIK bo'lgan nuqtada
+
+Mijoz (korxona boti yoki SMS, `notifyCustomer`) oladi: haydovchi yo'lga
+chiqdi → **buyurtma tayyor** (tirik buyumlar soni + to'lanadigan qoldiq;
+o'zi oladiganga «olib ketishingiz mumkin», yetkaziladiganga «vaqtni
+kelishish uchun bog'lanamiz») → yetkazish vaqti belgilandi (FAQAT vaqt
+bo'lsa) / o'zgardi → yo'lda (to'lanadigan summa bilan) → yakunlandi (qarz
+qolgan bo'lsa aytiladi, baho tugmalari). Ombor eslatmasi mijozga faqat
+O'ZI olib ketadigan buyurtmada.
+
+Har yangi mijoz xabari uch savoldan o'tadi: mijoz uchun yangilikmi, rahbar
+hal qilmagan noaniq ma'lumotni olib ketmaydimi, shovqin emasmi. Shuning uchun
+ATAYLAB YO'Q:
+- **«Sexga qabul qilindi»** — gilamni mijoz o'zi bergan; qabuldagi «kelmadi»
+  nomuvofiqligi esa unga «2 ta buyum» bo'lib erta yetib borardi.
+- **Vaqtsiz «yetkazishga tayyor»** — «tayyor» xabarining takrori.
+- **Ikkinchi «tayyor»** — qayta yuvishdan keyin qayta qadoqlansa mijozga
+  qayta yuborilmaydi (`wasReadyBefore`, jurnaldan); operatorga — yuboriladi.
+- **Va'da muddati o'zgargani** — muddat mijozga aytilmaydi.
+
+- Faktlar KARTADA (`customerFacts` → `fact`/`card`), ikki tilda alohida
+  yig'iladi — sana va valyuta ham tilga bog'liq. SMS'da bitta qator.
+- **«Buyurtma tayyor» `ORDER_STATUS_CHANGED` (sex bosqichidan → `packaged`,
+  `becameReady`) dan chiqadi, buyum hodisasidan EMAS.** `moveOrderItems` har
+  buyumga hodisa yozadi va navbat ularni commitdan keyin ishlaydi: buyum
+  hodisasida tekshirilsa birga qadoqlangan N buyum N ta xabar berardi.
+  Ilgari mijozga bu xabar umuman yo'q edi (faqat operatorga).
+- SMS provayderi hali ulanmagan (`sms.channel.ts` log qiladi) — botga
+  ulanmagan mijoz amalda xabar olmaydi.
+Guard: `notifications/notification-customer-journey.spec.ts`.
+
 **Yangi matn qo'shsangiz ikkalasini qiling:**
 1. Kalitni `notifications/notification-messages.ts` (`NOTIFICATION_MESSAGE_KEYS`)
    ga qo'shing — router faqat shu turdagi kalitni yubora oladi (TypeScript).

@@ -1,0 +1,207 @@
+import {
+  NotificationChannel,
+  OrderActivityType,
+  OrderFulfillmentMode,
+  OrderLifecycleStatus,
+  OrderLogisticsMode,
+  UserRole,
+} from '../../common/enums';
+import { OrderActivityEvent } from '../../common/events/order-activity.event';
+import { Order } from '../../entities/order.entity';
+import { NotificationRouterService } from './notification-router.service';
+
+/**
+ * Mijoz yo'li: buyurtmaning har muhim nuqtasida mijoz xabar oladi.
+ *
+ * Ilgari buyurtma to'liq qadoqlanganda mijozga HECH NARSA bormasdi — u
+ * faqat yetkazish rejalashtirilganda bilardi, o'zi olib ketadigan mijoz
+ * esa umuman bilmasdi. «Buyurtma tayyor» xabari ham buyum hodisasidan
+ * chiqardi va bir nechta buyum birga qadoqlansa N marta ketardi.
+ */
+function order(overrides: Partial<Order> = {}): Order {
+  return {
+    id: 'order-1',
+    orderNumber: 7,
+    companyId: 'co-1',
+    fulfillmentMode: OrderFulfillmentMode.WORKSHOP,
+    deliveryMode: OrderLogisticsMode.DRIVER,
+    deliveryScheduledAt: null,
+    promisedAt: new Date('2026-10-23T13:00:00Z'),
+    customer: { fullName: 'Sardor Rahimov', telegramChatId: '555' },
+    totalAmount: '150000.00',
+    paidAmount: '50000.00',
+    waivedAmount: '0.00',
+    items: [
+      { itemStatus: OrderLifecycleStatus.PACKAGED },
+      { itemStatus: OrderLifecycleStatus.PACKAGED },
+      // Chiqib ketgan buyum sanalmaydi.
+      { itemStatus: OrderLifecycleStatus.CANCELLED },
+    ],
+    ...overrides,
+  } as unknown as Order;
+}
+
+function event(
+  activityType: OrderActivityType,
+  extra: Partial<OrderActivityEvent> = {},
+): OrderActivityEvent {
+  return {
+    companyId: 'co-1',
+    orderId: 'order-1',
+    activityType,
+    performedById: 'packager-1',
+    metadata: null,
+    ...extra,
+  };
+}
+
+const recipients = {
+  operatorsAndAdmins: async () => ['operator-1'],
+  byRole: async () => ['washer-1'],
+  actorById: async () => ({ name: 'Aziz', role: UserRole.PACKAGER }),
+} as never;
+
+const router = new NotificationRouterService(
+  recipients,
+  { findOne: async () => ({ id: 'co-1', name: 'Toza Gilam' }) } as never,
+  { valueOf: async () => 0 } as never,
+  { count: async () => 0 } as never,
+);
+
+const customerMessages = (r: Awaited<ReturnType<typeof router.resolve>>) =>
+  r.outbound.filter((m) => m.meta?.audience === 'customer');
+
+describe('Mijozga «buyurtma tayyor»', () => {
+  const ready = event(OrderActivityType.ORDER_STATUS_CHANGED, {
+    fromStatus: OrderLifecycleStatus.PACKAGING,
+    toStatus: OrderLifecycleStatus.PACKAGED,
+  });
+
+  it('oxirgi buyum qadoqlanganda mijozga xabar ketadi', async () => {
+    const r = await router.resolve(ready, order());
+    const [msg] = customerMessages(r);
+    expect(msg).toBeDefined();
+    expect(msg.channel).toBe(NotificationChannel.TELEGRAM);
+    expect(msg.topic).toBe('customer_ready');
+    expect(msg.text).toContain('#7 buyurtmangiz tayyor');
+    // Tirik buyumlar soni va to'lanadigan qoldiq (150 000 − 50 000).
+    expect(msg.text).toContain('Buyumlar soni: <b>2 ta</b>');
+    expect(msg.text).toContain('100 000');
+    // Vaqt kelishilmagan — keyingi qadam aytiladi.
+    expect(msg.text).toContain("bog'lanamiz");
+    expect(String(msg.meta?.textRu)).toContain('Заказ #7 готов');
+  });
+
+  it('o‘zi olib ketadigan mijozga «olib ketishingiz mumkin»', async () => {
+    const r = await router.resolve(
+      ready,
+      order({ deliveryMode: OrderLogisticsMode.CUSTOMER }),
+    );
+    const [msg] = customerMessages(r);
+    expect(msg.text).toContain('olib ketishingiz mumkin');
+    expect(msg.text).not.toContain("bog'lanamiz");
+  });
+
+  it('operatorga ham bitta «Buyurtma tayyor»', async () => {
+    const r = await router.resolve(ready, order());
+    expect(r.inApp.filter((n) => n.type === 'order_packaged')).toHaveLength(1);
+  });
+
+  it('buyum hodisasi «tayyor» xabarini YUBORMAYDI (takror bo‘lmasin)', async () => {
+    const r = await router.resolve(
+      event(OrderActivityType.ITEM_STATUS_CHANGED, {
+        fromStatus: OrderLifecycleStatus.PACKAGING,
+        toStatus: OrderLifecycleStatus.PACKAGED,
+      }),
+      order(),
+    );
+    expect(customerMessages(r)).toHaveLength(0);
+    expect(r.inApp.filter((n) => n.type === 'order_packaged')).toHaveLength(0);
+  });
+
+  it('yetkazishdan qaytib qayta qadoqlangan buyurtma qayta «tayyor» demaydi', async () => {
+    const r = await router.resolve(
+      event(OrderActivityType.ORDER_STATUS_CHANGED, {
+        fromStatus: OrderLifecycleStatus.PENDING_INTAKE,
+        toStatus: OrderLifecycleStatus.PACKAGED,
+      }),
+      order(),
+    );
+    expect(customerMessages(r)).toHaveLength(0);
+  });
+
+  it('Telegram bo‘lmasa SMS — bitta qatorda, ortiqcha nuqtasiz', async () => {
+    const r = await router.resolve(
+      ready,
+      order({
+        customer: { fullName: 'Ali', phoneNumber: '+998901112233' },
+      } as Partial<Order>),
+    );
+    const [msg] = r.outbound;
+    expect(msg.channel).toBe(NotificationChannel.SMS);
+    expect(msg.text).toMatch(/^\[Toza Gilam\] #7 buyurtmangiz tayyor\./);
+    expect(msg.text).not.toMatch(/\.\./);
+  });
+});
+
+describe('Sexga qabul — mijozga xabar YO‘Q', () => {
+  // Gilamni mijoz o'zi bergan — «sexga qabul qilindi» unga yangilik emas,
+  // «kelmadi» nomuvofiqligi esa rahbar hal qilmasdan unga yetib borardi.
+  it('PICKUP_ITEMS_RECORDED mijozga yuborilmaydi', async () => {
+    const r = await router.resolve(
+      event(OrderActivityType.PICKUP_ITEMS_RECORDED, {
+        metadata: { itemCount: 3 },
+      }),
+      order(),
+    );
+    expect(customerMessages(r)).toHaveLength(0);
+  });
+});
+
+describe('«Tayyor» mijozga BIR marta', () => {
+  it('qayta yuvishdan keyin qayta qadoqlansa mijozga ketmaydi, operatorga ketadi', async () => {
+    const seenBefore = new NotificationRouterService(
+      recipients,
+      { findOne: async () => ({ id: 'co-1', name: 'Toza Gilam' }) } as never,
+      { valueOf: async () => 0 } as never,
+      { count: async () => 1 } as never,
+    );
+    const r = await seenBefore.resolve(
+      event(OrderActivityType.ORDER_STATUS_CHANGED, {
+        fromStatus: OrderLifecycleStatus.PACKAGING,
+        toStatus: OrderLifecycleStatus.PACKAGED,
+      }),
+      order(),
+    );
+    expect(customerMessages(r)).toHaveLength(0);
+    expect(r.inApp.filter((n) => n.type === 'order_packaged')).toHaveLength(1);
+  });
+});
+
+describe('Mijozga «yetkazish vaqti belgilandi»', () => {
+  it('vaqt va to‘lanadigan summa bilan', async () => {
+    const r = await router.resolve(
+      event(OrderActivityType.DELIVERY_DRIVER_ASSIGNED, {
+        metadata: { isInitialSchedule: true },
+      }),
+      order({
+        deliveryDriverId: 'driver-1',
+        deliveryScheduledAt: new Date('2026-10-25T09:00:00Z'),
+      } as Partial<Order>),
+    );
+    const [msg] = customerMessages(r);
+    expect(msg.text).toContain('yetkazish vaqti belgilandi');
+    expect(msg.text).toContain('Vaqt:');
+    expect(msg.text).toContain("To'lanadi");
+  });
+
+  it('vaqtsiz rejalashtirishda xabar yo‘q — bu «tayyor» ning takrori bo‘lardi', async () => {
+    const r = await router.resolve(
+      event(OrderActivityType.DELIVERY_DRIVER_ASSIGNED, {
+        metadata: { isInitialSchedule: true },
+      }),
+      order({ deliveryDriverId: 'driver-1' } as Partial<Order>),
+    );
+    expect(customerMessages(r)).toHaveLength(0);
+  });
+});

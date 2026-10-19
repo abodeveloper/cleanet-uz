@@ -863,13 +863,13 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     examples: [
       {
         id: 'customer_delivery_ready',
-        text: 'Buyurtmangiz yetkazishga tayyor',
+        text: 'Yetkazish vaqti belgilandi — vaqt va to‘lanadigan summa',
         who: 'Mijoz (SMS/Telegram)',
         when: 'Yetkazish rejalashtirilganda',
       },
       {
         id: 'customer_delivery_en_route',
-        text: "Buyurtmangiz yetkazish uchun yo'lga chiqdi",
+        text: "Buyurtmangiz yo'lda — to'lanadigan summa bilan",
         who: 'Mijoz (SMS/Telegram)',
         when: 'Haydovchi yetkazishga chiqqanda',
       },
@@ -1133,6 +1133,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     channels: CUSTOMER_CHANNELS,
     examples: [
       {
+        id: 'customer_order_ready',
+        text: 'Buyurtmangiz tayyor — buyumlar soni va to‘lanadigan summa',
+        who: 'Mijoz (SMS/Telegram)',
+        when: 'Barcha buyumlar qadoqlanganda',
+      },
+      {
         id: 'customer_order_closed',
         text: 'Buyurtmangiz yakunlandi — rahmat!',
         who: 'Mijoz (SMS/Telegram)',
@@ -1140,15 +1146,15 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
       },
       {
         id: 'customer_storage_prior',
-        text: "Buyurtmangiz ertaga topshirishga tayyor bo'ladi",
+        text: 'Buyurtmangizni ertaga olib ketishingiz mumkin',
         who: 'Mijoz (SMS/Telegram)',
-        when: 'Ombordan topshirishga bir kun qolganda',
+        when: 'O‘zi olib ketadigan mijozga: kelishilgan sanadan bir kun oldin',
       },
       {
         id: 'customer_storage_today',
         text: 'Buyurtmangizni bugun olib ketishingiz mumkin',
         who: 'Mijoz (SMS/Telegram)',
-        when: 'Ombordan topshirish kuni',
+        when: 'O‘zi olib ketadigan mijozga: kelishilgan kuni',
       },
     ],
   },
