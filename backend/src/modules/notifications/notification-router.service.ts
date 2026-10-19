@@ -29,11 +29,13 @@ import {
 } from '../telegram-bot/telegram-copy';
 import {
   CUSTOMER_COPY,
+  cbtn,
   ratingKeyboard,
 } from '../telegram-bot/telegram-customer-copy';
 import { L, withBotLocale } from '../telegram-bot/telegram-locale';
 import {
   formatBusinessDate,
+  formatBusinessDay,
   formatSom as formatSomL,
 } from '../telegram-bot/telegram-order-format';
 import {
@@ -1168,6 +1170,12 @@ export class NotificationRouterService {
               (Number(order.paidAmount) || 0) -
               (Number(order.waivedAmount) || 0),
           );
+        const paid =
+          this.metaNum(event, 'paidAmount') ?? (Number(order.paidAmount) || 0);
+        const waived =
+          this.metaNum(event, 'waivedAmount') ??
+          (Number(order.waivedAmount) || 0);
+        const debtDueAt = debt > 0 ? this.metaStr(event, 'debtDueAt') : null;
         this.addWatchers(result, staff, {
           category: NotificationCategory.PAYMENT,
           type: event.activityType,
@@ -1192,19 +1200,53 @@ export class NotificationRouterService {
         await this.notifyCustomer(
           result,
           order,
-          {
-            uz: `#${n} buyurtmangiz yakunlandi. Xizmatimizdan foydalanganingiz uchun rahmat!`,
-            ru: `Заказ #${n} завершён. Спасибо, что выбрали нас!`,
-          },
+          debt > 0
+            ? {
+                uz: `#${n} buyurtmangiz yakunlandi — qarz qoldi`,
+                ru: `Заказ #${n} завершён — остался долг`,
+              }
+            : {
+                uz: `#${n} buyurtmangiz yakunlandi`,
+                ru: `Заказ #${n} завершён`,
+              },
           'customer_ready',
           {
-            // Qarz bilan yopilgan bo'lsa mijoz buni shu yerdan bilsin —
-            // aks holda birinchi xabar qarz eslatmasi bo'lib kelardi.
+            // Mijoz «nima uchun qancha to'ladim, qancha qoldi, qachongacha»
+            // ni SHU xabardan bilsin. Ilgari faqat «Qolgan qarz» turardi:
+            // jami, to'langani va to'lash muddati aytilmasdi. Raqamlar
+            // HODISADAN (`metaNum`) — buyurtma qatori eskirgan bo'lishi mumkin.
             facts: this.customerFacts(() => [
-              debt > 0
-                ? [L('Qolgan qarz', 'Остаток долга'), formatSomL(debt)]
+              total > 0 ? [L('Jami', 'Итого'), formatSomL(total)] : null,
+              paid > 0 ? [L('To‘landi', 'Оплачено'), formatSomL(paid)] : null,
+              waived > 0
+                ? [L('Kechildi', 'Списано'), formatSomL(waived)]
+                : null,
+              debt > 0 ? [L('Qarz', 'Долг'), formatSomL(debt)] : null,
+              debt > 0 && debtDueAt
+                ? [
+                    L('To‘lash muddati', 'Срок оплаты'),
+                    formatBusinessDay(debtDueAt) ?? '',
+                  ]
                 : null,
             ]),
+            note:
+              debt > 0
+                ? {
+                    uz: withBotLocale(
+                      'uz',
+                      () =>
+                        `${debtDueAt ? 'Qarzni muddatigacha to‘lashingizni so‘raymiz.' : 'Qarzni to‘lash vaqtini xodimimiz siz bilan kelishadi.'} Qarz holati — «${cbtn('ACCOUNT')}» bo‘limida.`,
+                    ),
+                    ru: withBotLocale(
+                      'ru',
+                      () =>
+                        `${debtDueAt ? 'Просим оплатить долг до срока.' : 'Время оплаты долга согласует наш сотрудник.'} Состояние долга — в разделе «${cbtn('ACCOUNT')}».`,
+                    ),
+                  }
+                : {
+                    uz: 'Xizmatimizdan foydalanganingiz uchun rahmat!',
+                    ru: 'Спасибо, что выбрали нас!',
+                  },
             ...(askRating
               ? {
                   telegramFooter: {

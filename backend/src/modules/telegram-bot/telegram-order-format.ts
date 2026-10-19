@@ -602,3 +602,39 @@ export function formatCustomerOrderDetail(order: Order): string {
   lines.push('', ...billingBlock(order));
   return lines.join('\n');
 }
+
+const UZ_MONTHS_FULL = [
+  'yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun',
+  'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr',
+];
+const RU_MONTHS_GEN = [
+  'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
+  'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря',
+];
+
+/**
+ * KUN (soatsiz) — qarz to'lash muddati kabi sanalar uchun: «20-oktabr
+ * (ertaga)» / «20 октября (завтра)». Soat ko'rsatilmaydi: muddat kun
+ * bo'yicha kelishiladi, `formatBusinessDate` esa «Ertaga 05:00» berardi.
+ */
+export function formatBusinessDay(
+  d: Date | string | null | undefined,
+  now: Date = new Date(),
+): string | null {
+  if (!d) return null;
+  const dt = d instanceof Date ? d : new Date(d);
+  if (Number.isNaN(dt.getTime())) return null;
+  const local = new Date(dt.getTime() + 5 * 60 * 60_000);
+  const day = local.getUTCDate();
+  const month = local.getUTCMonth();
+  const base = L(
+    `${day}-${UZ_MONTHS_FULL[month]}`,
+    `${day} ${RU_MONTHS_GEN[month]}`,
+  );
+  const target = businessDayKeyOf(dt);
+  if (target === businessDayKeyOf(now)) return `${base} (${L('bugun', 'сегодня')})`;
+  if (target === businessDayKeyOf(new Date(now.getTime() + 86_400_000))) {
+    return `${base} (${L('ertaga', 'завтра')})`;
+  }
+  return base;
+}

@@ -10931,7 +10931,7 @@ export const ru: TranslationSchema = {
         when: 'Когда все вещи упакованы',
       },
       customer_order_closed: {
-        text: 'Ваш заказ завершён — спасибо!',
+        text: 'Ваш заказ завершён — итог, оплачено, долг и срок оплаты',
         who: 'Клиент (SMS/Telegram)',
         when: 'Когда заказ полностью закрыт',
       },

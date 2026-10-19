@@ -12,6 +12,7 @@ import {
 } from 'typeorm';
 import {
   CustomerFollowUpStatus,
+  DomainAuditEntityType,
   FollowUpKind,
   LossCaseStatus,
   NotificationCategory,
@@ -25,6 +26,7 @@ import {
 import { Order } from '../../entities/order.entity';
 import { OrderItem } from '../../entities/order-item.entity';
 import { Customer } from '../../entities/customer.entity';
+import { DomainAuditLog } from '../../entities/domain-audit-log.entity';
 import { CustomerFollowUp } from '../../entities/customer-follow-up.entity';
 import { NotificationReminder } from '../../entities/notification-reminder.entity';
 import { OrderItemLossCase } from '../../entities/order-item-loss-case.entity';
@@ -36,7 +38,18 @@ import {
   businessDateTimeLabel,
   businessHour,
 } from '../../common/utils/business-time.util';
-import { COPY } from '../telegram-bot/telegram-copy';
+import {
+  card as factCard,
+  COPY,
+  esc,
+  fact,
+} from '../telegram-bot/telegram-copy';
+import { cbtn } from '../telegram-bot/telegram-customer-copy';
+import { L, withBotLocale } from '../telegram-bot/telegram-locale';
+import {
+  formatBusinessDay,
+  formatSom as formatSomL,
+} from '../telegram-bot/telegram-order-format';
 import { notificationEmoji } from './notification-emoji';
 import { actorLabelUz } from './notification-actor';
 import { CompanyTimingsService } from '../../common/services/company-timings.service';
@@ -245,13 +258,16 @@ export class NotificationSchedulerService {
       );
       const dateStr = businessDateKey(customer.debtDueAt);
 
-      // Muddatdan oldin ogohlantirish (sozlangan kun).
-      if (noticeDays > 0 && dateStr === noticeStr) {
+      // Muddatdan oldin ogohlantirish (sozlangan kun) — o'sha kuning
+      // sozlangan SOATIDA. Ilgari soatga qaramasdi: muddat «ertaga» qilib
+      // yopilsa eslatma yopilishdan 5 daqiqa keyin (kechasi ham) ketardi.
+      if (noticeDays > 0 && dateStr === noticeStr && nowHour >= reminderHour) {
         if (
-          await this.claim(
+          (await this.claim(
             customer.companyId,
             `debtPrior:${customer.id}:${dateStr}`,
-          )
+          )) &&
+          !(await this.debtDueSetToday(customer, todayStr))
         ) {
           await this.sendDebtReminder(customer, 'prior');
         }
@@ -259,15 +275,40 @@ export class NotificationSchedulerService {
       // Muddat kelgan kuni — sozlangan soatdan keyin (oldingisidan alohida).
       if (dateStr === todayStr && nowHour >= reminderHour) {
         if (
-          await this.claim(
+          (await this.claim(
             customer.companyId,
             `debtToday:${customer.id}:${dateStr}`,
-          )
+          )) &&
+          !(await this.debtDueSetToday(customer, todayStr))
         ) {
           await this.sendDebtReminder(customer, 'today');
         }
       }
     }
+  }
+
+  /**
+   * Muddat BUGUN qo'yilganmi — o'sha kuni eslatma ma'nosiz: rahbar va mijoz
+   * uni hozirgina kelishgan (yopilish xabarida muddat allaqachon aytilgan).
+   * Manba — nazorat jurnalidagi oxirgi `debt_due` yozuvi
+   * (`applyCustomerDebtDue`, `updateDebtDue`); alohida ustun kerak emas.
+   * Kalit allaqachon egallangan, ya'ni bu so'rov kuniga bir marta.
+   */
+  private async debtDueSetToday(
+    customer: Customer,
+    todayStr: string,
+  ): Promise<boolean> {
+    const last = await this.customerRepo.manager.findOne(DomainAuditLog, {
+      where: {
+        companyId: customer.companyId,
+        entityType: DomainAuditEntityType.CUSTOMER,
+        entityId: customer.id,
+        note: 'debt_due',
+      },
+      order: { createdAt: 'DESC' },
+      select: ['id', 'createdAt'],
+    });
+    return !!last && businessDateKey(last.createdAt) === todayStr;
   }
 
   private async sendDebtReminder(
@@ -278,7 +319,6 @@ export class NotificationSchedulerService {
       customer.companyId,
     );
     const amount = this.money(customer.debtBalance);
-    const amountRu = amount.replace(" so'm", ' сум');
 
     const inApp: RoutedNotification[] = staff.map((recipientId) => ({
       recipientId,
@@ -303,7 +343,40 @@ export class NotificationSchedulerService {
       },
     }));
 
+    // Mijozga: sarlavha + kartada qarz va muddat (yopilish xabari bilan bir
+    // xil shakl). Ilgari bitta quruq jumla edi va sana aytilmasdi.
     const outbound: RoutedOutbound[] = [];
+    const companyName = customer.company?.name ?? null;
+    const emoji = notificationEmoji({
+      type: 'debt_reminder',
+      topic: 'customer_debt',
+    });
+    const render = (locale: 'uz' | 'ru') =>
+      withBotLocale(locale, () =>
+        [
+          COPY.notify(
+            companyName,
+            stage === 'prior'
+              ? L('Qarzni to‘lash muddati ertaga', 'Срок оплаты долга — завтра')
+              : L('Bugun qarzni to‘lash muddati', 'Сегодня срок оплаты долга'),
+            null,
+            emoji,
+          ),
+          factCard([
+            fact(L('Qarz', 'Долг'), formatSomL(customer.debtBalance)),
+            fact(
+              L('To‘lash muddati', 'Срок оплаты'),
+              formatBusinessDay(customer.debtDueAt) ?? '',
+            ),
+          ]),
+          esc(
+            L(
+              `Qarz holati va to‘lov — «${cbtn('ACCOUNT')}» bo‘limida.`,
+              `Состояние долга и оплата — в разделе «${cbtn('ACCOUNT')}».`,
+            ),
+          ),
+        ].join('\n\n'),
+      );
     const debtSms =
       stage === 'prior'
         ? `Hurmatli mijoz, qarzingizni (${amount}) to'lash muddati ertaga tugaydi.`
@@ -313,24 +386,12 @@ export class NotificationSchedulerService {
         channel: NotificationChannel.TELEGRAM,
         topic: 'customer_debt',
         to: customer.telegramChatId,
-        text: COPY.notify(
-          customer.company?.name ?? null,
-          debtSms,
-          null,
-          notificationEmoji({ type: 'debt_reminder', topic: 'customer_debt' }),
-        ),
+        text: render('uz'),
         meta: {
           customerId: customer.id,
           audience: 'customer',
           // Mijoz botda ruscha tanlagan bo'lsa (`TelegramChannel` tanlaydi).
-          textRu: COPY.notify(
-            customer.company?.name ?? null,
-            stage === 'prior'
-              ? `Уважаемый клиент, срок оплаты долга (${amountRu}) истекает завтра.`
-              : `Уважаемый клиент, сегодня последний день оплаты долга (${amountRu}).`,
-            null,
-            notificationEmoji({ type: 'debt_reminder', topic: 'customer_debt' }),
-          ),
+          textRu: render('ru'),
         },
       });
     } else if (customer.phoneNumber) {

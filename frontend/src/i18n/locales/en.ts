@@ -10922,7 +10922,7 @@ export const en: TranslationSchema = {
         when: 'When all items are packed',
       },
       customer_order_closed: {
-        text: 'Your order is complete — thank you!',
+        text: 'Your order is complete — total, paid, debt and due date',
         who: 'Customer (SMS/Telegram)',
         when: 'When the order is fully closed',
       },

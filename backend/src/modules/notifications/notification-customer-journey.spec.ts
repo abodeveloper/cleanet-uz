@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
   NotificationChannel,
   OrderActivityType,
@@ -203,5 +205,55 @@ describe('Mijozga «yetkazish vaqti belgilandi»', () => {
       order({ deliveryDriverId: 'driver-1' } as Partial<Order>),
     );
     expect(customerMessages(r)).toHaveLength(0);
+  });
+});
+
+describe('Mijozga «yakunlandi» — qarz bilan', () => {
+  it('jami, to‘langan, qarz va to‘lash MUDDATI aytiladi', async () => {
+    const due = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+    const r = await new NotificationRouterService(
+      {
+        operatorsFinanceAndAdmins: async () => [],
+        actorById: async () => ({ name: 'A', role: UserRole.DRIVER }),
+      } as never,
+      { findOne: async () => ({ id: 'co-1', name: 'Toza Gilam' }) } as never,
+      { valueOf: async () => 0 } as never,
+      { count: async () => 0 } as never,
+    ).resolve(
+      event(OrderActivityType.ORDER_CLOSED, {
+        metadata: {
+          totalAmount: '280000.00',
+          paidAmount: '20000.00',
+          waivedAmount: '0.00',
+          debt: '260000.00',
+          debtDueAt: due,
+        },
+      }),
+      order({ customerRating: 5 } as Partial<Order>),
+    );
+    const [msg] = customerMessages(r);
+    expect(msg.text).toContain('qarz qoldi');
+    expect(msg.text).toContain('Jami: <b>280 000');
+    expect(msg.text).toContain('To‘landi: <b>20 000');
+    expect(msg.text).toContain('Qarz: <b>260 000');
+    expect(msg.text).toContain('To‘lash muddati');
+    expect(msg.text).toContain('Hisobim');
+    expect(String(msg.meta?.textRu)).toContain('Срок оплаты');
+  });
+});
+
+describe('Qarz eslatmasi — muddat qo‘yilgan kuni yuborilmaydi', () => {
+  it('soatga qaraydi va o‘sha kuni qo‘yilgan muddatni chetlaydi', () => {
+    const src = readFileSync(
+      resolve(__dirname, 'notification-scheduler.service.ts'),
+      'utf8',
+    );
+    const fn = src.slice(
+      src.indexOf('private async debtDueReminders('),
+      src.indexOf('private async debtDueSetToday('),
+    );
+    // «1 kun oldin» ham sozlangan soatda (ilgari yopilishdan 5 daqiqa keyin).
+    expect(fn).toMatch(/dateStr === noticeStr && nowHour >= reminderHour/);
+    expect((fn.match(/debtDueSetToday\(/g) ?? []).length).toBe(2);
   });
 });

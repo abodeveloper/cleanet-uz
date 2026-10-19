@@ -10995,7 +10995,7 @@ export const uzLatn = {
         when: 'Barcha buyumlar qadoqlanganda',
       },
       customer_order_closed: {
-        text: 'Buyurtmangiz yakunlandi — rahmat!',
+        text: 'Buyurtmangiz yakunlandi — jami, to‘langan, qarz va to‘lash muddati',
         who: 'Mijoz (SMS/Telegram)',
         when: 'Buyurtma to\'liq yopilganda',
       },

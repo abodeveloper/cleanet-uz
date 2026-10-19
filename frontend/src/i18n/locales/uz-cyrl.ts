@@ -10960,7 +10960,7 @@ export const uzCyrl: TranslationSchema = {
         when: 'Барча буюмлар қадоқланганда',
       },
       customer_order_closed: {
-        text: 'Буюртмангиз якунланди — раҳмат!',
+        text: 'Буюртмангиз якунланди — жами, тўланган, қарз ва тўлаш муддати',
         who: 'Мижоз (SMS/Telegram)',
         when: 'Буюртма тўлиқ ёпилганда',
       },

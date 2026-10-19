@@ -2303,9 +2303,16 @@ Mijoz (korxona boti yoki SMS, `notifyCustomer`) oladi: haydovchi yo'lga
 chiqdi → **buyurtma tayyor** (tirik buyumlar soni + to'lanadigan qoldiq;
 o'zi oladiganga «olib ketishingiz mumkin», yetkaziladiganga «vaqtni
 kelishish uchun bog'lanamiz») → yetkazish vaqti belgilandi (FAQAT vaqt
-bo'lsa) / o'zgardi → yo'lda (to'lanadigan summa bilan) → yakunlandi (qarz
-qolgan bo'lsa aytiladi, baho tugmalari). Ombor eslatmasi mijozga faqat
-O'ZI olib ketadigan buyurtmada.
+bo'lsa) / o'zgardi → yo'lda (to'lanadigan summa bilan) → yakunlandi (jami,
+to'langan, kechilgan, qarz va TO'LASH MUDDATI kartada; qarzda «Hisobim» ga
+yo'llanadi; baho tugmalari). Qarz eslatmasi ham shu shaklda (qarz + muddat
+kartada). Ombor eslatmasi mijozga faqat O'ZI olib ketadigan buyurtmada.
+
+**Qarz eslatmasi muddat QO'YILGAN kuni yuborilmaydi** (`debtDueSetToday`,
+manba — nazorat jurnalidagi oxirgi `debt_due`) va «N kun oldin» ham
+sozlangan SOATDA. Ilgari muddat «ertaga» qilib yopilsa «ertaga tugaydi»
+eslatmasi rahbarga va mijozga yopilishdan 5 daqiqa keyin (kechasi ham)
+ketardi — hozirgina kelishilgan narsa haqida.
 
 Har yangi mijoz xabari uch savoldan o'tadi: mijoz uchun yangilikmi, rahbar
 hal qilmagan noaniq ma'lumotni olib ketmaydimi, shovqin emasmi. Shuning uchun
