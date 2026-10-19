@@ -45,8 +45,8 @@ function useAppT(locale: CustomerAppLocale): T {
   return useCallback(
     (key, params) =>
       interpolate(
-        getNestedValue(resources[lang] as Record<string, unknown>, `customerApp.${key}`) ??
-          getNestedValue(resources['uz-Latn'] as Record<string, unknown>, `customerApp.${key}`) ??
+        getNestedValue(resources[lang] as Record<string, unknown>, key) ??
+          getNestedValue(resources['uz-Latn'] as Record<string, unknown>, key) ??
           key,
         params,
       ),
@@ -96,7 +96,7 @@ export function CustomerAppPage() {
     <div className="min-h-dvh bg-background text-foreground">
       <div className="mx-auto max-w-lg px-4 pb-10 pt-4">
         {boot.kind === 'loading' ? <LoadingState /> : null}
-        {boot.kind === 'outside' ? <CenterNote>{t('openInTelegram')}</CenterNote> : null}
+        {boot.kind === 'outside' ? <CenterNote>{t('customerApp.openInTelegram')}</CenterNote> : null}
         {boot.kind === 'error' ? (
           <Retry t={t} onRetry={() => setAttempt((n) => n + 1)} />
         ) : null}
@@ -121,7 +121,7 @@ export function CustomerAppPage() {
 }
 
 function money(t: T, amount: number) {
-  return t('som', { amount: formatNumber(Math.round(amount)) });
+  return t('customerApp.som', { amount: formatNumber(Math.round(amount)) });
 }
 
 function CenterNote({ children }: { children: React.ReactNode }) {
@@ -136,10 +136,10 @@ function Retry({ t, onRetry }: { t: T; onRetry: () => void }) {
   return (
     <div className="mt-24 flex flex-col items-center gap-3 text-center">
       <CircleAlert className="size-8 text-muted-foreground" />
-      <p className="text-sm">{t('error')}</p>
+      <p className="text-sm">{t('customerApp.error')}</p>
       <Button variant="outline" onClick={onRetry}>
         <RefreshCw className="size-4" />
-        {t('retry')}
+        {t('customerApp.retry')}
       </Button>
     </div>
   );
@@ -157,11 +157,11 @@ function NotLinked({
   return (
     <div className="mt-20 flex flex-col items-center gap-3 text-center">
       <p className="text-sm text-muted-foreground">{companyName}</p>
-      <h1 className="text-lg font-semibold">{t('notLinked.title')}</h1>
-      <p className="max-w-xs text-sm text-muted-foreground">{t('notLinked.text')}</p>
+      <h1 className="text-lg font-semibold">{t('customerApp.notLinked.title')}</h1>
+      <p className="max-w-xs text-sm text-muted-foreground">{t('customerApp.notLinked.text')}</p>
       <Button className="mt-2" onClick={() => webApp.close()}>
         <Send className="size-4" />
-        {t('notLinked.back')}
+        {t('customerApp.notLinked.back')}
       </Button>
     </div>
   );
@@ -206,7 +206,7 @@ function HomeScreen({
           </p>
         </div>
         {data.company.phone ? (
-          <Button asChild size="icon" variant="outline" aria-label={t('call')}>
+          <Button asChild size="icon" variant="outline" aria-label={t('customerApp.call')}>
             <a href={`tel:${data.company.phone}`}>
               <Phone className="size-4" />
             </a>
@@ -217,13 +217,13 @@ function HomeScreen({
       <AccountCard t={t} data={data} />
 
       {data.orders.length === 0 ? (
-        <CenterNote>{t('empty')}</CenterNote>
+        <CenterNote>{t('customerApp.empty')}</CenterNote>
       ) : null}
       {open.length ? (
-        <OrderSection t={t} title={t('sections.open')} orders={open} onOpen={openOrder} />
+        <OrderSection t={t} title={t('customerApp.sections.open')} orders={open} onOpen={openOrder} />
       ) : null}
       {closed.length ? (
-        <OrderSection t={t} title={t('sections.closed')} orders={closed} onOpen={openOrder} />
+        <OrderSection t={t} title={t('customerApp.sections.closed')} orders={closed} onOpen={openOrder} />
       ) : null}
     </div>
   );
@@ -236,31 +236,31 @@ function AccountCard({ t, data }: { t: T; data: CustomerAppOverview }) {
     <section className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card)]">
       {debt > 0 ? (
         <div>
-          <p className="text-sm text-muted-foreground">{t('account.debt')}</p>
+          <p className="text-sm text-muted-foreground">{t('customerApp.account.debt')}</p>
           <p className="text-2xl font-bold text-destructive tabular-nums">
             {money(t, debt)}
           </p>
           {debtDue ? (
             <p className="text-sm">
-              {t('account.debtDue')}: <b>{debtDue}</b>
+              {t('customerApp.account.debtDue')}: <b>{debtDue}</b>
             </p>
           ) : null}
-          <p className="mt-1 text-xs text-muted-foreground">{t('account.debtHint')}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{t('customerApp.account.debtHint')}</p>
         </div>
       ) : (
         <p className="flex items-center gap-2 font-semibold text-emerald-700 dark:text-emerald-400">
           <Check className="size-5" />
-          {t('account.noDebt')}
+          {t('customerApp.account.noDebt')}
         </p>
       )}
       {openDue > 0 ? (
         <p className="text-sm text-muted-foreground">
-          {t('account.openDue', { amount: money(t, openDue) })}
+          {t('customerApp.account.openDue', { amount: money(t, openDue) })}
         </p>
       ) : null}
       {canPayOnline && (debt > 0 || openDue > 0) ? (
         <InfoCallout tone="primary" size="sm">
-          {t('account.payHint')}
+          {t('customerApp.account.payHint')}
         </InfoCallout>
       ) : null}
     </section>
@@ -300,7 +300,7 @@ function OrderSection({
                 #{o.orderNumber} · {o.statusTitle}
               </span>
               <span className="block truncate text-xs text-muted-foreground">
-                {o.itemCount > 0 ? t('order.items', { count: o.itemCount }) : o.statusHint}
+                {o.itemCount > 0 ? t('customerApp.order.items', { count: o.itemCount }) : o.statusHint}
               </span>
             </span>
             <OrderMoney t={t} order={o} />
@@ -314,10 +314,10 @@ function OrderSection({
 
 function OrderMoney({ t, order }: { t: T; order: CustomerAppOrderSummary }) {
   if (order.cancelled) {
-    return <span className="text-xs text-muted-foreground">{t('order.cancelled')}</span>;
+    return <span className="text-xs text-muted-foreground">{t('customerApp.order.cancelled')}</span>;
   }
   if (order.total <= 0) {
-    return <span className="text-xs text-muted-foreground">{t('order.priceLater')}</span>;
+    return <span className="text-xs text-muted-foreground">{t('customerApp.order.priceLater')}</span>;
   }
   return (
     <span className="text-right">
@@ -336,9 +336,9 @@ function OrderMoney({ t, order }: { t: T; order: CustomerAppOrderSummary }) {
       >
         {order.remaining > 0
           ? order.closed
-            ? t('detail.debt')
-            : t('order.toPay')
-          : t('order.paidUp')}
+            ? t('customerApp.detail.debt')
+            : t('customerApp.order.toPay')
+          : t('customerApp.order.paidUp')}
       </span>
     </span>
   );
@@ -382,7 +382,7 @@ function OrderScreen({
     <div className="space-y-4">
       <header className="space-y-1">
         <h1 className="text-lg font-bold">
-          {t('order.title', { number: data.orderNumber })}
+          {t('customerApp.order.title', { number: data.orderNumber })}
         </h1>
         <p className="font-medium">
           <span aria-hidden>{data.emoji}</span> {data.statusTitle}
@@ -406,7 +406,7 @@ function Stages({ t, stages }: { t: T; stages: CustomerAppOrderDetail['stages'] 
   return (
     <section className="rounded-2xl border border-border bg-card p-4">
       <h2 className="mb-3 text-sm font-semibold text-muted-foreground">
-        {t('detail.stages')}
+        {t('customerApp.detail.stages')}
       </h2>
       <ol className="space-y-0">
         {stages.map((s, i) => (
@@ -454,10 +454,10 @@ function Items({ t, order }: { t: T; order: CustomerAppOrderDetail }) {
   return (
     <section className="rounded-2xl border border-border bg-card p-4">
       <h2 className="mb-2 text-sm font-semibold text-muted-foreground">
-        {t('detail.items')}
+        {t('customerApp.detail.items')}
       </h2>
       {order.items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t('detail.itemsEmpty')}</p>
+        <p className="text-sm text-muted-foreground">{t('customerApp.detail.itemsEmpty')}</p>
       ) : (
         <ul className="divide-y divide-border">
           {order.items.map((item, i) => (
@@ -479,7 +479,7 @@ function Items({ t, order }: { t: T; order: CustomerAppOrderDetail }) {
               </div>
               <p className="text-xs text-muted-foreground">
                 {item.terminal
-                  ? t(item.terminal === 'cancelled' ? 'detail.itemCancelled' : 'detail.itemLost')
+                  ? t(item.terminal === 'cancelled' ? 'customerApp.detail.itemCancelled' : 'customerApp.detail.itemLost')
                   : [item.measure, item.rate].filter(Boolean).join(/\d/.test(item.measure) ? ' × ' : ' · ')}
               </p>
             </li>
@@ -496,44 +496,44 @@ function Billing({ t, order }: { t: T; order: CustomerAppOrderDetail }) {
   if (order.total <= 0) {
     return (
       <section className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">
-        {t('detail.priceLater')}
+        {t('customerApp.detail.priceLater')}
       </section>
     );
   }
   const rows: [string, string, string?][] = [];
   if (subtotal > 0 && (discount > 0 || waived > 0)) {
-    rows.push([t('detail.subtotal'), money(t, subtotal)]);
+    rows.push([t('customerApp.detail.subtotal'), money(t, subtotal)]);
   }
-  if (discount > 0) rows.push([t('detail.discount'), `−${money(t, discount)}`]);
-  if (waived > 0) rows.push([t('detail.waived'), `−${money(t, waived)}`]);
+  if (discount > 0) rows.push([t('customerApp.detail.discount'), `−${money(t, discount)}`]);
+  if (waived > 0) rows.push([t('customerApp.detail.waived'), `−${money(t, waived)}`]);
 
   return (
     <section className="space-y-2 rounded-2xl border border-border bg-card p-4 text-sm">
-      <h2 className="font-semibold text-muted-foreground">{t('detail.billing')}</h2>
+      <h2 className="font-semibold text-muted-foreground">{t('customerApp.detail.billing')}</h2>
       {rows.map(([label, value]) => (
         <Row key={label} label={label} value={value} />
       ))}
-      <Row label={t('detail.total')} value={money(t, order.total)} strong />
-      <Row label={t('detail.paid')} value={money(t, order.paid)} />
+      <Row label={t('customerApp.detail.total')} value={money(t, order.total)} strong />
+      <Row label={t('customerApp.detail.paid')} value={money(t, order.paid)} />
       {order.remaining > 0 ? (
         <>
           <Row
-            label={order.closed ? t('detail.debt') : t('detail.toPay')}
+            label={order.closed ? t('customerApp.detail.debt') : t('customerApp.detail.toPay')}
             value={money(t, order.remaining)}
             strong
             tone={order.closed ? 'danger' : undefined}
           />
           {order.closed && debtDue ? (
-            <Row label={t('detail.debtDue')} value={debtDue} />
+            <Row label={t('customerApp.detail.debtDue')} value={debtDue} />
           ) : null}
           {!order.closed ? (
-            <p className="text-xs text-muted-foreground">{t('detail.payOnDelivery')}</p>
+            <p className="text-xs text-muted-foreground">{t('customerApp.detail.payOnDelivery')}</p>
           ) : null}
         </>
       ) : (
         <p className="flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-400">
           <Check className="size-4" />
-          {t('detail.fullyPaid')}
+          {t('customerApp.detail.fullyPaid')}
         </p>
       )}
     </section>
