@@ -296,8 +296,11 @@ function row(label: string, value: string): string {
 /**
  * Yopilgan buyurtmada reja emas, HAQIQIY yetkazilgan vaqt.
  * Aks holda «Ertaga» deb o‘tib ketgan reja ko‘rinib qolardi.
+ * Bot ham, Mini App ham shu bitta qarordan o‘qiydi.
  */
-function scheduleLine(order: Order): string | null {
+export function customerScheduleFact(
+  order: Order,
+): readonly [string, string] | null {
   const completed = order.status === OrderLifecycleStatus.COMPLETED;
   const deliveredAt = formatBusinessDate(order.deliveredAt);
   const deliveryAt = formatBusinessDate(order.deliveryScheduledAt);
@@ -307,16 +310,60 @@ function scheduleLine(order: Order): string | null {
 
   // «Topshirilgan» — o'zi olib ketgan mijozga ham to'g'ri («yetkazilgan» emas).
   if (completed && deliveredAt) {
-    return fact(L('Topshirilgan vaqt', 'Передано'), deliveredAt);
+    return [L('Topshirilgan vaqt', 'Передано'), deliveredAt];
   }
   // Yopilgan, lekin deliveredAt yo‘q — eskirgan reja «Ertaga» deb yolg‘on.
   if (completed) return null;
 
-  if (onSite && visitAt) return fact(L('Tashrif vaqti', 'Время визита'), visitAt);
-  if (deliveryAt) return fact(L('Yetkazish vaqti', 'Время доставки'), deliveryAt);
+  if (onSite && visitAt) return [L('Tashrif vaqti', 'Время визита'), visitAt];
+  if (deliveryAt) return [L('Yetkazish vaqti', 'Время доставки'), deliveryAt];
   // «Va'da muddati» — ichki atama; mijoz uchun javob: qachon tayyor.
-  if (promisedAt) return fact(L('Tayyor bo‘ladi', 'Будет готов'), promisedAt);
+  if (promisedAt) return [L('Tayyor bo‘ladi', 'Будет готов'), promisedAt];
   return null;
+}
+
+function scheduleLine(order: Order): string | null {
+  const f = customerScheduleFact(order);
+  return f ? fact(f[0], f[1]) : null;
+}
+
+export type CustomerItemView = {
+  name: string;
+  /** «2×3 m (6 m²)», «o‘lcham kutilmoqda». */
+  measure: string;
+  /** Birlik narxi: «11 000 so‘m/m²». */
+  rate: string | null;
+  /** Qator summasi; chiqib ketgan buyumda ham (chizilgan holda ko‘rsatiladi). */
+  sum: number;
+  /** Chiqib ketgan buyum — hisobga kirmaydi. */
+  terminal: 'cancelled' | 'lost' | null;
+};
+
+/** Buyum qatori — bot kartasi va Mini App bir xil hisobdan. */
+export function customerItemView(order: Order, item: OrderItem): CustomerItemView {
+  return {
+    name: item.service?.name ?? L('Xizmat', 'Услуга'),
+    measure: formatMeasure(item),
+    rate: itemUnitRate(order, item),
+    sum: itemLineTotal(order, item),
+    terminal: isTerminalItemStatus(item.itemStatus)
+      ? item.itemStatus === OrderLifecycleStatus.CANCELLED
+        ? 'cancelled'
+        : 'lost'
+      : null,
+  };
+}
+
+/** Chegirma jami (foiz + summa) — «Hisob» blokidagi qatorlar yig'indisi. */
+export function orderDiscountTotal(order: Order): number {
+  const subtotal = Number(order.subtotalAmount) || 0;
+  const { percent, amount } = resolveOrderDiscountInputs(order);
+  const { percentDeduction, amountDeduction } = computeOrderDiscountBreakdown(
+    subtotal,
+    percent,
+    amount,
+  );
+  return Math.max(0, percentDeduction + amountDeduction);
 }
 
 function agreedRules(order: Order): ServicePriceRule[] {

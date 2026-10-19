@@ -242,6 +242,7 @@ Muhim yo‘llar (qaysi sahifada nima bor):
 - /losses — Yo‘qotishlar (yo‘qolgan va sexga kelmagan buyumlar bo‘yicha ishlar; sozlanadigan amal — default faqat rahbar)
 - /attendance — Davomat (korxona yoqqan bo‘lsa hamma rolda: xodim ishga kelgani va ketganini yuz orqali belgilaydi va o‘z oyini ko‘radi; rahbar va menejerga «Bugun» taxtasi va «Tabel»)
 - /kiosk — Davomat qurilmasi (menyuda YO‘Q: sex eshigi oldidagi planshetda ochiq turadigan sahifa, xodim hisobiga kirmasdan yuzi bilan belgilaydi; qurilmani rahbar «Sozlamalar → Davomat» da ulaydi)
+- /tg/<korxona> — mijozning Telegram Mini App'i, «Kabinet» (menyuda YO‘Q: mijoz uni korxona botidagi «Kabinet» tugmasi bilan ochadi; faqat o‘qiydi — hisobi, qarzi va buyurtmalari bosqichlari bilan; to‘lov va baho botda qoladi; raqamini botga ulamagan mijozga «Raqamni ulashish» deydi)
 - /incentives — Rag‘batlar (Moliya guruhida: rag‘bat qoidalari, joriy davr holati va natijalar; yaratish faqat rahbar, kassir ko‘radi). Ilgari Sozlamalarda edi
 - /rewash — Qayta yuvish (Moliya guruhida, «Rag‘batlar» yonida): oy bo‘yicha qaytgan gilamlar, har xodimdan ushlangan summa (qat’iy jarima + qaytarilgan ish haqi), limit holati («Limit + jarima» da xodimning oxirgi N ta ishida necha ta bepul qaytish qoldi) va qaytarishlar ro‘yxati; qoidani o‘zgartirish shu sahifada, faqat rahbar, kassir ko‘radi. Ilgari qoida «Sozlamalar → Ish haqi tariflari» ichida edi
 - /settings — Profil, parol, Telegram, korxona/platforma sozlamalari

@@ -3471,6 +3471,31 @@ turardi. Endi backend havola holatini beradi (`onlineClickLinkState`:
   ochgan — hali to'lamagan» / «Mijoz hozir Click orqali to'layapti».
 Guard: `modules/payments/utils/click-link-state.spec.ts`.
 
+**Mini App — «Kabinet» (botning YONIDA, o'rnida emas).** Chat yaxshi
+qiladigan ish chatda qoladi: bildirishnomalar (chatda kelgani ko'rinadi),
+bir bosishli amallar (to'lash, baho), raqam ulashish. Mini App chat
+yomon qiladigan ishni oladi — hozircha FAQAT O'QISH: hisob (qarz va ochiq
+buyurtmalar qoldig'i alohida) va buyurtmalar bosqichlari bilan. Ikkinchi
+bosqich (buyurtma berish formasi) `customer_order_requests` ga yozadi.
+- Marshrut `/tg/:companyId/:orderNumber?` (`CustomerAppPage`, menyuda
+  YO'Q); bot menyusi tugmasi «Kabinet» (`setChatMenuButton`, saqlashda va
+  `CustomerBotHealer` da; `FRONTEND_URL` HTTPS bo'lmasa qo'yilmaydi).
+- Kimligi FAQAT `initData` imzosidan, KORXONA botining tokeni bilan
+  (`verifyTelegramInitData`, 24 soat). Keyin 12 soatlik MIJOZ tokeni —
+  xodim tokenidan boshqa sir (`JWT_SECRET:customer-app`) va auditoriya;
+  xodim strategiyasi uni tanimaydi. Raqami ulanmagan odamga token yo'q —
+  «Raqamni ulashish» ga yuboriladi.
+- Matnlar (holat, o'lcham, narx, sana) bot bilan BITTA manbadan:
+  `telegram-order-format.ts` (`customerFacingStatus`, `customerItemView`,
+  `customerScheduleFact`); bosqichlar — `customerStages` (mavjud bo'lmagan
+  qadam chizilmaydi: o'zi olib kelganda «Olib ketildi» yo'q).
+- Frontend umumiy `api` mijozini va til do'konini ISHLATMAYDI (xodim
+  tokeni va xodim tili aralashmasin); token faqat xotirada.
+Guardlar: `modules/customer-app/customer-app.spec.ts` (backend — imzo,
+bosqichlar, har so'rov korxona + mijoz bilan chegaralangan, yozish yo'q;
+frontend — ajratilganlik), `face-login-flow.spec.ts` (mijoz tokeni xodim
+siri bilan imzolanmaydi).
+
 **«Hisobim»da ikki raqam ALOHIDA:** `debtBalance` (yopilgan buyurtmalar
 qarzi) va ochiq buyurtmalar qoldig'i. Qo'shilsa mijoz hali olmagan gilami
 uchun «qarzdor» bo'lib ko'rinardi.

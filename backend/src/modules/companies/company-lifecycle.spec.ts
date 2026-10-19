@@ -92,6 +92,7 @@ function makeService(
     {} as never,
     {} as never,
     {} as never,
+    { get: () => undefined } as never,
   );
 
   return { service, company, deleted };

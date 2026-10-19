@@ -1,0 +1,49 @@
+import axios from 'axios';
+import type {
+  CustomerAppLocale,
+  CustomerAppOrderDetail,
+  CustomerAppOverview,
+  CustomerAppSession,
+} from '../types';
+
+/**
+ * Mijoz Telegram Mini App'i (faqat web).
+ *
+ * Umumiy `api` mijozidan ATAYLAB alohida: u xodim tokenini qo'shadi va 401
+ * da xodimni login sahifasiga yuboradi. Bu yerda xodim yo'q — mijoz tokeni
+ * Telegram imzosidan olinadi va faqat XOTIRADA turadi (ilova har ochilganda
+ * qayta beriladi).
+ */
+let token: string | null = null;
+
+const client = axios.create({
+  baseURL: import.meta.env.VITE_API_URL ?? '/api',
+});
+
+client.interceptors.request.use((config) => {
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+export const customerAppApi = {
+  session: async (companyId: string, initData: string) => {
+    const { data } = await client.post<CustomerAppSession>(
+      `/customer-app/${companyId}/session`,
+      { initData },
+    );
+    token = data.linked ? data.token : null;
+    return data;
+  },
+
+  overview: (lang: CustomerAppLocale) =>
+    client
+      .get<CustomerAppOverview>('/customer-app/me', { params: { lang } })
+      .then((r) => r.data),
+
+  order: (orderNumber: number, lang: CustomerAppLocale) =>
+    client
+      .get<CustomerAppOrderDetail>(`/customer-app/orders/${orderNumber}`, {
+        params: { lang },
+      })
+      .then((r) => r.data),
+};

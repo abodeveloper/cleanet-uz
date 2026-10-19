@@ -199,6 +199,7 @@ beforeAll(async () => {
     {} as never,
     {} as never,
     {} as never,
+    { get: () => undefined } as never,
   );
 
   await ds

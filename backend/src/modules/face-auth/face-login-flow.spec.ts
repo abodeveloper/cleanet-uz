@@ -25,10 +25,20 @@ describe('Yuz orqali kirish — token faqat bitta joyda beriladi', () => {
     )
       .split('\n')
       .filter((f) => f && !f.endsWith('.spec.ts'));
-    expect(hits.map((f) => f.replace(modules, ''))).toEqual([
+    // Mijoz Mini App tokeni — xodim tokeni EMAS: boshqa sir va auditoriya,
+    // xodim strategiyasi uni qabul qilmaydi (pastdagi test).
+    expect(hits.map((f) => f.replace(modules, '')).sort()).toEqual([
       '/auth/auth.service.ts',
+      '/customer-app/customer-app.service.ts',
     ]);
     expect(auth.match(/signAsync\(/g)).toHaveLength(1);
+  });
+
+  it('mijoz ilovasi tokeni xodim siri bilan IMZOLANMAYDI', () => {
+    const app = src('customer-app/customer-app.service.ts');
+    expect(app.match(/signAsync\(/g)).toHaveLength(1);
+    expect(app).toMatch(/secret: this\.secret, audience: AUDIENCE/);
+    expect(app).toMatch(/this\.secret = `\$\{getJwtSecret\(config\)\}:\$\{AUDIENCE\}`/);
   });
 
   it('yuz servisi token bermaydi', () => {

@@ -8,6 +8,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, IsNull, Not, Repository } from 'typeorm';
 import {
@@ -84,6 +85,8 @@ import {
   BOT_OWNED_ELSEWHERE_MESSAGE,
   companyBotDeepLink,
   companyHasCustomerBot,
+  CUSTOMER_APP_MENU_TEXT,
+  customerAppUrl,
   customerBotProfile,
   DEV_WEBHOOK_HOST,
 } from './company-telegram.util';
@@ -213,6 +216,7 @@ export class CompaniesService {
     private readonly platformSettings: PlatformSettingsService,
     private readonly faceAuth: FaceAuthService,
     private readonly sessions: SessionsService,
+    private readonly config: ConfigService,
   ) {}
 
   private companyAuditSnapshot(company: Company): Record<string, unknown> {
@@ -752,6 +756,23 @@ export class CompaniesService {
     return this.platformSettings.getPublicApiBaseUrl();
   }
 
+  /**
+   * Menyudagi «Kabinet» — mijozning buyurtmalari va hisobi (Mini App).
+   * HTTPS manzil bo'lmasa (lokal) tugmaga tegilmaydi.
+   */
+  private async syncCustomerAppButton(companyId: string, token: string) {
+    const url = customerAppUrl(this.config.get<string>('FRONTEND_URL'), companyId);
+    if (!url) return;
+    const res = await this.telegramApi.setChatMenuButton(
+      url,
+      CUSTOMER_APP_MENU_TEXT,
+      token,
+    );
+    if (!res.ok) {
+      this.logger.warn(`Company ${companyId}: setChatMenuButton — ${res.description}`);
+    }
+  }
+
   private async companyWebhookUrl(companyId: string): Promise<string | null> {
     const base = await this.publicApiBase();
     return base ? `${base}/telegram/webhook/company/${companyId}` : null;
@@ -831,6 +852,7 @@ export class CompaniesService {
       token,
     );
     await this.telegramApi.setMyCommands(CUSTOMER_BOT_COMMANDS.ru, token, 'ru');
+    await this.syncCustomerAppButton(company.id, token);
 
     const profile = customerBotProfile(company);
     const description = await this.telegramApi.setMyDescription(
@@ -940,6 +962,7 @@ export class CompaniesService {
 
       await this.telegramApi.setMyCommands(CUSTOMER_BOT_COMMANDS.uz, token);
       await this.telegramApi.setMyCommands(CUSTOMER_BOT_COMMANDS.ru, token, 'ru');
+      await this.syncCustomerAppButton(company.id, token);
 
       const profile = customerBotProfile(company);
       const fields: [

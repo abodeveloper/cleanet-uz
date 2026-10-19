@@ -273,6 +273,27 @@ export class TelegramApiService {
     return { ok: result.ok, description: result.description };
   }
 
+  /**
+   * Bot menyusi tugmasi: `url` bo'lsa Mini App'ni ochadi, `null` bo'lsa
+   * odatiy buyruqlar menyusiga qaytadi.
+   */
+  async setChatMenuButton(
+    url: string | null,
+    text: string,
+    tokenOverride?: string | null,
+  ): Promise<{ ok: boolean; description?: string }> {
+    const result = await this.callApi(
+      'setChatMenuButton',
+      {
+        menu_button: url
+          ? { type: 'web_app', text, web_app: { url } }
+          : { type: 'commands' },
+      },
+      tokenOverride,
+    );
+    return { ok: result.ok, description: result.description };
+  }
+
   async setMyDescription(
     description: string,
     tokenOverride?: string | null,

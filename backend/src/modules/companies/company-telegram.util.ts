@@ -21,6 +21,22 @@ export function companyBotDeepLink(
   return `https://t.me/${u}`;
 }
 
+/** Bot menyusidagi Mini App tugmasi — Telegram bitta matn beradi, ikki tilda tushunarli so'z. */
+export const CUSTOMER_APP_MENU_TEXT = 'Kabinet';
+
+/**
+ * Mijoz Mini App manzili. Telegram faqat HTTPS ni ochadi — lokal
+ * `http://localhost` bilan tugma qo'yilmaydi (null).
+ */
+export function customerAppUrl(
+  frontendUrl: string | null | undefined,
+  companyId: string,
+): string | null {
+  const base = frontendUrl?.trim().replace(/\/+$/, '');
+  if (!base || !/^https:\/\//i.test(base)) return null;
+  return `${base}/tg/${companyId}`;
+}
+
 /**
  * Korxona mijoz botining Telegram profili (tavsif, qisqa tavsif, nom) —
  * BITTA joyda: «Botni saqlash» ham, server ishga tushgandagi tekshiruv

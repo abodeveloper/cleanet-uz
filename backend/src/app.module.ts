@@ -38,6 +38,7 @@ import { PayrollModule } from './modules/payroll/payroll.module';
 import { LedgerModule } from './modules/ledger/ledger.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { TelegramBotModule } from './modules/telegram-bot/telegram-bot.module';
+import { CustomerAppModule } from './modules/customer-app/customer-app.module';
 import { TelephonyModule } from './modules/telephony/telephony.module';
 import { PlatformSettingsModule } from './modules/platform-settings/platform-settings.module';
 import { PlatformDashboardModule } from './modules/platform-dashboard/platform-dashboard.module';
@@ -88,6 +89,7 @@ import { SecurityAuditModule } from './common/services/security-audit.module';
     PlatformAuditModule,
     PlatformPaymentsModule,
     TelegramBotModule,
+    CustomerAppModule,
     TelephonyModule,
     AiAssistantModule,
     SmsModule,
