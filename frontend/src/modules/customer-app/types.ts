@@ -19,7 +19,16 @@ export interface CustomerAppOrderSummary {
   total: number;
   paid: number;
   remaining: number;
+  /** Yopilgan, hali baholanmagan (va baho yoqilgan) buyurtma. */
+  canRate: boolean;
 }
+
+export interface CustomerAppProgress {
+  stages: { title: string; state: 'done' | 'current' | 'todo' }[];
+  schedule: { label: string; value: string } | null;
+}
+
+export type CustomerAppActiveOrder = CustomerAppOrderSummary & CustomerAppProgress;
 
 export interface CustomerAppOverview {
   company: { name: string; logoUrl: string | null; phone: string | null };
@@ -32,12 +41,17 @@ export interface CustomerAppOverview {
     openDue: number;
     canPayOnline: boolean;
   };
+  active: CustomerAppActiveOrder[];
+  /** Operator hali ko'rmagan so'rov — ikkinchisi yuborilmaydi. */
+  request: { id: string; createdAt: string | null; services: string[] } | null;
+  /** Buyurtma berish yoqilgan va chat to'silmagan. */
+  ordering: boolean;
   orders: CustomerAppOrderSummary[];
 }
 
-export interface CustomerAppOrderDetail extends CustomerAppOrderSummary {
-  stages: { title: string; state: 'done' | 'current' | 'todo' }[];
-  schedule: { label: string; value: string } | null;
+export interface CustomerAppOrderDetail
+  extends CustomerAppOrderSummary,
+    CustomerAppProgress {
   items: {
     name: string;
     measure: string;
@@ -51,4 +65,45 @@ export interface CustomerAppOrderDetail extends CustomerAppOrderSummary {
     waived: number;
     debtDue: string | null;
   };
+  canPay: boolean;
+  rating: { stars: number; comment: string | null } | null;
 }
+
+export interface CustomerAppCatalogService {
+  id: string;
+  name: string;
+  /** «11 000 so‘m/m²» yoki `null` — narxi kelishiladi. */
+  price: string | null;
+}
+
+export interface CustomerAppCatalog {
+  workshop: CustomerAppCatalogService[];
+  onSite: CustomerAppCatalogService[];
+  contact: {
+    name: string;
+    phone: string | null;
+    address: string | null;
+    location: { lat: number; lng: number } | null;
+    description: string | null;
+    hours: string | null;
+    openNow: boolean | null;
+  };
+}
+
+export type CustomerAppRequestWhen = 'today' | 'tomorrow' | 'agree';
+
+export interface CustomerAppRequestInput {
+  fulfillmentMode: 'workshop' | 'on_site' | null;
+  serviceIds: string[];
+  location: { lat: number; lng: number } | null;
+  addressText: string | null;
+  when: CustomerAppRequestWhen;
+  comment: string | null;
+}
+
+/** Botdagi to'lov tugmalari bilan BITTA qaror (`resolvePayLink`). */
+export type CustomerAppPayResult =
+  | { kind: 'unavailable' }
+  | { kind: 'in_progress'; amount: number }
+  | { kind: 'gone'; paid: boolean }
+  | { kind: 'link'; url: string; amount: number; remaining: number };

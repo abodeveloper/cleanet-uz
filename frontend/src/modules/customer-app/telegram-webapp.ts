@@ -10,6 +10,14 @@ export interface TelegramWebApp {
   close(): void;
   setHeaderColor?(color: string): void;
   setBackgroundColor?(color: string): void;
+  /** Tashqi sahifa (Click to'lovi) — Telegram ichidagi brauzerda. */
+  openLink?(url: string): void;
+  showConfirm?(message: string, cb: (ok: boolean) => void): void;
+  HapticFeedback?: {
+    impactOccurred(style: 'light' | 'medium' | 'heavy' | 'rigid' | 'soft'): void;
+    notificationOccurred(type: 'error' | 'success' | 'warning'): void;
+    selectionChanged(): void;
+  };
   BackButton: {
     show(): void;
     hide(): void;

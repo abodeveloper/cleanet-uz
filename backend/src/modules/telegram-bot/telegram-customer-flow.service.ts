@@ -98,6 +98,12 @@ type OrderDraft = {
  */
 export const PAY_ALL_CALLBACK_PREFIX = 'payall:';
 
+export type PayLinkDecision =
+  | { kind: 'unavailable' }
+  | { kind: 'in_progress'; amount: number }
+  | { kind: 'gone'; paid: boolean }
+  | { kind: 'link'; orderId: string; url: string; amount: number; remaining: number };
+
 const PAYABLE_STATUSES: OrderLifecycleStatus[] = [
   OrderLifecycleStatus.PACKAGED,
   OrderLifecycleStatus.PENDING_STORAGE,
@@ -1011,17 +1017,16 @@ export class TelegramCustomerFlowService {
    * - aks holda (masalan avans so'rovi bekor qilingan) — «amalda emas».
    * Ilgari ikki tugma ikki xil ishlardi: «To'lash» haydovchining havolasini
    * butun qoldiqqa qayta yozardi, `cpay:` esa amaldagisini berardi.
+   *
+   * Mini App'ning «To'lash» i ham SHU qarorni chaqiradi — uchinchi tugma
+   * uchinchi qoida bo'lib qolmasin. `fullBalance` — mijozning ATAYLAB
+   * «Hammasini to'lash» tanlovi.
    */
-  async sendPayLink(
-    chatId: string,
+  async resolvePayLink(
+    customer: Customer,
     orderId: string,
-    customer: Customer | null,
-    opts: { fullBalance?: boolean } = {},
-  ): Promise<void> {
-    if (!customer) {
-      await this.api.sendMessage(chatId, CUSTOMER_COPY.needLink());
-      return;
-    }
+    opts: { fullBalance?: boolean; returnUrl: string | null },
+  ): Promise<PayLinkDecision> {
     const order = await this.orderRepo.findOne({
       where: {
         id: orderId,
@@ -1029,10 +1034,7 @@ export class TelegramCustomerFlowService {
         companyId: customer.companyId,
       },
     });
-    if (!order) {
-      await this.api.sendMessage(chatId, CUSTOMER_COPY.payUnavailable());
-      return;
-    }
+    if (!order) return { kind: 'unavailable' };
     const remaining = orderRemaining({
       total: Number(order.totalAmount) || 0,
       paid: Number(order.paidAmount) || 0,
@@ -1048,72 +1050,105 @@ export class TelegramCustomerFlowService {
     });
     const inProgress = pending.find((p) => p.externalPrepareId != null);
     if (inProgress) {
-      await this.api.sendMessage(
-        chatId,
-        CUSTOMER_COPY.payInProgress(formatSom(inProgress.amount)),
-      );
-      return;
+      return { kind: 'in_progress', amount: Number(inProgress.amount) || 0 };
     }
     const hasOpen = pending.length > 0;
     if (!hasOpen && !PAYABLE_STATUSES.includes(order.status)) {
       const paid = Number(order.totalAmount) > 0.5 && remaining <= 0.5;
-      await this.api.sendMessage(chatId, CUSTOMER_COPY.payRequestGone(paid));
-      return;
+      return { kind: 'gone', paid };
     }
 
-    const runtime = getTelegramBotRuntime();
-    const returnUrl = runtime?.botUsername
-      ? `https://t.me/${runtime.botUsername.replace(/^@/, '')}`
-      : null;
     try {
       const checkout = await TenantContext.run(
         { companyId: customer.companyId, userId: '', role: 'customer' },
         () =>
           this.payments.createOrderClickCheckout(order.id, {}, null, {
-            returnUrl,
+            returnUrl: opts.returnUrl,
             customerFullBalance: opts.fullBalance === true,
           }),
       );
-      const amount = Number(checkout.amount) || 0;
-      // Xodim qismini kelishgan (qolgani naqd) — ikki yo'l: kelishilgan
-      // summa yoki «Hammasini to'lash» (`payall:`), u havolani butun
-      // qoldiqqa almashtiradi. Hammasi bitta havola: to'lansa qolgan qism
-      // keyingi «To'lash» da yana taklif qilinadi.
-      const partial = amount + 0.5 < remaining;
-      await this.api.sendMessage(
-        chatId,
-        CUSTOMER_COPY.payLink(
-          formatSom(checkout.amount),
-          partial ? formatSom(remaining) : null,
-        ),
-        {
-          replyMarkup: this.api.inlineKeyboard([
-            [
-              {
-                text: partial
-                  ? CUSTOMER_COPY.payPartBtn(formatSom(checkout.amount))
-                  : CUSTOMER_COPY.payOpen(),
-                url: checkout.paymentUrl,
-                style: 'success',
-              },
-            ],
-            ...(partial
-              ? [
-                  [
-                    {
-                      text: CUSTOMER_COPY.payAllBtn(formatSom(remaining)),
-                      callback_data: `${PAY_ALL_CALLBACK_PREFIX}${order.id}`,
-                    },
-                  ],
-                ]
-              : []),
-          ]),
-        },
-      );
+      return {
+        kind: 'link',
+        orderId: order.id,
+        url: checkout.paymentUrl,
+        amount: Number(checkout.amount) || 0,
+        remaining,
+      };
     } catch (err) {
       if (!(err instanceof HttpException)) throw err;
-      this.logger.warn(`Bot Click checkout rad etildi: ${err.message}`);
-      await this.api.sendMessage(chatId, CUSTOMER_COPY.payUnavailable());
+      this.logger.warn(`Click checkout rad etildi: ${err.message}`);
+      return { kind: 'unavailable' };
     }
   }
+
+  async sendPayLink(
+    chatId: string,
+    orderId: string,
+    customer: Customer | null,
+    opts: { fullBalance?: boolean } = {},
+  ): Promise<void> {
+    if (!customer) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.needLink());
+      return;
+    }
+    const runtime = getTelegramBotRuntime();
+    const returnUrl = runtime?.botUsername
+      ? `https://t.me/${runtime.botUsername.replace(/^@/, '')}`
+      : null;
+    const d = await this.resolvePayLink(customer, orderId, {
+      fullBalance: opts.fullBalance,
+      returnUrl,
+    });
+    if (d.kind === 'unavailable') {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.payUnavailable());
+      return;
+    }
+    if (d.kind === 'in_progress') {
+      await this.api.sendMessage(
+        chatId,
+        CUSTOMER_COPY.payInProgress(formatSom(d.amount)),
+      );
+      return;
+    }
+    if (d.kind === 'gone') {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.payRequestGone(d.paid));
+      return;
+    }
+    // Xodim qismini kelishgan (qolgani naqd) — ikki yo'l: kelishilgan
+    // summa yoki «Hammasini to'lash» (`payall:`), u havolani butun
+    // qoldiqqa almashtiradi. Hammasi bitta havola: to'lansa qolgan qism
+    // keyingi «To'lash» da yana taklif qilinadi.
+    const partial = d.amount + 0.5 < d.remaining;
+    await this.api.sendMessage(
+      chatId,
+      CUSTOMER_COPY.payLink(
+        formatSom(d.amount),
+        partial ? formatSom(d.remaining) : null,
+      ),
+      {
+        replyMarkup: this.api.inlineKeyboard([
+          [
+            {
+              text: partial
+                ? CUSTOMER_COPY.payPartBtn(formatSom(d.amount))
+                : CUSTOMER_COPY.payOpen(),
+              url: d.url,
+              style: 'success',
+            },
+          ],
+          ...(partial
+            ? [
+                [
+                  {
+                    text: CUSTOMER_COPY.payAllBtn(formatSom(d.remaining)),
+                    callback_data: `${PAY_ALL_CALLBACK_PREFIX}${d.orderId}`,
+                  },
+                ],
+              ]
+            : []),
+        ]),
+      },
+    );
+  }
+
 }

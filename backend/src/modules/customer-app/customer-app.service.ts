@@ -1,4 +1,7 @@
 import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -9,15 +12,34 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { getJwtSecret } from '../../config/jwt.config';
 import {
+  OrderFulfillmentMode,
   OrderLifecycleStatus,
   isTerminalItemStatus,
 } from '../../common/enums';
+import {
+  isWithinCustomerHours,
+  sanitizeCustomerBotSettings,
+} from '../../common/settings/customer-bot';
+import { catalogUnitPrice } from '../../common/utils/order-pricing.util';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import { Order } from '../../entities/order.entity';
+import { Service } from '../../entities/service.entity';
 import { TelegramChatPref } from '../../entities/telegram-chat-pref.entity';
-import { companyHasCustomerBot } from '../companies/company-telegram.util';
+import {
+  companyBotDeepLink,
+  companyHasCustomerBot,
+} from '../companies/company-telegram.util';
 import { CompanyClickService } from '../click/company-click.service';
+import { CustomerBotRequestService } from '../telegram-bot/customer-bot-request.service';
+import { CustomerRatingService } from '../telegram-bot/customer-rating.service';
+import { hoursText } from '../telegram-bot/telegram-customer-copy';
+import { TelegramCustomerFlowService } from '../telegram-bot/telegram-customer-flow.service';
+import {
+  companyContactOf,
+  offersOnSite,
+  offersWorkshop,
+} from '../telegram-bot/telegram-customer-format';
 import {
   type BotLocale,
   isBotLocale,
@@ -28,7 +50,9 @@ import {
   customerFacingStatus,
   customerItemView,
   customerScheduleFact,
+  formatBusinessDate,
   formatBusinessDay,
+  formatUnitRate,
   orderDiscountTotal,
 } from '../telegram-bot/telegram-order-format';
 import { customerStages } from './customer-app-view';
@@ -38,8 +62,9 @@ import { verifyTelegramInitData } from './telegram-init-data';
 const AUDIENCE = 'customer-app';
 const TOKEN_TTL = '12h';
 const ORDERS_LIMIT = 30;
+/** Baho so'raladigan yopilgan buyurtma — undan eskisini mijoz eslamaydi. */
+const RATE_WINDOW_MS = 30 * 86_400_000;
 
-/** Yopilgan buyurtma — qoldig'i «to'lanadi» emas, qarz (botdagi «Hisobim» bilan bir xil). */
 const CLOSED: string[] = [
   OrderLifecycleStatus.COMPLETED,
   OrderLifecycleStatus.CANCELLED,
@@ -48,21 +73,36 @@ const CLOSED: string[] = [
 export type CustomerAppContext = {
   customerId: string;
   companyId: string;
+  /** Telegram foydalanuvchi id (shaxsiy chatda chat id ham shu). */
+  chatId: string;
 };
 
-type TokenPayload = { sub: string; cid: string };
+type TokenPayload = { sub: string; cid: string; chat: string };
+
+export type CustomerAppRequestInput = {
+  fulfillmentMode: OrderFulfillmentMode | null;
+  serviceIds: string[];
+  location: { lat: number; lng: number } | null;
+  addressText: string | null;
+  when: 'today' | 'tomorrow' | 'agree';
+  comment: string | null;
+};
 
 /**
- * Telegram Mini App — mijozning buyurtmalari va hisobi.
+ * Telegram Mini App — «Kabinet».
  *
- * FAQAT O'QISH. Kim ekani `initData` imzosidan (korxona botining tokeni
- * bilan), keyin qisqa muddatli MIJOZ tokeni. Bu token xodim API'siga
- * kira olmaydi: sir ham, auditoriya ham boshqa, xodim strategiyasi uni
- * umuman tanimaydi.
+ * Kim ekani `initData` imzosidan (korxona botining tokeni bilan), keyin
+ * qisqa muddatli MIJOZ tokeni. Bu token xodim API'siga kira olmaydi: sir
+ * ham, auditoriya ham boshqa, xodim strategiyasi uni umuman tanimaydi.
+ *
+ * Yozadigan amallar (so'rov, to'lov, baho) bot QOIDALARINI qayta
+ * ishlatadi — `CustomerBotRequestService.submit`,
+ * `TelegramCustomerFlowService.resolvePayLink`, `CustomerRatingService`.
+ * Ilova ikkinchi qoida yozmaydi: aks holda bot va ilova bitta so'rovni,
+ * bitta to'lovni ikki xil hal qilardi.
  *
  * Matnlar (holat nomi, o'lcham, narx, sana) bot bilan BITTA manbadan —
- * `telegram-order-format.ts`. Aks holda bot va ilova bitta buyurtmani
- * ikki xil aytardi.
+ * `telegram-order-format.ts`.
  */
 @Injectable()
 export class CustomerAppService {
@@ -72,17 +112,24 @@ export class CustomerAppService {
     config: ConfigService,
     private readonly jwt: JwtService,
     private readonly companyClick: CompanyClickService,
+    private readonly flow: TelegramCustomerFlowService,
+    private readonly requests: CustomerBotRequestService,
+    private readonly rating: CustomerRatingService,
     @InjectRepository(Company)
     private readonly companyRepo: Repository<Company>,
     @InjectRepository(Customer)
     private readonly customerRepo: Repository<Customer>,
     @InjectRepository(Order)
     private readonly orderRepo: Repository<Order>,
+    @InjectRepository(Service)
+    private readonly serviceRepo: Repository<Service>,
     @InjectRepository(TelegramChatPref)
     private readonly prefRepo: Repository<TelegramChatPref>,
   ) {
     this.secret = `${getJwtSecret(config)}:${AUDIENCE}`;
   }
+
+  // ─── Kirish ──────────────────────────────────────────────────────────
 
   /**
    * `initData` → mijoz tokeni. Raqami botga ulanmagan odamga token
@@ -106,7 +153,6 @@ export class CustomerAppService {
       ? pref.locale
       : localeFromTelegram(user.languageCode);
 
-    // Shaxsiy chatda chat id = foydalanuvchi id.
     const customer = await this.customerRepo.findOne({
       where: { companyId, telegramChatId: user.id },
       select: ['id'],
@@ -115,7 +161,7 @@ export class CustomerAppService {
     if (!customer) return { ...base, linked: false as const };
 
     const token = await this.jwt.signAsync(
-      { sub: customer.id, cid: companyId } satisfies TokenPayload,
+      { sub: customer.id, cid: companyId, chat: user.id } satisfies TokenPayload,
       { secret: this.secret, audience: AUDIENCE, expiresIn: TOKEN_TTL },
     );
     return { ...base, linked: true as const, token };
@@ -124,40 +170,53 @@ export class CustomerAppService {
   async resolve(authorization?: string): Promise<CustomerAppContext> {
     const token = authorization?.replace(/^Bearer\s+/i, '').trim();
     if (!token) throw new UnauthorizedException();
+    let p: TokenPayload;
     try {
-      const p = await this.jwt.verifyAsync<TokenPayload>(token, {
+      p = await this.jwt.verifyAsync<TokenPayload>(token, {
         secret: this.secret,
         audience: AUDIENCE,
       });
-      return { customerId: p.sub, companyId: p.cid };
     } catch {
       throw new UnauthorizedException();
     }
+    // Mijoz botdan uzilgan bo'lsa (raqam boshqa chatga ulangan) — eski
+    // token bilan uning ma'lumoti ochilmasin.
+    const still = await this.customerRepo.count({
+      where: { id: p.sub, companyId: p.cid, telegramChatId: p.chat },
+    });
+    if (!still) throw new UnauthorizedException();
+    return { customerId: p.sub, companyId: p.cid, chatId: p.chat };
   }
 
-  /** Bosh ekran: hisob va buyurtmalar ro'yxati. */
+  // ─── O'qish ──────────────────────────────────────────────────────────
+
+  /** Bosh ekran: hisob, faol buyurtmalar, ochiq so'rov va ro'yxat. */
   async overview(ctx: CustomerAppContext, locale: BotLocale) {
-    const [company, customer, orders, canPayOnline] = await Promise.all([
-      this.companyRepo.findOne({
-        where: { id: ctx.companyId },
-        select: ['id', 'name', 'logoUrl', 'phone', 'customerPhone'],
-      }),
-      this.customerRepo.findOne({
-        where: { id: ctx.customerId, companyId: ctx.companyId },
-        select: ['id', 'fullName', 'debtBalance', 'debtDueAt'],
-      }),
-      this.orderRepo.find({
-        where: { companyId: ctx.companyId, customerId: ctx.customerId },
-        relations: ['items'],
-        order: { orderNumber: 'DESC' },
-        take: ORDERS_LIMIT,
-      }),
-      this.companyClick.isCheckoutReady(ctx.companyId),
-    ]);
+    const [company, customer, orders, canPayOnline, pending, blocked] =
+      await Promise.all([
+        this.companyRepo.findOne({
+          where: { id: ctx.companyId },
+          select: ['id', 'name', 'logoUrl', 'phone', 'customerPhone', 'customerBotSettings'],
+        }),
+        this.customerRepo.findOne({
+          where: { id: ctx.customerId, companyId: ctx.companyId },
+          select: ['id', 'fullName', 'debtBalance', 'debtDueAt'],
+        }),
+        this.orderRepo.find({
+          where: { companyId: ctx.companyId, customerId: ctx.customerId },
+          relations: ['items'],
+          order: { orderNumber: 'DESC' },
+          take: ORDERS_LIMIT,
+        }),
+        this.companyClick.isCheckoutReady(ctx.companyId),
+        this.requests.pendingRequest(ctx.companyId, ctx.customerId),
+        this.requests.isChatBlocked(ctx.companyId, ctx.chatId),
+      ]);
     if (!customer || !company) throw new UnauthorizedException();
+    const settings = sanitizeCustomerBotSettings(company.customerBotSettings);
 
     return withBotLocale(locale, () => {
-      const list = orders.map((o) => this.summary(o));
+      const list = orders.map((o) => this.summary(o, settings.rating));
       const debt = Math.max(0, Number(customer.debtBalance) || 0);
       return {
         company: {
@@ -174,35 +233,63 @@ export class CustomerAppService {
             .reduce((sum, o) => sum + o.remaining, 0),
           canPayOnline,
         },
+        // Faol buyurtmalar — bosh ekrandagi katta karta: «gilamim qayerda?»
+        active: orders
+          .filter((o) => !CLOSED.includes(o.status))
+          .slice(0, 5)
+          .map((o) => {
+            const schedule = customerScheduleFact(o);
+            return {
+              ...this.summary(o, settings.rating),
+              stages: customerStages(o),
+              schedule: schedule ? { label: schedule[0], value: schedule[1] } : null,
+            };
+          }),
+        request: pending
+          ? {
+              id: pending.id,
+              createdAt: formatBusinessDate(pending.createdAt),
+              services: (pending.services ?? []).map((s) => s.name),
+            }
+          : null,
+        ordering: settings.ordering && !blocked,
         orders: list,
       };
     });
   }
 
   async order(ctx: CustomerAppContext, orderNumber: number, locale: BotLocale) {
-    const order = await this.orderRepo.findOne({
-      where: {
-        companyId: ctx.companyId,
-        customerId: ctx.customerId,
-        orderNumber,
-      },
-      relations: ['items', 'items.service', 'customer'],
-    });
+    const [order, company, canPayOnline] = await Promise.all([
+      this.orderRepo.findOne({
+        where: {
+          companyId: ctx.companyId,
+          customerId: ctx.customerId,
+          orderNumber,
+        },
+        relations: ['items', 'items.service', 'customer'],
+      }),
+      this.companyRepo.findOne({
+        where: { id: ctx.companyId },
+        select: ['id', 'customerBotSettings'],
+      }),
+      this.companyClick.isCheckoutReady(ctx.companyId),
+    ]);
     if (!order) throw new NotFoundException('Buyurtma topilmadi');
+    const settings = sanitizeCustomerBotSettings(company?.customerBotSettings);
 
     return withBotLocale(locale, () => {
       const items = [...(order.items ?? [])]
         .sort((a, b) => a.shortId.localeCompare(b.shortId))
         .map((i) => customerItemView(order, i));
       const schedule = customerScheduleFact(order);
-      const subtotal = Number(order.subtotalAmount) || 0;
+      const summary = this.summary(order, settings.rating);
       return {
-        ...this.summary(order),
+        ...summary,
         stages: customerStages(order),
         schedule: schedule ? { label: schedule[0], value: schedule[1] } : null,
         items,
         billing: {
-          subtotal,
+          subtotal: Number(order.subtotalAmount) || 0,
           discount: orderDiscountTotal(order),
           waived: Number(order.waivedAmount) || 0,
           debtDue:
@@ -210,16 +297,243 @@ export class CustomerAppService {
               ? formatBusinessDay(order.customer?.debtDueAt)
               : null,
         },
+        // Tugma faqat ishlaydigan joyda — server qarorni baribir o'zi qiladi.
+        canPay: canPayOnline && summary.remaining > 0 && !summary.cancelled,
+        rating:
+          order.customerRating != null
+            ? { stars: order.customerRating, comment: order.customerRatingComment }
+            : null,
       };
     });
   }
 
-  private summary(o: Order) {
+  /** Narxlar va aloqa — bot «💰 Narxlar» / «📞 Aloqa» bilan bir manbadan. */
+  async catalog(ctx: CustomerAppContext, locale: BotLocale) {
+    const [company, services] = await Promise.all([
+      this.companyRepo.findOne({
+        where: { id: ctx.companyId },
+        select: [
+          'id',
+          'name',
+          'phone',
+          'customerPhone',
+          'address',
+          'telegramBotDescription',
+          'attendanceRules',
+          'customerBotSettings',
+        ],
+      }),
+      this.activeServices(ctx.companyId),
+    ]);
+    if (!company) throw new UnauthorizedException();
+    const settings = sanitizeCustomerBotSettings(company.customerBotSettings);
+
+    return withBotLocale(locale, () => {
+      const contact = companyContactOf(company, settings.hours);
+      const priced = (mode: OrderFulfillmentMode, only: Service[]) =>
+        only.map((s) => {
+          const price = catalogUnitPrice(s, mode);
+          return {
+            id: s.id,
+            name: s.name,
+            price: Number.isFinite(price) && price > 0
+              ? formatUnitRate(price, s.unitType)
+              : null,
+          };
+        });
+      return {
+        workshop: priced(OrderFulfillmentMode.WORKSHOP, services.filter(offersWorkshop)),
+        onSite: priced(OrderFulfillmentMode.ON_SITE, services.filter(offersOnSite)),
+        contact: {
+          name: contact.name,
+          phone: contact.phone,
+          address: contact.address,
+          location: contact.location,
+          description: contact.description,
+          hours: contact.hours ? hoursText(contact.hours) : null,
+          openNow: isWithinCustomerHours(contact.hours),
+        },
+      };
+    });
+  }
+
+  // ─── Yozish ──────────────────────────────────────────────────────────
+
+  /**
+   * Buyurtma so'rovi — botdagi bilan AYNAN bir yo'l
+   * (`CustomerBotRequestService.submit`): «Botdan so'rovlar» ga tushadi,
+   * operatorga xabar ketadi, soxta so'rov to'sig'i va «bitta ochiq
+   * so'rov» qoidasi o'sha yerda.
+   */
+  async submitRequest(ctx: CustomerAppContext, input: CustomerAppRequestInput) {
+    const company = await this.companyRepo.findOne({
+      where: { id: ctx.companyId },
+      select: ['id', 'customerBotSettings'],
+    });
+    if (!sanitizeCustomerBotSettings(company?.customerBotSettings).ordering) {
+      throw new ForbiddenException('Buyurtma qabul qilinmaydi');
+    }
+    const customer = await this.customerRepo.findOne({
+      where: { id: ctx.customerId, companyId: ctx.companyId },
+      select: ['id', 'fullName', 'phoneNumber'],
+    });
+    if (!customer) throw new UnauthorizedException();
+
+    // Xizmatlar SERVERDAN: nomi muzlatiladi, boshqa korxonaniki yoki
+    // shu turda bajarilmaydigani tashlanadi — mijozga ishonilmaydi.
+    const all = await this.activeServices(ctx.companyId);
+    const mode = input.fulfillmentMode;
+    const fits = (s: Service) =>
+      mode === OrderFulfillmentMode.ON_SITE
+        ? offersOnSite(s)
+        : mode === OrderFulfillmentMode.WORKSHOP
+          ? offersWorkshop(s)
+          : true;
+    if (mode && !all.some(fits)) {
+      throw new BadRequestException('Bu yuvish turi mavjud emas');
+    }
+    const wanted = new Set(input.serviceIds);
+    const services = all
+      .filter((s) => wanted.has(s.id) && fits(s))
+      .map((s) => ({ id: s.id, name: s.name }));
+
+    const result = await this.requests.submit({
+      companyId: ctx.companyId,
+      chatId: ctx.chatId,
+      customerId: customer.id,
+      phone: customer.phoneNumber,
+      fullName: customer.fullName,
+      telegramUsername: null,
+      fulfillmentMode: mode,
+      services,
+      location: input.location,
+      addressText: input.addressText?.trim().slice(0, 300) || null,
+      when: input.when,
+      comment: input.comment?.trim().slice(0, 500) || null,
+    });
+    if (!result.ok && result.reason === 'blocked') {
+      throw new ForbiddenException('Buyurtma qabul qilinmaydi');
+    }
+    if (!result.ok) throw new ConflictException('Ochiq so‘rov bor');
+    return { ok: true as const, requestId: result.requestId };
+  }
+
+  async cancelRequest(ctx: CustomerAppContext, requestId: string) {
+    const ok = await this.requests.cancelByCustomer(
+      ctx.companyId,
+      ctx.customerId,
+      requestId,
+    );
+    if (!ok) throw new NotFoundException('So‘rov topilmadi');
+    return { ok: true as const };
+  }
+
+  /**
+   * «To'lash» — botdagi tugmalar bilan BITTA qaror
+   * (`TelegramCustomerFlowService.resolvePayLink`). Ilova faqat natijani
+   * ko'rsatadi va havolani ochadi.
+   */
+  async pay(ctx: CustomerAppContext, orderNumber: number, fullBalance: boolean) {
+    const [customer, order, company] = await Promise.all([
+      this.customerRepo.findOne({
+        where: { id: ctx.customerId, companyId: ctx.companyId },
+      }),
+      this.orderRepo.findOne({
+        where: {
+          companyId: ctx.companyId,
+          customerId: ctx.customerId,
+          orderNumber,
+        },
+        select: ['id'],
+      }),
+      this.companyRepo.findOne({
+        where: { id: ctx.companyId },
+        select: ['id', 'telegramBotUsername'],
+      }),
+    ]);
+    if (!customer) throw new UnauthorizedException();
+    if (!order) throw new NotFoundException('Buyurtma topilmadi');
+    if (!(await this.companyClick.isCheckoutReady(ctx.companyId))) {
+      return { kind: 'unavailable' as const };
+    }
+    const d = await this.flow.resolvePayLink(customer, order.id, {
+      fullBalance,
+      returnUrl: companyBotDeepLink(company?.telegramBotUsername),
+    });
+    if (d.kind !== 'link') return d;
+    return {
+      kind: 'link' as const,
+      url: d.url,
+      amount: d.amount,
+      remaining: d.remaining,
+    };
+  }
+
+  /**
+   * Baho — botdagi yulduzlar bilan bir xil (`CustomerRatingService`):
+   * bir marta, past bahoda izoh, sifat qo'ng'irog'i shu hodisadan.
+   * Ilovada yulduz va izoh BIRGA keladi, shuning uchun past baho hodisasi
+   * izoh bilan darhol yoziladi (botdagidek keyingi xabarni kutmaydi).
+   */
+  async rate(
+    ctx: CustomerAppContext,
+    orderNumber: number,
+    stars: number,
+    comment: string | null,
+  ) {
+    const company = await this.companyRepo.findOne({
+      where: { id: ctx.companyId },
+      select: ['id', 'customerBotSettings'],
+    });
+    if (!sanitizeCustomerBotSettings(company?.customerBotSettings).rating) {
+      throw new ForbiddenException('Baho o‘chirilgan');
+    }
+    const order = await this.orderRepo.findOne({
+      where: {
+        companyId: ctx.companyId,
+        customerId: ctx.customerId,
+        orderNumber,
+      },
+      select: ['id'],
+    });
+    if (!order) throw new NotFoundException('Buyurtma topilmadi');
+    const res = await this.rating.rate(ctx.customerId, order.id, stars);
+    if (res === 'not_found') throw new BadRequestException('Baholab bo‘lmaydi');
+    if (res === 'already') throw new ConflictException('Allaqachon baholangan');
+    const text = comment?.trim() || null;
+    // Past baho — hodisa izoh bilan (yo'q bo'lsa izohsiz) shu yerda yoziladi;
+    // yuqori bahoda izoh ixtiyoriy qo'shimcha.
+    if (res === 'ask_comment' || text) {
+      await this.rating.comment(ctx.customerId, order.id, text);
+    }
+    return { ok: true as const };
+  }
+
+  // ─── Yordamchilar ────────────────────────────────────────────────────
+
+  private activeServices(companyId: string) {
+    return this.serviceRepo.find({
+      where: { companyId, isActive: true },
+      select: [
+        'id',
+        'name',
+        'pricePerUnit',
+        'onSitePricePerUnit',
+        'unitType',
+        'fulfillmentScope',
+      ],
+      order: { name: 'ASC' },
+    });
+  }
+
+  private summary(o: Order, ratingEnabled: boolean) {
     const st = customerFacingStatus(o.status, o.fulfillmentMode);
     const total = Number(o.totalAmount) || 0;
     const paid = Number(o.paidAmount) || 0;
     const waived = Number(o.waivedAmount) || 0;
     const remaining = Math.max(0, total - paid - waived);
+    const completed = o.status === OrderLifecycleStatus.COMPLETED;
+    const doneAt = o.completedAt ?? o.deliveredAt;
     return {
       orderNumber: o.orderNumber,
       createdAt: o.createdAt,
@@ -235,6 +549,11 @@ export class CustomerAppService {
       total,
       paid,
       remaining: remaining > 0.5 ? remaining : 0,
+      canRate:
+        ratingEnabled &&
+        completed &&
+        o.customerRating == null &&
+        (!doneAt || Date.now() - new Date(doneAt).getTime() < RATE_WINDOW_MS),
     };
   }
 }

@@ -1,6 +1,9 @@
 import axios from 'axios';
 import type {
+  CustomerAppCatalog,
   CustomerAppLocale,
+  CustomerAppPayResult,
+  CustomerAppRequestInput,
   CustomerAppOrderDetail,
   CustomerAppOverview,
   CustomerAppSession,
@@ -38,6 +41,32 @@ export const customerAppApi = {
   overview: (lang: CustomerAppLocale) =>
     client
       .get<CustomerAppOverview>('/customer-app/me', { params: { lang } })
+      .then((r) => r.data),
+
+  catalog: (lang: CustomerAppLocale) =>
+    client
+      .get<CustomerAppCatalog>('/customer-app/catalog', { params: { lang } })
+      .then((r) => r.data),
+
+  submitRequest: (input: CustomerAppRequestInput) =>
+    client
+      .post<{ ok: true; requestId: string }>('/customer-app/requests', input)
+      .then((r) => r.data),
+
+  cancelRequest: (id: string) =>
+    client.delete<{ ok: true }>(`/customer-app/requests/${id}`).then((r) => r.data),
+
+  pay: (orderNumber: number, full = false) =>
+    client
+      .post<CustomerAppPayResult>(`/customer-app/orders/${orderNumber}/pay`, { full })
+      .then((r) => r.data),
+
+  rate: (orderNumber: number, stars: number, comment: string | null) =>
+    client
+      .post<{ ok: true }>(`/customer-app/orders/${orderNumber}/rating`, {
+        stars,
+        comment,
+      })
       .then((r) => r.data),
 
   order: (orderNumber: number, lang: CustomerAppLocale) =>

@@ -11,7 +11,9 @@ import { describe, expect, it } from 'vitest';
  * mijoz tiliga almashib qolishi mumkin edi.
  */
 const read = (rel: string) => readFileSync(resolve(__dirname, rel), 'utf8');
-const page = read('../../pages/CustomerAppPage.tsx');
+const page = ['CustomerAppPage', 'shared', 'home', 'orders', 'info', 'new-order']
+  .map((f) => read(`../../pages/customer-app/${f}.tsx`))
+  .join('\n');
 const api = read('api/customer-app.api.ts');
 
 describe('Mijoz Mini App — xodim qatlamidan ajratilgan', () => {
@@ -27,7 +29,7 @@ describe('Mijoz Mini App — xodim qatlamidan ajratilgan', () => {
   it('marshrut sessiyasiz ochiladi', () => {
     const app = read('../../App.tsx');
     expect(app).toMatch(
-      /<Route path="\/tg\/:companyId\/:orderNumber\?" element={<CustomerAppPage \/>} \/>/,
+      /<Route path="\/tg\/:companyId\/\*" element={<CustomerAppPage \/>} \/>/,
     );
   });
 });

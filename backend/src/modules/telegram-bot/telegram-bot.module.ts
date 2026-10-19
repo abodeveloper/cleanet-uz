@@ -70,6 +70,14 @@ import { PlatformTelegramController } from './platform-telegram.controller';
     TelegramCustomerBotService,
     CustomerPayLinkService,
   ],
-  exports: [TelegramApiService, TelegramBotService, TelegramLinkService],
+  exports: [
+    TelegramApiService,
+    TelegramBotService,
+    TelegramLinkService,
+    // Mijoz Mini App'i bot qoidalarini qayta ishlatadi (so'rov, to'lov, baho).
+    TelegramCustomerFlowService,
+    CustomerBotRequestService,
+    CustomerRatingService,
+  ],
 })
 export class TelegramBotModule {}

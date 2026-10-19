@@ -64,7 +64,7 @@ import { LossesPage } from '@/pages/LossesPage';
 import { OrderRequestsPage } from '@/pages/OrderRequestsPage';
 import { AttendancePage } from '@/pages/AttendancePage';
 import { KioskPage } from '@/pages/KioskPage';
-import { CustomerAppPage } from '@/pages/CustomerAppPage';
+import { CustomerAppPage } from '@/pages/customer-app/CustomerAppPage';
 import { IncentivesPage } from '@/pages/IncentivesPage';
 import { IncentiveDetailPage } from '@/pages/IncentiveDetailPage';
 import { LossCaseDetailPage } from '@/pages/LossCaseDetailPage';
@@ -140,7 +140,7 @@ function AppRoutes() {
       {/* Korxonadagi davomat qurilmasi — xodim sessiyasisiz, o'z kaliti bilan. */}
       <Route path="/kiosk" element={<KioskPage />} />
       {/* Mijozning Telegram Mini App'i — xodim sessiyasisiz, Telegram imzosi bilan. */}
-      <Route path="/tg/:companyId/:orderNumber?" element={<CustomerAppPage />} />
+      <Route path="/tg/:companyId/*" element={<CustomerAppPage />} />
       <Route
         path="/"
         element={

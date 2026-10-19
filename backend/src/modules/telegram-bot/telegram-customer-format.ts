@@ -9,6 +9,8 @@ import {
   ServiceFulfillmentScope,
 } from '../../common/enums';
 import type { CustomerBotHours } from '../../common/settings/customer-bot';
+import { resolveAttendanceRules } from '../../common/settings/attendance-rules';
+import type { Company } from '../../entities/company.entity';
 import { catalogUnitPrice } from '../../common/utils/order-pricing.util';
 import { card, esc, fact, muted, title } from './telegram-copy';
 import { hoursText } from './telegram-customer-copy';
@@ -204,6 +206,29 @@ export type CompanyContact = {
   description: string | null;
   hours: CustomerBotHours | null;
 };
+
+/**
+ * Korxona aloqasi — bot «📞 Aloqa» si ham, Mini App ham shundan. Sex
+ * nuqtasi davomat sozlamasida bir marta xaritada belgilanadi: mijozga
+ * «qayerga olib boraman?» degan savolga javob shu nuqta.
+ */
+export function companyContactOf(
+  company: Pick<
+    Company,
+    'name' | 'phone' | 'customerPhone' | 'address' | 'telegramBotDescription' | 'attendanceRules'
+  >,
+  hours: CustomerBotHours | null,
+): CompanyContact {
+  const location = resolveAttendanceRules(company.attendanceRules).location;
+  return {
+    name: company.name?.trim() || L('Korxona', 'Компания'),
+    phone: company.customerPhone?.trim() || company.phone?.trim() || null,
+    address: company.address?.trim() || null,
+    location: location ? { lat: location.lat, lng: location.lng } : null,
+    description: company.telegramBotDescription?.trim() || null,
+    hours,
+  };
+}
 
 export function companyMapUrl(location: { lat: number; lng: number }): string {
   return `https://www.google.com/maps?q=${location.lat},${location.lng}`;

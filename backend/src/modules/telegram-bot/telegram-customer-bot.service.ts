@@ -3,7 +3,6 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Not, Repository } from 'typeorm';
 import { OrderLifecycleStatus } from '../../common/enums';
-import { resolveAttendanceRules } from '../../common/settings/attendance-rules';
 import { isWithinCustomerHours } from '../../common/settings/customer-bot';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
@@ -40,6 +39,7 @@ import {
   formatCompanyContact,
   formatCustomerAccount,
   formatServiceCatalog,
+  companyContactOf,
 } from './telegram-customer-format';
 import {
   findCustomersByPhone,
@@ -769,17 +769,7 @@ export class TelegramCustomerBotService {
       ],
     });
     if (!company) return null;
-    // Sex nuqtasi davomat sozlamasida bir marta xaritada belgilanadi —
-    // mijozga «qayerga olib boraman?» degan savolga javob shu nuqta.
-    const location = resolveAttendanceRules(company.attendanceRules).location;
     const settings = await this.flow.settingsFor(companyId);
-    return {
-      name: company.name?.trim() || L('Korxona', 'Компания'),
-      phone: company.customerPhone?.trim() || company.phone?.trim() || null,
-      address: company.address?.trim() || null,
-      location: location ? { lat: location.lat, lng: location.lng } : null,
-      description: company.telegramBotDescription?.trim() || null,
-      hours: settings.hours,
-    };
+    return companyContactOf(company, settings.hours);
   }
 }

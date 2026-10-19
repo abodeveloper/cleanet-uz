@@ -3472,29 +3472,45 @@ turardi. Endi backend havola holatini beradi (`onlineClickLinkState`:
 Guard: `modules/payments/utils/click-link-state.spec.ts`.
 
 **Mini App — «Kabinet» (botning YONIDA, o'rnida emas).** Chat yaxshi
-qiladigan ish chatda qoladi: bildirishnomalar (chatda kelgani ko'rinadi),
-bir bosishli amallar (to'lash, baho), raqam ulashish. Mini App chat
-yomon qiladigan ishni oladi — hozircha FAQAT O'QISH: hisob (qarz va ochiq
-buyurtmalar qoldig'i alohida) va buyurtmalar bosqichlari bilan. Ikkinchi
-bosqich (buyurtma berish formasi) `customer_order_requests` ga yozadi.
-- Marshrut `/tg/:companyId/:orderNumber?` (`CustomerAppPage`, menyuda
-  YO'Q); bot menyusi tugmasi «Kabinet» (`setChatMenuButton`, saqlashda va
+qiladigan ish chatda qoladi: bildirishnomalar (chatda kelgani ko'rinadi)
+va raqam ulashish. Mini App chat yomon qiladigan ishni oladi. Tablar:
+Bosh (faol buyurtmalar bosqich chizig'i bilan — «gilamim qayerda?»,
+ochiq so'rov, «Buyurtma berish», hisob, baholanmaganlar), Buyurtmalar,
+Narxlar, Aloqa; ichki ekranlar — buyurtma tafsiloti va yangi buyurtma
+(Telegram «Orqaga» tugmasi bilan).
+- Marshrut `/tg/:companyId/*` (`pages/customer-app/`, menyuda YO'Q); bot
+  menyusi tugmasi «Kabinet» (`setChatMenuButton`, saqlashda va
   `CustomerBotHealer` da; `FRONTEND_URL` HTTPS bo'lmasa qo'yilmaydi).
 - Kimligi FAQAT `initData` imzosidan, KORXONA botining tokeni bilan
-  (`verifyTelegramInitData`, 24 soat). Keyin 12 soatlik MIJOZ tokeni —
-  xodim tokenidan boshqa sir (`JWT_SECRET:customer-app`) va auditoriya;
-  xodim strategiyasi uni tanimaydi. Raqami ulanmagan odamga token yo'q —
-  «Raqamni ulashish» ga yuboriladi.
-- Matnlar (holat, o'lcham, narx, sana) bot bilan BITTA manbadan:
+  (`verifyTelegramInitData`, 24 soat). Keyin 12 soatlik MIJOZ tokeni
+  (`sub` + `cid` + `chat`) — xodim tokenidan boshqa sir
+  (`JWT_SECRET:customer-app`) va auditoriya. Har so'rovda mijoz o'sha
+  chatga hali ULANGANI tekshiriladi (botdan uzilsa eski token o'ladi).
+  Raqami ulanmagan odamga token yo'q — «Raqamni ulashish» ga yuboriladi.
+- **YOZISH faqat bot QOIDALARI orqali — ikkinchi qoida yozilmaydi:**
+  so'rov — `CustomerBotRequestService.submit` («Botdan so'rovlar»,
+  soxta so'rov to'sig'i, bitta ochiq so'rov); to'lov —
+  `TelegramCustomerFlowService.resolvePayLink` (botdagi `pay:`/`cpay:`
+  bilan BITTA qaror: xodim kelishgan qismli havola o'zgarmaydi,
+  «Hammasini to'lash» — ATAYLAB tanlov; ilovada ikki tugma); baho —
+  `CustomerRatingService` (yulduz va izoh BIRGA keladi, past baho
+  hodisasi darhol izoh bilan yoziladi → sifat qo'ng'irog'i). Xizmat nomi
+  va narxi SERVERDAN, mijoz faqat id yuboradi.
+- Matnlar (holat, o'lcham, narx, sana, aloqa) bot bilan BITTA manbadan:
   `telegram-order-format.ts` (`customerFacingStatus`, `customerItemView`,
-  `customerScheduleFact`); bosqichlar — `customerStages` (mavjud bo'lmagan
-  qadam chizilmaydi: o'zi olib kelganda «Olib ketildi» yo'q).
+  `customerScheduleFact`), `companyContactOf`, `hoursText`; bosqichlar —
+  `customerStages` (mavjud bo'lmagan qadam chizilmaydi).
+- Buyurtma formasida hamma qadam IXTIYORIY (botdagidek): operator baribir
+  qo'ng'iroq qiladi; majburlansa mijoz o'ylamay biror narsa tanlardi.
 - Frontend umumiy `api` mijozini va til do'konini ISHLATMAYDI (xodim
-  tokeni va xodim tili aralashmasin); token faqat xotirada.
+  tokeni va xodim tili aralashmasin); token faqat xotirada; tarjima
+  kalitlari kodda TO'LIQ (`customerApp.…`) — `check-i18n-keys` shunday
+  izlaydi (qisqa kalit build'ni yiqitgan).
 Guardlar: `modules/customer-app/customer-app.spec.ts` (backend — imzo,
-bosqichlar, har so'rov korxona + mijoz bilan chegaralangan, yozish yo'q;
-frontend — ajratilganlik), `face-login-flow.spec.ts` (mijoz tokeni xodim
-siri bilan imzolanmaydi).
+bosqichlar, har endpoint token bilan, so'rovlar korxona + mijoz bilan
+chegaralangan, bazaga o'zi yozmaydi, uzilgan mijoz tokeni; frontend —
+ajratilganlik), `face-login-flow.spec.ts` (mijoz tokeni xodim siri bilan
+imzolanmaydi).
 
 **«Hisobim»da ikki raqam ALOHIDA:** `debtBalance` (yopilgan buyurtmalar
 qarzi) va ochiq buyurtmalar qoldig'i. Qo'shilsa mijoz hali olmagan gilami

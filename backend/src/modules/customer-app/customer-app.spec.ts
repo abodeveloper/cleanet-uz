@@ -95,11 +95,11 @@ describe('Mini App — faqat o‘z ma’lumoti', () => {
   const service = readFileSync(join(__dirname, 'customer-app.service.ts'), 'utf8');
   const controller = readFileSync(join(__dirname, 'customer-app.controller.ts'), 'utf8');
 
-  it('har o‘qish endpointi mijoz tokenini tekshiradi', () => {
-    const reads = controller.match(/@Get\(/g) ?? [];
+  it('session dan boshqa HAR endpoint mijoz tokenini tekshiradi', () => {
+    const routes = controller.match(/@(Get|Post|Patch|Put|Delete)\(/g) ?? [];
     const resolves = controller.match(/await this\.app\.resolve\(auth\)/g) ?? [];
-    expect(reads.length).toBeGreaterThan(0);
-    expect(resolves.length).toBe(reads.length);
+    expect(routes.length).toBeGreaterThan(1);
+    expect(resolves.length).toBe(routes.length - 1);
   });
 
   it('buyurtma so‘rovlari korxona VA mijoz bilan chegaralangan', () => {
@@ -111,8 +111,23 @@ describe('Mini App — faqat o‘z ma’lumoti', () => {
     }
   });
 
-  it('ilova faqat o‘qiydi — yozish yo‘li yo‘q', () => {
-    expect(service).not.toMatch(/\.(save|update|insert|delete|remove)\(/);
-    expect(controller.match(/@(Post|Patch|Put|Delete)\(/g)).toEqual(['@Post(']);
+  it('ilova bazaga O‘ZI yozmaydi — faqat bot qoidalari orqali', () => {
+    // So'rov, to'lov va baho botdagi servislardan o'tadi: ikkinchi qoida
+    // paydo bo'lsa bot va ilova bitta amalni ikki xil hal qilardi.
+    expect(service).not.toMatch(/Repo\.(save|update|insert|delete|remove)\(/);
+    expect(service).toContain('this.requests.submit(');
+    expect(service).toContain('this.flow.resolvePayLink(');
+    expect(service).toContain('this.rating.rate(');
+  });
+
+  it('so‘rovdagi xizmatlar serverdan — mijoz yuborgan nom ishlatilmaydi', () => {
+    const fn = service.slice(service.indexOf('async submitRequest('), service.indexOf('async cancelRequest('));
+    expect(fn).toContain('this.activeServices(ctx.companyId)');
+    expect(fn).not.toMatch(/input\.services/);
+  });
+
+  it('botdan uzilgan mijozning eski tokeni ishlamaydi', () => {
+    const fn = service.slice(service.indexOf('async resolve('), service.indexOf('async overview('));
+    expect(fn).toMatch(/telegramChatId: p\.chat/);
   });
 });
