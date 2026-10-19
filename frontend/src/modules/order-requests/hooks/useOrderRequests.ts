@@ -17,6 +17,15 @@ export function useOrderRequestCounts(enabled = true) {
   });
 }
 
+/** Buyurtma formasida — operator mijoz bilan nima kelishganini ko'rib turadi. */
+export function useOrderRequest(id: string | null) {
+  return useQuery({
+    queryKey: [...orderRequestKeys.all, 'one', id] as const,
+    queryFn: () => orderRequestsApi.get(id as string),
+    enabled: !!id,
+  });
+}
+
 function useInvalidating<TVars>(fn: (vars: TVars) => Promise<unknown>) {
   const queryClient = useQueryClient();
   return useMutation({

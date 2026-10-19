@@ -87,6 +87,7 @@ import { OrderItemWasher } from '../../entities/order-item-washer.entity';
 import { OrderItemPackager } from '../../entities/order-item-packager.entity';
 import { OrderItemWorkLog } from '../../entities/order-item-work-log.entity';
 import { Order } from '../../entities/order.entity';
+import { CustomerOrderRequest } from '../../entities/customer-order-request.entity';
 import { Expense } from '../../entities/expense.entity';
 import { OrderItemLossCase } from '../../entities/order-item-loss-case.entity';
 import {
@@ -2957,7 +2958,19 @@ export class OrderQueryService {
     const order = await this.support.findOne(id);
     const buildClickUrl = await this.clickPaymentUrlBuilder();
     const payments = order.payments ?? [];
+    // Kelib chiqishi: buyurtma botdagi so'rovdan ochilganmi. Ma'lumot
+    // so'rovda turadi (`order_id`) — izohga yozilmaydi.
+    const fromRequest = await this.dataSource.manager.findOne(
+      CustomerOrderRequest,
+      {
+        where: { orderId: order.id, companyId: order.companyId },
+        select: ['id', 'createdAt'],
+      },
+    );
     return Object.assign(order, {
+      fromOrderRequest: fromRequest
+        ? { id: fromRequest.id, createdAt: fromRequest.createdAt }
+        : null,
       pendingOnlineAdvance: this.mapPendingOnlineAdvance(
         payments,
         order.id,

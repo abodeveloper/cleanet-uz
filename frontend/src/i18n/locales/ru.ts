@@ -520,8 +520,12 @@ export const ru: TranslationSchema = {
       cancelled: 'Клиент сам отменил в боте',
       blocked: 'Telegram-аккаунт заблокирован до {{date}}',
     },
-    orderNote: {
-      prefix: 'Заявка из бота',
+    fromRequest: 'Открыт по заявке из бота',
+    reference: {
+      title: 'Заявка из бота · {{date}}',
+      addToNotes: 'Добавить в примечание',
+      added: 'Добавлено в примечание',
+      hint: 'Только для справки — в заказ не записывается.',
     },
     toast: {
       no_answer: 'Попытка записана',

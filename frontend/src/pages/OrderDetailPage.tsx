@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   Star,
   Ban,
+  Bot,
   Banknote,
   Calendar,
   CalendarCheck,
@@ -1007,6 +1008,14 @@ export function OrderDetailPage() {
                 <Calendar className="size-3.5 shrink-0" aria-hidden />
                 {formatDateTime(order.createdAt)}
               </span>
+              {order.fromOrderRequest ? (
+                // Qayerdan kelgani — yaratilgan vaqt yonida. So'rov matni
+                // izohga yozilmaydi, shuning uchun manba shu belgida.
+                <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                  <Bot className="size-3.5 shrink-0" aria-hidden />
+                  {t("orderRequests.fromRequest")}
+                </span>
+              ) : null}
               {order.customer?.fullName ? (
                 <>
                   <span

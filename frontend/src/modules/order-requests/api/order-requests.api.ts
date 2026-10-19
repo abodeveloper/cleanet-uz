@@ -1,5 +1,6 @@
 import { api } from '@/api';
 import type {
+  OrderRequest,
   OrderRequestCounts,
   OrderRequestOutcomeInput,
 } from '../types/order-request.types';
@@ -7,6 +8,10 @@ import type {
 export const orderRequestsApi = {
   counts: () =>
     api.get<OrderRequestCounts>('/order-requests/counts').then((r) => r.data),
+
+  /** Bitta so'rov — buyurtma formasidagi ma'lumotnoma uchun. */
+  get: (id: string) =>
+    api.get<OrderRequest>(`/order-requests/${id}`).then((r) => r.data),
 
   /** «Hozir qo'ng'iroq qilyapman» — boshqa operatorlar ko'radi. */
   calling: (id: string) =>

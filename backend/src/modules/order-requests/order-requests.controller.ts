@@ -46,6 +46,13 @@ export class OrderRequestsController {
     return this.service.counts();
   }
 
+  @Get(':id')
+  @Roles(...HANDLERS)
+  @ApiOperation({ summary: "Bitta so'rov — buyurtma formasidagi ma'lumotnoma" })
+  findOne(@Param('id', ParseUUIDPipe) id: string) {
+    return this.service.findOne(id);
+  }
+
   @Post(':id/calling')
   @Roles(...HANDLERS)
   @ApiOperation({ summary: "«Hozir qo'ng'iroq qilyapman» belgisi" })

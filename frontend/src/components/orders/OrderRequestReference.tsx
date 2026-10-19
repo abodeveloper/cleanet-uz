@@ -1,0 +1,83 @@
+import { Bot, Plus } from 'lucide-react';
+import { InfoCallout } from '@/components/common';
+import { Button } from '@/components/ui/button';
+import { useFormatDate, useTranslation } from '@/i18n';
+import type { OrderRequest } from '@/modules/order-requests';
+
+type Props = {
+  request: OrderRequest;
+  /** Joriy izoh — mijoz gapi allaqachon qo'shilganini bilish uchun. */
+  notes: string;
+  onAddToNotes: (text: string) => void;
+};
+
+/**
+ * «Botdan so'rovlar» → «Kelishildi»: mijoz botda nima yozgani — operator
+ * buyurtmani to'ldirayotganda ko'rib turadi. Bu MA'LUMOTNOMA, buyurtmaga
+ * yozilmaydi. Ilgari hammasi «Izoh» ga tiqilardi va haydovchi/yuvuvchi
+ * kartasida «Olib ketish: Qo'ng'iroqda kelishiladi» kabi allaqachon
+ * bajarilgan gap qolardi. Mijoz izohi faqat operator ATAYLAB qo'shsa
+ * buyurtma izohiga o'tadi.
+ */
+export function OrderRequestReference({ request, notes, onAddToNotes }: Props) {
+  const { t } = useTranslation();
+  const { formatDateTime } = useFormatDate();
+  const mode = request.fulfillmentMode ?? 'none';
+  const comment = request.comment?.trim() ?? '';
+  const added = !!comment && notes.includes(comment);
+
+  return (
+    <InfoCallout
+      tone="primary"
+      icon={Bot}
+      title={t('orderRequests.reference.title', {
+        date: formatDateTime(request.createdAt),
+      })}
+    >
+      <dl className="mt-1 grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
+        {request.services.length ? (
+          <>
+            <dt>{t('orderRequests.rows.services')}</dt>
+            <dd className="font-medium text-foreground">
+              {request.services.map((s) => s.name).join(', ')}
+            </dd>
+          </>
+        ) : null}
+        <dt>{t(`orderRequests.whenLabel.${mode}`)}</dt>
+        <dd className="font-medium text-foreground">
+          {t(`orderRequests.when.${request.preferredWhen}`)}
+        </dd>
+        {request.addressText ? (
+          <>
+            <dt>{t('orderRequests.rows.address')}</dt>
+            <dd className="font-medium text-foreground">{request.addressText}</dd>
+          </>
+        ) : null}
+        {comment ? (
+          <>
+            <dt>{t('orderRequests.rows.comment')}</dt>
+            <dd className="flex flex-wrap items-center gap-2">
+              <span className="font-medium text-foreground">«{comment}»</span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7"
+                disabled={added}
+                onClick={() => onAddToNotes(comment)}
+              >
+                {added ? null : <Plus className="size-3.5" />}
+                {t(
+                  added
+                    ? 'orderRequests.reference.added'
+                    : 'orderRequests.reference.addToNotes',
+                )}
+              </Button>
+            </dd>
+          </>
+        ) : null}
+      </dl>
+      <p className="mt-2 text-xs">{t('orderRequests.reference.hint')}</p>
+    </InfoCallout>
+  );
+}

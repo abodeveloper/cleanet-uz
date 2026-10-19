@@ -2,6 +2,7 @@ export { orderRequestsApi } from './api/order-requests.api';
 export {
   orderRequestKeys,
   useMarkOrderRequestCalling,
+  useOrderRequest,
   useOrderRequestCounts,
   useOrderRequestOutcome,
   useReleaseOrderRequestCalling,

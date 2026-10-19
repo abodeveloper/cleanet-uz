@@ -98,28 +98,6 @@ function waitingLabel(since: string, t: T): string {
   return t('orderRequests.waiting.days', { count: Math.floor(hours / 24) });
 }
 
-/**
- * «Qachon?» — NIMANING vaqti ekani bilan: sexda «Olib ketish: Bugun»,
- * joyida «Usta kelishi: Ertaga». Ilgari «Qachon: Operator bilan
- * kelishadi» yozilardi va nima so'ralgani tushunarsiz edi.
- */
-function whenText(r: OrderRequest, t: T): string {
-  return `${t(`orderRequests.whenLabel.${modeOf(r)}`)}: ${t(`orderRequests.when.${r.preferredWhen}`)}`;
-}
-
-/** Buyurtma formasidagi izoh — xizmatlar va mijoz gapi, operator tilida. */
-function orderNotes(request: OrderRequest, t: T): string {
-  const parts = [t('orderRequests.orderNote.prefix')];
-  if (request.services.length) {
-    parts.push(
-      `${t('orderRequests.rows.services')}: ${request.services.map((s) => s.name).join(', ')}`,
-    );
-  }
-  parts.push(whenText(request, t));
-  if (request.comment) parts.push(`${t('orderRequests.rows.comment')}: ${request.comment}`);
-  return parts.join(' · ');
-}
-
 export function OrderRequestsPage() {
   const { t } = useTranslation();
   const [view, setView] = useUrlTabs<OrderRequestView>('view', VIEWS, 'open');
@@ -688,7 +666,7 @@ function CallDialog({
   const submit = async () => {
     if (choice === 'agreed') {
       onClose();
-      navigate(buildOrderRequestOrderHref(request, orderNotes(request, t)));
+      navigate(buildOrderRequestOrderHref(request));
       return;
     }
     await save.mutateAsync({

@@ -520,8 +520,12 @@ export const uzCyrl: TranslationSchema = {
       cancelled: 'Мижознинг ўзи ботда бекор қилди',
       blocked: 'Telegram аккаунт {{date}} гача тўсилган',
     },
-    orderNote: {
-      prefix: 'Ботдан сўров',
+    fromRequest: 'Ботдан сўров орқали очилган',
+    reference: {
+      title: 'Ботдан келган сўров · {{date}}',
+      addToNotes: 'Изоҳга қўшиш',
+      added: 'Изоҳга қўшилди',
+      hint: 'Фақат маълумот учун — буюртмага ёзилмайди.',
     },
     toast: {
       no_answer: 'Уриниш ёзилди',

@@ -138,6 +138,23 @@ export class OrderRequestsService {
     };
   }
 
+  /**
+   * Bitta so'rov — buyurtma formasida MA'LUMOTNOMA bo'lib ko'rsatiladi
+   * («Kelishildi» → `/orders/new?requestId=`). Ilgari so'rov matni buyurtma
+   * izohiga yozib yuborilardi va eskirgan narsa («Olib ketish:
+   * Qo'ng'iroqda kelishiladi») haydovchi kartasida qolib ketardi.
+   */
+  async findOne(id: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const r = await this.repo.findOne({
+      where: { id, companyId },
+      relations: ['customer', 'order', 'handledBy', 'callingBy'],
+    });
+    if (!r) throw new NotFoundException("So'rov topilmadi");
+    const history = await this.customerHistory(companyId, [r]);
+    return this.toView(r, history);
+  }
+
   async counts(): Promise<{ open: number; closed: number; due: number }> {
     const companyId = this.tenantService.requireCompanyId();
     const [open, closed, future] = await Promise.all([

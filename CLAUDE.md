@@ -3273,10 +3273,18 @@ kalit bo'lib chiqqan edi — foydalanuvchi rad etgan. Migratsiya
   mijoz qorong'ida qolardi). Kartada yagona amal «Qo'ng'iroq qilish»: u
   «X hozir qo'ng'iroq qilyapti» belgisini qo'yadi (`calling_*`, 10 daqiqa,
   TO'SIQ EMAS) va natija oynasini ochadi:
-  - «Kelishildi» → buyurtma formasi so'rov ma'lumoti bilan (`customerId`,
-    `phone`, `fulfillmentMode`, `notes` URL'da); buyurtma saqlanganda
+  - «Kelishildi» → buyurtma formasi so'rov bilan (`customerId`, `phone`,
+    `fulfillmentMode`, `requestId` URL'da); buyurtma saqlanganda
     `converted` O'ZI (`OrderRequestsService.convertForOrder`, sotuv
-    qo'ng'irog'i handler'ida) va mijozga «#N buyurtma ochildi»;
+    qo'ng'irog'i handler'ida) va mijozga «#N buyurtma ochildi».
+    **So'rov IZOHGA YOZILMAYDI** — formada tepada ma'lumotnoma
+    (`OrderRequestReference`, `GET /order-requests/:id`): xizmat, vaqt,
+    manzil, mijoz izohi; mijoz izohi faqat «Izohga qo'shish» bilan
+    ATAYLAB o'tadi. Ilgari izoh «Botdan so'rov · … · Olib ketish:
+    Qo'ng'iroqda kelishiladi» bilan to'ldirilar va haydovchi/yuvuvchi
+    kartasida eskirgan gap qolardi. Manba buyurtma tafsilotida belgi
+    («Botdan so'rov orqali ochilgan», `fromOrderRequest`). Guard:
+    `modules/order-requests/utils/order-request-href.spec.ts`;
   - «Javob bermadi» → `attempts` + `attempt_log`, mijozga botda xabar;
     `ORDER_REQUEST_MAX_ATTEMPTS` (3) dan keyin `unreachable` + xabar;
   - «Keyinroq» → `callback_at`; vaqt kelganda belgilagan operatorga

@@ -520,8 +520,12 @@ export const en: TranslationSchema = {
       cancelled: 'Customer cancelled in the bot',
       blocked: 'Telegram account blocked until {{date}}',
     },
-    orderNote: {
-      prefix: 'Bot request',
+    fromRequest: 'Opened from a bot request',
+    reference: {
+      title: 'Bot request · {{date}}',
+      addToNotes: 'Add to notes',
+      added: 'Added to notes',
+      hint: 'For reference only — not saved to the order.',
     },
     toast: {
       no_answer: 'Attempt recorded',

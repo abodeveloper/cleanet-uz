@@ -23,6 +23,8 @@ import { CustomerSegmentBadge } from "@/components/customers/CustomerSegmentBadg
 import { CustomerBlacklistBadge } from "@/components/customers/CustomerBlacklistBadge";
 import { OperatorCallNewCustomerFields } from "@/components/follow-ups/OperatorCallNewCustomerFields";
 import { LogisticsModeSegment } from "@/components/orders/LogisticsModeSegment";
+import { OrderRequestReference } from "@/components/orders/OrderRequestReference";
+import { useOrderRequest } from "@/modules/order-requests";
 import {
   FormInput,
   FormSearchableSelect,
@@ -121,6 +123,7 @@ export function CreateOrderPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const urlFollowUpId = searchParams.get("followUpId") ?? "";
+  const { data: botRequest } = useOrderRequest(searchParams.get("requestId"));
   const { data: formData, isLoading } = useOrderFormData();
   const writeBlocked = useSubscriptionWriteBlocked();
   const handleCall = useHandleOperatorCall();
@@ -132,8 +135,9 @@ export function CreateOrderPage() {
       followUpId: urlFollowUpId,
       customerId: searchParams.get("customerId") ?? "",
       lookupPhone: searchParams.get("phone") ?? "",
-      // «Botdan so'rovlar» → «Kelishildi»: mijoz tanlagan yuvish turi va
-      // so'rov izohi (xizmatlar + mijoz gapi) qayta kiritilmasin.
+      // «Botdan so'rovlar» → «Kelishildi»: mijoz tanlagan yuvish turi
+      // qayta kiritilmasin. So'rovning qolgani IZOHGA yozilmaydi — u
+      // tepada ma'lumotnoma bo'lib turadi (`OrderRequestReference`).
       ...(searchParams.get("fulfillmentMode") === "on_site" ||
       searchParams.get("fulfillmentMode") === "workshop"
         ? {
@@ -142,14 +146,12 @@ export function CreateOrderPage() {
               | "workshop",
           }
         : {}),
-      ...(searchParams.get("notes")
-        ? { notes: searchParams.get("notes")!.slice(0, 1000) }
-        : {}),
       followUpScheduledAt: defaultFollowUpDatetime(),
     },
   });
 
   const lookupPhone = useWatch({ control: form.control, name: "lookupPhone" });
+  const notes = useWatch({ control: form.control, name: "notes" }) ?? "";
   const customerId = useWatch({ control: form.control, name: "customerId" });
   const outcome = useWatch({ control: form.control, name: "outcome" });
   const fulfillmentMode = useWatch({
@@ -362,6 +364,20 @@ export function CreateOrderPage() {
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          {botRequest ? (
+            <OrderRequestReference
+              request={botRequest}
+              notes={notes}
+              onAddToNotes={(text) =>
+                form.setValue(
+                  "notes",
+                  (notes.trim() ? `${notes.trim()}\n${text}` : text).slice(0, 1000),
+                  { shouldDirty: true },
+                )
+              }
+            />
+          ) : null}
+
           <Card>
             <CardHeader>
               <CardTitle>{t("operatorCall.sections.phone")}</CardTitle>

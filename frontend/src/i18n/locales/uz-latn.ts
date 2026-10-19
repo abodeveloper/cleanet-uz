@@ -518,8 +518,12 @@ export const uzLatn = {
       cancelled: 'Mijozning o\'zi botda bekor qildi',
       blocked: 'Telegram akkaunt {{date}} gacha to\'silgan',
     },
-    orderNote: {
-      prefix: 'Botdan so\'rov',
+    fromRequest: 'Botdan so\'rov orqali ochilgan',
+    reference: {
+      title: 'Botdan kelgan so\'rov · {{date}}',
+      addToNotes: 'Izohga qo\'shish',
+      added: 'Izohga qo\'shildi',
+      hint: 'Faqat ma\'lumot uchun — buyurtmaga yozilmaydi.',
     },
     toast: {
       no_answer: 'Urinish yozildi',
