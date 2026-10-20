@@ -16,6 +16,8 @@ interface ImageUploadProps {
   hint?: string;
   /** Kichik dropzone — tender qatoridagi ixtiyoriy chek uchun. */
   compact?: boolean;
+  /** Kvadrat katak — yonma-yon turgan rasmlar (oldin / keyin) bir xil o'lchamda. */
+  square?: boolean;
   className?: string;
 }
 
@@ -28,6 +30,7 @@ export function ImageUpload({
   accept = 'image/*',
   hint,
   compact = false,
+  square = false,
   className,
 }: ImageUploadProps) {
   const { t } = useTranslation();
@@ -65,11 +68,16 @@ export function ImageUpload({
       />
 
       {src ? (
-        <div className="relative overflow-hidden rounded-xl border border-border bg-muted/30">
+        // `@container`: tor katakda tugma yozuvlari sig'maydi va qirqilardi —
+        // u yerda faqat ikonka qoladi (nomi `title` da).
+        <div className="@container relative overflow-hidden rounded-xl border border-border bg-muted/30">
           <img
             src={src}
             alt="upload"
-            className="max-h-52 w-full object-contain"
+            className={cn(
+              'w-full',
+              square ? 'aspect-square object-cover' : 'max-h-52 object-contain',
+            )}
           />
           {/* Doimiy ko'rinadigan amallar paneli (mobil uchun ham) */}
           <div className="absolute inset-x-0 bottom-0 flex items-center justify-end gap-1.5 bg-gradient-to-t from-black/60 to-transparent p-2">
@@ -123,6 +131,7 @@ export function ImageUpload({
             compact
               ? 'flex-row gap-2 rounded-md border border-dashed px-3 py-2'
               : 'flex-col gap-2 rounded-xl border-2 border-dashed px-6 py-8',
+            square && !compact && 'aspect-square px-4 py-4',
             dragActive
               ? 'border-primary bg-primary/5'
               : 'border-border hover:border-primary/50 hover:bg-muted/40',
@@ -179,13 +188,15 @@ function OverlayAction({
     <button
       type="button"
       onClick={onClick}
+      title={label}
+      aria-label={label}
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-md bg-white/95 px-2.5 py-1.5 text-xs font-medium text-gray-800 shadow-sm transition-colors hover:bg-white',
+        'inline-flex items-center gap-1.5 rounded-md bg-white/95 px-2 py-1.5 text-xs font-medium text-gray-800 shadow-sm transition-colors hover:bg-white @sm:px-2.5',
         danger && 'text-red-600 hover:text-red-700',
       )}
     >
       {icon}
-      {label}
+      <span className="hidden @sm:inline">{label}</span>
     </button>
   );
 }

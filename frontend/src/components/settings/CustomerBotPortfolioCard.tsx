@@ -346,6 +346,7 @@ function PortfolioItemDialog({
                 </p>
                 <ImageUpload
                   value={side === 'before' ? before : after}
+                  square
                   isUploading={uploading === side}
                   disabled={uploading !== null && uploading !== side}
                   accept="image/png,image/jpeg,image/webp"
