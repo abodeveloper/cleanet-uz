@@ -328,7 +328,7 @@ export function CustomersMap({
             type="button"
             size="sm"
             variant="secondary"
-            className="shadow-md"
+            className="bg-card text-foreground shadow-md hover:bg-muted"
             onClick={fitAll}
             disabled={shown === 0 && !workshop}
             title={t('customers.map.fitAll')}
@@ -340,7 +340,7 @@ export function CustomersMap({
             type="button"
             size="sm"
             variant="secondary"
-            className="shadow-md"
+            className="bg-card text-foreground shadow-md hover:bg-muted"
             onClick={() => setExpanded((v) => !v)}
             title={expanded ? t('customers.map.collapse') : t('customers.map.expand')}
           >

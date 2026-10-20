@@ -262,6 +262,49 @@ body {
   background: rgb(255 255 255 / 0.15);
 }
 
+/*
+ * Qorong'i rejimda xarita ham qorong'i. Alohida qorong'i plitka xizmati
+ * (kalit, limit, yangi manba) o'rniga OSM plitkalari CSS filtri bilan
+ * o'giriladi: invert + 180° hue — suv ko'k, park yashil qoladi, faqat
+ * yorug'lik teskari. Filtr FAQAT plitkalar qatlamida: belgilar, doiralar
+ * va yorliqlar o'z rangida qoladi (qarzdor sariq, korxona qizil).
+ */
+.dark .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.92) saturate(0.7);
+}
+.dark .leaflet-container {
+  background: #1b2221;
+}
+.dark .leaflet-bar a,
+.dark .leaflet-bar a:hover {
+  background-color: var(--color-card);
+  color: var(--color-foreground);
+  border-bottom-color: var(--color-border);
+}
+.dark .leaflet-bar a.leaflet-disabled {
+  background-color: var(--color-muted);
+  color: var(--color-muted-foreground);
+}
+.dark .leaflet-control-attribution,
+.dark .leaflet-control-scale-line {
+  background: rgb(0 0 0 / 0.55) !important;
+  color: rgb(255 255 255 / 0.75);
+  border-color: rgb(255 255 255 / 0.4);
+}
+.dark .leaflet-control-attribution a {
+  color: rgb(255 255 255 / 0.85);
+}
+.dark .leaflet-tooltip,
+.dark .leaflet-popup-content-wrapper,
+.dark .leaflet-popup-tip {
+  background: var(--color-card);
+  color: var(--color-foreground);
+  border-color: var(--color-border);
+}
+.dark .leaflet-tooltip-bottom::before {
+  border-bottom-color: var(--color-card);
+}
+
 /* Leaflet xarita to'liq ekranda butun maydonni egallashi uchun */
 .customer-map-wrapper:fullscreen,
 .customer-map-wrapper:-webkit-full-screen {
