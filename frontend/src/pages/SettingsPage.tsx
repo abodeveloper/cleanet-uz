@@ -131,6 +131,8 @@ import { ActionPermissionSettingsCard } from "@/components/settings/ActionPermis
 import { useUrlTabs } from "@/hooks/useUrlTabs";
 import { ReadinessCard } from "@/components/readiness/ReadinessCard";
 import { telegramBenefitKeys } from "@/lib/telegram-bot-caps";
+import { CompanyContactLinksFields } from "@/components/settings/CompanyContactLinksFields";
+import { readContactLinksForm } from "@/modules/auth/schemas/contact-links-form";
 import { readCustomerBotForm } from "@/modules/auth/schemas/customer-bot-form";
 
 // Chap tomonda vertikal navigatsiya (desktop), mobil'da tepada gorizontal scroll.
@@ -746,6 +748,7 @@ export function SettingsPage() {
       phone: "",
       customerPhone: "",
       address: "",
+      contactLinks: readContactLinksForm(),
       waiverMaxAmount: "",
       waiverCommentThreshold: "",
       qualityCallEnabled: true,
@@ -796,6 +799,7 @@ export function SettingsPage() {
         phone: companyInfo.phone ?? "",
         customerPhone: companyInfo.customerPhone ?? "",
         address: companyInfo.address ?? "",
+        contactLinks: readContactLinksForm(companyInfo.contactLinks),
         waiverMaxAmount: companyInfo.waiverMaxAmount ?? "",
         waiverCommentThreshold: companyInfo.waiverCommentThreshold ?? "",
         qualityCallEnabled: companyInfo.qualityCallEnabled ?? true,
@@ -1543,6 +1547,8 @@ export function SettingsPage() {
                           hint={t("settings.company.addressHint")}
                         />
                       </div>
+
+                      <CompanyContactLinksFields form={companyForm} />
 
                       <Button type="submit" disabled={isLoading}>
                         {isLoading

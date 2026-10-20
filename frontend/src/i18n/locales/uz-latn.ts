@@ -9672,6 +9672,13 @@ export const uzLatn = {
       registeredAt: "Ro'yxatdan o'tgan",
       phone: 'Korxona telefoni',
       customerPhone: 'Mijozlar uchun telefon',
+      contactLinks: {
+        title: "Ijtimoiy tarmoqlar va qo‘shimcha raqamlar",
+        description: "Mijoz ularni botdagi «Aloqa» va «Kabinet»da ko‘radi. @nom yoki havolani yozing.",
+        extraPhone: "Qo‘shimcha raqam",
+        addPhone: "Raqam qo‘shish",
+        removePhone: "Raqamni olib tashlash",
+      },
       customerPhoneHint:
         'Telegram bot «Aloqa» da ko‘rinadi. Bo‘sh qoldirilsa — korxona telefoni ishlatiladi.',
       address: 'Korxona manzili',

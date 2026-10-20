@@ -118,6 +118,9 @@ describe('formatCompanyContact', () => {
       location: null,
       description: null,
       hours: null,
+      phones: [],
+      telegram: null,
+      instagram: null,
     });
     expect(text).toContain('hali kiritilmagan');
   });
@@ -130,9 +133,46 @@ describe('formatCompanyContact', () => {
       location: { lat: 41.3, lng: 69.2 },
       description: null,
       hours: null,
+      phones: [],
+      telegram: null,
+      instagram: null,
     });
     expect(text).toContain('+998901234567');
     expect(text).toContain('Chilonzor 5');
-    expect(text).toContain('Xaritada');
+    expect(text).toContain('Xarita');
+  });
+
+  it('qo‘shimcha raqamlar, Telegram va Instagram', () => {
+    const text = formatCompanyContact({
+      name: 'Pok',
+      phone: '+998901234567',
+      address: null,
+      location: null,
+      description: null,
+      hours: null,
+      phones: ['+998911112233'],
+      telegram: 'pok_gilam',
+      instagram: 'pok.gilam',
+    });
+    expect(text).toContain('+998901234567, +998911112233');
+    expect(text).toContain('@pok_gilam');
+    expect(text).toContain('@pok.gilam');
+    expect(text).not.toContain('hali kiritilmagan');
+  });
+
+  it('faqat ijtimoiy tarmoq bo‘lsa ham «kiritilmagan» demaydi', () => {
+    const text = formatCompanyContact({
+      name: 'Pok',
+      phone: null,
+      address: null,
+      location: null,
+      description: null,
+      hours: null,
+      phones: [],
+      telegram: null,
+      instagram: 'pok.gilam',
+    });
+    expect(text).toContain('@pok.gilam');
+    expect(text).not.toContain('hali kiritilmagan');
   });
 });

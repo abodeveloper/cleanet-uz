@@ -93,6 +93,10 @@ export interface CustomerAppCatalog {
   contact: {
     name: string;
     phone: string | null;
+    /** Asosiy raqamdan tashqari raqamlar. */
+    phones: string[];
+    telegram: { handle: string; url: string } | null;
+    instagram: { handle: string; url: string } | null;
     address: string | null;
     location: { lat: number; lng: number } | null;
     description: string | null;

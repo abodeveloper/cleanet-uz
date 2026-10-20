@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import { authApi, type CompanyProfile } from '@/modules/auth/api/auth.api';
 import type { CompanySettingsFormData } from '@/modules/auth/schemas/auth.schema';
+import { readContactLinksForm } from '@/modules/auth/schemas/contact-links-form';
 import { readCustomerBotForm } from '@/modules/auth/schemas/customer-bot-form';
 import {
   emptyActionForm,
@@ -67,6 +68,8 @@ function toFormValues(company: CompanyProfile): CompanySettingsFormData {
     phone: company.phone ?? '',
     customerPhone: company.customerPhone ?? '',
     address: company.address ?? '',
+    // Mobilda tahrirlanmaydi (web «Korxona»), lekin saqlashda yo'qolmasin.
+    contactLinks: readContactLinksForm(company.contactLinks),
     waiverMaxAmount: String(company.waiverMaxAmount ?? '0'),
     waiverCommentThreshold: String(company.waiverCommentThreshold ?? '0'),
     qualityCallEnabled: Boolean(company.qualityCallEnabled),

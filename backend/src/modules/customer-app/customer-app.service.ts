@@ -1,3 +1,4 @@
+import { instagramUrl, telegramUrl } from '../../common/settings/contact-links';
 import {
   BadRequestException,
   ConflictException,
@@ -330,6 +331,7 @@ export class CustomerAppService {
           'telegramBotDescription',
           'attendanceRules',
           'customerBotSettings',
+          'contactLinks',
         ],
       }),
       this.activeServices(ctx.companyId),
@@ -377,6 +379,13 @@ export class CustomerAppService {
         contact: {
           name: contact.name,
           phone: contact.phone,
+          phones: contact.phones,
+          telegram: contact.telegram
+            ? { handle: contact.telegram, url: telegramUrl(contact.telegram) }
+            : null,
+          instagram: contact.instagram
+            ? { handle: contact.instagram, url: instagramUrl(contact.instagram) }
+            : null,
           address: contact.address,
           location: contact.location,
           description: contact.description,

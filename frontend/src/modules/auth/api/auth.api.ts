@@ -1,4 +1,8 @@
 import { api } from '@/api';
+import {
+  serializeContactLinksForm,
+  type ContactLinksDto,
+} from '../schemas/contact-links-form';
 import type { StoredActionPermissions } from '@/modules/companies/action-permissions';
 import { serializeActionForm } from '@/modules/companies/action-permissions';
 import type { LoginResponse } from '@/modules/face-auth/face-login';
@@ -58,6 +62,8 @@ interface CompanyProfile {
   phone: string | null;
   customerPhone?: string | null;
   address?: string | null;
+  /** Mijozlar uchun qo'shimcha aloqa (eski serverda yo'q). */
+  contactLinks?: ContactLinksDto;
   logoUrl: string | null;
   subscriptionStatus: string;
   isActive: boolean;
@@ -141,6 +147,7 @@ export const authApi = {
       phone: data.phone || null,
       customerPhone: data.customerPhone || null,
       address: data.address?.trim() || null,
+      contactLinks: serializeContactLinksForm(data.contactLinks),
       waiverMaxAmount: Number(data.waiverMaxAmount) || 0,
       waiverCommentThreshold: Number(data.waiverCommentThreshold) || 0,
       qualityCallEnabled: data.qualityCallEnabled,

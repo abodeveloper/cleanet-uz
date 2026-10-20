@@ -1,4 +1,5 @@
 import { CUSTOMER_BOT_COMMANDS } from '../telegram-bot/telegram-customer-copy';
+import { sanitizeContactLinks } from '../../common/settings/contact-links';
 import { sanitizeCustomerBotSettings } from '../../common/settings/customer-bot';
 import { createHash, randomBytes } from 'crypto';
 import {
@@ -226,6 +227,7 @@ export class CompaniesService {
       phone: company.phone,
       customerPhone: company.customerPhone,
       address: company.address,
+      contactLinks: sanitizeContactLinks(company.contactLinks),
       logoUrl: company.logoUrl,
       waiverMaxAmount: company.waiverMaxAmount,
       waiverCommentThreshold: company.waiverCommentThreshold,
@@ -617,6 +619,10 @@ export class CompaniesService {
 
     if (dto.fieldRules !== undefined) {
       company.fieldRules = sanitizeFieldRules(dto.fieldRules);
+    }
+
+    if (dto.contactLinks !== undefined) {
+      company.contactLinks = sanitizeContactLinks(dto.contactLinks);
     }
 
     if (dto.customerBotSettings !== undefined) {
@@ -1110,6 +1116,7 @@ export class CompaniesService {
       phone: company.phone,
       customerPhone: company.customerPhone,
       address: company.address,
+      contactLinks: sanitizeContactLinks(company.contactLinks),
       logoUrl: company.logoUrl,
       subscriptionStatus: company.subscriptionStatus,
       isActive: company.isActive,

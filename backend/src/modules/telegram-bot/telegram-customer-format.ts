@@ -4,6 +4,7 @@
  * Bazaga tegmaydi — servis ma'lumotni yig'ib beradi, bu fayl esa uni
  * mijoz tilida chizadi (test qilinadigan bo'lsin).
  */
+import { sanitizeContactLinks } from '../../common/settings/contact-links';
 import {
   OrderFulfillmentMode,
   ServiceFulfillmentScope,
@@ -205,6 +206,11 @@ export type CompanyContact = {
   location: { lat: number; lng: number } | null;
   description: string | null;
   hours: CustomerBotHours | null;
+  /** Asosiy raqamdan tashqari raqamlar. */
+  phones: string[];
+  /** Telegram / Instagram foydalanuvchi nomi (`@` siz). */
+  telegram: string | null;
+  instagram: string | null;
 };
 
 /**
@@ -216,13 +222,19 @@ export function companyContactOf(
   company: Pick<
     Company,
     'name' | 'phone' | 'customerPhone' | 'address' | 'telegramBotDescription' | 'attendanceRules'
-  >,
+  > &
+    Partial<Pick<Company, 'contactLinks'>>,
   hours: CustomerBotHours | null,
 ): CompanyContact {
   const location = resolveAttendanceRules(company.attendanceRules).location;
+  const phone = company.customerPhone?.trim() || company.phone?.trim() || null;
+  const links = sanitizeContactLinks(company.contactLinks);
   return {
     name: company.name?.trim() || L('Korxona', 'Компания'),
-    phone: company.customerPhone?.trim() || company.phone?.trim() || null,
+    phone,
+    phones: links.phones.filter((p) => p !== phone),
+    telegram: links.telegram,
+    instagram: links.instagram,
     address: company.address?.trim() || null,
     location: location ? { lat: location.lat, lng: location.lng } : null,
     description: company.telegramBotDescription?.trim() || null,
@@ -246,7 +258,15 @@ export function formatCompanyContact(
   if (description) lines.push(muted(description));
   lines.push('');
 
-  if (!phone && !address && !contact.location && !contact.hours) {
+  const allPhones = [phone, ...contact.phones].filter(Boolean).join(', ');
+  if (
+    !allPhones &&
+    !address &&
+    !contact.location &&
+    !contact.hours &&
+    !contact.telegram &&
+    !contact.instagram
+  ) {
     lines.push(
       L(
         'Korxona telefoni yoki manzili hali kiritilmagan.',
@@ -257,7 +277,9 @@ export function formatCompanyContact(
   }
   lines.push(
     card([
-      phone ? fact(L('Telefon', 'Телефон'), phone) : '',
+      allPhones ? fact(L('Telefon', 'Телефон'), allPhones) : '',
+      contact.telegram ? fact('Telegram', `@${contact.telegram}`) : '',
+      contact.instagram ? fact('Instagram', `@${contact.instagram}`) : '',
       address ? fact(L('Manzil', 'Адрес'), address) : '',
       contact.hours
         ? fact(L('Ish vaqti', 'Часы работы'), hoursText(contact.hours))
@@ -269,13 +291,12 @@ export function formatCompanyContact(
         : '',
     ]),
   );
-  if (contact.location) {
+  if (contact.location || contact.telegram || contact.instagram) {
     lines.push(
       muted(
-        L(
-          'Xaritada ko‘rish — pastdagi tugma.',
-          'Посмотреть на карте — кнопка ниже.',
-        ),
+        contact.location
+          ? L('Xarita va havolalar — pastdagi tugmalarda.', 'Карта и ссылки — кнопки ниже.')
+          : L('Havolalar — pastdagi tugmalarda.', 'Ссылки — кнопки ниже.'),
       ),
     );
   }

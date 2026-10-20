@@ -141,6 +141,17 @@ export class UpdateCompanyProfileDto {
   customerBotSettings?: Record<string, unknown>;
 
   /**
+   * Mijozlar uchun qo'shimcha aloqa — telefonlar, Telegram, Instagram.
+   * Shakl serverda tozalanadi (`sanitizeContactLinks`).
+   */
+  @ApiPropertyOptional({
+    example: { phones: ['+998901234567'], telegram: 'navoiy_gilam', instagram: 'navoiy.gilam' },
+  })
+  @IsOptional()
+  @IsObject()
+  contactLinks?: Record<string, unknown>;
+
+  /**
    * Qadoqlash javoni sxemasi:
    * matritsa — `{ "mode": "grid", "rows": 3, "columns": 4 }` (12 joy),
    * chiziqli — `{ "mode": "linear", "rows": 5 }` (A…E).

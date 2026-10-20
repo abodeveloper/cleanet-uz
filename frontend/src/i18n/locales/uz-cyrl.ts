@@ -9636,6 +9636,13 @@ export const uzCyrl: TranslationSchema = {
       registeredAt: 'Рўйхатдан ўтган',
       phone: 'Корхона телефони',
       customerPhone: 'Мижозлар учун телефон',
+      contactLinks: {
+        title: "Ижтимоий тармоқлар ва қўшимча рақамлар",
+        description: "Мижоз уларни ботдаги «Алоқа» ва «Кабинет»да кўради. @ном ёки ҳаволани ёзинг.",
+        extraPhone: "Қўшимча рақам",
+        addPhone: "Рақам қўшиш",
+        removePhone: "Рақамни олиб ташлаш",
+      },
       customerPhoneHint:
         'Telegram бот «Алоқа» да кўринади. Бўш қолдирилса — корхона телефони ишлатилади.',
       address: 'Корхона манзили',

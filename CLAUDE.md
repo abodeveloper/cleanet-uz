@@ -3580,6 +3580,20 @@ uchun «qarzdor» bo'lib ko'rinardi.
 **Xarita** — «Aloqa» dagi sex nuqtasi davomat sozlamasidagi sex joyidan
 (`attendanceRules.location`).
 
+**Qo'shimcha aloqa — `companies.contact_links`** (JSONB,
+`common/settings/contact-links.ts` → `sanitizeContactLinks`): asosiy
+raqamdan tashqari ko'pi bilan 3 telefon, Telegram va Instagram. Asosiy
+raqam va manzil avvalgidek `customer_phone` / `address` da. **Havola emas,
+NOM saqlanadi** (`@nom`, `t.me/nom`, to'liq havola — hammasi nomga
+keltiriladi), URL serverda yasaladi (`telegramUrl`, `instagramUrl`): erkin
+URL qabul qilinsa mijoz botida korxona nomidan istalgan saytga havola
+chiqardi. Kiritish — «Sozlamalar → Korxona» (`CompanyContactLinksFields`);
+forma shakli web va mobil uchun BITTA (`contact-links-form.ts` — mobil
+tahrirlamaydi, lekin saqlashda bo'shatib yubormasin). Ko'rinadi: botdagi
+«Aloqa» kartasi + URL tugmalari va Kabinetning «Aloqa» tabi (Telegram
+havolasi `openTelegramLink` bilan ilova ichida). Guard:
+`common/settings/contact-links.spec.ts`.
+
 Guardlar: `telegram-customer-format.spec.ts`, `telegram-customer-copy.spec.ts`,
 bildirishnoma guardlari (yangi turlar to'rt tilda),
 `notification-activity-coverage.spec.ts` (`customer-rating.service.ts`

@@ -1,5 +1,10 @@
 import { z } from 'zod';
 import { phoneSchema, passwordSchema, requiredString } from '@/schemas/common';
+import {
+  CONTACT_PHONES_MAX,
+  instagramHandle,
+  telegramHandle,
+} from './contact-links-form';
 
 export const loginSchema = z.object({
   phone: phoneSchema,
@@ -82,6 +87,28 @@ export const companySettingsSchema = z
         message: "Telefon +998XXXXXXXXX formatida bo'lishi kerak",
       }),
     address: z.string().max(500).optional(),
+    /** Mijozlar uchun qo'shimcha aloqa — `contact-links-form.ts`. */
+    contactLinks: z.object({
+      phones: z
+        .array(
+          z
+            .string()
+            .refine((val) => !val || phoneSchema.safeParse(val).success, {
+              message: "Telefon +998XXXXXXXXX formatida bo'lishi kerak",
+            }),
+        )
+        .max(CONTACT_PHONES_MAX),
+      telegram: z
+        .string()
+        .refine((val) => !val.trim() || telegramHandle(val) !== null, {
+          message: "Telegram nomi noto'g'ri — masalan @navoiy_gilam yoki t.me/navoiy_gilam",
+        }),
+      instagram: z
+        .string()
+        .refine((val) => !val.trim() || instagramHandle(val) !== null, {
+          message: "Instagram nomi noto'g'ri — masalan @navoiy.gilam",
+        }),
+    }),
     waiverMaxAmount: nonNegativeMoney("To'g'ri summa kiriting"),
     waiverCommentThreshold: nonNegativeMoney("To'g'ri summa kiriting"),
     qualityCallEnabled: z.boolean(),

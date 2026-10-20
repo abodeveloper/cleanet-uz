@@ -1,3 +1,4 @@
+import type { ContactLinks } from '../common/settings/contact-links';
 import type { CustomerBotSettings } from '../common/settings/customer-bot';
 import {
   Column,
@@ -45,6 +46,17 @@ export class Company {
   /** Korxona manzili (mijoz botida aloqa uchun). */
   @Column({ type: 'varchar', length: 500, nullable: true })
   address: string | null;
+
+  /**
+   * Mijozlar uchun qo'shimcha aloqa: telefonlar, Telegram, Instagram.
+   * Shakl — `common/settings/contact-links.ts` (`sanitizeContactLinks`).
+   */
+  @Column({
+    name: 'contact_links',
+    type: 'jsonb',
+    default: () => "'{}'::jsonb",
+  })
+  contactLinks: Partial<ContactLinks>;
 
   @Column({
     name: 'subscription_status',

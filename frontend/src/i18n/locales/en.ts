@@ -9602,6 +9602,13 @@ export const en: TranslationSchema = {
       registeredAt: 'Registered',
       phone: 'Company phone',
       customerPhone: 'Customer contact phone',
+      contactLinks: {
+        title: "Social media and extra numbers",
+        description: "Customers see them in the bot («Contacts») and the «Cabinet». Enter an @name or a link.",
+        extraPhone: "Extra number",
+        addPhone: "Add number",
+        removePhone: "Remove number",
+      },
       customerPhoneHint:
         'Shown in the Telegram bot Contact section. If empty, the company phone is used.',
       address: 'Company address',

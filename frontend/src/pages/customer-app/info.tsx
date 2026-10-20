@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Clock, MapPin, Navigation, Phone, Sparkles } from 'lucide-react';
+import { Clock, MapPin, Navigation, Phone, Send, Sparkles } from 'lucide-react';
 import { buildMapLink, configureLeafletIcons } from '@/lib/map-utils';
 import { customerAppApi, type CustomerAppCatalogService } from '@/modules/customer-app';
 import { CenterNote, Retry, haptic, useApp } from './shared';
@@ -14,6 +14,7 @@ import {
   GRADIENTS,
   Hero,
   IconBadge,
+  InstagramGlyph,
   Reveal,
   Row,
   ScreenSkeleton,
@@ -152,6 +153,12 @@ export function ContactTab() {
     else window.open(url, '_blank');
   };
   const mapUrl = c.location ? buildMapLink(c.location.lat, c.location.lng) : null;
+  // Telegram havolasi ilova ICHIDA ochilsin (chat), tashqi brauzerda emas.
+  const openTelegram = (url: string) => {
+    haptic(webApp, 'tap');
+    if (webApp.openTelegramLink) webApp.openTelegramLink(url);
+    else openLink(url);
+  };
 
   return (
     <div className="pb-32">
@@ -176,7 +183,8 @@ export function ContactTab() {
 
       <div className="relative z-10 mx-auto -mt-12 max-w-lg space-y-5 px-5">
         <Reveal>
-          <div className="grid grid-cols-2 gap-3.5">
+          {/* Toq sonda oxirgi katak to'liq kenglikda — yonida bo'sh joy qolmasin. */}
+          <div className="grid grid-cols-2 gap-3.5 [&>*:last-child:nth-child(odd)]:col-span-2">
             {c.phone ? (
               <a
                 href={`tel:${c.phone}`}
@@ -197,10 +205,24 @@ export function ContactTab() {
                 <span className="text-[14px] font-bold">{t('customerApp.contact.route')}</span>
               </button>
             ) : null}
+            {c.telegram ? (
+              <SocialTile
+                icon={<IconBadge icon={Send} gradient={GRADIENTS.telegram} size={48} />}
+                label="Telegram"
+                onClick={() => openTelegram(c.telegram!.url)}
+              />
+            ) : null}
+            {c.instagram ? (
+              <SocialTile
+                icon={<IconBadge icon={InstagramGlyph} gradient={GRADIENTS.instagram} size={48} />}
+                label="Instagram"
+                onClick={() => openLink(c.instagram!.url)}
+              />
+            ) : null}
           </div>
         </Reveal>
 
-        {c.phone || c.hours || c.address ? (
+        {c.phone || c.hours || c.address || c.telegram || c.instagram ? (
           <Reveal delay={80}>
             <Card className="px-4 py-1.5">
               {c.phone ? (
@@ -211,9 +233,44 @@ export function ContactTab() {
                   subtitle={t('customerApp.contact.phone')}
                 />
               ) : null}
+              {c.phones.map((p) => (
+                <div key={p}>
+                  <Divider />
+                  <Row
+                    href={`tel:${p}`}
+                    before={<IconBadge icon={Phone} gradient={GRADIENTS.green} size={40} />}
+                    title={p}
+                    subtitle={t('customerApp.contact.phone')}
+                  />
+                </div>
+              ))}
+              {c.telegram ? (
+                <>
+                  <Divider />
+                  <Row
+                    before={<IconBadge icon={Send} gradient={GRADIENTS.telegram} size={40} />}
+                    title={`@${c.telegram.handle}`}
+                    subtitle="Telegram"
+                    onClick={() => openTelegram(c.telegram!.url)}
+                    chevron
+                  />
+                </>
+              ) : null}
+              {c.instagram ? (
+                <>
+                  <Divider />
+                  <Row
+                    before={<IconBadge icon={InstagramGlyph} gradient={GRADIENTS.instagram} size={40} />}
+                    title={`@${c.instagram.handle}`}
+                    subtitle="Instagram"
+                    onClick={() => openLink(c.instagram!.url)}
+                    chevron
+                  />
+                </>
+              ) : null}
               {c.hours ? (
                 <>
-                  {c.phone ? <Divider /> : null}
+                  {c.phone || c.telegram || c.instagram ? <Divider /> : null}
                   <Row
                     before={<IconBadge icon={Clock} gradient={GRADIENTS.orange} size={40} />}
                     title={c.hours}
@@ -223,7 +280,7 @@ export function ContactTab() {
               ) : null}
               {c.address ? (
                 <>
-                  {c.phone || c.hours ? <Divider /> : null}
+                  {c.phone || c.hours || c.telegram || c.instagram ? <Divider /> : null}
                   <Row
                     before={<IconBadge icon={MapPin} gradient={GRADIENTS.pink} size={40} />}
                     title={c.address}
@@ -245,13 +302,34 @@ export function ContactTab() {
           </Reveal>
         ) : null}
 
-        {!c.phone && !c.address && !c.location && !c.hours ? (
+        {!c.phone && !c.address && !c.location && !c.hours && !c.telegram && !c.instagram ? (
           <Card>
             <CenterNote>{t('customerApp.contact.empty')}</CenterNote>
           </Card>
         ) : null}
       </div>
     </div>
+  );
+}
+
+function SocialTile({
+  icon,
+  label,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="ca-press flex flex-col items-center gap-2 rounded-[22px] bg-(--card) py-4 shadow-(--shadow)"
+    >
+      {icon}
+      <span className="text-[14px] font-bold">{label}</span>
+    </button>
   );
 }
 

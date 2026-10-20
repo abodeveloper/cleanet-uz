@@ -178,7 +178,32 @@ export const GRADIENTS = {
   pink: 'linear-gradient(135deg,#fb7185,#e11d48)',
   teal: 'linear-gradient(135deg,#2dd4bf,#0891b2)',
   slate: 'linear-gradient(135deg,#94a3b8,#475569)',
+  telegram: 'linear-gradient(135deg,#37aee2,#1e88c8)',
+  instagram: 'linear-gradient(135deg,#f9a03f,#e1306c 55%,#8a3ab9)',
 } as const;
+
+type GlyphProps = { size?: number; strokeWidth?: number };
+
+/** Instagram belgisi — lucide'da brend ikonkalari yo'q; uslubi lucide'niki. */
+export function InstagramGlyph({ size = 24, strokeWidth = 2 }: GlyphProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <rect x="3" y="3" width="18" height="18" rx="5" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="17.5" cy="6.5" r="0.6" fill="currentColor" />
+    </svg>
+  );
+}
 
 export function IconBadge({
   icon: Icon,
@@ -186,7 +211,7 @@ export function IconBadge({
   size = 44,
   emoji,
 }: {
-  icon?: LucideIcon;
+  icon?: LucideIcon | React.ComponentType<GlyphProps>;
   gradient?: string;
   size?: number;
   emoji?: string;

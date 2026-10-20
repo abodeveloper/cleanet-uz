@@ -1,3 +1,4 @@
+import { instagramUrl, telegramUrl } from '../../common/settings/contact-links';
 import { resolveLocalUploadPath } from '../../common/utils/upload-files.util';
 import { withPendingWaiver, withPendingWaivers } from './customer-balance';
 import { Injectable } from '@nestjs/common';
@@ -553,24 +554,41 @@ export class TelegramCustomerBotService {
       contact,
       isWithinCustomerHours(contact.hours),
     );
-    if (contact.location) {
-      // Inline tugma bilan klaviatura bitta xabarda bo'lolmaydi: avval
-      // menyu, keyin xarita tugmasi bilan karta.
+    // Telegram/Instagram va xarita — URL tugmalari (qatorda ko'pi bilan 2).
+    const links = [
+      contact.telegram
+        ? { text: '✈️ Telegram', url: telegramUrl(contact.telegram) }
+        : null,
+      contact.instagram
+        ? { text: '📷 Instagram', url: instagramUrl(contact.instagram) }
+        : null,
+    ].filter((b): b is { text: string; url: string } => b !== null);
+    const rows = [
+      ...(links.length ? [links] : []),
+      ...(contact.location
+        ? [
+            [
+              {
+                text: L('🗺 Xaritada ochish', '🗺 Открыть карту'),
+                url: companyMapUrl(contact.location),
+              },
+            ],
+          ]
+        : []),
+    ];
+    if (rows.length) {
+      // Inline tugma bilan klaviatura bitta xabarda bo'lolmaydi: menyu
+      // allaqachon ekranda, karta esa havola tugmalari bilan.
       await this.api.sendMessage(chatId, text, {
-        replyMarkup: this.api.inlineKeyboard([
-          [
-            {
-              text: L('🗺 Xaritada ochish', '🗺 Открыть карту'),
-              url: companyMapUrl(contact.location),
-            },
-          ],
-        ]),
+        replyMarkup: this.api.inlineKeyboard(rows),
       });
-      await this.api.sendLocation(
-        chatId,
-        contact.location.lat,
-        contact.location.lng,
-      );
+      if (contact.location) {
+        await this.api.sendLocation(
+          chatId,
+          contact.location.lat,
+          contact.location.lng,
+        );
+      }
       return;
     }
     await this.api.sendMessage(chatId, text, { replyMarkup: keyboard });
@@ -834,6 +852,7 @@ export class TelegramCustomerBotService {
         'address',
         'telegramBotDescription',
         'attendanceRules',
+        'contactLinks',
       ],
     });
     if (!company) return null;
