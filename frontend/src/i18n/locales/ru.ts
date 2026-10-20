@@ -9614,6 +9614,7 @@ export const ru: TranslationSchema = {
       phoneHint: "По этому номеру Cleanet связывается с вами по подписке и оплате. Клиентам не показывается.",
       customerPhone: "Основной номер",
       contactLinks: {
+        example: "Например: {{value}}",
         title: "Контакты для клиентов",
         description: "Клиент видит их в боте («Контакты») и в «Кабинете».",
         phones: "Телефон и адрес",

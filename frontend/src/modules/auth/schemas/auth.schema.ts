@@ -101,8 +101,9 @@ export const companySettingsSchema = z
       socials: z.array(
         z
           .object({ kind: z.enum(SOCIAL_KINDS), value: z.string() })
-          .refine((v) => normalizeSocial(v.kind, v.value) !== null, {
-            message: "Nom yoki havola noto'g'ri — masalan @navoiy_gilam yoki to'liq havola",
+          // Bo'sh qator — xato emas, saqlashda tashlab yuboriladi.
+          .refine((v) => !v.value.trim() || normalizeSocial(v.kind, v.value) !== null, {
+            message: "Nom yoki havola noto'g'ri — namunadagidek yozing",
             path: ['value'],
           }),
       ),

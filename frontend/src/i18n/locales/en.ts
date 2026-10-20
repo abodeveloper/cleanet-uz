@@ -9606,6 +9606,7 @@ export const en: TranslationSchema = {
       phoneHint: "Cleanet contacts you about subscription and billing on this number. Not shown to customers.",
       customerPhone: "Main number",
       contactLinks: {
+        example: "E.g. {{value}}",
         title: "Customer contacts",
         description: "Customers see these in the bot («Contacts») and the «Cabinet».",
         phones: "Phone and address",

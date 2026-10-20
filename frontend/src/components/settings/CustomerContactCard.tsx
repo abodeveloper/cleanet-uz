@@ -48,10 +48,13 @@ export function CustomerContactCard({ form }: { form: Form }) {
   const used = new Set(socials.map((s) => s.kind));
   const free = SOCIAL_KINDS.filter((k) => !used.has(k));
 
+  // Tekshiruv bu yerda ishga tushirilMAYDI: yangi bo'sh qator qo'shilishi
+  // bilan qizil xato chiqardi — odam hali hech narsa yozmagan edi.
+  // Xato yozilganda (`reValidateMode`) yoki saqlashda ko'rinadi.
   const setPhones = (next: string[]) =>
-    form.setValue('contactLinks.phones', next, { shouldDirty: true, shouldValidate: true });
+    form.setValue('contactLinks.phones', next, { shouldDirty: true });
   const setSocials = (next: typeof socials) =>
-    form.setValue('contactLinks.socials', next, { shouldDirty: true, shouldValidate: true });
+    form.setValue('contactLinks.socials', next, { shouldDirty: true });
   const brand = (kind: SocialKind) =>
     SOCIAL_BRAND[kind] ?? t('settings.company.contactLinks.website');
 
@@ -140,7 +143,7 @@ export function CustomerContactCard({ form }: { form: Form }) {
                 <FormInput<CompanySettingsFormData>
                   name={`contactLinks.socials.${index}.value`}
                   label=""
-                  placeholder={SOCIAL_PLACEHOLDER[s.kind]}
+                  placeholder={t('settings.company.contactLinks.example', { value: SOCIAL_PLACEHOLDER[s.kind] })}
                   autoComplete="off"
                 />
               </Row>

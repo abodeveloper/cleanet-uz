@@ -9676,6 +9676,7 @@ export const uzLatn = {
       phoneHint: "Cleanet siz bilan obuna va to‘lov bo‘yicha shu raqam orqali bog‘lanadi. Mijozga ko‘rsatilmaydi.",
       customerPhone: "Asosiy raqam",
       contactLinks: {
+        example: "Masalan: {{value}}",
         title: "Mijozlar uchun aloqa",
         description: "Mijoz bularni botdagi «Aloqa» va «Kabinet»da ko‘radi.",
         phones: "Telefon va manzil",

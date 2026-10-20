@@ -9640,6 +9640,7 @@ export const uzCyrl: TranslationSchema = {
       phoneHint: "Cleanet сиз билан обуна ва тўлов бўйича шу рақам орқали боғланади. Мижозга кўрсатилмайди.",
       customerPhone: "Асосий рақам",
       contactLinks: {
+        example: "Масалан: {{value}}",
         title: "Мижозлар учун алоқа",
         description: "Мижоз буларни ботдаги «Алоқа» ва «Кабинет»да кўради.",
         phones: "Телефон ва манзил",
