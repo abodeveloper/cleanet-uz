@@ -406,6 +406,12 @@ export const ru: TranslationSchema = {
     },
   },
   customerApp: {
+    promo: {
+      text: 'Оставьте заявку за минуту — мы сами перезвоним.',
+      title: 'Постирать ковёр?',
+      badge: 'Быстро и просто',
+    },
+    seeAll: 'Все',
     openInTelegram: 'Эта страница открывается в Telegram — кнопкой «Kabinet» в боте компании.',
     notLinked: {
       title: 'Номер ещё не привязан',
@@ -428,6 +434,7 @@ export const ru: TranslationSchema = {
       contact: 'Контакты',
     },
     account: {
+      noDebtHint: 'Все платежи вовремя — спасибо!',
       noDebt: 'Долгов нет',
       debt: 'Долг',
       debtDue: 'Срок оплаты',
@@ -482,6 +489,7 @@ export const ru: TranslationSchema = {
       mainButton: 'Оплатить · {{amount}}',
     },
     rate: {
+      subtitle: 'Ваша оценка помогает нам стать лучше',
       ask: 'Оцените ⭐',
       section: 'Оцените обслуживание',
       title: 'Вам понравилось обслуживание?',
@@ -499,6 +507,7 @@ export const ru: TranslationSchema = {
       header: 'Заявка',
     },
     newOrder: {
+      subtitle: 'За минуту — остальное уточнит оператор',
       cta: 'Оформить заказ',
       ctaHint: 'За минуту — оператор сам перезвонит',
       title: 'Новый заказ',
@@ -548,6 +557,8 @@ export const ru: TranslationSchema = {
       byAgreement: 'по договорённости',
     },
     contact: {
+      phone: 'Телефон',
+      route: 'Маршрут',
       hours: 'Часы работы',
       openNow: 'Сейчас открыто',
       closedNow: 'Сейчас закрыто',

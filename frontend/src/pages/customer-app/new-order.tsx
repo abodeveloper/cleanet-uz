@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Check, Home, Loader2, LocateFixed, Truck } from 'lucide-react';
+import { Check, Home, Loader2, LocateFixed, MapPin, Send, Truck } from 'lucide-react';
 import {
   configureLeafletIcons,
   getBrowserGeolocation,
@@ -11,11 +11,23 @@ import {
   reverseGeocode,
   safeInvalidateMapSize,
 } from '@/lib/map-utils';
+import { cn } from '@/lib/utils';
 import { customerAppApi, type CustomerAppRequestWhen } from '@/modules/customer-app';
 import { useCatalog } from './info';
 import { overviewKey } from './orders';
 import { Retry, haptic, useApp, useBackButton } from './shared';
-import { Cell, IconTile, MainAction, ScreenSkeleton, Section, Segmented, TILE } from './ui';
+import {
+  Card,
+  FloatingAction,
+  GRADIENTS,
+  Hero,
+  IconBadge,
+  PrimaryButton,
+  Reveal,
+  ScreenSkeleton,
+  SectionTitle,
+  Segmented,
+} from './ui';
 
 configureLeafletIcons(L);
 
@@ -86,21 +98,7 @@ export function NewOrderScreen() {
     }
   };
 
-  if (sent) {
-    return (
-      <>
-        <div className="flex flex-col items-center px-8 pt-24 text-center">
-          <span className="tg-pop flex size-24 items-center justify-center rounded-full bg-[#34c759] text-white">
-            <Check className="size-12" strokeWidth={3} />
-          </span>
-          <h1 className="mt-6 text-[24px] font-semibold">{t('customerApp.newOrder.sentTitle')}</h1>
-          <p className="mt-2 text-[16px] text-(--app-hint)">{t('customerApp.newOrder.sentText')}</p>
-        </div>
-        <MainAction webApp={webApp} text={t('customerApp.newOrder.toHome')} onClick={() => go()} />
-      </>
-    );
-  }
-
+  if (sent) return <SentScreen />;
   if (isError) return <Retry t={t} onRetry={() => void refetch()} />;
   if (!data) return <ScreenSkeleton />;
 
@@ -110,86 +108,119 @@ export function NewOrderScreen() {
   };
 
   return (
-    <div className="space-y-6 pb-28">
-      <h1 className="px-1 pt-2 text-[28px] font-bold leading-tight">
-        {t('customerApp.newOrder.title')}
-      </h1>
+    <div className="pb-40">
+      <Hero className="pb-16">
+        <h1 className="text-[28px] font-extrabold tracking-tight">{t('customerApp.newOrder.title')}</h1>
+        <p className="mt-1 text-[14px] text-white/85">{t('customerApp.newOrder.subtitle')}</p>
+      </Hero>
 
-      {both ? (
-        <Section header={t('customerApp.newOrder.modeQ')}>
-          {(['workshop', 'on_site'] as const).map((m) => (
-            <Cell
-              key={m}
-              onClick={() => {
-                haptic(webApp, 'select');
-                setMode(m);
-                setServiceIds([]);
-              }}
-              before={
-                <IconTile icon={m === 'workshop' ? Truck : Home} color={m === 'workshop' ? TILE.blue : TILE.purple} />
-              }
-              title={t(`customerApp.newOrder.mode.${m}`)}
-              subtitle={t(`customerApp.newOrder.modeHint.${m}`)}
-              after={effectiveMode === m ? <Check className="size-5 text-(--app-accent)" strokeWidth={2.6} /> : null}
-            />
-          ))}
-        </Section>
-      ) : null}
+      <div className="relative z-10 mx-auto -mt-10 max-w-lg space-y-6 px-5">
+        {both ? (
+          <Reveal>
+            <div className="grid grid-cols-2 gap-3.5">
+              {(['workshop', 'on_site'] as const).map((m) => {
+                const on = effectiveMode === m;
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => {
+                      haptic(webApp, 'select');
+                      setMode(m);
+                      setServiceIds([]);
+                    }}
+                    className={cn(
+                      'ca-press relative flex flex-col items-start gap-2 rounded-[22px] bg-(--card) p-4 text-left shadow-(--shadow) transition-shadow',
+                    )}
+                    style={on ? { boxShadow: '0 0 0 2.5px #3b82f6, var(--glow)' } : undefined}
+                  >
+                    {on ? (
+                      <span
+                        className="ca-pop absolute right-3 top-3 flex size-6 items-center justify-center rounded-full text-white"
+                        style={{ background: 'var(--brand)' }}
+                      >
+                        <Check className="size-3.5" strokeWidth={3} />
+                      </span>
+                    ) : null}
+                    <IconBadge
+                      icon={m === 'workshop' ? Truck : Home}
+                      gradient={m === 'workshop' ? GRADIENTS.blue : GRADIENTS.violet}
+                      size={46}
+                    />
+                    <span className="text-[15.5px] font-bold leading-tight">
+                      {t(`customerApp.newOrder.mode.${m}`)}
+                    </span>
+                    <span className="text-[12.5px] leading-snug text-(--muted)">
+                      {t(`customerApp.newOrder.modeHint.${m}`)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </Reveal>
+        ) : null}
 
-      {effectiveMode && services.length ? (
-        <Section header={t('customerApp.newOrder.servicesQ')} footer={t('customerApp.prices.note')}>
-          {services.map((s) => {
-            const on = serviceIds.includes(s.id);
-            return (
-              <Cell
-                key={s.id}
-                onClick={() => toggle(s.id)}
-                before={
-                  <span
-                    className="flex size-5.5 shrink-0 items-center justify-center rounded-full border-2 transition-colors"
+        {effectiveMode && services.length ? (
+          <Reveal delay={60}>
+            <SectionTitle>{t('customerApp.newOrder.servicesQ')}</SectionTitle>
+            <div className="grid grid-cols-2 gap-2.5">
+              {services.map((s) => {
+                const on = serviceIds.includes(s.id);
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => toggle(s.id)}
+                    className="ca-press flex flex-col items-start rounded-[18px] px-4 py-3 text-left shadow-(--shadow) transition-all"
                     style={
                       on
-                        ? { background: 'var(--app-button)', borderColor: 'var(--app-button)', color: 'var(--app-button-text)' }
-                        : { borderColor: 'color-mix(in srgb, var(--app-hint) 60%, transparent)' }
+                        ? { background: 'var(--brand)', color: '#fff', boxShadow: 'var(--glow)' }
+                        : { background: 'var(--card)' }
                     }
                   >
-                    {on ? <Check className="size-3.5" strokeWidth={3} /> : null}
-                  </span>
-                }
-                title={s.name}
-                after={
-                  <span className="text-[15px] tabular-nums">
-                    {s.price ?? t('customerApp.prices.byAgreement')}
-                  </span>
-                }
-              />
-            );
-          })}
-        </Section>
-      ) : null}
-
-      {effectiveMode ? (
-        <>
-          <Section header={t(`customerApp.newOrder.placeQ.${modeKey}`)}>
-            <MapPicker
-              value={point}
-              onChange={(p, found) => {
-                setPoint(p);
-                if (found && !address.trim()) setAddress(found);
-              }}
-            />
-            <div className="tg-cell px-4 py-3" style={{ ['--tg-inset' as string]: '16px' }}>
-              <input
-                value={address}
-                onChange={(e) => setAddress(e.target.value.slice(0, 300))}
-                placeholder={t('customerApp.newOrder.addressPlaceholder')}
-                className="w-full bg-transparent text-[17px] outline-none placeholder:text-(--app-hint)"
-              />
+                    <span className="flex w-full items-center justify-between gap-2">
+                      <span className="text-[15px] font-bold">{s.name}</span>
+                      {on ? <Check className="size-4 shrink-0" strokeWidth={3} /> : null}
+                    </span>
+                    <span
+                      className="mt-0.5 text-[12.5px]"
+                      style={{ color: on ? 'rgba(255,255,255,.85)' : 'var(--muted)' }}
+                    >
+                      {s.price ?? t('customerApp.prices.byAgreement')}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-          </Section>
+          </Reveal>
+        ) : null}
 
-          <Section header={t(`customerApp.newOrder.whenQ.${modeKey}`)}>
-            <div className="p-2">
+        {effectiveMode ? (
+          <>
+            <Reveal delay={120}>
+              <SectionTitle>{t(`customerApp.newOrder.placeQ.${modeKey}`)}</SectionTitle>
+              <Card className="space-y-3 p-3">
+                <MapPicker
+                  value={point}
+                  onChange={(p, found) => {
+                    setPoint(p);
+                    if (found && !address.trim()) setAddress(found);
+                  }}
+                />
+                <label className="flex items-center gap-2.5 rounded-[14px] bg-(--card-2) px-3.5 py-3">
+                  <MapPin className="size-5 shrink-0 text-(--muted)" />
+                  <input
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value.slice(0, 300))}
+                    placeholder={t('customerApp.newOrder.addressPlaceholder')}
+                    className="w-full bg-transparent text-[15px] outline-none placeholder:text-(--muted)"
+                  />
+                </label>
+              </Card>
+            </Reveal>
+
+            <Reveal delay={160}>
+              <SectionTitle>{t(`customerApp.newOrder.whenQ.${modeKey}`)}</SectionTitle>
               <Segmented
                 value={when}
                 onChange={(w) => {
@@ -201,34 +232,59 @@ export function NewOrderScreen() {
                   label: t(`customerApp.newOrder.when.${w}`),
                 }))}
               />
-            </div>
-          </Section>
+            </Reveal>
 
-          <Section header={t('customerApp.newOrder.commentQ')} footer={t('customerApp.newOrder.submitHint')}>
-            <div className="px-4 py-3">
+            <Reveal delay={200}>
+              <SectionTitle>{t('customerApp.newOrder.commentQ')}</SectionTitle>
               <textarea
                 value={comment}
                 onChange={(e) => setComment(e.target.value.slice(0, 500))}
                 rows={3}
                 placeholder={t('customerApp.newOrder.commentPlaceholder')}
-                className="w-full resize-none bg-transparent text-[17px] outline-none placeholder:text-(--app-hint)"
+                className="w-full resize-none rounded-[22px] bg-(--card) px-4 py-3.5 text-[15px] shadow-(--shadow) outline-none placeholder:text-(--muted)"
               />
-            </div>
-          </Section>
-        </>
-      ) : null}
+            </Reveal>
+          </>
+        ) : null}
+      </div>
 
-      {error ? (
-        <p className="px-4 text-center text-[15px] text-(--app-destructive)">{error}</p>
-      ) : null}
+      <FloatingAction>
+        {error ? <p className="mb-2 text-center text-[13.5px] text-[#f43f5e]">{error}</p> : null}
+        <PrimaryButton busy={busy} disabled={!effectiveMode} onClick={() => void submit()}>
+          <Send className="size-5" />
+          {t('customerApp.newOrder.submit')}
+        </PrimaryButton>
+        <p className="mt-2 text-center text-[12px] text-(--muted)">
+          {t('customerApp.newOrder.submitHint')}
+        </p>
+      </FloatingAction>
+    </div>
+  );
+}
 
-      <MainAction
-        webApp={webApp}
-        text={t('customerApp.newOrder.submit')}
-        disabled={!effectiveMode}
-        progress={busy}
-        onClick={() => void submit()}
-      />
+function SentScreen() {
+  const { t, go } = useApp();
+  return (
+    <div className="flex min-h-dvh flex-col items-center justify-center px-8 pb-24 text-center">
+      <div className="relative">
+        <span className="absolute -left-8 -top-6 text-[28px] ca-pop" style={{ animationDelay: '250ms' }}>
+          ✨
+        </span>
+        <span className="absolute -right-7 top-2 text-[24px] ca-pop" style={{ animationDelay: '380ms' }}>
+          🫧
+        </span>
+        <span
+          className="ca-pop flex size-28 items-center justify-center rounded-full text-white"
+          style={{ background: 'var(--brand)', boxShadow: 'var(--glow)' }}
+        >
+          <Check className="size-14" strokeWidth={3} />
+        </span>
+      </div>
+      <h1 className="mt-8 text-[26px] font-extrabold tracking-tight">{t('customerApp.newOrder.sentTitle')}</h1>
+      <p className="mt-2 text-[15.5px] text-(--muted)">{t('customerApp.newOrder.sentText')}</p>
+      <FloatingAction>
+        <PrimaryButton onClick={() => go()}>{t('customerApp.newOrder.toHome')}</PrimaryButton>
+      </FloatingAction>
     </div>
   );
 }
@@ -310,31 +366,27 @@ function MapPicker({
   };
 
   return (
-    <>
-      <div ref={ref} className="h-48 bg-(--app-bg)" />
-      <Cell
-        onClick={locating ? undefined : () => void locate()}
-        before={
-          locating ? (
-            <span className="flex size-7.5 items-center justify-center">
-              <Loader2 className="size-5 animate-spin text-(--app-accent)" />
-            </span>
-          ) : (
-            <IconTile icon={LocateFixed} color={TILE.blue} />
-          )
-        }
-        title={t('customerApp.newOrder.myLocation')}
-        tone="accent"
-        subtitle={
-          locError ? (
-            <span className="text-(--app-destructive)">{t('customerApp.newOrder.locationError')}</span>
-          ) : value ? (
-            t('customerApp.newOrder.pointSet')
-          ) : (
-            t('customerApp.newOrder.tapMap')
-          )
-        }
-      />
-    </>
+    <div>
+      <div className="relative overflow-hidden rounded-[18px]">
+        <div ref={ref} className="h-48 bg-(--card-2)" />
+        <button
+          type="button"
+          disabled={locating}
+          onClick={() => void locate()}
+          className="ca-press absolute bottom-2.5 right-2.5 z-400 flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-bold text-white"
+          style={{ background: 'var(--brand)', boxShadow: 'var(--glow)' }}
+        >
+          {locating ? <Loader2 className="size-4 animate-spin" /> : <LocateFixed className="size-4" />}
+          {t('customerApp.newOrder.myLocation')}
+        </button>
+      </div>
+      <p className="mt-2 px-1 text-[12.5px]" style={{ color: locError ? '#f43f5e' : 'var(--muted)' }}>
+        {locError
+          ? t('customerApp.newOrder.locationError')
+          : value
+            ? t('customerApp.newOrder.pointSet')
+            : t('customerApp.newOrder.tapMap')}
+      </p>
+    </div>
   );
 }

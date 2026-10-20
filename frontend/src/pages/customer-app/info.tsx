@@ -2,11 +2,23 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Clock, MapPin, Phone } from 'lucide-react';
+import { Clock, MapPin, Navigation, Phone, Sparkles } from 'lucide-react';
 import { buildMapLink, configureLeafletIcons } from '@/lib/map-utils';
 import { customerAppApi, type CustomerAppCatalogService } from '@/modules/customer-app';
 import { CenterNote, Retry, haptic, useApp } from './shared';
-import { Cell, IconTile, ScreenSkeleton, Section, TILE } from './ui';
+import {
+  Avatar,
+  Card,
+  Chip,
+  Divider,
+  GRADIENTS,
+  Hero,
+  IconBadge,
+  Reveal,
+  Row,
+  ScreenSkeleton,
+  Segmented,
+} from './ui';
 
 configureLeafletIcons(L);
 
@@ -21,72 +33,111 @@ export function useCatalog() {
   });
 }
 
+/** Xizmatga rang — kartalar to'rida bir xil ko'rinmasin. */
+const CYCLE = [GRADIENTS.blue, GRADIENTS.violet, GRADIENTS.teal, GRADIENTS.orange, GRADIENTS.pink, GRADIENTS.green];
+const SERVICE_EMOJI: [RegExp, string][] = [
+  [/gilam|ковер|ковр|palas/i, '🧶'],
+  [/parda|штор|tul/i, '🪟'],
+  [/divan|mebel|диван|мебел|kreslo|кресл/i, '🛋️'],
+  [/ko.?rpa|odeyal|одеял|yostiq|подуш/i, '🛏️'],
+  [/kiyim|одежд|palto|kurtka/i, '👕'],
+];
+const serviceEmoji = (name: string) => SERVICE_EMOJI.find(([re]) => re.test(name))?.[1] ?? '✨';
+
 /**
  * Narxlar — botdagi «💰 Narxlar» bilan bir manbadan. Ikkala bajarish turi
- * bo'lsa ikki bo'lim: joyida yuvishning narxi boshqacha bo'lishi mumkin.
+ * bo'lsa almashtirgich: joyida yuvishning narxi boshqacha bo'lishi mumkin.
  */
 export function PricesTab() {
-  const { t } = useApp();
+  const { t, webApp } = useApp();
   const { data, isError, refetch } = useCatalog();
+  const [mode, setMode] = useState<'workshop' | 'onSite'>('workshop');
   if (isError) return <Retry t={t} onRetry={() => void refetch()} />;
   if (!data) return <ScreenSkeleton />;
   const both = data.workshop.length > 0 && data.onSite.length > 0;
+  const list = both ? data[mode] : data.workshop.length ? data.workshop : data.onSite;
 
   return (
-    <div className="space-y-6">
-      <h1 className="px-1 pt-2 text-[28px] font-bold leading-tight">
-        {t('customerApp.tabs.prices')}
-      </h1>
-      {!data.workshop.length && !data.onSite.length ? (
-        <CenterNote>{t('customerApp.prices.empty')}</CenterNote>
-      ) : null}
-      {data.workshop.length ? (
-        <PriceSection
-          header={both ? t('customerApp.prices.workshop') : undefined}
-          footer={!data.onSite.length || !both ? t('customerApp.prices.note') : undefined}
-          services={data.workshop}
-        />
-      ) : null}
-      {data.onSite.length ? (
-        <PriceSection
-          header={both ? t('customerApp.prices.onSite') : undefined}
-          footer={t('customerApp.prices.note')}
-          services={data.onSite}
-        />
-      ) : null}
+    <div className="pb-32">
+      <Hero className="pb-16">
+        <p className="text-[13px] font-medium text-white/75">{data.contact.name}</p>
+        <h1 className="text-[28px] font-extrabold tracking-tight">{t('customerApp.tabs.prices')}</h1>
+      </Hero>
+      <div className="relative z-10 mx-auto -mt-10 max-w-lg space-y-5 px-5">
+        {both ? (
+          <Reveal>
+            <Segmented
+              value={mode}
+              onChange={(v) => {
+                haptic(webApp, 'select');
+                setMode(v);
+              }}
+              options={[
+                { value: 'workshop', label: t('customerApp.prices.workshop') },
+                { value: 'onSite', label: t('customerApp.prices.onSite') },
+              ]}
+            />
+          </Reveal>
+        ) : null}
+        {list.length === 0 ? (
+          <Card>
+            <CenterNote>{t('customerApp.prices.empty')}</CenterNote>
+          </Card>
+        ) : (
+          <div className="grid grid-cols-2 gap-3.5" key={mode}>
+            {list.map((s, i) => (
+              <Reveal key={s.id} delay={i * 50}>
+                <ServiceTile service={s} gradient={CYCLE[i % CYCLE.length]} />
+              </Reveal>
+            ))}
+          </div>
+        )}
+        <p className="flex items-center justify-center gap-1.5 px-4 text-center text-[13px] text-(--muted)">
+          <Sparkles className="size-4" />
+          {t('customerApp.prices.note')}
+        </p>
+      </div>
     </div>
   );
 }
 
-function PriceSection({
-  header,
-  footer,
-  services,
+function ServiceTile({
+  service,
+  gradient,
 }: {
-  header?: string;
-  footer?: string;
-  services: CustomerAppCatalogService[];
+  service: CustomerAppCatalogService;
+  gradient: string;
 }) {
   const { t } = useApp();
+  const [amount, unit] = service.price ? splitPrice(service.price) : [null, null];
   return (
-    <Section header={header} footer={footer}>
-      {services.map((s) => (
-        <Cell
-          key={s.id}
-          title={s.name}
-          after={
-            s.price ? (
-              <span className="text-[15px] font-medium text-(--app-text) tabular-nums">
-                {s.price}
-              </span>
-            ) : (
-              <span className="text-[15px]">{t('customerApp.prices.byAgreement')}</span>
-            )
-          }
-        />
-      ))}
-    </Section>
+    <Card className="flex h-full flex-col p-4">
+      <span
+        className="flex size-12 items-center justify-center rounded-[16px] text-[24px]"
+        style={{ background: gradient, boxShadow: '0 8px 18px -8px rgba(15,23,42,.35)' }}
+        aria-hidden
+      >
+        {serviceEmoji(service.name)}
+      </span>
+      <p className="mt-3 text-[15.5px] font-bold leading-snug">{service.name}</p>
+      <div className="mt-auto pt-2">
+        {amount ? (
+          <p className="leading-tight">
+            <span className="text-[19px] font-extrabold tabular-nums">{amount}</span>{' '}
+            <span className="text-[12.5px] font-medium text-(--muted)">{unit}</span>
+          </p>
+        ) : (
+          <Chip>{t('customerApp.prices.byAgreement')}</Chip>
+        )}
+      </div>
+    </Card>
   );
+}
+
+/** «11 000 so‘m/m²» → ["11 000", "so‘m/m²"] — raqam katta, birlik kichik. */
+function splitPrice(price: string): [string, string] {
+  const m = price.match(/^([\d\s.,]+)\s*(.*)$/);
+  return m ? [m[1].trim(), m[2]] : [price, ''];
 }
 
 export function ContactTab() {
@@ -100,71 +151,106 @@ export function ContactTab() {
     if (webApp.openLink) webApp.openLink(url);
     else window.open(url, '_blank');
   };
+  const mapUrl = c.location ? buildMapLink(c.location.lat, c.location.lng) : null;
 
   return (
-    <div className="space-y-6">
-      <header className="tg-in px-1 pt-2">
-        <h1 className="text-[28px] font-bold leading-tight">{c.name}</h1>
-        {c.description ? (
-          <p className="mt-1 text-[15px] text-(--app-hint)">{c.description}</p>
+    <div className="pb-32">
+      <Hero className="pb-20 pt-8">
+        <div className="flex flex-col items-center text-center">
+          <Avatar name={c.name} size={76} />
+          <h1 className="mt-3 text-[26px] font-extrabold tracking-tight">{c.name}</h1>
+          {c.description ? (
+            <p className="mt-1 max-w-xs text-[14px] text-white/85">{c.description}</p>
+          ) : null}
+          {c.openNow !== null ? (
+            <Chip tone="glass" className="mt-3">
+              <span
+                className="size-2 rounded-full"
+                style={{ background: c.openNow ? '#4ade80' : '#fda4af' }}
+              />
+              {c.openNow ? t('customerApp.contact.openNow') : t('customerApp.contact.closedNow')}
+            </Chip>
+          ) : null}
+        </div>
+      </Hero>
+
+      <div className="relative z-10 mx-auto -mt-12 max-w-lg space-y-5 px-5">
+        <Reveal>
+          <div className="grid grid-cols-2 gap-3.5">
+            {c.phone ? (
+              <a
+                href={`tel:${c.phone}`}
+                onClick={() => haptic(webApp, 'tap')}
+                className="ca-press flex flex-col items-center gap-2 rounded-[22px] bg-(--card) py-4 shadow-(--shadow)"
+              >
+                <IconBadge icon={Phone} gradient={GRADIENTS.green} size={48} />
+                <span className="text-[14px] font-bold">{t('customerApp.call')}</span>
+              </a>
+            ) : null}
+            {mapUrl ? (
+              <button
+                type="button"
+                onClick={() => openLink(mapUrl)}
+                className="ca-press flex flex-col items-center gap-2 rounded-[22px] bg-(--card) py-4 shadow-(--shadow)"
+              >
+                <IconBadge icon={Navigation} gradient={GRADIENTS.blue} size={48} />
+                <span className="text-[14px] font-bold">{t('customerApp.contact.route')}</span>
+              </button>
+            ) : null}
+          </div>
+        </Reveal>
+
+        {c.phone || c.hours || c.address ? (
+          <Reveal delay={80}>
+            <Card className="px-4 py-1.5">
+              {c.phone ? (
+                <Row
+                  href={`tel:${c.phone}`}
+                  before={<IconBadge icon={Phone} gradient={GRADIENTS.green} size={40} />}
+                  title={c.phone}
+                  subtitle={t('customerApp.contact.phone')}
+                />
+              ) : null}
+              {c.hours ? (
+                <>
+                  {c.phone ? <Divider /> : null}
+                  <Row
+                    before={<IconBadge icon={Clock} gradient={GRADIENTS.orange} size={40} />}
+                    title={c.hours}
+                    subtitle={t('customerApp.contact.hours')}
+                  />
+                </>
+              ) : null}
+              {c.address ? (
+                <>
+                  {c.phone || c.hours ? <Divider /> : null}
+                  <Row
+                    before={<IconBadge icon={MapPin} gradient={GRADIENTS.pink} size={40} />}
+                    title={c.address}
+                    subtitle={t('customerApp.contact.addressHeader')}
+                    onClick={mapUrl ? () => openLink(mapUrl) : undefined}
+                    chevron={Boolean(mapUrl)}
+                  />
+                </>
+              ) : null}
+            </Card>
+          </Reveal>
         ) : null}
-      </header>
 
-      {c.phone || c.hours ? (
-        <Section>
-          {c.phone ? (
-            <Cell
-              href={`tel:${c.phone}`}
-              before={<IconTile icon={Phone} color={TILE.green} />}
-              title={t('customerApp.call')}
-              subtitle={c.phone}
-              chevron
-            />
-          ) : null}
-          {c.hours ? (
-            <Cell
-              before={<IconTile icon={Clock} color={TILE.orange} />}
-              title={t('customerApp.contact.hours')}
-              subtitle={c.hours}
-              after={
-                c.openNow !== null ? (
-                  <span
-                    className="rounded-full px-2.5 py-1 text-[13px] font-medium"
-                    style={
-                      c.openNow
-                        ? { background: 'rgba(52,199,89,0.15)', color: '#34c759' }
-                        : { background: 'color-mix(in srgb, var(--app-hint) 18%, transparent)' }
-                    }
-                  >
-                    {c.openNow
-                      ? t('customerApp.contact.openNow')
-                      : t('customerApp.contact.closedNow')}
-                  </span>
-                ) : null
-              }
-            />
-          ) : null}
-        </Section>
-      ) : null}
+        {c.location ? (
+          <Reveal delay={140}>
+            <div className="overflow-hidden rounded-[26px] shadow-(--shadow)">
+              <StaticMap lat={c.location.lat} lng={c.location.lng} />
+            </div>
+          </Reveal>
+        ) : null}
 
-      {c.address || c.location ? (
-        <Section header={t('customerApp.contact.addressHeader')}>
-          {c.location ? <StaticMap lat={c.location.lat} lng={c.location.lng} /> : null}
-          <Cell
-            before={<IconTile icon={MapPin} color={TILE.red} />}
-            title={c.address ?? t('customerApp.contact.openMap')}
-            subtitle={c.location && c.address ? t('customerApp.contact.openMap') : undefined}
-            onClick={
-              c.location ? () => openLink(buildMapLink(c.location!.lat, c.location!.lng)) : undefined
-            }
-            chevron={Boolean(c.location)}
-          />
-        </Section>
-      ) : null}
-
-      {!c.phone && !c.address && !c.location && !c.hours ? (
-        <CenterNote>{t('customerApp.contact.empty')}</CenterNote>
-      ) : null}
+        {!c.phone && !c.address && !c.location && !c.hours ? (
+          <Card>
+            <CenterNote>{t('customerApp.contact.empty')}</CenterNote>
+          </Card>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -196,5 +282,5 @@ function StaticMap({ lat, lng }: { lat: number; lng: number }) {
     }
   }, [lat, lng]);
   if (failed) return null;
-  return <div ref={ref} className="h-44 bg-(--app-bg)" />;
+  return <div ref={ref} className="h-52 bg-(--card-2)" />;
 }

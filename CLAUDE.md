@@ -3500,16 +3500,18 @@ Narxlar, Aloqa; ichki ekranlar — buyurtma tafsiloti va yangi buyurtma
   `telegram-order-format.ts` (`customerFacingStatus`, `customerItemView`,
   `customerScheduleFact`), `companyContactOf`, `hoursText`; bosqichlar —
   `customerStages` (mavjud bo'lmagan qadam chizilmaydi).
-- **Ko'rinish — Telegram'NIKI, xodim interfeysiniki EMAS** (`ui.tsx`).
-  Telegram talabi: Mini App «native» ko'rinsin. Shuning uchun ranglar
-  foydalanuvchi mavzusidan (`--tg-theme-*` → `--app-*`, Telegram tashqarisida
-  iOS zaxira ranglari), tizim shrifti, guruhlangan bo'limlar (`Section`),
-  ikonka plitkali qatorlar (`Cell` + `IconTile`), segment, skeleton va
-  asosiy amal — Telegram'ning TIZIM tugmasi (`MainAction` → `MainButton`;
-  tashqarida xuddi shunday zaxira). Birinchi variant brend yashili va web
-  kartalari bilan edi — foydalanuvchi «juda sodda, mini app'ga o'xshamaydi»
-  deb rad etgan. Xodim komponentlari (`Card`, `Button`, `InfoCallout`) bu
-  yerda ATAYLAB ishlatilmaydi.
+- **Ko'rinish — o'z DIZAYN TIZIMI, zamonaviy ilova darajasida** (`ui.tsx`):
+  suv/tozalik ruhidagi brend gradienti (moviy → ko'k → binafsha), gradient
+  sarlavha ustida «suzib» chiqadigan kartalar, rangli gradient ikonkalar,
+  buyurtma holati — progress HALQASI, hisob — CHEK ko'rinishida
+  (perforatsiya), suzuvchi shisha tab-bar, gradient asosiy tugma, ketma-ket
+  paydo bo'lish animatsiyalari. Telegram'dan faqat yorug'/qorong'i rejim.
+  Ikki variant rad etilgan: (1) xodim interfeysining oddiy kartalari —
+  «juda sodda»; (2) Telegram ekranlarining nusxasi (mavzu ranglari,
+  guruhlangan ro'yxat, tizim tugmasi) — «Telegram bilan bir xil, chiroyli
+  emas». Foydalanuvchi talabi: «boy, chiroyli, bugungi kun talablariga
+  javob beradigan». Xodim komponentlari (`Card`, `Button`, `InfoCallout`)
+  bu yerda ATAYLAB ishlatilmaydi.
 - Buyurtma formasida hamma qadam IXTIYORIY (botdagidek): operator baribir
   qo'ng'iroq qiladi; majburlansa mijoz o'ylamay biror narsa tanlardi.
 - Frontend umumiy `api` mijozini va til do'konini ISHLATMAYDI (xodim

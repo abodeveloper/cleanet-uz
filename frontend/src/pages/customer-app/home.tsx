@@ -1,6 +1,16 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CircleCheck, Clock, CreditCard, Package, Phone, Plus, Star, Tag } from 'lucide-react';
+import {
+  CalendarClock,
+  CircleCheck,
+  Package,
+  Phone,
+  Plus,
+  Sparkles,
+  Star,
+  Tag,
+  Wallet,
+} from 'lucide-react';
 import { mediaUrl } from '@/lib/media-url';
 import {
   customerAppApi,
@@ -8,8 +18,23 @@ import {
   type CustomerAppOverview,
 } from '@/modules/customer-app';
 import { overviewKey } from './orders';
-import { Retry, StageBar, confirmAsk, haptic, money, useApp } from './shared';
-import { Avatar, Cell, IconTile, ScreenSkeleton, Section, TILE } from './ui';
+import { Retry, confirmAsk, haptic, money, useApp } from './shared';
+import {
+  Avatar,
+  Card,
+  Chip,
+  Divider,
+  GRADIENTS,
+  Hero,
+  IconBadge,
+  PrimaryButton,
+  ProgressRing,
+  Reveal,
+  Row,
+  ScreenSkeleton,
+  SectionTitle,
+  stageProgress,
+} from './ui';
 
 export function HomeTab() {
   const { t, locale } = useApp();
@@ -23,172 +48,257 @@ export function HomeTab() {
   const toRate = data.orders.filter((o) => o.canRate);
 
   return (
-    <div className="space-y-6">
-      <Hero data={data} />
-      <QuickActions data={data} />
-      <AccountSection data={data} />
-      {data.request ? <RequestSection request={data.request} /> : null}
-      {data.active.length ? <ActiveSection orders={data.active} /> : null}
-      {toRate.length ? <RateSection orders={toRate} /> : null}
-      {data.orders.length === 0 && !data.request ? (
-        <p className="px-8 text-center text-[15px] text-(--app-hint)">
-          {t('customerApp.empty')}
+    <div className="pb-32">
+      <Hero>
+        <HeroHeader data={data} />
+      </Hero>
+      <div className="relative z-10 mx-auto -mt-14 max-w-lg space-y-7 px-5">
+        <Reveal>
+          <AccountCard data={data} />
+        </Reveal>
+        <Reveal delay={60}>
+          <QuickActions data={data} />
+        </Reveal>
+        {data.request ? (
+          <Reveal delay={120}>
+            <RequestCard request={data.request} />
+          </Reveal>
+        ) : null}
+        {data.active.length ? (
+          <Reveal delay={160}>
+            <ActiveOrders orders={data.active} />
+          </Reveal>
+        ) : null}
+        {data.ordering && !data.request ? (
+          <Reveal delay={200}>
+            <PromoCard />
+          </Reveal>
+        ) : null}
+        {toRate.length ? (
+          <Reveal delay={240}>
+            <RateCard orders={toRate} />
+          </Reveal>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function HeroHeader({ data }: { data: CustomerAppOverview }) {
+  const { t, webApp } = useApp();
+  return (
+    <div className="flex items-center gap-3">
+      <Avatar name={data.company.name} src={mediaUrl(data.company.logoUrl)} size={48} />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[13px] font-medium text-white/75">{data.company.name}</p>
+        <p className="truncate text-[22px] font-extrabold leading-tight tracking-tight">
+          {t('customerApp.hello', { name: data.customer.fullName.split(' ')[0] })} 👋
         </p>
+      </div>
+      {data.company.phone ? (
+        <a
+          href={`tel:${data.company.phone}`}
+          onClick={() => haptic(webApp, 'tap')}
+          aria-label={t('customerApp.call')}
+          className="ca-press flex size-11 items-center justify-center rounded-full bg-white/20 ring-1 ring-white/30 backdrop-blur"
+        >
+          <Phone className="size-5" />
+        </a>
       ) : null}
     </div>
-  );
-}
-
-/** Telegram profilidagidek: markazda korxona, ostida salomlashuv. */
-function Hero({ data }: { data: CustomerAppOverview }) {
-  const { t } = useApp();
-  return (
-    <header className="tg-in flex flex-col items-center pt-2 text-center">
-      <Avatar name={data.company.name} src={mediaUrl(data.company.logoUrl)} size={84} />
-      <h1 className="mt-3 text-[22px] font-semibold leading-tight">{data.company.name}</h1>
-      <p className="mt-0.5 text-[15px] text-(--app-hint)">
-        {t('customerApp.hello', { name: data.customer.fullName.split(' ')[0] })}
-      </p>
-    </header>
-  );
-}
-
-/** Wallet'dagidek tez amallar — eng ko'p kerak bo'ladigan to'rttasi. */
-function QuickActions({ data }: { data: CustomerAppOverview }) {
-  const { t, go, webApp } = useApp();
-  // Qarzli eng eski buyurtma — «To'lash» to'g'ri o'shanga olib boradi.
-  const debtOrder = [...data.orders].reverse().find((o) => o.closed && o.remaining > 0);
-  const actions = [
-    data.ordering && !data.request
-      ? { key: 'new', icon: Plus, label: t('customerApp.quick.order'), run: () => go('new') }
-      : { key: 'orders', icon: Package, label: t('customerApp.quick.orders'), run: () => go('orders') },
-    data.account.canPayOnline && debtOrder
-      ? { key: 'pay', icon: CreditCard, label: t('customerApp.quick.pay'), run: () => go(`o/${debtOrder.orderNumber}`) }
-      : null,
-    { key: 'prices', icon: Tag, label: t('customerApp.quick.prices'), run: () => go('prices') },
-    data.company.phone
-      ? { key: 'call', icon: Phone, label: t('customerApp.quick.call'), href: `tel:${data.company.phone}` }
-      : null,
-  ].filter(Boolean) as {
-    key: string;
-    icon: typeof Plus;
-    label: string;
-    run?: () => void;
-    href?: string;
-  }[];
-
-  return (
-    <div
-      className="tg-in grid gap-2"
-      style={{ gridTemplateColumns: `repeat(${actions.length}, minmax(0, 1fr))` }}
-    >
-      {actions.map((a) => {
-        const inner = (
-          <>
-            <a.icon className="size-6 text-(--app-accent)" strokeWidth={2} />
-            <span className="text-[12px] font-medium text-(--app-accent)">{a.label}</span>
-          </>
-        );
-        const cls =
-          'tg-press flex flex-col items-center gap-1.5 rounded-xl bg-(--app-section) py-3';
-        return a.href ? (
-          <a key={a.key} href={a.href} className={cls} onClick={() => haptic(webApp, 'tap')}>
-            {inner}
-          </a>
-        ) : (
-          <button
-            key={a.key}
-            type="button"
-            className={cls}
-            onClick={() => {
-              haptic(webApp, 'tap');
-              a.run?.();
-            }}
-          >
-            {inner}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-/** Avval XULOSA — qarz bormi; raqamlar uning isboti. */
-function AccountSection({ data }: { data: CustomerAppOverview }) {
-  const { t } = useApp();
-  const { debt, debtDue, openDue } = data.account;
-  return (
-    <Section
-      header={t('customerApp.account.header')}
-      footer={debt > 0 ? t('customerApp.account.debtHint') : undefined}
-    >
-      {debt > 0 ? (
-        <div className="px-4 py-4">
-          <p className="text-[15px] text-(--app-hint)">{t('customerApp.account.debt')}</p>
-          <p className="mt-0.5 text-[34px] font-bold leading-none tracking-tight text-(--app-destructive) tabular-nums">
-            {money(t, debt)}
-          </p>
-          {debtDue ? (
-            <p className="mt-2 text-[15px]">
-              {t('customerApp.account.debtDue')}: <b>{debtDue}</b>
-            </p>
-          ) : null}
-        </div>
-      ) : (
-        <Cell
-          before={<IconTile icon={CircleCheck} color={TILE.green} />}
-          title={t('customerApp.account.noDebt')}
-        />
-      )}
-      {openDue > 0 ? (
-        <Cell
-          before={<IconTile icon={Clock} color={TILE.orange} />}
-          title={t('customerApp.account.openDueTitle')}
-          after={<span className="font-semibold text-(--app-text) tabular-nums">{money(t, openDue)}</span>}
-        />
-      ) : null}
-    </Section>
   );
 }
 
 /**
- * «Gilamim qayerda?» — bosh ekranning asosiy javobi. Sarlavha — holat
- * (kesilmaydi, yoniga summa qo'yilmaydi), ostida qachon tayyor, bosqich
- * chizig'i va pul — alohida qatorda.
+ * Hisob — bank ilovasidagi balans kartasi kabi. Avval XULOSA (qarz bormi),
+ * keyin isboti; to'lov tugmasi qarzli buyurtmaga olib boradi.
  */
-function ActiveSection({ orders }: { orders: CustomerAppActiveOrder[] }) {
+function AccountCard({ data }: { data: CustomerAppOverview }) {
   const { t, go } = useApp();
+  const { debt, debtDue, openDue, canPayOnline } = data.account;
+  const debtOrder = [...data.orders].reverse().find((o) => o.closed && o.remaining > 0);
+
   return (
-    <Section header={t('customerApp.activeTitle')}>
-      {orders.map((o) => (
-        <Cell
-          key={o.orderNumber}
-          onClick={() => go(`o/${o.orderNumber}`)}
-          before={<IconTile emoji={o.emoji} size={40} />}
-          title={<span className="font-medium">{o.statusTitle}</span>}
-          subtitle={o.schedule ? `${o.schedule.label}: ${o.schedule.value}` : o.statusHint}
-          chevron
-          below={
-            <div className="space-y-2 pl-[52px] pr-7">
-              {o.stages.length ? <StageBar stages={o.stages} /> : null}
-              <div className="flex items-baseline justify-between gap-3 text-[13px] text-(--app-hint)">
-                <span>#{o.orderNumber}</span>
-                {o.total > 0 && o.remaining > 0 ? (
-                  <span className="whitespace-nowrap">
-                    {t('customerApp.order.toPay')}:{' '}
-                    <b className="text-(--app-text) tabular-nums">{money(t, o.remaining)}</b>
-                  </span>
-                ) : null}
-              </div>
+    <Card className="overflow-hidden p-0">
+      <div className="p-5">
+        {debt > 0 ? (
+          <>
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[13px] font-semibold uppercase tracking-wider text-(--muted)">
+                {t('customerApp.account.debt')}
+              </p>
+              {debtDue ? (
+                <Chip tone="danger">
+                  <CalendarClock className="size-3.5" />
+                  {debtDue}
+                </Chip>
+              ) : null}
             </div>
-          }
-        />
-      ))}
-    </Section>
+            <p className="mt-1.5 text-[34px] font-extrabold leading-none tracking-tight tabular-nums">
+              {money(t, debt)}
+            </p>
+            <p className="mt-2 text-[13px] text-(--muted)">{t('customerApp.account.debtHint')}</p>
+            {canPayOnline && debtOrder ? (
+              <PrimaryButton className="mt-4 h-12" onClick={() => go(`o/${debtOrder.orderNumber}`)}>
+                <Wallet className="size-5" />
+                {t('customerApp.quick.pay')}
+              </PrimaryButton>
+            ) : null}
+          </>
+        ) : (
+          <div className="flex items-center gap-3.5">
+            <IconBadge icon={CircleCheck} gradient={GRADIENTS.green} size={48} />
+            <div>
+              <p className="text-[18px] font-bold">{t('customerApp.account.noDebt')}</p>
+              <p className="text-[13px] text-(--muted)">{t('customerApp.account.noDebtHint')}</p>
+            </div>
+          </div>
+        )}
+      </div>
+      {openDue > 0 ? (
+        <div className="flex items-center justify-between gap-3 bg-(--card-2) px-5 py-3.5 text-[14px]">
+          <span className="text-(--muted)">{t('customerApp.account.openDueTitle')}</span>
+          <span className="font-bold tabular-nums">{money(t, openDue)}</span>
+        </div>
+      ) : null}
+    </Card>
   );
 }
 
-function RequestSection({ request }: { request: NonNullable<CustomerAppOverview['request']> }) {
+function QuickActions({ data }: { data: CustomerAppOverview }) {
+  const { t, go, webApp } = useApp();
+  const canOrder = data.ordering && !data.request;
+  const items = [
+    ...(canOrder
+      ? [{ key: 'new', icon: Plus, label: t('customerApp.quick.order'), g: GRADIENTS.blue, run: () => go('new') }]
+      : []),
+    { key: 'orders', icon: Package, label: t('customerApp.quick.orders'), g: GRADIENTS.violet, run: () => go('orders') },
+    { key: 'prices', icon: Tag, label: t('customerApp.quick.prices'), g: GRADIENTS.orange, run: () => go('prices') },
+    { key: 'contact', icon: Phone, label: t('customerApp.tabs.contact'), g: GRADIENTS.green, run: () => go('contact') },
+  ];
+
+  return (
+    <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+      {items.map((a) => (
+        <button
+          key={a.key}
+          type="button"
+          onClick={() => {
+            haptic(webApp, 'tap');
+            a.run();
+          }}
+          className="ca-press flex flex-col items-center gap-2"
+        >
+          <IconBadge icon={a.icon} gradient={a.g} size={56} />
+          <span className="text-[12.5px] font-semibold leading-tight">{a.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Faol buyurtmalar — har biri progress halqali karta, yonma-yon suriladi. */
+function ActiveOrders({ orders }: { orders: CustomerAppActiveOrder[] }) {
+  const { t, go } = useApp();
+  return (
+    <section>
+      <SectionTitle
+        action={
+          <button
+            type="button"
+            onClick={() => go('orders')}
+            className="text-[14px] font-semibold text-[#3b82f6]"
+          >
+            {t('customerApp.seeAll')}
+          </button>
+        }
+      >
+        {t('customerApp.activeTitle')}
+      </SectionTitle>
+      <div className="ca-scroll -mx-5 flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-5 pb-3">
+        {orders.map((o) => {
+          const p = stageProgress(o.stages);
+          return (
+            <Card
+              key={o.orderNumber}
+              onClick={() => go(`o/${o.orderNumber}`)}
+              className={(orders.length > 1 ? 'w-[84%]' : 'w-full') + ' shrink-0 snap-center'}
+            >
+              <div className="flex items-center gap-4 pb-4">
+                <ProgressRing value={p} size={72} stroke={7}>
+                  <span className="text-[28px]" aria-hidden>
+                    {o.emoji}
+                  </span>
+                </ProgressRing>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[12.5px] font-semibold text-(--muted)">
+                    {t('customerApp.order.title', { number: o.orderNumber })} · {Math.round(p * 100)}%
+                  </p>
+                  <p className="mt-0.5 text-[17px] font-bold leading-snug">{o.statusTitle}</p>
+                </div>
+              </div>
+              <Divider />
+              <div className="mt-3.5 flex items-center justify-between gap-2">
+                {o.schedule ? (
+                  <Chip tone="brand">
+                    <CalendarClock className="size-3.5" />
+                    {o.schedule.value}
+                  </Chip>
+                ) : (
+                  <span className="truncate text-[13px] text-(--muted)">{o.statusHint}</span>
+                )}
+                {o.total > 0 && o.remaining > 0 ? (
+                  <span className="whitespace-nowrap text-[15px] font-bold tabular-nums">
+                    {money(t, o.remaining)}
+                  </span>
+                ) : null}
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/** «Buyurtma berish» — reklama banneri kabi: rang, illyustratsiya, aniq chaqiriq. */
+function PromoCard() {
+  const { t, go, webApp } = useApp();
+  return (
+    <div
+      className="relative overflow-hidden rounded-[26px] p-5 text-white shadow-(--glow)"
+      style={{ background: 'linear-gradient(135deg,#0ea5e9 0%,#6366f1 60%,#a855f7 100%)' }}
+    >
+      <span className="ca-blob pointer-events-none absolute -right-8 -top-10 size-40 rounded-full bg-white/20 blur-xl" />
+      <span
+        className="pointer-events-none absolute -bottom-3 right-3 select-none text-[78px] leading-none"
+        aria-hidden
+      >
+        🧺
+      </span>
+      <div className="relative max-w-[68%]">
+        <Chip tone="glass">
+          <Sparkles className="size-3.5" />
+          {t('customerApp.promo.badge')}
+        </Chip>
+        <p className="mt-3 text-[20px] font-extrabold leading-tight">{t('customerApp.promo.title')}</p>
+        <p className="mt-1 text-[13.5px] text-white/85">{t('customerApp.promo.text')}</p>
+        <button
+          type="button"
+          onClick={() => {
+            haptic(webApp, 'tap');
+            go('new');
+          }}
+          className="ca-press mt-4 rounded-[14px] bg-white px-4 py-2.5 text-[14.5px] font-bold text-[#4f46e5] shadow-lg"
+        >
+          {t('customerApp.newOrder.cta')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function RequestCard({ request }: { request: NonNullable<CustomerAppOverview['request']> }) {
   const { t, webApp, locale } = useApp();
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -206,40 +316,57 @@ function RequestSection({ request }: { request: NonNullable<CustomerAppOverview[
   };
 
   return (
-    <Section header={t('customerApp.request.header')} footer={t('customerApp.request.text')}>
-      <Cell
-        before={<IconTile icon={Clock} color={TILE.blue} />}
-        title={t('customerApp.request.title')}
-        subtitle={[
-          request.createdAt,
-          request.services.length ? request.services.join(', ') : null,
-        ]
-          .filter(Boolean)
-          .join(' · ')}
-      />
-      <Cell
-        title={t('customerApp.request.cancel')}
-        tone="destructive"
-        onClick={busy ? undefined : () => void cancel()}
-      />
-    </Section>
+    <Card>
+      <div className="flex items-start gap-3.5">
+        <span className="ca-pulse mt-1.5 size-3 shrink-0 rounded-full bg-[#3b82f6]" />
+        <div className="min-w-0 flex-1">
+          <p className="text-[16px] font-bold">{t('customerApp.request.title')}</p>
+          <p className="mt-0.5 text-[13.5px] text-(--muted)">
+            {t('customerApp.request.text')}
+            {request.createdAt ? ` · ${request.createdAt}` : ''}
+          </p>
+          {request.services.length ? (
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {request.services.map((s) => (
+                <Chip key={s} tone="brand">
+                  {s}
+                </Chip>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </div>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => void cancel()}
+        className="ca-press mt-4 w-full rounded-[14px] bg-(--card-2) py-2.5 text-[14px] font-semibold text-[#f43f5e] disabled:opacity-50"
+      >
+        {t('customerApp.request.cancel')}
+      </button>
+    </Card>
   );
 }
 
-function RateSection({ orders }: { orders: CustomerAppOverview['orders'] }) {
+function RateCard({ orders }: { orders: CustomerAppOverview['orders'] }) {
   const { t, go } = useApp();
   return (
-    <Section header={t('customerApp.rate.section')}>
-      {orders.map((o) => (
-        <Cell
-          key={o.orderNumber}
-          onClick={() => go(`o/${o.orderNumber}`)}
-          before={<IconTile icon={Star} color={TILE.yellow} />}
-          title={t('customerApp.order.title', { number: o.orderNumber })}
-          subtitle={t('customerApp.rate.ask')}
-          chevron
-        />
-      ))}
-    </Section>
+    <section>
+      <SectionTitle>{t('customerApp.rate.section')}</SectionTitle>
+      <Card className="py-2">
+        {orders.map((o, i) => (
+          <div key={o.orderNumber}>
+            {i > 0 ? <Divider /> : null}
+            <Row
+              onClick={() => go(`o/${o.orderNumber}`)}
+              before={<IconBadge icon={Star} gradient={GRADIENTS.orange} size={42} />}
+              title={t('customerApp.order.title', { number: o.orderNumber })}
+              subtitle={t('customerApp.rate.ask')}
+              chevron
+            />
+          </div>
+        ))}
+      </Card>
+    </section>
   );
 }

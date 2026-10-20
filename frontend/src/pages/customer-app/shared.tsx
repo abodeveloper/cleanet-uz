@@ -89,16 +89,19 @@ export function money(t: T, amount: number) {
   return t('customerApp.som', { amount: formatNumber(Math.round(amount)) });
 }
 
-/** Xato — qayta urinish bilan (Telegram ekranlari uslubida). */
+/** Xato — qayta urinish bilan. */
 export function Retry({ t, onRetry }: { t: T; onRetry: () => void }) {
   return (
     <div className="flex flex-col items-center gap-3 px-8 pt-28 text-center">
-      <CircleAlert className="size-10 text-(--app-hint)" />
-      <p className="text-[15px]">{t('customerApp.error')}</p>
+      <span className="flex size-16 items-center justify-center rounded-full bg-(--card) shadow-(--shadow)">
+        <CircleAlert className="size-8 text-(--muted)" />
+      </span>
+      <p className="text-[15px] font-medium">{t('customerApp.error')}</p>
       <button
         type="button"
         onClick={onRetry}
-        className="flex items-center gap-1.5 text-[17px] text-(--app-accent)"
+        className="ca-press flex items-center gap-1.5 rounded-full px-5 py-2.5 text-[15px] font-semibold text-white"
+        style={{ background: 'var(--brand)', boxShadow: 'var(--glow)' }}
       >
         <RefreshCw className="size-4" />
         {t('customerApp.retry')}
@@ -109,26 +112,23 @@ export function Retry({ t, onRetry }: { t: T; onRetry: () => void }) {
 
 export function CenterNote({ children }: { children: React.ReactNode }) {
   return (
-    <p className="mx-auto max-w-xs px-6 pt-20 text-center text-[15px] text-(--app-hint)">
+    <p className="mx-auto max-w-xs px-6 py-12 text-center text-[15px] text-(--muted)">
       {children}
     </p>
   );
 }
 
-/** Ixcham bosqich chizig'i — ro'yxat qatori ostida. */
+/** Ixcham bosqich chizig'i. */
 export function StageBar({ stages }: { stages: CustomerAppProgress['stages'] }) {
   return (
     <div className="flex gap-1">
       {stages.map((s, i) => (
         <span
           key={i}
-          className="h-1 flex-1 rounded-full"
+          className="h-1.5 flex-1 rounded-full"
           style={{
-            background:
-              s.state === 'todo'
-                ? 'color-mix(in srgb, var(--app-hint) 25%, transparent)'
-                : 'var(--app-button)',
-            opacity: s.state === 'current' ? 0.55 : 1,
+            background: s.state === 'todo' ? 'var(--card-2)' : 'var(--brand)',
+            opacity: s.state === 'current' ? 0.5 : 1,
           }}
         />
       ))}

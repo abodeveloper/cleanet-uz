@@ -404,6 +404,12 @@ export const uzLatn = {
     },
   },
   customerApp: {
+    promo: {
+      text: 'Bir daqiqada so‘rov qoldiring — o‘zimiz qo‘ng‘iroq qilamiz.',
+      title: 'Gilamingiz yuvilsinmi?',
+      badge: 'Tez va oson',
+    },
+    seeAll: 'Hammasi',
     openInTelegram: 'Bu sahifa korxona botidagi «Kabinet» tugmasi orqali Telegram ichida ochiladi.',
     notLinked: {
       title: 'Raqamingiz hali ulanmagan',
@@ -426,6 +432,7 @@ export const uzLatn = {
       contact: 'Aloqa',
     },
     account: {
+      noDebtHint: 'Barcha to‘lovlar o‘z vaqtida — rahmat!',
       noDebt: 'Qarzingiz yo‘q',
       debt: 'Qarz',
       debtDue: 'To‘lash muddati',
@@ -480,6 +487,7 @@ export const uzLatn = {
       mainButton: 'To‘lash · {{amount}}',
     },
     rate: {
+      subtitle: 'Bahoingiz xizmatni yaxshilashga yordam beradi',
       ask: 'Baholang ⭐',
       section: 'Xizmatni baholang',
       title: 'Xizmatimiz sizga yoqdimi?',
@@ -497,6 +505,7 @@ export const uzLatn = {
       header: 'So‘rov',
     },
     newOrder: {
+      subtitle: 'Bir daqiqada — qolganini operator aniqlaydi',
       cta: 'Buyurtma berish',
       ctaHint: 'Bir daqiqada — operator o‘zi qo‘ng‘iroq qiladi',
       title: 'Yangi buyurtma',
@@ -546,6 +555,8 @@ export const uzLatn = {
       byAgreement: 'kelishiladi',
     },
     contact: {
+      phone: 'Telefon',
+      route: 'Yo‘nalish',
       hours: 'Ish vaqti',
       openNow: 'Hozir ochiq',
       closedNow: 'Hozir yopiq',

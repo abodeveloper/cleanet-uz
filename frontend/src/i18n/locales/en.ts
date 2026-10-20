@@ -406,6 +406,12 @@ export const en: TranslationSchema = {
     },
   },
   customerApp: {
+    promo: {
+      text: 'Leave a request in a minute — we will call you back.',
+      title: 'Need your carpet washed?',
+      badge: 'Fast & easy',
+    },
+    seeAll: 'See all',
     openInTelegram: 'This page opens inside Telegram via the «Kabinet» button in the company bot.',
     notLinked: {
       title: 'Your number is not linked yet',
@@ -428,6 +434,7 @@ export const en: TranslationSchema = {
       contact: 'Contact',
     },
     account: {
+      noDebtHint: 'All payments on time — thank you!',
       noDebt: 'No debt',
       debt: 'Debt',
       debtDue: 'Pay by',
@@ -482,6 +489,7 @@ export const en: TranslationSchema = {
       mainButton: 'Pay · {{amount}}',
     },
     rate: {
+      subtitle: 'Your rating helps us get better',
       ask: 'Rate ⭐',
       section: 'Rate our service',
       title: 'Did you like our service?',
@@ -499,6 +507,7 @@ export const en: TranslationSchema = {
       header: 'Request',
     },
     newOrder: {
+      subtitle: 'Takes a minute — the operator will clarify the rest',
       cta: 'Place an order',
       ctaHint: 'Takes a minute — an operator calls you back',
       title: 'New order',
@@ -548,6 +557,8 @@ export const en: TranslationSchema = {
       byAgreement: 'by agreement',
     },
     contact: {
+      phone: 'Phone',
+      route: 'Directions',
       hours: 'Working hours',
       openNow: 'Open now',
       closedNow: 'Closed now',

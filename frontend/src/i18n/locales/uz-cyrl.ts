@@ -406,6 +406,12 @@ export const uzCyrl: TranslationSchema = {
     },
   },
   customerApp: {
+    promo: {
+      text: 'Бир дақиқада сўров қолдиринг — ўзимиз қўнғироқ қиламиз.',
+      title: 'Гиламингиз ювилсинми?',
+      badge: 'Тез ва осон',
+    },
+    seeAll: 'Ҳаммаси',
     openInTelegram: 'Бу саҳифа корхона ботидаги «Kabinet» тугмаси орқали Telegram ичида очилади.',
     notLinked: {
       title: 'Рақамингиз ҳали уланмаган',
@@ -428,6 +434,7 @@ export const uzCyrl: TranslationSchema = {
       contact: 'Алоқа',
     },
     account: {
+      noDebtHint: 'Барча тўловлар ўз вақтида — раҳмат!',
       noDebt: 'Қарзингиз йўқ',
       debt: 'Қарз',
       debtDue: 'Тўлаш муддати',
@@ -482,6 +489,7 @@ export const uzCyrl: TranslationSchema = {
       mainButton: 'Тўлаш · {{amount}}',
     },
     rate: {
+      subtitle: 'Баҳоингиз хизматни яхшилашга ёрдам беради',
       ask: 'Баҳоланг ⭐',
       section: 'Хизматни баҳоланг',
       title: 'Хизматимиз сизга ёқдими?',
@@ -499,6 +507,7 @@ export const uzCyrl: TranslationSchema = {
       header: 'Сўров',
     },
     newOrder: {
+      subtitle: 'Бир дақиқада — қолганини оператор аниқлайди',
       cta: 'Буюртма бериш',
       ctaHint: 'Бир дақиқада — оператор ўзи қўнғироқ қилади',
       title: 'Янги буюртма',
@@ -548,6 +557,8 @@ export const uzCyrl: TranslationSchema = {
       byAgreement: 'келишилади',
     },
     contact: {
+      phone: 'Телефон',
+      route: 'Йўналиш',
       hours: 'Иш вақти',
       openNow: 'Ҳозир очиқ',
       closedNow: 'Ҳозир ёпиқ',
