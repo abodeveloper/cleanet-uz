@@ -1,4 +1,5 @@
 import { resolveLocalUploadPath } from '../../common/utils/upload-files.util';
+import { withPendingWaiver, withPendingWaivers } from './customer-balance';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Not, Repository } from 'typeorm';
@@ -600,6 +601,8 @@ export class TelegramCustomerBotService {
       order: { orderNumber: 'DESC' },
       take: 10,
     });
+    // Qoldiq server bilan bir xil — kutilayotgan kechish ham ayiriladi.
+    const openViews = await withPendingWaivers(this.orderRepo.manager, open);
     const payRows = await this.flow.payButtons(customer);
     await this.api.sendMessage(
       chatId,
@@ -609,7 +612,7 @@ export class TelegramCustomerBotService {
         fullName: customer.fullName,
         debtBalance: Number(customer.debtBalance) || 0,
         debtDueText: formatBusinessDate(customer.debtDueAt),
-        openOrders: open.map((o) => ({
+        openOrders: openViews.map((o) => ({
           orderNumber: o.orderNumber,
           statusTitle: customerFacingStatus(o.status, o.fulfillmentMode).title,
           total: Number(o.totalAmount) || 0,
@@ -669,7 +672,8 @@ export class TelegramCustomerBotService {
     }
 
     if (orders.length === 1) {
-      await this.api.sendMessage(chatId, formatCustomerOrderDetail(orders[0]), {
+      const [view] = await withPendingWaivers(this.orderRepo.manager, orders);
+      await this.api.sendMessage(chatId, formatCustomerOrderDetail(view), {
         replyMarkup: await this.keyboardFor(chatId),
       });
       return;
@@ -703,7 +707,9 @@ export class TelegramCustomerBotService {
     await this.api.sendMessage(
       chatId,
       order
-        ? formatCustomerOrderDetail(order)
+        ? formatCustomerOrderDetail(
+            await withPendingWaiver(this.orderRepo.manager, order),
+          )
         : CUSTOMER_COPY.orderNotFound(orderNumber),
       { replyMarkup: await this.keyboardFor(chatId) },
     );

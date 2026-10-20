@@ -56,6 +56,19 @@ const DESK_STAFF_ROLES = new Set<UserRole>([
   UserRole.OPERATOR,
 ]);
 
+/**
+ * Buyurtmadagi kutilayotgan (rahbar tasdig'idagi) kechishlar yig'indisi —
+ * `o` alias'li so'rov uchun. Qarz, Click havolasi va MIJOZ ko'radigan
+ * qoldiq shu bitta ifodadan: aks holda mijoz ekrani serverdan boshqa
+ * raqam ko'rsatardi (288 000 − 20 000 − 8 000 kutilayotgan kechish:
+ * server 260 000 der, bot va ilova 268 000 derdi).
+ */
+export const PENDING_WAIVER_SUM_SQL = `(
+      SELECT COALESCE(SUM(CAST(wr.amount AS DECIMAL)), 0)
+      FROM waiver_requests wr
+      WHERE wr.order_id = o.id AND wr.status = 'pending'
+    )`;
+
 @Injectable()
 export class WaiverRequestsService {
   constructor(
@@ -813,11 +826,7 @@ export class WaiverRequestsService {
 
   /** Qarz qayta hisoblashda ishlatiladi — pending kechishni ayirish. */
   recomputeCustomerDebtSql(): string {
-    return `(
-      SELECT COALESCE(SUM(CAST(wr.amount AS DECIMAL)), 0)
-      FROM waiver_requests wr
-      WHERE wr.order_id = o.id AND wr.status = 'pending'
-    )`;
+    return PENDING_WAIVER_SUM_SQL;
   }
 
   resolveRepayWaiverComment(

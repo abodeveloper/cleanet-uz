@@ -18,6 +18,8 @@ import { Order } from '../../entities/order.entity';
 import { Payment } from '../../entities/payment.entity';
 import { Service } from '../../entities/service.entity';
 import { TelegramChatPref } from '../../entities/telegram-chat-pref.entity';
+import { PENDING_WAIVER_SUM_SQL } from '../payments/waiver-requests.service';
+import { withPendingWaiver, withPendingWaivers } from './customer-balance';
 import { CompanyClickService } from '../click/company-click.service';
 import { PaymentsService } from '../payments/payments.service';
 import {
@@ -979,11 +981,14 @@ export class TelegramCustomerFlowService {
       .where('o.companyId = :companyId', { companyId: customer.companyId })
       .andWhere('o.customerId = :customerId', { customerId: customer.id })
       .andWhere('o.status IN (:...statuses)', { statuses: PAYABLE_STATUSES })
-      .andWhere('(o.totalAmount - o.paidAmount - o.waivedAmount) > 0.5')
+      .andWhere(
+        `(o.total_amount - o.paid_amount - o.waived_amount - ${PENDING_WAIVER_SUM_SQL}) > 0.5`,
+      )
       .orderBy('o.orderNumber', 'ASC')
       .take(MAX_PAY_BUTTONS)
       .getMany();
-    return orders.map((o) => [
+    const views = await withPendingWaivers(this.orderRepo.manager, orders);
+    return views.map((o) => [
       {
         // Qisqa: «💳 #12 · 150 000 so'm» — uzun matn tugmada kesilardi.
         text: `💳 #${o.orderNumber} · ${formatSom(
@@ -1035,10 +1040,12 @@ export class TelegramCustomerFlowService {
       },
     });
     if (!order) return { kind: 'unavailable' };
+    // Qoldiq server bilan BIR XIL — kutilayotgan kechish ham ayiriladi.
+    const view = await withPendingWaiver(this.orderRepo.manager, order);
     const remaining = orderRemaining({
-      total: Number(order.totalAmount) || 0,
-      paid: Number(order.paidAmount) || 0,
-      waived: Number(order.waivedAmount) || 0,
+      total: Number(view.totalAmount) || 0,
+      paid: Number(view.paidAmount) || 0,
+      waived: Number(view.waivedAmount) || 0,
     });
     const pending = await this.orderRepo.manager.find(Payment, {
       where: {

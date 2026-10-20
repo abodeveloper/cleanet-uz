@@ -25,6 +25,8 @@ function setup(over: {
   pending?: Record<string, unknown>[];
   status?: OrderLifecycleStatus;
   checkoutAmount?: string;
+  /** Rahbar tasdig'idagi kechish (waiver_requests, pending). */
+  pendingWaiver?: number;
 } = {}) {
   const sent: { text: string; opts?: Record<string, unknown> }[] = [];
   const api = {
@@ -51,7 +53,22 @@ function setup(over: {
   };
   const orderRepo = {
     findOne: async () => order,
-    manager: { find: async () => over.pending ?? [] },
+    manager: {
+      find: async () => over.pending ?? [],
+      getRepository: () => ({
+        createQueryBuilder: () => {
+          const qb = {
+            select: () => qb,
+            addSelect: () => qb,
+            where: () => qb,
+            groupBy: () => qb,
+            getRawMany: async () =>
+              over.pendingWaiver ? [{ orderId: ORDER, total: String(over.pendingWaiver) }] : [],
+          };
+          return qb;
+        },
+      }),
+    },
   };
   const flow = new TelegramCustomerFlowService(
     api as never,
@@ -157,5 +174,42 @@ describe('Botdagi to‘lov — bitta so‘rov', () => {
     expect(guard).toBeGreaterThan(0);
     expect(guard).toBeLessThan(fn.indexOf('const amount = dto.amount ?? available'));
     expect(guard).toBeLessThan(fn.indexOf('reusable.amount = amountStr'));
+  });
+});
+
+describe('Kutilayotgan kechish — mijoz server bilan bir raqamni ko‘radi', () => {
+  // Xodim yopishda 8 000 kechish qildi (limitdan oshdi — rahbar tasdig'ida),
+  // havola 260 000 ga ochildi. Server qoldig'i 288 000 − 20 000 − 8 000 =
+  // 260 000; ilgari bot 268 000 deb hisoblab, havolani «qisman» deb o'ylar
+  // va ortiqcha «Hammasini to'lash · 268 000» tugmasini chiqarardi.
+  it('havola butun qoldiqqa teng — «Hammasini to‘lash» YO‘Q', async () => {
+    const { flow, sent } = setup({
+      pending: [{ ...openLink, amount: '260000.00' }],
+      checkoutAmount: '260000.00',
+      pendingWaiver: 8000,
+      status: OrderLifecycleStatus.COMPLETED,
+    });
+    await flow.sendPayLink('555', ORDER, customer);
+    const kb = JSON.stringify(sent[0].opts?.replyMarkup);
+    expect(kb).not.toContain(PAY_ALL_CALLBACK_PREFIX);
+    expect(sent[0].text).not.toContain('268');
+  });
+
+  it('mijoz ekranlari qoldiqni kutilayotgan kechishsiz hisoblamaydi', () => {
+    const read = (f: string) => readFileSync(resolve(__dirname, f), 'utf8');
+    const flowSrc = read('telegram-customer-flow.service.ts');
+    const botSrc = read('telegram-customer-bot.service.ts');
+    const appSrc = read('../customer-app/customer-app.service.ts');
+    const fn = flowSrc.slice(flowSrc.indexOf('async resolvePayLink('), flowSrc.indexOf('async sendPayLink('));
+    expect(fn).toContain('withPendingWaiver(');
+    const buttons = flowSrc.slice(flowSrc.indexOf('async payButtons('), flowSrc.indexOf('async handlePayCallback('));
+    expect(buttons).toContain('PENDING_WAIVER_SUM_SQL');
+    expect(buttons).toContain('withPendingWaivers(');
+    // Bot: «Hisobim» va buyurtma kartasi.
+    expect((botSrc.match(/withPendingWaivers?\(/g) ?? []).length).toBeGreaterThanOrEqual(3);
+    expect(botSrc).not.toMatch(/formatCustomerOrderDetail\((orders\[0\]|order)\)/);
+    // Mini App: bosh ekran va tafsilot.
+    expect(appSrc).toContain('withPendingWaivers(this.orderRepo.manager, rawOrders)');
+    expect(appSrc).toContain('withPendingWaiver(this.orderRepo.manager, rawOrder)');
   });
 });

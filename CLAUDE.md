@@ -3524,6 +3524,19 @@ chegaralangan, bazaga o'zi yozmaydi, uzilgan mijoz tokeni; frontend —
 ajratilganlik), `face-login-flow.spec.ts` (mijoz tokeni xodim siri bilan
 imzolanmaydi).
 
+**Mijoz ko'radigan qoldiq = SERVER qoldig'i — kutilayotgan kechish ham
+ayiriladi (MUHIM).** Limitdan oshgan kechish rahbar tasdig'iga ketadi va
+`waived_amount` ga hali yozilmaydi, lekin qarz va Click havolasi uni
+ayirib hisoblaydi (`orderRemainingBalance`, `PENDING_WAIVER_SUM_SQL`).
+Ilgari bot va Mini App faqat `waived_amount` ga qarardi: bosh sahifada qarz
+260 000, buyurtma ichida 268 000, havola esa «qisman» deb o'ylanib ortiqcha
+«Hammasini to'lash · 268 000» tugmasi chiqardi (foydalanuvchi topgan).
+Endi mijozga ko'rsatishdan oldin buyurtma NUSXASIGA kutilayotgan kechish
+qo'shiladi — `telegram-bot/customer-balance.ts` → `withPendingWaivers`
+(chek «Kechish» qatorini ko'rsatadi, «tasdiq kutilmoqda» deyilmaydi; rad
+etilsa server qayta hisoblaydi). Mijozga qoldiq ko'rsatadigan yangi joy
+yozsang shu funksiyadan o'tkaz. Guard: `customer-pay-flow.spec.ts`.
+
 **«Hisobim»da ikki raqam ALOHIDA:** `debtBalance` (yopilgan buyurtmalar
 qarzi) va ochiq buyurtmalar qoldig'i. Qo'shilsa mijoz hali olmagan gilami
 uchun «qarzdor» bo'lib ko'rinardi.

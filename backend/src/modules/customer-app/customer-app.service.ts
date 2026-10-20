@@ -55,6 +55,10 @@ import {
   formatUnitRate,
   orderDiscountTotal,
 } from '../telegram-bot/telegram-order-format';
+import {
+  withPendingWaiver,
+  withPendingWaivers,
+} from '../telegram-bot/customer-balance';
 import { customerStages } from './customer-app-view';
 import { verifyTelegramInitData } from './telegram-init-data';
 
@@ -192,7 +196,7 @@ export class CustomerAppService {
 
   /** Bosh ekran: hisob, faol buyurtmalar, ochiq so'rov va ro'yxat. */
   async overview(ctx: CustomerAppContext, locale: BotLocale) {
-    const [company, customer, orders, canPayOnline, pending, blocked] =
+    const [company, customer, rawOrders, canPayOnline, pending, blocked] =
       await Promise.all([
         this.companyRepo.findOne({
           where: { id: ctx.companyId },
@@ -214,6 +218,8 @@ export class CustomerAppService {
       ]);
     if (!customer || !company) throw new UnauthorizedException();
     const settings = sanitizeCustomerBotSettings(company.customerBotSettings);
+    // Qoldiq server bilan BIR XIL — kutilayotgan kechish ham ayiriladi.
+    const orders = await withPendingWaivers(this.orderRepo.manager, rawOrders);
 
     return withBotLocale(locale, () => {
       const list = orders.map((o) => this.summary(o, settings.rating));
@@ -259,7 +265,7 @@ export class CustomerAppService {
   }
 
   async order(ctx: CustomerAppContext, orderNumber: number, locale: BotLocale) {
-    const [order, company, canPayOnline] = await Promise.all([
+    const [rawOrder, company, canPayOnline] = await Promise.all([
       this.orderRepo.findOne({
         where: {
           companyId: ctx.companyId,
@@ -274,8 +280,9 @@ export class CustomerAppService {
       }),
       this.companyClick.isCheckoutReady(ctx.companyId),
     ]);
-    if (!order) throw new NotFoundException('Buyurtma topilmadi');
+    if (!rawOrder) throw new NotFoundException('Buyurtma topilmadi');
     const settings = sanitizeCustomerBotSettings(company?.customerBotSettings);
+    const order = await withPendingWaiver(this.orderRepo.manager, rawOrder);
 
     return withBotLocale(locale, () => {
       const items = [...(order.items ?? [])]
