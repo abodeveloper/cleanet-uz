@@ -3534,6 +3534,15 @@ Narxlar, Aloqa; ichki ekranlar — buyurtma tafsiloti va yangi buyurtma
   emas». Foydalanuvchi talabi: «boy, chiroyli, bugungi kun talablariga
   javob beradigan». Xodim komponentlari (`Card`, `Button`, `InfoCallout`)
   bu yerda ATAYLAB ishlatilmaydi.
+  **Lekin VAZMIN — bachkana emas (MUHIM).** Gradient FAQAT sarlavha foni
+  (brend) va progress halqasida; tugma, tanlangan tab, pastki panel —
+  bitta tekis rang (`--accent`). Ikonka o'rami (`IconBadge`) — och fon +
+  bir rangli chiziqli ikonka (`tone`); to'liq rang faqat haqiqiy brend
+  rangi uchun (`solid` — ijtimoiy tarmoqlar). EMOJI ikonka o'rnida
+  ishlatilmaydi: buyurtma holati — `StatusIcon` (`shared.tsx`, server
+  bergan `emoji` faqat bot xabari uchun), xizmatlar — nomdan chiziqli
+  ikonka. Ilgari har amalga boshqa rangli gradient, 🧶🛋️🧺👋⭐ emojilari va
+  savatli reklama banneri bor edi — foydalanuvchi «bachkana» degan.
 - Buyurtma formasida hamma qadam IXTIYORIY (botdagidek): operator baribir
   qo'ng'iroq qiladi; majburlansa mijoz o'ylamay biror narsa tanlardi.
 - Frontend umumiy `api` mijozini va til do'konini ISHLATMAYDI (xodim

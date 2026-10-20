@@ -2,7 +2,20 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Clock, MapPin, Navigation, Phone, Sparkles } from 'lucide-react';
+import {
+  BedDouble,
+  Blinds,
+  Clock,
+  Droplets,
+  Grid3x3,
+  MapPin,
+  Navigation,
+  Phone,
+  Shirt,
+  Sofa,
+  Info,
+  type LucideIcon,
+} from 'lucide-react';
 import { SOCIAL_BRAND, SOCIAL_ICON } from '@/components/common/social-icons';
 import type { SocialKind } from '@/modules/auth/schemas/contact-links-form';
 import { buildMapLink, configureLeafletIcons } from '@/lib/map-utils';
@@ -36,16 +49,15 @@ export function useCatalog() {
   });
 }
 
-/** Xizmatga rang — kartalar to'rida bir xil ko'rinmasin. */
-const CYCLE = [GRADIENTS.blue, GRADIENTS.violet, GRADIENTS.teal, GRADIENTS.orange, GRADIENTS.pink, GRADIENTS.green];
-const SERVICE_EMOJI: [RegExp, string][] = [
-  [/gilam|ковер|ковр|palas/i, '🧶'],
-  [/parda|штор|tul/i, '🪟'],
-  [/divan|mebel|диван|мебел|kreslo|кресл/i, '🛋️'],
-  [/ko.?rpa|odeyal|одеял|yostiq|подуш/i, '🛏️'],
-  [/kiyim|одежд|palto|kurtka/i, '👕'],
+/** Xizmat ikonkasi nomidan — emoji emas, bir uslubdagi chiziqli ikonka. */
+const SERVICE_ICON: [RegExp, LucideIcon][] = [
+  [/gilam|ковер|ковр|palas/i, Grid3x3],
+  [/parda|штор|tul/i, Blinds],
+  [/divan|mebel|диван|мебел|kreslo|кресл/i, Sofa],
+  [/ko.?rpa|odeyal|одеял|yostiq|подуш/i, BedDouble],
+  [/kiyim|одежд|palto|kurtka/i, Shirt],
 ];
-const serviceEmoji = (name: string) => SERVICE_EMOJI.find(([re]) => re.test(name))?.[1] ?? '✨';
+const serviceIcon = (name: string) => SERVICE_ICON.find(([re]) => re.test(name))?.[1] ?? Droplets;
 
 /**
  * Narxlar — botdagi «💰 Narxlar» bilan bir manbadan. Ikkala bajarish turi
@@ -90,13 +102,13 @@ export function PricesTab() {
           <div className="grid grid-cols-2 gap-3.5" key={mode}>
             {list.map((s, i) => (
               <Reveal key={s.id} delay={i * 50}>
-                <ServiceTile service={s} gradient={CYCLE[i % CYCLE.length]} />
+                <ServiceTile service={s} />
               </Reveal>
             ))}
           </div>
         )}
         <p className="flex items-center justify-center gap-1.5 px-4 text-center text-[13px] text-(--muted)">
-          <Sparkles className="size-4" />
+          <Info className="size-4 shrink-0" />
           {t('customerApp.prices.note')}
         </p>
       </div>
@@ -104,24 +116,12 @@ export function PricesTab() {
   );
 }
 
-function ServiceTile({
-  service,
-  gradient,
-}: {
-  service: CustomerAppCatalogService;
-  gradient: string;
-}) {
+function ServiceTile({ service }: { service: CustomerAppCatalogService }) {
   const { t } = useApp();
   const [amount, unit] = service.price ? splitPrice(service.price) : [null, null];
   return (
     <Card className="flex h-full flex-col p-4">
-      <span
-        className="flex size-12 items-center justify-center rounded-[16px] text-[24px]"
-        style={{ background: gradient, boxShadow: '0 8px 18px -8px rgba(15,23,42,.35)' }}
-        aria-hidden
-      >
-        {serviceEmoji(service.name)}
-      </span>
+      <IconBadge icon={serviceIcon(service.name)} size={44} />
       <p className="mt-3 text-[15.5px] font-bold leading-snug">{service.name}</p>
       <div className="mt-auto pt-2">
         {amount ? (
@@ -195,7 +195,7 @@ export function ContactTab() {
                 onClick={() => haptic(webApp, 'tap')}
                 className="ca-press flex flex-col items-center gap-2 rounded-[22px] bg-(--card) py-4 shadow-(--shadow)"
               >
-                <IconBadge icon={Phone} gradient={GRADIENTS.green} size={48} />
+                <IconBadge icon={Phone} tone="green" size={48} />
                 <span className="text-[14px] font-bold">{t('customerApp.call')}</span>
               </a>
             ) : null}
@@ -205,7 +205,7 @@ export function ContactTab() {
                 onClick={() => openLink(mapUrl)}
                 className="ca-press flex flex-col items-center gap-2 rounded-[22px] bg-(--card) py-4 shadow-(--shadow)"
               >
-                <IconBadge icon={Navigation} gradient={GRADIENTS.blue} size={48} />
+                <IconBadge icon={Navigation} size={48} />
                 <span className="text-[14px] font-bold">{t('customerApp.contact.route')}</span>
               </button>
             ) : null}
@@ -230,7 +230,7 @@ export function ContactTab() {
                     aria-label={link.display}
                   >
                     <span className="[&>span]:rounded-full">
-                      <IconBadge icon={SOCIAL_ICON[link.kind]} gradient={socialGradient(link.kind)} size={52} />
+                      <IconBadge icon={SOCIAL_ICON[link.kind]} solid={socialGradient(link.kind)} size={52} />
                     </span>
                     <span className="w-full truncate text-center text-[12px] font-semibold">
                       {SOCIAL_BRAND[link.kind] ?? t('customerApp.contact.website')}
@@ -248,7 +248,7 @@ export function ContactTab() {
               {c.phone ? (
                 <Row
                   href={`tel:${c.phone}`}
-                  before={<IconBadge icon={Phone} gradient={GRADIENTS.green} size={40} />}
+                  before={<IconBadge icon={Phone} tone="green" size={40} />}
                   title={formatPhoneDisplay(c.phone)}
                   subtitle={t('customerApp.contact.phone')}
                 />
@@ -258,7 +258,7 @@ export function ContactTab() {
                   <Divider />
                   <Row
                     href={`tel:${p}`}
-                    before={<IconBadge icon={Phone} gradient={GRADIENTS.green} size={40} />}
+                    before={<IconBadge icon={Phone} tone="green" size={40} />}
                     title={formatPhoneDisplay(p)}
                     subtitle={t('customerApp.contact.phone')}
                   />
@@ -268,7 +268,7 @@ export function ContactTab() {
                 <>
                   {c.phone ? <Divider /> : null}
                   <Row
-                    before={<IconBadge icon={Clock} gradient={GRADIENTS.orange} size={40} />}
+                    before={<IconBadge icon={Clock} tone="amber" size={40} />}
                     title={c.hours}
                     subtitle={t('customerApp.contact.hours')}
                   />
@@ -278,7 +278,7 @@ export function ContactTab() {
                 <>
                   {c.phone || c.hours ? <Divider /> : null}
                   <Row
-                    before={<IconBadge icon={MapPin} gradient={GRADIENTS.pink} size={40} />}
+                    before={<IconBadge icon={MapPin} size={40} />}
                     title={c.address}
                     subtitle={t('customerApp.contact.addressHeader')}
                     onClick={mapUrl ? () => openLink(mapUrl) : undefined}

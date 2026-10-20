@@ -419,7 +419,6 @@ export const ru: TranslationSchema = {
     promo: {
       text: 'Оставьте заявку за минуту — мы сами перезвоним.',
       title: 'Постирать ковёр?',
-      badge: 'Быстро и просто',
     },
     seeAll: 'Все',
     openInTelegram: 'Эта страница открывается в Telegram — кнопкой «Kabinet» в боте компании.',
@@ -499,7 +498,7 @@ export const ru: TranslationSchema = {
     },
     rate: {
       subtitle: 'Ваша оценка помогает нам стать лучше',
-      ask: 'Оцените ⭐',
+      ask: 'Оцените',
       section: 'Оцените обслуживание',
       title: 'Вам понравилось обслуживание?',
       send: 'Отправить',
@@ -7956,7 +7955,19 @@ export const ru: TranslationSchema = {
     title: 'Клиенты',
     description: 'База клиентов и задолженности',
     searchPlaceholder: 'Имя, телефон или адрес...',
-    filters: { debt: 'Долг', withDebt: 'Только с долгом', segment: 'Профиль', source: 'Источник', status: 'Статус', statusActiveOnly: 'Статус: только активные' },
+    filters: { debt: 'Долг', withDebt: 'Только с долгом', segment: 'Профиль', source: 'Источник', status: 'Статус', statusActiveOnly: 'Статус: только активные', openOrder: "Заказ", withOpenOrder: "Есть открытый заказ" },
+    views: { list: "Список", map: "На карте" },
+    map: {
+      summary: "Клиентов на карте: {{count}}",
+      summaryNone: "Нет клиентов для показа на карте",
+      missing: "У клиентов ({{count}}) не указано местоположение — на карте их нет. Его можно указать на странице клиента.",
+      truncated: "Клиентов слишком много — показаны {{count}} самых новых. Сузьте выборку фильтром.",
+      tone: { debt: "Есть долг", open: "Открытый заказ", idle: "Остальные" },
+      here: "Клиентов в этом месте: {{count}}",
+      openOrders: "Открытых заказов: {{count}}",
+      debt: "Долг: {{amount}}",
+      open: "Открыть клиента",
+    },
     fields: {
       debt: 'Долг',
       phone2: 'Доп. телефон',

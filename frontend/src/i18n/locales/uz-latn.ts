@@ -417,7 +417,6 @@ export const uzLatn = {
     promo: {
       text: 'Bir daqiqada so‘rov qoldiring — o‘zimiz qo‘ng‘iroq qilamiz.',
       title: 'Gilamingiz yuvilsinmi?',
-      badge: 'Tez va oson',
     },
     seeAll: 'Hammasi',
     openInTelegram: 'Bu sahifa korxona botidagi «Kabinet» tugmasi orqali Telegram ichida ochiladi.',
@@ -497,7 +496,7 @@ export const uzLatn = {
     },
     rate: {
       subtitle: 'Bahoingiz xizmatni yaxshilashga yordam beradi',
-      ask: 'Baholang ⭐',
+      ask: 'Baholang',
       section: 'Xizmatni baholang',
       title: 'Xizmatimiz sizga yoqdimi?',
       send: 'Yuborish',
@@ -8014,7 +8013,19 @@ export const uzLatn = {
     title: 'Mijozlar',
     description: 'Yakuniy mijozlar bazasi va qarzlar',
     searchPlaceholder: 'Ism, telefon yoki manzil...',
-    filters: { debt: 'Qarz', withDebt: 'Faqat qarzli', segment: 'Profil', source: 'Manba', status: 'Holat', statusActiveOnly: 'Holat: faol' },
+    filters: { debt: 'Qarz', withDebt: 'Faqat qarzli', segment: 'Profil', source: 'Manba', status: 'Holat', statusActiveOnly: 'Holat: faol', openOrder: "Buyurtma", withOpenOrder: "Ochiq buyurtmasi bor" },
+    views: { list: "Ro'yxat", map: "Xaritada" },
+    map: {
+      summary: "Xaritada {{count}} ta mijoz",
+      summaryNone: "Xaritada ko'rsatadigan mijoz yo'q",
+      missing: "{{count}} ta mijozning joyi kiritilmagan — ular xaritada ko'rinmaydi. Joy mijoz sahifasida kiritiladi.",
+      truncated: "Mijozlar juda ko'p — eng yangi {{count}} tasi ko'rsatilgan. Filtr bilan toraytiring.",
+      tone: { debt: "Qarzi bor", open: "Ochiq buyurtma", idle: "Boshqa" },
+      here: "Bu joyda {{count}} ta mijoz",
+      openOrders: "Ochiq buyurtma: {{count}} ta",
+      debt: "Qarz: {{amount}}",
+      open: "Mijozni ochish",
+    },
     fields: {
       debt: 'Qarz',
       phone2: 'Qo\'shimcha telefon',

@@ -159,7 +159,7 @@ export function CompareSlider({
       </span>
       <span
         className="absolute right-3 top-3 rounded-full px-2.5 py-1 text-[12px] font-bold uppercase tracking-wide text-white"
-        style={{ background: 'var(--brand)' }}
+        style={{ background: 'var(--accent)' }}
       >
         {t('customerApp.works.after')}
       </span>
@@ -219,7 +219,7 @@ export function WorksStrip({ works }: { works: CustomerAppWork[] }) {
             </span>
             <span
               className="absolute right-2.5 top-2.5 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase text-white"
-              style={{ background: 'var(--brand)' }}
+              style={{ background: 'var(--accent)' }}
             >
               {t('customerApp.works.after')}
             </span>

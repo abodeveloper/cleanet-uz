@@ -419,7 +419,6 @@ export const uzCyrl: TranslationSchema = {
     promo: {
       text: 'Бир дақиқада сўров қолдиринг — ўзимиз қўнғироқ қиламиз.',
       title: 'Гиламингиз ювилсинми?',
-      badge: 'Тез ва осон',
     },
     seeAll: 'Ҳаммаси',
     openInTelegram: 'Бу саҳифа корхона ботидаги «Kabinet» тугмаси орқали Telegram ичида очилади.',
@@ -499,7 +498,7 @@ export const uzCyrl: TranslationSchema = {
     },
     rate: {
       subtitle: 'Баҳоингиз хизматни яхшилашга ёрдам беради',
-      ask: 'Баҳоланг ⭐',
+      ask: 'Баҳоланг',
       section: 'Хизматни баҳоланг',
       title: 'Хизматимиз сизга ёқдими?',
       send: 'Юбориш',
@@ -7981,7 +7980,19 @@ export const uzCyrl: TranslationSchema = {
     title: 'Мижозлар',
     description: 'Якуний мижозлар базаси ва қарзлар',
     searchPlaceholder: 'Исм, телефон ёки манзил...',
-    filters: { debt: 'Қарз', withDebt: 'Фақат қарзли', segment: 'Профил', source: 'Манба', status: 'Ҳолат', statusActiveOnly: 'Ҳолат: фаол' },
+    filters: { debt: 'Қарз', withDebt: 'Фақат қарзли', segment: 'Профил', source: 'Манба', status: 'Ҳолат', statusActiveOnly: 'Ҳолат: фаол', openOrder: "Буюртма", withOpenOrder: "Очиқ буюртмаси бор" },
+    views: { list: "Рўйхат", map: "Харитада" },
+    map: {
+      summary: "Харитада {{count}} та мижоз",
+      summaryNone: "Харитада кўрсатадиган мижоз йўқ",
+      missing: "{{count}} та мижознинг жойи киритилмаган — улар харитада кўринмайди. Жой мижоз саҳифасида киритилади.",
+      truncated: "Мижозлар жуда кўп — энг янги {{count}} таси кўрсатилган. Фильтр билан торайтиринг.",
+      tone: { debt: "Қарзи бор", open: "Очиқ буюртма", idle: "Бошқа" },
+      here: "Бу жойда {{count}} та мижоз",
+      openOrders: "Очиқ буюртма: {{count}} та",
+      debt: "Қарз: {{amount}}",
+      open: "Мижозни очиш",
+    },
     fields: {
       debt: 'Қарз',
       phone2: 'Қўшимча телефон',

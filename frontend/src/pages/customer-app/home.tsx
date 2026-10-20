@@ -19,13 +19,12 @@ import {
 } from '@/modules/customer-app';
 import { useCatalog } from './info';
 import { overviewKey } from './orders';
-import { Retry, confirmAsk, haptic, money, useApp } from './shared';
+import { Retry, confirmAsk, haptic, money, StatusIcon, useApp } from './shared';
 import {
   Avatar,
   Card,
   Chip,
   Divider,
-  GRADIENTS,
   Hero,
   IconBadge,
   PrimaryButton,
@@ -102,7 +101,7 @@ function HeroHeader({ data }: { data: CustomerAppOverview }) {
       <div className="min-w-0 flex-1">
         <p className="truncate text-[13px] font-medium text-white/75">{data.company.name}</p>
         <p className="truncate text-[22px] font-extrabold leading-tight tracking-tight">
-          {t('customerApp.hello', { name: data.customer.fullName.split(' ')[0] })} 👋
+          {t('customerApp.hello', { name: data.customer.fullName.split(' ')[0] })}
         </p>
       </div>
       {data.company.phone ? (
@@ -157,7 +156,7 @@ function AccountCard({ data }: { data: CustomerAppOverview }) {
           </>
         ) : (
           <div className="flex items-center gap-3.5">
-            <IconBadge icon={CircleCheck} gradient={GRADIENTS.green} size={48} />
+            <IconBadge icon={CircleCheck} tone="green" size={48} />
             <div>
               <p className="text-[18px] font-bold">{t('customerApp.account.noDebt')}</p>
               <p className="text-[13px] text-(--muted)">{t('customerApp.account.noDebtHint')}</p>
@@ -180,11 +179,11 @@ function QuickActions({ data }: { data: CustomerAppOverview }) {
   const canOrder = data.ordering && !data.request;
   const items = [
     ...(canOrder
-      ? [{ key: 'new', icon: Plus, label: t('customerApp.quick.order'), g: GRADIENTS.blue, run: () => go('new') }]
+      ? [{ key: 'new', icon: Plus, label: t('customerApp.quick.order'), run: () => go('new') }]
       : []),
-    { key: 'orders', icon: Package, label: t('customerApp.quick.orders'), g: GRADIENTS.violet, run: () => go('orders') },
-    { key: 'prices', icon: Tag, label: t('customerApp.quick.prices'), g: GRADIENTS.orange, run: () => go('prices') },
-    { key: 'contact', icon: Phone, label: t('customerApp.tabs.contact'), g: GRADIENTS.green, run: () => go('contact') },
+    { key: 'orders', icon: Package, label: t('customerApp.quick.orders'), run: () => go('orders') },
+    { key: 'prices', icon: Tag, label: t('customerApp.quick.prices'), run: () => go('prices') },
+    { key: 'contact', icon: Phone, label: t('customerApp.tabs.contact'), run: () => go('contact') },
   ];
 
   return (
@@ -199,7 +198,7 @@ function QuickActions({ data }: { data: CustomerAppOverview }) {
           }}
           className="ca-press flex flex-col items-center gap-2"
         >
-          <IconBadge icon={a.icon} gradient={a.g} size={56} />
+          <IconBadge icon={a.icon} size={56} />
           <span className="text-[12.5px] font-semibold leading-tight">{a.label}</span>
         </button>
       ))}
@@ -236,9 +235,7 @@ function ActiveOrders({ orders }: { orders: CustomerAppActiveOrder[] }) {
             >
               <div className="flex items-center gap-4 pb-4">
                 <ProgressRing value={p} size={72} stroke={7}>
-                  <span className="text-[28px]" aria-hidden>
-                    {o.emoji}
-                  </span>
+                  <StatusIcon status={o.status} size={28} strokeWidth={1.8} className="text-(--accent)" />
                 </ProgressRing>
                 <div className="min-w-0 flex-1">
                   <p className="text-[12.5px] font-semibold text-(--muted)">
@@ -271,40 +268,32 @@ function ActiveOrders({ orders }: { orders: CustomerAppActiveOrder[] }) {
   );
 }
 
-/** «Buyurtma berish» — reklama banneri kabi: rang, illyustratsiya, aniq chaqiriq. */
+/**
+ * «Buyurtma berish» taklifi — VAZMIN karta: ikonka, sarlavha, matn va
+ * tugma. Ilgari rang-barang gradient, savat emojisi va «✨» belgisi bor edi —
+ * foydalanuvchi «bachkana» degan.
+ */
 function PromoCard() {
   const { t, go, webApp } = useApp();
   return (
-    <div
-      className="relative overflow-hidden rounded-[26px] p-5 text-white shadow-(--glow)"
-      style={{ background: 'linear-gradient(135deg,#0ea5e9 0%,#6366f1 60%,#a855f7 100%)' }}
-    >
-      <span className="ca-blob pointer-events-none absolute -right-8 -top-10 size-40 rounded-full bg-white/20 blur-xl" />
-      <span
-        className="pointer-events-none absolute -bottom-3 right-3 select-none text-[78px] leading-none"
-        aria-hidden
-      >
-        🧺
-      </span>
-      <div className="relative max-w-[68%]">
-        <Chip tone="glass">
-          <Sparkles className="size-3.5" />
-          {t('customerApp.promo.badge')}
-        </Chip>
-        <p className="mt-3 text-[20px] font-extrabold leading-tight">{t('customerApp.promo.title')}</p>
-        <p className="mt-1 text-[13.5px] text-white/85">{t('customerApp.promo.text')}</p>
+    <Card className="flex items-start gap-4">
+      <IconBadge icon={Sparkles} size={48} />
+      <div className="min-w-0 flex-1">
+        <p className="text-[16.5px] font-bold leading-snug">{t('customerApp.promo.title')}</p>
+        <p className="mt-0.5 text-[13.5px] leading-snug text-(--muted)">{t('customerApp.promo.text')}</p>
         <button
           type="button"
           onClick={() => {
             haptic(webApp, 'tap');
             go('new');
           }}
-          className="ca-press mt-4 rounded-[14px] bg-white px-4 py-2.5 text-[14.5px] font-bold text-[#4f46e5] shadow-lg"
+          className="ca-press mt-3 rounded-[12px] px-4 py-2 text-[14px] font-bold text-white"
+          style={{ background: 'var(--accent)' }}
         >
           {t('customerApp.newOrder.cta')}
         </button>
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -369,7 +358,7 @@ function RateCard({ orders }: { orders: CustomerAppOverview['orders'] }) {
             {i > 0 ? <Divider /> : null}
             <Row
               onClick={() => go(`o/${o.orderNumber}`)}
-              before={<IconBadge icon={Star} gradient={GRADIENTS.orange} size={42} />}
+              before={<IconBadge icon={Star} tone="amber" size={42} />}
               title={t('customerApp.order.title', { number: o.orderNumber })}
               subtitle={t('customerApp.rate.ask')}
               chevron
@@ -380,3 +369,4 @@ function RateCard({ orders }: { orders: CustomerAppOverview['orders'] }) {
     </section>
   );
 }
+

@@ -419,7 +419,6 @@ export const en: TranslationSchema = {
     promo: {
       text: 'Leave a request in a minute — we will call you back.',
       title: 'Need your carpet washed?',
-      badge: 'Fast & easy',
     },
     seeAll: 'See all',
     openInTelegram: 'This page opens inside Telegram via the «Kabinet» button in the company bot.',
@@ -499,7 +498,7 @@ export const en: TranslationSchema = {
     },
     rate: {
       subtitle: 'Your rating helps us get better',
-      ask: 'Rate ⭐',
+      ask: 'Rate',
       section: 'Rate our service',
       title: 'Did you like our service?',
       send: 'Send',
@@ -7949,7 +7948,19 @@ export const en: TranslationSchema = {
     title: 'Customers',
     description: 'Customer database and debts',
     searchPlaceholder: 'Name, phone or address...',
-    filters: { debt: 'Debt', withDebt: 'With debt only', segment: 'Profile', source: 'Source', status: 'Status', statusActiveOnly: 'Status: active only' },
+    filters: { debt: 'Debt', withDebt: 'With debt only', segment: 'Profile', source: 'Source', status: 'Status', statusActiveOnly: 'Status: active only', openOrder: "Order", withOpenOrder: "Has an open order" },
+    views: { list: "List", map: "Map" },
+    map: {
+      summary: "Customers on the map: {{count}}",
+      summaryNone: "No customers to show on the map",
+      missing: "{{count}} customers have no location — they are not on the map. Location is set on the customer page.",
+      truncated: "Too many customers — showing the {{count}} newest. Narrow down with filters.",
+      tone: { debt: "Has debt", open: "Open order", idle: "Other" },
+      here: "Customers at this place: {{count}}",
+      openOrders: "Open orders: {{count}}",
+      debt: "Debt: {{amount}}",
+      open: "Open customer",
+    },
     fields: {
       debt: 'Debt',
       phone2: 'Second phone',

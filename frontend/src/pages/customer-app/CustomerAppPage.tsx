@@ -165,7 +165,7 @@ function TabBar() {
             className="ca-press flex flex-col items-center gap-0.5 rounded-[20px] py-2 text-[11px] font-bold transition-all"
             style={({ isActive }) =>
               isActive
-                ? { background: 'var(--brand)', color: '#fff', boxShadow: 'var(--glow)' }
+                ? { background: 'var(--accent-soft)', color: 'var(--accent)' }
                 : { color: 'var(--muted)' }
             }
           >

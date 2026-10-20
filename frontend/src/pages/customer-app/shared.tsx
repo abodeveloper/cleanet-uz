@@ -1,6 +1,21 @@
-import { createContext, useCallback, useContext, useEffect } from 'react';
+import { createContext, createElement, useCallback, useContext, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CircleAlert, RefreshCw } from 'lucide-react';
+import {
+  CalendarCheck,
+  CalendarClock,
+  CircleAlert,
+  CircleCheck,
+  CircleX,
+  Droplets,
+  Hourglass,
+  Package,
+  PackageCheck,
+  RefreshCw,
+  Truck,
+  Warehouse,
+  Wind,
+  type LucideIcon,
+} from 'lucide-react';
 import { resources } from '@/i18n/resources';
 import type { Locale, TranslationParams } from '@/i18n';
 import { getNestedValue, interpolate } from '@/i18n/utils';
@@ -101,7 +116,7 @@ export function Retry({ t, onRetry }: { t: T; onRetry: () => void }) {
         type="button"
         onClick={onRetry}
         className="ca-press flex items-center gap-1.5 rounded-full px-5 py-2.5 text-[15px] font-semibold text-white"
-        style={{ background: 'var(--brand)', boxShadow: 'var(--glow)' }}
+        style={{ background: 'var(--accent)', boxShadow: 'var(--accent-shadow)' }}
       >
         <RefreshCw className="size-4" />
         {t('customerApp.retry')}
@@ -118,6 +133,39 @@ export function CenterNote({ children }: { children: React.ReactNode }) {
   );
 }
 
+/**
+ * Holat ikonkasi — server bergan EMOJI o'rniga (emoji botdagi xabar uchun).
+ * Ilovada emoji ikonka bo'lib turganda bachkana ko'rinardi; bu yerda bitta
+ * uslubdagi chiziqli ikonka.
+ */
+const STATUS_ICON: Record<string, LucideIcon> = {
+  pending: CalendarClock,
+  in_transit: Truck,
+  pending_intake: Hourglass,
+  queued: Hourglass,
+  washing: Droplets,
+  washed: Wind,
+  packaging: Package,
+  packaged: PackageCheck,
+  pending_storage: Warehouse,
+  in_storage: Warehouse,
+  ready_for_delivery: CalendarCheck,
+  out_for_delivery: Truck,
+  completed: CircleCheck,
+  cancelled: CircleX,
+};
+
+export function statusIcon(status: string): LucideIcon {
+  return STATUS_ICON[status] ?? Package;
+}
+
+export function StatusIcon({
+  status,
+  ...props
+}: { status: string } & React.ComponentProps<LucideIcon>) {
+  return createElement(statusIcon(status), props);
+}
+
 /** Ixcham bosqich chizig'i. */
 export function StageBar({ stages }: { stages: CustomerAppProgress['stages'] }) {
   return (
@@ -127,7 +175,7 @@ export function StageBar({ stages }: { stages: CustomerAppProgress['stages'] }) 
           key={i}
           className="h-1.5 flex-1 rounded-full"
           style={{
-            background: s.state === 'todo' ? 'var(--card-2)' : 'var(--brand)',
+            background: s.state === 'todo' ? 'var(--card-2)' : 'var(--accent)',
             opacity: s.state === 'current' ? 0.5 : 1,
           }}
         />

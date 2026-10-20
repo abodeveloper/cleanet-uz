@@ -9,13 +9,12 @@ import {
   type CustomerAppOrderSummary,
   type CustomerAppPayResult,
 } from '@/modules/customer-app';
-import { CenterNote, Retry, haptic, money, useApp, useBackButton, type T } from './shared';
+import { CenterNote, haptic, money, Retry, StatusIcon, statusIcon, type T, useApp, useBackButton } from './shared';
 import {
   Card,
   Chip,
   Divider,
   FloatingAction,
-  GRADIENTS,
   Hero,
   IconBadge,
   PrimaryButton,
@@ -62,7 +61,7 @@ export function OrderList({ orders }: { orders: CustomerAppOrderSummary[] }) {
           {i > 0 ? <Divider /> : null}
           <Row
             onClick={() => go(`o/${o.orderNumber}`)}
-            before={<IconBadge emoji={o.emoji} size={48} />}
+            before={<IconBadge icon={statusIcon(o.status)} tone={o.cancelled ? 'slate' : o.closed ? 'green' : 'brand'} size={48} />}
             title={o.statusTitle}
             subtitle={
               o.canRate
@@ -153,9 +152,7 @@ export function OrderScreen() {
       <Hero className="pb-24 pt-8">
         <div className="flex flex-col items-center text-center">
           <ProgressRing value={p} size={124} stroke={9} light>
-            <span className="ca-pop text-[48px]" aria-hidden>
-              {data.emoji}
-            </span>
+            <StatusIcon status={data.status} className="ca-pop size-12 text-white" strokeWidth={1.7} />
           </ProgressRing>
           <p className="mt-4 text-[13px] font-semibold text-white/75">
             {t('customerApp.order.title', { number: data.orderNumber })}
@@ -223,7 +220,7 @@ function Timeline({ stages }: { stages: CustomerAppOrderDetail['stages'] }) {
                     s.state === 'todo'
                       ? { background: 'var(--card-2)' }
                       : s.state === 'done'
-                        ? { background: 'var(--brand)', color: '#fff' }
+                        ? { background: 'var(--accent)', color: '#fff' }
                         : { background: '#fff', border: '3px solid #3b82f6' }
                   }
                 >
@@ -232,7 +229,7 @@ function Timeline({ stages }: { stages: CustomerAppOrderDetail['stages'] }) {
                 {!last ? (
                   <span
                     className="my-1 min-h-5 w-0.75 flex-1 rounded-full"
-                    style={{ background: s.state === 'done' ? 'var(--brand)' : 'var(--card-2)' }}
+                    style={{ background: s.state === 'done' ? 'var(--accent)' : 'var(--card-2)' }}
                   />
                 ) : null}
               </span>
@@ -354,7 +351,7 @@ function Receipt({ t, order }: { t: T; order: CustomerAppOrderDetail }) {
               </div>
             ) : (
               <div className="flex items-center gap-3">
-                <IconBadge icon={CircleCheck} gradient={GRADIENTS.green} size={40} />
+                <IconBadge icon={CircleCheck} tone="green" size={40} />
                 <p className="text-[16px] font-bold">{t('customerApp.detail.fullyPaid')}</p>
               </div>
             )}
@@ -547,3 +544,4 @@ function RatedCard({ order }: { order: CustomerAppOrderDetail }) {
     </Card>
   );
 }
+

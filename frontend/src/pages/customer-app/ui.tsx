@@ -30,6 +30,11 @@ const THEME_CSS = `
   --warning: #f59e0b;
   --shadow: 0 10px 30px -14px rgba(30, 58, 138, 0.28), 0 2px 6px -2px rgba(30, 58, 138, 0.06);
   --glow: 0 14px 34px -10px rgba(59, 130, 246, 0.55);
+  /* Tugma va tanlov — BITTA tekis rang. Gradient faqat sarlavha foni
+     (brend): hamma joyda gradient bachkana ko'rinardi. */
+  --accent: #2563eb;
+  --accent-soft: rgba(37, 99, 235, 0.1);
+  --accent-shadow: 0 8px 20px -10px rgba(37, 99, 235, 0.55);
   background: var(--bg);
   color: var(--text);
   -webkit-font-smoothing: antialiased;
@@ -44,6 +49,9 @@ const THEME_CSS = `
   --line: rgba(255, 255, 255, 0.07);
   --shadow: 0 10px 30px -14px rgba(0, 0, 0, 0.7);
   --glow: 0 14px 34px -10px rgba(99, 102, 241, 0.6);
+  --accent: #4f8cff;
+  --accent-soft: rgba(79, 140, 255, 0.16);
+  --accent-shadow: 0 8px 20px -10px rgba(79, 140, 255, 0.5);
 }
 .ca-press { transition: transform 160ms cubic-bezier(.2,.8,.2,1), opacity 160ms; }
 .ca-press:active { transform: scale(0.97); }
@@ -187,29 +195,46 @@ export const GRADIENTS = {
 
 type GlyphProps = { size?: number | string; strokeWidth?: number | string };
 
+/** Ikonka o'rami ohanglari — och fon ustida bir rangli ikonka. */
+const TONES = {
+  brand: { bg: 'var(--accent-soft)', fg: 'var(--accent)' },
+  green: { bg: 'rgba(16,185,129,.12)', fg: '#059669' },
+  amber: { bg: 'rgba(245,158,11,.14)', fg: '#d97706' },
+  red: { bg: 'rgba(244,63,94,.12)', fg: '#e11d48' },
+  slate: { bg: 'var(--card-2)', fg: 'var(--muted)' },
+} as const;
+export type IconTone = keyof typeof TONES;
+
+/**
+ * Ikonka o'rami — VAZMIN: och fon + bir rangli ikonka. Ilgari har amalga
+ * boshqa rangli gradient va og'ir soya berilardi, emoji ham shu o'ramda
+ * turardi — foydalanuvchi «bachkana» degan. To'liq rangli fon (`solid`)
+ * faqat haqiqiy BREND rangi uchun (ijtimoiy tarmoqlar).
+ */
 export function IconBadge({
   icon: Icon,
-  gradient = GRADIENTS.blue,
+  tone = 'brand',
+  solid,
   size = 44,
-  emoji,
 }: {
-  icon?: LucideIcon | React.ComponentType<GlyphProps>;
-  gradient?: string;
+  icon: LucideIcon | React.ComponentType<GlyphProps>;
+  tone?: IconTone;
+  solid?: string;
   size?: number;
-  emoji?: string;
 }) {
+  const t = TONES[tone];
   return (
     <span
-      className="relative flex shrink-0 items-center justify-center rounded-[16px] text-white"
+      className="relative flex shrink-0 items-center justify-center"
       style={{
         width: size,
         height: size,
-        background: emoji ? 'var(--card-2)' : gradient,
-        boxShadow: emoji ? undefined : '0 8px 18px -8px rgba(15,23,42,.35)',
-        fontSize: size * 0.5,
+        borderRadius: Math.round(size * 0.32),
+        background: solid ?? t.bg,
+        color: solid ? '#fff' : t.fg,
       }}
     >
-      {emoji ? <span aria-hidden>{emoji}</span> : Icon ? <Icon size={size * 0.48} strokeWidth={2.2} /> : null}
+      <Icon size={Math.round(size * 0.46)} strokeWidth={2} />
     </span>
   );
 }
@@ -329,7 +354,7 @@ export function Chip({
     success: { background: 'rgba(16,185,129,.13)', color: '#10b981' },
     danger: { background: 'rgba(244,63,94,.13)', color: '#f43f5e' },
     warning: { background: 'rgba(245,158,11,.15)', color: '#f59e0b' },
-    brand: { background: 'rgba(59,130,246,.13)', color: '#3b82f6' },
+    brand: { background: 'var(--accent-soft)', color: 'var(--accent)' },
     glass: { background: 'rgba(255,255,255,.2)', color: '#fff' },
   };
   return (
@@ -364,7 +389,7 @@ export function PrimaryButton({
 }) {
   const style: React.CSSProperties =
     variant === 'brand'
-      ? { background: 'var(--brand)', color: '#fff', boxShadow: 'var(--glow)' }
+      ? { background: 'var(--accent)', color: '#fff', boxShadow: 'var(--accent-shadow)' }
       : variant === 'white'
         ? { background: '#fff', color: '#1d4ed8', boxShadow: '0 10px 24px -12px rgba(0,0,0,.35)' }
         : { background: 'var(--card-2)', color: 'var(--text)' };
@@ -426,7 +451,7 @@ export function Segmented<V extends string>({
             type="button"
             onClick={() => onChange(o.value)}
             className="ca-press rounded-[13px] px-2 py-2.5 text-[14px] font-semibold transition-colors"
-            style={on ? { background: 'var(--brand)', color: '#fff', boxShadow: 'var(--glow)' } : { color: 'var(--muted)' }}
+            style={on ? { background: 'var(--accent)', color: '#fff' } : { color: 'var(--muted)' }}
           >
             {o.label}
           </button>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Plus, Users, Eye, Trash2, Ban, CircleCheck } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Plus, Users, Eye, Trash2, Ban, CircleCheck, List, Map as MapIcon } from 'lucide-react';
 import { queryKeys } from '@/api';
 import {
   useDeleteCustomer,
@@ -11,6 +11,7 @@ import {
 } from '@/modules/customers';
 import { CustomerSegmentBadge } from '@/components/customers/CustomerSegmentBadge';
 import { CustomerBlacklistBadge } from '@/components/customers/CustomerBlacklistBadge';
+import { CustomersMap } from '@/components/customers/CustomersMap';
 import {
   PageHeader,
   PaginatedListView,
@@ -22,7 +23,11 @@ import {
   TableIndexCell,
   DateRangeFilter,
   TelegramLinkCell,
+  segmentTabsShell,
+  segmentTabsList,
+  segmentTabsTrigger,
 } from '@/components/common';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useListFilters } from '@/hooks/useListFilters';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -59,9 +64,23 @@ export function CustomersPage() {
   ];
   const { search, setSearch, filters, setFilter, setFilters, clearAll, hasActiveFilters, params, sortBy, sortOrder, toggleSort } =
     useListFilters(
-      { hasDebt: '', segment: '', source: '', isActive: '', period: '', dateFrom: '', dateTo: '' },
+      { hasDebt: '', hasOpenOrder: '', segment: '', source: '', isActive: '', period: '', dateFrom: '', dateTo: '' },
       300,
       { defaultSortBy: 'createdAt', defaultSortOrder: 'desc' },
+    );
+
+  // Ko'rinish — URL'da (`view=map`), filtrlar ikkala ko'rinishga umumiy.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view = searchParams.get('view') === 'map' ? 'map' : 'list';
+  const setView = (next: string) =>
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        if (next === 'map') params.set('view', 'map');
+        else params.delete('view');
+        return params;
+      },
+      { replace: true },
     );
 
   const dateRangeValue = { period: filters.period, dateFrom: filters.dateFrom, dateTo: filters.dateTo };
@@ -102,6 +121,21 @@ export function CustomersPage() {
         }
       />
 
+      <Tabs value={view} onValueChange={setView}>
+        <div className={segmentTabsShell}>
+          <TabsList className={segmentTabsList}>
+            <TabsTrigger value="list" className={segmentTabsTrigger}>
+              <List className="size-3.5 shrink-0 opacity-70" />
+              {t('customers.views.list')}
+            </TabsTrigger>
+            <TabsTrigger value="map" className={segmentTabsTrigger}>
+              <MapIcon className="size-3.5 shrink-0 opacity-70" />
+              {t('customers.views.map')}
+            </TabsTrigger>
+          </TabsList>
+        </div>
+      </Tabs>
+
       <ListToolbar
         filterLayout="stacked"
         search={search}
@@ -125,6 +159,13 @@ export function CustomersPage() {
             onChange: (value) => setFilter('hasDebt', value),
           },
           {
+            key: 'hasOpenOrder',
+            label: t('customers.filters.openOrder'),
+            value: filters.hasOpenOrder,
+            options: [{ value: 'true', label: t('customers.filters.withOpenOrder') }],
+            onChange: (value) => setFilter('hasOpenOrder', value),
+          },
+          {
             key: 'segment',
             label: t('customers.filters.segment'),
             value: filters.segment,
@@ -146,6 +187,9 @@ export function CustomersPage() {
         showClear={hasActiveFilters}
       />
 
+      {view === 'map' ? (
+        <CustomersMap params={params} />
+      ) : (
       <PaginatedListView<Customer>
         queryKey={queryKeys.customers.all}
         url="/customers"
@@ -321,6 +365,7 @@ export function CustomersPage() {
           </Table>
         )}
       </PaginatedListView>
+      )}
 
       <ConfirmDialog
         open={!!deleteTarget}

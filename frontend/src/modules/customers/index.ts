@@ -29,5 +29,15 @@ export {
   useToggleCustomerActive,
   useToggleCustomerBlacklist,
   useDebtorsSummary,
+  useCustomerMapPoints,
   useUpdateDebtDue,
 } from './hooks/useCustomers';
+export {
+  CUSTOMER_MAP_TONES,
+  clusterByGrid,
+  clusterTone,
+  customerMapTone,
+  type CustomerMapPoint,
+  type CustomerMapResponse,
+  type CustomerMapTone,
+} from './utils/customer-map';

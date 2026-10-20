@@ -20,7 +20,6 @@ import { Retry, haptic, useApp, useBackButton } from './shared';
 import {
   Card,
   FloatingAction,
-  GRADIENTS,
   Hero,
   IconBadge,
   PrimaryButton,
@@ -151,14 +150,14 @@ export function NewOrderScreen() {
                     {on ? (
                       <span
                         className="ca-pop absolute right-3 top-3 flex size-6 items-center justify-center rounded-full text-white"
-                        style={{ background: 'var(--brand)' }}
+                        style={{ background: 'var(--accent)' }}
                       >
                         <Check className="size-3.5" strokeWidth={3} />
                       </span>
                     ) : null}
                     <IconBadge
                       icon={m === 'workshop' ? Truck : Home}
-                      gradient={m === 'workshop' ? GRADIENTS.blue : GRADIENTS.violet}
+                      
                       size={46}
                     />
                     <span className="text-[15.5px] font-bold leading-tight">
@@ -188,7 +187,7 @@ export function NewOrderScreen() {
                     className="ca-press flex flex-col items-start rounded-[18px] px-4 py-3 text-left shadow-(--shadow) transition-all"
                     style={
                       on
-                        ? { background: 'var(--brand)', color: '#fff', boxShadow: 'var(--glow)' }
+                        ? { background: 'var(--accent)', color: '#fff' }
                         : { background: 'var(--card)' }
                     }
                   >
@@ -289,7 +288,7 @@ function SentScreen() {
         </span>
         <span
           className="ca-pop flex size-28 items-center justify-center rounded-full text-white"
-          style={{ background: 'var(--brand)', boxShadow: 'var(--glow)' }}
+          style={{ background: 'var(--accent)', boxShadow: 'var(--accent-shadow)' }}
         >
           <Check className="size-14" strokeWidth={3} />
         </span>
@@ -388,7 +387,7 @@ function MapPicker({
           disabled={locating}
           onClick={() => void locate()}
           className="ca-press absolute bottom-2.5 right-2.5 z-400 flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-bold text-white"
-          style={{ background: 'var(--brand)', boxShadow: 'var(--glow)' }}
+          style={{ background: 'var(--accent)', boxShadow: 'var(--accent-shadow)' }}
         >
           {locating ? <Loader2 className="size-4 animate-spin" /> : <LocateFixed className="size-4" />}
           {t('customerApp.newOrder.myLocation')}
