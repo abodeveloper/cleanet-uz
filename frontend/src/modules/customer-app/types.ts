@@ -61,8 +61,8 @@ export interface CustomerAppOrderDetail
   }[];
   billing: {
     subtotal: number;
+    /** Chegirma + kechish — mijozga bitta «Chegirma». */
     discount: number;
-    waived: number;
     debtDue: string | null;
   };
   canPay: boolean;

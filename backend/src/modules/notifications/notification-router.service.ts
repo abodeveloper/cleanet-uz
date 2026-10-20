@@ -1183,6 +1183,11 @@ export class NotificationRouterService {
           this.metaNum(event, 'waivedAmount') ??
           (Number(order.waivedAmount) || 0);
         const debtDueAt = debt > 0 ? this.metaStr(event, 'debtDueAt') : null;
+        // Mijozga ko'rinadigan jami: kechilgan va hali tasdiqdagi kechish
+        // ayirilgan. Kutilayotgani `waivedAmount` da yo'q, lekin `debt` uni
+        // ayirgan — farqdan topiladi.
+        const pendingWaiver = Math.max(0, total - paid - waived - debt);
+        const customerTotal = Math.max(0, total - waived - pendingWaiver);
         this.addWatchers(result, staff, {
           category: NotificationCategory.PAYMENT,
           type: event.activityType,
@@ -1222,12 +1227,15 @@ export class NotificationRouterService {
             // ni SHU xabardan bilsin. Ilgari faqat «Qolgan qarz» turardi:
             // jami, to'langani va to'lash muddati aytilmasdi. Raqamlar
             // HODISADAN (`metaNum`) — buyurtma qatori eskirgan bo'lishi mumkin.
+            // Kechish mijozga alohida qator EMAS — u «Jami» dan ayirilgan
+            // (kutilayotgani ham: qarz uni allaqachon ayirgan), ya'ni
+            // Jami − To'landi = Qarz doim mos keladi (`customerTotals`
+            // bilan bir qoida).
             facts: this.customerFacts(() => [
-              total > 0 ? [L('Jami', 'Итого'), formatSomL(total)] : null,
-              paid > 0 ? [L('To‘landi', 'Оплачено'), formatSomL(paid)] : null,
-              waived > 0
-                ? [L('Kechildi', 'Списано'), formatSomL(waived)]
+              customerTotal > 0
+                ? [L('Jami', 'Итого'), formatSomL(customerTotal)]
                 : null,
+              paid > 0 ? [L('To‘landi', 'Оплачено'), formatSomL(paid)] : null,
               debt > 0 ? [L('Qarz', 'Долг'), formatSomL(debt)] : null,
               debt > 0 && debtDueAt
                 ? [

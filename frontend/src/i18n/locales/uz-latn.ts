@@ -461,7 +461,6 @@ export const uzLatn = {
       billing: 'Hisob',
       subtotal: 'Xizmatlar jami',
       discount: 'Chegirma',
-      waived: 'Kechish',
       total: 'Yakuniy summa',
       paid: 'To‘langan',
       toPay: 'To‘lanadi',

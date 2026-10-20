@@ -463,7 +463,6 @@ export const uzCyrl: TranslationSchema = {
       billing: 'Ҳисоб',
       subtotal: 'Хизматлар жами',
       discount: 'Чегирма',
-      waived: 'Кечиш',
       total: 'Якуний сумма',
       paid: 'Тўланган',
       toPay: 'Тўланади',

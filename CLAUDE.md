@@ -2305,7 +2305,7 @@ ustada ham) → **buyurtma tayyor** (tirik buyumlar soni + to'lanadigan qoldiq;
 o'zi oladiganga «olib ketishingiz mumkin», yetkaziladiganga «vaqtni
 kelishish uchun bog'lanamiz») → yetkazish vaqti belgilandi (FAQAT vaqt
 bo'lsa) / o'zgardi → yo'lda (to'lanadigan summa bilan) → yakunlandi (jami,
-to'langan, kechilgan, qarz va TO'LASH MUDDATI kartada; qarzda «Hisobim» ga
+to'langan, qarz va TO'LASH MUDDATI kartada — «Jami» kechishdan KEYIN; qarzda «Hisobim» ga
 yo'llanadi; baho tugmalari). Qarz eslatmasi ham shu shaklda (qarz + muddat
 kartada). Ombor eslatmasi mijozga faqat O'ZI olib ketadigan buyurtmada.
 
@@ -3536,6 +3536,20 @@ qo'shiladi — `telegram-bot/customer-balance.ts` → `withPendingWaivers`
 (chek «Kechish» qatorini ko'rsatadi, «tasdiq kutilmoqda» deyilmaydi; rad
 etilsa server qayta hisoblaydi). Mijozga qoldiq ko'rsatadigan yangi joy
 yozsang shu funksiyadan o'tkaz. Guard: `customer-pay-flow.spec.ts`.
+
+**Mijozga chegirma va kechish — BITTA «Chegirma» (MUHIM).** Mijoz uchun
+ikkalasi ham «kamroq to'layman», «Kechish» / «Списано» esa ichki
+buxgalteriya so'zi («списано» — «qarz hisobdan chiqarildi» deb o'qiladi).
+Ilgari «Kechish» qatori «Yakuniy summa»dan YUQORIDA turib, unga kirmas edi
+(200 000 − 20 000 − 10 000 ≠ 180 000). Endi qoida BITTA sof funksiyada —
+`telegram-order-format.ts` → `customerTotals`: Yakuniy summa = jami −
+kechish, Chegirma = Xizmatlar jami − Yakuniy summa, qoldiq = Yakuniy summa
+− to'langan. Foiz («Chegirma (5%)») faqat chegirmaning yolg'iz manbai
+bo'lsa. Qo'llanadi: bot buyurtma kartasi va ro'yxati, Mini App (bosh
+ekran, chek), yopilish xabari («Jami» kutilayotgan kechishsiz —
+`debt` dan farq bilan topiladi). XODIM interfeysida ikkalasi ALOHIDA
+qoladi (hisobot, javobgarlik, rahbar tasdig'i). Guardlar:
+`telegram-order-format.spec.ts`, `notification-customer-journey.spec.ts`.
 
 **«Hisobim»da ikki raqam ALOHIDA:** `debtBalance` (yopilgan buyurtmalar
 qarzi) va ochiq buyurtmalar qoldig'i. Qo'shilsa mijoz hali olmagan gilami

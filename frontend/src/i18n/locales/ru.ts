@@ -463,7 +463,6 @@ export const ru: TranslationSchema = {
       billing: 'Расчёт',
       subtotal: 'Итого за услуги',
       discount: 'Скидка',
-      waived: 'Списано',
       total: 'Итоговая сумма',
       paid: 'Оплачено',
       toPay: 'К оплате',

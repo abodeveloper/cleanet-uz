@@ -463,7 +463,6 @@ export const en: TranslationSchema = {
       billing: 'Billing',
       subtotal: 'Services total',
       discount: 'Discount',
-      waived: 'Written off',
       total: 'Final amount',
       paid: 'Paid',
       toPay: 'Due',

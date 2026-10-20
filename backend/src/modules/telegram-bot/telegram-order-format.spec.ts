@@ -114,7 +114,10 @@ describe('formatCustomerOrderDetail', () => {
     expect(text).toMatch(/<blockquote>Xizmatlar jami/);
   });
 
-  it('shows waived amount as kechish', () => {
+  // Mijozga kechish alohida «Kechish/Списано» qatori EMAS — chegirmaga
+  // qo'shiladi va «Yakuniy summa» undan KEYIN: chek yuqoridan pastga mos
+  // keladi. Ilgari «Kechish» Yakuniy summa ustida turib, unga kirmas edi.
+  it('kechish chegirmaga qo‘shiladi — chek yuqoridan pastga mos', () => {
     const text = formatCustomerOrderDetail(
       baseOrder({
         status: OrderLifecycleStatus.READY_FOR_DELIVERY,
@@ -122,22 +125,22 @@ describe('formatCustomerOrderDetail', () => {
           {
             shortId: 'b1',
             itemStatus: OrderLifecycleStatus.PACKAGED,
-            service: { name: 'Gilam', unitType: 'piece', pricePerUnit: '50000' },
+            service: { name: 'Gilam', unitType: 'piece', pricePerUnit: '100000' },
             quantity: 1,
             serviceId: 's2',
           } as never,
         ],
         subtotalAmount: '100000',
-        totalAmount: '80000',
+        totalAmount: '100000',
         paidAmount: '0',
         waivedAmount: '20000',
         discountType: OrderDiscountType.NONE,
       }),
     );
-    expect(text).toContain('Kechish');
-    expect(text).toContain('−20 000 so‘m');
-    expect(text).toContain('Kechish: −20 000 so‘m');
-    expect(text).not.toContain('Kechirish');
+    expect(text).toContain('Chegirma: −20 000 so‘m');
+    expect(text).toContain('Yakuniy summa: <b>80 000 so‘m</b>');
+    expect(text).toContain('80 000 so‘m');
+    expect(text).not.toMatch(/Kechish|Kechildi|Списано|Kechirish/);
   });
 
   it('shows unit rate on measured and pending items', () => {
@@ -285,9 +288,13 @@ describe('formatCustomerOrderDetail', () => {
         discountPercent: '5',
       }),
     );
-    expect(text).toContain('Kechish');
-    expect(text).toContain('−1 838 so‘m');
-    // 216838 − 160000 − 1838 = 55000 (kechishni qarzga qo‘shmasin)
+    // 5% chegirma (11 412) + kechish (1 838) = bitta «Chegirma» 13 250;
+    // foiz ko'rsatilmaydi — yonidagi summa endi faqat foizniki emas.
+    expect(text).toContain('Chegirma: −13 250 so‘m');
+    expect(text).not.toContain('(5%)');
+    expect(text).toContain('Yakuniy summa: <b>215 000 so‘m</b>');
+    expect(text).not.toMatch(/Kechish|Списано/);
+    // 215 000 − 160 000 = 55 000 (kechishni qarzga qo‘shmasin)
     expect(text).toContain('Qarz');
     expect(text).toContain('55 000 so‘m');
     expect(text).not.toContain('56 838 so‘m');

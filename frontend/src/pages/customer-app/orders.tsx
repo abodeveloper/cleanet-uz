@@ -302,7 +302,8 @@ function ItemsCard({ t, order }: { t: T; order: CustomerAppOrderDetail }) {
 /** Hisob — chek ko'rinishida: perforatsiyali qirra, pastda katta jami. */
 function Receipt({ t, order }: { t: T; order: CustomerAppOrderDetail }) {
   if (order.cancelled) return null;
-  const { subtotal, discount, waived, debtDue } = order.billing;
+  // Chegirma va kechish mijozga BITTA qator — server `customerTotals` dan beradi.
+  const { subtotal, discount, debtDue } = order.billing;
   const line = (label: string, value: string, cls?: string) => (
     <div className="flex items-baseline justify-between gap-3 py-1.5 text-[14.5px]">
       <span className="text-(--muted)">{label}</span>
@@ -319,11 +320,10 @@ function Receipt({ t, order }: { t: T; order: CustomerAppOrderDetail }) {
           <p className="text-[14px] text-(--muted)">{t('customerApp.detail.priceLater')}</p>
         ) : (
           <>
-            {subtotal > 0 && (discount > 0 || waived > 0)
+            {subtotal > 0 && discount > 0
               ? line(t('customerApp.detail.subtotal'), money(t, subtotal))
               : null}
             {discount > 0 ? line(t('customerApp.detail.discount'), `−${money(t, discount)}`, 'text-[#10b981]') : null}
-            {waived > 0 ? line(t('customerApp.detail.waived'), `−${money(t, waived)}`, 'text-[#10b981]') : null}
             {line(t('customerApp.detail.total'), money(t, order.total))}
             {line(t('customerApp.detail.paid'), money(t, order.paid))}
             {order.closed && due && debtDue ? line(t('customerApp.detail.debtDue'), debtDue) : null}

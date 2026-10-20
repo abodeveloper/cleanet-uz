@@ -53,7 +53,7 @@ import {
   formatBusinessDate,
   formatBusinessDay,
   formatUnitRate,
-  orderDiscountTotal,
+  customerTotals,
 } from '../telegram-bot/telegram-order-format';
 import {
   withPendingWaiver,
@@ -296,9 +296,9 @@ export class CustomerAppService {
         schedule: schedule ? { label: schedule[0], value: schedule[1] } : null,
         items,
         billing: {
-          subtotal: Number(order.subtotalAmount) || 0,
-          discount: orderDiscountTotal(order),
-          waived: Number(order.waivedAmount) || 0,
+          subtotal: customerTotals(order).subtotal,
+          // Chegirma + kechish — mijozga BITTA «Chegirma» (`customerTotals`).
+          discount: customerTotals(order).discount,
           debtDue:
             order.status === OrderLifecycleStatus.COMPLETED
               ? formatBusinessDay(order.customer?.debtDueAt)
@@ -535,10 +535,8 @@ export class CustomerAppService {
 
   private summary(o: Order, ratingEnabled: boolean) {
     const st = customerFacingStatus(o.status, o.fulfillmentMode);
-    const total = Number(o.totalAmount) || 0;
-    const paid = Number(o.paidAmount) || 0;
-    const waived = Number(o.waivedAmount) || 0;
-    const remaining = Math.max(0, total - paid - waived);
+    // Mijoz uchun «jami» — barcha ayirmalardan (chegirma + kechish) KEYIN.
+    const { final: total, paid, remaining } = customerTotals(o);
     const completed = o.status === OrderLifecycleStatus.COMPLETED;
     const doneAt = o.completedAt ?? o.deliveredAt;
     return {

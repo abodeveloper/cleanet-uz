@@ -279,6 +279,51 @@ describe('Mijozga «yakunlandi» — qarz bilan', () => {
   });
 });
 
+describe('Mijozga «yakunlandi» — kechish «Jami» dan ayiriladi', () => {
+  // Mijozga kechish alohida «Kechildi/Списано» qatori emas: Jami − To'landi
+  // = Qarz doim mos kelsin. Kutilayotgan (rahbar tasdig'idagi) kechish
+  // `waivedAmount` da yo'q, lekin qarz uni ayirgan — farqdan topiladi.
+  const closed = (meta: Record<string, string>) =>
+    new NotificationRouterService(
+      {
+        operatorsFinanceAndAdmins: async () => [],
+        actorById: async () => ({ name: 'A', role: UserRole.DRIVER }),
+      } as never,
+      { findOne: async () => ({ id: 'co-1', name: 'Toza Gilam' }) } as never,
+      { valueOf: async () => 0 } as never,
+      { count: async () => 0 } as never,
+    ).resolve(
+      event(OrderActivityType.ORDER_CLOSED, { metadata: meta }),
+      order({ customerRating: 5 } as Partial<Order>),
+    );
+
+  it('tasdiqlangan kechish', async () => {
+    const r = await closed({
+      totalAmount: '180000.00',
+      paidAmount: '30000.00',
+      waivedAmount: '10000.00',
+      debt: '140000.00',
+    });
+    const [msg] = customerMessages(r);
+    expect(msg.text).toContain('Jami: <b>170 000');
+    expect(msg.text).toContain('Qarz: <b>140 000');
+    expect(msg.text).not.toMatch(/Kechildi|Kechish/);
+    expect(String(msg.meta?.textRu)).not.toContain('Списано');
+  });
+
+  it('rahbar tasdig‘idagi kechish ham', async () => {
+    const r = await closed({
+      totalAmount: '288000.00',
+      paidAmount: '20000.00',
+      waivedAmount: '0.00',
+      debt: '260000.00',
+    });
+    const [msg] = customerMessages(r);
+    expect(msg.text).toContain('Jami: <b>280 000');
+    expect(msg.text).toContain('Qarz: <b>260 000');
+  });
+});
+
 describe('Qarz eslatmasi — muddat qo‘yilgan kuni yuborilmaydi', () => {
   it('soatga qaraydi va o‘sha kuni qo‘yilgan muddatni chetlaydi', () => {
     const src = readFileSync(

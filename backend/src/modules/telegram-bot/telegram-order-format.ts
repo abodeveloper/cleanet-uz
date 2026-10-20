@@ -354,16 +354,35 @@ export function customerItemView(order: Order, item: OrderItem): CustomerItemVie
   };
 }
 
-/** Chegirma jami (foiz + summa) — «Hisob» blokidagi qatorlar yig'indisi. */
-export function orderDiscountTotal(order: Order): number {
+/**
+ * MIJOZ ko'radigan hisob — bot cheki, Mini App va yopilish xabari shu
+ * bitta qoidadan.
+ *
+ * Mijoz uchun chegirma va kechish bir narsa: «kamroq to'layman». Shuning
+ * uchun ular BITTA «Chegirma» bo'lib chiqadi va «Yakuniy summa» barcha
+ * ayirmalardan KEYIN turadi. Ilgari «Kechish» qatori «Yakuniy summa»dan
+ * yuqorida turib, unga kirmas edi (200 − 20 − 10 ≠ 180) va «Списано»
+ * mijozga «qarz hisobdan chiqarildi» deb o'qilardi. Xodim interfeysida
+ * ikkalasi ALOHIDA qoladi — hisobot, javobgarlik va rahbar tasdig'i uchun.
+ *
+ * Kutilayotgan kechish hisobga olingan bo'lishi uchun buyurtma avval
+ * `withPendingWaivers` dan o'tgan bo'lsin.
+ */
+export function customerTotals(
+  order: Pick<Order, 'subtotalAmount' | 'totalAmount' | 'paidAmount' | 'waivedAmount'>,
+): { subtotal: number; final: number; discount: number; paid: number; remaining: number } {
   const subtotal = Number(order.subtotalAmount) || 0;
-  const { percent, amount } = resolveOrderDiscountInputs(order);
-  const { percentDeduction, amountDeduction } = computeOrderDiscountBreakdown(
+  const total = Number(order.totalAmount) || 0;
+  const paid = Number(order.paidAmount) || 0;
+  const waived = Number(order.waivedAmount) || 0;
+  const final = Math.max(0, total - waived);
+  return {
     subtotal,
-    percent,
-    amount,
-  );
-  return Math.max(0, percentDeduction + amountDeduction);
+    final,
+    discount: subtotal > 0.5 ? Math.max(0, subtotal - final) : 0,
+    paid,
+    remaining: Math.max(0, final - paid),
+  };
 }
 
 function agreedRules(order: Order): ServicePriceRule[] {
@@ -474,42 +493,28 @@ function billingBlock(order: Order): string[] {
     ];
   }
 
+  // Mijozga chegirma va kechish BITTA «Chegirma» — u uchun ikkalasi ham
+  // «kamroq to'layman». «Yakuniy summa» esa barcha ayirmalardan KEYIN, ya'ni
+  // chek yuqoridan pastga qo'shilganda mos keladi (`customerTotals`).
+  const t = customerTotals(order);
   const rows: string[] = [];
-  if (subtotal > 0.5) {
+  if (t.discount > 0.5) {
     rows.push(row(L('Xizmatlar jami', 'Итого за услуги'), formatSom(subtotal)));
+    // Foiz faqat chegirmaning YOLG'IZ manbai bo'lsa — aks holda «5%» yonida
+    // undan katta summa turib, o'zi bilan zid bo'lardi.
+    const onlyPercent =
+      waived < 0.5 && percent > 0 && amountDeduction < 0.5 &&
+      Math.abs(percentDeduction - t.discount) < 0.5;
+    rows.push(
+      row(
+        onlyPercent
+          ? `${L('Chegirma', 'Скидка')} (${trimNum(percent)}%)`
+          : L('Chegirma', 'Скидка'),
+        `−${formatSom(t.discount)}`,
+      ),
+    );
   }
-  if (percentDeduction > 0.5) {
-    const pctLabel =
-      percent > 0
-        ? `${L('Chegirma', 'Скидка')} (${trimNum(percent)}%)`
-        : L('Chegirma', 'Скидка');
-    rows.push(row(pctLabel, `−${formatSom(percentDeduction)}`));
-  } else if (percent > 0) {
-    rows.push(row(L('Chegirma', 'Скидка'), `${trimNum(percent)}%`));
-  }
-  if (amountDeduction > 0.5) {
-    rows.push(row(L('Chegirma', 'Скидка'), `−${formatSom(amountDeduction)}`));
-  } else if (amount > 0) {
-    rows.push(row(L('Chegirma', 'Скидка'), formatSom(amount)));
-  }
-  // Fallback: maydonlar bo‘sh, lekin jami oraliqdan kichik.
-  if (
-    percentDeduction < 0.5 &&
-    amountDeduction < 0.5 &&
-    percent < 0.01 &&
-    amount < 0.5 &&
-    subtotal > 0.5 &&
-    total + waived < subtotal - 0.5
-  ) {
-    const rawDiscount = Math.max(0, subtotal - total - waived);
-    if (rawDiscount > 0.5) {
-      rows.push(row(L('Chegirma', 'Скидка'), `−${formatSom(rawDiscount)}`));
-    }
-  }
-  if (waived > 0.5) {
-    rows.push(row(L('Kechish', 'Списано'), `−${formatSom(waived)}`));
-  }
-  rows.push(fact(L('Yakuniy summa', 'Итоговая сумма'), formatSom(total)));
+  rows.push(fact(L('Yakuniy summa', 'Итоговая сумма'), formatSom(t.final)));
   rows.push(row(L('To‘langan', 'Оплачено'), formatSom(paid)));
 
   const out = [head];
@@ -552,7 +557,7 @@ function billingBlock(order: Order): string[] {
 /** Ro‘yxat qatori — mijoz tilida. */
 export function formatOrderListLine(order: Order): string {
   const st = customerFacingStatus(order.status, order.fulfillmentMode);
-  const total = Number(order.totalAmount) || 0;
+  const total = customerTotals(order).final;
   const money = total > 0.5 ? ` · ${formatSom(total)}` : '';
   return `#${order.orderNumber} · ${st.title}${money}`;
 }
