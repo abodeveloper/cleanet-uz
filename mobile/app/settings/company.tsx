@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   Button,
   Card,
+  CardHeader,
   PhoneField,
   Screen,
   ScreenHeader,
@@ -117,6 +118,16 @@ export default function CompanySettingsScreen() {
                 label={t('settings.company.phone')}
                 value={phone}
                 onChangeValue={setPhone}
+                hint={t('settings.company.phoneHint')}
+              />
+            </Card>
+
+            {/* Mijoz ko'radigan aloqa — web'dagi alohida karta bilan bir xil.
+                Qo'shimcha raqam va ijtimoiy tarmoqlar web'da kiritiladi. */}
+            <Card>
+              <CardHeader
+                title={t('settings.company.contactLinks.title')}
+                subtitle={t('settings.company.contactLinks.description')}
               />
               <PhoneField
                 label={t('settings.company.customerPhone')}
@@ -126,7 +137,6 @@ export default function CompanySettingsScreen() {
               />
               <TextField
                 label={t('settings.company.address')}
-                hint={t('settings.company.addressHint')}
                 value={address}
                 onChangeText={setAddress}
                 multiline

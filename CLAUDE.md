@@ -3587,7 +3587,15 @@ raqam va manzil avvalgidek `customer_phone` / `address` da. **Havola emas,
 NOM saqlanadi** (`@nom`, `t.me/nom`, to'liq havola — hammasi nomga
 keltiriladi), URL serverda yasaladi (`telegramUrl`, `instagramUrl`): erkin
 URL qabul qilinsa mijoz botida korxona nomidan istalgan saytga havola
-chiqardi. Kiritish — «Sozlamalar → Korxona» (`CompanyContactLinksFields`);
+chiqardi. Kiritish — «Sozlamalar → Korxona» dagi ALOHIDA «Mijozlar uchun aloqa»
+kartasi (`CustomerContactCard`, o'ngda botdagi «Aloqa» ning jonli
+ko'rinishi). Telefonlar BITTA ro'yxat: birinchi qator asosiy
+(`customer_phone`), qolgani `contact_links.phones`; manzil ham shu kartada.
+«Korxona» kartasida faqat nom, logo va `phone` — bu CLEANET bilan aloqa
+raqami (obuna/to'lov), mijozga ko'rsatilmaydi. Ilgari bitta sahifada uch
+xil telefon maydoni turardi va foydalanuvchi «g'alati» degan.
+Ijtimoiy tarmoq faqat Telegram va Instagram (ATAYLAB: bu biznesda mijoz
+shu ikkisi orqali yozadi; Facebook/TikTok/sayt bo'sh maydon bo'lardi);
 forma shakli web va mobil uchun BITTA (`contact-links-form.ts` — mobil
 tahrirlamaydi, lekin saqlashda bo'shatib yubormasin). Ko'rinadi: botdagi
 «Aloqa» kartasi + URL tugmalari va Kabinetning «Aloqa» tabi (Telegram

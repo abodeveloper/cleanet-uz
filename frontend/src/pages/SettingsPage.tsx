@@ -131,7 +131,7 @@ import { ActionPermissionSettingsCard } from "@/components/settings/ActionPermis
 import { useUrlTabs } from "@/hooks/useUrlTabs";
 import { ReadinessCard } from "@/components/readiness/ReadinessCard";
 import { telegramBenefitKeys } from "@/lib/telegram-bot-caps";
-import { CompanyContactLinksFields } from "@/components/settings/CompanyContactLinksFields";
+import { CustomerContactCard } from "@/components/settings/CustomerContactCard";
 import { readContactLinksForm } from "@/modules/auth/schemas/contact-links-form";
 import { readCustomerBotForm } from "@/modules/auth/schemas/customer-bot-form";
 
@@ -1531,32 +1531,21 @@ export function SettingsPage() {
                         <FormInput<CompanySettingsFormData>
                           name="phone"
                           label={t("settings.company.phone")}
+                          hint={t("settings.company.phoneHint")}
                           phone
                         />
                       </div>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <FormInput<CompanySettingsFormData>
-                          name="customerPhone"
-                          label={t("settings.company.customerPhone")}
-                          hint={t("settings.company.customerPhoneHint")}
-                          phone
-                        />
-                        <FormInput<CompanySettingsFormData>
-                          name="address"
-                          label={t("settings.company.address")}
-                          hint={t("settings.company.addressHint")}
-                        />
-                      </div>
-
-                      <CompanyContactLinksFields form={companyForm} />
-
-                      <Button type="submit" disabled={isLoading}>
-                        {isLoading
-                          ? t("common.actions.saving")
-                          : t("settings.company.submit")}
-                      </Button>
                     </CardContent>
                   </Card>
+
+                  {/* Mijoz ko'radigan aloqa — alohida karta, telefonlar bitta ro'yxatda. */}
+                  <CustomerContactCard form={companyForm} />
+
+                  <Button type="submit" disabled={isLoading}>
+                    {isLoading
+                      ? t("common.actions.saving")
+                      : t("settings.company.submit")}
+                  </Button>
                 </form>
               </Form>
             </TabsContent>

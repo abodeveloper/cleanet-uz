@@ -56,7 +56,8 @@ export function FormInput<T extends FieldValues>({
       name={name}
       render={({ field }) => (
         <FormItem className={className}>
-          <FormLabel>{label}</FormLabel>
+          {/* Bo'sh yorliq — ro'yxat qatori, sarlavha guruh tepasida. */}
+          {label ? <FormLabel>{label}</FormLabel> : null}
           <FormControl>
             {phone ? (
               <PhoneInput
