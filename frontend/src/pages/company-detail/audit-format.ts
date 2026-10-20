@@ -45,6 +45,11 @@ function formatSettingsObject(
   const entries = Object.entries(value);
   if (entries.length === 0) return t('companies.overview.auditDefaultValue');
 
+  // Korxona nuqtasi — «lat: … · lng: …» o'rniga bitta koordinata satri.
+  if (key === 'workshopLocation' && typeof value.lat === 'number' && typeof value.lng === 'number') {
+    return `${value.lat.toFixed(5)}, ${value.lng.toFixed(5)}`;
+  }
+
   if (key === 'actionPermissions') {
     return entries
       .map(([action, raw]) => {

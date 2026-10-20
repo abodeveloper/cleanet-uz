@@ -244,6 +244,27 @@ function sanitizeLocation(v: unknown): AttendanceLocation | null {
   };
 }
 
+/**
+ * Korxona (sex) nuqtasini almashtiradi — «Mijozlar uchun aloqa» kartasidan.
+ * Joy BITTA manbada qoladi (`attendance_rules.location`): mijoz botidagi
+ * «Aloqa» xaritasi, mijozlar xaritasi va davomat doirasi shuni o'qiydi.
+ * Davomat doirasining radiusi va boshqa qoidalar TEGILMAYDI; qolgan
+ * kalitlar xom holda qoladi — «kalit yo'q = default» buzilmasin.
+ * `null` yoki yaroqsiz nuqta — joy olib tashlanadi.
+ */
+export function withWorkshopLocation(
+  stored: unknown,
+  point: unknown,
+): Record<string, unknown> {
+  const s = isRecord(stored) ? { ...stored } : {};
+  const previous = sanitizeLocation(s.location);
+  const next = isRecord(point)
+    ? sanitizeLocation({ ...point, radius: previous?.radius })
+    : null;
+  s.location = next;
+  return s;
+}
+
 /** Saqlangan (yoki mijozdan kelgan) obyektni to'liq, yaroqli qoidaga keltiradi. */
 export function resolveAttendanceRules(stored: unknown): AttendanceRules {
   const s = isRecord(stored) ? stored : {};

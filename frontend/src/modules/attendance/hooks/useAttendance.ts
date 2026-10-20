@@ -133,10 +133,23 @@ export const useSetAttendanceSchedule = () =>
       attendanceApi.setSchedule(v.userId, v.schedule),
   );
 
-export const useUpdateAttendanceSettings = () =>
-  useAttendanceMutation((v: { enabled?: boolean; rules?: AttendanceRules }) =>
-    attendanceApi.updateSettings(v),
-  );
+/**
+ * Sex joyi korxonaning umumiy nuqtasi ham (aloqa kartasi, mijozlar xaritasi):
+ * shu yerda o'zgarsa ular ham yangilanadi. Kalitlar xom — `@/api` web va
+ * mobilda har xil bog'lanadi.
+ */
+export const useUpdateAttendanceSettings = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { enabled?: boolean; rules?: AttendanceRules }) =>
+      attendanceApi.updateSettings(v),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: attendanceKeys.all });
+      queryClient.invalidateQueries({ queryKey: ['auth', 'company'] });
+      queryClient.invalidateQueries({ queryKey: ['customers', 'map'] });
+    },
+  });
+};
 
 export const useCreateAttendanceKiosk = () =>
   useAttendanceMutation((name: string) => attendanceApi.createKiosk(name));

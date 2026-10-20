@@ -11,6 +11,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
 } from 'class-validator';
 
 export class UpdateCompanyProfileDto {
@@ -150,6 +151,17 @@ export class UpdateCompanyProfileDto {
   @IsOptional()
   @IsObject()
   contactLinks?: Record<string, unknown>;
+
+  /**
+   * Korxona (sex) nuqtasi — mijoz botidagi «Aloqa» xaritasi va mijozlar
+   * xaritasi uchun. `attendance_rules.location` ga yoziladi (bitta manba),
+   * davomat doirasining radiusi saqlanadi. `null` — olib tashlash.
+   */
+  @ApiPropertyOptional({ example: { lat: 41.3054, lng: 69.2833 }, nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsObject()
+  workshopLocation?: { lat: number; lng: number } | null;
 
   /**
    * Qadoqlash javoni sxemasi:

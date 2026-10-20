@@ -64,6 +64,8 @@ interface CompanyProfile {
   address?: string | null;
   /** Mijozlar uchun qo'shimcha aloqa (eski serverda yo'q). */
   contactLinks?: ContactLinksDto;
+  /** Korxona nuqtasi (davomatdagi sex joyi bilan bitta; eski serverda yo'q). */
+  workshopLocation?: { lat: number; lng: number } | null;
   logoUrl: string | null;
   subscriptionStatus: string;
   isActive: boolean;
@@ -148,6 +150,9 @@ export const authApi = {
       customerPhone: data.customerPhone || null,
       address: data.address?.trim() || null,
       contactLinks: serializeContactLinksForm(data.contactLinks),
+      ...(data.workshopLocationTouched
+        ? { workshopLocation: data.workshopLocation ?? null }
+        : {}),
       waiverMaxAmount: Number(data.waiverMaxAmount) || 0,
       waiverCommentThreshold: Number(data.waiverCommentThreshold) || 0,
       qualityCallEnabled: data.qualityCallEnabled,

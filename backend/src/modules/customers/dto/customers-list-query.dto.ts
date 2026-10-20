@@ -13,6 +13,22 @@ export class CustomersListQueryDto extends IntersectionType(
   @IsIn(['true'])
   hasDebt?: string;
 
+  @ApiPropertyOptional({
+    enum: ['true'],
+    description: 'Faqat ochiq (yopilmagan) buyurtmasi bor mijozlar',
+  })
+  @IsOptional()
+  @IsIn(['true'])
+  hasOpenOrder?: string;
+
+  @ApiPropertyOptional({
+    enum: ['true', 'false'],
+    description: 'Joyi (xarita nuqtasi) kiritilgan / kiritilmagan mijozlar',
+  })
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  hasLocation?: string;
+
   @ApiPropertyOptional({ enum: CustomerSegment })
   @IsOptional()
   @IsEnum(CustomerSegment)

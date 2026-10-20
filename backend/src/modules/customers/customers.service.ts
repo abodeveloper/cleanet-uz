@@ -23,6 +23,8 @@ import { TenantService } from '../../common/services/tenant.service';
 import { Customer } from '../../entities/customer.entity';
 import { CustomerLocationUpdate, CustomerLocationSource } from '../../entities/customer-location-update.entity';
 import { Order } from '../../entities/order.entity';
+import { Company } from '../../entities/company.entity';
+import { resolveAttendanceRules } from '../../common/settings/attendance-rules';
 import {
   DomainAuditAction,
   DomainAuditEntityType,
@@ -31,6 +33,15 @@ import {
 import { DomainAuditService } from '../../common/services/domain-audit.service';
 import { CreateCustomerDto, UpdateCustomerDto } from './dto/customer.dto';
 import { PaymentsService } from '../payments/payments.service';
+
+/** Ochiq buyurtma = yopilmagan va bekor qilinmagan (buyurtmalar ro'yxati bilan bir xil). */
+const CLOSED_ORDER_STATUSES = [
+  OrderLifecycleStatus.COMPLETED,
+  OrderLifecycleStatus.CANCELLED,
+];
+
+/** Bitta so'rovda xaritaga beriladigan nuqtalar chegarasi (brauzer sekinlashmasin). */
+const CUSTOMER_MAP_MAX_POINTS = 5000;
 
 @Injectable()
 export class CustomersService {
@@ -275,14 +286,14 @@ export class CustomersService {
     });
   }
 
-  findAll(query: CustomersListQueryDto) {
-    const companyId = this.tenantService.requireCompanyId();
-    const { page, limit, skip } = resolvePagination(query);
-
-    const qb = this.customerRepo
-      .createQueryBuilder('customer')
-      .where('customer.companyId = :companyId', { companyId });
-
+  /**
+   * Ro'yxat va xarita BIR XIL filtrlar bilan ishlaydi — aks holda tab
+   * almashtirilganda mijozlar soni o'zgarib, foydalanuvchini aldardi.
+   */
+  private applyListFilters(
+    qb: ReturnType<Repository<Customer>['createQueryBuilder']>,
+    query: CustomersListQueryDto,
+  ) {
     this.applyActiveFilter(qb, query.isActive);
 
     applyIlikeSearch(qb, query.search, [
@@ -295,6 +306,25 @@ export class CustomersService {
 
     if (query.hasDebt === 'true') {
       qb.andWhere('CAST(customer.debtBalance AS DECIMAL) > 0');
+    }
+
+    if (query.hasOpenOrder === 'true') {
+      qb.andWhere(
+        `EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = customer.id
+           AND o.company_id = customer.company_id
+           AND o.status NOT IN (:...closedOrderStatuses))`,
+        { closedOrderStatuses: CLOSED_ORDER_STATUSES },
+      );
+    }
+
+    if (query.hasLocation === 'true') {
+      qb.andWhere(
+        'customer.locationLat IS NOT NULL AND customer.locationLng IS NOT NULL',
+      );
+    } else if (query.hasLocation === 'false') {
+      qb.andWhere(
+        '(customer.locationLat IS NULL OR customer.locationLng IS NULL)',
+      );
     }
 
     if (query.segment) {
@@ -312,6 +342,17 @@ export class CustomersService {
         dateTo: dateRange.to,
       });
     }
+  }
+
+  findAll(query: CustomersListQueryDto) {
+    const companyId = this.tenantService.requireCompanyId();
+    const { page, limit, skip } = resolvePagination(query);
+
+    const qb = this.customerRepo
+      .createQueryBuilder('customer')
+      .where('customer.companyId = :companyId', { companyId });
+
+    this.applyListFilters(qb, query);
 
     applyListSort(
       qb,
@@ -334,6 +375,96 @@ export class CustomersService {
     return qb
       .getManyAndCount()
       .then(([data, total]) => buildPaginatedResult(data, total, page, limit));
+  }
+
+  /**
+   * Xarita uchun nuqtalar — ro'yxat filtrlari bilan. Joyi kiritilmagan
+   * mijozlar xaritada chiqmaydi, lekin ularning SONI qaytadi: aks holda
+   * xarita «mijozlarimiz shu xolos» degan yolg'on taassurot berardi.
+   */
+  async findMapPoints(query: CustomersListQueryDto) {
+    const companyId = this.tenantService.requireCompanyId();
+
+    const base = () => {
+      const qb = this.customerRepo
+        .createQueryBuilder('customer')
+        .where('customer.companyId = :companyId', { companyId });
+      this.applyListFilters(qb, query);
+      return qb;
+    };
+
+    const pointsQb = base()
+      .andWhere('customer.locationLat IS NOT NULL')
+      .andWhere('customer.locationLng IS NOT NULL')
+      .select([
+        'customer.id AS id',
+        'customer.fullName AS "fullName"',
+        'customer.phoneNumber AS "phoneNumber"',
+        'customer.address AS address',
+        'customer.segment AS segment',
+        'customer.debtBalance AS "debtBalance"',
+        'customer.locationLat AS lat',
+        'customer.locationLng AS lng',
+      ])
+      .addSelect(
+        `(SELECT COUNT(*) FROM orders o WHERE o.customer_id = customer.id
+           AND o.company_id = customer.company_id
+           AND o.status NOT IN (:...closedOrderStatuses))`,
+        'openOrders',
+      )
+      .setParameter('closedOrderStatuses', CLOSED_ORDER_STATUSES)
+      .orderBy('customer.createdAt', 'DESC')
+      .limit(CUSTOMER_MAP_MAX_POINTS + 1);
+
+    const [rows, missingLocation, company] = await Promise.all([
+      pointsQb.getRawMany<{
+        id: string;
+        fullName: string;
+        phoneNumber: string;
+        address: string | null;
+        segment: CustomerSegment;
+        debtBalance: string;
+        lat: string;
+        lng: string;
+        openOrders: string;
+      }>(),
+      base()
+        .andWhere(
+          '(customer.locationLat IS NULL OR customer.locationLng IS NULL)',
+        )
+        .getCount(),
+      this.customerRepo.manager.findOne(Company, {
+        where: { id: companyId },
+        select: ['id', 'name', 'address', 'attendanceRules'],
+      }),
+    ]);
+
+    // Korxona nuqtasi — mijoz botidagi «Aloqa» xaritasi bilan BITTA manba
+    // (davomat sozlamasidagi sex joyi).
+    const workshop = company
+      ? resolveAttendanceRules(company.attendanceRules).location
+      : null;
+
+    return {
+      company: {
+        name: company?.name ?? '',
+        address: company?.address ?? null,
+        location: workshop ? { lat: workshop.lat, lng: workshop.lng } : null,
+      },
+      points: rows.slice(0, CUSTOMER_MAP_MAX_POINTS).map((r) => ({
+        id: r.id,
+        fullName: r.fullName,
+        phoneNumber: r.phoneNumber,
+        address: r.address,
+        segment: r.segment,
+        debtBalance: Number(r.debtBalance) || 0,
+        lat: Number(r.lat),
+        lng: Number(r.lng),
+        openOrders: Number(r.openOrders) || 0,
+      })),
+      missingLocation,
+      truncated: rows.length > CUSTOMER_MAP_MAX_POINTS,
+    };
   }
 
   async findOne(id: string) {

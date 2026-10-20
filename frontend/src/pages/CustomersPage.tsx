@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Plus, Users, Eye, Trash2, Ban, CircleCheck } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Plus, Users, Eye, Trash2, Ban, CircleCheck, List, Map as MapIcon } from 'lucide-react';
 import { queryKeys } from '@/api';
 import {
   useDeleteCustomer,
@@ -11,6 +11,7 @@ import {
 } from '@/modules/customers';
 import { CustomerSegmentBadge } from '@/components/customers/CustomerSegmentBadge';
 import { CustomerBlacklistBadge } from '@/components/customers/CustomerBlacklistBadge';
+import { CustomersMap } from '@/components/customers/CustomersMap';
 import {
   PageHeader,
   PaginatedListView,
@@ -22,7 +23,11 @@ import {
   TableIndexCell,
   DateRangeFilter,
   TelegramLinkCell,
+  segmentTabsShell,
+  segmentTabsList,
+  segmentTabsTrigger,
 } from '@/components/common';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useListFilters } from '@/hooks/useListFilters';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -59,9 +64,23 @@ export function CustomersPage() {
   ];
   const { search, setSearch, filters, setFilter, setFilters, clearAll, hasActiveFilters, params, sortBy, sortOrder, toggleSort } =
     useListFilters(
-      { hasDebt: '', segment: '', source: '', isActive: '', period: '', dateFrom: '', dateTo: '' },
+      { hasDebt: '', hasOpenOrder: '', hasLocation: '', segment: '', source: '', isActive: '', period: '', dateFrom: '', dateTo: '' },
       300,
       { defaultSortBy: 'createdAt', defaultSortOrder: 'desc' },
+    );
+
+  // Ko'rinish — URL'da (`view=map`), filtrlar ikkala ko'rinishga umumiy.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view = searchParams.get('view') === 'map' ? 'map' : 'list';
+  const setView = (next: string) =>
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        if (next === 'map') params.set('view', 'map');
+        else params.delete('view');
+        return params;
+      },
+      { replace: true },
     );
 
   const dateRangeValue = { period: filters.period, dateFrom: filters.dateFrom, dateTo: filters.dateTo };
@@ -102,6 +121,21 @@ export function CustomersPage() {
         }
       />
 
+      <Tabs value={view} onValueChange={setView}>
+        <div className={segmentTabsShell}>
+          <TabsList className={segmentTabsList}>
+            <TabsTrigger value="list" className={segmentTabsTrigger}>
+              <List className="size-3.5 shrink-0 opacity-70" />
+              {t('customers.views.list')}
+            </TabsTrigger>
+            <TabsTrigger value="map" className={segmentTabsTrigger}>
+              <MapIcon className="size-3.5 shrink-0 opacity-70" />
+              {t('customers.views.map')}
+            </TabsTrigger>
+          </TabsList>
+        </div>
+      </Tabs>
+
       <ListToolbar
         filterLayout="stacked"
         search={search}
@@ -125,6 +159,23 @@ export function CustomersPage() {
             onChange: (value) => setFilter('hasDebt', value),
           },
           {
+            key: 'hasOpenOrder',
+            label: t('customers.filters.openOrder'),
+            value: filters.hasOpenOrder,
+            options: [{ value: 'true', label: t('customers.filters.withOpenOrder') }],
+            onChange: (value) => setFilter('hasOpenOrder', value),
+          },
+          {
+            key: 'hasLocation',
+            label: t('customers.filters.location'),
+            value: filters.hasLocation,
+            options: [
+              { value: 'true', label: t('customers.filters.withLocation') },
+              { value: 'false', label: t('customers.filters.withoutLocation') },
+            ],
+            onChange: (value) => setFilter('hasLocation', value),
+          },
+          {
             key: 'segment',
             label: t('customers.filters.segment'),
             value: filters.segment,
@@ -146,181 +197,198 @@ export function CustomersPage() {
         showClear={hasActiveFilters}
       />
 
-      <PaginatedListView<Customer>
-        queryKey={queryKeys.customers.all}
-        url="/customers"
-        params={params}
-        emptyTitle={t('customers.empty.title')}
-        hasActiveFilters={hasActiveFilters}
-        onClearFilters={clearAll}
-        emptyAction={
-          canManage ? (
-            <Button asChild>
-              <Link to="/customers/new">{t('customers.actions.new')}</Link>
-            </Button>
-          ) : undefined
-        }
-      >
-        {(customers, { rowOffset }) => (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableIndexHead />
-                <SortableTableHead
-                  label={t('common.fields.fullName')}
-                  column="fullName"
-                  sortBy={sortBy!}
-                  sortOrder={sortOrder!}
-                  onSort={toggleSort!}
-                />
-                <SortableTableHead
-                  label={t('customers.fields.segment')}
-                  column="segment"
-                  sortBy={sortBy!}
-                  sortOrder={sortOrder!}
-                  onSort={toggleSort!}
-                />
-                <SortableTableHead
-                  label={t('common.fields.phone')}
-                  column="phoneNumber"
-                  sortBy={sortBy!}
-                  sortOrder={sortOrder!}
-                  onSort={toggleSort!}
-                  className="whitespace-nowrap"
-                />
-                <SortableTableHead
-                  label={t('customers.fields.source')}
-                  column="source"
-                  sortBy={sortBy!}
-                  sortOrder={sortOrder!}
-                  onSort={toggleSort!}
-                />
-                <TableHead>{t('common.fields.telegram')}</TableHead>
-                <SortableTableHead
-                  label={t('common.fields.debt')}
-                  column="debtBalance"
-                  sortBy={sortBy!}
-                  sortOrder={sortOrder!}
-                  onSort={toggleSort!}
-                />
-                <SortableTableHead
-                  label={t('common.fields.createdAt')}
-                  column="createdAt"
-                  sortBy={sortBy!}
-                  sortOrder={sortOrder!}
-                  onSort={toggleSort!}
-                />
-                <TableHead className="whitespace-nowrap">{t('customers.filters.status')}</TableHead>
-                <TableHead className="text-right">{t('common.fields.actions')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {customers.map((c, index) => (
-                <TableRow
-                  key={c.id}
-                  className="cursor-pointer"
-                  onClick={() => navigate(`/customers/${c.id}`)}
-                >
-                  <TableIndexCell index={index} rowOffset={rowOffset} />
-                  <TableCell className="font-medium">{c.fullName}</TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    <CustomerSegmentBadge segment={c.segment} />
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    <div className="text-sm">
-                      <p>{formatPhoneOrDash(c.phoneNumber)}</p>
-                      {c.phoneNumber2 && (
-                        <p className="text-muted-foreground">{formatPhoneOrDash(c.phoneNumber2)}</p>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell className="max-w-[180px] truncate text-sm text-muted-foreground">
-                    {formatCustomerSource(c, t)}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    <TelegramLinkCell
-                      linked={Boolean(c.telegramChatId)}
-                      username={c.telegramUsername}
-                      linkedPhone={c.telegramLinkedPhone}
-                    />
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    <span
-                      className={
-                        Number(c.debtBalance) > 0
-                          ? 'font-semibold text-amber-600'
-                          : 'text-emerald-600'
-                      }
-                    >
-                      {formatMoney(c.debtBalance)}
-                    </span>
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
-                    {formatDateTime(c.createdAt)}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge variant={c.isActive ? 'success' : 'danger'}>
-                        {c.isActive ? t('common.status.active') : t('common.status.inactive')}
-                      </Badge>
-                      {c.isBlacklisted ? <CustomerBlacklistBadge /> : null}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-1">
-                      <IconActionButton
-                        label={t('common.actions.details')}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          navigate(`/customers/${c.id}`);
-                        }}
-                      >
-                        <Eye className="size-4" />
-                      </IconActionButton>
-                      {canManage && (
-                        <IconActionButton
-                          label={
-                            c.isActive
-                              ? t('customers.block.deactivate')
-                              : t('customers.block.activate')
-                          }
-                          className={
-                            c.isActive
-                              ? 'text-amber-600 hover:bg-amber-500/10 hover:text-amber-600'
-                              : 'text-emerald-600 hover:bg-emerald-500/10 hover:text-emerald-600'
-                          }
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setBlockTarget(c);
-                          }}
-                        >
-                          {c.isActive ? (
-                            <Ban className="size-4" />
-                          ) : (
-                            <CircleCheck className="size-4" />
-                          )}
-                        </IconActionButton>
-                      )}
-                      {canDelete && (
-                        <IconActionButton
-                          label={t('common.actions.delete')}
-                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setDeleteTarget(c);
-                          }}
-                        >
-                          <Trash2 className="size-4" />
-                        </IconActionButton>
-                      )}
-                    </div>
-                  </TableCell>
+      {view === 'map' ? (
+        <CustomersMap
+          params={params}
+          onShowMissing={() =>
+            setSearchParams(
+              (prev) => {
+                const next = new URLSearchParams(prev);
+                next.delete('view');
+                next.set('hasLocation', 'false');
+                return next;
+              },
+              { replace: true },
+            )
+          }
+        />
+      ) : (
+        <PaginatedListView<Customer>
+          queryKey={queryKeys.customers.all}
+          url="/customers"
+          params={params}
+          emptyTitle={t('customers.empty.title')}
+          hasActiveFilters={hasActiveFilters}
+          onClearFilters={clearAll}
+          emptyAction={
+            canManage ? (
+              <Button asChild>
+                <Link to="/customers/new">{t('customers.actions.new')}</Link>
+              </Button>
+            ) : undefined
+          }
+        >
+          {(customers, { rowOffset }) => (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableIndexHead />
+                  <SortableTableHead
+                    label={t('common.fields.fullName')}
+                    column="fullName"
+                    sortBy={sortBy!}
+                    sortOrder={sortOrder!}
+                    onSort={toggleSort!}
+                  />
+                  <SortableTableHead
+                    label={t('customers.fields.segment')}
+                    column="segment"
+                    sortBy={sortBy!}
+                    sortOrder={sortOrder!}
+                    onSort={toggleSort!}
+                  />
+                  <SortableTableHead
+                    label={t('common.fields.phone')}
+                    column="phoneNumber"
+                    sortBy={sortBy!}
+                    sortOrder={sortOrder!}
+                    onSort={toggleSort!}
+                    className="whitespace-nowrap"
+                  />
+                  <SortableTableHead
+                    label={t('customers.fields.source')}
+                    column="source"
+                    sortBy={sortBy!}
+                    sortOrder={sortOrder!}
+                    onSort={toggleSort!}
+                  />
+                  <TableHead>{t('common.fields.telegram')}</TableHead>
+                  <SortableTableHead
+                    label={t('common.fields.debt')}
+                    column="debtBalance"
+                    sortBy={sortBy!}
+                    sortOrder={sortOrder!}
+                    onSort={toggleSort!}
+                  />
+                  <SortableTableHead
+                    label={t('common.fields.createdAt')}
+                    column="createdAt"
+                    sortBy={sortBy!}
+                    sortOrder={sortOrder!}
+                    onSort={toggleSort!}
+                  />
+                  <TableHead className="whitespace-nowrap">{t('customers.filters.status')}</TableHead>
+                  <TableHead className="text-right">{t('common.fields.actions')}</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </PaginatedListView>
+              </TableHeader>
+              <TableBody>
+                {customers.map((c, index) => (
+                  <TableRow
+                    key={c.id}
+                    className="cursor-pointer"
+                    onClick={() => navigate(`/customers/${c.id}`)}
+                  >
+                    <TableIndexCell index={index} rowOffset={rowOffset} />
+                    <TableCell className="font-medium">{c.fullName}</TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <CustomerSegmentBadge segment={c.segment} />
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <div className="text-sm">
+                        <p>{formatPhoneOrDash(c.phoneNumber)}</p>
+                        {c.phoneNumber2 && (
+                          <p className="text-muted-foreground">{formatPhoneOrDash(c.phoneNumber2)}</p>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell className="max-w-[180px] truncate text-sm text-muted-foreground">
+                      {formatCustomerSource(c, t)}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <TelegramLinkCell
+                        linked={Boolean(c.telegramChatId)}
+                        username={c.telegramUsername}
+                        linkedPhone={c.telegramLinkedPhone}
+                      />
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <span
+                        className={
+                          Number(c.debtBalance) > 0
+                            ? 'font-semibold text-amber-600'
+                            : 'text-emerald-600'
+                        }
+                      >
+                        {formatMoney(c.debtBalance)}
+                      </span>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
+                      {formatDateTime(c.createdAt)}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant={c.isActive ? 'success' : 'danger'}>
+                          {c.isActive ? t('common.status.active') : t('common.status.inactive')}
+                        </Badge>
+                        {c.isBlacklisted ? <CustomerBlacklistBadge /> : null}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex justify-end gap-1">
+                        <IconActionButton
+                          label={t('common.actions.details')}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            navigate(`/customers/${c.id}`);
+                          }}
+                        >
+                          <Eye className="size-4" />
+                        </IconActionButton>
+                        {canManage && (
+                          <IconActionButton
+                            label={
+                              c.isActive
+                                ? t('customers.block.deactivate')
+                                : t('customers.block.activate')
+                            }
+                            className={
+                              c.isActive
+                                ? 'text-amber-600 hover:bg-amber-500/10 hover:text-amber-600'
+                                : 'text-emerald-600 hover:bg-emerald-500/10 hover:text-emerald-600'
+                            }
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setBlockTarget(c);
+                            }}
+                          >
+                            {c.isActive ? (
+                              <Ban className="size-4" />
+                            ) : (
+                              <CircleCheck className="size-4" />
+                            )}
+                          </IconActionButton>
+                        )}
+                        {canDelete && (
+                          <IconActionButton
+                            label={t('common.actions.delete')}
+                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeleteTarget(c);
+                            }}
+                          >
+                            <Trash2 className="size-4" />
+                          </IconActionButton>
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </PaginatedListView>
+      )}
 
       <ConfirmDialog
         open={!!deleteTarget}

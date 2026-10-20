@@ -1,4 +1,5 @@
 import { Contact, MapPin, Phone, Plus, Trash2, type LucideIcon } from 'lucide-react';
+import { WorkshopLocationPicker } from '@/components/attendance/WorkshopLocationPicker';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from '@/i18n';
 import { SectionHeader } from '@/components/common';
@@ -55,6 +56,14 @@ export function CustomerContactCard({ form }: { form: Form }) {
     form.setValue('contactLinks.phones', next, { shouldDirty: true });
   const setSocials = (next: typeof socials) =>
     form.setValue('contactLinks.socials', next, { shouldDirty: true });
+  // Radius bu yerda ko'rsatilmaydi va server uni tegmaydi (`withWorkshopLocation`).
+  const workshop = form.watch('workshopLocation') ?? null;
+  const setWorkshop = (next: { lat: number; lng: number } | null) => {
+    form.setValue('workshopLocation', next ? { lat: next.lat, lng: next.lng } : null, {
+      shouldDirty: true,
+    });
+    form.setValue('workshopLocationTouched', true);
+  };
   const brand = (kind: SocialKind) =>
     SOCIAL_BRAND[kind] ?? t('settings.company.contactLinks.website');
 
@@ -99,6 +108,19 @@ export function CustomerContactCard({ form }: { form: Form }) {
               placeholder={t('settings.company.contactLinks.addressPlaceholder')}
             />
           </Row>
+        </Section>
+
+        <Section
+          title={t('settings.company.contactLinks.mapTitle')}
+          hint={t('settings.company.contactLinks.mapHint')}
+          action={null}
+        >
+          <WorkshopLocationPicker
+            zone={false}
+            value={workshop ? { ...workshop, radius: 0 } : null}
+            onChange={setWorkshop}
+            emptyText={t('settings.company.contactLinks.mapEmpty')}
+          />
         </Section>
 
         <Section

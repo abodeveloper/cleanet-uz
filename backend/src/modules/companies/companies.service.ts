@@ -1,5 +1,9 @@
 import { CUSTOMER_BOT_COMMANDS } from '../telegram-bot/telegram-customer-copy';
 import { sanitizeContactLinks } from '../../common/settings/contact-links';
+import {
+  resolveAttendanceRules,
+  withWorkshopLocation,
+} from '../../common/settings/attendance-rules';
 import { sanitizeCustomerBotSettings } from '../../common/settings/customer-bot';
 import { createHash, randomBytes } from 'crypto';
 import {
@@ -196,6 +200,12 @@ export type PrimaryAdminContact = {
   phone: string;
 };
 
+/** Korxona nuqtasi (radiussiz) — aloqa kartasi va audit uchun. */
+function workshopPointOf(company: Company): { lat: number; lng: number } | null {
+  const location = resolveAttendanceRules(company.attendanceRules).location;
+  return location ? { lat: location.lat, lng: location.lng } : null;
+}
+
 @Injectable()
 export class CompaniesService {
   private readonly logger = new Logger(CompaniesService.name);
@@ -228,6 +238,7 @@ export class CompaniesService {
       customerPhone: company.customerPhone,
       address: company.address,
       contactLinks: sanitizeContactLinks(company.contactLinks),
+      workshopLocation: workshopPointOf(company),
       logoUrl: company.logoUrl,
       waiverMaxAmount: company.waiverMaxAmount,
       waiverCommentThreshold: company.waiverCommentThreshold,
@@ -623,6 +634,13 @@ export class CompaniesService {
 
     if (dto.contactLinks !== undefined) {
       company.contactLinks = sanitizeContactLinks(dto.contactLinks);
+    }
+
+    if (dto.workshopLocation !== undefined) {
+      company.attendanceRules = withWorkshopLocation(
+        company.attendanceRules,
+        dto.workshopLocation,
+      ) as Company['attendanceRules'];
     }
 
     if (dto.customerBotSettings !== undefined) {
@@ -1117,6 +1135,7 @@ export class CompaniesService {
       customerPhone: company.customerPhone,
       address: company.address,
       contactLinks: sanitizeContactLinks(company.contactLinks),
+      workshopLocation: workshopPointOf(company),
       logoUrl: company.logoUrl,
       subscriptionStatus: company.subscriptionStatus,
       isActive: company.isActive,

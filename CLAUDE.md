@@ -3587,7 +3587,16 @@ qarzi) va ochiq buyurtmalar qoldig'i. Qo'shilsa mijoz hali olmagan gilami
 uchun «qarzdor» bo'lib ko'rinardi.
 
 **Xarita** — «Aloqa» dagi sex nuqtasi davomat sozlamasidagi sex joyidan
-(`attendanceRules.location`).
+(`attendanceRules.location`). Bu nuqta korxonaning YAGONA joyi: mijozlar
+xaritasi («Mijozlar → Xaritada») ham shuni o'qiydi. Ikki joyda tahrirlanadi —
+«Sozlamalar → Davomat → Sex joyi» (radius bilan) va «Sozlamalar → Korxona →
+Mijozlar uchun aloqa → Xaritadagi joy» (faqat nuqta, `workshopLocation`).
+Ikkinchisi `withWorkshopLocation` orqali yozadi: davomat radiusi va boshqa
+qoidalar tegilmaydi. Sozlamalar formasi bitta va har saqlash hammasini
+yuboradi, shuning uchun nuqta faqat shu formada O'ZGARTIRILGANDA ketadi
+(`workshopLocationTouched`) — aks holda davomatda keyin o'zgartirilgan joy
+eski qiymat bilan bosilardi. Ilgari joy faqat davomat telefon usuli yoniq
+bo'lganda kiritilardi va davomatsiz korxona xaritada ko'rinmasdi.
 
 **Qo'shimcha aloqa — `companies.contact_links`** (JSONB,
 `common/settings/contact-links.ts` → `sanitizeContactLinks`): asosiy

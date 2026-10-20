@@ -1,5 +1,7 @@
 import { UserRole } from '../enums';
 import {
+  withWorkshopLocation,
+  ATTENDANCE_RADIUS_LIMITS,
   checkoutReminderDue,
   CHECKOUT_REMINDER_DELAY_MINUTES,
   checkInGate,
@@ -650,5 +652,37 @@ describe('checkoutReminderDue — «Ketganingizni belgilang»', () => {
     expect(checkoutReminderDue({ ...day, nowMinute: 1200, checkedIn: false })).toBe(false);
     expect(checkoutReminderDue({ ...day, nowMinute: 1200, checkedOut: true })).toBe(false);
     expect(checkoutReminderDue({ workStart: 1200, workEnd: 360, checkedIn: true, checkedOut: false, nowMinute: 1430 })).toBe(false);
+  });
+});
+
+describe('korxona nuqtasini almashtirish (withWorkshopLocation)', () => {
+  it('radius va boshqa qoidalar saqlanadi', () => {
+    const next = withWorkshopLocation(
+      { workStart: 600, location: { lat: 41.3, lng: 69.2, radius: 400 } },
+      { lat: 41.31, lng: 69.25 },
+    );
+    expect(next).toEqual({
+      workStart: 600,
+      location: { lat: 41.31, lng: 69.25, radius: 400 },
+    });
+  });
+
+  it('avval joy bo‘lmasa — standart radius, boshqa kalit qo‘shilmaydi', () => {
+    expect(withWorkshopLocation({}, { lat: 41.31, lng: 69.25 })).toEqual({
+      location: { lat: 41.31, lng: 69.25, radius: ATTENDANCE_RADIUS_LIMITS.default },
+    });
+  });
+
+  it('mijoz radius yuborsa ham davomat radiusi o‘zgarmaydi', () => {
+    const next = withWorkshopLocation(
+      { location: { lat: 41.3, lng: 69.2, radius: 400 } },
+      { lat: 41.31, lng: 69.25, radius: 30 },
+    );
+    expect((next.location as { radius: number }).radius).toBe(400);
+  });
+
+  it('null va yaroqsiz nuqta joyni olib tashlaydi', () => {
+    expect(withWorkshopLocation({ location: { lat: 41.3, lng: 69.2 } }, null).location).toBeNull();
+    expect(withWorkshopLocation({}, { lat: 0, lng: 0 }).location).toBeNull();
   });
 });

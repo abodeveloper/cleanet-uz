@@ -87,6 +87,14 @@ export const companySettingsSchema = z
         message: "Telefon +998XXXXXXXXX formatida bo'lishi kerak",
       }),
     address: z.string().max(500).optional(),
+    /** Korxona nuqtasi xaritada (`null` — belgilanmagan). */
+    workshopLocation: z.object({ lat: z.number(), lng: z.number() }).nullable().optional(),
+    /**
+     * Nuqta shu formada o'zgartirildimi. Faqat shunda yuboriladi: sozlamalar
+     * formasi bitta va har saqlash hamma maydonni yuboradi — aks holda
+     * davomatda keyinroq o'zgartirilgan sex joyi eski qiymat bilan bosilardi.
+     */
+    workshopLocationTouched: z.boolean().optional(),
     /** Mijozlar uchun qo'shimcha aloqa — `contact-links-form.ts`. */
     contactLinks: z.object({
       phones: z

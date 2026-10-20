@@ -114,6 +114,9 @@ export function useUpdateMyCompany() {
       queryClient.invalidateQueries({ queryKey: ['company-branding'] });
       // Telefon/manzil kiritilgan bo'lsa ishga tayyorlik bandi yopiladi.
       queryClient.invalidateQueries({ queryKey: queryKeys.readiness });
+      // Korxona nuqtasi davomatdagi sex joyi bilan bitta — ikkalasi ham yangilansin.
+      queryClient.invalidateQueries({ queryKey: ['attendance'] });
+      queryClient.invalidateQueries({ queryKey: ['customers', 'map'] });
       if (user) {
         updateUser({
           ...user,

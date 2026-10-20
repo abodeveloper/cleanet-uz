@@ -40,6 +40,13 @@ export class CustomersController {
     return this.customersService.findAll(query);
   }
 
+  @Get('map')
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: 'Mijozlar xaritasi — joyi kiritilgan mijozlar nuqtalari' })
+  findMapPoints(@Query() query: CustomersListQueryDto) {
+    return this.customersService.findMapPoints(query);
+  }
+
   @Get('check-phone')
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Telefon raqam bandligini tekshirish' })

@@ -5,6 +5,7 @@ import type {
 } from '../schemas/customer.schema';
 import type { Customer, Debtor, DebtorsSummary } from '../types/customer.types';
 import type { PaginatedResponse } from '@/api/types';
+import type { CustomerMapResponse } from '../utils/customer-map';
 
 function serializeCustomerPayload(
   data: CreateCustomerFormData | UpdateCustomerFormData,
@@ -109,6 +110,10 @@ export const customersApi = {
 
   getDebtors: (params: Record<string, unknown>) =>
     api.get<PaginatedResponse<Debtor>>('/customers/debtors', { params }).then((r) => r.data),
+
+  /** Xarita nuqtalari — ro'yxat bilan bir xil filtrlar (`params`). */
+  getMapPoints: (params: Record<string, string>) =>
+    api.get<CustomerMapResponse>('/customers/map', { params }).then((r) => r.data),
 
   getDebtorsSummary: () =>
     api.get<DebtorsSummary>('/customers/debtors/summary').then((r) => r.data),

@@ -44,13 +44,22 @@ const pinIcon = L.divIcon({
  * Kenglik/uzunlik raqamlari ATAYLAB kiritilmaydi: rahbar ularni bilmaydi
  * va bilishi shart emas — u o'z binosini xaritadan taniydi. Doira jonli
  * chiziladi, shuning uchun «150 metr» qancha joyni qamrashi ko'rinib turadi.
+ *
+ * `zone={false}` — faqat NUQTA (korxona sozlamasidagi «Mijozlar uchun aloqa»):
+ * u yerda davomat doirasi ma'nosiz, radius esa saqlashda tegilmaydi.
  */
 export function WorkshopLocationPicker({
   value,
   onChange,
+  zone = true,
+  emptyText,
 }: {
   value: WorkshopLocation | null;
   onChange: (next: WorkshopLocation | null) => void;
+  /** Davomat doirasi va radius tanlovi ko'rsatilsinmi. */
+  zone?: boolean;
+  /** Joy belgilanmaganda pastdagi izoh (standart — davomat matni). */
+  emptyText?: string;
 }) {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -142,6 +151,10 @@ export function WorkshopLocationPicker({
     } else {
       markerRef.current.setLatLng(point);
     }
+    if (!zone) {
+      map.setView(point, Math.max(map.getZoom(), 16));
+      return;
+    }
     if (!circleRef.current) {
       circleRef.current = L.circle(point, {
         radius,
@@ -156,7 +169,7 @@ export function WorkshopLocationPicker({
     }
     // Doira to'liq ko'rinsin — radius o'zgarganda masshtab ham moslashadi.
     map.fitBounds(circleRef.current.getBounds(), { padding: [48, 48], maxZoom: 18 });
-  }, [lat, lng, radius]);
+  }, [lat, lng, radius, zone]);
 
   const search = async () => {
     const q = query.trim();
@@ -264,6 +277,7 @@ export function WorkshopLocationPicker({
             </Button>
           </div>
 
+          {zone ? (
           <div className="space-y-2">
             <div className="flex items-baseline justify-between gap-3">
               <p className="text-sm font-semibold">
@@ -301,10 +315,11 @@ export function WorkshopLocationPicker({
               ))}
             </div>
           </div>
+          ) : null}
         </div>
       ) : (
         <p className="text-xs leading-relaxed text-muted-foreground">
-          {t('attendance.settings.noLocation')}
+          {emptyText ?? t('attendance.settings.noLocation')}
         </p>
       )}
     </div>
