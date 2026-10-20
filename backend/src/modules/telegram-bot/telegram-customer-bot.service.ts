@@ -1,4 +1,3 @@
-import { instagramUrl, telegramUrl } from '../../common/settings/contact-links';
 import { resolveLocalUploadPath } from '../../common/utils/upload-files.util';
 import { withPendingWaiver, withPendingWaivers } from './customer-balance';
 import { Injectable } from '@nestjs/common';
@@ -42,6 +41,7 @@ import {
   CompanyContact,
   companyMapUrl,
   formatCompanyContact,
+  socialButtons,
   formatCustomerAccount,
   formatServiceCatalog,
   companyContactOf,
@@ -554,17 +554,13 @@ export class TelegramCustomerBotService {
       contact,
       isWithinCustomerHours(contact.hours),
     );
-    // Telegram/Instagram va xarita — URL tugmalari (qatorda ko'pi bilan 2).
-    const links = [
-      contact.telegram
-        ? { text: '✈️ Telegram', url: telegramUrl(contact.telegram) }
-        : null,
-      contact.instagram
-        ? { text: '📷 Instagram', url: instagramUrl(contact.instagram) }
-        : null,
-    ].filter((b): b is { text: string; url: string } => b !== null);
+    // Ijtimoiy tarmoqlar va xarita — URL tugmalari (qatorda ko'pi bilan 2).
+    const social = socialButtons(contact);
+    const links = Array.from({ length: Math.ceil(social.length / 2) }, (_, i) =>
+      social.slice(i * 2, i * 2 + 2),
+    );
     const rows = [
-      ...(links.length ? [links] : []),
+      ...links,
       ...(contact.location
         ? [
             [

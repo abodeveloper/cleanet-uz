@@ -1,35 +1,59 @@
-import { Contact, Plus, Trash2 } from 'lucide-react';
+import { Contact, MapPin, Phone, Plus, Trash2, type LucideIcon } from 'lucide-react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from '@/i18n';
 import { SectionHeader } from '@/components/common';
+import {
+  SOCIAL_BRAND,
+  SOCIAL_ICON,
+  SOCIAL_PLACEHOLDER,
+  type SocialIcon,
+} from '@/components/common/social-icons';
 import { FormInput } from '@/components/forms';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import type { CompanySettingsFormData } from '@/modules/auth';
 import {
   CONTACT_PHONES_MAX,
-  instagramHandle,
-  telegramHandle,
+  SOCIAL_KINDS,
+  type SocialKind,
 } from '@/modules/auth/schemas/contact-links-form';
-import { weekdaysText } from '@/modules/attendance/attendance-text';
 
 type Form = UseFormReturn<CompanySettingsFormData>;
 
 /**
- * Mijoz ko'radigan aloqa — BITTA joyda: telefonlar, manzil, Telegram,
- * Instagram. Ilgari «Mijozlar uchun telefon» korxona kartasida, qo'shimcha
+ * Mijoz ko'radigan aloqa — BITTA joyda: telefonlar, manzil va ijtimoiy
+ * tarmoqlar. Ilgari «Mijozlar uchun telefon» korxona kartasida, qo'shimcha
  * raqamlar esa pastda alohida turardi va bitta sahifada uch xil telefon
- * maydoni chiqardi. Ro'yxatning birinchi qatori — asosiy raqam
- * (`customerPhone`, bot va «Qo'ng'iroq qilish» shuni ishlatadi), qolganlari
- * `contactLinks.phones`. O'ngda — botdagi «Aloqa» kartasining jonli ko'rinishi.
+ * maydoni chiqardi. Birinchi telefon — asosiy (`customerPhone`, bot va
+ * «Qo'ng'iroq qilish» shuni ishlatadi), qolganlari `contactLinks.phones`.
+ *
+ * Har qator BIR XIL shaklda — chapda belgi va nom, o'rtada to'liq kenglikdagi
+ * maydon, o'ngda olib tashlash — telefon ham, tarmoq ham bir chiziqda tursin.
+ * Yonidagi «bot ko'rinishi» ATAYLAB yo'q: u maydonlarni yarmigacha siqib
+ * qo'yardi (foydalanuvchi rad etgan).
+ *
+ * Tarmoqlar — qat'iy maydonlar emas, «Tarmoq qo'shish» ro'yxati: har
+ * korxonada boshqa tarmoq bor, bo'sh maydonlar esa formani shishirardi.
  */
 export function CustomerContactCard({ form }: { form: Form }) {
   const { t } = useTranslation();
-  const extra = form.watch('contactLinks.phones') ?? [];
+  const phones = form.watch('contactLinks.phones') ?? [];
+  const socials = form.watch('contactLinks.socials') ?? [];
+  const used = new Set(socials.map((s) => s.kind));
+  const free = SOCIAL_KINDS.filter((k) => !used.has(k));
 
-  const setExtra = (next: string[]) =>
+  const setPhones = (next: string[]) =>
     form.setValue('contactLinks.phones', next, { shouldDirty: true, shouldValidate: true });
+  const setSocials = (next: typeof socials) =>
+    form.setValue('contactLinks.socials', next, { shouldDirty: true, shouldValidate: true });
+  const brand = (kind: SocialKind) =>
+    SOCIAL_BRAND[kind] ?? t('settings.company.contactLinks.website');
 
   return (
     <Card>
@@ -38,150 +62,160 @@ export function CustomerContactCard({ form }: { form: Form }) {
         title={t('settings.company.contactLinks.title')}
         description={t('settings.company.contactLinks.description')}
       />
-      <CardContent className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="space-y-5">
-          <div className="space-y-2">
-            <p className="text-sm font-medium">{t('settings.company.contactLinks.phones')}</p>
-            {/* Bitta ro'yxat: birinchi qator — asosiy raqam, qolgani qo'shimcha.
-                O'ng ustun eni bir xil, maydonlar tekis tursin. */}
-            <div className="flex items-start gap-2">
-              <FormInput<CompanySettingsFormData>
-                name="customerPhone"
-                label=""
-                phone
-                className="min-w-0 flex-1"
-              />
-              <span className="flex h-11 w-20 shrink-0 items-center justify-center">
-                <Badge variant="muted">{t('settings.company.contactLinks.main')}</Badge>
-              </span>
-            </div>
-            {extra.map((_, index) => (
-              <div key={index} className="flex items-start gap-2">
-                <FormInput<CompanySettingsFormData>
-                  name={`contactLinks.phones.${index}`}
-                  label=""
-                  phone
-                  className="min-w-0 flex-1"
-                />
-                <span className="flex h-11 w-20 shrink-0 items-center justify-center">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="text-muted-foreground hover:text-destructive"
-                    aria-label={t('settings.company.contactLinks.removePhone')}
-                    onClick={() => setExtra(extra.filter((__, i) => i !== index))}
-                  >
-                    <Trash2 className="size-4" />
+      <CardContent className="space-y-7">
+        <Section
+          title={t('settings.company.contactLinks.phones')}
+          hint={t('settings.company.customerPhoneHint')}
+          action={
+            phones.length < CONTACT_PHONES_MAX ? (
+              <Button type="button" variant="outline" size="sm" onClick={() => setPhones([...phones, ''])}>
+                <Plus className="size-4" />
+                {t('settings.company.contactLinks.addPhone')}
+              </Button>
+            ) : null
+          }
+        >
+          <Row icon={Phone} label={t('settings.company.contactLinks.main')}>
+            <FormInput<CompanySettingsFormData> name="customerPhone" label="" phone />
+          </Row>
+          {phones.map((_, index) => (
+            <Row
+              key={index}
+              icon={Phone}
+              label={t('settings.company.contactLinks.extraPhone')}
+              onRemove={() => setPhones(phones.filter((__, i) => i !== index))}
+              removeLabel={t('settings.company.contactLinks.removePhone')}
+            >
+              <FormInput<CompanySettingsFormData> name={`contactLinks.phones.${index}`} label="" phone />
+            </Row>
+          ))}
+          <Row icon={MapPin} label={t('settings.company.contactLinks.addressLabel')}>
+            <FormInput<CompanySettingsFormData>
+              name="address"
+              label=""
+              placeholder={t('settings.company.contactLinks.addressPlaceholder')}
+            />
+          </Row>
+        </Section>
+
+        <Section
+          title={t('settings.company.contactLinks.socials')}
+          hint={t('settings.company.contactLinks.socialsHint')}
+          action={
+            free.length ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" variant="outline" size="sm">
+                    <Plus className="size-4" />
+                    {t('settings.company.contactLinks.addSocial')}
                   </Button>
-                </span>
-              </div>
-            ))}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-muted-foreground">
-                {t('settings.company.customerPhoneHint')}
-              </p>
-              {extra.length < CONTACT_PHONES_MAX ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setExtra([...extra, ''])}
-                >
-                  <Plus className="size-4" />
-                  {t('settings.company.contactLinks.addPhone')}
-                </Button>
-              ) : null}
-            </div>
-          </div>
-
-          <FormInput<CompanySettingsFormData>
-            name="address"
-            label={t('settings.company.contactLinks.addressLabel')}
-            placeholder={t('settings.company.contactLinks.addressPlaceholder')}
-          />
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <FormInput<CompanySettingsFormData>
-              name="contactLinks.telegram"
-              label="Telegram"
-              placeholder="@navoiy_gilam"
-              hint={t('settings.company.contactLinks.telegramHint')}
-              autoComplete="off"
-            />
-            <FormInput<CompanySettingsFormData>
-              name="contactLinks.instagram"
-              label="Instagram"
-              placeholder="@navoiy.gilam"
-              autoComplete="off"
-            />
-          </div>
-        </div>
-
-        <ContactPreview form={form} />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {free.map((kind) => {
+                    const Icon = SOCIAL_ICON[kind];
+                    return (
+                      <DropdownMenuItem
+                        key={kind}
+                        onSelect={() => setSocials([...socials, { kind, value: '' }])}
+                      >
+                        <Icon className="size-4" strokeWidth={2} />
+                        {brand(kind)}
+                      </DropdownMenuItem>
+                    );
+                  })}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null
+          }
+        >
+          {socials.length ? (
+            socials.map((s, index) => (
+              <Row
+                key={s.kind}
+                icon={SOCIAL_ICON[s.kind]}
+                label={brand(s.kind)}
+                onRemove={() => setSocials(socials.filter((__, i) => i !== index))}
+                removeLabel={t('settings.company.contactLinks.removeSocial')}
+              >
+                <FormInput<CompanySettingsFormData>
+                  name={`contactLinks.socials.${index}.value`}
+                  label=""
+                  placeholder={SOCIAL_PLACEHOLDER[s.kind]}
+                  autoComplete="off"
+                />
+              </Row>
+            ))
+          ) : (
+            <p className="rounded-lg bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+              {t('settings.company.contactLinks.socialsEmpty')}
+            </p>
+          )}
+        </Section>
       </CardContent>
     </Card>
   );
 }
 
-/** Botdagi «📞 Aloqa» xabari — `formatCompanyContact` ning aksi (faqat ko'rinish). */
-function ContactPreview({ form }: { form: Form }) {
-  const { t } = useTranslation();
-  const v = form.watch();
-  const name = v.name?.trim() || t('settings.company.customerBot.welcome.companyFallback');
-  const phones = [v.customerPhone?.trim() || v.phone?.trim(), ...(v.contactLinks?.phones ?? [])]
-    .map((p) => p?.trim())
-    .filter((p): p is string => Boolean(p));
-  const tg = v.contactLinks?.telegram ? telegramHandle(v.contactLinks.telegram) : null;
-  const ig = v.contactLinks?.instagram ? instagramHandle(v.contactLinks.instagram) : null;
-  const bot = v.customerBot;
-  const hours = bot?.hoursEnabled
-    ? `${weekdaysText(bot.days, (d) => t(`attendance.weekdays.${d}`))} ${bot.open}–${bot.close}`
-    : null;
-  const facts: [string, string][] = [
-    ...(phones.length ? [[t('settings.company.contactLinks.phoneLabel'), phones.join(', ')] as [string, string]] : []),
-    ...(v.address?.trim() ? [[t('settings.company.contactLinks.addressLabel'), v.address.trim()] as [string, string]] : []),
-    ...(hours ? [[t('settings.company.contactLinks.hoursLabel'), hours] as [string, string]] : []),
-    ...(tg ? [['Telegram', `@${tg}`] as [string, string]] : []),
-    ...(ig ? [['Instagram', `@${ig}`] as [string, string]] : []),
-  ];
-  const buttons = [tg ? '✈️ Telegram' : null, ig ? '📷 Instagram' : null].filter(
-    (b): b is string => Boolean(b),
-  );
-
+function Section({
+  title,
+  hint,
+  action,
+  children,
+}: {
+  title: string;
+  hint: string;
+  action: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="space-y-2">
-      <p className="text-xs font-medium text-muted-foreground">
-        {t('settings.company.contactLinks.preview')}
-      </p>
-      <div className="rounded-2xl bg-[#d7e3ec] p-3 dark:bg-[#0e1621]">
-        <div className="space-y-2 rounded-2xl rounded-bl-md bg-white px-3 py-2.5 text-[13px] leading-snug text-[#0f1419] shadow-sm dark:bg-[#182533] dark:text-[#e8eef3]">
-          <p className="font-semibold">📞 {name}</p>
-          {facts.length ? (
-            <div className="space-y-0.5 border-l-[3px] border-[#3390ec] pl-2">
-              {facts.map(([label, value]) => (
-                <p key={label} className="break-words">
-                  {label}: <span className="font-semibold">{value}</span>
-                </p>
-              ))}
-            </div>
-          ) : (
-            <p className="opacity-70">{t('settings.company.contactLinks.previewEmpty')}</p>
-          )}
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <p className="text-sm font-medium">{title}</p>
+          <p className="text-xs text-muted-foreground">{hint}</p>
         </div>
-        {buttons.length ? (
-          <div className="mt-1.5 flex gap-1.5">
-            {buttons.map((b) => (
-              <span
-                key={b}
-                className="flex-1 truncate rounded-lg bg-white/70 px-2 py-1.5 text-center text-[12px] font-medium text-[#0f1419] dark:bg-[#2b5278]/60 dark:text-[#e8eef3]"
-              >
-                {b}
-              </span>
-            ))}
-          </div>
-        ) : null}
+        {action}
       </div>
+      <div className="space-y-2">{children}</div>
+    </section>
+  );
+}
+
+/** Chapda belgi + nom, o'rtada maydon, o'ngda olib tashlash (yoki bo'sh joy — qatorlar tekis tursin). */
+function Row({
+  icon: Icon,
+  label,
+  onRemove,
+  removeLabel,
+  children,
+}: {
+  icon: LucideIcon | SocialIcon;
+  label: string;
+  onRemove?: () => void;
+  removeLabel?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-start gap-3">
+      <span className="flex h-11 w-28 shrink-0 items-center gap-2 text-sm text-muted-foreground sm:w-40">
+        <Icon className="size-4 shrink-0" strokeWidth={2} />
+        <span className="truncate">{label}</span>
+      </span>
+      <div className="min-w-0 flex-1">{children}</div>
+      <span className="flex h-11 w-9 shrink-0 items-center justify-center">
+        {onRemove ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-9 text-muted-foreground hover:text-destructive"
+            aria-label={removeLabel}
+            onClick={onRemove}
+          >
+            <Trash2 className="size-4" />
+          </Button>
+        ) : null}
+      </span>
     </div>
   );
 }

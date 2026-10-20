@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { phoneSchema, passwordSchema, requiredString } from '@/schemas/common';
 import {
   CONTACT_PHONES_MAX,
-  instagramHandle,
-  telegramHandle,
+  normalizeSocial,
+  SOCIAL_KINDS,
 } from './contact-links-form';
 
 export const loginSchema = z.object({
@@ -98,16 +98,14 @@ export const companySettingsSchema = z
             }),
         )
         .max(CONTACT_PHONES_MAX),
-      telegram: z
-        .string()
-        .refine((val) => !val.trim() || telegramHandle(val) !== null, {
-          message: "Telegram nomi noto'g'ri — masalan @navoiy_gilam yoki t.me/navoiy_gilam",
-        }),
-      instagram: z
-        .string()
-        .refine((val) => !val.trim() || instagramHandle(val) !== null, {
-          message: "Instagram nomi noto'g'ri — masalan @navoiy.gilam",
-        }),
+      socials: z.array(
+        z
+          .object({ kind: z.enum(SOCIAL_KINDS), value: z.string() })
+          .refine((v) => normalizeSocial(v.kind, v.value) !== null, {
+            message: "Nom yoki havola noto'g'ri — masalan @navoiy_gilam yoki to'liq havola",
+            path: ['value'],
+          }),
+      ),
     }),
     waiverMaxAmount: nonNegativeMoney("To'g'ri summa kiriting"),
     waiverCommentThreshold: nonNegativeMoney("To'g'ri summa kiriting"),

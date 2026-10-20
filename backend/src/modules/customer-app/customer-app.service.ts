@@ -1,4 +1,4 @@
-import { instagramUrl, telegramUrl } from '../../common/settings/contact-links';
+import { socialDisplay, socialUrl } from '../../common/settings/contact-links';
 import {
   BadRequestException,
   ConflictException,
@@ -380,12 +380,11 @@ export class CustomerAppService {
           name: contact.name,
           phone: contact.phone,
           phones: contact.phones,
-          telegram: contact.telegram
-            ? { handle: contact.telegram, url: telegramUrl(contact.telegram) }
-            : null,
-          instagram: contact.instagram
-            ? { handle: contact.instagram, url: instagramUrl(contact.instagram) }
-            : null,
+          socials: contact.socials.map((link) => ({
+            kind: link.kind,
+            display: socialDisplay(link),
+            url: socialUrl(link),
+          })),
           address: contact.address,
           location: contact.location,
           description: contact.description,

@@ -4,7 +4,13 @@
  * Bazaga tegmaydi — servis ma'lumotni yig'ib beradi, bu fayl esa uni
  * mijoz tilida chizadi (test qilinadigan bo'lsin).
  */
-import { sanitizeContactLinks } from '../../common/settings/contact-links';
+import {
+  prettyPhone,
+  sanitizeContactLinks,
+  socialUrl,
+  type SocialKind,
+  type SocialLink,
+} from '../../common/settings/contact-links';
 import {
   OrderFulfillmentMode,
   ServiceFulfillmentScope,
@@ -208,10 +214,30 @@ export type CompanyContact = {
   hours: CustomerBotHours | null;
   /** Asosiy raqamdan tashqari raqamlar. */
   phones: string[];
-  /** Telegram / Instagram foydalanuvchi nomi (`@` siz). */
-  telegram: string | null;
-  instagram: string | null;
+  /** Ijtimoiy tarmoqlar — korxona qo'shgan tartibda. */
+  socials: SocialLink[];
 };
+
+const SOCIAL_BUTTON: Record<SocialKind, { emoji: string; uz: string; ru: string }> = {
+  telegram: { emoji: '✈️', uz: 'Telegram', ru: 'Telegram' },
+  instagram: { emoji: '📷', uz: 'Instagram', ru: 'Instagram' },
+  facebook: { emoji: '📘', uz: 'Facebook', ru: 'Facebook' },
+  youtube: { emoji: '▶️', uz: 'YouTube', ru: 'YouTube' },
+  tiktok: { emoji: '🎵', uz: 'TikTok', ru: 'TikTok' },
+  website: { emoji: '🌐', uz: 'Veb-sayt', ru: 'Сайт' },
+};
+
+/**
+ * Tarmoqlar — FAQAT URL tugmalari, matnda yozilmaydi: Telegram matndagi
+ * `@nom` ni Telegram foydalanuvchisi deb havolaga aylantiradi, ya'ni
+ * `@navoiy.gilam` (Instagram) begona Telegram akkauntiga olib borardi.
+ */
+export function socialButtons(contact: CompanyContact): { text: string; url: string }[] {
+  return contact.socials.map((s) => {
+    const b = SOCIAL_BUTTON[s.kind];
+    return { text: `${b.emoji} ${L(b.uz, b.ru)}`, url: socialUrl(s) };
+  });
+}
 
 /**
  * Korxona aloqasi — bot «📞 Aloqa» si ham, Mini App ham shundan. Sex
@@ -233,8 +259,7 @@ export function companyContactOf(
     name: company.name?.trim() || L('Korxona', 'Компания'),
     phone,
     phones: links.phones.filter((p) => p !== phone),
-    telegram: links.telegram,
-    instagram: links.instagram,
+    socials: links.socials,
     address: company.address?.trim() || null,
     location: location ? { lat: location.lat, lng: location.lng } : null,
     description: company.telegramBotDescription?.trim() || null,
@@ -258,15 +283,9 @@ export function formatCompanyContact(
   if (description) lines.push(muted(description));
   lines.push('');
 
-  const allPhones = [phone, ...contact.phones].filter(Boolean).join(', ');
-  if (
-    !allPhones &&
-    !address &&
-    !contact.location &&
-    !contact.hours &&
-    !contact.telegram &&
-    !contact.instagram
-  ) {
+  const phones = [phone, ...contact.phones].filter((p): p is string => !!p);
+  const hasSocials = contact.socials.length > 0;
+  if (!phones.length && !address && !contact.location && !contact.hours && !hasSocials) {
     lines.push(
       L(
         'Korxona telefoni yoki manzili hali kiritilmagan.',
@@ -277,9 +296,8 @@ export function formatCompanyContact(
   }
   lines.push(
     card([
-      allPhones ? fact(L('Telefon', 'Телефон'), allPhones) : '',
-      contact.telegram ? fact('Telegram', `@${contact.telegram}`) : '',
-      contact.instagram ? fact('Instagram', `@${contact.instagram}`) : '',
+      // Har raqam o'z qatorida — vergul bilan tizilganda o'qilmasdi.
+      ...phones.map((p) => fact(L('Telefon', 'Телефон'), prettyPhone(p))),
       address ? fact(L('Manzil', 'Адрес'), address) : '',
       contact.hours
         ? fact(L('Ish vaqti', 'Часы работы'), hoursText(contact.hours))
@@ -291,12 +309,14 @@ export function formatCompanyContact(
         : '',
     ]),
   );
-  if (contact.location || contact.telegram || contact.instagram) {
+  if (contact.location || hasSocials) {
     lines.push(
       muted(
-        contact.location
-          ? L('Xarita va havolalar — pastdagi tugmalarda.', 'Карта и ссылки — кнопки ниже.')
-          : L('Havolalar — pastdagi tugmalarda.', 'Ссылки — кнопки ниже.'),
+        contact.location && hasSocials
+          ? L('Xarita va ijtimoiy tarmoqlar — pastdagi tugmalarda.', 'Карта и соцсети — кнопки ниже.')
+          : contact.location
+            ? L('Xaritada ko‘rish — pastdagi tugma.', 'Посмотреть на карте — кнопка ниже.')
+            : L('Ijtimoiy tarmoqlarimiz — pastdagi tugmalarda.', 'Наши соцсети — кнопки ниже.'),
       ),
     );
   }

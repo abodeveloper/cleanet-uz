@@ -1,3 +1,4 @@
+import type { SocialKind } from '@/modules/auth/schemas/contact-links-form';
 export type CustomerAppLocale = 'uz' | 'ru';
 
 export type CustomerAppSession =
@@ -95,8 +96,8 @@ export interface CustomerAppCatalog {
     phone: string | null;
     /** Asosiy raqamdan tashqari raqamlar. */
     phones: string[];
-    telegram: { handle: string; url: string } | null;
-    instagram: { handle: string; url: string } | null;
+    /** Ijtimoiy tarmoqlar — korxona qo'shgan tartibda; `url` serverda yasalgan. */
+    socials: { kind: SocialKind; display: string; url: string }[];
     address: string | null;
     location: { lat: number; lng: number } | null;
     description: string | null;

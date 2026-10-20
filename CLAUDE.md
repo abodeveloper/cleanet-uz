@@ -3582,25 +3582,42 @@ uchun «qarzdor» bo'lib ko'rinardi.
 
 **Qo'shimcha aloqa — `companies.contact_links`** (JSONB,
 `common/settings/contact-links.ts` → `sanitizeContactLinks`): asosiy
-raqamdan tashqari ko'pi bilan 3 telefon, Telegram va Instagram. Asosiy
-raqam va manzil avvalgidek `customer_phone` / `address` da. **Havola emas,
-NOM saqlanadi** (`@nom`, `t.me/nom`, to'liq havola — hammasi nomga
-keltiriladi), URL serverda yasaladi (`telegramUrl`, `instagramUrl`): erkin
-URL qabul qilinsa mijoz botida korxona nomidan istalgan saytga havola
-chiqardi. Kiritish — «Sozlamalar → Korxona» dagi ALOHIDA «Mijozlar uchun aloqa»
-kartasi (`CustomerContactCard`, o'ngda botdagi «Aloqa» ning jonli
-ko'rinishi). Telefonlar BITTA ro'yxat: birinchi qator asosiy
-(`customer_phone`), qolgani `contact_links.phones`; manzil ham shu kartada.
-«Korxona» kartasida faqat nom, logo va `phone` — bu CLEANET bilan aloqa
-raqami (obuna/to'lov), mijozga ko'rsatilmaydi. Ilgari bitta sahifada uch
-xil telefon maydoni turardi va foydalanuvchi «g'alati» degan.
-Ijtimoiy tarmoq faqat Telegram va Instagram (ATAYLAB: bu biznesda mijoz
-shu ikkisi orqali yozadi; Facebook/TikTok/sayt bo'sh maydon bo'lardi);
-forma shakli web va mobil uchun BITTA (`contact-links-form.ts` — mobil
-tahrirlamaydi, lekin saqlashda bo'shatib yubormasin). Ko'rinadi: botdagi
-«Aloqa» kartasi + URL tugmalari va Kabinetning «Aloqa» tabi (Telegram
-havolasi `openTelegramLink` bilan ilova ichida). Guard:
-`common/settings/contact-links.spec.ts`.
+raqamdan tashqari ko'pi bilan 3 telefon va ijtimoiy tarmoqlar RO'YXATI
+(`socials: [{kind, handle}]`). Asosiy raqam va manzil avvalgidek
+`customer_phone` / `address` da.
+- **Tarmoqlar — qat'iy maydon EMAS, «Tarmoq qo'shish» ro'yxati**
+  (`SOCIAL_KINDS`: Telegram, Instagram, Facebook, YouTube, TikTok,
+  veb-sayt; har tur bir marta, korxona qo'shgan tartibda). Qat'iy
+  maydonlarda ko'pchilik korxonada bo'sh maydon turib formani shishirardi;
+  foydalanuvchi variant bilan qo'shishni so'ragan. Eski shakl
+  (`telegram` / `instagram` maydonlari) o'qishda ro'yxatga o'tadi.
+- **Havola emas, NOM saqlanadi** (`@nom`, `t.me/nom`, to'liq havola —
+  hammasi nomga keltiriladi), URL serverda yasaladi (`socialUrl`): erkin
+  URL qabul qilinsa mijoz botida korxona nomidan istalgan saytga havola
+  chiqardi. Veb-sayt — faqat domen (+ yo'l), doim `https://`.
+- **Botda tarmoq MATNDA yozilmaydi, faqat URL tugmasi** (`socialButtons`,
+  qatorda 2 ta): Telegram matndagi `@nom` ni Telegram akkaunti deb havola
+  qiladi — `@navoiy.gilam` (Instagram) begona Telegram profiliga olib
+  borardi. Telefonlar kartada HAR BIRI o'z qatorida, `+998 90 123 45 67`
+  shaklida (`prettyPhone`) — vergul bilan tizilganda o'qilmasdi.
+- Kiritish — «Sozlamalar → Korxona» dagi ALOHIDA «Mijozlar uchun aloqa»
+  kartasi (`CustomerContactCard`). Har qator BIR XIL shaklda — chapda
+  belgi va nom, o'rtada TO'LIQ kenglikdagi maydon, o'ngda olib tashlash.
+  Yonidagi «bot ko'rinishi» ATAYLAB yo'q: sinab ko'rilgan, maydonlarni
+  yarmigacha siqib qo'yardi va foydalanuvchi uni keraksiz deb topgan. Telefonlar BITTA ro'yxat: birinchi qator asosiy
+  (`customer_phone`), qolgani `contact_links.phones`; manzil ham shu
+  kartada. «Korxona» kartasida faqat nom, logo va `phone` — bu CLEANET
+  bilan aloqa raqami (obuna/to'lov), mijozga ko'rsatilmaydi. Ilgari bitta
+  sahifada uch xil telefon maydoni turardi.
+- Forma shakli web va mobil uchun BITTA (`contact-links-form.ts`; mobil
+  tarmoqlarni tahrirlamaydi, lekin saqlashda bo'shatib yubormasin).
+- Kabinet «Aloqa»: katta kartalar faqat asosiy amal (qo'ng'iroq, yo'l),
+  tarmoqlar — ixcham dumaloq ikonkalar qatori (ulashish panelidek),
+  ro'yxatda takrorlanmaydi; Telegram `openTelegramLink` bilan ilova
+  ichida. Ikonkalar BITTA joyda — `components/common/social-icons.tsx`
+  (lucide'da brend ikonkalari yo'q).
+Guardlar: `common/settings/contact-links.spec.ts`,
+`telegram-customer-format.spec.ts`.
 
 Guardlar: `telegram-customer-format.spec.ts`, `telegram-customer-copy.spec.ts`,
 bildirishnoma guardlari (yangi turlar to'rt tilda),

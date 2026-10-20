@@ -119,8 +119,7 @@ describe('formatCompanyContact', () => {
       description: null,
       hours: null,
       phones: [],
-      telegram: null,
-      instagram: null,
+      socials: [],
     });
     expect(text).toContain('hali kiritilmagan');
   });
@@ -134,10 +133,9 @@ describe('formatCompanyContact', () => {
       description: null,
       hours: null,
       phones: [],
-      telegram: null,
-      instagram: null,
+      socials: [],
     });
-    expect(text).toContain('+998901234567');
+    expect(text).toContain('+998 90 123 45 67');
     expect(text).toContain('Chilonzor 5');
     expect(text).toContain('Xarita');
   });
@@ -151,12 +149,18 @@ describe('formatCompanyContact', () => {
       description: null,
       hours: null,
       phones: ['+998911112233'],
-      telegram: 'pok_gilam',
-      instagram: 'pok.gilam',
+      socials: [
+        { kind: 'telegram', handle: 'pok_gilam' },
+        { kind: 'instagram', handle: 'pok.gilam' },
+      ],
     });
-    expect(text).toContain('+998901234567, +998911112233');
-    expect(text).toContain('@pok_gilam');
-    expect(text).toContain('@pok.gilam');
+    // Har raqam o'z qatorida, vergul bilan emas.
+    expect(text).toContain('+998 90 123 45 67');
+    expect(text).toContain('+998 91 111 22 33');
+    expect(text).not.toContain('67, +998');
+    // Tarmoq matnda YO'Q — Telegram `@nom` ni o'z akkaunti deb havola qilardi.
+    expect(text).not.toContain('@pok');
+    expect(text).toContain('pastdagi tugmalarda');
     expect(text).not.toContain('hali kiritilmagan');
   });
 
@@ -169,10 +173,9 @@ describe('formatCompanyContact', () => {
       description: null,
       hours: null,
       phones: [],
-      telegram: null,
-      instagram: 'pok.gilam',
+      socials: [{ kind: 'instagram', handle: 'pok.gilam' }],
     });
-    expect(text).toContain('@pok.gilam');
+    expect(text).not.toContain('@pok.gilam');
     expect(text).not.toContain('hali kiritilmagan');
   });
 });

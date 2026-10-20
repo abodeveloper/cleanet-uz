@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Clock, MapPin, Navigation, Phone, Send, Sparkles } from 'lucide-react';
+import { Clock, MapPin, Navigation, Phone, Sparkles } from 'lucide-react';
+import { SOCIAL_BRAND, SOCIAL_ICON } from '@/components/common/social-icons';
+import type { SocialKind } from '@/modules/auth/schemas/contact-links-form';
 import { buildMapLink, configureLeafletIcons } from '@/lib/map-utils';
+import { formatPhoneDisplay } from '@/lib/phone';
 import { customerAppApi, type CustomerAppCatalogService } from '@/modules/customer-app';
 import { CenterNote, Retry, haptic, useApp } from './shared';
 import {
@@ -14,7 +17,6 @@ import {
   GRADIENTS,
   Hero,
   IconBadge,
-  InstagramGlyph,
   Reveal,
   Row,
   ScreenSkeleton,
@@ -154,11 +156,13 @@ export function ContactTab() {
   };
   const mapUrl = c.location ? buildMapLink(c.location.lat, c.location.lng) : null;
   // Telegram havolasi ilova ICHIDA ochilsin (chat), tashqi brauzerda emas.
-  const openTelegram = (url: string) => {
+  const openSocial = (kind: SocialKind, url: string) => {
     haptic(webApp, 'tap');
-    if (webApp.openTelegramLink) webApp.openTelegramLink(url);
-    else openLink(url);
+    if (kind === 'telegram' && webApp.openTelegramLink) webApp.openTelegramLink(url);
+    else if (webApp.openLink) webApp.openLink(url);
+    else window.open(url, '_blank');
   };
+  const hasSocials = c.socials.length > 0;
 
   return (
     <div className="pb-32">
@@ -205,31 +209,47 @@ export function ContactTab() {
                 <span className="text-[14px] font-bold">{t('customerApp.contact.route')}</span>
               </button>
             ) : null}
-            {c.telegram ? (
-              <SocialTile
-                icon={<IconBadge icon={Send} gradient={GRADIENTS.telegram} size={48} />}
-                label="Telegram"
-                onClick={() => openTelegram(c.telegram!.url)}
-              />
-            ) : null}
-            {c.instagram ? (
-              <SocialTile
-                icon={<IconBadge icon={InstagramGlyph} gradient={GRADIENTS.instagram} size={48} />}
-                label="Instagram"
-                onClick={() => openLink(c.instagram!.url)}
-              />
-            ) : null}
           </div>
         </Reveal>
 
-        {c.phone || c.hours || c.address || c.telegram || c.instagram ? (
+        {/* Tarmoqlar — ixcham qator (ulashish panelidek), katta kartalarda emas:
+            4–5 ta tarmoq butun ekranni egallab olardi. */}
+        {hasSocials ? (
+          <Reveal delay={50}>
+            <Card className="px-3 py-4">
+              <p className="mb-3 px-1 text-[13px] font-semibold uppercase tracking-wider text-(--muted)">
+                {t('customerApp.contact.socials')}
+              </p>
+              <div className="flex flex-wrap justify-around gap-y-3">
+                {c.socials.map((link) => (
+                  <button
+                    key={link.kind}
+                    type="button"
+                    onClick={() => openSocial(link.kind, link.url)}
+                    className="ca-press flex w-[72px] flex-col items-center gap-1.5"
+                    aria-label={link.display}
+                  >
+                    <span className="[&>span]:rounded-full">
+                      <IconBadge icon={SOCIAL_ICON[link.kind]} gradient={socialGradient(link.kind)} size={52} />
+                    </span>
+                    <span className="w-full truncate text-center text-[12px] font-semibold">
+                      {SOCIAL_BRAND[link.kind] ?? t('customerApp.contact.website')}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </Card>
+          </Reveal>
+        ) : null}
+
+        {c.phone || c.hours || c.address ? (
           <Reveal delay={80}>
             <Card className="px-4 py-1.5">
               {c.phone ? (
                 <Row
                   href={`tel:${c.phone}`}
                   before={<IconBadge icon={Phone} gradient={GRADIENTS.green} size={40} />}
-                  title={c.phone}
+                  title={formatPhoneDisplay(c.phone)}
                   subtitle={t('customerApp.contact.phone')}
                 />
               ) : null}
@@ -239,38 +259,14 @@ export function ContactTab() {
                   <Row
                     href={`tel:${p}`}
                     before={<IconBadge icon={Phone} gradient={GRADIENTS.green} size={40} />}
-                    title={p}
+                    title={formatPhoneDisplay(p)}
                     subtitle={t('customerApp.contact.phone')}
                   />
                 </div>
               ))}
-              {c.telegram ? (
-                <>
-                  <Divider />
-                  <Row
-                    before={<IconBadge icon={Send} gradient={GRADIENTS.telegram} size={40} />}
-                    title={`@${c.telegram.handle}`}
-                    subtitle="Telegram"
-                    onClick={() => openTelegram(c.telegram!.url)}
-                    chevron
-                  />
-                </>
-              ) : null}
-              {c.instagram ? (
-                <>
-                  <Divider />
-                  <Row
-                    before={<IconBadge icon={InstagramGlyph} gradient={GRADIENTS.instagram} size={40} />}
-                    title={`@${c.instagram.handle}`}
-                    subtitle="Instagram"
-                    onClick={() => openLink(c.instagram!.url)}
-                    chevron
-                  />
-                </>
-              ) : null}
               {c.hours ? (
                 <>
-                  {c.phone || c.telegram || c.instagram ? <Divider /> : null}
+                  {c.phone ? <Divider /> : null}
                   <Row
                     before={<IconBadge icon={Clock} gradient={GRADIENTS.orange} size={40} />}
                     title={c.hours}
@@ -280,7 +276,7 @@ export function ContactTab() {
               ) : null}
               {c.address ? (
                 <>
-                  {c.phone || c.hours || c.telegram || c.instagram ? <Divider /> : null}
+                  {c.phone || c.hours ? <Divider /> : null}
                   <Row
                     before={<IconBadge icon={MapPin} gradient={GRADIENTS.pink} size={40} />}
                     title={c.address}
@@ -302,7 +298,7 @@ export function ContactTab() {
           </Reveal>
         ) : null}
 
-        {!c.phone && !c.address && !c.location && !c.hours && !c.telegram && !c.instagram ? (
+        {!c.phone && !c.address && !c.location && !c.hours && !hasSocials ? (
           <Card>
             <CenterNote>{t('customerApp.contact.empty')}</CenterNote>
           </Card>
@@ -312,25 +308,8 @@ export function ContactTab() {
   );
 }
 
-function SocialTile({
-  icon,
-  label,
-  onClick,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="ca-press flex flex-col items-center gap-2 rounded-[22px] bg-(--card) py-4 shadow-(--shadow)"
-    >
-      {icon}
-      <span className="text-[14px] font-bold">{label}</span>
-    </button>
-  );
+function socialGradient(kind: SocialKind): string {
+  return kind === 'website' ? GRADIENTS.teal : GRADIENTS[kind];
 }
 
 /** Sex nuqtasi — faqat ko'rish uchun (surish va kattalashtirish o'chiq). */
