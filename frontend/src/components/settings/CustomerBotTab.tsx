@@ -21,6 +21,7 @@ import { Form } from '@/components/ui/form';
 import { PasswordInput } from '@/components/ui/password-input';
 import type { CompanySettingsFormData } from '@/modules/auth';
 import { CustomerBotFeaturesCard } from './CustomerBotFeaturesCard';
+import { CustomerBotPortfolioCard } from './CustomerBotPortfolioCard';
 import { CustomerBotWelcomeCard } from './CustomerBotWelcomeCard';
 
 const SETUP_STEPS = [
@@ -135,6 +136,8 @@ export function CustomerBotTab({
           <CustomerBotFeaturesCard form={form} />
 
           <CustomerBotWelcomeCard form={form} />
+          {/* O'z API'si bor — forma «Saqlash»iga bog'liq emas. */}
+          <CustomerBotPortfolioCard />
 
           <Card>
             <SectionHeader

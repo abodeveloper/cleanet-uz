@@ -32,6 +32,7 @@ const BUTTONS: Record<
   ACCOUNT: { emoji: '💳', uz: 'Hisobim', ru: 'Мой счёт' },
   PRICES: { emoji: '💰', uz: 'Narxlar', ru: 'Цены' },
   CONTACT: { emoji: '📞', uz: 'Aloqa', ru: 'Контакты' },
+  WORKS: { emoji: '🖼', uz: 'Ishlarimiz', ru: 'Наши работы' },
   LOCATION: {
     emoji: '📍',
     uz: 'Manzilim',
@@ -72,6 +73,7 @@ export type CustomerButton =
   | 'MY_ORDERS'
   | 'ACCOUNT'
   | 'PRICES'
+  | 'WORKS'
   | 'CONTACT'
   | 'LOCATION'
   | 'HELP'
@@ -137,17 +139,30 @@ function replyKeyboard(rows: ReplyButton[][], placeholder: string) {
  * Bog'langan mijoz menyusi. Til tugmasi menyuda YO'Q — u «Yordam» ichida
  * va `/til` buyrug'ida: kamdan-kam bosiladi, menyuda esa qatorni siqardi.
  */
-export function customerKeyboard(opts: { ordering: boolean }) {
+/**
+ * `works` — korxonada nashr qilingan portfolio bor: «🖼 Ishlarimiz»
+ * narxlar yonida (ikkalasi «nima qilasiz, qancha turadi?» savoli). Bo'sh
+ * portfolioda tugma chiqmaydi — bosilsa hech narsa ko'rsatolmasdi.
+ */
+export function customerKeyboard(opts: { ordering: boolean; works?: boolean }) {
   const rows: ReplyButton[][] = [];
   if (opts.ordering) rows.push([{ text: cbtn('ORDER'), style: 'success' }]);
-  rows.push(
-    [{ text: cbtn('MY_ORDERS') }, { text: cbtn('ACCOUNT') }],
-    [{ text: cbtn('PRICES') }, { text: cbtn('CONTACT') }],
-    [
-      { text: cbtn('LOCATION'), request_location: true },
-      { text: cbtn('HELP') },
-    ],
-  );
+  rows.push([{ text: cbtn('MY_ORDERS') }, { text: cbtn('ACCOUNT') }]);
+  if (opts.works) {
+    rows.push(
+      [{ text: cbtn('PRICES') }, { text: cbtn('WORKS') }],
+      [{ text: cbtn('CONTACT') }, { text: cbtn('HELP') }],
+      [{ text: cbtn('LOCATION'), request_location: true }],
+    );
+  } else {
+    rows.push(
+      [{ text: cbtn('PRICES') }, { text: cbtn('CONTACT') }],
+      [
+        { text: cbtn('LOCATION'), request_location: true },
+        { text: cbtn('HELP') },
+      ],
+    );
+  }
   return replyKeyboard(rows, L('Menyudan tanlang…', 'Выберите в меню…'));
 }
 
@@ -155,14 +170,21 @@ export function customerKeyboard(opts: { ordering: boolean }) {
  * Korxona botida hali bog'lanmagan mehmon: kontakt + ochiq ma'lumot.
  * Bo'lajak mijoz narxni bog'lanishdan OLDIN ko'rishi kerak.
  */
-export function prospectKeyboard(opts: { ordering: boolean }) {
+export function prospectKeyboard(opts: { ordering: boolean; works?: boolean }) {
   const rows: ReplyButton[][] = [];
   if (opts.ordering) rows.push([{ text: cbtn('ORDER'), style: 'success' }]);
-  rows.push(
-    [{ text: cbtn('SHARE_CONTACT'), request_contact: true }],
-    [{ text: cbtn('PRICES') }, { text: cbtn('CONTACT') }],
-    [{ text: cbtn('LANGUAGE') }],
-  );
+  rows.push([{ text: cbtn('SHARE_CONTACT'), request_contact: true }]);
+  if (opts.works) {
+    rows.push(
+      [{ text: cbtn('PRICES') }, { text: cbtn('WORKS') }],
+      [{ text: cbtn('CONTACT') }, { text: cbtn('LANGUAGE') }],
+    );
+  } else {
+    rows.push(
+      [{ text: cbtn('PRICES') }, { text: cbtn('CONTACT') }],
+      [{ text: cbtn('LANGUAGE') }],
+    );
+  }
   return replyKeyboard(
     rows,
     L('Telefon raqamingizni ulashing…', 'Поделитесь номером телефона…'),
@@ -562,6 +584,22 @@ export const CUSTOMER_COPY = {
     [title('🌐', 'Til · Язык'), 'Tilni tanlang · Выберите язык'].join('\n'),
 
   languageSet: () => L('✅ Til: o‘zbekcha', '✅ Язык: русский'),
+
+  // ─── Portfolio ───
+  /** Albom ostidagi xabar: nechta ish va hammasini ko'rish yo'li. */
+  worksFooter: (shown: number, total: number) =>
+    [
+      title('🖼', L('Ishlarimiz', 'Наши работы')),
+      total > shown
+        ? L(
+            `So‘nggi ${shown} ta ish. Hammasi (${total} ta) — pastdagi tugmada.`,
+            `Последние ${shown} работ. Все (${total}) — по кнопке ниже.`,
+          )
+        : L('Chapda — oldin, o‘ngda — keyin.', 'Слева — до, справа — после.'),
+    ].join('\n'),
+  worksAllBtn: () => L('Hammasini ko‘rish', 'Смотреть все'),
+  worksEmpty: () =>
+    L('Hozircha ishlar joylanmagan.', 'Работы пока не добавлены.'),
 
   // ─── Buyurtma so'rovi ───
   orderingDisabled: (phone: string | null) =>

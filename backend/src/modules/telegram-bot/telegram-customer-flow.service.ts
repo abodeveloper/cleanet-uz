@@ -18,6 +18,7 @@ import { Order } from '../../entities/order.entity';
 import { Payment } from '../../entities/payment.entity';
 import { Service } from '../../entities/service.entity';
 import { TelegramChatPref } from '../../entities/telegram-chat-pref.entity';
+import { PortfolioItem } from '../../entities/portfolio-item.entity';
 import { PENDING_WAIVER_SUM_SQL } from '../payments/waiver-requests.service';
 import { withPendingWaiver, withPendingWaivers } from './customer-balance';
 import { CompanyClickService } from '../click/company-click.service';
@@ -139,6 +140,8 @@ export class TelegramCustomerFlowService {
     private readonly serviceRepo: Repository<Service>,
     @InjectRepository(TelegramChatPref)
     private readonly prefRepo: Repository<TelegramChatPref>,
+    @InjectRepository(PortfolioItem)
+    private readonly portfolioRepo: Repository<PortfolioItem>,
   ) {}
 
   // ─── Sozlama ─────────────────────────────────────────────────────────
@@ -164,6 +167,14 @@ export class TelegramCustomerFlowService {
     const { ordering } = await this.settingsFor(companyId);
     if (!ordering) return false;
     return !(await this.requests.isChatBlocked(companyId, chatId));
+  }
+
+  /** Nashr qilingan portfolio bormi — «🖼 Ishlarimiz» tugmasi shunga qarab. */
+  async hasWorks(companyId: string | null): Promise<boolean> {
+    if (!companyId) return false;
+    return (
+      (await this.portfolioRepo.count({ where: { companyId, published: true } })) > 0
+    );
   }
 
   // ─── Til ─────────────────────────────────────────────────────────────
@@ -477,7 +488,10 @@ export class TelegramCustomerFlowService {
           chatId,
           draft.companyId,
           existing.id,
-          prospectKeyboard({ ordering: true }),
+          prospectKeyboard({
+            ordering: true,
+            works: await this.hasWorks(draft.companyId),
+          }),
         )
       ) {
         return true;
@@ -942,11 +956,13 @@ export class TelegramCustomerFlowService {
     await this.rating.comment(customerId, orderId, skip ? null : text);
     await this.sessions.clear(chatId);
     await this.api.sendMessage(chatId, CUSTOMER_COPY.rateCommentThanks(), {
-      replyMarkup: customerKeyboard({
-        ordering: (
-          await this.settingsFor(await this.companyOfCustomer(customerId))
-        ).ordering,
-      }),
+      replyMarkup: await (async () => {
+        const companyId = await this.companyOfCustomer(customerId);
+        return customerKeyboard({
+          ordering: (await this.settingsFor(companyId)).ordering,
+          works: await this.hasWorks(companyId),
+        });
+      })(),
     });
     return true;
   }

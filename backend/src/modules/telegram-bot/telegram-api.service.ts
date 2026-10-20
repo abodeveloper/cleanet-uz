@@ -9,6 +9,8 @@ export type TelegramInlineButton = {
   text: string;
   callback_data?: string;
   url?: string;
+  /** Mini App'ni chatning o'zida ochadi (faqat shaxsiy chatda). */
+  web_app?: { url: string };
   /** Tugma rangi (Bot API `style`): yashil / qizil / ko'k. */
   style?: 'success' | 'danger' | 'primary';
 };
@@ -173,6 +175,73 @@ export class TelegramApiService {
       return true;
     } catch (err) {
       this.logger.warn(`sendPhoto xato: ${String(err)}`);
+      return false;
+    }
+  }
+
+  /**
+   * Albom (2–10 rasm) — portfolio uchun. Fayl birinchi marta yuklanadi,
+   * keyin `file_id` bilan (sendPhoto bilan bir xil kesh).
+   */
+  async sendMediaGroup(
+    chatId: string,
+    photos: { filePath: string; caption?: string }[],
+    options?: { token?: string | null },
+  ): Promise<boolean> {
+    const token = options?.token ?? (await this.getToken());
+    if (!token || photos.length === 0) return false;
+    if (photos.length === 1) {
+      return this.sendPhoto(chatId, photos[0].filePath, photos[0].caption ?? '', { token });
+    }
+    const { readFile } = await import('fs/promises');
+    const { basename } = await import('path');
+    const form = new FormData();
+    form.append('chat_id', chatId);
+    const media: Record<string, unknown>[] = [];
+    const keys: string[] = [];
+    for (const [i, p] of photos.slice(0, 10).entries()) {
+      const key = `${token.slice(0, 12)}:${p.filePath}`;
+      keys.push(key);
+      const cached = this.photoFileIds.get(key);
+      let ref = cached;
+      if (!ref) {
+        const buf = await readFile(p.filePath);
+        const field = `photo${i}`;
+        form.append(
+          field,
+          new Blob([new Uint8Array(buf)], { type: 'image/jpeg' }),
+          basename(p.filePath) || `${field}.jpg`,
+        );
+        ref = `attach://${field}`;
+      }
+      media.push({
+        type: 'photo',
+        media: ref,
+        ...(p.caption ? { caption: p.caption.slice(0, 1024), parse_mode: 'HTML' } : {}),
+      });
+    }
+    form.append('media', JSON.stringify(media));
+    try {
+      const res = await fetch(`https://api.telegram.org/bot${token}/sendMediaGroup`, {
+        method: 'POST',
+        body: form,
+      });
+      const json = (await res.json()) as {
+        ok: boolean;
+        description?: string;
+        result?: { photo?: { file_id: string }[] }[];
+      };
+      if (!json.ok) {
+        this.logger.warn(`sendMediaGroup muvaffaqiyatsiz: ${json.description}`);
+        return false;
+      }
+      (json.result ?? []).forEach((m, i) => {
+        const largest = m.photo?.[m.photo.length - 1]?.file_id;
+        if (largest && keys[i]) this.photoFileIds.set(keys[i], largest);
+      });
+      return true;
+    } catch (err) {
+      this.logger.warn(`sendMediaGroup xato: ${String(err)}`);
       return false;
     }
   }
@@ -514,8 +583,9 @@ export class TelegramApiService {
     return {
       inline_keyboard: rows.map((row) =>
         row.map((btn) => {
-          const out: Record<string, string> = { text: btn.text };
-          if (btn.url) out.url = btn.url;
+          const out: Record<string, unknown> = { text: btn.text };
+          if (btn.web_app) out.web_app = btn.web_app;
+          else if (btn.url) out.url = btn.url;
           else if (btn.callback_data) out.callback_data = btn.callback_data;
           if (btn.style) out.style = btn.style;
           return out;

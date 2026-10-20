@@ -76,9 +76,20 @@ export interface CustomerAppCatalogService {
   price: string | null;
 }
 
+/** Korxona ishlari — «oldin / keyin» juftligi (`/uploads/portfolio/...`). */
+export interface CustomerAppWork {
+  id: string;
+  before: string;
+  after: string;
+  title: string | null;
+  /** Faol xizmatga bog'langan bo'lsa — «Shunday buyurtma berish». */
+  service: { id: string; name: string; price: string | null } | null;
+}
+
 export interface CustomerAppCatalog {
   workshop: CustomerAppCatalogService[];
   onSite: CustomerAppCatalogService[];
+  portfolio: CustomerAppWork[];
   contact: {
     name: string;
     phone: string | null;

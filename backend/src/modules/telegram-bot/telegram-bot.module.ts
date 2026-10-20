@@ -10,6 +10,7 @@ import { TelegramLinkToken } from '../../entities/telegram-link-token.entity';
 import { User } from '../../entities/user.entity';
 import { CustomerOrderRequest } from '../../entities/customer-order-request.entity';
 import { TelegramChatPref } from '../../entities/telegram-chat-pref.entity';
+import { PortfolioItem } from '../../entities/portfolio-item.entity';
 import { CompanyClickModule } from '../click/company-click.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { PaymentsModule } from '../payments/payments.module';
@@ -48,6 +49,7 @@ import { PlatformTelegramController } from './platform-telegram.controller';
       TelegramBotSession,
       TelegramLinkToken,
       TelegramChatPref,
+      PortfolioItem,
       CustomerOrderRequest,
       Payment,
     ]),

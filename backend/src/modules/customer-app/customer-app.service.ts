@@ -59,6 +59,7 @@ import {
   withPendingWaiver,
   withPendingWaivers,
 } from '../telegram-bot/customer-balance';
+import { PortfolioService } from '../portfolio/portfolio.service';
 import { customerStages } from './customer-app-view';
 import { verifyTelegramInitData } from './telegram-init-data';
 
@@ -119,6 +120,7 @@ export class CustomerAppService {
     private readonly flow: TelegramCustomerFlowService,
     private readonly requests: CustomerBotRequestService,
     private readonly rating: CustomerRatingService,
+    private readonly portfolio: PortfolioService,
     @InjectRepository(Company)
     private readonly companyRepo: Repository<Company>,
     @InjectRepository(Customer)
@@ -316,7 +318,7 @@ export class CustomerAppService {
 
   /** Narxlar va aloqa — bot «💰 Narxlar» / «📞 Aloqa» bilan bir manbadan. */
   async catalog(ctx: CustomerAppContext, locale: BotLocale) {
-    const [company, services] = await Promise.all([
+    const [company, services, works] = await Promise.all([
       this.companyRepo.findOne({
         where: { id: ctx.companyId },
         select: [
@@ -331,12 +333,32 @@ export class CustomerAppService {
         ],
       }),
       this.activeServices(ctx.companyId),
+      this.portfolio.published(ctx.companyId),
     ]);
     if (!company) throw new UnauthorizedException();
     const settings = sanitizeCustomerBotSettings(company.customerBotSettings);
 
     return withBotLocale(locale, () => {
       const contact = companyContactOf(company, settings.hours);
+      // Ishga biriktirilgan xizmatning narxi — sexda bo'lsa sex narxi, faqat
+      // joyida bajariladigan bo'lsa joyidagi narx (Narxlar bo'limi bilan bir xil).
+      const servicePrice = (s: Service) => {
+        const mode = offersWorkshop(s)
+          ? OrderFulfillmentMode.WORKSHOP
+          : OrderFulfillmentMode.ON_SITE;
+        const price = catalogUnitPrice(s, mode);
+        return Number.isFinite(price) && price > 0 ? formatUnitRate(price, s.unitType) : null;
+      };
+      const portfolio = works.map((w) => ({
+        id: w.id,
+        before: w.beforePhoto,
+        after: w.afterPhoto,
+        title: w.title,
+        service:
+          w.service && w.service.isActive
+            ? { id: w.service.id, name: w.service.name, price: servicePrice(w.service) }
+            : null,
+      }));
       const priced = (mode: OrderFulfillmentMode, only: Service[]) =>
         only.map((s) => {
           const price = catalogUnitPrice(s, mode);
@@ -351,6 +373,7 @@ export class CustomerAppService {
       return {
         workshop: priced(OrderFulfillmentMode.WORKSHOP, services.filter(offersWorkshop)),
         onSite: priced(OrderFulfillmentMode.ON_SITE, services.filter(offersOnSite)),
+        portfolio,
         contact: {
           name: contact.name,
           phone: contact.phone,

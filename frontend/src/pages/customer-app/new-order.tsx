@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import L from 'leaflet';
+import { useSearchParams } from 'react-router-dom';
 import 'leaflet/dist/leaflet.css';
 import { Check, Home, Loader2, LocateFixed, MapPin, Send, Truck } from 'lucide-react';
 import {
@@ -49,8 +50,11 @@ export function NewOrderScreen() {
   useBackButton(back);
   const { data, isError, refetch } = useCatalog();
 
+  // «Ishlarimiz» dan «Shunday buyurtma berish» — xizmat oldindan tanlanadi.
+  const [params] = useSearchParams();
+  const preset = params.get('service');
   const [mode, setMode] = useState<Mode | null>(null);
-  const [serviceIds, setServiceIds] = useState<string[]>([]);
+  const [serviceIds, setServiceIds] = useState<string[]>(preset ? [preset] : []);
   const [point, setPoint] = useState<Point | null>(null);
   const [address, setAddress] = useState('');
   const [when, setWhen] = useState<CustomerAppRequestWhen>('agree');
@@ -61,9 +65,19 @@ export function NewOrderScreen() {
 
   const both = Boolean(data && data.workshop.length > 0 && data.onSite.length > 0);
   // Bitta tur bo'lsa savol berilmaydi — u o'zi tanlangan.
+  const presetMode: Mode | null =
+    !data || !preset
+      ? null
+      : data.workshop.some((s) => s.id === preset)
+        ? 'workshop'
+        : data.onSite.some((s) => s.id === preset)
+          ? 'on_site'
+          : null;
   const effectiveMode: Mode | null = !data
     ? null
-    : (mode ?? (both ? null : data.onSite.length && !data.workshop.length ? 'on_site' : 'workshop'));
+    : (mode ??
+      presetMode ??
+      (both ? null : data.onSite.length && !data.workshop.length ? 'on_site' : 'workshop'));
   const services = !data ? [] : effectiveMode === 'on_site' ? data.onSite : data.workshop;
   const modeKey = effectiveMode ?? 'workshop';
 

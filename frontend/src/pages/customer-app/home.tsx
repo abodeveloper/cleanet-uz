@@ -17,6 +17,7 @@ import {
   type CustomerAppActiveOrder,
   type CustomerAppOverview,
 } from '@/modules/customer-app';
+import { useCatalog } from './info';
 import { overviewKey } from './orders';
 import { Retry, confirmAsk, haptic, money, useApp } from './shared';
 import {
@@ -35,6 +36,7 @@ import {
   SectionTitle,
   stageProgress,
 } from './ui';
+import { WorksStrip } from './works';
 
 export function HomeTab() {
   const { t, locale } = useApp();
@@ -42,10 +44,13 @@ export function HomeTab() {
     queryKey: overviewKey(locale),
     queryFn: () => customerAppApi.overview(locale),
   });
+  // Ishlar katalog bilan keladi (Narxlar bilan bir so'rov, kesh umumiy).
+  const { data: catalog } = useCatalog();
   if (isError) return <Retry t={t} onRetry={() => void refetch()} />;
   if (!data) return <ScreenSkeleton />;
 
   const toRate = data.orders.filter((o) => o.canRate);
+  const works = catalog?.portfolio ?? [];
 
   return (
     <div className="pb-32">
@@ -72,6 +77,11 @@ export function HomeTab() {
         {data.ordering && !data.request ? (
           <Reveal delay={200}>
             <PromoCard />
+          </Reveal>
+        ) : null}
+        {works.length ? (
+          <Reveal delay={220}>
+            <WorksStrip works={works.slice(0, 8)} />
           </Reveal>
         ) : null}
         {toRate.length ? (

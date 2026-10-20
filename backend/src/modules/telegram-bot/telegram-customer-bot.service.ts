@@ -13,6 +13,9 @@ import {
 } from '../../entities/customer-location-update.entity';
 import { Order } from '../../entities/order.entity';
 import { Service } from '../../entities/service.entity';
+import { PortfolioItem } from '../../entities/portfolio-item.entity';
+import { customerAppUrl } from '../companies/company-telegram.util';
+import { esc } from './telegram-copy';
 import { TelegramApiService } from './telegram-api.service';
 import {
   CustomerPayLinkService,
@@ -61,6 +64,9 @@ import {
   TgMessage,
 } from './telegram.types';
 
+/** Albomda shuncha ish — qolgani Mini App'da. */
+const WORKS_IN_ALBUM = 5;
+
 const AWAIT_CUSTOMER_CONTACT = 'await_customer_contact';
 
 /**
@@ -94,6 +100,8 @@ export class TelegramCustomerBotService {
     private readonly serviceRepo: Repository<Service>,
     @InjectRepository(CustomerLocationUpdate)
     private readonly locationAuditRepo: Repository<CustomerLocationUpdate>,
+    @InjectRepository(PortfolioItem)
+    private readonly portfolioRepo: Repository<PortfolioItem>,
   ) {}
 
   /** Webhook korxona boti uchun ochadi — runtime'da korxona doim bor. */
@@ -171,6 +179,10 @@ export class TelegramCustomerBotService {
     }
     if (button === 'CONTACT' || text === '/aloqa') {
       await this.sendCompanyContact(chatId);
+      return;
+    }
+    if (button === 'WORKS') {
+      await this.sendWorks(chatId);
       return;
     }
     if (button === 'PRICES' || text === '/narxlar') {
@@ -324,11 +336,12 @@ export class TelegramCustomerBotService {
     // Korxona matni mijoz tilida; shu tilda yozilmagan bo'lsa — standart
     // qator (boshqa tildagi aksiya matnini ko'rsatish chalkashtirardi).
     const intro = settings.welcome[getBotLocale()];
+    const works = await this.flow.hasWorks(companyId);
     if (await this.findLinked(chatId)) {
       await this.sendWelcome(
         chatId,
         CUSTOMER_COPY.alreadyLinked(name, settings.ordering, bits, intro),
-        customerKeyboard({ ordering: settings.ordering }),
+        customerKeyboard({ ordering: settings.ordering, works }),
         settings.welcomePhoto,
       );
     } else {
@@ -340,7 +353,7 @@ export class TelegramCustomerBotService {
           contact: bits,
           intro,
         }),
-        prospectKeyboard({ ordering: settings.ordering }),
+        prospectKeyboard({ ordering: settings.ordering, works }),
         settings.welcomePhoto,
       );
     }
@@ -418,7 +431,12 @@ export class TelegramCustomerBotService {
         ordering,
         contact,
       }),
-      { replyMarkup: prospectKeyboard({ ordering }) },
+      {
+        replyMarkup: prospectKeyboard({
+          ordering,
+          works: await this.flow.hasWorks(this.companyId()),
+        }),
+      },
     );
     await this.sessions.clear(chatId);
   }
@@ -455,7 +473,12 @@ export class TelegramCustomerBotService {
     await this.api.sendMessage(
       chatId,
       CUSTOMER_COPY.linked(customer.fullName, companyName, ordering),
-      { replyMarkup: customerKeyboard({ ordering }) },
+      {
+        replyMarkup: customerKeyboard({
+          ordering,
+          works: await this.flow.hasWorks(customer.companyId),
+        }),
+      },
     );
   }
 
@@ -551,6 +574,44 @@ export class TelegramCustomerBotService {
       return;
     }
     await this.api.sendMessage(chatId, text, { replyMarkup: keyboard });
+  }
+
+  /**
+   * «🖼 Ishlarimiz» — so'nggi ishlar albom bo'lib (har biri «OLDIN | KEYIN»
+   * birlashtirilgan rasm: chatda ikki alohida rasm uzilib qolardi), ostida
+   * hammasini Mini App'da ko'rish tugmasi.
+   */
+  private async sendWorks(chatId: string): Promise<void> {
+    const companyId = this.companyId();
+    const keyboard = await this.keyboardFor(chatId);
+    const [works, total] = await this.portfolioRepo.findAndCount({
+      where: { companyId, published: true },
+      order: { sortOrder: 'ASC', createdAt: 'DESC' },
+      take: WORKS_IN_ALBUM,
+    });
+    const photos = works
+      .map((w) => ({
+        filePath: resolveLocalUploadPath(w.combinedPhoto ?? w.afterPhoto),
+        caption: w.title ? esc(w.title) : undefined,
+      }))
+      .filter((p): p is { filePath: string; caption: string | undefined } => !!p.filePath);
+    if (!photos.length) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.worksEmpty(), { replyMarkup: keyboard });
+      return;
+    }
+    await this.api.sendMediaGroup(chatId, photos);
+    const appUrl = customerAppUrl(process.env.FRONTEND_URL, companyId);
+    await this.api.sendMessage(
+      chatId,
+      CUSTOMER_COPY.worksFooter(photos.length, total),
+      {
+        replyMarkup: appUrl
+          ? this.api.inlineKeyboard([
+              [{ text: CUSTOMER_COPY.worksAllBtn(), web_app: { url: `${appUrl}/works` } }],
+            ])
+          : keyboard,
+      },
+    );
   }
 
   private async sendServiceCatalog(chatId: string): Promise<void> {
@@ -730,9 +791,10 @@ export class TelegramCustomerBotService {
    */
   private async keyboardFor(chatId: string): Promise<Record<string, unknown>> {
     const ordering = await this.flow.orderingFor(this.companyId(), chatId);
+    const works = await this.flow.hasWorks(this.companyId());
     return (await this.findLinked(chatId))
-      ? customerKeyboard({ ordering })
-      : prospectKeyboard({ ordering });
+      ? customerKeyboard({ ordering, works })
+      : prospectKeyboard({ ordering, works });
   }
 
   private contactBits(

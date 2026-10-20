@@ -11,6 +11,7 @@ import {
 import { HomeTab } from './home';
 import { ContactTab, PricesTab } from './info';
 import { NewOrderScreen } from './new-order';
+import { WorksScreen } from './works';
 import { OrderScreen, OrdersTab } from './orders';
 import {
   AppProvider,
@@ -121,6 +122,7 @@ function LinkedApp({ t, locale, companyId, webApp }: Omit<AppCtx, 'go'>) {
         {/* Ichki ekranlar — Telegram «Orqaga» tugmasi bilan, tab-barsiz. */}
         <Route path="o/:orderNumber" element={<OrderScreen />} />
         <Route path="new" element={<NewOrderScreen />} />
+        <Route path="works" element={<WorksScreen />} />
       </Routes>
     </AppProvider>
   );

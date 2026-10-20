@@ -3471,6 +3471,28 @@ turardi. Endi backend havola holatini beradi (`onlineClickLinkState`:
   ochgan — hali to'lamagan» / «Mijoz hozir Click orqali to'layapti».
 Guard: `modules/payments/utils/click-link-state.spec.ts`.
 
+**Portfolio — «Ishlarimiz» (oldin / keyin).** Rahbar «Sozlamalar → Mijoz
+boti → Ishlarimiz» da (`CustomerBotPortfolioCard`) juftlik joylaydi: oldin
+va keyin rasmi, ixtiyoriy nom va xizmat, «Botda» o'chirgichi, tartib.
+Jadval `portfolio_items`, modul `modules/portfolio` (`/portfolio`, faqat
+rahbar), ko'pi bilan `PORTFOLIO_MAX_ITEMS` (60). **Buyurtma rasmlaridan
+OLINMAYDI va bu ataylab** — foydalanuvchi: «portfolio joylash uchun qism
+bo'lsa bo'ldi»; mijoz gilamining surati uning roziligisiz reklamaga
+chiqmasin.
+- Rasm serverda kichraytiriladi va METADATA o'chiriladi
+  (`savePortfolioPhoto`, `withMetadata` YO'Q): `/uploads` ochiq, telefon
+  suratidagi GPS mijoz uyini ko'rsatardi. Yozuvga faqat o'z korxonasi
+  papkasidagi fayl qabul qilinadi (`ownPhoto`).
+- Bot: ish bor bo'lsa menyuda «🖼 Ishlarimiz» (Narxlar yonida, qatorda 2 ta)
+  → oxirgi 5 ta birlashtirilgan «OLDIN | KEYIN» rasm albom bo'lib
+  (`combinedPhoto`, `sendMediaGroup`) + «Hammasini ko'rish» `web_app`
+  tugmasi `/tg/<id>/works` ga.
+- Mini App: bosh sahifada lenta, `works` ekranida surgichli solishtirish
+  (`CompareSlider`); xizmat bog'langan bo'lsa narx va «Shunday buyurtma
+  berish» (`new?service=` — xizmat oldindan tanlanadi). Ma'lumot
+  `catalog.portfolio` da, faqat `published` va faol xizmat bilan.
+Guard: `modules/portfolio/portfolio.spec.ts`.
+
 **Mini App — «Kabinet» (botning YONIDA, o'rnida emas).** Chat yaxshi
 qiladigan ish chatda qoladi: bildirishnomalar (chatda kelgani ko'rinadi)
 va raqam ulashish. Mini App chat yomon qiladigan ishni oladi. Tablar:
