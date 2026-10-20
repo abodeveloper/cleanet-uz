@@ -1,21 +1,6 @@
-import { createContext, createElement, useCallback, useContext, useEffect } from 'react';
+import { createContext, useCallback, useContext, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  CalendarCheck,
-  CalendarClock,
-  CircleAlert,
-  CircleCheck,
-  CircleX,
-  Droplets,
-  Hourglass,
-  Package,
-  PackageCheck,
-  RefreshCw,
-  Truck,
-  Warehouse,
-  Wind,
-  type LucideIcon,
-} from 'lucide-react';
+import { CircleAlert, RefreshCw } from 'lucide-react';
 import { resources } from '@/i18n/resources';
 import type { Locale, TranslationParams } from '@/i18n';
 import { getNestedValue, interpolate } from '@/i18n/utils';
@@ -131,39 +116,6 @@ export function CenterNote({ children }: { children: React.ReactNode }) {
       {children}
     </p>
   );
-}
-
-/**
- * Holat ikonkasi — server bergan EMOJI o'rniga (emoji botdagi xabar uchun).
- * Ilovada emoji ikonka bo'lib turganda bachkana ko'rinardi; bu yerda bitta
- * uslubdagi chiziqli ikonka.
- */
-const STATUS_ICON: Record<string, LucideIcon> = {
-  pending: CalendarClock,
-  in_transit: Truck,
-  pending_intake: Hourglass,
-  queued: Hourglass,
-  washing: Droplets,
-  washed: Wind,
-  packaging: Package,
-  packaged: PackageCheck,
-  pending_storage: Warehouse,
-  in_storage: Warehouse,
-  ready_for_delivery: CalendarCheck,
-  out_for_delivery: Truck,
-  completed: CircleCheck,
-  cancelled: CircleX,
-};
-
-export function statusIcon(status: string): LucideIcon {
-  return STATUS_ICON[status] ?? Package;
-}
-
-export function StatusIcon({
-  status,
-  ...props
-}: { status: string } & React.ComponentProps<LucideIcon>) {
-  return createElement(statusIcon(status), props);
 }
 
 /** Ixcham bosqich chizig'i. */

@@ -6,7 +6,6 @@ import {
   Package,
   Phone,
   Plus,
-  Sparkles,
   Star,
   Tag,
   Wallet,
@@ -19,7 +18,7 @@ import {
 } from '@/modules/customer-app';
 import { useCatalog } from './info';
 import { overviewKey } from './orders';
-import { Retry, confirmAsk, haptic, money, StatusIcon, useApp } from './shared';
+import { Retry, confirmAsk, haptic, money, useApp } from './shared';
 import {
   Avatar,
   Card,
@@ -53,7 +52,7 @@ export function HomeTab() {
 
   return (
     <div className="pb-32">
-      <Hero>
+      <Hero image={works[0]?.after ? mediaUrl(works[0].after) : null}>
         <HeroHeader data={data} />
       </Hero>
       <div className="relative z-10 mx-auto -mt-14 max-w-lg space-y-7 px-5">
@@ -235,7 +234,9 @@ function ActiveOrders({ orders }: { orders: CustomerAppActiveOrder[] }) {
             >
               <div className="flex items-center gap-4 pb-4">
                 <ProgressRing value={p} size={72} stroke={7}>
-                  <StatusIcon status={o.status} size={28} strokeWidth={1.8} className="text-(--accent)" />
+                  <span className="text-[28px]" aria-hidden>
+                    {o.emoji}
+                  </span>
                 </ProgressRing>
                 <div className="min-w-0 flex-1">
                   <p className="text-[12.5px] font-semibold text-(--muted)">
@@ -269,31 +270,38 @@ function ActiveOrders({ orders }: { orders: CustomerAppActiveOrder[] }) {
 }
 
 /**
- * «Buyurtma berish» taklifi — VAZMIN karta: ikonka, sarlavha, matn va
- * tugma. Ilgari rang-barang gradient, savat emojisi va «✨» belgisi bor edi —
- * foydalanuvchi «bachkana» degan.
+ * «Buyurtma berish» — reklama banneri: brend rangi va savat illyustratsiyasi.
+ * Bezak belgilari («✨ Tez va oson») ATAYLAB yo'q — banner o'zi yetarli.
  */
 function PromoCard() {
   const { t, go, webApp } = useApp();
   return (
-    <Card className="flex items-start gap-4">
-      <IconBadge icon={Sparkles} size={48} />
-      <div className="min-w-0 flex-1">
-        <p className="text-[16.5px] font-bold leading-snug">{t('customerApp.promo.title')}</p>
-        <p className="mt-0.5 text-[13.5px] leading-snug text-(--muted)">{t('customerApp.promo.text')}</p>
+    <div
+      className="relative overflow-hidden rounded-[26px] p-5 text-white shadow-(--shadow)"
+      style={{ background: 'var(--brand)' }}
+    >
+      <span className="pointer-events-none absolute -right-8 -top-10 size-40 rounded-full bg-white/15 blur-xl" />
+      <span
+        className="pointer-events-none absolute -bottom-3 right-3 select-none text-[78px] leading-none"
+        aria-hidden
+      >
+        🧺
+      </span>
+      <div className="relative max-w-[68%]">
+        <p className="text-[20px] font-extrabold leading-tight">{t('customerApp.promo.title')}</p>
+        <p className="mt-1 text-[13.5px] text-white/85">{t('customerApp.promo.text')}</p>
         <button
           type="button"
           onClick={() => {
             haptic(webApp, 'tap');
             go('new');
           }}
-          className="ca-press mt-3 rounded-[12px] px-4 py-2 text-[14px] font-bold text-white"
-          style={{ background: 'var(--accent)' }}
+          className="ca-press mt-4 rounded-[14px] bg-white px-4 py-2.5 text-[14.5px] font-bold text-[#1d4ed8] shadow-lg"
         >
           {t('customerApp.newOrder.cta')}
         </button>
       </div>
-    </Card>
+    </div>
   );
 }
 

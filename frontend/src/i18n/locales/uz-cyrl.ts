@@ -565,6 +565,9 @@ export const uzCyrl: TranslationSchema = {
       byAgreement: 'келишилади',
     },
     contact: {
+      placeTitle: "Манзил ва иш вақти",
+      extraPhone: "Қўшимча рақам",
+      mainPhone: "Асосий рақам",
       socials: "Ижтимоий тармоқлар",
       website: "Веб-сайт",
       phone: 'Телефон',

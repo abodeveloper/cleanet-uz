@@ -2,23 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import {
-  BedDouble,
-  Blinds,
-  Clock,
-  Droplets,
-  Grid3x3,
-  MapPin,
-  Navigation,
-  Phone,
-  Shirt,
-  Sofa,
-  Info,
-  type LucideIcon,
-} from 'lucide-react';
+import { ArrowUpRight, Clock, Info, MapPin, Navigation, Phone } from 'lucide-react';
 import { SOCIAL_BRAND, SOCIAL_ICON } from '@/components/common/social-icons';
 import type { SocialKind } from '@/modules/auth/schemas/contact-links-form';
 import { buildMapLink, configureLeafletIcons } from '@/lib/map-utils';
+import { mediaUrl } from '@/lib/media-url';
 import { formatPhoneDisplay } from '@/lib/phone';
 import { customerAppApi, type CustomerAppCatalogService } from '@/modules/customer-app';
 import { CenterNote, Retry, haptic, useApp } from './shared';
@@ -31,10 +19,14 @@ import {
   Hero,
   IconBadge,
   Reveal,
+  PrimaryButton,
   Row,
   ScreenSkeleton,
+  SectionTitle,
   Segmented,
+  type IconTone,
 } from './ui';
+import { WorksStrip } from './works';
 
 configureLeafletIcons(L);
 
@@ -49,15 +41,19 @@ export function useCatalog() {
   });
 }
 
-/** Xizmat ikonkasi nomidan — emoji emas, bir uslubdagi chiziqli ikonka. */
-const SERVICE_ICON: [RegExp, LucideIcon][] = [
-  [/gilam|ковер|ковр|palas/i, Grid3x3],
-  [/parda|штор|tul/i, Blinds],
-  [/divan|mebel|диван|мебел|kreslo|кресл/i, Sofa],
-  [/ko.?rpa|odeyal|одеял|yostiq|подуш/i, BedDouble],
-  [/kiyim|одежд|palto|kurtka/i, Shirt],
+/**
+ * Xizmat illyustratsiyasi nomidan (gilam, ko'rpa, divan…) — och pastel fonda.
+ * Rangli gradient emas: illyustratsiya o'zi yetarli jonli.
+ */
+const SERVICE_EMOJI: [RegExp, string][] = [
+  [/gilam|ковер|ковр|palas/i, '🧶'],
+  [/parda|штор|tul/i, '🪟'],
+  [/divan|mebel|диван|мебел|kreslo|кресл/i, '🛋️'],
+  [/ko.?rpa|odeyal|одеял|yostiq|подуш/i, '🛏️'],
+  [/kiyim|одежд|palto|kurtka/i, '👕'],
 ];
-const serviceIcon = (name: string) => SERVICE_ICON.find(([re]) => re.test(name))?.[1] ?? Droplets;
+const SERVICE_TONES: IconTone[] = ['brand', 'amber', 'green', 'red'];
+const serviceEmoji = (name: string) => SERVICE_EMOJI.find(([re]) => re.test(name))?.[1] ?? '🫧';
 
 /**
  * Narxlar — botdagi «💰 Narxlar» bilan bir manbadan. Ikkala bajarish turi
@@ -74,7 +70,7 @@ export function PricesTab() {
 
   return (
     <div className="pb-32">
-      <Hero className="pb-16">
+      <Hero className="pb-16" image={heroImage(data)}>
         <p className="text-[13px] font-medium text-white/75">{data.contact.name}</p>
         <h1 className="text-[28px] font-extrabold tracking-tight">{t('customerApp.tabs.prices')}</h1>
       </Hero>
@@ -102,7 +98,7 @@ export function PricesTab() {
           <div className="grid grid-cols-2 gap-3.5" key={mode}>
             {list.map((s, i) => (
               <Reveal key={s.id} delay={i * 50}>
-                <ServiceTile service={s} />
+                <ServiceTile service={s} tone={SERVICE_TONES[i % SERVICE_TONES.length]} />
               </Reveal>
             ))}
           </div>
@@ -111,17 +107,18 @@ export function PricesTab() {
           <Info className="size-4 shrink-0" />
           {t('customerApp.prices.note')}
         </p>
+        {data.portfolio.length ? <WorksStrip works={data.portfolio.slice(0, 8)} /> : null}
       </div>
     </div>
   );
 }
 
-function ServiceTile({ service }: { service: CustomerAppCatalogService }) {
+function ServiceTile({ service, tone }: { service: CustomerAppCatalogService; tone: IconTone }) {
   const { t } = useApp();
   const [amount, unit] = service.price ? splitPrice(service.price) : [null, null];
   return (
     <Card className="flex h-full flex-col p-4">
-      <IconBadge icon={serviceIcon(service.name)} size={44} />
+      <IconBadge emoji={serviceEmoji(service.name)} tone={tone} size={52} />
       <p className="mt-3 text-[15.5px] font-bold leading-snug">{service.name}</p>
       <div className="mt-auto pt-2">
         {amount ? (
@@ -143,6 +140,18 @@ function splitPrice(price: string): [string, string] {
   return m ? [m[1].trim(), m[2]] : [price, ''];
 }
 
+/** Sarlavha foni — korxonaning eng so'nggi ishi (gilam rasmi). */
+function heroImage(data: { portfolio: { after: string }[] }): string | null {
+  const after = data.portfolio[0]?.after;
+  return after ? mediaUrl(after) : null;
+}
+
+/**
+ * Aloqa — HAMMASI ko'rinib turadi: har raqam (bosilsa qo'ng'iroq), har
+ * tarmoq o'z `@nomi` bilan, manzil xarita va yo'nalish bilan, ish vaqti.
+ * Faqat tarmoq nomini (`Telegram`) ko'rsatish yetmasdi — mijoz qaysi
+ * akkauntga yozayotganini bilmasdi.
+ */
 export function ContactTab() {
   const { t, webApp } = useApp();
   const { data, isError, refetch } = useCatalog();
@@ -162,11 +171,13 @@ export function ContactTab() {
     else if (webApp.openLink) webApp.openLink(url);
     else window.open(url, '_blank');
   };
-  const hasSocials = c.socials.length > 0;
+  const phones = [c.phone, ...c.phones].filter((p): p is string => Boolean(p));
+  const hasPlace = Boolean(c.address || c.location || c.hours);
+  const empty = !phones.length && !c.socials.length && !hasPlace;
 
   return (
     <div className="pb-32">
-      <Hero className="pb-20 pt-8">
+      <Hero className="pb-20 pt-8" image={heroImage(data)}>
         <div className="flex flex-col items-center text-center">
           <Avatar name={c.name} size={76} />
           <h1 className="mt-3 text-[26px] font-extrabold tracking-tight">{c.name}</h1>
@@ -180,125 +191,120 @@ export function ContactTab() {
                 style={{ background: c.openNow ? '#4ade80' : '#fda4af' }}
               />
               {c.openNow ? t('customerApp.contact.openNow') : t('customerApp.contact.closedNow')}
+              {c.hours ? <span className="opacity-80">· {c.hours}</span> : null}
             </Chip>
           ) : null}
         </div>
       </Hero>
 
-      <div className="relative z-10 mx-auto -mt-12 max-w-lg space-y-5 px-5">
-        <Reveal>
-          {/* Toq sonda oxirgi katak to'liq kenglikda — yonida bo'sh joy qolmasin. */}
-          <div className="grid grid-cols-2 gap-3.5 [&>*:last-child:nth-child(odd)]:col-span-2">
-            {c.phone ? (
-              <a
-                href={`tel:${c.phone}`}
-                onClick={() => haptic(webApp, 'tap')}
-                className="ca-press flex flex-col items-center gap-2 rounded-[22px] bg-(--card) py-4 shadow-(--shadow)"
-              >
-                <IconBadge icon={Phone} tone="green" size={48} />
-                <span className="text-[14px] font-bold">{t('customerApp.call')}</span>
-              </a>
-            ) : null}
-            {mapUrl ? (
-              <button
-                type="button"
-                onClick={() => openLink(mapUrl)}
-                className="ca-press flex flex-col items-center gap-2 rounded-[22px] bg-(--card) py-4 shadow-(--shadow)"
-              >
-                <IconBadge icon={Navigation} size={48} />
-                <span className="text-[14px] font-bold">{t('customerApp.contact.route')}</span>
-              </button>
-            ) : null}
-          </div>
-        </Reveal>
-
-        {/* Tarmoqlar — ixcham qator (ulashish panelidek), katta kartalarda emas:
-            4–5 ta tarmoq butun ekranni egallab olardi. */}
-        {hasSocials ? (
-          <Reveal delay={50}>
-            <Card className="px-3 py-4">
-              <p className="mb-3 px-1 text-[13px] font-semibold uppercase tracking-wider text-(--muted)">
-                {t('customerApp.contact.socials')}
-              </p>
-              <div className="flex flex-wrap justify-around gap-y-3">
-                {c.socials.map((link) => (
-                  <button
-                    key={link.kind}
-                    type="button"
-                    onClick={() => openSocial(link.kind, link.url)}
-                    className="ca-press flex w-[72px] flex-col items-center gap-1.5"
-                    aria-label={link.display}
-                  >
-                    <span className="[&>span]:rounded-full">
-                      <IconBadge icon={SOCIAL_ICON[link.kind]} solid={socialGradient(link.kind)} size={52} />
-                    </span>
-                    <span className="w-full truncate text-center text-[12px] font-semibold">
-                      {SOCIAL_BRAND[link.kind] ?? t('customerApp.contact.website')}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </Card>
-          </Reveal>
-        ) : null}
-
-        {c.phone || c.hours || c.address ? (
-          <Reveal delay={80}>
+      <div className="relative z-10 mx-auto -mt-12 max-w-lg space-y-6 px-5">
+        {phones.length ? (
+          <Reveal>
             <Card className="px-4 py-1.5">
-              {c.phone ? (
-                <Row
-                  href={`tel:${c.phone}`}
-                  before={<IconBadge icon={Phone} tone="green" size={40} />}
-                  title={formatPhoneDisplay(c.phone)}
-                  subtitle={t('customerApp.contact.phone')}
-                />
-              ) : null}
-              {c.phones.map((p) => (
+              {phones.map((p, i) => (
                 <div key={p}>
-                  <Divider />
-                  <Row
+                  {i > 0 ? <Divider /> : null}
+                  <a
                     href={`tel:${p}`}
-                    before={<IconBadge icon={Phone} tone="green" size={40} />}
-                    title={formatPhoneDisplay(p)}
-                    subtitle={t('customerApp.contact.phone')}
-                  />
+                    onClick={() => haptic(webApp, 'tap')}
+                    className="ca-press flex items-center gap-3 py-3"
+                  >
+                    <IconBadge icon={Phone} tone="green" size={44} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[17px] font-bold tabular-nums">{formatPhoneDisplay(p)}</span>
+                      <span className="block text-[13px] text-(--muted)">
+                        {i === 0 ? t('customerApp.contact.mainPhone') : t('customerApp.contact.extraPhone')}
+                      </span>
+                    </span>
+                    <span
+                      className="flex size-10 shrink-0 items-center justify-center rounded-full text-white"
+                      style={{ background: 'var(--success)' }}
+                      aria-hidden
+                    >
+                      <Phone className="size-[18px]" />
+                    </span>
+                  </a>
                 </div>
               ))}
-              {c.hours ? (
-                <>
-                  {c.phone ? <Divider /> : null}
-                  <Row
-                    before={<IconBadge icon={Clock} tone="amber" size={40} />}
-                    title={c.hours}
-                    subtitle={t('customerApp.contact.hours')}
-                  />
-                </>
-              ) : null}
-              {c.address ? (
-                <>
-                  {c.phone || c.hours ? <Divider /> : null}
-                  <Row
-                    before={<IconBadge icon={MapPin} size={40} />}
-                    title={c.address}
-                    subtitle={t('customerApp.contact.addressHeader')}
-                    onClick={mapUrl ? () => openLink(mapUrl) : undefined}
-                    chevron={Boolean(mapUrl)}
-                  />
-                </>
-              ) : null}
             </Card>
           </Reveal>
         ) : null}
 
-        {c.location ? (
-          <Reveal delay={140}>
-            <div className="overflow-hidden rounded-[26px] shadow-(--shadow)">
-              <StaticMap lat={c.location.lat} lng={c.location.lng} />
-            </div>
+        {c.socials.length ? (
+          <Reveal delay={60}>
+            <section>
+              <SectionTitle>{t('customerApp.contact.socials')}</SectionTitle>
+              {/* Qator — `@nom` TO'LIQ ko'rinsin (ikki ustunli kartada qirqilardi). */}
+              <Card className="px-4 py-1.5">
+                {c.socials.map((link, i) => (
+                  <div key={link.kind}>
+                    {i > 0 ? <Divider /> : null}
+                    <button
+                      type="button"
+                      onClick={() => openSocial(link.kind, link.url)}
+                      className="ca-press flex w-full items-center gap-3 py-3 text-left"
+                    >
+                      <IconBadge icon={SOCIAL_ICON[link.kind]} solid={socialGradient(link.kind)} size={44} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block break-all text-[16px] font-bold">{link.display}</span>
+                        <span className="block text-[13px] text-(--muted)">
+                          {SOCIAL_BRAND[link.kind] ?? t('customerApp.contact.website')}
+                        </span>
+                      </span>
+                      <ArrowUpRight className="size-5 shrink-0 text-(--muted)" />
+                    </button>
+                  </div>
+                ))}
+              </Card>
+            </section>
           </Reveal>
         ) : null}
 
-        {!c.phone && !c.address && !c.location && !c.hours && !hasSocials ? (
+        {hasPlace ? (
+          <Reveal delay={120}>
+            <section>
+              <SectionTitle>{t('customerApp.contact.placeTitle')}</SectionTitle>
+              <Card className="overflow-hidden p-0">
+                {c.location ? <StaticMap lat={c.location.lat} lng={c.location.lng} /> : null}
+                <div className="px-4 py-1.5">
+                  {c.address ? (
+                    <Row
+                      before={<IconBadge icon={MapPin} tone="red" size={40} />}
+                      title={c.address}
+                      subtitle={t('customerApp.contact.addressHeader')}
+                    />
+                  ) : null}
+                  {c.hours ? (
+                    <>
+                      {c.address ? <Divider /> : null}
+                      <Row
+                        before={<IconBadge icon={Clock} tone="amber" size={40} />}
+                        title={c.hours}
+                        subtitle={t('customerApp.contact.hours')}
+                      />
+                    </>
+                  ) : null}
+                </div>
+                {mapUrl ? (
+                  <div className="px-4 pb-4 pt-1">
+                    <PrimaryButton variant="soft" onClick={() => openLink(mapUrl)}>
+                      <Navigation className="size-5" />
+                      {t('customerApp.contact.route')}
+                    </PrimaryButton>
+                  </div>
+                ) : null}
+              </Card>
+            </section>
+          </Reveal>
+        ) : null}
+
+        {data.portfolio.length ? (
+          <Reveal delay={180}>
+            <WorksStrip works={data.portfolio.slice(0, 8)} />
+          </Reveal>
+        ) : null}
+
+        {empty ? (
           <Card>
             <CenterNote>{t('customerApp.contact.empty')}</CenterNote>
           </Card>

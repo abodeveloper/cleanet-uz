@@ -565,6 +565,9 @@ export const en: TranslationSchema = {
       byAgreement: 'by agreement',
     },
     contact: {
+      placeTitle: "Address and hours",
+      extraPhone: "Extra number",
+      mainPhone: "Main number",
       socials: "Social media",
       website: "Website",
       phone: 'Phone',

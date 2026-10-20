@@ -108,15 +108,24 @@ export function Reveal({
 export function Hero({
   children,
   className,
+  image,
 }: {
   children: React.ReactNode;
   className?: string;
+  /** Fon rasmi (korxona ishi) — brend rangi ostida ko'rinib turadi. */
+  image?: string | null;
 }) {
   return (
     <div
       className={cn('relative overflow-hidden px-5 pb-20 pt-6 text-white', className)}
       style={{ background: 'var(--brand)' }}
     >
+      {image ? (
+        <>
+          <img src={image} alt="" className="absolute inset-0 size-full object-cover" aria-hidden />
+          <span className="absolute inset-0" style={{ background: 'var(--brand)', opacity: 0.84 }} />
+        </>
+      ) : null}
       <span className="ca-blob pointer-events-none absolute -right-16 -top-20 size-64 rounded-full bg-white/15 blur-2xl" />
       <span
         className="ca-blob pointer-events-none absolute -bottom-24 -left-10 size-56 rounded-full bg-cyan-300/30 blur-2xl"
@@ -213,11 +222,14 @@ export type IconTone = keyof typeof TONES;
  */
 export function IconBadge({
   icon: Icon,
+  emoji,
   tone = 'brand',
   solid,
   size = 44,
 }: {
-  icon: LucideIcon | React.ComponentType<GlyphProps>;
+  icon?: LucideIcon | React.ComponentType<GlyphProps>;
+  /** Illyustratsiya (gilam, ko'rpa, holat) — och fon ustida. */
+  emoji?: string;
   tone?: IconTone;
   solid?: string;
   size?: number;
@@ -232,9 +244,14 @@ export function IconBadge({
         borderRadius: Math.round(size * 0.32),
         background: solid ?? t.bg,
         color: solid ? '#fff' : t.fg,
+        fontSize: Math.round(size * 0.52),
       }}
     >
-      <Icon size={Math.round(size * 0.46)} strokeWidth={2} />
+      {emoji ? (
+        <span aria-hidden>{emoji}</span>
+      ) : Icon ? (
+        <Icon size={Math.round(size * 0.46)} strokeWidth={2} />
+      ) : null}
     </span>
   );
 }

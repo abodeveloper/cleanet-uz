@@ -565,6 +565,9 @@ export const ru: TranslationSchema = {
       byAgreement: 'по договорённости',
     },
     contact: {
+      placeTitle: "Адрес и часы работы",
+      extraPhone: "Дополнительный номер",
+      mainPhone: "Основной номер",
       socials: "Соцсети",
       website: "Сайт",
       phone: 'Телефон',

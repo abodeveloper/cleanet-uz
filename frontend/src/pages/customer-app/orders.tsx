@@ -9,7 +9,7 @@ import {
   type CustomerAppOrderSummary,
   type CustomerAppPayResult,
 } from '@/modules/customer-app';
-import { CenterNote, haptic, money, Retry, StatusIcon, statusIcon, type T, useApp, useBackButton } from './shared';
+import { CenterNote, haptic, money, Retry, type T, useApp, useBackButton } from './shared';
 import {
   Card,
   Chip,
@@ -61,7 +61,7 @@ export function OrderList({ orders }: { orders: CustomerAppOrderSummary[] }) {
           {i > 0 ? <Divider /> : null}
           <Row
             onClick={() => go(`o/${o.orderNumber}`)}
-            before={<IconBadge icon={statusIcon(o.status)} tone={o.cancelled ? 'slate' : o.closed ? 'green' : 'brand'} size={48} />}
+            before={<IconBadge emoji={o.emoji} tone={o.cancelled ? 'slate' : o.closed ? 'green' : 'brand'} size={48} />}
             title={o.statusTitle}
             subtitle={
               o.canRate
@@ -152,7 +152,9 @@ export function OrderScreen() {
       <Hero className="pb-24 pt-8">
         <div className="flex flex-col items-center text-center">
           <ProgressRing value={p} size={124} stroke={9} light>
-            <StatusIcon status={data.status} className="ca-pop size-12 text-white" strokeWidth={1.7} />
+            <span className="ca-pop text-[48px]" aria-hidden>
+              {data.emoji}
+            </span>
           </ProgressRing>
           <p className="mt-4 text-[13px] font-semibold text-white/75">
             {t('customerApp.order.title', { number: data.orderNumber })}

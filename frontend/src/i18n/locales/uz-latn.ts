@@ -563,6 +563,9 @@ export const uzLatn = {
       byAgreement: 'kelishiladi',
     },
     contact: {
+      placeTitle: "Manzil va ish vaqti",
+      extraPhone: "Qo‘shimcha raqam",
+      mainPhone: "Asosiy raqam",
       socials: "Ijtimoiy tarmoqlar",
       website: "Veb-sayt",
       phone: 'Telefon',
