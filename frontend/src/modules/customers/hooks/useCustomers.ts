@@ -131,14 +131,6 @@ export function useDeleteCustomer() {
   });
 }
 
-export function useCustomerMapPoints(params: Record<string, string>, enabled = true) {
-  return useQuery({
-    queryKey: ['customers', 'map', params],
-    queryFn: () => customersApi.getMapPoints(params),
-    enabled,
-  });
-}
-
 export function useDebtorsSummary() {
   return useQuery({
     queryKey: ['customers', 'debtors', 'summary'],
