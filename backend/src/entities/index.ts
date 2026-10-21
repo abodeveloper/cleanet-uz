@@ -55,3 +55,4 @@ export { DomainAuditLog } from './domain-audit-log.entity';
 export { AiAssistantLog } from './ai-assistant-log.entity';
 export { TelephonyCall } from './telephony-call.entity';
 export { PortfolioItem } from './portfolio-item.entity';
+export { DriverLocationPoint } from './driver-location-point.entity';

@@ -196,6 +196,24 @@ function occupiedOutsideSlots(
     .sort((a, b) => a.code.localeCompare(b.code));
 }
 
+/** Haydovchi «yo'lda» bosqichlari — joy kuzatuvi shular bo'yicha. */
+const DRIVER_ROAD_STAGES: { phase: 'pickup' | 'delivery'; stage: string }[] = [
+  { phase: 'pickup', stage: 'en_route' },
+  { phase: 'pickup', stage: 'in_van' },
+  { phase: 'delivery', stage: 'in_van' },
+  { phase: 'delivery', stage: 'en_route' },
+];
+
+export interface DriverRoadOrder {
+  id: string;
+  orderNumber: number;
+  phase: 'pickup' | 'delivery';
+  stage: string;
+  customerName: string | null;
+  customerLat: number | null;
+  customerLng: number | null;
+}
+
 @Injectable()
 export class OrderQueryService {
   constructor(
@@ -4467,6 +4485,49 @@ export class OrderQueryService {
     } else {
       qb.andWhere('order.workshopReleasedAt IS NULL');
     }
+  }
+
+  /**
+   * Haydovchi YO'LDA bo'lgan buyurtmalar — joy kuzatuvi FAQAT shu ro'yxat
+   * bo'sh bo'lmaganda yoqiladi (`driver-tracking`). Bosqichlar haydovchi
+   * vazifalari ro'yxati bilan AYNAN bir filtrdan (`applyDriverTasksPhaseFilter`):
+   * ikkinchi qoida yozilsa ro'yxatda «Yo'lda» turgan buyurtma xaritada
+   * ko'rinmay qolardi. «Tayinlangan» (hali yo'lga chiqmagan) ATAYLAB
+   * kirmaydi — haydovchi buyurtmani olgani uni harakatga keltirmaydi.
+   */
+  async driverRoadOrders(userId: string): Promise<DriverRoadOrder[]> {
+    const companyId = this.tenantService.requireCompanyId();
+    const groups = await Promise.all(
+      DRIVER_ROAD_STAGES.map(async ({ phase, stage }) => {
+        const qb = this.orderRepo
+          .createQueryBuilder('order')
+          .leftJoin('order.customer', 'customer')
+          .select([
+            'order.id',
+            'order.orderNumber',
+            'customer.id',
+            'customer.fullName',
+            'customer.locationLat',
+            'customer.locationLng',
+          ])
+          .where('order.companyId = :companyId', { companyId });
+        this.applyDriverTasksPhaseFilter(qb, userId, phase, stage);
+        const rows = await qb.getMany();
+        return rows.map((o) => ({
+          id: o.id,
+          orderNumber: o.orderNumber,
+          phase,
+          stage,
+          customerName: o.customer?.fullName ?? null,
+          customerLat:
+            o.customer?.locationLat != null ? Number(o.customer.locationLat) : null,
+          customerLng:
+            o.customer?.locationLng != null ? Number(o.customer.locationLng) : null,
+        }));
+      }),
+    );
+    const seen = new Set<string>();
+    return groups.flat().filter((o) => !seen.has(o.id) && seen.add(o.id));
   }
 
   countDriverTasks(

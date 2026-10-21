@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Truck,
@@ -16,8 +16,19 @@ import {
   Clock3,
   Gauge,
   UserRound,
+  List,
+  Map as MapIcon,
 } from "lucide-react";
-import { PageHeader, LoadingState, EmptyState } from "@/components/common";
+import {
+  PageHeader,
+  LoadingState,
+  EmptyState,
+  segmentTabsShell,
+  segmentTabsList,
+  segmentTabsTrigger,
+} from "@/components/common";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DriversMap } from "@/components/operations/DriversMap";
 import { MetricCard } from "@/pages/dashboard/_components";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -543,7 +554,68 @@ function QueuePanel({
   );
 }
 
+/**
+ * «Ro'yxat | Xaritada» — mijozlar sahifasidagi naqsh. Haydovchilar haqidagi
+ * hamma narsa bitta sahifada: ish yuklamasi ro'yxatda, joyi xaritada.
+ * Ko'rinish URL'da (`view=map`).
+ */
+function LogisticsViewTabs({
+  view,
+  onChange,
+}: {
+  view: 'list' | 'map';
+  onChange: (v: string) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Tabs value={view} onValueChange={onChange}>
+      <div className={segmentTabsShell}>
+        <TabsList className={segmentTabsList}>
+          <TabsTrigger value="list" className={segmentTabsTrigger}>
+            <List className="size-3.5 shrink-0 opacity-70" />
+            {t("customers.views.list")}
+          </TabsTrigger>
+          <TabsTrigger value="map" className={segmentTabsTrigger}>
+            <MapIcon className="size-3.5 shrink-0 opacity-70" />
+            {t("customers.views.map")}
+          </TabsTrigger>
+        </TabsList>
+      </div>
+    </Tabs>
+  );
+}
+
 export function OperationsLogisticsPage() {
+  const { t } = useTranslation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view = searchParams.get("view") === "map" ? "map" : "list";
+  const setView = (next: string) =>
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        if (next === "map") params.set("view", "map");
+        else params.delete("view");
+        return params;
+      },
+      { replace: true },
+    );
+
+  if (view === "map") {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title={t("operations.logistics.title")}
+          description={t("driverTracking.description")}
+        />
+        <LogisticsViewTabs view={view} onChange={setView} />
+        <DriversMap />
+      </div>
+    );
+  }
+  return <LogisticsListView tabs={<LogisticsViewTabs view={view} onChange={setView} />} />;
+}
+
+function LogisticsListView({ tabs }: { tabs: React.ReactNode }) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
   const { data, isLoading, isFetching, refetch, dataUpdatedAt } =
@@ -595,6 +667,8 @@ export function OperationsLogisticsPage() {
           </Button>
         }
       />
+
+      {tabs}
 
       <div className="grid gap-3 sm:grid-cols-3">
         <MetricCard

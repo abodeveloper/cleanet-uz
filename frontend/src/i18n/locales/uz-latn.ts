@@ -56,6 +56,17 @@ export const uzLatn = {
         'Qayta yuvishga qaytgan buyum uchun ALLAQACHON hisobga tushgan ish haqi — qaytgan kuni avtomatik ayiriladi.',
     },
   },
+  driverTracking: {
+    description: "Haydovchilar hozir qayerda — joy faqat yo'lda bo'lganda ko'rinadi.",
+    summary: "Yo'lda: {{onRoad}} ta · jami haydovchilar: {{total}} ta",
+    noDrivers: "Faol haydovchi yo'q",
+    legend: { live: "Yo'lda", stale: "Joy kelmayapti", idle: "Yo'lda emas" },
+    state: { live: "Yo'lda · {{count}} daqiqa oldin yangilandi", stale: "Yo'lda · joy {{count}} daqiqadan beri kelmayapti", noSignal: "Yo'lda, lekin joy kelmayapti", idle: "Yo'lda emas — joy kuzatilmaydi" },
+    phase: { pickup: "Olib kelish", delivery: "Yetkazish" },
+    todayDistance: "Bugun yurgani: {{km}} km",
+    noSignalHint: "Joy kelmayotgan bo'lsa: haydovchi telefonida Cleanet ilovasining yangi versiyasi o'rnatilgan, joyga «Doim ruxsat» berilgan va internet yoniq bo'lishi kerak.",
+    privacyHint: "Joy faqat haydovchi yo'lda bo'lganda yoziladi — olib kelishga yo'lga chiqqandan gilamni topshirguncha. Qolgan vaqt kuzatilmaydi.",
+  },
   common: {
     yes: 'Ha',
     no: "Yo'q",
@@ -12271,6 +12282,14 @@ export const uzLatn = {
     },
   },
   mobile: {
+    tracking: {
+      disclosureTitle: "Joyni fonda yuborish",
+      disclosureBody: "Buyurtma bilan yo'lda bo'lganingizda joyingiz korxonaga yuboriladi — ekran o'chiq bo'lsa yoki navigator ochiq bo'lsa ham. Gilamni topshirganingizdan keyin kuzatish o'zi to'xtaydi.\n\nKeyingi oynada joyga «Doim ruxsat» ni tanlang.",
+      later: "Keyinroq",
+      allow: "Davom etish",
+      notificationTitle: "Cleanet: yo'ldasiz",
+      notificationBody: "Joyingiz faqat buyurtma tugaguncha yuboriladi",
+    },
     clickPay: {
       title: 'Click orqali to‘lash',
       hint: 'Mijozning telefon yoki karta raqamini shu oynada kiriting.',

@@ -41,6 +41,7 @@ import { canCreateOrder } from '@/lib/role-access';
 import { useAuthStore } from '@/stores/auth-store';
 import { useNavigationApp } from '@/modules/companies';
 import { useTranslation } from '@/i18n';
+import { workshopIcon } from '@/components/maps/map-markers';
 
 /** Guruhlash katagi (piksel): belgilar bir-birini yopmaydigan eng kichik oraliq. */
 const CLUSTER_CELL_PX = 56;
@@ -51,10 +52,6 @@ const TONE_BG: Record<CustomerMapTone, string> = {
   open: 'bg-primary',
   idle: 'bg-slate-400',
 };
-
-/** Korxona belgisi — uycha, mijoz nuqtalaridan shakli bilan ajralib turadi. */
-const WORKSHOP_SVG =
-  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>';
 
 function pointIcon(tone: CustomerMapTone, selected: boolean) {
   const size = selected ? 20 : 14;
@@ -78,15 +75,6 @@ function clusterIcon(count: number, hasDebt: boolean) {
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
     html: `<span class="relative flex items-center justify-center rounded-full border-2 border-white bg-slate-700 text-xs font-semibold text-white shadow-md" style="width:${size}px;height:${size}px">${count}${debtDot}</span>`,
-  });
-}
-
-function workshopIcon() {
-  return L.divIcon({
-    className: '',
-    iconSize: [34, 34],
-    iconAnchor: [17, 17],
-    html: `<span class="flex size-[34px] items-center justify-center rounded-xl border-2 border-white bg-rose-600 text-white shadow-lg">${WORKSHOP_SVG}</span>`,
   });
 }
 

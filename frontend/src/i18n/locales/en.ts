@@ -58,6 +58,17 @@ export const en: TranslationSchema = {
         'Work pay already credited for an item sent back to rewash — deducted automatically on the return day.',
     },
   },
+  driverTracking: {
+    description: "Where drivers are now — location is visible only while on the road.",
+    summary: "On the road: {{onRoad}} · drivers total: {{total}}",
+    noDrivers: "No active drivers",
+    legend: { live: "On the road", stale: "No signal", idle: "Not on the road" },
+    state: { live: "On the road · updated {{count}} min ago", stale: "On the road · no location for {{count}} min", noSignal: "On the road, but no location yet", idle: "Not on the road — not tracked" },
+    phase: { pickup: "Pickup", delivery: "Delivery" },
+    todayDistance: "Driven today: {{km}} km",
+    noSignalHint: "If the location is not coming: the driver's phone needs the new Cleanet app version, location set to «Always allow» and internet on.",
+    privacyHint: "Location is recorded only while on the road — from heading out for an order until the carpet is handed over. Other time is not tracked.",
+  },
   common: {
     yes: 'Yes',
     no: 'No',
@@ -12196,6 +12207,14 @@ export const en: TranslationSchema = {
     },
   },
   mobile: {
+    tracking: {
+      disclosureTitle: "Background location",
+      disclosureBody: "While you are on the road with an order, your location is sent to the company — even with the screen off or a navigator open. Tracking stops by itself after you hand over the carpet.\n\nIn the next window choose «Allow all the time».",
+      later: "Later",
+      allow: "Continue",
+      notificationTitle: "Cleanet: you are on the road",
+      notificationBody: "Location is sent only until the order is finished",
+    },
     clickPay: {
       title: 'Pay via Click',
       hint: 'Enter the customer\'s phone or card number in this window.',

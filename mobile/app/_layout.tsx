@@ -20,6 +20,9 @@ import {
 } from 'react-native-safe-area-context';
 import { SubscriptionBlockSheet } from '~/components/app/SubscriptionBlockSheet';
 import { usePushNotifications } from '~/features/notifications/use-push-notifications';
+// Fon vazifasi modul darajasida ro'yxatdan o'tishi shart (ilova yopiq bo'lganda ham).
+import '~/features/tracking/driver-location-task';
+import { useDriverTracking } from '~/features/tracking/use-driver-tracking';
 import { useRealtimeStream } from '~/features/notifications/use-realtime-stream';
 import { ToastHost } from '~/components/ui';
 import { useLocaleStore } from '~/i18n/locale-store';
@@ -125,5 +128,6 @@ export default function RootLayout() {
 function RealtimeBridge() {
   useRealtimeStream();
   usePushNotifications();
+  useDriverTracking();
   return null;
 }

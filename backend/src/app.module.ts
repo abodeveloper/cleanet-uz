@@ -40,6 +40,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
 import { TelegramBotModule } from './modules/telegram-bot/telegram-bot.module';
 import { CustomerAppModule } from './modules/customer-app/customer-app.module';
 import { PortfolioModule } from './modules/portfolio/portfolio.module';
+import { DriverTrackingModule } from './modules/driver-tracking/driver-tracking.module';
 import { TelephonyModule } from './modules/telephony/telephony.module';
 import { PlatformSettingsModule } from './modules/platform-settings/platform-settings.module';
 import { PlatformDashboardModule } from './modules/platform-dashboard/platform-dashboard.module';
@@ -92,6 +93,7 @@ import { SecurityAuditModule } from './common/services/security-audit.module';
     TelegramBotModule,
     CustomerAppModule,
     PortfolioModule,
+    DriverTrackingModule,
     TelephonyModule,
     AiAssistantModule,
     SmsModule,

@@ -20,8 +20,13 @@
       "infoPlist": {
         "NSCameraUsageDescription": "Qisqa ID ni skanerlash va nuqsonli buyum uchun dalil rasmini olish uchun kamera kerak",
         "NSPhotoLibraryUsageDescription": "Dalil rasmini tanlash uchun galereyaga kirish kerak",
-        "NSLocationWhenInUseUsageDescription": "Mijoz manzilini joriy joylashuv orqali belgilash uchun"
-      }
+        "NSLocationWhenInUseUsageDescription": "Mijoz manzilini joriy joylashuv orqali belgilash uchun",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Haydovchi buyurtma bilan yo'lda bo'lganda joyingiz korxonaga yuboriladi — ekran o'chiq bo'lsa ham. Qolgan vaqtda kuzatilmaydi.",
+        "UIBackgroundModes": [
+          "location"
+        ]
+      },
+      "bundleIdentifier": "uz.cleanet.app"
     },
     "android": {
       "adaptiveIcon": {
@@ -32,8 +37,12 @@
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION"
-      ]
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION"
+      ],
+      "package": "uz.cleanet.app"
     },
     "androidStatusBar": {
       "barStyle": "dark-content",
@@ -68,7 +77,11 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Mijoz manzilini joriy joylashuv orqali belgilash uchun"
+          "locationWhenInUsePermission": "Mijoz manzilini joriy joylashuv orqali belgilash uchun",
+          "locationAlwaysAndWhenInUsePermission": "Haydovchi buyurtma bilan yo'lda bo'lganda joyingiz korxonaga yuboriladi — ekran o'chiq bo'lsa ham. Qolgan vaqtda kuzatilmaydi.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true,
+          "isIosBackgroundLocationEnabled": true
         }
       ]
     ]

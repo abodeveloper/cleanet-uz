@@ -522,7 +522,8 @@ Operatsiya guruh (buyurtma statuslarini amal bilan siljitish uchun):
 - /ready-orders — yetkazishni rejalashtirish (admin, menejer, operator). Tablar: Rejalashtirilmagan (vaqt hali kelishilmagan) | Rejalashtirilgan (mijoz bilan vaqt belgilangan; sexda turgani ham shu yerda).
 - /dispatch — sexdan berish navbati (warehouse_dispatch): tablar — Barchasi | Haydovchiga | Mijoz olib ketadi. Haydovchiga dual berish; mijozga to‘lov + berish. Rejalashtirilgan buyurtma gilam sexda qolguncha shu yerda ham chiqadi.
 - /warehouse — ombor: ikki bo‘lim — «Omborga qo‘yish» (hali javonga qo‘yilmagan) va «Omborda» (javondagi zaxira). Ikkala bo‘lim ham sahifani ocha oladigan har kimga ko‘rinadi. Huquq korxona sozlamasidan (warehouse_dispatch — berib yuborish bilan BITTA).
-- /operations/logistics — haydovchi logistikasini kuzatish.
+- /operations/logistics — haydovchi logistikasi (admin, menejer, operator). Ikki ko'rinish: «Ro'yxat» (haydovchilar yuklamasi, tayinlanmagan navbatlar) | «Xaritada» (?view=map — haydovchilar hozir qayerda). Xaritada: yashil — yo'lda, joy yangi; sariq — yo'lda, lekin joy kelmayapti (telefon o'chgan, ruxsat yo'q, internet yo'q); kulrang — yo'lda emas. Haydovchi bosilsa uning bugungi yo'li, boradigan mijozi (#raqam) va bugun yurgan km'i chiqadi; korxona — qizil uycha.
+  Joy FAQAT haydovchi yo'lda bo'lganda yoziladi: olib kelishga yo'lga chiqqandan (yoki gilam mashinada) sexga topshirib, sex qabul qilguncha; yetkazishda gilamni sexdan olgandan mijozga berguncha. Buyurtmasiz vaqt va shaxsiy vaqt kuzatilmaydi; nuqtalar 30 kun saqlanadi. Joy haydovchi telefonidagi Cleanet ilovasidan keladi (fonda, ekran o'chiq bo'lsa ham) — buning uchun ilovaning alohida o'rnatilgan versiyasi va joyga «Doim ruxsat» kerak; Expo Go'da faqat ilova ochiq paytda yuboriladi.
 `.trim(),
   },
   {

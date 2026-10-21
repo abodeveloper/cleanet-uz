@@ -3650,6 +3650,71 @@ bildirishnoma guardlari (yangi turlar to'rt tilda),
 `notification-activity-coverage.spec.ts` (`customer-rating.service.ts`
 yozuvchi sifatida ro'yxatda).
 
+## «Yo'l» tugmasi — Yandex yoki Google (korxona sozlamasi)
+
+`companies.navigation_app` (`yandex` | `google`, default **`yandex`** —
+«defaultlar bugungi xatti-harakat» qoidasidan ATAYLAB istisno,
+foydalanuvchi bilan kelishilgan: O'zbekistonda haydovchilar asosan Yandex
+ishlatadi; ilgari Google ochilardi). «Sozlamalar → Ish qoidalari», hamma
+rolga `/companies/branding` orqali, mijozda `useNavigationApp()`.
+
+Bu Cleanet ICHIDAGI xarita EMAS — u OpenStreetMap'da qoladi. Faqat tashqi
+ilovaga HAVOLA, shuning uchun kalit, limit va litsenziya yo'q. Ichki xaritani
+Yandex'ga o'tkazish ATAYLAB qilinmagan: tekin Yandex API tijoriy va login
+bilan kiriladigan tizimda taqiqlangan, pullik litsenziya ~195 000 ₽/yil,
+va har xarita komponenti ikki nusxa bo'lardi.
+
+Havolalar BITTA joyda — `frontend/src/lib/geocode.ts` (`buildRouteLink`,
+`buildPlaceLink`, `buildAddressSearchLink`, `buildNavigatorAppLink`; mobil
+`~/lib/geocode` orqali o'sha fayl). Mobil ilovada Yandex'da avval
+`yandexnavi://` (Navigator), rad etilsa veb havola — `canOpenURL` ATAYLAB
+yo'q (iOS'da ro'yxatsiz doim `false`). Guard: `lib/navigation-links.spec.ts`
+xodim ekranlarida (web + mobil) qotirilgan Google/Yandex xarita manzilini
+rad etadi; mijoz Mini App'i bundan mustasno.
+
+## Haydovchi joyini kuzatish — telefondan, FAQAT yo'lda
+
+Haydovchining joyi uning telefonidagi Cleanet ilovasidan keladi (treker
+EMAS — u keyingi bosqich, Traccar orqali; xarita va tarix shu bo'lib
+qoladi). Rahbar/menejer/operator «Operatsiyalar → Logistika → Xaritada»
+(`/operations/logistics?view=map`, `DriversMap`) da ko'radi.
+
+**QACHON — «A variant», foydalanuvchi bilan kelishilgan:** faqat haydovchi
+YO'LDA bo'lganda — `OrderQueryService.driverRoadOrders` (olib kelish:
+`en_route` + `in_van`; yetkazish: `in_van` + `en_route`). Bosqichlar
+haydovchi vazifalari bilan AYNAN bir filtrdan (`applyDriverTasksPhaseFilter`)
+— ikkinchi qoida yozilsa «Yo'lda» turgan buyurtma xaritada ko'rinmasdi.
+«Tayinlangan» kirmaydi. Butun smena («B variant») kerak bo'lsa faqat shu
+qaror o'zgaradi.
+
+**Qaror SERVERDA, telefon faqat bajaradi.** Telefon `GET /driver-tracking/me`
+so'raydi (45 s, ilovaga qaytganda va har muvaffaqiyatli amaldan keyin);
+`POST /driver-tracking/points` yo'lda bo'lmasa YOZMAYDI va `track: false`
+qaytaradi — fon vazifasi o'zini to'xtatadi. Yagona istisno: safarning
+kechikib kelgan oxiri (oxirgi nuqtadan 20 daqiqa ichida, internet uzilgan
+payt) — `acceptTrackBatch`. Qoidalar sof funksiyalarda:
+`modules/driver-tracking/driver-tracking-rules.ts` (tozalash, qabul,
+masofa — noaniq nuqta va mumkin bo'lmagan sakrash km'ga qo'shilmaydi).
+Jadval `driver_location_points` (faqat qo'shiladi), 30 kun saqlanadi
+(`purgeExpired`, har kecha).
+
+**Mobil** (`features/tracking`): `expo-task-manager` fon vazifasi
+(`defineTask` modul darajasida, `_layout.tsx` import qiladi), navbat
+AsyncStorage'da (internetsiz yig'iladi), fondagi ruxsatdan OLDIN izoh oynasi.
+**Expo Go'da fon vazifasi ishlamaydi** — u yerda faqat ilova ochiq paytda
+(`watchPositionAsync`). Haqiqiy ish uchun alohida o'rnatilgan ilova kerak
+(Android `.apk`; iOS — Apple Developer hisobi bilan TestFlight/Ad Hoc).
+Identifikator `uz.cleanet.app` (o'zgartirilsa o'rnatilgan ilova yangilanmaydi).
+
+**Xaritada holat** — `driverMapState` (web va mobil): `live` (yo'lda, joy
+3 daqiqadan yangi), `stale` (joy kelmay qoldi — «N daqiqadan beri»),
+`noSignal` (yo'lda, bugun nuqta yo'q), `idle` (yo'lda emas — normal).
+Taxmin qilinmaydi. Ro'yxatda e'tibor talab qiladigani tepada. Xarita
+yangilanishda SILJIMAYDI (faqat birinchi yuklashda sig'diriladi).
+Korxona belgisi mijozlar xaritasi bilan bitta (`components/maps/map-markers.ts`).
+Guardlar: `driver-tracking/driver-tracking-rules.spec.ts`,
+frontend `modules/driver-tracking/utils/driver-freshness.spec.ts`.
+
 ## Demo avatarlar — chizilgan, surat EMAS
 
 Demo korxona xodimlariga profil rasmi `modules/seed/demo-avatars.ts` dan
@@ -3703,28 +3768,6 @@ tuzatib bo'lmaydi, shuning uchun rahbar tayinlash/parol tiklash faqat
 platformada: `POST /companies/:id/admins`,
 `POST /companies/:id/admins/reset-password`. Panelda alohida karta va
 `/companies?admin=none` filtri bor.
-
-## «Yo'l» tugmasi — Yandex yoki Google (korxona sozlamasi)
-
-`companies.navigation_app` (`yandex` | `google`, default **`yandex`** —
-«defaultlar bugungi xatti-harakat» qoidasidan ATAYLAB istisno,
-foydalanuvchi bilan kelishilgan: O'zbekistonda haydovchilar asosan Yandex
-ishlatadi; ilgari Google ochilardi). «Sozlamalar → Ish qoidalari», hamma
-rolga `/companies/branding` orqali, mijozda `useNavigationApp()`.
-
-Bu Cleanet ICHIDAGI xarita EMAS — u OpenStreetMap'da qoladi. Faqat tashqi
-ilovaga HAVOLA, shuning uchun kalit, limit va litsenziya yo'q. Ichki xaritani
-Yandex'ga o'tkazish ATAYLAB qilinmagan: tekin Yandex API tijoriy va login
-bilan kiriladigan tizimda taqiqlangan, pullik litsenziya ~195 000 ₽/yil,
-va har xarita komponenti ikki nusxa bo'lardi.
-
-Havolalar BITTA joyda — `frontend/src/lib/geocode.ts` (`buildRouteLink`,
-`buildPlaceLink`, `buildAddressSearchLink`, `buildNavigatorAppLink`; mobil
-`~/lib/geocode` orqali o'sha fayl). Mobil ilovada Yandex'da avval
-`yandexnavi://` (Navigator), rad etilsa veb havola — `canOpenURL` ATAYLAB
-yo'q (iOS'da ro'yxatsiz doim `false`). Guard: `lib/navigation-links.spec.ts`
-xodim ekranlarida (web + mobil) qotirilgan Google/Yandex xarita manzilini
-rad etadi; mijoz Mini App'i bundan mustasno.
 
 **Korxonani o'chirish — bog'lanish TARTIBIDA va bitta tranzaksiyada.**
 Tenant jadvallari orasida `RESTRICT` bog'lanishlar bor (`orders → customers`,
