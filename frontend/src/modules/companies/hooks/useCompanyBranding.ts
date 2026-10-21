@@ -13,6 +13,7 @@ import type {
   AllowedActions,
 } from '@/modules/companies/action-permissions';
 import type { CompanyFieldRules } from '@/lib/field-rules';
+import { resolveNavigationApp, type NavigationApp } from '@/lib/geocode';
 
 export interface CompanyBranding {
   name: string;
@@ -35,6 +36,8 @@ export interface CompanyBranding {
   telephonyEnabled?: boolean;
   /** Click onlayn tayyor — QR/havola; aks holda qo‘lda Click. */
   clickOnlineReady?: boolean;
+  /** «Yo'l» / «Xaritada ochish» tugmalari qaysi ilovani ochadi. */
+  navigationApp?: NavigationApp;
   /** Muddat sozlamalari (quritish, eslatmalar va boshqalar). */
   timingRules?: Record<string, number>;
 }
@@ -76,6 +79,15 @@ export function useCompanyBranding() {
 export interface WaiverSettings {
   /** Izohsiz avtomatik kechish chegarasi (≤ shu summa darhol). */
   autoLimit: number;
+}
+
+/**
+ * «Yo'l» va «Xaritada ochish» tugmalari qaysi ilovani ochadi (korxona
+ * sozlamasi). Yuklanmaguncha va eski serverda — default (Yandex).
+ */
+export function useNavigationApp(): NavigationApp {
+  const { data } = useCompanyBranding();
+  return resolveNavigationApp(data?.navigationApp);
 }
 
 /**

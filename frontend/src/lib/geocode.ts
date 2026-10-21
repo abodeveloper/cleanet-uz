@@ -34,9 +34,64 @@ export function buildMapLink(lat: number, lng: number): string {
   return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=16/${lat}/${lng}`;
 }
 
-/** Haydovchi navigatsiyasi — Google Maps yo'nalish */
-export function buildNavigationLink(lat: number, lng: number): string {
-  return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+/**
+ * «Yo'l» va «Xaritada ochish» tugmalari qaysi ilovani ochadi — korxona
+ * sozlamasi («Sozlamalar → Ish qoidalari»), backend aksi
+ * `common/settings/navigation-app.ts`. Bu Cleanet ICHIDAGI xarita emas
+ * (u OpenStreetMap), faqat tashqi ilovaga havola: kalit va limit yo'q.
+ */
+export type NavigationApp = 'yandex' | 'google';
+
+export const NAVIGATION_APPS: readonly NavigationApp[] = ['yandex', 'google'];
+
+/** O'zbekistonda haydovchilar asosan Yandex ishlatadi. */
+export const DEFAULT_NAVIGATION_APP: NavigationApp = 'yandex';
+
+export function resolveNavigationApp(value: unknown): NavigationApp {
+  return NAVIGATION_APPS.includes(value as NavigationApp)
+    ? (value as NavigationApp)
+    : DEFAULT_NAVIGATION_APP;
+}
+
+/**
+ * Joriy joydan nuqtagacha yo'nalish (avtomobilda). Veb havola: kompyuterda
+ * sayt, telefonda (ilova o'rnatilgan bo'lsa) ilova ochiladi.
+ */
+export function buildRouteLink(lat: number, lng: number, app: NavigationApp): string {
+  return app === 'yandex'
+    ? `https://yandex.uz/maps/?rtext=~${lat},${lng}&rtt=auto`
+    : `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+}
+
+/** Nuqtani xaritada ko'rsatish. Yandex'da `pt` — avval UZUNLIK, keyin kenglik. */
+export function buildPlaceLink(lat: number, lng: number, app: NavigationApp): string {
+  return app === 'yandex'
+    ? `https://yandex.uz/maps/?pt=${lng},${lat}&z=17&l=map`
+    : `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+}
+
+/** Koordinata yo'q — manzil matni bo'yicha qidiruv. */
+export function buildAddressSearchLink(address: string, app: NavigationApp): string {
+  const q = encodeURIComponent(address.trim());
+  return app === 'yandex'
+    ? `https://yandex.uz/maps/?text=${q}`
+    : `https://www.google.com/maps/search/?api=1&query=${q}`;
+}
+
+/**
+ * Telefonda navigator ILOVASINING o'zi (faqat mobil ilova). Yandex'da —
+ * Navigator; o'rnatilmagan bo'lsa ochish rad etiladi va chaqiruvchi
+ * `buildRouteLink` ga qaytadi. Google'da alohida sxema shart emas: veb
+ * havola Google Maps ilovasini o'zi ochadi.
+ */
+export function buildNavigatorAppLink(
+  lat: number,
+  lng: number,
+  app: NavigationApp,
+): string | null {
+  return app === 'yandex'
+    ? `yandexnavi://build_route_on_map?lat_to=${lat}&lon_to=${lng}`
+    : null;
 }
 
 export function parseMapCoordinate(value?: string | number | null): number | null {

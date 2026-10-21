@@ -55,6 +55,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { useUrlTabs } from '@/hooks/useUrlTabs';
 import { useFormatDate, useTranslation } from '@/i18n';
 import { formatPhoneOrDash, toTelHref } from '@/lib/phone';
+import { buildPlaceLink } from '@/lib/geocode';
+import { useNavigationApp } from '@/modules/companies';
 import { cn, formatMoney } from '@/lib/utils';
 import { surfaceInsetPanel } from '@/lib/semantic-surfaces';
 import { OutcomeOptionGrid } from '@/components/follow-ups/OutcomeOptionGrid';
@@ -215,8 +217,9 @@ function RequestCard({
   const open = request.status === 'pending';
   const customer = request.customer;
   const tel = toTelHref(customer.phoneNumber);
+  const navigationApp = useNavigationApp();
   const mapHref = request.location
-    ? `https://www.google.com/maps?q=${request.location.lat},${request.location.lng}`
+    ? buildPlaceLink(request.location.lat, request.location.lng, navigationApp)
     : null;
   const address = request.addressText ?? customer.address ?? null;
 

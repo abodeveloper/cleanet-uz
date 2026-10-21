@@ -1,5 +1,6 @@
 import { CUSTOMER_BOT_COMMANDS } from '../telegram-bot/telegram-customer-copy';
 import { sanitizeContactLinks } from '../../common/settings/contact-links';
+import { sanitizeNavigationApp } from '../../common/settings/navigation-app';
 import {
   resolveAttendanceRules,
   withWorkshopLocation,
@@ -239,6 +240,7 @@ export class CompaniesService {
       address: company.address,
       contactLinks: sanitizeContactLinks(company.contactLinks),
       workshopLocation: workshopPointOf(company),
+      navigationApp: sanitizeNavigationApp(company.navigationApp),
       logoUrl: company.logoUrl,
       waiverMaxAmount: company.waiverMaxAmount,
       waiverCommentThreshold: company.waiverCommentThreshold,
@@ -537,6 +539,8 @@ export class CompaniesService {
       timingRules: resolveAllTimings(company.timingRules),
       // Menyu bandi va marshrut shu bayroqqa qaraydi.
       internalRulesEnabled: company.internalRulesEnabled,
+      // «Yo'l» / «Xaritada ochish» tugmalari — haydovchiga ham kerak.
+      navigationApp: sanitizeNavigationApp(company.navigationApp),
       // «Davomat» menyu bandi va ertalabki eslatma shu bayroqqa qaraydi.
       attendanceEnabled: company.attendanceEnabled,
       // «Botdan so'rovlar» menyu bandi — mijoz botidan buyurtma qabul qilinsa.
@@ -634,6 +638,10 @@ export class CompaniesService {
 
     if (dto.contactLinks !== undefined) {
       company.contactLinks = sanitizeContactLinks(dto.contactLinks);
+    }
+
+    if (dto.navigationApp !== undefined) {
+      company.navigationApp = sanitizeNavigationApp(dto.navigationApp);
     }
 
     if (dto.workshopLocation !== undefined) {
@@ -1136,6 +1144,7 @@ export class CompaniesService {
       address: company.address,
       contactLinks: sanitizeContactLinks(company.contactLinks),
       workshopLocation: workshopPointOf(company),
+      navigationApp: sanitizeNavigationApp(company.navigationApp),
       logoUrl: company.logoUrl,
       subscriptionStatus: company.subscriptionStatus,
       isActive: company.isActive,

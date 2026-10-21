@@ -12,6 +12,7 @@ import {
   Coins,
   History,
   MapPin,
+  Navigation,
   Warehouse,
   Timer,
   ImagePlus,
@@ -82,9 +83,11 @@ import {
   PageHeader,
   CompanyLogo,
   SectionHeader,
+  ChoiceRow,
   InfoCallout,
   UserAvatar,
 } from "@/components/common";
+import { NAVIGATION_APPS, resolveNavigationApp } from "@/lib/geocode";
 import {
   PlatformAiTab,
   PlatformBotTab,
@@ -751,6 +754,7 @@ export function SettingsPage() {
       contactLinks: readContactLinksForm(),
       workshopLocation: null,
       workshopLocationTouched: false,
+      navigationApp: "yandex",
       waiverMaxAmount: "",
       waiverCommentThreshold: "",
       qualityCallEnabled: true,
@@ -803,6 +807,7 @@ export function SettingsPage() {
         address: companyInfo.address ?? "",
         contactLinks: readContactLinksForm(companyInfo.contactLinks),
         workshopLocation: companyInfo.workshopLocation ?? null,
+        navigationApp: resolveNavigationApp(companyInfo.navigationApp),
         workshopLocationTouched: false,
         waiverMaxAmount: companyInfo.waiverMaxAmount ?? "",
         waiverCommentThreshold: companyInfo.waiverCommentThreshold ?? "",
@@ -2201,6 +2206,44 @@ export function SettingsPage() {
                         />
                       }
                     />
+                  </Card>
+
+                  {/*
+                  «Yo'l» tugmasi — tashqi ilovaga havola, Cleanet ichidagi
+                  xarita emas. Haydovchi kartalari, mijozlar xaritasi va
+                  botdan kelgan so'rovlar shu sozlamaga qaraydi.
+                */}
+                  <Card>
+                    <SectionHeader
+                      icon={Navigation}
+                      title={t("settings.company.navigationApp.title")}
+                      description={t(
+                        "settings.company.navigationApp.description",
+                      )}
+                    />
+                    <CardContent>
+                      <Controller
+                        control={companyForm.control}
+                        name="navigationApp"
+                        render={({ field }) => (
+                          <div role="radiogroup" className="space-y-2">
+                            {NAVIGATION_APPS.map((app) => (
+                              <ChoiceRow
+                                key={app}
+                                checked={(field.value ?? "yandex") === app}
+                                title={t(
+                                  `settings.company.navigationApp.${app}`,
+                                )}
+                                hint={t(
+                                  `settings.company.navigationApp.${app}Hint`,
+                                )}
+                                onSelect={() => field.onChange(app)}
+                              />
+                            ))}
+                          </div>
+                        )}
+                      />
+                    </CardContent>
                   </Card>
 
                   <Card>

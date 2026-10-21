@@ -33,12 +33,13 @@ import { Card } from '@/components/ui/card';
 import { cn, formatMoney } from '@/lib/utils';
 import { formatPhoneOrDash } from '@/lib/phone';
 import {
-  buildNavigationLink,
+  buildRouteLink,
   getDefaultMapCenter,
   safeInvalidateMapSize,
 } from '@/lib/map-utils';
 import { canCreateOrder } from '@/lib/role-access';
 import { useAuthStore } from '@/stores/auth-store';
+import { useNavigationApp } from '@/modules/companies';
 import { useTranslation } from '@/i18n';
 
 /** Guruhlash katagi (piksel): belgilar bir-birini yopmaydigan eng kichik oraliq. */
@@ -421,6 +422,7 @@ function SelectionCard({
   onNavigate: (to: string) => void;
 }) {
   const { t } = useTranslation();
+  const navigationApp = useNavigationApp();
   const closeButton = (
     <button
       type="button"
@@ -520,10 +522,10 @@ function SelectionCard({
         >
           {t('customers.map.open')}
         </Button>
-        <Button size="sm" variant="outline" asChild title={t('customers.map.route')}>
-          <a href={buildNavigationLink(p.lat, p.lng)} target="_blank" rel="noreferrer">
+        <Button size="sm" variant="outline" asChild title={t(`customers.map.route.${navigationApp}`)}>
+          <a href={buildRouteLink(p.lat, p.lng, navigationApp)} target="_blank" rel="noreferrer">
             <Navigation className="size-4" />
-            <span className="sr-only">{t('customers.map.route')}</span>
+            <span className="sr-only">{t(`customers.map.route.${navigationApp}`)}</span>
           </a>
         </Button>
       </div>

@@ -66,6 +66,8 @@ interface CompanyProfile {
   contactLinks?: ContactLinksDto;
   /** Korxona nuqtasi (davomatdagi sex joyi bilan bitta; eski serverda yo'q). */
   workshopLocation?: { lat: number; lng: number } | null;
+  /** «Yo'l» tugmasi qaysi ilovani ochadi (eski serverda yo'q). */
+  navigationApp?: 'yandex' | 'google';
   logoUrl: string | null;
   subscriptionStatus: string;
   isActive: boolean;
@@ -150,6 +152,7 @@ export const authApi = {
       customerPhone: data.customerPhone || null,
       address: data.address?.trim() || null,
       contactLinks: serializeContactLinksForm(data.contactLinks),
+      ...(data.navigationApp ? { navigationApp: data.navigationApp } : {}),
       ...(data.workshopLocationTouched
         ? { workshopLocation: data.workshopLocation ?? null }
         : {}),

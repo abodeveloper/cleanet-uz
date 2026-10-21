@@ -3704,6 +3704,28 @@ platformada: `POST /companies/:id/admins`,
 `POST /companies/:id/admins/reset-password`. Panelda alohida karta va
 `/companies?admin=none` filtri bor.
 
+## «Yo'l» tugmasi — Yandex yoki Google (korxona sozlamasi)
+
+`companies.navigation_app` (`yandex` | `google`, default **`yandex`** —
+«defaultlar bugungi xatti-harakat» qoidasidan ATAYLAB istisno,
+foydalanuvchi bilan kelishilgan: O'zbekistonda haydovchilar asosan Yandex
+ishlatadi; ilgari Google ochilardi). «Sozlamalar → Ish qoidalari», hamma
+rolga `/companies/branding` orqali, mijozda `useNavigationApp()`.
+
+Bu Cleanet ICHIDAGI xarita EMAS — u OpenStreetMap'da qoladi. Faqat tashqi
+ilovaga HAVOLA, shuning uchun kalit, limit va litsenziya yo'q. Ichki xaritani
+Yandex'ga o'tkazish ATAYLAB qilinmagan: tekin Yandex API tijoriy va login
+bilan kiriladigan tizimda taqiqlangan, pullik litsenziya ~195 000 ₽/yil,
+va har xarita komponenti ikki nusxa bo'lardi.
+
+Havolalar BITTA joyda — `frontend/src/lib/geocode.ts` (`buildRouteLink`,
+`buildPlaceLink`, `buildAddressSearchLink`, `buildNavigatorAppLink`; mobil
+`~/lib/geocode` orqali o'sha fayl). Mobil ilovada Yandex'da avval
+`yandexnavi://` (Navigator), rad etilsa veb havola — `canOpenURL` ATAYLAB
+yo'q (iOS'da ro'yxatsiz doim `false`). Guard: `lib/navigation-links.spec.ts`
+xodim ekranlarida (web + mobil) qotirilgan Google/Yandex xarita manzilini
+rad etadi; mijoz Mini App'i bundan mustasno.
+
 **Korxonani o'chirish — bog'lanish TARTIBIDA va bitta tranzaksiyada.**
 Tenant jadvallari orasida `RESTRICT` bog'lanishlar bor (`orders → customers`,
 `order_items → services`, `money_transfers → money_places`), shuning uchun

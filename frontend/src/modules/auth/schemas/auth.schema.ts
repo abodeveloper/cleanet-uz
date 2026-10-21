@@ -87,6 +87,8 @@ export const companySettingsSchema = z
         message: "Telefon +998XXXXXXXXX formatida bo'lishi kerak",
       }),
     address: z.string().max(500).optional(),
+    /** «Yo'l» / «Xaritada ochish» tugmalari qaysi ilovani ochadi. */
+    navigationApp: z.enum(['yandex', 'google']).optional(),
     /** Korxona nuqtasi xaritada (`null` — belgilanmagan). */
     workshopLocation: z.object({ lat: z.number(), lng: z.number() }).nullable().optional(),
     /**

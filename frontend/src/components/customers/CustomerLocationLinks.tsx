@@ -2,16 +2,14 @@ import { MapPin, Navigation, Pencil } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/i18n';
 import {
-  buildMapLink,
-  buildNavigationLink,
+  buildAddressSearchLink,
+  buildPlaceLink,
+  buildRouteLink,
   parseMapCoordinate,
 } from '@/lib/map-utils';
+import { useNavigationApp } from '@/modules/companies';
 import { cn } from '@/lib/utils';
 import { mobileActionRowClass } from '@/components/common/mobile-actions';
-
-function buildAddressMapLink(address: string): string {
-  return `https://maps.google.com/?q=${encodeURIComponent(address.trim())}`;
-}
 
 type CustomerLocationLinksProps = {
   address?: string | null;
@@ -33,6 +31,7 @@ export function CustomerLocationLinks({
   editLocationPending = false,
 }: CustomerLocationLinksProps) {
   const { t } = useTranslation();
+  const app = useNavigationApp();
   const lat = parseMapCoordinate(locationLat);
   const lng = parseMapCoordinate(locationLng);
   const hasCoords = lat != null && lng != null;
@@ -59,7 +58,7 @@ export function CustomerLocationLinks({
               variant={prominent ? 'default' : 'outline'}
               asChild
             >
-              <a href={buildNavigationLink(lat, lng)} target="_blank" rel="noreferrer">
+              <a href={buildRouteLink(lat, lng, app)} target="_blank" rel="noreferrer">
                 <Navigation className="size-4" />
                 {t('customers.location.navigate')}
               </a>
@@ -70,8 +69,8 @@ export function CustomerLocationLinks({
               <a
                 href={
                   hasCoords
-                    ? buildMapLink(lat, lng)
-                    : buildAddressMapLink(address!)
+                    ? buildPlaceLink(lat, lng, app)
+                    : buildAddressSearchLink(address!, app)
                 }
                 target="_blank"
                 rel="noreferrer"

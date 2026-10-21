@@ -10,9 +10,14 @@ import {
   IsString,
   Max,
   MaxLength,
+  IsIn,
   Min,
   ValidateIf,
 } from 'class-validator';
+import {
+  NAVIGATION_APPS,
+  type NavigationApp,
+} from '../../../common/settings/navigation-app';
 
 export class UpdateCompanyProfileDto {
   @ApiPropertyOptional()
@@ -151,6 +156,12 @@ export class UpdateCompanyProfileDto {
   @IsOptional()
   @IsObject()
   contactLinks?: Record<string, unknown>;
+
+  /** «Yo'l» tugmasi qaysi ilovani ochadi. */
+  @ApiPropertyOptional({ enum: NAVIGATION_APPS })
+  @IsOptional()
+  @IsIn(NAVIGATION_APPS)
+  navigationApp?: NavigationApp;
 
   /**
    * Korxona (sex) nuqtasi — mijoz botidagi «Aloqa» xaritasi va mijozlar

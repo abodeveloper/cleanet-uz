@@ -45,6 +45,7 @@ export {
   useBotOrderingEnabled,
   useInternalRulesEnabled,
   useTelephonyEnabled,
+  useNavigationApp,
 } from './hooks/useCompanyBranding';
 export type { WaiverSettings } from './hooks/useCompanyBranding';
 export type {

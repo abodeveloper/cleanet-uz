@@ -224,6 +224,13 @@ export class Company {
   internalRulesEnabled: boolean;
 
   /**
+   * «Yo'l» / «Xaritada ochish» tugmalari qaysi ilovani ochadi.
+   * Qiymatlar va default — `common/settings/navigation-app.ts`.
+   */
+  @Column({ name: 'navigation_app', type: 'varchar', length: 16, default: 'yandex' })
+  navigationApp: string;
+
+  /**
    * Mijoz boti: buyurtma so'rovi, baho va mijozlar uchun ish vaqti.
    * Shakl va defaultlar — `common/settings/customer-bot.ts`
    * (`sanitizeCustomerBotSettings`); kalit yo'q = default.
