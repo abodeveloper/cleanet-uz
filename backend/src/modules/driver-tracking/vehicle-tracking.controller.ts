@@ -37,6 +37,7 @@ import { ActionPermissionGuard } from '../../common/guards/action-permission.gua
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import type { TraccarEventForward, TraccarForward } from './vehicle-tracking-rules';
+import { VehicleReportService } from './vehicle-report.service';
 import { VehicleTrackingService } from './vehicle-tracking.service';
 
 class VehicleDto {
@@ -111,6 +112,11 @@ class VehicleRulesDto {
   speedLimit: SpeedLimitDto;
 }
 
+class ReportQueryDto {
+  @Matches(/^\d{4}-(0[1-9]|1[0-2])$/)
+  month: string;
+}
+
 class HistoryQueryDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   date: string;
@@ -161,7 +167,10 @@ export class VehicleTrackingWebhookController {
 @Controller('vehicles')
 @UseGuards(RolesGuard, ActionPermissionGuard)
 export class VehiclesController {
-  constructor(private readonly vehicles: VehicleTrackingService) {}
+  constructor(
+    private readonly vehicles: VehicleTrackingService,
+    private readonly reports: VehicleReportService,
+  ) {}
 
   @Get()
   @Roles(...VIEWER_ROLES)
@@ -196,6 +205,13 @@ export class VehiclesController {
   @ApiOperation({ summary: 'Tracker ulanadigan server manzili (SMS buyrug‘i uchun)' })
   setup() {
     return this.vehicles.setup();
+  }
+
+  @Get('report')
+  @Roles(...VIEWER_ROLES)
+  @ApiOperation({ summary: 'Oylik hisobot: mashina va haydovchi bo‘yicha km, vaqt, qoida buzilishlari' })
+  report(@Query() q: ReportQueryDto) {
+    return this.reports.report(q.month);
   }
 
   @Get('settings')

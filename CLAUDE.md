@@ -3853,6 +3853,24 @@ qilinmaydi va oyna «serverda yoqilmagan» deydi.
   (`overspeed`, `afterHours` — ikkinchisini tracker emas, Cleanet yozadi).
   Mobilda «Mashinalar» ekrani yo'q — xabar bosilsa sahifa ochilmaydi.
   Guard: `common/settings/vehicle-rules.spec.ts`.
+- **Oylik HISOBOT — kunlik YIG'INDIDAN** (`VehicleReportService`,
+  `GET /vehicles/report?month=`, sahifada «Xaritada | Hisobot» bo'limi →
+  `/vehicles/report`, `VehicleReportView`). Joy nuqtalari 30 kun saqlanadi,
+  oyning raqami esa undan uzoq kerak — shuning uchun tugagan kun
+  `vehicle_day_stats` ga HAYDOVCHI bo'yicha yig'iladi (`driver_id` bo'sh =
+  hech kim belgilanmagan): har kecha 01:30 da (tozalashdan OLDIN,
+  `materializePending`, oxirgi 2 kun kechikkan nuqtalar uchun qayta) va
+  hisobot ochilganda yetishmagan kunlar. Bugun jonli hisoblanadi,
+  saqlanmaydi. Bo'lish sof funksiyada (`summarizeDayByDriver`): nuqta o'sha
+  paytda haydagan odamga, km va vaqt bo'lak ICHIDA — ikki haydovchi
+  orasidagi sakrash hech kimga qo'shilmaydi; jami = qatorlar yig'indisi.
+  Hisobot avval XULOSA («3 ta mashina 1 240 km yurdi» + buzilishlar,
+  `vehicleReportVerdict`), keyin to'rt raqam va ikki jadval (mashinalar,
+  haydovchilar; belgilanmagan km — alohida sariq qator). Salt turish ACC
+  bo'lmasa «—». Hisob boshlangan kundan oldingi kunlar taxmin qilinmaydi —
+  `dataFrom` aytiladi. Buzilishlar `vehicle_events` dan (365 kun).
+  Guardlar: `vehicle-tracking-rules.spec.ts` (`summarizeDayByDriver`),
+  frontend `utils/vehicle-report.spec.ts`.
 - **Bitta haydovchi — BITTA joy manbai** (`vehicleCoversDriver`,
   foydalanuvchi bilan kelishilgan). Haydovchi ISHLAYOTGAN trackerli
   mashinada bo'lsa (ochiq navbat + oxirgi signal 15 daqiqadan yangi)

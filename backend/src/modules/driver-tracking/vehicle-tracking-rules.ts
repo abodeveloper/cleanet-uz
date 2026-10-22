@@ -448,3 +448,72 @@ export function findTrips(points: StatPoint[], stops: Pick<VehicleStop, 'from' |
   }
   return trips;
 }
+
+export interface DayDriverSummary {
+  /** `null` — hech kim belgilanmagan paytdagi yurish (yashirilmaydi). */
+  driverId: string | null;
+  distanceKm: number;
+  movingMinutes: number;
+  /** ACC ulanmagan trackerda `null` — noma'lum, «0» emas. */
+  idleMinutes: number | null;
+  engineMinutes: number | null;
+}
+
+const addNullable = (a: number | null, b: number | null) =>
+  a == null ? b : b == null ? a : a + b;
+
+/**
+ * Kunning yig'indisi HAYDOVCHI bo'yicha — oylik hisobot uchun saqlanadigan
+ * qatorlar (`vehicle_day_stats`): joy nuqtalari 30 kun saqlanadi, oyning
+ * raqami esa undan uzoq kerak. Har nuqta o'sha paytda haydagan odamga
+ * yoziladi; ketma-ket bir xil egali nuqtalar bitta bo'lak, km va vaqt
+ * bo'lak ICHIDA sanaladi — ikki haydovchi orasidagi «sakrash» hech kimga
+ * qo'shilmaydi. Yurish bo'lmagan kunda (faqat to'xtab turgan) ham qator
+ * chiqadi — kun «hisoblangan» deb belgilanadi.
+ */
+export function summarizeDayByDriver(
+  points: StatPoint[],
+  spans: AssignmentSpan[],
+  dayFrom: Date,
+  dayTo: Date,
+): DayDriverSummary[] {
+  const sorted = [...spans].sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime());
+  const ownerOf = (t: number): string | null => {
+    for (const s of sorted) {
+      const from = Math.max(s.startedAt.getTime(), dayFrom.getTime());
+      const to = s.endedAt ? Math.min(s.endedAt.getTime(), dayTo.getTime()) : dayTo.getTime();
+      if (t >= from && t <= to) return s.driverId;
+    }
+    return null;
+  };
+  const totals = new Map<string | null, DayDriverSummary>();
+  const flush = (owner: string | null, run: StatPoint[]) => {
+    if (run.length === 0) return;
+    const row = totals.get(owner) ?? {
+      driverId: owner,
+      distanceKm: 0,
+      movingMinutes: 0,
+      idleMinutes: null,
+      engineMinutes: null,
+    };
+    const stats = drivingStats(run);
+    row.distanceKm += trackDistanceKm(run.map((p) => ({ ...p, accuracy: null })));
+    row.movingMinutes += stats.movingMinutes;
+    row.idleMinutes = addNullable(row.idleMinutes, stats.idleMinutes);
+    row.engineMinutes = addNullable(row.engineMinutes, stats.engineMinutes);
+    totals.set(owner, row);
+  };
+  let owner: string | null | undefined;
+  let run: StatPoint[] = [];
+  for (const p of points) {
+    const o = ownerOf(p.recordedAt.getTime());
+    if (o !== owner) {
+      flush(owner ?? null, run);
+      run = [];
+      owner = o;
+    }
+    run.push(p);
+  }
+  flush(owner ?? null, run);
+  return [...totals.values()].map((r) => ({ ...r, distanceKm: Math.round(r.distanceKm * 10) / 10 }));
+}

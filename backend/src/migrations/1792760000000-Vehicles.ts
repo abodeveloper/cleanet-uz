@@ -102,6 +102,31 @@ export class Vehicles1792760000000 implements MigrationInterface {
     await queryRunner.query(
       `CREATE INDEX IF NOT EXISTS "IDX_vehicle_events_time" ON "vehicle_events" ("company_id", "occurred_at")`,
     );
+    // Kunlik yig'indi (haydovchi bo'yicha) — nuqtalar 30 kunda o'chadi, oylik hisobot shu yerdan.
+    await queryRunner.query(`
+      CREATE TABLE IF NOT EXISTS "vehicle_day_stats" (
+        "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
+        "company_id" uuid NOT NULL,
+        "vehicle_id" uuid NOT NULL,
+        "driver_id" uuid,
+        "day" date NOT NULL,
+        "distance_km" numeric(8,1) NOT NULL,
+        "moving_minutes" integer NOT NULL,
+        "idle_minutes" integer,
+        "engine_minutes" integer,
+        "computed_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+        CONSTRAINT "PK_vehicle_day_stats" PRIMARY KEY ("id"),
+        CONSTRAINT "FK_vehicle_day_stats_vehicle" FOREIGN KEY ("vehicle_id")
+          REFERENCES "vehicles"("id") ON DELETE CASCADE,
+        CONSTRAINT "FK_vehicle_day_stats_driver" FOREIGN KEY ("driver_id")
+          REFERENCES "users"("id") ON DELETE SET NULL
+      )`);
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_vehicle_day_stats_company_day" ON "vehicle_day_stats" ("company_id", "day")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_vehicle_day_stats_vehicle_day" ON "vehicle_day_stats" ("vehicle_id", "day")`,
+    );
 
     // Kim qachondan qachongacha haydagani — haydovchi mashinaga doimiy bog'lanmaydi.
     await queryRunner.query(`
@@ -142,6 +167,7 @@ export class Vehicles1792760000000 implements MigrationInterface {
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`DROP TABLE IF EXISTS "vehicle_day_stats"`);
     await queryRunner.query(`DROP TABLE IF EXISTS "vehicle_events"`);
     await queryRunner.query(`DROP TABLE IF EXISTS "vehicle_assignments"`);
     await queryRunner.query(`ALTER TABLE "users" DROP COLUMN IF EXISTS "vehicle_answered_on"`);

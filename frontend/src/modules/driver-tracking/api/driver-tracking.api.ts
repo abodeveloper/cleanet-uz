@@ -8,6 +8,7 @@ import type {
   Vehicle,
   VehicleDayHistory,
   VehicleInput,
+  VehicleMonthReport,
   VehicleRules,
   VehicleTrackerSetup,
 } from '../types';
@@ -40,6 +41,9 @@ export const driverTrackingApi = {
 
   restoreVehicle: (id: string) =>
     api.post<Vehicle>(`/vehicles/${id}/restore`).then((r) => r.data),
+
+  vehicleReport: (month: string) =>
+    api.get<VehicleMonthReport>('/vehicles/report', { params: { month } }).then((r) => r.data),
 
   vehicleRules: () => api.get<VehicleRules>('/vehicles/settings').then((r) => r.data),
 

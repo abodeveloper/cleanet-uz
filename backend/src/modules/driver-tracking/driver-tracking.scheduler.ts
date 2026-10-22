@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { DriverTrackingService } from './driver-tracking.service';
+import { VehicleReportService } from './vehicle-report.service';
 import { VehicleTrackingService } from './vehicle-tracking.service';
 
 /** Muddati o'tgan joy nuqtalarini kechasi tozalaydi. */
@@ -11,7 +12,22 @@ export class DriverTrackingScheduler {
   constructor(
     private readonly tracking: DriverTrackingService,
     private readonly vehicles: VehicleTrackingService,
+    private readonly reports: VehicleReportService,
   ) {}
+
+  /**
+   * Tugagan kunlarni oylik hisobot uchun yig'adi — nuqtalar 30 kunda
+   * o'chadi, yig'indi qoladi. Tozalashdan (03:00) OLDIN.
+   */
+  @Cron('30 1 * * *', { timeZone: 'Asia/Tashkent' })
+  async materializeDays(): Promise<void> {
+    try {
+      const n = await this.reports.materializePending();
+      if (n) this.logger.log(`Mashina kunlari yig'ildi: ${n}`);
+    } catch (err) {
+      this.logger.error(`Mashina kunlarini yig'ish xatoligi: ${String(err)}`);
+    }
+  }
 
   @Cron(CronExpression.EVERY_DAY_AT_3AM)
   async purge(): Promise<void> {

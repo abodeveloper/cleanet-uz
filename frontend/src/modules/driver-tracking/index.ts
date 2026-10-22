@@ -15,6 +15,7 @@ export {
   useVehicles,
   useVehicleTrackerSetup,
   useVehicleRules,
+  useVehicleReport,
   useSaveVehicleRules,
 } from './hooks/useDriverTracking';
 export {
@@ -34,6 +35,8 @@ export {
   type VehicleState,
 } from './utils/vehicle-state';
 export { orderPickOptions, tashkentHm } from './utils/vehicle-pick';
+export { shiftMonth, vehicleReportVerdict } from './utils/vehicle-report';
+export type { VehicleReportIssue, VehicleReportTone } from './utils/vehicle-report';
 export {
   ALERT_EVENTS,
   VEHICLE_HISTORY_DAYS,

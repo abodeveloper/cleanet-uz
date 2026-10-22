@@ -52,6 +52,14 @@ export function useVehicleTrackerSetup(enabled: boolean) {
   });
 }
 
+export function useVehicleReport(month: string) {
+  return useQuery({
+    queryKey: ['driver-tracking', 'vehicle-report', month],
+    queryFn: () => driverTrackingApi.vehicleReport(month),
+    placeholderData: (prev) => prev,
+  });
+}
+
 export function useVehicleRules(enabled: boolean) {
   return useQuery({
     queryKey: ['driver-tracking', 'vehicle-rules'],

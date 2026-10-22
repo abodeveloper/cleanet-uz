@@ -11,6 +11,7 @@ import {
   parseTraccarForward,
   shouldAskVehicle,
   splitRouteByDrivers,
+  summarizeDayByDriver,
   suggestVehicleId,
   vehicleCoversDriver,
 } from './vehicle-tracking-rules';
@@ -270,5 +271,50 @@ describe('findTrips', () => {
   });
   it('joyida burilish (0,3 km dan kam) safar emas', () => {
     expect(findTrips([p(0, 0, 10), p(5, 0.01, 10)], [])).toEqual([]);
+  });
+});
+
+describe('summarizeDayByDriver', () => {
+  const day0 = new Date('2026-10-21T00:00:00Z');
+  const day1 = new Date('2026-10-21T23:59:59Z');
+  const t = (h: number, m = 0) => new Date(Date.UTC(2026, 9, 21, h, m));
+  // Har 5 daqiqada ~0,5 km (≈20 km/soat), ACC yoniq.
+  const route = Array.from({ length: 25 }, (_, i) => ({
+    lat: 41.3,
+    lng: 69.2 + i * 0.006,
+    speed: 20 / 3.6,
+    ignition: true,
+    recordedAt: t(8, i * 5),
+  }));
+
+  it('km va vaqt haydovchilar orasida bo‘linadi, belgilanmagani alohida', () => {
+    const rows = summarizeDayByDriver(
+      route,
+      [
+        { driverId: 'bekzod', startedAt: t(8), endedAt: t(9) },
+        { driverId: 'jasur', startedAt: t(9, 30), endedAt: null },
+      ],
+      day0,
+      day1,
+    );
+    const by = new Map(rows.map((r) => [r.driverId, r]));
+    expect([...by.keys()].sort()).toEqual(['bekzod', 'jasur', null].sort());
+    expect(by.get('bekzod')!.movingMinutes).toBe(60);
+    expect(by.get(null)!.distanceKm).toBeGreaterThan(0);
+    // Bo'laklar orasidagi sakrash hech kimga qo'shilmaydi — yig'indi butun yo'ldan oshmaydi.
+    const total = rows.reduce((s, r) => s + r.movingMinutes, 0);
+    expect(total).toBeLessThanOrEqual(120);
+  });
+
+  it('ACC yo‘q trackerda salt turish noma’lum (null), «0» emas', () => {
+    const noAcc = route.map((p) => ({ ...p, ignition: null }));
+    const [row] = summarizeDayByDriver(noAcc, [], day0, day1);
+    expect(row.driverId).toBeNull();
+    expect(row.idleMinutes).toBeNull();
+    expect(row.engineMinutes).toBeNull();
+  });
+
+  it('nuqta yo‘q kunda qator yo‘q', () => {
+    expect(summarizeDayByDriver([], [], day0, day1)).toEqual([]);
   });
 });

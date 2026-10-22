@@ -120,6 +120,37 @@ export interface VehicleRules {
   speedLimit: { enabled: boolean; kmh: number };
 }
 
+interface ReportTimes {
+  distanceKm: number;
+  movingMinutes: number;
+  /** ACC ulanmagan trackerda `null` — noma'lum. */
+  idleMinutes: number | null;
+  engineMinutes: number | null;
+}
+
+/** Oylik mashinalar hisoboti (`GET /vehicles/report?month=`). */
+export interface VehicleMonthReport {
+  month: string;
+  /** Hisob shu kundan boshlangan; `null` — umuman ma'lumot yo'q. */
+  dataFrom: string | null;
+  totals: ReportTimes & {
+    unassignedKm: number;
+    overspeed: number;
+    afterHours: number;
+    powerCut: number;
+  };
+  vehicles: (ReportTimes & {
+    id: string;
+    name: string;
+    plateNumber: string | null;
+    archived: boolean;
+    unassignedKm: number;
+    activeDays: number;
+    events: { overspeed: number; afterHours: number; powerCut: number };
+  })[];
+  drivers: (ReportTimes & { id: string; name: string; activeDays: number; vehicles: string[] })[];
+}
+
 export interface VehicleTrackerSetup {
   /** Serverda Traccar ulanganmi. */
   configured: boolean;
