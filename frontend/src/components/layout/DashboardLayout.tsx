@@ -46,6 +46,7 @@ import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { AiAssistantWidget } from '@/components/ai/AiAssistantWidget';
 import { AttendanceReminder } from '@/components/attendance/AttendanceReminder';
 import { AttendanceWorkNudge } from '@/components/attendance/AttendanceWorkNudge';
+import { VehiclePickNudge } from '@/components/vehicles/VehiclePickNudge';
 import { SubscriptionBanner } from '@/components/subscription/SubscriptionBanner';
 import { SubscriptionBlockDialog } from '@/components/subscription/SubscriptionBlockDialog';
 import { useRealtimeStream } from '@/modules/notifications';
@@ -383,6 +384,7 @@ export function DashboardLayout() {
     internalRules,
     attendance,
     orderRequests,
+    vehicles: true,
   });
   const badges = useNavBadges();
 
@@ -499,6 +501,7 @@ export function DashboardLayout() {
         <main className="px-4 py-5 pb-40 sm:px-6 sm:py-6 sm:pb-40 lg:pb-28">
           <AttendanceReminder enabled={attendance} />
           <AttendanceWorkNudge enabled={attendance} />
+          <VehiclePickNudge enabled={user?.role === 'driver'} />
           <Outlet />
         </main>
 

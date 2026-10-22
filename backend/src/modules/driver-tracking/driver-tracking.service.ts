@@ -9,6 +9,7 @@ import { Company } from '../../entities/company.entity';
 import { DriverLocationPoint } from '../../entities/driver-location-point.entity';
 import { User } from '../../entities/user.entity';
 import { OrderQueryService } from '../orders/order-query.service';
+import { VehicleTrackingService } from './vehicle-tracking.service';
 import {
   DRIVER_TRACK_DISTANCE_M,
   DRIVER_TRACK_INTERVAL_SEC,
@@ -28,16 +29,24 @@ export class DriverTrackingService {
     private readonly userRepo: Repository<User>,
     private readonly orderQuery: OrderQueryService,
     private readonly tenant: TenantService,
+    private readonly vehicles: VehicleTrackingService,
   ) {}
 
   /**
    * Telefon so'raydi: hozir kuzatish kerakmi. Telefon o'zi hal QILMAYDI —
    * qaror serverda (buyurtma holati shu yerda), ilova faqat bajaradi.
+   * Haydovchi ishlayotgan trackerli mashinada bo'lsa — yo'q: joyni tracker
+   * beradi; tracker 15 daqiqa jim qolsa telefon zaxira bo'lib yoqiladi.
    */
   async status(userId: string) {
-    const orders = await this.orderQuery.driverRoadOrders(userId);
+    const companyId = this.tenant.requireCompanyId();
+    const [orders, covered] = await Promise.all([
+      this.orderQuery.driverRoadOrders(userId),
+      this.vehicles.coversDriver(companyId, userId),
+    ]);
     return {
-      track: orders.length > 0,
+      // Ishlayotgan trackerli mashinada bo'lsa telefon jim — joyni tracker beradi.
+      track: orders.length > 0 && !covered,
       intervalSec: DRIVER_TRACK_INTERVAL_SEC,
       distanceM: DRIVER_TRACK_DISTANCE_M,
     };
@@ -47,6 +56,9 @@ export class DriverTrackingService {
   async ingest(userId: string, raw: RawTrackPoint[]) {
     const companyId = this.tenant.requireCompanyId();
     const points = sanitizeTrackPoints(raw, new Date());
+    // Joyni mashina trackeri bersa telefon nuqtalari yozilmaydi — bitta odam,
+    // bitta manba (eski ilova yoki kechikib kelgan navbat yuborsa ham).
+    if (await this.vehicles.coversDriver(companyId, userId)) return { track: false, saved: 0 };
     const orders = await this.orderQuery.driverRoadOrders(userId);
     const onRoad = orders.length > 0;
     if (points.length === 0) return { track: onRoad, saved: 0 };
@@ -75,11 +87,12 @@ export class DriverTrackingService {
    * Jonli xarita: korxonaning faol haydovchilari, oxirgi joyi (bugun) va
    * hozirgi yo'ldagi buyurtmalari. Joyi yo'q haydovchi ham ro'yxatda
    * qoladi — rahbar «nega ko'rinmayapti?» degan savolga javobni ko'rsin.
+   * Mashinalar (GPS tracker) alohida ro'yxat: ular 24 soat kuzatiladi.
    */
   async live() {
     const companyId = this.tenant.requireCompanyId();
     const dayStart = businessDayEdge(new Date(), 'start')!;
-    const [drivers, lastRows, company] = await Promise.all([
+    const [drivers, lastRows, company, vehicles] = await Promise.all([
       this.userRepo.find({
         where: { companyId, role: UserRole.DRIVER, isActive: true },
         select: ['id', 'fullName', 'phone', 'avatarUrl'],
@@ -97,6 +110,7 @@ export class DriverTrackingService {
         where: { id: companyId },
         select: ['id', 'name', 'attendanceRules'],
       }),
+      this.vehicles.liveRows(companyId),
     ]);
 
     const lastBy = new Map(lastRows.map((p) => [p.userId, p]));
@@ -133,6 +147,7 @@ export class DriverTrackingService {
         location: workshop ? { lat: workshop.lat, lng: workshop.lng } : null,
       },
       drivers: items,
+      vehicles,
     };
   }
 

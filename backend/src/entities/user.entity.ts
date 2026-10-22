@@ -127,6 +127,14 @@ export class User extends BaseTenantEntity {
   firstLoginAt: Date | null;
 
   /**
+   * Haydovchi «Bugun qaysi mashinadasiz?» savoliga qaysi KUNI javob bergan
+   * (`YYYY-MM-DD`, Toshkent). «Mashinasiz» javobi ham javob — o'sha kuni
+   * savol qayta chiqmasin (web va telefonda bir xil, shuning uchun serverda).
+   */
+  @Column({ name: 'vehicle_answered_on', type: 'varchar', length: 10, nullable: true, select: false })
+  vehicleAnsweredOn: string | null;
+
+  /**
    * Shaxsiy davomat jadvali — korxona jadvalini almashtiradi (smena, boshqa
    * boshlanish vaqti) yoki xodimni davomatdan ozod qiladi (`exempt`).
    * `null` = korxona jadvali (`attendance-rules.ts` → `resolveSchedule`).

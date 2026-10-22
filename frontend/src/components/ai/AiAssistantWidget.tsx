@@ -204,6 +204,7 @@ export function AiAssistantWidget() {
           internalRules,
           attendance,
           orderRequests,
+          vehicles: true,
         }),
       });
       appendMessage({

@@ -1,21 +1,37 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { DriverTrackingService } from './driver-tracking.service';
+import { VehicleTrackingService } from './vehicle-tracking.service';
 
 /** Muddati o'tgan joy nuqtalarini kechasi tozalaydi. */
 @Injectable()
 export class DriverTrackingScheduler {
   private readonly logger = new Logger(DriverTrackingScheduler.name);
 
-  constructor(private readonly tracking: DriverTrackingService) {}
+  constructor(
+    private readonly tracking: DriverTrackingService,
+    private readonly vehicles: VehicleTrackingService,
+  ) {}
 
   @Cron(CronExpression.EVERY_DAY_AT_3AM)
   async purge(): Promise<void> {
     try {
-      const removed = await this.tracking.purgeExpired();
+      const removed =
+        (await this.tracking.purgeExpired()) + (await this.vehicles.purgeExpired());
       if (removed) this.logger.log(`Eski joy nuqtalari o'chirildi: ${removed}`);
     } catch (err) {
       this.logger.error(`Joy nuqtalarini tozalash xatoligi: ${String(err)}`);
+    }
+  }
+
+  /** Kechadan ochiq qolgan haydash navbatlarini o'sha kun oxirida yopadi. */
+  @Cron(CronExpression.EVERY_10_MINUTES)
+  async closeStaleAssignments(): Promise<void> {
+    try {
+      const closed = await this.vehicles.closeStaleAssignments();
+      if (closed) this.logger.log(`Kechadan ochiq qolgan navbatlar yopildi: ${closed}`);
+    } catch (err) {
+      this.logger.error(`Navbatlarni yopish xatoligi: ${String(err)}`);
     }
   }
 }

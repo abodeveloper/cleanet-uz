@@ -40,6 +40,7 @@ import {
   CalendarCheck2,
   Activity,
   Truck,
+  Car,
   Wind,
   LayoutGrid,
   ScrollText,
@@ -526,6 +527,7 @@ function operationsNavGroup(
   role: UserRole,
   perms?: ActionPermissions,
   allowedActions?: AllowedActions,
+  flags?: NavFlags,
 ): NavGroup {
   const children: NavItem[] = [];
 
@@ -585,6 +587,10 @@ function operationsNavGroup(
       labelKey: 'nav.operationsLogistics',
       icon: Truck,
     });
+    // Mashinalar va GPS trackerlar — hozircha faqat web'da (mobil bayroq uzatmaydi).
+    if (flags?.vehicles === true) {
+      children.push({ to: '/vehicles', labelKey: 'nav.vehicles', icon: Car });
+    }
   }
 
   return {
@@ -689,6 +695,28 @@ export interface NavFlags {
    * hali yo'q) ochilmaydigan band chiqmasin.
    */
   orderRequests?: boolean;
+  /**
+   * «Mashinalar» (GPS tracker) bandi. Berilmasa — O'CHIQ: mobil ilovada
+   * ekrani hali yo'q, bayroqni faqat web uzatadi.
+   */
+  vehicles?: boolean;
+}
+
+/** Mashinalarni ko'rish — logistika xaritasini ko'radiganlar (serverda ham). */
+export function canAccessVehicles(role: UserRole | undefined): boolean {
+  return canAccessOperationsBoards(role);
+}
+
+/**
+ * Mashinalarni boshqarish — sozlanadigan amal (`vehicle_manage`, default
+ * rahbar va menejer): qo'shish, tahrir, arxiv, haydovchiga berish.
+ */
+export function canManageVehicles(
+  role: UserRole | undefined,
+  perms?: ActionPermissions,
+  allowedActions?: AllowedActions,
+): boolean {
+  return canDoAction(role, 'vehicle_manage', perms, allowedActions);
 }
 
 /**
@@ -855,7 +883,7 @@ export function getNavItems(
       canAccessDispatch(fieldRole, perms, allowedActions) ||
       canAccessReadyOrders(fieldRole)
     ) {
-      items.push(operationsNavGroup(fieldRole, perms, allowedActions));
+      items.push(operationsNavGroup(fieldRole, perms, allowedActions, flags));
     }
 
     items.push(
@@ -895,7 +923,7 @@ export function getNavItems(
       { to: '/orders/new', labelKey: 'nav.newOrder', icon: Phone },
       ...withOrderRequests(role, flags),
       callsNavGroup(),
-      operationsNavGroup(role, perms, allowedActions),
+      operationsNavGroup(role, perms, allowedActions, flags),
       { to: '/customers', labelKey: 'nav.customers', icon: Users },
       ...withAttendance(flags),
       ...withLosses(role, perms, allowedActions),
@@ -921,7 +949,7 @@ export function getNavItems(
       { to: '/orders/new', labelKey: 'nav.newOrder', icon: Phone },
       ...withOrderRequests(role, flags),
       callsNavGroup(),
-      operationsNavGroup(role, perms, allowedActions),
+      operationsNavGroup(role, perms, allowedActions, flags),
       reportsNavGroup(false),
       { to: '/customers', labelKey: 'nav.customers', icon: Users },
       ...withAttendance(flags),
@@ -964,7 +992,7 @@ export function getNavItems(
     { to: '/orders/new', labelKey: 'nav.newOrder', icon: Phone },
     ...withOrderRequests(role, flags),
     callsNavGroup(),
-    operationsNavGroup('company_admin', perms, allowedActions),
+    operationsNavGroup('company_admin', perms, allowedActions, flags),
   ];
 
   if (canAccessFinance(role)) {
@@ -1118,6 +1146,7 @@ export function canAccessRoute(
   if (pathname.startsWith('/operations')) {
     return canAccessOperationsBoards(role);
   }
+  if (pathname.startsWith('/vehicles')) return canAccessVehicles(role);
   if (pathname.startsWith('/debtors')) return canAccessFinance(role);
   if (pathname.startsWith('/customers')) {
     if (pathname === '/customers/new') return canManageCustomers(role);

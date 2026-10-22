@@ -4,6 +4,11 @@ import type {
   DriverTrackStatus,
   DriversLiveResponse,
   TrackPointInput,
+  MyVehicleState,
+  Vehicle,
+  VehicleDayHistory,
+  VehicleInput,
+  VehicleTrackerSetup,
 } from '../types';
 
 export const driverTrackingApi = {
@@ -21,5 +26,45 @@ export const driverTrackingApi = {
   sendPoints: (points: TrackPointInput[]) =>
     api
       .post<{ track: boolean; saved: number }>('/driver-tracking/points', { points })
+      .then((r) => r.data),
+
+  vehicles: () => api.get<Vehicle[]>('/vehicles').then((r) => r.data),
+
+  /** Arxivdagi mashinalar (sotilgan, ishdan chiqqan). */
+  archivedVehicles: () =>
+    api.get<Vehicle[]>('/vehicles', { params: { archived: 1 } }).then((r) => r.data),
+
+  /** O'chirish yo'q — arxiv: yo'l va haydovchilar tarixi qoladi. */
+  archiveVehicle: (id: string) => api.post(`/vehicles/${id}/archive`).then((r) => r.data),
+
+  restoreVehicle: (id: string) =>
+    api.post<Vehicle>(`/vehicles/${id}/restore`).then((r) => r.data),
+
+  vehicleSetup: () => api.get<VehicleTrackerSetup>('/vehicles/setup').then((r) => r.data),
+
+  saveVehicle: (id: string | null, input: VehicleInput) =>
+    (id ? api.patch<Vehicle>(`/vehicles/${id}`, input) : api.post<Vehicle>('/vehicles', input)).then(
+      (r) => r.data,
+    ),
+
+  /** Mashinani boshqa haydovchiga berish; `null` — hech kim haydamayapti. */
+  assignVehicleDriver: (id: string, driverId: string | null) =>
+    api.post<Vehicle>(`/vehicles/${id}/driver`, { driverId }).then((r) => r.data),
+
+  /** Haydovchi: hozirgi mashinam va savol berilsinmi. */
+  myVehicle: () => api.get<MyVehicleState>('/vehicles/mine').then((r) => r.data),
+
+  /** Haydovchi: «Bugun shu mashinadaman»; `null` — mashinasiz. */
+  pickMyVehicle: (vehicleId: string | null) =>
+    api.post<MyVehicleState>('/vehicles/mine', { vehicleId }).then((r) => r.data),
+
+  /** Haydovchi: «Mashinani topshirdim». */
+  releaseMyVehicle: () =>
+    api.post<MyVehicleState>('/vehicles/mine/release').then((r) => r.data),
+
+
+  vehicleHistory: (id: string, date: string) =>
+    api
+      .get<VehicleDayHistory>(`/vehicles/${id}/history`, { params: { date } })
       .then((r) => r.data),
 };

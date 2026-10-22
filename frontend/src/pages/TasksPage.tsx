@@ -7,6 +7,7 @@ import {
   PageHeader,
 } from '@/components/common';
 import { useUrlTabs, useDriverTaskTabs } from '@/hooks/useUrlTabs';
+import { MyVehicleStrip } from '@/components/vehicles/MyVehicleStrip';
 import { useAuthStore } from '@/stores/auth-store';
 import { Navigate } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -86,6 +87,7 @@ function DriverTasksView() {
         description={t('tasks.driver.descriptionV3')}
         glossaryVariant="driver"
       />
+      <MyVehicleStrip />
       <Tabs value={phase} onValueChange={(v) => setPhase(v as typeof phase)}>
         <div className={taskMainTabsShell}>
           <TabsList className={taskMainTabsList}>

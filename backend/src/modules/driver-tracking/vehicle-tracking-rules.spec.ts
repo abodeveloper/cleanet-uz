@@ -1,0 +1,194 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import {
+  VEHICLE_MAX_POINT_AGE_MS,
+  isNewerFix,
+  normalizeTrackerId,
+  parseTraccarForward,
+  shouldAskVehicle,
+  splitRouteByDrivers,
+  suggestVehicleId,
+  vehicleCoversDriver,
+} from './vehicle-tracking-rules';
+
+const NOW = new Date('2026-10-21T10:00:00Z');
+const at = (min: number) => new Date(NOW.getTime() + min * 60_000).toISOString();
+
+/** Traccar «position forwarding» JSON namunasi (keraklisi). */
+function forward(position: Record<string, unknown>, uniqueId: unknown = '9172231112') {
+  return {
+    device: { id: 1, uniqueId, name: 'Damas' },
+    position: {
+      latitude: 41.31,
+      longitude: 69.28,
+      speed: 20,
+      course: 90,
+      valid: true,
+      fixTime: at(-1),
+      attributes: { ignition: true },
+      ...position,
+    },
+  };
+}
+
+describe('normalizeTrackerId', () => {
+  it('bo‘shliq va chiziq olib tashlanadi, yaroqsizi rad etiladi', () => {
+    expect(normalizeTrackerId(' 9172 2311-12 ')).toBe('9172231112');
+    expect(normalizeTrackerId('12')).toBeNull();
+    expect(normalizeTrackerId('ID:9172')).toBeNull();
+    expect(normalizeTrackerId(9172231112)).toBeNull();
+  });
+});
+
+describe('parseTraccarForward', () => {
+  it('tezlik uzeldan m/s ga, ACC va yo‘nalish o‘qiladi', () => {
+    expect(parseTraccarForward(forward({}), NOW)).toEqual({
+      trackerId: '9172231112',
+      lat: 41.31,
+      lng: 69.28,
+      speed: 10.3,
+      course: 90,
+      ignition: true,
+      recordedAt: new Date(at(-1)),
+    });
+  });
+
+  it('raqam bo‘lib kelgan uniqueId ham taniladi', () => {
+    expect(parseTraccarForward(forward({}, 9172231112), NOW)?.trackerId).toBe('9172231112');
+  });
+
+  it('GPS joy topmagan (valid: false), (0,0), yaroqsiz vaqt — yozilmaydi', () => {
+    expect(parseTraccarForward(forward({ valid: false }), NOW)).toBeNull();
+    expect(parseTraccarForward(forward({ latitude: 0, longitude: 0 }), NOW)).toBeNull();
+    expect(parseTraccarForward(forward({ fixTime: 'emas' }), NOW)).toBeNull();
+    expect(parseTraccarForward(forward({ fixTime: at(10) }), NOW)).toBeNull();
+    expect(parseTraccarForward({ position: null }, NOW)).toBeNull();
+  });
+
+  it('tracker xotirasidagi bir necha kunlik nuqta qabul qilinadi, juda eskisi yo‘q', () => {
+    const days = VEHICLE_MAX_POINT_AGE_MS / 60_000;
+    expect(parseTraccarForward(forward({ fixTime: at(-2 * 24 * 60) }), NOW)).not.toBeNull();
+    expect(parseTraccarForward(forward({ fixTime: at(-days - 1) }), NOW)).toBeNull();
+  });
+
+  it('ACC ulanmagan trackerda o‘t holati noma‘lum (null), yolg‘on «o‘chiq» emas', () => {
+    expect(parseTraccarForward(forward({ attributes: {} }), NOW)?.ignition).toBeNull();
+  });
+});
+
+describe('isNewerFix', () => {
+  it('xotiradan kechikib kelgan eski nuqta xaritadagi joyni orqaga qaytarmaydi', () => {
+    const last = new Date(at(-1));
+    expect(isNewerFix(null, { recordedAt: last })).toBe(true);
+    expect(isNewerFix(last, { recordedAt: new Date(at(-30)) })).toBe(false);
+    expect(isNewerFix(last, { recordedAt: new Date(at(0)) })).toBe(true);
+  });
+});
+
+describe('Traccar kirish nuqtasi', () => {
+  const src = readFileSync(join(__dirname, 'vehicle-tracking.controller.ts'), 'utf8');
+  it('sir har so‘rovda tekshiriladi va takror nuqta yozilmaydi', () => {
+    expect(src).toMatch(/assertTraccarSecret\(secret\)/);
+    const svc = readFileSync(join(__dirname, 'vehicle-tracking.service.ts'), 'utf8');
+    expect(svc).toMatch(/\.orIgnore\(\)/);
+    expect(svc).toMatch(/timingSafeEqual/);
+  });
+});
+
+describe('splitRouteByDrivers', () => {
+  const day0 = new Date('2026-10-21T00:00:00Z');
+  const day1 = new Date('2026-10-21T23:59:59Z');
+  const t = (h: number, m = 0) => new Date(Date.UTC(2026, 9, 21, h, m));
+  // Har 10 daqiqada ~1 km sharqqa (shahar tezligi).
+  const route = Array.from({ length: 13 }, (_, i) => ({
+    lat: 41.3,
+    lng: 69.2 + i * 0.012,
+    recordedAt: t(8, i * 10),
+  }));
+
+  it('mashinani kun ichida ikki haydovchi haydasa km ular orasida bo‘linadi', () => {
+    const { segments, unassignedKm } = splitRouteByDrivers(
+      route,
+      [
+        { driverId: 'bekzod', startedAt: t(7), endedAt: t(9) },
+        { driverId: 'jasur', startedAt: t(9), endedAt: null },
+      ],
+      day0,
+      day1,
+    );
+    expect(segments.map((s) => s.driverId)).toEqual(['bekzod', 'jasur']);
+    expect(segments[0].from).toEqual(t(7));
+    expect(segments[1].to).toBeNull();
+    expect(segments[0].distanceKm).toBeGreaterThan(4);
+    expect(segments[1].distanceKm).toBeGreaterThan(4);
+    expect(unassignedKm).toBe(0);
+  });
+
+  it('hech kim belgilanmagan paytdagi yo‘l yashirilmaydi', () => {
+    const { segments, unassignedKm } = splitRouteByDrivers(
+      route,
+      [{ driverId: 'bekzod', startedAt: t(8), endedAt: t(8, 50) }],
+      day0,
+      day1,
+    );
+    expect(segments).toHaveLength(1);
+    expect(unassignedKm).toBeGreaterThan(5);
+  });
+
+  it('kechadan davom etayotgan haydash kun boshidan sanaladi', () => {
+    const { segments } = splitRouteByDrivers(
+      route,
+      [{ driverId: 'bekzod', startedAt: new Date('2026-10-20T15:00:00Z'), endedAt: null }],
+      day0,
+      day1,
+    );
+    expect(segments[0].from).toEqual(day0);
+  });
+});
+
+describe('haydovchini almashtirish', () => {
+  const svc = readFileSync(join(__dirname, 'vehicle-tracking.service.ts'), 'utf8');
+  it('jurnal: eski qator yopiladi, haydovchining boshqa mashinadagi qatori ham, qulf ostida', () => {
+    const body = svc.slice(svc.indexOf('async assignDriver'), svc.indexOf('/** Mashinaning bir kunlik'));
+    expect(body).toMatch(/pessimistic_write/);
+    expect(body).toMatch(/\{ companyId, driverId, endedAt: IsNull\(\) \}/);
+    expect(body).toMatch(/insert\(VehicleAssignment/);
+  });
+});
+
+describe('«Bugun qaysi mashinadasiz?»', () => {
+  const base = { vehicleCount: 3, hasOpenAssignment: false, answeredOn: null, today: '2026-10-22' };
+  it('mashinasi yo‘q va bugun javob bermagan haydovchidan so‘raladi', () => {
+    expect(shouldAskVehicle(base)).toBe(true);
+    expect(shouldAskVehicle({ ...base, answeredOn: '2026-10-21' })).toBe(true);
+  });
+  it('mashinasiz korxona, operator belgilagan mashina va bugungi javob (mashinasiz ham) — so‘ralmaydi', () => {
+    expect(shouldAskVehicle({ ...base, vehicleCount: 0 })).toBe(false);
+    expect(shouldAskVehicle({ ...base, hasOpenAssignment: true })).toBe(false);
+    expect(shouldAskVehicle({ ...base, answeredOn: '2026-10-22' })).toBe(false);
+  });
+  it('taklif — oxirgi haydagan mashina; yolg‘iz mashina o‘zi taklif qilinadi', () => {
+    expect(suggestVehicleId({ vehicleId: 'b' }, ['a', 'b'])).toBe('b');
+    expect(suggestVehicleId({ vehicleId: 'deleted' }, ['a', 'b'])).toBeNull();
+    expect(suggestVehicleId(null, ['a'])).toBe('a');
+  });
+});
+
+describe('bitta haydovchi — bitta joy manbai', () => {
+  const now = new Date('2026-10-22T10:00:00Z');
+  const ago = (min: number) => new Date(now.getTime() - min * 60_000);
+  it('ishlayotgan trackerli mashinada telefon jim', () => {
+    expect(vehicleCoversDriver({ trackerId: '9172231112', lastFixAt: ago(2) }, now)).toBe(true);
+  });
+  it('mashinasiz, trackersiz yoki tracker 15 daqiqadan beri jim — telefon zaxira', () => {
+    expect(vehicleCoversDriver(null, now)).toBe(false);
+    expect(vehicleCoversDriver({ trackerId: null, lastFixAt: null }, now)).toBe(false);
+    expect(vehicleCoversDriver({ trackerId: '9172231112', lastFixAt: null }, now)).toBe(false);
+    expect(vehicleCoversDriver({ trackerId: '9172231112', lastFixAt: ago(16) }, now)).toBe(false);
+  });
+  it('qaror serverda: telefon so‘roviga ham, nuqta qabuliga ham ta‘sir qiladi', () => {
+    const svc = readFileSync(join(__dirname, 'driver-tracking.service.ts'), 'utf8');
+    expect(svc).toMatch(/track: orders\.length > 0 && !covered/);
+    expect(svc).toMatch(/coversDriver\(companyId, userId\)\) return \{ track: false, saved: 0 \}/);
+  });
+});

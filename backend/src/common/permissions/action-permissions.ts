@@ -65,6 +65,16 @@ export const COMPANY_ACTIONS = {
    * sozlamadan unga ham berish mumkin.
    */
   RULES_EDIT: 'rules_edit',
+  /**
+   * Mashinalarni boshqarish: mashina va tracker qo'shish/tahrirlash,
+   * arxivlash, mashinani haydovchiga berish. Mashina xabarlari (tracker
+   * uzildi, mashinada boshqa haydovchining buyurtmalari) ham shu huquq
+   * egalariga boradi. Avtoparkka korxonaga qarab menejer yoki rahbarning
+   * o'zi qaraydi — shuning uchun sozlanadi. Ko'rish (xarita) bu huquq
+   * EMAS: logistikani ko'radigan hamma ko'radi; haydovchi o'z mashinasini
+   * doim o'zi tanlaydi.
+   */
+  VEHICLE_MANAGE: 'vehicle_manage',
 } as const;
 
 export type CompanyActionCode =
@@ -116,6 +126,12 @@ export const COMPANY_ACTION_CATALOG: Record<
     defaultRoles: [UserRole.COMPANY_ADMIN],
     // Ofisda menejerga berish mumkin.
     assignableRoles: [UserRole.MANAGER],
+  },
+  [COMPANY_ACTIONS.VEHICLE_MANAGE]: {
+    // Avtopark — ofis ishi: rahbar va menejer. Dispetcherlikni operator
+    // qiladigan korxonada sozlamadan unga ham beriladi.
+    defaultRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+    assignableRoles: [UserRole.MANAGER, UserRole.OPERATOR],
   },
   [COMPANY_ACTIONS.EXPENSE_APPROVE]: {
     // Default bugungi xatti-harakat: faqat rahbar tasdiqlaydi.

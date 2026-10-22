@@ -14,6 +14,7 @@ import {
   Text,
   type SegmentOption,
 } from '~/components/ui';
+import { MyVehicleStrip } from '~/features/vehicles/MyVehicleStrip';
 import { WorkshopLocationsScreen } from '~/features/orders/WorkshopLocationsScreen';
 import { DriverTaskCard } from '~/features/tasks/DriverTaskCard';
 import { OnSiteTaskCard } from '~/features/tasks/OnSiteTaskCard';
@@ -196,6 +197,7 @@ function DriverTasks() {
       <AppTopBar title={t('tasks.driver.title')} />
 
       <View className="gap-3 bg-background px-4 pb-2 pt-3">
+        <MyVehicleStrip />
         <SegmentedControl
           value={phase}
           onChange={(value) => {

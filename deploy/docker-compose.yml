@@ -2,10 +2,11 @@
 # Cleanet — bitta serverdagi to'liq production stack.
 # Ishga tushirish:  cd deploy && docker compose up -d --build
 #
-# Uch konteyner:
+# To'rt konteyner:
 #   postgres — ma'lumotlar bazasi (tashqariga OCHIQ EMAS)
 #   backend  — NestJS API (tashqariga ochiq emas, faqat web orqali)
 #   web      — Caddy: HTTPS + frontend statikasi + /api proksisi
+#   traccar  — mashinalardagi GPS trackerlar shu yerga ulanadi (5013)
 # ─────────────────────────────────────────────────────────────
 name: cleanet
 
@@ -73,9 +74,30 @@ services:
     depends_on:
       - backend
 
+  # Mashinalardagi GPS trackerlar. Tracker SMS bilan shu serverning IP'si va
+  # 5013 portiga yo'naltiriladi; Traccar har pozitsiyani backend'ga ICHKI
+  # tarmoqdan beradi (deploy/traccar.xml). Traccar'ning o'z veb-paneli (8082)
+  # tashqariga ochilmaydi — kerak bo'lsa: ssh -L 8082:localhost:8082 ...
+  # TRACKER_SECRET bo'sh bo'lsa backend nuqtalarni qabul qilmaydi.
+  traccar:
+    image: traccar/traccar:6.16
+    restart: unless-stopped
+    environment:
+      FORWARD_HEADER: 'X-Tracker-Secret: ${TRACKER_SECRET:-}'
+    ports:
+      # H02 protokoli (SinoTrack ST-901 va shunga o'xshashlar).
+      - '5013:5013'
+      - '5013:5013/udp'
+    volumes:
+      - ./traccar.xml:/opt/traccar/conf/traccar.xml:ro
+      - traccar_data:/opt/traccar/data
+    depends_on:
+      - backend
+
 volumes:
   postgres_data:
   uploads:
   recordings:
   caddy_data:
   caddy_config:
+  traccar_data:

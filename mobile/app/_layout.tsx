@@ -23,6 +23,7 @@ import { usePushNotifications } from '~/features/notifications/use-push-notifica
 // Fon vazifasi modul darajasida ro'yxatdan o'tishi shart (ilova yopiq bo'lganda ham).
 import '~/features/tracking/driver-location-task';
 import { useDriverTracking } from '~/features/tracking/use-driver-tracking';
+import { VehiclePickNudge } from '~/features/vehicles/VehiclePickNudge';
 import { useRealtimeStream } from '~/features/notifications/use-realtime-stream';
 import { ToastHost } from '~/components/ui';
 import { useLocaleStore } from '~/i18n/locale-store';
@@ -114,6 +115,7 @@ export default function RootLayout() {
           <RealtimeBridge />
           <PreferenceSync />
           <SubscriptionBlockSheet />
+          <VehiclePickNudge />
           <ToastHost />
         </QueryClientProvider>
       </SafeAreaProvider>

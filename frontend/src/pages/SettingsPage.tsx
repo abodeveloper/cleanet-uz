@@ -43,6 +43,7 @@ import {
   ScanFace,
   UserRoundCheck,
   CalendarCheck2,
+  Car,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth-store";
@@ -770,6 +771,7 @@ export function SettingsPage() {
       lossResolvePermissions: emptyActionForm(undefined, "loss_resolve"),
       itemRemovePermissions: emptyActionForm(undefined, "order_item_remove"),
       rulesEditPermissions: emptyActionForm(undefined, "rules_edit"),
+      vehicleManagePermissions: emptyActionForm(undefined, "vehicle_manage"),
       fieldRules: {
         intake_location: DEFAULT_FIELD_MODES.intake_location,
         drying_location: DEFAULT_FIELD_MODES.drying_location,
@@ -841,6 +843,10 @@ export function SettingsPage() {
         rulesEditPermissions: emptyActionForm(
           companyInfo.actionPermissions as StoredActionPermissions,
           "rules_edit",
+        ),
+        vehicleManagePermissions: emptyActionForm(
+          companyInfo.actionPermissions as StoredActionPermissions,
+          "vehicle_manage",
         ),
         fieldRules: readFieldRules(companyInfo.fieldRules),
         packagingRacks: readPackagingRacks(companyInfo.packagingRacks),
@@ -1739,6 +1745,28 @@ export function SettingsPage() {
                       <Controller
                         control={companyForm.control}
                         name="rulesEditPermissions"
+                        render={({ field }) => (
+                          <ActionPermissionSettingsCard
+                            value={field.value}
+                            onChange={field.onChange}
+                          />
+                        )}
+                      />
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <SectionHeader
+                      icon={Car}
+                      title={t("settings.company.vehicleManageRoles.title")}
+                      description={t(
+                        "settings.company.vehicleManageRoles.description",
+                      )}
+                    />
+                    <CardContent>
+                      <Controller
+                        control={companyForm.control}
+                        name="vehicleManagePermissions"
                         render={({ field }) => (
                           <ActionPermissionSettingsCard
                             value={field.value}

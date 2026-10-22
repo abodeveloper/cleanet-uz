@@ -87,6 +87,7 @@ function toFormValues(company: CompanyProfile): CompanySettingsFormData {
     lossResolvePermissions: emptyActionForm(stored, 'loss_resolve'),
     itemRemovePermissions: emptyActionForm(stored, 'order_item_remove'),
     rulesEditPermissions: emptyActionForm(stored, 'rules_edit'),
+    vehicleManagePermissions: emptyActionForm(stored, 'vehicle_manage'),
     fieldRules: {
       intake_location: (company.fieldRules?.intake_location ??
         'required') as 'off' | 'optional' | 'required',

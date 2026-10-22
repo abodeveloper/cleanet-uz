@@ -1,4 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { appToast } from '@/lib/app-toast';
+import type { VehicleInput } from '../types';
 import { driverTrackingApi } from '../api/driver-tracking.api';
 
 /** Telefon har 30 soniyada yuboradi — xarita ham shu ritmda yangilanadi. */
@@ -19,5 +21,126 @@ export function useDriverDayHistory(userId: string | null, date: string) {
     queryFn: () => driverTrackingApi.history(userId!, date),
     enabled: Boolean(userId),
     refetchInterval: LIVE_REFETCH_MS,
+  });
+}
+
+export function useVehicleDayHistory(id: string | null, date: string) {
+  return useQuery({
+    queryKey: ['driver-tracking', 'vehicle-history', id, date],
+    queryFn: () => driverTrackingApi.vehicleHistory(id!, date),
+    enabled: Boolean(id),
+    refetchInterval: LIVE_REFETCH_MS,
+  });
+}
+
+/** Sozlash oynasi ochiq turganda — tracker birinchi signalini kutadi. */
+export function useVehicles(enabled: boolean) {
+  return useQuery({
+    queryKey: ['driver-tracking', 'vehicles'],
+    queryFn: driverTrackingApi.vehicles,
+    enabled,
+    refetchInterval: 10_000,
+  });
+}
+
+export function useVehicleTrackerSetup(enabled: boolean) {
+  return useQuery({
+    queryKey: ['driver-tracking', 'vehicle-setup'],
+    queryFn: driverTrackingApi.vehicleSetup,
+    enabled,
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useSaveVehicle() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string | null; input: VehicleInput }) =>
+      driverTrackingApi.saveVehicle(v.id, v.input),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['driver-tracking'] });
+      appToast.success('vehicles.toast.saved');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useArchivedVehicles(enabled: boolean) {
+  return useQuery({
+    queryKey: ['driver-tracking', 'vehicles', 'archived'],
+    queryFn: driverTrackingApi.archivedVehicles,
+    enabled,
+  });
+}
+
+export function useArchiveVehicle() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: driverTrackingApi.archiveVehicle,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['driver-tracking'] });
+      appToast.success('vehicles.toast.archived');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useRestoreVehicle() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: driverTrackingApi.restoreVehicle,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['driver-tracking'] });
+      appToast.success('vehicles.toast.restored');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useAssignVehicleDriver() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; driverId: string | null }) =>
+      driverTrackingApi.assignVehicleDriver(v.id, v.driverId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['driver-tracking'] });
+      appToast.success('vehicles.toast.driverChanged');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+const MY_VEHICLE_KEY = ['driver-tracking', 'mine'] as const;
+
+export function useMyVehicle(enabled: boolean) {
+  return useQuery({
+    queryKey: MY_VEHICLE_KEY,
+    queryFn: driverTrackingApi.myVehicle,
+    enabled,
+  });
+}
+
+export function usePickMyVehicle() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vehicleId: string | null) => driverTrackingApi.pickMyVehicle(vehicleId),
+    onSuccess: (data) => {
+      qc.setQueryData(MY_VEHICLE_KEY, data);
+      qc.invalidateQueries({ queryKey: ['driver-tracking'] });
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useReleaseMyVehicle() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: driverTrackingApi.releaseMyVehicle,
+    onSuccess: (data) => {
+      qc.setQueryData(MY_VEHICLE_KEY, data);
+      qc.invalidateQueries({ queryKey: ['driver-tracking'] });
+      appToast.success('vehicles.mine.released');
+    },
+    onError: appToast.fromError,
   });
 }

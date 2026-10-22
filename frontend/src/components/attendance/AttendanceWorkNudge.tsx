@@ -11,8 +11,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import {
+  holdWorkNudge,
   onCheckInRequired,
   onWorkStarted,
+  releaseWorkNudge,
   shouldNudgeWorkStart,
   useAttendanceMe,
   type CheckInBlockReason,
@@ -41,14 +43,29 @@ export function AttendanceWorkNudge({ enabled }: { enabled: boolean }) {
   const lastNudged = useRef<number | null>(null);
   const refetch = useRef(me.refetch);
   refetch.current = me.refetch;
+  // Navbatdagi boshqa savol (mashina) shu oyna va belgilash ekrani yopilguncha kutadi.
+  const holding = useRef(false);
+  const release = () => {
+    if (!holding.current) return;
+    holding.current = false;
+    releaseWorkNudge();
+  };
 
   useEffect(() => {
     if (!enabled) return;
     return onWorkStarted(() => {
+      // Javob kelguncha navbat band — mashina savoli bundan oldin ochilmasin.
+      if (!holding.current) {
+        holding.current = true;
+        holdWorkNudge();
+      }
       // Boshqa qurilmada belgilagan bo'lishi mumkin — eski keshga ishonmaymiz.
       void refetch.current().then(({ data }) => {
         const now = Date.now();
-        if (!shouldNudgeWorkStart(data, lastNudged.current, now)) return;
+        if (!shouldNudgeWorkStart(data, lastNudged.current, now)) {
+          release();
+          return;
+        }
         lastNudged.current = now;
         setBlocked(null);
         setOpen(true);
@@ -64,6 +81,11 @@ export function AttendanceWorkNudge({ enabled }: { enabled: boolean }) {
       setOpen(true);
     });
   }, [enabled]);
+
+  useEffect(() => {
+    if (!open && !checking) release();
+  }, [open, checking]);
+  useEffect(() => release, []);
 
   // To'siq oynasi `me` hali kelmagan bo'lsa ham chiqadi — xato toast'i
   // o'chirilgan, aks holda odam hech qanday javob ko'rmasdi.

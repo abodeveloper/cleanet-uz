@@ -2,16 +2,21 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Link } from 'react-router-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Maximize2, Minimize2, Phone, Route, ScanSearch } from 'lucide-react';
+import { Car, Maximize2, Minimize2, Phone, Route, ScanSearch } from 'lucide-react';
 import {
   driverMapState,
   minutesSince,
   sortDriversForMap,
   useDriverDayHistory,
   useDriversLive,
+  useVehicleDayHistory,
+  vehicleMapState,
   type DriverMapState,
   type LiveDriver,
+  type Vehicle,
 } from '@/modules/driver-tracking';
+import { VEHICLE_BG, vehicleIcon } from '@/components/vehicles/vehicle-marker';
+import { vehicleStatus } from '@/components/vehicles/vehicle-status';
 import { InfoCallout, LoadingState } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -29,6 +34,9 @@ const STATE_BG: Record<DriverMapState, string> = {
   noSignal: 'bg-amber-500',
   idle: 'bg-slate-400',
 };
+
+/** Ro'yxat va xaritada tanlangan narsa: haydovchi (telefon) yoki mashina (tracker). */
+type Selection = { kind: 'driver' | 'vehicle'; id: string } | null;
 
 /** Yo'l chizig'i — brend yashili (Leaflet CSS o'zgaruvchisini o'qimaydi). */
 const ROUTE_COLOR = '#10b981';
@@ -86,23 +94,54 @@ export function DriversMap() {
   const { t } = useTranslation();
   const { data, isLoading } = useDriversLive();
   const now = useNow();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selection, setSelection] = useState<Selection>(null);
   const [expanded, setExpanded] = useState(false);
-  const history = useDriverDayHistory(selectedId, todayKey());
+  const selectedId = selection?.kind === 'driver' ? selection.id : null;
+  const selectedVehicleId = selection?.kind === 'vehicle' ? selection.id : null;
+  const setSelectedId = (id: string) => setSelection({ kind: 'driver', id });
+  const driverHistory = useDriverDayHistory(selectedId, todayKey());
+  const vehicleHistory = useVehicleDayHistory(selectedVehicleId, todayKey());
+  const history = selection?.kind === 'vehicle' ? vehicleHistory : driverHistory;
 
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const driversLayer = useRef<L.LayerGroup | null>(null);
+  const vehiclesLayer = useRef<L.LayerGroup | null>(null);
   const routeLayer = useRef<L.LayerGroup | null>(null);
   const workshopLayer = useRef<L.LayerGroup | null>(null);
   const fittedOnce = useRef(false);
 
-  const drivers = useMemo(
-    () => sortDriversForMap(data?.drivers ?? [], now),
-    [data, now],
+  // Trackerli mashinaga biriktirilgan haydovchi mashina orqali ko'rinadi —
+  // telefon nuqtasi ham chizilsa bitta odam xaritada ikki joyda turardi.
+  const vehicles = useMemo(
+    () => (data?.vehicles ?? []).filter((v) => v.tracker),
+    [data],
   );
+  const driverById = useMemo(
+    () => new Map((data?.drivers ?? []).map((d) => [d.id, d])),
+    [data],
+  );
+  const drivers = useMemo(() => {
+    const inVehicle = new Set(vehicles.map((v) => v.driver?.id).filter(Boolean));
+    return sortDriversForMap(
+      (data?.drivers ?? []).filter((d) => !inVehicle.has(d.id)),
+      now,
+    );
+  }, [data, vehicles, now]);
   const workshop = data?.company.location ?? null;
   const selected = drivers.find((d) => d.id === selectedId) ?? null;
+  const selectedVehicle = vehicles.find((v) => v.id === selectedVehicleId) ?? null;
+  /** Tanlangan narsaning boradigan buyurtmalari va joyi — xaritadagi chiziqlar uchun. */
+  const focus = selected
+    ? { orders: selected.orders, from: selected.onRoad ? selected.last : null }
+    : selectedVehicle
+      ? {
+          orders: selectedVehicle.driver
+            ? (driverById.get(selectedVehicle.driver.id)?.orders ?? [])
+            : [],
+          from: selectedVehicle.last,
+        }
+      : null;
 
   useEffect(() => {
     if (!container) return;
@@ -118,6 +157,7 @@ export function DriversMap() {
     routeLayer.current = L.layerGroup().addTo(map);
     workshopLayer.current = L.layerGroup().addTo(map);
     driversLayer.current = L.layerGroup().addTo(map);
+    vehiclesLayer.current = L.layerGroup().addTo(map);
     mapRef.current = map;
     const onResize = () => safeInvalidateMapSize(map);
     window.addEventListener('resize', onResize);
@@ -162,43 +202,65 @@ export function DriversMap() {
     }
   }, [drivers, selectedId, now, container]);
 
-  // Tanlangan haydovchi: bugungi yo'li va boradigan mijozlari.
+  // Mashinalar — tracker 24 soat yuboradi, oxirgi joyi bor hammasi.
+  useLayoutEffect(() => {
+    const layer = vehiclesLayer.current;
+    if (!layer) return;
+    layer.clearLayers();
+    for (const v of vehicles) {
+      if (!v.last) continue;
+      const isSelected = v.id === selectedVehicleId;
+      const state = vehicleMapState(v.last, now);
+      L.marker([v.last.lat, v.last.lng], {
+        icon: vehicleIcon(v, state, isSelected),
+        keyboard: false,
+        zIndexOffset: isSelected ? 2000 : state === 'moving' ? 1000 : 0,
+      })
+        .on('click', () => setSelection({ kind: 'vehicle', id: v.id }))
+        .addTo(layer);
+    }
+  }, [vehicles, selectedVehicleId, now, container]);
+
+  // Tanlangan haydovchi yoki mashina: bugungi yo'li va boradigan mijozlari.
   useEffect(() => {
     const layer = routeLayer.current;
     if (!layer) return;
     layer.clearLayers();
-    if (!selected) return;
+    if (!focus) return;
     const path = (history.data?.points ?? []).map((p) => [p.lat, p.lng] as LatLng);
     if (path.length > 1) {
       L.polyline(path, { color: ROUTE_COLOR, weight: 4, opacity: 0.85 }).addTo(layer);
     }
-    for (const o of selected.orders) {
+    for (const o of focus.orders) {
       if (o.customerLat == null || o.customerLng == null) continue;
       L.marker([o.customerLat, o.customerLng], {
         icon: destinationIcon(o.orderNumber),
         keyboard: false,
       }).addTo(layer);
-      if (selected.last && selected.onRoad) {
+      if (focus.from) {
         L.polyline(
           [
-            [selected.last.lat, selected.last.lng],
+            [focus.from.lat, focus.from.lng],
             [o.customerLat, o.customerLng],
           ],
           { color: '#0284c7', weight: 2, dashArray: '6 6', opacity: 0.8 },
         ).addTo(layer);
       }
     }
-  }, [selected, history.data, container]);
+    // `focus` har renderda yangi obyekt — kalit sifatida tanlov va ma'lumot.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected, selectedVehicle, driverById, history.data, container]);
 
   const fitAll = useCallback(() => {
     const map = mapRef.current;
     if (!map) return;
     const all: LatLng[] = drivers.filter((d) => d.last).map((d) => [d.last!.lat, d.last!.lng]);
+    for (const v of vehicles) if (v.last) all.push([v.last.lat, v.last.lng]);
     if (workshop) all.push([workshop.lat, workshop.lng]);
     if (all.length === 0) return;
     if (all.length === 1) map.setView(all[0], 14);
     else map.fitBounds(L.latLngBounds(all), { padding: [48, 48], maxZoom: 15 });
-  }, [drivers, workshop]);
+  }, [drivers, vehicles, workshop]);
 
   // Birinchi ma'lumotda hammasini sig'diramiz; keyingi yangilanishlar
   // xaritani SILJITMAYDI — odam yaqinlashtirib qarab turgan bo'lishi mumkin.
@@ -212,12 +274,19 @@ export function DriversMap() {
   // faqat haydovchiga yaqinlashilsa mijoz ekrandan chiqib ketardi.
   const focusDriver = (d: LiveDriver) => {
     setSelectedId(d.id);
+    fitTo(d.orders, d.last);
+  };
+  const focusVehicle = (v: Vehicle) => {
+    setSelection({ kind: 'vehicle', id: v.id });
+    fitTo(v.driver ? (driverById.get(v.driver.id)?.orders ?? []) : [], v.last);
+  };
+  const fitTo = (orders: LiveDriver['orders'], last: { lat: number; lng: number } | null) => {
     const map = mapRef.current;
     if (!map) return;
-    const pts: LatLng[] = d.orders
+    const pts: LatLng[] = orders
       .filter((o) => o.customerLat != null && o.customerLng != null)
       .map((o) => [o.customerLat!, o.customerLng!]);
-    if (d.last) pts.push([d.last.lat, d.last.lng]);
+    if (last) pts.push([last.lat, last.lng]);
     if (pts.length === 1) map.setView(pts[0], Math.max(map.getZoom(), 15));
     else if (pts.length > 1) map.fitBounds(L.latLngBounds(pts), { padding: [60, 60], maxZoom: 16 });
   };
@@ -253,13 +322,26 @@ export function DriversMap() {
         )}
       >
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border/50 px-4 py-3">
-          <p className="text-sm font-medium">
-            {isLoading
-              ? t('common.loading')
-              : drivers.length === 0
-                ? t('driverTracking.noDrivers')
-                : t('driverTracking.summary', { onRoad, total: drivers.length })}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="text-sm font-medium">
+              {isLoading
+                ? t('common.loading')
+                : drivers.length === 0 && vehicles.length === 0
+                  ? t('driverTracking.noDrivers')
+                  : vehicles.length > 0
+                    ? t('vehicles.summary', {
+                        moving: vehicles.filter((v) => vehicleMapState(v.last, now) === 'moving').length,
+                        total: vehicles.length,
+                      })
+                    : t('driverTracking.summary', { onRoad, total: drivers.length })}
+            </p>
+            <Button type="button" size="sm" variant="outline" className="h-7" asChild>
+              <Link to="/vehicles">
+                <Car className="size-3.5" />
+                {t('vehicles.manage')}
+              </Link>
+            </Button>
+          </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
             {(['live', 'stale', 'idle'] as const).map((s) => (
               <span key={s} className="inline-flex items-center gap-1.5">
@@ -271,7 +353,8 @@ export function DriversMap() {
         </div>
 
         <div className={cn('grid lg:grid-cols-[1fr_320px]', expanded && 'min-h-0 flex-1')}>
-          <div className={cn('relative', expanded ? 'min-h-[50vh]' : 'h-[60vh] min-h-[380px]')}>
+          {/* `isolate` — Leaflet va tugmalarning z-index'i shu yerda qolsin, oyna ustiga chiqmasin. */}
+          <div className={cn('relative isolate', expanded ? 'min-h-[50vh]' : 'h-[60vh] min-h-[380px]')}>
             {/* Sinf O'ZGARMAS — Leaflet o'z sinflarini qo'shadi (mijozlar xaritasidagi xato). */}
             <div ref={setContainer} className="absolute inset-0 z-0" />
             <div className="absolute right-3 top-3 z-[500] flex gap-2">
@@ -313,13 +396,24 @@ export function DriversMap() {
               expanded ? 'max-h-[40vh] lg:max-h-none' : 'lg:max-h-[60vh]',
             )}
           >
+            {vehicles.map((v) => (
+              <VehicleRow
+                key={v.id}
+                vehicle={v}
+                orders={v.driver ? (driverById.get(v.driver.id)?.orders ?? []) : []}
+                now={now}
+                selected={v.id === selectedVehicleId}
+                distanceKm={v.id === selectedVehicleId ? vehicleHistory.data?.distanceKm ?? null : null}
+                onSelect={() => focusVehicle(v)}
+              />
+            ))}
             {drivers.map((d) => (
               <DriverRow
                 key={d.id}
                 driver={d}
                 now={now}
                 selected={d.id === selectedId}
-                distanceKm={d.id === selectedId ? history.data?.distanceKm ?? null : null}
+                distanceKm={d.id === selectedId ? driverHistory.data?.distanceKm ?? null : null}
                 onSelect={() => focusDriver(d)}
               />
             ))}
@@ -327,9 +421,13 @@ export function DriversMap() {
         </div>
       </Card>
 
-      {!expanded && (noSignal > 0 || drivers.length > 0) ? (
+      {!expanded && (noSignal > 0 || drivers.length > 0 || vehicles.length > 0) ? (
         <InfoCallout tone="info">
-          {noSignal > 0 ? t('driverTracking.noSignalHint') : t('driverTracking.privacyHint')}
+          {noSignal > 0
+            ? t('driverTracking.noSignalHint')
+            : vehicles.length > 0
+              ? t('vehicles.privacyHint')
+              : t('driverTracking.privacyHint')}
         </InfoCallout>
       ) : null}
     </div>
@@ -403,6 +501,99 @@ function DriverRow({
             {status}
           </span>
           {driver.orders.map((o) => (
+            <Link
+              key={o.id}
+              to={`/orders/${o.id}`}
+              onClick={(e) => e.stopPropagation()}
+              className="block truncate text-xs text-foreground/80 hover:underline"
+            >
+              #{o.orderNumber} · {t(`driverTracking.phase.${o.phase}`)}
+              {o.customerName ? ` · ${o.customerName}` : ''}
+            </Link>
+          ))}
+          {selected && distanceKm != null && distanceKm > 0 ? (
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Route className="size-3.5" />
+              {t('driverTracking.todayDistance', { km: String(distanceKm).replace('.', ',') })}
+            </span>
+          ) : null}
+        </span>
+      </div>
+    </li>
+  );
+}
+
+function VehicleRow({
+  vehicle,
+  orders,
+  now,
+  selected,
+  distanceKm,
+  onSelect,
+}: {
+  vehicle: Vehicle;
+  orders: LiveDriver['orders'];
+  now: number;
+  selected: boolean;
+  distanceKm: number | null;
+  onSelect: () => void;
+}) {
+  const { t } = useTranslation();
+  const { state, text: status, attention } = vehicleStatus(t, vehicle, now);
+
+  return (
+    <li>
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={onSelect}
+        onKeyDown={(e) => (e.key === 'Enter' ? onSelect() : undefined)}
+        className={cn(
+          'flex w-full cursor-pointer gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/50',
+          selected && 'bg-primary/5',
+        )}
+      >
+        <span
+          className={cn(
+            'flex size-9 shrink-0 items-center justify-center rounded-lg text-white',
+            VEHICLE_BG[state],
+          )}
+        >
+          <Car className="size-4" />
+        </span>
+        <span className="min-w-0 flex-1 space-y-1">
+          <span className="flex items-center justify-between gap-2">
+            <span className="truncate text-sm font-semibold">
+              {vehicle.name}
+              {vehicle.plateNumber ? (
+                <span className="ml-1.5 font-mono text-xs font-normal text-muted-foreground">
+                  {vehicle.plateNumber}
+                </span>
+              ) : null}
+            </span>
+            {vehicle.driver ? (
+              <a
+                href={`tel:${vehicle.driver.phone}`}
+                onClick={(e) => e.stopPropagation()}
+                aria-label={t('common.actions.call')}
+                className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <Phone className="size-3.5" />
+              </a>
+            ) : null}
+          </span>
+          {vehicle.driver ? (
+            <span className="block truncate text-xs text-foreground/80">{vehicle.driver.fullName}</span>
+          ) : null}
+          <span
+            className={cn(
+              'block text-xs',
+              attention ? 'text-amber-600' : 'text-muted-foreground',
+            )}
+          >
+            {status}
+          </span>
+          {orders.map((o) => (
             <Link
               key={o.id}
               to={`/orders/${o.id}`}

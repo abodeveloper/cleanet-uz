@@ -31,6 +31,30 @@ export function onWorkStarted(listener: Listener): () => void {
   };
 }
 
+// ── Oynalar navbati ─────────────────────────────────────────────────
+// Bir ish boshlanishida bir nechta savol bo'lishi mumkin (davomat va
+// haydovchidan «qaysi mashinadasiz?»). Ikkalasi bir vaqtda ochilsa ustma-ust
+// chiqardi — shuning uchun BIRIN-KETIN: band oyna `holdWorkNudge` qiladi,
+// yopilganda `releaseWorkNudge`; keyingisi `whenWorkNudgeIdle` bilan kutadi.
+
+let nudgeHolds = 0;
+const idleWaiters: Listener[] = [];
+
+export function holdWorkNudge(): void {
+  nudgeHolds += 1;
+}
+
+export function releaseWorkNudge(): void {
+  nudgeHolds = Math.max(0, nudgeHolds - 1);
+  if (nudgeHolds > 0) return;
+  for (const waiter of idleWaiters.splice(0)) waiter();
+}
+
+export function whenWorkNudgeIdle(run: Listener): void {
+  if (nudgeHolds === 0) run();
+  else idleWaiters.push(run);
+}
+
 /** «Keyinroq» bosilgandan keyin qancha vaqt qayta so'ralmaydi. */
 export const WORK_NUDGE_SNOOZE_MS = 60 * 60_000;
 

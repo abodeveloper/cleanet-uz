@@ -3674,9 +3674,9 @@ rad etadi; mijoz Mini App'i bundan mustasno.
 
 ## Haydovchi joyini kuzatish — telefondan, FAQAT yo'lda
 
-Haydovchining joyi uning telefonidagi Cleanet ilovasidan keladi (treker
-EMAS — u keyingi bosqich, Traccar orqali; xarita va tarix shu bo'lib
-qoladi). Rahbar/menejer/operator «Operatsiyalar → Logistika → Xaritada»
+Haydovchining joyi uning telefonidagi Cleanet ilovasidan keladi. Mashinaga
+o'rnatilgan GPS tracker — alohida manba (pastdagi «Mashinalar»), xarita
+ikkalasini birga chizadi. Rahbar/menejer/operator «Operatsiyalar → Logistika → Xaritada»
 (`/operations/logistics?view=map`, `DriversMap`) da ko'radi.
 
 **QACHON — «A variant», foydalanuvchi bilan kelishilgan:** faqat haydovchi
@@ -3686,6 +3686,9 @@ haydovchi vazifalari bilan AYNAN bir filtrdan (`applyDriverTasksPhaseFilter`)
 — ikkinchi qoida yozilsa «Yo'lda» turgan buyurtma xaritada ko'rinmasdi.
 «Tayinlangan» kirmaydi. Butun smena («B variant») kerak bo'lsa faqat shu
 qaror o'zgaradi.
+
+**Haydovchi trackerli mashinada bo'lsa telefon JIM** — joyni tracker beradi
+(pastdagi «Bitta haydovchi — bitta joy manbai»).
 
 **Qaror SERVERDA, telefon faqat bajaradi.** Telefon `GET /driver-tracking/me`
 so'raydi (45 s, ilovaga qaytganda va har muvaffaqiyatli amaldan keyin);
@@ -3714,6 +3717,128 @@ yangilanishda SILJIMAYDI (faqat birinchi yuklashda sig'diriladi).
 Korxona belgisi mijozlar xaritasi bilan bitta (`components/maps/map-markers.ts`).
 Guardlar: `driver-tracking/driver-tracking-rules.spec.ts`,
 frontend `modules/driver-tracking/utils/driver-freshness.spec.ts`.
+
+### Mashinalar — GPS tracker, 24 soat
+
+Zanjir: tracker (SIM, 4G) → **Traccar** (`deploy/docker-compose.yml`,
+`deploy/traccar.xml`; port 5013 — H02, SinoTrack ST-901) → ichki tarmoqdan
+`POST /vehicle-tracking/traccar` (JSON forwarding, sir `X-Tracker-Secret` =
+`TRACKER_SECRET`) → `vehicles` (`last_*` — oxirgi joy) +
+`vehicle_location_points`. Protokolni o'zimiz yozmaymiz: Traccar 200+
+qurilmani tushunadi, boshqa marka olinsa kod o'zgarmaydi. Traccar'da
+qurilmani qo'lda ro'yxatga olish shart emas (`registerUnknown`) — mashina
+Cleanet'da `tracker_id` (yorliqdagi «ID») bo'yicha topiladi, notanish
+tracker jim tashlanadi. `TRACKER_SECRET` bo'sh bo'lsa nuqta qabul
+qilinmaydi va oyna «serverda yoqilmagan» deydi.
+
+- **«Faqat yo'lda» qoidasi bu yerga TAALLUQLI EMAS** — tracker odamni emas,
+  korxona mulkini kuzatadi va 24 soat ishlaydi (foydalanuvchiga tavsiya
+  qilingan; boshqacha so'ralsa qaror `liveRows` da).
+- **Tracker IXTIYORIY va mashinaning maydoni EMAS** — o'rnatish yozuvi
+  (`vehicle_trackers`, `VehicleTracker`: qurilma ID, SIM raqami,
+  `installed_at` / `removed_at`). Ochiq qator — hozir o'rnatilgani; tracker
+  almashtirilsa yoki yechilsa eski qator yopiladi (tarix qoladi), oxirgi
+  joy tozalanadi. Bitta qurilma platformada bitta ochiq qator (unikal
+  indeks). Traccar nuqtasi OCHIQ o'rnatish orqali mashinaga yoziladi —
+  yechilgan qurilmaniki qabul qilinmaydi. **Trackersiz mashina — oddiy
+  holat** (`noTracker`): xaritada yo'q, ro'yxatda «Trackersiz», haydovchi
+  navbati ishlaydi, «Diqqat kerak» ga KIRMAYDI. «Ulanmoqda» (tracker bor,
+  signal yo'q) birinchi sutkada ham oddiy (`TRACKER_CONNECT_GRACE_MS`),
+  undan keyin diqqat. Avval trackersiz mashina «diqqat» sanalardi —
+  foydalanuvchi buni tartibsizlik deb ko'rsatgan. Holat qoidasi va filtr
+  sanog'i bitta joyda (`vehicle-status.ts`).
+- **O'chirish YO'Q — arxiv** (`vehicles.archived_at`, `POST
+  /vehicles/:id/archive|restore`): haydovchi navbati yopiladi, tracker
+  yechiladi, yo'l va haydovchilar tarixi qoladi. Arxiv — ro'yxat oxiridagi
+  «Arxivdagi mashinalar» (`/vehicles/archive`).
+- **Huquq — sozlanadigan amal `VEHICLE_MANAGE`** («Mashinalarni boshqarish
+  huquqi», default rahbar + menejer, sozlamada operator): qo'shish,
+  tahrir, arxiv, haydovchiga berish va (keyin) mashina xabarlari
+  qabul qiluvchilari. Ko'rish — logistikani ko'radiganlar; haydovchi o'z
+  mashinasini doim o'zi tanlaydi. To'rt ulash: endpoint
+  (`@RequiresAction`), menyu/sahifa (`canManageVehicles`), bildirishnoma
+  (hali xabar yo'q), AI bilim bazasi.
+- **Haydovchi mashinaga DOIMIY bog'lanmaydi — VAQT jurnali**
+  (`vehicle_assignments`, `VehicleAssignment`). Bu biznesda bir mashinani
+  kun ichida bir necha odam haydaydi, haydovchi kasal bo'lsa boshqasi oladi
+  (foydalanuvchi ko'rsatgan); `vehicles.driver_id` maydoni shuning uchun
+  olib tashlangan. Ochiq qator (`ended_at IS NULL`) — hozir haydayotgan
+  odam; bir mashinada bitta, bir haydovchida bitta ochiq qator (qisman
+  unikal indekslar). Almashtirish — `POST /vehicles/:id/driver`
+  (`assignDriver`, mashina qulfi ostida): eski qator yopiladi, haydovchi
+  boshqa mashinada bo'lsa o'sha qator ham; o'chirilmaydi. Mashina
+  panelida «Hozir haydayapti · 10:30 dan beri» + «Almashtirish»
+  (`VehicleDriverSection`, mashinani ko'radigan hamma — operator ham) va
+  «Bugun kim haydadi»: oraliq, haydovchi, km — kunlik yo'l jurnal bo'yicha
+  bo'linadi (`splitRouteByDrivers`); hech kim belgilanmagan paytdagi km
+  ALOHIDA sariq qator (ruxsatsiz yurish yashirilmasin). Mashina formasida
+  haydovchi maydoni YO'Q.
+- **Haydovchi o'zi tanlaydi — «Bugun qaysi mashinadasiz?»** (web VA mobil,
+  qoida bitta: `GET|POST /vehicles/mine`, `POST /vehicles/mine/release`).
+  Kunning birinchi ISH amalidan keyin (umumiy api qatlamidagi
+  `announceWorkStarted` — davomat bilan bir signal) bir marta so'raladi;
+  ishni TO'SMAYDI. So'rash qarori serverda (`shouldAskVehicle`): mashina
+  bor, ochiq navbat yo'q va bugun javob bermagan (`users.vehicle_answered_on`
+  — «Mashinasiz» ham javob, aks holda web va telefonda qayta-qayta chiqardi).
+  Oxirgi haydagan mashina oldindan tanlangan (`suggestVehicleId`), band
+  mashina ham tanlanadi — kim haydayotgani yoziladi va unga o'tadi;
+  «Mashinasiz» (shaxsiy mashina / piyoda) varianti bor — aks holda odam
+  yolg'on mashina tanlardi. Tartib umumiy (`orderPickOptions`).
+  **Oynalar NAVBAT bilan** (`holdWorkNudge` / `whenWorkNudgeIdle`,
+  `work-start-nudge.ts`): davomat oynasi ochiq bo'lsa mashina savoli u
+  yopilgach chiqadi — ikkalasi ustma-ust chiqqan bo'lardi. Vazifalar
+  ekrani tepasida «Mashinam: … · 08:10 dan beri» + «Almashtirish» /
+  «Topshirish» (`MyVehicleStrip`, web va mobil). Topshirilmagan navbat
+  o'sha kunning OXIRIDA o'zi yopiladi (`closeStaleAssignments`, har 10
+  daqiqa) — aks holda ertangi «kim haydadi» yolg'on bo'lardi.
+  Hali YO'Q: band mashinani olganda operatorga xabar, davomatdagi «Ishdan
+  ketdim» bilan navbatni yopish.
+- **Bitta haydovchi — BITTA joy manbai** (`vehicleCoversDriver`,
+  foydalanuvchi bilan kelishilgan). Haydovchi ISHLAYOTGAN trackerli
+  mashinada bo'lsa (ochiq navbat + oxirgi signal 15 daqiqadan yangi)
+  telefon kuzatuvi to'xtaydi: `GET /driver-tracking/me` → `track: false`,
+  `POST /driver-tracking/points` yozmaydi. Ikkalasi birga ishlasa xaritada
+  bitta odam ikki nuqta, ikki xil km va bekorga o'tirgan telefon bo'lardi;
+  tracker ishonchliroq. Telefon — ZAXIRA: mashinasiz haydovchi, trackersiz
+  mashina yoki tracker 15 daqiqa jim qolsa (`TRACKER_SILENCE_FALLBACK_MS`)
+  o'zi yoqiladi, signal qaytsa o'zi to'xtaydi. Mobil ilova o'zgarmagan —
+  qaror serverda. «Telefon va tracker birga yurganini ko'rib taklif
+  qilish» ATAYLAB rejadan olib tashlangan: haydovchi mashinasini o'zi
+  tanlaydi, taklif esa ikkala manbani doim yoqiq ushlashni talab qilardi.
+  Hozir haydayotgan haydovchi xaritada MASHINA orqali ko'rinadi (telefon
+  nuqtasi chizilmaydi — bitta odam ikki joyda turardi), buyurtmalari
+  mashina qatorida.
+- Takror nuqta yozilmaydi (`(vehicle_id, recorded_at)` unikal, `orIgnore`),
+  xotiradan kechikib kelgan eski nuqta `last_*` ni orqaga qaytarmaydi
+  (`isNewerFix` + bazadagi shart). `valid: false` (GPS joy topmagan)
+  yozilmaydi. Tezlik Traccar'da UZEL — m/s ga o'giriladi.
+- Holat (`vehicleMapState`): to'xtab turgan mashina kam yuborishi NORMAL,
+  shuning uchun «signal uzildi» faqat YURIB turgan mashinada (10 daqiqa),
+  «signal yo'q» — bir sutkadan keyin. Taxmin qilinmaydi.
+- **Alohida bo'lim — «Operatsiyalar → Mashinalar»** (`/vehicles/:id?`,
+  `VehiclesPage`; ko'rish — logistika xaritasini ko'radiganlar, qo'shish va
+  tahrir — rahbar va menejer: `canManageVehicles`). Shakl tizimning boshqa
+  sahifalari kabi: `PageHeader` + «Mashina qo'shish» tugmasi, to'rtta
+  `MetricCard` (Jami / Yuryapti / Turibdi / Diqqat kerak — bosilsa FILTR,
+  xarita ham, ro'yxat ham; son va filtr bitta qoidadan —
+  `matchesVehicleFilter`), ostida chapda xarita (`FleetMap`), o'ngda panel
+  uch holatda — ro'yxat (tepasida faqat QIDIRUV; qo'shish va filtrni bitta
+  qatorga tiqish rad etilgan) →
+  mashina (holat, 4 raqam, haydovchi, qurilma; signal kelguncha ulash
+  qadamlari va TO'LIQ ko'rinadigan SMS buyrug'i) → forma (qo'shish/tahrir).
+  Holat URL'da (`/vehicles/new`, `?edit=1`). Marshrut BITTA (`:id?`) —
+  ikkita bo'lsa ro'yxat ↔ mashina o'tishida xarita qayta yaratilardi.
+  Tarixi: avval xarita ichidagi modal, keyin ro'yxat + alohida sahifa +
+  modal forma edi — foydalanuvchi ikkalasini ham «chalkash / yoqmadi» deb
+  rad etgan. Holat matni BITTA joyda (`components/vehicles/vehicle-status.ts`:
+  `text` — to'liq, `short` — ro'yxat), logistika xaritasi ham shuni
+  ishlatadi. Menyu bandi faqat `NavFlags.vehicles === true` (web) — mobil
+  ekrani yo'q.
+- Nuqtalar telefon nuqtalari bilan bir xil 30 kun saqlanadi.
+- Hali YO'Q: mobil ilovada mashinalar, Traccar ma'lumot bazasi o'z H2
+  faylida (o'sib boradi — ko'p tracker bo'lsa Postgres'ga o'tkazish).
+Guardlar: `driver-tracking/vehicle-tracking-rules.spec.ts`, frontend
+`modules/driver-tracking/utils/vehicle-state.spec.ts`.
 
 ## Demo avatarlar — chizilgan, surat EMAS
 

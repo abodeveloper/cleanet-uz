@@ -119,6 +119,7 @@ const PAGES: PageDef[] = [
     label: 'Logistika',
     roles: ADMIN_OP,
   },
+  { href: '/vehicles', label: 'Mashinalar', roles: ADMIN_OP },
   { href: '/finance/income', label: 'Kirim', roles: ADMIN_CASH },
   {
     href: '/finance/expenses',
@@ -271,6 +272,7 @@ const PREFIX_TO_HREF: Record<string, string> = {
   '/orders': '/orders',
   '/orders/new': '/orders/new',
   '/order-requests': '/order-requests',
+  '/vehicles': '/vehicles',
   '/customers': '/customers',
   '/debtors': '/debtors',
   '/tasks': '/tasks',
