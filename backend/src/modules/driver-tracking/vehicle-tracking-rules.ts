@@ -234,6 +234,8 @@ export const VEHICLE_EVENT_KINDS = [
   'lowBattery',
   'offline',
   'online',
+  // Tracker yubormaydi — Cleanet o'zi yozadi (korxona ish vaqti sozlamasi).
+  'afterHours',
 ] as const;
 export type VehicleEventKind = (typeof VEHICLE_EVENT_KINDS)[number];
 

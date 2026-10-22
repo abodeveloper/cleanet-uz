@@ -52,6 +52,26 @@ export function useVehicleTrackerSetup(enabled: boolean) {
   });
 }
 
+export function useVehicleRules(enabled: boolean) {
+  return useQuery({
+    queryKey: ['driver-tracking', 'vehicle-rules'],
+    queryFn: driverTrackingApi.vehicleRules,
+    enabled,
+  });
+}
+
+export function useSaveVehicleRules() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: driverTrackingApi.saveVehicleRules,
+    onSuccess: (rules) => {
+      qc.setQueryData(['driver-tracking', 'vehicle-rules'], rules);
+      appToast.success('vehicles.rules.saved');
+    },
+    onError: appToast.fromError,
+  });
+}
+
 export function useSaveVehicle() {
   const qc = useQueryClient();
   return useMutation({

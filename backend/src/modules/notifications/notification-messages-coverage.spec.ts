@@ -150,6 +150,16 @@ const SAMPLE: Record<string, string> = {
   period: '22 — 28 sentabr',
   pot: '150 000',
   percent: '60',
+  // Ertalabki biznes tahlili: jiddiy va e'tibor talab qiladigan muammolar soni.
+  critical: '2',
+  warning: '3',
+  // Mashinalar: nom · raqam, tezlik va chegara (km/soat).
+  vehicle: 'Damas · 01 A 123 BC',
+  speed: '96',
+  limit: '80',
+  // AI kuzatuvi: holat nomi kod bo'lib keladi, renderer tilga o'giradi.
+  stage: 'Yuvilmoqda',
+  toStage: 'Yuvildi',
 };
 
 function fillSample(template: string): string {

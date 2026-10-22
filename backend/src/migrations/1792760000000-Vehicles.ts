@@ -124,6 +124,10 @@ export class Vehicles1792760000000 implements MigrationInterface {
     await queryRunner.query(
       `CREATE INDEX IF NOT EXISTS "IDX_vehicle_assignments_vehicle_time" ON "vehicle_assignments" ("vehicle_id", "started_at")`,
     );
+    // Mashinalar qoidalari (ish vaqtidan tashqari harakat, tezlik chegarasi).
+    await queryRunner.query(
+      `ALTER TABLE "companies" ADD COLUMN IF NOT EXISTS "vehicle_rules" jsonb NOT NULL DEFAULT '{}'::jsonb`,
+    );
     // Haydovchi «qaysi mashinadasiz?» ga qaysi kuni javob bergan.
     await queryRunner.query(
       `ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "vehicle_answered_on" character varying(10)`,
@@ -141,6 +145,7 @@ export class Vehicles1792760000000 implements MigrationInterface {
     await queryRunner.query(`DROP TABLE IF EXISTS "vehicle_events"`);
     await queryRunner.query(`DROP TABLE IF EXISTS "vehicle_assignments"`);
     await queryRunner.query(`ALTER TABLE "users" DROP COLUMN IF EXISTS "vehicle_answered_on"`);
+    await queryRunner.query(`ALTER TABLE "companies" DROP COLUMN IF EXISTS "vehicle_rules"`);
     await queryRunner.query(`DROP TABLE IF EXISTS "vehicle_location_points"`);
     await queryRunner.query(`DROP TABLE IF EXISTS "vehicle_trackers"`);
     await queryRunner.query(`DROP TABLE IF EXISTS "vehicles"`);

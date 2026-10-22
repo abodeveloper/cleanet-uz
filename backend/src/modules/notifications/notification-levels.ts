@@ -51,6 +51,11 @@ export const WATCH_LEVEL_BY_TYPE: Readonly<Record<string, WatchLevel>> = {
   attendance_late: 'problem',
   attendance_early_leave: 'problem',
   attendance_absent: 'problem',
+  // Mashinalar: quvvat uzilishi va ish vaqtidan tashqari harakat bu yerda
+  // YO'Q — o'g'irlik/suiiste'mol belgisi, o'chirib bo'lmaydi.
+  vehicle_offline: 'problem',
+  vehicle_overspeed: 'problem',
+  vehicle_driver_conflict: 'problem',
 
   // ===== Sex oqimi — buyum sex ichida bir bosqichdan ikkinchisiga =====
   intake_pending: 'workshop',

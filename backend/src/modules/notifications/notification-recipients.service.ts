@@ -127,6 +127,15 @@ export class NotificationRecipientsService {
     return this.byAction(companyId, COMPANY_ACTIONS.LOSS_RESOLVE);
   }
 
+  /**
+   * Mashinalarni boshqaradigan xodimlar (`VEHICLE_MANAGE`) — tracker
+   * signallari va haydovchi almashinuvi shularga boradi. Operator emas:
+   * u mashina haqida qaror qilmaydi, huquq berilgan bo'lsa — keladi.
+   */
+  async vehicleManagers(companyId: string): Promise<string[]> {
+    return this.byAction(companyId, COMPANY_ACTIONS.VEHICLE_MANAGE);
+  }
+
   // Foydalanuvchi ismini id bo'yicha oladi (bildirishnoma matnida ishlatiladi).
   async nameById(companyId: string, userId: string): Promise<string | null> {
     return (await this.actorById(companyId, userId)).name;

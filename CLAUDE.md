@@ -3762,7 +3762,7 @@ qilinmaydi va oyna «serverda yoqilmagan» deydi.
   daqiqalari, ACC ulanmagan trackerda `null` — «0» yolg'on bo'lardi;
   `findStops`: ≥5 daqiqalik to'xtashlar, kam yuborilgan bo'shliq ham
   to'xtash ichida) — `history` javobida `stats`, `stops`, `events`.
-  Xabarlar — 4-bosqich (`power_cut` va h.k. hali hech kimga yuborilmaydi).
+  Xabarlar — pastdagi «Mashina xabarlari va qoidalari».
 - **Mashina panelida KUN** (`VehicleDaySection`): ‹ Bugun › bilan 30 kungacha
   orqaga (`VEHICLE_HISTORY_DAYS` — nuqtalar shuncha saqlanadi), to'rt raqam
   (yurgani, yo'lda, SALT turish — 30 daqiqadan oshsa sariq, dvigatel) va
@@ -3787,11 +3787,11 @@ qilinmaydi va oyna «serverda yoqilmagan» deydi.
   «Arxivdagi mashinalar» (`/vehicles/archive`).
 - **Huquq — sozlanadigan amal `VEHICLE_MANAGE`** («Mashinalarni boshqarish
   huquqi», default rahbar + menejer, sozlamada operator): qo'shish,
-  tahrir, arxiv, haydovchiga berish va (keyin) mashina xabarlari
+  tahrir, arxiv, haydovchiga berish, qoidalar va mashina xabarlari
   qabul qiluvchilari. Ko'rish — logistikani ko'radiganlar; haydovchi o'z
   mashinasini doim o'zi tanlaydi. To'rt ulash: endpoint
   (`@RequiresAction`), menyu/sahifa (`canManageVehicles`), bildirishnoma
-  (hali xabar yo'q), AI bilim bazasi.
+  (`NotificationRecipientsService.vehicleManagers`), AI bilim bazasi.
 - **Haydovchi mashinaga DOIMIY bog'lanmaydi — VAQT jurnali**
   (`vehicle_assignments`, `VehicleAssignment`). Bu biznesda bir mashinani
   kun ichida bir necha odam haydaydi, haydovchi kasal bo'lsa boshqasi oladi
@@ -3825,8 +3825,34 @@ qilinmaydi va oyna «serverda yoqilmagan» deydi.
   «Topshirish» (`MyVehicleStrip`, web va mobil). Topshirilmagan navbat
   o'sha kunning OXIRIDA o'zi yopiladi (`closeStaleAssignments`, har 10
   daqiqa) — aks holda ertangi «kim haydadi» yolg'on bo'lardi.
-  Hali YO'Q: band mashinani olganda operatorga xabar, davomatdagi «Ishdan
-  ketdim» bilan navbatni yopish.
+  Hali YO'Q: davomatdagi «Ishdan ketdim» bilan navbatni yopish.
+- **Mashina xabarlari va qoidalari** (`VehicleNotifier`, mavzu `vehicles`).
+  Auditoriya — `VEHICLE_MANAGE` egalari, OPERATOR EMAS (u mashina haqida
+  qaror qilmaydi; foydalanuvchi «nega operatorga?» deb ko'rsatgan).
+  - Doim keladi (darajasiz — o'g'irlik/suiiste'mol belgisi):
+    `vehicle_power_cut` (Traccar `powerCut` hodisasi, 1 soatdan eski
+    hodisa xabar bermaydi) va `vehicle_after_hours`.
+  - «Muammo» darajasi (`watch`): `vehicle_offline` (`offline_since`
+    1 soatdan oshdi — scheduler har 5 daqiqa, bitta jimlikka bitta),
+    `vehicle_overspeed` (+ haydovchining O'ZIGA bajaruvchi nusxasi),
+    `vehicle_driver_conflict`.
+  - Mashinani boshqa odam olsa (`assignInTx` → `AssignChange`) ajratilgan
+    haydovchiga `vehicle_taken`; rahbarlarga FAQAT u yo'lda bo'lsa
+    (`driverRoadOrders` > 0) — oddiy almashinuv shovqin bo'lardi. Xabar
+    commitdan KEYIN, yiqilsa navbat orqaga qaytmaydi.
+  **Qoidalar — korxona sozlamasi, ikkalasi ham standartda O'CHIQ**
+  (`companies.vehicle_rules`, `common/settings/vehicle-rules.ts`,
+  `GET|PUT /vehicles/settings`, sahifada «Qoidalar» → `/vehicles/settings`,
+  `VehicleRulesPanel`): «Ish vaqtidan tashqari harakat» (o'z soati —
+  davomatnikidan ATAYLAB alohida: haydovchi ertaroq chiqadi, davomatsiz
+  korxonada esa umuman yo'q) va «Tezlik chegarasi» (20–200 km/soat). Hukm
+  sof funksiyada (`judgeVehicleFix`, faqat ≥5 km/soat yurganda), tracker
+  nuqtasi kelganda (`checkFixAlerts`): 10 daqiqadan eski nuqta xabar
+  bermaydi; tezlik — mashinaga 15 daqiqada bitta, ish vaqti — kuniga
+  bitta (claim kaliti). Buzilish xronologiyaga HODISA bo'lib ham tushadi
+  (`overspeed`, `afterHours` — ikkinchisini tracker emas, Cleanet yozadi).
+  Mobilda «Mashinalar» ekrani yo'q — xabar bosilsa sahifa ochilmaydi.
+  Guard: `common/settings/vehicle-rules.spec.ts`.
 - **Bitta haydovchi — BITTA joy manbai** (`vehicleCoversDriver`,
   foydalanuvchi bilan kelishilgan). Haydovchi ISHLAYOTGAN trackerli
   mashinada bo'lsa (ochiq navbat + oxirgi signal 15 daqiqadan yangi)

@@ -42,6 +42,11 @@ import {
   Warehouse,
   Zap,
   type LucideIcon,
+  PlugZap,
+  WifiOff,
+  Gauge,
+  Moon,
+  Car,
 } from 'lucide-react';
 import type { NotificationCategory } from './types/notification.types';
 
@@ -173,6 +178,12 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   attendance_reminder: AlarmClock,
   attendance_checkout_reminder: DoorOpen,
   attendance_changed: ClipboardList,
+  vehicle_power_cut: PlugZap,
+  vehicle_offline: WifiOff,
+  vehicle_overspeed: Gauge,
+  vehicle_after_hours: Moon,
+  vehicle_taken: Car,
+  vehicle_driver_conflict: AlertTriangle,
   expense_approved: CircleCheck,
   expense_rejected: Ban,
   loss_case_resolved: Scale,
@@ -233,6 +244,12 @@ const TYPE_TONE: Partial<Record<string, NotificationTone>> = {
   attendance_face_rejected: 'danger',
   attendance_reminder: 'warning',
   attendance_checkout_reminder: 'warning',
+  vehicle_power_cut: 'danger',
+  vehicle_offline: 'warning',
+  vehicle_overspeed: 'warning',
+  vehicle_after_hours: 'danger',
+  vehicle_taken: 'warning',
+  vehicle_driver_conflict: 'warning',
   // ——— Qizil ———
   payment_handover_rejected: 'danger',
   waiver_rejected: 'danger',

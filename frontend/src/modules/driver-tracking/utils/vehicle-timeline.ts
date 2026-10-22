@@ -24,6 +24,7 @@ export const ALERT_EVENTS: ReadonlySet<VehicleEventKind> = new Set([
   'sos',
   'overspeed',
   'lowBattery',
+  'afterHours',
 ]);
 
 /**

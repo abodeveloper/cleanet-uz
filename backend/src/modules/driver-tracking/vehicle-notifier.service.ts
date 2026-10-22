@@ -1,0 +1,265 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { NotificationCategory } from '../../common/enums';
+import { NotificationReminder } from '../../entities/notification-reminder.entity';
+import { User } from '../../entities/user.entity';
+import type { RoutedNotification } from '../notifications/notification.types';
+import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { actorLabelUz } from '../notifications/notification-actor';
+
+type VehicleRef = { id: string; name: string; plateNumber: string | null };
+type Person = { id: string; fullName: string; role?: string | null };
+
+/** «Damas · 01 A 123 BC» — rahbar mashinani raqamidan ham taniydi. */
+const vehicleLabel = (v: VehicleRef) => (v.plateNumber ? `${v.name} · ${v.plateNumber}` : v.name);
+
+/** Toshkent vaqti «HH:MM» (Telegram/push va ilova matni uchun bir xil). */
+function clockUz(at: Date): string {
+  const d = new Date(at.getTime() + 5 * 3600_000);
+  return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+}
+
+const employeeData = (p: Person) => ({
+  employee: p.fullName,
+  ...(p.role ? { employeeRole: p.role } : {}),
+});
+
+/**
+ * Mashina bildirishnomalari (mavzu `vehicles`). Auditoriya — «Mashinalarni
+ * boshqarish» huquqi borlar (`VEHICLE_MANAGE`), operator emas: u mashina
+ * haqida qaror qilmaydi (huquq berilgan bo'lsa keladi). Uch xil:
+ * - QAROR / shubha — darajasiz, doim keladi: tracker quvvatdan uzildi
+ *   (kimdir o'chirgan bo'lishi mumkin), ish vaqtidan tashqari yurish;
+ * - KUZATUV — «muammo» darajasi (`watch`): tracker jim, tezlik oshdi,
+ *   yo'ldagi haydovchi mashinasiz qoldi;
+ * - haydovchining O'ZIGA: tezlik oshdi (bajaruvchi nusxasi), mashinasini
+ *   boshqa odam oldi.
+ * Xabar yuborilmasa amal yiqilmaydi — nuqta/navbat allaqachon yozilgan.
+ * Takrorlanmaslik — `notification_reminders` kaliti.
+ */
+@Injectable()
+export class VehicleNotifier {
+  private readonly logger = new Logger(VehicleNotifier.name);
+
+  constructor(
+    @InjectRepository(User)
+    private readonly userRepo: Repository<User>,
+    @InjectRepository(NotificationReminder)
+    private readonly reminderRepo: Repository<NotificationReminder>,
+    private readonly notifications: NotificationsService,
+    private readonly recipients: NotificationRecipientsService,
+  ) {}
+
+  /** Bir marta yuborish belgisi; allaqachon bor bo'lsa `false`. */
+  async claim(companyId: string, reminderKey: string): Promise<boolean> {
+    try {
+      await this.reminderRepo.insert({ companyId, reminderKey });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private async person(companyId: string, id: string | null | undefined): Promise<Person | null> {
+    if (!id) return null;
+    const u = await this.userRepo.findOne({
+      where: { id, companyId },
+      select: ['id', 'fullName', 'role'],
+    });
+    return u ? { id: u.id, fullName: u.fullName, role: u.role } : null;
+  }
+
+  private async send(
+    companyId: string,
+    recipients: string[],
+    base: Omit<RoutedNotification, 'recipientId' | 'category'>,
+    actorId?: string | null,
+  ): Promise<void> {
+    const ids = [...new Set(recipients)];
+    if (ids.length === 0) return;
+    try {
+      await this.notifications.deliver(
+        companyId,
+        ids.map((recipientId) => ({ recipientId, category: NotificationCategory.SYSTEM, ...base })),
+        [],
+        actorId,
+      );
+    } catch (err) {
+      this.logger.error(`Mashina xabari yuborilmadi (${base.type})`, err as Error);
+    }
+  }
+
+  private managers(companyId: string, except?: string | null) {
+    return this.recipients
+      .vehicleManagers(companyId)
+      .then((ids) => ids.filter((id) => id !== except));
+  }
+
+  /** Tracker quvvatdan uzildi — o'g'irlik yoki ataylab o'chirish belgisi. */
+  async powerCut(companyId: string, vehicle: VehicleRef, at: Date) {
+    if (!(await this.claim(companyId, `vehiclePowerCut:${vehicle.id}:${at.toISOString()}`))) return;
+    const label = vehicleLabel(vehicle);
+    const time = clockUz(at);
+    await this.send(companyId, await this.managers(companyId), {
+      type: 'vehicle_power_cut',
+      title: `${label}: tracker quvvatdan uzildi`,
+      body: `Vaqt: ${time} · Kimdir trackerni o'chirgan bo'lishi mumkin`,
+      data: { msg: 'vehicle_power_cut', url: `/vehicles/${vehicle.id}`, vehicle: label, time },
+    });
+  }
+
+  /** Tracker uzoq jim — bitta jimlikka bitta xabar. */
+  async offline(companyId: string, vehicle: VehicleRef, trackerRowId: string, since: Date, minutes: number) {
+    if (!(await this.claim(companyId, `vehicleOffline:${trackerRowId}:${since.toISOString()}`))) return;
+    const label = vehicleLabel(vehicle);
+    const time = clockUz(since);
+    await this.send(companyId, await this.managers(companyId), {
+      type: 'vehicle_offline',
+      watch: true,
+      title: `${label}: trackerdan signal yo'q`,
+      body: `Oxirgi signal: ${time}`,
+      data: { msg: 'vehicle_offline', url: `/vehicles/${vehicle.id}`, vehicle: label, time, minutes },
+    });
+  }
+
+  /**
+   * Tezlik chegarasidan oshdi. Rahbarlarga — kuzatuv nusxasi, haydovchining
+   * O'ZIGA — bajaruvchi nusxasi (u o'zini o'chira olmaydi).
+   */
+  async overspeed(
+    companyId: string,
+    vehicle: VehicleRef,
+    driverId: string | null,
+    speed: number,
+    limit: number,
+    at: Date,
+  ) {
+    const label = vehicleLabel(vehicle);
+    const time = clockUz(at);
+    const driver = await this.person(companyId, driverId);
+    const who = driver ? actorLabelUz(driver.role, driver.fullName) : null;
+    const data = {
+      msg: 'vehicle_overspeed',
+      url: `/vehicles/${vehicle.id}`,
+      vehicle: label,
+      speed,
+      limit,
+      time,
+      ...(driver ? employeeData(driver) : {}),
+    };
+    const title = `${label}: ${speed} km/soat (chegara ${limit})`;
+    const body = [`Vaqt: ${time}`, who && `Haydovchi: ${who}`].filter(Boolean).join(' · ');
+    await this.send(companyId, await this.managers(companyId, driverId), {
+      type: 'vehicle_overspeed',
+      watch: true,
+      title,
+      body,
+      data,
+    });
+    if (driver) {
+      await this.send(companyId, [driver.id], { type: 'vehicle_overspeed', title, body, data });
+    }
+  }
+
+  /** Mashina ish vaqtidan tashqari yurdi — kuniga bir marta (claim chaqiruvchida). */
+  async afterHours(
+    companyId: string,
+    vehicle: VehicleRef,
+    driverId: string | null,
+    at: Date,
+    hours: { from: string; to: string },
+  ) {
+    const label = vehicleLabel(vehicle);
+    const time = clockUz(at);
+    const driver = await this.person(companyId, driverId);
+    const who = driver ? actorLabelUz(driver.role, driver.fullName) : null;
+    await this.send(companyId, await this.managers(companyId, driverId), {
+      type: 'vehicle_after_hours',
+      title: `${label} ish vaqtidan tashqari yuryapti`,
+      body: [
+        `Vaqt: ${time}`,
+        `Ish vaqti: ${hours.from}–${hours.to}`,
+        who ? `Haydovchi: ${who}` : 'Haydovchi belgilanmagan',
+      ].join(' · '),
+      data: {
+        msg: driver ? 'vehicle_after_hours' : 'vehicle_after_hours_nodriver',
+        url: `/vehicles/${vehicle.id}`,
+        vehicle: label,
+        time,
+        start: hours.from,
+        end: hours.to,
+        ...(driver ? employeeData(driver) : {}),
+      },
+    });
+  }
+
+  /**
+   * Mashinani boshqa haydovchi oldi (yoki unga biriktirildi). Ajratilgan
+   * haydovchiga — har doim; rahbarlarga — faqat u YO'LDA bo'lsa
+   * (`roadOrders > 0`): yuklangan gilam mashinasiz qolgan bo'lishi mumkin.
+   * Oddiy almashinuv rahbarga shovqin bo'lardi.
+   */
+  async taken(
+    companyId: string,
+    vehicle: VehicleRef,
+    previousDriverId: string,
+    newDriverId: string | null,
+    actorId: string,
+    roadOrders: number,
+  ) {
+    const [prev, next] = await Promise.all([
+      this.person(companyId, previousDriverId),
+      this.person(companyId, newDriverId),
+    ]);
+    if (!prev) return;
+    const label = vehicleLabel(vehicle);
+    const nextWho = next ? actorLabelUz(next.role, next.fullName) : null;
+    if (previousDriverId !== actorId) {
+      await this.send(
+        companyId,
+        [prev.id],
+        {
+          type: 'vehicle_taken',
+          title: `${label} endi sizda emas`,
+          body: nextWho ? `Oldi: ${nextWho}` : 'Mashina bo‘shatildi',
+          data: {
+            msg: next ? 'vehicle_taken' : 'vehicle_taken_released',
+            url: '/tasks',
+            vehicle: label,
+            ...(next ? employeeData(next) : {}),
+          },
+        },
+        actorId,
+      );
+    }
+    if (roadOrders <= 0) return;
+    const prevWho = actorLabelUz(prev.role, prev.fullName);
+    await this.send(
+      companyId,
+      await this.managers(companyId, actorId),
+      {
+        type: 'vehicle_driver_conflict',
+        watch: true,
+        title: `${prevWho} mashinasiz qoldi`,
+        body: [
+          `Mashina: ${label}`,
+          nextWho && `Oldi: ${nextWho}`,
+          `Yo'ldagi buyurtmalar: ${roadOrders} ta`,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        data: {
+          msg: 'vehicle_driver_conflict',
+          url: `/vehicles/${vehicle.id}`,
+          vehicle: label,
+          count: roadOrders,
+          ...employeeData(prev),
+          ...(next ? { holderName: next.fullName, holderRole: next.role ?? undefined } : {}),
+        },
+      },
+      actorId,
+    );
+  }
+}

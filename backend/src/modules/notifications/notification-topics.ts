@@ -31,6 +31,8 @@ export type NotificationTopicKey =
   | 'payroll'
   // Davomat: kechikish, kelmaganlik, joyi shubhali belgilash, eslatma.
   | 'attendance'
+  // Mashinalar: GPS tracker signallari va haydovchi almashinuvi.
+  | 'vehicles'
   | 'rules'
   | 'subscription'
   // Mijozlar (tashqi)
@@ -769,6 +771,49 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     ],
   },
   {
+    key: 'vehicles',
+    audience: 'staff',
+    channels: STAFF_CHANNELS,
+    examples: [
+      {
+        id: 'vehicle_power_cut',
+        text: 'Tracker quvvatdan uzildi',
+        who: 'Mashinalarni boshqarish huquqi borlar',
+        when: 'Tracker mashina akkumulyatoridan uzilganda — kimdir uni o‘chirgan bo‘lishi mumkin',
+      },
+      {
+        id: 'vehicle_offline',
+        text: 'Trackerdan 1 soatdan beri signal yo‘q',
+        who: 'Mashinalarni boshqarish huquqi borlar',
+        when: 'Tracker serverga ulanmay qolganiga bir soat bo‘lganda',
+      },
+      {
+        id: 'vehicle_overspeed',
+        text: 'Mashina tezlik chegarasidan oshdi',
+        who: 'Mashinalarni boshqarish huquqi borlar va mashinani haydayotgan haydovchi',
+        when: 'Sozlamada tezlik chegarasi yoqilgan va mashina undan tez yurganda (15 daqiqada bir marta)',
+      },
+      {
+        id: 'vehicle_after_hours',
+        text: 'Mashina ish vaqtidan tashqari yurdi',
+        who: 'Mashinalarni boshqarish huquqi borlar',
+        when: 'Sozlamada ish vaqti yoqilgan va mashina undan tashqarida yurganda (kuniga bir marta)',
+      },
+      {
+        id: 'vehicle_taken',
+        text: 'Mashinangizni boshqa haydovchi oldi',
+        who: 'Mashinadan ajratilgan haydovchi',
+        when: 'Siz ishlatayotgan mashinani boshqa haydovchi tanlaganda yoki unga biriktirilganda',
+      },
+      {
+        id: 'vehicle_driver_conflict',
+        text: 'Yo‘ldagi haydovchi mashinasiz qoldi',
+        who: 'Mashinalarni boshqarish huquqi borlar',
+        when: 'Mashinani boshqa haydovchi olganda, oldingisining yo‘lda buyurtmalari bo‘lsa',
+      },
+    ],
+  },
+  {
     key: 'cashbox',
     audience: 'staff',
     channels: STAFF_CHANNELS,
@@ -1307,6 +1352,12 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   attendance_reminder: 'attendance',
   attendance_checkout_reminder: 'attendance',
   attendance_changed: 'attendance',
+  vehicle_power_cut: 'vehicles',
+  vehicle_offline: 'vehicles',
+  vehicle_overspeed: 'vehicles',
+  vehicle_after_hours: 'vehicles',
+  vehicle_taken: 'vehicles',
+  vehicle_driver_conflict: 'vehicles',
   money_transfer_pending: 'cashbox',
   money_transfer_confirmed: 'cashbox',
   money_transfer_rejected: 'cashbox',

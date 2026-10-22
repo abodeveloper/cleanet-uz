@@ -24,6 +24,16 @@ export class DriverTrackingScheduler {
     }
   }
 
+  /** Uzoq jim qolgan trackerlar haqida xabar (bitta jimlikka bitta). */
+  @Cron(CronExpression.EVERY_5_MINUTES)
+  async offlineTrackers(): Promise<void> {
+    try {
+      await this.vehicles.notifyOfflineTrackers();
+    } catch (err) {
+      this.logger.error(`Oflayn trackerlar tekshiruvi xatoligi: ${String(err)}`);
+    }
+  }
+
   /** Kechadan ochiq qolgan haydash navbatlarini o'sha kun oxirida yopadi. */
   @Cron(CronExpression.EVERY_10_MINUTES)
   async closeStaleAssignments(): Promise<void> {

@@ -109,6 +109,17 @@ export interface VehicleInput {
 }
 
 /** Tracker qayerga ulanadi — SMS buyrug'i shu bilan yoziladi. */
+/**
+ * Mashina qoidalari (korxona sozlamasi) — ikkalasi ham ixtiyoriy va
+ * standartda o'chiq. Backend `common/settings/vehicle-rules.ts` bilan bir xil.
+ */
+export interface VehicleRules {
+  /** Ish vaqtidan tashqari harakat — kuniga bir marta xabar. */
+  afterHours: { enabled: boolean; from: string; to: string };
+  /** Tezlik chegarasi, km/soat. */
+  speedLimit: { enabled: boolean; kmh: number };
+}
+
 export interface VehicleTrackerSetup {
   /** Serverda Traccar ulanganmi. */
   configured: boolean;
@@ -168,4 +179,5 @@ export type VehicleEventKind =
   | 'vibration'
   | 'lowBattery'
   | 'offline'
-  | 'online';
+  | 'online'
+  | 'afterHours';

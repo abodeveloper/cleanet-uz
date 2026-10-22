@@ -205,6 +205,16 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'attendance_reminder',
   'attendance_checkout_reminder',
   'attendance_changed',
+  // Mashinalar: tracker signallari (boshqarish huquqi borlarga) va
+  // haydovchi almashinuvi (ajratilgan haydovchiga / yo'lda qolgan bo'lsa)
+  'vehicle_power_cut',
+  'vehicle_offline',
+  'vehicle_overspeed',
+  'vehicle_after_hours',
+  'vehicle_after_hours_nodriver',
+  'vehicle_taken',
+  'vehicle_taken_released',
+  'vehicle_driver_conflict',
   // Ichki tartib-qoidalar yangilandi (izohli va izohsiz variant)
   'rules_updated',
   'rules_updated_note',

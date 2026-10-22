@@ -8,12 +8,26 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
-import { IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public, Roles } from '../../common/decorators/roles.decorator';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
@@ -64,6 +78,37 @@ class PickVehicleDto {
   @IsOptional()
   @IsUUID()
   vehicleId?: string | null;
+}
+
+class AfterHoursDto {
+  @IsBoolean()
+  enabled: boolean;
+
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  from: string;
+
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  to: string;
+}
+
+class SpeedLimitDto {
+  @IsBoolean()
+  enabled: boolean;
+
+  @IsInt()
+  @Min(20)
+  @Max(200)
+  kmh: number;
+}
+
+class VehicleRulesDto {
+  @ValidateNested()
+  @Type(() => AfterHoursDto)
+  afterHours: AfterHoursDto;
+
+  @ValidateNested()
+  @Type(() => SpeedLimitDto)
+  speedLimit: SpeedLimitDto;
 }
 
 class HistoryQueryDto {
@@ -151,6 +196,19 @@ export class VehiclesController {
   @ApiOperation({ summary: 'Tracker ulanadigan server manzili (SMS buyrug‘i uchun)' })
   setup() {
     return this.vehicles.setup();
+  }
+
+  @Get('settings')
+  @RequiresAction(COMPANY_ACTIONS.VEHICLE_MANAGE)
+  @ApiOperation({ summary: 'Mashina qoidalari: ish vaqti va tezlik chegarasi' })
+  settings() {
+    return this.vehicles.settings();
+  }
+
+  @Put('settings')
+  @RequiresAction(COMPANY_ACTIONS.VEHICLE_MANAGE)
+  saveSettings(@Body() dto: VehicleRulesDto) {
+    return this.vehicles.saveSettings(dto);
   }
 
   @Post()

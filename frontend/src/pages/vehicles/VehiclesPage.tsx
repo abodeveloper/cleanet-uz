@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Car, CircleParking, Navigation, Plus, TriangleAlert } from 'lucide-react';
+import { Car, CircleParking, Navigation, Plus, Settings2, TriangleAlert } from 'lucide-react';
 import {
   useDriversLive,
   useVehicleDayHistory,
@@ -14,6 +14,7 @@ import { VehicleArchivePanel } from '@/components/vehicles/VehicleArchivePanel';
 import { VehicleDetailPanel } from '@/components/vehicles/VehicleDetailPanel';
 import { VehicleFormPanel } from '@/components/vehicles/VehicleFormPanel';
 import { VehicleListPanel } from '@/components/vehicles/VehicleListPanel';
+import { VehicleRulesPanel } from '@/components/vehicles/VehicleRulesPanel';
 import {
   matchesVehicleFilter,
   vehicleStatus,
@@ -36,7 +37,8 @@ function todayKey() {
  * «Mashina qo'shish», ko'rsatkich kartalari (bosilsa filtr), ostida xarita
  * va o'ng panel. Panel uch holatda: ro'yxat → mashina → forma
  * (qo'shish/tahrir). Holat URL'da (`/vehicles`, `/vehicles/:id`,
- * `/vehicles/new`, `?edit=1`) — orqaga tugmasi va havola ishlaydi.
+ * `/vehicles/new`, `/vehicles/settings`, `?edit=1`) — orqaga tugmasi va
+ * havola ishlaydi.
  */
 export function VehiclesPage() {
   const { t } = useTranslation();
@@ -52,7 +54,8 @@ export function VehiclesPage() {
 
   const creating = id === 'new' && canEdit;
   const archiveView = id === 'archive';
-  const selectedId = id && id !== 'new' && id !== 'archive' ? id : null;
+  const rulesView = id === 'settings' && canEdit;
+  const selectedId = id && !['new', 'archive', 'settings'].includes(id) ? id : null;
   const selected = selectedId ? (vehicles.find((v) => v.id === selectedId) ?? null) : null;
   const editing = Boolean(selected && params.get('edit') && canEdit);
   const today = todayKey();
@@ -86,7 +89,9 @@ export function VehiclesPage() {
 
   let panel: React.ReactNode;
   if (isLoading) panel = <LoadingState bare />;
-  else if (archiveView) {
+  else if (rulesView) {
+    panel = <VehicleRulesPanel onBack={toList} />;
+  } else if (archiveView) {
     panel = <VehicleArchivePanel canEdit={canEdit} onBack={toList} />;
   } else if (creating || editing) {
     panel = (
@@ -134,10 +139,16 @@ export function VehiclesPage() {
         icon={Car}
         action={
           canEdit ? (
-            <Button type="button" onClick={() => navigate('/vehicles/new')}>
-              <Plus className="size-4" />
-              {t('vehicles.add')}
-            </Button>
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" onClick={() => navigate('/vehicles/settings')}>
+                <Settings2 className="size-4" />
+                {t('vehicles.rules.open')}
+              </Button>
+              <Button type="button" onClick={() => navigate('/vehicles/new')}>
+                <Plus className="size-4" />
+                {t('vehicles.add')}
+              </Button>
+            </div>
           ) : null
         }
       />

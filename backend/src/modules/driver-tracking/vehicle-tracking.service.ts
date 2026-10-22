@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -9,9 +10,17 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { timingSafeEqual } from 'node:crypto';
 import { Between, DataSource, EntityManager, In, IsNull, LessThan, LessThanOrEqual, MoreThan, Not, Repository } from 'typeorm';
 import { UserRole } from '../../common/enums';
+import {
+  OVERSPEED_NOTIFY_WINDOW_MS,
+  VEHICLE_ALERT_MAX_AGE_MS,
+  judgeVehicleFix,
+  resolveVehicleRules,
+  type VehicleRules,
+} from '../../common/settings/vehicle-rules';
 import { TenantService } from '../../common/services/tenant.service';
 import { businessDayKeyOf } from '../../common/utils/business-time.util';
 import { businessDayEdge } from '../../common/utils/date-range.util';
+import { Company } from '../../entities/company.entity';
 import { DriverLocationPoint } from '../../entities/driver-location-point.entity';
 import { User } from '../../entities/user.entity';
 import { VehicleAssignment } from '../../entities/vehicle-assignment.entity';
@@ -19,7 +28,9 @@ import { VehicleEvent } from '../../entities/vehicle-event.entity';
 import { VehicleLocationPoint } from '../../entities/vehicle-location-point.entity';
 import { VehicleTracker } from '../../entities/vehicle-tracker.entity';
 import { Vehicle } from '../../entities/vehicle.entity';
+import { OrderQueryService } from '../orders/order-query.service';
 import { DRIVER_TRACK_RETENTION_DAYS, trackDistanceKm } from './driver-tracking-rules';
+import { VehicleNotifier } from './vehicle-notifier.service';
 import {
   type TraccarEventForward,
   type TraccarForward,
@@ -45,6 +56,12 @@ export interface VehicleInput {
   simPhone?: string | null;
 }
 
+/** Haydovchi almashinuvi natijasi — kim mashinadan ajratildi. */
+interface AssignChange {
+  vehicle: { id: string; name: string; plateNumber: string | null };
+  displacedDriverId: string | null;
+}
+
 /** Tracker almashtirilganda eski qurilmaning oxirgi joyi yangisiniki emas. */
 const CLEARED_LAST = {
   lastLat: null,
@@ -58,11 +75,19 @@ const CLEARED_LAST = {
 /** Tracker hodisalari shuncha kun saqlanadi (joy nuqtalari — 30 kun). */
 const VEHICLE_EVENT_RETENTION_DAYS = 365;
 
+/** Tracker shuncha vaqt oflayn tursa rahbarga xabar (qisqa uzilish — tunnel, shovqin). */
+const OFFLINE_NOTIFY_AFTER_MS = 60 * 60_000;
+/** Mashina qoidalari keshi — nuqta har necha soniyada keladi, korxona qatori har safar o'qilmasin. */
+const RULES_CACHE_MS = 60_000;
+
 /** SinoTrack va boshqa H02 qurilmalar Traccar'da shu portga ulanadi. */
 const DEFAULT_TRACKER_PORT = 5013;
 
 @Injectable()
 export class VehicleTrackingService {
+  private readonly logger = new Logger(VehicleTrackingService.name);
+  private readonly rulesCache = new Map<string, { rules: VehicleRules; at: number }>();
+
   constructor(
     @InjectRepository(Vehicle)
     private readonly vehicleRepo: Repository<Vehicle>,
@@ -78,8 +103,12 @@ export class VehicleTrackingService {
     private readonly eventRepo: Repository<VehicleEvent>,
     @InjectRepository(DriverLocationPoint)
     private readonly phonePointRepo: Repository<DriverLocationPoint>,
+    @InjectRepository(Company)
+    private readonly companyRepo: Repository<Company>,
     private readonly dataSource: DataSource,
     private readonly tenant: TenantService,
+    private readonly notifier: VehicleNotifier,
+    private readonly orderQuery: OrderQueryService,
   ) {}
 
   /**
@@ -168,7 +197,101 @@ export class VehicleTrackingService {
         .andWhere('(last_fix_at IS NULL OR last_fix_at < :at)', { at: fix.recordedAt })
         .execute();
     }
+    // Qoida bo'yicha signal — xato nuqta qabulini yiqitmasin (Traccar qayta urardi).
+    await this.checkFixAlerts(vehicle, fix).catch((err) =>
+      this.logger.error(`Mashina qoidasi tekshiruvi yiqildi: ${String(err)}`),
+    );
     return { saved: true };
+  }
+
+  /**
+   * Korxona qoidasi (tezlik chegarasi, ish vaqti) bo'yicha nuqtani hukm
+   * qiladi. Signal hodisa sifatida jurnalga (xronologiyada ko'rinadi) va
+   * xabar bo'lib ketadi: tezlik — mashinaga 15 daqiqada bitta, ish vaqtidan
+   * tashqari — kuniga bitta. Kechikib kelgan eski nuqta xabar bermaydi.
+   */
+  private async checkFixAlerts(
+    vehicle: Vehicle,
+    fix: { speed: number | null; recordedAt: Date; lat: number; lng: number },
+  ) {
+    if (Date.now() - fix.recordedAt.getTime() > VEHICLE_ALERT_MAX_AGE_MS) return;
+    const rules = await this.rulesFor(vehicle.companyId);
+    const alerts = judgeVehicleFix(rules, fix);
+    if (alerts.overspeedKmh == null && !alerts.afterHours) return;
+    const companyId = vehicle.companyId;
+    const driverId = (
+      await this.assignmentRepo.findOne({
+        where: { vehicleId: vehicle.id, endedAt: IsNull() },
+        select: ['id', 'driverId'],
+      })
+    )?.driverId ?? null;
+    const record = (kind: 'overspeed' | 'afterHours') =>
+      this.eventRepo
+        .createQueryBuilder()
+        .insert()
+        .values({
+          companyId,
+          vehicleId: vehicle.id,
+          kind,
+          occurredAt: fix.recordedAt,
+          lat: fix.lat,
+          lng: fix.lng,
+          speed: fix.speed,
+        })
+        .orIgnore()
+        .execute();
+    if (alerts.overspeedKmh != null) {
+      const slot = Math.floor(fix.recordedAt.getTime() / OVERSPEED_NOTIFY_WINDOW_MS);
+      if (await this.notifier.claim(companyId, `vehicleOverspeed:${vehicle.id}:${slot}`)) {
+        await record('overspeed');
+        await this.notifier.overspeed(
+          companyId,
+          vehicle,
+          driverId,
+          alerts.overspeedKmh,
+          rules.speedLimit.kmh,
+          fix.recordedAt,
+        );
+      }
+    }
+    if (alerts.afterHours) {
+      const day = businessDayKeyOf(fix.recordedAt);
+      if (await this.notifier.claim(companyId, `vehicleAfterHours:${vehicle.id}:${day}`)) {
+        await record('afterHours');
+        await this.notifier.afterHours(companyId, vehicle, driverId, fix.recordedAt, rules.afterHours);
+      }
+    }
+  }
+
+  private async rulesFor(companyId: string): Promise<VehicleRules> {
+    const hit = this.rulesCache.get(companyId);
+    if (hit && Date.now() - hit.at < RULES_CACHE_MS) return hit.rules;
+    const company = await this.companyRepo.findOne({
+      where: { id: companyId },
+      select: ['id', 'vehicleRules'],
+    });
+    const rules = resolveVehicleRules(company?.vehicleRules);
+    this.rulesCache.set(companyId, { rules, at: Date.now() });
+    return rules;
+  }
+
+  // ── Mashina qoidalari (sozlama) ─────────────────────────────────
+
+  async settings(): Promise<VehicleRules> {
+    const companyId = this.tenant.requireCompanyId();
+    const company = await this.companyRepo.findOne({
+      where: { id: companyId },
+      select: ['id', 'vehicleRules'],
+    });
+    return resolveVehicleRules(company?.vehicleRules);
+  }
+
+  async saveSettings(input: unknown): Promise<VehicleRules> {
+    const companyId = this.tenant.requireCompanyId();
+    const rules = resolveVehicleRules(input);
+    await this.companyRepo.update({ id: companyId }, { vehicleRules: rules });
+    this.rulesCache.delete(companyId);
+    return rules;
   }
 
   /**
@@ -206,6 +329,17 @@ export class VehicleTrackingService {
             ? { powerCutAt: ev.at, lastMessageAt: ev.at }
             : { lastMessageAt: ev.at };
     await this.trackerRepo.update({ id: install.id }, patch);
+    if (ev.kind === 'powerCut' && Date.now() - ev.at.getTime() <= VEHICLE_ALERT_MAX_AGE_MS * 6) {
+      const vehicle = await this.vehicleRepo.findOne({
+        where: { id: install.vehicleId, archivedAt: IsNull() },
+        select: ['id', 'name', 'plateNumber'],
+      });
+      if (vehicle) {
+        await this.notifier
+          .powerCut(install.companyId, vehicle, ev.at)
+          .catch((err) => this.logger.error(`Quvvat xabari yiqildi: ${String(err)}`));
+      }
+    }
     return { saved: true };
   }
 
@@ -412,7 +546,10 @@ export class VehicleTrackingService {
    */
   async assignDriver(id: string, driverId: string | null, actorId: string) {
     const companyId = this.tenant.requireCompanyId();
-    await this.dataSource.transaction((m) => this.assignInTx(m, companyId, id, driverId, actorId));
+    const change = await this.dataSource.transaction((m) =>
+      this.assignInTx(m, companyId, id, driverId, actorId),
+    );
+    await this.notifyDisplaced(companyId, change, driverId, actorId);
     return this.findView(id);
   }
 
@@ -422,7 +559,7 @@ export class VehicleTrackingService {
     id: string,
     driverId: string | null,
     actorId: string,
-  ) {
+  ): Promise<AssignChange | null> {
     const vehicle = await m.findOne(Vehicle, {
       where: { id, companyId, archivedAt: IsNull() },
       lock: { mode: 'pessimistic_write' },
@@ -431,7 +568,7 @@ export class VehicleTrackingService {
     const current = await m.findOne(VehicleAssignment, {
       where: { vehicleId: id, endedAt: IsNull() },
     });
-    if (current && current.driverId === driverId) return;
+    if (current && current.driverId === driverId) return null;
     if (driverId) {
       const driver = await m.findOne(User, {
         where: { id: driverId, companyId, role: UserRole.DRIVER, isActive: true },
@@ -442,7 +579,11 @@ export class VehicleTrackingService {
     const now = new Date();
     const close = { endedAt: now, endedById: actorId };
     if (current) await m.update(VehicleAssignment, { id: current.id }, close);
-    if (!driverId) return;
+    const change: AssignChange = {
+      vehicle: { id: vehicle.id, name: vehicle.name, plateNumber: vehicle.plateNumber },
+      displacedDriverId: current?.driverId ?? null,
+    };
+    if (!driverId) return change;
     await m.update(VehicleAssignment, { companyId, driverId, endedAt: IsNull() }, close);
     await m.insert(VehicleAssignment, {
       companyId,
@@ -451,6 +592,28 @@ export class VehicleTrackingService {
       startedAt: now,
       startedById: actorId,
     });
+    return change;
+  }
+
+  /**
+   * Mashinadan ajratilgan haydovchiga xabar; u yo'lda bo'lsa (yuklangan
+   * buyurtmalari bor) — boshqaruvchilarga ham. Commitdan KEYIN: xabar
+   * xatosi navbatni orqaga qaytarmasin.
+   */
+  private async notifyDisplaced(
+    companyId: string,
+    change: AssignChange | null,
+    newDriverId: string | null,
+    actorId: string,
+  ) {
+    const prev = change?.displacedDriverId;
+    if (!change || !prev || prev === newDriverId) return;
+    try {
+      const road = await this.orderQuery.driverRoadOrders(prev);
+      await this.notifier.taken(companyId, change.vehicle, prev, newDriverId, actorId, road.length);
+    } catch (err) {
+      this.logger.error(`Mashina almashinuvi xabari yiqildi: ${String(err)}`);
+    }
   }
 
   // ── Haydovchining o'zi (web va telefon bir xil) ──────────────────
@@ -532,9 +695,10 @@ export class VehicleTrackingService {
    */
   async pickMine(userId: string, vehicleId: string | null) {
     const companyId = this.tenant.requireCompanyId();
+    let change: AssignChange | null = null;
     await this.dataSource.transaction(async (m) => {
       if (vehicleId) {
-        await this.assignInTx(m, companyId, vehicleId, userId, userId);
+        change = await this.assignInTx(m, companyId, vehicleId, userId, userId);
       } else {
         await m.update(
           VehicleAssignment,
@@ -546,6 +710,7 @@ export class VehicleTrackingService {
         vehicleAnsweredOn: businessDayKeyOf(new Date()),
       });
     });
+    await this.notifyDisplaced(companyId, change, userId, userId);
     return this.mine(userId);
   }
 
@@ -578,6 +743,32 @@ export class VehicleTrackingService {
       );
     }
     return stale.length;
+  }
+
+  /**
+   * Bir soatdan beri oflayn trackerlar — boshqaruvchilarga xabar (bitta
+   * jimlikka bitta, kalit `offline_since` bilan). Sutkadan eski jimlik
+   * yangi xabar bermaydi: u allaqachon aytilgan yoki tracker yechilgan.
+   * Barcha korxonalar bo'yicha (scheduler).
+   */
+  async notifyOfflineTrackers(now = new Date()): Promise<number> {
+    const rows = await this.trackerRepo.find({
+      where: {
+        removedAt: IsNull(),
+        offlineSince: Between(
+          new Date(now.getTime() - 24 * 3600_000),
+          new Date(now.getTime() - OFFLINE_NOTIFY_AFTER_MS),
+        ),
+        vehicle: { archivedAt: IsNull() },
+      },
+      relations: { vehicle: true },
+    });
+    for (const t of rows) {
+      if (!t.vehicle || !t.offlineSince) continue;
+      const minutes = Math.round((now.getTime() - t.offlineSince.getTime()) / 60_000);
+      await this.notifier.offline(t.companyId, t.vehicle, t.id, t.offlineSince, minutes);
+    }
+    return rows.length;
   }
 
   /** Mashinaning bir kunlik yo'li (Toshkent biznes kuni). */

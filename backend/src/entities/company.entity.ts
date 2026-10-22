@@ -1,3 +1,4 @@
+import type { StoredVehicleRules } from '../common/settings/vehicle-rules';
 import type { ContactLinks } from '../common/settings/contact-links';
 import type { CustomerBotSettings } from '../common/settings/customer-bot';
 import {
@@ -499,6 +500,18 @@ export class Company {
     default: () => "'{}'::jsonb",
   })
   timingRules: CompanyTimingRules;
+
+  /**
+   * Mashinalar qoidalari: ish vaqtidan tashqari harakat va tezlik chegarasi
+   * (ikkalasi standart holatda o'chiq — `common/settings/vehicle-rules.ts`).
+   */
+  @Column({
+    name: 'vehicle_rules',
+    type: 'jsonb',
+    nullable: false,
+    default: () => "'{}'::jsonb",
+  })
+  vehicleRules: StoredVehicleRules;
 
   /**
    * Qadoqlash javoni sxemasi: `{ "mode": "grid", "rows": 3, "columns": 4 }`
