@@ -55,7 +55,14 @@ export function VehiclesPage() {
   const selectedId = id && id !== 'new' && id !== 'archive' ? id : null;
   const selected = selectedId ? (vehicles.find((v) => v.id === selectedId) ?? null) : null;
   const editing = Boolean(selected && params.get('edit') && canEdit);
-  const history = useVehicleDayHistory(selected?.last ? selected.id : null, todayKey());
+  const today = todayKey();
+  // Tanlangan kun — mashina almashganda bugunga qaytadi.
+  const [dayPick, setDayPick] = useState<{ vehicleId: string | null; day: string }>({
+    vehicleId: null,
+    day: today,
+  });
+  const day = dayPick.vehicleId === selectedId ? dayPick.day : today;
+  const history = useVehicleDayHistory(selected?.tracker ? selected.id : null, day);
 
   const select = useCallback((vid: string) => navigate(`/vehicles/${vid}`), [navigate]);
   const toList = () => navigate('/vehicles');
@@ -97,6 +104,10 @@ export function VehiclesPage() {
         vehicle={selected}
         now={now}
         history={history.data}
+        historyLoading={history.isLoading}
+        day={day}
+        today={today}
+        onDayChange={(d) => setDayPick({ vehicleId: selectedId, day: d })}
         canEdit={canEdit}
         canAssign={canEdit}
         onBack={toList}
@@ -161,6 +172,9 @@ export function VehiclesPage() {
             vehicles={shown}
             selectedId={selected?.id ?? null}
             route={history.data?.points ?? []}
+            routeKey={selected ? `${selected.id}:${day}` : null}
+            stops={history.data?.stops}
+            events={history.data?.events}
             workshop={live?.company.location ?? null}
             now={now}
             onSelect={select}

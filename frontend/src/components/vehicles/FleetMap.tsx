@@ -2,12 +2,18 @@ import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { ScanSearch } from 'lucide-react';
-import { vehicleMapState, type Vehicle } from '@/modules/driver-tracking';
+import {
+  ALERT_EVENTS,
+  vehicleMapState,
+  vehiclePosition,
+  type Vehicle,
+  type VehicleDayHistory,
+} from '@/modules/driver-tracking';
 import { Button } from '@/components/ui/button';
 import { workshopIcon } from '@/components/maps/map-markers';
 import { getDefaultMapCenter, safeInvalidateMapSize } from '@/lib/map-utils';
 import { useTranslation } from '@/i18n';
-import { vehicleIcon } from './vehicle-marker';
+import { eventIcon, stopIcon, vehicleIcon } from './vehicle-marker';
 
 const MAX_ZOOM = 19;
 /** Yo'l chizig'i — brend yashili (Leaflet CSS o'zgaruvchisini o'qimaydi). */
@@ -23,6 +29,9 @@ export function FleetMap({
   vehicles,
   selectedId,
   route,
+  routeKey,
+  stops = [],
+  events = [],
   workshop,
   now,
   onSelect,
@@ -30,6 +39,11 @@ export function FleetMap({
   vehicles: Vehicle[];
   selectedId: string | null;
   route: { lat: number; lng: number }[];
+  /** Yo'l qaysi mashina va kunniki — o'zgarsa xarita yangi yo'lga sig'adi. */
+  routeKey: string | null;
+  /** Tanlangan kunning to'xtashlari va joyi bor hodisalari. */
+  stops?: VehicleDayHistory['stops'];
+  events?: VehicleDayHistory['events'];
   workshop: { lat: number; lng: number } | null;
   now: number;
   onSelect: (id: string) => void;
@@ -74,7 +88,10 @@ export function FleetMap({
   const fitAll = () => {
     const map = mapRef.current;
     if (!map) return;
-    const pts: LatLng[] = vehicles.filter((v) => v.last).map((v) => [v.last!.lat, v.last!.lng]);
+    const pts: LatLng[] = vehicles
+      .map((v) => vehiclePosition(v))
+      .filter((p): p is NonNullable<typeof p> => Boolean(p))
+      .map((p) => [p.lat, p.lng]);
     if (workshop) pts.push([workshop.lat, workshop.lng]);
     if (pts.length === 1) map.setView(pts[0], 14);
     else if (pts.length > 1) map.fitBounds(L.latLngBounds(pts), { padding: [60, 60], maxZoom: 15 });
@@ -89,11 +106,13 @@ export function FleetMap({
       L.marker([workshop.lat, workshop.lng], { icon: workshopIcon(), keyboard: false }).addTo(layer);
     }
     for (const v of vehicles) {
-      if (!v.last) continue;
+      // Tracker jim bo'lsa — haydovchi telefonidagi zaxira nuqtada, yozuvi bilan.
+      const pos = vehiclePosition(v);
+      if (!pos) continue;
       const selected = v.id === selectedId;
       const state = vehicleMapState(v.last, now);
-      L.marker([v.last.lat, v.last.lng], {
-        icon: vehicleIcon(v, state, selected),
+      L.marker([pos.lat, pos.lng], {
+        icon: vehicleIcon(v, state, selected, pos.viaPhone ? t('vehicles.viaPhoneShort') : undefined),
         keyboard: false,
         zIndexOffset: selected ? 2000 : state === 'moving' ? 1000 : 0,
       })
@@ -105,7 +124,7 @@ export function FleetMap({
       if (!selectedId) fitAll();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vehicles, selectedId, workshop, now, container, onSelect]);
+  }, [vehicles, selectedId, workshop, now, container, onSelect, t]);
 
   // Tanlangan mashinaning yo'li va unga yaqinlashish.
   useEffect(() => {
@@ -117,15 +136,31 @@ export function FleetMap({
     if (selectedId && path.length > 1) {
       L.polyline(path, { color: ROUTE_COLOR, weight: 4, opacity: 0.85 }).addTo(layer);
     }
+    if (selectedId) {
+      for (const st of stops) {
+        L.marker([st.lat, st.lng], { icon: stopIcon(st.engineOn), keyboard: false }).addTo(layer);
+      }
+      for (const ev of events) {
+        if (ev.lat == null || ev.lng == null || !ALERT_EVENTS.has(ev.kind)) continue;
+        const label = document.createElement('span');
+        label.textContent = t(`vehicles.event.${ev.kind}`);
+        L.marker([ev.lat, ev.lng], { icon: eventIcon(), keyboard: false })
+          .bindTooltip(label, { direction: 'top', offset: [0, -10] })
+          .addTo(layer);
+      }
+    }
     if (!selectedId) {
       fittedFor.current = null;
       return;
     }
-    const key = `${selectedId}:${path.length > 1 ? 'route' : 'point'}`;
-    if (fittedFor.current === key || fittedFor.current === `${selectedId}:route`) return;
+    const base = routeKey ?? selectedId;
+    const key = `${base}:${path.length > 1 ? 'route' : 'point'}`;
+    if (fittedFor.current === key || fittedFor.current === `${base}:route`) return;
     const v = vehicles.find((x) => x.id === selectedId);
     const pts: LatLng[] = [...path];
-    if (v?.last) pts.push([v.last.lat, v.last.lng]);
+    const pos = v ? vehiclePosition(v) : null;
+    // O'tgan kunda — faqat o'sha kunning yo'li (hozirgi joy boshqa joyda bo'lishi mumkin).
+    if (pos && path.length < 2) pts.push([pos.lat, pos.lng]);
     if (pts.length === 0) return;
     fittedFor.current = key;
     // Panel almashganda konteyner o'lchami o'zgargan bo'lishi mumkin.
@@ -134,7 +169,8 @@ export function FleetMap({
     // u yo'lni sig'dirishni bosib ketardi.
     if (pts.length === 1) map.setView(pts[0], Math.max(map.getZoom(), 15), { animate: false });
     else map.fitBounds(L.latLngBounds(pts), { padding: [60, 60], maxZoom: 16, animate: false });
-  }, [selectedId, route, vehicles, container]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId, route, routeKey, stops, events, vehicles, container]);
 
   return (
     <div className="relative isolate h-full min-h-[320px]">

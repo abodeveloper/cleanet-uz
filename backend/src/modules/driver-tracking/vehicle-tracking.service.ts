@@ -12,6 +12,7 @@ import { UserRole } from '../../common/enums';
 import { TenantService } from '../../common/services/tenant.service';
 import { businessDayKeyOf } from '../../common/utils/business-time.util';
 import { businessDayEdge } from '../../common/utils/date-range.util';
+import { DriverLocationPoint } from '../../entities/driver-location-point.entity';
 import { User } from '../../entities/user.entity';
 import { VehicleAssignment } from '../../entities/vehicle-assignment.entity';
 import { VehicleEvent } from '../../entities/vehicle-event.entity';
@@ -24,6 +25,7 @@ import {
   type TraccarForward,
   drivingStats,
   findStops,
+  findTrips,
   isNewerFix,
   normalizeTrackerId,
   parseTraccarEvent,
@@ -74,6 +76,8 @@ export class VehicleTrackingService {
     private readonly trackerRepo: Repository<VehicleTracker>,
     @InjectRepository(VehicleEvent)
     private readonly eventRepo: Repository<VehicleEvent>,
+    @InjectRepository(DriverLocationPoint)
+    private readonly phonePointRepo: Repository<DriverLocationPoint>,
     private readonly dataSource: DataSource,
     private readonly tenant: TenantService,
   ) {}
@@ -350,7 +354,53 @@ export class VehicleTrackingService {
       this.openAssignments(companyId, ids),
       this.openTrackers(companyId, ids),
     ]);
-    return rows.map((v) => this.toView(v, open.get(v.id) ?? null, trackers.get(v.id) ?? null));
+    const fallback = await this.phoneFallbacks(companyId, rows, open, trackers);
+    return rows.map((v) => ({
+      ...this.toView(v, open.get(v.id) ?? null, trackers.get(v.id) ?? null),
+      phoneFallback: fallback.get(v.id) ?? null,
+    }));
+  }
+
+  /**
+   * ZAXIRA joy: tracker jim qolgan (15 daqiqadan ko'p) mashinada telefon
+   * kuzatuvi yoqiladi (`vehicleCoversDriver`) — xaritada mashina o'sha
+   * telefon nuqtasida «telefon orqali» turadi, haydovchi yo'qolib qolmasin.
+   * Faqat trackerli mashinada: trackersiz mashina xaritada umuman yo'q.
+   */
+  private async phoneFallbacks(
+    companyId: string,
+    vehicles: Vehicle[],
+    open: Map<string, VehicleAssignment>,
+    trackers: Map<string, VehicleTracker>,
+  ) {
+    const now = new Date();
+    const want = new Map<string, Vehicle>();
+    for (const v of vehicles) {
+      const driverId = open.get(v.id)?.driverId;
+      const tracker = trackers.get(v.id);
+      if (!driverId || !tracker) continue;
+      if (vehicleCoversDriver({ trackerId: tracker.uniqueId, lastFixAt: v.lastFixAt }, now)) continue;
+      want.set(driverId, v);
+    }
+    const result = new Map<string, { lat: number; lng: number; recordedAt: string }>();
+    if (want.size === 0) return result;
+    const dayStart = businessDayEdge(now, 'start')!;
+    const rows = await this.phonePointRepo
+      .createQueryBuilder('p')
+      .distinctOn(['p.userId'])
+      .where('p.companyId = :companyId', { companyId })
+      .andWhere('p.userId IN (:...ids)', { ids: [...want.keys()] })
+      .andWhere('p.recordedAt >= :dayStart', { dayStart })
+      .orderBy('p.userId')
+      .addOrderBy('p.recordedAt', 'DESC')
+      .getMany();
+    for (const p of rows) {
+      const v = want.get(p.userId)!;
+      // Tracker nuqtasidan ESKI telefon nuqtasi zaxira emas.
+      if (v.lastFixAt && p.recordedAt <= v.lastFixAt) continue;
+      result.set(v.id, { lat: p.lat, lng: p.lng, recordedAt: p.recordedAt.toISOString() });
+    }
+    return result;
   }
 
   /**
@@ -560,6 +610,7 @@ export class VehicleTrackingService {
       order: { startedAt: 'ASC' },
     });
     const split = splitRouteByDrivers(points, spans, from, to);
+    const stops = findStops(points);
     const names = new Map(spans.map((a) => [a.driverId, a.driver?.fullName ?? '']));
     return {
       vehicle: { id: vehicle.id, name: vehicle.name, plateNumber: vehicle.plateNumber },
@@ -573,7 +624,13 @@ export class VehicleTrackingService {
       unassignedKm: split.unassignedKm,
       // Yurgan / salt turgan / dvigatel vaqti (daqiqa) va to'xtashlar — nuqtalardan.
       stats: drivingStats(points),
-      stops: findStops(points).map((st) => ({
+      trips: findTrips(points, stops).map((tr) => ({
+        from: tr.from.toISOString(),
+        to: tr.to.toISOString(),
+        distanceKm: tr.distanceKm,
+        maxSpeedKmh: tr.maxSpeedKmh,
+      })),
+      stops: stops.map((st) => ({
         from: st.from.toISOString(),
         to: st.to.toISOString(),
         minutes: st.minutes,

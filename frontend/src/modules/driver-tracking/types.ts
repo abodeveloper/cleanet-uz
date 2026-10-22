@@ -93,6 +93,11 @@ export interface Vehicle {
   /** HOZIR haydayotgan odam — jurnalning ochiq qatoridan; `since` — qachondan beri. */
   driver: { id: string; fullName: string; phone: string; since: string } | null;
   last: VehicleLastPoint | null;
+  /**
+   * Tracker jim qolganda (15 daqiqadan ko'p) haydovchi telefonidagi oxirgi
+   * nuqta — xaritada mashina shu yerda «telefon orqali» turadi.
+   */
+  phoneFallback?: { lat: number; lng: number; recordedAt: string } | null;
 }
 
 export interface VehicleInput {
@@ -127,6 +132,8 @@ export interface VehicleDayHistory {
   unassignedKm: number;
   /** Daqiqa: yurgan, salt turgan (dvigatel yoniq, turibdi), dvigatel jami; ACC yo'q bo'lsa `null`. */
   stats: { movingMinutes: number; idleMinutes: number | null; engineMinutes: number | null };
+  /** To'xtashlar orasidagi safarlar. */
+  trips: { from: string; to: string; distanceKm: number; maxSpeedKmh: number }[];
   /** Kamida 5 daqiqalik to'xtashlar. */
   stops: { from: string; to: string; minutes: number; lat: number; lng: number; engineOn: boolean }[];
   /** Tracker hodisalari: signallar va oflayn/onlayn. */

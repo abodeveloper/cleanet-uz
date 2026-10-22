@@ -11,6 +11,7 @@ import {
   useDriversLive,
   useVehicleDayHistory,
   vehicleMapState,
+  vehiclePosition,
   type DriverMapState,
   type LiveDriver,
   type Vehicle,
@@ -139,7 +140,7 @@ export function DriversMap() {
           orders: selectedVehicle.driver
             ? (driverById.get(selectedVehicle.driver.id)?.orders ?? [])
             : [],
-          from: selectedVehicle.last,
+          from: vehiclePosition(selectedVehicle),
         }
       : null;
 
@@ -208,18 +209,20 @@ export function DriversMap() {
     if (!layer) return;
     layer.clearLayers();
     for (const v of vehicles) {
-      if (!v.last) continue;
+      // Tracker jim bo'lsa — haydovchi telefonidagi zaxira nuqtada (`vehiclePosition`).
+      const pos = vehiclePosition(v);
+      if (!pos) continue;
       const isSelected = v.id === selectedVehicleId;
       const state = vehicleMapState(v.last, now);
-      L.marker([v.last.lat, v.last.lng], {
-        icon: vehicleIcon(v, state, isSelected),
+      L.marker([pos.lat, pos.lng], {
+        icon: vehicleIcon(v, state, isSelected, pos.viaPhone ? t('vehicles.viaPhoneShort') : undefined),
         keyboard: false,
         zIndexOffset: isSelected ? 2000 : state === 'moving' ? 1000 : 0,
       })
         .on('click', () => setSelection({ kind: 'vehicle', id: v.id }))
         .addTo(layer);
     }
-  }, [vehicles, selectedVehicleId, now, container]);
+  }, [vehicles, selectedVehicleId, now, container, t]);
 
   // Tanlangan haydovchi yoki mashina: bugungi yo'li va boradigan mijozlari.
   useEffect(() => {
@@ -255,7 +258,10 @@ export function DriversMap() {
     const map = mapRef.current;
     if (!map) return;
     const all: LatLng[] = drivers.filter((d) => d.last).map((d) => [d.last!.lat, d.last!.lng]);
-    for (const v of vehicles) if (v.last) all.push([v.last.lat, v.last.lng]);
+    for (const v of vehicles) {
+      const pos = vehiclePosition(v);
+      if (pos) all.push([pos.lat, pos.lng]);
+    }
     if (workshop) all.push([workshop.lat, workshop.lng]);
     if (all.length === 0) return;
     if (all.length === 1) map.setView(all[0], 14);
@@ -278,7 +284,7 @@ export function DriversMap() {
   };
   const focusVehicle = (v: Vehicle) => {
     setSelection({ kind: 'vehicle', id: v.id });
-    fitTo(v.driver ? (driverById.get(v.driver.id)?.orders ?? []) : [], v.last);
+    fitTo(v.driver ? (driverById.get(v.driver.id)?.orders ?? []) : [], vehiclePosition(v));
   };
   const fitTo = (orders: LiveDriver['orders'], last: { lat: number; lng: number } | null) => {
     const map = mapRef.current;

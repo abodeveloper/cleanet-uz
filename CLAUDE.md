@@ -3762,8 +3762,25 @@ qilinmaydi va oyna «serverda yoqilmagan» deydi.
   daqiqalari, ACC ulanmagan trackerda `null` — «0» yolg'on bo'lardi;
   `findStops`: ≥5 daqiqalik to'xtashlar, kam yuborilgan bo'shliq ham
   to'xtash ichida) — `history` javobida `stats`, `stops`, `events`.
-  Ko'rsatish — 3-bosqich, xabarlar — 4-bosqich (`power_cut` va h.k. hali
-  hech kimga yuborilmaydi).
+  Xabarlar — 4-bosqich (`power_cut` va h.k. hali hech kimga yuborilmaydi).
+- **Mashina panelida KUN** (`VehicleDaySection`): ‹ Bugun › bilan 30 kungacha
+  orqaga (`VEHICLE_HISTORY_DAYS` — nuqtalar shuncha saqlanadi), to'rt raqam
+  (yurgani, yo'lda, SALT turish — 30 daqiqadan oshsa sariq, dvigatel) va
+  XRONOLOGIYA: safar («08:05–08:42 · 11,8 km · eng yuqori 72 km/soat»,
+  `findTrips` — to'xtashlar orasi, 0,3 km dan qisqasi emas), to'xtash
+  (dvigatel yoniq bo'lsa sariq) va hodisa bitta vaqt chizig'ida
+  (`buildTimeline`, umumiy qatlam; «onlayn» qatori ATAYLAB yo'q — u faqat
+  oflaynning yopilishi). Xaritada o'sha kunning yo'li, to'xtash («P») va
+  hodisa («!») belgilari; kun almashsa xarita yangi yo'lga sig'adi
+  (`routeKey`). «Kim haydadi» ham tanlangan kun bo'yicha. Mashina
+  almashsa kun bugunga qaytadi.
+- **Zaxira telefon XARITADA ham** (`phoneFallback`, `liveRows` →
+  `phoneFallbacks`): tracker 15 daqiqa jim qolgan trackerli mashinada
+  haydovchi telefonining bugungi oxirgi nuqtasi (tracker nuqtasidan yangi
+  bo'lsa) — mashina belgisi o'sha joyda «telefon orqali» yozuvi bilan,
+  ro'yxatda «Tracker jim — telefon orqali» (diqqat). Joy qaroridagi BITTA
+  funksiya — `vehiclePosition` (ikkala xarita va panel); `v.last` ni
+  to'g'ridan-to'g'ri chizma.
 - **O'chirish YO'Q — arxiv** (`vehicles.archived_at`, `POST
   /vehicles/:id/archive|restore`): haydovchi navbati yopiladi, tracker
   yechiladi, yo'l va haydovchilar tarixi qoladi. Arxiv — ro'yxat oxiridagi

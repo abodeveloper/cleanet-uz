@@ -32,3 +32,12 @@ export {
   type VehicleState,
 } from './utils/vehicle-state';
 export { orderPickOptions, tashkentHm } from './utils/vehicle-pick';
+export {
+  ALERT_EVENTS,
+  VEHICLE_HISTORY_DAYS,
+  buildTimeline,
+  shiftDay,
+  splitMinutes,
+  vehiclePosition,
+  type TimelineItem,
+} from './utils/vehicle-timeline';

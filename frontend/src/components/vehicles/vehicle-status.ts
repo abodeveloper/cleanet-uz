@@ -45,7 +45,12 @@ export function vehicleStatus(t: T, vehicle: Vehicle, now: number) {
           : state === 'offline'
             ? t('vehicles.state.offline', { ago })
             : t('vehicles.state.none');
-  const shortKey = state === 'parked' && vehicle.last!.ignition ? 'idling' : state;
+  // Tracker jim, joy haydovchi telefonidan (zaxira) — ro'yxatda shuni aytamiz.
+  const shortKey = vehicle.phoneFallback
+    ? 'viaPhone'
+    : state === 'parked' && vehicle.last!.ignition
+      ? 'idling'
+      : state;
   const connectOverdue =
     state === 'none' &&
     now - new Date(vehicle.tracker.installedAt).getTime() > TRACKER_CONNECT_GRACE_MS;
@@ -54,7 +59,7 @@ export function vehicleStatus(t: T, vehicle: Vehicle, now: number) {
     text,
     /** Ro'yxat uchun — vaqt va tezlik qatorning o'ng tomonida alohida turadi. */
     short: t(`vehicles.short.${shortKey}`),
-    attention: state === 'lost' || state === 'offline' || connectOverdue,
+    attention: state === 'lost' || state === 'offline' || connectOverdue || Boolean(vehicle.phoneFallback),
   };
 }
 

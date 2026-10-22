@@ -4,7 +4,7 @@ import {
   minutesSince,
   sinoTrackCommands,
   useVehicleTrackerSetup,
-  vehicleSpeedKmh,
+  vehiclePosition,
   type Vehicle,
   type VehicleDayHistory,
 } from '@/modules/driver-tracking';
@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { appToast } from '@/lib/app-toast';
 import { cn } from '@/lib/utils';
 import { useFormatDate, useTranslation } from '@/i18n';
+import { VehicleDaySection } from './VehicleDaySection';
 import { VehicleDriverSection } from './VehicleDriverSection';
 import { VEHICLE_BG } from './vehicle-marker';
 import { agoText, vehicleStatus } from './vehicle-status';
@@ -32,6 +33,10 @@ export function VehicleDetailPanel({
   vehicle,
   now,
   history,
+  historyLoading,
+  day,
+  today,
+  onDayChange,
   canEdit,
   canAssign,
   onBack,
@@ -39,7 +44,13 @@ export function VehicleDetailPanel({
 }: {
   vehicle: Vehicle;
   now: number;
+  /** Tanlangan kunning yo'li, hisobi va hodisalari. */
   history: VehicleDayHistory | undefined;
+  historyLoading: boolean;
+  /** Tanlangan kun (`YYYY-MM-DD`, Toshkent). */
+  day: string;
+  today: string;
+  onDayChange: (day: string) => void;
   canEdit: boolean;
   /** Haydovchini almashtirish — mashinani ko'radigan hamma (operator ham). */
   canAssign: boolean;
@@ -52,6 +63,7 @@ export function VehicleDetailPanel({
   const last = vehicle.last;
   const tracker = vehicle.tracker;
   const connected = Boolean(tracker && last);
+  const position = vehiclePosition(vehicle);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -84,9 +96,14 @@ export function VehicleDetailPanel({
           </span>
           <div className="min-w-0">
             <p className={cn('text-lg font-semibold leading-snug', status.attention && 'text-amber-600')}>
-              {status.short}
+              {status.state === 'moving' ? status.text : status.short}
             </p>
-            {last ? (
+            {position?.viaPhone ? (
+              // Tracker jim — joy haydovchi telefonidan (zaxira), shuni ochiq aytamiz.
+              <p className="text-xs text-muted-foreground">
+                {t('vehicles.viaPhone', { ago: agoText(t, minutesSince(position.recordedAt, now)) })}
+              </p>
+            ) : last ? (
               <p className="text-xs text-muted-foreground">
                 {t('vehicles.lastSignal', {
                   time: timeFmt.format(new Date(last.recordedAt)),
@@ -100,24 +117,13 @@ export function VehicleDetailPanel({
         {/* Signal bor — raqamlar; tracker bor, signal yo'q — ulash qadamlari;
             trackersiz — oddiy holat, tinch izoh (diqqat EMAS). */}
         {connected && last ? (
-          <div className="grid grid-cols-2 gap-2">
-            <Stat label={t('vehicles.stat.speed')} value={`${vehicleSpeedKmh(last)} ${t('vehicles.kmh')}`} />
-            <Stat
-              label={t('vehicles.stat.today')}
-              value={`${String(history?.distanceKm ?? 0).replace('.', ',')} km`}
-            />
-            <Stat
-              label={t('vehicles.stat.engine')}
-              value={
-                last.ignition == null
-                  ? '—'
-                  : last.ignition
-                    ? t('vehicles.engine.on')
-                    : t('vehicles.engine.off')
-              }
-            />
-            <Stat label={t('vehicles.stat.signal')} value={timeFmt.format(new Date(last.recordedAt))} />
-          </div>
+          <VehicleDaySection
+            day={day}
+            today={today}
+            onDayChange={onDayChange}
+            history={history}
+            loading={historyLoading}
+          />
         ) : tracker ? (
           <SetupSteps simPhone={tracker.simPhone} />
         ) : (
@@ -185,15 +191,6 @@ export function VehicleDetailPanel({
           </dl>
         </Section>
       </div>
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-xl bg-muted/50 px-3 py-2.5">
-      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className="mt-0.5 text-base font-semibold tabular-nums">{value}</p>
     </div>
   );
 }

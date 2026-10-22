@@ -402,3 +402,47 @@ export function findStops(points: StatPoint[]): VehicleStop[] {
   close(points.length - 1);
   return stops;
 }
+
+export interface VehicleTrip {
+  from: Date;
+  to: Date;
+  distanceKm: number;
+  maxSpeedKmh: number;
+}
+
+/** Shundan qisqa «safar» — joyida burilish yoki GPS tebranishi, ro'yxatga kirmaydi. */
+const MIN_TRIP_KM = 0.3;
+
+/**
+ * Safarlar — to'xtashlar ORASIDAGI bo'laklar (birinchi to'xtashgacha va
+ * oxirgisidan keyingi qism ham). Xronologiyada to'xtash bilan navbatma-
+ * navbat turadi: «09:10–09:45 · 12 km» → «45 daqiqa to'xtash» → …
+ */
+export function findTrips(points: StatPoint[], stops: Pick<VehicleStop, 'from' | 'to'>[]): VehicleTrip[] {
+  if (points.length < 2) return [];
+  const bounds: { from: number; to: number }[] = [];
+  let cursor = points[0].recordedAt.getTime();
+  for (const st of stops) {
+    bounds.push({ from: cursor, to: st.from.getTime() });
+    cursor = st.to.getTime();
+  }
+  bounds.push({ from: cursor, to: points[points.length - 1].recordedAt.getTime() });
+  const trips: VehicleTrip[] = [];
+  for (const b of bounds) {
+    if (b.to <= b.from) continue;
+    const inside = points.filter((p) => {
+      const t = p.recordedAt.getTime();
+      return t >= b.from && t <= b.to;
+    });
+    if (inside.length < 2) continue;
+    const distanceKm = trackDistanceKm(inside.map((p) => ({ ...p, accuracy: null })));
+    if (distanceKm < MIN_TRIP_KM) continue;
+    trips.push({
+      from: new Date(b.from),
+      to: new Date(b.to),
+      distanceKm,
+      maxSpeedKmh: Math.round(Math.max(...inside.map((p) => (p.speed ?? 0) * 3.6))),
+    });
+  }
+  return trips;
+}

@@ -4,6 +4,7 @@ import {
   VEHICLE_MAX_POINT_AGE_MS,
   drivingStats,
   findStops,
+  findTrips,
   isNewerFix,
   normalizeTrackerId,
   parseTraccarEvent,
@@ -245,5 +246,29 @@ describe('drivingStats va findStops', () => {
     const stops = findStops(pts);
     expect(stops).toHaveLength(1);
     expect(stops[0]).toMatchObject({ minutes: 45, engineOn: false });
+  });
+});
+
+describe('findTrips', () => {
+  const t0 = NOW.getTime();
+  const p = (min: number, lngStep: number, kmh: number) => ({
+    lat: 41.3,
+    lng: 69.2 + lngStep * 0.012,
+    speed: kmh / 3.6,
+    ignition: true,
+    recordedAt: new Date(t0 + min * 60_000),
+  });
+  it('to‘xtashlar orasidagi safarlar: km va eng yuqori tezlik', () => {
+    // 0–20: yuradi (~2 km), 20–50: turadi, 50–60: yana yuradi (~1 km).
+    const pts = [p(0, 0, 40), p(10, 1, 60), p(20, 2, 0), p(50, 2, 0), p(55, 2, 30), p(60, 3, 30)];
+    const stops = findStops(pts);
+    const trips = findTrips(pts, stops);
+    expect(stops).toHaveLength(1);
+    expect(trips).toHaveLength(2);
+    expect(trips[0].maxSpeedKmh).toBe(60);
+    expect(trips[0].distanceKm).toBeGreaterThan(1.5);
+  });
+  it('joyida burilish (0,3 km dan kam) safar emas', () => {
+    expect(findTrips([p(0, 0, 10), p(5, 0.01, 10)], [])).toEqual([]);
   });
 });
