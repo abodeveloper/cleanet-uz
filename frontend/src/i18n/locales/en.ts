@@ -12394,6 +12394,13 @@ export const en: TranslationSchema = {
     },
   },
   mobile: {
+    vehicles: {
+      empty: "No vehicles added yet",
+      webOnly: "Adding, editing and rules are on the computer, on the «Vehicles» page.",
+      mapUnavailable: "The map could not open on this device",
+      noTrackerHint: "Not shown on the map, but driver shifts are recorded. A tracker is added on the computer.",
+      setupOnWeb: "The tracker has not sent a signal yet. Connection steps (SMS command) are on the computer, on the vehicle page.",
+    },
     tracking: {
       disclosureTitle: "Background location",
       disclosureBody: "While you are on the road with an order, your location is sent to the company — even with the screen off or a navigator open. Tracking stops by itself after you hand over the carpet.\n\nIn the next window choose «Allow all the time».",

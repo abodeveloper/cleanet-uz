@@ -12469,6 +12469,13 @@ export const uzLatn = {
     },
   },
   mobile: {
+    vehicles: {
+      empty: "Hali mashina qo'shilmagan",
+      webOnly: "Mashina qo'shish, tahrirlash va qoidalar — kompyuterda, «Mashinalar» sahifasida.",
+      mapUnavailable: "Xarita bu qurilmada ochilmadi",
+      noTrackerHint: "Xaritada ko'rinmaydi, lekin haydovchilar navbati yoziladi. Tracker kompyuterda qo'shiladi.",
+      setupOnWeb: "Tracker hali signal yubormagan. Ulash qadamlari (SMS buyrug'i) — kompyuterda, mashina sahifasida.",
+    },
     tracking: {
       disclosureTitle: "Joyni fonda yuborish",
       disclosureBody: "Buyurtma bilan yo'lda bo'lganingizda joyingiz korxonaga yuboriladi — ekran o'chiq bo'lsa yoki navigator ochiq bo'lsa ham. Gilamni topshirganingizdan keyin kuzatish o'zi to'xtaydi.\n\nKeyingi oynada joyga «Doim ruxsat» ni tanlang.",

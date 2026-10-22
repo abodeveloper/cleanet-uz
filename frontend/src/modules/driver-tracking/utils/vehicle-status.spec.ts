@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Vehicle } from '@/modules/driver-tracking';
-import { matchesVehicleFilter, vehicleStatus } from './vehicle-status';
+import type { Vehicle } from '../types';
+import { matchesVehicleFilter, vehicleDurationText, vehicleStatus } from './vehicle-status';
 
 const t = ((key: string) => key) as never;
 const NOW = Date.parse('2026-10-22T10:00:00Z');
@@ -46,5 +46,16 @@ describe('vehicleStatus', () => {
       last: { lat: 41, lng: 69, speed: 12, course: null, ignition: true, recordedAt: ago(30) },
     };
     expect(vehicleStatus(t, v, NOW)).toMatchObject({ state: 'lost', attention: true });
+  });
+});
+
+describe('vehicleDurationText', () => {
+  const tt = ((key: string, p?: Record<string, unknown>) => `${key}:${JSON.stringify(p)}`) as never;
+  it('null — noma’lum', () => expect(vehicleDurationText(tt, null)).toBe('—'));
+  it('daqiqa', () => expect(vehicleDurationText(tt, 12)).toContain('duration.m'));
+  it('butun soatda daqiqa yozilmaydi', () => expect(vehicleDurationText(tt, 120)).toContain('duration.h:'));
+  it('oy miqyosida 10 soatdan oshsa yaxlitlanadi', () => {
+    expect(vehicleDurationText(tt, 64 * 60 + 32, true)).toBe('vehicles.duration.h:{"h":65}');
+    expect(vehicleDurationText(tt, 64 * 60 + 32)).toContain('duration.hm');
   });
 });

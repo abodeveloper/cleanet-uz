@@ -4,7 +4,7 @@ import {
   VEHICLE_HISTORY_DAYS,
   buildTimeline,
   shiftDay,
-  splitMinutes,
+  vehicleDurationText,
   type TimelineItem,
   type VehicleDayHistory,
 } from '@/modules/driver-tracking';
@@ -46,13 +46,7 @@ export function VehicleDaySection({
   const label =
     day === today ? t('vehicles.day.today') : day === yesterday ? t('vehicles.day.yesterday') : formatDateAbsolute(day);
   const minDay = shiftDay(today, -VEHICLE_HISTORY_DAYS);
-  const duration = (m: number | null | undefined) => {
-    if (m == null) return '—';
-    const { hours, minutes } = splitMinutes(m);
-    return hours > 0
-      ? t('vehicles.duration.hm', { h: hours, m: minutes })
-      : t('vehicles.duration.m', { m: minutes });
-  };
+  const duration = (m: number | null | undefined) => vehicleDurationText(t, m ?? null);
   const timeline = history ? buildTimeline(history) : [];
 
   return (

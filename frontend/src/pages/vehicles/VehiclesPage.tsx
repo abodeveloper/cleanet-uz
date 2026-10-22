@@ -36,7 +36,7 @@ import {
   matchesVehicleFilter,
   vehicleStatus,
   type VehicleFilter,
-} from "@/components/vehicles/vehicle-status";
+} from "@/modules/driver-tracking";
 import { canManageVehicles } from "@/lib/role-access";
 import {
   useCompanyAllowedActions,

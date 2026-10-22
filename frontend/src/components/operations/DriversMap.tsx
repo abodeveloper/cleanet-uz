@@ -17,7 +17,7 @@ import {
   type Vehicle,
 } from '@/modules/driver-tracking';
 import { VEHICLE_BG, vehicleIcon } from '@/components/vehicles/vehicle-marker';
-import { vehicleStatus } from '@/components/vehicles/vehicle-status';
+import { vehicleStatus } from '@/modules/driver-tracking';
 import { InfoCallout, LoadingState } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';

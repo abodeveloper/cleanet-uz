@@ -9,6 +9,7 @@ import {
   type AllowedActions,
   type NavBadgeKey,
   type NavEntry,
+  type NavFlags,
   type NavItem,
 } from './role-access';
 
@@ -78,6 +79,13 @@ const PRIMARY_PATHS: Record<UserRole, string[]> = {
 };
 
 /**
+ * Mobilda ekrani BOR bayroqli bandlar. Davomat va «Botdan so'rovlar» bu
+ * yerda yo'q — ularning mobil ekrani hali qilinmagan, band ochilmaydigan
+ * sahifaga olib borardi.
+ */
+const MOBILE_NAV_FLAGS: NavFlags = { vehicles: true };
+
+/**
  * Pastki paneldagi QISQA yorliqlar.
  *
  * Menyu nomlari to'liq jumla bo'lishi mumkin («Bajarilgan ishlarim»), 78pt
@@ -137,7 +145,7 @@ export function getTabs(
 ): TabConfig[] {
   if (!role) return [MORE_TAB];
 
-  const items = flattenNav(getNavItems(role, perms, allowedActions));
+  const items = flattenNav(getNavItems(role, perms, allowedActions, MOBILE_NAV_FLAGS));
   const byPath = new Map(items.map((item) => [item.to, item]));
 
   const tabs: TabConfig[] = [];
@@ -200,7 +208,7 @@ export function getMoreSections(
   const sections: MoreSection[] = [];
   const loose: MoreItem[] = [];
 
-  for (const entry of getNavItems(role, perms, allowedActions)) {
+  for (const entry of getNavItems(role, perms, allowedActions, MOBILE_NAV_FLAGS)) {
     if (isNavGroup(entry)) {
       const items = sortMoreItems(
         entry.children

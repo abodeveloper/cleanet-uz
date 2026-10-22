@@ -696,8 +696,9 @@ export interface NavFlags {
    */
   orderRequests?: boolean;
   /**
-   * «Mashinalar» (GPS tracker) bandi. Berilmasa — O'CHIQ: mobil ilovada
-   * ekrani hali yo'q, bayroqni faqat web uzatadi.
+   * «Mashinalar» (GPS tracker) bandi. Berilmasa — O'CHIQ: bayroqni
+   * uzatmaydigan eski mijozda ochilmaydigan band chiqmasin (web va mobil
+   * uzatadi).
    */
   vehicles?: boolean;
 }

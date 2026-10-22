@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
 import { VEHICLE_BG } from './vehicle-marker';
-import { agoText, matchesVehicleFilter, vehicleStatus, type VehicleFilter } from './vehicle-status';
+import { agoText, matchesVehicleFilter, vehicleStatus, type VehicleFilter } from '@/modules/driver-tracking';
 
 /** O'ng panel — ro'yxat. E'tibor talab qiladigani tepada. */
 export function VehicleListPanel({

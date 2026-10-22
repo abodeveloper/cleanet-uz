@@ -3851,7 +3851,7 @@ qilinmaydi va oyna «serverda yoqilmagan» deydi.
   bermaydi; tezlik — mashinaga 15 daqiqada bitta, ish vaqti — kuniga
   bitta (claim kaliti). Buzilish xronologiyaga HODISA bo'lib ham tushadi
   (`overspeed`, `afterHours` — ikkinchisini tracker emas, Cleanet yozadi).
-  Mobilda «Mashinalar» ekrani yo'q — xabar bosilsa sahifa ochilmaydi.
+  Mobilda xabar bosilsa o'sha mashina ekrani ochiladi.
   Guard: `common/settings/vehicle-rules.spec.ts`.
 - **Oylik HISOBOT — kunlik YIG'INDIDAN** (`VehicleReportService`,
   `GET /vehicles/report?month=`, sahifada «Xaritada | Hisobot» bo'limi →
@@ -3910,11 +3910,20 @@ qilinmaydi va oyna «serverda yoqilmagan» deydi.
   modal forma edi — foydalanuvchi ikkalasini ham «chalkash / yoqmadi» deb
   rad etgan. Holat matni BITTA joyda (`components/vehicles/vehicle-status.ts`:
   `text` — to'liq, `short` — ro'yxat), logistika xaritasi ham shuni
-  ishlatadi. Menyu bandi faqat `NavFlags.vehicles === true` (web) — mobil
-  ekrani yo'q.
+  ishlatadi. Menyu bandi faqat `NavFlags.vehicles === true` — web va mobil
+  (`MOBILE_NAV_FLAGS`, `mobile/src/lib/nav.ts`) uzatadi.
 - Nuqtalar telefon nuqtalari bilan bir xil 30 kun saqlanadi.
-- Hali YO'Q: mobil ilovada mashinalar, Traccar ma'lumot bazasi o'z H2
-  faylida (o'sib boradi — ko'p tracker bo'lsa Postgres'ga o'tkazish).
+- **Mobil** (`mobile/app/vehicles/`): ro'yxat (xarita + filtr + holat),
+  mashina (kun: yo'l xaritada, to'rt raqam, xronologiya; haydovchi va
+  «Almashtirish»; qurilma) va oylik hisobot — KO'RISH va haydovchini
+  almashtirish. Qo'shish, tahrir, arxiv, qoidalar va tracker ulash
+  qadamlari web'da (mobil buni ochiq aytadi). Xarita — WebView ichidagi
+  Leaflet (`FleetMapView`, mijoz joyi tanlash bilan bir xil yo'l). Holat
+  matni, vaqt va km BITTA umumiy joydan (`modules/driver-tracking/utils/
+  vehicle-status.ts` → `vehicleStatus`, `vehicleDurationText`, `kmText`) —
+  web va mobil bir mashinani bir xil gapiradi.
+- Hali YO'Q: Traccar ma'lumot bazasi o'z H2 faylida (o'sib boradi — ko'p
+  tracker bo'lsa Postgres'ga o'tkazish).
 Guardlar: `driver-tracking/vehicle-tracking-rules.spec.ts`, frontend
 `modules/driver-tracking/utils/vehicle-state.spec.ts`.
 

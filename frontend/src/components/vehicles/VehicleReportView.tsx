@@ -1,7 +1,8 @@
 import { useNavigate } from "react-router-dom";
 import { AlertTriangle, Clock, Fuel, Route } from "lucide-react";
 import {
-  splitMinutes,
+  kmText,
+  vehicleDurationText,
   useVehicleReport,
   vehicleReportVerdict,
   type VehicleMonthReport,
@@ -23,8 +24,7 @@ import { MetricCard } from "@/pages/dashboard/_components";
 import { cn } from "@/lib/utils";
 import { useFormatDate, useTranslation } from "@/i18n";
 
-/** «1 240,5 km» — o'nlik vergul bilan, mingliklar bo'shliq bilan. */
-const km = (n: number) => `${n.toLocaleString("ru-RU")} km`;
+const km = kmText;
 
 /**
  * Mashinalar hisoboti — oy bo'yicha. Avval XULOSA so'z bilan («3 ta mashina
@@ -118,15 +118,8 @@ export function VehicleReportView({
 
 function useDuration() {
   const { t } = useTranslation();
-  return (m: number | null) => {
-    if (m == null) return '—';
-    const { hours, minutes } = splitMinutes(m);
-    // Oy miqyosida daqiqa shovqin: 10 soatdan oshsa butun soatgacha.
-    if (hours >= 10 || (hours > 0 && minutes === 0)) {
-      return t('vehicles.duration.h', { h: Math.round(m / 60) });
-    }
-    return hours > 0 ? t('vehicles.duration.hm', { h: hours, m: minutes }) : t('vehicles.duration.m', { m: minutes });
-  };
+  // Oy miqyosi — 10 soatdan oshgan vaqt butun soatgacha.
+  return (m: number | null) => vehicleDurationText(t, m, true);
 }
 
 /** Hisob oy o'rtasida boshlangan bo'lsa — aytiladi, oldingi kunlar taxmin qilinmaydi. */

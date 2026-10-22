@@ -1,13 +1,12 @@
-import {
-  TRACKER_CONNECT_GRACE_MS,
-  minutesSince,
-  vehicleMapState,
-  vehicleSpeedKmh,
-  type Vehicle,
-} from '@/modules/driver-tracking';
-import type { useTranslation } from '@/i18n';
+import type { Vehicle } from '../types';
+import { minutesSince } from './driver-freshness';
+import { TRACKER_CONNECT_GRACE_MS, vehicleMapState, vehicleSpeedKmh } from './vehicle-state';
 
-type T = ReturnType<typeof useTranslation>['t'];
+/**
+ * Tarjima funksiyasi — web va mobil `t` si shu shaklda. Fayl UI va i18n
+ * do'konini import qilmaydi: mobil ham aynan shu holat matnini ishlatadi.
+ */
+type T = (key: string, params?: Record<string, string | number>) => string;
 
 /** «2 daqiqa oldin», «3 soat oldin» — sutkadan oshsa kun bilan. */
 export function agoText(t: T, minutes: number) {
@@ -73,4 +72,23 @@ export function matchesVehicleFilter(
 ): boolean {
   if (filter === 'all') return true;
   return filter === 'attention' ? s.attention : s.state === filter;
+}
+
+/** «1 240,5 km» — o'nlik vergul bilan, mingliklar bo'shliq bilan. */
+export function kmText(km: number): string {
+  return `${km.toLocaleString('ru-RU')} km`;
+}
+
+/**
+ * «1 soat 35 daqiqa», «12 daqiqa». `coarse` — oy miqyosi: 10 soatdan oshsa
+ * butun soatgacha (daqiqa shovqin). `null` — noma'lum (ACC ulanmagan): «—».
+ */
+export function vehicleDurationText(t: T, minutes: number | null, coarse = false): string {
+  if (minutes == null) return '—';
+  const h = Math.floor(minutes / 60);
+  const m = Math.round(minutes - h * 60);
+  if (h > 0 && (m === 0 || (coarse && h >= 10))) {
+    return t('vehicles.duration.h', { h: Math.round(minutes / 60) });
+  }
+  return h > 0 ? t('vehicles.duration.hm', { h, m }) : t('vehicles.duration.m', { m });
 }

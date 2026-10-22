@@ -16,7 +16,7 @@ import { useFormatDate, useTranslation } from '@/i18n';
 import { VehicleDaySection } from './VehicleDaySection';
 import { VehicleDriverSection } from './VehicleDriverSection';
 import { VEHICLE_BG } from './vehicle-marker';
-import { agoText, vehicleStatus } from './vehicle-status';
+import { agoText, vehicleStatus } from '@/modules/driver-tracking';
 
 const timeFmt = new Intl.DateTimeFormat('uz-UZ', {
   timeZone: 'Asia/Tashkent',
