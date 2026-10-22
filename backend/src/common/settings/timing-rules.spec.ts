@@ -36,6 +36,11 @@ describe('korxona vaqt sozlamalari', () => {
       // Yo'qotish tergovi muddati — `*_lead_days` bilan bir xil sabab:
       // yangi imkoniyat, butunlay o'chirish 0 orqali.
       loss_investigation_days: 3,
+      // Logistika taxtasining «Diqqat talab qiladi» chegaralari — faqat
+      // ko'rinish (oqim to'silmaydi, xabar ketmaydi).
+      logistics_in_van_minutes: 120,
+      logistics_handover_minutes: 30,
+      logistics_signal_minutes: 15,
     });
     expect(resolved).toEqual(COMPANY_TIMING_DEFAULTS);
   });

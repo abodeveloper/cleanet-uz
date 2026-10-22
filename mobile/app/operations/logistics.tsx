@@ -13,11 +13,12 @@ import { useMemo, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import type { LogisticsDriver, LogisticsOrderCard } from '@/modules/operations';
 import {
+  attentionText,
   driverPresenceLabel,
-  logisticsVerdict,
   useLogisticsOps,
 } from '@/modules/operations';
 import { formatTimeOf } from '@/modules/attendance';
+import { formatRemaining } from '@/modules/notifications/lib/notification-format';
 import {
   Badge,
   Button,
@@ -48,7 +49,8 @@ export default function LogisticsScreen() {
   );
   const { data, isLoading, refetch, isRefetching } = useLogisticsOps();
 
-  const verdict = useMemo(() => (data ? logisticsVerdict(data) : null), [data]);
+  const router = useRouter();
+  const duration = (m: number) => formatRemaining(m, t);
   const drivers = data?.drivers ?? [];
   const working = drivers.filter((d) => d.presence === 'working');
   const absent = drivers.filter((d) => d.presence !== 'working');
@@ -65,22 +67,54 @@ export default function LogisticsScreen() {
           <SkeletonMetrics count={2} />
         ) : (
           <>
-            {verdict ? (
-              <Card className="gap-1">
+            {data ? (
+              <Card className="gap-2">
                 <Text variant="bodyStrong">
-                  {[verdict.title, ...verdict.titleParts]
-                    .map((l) => t(l.key, l.params))
-                    .join(' · ')}
+                  {data.attention.length
+                    ? `${t('operations.logistics.attention.title')} · ${data.attention.length}`
+                    : t('operations.logistics.attention.allClear')}
                 </Text>
-                {verdict.lines.map((l) => (
-                  <Text
-                    key={l.key}
-                    variant="caption"
-                    tone={l.tone === 'bad' ? 'destructive' : 'muted'}
-                  >
-                    {t(l.key, l.params)}
+                {data.attention.length === 0 ? (
+                  <Text variant="caption" tone="muted">
+                    {t('operations.logistics.attention.allClearHint')}
                   </Text>
-                ))}
+                ) : null}
+                {data.attention.map((item, i) => {
+                  const text = attentionText(item, t, duration);
+                  return (
+                    <Pressable
+                      key={`${item.kind}-${item.orderId ?? item.driverId}-${i}`}
+                      accessibilityRole="button"
+                      onPress={() =>
+                        item.orderId
+                          ? router.push(`/orders/${item.orderId}`)
+                          : item.driverPhone
+                            ? void Linking.openURL(`tel:${item.driverPhone}`)
+                            : undefined
+                      }
+                      className="gap-0.5 rounded-lg bg-muted/40 px-3 py-2 active:bg-muted"
+                    >
+                      <Text variant="body" numberOfLines={1}>
+                        {text.title}
+                      </Text>
+                      <Text
+                        variant="caption"
+                        tone={item.severity === 'bad' ? 'destructive' : 'muted'}
+                      >
+                        {text.detail}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+                <Divider />
+                <Text variant="caption" tone="muted">
+                  {t('operations.logistics.today.title')}: {data.today.done} / {data.today.planned}{' '}
+                  {t('operations.logistics.today.done')}
+                  {' · '}
+                  {t('operations.logistics.team.working')}: {data.summary.driversWorking}
+                  {' · '}
+                  {t('operations.logistics.team.idle')}: {data.summary.driversIdle}
+                </Text>
               </Card>
             ) : null}
 

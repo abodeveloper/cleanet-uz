@@ -250,6 +250,15 @@ const TIMING_GROUPS = [
       "urgent_stage_minutes",
     ],
   },
+  {
+    // Logistika taxtasidagi «Diqqat talab qiladi» chegaralari.
+    key: "logistics",
+    fields: [
+      "logistics_in_van_minutes",
+      "logistics_handover_minutes",
+      "logistics_signal_minutes",
+    ],
+  },
 ] as const;
 
 /** Sutkadagi soat (0–23) — raqam emas, ro'yxatdan tanlanadi. */
@@ -270,6 +279,9 @@ const TIMING_LIMITS: Record<string, { min: number; max: number }> = {
   promise_notice_days: { min: 0, max: 14 },
   quality_call_hour: { min: 0, max: 23 },
   loss_investigation_days: { min: 0, max: 60 },
+  logistics_in_van_minutes: { min: 15, max: 720 },
+  logistics_handover_minutes: { min: 5, max: 480 },
+  logistics_signal_minutes: { min: 5, max: 240 },
   express_wait_minutes: { min: 5, max: 480 },
   express_stage_minutes: { min: 5, max: 1440 },
   urgent_wait_minutes: { min: 5, max: 480 },
@@ -298,6 +310,9 @@ const TIMING_DEFAULTS: Record<(typeof TIMING_FIELDS)[number], number> = {
   promise_notice_days: 1,
   quality_call_hour: 10,
   loss_investigation_days: 3,
+  logistics_in_van_minutes: 120,
+  logistics_handover_minutes: 30,
+  logistics_signal_minutes: 15,
   express_wait_minutes: 20,
   express_stage_minutes: 45,
   urgent_wait_minutes: 10,

@@ -1175,18 +1175,75 @@ export const uzCyrl: TranslationSchema = {
       enRoute: 'Йўлда',
     },
     logistics: {
-      verdict: {
-        noDrivers: "Ҳайдовчи қўшилмаган",
-        noneWorking: "Бугун ҳали ҳеч бир ҳайдовчи ишда эмас",
-        working: "{{count}} та ҳайдовчи ишда",
-        onRoad: "{{count}} таси йўлда",
-        idle: "{{count}} таси бўш",
-        waiting: "{{count}} та буюртма ҳайдовчи кутмоқда",
-        waitingOverdue: "{{count}} тасининг муддати ўтган",
-        noWaiting: "Ҳайдовчи кутаётган буюртма йўқ",
-        heldByAbsent: "{{count}} та буюртма бугун ишда бўлмаган ҳайдовчида турибди",
+      attention: {
+        title: "Диққат талаб қилади",
+        allClear: "Ҳаммаси жойида",
+        allClearHint: "Кечиккан, тиқилиб қолган ёки эгасиз қолган иш йўқ",
+        orderTitle: "#{{number}} · {{customer}}",
+        reassign: "Бошқага бериш",
+        call: "Қўнғироқ",
+        open: "Очиш",
+        unassigned_overdue: {
+          detail: "{{phase}} {{duration}} кечикди — ҳайдовчи тайинланмаган",
+        },
+        absent_holds: {
+          title: "{{driver}} бугун ишда эмас",
+          detail: "Унда турибди: {{orders}}",
+        },
+        driver_overdue: {
+          detail: "{{phase}} {{duration}} кечикди · Ҳайдовчи: {{driver}}",
+        },
+        stuck_in_van: {
+          detailPickup: "{{duration}}дан бери машинада, сехга топширилмаган · Ҳайдовчи: {{driver}}",
+          detailDelivery: "{{duration}}дан бери машинада, етказишга чиқилмаган · Ҳайдовчи: {{driver}}",
+        },
+        stuck_handover: {
+          detailHandedOver: "Сехга топширилган, {{duration}}дан бери қабул кутмоқда · Ҳайдовчи: {{driver}}",
+          detailReturning: "Қайтарилган, {{duration}}дан бери сех тасдиқламаган · Ҳайдовчи: {{driver}}",
+        },
+        signal_lost: {
+          title: "{{driver}} — жой келмаяпти",
+          detail: "Гилам қўлида, {{duration}}дан бери сигнал йўқ",
+        },
       },
-      waitingSection: "Ҳайдовчи кутаётган буюртмалар",
+      today: {
+        title: "Бугунги режа",
+        done: "бажарилди",
+        empty: "Бугунга режалаштирилган олиб келиш ёки етказиш йўқ",
+        pickedUp: "Олиб келинди: {{count}}",
+        delivered: "Етказилди: {{count}}",
+      },
+      team: {
+        working: "Ишда",
+        onRoad: "Йўлда",
+        idle: "Бўш",
+        off: "Ишда эмас",
+      },
+      queue: {
+        title: "Ҳайдовчи кутмоқда",
+        all: "Ҳаммаси",
+        empty: "Ҳайдовчи кутаётган буюртма йўқ",
+        overdueBy: "{{duration}} кечикди",
+        noTime: "Вақт келишилмаган",
+      },
+      drivers: {
+        title: "Ҳайдовчилар",
+      },
+      driver: {
+        signalNow: "Жой: ҳозир",
+        signalAgo: "Жой: {{duration}} олдин",
+        signalLost: "Сигнал йўқ: {{duration}}",
+        next: "Кейин: #{{number}}",
+        total: "Жами {{count}} та",
+        doneToday: "Бугун бажарди: {{count}}",
+        noOrders: "Буюртма йўқ",
+        route: "Бугунги йўли",
+      },
+      assignGroup: {
+        free: "Ишда ва бўш",
+        busy: "Ишда, банд",
+      },
+      assignDistance: "{{km}} км",
       workingSection: "Бугун ишда",
       offSection: "Бугун ишда эмас",
       noneWorkingYet: "Бугун ҳали ҳеч ким ишда эмас",
@@ -9939,6 +9996,7 @@ export const uzCyrl: TranslationSchema = {
           workshop: 'Сех',
           reminders: 'Эслатмалар',
           priority: 'Тезкор ва шошилинч',
+          logistics: "Логистика",
         },
         title: 'Муддат ва эслатма',
         description:
@@ -9984,6 +10042,21 @@ export const uzCyrl: TranslationSchema = {
             label: 'Шошилинч босқичда',
             hint: 'Бир босқичда шунча дақиқа қотиб қолса — огоҳлантириш.',
             unit: 'дақиқа',
+          },
+          logistics_in_van_minutes: {
+            label: "Машинада туриб қолиши",
+            hint: "Гилам машинада шунча дақиқа турса (сехга топширилмаган ёки етказишга чиқилмаган) — Логистикада диққат банди.",
+            unit: "дақиқа",
+          },
+          logistics_handover_minutes: {
+            label: "Сех қабулини кутиш",
+            hint: "Сехга топширилган ёки қайтарилган гилам шунча дақиқа қабул кутса — диққат банди.",
+            unit: "дақиқа",
+          },
+          logistics_signal_minutes: {
+            label: "Ҳайдовчидан сигнал",
+            hint: "Йўлдаги ҳайдовчидан жой шунча дақиқа келмаса — диққат банди.",
+            unit: "дақиқа",
           },
           standard_lead_days: {
             label: 'Стандарт муддат',

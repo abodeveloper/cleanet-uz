@@ -9,6 +9,22 @@ export type {
   LogisticsStep,
   LogisticsDriverSteps,
   DriverPresence,
+  LogisticsAttentionItem,
 } from './api/operations.api';
-export { logisticsVerdict, driverPresenceLabel } from './logistics-verdict';
+export {
+  attentionActions,
+  attentionText,
+  driverPresenceLabel,
+  driverNow,
+  driverRoute,
+  minutesSince,
+  rankDrivers,
+  signalState,
+  stepLabel,
+  todayProgress,
+  type AttentionAction,
+  type DriverCandidate,
+  type DriverNow,
+  type SignalState,
+} from './logistics-board';
 export { useLogisticsOps, useWorkshopOps } from './hooks/useOperations';

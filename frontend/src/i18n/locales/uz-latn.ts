@@ -1173,18 +1173,75 @@ export const uzLatn = {
       enRoute: 'Yo‘lda',
     },
     logistics: {
-      verdict: {
-        noDrivers: "Haydovchi qo'shilmagan",
-        noneWorking: "Bugun hali hech bir haydovchi ishda emas",
-        working: "{{count}} ta haydovchi ishda",
-        onRoad: "{{count}} tasi yo'lda",
-        idle: "{{count}} tasi bo'sh",
-        waiting: "{{count}} ta buyurtma haydovchi kutmoqda",
-        waitingOverdue: "{{count}} tasining muddati o'tgan",
-        noWaiting: "Haydovchi kutayotgan buyurtma yo'q",
-        heldByAbsent: "{{count}} ta buyurtma bugun ishda bo'lmagan haydovchida turibdi",
+      attention: {
+        title: "Diqqat talab qiladi",
+        allClear: "Hammasi joyida",
+        allClearHint: "Kechikkan, tiqilib qolgan yoki egasiz qolgan ish yo'q",
+        orderTitle: "#{{number}} · {{customer}}",
+        reassign: "Boshqaga berish",
+        call: "Qo'ng'iroq",
+        open: "Ochish",
+        unassigned_overdue: {
+          detail: "{{phase}} {{duration}} kechikdi — haydovchi tayinlanmagan",
+        },
+        absent_holds: {
+          title: "{{driver}} bugun ishda emas",
+          detail: "Unda turibdi: {{orders}}",
+        },
+        driver_overdue: {
+          detail: "{{phase}} {{duration}} kechikdi · Haydovchi: {{driver}}",
+        },
+        stuck_in_van: {
+          detailPickup: "{{duration}}dan beri mashinada, sexga topshirilmagan · Haydovchi: {{driver}}",
+          detailDelivery: "{{duration}}dan beri mashinada, yetkazishga chiqilmagan · Haydovchi: {{driver}}",
+        },
+        stuck_handover: {
+          detailHandedOver: "Sexga topshirilgan, {{duration}}dan beri qabul kutmoqda · Haydovchi: {{driver}}",
+          detailReturning: "Qaytarilgan, {{duration}}dan beri sex tasdiqlamagan · Haydovchi: {{driver}}",
+        },
+        signal_lost: {
+          title: "{{driver}} — joy kelmayapti",
+          detail: "Gilam qo'lida, {{duration}}dan beri signal yo'q",
+        },
       },
-      waitingSection: "Haydovchi kutayotgan buyurtmalar",
+      today: {
+        title: "Bugungi reja",
+        done: "bajarildi",
+        empty: "Bugunga rejalashtirilgan olib kelish yoki yetkazish yo'q",
+        pickedUp: "Olib kelindi: {{count}}",
+        delivered: "Yetkazildi: {{count}}",
+      },
+      team: {
+        working: "Ishda",
+        onRoad: "Yo'lda",
+        idle: "Bo'sh",
+        off: "Ishda emas",
+      },
+      queue: {
+        title: "Haydovchi kutmoqda",
+        all: "Hammasi",
+        empty: "Haydovchi kutayotgan buyurtma yo'q",
+        overdueBy: "{{duration}} kechikdi",
+        noTime: "Vaqt kelishilmagan",
+      },
+      drivers: {
+        title: "Haydovchilar",
+      },
+      driver: {
+        signalNow: "Joy: hozir",
+        signalAgo: "Joy: {{duration}} oldin",
+        signalLost: "Signal yo'q: {{duration}}",
+        next: "Keyin: #{{number}}",
+        total: "Jami {{count}} ta",
+        doneToday: "Bugun bajardi: {{count}}",
+        noOrders: "Buyurtma yo'q",
+        route: "Bugungi yo'li",
+      },
+      assignGroup: {
+        free: "Ishda va bo'sh",
+        busy: "Ishda, band",
+      },
+      assignDistance: "{{km}} km",
       workingSection: "Bugun ishda",
       offSection: "Bugun ishda emas",
       noneWorkingYet: "Bugun hali hech kim ishda emas",
@@ -9975,6 +10032,7 @@ export const uzLatn = {
           workshop: 'Sex',
           reminders: 'Eslatmalar',
           priority: 'Tezkor va shoshilinch',
+          logistics: "Logistika",
         },
         title: 'Muddat va eslatma',
         description:
@@ -10020,6 +10078,21 @@ export const uzLatn = {
             label: 'Shoshilinch bosqichda',
             hint: 'Bir bosqichda shuncha daqiqa qotib qolsa — ogohlantirish.',
             unit: 'daqiqa',
+          },
+          logistics_in_van_minutes: {
+            label: "Mashinada turib qolishi",
+            hint: "Gilam mashinada shuncha daqiqa tursa (sexga topshirilmagan yoki yetkazishga chiqilmagan) — Logistikada diqqat bandi.",
+            unit: "daqiqa",
+          },
+          logistics_handover_minutes: {
+            label: "Sex qabulini kutish",
+            hint: "Sexga topshirilgan yoki qaytarilgan gilam shuncha daqiqa qabul kutsa — diqqat bandi.",
+            unit: "daqiqa",
+          },
+          logistics_signal_minutes: {
+            label: "Haydovchidan signal",
+            hint: "Yo'ldagi haydovchidan joy shuncha daqiqa kelmasa — diqqat bandi.",
+            unit: "daqiqa",
           },
           standard_lead_days: {
             label: 'Standart muddat',

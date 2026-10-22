@@ -1175,18 +1175,75 @@ export const en: TranslationSchema = {
       enRoute: 'En route',
     },
     logistics: {
-      verdict: {
-        noDrivers: "No drivers added",
-        noneWorking: "No driver is at work yet today",
-        working: "Drivers at work: {{count}}",
-        onRoad: "on the road: {{count}}",
-        idle: "free: {{count}}",
-        waiting: "Orders waiting for a driver: {{count}}",
-        waitingOverdue: "overdue: {{count}}",
-        noWaiting: "No orders waiting for a driver",
-        heldByAbsent: "Orders held by drivers who are off today: {{count}}",
+      attention: {
+        title: "Needs attention",
+        allClear: "All good",
+        allClearHint: "No overdue, stuck or unowned orders",
+        orderTitle: "#{{number}} · {{customer}}",
+        reassign: "Give to another",
+        call: "Call",
+        open: "Open",
+        unassigned_overdue: {
+          detail: "{{phase}} overdue by {{duration}} — no driver assigned",
+        },
+        absent_holds: {
+          title: "{{driver}} is off today",
+          detail: "Still holds: {{orders}}",
+        },
+        driver_overdue: {
+          detail: "{{phase}} overdue by {{duration}} · Driver: {{driver}}",
+        },
+        stuck_in_van: {
+          detailPickup: "In the van for {{duration}}, not handed to the workshop · Driver: {{driver}}",
+          detailDelivery: "In the van for {{duration}}, delivery not started · Driver: {{driver}}",
+        },
+        stuck_handover: {
+          detailHandedOver: "Handed to the workshop, waiting {{duration}} for intake · Driver: {{driver}}",
+          detailReturning: "Returned, workshop hasn't confirmed for {{duration}} · Driver: {{driver}}",
+        },
+        signal_lost: {
+          title: "{{driver}} — no location",
+          detail: "Has a carpet on hand, no signal for {{duration}}",
+        },
       },
-      waitingSection: "Orders waiting for a driver",
+      today: {
+        title: "Today's plan",
+        done: "done",
+        empty: "No pickups or deliveries planned for today",
+        pickedUp: "Picked up: {{count}}",
+        delivered: "Delivered: {{count}}",
+      },
+      team: {
+        working: "At work",
+        onRoad: "On the road",
+        idle: "Free",
+        off: "Off",
+      },
+      queue: {
+        title: "Waiting for a driver",
+        all: "All",
+        empty: "No orders waiting for a driver",
+        overdueBy: "overdue by {{duration}}",
+        noTime: "Time not agreed",
+      },
+      drivers: {
+        title: "Drivers",
+      },
+      driver: {
+        signalNow: "Location: now",
+        signalAgo: "Location: {{duration}} ago",
+        signalLost: "No signal: {{duration}}",
+        next: "Next: #{{number}}",
+        total: "{{count}} in total",
+        doneToday: "Done today: {{count}}",
+        noOrders: "No orders",
+        route: "Today's route",
+      },
+      assignGroup: {
+        free: "At work and free",
+        busy: "At work, busy",
+      },
+      assignDistance: "{{km}} km",
       workingSection: "At work today",
       offSection: "Not at work today",
       noneWorkingYet: "Nobody is at work yet today",
@@ -9905,6 +9962,7 @@ export const en: TranslationSchema = {
           workshop: 'Workshop',
           reminders: 'Reminders',
           priority: 'Express & urgent',
+          logistics: "Logistics",
         },
         title: 'Deadlines & reminders',
         description:
@@ -9950,6 +10008,21 @@ export const en: TranslationSchema = {
             label: 'Urgent stuck in stage',
             hint: 'Alert if stuck in one stage this long.',
             unit: 'min',
+          },
+          logistics_in_van_minutes: {
+            label: "Stuck in the van",
+            hint: "If a carpet stays in the van this long (not handed to the workshop or delivery not started) — an attention item in Logistics.",
+            unit: "min",
+          },
+          logistics_handover_minutes: {
+            label: "Waiting for workshop intake",
+            hint: "If a handed-over or returned carpet waits this long for intake — an attention item.",
+            unit: "min",
+          },
+          logistics_signal_minutes: {
+            label: "Driver signal",
+            hint: "If a driver on the road sends no location for this long — an attention item.",
+            unit: "min",
           },
           standard_lead_days: {
             label: 'Standard lead time',

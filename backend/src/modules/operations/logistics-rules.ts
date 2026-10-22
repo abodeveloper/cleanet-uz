@@ -156,3 +156,216 @@ export function driverPresence(input: {
   if (input.activityToday) return { presence: 'working', source: 'activity' };
   return { presence: 'off', source: null };
 }
+
+/** Qadam boshlangan payt — «qancha vaqtdan beri shu holatda». */
+export type StepTimes = {
+  createdAt: Date;
+  pickupDriverAssignedAt: Date | null;
+  pickupEnRouteAt: Date | null;
+  pickupInVanAt: Date | null;
+  pickedUpAt: Date | null;
+  deliveryDriverAssignedAt: Date | null;
+  workshopReleasedAt: Date | null;
+  deliveryEnRouteAt: Date | null;
+  returnHandedAt: Date | null;
+};
+
+export function stepSince(t: DriverTaskStep, o: StepTimes): Date | null {
+  if (t.phase === 'pickup') {
+    switch (t.step) {
+      case 'assigned':
+        return o.pickupDriverAssignedAt;
+      case 'en_route':
+        return o.pickupEnRouteAt;
+      case 'in_van':
+        return o.pickupInVanAt;
+      case 'handed_over':
+        return o.pickedUpAt;
+      default:
+        return null;
+    }
+  }
+  switch (t.step) {
+    case 'assigned':
+      return o.deliveryDriverAssignedAt;
+    case 'in_van':
+      return o.workshopReleasedAt;
+    case 'en_route':
+      return o.deliveryEnRouteAt;
+    case 'returning':
+      return o.returnHandedAt;
+    default:
+      return null;
+  }
+}
+
+/**
+ * «Diqqat talab qiladi» — xulosa JUMLA emas, AMAL ro'yxati. Har band
+ * aniq faktdan va korxona sozlagan chegaradan (`logistics_*_minutes`)
+ * kelib chiqadi; matn ekranda `kind` bo'yicha yoziladi.
+ *
+ * Tartib — qanchalik shoshilinch: hech kim qilmayotgan kechikkan ish,
+ * ishda yo'q odamdagi buyurtma, haydovchidagi kechikkan ish, keyin
+ * tiqilib qolgan qadamlar va signal.
+ */
+export type AttentionKind =
+  | 'unassigned_overdue'
+  | 'absent_holds'
+  | 'driver_overdue'
+  | 'stuck_in_van'
+  | 'stuck_handover'
+  | 'signal_lost';
+
+export type AttentionItem = {
+  kind: AttentionKind;
+  severity: 'bad' | 'warn';
+  orderId?: string;
+  orderNumber?: number;
+  customerName?: string;
+  phase?: 'pickup' | 'delivery';
+  step?: DriverTaskStep['step'];
+  driverId?: string;
+  driverName?: string;
+  driverPhone?: string;
+  /** Kechikish / qadamda turgan / signalsiz o'tgan daqiqalar. */
+  minutes?: number;
+  orderNumbers?: number[];
+};
+
+export type AttentionOrder = {
+  orderId: string;
+  orderNumber: number;
+  customerName: string;
+  phase: 'pickup' | 'delivery';
+  step: DriverTaskStep['step'];
+  since: Date | null;
+  deadlineAt: Date | null;
+  overdue: boolean;
+};
+
+export type LogisticsLimits = {
+  inVanMinutes: number;
+  handoverMinutes: number;
+  signalMinutes: number;
+};
+
+const ORDER: AttentionKind[] = [
+  'unassigned_overdue',
+  'absent_holds',
+  'driver_overdue',
+  'stuck_handover',
+  'stuck_in_van',
+  'signal_lost',
+];
+
+export function logisticsAttention(input: {
+  now: Date;
+  limits: LogisticsLimits;
+  queue: AttentionOrder[];
+  drivers: {
+    id: string;
+    name: string;
+    phone: string;
+    presence: DriverPresence;
+    /** Oxirgi joy (telefon yoki tracker), bugun. Yo'q — kuzatilmaydi. */
+    lastSeenAt: Date | null;
+    orders: AttentionOrder[];
+  }[];
+}): AttentionItem[] {
+  const mins = (from: Date | null) =>
+    from
+      ? Math.max(0, Math.round((input.now.getTime() - from.getTime()) / 60_000))
+      : 0;
+  const out: AttentionItem[] = [];
+
+  for (const o of input.queue) {
+    if (!o.overdue) continue;
+    out.push({
+      kind: 'unassigned_overdue',
+      severity: 'bad',
+      orderId: o.orderId,
+      orderNumber: o.orderNumber,
+      customerName: o.customerName,
+      phase: o.phase,
+      minutes: mins(o.deadlineAt),
+    });
+  }
+
+  for (const d of input.drivers) {
+    const who = { driverId: d.id, driverName: d.name, driverPhone: d.phone };
+    if (d.presence !== 'working' && d.orders.length) {
+      out.push({
+        kind: 'absent_holds',
+        severity: 'bad',
+        ...who,
+        orderNumbers: d.orders.map((o) => o.orderNumber),
+      });
+      continue;
+    }
+    for (const o of d.orders) {
+      const order = {
+        orderId: o.orderId,
+        orderNumber: o.orderNumber,
+        customerName: o.customerName,
+        phase: o.phase,
+        step: o.step,
+      };
+      if (o.overdue) {
+        out.push({
+          kind: 'driver_overdue',
+          severity: 'bad',
+          ...who,
+          ...order,
+          minutes: mins(o.deadlineAt),
+        });
+        continue;
+      }
+      const inStep = mins(o.since);
+      if (
+        (o.step === 'handed_over' || o.step === 'returning') &&
+        o.since &&
+        inStep >= input.limits.handoverMinutes
+      ) {
+        out.push({
+          kind: 'stuck_handover',
+          severity: 'warn',
+          ...who,
+          ...order,
+          minutes: inStep,
+        });
+      } else if (
+        o.step === 'in_van' &&
+        o.since &&
+        inStep >= input.limits.inVanMinutes
+      ) {
+        out.push({
+          kind: 'stuck_in_van',
+          severity: 'warn',
+          ...who,
+          ...order,
+          minutes: inStep,
+        });
+      }
+    }
+    // Signal faqat qo'lida gilam bo'lganda va bugun kuzatuv BOR bo'lganda:
+    // kuzatuvni umuman ishlatmaydigan korxonada har kuni yolg'on signal bo'lardi.
+    const onRoad = d.orders.some((o) =>
+      isOnHand({ phase: o.phase, step: o.step } as DriverTaskStep),
+    );
+    const silent = mins(d.lastSeenAt);
+    if (onRoad && d.lastSeenAt && silent >= input.limits.signalMinutes) {
+      out.push({
+        kind: 'signal_lost',
+        severity: 'warn',
+        ...who,
+        minutes: silent,
+      });
+    }
+  }
+
+  return out.sort(
+    (a, b) =>
+      ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) ||
+      (b.minutes ?? 0) - (a.minutes ?? 0),
+  );
+}

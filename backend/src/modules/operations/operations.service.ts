@@ -5,8 +5,14 @@ import {
   OrderFulfillmentMode,
   OrderIntakeReason,
   OrderLifecycleStatus,
+  OrderLogisticsMode,
   UserRole,
 } from '../../common/enums';
+import {
+  COMPANY_TIMINGS,
+  resolveAllTimings,
+} from '../../common/settings/timing-rules';
+import { DriverLocationPoint } from '../../entities/driver-location-point.entity';
 import {
   addDays,
   atMinuteOf,
@@ -31,7 +37,11 @@ import {
   driverTaskStep,
   isOnHand,
   legacyStage,
+  logisticsAttention,
+  stepSince,
+  type AttentionOrder,
   type DriverTaskStep,
+  type LogisticsLimits,
 } from './logistics-rules';
 import { compareWorkshopLoad, pickBusiest } from './workshop-load';
 
@@ -69,7 +79,7 @@ export class OperationsService {
       }),
       this.orderRepo.manager.findOne(Company, {
         where: { id: companyId },
-        select: ['id', 'attendanceEnabled'],
+        select: ['id', 'attendanceEnabled', 'timingRules'],
       }),
       this.orderRepo
         .createQueryBuilder('order')
@@ -112,8 +122,15 @@ export class OperationsService {
     ]);
 
     const attendanceEnabled = company?.attendanceEnabled === true;
+    const timings = resolveAllTimings(company?.timingRules);
+    const limits: LogisticsLimits = {
+      inVanMinutes: timings[COMPANY_TIMINGS.LOGISTICS_IN_VAN_MINUTES],
+      handoverMinutes: timings[COMPANY_TIMINGS.LOGISTICS_HANDOVER_MINUTES],
+      signalMinutes: timings[COMPANY_TIMINGS.LOGISTICS_SIGNAL_MINUTES],
+    };
     const driverIds = drivers.map((d) => d.id);
-    const [records, shifts, activity] = await Promise.all([
+    const dayStart = atMinuteOf(workDate, 0);
+    const [records, shifts, activity, phonePoints, done] = await Promise.all([
       attendanceEnabled && driverIds.length
         ? this.orderRepo.manager.find(AttendanceRecord, {
             where: { companyId, workDate, userId: In(driverIds) },
@@ -127,7 +144,21 @@ export class OperationsService {
           })
         : Promise.resolve([] as VehicleAssignment[]),
       this.driverActivityToday(companyId, workDate, driverIds),
+      driverIds.length
+        ? this.orderRepo.manager
+            .getRepository(DriverLocationPoint)
+            .createQueryBuilder('p')
+            .distinctOn(['p.userId'])
+            .where('p.companyId = :companyId', { companyId })
+            .andWhere('p.userId IN (:...driverIds)', { driverIds })
+            .andWhere('p.recordedAt >= :dayStart', { dayStart })
+            .orderBy('p.userId')
+            .addOrderBy('p.recordedAt', 'DESC')
+            .getMany()
+        : Promise.resolve([] as DriverLocationPoint[]),
+      this.driverDoneToday(companyId, dayStart),
     ]);
+    const phoneBy = new Map(phonePoints.map((p) => [p.userId, p]));
     const recordBy = new Map(records.map((r) => [r.userId, r]));
     const shiftBy = new Map(shifts.map((s) => [s.driverId, s]));
 
@@ -159,6 +190,10 @@ export class OperationsService {
       urgency: Urgency;
       /** Faol haydovchilar ro‘yxatida yo‘q (o‘chirilgan / topilmadi). */
       orphan: boolean;
+      /** Joriy qadam boshlangan payt (`stepSince`). */
+      since: string | null;
+      customerLat: number | null;
+      customerLng: number | null;
     };
 
     const toCard = (
@@ -191,6 +226,11 @@ export class OperationsService {
         stage: legacyStage(task),
         urgency: deadlineUrgencyOf(deadline),
         orphan,
+        since: stepSince(task, o)?.toISOString() ?? null,
+        customerLat:
+          o.customer?.locationLat != null ? Number(o.customer.locationLat) : null,
+        customerLng:
+          o.customer?.locationLng != null ? Number(o.customer.locationLng) : null,
       };
     };
 
@@ -271,6 +311,18 @@ export class OperationsService {
       );
       const overdue = cards.filter((c) => c.urgency === 'overdue').length;
       const totalActive = cards.length;
+      // Joy — eng yangisi: telefon nuqtasi yoki mashina trackeri.
+      const phone = phoneBy.get(d.id);
+      const car = shift?.vehicle;
+      const candidates = [
+        phone
+          ? { lat: phone.lat, lng: phone.lng, at: phone.recordedAt, source: 'phone' as const }
+          : null,
+        car?.lastFixAt && car.lastLat != null && car.lastLng != null && car.lastFixAt >= dayStart
+          ? { lat: car.lastLat, lng: car.lastLng, at: car.lastFixAt, source: 'vehicle' as const }
+          : null,
+      ].filter((x): x is NonNullable<typeof x> => x !== null);
+      const last = candidates.sort((a, b) => b.at.getTime() - a.at.getTime())[0];
       return {
         workerId: d.id,
         workerName: d.fullName,
@@ -286,6 +338,15 @@ export class OperationsService {
               plateNumber: shift.vehicle.plateNumber,
             }
           : null,
+        location: last
+          ? {
+              lat: Number(last.lat),
+              lng: Number(last.lng),
+              at: last.at.toISOString(),
+              source: last.source,
+            }
+          : null,
+        doneToday: done.byDriver.get(d.id) ?? 0,
         status: totalActive === 0 ? ('idle' as const) : ('busy' as const),
         totalActive,
         onHand,
@@ -371,8 +432,46 @@ export class OperationsService {
       busiestDriverOrders: busiest.orders,
     };
 
+    const toAttention = (c: OrderCard): AttentionOrder => ({
+      orderId: c.id,
+      orderNumber: c.orderNumber,
+      customerName: c.customerName,
+      phase: c.phase,
+      step: c.step,
+      since: c.since ? new Date(c.since) : null,
+      deadlineAt: c.deadlineAt ? new Date(c.deadlineAt) : null,
+      overdue: c.urgency === 'overdue',
+    });
+    const attention = logisticsAttention({
+      now,
+      limits,
+      queue: [...queue.pickup, ...queue.delivery].map(toAttention),
+      drivers: driverRows.map((d) => ({
+        id: d.workerId,
+        name: d.workerName,
+        phone: d.phone,
+        presence: d.presence,
+        lastSeenAt: d.location ? new Date(d.location.at) : null,
+        orders: [...d.pickup.orders, ...d.delivery.orders].map(toAttention),
+      })),
+    });
+
+    // Bugungi reja: bajarilgani + hali qilinishi kerak bo'lgan (bugungi va
+    // kechikkan). Kelgusi kunlarning ishi bugungi rejaga kirmaydi.
+    const dueToday = allCards.filter(
+      (c) => c.urgency === 'overdue' || c.urgency === 'today',
+    ).length;
+
     return {
       summary,
+      today: {
+        done: done.pickedUp + done.delivered,
+        pickedUp: done.pickedUp,
+        delivered: done.delivered,
+        planned: done.pickedUp + done.delivered + dueToday,
+      },
+      limits,
+      attention,
       drivers: driverRows,
       unassigned: {
         pickup: sortCards(queue.pickup),
@@ -408,6 +507,45 @@ export class OperationsService {
       ],
     );
     return new Set(rows.map((r) => r.user_id));
+  }
+
+  /**
+   * Bugun haydovchi BAJARGAN ishlar: olib kelingan (sexga topshirilgan)
+   * va yetkazilgan buyurtmalar, haydovchi bo'yicha.
+   */
+  private async driverDoneToday(
+    companyId: string,
+    dayStart: Date,
+  ): Promise<{ pickedUp: number; delivered: number; byDriver: Map<string, number> }> {
+    const rows: { driver_id: string; kind: 'pickup' | 'delivery'; n: number }[] =
+      await this.orderRepo.manager.query(
+        `SELECT driver_id, 'pickup' AS kind, COUNT(*)::int AS n
+           FROM orders
+          WHERE company_id = $1 AND fulfillment_mode::text = $3 AND pickup_mode::text = $4
+            AND driver_id IS NOT NULL AND picked_up_at >= $2
+          GROUP BY driver_id
+         UNION ALL
+         SELECT delivery_driver_id, 'delivery', COUNT(*)::int
+           FROM orders
+          WHERE company_id = $1 AND fulfillment_mode::text = $3 AND delivery_mode::text = $4
+            AND delivery_driver_id IS NOT NULL AND delivered_at >= $2
+          GROUP BY delivery_driver_id`,
+        [
+          companyId,
+          dayStart.toISOString(),
+          OrderFulfillmentMode.WORKSHOP,
+          OrderLogisticsMode.DRIVER,
+        ],
+      );
+    const byDriver = new Map<string, number>();
+    let pickedUp = 0;
+    let delivered = 0;
+    for (const r of rows) {
+      byDriver.set(r.driver_id, (byDriver.get(r.driver_id) ?? 0) + r.n);
+      if (r.kind === 'pickup') pickedUp += r.n;
+      else delivered += r.n;
+    }
+    return { pickedUp, delivered, byDriver };
   }
 
   /** Sex: yuvuvchi va qadoqlovchi — kim ishlayapti, navbat. */

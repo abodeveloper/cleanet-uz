@@ -23,6 +23,10 @@ export type LogisticsOrderCard = {
   driverId: string | null;
   urgency: OpsUrgency;
   orphan?: boolean;
+  /** Joriy qadam boshlangan payt — «qancha vaqtdan beri». */
+  since: string | null;
+  customerLat: number | null;
+  customerLng: number | null;
 };
 
 export type LogisticsStep =
@@ -32,6 +36,29 @@ export type LogisticsStep =
   | 'in_van'
   | 'handed_over'
   | 'returning';
+
+export type LogisticsAttentionKind =
+  | 'unassigned_overdue'
+  | 'absent_holds'
+  | 'driver_overdue'
+  | 'stuck_in_van'
+  | 'stuck_handover'
+  | 'signal_lost';
+
+export type LogisticsAttentionItem = {
+  kind: LogisticsAttentionKind;
+  severity: 'bad' | 'warn';
+  orderId?: string;
+  orderNumber?: number;
+  customerName?: string;
+  phase?: 'pickup' | 'delivery';
+  step?: LogisticsStep;
+  driverId?: string;
+  driverName?: string;
+  driverPhone?: string;
+  minutes?: number;
+  orderNumbers?: number[];
+};
 
 export type DriverPresence = 'working' | 'left' | 'off';
 export type DriverPresenceSource = 'attendance' | 'vehicle' | 'activity' | 'orders';
@@ -57,6 +84,15 @@ export type LogisticsDriver = {
   checkedOutAt: string | null;
   vehicle: { id: string; name: string; plateNumber: string | null } | null;
   steps: LogisticsDriverSteps;
+  /** Bugungi oxirgi joy — telefon yoki mashina trackeri (eng yangisi). */
+  location: {
+    lat: number;
+    lng: number;
+    at: string;
+    source: 'phone' | 'vehicle';
+  } | null;
+  /** Bugun olib kelgan / yetkazgan buyurtmalari. */
+  doneToday: number;
   /** Gilam qo'lida (mashinada / yo'lda) bo'lgan buyurtmalar. */
   onHand: number;
   status: 'idle' | 'busy';
@@ -99,6 +135,11 @@ export type LogisticsReport = {
     busiestDriverName: string | null;
     busiestDriverOrders: number;
   };
+  today: { done: number; pickedUp: number; delivered: number; planned: number };
+  /** Korxona sozlamasi («Muddat va eslatma → Logistika»). */
+  limits: { inVanMinutes: number; handoverMinutes: number; signalMinutes: number };
+  /** «Diqqat talab qiladi» — server qoidasi (`logistics-rules.ts`). */
+  attention: LogisticsAttentionItem[];
   drivers: LogisticsDriver[];
   unassigned: {
     pickup: LogisticsOrderCard[];

@@ -1,0 +1,233 @@
+import type {
+  LogisticsAttentionItem,
+  LogisticsDriver,
+  LogisticsOrderCard,
+  LogisticsReport,
+  LogisticsStep,
+} from './api/operations.api';
+import { distanceMeters } from '../customers/utils/customer-map';
+
+/**
+ * Logistika taxtasining sof qatlami — web va mobil bir xil o'qiydi.
+ * Ekran bu yerdagi qarorlarni faqat chizadi: haydovchi hozir nima
+ * qilyapti, keyingisi nima, buyurtmani kimga berish ma'qul.
+ */
+
+type T = (key: string, params?: Record<string, string | number>) => string;
+type Duration = (minutes: number) => string;
+
+const L = 'operations.logistics';
+
+/** Haydovchi uchun qadamlar ahamiyati: yo'ldagisi hozirgi ishi. */
+const STEP_RANK: Record<LogisticsStep, number> = {
+  en_route: 0,
+  in_van: 1,
+  handed_over: 2,
+  returning: 2,
+  assigned: 3,
+  pool: 4,
+};
+
+export function minutesSince(iso: string | null, now: number): number | null {
+  if (!iso) return null;
+  return Math.max(0, Math.round((now - new Date(iso).getTime()) / 60_000));
+}
+
+/** Haydovchining bugungi yo'li — hozirgi ishidan boshlab, tartib bilan. */
+export function driverRoute(d: LogisticsDriver): LogisticsOrderCard[] {
+  const time = (o: LogisticsOrderCard) =>
+    new Date(o.deadlineAt ?? o.scheduledAt ?? 8.64e15).getTime();
+  return [...d.pickup.orders, ...d.delivery.orders].sort(
+    (a, b) =>
+      STEP_RANK[a.step] - STEP_RANK[b.step] ||
+      Number(b.urgency === 'overdue') - Number(a.urgency === 'overdue') ||
+      time(a) - time(b),
+  );
+}
+
+export type DriverNow = {
+  /** Hozirgi ish — yo'q bo'lsa haydovchi bo'sh (yoki ishda emas). */
+  current: LogisticsOrderCard | null;
+  next: LogisticsOrderCard | null;
+  /** Hozirgi qadam necha daqiqadan beri. */
+  minutes: number | null;
+  /** Gilam qo'lida — mashinada yoki yo'lda. */
+  moving: boolean;
+};
+
+export function driverNow(d: LogisticsDriver, now: number): DriverNow {
+  const route = driverRoute(d);
+  const current = route[0] ?? null;
+  return {
+    current,
+    next: route[1] ?? null,
+    minutes: current ? minutesSince(current.since, now) : null,
+    moving: !!current && current.step !== 'assigned',
+  };
+}
+
+/** Qadam nomi haydovchi ekranidagi so'z bilan. */
+export function stepLabel(t: T, o: Pick<LogisticsOrderCard, 'phase' | 'step'>): string {
+  return o.step === 'pool'
+    ? t('operations.stage.pool')
+    : t(`${L}.step.${o.phase}.${o.step}`);
+}
+
+export type SignalState = 'fresh' | 'stale' | 'none';
+
+export function signalState(
+  d: LogisticsDriver,
+  limitMinutes: number,
+  now: number,
+): SignalState {
+  const m = minutesSince(d.location?.at ?? null, now);
+  if (m == null) return 'none';
+  return m >= limitMinutes ? 'stale' : 'fresh';
+}
+
+export type DriverCandidate = {
+  driver: LogisticsDriver;
+  /** Mijozgacha to'g'ri chiziq (km) — ikkala joy ham ma'lum bo'lsa. */
+  distanceKm: number | null;
+  /** 0 — ishda va bo'sh, 1 — ishda va band, 2 — bugun ishda emas. */
+  tier: 0 | 1 | 2;
+};
+
+/**
+ * Buyurtmani kimga berish ma'qul: avval ishda va bo'sh, keyin ishda va
+ * band, oxirida ishda emaslar. Guruh ichida — mijozga yaqini, so'ng
+ * yuklamasi kami. Bu TAVSIYA tartibi, tanlov operatorniki.
+ */
+export function rankDrivers(
+  order: Pick<LogisticsOrderCard, 'customerLat' | 'customerLng' | 'driverId'>,
+  drivers: LogisticsDriver[],
+): DriverCandidate[] {
+  const target =
+    order.customerLat != null && order.customerLng != null
+      ? { lat: order.customerLat, lng: order.customerLng }
+      : null;
+  return drivers
+    .map((driver): DriverCandidate => {
+      const tier =
+        driver.presence !== 'working' ? 2 : driver.totalActive === 0 ? 0 : 1;
+      const distanceKm =
+        target && driver.location
+          ? Math.round(distanceMeters(driver.location, target) / 100) / 10
+          : null;
+      return { driver, tier, distanceKm };
+    })
+    .sort(
+      (a, b) =>
+        a.tier - b.tier ||
+        (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity) ||
+        a.driver.totalActive - b.driver.totalActive ||
+        a.driver.workerName.localeCompare(b.driver.workerName),
+    );
+}
+
+export function todayProgress(r: LogisticsReport): {
+  done: number;
+  planned: number;
+  percent: number;
+} {
+  const { done, planned } = r.today;
+  return {
+    done,
+    planned,
+    percent: planned > 0 ? Math.min(100, Math.round((done / planned) * 100)) : 0,
+  };
+}
+
+/** «Diqqat» bandining matni: sarlavha (kim / qaysi buyurtma) va nima bo'lgani. */
+export function attentionText(
+  item: LogisticsAttentionItem,
+  t: T,
+  duration: Duration,
+): { title: string; detail: string } {
+  const A = `${L}.attention.${item.kind}`;
+  const order =
+    item.orderNumber != null
+      ? t(`${L}.attention.orderTitle`, {
+          number: item.orderNumber,
+          customer: item.customerName ?? '',
+        })
+      : '';
+  const phase = item.phase
+    ? item.phase === 'pickup'
+      ? t(`${L}.phasePickup`)
+      : t(`${L}.phaseDelivery`)
+    : '';
+  const params = {
+    driver: item.driverName ?? '',
+    duration: duration(item.minutes ?? 0),
+    phase,
+  };
+  switch (item.kind) {
+    case 'absent_holds':
+      return {
+        title: t(`${A}.title`, params),
+        detail: t(`${A}.detail`, {
+          orders: (item.orderNumbers ?? []).map((n) => `#${n}`).join(', '),
+        }),
+      };
+    case 'signal_lost':
+      return { title: t(`${A}.title`, params), detail: t(`${A}.detail`, params) };
+    case 'stuck_in_van':
+      return {
+        title: order,
+        detail: t(
+          item.phase === 'pickup' ? `${A}.detailPickup` : `${A}.detailDelivery`,
+          params,
+        ),
+      };
+    case 'stuck_handover':
+      return {
+        title: order,
+        detail: t(
+          item.step === 'returning' ? `${A}.detailReturning` : `${A}.detailHandedOver`,
+          params,
+        ),
+      };
+    default:
+      return { title: order, detail: t(`${A}.detail`, params) };
+  }
+}
+
+/** Bandning amali: kimga qo'ng'iroq, nimani tayinlash yoki qaysi buyurtmani ochish. */
+export type AttentionAction = 'assign' | 'reassign' | 'call' | 'open';
+
+export function attentionActions(item: LogisticsAttentionItem): AttentionAction[] {
+  switch (item.kind) {
+    case 'unassigned_overdue':
+      return ['assign'];
+    case 'absent_holds':
+      return ['reassign', 'call'];
+    case 'stuck_handover':
+      return ['open'];
+    default:
+      return ['call'];
+  }
+}
+
+/**
+ * Haydovchi nega «ishda» / «ishda emas» deb sanalgani («Keldi: 08:55»,
+ * «Mashina olgan»). Vaqt (`time`) ekranda formatlanadi.
+ */
+export function driverPresenceLabel(d: LogisticsDriver): {
+  key: string;
+  time: string | null;
+} {
+  const P = `${L}.presenceSource`;
+  if (d.presence === 'left') return { key: `${P}.left`, time: d.checkedOutAt };
+  if (d.presence === 'off') return { key: `${P}.off`, time: null };
+  switch (d.presenceSource) {
+    case 'attendance':
+      return { key: `${P}.attendance`, time: d.checkedInAt };
+    case 'vehicle':
+      return { key: `${P}.vehicle`, time: null };
+    case 'activity':
+      return { key: `${P}.activity`, time: null };
+    default:
+      return { key: `${P}.orders`, time: null };
+  }
+}

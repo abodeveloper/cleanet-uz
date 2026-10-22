@@ -11,6 +11,7 @@ import {
   driverTaskStep,
   isOnHand,
   legacyStage,
+  logisticsAttention,
   type LogisticsOrderFacts,
 } from './logistics-rules';
 
@@ -166,5 +167,126 @@ describe('driverPresence — taxmin emas, fakt', () => {
     };
     expect(driverPresence(left).presence).toBe('left');
     expect(driverPresence({ ...left, onHand: 1 }).presence).toBe('working');
+  });
+});
+
+describe("logisticsAttention — amal ro'yxati", () => {
+  const now = new Date('2026-10-22T10:00:00Z');
+  const ago = (m: number) => new Date(now.getTime() - m * 60_000);
+  const limits = { inVanMinutes: 120, handoverMinutes: 30, signalMinutes: 15 };
+  const order = (
+    n: number,
+    over: Partial<
+      Parameters<typeof logisticsAttention>[0]['queue'][number]
+    > = {},
+  ) => ({
+    orderId: `o${n}`,
+    orderNumber: n,
+    customerName: 'Mijoz',
+    phase: 'pickup' as const,
+    step: 'pool' as const,
+    since: null,
+    deadlineAt: null,
+    overdue: false,
+    ...over,
+  });
+  const driver = (
+    over: Partial<
+      Parameters<typeof logisticsAttention>[0]['drivers'][number]
+    > = {},
+  ) => ({
+    id: 'd1',
+    name: 'Bekzod',
+    phone: '+998',
+    presence: 'working' as const,
+    lastSeenAt: null,
+    orders: [],
+    ...over,
+  });
+
+  it("hech narsa bo'lmasa — bo'sh", () => {
+    expect(
+      logisticsAttention({
+        now,
+        limits,
+        queue: [order(1)],
+        drivers: [driver()],
+      }),
+    ).toEqual([]);
+  });
+
+  it('kechikkan haydovchisiz buyurtma birinchi, kechikish daqiqasi bilan', () => {
+    const r = logisticsAttention({
+      now,
+      limits,
+      queue: [order(1, { overdue: true, deadlineAt: ago(90) })],
+      drivers: [
+        driver({ orders: [order(2, { step: 'in_van', since: ago(200) })] }),
+      ],
+    });
+    expect(r.map((x) => x.kind)).toEqual([
+      'unassigned_overdue',
+      'stuck_in_van',
+    ]);
+    expect(r[0].minutes).toBe(90);
+  });
+
+  it("ishda bo'lmagan haydovchidagi buyurtmalar bitta band bo'lib chiqadi", () => {
+    const r = logisticsAttention({
+      now,
+      limits,
+      queue: [],
+      drivers: [
+        driver({
+          presence: 'off',
+          orders: [
+            order(3, { step: 'assigned' }),
+            order(4, { step: 'assigned' }),
+          ],
+        }),
+      ],
+    });
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ kind: 'absent_holds', orderNumbers: [3, 4] });
+  });
+
+  it("chegaradan oldin band yo'q; qabul kutish va signal chegarasi sozlamadan", () => {
+    const base = {
+      now,
+      limits,
+      queue: [],
+    };
+    expect(
+      logisticsAttention({
+        ...base,
+        drivers: [
+          driver({
+            orders: [order(5, { step: 'handed_over', since: ago(20) })],
+          }),
+        ],
+      }),
+    ).toEqual([]);
+    const r = logisticsAttention({
+      ...base,
+      drivers: [
+        driver({
+          lastSeenAt: ago(40),
+          orders: [order(5, { step: 'handed_over', since: ago(45) })],
+        }),
+      ],
+    });
+    expect(r.map((x) => x.kind)).toEqual(['stuck_handover', 'signal_lost']);
+  });
+
+  it("kuzatuv umuman bo'lmasa (bugun joy yo'q) — signal bandi chiqmaydi", () => {
+    const r = logisticsAttention({
+      now,
+      limits,
+      queue: [],
+      drivers: [
+        driver({ orders: [order(6, { step: 'en_route', since: ago(5) })] }),
+      ],
+    });
+    expect(r).toEqual([]);
   });
 });

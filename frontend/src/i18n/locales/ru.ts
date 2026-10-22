@@ -1175,18 +1175,75 @@ export const ru: TranslationSchema = {
       enRoute: 'В пути',
     },
     logistics: {
-      verdict: {
-        noDrivers: "Водители не добавлены",
-        noneWorking: "Сегодня ещё ни один водитель не на работе",
-        working: "На работе водителей: {{count}}",
-        onRoad: "в пути: {{count}}",
-        idle: "свободны: {{count}}",
-        waiting: "Ждут водителя заказов: {{count}}",
-        waitingOverdue: "просрочено: {{count}}",
-        noWaiting: "Заказов без водителя нет",
-        heldByAbsent: "Заказов у водителей, которых сегодня нет: {{count}}",
+      attention: {
+        title: "Требует внимания",
+        allClear: "Всё в порядке",
+        allClearHint: "Нет просроченных, застрявших или бесхозных заказов",
+        orderTitle: "#{{number}} · {{customer}}",
+        reassign: "Передать другому",
+        call: "Позвонить",
+        open: "Открыть",
+        unassigned_overdue: {
+          detail: "{{phase}}: просрочено на {{duration}} — водитель не назначен",
+        },
+        absent_holds: {
+          title: "{{driver}} сегодня не на работе",
+          detail: "За ним: {{orders}}",
+        },
+        driver_overdue: {
+          detail: "{{phase}}: просрочено на {{duration}} · Водитель: {{driver}}",
+        },
+        stuck_in_van: {
+          detailPickup: "В машине уже {{duration}}, не сдан в цех · Водитель: {{driver}}",
+          detailDelivery: "В машине уже {{duration}}, доставка не начата · Водитель: {{driver}}",
+        },
+        stuck_handover: {
+          detailHandedOver: "Сдан в цех, {{duration}} ждёт приёмки · Водитель: {{driver}}",
+          detailReturning: "Возвращён, цех не подтверждает {{duration}} · Водитель: {{driver}}",
+        },
+        signal_lost: {
+          title: "{{driver}} — нет местоположения",
+          detail: "Ковёр на руках, сигнала нет {{duration}}",
+        },
       },
-      waitingSection: "Заказы, ждущие водителя",
+      today: {
+        title: "План на сегодня",
+        done: "выполнено",
+        empty: "На сегодня заборов и доставок не запланировано",
+        pickedUp: "Забрано: {{count}}",
+        delivered: "Доставлено: {{count}}",
+      },
+      team: {
+        working: "На работе",
+        onRoad: "В пути",
+        idle: "Свободны",
+        off: "Не на работе",
+      },
+      queue: {
+        title: "Ждут водителя",
+        all: "Все",
+        empty: "Нет заказов, ждущих водителя",
+        overdueBy: "просрочено на {{duration}}",
+        noTime: "Время не согласовано",
+      },
+      drivers: {
+        title: "Водители",
+      },
+      driver: {
+        signalNow: "Место: сейчас",
+        signalAgo: "Место: {{duration}} назад",
+        signalLost: "Нет сигнала: {{duration}}",
+        next: "Далее: #{{number}}",
+        total: "Всего: {{count}}",
+        doneToday: "Сегодня выполнил: {{count}}",
+        noOrders: "Заказов нет",
+        route: "Маршрут на сегодня",
+      },
+      assignGroup: {
+        free: "На работе и свободны",
+        busy: "На работе, заняты",
+      },
+      assignDistance: "{{km}} км",
       workingSection: "Сегодня на работе",
       offSection: "Сегодня не на работе",
       noneWorkingYet: "Сегодня ещё никто не на работе",
@@ -9913,6 +9970,7 @@ export const ru: TranslationSchema = {
           workshop: 'Цех',
           reminders: 'Напоминания',
           priority: 'Срочные и приоритетные',
+          logistics: "Логистика",
         },
         title: 'Сроки и напоминания',
         description:
@@ -9958,6 +10016,21 @@ export const ru: TranslationSchema = {
             label: 'Срочный на этапе',
             hint: 'Предупреждение, если завис на одном этапе столько минут.',
             unit: 'мин',
+          },
+          logistics_in_van_minutes: {
+            label: "Задержка в машине",
+            hint: "Если ковёр столько минут в машине (не сдан в цех или доставка не начата) — пункт «Требует внимания» в Логистике.",
+            unit: "мин",
+          },
+          logistics_handover_minutes: {
+            label: "Ожидание приёмки цехом",
+            hint: "Если сданный или возвращённый ковёр столько минут ждёт приёмки — пункт внимания.",
+            unit: "мин",
+          },
+          logistics_signal_minutes: {
+            label: "Сигнал от водителя",
+            hint: "Если от водителя в пути столько минут нет местоположения — пункт внимания.",
+            unit: "мин",
           },
           standard_lead_days: {
             label: 'Стандартный срок',

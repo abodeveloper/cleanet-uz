@@ -66,6 +66,20 @@ export const COMPANY_TIMINGS = {
    * yotardi.
    */
   LOSS_INVESTIGATION_DAYS: 'loss_investigation_days',
+  /**
+   * Logistika taxtasidagi «Diqqat talab qiladi» chegaralari. Ular hech
+   * qanday oqimni to'smaydi va xabar yubormaydi — faqat taxtada band
+   * paydo bo'ladi, shuning uchun defaulti noldan farqli (yangi ko'rinish,
+   * «defaultlar bugungi xatti-harakat» qoidasiga zid emas).
+   *
+   * Gilam mashinada shuncha daqiqa tursa (olib kelishda sexga
+   * topshirilmagan, yetkazishda yo'lga chiqilmagan).
+   */
+  LOGISTICS_IN_VAN_MINUTES: 'logistics_in_van_minutes',
+  /** Sexga topshirilgan / qaytarilgan gilam shuncha daqiqa qabul kutsa. */
+  LOGISTICS_HANDOVER_MINUTES: 'logistics_handover_minutes',
+  /** Yo'ldagi haydovchidan joy shuncha daqiqa kelmasa. */
+  LOGISTICS_SIGNAL_MINUTES: 'logistics_signal_minutes',
 } as const;
 
 export type CompanyTimingCode =
@@ -88,6 +102,9 @@ export const COMPANY_TIMING_DEFAULTS: Record<CompanyTimingCode, number> = {
   [COMPANY_TIMINGS.EXPRESS_LEAD_DAYS]: 1,
   [COMPANY_TIMINGS.PROMISE_HOUR]: 18,
   [COMPANY_TIMINGS.LOSS_INVESTIGATION_DAYS]: 3,
+  [COMPANY_TIMINGS.LOGISTICS_IN_VAN_MINUTES]: 120,
+  [COMPANY_TIMINGS.LOGISTICS_HANDOVER_MINUTES]: 30,
+  [COMPANY_TIMINGS.LOGISTICS_SIGNAL_MINUTES]: 15,
 };
 
 /** Ruxsat etilgan oraliq — sozlamada bema'ni qiymat saqlanib qolmasin. */
@@ -111,6 +128,9 @@ export const COMPANY_TIMING_LIMITS: Record<
   [COMPANY_TIMINGS.EXPRESS_LEAD_DAYS]: { min: 0, max: 30 },
   [COMPANY_TIMINGS.PROMISE_HOUR]: { min: 0, max: 23 },
   [COMPANY_TIMINGS.LOSS_INVESTIGATION_DAYS]: { min: 0, max: 60 },
+  [COMPANY_TIMINGS.LOGISTICS_IN_VAN_MINUTES]: { min: 15, max: 720 },
+  [COMPANY_TIMINGS.LOGISTICS_HANDOVER_MINUTES]: { min: 5, max: 480 },
+  [COMPANY_TIMINGS.LOGISTICS_SIGNAL_MINUTES]: { min: 5, max: 240 },
 };
 
 export const COMPANY_TIMING_CODES = Object.keys(
