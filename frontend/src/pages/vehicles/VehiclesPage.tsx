@@ -26,12 +26,12 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FleetMap } from "@/components/vehicles/FleetMap";
-import { VehicleArchivePanel } from "@/components/vehicles/VehicleArchivePanel";
+import { VehicleArchiveDialog } from "@/components/vehicles/VehicleArchiveDialog";
 import { VehicleDetailPanel } from "@/components/vehicles/VehicleDetailPanel";
-import { VehicleFormPanel } from "@/components/vehicles/VehicleFormPanel";
+import { VehicleFormDialog } from "@/components/vehicles/VehicleFormDialog";
 import { VehicleListPanel } from "@/components/vehicles/VehicleListPanel";
 import { VehicleReportView } from "@/components/vehicles/VehicleReportView";
-import { VehicleRulesPanel } from "@/components/vehicles/VehicleRulesPanel";
+import { VehicleRulesDialog } from "@/components/vehicles/VehicleRulesDialog";
 import {
   matchesVehicleFilter,
   vehicleStatus,
@@ -128,25 +128,12 @@ export function VehiclesPage() {
     if (id) toList();
   };
 
+  // O'ng panel — faqat ro'yxat yoki mashina. Forma, qoidalar va arxiv —
+  // DIALOG (ustida ochiladi, URL holati saqlanadi): panelga tiqilganda
+  // kichik ekranda xarita ostiga tushib qolardi (foydalanuvchi rad etgan).
   let panel: React.ReactNode;
   if (isLoading) panel = <LoadingState bare />;
-  else if (rulesView) {
-    panel = <VehicleRulesPanel onBack={toList} />;
-  } else if (archiveView) {
-    panel = <VehicleArchivePanel canEdit={canEdit} onBack={toList} />;
-  } else if (creating || editing) {
-    panel = (
-      <VehicleFormPanel
-        key={selected?.id ?? "new"}
-        vehicle={editing ? selected : null}
-        onCancel={() =>
-          selected ? navigate(`/vehicles/${selected.id}`) : toList()
-        }
-        onSaved={(v) => navigate(`/vehicles/${v.id}`, { replace: true })}
-        onArchived={() => navigate("/vehicles", { replace: true })}
-      />
-    );
-  } else if (selected) {
+  else if (selected) {
     panel = (
       <VehicleDetailPanel
         vehicle={selected}
@@ -170,6 +157,24 @@ export function VehiclesPage() {
         filter={filter}
         onSelect={select}
         onShowArchive={() => navigate("/vehicles/archive")}
+      />
+    );
+  }
+
+  let dialog: React.ReactNode = null;
+  if (rulesView) dialog = <VehicleRulesDialog onBack={toList} />;
+  else if (archiveView)
+    dialog = <VehicleArchiveDialog canEdit={canEdit} onBack={toList} />;
+  else if (creating || editing) {
+    dialog = (
+      <VehicleFormDialog
+        key={selected?.id ?? "new"}
+        vehicle={editing ? selected : null}
+        onCancel={() =>
+          selected ? navigate(`/vehicles/${selected.id}`) : toList()
+        }
+        onSaved={(v) => navigate(`/vehicles/${v.id}`, { replace: true })}
+        onArchived={() => navigate("/vehicles", { replace: true })}
       />
     );
   }
@@ -276,6 +281,7 @@ export function VehiclesPage() {
           </Card>
         </>
       )}
+      {dialog}
     </div>
   );
 }

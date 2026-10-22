@@ -1,52 +1,75 @@
-import { useState } from 'react';
-import { ArrowLeft, Bell, Gauge, Loader2, Moon } from 'lucide-react';
+import { useState } from "react";
+import { Bell, Gauge, Loader2, Moon } from "lucide-react";
 import {
   useSaveVehicleRules,
   useVehicleRules,
   type VehicleRules,
-} from '@/modules/driver-tracking';
-import { InfoCallout, LoadingState } from '@/components/common';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
-import { useTranslation } from '@/i18n';
+} from "@/modules/driver-tracking";
+import { InfoCallout, LoadingState } from "@/components/common";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { useTranslation } from "@/i18n";
 
 /**
- * O'ng panel — mashina qoidalari (`/vehicles/settings`). Ikkalasi ham
+ * Mashina qoidalari — DIALOG (sozlama formasi panelga tiqilmaydi). Ikkalasi ham
  * ixtiyoriy va standartda o'chiq: korxona o'zi yoqadi, o'zi o'chiradi.
  * Yoqilganda tracker nuqtasi qoidaga solishtiriladi — buzilsa xronologiyada
  * hodisa va «Mashinalarni boshqarish» huquqi borlarga xabar.
  */
-export function VehicleRulesPanel({ onBack }: { onBack: () => void }) {
+export function VehicleRulesDialog({ onBack }: { onBack: () => void }) {
   const { data, isLoading } = useVehicleRules(true);
   if (isLoading || !data) {
     return (
       <PanelShell onBack={onBack}>
-        <LoadingState bare />
+        <DialogBody>
+          <LoadingState bare />
+        </DialogBody>
       </PanelShell>
     );
   }
   // Ma'lumot kelgach forma o'sha qiymat bilan bir marta to'ladi.
-  return <RulesForm key={JSON.stringify(data)} initial={data} onBack={onBack} />;
-}
-
-function PanelShell({ onBack, children }: { onBack: () => void; children: React.ReactNode }) {
-  const { t } = useTranslation();
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center gap-2 border-b border-border/60 px-2 py-2.5">
-        <Button type="button" variant="ghost" size="icon" onClick={onBack} aria-label={t('common.actions.back')}>
-          <ArrowLeft className="size-4" />
-        </Button>
-        <p className="font-semibold">{t('vehicles.rules.title')}</p>
-      </div>
-      {children}
-    </div>
+    <RulesForm key={JSON.stringify(data)} initial={data} onBack={onBack} />
   );
 }
 
-function RulesForm({ initial, onBack }: { initial: VehicleRules; onBack: () => void }) {
+function PanelShell({
+  onBack,
+  children,
+}: {
+  onBack: () => void;
+  children: React.ReactNode;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Dialog open onOpenChange={(open) => !open && onBack()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{t("vehicles.rules.title")}</DialogTitle>
+        </DialogHeader>
+        {children}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function RulesForm({
+  initial,
+  onBack,
+}: {
+  initial: VehicleRules;
+  onBack: () => void;
+}) {
   const { t } = useTranslation();
   const save = useSaveVehicleRules();
   const [rules, setRules] = useState<VehicleRules>(initial);
@@ -54,24 +77,26 @@ function RulesForm({ initial, onBack }: { initial: VehicleRules; onBack: () => v
   const kmhValid = rules.speedLimit.kmh >= 20 && rules.speedLimit.kmh <= 200;
   const hoursValid = Boolean(rules.afterHours.from && rules.afterHours.to);
 
-  const setHours = (patch: Partial<VehicleRules['afterHours']>) =>
+  const setHours = (patch: Partial<VehicleRules["afterHours"]>) =>
     setRules((r) => ({ ...r, afterHours: { ...r.afterHours, ...patch } }));
-  const setSpeed = (patch: Partial<VehicleRules['speedLimit']>) =>
+  const setSpeed = (patch: Partial<VehicleRules["speedLimit"]>) =>
     setRules((r) => ({ ...r, speedLimit: { ...r.speedLimit, ...patch } }));
 
   return (
     <PanelShell onBack={onBack}>
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+      <DialogBody className="space-y-3">
         <RuleCard
           icon={Moon}
-          title={t('vehicles.rules.afterHours.title')}
-          hint={t('vehicles.rules.afterHours.hint')}
+          title={t("vehicles.rules.afterHours.title")}
+          hint={t("vehicles.rules.afterHours.hint")}
           enabled={rules.afterHours.enabled}
           onToggle={(enabled) => setHours({ enabled })}
         >
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="vr-from">{t('vehicles.rules.afterHours.from')}</Label>
+              <Label htmlFor="vr-from">
+                {t("vehicles.rules.afterHours.from")}
+              </Label>
               <Input
                 id="vr-from"
                 type="time"
@@ -80,7 +105,7 @@ function RulesForm({ initial, onBack }: { initial: VehicleRules; onBack: () => v
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="vr-to">{t('vehicles.rules.afterHours.to')}</Label>
+              <Label htmlFor="vr-to">{t("vehicles.rules.afterHours.to")}</Label>
               <Input
                 id="vr-to"
                 type="time"
@@ -93,49 +118,64 @@ function RulesForm({ initial, onBack }: { initial: VehicleRules; onBack: () => v
 
         <RuleCard
           icon={Gauge}
-          title={t('vehicles.rules.speed.title')}
-          hint={t('vehicles.rules.speed.hint')}
+          title={t("vehicles.rules.speed.title")}
+          hint={t("vehicles.rules.speed.hint")}
           enabled={rules.speedLimit.enabled}
           onToggle={(enabled) => setSpeed({ enabled })}
         >
           <div className="space-y-1.5">
-            <Label htmlFor="vr-kmh">{t('vehicles.rules.speed.limit')}</Label>
+            <Label htmlFor="vr-kmh">{t("vehicles.rules.speed.limit")}</Label>
             <div className="flex items-center gap-2">
               <Input
                 id="vr-kmh"
                 type="number"
                 min={20}
                 max={200}
-                value={rules.speedLimit.kmh || ''}
-                onChange={(e) => setSpeed({ kmh: Math.round(Number(e.target.value)) || 0 })}
+                value={rules.speedLimit.kmh || ""}
+                onChange={(e) =>
+                  setSpeed({ kmh: Math.round(Number(e.target.value)) || 0 })
+                }
                 className="w-28 tabular-nums"
               />
-              <span className="text-sm text-muted-foreground">{t('vehicles.rules.speed.unit')}</span>
+              <span className="text-sm text-muted-foreground">
+                {t("vehicles.rules.speed.unit")}
+              </span>
             </div>
             {!kmhValid ? (
-              <p className="text-xs text-destructive">{t('vehicles.rules.speed.range')}</p>
+              <p className="text-xs text-destructive">
+                {t("vehicles.rules.speed.range")}
+              </p>
             ) : null}
           </div>
         </RuleCard>
 
-        <InfoCallout tone="info" icon={Bell} title={t('vehicles.rules.always.title')}>
-          {t('vehicles.rules.always.text')}
+        <InfoCallout
+          tone="info"
+          icon={Bell}
+          title={t("vehicles.rules.always.title")}
+        >
+          {t("vehicles.rules.always.text")}
         </InfoCallout>
-      </div>
+      </DialogBody>
 
-      <div className="flex justify-end gap-2 border-t border-border/60 p-3">
-        <Button type="button" variant="outline" onClick={onBack} disabled={save.isPending}>
-          {t('common.actions.cancel')}
+      <DialogFooter>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onBack}
+          disabled={save.isPending}
+        >
+          {t("common.actions.cancel")}
         </Button>
         <Button
           type="button"
           disabled={!dirty || !kmhValid || !hoursValid || save.isPending}
-          onClick={() => save.mutate(rules)}
+          onClick={() => save.mutate(rules, { onSuccess: onBack })}
         >
           {save.isPending && <Loader2 className="size-4 animate-spin" />}
-          {t('common.actions.save')}
+          {t("common.actions.save")}
         </Button>
-      </div>
+      </DialogFooter>
     </PanelShell>
   );
 }
@@ -165,10 +205,19 @@ function RuleCard({
           <p className="text-sm font-semibold">{title}</p>
           <p className="text-xs text-muted-foreground">{hint}</p>
         </div>
-        <Switch checked={enabled} onCheckedChange={onToggle} aria-label={title} className="mt-1" />
+        <Switch
+          checked={enabled}
+          onCheckedChange={onToggle}
+          aria-label={title}
+          className="mt-1"
+        />
       </div>
       {/* Qiymatlar faqat yoqilganda — o'chiq qoidaning soati ahamiyatsiz. */}
-      {enabled ? <div className="mt-3.5 border-t border-border/50 pt-3.5">{children}</div> : null}
+      {enabled ? (
+        <div className="mt-3.5 border-t border-border/50 pt-3.5">
+          {children}
+        </div>
+      ) : null}
     </section>
   );
 }

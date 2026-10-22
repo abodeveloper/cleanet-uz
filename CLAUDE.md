@@ -3842,7 +3842,7 @@ qilinmaydi va oyna «serverda yoqilmagan» deydi.
   **Qoidalar — korxona sozlamasi, ikkalasi ham standartda O'CHIQ**
   (`companies.vehicle_rules`, `common/settings/vehicle-rules.ts`,
   `GET|PUT /vehicles/settings`, sahifada «Qoidalar» → `/vehicles/settings`,
-  `VehicleRulesPanel`): «Ish vaqtidan tashqari harakat» (o'z soati —
+  `VehicleRulesDialog`): «Ish vaqtidan tashqari harakat» (o'z soati —
   davomatnikidan ATAYLAB alohida: haydovchi ertaroq chiqadi, davomatsiz
   korxonada esa umuman yo'q) va «Tezlik chegarasi» (20–200 km/soat). Hukm
   sof funksiyada (`judgeVehicleFix`, faqat ≥5 km/soat yurganda), tracker
@@ -3899,15 +3899,19 @@ qilinmaydi va oyna «serverda yoqilmagan» deydi.
   `MetricCard` (Jami / Yuryapti / Turibdi / Diqqat kerak — bosilsa FILTR,
   xarita ham, ro'yxat ham; son va filtr bitta qoidadan —
   `matchesVehicleFilter`), ostida chapda xarita (`FleetMap`), o'ngda panel
-  uch holatda — ro'yxat (tepasida faqat QIDIRUV; qo'shish va filtrni bitta
-  qatorga tiqish rad etilgan) →
-  mashina (holat, 4 raqam, haydovchi, qurilma; signal kelguncha ulash
-  qadamlari va TO'LIQ ko'rinadigan SMS buyrug'i) → forma (qo'shish/tahrir).
-  Holat URL'da (`/vehicles/new`, `?edit=1`). Marshrut BITTA (`:id?`) —
-  ikkita bo'lsa ro'yxat ↔ mashina o'tishida xarita qayta yaratilardi.
-  Tarixi: avval xarita ichidagi modal, keyin ro'yxat + alohida sahifa +
-  modal forma edi — foydalanuvchi ikkalasini ham «chalkash / yoqmadi» deb
-  rad etgan. Holat matni BITTA joyda (`components/vehicles/vehicle-status.ts`:
+  IKKI holatda — ro'yxat (tepasida faqat QIDIRUV; qo'shish va filtrni bitta
+  qatorga tiqish rad etilgan) → mashina (holat, 4 raqam, haydovchi,
+  qurilma; signal kelguncha ulash qadamlari va TO'LIQ ko'rinadigan SMS
+  buyrug'i). **Qo'shish/tahrir, qoidalar va arxiv — DIALOG**
+  (`VehicleFormDialog`, `VehicleRulesDialog`, `VehicleArchiveDialog`),
+  panelga QO'YILMAYDI: bir vaqt panelda edi va kichik ekranda xarita ostiga
+  tushib qolardi — foydalanuvchi «hammasini bitta joyga tiqib qo'yibsan»
+  deb rad etgan. Holat URL'da (`/vehicles/new`, `/settings`, `/archive`,
+  `?edit=1` — dialog ochiq, orqaga tugmasi yopadi). Marshrut BITTA
+  (`:id?`) — ikkita bo'lsa ro'yxat ↔ mashina o'tishida xarita qayta
+  yaratilardi. Tarixi: avval xarita ichidagi modal (u paytda muammo
+  bo'sh maydonlar va bo'lim yo'qligi edi), keyin ro'yxat + alohida sahifa —
+  ikkalasi ham rad etilgan. Holat matni BITTA joyda (`modules/driver-tracking/utils/vehicle-status.ts`:
   `text` — to'liq, `short` — ro'yxat), logistika xaritasi ham shuni
   ishlatadi. Menyu bandi faqat `NavFlags.vehicles === true` — web va mobil
   (`MOBILE_NAV_FLAGS`, `mobile/src/lib/nav.ts`) uzatadi.
