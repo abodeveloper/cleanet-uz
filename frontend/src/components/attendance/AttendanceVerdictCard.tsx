@@ -86,7 +86,8 @@ export function AttendanceVerdictCard({
   title,
   children,
 }: {
-  switcher: ReactNode;
+  /** Davr tanlovi; tanlovsiz sahifada (logistika — doim «hozir») berilmaydi. */
+  switcher?: ReactNode;
   tone?: AttendanceTone;
   title?: ReactNode;
   children?: ReactNode;
@@ -96,9 +97,16 @@ export function AttendanceVerdictCard({
   return (
     <Card>
       <CardContent className="p-0">
-        <div className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5">{switcher}</div>
+        {switcher && (
+          <div className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5">{switcher}</div>
+        )}
         {title && (
-          <div className="flex items-start gap-3 border-t border-border/50 px-4 py-4 sm:px-5">
+          <div
+            className={cn(
+              'flex items-start gap-3 px-4 py-4 sm:px-5',
+              switcher && 'border-t border-border/50',
+            )}
+          >
             <span
               className={cn(
                 'flex size-9 shrink-0 items-center justify-center rounded-full',

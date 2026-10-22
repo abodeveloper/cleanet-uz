@@ -1,8 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
-import type { LogisticsOrderCard } from '@/modules/operations';
+import type { LogisticsDriver, LogisticsOrderCard } from '@/modules/operations';
 import { ordersApi } from '@/modules/orders/api/orders.api';
-import { useOrderFormData } from '@/modules/orders';
 import { queryKeys } from '~/api';
 import { Button, Select, Sheet, appToast } from '~/components/ui';
 import { useTranslation } from '~/i18n';
@@ -10,18 +9,21 @@ import { useMutation } from '@tanstack/react-query';
 
 /**
  * Logistika doskasidan haydovchi tayinlash — web `AssignDriverDialog` bilan
- * bir xil API (`assignPickupDriver` / `assignDeliveryDriver`).
+ * bir xil API (`assignPickupDriver` / `assignDeliveryDriver`). Ro'yxat
+ * taxtaning o'zidan: avval BUGUN ishdagilar (yuklamasi bilan), keyin
+ * ishda bo'lmaganlar — ular yashirilmaydi, lekin belgilanadi.
  */
 export function AssignDriverSheet({
   target,
+  drivers,
   onClose,
 }: {
   target: LogisticsOrderCard | null;
+  drivers: LogisticsDriver[];
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const { data: formData } = useOrderFormData();
   const [driverId, setDriverId] = useState('');
 
   useEffect(() => {
@@ -51,11 +53,26 @@ export function AssignDriverSheet({
     onError: appToast.fromError,
   });
 
-  const isReassign =
-    !!target &&
-    (target.stage === 'assigned' ||
-      target.stage === 'en_route' ||
-      target.orphan === true);
+  const isReassign = !!target && target.step !== 'pool';
+
+  const options = useMemo(() => {
+    const label = (d: LogisticsDriver) =>
+      [
+        d.workerName,
+        d.presence !== 'working'
+          ? t('operations.logistics.presence.off')
+          : d.totalActive > 0
+            ? t('operations.logistics.activeOrdersShort', { count: d.totalActive })
+            : t('operations.logistics.presence.idle'),
+      ].join(' · ');
+    return [...drivers]
+      .filter((d) => d.workerId !== target?.driverId)
+      .sort(
+        (a, b) =>
+          Number(a.presence !== 'working') - Number(b.presence !== 'working'),
+      )
+      .map((d) => ({ value: d.workerId, label: label(d) }));
+  }, [drivers, target?.driverId, t]);
 
   const title = useMemo(() => {
     if (!target) return '';
@@ -84,10 +101,7 @@ export function AssignDriverSheet({
             onChange={setDriverId}
             options={[
               { value: '', label: t('common.options.unselected') },
-              ...(formData?.drivers ?? []).map((driver) => ({
-                value: driver.id,
-                label: driver.fullName,
-              })),
+              ...options,
             ]}
           />
 

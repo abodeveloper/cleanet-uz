@@ -16,15 +16,49 @@ export type LogisticsOrderCard = {
   address: string | null;
   scheduledAt: string | null;
   phase: 'pickup' | 'delivery';
+  /** Eski uch bosqich — yangi ekran `step` ni o'qiydi. */
   stage: 'pool' | 'assigned' | 'en_route';
+  /** Haydovchi ekranidagi qadam (server `logistics-rules.ts`). */
+  step: LogisticsStep;
+  driverId: string | null;
   urgency: OpsUrgency;
   orphan?: boolean;
+};
+
+export type LogisticsStep =
+  | 'pool'
+  | 'assigned'
+  | 'en_route'
+  | 'in_van'
+  | 'handed_over'
+  | 'returning';
+
+export type DriverPresence = 'working' | 'left' | 'off';
+export type DriverPresenceSource = 'attendance' | 'vehicle' | 'activity' | 'orders';
+
+export type LogisticsDriverSteps = {
+  pickupAssigned: number;
+  pickupEnRoute: number;
+  pickupInVan: number;
+  pickupHandedOver: number;
+  deliveryAssigned: number;
+  deliveryInVan: number;
+  deliveryEnRoute: number;
+  deliveryReturning: number;
 };
 
 export type LogisticsDriver = {
   workerId: string;
   workerName: string;
   phone: string;
+  presence: DriverPresence;
+  presenceSource: DriverPresenceSource | null;
+  checkedInAt: string | null;
+  checkedOutAt: string | null;
+  vehicle: { id: string; name: string; plateNumber: string | null } | null;
+  steps: LogisticsDriverSteps;
+  /** Gilam qo'lida (mashinada / yo'lda) bo'lgan buyurtmalar. */
+  onHand: number;
   status: 'idle' | 'busy';
   totalActive: number;
   overdue: number;
@@ -43,6 +77,12 @@ export type LogisticsDriver = {
 
 export type LogisticsReport = {
   summary: {
+    attendanceEnabled: boolean;
+    driversWorking: number;
+    driversLeft: number;
+    driversOff: number;
+    driversOnRoad: number;
+    overdueWaiting: number;
     driversTotal: number;
     driversBusy: number;
     driversIdle: number;

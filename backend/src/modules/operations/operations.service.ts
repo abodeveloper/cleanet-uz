@@ -1,7 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
-import { OrderLifecycleStatus, UserRole, OrderFulfillmentMode } from '../../common/enums';
+import { Brackets, In, IsNull, Repository } from 'typeorm';
+import {
+  OrderFulfillmentMode,
+  OrderIntakeReason,
+  OrderLifecycleStatus,
+  UserRole,
+} from '../../common/enums';
+import {
+  addDays,
+  atMinuteOf,
+  workDateOf,
+} from '../../common/settings/attendance-rules';
 import { elapsedMinutesSince } from '../../common/utils/stage-timing.util';
 import {
   compareByQueueOrder,
@@ -13,10 +23,17 @@ import { TenantService } from '../../common/services/tenant.service';
 import { Order } from '../../entities/order.entity';
 import { OrderItem } from '../../entities/order-item.entity';
 import { User } from '../../entities/user.entity';
+import { Company } from '../../entities/company.entity';
+import { AttendanceRecord } from '../../entities/attendance-record.entity';
+import { VehicleAssignment } from '../../entities/vehicle-assignment.entity';
 import {
-  compareWorkshopLoad,
-  pickBusiest,
-} from './workshop-load';
+  driverPresence,
+  driverTaskStep,
+  isOnHand,
+  legacyStage,
+  type DriverTaskStep,
+} from './logistics-rules';
+import { compareWorkshopLoad, pickBusiest } from './workshop-load';
 
 type Urgency = DeadlineUrgency;
 
@@ -32,38 +49,92 @@ export class OperationsService {
     private readonly tenantService: TenantService,
   ) {}
 
-  /** Haydovchilar: kimda nima bor, kim yo‘lda, ochiq navbat. */
+  /**
+   * Haydovchilar: kim BUGUN ishda, kimda nima bor, ochiq navbat.
+   *
+   * Bosqich va «ishda» qarori — `logistics-rules.ts` (sof). Ilgari hamma
+   * faol haydovchi olinardi va uyda o'tirgan odam «bo'sh» deb sanalardi;
+   * mijoz o'zi olib keladigan buyurtma ham haydovchi navbatiga tushardi.
+   */
   async getLogistics() {
     const companyId = this.tenantService.requireCompanyId();
+    const now = new Date();
+    const workDate = workDateOf(now);
 
-    const drivers = await this.userRepo.find({
-      where: { companyId, role: UserRole.DRIVER, isActive: true },
-      order: { fullName: 'ASC' },
-      select: ['id', 'fullName', 'phone', 'isActive'],
-    });
+    const [drivers, company, orderRows] = await Promise.all([
+      this.userRepo.find({
+        where: { companyId, role: UserRole.DRIVER, isActive: true },
+        order: { fullName: 'ASC' },
+        select: ['id', 'fullName', 'phone', 'isActive'],
+      }),
+      this.orderRepo.manager.findOne(Company, {
+        where: { id: companyId },
+        select: ['id', 'attendanceEnabled'],
+      }),
+      this.orderRepo
+        .createQueryBuilder('order')
+        .leftJoinAndSelect('order.customer', 'customer')
+        .addSelect(
+          `EXISTS (
+            SELECT 1 FROM order_items di
+            WHERE di.order_id = "order"."id"
+              AND di.company_id = "order"."company_id"
+              AND di.item_status = :outItemStatus
+          )`,
+          'has_out_item',
+        )
+        .where('order.companyId = :companyId', { companyId })
+        .andWhere('order.fulfillmentMode = :workshopMode', {
+          workshopMode: OrderFulfillmentMode.WORKSHOP,
+        })
+        .andWhere(
+          new Brackets((q) => {
+            q.where('order.status IN (:...roadStatuses)', {
+              roadStatuses: [
+                OrderLifecycleStatus.PENDING,
+                OrderLifecycleStatus.IN_TRANSIT,
+                OrderLifecycleStatus.READY_FOR_DELIVERY,
+                OrderLifecycleStatus.OUT_FOR_DELIVERY,
+              ],
+            })
+              .orWhere(
+                'order.status = :awaitingIntake AND order.intakeReason = :pickupReason',
+                {
+                  awaitingIntake: OrderLifecycleStatus.PENDING_INTAKE,
+                  pickupReason: OrderIntakeReason.PICKUP,
+                },
+              )
+              .orWhere('order.returnHandedAt IS NOT NULL');
+          }),
+        )
+        .setParameter('outItemStatus', OrderLifecycleStatus.OUT_FOR_DELIVERY)
+        .getRawAndEntities(),
+    ]);
 
-    const activeOrders = (
-      await this.orderRepo.find({
-        where: [
-          {
-            companyId,
-            status: In([
-              OrderLifecycleStatus.PENDING,
-              OrderLifecycleStatus.IN_TRANSIT,
-            ]),
-          },
-          {
-            companyId,
-            status: In([
-              OrderLifecycleStatus.READY_FOR_DELIVERY,
-              OrderLifecycleStatus.OUT_FOR_DELIVERY,
-            ]),
-          },
-        ],
-        relations: ['customer'],
-        order: { updatedAt: 'DESC' },
-      })
-    ).filter((o) => o.fulfillmentMode !== OrderFulfillmentMode.ON_SITE);
+    const attendanceEnabled = company?.attendanceEnabled === true;
+    const driverIds = drivers.map((d) => d.id);
+    const [records, shifts, activity] = await Promise.all([
+      attendanceEnabled && driverIds.length
+        ? this.orderRepo.manager.find(AttendanceRecord, {
+            where: { companyId, workDate, userId: In(driverIds) },
+            select: ['userId', 'checkInAt', 'checkOutAt'],
+          })
+        : Promise.resolve([] as AttendanceRecord[]),
+      driverIds.length
+        ? this.orderRepo.manager.find(VehicleAssignment, {
+            where: { companyId, driverId: In(driverIds), endedAt: IsNull() },
+            relations: ['vehicle'],
+          })
+        : Promise.resolve([] as VehicleAssignment[]),
+      this.driverActivityToday(companyId, workDate, driverIds),
+    ]);
+    const recordBy = new Map(records.map((r) => [r.userId, r]));
+    const shiftBy = new Map(shifts.map((s) => [s.driverId, s]));
+
+    const hasOutItem = new Map<string, boolean>();
+    for (const raw of orderRows.raw as Record<string, unknown>[]) {
+      hasOutItem.set(String(raw.order_id), Boolean(raw.has_out_item));
+    }
 
     type OrderCard = {
       id: string;
@@ -80,6 +151,10 @@ export class OperationsService {
       scheduledAt: string | null;
       deadlineAt: string | null;
       phase: 'pickup' | 'delivery';
+      /** Haydovchi ekranidagi qadam — yangi mijozlar shuni o'qiydi. */
+      step: DriverTaskStep['step'];
+      driverId: string | null;
+      /** Eski mijozlar uchun uch bosqich (`legacyStage`). */
       stage: 'pool' | 'assigned' | 'en_route';
       urgency: Urgency;
       /** Faol haydovchilar ro‘yxatida yo‘q (o‘chirilgan / topilmadi). */
@@ -88,14 +163,13 @@ export class OperationsService {
 
     const toCard = (
       o: Order,
-      phase: 'pickup' | 'delivery',
-      stage: OrderCard['stage'],
-      orphan = false,
+      task: DriverTaskStep,
+      orphan: boolean,
     ): OrderCard => {
       const scheduled =
-        phase === 'pickup' ? o.pickupScheduledAt : o.deliveryScheduledAt;
+        task.phase === 'pickup' ? o.pickupScheduledAt : o.deliveryScheduledAt;
       const deadline =
-        phase === 'pickup'
+        task.phase === 'pickup'
           ? scheduled
           : effectiveDeadline(o.deliveryScheduledAt, o.promisedAt);
       return {
@@ -111,8 +185,10 @@ export class OperationsService {
         address: o.customer?.address ?? null,
         scheduledAt: scheduled ? scheduled.toISOString() : null,
         deadlineAt: deadline ? deadline.toISOString() : null,
-        phase,
-        stage,
+        phase: task.phase,
+        step: task.step,
+        driverId: task.driverId,
+        stage: legacyStage(task),
         urgency: deadlineUrgencyOf(deadline),
         orphan,
       };
@@ -136,155 +212,161 @@ export class OperationsService {
         ),
       );
 
-    const unassignedPickup: OrderCard[] = [];
-    const unassignedDelivery: OrderCard[] = [];
-    const orphanedPickup: OrderCard[] = [];
-    const orphanedDelivery: OrderCard[] = [];
+    const queue = { pickup: [] as OrderCard[], delivery: [] as OrderCard[] };
+    const byDriver = new Map<
+      string,
+      { task: DriverTaskStep; card: OrderCard }[]
+    >(drivers.map((d) => [d.id, []]));
 
-    type DriverBucket = {
-      workerId: string;
-      workerName: string;
-      phone: string;
-      pickup: { assigned: OrderCard[]; enRoute: OrderCard[] };
-      delivery: { assigned: OrderCard[]; enRoute: OrderCard[] };
-    };
+    for (const o of orderRows.entities) {
+      const task = driverTaskStep({
+        ...o,
+        hasItemOutForDelivery: hasOutItem.get(o.id) ?? false,
+      });
+      if (!task) continue;
+      if (task.step === 'pool') {
+        queue[task.phase].push(toCard(o, task, false));
+        continue;
+      }
+      const own = task.driverId ? byDriver.get(task.driverId) : undefined;
+      // Haydovchisi o'chirilgan / topilmagan — kimdir qayta tayinlashi kerak.
+      if (!own) queue[task.phase].push(toCard(o, task, true));
+      else own.push({ task, card: toCard(o, task, false) });
+    }
 
-    const byDriver = new Map<string, DriverBucket>();
-    for (const d of drivers) {
-      byDriver.set(d.id, {
+    const count = (
+      list: { task: DriverTaskStep }[],
+      phase: 'pickup' | 'delivery',
+      ...steps: string[]
+    ) =>
+      list.filter((x) => x.task.phase === phase && steps.includes(x.task.step))
+        .length;
+
+    const driverRows = drivers.map((d) => {
+      const list = byDriver.get(d.id) ?? [];
+      const record = recordBy.get(d.id);
+      const shift = shiftBy.get(d.id);
+      const onHand = list.filter((x) => isOnHand(x.task)).length;
+      const { presence, source } = driverPresence({
+        checkedInAt: record?.checkInAt ?? null,
+        checkedOutAt: record?.checkOutAt ?? null,
+        vehicleOpen: !!shift,
+        activityToday: activity.has(d.id),
+        onHand,
+      });
+      const steps = {
+        pickupAssigned: count(list, 'pickup', 'assigned'),
+        pickupEnRoute: count(list, 'pickup', 'en_route'),
+        pickupInVan: count(list, 'pickup', 'in_van'),
+        pickupHandedOver: count(list, 'pickup', 'handed_over'),
+        deliveryAssigned: count(list, 'delivery', 'assigned'),
+        deliveryInVan: count(list, 'delivery', 'in_van'),
+        deliveryEnRoute: count(list, 'delivery', 'en_route'),
+        deliveryReturning: count(list, 'delivery', 'returning'),
+      };
+      const cards = list.map((x) => x.card);
+      const pickupOrders = sortCards(cards.filter((c) => c.phase === 'pickup'));
+      const deliveryOrders = sortCards(
+        cards.filter((c) => c.phase === 'delivery'),
+      );
+      const overdue = cards.filter((c) => c.urgency === 'overdue').length;
+      const totalActive = cards.length;
+      return {
         workerId: d.id,
         workerName: d.fullName,
         phone: d.phone,
-        pickup: { assigned: [], enRoute: [] },
-        delivery: { assigned: [], enRoute: [] },
-      });
-    }
-
-    for (const o of activeOrders) {
-      if (o.status === OrderLifecycleStatus.PENDING) {
-        if (!o.driverId) {
-          unassignedPickup.push(toCard(o, 'pickup', 'pool'));
-        } else {
-          const bucket = byDriver.get(o.driverId);
-          if (bucket)
-            bucket.pickup.assigned.push(toCard(o, 'pickup', 'assigned'));
-          else orphanedPickup.push(toCard(o, 'pickup', 'assigned', true));
-        }
-      } else if (o.status === OrderLifecycleStatus.IN_TRANSIT) {
-        if (o.driverId) {
-          const bucket = byDriver.get(o.driverId);
-          if (bucket)
-            bucket.pickup.enRoute.push(toCard(o, 'pickup', 'en_route'));
-          else orphanedPickup.push(toCard(o, 'pickup', 'en_route', true));
-        } else {
-          orphanedPickup.push(toCard(o, 'pickup', 'en_route', true));
-        }
-      } else if (o.status === OrderLifecycleStatus.READY_FOR_DELIVERY) {
-        if (!o.deliveryDriverId) {
-          unassignedDelivery.push(toCard(o, 'delivery', 'pool'));
-        } else {
-          const bucket = byDriver.get(o.deliveryDriverId);
-          if (bucket) {
-            bucket.delivery.assigned.push(toCard(o, 'delivery', 'assigned'));
-          } else {
-            orphanedDelivery.push(toCard(o, 'delivery', 'assigned', true));
-          }
-        }
-      } else if (o.status === OrderLifecycleStatus.OUT_FOR_DELIVERY) {
-        if (o.deliveryDriverId) {
-          const bucket = byDriver.get(o.deliveryDriverId);
-          if (bucket) {
-            bucket.delivery.enRoute.push(toCard(o, 'delivery', 'en_route'));
-          } else {
-            orphanedDelivery.push(toCard(o, 'delivery', 'en_route', true));
-          }
-        } else {
-          orphanedDelivery.push(toCard(o, 'delivery', 'en_route', true));
-        }
-      }
-    }
-
-    const driverRows = [...byDriver.values()].map((b) => {
-      const pickupAssigned = b.pickup.assigned.length;
-      const pickupEnRoute = b.pickup.enRoute.length;
-      const deliveryAssigned = b.delivery.assigned.length;
-      const deliveryEnRoute = b.delivery.enRoute.length;
-      const overdue = [
-        ...b.pickup.assigned,
-        ...b.pickup.enRoute,
-        ...b.delivery.assigned,
-        ...b.delivery.enRoute,
-      ].filter((c) => c.urgency === 'overdue').length;
-      const totalActive =
-        pickupAssigned + pickupEnRoute + deliveryAssigned + deliveryEnRoute;
-      return {
-        workerId: b.workerId,
-        workerName: b.workerName,
-        phone: b.phone,
+        presence,
+        presenceSource: source,
+        checkedInAt: record?.checkInAt?.toISOString() ?? null,
+        checkedOutAt: record?.checkOutAt?.toISOString() ?? null,
+        vehicle: shift?.vehicle
+          ? {
+              id: shift.vehicle.id,
+              name: shift.vehicle.name,
+              plateNumber: shift.vehicle.plateNumber,
+            }
+          : null,
         status: totalActive === 0 ? ('idle' as const) : ('busy' as const),
         totalActive,
+        onHand,
         overdue,
+        steps,
         pickup: {
-          assigned: pickupAssigned,
-          enRoute: pickupEnRoute,
-          orders: [...b.pickup.enRoute, ...b.pickup.assigned],
+          assigned: steps.pickupAssigned,
+          enRoute:
+            steps.pickupEnRoute + steps.pickupInVan + steps.pickupHandedOver,
+          orders: pickupOrders,
         },
         delivery: {
-          assigned: deliveryAssigned,
-          enRoute: deliveryEnRoute,
+          assigned: steps.deliveryAssigned + steps.deliveryInVan,
+          enRoute: steps.deliveryEnRoute + steps.deliveryReturning,
           overdue,
-          orders: [...b.delivery.enRoute, ...b.delivery.assigned],
+          orders: deliveryOrders,
         },
       };
     });
 
-    // Bandlar yuqorida, bo‘shlar pastida; kechikkanlar oldinda.
+    // Ishdagilar tepada (kechikkani, keyin yuklamasi ko'pi), keyin ketganlar,
+    // oxirida bugun ishda bo'lmaganlar.
+    const presenceRank = { working: 0, left: 1, off: 2 } as const;
     driverRows.sort((a, b) => {
+      if (a.presence !== b.presence) {
+        return presenceRank[a.presence] - presenceRank[b.presence];
+      }
       if (a.overdue !== b.overdue) return b.overdue - a.overdue;
       if (a.totalActive !== b.totalActive) return b.totalActive - a.totalActive;
       return a.workerName.localeCompare(b.workerName, 'uz');
     });
 
-    const pickupCards = [
-      ...unassignedPickup,
-      ...orphanedPickup,
-      ...driverRows.flatMap((d) => d.pickup.orders),
+    const allCards = [
+      ...queue.pickup,
+      ...queue.delivery,
+      ...driverRows.flatMap((d) => [...d.pickup.orders, ...d.delivery.orders]),
     ];
-    const deliveryCards = [
-      ...unassignedDelivery,
-      ...orphanedDelivery,
-      ...driverRows.flatMap((d) => d.delivery.orders),
-    ];
-    const overduePickup = pickupCards.filter((c) => c.urgency === 'overdue')
-      .length;
-    const overdueDelivery = deliveryCards.filter((c) => c.urgency === 'overdue')
-      .length;
+    const overduePickup = allCards.filter(
+      (c) => c.phase === 'pickup' && c.urgency === 'overdue',
+    ).length;
+    const overdueDelivery = allCards.filter(
+      (c) => c.phase === 'delivery' && c.urgency === 'overdue',
+    ).length;
+    const working = driverRows.filter((d) => d.presence === 'working');
 
-    const busiest = driverRows.reduce<{
-      name: string | null;
-      orders: number;
-    }>(
+    const busiest = driverRows.reduce<{ name: string | null; orders: number }>(
       (best, d) =>
         d.totalActive > best.orders
           ? { name: d.workerName, orders: d.totalActive }
           : best,
       { name: null, orders: 0 },
     );
+    const sum = (key: keyof (typeof driverRows)[number]['steps']) =>
+      driverRows.reduce((s, d) => s + d.steps[key], 0);
 
     const summary = {
+      attendanceEnabled,
       driversTotal: drivers.length,
+      driversWorking: working.length,
+      driversLeft: driverRows.filter((d) => d.presence === 'left').length,
+      driversOff: driverRows.filter((d) => d.presence === 'off').length,
+      /** Gilam qo'lida (mashinada / yo'lda) bo'lgan haydovchilar. */
+      driversOnRoad: driverRows.filter((d) => d.onHand > 0).length,
       driversBusy: driverRows.filter((d) => d.status === 'busy').length,
-      driversIdle: driverRows.filter((d) => d.status === 'idle').length,
-      pickupPool: unassignedPickup.length + orphanedPickup.length,
-      pickupAssigned: driverRows.reduce((s, d) => s + d.pickup.assigned, 0),
-      pickupEnRoute: driverRows.reduce((s, d) => s + d.pickup.enRoute, 0),
-      deliveryPool: unassignedDelivery.length + orphanedDelivery.length,
-      deliveryAssigned: driverRows.reduce((s, d) => s + d.delivery.assigned, 0),
-      deliveryEnRoute: driverRows.reduce((s, d) => s + d.delivery.enRoute, 0),
+      /** Ishda va qo'lida hech narsa yo'q — buyurtma berish mumkin. */
+      driversIdle: working.filter((d) => d.totalActive === 0).length,
+      pickupPool: queue.pickup.length,
+      pickupAssigned: sum('pickupAssigned'),
+      pickupEnRoute: sum('pickupEnRoute') + sum('pickupInVan'),
+      deliveryPool: queue.delivery.length,
+      deliveryAssigned: sum('deliveryAssigned') + sum('deliveryInVan'),
+      deliveryEnRoute: sum('deliveryEnRoute'),
       overduePickup,
       overdueDelivery,
       overdue: overduePickup + overdueDelivery,
-      orphanCount: orphanedPickup.length + orphanedDelivery.length,
+      /** Navbatdagi kechikkanlar — haydovchisi yo'q, ya'ni hech kim qilmayapti. */
+      overdueWaiting: [...queue.pickup, ...queue.delivery].filter(
+        (c) => c.urgency === 'overdue',
+      ).length,
+      orphanCount: [...queue.pickup, ...queue.delivery].filter((c) => c.orphan)
+        .length,
       busiestDriverName: busiest.orders > 0 ? busiest.name : null,
       busiestDriverOrders: busiest.orders,
     };
@@ -293,11 +375,39 @@ export class OperationsService {
       summary,
       drivers: driverRows,
       unassigned: {
-        pickup: sortCards([...unassignedPickup, ...orphanedPickup]),
-        delivery: sortCards([...unassignedDelivery, ...orphanedDelivery]),
+        pickup: sortCards(queue.pickup),
+        delivery: sortCards(queue.delivery),
       },
-      refreshedAt: new Date().toISOString(),
+      refreshedAt: now.toISOString(),
     };
+  }
+
+  /**
+   * Bugun buyurtma jurnalida amali bor haydovchilar. Davomat bilan bir xil
+   * qoida (`AttendanceService.workActivity`): `created_at` mintaqasiz
+   * ustun, chegaralar sessiya mintaqasiga o'giriladi.
+   */
+  private async driverActivityToday(
+    companyId: string,
+    workDate: string,
+    userIds: string[],
+  ): Promise<Set<string>> {
+    if (!userIds.length) return new Set();
+    const rows: { user_id: string }[] = await this.orderRepo.manager.query(
+      `SELECT DISTINCT performed_by_id AS user_id
+         FROM order_activity_logs
+        WHERE company_id = $1
+          AND performed_by_id = ANY($2::uuid[])
+          AND created_at >= ($3::timestamptz AT TIME ZONE current_setting('TimeZone'))
+          AND created_at < ($4::timestamptz AT TIME ZONE current_setting('TimeZone'))`,
+      [
+        companyId,
+        userIds,
+        atMinuteOf(workDate, 0).toISOString(),
+        atMinuteOf(addDays(workDate, 1), 0).toISOString(),
+      ],
+    );
+    return new Set(rows.map((r) => r.user_id));
   }
 
   /** Sex: yuvuvchi va qadoqlovchi — kim ishlayapti, navbat. */
@@ -386,12 +496,12 @@ export class OperationsService {
       const updatedAt = item.updatedAt.toISOString();
       const stageStart =
         item.itemStatus === OrderLifecycleStatus.WASHING
-          ? item.washingStartedAt ?? item.updatedAt
+          ? (item.washingStartedAt ?? item.updatedAt)
           : item.itemStatus === OrderLifecycleStatus.PACKAGING
-            ? item.packagingStartedAt ?? item.updatedAt
+            ? (item.packagingStartedAt ?? item.updatedAt)
             : item.itemStatus === OrderLifecycleStatus.WASHED
-              ? item.washedAt ?? item.updatedAt
-              : item.queuedAt ?? item.updatedAt;
+              ? (item.washedAt ?? item.updatedAt)
+              : (item.queuedAt ?? item.updatedAt);
       const durationMinutes = elapsedMinutesSince(stageStart, now) ?? 0;
       const active =
         item.itemStatus === OrderLifecycleStatus.WASHING ||

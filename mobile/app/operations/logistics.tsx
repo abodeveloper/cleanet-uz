@@ -12,7 +12,12 @@ import {
 import { useMemo, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import type { LogisticsDriver, LogisticsOrderCard } from '@/modules/operations';
-import { useLogisticsOps } from '@/modules/operations';
+import {
+  driverPresenceLabel,
+  logisticsVerdict,
+  useLogisticsOps,
+} from '@/modules/operations';
+import { formatTimeOf } from '@/modules/attendance';
 import {
   Badge,
   Button,
@@ -43,7 +48,10 @@ export default function LogisticsScreen() {
   );
   const { data, isLoading, refetch, isRefetching } = useLogisticsOps();
 
-  const summary = data?.summary;
+  const verdict = useMemo(() => (data ? logisticsVerdict(data) : null), [data]);
+  const drivers = data?.drivers ?? [];
+  const working = drivers.filter((d) => d.presence === 'working');
+  const absent = drivers.filter((d) => d.presence !== 'working');
 
   return (
     <>
@@ -54,44 +62,27 @@ export default function LogisticsScreen() {
 
       <Screen onRefresh={() => void refetch()} refreshing={isRefetching}>
         {isLoading ? (
-          <SkeletonMetrics count={4} />
+          <SkeletonMetrics count={2} />
         ) : (
           <>
-            <MetricGrid>
-              <MetricCard
-                label={t('operations.logistics.driversBusy')}
-                value={String(summary?.driversBusy ?? 0)}
-                icon={Users}
-                tone="primary"
-                hint={t('operations.logistics.idleSub', {
-                  count: summary?.driversIdle ?? 0,
-                })}
-                tooltip={t('operations.logistics.hints.driversBusy')}
-              />
-              <MetricCard
-                label={t('operations.logistics.pickupPool')}
-                value={String(summary?.pickupPool ?? 0)}
-                icon={Package}
-                tone="warning"
-                tooltip={t('operations.logistics.hints.pickupPool')}
-              />
-              <MetricCard
-                label={t('operations.logistics.deliveryPool')}
-                value={String(summary?.deliveryPool ?? 0)}
-                icon={Truck}
-                tooltip={t('operations.logistics.hints.deliveryPool')}
-              />
-              <MetricCard
-                label={t('operations.logistics.overdue')}
-                value={String(summary?.overdue ?? 0)}
-                icon={AlertTriangle}
-                tone={summary?.overdue ? 'destructive' : 'default'}
-                hint={t('operations.logistics.overdueDeliverySub', {
-                  count: summary?.overdueDelivery ?? 0,
-                })}
-                tooltip={t('operations.logistics.hints.overdue')}
-              />
-            </MetricGrid>
+            {verdict ? (
+              <Card className="gap-1">
+                <Text variant="bodyStrong">
+                  {[verdict.title, ...verdict.titleParts]
+                    .map((l) => t(l.key, l.params))
+                    .join(' · ')}
+                </Text>
+                {verdict.lines.map((l) => (
+                  <Text
+                    key={l.key}
+                    variant="caption"
+                    tone={l.tone === 'bad' ? 'destructive' : 'muted'}
+                  >
+                    {t(l.key, l.params)}
+                  </Text>
+                ))}
+              </Card>
+            ) : null}
 
             <SegmentedControl<Tab>
               value={tab}
@@ -109,23 +100,21 @@ export default function LogisticsScreen() {
             />
 
             {tab === 'drivers' ? (
-              <Card padded={false}>
-                <View className="p-4 pb-2">
-                  <CardHeader
-                    title={t('operations.logistics.driversHeading')}
-                    icon={Users}
+              <>
+                <DriverGroup
+                  title={`${t('operations.logistics.workingSection')} (${working.length})`}
+                  empty={t('operations.logistics.noneWorkingYet')}
+                  drivers={working}
+                  onAssign={setAssignTarget}
+                />
+                {absent.length ? (
+                  <DriverGroup
+                    title={`${t('operations.logistics.offSection')} (${absent.length})`}
+                    drivers={absent}
+                    onAssign={setAssignTarget}
                   />
-                </View>
-                {(data?.drivers ?? []).map((driver, index) => (
-                  <View key={driver.workerId}>
-                    {index > 0 ? <Divider inset /> : null}
-                    <DriverSection
-                      driver={driver}
-                      onAssign={setAssignTarget}
-                    />
-                  </View>
-                ))}
-              </Card>
+                ) : null}
+              </>
             ) : (
               <>
                 <OrderGroup
@@ -148,6 +137,7 @@ export default function LogisticsScreen() {
 
       <AssignDriverSheet
         target={assignTarget}
+        drivers={drivers}
         onClose={() => setAssignTarget(null)}
       />
     </>
@@ -168,6 +158,13 @@ function DriverSection({
     [driver],
   );
   const [open, setOpen] = useState(orders.length > 0 && orders.length <= 4);
+  const presence = driverPresenceLabel(driver);
+  const pill =
+    driver.presence === 'working'
+      ? driver.totalActive > 0
+        ? 'busy'
+        : 'idle'
+      : driver.presence;
 
   return (
     <View>
@@ -178,16 +175,20 @@ function DriverSection({
       >
         <View className="flex-1 gap-1">
           <Text variant="bodyStrong">{driver.workerName}</Text>
-          <Text variant="caption" tone="muted">
-            {t('operations.logistics.pickupShort', {
-              assigned: driver.pickup.assigned,
-              enRoute: driver.pickup.enRoute,
-            })}
-            {' · '}
-            {t('operations.logistics.deliveryShort', {
-              assigned: driver.delivery.assigned,
-              enRoute: driver.delivery.enRoute,
-            })}
+          <Text variant="caption" tone="muted" numberOfLines={1}>
+            {[
+              t(presence.key, {
+                time: presence.time ? formatTimeOf(presence.time) : '',
+              }),
+              driver.vehicle?.name ?? null,
+              driver.totalActive > 0
+                ? t('operations.logistics.activeOrdersShort', {
+                    count: driver.totalActive,
+                  })
+                : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </Text>
         </View>
         <View className="flex-row items-center gap-2">
@@ -195,12 +196,8 @@ function DriverSection({
             <Badge label={String(driver.overdue)} tone="destructive" />
           ) : null}
           <Badge
-            label={
-              driver.status === 'busy'
-                ? t('operations.status.busy')
-                : t('operations.status.idle')
-            }
-            tone={driver.status === 'busy' ? 'primary' : 'neutral'}
+            label={t(`operations.logistics.presence.${pill}`)}
+            tone={pill === 'busy' ? 'primary' : pill === 'idle' ? 'success' : 'neutral'}
           />
           {driver.phone ? (
             <IconButton
@@ -236,6 +233,39 @@ function DriverSection({
         </View>
       ) : null}
     </View>
+  );
+}
+
+function DriverGroup({
+  title,
+  empty,
+  drivers,
+  onAssign,
+}: {
+  title: string;
+  empty?: string;
+  drivers: LogisticsDriver[];
+  onAssign: (order: LogisticsOrderCard) => void;
+}) {
+  return (
+    <Card padded={false}>
+      <View className="p-4 pb-2">
+        <CardHeader title={title} icon={Users} />
+      </View>
+      {drivers.length === 0 && empty ? (
+        <View className="px-4 pb-4">
+          <Text variant="body" tone="muted">
+            {empty}
+          </Text>
+        </View>
+      ) : null}
+      {drivers.map((driver, index) => (
+        <View key={driver.workerId}>
+          {index > 0 ? <Divider inset /> : null}
+          <DriverSection driver={driver} onAssign={onAssign} />
+        </View>
+      ))}
+    </Card>
   );
 }
 
@@ -290,10 +320,8 @@ function LogisticsOrderRow({
   const { formatDateTime } = useFormatDate();
 
   const canAssign =
-    order.stage === 'pool' ||
-    order.stage === 'assigned' ||
-    order.orphan === true;
-  const isReassign = order.stage === 'assigned' || order.orphan === true;
+    order.step === 'pool' || order.step === 'assigned' || order.orphan === true;
+  const isReassign = order.step !== 'pool';
   const phaseLabel =
     order.phase === 'pickup'
       ? t('operations.logistics.phasePickup')
@@ -310,6 +338,12 @@ function LogisticsOrderRow({
             {t('operations.orderNum', { number: order.orderNumber })}
           </Text>
           <Badge label={phaseLabel} tone={order.phase === 'pickup' ? 'warning' : 'info'} />
+          {order.step !== 'pool' ? (
+            <Badge
+              label={t(`operations.logistics.step.${order.phase}.${order.step}`)}
+              tone="neutral"
+            />
+          ) : null}
           {order.urgency === 'overdue' ? (
             <Badge
               label={t('operations.logistics.overdueBadge')}
