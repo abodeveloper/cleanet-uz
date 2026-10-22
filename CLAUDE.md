@@ -3825,7 +3825,6 @@ qilinmaydi va oyna «serverda yoqilmagan» deydi.
   «Topshirish» (`MyVehicleStrip`, web va mobil). Topshirilmagan navbat
   o'sha kunning OXIRIDA o'zi yopiladi (`closeStaleAssignments`, har 10
   daqiqa) — aks holda ertangi «kim haydadi» yolg'on bo'lardi.
-  Hali YO'Q: davomatdagi «Ishdan ketdim» bilan navbatni yopish.
 - **Mashina xabarlari va qoidalari** (`VehicleNotifier`, mavzu `vehicles`).
   Auditoriya — `VEHICLE_MANAGE` egalari, OPERATOR EMAS (u mashina haqida
   qaror qilmaydi; foydalanuvchi «nega operatorga?» deb ko'rsatgan).
@@ -3922,8 +3921,21 @@ qilinmaydi va oyna «serverda yoqilmagan» deydi.
   matni, vaqt va km BITTA umumiy joydan (`modules/driver-tracking/utils/
   vehicle-status.ts` → `vehicleStatus`, `vehicleDurationText`, `kmText`) —
   web va mobil bir mashinani bir xil gapiradi.
-- Hali YO'Q: Traccar ma'lumot bazasi o'z H2 faylida (o'sib boradi — ko'p
-  tracker bo'lsa Postgres'ga o'tkazish).
+- **Traccar bazasi — Postgres**, o'sha serverdagi ALOHIDA `traccar` bazasi
+  (`deploy/traccar.xml`, login/parol muhitdan `DATABASE_USER/PASSWORD`).
+  Mavjud serverda ikkinchi bazani bir martalik `traccar-db` servisi ochadi
+  (bor bo'lsa tegmaydi). Traccar'ning nuqtalari faqat bufer —
+  `database.historyDays` = 7, backup'ga kirmaydi; asl nusxa Cleanet
+  bazasida. H2 fayli ATAYLAB ishlatilmaydi: o'sib borardi va zaxiralanmasdi.
+- **«Ishdan ketdim» mashina navbatini ham yopadi** — davomatda o'zi
+  belgilagan ketish (`AttendanceService.mark`, `direction === 'out'`).
+  «Topshirish» bilan BITTA funksiya (`driver-tracking/vehicle-shift.ts` →
+  `closeOpenVehicleShift`), u bugungi «qaysi mashinadasiz?» javobini ham
+  tozalaydi — odam qaytib kelib ish boshlasa savol yana chiqadi. Oddiy
+  funksiya, Nest servisi emas: davomat `DriverTrackingModule` ni import
+  qila olmaydi (Orders → Attendance → … aylana). Rahbar o'tgan kunga
+  qo'lda kiritgan ketish bugungi navbatga TEGMAYDI. Guard:
+  `driver-tracking/vehicle-shift.spec.ts`.
 Guardlar: `driver-tracking/vehicle-tracking-rules.spec.ts`, frontend
 `modules/driver-tracking/utils/vehicle-state.spec.ts`.
 

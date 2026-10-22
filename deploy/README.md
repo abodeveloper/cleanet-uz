@@ -8,6 +8,8 @@ yetarli. Uch konteyner ko'tariladi:
 | `postgres` | Ma'lumotlar bazasi                                     | Yo'q               |
 | `backend`  | NestJS API + cron vazifalar + Telegram/telefoniya      | Yo'q               |
 | `web`      | Caddy: HTTPS, React SPA statikasi, `/api` proksisi     | Ha (80, 443)       |
+| `traccar`  | Mashinalardagi GPS trackerlarni qabul qiladi           | Ha (5013, tracker) |
+| `traccar-db` | Bir martalik: Postgres'da `traccar` bazasini ochadi  | Yo'q               |
 
 HTTPS sertifikati **avtomatik** olinadi va yangilanadi (Let's Encrypt).
 
@@ -188,6 +190,29 @@ EXPO_PUBLIC_API_URL=https://api.sizningdomen.uz eas build --platform android
 
 `api.` subdomeni aynan shuning uchun kerak: mobil ilova `/api` prefiksisiz,
 to'g'ridan-to'g'ri ildizga murojaat qiladi.
+
+---
+
+## 9.1. GPS tracker (Traccar)
+
+Mashinadagi tracker joyni SIM orqali serverning **5013** portiga yuboradi,
+Traccar uni Cleanet backend'iga beradi. Yoqish uchun:
+
+```bash
+# deploy/.env
+TRACKER_SECRET=$(openssl rand -hex 24)   # bo'sh bo'lsa nuqtalar qabul qilinmaydi
+TRACKER_HOST=<serverning tashqi IP'si>   # trackerga SMS bilan yuboriladigan manzil
+TRACKER_PORT=5013
+
+# faervol — faqat tracker porti
+ufw allow 5013/tcp && ufw allow 5013/udp
+```
+
+Traccar o'z jadvallarini o'sha Postgres'dagi alohida `traccar` bazasida
+saqlaydi — uni `traccar-db` servisi birinchi `docker compose up` da o'zi
+ochadi. U faqat oraliq bufer (7 kunda tozalanadi); asl nusxa Cleanet
+bazasida, shuning uchun `backup.sh` unga tegmaydi. Traccar'ning veb-paneli
+(8082) tashqariga ochilmaydi.
 
 ---
 

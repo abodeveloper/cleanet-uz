@@ -79,21 +79,44 @@ services:
   # tarmoqdan beradi (deploy/traccar.xml). Traccar'ning o'z veb-paneli (8082)
   # tashqariga ochilmaydi — kerak bo'lsa: ssh -L 8082:localhost:8082 ...
   # TRACKER_SECRET bo'sh bo'lsa backend nuqtalarni qabul qilmaydi.
+  # Traccar bazasi — o'sha Postgres'da alohida `traccar` (bor bo'lsa tegmaydi).
+  # `postgres` faqat birinchi ishga tushganda POSTGRES_DB ni yaratadi, ya'ni
+  # mavjud serverda ikkinchi bazani shu bir martalik servis ochadi.
+  traccar-db:
+    image: postgres:16-alpine
+    restart: 'no'
+    environment:
+      PGPASSWORD: ${DB_PASSWORD}
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        psql -h postgres -U "${DB_USERNAME}" -d "${DB_NAME}" -tAc
+        "SELECT 1 FROM pg_database WHERE datname = 'traccar'" | grep -q 1
+        || psql -h postgres -U "${DB_USERNAME}" -d "${DB_NAME}" -c "CREATE DATABASE traccar"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   traccar:
     image: traccar/traccar:6.16
     restart: unless-stopped
     environment:
       FORWARD_HEADER: 'X-Tracker-Secret: ${TRACKER_SECRET:-}'
       EVENT_FORWARD_HEADER: 'X-Tracker-Secret: ${TRACKER_SECRET:-}'
+      DATABASE_USER: ${DB_USERNAME}
+      DATABASE_PASSWORD: ${DB_PASSWORD}
     ports:
       # H02 protokoli (SinoTrack ST-901 va shunga o'xshashlar).
       - '5013:5013'
       - '5013:5013/udp'
     volumes:
       - ./traccar.xml:/opt/traccar/conf/traccar.xml:ro
-      - traccar_data:/opt/traccar/data
     depends_on:
-      - backend
+      traccar-db:
+        condition: service_completed_successfully
+      backend:
+        condition: service_started
 
 volumes:
   postgres_data:
@@ -101,4 +124,3 @@ volumes:
   recordings:
   caddy_data:
   caddy_config:
-  traccar_data:

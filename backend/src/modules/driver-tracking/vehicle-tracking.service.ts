@@ -31,6 +31,7 @@ import { Vehicle } from '../../entities/vehicle.entity';
 import { OrderQueryService } from '../orders/order-query.service';
 import { DRIVER_TRACK_RETENTION_DAYS, trackDistanceKm } from './driver-tracking-rules';
 import { VehicleNotifier } from './vehicle-notifier.service';
+import { closeOpenVehicleShift } from './vehicle-shift';
 import {
   type TraccarEventForward,
   type TraccarForward,
@@ -717,10 +718,7 @@ export class VehicleTrackingService {
   /** «Mashinani topshirdim» — o'z navbatini yopadi. */
   async releaseMine(userId: string) {
     const companyId = this.tenant.requireCompanyId();
-    await this.assignmentRepo.update(
-      { companyId, driverId: userId, endedAt: IsNull() },
-      { endedAt: new Date(), endedById: userId },
-    );
+    await closeOpenVehicleShift(this.assignmentRepo.manager, companyId, userId, new Date(), userId);
     return this.mine(userId);
   }
 

@@ -75,6 +75,7 @@ import {
 import { Company } from '../../entities/company.entity';
 import { User } from '../../entities/user.entity';
 import { FaceAuthService } from '../face-auth/face-auth.service';
+import { closeOpenVehicleShift } from '../driver-tracking/vehicle-shift';
 import { AttendanceNotifier } from './attendance-notifier.service';
 import { toStoredFacePhoto } from '../face-auth/face-photo';
 import {
@@ -1126,6 +1127,14 @@ export class AttendanceService {
       after: this.stateOf(record),
       photoId,
     });
+    // Ishdan ketdi — mashina navbati ham yopiladi (topshirishni unutgan
+    // haydovchi kechgacha mashinada «turmasin»). Faqat o'zi belgilaganda:
+    // rahbar o'tgan kunga qo'lda kiritgan vaqt bugungi navbatga tegmaydi.
+    if (direction === 'out' && !resumed) {
+      await closeOpenVehicleShift(this.recordRepo.manager, ctx.company.id, user.id, now, user.id).catch(
+        (err) => this.logger.error(`Mashina navbati yopilmadi: ${String(err)}`),
+      );
+    }
 
     return {
       direction,
