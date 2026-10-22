@@ -84,6 +84,7 @@ services:
     restart: unless-stopped
     environment:
       FORWARD_HEADER: 'X-Tracker-Secret: ${TRACKER_SECRET:-}'
+      EVENT_FORWARD_HEADER: 'X-Tracker-Secret: ${TRACKER_SECRET:-}'
     ports:
       # H02 protokoli (SinoTrack ST-901 va shunga o'xshashlar).
       - '5013:5013'

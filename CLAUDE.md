@@ -3747,6 +3747,23 @@ qilinmaydi va oyna «serverda yoqilmagan» deydi.
   undan keyin diqqat. Avval trackersiz mashina «diqqat» sanalardi —
   foydalanuvchi buni tartibsizlik deb ko'rsatgan. Holat qoidasi va filtr
   sanog'i bitta joyda (`vehicle-status.ts`).
+- **Tracker beradigan ma'lumot — ikki yo'nalish.** (1) Joy
+  (`POST /vehicle-tracking/traccar`): joy, tezlik (uzel → m/s), yo'nalish,
+  ACC, zaxira batareya %. (2) HODISA (`POST /vehicle-tracking/traccar/event`,
+  Traccar `event.forward`, o'sha sir): `vehicle_events` jurnaliga —
+  `powerCut` (kimdir trackerni o'chirgan bo'lishi mumkin), `sos`,
+  `overspeed`, `vibration`, `lowBattery`, `offline` / `online`
+  (`parseTraccarEvent`, `VEHICLE_EVENT_KINDS`). O't oldirish va harakat
+  hodisalari ATAYLAB yozilmaydi — ular nuqtalardan hisoblanadi.
+  Qurilma holati tracker yozuvida (`last_message_at`, `offline_since`,
+  `power_cut_at`, `battery_level`) va panelning «Qurilma» bo'limida
+  ko'rinadi. Hodisalar dalil sifatida 365 kun saqlanadi, nuqtalar 30 kun.
+  Kunlik hisob nuqtalardan (`drivingStats`: yurgan / SALT turgan / dvigatel
+  daqiqalari, ACC ulanmagan trackerda `null` — «0» yolg'on bo'lardi;
+  `findStops`: ≥5 daqiqalik to'xtashlar, kam yuborilgan bo'shliq ham
+  to'xtash ichida) — `history` javobida `stats`, `stops`, `events`.
+  Ko'rsatish — 3-bosqich, xabarlar — 4-bosqich (`power_cut` va h.k. hali
+  hech kimga yuborilmaydi).
 - **O'chirish YO'Q — arxiv** (`vehicles.archived_at`, `POST
   /vehicles/:id/archive|restore`): haydovchi navbati yopiladi, tracker
   yechiladi, yo'l va haydovchilar tarixi qoladi. Arxiv — ro'yxat oxiridagi

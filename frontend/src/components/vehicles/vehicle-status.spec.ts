@@ -5,6 +5,15 @@ import { matchesVehicleFilter, vehicleStatus } from './vehicle-status';
 const t = ((key: string) => key) as never;
 const NOW = Date.parse('2026-10-22T10:00:00Z');
 const ago = (min: number) => new Date(NOW - min * 60_000).toISOString();
+const tracker = (installedAt: string) => ({
+  uniqueId: '1',
+  simPhone: null,
+  installedAt,
+  lastMessageAt: null,
+  offlineSince: null,
+  powerCutAt: null,
+  batteryLevel: null,
+});
 const base: Vehicle = {
   id: 'v',
   name: 'Damas',
@@ -24,8 +33,8 @@ describe('vehicleStatus', () => {
   });
 
   it('ulanmoqda: birinchi sutkada normal, undan keyin diqqat', () => {
-    const fresh = { ...base, tracker: { uniqueId: '1', simPhone: null, installedAt: ago(30) } };
-    const stale = { ...base, tracker: { uniqueId: '1', simPhone: null, installedAt: ago(25 * 60) } };
+    const fresh = { ...base, tracker: tracker(ago(30)) };
+    const stale = { ...base, tracker: tracker(ago(25 * 60)) };
     expect(vehicleStatus(t, fresh, NOW).attention).toBe(false);
     expect(vehicleStatus(t, stale, NOW).attention).toBe(true);
   });
@@ -33,7 +42,7 @@ describe('vehicleStatus', () => {
   it('yurib turgan edi va signal uzildi — diqqat', () => {
     const v = {
       ...base,
-      tracker: { uniqueId: '1', simPhone: null, installedAt: ago(600) },
+      tracker: tracker(ago(600)),
       last: { lat: 41, lng: 69, speed: 12, course: null, ignition: true, recordedAt: ago(30) },
     };
     expect(vehicleStatus(t, v, NOW)).toMatchObject({ state: 'lost', attention: true });

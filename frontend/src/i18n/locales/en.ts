@@ -165,6 +165,7 @@ export const en: TranslationSchema = {
       add: "Add tracker",
       short: "Not installed",
     },
+    health: { link: "Connection", online: "Online · last message {{time}}", offlineSince: "Offline since {{time}}", battery: "Backup battery", powerCut: "Power was cut" },
   },
   common: {
     yes: 'Yes',

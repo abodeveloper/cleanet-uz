@@ -37,6 +37,10 @@ export class Vehicles1792760000000 implements MigrationInterface {
         "removed_at" TIMESTAMP WITH TIME ZONE,
         "installed_by_id" uuid,
         "removed_by_id" uuid,
+        "last_message_at" TIMESTAMP WITH TIME ZONE,
+        "offline_since" TIMESTAMP WITH TIME ZONE,
+        "power_cut_at" TIMESTAMP WITH TIME ZONE,
+        "battery_level" real,
         "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
         CONSTRAINT "PK_vehicle_trackers" PRIMARY KEY ("id"),
         CONSTRAINT "FK_vehicle_trackers_vehicle" FOREIGN KEY ("vehicle_id")
@@ -76,6 +80,29 @@ export class Vehicles1792760000000 implements MigrationInterface {
       `CREATE INDEX IF NOT EXISTS "IDX_vehicle_location_points_time" ON "vehicle_location_points" ("recorded_at")`,
     );
 
+    // Tracker hodisalari (signallar va oflayn/onlayn) — faqat qo'shiladi.
+    await queryRunner.query(`
+      CREATE TABLE IF NOT EXISTS "vehicle_events" (
+        "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
+        "company_id" uuid NOT NULL,
+        "vehicle_id" uuid NOT NULL,
+        "kind" character varying(24) NOT NULL,
+        "occurred_at" TIMESTAMP WITH TIME ZONE NOT NULL,
+        "lat" double precision,
+        "lng" double precision,
+        "speed" real,
+        "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+        CONSTRAINT "PK_vehicle_events" PRIMARY KEY ("id"),
+        CONSTRAINT "FK_vehicle_events_vehicle" FOREIGN KEY ("vehicle_id")
+          REFERENCES "vehicles"("id") ON DELETE CASCADE
+      )`);
+    await queryRunner.query(
+      `CREATE UNIQUE INDEX IF NOT EXISTS "UQ_vehicle_events" ON "vehicle_events" ("vehicle_id", "kind", "occurred_at")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_vehicle_events_time" ON "vehicle_events" ("company_id", "occurred_at")`,
+    );
+
     // Kim qachondan qachongacha haydagani — haydovchi mashinaga doimiy bog'lanmaydi.
     await queryRunner.query(`
       CREATE TABLE IF NOT EXISTS "vehicle_assignments" (
@@ -111,6 +138,7 @@ export class Vehicles1792760000000 implements MigrationInterface {
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`DROP TABLE IF EXISTS "vehicle_events"`);
     await queryRunner.query(`DROP TABLE IF EXISTS "vehicle_assignments"`);
     await queryRunner.query(`ALTER TABLE "users" DROP COLUMN IF EXISTS "vehicle_answered_on"`);
     await queryRunner.query(`DROP TABLE IF EXISTS "vehicle_location_points"`);

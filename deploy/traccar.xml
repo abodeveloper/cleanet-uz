@@ -22,4 +22,9 @@
     <entry key='forward.type'>json</entry>
     <entry key='forward.url'>http://backend:3000/vehicle-tracking/traccar</entry>
     <entry key='forward.retry.enable'>true</entry>
+
+    <!-- Hodisalar: signallar (quvvat uzildi, SOS, tezlik, tebranish) va
+         qurilma oflayn/onlayn. Sir — EVENT_FORWARD_HEADER (docker-compose). -->
+    <entry key='event.forward.type'>json</entry>
+    <entry key='event.forward.url'>http://backend:3000/vehicle-tracking/traccar/event</entry>
 </properties>

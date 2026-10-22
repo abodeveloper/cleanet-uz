@@ -2,8 +2,11 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import {
   VEHICLE_MAX_POINT_AGE_MS,
+  drivingStats,
+  findStops,
   isNewerFix,
   normalizeTrackerId,
+  parseTraccarEvent,
   parseTraccarForward,
   shouldAskVehicle,
   splitRouteByDrivers,
@@ -49,6 +52,7 @@ describe('parseTraccarForward', () => {
       speed: 10.3,
       course: 90,
       ignition: true,
+      batteryLevel: null,
       recordedAt: new Date(at(-1)),
     });
   });
@@ -190,5 +194,56 @@ describe('bitta haydovchi — bitta joy manbai', () => {
     const svc = readFileSync(join(__dirname, 'driver-tracking.service.ts'), 'utf8');
     expect(svc).toMatch(/track: orders\.length > 0 && !covered/);
     expect(svc).toMatch(/coversDriver\(companyId, userId\)\) return \{ track: false, saved: 0 \}/);
+  });
+});
+
+describe('parseTraccarEvent', () => {
+  const ev = (type: string, alarm?: string) => ({
+    device: { uniqueId: '9172231112' },
+    event: { type, eventTime: at(-1), attributes: alarm ? { alarm } : {} },
+    position: { latitude: 41.31, longitude: 69.28, speed: 50 },
+  });
+  it('quvvat uzildi, SOS, tezlik, tebranish, batareya va oflayn/onlayn o‘qiladi', () => {
+    expect(parseTraccarEvent(ev('alarm', 'powerCut'), NOW)?.kind).toBe('powerCut');
+    expect(parseTraccarEvent(ev('alarm', 'powerOff'), NOW)?.kind).toBe('powerCut');
+    expect(parseTraccarEvent(ev('alarm', 'sos'), NOW)?.kind).toBe('sos');
+    expect(parseTraccarEvent(ev('alarm', 'lowPower'), NOW)?.kind).toBe('lowBattery');
+    expect(parseTraccarEvent(ev('deviceOverspeed'), NOW)?.kind).toBe('overspeed');
+    expect(parseTraccarEvent(ev('deviceOffline'), NOW)?.kind).toBe('offline');
+    expect(parseTraccarEvent(ev('deviceOnline'), NOW)?.kind).toBe('online');
+  });
+  it('bir nechta signaldan birinchi tanishi; tezlik m/s ga', () => {
+    const fix = parseTraccarEvent(ev('alarm', 'tow,overspeed'), NOW)!;
+    expect(fix.kind).toBe('overspeed');
+    expect(fix.speed).toBe(25.7);
+  });
+  it('o‘t oldirish, harakat va noma‘lum signal ATAYLAB yozilmaydi', () => {
+    expect(parseTraccarEvent(ev('ignitionOn'), NOW)).toBeNull();
+    expect(parseTraccarEvent(ev('deviceMoving'), NOW)).toBeNull();
+    expect(parseTraccarEvent(ev('alarm', 'tow'), NOW)).toBeNull();
+  });
+});
+
+describe('drivingStats va findStops', () => {
+  const t0 = NOW.getTime();
+  const p = (min: number, kmh: number, ignition: boolean | null) => ({
+    lat: 41.3,
+    lng: 69.2,
+    speed: kmh / 3.6,
+    ignition,
+    recordedAt: new Date(t0 + min * 60_000),
+  });
+  it('yurgan, salt turgan va dvigatel vaqti; 10 daqiqadan katta bo‘shliq sanalmaydi', () => {
+    const pts = [p(0, 40, true), p(5, 40, true), p(10, 0, true), p(15, 0, true), p(20, 0, false), p(60, 0, false)];
+    expect(drivingStats(pts)).toEqual({ movingMinutes: 10, idleMinutes: 10, engineMinutes: 20 });
+  });
+  it('ACC ulanmagan trackerda salt turish noma‘lum, «0» emas', () => {
+    expect(drivingStats([p(0, 40, null), p(5, 0, null)]).idleMinutes).toBeNull();
+  });
+  it('to‘xtash: kamida 5 daqiqa; tracker kam yuborgan bo‘shliq ham to‘xtash ichida', () => {
+    const pts = [p(0, 40, true), p(2, 0, true), p(3, 40, true), p(10, 0, false), p(55, 0, false), p(56, 30, true)];
+    const stops = findStops(pts);
+    expect(stops).toHaveLength(1);
+    expect(stops[0]).toMatchObject({ minutes: 45, engineOn: false });
   });
 });

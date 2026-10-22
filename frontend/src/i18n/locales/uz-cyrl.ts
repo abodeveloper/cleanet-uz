@@ -165,6 +165,7 @@ export const uzCyrl: TranslationSchema = {
       add: "Трекер қўшиш",
       short: "Ўрнатилмаган",
     },
+    health: { link: "Алоқа", online: "Онлайн · охирги хабар {{time}}", offlineSince: "Офлайн · {{time}} дан бери", battery: "Захира батарея", powerCut: "Қувват узилган" },
   },
   common: {
     yes: 'Ҳа',

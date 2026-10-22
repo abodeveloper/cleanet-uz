@@ -163,6 +163,7 @@ export const uzLatn = {
       add: "Tracker qo‘shish",
       short: "O‘rnatilmagan",
     },
+    health: { link: "Aloqa", online: "Onlayn · oxirgi xabar {{time}}", offlineSince: "Oflayn · {{time}} dan beri", battery: "Zaxira batareya", powerCut: "Quvvat uzilgan" },
   },
   common: {
     yes: 'Ha',

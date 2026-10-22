@@ -22,7 +22,7 @@ import { RequiresAction } from '../../common/decorators/requires-action.decorato
 import { ActionPermissionGuard } from '../../common/guards/action-permission.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
-import type { TraccarForward } from './vehicle-tracking-rules';
+import type { TraccarEventForward, TraccarForward } from './vehicle-tracking-rules';
 import { VehicleTrackingService } from './vehicle-tracking.service';
 
 class VehicleDto {
@@ -95,6 +95,19 @@ export class VehicleTrackingWebhookController {
   ) {
     this.vehicles.assertTraccarSecret(secret);
     return this.vehicles.ingestTraccar(body);
+  }
+
+  /** Traccar «event forwarding» — signallar va oflayn/onlayn (o'sha sir bilan). */
+  @Public()
+  @SkipThrottle()
+  @Post('traccar/event')
+  @HttpCode(200)
+  traccarEvent(
+    @Body() body: TraccarEventForward,
+    @Headers('x-tracker-secret') secret?: string,
+  ) {
+    this.vehicles.assertTraccarSecret(secret);
+    return this.vehicles.ingestTraccarEvent(body);
   }
 }
 

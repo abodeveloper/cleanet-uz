@@ -165,6 +165,7 @@ export const ru: TranslationSchema = {
       add: "Добавить трекер",
       short: "Не установлен",
     },
+    health: { link: "Связь", online: "Онлайн · последнее сообщение {{time}}", offlineSince: "Офлайн с {{time}}", battery: "Резервная батарея", powerCut: "Питание отключалось" },
   },
   common: {
     yes: 'Да',

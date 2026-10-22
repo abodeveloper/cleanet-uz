@@ -46,6 +46,24 @@ export class VehicleTracker {
   @Column({ name: 'removed_at', type: 'timestamptz', nullable: true })
   removedAt: Date | null;
 
+  // ── Qurilma holati (Traccar xabarlaridan) ─────────────────────
+
+  /** Qurilmadan oxirgi xabar (joy yoki hodisa) — «tirikmi?» savoli. */
+  @Column({ name: 'last_message_at', type: 'timestamptz', nullable: true })
+  lastMessageAt: Date | null;
+
+  /** Traccar «oflayn» degan payt; qaytsa bo'shatiladi. */
+  @Column({ name: 'offline_since', type: 'timestamptz', nullable: true })
+  offlineSince: Date | null;
+
+  /** Oxirgi «quvvat uzildi» signali — kimdir trackerni o'chirgan bo'lishi mumkin. */
+  @Column({ name: 'power_cut_at', type: 'timestamptz', nullable: true })
+  powerCutAt: Date | null;
+
+  /** Zaxira batareya darajasi (%), qurilma bersa. */
+  @Column({ name: 'battery_level', type: 'real', nullable: true })
+  batteryLevel: number | null;
+
   @Column({ name: 'installed_by_id', type: 'uuid', nullable: true })
   installedById: string | null;
 

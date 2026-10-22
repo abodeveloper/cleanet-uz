@@ -33,7 +33,7 @@ export interface TraccarForward {
     course?: unknown;
     fixTime?: unknown;
     valid?: unknown;
-    attributes?: { ignition?: unknown } | null;
+    attributes?: { ignition?: unknown; batteryLevel?: unknown } | null;
   } | null;
   device?: { uniqueId?: unknown } | null;
 }
@@ -45,6 +45,8 @@ export interface VehicleFix {
   speed: number | null;
   course: number | null;
   ignition: boolean | null;
+  /** Zaxira batareya (%), qurilma bersa. */
+  batteryLevel: number | null;
   recordedAt: Date;
 }
 
@@ -78,6 +80,7 @@ export function parseTraccarForward(body: TraccarForward, now: Date): VehicleFix
   const knots = num(p.speed);
   const course = num(p.course);
   const ignition = p.attributes?.ignition;
+  const battery = num(p.attributes?.batteryLevel);
   return {
     trackerId,
     lat,
@@ -85,6 +88,7 @@ export function parseTraccarForward(body: TraccarForward, now: Date): VehicleFix
     speed: knots !== null && knots >= 0 ? Math.round(knots * KNOT_MS * 10) / 10 : null,
     course: course !== null && course >= 0 && course <= 360 ? course : null,
     ignition: typeof ignition === 'boolean' ? ignition : null,
+    batteryLevel: battery !== null && battery >= 0 && battery <= 100 ? battery : null,
     recordedAt: at,
   };
 }
@@ -214,4 +218,187 @@ export function vehicleCoversDriver(
 ): boolean {
   if (!vehicle?.trackerId || !vehicle.lastFixAt) return false;
   return now.getTime() - vehicle.lastFixAt.getTime() <= TRACKER_SILENCE_FALLBACK_MS;
+}
+
+// ── Hodisalar (Traccar `event.forward`) ─────────────────────────────
+
+/**
+ * Biz saqlaydigan hodisa turlari. Qolganlari (o't oldirish, harakat,
+ * geozona …) ATAYLAB tashlanadi — nuqtalardan hisoblanadi yoki kerak emas.
+ */
+export const VEHICLE_EVENT_KINDS = [
+  'powerCut',
+  'sos',
+  'overspeed',
+  'vibration',
+  'lowBattery',
+  'offline',
+  'online',
+] as const;
+export type VehicleEventKind = (typeof VEHICLE_EVENT_KINDS)[number];
+
+const ALARM_KIND: Record<string, VehicleEventKind> = {
+  powerCut: 'powerCut',
+  powerOff: 'powerCut',
+  sos: 'sos',
+  overspeed: 'overspeed',
+  vibration: 'vibration',
+  lowBattery: 'lowBattery',
+  lowPower: 'lowBattery',
+};
+
+export interface TraccarEventForward {
+  event?: {
+    type?: unknown;
+    eventTime?: unknown;
+    attributes?: { alarm?: unknown } | null;
+  } | null;
+  position?: { latitude?: unknown; longitude?: unknown; speed?: unknown; fixTime?: unknown } | null;
+  device?: { uniqueId?: unknown } | null;
+}
+
+export interface VehicleEventFix {
+  trackerId: string;
+  kind: VehicleEventKind;
+  at: Date;
+  lat: number | null;
+  lng: number | null;
+  speed: number | null;
+}
+
+/**
+ * Traccar hodisasini o'qiydi. `alarm` hodisasida signal turi
+ * `attributes.alarm` da (bir nechta bo'lsa vergul bilan — birinchi tanish
+ * signal olinadi). Tanimagan tur — `null` (yozilmaydi).
+ */
+export function parseTraccarEvent(body: TraccarEventForward, now: Date): VehicleEventFix | null {
+  const trackerId = normalizeTrackerId(
+    typeof body?.device?.uniqueId === 'number'
+      ? String(body.device.uniqueId)
+      : body?.device?.uniqueId,
+  );
+  const type = body?.event?.type;
+  if (!trackerId || typeof type !== 'string') return null;
+  let kind: VehicleEventKind | null = null;
+  if (type === 'deviceOffline') kind = 'offline';
+  else if (type === 'deviceOnline') kind = 'online';
+  else if (type === 'deviceOverspeed') kind = 'overspeed';
+  else if (type === 'alarm') {
+    const alarms = String(body.event?.attributes?.alarm ?? '').split(',');
+    kind = alarms.map((a) => ALARM_KIND[a.trim()]).find(Boolean) ?? null;
+  }
+  if (!kind) return null;
+  const rawAt = new Date(String(body.event?.eventTime ?? body.position?.fixTime ?? ''));
+  const at = Number.isNaN(rawAt.getTime()) || rawAt.getTime() > now.getTime() + DRIVER_TRACK_CLOCK_SKEW_MS
+    ? now
+    : rawAt;
+  const lat = num(body.position?.latitude);
+  const lng = num(body.position?.longitude);
+  const knots = num(body.position?.speed);
+  const hasPlace = lat !== null && lng !== null && !(lat === 0 && lng === 0);
+  return {
+    trackerId,
+    kind,
+    at,
+    lat: hasPlace ? lat : null,
+    lng: hasPlace ? lng : null,
+    speed: knots !== null && knots >= 0 ? Math.round(knots * KNOT_MS * 10) / 10 : null,
+  };
+}
+
+// ── Nuqtalardan hisob: harakat, salt turish, to'xtashlar ─────────────
+
+/** Shundan sekin — to'xtab turibdi (km/soat; GPS tebranishi 2–3 beradi). */
+const STOP_SPEED_KMH = 5;
+/** Ikki nuqta orasidagi bo'shliq shundan katta bo'lsa — vaqt sanalmaydi (noma'lum). */
+const MAX_SAMPLE_GAP_MS = 10 * 60 * 1000;
+/** Shundan qisqa to'xtash — svetofor/tirbandlik, ro'yxatga kirmaydi. */
+export const MIN_STOP_MINUTES = 5;
+
+type StatPoint = { lat: number; lng: number; speed: number | null; ignition: boolean | null; recordedAt: Date };
+
+const isSlow = (p: StatPoint) => (p.speed ?? 0) * 3.6 < STOP_SPEED_KMH;
+
+/**
+ * Kunlik vaqt taqsimoti (daqiqa): yurgan, SALT turgan (dvigatel yoniq,
+ * mashina turibdi — yoqilg'i isrofi) va dvigatel ishlagan jami. Ikki
+ * nuqta orasidagi bo'shliq 10 daqiqadan katta bo'lsa o'sha oraliq
+ * sanalmaydi — u yerda nima bo'lgani noma'lum, taxmin qilinmaydi.
+ * ACC ulanmagan trackerda (`ignition` bo'sh) salt turish va dvigatel
+ * vaqti `null` — «0 daqiqa» yolg'on bo'lardi.
+ */
+export function drivingStats(points: StatPoint[]): {
+  movingMinutes: number;
+  idleMinutes: number | null;
+  engineMinutes: number | null;
+} {
+  let moving = 0;
+  let idle = 0;
+  let engine = 0;
+  let hasIgnition = false;
+  for (let i = 1; i < points.length; i += 1) {
+    const a = points[i - 1];
+    const gap = points[i].recordedAt.getTime() - a.recordedAt.getTime();
+    if (gap <= 0 || gap > MAX_SAMPLE_GAP_MS) continue;
+    if (a.ignition !== null) hasIgnition = true;
+    if (!isSlow(a)) moving += gap;
+    if (a.ignition) {
+      engine += gap;
+      if (isSlow(a)) idle += gap;
+    }
+  }
+  const min = (ms: number) => Math.round(ms / 60_000);
+  return {
+    movingMinutes: min(moving),
+    idleMinutes: hasIgnition ? min(idle) : null,
+    engineMinutes: hasIgnition ? min(engine) : null,
+  };
+}
+
+export interface VehicleStop {
+  from: Date;
+  to: Date;
+  minutes: number;
+  lat: number;
+  lng: number;
+  /** To'xtash davomida dvigatel yoniq turgan (salt turish). */
+  engineOn: boolean;
+}
+
+/**
+ * To'xtashlar — kamida `MIN_STOP_MINUTES` davom etgan sekin bo'laklar.
+ * To'xtab turgan tracker kam yuboradi, shuning uchun nuqtalar orasidagi
+ * katta bo'shliq ham to'xtash ichida qoladi (ikkala chetida mashina
+ * turgan bo'lsa).
+ */
+export function findStops(points: StatPoint[]): VehicleStop[] {
+  const stops: VehicleStop[] = [];
+  let start = -1;
+  const close = (end: number) => {
+    if (start < 0) return;
+    const a = points[start];
+    const b = points[end];
+    const minutes = Math.round((b.recordedAt.getTime() - a.recordedAt.getTime()) / 60_000);
+    if (minutes >= MIN_STOP_MINUTES) {
+      const slice = points.slice(start, end + 1);
+      stops.push({
+        from: a.recordedAt,
+        to: b.recordedAt,
+        minutes,
+        lat: a.lat,
+        lng: a.lng,
+        engineOn: slice.filter((p) => p.ignition).length > slice.length / 2,
+      });
+    }
+    start = -1;
+  };
+  points.forEach((p, i) => {
+    if (isSlow(p)) {
+      if (start < 0) start = i;
+    } else {
+      close(i - 1 >= 0 ? i - 1 : i);
+    }
+  });
+  close(points.length - 1);
+  return stops;
 }

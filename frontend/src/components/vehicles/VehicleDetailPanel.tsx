@@ -47,7 +47,7 @@ export function VehicleDetailPanel({
   onEdit: () => void;
 }) {
   const { t } = useTranslation();
-  const { formatDateAbsolute } = useFormatDate();
+  const { formatDateAbsolute, formatDateTime } = useFormatDate();
   const status = vehicleStatus(t, vehicle, now);
   const last = vehicle.last;
   const tracker = vehicle.tracker;
@@ -145,6 +145,31 @@ export function VehicleDetailPanel({
               <div className="flex justify-between gap-3">
                 <dt className="text-muted-foreground">{t('vehicles.simPhone')}</dt>
                 <dd className="font-mono">{tracker.simPhone}</dd>
+              </div>
+            ) : null}
+            {tracker && (tracker.lastMessageAt || tracker.offlineSince) ? (
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted-foreground">{t('vehicles.health.link')}</dt>
+                <dd className={tracker.offlineSince ? 'text-amber-600' : undefined}>
+                  {tracker.offlineSince
+                    ? t('vehicles.health.offlineSince', { time: formatDateTime(tracker.offlineSince) })
+                    : t('vehicles.health.online', { time: formatDateTime(tracker.lastMessageAt!) })}
+                </dd>
+              </div>
+            ) : null}
+            {tracker?.batteryLevel != null ? (
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted-foreground">{t('vehicles.health.battery')}</dt>
+                <dd className={tracker.batteryLevel < 20 ? 'text-amber-600' : undefined}>
+                  {Math.round(tracker.batteryLevel)}%
+                </dd>
+              </div>
+            ) : null}
+            {tracker?.powerCutAt ? (
+              // Quvvat uzilishi — kimdir trackerni o'chirgan bo'lishi mumkin; yashirilmaydi.
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted-foreground">{t('vehicles.health.powerCut')}</dt>
+                <dd className="text-amber-600">{formatDateTime(tracker.powerCutAt)}</dd>
               </div>
             ) : null}
             {tracker ? (

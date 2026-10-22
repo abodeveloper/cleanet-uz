@@ -77,7 +77,19 @@ export interface Vehicle {
   /** Arxivga o'tkazilgan payt (sotildi, ishdan chiqdi); faol mashinada bo'sh. */
   archivedAt: string | null;
   /** Hozir o'rnatilgan tracker; bo'sh — trackersiz mashina (oddiy holat). */
-  tracker: { uniqueId: string; simPhone: string | null; installedAt: string } | null;
+  tracker: {
+    uniqueId: string;
+    simPhone: string | null;
+    installedAt: string;
+    /** Qurilmadan oxirgi xabar (joy yoki hodisa). */
+    lastMessageAt: string | null;
+    /** Traccar «oflayn» degan payt; bo'sh — onlayn. */
+    offlineSince: string | null;
+    /** Oxirgi «quvvat uzildi» signali. */
+    powerCutAt: string | null;
+    /** Zaxira batareya (%), qurilma bersa. */
+    batteryLevel: number | null;
+  } | null;
   /** HOZIR haydayotgan odam — jurnalning ochiq qatoridan; `since` — qachondan beri. */
   driver: { id: string; fullName: string; phone: string; since: string } | null;
   last: VehicleLastPoint | null;
@@ -113,6 +125,12 @@ export interface VehicleDayHistory {
   }[];
   /** Hech kim belgilanmagan paytda yurilgan masofa. */
   unassignedKm: number;
+  /** Daqiqa: yurgan, salt turgan (dvigatel yoniq, turibdi), dvigatel jami; ACC yo'q bo'lsa `null`. */
+  stats: { movingMinutes: number; idleMinutes: number | null; engineMinutes: number | null };
+  /** Kamida 5 daqiqalik to'xtashlar. */
+  stops: { from: string; to: string; minutes: number; lat: number; lng: number; engineOn: boolean }[];
+  /** Tracker hodisalari: signallar va oflayn/onlayn. */
+  events: { kind: VehicleEventKind; at: string; lat: number | null; lng: number | null; speed: number | null }[];
   distanceKm: number;
   firstAt: string | null;
   lastAt: string | null;
@@ -134,3 +152,13 @@ export interface MyVehicleState {
     takenBy: string | null;
   }[];
 }
+
+/** Backenddagi `VEHICLE_EVENT_KINDS` bilan bir xil. */
+export type VehicleEventKind =
+  | 'powerCut'
+  | 'sos'
+  | 'overspeed'
+  | 'vibration'
+  | 'lowBattery'
+  | 'offline'
+  | 'online';

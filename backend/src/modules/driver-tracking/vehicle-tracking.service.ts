@@ -14,14 +14,19 @@ import { businessDayKeyOf } from '../../common/utils/business-time.util';
 import { businessDayEdge } from '../../common/utils/date-range.util';
 import { User } from '../../entities/user.entity';
 import { VehicleAssignment } from '../../entities/vehicle-assignment.entity';
+import { VehicleEvent } from '../../entities/vehicle-event.entity';
 import { VehicleLocationPoint } from '../../entities/vehicle-location-point.entity';
 import { VehicleTracker } from '../../entities/vehicle-tracker.entity';
 import { Vehicle } from '../../entities/vehicle.entity';
 import { DRIVER_TRACK_RETENTION_DAYS, trackDistanceKm } from './driver-tracking-rules';
 import {
+  type TraccarEventForward,
   type TraccarForward,
+  drivingStats,
+  findStops,
   isNewerFix,
   normalizeTrackerId,
+  parseTraccarEvent,
   parseTraccarForward,
   shouldAskVehicle,
   splitRouteByDrivers,
@@ -48,6 +53,9 @@ const CLEARED_LAST = {
   lastFixAt: null,
 };
 
+/** Tracker hodisalari shuncha kun saqlanadi (joy nuqtalari — 30 kun). */
+const VEHICLE_EVENT_RETENTION_DAYS = 365;
+
 /** SinoTrack va boshqa H02 qurilmalar Traccar'da shu portga ulanadi. */
 const DEFAULT_TRACKER_PORT = 5013;
 
@@ -64,6 +72,8 @@ export class VehicleTrackingService {
     private readonly assignmentRepo: Repository<VehicleAssignment>,
     @InjectRepository(VehicleTracker)
     private readonly trackerRepo: Repository<VehicleTracker>,
+    @InjectRepository(VehicleEvent)
+    private readonly eventRepo: Repository<VehicleEvent>,
     private readonly dataSource: DataSource,
     private readonly tenant: TenantService,
   ) {}
@@ -109,7 +119,17 @@ export class VehicleTrackingService {
       relations: { vehicle: true },
     });
     const vehicle = install?.vehicle;
-    if (!vehicle) return { saved: false };
+    if (!install || !vehicle) return { saved: false };
+
+    // Qurilma tirik: xabar keldi — oflayn belgisi olinadi, batareya yangilanadi.
+    await this.trackerRepo.update(
+      { id: install.id },
+      {
+        lastMessageAt: new Date(),
+        offlineSince: null,
+        ...(fix.batteryLevel !== null ? { batteryLevel: fix.batteryLevel } : {}),
+      },
+    );
 
     await this.pointRepo
       .createQueryBuilder()
@@ -144,6 +164,44 @@ export class VehicleTrackingService {
         .andWhere('(last_fix_at IS NULL OR last_fix_at < :at)', { at: fix.recordedAt })
         .execute();
     }
+    return { saved: true };
+  }
+
+  /**
+   * Traccar hodisasi (`event.forward`): signal yoki oflayn/onlayn. Jurnalga
+   * yoziladi (takror yo'q) va qurilma holati yangilanadi. Notanish qurilma
+   * va biz saqlamaydigan tur — jim tashlanadi.
+   */
+  async ingestTraccarEvent(body: TraccarEventForward): Promise<{ saved: boolean }> {
+    const ev = parseTraccarEvent(body, new Date());
+    if (!ev) return { saved: false };
+    const install = await this.trackerRepo.findOne({
+      where: { uniqueId: ev.trackerId, removedAt: IsNull() },
+    });
+    if (!install) return { saved: false };
+    await this.eventRepo
+      .createQueryBuilder()
+      .insert()
+      .values({
+        companyId: install.companyId,
+        vehicleId: install.vehicleId,
+        kind: ev.kind,
+        occurredAt: ev.at,
+        lat: ev.lat,
+        lng: ev.lng,
+        speed: ev.speed,
+      })
+      .orIgnore()
+      .execute();
+    const patch: Partial<VehicleTracker> =
+      ev.kind === 'offline'
+        ? { offlineSince: ev.at }
+        : ev.kind === 'online'
+          ? { offlineSince: null, lastMessageAt: ev.at }
+          : ev.kind === 'powerCut'
+            ? { powerCutAt: ev.at, lastMessageAt: ev.at }
+            : { lastMessageAt: ev.at };
+    await this.trackerRepo.update({ id: install.id }, patch);
     return { saved: true };
   }
 
@@ -486,7 +544,11 @@ export class VehicleTrackingService {
     const points = await this.pointRepo.find({
       where: { companyId, vehicleId: id, recordedAt: Between(from, to) },
       order: { recordedAt: 'ASC' },
-      select: ['lat', 'lng', 'speed', 'recordedAt'],
+      select: ['lat', 'lng', 'speed', 'ignition', 'recordedAt'],
+    });
+    const events = await this.eventRepo.find({
+      where: { companyId, vehicleId: id, occurredAt: Between(from, to) },
+      order: { occurredAt: 'ASC' },
     });
     // Shu kunga tegadigan haydash oraliqlari — yo'l kim qancha yurgani bo'yicha bo'linadi.
     const spans = await this.assignmentRepo.find({
@@ -509,6 +571,23 @@ export class VehicleTrackingService {
         distanceKm: seg.distanceKm,
       })),
       unassignedKm: split.unassignedKm,
+      // Yurgan / salt turgan / dvigatel vaqti (daqiqa) va to'xtashlar — nuqtalardan.
+      stats: drivingStats(points),
+      stops: findStops(points).map((st) => ({
+        from: st.from.toISOString(),
+        to: st.to.toISOString(),
+        minutes: st.minutes,
+        lat: st.lat,
+        lng: st.lng,
+        engineOn: st.engineOn,
+      })),
+      events: events.map((e) => ({
+        kind: e.kind,
+        at: e.occurredAt.toISOString(),
+        lat: e.lat,
+        lng: e.lng,
+        speed: e.speed,
+      })),
       date,
       // Tracker aniqligi bermaydi — GPS moduli, telefon taxminidan aniq.
       distanceKm: trackDistanceKm(points.map((p) => ({ ...p, accuracy: null }))),
@@ -526,7 +605,10 @@ export class VehicleTrackingService {
   async purgeExpired(): Promise<number> {
     const cutoff = new Date(Date.now() - DRIVER_TRACK_RETENTION_DAYS * 86_400_000);
     const res = await this.pointRepo.delete({ recordedAt: LessThan(cutoff) });
-    return res.affected ?? 0;
+    // Hodisalar kam va DALIL (masalan «quvvat uzildi») — nuqtalardan uzoqroq.
+    const eventCutoff = new Date(Date.now() - VEHICLE_EVENT_RETENTION_DAYS * 86_400_000);
+    const ev = await this.eventRepo.delete({ occurredAt: LessThan(eventCutoff) });
+    return (res.affected ?? 0) + (ev.affected ?? 0);
   }
 
   // ── Yordamchilar ────────────────────────────────────────────────
@@ -582,6 +664,10 @@ export class VehicleTrackingService {
             uniqueId: tracker.uniqueId,
             simPhone: tracker.simPhone,
             installedAt: tracker.installedAt.toISOString(),
+            lastMessageAt: tracker.lastMessageAt?.toISOString() ?? null,
+            offlineSince: tracker.offlineSince?.toISOString() ?? null,
+            powerCutAt: tracker.powerCutAt?.toISOString() ?? null,
+            batteryLevel: tracker.batteryLevel,
           }
         : null,
       // Hozir haydayotgan odam — jurnalning ochiq qatoridan, qachondan beri bilan.
