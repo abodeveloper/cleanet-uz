@@ -70,7 +70,13 @@ export const en: TranslationSchema = {
     privacyHint: "Location is recorded only while on the road — from heading out for an order until the carpet is handed over. Other time is not tracked.",
   },
   vehicles: {
+    trackerDialog: { current: "Current tracker", newId: "New tracker ID", remove: "Remove tracker", removeTitle: "Remove the tracker from «{{name}}»?", removeDescription: "The vehicle disappears from the map but stays in the list and in driver shifts. Route history is kept.", attachHint: "After saving, the vehicle page shows a ready SMS command — send it to the tracker's SIM number.", replaceHint: "The old tracker is removed and its history is kept. The new tracker also needs the SMS command." },
+    table: { vehicle: "Vehicle", status: "Status", driver: "Driver", tracker: "Tracker", online: "Online", waiting: "Waiting for signal" },
+    menu: { open: "Open", edit: "Edit", attachTracker: "Attach tracker", changeTracker: "Replace tracker" },
+    notFound: "Vehicle not found",
+    backToList: "Vehicles",
     tabs: {
+      list: "List",
       map: "Map",
       report: "Report",
     },

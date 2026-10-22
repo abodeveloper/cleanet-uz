@@ -273,7 +273,9 @@ function DriversTable({ report }: { report: VehicleMonthReport }) {
           <TableBody>
             {report.drivers.map((d) => (
               <TableRow key={d.id}>
-                <TableCell className="whitespace-nowrap font-medium">{d.name}</TableCell>
+                <TableCell className="whitespace-nowrap font-medium">
+                  {d.name}
+                </TableCell>
                 <TableCell className="whitespace-nowrap text-right tabular-nums">
                   {km(d.distanceKm)}
                 </TableCell>

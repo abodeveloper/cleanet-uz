@@ -3898,19 +3898,24 @@ qilinmaydi va oyna «serverda yoqilmagan» deydi.
   sahifalari kabi: `PageHeader` + «Mashina qo'shish» tugmasi, to'rtta
   `MetricCard` (Jami / Yuryapti / Turibdi / Diqqat kerak — bosilsa FILTR,
   xarita ham, ro'yxat ham; son va filtr bitta qoidadan —
-  `matchesVehicleFilter`), ostida chapda xarita (`FleetMap`), o'ngda panel
-  IKKI holatda — ro'yxat (tepasida faqat QIDIRUV; qo'shish va filtrni bitta
-  qatorga tiqish rad etilgan) → mashina (holat, 4 raqam, haydovchi,
-  qurilma; signal kelguncha ulash qadamlari va TO'LIQ ko'rinadigan SMS
-  buyrug'i). **Qo'shish/tahrir, qoidalar va arxiv — DIALOG**
-  (`VehicleFormDialog`, `VehicleRulesDialog`, `VehicleArchiveDialog`),
-  panelga QO'YILMAYDI: bir vaqt panelda edi va kichik ekranda xarita ostiga
-  tushib qolardi — foydalanuvchi «hammasini bitta joyga tiqib qo'yibsan»
-  deb rad etgan. Holat URL'da (`/vehicles/new`, `/settings`, `/archive`,
-  `?edit=1` — dialog ochiq, orqaga tugmasi yopadi). Marshrut BITTA
-  (`:id?`) — ikkita bo'lsa ro'yxat ↔ mashina o'tishida xarita qayta
-  yaratilardi. Tarixi: avval xarita ichidagi modal (u paytda muammo
-  bo'sh maydonlar va bo'lim yo'qligi edi), keyin ro'yxat + alohida sahifa —
+  `matchesVehicleFilter`), ostida uch bo'lim — «Ro'yxat | Xaritada |
+  Hisobot». **Ro'yxat — JADVAL** (`VehicleTable`: mashina, holat, kim
+  haydayapti, tracker; qator oxirida «⋯» — tahrirlash, tracker biriktirish,
+  haydovchini almashtirish, arxivga), qator bosilsa mashinaning **ALOHIDA
+  SAHIFASI** (`/vehicles/:id`, `VehicleDetailPage`: chapda kun yo'li
+  xaritada, o'ngda holat, kun hisobi, kim haydayapti, qurilma). Amal
+  oynalari BITTA joyda (`VehicleActionDialogs`) — jadval ham, sahifa ham
+  shuni ochadi; qo'shish/tahrir, tracker, haydovchi, qoidalar, arxiv —
+  DIALOG. **Tahrirlash va tracker — ALOHIDA oynalar:** «Tahrirlash» faqat
+  nomi va raqami (`VehicleFormDialog`), «Tracker biriktirish /
+  almashtirish» o'z oynasi (`VehicleTrackerDialog`: hozirgi tracker, yangi
+  ID va SIM, «Trackerni yechish»). Ilgari ikkalasi bitta oynani ochardi
+  (faqat kursor joyi boshqa) — foydalanuvchi «o'z vazifasiga to'g'ri
+  yondashmagan» deb rad etgan. Tracker faqat «Mashina qo'shish» da
+  ixtiyoriy qadam bo'lib qoladi. Tarixi (uch marta rad etilgan): xarita ichidagi modal; ro'yxat +
+  alohida sahifa; xarita + o'ng panel (ro'yxat, mashina va forma bitta tor
+  panelda) — «chalkash, hammasini bitta joyga tiqib qo'yibsan, jadval
+  bo'lishi kerak». Xaritani asosiy ko'rinishga QAYTARMA — u alohida tab.
   ikkalasi ham rad etilgan. Holat matni BITTA joyda (`modules/driver-tracking/utils/vehicle-status.ts`:
   `text` — to'liq, `short` — ro'yxat), logistika xaritasi ham shuni
   ishlatadi. Menyu bandi faqat `NavFlags.vehicles === true` — web va mobil

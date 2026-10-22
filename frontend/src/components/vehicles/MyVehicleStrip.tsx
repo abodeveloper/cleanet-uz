@@ -1,15 +1,15 @@
-import { useState } from 'react';
-import { ArrowLeftRight, Car, Loader2, LogOut } from 'lucide-react';
-import { useMyVehicle, useReleaseMyVehicle } from '@/modules/driver-tracking';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { useTranslation } from '@/i18n';
-import { VehiclePickDialog } from './VehiclePickDialog';
+import { useState } from "react";
+import { ArrowLeftRight, Car, Loader2, LogOut } from "lucide-react";
+import { useMyVehicle, useReleaseMyVehicle } from "@/modules/driver-tracking";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { useTranslation } from "@/i18n";
+import { VehiclePickDialog } from "./VehiclePickDialog";
 
-const timeFmt = new Intl.DateTimeFormat('uz-UZ', {
-  timeZone: 'Asia/Tashkent',
-  hour: '2-digit',
-  minute: '2-digit',
+const timeFmt = new Intl.DateTimeFormat("uz-UZ", {
+  timeZone: "Asia/Tashkent",
+  hour: "2-digit",
+  minute: "2-digit",
 });
 
 /**
@@ -35,7 +35,7 @@ export function MyVehicleStrip() {
           {current ? (
             <>
               <span className="block text-sm font-semibold">
-                {t('vehicles.mine.current', { name: current.name })}
+                {t("vehicles.mine.current", { name: current.name })}
                 {current.plateNumber ? (
                   <span className="ml-2 font-mono text-xs font-normal text-muted-foreground">
                     {current.plateNumber}
@@ -43,17 +43,26 @@ export function MyVehicleStrip() {
                 ) : null}
               </span>
               <span className="block text-xs text-muted-foreground">
-                {t('vehicles.driverSince', { time: timeFmt.format(new Date(current.since)) })}
+                {t("vehicles.driverSince", {
+                  time: timeFmt.format(new Date(current.since)),
+                })}
               </span>
             </>
           ) : (
-            <span className="block text-sm text-muted-foreground">{t('vehicles.mine.none')}</span>
+            <span className="block text-sm text-muted-foreground">
+              {t("vehicles.mine.none")}
+            </span>
           )}
         </span>
         <div className="flex gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={() => setPicking(true)}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setPicking(true)}
+          >
             <ArrowLeftRight className="size-3.5" />
-            {current ? t('vehicles.changeDriver') : t('vehicles.mine.pick')}
+            {current ? t("vehicles.changeDriver") : t("vehicles.mine.pick")}
           </Button>
           {current ? (
             <Button
@@ -63,8 +72,12 @@ export function MyVehicleStrip() {
               onClick={() => release.mutate()}
               disabled={release.isPending}
             >
-              {release.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <LogOut className="size-3.5" />}
-              {t('vehicles.mine.release')}
+              {release.isPending ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <LogOut className="size-3.5" />
+              )}
+              {t("vehicles.mine.release")}
             </Button>
           ) : null}
         </div>
@@ -73,7 +86,7 @@ export function MyVehicleStrip() {
         open={picking}
         onOpenChange={setPicking}
         state={data}
-        dismissLabel={t('common.actions.cancel')}
+        dismissLabel={t("common.actions.cancel")}
       />
     </>
   );

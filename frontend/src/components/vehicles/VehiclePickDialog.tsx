@@ -1,11 +1,11 @@
-import { useState } from 'react';
-import { Car, Check, Footprints, Loader2 } from 'lucide-react';
+import { useState } from "react";
+import { Car, Check, Footprints, Loader2 } from "lucide-react";
 import {
   orderPickOptions,
   usePickMyVehicle,
   type MyVehicleState,
-} from '@/modules/driver-tracking';
-import { Button } from '@/components/ui/button';
+} from "@/modules/driver-tracking";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogBody,
@@ -14,12 +14,12 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import { useOnValueChange } from '@/hooks/useOnValueChange';
-import { cn } from '@/lib/utils';
-import { useTranslation } from '@/i18n';
+} from "@/components/ui/dialog";
+import { useOnValueChange } from "@/hooks/useOnValueChange";
+import { cn } from "@/lib/utils";
+import { useTranslation } from "@/i18n";
 
-const NONE = '__none__';
+const NONE = "__none__";
 
 /**
  * «Bugun qaysi mashinadasiz?» — haydovchining o'zi tanlaydi. Oxirgi haydagan
@@ -44,11 +44,14 @@ export function VehiclePickDialog({
   const [choice, setChoice] = useState<string>(NONE);
 
   useOnValueChange(open, (isOpen) => {
-    if (isOpen) setChoice(state.current?.vehicleId ?? state.suggestedId ?? NONE);
+    if (isOpen)
+      setChoice(state.current?.vehicleId ?? state.suggestedId ?? NONE);
   });
 
   const submit = () =>
-    pick.mutate(choice === NONE ? null : choice, { onSuccess: () => onOpenChange(false) });
+    pick.mutate(choice === NONE ? null : choice, {
+      onSuccess: () => onOpenChange(false),
+    });
 
   const options = orderPickOptions(state);
 
@@ -56,8 +59,10 @@ export function VehiclePickDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{t('vehicles.mine.question')}</DialogTitle>
-          <DialogDescription>{t('vehicles.mine.questionHint')}</DialogDescription>
+          <DialogTitle>{t("vehicles.mine.question")}</DialogTitle>
+          <DialogDescription>
+            {t("vehicles.mine.questionHint")}
+          </DialogDescription>
         </DialogHeader>
         <DialogBody>
           <ul className="space-y-2">
@@ -71,10 +76,10 @@ export function VehiclePickDialog({
                 badge={v.plateNumber}
                 note={
                   v.takenBy
-                    ? t('vehicles.mine.takenBy', { name: v.takenBy })
+                    ? t("vehicles.mine.takenBy", { name: v.takenBy })
                     : v.id === state.suggestedId
-                      ? t('vehicles.mine.lastUsed')
-                      : t('vehicles.mine.free')
+                      ? t("vehicles.mine.lastUsed")
+                      : t("vehicles.mine.free")
                 }
                 warn={Boolean(v.takenBy)}
               />
@@ -83,18 +88,23 @@ export function VehiclePickDialog({
               selected={choice === NONE}
               onSelect={() => setChoice(NONE)}
               icon={Footprints}
-              title={t('vehicles.mine.noVehicle')}
-              note={t('vehicles.mine.noVehicleHint')}
+              title={t("vehicles.mine.noVehicle")}
+              note={t("vehicles.mine.noVehicleHint")}
             />
           </ul>
         </DialogBody>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={pick.isPending}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={pick.isPending}
+          >
             {dismissLabel}
           </Button>
           <Button type="button" onClick={submit} disabled={pick.isPending}>
             {pick.isPending && <Loader2 className="size-4 animate-spin" />}
-            {t('vehicles.mine.confirm')}
+            {t("vehicles.mine.confirm")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -126,8 +136,10 @@ function Option({
         onClick={onSelect}
         aria-pressed={selected}
         className={cn(
-          'flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors',
-          selected ? 'border-primary bg-primary/5' : 'border-border/70 hover:bg-muted/50',
+          "flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors",
+          selected
+            ? "border-primary bg-primary/5"
+            : "border-border/70 hover:bg-muted/50",
         )}
       >
         <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted">
@@ -136,16 +148,27 @@ function Option({
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-2">
             <span className="truncate text-sm font-semibold">{title}</span>
-            {badge ? <span className="shrink-0 font-mono text-xs text-muted-foreground">{badge}</span> : null}
+            {badge ? (
+              <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                {badge}
+              </span>
+            ) : null}
           </span>
-          <span className={cn('block truncate text-xs', warn ? 'text-amber-600' : 'text-muted-foreground')}>
+          <span
+            className={cn(
+              "block truncate text-xs",
+              warn ? "text-amber-600" : "text-muted-foreground",
+            )}
+          >
             {note}
           </span>
         </span>
         <span
           className={cn(
-            'flex size-5 shrink-0 items-center justify-center rounded-full border',
-            selected ? 'border-primary bg-primary text-primary-foreground' : 'border-border',
+            "flex size-5 shrink-0 items-center justify-center rounded-full border",
+            selected
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-border",
           )}
         >
           {selected ? <Check className="size-3" /> : null}

@@ -1,9 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
-import { onWorkStarted, whenWorkNudgeIdle } from '@/modules/attendance';
-import { driverTrackingApi, useMyVehicle, type MyVehicleState } from '@/modules/driver-tracking';
-import { useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from '@/i18n';
-import { VehiclePickDialog } from './VehiclePickDialog';
+import { useEffect, useRef, useState } from "react";
+import { onWorkStarted, whenWorkNudgeIdle } from "@/modules/attendance";
+import {
+  driverTrackingApi,
+  useMyVehicle,
+  type MyVehicleState,
+} from "@/modules/driver-tracking";
+import { useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "@/i18n";
+import { VehiclePickDialog } from "./VehiclePickDialog";
 
 /** «Keyinroq» bosilsa shuncha vaqt qayta so'ralmaydi (davomat bilan bir xil). */
 const SNOOZE_MS = 60 * 60_000;
@@ -27,9 +31,10 @@ export function VehiclePickNudge({ enabled }: { enabled: boolean }) {
   useEffect(() => {
     if (!enabled) return;
     return onWorkStarted(() => {
-      if (snoozedAt.current && Date.now() - snoozedAt.current < SNOOZE_MS) return;
+      if (snoozedAt.current && Date.now() - snoozedAt.current < SNOOZE_MS)
+        return;
       void driverTrackingApi.myVehicle().then((fresh) => {
-        qc.setQueryData(['driver-tracking', 'mine'], fresh);
+        qc.setQueryData(["driver-tracking", "mine"], fresh);
         if (!fresh.ask) return;
         whenWorkNudgeIdle(() => {
           setState(fresh);
@@ -49,7 +54,7 @@ export function VehiclePickNudge({ enabled }: { enabled: boolean }) {
         setOpen(o);
       }}
       state={shown}
-      dismissLabel={t('vehicles.mine.later')}
+      dismissLabel={t("vehicles.mine.later")}
     />
   );
 }

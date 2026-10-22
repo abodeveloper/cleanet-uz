@@ -40,6 +40,7 @@ import { ReportsFinancePage } from '@/pages/reports/ReportsFinancePage';
 import { ReportsCashFlowPage } from '@/pages/reports/ReportsCashFlowPage';
 import { ClosedDaysPage } from '@/pages/finance/ClosedDaysPage';
 import { OperationsLogisticsPage } from '@/pages/operations/OperationsLogisticsPage';
+import { VehicleDetailPage } from '@/pages/vehicles/VehicleDetailPage';
 import { VehiclesPage } from '@/pages/vehicles/VehiclesPage';
 import { WaiversPage } from '@/pages/finance/WaiversPage';
 import { WaiverRequestsPage } from '@/pages/finance/WaiverRequestsPage';
@@ -465,10 +466,18 @@ function AppRoutes() {
             <GuardedPage path="/operations" element={<OperationsLogisticsPage />} />
           }
         />
-        {/* Bitta marshrut — ro'yxat va mashina orasida o'tganda xarita qayta yaratilmasin. */}
+        {/* Ro'yxat (jadval, xarita, hisobot) va mashinaning alohida sahifasi. */}
         <Route
-          path="vehicles/:id?"
+          path="vehicles"
           element={<GuardedPage path="/vehicles" element={<VehiclesPage />} />}
+        />
+        <Route
+          path="vehicles/report"
+          element={<GuardedPage path="/vehicles" element={<VehiclesPage />} />}
+        />
+        <Route
+          path="vehicles/:id"
+          element={<GuardedPage path="/vehicles" element={<VehicleDetailPage />} />}
         />
         <Route
           path="operations/workshop"
