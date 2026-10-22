@@ -231,3 +231,62 @@ export function driverPresenceLabel(d: LogisticsDriver): {
       return { key: `${P}.orders`, time: null };
   }
 }
+
+/**
+ * Kanban taxtasi uchun: «Diqqat» bandlari alohida ro'yxat EMAS — buyurtma
+ * bandi o'sha kartaga, haydovchi bandi (signal, ishda emas) ustun
+ * sarlavhasiga tushadi. Ilgari ular alohida ro'yxatda turib, navbat va
+ * haydovchi qatorlarini takrorlardi.
+ */
+export function attentionIndex(items: LogisticsAttentionItem[]): {
+  byOrder: Map<string, LogisticsAttentionItem>;
+  byDriver: Map<string, LogisticsAttentionItem[]>;
+} {
+  const byOrder = new Map<string, LogisticsAttentionItem>();
+  const byDriver = new Map<string, LogisticsAttentionItem[]>();
+  for (const item of items) {
+    if (item.orderId) {
+      if (!byOrder.has(item.orderId)) byOrder.set(item.orderId, item);
+    } else if (item.driverId) {
+      byDriver.set(item.driverId, [...(byDriver.get(item.driverId) ?? []), item]);
+    }
+  }
+  return { byOrder, byDriver };
+}
+
+/**
+ * Kartani shu haydovchiga tashlash mumkinmi. Faqat hali yo'lga chiqmagan
+ * ish ko'chadi (navbatdagi, tayinlangan yoki haydovchisi topilmagan):
+ * mashinadagi gilamni boshqa haydovchiga «tashlash» jismoniy ma'nosiz.
+ */
+export function canMoveTo(
+  order: Pick<LogisticsOrderCard, 'step' | 'orphan' | 'driverId'>,
+  driverId: string,
+): boolean {
+  const movable = order.step === 'pool' || order.step === 'assigned' || order.orphan === true;
+  return movable && order.driverId !== driverId;
+}
+
+/**
+ * Kartadagi QISQA izoh. Karta haydovchi ustunida turadi va qadam hamda
+ * vaqtni o'zi ko'rsatadi, shuning uchun izoh faqat NIMA noto'g'riligini
+ * aytadi — haydovchi nomi va vaqt takrorlanmaydi. Navbatdagi kechikkan
+ * kartada izoh yo'q: vaqt qatori allaqachon qizil «… kechikdi».
+ */
+export function attentionCardNote(
+  item: LogisticsAttentionItem,
+  t: T,
+  duration: Duration,
+): string | null {
+  const C = `${L}.attention.card`;
+  switch (item.kind) {
+    case 'driver_overdue':
+      return t(`${C}.overdue`, { duration: duration(item.minutes ?? 0) });
+    case 'stuck_in_van':
+      return t(item.phase === 'pickup' ? `${C}.inVanPickup` : `${C}.inVanDelivery`);
+    case 'stuck_handover':
+      return t(item.step === 'returning' ? `${C}.returning` : `${C}.handedOver`);
+    default:
+      return null;
+  }
+}

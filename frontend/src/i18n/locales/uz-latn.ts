@@ -1173,7 +1173,21 @@ export const uzLatn = {
       enRoute: 'Yo‘lda',
     },
     logistics: {
+      boardTab: "Taxta",
+      boardDescription: "Har haydovchi — alohida ustun. Buyurtmani haydovchi ustuniga sudrab tayinlang.",
+      board: {
+        queueHint: "Kartani haydovchi ustuniga sudrang",
+        dropHere: "Bo'sh — buyurtmani shu yerga sudrang",
+      },
       attention: {
+        card: {
+          overdue: "Muddati {{duration}} o'tdi",
+          inVanPickup: "Uzoq turibdi — sexga topshirilmagan",
+          inVanDelivery: "Uzoq turibdi — yetkazishga chiqilmagan",
+          handedOver: "Uzoq turibdi — sex hali qabul qilmagan",
+          returning: "Uzoq turibdi — sex hali tasdiqlamagan",
+        },
+        count: "{{count}} ta muammo",
         title: "Diqqat talab qiladi",
         allClear: "Hammasi joyida",
         allClearHint: "Kechikkan, tiqilib qolgan yoki egasiz qolgan ish yo'q",

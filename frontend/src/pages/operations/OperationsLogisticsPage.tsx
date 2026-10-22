@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -6,19 +6,20 @@ import {
   Car,
   Check,
   CheckCircle2,
-  ChevronDown,
+  Clock3,
   List,
   Map as MapIcon,
   MapPin,
   Phone,
   RefreshCw,
-  WifiOff,
   UserPlus,
+  WifiOff,
 } from "lucide-react";
 import {
   PageHeader,
   LoadingState,
   ErrorAlert,
+  InfoCallout,
   segmentTabsShell,
   segmentTabsList,
   segmentTabsTrigger,
@@ -37,8 +38,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  attentionActions,
-  attentionText,
+  attentionCardNote,
+  attentionIndex,
+  canMoveTo,
   driverNow,
   driverPresenceLabel,
   driverRoute,
@@ -62,6 +64,7 @@ import { useTranslation, useFormatDate } from "@/i18n";
 import { OrderBadges } from "@/pages/tasks/taskCardParts";
 
 const L = "operations.logistics";
+const DRAG_TYPE = "application/x-cleanet-order";
 
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -76,7 +79,7 @@ function useDuration() {
   return (minutes: number) => formatRemaining(minutes, t);
 }
 
-/** Buyurtmaning vaqti: kechikkan bo'lsa qancha, aks holda kelishilgan vaqt. */
+/** Navbatdagi buyurtmaning vaqti: kechikkan bo'lsa qancha, aks holda kelishilgan vaqt. */
 function useWhen() {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
@@ -96,698 +99,448 @@ function useWhen() {
   };
 }
 
+/** Haydovchini tayinlash — tashlash (drag) ham, oyna ham shu bitta yo'l. */
+function useAssignDriver(onDone?: () => void) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ order, driverId }: { order: LogisticsOrderCard; driverId: string }) =>
+      order.phase === "pickup"
+        ? ordersApi.assignPickupDriver(order.id, driverId)
+        : ordersApi.assignDeliveryDriver(order.id, { deliveryDriverId: driverId }),
+    onSuccess: (_r, { order }) => {
+      queryClient.invalidateQueries({ queryKey: ["operations"] });
+      queryClient.invalidateQueries({ queryKey: ["orders"] });
+      appToast.success(
+        order.phase === "pickup"
+          ? "toast.orders.pickupDriverAssigned"
+          : "toast.orders.deliveryDriverAssigned",
+      );
+      onDone?.();
+    },
+    onError: appToast.fromError,
+  });
+}
+
 function PhaseTag({ phase }: { phase: "pickup" | "delivery" }) {
   const { t } = useTranslation();
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 text-[11px] font-medium",
+        "inline-flex items-center rounded px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide",
         phase === "pickup"
-          ? "text-amber-700 dark:text-amber-300"
-          : "text-violet-700 dark:text-violet-300",
+          ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200"
+          : "bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-200",
       )}
     >
-      <span
-        className={cn(
-          "size-1.5 rounded-full",
-          phase === "pickup" ? "bg-amber-500" : "bg-violet-500",
-        )}
-      />
       {phase === "pickup" ? t(`${L}.phasePickup`) : t(`${L}.phaseDelivery`)}
     </span>
   );
 }
 
-function SectionTitle({ title, count, aside }: { title: string; count?: number; aside?: ReactNode }) {
+// ────────────────────────────── Karta ──────────────────────────────
+
+/**
+ * Bitta buyurtma kartasi. Muammo bo'lsa chegarasi qizil/sariq va ostida
+ * NIMA bo'lgani yoziladi — alohida «Diqqat» ro'yxati yo'q.
+ */
+function OrderCard({
+  order,
+  attention,
+  now,
+  inQueue,
+  dimmed,
+  pending,
+  onAssign,
+  onDragState,
+}: {
+  order: LogisticsOrderCard;
+  attention?: LogisticsAttentionItem;
+  now: number;
+  inQueue: boolean;
+  dimmed: boolean;
+  pending: boolean;
+  onAssign: (order: LogisticsOrderCard) => void;
+  onDragState: (order: LogisticsOrderCard | null) => void;
+}) {
+  const { t } = useTranslation();
+  const when = useWhen();
+  const duration = useDuration();
+  const movable = canMoveTo(order, "");
+  const since = minutesSince(order.since, now);
+  const w = when(order, now);
+  const issue = attention ? attentionCardNote(attention, t, duration) : null;
+
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-4 py-3">
-      <h2 className="text-sm font-semibold tracking-tight">
-        {title}
-        {count != null ? (
-          <span className="ml-1.5 font-normal text-muted-foreground">{count}</span>
+    <div
+      draggable={movable && !pending}
+      onDragStart={(e: DragEvent) => {
+        e.dataTransfer.setData(DRAG_TYPE, order.id);
+        e.dataTransfer.effectAllowed = "move";
+        onDragState(order);
+      }}
+      onDragEnd={() => onDragState(null)}
+      className={cn(
+        "rounded-xl border bg-card p-3 shadow-sm transition",
+        movable && "cursor-grab active:cursor-grabbing",
+        attention?.severity === "bad"
+          ? "border-red-300 ring-1 ring-red-200 dark:border-red-800 dark:ring-red-900/60"
+          : attention
+            ? "border-amber-300 ring-1 ring-amber-200 dark:border-amber-800 dark:ring-amber-900/60"
+            : "border-border/70",
+        dimmed && "opacity-35",
+        pending && "animate-pulse opacity-60",
+      )}
+    >
+      <div className="flex items-center gap-1.5">
+        <Link
+          to={`/orders/${order.id}`}
+          className="text-sm font-semibold tabular-nums hover:underline"
+          draggable={false}
+        >
+          #{order.orderNumber}
+        </Link>
+        <PhaseTag phase={order.phase} />
+        <OrderBadges orderType={order.orderType} isUrgent={order.isUrgent} reason={null} />
+      </div>
+      <p className="mt-1.5 truncate text-sm font-medium">{order.customerName}</p>
+      {order.address ? (
+        <p className="mt-0.5 flex items-start gap-1 text-xs text-muted-foreground">
+          <MapPin className="mt-0.5 size-3 shrink-0 opacity-70" />
+          <span className="line-clamp-2">{order.address}</span>
+        </p>
+      ) : null}
+
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+        {inQueue ? (
+          <span
+            className={cn(
+              "inline-flex items-center gap-1",
+              w.tone === "bad"
+                ? "font-medium text-red-600 dark:text-red-400"
+                : w.tone === "warn"
+                  ? "text-amber-700 dark:text-amber-300"
+                  : "text-muted-foreground",
+            )}
+          >
+            <Clock3 className="size-3" />
+            {w.text}
+          </span>
+        ) : (
+          <>
+            <span className="rounded-md bg-muted px-2 py-0.5 font-medium text-foreground/80">
+              {stepLabel(t, order)}
+              {since != null ? <span className="font-normal text-muted-foreground"> · {duration(since)}</span> : null}
+            </span>
+            {order.urgency === "overdue" && !attention ? (
+              <span className="font-medium text-red-600 dark:text-red-400">{t(`${L}.overdueBadge`)}</span>
+            ) : null}
+          </>
+        )}
+        {order.orphan ? (
+          <Badge variant="danger" className="text-[10px]">
+            {t(`${L}.orphanBadge`)}
+          </Badge>
         ) : null}
-      </h2>
-      {aside}
+      </div>
+
+      {issue ? (
+        <p
+          className={cn(
+            "mt-2 flex items-start gap-1.5 rounded-md px-2 py-1.5 text-[11px] leading-snug",
+            attention?.severity === "bad"
+              ? "bg-red-50 text-red-800 dark:bg-red-950/40 dark:text-red-200"
+              : "bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-100",
+          )}
+        >
+          <AlertTriangle className="mt-px size-3 shrink-0" />
+          {issue}
+        </p>
+      ) : null}
+
+      {movable ? (
+        <Button
+          size="sm"
+          variant={inQueue ? "secondary" : "ghost"}
+          className="mt-2 h-7 w-full gap-1.5 text-[11px]"
+          onClick={() => onAssign(order)}
+          disabled={pending}
+        >
+          <UserPlus className="size-3.5" />
+          {inQueue ? t(`${L}.assign`) : t(`${L}.reassign`)}
+        </Button>
+      ) : null}
     </div>
   );
 }
 
-// ────────────────────────────── Diqqat ──────────────────────────────
+// ────────────────────────────── Ustun ──────────────────────────────
 
-/**
- * «Diqqat talab qiladi» — xulosa JUMLA emas, AMAL ro'yxati: har band nima
- * bo'lganini va bitta tugmani beradi. Qoidalar serverda
- * (`logistics-rules.ts`), chegaralar korxona sozlamasidan.
- */
-function AttentionPanel({
-  report,
-  onAssign,
-}: {
-  report: LogisticsReport;
-  onAssign: (order: LogisticsOrderCard) => void;
-}) {
+function DriverStatus({ driver, now }: { driver: LogisticsDriver; now: number }) {
   const { t } = useTranslation();
   const duration = useDuration();
-  const items = report.attention;
-
-  const orderById = useMemo(() => {
-    const map = new Map<string, LogisticsOrderCard>();
-    for (const o of [...report.unassigned.pickup, ...report.unassigned.delivery]) map.set(o.id, o);
-    for (const d of report.drivers) for (const o of driverRoute(d)) map.set(o.id, o);
-    return map;
-  }, [report]);
-
-  if (!items.length) {
+  const n = driverNow(driver, now);
+  if (driver.presence !== "working") {
+    const p = driverPresenceLabel(driver);
     return (
-      <Card>
-        <CardContent className="flex items-center gap-3 p-4">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-            <CheckCircle2 className="size-5" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-sm font-semibold">{t(`${L}.attention.allClear`)}</p>
-            <p className="text-xs text-muted-foreground">{t(`${L}.attention.allClearHint`)}</p>
-          </div>
-        </CardContent>
-      </Card>
+      <p className="text-xs font-medium text-amber-800 dark:text-amber-200">
+        {t(`${L}.presence.${driver.presence}`)}
+        <span className="font-normal text-muted-foreground">
+          {" · "}
+          {t(p.key, { time: p.time ? formatTimeOf(p.time) : "" })}
+        </span>
+      </p>
     );
   }
-
-  const bad = items.some((i) => i.severity === "bad");
-  const firstOrderOf = (item: LogisticsAttentionItem) => {
-    if (item.orderId) return orderById.get(item.orderId) ?? null;
-    const driver = report.drivers.find((d) => d.workerId === item.driverId);
-    return driver ? (driverRoute(driver)[0] ?? null) : null;
-  };
-
+  const tone = !n.current ? "idle" : n.moving ? "moving" : "waiting";
   return (
-    <Card className={cn(bad ? "border-red-200 dark:border-red-900/60" : "border-amber-200 dark:border-amber-900/60")}>
-      <CardContent className="p-0">
-        <div className="flex items-center gap-2.5 px-4 py-3">
-          <span
-            className={cn(
-              "flex size-8 shrink-0 items-center justify-center rounded-full",
-              bad
-                ? "bg-destructive/10 text-destructive"
-                : "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-            )}
-          >
-            <AlertTriangle className="size-4" />
-          </span>
-          <h2 className="text-sm font-semibold">
-            {t(`${L}.attention.title`)}
-            <span className="ml-1.5 font-normal text-muted-foreground">{items.length}</span>
-          </h2>
-        </div>
-        <ul className="divide-y divide-border/60 border-t border-border/60">
-          {items.map((item, i) => {
-            const text = attentionText(item, t, duration);
-            const order = firstOrderOf(item);
-            return (
-              <li
-                key={`${item.kind}-${item.orderId ?? item.driverId}-${i}`}
-                className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center"
-              >
-                <span
-                  className={cn(
-                    "hidden size-2 shrink-0 rounded-full sm:block",
-                    item.severity === "bad" ? "bg-red-500" : "bg-amber-500",
-                  )}
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">
-                    {item.orderId ? (
-                      <Link to={`/orders/${item.orderId}`} className="hover:underline">
-                        {text.title}
-                      </Link>
-                    ) : (
-                      text.title
-                    )}
-                  </p>
-                  <p
-                    className={cn(
-                      "text-xs",
-                      item.severity === "bad"
-                        ? "text-red-700 dark:text-red-300"
-                        : "text-amber-800 dark:text-amber-200",
-                    )}
-                  >
-                    {text.detail}
-                  </p>
-                </div>
-                <div className="flex shrink-0 flex-wrap gap-1.5">
-                  {attentionActions(item).map((action) => {
-                    if ((action === "assign" || action === "reassign") && order) {
-                      return (
-                        <Button key={action} size="sm" onClick={() => onAssign(order)}>
-                          <UserPlus className="size-3.5" />
-                          {action === "assign"
-                            ? t(`${L}.assign`)
-                            : t(`${L}.attention.reassign`)}
-                        </Button>
-                      );
-                    }
-                    if (action === "call" && item.driverPhone) {
-                      return (
-                        <Button key={action} size="sm" variant="outline" asChild>
-                          <a href={`tel:${item.driverPhone}`}>
-                            <Phone className="size-3.5" />
-                            {t(`${L}.attention.call`)}
-                          </a>
-                        </Button>
-                      );
-                    }
-                    if (action === "open" && item.orderId) {
-                      return (
-                        <Button key={action} size="sm" variant="outline" asChild>
-                          <Link to={`/orders/${item.orderId}`}>{t(`${L}.attention.open`)}</Link>
-                        </Button>
-                      );
-                    }
-                    return null;
-                  })}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </CardContent>
-    </Card>
+    <p
+      className={cn(
+        "text-xs font-medium leading-snug",
+        tone === "idle"
+          ? "text-emerald-700 dark:text-emerald-300"
+          : tone === "moving"
+            ? "text-sky-700 dark:text-sky-300"
+            : "text-amber-700 dark:text-amber-300",
+      )}
+    >
+      <span
+        className={cn(
+          "mr-1.5 inline-block size-2 rounded-full align-middle",
+          tone === "idle" ? "bg-emerald-500" : tone === "moving" ? "bg-sky-500" : "bg-amber-500",
+        )}
+      />
+      {n.current ? stepLabel(t, n.current) : t(`${L}.presence.idle`)}
+      {n.current && n.minutes != null ? (
+        <span className="font-normal text-muted-foreground"> · {duration(n.minutes)}</span>
+      ) : null}
+    </p>
   );
 }
 
-// ────────────────────────────── Bugun ──────────────────────────────
+/**
+ * Ustun — tashlash (drop) joyi. Faqat ko'chirib bo'ladigan karta ustida
+ * yonadi; bo'lmasa kursor «taqiq» ko'rsatadi.
+ */
+function Column({
+  header,
+  count,
+  tone = "default",
+  dropTo,
+  dragging,
+  onDrop,
+  children,
+}: {
+  header: ReactNode;
+  count: number;
+  tone?: "default" | "queue" | "absent";
+  dropTo: string | null;
+  dragging: LogisticsOrderCard | null;
+  onDrop: (driverId: string) => void;
+  children: ReactNode;
+}) {
+  const [over, setOver] = useState(false);
+  const accepts = !!dropTo && !!dragging && canMoveTo(dragging, dropTo);
+  return (
+    <section
+      onDragOver={(e) => {
+        if (!accepts) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        if (!over) setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setOver(false);
+        if (accepts && dropTo) onDrop(dropTo);
+      }}
+      className={cn(
+        "flex w-[85vw] shrink-0 snap-start flex-col rounded-2xl border transition-colors sm:w-76",
+        tone === "queue"
+          ? "border-border/70 bg-muted/60"
+          : tone === "absent"
+            ? "border-amber-200 bg-amber-50/50 dark:border-amber-900/50 dark:bg-amber-950/15"
+            : "border-border/70 bg-muted/30",
+        accepts && "border-dashed border-primary/50",
+        over && "border-primary bg-primary/5",
+      )}
+    >
+      <div className="border-b border-border/60 px-3 py-2.5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0 flex-1">{header}</div>
+          <span className="mt-0.5 shrink-0 rounded-full bg-background px-2 py-0.5 text-xs font-semibold tabular-nums shadow-sm">
+            {count}
+          </span>
+        </div>
+      </div>
+      <div className="flex min-h-24 flex-1 flex-col gap-2 p-2">{children}</div>
+    </section>
+  );
+}
 
-function TodayStrip({ report }: { report: LogisticsReport }) {
+function DriverHeader({
+  driver,
+  report,
+  issues,
+  now,
+}: {
+  driver: LogisticsDriver;
+  report: LogisticsReport;
+  issues: LogisticsAttentionItem[];
+  now: number;
+}) {
+  const { t } = useTranslation();
+  const duration = useDuration();
+  const signal = signalState(driver, report.limits.signalMinutes, now);
+  const ago = minutesSince(driver.location?.at ?? null, now);
+  const signalIssue = issues.find((i) => i.kind === "signal_lost");
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-2">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-background text-xs font-semibold text-muted-foreground shadow-sm">
+          {initials(driver.workerName)}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold leading-tight">{driver.workerName}</p>
+          <DriverStatus driver={driver} now={now} />
+        </div>
+        <Button size="icon" variant="ghost" className="size-7 shrink-0" asChild>
+          <a href={`tel:${driver.phone}`} aria-label={t(`${L}.attention.call`)}>
+            <Phone className="size-3.5" />
+          </a>
+        </Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-muted-foreground">
+        {driver.vehicle ? (
+          <Link
+            to={`/vehicles/${driver.vehicle.id}`}
+            className="inline-flex items-center gap-1 hover:text-foreground"
+          >
+            <Car className="size-3" />
+            {driver.vehicle.name}
+          </Link>
+        ) : null}
+        {driver.doneToday > 0 ? (
+          <span className="inline-flex items-center gap-1">
+            <Check className="size-3" />
+            {t(`${L}.driver.doneToday`, { count: driver.doneToday })}
+          </span>
+        ) : null}
+        {signal === "fresh" && ago != null ? (
+          <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+            <MapPin className="size-3" />
+            {ago < 1 ? t(`${L}.driver.signalNow`) : t(`${L}.driver.signalAgo`, { duration: duration(ago) })}
+          </span>
+        ) : null}
+      </div>
+      {driver.presence !== "working" && driver.totalActive > 0 ? (
+        <InfoCallout tone="warning" size="sm">
+          {t(`${L}.absentHolds`, { count: driver.totalActive })}
+        </InfoCallout>
+      ) : null}
+      {signalIssue ? (
+        <InfoCallout tone="warning" size="sm" icon={WifiOff}>
+          {t(`${L}.driver.signalLost`, { duration: duration(signalIssue.minutes ?? 0) })}
+        </InfoCallout>
+      ) : null}
+    </div>
+  );
+}
+
+// ────────────────────────────── Yuqori qator ──────────────────────────────
+
+function BoardSummary({
+  report,
+  onlyIssues,
+  onToggleIssues,
+}: {
+  report: LogisticsReport;
+  onlyIssues: boolean;
+  onToggleIssues: () => void;
+}) {
   const { t } = useTranslation();
   const p = todayProgress(report);
   const s = report.summary;
-  const stats = [
-    { key: "working", value: s.driversWorking, cls: "text-foreground" },
-    { key: "onRoad", value: s.driversOnRoad, cls: "text-sky-700 dark:text-sky-300" },
-    { key: "idle", value: s.driversIdle, cls: "text-emerald-700 dark:text-emerald-300" },
-    { key: "off", value: s.driversOff + s.driversLeft, cls: "text-muted-foreground" },
-  ];
+  const issues = report.attention.length;
+  const bad = report.attention.some((i) => i.severity === "bad");
   return (
     <Card>
-      <CardContent className="grid gap-4 p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
-        <div className="min-w-0 space-y-2">
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <span className="text-xs font-medium text-muted-foreground">
-              {t(`${L}.today.title`)}
-            </span>
+      <CardContent className="flex flex-col gap-4 p-4 lg:flex-row lg:items-center">
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            <span className="text-xs font-medium text-muted-foreground">{t(`${L}.today.title`)}</span>
             {p.planned > 0 ? (
               <>
-                <span className="text-2xl font-semibold tabular-nums tracking-tight">
+                <span className="text-xl font-semibold tabular-nums">
                   {p.done}
-                  <span className="text-base font-normal text-muted-foreground"> / {p.planned}</span>
+                  <span className="text-sm font-normal text-muted-foreground"> / {p.planned}</span>
                 </span>
                 <span className="text-sm text-muted-foreground">{t(`${L}.today.done`)}</span>
+                <span className="text-xs text-muted-foreground">
+                  · {t(`${L}.today.pickedUp`, { count: report.today.pickedUp })} ·{" "}
+                  {t(`${L}.today.delivered`, { count: report.today.delivered })}
+                </span>
               </>
             ) : (
               <span className="text-sm text-muted-foreground">{t(`${L}.today.empty`)}</span>
             )}
           </div>
           {p.planned > 0 ? (
-            <>
-              <div className="h-2 overflow-hidden rounded-full bg-muted">
-                <div
-                  className="h-full rounded-full bg-emerald-500 transition-[width]"
-                  style={{ width: `${p.percent}%` }}
-                />
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {t(`${L}.today.pickedUp`, { count: report.today.pickedUp })}
-                {" · "}
-                {t(`${L}.today.delivered`, { count: report.today.delivered })}
-              </p>
-            </>
+            <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+              <div className="h-full rounded-full bg-emerald-500" style={{ width: `${p.percent}%` }} />
+            </div>
           ) : null}
         </div>
-        <div className="grid grid-cols-4 gap-1 rounded-xl bg-muted/50 p-1 md:w-88">
-          {stats.map((st) => (
-            <div key={st.key} className="rounded-lg px-2 py-1.5 text-center">
-              <p className={cn("text-lg font-semibold tabular-nums leading-tight", st.cls)}>
-                {st.value}
-              </p>
-              <p className="truncate text-[11px] text-muted-foreground">
-                {t(`${L}.team.${st.key}`)}
-              </p>
-            </div>
+
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          {[
+            { key: "working", value: s.driversWorking, dot: "bg-foreground/60" },
+            { key: "onRoad", value: s.driversOnRoad, dot: "bg-sky-500" },
+            { key: "idle", value: s.driversIdle, dot: "bg-emerald-500" },
+          ].map((x) => (
+            <span key={x.key} className="inline-flex items-center gap-1.5">
+              <span className={cn("size-2 rounded-full", x.dot)} />
+              <span className="font-semibold tabular-nums">{x.value}</span>
+              <span className="text-muted-foreground">{t(`${L}.team.${x.key}`)}</span>
+            </span>
           ))}
+          {issues > 0 ? (
+            <button
+              type="button"
+              onClick={onToggleIssues}
+              aria-pressed={onlyIssues}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors",
+                onlyIssues
+                  ? bad
+                    ? "bg-red-600 text-white"
+                    : "bg-amber-500 text-white"
+                  : bad
+                    ? "bg-red-100 text-red-800 hover:bg-red-200 dark:bg-red-950/60 dark:text-red-200"
+                    : "bg-amber-100 text-amber-900 hover:bg-amber-200 dark:bg-amber-950/60 dark:text-amber-100",
+              )}
+            >
+              <AlertTriangle className="size-3.5" />
+              {t(`${L}.attention.count`, { count: issues })}
+            </button>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+              <CheckCircle2 className="size-3.5" />
+              {t(`${L}.attention.allClear`)}
+            </span>
+          )}
         </div>
       </CardContent>
     </Card>
   );
 }
 
-// ────────────────────────────── Navbat ──────────────────────────────
-
-type QueueFilter = "all" | "pickup" | "delivery";
-
-function QueueCard({
-  report,
-  now,
-  onAssign,
-}: {
-  report: LogisticsReport;
-  now: number;
-  onAssign: (order: LogisticsOrderCard) => void;
-}) {
-  const { t } = useTranslation();
-  const when = useWhen();
-  const [filter, setFilter] = useState<QueueFilter>("all");
-  const { pickup, delivery } = report.unassigned;
-  const all = useMemo(() => {
-    const rank = (o: LogisticsOrderCard) =>
-      o.urgency === "overdue" ? 0 : o.isUrgent ? 1 : o.urgency === "today" ? 2 : 3;
-    const time = (o: LogisticsOrderCard) =>
-      new Date(o.deadlineAt ?? o.scheduledAt ?? 8.64e15).getTime();
-    return [...pickup, ...delivery].sort((a, b) => rank(a) - rank(b) || time(a) - time(b));
-  }, [pickup, delivery]);
-  const shown = filter === "all" ? all : all.filter((o) => o.phase === filter);
-
-  const filters: { key: QueueFilter; label: string; count: number }[] = [
-    { key: "all", label: t(`${L}.queue.all`), count: all.length },
-    { key: "pickup", label: t(`${L}.phasePickup`), count: pickup.length },
-    { key: "delivery", label: t(`${L}.phaseDelivery`), count: delivery.length },
-  ];
-
-  return (
-    <Card className="overflow-hidden">
-      <CardContent className="p-0">
-        <SectionTitle
-          title={t(`${L}.queue.title`)}
-          count={all.length}
-          aside={
-            all.length ? (
-              <div className="flex gap-1">
-                {filters.map((f) => (
-                  <button
-                    key={f.key}
-                    type="button"
-                    onClick={() => setFilter(f.key)}
-                    className={cn(
-                      "rounded-full px-2.5 py-1 text-xs transition-colors",
-                      filter === f.key
-                        ? "bg-foreground text-background"
-                        : "text-muted-foreground hover:bg-muted",
-                    )}
-                  >
-                    {f.label} <span className="tabular-nums opacity-70">{f.count}</span>
-                  </button>
-                ))}
-              </div>
-            ) : null
-          }
-        />
-        {shown.length === 0 ? (
-          <div className="flex flex-col items-center gap-1.5 px-4 py-10 text-center">
-            <CheckCircle2 className="size-6 text-emerald-500" />
-            <p className="text-sm text-muted-foreground">{t(`${L}.queue.empty`)}</p>
-          </div>
-        ) : (
-          <ul className="divide-y divide-border/60">
-            {shown.map((o) => {
-              const w = when(o, now);
-              return (
-                <li
-                  key={`${o.phase}-${o.id}`}
-                  className={cn(
-                    "flex items-center gap-3 border-l-[3px] px-4 py-2.5",
-                    o.urgency === "overdue"
-                      ? "border-l-red-500"
-                      : o.urgency === "today"
-                        ? "border-l-amber-400"
-                        : "border-l-transparent",
-                  )}
-                >
-                  <div className="min-w-0 flex-1 space-y-0.5">
-                    <div className="flex min-w-0 items-baseline gap-2">
-                      <Link
-                        to={`/orders/${o.id}`}
-                        className="shrink-0 text-sm font-semibold tabular-nums hover:underline"
-                      >
-                        #{o.orderNumber}
-                      </Link>
-                      <span className="min-w-0 truncate text-sm">{o.customerName}</span>
-                      <span
-                        className={cn(
-                          "ml-auto shrink-0 text-xs tabular-nums",
-                          w.tone === "bad"
-                            ? "font-medium text-red-600 dark:text-red-400"
-                            : w.tone === "warn"
-                              ? "text-amber-700 dark:text-amber-300"
-                              : "text-muted-foreground",
-                        )}
-                      >
-                        {w.text}
-                      </span>
-                    </div>
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                      <PhaseTag phase={o.phase} />
-                      {o.orphan ? (
-                        <Badge variant="danger" className="text-[10px]">
-                          {t(`${L}.orphanBadge`)}
-                        </Badge>
-                      ) : null}
-                      <OrderBadges orderType={o.orderType} isUrgent={o.isUrgent} reason={null} />
-                      {o.address ? (
-                        <span className="min-w-0 truncate text-xs text-muted-foreground">
-                          {o.address}
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="shrink-0"
-                    onClick={() => onAssign(o)}
-                  >
-                    <UserPlus className="size-3.5" />
-                    <span className="hidden sm:inline">{t(`${L}.assign`)}</span>
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-// ────────────────────────────── Haydovchilar ──────────────────────────────
-
-function SignalBadge({
-  driver,
-  limit,
-  now,
-}: {
-  driver: LogisticsDriver;
-  limit: number;
-  now: number;
-}) {
-  const { t } = useTranslation();
-  const duration = useDuration();
-  const state = signalState(driver, limit, now);
-  if (state === "none") return null;
-  const m = minutesSince(driver.location?.at ?? null, now) ?? 0;
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 text-[11px]",
-        state === "fresh" ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-300",
-      )}
-    >
-      {state === "fresh" ? <MapPin className="size-3" /> : <WifiOff className="size-3" />}
-      {state === "fresh"
-        ? m < 1
-          ? t(`${L}.driver.signalNow`)
-          : t(`${L}.driver.signalAgo`, { duration: duration(m) })
-        : t(`${L}.driver.signalLost`, { duration: duration(m) })}
-    </span>
-  );
-}
-
-/** Haydovchining holati — hozirgi qadam va qancha vaqtdan beri. */
-function StatusChip({ driver, now }: { driver: LogisticsDriver; now: number }) {
-  const { t } = useTranslation();
-  const duration = useDuration();
-  const n = driverNow(driver, now);
-  if (driver.presence !== "working" && !n.current) {
-    return (
-      <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
-        {t(`${L}.presence.${driver.presence}`)}
-      </span>
-    );
-  }
-  if (!n.current) {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200">
-        <span className="size-1.5 rounded-full bg-emerald-500" />
-        {t(`${L}.presence.idle`)}
-      </span>
-    );
-  }
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
-        n.moving
-          ? "bg-sky-100 text-sky-800 dark:bg-sky-950/50 dark:text-sky-200"
-          : "bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-100",
-      )}
-    >
-      <span className={cn("size-1.5 rounded-full", n.moving ? "bg-sky-500" : "bg-amber-500")} />
-      {stepLabel(t, n.current)}
-      {n.minutes != null ? <span className="font-normal opacity-80">· {duration(n.minutes)}</span> : null}
-    </span>
-  );
-}
-
-function RouteList({
-  driver,
-  now,
-  onAssign,
-}: {
-  driver: LogisticsDriver;
-  now: number;
-  onAssign: (order: LogisticsOrderCard) => void;
-}) {
-  const { t } = useTranslation();
-  const when = useWhen();
-  const route = driverRoute(driver);
-  if (!route.length) {
-    return (
-      <p className="px-4 pb-3 text-xs text-muted-foreground sm:pl-15">
-        {t(`${L}.driver.noOrders`)}
-      </p>
-    );
-  }
-  return (
-    <ol className="space-y-1.5 px-4 pb-3 sm:pl-15">
-      {route.map((o, i) => {
-        const w = when(o, now);
-        return (
-          <li key={`${o.phase}-${o.id}`} className="flex items-start gap-2.5 rounded-lg bg-muted/40 px-3 py-2">
-            <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-background text-[10px] font-semibold tabular-nums ring-1 ring-border">
-              {i + 1}
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex min-w-0 items-baseline gap-2">
-                <Link to={`/orders/${o.id}`} className="shrink-0 text-sm font-semibold tabular-nums hover:underline">
-                  #{o.orderNumber}
-                </Link>
-                <span className="min-w-0 truncate text-sm">{o.customerName}</span>
-                <span
-                  className={cn(
-                    "ml-auto shrink-0 text-[11px] tabular-nums",
-                    w.tone === "bad" ? "font-medium text-red-600 dark:text-red-400" : "text-muted-foreground",
-                  )}
-                >
-                  {w.text}
-                </span>
-              </div>
-              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
-                <PhaseTag phase={o.phase} />
-                <span>{stepLabel(t, o)}</span>
-                {o.address ? <span className="min-w-0 truncate">{o.address}</span> : null}
-              </div>
-            </div>
-            {o.step === "assigned" ? (
-              <Button
-                size="sm"
-                variant="ghost"
-                className="h-7 shrink-0 px-2 text-[11px]"
-                onClick={() => onAssign(o)}
-                aria-label={t(`${L}.reassign`)}
-              >
-                <UserPlus className="size-3.5" />
-                <span className="hidden sm:inline">{t(`${L}.reassign`)}</span>
-              </Button>
-            ) : null}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-function DriverRow({
-  driver,
-  report,
-  now,
-  onAssign,
-}: {
-  driver: LogisticsDriver;
-  report: LogisticsReport;
-  now: number;
-  onAssign: (order: LogisticsOrderCard) => void;
-}) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const n = driverNow(driver, now);
-  const absent = driver.presence !== "working";
-  const presence = driverPresenceLabel(driver);
-  const dot = absent
-    ? "bg-muted-foreground/40"
-    : !n.current
-      ? "bg-emerald-500"
-      : n.moving
-        ? "bg-sky-500"
-        : "bg-amber-500";
-
-  const facts = [
-    n.next ? t(`${L}.driver.next`, { number: n.next.orderNumber }) : null,
-    driver.totalActive > 1 ? t(`${L}.driver.total`, { count: driver.totalActive }) : null,
-    driver.doneToday > 0 ? t(`${L}.driver.doneToday`, { count: driver.doneToday }) : null,
-  ].filter(Boolean);
-
-  return (
-    <li className={cn(absent && driver.totalActive > 0 && "bg-amber-50/60 dark:bg-amber-950/20")}>
-      <div className="flex items-start gap-3 px-4 py-3">
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="flex min-w-0 flex-1 items-start gap-3 text-left"
-          aria-expanded={open}
-        >
-          <span className="relative mt-0.5 shrink-0">
-            <span className="flex size-9 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">
-              {initials(driver.workerName)}
-            </span>
-            <span className={cn("absolute -bottom-0.5 -right-0.5 size-3 rounded-full ring-2 ring-card", dot)} />
-          </span>
-          <span className="min-w-0 flex-1 space-y-1">
-            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="truncate text-sm font-semibold">{driver.workerName}</span>
-              <StatusChip driver={driver} now={now} />
-            </span>
-            {n.current ? (
-              <span className="block truncate text-xs text-foreground/80">
-                #{n.current.orderNumber} {n.current.customerName}
-                {n.current.address ? (
-                  <span className="text-muted-foreground"> · {n.current.address}</span>
-                ) : null}
-              </span>
-            ) : null}
-            <span className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-muted-foreground">
-              {absent || !driver.vehicle ? (
-                <span>{t(presence.key, { time: presence.time ? formatTimeOf(presence.time) : "" })}</span>
-              ) : null}
-              {driver.vehicle ? (
-                <span className="inline-flex items-center gap-1">
-                  <Car className="size-3" />
-                  {driver.vehicle.name}
-                  {driver.vehicle.plateNumber ? ` · ${driver.vehicle.plateNumber}` : ""}
-                </span>
-              ) : null}
-              <SignalBadge driver={driver} limit={report.limits.signalMinutes} now={now} />
-              {facts.map((f) => (
-                <span key={f}>{f}</span>
-              ))}
-              {absent && driver.totalActive > 0 ? (
-                <span className="font-medium text-amber-800 dark:text-amber-200">
-                  {t(`${L}.absentHolds`, { count: driver.totalActive })}
-                </span>
-              ) : null}
-            </span>
-          </span>
-        </button>
-        <div className="flex shrink-0 items-center gap-0.5">
-          <Button size="icon" variant="ghost" className="size-8" asChild>
-            <a href={`tel:${driver.phone}`} aria-label={t(`${L}.attention.call`)}>
-              <Phone className="size-4" />
-            </a>
-          </Button>
-          <Button
-            size="icon"
-            variant="ghost"
-            className="size-8"
-            onClick={() => setOpen((v) => !v)}
-            aria-label={t(`${L}.driver.route`)}
-          >
-            <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} />
-          </Button>
-        </div>
-      </div>
-      {open ? <RouteList driver={driver} now={now} onAssign={onAssign} /> : null}
-    </li>
-  );
-}
-
-function DriversCard({
-  report,
-  now,
-  onAssign,
-}: {
-  report: LogisticsReport;
-  now: number;
-  onAssign: (order: LogisticsOrderCard) => void;
-}) {
-  const { t } = useTranslation();
-  const working = report.drivers.filter((d) => d.presence === "working");
-  const absent = report.drivers.filter((d) => d.presence !== "working");
-  const holding = absent.filter((d) => d.totalActive > 0);
-  const [showAbsent, setShowAbsent] = useState(false);
-
-  return (
-    <Card className="overflow-hidden">
-      <CardContent className="p-0">
-        <SectionTitle title={t(`${L}.drivers.title`)} count={report.drivers.length} />
-        {report.drivers.length === 0 ? (
-          <p className="px-4 py-10 text-center text-sm text-muted-foreground">{t(`${L}.noDrivers`)}</p>
-        ) : (
-          <>
-            <p className="bg-muted/30 px-4 py-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-              {t(`${L}.workingSection`)} · {working.length}
-            </p>
-            {working.length ? (
-              <ul className="divide-y divide-border/60">
-                {working.map((d) => (
-                  <DriverRow key={d.workerId} driver={d} report={report} now={now} onAssign={onAssign} />
-                ))}
-              </ul>
-            ) : (
-              <p className="px-4 py-6 text-center text-sm text-muted-foreground">{t(`${L}.noneWorkingYet`)}</p>
-            )}
-            {absent.length ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setShowAbsent((v) => !v)}
-                  className="flex w-full items-center justify-between border-t border-border/60 bg-muted/30 px-4 py-1.5 text-left text-[11px] font-medium uppercase tracking-wide text-muted-foreground"
-                >
-                  <span>
-                    {t(`${L}.offSection`)} · {absent.length}
-                  </span>
-                  <ChevronDown className={cn("size-3.5 transition-transform", showAbsent && "rotate-180")} />
-                </button>
-                {/* Qo'lida buyurtmasi bor ishda emaslar — doim ko'rinadi. */}
-                {(showAbsent ? absent : holding).length ? (
-                  <ul className="divide-y divide-border/60">
-                    {(showAbsent ? absent : holding).map((d) => (
-                      <DriverRow key={d.workerId} driver={d} report={report} now={now} onAssign={onAssign} />
-                    ))}
-                  </ul>
-                ) : null}
-              </>
-            ) : null}
-          </>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-// ────────────────────────────── Tayinlash ──────────────────────────────
+// ────────────────────────────── Tayinlash oynasi ──────────────────────────────
 
 /**
  * Kimga berish — tavsiya tartibida (`rankDrivers`): ishda va bo'sh, keyin
- * band, oxirida ishda emaslar; guruh ichida mijozga yaqini. Ishda
- * bo'lmagan yashirilmaydi — operator uni chaqirishi mumkin.
+ * band, oxirida ishda emaslar; guruh ichida mijozga yaqini. Telefonda
+ * (sudrab bo'lmaydi) va aniq tanlash kerak bo'lganda shu oyna.
  */
 function AssignDriverDialog({
   target,
@@ -803,37 +556,15 @@ function AssignDriverDialog({
   const { t } = useTranslation();
   const duration = useDuration();
   const [driverId, setDriverId] = useState("");
-  const queryClient = useQueryClient();
   const close = () => {
     onClose();
     setDriverId("");
   };
+  const assign = useAssignDriver(close);
   const phase = target?.phase ?? "pickup";
   const isReassign = !!target && target.step !== "pool";
   const candidates = target ? rankDrivers(target, drivers) : [];
-
-  const assign = useMutation({
-    mutationFn: async () => {
-      if (!target || !driverId) return;
-      if (phase === "pickup") return ordersApi.assignPickupDriver(target.id, driverId);
-      return ordersApi.assignDeliveryDriver(target.id, { deliveryDriverId: driverId });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["operations"] });
-      queryClient.invalidateQueries({ queryKey: ["orders"] });
-      appToast.success(
-        phase === "pickup" ? "toast.orders.pickupDriverAssigned" : "toast.orders.deliveryDriverAssigned",
-      );
-      close();
-    },
-    onError: appToast.fromError,
-  });
-
-  const tierTitle = [
-    t(`${L}.assignGroup.free`),
-    t(`${L}.assignGroup.busy`),
-    t(`${L}.offSection`),
-  ];
+  const tierTitle = [t(`${L}.assignGroup.free`), t(`${L}.assignGroup.busy`), t(`${L}.offSection`)];
 
   return (
     <Dialog open={!!target} onOpenChange={(v) => !v && close()}>
@@ -850,13 +581,13 @@ function AssignDriverDialog({
         <DialogBody className="space-y-4">
           {target ? (
             <div className="rounded-lg bg-muted/50 px-3 py-2.5">
-              <p className="text-sm font-medium">
+              <p className="flex items-center gap-2 text-sm font-medium">
                 #{target.orderNumber} · {target.customerName}
-              </p>
-              <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                 <PhaseTag phase={target.phase} />
-                {target.address ? <span>{target.address}</span> : null}
               </p>
+              {target.address ? (
+                <p className="mt-0.5 text-xs text-muted-foreground">{target.address}</p>
+              ) : null}
             </div>
           ) : null}
           {[0, 1, 2].map((tier) => {
@@ -926,7 +657,11 @@ function AssignDriverDialog({
           <Button type="button" variant="outline" onClick={close}>
             {t("common.actions.cancel")}
           </Button>
-          <Button type="button" disabled={!driverId || assign.isPending} onClick={() => assign.mutate()}>
+          <Button
+            type="button"
+            disabled={!driverId || !target || assign.isPending}
+            onClick={() => target && assign.mutate({ order: target, driverId })}
+          >
             {assign.isPending
               ? t("common.actions.saving")
               : isReassign
@@ -941,10 +676,6 @@ function AssignDriverDialog({
 
 // ────────────────────────────── Sahifa ──────────────────────────────
 
-/**
- * «Ro'yxat | Xaritada» — mijozlar sahifasidagi naqsh. Ko'rinish URL'da
- * (`view=map`).
- */
 function LogisticsViewTabs({ view, onChange }: { view: "list" | "map"; onChange: (v: string) => void }) {
   const { t } = useTranslation();
   return (
@@ -953,7 +684,7 @@ function LogisticsViewTabs({ view, onChange }: { view: "list" | "map"; onChange:
         <TabsList className={segmentTabsList}>
           <TabsTrigger value="list" className={segmentTabsTrigger}>
             <List className="size-3.5 shrink-0 opacity-70" />
-            {t("customers.views.list")}
+            {t(`${L}.boardTab`)}
           </TabsTrigger>
           <TabsTrigger value="map" className={segmentTabsTrigger}>
             <MapIcon className="size-3.5 shrink-0 opacity-70" />
@@ -993,25 +724,33 @@ export function OperationsLogisticsPage() {
 }
 
 /**
- * Dispetcher taxtasi. Tartib — operatorning savollari bo'yicha:
- * 1) nima diqqat talab qiladi (amal bilan), 2) kun qanday ketyapti,
- * 3) kim haydovchi kutyapti va 4) haydovchilar hozir nima qilyapti.
- * Ilgari sakkizta raqamli karta, so'ng bitta jumla turardi — ikkalasi
- * ham «nima qilishim kerak?» degan savolga javob bermasdi.
+ * Ustunli taxta (Kanban): birinchi ustun — haydovchi kutayotganlar, keyin
+ * har ishdagi haydovchi o'z bekatlari bilan (hozirgi ishidan boshlab),
+ * keyin bugun ishda bo'lmagan, lekin buyurtmasi bor haydovchilar.
+ * Kartani boshqa ustunga sudrab tashlash — tayinlash. Muammo kartaning
+ * O'ZIDA ko'rsatiladi; tepadagi «N ta muammo» faqat filtr.
+ *
+ * Tarixi: avval sakkizta raqamli karta, keyin bitta jumla, keyin
+ * ro'yxatlar to'plami — uchalasi ham «tushunarsiz» deb rad etilgan;
+ * foydalanuvchi kanbanni o'zi tanlagan.
  */
 function LogisticsBoard({ tabs }: { tabs: ReactNode }) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
   const { data, isLoading, isFetching, refetch, error, dataUpdatedAt } = useLogisticsOps();
   const [assignTarget, setAssignTarget] = useState<LogisticsOrderCard | null>(null);
-  // «Qancha vaqtdan beri» ma'lumot kelgan paytga nisbatan — har render'da
-  // soat o'zgarib, raqamlar sakramasin.
-  const now = dataUpdatedAt || Date.now();
+  const [dragging, setDragging] = useState<LogisticsOrderCard | null>(null);
+  const [onlyIssues, setOnlyIssues] = useState(false);
+  const drop = useAssignDriver();
+  // «Qancha vaqtdan beri» ma'lumot kelgan paytga nisbatan — raqamlar sakramasin.
+  // Ma'lumot bor ekan, `dataUpdatedAt` doim to'ldirilgan (pastda `!data` da chiqiladi).
+  const now = dataUpdatedAt;
+  const index = useMemo(() => attentionIndex(data?.attention ?? []), [data?.attention]);
 
   const header = (
     <PageHeader
       title={t(`${L}.title`)}
-      description={t(`${L}.description`)}
+      description={t(`${L}.boardDescription`)}
       meta={data ? t(`${L}.refreshedAt`, { time: formatDateTime(data.refreshedAt) }) : null}
       action={
         <Button type="button" variant="outline" onClick={() => refetch()} disabled={isFetching}>
@@ -1033,16 +772,123 @@ function LogisticsBoard({ tabs }: { tabs: ReactNode }) {
     );
   }
 
+  const queue = [...data.unassigned.pickup, ...data.unassigned.delivery].sort((a, b) => {
+    const rank = (o: LogisticsOrderCard) =>
+      o.urgency === "overdue" ? 0 : o.isUrgent ? 1 : o.urgency === "today" ? 2 : 3;
+    const time = (o: LogisticsOrderCard) => new Date(o.deadlineAt ?? o.scheduledAt ?? 8.64e15).getTime();
+    return rank(a) - rank(b) || time(a) - time(b);
+  });
+  const working = data.drivers.filter((d) => d.presence === "working");
+  const absentHolding = data.drivers.filter((d) => d.presence !== "working" && d.totalActive > 0);
+  const absentFree = data.drivers.filter((d) => d.presence !== "working" && d.totalActive === 0);
+
+  const onDrop = (driverId: string) => {
+    if (dragging) drop.mutate({ order: dragging, driverId });
+    setDragging(null);
+  };
+  const pendingId = drop.isPending ? drop.variables?.order.id : null;
+
+  const card = (o: LogisticsOrderCard, inQueue: boolean) => {
+    const attention = index.byOrder.get(o.id);
+    return (
+      <OrderCard
+        key={`${o.phase}-${o.id}`}
+        order={o}
+        attention={attention}
+        now={now}
+        inQueue={inQueue}
+        dimmed={onlyIssues && !attention}
+        pending={pendingId === o.id}
+        onAssign={setAssignTarget}
+        onDragState={setDragging}
+      />
+    );
+  };
+
+  const driverColumn = (d: LogisticsDriver, absent: boolean) => {
+    const issues = index.byDriver.get(d.workerId) ?? [];
+    const route = driverRoute(d);
+    return (
+      <Column
+        key={d.workerId}
+        tone={absent ? "absent" : "default"}
+        count={route.length}
+        dropTo={d.workerId}
+        dragging={dragging}
+        onDrop={onDrop}
+        header={<DriverHeader driver={d} report={data} issues={issues} now={now} />}
+      >
+        {route.length ? (
+          route.map((o) => card(o, false))
+        ) : (
+          <p className="flex flex-1 items-center justify-center px-3 py-6 text-center text-xs text-muted-foreground">
+            {t(`${L}.board.dropHere`)}
+          </p>
+        )}
+      </Column>
+    );
+  };
+
   return (
     <div className="space-y-4">
       {header}
       {tabs}
-      <AttentionPanel report={data} onAssign={setAssignTarget} />
-      <TodayStrip report={data} />
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        <QueueCard report={data} now={now} onAssign={setAssignTarget} />
-        <DriversCard report={data} now={now} onAssign={setAssignTarget} />
+      <BoardSummary
+        report={data}
+        onlyIssues={onlyIssues}
+        onToggleIssues={() => setOnlyIssues((v) => !v)}
+      />
+
+      <div className="-mx-4 snap-x overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
+        <div className="flex items-start gap-3">
+          <Column
+            tone="queue"
+            count={queue.length}
+            dropTo={null}
+            dragging={dragging}
+            onDrop={() => undefined}
+            header={
+              <div>
+                <p className="text-sm font-semibold">{t(`${L}.queue.title`)}</p>
+                <p className="text-xs text-muted-foreground">{t(`${L}.board.queueHint`)}</p>
+              </div>
+            }
+          >
+            {queue.length ? (
+              queue.map((o) => card(o, true))
+            ) : (
+              <p className="flex flex-1 flex-col items-center justify-center gap-1.5 px-3 py-6 text-center text-xs text-muted-foreground">
+                <CheckCircle2 className="size-5 text-emerald-500" />
+                {t(`${L}.queue.empty`)}
+              </p>
+            )}
+          </Column>
+
+          {working.map((d) => driverColumn(d, false))}
+          {absentHolding.map((d) => driverColumn(d, true))}
+
+          {working.length === 0 && absentHolding.length === 0 ? (
+            <div className="flex w-72 shrink-0 items-center justify-center rounded-2xl border border-dashed border-border/70 p-6 text-center text-sm text-muted-foreground">
+              {data.drivers.length ? t(`${L}.noneWorkingYet`) : t(`${L}.noDrivers`)}
+            </div>
+          ) : null}
+        </div>
       </div>
+
+      {absentFree.length ? (
+        <p className="text-xs text-muted-foreground">
+          <span className="font-medium text-foreground/70">{t(`${L}.offSection`)}:</span>{" "}
+          {absentFree
+            .map((d) => {
+              const p = driverPresenceLabel(d);
+              return d.presence === "left"
+                ? `${d.workerName} (${t(p.key, { time: p.time ? formatTimeOf(p.time) : "" })})`
+                : d.workerName;
+            })
+            .join(", ")}
+        </p>
+      ) : null}
+
       <AssignDriverDialog
         target={assignTarget}
         drivers={data.drivers}

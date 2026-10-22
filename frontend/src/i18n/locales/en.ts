@@ -1175,7 +1175,21 @@ export const en: TranslationSchema = {
       enRoute: 'En route',
     },
     logistics: {
+      boardTab: "Board",
+      boardDescription: "One column per driver. Drag an order into a driver's column to assign it.",
+      board: {
+        queueHint: "Drag a card into a driver's column",
+        dropHere: "Free — drag an order here",
+      },
       attention: {
+        card: {
+          overdue: "Overdue by {{duration}}",
+          inVanPickup: "Too long — not handed to the workshop",
+          inVanDelivery: "Too long — delivery not started",
+          handedOver: "Too long — workshop hasn't taken it in",
+          returning: "Too long — workshop hasn't confirmed",
+        },
+        count: "{{count}} issues",
         title: "Needs attention",
         allClear: "All good",
         allClearHint: "No overdue, stuck or unowned orders",

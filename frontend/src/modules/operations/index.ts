@@ -13,6 +13,9 @@ export type {
 } from './api/operations.api';
 export {
   attentionActions,
+  attentionCardNote,
+  attentionIndex,
+  canMoveTo,
   attentionText,
   driverPresenceLabel,
   driverNow,

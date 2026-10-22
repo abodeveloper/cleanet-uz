@@ -1175,7 +1175,21 @@ export const uzCyrl: TranslationSchema = {
       enRoute: 'Йўлда',
     },
     logistics: {
+      boardTab: "Тахта",
+      boardDescription: "Ҳар ҳайдовчи — алоҳида устун. Буюртмани ҳайдовчи устунига судраб тайинланг.",
+      board: {
+        queueHint: "Картани ҳайдовчи устунига судранг",
+        dropHere: "Бўш — буюртмани шу ерга судранг",
+      },
       attention: {
+        card: {
+          overdue: "Муддати {{duration}} ўтди",
+          inVanPickup: "Узоқ турибди — сехга топширилмаган",
+          inVanDelivery: "Узоқ турибди — етказишга чиқилмаган",
+          handedOver: "Узоқ турибди — сех ҳали қабул қилмаган",
+          returning: "Узоқ турибди — сех ҳали тасдиқламаган",
+        },
+        count: "{{count}} та муаммо",
         title: "Диққат талаб қилади",
         allClear: "Ҳаммаси жойида",
         allClearHint: "Кечиккан, тиқилиб қолган ёки эгасиз қолган иш йўқ",
