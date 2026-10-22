@@ -9,7 +9,8 @@ import {
 } from "@/modules/driver-tracking";
 import { AttendanceVerdictCard } from "@/components/attendance/AttendanceVerdictCard";
 import { MonthSwitcher } from "@/components/attendance/AttendanceTimesheet";
-import { LoadingState } from "@/components/common";
+import { ErrorAlert, LoadingState } from "@/components/common";
+import { getErrorMessage } from "@/lib/app-toast";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -40,11 +41,18 @@ export function VehicleReportView({
   onMonthChange: (m: string) => void;
 }) {
   const { t } = useTranslation();
-  const { data, isLoading } = useVehicleReport(month);
+  const { data, isLoading, error } = useVehicleReport(month);
   const duration = useDuration();
 
   if (isLoading && !data) return <LoadingState />;
-  if (!data) return null;
+  // Xato jim yutilmasin — avval bo'sh sahifa chiqib, «hisobot yo'q» deb o'qilardi.
+  if (!data) {
+    return (
+      <ErrorAlert
+        message={getErrorMessage(error) ?? t("vehicles.report.loadFailed")}
+      />
+    );
+  }
   const verdict = vehicleReportVerdict(data);
   const issuesTotal =
     data.totals.overspeed + data.totals.afterHours + data.totals.powerCut;

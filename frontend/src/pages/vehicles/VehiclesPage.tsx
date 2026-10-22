@@ -20,6 +20,7 @@ import {
   type VehicleFilter,
 } from '@/modules/driver-tracking';
 import {
+  EmptyState,
   ListToolbar,
   LoadingState,
   PageHeader,
@@ -132,9 +133,11 @@ export function VehiclesPage() {
             icon={icon}
             tone={tone}
             sub={
-              f === 'all' && noTracker > 0
-                ? t('vehicles.metric.allSubNoTracker', { count: noTracker })
-                : t(`vehicles.metric.${f}Sub`)
+              f === 'all' && vehicles.length === 0
+                ? undefined
+                : f === 'all' && noTracker > 0
+                  ? t('vehicles.metric.allSubNoTracker', { count: noTracker })
+                  : t(`vehicles.metric.${f}Sub`)
             }
             onClick={() => pickFilter(f)}
             className={cn(filter === f && f !== 'all' && 'ring-2 ring-primary')}
@@ -161,7 +164,23 @@ export function VehiclesPage() {
         </div>
       </Tabs>
 
-      {view === 'report' ? (
+      {/* Mashina yo'q — hech bir bo'limda ko'rsatadigan narsa yo'q (hisobot ham
+          bo'sh chiqardi), shuning uchun hammasida BITTA tushuntirish. */}
+      {!isLoading && vehicles.length === 0 ? (
+        <EmptyState
+          icon={Car}
+          title={t('vehicles.empty')}
+          description={t('vehicles.emptyHint')}
+          action={
+            canEdit ? (
+              <Button type="button" onClick={() => setAction({ kind: 'create' })}>
+                <Plus className="size-4" />
+                {t('vehicles.add')}
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : view === 'report' ? (
         <VehicleReportView
           month={params.get('month') ?? todayKey().slice(0, 7)}
           onMonthChange={(m) => setParams({ month: m }, { replace: true })}

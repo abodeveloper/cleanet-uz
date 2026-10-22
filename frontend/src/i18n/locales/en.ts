@@ -81,6 +81,7 @@ export const en: TranslationSchema = {
       report: "Report",
     },
     report: {
+      loadFailed: "Couldn't load the report. Refresh the page.",
       verdict: "{{count}} vehicles drove {{km}}",
       empty: "No vehicle moved this month",
       noIssues: "No rule violations",

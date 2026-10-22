@@ -81,6 +81,7 @@ export const ru: TranslationSchema = {
       report: "Отчёт",
     },
     report: {
+      loadFailed: "Не удалось загрузить отчёт. Обновите страницу.",
       verdict: "{{count}} машин проехали {{km}}",
       empty: "В этом месяце машины не ездили",
       noIssues: "Нарушений нет",

@@ -51,15 +51,11 @@ export function VehicleDetailPage() {
   if (isLoading) return <LoadingState />;
   if (!vehicle) {
     return (
-      <Card>
-        <CardContent className="min-h-[220px]">
-          <EmptyState
-            icon={Car}
-            title={t('vehicles.notFound')}
-            action={<Button variant="outline" onClick={back}>{t('vehicles.backToList')}</Button>}
-          />
-        </CardContent>
-      </Card>
+      <EmptyState
+        icon={Car}
+        title={t('vehicles.notFound')}
+        action={<Button variant="outline" onClick={back}>{t('vehicles.backToList')}</Button>}
+      />
     );
   }
 

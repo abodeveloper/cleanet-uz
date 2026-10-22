@@ -81,6 +81,7 @@ export const uzCyrl: TranslationSchema = {
       report: "Ҳисобот",
     },
     report: {
+      loadFailed: "Ҳисоботни юклаб бўлмади. Саҳифани янгиланг.",
       verdict: "{{count}} та машина {{km}} юрди",
       empty: "Бу ойда машиналар юрмаган",
       noIssues: "Қоида бузилиши йўқ",

@@ -79,6 +79,7 @@ export const uzLatn = {
       report: "Hisobot",
     },
     report: {
+      loadFailed: "Hisobotni yuklab bo'lmadi. Sahifani yangilang.",
       verdict: "{{count}} ta mashina {{km}} yurdi",
       empty: "Bu oyda mashinalar yurmagan",
       noIssues: "Qoida buzilishi yo'q",

@@ -88,31 +88,11 @@ export function VehicleTable({
       );
   }, [vehicles, now, t, filter, query]);
 
+  // Mashina umuman yo'q holatni sahifa o'zi chizadi (hamma bo'limda bir xil);
+  // bu yerda faqat qidiruv/filtr hech narsa topmagani. EmptyState o'z kartasini
+  // chizadi — Card ichiga o'ralsa karta ichida karta bo'lib qolardi.
   if (rows.length === 0) {
-    return (
-      <Card>
-        <CardContent className="min-h-[200px]">
-          <EmptyState
-            icon={Car}
-            title={
-              vehicles.length === 0
-                ? t("vehicles.empty")
-                : t("vehicles.nothingFound")
-            }
-            description={
-              vehicles.length === 0 ? t("vehicles.emptyHint") : undefined
-            }
-            action={
-              vehicles.length === 0 && canEdit ? (
-                <Button onClick={() => onAction({ kind: "create" })}>
-                  {t("vehicles.add")}
-                </Button>
-              ) : undefined
-            }
-          />
-        </CardContent>
-      </Card>
-    );
+    return <EmptyState icon={Car} title={t("vehicles.nothingFound")} />;
   }
 
   return (
