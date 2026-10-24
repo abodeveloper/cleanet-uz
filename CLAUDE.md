@@ -4181,6 +4181,18 @@ ro'yxat bilan yonma-yon turardi, xaritada esa kechagi yo'l va bugungi belgi.
 Guardlar: `modules/driver-tracking/utils/vehicle-attention.spec.ts`,
 `vehicle-state.spec.ts`, `vehicle-timeline.spec.ts`, `route-playback.spec.ts`.
 
+### Mashina matnlari — faqat NOANIQ so'z almashtiriladi
+
+Foydalanuvchi «Salt turish degani nima — tushunarsiz» degan. Ekranda:
+«Salt turish» → **«Dvigatel yoniq turdi»** (izohi: mashina joyida —
+yoqilg'i bekorga ketgan), yonidagi «Dvigatel» → «Dvigatel ishladi» (aks
+holda ikkisining farqi bilinmasdi), «Quvvat uzildi» → «Tracker quvvatdan
+uzildi» (kimning quvvati — aytilmasdi), «Zaxira batareya» → «Tracker
+batareyasi». Kodda nomi eskicha (`idle`). «Onlayn / Oflayn», «Yurgani»,
+«Yo'lda», «Xronologiya», «Tebranish» — TUSHUNARLI, foydalanuvchi ularni
+o'zgartirmaslikni so'ragan: atamani faqat haqiqatan noaniq bo'lsa almashtir,
+hammasini birdan emas.
+
 ### Davlat raqami — raqam LAVHASIDEK
 
 Bazada bo'shliqsiz (`85A141AA`), ekranda hamma joyda `PlateNumber` (web
