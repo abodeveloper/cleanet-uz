@@ -9,6 +9,7 @@ import {
 import {
   driverPresence,
   driverTaskStep,
+  isLate,
   isOnHand,
   legacyStage,
   logisticsAttention,
@@ -288,5 +289,28 @@ describe("logisticsAttention — amal ro'yxati", () => {
       ],
     });
     expect(r).toEqual([]);
+  });
+});
+
+describe("isLate — vaqt o'tgani faqat mijoz oldidagi ish qolganda", () => {
+  const now = new Date('2026-10-22T10:00:00Z');
+  const past = new Date('2026-10-22T08:00:00Z');
+  const pickup = (step: string) =>
+    ({ phase: 'pickup', step, driverId: 'd' }) as never;
+  const delivery = (step: string) =>
+    ({ phase: 'delivery', step, driverId: 'd' }) as never;
+  it("olib kelish: mijozga yetib bormagan bo'lsa kechikkan, gilam olingach — yo'q", () => {
+    expect(isLate(pickup('en_route'), past, now)).toBe(true);
+    expect(isLate(pickup('pool'), past, now)).toBe(true);
+    expect(isLate(pickup('in_van'), past, now)).toBe(false);
+    expect(isLate(pickup('handed_over'), past, now)).toBe(false);
+  });
+  it("yetkazish: qaytarilgani kechikkan emas; vaqt kelmagan bo'lsa hech biri", () => {
+    expect(isLate(delivery('in_van'), past, now)).toBe(true);
+    expect(isLate(delivery('returning'), past, now)).toBe(false);
+    expect(
+      isLate(delivery('en_route'), new Date('2026-10-22T11:00:00Z'), now),
+    ).toBe(false);
+    expect(isLate(delivery('en_route'), null, now)).toBe(false);
   });
 });

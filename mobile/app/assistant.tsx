@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Send, Sparkles } from 'lucide-react-native';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -13,6 +13,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { aiAssistantApi } from '@/modules/ai-assistant/api';
 import type { AssistantTurn } from '@/modules/ai-assistant/api';
+import type { AssistantActionProposal } from '@/modules/ai-assistant/actions';
+import { AssistantActionCard } from '~/features/assistant/AssistantActionCard';
 import { getAssistantPages } from '@/modules/ai-assistant/nav-pages';
 import { useCompanyPermissions } from '@/modules/companies/hooks/useCompanyBranding';
 import {
@@ -34,6 +36,8 @@ interface ChatMessage {
   role: 'user' | 'assistant';
   text: string;
   links?: { href: string; label: string }[];
+  /** AI taklif qilgan amallar — tasdiq kartasi. */
+  actions?: AssistantActionProposal[];
 }
 
 /**
@@ -85,6 +89,7 @@ export default function AssistantScreen() {
             href: link.href,
             label: link.label,
           })),
+          actions: data.actions?.length ? data.actions : undefined,
         },
       ]);
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
@@ -92,8 +97,8 @@ export default function AssistantScreen() {
     onError: appToast.fromError,
   });
 
-  const send = () => {
-    const text = input.trim();
+  const send = (override?: string) => {
+    const text = (override ?? input).trim();
     if (!text || ask.isPending) return;
     setMessages((prev) => [
       ...prev,
@@ -103,6 +108,17 @@ export default function AssistantScreen() {
     ask.mutate(text);
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
   };
+
+  // Ertalabki tahlil bildirishnomasidan kelganda savol o'zi yuboriladi
+  // (`?ask=health`) — bir marta, ekran qayta chizilganda takrorlanmaydi.
+  const { ask: askParam } = useLocalSearchParams<{ ask?: string }>();
+  const askedRef = useRef(false);
+  useEffect(() => {
+    if (askParam !== 'health' || askedRef.current) return;
+    askedRef.current = true;
+    send(t('assistant.healthPrompt'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [askParam]);
 
   return (
     <View className="flex-1 bg-background">
@@ -165,6 +181,9 @@ export default function AssistantScreen() {
                     ))}
                   </View>
                 ) : null}
+                {message.actions?.map((action) => (
+                  <AssistantActionCard key={action.token} action={action} />
+                ))}
               </Card>
             </View>
           ))}
@@ -196,7 +215,7 @@ export default function AssistantScreen() {
             size={48}
             accessibilityLabel={t('assistant.send')}
             disabled={!input.trim() || ask.isPending}
-            onPress={send}
+            onPress={() => send()}
           />
         </View>
       </KeyboardAvoidingView>

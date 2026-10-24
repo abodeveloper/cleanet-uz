@@ -22,6 +22,21 @@ describe('extractOrderRef', () => {
   it('raqam bo‘lmasa null', () => {
     expect(extractOrderRef('bugun nechta buyurtma')).toBeNull();
   });
+
+  it('bir xonali raqam ham buyurtma (kichik korxona 1 dan boshlanadi)', () => {
+    // Foydalanuvchining haqiqiy savoli — ilgari tanilmas edi.
+    expect(extractOrderRef('1 chi buyurtma haqida tuliq malumot ber')).toBe(
+      '1',
+    );
+    expect(extractOrderRef('3-chi buyurtmani shoshilinchga o‘tkaz')).toBe('3');
+    expect(extractOrderRef('#7 ni shoshilinch qil')).toBe('7');
+    expect(extractOrderRef('buyurtma 5 qayerda')).toBe('5');
+  });
+
+  it('sanoq buyurtma raqami emas', () => {
+    expect(extractOrderRef('bugun 2 ta buyurtma keldi')).toBeNull();
+    expect(extractOrderRef('buyurtma 5 ta bor')).toBeNull();
+  });
 });
 
 describe('extractPhoneQuery / redactPii', () => {

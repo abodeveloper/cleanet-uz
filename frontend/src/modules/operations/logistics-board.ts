@@ -40,7 +40,7 @@ export function driverRoute(d: LogisticsDriver): LogisticsOrderCard[] {
   return [...d.pickup.orders, ...d.delivery.orders].sort(
     (a, b) =>
       STEP_RANK[a.step] - STEP_RANK[b.step] ||
-      Number(b.urgency === 'overdue') - Number(a.urgency === 'overdue') ||
+      Number(b.late) - Number(a.late) ||
       time(a) - time(b),
   );
 }

@@ -86,13 +86,20 @@ function useWhen() {
   const { formatDateTime } = useFormatDate();
   const duration = useDuration();
   return (o: LogisticsOrderCard, now: number) => {
-    if (o.urgency === "overdue") {
+    if (o.late) {
       const m = minutesSince(o.deadlineAt ?? o.scheduledAt, now) ?? 0;
       return { text: t(`${L}.queue.overdueBy`, { duration: duration(m) }), tone: "bad" as const };
     }
     if (o.scheduledAt) {
       return {
         text: formatDateTime(o.scheduledAt),
+        tone: o.urgency === "today" ? ("warn" as const) : ("muted" as const),
+      };
+    }
+    // Vaqt kelishilmagan, lekin va'da muddati bor — uni aytamiz.
+    if (o.deadlineAt) {
+      return {
+        text: t(`${L}.queue.deadline`, { time: formatDateTime(o.deadlineAt) }),
         tone: o.urgency === "today" ? ("warn" as const) : ("muted" as const),
       };
     }
@@ -250,7 +257,7 @@ function OrderCard({
                 {visitLabel.text}
               </span>
             ) : null}
-            {order.urgency === "overdue" && !attention ? (
+            {order.late && !attention ? (
               <span className="font-medium text-red-600 dark:text-red-400">{t(`${L}.overdueBadge`)}</span>
             ) : null}
           </>
@@ -793,7 +800,7 @@ function LogisticsBoard({ tabs }: { tabs: ReactNode }) {
 
   const queue = [...data.unassigned.pickup, ...data.unassigned.delivery].sort((a, b) => {
     const rank = (o: LogisticsOrderCard) =>
-      o.urgency === "overdue" ? 0 : o.isUrgent ? 1 : o.urgency === "today" ? 2 : 3;
+      o.late ? 0 : o.isUrgent ? 1 : o.urgency === "today" ? 2 : 3;
     const time = (o: LogisticsOrderCard) => new Date(o.deadlineAt ?? o.scheduledAt ?? 8.64e15).getTime();
     return rank(a) - rank(b) || time(a) - time(b);
   });

@@ -95,6 +95,91 @@ describe('AssistantToolPlannerService', () => {
     expect(result.tools.some((t) => t.name === 'customer_lookup')).toBe(false);
   });
 
+  describe('biznes tahlili savoli', () => {
+    // Skrinshotdagi haqiqiy savol: reja modeli «nechta/qancha» topmay
+    // needsData=false derdi va AI raqamsiz javob berardi.
+    const question =
+      'Sen menga tizim qanday ishlayotganligi haqida tuliq malumot berolasanmi qayerda kamchilik bulyabdi biznesda';
+
+    it('model «kerak emas» desa ham salomatlik tekshiruvi qo‘shiladi', async () => {
+      respond({ needsData: false, tools: [] });
+      const result = await plan(admin, question);
+      expect(result.needsData).toBe(true);
+      expect(result.tools[0].name).toBe('business_health');
+    });
+
+    it('reja modeli yiqilganda ham ishlaydi', async () => {
+      gemini.generateJson.mockRejectedValue(new Error('kvota tugadi'));
+      const result = await plan(admin, question);
+      expect(result.tools.map((t) => t.name)).toContain('business_health');
+    });
+
+    it('ruxsati yo‘q rolga qo‘shilmaydi', async () => {
+      respond({ needsData: false, tools: [] });
+      const result = await plan(washer, question);
+      expect(result.tools.map((t) => t.name)).not.toContain('business_health');
+    });
+
+    it('qo‘llanma savoli tahlilni ishga tushirmaydi', async () => {
+      respond({ needsData: false, tools: [] });
+      const result = await plan(admin, 'To‘lovda muammo bo‘lsa nima qilaman?');
+      expect(result.needsData).toBe(false);
+    });
+  });
+
+  describe('chuqurlashtirish (followUp)', () => {
+    const healthResult = {
+      name: 'business_health' as const,
+      ok: true,
+      summary: '1. [JIDDIY] kechikish',
+      suggest: ['problem_orders' as const, 'cash_close_history' as const],
+    };
+
+    it('model yiqilsa ham natija taklif qilgan tool olinadi', async () => {
+      gemini.generateJson.mockRejectedValue(new Error('kvota tugadi'));
+      const next = await service.followUp('kamchilik?', admin, 'k', 'm', [
+        healthResult,
+      ]);
+      expect(next.map((t) => t.name)).toEqual([
+        'problem_orders',
+        'cash_close_history',
+      ]);
+    });
+
+    it('model tanlovi qo‘shiladi, olingan tool qaytarilmaydi', async () => {
+      respond({
+        needsData: true,
+        tools: [{ name: 'business_health' }, { name: 'rewash_breakdown' }],
+      });
+      const next = await service.followUp('kamchilik?', admin, 'k', 'm', [
+        healthResult,
+      ]);
+      expect(next.map((t) => t.name)).toEqual([
+        'problem_orders',
+        'cash_close_history',
+        'rewash_breakdown',
+      ]);
+    });
+
+    it('rolga ruxsatsiz taklif tashlanadi', async () => {
+      respond({ needsData: false, tools: [] });
+      const manager = { ...admin, role: UserRole.MANAGER };
+      const next = await service.followUp('kamchilik?', manager, 'k', 'm', [
+        healthResult,
+      ]);
+      // Kassa tarixi — faqat rahbarga.
+      expect(next.map((t) => t.name)).toEqual(['problem_orders']);
+    });
+
+    it('yiqilgan natijaning taklifi ishlatilmaydi', async () => {
+      respond({ needsData: false, tools: [] });
+      const next = await service.followUp('kamchilik?', admin, 'k', 'm', [
+        { ...healthResult, ok: false },
+      ]);
+      expect(next).toEqual([]);
+    });
+  });
+
   describe('reja modeli javob bermaganda (kvota/timeout)', () => {
     beforeEach(() => {
       gemini.generateJson.mockRejectedValue(new Error('kvota tugadi'));

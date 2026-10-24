@@ -1,0 +1,255 @@
+import { UserRole } from '../../../common/enums';
+
+/**
+ * AI yordamchi TAKLIF qiladigan amallar — u hech qachon o‘zi bajarmaydi.
+ *
+ * Oqim: savol → model amal taklif qiladi → server tekshiradi (huquq,
+ * holat) va imzolangan TOKEN bilan tasdiq kartasi qaytaradi → foydalanuvchi
+ * «Bajarish» ni bosadi → server tokenni tekshirib, ODDIY servis metodini
+ * chaqiradi. Shuning uchun AI orqali bajarilgan amal ekrandan bajarilgani
+ * bilan bir xil: o‘sha huquq tekshiruvi, o‘sha jurnal yozuvi.
+ *
+ * Ro‘yxat ataylab tor va pulga tegmaydi: xato bosilgan «Ha» haqiqiy
+ * pulni yozib yubormasin. Pul amallari alohida qaror bilan qo‘shiladi.
+ */
+export const ASSISTANT_ACTION_TYPES = [
+  'mark_urgent',
+  'schedule_call',
+  'watch_order',
+] as const;
+export type AssistantActionType = (typeof ASSISTANT_ACTION_TYPES)[number];
+
+/**
+ * Rol bo‘yicha birinchi elak. `mark_urgent` ning HAQIQIY huquqi korxona
+ * sozlamasidan (`ORDER_MARK_URGENT`) — u taklifda ham, bajarishda ham
+ * alohida tekshiriladi; bu yerda faqat umuman ehtimoli bor rollar.
+ */
+export const ASSISTANT_ACTION_ROLES: Record<AssistantActionType, UserRole[]> = {
+  mark_urgent: [
+    UserRole.COMPANY_ADMIN,
+    UserRole.MANAGER,
+    UserRole.OPERATOR,
+    UserRole.CASHIER,
+  ],
+  // «Rejalashtirilgan qo‘ng‘iroqlar» bilan bir xil rollar.
+  schedule_call: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
+  // Kuzatuv hech narsani o'zgartirmaydi — buyurtmalarni kuzatadigan rollar.
+  watch_order: [
+    UserRole.COMPANY_ADMIN,
+    UserRole.MANAGER,
+    UserRole.OPERATOR,
+    UserRole.CASHIER,
+  ],
+};
+
+/**
+ * Kuzatuv muddati. Eng qisqasi 5 daqiqa: gilam bir daqiqada bosqichdan
+ * o'tmaydi, bunday so'rov odatda sinov — kartada aniq yoziladi.
+ */
+export const WATCH_MIN_MINUTES = 5;
+export const WATCH_MAX_MINUTES = 7 * 24 * 60;
+export const WATCH_DEFAULT_MINUTES = 30;
+/** «Holati o'zgarsa» kuzatuvi shuncha kundan keyin o'zi tugaydi. */
+export const WATCH_CHANGES_DAYS = 7;
+
+/** Bir taklifda ko‘pi bilan shuncha mijoz — ko‘prog‘i alohida ko‘rib chiqilsin. */
+export const SCHEDULE_CALL_MAX = 10;
+
+/** Tasdiq kartasi shuncha vaqt amal qiladi — eski karta eskirgan holatni bajarmasin. */
+export const ACTION_TOKEN_TTL_SEC = 15 * 60;
+
+/** Shoshilinch qilish so‘rovi — buyurtma raqami bilan birga bo‘lsa model shart emas. */
+export const URGENT_INTENT =
+  /shoshilinch(ga|ka)?\s+(qil|ol|o[‘'`’]?tkaz|utkaz|qo[‘'`’]?y|belgila|aylantir)|шошилинч|срочн|mark (it )?urgent/;
+
+/** «… bo'lsa xabar ber» — kuzatuv so'rovi (raqam bilan birga bo'lsa model shart emas). */
+export const WATCH_INTENT =
+  /xabar ber|xabar qil|ogohlantir|kuzatib tur|kuzat|сообщи|уведоми|дай знать|notify me|let me know|alert me/;
+
+/**
+ * Amal so‘ralgan savol. Faqat shunda taklif bosqichi ishlaydi: oddiy savolga
+ * model o‘zicha amal o‘ylab topmasin va ortiqcha chaqiruv bo‘lmasin.
+ */
+export const ACTION_QUESTION =
+  /xabar ber|xabar qil|ogohlantir|kuzatib tur|kuzat|сообщи|уведоми|дай знать|notify me|let me know|alert me|shoshilinch(ga|ka)?\s+(qil|ol|o[‘'`’]?tkaz|utkaz|qo[‘'`’]?y|belgila|aylantir)|qo[‘'`’]ng[‘'`’]iroq(ni|lar)? (rejalashtir|qo[‘'`’]y|belgila)|eslatma qo[‘'`’]y|rejalashtir|шошилинч|режалаштир|срочн|запланир|напомин|mark (it )?urgent|schedule (a )?call|remind/;
+
+export type MarkUrgentParams = {
+  orderId: string;
+  orderNumber: number;
+  reason: string;
+};
+export type ScheduleCallParams = {
+  customers: Array<{ id: string; name: string }>;
+  /** ISO vaqt. */
+  scheduledAt: string;
+  note: string;
+};
+
+export type WatchOrderParams = {
+  orderId: string;
+  orderNumber: number;
+  /** `stays` — N daqiqadan keyin ham shu holatda bo'lsa; `changes` — holati o'zgarsa. */
+  kind: 'stays' | 'changes';
+  minutes: number;
+  /** So'ralgan muddat chegaradan tashqarida bo'lsa — asl qiymat (kartada aytiladi). */
+  requestedMinutes?: number;
+  /** Taklif paytidagi holat (kartada ko'rsatiladi). */
+  stage: string;
+};
+
+export type AssistantActionProposal =
+  | {
+      token: string;
+      type: 'mark_urgent';
+      params: MarkUrgentParams;
+      expiresAt: string;
+    }
+  | {
+      token: string;
+      type: 'schedule_call';
+      params: ScheduleCallParams;
+      expiresAt: string;
+    }
+  | {
+      token: string;
+      type: 'watch_order';
+      params: WatchOrderParams;
+      expiresAt: string;
+    };
+
+export type AssistantActionResult =
+  | { ok: true; type: 'mark_urgent'; orderNumber: number }
+  | { ok: true; type: 'schedule_call'; scheduled: number; skipped: number }
+  | {
+      ok: true;
+      type: 'watch_order';
+      orderNumber: number;
+      kind: 'stays' | 'changes';
+      dueAt: string;
+    };
+
+/** Model chiqishi — ishonchsiz manba, har maydon tekshiriladi. */
+export type RawActionDraft = {
+  type?: unknown;
+  orderRef?: unknown;
+  reason?: unknown;
+  customerIds?: unknown;
+  date?: unknown;
+  note?: unknown;
+  watchKind?: unknown;
+  minutes?: unknown;
+};
+
+/**
+ * Kuzatuv so'rovidan tur va muddat: «o'zgarsa» — `changes`, aks holda
+ * `stays`; «30 daqiqa», «2 soat», «yarim soat». Muddat aytilmasa 30 daqiqa.
+ * Chegara: 5 daqiqa … 7 kun (`requested` — chegaradan tashqari asl qiymat).
+ */
+export function parseWatchRequest(message: string): {
+  kind: 'stays' | 'changes';
+  minutes: number;
+  requested?: number;
+} {
+  const text = message.toLowerCase();
+  const kind = /o[‘'`’]?zgar|uzgar|keyingi bosqich|измени|перейд|change/.test(
+    text,
+  )
+    ? 'changes'
+    : 'stays';
+  let raw: number | null = null;
+  const min = /(\d+)\s*(daqiqa|minut|min\b|мин)/.exec(text);
+  const hour = /(\d+)\s*(soat|час|hour)/.exec(text);
+  if (min) raw = Number(min[1]);
+  else if (hour) raw = Number(hour[1]) * 60;
+  else if (/yarim soat|полчаса|half an hour/.test(text)) raw = 30;
+  return { kind, ...clampWatchMinutes(raw) };
+}
+
+export function clampWatchMinutes(raw: number | null): {
+  minutes: number;
+  requested?: number;
+} {
+  if (raw == null || !Number.isFinite(raw) || raw <= 0) {
+    return { minutes: WATCH_DEFAULT_MINUTES };
+  }
+  const minutes = Math.min(
+    WATCH_MAX_MINUTES,
+    Math.max(WATCH_MIN_MINUTES, Math.round(raw)),
+  );
+  return minutes === raw ? { minutes } : { minutes, requested: raw };
+}
+
+/** Taklif natijasi: kartalar va karta CHIQMAGAN sabablar (model aytib bersin). */
+export type ProposeOutcome = {
+  proposals: AssistantActionProposal[];
+  rejected: string[];
+};
+
+export function actionsForRole(role: UserRole): AssistantActionType[] {
+  return ASSISTANT_ACTION_TYPES.filter((t) =>
+    ASSISTANT_ACTION_ROLES[t].includes(role),
+  );
+}
+
+/**
+ * Qo‘ng‘iroq vaqti: model bergan sana (`YYYY-MM-DD`) Toshkent 10:00 da;
+ * sana yo‘q, noto‘g‘ri yoki o‘tmishda bo‘lsa — ertaga 10:00.
+ * Bir yildan uzoq sana qabul qilinmaydi (modelning xato yili).
+ */
+export function resolveCallTime(raw: unknown, now = new Date()): Date {
+  const tomorrow = tashkentAt(addDays(tashkentDate(now), 1), 10);
+  if (typeof raw !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw))
+    return tomorrow;
+  const at = tashkentAt(raw, 10);
+  if (Number.isNaN(at.getTime())) return tomorrow;
+  if (at.getTime() <= now.getTime()) return tomorrow;
+  if (at.getTime() - now.getTime() > 366 * 24 * 3600_000) return tomorrow;
+  return at;
+}
+
+/** Toshkent (UTC+5, yozgi vaqtsiz) kalendar kuni. */
+function tashkentDate(d: Date): string {
+  return new Date(d.getTime() + 5 * 3600_000).toISOString().slice(0, 10);
+}
+
+function addDays(day: string, n: number): string {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+function tashkentAt(day: string, hour: number): Date {
+  return new Date(`${day}T${String(hour).padStart(2, '0')}:00:00+05:00`);
+}
+
+export function cleanText(v: unknown, max: number): string {
+  if (typeof v !== 'string') return '';
+  return (
+    v
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\x00-\x1f\x7f]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, max)
+  );
+}
+
+/** Prompt uchun taklif matni (o'zbekcha) — model kartani shu bilan tushuntiradi. */
+export function describeProposalUz(a: AssistantActionProposal): string {
+  if (a.type === 'mark_urgent') {
+    return `#${a.params.orderNumber} buyurtmani shoshilinch qilish · sabab: ${a.params.reason}`;
+  }
+  if (a.type === 'schedule_call') {
+    return `${a.params.customers.length} ta mijozga qo‘ng‘iroq rejalashtirish (${a.params.customers
+      .map((c) => c.name)
+      .join(', ')})`;
+  }
+  const p = a.params;
+  const base =
+    p.kind === 'changes'
+      ? `#${p.orderNumber} holati o‘zgarsa xabar berish (${WATCH_CHANGES_DAYS} kungacha kuzatiladi)`
+      : `#${p.orderNumber} ${p.minutes} daqiqadan keyin ham shu holatda bo‘lsa xabar berish`;
+  return p.requestedMinutes
+    ? `${base} — so‘ralgan ${p.requestedMinutes} daqiqa chegaradan tashqarida (${WATCH_MIN_MINUTES} daqiqa … ${WATCH_MAX_MINUTES / 1440} kun), shuni ayting`
+    : base;
+}

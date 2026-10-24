@@ -1,0 +1,132 @@
+import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { CalendarClock, Check, Eye, Flame, Loader2, X } from 'lucide-react';
+import { queryKeys } from '@/api';
+import { Button } from '@/components/ui/button';
+import { useTranslation } from '@/i18n';
+import { useFormatDate } from '@/i18n/useFormatDate';
+import { cn } from '@/lib/utils';
+import {
+  actionCardText,
+  actionResultText,
+  aiAssistantApi,
+  isActionExpired,
+  type AssistantActionCard as Card,
+} from '@/modules/ai-assistant';
+import { useAssistantUiStore } from '@/stores/assistant-ui-store';
+
+/**
+ * AI taklif qilgan amalning TASDIQ KARTASI. Amal faqat «Bajarish» bosilganda
+ * bajariladi — server tokenni tekshirib, oddiy servisni chaqiradi.
+ * Holat suhbat tarixida saqlanadi: qayta ochilgan suhbatda bajarilgan
+ * karta yana bosilmaydi.
+ */
+export function AssistantActionCard({
+  messageId,
+  action,
+}: {
+  messageId: string;
+  action: Card;
+}) {
+  const { t } = useTranslation();
+  const { formatDateTime } = useFormatDate();
+  const queryClient = useQueryClient();
+  const updateAction = useAssistantUiStore((s) => s.updateAction);
+  const [running, setRunning] = useState(false);
+
+  const { title, lines } = actionCardText(action, t, formatDateTime);
+  const state = action.state ?? 'pending';
+  const expired = state === 'pending' && isActionExpired(action);
+  const Icon =
+    action.type === 'mark_urgent'
+      ? Flame
+      : action.type === 'watch_order'
+        ? Eye
+        : CalendarClock;
+
+  const confirm = async () => {
+    setRunning(true);
+    try {
+      const result = await aiAssistantApi.confirmAction(action.token);
+      updateAction(messageId, action.token, {
+        state: 'done',
+        note: actionResultText(result, t, formatDateTime),
+      });
+      // Ro'yxatlar yangi holatni ko'rsatsin (shoshilinch belgisi, qo'ng'iroqlar navbati).
+      void queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.followUps.all });
+    } catch (err: unknown) {
+      const raw = (err as { response?: { data?: { message?: string | string[] } } })
+        ?.response?.data?.message;
+      updateAction(messageId, action.token, {
+        state: 'failed',
+        note: Array.isArray(raw) ? raw.join(', ') : raw || t('assistant.actions.failed'),
+      });
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  return (
+    <div
+      className={cn(
+        'mt-2 rounded-xl border p-3',
+        // Kutayotgan karta ajralib tursin (bosish kerak), hal bo'lgani — sokin.
+        state === 'pending' && !expired
+          ? 'border-primary/50 bg-primary/5'
+          : state === 'failed'
+            ? 'border-destructive/30 bg-destructive/5'
+            : 'border-border/70 bg-muted/30',
+      )}
+    >
+      <div className="flex items-start gap-2">
+        <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/15 text-primary">
+          <Icon className="size-3.5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="font-medium text-foreground">{title}</div>
+          {lines.map((line) => (
+            <div key={line} className="text-xs text-muted-foreground">
+              {line}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {state === 'pending' && !expired && (
+        <div className="mt-2.5 flex gap-2">
+          <Button size="sm" onClick={confirm} disabled={running}>
+            {running ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
+            {t('assistant.actions.confirm')}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={running}
+            onClick={() => updateAction(messageId, action.token, { state: 'cancelled' })}
+          >
+            {t('assistant.actions.cancel')}
+          </Button>
+        </div>
+      )}
+
+      {(state !== 'pending' || expired) && (
+        <div
+          className={cn(
+            'mt-2 flex items-center gap-1.5 text-xs font-medium',
+            state === 'done' && 'text-success',
+            state === 'failed' && 'text-destructive',
+            (state === 'cancelled' || expired) && 'text-muted-foreground',
+          )}
+        >
+          {state === 'done' ? <Check className="size-3.5" /> : <X className="size-3.5" />}
+          {expired
+            ? t('assistant.actions.expired')
+            : state === 'cancelled'
+              ? t('assistant.actions.cancelled')
+              : action.note}
+        </div>
+      )}
+    </div>
+  );
+}

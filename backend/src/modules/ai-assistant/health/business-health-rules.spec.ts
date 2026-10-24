@@ -1,0 +1,208 @@
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
+import { UserRole } from '../../../common/enums';
+import { pagesForRole } from '../tools/assistant-nav-links';
+import { toolsForRole } from '../tools/assistant-tool.definitions';
+import {
+  FINDING_DRILLDOWN,
+  HEALTH_AREAS_BY_ROLE,
+  drillDownsFor,
+  formatHealthReport,
+  judgeCashShortage,
+  judgeDebt,
+  judgeLateCompletion,
+  judgeOverdueOpen,
+  judgePendingMoney,
+  judgeRewash,
+  judgeSalesTrend,
+  judgeStuckStages,
+  sortFindings,
+} from './business-health-rules';
+
+/**
+ * Biznes salomatligi — hukm chegaralari. Muammoni model emas, shu qoidalar
+ * topadi, shuning uchun «muammo bor/yo‘q» qarori testda qotiriladi.
+ */
+describe('biznes salomatligi qoidalari', () => {
+  it('hammasi joyida bo‘lsa topilma yo‘q (soxta muammo o‘ylab topilmaydi)', () => {
+    expect(judgeStuckStages([])).toBeNull();
+    expect(
+      judgeOverdueOpen({ overdue: 0, openWithPromise: 20, oldestHours: 0 }),
+    ).toBeNull();
+    expect(
+      judgeLateCompletion({
+        late: 1,
+        completed: 40,
+        prevLate: 1,
+        prevCompleted: 40,
+      }),
+    ).toBeNull();
+    expect(judgeSalesTrend({ orders: 95, prevOrders: 100 })).toBeNull();
+    expect(judgeCashShortage({ days: 0, amount: 0, byPerson: [] })).toBeNull();
+  });
+
+  it('kichik namunada foiz hukm qilinmaydi (3 tadan 1 tasi — 33% emas)', () => {
+    expect(
+      judgeLateCompletion({
+        late: 2,
+        completed: 3,
+        prevLate: 0,
+        prevCompleted: 0,
+      }),
+    ).toBeNull();
+    expect(
+      judgeRewash({
+        washed: 4,
+        rewash: 2,
+        prevWashed: 0,
+        prevRewash: 0,
+        workers: [],
+      }),
+    ).toBeNull();
+    expect(judgeSalesTrend({ orders: 1, prevOrders: 5 })).toBeNull();
+  });
+
+  it('yomonlashish o‘zi muammo — chegaradan past bo‘lsa ham', () => {
+    // 4% dan 9% ga: chegara (15%) dan past, lekin 5 punktdan ko‘p o‘sgan.
+    const f = judgeLateCompletion({
+      late: 9,
+      completed: 100,
+      prevLate: 4,
+      prevCompleted: 100,
+    });
+    expect(f).not.toBeNull();
+    expect(f!.facts.join(' ')).toContain('4% edi');
+  });
+
+  it('qayta yuvishda ajralib turgan xodim nomlanadi', () => {
+    const f = judgeRewash({
+      washed: 100,
+      rewash: 4,
+      prevWashed: 100,
+      prevRewash: 4,
+      workers: [
+        { name: 'Bekzod', washed: 10, rewash: 3 },
+        { name: 'Sardor', washed: 90, rewash: 1 },
+      ],
+    });
+    expect(f).not.toBeNull();
+    expect(f!.title).toContain('Bekzod');
+    expect(f!.title).not.toContain('Sardor');
+  });
+
+  it('kassa kamomadi bir odamda takrorlansa — jiddiy', () => {
+    const f = judgeCashShortage({
+      days: 2,
+      amount: 70000,
+      byPerson: [{ name: 'Kassir', days: 2, amount: 70000 }],
+    });
+    expect(f!.severity).toBe('critical');
+    expect(f!.title).toContain('70 000');
+  });
+
+  it('bitta kechikkan buyurtma «100%» deb jiddiy sanalmaydi', () => {
+    const f = judgeOverdueOpen({
+      overdue: 1,
+      openWithPromise: 1,
+      oldestHours: 30,
+    })!;
+    expect(f.severity).toBe('warning');
+    expect(f.facts.join(' ')).not.toContain('100%');
+  });
+
+  it('eski qarz ulushi bo‘yicha jiddiylik', () => {
+    expect(judgeDebt({ total: 1000, overdue: 0, debtors: 2 })).toBeNull();
+    expect(judgeDebt({ total: 1000, overdue: 600, debtors: 2 })!.severity).toBe(
+      'critical',
+    );
+  });
+
+  it('tiqilish — eng ko‘p bosqich sarlavhada', () => {
+    const f = judgeStuckStages([
+      { stage: 'queued', count: 1, oldestHours: 30 },
+      { stage: 'washed', count: 4, oldestHours: 50 },
+    ]);
+    expect(f!.title).toContain('qadoqlash kutmoqda');
+    expect(f!.severity).toBe('critical');
+  });
+
+  it('menejer pul sohasini ko‘rmaydi', () => {
+    expect(HEALTH_AREAS_BY_ROLE[UserRole.COMPANY_ADMIN]).toContain('money');
+    expect(HEALTH_AREAS_BY_ROLE[UserRole.MANAGER]).not.toContain('money');
+    expect(HEALTH_AREAS_BY_ROLE[UserRole.CASHIER]).toBeUndefined();
+  });
+
+  it('jiddiy topilmalar birinchi', () => {
+    const info = judgePendingMoney('waivers', {
+      count: 1,
+      amount: 10,
+      oldestHours: 30,
+    })!;
+    const critical = judgeCashShortage({
+      days: 3,
+      amount: 1,
+      byPerson: [{ name: 'A', days: 3, amount: 1 }],
+    })!;
+    expect(sortFindings([info, critical])[0].id).toBe('cash_shortage');
+  });
+
+  it('hisobotda muammosiz sohalar ham aytiladi, menyuda yo‘q sahifa aytilmaydi', () => {
+    const f = judgeOverdueOpen({
+      overdue: 3,
+      openWithPromise: 10,
+      oldestHours: 5,
+    })!;
+    const text = formatHealthReport(
+      [f],
+      ['workshop', 'quality'],
+      () => undefined,
+    );
+    expect(text).toContain('Muammo topilmagan sohalar: Sifat');
+    expect(text).not.toContain('Sahifa:');
+  });
+
+  it('chuqurlashtirish tool‘lari haqiqiy va rahbarga ruxsatli', () => {
+    const admin = new Set<string>(
+      toolsForRole(UserRole.COMPANY_ADMIN).map((t) => t.name),
+    );
+    const all = Object.values(FINDING_DRILLDOWN).flat();
+    expect(all.filter((n) => !admin.has(n))).toEqual([]);
+  });
+
+  it('chuqurlashtirish jiddiylik tartibida, takrorsiz', () => {
+    const overdue = judgeOverdueOpen({
+      overdue: 20,
+      openWithPromise: 30,
+      oldestHours: 5,
+    })!;
+    const late = judgeLateCompletion({
+      late: 20,
+      completed: 100,
+      prevLate: 20,
+      prevCompleted: 100,
+    })!;
+    const cash = judgeCashShortage({
+      days: 1,
+      amount: 5,
+      byPerson: [{ name: 'A', days: 1, amount: 5 }],
+    })!;
+    expect(drillDownsFor([cash, late, overdue])).toEqual([
+      'problem_orders',
+      'cash_close_history',
+      'staff_performance',
+    ]);
+  });
+
+  it('har topilma havolasi rahbar MENYUSIDAGI sahifa', () => {
+    const menu = new Set(
+      pagesForRole(UserRole.COMPANY_ADMIN).map((p) => p.href),
+    );
+    const source = readFileSync(
+      resolve(__dirname, 'business-health-rules.ts'),
+      'utf8',
+    );
+    const hrefs = [...source.matchAll(/'(\/[a-z0-9/-]+)'/g)].map((m) => m[1]);
+    expect(hrefs.length).toBeGreaterThan(10);
+    expect(hrefs.filter((h) => !menu.has(h))).toEqual([]);
+  });
+});

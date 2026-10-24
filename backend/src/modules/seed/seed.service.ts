@@ -204,6 +204,29 @@ export class SeedService implements OnModuleInit {
         phone: '+998901234580',
         role: UserRole.DRIVER,
       },
+      // Logistika sinovi uchun (`npm run db:seed-logistics`): bitta korxonada
+      // ishda, ketgan va kelmagan haydovchi bir vaqtda ko'rinsin. Ro'yxatda
+      // bo'lmasa bu seed ularni «ortiqcha» deb o'chirib yuborardi.
+      {
+        fullName: 'Javohir Rahmonov',
+        phone: '+998901234590',
+        role: UserRole.DRIVER,
+      },
+      {
+        fullName: 'Aziz Qodirov',
+        phone: '+998901234591',
+        role: UserRole.DRIVER,
+      },
+      {
+        fullName: 'Rustam Saidov',
+        phone: '+998901234592',
+        role: UserRole.DRIVER,
+      },
+      {
+        fullName: "Ulug'bek Hamidov",
+        phone: '+998901234593',
+        role: UserRole.DRIVER,
+      },
       {
         fullName: 'Umid Qodirov',
         phone: '+998901234570',

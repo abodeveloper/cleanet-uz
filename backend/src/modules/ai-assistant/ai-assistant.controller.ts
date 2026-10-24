@@ -6,14 +6,21 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { AiAssistantService } from './ai-assistant.service';
-import { AskAssistantDto } from './dto/ask-assistant.dto';
+import {
+  AskAssistantDto,
+  ConfirmAssistantActionDto,
+} from './dto/ask-assistant.dto';
+import { AssistantActionService } from './actions/assistant-action.service';
 import { AiAssistantLogsQueryDto } from './dto/ai-assistant-logs-query.dto';
 
 @ApiTags('AI yordamchi')
 @ApiBearerAuth()
 @Controller('ai/assistant')
 export class AiAssistantController {
-  constructor(private readonly assistant: AiAssistantService) {}
+  constructor(
+    private readonly assistant: AiAssistantService,
+    private readonly actions: AssistantActionService,
+  ) {}
 
   @Post('ask')
   @Throttle({ default: { ttl: 60_000, limit: 20 } })
@@ -31,6 +38,27 @@ export class AiAssistantController {
   @ApiOperation({ summary: 'AI yordamchidan savol so‘rash' })
   ask(@Body() dto: AskAssistantDto, @CurrentUser() user: AuthUser) {
     return this.assistant.ask(dto, user);
+  }
+
+  /**
+   * AI taklif qilgan amalni TASDIQLASH. Rollar `ask` dan tor: amal
+   * taklif qilinadigan rollar (`ASSISTANT_ACTION_ROLES`), aniq huquq
+   * servisning o‘zida.
+   */
+  @Post('actions/confirm')
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
+  @Roles(
+    UserRole.COMPANY_ADMIN,
+    UserRole.MANAGER,
+    UserRole.OPERATOR,
+    UserRole.CASHIER,
+  )
+  @ApiOperation({ summary: 'AI yordamchi taklif qilgan amalni bajarish' })
+  confirmAction(
+    @Body() dto: ConfirmAssistantActionDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.actions.confirm(dto.token, user);
   }
 
   @Post('test')

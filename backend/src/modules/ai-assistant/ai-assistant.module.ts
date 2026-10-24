@@ -18,6 +18,17 @@ import { KnowledgeRetrieverService } from './knowledge-retriever.service';
 import { CompanyRulesRetrieverService } from './company-rules-retriever.service';
 import { AssistantDataToolsService } from './tools/assistant-data-tools.service';
 import { AssistantToolPlannerService } from './tools/assistant-tool-planner.service';
+import { BusinessHealthService } from './health/business-health.service';
+import { BusinessInsightsService } from './health/business-insights.service';
+import { BusinessHealthNotifier } from './health/business-health-notifier.service';
+import { NotificationsModule } from '../notifications/notifications.module';
+import { FollowUpsModule } from '../follow-ups/follow-ups.module';
+import { JwtModule } from '@nestjs/jwt';
+import { Order } from '../../entities/order.entity';
+import { AssistantActionService } from './actions/assistant-action.service';
+import { AssistantWatchService } from './actions/assistant-watch.service';
+import { AssistantWatch } from '../../entities/assistant-watch.entity';
+import { NotificationReminder } from '../../entities/notification-reminder.entity';
 
 @Module({
   imports: [
@@ -27,7 +38,17 @@ import { AssistantToolPlannerService } from './tools/assistant-tool-planner.serv
     CustomersModule,
     ExpensesModule,
     RulesModule,
-    TypeOrmModule.forFeature([AiAssistantLog, Company, User]),
+    NotificationsModule,
+    FollowUpsModule,
+    JwtModule.register({}),
+    TypeOrmModule.forFeature([
+      AiAssistantLog,
+      Company,
+      User,
+      NotificationReminder,
+      Order,
+      AssistantWatch,
+    ]),
   ],
   controllers: [AiAssistantController],
   providers: [
@@ -39,6 +60,11 @@ import { AssistantToolPlannerService } from './tools/assistant-tool-planner.serv
     CompanyRulesRetrieverService,
     AssistantDataToolsService,
     AssistantToolPlannerService,
+    BusinessHealthService,
+    BusinessInsightsService,
+    BusinessHealthNotifier,
+    AssistantActionService,
+    AssistantWatchService,
   ],
   exports: [AiAssistantService],
 })

@@ -9,6 +9,17 @@ export type {
 } from './api';
 export { getAssistantPages } from './nav-pages';
 export {
+  actionCardText,
+  actionResultText,
+  isActionExpired,
+} from './actions';
+export type {
+  AssistantActionCard,
+  AssistantActionProposal,
+  AssistantActionResult,
+  AssistantActionState,
+} from './actions';
+export {
   useAskAssistant,
   useTestAssistant,
   useAiAssistantLogStats,

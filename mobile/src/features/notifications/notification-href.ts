@@ -11,11 +11,16 @@ export function resolveNotificationHref(
         url?: unknown;
         orderId?: unknown;
         customerId?: unknown;
+        ask?: unknown;
       }
     | null
     | undefined,
 ): string | null {
   if (!data) return null;
+
+  // Ertalabki tahlil — AI yordamchi ekrani shu savol bilan ochiladi
+  // (web'da chat oynasi). `url` (bosh sahifa) eski ilovalar uchun zaxira.
+  if (data.ask === 'health') return '/assistant?ask=health';
 
   const url = typeof data.url === 'string' ? data.url.trim() : '';
   if (url.startsWith('/') && !url.startsWith('//')) return url;

@@ -1,0 +1,485 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import { UserRole } from '../../../common/enums';
+import { TenantContext } from '../../../common/context/tenant.context';
+import {
+  type CompanyTimingRules,
+  resolveAllTimings,
+} from '../../../common/settings/timing-rules';
+import { OrderQueryService } from '../../orders/order-query.service';
+import {
+  HEALTH_AREAS_BY_ROLE,
+  HEALTH_WINDOW_DAYS,
+  type HealthArea,
+  type HealthFinding,
+  judgeCancellations,
+  judgeCashShortage,
+  judgeCustomerQueues,
+  judgeDebt,
+  judgeLateCompletion,
+  judgeLosses,
+  judgeLowRatings,
+  judgeOverdueOpen,
+  judgePendingMoney,
+  judgeReadyIdle,
+  judgeRevenue,
+  judgeRewash,
+  judgeSalesTrend,
+  judgeStaffCash,
+  judgeStuckStages,
+  sortFindings,
+} from './business-health-rules';
+
+export type BusinessHealthReport = {
+  findings: HealthFinding[];
+  checkedAreas: HealthArea[];
+  /** Ishlamay qolgan tekshiruvlar — javobda «tekshirilmadi» deyilsin. */
+  failedChecks: string[];
+};
+
+type Check = {
+  id: string;
+  area: HealthArea;
+  run: () => Promise<HealthFinding | null>;
+};
+
+/**
+ * Biznes salomatligi tekshiruvlari — faqat O‘QISH, joriy korxona doirasida.
+ *
+ * SQL bu yerda, HUKM `business-health-rules.ts` da. Har tekshiruv
+ * mustaqil: bittasi yiqilsa qolgani ishlaydi va yiqilgani hisobotda
+ * «tekshirilmadi» deb aytiladi (aks holda model uni «muammo yo‘q» deb
+ * o‘qirdi).
+ */
+@Injectable()
+export class BusinessHealthService {
+  private readonly logger = new Logger(BusinessHealthService.name);
+
+  constructor(
+    @InjectDataSource() private readonly db: DataSource,
+    private readonly orderQuery: OrderQueryService,
+  ) {}
+
+  async run(role: UserRole): Promise<BusinessHealthReport> {
+    const companyId = TenantContext.getCompanyId();
+    if (!companyId) throw new Error('Korxona konteksti yo‘q');
+    const areas = HEALTH_AREAS_BY_ROLE[role] ?? [];
+    const checks = this.checks(companyId).filter((c) => areas.includes(c.area));
+
+    const settled = await Promise.allSettled(checks.map((c) => c.run()));
+    const findings: HealthFinding[] = [];
+    const failedChecks: string[] = [];
+    settled.forEach((r, i) => {
+      if (r.status === 'fulfilled') {
+        if (r.value) findings.push(r.value);
+      } else {
+        failedChecks.push(checks[i].id);
+        this.logger.warn(
+          `Salomatlik tekshiruvi «${checks[i].id}» xato: ${String(r.reason)}`,
+        );
+      }
+    });
+    return {
+      findings: sortFindings(findings),
+      checkedAreas: areas,
+      failedChecks,
+    };
+  }
+
+  private checks(c: string): Check[] {
+    return [
+      { id: 'stuck_stage', area: 'workshop', run: () => this.stuckStages(c) },
+      { id: 'overdue_open', area: 'workshop', run: () => this.overdueOpen(c) },
+      {
+        id: 'late_completion',
+        area: 'workshop',
+        run: () => this.lateCompletion(c),
+      },
+      { id: 'ready_idle', area: 'workshop', run: () => this.readyIdle(c) },
+      { id: 'rewash', area: 'quality', run: () => this.rewash(c) },
+      { id: 'low_ratings', area: 'quality', run: () => this.lowRatings(c) },
+      { id: 'sales_trend', area: 'sales', run: () => this.salesTrend(c) },
+      { id: 'cancellations', area: 'sales', run: () => this.cancellations(c) },
+      { id: 'revenue_trend', area: 'money', run: () => this.revenue(c) },
+      { id: 'cash_shortage', area: 'money', run: () => this.cashShortage(c) },
+      { id: 'staff_cash', area: 'money', run: () => this.staffCash(c) },
+      { id: 'debt', area: 'money', run: () => this.debt(c) },
+      { id: 'pending_money', area: 'money', run: () => this.pendingMoney(c) },
+      { id: 'losses', area: 'losses', run: () => this.losses(c) },
+      {
+        id: 'customer_queues',
+        area: 'customers',
+        run: () => this.customerQueues(c),
+      },
+    ];
+  }
+
+  private async one<T>(sql: string, params: unknown[]): Promise<T> {
+    const rows: T[] = await this.db.query(sql, params);
+    return rows[0];
+  }
+
+  private n(v: unknown): number {
+    const x = Number(v);
+    return Number.isFinite(x) ? x : 0;
+  }
+
+  // Joriy oyna: [now − W, now), oldingisi: [now − 2W, now − W).
+  private readonly W = `make_interval(days => ${HEALTH_WINDOW_DAYS})`;
+
+  // ─── Sex ──────────────────────────────────────────────────────────────────
+
+  private async stuckStages(c: string) {
+    const company = await this.one<{ timing_rules: CompanyTimingRules | null }>(
+      `SELECT timing_rules FROM companies WHERE id = $1`,
+      [c],
+    );
+    const dryingHours = resolveAllTimings(
+      company?.timing_rules ?? null,
+    ).drying_hours;
+
+    // Bosqichga kirgan payt va me'yor (soat). Quritish vaqti «yuvilgan»
+    // bosqichiga qo'shiladi — quriyotgan buyum tiqilgan emas.
+    const rows: Array<{ stage: string; count: string; oldest: string }> =
+      await this.db.query(
+        `SELECT stage, COUNT(*) AS count,
+              MAX(EXTRACT(EPOCH FROM (now() - since)) / 3600) AS oldest
+         FROM (
+           SELECT i.item_status::text AS stage,
+                  CASE i.item_status
+                    WHEN 'pending_intake' THEN COALESCE(o.return_handed_at, o.picked_up_at)
+                    WHEN 'queued' THEN i.queued_at
+                    WHEN 'washing' THEN i.washing_started_at
+                    WHEN 'washed' THEN i.washed_at + make_interval(hours => $2::int)
+                    WHEN 'packaging' THEN i.packaging_started_at
+                    WHEN 'pending_storage' THEN i.packaged_at
+                  END AS since,
+                  CASE i.item_status
+                    WHEN 'pending_intake' THEN 6
+                    WHEN 'washing' THEN 12
+                    WHEN 'packaging' THEN 12
+                    ELSE 24
+                  END AS limit_h
+             FROM order_items i
+             JOIN orders o ON o.id = i.order_id
+            WHERE i.company_id = $1
+              AND o.fulfillment_mode = 'workshop'
+              AND o.status <> 'cancelled'
+              AND i.item_status IN ('pending_intake','queued','washing','washed','packaging','pending_storage')
+         ) s
+        WHERE since IS NOT NULL AND since < now() - make_interval(hours => limit_h)
+        GROUP BY stage`,
+        [c, dryingHours],
+      );
+    return judgeStuckStages(
+      rows.map((r) => ({
+        stage: r.stage,
+        count: this.n(r.count),
+        oldestHours: this.n(r.oldest),
+      })),
+    );
+  }
+
+  private async overdueOpen(c: string) {
+    // «Kechikkan» ta'rifi ro'yxat va sonlar bilan BIR XIL (`effectiveDeadlineSql`).
+    const deadline = this.orderQuery.effectiveDeadlineSql('o');
+    const r = await this.one<Record<string, string>>(
+      `SELECT COUNT(*) FILTER (WHERE d < now()) AS overdue,
+              COUNT(*) AS total,
+              MAX(EXTRACT(EPOCH FROM (now() - d)) / 3600) FILTER (WHERE d < now()) AS oldest
+         FROM (SELECT ${deadline} AS d FROM orders o
+                WHERE o.company_id = $1 AND o.status NOT IN ('completed','cancelled')) x
+        WHERE d IS NOT NULL`,
+      [c],
+    );
+    return judgeOverdueOpen({
+      overdue: this.n(r?.overdue),
+      openWithPromise: this.n(r?.total),
+      oldestHours: this.n(r?.oldest),
+    });
+  }
+
+  private async lateCompletion(c: string) {
+    const r = await this.one<Record<string, string>>(
+      `SELECT COUNT(*) FILTER (WHERE completed_at >= now() - ${this.W}) AS completed,
+              COUNT(*) FILTER (WHERE completed_at >= now() - ${this.W} AND completed_at > promised_at) AS late,
+              COUNT(*) FILTER (WHERE completed_at < now() - ${this.W}) AS prev_completed,
+              COUNT(*) FILTER (WHERE completed_at < now() - ${this.W} AND completed_at > promised_at) AS prev_late
+         FROM orders
+        WHERE company_id = $1 AND status = 'completed' AND fulfillment_mode = 'workshop'
+          AND promised_at IS NOT NULL AND completed_at >= now() - 2 * ${this.W}`,
+      [c],
+    );
+    return judgeLateCompletion({
+      completed: this.n(r?.completed),
+      late: this.n(r?.late),
+      prevCompleted: this.n(r?.prev_completed),
+      prevLate: this.n(r?.prev_late),
+    });
+  }
+
+  private async readyIdle(c: string) {
+    const r = await this.one<Record<string, string>>(
+      `SELECT COUNT(*) AS count, MAX(EXTRACT(EPOCH FROM (now() - ready)) / 3600) AS oldest
+         FROM (SELECT o.id, MAX(i.packaged_at) AS ready
+                 FROM orders o JOIN order_items i ON i.order_id = o.id
+                WHERE o.company_id = $1 AND o.status = 'packaged'
+                  AND o.delivery_scheduled_at IS NULL AND o.stored_at IS NULL
+                GROUP BY o.id) x
+        WHERE ready < now() - interval '3 days'`,
+      [c],
+    );
+    return judgeReadyIdle({
+      count: this.n(r?.count),
+      oldestHours: this.n(r?.oldest),
+    });
+  }
+
+  // ─── Sifat ────────────────────────────────────────────────────────────────
+
+  private async rewash(c: string) {
+    const r = await this.one<Record<string, string>>(
+      `SELECT COUNT(*) FILTER (WHERE washed_at >= now() - ${this.W}) AS washed,
+              COUNT(*) FILTER (WHERE washed_at >= now() - ${this.W} AND is_rewash) AS rewash,
+              COUNT(*) FILTER (WHERE washed_at < now() - ${this.W}) AS prev_washed,
+              COUNT(*) FILTER (WHERE washed_at < now() - ${this.W} AND is_rewash) AS prev_rewash
+         FROM order_items
+        WHERE company_id = $1 AND washed_at >= now() - 2 * ${this.W}
+          AND item_status NOT IN ('cancelled','lost')`,
+      [c],
+    );
+    const workers: Array<Record<string, string>> = await this.db.query(
+      `SELECT u.full_name AS name, COUNT(*) AS washed, COUNT(*) FILTER (WHERE i.is_rewash) AS rewash
+         FROM order_items i JOIN users u ON u.id = i.worker_id
+        WHERE i.company_id = $1 AND i.washed_at >= now() - ${this.W}
+          AND i.item_status NOT IN ('cancelled','lost')
+        GROUP BY u.id, u.full_name`,
+      [c],
+    );
+    return judgeRewash({
+      washed: this.n(r?.washed),
+      rewash: this.n(r?.rewash),
+      prevWashed: this.n(r?.prev_washed),
+      prevRewash: this.n(r?.prev_rewash),
+      workers: workers.map((w) => ({
+        name: w.name,
+        washed: this.n(w.washed),
+        rewash: this.n(w.rewash),
+      })),
+    });
+  }
+
+  private async lowRatings(c: string) {
+    const r = await this.one<Record<string, string>>(
+      `SELECT
+         (SELECT COUNT(*) FROM orders WHERE company_id = $1 AND customer_rating IS NOT NULL
+             AND completed_at >= now() - ${this.W}) AS rated,
+         (SELECT COUNT(*) FROM orders WHERE company_id = $1 AND customer_rating <= 3
+             AND completed_at >= now() - ${this.W}) AS low,
+         (SELECT COUNT(*) FROM orders WHERE company_id = $1 AND customer_rating <= 3
+             AND completed_at >= now() - 2 * ${this.W} AND completed_at < now() - ${this.W}) AS prev_low,
+         (SELECT COUNT(*) FROM customer_follow_ups WHERE company_id = $1 AND has_complaint
+             AND completed_at >= now() - ${this.W}) AS complaints`,
+      [c],
+    );
+    return judgeLowRatings({
+      rated: this.n(r?.rated),
+      low: this.n(r?.low),
+      prevLow: this.n(r?.prev_low),
+      complaints: this.n(r?.complaints),
+    });
+  }
+
+  // ─── Savdo ────────────────────────────────────────────────────────────────
+
+  private async salesTrend(c: string) {
+    const r = await this.one<Record<string, string>>(
+      `SELECT COUNT(*) FILTER (WHERE created_at >= now() - ${this.W}) AS cur,
+              COUNT(*) FILTER (WHERE created_at < now() - ${this.W}) AS prev
+         FROM orders WHERE company_id = $1 AND created_at >= now() - 2 * ${this.W}`,
+      [c],
+    );
+    return judgeSalesTrend({
+      orders: this.n(r?.cur),
+      prevOrders: this.n(r?.prev),
+    });
+  }
+
+  private async cancellations(c: string) {
+    const r = await this.one<Record<string, string>>(
+      `SELECT
+         COUNT(*) FILTER (WHERE created_at >= now() - ${this.W}) AS created,
+         COUNT(*) FILTER (WHERE created_at < now() - ${this.W}) AS prev_created,
+         COUNT(*) FILTER (WHERE created_at >= now() - ${this.W} AND status = 'cancelled') AS cancelled,
+         COUNT(*) FILTER (WHERE created_at < now() - ${this.W} AND status = 'cancelled') AS prev_cancelled,
+         MODE() WITHIN GROUP (ORDER BY cancel_reason_category::text)
+           FILTER (WHERE created_at >= now() - ${this.W} AND status = 'cancelled') AS top_reason
+         FROM orders WHERE company_id = $1 AND created_at >= now() - 2 * ${this.W}`,
+      [c],
+    );
+    return judgeCancellations({
+      created: this.n(r?.created),
+      prevCreated: this.n(r?.prev_created),
+      cancelled: this.n(r?.cancelled),
+      prevCancelled: this.n(r?.prev_cancelled),
+      topReason: r?.top_reason ?? null,
+    });
+  }
+
+  // ─── Pul ──────────────────────────────────────────────────────────────────
+
+  private async revenue(c: string) {
+    const r = await this.one<Record<string, string>>(
+      `SELECT COALESCE(SUM(amount) FILTER (WHERE created_at >= now() - ${this.W}), 0) AS cur,
+              COALESCE(SUM(amount) FILTER (WHERE created_at < now() - ${this.W}), 0) AS prev
+         FROM payments WHERE company_id = $1 AND status = 'completed'
+          AND created_at >= now() - 2 * ${this.W}`,
+      [c],
+    );
+    return judgeRevenue({
+      revenue: this.n(r?.cur),
+      prevRevenue: this.n(r?.prev),
+    });
+  }
+
+  private async cashShortage(c: string) {
+    const rows: Array<Record<string, string>> = await this.db.query(
+      `SELECT COALESCE(u.full_name, '—') AS name, COUNT(*) AS days, SUM(-r.difference) AS amount
+         FROM cash_close_records r LEFT JOIN users u ON u.id = r.closed_by_id
+        WHERE r.company_id = $1 AND r.closed_at IS NOT NULL AND r.difference < 0
+          AND r.business_date >= (now() AT TIME ZONE 'Asia/Tashkent')::date - ${HEALTH_WINDOW_DAYS}
+        GROUP BY u.id, u.full_name
+        ORDER BY days DESC, amount DESC`,
+      [c],
+    );
+    const byPerson = rows.map((r) => ({
+      name: r.name,
+      days: this.n(r.days),
+      amount: this.n(r.amount),
+    }));
+    return judgeCashShortage({
+      days: byPerson.reduce((s, p) => s + p.days, 0),
+      amount: byPerson.reduce((s, p) => s + p.amount, 0),
+      byPerson,
+    });
+  }
+
+  private async staffCash(c: string) {
+    // Xodim yig'gan, kassir hali tasdiqlamagan pul (`status = pending`).
+    const rows: Array<Record<string, string>> = await this.db.query(
+      `SELECT u.full_name AS name, COUNT(*) AS count, SUM(p.amount) AS amount,
+              MAX(EXTRACT(EPOCH FROM (now() - p.created_at)) / 3600) AS oldest
+         FROM payments p JOIN users u ON u.id = p.collected_by_id
+        WHERE p.company_id = $1 AND p.status = 'pending'
+          AND p.created_at < now() - interval '24 hours'
+        GROUP BY u.id, u.full_name
+        ORDER BY amount DESC`,
+      [c],
+    );
+    const byPerson = rows.map((r) => ({
+      name: r.name,
+      amount: this.n(r.amount),
+      oldestHours: this.n(r.oldest),
+    }));
+    return judgeStaffCash({
+      count: rows.reduce((s, r) => s + this.n(r.count), 0),
+      amount: byPerson.reduce((s, p) => s + p.amount, 0),
+      byPerson,
+    });
+  }
+
+  private async debt(c: string) {
+    const r = await this.one<Record<string, string>>(
+      `SELECT COALESCE(SUM(rest), 0) AS total,
+              COALESCE(SUM(rest) FILTER (WHERE completed_at < now() - ${this.W}), 0) AS overdue,
+              COUNT(DISTINCT customer_id) AS debtors
+         FROM (SELECT customer_id, completed_at,
+                      total_amount - paid_amount - waived_amount AS rest
+                 FROM orders WHERE company_id = $1 AND status = 'completed') x
+        WHERE rest > 0`,
+      [c],
+    );
+    return judgeDebt({
+      total: this.n(r?.total),
+      overdue: this.n(r?.overdue),
+      debtors: this.n(r?.debtors),
+    });
+  }
+
+  private async pendingMoney(c: string) {
+    const q = (table: string) =>
+      this.one<Record<string, string>>(
+        `SELECT COUNT(*) AS count, COALESCE(SUM(amount), 0) AS amount,
+                MAX(EXTRACT(EPOCH FROM (now() - created_at)) / 3600) AS oldest
+           FROM ${table}
+          WHERE company_id = $1 AND status = 'pending' AND created_at < now() - interval '1 day'`,
+        [c],
+      );
+    const [expenses, waivers, transfers] = await Promise.all([
+      q('expenses'),
+      q('waiver_requests'),
+      q('money_transfers'),
+    ]);
+    const toMetrics = (r?: Record<string, string>) => ({
+      count: this.n(r?.count),
+      amount: this.n(r?.amount),
+      oldestHours: this.n(r?.oldest),
+    });
+    // Uch navbat bitta topilma bo'lib ketmaydi — eng og'iri qaytariladi,
+    // qolganlari uning dalillariga qo'shiladi.
+    const found = [
+      judgePendingMoney('expenses', toMetrics(expenses)),
+      judgePendingMoney('waivers', toMetrics(waivers)),
+      judgePendingMoney('transfers', toMetrics(transfers)),
+    ].filter((f): f is HealthFinding => !!f);
+    if (found.length === 0) return null;
+    const [first, ...rest] = sortFindings(found);
+    return {
+      ...first,
+      id: 'pending_money',
+      title: [first.title, ...rest.map((f) => f.title)].join('; '),
+      facts: [...first.facts, ...rest.flatMap((f) => f.facts)],
+      action: [first.action, ...rest.map((f) => f.action)].join(' '),
+    };
+  }
+
+  // ─── Yo‘qotishlar va mijozlar ─────────────────────────────────────────────
+
+  private async losses(c: string) {
+    const r = await this.one<Record<string, string>>(
+      `SELECT COUNT(*) AS open,
+              COUNT(*) FILTER (WHERE due_at IS NOT NULL AND due_at < now()) AS overdue,
+              MAX(EXTRACT(EPOCH FROM (now() - opened_at)) / 3600) AS oldest
+         FROM order_item_loss_cases WHERE company_id = $1 AND status = 'open'`,
+      [c],
+    );
+    return judgeLosses({
+      open: this.n(r?.open),
+      overdue: this.n(r?.overdue),
+      oldestHours: this.n(r?.oldest),
+    });
+  }
+
+  private async customerQueues(c: string) {
+    const r = await this.one<Record<string, string>>(
+      `SELECT
+         (SELECT COUNT(*) FROM customer_order_requests
+           WHERE company_id = $1 AND status = 'pending'
+             AND (callback_at IS NULL OR callback_at <= now())
+             AND created_at < now() - interval '2 hours') AS requests,
+         (SELECT MAX(EXTRACT(EPOCH FROM (now() - created_at)) / 3600) FROM customer_order_requests
+           WHERE company_id = $1 AND status = 'pending'
+             AND (callback_at IS NULL OR callback_at <= now())) AS oldest,
+         (SELECT COUNT(*) FROM customer_follow_ups
+           WHERE company_id = $1 AND kind = 'quality' AND status = 'pending'
+             AND scheduled_at < now() - interval '1 day') AS quality`,
+      [c],
+    );
+    return judgeCustomerQueues({
+      requests: this.n(r?.requests),
+      requestsOldestHours: this.n(r?.oldest),
+      qualityCalls: this.n(r?.quality),
+    });
+  }
+}

@@ -1,0 +1,189 @@
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { DataSource, IsNull, Repository } from 'typeorm';
+import { NotificationCategory } from '../../../common/enums';
+import type { AuthUser } from '../../../common/interfaces/auth.interface';
+import {
+  AssistantWatch,
+  type AssistantWatchKind,
+  type AssistantWatchOutcome,
+} from '../../../entities/assistant-watch.entity';
+import { Order } from '../../../entities/order.entity';
+import { NotificationsService } from '../../notifications/notifications.service';
+import type { RoutedNotification } from '../../notifications/notification.types';
+import { hoursText } from '../health/business-health-rules';
+import { ORDER_STAGE_LABEL_UZ } from '../health/stage-labels';
+import { WATCH_CHANGES_DAYS } from './assistant-actions';
+
+type DueRow = {
+  id: string;
+  company_id: string;
+  user_id: string;
+  order_id: string;
+  kind: AssistantWatchKind;
+  status_snapshot: string;
+  /** Kuzatuv boshlanganidan beri (daqiqa) — bazada hisoblanadi. */
+  elapsed_min: string;
+  order_number: number;
+  status: string;
+};
+
+/**
+ * Buyurtma kuzatuvlari: yaratish (AI amali tasdiqlanganda) va har daqiqada
+ * tekshirish. Xabar FAQAT so'ragan odamga — bu uning o'z iltimosi, shuning
+ * uchun shaxsiy «kuzatuvchi» darajasi bilan filtrlanmaydi.
+ *
+ * Har kuzatuv bir marta hal bo'ladi: holat ATOMAR yopiladi
+ * (`resolved_at IS NULL` sharti bilan), ya'ni ikki jarayon bir xabarni
+ * ikki marta yubormaydi.
+ */
+@Injectable()
+export class AssistantWatchService {
+  private readonly logger = new Logger(AssistantWatchService.name);
+
+  constructor(
+    @InjectDataSource() private readonly db: DataSource,
+    @InjectRepository(AssistantWatch)
+    private readonly repo: Repository<AssistantWatch>,
+    @InjectRepository(Order) private readonly orderRepo: Repository<Order>,
+    private readonly notifications: NotificationsService,
+  ) {}
+
+  async create(
+    input: { orderId: string; kind: AssistantWatchKind; minutes: number },
+    user: AuthUser,
+  ): Promise<{ dueAt: Date }> {
+    const order = await this.orderRepo.findOne({
+      where: { id: input.orderId, companyId: user.companyId! },
+      select: ['id', 'status'],
+    });
+    if (!order) throw new NotFoundException('Buyurtma topilmadi');
+    // Bir odamda bitta buyurtmaga bitta ochiq kuzatuv — yangisi eskisini almashtiradi.
+    await this.repo.update(
+      { userId: user.userId, orderId: order.id, resolvedAt: IsNull() },
+      { resolvedAt: new Date(), outcome: 'replaced' },
+    );
+    const dueAt = new Date(
+      Date.now() +
+        (input.kind === 'stays'
+          ? input.minutes * 60_000
+          : WATCH_CHANGES_DAYS * 24 * 3600_000),
+    );
+    await this.repo.save(
+      this.repo.create({
+        companyId: user.companyId!,
+        userId: user.userId,
+        orderId: order.id,
+        kind: input.kind,
+        // Kuzatuv TASDIQ paytidagi holatdan — taklif va tasdiq orasida o'zgargan bo'lishi mumkin.
+        statusSnapshot: order.status,
+        dueAt,
+        resolvedAt: null,
+        outcome: null,
+      }),
+    );
+    return { dueAt };
+  }
+
+  @Cron(CronExpression.EVERY_MINUTE)
+  async tick(): Promise<void> {
+    try {
+      await this.checkDue();
+    } catch (err) {
+      this.logger.error('Kuzatuvlarni tekshirib bo‘lmadi', err as Error);
+    }
+  }
+
+  async checkDue(): Promise<void> {
+    // `stays`: vaqti keldi. `changes`: holat o'zgardi yoki muddat tugadi.
+    const rows: DueRow[] = await this.db.query(
+      `SELECT w.id, w.company_id, w.user_id, w.order_id, w.kind, w.status_snapshot,
+              EXTRACT(EPOCH FROM (now() - w.created_at)) / 60 AS elapsed_min,
+              o.order_number, o.status::text AS status
+         FROM assistant_watches w JOIN orders o ON o.id = w.order_id
+        WHERE w.resolved_at IS NULL
+          AND (w.due_at <= now()
+               OR (w.kind = 'changes' AND o.status::text <> w.status_snapshot))
+        ORDER BY w.due_at
+        LIMIT 200`,
+    );
+    for (const row of rows) {
+      const changed = row.status !== row.status_snapshot;
+      const fire = row.kind === 'stays' ? !changed : changed;
+      const outcome: AssistantWatchOutcome = fire
+        ? 'fired'
+        : row.kind === 'stays'
+          ? 'passed'
+          : 'expired';
+      if (!(await this.resolve(row.id, outcome))) continue;
+      if (fire) await this.notify(row);
+    }
+  }
+
+  private async resolve(
+    id: string,
+    outcome: AssistantWatchOutcome,
+  ): Promise<boolean> {
+    const res = await this.repo
+      .createQueryBuilder()
+      .update()
+      .set({ resolvedAt: () => 'now()', outcome })
+      .where('id = :id AND resolved_at IS NULL', { id })
+      .execute();
+    return (res.affected ?? 0) > 0;
+  }
+
+  private async notify(row: DueRow): Promise<void> {
+    const n = row.order_number;
+    const from =
+      ORDER_STAGE_LABEL_UZ[row.status_snapshot] ?? row.status_snapshot;
+    const to = ORDER_STAGE_LABEL_UZ[row.status] ?? row.status;
+    // `created_at` mintaqasiz ustun: JS'da o'qilsa UTC deb olinib, Toshkentda
+    // 5 soat ortiq chiqardi («5 soat o'tib», aslida 6 daqiqa). Shuning uchun
+    // farq bazada, sessiya mintaqasida hisoblanadi.
+    const minutes = Math.max(1, Math.round(Number(row.elapsed_min) || 0));
+    const routed: RoutedNotification =
+      row.kind === 'stays'
+        ? {
+            recipientId: row.user_id,
+            category: NotificationCategory.ORDER,
+            type: 'assistant_watch',
+            title: `#${n} hali ham ${from}`,
+            body: `Siz so‘ragan kuzatuv: ${hoursOrMinutes(minutes)} o‘tib ham holat o‘zgarmadi`,
+            data: {
+              msg: 'assistant_watch_stays',
+              orderId: row.order_id,
+              orderNumber: n,
+              url: `/orders/${row.order_id}`,
+              stage: row.status_snapshot,
+              minutes,
+            },
+          }
+        : {
+            recipientId: row.user_id,
+            category: NotificationCategory.ORDER,
+            type: 'assistant_watch',
+            title: `#${n} holati o‘zgardi`,
+            body: `${from} → ${to} · Siz so‘ragan kuzatuv`,
+            data: {
+              msg: 'assistant_watch_changed',
+              orderId: row.order_id,
+              orderNumber: n,
+              url: `/orders/${row.order_id}`,
+              stage: row.status_snapshot,
+              toStage: row.status,
+            },
+          };
+    try {
+      await this.notifications.deliver(row.company_id, [routed], [], null);
+    } catch (err) {
+      // Kuzatuv yopilgan — xabar xatosi qayta urinishga olib kelmasin (takror xabar).
+      this.logger.error(`Kuzatuv xabari yuborilmadi (${row.id})`, err as Error);
+    }
+  }
+}
+
+function hoursOrMinutes(minutes: number): string {
+  return minutes < 60 ? `${minutes} daqiqa` : hoursText(minutes / 60);
+}

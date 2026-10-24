@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'fs';
 import { resolve } from 'path';
 import { UserRole } from '../../../common/enums';
-import { pagesForRole } from './assistant-nav-links';
+import { ASSISTANT_PAGES_MAX, pagesForRole } from './assistant-nav-links';
 
 /**
  * Drift-guard: AI yordamchining zaxira sahifa lug‘ati (`PAGES`) foydalanuvchi
@@ -49,16 +49,16 @@ describe('assistant sahifa lug‘ati ↔ foydalanuvchi menyusi', () => {
   it('haydovchi lug‘ati uning menyusiga mos', () => {
     const driver = pagesForRole(UserRole.DRIVER).map((p) => p.href);
     expect(driver).toEqual(
-      expect.arrayContaining([
-        '/tasks',
-        '/my-cash',
-        '/my-work',
-        '/my-account',
-      ]),
+      expect.arrayContaining(['/tasks', '/my-cash', '/my-work', '/my-account']),
     );
     // Menyuda yo‘q — aytilmasligi kerak. Eski shaxsiy sahifalar «Hisobim»
     // va «Natijalarim» ga birlashtirilgan — lug'atda qaytib kelmasin.
-    for (const old of ['/my-reports', '/my-pay', '/my-penalties', '/my-stats']) {
+    for (const old of [
+      '/my-reports',
+      '/my-pay',
+      '/my-penalties',
+      '/my-stats',
+    ]) {
       expect(driver).not.toContain(old);
     }
     // Yuvuvchi naqd yig‘maydi.
@@ -78,6 +78,17 @@ describe('assistant sahifa lug‘ati ↔ foydalanuvchi menyusi', () => {
         '/cash-handover',
       ]),
     );
+  });
+
+  it('menyu DTO chegarasiga sig‘adi (aks holda har savol 400 bilan rad etiladi)', () => {
+    if (!menuHrefs) return skip();
+    // Butun menyu — har qanday rol menyusining yuqori chegarasi.
+    expect(menuHrefs.size).toBeLessThanOrEqual(ASSISTANT_PAGES_MAX);
+    for (const role of Object.values(UserRole)) {
+      expect(pagesForRole(role).length).toBeLessThanOrEqual(
+        ASSISTANT_PAGES_MAX,
+      );
+    }
   });
 
   it('bir rol ichida sahifa nomlari takrorlanmaydi', () => {

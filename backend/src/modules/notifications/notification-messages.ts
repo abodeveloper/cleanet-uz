@@ -220,6 +220,11 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'vehicle_engine_stopped_sms',
   'vehicle_engine_resumed',
   'vehicle_engine_resumed_sms',
+  // Ertalabki biznes tahlili — rahbar va menejerga (AI yordamchi tekshiruvlari)
+  'business_health_daily',
+  // Xodim AI yordamchidan so'ragan buyurtma kuzatuvi
+  'assistant_watch_stays',
+  'assistant_watch_changed',
   // Ichki tartib-qoidalar yangilandi (izohli va izohsiz variant)
   'rules_updated',
   'rules_updated_note',

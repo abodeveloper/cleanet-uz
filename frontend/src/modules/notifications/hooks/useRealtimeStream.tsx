@@ -8,7 +8,12 @@ import { translate } from '@/i18n/translate';
 import { NotificationToast } from '@/components/notifications/NotificationToast';
 import { authApi } from '@/modules/auth/api/auth.api';
 import { useRenderNotification } from '../lib/render-notification';
-import { resolveNotificationHref } from '../notification-href';
+import {
+  ASSISTANT_ASK_PROMPT_KEY,
+  notificationAssistantAsk,
+  resolveNotificationHref,
+} from '../notification-href';
+import { useAssistantUiStore } from '@/stores/assistant-ui-store';
 import type {
   NotificationStreamEvent,
   OpsStreamTopic,
@@ -198,6 +203,15 @@ export function useRealtimeStream() {
       const notification = event.notification;
       const rendered = renderRef.current(notification);
       const href = resolveNotificationHref(notification.data);
+      const ask = notificationAssistantAsk(notification.data);
+      const open = ask
+        ? () =>
+            useAssistantUiStore
+              .getState()
+              .openChat(translate(ASSISTANT_ASK_PROMPT_KEY[ask]))
+        : href
+          ? () => navigateRef.current(href)
+          : undefined;
 
       toast.custom(
         (id) => (
@@ -212,7 +226,7 @@ export function useRealtimeStream() {
                 : null
             }
             onDismiss={() => toast.dismiss(id)}
-            onOpen={href ? () => navigateRef.current(href) : undefined}
+            onOpen={open}
           />
         ),
         {

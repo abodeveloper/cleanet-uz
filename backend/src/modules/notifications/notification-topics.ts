@@ -35,6 +35,10 @@ export type NotificationTopicKey =
   | 'vehicles'
   | 'rules'
   | 'subscription'
+  // Ertalabki biznes tahlili (AI yordamchi bilan bir xil tekshiruvlar).
+  | 'business_health'
+  // Xodim AI yordamchidan so'ragan buyurtma kuzatuvi (faqat o'ziga).
+  | 'assistant_watch'
   // Mijozlar (tashqi)
   | 'customer_pickup'
   | 'customer_onsite_visit'
@@ -1141,6 +1145,48 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     ],
   },
   {
+    key: 'business_health',
+    audience: 'staff',
+    // SMS yo'q: ro'yxat xabarga sig'maydi, tafsilot AI yordamchida.
+    channels: [
+      NotificationChannel.IN_APP,
+      NotificationChannel.PUSH,
+      NotificationChannel.TELEGRAM,
+    ],
+    examples: [
+      {
+        id: 'business_health_daily',
+        text: 'Ertalabki biznes tahlili: topilgan muammolar ro‘yxati',
+        who: 'Korxona rahbari va menejer',
+        when: 'Har kuni ertalab, eslatmalar soatida — faqat muammo topilgan kuni',
+      },
+    ],
+  },
+  {
+    key: 'assistant_watch',
+    audience: 'staff',
+    // SMS yo'q: bu xodimning o'z ilovadagi iltimosi.
+    channels: [
+      NotificationChannel.IN_APP,
+      NotificationChannel.PUSH,
+      NotificationChannel.TELEGRAM,
+    ],
+    examples: [
+      {
+        id: 'assistant_watch_stays',
+        text: 'Kuzatilayotgan buyurtma hali ham o‘sha holatda',
+        who: 'Kuzatuvni so‘ragan xodimning o‘zi',
+        when: 'AI yordamchiga «#151 30 daqiqa shu holatda tursa xabar ber» deyilgan va vaqt o‘tib holat o‘zgarmagan bo‘lsa',
+      },
+      {
+        id: 'assistant_watch_changed',
+        text: 'Kuzatilayotgan buyurtmaning holati o‘zgardi',
+        who: 'Kuzatuvni so‘ragan xodimning o‘zi',
+        when: 'AI yordamchiga «#151 holati o‘zgarsa xabar ber» deyilgan bo‘lsa (7 kungacha)',
+      },
+    ],
+  },
+  {
     key: 'subscription',
     audience: 'staff',
     // SMS yo'q: obuna xabari korxona rahbariga, u tizim/Telegramda bo'ladi.
@@ -1393,6 +1439,9 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   security_face_rejected: 'security',
 
   rules_updated: 'rules',
+
+  business_health_daily: 'business_health',
+  assistant_watch: 'assistant_watch',
 
   subscription_expiring: 'subscription',
   subscription_expired: 'subscription',

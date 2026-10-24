@@ -18,6 +18,8 @@ export type GeminiGenerateInput = {
   history?: GeminiTurn[];
   /** generateJson: Gemini tuzilmali chiqish sxemasi (OpenAPI to‘plami). */
   responseSchema?: Record<string, unknown>;
+  /** generateText: javob uzunligi chegarasi (tahlil javobi oddiysidan uzun). */
+  maxOutputTokens?: number;
 };
 
 export type GeminiGenerateResult = {
@@ -345,7 +347,7 @@ export class GeminiClient {
           contents,
           generationConfig: {
             temperature: 0.4,
-            maxOutputTokens: 2048,
+            maxOutputTokens: input.maxOutputTokens ?? 2048,
           },
         }),
       });

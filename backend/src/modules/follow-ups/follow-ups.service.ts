@@ -769,6 +769,42 @@ export class FollowUpsService {
     return this.findOneWithRelations(id);
   }
 
+  /**
+   * Qo'ng'iroqni OLDINDAN rejalashtirish — qo'ng'iroq bo'lib o'tmagan.
+   *
+   * `handleOperatorCall` ning «qayta qo'ng'iroq» shoxidan farqi: u yerda
+   * operator mijoz bilan HOZIR gaplashgan, shuning uchun qo'ng'iroq
+   * jurnaliga yozuv tushadi. Bu yerda (AI yordamchi tavsiyasi bilan,
+   * masalan qaytmay qo'ygan mijozga) hech kim gaplashmagan — jurnal yozuvi
+   * soxta dalil bo'lardi. Mijozda ochiq sotuv qo'ng'irog'i bo'lsa yangisi
+   * ochilmaydi (navbatda bir mijoz ikki marta turmasin).
+   */
+  async scheduleSalesCall(
+    input: { customerId: string; scheduledAt: Date; note: string },
+    user: AuthUser,
+  ): Promise<{ scheduled: boolean }> {
+    const companyId = this.tenantService.requireCompanyId();
+    // Boshqa korxona mijozi bo'lsa NotFound — tenant chegarasi.
+    await this.customersService.findOne(input.customerId);
+    const pending = await this.findOldestPendingSalesFollowUp(
+      input.customerId,
+      companyId,
+    );
+    if (pending) return { scheduled: false };
+    await this.followUpRepo.save(
+      this.followUpRepo.create({
+        companyId,
+        customerId: input.customerId,
+        operatorId: user.userId,
+        scheduledAt: input.scheduledAt,
+        notes: input.note.trim().slice(0, 1000) || null,
+        reasonCategory: FollowUpDeferReason.OTHER,
+        status: CustomerFollowUpStatus.PENDING,
+      }),
+    );
+    return { scheduled: true };
+  }
+
   private async getQueueCounts(companyId: string, kind: FollowUpKind) {
     const { todayStart, tomorrowStart } = this.businessDayBounds();
 

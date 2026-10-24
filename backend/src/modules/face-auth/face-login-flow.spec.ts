@@ -25,9 +25,10 @@ describe('Yuz orqali kirish — token faqat bitta joyda beriladi', () => {
     )
       .split('\n')
       .filter((f) => f && !f.endsWith('.spec.ts'));
-    // Mijoz Mini App tokeni — xodim tokeni EMAS: boshqa sir va auditoriya,
-    // xodim strategiyasi uni qabul qilmaydi (pastdagi test).
+    // Mijoz Mini App tokeni va AI amal taklifi — xodim tokeni EMAS: boshqa
+    // sir va auditoriya, xodim strategiyasi ularni qabul qilmaydi (pastda).
     expect(hits.map((f) => f.replace(modules, '')).sort()).toEqual([
+      '/ai-assistant/actions/assistant-action.service.ts',
       '/auth/auth.service.ts',
       '/customer-app/customer-app.service.ts',
     ]);
@@ -39,6 +40,13 @@ describe('Yuz orqali kirish — token faqat bitta joyda beriladi', () => {
     expect(app.match(/signAsync\(/g)).toHaveLength(1);
     expect(app).toMatch(/secret: this\.secret, audience: AUDIENCE/);
     expect(app).toMatch(/this\.secret = `\$\{getJwtSecret\(config\)\}:\$\{AUDIENCE\}`/);
+  });
+
+  it('AI amal tokeni xodim siri bilan IMZOLANMAYDI', () => {
+    const action = src('ai-assistant/actions/assistant-action.service.ts');
+    expect(action.match(/signAsync\(/g)).toHaveLength(1);
+    expect(action).toMatch(/secret: this\.secret,\s*audience: AUDIENCE/);
+    expect(action).toMatch(/this\.secret = `\$\{getJwtSecret\(config\)\}:\$\{AUDIENCE\}`/);
   });
 
   it('yuz servisi token bermaydi', () => {

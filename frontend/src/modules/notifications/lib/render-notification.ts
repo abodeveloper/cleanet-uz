@@ -224,6 +224,21 @@ export function peopleLines(raw: unknown, t: TFn): string[] | null {
   ];
 }
 
+/**
+ * Ertalabki tahlil topilmalari — kodlar (`stuck_stage` …) foydalanuvchi
+ * tilida, har biri o'z qatorida. Noma'lum kod (yangi backend, eski
+ * frontend) tashlab yuboriladi — xom kalit ekranga chiqmasin.
+ */
+export function healthFindingLines(raw: unknown, t: TFn): string[] | null {
+  if (!Array.isArray(raw) || raw.length === 0) return null;
+  const lines = raw
+    .filter((id): id is string => typeof id === 'string')
+    .map((id) => translated(t, `notif.fmt.healthFinding.${id}`))
+    .filter((x): x is string => Boolean(x))
+    .map((label) => `• ${label}`);
+  return lines.length > 0 ? lines : null;
+}
+
 export function useRenderNotification() {
   const { t } = useTranslation();
   const { formatDateTime, formatDateAbsolute } = useFormatDate();
@@ -250,6 +265,13 @@ export function useRenderNotification() {
     if (typeof data.orderNumber === 'number') params.n = data.orderNumber;
     if (typeof data.minutes === 'number') {
       params.remaining = formatRemaining(data.minutes, t);
+    }
+    // Buyurtma holati xom kod (`washing`) bo'lib keladi — nomi foydalanuvchi tilida.
+    for (const key of ['stage', 'toStage'] as const) {
+      const code = data[key];
+      if (typeof code === 'string' && code) {
+        params[key] = translated(t, `orderStatus.${code}`) ?? code;
+      }
     }
     if (typeof data.scheduledAt === 'string') {
       params.when = whenLabel(data.scheduledAt, t, formatDateTime);
@@ -500,12 +522,16 @@ export function useRenderNotification() {
     // qatorida, lavozimi bilan. Vergul bilan tizilgan ismlar bitta
     // xatboshiga o'ralib, kim qayerda tugashi bilinmasdi.
     const people = peopleLines(data.people, t);
+    // Ertalabki tahlil: sonlar qatori, ostida topilmalar ro'yxati.
+    const findings = healthFindingLines(data.findings, t);
     // Shablon to'ldirilmasa (eski yozuvda parametr yo'q) — saqlangan matn.
     const finalLines = people
       ? people
-      : lines.length > 0
-        ? lines
-        : splitLines(n.body);
+      : findings
+        ? [...lines, ...findings]
+        : lines.length > 0
+          ? lines
+          : splitLines(n.body);
 
     return {
       title,

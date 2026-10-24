@@ -10,6 +10,7 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ASSISTANT_PAGES_MAX } from '../tools/assistant-nav-links';
 
 export class AssistantTurnDto {
   @ApiProperty({ enum: ['user', 'assistant'] })
@@ -35,6 +36,14 @@ export class AssistantPageDto {
   @MinLength(1)
   @MaxLength(60)
   label: string;
+}
+
+export class ConfirmAssistantActionDto {
+  @ApiProperty({ description: 'Tasdiq kartasidagi imzolangan taklif' })
+  @IsString()
+  @MinLength(10)
+  @MaxLength(4000)
+  token: string;
 }
 
 export class AskAssistantDto {
@@ -85,7 +94,7 @@ export class AskAssistantDto {
   })
   @IsOptional()
   @IsArray()
-  @ArrayMaxSize(40)
+  @ArrayMaxSize(ASSISTANT_PAGES_MAX)
   @ValidateNested({ each: true })
   @Type(() => AssistantPageDto)
   pages?: AssistantPageDto[];

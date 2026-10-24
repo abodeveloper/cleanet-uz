@@ -66,6 +66,109 @@ Tez tekshirish: `npm run test:knowledge`.
 **Retrieval:** semantik (Gemini embedding) + leksik gibrid. Model default
 `gemini-3.6-flash`; sifat uchun flash > flash-lite.
 
+## AI yordamchi — biznes TAHLILI (muammoni qoida topadi, model emas)
+
+«Qayerda kamchilik bor?» kabi savolga AI ilgari raqamsiz javob berardi:
+reja modeli «nechta/qancha» so'zini topmay ma'lumot so'ramas, mavjud
+tool'lar esa faqat jamlanma edi. Endi `business_health` tool'i
+(`ai-assistant/health/`): 15 ta tekshiruv (sex tiqilishi, kechikkan va'da,
+qayta yuvish xodim kesimida, past baho, bekor qilish, savdo/tushum trendi,
+kassa kamomadi, xodim qo'lidagi pul, qarz, javobsiz pul navbatlari,
+yo'qotish ishlari, javobsiz bot so'rovlari) — har biri o'tgan 30 kun
+bilan SOLISHTIRILADI.
+- SQL — `business-health.service.ts`, HUKM (chegaralar) — sof
+  `business-health-rules.ts`. Model faqat tushuntiradi va tartiblaydi;
+  promptda «ro'yxatda yo'q muammo/raqam/ismni o'ylab topma» qoidasi.
+- Tahlil savoli `ANALYSIS_QUESTION` bilan tanilsa tool MAJBURAN qo'shiladi
+  (reja modeli «kerak emas» desa ham). Oddiy qo'llanma savoli («to'lovda
+  muammo bo'lsa…») tahlilni ishga tushirmaydi.
+- Kichik namunada foiz hukm qilinmaydi (1 tadan 1 tasi «100%» emas).
+- Muammosiz sohalar va yiqilgan tekshiruvlar ham aytiladi — aks holda
+  model bo'shliqni o'zi to'ldiradi.
+- Pul sohasi faqat rahbarga (`HEALTH_AREAS_BY_ROLE`); havolalar rahbar
+  MENYUSIDAGI sahifa bo'lishi shart (guard).
+Yangi tekshiruv: judge funksiyasi + testi, SQL metodi, `checks()` ro'yxati.
+Guardlar: `health/business-health-rules.spec.ts`,
+`tools/assistant-tool-planner.spec.ts` («biznes tahlili savoli»).
+**Chuqurlashtirish tsikli — topilmadan SABABGA** (`AiAssistantService.drillDown`,
+`AssistantToolPlannerService.followUp`). Tahlil yoki «nega?» savolida
+natijadan keyin ko'pi bilan 2 qadam (25 s byudjet ichida) yana tool
+olinadi. Ikki manba: natijaning o'zi taklif qilgani (`suggest`, aniq
+xarita `FINDING_DRILLDOWN`: kechikish → `problem_orders`, kassa kamomadi →
+`cash_close_history` …) va model tanlovi. Model yiqilsa ham birinchisi
+bilan davom etadi; olingan va rolga ruxsatsiz tool qaytarilmaydi.
+Chuqurlashtiruvchi tool'lar: `problem_orders`, `rewash_breakdown`,
+`cash_close_history`, `lapsed_customers` (SQL — `business-insights.service.ts`)
+va mavjud hisobotlardan `staff_performance` (`getWorkforce`, ish haqi faqat
+rahbarga), `services_report`, `pnl_report` — raqamlar hisobot sahifalari
+bilan BIR XIL. Frontend kutish vaqti 90 s (`ASK_TIMEOUT_MS`).
+**Ertalabki tahlil xabari** (`health/business-health-notifier.service.ts`,
+tur va mavzu `business_health_daily` / `business_health`). Har 10 daqiqalik
+tikda korxona `day_reminder_hour` soatidan keyingi 3 soat ichida, kuniga
+BIR marta (kalit `healthDaily:<korxona>:<sana>` — `reminder_key` butun
+jadval bo'yicha unikal). Rahbar va menejerga — har biriga O'Z rolining
+tahlili (menejerda pul yo'q). FAQAT `critical`/`warning` topilma bo'lsa
+yuboriladi: har kungi «hammasi joyida» shovqin bo'lardi. Model
+chaqirilmaydi — chat bilan AYNAN bir qoidalar, bepul. Kuzatuvchi nusxasi
+(`watch`, «muammo» darajasi). Ilovada topilmalar kod bo'lib keladi
+(`data.findings`) va `notif.fmt.healthFinding.<id>` bilan to'rt tilda
+chiziladi (`healthFindingLines`). Bosilganda sahifaga emas, AI ga:
+`data.ask = 'health'` → web'da chat `assistant.healthPrompt` bilan ochiladi
+(qo'ng'iroq ham, toast ham), mobilda `/assistant?ask=health`. Yangi topilma
+qo'shsang `healthFinding` ga to'rt tilda nom yoz (guard tekshiradi).
+Guardlar: `health/business-health-notifier.spec.ts`,
+`frontend/src/modules/notifications/business-health-notification.spec.ts`.
+**AI amallari — TAKLIF, bajarish faqat TASDIQDAN keyin** (`ai-assistant/actions/`).
+Amal so'ralgan savolda (`ACTION_QUESTION`) model amalni taklif qiladi,
+server uni tekshiradi (rol, korxona huquqi, buyurtma holati) va IMZOLANGAN
+token bilan tasdiq kartasi qaytaradi; «Bajarish» → `POST
+/ai/assistant/actions/confirm` → ODDIY servis metodi (`OrdersService.setUrgent`,
+`FollowUpsService.scheduleSalesCall`) — ekrandagi bilan bir xil huquq va
+jurnal. Token = taklifning o'zi (bazada holat yo'q): `sub` (faqat o'sha
+xodim), `cid`, parametrlar; sir `JWT_SECRET:ai-action`, 15 daqiqa; rol
+bajarishda QAYTA tekshiriladi. Model ixtiyoriy id o'ylab topa olmaydi:
+buyurtma/mijoz faqat savoldagi raqam yoki shu javob uchun olingan
+ma'lumotdan (sxemada `enum`). Hozircha IKKI amal va ikkalasi ham pulga
+tegmaydi: `mark_urgent`, `schedule_call` (≤10 mijoz). Pul amallari alohida
+qaror bilan. `scheduleSalesCall` qo'ng'iroq JURNALIGA yozmaydi — hech kim
+gaplashmagan, yozuv soxta dalil bo'lardi; mijozda ochiq sotuv qo'ng'irog'i
+bo'lsa yangisi ochilmaydi. Amal so'ralgan javob keshlanmaydi. Karta matni
+web va mobil uchun BITTA (`frontend/src/modules/ai-assistant/actions.ts`),
+web kartasi holati suhbat tarixida saqlanadi. Yangi amal: turi va rollari
+`assistant-actions.ts`, tekshiruv `validate`, bajarish `confirm`, karta
+matni to'rt tilda (`assistant.actions.*`).
+**Aniq so'rov MODELSIZ ishlaydi:** «shoshilinch» niyati (`URGENT_INTENT`) va
+savoldagi buyurtma raqami bo'lsa karta model javobini kutmay quriladi —
+Gemini kvotasi tugaganda (429) taklif butunlay yo'qolib, AI «taklif qila
+olmadim» deb sababsiz javob bergan edi. Karta chiqmasa SABAB promptga
+tushadi (`ProposeOutcome.rejected`: huquq yo'q, raqam aytilmagan, topilmadi,
+allaqachon shoshilinch, yopilgan) va AI aynan shuni aytadi. Guardlar:
+`actions/assistant-action.spec.ts`, `frontend/src/modules/ai-assistant/actions.spec.ts`.
+**Buyurtma KUZATUVI — `watch_order`** («#151 30 daqiqa shu holatda tursa
+xabar ber», «#151 holati o'zgarsa xabar ber»). Jadval `assistant_watches`
+(`AssistantWatchService`, migratsiya `1792755000000`): tasdiqda buyurtma
+holati MUZLATILADI, har daqiqada tekshiriladi va kuzatuv ATOMAR yopiladi
+(`resolved_at IS NULL` sharti — ikki jarayon bir xabarni ikki marta
+yubormaydi). `stays` — vaqti kelib holat o'sha bo'lsa xabar, o'tib ketgan
+bo'lsa jim (`passed`); `changes` — holat o'zgarishi bilan, 7 kungacha.
+Muddat 5 daqiqa … 7 kun; chegaradan tashqari so'rov kartada AYTILADI
+(«1 daqiqa» → 5). Tur va muddat xodimning O'Z so'zidan (`parseWatchRequest`;
+«o'tsa» ATAYLAB «o'zgarsa» emas: «30 daqiqa o'tsa ham…» — `stays`). Xabar
+(`assistant_watch`, mavzu `assistant_watch`) FAQAT so'raganga va
+`watch` darajasisiz — bu uning o'z iltimosi, shaxsiy sozlama o'chirmaydi.
+Bir odamda bitta buyurtmaga bitta ochiq kuzatuv (yangisi — `replaced`).
+O'tgan vaqt bazada hisoblanadi: `created_at` mintaqasiz, JS'da o'qilsa
+Toshkentda 5 soat ortiq chiqqan. Guard: `actions/assistant-watch.spec.ts`.
+
+**Kengaytirilgan panel** — kompyuterda sarlavhadagi tugma (`expanded`,
+`assistant-ui-store`, eslab qolinadi): o'ngda yuqoridan pastgacha, eni
+44rem, chap tomonda sahifa ko'rinib turadi (javobdagi havolaga o'tib
+qaytish oson). To'liq ekran ATAYLAB emas — sahifani yopib qo'yardi.
+Telefonda tugma yo'q: u yerda panel allaqachon to'liq ekran.
+Tasdiq kartasida KUTAYOTGANI ajralib turadi, hal bo'lgani sokin — ikkalasi
+bir xil yashil bo'lganda qaysi biri bosilishini kutayotgani bilinmasdi.
+Keyingi bosqich: pul amallari (qaror kerak).
+
 ## AI yordamchi sahifa lug'ati ↔ marshrutlar
 
 **Yagona haqiqat manbasi — foydalanuvchi MENYUSI** (`role-access.ts` →

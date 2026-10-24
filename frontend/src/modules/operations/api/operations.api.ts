@@ -23,6 +23,8 @@ export type LogisticsOrderCard = {
   step: LogisticsStep;
   driverId: string | null;
   urgency: OpsUrgency;
+  /** Kelishilgan VAQT o'tgan — `urgency` esa kun bo'yicha. */
+  late: boolean;
   orphan?: boolean;
   /** Joriy qadam boshlangan payt — «qancha vaqtdan beri». */
   since: string | null;

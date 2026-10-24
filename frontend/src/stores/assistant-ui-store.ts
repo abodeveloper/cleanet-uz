@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import type { AssistantActionCard } from '@/modules/ai-assistant/actions';
 
 export type AssistantChatMessage = {
   id: string;
@@ -12,6 +13,8 @@ export type AssistantChatMessage = {
     label: string;
     kind: 'order' | 'customer' | 'page';
   }>;
+  /** AI taklif qilgan amallar (tasdiq kartasi) va ularning holati. */
+  actions?: AssistantActionCard[];
 };
 
 export type AssistantThread = {
@@ -27,6 +30,12 @@ const MAX_THREADS = 10;
 
 type AssistantUiState = {
   open: boolean;
+  /**
+   * Kompyuterda kengaytirilgan panel (o'ngda to'liq balandlik). Tahlil
+   * javoblari uzun — tor oynada o'qilmasdi. Tanlov eslab qolinadi.
+   */
+  expanded: boolean;
+  toggleExpanded: () => void;
   draftMessage: string | null;
   draftTick: number;
   ownerKey: string | null;
@@ -40,6 +49,12 @@ type AssistantUiState = {
   startNewThread: () => void;
   openThread: (id: string) => void;
   removeThread: (id: string) => void;
+  /** Tasdiq kartasi holatini yangilash (bajarildi / bekor / xato). */
+  updateAction: (
+    messageId: string,
+    token: string,
+    patch: Pick<AssistantActionCard, 'state' | 'note'>,
+  ) => void;
   clearAll: () => void;
 };
 
@@ -89,6 +104,8 @@ export const useAssistantUiStore = create<AssistantUiState>()(
   persist(
     (set, get) => ({
       open: false,
+      expanded: false,
+      toggleExpanded: () => set((s) => ({ expanded: !s.expanded })),
       draftMessage: null,
       draftTick: 0,
       ownerKey: null,
@@ -177,6 +194,26 @@ export const useAssistantUiStore = create<AssistantUiState>()(
         set((s) =>
           (s.threads ?? []).some((t) => t.id === id) ? { activeId: id } : {},
         ),
+      updateAction: (messageId, token, patch) =>
+        set((s) => ({
+          threads: (s.threads ?? []).map((thread) =>
+            thread.messages.some((m) => m.id === messageId)
+              ? {
+                  ...thread,
+                  messages: thread.messages.map((m) =>
+                    m.id === messageId
+                      ? {
+                          ...m,
+                          actions: m.actions?.map((a) =>
+                            a.token === token ? { ...a, ...patch } : a,
+                          ),
+                        }
+                      : m,
+                  ),
+                }
+              : thread,
+          ),
+        })),
       removeThread: (id) =>
         set((s) => {
           const ownerKey = s.ownerKey || '';
@@ -207,6 +244,7 @@ export const useAssistantUiStore = create<AssistantUiState>()(
       name: 'cleanet-assistant-thread',
       version: 1,
       partialize: (s) => ({
+        expanded: s.expanded,
         ownerKey: s.ownerKey,
         threads: s.threads,
         activeId: s.activeId,
@@ -218,10 +256,11 @@ export const useAssistantUiStore = create<AssistantUiState>()(
         const ownerKey = (p.ownerKey as string | null) ?? null;
         const updatedAt = (p.updatedAt as number | undefined) ?? Date.now();
         if (!messages.length) {
-          return { ownerKey, threads: [], activeId: null };
+          return { expanded: false, ownerKey, threads: [], activeId: null };
         }
         const id = newId();
         return {
+          expanded: false,
           ownerKey,
           threads: [
             {

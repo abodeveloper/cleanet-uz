@@ -175,6 +175,10 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   attendance_late: AlarmClock,
   attendance_early_leave: AlarmClock,
   attendance_absent: CalendarX,
+  // Ertalabki biznes tahlili — AI yordamchi tugmasi bilan bir xil belgi.
+  business_health_daily: Sparkles,
+  // AI yordamchidan so'ralgan buyurtma kuzatuvi.
+  assistant_watch: Sparkles,
   attendance_review_pending: MapPin,
   attendance_face_rejected: ShieldAlert,
   attendance_reminder: AlarmClock,
@@ -244,6 +248,8 @@ const TYPE_TONE: Partial<Record<string, NotificationTone>> = {
   attendance_late: 'warning',
   attendance_early_leave: 'warning',
   attendance_absent: 'danger',
+  business_health_daily: 'warning',
+  assistant_watch: 'info',
   attendance_review_pending: 'warning',
   attendance_face_rejected: 'danger',
   attendance_reminder: 'warning',

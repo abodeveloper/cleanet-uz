@@ -37,6 +37,7 @@ import { boardVisit, type BoardVisit } from '../driver-tracking/order-visit-rule
 import {
   driverPresence,
   driverTaskStep,
+  isLate,
   isOnHand,
   legacyStage,
   logisticsAttention,
@@ -195,6 +196,12 @@ export class OperationsService {
       /** Eski mijozlar uchun uch bosqich (`legacyStage`). */
       stage: 'pool' | 'assigned' | 'en_route';
       urgency: Urgency;
+      /**
+       * Kelishilgan VAQT o'tib ketgan. `urgency` kun bo'yicha (kechikkan =
+       * kechagi), logistikada esa soat muhim: 14:00 ga va'da qilingan olib
+       * kelish 16:00 da allaqachon kechikkan.
+       */
+      late: boolean;
       /** Faol haydovchilar ro‘yxatida yo‘q (o‘chirilgan / topilmadi). */
       orphan: boolean;
       /** Joriy qadam boshlangan payt (`stepSince`). */
@@ -234,6 +241,7 @@ export class OperationsService {
         driverId: task.driverId,
         stage: legacyStage(task),
         urgency: deadlineUrgencyOf(deadline),
+        late: isLate(task, deadline, now),
         orphan,
         since: stepSince(task, o)?.toISOString() ?? null,
         customerLat:
@@ -450,7 +458,7 @@ export class OperationsService {
       step: c.step,
       since: c.since ? new Date(c.since) : null,
       deadlineAt: c.deadlineAt ? new Date(c.deadlineAt) : null,
-      overdue: c.urgency === 'overdue',
+      overdue: c.late,
     });
     const attention = logisticsAttention({
       now,
@@ -547,6 +555,8 @@ export class OperationsService {
            FROM orders
           WHERE company_id = $1 AND fulfillment_mode::text = $3 AND pickup_mode::text = $4
             AND driver_id IS NOT NULL AND picked_up_at >= $2
+            -- Sexga topshirilgan, lekin qabul tasdiqlanmagan — hali «bajarildi» emas.
+            AND NOT (status::text = 'pending_intake' AND intake_reason::text = 'pickup')
           GROUP BY driver_id
          UNION ALL
          SELECT delivery_driver_id, 'delivery', COUNT(*)::int

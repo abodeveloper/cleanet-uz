@@ -8,7 +8,12 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
     name: 'dashboard_summary',
     description:
       'Bosh sahifa KPI: jami/ochiq buyurtmalar, bugungi ko‘rsatkichlar, mijozlar, daromad, qarz, kechilgan.',
-    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR, UserRole.CASHIER],
+    allowedRoles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+      UserRole.CASHIER,
+    ],
   },
   {
     name: 'finance_summary',
@@ -39,7 +44,8 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
       UserRole.PACKAGER,
       UserRole.ON_SITE_WASHER,
       UserRole.DRIVER,
-      UserRole.MANAGER, UserRole.OPERATOR,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
       UserRole.CASHIER,
     ],
     defaultPeriod: DateRangePeriod.THIS_MONTH,
@@ -49,7 +55,8 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
     description:
       'Vazifalar doskasi xulosasi: navbat, haydovchi/sex/joyida vazifalar soni (rolga qarab).',
     allowedRoles: [
-      UserRole.COMPANY_ADMIN, UserRole.MANAGER,
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
       UserRole.OPERATOR,
       UserRole.CASHIER,
       UserRole.DRIVER,
@@ -65,7 +72,8 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
       'Savolda buyurtma raqami bo‘lsa («#123», «123-buyurtma kechikmoqda») ishlating; params.orderRef — raqam. ' +
       'Ko‘p buyurtma bo‘yicha son/holat kerak bo‘lsa — pending_orders.',
     allowedRoles: [
-      UserRole.COMPANY_ADMIN, UserRole.MANAGER,
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
       UserRole.OPERATOR,
       UserRole.CASHIER,
       UserRole.DRIVER,
@@ -136,7 +144,74 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
     description:
       'Ochiq buyurtmalar: holat bo‘yicha soni, kechikkan yetkazishlar, 7+ kun ochiq, express navbat. ' +
       '«Ochiq buyurtmalar», «kechikkan yetkazish», «navbatda nechta» savollariga.',
-    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR, UserRole.CASHIER],
+    allowedRoles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+      UserRole.CASHIER,
+    ],
+  },
+  {
+    name: 'business_health',
+    description:
+      'Biznes salomatligi TEKSHIRUVI: sexdagi tiqilish, kechikkan va’dalar, qayta yuvish (xodim kesimida), ' +
+      'past baho, bekor qilish, savdo/tushum trendi, kassa kamomadi, xodim qo‘lidagi pul, qarz, javobsiz ' +
+      'so‘rovlar, yo‘qotishlar — har biri o‘tgan 30 kun bilan solishtirilgan. «Qayerda kamchilik/muammo», ' +
+      '«biznes qanday ketyapti», «tahlil qil», «nima yomon», «nimani yaxshilash kerak» savollariga — DOIM shu.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+  },
+  // ─── Chuqurlashtirish: muammoning SABABI (kim, qaysi buyurtma, qaysi kun) ───
+  {
+    name: 'problem_orders',
+    description:
+      'Muddati o‘tgan ochiq buyurtmalar RO‘YXATI: raqam, bosqich, necha soat kechikkan, mijoz, xodim, ' +
+      'oxirgi o‘zgarish. «Qaysi buyurtmalar kechikyapti», «qayerda qotgan» savollariga yoki kechikish topilganda.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
+  },
+  {
+    name: 'rewash_breakdown',
+    description:
+      'Qayta yuvish SABABLARI: sabab (dog‘, hid, chang…), xizmat va yuvuvchi kesimida, oxirgi 30 kun. ' +
+      'Qayta yuvish yoki sifat muammosi topilganda.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+  },
+  {
+    name: 'staff_performance',
+    description:
+      'Xodimlar samaradorligi: har xodim ishi, qayta yuvish %, o‘z vaqtida yetkazish %, buyurtma/bekor, ' +
+      'yig‘gan pul. «Kim yaxshi/yomon ishlayapti», «xodimlarni solishtir» savollariga. params: period.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+    defaultPeriod: DateRangePeriod.LAST30,
+  },
+  {
+    name: 'services_report',
+    description:
+      'Xizmatlar kesimi: har xizmat tushumi, ulushi, o‘rtacha narxi, qayta yuvish %. ' +
+      '«Qaysi xizmat ko‘p pul keltiradi», «narxlar» savollariga. params: period.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+    defaultPeriod: DateRangePeriod.LAST30,
+  },
+  {
+    name: 'pnl_report',
+    description:
+      'Foyda va zarar: tushum, chiqim toifalari, foyda, marja, chegirma, kechish, bekor qilish zarari, ' +
+      'kassa kamomadi. «Foyda qayerga ketyapti», «xarajat ko‘p» savollariga. params: period.',
+    allowedRoles: [UserRole.COMPANY_ADMIN],
+    defaultPeriod: DateRangePeriod.LAST30,
+  },
+  {
+    name: 'cash_close_history',
+    description:
+      'Kassa farq bilan yopilgan kunlar: sana, kassa, summa, kim yopdi, sabab (30 kun). ' +
+      'Kassa kamomadi topilganda yoki «kassadan pul yo‘qolyapti» savoliga.',
+    allowedRoles: [UserRole.COMPANY_ADMIN],
+  },
+  {
+    name: 'lapsed_customers',
+    description:
+      'Qaytmay qo‘ygan doimiy mijozlar (2+ buyurtma, oxirgisi 60–365 kun oldin) va ular keltirgan pul. ' +
+      'Savdo kamayganda yoki «mijozlar ketyapti» savoliga.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
   },
 ];
 

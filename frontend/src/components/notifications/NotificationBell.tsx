@@ -23,6 +23,11 @@ import type {
 } from '@/modules/notifications';
 import { useRenderNotification } from '@/modules/notifications';
 import {
+  ASSISTANT_ASK_PROMPT_KEY,
+  notificationAssistantAsk,
+} from '@/modules/notifications/notification-href';
+import { useAssistantUiStore } from '@/stores/assistant-ui-store';
+import {
   isUrgentNotification,
   notificationIcon,
   notificationTone,
@@ -238,6 +243,7 @@ function NotificationTrigger({
 export function NotificationBell({ className }: { className?: string }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const openChat = useAssistantUiStore((s) => s.openChat);
   const [open, setOpen] = useState(false);
   const isMobile = useMediaQuery('(max-width: 1023px)');
 
@@ -251,6 +257,13 @@ export function NotificationBell({ className }: { className?: string }) {
 
   const handleClick = (n: AppNotification) => {
     if (!n.isRead) markRead.mutate(n.id);
+    // Ertalabki tahlil — AI yordamchi shu savol bilan ochiladi va darhol javob beradi.
+    const ask = notificationAssistantAsk(n.data);
+    if (ask) {
+      setOpen(false);
+      openChat(t(ASSISTANT_ASK_PROMPT_KEY[ask]));
+      return;
+    }
     const url = typeof n.data?.url === 'string' ? n.data.url : null;
     if (url) {
       setOpen(false);

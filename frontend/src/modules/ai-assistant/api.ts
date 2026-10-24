@@ -1,4 +1,5 @@
 import { api, type PaginatedResponse } from '@/api';
+import type { AssistantActionProposal, AssistantActionResult } from './actions';
 
 export interface AssistantTurn {
   role: 'user' | 'assistant';
@@ -30,6 +31,8 @@ export interface AskAssistantResponse {
     kind: 'order' | 'customer' | 'page';
   }>;
   triedModels?: string[];
+  /** AI taklif qilgan amallar — tasdiq kartasi; bosilmaguncha bajarilmaydi. */
+  actions?: AssistantActionProposal[];
   /** Javob keshdan olindi (qo‘llanma savoli, Gemini ga chiqilmadi). */
   cached?: boolean;
 }
@@ -73,8 +76,11 @@ export interface AiAssistantLogStats {
   byPage: Array<{ pagePath: string; count: number }>;
 }
 
-/** AI so‘rovi uzoq davom etadi, lekin cheksiz kutish spinnerda qotib qolmasin. */
-const ASK_TIMEOUT_MS = 60_000;
+/**
+ * AI so‘rovi uzoq davom etadi (tahlil bir necha qadamda ma'lumot oladi),
+ * lekin cheksiz kutish spinnerda qotib qolmasin.
+ */
+const ASK_TIMEOUT_MS = 90_000;
 
 export const aiAssistantApi = {
   ask: (data: AskAssistantPayload) =>
@@ -82,6 +88,11 @@ export const aiAssistantApi = {
       .post<AskAssistantResponse>('/ai/assistant/ask', data, {
         timeout: ASK_TIMEOUT_MS,
       })
+      .then((r) => r.data),
+
+  confirmAction: (token: string) =>
+    api
+      .post<AssistantActionResult>('/ai/assistant/actions/confirm', { token })
       .then((r) => r.data),
 
   test: () =>

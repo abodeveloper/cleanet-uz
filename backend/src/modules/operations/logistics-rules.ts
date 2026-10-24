@@ -123,6 +123,24 @@ export function legacyStage(
   return 'en_route';
 }
 
+/**
+ * Kelishilgan vaqt o'tib ketganmi — faqat mijoz oldidagi ish hali
+ * QILINMAGAN bo'lsa. Olib kelishda gilam mashinaga olingach (yoki sexga
+ * topshirilgach) olib kelish vaqti endi ahamiyatsiz; qaytarilgan
+ * yetkazish ham mijoz oldida yopilgan. Ular «kechikkan» bo'lib qolsa,
+ * sexga topshirib qo'ygan haydovchi «2 soat kechikdi» deb ko'rinardi.
+ */
+export function isLate(
+  t: DriverTaskStep,
+  deadline: Date | null,
+  now: Date,
+): boolean {
+  if (!deadline || deadline.getTime() >= now.getTime()) return false;
+  if (t.phase === 'pickup')
+    return t.step !== 'in_van' && t.step !== 'handed_over';
+  return t.step !== 'returning';
+}
+
 /** Gilam JISMONAN haydovchida — qadam uning qo'lida, mashinada yoki yo'lda. */
 export function isOnHand(t: DriverTaskStep): boolean {
   return t.step !== 'pool' && t.step !== 'assigned';
@@ -240,6 +258,7 @@ export type AttentionOrder = {
   step: DriverTaskStep['step'];
   since: Date | null;
   deadlineAt: Date | null;
+  /** Kelishilgan vaqt o'tgan (soat bo'yicha, kun bo'yicha emas). */
   overdue: boolean;
 };
 

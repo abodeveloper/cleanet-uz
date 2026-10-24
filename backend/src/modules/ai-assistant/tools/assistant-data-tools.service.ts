@@ -24,7 +24,25 @@ import type {
   AssistantToolParams,
   AssistantToolResult,
 } from './assistant-tool.types';
-import { customerNavLink, orderNavLink } from './assistant-nav-links';
+import {
+  customerNavLink,
+  orderNavLink,
+  pagesForRole,
+} from './assistant-nav-links';
+import { BusinessHealthService } from '../health/business-health.service';
+import {
+  BusinessInsightsService,
+  type InsightResult,
+} from '../health/business-insights.service';
+import { ROLE_LABELS } from './role-labels';
+import { formatSom } from '../../../common/utils/money.util';
+import { EXPENSE_CATEGORY_LABEL_UZ } from '../../notifications/notification-actor';
+import { UserRole } from '../../../common/enums';
+import {
+  drillDownsFor,
+  formatHealthReport,
+  hoursText,
+} from '../health/business-health-rules';
 
 @Injectable()
 export class AssistantDataToolsService {
@@ -37,6 +55,8 @@ export class AssistantDataToolsService {
     private readonly orderQuery: OrderQueryService,
     private readonly customers: CustomersService,
     private readonly expenses: ExpensesService,
+    private readonly health: BusinessHealthService,
+    private readonly insights: BusinessInsightsService,
   ) {}
 
   /** Foydalanuvchi roli va korxona kontekstida tool'larni bajaradi. */
@@ -76,6 +96,7 @@ export class AssistantDataToolsService {
           ok: true,
           summary: payload.summary,
           links: payload.links,
+          suggest: payload.suggest,
         });
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -149,7 +170,11 @@ export class AssistantDataToolsService {
   private async executeOne(
     user: AuthUser,
     call: AssistantToolCall,
-  ): Promise<{ summary: string; links?: AssistantNavLink[] }> {
+  ): Promise<{
+    summary: string;
+    links?: AssistantNavLink[];
+    suggest?: AssistantDataToolName[];
+  }> {
     switch (call.name) {
       case 'dashboard_summary':
         return {
@@ -191,7 +216,9 @@ export class AssistantDataToolsService {
       }
       case 'tasks_summary':
         return {
-          summary: this.summarizeTasks(await this.orderQuery.getTasksSummary(user)),
+          summary: this.summarizeTasks(
+            await this.orderQuery.getTasksSummary(user),
+          ),
         };
       case 'order_lookup': {
         const ref = call.params?.orderRef?.trim();
@@ -315,12 +342,168 @@ export class AssistantDataToolsService {
             await this.orderQuery.getPendingOrdersSummary(),
           ),
         };
+      case 'business_health': {
+        const report = await this.health.run(user.role);
+        const pages = pagesForRole(user.role);
+        const label = (href: string) =>
+          pages.find((p) => p.href === href)?.label;
+        const summary = formatHealthReport(
+          report.findings,
+          report.checkedAreas,
+          label,
+        );
+        return {
+          summary: report.failedChecks.length
+            ? `${summary}\nTekshirib bo‘lmadi (ma'lumot olinmadi): ${report.failedChecks.join(', ')}.`
+            : summary,
+          suggest: drillDownsFor(report.findings).filter(
+            (n): n is AssistantDataToolName => this.isValidToolName(n),
+          ),
+        };
+      }
+      case 'problem_orders':
+        return this.insightPayload(await this.insights.problemOrders());
+      case 'rewash_breakdown':
+        return this.insightPayload(await this.insights.rewashBreakdown());
+      case 'cash_close_history':
+        return this.insightPayload(await this.insights.cashCloseHistory());
+      case 'lapsed_customers':
+        return this.insightPayload(await this.insights.lapsedCustomers());
+      case 'staff_performance': {
+        const period = this.resolvePeriod(call.name, call.params);
+        return {
+          summary: this.summarizeStaff(
+            await this.reports.getWorkforce({ period }),
+            period,
+            // Ish haqi — faqat rahbarga (menejerda ish haqi sahifasi yo‘q).
+            user.role === UserRole.COMPANY_ADMIN,
+          ),
+        };
+      }
+      case 'services_report': {
+        const period = this.resolvePeriod(call.name, call.params);
+        return {
+          summary: this.summarizeServices(
+            await this.reports.getServicesReport({ period }),
+            period,
+          ),
+        };
+      }
+      case 'pnl_report': {
+        const period = this.resolvePeriod(call.name, call.params);
+        return {
+          summary: this.summarizePnl(
+            await this.reports.getPnl({ period }),
+            period,
+          ),
+        };
+      }
       default: {
         // `call.name` bu yerda `never` — switch to‘liq qamrab olingan.
         const unknownName: string = call.name;
         throw new Error(`Noma’lum tool: ${unknownName}`);
       }
     }
+  }
+
+  private insightPayload(r: InsightResult): {
+    summary: string;
+    links?: AssistantNavLink[];
+  } {
+    const links = [
+      ...(r.orders ?? [])
+        .slice(0, 3)
+        .map((o) => orderNavLink(o.id, o.orderNumber)),
+      ...(r.customers ?? [])
+        .slice(0, 3)
+        .map((c) => customerNavLink(c.id, c.name)),
+    ];
+    return { summary: r.summary, links: links.length ? links : undefined };
+  }
+
+  private summarizeStaff(
+    w: Awaited<ReturnType<ReportsService['getWorkforce']>>,
+    period: DateRangePeriod,
+    showPay: boolean,
+  ): string {
+    const active = w.rows.filter(
+      (r) =>
+        Number(r.workCount) > 0 ||
+        r.itemsCounted + r.itemsReturned > 0 ||
+        r.pickupCount + r.deliveryCount > 0 ||
+        r.orderCount > 0 ||
+        r.paymentsRecorded > 0,
+    );
+    if (active.length === 0)
+      return `Xodimlar ishi (davr: ${period}): faol xodim yo‘q.`;
+    const lines = active.slice(0, 15).map((r) => {
+      const parts = [
+        r.itemsCounted + r.itemsReturned > 0
+          ? `buyum ${r.itemsCounted}, qayta yuvish ${r.rewashRate}%`
+          : '',
+        r.pickupCount > 0 ? `olib kelgan ${r.pickupCount}` : '',
+        r.deliveryCount > 0
+          ? `yetkazgan ${r.deliveryCount}${r.onTimeRate !== null ? ` (o‘z vaqtida ${r.onTimeRate}%)` : ''}`
+          : '',
+        r.orderCount > 0
+          ? `buyurtma ochgan ${r.orderCount}, bekor ${r.ordersCancelled}`
+          : '',
+        Number(r.cashCollected) > 0
+          ? `yig‘gan pul ${formatSom(r.cashCollected)}`
+          : '',
+        r.paymentsRecorded > 0
+          ? `to‘lov qabul qilgan ${r.paymentsRecorded} ta`
+          : '',
+        showPay && Number(r.earned) > 0
+          ? `ish haqi ${formatSom(r.earned)}`
+          : '',
+      ].filter(Boolean);
+      const role = ROLE_LABELS[r.role] ?? r.role;
+      return `- ${this.safeText(r.workerName, 40)} (${role}): ${parts.join(', ')}`;
+    });
+    return [`Xodimlar ishi (davr: ${period}):`, ...lines].join('\n');
+  }
+
+  private summarizeServices(
+    s: Awaited<ReturnType<ReportsService['getServicesReport']>>,
+    period: DateRangePeriod,
+  ): string {
+    const rows = s.rows.filter((r) => r.itemCount > 0 || Number(r.revenue) > 0);
+    if (rows.length === 0) return `Xizmatlar (davr: ${period}): ma'lumot yo‘q.`;
+    return [
+      `Xizmatlar (davr: ${period}), jami tushum ${formatSom(s.totalRevenue)}:`,
+      ...rows
+        .slice(0, 12)
+        .map(
+          (r) =>
+            `- ${this.safeText(r.name, 40)}: tushum ${formatSom(r.revenue)} (${r.share}%), ` +
+            `${r.itemCount} ta buyum, o‘rtacha narx ${formatSom(r.avgPrice)}, qayta yuvish ${r.rewashRate}%`,
+        ),
+    ].join('\n');
+  }
+
+  private summarizePnl(
+    p: Awaited<ReturnType<ReportsService['getPnl']>>,
+    period: DateRangePeriod,
+  ): string {
+    const cats = (p.expensesByCategory ?? [])
+      .slice(0, 6)
+      .map(
+        (c) =>
+          `${EXPENSE_CATEGORY_LABEL_UZ[c.category] ?? c.category}: ${formatSom(c.total)}`,
+      )
+      .join(', ');
+    return [
+      `Foyda va zarar (davr: ${period}):`,
+      `- Tushum: ${formatSom(p.revenue)}, chiqim: ${formatSom(p.totalExpenses)}`,
+      `- Foyda: ${formatSom(p.profit)}, marja: ${p.margin}%`,
+      cats ? `- Chiqim toifalari: ${cats}` : '',
+      `- Chegirmalar: ${formatSom(p.discounts)}, kechishlar: ${formatSom(p.totalWaived)}, bekor qilish zarari: ${formatSom(p.cancelLoss)}`,
+      `- Kassa kamomadi: ${formatSom(p.cashShortage)}, ortiqcha: ${formatSom(p.cashSurplus)}`,
+      `- Mijozlar qarzi: ${formatSom(p.debt)}`,
+    ]
+      .filter(Boolean)
+      .join('\n');
   }
 
   private customerLinksFromRows(
@@ -538,7 +721,8 @@ export class AssistantDataToolsService {
     }
     if (o.stageElapsedMinutes != null && o.stageElapsedMinutes >= 60) {
       lines.push(
-        `- Joriy bosqichda: ~${Math.round(o.stageElapsedMinutes / 60)} soat`,
+        // «171 soat» emas, «7 kun 3 soat» — model raqamni shundayligicha ko'chiradi.
+        `- Joriy bosqichda: ~${hoursText(o.stageElapsedMinutes / 60)}`,
       );
     }
     if (o.delayHints?.length) {

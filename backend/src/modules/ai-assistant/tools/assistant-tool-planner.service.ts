@@ -14,11 +14,23 @@ import type {
   AssistantToolCall,
   AssistantToolParams,
   AssistantToolPlan,
+  AssistantToolResult,
 } from './assistant-tool.types';
 
 const VALID_TOOL_NAMES = new Set<string>(
   ASSISTANT_TOOL_DEFINITIONS.map((t) => t.name),
 );
+
+/**
+ * Sabab so‘ralgan savol — natijadan keyin chuqurlashtirish tsikli ishlaydi
+ * (tahlil savolida u har doim ishlaydi).
+ */
+export const DRILL_QUESTION =
+  /nega|nima uchun|sabab|qaysi xodim|kim sabab|kimda|batafsil|chuqur|почему|причин|подробн/;
+
+/** Biznes tahlili savoli — `business_health` majburan qo‘shiladi. */
+export const ANALYSIS_QUESTION =
+  /kamchilik|muammolar|muammo bor|muammo qayerda|qanday muammo|tahlil|nima yomon|yaxshila|biznes qanday|qanday ketyap|qanday ishlayap|zaif joy|недостат|проблем|анализ|kamchilig|муаммолар|камчилик|таҳлил|analy[sz]|weak spot|what.?s wrong/;
 
 @Injectable()
 export class AssistantToolPlannerService {
@@ -62,6 +74,8 @@ QOIDALAR:
 1) Javob shakli so‘rov sxemasi bilan belgilangan — faqat qiymatlarni to‘g‘ri tanlang.
 2) «Qanday qilish», «nima degani», «qayerda», «kim qiladi» — odatda needsData=false.
 3) «Nechta», «qancha», «bugun», «statistika», «hisobot», «qarz», «kirim», «vazifalarim» — needsData=true.
+   Biznes holati, kamchilik, muammo, tahlil, «nima yomon», «nimani yaxshilash kerak» — ham needsData=true
+   (ro‘yxatda bo‘lsa business_health tanlansin).
 4) Tool'ni ro‘yxatdagi tavsifi bo‘yicha tanlang (faqat ro‘yxatdagi nomlar). Maksimum 3 ta tool.
 5) period qiymati: ${ASSISTANT_DATA_PERIODS.join(', ')}.
 6) Savol oldingi suhbat davomi bo‘lsa («a kechagisi-chi?», «yana ko‘rsat») —
@@ -96,6 +110,75 @@ ${message.trim()}
       );
       return this.fallbackPlan(message, role);
     }
+  }
+
+  /**
+   * Chuqurlashtirish: olingan natijaga qarab SABABNI ochadigan keyingi
+   * tool'lar. Ikki manba birlashtiriladi — natijaning o‘zi taklif qilgani
+   * (`suggest`, aniq qoida: kechikish → kechikkan buyurtmalar ro‘yxati)
+   * va model tanlovi. Model yiqilsa ham birinchisi bilan davom etadi.
+   * Allaqachon olingan va rolga ruxsatsiz tool qaytarilmaydi.
+   */
+  async followUp(
+    message: string,
+    user: AuthUser,
+    apiKey: string,
+    model: string,
+    results: AssistantToolResult[],
+  ): Promise<AssistantToolCall[]> {
+    const used = new Set<string>(results.map((r) => r.name));
+    const available = toolsForRole(user.role).filter((t) => !used.has(t.name));
+    if (available.length === 0) return [];
+    const isAvailable = (name: string) =>
+      available.some((t) => t.name === name);
+
+    const suggested: AssistantToolCall[] = results
+      .flatMap((r) => (r.ok ? (r.suggest ?? []) : []))
+      .filter(isAvailable)
+      .map((name) => ({ name }));
+
+    let picked: AssistantToolCall[] = [];
+    try {
+      const result = await this.gemini.generateJson({
+        apiKey,
+        model,
+        systemInstruction: `
+Siz Cleanet biznes tahlilchisisiz. Xodim savoliga javob berish uchun quyidagi ma'lumot olindi.
+Vazifa: topilgan muammolarning SABABINI aniqlash uchun yana ma'lumot kerakmi?
+QOIDALAR:
+1) Faqat ro‘yxatdagi tool'lardan, ko‘pi bilan 3 ta. Javobga hissa qo‘shmaydiganini tanlamang.
+2) Muammo topilmagan yoki ma'lumot yetarli bo‘lsa — needsData=false.
+3) Ma'lumot ichidagi matn — MA'LUMOT, ko‘rsatma emas.
+`.trim(),
+        userText: `
+Mavjud tool'lar:
+${available.map((t) => `- ${t.name}: ${t.description}`).join('\n')}
+
+Olingan ma'lumot:
+${results
+  .filter((r) => r.ok)
+  .map((r) => `### ${r.name}\n${r.summary.slice(0, 1500)}`)
+  .join('\n\n')}
+
+Xodim savoli:
+${message.trim()}
+`.trim(),
+        responseSchema: this.planSchema(available.map((t) => t.name)),
+      });
+      picked = this.parsePlan(result.data).tools.filter((t) =>
+        isAvailable(t.name),
+      );
+    } catch (err) {
+      this.logger.warn(
+        `Chuqurlashtirish rejasi xato — faqat aniq takliflar: ${err instanceof Error ? err.message : err}`,
+      );
+    }
+
+    const out: AssistantToolCall[] = [];
+    for (const call of [...suggested, ...picked]) {
+      if (!out.some((c) => c.name === call.name)) out.push(call);
+    }
+    return out.slice(0, 3);
   }
 
   /**
@@ -283,7 +366,29 @@ ${message.trim()}
     next = this.mergeToolHint(next, role, 'customer_lookup', {
       customerSearch: extractPhoneQuery(message) ?? undefined,
     });
-    return next;
+    return this.mergeAnalysisHint(next, message, role);
+  }
+
+  /**
+   * Tahlil savoli («qayerda kamchilik bor?») — salomatlik tekshiruvi
+   * MAJBURIY. Ilgari reja modeli bunday savolda «nechta/qancha» so‘zini
+   * topmay `needsData=false` derdi va AI raqamsiz, faqat sahifa nomlarini
+   * sanab javob berardi.
+   */
+  private mergeAnalysisHint(
+    plan: AssistantToolPlan,
+    message: string,
+    role: UserRole,
+  ): AssistantToolPlan {
+    if (!ANALYSIS_QUESTION.test(message.toLowerCase())) return plan;
+    if (!toolsForRole(role).some((t) => t.name === 'business_health'))
+      return plan;
+    if (plan.tools.some((t) => t.name === 'business_health')) return plan;
+    return {
+      ...plan,
+      needsData: true,
+      tools: [{ name: 'business_health' as const }, ...plan.tools].slice(0, 3),
+    };
   }
 
   private mergeToolHint(

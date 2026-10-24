@@ -1,0 +1,626 @@
+import { UserRole } from '../../../common/enums';
+import { formatSom } from '../../../common/utils/money.util';
+
+/**
+ * Biznes salomatligi — muammoni LLM EMAS, shu qoidalar topadi.
+ *
+ * Nega: model raqamni o‘ylab topishi mumkin, «kamchilik qayerda?» degan
+ * savolga esa javob RAQAM bilan isbotlanishi kerak. Shuning uchun har
+ * tekshiruv bazadan aniq son oladi (`BusinessHealthService`), hukm esa shu
+ * yerdagi sof funksiyada — chegaralar bitta joyda va test qilinadi.
+ * Model faqat topilganini tushuntiradi va ustuvorlik beradi.
+ *
+ * Har hukm o‘tgan davr bilan SOLISHTIRADI: «qayta yuvish 6%» o‘zicha hech
+ * narsa demaydi, «4% dan 6% ga oshdi» esa muammo.
+ */
+
+export type HealthArea =
+  'workshop' | 'quality' | 'sales' | 'money' | 'losses' | 'customers';
+
+export type HealthSeverity = 'critical' | 'warning' | 'info';
+
+export type HealthFinding = {
+  id: string;
+  area: HealthArea;
+  severity: HealthSeverity;
+  /** Bitta jumla — muammo nima. */
+  title: string;
+  /** Raqamli dalillar (har biri alohida qator). */
+  facts: string[];
+  /** Nima qilish kerak — 1–2 amaliy qadam. */
+  action: string;
+  /** Ko‘rish uchun menyu sahifasi (href). */
+  href?: string;
+};
+
+/** Pul sohasi faqat rahbarga: menejerda moliya sahifalari yo‘q. */
+export const HEALTH_AREAS_BY_ROLE: Partial<Record<UserRole, HealthArea[]>> = {
+  [UserRole.COMPANY_ADMIN]: [
+    'workshop',
+    'quality',
+    'sales',
+    'money',
+    'losses',
+    'customers',
+  ],
+  [UserRole.MANAGER]: ['workshop', 'quality', 'sales', 'losses', 'customers'],
+};
+
+export const SEVERITY_ORDER: Record<HealthSeverity, number> = {
+  critical: 0,
+  warning: 1,
+  info: 2,
+};
+
+/** Tahlil oynasi (kun) — joriy va undan oldingi teng oyna solishtiriladi. */
+export const HEALTH_WINDOW_DAYS = 30;
+
+// ─── Yordamchilar ──────────────────────────────────────────────────────────
+
+export function pct(part: number, total: number): number {
+  return total > 0 ? Math.round((part / total) * 1000) / 10 : 0;
+}
+
+/** «4% → 6%» — o‘zgarish bilan. */
+function trend(prev: number, cur: number, unit = '%'): string {
+  if (prev === cur)
+    return `o‘tgan ${HEALTH_WINDOW_DAYS} kunda ham ${cur}${unit}`;
+  return `o‘tgan ${HEALTH_WINDOW_DAYS} kunda ${prev}${unit} edi`;
+}
+
+export function hoursText(hours: number): string {
+  if (hours < 24) return `${Math.max(1, Math.round(hours))} soat`;
+  const days = Math.floor(hours / 24);
+  const rest = Math.round(hours - days * 24);
+  return rest > 0 ? `${days} kun ${rest} soat` : `${days} kun`;
+}
+
+const STAGE_LABEL: Record<string, string> = {
+  pending_intake: 'sexga qabul kutmoqda',
+  queued: 'yuvish navbatida',
+  washing: 'yuvilmoqda',
+  washed: 'yuvilgan, qadoqlash kutmoqda',
+  packaging: 'qadoqlanmoqda',
+  pending_storage: 'omborga qo‘yish kutmoqda',
+};
+
+// ─── Sex ───────────────────────────────────────────────────────────────────
+
+export type StuckStageRow = {
+  stage: string;
+  count: number;
+  oldestHours: number;
+};
+
+/** Bosqichda me’yordan uzoq turgan buyumlar — tiqilish qayerda. */
+export function judgeStuckStages(rows: StuckStageRow[]): HealthFinding | null {
+  const stuck = rows
+    .filter((r) => r.count > 0)
+    .sort((a, b) => b.count - a.count);
+  if (stuck.length === 0) return null;
+  const total = stuck.reduce((s, r) => s + r.count, 0);
+  const oldest = Math.max(...stuck.map((r) => r.oldestHours));
+  const worst = stuck[0];
+  return {
+    id: 'stuck_stage',
+    area: 'workshop',
+    severity: total >= 5 || oldest >= 72 ? 'critical' : 'warning',
+    title: `Sexda ${total} ta buyum bosqichda me’yordan uzoq turibdi — eng ko‘pi «${STAGE_LABEL[worst.stage] ?? worst.stage}» bosqichida`,
+    facts: stuck.map(
+      (r) =>
+        `${STAGE_LABEL[r.stage] ?? r.stage}: ${r.count} ta, eng eskisi ${hoursText(r.oldestHours)}`,
+    ),
+    action:
+      'Shu bosqichdagi buyumlarni ko‘rib chiqing: ish kimda qotgan yoki odam yetmayaptimi; kerak bo‘lsa buyurtmani shoshilinch qiling.',
+    href: '/orders',
+  };
+}
+
+export type OverdueOpenMetrics = {
+  overdue: number;
+  openWithPromise: number;
+  oldestHours: number;
+};
+
+/** Va’da muddati o‘tgan, lekin hali topshirilmagan buyurtmalar. */
+export function judgeOverdueOpen(m: OverdueOpenMetrics): HealthFinding | null {
+  if (m.overdue === 0) return null;
+  const share = pct(m.overdue, m.openWithPromise);
+  return {
+    id: 'overdue_open',
+    area: 'workshop',
+    // Kichik namunada foiz hukm qilmaydi: 1 tadan 1 tasi — «100%» emas.
+    severity:
+      m.overdue >= 10 || (m.openWithPromise >= 5 && share >= 20)
+        ? 'critical'
+        : 'warning',
+    title: `${m.overdue} ta buyurtmaning mijozga aytilgan muddati o‘tgan`,
+    facts: [
+      m.openWithPromise >= 5
+        ? `Muddatli ochiq buyurtmalarning ${share}% i kechikkan (${m.overdue} / ${m.openWithPromise})`
+        : `Muddatli ochiq buyurtmalar: ${m.openWithPromise} ta, shundan ${m.overdue} tasi kechikkan`,
+      `Eng ko‘p kechikkani: ${hoursText(m.oldestHours)}`,
+    ],
+    action:
+      'Kechikkan buyurtmalarni oching, mijozga qo‘ng‘iroq qilib yangi muddat kelishing va ishni shoshilinch qiling.',
+    href: '/orders',
+  };
+}
+
+export type LateCompletionMetrics = {
+  late: number;
+  completed: number;
+  prevLate: number;
+  prevCompleted: number;
+};
+
+/** Topshirilgan buyurtmalarning necha foizi kechikib topshirilgan — trend. */
+export function judgeLateCompletion(
+  m: LateCompletionMetrics,
+): HealthFinding | null {
+  if (m.completed < 5) return null;
+  const cur = pct(m.late, m.completed);
+  const prev = pct(m.prevLate, m.prevCompleted);
+  const worse = m.prevCompleted >= 5 && cur - prev >= 5;
+  if (cur < 15 && !worse) return null;
+  return {
+    id: 'late_completion',
+    area: 'workshop',
+    severity: cur >= 30 ? 'critical' : 'warning',
+    title: `Buyurtmalarning ${cur}% i va’da qilingan muddatdan kech topshirilgan`,
+    facts: [
+      `Oxirgi ${HEALTH_WINDOW_DAYS} kunda: ${m.late} / ${m.completed} ta kechikkan`,
+      m.prevCompleted > 0 ? `Taqqoslash: ${trend(prev, cur)}` : '',
+    ].filter(Boolean),
+    action:
+      'Qaysi bosqich sekinlashtirayotganini «Buyurtmalar hisoboti»dagi bosqich vaqtlaridan aniqlang; va’da muddati sozlamasi real sex tezligiga mosmi — tekshiring.',
+    href: '/reports/orders',
+  };
+}
+
+export type ReadyIdleMetrics = { count: number; oldestHours: number };
+
+/** Tayyor, lekin yetkazish rejalashtirilmagan va omborga ham qo‘yilmagan. */
+export function judgeReadyIdle(m: ReadyIdleMetrics): HealthFinding | null {
+  if (m.count === 0) return null;
+  return {
+    id: 'ready_idle',
+    area: 'workshop',
+    severity: m.count >= 10 ? 'critical' : 'warning',
+    title: `${m.count} ta tayyor buyurtma 3 kundan beri mijozga yetkazilmagan va yetkazish rejalashtirilmagan`,
+    facts: [`Eng eskisi tayyor bo‘lganiga ${hoursText(m.oldestHours)}`],
+    action:
+      'Mijozlarga qo‘ng‘iroq qilib yetkazish vaqtini kelishing yoki buyurtmani omborga o‘tkazing — javon bo‘shasin, pul ham tezroq tushadi.',
+    href: '/ready-orders',
+  };
+}
+
+// ─── Sifat ─────────────────────────────────────────────────────────────────
+
+export type RewashWorkerRow = { name: string; washed: number; rewash: number };
+
+export type RewashMetrics = {
+  washed: number;
+  rewash: number;
+  prevWashed: number;
+  prevRewash: number;
+  workers: RewashWorkerRow[];
+};
+
+/** Qayta yuvish ulushi — va u kimda yuqori. */
+export function judgeRewash(m: RewashMetrics): HealthFinding | null {
+  if (m.washed < 10) return null;
+  const cur = pct(m.rewash, m.washed);
+  const prev = pct(m.prevRewash, m.prevWashed);
+  const worse = m.prevWashed >= 10 && cur - prev >= 2;
+  const outliers = m.workers
+    .filter((w) => w.washed >= 5)
+    .map((w) => ({ ...w, rate: pct(w.rewash, w.washed) }))
+    .filter((w) => w.rate >= 10 && w.rate >= cur * 2)
+    .sort((a, b) => b.rate - a.rate)
+    .slice(0, 3);
+  if (cur < 5 && !worse && outliers.length === 0) return null;
+  return {
+    id: 'rewash',
+    area: 'quality',
+    severity: cur >= 10 ? 'critical' : 'warning',
+    title:
+      outliers.length > 0
+        ? `Qayta yuvish ${cur}% — asosan ${outliers.map((o) => o.name).join(', ')} da yuqori`
+        : `Qayta yuvishga qaytgan buyumlar ${cur}%`,
+    facts: [
+      `Oxirgi ${HEALTH_WINDOW_DAYS} kunda: ${m.rewash} / ${m.washed} ta buyum qayta yuvildi`,
+      m.prevWashed > 0 ? `Taqqoslash: ${trend(prev, cur)}` : '',
+      ...outliers.map(
+        (o) => `${o.name}: ${o.rate}% (${o.rewash} / ${o.washed})`,
+      ),
+    ].filter(Boolean),
+    action:
+      'Qayta yuvish sabablarini ko‘ring (dog‘, hid, yirtiq); bir xodimda yuqori bo‘lsa — u bilan alohida gaplashing yoki o‘qiting.',
+    href: '/rewash',
+  };
+}
+
+export type LowRatingMetrics = {
+  low: number;
+  rated: number;
+  complaints: number;
+  prevLow: number;
+};
+
+/** Past baho (1–3 ⭐) va sifat qo‘ng‘irog‘idagi shikoyatlar. */
+export function judgeLowRatings(m: LowRatingMetrics): HealthFinding | null {
+  const total = m.low + m.complaints;
+  if (total === 0) return null;
+  return {
+    id: 'low_ratings',
+    area: 'quality',
+    severity: total >= 5 ? 'critical' : 'warning',
+    title: `Oxirgi ${HEALTH_WINDOW_DAYS} kunda ${m.low} ta past baho va ${m.complaints} ta shikoyat`,
+    facts: [
+      m.rated > 0
+        ? `Baho qo‘yilgan buyurtmalarning ${pct(m.low, m.rated)}% i 3 ⭐ yoki past`
+        : '',
+      `Past baholar: o‘tgan ${HEALTH_WINDOW_DAYS} kunda ${m.prevLow} ta edi`,
+    ].filter(Boolean),
+    action:
+      'Past baho qo‘ygan mijozlarning izohini o‘qing va ularga qo‘ng‘iroq qiling — norozi mijoz qaytmaydi va boshqalarga aytadi.',
+    href: '/follow-ups/quality-results',
+  };
+}
+
+// ─── Savdo ─────────────────────────────────────────────────────────────────
+
+export type SalesTrendMetrics = { orders: number; prevOrders: number };
+
+/** Yangi buyurtmalar soni — o‘sish yoki pasayish. */
+export function judgeSalesTrend(m: SalesTrendMetrics): HealthFinding | null {
+  if (m.prevOrders < 10) return null;
+  const change = Math.round(((m.orders - m.prevOrders) / m.prevOrders) * 100);
+  if (change > -15) return null;
+  return {
+    id: 'sales_trend',
+    area: 'sales',
+    severity: change <= -30 ? 'critical' : 'warning',
+    title: `Yangi buyurtmalar ${Math.abs(change)}% kamaygan`,
+    facts: [
+      `Oxirgi ${HEALTH_WINDOW_DAYS} kun: ${m.orders} ta, undan oldingi ${HEALTH_WINDOW_DAYS} kun: ${m.prevOrders} ta`,
+    ],
+    action:
+      'Doimiy mijozlarga eslatma yoki aksiya yuboring; mavsumiy pasayishmi yoki mijoz yo‘qotyapsizmi — mijozlar hisobotidan tekshiring.',
+    href: '/reports/customers',
+  };
+}
+
+export type CancellationMetrics = {
+  cancelled: number;
+  created: number;
+  prevCancelled: number;
+  prevCreated: number;
+  topReason: string | null;
+};
+
+export function judgeCancellations(
+  m: CancellationMetrics,
+): HealthFinding | null {
+  if (m.created < 10) return null;
+  const cur = pct(m.cancelled, m.created);
+  const prev = pct(m.prevCancelled, m.prevCreated);
+  const worse = m.prevCreated >= 10 && cur - prev >= 5;
+  if (cur < 10 && !worse) return null;
+  return {
+    id: 'cancellations',
+    area: 'sales',
+    severity: cur >= 20 ? 'critical' : 'warning',
+    title: `Buyurtmalarning ${cur}% i bekor qilingan`,
+    facts: [
+      `Oxirgi ${HEALTH_WINDOW_DAYS} kunda: ${m.cancelled} / ${m.created} ta`,
+      m.prevCreated > 0 ? `Taqqoslash: ${trend(prev, cur)}` : '',
+      m.topReason ? `Eng ko‘p sabab: ${m.topReason}` : '',
+    ].filter(Boolean),
+    action:
+      'Bekor qilish sabablarini ko‘ring: narx, kechikish yoki haydovchi bormagani bo‘lsa — shu jarayonni tuzating.',
+    href: '/orders',
+  };
+}
+
+// ─── Pul ───────────────────────────────────────────────────────────────────
+
+export type RevenueMetrics = { revenue: number; prevRevenue: number };
+
+export function judgeRevenue(m: RevenueMetrics): HealthFinding | null {
+  if (m.prevRevenue <= 0) return null;
+  const change = Math.round(
+    ((m.revenue - m.prevRevenue) / m.prevRevenue) * 100,
+  );
+  if (change > -15) return null;
+  return {
+    id: 'revenue_trend',
+    area: 'money',
+    severity: change <= -30 ? 'critical' : 'warning',
+    title: `Tushum ${Math.abs(change)}% kamaygan`,
+    facts: [
+      `Oxirgi ${HEALTH_WINDOW_DAYS} kun: ${formatSom(m.revenue)}, undan oldingi: ${formatSom(m.prevRevenue)}`,
+    ],
+    action:
+      'Buyurtmalar soni kamayganmi yoki o‘rtacha chek — «Foyda va zarar» va mijozlar hisobotidan aniqlang.',
+    href: '/reports/finance',
+  };
+}
+
+export type CashShortageRow = { name: string; days: number; amount: number };
+
+export type CashShortageMetrics = {
+  days: number;
+  amount: number;
+  byPerson: CashShortageRow[];
+};
+
+/** Kunlik yopishda kamomad — kimda takrorlanyapti. */
+export function judgeCashShortage(
+  m: CashShortageMetrics,
+): HealthFinding | null {
+  if (m.days === 0) return null;
+  const repeat = m.byPerson.filter((p) => p.days >= 2);
+  return {
+    id: 'cash_shortage',
+    area: 'money',
+    severity: m.days >= 3 || repeat.length > 0 ? 'critical' : 'warning',
+    title: `Oxirgi ${HEALTH_WINDOW_DAYS} kunda ${m.days} kun kassa kam chiqqan — jami ${formatSom(m.amount)}`,
+    facts: m.byPerson
+      .slice(0, 3)
+      .map((p) => `${p.name}: ${p.days} kun, ${formatSom(p.amount)}`),
+    action:
+      'Har kamomadning sababini «Yopilgan kunlar»da ko‘ring; bir odamda takrorlansa — javobgarlikka yozish yoki smena topshirishni joriy qilish kerak.',
+    href: '/finance/closed-days',
+  };
+}
+
+export type StaffCashRow = {
+  name: string;
+  amount: number;
+  oldestHours: number;
+};
+
+export type StaffCashMetrics = {
+  count: number;
+  amount: number;
+  byPerson: StaffCashRow[];
+};
+
+/** Xodim yig‘gan, lekin kassaga 24 soatdan beri topshirmagan pul. */
+export function judgeStaffCash(m: StaffCashMetrics): HealthFinding | null {
+  if (m.count === 0) return null;
+  return {
+    id: 'staff_cash',
+    area: 'money',
+    severity: m.byPerson.some((p) => p.oldestHours >= 72)
+      ? 'critical'
+      : 'warning',
+    title: `Xodimlar qo‘lida 24 soatdan ortiq topshirilmagan ${formatSom(m.amount)} bor`,
+    facts: m.byPerson
+      .slice(0, 4)
+      .map(
+        (p) =>
+          `${p.name}: ${formatSom(p.amount)}, eng eskisi ${hoursText(p.oldestHours)} oldin yig‘ilgan`,
+      ),
+    action:
+      'Xodimlardan pulni kassaga topshirishni so‘rang — kassir qabul qilgunicha pul hech qaysi kassada yo‘q.',
+    href: '/cash-handover',
+  };
+}
+
+export type DebtMetrics = { total: number; overdue: number; debtors: number };
+
+/** Mijozlar qarzi — ayniqsa 30 kundan eskisi. */
+export function judgeDebt(m: DebtMetrics): HealthFinding | null {
+  if (m.total <= 0) return null;
+  const share = pct(m.overdue, m.total);
+  if (share < 30 && m.overdue <= 0) return null;
+  return {
+    id: 'debt',
+    area: 'money',
+    severity: share >= 50 ? 'critical' : share >= 30 ? 'warning' : 'info',
+    title: `Mijozlar qarzi ${formatSom(m.total)}, shundan ${formatSom(m.overdue)} 30 kundan eski`,
+    facts: [`Qarzdorlar: ${m.debtors} ta`, `Eski qarz ulushi: ${share}%`],
+    action:
+      'Eng katta va eng eski qarzdorlarga qo‘ng‘iroq qiling; to‘lov muddati qo‘yilmaganlarga muddat qo‘ying.',
+    href: '/debtors',
+  };
+}
+
+export type PendingQueueMetrics = {
+  count: number;
+  amount: number;
+  oldestHours: number;
+};
+
+/** Rahbar qarorini kutayotgan pul ishlari (chiqim, kechish, o‘tkazma). */
+export function judgePendingMoney(
+  kind: 'expenses' | 'waivers' | 'transfers',
+  m: PendingQueueMetrics,
+): HealthFinding | null {
+  if (m.count === 0) return null;
+  const spec = {
+    expenses: {
+      title: `${m.count} ta chiqim 1 kundan ortiq tasdiq kutmoqda`,
+      action:
+        'Chiqimlarni tasdiqlang yoki rad eting — hal bo‘lmaguncha kassa kunini yopib bo‘lmaydi.',
+      href: '/finance/expenses',
+    },
+    waivers: {
+      title: `${m.count} ta kechish so‘rovi 1 kundan ortiq javobsiz`,
+      action:
+        'Kechish so‘rovlarini ko‘rib chiqing — mijoz qarzi shungacha noaniq turadi.',
+      href: '/finance/waivers',
+    },
+    transfers: {
+      title: `${m.count} ta pul o‘tkazmasi 1 kundan ortiq qabul qilinmagan`,
+      action:
+        'Oluvchi «Qabul qildim» deyishi kerak — shungacha pul beruvchida hisoblanadi.',
+      href: '/finance/cashboxes',
+    },
+  }[kind];
+  return {
+    id: `pending_${kind}`,
+    area: 'money',
+    severity: m.oldestHours >= 72 ? 'warning' : 'info',
+    title: spec.title,
+    facts: [
+      `Summa: ${formatSom(m.amount)}`,
+      `Eng eskisi: ${hoursText(m.oldestHours)}`,
+    ],
+    action: spec.action,
+    href: spec.href,
+  };
+}
+
+// ─── Yo‘qotishlar ──────────────────────────────────────────────────────────
+
+export type LossMetrics = {
+  open: number;
+  overdue: number;
+  oldestHours: number;
+};
+
+export function judgeLosses(m: LossMetrics): HealthFinding | null {
+  if (m.open === 0) return null;
+  return {
+    id: 'losses',
+    area: 'losses',
+    severity: m.overdue > 0 ? 'critical' : 'warning',
+    title: `${m.open} ta yo‘qolgan buyum ishi ochiq${m.overdue > 0 ? `, ${m.overdue} tasining muddati o‘tgan` : ''}`,
+    facts: [`Eng eski ish: ${hoursText(m.oldestHours)}`],
+    action:
+      'Har ishni yakunlang: topildimi, tovon to‘landimi yoki hisobdan chiqarildimi — ochiq ish mijoz bilan nizo demakdir.',
+    href: '/losses',
+  };
+}
+
+// ─── Mijozlar ──────────────────────────────────────────────────────────────
+
+export type CustomerQueueMetrics = {
+  requests: number;
+  requestsOldestHours: number;
+  qualityCalls: number;
+};
+
+/** Javobsiz qolgan bot so‘rovlari va kechikkan sifat qo‘ng‘iroqlari. */
+export function judgeCustomerQueues(
+  m: CustomerQueueMetrics,
+): HealthFinding | null {
+  if (m.requests === 0 && m.qualityCalls === 0) return null;
+  return {
+    id: 'customer_queues',
+    area: 'customers',
+    severity:
+      m.requests > 0 && m.requestsOldestHours >= 24 ? 'critical' : 'warning',
+    title: [
+      m.requests > 0
+        ? `${m.requests} ta botdan kelgan so‘rovga qo‘ng‘iroq qilinmagan`
+        : '',
+      m.qualityCalls > 0
+        ? `${m.qualityCalls} ta sifat qo‘ng‘irog‘i kechikkan`
+        : '',
+    ]
+      .filter(Boolean)
+      .join(', '),
+    facts:
+      m.requests > 0
+        ? [`Eng uzoq kutayotgan so‘rov: ${hoursText(m.requestsOldestHours)}`]
+        : [],
+    action:
+      'Bot so‘roviga tez qo‘ng‘iroq qiling — kutgan mijoz boshqa sexga buyurtma beradi.',
+    href: m.requests > 0 ? '/order-requests' : '/follow-ups/quality',
+  };
+}
+
+// ─── Natija ────────────────────────────────────────────────────────────────
+
+/**
+ * Topilma → uning SABABINI ochadigan tool. Chuqurlashtirishning aniq
+ * qismi: model ishlamay qolsa ham «kechikish bor» dan keyin aynan qaysi
+ * buyurtmalar ekani olinadi.
+ */
+export const FINDING_DRILLDOWN: Record<string, string[]> = {
+  overdue_open: ['problem_orders'],
+  stuck_stage: ['problem_orders'],
+  late_completion: ['problem_orders', 'staff_performance'],
+  ready_idle: ['problem_orders'],
+  rewash: ['rewash_breakdown'],
+  low_ratings: ['rewash_breakdown', 'staff_performance'],
+  sales_trend: ['lapsed_customers', 'services_report'],
+  cancellations: ['lapsed_customers'],
+  revenue_trend: ['pnl_report', 'services_report'],
+  cash_shortage: ['cash_close_history'],
+};
+
+/** Jiddiylik tartibida, takrorsiz. */
+export function drillDownsFor(findings: HealthFinding[]): string[] {
+  const out: string[] = [];
+  for (const f of sortFindings(findings)) {
+    for (const name of FINDING_DRILLDOWN[f.id] ?? []) {
+      if (!out.includes(name)) out.push(name);
+    }
+  }
+  return out;
+}
+
+export function sortFindings(findings: HealthFinding[]): HealthFinding[] {
+  return [...findings].sort(
+    (a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity],
+  );
+}
+
+const AREA_LABEL: Record<HealthArea, string> = {
+  workshop: 'Sex va muddatlar',
+  quality: 'Sifat',
+  sales: 'Savdo',
+  money: 'Pul',
+  losses: 'Yo‘qotishlar',
+  customers: 'Mijozlar bilan ishlash',
+};
+
+const SEVERITY_LABEL: Record<HealthSeverity, string> = {
+  critical: 'JIDDIY',
+  warning: 'E’TIBOR',
+  info: 'MA’LUMOT',
+};
+
+/**
+ * Model uchun matn. Tekshirilgan, lekin muammo topilmagan sohalar ham
+ * aytiladi — aks holda model «u yerda ham muammo bo‘lishi mumkin» deb
+ * o‘ylab topadi.
+ */
+export function formatHealthReport(
+  findings: HealthFinding[],
+  checkedAreas: HealthArea[],
+  pageLabel: (href: string) => string | undefined,
+): string {
+  const sorted = sortFindings(findings);
+  const counts = {
+    critical: sorted.filter((f) => f.severity === 'critical').length,
+    warning: sorted.filter((f) => f.severity === 'warning').length,
+  };
+  const lines = [
+    `Tekshiruv natijasi: ${counts.critical} ta jiddiy, ${counts.warning} ta e’tibor talab qiladigan muammo (oxirgi ${HEALTH_WINDOW_DAYS} kun, undan oldingi ${HEALTH_WINDOW_DAYS} kun bilan solishtirilgan).`,
+  ];
+  sorted.forEach((f, i) => {
+    const page = f.href ? pageLabel(f.href) : undefined;
+    lines.push(
+      '',
+      `${i + 1}. [${SEVERITY_LABEL[f.severity]}] ${AREA_LABEL[f.area]}: ${f.title}`,
+      ...f.facts.map((x) => `   - ${x}`),
+      `   Tavsiya: ${f.action}`,
+      ...(page ? [`   Sahifa: ${page}`] : []),
+    );
+  });
+  const clean = checkedAreas.filter((a) => !sorted.some((f) => f.area === a));
+  if (clean.length > 0) {
+    lines.push(
+      '',
+      `Muammo topilmagan sohalar: ${clean.map((a) => AREA_LABEL[a]).join(', ')}.`,
+    );
+  }
+  return lines.join('\n');
+}

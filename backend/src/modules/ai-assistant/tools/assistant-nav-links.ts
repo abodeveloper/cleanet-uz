@@ -126,12 +126,16 @@ const PAGES: PageDef[] = [
     label: 'Chiqim',
     roles: [UserRole.COMPANY_ADMIN, UserRole.CASHIER, ...FIELD],
   },
-  { href: '/cash-handover', label: 'To\'lov qabul qilish', roles: ADMIN_CASH },
+  { href: '/cash-handover', label: "To'lov qabul qilish", roles: ADMIN_CASH },
   { href: '/finance/waivers', label: 'Kechishlar', roles: ADMIN_CASH },
   { href: '/finance/cash-close', label: 'Kunlik yopish', roles: ADMIN_CASH },
   { href: '/finance/closed-days', label: 'Yopilgan kunlar', roles: ADMIN_CASH },
   { href: '/finance/cashboxes', label: 'Kassalar', roles: ADMIN_CASH },
-  { href: '/finance/owner', label: 'Rahbar hisobi', roles: [UserRole.COMPANY_ADMIN] },
+  {
+    href: '/finance/owner',
+    label: 'Rahbar hisobi',
+    roles: [UserRole.COMPANY_ADMIN],
+  },
   { href: '/payroll/payday', label: 'Maosh berish', roles: ADMIN_CASH },
   { href: '/payroll', label: 'Ish haqi varaqalari', roles: ADMIN_CASH },
   {
@@ -192,7 +196,11 @@ const PAGES: PageDef[] = [
     label: 'Foyda va zarar',
     roles: [UserRole.COMPANY_ADMIN],
   },
-  { href: '/reports/cash-flow', label: 'Pul harakati', roles: [UserRole.COMPANY_ADMIN] },
+  {
+    href: '/reports/cash-flow',
+    label: 'Pul harakati',
+    roles: [UserRole.COMPANY_ADMIN],
+  },
   // Shaxsiy sahifalar — IKKITA: «Hisobim» (pul: qoldiq, tarix, jarimalar,
   // tarif) va «Natijalarim» (bajarilgan ishlar + statistika). Eski /my-pay,
   // /my-penalties, /my-stats saytda shu ikkisiga yo'naltiriladi.
@@ -371,6 +379,14 @@ export function pagesForRole(role: UserRole): AssistantNavLink[] {
     kind: 'page' as const,
   }));
 }
+
+/**
+ * Mijoz yuboradigan menyu ro‘yxatining yuqori chegarasi (DTO validatsiyasi).
+ * Menyu bilan birga o‘sadi: avval 40 edi va rahbar menyusi 45 bandga
+ * yetganda HAR savol «pages must contain no more than 40 elements» bilan
+ * rad etilgan. Guard: `assistant-pages-sync.spec.ts`.
+ */
+export const ASSISTANT_PAGES_MAX = 120;
 
 /**
  * Model ishlatishi mumkin bo‘lgan sahifa nomlarini aniqlaydi.

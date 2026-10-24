@@ -8,13 +8,22 @@ export function extractOrderRef(message: string): string | null {
   );
   if (uuidMatch) return uuidMatch[0];
 
-  const hashMatch = text.match(/#\s*(\d{2,8})\b/);
+  // Kichik korxonada raqamlar 1 dan boshlanadi — «#7» ham buyurtma.
+  const hashMatch = text.match(/#\s*(\d{1,8})\b/);
   if (hashMatch) return hashMatch[1];
 
+  // «buyurtma 7» — lekin «buyurtma 5 ta» sanoq, raqam emas.
   const orderWordMatch = text.match(
-    /(?:buyurtma|order)\s*[#№]?\s*(\d{2,8})\b/i,
+    /(?:buyurtma|order)\s*[#№]?\s*(\d{1,8})\b(?!\s*ta\b)/i,
   );
   if (orderWordMatch) return orderWordMatch[1];
+
+  // «1 chi buyurtma», «3-chi buyurtmani», «5 raqamli buyurtma» — tartib
+  // qo'shimchasi bo'lsa bir xonali raqam ham buyurtma (sanoq emas).
+  const ordinalMatch = text.match(
+    /\b(\d{1,8})\s*-?\s*(?:chi|inchi|nchi|raqamli)\s+buyurtma/i,
+  );
+  if (ordinalMatch) return ordinalMatch[1];
 
   const numberedOrderMatch = text.match(
     /\b(\d{2,8})\s*[- ]?(?:raqamli|nom)?\s*buyurtma/i,

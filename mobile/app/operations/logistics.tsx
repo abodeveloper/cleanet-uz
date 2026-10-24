@@ -381,7 +381,7 @@ function LogisticsOrderRow({
             />
           ) : null}
           {visitLabel ? <Badge label={visitLabel.text} tone={visitLabel.tone === 'ok' ? 'success' : 'warning'} /> : null}
-          {order.urgency === 'overdue' ? (
+          {order.late ? (
             <Badge
               label={t('operations.logistics.overdueBadge')}
               tone="destructive"

@@ -5,6 +5,8 @@ import {
   CircleHelp,
   History,
   Loader2,
+  Maximize2,
+  Minimize2,
   Send,
   Sparkles,
   SquarePen,
@@ -33,6 +35,7 @@ import {
 } from '@/lib/assistant-examples';
 import { AiAssistantHelpPanel } from '@/components/ai/AiAssistantHelpPanel';
 import { AssistantMessageBody } from '@/components/ai/AssistantMessageBody';
+import { AssistantActionCard } from '@/components/ai/AssistantActionCard';
 import { MobileBottomSheet } from '@/components/common/MobileBottomSheet';
 import { Button } from '@/components/ui/button';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -69,6 +72,8 @@ export function AiAssistantWidget() {
   const { pathname } = useLocation();
   const isMobile = useMediaQuery('(max-width: 1023px)');
   const open = useAssistantUiStore((s) => s.open);
+  const expanded = useAssistantUiStore((s) => s.expanded);
+  const toggleExpanded = useAssistantUiStore((s) => s.toggleExpanded);
   const draftTick = useAssistantUiStore((s) => s.draftTick);
   const openChat = useAssistantUiStore((s) => s.openChat);
   const closeChat = useAssistantUiStore((s) => s.closeChat);
@@ -211,6 +216,7 @@ export function AiAssistantWidget() {
         role: 'assistant',
         text: res.answer,
         links: res.links,
+        actions: res.actions?.length ? res.actions : undefined,
       });
     } catch (err: unknown) {
       const anyErr = err as {
@@ -286,6 +292,20 @@ export function AiAssistantWidget() {
       >
         <CircleHelp className="size-4" />
       </Button>
+      {/* Telefonda panel allaqachon to'liq ekran — tugma faqat kompyuterda. */}
+      {!isMobile && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-8 shrink-0"
+          onClick={toggleExpanded}
+          aria-label={expanded ? t('assistant.collapse') : t('assistant.expand')}
+          title={expanded ? t('assistant.collapse') : t('assistant.expand')}
+        >
+          {expanded ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+        </Button>
+      )}
       <Button
         type="button"
         variant="ghost"
@@ -417,11 +437,16 @@ export function AiAssistantWidget() {
               )}
             >
               {m.role === 'assistant' ? (
-                <AssistantMessageBody
-                  text={m.text}
-                  links={m.links}
-                  onNavigate={isMobile ? closeChat : undefined}
-                />
+                <>
+                  <AssistantMessageBody
+                    text={m.text}
+                    links={m.links}
+                    onNavigate={isMobile ? closeChat : undefined}
+                  />
+                  {m.actions?.map((a) => (
+                    <AssistantActionCard key={a.token} messageId={m.id} action={a} />
+                  ))}
+                </>
               ) : (
                 m.text
               )}
@@ -522,10 +547,14 @@ export function AiAssistantWidget() {
         open && (
           <div
             className={cn(
-              'fixed z-40 flex w-[min(100vw-1.5rem,26rem)] flex-col overflow-hidden',
+              'fixed z-40 flex flex-col overflow-hidden',
               'rounded-2xl border border-border bg-card shadow-xl',
               'bottom-24 right-10',
-              'h-[min(78vh,38rem)]',
+              // Kengaytirilgan: o'ngda yuqoridan pastgacha, chap tomonda sahifa
+              // ko'rinib turadi (javobdagi havolaga o'tib, chatga qaytish oson).
+              expanded
+                ? 'top-4 w-[min(100vw-1.5rem,44rem)]'
+                : 'h-[min(78vh,38rem)] w-[min(100vw-1.5rem,26rem)]',
             )}
           >
             {chatHeader}

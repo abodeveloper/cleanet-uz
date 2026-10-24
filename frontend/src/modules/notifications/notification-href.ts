@@ -26,3 +26,21 @@ export function resolveNotificationHref(
 
   return null;
 }
+
+/**
+ * Bildirishnoma bosilganda AI yordamchiga beriladigan savol (`data.ask`).
+ * Ertalabki tahlil xabari sahifaga emas, AI yordamchiga olib boradi —
+ * u yerda tekshiruv tafsilotlari va sabablari bilan ochiladi.
+ */
+export type NotificationAssistantAsk = 'health';
+
+export function notificationAssistantAsk(
+  data: Record<string, unknown> | null | undefined,
+): NotificationAssistantAsk | null {
+  return data?.ask === 'health' ? 'health' : null;
+}
+
+/** Savol matni — foydalanuvchi tilida (`assistant.healthPrompt`). */
+export const ASSISTANT_ASK_PROMPT_KEY: Record<NotificationAssistantAsk, string> = {
+  health: 'assistant.healthPrompt',
+};

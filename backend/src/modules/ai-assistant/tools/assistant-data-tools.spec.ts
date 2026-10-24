@@ -28,12 +28,22 @@ describe('AssistantDataToolsService', () => {
     list: jest.fn(),
   };
 
+  const health = { run: jest.fn() };
+  const insights = {
+    problemOrders: jest.fn(),
+    rewashBreakdown: jest.fn(),
+    cashCloseHistory: jest.fn(),
+    lapsedCustomers: jest.fn(),
+  };
+
   const service = new AssistantDataToolsService(
     reports as never,
     orders as never,
     orderQuery as never,
     customers as never,
     expenses as never,
+    health as never,
+    insights as never,
   );
 
   const adminUser: AuthUser = {
@@ -285,6 +295,50 @@ describe('AssistantDataToolsService', () => {
       },
     ]);
     expect(expenses.list.mock.calls[0][0].status).toBeUndefined();
+  });
+
+  it('business_health topilmani sahifa nomi bilan beradi, yiqilgan tekshiruvni aytadi', async () => {
+    health.run.mockResolvedValue({
+      findings: [
+        {
+          id: 'losses',
+          area: 'losses',
+          severity: 'critical',
+          title: '2 ta yo‘qolgan buyum ishi ochiq',
+          facts: ['Eng eski ish: 3 kun'],
+          action: 'Ishlarni yakunlang.',
+          href: '/losses',
+        },
+      ],
+      checkedAreas: ['workshop', 'losses'],
+      failedChecks: ['rewash'],
+    });
+    const results = await service.executeAll(adminUser, [
+      { name: 'business_health' },
+    ]);
+    expect(results[0].ok).toBe(true);
+    expect(results[0].summary).toContain('[JIDDIY]');
+    expect(results[0].summary).toContain('Sahifa: Yo‘qotishlar');
+    expect(results[0].summary).toContain(
+      'Muammo topilmagan sohalar: Sex va muddatlar',
+    );
+    expect(results[0].summary).toContain('Tekshirib bo‘lmadi');
+  });
+
+  it('business_health faqat rahbar va menejerga', () => {
+    for (const role of [
+      UserRole.CASHIER,
+      UserRole.OPERATOR,
+      UserRole.WASHER,
+      UserRole.DRIVER,
+    ]) {
+      expect(toolsForRole(role).map((t) => t.name)).not.toContain(
+        'business_health',
+      );
+    }
+    expect(toolsForRole(UserRole.MANAGER).map((t) => t.name)).toContain(
+      'business_health',
+    );
   });
 
   it('toolsForRole washer uchun my_work_stats bor', () => {

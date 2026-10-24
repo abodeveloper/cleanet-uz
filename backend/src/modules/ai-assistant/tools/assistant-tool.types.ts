@@ -18,7 +18,15 @@ export type AssistantDataToolName =
   | 'expenses_summary'
   | 'expenses_period'
   | 'customers_report'
-  | 'pending_orders';
+  | 'pending_orders'
+  | 'business_health'
+  | 'problem_orders'
+  | 'rewash_breakdown'
+  | 'staff_performance'
+  | 'services_report'
+  | 'pnl_report'
+  | 'cash_close_history'
+  | 'lapsed_customers';
 
 export type AssistantToolParams = {
   period?: DateRangePeriod;
@@ -70,6 +78,11 @@ export type AssistantToolResult = {
   summary: string;
   error?: string;
   links?: AssistantNavLink[];
+  /**
+   * Natija topgan muammoning sababini ochadigan keyingi tool'lar
+   * (chuqurlashtirish tsikli — model ishlamasa ham shu bilan davom etadi).
+   */
+  suggest?: AssistantDataToolName[];
 };
 
 export const ASSISTANT_DATA_PERIODS = Object.values(DateRangePeriod);
