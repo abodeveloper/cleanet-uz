@@ -1,13 +1,19 @@
 import { useState } from "react";
-import { ArrowLeftRight, Phone, UserRound } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeftRight,
+  Phone,
+  UserPlus,
+  UserRound,
+} from "lucide-react";
 import {
   type Vehicle,
   type VehicleDayHistory,
 } from "@/modules/driver-tracking";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { useTranslation } from "@/i18n";
 import { VehicleDriverDialog } from "./VehicleDriverDialog";
-import { VehicleSection } from "./VehicleSection";
 
 const timeFmt = new Intl.DateTimeFormat("uz-UZ", {
   timeZone: "Asia/Tashkent",
@@ -26,115 +32,158 @@ function initials(name: string) {
     .join("");
 }
 
+function Avatar({ name }: { name: string }) {
+  return (
+    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+      {initials(name)}
+    </span>
+  );
+}
+
 /**
- * Haydovchi — mashinaning xususiyati EMAS, kun ichida almashadi. Shuning
- * uchun bu yerda ikki narsa: HOZIR kim haydayapti (qachondan beri) va
- * «Almashtirish», ostida esa BUGUN kim qachondan qachongacha haydagani va
- * qancha yurgani (jurnaldan). Hech kim belgilanmagan paytdagi yo'l ham
- * aytiladi — yashirilsa ruxsatsiz yurish ko'rinmay qolardi.
+ * HOZIR kim haydayapti — kun tanlovidan mustaqil («Hozir» blokida).
+ * Tugma o'z ishini AYTADI: haydovchi yo'q — «Haydovchi belgilash», bor —
+ * «Haydovchini almashtirish». Yolg'iz «Almashtirish» sarlavha menyusidagi
+ * «Trackerni almashtirish» bilan yonma-yon nima almashishini aytmasdi.
+ * Haydovchisiz holatda NEGA muhimligi yoziladi: km shu odamga yoziladi.
  */
-export function VehicleDriverSection({
+export function VehicleDriverRow({
   vehicle,
-  history,
   canAssign,
 }: {
   vehicle: Vehicle;
-  history: VehicleDayHistory | undefined;
   canAssign: boolean;
 }) {
   const { t } = useTranslation();
   const [picking, setPicking] = useState(false);
   const driver = vehicle.driver;
-  const shifts = history?.drivers ?? [];
-  const unassignedKm = history?.unassignedKm ?? 0;
 
   return (
-    <VehicleSection icon={UserRound} title={t("vehicles.driverNow")}>
+    <div className="space-y-2.5">
       <div className="flex items-center gap-3">
         {driver ? (
-          <>
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
-              {initials(driver.fullName)}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium">
-                {driver.fullName}
-              </span>
-              <span className="block text-xs text-muted-foreground">
-                {t("vehicles.driverSince", { time: hm(driver.since) })}
-              </span>
-            </span>
-            <Button type="button" variant="outline" size="icon" asChild>
-              <a
-                href={`tel:${driver.phone}`}
-                aria-label={t("common.actions.call")}
-              >
-                <Phone className="size-4" />
-              </a>
-            </Button>
-          </>
+          <Avatar name={driver.fullName} />
         ) : (
-          <>
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-dashed border-border text-muted-foreground">
-              <UserRound className="size-4" />
-            </span>
-            <span className="flex-1 text-sm text-muted-foreground">
-              {t("vehicles.nobodyNow")}
-            </span>
-          </>
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-dashed border-border text-muted-foreground">
+            <UserRound className="size-4" />
+          </span>
         )}
-        {canAssign ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setPicking(true)}
+        <span className="min-w-0 flex-1">
+          <span
+            className={cn(
+              "block truncate text-sm font-medium",
+              !driver && "text-muted-foreground",
+            )}
           >
-            <ArrowLeftRight className="size-3.5" />
-            {t("vehicles.changeDriver")}
+            {driver ? driver.fullName : t("vehicles.driverNone")}
+          </span>
+          <span className="block text-xs text-muted-foreground">
+            {driver
+              ? t("vehicles.driverSince", { time: hm(driver.since) })
+              : t("vehicles.driverNoneHint")}
+          </span>
+        </span>
+        {driver ? (
+          <Button type="button" variant="outline" size="icon" asChild>
+            <a
+              href={`tel:${driver.phone}`}
+              aria-label={t("common.actions.call")}
+            >
+              <Phone className="size-4" />
+            </a>
           </Button>
         ) : null}
       </div>
+      {canAssign ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="w-full"
+          onClick={() => setPicking(true)}
+        >
+          {driver ? (
+            <ArrowLeftRight className="size-3.5" />
+          ) : (
+            <UserPlus className="size-3.5" />
+          )}
+          {t(
+            driver
+              ? "vehicles.driverAction.change"
+              : "vehicles.driverAction.assign",
+          )}
+        </Button>
+      ) : null}
       {picking ? (
         <VehicleDriverDialog
           vehicle={vehicle}
           onClose={() => setPicking(false)}
         />
       ) : null}
+    </div>
+  );
+}
 
-      {shifts.length > 0 || unassignedKm > 0 ? (
-        <div className="space-y-1.5 pt-1">
-          <p className="text-xs text-muted-foreground">
-            {t("vehicles.todayDrivers")}
-          </p>
-          <ul className="divide-y divide-border/50 rounded-lg border border-border/60 text-sm">
-            {shifts.map((s) => (
-              <li
-                key={`${s.driverId}-${s.from}`}
-                className="flex items-center gap-3 px-3 py-2"
-              >
-                <span className="w-24 shrink-0 tabular-nums text-muted-foreground">
-                  {hm(s.from)} – {s.to ? hm(s.to) : t("vehicles.now")}
-                </span>
-                <span className="min-w-0 flex-1 truncate">{s.driverName}</span>
-                <span className="shrink-0 tabular-nums text-muted-foreground">
-                  {km(s.distanceKm)}
-                </span>
-              </li>
-            ))}
-            {unassignedKm > 0 ? (
-              <li className="flex items-center gap-3 px-3 py-2 text-amber-600">
-                <span className="min-w-0 flex-1">
-                  {t("vehicles.unassignedKm")}
-                </span>
-                <span className="shrink-0 tabular-nums">
-                  {km(unassignedKm)}
-                </span>
-              </li>
-            ) : null}
-          </ul>
-        </div>
-      ) : null}
-    </VehicleSection>
+/**
+ * Tanlangan kuni kim qachondan qachongacha haydagan va qancha yurgan
+ * (jurnaldan). Hech kim belgilanmagan paytdagi yo'l ALOHIDA «Haydovchisiz»
+ * qatori — nazorat signali (ruxsatsiz yurish bo'lishi mumkin), yashirilmaydi
+ * va izohi bilan turadi: yolg'iz «belgilanmagan paytda» yozuvi tushunarsiz edi.
+ */
+export function VehicleShiftList({
+  history,
+}: {
+  history: VehicleDayHistory | undefined;
+}) {
+  const { t } = useTranslation();
+  const shifts = history?.drivers ?? [];
+  const unassignedKm = history?.unassignedKm ?? 0;
+  if (shifts.length === 0 && unassignedKm <= 0) return null;
+
+  return (
+    <div className="space-y-1.5">
+      <p className="text-xs font-medium text-muted-foreground">
+        {t("vehicles.todayDrivers")}
+      </p>
+      <ul className="divide-y divide-border/50 rounded-xl border border-border/60">
+        {shifts.map((s) => (
+          <li
+            key={`${s.driverId}-${s.from}`}
+            className="flex items-center gap-3 px-3 py-2.5"
+          >
+            <Avatar name={s.driverName} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium">
+                {s.driverName}
+              </span>
+              <span className="block text-xs tabular-nums text-muted-foreground">
+                {hm(s.from)} – {s.to ? hm(s.to) : t("vehicles.now")}
+              </span>
+            </span>
+            <span className="shrink-0 text-sm font-semibold tabular-nums">
+              {km(s.distanceKm)}
+            </span>
+          </li>
+        ))}
+        {unassignedKm > 0 ? (
+          <li className="flex items-center gap-3 bg-amber-500/5 px-3 py-2.5">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-amber-600">
+              <AlertTriangle className="size-4" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-medium text-amber-700 dark:text-amber-500">
+                {t("vehicles.shift.unassigned")}
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                {t("vehicles.shift.unassignedHint")}
+              </span>
+            </span>
+            <span className="shrink-0 text-sm font-semibold tabular-nums text-amber-700 dark:text-amber-500">
+              {km(unassignedKm)}
+            </span>
+          </li>
+        ) : null}
+      </ul>
+    </div>
   );
 }

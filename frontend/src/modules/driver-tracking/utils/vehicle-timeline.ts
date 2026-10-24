@@ -64,6 +64,35 @@ export function buildTimeline(
   return items.sort((a, b) => a.at.localeCompare(b.at));
 }
 
+/**
+ * Harakatsiz kun — to'rtta «0 km · 0 daqiqa · — · —» katagi o'rniga bitta
+ * jumla chiqadi (web va mobil). Ular xuddi shu gapni raqam bilan takrorlardi.
+ */
+export function isIdleDay(
+  history: Pick<VehicleDayHistory, 'distanceKm' | 'stats' | 'trips'> | undefined,
+): boolean {
+  return Boolean(history) && history!.distanceKm === 0 && history!.stats.movingMinutes === 0 && history!.trips.length === 0;
+}
+
+/** Xronologiya yig'ilganda shuncha qator ko'rinadi (web va mobil). */
+export const TIMELINE_PREVIEW = 5;
+
+/**
+ * Yig'ilgan xronologiya: birinchi qatorlar + DIQQAT talab qiladiganlari
+ * (dvigatel yoniq turish, signal, dvigatel buyrug'i) — ular hech qachon
+ * «Hammasini ko'rsatish» ortiga yashirilmaydi, aynan ular kerak.
+ */
+export function collapseTimeline(items: TimelineItem[], expanded: boolean): TimelineItem[] {
+  if (expanded || items.length <= TIMELINE_PREVIEW + 1) return items;
+  return items.filter((item, i) => i < TIMELINE_PREVIEW || isNotable(item));
+}
+
+function isNotable(item: TimelineItem): boolean {
+  if (item.kind === 'stop') return item.engineOn;
+  if (item.kind === 'event') return ALERT_EVENTS.has(item.event);
+  return item.kind === 'engine';
+}
+
 /** «1 soat 25 daqiqa» uchun: soat va daqiqaga bo'ladi. */
 export function splitMinutes(total: number): { hours: number; minutes: number } {
   return { hours: Math.floor(total / 60), minutes: total % 60 };

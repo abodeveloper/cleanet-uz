@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Archive, ArrowLeft, ArrowLeftRight, Car, MoreHorizontal, Pencil, Radio } from 'lucide-react';
-import { useDriversLive, useVehicleDayHistory, useVehicles } from '@/modules/driver-tracking';
+import { isIdleDay, useDriversLive, useVehicleDayHistory, useVehicles } from '@/modules/driver-tracking';
 import { useCompanyAllowedActions, useCompanyPermissions } from '@/modules/companies';
 import { EmptyState, LoadingState, PageHeader } from '@/components/common';
 import { Button } from '@/components/ui/button';
@@ -16,6 +16,7 @@ import {
 import { FleetMap } from '@/components/vehicles/FleetMap';
 import { VehicleActionDialogs, type VehicleAction } from '@/components/vehicles/VehicleActionDialogs';
 import { VehicleDetailBody } from '@/components/vehicles/VehicleDetailBody';
+import { useDayLabel } from '@/components/vehicles/use-day-label';
 import { canControlVehicleEngine, canManageVehicles } from '@/lib/role-access';
 import { useAuthStore } from '@/stores/auth-store';
 import { useTranslation } from '@/i18n';
@@ -45,6 +46,8 @@ export function VehicleDetailPage() {
   const vehicle = vehicles?.find((v) => v.id === id) ?? null;
   const today = todayKey();
   const [day, setDay] = useState(today);
+  const pastDay = day !== today;
+  const dayLabel = useDayLabel(day, today);
   const history = useVehicleDayHistory(vehicle?.tracker ? vehicle.id : null, day);
   const [action, setAction] = useState<VehicleAction | null>(null);
   const back = () => navigate('/vehicles');
@@ -91,7 +94,7 @@ export function VehicleDetailPage() {
                     </DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => setAction({ kind: 'driver', vehicle })}>
                       <ArrowLeftRight className="size-4" />
-                      {t('vehicles.changeDriver')}
+                      {t(vehicle.driver ? 'vehicles.driverAction.change' : 'vehicles.driverAction.assign')}
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onSelect={() => setAction({ kind: 'archive', vehicle })}>
@@ -109,9 +112,21 @@ export function VehicleDetailPage() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_400px]">
         {/* Trackersiz mashinada xarita yo'q — o'ng ustun butun kenglikka. */}
         {vehicle.tracker ? (
-          <Card className="h-[48vh] overflow-hidden p-0 lg:sticky lg:top-4 lg:h-[calc(100dvh-14rem)] lg:min-h-[480px]">
+          <Card className="relative h-[48vh] overflow-hidden p-0 lg:sticky lg:top-4 lg:h-[calc(100dvh-14rem)] lg:min-h-[480px]">
+            {/* O'tgan kun — faqat o'sha kunning yo'li; hozirgi belgi chizilmaydi
+                (kechagi yo'l bilan bugungi joy yonma-yon chalkashtirardi). */}
+            {pastDay ? (
+              <span className="pointer-events-none absolute left-1/2 top-3 z-[500] -translate-x-1/2 rounded-full bg-card/95 px-3 py-1.5 text-sm font-medium shadow-md">
+                {history.data && isIdleDay(history.data)
+                  ? t('vehicles.history.mapIdle', { day: dayLabel })
+                  : t('vehicles.history.mapLabel', {
+                      day: dayLabel,
+                      km: `${String(history.data?.distanceKm ?? 0).replace('.', ',')} km`,
+                    })}
+              </span>
+            ) : null}
             <FleetMap
-              vehicles={[vehicle]}
+              vehicles={pastDay ? [] : [vehicle]}
               selectedId={vehicle.id}
               route={history.data?.points ?? []}
               routeKey={`${vehicle.id}:${day}`}

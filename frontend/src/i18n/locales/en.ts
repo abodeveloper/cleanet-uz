@@ -215,6 +215,21 @@ export const en: TranslationSchema = {
     duration: { h: "{{h}} h", hm: "{{h}} h {{m}} min", m: "{{m}} min" },
     timeline: { title: "Day timeline", empty: "No movement on this day", trip: "Trip · {{km}} km", maxSpeed: "max {{speed}} km/h", stop: "Stop · {{duration}}", engineOn: "engine on" },
     event: { powerCut: "Power was cut", sos: "SOS pressed", overspeed: "Overspeed", vibration: "Vibration (impact)", lowBattery: "Low battery", offline: "Tracker went offline", online: "Tracker online", afterHours: "Moved outside work hours" },
+    driverAction: { assign: "Assign a driver", change: "Change driver" },
+    driverNone: "No driver assigned",
+    driverNoneHint: "Mark who is driving — the mileage is recorded for that person",
+    shift: { unassigned: "No driver", unassignedHint: "No driver was assigned in the system at this time" },
+    tl: { trip: "Trip · {{km}} km", stop: "Stop", maxSpeed: "max {{speed}} km/h", engineOn: "Engine left running" },
+    nowTitle: "Now",
+    history: { title: "Day history", timeline: "Timeline", showAll: "Show all ({{count}})", showLess: "Show less", mapLabel: "{{day}} · {{km}}", mapIdle: "{{day}} · did not move" },
+    attention: {
+      title: "What to do",
+      powerCut: { title: "Tracker lost power", text: "At {{time}} the tracker was disconnected from the vehicle battery — someone may have switched it off. Check the vehicle and the tracker wiring." },
+      lostMoving: { title: "Signal lost while moving", text: "The last location is on the map. It may be a tunnel or no internet — if it lasts, ask the driver." },
+      lowBattery: { title: "The tracker battery may be empty", text: "The backup battery was at {{level}}% in the last signal. Check the vehicle battery and the tracker wiring." },
+      noSignal: { title: "No signal from the tracker", text: "Most often the SIM card has run out of data or balance. Check the SIM balance and ask the driver where the vehicle is." },
+      copySim: "Copy SIM number",
+    },
     engine: {
       title: "Engine",
       state: {

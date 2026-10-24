@@ -213,6 +213,21 @@ export const uzLatn = {
     duration: { h: "{{h}} soat", hm: "{{h}} soat {{m}} daqiqa", m: "{{m}} daqiqa" },
     timeline: { title: "Kun xronologiyasi", empty: "Bu kuni harakat yo‘q", trip: "Safar · {{km}} km", maxSpeed: "eng yuqori {{speed}} km/soat", stop: "To‘xtash · {{duration}}", engineOn: "dvigatel yoniq" },
     event: { powerCut: "Quvvat uzildi", sos: "SOS tugmasi bosildi", overspeed: "Tezlik oshdi", vibration: "Tebranish (zarba)", lowBattery: "Batareya past", offline: "Tracker oflayn bo‘ldi", online: "Tracker onlayn", afterHours: "Ish vaqtidan tashqari yurdi" },
+    driverAction: { assign: "Haydovchi belgilash", change: "Haydovchini almashtirish" },
+    driverNone: "Haydovchi belgilanmagan",
+    driverNoneHint: "Kim haydayotganini belgilang — yurilgan km shu odamga yoziladi",
+    shift: { unassigned: "Haydovchisiz", unassignedHint: "Bu vaqtda tizimda haydovchi belgilanmagan edi" },
+    tl: { trip: "Safar · {{km}} km", stop: "To‘xtash", maxSpeed: "maks. {{speed}} km/soat", engineOn: "Dvigatel yoniq turdi" },
+    nowTitle: "Hozir",
+    history: { title: "Kun tarixi", timeline: "Xronologiya", showAll: "Hammasini ko‘rsatish ({{count}})", showLess: "Kamroq ko‘rsatish", mapLabel: "{{day}} · {{km}}", mapIdle: "{{day}} · yurmadi" },
+    attention: {
+      title: "Nima qilish kerak",
+      powerCut: { title: "Tracker quvvatdan uzildi", text: "{{time}} da tracker mashina akkumulyatoridan uzilgan — kimdir uni o‘chirgan bo‘lishi mumkin. Mashina va tracker simlarini tekshiring." },
+      lostMoving: { title: "Mashina yurib turganida signal uzildi", text: "Oxirgi joy xaritada. Tunnel yoki internet uzilishi bo‘lishi mumkin — uzoq davom etsa, haydovchidan so‘rang." },
+      lowBattery: { title: "Tracker batareyasi tugagan bo‘lishi mumkin", text: "Oxirgi signalda zaxira batareya {{level}}% edi. Mashina akkumulyatori va tracker simlarini tekshiring." },
+      noSignal: { title: "Trackerdan signal kelmayapti", text: "Ko‘pincha sabab — SIM kartada internet yoki balans tugagan. SIM balansini tekshiring, mashina joyidami — haydovchidan so‘rang." },
+      copySim: "SIM raqamini nusxalash",
+    },
     engine: {
       title: "Dvigatel",
       state: {

@@ -254,7 +254,11 @@ export function VehicleTable({
                             }
                           >
                             <ArrowLeftRight className="size-4" />
-                            {t("vehicles.changeDriver")}
+                            {t(
+                              v.driver
+                                ? "vehicles.driverAction.change"
+                                : "vehicles.driverAction.assign",
+                            )}
                           </DropdownMenuItem>
                           <DropdownMenuSeparator />
                           <DropdownMenuItem

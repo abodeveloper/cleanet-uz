@@ -41,6 +41,12 @@ export { agoText, kmText, matchesVehicleFilter, vehicleDurationText, vehicleStat
 export type { VehicleFilter } from './utils/vehicle-status';
 export type { VehicleReportIssue, VehicleReportTone } from './utils/vehicle-report';
 export {
+  VEHICLE_LOW_BATTERY,
+  deviceNeedsAttention,
+  vehicleAttention,
+  type VehicleAttention,
+} from './utils/vehicle-attention';
+export {
   ENGINE_DEVICE_MAX_KMH,
   engineGprsCheck,
   engineSmsCommand,
@@ -50,8 +56,11 @@ export {
 } from './utils/vehicle-engine';
 export {
   ALERT_EVENTS,
+  TIMELINE_PREVIEW,
   VEHICLE_HISTORY_DAYS,
   buildTimeline,
+  collapseTimeline,
+  isIdleDay,
   shiftDay,
   splitMinutes,
   vehiclePosition,

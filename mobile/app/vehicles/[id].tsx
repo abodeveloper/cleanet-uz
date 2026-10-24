@@ -1,11 +1,21 @@
 import { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import * as Clipboard from 'expo-clipboard';
 import {
   AlertTriangle,
   ArrowLeftRight,
+  BatteryLow,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
+  Copy,
+  Cpu,
+  History,
+  PlugZap,
+  UserPlus,
+  UserRound,
   KeyRound,
   Navigation,
   OctagonX,
@@ -18,8 +28,13 @@ import {
   ALERT_EVENTS,
   VEHICLE_HISTORY_DAYS,
   agoText,
+  TIMELINE_PREVIEW,
   buildTimeline,
-  engineStateTone,
+  collapseTimeline,
+  deviceNeedsAttention,
+  isIdleDay,
+  vehicleAttention,
+  type VehicleAttention,
   kmText,
   minutesSince,
   shiftDay,
@@ -33,10 +48,7 @@ import {
   vehicleStatus,
   type TimelineItem,
 } from '@/modules/driver-tracking';
-import {
-  useCompanyAllowedActions,
-  useCompanyPermissions,
-} from '@/modules/companies/hooks/useCompanyBranding';
+import { useCompanyAllowedActions, useCompanyPermissions } from '@/modules/companies/hooks/useCompanyBranding';
 import {
   Button,
   Callout,
@@ -52,21 +64,31 @@ import {
   SkeletonList,
   StatRow,
   Text,
+  appToast,
 } from '~/components/ui';
 import { FleetMapView } from '~/features/vehicles/FleetMapView';
 import { VEHICLE_COLOR } from '~/features/vehicles/vehicle-colors';
 import { useFormatDate, useTranslation } from '~/i18n';
-import { canAccessVehicles, canManageVehicles } from '~/lib/role-access';
+import { canAccessVehicles, canControlVehicleEngine, canManageVehicles } from '~/lib/role-access';
+import { VehicleEngineCard } from '~/features/vehicles/VehicleEngineCard';
 import { useCurrentRole } from '~/stores/auth-store';
 import { useThemeColors } from '~/theme/ThemeProvider';
 
 const NOBODY = '__none__';
+const ATTENTION_ICON: Record<VehicleAttention['kind'], typeof Navigation> = {
+  powerCut: PlugZap,
+  lostMoving: Navigation,
+  lowBattery: BatteryLow,
+  noSignal: WifiOff,
+};
 /** Toshkent biznes kuni `YYYY-MM-DD` (Hermes'da mintaqa jadvaliga tayanmaymiz). */
 const todayKey = () => new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10);
 
 /**
- * Bitta mashina — web panelining mobil shakli: holat bitta jumla, tanlangan
- * KUN (yo'l xaritada, to'rt raqam, xronologiya), kim haydayapti va qurilma.
+ * Bitta mashina — web sahifasining mobil shakli, o'sha tartib: HOZIR (holat,
+ * muammo bo'lsa «nima qilish kerak», kim haydayapti, dvigatel) → KUN TARIXI
+ * (kun tanlovi, yo'l xaritada, raqamlar, xronologiya) → Qurilma (faqat
+ * muammo bo'lsa ochiq). Dvigatelni bloklash/yoqish telefonda TO'LIQ.
  * Haydovchini almashtirish shu yerda (huquq bo'lsa) — telefonda ham kerak:
  * haydovchi kasal bo'lgan ertalab rahbar kompyuter oldida bo'lmaydi.
  */
@@ -85,6 +107,10 @@ export default function VehicleDetailScreen() {
   const today = todayKey();
   const [day, setDay] = useState(today);
   const history = useVehicleDayHistory(vehicle?.tracker ? vehicle.id : null, day);
+  const canEngine = canControlVehicleEngine(role, perms, allowedActions);
+  const [timelineOpen, setTimelineOpen] = useState(false);
+  // Qurilma — kamdan-kam kerak texnik ma'lumot: faqat muammo bo'lsa ochiq.
+  const [deviceOpen, setDeviceOpen] = useState<boolean | null>(null);
 
   useEffect(() => {
     if (role && !allowed) router.replace('/');
@@ -93,6 +119,10 @@ export default function VehicleDetailScreen() {
   const status = vehicle ? vehicleStatus(t, vehicle, now) : null;
   const position = vehicle ? vehiclePosition(vehicle) : null;
   const h = history.data;
+  const timeline = h ? buildTimeline(h) : [];
+  const attention = vehicle ? vehicleAttention(vehicle, now) : null;
+  const colors = useThemeColors();
+  const deviceShown = deviceOpen ?? (vehicle ? deviceNeedsAttention(vehicle, now) : false);
   const connected = Boolean(vehicle?.tracker && vehicle.last);
   const duration = (m: number | null | undefined) => vehicleDurationText(t, m ?? null);
   const dayLabel =
@@ -138,6 +168,42 @@ export default function VehicleDetailScreen() {
               ) : null}
             </Card>
 
+            {/* Muammo bo'lsa — nima bo'ldi va nima qilish kerak (faktdan). */}
+            {attention ? (
+              <Callout
+                tone="warning"
+                icon={ATTENTION_ICON[attention.kind]}
+                title={t(`vehicles.attention.${attention.kind}.title`)}
+                description={
+                  attention.kind === 'powerCut'
+                    ? t('vehicles.attention.powerCut.text', { time: formatDateTime(attention.at) })
+                    : attention.kind === 'lowBattery'
+                      ? t('vehicles.attention.lowBattery.text', { level: attention.level })
+                      : t(`vehicles.attention.${attention.kind}.text`)
+                }
+              />
+            ) : null}
+            {/* SIM — faqat aloqa sababi bo'lishi mumkin bo'lganda (Callout amali yonda siqilib qolardi). */}
+            {attention &&
+            vehicle.tracker?.simPhone &&
+            (attention.kind === 'noSignal' || attention.kind === 'lowBattery') ? (
+              <Button
+                size="sm"
+                variant="outline"
+                icon={Copy}
+                label={t('vehicles.attention.copySim')}
+                onPress={() =>
+                  void Clipboard.setStringAsync(vehicle.tracker!.simPhone!).then(() =>
+                    appToast.success(t('vehicles.copied')),
+                  )
+                }
+              />
+            ) : null}
+
+            <DriverCard vehicleId={vehicle.id} driver={vehicle.driver} canAssign={canManage} />
+
+            {vehicle.tracker ? <VehicleEngineCard vehicle={vehicle} canControl={canEngine} now={now} /> : null}
+
             {/* Trackersiz — oddiy holat; tracker bor, signal yo'q — ulash kompyuterda. */}
             {!vehicle.tracker ? (
               <Callout
@@ -155,20 +221,27 @@ export default function VehicleDetailScreen() {
               />
             ) : (
               <>
-                <View className="flex-row items-center justify-between">
-                  <IconButton
-                    icon={ChevronLeft}
-                    accessibilityLabel={t('vehicles.day.prev')}
-                    onPress={() => setDay(shiftDay(day, -1))}
-                    disabled={day <= shiftDay(today, -VEHICLE_HISTORY_DAYS)}
-                  />
-                  <Text variant="bodyStrong">{dayLabel}</Text>
-                  <IconButton
-                    icon={ChevronRight}
-                    accessibilityLabel={t('vehicles.day.next')}
-                    onPress={() => setDay(shiftDay(day, 1))}
-                    disabled={day >= today}
-                  />
+                {/* KUN TARIXI — kun tanlovi faqat shu qism va xaritaga ta'sir qiladi. */}
+                <View className="flex-row items-center justify-between pt-2">
+                  <View className="flex-row items-center gap-2">
+                    <History size={18} color={colors.primary} />
+                    <Text variant="bodyStrong">{t('vehicles.history.title')}</Text>
+                  </View>
+                  <View className="flex-row items-center">
+                    <IconButton
+                      icon={ChevronLeft}
+                      accessibilityLabel={t('vehicles.day.prev')}
+                      onPress={() => setDay(shiftDay(day, -1))}
+                      disabled={day <= shiftDay(today, -VEHICLE_HISTORY_DAYS)}
+                    />
+                    <Text>{dayLabel}</Text>
+                    <IconButton
+                      icon={ChevronRight}
+                      accessibilityLabel={t('vehicles.day.next')}
+                      onPress={() => setDay(shiftDay(day, 1))}
+                      disabled={day >= today}
+                    />
+                  </View>
                 </View>
 
                 <Card className="h-64 overflow-hidden p-0">
@@ -195,74 +268,89 @@ export default function VehicleDetailScreen() {
                   />
                 </Card>
 
-                <MetricGrid>
-                  <MetricCard label={t('vehicles.stat.distance')} value={kmText(h?.distanceKm ?? 0)} />
-                  <MetricCard label={t('vehicles.stat.moving')} value={duration(h?.stats.movingMinutes ?? 0)} />
-                  <MetricCard
-                    label={t('vehicles.stat.idle')}
-                    value={duration(h?.stats.idleMinutes)}
-                    tone={(h?.stats.idleMinutes ?? 0) >= 30 ? 'warning' : 'default'}
-                  />
-                  <MetricCard label={t('vehicles.stat.engine')} value={duration(h?.stats.engineMinutes)} />
-                </MetricGrid>
+                {h && isIdleDay(h) ? (
+                  <Callout tone="info" icon={ParkingSquare} title={t('vehicles.day.noMovement')} />
+                ) : (
+                  <MetricGrid>
+                    <MetricCard label={t('vehicles.stat.distance')} value={kmText(h?.distanceKm ?? 0)} />
+                    <MetricCard label={t('vehicles.stat.moving')} value={duration(h?.stats.movingMinutes ?? 0)} />
+                    <MetricCard
+                      label={t('vehicles.stat.idle')}
+                      value={duration(h?.stats.idleMinutes)}
+                      tone={(h?.stats.idleMinutes ?? 0) >= 30 ? 'warning' : 'default'}
+                    />
+                    <MetricCard label={t('vehicles.stat.engine')} value={duration(h?.stats.engineMinutes)} />
+                  </MetricGrid>
+                )}
 
-                <Card className="gap-2">
-                  <CardHeader title={t('vehicles.timeline.title')} />
-                  {h && buildTimeline(h).length > 0 ? (
-                    buildTimeline(h).map((item) => (
+                <ShiftsCard shifts={h?.drivers ?? []} unassignedKm={h?.unassignedKm ?? 0} />
+
+                {timeline.length > 0 ? (
+                  <Card className="gap-2">
+                    <CardHeader title={t('vehicles.history.timeline')} />
+                    {collapseTimeline(timeline, timelineOpen).map((item) => (
                       <TimelineRow key={`${item.kind}-${item.at}`} item={item} />
-                    ))
-                  ) : (
-                    <Text tone="muted">{t('vehicles.timeline.empty')}</Text>
-                  )}
-                </Card>
+                    ))}
+                    {timeline.length > TIMELINE_PREVIEW + 1 ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        icon={timelineOpen ? ChevronUp : ChevronDown}
+                        label={
+                          timelineOpen
+                            ? t('vehicles.history.showLess')
+                            : t('vehicles.history.showAll', { count: timeline.length })
+                        }
+                        onPress={() => setTimelineOpen((v) => !v)}
+                      />
+                    ) : null}
+                  </Card>
+                ) : null}
               </>
             )}
 
-            <DriverCard
-              vehicleId={vehicle.id}
-              driver={vehicle.driver}
-              canAssign={canManage}
-              shifts={h?.drivers ?? []}
-              unassignedKm={h?.unassignedKm ?? 0}
-            />
-
             {vehicle.tracker ? (
               <Card className="gap-1">
-                <CardHeader title={t('vehicles.device')} />
-                <StatRow label={t('vehicles.trackerId')} value={vehicle.tracker.uniqueId} />
-                {vehicle.engine && vehicle.engine.state !== 'normal' ? (
-                  // Mobilda faqat KO'RINADI — bloklash/yoqish oynasi web'da (sabab, SMS yo'li).
-                  <StatRow
-                    label={t('vehicles.engine.title')}
-                    tone={engineStateTone(vehicle.engine.state) === 'danger' ? 'destructive' : 'warning'}
-                    value={t(`vehicles.engine.state.${vehicle.engine.state}`)}
-                  />
-                ) : null}
-                {vehicle.tracker.lastMessageAt || vehicle.tracker.offlineSince ? (
-                  <StatRow
-                    label={t('vehicles.health.link')}
-                    tone={vehicle.tracker.offlineSince ? 'warning' : 'default'}
-                    value={
-                      vehicle.tracker.offlineSince
-                        ? t('vehicles.health.offlineSince', { time: formatDateTime(vehicle.tracker.offlineSince) })
-                        : t('vehicles.health.online', { time: formatDateTime(vehicle.tracker.lastMessageAt!) })
-                    }
-                  />
-                ) : null}
-                {vehicle.tracker.batteryLevel != null ? (
-                  <StatRow
-                    label={t('vehicles.health.battery')}
-                    tone={vehicle.tracker.batteryLevel < 20 ? 'warning' : 'default'}
-                    value={`${Math.round(vehicle.tracker.batteryLevel)}%`}
-                  />
-                ) : null}
-                {vehicle.tracker.powerCutAt ? (
-                  <StatRow
-                    label={t('vehicles.health.powerCut')}
-                    tone="warning"
-                    value={formatDateTime(vehicle.tracker.powerCutAt)}
-                  />
+                <CardHeader
+                  title={t('vehicles.device')}
+                  icon={Cpu}
+                  right={
+                    <IconButton
+                      icon={deviceShown ? ChevronUp : ChevronDown}
+                      accessibilityLabel={t('vehicles.device')}
+                      onPress={() => setDeviceOpen(!deviceShown)}
+                    />
+                  }
+                />
+                {deviceShown ? (
+                  <>
+                    <StatRow label={t('vehicles.trackerId')} value={vehicle.tracker.uniqueId} />
+                    {vehicle.tracker.lastMessageAt || vehicle.tracker.offlineSince ? (
+                      <StatRow
+                        label={t('vehicles.health.link')}
+                        tone={vehicle.tracker.offlineSince ? 'warning' : 'default'}
+                        value={
+                          vehicle.tracker.offlineSince
+                            ? t('vehicles.health.offlineSince', { time: formatDateTime(vehicle.tracker.offlineSince) })
+                            : t('vehicles.health.online', { time: formatDateTime(vehicle.tracker.lastMessageAt!) })
+                        }
+                      />
+                    ) : null}
+                    {vehicle.tracker.batteryLevel != null ? (
+                      <StatRow
+                        label={t('vehicles.health.battery')}
+                        tone={vehicle.tracker.batteryLevel < 20 ? 'warning' : 'default'}
+                        value={`${Math.round(vehicle.tracker.batteryLevel)}%`}
+                      />
+                    ) : null}
+                    {vehicle.tracker.powerCutAt ? (
+                      <StatRow
+                        label={t('vehicles.health.powerCut')}
+                        tone="warning"
+                        value={formatDateTime(vehicle.tracker.powerCutAt)}
+                      />
+                    ) : null}
+                  </>
                 ) : null}
               </Card>
             ) : null}
@@ -273,79 +361,113 @@ export default function VehicleDetailScreen() {
   );
 }
 
+type RowTone = 'trip' | 'muted' | 'warn' | 'danger' | 'ok';
+const ROW_BG: Record<RowTone, string> = {
+  trip: 'bg-primary/10',
+  muted: 'bg-muted',
+  warn: 'bg-warning/15',
+  danger: 'bg-destructive/10',
+  ok: 'bg-success/10',
+};
+
+/** Web `TimelineRow` bilan bir xil: rangli ikonka, sarlavha, o'ngda vaqt, ostida belgilar. */
 function TimelineRow({ item }: { item: TimelineItem }) {
   const { t } = useTranslation();
   const colors = useThemeColors();
-  const time =
-    item.kind === 'trip' || item.kind === 'stop'
-      ? `${tashkentHm(item.at)}–${tashkentHm(item.to)}`
-      : tashkentHm(item.at);
-  const warn =
-    (item.kind === 'stop' && item.engineOn) ||
-    (item.kind === 'event' && ALERT_EVENTS.has(item.event)) ||
-    (item.kind === 'engine' && item.action === 'stop' && item.status !== 'failed');
-  const Icon =
-    item.kind === 'trip'
-      ? Navigation
-      : item.kind === 'stop'
-        ? ParkingSquare
-        : item.kind === 'engine'
-          ? item.action === 'stop'
-            ? OctagonX
-            : KeyRound
-          : item.event === 'offline'
-            ? WifiOff
-            : AlertTriangle;
-  const text =
-    item.kind === 'trip'
-      ? `${t('vehicles.timeline.trip', { km: String(item.distanceKm).replace('.', ',') })} · ${t(
-          'vehicles.timeline.maxSpeed',
-          { speed: item.maxSpeedKmh },
-        )}`
-      : item.kind === 'stop'
-        ? [
-            t('vehicles.timeline.stop', { duration: vehicleDurationText(t, item.minutes) }),
-            item.engineOn ? t('vehicles.timeline.engineOn') : null,
-          ]
-            .filter(Boolean)
-            .join(' · ')
-        : item.kind === 'engine'
-          ? [
-              t(item.action === 'stop' ? 'vehicles.engine.timeline.stop' : 'vehicles.engine.timeline.resume', {
-                name: item.byName ?? '—',
-              }),
-              t(`vehicles.engine.timeline.status.${item.status}`),
-              item.reason,
-            ]
-              .filter(Boolean)
-              .join(' · ')
-          : t(`vehicles.event.${item.event}`);
+  const mins = (a: string, b: string) => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 60_000));
+  let tone: RowTone = 'muted';
+  let Icon: typeof Navigation = AlertTriangle;
+  let title = '';
+  let time = tashkentHm(item.at);
+  const chips: { text: string; tone?: 'warn' | 'danger' }[] = [];
+  if (item.kind === 'trip') {
+    tone = 'trip';
+    Icon = Navigation;
+    title = t('vehicles.tl.trip', { km: String(item.distanceKm).replace('.', ',') });
+    time = `${tashkentHm(item.at)}–${tashkentHm(item.to)}`;
+    chips.push({ text: vehicleDurationText(t, mins(item.at, item.to)) });
+    chips.push({ text: t('vehicles.tl.maxSpeed', { speed: item.maxSpeedKmh }) });
+  } else if (item.kind === 'stop') {
+    tone = item.engineOn ? 'warn' : 'muted';
+    Icon = ParkingSquare;
+    title = t('vehicles.tl.stop');
+    time = `${tashkentHm(item.at)}–${tashkentHm(item.to)}`;
+    chips.push({ text: vehicleDurationText(t, item.minutes) });
+    if (item.engineOn) chips.push({ text: t('vehicles.tl.engineOn'), tone: 'warn' });
+  } else if (item.kind === 'engine') {
+    const stop = item.action === 'stop';
+    const failed = item.status === 'failed';
+    tone = failed ? 'muted' : stop ? 'danger' : 'ok';
+    Icon = stop ? OctagonX : KeyRound;
+    title = t(stop ? 'vehicles.engine.timeline.stop' : 'vehicles.engine.timeline.resume', { name: item.byName ?? '—' });
+    chips.push({ text: t(`vehicles.engine.timeline.status.${item.status}`), tone: failed ? 'danger' : undefined });
+    if (item.reason) chips.push({ text: item.reason });
+  } else {
+    tone = ALERT_EVENTS.has(item.event) ? 'warn' : 'muted';
+    Icon = item.event === 'offline' ? WifiOff : AlertTriangle;
+    title = t(`vehicles.event.${item.event}`);
+  }
+  const iconColor = {
+    trip: colors.primary,
+    muted: colors.mutedForeground,
+    warn: colors.warning,
+    danger: colors.destructive,
+    ok: colors.success,
+  }[tone];
   return (
-    <View className="flex-row items-start gap-2.5">
-      <Icon size={16} color={warn ? colors.warning : colors.mutedForeground} style={{ marginTop: 2 }} />
-      <Text variant="caption" tone="muted" className="w-[84px]">
-        {time}
-      </Text>
-      <Text tone={warn ? 'warning' : 'default'} className="flex-1">
-        {text}
-      </Text>
+    <View className="flex-row items-start gap-3 py-1">
+      <View className={`size-8 items-center justify-center rounded-full ${ROW_BG[tone]}`}>
+        <Icon size={16} color={iconColor} />
+      </View>
+      <View className="min-w-0 flex-1 gap-1">
+        <View className="flex-row items-start justify-between gap-2">
+          <Text
+            variant="bodyStrong"
+            tone={tone === 'warn' ? 'warning' : tone === 'danger' ? 'destructive' : 'default'}
+            className="flex-1"
+          >
+            {title}
+          </Text>
+          <Text variant="caption" tone="muted">
+            {time}
+          </Text>
+        </View>
+        {chips.length > 0 ? (
+          <View className="flex-row flex-wrap gap-1.5">
+            {chips.map((c) => (
+              <View
+                key={c.text}
+                className={`rounded-md px-1.5 py-0.5 ${
+                  c.tone === 'warn' ? 'bg-warning/15' : c.tone === 'danger' ? 'bg-destructive/10' : 'bg-muted'
+                }`}
+              >
+                <Text
+                  variant="caption"
+                  tone={c.tone === 'warn' ? 'warning' : c.tone === 'danger' ? 'destructive' : 'muted'}
+                >
+                  {c.text}
+                </Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 }
 
-/** Hozir kim haydayapti, «Almashtirish» va tanlangan kun kim qancha yurgani. */
+/**
+ * HOZIR kim haydayapti va «Almashtirish» — kun tanlovidan mustaqil. Kun
+ * bo'yicha kim haydagani «Kun tarixi» da (`ShiftsCard`).
+ */
 function DriverCard({
   vehicleId,
   driver,
   canAssign,
-  shifts,
-  unassignedKm,
 }: {
   vehicleId: string;
   driver: { id: string; fullName: string; phone: string; since: string } | null;
   canAssign: boolean;
-  shifts: { driverId: string; driverName: string; from: string; to: string | null; distanceKm: number }[];
-  unassignedKm: number;
 }) {
   const { t } = useTranslation();
   const [picking, setPicking] = useState(false);
@@ -355,7 +477,7 @@ function DriverCard({
 
   return (
     <Card className="gap-2">
-      <CardHeader title={t('vehicles.driverNow')} />
+      <CardHeader title={t('vehicles.driverNow')} icon={UserRound} />
       {driver ? (
         <StatRow
           label={driver.fullName}
@@ -369,14 +491,19 @@ function DriverCard({
           }
         />
       ) : (
-        <Text tone="muted">{t('vehicles.nobodyNow')}</Text>
+        <View className="gap-0.5">
+          <Text tone="muted">{t('vehicles.driverNone')}</Text>
+          <Text variant="caption" tone="muted">
+            {t('vehicles.driverNoneHint')}
+          </Text>
+        </View>
       )}
       {canAssign ? (
         <Button
           variant="outline"
           size="sm"
-          icon={ArrowLeftRight}
-          label={t('vehicles.changeDriver')}
+          icon={driver ? ArrowLeftRight : UserPlus}
+          label={t(driver ? 'vehicles.driverAction.change' : 'vehicles.driverAction.assign')}
           onPress={() => {
             setChoice(driver?.id ?? NOBODY);
             setPicking(true);
@@ -384,28 +511,10 @@ function DriverCard({
         />
       ) : null}
 
-      {shifts.length > 0 || unassignedKm > 0 ? (
-        <View className="gap-1 pt-1">
-          <Text variant="caption" tone="muted">
-            {t('vehicles.todayDrivers')}
-          </Text>
-          {shifts.map((s) => (
-            <StatRow
-              key={`${s.driverId}-${s.from}`}
-              label={`${s.driverName} · ${tashkentHm(s.from)}–${s.to ? tashkentHm(s.to) : t('vehicles.now')}`}
-              value={kmText(s.distanceKm)}
-            />
-          ))}
-          {unassignedKm > 0 ? (
-            <StatRow label={t('vehicles.unassignedKm')} tone="warning" value={kmText(unassignedKm)} />
-          ) : null}
-        </View>
-      ) : null}
-
       <Sheet
         visible={picking}
         onClose={() => setPicking(false)}
-        title={t('vehicles.changeDriver')}
+        title={t(driver ? 'vehicles.driverAction.change' : 'vehicles.driverAction.assign')}
         subtitle={t('vehicles.assignHint')}
         scrollable
         footer={
@@ -430,6 +539,39 @@ function DriverCard({
           ]}
         />
       </Sheet>
+    </Card>
+  );
+}
+
+/** Tanlangan kuni kim qachondan qachongacha haydagan; belgilanmagan km — sariq. */
+function ShiftsCard({
+  shifts,
+  unassignedKm,
+}: {
+  shifts: { driverId: string; driverName: string; from: string; to: string | null; distanceKm: number }[];
+  unassignedKm: number;
+}) {
+  const { t } = useTranslation();
+  if (shifts.length === 0 && unassignedKm <= 0) return null;
+  return (
+    <Card className="gap-1">
+      <CardHeader title={t('vehicles.todayDrivers')} />
+      {shifts.map((s) => (
+        <StatRow
+          key={`${s.driverId}-${s.from}`}
+          label={`${s.driverName} · ${tashkentHm(s.from)}–${s.to ? tashkentHm(s.to) : t('vehicles.now')}`}
+          value={kmText(s.distanceKm)}
+        />
+      ))}
+      {unassignedKm > 0 ? (
+        // Haydovchisiz yurish — nazorat signali, izohi bilan (yolg'iz «belgilanmagan paytda» tushunarsiz edi).
+        <Callout
+          tone="warning"
+          icon={AlertTriangle}
+          title={`${t('vehicles.shift.unassigned')} · ${kmText(unassignedKm)}`}
+          description={t('vehicles.shift.unassignedHint')}
+        />
+      ) : null}
     </Card>
   );
 }

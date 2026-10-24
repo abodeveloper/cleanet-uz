@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTimeline, vehiclePosition } from './vehicle-timeline';
+import { buildTimeline, collapseTimeline, vehiclePosition } from './vehicle-timeline';
 
 describe('vehiclePosition', () => {
   const last = { lat: 1, lng: 2, speed: 0, course: null, ignition: null, recordedAt: '2026-10-22T08:00:00Z' };
@@ -22,5 +22,20 @@ describe('buildTimeline', () => {
       ],
     });
     expect(items.map((i) => i.kind)).toEqual(['trip', 'stop', 'event']);
+  });
+});
+
+describe('collapseTimeline', () => {
+  const trip = (i: number) => ({ kind: 'trip' as const, at: `2026-10-22T0${i}:00:00Z`, to: `2026-10-22T0${i}:30:00Z`, distanceKm: 1, maxSpeedKmh: 40 });
+  it('yig‘ilganda ham dvigatel yoniq to‘xtash va dvigatel buyrug‘i yashirilmaydi', () => {
+    const items = [
+      ...[0, 1, 2, 3, 4, 5].map(trip),
+      { kind: 'stop' as const, at: '2026-10-22T07:00:00Z', to: '2026-10-22T07:30:00Z', minutes: 30, engineOn: true, lat: 0, lng: 0 },
+      { kind: 'stop' as const, at: '2026-10-22T08:00:00Z', to: '2026-10-22T08:30:00Z', minutes: 30, engineOn: false, lat: 0, lng: 0 },
+    ];
+    const shown = collapseTimeline(items, false);
+    expect(shown).toHaveLength(6);
+    expect(shown.at(-1)).toMatchObject({ kind: 'stop', engineOn: true });
+    expect(collapseTimeline(items, true)).toHaveLength(8);
   });
 });

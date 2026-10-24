@@ -1,7 +1,10 @@
+import { useState } from "react";
 import {
   AlertTriangle,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Gauge,
   History,
   Hourglass,
@@ -17,6 +20,8 @@ import {
   ALERT_EVENTS,
   VEHICLE_HISTORY_DAYS,
   buildTimeline,
+  collapseTimeline,
+  isIdleDay,
   shiftDay,
   vehicleDurationText,
   type TimelineItem,
@@ -25,7 +30,9 @@ import {
 import { LoadingState } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { useFormatDate, useTranslation } from "@/i18n";
+import { useTranslation } from "@/i18n";
+import { VehicleShiftList } from "./VehicleDriverSection";
+import { useDayLabel } from "./use-day-label";
 import { VehicleSection } from "./VehicleSection";
 
 const timeFmt = new Intl.DateTimeFormat("uz-UZ", {
@@ -36,10 +43,12 @@ const timeFmt = new Intl.DateTimeFormat("uz-UZ", {
 const hm = (iso: string) => timeFmt.format(new Date(iso));
 
 /**
- * Tanlangan KUN: nima qildi — to'rtta raqam (yurgan km, yo'lda, salt
- * turish, dvigatel) va xronologiya (safar → to'xtash → hodisa, vaqt
- * bo'yicha). Raqam — xulosa, xronologiya — uning isboti. ACC ulanmagan
- * trackerda salt turish va dvigatel «—» (noma'lum), «0» emas.
+ * «Kun tarixi» — TANLANGAN kun haqida hamma narsa bitta bo'limda: kun
+ * tanlovi sarlavhada (u faqat shu bo'lim va xaritaga ta'sir qiladi),
+ * raqamlar, kim haydagani va xronologiya. «Hozir» bloki undan mustaqil:
+ * ilgari kun tanlovi ustun o'rtasida turar va qaysi blok kunga, qaysi biri
+ * hozirga tegishli ekani bilinmasdi. ACC ulanmagan trackerda salt turish va
+ * dvigatel «—» (noma'lum), «0» emas.
  */
 export function VehicleDaySection({
   day,
@@ -55,54 +64,55 @@ export function VehicleDaySection({
   loading: boolean;
 }) {
   const { t } = useTranslation();
-  const { formatDateAbsolute } = useFormatDate();
-  const yesterday = shiftDay(today, -1);
-  const label =
-    day === today
-      ? t("vehicles.day.today")
-      : day === yesterday
-        ? t("vehicles.day.yesterday")
-        : formatDateAbsolute(day);
+  const label = useDayLabel(day, today);
+  const [expanded, setExpanded] = useState(false);
   const minDay = shiftDay(today, -VEHICLE_HISTORY_DAYS);
   const duration = (m: number | null | undefined) =>
     vehicleDurationText(t, m ?? null);
   const timeline = history ? buildTimeline(history) : [];
-  // Harakatsiz kun — to'rtta «0 km · 0 daqiqa · — · —» katagi o'rniga bitta
-  // jumla: ular xuddi shu gapni raqam bilan takrorlardi.
-  const idleDay =
-    Boolean(history) &&
-    history!.distanceKm === 0 &&
-    history!.stats.movingMinutes === 0 &&
-    history!.trips.length === 0;
+  const idleDay = isIdleDay(history);
+  const shown = collapseTimeline(timeline, expanded);
 
   return (
-    <section className="space-y-3">
-      <div className="flex items-center justify-between rounded-lg border border-border/60">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="h-9 w-9"
-          onClick={() => onDayChange(shiftDay(day, -1))}
-          disabled={day <= minDay}
-          aria-label={t("vehicles.day.prev")}
-        >
-          <ChevronLeft className="size-4" />
-        </Button>
-        <span className="text-sm font-semibold">{label}</span>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="h-9 w-9"
-          onClick={() => onDayChange(shiftDay(day, 1))}
-          disabled={day >= today}
-          aria-label={t("vehicles.day.next")}
-        >
-          <ChevronRight className="size-4" />
-        </Button>
-      </div>
-
+    <VehicleSection
+      icon={History}
+      title={t("vehicles.history.title")}
+      action={
+        <div className="flex items-center rounded-lg border border-border/60">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            onClick={() => {
+              setExpanded(false);
+              onDayChange(shiftDay(day, -1));
+            }}
+            disabled={day <= minDay}
+            aria-label={t("vehicles.day.prev")}
+          >
+            <ChevronLeft className="size-4" />
+          </Button>
+          <span className="min-w-[96px] px-1 text-center text-sm font-medium">
+            {label}
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            onClick={() => {
+              setExpanded(false);
+              onDayChange(shiftDay(day, 1));
+            }}
+            disabled={day >= today}
+            aria-label={t("vehicles.day.next")}
+          >
+            <ChevronRight className="size-4" />
+          </Button>
+        </div>
+      }
+    >
       {loading && !history ? (
         <LoadingState bare />
       ) : (
@@ -138,36 +148,91 @@ export function VehicleDaySection({
             </div>
           )}
 
+          <VehicleShiftList history={history} />
+
           {/* Harakatsiz va hodisasiz kun — yuqoridagi jumla yetarli. */}
-          {idleDay && timeline.length === 0 ? null : (
-            <VehicleSection
-              bare
-              icon={History}
-              title={t("vehicles.timeline.title")}
-            >
-              {timeline.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  {t("vehicles.timeline.empty")}
-                </p>
-              ) : (
-                <ol className="relative ml-3 space-y-0.5 border-l border-border/70 pl-4">
-                  {timeline.map((item) => (
-                    <TimelineRow
-                      key={`${item.kind}-${item.at}`}
-                      item={item}
-                      duration={duration}
-                    />
-                  ))}
-                </ol>
-              )}
-            </VehicleSection>
-          )}
+          {timeline.length > 0 ? (
+            <div className="space-y-1.5">
+              <p className="text-xs text-muted-foreground">
+                {t("vehicles.history.timeline")}
+              </p>
+              {/* Vertikal chiziq ikonkalar ortidan o'tadi — kun bitta yo'l bo'lib o'qiladi. */}
+              <ol className="relative before:absolute before:bottom-4 before:left-4 before:top-4 before:w-px before:bg-border">
+                {shown.map((item) => (
+                  <TimelineRow
+                    key={`${item.kind}-${item.at}`}
+                    item={item}
+                    duration={duration}
+                  />
+                ))}
+              </ol>
+              {timeline.length > shown.length || expanded ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="w-full text-muted-foreground"
+                  onClick={() => setExpanded((v) => !v)}
+                >
+                  {expanded ? (
+                    <ChevronUp className="size-4" />
+                  ) : (
+                    <ChevronDown className="size-4" />
+                  )}
+                  {expanded
+                    ? t("vehicles.history.showLess")
+                    : t("vehicles.history.showAll", { count: timeline.length })}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
         </>
       )}
-    </section>
+    </VehicleSection>
   );
 }
 
+type Tone = "trip" | "muted" | "warn" | "danger" | "ok";
+
+const ICON_TONE: Record<Tone, string> = {
+  trip: "bg-primary/10 text-primary",
+  muted: "bg-muted text-muted-foreground",
+  warn: "bg-amber-500/15 text-amber-600",
+  danger: "bg-destructive/10 text-destructive",
+  ok: "bg-emerald-500/10 text-emerald-600",
+};
+
+/** Kichik belgi: davomiylik, eng yuqori tezlik, ogohlantirish. */
+function Chip({
+  children,
+  tone = "muted",
+}: {
+  children: React.ReactNode;
+  tone?: "muted" | "warn" | "danger";
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-medium",
+        tone === "muted" && "bg-muted text-muted-foreground",
+        tone === "warn" && "bg-amber-500/10 text-amber-700 dark:text-amber-500",
+        tone === "danger" && "bg-destructive/10 text-destructive",
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+const minutesBetween = (from: string, to: string) =>
+  Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 60_000));
+
+/**
+ * Xronologiya qatori: rangli ikonka (nima bo'ldi), sarlavha, o'ngda vaqt va
+ * ostida BELGILAR (davomiylik, eng yuqori tezlik, «Dvigatel yoniq turdi»).
+ * Ilgari hammasi bitta «To'xtash · 30 daqiqa · dvigatel yoniq» satri edi —
+ * holatlar bir-biridan ajralmas, «km/soat» ikkinchi qatorga uzilib ketardi.
+ */
 function TimelineRow({
   item,
   duration,
@@ -178,16 +243,19 @@ function TimelineRow({
   const { t } = useTranslation();
   if (item.kind === "trip") {
     return (
-      <Row icon={Navigation} time={`${hm(item.at)}–${hm(item.to)}`}>
-        <span className="font-medium">
-          {t("vehicles.timeline.trip", {
-            km: String(item.distanceKm).replace(".", ","),
-          })}
-        </span>
-        <span className="text-muted-foreground">
-          {" "}
-          · {t("vehicles.timeline.maxSpeed", { speed: item.maxSpeedKmh })}
-        </span>
+      <Row
+        icon={Navigation}
+        tone="trip"
+        time={`${hm(item.at)}–${hm(item.to)}`}
+        title={t("vehicles.tl.trip", {
+          km: String(item.distanceKm).replace(".", ","),
+        })}
+      >
+        <Chip>{duration(minutesBetween(item.at, item.to))}</Chip>
+        <Chip>
+          <Gauge className="size-3" />
+          {t("vehicles.tl.maxSpeed", { speed: item.maxSpeedKmh })}
+        </Chip>
       </Row>
     );
   }
@@ -195,41 +263,40 @@ function TimelineRow({
     return (
       <Row
         icon={ParkingSquare}
-        time={`${hm(item.at)}–${hm(item.to)}`}
         tone={item.engineOn ? "warn" : "muted"}
+        time={`${hm(item.at)}–${hm(item.to)}`}
+        title={t("vehicles.tl.stop")}
       >
-        <span>
-          {t("vehicles.timeline.stop", { duration: duration(item.minutes) })}
-        </span>
+        <Chip>{duration(item.minutes)}</Chip>
         {item.engineOn ? (
-          <span> · {t("vehicles.timeline.engineOn")}</span>
+          // Dvigatel yoniq turish — yoqilg'i isrofi, ko'zga tashlanishi kerak.
+          <Chip tone="warn">
+            <Hourglass className="size-3" />
+            {t("vehicles.tl.engineOn")}
+          </Chip>
         ) : null}
       </Row>
     );
   }
   if (item.kind === "engine") {
     const stop = item.action === "stop";
+    const failed = item.status === "failed";
     return (
       <Row
         icon={stop ? OctagonX : KeyRound}
+        tone={failed ? "muted" : stop ? "danger" : "ok"}
         time={hm(item.at)}
-        tone={item.status === "failed" ? "muted" : stop ? "warn" : "default"}
+        title={t(
+          stop
+            ? "vehicles.engine.timeline.stop"
+            : "vehicles.engine.timeline.resume",
+          { name: item.byName ?? "—" },
+        )}
       >
-        <span className={item.status === "failed" ? undefined : "font-medium"}>
-          {t(
-            stop
-              ? "vehicles.engine.timeline.stop"
-              : "vehicles.engine.timeline.resume",
-            {
-              name: item.byName ?? "—",
-            },
-          )}
-        </span>
-        <span className="text-muted-foreground">
-          {" "}
-          · {t(`vehicles.engine.timeline.status.${item.status}`)}
-          {item.reason ? ` · ${item.reason}` : ""}
-        </span>
+        <Chip tone={failed ? "danger" : "muted"}>
+          {t(`vehicles.engine.timeline.status.${item.status}`)}
+        </Chip>
+        {item.reason ? <Chip>{item.reason}</Chip> : null}
       </Row>
     );
   }
@@ -237,51 +304,55 @@ function TimelineRow({
   return (
     <Row
       icon={item.event === "offline" ? WifiOff : AlertTriangle}
-      time={hm(item.at)}
       tone={alert ? "warn" : "muted"}
-    >
-      <span className={alert ? "font-medium" : undefined}>
-        {t(`vehicles.event.${item.event}`)}
-      </span>
-    </Row>
+      time={hm(item.at)}
+      title={t(`vehicles.event.${item.event}`)}
+    />
   );
 }
 
 function Row({
   icon: Icon,
+  tone,
   time,
-  tone = "default",
+  title,
   children,
 }: {
-  icon: typeof Navigation;
+  icon: LucideIcon;
+  tone: Tone;
   time: string;
-  tone?: "default" | "muted" | "warn";
-  children: React.ReactNode;
+  title: string;
+  children?: React.ReactNode;
 }) {
   return (
-    <li className="relative flex items-start gap-2.5 py-1.5 text-sm">
+    <li className="relative flex gap-3 py-2">
       <span
         className={cn(
-          "absolute -left-[25px] top-1.5 flex size-[18px] items-center justify-center rounded-full border bg-card",
-          tone === "warn"
-            ? "border-amber-500 text-amber-600"
-            : "border-border text-muted-foreground",
+          "relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full ring-4 ring-card",
+          ICON_TONE[tone],
         )}
       >
-        <Icon className="size-2.5" />
+        <Icon className="size-4" />
       </span>
-      <span className="w-[86px] shrink-0 tabular-nums text-xs text-muted-foreground">
-        {time}
-      </span>
-      <span
-        className={cn(
-          "min-w-0 flex-1",
-          tone === "warn" && "text-amber-600",
-          tone === "muted" && "text-foreground/80",
-        )}
-      >
-        {children}
-      </span>
+      <div className="min-w-0 flex-1 pt-0.5">
+        <div className="flex items-baseline justify-between gap-2">
+          <p
+            className={cn(
+              "min-w-0 text-sm font-medium",
+              tone === "warn" && "text-amber-700 dark:text-amber-500",
+              tone === "danger" && "text-destructive",
+            )}
+          >
+            {title}
+          </p>
+          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+            {time}
+          </span>
+        </div>
+        {children ? (
+          <div className="mt-1 flex flex-wrap gap-1.5">{children}</div>
+        ) : null}
+      </div>
     </li>
   );
 }

@@ -5,6 +5,7 @@ import {
   CalendarCheck,
   Car,
   Check,
+  ChevronDown,
   Copy,
   Cpu,
   Hash,
@@ -18,6 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
+  deviceNeedsAttention,
   minutesSince,
   sinoTrackCommands,
   useVehicleTrackerSetup,
@@ -30,8 +32,9 @@ import { Button } from "@/components/ui/button";
 import { appToast } from "@/lib/app-toast";
 import { cn } from "@/lib/utils";
 import { useFormatDate, useTranslation } from "@/i18n";
+import { VehicleAttentionCard } from "./VehicleAttentionCard";
 import { VehicleDaySection } from "./VehicleDaySection";
-import { VehicleDriverSection } from "./VehicleDriverSection";
+import { VehicleDriverRow } from "./VehicleDriverSection";
 import { VehicleEngineSection } from "./VehicleEngineSection";
 import { VehicleSection } from "./VehicleSection";
 import { VEHICLE_BG } from "./vehicle-marker";
@@ -44,10 +47,12 @@ const timeFmt = new Intl.DateTimeFormat("uz-UZ", {
 });
 
 /**
- * Mashina sahifasining o'ng ustuni (`VehicleDetailPage`): holat bitta
- * jumla, tanlangan kun (raqamlar va xronologiya), kim haydayapti va qurilma.
- * Tracker bor, signal yo'q — ulash qadamlari; trackersiz — tinch izoh
- * (diqqat EMAS). Sarlavha va amallar sahifaning o'zida.
+ * Mashina sahifasining o'ng ustuni (`VehicleDetailPage`) — ikki qism:
+ * HOZIR (holat, muammo bo'lsa «nima qilish kerak», kim haydayapti, dvigatel)
+ * va KUN TARIXI (kun tanlovi bilan). Ilgari kun tanlovi ustun o'rtasida
+ * turar va qaysi blok kunga, qaysi biri hozirga tegishli ekani bilinmasdi.
+ * Qurilma oxirida, faqat muammo bo'lsa ochiq. Tracker bor, signal yo'q —
+ * ulash qadamlari; trackersiz — tinch izoh (diqqat EMAS).
  */
 export function VehicleDetailBody({
   vehicle,
@@ -87,47 +92,94 @@ export function VehicleDetailBody({
   const tracker = vehicle.tracker;
   const connected = Boolean(tracker && last);
   const position = vehiclePosition(vehicle);
+  // Qurilma — kamdan-kam kerak texnik ma'lumot: faqat muammo bo'lsa ochiq.
+  const [deviceOpen, setDeviceOpen] = useState(() =>
+    deviceNeedsAttention(vehicle, now),
+  );
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-3">
-        <span
-          className={cn(
-            "flex size-11 shrink-0 items-center justify-center rounded-xl text-white",
-            VEHICLE_BG[status.state],
-          )}
-        >
-          <Car className="size-5" />
-        </span>
-        <div className="min-w-0">
-          <p
+      {/* HOZIR — kun tanlovidan mustaqil: holat, muammo, kim haydayapti, dvigatel. */}
+      <div className="space-y-3.5">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          {t("vehicles.nowTitle")}
+        </p>
+        <div className="flex items-center gap-3">
+          <span
             className={cn(
-              "text-lg font-semibold leading-snug",
-              status.attention && "text-amber-600",
+              "flex size-11 shrink-0 items-center justify-center rounded-xl text-white",
+              VEHICLE_BG[status.state],
             )}
           >
-            {status.state === "moving" ? status.text : status.short}
-          </p>
-          {position?.viaPhone ? (
-            // Tracker jim — joy haydovchi telefonidan (zaxira), shuni ochiq aytamiz.
-            <p className="text-xs text-muted-foreground">
-              {t("vehicles.viaPhone", {
-                ago: agoText(t, minutesSince(position.recordedAt, now)),
-              })}
+            <Car className="size-5" />
+          </span>
+          <div className="min-w-0">
+            <p
+              className={cn(
+                "text-lg font-semibold leading-snug",
+                status.attention && "text-amber-600",
+              )}
+            >
+              {status.state === "moving" ? status.text : status.short}
             </p>
-          ) : last ? (
-            <p className="text-xs text-muted-foreground">
-              {t("vehicles.lastSignal", {
-                time: timeFmt.format(new Date(last.recordedAt)),
-                ago: agoText(t, minutesSince(last.recordedAt, now)),
-              })}
-            </p>
-          ) : null}
+            {position?.viaPhone ? (
+              // Tracker jim — joy haydovchi telefonidan (zaxira), shuni ochiq aytamiz.
+              <p className="text-xs text-muted-foreground">
+                {t("vehicles.viaPhone", {
+                  ago: agoText(t, minutesSince(position.recordedAt, now)),
+                })}
+              </p>
+            ) : last ? (
+              <p className="text-xs text-muted-foreground">
+                {t("vehicles.lastSignal", {
+                  time: timeFmt.format(new Date(last.recordedAt)),
+                  ago: agoText(t, minutesSince(last.recordedAt, now)),
+                })}
+              </p>
+            ) : null}
+          </div>
         </div>
+
+        {/* Muammo bo'lsa — nima bo'ldi va nima qilish kerak (faktdan). */}
+        <VehicleAttentionCard vehicle={vehicle} now={now} />
+
+        {/* Tracker bor, signal yo'q — ulash qadamlari; trackersiz — oddiy
+            holat, tinch izoh (diqqat EMAS). */}
+        {tracker && !last ? (
+          <SetupSteps simPhone={tracker.simPhone} />
+        ) : !tracker ? (
+          <InfoCallout
+            tone="info"
+            icon={Radio}
+            title={t("vehicles.noTracker.title")}
+          >
+            <span className="block">{t("vehicles.noTracker.text")}</span>
+            {canEdit ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="mt-2"
+                onClick={onAttachTracker}
+              >
+                {t("vehicles.noTracker.add")}
+              </Button>
+            ) : null}
+          </InfoCallout>
+        ) : null}
+
+        <VehicleDriverRow vehicle={vehicle} canAssign={canAssign} />
+
+        {tracker ? (
+          <VehicleEngineSection
+            vehicle={vehicle}
+            canControl={canControlEngine}
+            onCommand={onEngineCommand}
+          />
+        ) : null}
       </div>
 
-      {/* Signal bor — raqamlar; tracker bor, signal yo'q — ulash qadamlari;
-            trackersiz — oddiy holat, tinch izoh (diqqat EMAS). */}
+      {/* KUN TARIXI — kun tanlovi faqat shu bo'lim va xaritaga ta'sir qiladi. */}
       {connected && last ? (
         <VehicleDaySection
           day={day}
@@ -136,98 +188,86 @@ export function VehicleDetailBody({
           history={history}
           loading={historyLoading}
         />
-      ) : tracker ? (
-        <SetupSteps simPhone={tracker.simPhone} />
-      ) : (
-        <InfoCallout
-          tone="info"
-          icon={Radio}
-          title={t("vehicles.noTracker.title")}
-        >
-          <span className="block">{t("vehicles.noTracker.text")}</span>
-          {canEdit ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="mt-2"
-              onClick={onAttachTracker}
-            >
-              {t("vehicles.noTracker.add")}
-            </Button>
-          ) : null}
-        </InfoCallout>
-      )}
-
-      <VehicleDriverSection
-        vehicle={vehicle}
-        history={history}
-        canAssign={canAssign}
-      />
-
-      {tracker ? (
-        <VehicleEngineSection
-          vehicle={vehicle}
-          canControl={canControlEngine}
-          onCommand={onEngineCommand}
-        />
       ) : null}
 
-      <VehicleSection icon={Cpu} title={t("vehicles.device")}>
-        <dl className="space-y-2 text-sm">
-          <DeviceRow icon={Hash} label={t("vehicles.trackerId")}>
-            <span className={tracker ? "font-mono" : "text-muted-foreground"}>
-              {tracker?.uniqueId ?? t("vehicles.noTracker.short")}
-            </span>
-          </DeviceRow>
-          {tracker?.simPhone ? (
-            <DeviceRow icon={Smartphone} label={t("vehicles.simPhone")}>
-              <span className="font-mono">{tracker.simPhone}</span>
+      <VehicleSection
+        icon={Cpu}
+        title={t("vehicles.device")}
+        action={
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            onClick={() => setDeviceOpen((v) => !v)}
+            aria-expanded={deviceOpen}
+            aria-label={t("vehicles.device")}
+          >
+            <ChevronDown
+              className={cn(
+                "size-4 transition-transform",
+                deviceOpen && "rotate-180",
+              )}
+            />
+          </Button>
+        }
+      >
+        {deviceOpen ? (
+          <dl className="space-y-2 text-sm">
+            <DeviceRow icon={Hash} label={t("vehicles.trackerId")}>
+              <span className={tracker ? "font-mono" : "text-muted-foreground"}>
+                {tracker?.uniqueId ?? t("vehicles.noTracker.short")}
+              </span>
             </DeviceRow>
-          ) : null}
-          {tracker && (tracker.lastMessageAt || tracker.offlineSince) ? (
-            <DeviceRow
-              icon={tracker.offlineSince ? WifiOff : Wifi}
-              label={t("vehicles.health.link")}
-              warn={Boolean(tracker.offlineSince)}
-            >
-              {tracker.offlineSince
-                ? t("vehicles.health.offlineSince", {
-                    time: formatDateTime(tracker.offlineSince),
-                  })
-                : t("vehicles.health.online", {
-                    time: formatDateTime(tracker.lastMessageAt!),
-                  })}
+            {tracker?.simPhone ? (
+              <DeviceRow icon={Smartphone} label={t("vehicles.simPhone")}>
+                <span className="font-mono">{tracker.simPhone}</span>
+              </DeviceRow>
+            ) : null}
+            {tracker && (tracker.lastMessageAt || tracker.offlineSince) ? (
+              <DeviceRow
+                icon={tracker.offlineSince ? WifiOff : Wifi}
+                label={t("vehicles.health.link")}
+                warn={Boolean(tracker.offlineSince)}
+              >
+                {tracker.offlineSince
+                  ? t("vehicles.health.offlineSince", {
+                      time: formatDateTime(tracker.offlineSince),
+                    })
+                  : t("vehicles.health.online", {
+                      time: formatDateTime(tracker.lastMessageAt!),
+                    })}
+              </DeviceRow>
+            ) : null}
+            {tracker?.batteryLevel != null ? (
+              <DeviceRow
+                icon={tracker.batteryLevel < 20 ? BatteryLow : BatteryMedium}
+                label={t("vehicles.health.battery")}
+                warn={tracker.batteryLevel < 20}
+              >
+                {Math.round(tracker.batteryLevel)}%
+              </DeviceRow>
+            ) : null}
+            {tracker?.powerCutAt ? (
+              // Quvvat uzilishi — kimdir trackerni o'chirgan bo'lishi mumkin; yashirilmaydi.
+              <DeviceRow
+                icon={PlugZap}
+                label={t("vehicles.health.powerCut")}
+                warn
+              >
+                {formatDateTime(tracker.powerCutAt)}
+              </DeviceRow>
+            ) : null}
+            {tracker ? (
+              <DeviceRow icon={CalendarCheck} label={t("vehicles.installedAt")}>
+                {formatDateAbsolute(tracker.installedAt)}
+              </DeviceRow>
+            ) : null}
+            <DeviceRow icon={RectangleHorizontal} label={t("vehicles.plate")}>
+              <span className="font-mono">{vehicle.plateNumber ?? "—"}</span>
             </DeviceRow>
-          ) : null}
-          {tracker?.batteryLevel != null ? (
-            <DeviceRow
-              icon={tracker.batteryLevel < 20 ? BatteryLow : BatteryMedium}
-              label={t("vehicles.health.battery")}
-              warn={tracker.batteryLevel < 20}
-            >
-              {Math.round(tracker.batteryLevel)}%
-            </DeviceRow>
-          ) : null}
-          {tracker?.powerCutAt ? (
-            // Quvvat uzilishi — kimdir trackerni o'chirgan bo'lishi mumkin; yashirilmaydi.
-            <DeviceRow
-              icon={PlugZap}
-              label={t("vehicles.health.powerCut")}
-              warn
-            >
-              {formatDateTime(tracker.powerCutAt)}
-            </DeviceRow>
-          ) : null}
-          {tracker ? (
-            <DeviceRow icon={CalendarCheck} label={t("vehicles.installedAt")}>
-              {formatDateAbsolute(tracker.installedAt)}
-            </DeviceRow>
-          ) : null}
-          <DeviceRow icon={RectangleHorizontal} label={t("vehicles.plate")}>
-            <span className="font-mono">{vehicle.plateNumber ?? "—"}</span>
-          </DeviceRow>
-        </dl>
+          </dl>
+        ) : null}
       </VehicleSection>
     </div>
   );

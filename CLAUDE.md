@@ -3984,9 +3984,60 @@ o't oldirmaydigan qiladi. XAVFLI amal, shuning uchun:
   bo'lsa GPRS yopiq (`setup.engineGprs`), faqat SMS.
 - Xabar `vehicle_engine_stopped` / `_resumed` (+ `_sms` matni) — darajasiz,
   huquq egalariga va mashinani haydayotgan haydovchiga, amal qilganga emas.
-  Kun xronologiyasida har urinish (kim, nega, natija). Mobilda faqat KO'RISH.
+  Kun xronologiyasida har urinish (kim, nega, natija). Mobilda ham TO'LIQ
+  (`features/vehicles/VehicleEngineCard.tsx`, web oynasi qoidalari bilan):
+  o'g'irlik paytida rahbar aynan telefon bilan bo'ladi.
+- **«Bloklash» — «⋯» menyusida**, katta tugma EMAS: kamdan-kam kerak xavfli
+  amal har kuni ko'zga tashlanib turmasin. Bloklangan / javob kutilayotgan
+  holatda esa aksincha — rangli karta va katta «Dvigatelni yoqish».
 Guardlar: `driver-tracking/vehicle-engine-rules.spec.ts`, frontend
 `modules/driver-tracking/utils/vehicle-engine.spec.ts`.
+
+### Mashina sahifasi — HOZIR va KUN TARIXI, aralashmaydi
+
+Foydalanuvchi bilan kelishilgan tuzilma (web `VehicleDetailBody`, mobil
+`app/vehicles/[id].tsx` — bir xil tartib). Ilgari kun tanlovi ustun
+o'rtasida turar, undan keyingi bloklarning bir qismi tanlangan kunni,
+qolgani hozirni ko'rsatardi; kecha tanlansa «Hozir haydayapti» kechagi
+ro'yxat bilan yonma-yon turardi, xaritada esa kechagi yo'l va bugungi belgi.
+
+- **HOZIR** (kun tanlovidan mustaqil): holat jumlasi → muammo bo'lsa
+  «Nima qilish kerak» → kim haydayapti → dvigatel.
+- **«Nima qilish kerak» — faktdan, taxminsiz** (`vehicleAttention`, web va
+  mobil): jimlikdan oldin quvvat uzilgan → «kimdir o'chirgan bo'lishi
+  mumkin»; yurib turganida uzildi; batareya past edi; boshqa sabab ko'rinmaydi
+  → «SIM'da internet/balans» + SIM raqamini nusxalash. Muammo yo'q —
+  hech narsa chizilmaydi. Haydovchiga qo'ng'iroq kartada TAKRORLANMAYDI —
+  pastdagi haydovchi qatorida bor. Hali signal kelmagan tracker bu yerda
+  yo'q (ulash qadamlari tushuntiradi).
+- **KUN TARIXI** — kun tanlovi SARLAVHADA va faqat shu bo'lim hamda xaritaga
+  ta'sir qiladi: raqamlar (harakatsiz kunda bitta jumla — `isIdleDay`), kim
+  haydagani, xronologiya (5 tadan ko'p bo'lsa «Hammasini ko'rsatish»).
+- **O'tgan kunda xaritada jonli belgi YO'Q** — faqat o'sha kunning yo'li va
+  tepada «Kecha · 23,4 km» yorlig'i.
+- **Qurilma yopiq**, faqat muammo bo'lsa ochiq (`deviceNeedsAttention`:
+  oflayn, oxirgi sutkada quvvat uzilgan, batareya < 20%). `power_cut_at`
+  tozalanmaydi — eski uzilish bo'limni abadiy ochiq ushlamasin.
+- Bir sutkadan eski jimlik har doim «signal yo'q» (`vehicleMapState`):
+  41 soat oldingi «yurib turgan edi — signal uzildi» chalg'itardi.
+- **Tugma o'z ishini AYTADI:** «Haydovchi belgilash» (yo'q bo'lsa) /
+  «Haydovchini almashtirish» (bor bo'lsa), `vehicles.driverAction.*`.
+  Yolg'iz «Almashtirish» sarlavha menyusida «Trackerni almashtirish» bilan
+  yonma-yon turib, nima almashishini aytmasdi (foydalanuvchi ko'rsatgan).
+  Haydovchisiz holatda NEGA muhimligi yoziladi (km shu odamga yoziladi).
+- **«Kim haydadi»da egasiz km — «Haydovchisiz» qatori** (sariq, izohi bilan:
+  «Bu vaqtda tizimda haydovchi belgilanmagan edi»). Nazorat signali —
+  yashirilmaydi; yolg'iz «Haydovchi belgilanmagan paytda» tushunarsiz edi.
+- **Xronologiya — matn emas, ikonka + BELGI:** rangli doira (safar —
+  asosiy rang, to'xtash — kulrang, dvigatel yoniq to'xtash — sariq,
+  bloklash — qizil), sarlavha, o'ngda vaqt, ostida chiplar (davomiylik,
+  «maks. 55 km/soat», «Dvigatel yoniq turdi»). Ilgari bitta «To'xtash ·
+  30 daqiqa · dvigatel yoniq» satri edi va «km/soat» qatorga uzilardi.
+- **Yig'ilgan xronologiya diqqat qatorlarini YASHIRMAYDI**
+  (`collapseTimeline`, web va mobil): dvigatel yoniq turish, signal va
+  dvigatel buyrug'i 5 talik chegaradan qat'i nazar ko'rinadi.
+Guardlar: `modules/driver-tracking/utils/vehicle-attention.spec.ts`,
+`vehicle-state.spec.ts`, `vehicle-timeline.spec.ts`.
 
 ## Demo avatarlar — chizilgan, surat EMAS
 

@@ -50,7 +50,12 @@ export function VehicleDriverDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>
-            {t("vehicles.changeDriver")} — {vehicle.name}
+            {t(
+              vehicle.driver
+                ? "vehicles.driverAction.change"
+                : "vehicles.driverAction.assign",
+            )}{" "}
+            — {vehicle.name}
           </DialogTitle>
         </DialogHeader>
         <DialogBody className="space-y-3">
