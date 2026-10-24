@@ -231,7 +231,15 @@ export interface VehicleDayHistory {
   distanceKm: number;
   firstAt: string | null;
   lastAt: string | null;
-  points: { lat: number; lng: number; accuracy: number | null; recordedAt: string }[];
+  /** `speed` (m/s) va `course` — tracker nuqtalarida bor (yo'lni qayta o'ynatish). */
+  points: {
+    lat: number;
+    lng: number;
+    accuracy: number | null;
+    speed?: number | null;
+    course?: number | null;
+    recordedAt: string;
+  }[];
 }
 
 /** Haydovchining o'zi: «Bugun qaysi mashinadasiz?» (web va telefon bir xil). */

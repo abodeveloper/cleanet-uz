@@ -1,29 +1,56 @@
-import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { Archive, ArrowLeft, ArrowLeftRight, Car, MoreHorizontal, Pencil, Radio } from 'lucide-react';
-import { isIdleDay, useDriversLive, useVehicleDayHistory, useVehicles } from '@/modules/driver-tracking';
-import { useCompanyAllowedActions, useCompanyPermissions } from '@/modules/companies';
-import { EmptyState, LoadingState, PageHeader } from '@/components/common';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import {
+  Archive,
+  ArrowLeft,
+  ArrowLeftRight,
+  Car,
+  MoreHorizontal,
+  Pencil,
+  Radio,
+} from "lucide-react";
+import {
+  PLAYBACK_SPEEDS,
+  PLAYBACK_TICK_MS,
+  isIdleDay,
+  nearestPointIndex,
+  playbackFrame,
+  useDriversLive,
+  useVehicleDayHistory,
+  useVehicles,
+  type PlaybackSpeed,
+} from "@/modules/driver-tracking";
+import {
+  useCompanyAllowedActions,
+  useCompanyPermissions,
+} from "@/modules/companies";
+import { EmptyState, LoadingState, PageHeader } from "@/components/common";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { FleetMap } from '@/components/vehicles/FleetMap';
-import { VehicleActionDialogs, type VehicleAction } from '@/components/vehicles/VehicleActionDialogs';
-import { VehicleDetailBody } from '@/components/vehicles/VehicleDetailBody';
-import { useDayLabel } from '@/components/vehicles/use-day-label';
-import { canControlVehicleEngine, canManageVehicles } from '@/lib/role-access';
-import { useAuthStore } from '@/stores/auth-store';
-import { useTranslation } from '@/i18n';
+} from "@/components/ui/dropdown-menu";
+import { FleetMap } from "@/components/vehicles/FleetMap";
+import {
+  VehicleActionDialogs,
+  type VehicleAction,
+} from "@/components/vehicles/VehicleActionDialogs";
+import { RoutePlaybackBar } from "@/components/vehicles/RoutePlaybackBar";
+import { VehicleDetailBody } from "@/components/vehicles/VehicleDetailBody";
+import { useDayLabel } from "@/components/vehicles/use-day-label";
+import { canControlVehicleEngine, canManageVehicles } from "@/lib/role-access";
+import { useAuthStore } from "@/stores/auth-store";
+import { useTranslation } from "@/i18n";
 
 /** Toshkent biznes kuni — `YYYY-MM-DD`. */
 function todayKey() {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent' }).format(new Date());
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tashkent" }).format(
+    new Date(),
+  );
 }
 
 /**
@@ -48,17 +75,58 @@ export function VehicleDetailPage() {
   const [day, setDay] = useState(today);
   const pastDay = day !== today;
   const dayLabel = useDayLabel(day, today);
-  const history = useVehicleDayHistory(vehicle?.tracker ? vehicle.id : null, day);
+  const history = useVehicleDayHistory(
+    vehicle?.tracker ? vehicle.id : null,
+    day,
+  );
   const [action, setAction] = useState<VehicleAction | null>(null);
-  const back = () => navigate('/vehicles');
+  // Yo'lni qayta o'ynatish: `playIndex` — kun nuqtalaridagi joriy o'rin (`null` — o'chiq).
+  const points = history.data?.points ?? [];
+  const [playIndex, setPlayIndex] = useState<number | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [playSpeed, setPlaySpeed] = useState<PlaybackSpeed>("normal");
+  const frame = playIndex != null ? playbackFrame(points, playIndex) : null;
+  const changeDay = (d: string) => {
+    setPlayIndex(null);
+    setPlaying(false);
+    setDay(d);
+  };
+  const playActive = playIndex != null;
+  useEffect(() => {
+    if (!playing || !playActive) return;
+    const id = window.setInterval(() => {
+      setPlayIndex((i) => {
+        const next = (i ?? 0) + PLAYBACK_SPEEDS[playSpeed];
+        if (next >= points.length - 1) {
+          setPlaying(false);
+          return points.length - 1;
+        }
+        return next;
+      });
+    }, PLAYBACK_TICK_MS);
+    return () => window.clearInterval(id);
+  }, [playing, playSpeed, points.length, playActive]);
+  /** Xronologiya qatori bosildi — o'ynatish aynan o'sha paytga o'tadi (to'xtagan holda). */
+  const pickTime =
+    points.length > 1
+      ? (at: string) => {
+          setPlaying(false);
+          setPlayIndex(nearestPointIndex(points, at));
+        }
+      : undefined;
+  const back = () => navigate("/vehicles");
 
   if (isLoading) return <LoadingState />;
   if (!vehicle) {
     return (
       <EmptyState
         icon={Car}
-        title={t('vehicles.notFound')}
-        action={<Button variant="outline" onClick={back}>{t('vehicles.backToList')}</Button>}
+        title={t("vehicles.notFound")}
+        action={
+          <Button variant="outline" onClick={back}>
+            {t("vehicles.backToList")}
+          </Button>
+        }
       />
     );
   }
@@ -73,33 +141,53 @@ export function VehicleDetailPage() {
           <div className="flex gap-2">
             <Button type="button" variant="outline" onClick={back}>
               <ArrowLeft className="size-4" />
-              {t('vehicles.backToList')}
+              {t("vehicles.backToList")}
             </Button>
             {canEdit ? (
               <>
-                <Button type="button" variant="outline" onClick={() => setAction({ kind: 'edit', vehicle })}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setAction({ kind: "edit", vehicle })}
+                >
                   <Pencil className="size-4" />
-                  {t('vehicles.menu.edit')}
+                  {t("vehicles.menu.edit")}
                 </Button>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="icon" aria-label={t('common.fields.actions')}>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      aria-label={t("common.fields.actions")}
+                    >
                       <MoreHorizontal className="size-4" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem onSelect={() => setAction({ kind: 'tracker', vehicle })}>
+                    <DropdownMenuItem
+                      onSelect={() => setAction({ kind: "tracker", vehicle })}
+                    >
                       <Radio className="size-4" />
-                      {vehicle.tracker ? t('vehicles.menu.changeTracker') : t('vehicles.menu.attachTracker')}
+                      {vehicle.tracker
+                        ? t("vehicles.menu.changeTracker")
+                        : t("vehicles.menu.attachTracker")}
                     </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => setAction({ kind: 'driver', vehicle })}>
+                    <DropdownMenuItem
+                      onSelect={() => setAction({ kind: "driver", vehicle })}
+                    >
                       <ArrowLeftRight className="size-4" />
-                      {t(vehicle.driver ? 'vehicles.driverAction.change' : 'vehicles.driverAction.assign')}
+                      {t(
+                        vehicle.driver
+                          ? "vehicles.driverAction.change"
+                          : "vehicles.driverAction.assign",
+                      )}
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onSelect={() => setAction({ kind: 'archive', vehicle })}>
+                    <DropdownMenuItem
+                      onSelect={() => setAction({ kind: "archive", vehicle })}
+                    >
                       <Archive className="size-4" />
-                      {t('vehicles.archive')}
+                      {t("vehicles.archive")}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -120,10 +208,10 @@ export function VehicleDetailPage() {
               caption={
                 pastDay
                   ? history.data && isIdleDay(history.data)
-                    ? t('vehicles.history.mapIdle', { day: dayLabel })
-                    : t('vehicles.history.mapLabel', {
+                    ? t("vehicles.history.mapIdle", { day: dayLabel })
+                    : t("vehicles.history.mapLabel", {
                         day: dayLabel,
-                        km: `${String(history.data?.distanceKm ?? 0).replace('.', ',')} km`,
+                        km: `${String(history.data?.distanceKm ?? 0).replace(".", ",")} km`,
                       })
                   : null
               }
@@ -132,13 +220,37 @@ export function VehicleDetailPage() {
               routeKey={`${vehicle.id}:${day}`}
               stops={history.data?.stops}
               events={history.data?.events}
-              workshop={live?.company.location ?? null}
+              workshop={live?.company?.location ?? null}
               now={now}
               onSelect={() => undefined}
+              playhead={frame}
+              playedCount={playIndex != null ? playIndex + 1 : 0}
+              onStartPlayback={() => {
+                setPlayIndex(0);
+                setPlaying(true);
+              }}
+              overlay={
+                frame && playIndex != null ? (
+                  <RoutePlaybackBar
+                    frame={frame}
+                    index={playIndex}
+                    total={points.length}
+                    playing={playing}
+                    speed={playSpeed}
+                    onIndex={setPlayIndex}
+                    onPlaying={setPlaying}
+                    onSpeed={setPlaySpeed}
+                    onClose={() => {
+                      setPlaying(false);
+                      setPlayIndex(null);
+                    }}
+                  />
+                ) : null
+              }
             />
           </Card>
         ) : null}
-        <Card className={vehicle.tracker ? undefined : 'lg:col-span-2'}>
+        <Card className={vehicle.tracker ? undefined : "lg:col-span-2"}>
           <CardContent className="p-5">
             <VehicleDetailBody
               vehicle={vehicle}
@@ -147,18 +259,25 @@ export function VehicleDetailPage() {
               historyLoading={history.isLoading}
               day={day}
               today={today}
-              onDayChange={setDay}
+              onDayChange={changeDay}
+              onPickTime={pickTime}
               canEdit={canEdit}
               canAssign={canEdit}
               canControlEngine={canControlEngine}
-              onAttachTracker={() => setAction({ kind: 'tracker', vehicle })}
-              onEngineCommand={(engineAction) => setAction({ kind: 'engine', vehicle, engineAction })}
+              onAttachTracker={() => setAction({ kind: "tracker", vehicle })}
+              onEngineCommand={(engineAction) =>
+                setAction({ kind: "engine", vehicle, engineAction })
+              }
             />
           </CardContent>
         </Card>
       </div>
 
-      <VehicleActionDialogs action={action} onClose={() => setAction(null)} onArchived={back} />
+      <VehicleActionDialogs
+        action={action}
+        onClose={() => setAction(null)}
+        onArchived={back}
+      />
     </div>
   );
 }

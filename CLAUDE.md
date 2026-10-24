@@ -4056,8 +4056,20 @@ ro'yxat bilan yonma-yon turardi, xaritada esa kechagi yo'l va bugungi belgi.
   holda kartaning `sticky` qatlami yon menyu ustidan chiqarmasdi; mobil —
   xarita burchagidagi tugma, katta varaq). Kun yorlig'i (`caption`) va
   «Belgilar» to'liq ekranda ham turadi.
+- **Jonli kuzatish (bugun):** kun yo'li 10 s da yangilanadi (o'tgan kun
+  so'ralmaydi), oxiri mashinaning hozirgi joyiga ulanadi (`liveRoute`) —
+  aks holda belgi chiziqdan uzilib «oldinda» turardi. Yurayotgan mashina
+  belgisida yo'nalish o'qi (`course`), «Kuzatib borish» tugmasi xaritani
+  mashina ortidan suradi.
+- **Yo'lni qayta o'ynatish** (`route-playback.ts`, web `RoutePlaybackBar`
+  xarita ichida — to'liq ekranda ham; mobil `RoutePlaybackControls` xarita
+  ostida): ▶/⏸, tezlik (sekin/o'rta/tez), joriy vaqt va km/soat, bosib
+  o'tilgan qism to'q chiziq. Xronologiya qatori bosilsa o'ynatish AYNAN o'sha
+  paytga o'tadi (`nearestPointIndex`) — «14:20 da qayerda edi?» bir bosishda.
+  Mobilda surgich yo'q (yangi native modul qo'shilmagan): jarayon chizig'i va
+  ±1 daqiqa tugmalari.
 Guardlar: `modules/driver-tracking/utils/vehicle-attention.spec.ts`,
-`vehicle-state.spec.ts`, `vehicle-timeline.spec.ts`.
+`vehicle-state.spec.ts`, `vehicle-timeline.spec.ts`, `route-playback.spec.ts`.
 
 ## Demo avatarlar — chizilgan, surat EMAS
 

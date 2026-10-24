@@ -40,6 +40,9 @@ export interface FleetMapData {
   /** Yo'l boshi (A) va oxiri (B, faqat o'tgan kunda) — bosilganda vaqti. */
   start?: { lat: number; lng: number; tip: string } | null;
   end?: { lat: number; lng: number; tip: string } | null;
+  /** Yo'lni qayta o'ynatish: joriy nuqta va bosib o'tilgan nuqtalar soni (to'q chiziq). */
+  playhead?: { lat: number; lng: number } | null;
+  playedCount?: number;
   /** Hodisalar (tezlik oshdi, quvvat uzildi …) — «!» belgisi, bosilganda nomi va vaqti. */
   events?: { lat: number; lng: number; tip: string }[];
   selectedId?: string | null;
@@ -123,6 +126,7 @@ const MAP_HTML = `<!DOCTYPE html>
       .stop.warn { border-color: #f59e0b; color: #d97706; }
       .ab { box-sizing: border-box; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; color: #fff; font: 700 11px sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
       .ab.a { background: #10b981; } .ab.b { background: #1e293b; }
+      .ph { box-sizing: border-box; width: 20px; height: 20px; border-radius: 50%; background: #047857; border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.45); }
       .ev { box-sizing: border-box; width: 20px; height: 20px; border-radius: 50%; background: #f59e0b; border: 2px solid #fff; color: #fff; font: 700 11px sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
       .ws { width: 16px; height: 16px; border-radius: 4px; background: #e11d48; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
     </style>
@@ -139,6 +143,9 @@ const MAP_HTML = `<!DOCTYPE html>
         var bounds = [];
         if (d.route && d.route.length > 1) {
           L.polyline(d.route, { color: '#10b981', weight: 4, opacity: 0.85 }).addTo(layer);
+          if (d.playhead && d.playedCount > 1) {
+            L.polyline(d.route.slice(0, d.playedCount), { color: '#047857', weight: 6, opacity: 0.95 }).addTo(layer);
+          }
           d.route.forEach(function (p) { bounds.push(p); });
         }
         (d.stops || []).forEach(function (s) {
@@ -167,6 +174,11 @@ const MAP_HTML = `<!DOCTYPE html>
           mk.on('click', function () { window.ReactNativeWebView.postMessage(m.id); });
           bounds.push([m.lat, m.lng]);
         });
+        if (d.playhead) {
+          L.marker([d.playhead.lat, d.playhead.lng], { icon: L.divIcon({ className: '', html: '<div class="ph"></div>', iconSize: [20, 20], iconAnchor: [10, 10] }), zIndexOffset: 3000 }).addTo(layer);
+          var ll = L.latLng(d.playhead.lat, d.playhead.lng);
+          if (!fit && !map.getBounds().pad(-0.15).contains(ll)) map.panTo(ll);
+        }
         if (fit && bounds.length) {
           if (bounds.length === 1) map.setView(bounds[0], 15);
           else map.fitBounds(bounds, { padding: [30, 30], maxZoom: 16 });

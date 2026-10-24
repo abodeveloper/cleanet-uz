@@ -82,9 +82,12 @@ function Swatch({ k }: { k: MapLegendKey }) {
 export function VehicleMapLegend({
   open,
   onOpenChange,
+  raised,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Pastda o'ynatish paneli bor — izoh uning ustiga ko'tariladi. */
+  raised?: boolean;
 }) {
   const { t } = useTranslation();
   const toggle = () => {
@@ -93,7 +96,13 @@ export function VehicleMapLegend({
   };
 
   return (
-    <div className="absolute bottom-9 left-3 z-[500] max-w-[calc(100%-5rem)] rounded-xl border border-border/60 bg-card/95 shadow-md backdrop-blur">
+    <div
+      className={cn(
+        "absolute left-3 z-[500]",
+        raised ? "bottom-24" : "bottom-9",
+        "max-w-[calc(100%-5rem)] rounded-xl border border-border/60 bg-card/95 shadow-md backdrop-blur",
+      )}
+    >
       <button
         type="button"
         onClick={toggle}

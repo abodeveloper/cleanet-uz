@@ -67,6 +67,7 @@ export function VehicleDetailBody({
   canControlEngine,
   onAttachTracker,
   onEngineCommand,
+  onPickTime,
 }: {
   vehicle: Vehicle;
   now: number;
@@ -84,6 +85,8 @@ export function VehicleDetailBody({
   canControlEngine: boolean;
   onAttachTracker: () => void;
   onEngineCommand: (action: "stop" | "resume") => void;
+  /** Xronologiya qatori bosilganda — o'ynatish o'sha paytga o'tadi. */
+  onPickTime?: (at: string) => void;
 }) {
   const { t } = useTranslation();
   const { formatDateAbsolute, formatDateTime } = useFormatDate();
@@ -187,6 +190,7 @@ export function VehicleDetailBody({
           onDayChange={onDayChange}
           history={history}
           loading={historyLoading}
+          onPickTime={onPickTime}
         />
       ) : null}
 

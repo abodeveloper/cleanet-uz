@@ -24,12 +24,19 @@ export function useDriverDayHistory(userId: string | null, date: string) {
   });
 }
 
+/** Bugungi yo'l jonli kuzatishda — mashina belgisi bilan bir ritmda (10 s). */
+const LIVE_ROUTE_REFETCH_MS = 10_000;
+
+/** Toshkent biznes kuni `YYYY-MM-DD` (brauzer mintaqasiga qaramaydi). */
+const tashkentToday = () => new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10);
+
 export function useVehicleDayHistory(id: string | null, date: string) {
   return useQuery({
     queryKey: ['driver-tracking', 'vehicle-history', id, date],
     queryFn: () => driverTrackingApi.vehicleHistory(id!, date),
     enabled: Boolean(id),
-    refetchInterval: LIVE_REFETCH_MS,
+    // Bugun — jonli (yo'l mashina bilan birga uzayadi); o'tgan kun o'zgarmaydi.
+    refetchInterval: date === tashkentToday() ? LIVE_ROUTE_REFETCH_MS : false,
   });
 }
 

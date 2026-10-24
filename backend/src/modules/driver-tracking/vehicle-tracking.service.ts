@@ -793,7 +793,7 @@ export class VehicleTrackingService {
     const points = await this.pointRepo.find({
       where: { companyId, vehicleId: id, recordedAt: Between(from, to) },
       order: { recordedAt: 'ASC' },
-      select: ['lat', 'lng', 'speed', 'ignition', 'recordedAt'],
+      select: ['lat', 'lng', 'speed', 'course', 'ignition', 'recordedAt'],
     });
     const events = await this.eventRepo.find({
       where: { companyId, vehicleId: id, occurredAt: Between(from, to) },
@@ -852,10 +852,13 @@ export class VehicleTrackingService {
       distanceKm: trackDistanceKm(points.map((p) => ({ ...p, accuracy: null }))),
       firstAt: points[0]?.recordedAt.toISOString() ?? null,
       lastAt: points.at(-1)?.recordedAt.toISOString() ?? null,
+      // Tezlik (m/s) va yo'nalish — yo'lni qayta o'ynatishda «14:20 · 42 km/soat».
       points: points.map((p) => ({
         lat: p.lat,
         lng: p.lng,
         accuracy: null,
+        speed: p.speed,
+        course: p.course,
         recordedAt: p.recordedAt.toISOString(),
       })),
     };

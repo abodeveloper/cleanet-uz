@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import {
   AlertTriangle,
   ChevronDown,
@@ -56,12 +56,15 @@ export function VehicleDaySection({
   onDayChange,
   history,
   loading,
+  onPickTime,
 }: {
   day: string;
   today: string;
   onDayChange: (day: string) => void;
   history: VehicleDayHistory | undefined;
   loading: boolean;
+  /** Qator bosilsa — xaritada o'sha payt (yo'lni qayta o'ynatish shu kadrda). */
+  onPickTime?: (at: string) => void;
 }) {
   const { t } = useTranslation();
   const label = useDayLabel(day, today);
@@ -159,11 +162,12 @@ export function VehicleDaySection({
               {/* Vertikal chiziq ikonkalar ortidan o'tadi — kun bitta yo'l bo'lib o'qiladi. */}
               <ol className="relative before:absolute before:bottom-4 before:left-4 before:top-4 before:w-px before:bg-border">
                 {shown.map((item) => (
-                  <TimelineRow
+                  <PickContext.Provider
                     key={`${item.kind}-${item.at}`}
-                    item={item}
-                    duration={duration}
-                  />
+                    value={onPickTime}
+                  >
+                    <TimelineRow item={item} duration={duration} />
+                  </PickContext.Provider>
                 ))}
               </ol>
               {timeline.length > shown.length || expanded ? (
@@ -244,6 +248,7 @@ function TimelineRow({
   if (item.kind === "trip") {
     return (
       <Row
+        at={item.at}
         icon={Navigation}
         tone="trip"
         time={`${hm(item.at)}–${hm(item.to)}`}
@@ -262,6 +267,7 @@ function TimelineRow({
   if (item.kind === "stop") {
     return (
       <Row
+        at={item.at}
         icon={ParkingSquare}
         tone={item.engineOn ? "warn" : "muted"}
         time={`${hm(item.at)}–${hm(item.to)}`}
@@ -283,6 +289,7 @@ function TimelineRow({
     const failed = item.status === "failed";
     return (
       <Row
+        at={item.at}
         icon={stop ? OctagonX : KeyRound}
         tone={failed ? "muted" : stop ? "danger" : "ok"}
         time={hm(item.at)}
@@ -303,6 +310,7 @@ function TimelineRow({
   const alert = ALERT_EVENTS.has(item.event);
   return (
     <Row
+      at={item.at}
       icon={item.event === "offline" ? WifiOff : AlertTriangle}
       tone={alert ? "warn" : "muted"}
       time={hm(item.at)}
@@ -311,21 +319,50 @@ function TimelineRow({
   );
 }
 
+/** Xronologiya qatori bosilganda chaqiriladi (sahifa — o'ynatish kadri). */
+const PickContext = createContext<((at: string) => void) | undefined>(
+  undefined,
+);
+
 function Row({
+  at,
   icon: Icon,
   tone,
   time,
   title,
   children,
 }: {
+  at: string;
   icon: LucideIcon;
   tone: Tone;
   time: string;
   title: string;
   children?: React.ReactNode;
 }) {
+  const { t } = useTranslation();
+  const pick = useContext(PickContext);
   return (
-    <li className="relative flex gap-3 py-2">
+    <li
+      className={cn(
+        "relative flex gap-3 rounded-lg py-2",
+        pick &&
+          "-mx-1.5 cursor-pointer px-1.5 transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none",
+      )}
+      {...(pick
+        ? {
+            role: "button",
+            tabIndex: 0,
+            title: t("vehicles.playback.pick"),
+            onClick: () => pick(at),
+            onKeyDown: (e: React.KeyboardEvent) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                pick(at);
+              }
+            },
+          }
+        : {})}
+    >
       <span
         className={cn(
           "relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full ring-4 ring-card",

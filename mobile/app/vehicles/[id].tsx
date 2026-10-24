@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Dimensions, Linking, View } from 'react-native';
+import { Dimensions, Linking, Pressable, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import {
@@ -13,6 +13,7 @@ import {
   Copy,
   Cpu,
   Maximize2,
+  PlayCircle,
   History,
   PlugZap,
   UserPlus,
@@ -30,7 +31,13 @@ import {
   VEHICLE_HISTORY_DAYS,
   agoText,
   TIMELINE_PREVIEW,
+  PLAYBACK_SPEEDS,
+  PLAYBACK_TICK_MS,
   buildTimeline,
+  liveRoute,
+  nearestPointIndex,
+  playbackFrame,
+  type PlaybackSpeed,
   collapseTimeline,
   deviceNeedsAttention,
   isIdleDay,
@@ -69,6 +76,7 @@ import {
 } from '~/components/ui';
 import { FleetMapView, type FleetMapData } from '~/features/vehicles/FleetMapView';
 import { MapLegend } from '~/features/vehicles/MapLegend';
+import { RoutePlaybackControls } from '~/features/vehicles/RoutePlaybackControls';
 import { VEHICLE_COLOR } from '~/features/vehicles/vehicle-colors';
 import { useFormatDate, useTranslation } from '~/i18n';
 import { canAccessVehicles, canControlVehicleEngine, canManageVehicles } from '~/lib/role-access';
@@ -114,6 +122,10 @@ export default function VehicleDetailScreen() {
   const canEngine = canControlVehicleEngine(role, perms, allowedActions);
   const [timelineOpen, setTimelineOpen] = useState(false);
   const [mapFull, setMapFull] = useState(false);
+  // Yo'lni qayta o'ynatish (web sahifasi bilan bir xil holat).
+  const [playIndex, setPlayIndex] = useState<number | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [playSpeed, setPlaySpeed] = useState<PlaybackSpeed>('normal');
   // Qurilma — kamdan-kam kerak texnik ma'lumot: faqat muammo bo'lsa ochiq.
   const [deviceOpen, setDeviceOpen] = useState<boolean | null>(null);
 
@@ -124,6 +136,36 @@ export default function VehicleDetailScreen() {
   const status = vehicle ? vehicleStatus(t, vehicle, now) : null;
   const position = vehicle ? vehiclePosition(vehicle) : null;
   const h = history.data;
+  const routePoints = h?.points ?? [];
+  const frame = playIndex != null ? playbackFrame(routePoints, playIndex) : null;
+  const playActive = playIndex != null;
+  useEffect(() => {
+    if (!playing || !playActive) return;
+    const id = setInterval(() => {
+      setPlayIndex((i) => {
+        const next = (i ?? 0) + PLAYBACK_SPEEDS[playSpeed];
+        if (next >= routePoints.length - 1) {
+          setPlaying(false);
+          return routePoints.length - 1;
+        }
+        return next;
+      });
+    }, PLAYBACK_TICK_MS);
+    return () => clearInterval(id);
+  }, [playing, playSpeed, routePoints.length, playActive]);
+  const changeDay = (d: string) => {
+    setPlayIndex(null);
+    setPlaying(false);
+    setDay(d);
+  };
+  /** Xronologiya qatori bosildi — o'ynatish o'sha paytga o'tadi. */
+  const pickTime =
+    routePoints.length > 1
+      ? (at: string) => {
+          setPlaying(false);
+          setPlayIndex(nearestPointIndex(routePoints, at));
+        }
+      : undefined;
   const timeline = h ? buildTimeline(h) : [];
   const attention = vehicle ? vehicleAttention(vehicle, now) : null;
   const colors = useThemeColors();
@@ -170,7 +212,12 @@ export default function VehicleDetailScreen() {
                   },
                 ]
               : [],
-          route: (h?.points ?? []).map((p) => [p.lat, p.lng] as [number, number]),
+          // Bugun — yo'l oxiri mashinaning hozirgi joyiga ulanadi (jonli kuzatish).
+          route: liveRoute(routePoints, day === today && position && !position.viaPhone ? position : null).map(
+            (p) => [p.lat, p.lng] as [number, number],
+          ),
+          playhead: frame ? { lat: frame.lat, lng: frame.lng } : null,
+          playedCount: playIndex != null ? playIndex + 1 : 0,
           stops: (h?.stops ?? []).map((s) => ({
             lat: s.lat,
             lng: s.lng,
@@ -298,14 +345,14 @@ export default function VehicleDetailScreen() {
                     <IconButton
                       icon={ChevronLeft}
                       accessibilityLabel={t('vehicles.day.prev')}
-                      onPress={() => setDay(shiftDay(day, -1))}
+                      onPress={() => changeDay(shiftDay(day, -1))}
                       disabled={day <= shiftDay(today, -VEHICLE_HISTORY_DAYS)}
                     />
                     <Text>{dayLabel}</Text>
                     <IconButton
                       icon={ChevronRight}
                       accessibilityLabel={t('vehicles.day.next')}
-                      onPress={() => setDay(shiftDay(day, 1))}
+                      onPress={() => changeDay(shiftDay(day, 1))}
                       disabled={day >= today}
                     />
                   </View>
@@ -327,6 +374,34 @@ export default function VehicleDetailScreen() {
                     unavailableLabel={t('mobile.vehicles.mapUnavailable')}
                   />
                 </Card>
+                {/* Yo'lni qayta o'ynatish — xarita ostida (telefonda xarita kichik). */}
+                {frame && playIndex != null ? (
+                  <RoutePlaybackControls
+                    frame={frame}
+                    index={playIndex}
+                    total={routePoints.length}
+                    playing={playing}
+                    speed={playSpeed}
+                    onIndex={setPlayIndex}
+                    onPlaying={setPlaying}
+                    onSpeed={setPlaySpeed}
+                    onClose={() => {
+                      setPlaying(false);
+                      setPlayIndex(null);
+                    }}
+                  />
+                ) : routePoints.length > 1 ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    icon={PlayCircle}
+                    label={t('vehicles.playback.start')}
+                    onPress={() => {
+                      setPlayIndex(0);
+                      setPlaying(true);
+                    }}
+                  />
+                ) : null}
                 <MapLegend />
                 <Sheet
                   visible={mapFull}
@@ -364,7 +439,14 @@ export default function VehicleDetailScreen() {
                   <Card className="gap-2">
                     <CardHeader title={t('vehicles.history.timeline')} />
                     {collapseTimeline(timeline, timelineOpen).map((item) => (
-                      <TimelineRow key={`${item.kind}-${item.at}`} item={item} />
+                      <Pressable
+                        key={`${item.kind}-${item.at}`}
+                        disabled={!pickTime}
+                        onPress={() => pickTime?.(item.at)}
+                        accessibilityLabel={t('vehicles.playback.pick')}
+                      >
+                        <TimelineRow item={item} />
+                      </Pressable>
                     ))}
                     {timeline.length > TIMELINE_PREVIEW + 1 ? (
                       <Button

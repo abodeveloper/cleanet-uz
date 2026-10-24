@@ -46,6 +46,15 @@ export {
   type MapLegendKey,
 } from './utils/vehicle-map-legend';
 export {
+  PLAYBACK_SPEEDS,
+  PLAYBACK_TICK_MS,
+  liveRoute,
+  nearestPointIndex,
+  playbackFrame,
+  type PlaybackFrame,
+  type PlaybackSpeed,
+} from './utils/route-playback';
+export {
   VEHICLE_LOW_BATTERY,
   deviceNeedsAttention,
   vehicleAttention,
