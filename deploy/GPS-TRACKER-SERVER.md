@@ -147,19 +147,42 @@ SinoTrack serveriga yuboradi.
 
 ```
 tracker ──► tracker-relay (5013) ──► Traccar ──► Cleanet
-                                └──► 45.112.204.242:8090 (SinoTrack)
+                                └──► 45.112.204.246:8090 (SinoTrack)
 ```
 
 Yoqish — `.env` ga bitta qator va qayta ishga tushirish:
 
 ```bash
-TRACKER_MIRROR=45.112.204.242:8090
+TRACKER_MIRROR=45.112.204.246:8090
 ```
 
 ```bash
 docker compose up -d
 docker compose logs tracker-relay --tail 5
-#   «nusxa: 45.112.204.242:8090» qatori chiqishi kerak.
+#   «nusxa: 45.112.204.246:8090» qatori chiqishi kerak.
+```
+
+**SinoTrack manzilini trackerning O'ZIDAN oling** — qurilmaga SMS `RCONF`
+yuboring va javobdagi server IP va portini yozing (biz ulamasdan OLDIN).
+Manzil partiyaga qarab turlicha: qo'llanmadagi `45.112.204.242` bizning
+ST-901M da noto'g'ri bo'lib chiqqan, uniki `45.112.204.246:8090` edi.
+
+**`.env` o'zgarsa — `restart` EMAS, `up -d`:** `docker compose restart`
+konteynerni eski muhit qiymatlari bilan qayta ishga tushiradi, yangi
+`TRACKER_MIRROR` o'qilmaydi. To'g'risi:
+
+```bash
+docker compose up -d tracker-relay
+```
+
+Tekshirish — trackerdan keyingi paket kelganda logda:
+
+```bash
+docker compose logs tracker-relay --tail 20
+#   tracker ulandi
+#   nusxa ulandi: 45.112.204.246:8090       ← nusxa ketyapti
+#   nusxa xatosi: connect ETIMEDOUT …       ← serverdan SinoTrack'ka yo'l yopiq
+nc -vz 45.112.204.246 8090                   # serverning o'zidan tekshirish
 ```
 
 Trackerga yuboriladigan SMS **o'zgarmaydi** (`8040000 <server-IP> 5013`).

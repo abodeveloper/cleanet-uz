@@ -22,7 +22,7 @@
 // Sozlash (muhit o'zgaruvchilari, docker-compose.yml → tracker-relay):
 //   LISTEN_PORT — tracker ulanadigan port (5013)
 //   PRIMARY     — Traccar, host:port (traccar:5013)
-//   MIRROR      — nusxa, host:port (masalan 45.112.204.242:8090) yoki bo'sh
+//   MIRROR      — nusxa, host:port (masalan 45.112.204.246:8090) yoki bo'sh
 // ─────────────────────────────────────────────────────────────
 import net from 'node:net';
 
@@ -58,6 +58,8 @@ function createMirror(label) {
   let pending = [];
   let pendingBytes = 0;
   let retryAt = 0;
+  // Ulanish davomida nusxaga ketgan bayt — logda «nusxa ishlayaptimi?» javobi.
+  let sent = 0;
 
   const reset = () => {
     socket = null;
@@ -71,7 +73,9 @@ function createMirror(label) {
     socket.setNoDelay(true);
     socket.on('connect', () => {
       connected = true;
+      log(`[${label}] nusxa ulandi: ${MIRROR.host}:${MIRROR.port}`);
       for (const chunk of pending) socket.write(chunk);
+      sent += pendingBytes;
       pending = [];
       pendingBytes = 0;
     });
@@ -81,7 +85,9 @@ function createMirror(label) {
       log(`[${label}] nusxa xatosi: ${err.message}`);
     });
     socket.on('close', () => {
-      if (!connected) retryAt = Date.now() + MIRROR_RETRY_MS;
+      if (connected) log(`[${label}] nusxa uzildi — ${sent} bayt yuborilgan edi`);
+      else retryAt = Date.now() + MIRROR_RETRY_MS;
+      sent = 0;
       reset();
     });
   };
@@ -90,6 +96,7 @@ function createMirror(label) {
     write(chunk) {
       if (connected) {
         socket.write(chunk);
+        sent += chunk.length;
         return;
       }
       if (!socket) {
@@ -109,6 +116,7 @@ function createMirror(label) {
 
 const server = net.createServer((device) => {
   const label = `${device.remoteAddress}:${device.remotePort}`;
+  log(`[${label}] tracker ulandi`);
   device.setNoDelay(true);
   device.setKeepAlive(true, 60_000);
   device.setTimeout(IDLE_TIMEOUT_MS, () => device.destroy());
