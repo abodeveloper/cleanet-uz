@@ -112,21 +112,21 @@ export function VehicleDetailPage() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_400px]">
         {/* Trackersiz mashinada xarita yo'q — o'ng ustun butun kenglikka. */}
         {vehicle.tracker ? (
-          <Card className="relative h-[48vh] overflow-hidden p-0 lg:sticky lg:top-4 lg:h-[calc(100dvh-14rem)] lg:min-h-[480px]">
-            {/* O'tgan kun — faqat o'sha kunning yo'li; hozirgi belgi chizilmaydi
-                (kechagi yo'l bilan bugungi joy yonma-yon chalkashtirardi). */}
-            {pastDay ? (
-              <span className="pointer-events-none absolute left-1/2 top-3 z-[500] -translate-x-1/2 rounded-full bg-card/95 px-3 py-1.5 text-sm font-medium shadow-md">
-                {history.data && isIdleDay(history.data)
-                  ? t('vehicles.history.mapIdle', { day: dayLabel })
-                  : t('vehicles.history.mapLabel', {
-                      day: dayLabel,
-                      km: `${String(history.data?.distanceKm ?? 0).replace('.', ',')} km`,
-                    })}
-              </span>
-            ) : null}
+          <Card className="h-[48vh] overflow-hidden p-0 lg:sticky lg:top-4 lg:h-[calc(100dvh-14rem)] lg:min-h-[480px]">
             <FleetMap
+              // O'tgan kun — faqat o'sha kunning yo'li; hozirgi belgi chizilmaydi
+              // (kechagi yo'l bilan bugungi joy yonma-yon chalkashtirardi).
               vehicles={pastDay ? [] : [vehicle]}
+              caption={
+                pastDay
+                  ? history.data && isIdleDay(history.data)
+                    ? t('vehicles.history.mapIdle', { day: dayLabel })
+                    : t('vehicles.history.mapLabel', {
+                        day: dayLabel,
+                        km: `${String(history.data?.distanceKm ?? 0).replace('.', ',')} km`,
+                      })
+                  : null
+              }
               selectedId={vehicle.id}
               route={history.data?.points ?? []}
               routeKey={`${vehicle.id}:${day}`}

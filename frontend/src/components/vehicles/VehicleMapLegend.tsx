@@ -1,0 +1,139 @@
+import { Car, ChevronDown, House, ListTree } from "lucide-react";
+import {
+  MAP_LEGEND_MARKS,
+  MAP_LEGEND_VEHICLE,
+  type MapLegendKey,
+} from "@/modules/driver-tracking";
+import { cn } from "@/lib/utils";
+import { useTranslation } from "@/i18n";
+import { saveLegendOpen } from "./map-legend-store";
+
+/** Belgining kichik nusxasi — xaritadagi bilan AYNAN bir xil shakl va rang. */
+function Swatch({ k }: { k: MapLegendKey }) {
+  if (
+    k === "moving" ||
+    k === "parked" ||
+    k === "attention" ||
+    k === "connecting"
+  ) {
+    return (
+      <span
+        className={cn(
+          "flex size-5 items-center justify-center rounded-md border border-white text-white shadow-sm",
+          k === "moving" && "bg-primary",
+          k === "parked" && "bg-slate-500",
+          k === "attention" && "bg-amber-500",
+          k === "connecting" && "bg-sky-500",
+        )}
+      >
+        <Car className="size-3" />
+      </span>
+    );
+  }
+  if (k === "route") {
+    return <span className="h-1 w-5 rounded-full bg-[#10b981]" />;
+  }
+  if (k === "start" || k === "end") {
+    return (
+      <span
+        className={cn(
+          "flex size-[18px] items-center justify-center rounded-full border-2 border-white text-[9px] font-bold text-white shadow-sm",
+          k === "start" ? "bg-emerald-500" : "bg-slate-800",
+        )}
+      >
+        {k === "start" ? "A" : "B"}
+      </span>
+    );
+  }
+  if (k === "stop" || k === "stopEngine") {
+    return (
+      <span
+        className={cn(
+          "flex size-[18px] items-center justify-center rounded-full border-2 bg-white text-[9px] font-bold",
+          k === "stop"
+            ? "border-slate-500 text-slate-600"
+            : "border-amber-500 text-amber-600",
+        )}
+      >
+        P
+      </span>
+    );
+  }
+  if (k === "event") {
+    return (
+      <span className="flex size-[18px] items-center justify-center rounded-full border-2 border-white bg-amber-500 text-[10px] font-bold text-white shadow-sm">
+        !
+      </span>
+    );
+  }
+  return (
+    <span className="flex size-5 items-center justify-center rounded-md border border-white bg-rose-600 text-white shadow-sm">
+      <House className="size-3" />
+    </span>
+  );
+}
+
+/**
+ * Xarita belgilari izohi — DOIM to'liq ro'yxat (ma'lumotnoma, xaritaga qarab
+ * o'zgarmaydi): odam belgining ma'nosini u birinchi marta chiqqanda emas,
+ * oldindan bilsin. Mashinaning to'rt holati bitta qatorda — panel xaritani
+ * yopib qo'ymasin. Yig'ib qo'yish mumkin, tanlov shu brauzerda eslab qolinadi.
+ */
+export function VehicleMapLegend({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const toggle = () => {
+    saveLegendOpen(!open);
+    onOpenChange(!open);
+  };
+
+  return (
+    <div className="absolute bottom-9 left-3 z-[500] max-w-[calc(100%-5rem)] rounded-xl border border-border/60 bg-card/95 shadow-md backdrop-blur">
+      <button
+        type="button"
+        onClick={toggle}
+        aria-expanded={open}
+        className="flex w-full items-center gap-2 px-3 py-2 text-xs font-semibold"
+      >
+        <ListTree className="size-3.5 text-muted-foreground" />
+        {t("vehicles.mapLegend.title")}
+        <ChevronDown
+          className={cn(
+            "ml-auto size-3.5 text-muted-foreground transition-transform",
+            !open && "-rotate-90",
+          )}
+        />
+      </button>
+      {open ? (
+        <ul className="space-y-1.5 border-t border-border/60 px-3 py-2">
+          <li className="space-y-1 pb-0.5 text-xs">
+            <span className="text-muted-foreground">
+              {t("vehicles.mapLegend.vehicle")}
+            </span>
+            <span className="grid grid-cols-2 gap-x-3 gap-y-1">
+              {MAP_LEGEND_VEHICLE.map((k) => (
+                <span key={k} className="flex items-center gap-2">
+                  <Swatch k={k} />
+                  {t(`vehicles.mapLegend.${k}`)}
+                </span>
+              ))}
+            </span>
+          </li>
+          {MAP_LEGEND_MARKS.map((k) => (
+            <li key={k} className="flex items-center gap-2.5 text-xs">
+              <span className="flex w-5 shrink-0 justify-center">
+                <Swatch k={k} />
+              </span>
+              {t(`vehicles.mapLegend.${k}`)}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}

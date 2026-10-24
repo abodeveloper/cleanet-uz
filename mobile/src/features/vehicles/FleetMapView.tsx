@@ -32,9 +32,16 @@ export interface FleetMapData {
   markers: FleetMapMarker[];
   /** Tanlangan kunning yo'li. */
   route?: [number, number][];
-  /** To'xtashlar; `warn` — dvigatel yoniq turgan (salt). */
-  stops?: { lat: number; lng: number; warn: boolean }[];
+  /** To'xtashlar; `warn` — dvigatel yoniq turgan (salt); `tip` — bosilganda chiqadigan izoh. */
+  stops?: { lat: number; lng: number; warn: boolean; tip?: string }[];
   workshop?: { lat: number; lng: number } | null;
+  /** Sex belgisi bosilganda chiqadigan nom. */
+  workshopLabel?: string;
+  /** Yo'l boshi (A) va oxiri (B, faqat o'tgan kunda) — bosilganda vaqti. */
+  start?: { lat: number; lng: number; tip: string } | null;
+  end?: { lat: number; lng: number; tip: string } | null;
+  /** Hodisalar (tezlik oshdi, quvvat uzildi …) — «!» belgisi, bosilganda nomi va vaqti. */
+  events?: { lat: number; lng: number; tip: string }[];
   selectedId?: string | null;
 }
 
@@ -112,9 +119,12 @@ const MAP_HTML = `<!DOCTYPE html>
       .veh i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
       .veh span { font: 600 11px -apple-system, Roboto, sans-serif; background: #fff; padding: 1px 5px; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,.25); color: #111; }
       .veh.sel i { width: 18px; height: 18px; }
-      .stop { width: 16px; height: 16px; border-radius: 4px; background: #64748b; color: #fff; font: 700 10px sans-serif; display: flex; align-items: center; justify-content: center; }
-      .stop.warn { background: #d97706; }
-      .ws { width: 14px; height: 14px; border-radius: 3px; background: #0f766e; border: 2px solid #fff; }
+      .stop { box-sizing: border-box; width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 2px solid #64748b; color: #475569; font: 700 9px sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+      .stop.warn { border-color: #f59e0b; color: #d97706; }
+      .ab { box-sizing: border-box; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; color: #fff; font: 700 11px sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+      .ab.a { background: #10b981; } .ab.b { background: #1e293b; }
+      .ev { box-sizing: border-box; width: 20px; height: 20px; border-radius: 50%; background: #f59e0b; border: 2px solid #fff; color: #fff; font: 700 11px sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+      .ws { width: 16px; height: 16px; border-radius: 4px; background: #e11d48; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
     </style>
   </head>
   <body>
@@ -128,14 +138,27 @@ const MAP_HTML = `<!DOCTYPE html>
         layer.clearLayers();
         var bounds = [];
         if (d.route && d.route.length > 1) {
-          L.polyline(d.route, { color: '#2563eb', weight: 4, opacity: 0.8 }).addTo(layer);
+          L.polyline(d.route, { color: '#10b981', weight: 4, opacity: 0.85 }).addTo(layer);
           d.route.forEach(function (p) { bounds.push(p); });
         }
         (d.stops || []).forEach(function (s) {
-          L.marker([s.lat, s.lng], { icon: L.divIcon({ className: '', html: '<div class="stop' + (s.warn ? ' warn' : '') + '">P</div>', iconSize: [16, 16], iconAnchor: [8, 8] }) }).addTo(layer);
+          var sm = L.marker([s.lat, s.lng], { icon: L.divIcon({ className: '', html: '<div class="stop' + (s.warn ? ' warn' : '') + '">P</div>', iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(layer);
+          if (s.tip) sm.bindPopup(esc(s.tip), { closeButton: false });
+        });
+        [['a', 'A', d.start], ['b', 'B', d.end]].forEach(function (x) {
+          if (!x[2]) return;
+          L.marker([x[2].lat, x[2].lng], { icon: L.divIcon({ className: '', html: '<div class="ab ' + x[0] + '">' + x[1] + '</div>', iconSize: [22, 22], iconAnchor: [11, 11] }), zIndexOffset: 500 })
+            .bindPopup(esc(x[2].tip), { closeButton: false })
+            .addTo(layer);
+        });
+        (d.events || []).forEach(function (e) {
+          L.marker([e.lat, e.lng], { icon: L.divIcon({ className: '', html: '<div class="ev">!</div>', iconSize: [20, 20], iconAnchor: [10, 10] }) })
+            .bindPopup(esc(e.tip), { closeButton: false })
+            .addTo(layer);
         });
         if (d.workshop) {
-          L.marker([d.workshop.lat, d.workshop.lng], { icon: L.divIcon({ className: '', html: '<div class="ws"></div>', iconSize: [14, 14], iconAnchor: [7, 7] }) }).addTo(layer);
+          var wm = L.marker([d.workshop.lat, d.workshop.lng], { icon: L.divIcon({ className: '', html: '<div class="ws"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }) }).addTo(layer);
+          if (d.workshopLabel) wm.bindPopup(esc(d.workshopLabel), { closeButton: false });
         }
         d.markers.forEach(function (m) {
           var sel = m.id === d.selectedId;

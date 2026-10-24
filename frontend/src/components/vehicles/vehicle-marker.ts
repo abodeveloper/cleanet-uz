@@ -67,3 +67,15 @@ export function eventIcon() {
     html: `<span class="flex size-[22px] items-center justify-center rounded-full border-2 border-white bg-amber-500 text-[12px] font-bold text-white shadow">!</span>`,
   });
 }
+
+/** Yo'l boshi (A, yashil) va oxiri (B, to'q) — yo'nalish ko'rinsin. */
+export function routeEndIcon(kind: "start" | "end") {
+  return L.divIcon({
+    className: "",
+    iconSize: [22, 22],
+    iconAnchor: [11, 11],
+    html: `<span class="flex size-[22px] items-center justify-center rounded-full border-2 border-white ${
+      kind === "start" ? "bg-emerald-500" : "bg-slate-800"
+    } text-[11px] font-bold text-white shadow">${kind === "start" ? "A" : "B"}</span>`,
+  });
+}

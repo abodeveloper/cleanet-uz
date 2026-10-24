@@ -41,6 +41,11 @@ export { agoText, kmText, matchesVehicleFilter, vehicleDurationText, vehicleStat
 export type { VehicleFilter } from './utils/vehicle-status';
 export type { VehicleReportIssue, VehicleReportTone } from './utils/vehicle-report';
 export {
+  MAP_LEGEND_MARKS,
+  MAP_LEGEND_VEHICLE,
+  type MapLegendKey,
+} from './utils/vehicle-map-legend';
+export {
   VEHICLE_LOW_BATTERY,
   deviceNeedsAttention,
   vehicleAttention,

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Dimensions, Linking, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import {
@@ -12,6 +12,7 @@ import {
   ChevronUp,
   Copy,
   Cpu,
+  Maximize2,
   History,
   PlugZap,
   UserPlus,
@@ -66,7 +67,8 @@ import {
   Text,
   appToast,
 } from '~/components/ui';
-import { FleetMapView } from '~/features/vehicles/FleetMapView';
+import { FleetMapView, type FleetMapData } from '~/features/vehicles/FleetMapView';
+import { MapLegend } from '~/features/vehicles/MapLegend';
 import { VEHICLE_COLOR } from '~/features/vehicles/vehicle-colors';
 import { useFormatDate, useTranslation } from '~/i18n';
 import { canAccessVehicles, canControlVehicleEngine, canManageVehicles } from '~/lib/role-access';
@@ -107,8 +109,11 @@ export default function VehicleDetailScreen() {
   const today = todayKey();
   const [day, setDay] = useState(today);
   const history = useVehicleDayHistory(vehicle?.tracker ? vehicle.id : null, day);
+  // Sex nuqtasi — xaritada belgi (web sahifasi bilan bir xil).
+  const { data: live } = useDriversLive(allowed);
   const canEngine = canControlVehicleEngine(role, perms, allowedActions);
   const [timelineOpen, setTimelineOpen] = useState(false);
+  const [mapFull, setMapFull] = useState(false);
   // Qurilma — kamdan-kam kerak texnik ma'lumot: faqat muammo bo'lsa ochiq.
   const [deviceOpen, setDeviceOpen] = useState<boolean | null>(null);
 
@@ -131,6 +136,68 @@ export default function VehicleDetailScreen() {
       : day === shiftDay(today, -1)
         ? t('vehicles.day.yesterday')
         : formatDateAbsolute(day);
+
+  // Yo'l boshi (A) va oxiri (B — faqat o'tgan kunda: bugun oxirgi nuqta mashinaning o'zi).
+  const pts = h?.points ?? [];
+  const routeStart =
+    pts.length > 1
+      ? {
+          lat: pts[0].lat,
+          lng: pts[0].lng,
+          tip: t('vehicles.mapLegend.startTip', { time: tashkentHm(pts[0].recordedAt) }),
+        }
+      : null;
+  const routeEnd =
+    pts.length > 1 && day !== today
+      ? {
+          lat: pts[pts.length - 1].lat,
+          lng: pts[pts.length - 1].lng,
+          tip: t('vehicles.mapLegend.endTip', { time: tashkentHm(pts[pts.length - 1].recordedAt) }),
+        }
+      : null;
+  const mapData: FleetMapData | null =
+    vehicle && status
+      ? {
+          markers:
+            position && day === today
+              ? [
+                  {
+                    id: vehicle.id,
+                    lat: position.lat,
+                    lng: position.lng,
+                    color: VEHICLE_COLOR[status.state],
+                    label: vehicle.name,
+                  },
+                ]
+              : [],
+          route: (h?.points ?? []).map((p) => [p.lat, p.lng] as [number, number]),
+          stops: (h?.stops ?? []).map((s) => ({
+            lat: s.lat,
+            lng: s.lng,
+            warn: s.engineOn,
+            tip: [
+              t('vehicles.mapLegend.stopTip', {
+                from: tashkentHm(s.from),
+                to: tashkentHm(s.to),
+                duration: vehicleDurationText(t, s.minutes),
+              }),
+              s.engineOn ? t('vehicles.mapLegend.engineOnTip') : null,
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          })),
+          events: (h?.events ?? []).flatMap((e) =>
+            e.lat != null && e.lng != null && ALERT_EVENTS.has(e.kind)
+              ? [{ lat: e.lat, lng: e.lng, tip: `${t(`vehicles.event.${e.kind}`)} · ${tashkentHm(e.at)}` }]
+              : [],
+          ),
+          workshop: live?.company?.location ?? null,
+          workshopLabel: t('vehicles.mapLegend.workshop'),
+          selectedId: vehicle.id,
+          start: routeStart,
+          end: routeEnd,
+        }
+      : null;
 
   return (
     <>
@@ -245,28 +312,36 @@ export default function VehicleDetailScreen() {
                 </View>
 
                 <Card className="h-64 overflow-hidden p-0">
+                  {/* To'liq ekran — telefonda xarita kichik, yo'lni ko'rish uchun kattalashtiriladi. */}
+                  <View className="absolute right-2 top-2 z-10">
+                    <IconButton
+                      icon={Maximize2}
+                      variant="outline"
+                      accessibilityLabel={t('vehicles.mapLegend.fullscreen')}
+                      onPress={() => setMapFull(true)}
+                    />
+                  </View>
                   <FleetMapView
-                    data={{
-                      markers:
-                        position && day === today
-                          ? [
-                              {
-                                id: vehicle.id,
-                                lat: position.lat,
-                                lng: position.lng,
-                                color: VEHICLE_COLOR[status.state],
-                                label: vehicle.name,
-                              },
-                            ]
-                          : [],
-                      route: (h?.points ?? []).map((p) => [p.lat, p.lng] as [number, number]),
-                      stops: (h?.stops ?? []).map((s) => ({ lat: s.lat, lng: s.lng, warn: s.engineOn })),
-                      selectedId: vehicle.id,
-                    }}
+                    data={mapData!}
                     fitKey={`${vehicle.id}:${day}:${h ? 'loaded' : 'empty'}`}
                     unavailableLabel={t('mobile.vehicles.mapUnavailable')}
                   />
                 </Card>
+                <MapLegend />
+                <Sheet
+                  visible={mapFull}
+                  onClose={() => setMapFull(false)}
+                  title={`${vehicle.name} · ${dayLabel}`}
+                  snapPoints={['94%']}
+                >
+                  <View style={{ height: Math.round(Dimensions.get('window').height * 0.78) }}>
+                    <FleetMapView
+                      data={mapData!}
+                      fitKey={`full:${vehicle.id}:${day}:${h ? 'loaded' : 'empty'}`}
+                      unavailableLabel={t('mobile.vehicles.mapUnavailable')}
+                    />
+                  </View>
+                </Sheet>
 
                 {h && isIdleDay(h) ? (
                   <Callout tone="info" icon={ParkingSquare} title={t('vehicles.day.noMovement')} />

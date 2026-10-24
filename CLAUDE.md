@@ -4036,6 +4036,26 @@ ro'yxat bilan yonma-yon turardi, xaritada esa kechagi yo'l va bugungi belgi.
 - **Yig'ilgan xronologiya diqqat qatorlarini YASHIRMAYDI**
   (`collapseTimeline`, web va mobil): dvigatel yoniq turish, signal va
   dvigatel buyrug'i 5 talik chegaradan qat'i nazar ko'rinadi.
+- **Xarita izohi — «Belgilar», DOIM to'liq** (`MAP_LEGEND_VEHICLE` +
+  `MAP_LEGEND_MARKS`, web paneli xaritada chap pastda — yig'iladi va shu
+  brauzerda eslab qolinadi; mobilda xarita OSTIDA). Xaritaga qarab
+  o'zgaradigan izoh sinab ko'rilgan va rad etilgan: ma'lumotnoma har kuni
+  boshqacha ko'rinardi, «!» ma'nosi u birinchi chiqqanda bilinardi. Har
+  belgi ustiga borilsa (mobilda bosilsa) — tafsilot: to'xtash vaqti va
+  davomiyligi, hodisa nomi va vaqti, A/B vaqti, sex.
+- **Mobil ranglari web bilan BIR XIL** (`vehicle-colors.ts`): turibdi
+  kulrang, signal yo'q sariq, ulanmoqda ko'k; yo'l yashil, «P» oq doira.
+  Ilgari mobilda boshqa sxema edi — bitta izoh ikki xil ma'no berardi.
+- **Yo'l boshi A va oxiri B** — yo'nalish ko'rinsin; B faqat o'tgan kunda
+  (bugun oxirgi nuqta — mashinaning o'zi).
+- **«Butun yo'lni ko'rsatish»** — mashina sahifasida kun yo'lini (bugun —
+  hozirgi joy bilan) sig'diradi. Ilgari u ham butun parkni va sexni
+  sig'dirib, xarita boshqa joyga sakrardi. «Hammasini ko'rsatish» faqat
+  park xaritasida. Ochiq «Belgilar» paneli uchun chapda qo'shimcha joy.
+- **To'liq ekran** (web — o'ng tepadagi tugma, Esc; `body` ga portal, aks
+  holda kartaning `sticky` qatlami yon menyu ustidan chiqarmasdi; mobil —
+  xarita burchagidagi tugma, katta varaq). Kun yorlig'i (`caption`) va
+  «Belgilar» to'liq ekranda ham turadi.
 Guardlar: `modules/driver-tracking/utils/vehicle-attention.spec.ts`,
 `vehicle-state.spec.ts`, `vehicle-timeline.spec.ts`.
 
