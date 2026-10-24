@@ -17,6 +17,7 @@ import {
   playbackFrame,
   useDriversLive,
   useVehicleDayHistory,
+  useVehicleZones,
   useVehicles,
   type PlaybackSpeed,
 } from "@/modules/driver-tracking";
@@ -70,6 +71,7 @@ export function VehicleDetailPage() {
   const canControlEngine = canControlVehicleEngine(role, perms, allowedActions);
   const { data: vehicles, isLoading, dataUpdatedAt: now } = useVehicles(true);
   const { data: live } = useDriversLive();
+  const { data: zones } = useVehicleZones();
   const vehicle = vehicles?.find((v) => v.id === id) ?? null;
   const today = todayKey();
   // Buyurtmadagi «Xaritada ko'rish» havolasi: `?date=` — kun, `?at=` — o'ynatish o'sha paytdan.
@@ -236,6 +238,7 @@ export function VehicleDetailPage() {
               stops={history.data?.stops}
               events={history.data?.events}
               workshop={live?.company?.location ?? null}
+              zones={zones?.zones}
               now={now}
               onSelect={() => undefined}
               playhead={frame}

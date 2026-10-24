@@ -19,6 +19,14 @@ describe('vehicle-rules', () => {
     expect(resolveVehicleRules(undefined)).toEqual(DEFAULT_VEHICLE_RULES);
     expect(DEFAULT_VEHICLE_RULES.afterHours.enabled).toBe(false);
     expect(DEFAULT_VEHICLE_RULES.speedLimit.enabled).toBe(false);
+    expect(DEFAULT_VEHICLE_RULES.returnToBase.enabled).toBe(false);
+  });
+
+  it('bazaga qaytish — soat tekshiriladi', () => {
+    expect(resolveVehicleRules({ returnToBase: { enabled: true, time: '22:30' } }).returnToBase)
+      .toEqual({ enabled: true, time: '22:30' });
+    expect(resolveVehicleRules({ returnToBase: { enabled: true, time: '9pm' } }).returnToBase)
+      .toEqual({ enabled: true, time: '21:00' });
   });
 
   it('noto‘g‘ri qiymat defaultga qaytadi', () => {

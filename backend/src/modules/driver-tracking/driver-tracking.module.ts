@@ -12,6 +12,8 @@ import { VehicleEngineCommand } from '../../entities/vehicle-engine-command.enti
 import { VehicleEvent } from '../../entities/vehicle-event.entity';
 import { VehicleTracker } from '../../entities/vehicle-tracker.entity';
 import { Vehicle } from '../../entities/vehicle.entity';
+import { VehicleZoneState } from '../../entities/vehicle-zone-state.entity';
+import { VehicleZone } from '../../entities/vehicle-zone.entity';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { OrdersModule } from '../orders/orders.module';
 import { DriverTrackingController } from './driver-tracking.controller';
@@ -24,10 +26,11 @@ import { VehicleEngineService } from './vehicle-engine.service';
 import { VehicleNotifier } from './vehicle-notifier.service';
 import { VehicleReportService } from './vehicle-report.service';
 import { VehicleTrackingService } from './vehicle-tracking.service';
+import { VehicleZoneService } from './vehicle-zone.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([DriverLocationPoint, User, Vehicle, VehicleLocationPoint, VehicleAssignment, VehicleTracker, VehicleEvent, NotificationReminder, Company, VehicleDayStat, VehicleEngineCommand, OrderVisit]), OrdersModule, NotificationsModule],
+  imports: [TypeOrmModule.forFeature([DriverLocationPoint, User, Vehicle, VehicleLocationPoint, VehicleAssignment, VehicleTracker, VehicleEvent, NotificationReminder, Company, VehicleDayStat, VehicleEngineCommand, OrderVisit, VehicleZone, VehicleZoneState]), OrdersModule, NotificationsModule],
   controllers: [DriverTrackingController, VehiclesController, VehicleTrackingWebhookController],
-  providers: [DriverTrackingService, VehicleTrackingService, VehicleNotifier, VehicleReportService, DriverTrackingScheduler, TraccarCommandClient, VehicleEngineService, OrderVisitService],
+  providers: [DriverTrackingService, VehicleTrackingService, VehicleNotifier, VehicleReportService, DriverTrackingScheduler, TraccarCommandClient, VehicleEngineService, OrderVisitService, VehicleZoneService],
 })
 export class DriverTrackingModule {}

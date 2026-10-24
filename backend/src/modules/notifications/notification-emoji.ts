@@ -98,6 +98,7 @@ const TYPE_EMOJI: Record<string, string> = {
   vehicle_offline: '📡',
   vehicle_overspeed: '🚨',
   vehicle_after_hours: '🌙',
+  vehicle_not_returned: '🏁',
   vehicle_taken: '🚐',
   vehicle_driver_conflict: '⚠️',
   vehicle_engine_stopped: '⛔',

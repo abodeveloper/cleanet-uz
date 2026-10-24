@@ -1,27 +1,33 @@
 /**
  * Mashinalar qoidalari — korxona sozlamasi (`companies.vehicle_rules`, JSONB).
  *
- * Ikkalasi ham standart holatda O'CHIQ («defaultlar bugungi xatti-harakat»):
+ * Hammasi standart holatda O'CHIQ («defaultlar bugungi xatti-harakat»):
  * - `afterHours` — mashina ish vaqtidan tashqari yursa xabar. Ish vaqti
  *   ATAYLAB davomatnikidan alohida: haydovchi xodimdan ertaroq chiqadi,
  *   davomat yoqilmagan korxonada esa umuman yo'q bo'lardi;
- * - `speedLimit` — tezlik chegarasi (km/soat), oshsa xabar.
+ * - `speedLimit` — tezlik chegarasi (km/soat), oshsa xabar;
+ * - `returnToBase` — shu soatda «Baza» hududidan tashqarida qolgan
+ *   mashinalar ro'yxati kuniga BIR marta (o'g'irlik, mashinani shaxsiy
+ *   ishga olib ketish belgisi). Baza hududi bo'lmasa hukm yo'q.
  * Sof funksiyalar — bazasiz, test qilinadi.
  */
 export interface VehicleRules {
   afterHours: { enabled: boolean; from: string; to: string };
   speedLimit: { enabled: boolean; kmh: number };
+  returnToBase: { enabled: boolean; time: string };
 }
 
 /** Bazada saqlanadigan shakl — har kalit ixtiyoriy (yo'q = default). */
 export type StoredVehicleRules = {
   afterHours?: Partial<VehicleRules['afterHours']>;
   speedLimit?: Partial<VehicleRules['speedLimit']>;
+  returnToBase?: Partial<VehicleRules['returnToBase']>;
 };
 
 export const DEFAULT_VEHICLE_RULES: VehicleRules = {
   afterHours: { enabled: false, from: '07:00', to: '21:00' },
   speedLimit: { enabled: false, kmh: 80 },
+  returnToBase: { enabled: false, time: '21:00' },
 };
 
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -31,6 +37,7 @@ export function resolveVehicleRules(raw: unknown): VehicleRules {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, any>;
   const ah = r.afterHours ?? {};
   const sl = r.speedLimit ?? {};
+  const rb = r.returnToBase ?? {};
   const kmh = Math.round(Number(sl.kmh));
   return {
     afterHours: {
@@ -41,6 +48,10 @@ export function resolveVehicleRules(raw: unknown): VehicleRules {
     speedLimit: {
       enabled: sl.enabled === true,
       kmh: Number.isFinite(kmh) && kmh >= 20 && kmh <= 200 ? kmh : DEFAULT_VEHICLE_RULES.speedLimit.kmh,
+    },
+    returnToBase: {
+      enabled: rb.enabled === true,
+      time: typeof rb.time === 'string' && HHMM.test(rb.time) ? rb.time : DEFAULT_VEHICLE_RULES.returnToBase.time,
     },
   };
 }

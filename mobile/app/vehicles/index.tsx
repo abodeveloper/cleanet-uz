@@ -5,6 +5,7 @@ import { BarChart3, Car, Maximize2 } from 'lucide-react-native';
 import {
   matchesVehicleFilter,
   useDriversLive,
+  useVehicleZones,
   useVehicles,
   vehiclePosition,
   vehicleSpeedKmh,
@@ -44,6 +45,7 @@ export default function VehiclesScreen() {
   const allowed = canAccessVehicles(role);
   const { data: vehicles = [], isLoading, refetch, isRefetching, dataUpdatedAt: now } = useVehicles(allowed);
   const { data: live } = useDriversLive();
+  const { data: zones } = useVehicleZones();
   const [filter, setFilter] = useState<VehicleFilter>('all');
   const [mapFull, setMapFull] = useState(false);
 
@@ -65,6 +67,12 @@ export default function VehiclesScreen() {
     markers,
     workshop: live?.company?.location ?? null,
     workshopLabel: t('vehicles.mapLegend.workshop'),
+    zones: (zones?.zones ?? []).map((z) => ({
+      lat: z.lat,
+      lng: z.lng,
+      radiusM: z.radiusM,
+      tip: z.isBase ? `${z.name} · ${t('vehicles.zones.base')}` : z.name,
+    })),
   };
 
   return (

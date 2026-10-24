@@ -45,6 +45,10 @@ export class VehicleEvent {
   @Column({ type: 'real', nullable: true })
   speed: number | null;
 
+  /** Hodisa izohi — hudud hodisasida hudud NOMI (o'sha paytdagi; keyin o'zgarsa ham tarix to'g'ri). */
+  @Column({ type: 'varchar', length: 80, nullable: true })
+  detail: string | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 }

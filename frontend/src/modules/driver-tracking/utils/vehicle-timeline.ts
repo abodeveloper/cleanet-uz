@@ -18,8 +18,19 @@ export function vehiclePosition(
 export type TimelineItem =
   | { kind: 'trip'; at: string; to: string; distanceKm: number; maxSpeedKmh: number }
   | { kind: 'stop'; at: string; to: string; minutes: number; engineOn: boolean; lat: number; lng: number }
-  | { kind: 'event'; at: string; event: VehicleEventKind; lat: number | null; lng: number | null }
+  | {
+      kind: 'event';
+      at: string;
+      event: VehicleEventKind;
+      lat: number | null;
+      lng: number | null;
+      /** Hudud hodisasida — hudud nomi (`vehicles.event.zoneEnter` → `{{zone}}`). */
+      detail?: string | null;
+    }
   | ({ kind: 'engine' } & EngineCommand);
+
+/** Hudud hodisasi — signal emas, xaritada «!» belgisi bilan chizilmaydi. */
+export const ZONE_EVENTS: ReadonlySet<VehicleEventKind> = new Set(['zoneEnter', 'zoneExit']);
 
 /** Rahbar e'tibor berishi kerak bo'lgan hodisa (xronologiyada sariq). */
 export const ALERT_EVENTS: ReadonlySet<VehicleEventKind> = new Set([
@@ -57,7 +68,14 @@ export function buildTimeline(
     })),
     ...day.events
       .filter((e) => e.kind !== 'online')
-      .map((e) => ({ kind: 'event' as const, at: e.at, event: e.kind, lat: e.lat, lng: e.lng })),
+      .map((e) => ({
+        kind: 'event' as const,
+        at: e.at,
+        event: e.kind,
+        lat: e.lat,
+        lng: e.lng,
+        detail: e.detail ?? null,
+      })),
     // Dvigatel buyruqlari — kim, nega va natija (yiqilgani ham: urinish izi).
     ...(day.engineCommands ?? []).map((c) => ({ kind: 'engine' as const, ...c })),
   ];

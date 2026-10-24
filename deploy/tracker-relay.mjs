@@ -6,13 +6,17 @@
 // (VIP.SinoTrack.com, SinoTrack PRO) ko'rish uchun tracker shu relay'ga
 // ulanadi va u har bir paketni o'zgartirmasdan ikki joyga yuboradi:
 //
-//   tracker ──► relay ──► Traccar (ASOSIY, ikki tomonlama)
-//                    └──► MIRROR  (nusxa, faqat bir tomonga)
+//   tracker ◄─► relay ◄─► Traccar (ASOSIY)
+//                    ◄─► MIRROR  (nusxa, masalan SinoTrack)
 //
-// - Trackerga FAQAT Traccar javob beradi. Nusxa serverining javobi
-//   tashlab yuboriladi — ikki server javobi aralashsa tracker chalkashardi.
-//   Oqibati: SinoTrack ilovasidan yuborilgan buyruq (masalan dvigatelni
-//   o'chirish) trackerga YETMAYDI; SMS buyruqlar avvalgidek ishlaydi.
+// - IKKALA server ham trackerga gapira oladi: SinoTrack ilovasidan
+//   yuborilgan buyruq (dvigatel, tezlik signali, parol, yuborish oralig'i)
+//   trackerga yetadi — foydalanuvchi bilan kelishilgan. Trackerning
+//   javobi esa oddiy paket bo'lib ikkala serverga ham ketadi.
+//   SinoTrack'dan qilingan amal Cleanet jurnaliga «kim, nega» bo'lib
+//   YOZILMAYDI (Cleanet'da kutilayotgan buyruq yo'q — javob e'tiborsiz).
+// - H02 da server oddiy paketga javob bermaydi, shuning uchun ikki
+//   manbaning yozuvi trackerda aralashmaydi; buyruqlar kamdan-kam.
 // - Nusxa ixtiyoriy va IKKINCHI darajali: u ishlamasa yoki uzilsa ham
 //   asosiy ulanish to'xtamaydi, nusxa keyingi paketda qayta ulanadi.
 // - Traccar uzilsa tracker ulanishi ham yopiladi — tracker o'zi qayta
@@ -52,7 +56,7 @@ function log(...parts) {
 }
 
 /** Bitta tracker ulanishi uchun nusxa: dangasa ulanadi, yiqilsa jim qoladi. */
-function createMirror(label) {
+function createMirror(label, onReply) {
   let socket = null;
   let connected = false;
   let pending = [];
@@ -79,8 +83,8 @@ function createMirror(label) {
       pending = [];
       pendingBytes = 0;
     });
-    // Nusxa serverining javobi trackerga BERILMAYDI.
-    socket.on('data', () => {});
+    // Nusxa serveridan kelgan buyruq trackerga o'tadi (ikki tomonlama).
+    socket.on('data', (chunk) => onReply?.(chunk));
     socket.on('error', (err) => {
       log(`[${label}] nusxa xatosi: ${err.message}`);
     });
@@ -123,7 +127,13 @@ const server = net.createServer((device) => {
 
   const primary = net.connect(PRIMARY);
   primary.setNoDelay(true);
-  const mirror = MIRROR ? createMirror(label) : null;
+  const mirror = MIRROR
+    ? createMirror(label, (chunk) => {
+        if (device.destroyed) return;
+        log(`[${label}] nusxa serveridan trackerga: ${chunk.length} bayt`);
+        device.write(chunk);
+      })
+    : null;
 
   device.on('data', (chunk) => {
     primary.write(chunk);

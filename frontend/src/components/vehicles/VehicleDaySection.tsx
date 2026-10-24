@@ -9,6 +9,8 @@ import {
   History,
   Hourglass,
   KeyRound,
+  LogIn,
+  LogOut,
   Navigation,
   OctagonX,
   ParkingSquare,
@@ -305,6 +307,18 @@ function TimelineRow({
         </Chip>
         {item.reason ? <Chip>{item.reason}</Chip> : null}
       </Row>
+    );
+  }
+  // Hudud: kirdi / chiqdi — signal emas, oddiy qator, hudud nomi bilan.
+  if (item.event === "zoneEnter" || item.event === "zoneExit") {
+    return (
+      <Row
+        at={item.at}
+        icon={item.event === "zoneEnter" ? LogIn : LogOut}
+        tone="muted"
+        time={hm(item.at)}
+        title={t(`vehicles.event.${item.event}`, { zone: item.detail ?? "—" })}
+      />
     );
   }
   const alert = ALERT_EVENTS.has(item.event);

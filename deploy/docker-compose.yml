@@ -127,7 +127,7 @@ services:
   # Tracker faqat BITTA server manzilini saqlaydi (SMS `804`). Mashinani
   # SinoTrack'ning o'z platformasida ham ko'rish uchun relay har paketni
   # Traccar'ga VA nusxa serveriga yuboradi (deploy/tracker-relay.mjs).
-  # Trackerga faqat Traccar javob beradi. TRACKER_MIRROR bo'sh bo'lsa —
+  # Ikkala server ham trackerga buyruq bera oladi. TRACKER_MIRROR bo'sh bo'lsa —
   # oddiy o'tkazgich. Batafsil: GPS-TRACKER-SERVER.md, «Ikki platforma».
   tracker-relay:
     image: node:22-alpine

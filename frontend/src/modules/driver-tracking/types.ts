@@ -146,7 +146,7 @@ export interface VehicleInput {
 
 /** Tracker qayerga ulanadi — SMS buyrug'i shu bilan yoziladi. */
 /**
- * Mashina qoidalari (korxona sozlamasi) — ikkalasi ham ixtiyoriy va
+ * Mashina qoidalari (korxona sozlamasi) — hammasi ixtiyoriy va
  * standartda o'chiq. Backend `common/settings/vehicle-rules.ts` bilan bir xil.
  */
 export interface VehicleRules {
@@ -154,6 +154,37 @@ export interface VehicleRules {
   afterHours: { enabled: boolean; from: string; to: string };
   /** Tezlik chegarasi, km/soat. */
   speedLimit: { enabled: boolean; kmh: number };
+  /** Shu soatda «Baza» hududidan tashqarida qolganlar — kuniga bitta ro'yxat. */
+  returnToBase: { enabled: boolean; time: string };
+}
+
+/**
+ * Hudud (geozona) — doira. «Sex» (`workshop`) markazi korxonaning sex
+ * nuqtasidan; uni bu yerda ko'chirib bo'lmaydi, faqat radius va nom.
+ */
+export interface VehicleZone {
+  id: string;
+  name: string;
+  kind: 'workshop' | 'custom';
+  lat: number;
+  lng: number;
+  radiusM: number;
+  /** Mashina kechqurun shu yerda turishi kerak. */
+  isBase: boolean;
+}
+
+export interface VehicleZones {
+  zones: VehicleZone[];
+  /** Sex nuqtasi belgilanmagan — «Sex» hududi yaratilmagan. */
+  workshopMissing: boolean;
+}
+
+export interface VehicleZoneInput {
+  name: string;
+  lat?: number;
+  lng?: number;
+  radiusM: number;
+  isBase?: boolean;
 }
 
 interface ReportTimes {
@@ -217,7 +248,15 @@ export interface VehicleDayHistory {
   /** Kamida 5 daqiqalik to'xtashlar. */
   stops: { from: string; to: string; minutes: number; lat: number; lng: number; engineOn: boolean }[];
   /** Tracker hodisalari: signallar va oflayn/onlayn. */
-  events: { kind: VehicleEventKind; at: string; lat: number | null; lng: number | null; speed: number | null }[];
+  events: {
+    kind: VehicleEventKind;
+    at: string;
+    lat: number | null;
+    lng: number | null;
+    speed: number | null;
+    /** Hudud hodisasida — hudud nomi. */
+    detail?: string | null;
+  }[];
   /** Dvigatel bloklash / yoqish urinishlari (yiqilgani ham). */
   engineCommands?: {
     action: VehicleEngineAction;
@@ -294,4 +333,6 @@ export type VehicleEventKind =
   | 'lowBattery'
   | 'offline'
   | 'online'
-  | 'afterHours';
+  | 'afterHours'
+  | 'zoneEnter'
+  | 'zoneExit';

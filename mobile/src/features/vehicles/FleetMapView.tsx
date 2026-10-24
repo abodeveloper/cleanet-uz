@@ -45,6 +45,8 @@ export interface FleetMapData {
   playedCount?: number;
   /** Hodisalar (tezlik oshdi, quvvat uzildi …) — «!» belgisi, bosilganda nomi va vaqti. */
   events?: { lat: number; lng: number; tip: string }[];
+  /** Hududlar (geozona) — punktir doira, bosilganda nomi (web `FleetMap` bilan bir xil rang). */
+  zones?: { lat: number; lng: number; radiusM: number; tip: string }[];
   selectedId?: string | null;
 }
 
@@ -141,6 +143,11 @@ const MAP_HTML = `<!DOCTYPE html>
       window.render = function (d, fit) {
         layer.clearLayers();
         var bounds = [];
+        (d.zones || []).forEach(function (z) {
+          L.circle([z.lat, z.lng], { radius: z.radiusM, color: '#6366f1', weight: 1.5, dashArray: '6 6', fillColor: '#6366f1', fillOpacity: 0.06 })
+            .bindPopup(esc(z.tip), { closeButton: false })
+            .addTo(layer);
+        });
         if (d.route && d.route.length > 1) {
           L.polyline(d.route, { color: '#10b981', weight: 4, opacity: 0.85 }).addTo(layer);
           if (d.playhead && d.playedCount > 1) {

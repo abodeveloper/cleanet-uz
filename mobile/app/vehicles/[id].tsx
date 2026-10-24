@@ -19,6 +19,8 @@ import {
   UserPlus,
   UserRound,
   KeyRound,
+  LogIn,
+  LogOut,
   Navigation,
   OctagonX,
   ParkingSquare,
@@ -49,6 +51,7 @@ import {
   tashkentHm,
   useAssignVehicleDriver,
   useDriversLive,
+  useVehicleZones,
   useVehicleDayHistory,
   useVehicles,
   vehicleDurationText,
@@ -119,6 +122,7 @@ export default function VehicleDetailScreen() {
   const history = useVehicleDayHistory(vehicle?.tracker ? vehicle.id : null, day);
   // Sex nuqtasi — xaritada belgi (web sahifasi bilan bir xil).
   const { data: live } = useDriversLive(allowed);
+  const { data: zones } = useVehicleZones(allowed);
   const canEngine = canControlVehicleEngine(role, perms, allowedActions);
   const [timelineOpen, setTimelineOpen] = useState(false);
   const [mapFull, setMapFull] = useState(false);
@@ -240,6 +244,12 @@ export default function VehicleDetailScreen() {
           ),
           workshop: live?.company?.location ?? null,
           workshopLabel: t('vehicles.mapLegend.workshop'),
+          zones: (zones?.zones ?? []).map((z) => ({
+            lat: z.lat,
+            lng: z.lng,
+            radiusM: z.radiusM,
+            tip: z.isBase ? `${z.name} · ${t('vehicles.zones.base')}` : z.name,
+          })),
           selectedId: vehicle.id,
           start: routeStart,
           end: routeEnd,
@@ -559,6 +569,11 @@ function TimelineRow({ item }: { item: TimelineItem }) {
     title = t(stop ? 'vehicles.engine.timeline.stop' : 'vehicles.engine.timeline.resume', { name: item.byName ?? '—' });
     chips.push({ text: t(`vehicles.engine.timeline.status.${item.status}`), tone: failed ? 'danger' : undefined });
     if (item.reason) chips.push({ text: item.reason });
+  } else if (item.event === 'zoneEnter' || item.event === 'zoneExit') {
+    // Hudud: kirdi / chiqdi — signal emas, hudud nomi bilan (web bilan bir xil).
+    tone = 'muted';
+    Icon = item.event === 'zoneEnter' ? LogIn : LogOut;
+    title = t(`vehicles.event.${item.event}`, { zone: item.detail ?? '—' });
   } else {
     tone = ALERT_EVENTS.has(item.event) ? 'warn' : 'muted';
     Icon = item.event === 'offline' ? WifiOff : AlertTriangle;

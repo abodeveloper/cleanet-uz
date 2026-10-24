@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Headers,
   HttpCode,
@@ -19,6 +20,7 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
+  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
@@ -47,6 +49,7 @@ import { OrderVisitService } from './order-visit.service';
 import { VehicleEngineService } from './vehicle-engine.service';
 import { VehicleReportService } from './vehicle-report.service';
 import { VehicleTrackingService } from './vehicle-tracking.service';
+import { VehicleZoneService } from './vehicle-zone.service';
 
 class VehicleDto {
   @IsString()
@@ -110,6 +113,14 @@ class SpeedLimitDto {
   kmh: number;
 }
 
+class ReturnToBaseDto {
+  @IsBoolean()
+  enabled: boolean;
+
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  time: string;
+}
+
 class VehicleRulesDto {
   @ValidateNested()
   @Type(() => AfterHoursDto)
@@ -118,6 +129,34 @@ class VehicleRulesDto {
   @ValidateNested()
   @Type(() => SpeedLimitDto)
   speedLimit: SpeedLimitDto;
+
+  /** Ixtiyoriy — eski mijoz yubormaydi (yo'q bo'lsa saqlangani qoladi). */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ReturnToBaseDto)
+  returnToBase?: ReturnToBaseDto;
+}
+
+class ZoneDto {
+  @IsString()
+  @MaxLength(60)
+  name: string;
+
+  /** «Sex» hududida yuborilmaydi — markazi sex nuqtasidan. */
+  @IsOptional()
+  @IsNumber()
+  lat?: number;
+
+  @IsOptional()
+  @IsNumber()
+  lng?: number;
+
+  @IsInt()
+  radiusM: number;
+
+  @IsOptional()
+  @IsBoolean()
+  isBase?: boolean;
 }
 
 class EngineCommandDto {
@@ -201,7 +240,34 @@ export class VehiclesController {
     private readonly reports: VehicleReportService,
     private readonly engine: VehicleEngineService,
     private readonly visits: OrderVisitService,
+    private readonly zones: VehicleZoneService,
   ) {}
+
+  /** Hududlar (geozona) — xaritada chiziladi; «Sex» sex nuqtasidan o'zi. */
+  @Get('zones')
+  @Roles(...VIEWER_ROLES)
+  @ApiOperation({ summary: 'Hududlar (geozona): sex, baza va boshqa joylar' })
+  listZones() {
+    return this.zones.list();
+  }
+
+  @Post('zones')
+  @RequiresAction(COMPANY_ACTIONS.VEHICLE_MANAGE)
+  createZone(@Body() dto: ZoneDto) {
+    return this.zones.create(dto);
+  }
+
+  @Patch('zones/:zoneId')
+  @RequiresAction(COMPANY_ACTIONS.VEHICLE_MANAGE)
+  updateZone(@Param('zoneId', ParseUUIDPipe) zoneId: string, @Body() dto: ZoneDto) {
+    return this.zones.update(zoneId, dto);
+  }
+
+  @Delete('zones/:zoneId')
+  @RequiresAction(COMPANY_ACTIONS.VEHICLE_MANAGE)
+  removeZone(@Param('zoneId', ParseUUIDPipe) zoneId: string) {
+    return this.zones.remove(zoneId);
+  }
 
   /**
    * Buyurtma bo'yicha haydovchi tashrifi: yetib keldi / ketdi, «oldim»

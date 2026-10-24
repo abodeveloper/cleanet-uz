@@ -19,6 +19,9 @@ export {
   useVehicleRules,
   useVehicleReport,
   useSaveVehicleRules,
+  useVehicleZones,
+  useSaveVehicleZone,
+  useRemoveVehicleZone,
 } from './hooks/useDriverTracking';
 export {
   DRIVER_LIVE_FRESH_MS,
@@ -75,6 +78,7 @@ export {
   ALERT_EVENTS,
   TIMELINE_PREVIEW,
   VEHICLE_HISTORY_DAYS,
+  ZONE_EVENTS,
   buildTimeline,
   collapseTimeline,
   isIdleDay,

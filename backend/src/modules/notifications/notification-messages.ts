@@ -212,6 +212,7 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'vehicle_overspeed',
   'vehicle_after_hours',
   'vehicle_after_hours_nodriver',
+  'vehicle_not_returned',
   'vehicle_taken',
   'vehicle_taken_released',
   'vehicle_driver_conflict',

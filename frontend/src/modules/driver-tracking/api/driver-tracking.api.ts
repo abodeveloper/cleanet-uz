@@ -12,6 +12,9 @@ import type {
   VehicleInput,
   VehicleMonthReport,
   VehicleRules,
+  VehicleZone,
+  VehicleZoneInput,
+  VehicleZones,
   VehicleTrackerSetup,
   OrderVisits,
 } from '../types';
@@ -52,6 +55,17 @@ export const driverTrackingApi = {
 
   saveVehicleRules: (rules: VehicleRules) =>
     api.put<VehicleRules>('/vehicles/settings', rules).then((r) => r.data),
+
+  /** Hududlar (geozona) — «Sex» sex nuqtasidan o'zi yaratiladi. */
+  vehicleZones: () => api.get<VehicleZones>('/vehicles/zones').then((r) => r.data),
+
+  saveVehicleZone: (id: string | null, input: VehicleZoneInput) =>
+    (id
+      ? api.patch<VehicleZone>(`/vehicles/zones/${id}`, input)
+      : api.post<VehicleZone>('/vehicles/zones', input)
+    ).then((r) => r.data),
+
+  removeVehicleZone: (id: string) => api.delete(`/vehicles/zones/${id}`).then((r) => r.data),
 
   vehicleSetup: () => api.get<VehicleTrackerSetup>('/vehicles/setup').then((r) => r.data),
 

@@ -49,6 +49,14 @@ function Swatch({ k }: { k: MapLegendKey }) {
       </View>
     );
   }
+  if (k === 'zone') {
+    return (
+      <View
+        className="size-[18px] rounded-full border-2 border-dashed"
+        style={{ borderColor: '#6366f1', backgroundColor: 'rgba(99,102,241,0.1)' }}
+      />
+    );
+  }
   return <View className="size-4 rounded-md border-2 border-white" style={{ backgroundColor: '#e11d48' }} />;
 }
 
@@ -60,7 +68,13 @@ const VEHICLE_ROWS: MapLegendKey[][] = [
   ['moving', 'parked'],
   ['attention', 'connecting'],
 ];
-const MARK_ROWS: MapLegendKey[][] = [['route'], ['start', 'end'], ['stop'], ['stopEngine', 'workshop'], ['event']];
+const MARK_ROWS: MapLegendKey[][] = [
+  ['route'],
+  ['start', 'end'],
+  ['stop'],
+  ['stopEngine', 'workshop'],
+  ['event', 'zone'],
+];
 // Qatorlarga qo'shilmagan yangi belgi tushib qolmasin — oxiriga yolg'iz qator bo'lib qo'shiladi.
 const covered = new Set([...VEHICLE_ROWS, ...MARK_ROWS].flat());
 for (const k of [...MAP_LEGEND_VEHICLE, ...MAP_LEGEND_MARKS]) {

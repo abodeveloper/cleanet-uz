@@ -143,11 +143,11 @@ ST-901 faqat **bitta** server manzilini saqlaydi (SMS `804`). Mashinani
 Cleanet'da ham, SinoTrack'ning o'z platformasida (VIP.SinoTrack.com,
 SinoTrack PRO ilovasi) ham ko'rish uchun 5013 portida **`tracker-relay`**
 turadi: u trackerdan kelgan har paketni o'zgartirmasdan Traccar'ga VA
-SinoTrack serveriga yuboradi.
+SinoTrack serveriga yuboradi, ikkalasining buyrug'ini esa trackerga.
 
 ```
-tracker ──► tracker-relay (5013) ──► Traccar ──► Cleanet
-                                └──► 45.112.204.246:8090 (SinoTrack)
+tracker ◄─► tracker-relay (5013) ◄─► Traccar ──► Cleanet
+                                ◄─► 45.112.204.246:8090 (SinoTrack)
 ```
 
 Yoqish — `.env` ga bitta qator va qayta ishga tushirish:
@@ -189,9 +189,12 @@ Trackerga yuboriladigan SMS **o'zgarmaydi** (`8040000 <server-IP> 5013`).
 SinoTrack'ga kirish — qo'llanmadagidek: login — tracker ID, parol — `123456`.
 
 Bilish kerak:
-- Trackerga faqat Traccar javob beradi. **SinoTrack ilovasidan yuborilgan
-  buyruq** (masalan dvigatelni o'chirish) trackerga **yetmaydi**. SMS
-  buyruqlar avvalgidek ishlaydi.
+- **Ikkala ilova ham boshqaradi:** SinoTrack ilovasidan yuborilgan buyruq
+  (dvigatelni o'chirish, tezlik signali, parol, yuborish oralig'i) relay
+  orqali trackerga yetadi. Lekin SinoTrack'dan qilingan amal Cleanet
+  jurnaliga «kim, nega» bo'lib yozilmaydi va Cleanet'dagi dvigatel holati
+  uni ko'rmaydi — muhim amalni Cleanet'dan qiling. Logda
+  «nusxa serveridan trackerga: N bayt» qatori chiqadi.
 - SinoTrack serveri ishlamasa Cleanet'ga ta'siri yo'q. Teskarisi esa
   bunday emas: bizning server to'xtasa SinoTrack ham ma'lumot olmaydi.
 - SinoTrack o'z signallarini (tezlik, silkinish …) o'zi yuboradi, shuning

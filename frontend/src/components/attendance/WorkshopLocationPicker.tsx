@@ -47,12 +47,18 @@ const pinIcon = L.divIcon({
  *
  * `zone={false}` — faqat NUQTA (korxona sozlamasidagi «Mijozlar uchun aloqa»):
  * u yerda davomat doirasi ma'nosiz, radius esa saqlashda tegilmaydi.
+ *
+ * `pointLocked` — nuqta boshqa joyda boshqariladi (mashinalar «Sex» hududi
+ * markazi — korxona sex nuqtasi): xaritada ko'rinadi, lekin bosib/surib
+ * ko'chirilmaydi, qidiruv va «o'chirish» yo'q — faqat radius.
  */
 export function WorkshopLocationPicker({
   value,
   onChange,
   zone = true,
   emptyText,
+  pointLocked = false,
+  radiusHint,
 }: {
   value: WorkshopLocation | null;
   onChange: (next: WorkshopLocation | null) => void;
@@ -60,6 +66,10 @@ export function WorkshopLocationPicker({
   zone?: boolean;
   /** Joy belgilanmaganda pastdagi izoh (standart — davomat matni). */
   emptyText?: string;
+  /** Nuqta tashqaridan boshqariladi — bu yerda faqat radius. */
+  pointLocked?: boolean;
+  /** Radius ostidagi izoh (standart — davomat matni). */
+  radiusHint?: string;
 }) {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -67,12 +77,12 @@ export function WorkshopLocationPicker({
   const markerRef = useRef<L.Marker | null>(null);
   const circleRef = useRef<L.Circle | null>(null);
   // Xarita hodisalari bir marta ulanadi — eng yangi qiymat ref orqali.
-  const latest = useRef({ value, onChange });
+  const latest = useRef({ value, onChange, pointLocked });
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState<'search' | 'locate' | null>(null);
 
   useEffect(() => {
-    latest.current = { value, onChange };
+    latest.current = { value, onChange, pointLocked };
   });
 
   const address = useQuery({
@@ -85,6 +95,7 @@ export function WorkshopLocationPicker({
 
   const moveTo = (lat: number, lng: number) => {
     const current = latest.current;
+    if (current.pointLocked) return;
     current.onChange({
       lat: Number(lat.toFixed(6)),
       lng: Number(lng.toFixed(6)),
@@ -141,7 +152,7 @@ export function WorkshopLocationPicker({
     }
     const point: L.LatLngTuple = [lat, lng];
     if (!markerRef.current) {
-      const marker = L.marker(point, { draggable: true, icon: pinIcon }).addTo(map);
+      const marker = L.marker(point, { draggable: !latest.current.pointLocked, icon: pinIcon }).addTo(map);
       marker.on('drag', () => circleRef.current?.setLatLng(marker.getLatLng()));
       marker.on('dragend', () => {
         const p = marker.getLatLng();
@@ -202,6 +213,7 @@ export function WorkshopLocationPicker({
 
   return (
     <div className="space-y-3">
+      {!pointLocked ? (
       <div className="flex flex-wrap gap-2">
         <div className="relative min-w-52 flex-1">
           <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -236,6 +248,7 @@ export function WorkshopLocationPicker({
           {t('attendance.settings.locate')}
         </Button>
       </div>
+      ) : null}
 
       <div className="relative overflow-hidden rounded-2xl bg-muted">
         {/* `isolate`: Leaflet qatlamlari (z-index 400+) sahifa oynalari ustiga chiqmasin. */}
@@ -261,10 +274,13 @@ export function WorkshopLocationPicker({
                     ? t('attendance.settings.map.addressLoading')
                     : t('attendance.settings.map.addressUnknown'))}
               </p>
-              <p className="text-xs text-muted-foreground">
-                {t('attendance.settings.map.dragHint')}
-              </p>
+              {!pointLocked ? (
+                <p className="text-xs text-muted-foreground">
+                  {t('attendance.settings.map.dragHint')}
+                </p>
+              ) : null}
             </div>
+            {!pointLocked ? (
             <Button
               type="button"
               variant="ghost"
@@ -275,6 +291,7 @@ export function WorkshopLocationPicker({
             >
               <Trash2 className="size-4" />
             </Button>
+            ) : null}
           </div>
 
           {zone ? (
@@ -284,7 +301,7 @@ export function WorkshopLocationPicker({
                 {t('attendance.settings.map.radius', { meters: value.radius })}
               </p>
               <p className="text-xs text-muted-foreground">
-                {t('attendance.settings.map.radiusHint')}
+                {radiusHint ?? t('attendance.settings.map.radiusHint')}
               </p>
             </div>
             <input

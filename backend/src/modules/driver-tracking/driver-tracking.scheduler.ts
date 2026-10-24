@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { DriverTrackingService } from './driver-tracking.service';
 import { OrderVisitService } from './order-visit.service';
+import { VehicleZoneService } from './vehicle-zone.service';
 import { VehicleReportService } from './vehicle-report.service';
 import { VehicleTrackingService } from './vehicle-tracking.service';
 
@@ -15,6 +16,7 @@ export class DriverTrackingScheduler {
     private readonly vehicles: VehicleTrackingService,
     private readonly reports: VehicleReportService,
     private readonly visits: OrderVisitService,
+    private readonly zones: VehicleZoneService,
   ) {}
 
   /** Yo'ldagi haydovchi mijozga yetib keldimi — jonli (yetkazishda mijozga xabar). */
@@ -72,6 +74,18 @@ export class DriverTrackingScheduler {
       await this.vehicles.notifyOfflineTrackers();
     } catch (err) {
       this.logger.error(`Oflayn trackerlar tekshiruvi xatoligi: ${String(err)}`);
+    }
+  }
+
+  /** Kechqurun «Baza» hududidan tashqarida qolgan mashinalar — korxonaga kuniga bitta. */
+  @Cron(CronExpression.EVERY_10_MINUTES)
+  async notReturned(): Promise<void> {
+    if (process.env.NODE_ENV === 'test') return;
+    try {
+      const n = await this.zones.notifyNotReturned();
+      if (n) this.logger.log(`«Bazaga qaytmadi» xabari: ${n} korxona`);
+    } catch (err) {
+      this.logger.error(`Bazaga qaytish tekshiruvi xatoligi: ${String(err)}`);
     }
   }
 

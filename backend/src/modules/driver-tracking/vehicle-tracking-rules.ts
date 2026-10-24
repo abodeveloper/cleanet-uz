@@ -236,6 +236,9 @@ export const VEHICLE_EVENT_KINDS = [
   'online',
   // Tracker yubormaydi — Cleanet o'zi yozadi (korxona ish vaqti sozlamasi).
   'afterHours',
+  // Hudud (geozona) — Cleanet o'zi yozadi, `detail` — hudud nomi.
+  'zoneEnter',
+  'zoneExit',
 ] as const;
 export type VehicleEventKind = (typeof VEHICLE_EVENT_KINDS)[number];
 

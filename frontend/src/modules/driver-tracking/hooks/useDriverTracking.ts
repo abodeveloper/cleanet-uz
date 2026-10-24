@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { appToast } from '@/lib/app-toast';
-import type { VehicleEngineCommandInput, VehicleInput } from '../types';
+import type { VehicleEngineCommandInput, VehicleInput, VehicleZoneInput } from '../types';
 import { driverTrackingApi } from '../api/driver-tracking.api';
 
 /** Telefon har 30 soniyada yuboradi — xarita ham shu ritmda yangilanadi. */
@@ -82,6 +82,41 @@ export function useSaveVehicleRules() {
     onSuccess: (rules) => {
       qc.setQueryData(['driver-tracking', 'vehicle-rules'], rules);
       appToast.success('vehicles.rules.saved');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+/** Hududlar — xaritalar ham, sozlama ham shu kalitdan o'qiydi. */
+export function useVehicleZones(enabled = true) {
+  return useQuery({
+    queryKey: ['driver-tracking', 'vehicle-zones'],
+    queryFn: driverTrackingApi.vehicleZones,
+    enabled,
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useSaveVehicleZone() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string | null; input: VehicleZoneInput }) =>
+      driverTrackingApi.saveVehicleZone(v.id, v.input),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['driver-tracking', 'vehicle-zones'] });
+      appToast.success('vehicles.zones.saved');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useRemoveVehicleZone() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: driverTrackingApi.removeVehicleZone,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['driver-tracking', 'vehicle-zones'] });
+      appToast.success('vehicles.zones.removed');
     },
     onError: appToast.fromError,
   });

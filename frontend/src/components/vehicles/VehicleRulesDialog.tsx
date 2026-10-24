@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Bell, Gauge, Loader2, Moon } from "lucide-react";
+import { Bell, Gauge, House, Loader2, Moon } from "lucide-react";
 import {
   useSaveVehicleRules,
   useVehicleRules,
+  useVehicleZones,
   type VehicleRules,
 } from "@/modules/driver-tracking";
 import { InfoCallout, LoadingState } from "@/components/common";
@@ -37,9 +38,18 @@ export function VehicleRulesDialog({ onBack }: { onBack: () => void }) {
       </PanelShell>
     );
   }
+  // Eski server `returnToBase` ni bermaydi — forma standart (o'chiq) bilan.
+  const initial: VehicleRules = {
+    ...data,
+    returnToBase: data.returnToBase ?? { enabled: false, time: "21:00" },
+  };
   // Ma'lumot kelgach forma o'sha qiymat bilan bir marta to'ladi.
   return (
-    <RulesForm key={JSON.stringify(data)} initial={data} onBack={onBack} />
+    <RulesForm
+      key={JSON.stringify(initial)}
+      initial={initial}
+      onBack={onBack}
+    />
   );
 }
 
@@ -76,11 +86,17 @@ function RulesForm({
   const dirty = JSON.stringify(rules) !== JSON.stringify(initial);
   const kmhValid = rules.speedLimit.kmh >= 20 && rules.speedLimit.kmh <= 200;
   const hoursValid = Boolean(rules.afterHours.from && rules.afterHours.to);
+  const returnValid = Boolean(rules.returnToBase.time);
+  // «Bazaga qaytmadi» bazasiz ishlamaydi — buni yoqishdan oldin aytamiz.
+  const zones = useVehicleZones();
+  const hasBase = zones.data?.zones.some((z) => z.isBase) ?? true;
 
   const setHours = (patch: Partial<VehicleRules["afterHours"]>) =>
     setRules((r) => ({ ...r, afterHours: { ...r.afterHours, ...patch } }));
   const setSpeed = (patch: Partial<VehicleRules["speedLimit"]>) =>
     setRules((r) => ({ ...r, speedLimit: { ...r.speedLimit, ...patch } }));
+  const setReturn = (patch: Partial<VehicleRules["returnToBase"]>) =>
+    setRules((r) => ({ ...r, returnToBase: { ...r.returnToBase, ...patch } }));
 
   return (
     <PanelShell onBack={onBack}>
@@ -149,6 +165,34 @@ function RulesForm({
           </div>
         </RuleCard>
 
+        <RuleCard
+          icon={House}
+          title={t("vehicles.rules.returnToBase.title")}
+          hint={t("vehicles.rules.returnToBase.hint")}
+          enabled={rules.returnToBase.enabled}
+          onToggle={(enabled) => setReturn({ enabled })}
+        >
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="vr-return">
+                {t("vehicles.rules.returnToBase.time")}
+              </Label>
+              <Input
+                id="vr-return"
+                type="time"
+                value={rules.returnToBase.time}
+                onChange={(e) => setReturn({ time: e.target.value })}
+                className="w-32"
+              />
+            </div>
+            {!hasBase ? (
+              <InfoCallout tone="warning">
+                {t("vehicles.rules.returnToBase.noBase")}
+              </InfoCallout>
+            ) : null}
+          </div>
+        </RuleCard>
+
         <InfoCallout
           tone="info"
           icon={Bell}
@@ -169,7 +213,9 @@ function RulesForm({
         </Button>
         <Button
           type="button"
-          disabled={!dirty || !kmhValid || !hoursValid || save.isPending}
+          disabled={
+            !dirty || !kmhValid || !hoursValid || !returnValid || save.isPending
+          }
           onClick={() => save.mutate(rules, { onSuccess: onBack })}
         >
           {save.isPending && <Loader2 className="size-4 animate-spin" />}

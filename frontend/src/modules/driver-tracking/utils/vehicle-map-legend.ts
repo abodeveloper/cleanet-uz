@@ -11,7 +11,7 @@
 export const MAP_LEGEND_VEHICLE = ['moving', 'parked', 'attention', 'connecting'] as const;
 export type MapLegendVehicleKey = (typeof MAP_LEGEND_VEHICLE)[number];
 
-export const MAP_LEGEND_MARKS = ['route', 'start', 'end', 'stop', 'stopEngine', 'event', 'workshop'] as const;
+export const MAP_LEGEND_MARKS = ['route', 'start', 'end', 'stop', 'stopEngine', 'event', 'workshop', 'zone'] as const;
 export type MapLegendMarkKey = (typeof MAP_LEGEND_MARKS)[number];
 
 export type MapLegendKey = MapLegendVehicleKey | MapLegendMarkKey;

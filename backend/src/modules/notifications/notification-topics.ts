@@ -804,6 +804,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         when: 'Sozlamada ish vaqti yoqilgan va mashina undan tashqarida yurganda (kuniga bir marta)',
       },
       {
+        id: 'vehicle_not_returned',
+        text: 'Kechqurun mashina bazaga qaytmagan',
+        who: 'Mashinalarni boshqarish huquqi borlar',
+        when: 'Sozlangan soatda mashina «Baza» hududidan tashqarida bo‘lsa (kuniga bitta ro‘yxat)',
+      },
+      {
         id: 'vehicle_taken',
         text: 'Mashinangizni boshqa haydovchi oldi',
         who: 'Mashinadan ajratilgan haydovchi',
@@ -1420,6 +1426,7 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   vehicle_offline: 'vehicles',
   vehicle_overspeed: 'vehicles',
   vehicle_after_hours: 'vehicles',
+  vehicle_not_returned: 'vehicles',
   vehicle_taken: 'vehicles',
   vehicle_driver_conflict: 'vehicles',
   vehicle_engine_stopped: 'vehicles',

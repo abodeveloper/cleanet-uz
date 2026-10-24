@@ -196,6 +196,39 @@ export class VehicleNotifier {
   }
 
   /**
+   * Kechqurun bazaga qaytmagan mashinalar — korxonaga BITTA ro'yxat
+   * (darajasiz: o'g'irlik yoki shaxsiy ishga olib ketish belgisi). Har
+   * mashina o'z qatorida, bazadan qancha uzoqda va oxirgi signal vaqti —
+   * eskirgan signal (tracker jim) «joyi noma'lum» deb o'qilsin.
+   */
+  async notReturned(
+    companyId: string,
+    away: { vehicle: VehicleRef; awayM: number; lastFixAt: Date }[],
+    time: string,
+    now: Date,
+  ) {
+    const km = (m: number) =>
+      m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`;
+    const line = (a: (typeof away)[number]) => {
+      const stale = now.getTime() - a.lastFixAt.getTime() > 30 * 60_000;
+      return `${vehicleLabel(a.vehicle)} — ${km(a.awayM)}${stale ? ` · signal ${clockUz(a.lastFixAt)}` : ''}`;
+    };
+    await this.send(companyId, await this.managers(companyId), {
+      type: 'vehicle_not_returned',
+      title: `${away.length} ta mashina bazaga qaytmagan`,
+      body: away.map((a) => `• ${line(a)}`).join('\n'),
+      data: {
+        msg: 'vehicle_not_returned',
+        url: away.length === 1 ? `/vehicles/${away[0].vehicle.id}` : '/vehicles?view=map',
+        count: away.length,
+        time,
+        // Ro'yxat — `people` shaklida (har qator alohida, ilovada ham).
+        people: away.map((a) => ({ name: line(a) })),
+      },
+    });
+  }
+
+  /**
    * Dvigatel bloklash / yoqish buyrug'i yuborildi. Darajasiz — doim keladi:
    * mashinani to'xtatish butun huquqli jamoaga ko'rinsin (amal qilgan
    * odamning o'ziga emas). Haydovchiga ham — mashinasi nega o't olmayotganini

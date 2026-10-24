@@ -66,6 +66,11 @@ function Swatch({ k }: { k: MapLegendKey }) {
       </span>
     );
   }
+  if (k === "zone") {
+    return (
+      <span className="size-[18px] rounded-full border-2 border-dashed border-indigo-500 bg-indigo-500/10" />
+    );
+  }
   return (
     <span className="flex size-5 items-center justify-center rounded-md border border-white bg-rose-600 text-white shadow-sm">
       <House className="size-3" />

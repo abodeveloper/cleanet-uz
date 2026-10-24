@@ -32,6 +32,7 @@ import { OrderQueryService } from '../orders/order-query.service';
 import { DRIVER_TRACK_RETENTION_DAYS, trackDistanceKm } from './driver-tracking-rules';
 import { VehicleEngineService } from './vehicle-engine.service';
 import { VehicleNotifier } from './vehicle-notifier.service';
+import { VehicleZoneService } from './vehicle-zone.service';
 import { closeOpenVehicleShift } from './vehicle-shift';
 import {
   type TraccarEventForward,
@@ -112,6 +113,7 @@ export class VehicleTrackingService {
     private readonly notifier: VehicleNotifier,
     private readonly orderQuery: OrderQueryService,
     private readonly engine: VehicleEngineService,
+    private readonly zones: VehicleZoneService,
   ) {}
 
   /**
@@ -206,6 +208,10 @@ export class VehicleTrackingService {
     await this.checkFixAlerts(vehicle, fix).catch((err) =>
       this.logger.error(`Mashina qoidasi tekshiruvi yiqildi: ${String(err)}`),
     );
+    // Hudud (geozona): kirdi / chiqdi — xronologiyaga hodisa.
+    await this.zones.onFix(vehicle, fix).catch((err) =>
+      this.logger.error(`Hudud tekshiruvi yiqildi: ${String(err)}`),
+    );
     return { saved: true };
   }
 
@@ -293,7 +299,9 @@ export class VehicleTrackingService {
 
   async saveSettings(input: unknown): Promise<VehicleRules> {
     const companyId = this.tenant.requireCompanyId();
-    const rules = resolveVehicleRules(input);
+    // Yuborilmagan qoida (eski mijoz `returnToBase` ni bilmaydi) — saqlangani qoladi.
+    const current = await this.settings();
+    const rules = resolveVehicleRules({ ...current, ...(input as object) });
     await this.companyRepo.update({ id: companyId }, { vehicleRules: rules });
     this.rulesCache.delete(companyId);
     return rules;
@@ -844,6 +852,8 @@ export class VehicleTrackingService {
         lat: e.lat,
         lng: e.lng,
         speed: e.speed,
+        // Hudud hodisasida — hudud nomi (o'sha paytdagi).
+        detail: e.detail,
       })),
       // Dvigatel bloklash / yoqish urinishlari (kim, nega, natija) — xronologiyada.
       engineCommands,

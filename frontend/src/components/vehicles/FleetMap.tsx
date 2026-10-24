@@ -18,6 +18,7 @@ import {
   type PlaybackFrame,
   type Vehicle,
   type VehicleDayHistory,
+  type VehicleZone,
 } from "@/modules/driver-tracking";
 import { Button } from "@/components/ui/button";
 import { workshopIcon } from "@/components/maps/map-markers";
@@ -35,6 +36,8 @@ import {
 } from "./vehicle-marker";
 
 const MAX_ZOOM = 19;
+/** Hudud doirasi — izohdagi (`VehicleMapLegend` → `zone`) bilan bir xil. */
+const ZONE_COLOR = "#6366f1";
 const timeFmt = new Intl.DateTimeFormat("uz-UZ", {
   timeZone: "Asia/Tashkent",
   hour: "2-digit",
@@ -66,6 +69,7 @@ export function FleetMap({
   stops = [],
   events = [],
   workshop,
+  zones = [],
   now,
   onSelect,
   caption,
@@ -83,6 +87,8 @@ export function FleetMap({
   stops?: VehicleDayHistory["stops"];
   events?: VehicleDayHistory["events"];
   workshop: { lat: number; lng: number } | null;
+  /** Hududlar (geozona) — punktir doira, nomi ustiga borilganda. */
+  zones?: VehicleZone[];
   now: number;
   onSelect: (id: string) => void;
   /** Xarita tepasidagi yorliq (masalan «Kecha · 23,4 km») — to'liq ekranda ham. */
@@ -98,6 +104,7 @@ export function FleetMap({
   const { t } = useTranslation();
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const zoneLayer = useRef<L.LayerGroup | null>(null);
   const routeLayer = useRef<L.LayerGroup | null>(null);
   const markerLayer = useRef<L.LayerGroup | null>(null);
   const fittedAll = useRef(false);
@@ -130,6 +137,8 @@ export function FleetMap({
     L.control
       .scale({ imperial: false, metric: true, position: "bottomleft" })
       .addTo(map);
+    // Hududlar eng pastda — yo'l va mashina belgilari ularning ustida.
+    zoneLayer.current = L.layerGroup().addTo(map);
     routeLayer.current = L.layerGroup().addTo(map);
     markerLayer.current = L.layerGroup().addTo(map);
     playheadLayer.current = L.layerGroup().addTo(map);
@@ -213,6 +222,28 @@ export function FleetMap({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [fullscreen]);
+
+  // Hududlar: punktir doira (signal emas, faqat joy chegarasi).
+  useEffect(() => {
+    const layer = zoneLayer.current;
+    if (!layer) return;
+    layer.clearLayers();
+    for (const z of zones) {
+      L.circle([z.lat, z.lng], {
+        radius: z.radiusM,
+        color: ZONE_COLOR,
+        weight: 1.5,
+        dashArray: "6 6",
+        fillColor: ZONE_COLOR,
+        fillOpacity: 0.06,
+      })
+        .bindTooltip(
+          z.isBase ? `${z.name} · ${t("vehicles.zones.base")}` : z.name,
+          { direction: "top", sticky: true },
+        )
+        .addTo(layer);
+    }
+  }, [zones, container, t]);
 
   // Belgilar.
   useEffect(() => {

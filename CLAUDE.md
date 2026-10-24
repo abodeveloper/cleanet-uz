@@ -4039,6 +4039,13 @@ qilinmaydi va oyna «serverda yoqilmagan» deydi.
   (bor bo'lsa tegmaydi). Traccar'ning nuqtalari faqat bufer —
   `database.historyDays` = 7, backup'ga kirmaydi; asl nusxa Cleanet
   bazasida. H2 fayli ATAYLAB ishlatilmaydi: o'sib borardi va zaxiralanmasdi.
+- **Relay IKKI TOMONLAMA** (`deploy/tracker-relay.mjs`, foydalanuvchi bilan
+  kelishilgan): tracker paketi Traccar'ga va `TRACKER_MIRROR` (SinoTrack)
+  ga ketadi, IKKALASINING buyrug'i trackerga o'tadi — SinoTrack ilovasidan
+  dvigatel, tezlik signali, parol boshqarilaveradi. SinoTrack'dan qilingan
+  amal Cleanet jurnaliga yozilmaydi (`onCommandResult` kutilayotgan
+  buyruqsiz javobni e'tiborsiz qoldiradi). Manzil trackerning `RCONF`
+  javobidan (ST-901M: `45.112.204.246:8090`); `.env` o'zgarsa `up -d`.
 - **«Ishdan ketdim» mashina navbatini ham yopadi** — davomatda o'zi
   belgilagan ketish (`AttendanceService.mark`, `direction === 'out'`).
   «Topshirish» bilan BITTA funksiya (`driver-tracking/vehicle-shift.ts` →
@@ -4173,6 +4180,47 @@ ro'yxat bilan yonma-yon turardi, xaritada esa kechagi yo'l va bugungi belgi.
   ±1 daqiqa tugmalari.
 Guardlar: `modules/driver-tracking/utils/vehicle-attention.spec.ts`,
 `vehicle-state.spec.ts`, `vehicle-timeline.spec.ts`, `route-playback.spec.ts`.
+
+### Hududlar (geozona) — doira, kirdi/chiqdi va «bazaga qaytmadi»
+
+Foydalanuvchi bilan kelishilgan: shakl — DOIRA (ko'pburchak emas), xabar —
+faqat kechqurungi «bazaga qaytmadi», «Sex» hududi sex nuqtasidan O'ZI.
+
+- **Jadval** `vehicle_zones` (`VehicleZoneService`, qoidalar sof —
+  `driver-tracking/vehicle-zone-rules.ts`), radius 30–1000 m, korxonada
+  ko'pi bilan 30 ta. «Baza» (`is_base`) — mashina kechqurun turishi kerak
+  bo'lgan joy.
+- **«Sex» hududi (`kind = 'workshop'`) — korxonada BITTA, o'zi yaratiladi**
+  (sex nuqtasi bor bo'lsa, ro'yxat o'qilganda; unikal indeks), doim baza,
+  o'chirilmaydi. Markazi SAQLANMAYDI — har safar `attendance_rules.location`
+  dan o'qiladi (sex nuqtasi YAGONA joy); ekranda faqat radius va nom
+  (`WorkshopLocationPicker pointLocked`). Nuqta ko'chirilsa eski holat
+  (`vehicle_zone_states`) tozalanadi — soxta «chiqdi» yozilmasin.
+- **Kirdi / chiqdi** har tracker nuqtasida (`onFix`, `ingestTraccar` dan),
+  `vehicle_events` ga `zoneEnter` / `zoneExit`, `detail` = hudud NOMI
+  (o'sha paytdagi — keyin nomi o'zgarsa ham tarix to'g'ri). GPS chegarada
+  tebranadi, shuning uchun `zoneStep`: kirish — radius ichida ketma-ket 2
+  nuqta, chiqish — radiusdan 30 m TASHQARIDA ketma-ket 2 nuqta; birinchi
+  kuzatuv hodisa bermaydi; kechikib kelgan eski nuqta holatni qaytarmaydi
+  (`fix_at`). Hodisa XABAR BERMAYDI (kun bo'yi shovqin bo'lardi) — faqat
+  xronologiyada oddiy qator («Sex hududiga kirdi»), xaritada «!» emas.
+- **«Kechqurun bazaga qaytmadi»** — `vehicle_rules.returnToBase`
+  (standartda o'chiq, soat default 21:00), «Qoidalar» oynasida. Har 10
+  daqiqa, soatdan keyingi 3 soat ichida (`isReturnCheckTime`, yarim tundan
+  o'tsa o'sha kechga — `returnCheckDay`): trackerli mashinaning OXIRGI joyi
+  hech bir baza ichida emas (30 m zaxira bilan) → korxonaga BITTA xabar
+  `vehicle_not_returned` (darajasiz, `VEHICLE_MANAGE` egalariga; ro'yxat
+  `data.people` da, har qatorda bazadan masofa va eskirgan signal vaqti).
+  Hamma bazada bo'lsa xabar yo'q va oyna davomida qayta tekshiriladi
+  (kechroq chiqib ketgan ham ko'rinsin); yuborilsa kuniga bitta (claim).
+  Bazasi yo'q korxonada hukm yo'q — oyna buni ogohlantiradi.
+- Eski mijoz `returnToBase` ni yubormaydi: `saveSettings` yuborilmagan
+  qoidani saqlanganidan oladi (DTO'da ixtiyoriy).
+- Ekranda: «Mashinalar» sarlavhasida «Hududlar» (`VehicleZonesDialog`,
+  faqat huquq egalari), xaritalarda punktir binafsha doira (web
+  `FleetMap`, mobil `FleetMapView`), izohda `zone`. Mobilda faqat KO'RISH.
+Guardlar: `driver-tracking/vehicle-zone-rules.spec.ts`,
+`common/settings/vehicle-rules.spec.ts`.
 
 ### Haydovchi mijozga YETIB KELDI — joydan, tugmadan emas
 

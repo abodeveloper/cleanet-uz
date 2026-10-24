@@ -7,6 +7,7 @@ import {
   CircleParking,
   List,
   Map as MapIcon,
+  MapPinned,
   Navigation,
   Plus,
   Settings2,
@@ -15,6 +16,7 @@ import {
 import {
   matchesVehicleFilter,
   useDriversLive,
+  useVehicleZones,
   useVehicles,
   vehicleStatus,
   type VehicleFilter,
@@ -36,6 +38,7 @@ import { VehicleActionDialogs, type VehicleAction } from '@/components/vehicles/
 import { VehicleArchiveDialog } from '@/components/vehicles/VehicleArchiveDialog';
 import { VehicleReportView } from '@/components/vehicles/VehicleReportView';
 import { VehicleRulesDialog } from '@/components/vehicles/VehicleRulesDialog';
+import { VehicleZonesDialog } from '@/components/vehicles/VehicleZonesDialog';
 import { VehicleTable } from '@/components/vehicles/VehicleTable';
 import { canManageVehicles } from '@/lib/role-access';
 import { useCompanyAllowedActions, useCompanyPermissions } from '@/modules/companies';
@@ -72,6 +75,7 @@ export function VehiclesPage() {
   const canEdit = canManageVehicles(role, perms, allowedActions);
   const { data: vehicles = [], isLoading, dataUpdatedAt: now } = useVehicles(true);
   const { data: live } = useDriversLive();
+  const { data: zones } = useVehicleZones();
 
   const view: View = pathname.endsWith('/report') ? 'report' : params.get('view') === 'map' ? 'map' : 'list';
   const setView = (v: View) =>
@@ -80,7 +84,7 @@ export function VehiclesPage() {
   const [filter, setFilter] = useState<VehicleFilter>('all');
   const [query, setQuery] = useState('');
   const [action, setAction] = useState<VehicleAction | null>(null);
-  const [panel, setPanel] = useState<'rules' | 'archive' | null>(null);
+  const [panel, setPanel] = useState<'rules' | 'zones' | 'archive' | null>(null);
   const open = (id: string) => navigate(`/vehicles/${id}`);
 
   const statuses = useMemo(
@@ -104,6 +108,10 @@ export function VehiclesPage() {
         action={
           canEdit ? (
             <div className="flex gap-2">
+              <Button type="button" variant="outline" onClick={() => setPanel('zones')}>
+                <MapPinned className="size-4" />
+                {t('vehicles.zones.open')}
+              </Button>
               <Button type="button" variant="outline" onClick={() => setPanel('rules')}>
                 <Settings2 className="size-4" />
                 {t('vehicles.rules.open')}
@@ -195,6 +203,7 @@ export function VehiclesPage() {
             route={[]}
             routeKey={null}
             workshop={live?.company.location ?? null}
+            zones={zones?.zones}
             now={now}
             onSelect={open}
           />
@@ -222,6 +231,7 @@ export function VehiclesPage() {
 
       <VehicleActionDialogs action={action} onClose={() => setAction(null)} onSaved={(v) => open(v.id)} />
       {panel === 'rules' && canEdit ? <VehicleRulesDialog onBack={() => setPanel(null)} /> : null}
+      {panel === 'zones' && canEdit ? <VehicleZonesDialog onBack={() => setPanel(null)} /> : null}
       {panel === 'archive' ? <VehicleArchiveDialog canEdit={canEdit} onBack={() => setPanel(null)} /> : null}
     </div>
   );
