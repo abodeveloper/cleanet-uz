@@ -7,7 +7,8 @@ import type { VehicleLastPoint } from '../types';
  * kam yuboradi. Shuning uchun «yangi emas» ≠ «buzilgan» — taxmin qilinmaydi:
  *  - `moving`  — yuryapti (tezlik bor, joy yangi);
  *  - `lost`    — YURIB turgan edi va signal uzildi (tunnel, internet, yoki
- *                tracker uzib qo'yilgan — rahbar bilishi kerak);
+ *                tracker uzib qo'yilgan — rahbar bilishi kerak); bir sutkadan
+ *                keyin u ham `offline`;
  *  - `parked`  — to'xtab turibdi, oxirgi joy bir sutka ichida;
  *  - `offline` — bir sutkadan beri signal yo'q;
  *  - `none`    — hali birorta ham signal kelmagan (ulanmoqda); 24 soatdan
@@ -38,9 +39,12 @@ export function vehicleSpeedKmh(last: Pick<VehicleLastPoint, 'speed'>): number {
 export function vehicleMapState(last: VehicleLastPoint | null, now: number): VehicleMapState {
   if (!last) return 'none';
   const age = now - new Date(last.recordedAt).getTime();
+  // Bir sutkadan eski jimlik — oxirgi nuqtada qanday turgan bo'lmasin «signal
+  // yo'q»: 41 soat oldingi «yurib turgan edi» endi yangilik emas, chalg'itadi.
+  if (age > OFFLINE_MS) return 'offline';
   const moving = vehicleSpeedKmh(last) >= VEHICLE_MOVING_KMH;
   if (moving) return age <= MOVING_SILENCE_MS ? 'moving' : 'lost';
-  return age <= OFFLINE_MS ? 'parked' : 'offline';
+  return 'parked';
 }
 
 /**

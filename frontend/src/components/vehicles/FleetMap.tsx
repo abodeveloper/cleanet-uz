@@ -78,8 +78,14 @@ export function FleetMap({
     const onResize = () => safeInvalidateMapSize(map);
     window.addEventListener("resize", onResize);
     const timer = window.setTimeout(onResize, 150);
+    // Konteyner sahifa joylashgach o'z o'lchamini o'zgartiradi (sticky karta,
+    // `dvh` balandlik) — oyna `resize` bo'lmaydi. Xarita eski o'lchamda
+    // qolsa markaz siljib, mashina belgisi chetda qirqilardi.
+    const observer = new ResizeObserver(onResize);
+    observer.observe(container);
     return () => {
       window.clearTimeout(timer);
+      observer.disconnect();
       window.removeEventListener("resize", onResize);
       map.remove();
       mapRef.current = null;

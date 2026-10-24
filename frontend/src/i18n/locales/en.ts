@@ -211,7 +211,7 @@ export const en: TranslationSchema = {
       short: "Not installed",
     },
     health: { link: "Connection", online: "Online · last message {{time}}", offlineSince: "Offline since {{time}}", battery: "Backup battery", powerCut: "Power was cut" },
-    day: { today: "Today", yesterday: "Yesterday", prev: "Previous day", next: "Next day" },
+    day: { today: "Today", yesterday: "Yesterday", prev: "Previous day", next: "Next day", noMovement: "The vehicle did not move this day" },
     duration: { h: "{{h}} h", hm: "{{h}} h {{m}} min", m: "{{m}} min" },
     timeline: { title: "Day timeline", empty: "No movement on this day", trip: "Trip · {{km}} km", maxSpeed: "max {{speed}} km/h", stop: "Stop · {{duration}}", engineOn: "engine on" },
     event: { powerCut: "Power was cut", sos: "SOS pressed", overspeed: "Overspeed", vibration: "Vibration (impact)", lowBattery: "Low battery", offline: "Tracker went offline", online: "Tracker online", afterHours: "Moved outside work hours" },

@@ -1,5 +1,22 @@
 import { useState } from "react";
-import { Car, Check, Copy, Loader2, Radio } from "lucide-react";
+import {
+  BatteryLow,
+  BatteryMedium,
+  CalendarCheck,
+  Car,
+  Check,
+  Copy,
+  Cpu,
+  Hash,
+  Loader2,
+  PlugZap,
+  Radio,
+  RectangleHorizontal,
+  Smartphone,
+  Wifi,
+  WifiOff,
+  type LucideIcon,
+} from "lucide-react";
 import {
   minutesSince,
   sinoTrackCommands,
@@ -16,6 +33,7 @@ import { useFormatDate, useTranslation } from "@/i18n";
 import { VehicleDaySection } from "./VehicleDaySection";
 import { VehicleDriverSection } from "./VehicleDriverSection";
 import { VehicleEngineSection } from "./VehicleEngineSection";
+import { VehicleSection } from "./VehicleSection";
 import { VEHICLE_BG } from "./vehicle-marker";
 import { agoText, vehicleStatus } from "@/modules/driver-tracking";
 
@@ -155,97 +173,89 @@ export function VehicleDetailBody({
         />
       ) : null}
 
-      <Section title={t("vehicles.device")}>
-        <dl className="space-y-1.5 text-sm">
-          <div className="flex justify-between gap-3">
-            <dt className="text-muted-foreground">{t("vehicles.trackerId")}</dt>
-            <dd className={tracker ? "font-mono" : "text-muted-foreground"}>
+      <VehicleSection icon={Cpu} title={t("vehicles.device")}>
+        <dl className="space-y-2 text-sm">
+          <DeviceRow icon={Hash} label={t("vehicles.trackerId")}>
+            <span className={tracker ? "font-mono" : "text-muted-foreground"}>
               {tracker?.uniqueId ?? t("vehicles.noTracker.short")}
-            </dd>
-          </div>
+            </span>
+          </DeviceRow>
           {tracker?.simPhone ? (
-            <div className="flex justify-between gap-3">
-              <dt className="text-muted-foreground">
-                {t("vehicles.simPhone")}
-              </dt>
-              <dd className="font-mono">{tracker.simPhone}</dd>
-            </div>
+            <DeviceRow icon={Smartphone} label={t("vehicles.simPhone")}>
+              <span className="font-mono">{tracker.simPhone}</span>
+            </DeviceRow>
           ) : null}
           {tracker && (tracker.lastMessageAt || tracker.offlineSince) ? (
-            <div className="flex justify-between gap-3">
-              <dt className="text-muted-foreground">
-                {t("vehicles.health.link")}
-              </dt>
-              <dd
-                className={tracker.offlineSince ? "text-amber-600" : undefined}
-              >
-                {tracker.offlineSince
-                  ? t("vehicles.health.offlineSince", {
-                      time: formatDateTime(tracker.offlineSince),
-                    })
-                  : t("vehicles.health.online", {
-                      time: formatDateTime(tracker.lastMessageAt!),
-                    })}
-              </dd>
-            </div>
+            <DeviceRow
+              icon={tracker.offlineSince ? WifiOff : Wifi}
+              label={t("vehicles.health.link")}
+              warn={Boolean(tracker.offlineSince)}
+            >
+              {tracker.offlineSince
+                ? t("vehicles.health.offlineSince", {
+                    time: formatDateTime(tracker.offlineSince),
+                  })
+                : t("vehicles.health.online", {
+                    time: formatDateTime(tracker.lastMessageAt!),
+                  })}
+            </DeviceRow>
           ) : null}
           {tracker?.batteryLevel != null ? (
-            <div className="flex justify-between gap-3">
-              <dt className="text-muted-foreground">
-                {t("vehicles.health.battery")}
-              </dt>
-              <dd
-                className={
-                  tracker.batteryLevel < 20 ? "text-amber-600" : undefined
-                }
-              >
-                {Math.round(tracker.batteryLevel)}%
-              </dd>
-            </div>
+            <DeviceRow
+              icon={tracker.batteryLevel < 20 ? BatteryLow : BatteryMedium}
+              label={t("vehicles.health.battery")}
+              warn={tracker.batteryLevel < 20}
+            >
+              {Math.round(tracker.batteryLevel)}%
+            </DeviceRow>
           ) : null}
           {tracker?.powerCutAt ? (
             // Quvvat uzilishi — kimdir trackerni o'chirgan bo'lishi mumkin; yashirilmaydi.
-            <div className="flex justify-between gap-3">
-              <dt className="text-muted-foreground">
-                {t("vehicles.health.powerCut")}
-              </dt>
-              <dd className="text-amber-600">
-                {formatDateTime(tracker.powerCutAt)}
-              </dd>
-            </div>
+            <DeviceRow
+              icon={PlugZap}
+              label={t("vehicles.health.powerCut")}
+              warn
+            >
+              {formatDateTime(tracker.powerCutAt)}
+            </DeviceRow>
           ) : null}
           {tracker ? (
-            <div className="flex justify-between gap-3">
-              <dt className="text-muted-foreground">
-                {t("vehicles.installedAt")}
-              </dt>
-              <dd>{formatDateAbsolute(tracker.installedAt)}</dd>
-            </div>
+            <DeviceRow icon={CalendarCheck} label={t("vehicles.installedAt")}>
+              {formatDateAbsolute(tracker.installedAt)}
+            </DeviceRow>
           ) : null}
-          <div className="flex justify-between gap-3">
-            <dt className="text-muted-foreground">{t("vehicles.plate")}</dt>
-            <dd className="font-mono">{vehicle.plateNumber ?? "—"}</dd>
-          </div>
+          <DeviceRow icon={RectangleHorizontal} label={t("vehicles.plate")}>
+            <span className="font-mono">{vehicle.plateNumber ?? "—"}</span>
+          </DeviceRow>
         </dl>
-      </Section>
+      </VehicleSection>
     </div>
   );
 }
 
-function Section({
-  title,
+/** Qurilma qatori: ikonka · nom … qiymat (ogohlantirish bo'lsa sariq). */
+function DeviceRow({
+  icon: Icon,
+  label,
+  warn,
   children,
 }: {
-  title: string;
+  icon: LucideIcon;
+  label: string;
+  warn?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <section className="space-y-2.5 border-t border-border/60 pt-4">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        {title}
-      </p>
-      {children}
-    </section>
+    <div className="flex items-center gap-3">
+      <Icon
+        className={cn(
+          "size-4 shrink-0",
+          warn ? "text-amber-600" : "text-muted-foreground",
+        )}
+      />
+      <dt className="flex-1 text-muted-foreground">{label}</dt>
+      <dd className={cn("text-right", warn && "text-amber-600")}>{children}</dd>
+    </div>
   );
 }
 

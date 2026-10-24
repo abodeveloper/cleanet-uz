@@ -211,7 +211,7 @@ export const ru: TranslationSchema = {
       short: "Не установлен",
     },
     health: { link: "Связь", online: "Онлайн · последнее сообщение {{time}}", offlineSince: "Офлайн с {{time}}", battery: "Резервная батарея", powerCut: "Питание отключалось" },
-    day: { today: "Сегодня", yesterday: "Вчера", prev: "Предыдущий день", next: "Следующий день" },
+    day: { today: "Сегодня", yesterday: "Вчера", prev: "Предыдущий день", next: "Следующий день", noMovement: "В этот день машина не ездила" },
     duration: { h: "{{h}} ч", hm: "{{h}} ч {{m}} мин", m: "{{m}} мин" },
     timeline: { title: "Хронология дня", empty: "В этот день движения не было", trip: "Поездка · {{km}} км", maxSpeed: "макс. {{speed}} км/ч", stop: "Стоянка · {{duration}}", engineOn: "двигатель заведён" },
     event: { powerCut: "Отключено питание", sos: "Нажата кнопка SOS", overspeed: "Превышение скорости", vibration: "Вибрация (удар)", lowBattery: "Низкий заряд", offline: "Трекер офлайн", online: "Трекер онлайн", afterHours: "Ехала в нерабочее время" },

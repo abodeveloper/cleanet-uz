@@ -1,4 +1,4 @@
-import { KeyRound, Loader2, OctagonX } from "lucide-react";
+import { KeyRound, Loader2, OctagonX, Power } from "lucide-react";
 import {
   engineStateTone,
   isEngineBlocked,
@@ -7,6 +7,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useFormatDate, useTranslation } from "@/i18n";
+import { VehicleSection } from "./VehicleSection";
 
 /**
  * Mashina sahifasidagi «Dvigatel» bo'limi: holat bitta jumla (kim, qachon,
@@ -37,31 +38,29 @@ export function VehicleEngineSection({
   if (!blocked && !last && !canControl) return null;
 
   return (
-    <section className="space-y-2.5 border-t border-border/60 pt-4">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        {t("vehicles.engine.title")}
-      </p>
+    <VehicleSection icon={Power} title={t("vehicles.engine.title")}>
       <div className="flex items-start gap-3">
-        <span
-          className={cn(
-            "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg",
-            tone === "danger" && "bg-destructive/10 text-destructive",
-            tone === "warning" && "bg-amber-500/10 text-amber-600",
-            tone === "muted" && "bg-muted text-muted-foreground",
-          )}
-        >
-          {pending ? (
-            <Loader2 className="size-4 animate-spin" />
-          ) : blocked ? (
-            <OctagonX className="size-4" />
-          ) : (
-            <KeyRound className="size-4" />
-          )}
-        </span>
+        {/* Oddiy holatda ikonka yo'q — sarlavha ikonkasini takrorlardi. */}
+        {blocked ? (
+          <span
+            className={cn(
+              "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg",
+              tone === "danger"
+                ? "bg-destructive/10 text-destructive"
+                : "bg-amber-500/10 text-amber-600",
+            )}
+          >
+            {pending ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <OctagonX className="size-4" />
+            )}
+          </span>
+        ) : null}
         <div className="min-w-0 flex-1 space-y-0.5 text-sm">
           <p
             className={cn(
-              "font-medium",
+              blocked ? "font-medium" : "text-muted-foreground",
               tone === "danger" && "text-destructive",
               tone === "warning" && "text-amber-600",
             )}
@@ -125,6 +124,6 @@ export function VehicleEngineSection({
           {t("vehicles.engine.retryStop")}
         </Button>
       ) : null}
-    </section>
+    </VehicleSection>
   );
 }

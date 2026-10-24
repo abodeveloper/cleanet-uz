@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeftRight, Phone } from "lucide-react";
+import { ArrowLeftRight, Phone, UserRound } from "lucide-react";
 import {
   type Vehicle,
   type VehicleDayHistory,
@@ -7,6 +7,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/i18n";
 import { VehicleDriverDialog } from "./VehicleDriverDialog";
+import { VehicleSection } from "./VehicleSection";
 
 const timeFmt = new Intl.DateTimeFormat("uz-UZ", {
   timeZone: "Asia/Tashkent",
@@ -48,15 +49,11 @@ export function VehicleDriverSection({
   const unassignedKm = history?.unassignedKm ?? 0;
 
   return (
-    <section className="space-y-3 border-t border-border/60 pt-4">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        {t("vehicles.driverNow")}
-      </p>
-
+    <VehicleSection icon={UserRound} title={t("vehicles.driverNow")}>
       <div className="flex items-center gap-3">
         {driver ? (
           <>
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
               {initials(driver.fullName)}
             </span>
             <span className="min-w-0 flex-1">
@@ -77,9 +74,14 @@ export function VehicleDriverSection({
             </Button>
           </>
         ) : (
-          <span className="flex-1 text-sm text-muted-foreground">
-            {t("vehicles.nobodyNow")}
-          </span>
+          <>
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-dashed border-border text-muted-foreground">
+              <UserRound className="size-4" />
+            </span>
+            <span className="flex-1 text-sm text-muted-foreground">
+              {t("vehicles.nobodyNow")}
+            </span>
+          </>
         )}
         {canAssign ? (
           <Button
@@ -133,6 +135,6 @@ export function VehicleDriverSection({
           </ul>
         </div>
       ) : null}
-    </section>
+    </VehicleSection>
   );
 }

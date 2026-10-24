@@ -211,7 +211,7 @@ export const uzCyrl: TranslationSchema = {
       short: "Ўрнатилмаган",
     },
     health: { link: "Алоқа", online: "Онлайн · охирги хабар {{time}}", offlineSince: "Офлайн · {{time}} дан бери", battery: "Захира батарея", powerCut: "Қувват узилган" },
-    day: { today: "Бугун", yesterday: "Кеча", prev: "Олдинги кун", next: "Кейинги кун" },
+    day: { today: "Бугун", yesterday: "Кеча", prev: "Олдинги кун", next: "Кейинги кун", noMovement: "Бу куни машина юрмади" },
     duration: { h: "{{h}} соат", hm: "{{h}} соат {{m}} дақиқа", m: "{{m}} дақиқа" },
     timeline: { title: "Кун хронологияси", empty: "Бу куни ҳаракат йўқ", trip: "Сафар · {{km}} км", maxSpeed: "энг юқори {{speed}} км/соат", stop: "Тўхташ · {{duration}}", engineOn: "двигатель ёниқ" },
     event: { powerCut: "Қувват узилди", sos: "SOS тугмаси босилди", overspeed: "Тезлик ошди", vibration: "Тебраниш (зарба)", lowBattery: "Батарея паст", offline: "Трекер офлайн бўлди", online: "Трекер онлайн", afterHours: "Иш вақтидан ташқари юрди" },

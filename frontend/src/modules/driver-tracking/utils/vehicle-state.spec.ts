@@ -23,6 +23,10 @@ describe('vehicleMapState', () => {
     expect(vehicleMapState(point(30, 50), NOW)).toBe('lost');
     expect(vehicleMapState(point(25 * 60, 0), NOW)).toBe('offline');
   });
+
+  it('bir sutkadan eski «yurib turgan edi» — endi «signal yo‘q»', () => {
+    expect(vehicleMapState(point(41 * 60, 50), NOW)).toBe('offline');
+  });
 });
 
 describe('sinoTrackCommands', () => {

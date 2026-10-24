@@ -209,7 +209,7 @@ export const uzLatn = {
       short: "O‘rnatilmagan",
     },
     health: { link: "Aloqa", online: "Onlayn · oxirgi xabar {{time}}", offlineSince: "Oflayn · {{time}} dan beri", battery: "Zaxira batareya", powerCut: "Quvvat uzilgan" },
-    day: { today: "Bugun", yesterday: "Kecha", prev: "Oldingi kun", next: "Keyingi kun" },
+    day: { today: "Bugun", yesterday: "Kecha", prev: "Oldingi kun", next: "Keyingi kun", noMovement: "Bu kuni mashina yurmadi" },
     duration: { h: "{{h}} soat", hm: "{{h}} soat {{m}} daqiqa", m: "{{m}} daqiqa" },
     timeline: { title: "Kun xronologiyasi", empty: "Bu kuni harakat yo‘q", trip: "Safar · {{km}} km", maxSpeed: "eng yuqori {{speed}} km/soat", stop: "To‘xtash · {{duration}}", engineOn: "dvigatel yoniq" },
     event: { powerCut: "Quvvat uzildi", sos: "SOS tugmasi bosildi", overspeed: "Tezlik oshdi", vibration: "Tebranish (zarba)", lowBattery: "Batareya past", offline: "Tracker oflayn bo‘ldi", online: "Tracker onlayn", afterHours: "Ish vaqtidan tashqari yurdi" },
