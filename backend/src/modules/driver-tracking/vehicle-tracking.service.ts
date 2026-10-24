@@ -9,7 +9,6 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { timingSafeEqual } from 'node:crypto';
 import { Between, DataSource, EntityManager, In, IsNull, LessThan, LessThanOrEqual, MoreThan, Not, Repository } from 'typeorm';
-import { UserRole } from '../../common/enums';
 import {
   OVERSPEED_NOTIFY_WINDOW_MS,
   VEHICLE_ALERT_MAX_AGE_MS,
@@ -33,7 +32,6 @@ import { DRIVER_TRACK_RETENTION_DAYS, trackDistanceKm } from './driver-tracking-
 import { VehicleEngineService } from './vehicle-engine.service';
 import { VehicleNotifier } from './vehicle-notifier.service';
 import { VehicleZoneService } from './vehicle-zone.service';
-import { closeOpenVehicleShift } from './vehicle-shift';
 import {
   type TraccarEventForward,
   type TraccarForward,
@@ -44,9 +42,7 @@ import {
   normalizeTrackerId,
   parseTraccarEvent,
   parseTraccarForward,
-  shouldAskVehicle,
   splitRouteByDrivers,
-  suggestVehicleId,
   vehicleCoversDriver,
 } from './vehicle-tracking-rules';
 
@@ -57,12 +53,6 @@ export interface VehicleInput {
   trackerId?: string | null;
   /** Tracker ichidagi SIM raqami — sozlash SMS'i shu raqamga. */
   simPhone?: string | null;
-}
-
-/** Haydovchi almashinuvi natijasi — kim mashinadan ajratildi. */
-interface AssignChange {
-  vehicle: { id: string; name: string; plateNumber: string | null };
-  displacedDriverId: string | null;
 }
 
 /** Tracker almashtirilganda eski qurilmaning oxirgi joyi yangisiniki emas. */
@@ -501,14 +491,15 @@ export class VehicleTrackingService {
       order: { name: 'ASC' },
     });
     const ids = rows.map((v) => v.id);
-    const [open, trackers, engines] = await Promise.all([
+    const [open, trackers, engines, defaults] = await Promise.all([
       this.openAssignments(companyId, ids),
       this.openTrackers(companyId, ids),
       this.engine.engineByVehicle(companyId, ids),
+      this.defaultDrivers(companyId, rows),
     ]);
     const fallback = await this.phoneFallbacks(companyId, rows, open, trackers);
     return rows.map((v) => ({
-      ...this.toView(v, open.get(v.id) ?? null, trackers.get(v.id) ?? null),
+      ...this.toView(v, open.get(v.id) ?? null, trackers.get(v.id) ?? null, defaults),
       phoneFallback: fallback.get(v.id) ?? null,
       engine: engines.get(v.id) ?? null,
     }));
@@ -556,84 +547,8 @@ export class VehicleTrackingService {
     return result;
   }
 
-  /**
-   * Mashinani boshqa haydovchiga berish (yoki `null` — hech kim haydamayapti).
-   * Jurnal: mashinaning ochiq qatori yopiladi; haydovchi boshqa mashinada
-   * bo'lsa o'sha qator ham yopiladi (bir odam ikki mashinada bo'lolmaydi);
-   * keyin yangi qator ochiladi. Bir tranzaksiyada, mashina qulfi ostida —
-   * ikki operator bir vaqtda bossa ikki ochiq qator chiqmasin.
-   */
-  async assignDriver(id: string, driverId: string | null, actorId: string) {
-    const companyId = this.tenant.requireCompanyId();
-    const change = await this.dataSource.transaction((m) =>
-      this.assignInTx(m, companyId, id, driverId, actorId),
-    );
-    await this.notifyDisplaced(companyId, change, driverId, actorId);
-    return this.findView(id);
-  }
 
-  private async assignInTx(
-    m: EntityManager,
-    companyId: string,
-    id: string,
-    driverId: string | null,
-    actorId: string,
-  ): Promise<AssignChange | null> {
-    const vehicle = await m.findOne(Vehicle, {
-      where: { id, companyId, archivedAt: IsNull() },
-      lock: { mode: 'pessimistic_write' },
-    });
-    if (!vehicle) throw new NotFoundException('Mashina topilmadi');
-    const current = await m.findOne(VehicleAssignment, {
-      where: { vehicleId: id, endedAt: IsNull() },
-    });
-    if (current && current.driverId === driverId) return null;
-    if (driverId) {
-      const driver = await m.findOne(User, {
-        where: { id: driverId, companyId, role: UserRole.DRIVER, isActive: true },
-        select: ['id'],
-      });
-      if (!driver) throw new BadRequestException('Haydovchi topilmadi');
-    }
-    const now = new Date();
-    const close = { endedAt: now, endedById: actorId };
-    if (current) await m.update(VehicleAssignment, { id: current.id }, close);
-    const change: AssignChange = {
-      vehicle: { id: vehicle.id, name: vehicle.name, plateNumber: vehicle.plateNumber },
-      displacedDriverId: current?.driverId ?? null,
-    };
-    if (!driverId) return change;
-    await m.update(VehicleAssignment, { companyId, driverId, endedAt: IsNull() }, close);
-    await m.insert(VehicleAssignment, {
-      companyId,
-      vehicleId: id,
-      driverId,
-      startedAt: now,
-      startedById: actorId,
-    });
-    return change;
-  }
 
-  /**
-   * Mashinadan ajratilgan haydovchiga xabar; u yo'lda bo'lsa (yuklangan
-   * buyurtmalari bor) — boshqaruvchilarga ham. Commitdan KEYIN: xabar
-   * xatosi navbatni orqaga qaytarmasin.
-   */
-  private async notifyDisplaced(
-    companyId: string,
-    change: AssignChange | null,
-    newDriverId: string | null,
-    actorId: string,
-  ) {
-    const prev = change?.displacedDriverId;
-    if (!change || !prev || prev === newDriverId) return;
-    try {
-      const road = await this.orderQuery.driverRoadOrders(prev);
-      await this.notifier.taken(companyId, change.vehicle, prev, newDriverId, actorId, road.length);
-    } catch (err) {
-      this.logger.error(`Mashina almashinuvi xabari yiqildi: ${String(err)}`);
-    }
-  }
 
   // ── Haydovchining o'zi (web va telefon bir xil) ──────────────────
 
@@ -657,109 +572,9 @@ export class VehicleTrackingService {
     );
   }
 
-  /**
-   * «Mening mashinam»: hozirgi mashina, savol berilsinmi (`ask`), taklif
-   * (oxirgi haydagan mashina) va ro'yxat — har mashina hozir kimda.
-   */
-  async mine(userId: string) {
-    const companyId = this.tenant.requireCompanyId();
-    const [vehicles, user, last] = await Promise.all([
-      this.vehicleRepo.find({ where: { companyId, archivedAt: IsNull() }, order: { name: 'ASC' } }),
-      this.userRepo.findOne({
-        where: { id: userId, companyId },
-        select: ['id', 'vehicleAnsweredOn'],
-      }),
-      this.assignmentRepo.findOne({
-        where: { companyId, driverId: userId },
-        order: { startedAt: 'DESC' },
-      }),
-    ]);
-    const open = await this.openAssignments(companyId, vehicles.map((v) => v.id));
-    const mineOpen = [...open.values()].find((a) => a.driverId === userId) ?? null;
-    const mineVehicle = mineOpen ? vehicles.find((v) => v.id === mineOpen.vehicleId) : null;
-    return {
-      ask: shouldAskVehicle({
-        vehicleCount: vehicles.length,
-        hasOpenAssignment: Boolean(mineOpen),
-        answeredOn: user?.vehicleAnsweredOn ?? null,
-        today: businessDayKeyOf(new Date()),
-      }),
-      current:
-        mineOpen && mineVehicle
-          ? {
-              vehicleId: mineVehicle.id,
-              name: mineVehicle.name,
-              plateNumber: mineVehicle.plateNumber,
-              since: mineOpen.startedAt.toISOString(),
-            }
-          : null,
-      suggestedId: suggestVehicleId(last, vehicles.map((v) => v.id)),
-      vehicles: vehicles.map((v) => {
-        const a = open.get(v.id);
-        return {
-          id: v.id,
-          name: v.name,
-          plateNumber: v.plateNumber,
-          // Boshqa haydovchida bo'lsa — kimda (tanlansa unga o'tadi).
-          takenBy: a && a.driverId !== userId ? (a.driver?.fullName ?? '') : null,
-        };
-      }),
-    };
-  }
 
-  /**
-   * Haydovchi o'zi tanladi. `null` — «Mashinasiz» (shaxsiy mashina yoki
-   * piyoda): ochiq navbati bo'lsa yopiladi. Har javob bugungi kunga
-   * yoziladi — savol qayta chiqmaydi.
-   */
-  async pickMine(userId: string, vehicleId: string | null) {
-    const companyId = this.tenant.requireCompanyId();
-    let change: AssignChange | null = null;
-    await this.dataSource.transaction(async (m) => {
-      if (vehicleId) {
-        change = await this.assignInTx(m, companyId, vehicleId, userId, userId);
-      } else {
-        await m.update(
-          VehicleAssignment,
-          { companyId, driverId: userId, endedAt: IsNull() },
-          { endedAt: new Date(), endedById: userId },
-        );
-      }
-      await m.update(User, { id: userId, companyId }, {
-        vehicleAnsweredOn: businessDayKeyOf(new Date()),
-      });
-    });
-    await this.notifyDisplaced(companyId, change, userId, userId);
-    return this.mine(userId);
-  }
 
-  /** «Mashinani topshirdim» — o'z navbatini yopadi. */
-  async releaseMine(userId: string) {
-    const companyId = this.tenant.requireCompanyId();
-    await closeOpenVehicleShift(this.assignmentRepo.manager, companyId, userId, new Date(), userId);
-    return this.mine(userId);
-  }
 
-  /**
-   * Kechadan ochiq qolgan navbatlar o'sha kunning OXIRIDA yopiladi —
-   * aks holda topshirishni unutgan haydovchi mashinada abadiy «turardi»
-   * va ertangi «kim haydadi» ro'yxati yolg'on bo'lardi. Barcha korxonalar
-   * bo'yicha (scheduler).
-   */
-  async closeStaleAssignments(now = new Date()): Promise<number> {
-    const todayStart = businessDayEdge(now, 'start')!;
-    const stale = await this.assignmentRepo.find({
-      where: { endedAt: IsNull(), startedAt: LessThan(todayStart) },
-      select: ['id', 'startedAt'],
-    });
-    for (const a of stale) {
-      await this.assignmentRepo.update(
-        { id: a.id, endedAt: IsNull() },
-        { endedAt: businessDayEdge(a.startedAt, 'end')! },
-      );
-    }
-    return stale.length;
-  }
 
   /**
    * Bir soatdan beri oflayn trackerlar — boshqaruvchilarga xabar (bitta
@@ -898,12 +713,13 @@ export class VehicleTrackingService {
   private async findView(id: string) {
     const v = await this.vehicleRepo.findOne({ where: { id } });
     if (!v) throw new NotFoundException('Mashina topilmadi');
-    const [open, trackers, engine] = await Promise.all([
+    const [open, trackers, engine, defaults] = await Promise.all([
       this.openAssignments(v.companyId, [v.id]),
       this.openTrackers(v.companyId, [v.id]),
       this.engine.engineFor(v.companyId, v.id),
+      this.defaultDrivers(v.companyId, [v]),
     ]);
-    return { ...this.toView(v, open.get(v.id) ?? null, trackers.get(v.id) ?? null), engine };
+    return { ...this.toView(v, open.get(v.id) ?? null, trackers.get(v.id) ?? null, defaults), engine };
   }
 
   /** Mashinalarga hozir o'rnatilgan trackerlar. */
@@ -925,7 +741,21 @@ export class VehicleTrackingService {
     return new Map(rows.map((a) => [a.vehicleId, a]));
   }
 
-  private toView(v: Vehicle, open: VehicleAssignment | null, tracker: VehicleTracker | null) {
+  /** Doimiy haydovchilar ismi (bitta so'rov). */
+  private async defaultDrivers(companyId: string, vehicles: Vehicle[]) {
+    const ids = [...new Set(vehicles.map((v) => v.defaultDriverId).filter((x): x is string => Boolean(x)))];
+    if (ids.length === 0) return new Map<string, User>();
+    const rows = await this.userRepo.find({ where: { companyId, id: In(ids) }, select: ['id', 'fullName', 'phone'] });
+    return new Map(rows.map((u) => [u.id, u]));
+  }
+
+  private toView(
+    v: Vehicle,
+    open: VehicleAssignment | null,
+    tracker: VehicleTracker | null,
+    defaults: Map<string, User> = new Map(),
+  ) {
+    const def = v.defaultDriverId ? defaults.get(v.defaultDriverId) : null;
     return {
       id: v.id,
       name: v.name,
@@ -950,8 +780,14 @@ export class VehicleTrackingService {
             fullName: open.driver.fullName,
             phone: open.driver.phone,
             since: open.startedAt.toISOString(),
+            // Qanday olindi va (rahbar biriktirgan bo'lsa) nega.
+            source: open.source,
+            reason: open.reason,
           }
         : null,
+      // Odatiy egasi — kim HOZIR haydayotgani emas (`driver`).
+      defaultDriver: def ? { id: def.id, fullName: def.fullName } : null,
+      keepsOvernight: v.keepsOvernight,
       last:
         v.lastFixAt && v.lastLat != null && v.lastLng != null
           ? {

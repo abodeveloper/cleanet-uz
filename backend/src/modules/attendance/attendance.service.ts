@@ -1131,7 +1131,7 @@ export class AttendanceService {
     // haydovchi kechgacha mashinada «turmasin»). Faqat o'zi belgilaganda:
     // rahbar o'tgan kunga qo'lda kiritgan vaqt bugungi navbatga tegmaydi.
     if (direction === 'out' && !resumed) {
-      await closeOpenVehicleShift(this.recordRepo.manager, ctx.company.id, user.id, now, user.id).catch(
+      await closeOpenVehicleShift(this.recordRepo.manager, ctx.company.id, user.id, now, user.id, 'dayEnd').catch(
         (err) => this.logger.error(`Mashina navbati yopilmadi: ${String(err)}`),
       );
     }

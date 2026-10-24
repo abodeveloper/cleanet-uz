@@ -2,18 +2,24 @@ import { useState } from "react";
 import {
   AlertTriangle,
   ArrowLeftRight,
+  MoonStar,
   Phone,
+  Settings2,
+  Star,
   UserPlus,
   UserRound,
 } from "lucide-react";
 import {
+  useVehicleRequests,
   type Vehicle,
   type VehicleDayHistory,
 } from "@/modules/driver-tracking";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/i18n";
+import { VehicleDefaultsDialog } from "./VehicleDefaultsDialog";
 import { VehicleDriverDialog } from "./VehicleDriverDialog";
+import { IncomingRequest } from "./MyVehicleStrip";
 
 const timeFmt = new Intl.DateTimeFormat("uz-UZ", {
   timeZone: "Asia/Tashkent",
@@ -56,7 +62,18 @@ export function VehicleDriverRow({
 }) {
   const { t } = useTranslation();
   const [picking, setPicking] = useState(false);
+  const [defaults, setDefaults] = useState(false);
   const driver = vehicle.driver;
+  // So'rovlar — faqat qaror bera oladiganlarga (rahbar tasdiqlaydi).
+  const requests = useVehicleRequests(canAssign ? vehicle.id : null);
+  const sourceText = driver?.source
+    ? [
+        t(`vehicles.assign.source.${driver.source}`),
+        driver.source === "manager" ? driver.reason : null,
+      ]
+        .filter(Boolean)
+        .join(": ")
+    : null;
 
   return (
     <div className="space-y-2.5">
@@ -79,7 +96,12 @@ export function VehicleDriverRow({
           </span>
           <span className="block text-xs text-muted-foreground">
             {driver
-              ? t("vehicles.driverSince", { time: hm(driver.since) })
+              ? [
+                  t("vehicles.driverSince", { time: hm(driver.since) }),
+                  sourceText,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
               : t("vehicles.driverNoneHint")}
           </span>
         </span>
@@ -114,10 +136,60 @@ export function VehicleDriverRow({
           )}
         </Button>
       ) : null}
+      {/* Doimiy haydovchi — odatiy egasi; kim HOZIR haydayotgani yuqorida. */}
+      <div className="flex items-center gap-2 rounded-lg bg-muted/40 px-3 py-2 text-xs">
+        <Star className="size-3.5 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1">
+          <span className="text-muted-foreground">
+            {t("vehicles.defaults.title")}:{" "}
+          </span>
+          <span className="font-medium">
+            {vehicle.defaultDriver?.fullName ?? t("vehicles.defaults.none")}
+          </span>
+          {vehicle.keepsOvernight ? (
+            <span className="ml-2 inline-flex items-center gap-1 rounded-md bg-indigo-500/10 px-1.5 py-0.5 font-medium text-indigo-700 dark:text-indigo-300">
+              <MoonStar className="size-3" />
+              {t("vehicles.defaults.overnightBadge")}
+            </span>
+          ) : null}
+        </span>
+        {canAssign ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 px-2"
+            onClick={() => setDefaults(true)}
+          >
+            <Settings2 className="size-3.5" />
+            {t("vehicles.defaults.edit")}
+          </Button>
+        ) : null}
+      </div>
+
+      {requests.data && requests.data.length > 0 ? (
+        <div className="overflow-hidden rounded-lg border border-primary/30">
+          <p className="bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">
+            {t("vehicles.handover.pendingTitle")}
+          </p>
+          <div className="divide-y divide-border/60">
+            {requests.data.map((r) => (
+              <IncomingRequest key={r.id} request={r} asManager />
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       {picking ? (
         <VehicleDriverDialog
           vehicle={vehicle}
           onClose={() => setPicking(false)}
+        />
+      ) : null}
+      {defaults ? (
+        <VehicleDefaultsDialog
+          vehicle={vehicle}
+          onClose={() => setDefaults(false)}
         />
       ) : null}
     </div>

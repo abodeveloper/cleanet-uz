@@ -1,8 +1,16 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, Not, Repository } from 'typeorm';
 import { resolveAttendanceRules } from '../../common/settings/attendance-rules';
-import { resolveVehicleRules, tashkentMinuteOfDay } from '../../common/settings/vehicle-rules';
+import {
+  resolveVehicleRules,
+  tashkentMinuteOfDay,
+} from '../../common/settings/vehicle-rules';
 import { TenantService } from '../../common/services/tenant.service';
 import { Company } from '../../entities/company.entity';
 import { VehicleEvent } from '../../entities/vehicle-event.entity';
@@ -78,8 +86,11 @@ export class VehicleZoneService {
     const { value, error } = sanitizeZoneInput(input, 'custom');
     if (!value) throw new BadRequestException(error);
     const count = await this.zoneRepo.count({ where: { companyId } });
-    if (count >= ZONES_MAX) throw new BadRequestException(`Ko'pi bilan ${ZONES_MAX} ta hudud`);
-    const row = await this.zoneRepo.save(this.zoneRepo.create({ companyId, kind: 'custom', ...value }));
+    if (count >= ZONES_MAX)
+      throw new BadRequestException(`Ko'pi bilan ${ZONES_MAX} ta hudud`);
+    const row = await this.zoneRepo.save(
+      this.zoneRepo.create({ companyId, kind: 'custom', ...value }),
+    );
     this.cache.delete(companyId);
     return this.toView(row, null)!;
   }
@@ -91,12 +102,15 @@ export class VehicleZoneService {
     const { value, error } = sanitizeZoneInput(input, row.kind as ZoneKind);
     if (!value) throw new BadRequestException(error);
     const moved =
-      row.radiusM !== value.radiusM || row.lat !== value.lat || row.lng !== value.lng;
+      row.radiusM !== value.radiusM ||
+      row.lat !== value.lat ||
+      row.lng !== value.lng;
     await this.zoneRepo.update({ id }, value);
     // Doira o'zgardi — eski «ichida» holati endi to'g'ri emas, qaytadan kuzatiladi.
     if (moved) await this.stateRepo.delete({ zoneId: id });
     this.cache.delete(companyId);
-    const workshop = row.kind === 'workshop' ? await this.workshopPoint(companyId) : null;
+    const workshop =
+      row.kind === 'workshop' ? await this.workshopPoint(companyId) : null;
     return this.toView({ ...row, ...value }, workshop)!;
   }
 
@@ -106,7 +120,9 @@ export class VehicleZoneService {
     const row = await this.zoneRepo.findOne({ where: { id, companyId } });
     if (!row) throw new NotFoundException('Hudud topilmadi');
     if (row.kind === 'workshop') {
-      throw new BadRequestException("«Sex» hududi sex nuqtasidan olinadi — uni o'chirib bo'lmaydi");
+      throw new BadRequestException(
+        "«Sex» hududi sex nuqtasidan olinadi — uni o'chirib bo'lmaydi",
+      );
     }
     await this.zoneRepo.delete({ id });
     this.cache.delete(companyId);
@@ -119,7 +135,10 @@ export class VehicleZoneService {
    * Kechikib kelgan eski nuqta holatni orqaga qaytarmaydi (`fix_at`).
    * Xatosi nuqta qabulini yiqitmaydi — chaqiruvchi ushlaydi.
    */
-  async onFix(vehicle: Vehicle, fix: { lat: number; lng: number; speed: number | null; recordedAt: Date }) {
+  async onFix(
+    vehicle: Vehicle,
+    fix: { lat: number; lng: number; speed: number | null; recordedAt: Date },
+  ) {
     const zones = await this.zonesFor(vehicle.companyId, false);
     if (zones.length === 0) return;
     const states = await this.stateRepo.find({
@@ -180,18 +199,30 @@ export class VehicleZoneService {
     let sent = 0;
     for (const c of companies) {
       const rules = resolveVehicleRules(c.vehicleRules).returnToBase;
-      if (!rules.enabled || !isReturnCheckTime(tashkentMinuteOfDay(now), rules.time)) continue;
+      if (
+        !rules.enabled ||
+        !isReturnCheckTime(tashkentMinuteOfDay(now), rules.time)
+      )
+        continue;
       try {
         if (await this.checkCompanyReturn(c.id, rules.time, now)) sent += 1;
       } catch (err) {
-        this.logger.error(`Bazaga qaytish tekshiruvi yiqildi (${c.id}): ${String(err)}`);
+        this.logger.error(
+          `Bazaga qaytish tekshiruvi yiqildi (${c.id}): ${String(err)}`,
+        );
       }
     }
     return sent;
   }
 
-  private async checkCompanyReturn(companyId: string, time: string, now: Date): Promise<boolean> {
-    const bases = (await this.zonesFor(companyId, false)).filter((z) => z.isBase);
+  private async checkCompanyReturn(
+    companyId: string,
+    time: string,
+    now: Date,
+  ): Promise<boolean> {
+    const bases = (await this.zonesFor(companyId, false)).filter(
+      (z) => z.isBase,
+    );
     if (bases.length === 0) return false;
     const trackers = await this.trackerRepo.find({
       where: { companyId, removedAt: IsNull() },
@@ -199,12 +230,21 @@ export class VehicleZoneService {
     });
     if (trackers.length === 0) return false;
     const vehicles = await this.vehicleRepo.find({
-      where: { companyId, archivedAt: IsNull(), id: In(trackers.map((t) => t.vehicleId)) },
+      where: {
+        companyId,
+        archivedAt: IsNull(),
+        id: In(trackers.map((t) => t.vehicleId)),
+      },
       order: { name: 'ASC' },
     });
     const away = vehicles
+      // Kechasi haydovchida qoladigan mashina — bazada bo'lishi kutilmaydi.
+      .filter((v) => !v.keepsOvernight)
       .filter((v) => v.lastLat != null && v.lastLng != null && v.lastFixAt)
-      .map((v) => ({ v, hit: awayFromBases({ lat: v.lastLat!, lng: v.lastLng! }, bases) }))
+      .map((v) => ({
+        v,
+        hit: awayFromBases({ lat: v.lastLat!, lng: v.lastLng! }, bases),
+      }))
       .filter((x) => x.hit)
       .map((x) => ({
         vehicle: { id: x.v.id, name: x.v.name, plateNumber: x.v.plateNumber },
@@ -213,7 +253,13 @@ export class VehicleZoneService {
       }));
     if (away.length === 0) return false;
     const day = returnCheckDay(now, time);
-    if (!(await this.notifier.claim(companyId, `vehicleNotReturned:${companyId}:${day}`))) return false;
+    if (
+      !(await this.notifier.claim(
+        companyId,
+        `vehicleNotReturned:${companyId}:${day}`,
+      ))
+    )
+      return false;
     await this.notifier.notReturned(companyId, away, time, now);
     return true;
   }
@@ -225,30 +271,51 @@ export class VehicleZoneService {
    * hali yo'q bo'lsa — o'zi yaratiladi (bir marta, unikal indeks bilan).
    * Sex nuqtasi olib tashlangan bo'lsa «Sex» hududi ro'yxatda turmaydi.
    */
-  private async zonesFor(companyId: string, fresh: boolean): Promise<ZoneView[]> {
+  private async zonesFor(
+    companyId: string,
+    fresh: boolean,
+  ): Promise<ZoneView[]> {
     const hit = this.cache.get(companyId);
     if (!fresh && hit && Date.now() - hit.at < ZONES_CACHE_MS) return hit.zones;
     const workshop = await this.workshopPoint(companyId);
-    let rows = await this.zoneRepo.find({ where: { companyId }, order: { createdAt: 'ASC' } });
+    let rows = await this.zoneRepo.find({
+      where: { companyId },
+      order: { createdAt: 'ASC' },
+    });
     if (workshop && !rows.some((z) => z.kind === 'workshop')) {
       await this.zoneRepo
         .createQueryBuilder()
         .insert()
-        .values({ companyId, kind: 'workshop', name: 'Sex', radiusM: WORKSHOP_ZONE_RADIUS_M, isBase: true })
+        .values({
+          companyId,
+          kind: 'workshop',
+          name: 'Sex',
+          radiusM: WORKSHOP_ZONE_RADIUS_M,
+          isBase: true,
+        })
         .orIgnore()
         .execute();
-      rows = await this.zoneRepo.find({ where: { companyId }, order: { createdAt: 'ASC' } });
+      rows = await this.zoneRepo.find({
+        where: { companyId },
+        order: { createdAt: 'ASC' },
+      });
     }
     const zones = rows
       .map((z) => this.toView(z, workshop))
       .filter((z): z is ZoneView => z !== null)
       // Sex hududi doim birinchi.
-      .sort((a, b) => Number(b.kind === 'workshop') - Number(a.kind === 'workshop'));
+      .sort(
+        (a, b) => Number(b.kind === 'workshop') - Number(a.kind === 'workshop'),
+      );
     // Sex nuqtasi sozlamada ko'chirildi — «Sex» hududining eski holati endi
     // boshqa doiraniki: soxta «chiqdi» yozilmasin, qaytadan kuzatiladi.
     const before = hit?.zones.find((z) => z.kind === 'workshop');
     const after = zones.find((z) => z.kind === 'workshop');
-    if (before && after && (before.lat !== after.lat || before.lng !== after.lng)) {
+    if (
+      before &&
+      after &&
+      (before.lat !== after.lat || before.lng !== after.lng)
+    ) {
       await this.stateRepo.delete({ zoneId: after.id });
     }
     this.cache.set(companyId, { zones, at: Date.now() });
@@ -260,15 +327,25 @@ export class VehicleZoneService {
       where: { id: companyId },
       select: ['id', 'attendanceRules'],
     });
-    const loc = company ? resolveAttendanceRules(company.attendanceRules).location : null;
+    const loc = company
+      ? resolveAttendanceRules(company.attendanceRules).location
+      : null;
     return loc ? { lat: loc.lat, lng: loc.lng } : null;
   }
 
   private toView(
-    z: Pick<VehicleZone, 'id' | 'name' | 'kind' | 'lat' | 'lng' | 'radiusM' | 'isBase'>,
+    z: Pick<
+      VehicleZone,
+      'id' | 'name' | 'kind' | 'lat' | 'lng' | 'radiusM' | 'isBase'
+    >,
     workshop: { lat: number; lng: number } | null,
   ): ZoneView | null {
-    const center = z.kind === 'workshop' ? workshop : z.lat != null && z.lng != null ? { lat: z.lat, lng: z.lng } : null;
+    const center =
+      z.kind === 'workshop'
+        ? workshop
+        : z.lat != null && z.lng != null
+          ? { lat: z.lat, lng: z.lng }
+          : null;
     if (!center) return null;
     return {
       id: z.id,

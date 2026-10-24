@@ -280,6 +280,126 @@ export class VehicleNotifier {
   }
 
   /**
+   * Haydovchi mashinani so'rayapti. Hozirgi / doimiy haydovchiga —
+   * bajaruvchi nusxasi («Berdim» shu odamdan kutiladi, ilovada tugma);
+   * rahbarlarga — QAROR, darajasiz (ular ham tasdiqlay oladi). Xabar
+   * so'rov sababini aytadi: band, begona, uzoqda yoki joyi aniqlanmagan.
+   */
+  async handoverRequested(
+    companyId: string,
+    vehicle: VehicleRef,
+    req: { id: string; requesterId: string; block: string; distanceM: number | null; note: string | null },
+    approvers: { doers: string[]; managers: string[] },
+  ) {
+    const requester = await this.person(companyId, req.requesterId);
+    if (!requester) return;
+    const label = vehicleLabel(vehicle);
+    const who = actorLabelUz(requester.role, requester.fullName);
+    const distance =
+      req.distanceM == null
+        ? null
+        : req.distanceM < 1000
+          ? `${Math.round(req.distanceM / 10) * 10} m`
+          : `${(req.distanceM / 1000).toFixed(1).replace('.', ',')} km`;
+    const msg =
+      req.block === 'far'
+        ? 'vehicle_handover_request_far'
+        : req.block === 'noLocation'
+          ? 'vehicle_handover_request_noloc'
+          : 'vehicle_handover_request';
+    const reasonUz =
+      req.block === 'far'
+        ? `Mashinadan ${distance} uzoqda`
+        : req.block === 'noLocation'
+          ? 'Joyi aniqlanmadi'
+          : null;
+    const base = {
+      type: 'vehicle_handover_request',
+      title: `${who} mashina so‘rayapti`,
+      body: [`Mashina: ${label}`, reasonUz, req.note && `Izoh: ${req.note}`]
+        .filter(Boolean)
+        .join(' · '),
+      data: {
+        msg,
+        vehicle: label,
+        requestId: req.id,
+        ...employeeData(requester),
+        ...(distance ? { distance } : {}),
+        ...(req.note ? { note: req.note } : {}),
+      },
+    };
+    await this.send(companyId, approvers.doers, { ...base, data: { ...base.data, url: '/tasks' } }, req.requesterId);
+    await this.send(
+      companyId,
+      approvers.managers,
+      { ...base, data: { ...base.data, url: `/vehicles/${vehicle.id}` } },
+      req.requesterId,
+    );
+  }
+
+  /** So'rov hal bo'ldi — so'ragan haydovchiga (berildi / rad etildi / javobsiz qoldi). */
+  async handoverDecided(
+    companyId: string,
+    vehicle: VehicleRef,
+    requesterId: string,
+    status: 'approved' | 'rejected' | 'expired',
+    deciderId: string | null,
+    note: string | null,
+  ) {
+    const decider = await this.person(companyId, deciderId);
+    const label = vehicleLabel(vehicle);
+    const who = decider ? actorLabelUz(decider.role, decider.fullName) : null;
+    const title =
+      status === 'approved'
+        ? `${label} endi sizda`
+        : status === 'rejected'
+          ? `${label} so‘rovingiz rad etildi`
+          : `${label} so‘rovingizga javob bo‘lmadi`;
+    await this.send(
+      companyId,
+      [requesterId],
+      {
+        type: 'vehicle_handover_decided',
+        title,
+        body: [who && `Kim: ${who}`, note && `Izoh: ${note}`].filter(Boolean).join(' · '),
+        data: {
+          msg: `vehicle_handover_${status}`,
+          url: '/tasks',
+          vehicle: label,
+          ...(decider ? employeeData(decider) : {}),
+          ...(note ? { note } : {}),
+        },
+      },
+      deciderId,
+    );
+  }
+
+  /** Rahbar haydovchiga mashina biriktirdi — o'ziga, sababi bilan. */
+  async assignedByManager(companyId: string, vehicle: VehicleRef, driverId: string, actorId: string, reason: string) {
+    const actor = await this.person(companyId, actorId);
+    const label = vehicleLabel(vehicle);
+    await this.send(
+      companyId,
+      [driverId],
+      {
+        type: 'vehicle_assigned',
+        title: `Sizga ${label} biriktirildi`,
+        body: [actor && `Kim: ${actorLabelUz(actor.role, actor.fullName)}`, reason && `Sabab: ${reason}`]
+          .filter(Boolean)
+          .join(' · '),
+        data: {
+          msg: 'vehicle_assigned',
+          url: '/tasks',
+          vehicle: label,
+          ...(actor ? employeeData(actor) : {}),
+          ...(reason ? { reason } : {}),
+        },
+      },
+      actorId,
+    );
+  }
+
+  /**
    * Mashinani boshqa haydovchi oldi (yoki unga biriktirildi). Ajratilgan
    * haydovchiga — har doim; rahbarlarga — faqat u YO'LDA bo'lsa
    * (`roadOrders > 0`): yuklangan gilam mashinasiz qolgan bo'lishi mumkin.
@@ -292,6 +412,7 @@ export class VehicleNotifier {
     newDriverId: string | null,
     actorId: string,
     roadOrders: number,
+    reason: string | null = null,
   ) {
     const [prev, next] = await Promise.all([
       this.person(companyId, previousDriverId),
@@ -307,12 +428,15 @@ export class VehicleNotifier {
         {
           type: 'vehicle_taken',
           title: `${label} endi sizda emas`,
-          body: nextWho ? `Oldi: ${nextWho}` : 'Mashina bo‘shatildi',
+          body: [nextWho ? `Oldi: ${nextWho}` : 'Mashina bo‘shatildi', reason && `Sabab: ${reason}`]
+            .filter(Boolean)
+            .join(' · '),
           data: {
             msg: next ? 'vehicle_taken' : 'vehicle_taken_released',
             url: '/tasks',
             vehicle: label,
             ...(next ? employeeData(next) : {}),
+            ...(reason ? { reason } : {}),
           },
         },
         actorId,

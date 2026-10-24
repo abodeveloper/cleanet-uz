@@ -53,6 +53,18 @@ export class VehicleAssignment {
   @Column({ name: 'ended_by_id', type: 'uuid', nullable: true })
   endedById: string | null;
 
+  /** Qanday olindi: `self` (o'zi), `request` (so'rov tasdiqlandi), `manager` (rahbar biriktirdi). */
+  @Column({ type: 'varchar', length: 10, nullable: true })
+  source: string | null;
+
+  /** Rahbar biriktirganda — sababi (majburiy). */
+  @Column({ type: 'varchar', length: 200, nullable: true })
+  reason: string | null;
+
+  /** Rahbar boshqaga berib yoki bo'shatib yopganda — sababi. */
+  @Column({ name: 'end_reason', type: 'varchar', length: 200, nullable: true })
+  endReason: string | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 }

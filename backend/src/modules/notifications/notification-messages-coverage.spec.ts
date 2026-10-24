@@ -155,6 +155,8 @@ const SAMPLE: Record<string, string> = {
   warning: '3',
   // Mashinalar: nom · raqam, tezlik va chegara (km/soat).
   vehicle: 'Damas · 01 A 123 BC',
+  // Mashina so'rovi: haydovchi mashinadan qancha uzoqda.
+  distance: '2,3 km',
   speed: '96',
   limit: '80',
   // AI kuzatuvi: holat nomi kod bo'lib keladi, renderer tilga o'giradi.

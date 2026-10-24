@@ -12,11 +12,13 @@ describe('mashina navbatini yopish — bitta joyda', () => {
   it('davomatda o‘zi belgilagan ketish navbatni yopadi', () => {
     const src = read('attendance/attendance.service.ts');
     expect(src).toMatch(/direction === 'out' && !resumed\)[\s\S]{0,80}closeOpenVehicleShift\(/);
+    // «Kechasi haydovchida qoladi» mashina «Ishdan ketdim» da yopilmasin.
+    expect(src).toMatch(/closeOpenVehicleShift\([^)]*'dayEnd'\)/);
   });
 
   it('«Topshirish» ham o‘sha funksiyadan', () => {
-    const src = read('driver-tracking/vehicle-tracking.service.ts');
-    const release = src.slice(src.indexOf('async releaseMine'), src.indexOf('async releaseMine') + 400);
+    const src = read('driver-tracking/vehicle-assignment.service.ts');
+    const release = src.slice(src.indexOf('async release('), src.indexOf('async release(') + 400);
     expect(release).toContain('closeOpenVehicleShift(');
   });
 });

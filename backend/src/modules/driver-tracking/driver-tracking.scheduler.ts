@@ -3,6 +3,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { DriverTrackingService } from './driver-tracking.service';
 import { OrderVisitService } from './order-visit.service';
 import { VehicleZoneService } from './vehicle-zone.service';
+import { VehicleAssignmentService } from './vehicle-assignment.service';
 import { VehicleReportService } from './vehicle-report.service';
 import { VehicleTrackingService } from './vehicle-tracking.service';
 
@@ -17,6 +18,7 @@ export class DriverTrackingScheduler {
     private readonly reports: VehicleReportService,
     private readonly visits: OrderVisitService,
     private readonly zones: VehicleZoneService,
+    private readonly assignments: VehicleAssignmentService,
   ) {}
 
   /** Yo'ldagi haydovchi mijozga yetib keldimi — jonli (yetkazishda mijozga xabar). */
@@ -89,11 +91,22 @@ export class DriverTrackingScheduler {
     }
   }
 
+  /** Muddati o'tgan mashina so'rovlari — so'ragan haydovchiga «javob bo'lmadi». */
+  @Cron(CronExpression.EVERY_MINUTE)
+  async expireHandoverRequests(): Promise<void> {
+    if (process.env.NODE_ENV === 'test') return;
+    try {
+      await this.assignments.expireRequests();
+    } catch (err) {
+      this.logger.error(`Mashina so'rovlari muddati xatoligi: ${String(err)}`);
+    }
+  }
+
   /** Kechadan ochiq qolgan haydash navbatlarini o'sha kun oxirida yopadi. */
   @Cron(CronExpression.EVERY_10_MINUTES)
   async closeStaleAssignments(): Promise<void> {
     try {
-      const closed = await this.vehicles.closeStaleAssignments();
+      const closed = await this.assignments.closeStaleAssignments();
       if (closed) this.logger.log(`Kechadan ochiq qolgan navbatlar yopildi: ${closed}`);
     } catch (err) {
       this.logger.error(`Navbatlarni yopish xatoligi: ${String(err)}`);

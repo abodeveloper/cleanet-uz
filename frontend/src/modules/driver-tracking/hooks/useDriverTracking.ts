@@ -1,6 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { appToast } from '@/lib/app-toast';
-import type { VehicleEngineCommandInput, VehicleInput, VehicleZoneInput } from '../types';
+import type {
+  DriverLocation,
+  VehicleEngineCommandInput,
+  VehicleInput,
+  VehicleZoneInput,
+} from '../types';
 import { driverTrackingApi } from '../api/driver-tracking.api';
 
 /** Telefon har 30 soniyada yuboradi — xarita ham shu ritmda yangilanadi. */
@@ -170,8 +175,12 @@ export function useRestoreVehicle() {
 export function useAssignVehicleDriver() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: { id: string; driverId: string | null }) =>
-      driverTrackingApi.assignVehicleDriver(v.id, v.driverId),
+    mutationFn: (v: { id: string; driverId: string | null; reason: string; confirmRoadOrders?: boolean }) =>
+      driverTrackingApi.assignVehicleDriver(v.id, {
+        driverId: v.driverId,
+        reason: v.reason,
+        confirmRoadOrders: v.confirmRoadOrders,
+      }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['driver-tracking'] });
       appToast.success('vehicles.toast.driverChanged');
@@ -219,13 +228,84 @@ export function useMyVehicle(enabled: boolean) {
   });
 }
 
+/**
+ * Mashinani olish. To'silsa (band, begona, uzoqda) xato EMAS — natija
+ * `outcome.status = 'blocked'` bilan qaytadi va oyna sababini aytib,
+ * «So'rov yuborish» ni taklif qiladi.
+ */
 export function usePickMyVehicle() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (vehicleId: string | null) => driverTrackingApi.pickMyVehicle(vehicleId),
+    mutationFn: (v: { vehicleId: string | null; location: DriverLocation | null }) =>
+      driverTrackingApi.pickMyVehicle(v.vehicleId, v.location),
     onSuccess: (data) => {
       qc.setQueryData(MY_VEHICLE_KEY, data);
       qc.invalidateQueries({ queryKey: ['driver-tracking'] });
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useRequestMyVehicle() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { vehicleId: string; location: DriverLocation | null; note: string | null }) =>
+      driverTrackingApi.requestMyVehicle(v.vehicleId, v.location, v.note),
+    onSuccess: (data) => {
+      qc.setQueryData(MY_VEHICLE_KEY, data);
+      appToast.success('vehicles.handover.sent');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useCancelVehicleRequest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: driverTrackingApi.cancelVehicleRequest,
+    onSuccess: (data) => qc.setQueryData(MY_VEHICLE_KEY, data),
+    onError: appToast.fromError,
+  });
+}
+
+/** «Berdim» / «Rad etish» — haydovchi «Mashinam» da ham, rahbar mashina sahifasida ham. */
+export function useDecideVehicleRequest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; approve: boolean; note?: string; confirmRoadOrders?: boolean }) =>
+      driverTrackingApi.decideVehicleRequest(v.id, {
+        approve: v.approve,
+        note: v.note,
+        confirmRoadOrders: v.confirmRoadOrders,
+      }),
+    onSuccess: (_d, v) => {
+      qc.invalidateQueries({ queryKey: ['driver-tracking'] });
+      appToast.success(v.approve ? 'vehicles.handover.approvedToast' : 'vehicles.handover.rejectedToast');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useVehicleRequests(vehicleId: string | null) {
+  return useQuery({
+    queryKey: ['driver-tracking', 'vehicle-requests', vehicleId],
+    queryFn: () => driverTrackingApi.vehicleRequests(vehicleId!),
+    enabled: Boolean(vehicleId),
+    refetchInterval: 30_000,
+  });
+}
+
+export function useUpdateVehicleDefaults() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; defaultDriverId?: string | null; keepsOvernight?: boolean }) =>
+      driverTrackingApi.updateVehicleDefaults(v.id, {
+        defaultDriverId: v.defaultDriverId,
+        keepsOvernight: v.keepsOvernight,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['driver-tracking'] });
+      appToast.success('vehicles.defaults.saved');
     },
     onError: appToast.fromError,
   });

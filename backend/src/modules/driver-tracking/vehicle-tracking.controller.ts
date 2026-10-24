@@ -49,6 +49,7 @@ import { OrderVisitService } from './order-visit.service';
 import { VehicleEngineService } from './vehicle-engine.service';
 import { VehicleReportService } from './vehicle-report.service';
 import { VehicleTrackingService } from './vehicle-tracking.service';
+import { VehicleAssignmentService } from './vehicle-assignment.service';
 import { VehicleZoneService } from './vehicle-zone.service';
 
 class VehicleDto {
@@ -83,13 +84,74 @@ class AssignDriverDto {
   @IsOptional()
   @IsUUID()
   driverId?: string | null;
+
+  /** Majburiy (tekshiruv servisda — eski mijozga aniq xabar bilan). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  reason?: string | null;
+
+  /** Yo'ldagi buyurtmasi bor haydovchidan olishga ATAYLAB rozilik. */
+  @IsOptional()
+  @IsBoolean()
+  confirmRoadOrders?: boolean;
 }
 
-class PickVehicleDto {
+/** Haydovchi telefoni joyi — mashina yonida ekanini tekshirish uchun. */
+class DriverLocationDto {
+  @IsOptional()
+  @IsNumber()
+  lat?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  lng?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  accuracy?: number | null;
+}
+
+class PickVehicleDto extends DriverLocationDto {
   /** Bo'sh — «Mashinasiz». */
   @IsOptional()
   @IsUUID()
   vehicleId?: string | null;
+}
+
+class RequestVehicleDto extends DriverLocationDto {
+  @IsUUID()
+  vehicleId: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  note?: string | null;
+}
+
+class DecideRequestDto {
+  @IsBoolean()
+  approve: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  note?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  confirmRoadOrders?: boolean;
+}
+
+class VehicleDefaultsDto {
+  /** `null` — doimiy haydovchi yo'q. */
+  @IsOptional()
+  @IsUUID()
+  defaultDriverId?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  keepsOvernight?: boolean;
 }
 
 class AfterHoursDto {
@@ -241,6 +303,7 @@ export class VehiclesController {
     private readonly engine: VehicleEngineService,
     private readonly visits: OrderVisitService,
     private readonly zones: VehicleZoneService,
+    private readonly assignments: VehicleAssignmentService,
   ) {}
 
   /** Hududlar (geozona) — xaritada chiziladi; «Sex» sex nuqtasidan o'zi. */
@@ -288,25 +351,56 @@ export class VehiclesController {
     return this.vehicles.list(Boolean(query.archived));
   }
 
-  /** Haydovchi: hozirgi mashinam, savol berilsinmi, ro'yxat. */
+  /** Haydovchi: hozirgi mashinam, savol berilsinmi, ro'yxat, so'rovlar. */
   @Get('mine')
   @Roles(UserRole.DRIVER)
   mine(@CurrentUser() user: AuthUser) {
-    return this.vehicles.mine(user.userId);
+    return this.assignments.mine(user.userId);
   }
 
-  /** Haydovchi: «Bugun shu mashinadaman» (`null` — mashinasiz). */
+  /**
+   * Haydovchi: «Bugun shu mashinadaman» (`null` — mashinasiz). Band /
+   * begona / uzoqda bo'lsa hech narsa o'zgarmaydi — `outcome.status =
+   * 'blocked'` va sababi (ekran «So'rov yuborish» ni taklif qiladi).
+   */
   @Post('mine')
   @Roles(UserRole.DRIVER)
   pickMine(@CurrentUser() user: AuthUser, @Body() dto: PickVehicleDto) {
-    return this.vehicles.pickMine(user.userId, dto.vehicleId ?? null);
+    return this.assignments.take(user.userId, dto.vehicleId ?? null, dto);
+  }
+
+  /** Haydovchi: band yoki begona mashinaga so'rov. */
+  @Post('mine/request')
+  @Roles(UserRole.DRIVER)
+  requestVehicle(@CurrentUser() user: AuthUser, @Body() dto: RequestVehicleDto) {
+    return this.assignments.request(user.userId, dto.vehicleId, dto, dto.note ?? null);
   }
 
   /** Haydovchi: «Mashinani topshirdim». */
   @Post('mine/release')
   @Roles(UserRole.DRIVER)
   releaseMine(@CurrentUser() user: AuthUser) {
-    return this.vehicles.releaseMine(user.userId);
+    return this.assignments.release(user.userId);
+  }
+
+  @Post('requests/:requestId/cancel')
+  @Roles(UserRole.DRIVER)
+  cancelRequest(@CurrentUser() user: AuthUser, @Param('requestId', ParseUUIDPipe) requestId: string) {
+    return this.assignments.cancelRequest(user.userId, requestId);
+  }
+
+  /**
+   * «Berdim» / «Rad etish». Kim qaror bera olishi — servisda, QAROR paytida:
+   * hozirgi / doimiy haydovchi yoki «Mashinalarni boshqarish» huquqi borlar.
+   */
+  @Post('requests/:requestId/decide')
+  @Roles(UserRole.DRIVER, ...VIEWER_ROLES)
+  decideRequest(
+    @CurrentUser() user: AuthUser,
+    @Param('requestId', ParseUUIDPipe) requestId: string,
+    @Body() dto: DecideRequestDto,
+  ) {
+    return this.assignments.decide({ userId: user.userId, role: user.role }, requestId, dto);
   }
 
   @Get('setup')
@@ -352,16 +446,34 @@ export class VehiclesController {
     return this.vehicles.update(id, dto, user.userId);
   }
 
-  /** Haydovchini almashtirish — «Mashinalarni boshqarish» huquqi. */
+  /** Haydovchini almashtirish — «Mashinalarni boshqarish» huquqi, sabab bilan. */
   @Post(':id/driver')
   @RequiresAction(COMPANY_ACTIONS.VEHICLE_MANAGE)
-  @ApiOperation({ summary: 'Mashinani boshqa haydovchiga berish (jurnalga yoziladi)' })
+  @ApiOperation({ summary: 'Mashinani boshqa haydovchiga berish (sabab bilan, jurnalga yoziladi)' })
   assignDriver(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: AssignDriverDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.vehicles.assignDriver(id, dto.driverId ?? null, user.userId);
+    return this.assignments.managerAssign(
+      id,
+      { driverId: dto.driverId ?? null, reason: dto.reason, confirmRoadOrders: dto.confirmRoadOrders },
+      user.userId,
+    );
+  }
+
+  /** Doimiy haydovchi va «kechasi haydovchida qoladi». */
+  @Patch(':id/defaults')
+  @RequiresAction(COMPANY_ACTIONS.VEHICLE_MANAGE)
+  updateDefaults(@Param('id', ParseUUIDPipe) id: string, @Body() dto: VehicleDefaultsDto) {
+    return this.assignments.updateDefaults(id, dto);
+  }
+
+  /** Mashinaga ochiq so'rovlar (mashina sahifasi). */
+  @Get(':id/requests')
+  @Roles(...VIEWER_ROLES)
+  vehicleRequests(@Param('id', ParseUUIDPipe) id: string) {
+    return this.assignments.vehicleRequests(id);
   }
 
   /**

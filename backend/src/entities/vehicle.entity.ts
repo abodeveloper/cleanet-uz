@@ -55,4 +55,19 @@ export class Vehicle extends BaseTenantEntity {
   /** Oxirgi joy GPS bo'yicha qachon olingan. */
   @Column({ name: 'last_fix_at', type: 'timestamptz', nullable: true })
   lastFixAt: Date | null;
+
+  /**
+   * Doimiy haydovchi — mashinaning odatiy egasi (rahbar belgilaydi). U o'z
+   * mashinasini so'rovsiz oladi; boshqa haydovchi uchun mashina «begona» —
+   * so'rov orqali. Kim HOZIR haydayotgani bu emas — u `vehicle_assignments`.
+   */
+  @Column({ name: 'default_driver_id', type: 'uuid', nullable: true })
+  defaultDriverId: string | null;
+
+  /**
+   * Kechasi haydovchida qoladi (uyiga olib ketadi). Navbat kun oxirida va
+   * «Ishdan ketdim» da yopilmaydi, «bazaga qaytmadi» xabari kelmaydi.
+   */
+  @Column({ name: 'keeps_overnight', type: 'boolean', default: false })
+  keepsOvernight: boolean;
 }

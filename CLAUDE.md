@@ -4181,6 +4181,59 @@ ro'yxat bilan yonma-yon turardi, xaritada esa kechagi yo'l va bugungi belgi.
 Guardlar: `modules/driver-tracking/utils/vehicle-attention.spec.ts`,
 `vehicle-state.spec.ts`, `vehicle-timeline.spec.ts`, `route-playback.spec.ts`.
 
+### Mashina ↔ haydovchi — o'zi olish, SO'ROV, rahbar SABAB bilan
+
+Foydalanuvchi: «ixtiyoriy joydan haydovchini o'zgartirib qo'yish imkoni
+bor, hech narsaga ahamiyat berilmayapti». Ilgari haydovchi band mashinani
+egasini so'ramasdan tortib olardi (yo'lda, gilam bilan ketayotganini ham),
+uydan turib istalgan mashinani «meniki» qilardi, rahbar esa sababsiz
+almashtirardi. Endi (Samsara / Wialon / Fleetio naqshi, kelishilgan):
+
+- **Qoidalar sof** — `driver-tracking/vehicle-assignment-rules.ts`
+  (`presenceCheck`, `pickDecision`, `requestApprovers`, `canDecideRequest`,
+  `managerAssignBlock`, `closesAtDayEnd`); servis — `VehicleAssignmentService`
+  (`VehicleTrackingService` dan ajratilgan: barcha navbat o'zgarishi BITTA
+  `assignInTx` dan, mashina qulfi ostida — guard tekshiradi).
+- **O'zi oladi** faqat: mashina bo'sh yoki o'zida, doimiy haydovchisi
+  boshqa odam EMAS, va u MASHINA YONIDA (telefon joyi tracker nuqtasidan
+  `vehicle_rules.assignment.presenceRadiusM` ichida, standart 300 m —
+  «defaultlar bugungi xatti-harakat» dan ATAYLAB istisno; 0 = tekshirilmaydi;
+  telefon xatoligining ko'pi bilan 100 m i hisobga olinadi). Trackersiz
+  yoki joy yubormagan mashinada tekshirilmaydi (solishtiradigan nuqta yo'q).
+- **Aks holda SO'ROV** (`vehicle_handover_requests`): band (`occupied`),
+  begona (`foreign`), uzoqda (`far`) yoki joy aniqlanmadi (`noLocation`) —
+  oxirgi ikkisida ish TO'XTAMAYDI, qarorni odam beradi. Tasdiqlovchi:
+  hozirgi haydovchi, doimiy haydovchi yoki `VEHICLE_MANAGE` egasi; huquq
+  QAROR paytida qayta tekshiriladi. Muddat `requestTtlMin` (standart 30),
+  o'tsa `expired` (har daqiqa) va so'raganga xabar. Haydovchida bitta ochiq
+  so'rov; tasdiqlansa mashinaga boshqa so'rovlar `superseded`.
+- `POST /vehicles/mine` to'silsa XATO EMAS — `outcome.status = 'blocked'`
+  va sababi (oyna «So'rov yuborish» ni taklif qiladi): xato javobining
+  maydonlari frontendga yetib bormaydi (axios faqat matnni o'tkazadi).
+- **Rahbar almashtirishi** — sabab majburiy (`reason` / `end_reason` navbat
+  qatorida), yo'ldagi buyurtmasi bor haydovchidan olish — `confirmRoadOrders`
+  (oyna sonni `useDriversLive` dan oldindan ko'rsatadi, server 409 bilan
+  qayta tekshiradi). Ikkala haydovchiga xabar (`vehicle_assigned`,
+  `vehicle_taken` + sabab). Navbatda `source`: `self` | `request` | `manager`.
+- **Doimiy haydovchi** (`vehicles.default_driver_id`) — bir haydovchida
+  bitta doimiy mashina; ertalab o'z mashinasi birinchi va so'rovsiz.
+- **«Kechasi haydovchida qoladi»** (`vehicles.keeps_overnight`) — uyiga
+  olib ketadigan haydovchi: navbat kun oxirida (`closeStaleAssignments`) va
+  «Ishdan ketdim» da (`closeOpenVehicleShift(..., 'dayEnd')`) YOPILMAYDI,
+  «bazaga qaytmadi» ro'yxatiga kirmaydi; kechki yurish shu haydovchiga
+  yoziladi. «Topshirish» (`explicit`) — har doim yopadi. Belgilanmagan
+  mashina uyga olib ketilsa — kechqurun «bazaga qaytmadi» signali (to'g'ri).
+- Ekranda: haydovchi — `VehiclePickDialog` / `VehiclePickSheet` (o'zi
+  oladigan → «Olish», band/begona → «So'rov yuborish» + izoh, to'silsa
+  sababi) va «Mashinam» da yuborgan so'rovi va unga kelganlar («Berdim» /
+  «Rad etish»); rahbar — mashina sahifasida doimiy haydovchi, ochiq
+  so'rovlar («Tasdiqlash»), almashtirish oynasi sabab bilan. Holat matni
+  BITTA joyda (`modules/driver-tracking/utils/vehicle-handover.ts`, web va
+  mobil). Sozlama — «Qoidalar → Mashina olish».
+Guardlar: `driver-tracking/vehicle-assignment-rules.spec.ts`,
+`vehicle-tracking-rules.spec.ts` («haydovchini almashtirish»),
+`vehicle-shift.spec.ts`, frontend `utils/vehicle-pick.spec.ts`.
+
 ### Hududlar (geozona) — doira, kirdi/chiqdi va «bazaga qaytmadi»
 
 Foydalanuvchi bilan kelishilgan: shakl — DOIRA (ko'pburchak emas), xabar —

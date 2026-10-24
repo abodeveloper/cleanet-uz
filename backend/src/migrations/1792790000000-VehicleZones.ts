@@ -45,7 +45,9 @@ export class VehicleZones1792790000000 implements MigrationInterface {
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`ALTER TABLE "vehicle_events" DROP COLUMN IF EXISTS "detail"`);
+    await queryRunner.query(
+      `ALTER TABLE "vehicle_events" DROP COLUMN IF EXISTS "detail"`,
+    );
     await queryRunner.query(`DROP TABLE IF EXISTS "vehicle_zone_states"`);
     await queryRunner.query(`DROP TABLE IF EXISTS "vehicle_zones"`);
   }

@@ -27,10 +27,12 @@ import { VehicleNotifier } from './vehicle-notifier.service';
 import { VehicleReportService } from './vehicle-report.service';
 import { VehicleTrackingService } from './vehicle-tracking.service';
 import { VehicleZoneService } from './vehicle-zone.service';
+import { VehicleAssignmentService } from './vehicle-assignment.service';
+import { VehicleHandoverRequest } from '../../entities/vehicle-handover-request.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([DriverLocationPoint, User, Vehicle, VehicleLocationPoint, VehicleAssignment, VehicleTracker, VehicleEvent, NotificationReminder, Company, VehicleDayStat, VehicleEngineCommand, OrderVisit, VehicleZone, VehicleZoneState]), OrdersModule, NotificationsModule],
+  imports: [TypeOrmModule.forFeature([DriverLocationPoint, User, Vehicle, VehicleLocationPoint, VehicleAssignment, VehicleTracker, VehicleEvent, NotificationReminder, Company, VehicleDayStat, VehicleEngineCommand, OrderVisit, VehicleZone, VehicleZoneState, VehicleHandoverRequest]), OrdersModule, NotificationsModule],
   controllers: [DriverTrackingController, VehiclesController, VehicleTrackingWebhookController],
-  providers: [DriverTrackingService, VehicleTrackingService, VehicleNotifier, VehicleReportService, DriverTrackingScheduler, TraccarCommandClient, VehicleEngineService, OrderVisitService, VehicleZoneService],
+  providers: [DriverTrackingService, VehicleTrackingService, VehicleNotifier, VehicleReportService, DriverTrackingScheduler, TraccarCommandClient, VehicleEngineService, OrderVisitService, VehicleZoneService, VehicleAssignmentService],
 })
 export class DriverTrackingModule {}

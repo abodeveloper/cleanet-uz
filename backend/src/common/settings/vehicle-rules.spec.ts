@@ -22,6 +22,14 @@ describe('vehicle-rules', () => {
     expect(DEFAULT_VEHICLE_RULES.returnToBase.enabled).toBe(false);
   });
 
+  it('mashina olish — standart 300 m / 30 daqiqa, 0 — joy tekshirilmaydi', () => {
+    expect(DEFAULT_VEHICLE_RULES.assignment).toEqual({ presenceRadiusM: 300, requestTtlMin: 30 });
+    expect(resolveVehicleRules({ assignment: { presenceRadiusM: 0, requestTtlMin: 60 } }).assignment)
+      .toEqual({ presenceRadiusM: 0, requestTtlMin: 60 });
+    expect(resolveVehicleRules({ assignment: { presenceRadiusM: 50, requestTtlMin: 1 } }).assignment)
+      .toEqual({ presenceRadiusM: 300, requestTtlMin: 30 });
+  });
+
   it('bazaga qaytish — soat tekshiriladi', () => {
     expect(resolveVehicleRules({ returnToBase: { enabled: true, time: '22:30' } }).returnToBase)
       .toEqual({ enabled: true, time: '22:30' });

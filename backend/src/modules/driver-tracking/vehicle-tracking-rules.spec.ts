@@ -153,12 +153,20 @@ describe('splitRouteByDrivers', () => {
 });
 
 describe('haydovchini almashtirish', () => {
-  const svc = readFileSync(join(__dirname, 'vehicle-tracking.service.ts'), 'utf8');
+  const svc = readFileSync(join(__dirname, 'vehicle-assignment.service.ts'), 'utf8');
   it('jurnal: eski qator yopiladi, haydovchining boshqa mashinadagi qatori ham, qulf ostida', () => {
-    const body = svc.slice(svc.indexOf('async assignDriver'), svc.indexOf('/** Mashinaning bir kunlik'));
-    expect(body).toMatch(/pessimistic_write/);
+    const body = svc.slice(svc.indexOf('private async assignInTx'), svc.indexOf('private async supersedePending'));
     expect(body).toMatch(/\{ companyId, driverId, endedAt: IsNull\(\) \}/);
     expect(body).toMatch(/insert\(VehicleAssignment/);
+    expect(svc.slice(svc.indexOf('private async lockVehicle'))).toMatch(/pessimistic_write/);
+  });
+
+  it('har o‘zgartirish yo‘li mashina qulfi ostida va bitta `assignInTx` dan', () => {
+    for (const name of ['async take(', 'async decide(', 'async managerAssign(']) {
+      const body = svc.slice(svc.indexOf(name), svc.indexOf(name) + 4000);
+      expect(body).toContain('lockVehicle(');
+      expect(body).toContain('assignInTx(');
+    }
   });
 });
 

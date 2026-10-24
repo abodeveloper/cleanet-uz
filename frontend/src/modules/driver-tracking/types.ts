@@ -91,7 +91,20 @@ export interface Vehicle {
     batteryLevel: number | null;
   } | null;
   /** HOZIR haydayotgan odam — jurnalning ochiq qatoridan; `since` — qachondan beri. */
-  driver: { id: string; fullName: string; phone: string; since: string } | null;
+  driver: {
+    id: string;
+    fullName: string;
+    phone: string;
+    since: string;
+    /** Qanday olindi: o'zi / so'rov bilan / rahbar biriktirdi. */
+    source?: 'self' | 'request' | 'manager' | null;
+    /** Rahbar biriktirganda — sababi. */
+    reason?: string | null;
+  } | null;
+  /** Doimiy haydovchi — mashinaning odatiy egasi. */
+  defaultDriver?: { id: string; fullName: string } | null;
+  /** Kechasi haydovchida qoladi (uyiga olib ketadi). */
+  keepsOvernight?: boolean;
   last: VehicleLastPoint | null;
   /**
    * Tracker jim qolganda (15 daqiqadan ko'p) haydovchi telefonidagi oxirgi
@@ -156,6 +169,8 @@ export interface VehicleRules {
   speedLimit: { enabled: boolean; kmh: number };
   /** Shu soatda «Baza» hududidan tashqarida qolganlar — kuniga bitta ro'yxat. */
   returnToBase: { enabled: boolean; time: string };
+  /** Mashina olish: joy tekshiruvi masofasi (0 — o'chiq) va so'rov muddati. */
+  assignment: { presenceRadiusM: number; requestTtlMin: number };
 }
 
 /**
@@ -309,19 +324,80 @@ export interface OrderVisits {
 }
 
 /** Haydovchining o'zi: «Bugun qaysi mashinadasiz?» (web va telefon bir xil). */
+/** Mashina so'rovi (band / begona mashinaga yoki joyi tasdiqlanmagan). */
+export interface VehicleHandoverRequest {
+  id: string;
+  vehicleId: string;
+  vehicleName: string;
+  plateNumber: string | null;
+  requester: { id: string; name: string };
+  /** Nega o'zi ololmadi. */
+  block: VehiclePickBlock;
+  presence: 'ok' | 'far' | 'unknown' | 'skipped';
+  distanceM: number | null;
+  note: string | null;
+  createdAt: string;
+  expiresAt: string;
+  /** Mashinani beradigan haydovchida yo'ldagi buyurtmalar — tasdiqda ogohlantirish. */
+  holderRoadOrders: number;
+}
+
+/** `occupied` — boshqada; `foreign` — doimiy haydovchisi boshqa; `far` / `noLocation` — joy. */
+export type VehiclePickBlock = 'occupied' | 'foreign' | 'far' | 'noLocation';
+
+export type VehiclePickOutcome =
+  | { status: 'taken' | 'released' | 'requested' }
+  | {
+      status: 'blocked';
+      block: VehiclePickBlock;
+      distanceM: number | null;
+      holderName: string | null;
+      defaultDriverName: string | null;
+    };
+
 export interface MyVehicleState {
   /** Savol berilsinmi (serverda hal qilinadi). */
   ask: boolean;
-  current: { vehicleId: string; name: string; plateNumber: string | null; since: string } | null;
-  /** Oxirgi marta haydagan mashina — oldindan tanlanadi. */
+  current: {
+    vehicleId: string;
+    name: string;
+    plateNumber: string | null;
+    since: string;
+    /** Kechasi haydovchida qoladi — navbat kun oxirida yopilmaydi. */
+    keepsOvernight?: boolean;
+  } | null;
+  /** Doimiy mashinasi, bo'lmasa oxirgi haydagani — oldindan tanlanadi. */
   suggestedId: string | null;
+  /** Joy tekshiruvi masofasi (0 — tekshirilmaydi). */
+  presenceRadiusM?: number;
   vehicles: {
     id: string;
     name: string;
     plateNumber: string | null;
-    /** Boshqa haydovchida bo'lsa — kimda (tanlansa unga o'tadi). */
+    /** Eski maydon — boshqa haydovchida bo'lsa kimda. */
     takenBy: string | null;
+    /** Hozir boshqa haydovchida — olish so'rov orqali. */
+    holder?: { id: string; name: string } | null;
+    /** Doimiy haydovchisi boshqa odam — «begona», so'rov orqali. */
+    defaultDriver?: { id: string; name: string } | null;
+    /** Mening doimiy mashinam. */
+    mine?: boolean;
+    /** Olishda telefon joyi so'raladi (tracker bor, sozlama yoniq). */
+    checksPresence?: boolean;
   }[];
+  /** Men yuborgan, javob kutayotgan so'rov. */
+  outgoing?: VehicleHandoverRequest | null;
+  /** Menga kelgan so'rovlar (men haydayotgan yoki doimiy mashinamga). */
+  incoming?: VehicleHandoverRequest[];
+}
+
+export type MyVehiclePickResult = MyVehicleState & { outcome?: VehiclePickOutcome };
+
+/** Haydovchi telefoni joyi — mashina yonida ekanini tekshirish uchun. */
+export interface DriverLocation {
+  lat: number;
+  lng: number;
+  accuracy: number | null;
 }
 
 /** Backenddagi `VEHICLE_EVENT_KINDS` bilan bir xil. */

@@ -1,4 +1,11 @@
-import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+} from 'typeorm';
 
 /**
  * Hudud (geozona) — doira. Mashina kirsa / chiqsa kun xronologiyasiga
@@ -12,7 +19,10 @@ import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, Update
  */
 @Entity('vehicle_zones')
 @Index('IDX_vehicle_zones_company', ['companyId'])
-@Index('UQ_vehicle_zones_workshop', ['companyId'], { unique: true, where: `"kind" = 'workshop'` })
+@Index('UQ_vehicle_zones_workshop', ['companyId'], {
+  unique: true,
+  where: `"kind" = 'workshop'`,
+})
 export class VehicleZone {
   @PrimaryGeneratedColumn('uuid')
   id: string;

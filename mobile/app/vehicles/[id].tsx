@@ -18,6 +18,8 @@ import {
   PlugZap,
   UserPlus,
   UserRound,
+  MoonStar,
+  Star,
   KeyRound,
   LogIn,
   LogOut,
@@ -51,6 +53,7 @@ import {
   tashkentHm,
   useAssignVehicleDriver,
   useDriversLive,
+  useVehicleRequests,
   useVehicleZones,
   useVehicleDayHistory,
   useVehicles,
@@ -58,6 +61,7 @@ import {
   vehiclePosition,
   vehicleStatus,
   type TimelineItem,
+  type Vehicle,
 } from '@/modules/driver-tracking';
 import { useCompanyAllowedActions, useCompanyPermissions } from '@/modules/companies/hooks/useCompanyBranding';
 import {
@@ -65,6 +69,8 @@ import {
   Callout,
   Card,
   CardHeader,
+  CheckboxRow,
+  TextField,
   IconButton,
   MetricCard,
   MetricGrid,
@@ -78,6 +84,7 @@ import {
   appToast,
 } from '~/components/ui';
 import { FleetMapView, type FleetMapData } from '~/features/vehicles/FleetMapView';
+import { IncomingRequestCard } from '~/features/vehicles/IncomingRequestCard';
 import { MapLegend } from '~/features/vehicles/MapLegend';
 import { RoutePlaybackControls } from '~/features/vehicles/RoutePlaybackControls';
 import { VEHICLE_COLOR } from '~/features/vehicles/vehicle-colors';
@@ -324,7 +331,7 @@ export default function VehicleDetailScreen() {
               />
             ) : null}
 
-            <DriverCard vehicleId={vehicle.id} driver={vehicle.driver} canAssign={canManage} />
+            <DriverCard vehicle={vehicle} canAssign={canManage} />
 
             {vehicle.tracker ? <VehicleEngineCard vehicle={vehicle} canControl={canEngine} now={now} /> : null}
 
@@ -632,20 +639,26 @@ function TimelineRow({ item }: { item: TimelineItem }) {
  * HOZIR kim haydayapti va «Almashtirish» — kun tanlovidan mustaqil. Kun
  * bo'yicha kim haydagani «Kun tarixi» da (`ShiftsCard`).
  */
-function DriverCard({
-  vehicleId,
-  driver,
-  canAssign,
-}: {
-  vehicleId: string;
-  driver: { id: string; fullName: string; phone: string; since: string } | null;
-  canAssign: boolean;
-}) {
+function DriverCard({ vehicle, canAssign }: { vehicle: Vehicle; canAssign: boolean }) {
   const { t } = useTranslation();
+  const colors = useThemeColors();
+  const driver = vehicle.driver;
   const [picking, setPicking] = useState(false);
   const [choice, setChoice] = useState(NOBODY);
+  const [reason, setReason] = useState('');
+  const [roadOk, setRoadOk] = useState(false);
   const { data: live } = useDriversLive(picking);
+  const requests = useVehicleRequests(canAssign ? vehicle.id : null);
   const assign = useAssignVehicleDriver();
+  const unchanged = choice === (driver?.id ?? NOBODY);
+  // Web oynasi bilan bir xil: sabab majburiy, yo'ldagi buyurtma — alohida rozilik.
+  const roadOrders = unchanged || !driver ? 0 : (live?.drivers.find((d) => d.id === driver.id)?.orders.length ?? 0);
+  const canSave = !unchanged && reason.trim().length >= 3 && (roadOrders === 0 || roadOk);
+  const sourceText = driver?.source
+    ? [t(`vehicles.assign.source.${driver.source}`), driver.source === 'manager' ? driver.reason : null]
+        .filter(Boolean)
+        .join(': ')
+    : null;
 
   return (
     <Card className="gap-2">
@@ -653,7 +666,7 @@ function DriverCard({
       {driver ? (
         <StatRow
           label={driver.fullName}
-          value={t('vehicles.driverSince', { time: tashkentHm(driver.since) })}
+          value={[t('vehicles.driverSince', { time: tashkentHm(driver.since) }), sourceText].filter(Boolean).join(' · ')}
           action={
             <IconButton
               icon={Phone}
@@ -670,6 +683,25 @@ function DriverCard({
           </Text>
         </View>
       )}
+      {/* Doimiy haydovchi — mashinaning odatiy egasi; tahrir kompyuterda. */}
+      <View className="flex-row flex-wrap items-center gap-2 rounded-xl bg-muted/40 px-3 py-2">
+        <Star size={14} color={colors.mutedForeground} />
+        <Text variant="caption" tone="muted">
+          {t('vehicles.defaults.title')}:
+        </Text>
+        <Text variant="caption">{vehicle.defaultDriver?.fullName ?? t('vehicles.defaults.none')}</Text>
+        {vehicle.keepsOvernight ? (
+          <View className="flex-row items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5">
+            <MoonStar size={12} color={colors.primary} />
+            <Text variant="caption" tone="primary">
+              {t('vehicles.defaults.overnightBadge')}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+      {(requests.data ?? []).map((r) => (
+        <IncomingRequestCard key={r.id} request={r} asManager />
+      ))}
       {canAssign ? (
         <Button
           variant="outline"
@@ -678,6 +710,8 @@ function DriverCard({
           label={t(driver ? 'vehicles.driverAction.change' : 'vehicles.driverAction.assign')}
           onPress={() => {
             setChoice(driver?.id ?? NOBODY);
+            setReason('');
+            setRoadOk(false);
             setPicking(true);
           }}
         />
@@ -687,29 +721,54 @@ function DriverCard({
         visible={picking}
         onClose={() => setPicking(false)}
         title={t(driver ? 'vehicles.driverAction.change' : 'vehicles.driverAction.assign')}
-        subtitle={t('vehicles.assignHint')}
+        subtitle={t('vehicles.assign.notifyHint')}
         scrollable
         footer={
           <Button
             label={t('common.actions.save')}
             loading={assign.isPending}
+            disabled={!canSave}
             onPress={() =>
               assign.mutate(
-                { id: vehicleId, driverId: choice === NOBODY ? null : choice },
+                {
+                  id: vehicle.id,
+                  driverId: choice === NOBODY ? null : choice,
+                  reason: reason.trim(),
+                  confirmRoadOrders: roadOrders > 0 && roadOk,
+                },
                 { onSuccess: () => setPicking(false) },
               )
             }
           />
         }
       >
-        <OptionList
-          value={choice}
-          onChange={setChoice}
-          options={[
-            { value: NOBODY, label: t('vehicles.nobody') },
-            ...(live?.drivers ?? []).map((d) => ({ value: d.id, label: d.fullName })),
-          ]}
-        />
+        <View className="gap-3">
+          <OptionList
+            value={choice}
+            onChange={setChoice}
+            options={[
+              { value: NOBODY, label: t('vehicles.nobody') },
+              ...(live?.drivers ?? []).map((d) => ({ value: d.id, label: d.fullName })),
+            ]}
+          />
+          <TextField
+            label={t('vehicles.assign.reasonLabel')}
+            value={reason}
+            maxLength={200}
+            placeholder={t('vehicles.assign.reasonPlaceholder')}
+            onChangeText={setReason}
+          />
+          {roadOrders > 0 ? (
+            <>
+              <Callout tone="warning" title={t('vehicles.handover.roadWarnManager', { count: roadOrders })} />
+              <CheckboxRow
+                label={t('vehicles.assign.roadConfirm')}
+                checked={roadOk}
+                onToggle={() => setRoadOk((v) => !v)}
+              />
+            </>
+          ) : null}
+        </View>
       </Sheet>
     </Card>
   );

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Bell, Gauge, House, Loader2, Moon } from "lucide-react";
+import { Bell, Gauge, House, KeyRound, Loader2, Moon } from "lucide-react";
 import {
   useSaveVehicleRules,
   useVehicleRules,
@@ -42,6 +42,7 @@ export function VehicleRulesDialog({ onBack }: { onBack: () => void }) {
   const initial: VehicleRules = {
     ...data,
     returnToBase: data.returnToBase ?? { enabled: false, time: "21:00" },
+    assignment: data.assignment ?? { presenceRadiusM: 300, requestTtlMin: 30 },
   };
   // Ma'lumot kelgach forma o'sha qiymat bilan bir marta to'ladi.
   return (
@@ -97,6 +98,8 @@ function RulesForm({
     setRules((r) => ({ ...r, speedLimit: { ...r.speedLimit, ...patch } }));
   const setReturn = (patch: Partial<VehicleRules["returnToBase"]>) =>
     setRules((r) => ({ ...r, returnToBase: { ...r.returnToBase, ...patch } }));
+  const setAssign = (patch: Partial<VehicleRules["assignment"]>) =>
+    setRules((r) => ({ ...r, assignment: { ...r.assignment, ...patch } }));
 
   return (
     <PanelShell onBack={onBack}>
@@ -193,6 +196,42 @@ function RulesForm({
           </div>
         </RuleCard>
 
+        <section className="rounded-xl border border-border/60 p-3.5">
+          <div className="flex items-start gap-3">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <KeyRound className="size-4" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold">
+                {t("vehicles.rules.assignment.title")}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {t("vehicles.rules.assignment.hint")}
+              </p>
+            </div>
+          </div>
+          <div className="mt-3.5 space-y-3 border-t border-border/50 pt-3.5">
+            <PresetRow
+              label={t("vehicles.rules.assignment.radius")}
+              value={rules.assignment.presenceRadiusM}
+              options={RADIUS_PRESETS}
+              format={(n) =>
+                n === 0
+                  ? t("vehicles.rules.assignment.off")
+                  : t("vehicles.rules.assignment.meters", { n })
+              }
+              onChange={(presenceRadiusM) => setAssign({ presenceRadiusM })}
+            />
+            <PresetRow
+              label={t("vehicles.rules.assignment.ttl")}
+              value={rules.assignment.requestTtlMin}
+              options={TTL_PRESETS}
+              format={(n) => t("vehicles.rules.assignment.minutes", { n })}
+              onChange={(requestTtlMin) => setAssign({ requestTtlMin })}
+            />
+          </div>
+        </section>
+
         <InfoCallout
           tone="info"
           icon={Bell}
@@ -223,6 +262,51 @@ function RulesForm({
         </Button>
       </DialogFooter>
     </PanelShell>
+  );
+}
+
+/** Joy tekshiruvi masofasi (0 — tekshirilmaydi) va so'rov muddati — tayyor qiymatlar. */
+const RADIUS_PRESETS = [0, 100, 200, 300, 500, 1000];
+const TTL_PRESETS = [10, 15, 30, 60, 120];
+
+function PresetRow({
+  label,
+  value,
+  options,
+  format,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  options: number[];
+  format: (n: number) => string;
+  onChange: (n: number) => void;
+}) {
+  // Saqlangan qiymat tayyorlar orasida bo'lmasa ham ko'rinsin (tanlangan holda).
+  const all = options.includes(value)
+    ? options
+    : [...options, value].sort((a, b) => a - b);
+  return (
+    <div className="space-y-1.5">
+      <Label>{label}</Label>
+      <div className="flex flex-wrap gap-1.5">
+        {all.map((n) => (
+          <button
+            key={n}
+            type="button"
+            onClick={() => onChange(n)}
+            aria-pressed={value === n}
+            className={
+              value === n
+                ? "h-8 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground"
+                : "h-8 rounded-lg border border-border/70 bg-background px-3 text-xs font-medium text-muted-foreground hover:text-foreground"
+            }
+          >
+            {format(n)}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 

@@ -42,7 +42,11 @@ export interface ZoneStepResult extends ZoneState {
 }
 
 /** Bitta nuqta bo'yicha hudud holati va (bo'lsa) o'zgarish. */
-export function zoneStep(state: ZoneState, zone: ZoneShape, point: LatLng): ZoneStepResult {
+export function zoneStep(
+  state: ZoneState,
+  zone: ZoneShape,
+  point: LatLng,
+): ZoneStepResult {
   const d = distanceM(point, zone);
   const isIn = d <= zone.radiusM;
   const isOut = d > zone.radiusM + ZONE_EXIT_MARGIN_M;
@@ -54,29 +58,64 @@ export function zoneStep(state: ZoneState, zone: ZoneShape, point: LatLng): Zone
   const crossing = state.inside ? isOut : isIn;
   if (!crossing) return { inside: state.inside, pending: 0, change: null };
   const pending = state.pending + 1;
-  if (pending < ZONE_CONFIRM_POINTS) return { inside: state.inside, pending, change: null };
-  return { inside: !state.inside, pending: 0, change: state.inside ? 'exit' : 'enter' };
+  if (pending < ZONE_CONFIRM_POINTS)
+    return { inside: state.inside, pending, change: null };
+  return {
+    inside: !state.inside,
+    pending: 0,
+    change: state.inside ? 'exit' : 'enter',
+  };
 }
 
 /** Mijoz yuborgan hudud — tozalanadi; noto'g'ri bo'lsa sababi bilan `null`. */
-export function sanitizeZoneInput(raw: unknown, kind: ZoneKind): {
-  value: { name: string; lat: number | null; lng: number | null; radiusM: number; isBase: boolean } | null;
+export function sanitizeZoneInput(
+  raw: unknown,
+  kind: ZoneKind,
+): {
+  value: {
+    name: string;
+    lat: number | null;
+    lng: number | null;
+    radiusM: number;
+    isBase: boolean;
+  } | null;
   error: string | null;
 } {
-  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const name = String(r.name ?? '').trim().replace(/\s+/g, ' ').slice(0, ZONE_NAME_MAX);
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<
+    string,
+    unknown
+  >;
+  const name = (typeof r.name === 'string' ? r.name : '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .slice(0, ZONE_NAME_MAX);
   if (!name) return { value: null, error: 'Hudud nomini kiriting' };
   const radius = Math.round(Number(r.radiusM));
-  if (!Number.isFinite(radius) || radius < ZONE_RADIUS_MIN_M || radius > ZONE_RADIUS_MAX_M) {
-    return { value: null, error: `Radius ${ZONE_RADIUS_MIN_M}–${ZONE_RADIUS_MAX_M} m bo'lsin` };
+  if (
+    !Number.isFinite(radius) ||
+    radius < ZONE_RADIUS_MIN_M ||
+    radius > ZONE_RADIUS_MAX_M
+  ) {
+    return {
+      value: null,
+      error: `Radius ${ZONE_RADIUS_MIN_M}–${ZONE_RADIUS_MAX_M} m bo'lsin`,
+    };
   }
   // Sex hududining markazi korxona sex nuqtasidan — bu yerda saqlanmaydi.
   if (kind === 'workshop') {
-    return { value: { name, lat: null, lng: null, radiusM: radius, isBase: true }, error: null };
+    return {
+      value: { name, lat: null, lng: null, radiusM: radius, isBase: true },
+      error: null,
+    };
   }
   const lat = Number(r.lat);
   const lng = Number(r.lng);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    Math.abs(lat) > 90 ||
+    Math.abs(lng) > 180
+  ) {
     return { value: null, error: 'Hudud joyini xaritada belgilang' };
   }
   return {

@@ -9,12 +9,20 @@
  * - `returnToBase` — shu soatda «Baza» hududidan tashqarida qolgan
  *   mashinalar ro'yxati kuniga BIR marta (o'g'irlik, mashinani shaxsiy
  *   ishga olib ketish belgisi). Baza hududi bo'lmasa hukm yo'q.
+ *
+ * `assignment` — mashina olish qoidalari (qoida emas, SOZLAMA — doim ishlaydi):
+ * - `presenceRadiusM` — haydovchi telefoni mashina trackeridan shuncha
+ *   metr ichida bo'lsagina o'zi oladi (0 — tekshirilmaydi). Standart 300:
+ *   «defaultlar bugungi xatti-harakat» dan ATAYLAB istisno, foydalanuvchi
+ *   so'ragan — uydan turib mashinani «meniki» qilib bo'lmasin;
+ * - `requestTtlMin` — band/begona mashinaga so'rov shuncha daqiqa kutadi.
  * Sof funksiyalar — bazasiz, test qilinadi.
  */
 export interface VehicleRules {
   afterHours: { enabled: boolean; from: string; to: string };
   speedLimit: { enabled: boolean; kmh: number };
   returnToBase: { enabled: boolean; time: string };
+  assignment: { presenceRadiusM: number; requestTtlMin: number };
 }
 
 /** Bazada saqlanadigan shakl — har kalit ixtiyoriy (yo'q = default). */
@@ -22,13 +30,21 @@ export type StoredVehicleRules = {
   afterHours?: Partial<VehicleRules['afterHours']>;
   speedLimit?: Partial<VehicleRules['speedLimit']>;
   returnToBase?: Partial<VehicleRules['returnToBase']>;
+  assignment?: Partial<VehicleRules['assignment']>;
 };
 
 export const DEFAULT_VEHICLE_RULES: VehicleRules = {
   afterHours: { enabled: false, from: '07:00', to: '21:00' },
   speedLimit: { enabled: false, kmh: 80 },
   returnToBase: { enabled: false, time: '21:00' },
+  assignment: { presenceRadiusM: 300, requestTtlMin: 30 },
 };
+
+/** Joy tekshiruvi masofasi: 0 (o'chiq) yoki shu oraliq. */
+export const PRESENCE_RADIUS_MIN_M = 100;
+export const PRESENCE_RADIUS_MAX_M = 2000;
+export const REQUEST_TTL_MIN = 5;
+export const REQUEST_TTL_MAX = 240;
 
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
@@ -38,6 +54,9 @@ export function resolveVehicleRules(raw: unknown): VehicleRules {
   const ah = r.afterHours ?? {};
   const sl = r.speedLimit ?? {};
   const rb = r.returnToBase ?? {};
+  const as = r.assignment ?? {};
+  const radius = Math.round(Number(as.presenceRadiusM));
+  const ttl = Math.round(Number(as.requestTtlMin));
   const kmh = Math.round(Number(sl.kmh));
   return {
     afterHours: {
@@ -52,6 +71,16 @@ export function resolveVehicleRules(raw: unknown): VehicleRules {
     returnToBase: {
       enabled: rb.enabled === true,
       time: typeof rb.time === 'string' && HHMM.test(rb.time) ? rb.time : DEFAULT_VEHICLE_RULES.returnToBase.time,
+    },
+    assignment: {
+      presenceRadiusM:
+        radius === 0 || (radius >= PRESENCE_RADIUS_MIN_M && radius <= PRESENCE_RADIUS_MAX_M)
+          ? radius
+          : DEFAULT_VEHICLE_RULES.assignment.presenceRadiusM,
+      requestTtlMin:
+        Number.isFinite(ttl) && ttl >= REQUEST_TTL_MIN && ttl <= REQUEST_TTL_MAX
+          ? ttl
+          : DEFAULT_VEHICLE_RULES.assignment.requestTtlMin,
     },
   };
 }

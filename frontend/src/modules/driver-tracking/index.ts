@@ -22,6 +22,11 @@ export {
   useVehicleZones,
   useSaveVehicleZone,
   useRemoveVehicleZone,
+  useRequestMyVehicle,
+  useCancelVehicleRequest,
+  useDecideVehicleRequest,
+  useVehicleRequests,
+  useUpdateVehicleDefaults,
 } from './hooks/useDriverTracking';
 export {
   DRIVER_LIVE_FRESH_MS,
@@ -39,7 +44,17 @@ export {
   type VehicleMapState,
   type VehicleState,
 } from './utils/vehicle-state';
-export { orderPickOptions, tashkentHm } from './utils/vehicle-pick';
+export { tashkentHm } from './utils/vehicle-pick';
+export {
+  minutesLeft,
+  needsRequest,
+  orderPickOptions,
+  pickBlockText,
+  pickKind,
+  pickKindText,
+  requestReasonText,
+  type PickKind,
+} from './utils/vehicle-handover';
 export { shiftMonth, vehicleReportVerdict } from './utils/vehicle-report';
 export { agoText, kmText, matchesVehicleFilter, vehicleDurationText, vehicleStatus } from './utils/vehicle-status';
 export { boardVisitLabel, visitDistanceText } from './utils/order-visit';

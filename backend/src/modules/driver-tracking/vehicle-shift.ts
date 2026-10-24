@@ -1,6 +1,7 @@
 import { IsNull, type EntityManager } from 'typeorm';
 import { User } from '../../entities/user.entity';
 import { VehicleAssignment } from '../../entities/vehicle-assignment.entity';
+import { closesAtDayEnd } from './vehicle-assignment-rules';
 
 /**
  * Haydovchining OCHIQ mashina navbatini yopadi — «Mashinani topshirdim»
@@ -20,7 +21,20 @@ export async function closeOpenVehicleShift(
   driverId: string,
   at: Date,
   actorId: string,
+  /**
+   * `dayEnd` — «Ishdan ketdim»: «kechasi haydovchida qoladi» mashina YOPILMAYDI
+   * (haydovchi uni uyiga olib ketadi, ertalab o'sha yerdan boshlaydi).
+   * «Topshirish» (`explicit`) — har doim yopiladi: odam o'zi topshiryapti.
+   */
+  mode: 'explicit' | 'dayEnd' = 'explicit',
 ): Promise<boolean> {
+  if (mode === 'dayEnd') {
+    const open = await m.findOne(VehicleAssignment, {
+      where: { companyId, driverId, endedAt: IsNull() },
+      relations: { vehicle: true },
+    });
+    if (open?.vehicle && !closesAtDayEnd(open.vehicle)) return false;
+  }
   const res = await m.update(
     VehicleAssignment,
     { companyId, driverId, endedAt: IsNull() },

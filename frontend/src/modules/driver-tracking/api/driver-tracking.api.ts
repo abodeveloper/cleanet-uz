@@ -17,6 +17,9 @@ import type {
   VehicleZones,
   VehicleTrackerSetup,
   OrderVisits,
+  DriverLocation,
+  MyVehiclePickResult,
+  VehicleHandoverRequest,
 } from '../types';
 
 export const driverTrackingApi = {
@@ -75,8 +78,23 @@ export const driverTrackingApi = {
     ),
 
   /** Mashinani boshqa haydovchiga berish; `null` — hech kim haydamayapti. */
-  assignVehicleDriver: (id: string, driverId: string | null) =>
-    api.post<Vehicle>(`/vehicles/${id}/driver`, { driverId }).then((r) => r.data),
+  /** Rahbar biriktiradi / bo'shatadi — sabab majburiy, yo'ldagi buyurtma — alohida rozilik. */
+  assignVehicleDriver: (
+    id: string,
+    input: { driverId: string | null; reason: string; confirmRoadOrders?: boolean },
+  ) => api.post(`/vehicles/${id}/driver`, input).then((r) => r.data),
+
+  /** Doimiy haydovchi va «kechasi haydovchida qoladi». */
+  updateVehicleDefaults: (id: string, input: { defaultDriverId?: string | null; keepsOvernight?: boolean }) =>
+    api.patch(`/vehicles/${id}/defaults`, input).then((r) => r.data),
+
+  /** Mashinaga ochiq so'rovlar (mashina sahifasi). */
+  vehicleRequests: (id: string) =>
+    api.get<VehicleHandoverRequest[]>(`/vehicles/${id}/requests`).then((r) => r.data),
+
+  /** «Berdim» / «Rad etish». */
+  decideVehicleRequest: (id: string, input: { approve: boolean; note?: string; confirmRoadOrders?: boolean }) =>
+    api.post(`/vehicles/requests/${id}/decide`, input).then((r) => r.data),
 
   /** Dvigatelni bloklash / yoqish — tekshiruv serverda (sabab kodi bilan rad etadi). */
   vehicleEngineCommand: (id: string, input: VehicleEngineCommandInput) =>
@@ -89,9 +107,27 @@ export const driverTrackingApi = {
   /** Haydovchi: hozirgi mashinam va savol berilsinmi. */
   myVehicle: () => api.get<MyVehicleState>('/vehicles/mine').then((r) => r.data),
 
-  /** Haydovchi: «Bugun shu mashinadaman»; `null` — mashinasiz. */
-  pickMyVehicle: (vehicleId: string | null) =>
-    api.post<MyVehicleState>('/vehicles/mine', { vehicleId }).then((r) => r.data),
+  /**
+   * Haydovchi: «Bugun shu mashinadaman»; `null` — mashinasiz. Band / begona /
+   * uzoqda bo'lsa hech narsa o'zgarmaydi — `outcome.status = 'blocked'`.
+   */
+  pickMyVehicle: (vehicleId: string | null, location: DriverLocation | null) =>
+    api
+      .post<MyVehiclePickResult>('/vehicles/mine', { vehicleId, ...(location ?? {}) })
+      .then((r) => r.data),
+
+  /** Haydovchi: band yoki begona mashinaga so'rov. */
+  requestMyVehicle: (vehicleId: string, location: DriverLocation | null, note: string | null) =>
+    api
+      .post<MyVehiclePickResult>('/vehicles/mine/request', {
+        vehicleId,
+        ...(location ?? {}),
+        ...(note ? { note } : {}),
+      })
+      .then((r) => r.data),
+
+  cancelVehicleRequest: (id: string) =>
+    api.post<MyVehicleState>(`/vehicles/requests/${id}/cancel`).then((r) => r.data),
 
   /** Haydovchi: «Mashinani topshirdim». */
   releaseMyVehicle: () =>

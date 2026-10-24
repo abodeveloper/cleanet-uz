@@ -39,7 +39,10 @@ describe('zoneStep', () => {
   });
 
   it('chiqib qaytdi — exit va enter', () => {
-    expect(run([20, 400, 500, 900, 100, 50]).changes).toEqual(['exit', 'enter']);
+    expect(run([20, 400, 500, 900, 100, 50]).changes).toEqual([
+      'exit',
+      'enter',
+    ]);
   });
 
   it('bitta adashgan nuqta sanoqni buzmaydi — oraliqda nol bo‘ladi', () => {
@@ -53,16 +56,46 @@ describe('zoneStep', () => {
 
 describe('sanitizeZoneInput', () => {
   it('nom, radius va joy majburiy', () => {
-    expect(sanitizeZoneInput({ name: ' ', radiusM: 100, lat: 41, lng: 69 }, 'custom').error).toBeTruthy();
-    expect(sanitizeZoneInput({ name: 'Ombor', radiusM: 5, lat: 41, lng: 69 }, 'custom').error).toBeTruthy();
-    expect(sanitizeZoneInput({ name: 'Ombor', radiusM: 100 }, 'custom').error).toBeTruthy();
-    expect(sanitizeZoneInput({ name: 'Ombor', radiusM: 100, lat: 41.1234567, lng: 69, isBase: true }, 'custom').value)
-      .toEqual({ name: 'Ombor', lat: 41.123457, lng: 69, radiusM: 100, isBase: true });
+    expect(
+      sanitizeZoneInput({ name: ' ', radiusM: 100, lat: 41, lng: 69 }, 'custom')
+        .error,
+    ).toBeTruthy();
+    expect(
+      sanitizeZoneInput(
+        { name: 'Ombor', radiusM: 5, lat: 41, lng: 69 },
+        'custom',
+      ).error,
+    ).toBeTruthy();
+    expect(
+      sanitizeZoneInput({ name: 'Ombor', radiusM: 100 }, 'custom').error,
+    ).toBeTruthy();
+    expect(
+      sanitizeZoneInput(
+        { name: 'Ombor', radiusM: 100, lat: 41.1234567, lng: 69, isBase: true },
+        'custom',
+      ).value,
+    ).toEqual({
+      name: 'Ombor',
+      lat: 41.123457,
+      lng: 69,
+      radiusM: 100,
+      isBase: true,
+    });
   });
 
   it('sex hududi — markazsiz va doim baza', () => {
-    expect(sanitizeZoneInput({ name: 'Sex', radiusM: 200, lat: 1, lng: 1, isBase: false }, 'workshop').value)
-      .toEqual({ name: 'Sex', lat: null, lng: null, radiusM: 200, isBase: true });
+    expect(
+      sanitizeZoneInput(
+        { name: 'Sex', radiusM: 200, lat: 1, lng: 1, isBase: false },
+        'workshop',
+      ).value,
+    ).toEqual({
+      name: 'Sex',
+      lat: null,
+      lng: null,
+      radiusM: 200,
+      isBase: true,
+    });
   });
 });
 
@@ -91,7 +124,11 @@ describe('qaytish tekshiruvi vaqti', () => {
   it('yarim tundan o‘tgan oyna — o‘sha kechga yoziladi', () => {
     expect(isReturnCheckTime(60, '23:00')).toBe(true);
     // 2026-10-24 19:00 UTC = 25-oktabr 00:00 Toshkent → 24-oktabr kechi.
-    expect(returnCheckDay(new Date('2026-10-24T19:00:00Z'), '23:00')).toBe('2026-10-24');
-    expect(returnCheckDay(new Date('2026-10-24T16:30:00Z'), '21:00')).toBe('2026-10-24');
+    expect(returnCheckDay(new Date('2026-10-24T19:00:00Z'), '23:00')).toBe(
+      '2026-10-24',
+    );
+    expect(returnCheckDay(new Date('2026-10-24T16:30:00Z'), '21:00')).toBe(
+      '2026-10-24',
+    );
   });
 });
