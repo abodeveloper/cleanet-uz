@@ -4181,6 +4181,18 @@ ro'yxat bilan yonma-yon turardi, xaritada esa kechagi yo'l va bugungi belgi.
 Guardlar: `modules/driver-tracking/utils/vehicle-attention.spec.ts`,
 `vehicle-state.spec.ts`, `vehicle-timeline.spec.ts`, `route-playback.spec.ts`.
 
+### Davlat raqami — raqam LAVHASIDEK
+
+Bazada bo'shliqsiz (`85A141AA`), ekranda hamma joyda `PlateNumber` (web
+`components/vehicles/PlateNumber.tsx`, mobil `features/vehicles/PlateNumber.tsx`):
+oq fon, qora ramka, chapda viloyat kodi, o'ngda bayroq va «UZ» — har mavzuda
+oq (haqiqiy raqam shunday). Bo'linish BITTA qoida —
+`modules/driver-tracking/utils/plate-number.ts` → `formatPlate`
+(jismoniy `85 A 141 AA`, yuridik `01 123 ABC`, boshqasi o'zgarmaydi), matn
+ichida `vehicleTitle` («Damas · 85 A 141 AA»), xabar matnida backend
+`plateText` (bir xil qoida, test bilan). Xom `plateNumber` ni ekranga
+yozma — foydalanuvchi uni «xunuk» deb ko'rsatgan.
+
 ### Mashina ↔ haydovchi — o'zi olish, SO'ROV, rahbar SABAB bilan
 
 Foydalanuvchi: «ixtiyoriy joydan haydovchini o'zgartirib qo'yish imkoni

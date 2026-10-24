@@ -25,6 +25,7 @@ import { escapeHtml, workshopIcon } from '@/components/maps/map-markers';
 import { cn } from '@/lib/utils';
 import { getDefaultMapCenter, safeInvalidateMapSize } from '@/lib/map-utils';
 import { useTranslation } from '@/i18n';
+import { PlateNumber } from "@/components/vehicles/PlateNumber";
 
 const MAX_ZOOM = 19;
 type LatLng = [number, number];
@@ -569,13 +570,11 @@ function VehicleRow({
         </span>
         <span className="min-w-0 flex-1 space-y-1">
           <span className="flex items-center justify-between gap-2">
-            <span className="truncate text-sm font-semibold">
-              {vehicle.name}
-              {vehicle.plateNumber ? (
-                <span className="ml-1.5 font-mono text-xs font-normal text-muted-foreground">
-                  {vehicle.plateNumber}
-                </span>
-              ) : null}
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate text-sm font-semibold">
+                {vehicle.name}
+              </span>
+              <PlateNumber value={vehicle.plateNumber} />
             </span>
             {vehicle.driver ? (
               <a

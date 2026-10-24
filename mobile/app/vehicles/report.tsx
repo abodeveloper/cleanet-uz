@@ -9,6 +9,7 @@ import {
   vehicleDurationText,
   vehicleReportVerdict,
   type VehicleMonthReport,
+  vehicleTitle,
 } from '@/modules/driver-tracking';
 import {
   Card,
@@ -152,7 +153,7 @@ function VehiclesCard({ report, onOpen }: { report: VehicleMonthReport; onOpen: 
         return (
           <View key={v.id} className={index > 0 ? 'gap-1 border-t border-border pt-3' : 'gap-1'}>
             <StatRow
-              label={v.plateNumber ? `${v.name} · ${v.plateNumber}` : v.name}
+              label={vehicleTitle(v)}
               value={kmText(v.distanceKm)}
               action={
                 <IconButton

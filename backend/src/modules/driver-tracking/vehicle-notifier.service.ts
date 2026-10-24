@@ -12,8 +12,22 @@ import { actorLabelUz } from '../notifications/notification-actor';
 type VehicleRef = { id: string; name: string; plateNumber: string | null };
 type Person = { id: string; fullName: string; role?: string | null };
 
+/**
+ * Davlat raqami raqam lavhasidagidek bo'linadi (`85A141AA` → `85 A 141 AA`,
+ * yuridik shaxs `01123ABC` → `01 123 ABC`) — ekrandagi `formatPlate` bilan
+ * bir xil qoida; boshqa shakl o'zgarmaydi.
+ */
+export function plateText(raw: string): string {
+  const p = raw.replace(/[\s-]+/g, '').toUpperCase();
+  const priv = /^(\d{2})([A-Z])(\d{3})([A-Z]{2})$/.exec(p);
+  if (priv) return `${priv[1]} ${priv[2]} ${priv[3]} ${priv[4]}`;
+  const legal = /^(\d{2})(\d{3})([A-Z]{3})$/.exec(p);
+  if (legal) return `${legal[1]} ${legal[2]} ${legal[3]}`;
+  return p;
+}
+
 /** «Damas · 01 A 123 BC» — rahbar mashinani raqamidan ham taniydi. */
-const vehicleLabel = (v: VehicleRef) => (v.plateNumber ? `${v.name} · ${v.plateNumber}` : v.name);
+const vehicleLabel = (v: VehicleRef) => (v.plateNumber ? `${v.name} · ${plateText(v.plateNumber)}` : v.name);
 
 /** Toshkent vaqti «HH:MM» (Telegram/push va ilova matni uchun bir xil). */
 function clockUz(at: Date): string {

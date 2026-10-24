@@ -11,6 +11,7 @@ import {
   vehicleSpeedKmh,
   vehicleStatus,
   type VehicleFilter,
+  vehicleTitle,
 } from '@/modules/driver-tracking';
 import {
   Card,
@@ -145,7 +146,7 @@ export default function VehiclesScreen() {
                     key={v.id}
                     icon={Car}
                     iconTone={s.attention ? 'warning' : VEHICLE_TONE[s.state]}
-                    title={v.plateNumber ? `${v.name} · ${v.plateNumber}` : v.name}
+                    title={vehicleTitle(v)}
                     subtitle={[s.short, v.driver?.fullName].filter(Boolean).join(' · ')}
                     right={
                       kmh != null ? (

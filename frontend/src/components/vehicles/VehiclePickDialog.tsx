@@ -32,6 +32,7 @@ import { cn } from "@/lib/utils";
 import { useNow } from "@/hooks/useNow";
 import { useTranslation } from "@/i18n";
 import { getDriverLocation } from "./driver-location";
+import { PlateNumber } from "./PlateNumber";
 
 const NONE = "__none__";
 
@@ -309,13 +310,9 @@ function Option({
           <Icon className="size-4" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="flex items-baseline gap-2">
+          <span className="flex items-center gap-2">
             <span className="truncate text-sm font-semibold">{title}</span>
-            {badge ? (
-              <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                {badge}
-              </span>
-            ) : null}
+            <PlateNumber value={badge} />
           </span>
           <span
             className={cn(

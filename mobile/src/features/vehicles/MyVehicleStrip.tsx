@@ -12,6 +12,7 @@ import { Button, Card, Text } from '~/components/ui';
 import { useTranslation } from '~/i18n';
 import { useThemeColors } from '~/theme/ThemeProvider';
 import { IncomingRequestCard } from './IncomingRequestCard';
+import { PlateNumber } from './PlateNumber';
 import { VehiclePickSheet } from './VehiclePickSheet';
 
 /**
@@ -44,8 +45,8 @@ export function MyVehicleStrip() {
               <>
                 <Text variant="bodyStrong" numberOfLines={1}>
                   {t('vehicles.mine.current', { name: current.name })}
-                  {current.plateNumber ? ` · ${current.plateNumber}` : ''}
                 </Text>
+                <PlateNumber value={current.plateNumber} />
                 <Text variant="caption" tone="muted">
                   {t('vehicles.driverSince', { time: tashkentHm(current.since) })}
                 </Text>

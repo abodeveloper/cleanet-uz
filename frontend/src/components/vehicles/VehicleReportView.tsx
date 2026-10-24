@@ -24,6 +24,7 @@ import {
 import { MetricCard } from "@/pages/dashboard/_components";
 import { cn } from "@/lib/utils";
 import { useFormatDate, useTranslation } from "@/i18n";
+import { PlateNumber } from "./PlateNumber";
 
 const km = kmText;
 
@@ -190,11 +191,10 @@ function VehiclesTable({ report }: { report: VehicleMonthReport }) {
                 >
                   <TableCell className="whitespace-nowrap">
                     <span className="font-medium">{v.name}</span>
-                    {v.plateNumber ? (
-                      <span className="ml-2 font-mono text-xs text-muted-foreground">
-                        {v.plateNumber}
-                      </span>
-                    ) : null}
+                    <PlateNumber
+                      value={v.plateNumber}
+                      className="ml-2 align-middle"
+                    />
                     {v.archived ? (
                       <Badge variant="outline" className="ml-2">
                         {t("vehicles.report.archived")}

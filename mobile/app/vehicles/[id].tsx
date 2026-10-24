@@ -62,6 +62,7 @@ import {
   vehicleStatus,
   type TimelineItem,
   type Vehicle,
+  formatPlate,
 } from '@/modules/driver-tracking';
 import { useCompanyAllowedActions, useCompanyPermissions } from '@/modules/companies/hooks/useCompanyBranding';
 import {
@@ -267,7 +268,7 @@ export default function VehicleDetailScreen() {
     <>
       <ScreenHeader
         title={vehicle?.name ?? t('vehicles.title')}
-        subtitle={vehicle?.plateNumber ?? undefined}
+        subtitle={formatPlate(vehicle?.plateNumber)?.text}
         onBack={() => router.back()}
       />
       <Screen

@@ -142,7 +142,7 @@ export const ru: TranslationSchema = {
     noDriver: "Водитель не закреплён",
     add: "Добавить машину",
     editTitle: "Редактировать машину",
-    platePlaceholder: "Например: 01A123BC",
+    platePlaceholder: "Например: 01 A 123 BC",
     trackerIdPlaceholder: "Например: 9172231112",
     emptyHint: "Добавьте машину и подключите GPS-трекер — машина будет на карте круглосуточно, маршрут и пробег за день записываются.",
     name: "Название",

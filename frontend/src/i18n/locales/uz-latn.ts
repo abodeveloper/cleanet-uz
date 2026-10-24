@@ -140,7 +140,7 @@ export const uzLatn = {
     noDriver: "Haydovchi biriktirilmagan",
     add: "Mashina qo'shish",
     editTitle: "Mashinani tahrirlash",
-    platePlaceholder: "Masalan: 01A123BC",
+    platePlaceholder: "Masalan: 01 A 123 BC",
     trackerIdPlaceholder: "Masalan: 9172231112",
     emptyHint: "Mashinani qo'shing va unga GPS tracker ulang — mashina xaritada 24 soat ko'rinadi, bugungi yo'li va yurgan km'i yoziladi.",
     name: "Nomi",

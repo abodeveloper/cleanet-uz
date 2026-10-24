@@ -6,6 +6,7 @@ import {
   presenceCheck,
   requestApprovers,
 } from './vehicle-assignment-rules';
+import { plateText } from './vehicle-notifier.service';
 
 const car = { lat: 41.3, lng: 69.25 };
 /** Shimolga `m` metr. */
@@ -156,4 +157,12 @@ describe('rahbar almashtirishi', () => {
 it('kechasi haydovchida qoladigan mashina kun oxirida yopilmaydi', () => {
   expect(closesAtDayEnd({ keepsOvernight: true })).toBe(false);
   expect(closesAtDayEnd({ keepsOvernight: false })).toBe(true);
+});
+
+describe('xabardagi davlat raqami', () => {
+  it('ekrandagi `formatPlate` bilan bir xil bo‘linadi', () => {
+    expect(plateText('85A141AA')).toBe('85 A 141 AA');
+    expect(plateText('01123abc')).toBe('01 123 ABC');
+    expect(plateText('D0123')).toBe('D0123');
+  });
 });

@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useFormatDate, useTranslation } from "@/i18n";
+import { PlateNumber } from "./PlateNumber";
 
 /**
  * Arxivdagi mashinalar (sotilgan, ishdan chiqqan). O'chirilmagan — yo'l va
@@ -52,15 +53,11 @@ export function VehicleArchiveDialog({
               {data.map((v) => (
                 <li key={v.id} className="flex items-center gap-3 px-6 py-3">
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-baseline gap-2">
+                    <span className="flex items-center gap-2">
                       <span className="truncate text-sm font-semibold">
                         {v.name}
                       </span>
-                      {v.plateNumber ? (
-                        <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
-                          {v.plateNumber}
-                        </span>
-                      ) : null}
+                      <PlateNumber value={v.plateNumber} />
                     </span>
                     <span className="block text-xs text-muted-foreground">
                       {t("vehicles.archivedOn", {

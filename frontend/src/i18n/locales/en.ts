@@ -142,7 +142,7 @@ export const en: TranslationSchema = {
     noDriver: "No driver assigned",
     add: "Add vehicle",
     editTitle: "Edit vehicle",
-    platePlaceholder: "e.g. 01A123BC",
+    platePlaceholder: "For example: 01 A 123 BC",
     trackerIdPlaceholder: "e.g. 9172231112",
     emptyHint: "Add a vehicle and connect a GPS tracker — it will be on the map around the clock, with today's route and mileage.",
     name: "Name",

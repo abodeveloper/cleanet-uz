@@ -13,6 +13,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useTranslation } from "@/i18n";
+import { PlateNumber } from "./PlateNumber";
 
 /**
  * Mashina qo'shish / tahrirlash — DIALOG. Tahrirlashda FAQAT mashinaning
@@ -90,6 +91,10 @@ export function VehicleFormDialog({
                 maxLength={20}
                 className="font-mono"
               />
+              {/* Lavha jonli — format to'g'ri tanilganini odam darrov ko'radi. */}
+              {plate.trim() ? (
+                <PlateNumber value={plate} size="md" className="mt-2" />
+              ) : null}
             </Field>
 
             {/* Tracker faqat QO'SHISHDA va IXTIYORIY — trackersiz mashina oddiy holat. */}

@@ -41,6 +41,7 @@ import { cn } from "@/lib/utils";
 import { useFormatDate, useTranslation } from "@/i18n";
 import type { VehicleAction } from "./VehicleActionDialogs";
 import { VEHICLE_BG } from "./vehicle-marker";
+import { PlateNumber } from "./PlateNumber";
 
 /**
  * «Mashinalar» ro'yxati — tizimdagi boshqa ro'yxatlar kabi JADVAL. Har
@@ -131,9 +132,7 @@ export function VehicleTable({
                         {v.name}
                       </span>
                       {v.plateNumber ? (
-                        <span className="block font-mono text-xs text-muted-foreground">
-                          {v.plateNumber}
-                        </span>
+                        <PlateNumber value={v.plateNumber} className="mt-1" />
                       ) : null}
                     </span>
                   </span>

@@ -21,6 +21,7 @@ import { useTranslation } from '~/i18n';
 import { cn } from '~/lib/utils';
 import { useThemeColors } from '~/theme/ThemeProvider';
 import { getDriverLocation } from './driver-location';
+import { PlateNumber } from './PlateNumber';
 
 const NONE = '__none__';
 
@@ -165,7 +166,8 @@ export function VehiclePickSheet({
                 setBlocked(null);
               }}
               icon={k === 'mine' || k === 'current' ? Star : Car}
-              title={v.plateNumber ? `${v.name} · ${v.plateNumber}` : v.name}
+              title={v.name}
+              plate={v.plateNumber}
               note={pickKindText(t, v, k)}
               tone={k === 'occupied' ? 'warning' : k === 'mine' || k === 'current' ? 'primary' : 'muted'}
               tag={needsRequest(k) ? t('vehicles.mine.byRequest') : null}
@@ -216,6 +218,7 @@ function Option({
   note,
   tone = 'muted',
   tag,
+  plate,
 }: {
   selected: boolean;
   onSelect: () => void;
@@ -224,6 +227,7 @@ function Option({
   note: string;
   tone?: 'muted' | 'warning' | 'primary';
   tag?: string | null;
+  plate?: string | null;
 }) {
   const colors = useThemeColors();
   return (
@@ -251,9 +255,12 @@ function Option({
         />
       </View>
       <View className="min-w-0 flex-1 gap-0.5">
-        <Text variant="bodyStrong" numberOfLines={1}>
-          {title}
-        </Text>
+        <View className="flex-row items-center gap-2">
+          <Text variant="bodyStrong" numberOfLines={1} className="flex-shrink">
+            {title}
+          </Text>
+          <PlateNumber value={plate} />
+        </View>
         <Text variant="caption" tone={tone === 'muted' ? 'muted' : tone} numberOfLines={1}>
           {note}
         </Text>

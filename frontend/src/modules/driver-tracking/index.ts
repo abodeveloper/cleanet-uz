@@ -45,6 +45,7 @@ export {
   type VehicleState,
 } from './utils/vehicle-state';
 export { tashkentHm } from './utils/vehicle-pick';
+export { formatPlate, vehicleTitle, type PlateParts } from './utils/plate-number';
 export {
   minutesLeft,
   needsRequest,

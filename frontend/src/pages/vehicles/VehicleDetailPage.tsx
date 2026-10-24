@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import {
   PLAYBACK_SPEEDS,
+  formatPlate,
   PLAYBACK_TICK_MS,
   isIdleDay,
   nearestPointIndex,
@@ -152,7 +153,7 @@ export function VehicleDetailPage() {
     <div className="space-y-4">
       <PageHeader
         title={vehicle.name}
-        description={vehicle.plateNumber ?? undefined}
+        description={formatPlate(vehicle.plateNumber)?.text}
         icon={Car}
         action={
           <div className="flex gap-2">

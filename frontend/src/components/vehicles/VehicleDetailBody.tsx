@@ -39,6 +39,7 @@ import { VehicleEngineSection } from "./VehicleEngineSection";
 import { VehicleSection } from "./VehicleSection";
 import { VEHICLE_BG } from "./vehicle-marker";
 import { agoText, vehicleStatus } from "@/modules/driver-tracking";
+import { PlateNumber } from "./PlateNumber";
 
 const timeFmt = new Intl.DateTimeFormat("uz-UZ", {
   timeZone: "Asia/Tashkent",
@@ -268,7 +269,11 @@ export function VehicleDetailBody({
               </DeviceRow>
             ) : null}
             <DeviceRow icon={RectangleHorizontal} label={t("vehicles.plate")}>
-              <span className="font-mono">{vehicle.plateNumber ?? "—"}</span>
+              {vehicle.plateNumber ? (
+                <PlateNumber value={vehicle.plateNumber} />
+              ) : (
+                "—"
+              )}
             </DeviceRow>
           </dl>
         ) : null}

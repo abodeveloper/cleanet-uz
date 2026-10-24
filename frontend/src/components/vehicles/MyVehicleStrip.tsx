@@ -22,6 +22,7 @@ import { Card } from "@/components/ui/card";
 import { useNow } from "@/hooks/useNow";
 import { useTranslation } from "@/i18n";
 import { VehiclePickDialog } from "./VehiclePickDialog";
+import { PlateNumber } from "./PlateNumber";
 
 const timeFmt = new Intl.DateTimeFormat("uz-UZ", {
   timeZone: "Asia/Tashkent",
@@ -61,11 +62,7 @@ export function MyVehicleStrip() {
               <>
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold">
                   {t("vehicles.mine.current", { name: current.name })}
-                  {current.plateNumber ? (
-                    <span className="font-mono text-xs font-normal text-muted-foreground">
-                      {current.plateNumber}
-                    </span>
-                  ) : null}
+                  <PlateNumber value={current.plateNumber} />
                   {current.keepsOvernight ? (
                     <span className="inline-flex items-center gap-1 rounded-md bg-indigo-500/10 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700 dark:text-indigo-300">
                       <MoonStar className="size-3" />

@@ -142,7 +142,7 @@ export const uzCyrl: TranslationSchema = {
     noDriver: "Ҳайдовчи бириктирилмаган",
     add: "Машина қўшиш",
     editTitle: "Машинани таҳрирлаш",
-    platePlaceholder: "Масалан: 01A123BC",
+    platePlaceholder: "Масалан: 01 A 123 BC",
     trackerIdPlaceholder: "Масалан: 9172231112",
     emptyHint: "Машинани қўшинг ва унга GPS трекер уланг — машина харитада 24 соат кўринади, бугунги йўли ва юрган км'и ёзилади.",
     name: "Номи",
