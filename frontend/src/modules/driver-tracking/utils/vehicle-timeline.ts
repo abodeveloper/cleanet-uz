@@ -92,6 +92,21 @@ export function isIdleDay(
   return Boolean(history) && history!.distanceKm === 0 && history!.stats.movingMinutes === 0 && history!.trips.length === 0;
 }
 
+/**
+ * Mashinaning kundagi ISH VAQTI — birinchi safar boshidan oxirgi safar
+ * oxirigacha. Tracker kechasi ham signal yuboradi, shuning uchun birinchi /
+ * oxirgi NUQTA emas, HARAKAT olinadi. Safar bo'lmasa `null` (harakatsiz kun).
+ * «Dvigatel ishladi» kartasi o'rnida: u yurgan + yoniq turgan vaqt
+ * yig'indisi edi va «Dvigatel yoniq turdi» bilan farqi tushunilmasdi.
+ */
+export function dayWorkSpan(
+  history: Pick<VehicleDayHistory, 'trips'> | undefined,
+): { from: string; to: string } | null {
+  const trips = history?.trips ?? [];
+  if (trips.length === 0) return null;
+  return { from: trips[0].from, to: trips[trips.length - 1].to };
+}
+
 /** Xronologiya yig'ilganda shuncha qator ko'rinadi (web va mobil). */
 export const TIMELINE_PREVIEW = 5;
 

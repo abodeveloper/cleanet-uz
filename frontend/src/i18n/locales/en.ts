@@ -179,7 +179,7 @@ export const en: TranslationSchema = {
     device: "Device",
     lastSignal: "Last signal: {{time}} · {{ago}}",
     short: { viaPhone: "Tracker silent — via phone", moving: "Moving", idling: "Stopped, engine on", parked: "Parked", lost: "Was moving — signal lost", offline: "No signal for over a day", none: "Connecting — waiting for signal" },
-    stat: { distance: "Distance", moving: "Driving", idle: "Engine on, standing", engine: "Engine running" },
+    stat: { distance: "Distance", moving: "Driving", idle: "Engine on, standing", workSpan: "Working hours" },
     metric: { all: "Total vehicles", allSub: "All have trackers", allSubNoTracker: "Without tracker: {{count}}", moving: "Moving", movingSub: "On the road now", parked: "Parked", parkedSub: "Vehicles standing still", attention: "Need attention", attentionSub: "Signal lost or tracker never connected" },
     driverNow: "Driving now",
     nobody: "Nobody — vehicle is parked",

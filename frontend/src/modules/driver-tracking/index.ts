@@ -97,6 +97,7 @@ export {
   ZONE_EVENTS,
   buildTimeline,
   collapseTimeline,
+  dayWorkSpan,
   isIdleDay,
   shiftDay,
   splitMinutes,

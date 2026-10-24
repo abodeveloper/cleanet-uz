@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Clock,
   Gauge,
   History,
   Hourglass,
@@ -23,6 +24,7 @@ import {
   VEHICLE_HISTORY_DAYS,
   buildTimeline,
   collapseTimeline,
+  dayWorkSpan,
   isIdleDay,
   shiftDay,
   vehicleDurationText,
@@ -76,6 +78,7 @@ export function VehicleDaySection({
     vehicleDurationText(t, m ?? null);
   const timeline = history ? buildTimeline(history) : [];
   const idleDay = isIdleDay(history);
+  const workSpan = dayWorkSpan(history);
   const shown = collapseTimeline(timeline, expanded);
 
   return (
@@ -146,9 +149,11 @@ export function VehicleDaySection({
                 warn={(history?.stats.idleMinutes ?? 0) >= 30}
               />
               <Stat
-                icon={Gauge}
-                label={t("vehicles.stat.engine")}
-                value={duration(history?.stats.engineMinutes)}
+                icon={Clock}
+                label={t("vehicles.stat.workSpan")}
+                value={
+                  workSpan ? `${hm(workSpan.from)} – ${hm(workSpan.to)}` : "—"
+                }
               />
             </div>
           )}

@@ -179,7 +179,7 @@ export const uzCyrl: TranslationSchema = {
     device: "Қурилма",
     lastSignal: "Охирги сигнал: {{time}} · {{ago}}",
     short: { viaPhone: "Трекер жим — телефон орқали", moving: "Юряпти", idling: "Двигатель ёниқ, турибди", parked: "Тўхтаб турибди", lost: "Юриб турган эди — сигнал узилди", offline: "Бир суткадан бери сигнал йўқ", none: "Уланмоқда — сигнал кутилмоқда" },
-    stat: { distance: "Юргани", moving: "Йўлда", idle: "Двигатель ёниқ турди", engine: "Двигатель ишлади" },
+    stat: { distance: "Юргани", moving: "Йўлда", idle: "Двигатель ёниқ турди", workSpan: "Иш вақти" },
     metric: { all: "Жами машиналар", allSub: "Ҳаммаси трекерли", allSubNoTracker: "{{count}} таси трекерсиз", moving: "Юряпти", movingSub: "Ҳозир йўлда", parked: "Турибди", parkedSub: "Тўхтаб турган машиналар", attention: "Диққат керак", attentionSub: "Сигнал узилган ёки трекер уланмай қолган" },
     driverNow: "Ҳозир ҳайдаяпти",
     nobody: "Ҳеч ким — машина турибди",

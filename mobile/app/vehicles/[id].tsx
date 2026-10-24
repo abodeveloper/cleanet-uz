@@ -43,6 +43,7 @@ import {
   playbackFrame,
   type PlaybackSpeed,
   collapseTimeline,
+  dayWorkSpan,
   deviceNeedsAttention,
   isIdleDay,
   vehicleAttention,
@@ -148,6 +149,7 @@ export default function VehicleDetailScreen() {
   const status = vehicle ? vehicleStatus(t, vehicle, now) : null;
   const position = vehicle ? vehiclePosition(vehicle) : null;
   const h = history.data;
+  const workSpan = dayWorkSpan(h);
   const routePoints = h?.points ?? [];
   const frame = playIndex != null ? playbackFrame(routePoints, playIndex) : null;
   const playActive = playIndex != null;
@@ -447,7 +449,10 @@ export default function VehicleDetailScreen() {
                       value={duration(h?.stats.idleMinutes)}
                       tone={(h?.stats.idleMinutes ?? 0) >= 30 ? 'warning' : 'default'}
                     />
-                    <MetricCard label={t('vehicles.stat.engine')} value={duration(h?.stats.engineMinutes)} />
+                    <MetricCard
+                      label={t('vehicles.stat.workSpan')}
+                      value={workSpan ? `${tashkentHm(workSpan.from)} – ${tashkentHm(workSpan.to)}` : '—'}
+                    />
                   </MetricGrid>
                 )}
 

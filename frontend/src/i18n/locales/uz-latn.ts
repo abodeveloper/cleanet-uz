@@ -177,7 +177,7 @@ export const uzLatn = {
     device: "Qurilma",
     lastSignal: "Oxirgi signal: {{time}} · {{ago}}",
     short: { viaPhone: "Tracker jim — telefon orqali", moving: "Yuryapti", idling: "Dvigatel yoniq, turibdi", parked: "To'xtab turibdi", lost: "Yurib turgan edi — signal uzildi", offline: "Bir sutkadan beri signal yo'q", none: "Ulanmoqda — signal kutilmoqda" },
-    stat: { distance: "Yurgani", moving: "Yo‘lda", idle: "Dvigatel yoniq turdi", engine: "Dvigatel ishladi" },
+    stat: { distance: "Yurgani", moving: "Yo‘lda", idle: "Dvigatel yoniq turdi", workSpan: "Ish vaqti" },
     metric: { all: "Jami mashinalar", allSub: "Hammasi trackerli", allSubNoTracker: "{{count}} tasi trackersiz", moving: "Yuryapti", movingSub: "Hozir yo'lda", parked: "Turibdi", parkedSub: "To'xtab turgan mashinalar", attention: "Diqqat kerak", attentionSub: "Signal uzilgan yoki tracker ulanmay qolgan" },
     driverNow: "Hozir haydayapti",
     nobody: "Hech kim — mashina turibdi",

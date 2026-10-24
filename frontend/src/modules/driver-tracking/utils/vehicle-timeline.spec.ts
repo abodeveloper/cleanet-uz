@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTimeline, collapseTimeline, vehiclePosition } from './vehicle-timeline';
+import { buildTimeline, collapseTimeline, vehiclePosition, dayWorkSpan } from './vehicle-timeline';
 
 describe('vehiclePosition', () => {
   const last = { lat: 1, lng: 2, speed: 0, course: null, ignition: null, recordedAt: '2026-10-22T08:00:00Z' };
@@ -37,5 +37,16 @@ describe('collapseTimeline', () => {
     expect(shown).toHaveLength(6);
     expect(shown.at(-1)).toMatchObject({ kind: 'stop', engineOn: true });
     expect(collapseTimeline(items, true)).toHaveLength(8);
+  });
+});
+
+describe('dayWorkSpan', () => {
+  it('birinchi safar boshidan oxirgi safar oxirigacha; safarsiz kun — null', () => {
+    const trip = (from: string, to: string) => ({ from, to, distanceKm: 1, maxSpeedKmh: 40 });
+    expect(
+      dayWorkSpan({ trips: [trip('2026-10-25T03:05:00Z', '2026-10-25T04:00:00Z'), trip('2026-10-25T12:00:00Z', '2026-10-25T13:40:00Z')] }),
+    ).toEqual({ from: '2026-10-25T03:05:00Z', to: '2026-10-25T13:40:00Z' });
+    expect(dayWorkSpan({ trips: [] })).toBeNull();
+    expect(dayWorkSpan(undefined)).toBeNull();
   });
 });

@@ -4185,8 +4185,11 @@ Guardlar: `modules/driver-tracking/utils/vehicle-attention.spec.ts`,
 
 Foydalanuvchi «Salt turish degani nima — tushunarsiz» degan. Ekranda:
 «Salt turish» → **«Dvigatel yoniq turdi»** (izohi: mashina joyida —
-yoqilg'i bekorga ketgan), yonidagi «Dvigatel» → «Dvigatel ishladi» (aks
-holda ikkisining farqi bilinmasdi), «Quvvat uzildi» → «Tracker quvvatdan
+yoqilg'i bekorga ketgan). Kun kartalaridagi «Dvigatel ishladi» OLIB
+TASHLANDI — u yurgan + yoniq turgan vaqt yig'indisi edi va foydalanuvchi
+«ikkovining farqi nima?» deb so'radi; o'rnida «Ish vaqti» (birinchi
+safar boshi – oxirgi safar oxiri, `dayWorkSpan`; nuqta emas — tracker
+kechasi ham yuboradi), «Quvvat uzildi» → «Tracker quvvatdan
 uzildi» (kimning quvvati — aytilmasdi), «Zaxira batareya» → «Tracker
 batareyasi». Kodda nomi eskicha (`idle`). «Onlayn / Oflayn», «Yurgani»,
 «Yo'lda», «Xronologiya», «Tebranish» — TUSHUNARLI, foydalanuvchi ularni

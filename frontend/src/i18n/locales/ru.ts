@@ -179,7 +179,7 @@ export const ru: TranslationSchema = {
     device: "Устройство",
     lastSignal: "Последний сигнал: {{time}} · {{ago}}",
     short: { viaPhone: "Трекер молчит — через телефон", moving: "Едет", idling: "Стоит, двигатель заведён", parked: "Стоит", lost: "Была в движении — сигнал пропал", offline: "Нет сигнала больше суток", none: "Подключается — ожидание сигнала" },
-    stat: { distance: "Пробег", moving: "В пути", idle: "Стоял с включённым двигателем", engine: "Двигатель работал" },
+    stat: { distance: "Пробег", moving: "В пути", idle: "Стоял с включённым двигателем", workSpan: "Время работы" },
     metric: { all: "Всего машин", allSub: "Все с трекером", allSubNoTracker: "Без трекера: {{count}}", moving: "В движении", movingSub: "Сейчас в пути", parked: "Стоят", parkedSub: "Машины на стоянке", attention: "Требуют внимания", attentionSub: "Сигнал пропал или трекер не подключился" },
     driverNow: "Сейчас за рулём",
     nobody: "Никто — машина стоит",
