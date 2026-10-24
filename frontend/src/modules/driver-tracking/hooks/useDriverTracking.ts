@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { appToast } from '@/lib/app-toast';
-import type { VehicleInput } from '../types';
+import type { VehicleEngineCommandInput, VehicleInput } from '../types';
 import { driverTrackingApi } from '../api/driver-tracking.api';
 
 /** Telefon har 30 soniyada yuboradi — xarita ham shu ritmda yangilanadi. */
@@ -133,6 +133,25 @@ export function useAssignVehicleDriver() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['driver-tracking'] });
       appToast.success('vehicles.toast.driverChanged');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useVehicleEngineCommand() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; input: VehicleEngineCommandInput }) =>
+      driverTrackingApi.vehicleEngineCommand(v.id, v.input),
+    onSuccess: (_data, v) => {
+      qc.invalidateQueries({ queryKey: ['driver-tracking'] });
+      appToast.success(
+        v.input.channel === 'sms'
+          ? 'vehicles.engine.toast.smsSaved'
+          : v.input.action === 'stop'
+            ? 'vehicles.engine.toast.stopSent'
+            : 'vehicles.engine.toast.resumeSent',
+      );
     },
     onError: appToast.fromError,
   });

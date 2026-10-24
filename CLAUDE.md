@@ -3948,6 +3948,46 @@ qilinmaydi va oyna «serverda yoqilmagan» deydi.
 Guardlar: `driver-tracking/vehicle-tracking-rules.spec.ts`, frontend
 `modules/driver-tracking/utils/vehicle-state.spec.ts`.
 
+### Dvigatelni masofadan bloklash / yoqish
+
+Tracker relesi (ST-901: sariq sim → 12/24V rele → yoqilg'i nasosi) mashinani
+o't oldirmaydigan qiladi. XAVFLI amal, shuning uchun:
+
+- **Alohida huquq** `VEHICLE_ENGINE_CONTROL` («Dvigatelni bloklash huquqi»),
+  `VEHICLE_MANAGE` dan ATAYLAB ajratilgan: default faqat rahbar, sozlamada
+  faqat menejerga (operatorga emas — dispetcherlik mashinani to'xtatishni
+  talab qilmaydi). To'rt ulash: `@RequiresAction` (`POST /vehicles/:id/engine`),
+  `canControlVehicleEngine`, `vehicleEngineControllers`, AI bilim bazasi.
+  Holatni mashinani ko'radigan HAMMA ko'radi (operator «nega o't olmayapti?»).
+- **Qaror sof funksiyada** — `driver-tracking/vehicle-engine-rules.ts`
+  (`engineCommandBlock`, `engineState`; frontend oynasi
+  `modules/driver-tracking/utils/vehicle-engine.ts`, raqamlar bir xil — guard).
+  Bloklash: sabab majburiy; tracker ulangan (5 daqiqada xabar, oflayn emas);
+  oxirgi joy 5 daqiqadan yangi; < 5 km/soat — turibdi; 5–20 — faqat ATAYLAB
+  tasdiq bilan (`confirmMoving`, o'g'irlik: svetoforda sekinlaganda); > 20 —
+  RAD (tracker o'zi ham bajarmaydi, buyruq «yuborildi» bo'lib yolg'on
+  turardi). Takror bloklash faqat javob kelmaganida. YOQISH har doim mumkin.
+- **Buyruq navbatga QO'YILMAYDI** (`noQueue`, `TraccarCommandClient`):
+  ulanganda kechikib bajarilgan bloklash mashinani noma'lum paytda, noma'lum
+  joyda to'xtatardi. Ulanmagan bo'lsa — SMS yo'li.
+- **Holat ustunda SAQLANMAYDI** — `vehicle_engine_commands` (faqat qo'shiladi,
+  yiqilgani ham `failed` bo'lib iz) ning oxirgi yiqilmagan qatoridan:
+  `stopPending` → tracker javobi (`commandResult`, `event.forward`) kelsa
+  `blocked`, 3 daqiqada kelmasa `stopNoReply` («javob bermadi», SMS bilan
+  takrorlash taklif qilinadi). Yoqish tasdiqsiz «yoqildi» DEMAYDI.
+- **SMS — teng huquqli zaxira:** oyna `940`+parol / `941`+parol buyrug'ini,
+  SIM raqamini va `sms:` havolani ko'rsatadi; «SMS yubordim» jurnalga
+  `manual` bo'lib yoziladi (`blockedSms`). Parol tizimda saqlanmaydi.
+  ST-901 GPRS orqali `S20` buyrug'ini bajarishi forumlarda turlicha —
+  haqiqiy qurilmada sinalmaguncha SMS yo'li asosiy deb hisoblansin.
+- Serverda `TRACCAR_API_TOKEN` (= Traccar `web.serviceAccountToken`) bo'sh
+  bo'lsa GPRS yopiq (`setup.engineGprs`), faqat SMS.
+- Xabar `vehicle_engine_stopped` / `_resumed` (+ `_sms` matni) — darajasiz,
+  huquq egalariga va mashinani haydayotgan haydovchiga, amal qilganga emas.
+  Kun xronologiyasida har urinish (kim, nega, natija). Mobilda faqat KO'RISH.
+Guardlar: `driver-tracking/vehicle-engine-rules.spec.ts`, frontend
+`modules/driver-tracking/utils/vehicle-engine.spec.ts`.
+
 ## Demo avatarlar — chizilgan, surat EMAS
 
 Demo korxona xodimlariga profil rasmi `modules/seed/demo-avatars.ts` dan

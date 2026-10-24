@@ -18,7 +18,8 @@ qilinadi. Ishga taxminan 10 daqiqa ketadi.
 | Servis | Vazifasi | Tashqariga ochiq |
 |---|---|---|
 | `traccar-db` | Bir martalik: o'sha Postgres ichida alohida `traccar` bazasini ochadi (baza bo'lsa, unga tegmaydi) va to'xtaydi | Yo'q |
-| `traccar` | Trackerlardan joyni qabul qiladi va backend'ga uzatadi | Ha — **5013 (TCP va UDP)** |
+| `traccar` | Tracker protokolini o'qiydi va backend'ga uzatadi | Ha — **5013 UDP** |
+| `tracker-relay` | Trackerlar ulanadigan TCP port; paketni Traccar'ga (va ixtiyoriy SinoTrack'ga) beradi | Ha — **5013 TCP** |
 
 - Traccar alohida `traccar` bazasini ishlatadi. Bu bazadagi ma'lumot
   vaqtinchalik: 7 kunda o'zi tozalanadi. Asl nusxa Cleanet bazasida
@@ -133,6 +134,69 @@ docker compose logs traccar --tail 100 | grep -i <tracker-ID>
 - **Tracker ID chiqsa, lekin Cleanet'da ko'rinmasa** — Cleanet'da
   kiritilgan Tracker ID qurilmanikiga mos emas (raqamni solishtiring) yoki
   `TRACKER_SECRET` bo'sh.
+
+---
+
+## Ikki platforma: Cleanet + SinoTrack (ixtiyoriy)
+
+ST-901 faqat **bitta** server manzilini saqlaydi (SMS `804`). Mashinani
+Cleanet'da ham, SinoTrack'ning o'z platformasida (VIP.SinoTrack.com,
+SinoTrack PRO ilovasi) ham ko'rish uchun 5013 portida **`tracker-relay`**
+turadi: u trackerdan kelgan har paketni o'zgartirmasdan Traccar'ga VA
+SinoTrack serveriga yuboradi.
+
+```
+tracker ──► tracker-relay (5013) ──► Traccar ──► Cleanet
+                                └──► 45.112.204.242:8090 (SinoTrack)
+```
+
+Yoqish — `.env` ga bitta qator va qayta ishga tushirish:
+
+```bash
+TRACKER_MIRROR=45.112.204.242:8090
+```
+
+```bash
+docker compose up -d
+docker compose logs tracker-relay --tail 5
+#   «nusxa: 45.112.204.242:8090» qatori chiqishi kerak.
+```
+
+Trackerga yuboriladigan SMS **o'zgarmaydi** (`8040000 <server-IP> 5013`).
+SinoTrack'ga kirish — qo'llanmadagidek: login — tracker ID, parol — `123456`.
+
+Bilish kerak:
+- Trackerga faqat Traccar javob beradi. **SinoTrack ilovasidan yuborilgan
+  buyruq** (masalan dvigatelni o'chirish) trackerga **yetmaydi**. SMS
+  buyruqlar avvalgidek ishlaydi.
+- SinoTrack serveri ishlamasa Cleanet'ga ta'siri yo'q. Teskarisi esa
+  bunday emas: bizning server to'xtasa SinoTrack ham ma'lumot olmaydi.
+- SinoTrack o'z signallarini (tezlik, silkinish …) o'zi yuboradi, shuning
+  uchun bir hodisa haqida ikki joydan xabar kelishi mumkin.
+- `TRACKER_MIRROR` bo'sh bo'lsa relay oddiy o'tkazgich bo'lib qoladi.
+
+---
+
+## Dvigatelni bloklash (ixtiyoriy)
+
+Cleanet'dagi «Dvigatelni bloklash» tugmasi buyruqni Traccar orqali
+trackerga yuboradi. Buning uchun backend Traccar API'siga kira olishi
+kerak — `.env` ga token qo'shing va qayta ishga tushiring:
+
+```bash
+openssl rand -hex 24          # natijani nusxalang
+nano .env                     # TRACCAR_API_TOKEN=<natija>
+docker compose up -d
+```
+
+Bir xil token Traccar'ga `WEB_SERVICE_ACCOUNT_TOKEN` bo'lib, backend'ga
+`TRACCAR_API_TOKEN` bo'lib boradi (docker-compose.yml). Traccar API'si
+(8082) tashqariga ochilmaydi. Token bo'sh bo'lsa tugma ishlayveradi, lekin
+faqat SMS yo'li bilan (`9400000` / `9410000`).
+
+Mashinada rele (tracker'ning sariq simi) ulangan bo'lishi SHART. Birinchi
+marta mashina TURGAN holda sinab ko'ring: bloklang, o't oldirib ko'ring,
+keyin yoqing. Tracker server orqali javob bermasa, SMS yo'lidan foydalaning.
 
 ---
 

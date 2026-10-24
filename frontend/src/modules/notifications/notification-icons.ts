@@ -1,5 +1,7 @@
 import {
   DoorOpen,
+  KeyRound,
+  OctagonX,
   ArrowLeftRight,
   Target,
   TrendingDown,
@@ -184,6 +186,8 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   vehicle_after_hours: Moon,
   vehicle_taken: Car,
   vehicle_driver_conflict: AlertTriangle,
+  vehicle_engine_stopped: OctagonX,
+  vehicle_engine_resumed: KeyRound,
   expense_approved: CircleCheck,
   expense_rejected: Ban,
   loss_case_resolved: Scale,
@@ -250,6 +254,8 @@ const TYPE_TONE: Partial<Record<string, NotificationTone>> = {
   vehicle_after_hours: 'danger',
   vehicle_taken: 'warning',
   vehicle_driver_conflict: 'warning',
+  vehicle_engine_stopped: 'danger',
+  vehicle_engine_resumed: 'success',
   // ——— Qizil ———
   payment_handover_rejected: 'danger',
   waiver_rejected: 'danger',

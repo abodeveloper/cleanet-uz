@@ -30,6 +30,7 @@ import { VehicleTracker } from '../../entities/vehicle-tracker.entity';
 import { Vehicle } from '../../entities/vehicle.entity';
 import { OrderQueryService } from '../orders/order-query.service';
 import { DRIVER_TRACK_RETENTION_DAYS, trackDistanceKm } from './driver-tracking-rules';
+import { VehicleEngineService } from './vehicle-engine.service';
 import { VehicleNotifier } from './vehicle-notifier.service';
 import { closeOpenVehicleShift } from './vehicle-shift';
 import {
@@ -110,6 +111,7 @@ export class VehicleTrackingService {
     private readonly tenant: TenantService,
     private readonly notifier: VehicleNotifier,
     private readonly orderQuery: OrderQueryService,
+    private readonly engine: VehicleEngineService,
   ) {}
 
   /**
@@ -123,6 +125,8 @@ export class VehicleTrackingService {
       configured: Boolean(process.env.TRACKER_SECRET),
       host: process.env.TRACKER_HOST?.trim() || null,
       port,
+      // Dvigatel buyrug'ini serverdan (GPRS) yuborish mumkinmi; yo'q bo'lsa — SMS.
+      engineGprs: this.engine.gprsReady(),
     };
   }
 
@@ -301,6 +305,10 @@ export class VehicleTrackingService {
    * va biz saqlamaydigan tur — jim tashlanadi.
    */
   async ingestTraccarEvent(body: TraccarEventForward): Promise<{ saved: boolean }> {
+    // Tracker buyruqqa javob berdi (dvigatel bloklash / yoqish) — jurnalga.
+    if (body?.event?.type === 'commandResult') {
+      return { saved: await this.engine.onCommandResult(body) };
+    }
     const ev = parseTraccarEvent(body, new Date());
     if (!ev) return { saved: false };
     const install = await this.trackerRepo.findOne({
@@ -485,14 +493,16 @@ export class VehicleTrackingService {
       order: { name: 'ASC' },
     });
     const ids = rows.map((v) => v.id);
-    const [open, trackers] = await Promise.all([
+    const [open, trackers, engines] = await Promise.all([
       this.openAssignments(companyId, ids),
       this.openTrackers(companyId, ids),
+      this.engine.engineByVehicle(companyId, ids),
     ]);
     const fallback = await this.phoneFallbacks(companyId, rows, open, trackers);
     return rows.map((v) => ({
       ...this.toView(v, open.get(v.id) ?? null, trackers.get(v.id) ?? null),
       phoneFallback: fallback.get(v.id) ?? null,
+      engine: engines.get(v.id) ?? null,
     }));
   }
 
@@ -798,6 +808,7 @@ export class VehicleTrackingService {
       relations: { driver: true },
       order: { startedAt: 'ASC' },
     });
+    const engineCommands = await this.engine.dayCommands(companyId, id, from, to);
     const split = splitRouteByDrivers(points, spans, from, to);
     const stops = findStops(points);
     const names = new Map(spans.map((a) => [a.driverId, a.driver?.fullName ?? '']));
@@ -834,6 +845,8 @@ export class VehicleTrackingService {
         lng: e.lng,
         speed: e.speed,
       })),
+      // Dvigatel bloklash / yoqish urinishlari (kim, nega, natija) — xronologiyada.
+      engineCommands,
       date,
       // Tracker aniqligi bermaydi — GPS moduli, telefon taxminidan aniq.
       distanceKm: trackDistanceKm(points.map((p) => ({ ...p, accuracy: null }))),
@@ -872,11 +885,12 @@ export class VehicleTrackingService {
   private async findView(id: string) {
     const v = await this.vehicleRepo.findOne({ where: { id } });
     if (!v) throw new NotFoundException('Mashina topilmadi');
-    const [open, trackers] = await Promise.all([
+    const [open, trackers, engine] = await Promise.all([
       this.openAssignments(v.companyId, [v.id]),
       this.openTrackers(v.companyId, [v.id]),
+      this.engine.engineFor(v.companyId, v.id),
     ]);
-    return this.toView(v, open.get(v.id) ?? null, trackers.get(v.id) ?? null);
+    return { ...this.toView(v, open.get(v.id) ?? null, trackers.get(v.id) ?? null), engine };
   }
 
   /** Mashinalarga hozir o'rnatilgan trackerlar. */

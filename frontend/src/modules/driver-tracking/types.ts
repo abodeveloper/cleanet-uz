@@ -98,6 +98,42 @@ export interface Vehicle {
    * nuqta — xaritada mashina shu yerda «telefon orqali» turadi.
    */
   phoneFallback?: { lat: number; lng: number; recordedAt: string } | null;
+  /** Dvigatel holati (oxirgi bloklash / yoqish buyrug'idan); bo'sh — buyruq bo'lmagan. */
+  engine?: VehicleEngine | null;
+}
+
+/** Backenddagi `vehicle-engine-rules.ts` → `EngineState` bilan bir xil. */
+export type VehicleEngineState =
+  | 'normal'
+  | 'stopPending'
+  | 'stopNoReply'
+  | 'blocked'
+  | 'blockedSms'
+  | 'resumePending'
+  | 'resumeNoReply';
+
+export type VehicleEngineAction = 'stop' | 'resume';
+export type VehicleEngineChannel = 'gprs' | 'sms';
+export type VehicleEngineStatus = 'sent' | 'confirmed' | 'manual' | 'failed';
+
+export interface VehicleEngine {
+  state: VehicleEngineState;
+  last: {
+    action: VehicleEngineAction;
+    channel: VehicleEngineChannel;
+    status: VehicleEngineStatus;
+    requestedAt: string;
+    byName: string | null;
+    reason: string | null;
+    confirmedAt: string | null;
+  } | null;
+}
+
+export interface VehicleEngineCommandInput {
+  action: VehicleEngineAction;
+  channel: VehicleEngineChannel;
+  reason: string | null;
+  confirmMoving: boolean;
 }
 
 export interface VehicleInput {
@@ -156,6 +192,8 @@ export interface VehicleTrackerSetup {
   configured: boolean;
   host: string | null;
   port: number;
+  /** Dvigatel buyrug'ini serverdan yuborish mumkinmi; yo'q — faqat SMS. */
+  engineGprs?: boolean;
 }
 
 export interface VehicleDayHistory {
@@ -180,6 +218,16 @@ export interface VehicleDayHistory {
   stops: { from: string; to: string; minutes: number; lat: number; lng: number; engineOn: boolean }[];
   /** Tracker hodisalari: signallar va oflayn/onlayn. */
   events: { kind: VehicleEventKind; at: string; lat: number | null; lng: number | null; speed: number | null }[];
+  /** Dvigatel bloklash / yoqish urinishlari (yiqilgani ham). */
+  engineCommands?: {
+    action: VehicleEngineAction;
+    channel: VehicleEngineChannel;
+    status: VehicleEngineStatus;
+    at: string;
+    byName: string | null;
+    reason: string | null;
+    result: string | null;
+  }[];
   distanceKm: number;
   firstAt: string | null;
   lastAt: string | null;

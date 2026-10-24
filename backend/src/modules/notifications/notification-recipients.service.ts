@@ -136,6 +136,15 @@ export class NotificationRecipientsService {
     return this.byAction(companyId, COMPANY_ACTIONS.VEHICLE_MANAGE);
   }
 
+  /**
+   * Dvigatelni bloklay / yoqa oladiganlar (`VEHICLE_ENGINE_CONTROL`) —
+   * bloklash va yoqish xabarlari shularga: kimdir mashinani to'xtatgani
+   * huquqi bor har kimga ko'rinsin.
+   */
+  async vehicleEngineControllers(companyId: string): Promise<string[]> {
+    return this.byAction(companyId, COMPANY_ACTIONS.VEHICLE_ENGINE_CONTROL);
+  }
+
   // Foydalanuvchi ismini id bo'yicha oladi (bildirishnoma matnida ishlatiladi).
   async nameById(companyId: string, userId: string): Promise<string | null> {
     return (await this.actorById(companyId, userId)).name;

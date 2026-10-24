@@ -6,7 +6,9 @@
 #   postgres — ma'lumotlar bazasi (tashqariga OCHIQ EMAS)
 #   backend  — NestJS API (tashqariga ochiq emas, faqat web orqali)
 #   web      — Caddy: HTTPS + frontend statikasi + /api proksisi
-#   traccar  — mashinalardagi GPS trackerlar shu yerga ulanadi (5013)
+#   tracker-relay — GPS trackerlar shu yerga ulanadi (5013) va u paketni
+#                   Traccar'ga (+ ixtiyoriy nusxa serveriga) beradi
+#   traccar  — tracker protokolini o'qib, backend'ga uzatadi
 # ─────────────────────────────────────────────────────────────
 name: cleanet
 
@@ -104,11 +106,15 @@ services:
     environment:
       FORWARD_HEADER: 'X-Tracker-Secret: ${TRACKER_SECRET:-}'
       EVENT_FORWARD_HEADER: 'X-Tracker-Secret: ${TRACKER_SECRET:-}'
+      # Backend trackerga buyruq (dvigatel bloklash/yoqish) shu token bilan
+      # yuboradi: Traccar API'si ichki tarmoqda, 8082 tashqariga ochilmagan.
+      WEB_SERVICE_ACCOUNT_TOKEN: ${TRACCAR_API_TOKEN:-}
       DATABASE_USER: ${DB_USERNAME}
       DATABASE_PASSWORD: ${DB_PASSWORD}
     ports:
-      # H02 protokoli (SinoTrack ST-901 va shunga o'xshashlar).
-      - '5013:5013'
+      # H02 protokoli (SinoTrack ST-901 va shunga o'xshashlar). TCP ni
+      # tracker-relay qabul qiladi va Traccar'ga ichki tarmoqdan beradi;
+      # UDP to'g'ridan-to'g'ri (ST-901 TCP ishlatadi).
       - '5013:5013/udp'
     volumes:
       - ./traccar.xml:/opt/traccar/conf/traccar.xml:ro
@@ -117,6 +123,26 @@ services:
         condition: service_completed_successfully
       backend:
         condition: service_started
+
+  # Tracker faqat BITTA server manzilini saqlaydi (SMS `804`). Mashinani
+  # SinoTrack'ning o'z platformasida ham ko'rish uchun relay har paketni
+  # Traccar'ga VA nusxa serveriga yuboradi (deploy/tracker-relay.mjs).
+  # Trackerga faqat Traccar javob beradi. TRACKER_MIRROR bo'sh bo'lsa —
+  # oddiy o'tkazgich. Batafsil: GPS-TRACKER-SERVER.md, «Ikki platforma».
+  tracker-relay:
+    image: node:22-alpine
+    restart: unless-stopped
+    command: ['node', '/relay/tracker-relay.mjs']
+    environment:
+      LISTEN_PORT: '5013'
+      PRIMARY: traccar:5013
+      MIRROR: ${TRACKER_MIRROR:-}
+    ports:
+      - '5013:5013'
+    volumes:
+      - ./tracker-relay.mjs:/relay/tracker-relay.mjs:ro
+    depends_on:
+      - traccar
 
 volumes:
   postgres_data:

@@ -7,6 +7,8 @@ import type {
   MyVehicleState,
   Vehicle,
   VehicleDayHistory,
+  VehicleEngine,
+  VehicleEngineCommandInput,
   VehicleInput,
   VehicleMonthReport,
   VehicleRules,
@@ -60,6 +62,10 @@ export const driverTrackingApi = {
   /** Mashinani boshqa haydovchiga berish; `null` — hech kim haydamayapti. */
   assignVehicleDriver: (id: string, driverId: string | null) =>
     api.post<Vehicle>(`/vehicles/${id}/driver`, { driverId }).then((r) => r.data),
+
+  /** Dvigatelni bloklash / yoqish — tekshiruv serverda (sabab kodi bilan rad etadi). */
+  vehicleEngineCommand: (id: string, input: VehicleEngineCommandInput) =>
+    api.post<VehicleEngine>(`/vehicles/${id}/engine`, input).then((r) => r.data),
 
   /** Haydovchi: hozirgi mashinam va savol berilsinmi. */
   myVehicle: () => api.get<MyVehicleState>('/vehicles/mine').then((r) => r.data),

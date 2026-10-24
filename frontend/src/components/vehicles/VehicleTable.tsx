@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import {
   agoText,
+  engineStateTone,
   matchesVehicleFilter,
   minutesSince,
   tashkentHm,
@@ -153,6 +154,13 @@ export function VehicleTable({
                   {v.last ? (
                     <span className="block text-xs text-muted-foreground">
                       {agoText(t, minutesSince(v.last.recordedAt, now))}
+                    </span>
+                  ) : null}
+                  {v.engine && engineStateTone(v.engine.state) === "danger" ? (
+                    // Bloklangan mashina ro'yxatdan ham ko'rinsin — «nega o't olmayapti?».
+                    // Javob kutilayotgani bu yerda yo'q: u hali bloklanmagan.
+                    <span className="mt-1 inline-flex rounded-md bg-destructive/10 px-1.5 py-0.5 text-[11px] font-medium text-destructive">
+                      {t("vehicles.engine.badge")}
                     </span>
                   ) : null}
                 </TableCell>

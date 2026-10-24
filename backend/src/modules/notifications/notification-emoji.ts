@@ -98,6 +98,8 @@ const TYPE_EMOJI: Record<string, string> = {
   vehicle_after_hours: '🌙',
   vehicle_taken: '🚐',
   vehicle_driver_conflict: '⚠️',
+  vehicle_engine_stopped: '⛔',
+  vehicle_engine_resumed: '🔑',
   cash_close_surplus: '➕',
   expense_approved: '✅',
   expense_rejected: '🚫',

@@ -7,6 +7,7 @@ import { User } from '../../entities/user.entity';
 import { VehicleLocationPoint } from '../../entities/vehicle-location-point.entity';
 import { VehicleAssignment } from '../../entities/vehicle-assignment.entity';
 import { VehicleDayStat } from '../../entities/vehicle-day-stat.entity';
+import { VehicleEngineCommand } from '../../entities/vehicle-engine-command.entity';
 import { VehicleEvent } from '../../entities/vehicle-event.entity';
 import { VehicleTracker } from '../../entities/vehicle-tracker.entity';
 import { Vehicle } from '../../entities/vehicle.entity';
@@ -16,13 +17,15 @@ import { DriverTrackingController } from './driver-tracking.controller';
 import { DriverTrackingScheduler } from './driver-tracking.scheduler';
 import { DriverTrackingService } from './driver-tracking.service';
 import { VehiclesController, VehicleTrackingWebhookController } from './vehicle-tracking.controller';
+import { TraccarCommandClient } from './traccar-command.client';
+import { VehicleEngineService } from './vehicle-engine.service';
 import { VehicleNotifier } from './vehicle-notifier.service';
 import { VehicleReportService } from './vehicle-report.service';
 import { VehicleTrackingService } from './vehicle-tracking.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([DriverLocationPoint, User, Vehicle, VehicleLocationPoint, VehicleAssignment, VehicleTracker, VehicleEvent, NotificationReminder, Company, VehicleDayStat]), OrdersModule, NotificationsModule],
+  imports: [TypeOrmModule.forFeature([DriverLocationPoint, User, Vehicle, VehicleLocationPoint, VehicleAssignment, VehicleTracker, VehicleEvent, NotificationReminder, Company, VehicleDayStat, VehicleEngineCommand]), OrdersModule, NotificationsModule],
   controllers: [DriverTrackingController, VehiclesController, VehicleTrackingWebhookController],
-  providers: [DriverTrackingService, VehicleTrackingService, VehicleNotifier, VehicleReportService, DriverTrackingScheduler],
+  providers: [DriverTrackingService, VehicleTrackingService, VehicleNotifier, VehicleReportService, DriverTrackingScheduler, TraccarCommandClient, VehicleEngineService],
 })
 export class DriverTrackingModule {}

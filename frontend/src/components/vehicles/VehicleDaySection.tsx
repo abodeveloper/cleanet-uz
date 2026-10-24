@@ -2,7 +2,9 @@ import {
   AlertTriangle,
   ChevronLeft,
   ChevronRight,
+  KeyRound,
   Navigation,
+  OctagonX,
   ParkingSquare,
   WifiOff,
 } from "lucide-react";
@@ -174,6 +176,27 @@ function TimelineRow({
         {item.engineOn ? (
           <span> · {t("vehicles.timeline.engineOn")}</span>
         ) : null}
+      </Row>
+    );
+  }
+  if (item.kind === "engine") {
+    const stop = item.action === "stop";
+    return (
+      <Row
+        icon={stop ? OctagonX : KeyRound}
+        time={hm(item.at)}
+        tone={item.status === "failed" ? "muted" : stop ? "warn" : "default"}
+      >
+        <span className={item.status === "failed" ? undefined : "font-medium"}>
+          {t(stop ? "vehicles.engine.timeline.stop" : "vehicles.engine.timeline.resume", {
+            name: item.byName ?? "—",
+          })}
+        </span>
+        <span className="text-muted-foreground">
+          {" "}
+          · {t(`vehicles.engine.timeline.status.${item.status}`)}
+          {item.reason ? ` · ${item.reason}` : ""}
+        </span>
       </Row>
     );
   }

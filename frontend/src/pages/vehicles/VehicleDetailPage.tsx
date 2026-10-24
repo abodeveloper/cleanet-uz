@@ -16,7 +16,7 @@ import {
 import { FleetMap } from '@/components/vehicles/FleetMap';
 import { VehicleActionDialogs, type VehicleAction } from '@/components/vehicles/VehicleActionDialogs';
 import { VehicleDetailBody } from '@/components/vehicles/VehicleDetailBody';
-import { canManageVehicles } from '@/lib/role-access';
+import { canControlVehicleEngine, canManageVehicles } from '@/lib/role-access';
 import { useAuthStore } from '@/stores/auth-store';
 import { useTranslation } from '@/i18n';
 
@@ -39,6 +39,7 @@ export function VehicleDetailPage() {
   const perms = useCompanyPermissions();
   const allowedActions = useCompanyAllowedActions();
   const canEdit = canManageVehicles(role, perms, allowedActions);
+  const canControlEngine = canControlVehicleEngine(role, perms, allowedActions);
   const { data: vehicles, isLoading, dataUpdatedAt: now } = useVehicles(true);
   const { data: live } = useDriversLive();
   const vehicle = vehicles?.find((v) => v.id === id) ?? null;
@@ -134,7 +135,9 @@ export function VehicleDetailPage() {
               onDayChange={setDay}
               canEdit={canEdit}
               canAssign={canEdit}
+              canControlEngine={canControlEngine}
               onAttachTracker={() => setAction({ kind: 'tracker', vehicle })}
+              onEngineCommand={(engineAction) => setAction({ kind: 'engine', vehicle, engineAction })}
             />
           </CardContent>
         </Card>

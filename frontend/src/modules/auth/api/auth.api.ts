@@ -172,6 +172,7 @@ export const authApi = {
         order_item_remove: serializeActionForm(data.itemRemovePermissions),
         rules_edit: serializeActionForm(data.rulesEditPermissions),
         vehicle_manage: serializeActionForm(data.vehicleManagePermissions),
+        vehicle_engine_control: serializeActionForm(data.vehicleEnginePermissions),
       },
       fieldRules: data.fieldRules,
       // O'chirilgan sxema `{rows: 0}` bo'lib ketadi — backend uni

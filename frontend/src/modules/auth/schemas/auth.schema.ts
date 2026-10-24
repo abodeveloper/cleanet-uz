@@ -225,6 +225,8 @@ export const companySettingsSchema = z
     rulesEditPermissions: actionPermissionSchema,
     /** Mashinalarni boshqarish (avtopark). */
     vehicleManagePermissions: actionPermissionSchema,
+    /** Dvigatelni masofadan bloklash / yoqish. */
+    vehicleEnginePermissions: actionPermissionSchema,
     /** Ish haqi davrini yopish — default faqat rahbar. */
     /** Buyurtma tarixi saqlash muddati. Bo'sh yoki 0 = cheksiz. */
     orderHistoryRetentionDays: z.string().refine(

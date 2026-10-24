@@ -62,3 +62,4 @@ export { VehicleAssignment } from './vehicle-assignment.entity';
 export { VehicleTracker } from './vehicle-tracker.entity';
 export { VehicleEvent } from './vehicle-event.entity';
 export { VehicleDayStat } from './vehicle-day-stat.entity';
+export { VehicleEngineCommand } from './vehicle-engine-command.entity';

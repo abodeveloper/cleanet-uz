@@ -12,6 +12,7 @@ export {
   useRestoreVehicle,
   useSaveVehicle,
   useVehicleDayHistory,
+  useVehicleEngineCommand,
   useVehicles,
   useVehicleTrackerSetup,
   useVehicleRules,
@@ -39,6 +40,14 @@ export { shiftMonth, vehicleReportVerdict } from './utils/vehicle-report';
 export { agoText, kmText, matchesVehicleFilter, vehicleDurationText, vehicleStatus } from './utils/vehicle-status';
 export type { VehicleFilter } from './utils/vehicle-status';
 export type { VehicleReportIssue, VehicleReportTone } from './utils/vehicle-report';
+export {
+  ENGINE_DEVICE_MAX_KMH,
+  engineGprsCheck,
+  engineSmsCommand,
+  engineStateTone,
+  isEngineBlocked,
+  type EngineGprsCheck,
+} from './utils/vehicle-engine';
 export {
   ALERT_EVENTS,
   VEHICLE_HISTORY_DAYS,

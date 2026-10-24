@@ -196,6 +196,57 @@ export class VehicleNotifier {
   }
 
   /**
+   * Dvigatel bloklash / yoqish buyrug'i yuborildi. Darajasiz — doim keladi:
+   * mashinani to'xtatish butun huquqli jamoaga ko'rinsin (amal qilgan
+   * odamning o'ziga emas). Haydovchiga ham — mashinasi nega o't olmayotganini
+   * bilsin. Sarlavha «yuborildi» deydi: tracker tasdig'i hali kelmagan.
+   */
+  async engineCommand(
+    companyId: string,
+    vehicle: VehicleRef,
+    action: 'stop' | 'resume',
+    channel: 'gprs' | 'sms',
+    actorId: string,
+    reason: string | null,
+    driverId: string | null,
+  ) {
+    const actor = await this.person(companyId, actorId);
+    if (!actor) return;
+    const label = vehicleLabel(vehicle);
+    const who = actorLabelUz(actor.role, actor.fullName);
+    const stop = action === 'stop';
+    const recipients = [
+      ...(await this.recipients.vehicleEngineControllers(companyId)),
+      ...(driverId ? [driverId] : []),
+    ].filter((id) => id !== actorId);
+    await this.send(
+      companyId,
+      recipients,
+      {
+        type: stop ? 'vehicle_engine_stopped' : 'vehicle_engine_resumed',
+        title: stop
+          ? `${label}: dvigatelni bloklash buyrug'i yuborildi`
+          : `${label}: dvigatelni yoqish buyrug'i yuborildi`,
+        body: [
+          `Kim: ${who}`,
+          channel === 'sms' && 'SMS orqali',
+          reason && `Sabab: ${reason}`,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        data: {
+          msg: `${stop ? 'vehicle_engine_stopped' : 'vehicle_engine_resumed'}${channel === 'sms' ? '_sms' : ''}`,
+          url: `/vehicles/${vehicle.id}`,
+          vehicle: label,
+          ...employeeData(actor),
+          ...(reason ? { reason } : {}),
+        },
+      },
+      actorId,
+    );
+  }
+
+  /**
    * Mashinani boshqa haydovchi oldi (yoki unga biriktirildi). Ajratilgan
    * haydovchiga — har doim; rahbarlarga — faqat u YO'LDA bo'lsa
    * (`roadOrders > 0`): yuklangan gilam mashinasiz qolgan bo'lishi mumkin.

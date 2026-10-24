@@ -11,7 +11,8 @@ export type CompanyActionCode =
   | "loss_resolve"
   | "expense_approve"
   | "rules_edit"
-  | "vehicle_manage";
+  | "vehicle_manage"
+  | "vehicle_engine_control";
 
 /**
  * Sozlamada tanlash mumkin bo'lgan rollar. Har amalda o'z ro'yxati:
@@ -70,6 +71,8 @@ export const ASSIGNABLE_ROLES_BY_ACTION: Record<
   rules_edit: ["manager"],
   // Avtopark: dispetcherlikni operator qiladigan korxonada unga ham.
   vehicle_manage: ["manager", "operator"],
+  // Xavfli amal: faqat menejerga berish mumkin (operatorga ATAYLAB emas).
+  vehicle_engine_control: ["manager"],
 };
 
 export function assignableRolesFor(
@@ -100,6 +103,8 @@ export const DEFAULT_ACTION_ROLES: Record<
   rules_edit: [],
   // Avtopark — ofis ishi: default rahbar va menejer.
   vehicle_manage: ["manager"],
+  // Dvigatelni bloklash — default faqat rahbar.
+  vehicle_engine_control: [],
 };
 
 /** Forma uchun bo'sh grantlar (har ikkala rol). */

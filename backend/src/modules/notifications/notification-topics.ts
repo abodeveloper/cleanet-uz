@@ -811,6 +811,18 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         who: 'Mashinalarni boshqarish huquqi borlar',
         when: 'Mashinani boshqa haydovchi olganda, oldingisining yo‘lda buyurtmalari bo‘lsa',
       },
+      {
+        id: 'vehicle_engine_stopped',
+        text: 'Mashina dvigatelini bloklash buyrug‘i yuborildi',
+        who: 'Dvigatelni bloklash huquqi borlar va mashinani haydayotgan haydovchi',
+        when: 'Kimdir mashina sahifasida dvigatelni bloklaganda (amal qilgan odamning o‘ziga emas)',
+      },
+      {
+        id: 'vehicle_engine_resumed',
+        text: 'Mashina dvigatelini yoqish buyrug‘i yuborildi',
+        who: 'Dvigatelni bloklash huquqi borlar va mashinani haydayotgan haydovchi',
+        when: 'Bloklangan dvigatel qayta yoqilganda',
+      },
     ],
   },
   {
@@ -1358,6 +1370,8 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   vehicle_after_hours: 'vehicles',
   vehicle_taken: 'vehicles',
   vehicle_driver_conflict: 'vehicles',
+  vehicle_engine_stopped: 'vehicles',
+  vehicle_engine_resumed: 'vehicles',
   money_transfer_pending: 'cashbox',
   money_transfer_confirmed: 'cashbox',
   money_transfer_rejected: 'cashbox',

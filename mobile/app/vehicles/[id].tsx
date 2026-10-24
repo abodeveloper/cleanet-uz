@@ -6,7 +6,9 @@ import {
   ArrowLeftRight,
   ChevronLeft,
   ChevronRight,
+  KeyRound,
   Navigation,
+  OctagonX,
   ParkingSquare,
   Phone,
   Radio,
@@ -17,6 +19,7 @@ import {
   VEHICLE_HISTORY_DAYS,
   agoText,
   buildTimeline,
+  engineStateTone,
   kmText,
   minutesSince,
   shiftDay,
@@ -228,6 +231,14 @@ export default function VehicleDetailScreen() {
               <Card className="gap-1">
                 <CardHeader title={t('vehicles.device')} />
                 <StatRow label={t('vehicles.trackerId')} value={vehicle.tracker.uniqueId} />
+                {vehicle.engine && vehicle.engine.state !== 'normal' ? (
+                  // Mobilda faqat KO'RINADI — bloklash/yoqish oynasi web'da (sabab, SMS yo'li).
+                  <StatRow
+                    label={t('vehicles.engine.title')}
+                    tone={engineStateTone(vehicle.engine.state) === 'danger' ? 'destructive' : 'warning'}
+                    value={t(`vehicles.engine.state.${vehicle.engine.state}`)}
+                  />
+                ) : null}
                 {vehicle.tracker.lastMessageAt || vehicle.tracker.offlineSince ? (
                   <StatRow
                     label={t('vehicles.health.link')}
@@ -266,17 +277,25 @@ function TimelineRow({ item }: { item: TimelineItem }) {
   const { t } = useTranslation();
   const colors = useThemeColors();
   const time =
-    item.kind === 'event' ? tashkentHm(item.at) : `${tashkentHm(item.at)}–${tashkentHm(item.to)}`;
+    item.kind === 'trip' || item.kind === 'stop'
+      ? `${tashkentHm(item.at)}–${tashkentHm(item.to)}`
+      : tashkentHm(item.at);
   const warn =
-    (item.kind === 'stop' && item.engineOn) || (item.kind === 'event' && ALERT_EVENTS.has(item.event));
+    (item.kind === 'stop' && item.engineOn) ||
+    (item.kind === 'event' && ALERT_EVENTS.has(item.event)) ||
+    (item.kind === 'engine' && item.action === 'stop' && item.status !== 'failed');
   const Icon =
     item.kind === 'trip'
       ? Navigation
       : item.kind === 'stop'
         ? ParkingSquare
-        : item.event === 'offline'
-          ? WifiOff
-          : AlertTriangle;
+        : item.kind === 'engine'
+          ? item.action === 'stop'
+            ? OctagonX
+            : KeyRound
+          : item.event === 'offline'
+            ? WifiOff
+            : AlertTriangle;
   const text =
     item.kind === 'trip'
       ? `${t('vehicles.timeline.trip', { km: String(item.distanceKm).replace('.', ',') })} · ${t(
@@ -290,7 +309,17 @@ function TimelineRow({ item }: { item: TimelineItem }) {
           ]
             .filter(Boolean)
             .join(' · ')
-        : t(`vehicles.event.${item.event}`);
+        : item.kind === 'engine'
+          ? [
+              t(item.action === 'stop' ? 'vehicles.engine.timeline.stop' : 'vehicles.engine.timeline.resume', {
+                name: item.byName ?? '—',
+              }),
+              t(`vehicles.engine.timeline.status.${item.status}`),
+              item.reason,
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          : t(`vehicles.event.${item.event}`);
   return (
     <View className="flex-row items-start gap-2.5">
       <Icon size={16} color={warn ? colors.warning : colors.mutedForeground} style={{ marginTop: 2 }} />

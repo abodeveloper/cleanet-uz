@@ -28,6 +28,7 @@ const ACTION_LABEL_KEYS: Record<string, string> = {
   order_item_remove: 'settings.company.itemRemoveRoles.title',
   rules_edit: 'settings.company.rulesEditRoles.title',
   vehicle_manage: 'settings.company.vehicleManageRoles.title',
+  vehicle_engine_control: 'settings.company.vehicleEngineRoles.title',
 };
 
 /**

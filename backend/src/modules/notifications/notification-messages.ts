@@ -215,6 +215,11 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'vehicle_taken',
   'vehicle_taken_released',
   'vehicle_driver_conflict',
+  // Dvigatelni masofadan bloklash / yoqish (huquq egalari + haydovchiga)
+  'vehicle_engine_stopped',
+  'vehicle_engine_stopped_sms',
+  'vehicle_engine_resumed',
+  'vehicle_engine_resumed_sms',
   // Ichki tartib-qoidalar yangilandi (izohli va izohsiz variant)
   'rules_updated',
   'rules_updated_note',

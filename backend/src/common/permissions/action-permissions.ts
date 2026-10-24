@@ -75,6 +75,14 @@ export const COMPANY_ACTIONS = {
    * doim o'zi tanlaydi.
    */
   VEHICLE_MANAGE: 'vehicle_manage',
+  /**
+   * Dvigatelni masofadan bloklash va qayta yoqish (tracker relesi orqali).
+   * Mashinani boshqarishdan ATAYLAB alohida: bu yo'ldagi mashinani to'xtatib
+   * qo'yishi mumkin bo'lgan amal, uni kim bajara olishini rahbar alohida
+   * hal qiladi. Default faqat rahbar; menejerga berish mumkin. Bloklash va
+   * yoqish xabarlari ham shu huquq egalariga boradi.
+   */
+  VEHICLE_ENGINE_CONTROL: 'vehicle_engine_control',
 } as const;
 
 export type CompanyActionCode =
@@ -132,6 +140,12 @@ export const COMPANY_ACTION_CATALOG: Record<
     // qiladigan korxonada sozlamadan unga ham beriladi.
     defaultRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
     assignableRoles: [UserRole.MANAGER, UserRole.OPERATOR],
+  },
+  [COMPANY_ACTIONS.VEHICLE_ENGINE_CONTROL]: {
+    // Xavfli amal — default faqat rahbar. Operatorga ATAYLAB berilmaydi:
+    // dispetcherlik mashinani to'xtatish huquqini talab qilmaydi.
+    defaultRoles: [UserRole.COMPANY_ADMIN],
+    assignableRoles: [UserRole.MANAGER],
   },
   [COMPANY_ACTIONS.EXPENSE_APPROVE]: {
     // Default bugungi xatti-harakat: faqat rahbar tasdiqlaydi.

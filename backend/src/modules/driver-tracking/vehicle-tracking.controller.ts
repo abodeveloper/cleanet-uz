@@ -37,6 +37,13 @@ import { ActionPermissionGuard } from '../../common/guards/action-permission.gua
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import type { TraccarEventForward, TraccarForward } from './vehicle-tracking-rules';
+import {
+  ENGINE_ACTIONS,
+  ENGINE_CHANNELS,
+  type EngineAction,
+  type EngineChannel,
+} from './vehicle-engine-rules';
+import { VehicleEngineService } from './vehicle-engine.service';
 import { VehicleReportService } from './vehicle-report.service';
 import { VehicleTrackingService } from './vehicle-tracking.service';
 
@@ -112,6 +119,27 @@ class VehicleRulesDto {
   speedLimit: SpeedLimitDto;
 }
 
+class EngineCommandDto {
+  @IsIn(ENGINE_ACTIONS)
+  action: EngineAction;
+
+  /** `sms` — xodim buyruqni o'zi SMS bilan yubordi va shuni qayd etadi. */
+  @IsOptional()
+  @IsIn(ENGINE_CHANNELS)
+  channel?: EngineChannel;
+
+  /** Bloklashda majburiy (tekshiruv servisda — sabab kodi bilan). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  reason?: string | null;
+
+  /** Sekin yurayotgan mashinani bloklashga ATAYLAB rozilik. */
+  @IsOptional()
+  @IsBoolean()
+  confirmMoving?: boolean;
+}
+
 class ReportQueryDto {
   @Matches(/^\d{4}-(0[1-9]|1[0-2])$/)
   month: string;
@@ -170,6 +198,7 @@ export class VehiclesController {
   constructor(
     private readonly vehicles: VehicleTrackingService,
     private readonly reports: VehicleReportService,
+    private readonly engine: VehicleEngineService,
   ) {}
 
   @Get()
@@ -253,6 +282,31 @@ export class VehiclesController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.vehicles.assignDriver(id, dto.driverId ?? null, user.userId);
+  }
+
+  /**
+   * Dvigatelni masofadan bloklash / yoqish — ALOHIDA huquq
+   * (`VEHICLE_ENGINE_CONTROL`, default faqat rahbar). Mashina turganini,
+   * tracker ulanganini va sababni server tekshiradi.
+   */
+  @Post(':id/engine')
+  @RequiresAction(COMPANY_ACTIONS.VEHICLE_ENGINE_CONTROL)
+  @ApiOperation({ summary: 'Dvigatelni bloklash yoki qayta yoqish (jurnalga yoziladi)' })
+  engineCommand(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: EngineCommandDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.engine.command(
+      id,
+      {
+        action: dto.action,
+        channel: dto.channel ?? 'gprs',
+        reason: dto.reason ?? null,
+        confirmMoving: dto.confirmMoving,
+      },
+      user.userId,
+    );
   }
 
   /** O'chirish YO'Q — arxiv: yo'l va haydovchilar tarixi qoladi. */

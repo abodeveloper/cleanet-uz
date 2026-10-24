@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { useFormatDate, useTranslation } from "@/i18n";
 import { VehicleDaySection } from "./VehicleDaySection";
 import { VehicleDriverSection } from "./VehicleDriverSection";
+import { VehicleEngineSection } from "./VehicleEngineSection";
 import { VEHICLE_BG } from "./vehicle-marker";
 import { agoText, vehicleStatus } from "@/modules/driver-tracking";
 
@@ -40,7 +41,9 @@ export function VehicleDetailBody({
   onDayChange,
   canEdit,
   canAssign,
+  canControlEngine,
   onAttachTracker,
+  onEngineCommand,
 }: {
   vehicle: Vehicle;
   now: number;
@@ -54,7 +57,10 @@ export function VehicleDetailBody({
   canEdit: boolean;
   /** Haydovchini almashtirish — mashinani ko'radigan hamma (operator ham). */
   canAssign: boolean;
+  /** Dvigatelni bloklash / yoqish huquqi (`vehicle_engine_control`). */
+  canControlEngine: boolean;
   onAttachTracker: () => void;
+  onEngineCommand: (action: "stop" | "resume") => void;
 }) {
   const { t } = useTranslation();
   const { formatDateAbsolute, formatDateTime } = useFormatDate();
@@ -140,6 +146,14 @@ export function VehicleDetailBody({
         history={history}
         canAssign={canAssign}
       />
+
+      {tracker ? (
+        <VehicleEngineSection
+          vehicle={vehicle}
+          canControl={canControlEngine}
+          onCommand={onEngineCommand}
+        />
+      ) : null}
 
       <Section title={t("vehicles.device")}>
         <dl className="space-y-1.5 text-sm">
@@ -319,7 +333,8 @@ function Step({
   );
 }
 
-function CommandLine({ value }: { value: string }) {
+/** SMS buyrug'i — to'liq ko'rinadi, bosilsa nusxalanadi (dvigatel oynasi ham ishlatadi). */
+export function CommandLine({ value }: { value: string }) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const copy = async () => {

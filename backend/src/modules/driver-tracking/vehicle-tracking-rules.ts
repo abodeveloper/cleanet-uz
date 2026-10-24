@@ -255,7 +255,14 @@ export interface TraccarEventForward {
     eventTime?: unknown;
     attributes?: { alarm?: unknown } | null;
   } | null;
-  position?: { latitude?: unknown; longitude?: unknown; speed?: unknown; fixTime?: unknown } | null;
+  position?: {
+    latitude?: unknown;
+    longitude?: unknown;
+    speed?: unknown;
+    fixTime?: unknown;
+    /** `commandResult` hodisasida tracker javobi — `result`. */
+    attributes?: { result?: unknown } | null;
+  } | null;
   device?: { uniqueId?: unknown } | null;
 }
 

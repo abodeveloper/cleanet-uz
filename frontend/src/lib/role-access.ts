@@ -721,6 +721,19 @@ export function canManageVehicles(
 }
 
 /**
+ * Dvigatelni masofadan bloklash / yoqish — ALOHIDA sozlanadigan amal
+ * (`vehicle_engine_control`, default faqat rahbar). Holatni ko'rish bu
+ * huquq EMAS — mashinani ko'radigan hamma ko'radi.
+ */
+export function canControlVehicleEngine(
+  role: UserRole | undefined,
+  perms?: ActionPermissions,
+  allowedActions?: AllowedActions,
+): boolean {
+  return canDoAction(role, 'vehicle_engine_control', perms, allowedActions);
+}
+
+/**
  * Qo'ng'iroq qilib buyurtma ochadiganlar — qo'ng'iroqlar bo'limi bilan bir
  * xil rollar (rahbar, menejer, operator).
  */
