@@ -36,6 +36,8 @@ function readAll(): string {
     join(SRC, 'modules/payments/waiver-requests.service.ts'),
     // Mijozning botdagi bahosi (`CUSTOMER_RATED`) — mijoz boti yozadi.
     join(SRC, 'modules/telegram-bot/customer-rating.service.ts'),
+    // Haydovchi mijozga yetib keldi (`DRIVER_ARRIVED`) — joydan, tizim yozadi.
+    join(SRC, 'modules/driver-tracking/order-visit.service.ts'),
   ]
     .map((abs) => readFileSync(abs, 'utf8'))
     .join('\n');

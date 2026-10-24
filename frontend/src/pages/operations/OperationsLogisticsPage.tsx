@@ -55,6 +55,7 @@ import {
   type LogisticsOrderCard,
   type LogisticsReport,
 } from "@/modules/operations";
+import { boardVisitLabel } from "@/modules/driver-tracking";
 import { formatTimeOf } from "@/modules/attendance";
 import { formatRemaining } from "@/modules/notifications/lib/notification-format";
 import { ordersApi } from "@/modules/orders/api/orders.api";
@@ -169,6 +170,7 @@ function OrderCard({
   const since = minutesSince(order.since, now);
   const w = when(order, now);
   const issue = attention ? attentionCardNote(attention, t, duration) : null;
+  const visitLabel = boardVisitLabel(t, order.visit, now);
 
   return (
     <div
@@ -231,6 +233,23 @@ function OrderCard({
               {stepLabel(t, order)}
               {since != null ? <span className="font-normal text-muted-foreground"> · {duration(since)}</span> : null}
             </span>
+            {visitLabel ? (
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-medium",
+                  visitLabel.tone === "ok"
+                    ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                    : "bg-amber-500/10 text-amber-800 dark:text-amber-300",
+                )}
+              >
+                {visitLabel.tone === "ok" ? (
+                  <MapPin className="size-3" />
+                ) : (
+                  <AlertTriangle className="size-3" />
+                )}
+                {visitLabel.text}
+              </span>
+            ) : null}
             {order.urgency === "overdue" && !attention ? (
               <span className="font-medium text-red-600 dark:text-red-400">{t(`${L}.overdueBadge`)}</span>
             ) : null}

@@ -43,6 +43,7 @@ export function activityTypeIcon(type: string): LucideIcon {
     case 'delivery_started':
       return Truck;
     case 'en_route_confirmed':
+    case 'driver_arrived':
       return MapPin;
     case 'order_items_added':
     case 'pickup_items_recorded':

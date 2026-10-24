@@ -164,6 +164,16 @@ export function useVehicleEngineCommand() {
   });
 }
 
+/** Buyurtma tashrifi — jonli bosqichda har daqiqa (skaner ham daqiqada ishlaydi). */
+export function useOrderVisits(orderId: string | null, enabled: boolean) {
+  return useQuery({
+    queryKey: ['driver-tracking', 'order-visits', orderId],
+    queryFn: () => driverTrackingApi.orderVisits(orderId!),
+    enabled: Boolean(orderId) && enabled,
+    refetchInterval: 60_000,
+  });
+}
+
 const MY_VEHICLE_KEY = ['driver-tracking', 'mine'] as const;
 
 export function useMyVehicle(enabled: boolean) {

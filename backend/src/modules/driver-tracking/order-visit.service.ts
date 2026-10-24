@@ -1,0 +1,426 @@
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Between, DataSource, IsNull, LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
+import { TenantContext } from '../../common/context/tenant.context';
+import { OrderActivityType } from '../../common/enums';
+import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
+import { TenantService } from '../../common/services/tenant.service';
+import { DriverLocationPoint } from '../../entities/driver-location-point.entity';
+import { OrderVisit } from '../../entities/order-visit.entity';
+import { VehicleAssignment } from '../../entities/vehicle-assignment.entity';
+import { VehicleLocationPoint } from '../../entities/vehicle-location-point.entity';
+import { Vehicle } from '../../entities/vehicle.entity';
+import {
+  VISIT_RADIUS_M,
+  detectVisit,
+  distanceM,
+  isVisitMismatch,
+  liveVisitStep,
+  pointAt,
+  suggestStop,
+  type LatLng,
+  type VisitLeg,
+  type VisitPoint,
+} from './order-visit-rules';
+
+/** Jonli joy shundan eski bo'lsa — hozir qayerdaligini bilmaymiz. */
+const LIVE_FIX_MAX_AGE_MS = 3 * 60_000;
+/** Telefon aniqligi shundan yomon — tashrifga yaramaydi (Wi-Fi/antenna taxmini). */
+const PHONE_MAX_ACCURACY_M = 100;
+/** Yakuniy hisob amal (`oldim` / `topshirdim`) dan shuncha keyin — haydovchi ketgani ham ko'rinsin. */
+const FINALIZE_AFTER_MS = 30 * 60_000;
+/** Yo'lga chiqish vaqti yo'q eski buyurtmada oyna amal paytidan shuncha oldin boshlanadi. */
+const FALLBACK_WINDOW_MS = 3 * 3600_000;
+
+interface LegRow {
+  orderId: string;
+  companyId: string;
+  leg: VisitLeg;
+  driverId: string;
+  from: Date | null;
+  actionAt: Date | null;
+  target: LatLng | null;
+}
+
+interface Track {
+  points: VisitPoint[];
+  source: 'tracker' | 'phone' | null;
+  vehicleId: string | null;
+}
+
+/**
+ * Haydovchining mijozga tashrifi (`order_visits`): jonli skaner va yakuniy
+ * hisob. Qaror sof qoidalarda (`order-visit-rules.ts`), bu yerda faqat joy
+ * manbai va yozuv.
+ *
+ * Joy manbai — `vehicleCoversDriver` bilan bir xil mantiq: haydovchi
+ * mashinada bo'lsa tracker, aks holda telefon. Ikkalasi ham bo'lmasa
+ * tashrif ham yo'q — taxmin qilinmaydi.
+ */
+@Injectable()
+export class OrderVisitService {
+  private readonly logger = new Logger(OrderVisitService.name);
+
+  constructor(
+    @InjectRepository(OrderVisit)
+    private readonly visitRepo: Repository<OrderVisit>,
+    @InjectRepository(VehicleAssignment)
+    private readonly assignmentRepo: Repository<VehicleAssignment>,
+    @InjectRepository(VehicleLocationPoint)
+    private readonly vehiclePointRepo: Repository<VehicleLocationPoint>,
+    @InjectRepository(DriverLocationPoint)
+    private readonly phonePointRepo: Repository<DriverLocationPoint>,
+    @InjectRepository(Vehicle)
+    private readonly vehicleRepo: Repository<Vehicle>,
+    private readonly dataSource: DataSource,
+    private readonly tenant: TenantService,
+    private readonly activity: OrderActivityLogService,
+  ) {}
+
+  // ── Jonli skaner (har daqiqa, barcha korxonalar) ──────────────────
+
+  /**
+   * Yo'lda turgan bosqichlar: olib kelish (yo'lga chiqdi, hali «Mashinaga
+   * oldim» emas) va yetkazish (yo'lga chiqdi, hali topshirmagan). Mijoz
+   * nuqtasi bo'lmasa jonli aniqlab bo'lmaydi — o'tkaziladi.
+   */
+  async scanLive(now = new Date()): Promise<number> {
+    const rows: Array<Record<string, unknown>> = await this.dataSource.query(
+      `SELECT o.id, o.company_id, o.driver_id, o.delivery_driver_id,
+              o.pickup_en_route_at, o.pickup_in_van_at, o.delivery_en_route_at, o.delivered_at,
+              c.location_lat, c.location_lng
+         FROM orders o
+         JOIN customers c ON c.id = o.customer_id
+        WHERE o.cancelled_at IS NULL
+          AND c.location_lat IS NOT NULL AND c.location_lng IS NOT NULL
+          AND (
+            (o.pickup_en_route_at > $1 AND o.pickup_in_van_at IS NULL AND o.driver_id IS NOT NULL)
+            OR (o.delivery_en_route_at > $1 AND o.delivered_at IS NULL AND o.delivery_driver_id IS NOT NULL)
+          )`,
+      [new Date(now.getTime() - 12 * 3600_000)],
+    );
+    let changed = 0;
+    for (const r of rows) {
+      const delivery = r.delivery_en_route_at != null && r.delivered_at == null && r.delivery_driver_id != null;
+      const leg: LegRow = {
+        orderId: String(r.id),
+        companyId: String(r.company_id),
+        leg: delivery ? 'delivery' : 'pickup',
+        driverId: String(delivery ? r.delivery_driver_id : r.driver_id),
+        from: null,
+        actionAt: null,
+        target: { lat: Number(r.location_lat), lng: Number(r.location_lng) },
+      };
+      try {
+        if (await this.liveStep(leg, now)) changed += 1;
+      } catch (err) {
+        this.logger.error(`Jonli tashrif tekshiruvi yiqildi (${leg.orderId}): ${String(err)}`);
+      }
+    }
+    return changed;
+  }
+
+  private async liveStep(leg: LegRow, now: Date): Promise<boolean> {
+    const pos = await this.livePosition(leg.companyId, leg.driverId, now);
+    if (!pos || !leg.target) return false;
+    const visit = await this.visitRepo.findOne({ where: { orderId: leg.orderId, leg: leg.leg } });
+    if (visit?.finalizedAt) return false;
+    const inside = distanceM(pos, leg.target) <= VISIT_RADIUS_M;
+    const step = liveVisitStep({
+      inside,
+      arrivedAt: visit?.arrivedAt ?? null,
+      confirmedAt: visit?.confirmedAt ?? null,
+      leftAt: visit?.leftAt ?? null,
+      at: pos.at,
+    });
+    if (step === 'none') return false;
+    const base = {
+      companyId: leg.companyId,
+      orderId: leg.orderId,
+      leg: leg.leg,
+      driverId: leg.driverId,
+      vehicleId: pos.vehicleId,
+      source: pos.source,
+    };
+    if (step === 'arrive') {
+      await this.upsert(base, { arrivedAt: pos.at, leftAt: null });
+      return true;
+    }
+    if (step === 'reset') {
+      await this.upsert(base, { arrivedAt: null });
+      return true;
+    }
+    if (step === 'leave') {
+      await this.upsert(base, { leftAt: pos.at });
+      return true;
+    }
+    // confirm — bir marta: shart bazada (`confirmed_at IS NULL`), ikki jarayon ikki marta yozmasin.
+    const res = await this.visitRepo
+      .createQueryBuilder()
+      .update()
+      .set({ confirmedAt: now })
+      .where('order_id = :o AND leg = :l AND confirmed_at IS NULL', { o: leg.orderId, l: leg.leg })
+      .execute();
+    if (res.affected) {
+      await this.logArrived(leg, visit!.arrivedAt!, distanceM(pos, leg.target), pos.source, false);
+    }
+    return true;
+  }
+
+  // ── Yakuniy hisob (har 5 daqiqa) ──────────────────────────────────
+
+  /**
+   * Amal bosilganiga 30 daqiqa o'tgan bosqichlar — nuqtalardan aniq hisob:
+   * tashrif, amal paytidagi masofa va (mijoz joyi yo'q bo'lsa) taklif.
+   * Bir marta (`finalized_at`); oxirgi 48 soat.
+   */
+  async finalizeDue(now = new Date()): Promise<number> {
+    const rows: Array<Record<string, unknown>> = await this.dataSource.query(
+      `SELECT o.id, o.company_id, o.driver_id, o.delivery_driver_id,
+              o.pickup_en_route_at, o.pickup_in_van_at, o.delivery_en_route_at, o.delivered_at,
+              c.location_lat, c.location_lng,
+              vp.finalized_at AS pickup_done, vd.finalized_at AS delivery_done
+         FROM orders o
+         JOIN customers c ON c.id = o.customer_id
+         LEFT JOIN order_visits vp ON vp.order_id = o.id AND vp.leg = 'pickup'
+         LEFT JOIN order_visits vd ON vd.order_id = o.id AND vd.leg = 'delivery'
+        WHERE (o.pickup_in_van_at BETWEEN $1 AND $2 AND o.driver_id IS NOT NULL AND vp.finalized_at IS NULL)
+           OR (o.delivered_at BETWEEN $1 AND $2 AND o.delivery_driver_id IS NOT NULL AND vd.finalized_at IS NULL)`,
+      [new Date(now.getTime() - 48 * 3600_000), new Date(now.getTime() - FINALIZE_AFTER_MS)],
+    );
+    let done = 0;
+    for (const r of rows) {
+      const target =
+        r.location_lat != null && r.location_lng != null
+          ? { lat: Number(r.location_lat), lng: Number(r.location_lng) }
+          : null;
+      const legs: LegRow[] = [];
+      if (r.pickup_in_van_at && r.driver_id && !r.pickup_done) {
+        legs.push({
+          orderId: String(r.id),
+          companyId: String(r.company_id),
+          leg: 'pickup',
+          driverId: String(r.driver_id),
+          from: (r.pickup_en_route_at as Date | null) ?? null,
+          actionAt: r.pickup_in_van_at as Date,
+          target,
+        });
+      }
+      if (r.delivered_at && r.delivery_driver_id && !r.delivery_done) {
+        legs.push({
+          orderId: String(r.id),
+          companyId: String(r.company_id),
+          leg: 'delivery',
+          driverId: String(r.delivery_driver_id),
+          from: (r.delivery_en_route_at as Date | null) ?? null,
+          actionAt: r.delivered_at as Date,
+          target,
+        });
+      }
+      for (const leg of legs) {
+        try {
+          await this.finalizeLeg(leg);
+          done += 1;
+        } catch (err) {
+          this.logger.error(`Tashrif yakuniy hisobi yiqildi (${leg.orderId}): ${String(err)}`);
+        }
+      }
+    }
+    return done;
+  }
+
+  private async finalizeLeg(leg: LegRow): Promise<void> {
+    const actionAt = new Date(leg.actionAt!);
+    const from = leg.from ? new Date(leg.from) : new Date(actionAt.getTime() - FALLBACK_WINDOW_MS);
+    const to = new Date(actionAt.getTime() + FINALIZE_AFTER_MS);
+    const track = await this.track(leg.companyId, leg.driverId, from, to);
+    const visit = leg.target ? detectVisit(track.points, leg.target) : null;
+    const actionPoint = pointAt(track.points, actionAt);
+    const actionDistanceM =
+      leg.target && actionPoint ? Math.round(distanceM(actionPoint, leg.target)) : null;
+    // Mijoz joyi yo'q — haydovchi «oldim» paytida turgan joyni TAKLIF (o'zi yozilmaydi).
+    const suggest = !leg.target ? suggestStop(track.points, actionAt) : null;
+    const existing = await this.visitRepo.findOne({ where: { orderId: leg.orderId, leg: leg.leg } });
+    await this.upsert(
+      {
+        companyId: leg.companyId,
+        orderId: leg.orderId,
+        leg: leg.leg,
+        driverId: leg.driverId,
+        vehicleId: track.vehicleId,
+        source: track.source,
+      },
+      {
+        arrivedAt: visit?.arrivedAt ?? null,
+        leftAt: visit?.leftAt ?? null,
+        minDistanceM: visit?.minDistanceM ?? null,
+        actionAt,
+        actionDistanceM,
+        suggestLat: suggest?.lat ?? null,
+        suggestLng: suggest?.lng ?? null,
+        finalizedAt: new Date(),
+        ...(visit && !existing?.confirmedAt ? { confirmedAt: new Date() } : {}),
+      },
+    );
+    // Jonli skaner ko'rmagan (nuqtalar kechikib kelgan) tashrif ham jurnalda dalil bo'lsin —
+    // lekin KECH: mijozga «yetib keldi» endi yuborilmaydi.
+    if (visit && !existing?.confirmedAt) {
+      await this.logArrived(leg, visit.arrivedAt, visit.minDistanceM, track.source, true);
+    }
+  }
+
+  // ── Ko'rinish (buyurtma sahifasi) ─────────────────────────────────
+
+  async forOrder(orderId: string) {
+    const companyId = this.tenant.requireCompanyId();
+    const rows: Array<Record<string, unknown>> = await this.dataSource.query(
+      `SELECT o.id, c.location_lat, c.location_lng, c.id AS customer_id
+         FROM orders o JOIN customers c ON c.id = o.customer_id
+        WHERE o.id = $1 AND o.company_id = $2`,
+      [orderId, companyId],
+    );
+    if (rows.length === 0) throw new NotFoundException('Buyurtma topilmadi');
+    const customerHasLocation = rows[0].location_lat != null && rows[0].location_lng != null;
+    const visits = await this.visitRepo.find({ where: { orderId, companyId }, order: { createdAt: 'ASC' } });
+    return {
+      customerId: String(rows[0].customer_id),
+      customerHasLocation,
+      visits: visits.map((v) => ({
+        id: v.id,
+        leg: v.leg as VisitLeg,
+        vehicleId: v.vehicleId,
+        source: v.source as 'tracker' | 'phone' | null,
+        arrivedAt: v.confirmedAt ? (v.arrivedAt?.toISOString() ?? null) : null,
+        leftAt: v.confirmedAt ? (v.leftAt?.toISOString() ?? null) : null,
+        minDistanceM: v.minDistanceM,
+        actionAt: v.actionAt?.toISOString() ?? null,
+        actionDistanceM: v.actionDistanceM,
+        finalized: Boolean(v.finalizedAt),
+        // Hukm emas — dalil: amal paytida uzoqda va tashrif topilmadi.
+        mismatch: isVisitMismatch(v),
+        suggest:
+          !customerHasLocation && v.suggestLat != null && v.suggestLng != null
+            ? { lat: v.suggestLat, lng: v.suggestLng }
+            : null,
+      })),
+    };
+  }
+
+  // ── Yordamchilar ──────────────────────────────────────────────────
+
+  private async upsert(
+    base: Pick<OrderVisit, 'companyId' | 'orderId' | 'leg' | 'driverId' | 'vehicleId' | 'source'>,
+    patch: Partial<OrderVisit>,
+  ) {
+    await this.visitRepo
+      .createQueryBuilder()
+      .insert()
+      .values({ ...base, ...patch })
+      .orUpdate(
+        [
+          'driver_id',
+          'vehicle_id',
+          'source',
+          ...Object.keys(patch).map((k) => k.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)),
+          'updated_at',
+        ],
+        ['order_id', 'leg'],
+      )
+      .execute();
+  }
+
+  /** Hozirgi joy: ishlayotgan mashina trackeri, aks holda telefon (3 daqiqadan yangi). */
+  private async livePosition(companyId: string, driverId: string, now: Date) {
+    const fresh = new Date(now.getTime() - LIVE_FIX_MAX_AGE_MS);
+    const open = await this.assignmentRepo.findOne({
+      where: { companyId, driverId, endedAt: IsNull() },
+      select: ['id', 'vehicleId'],
+    });
+    if (open) {
+      const v = await this.vehicleRepo.findOne({
+        where: { id: open.vehicleId },
+        select: ['id', 'lastLat', 'lastLng', 'lastFixAt'],
+      });
+      if (v?.lastFixAt && v.lastLat != null && v.lastLng != null && v.lastFixAt >= fresh) {
+        return { lat: v.lastLat, lng: v.lastLng, at: v.lastFixAt, source: 'tracker' as const, vehicleId: v.id };
+      }
+    }
+    const p = await this.phonePointRepo.findOne({
+      where: { companyId, userId: driverId, recordedAt: MoreThanOrEqual(fresh) },
+      order: { recordedAt: 'DESC' },
+    });
+    if (!p || (p.accuracy != null && p.accuracy > PHONE_MAX_ACCURACY_M)) return null;
+    return { lat: p.lat, lng: p.lng, at: p.recordedAt, source: 'phone' as const, vehicleId: null };
+  }
+
+  /** Oraliqdagi barcha joy nuqtalari: haydovchi haydagan mashinalar trackeri + telefoni. */
+  private async track(companyId: string, driverId: string, from: Date, to: Date): Promise<Track> {
+    const spans = await this.assignmentRepo.find({
+      where: [
+        { companyId, driverId, startedAt: LessThanOrEqual(to), endedAt: IsNull() },
+        { companyId, driverId, startedAt: LessThanOrEqual(to), endedAt: MoreThanOrEqual(from) },
+      ],
+      select: ['id', 'vehicleId', 'startedAt', 'endedAt'],
+    });
+    const points: VisitPoint[] = [];
+    let vehicleId: string | null = null;
+    for (const s of spans) {
+      const a = s.startedAt > from ? s.startedAt : from;
+      const b = s.endedAt && s.endedAt < to ? s.endedAt : to;
+      const rows = await this.vehiclePointRepo.find({
+        where: { companyId, vehicleId: s.vehicleId, recordedAt: Between(a, b) },
+        select: ['lat', 'lng', 'speed', 'recordedAt'],
+        order: { recordedAt: 'ASC' },
+      });
+      if (rows.length > 0 && !vehicleId) vehicleId = s.vehicleId;
+      points.push(...rows.map((p) => ({ lat: p.lat, lng: p.lng, speed: p.speed, recordedAt: p.recordedAt })));
+    }
+    const fromTracker = points.length > 0;
+    const phone = await this.phonePointRepo.find({
+      where: { companyId, userId: driverId, recordedAt: Between(from, to) },
+      select: ['lat', 'lng', 'speed', 'accuracy', 'recordedAt'],
+      order: { recordedAt: 'ASC' },
+    });
+    points.push(
+      ...phone
+        .filter((p) => p.accuracy == null || p.accuracy <= PHONE_MAX_ACCURACY_M)
+        .map((p) => ({ lat: p.lat, lng: p.lng, speed: p.speed, recordedAt: p.recordedAt })),
+    );
+    points.sort((x, y) => x.recordedAt.getTime() - y.recordedAt.getTime());
+    return {
+      points,
+      source: fromTracker ? 'tracker' : points.length > 0 ? 'phone' : null,
+      vehicleId,
+    };
+  }
+
+  /**
+   * Buyurtma jurnaliga «Haydovchi yetib keldi» (dalil). Tizim yozadi — aktyor
+   * haydovchi. `late` — yakuniy hisobda topilgan: mijozga xabar yuborilmaydi.
+   */
+  private async logArrived(
+    leg: LegRow,
+    arrivedAt: Date,
+    distance: number,
+    source: 'tracker' | 'phone' | null,
+    late: boolean,
+  ) {
+    await TenantContext.run(
+      { companyId: leg.companyId, userId: leg.driverId, role: 'driver' },
+      () =>
+        this.activity.log({
+          orderId: leg.orderId,
+          activityType: OrderActivityType.DRIVER_ARRIVED,
+          performedById: leg.driverId,
+          performedByRole: 'driver',
+          metadata: {
+            leg: leg.leg,
+            arrivedAt: arrivedAt.toISOString(),
+            distanceM: Math.round(distance),
+            source,
+            late,
+          },
+        }),
+    );
+  }
+}

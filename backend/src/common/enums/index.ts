@@ -710,6 +710,13 @@ export enum OrderActivityType {
   ON_SITE_REWASH_REQUESTED = 'on_site_rewash_requested',
   /** Joyida yuvuvchi mijozdan to‘lov oldi (kassa tasdig‘i kutadi). */
   PAYMENT_COLLECTED_BY_ON_SITE_WASHER = 'payment_collected_by_on_site_washer',
+  /**
+   * Haydovchi mijozga YETIB KELDI — tracker yoki telefon joyi mijoz
+   * nuqtasidan 150 m ichida kamida 2 daqiqa turdi (`OrderVisitService`).
+   * Tizim yozadi (tugma emas), shuning uchun nizoda dalil: «haydovchi
+   * 14:20 da kelgan». Yetkazishda mijozga «yetib keldi» xabari shundan.
+   */
+  DRIVER_ARRIVED = 'driver_arrived',
 }
 
 export enum NotificationCategory {

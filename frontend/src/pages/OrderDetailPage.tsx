@@ -102,6 +102,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { StatusBadge } from "@/components/ui/badge";
 import { OrderStatusBadge } from "@/components/orders/OrderStatusBadge";
+import { OrderVisitLine } from "@/components/vehicles/OrderVisitLine";
 import { StatusGlossaryDialog } from "@/components/orders/StatusGlossaryDialog";
 import { ItemPhysicalLocationList } from "@/components/orders/PhysicalLocationList";
 import { OrderPhysicalStateLine } from "@/components/orders/OrderPhysicalStateLine";
@@ -162,6 +163,7 @@ import {
 } from "@/lib/field-rules";
 import {
   canAccessIntake,
+  canAccessVehicles,
   canCloseOrder,
   canEditOrderDetails,
   canDoAction,
@@ -1581,6 +1583,14 @@ export function OrderDetailPage() {
                 }
               />
             ) : null}
+            {/* Haydovchi mijozga yetib keldimi — joydan (dalil, `order_visits`). */}
+            {!isOnSite && order.driver ? (
+              <OrderVisitLine
+                orderId={order.id}
+                leg="pickup"
+                enabled={canAccessVehicles(user?.role)}
+              />
+            ) : null}
             {/* Tashrif belgilanmagan bo'lsa ham qator turadi: joyida
                 yuvishda muddatni qo'yishning YAGONA yo'li shu maydon. */}
             {(isOnSite
@@ -1652,6 +1662,13 @@ export function OrderDetailPage() {
                     />
                   ) : undefined
                 }
+              />
+            ) : null}
+            {!isOnSite && order.deliveryDriver ? (
+              <OrderVisitLine
+                orderId={order.id}
+                leg="delivery"
+                enabled={canAccessVehicles(user?.role)}
               />
             ) : null}
             {/* Chaqmoq ikonkasi FAQAT tezkorda: standartda ham chiqsa,

@@ -128,4 +128,6 @@ export const OPS_TOPICS_BY_ACTIVITY: Record<
   [OrderActivityType.ON_SITE_COMPLETED]: [],
   [OrderActivityType.ON_SITE_REWASH_REQUESTED]: [],
   [OrderActivityType.PAYMENT_COLLECTED_BY_ON_SITE_WASHER]: [],
+  // Haydovchi mijozga yetib keldi — dispetcher taxtasida «Mijoz oldida».
+  [OrderActivityType.DRIVER_ARRIVED]: ['logistics'],
 };

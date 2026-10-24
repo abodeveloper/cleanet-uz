@@ -32,6 +32,8 @@ import { User } from '../../entities/user.entity';
 import { Company } from '../../entities/company.entity';
 import { AttendanceRecord } from '../../entities/attendance-record.entity';
 import { VehicleAssignment } from '../../entities/vehicle-assignment.entity';
+import { OrderVisit } from '../../entities/order-visit.entity';
+import { boardVisit, type BoardVisit } from '../driver-tracking/order-visit-rules';
 import {
   driverPresence,
   driverTaskStep,
@@ -167,6 +169,11 @@ export class OperationsService {
       hasOutItem.set(String(raw.order_id), Boolean(raw.has_out_item));
     }
 
+    const visitBy = await this.boardVisits(
+      companyId,
+      orderRows.entities.map((o) => o.id),
+    );
+
     type OrderCard = {
       id: string;
       orderNumber: number;
@@ -194,6 +201,8 @@ export class OperationsService {
       since: string | null;
       customerLat: number | null;
       customerLng: number | null;
+      /** Haydovchi mijoz oldida / «Joy mos emas» — joydan (`order_visits`). */
+      visit: BoardVisit | null;
     };
 
     const toCard = (
@@ -231,6 +240,7 @@ export class OperationsService {
           o.customer?.locationLat != null ? Number(o.customer.locationLat) : null,
         customerLng:
           o.customer?.locationLng != null ? Number(o.customer.locationLng) : null,
+        visit: visitBy.get(`${o.id}:${task.phase}`) ?? null,
       };
     };
 
@@ -486,6 +496,20 @@ export class OperationsService {
    * qoida (`AttendanceService.workActivity`): `created_at` mintaqasiz
    * ustun, chegaralar sessiya mintaqasiga o'giriladi.
    */
+  /** Taxtadagi tashrif belgilari — `orderId:leg` bo'yicha (`boardVisit`). */
+  private async boardVisits(companyId: string, orderIds: string[]) {
+    const map = new Map<string, BoardVisit>();
+    if (!orderIds.length) return map;
+    const rows = await this.orderRepo.manager.find(OrderVisit, {
+      where: { companyId, orderId: In(orderIds) },
+    });
+    for (const v of rows) {
+      const b = boardVisit(v);
+      if (b) map.set(`${v.orderId}:${v.leg}`, b);
+    }
+    return map;
+  }
+
   private async driverActivityToday(
     companyId: string,
     workDate: string,

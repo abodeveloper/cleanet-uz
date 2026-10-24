@@ -242,6 +242,33 @@ export interface VehicleDayHistory {
   }[];
 }
 
+/** Haydovchining mijozga tashrifi (`GET /vehicles/visits/order/:id`). */
+export interface OrderVisitView {
+  id: string;
+  leg: 'pickup' | 'delivery';
+  vehicleId: string | null;
+  source: 'tracker' | 'phone' | null;
+  /** Tasdiqlangan tashrif (2 daqiqa turdi); bo'sh — aniqlanmagan. */
+  arrivedAt: string | null;
+  leftAt: string | null;
+  minDistanceM: number | null;
+  /** «Mashinaga oldim» / «Yetkazildi» bosilgan payt. */
+  actionAt: string | null;
+  actionDistanceM: number | null;
+  /** Yakuniy hisob qilingan (bosqich tugaganiga 30 daqiqa o'tgan). */
+  finalized: boolean;
+  /** «Oldim» paytida mijozdan uzoqda va tashrif yo'q — dalil, hukm emas. */
+  mismatch: boolean;
+  /** Mijoz joyi kiritilmagan — haydovchi turgan joy (operator tasdiqlaydi). */
+  suggest: { lat: number; lng: number } | null;
+}
+
+export interface OrderVisits {
+  customerId: string;
+  customerHasLocation: boolean;
+  visits: OrderVisitView[];
+}
+
 /** Haydovchining o'zi: «Bugun qaysi mashinadasiz?» (web va telefon bir xil). */
 export interface MyVehicleState {
   /** Savol berilsinmi (serverda hal qilinadi). */

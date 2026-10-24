@@ -1,4 +1,5 @@
 import { api } from '@/api';
+import type { BoardVisit } from '@/modules/driver-tracking/utils/order-visit';
 
 export type OpsUrgency = 'overdue' | 'today' | 'upcoming' | null;
 
@@ -27,6 +28,8 @@ export type LogisticsOrderCard = {
   since: string | null;
   customerLat: number | null;
   customerLng: number | null;
+  /** Haydovchi mijoz oldida / «Joy mos emas» — joydan (server `boardVisit`). */
+  visit?: BoardVisit | null;
 };
 
 export type LogisticsStep =

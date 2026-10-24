@@ -764,6 +764,31 @@ export class NotificationRouterService {
         break;
       }
 
+      // Haydovchi mijozga yetib keldi (joydan aniqlangan). Mijozga faqat
+      // YETKAZISHDA — u gilamni olishga chiqishi kerak; olib kelishda «yo'lda»
+      // xabari yetarli. Kech topilgani (yakuniy hisob) yuborilmaydi: buyum
+      // allaqachon topshirilgan.
+      case OrderActivityType.DRIVER_ARRIVED: {
+        const meta = (event.metadata ?? {}) as { leg?: string; late?: boolean };
+        if (meta.leg !== 'delivery' || meta.late) break;
+        await this.notifyCustomer(
+          result,
+          order,
+          {
+            uz: `Haydovchi yetib keldi — #${n} buyurtmangizni olishingiz mumkin`,
+            ru: `Водитель приехал — можно забрать заказ #${n}`,
+          },
+          'customer_delivery',
+          {
+            facts: this.customerFacts(() => [
+              ...this.comingFacts(actor, false),
+              this.dueFact(order),
+            ]),
+          },
+        );
+        break;
+      }
+
       // Joyida yuvishda yetkazish bosqichi yo'q — ish mijoz manzilida yakunlanadi.
       case OrderActivityType.ON_SITE_COMPLETED:
       case OrderActivityType.DELIVERY_COMPLETED: {

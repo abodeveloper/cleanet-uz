@@ -13,6 +13,7 @@ import type {
   VehicleMonthReport,
   VehicleRules,
   VehicleTrackerSetup,
+  OrderVisits,
 } from '../types';
 
 export const driverTrackingApi = {
@@ -66,6 +67,10 @@ export const driverTrackingApi = {
   /** Dvigatelni bloklash / yoqish — tekshiruv serverda (sabab kodi bilan rad etadi). */
   vehicleEngineCommand: (id: string, input: VehicleEngineCommandInput) =>
     api.post<VehicleEngine>(`/vehicles/${id}/engine`, input).then((r) => r.data),
+
+  /** Buyurtma bo'yicha haydovchi tashrifi (yetib keldi, «oldim» paytidagi masofa). */
+  orderVisits: (orderId: string) =>
+    api.get<OrderVisits>(`/vehicles/visits/order/${orderId}`).then((r) => r.data),
 
   /** Haydovchi: hozirgi mashinam va savol berilsinmi. */
   myVehicle: () => api.get<MyVehicleState>('/vehicles/mine').then((r) => r.data),

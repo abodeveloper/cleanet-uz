@@ -18,6 +18,7 @@ import {
   useLogisticsOps,
 } from '@/modules/operations';
 import { formatTimeOf } from '@/modules/attendance';
+import { boardVisitLabel } from '@/modules/driver-tracking';
 import { formatRemaining } from '@/modules/notifications/lib/notification-format';
 import {
   Badge,
@@ -356,6 +357,7 @@ function LogisticsOrderRow({
   const canAssign =
     order.step === 'pool' || order.step === 'assigned' || order.orphan === true;
   const isReassign = order.step !== 'pool';
+  const visitLabel = boardVisitLabel(t, order.visit, Date.now());
   const phaseLabel =
     order.phase === 'pickup'
       ? t('operations.logistics.phasePickup')
@@ -378,6 +380,7 @@ function LogisticsOrderRow({
               tone="neutral"
             />
           ) : null}
+          {visitLabel ? <Badge label={visitLabel.text} tone={visitLabel.tone === 'ok' ? 'success' : 'warning'} /> : null}
           {order.urgency === 'overdue' ? (
             <Badge
               label={t('operations.logistics.overdueBadge')}

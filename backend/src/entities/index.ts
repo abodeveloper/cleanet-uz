@@ -63,3 +63,4 @@ export { VehicleTracker } from './vehicle-tracker.entity';
 export { VehicleEvent } from './vehicle-event.entity';
 export { VehicleDayStat } from './vehicle-day-stat.entity';
 export { VehicleEngineCommand } from './vehicle-engine-command.entity';
+export { OrderVisit } from './order-visit.entity';

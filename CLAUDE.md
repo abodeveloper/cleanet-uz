@@ -4071,6 +4071,39 @@ ro'yxat bilan yonma-yon turardi, xaritada esa kechagi yo'l va bugungi belgi.
 Guardlar: `modules/driver-tracking/utils/vehicle-attention.spec.ts`,
 `vehicle-state.spec.ts`, `vehicle-timeline.spec.ts`, `route-playback.spec.ts`.
 
+### Haydovchi mijozga YETIB KELDI — joydan, tugmadan emas
+
+«Yo'lda» va «Mashinaga oldim / Yetkazildi» orasida tizim haydovchi mijozga
+haqiqatan borganini bilmasdi. Endi tashrif JOYDAN aniqlanadi
+(`order_visits`, bitta qator = buyurtma × `leg` (`pickup` | `delivery`),
+`OrderVisitService`, qoidalar sof — `driver-tracking/order-visit-rules.ts`):
+mijoz nuqtasidan 150 m ichida kamida 2 daqiqa (svetofor va qo'shni ko'cha
+tashrif emas). Joy manbai — haydovchining ochiq navbatidagi mashina trackeri,
+bo'lmasa telefoni (aniqlik ≤ 100 m). Taxmin qilinmaydi: joy yoki mijoz
+nuqtasi bo'lmasa natija ham yo'q.
+
+- **Ikki yo'l:** jonli (`scanLive`, har daqiqa — `liveVisitStep`) hodisani
+  darhol yozadi; yakunlovchi (`finalizeDue`, amaldan 30 daqiqa keyin) butun
+  yo'ldan `detectVisit` qiladi, amal paytidagi masofani yozadi va jonli
+  yo'l ko'rmagan tashrifni `late: true` bilan yozadi.
+- **Hodisa `DRIVER_ARRIVED`** (jurnal, `metadata.leg/distanceM/source/late`).
+  Mijozga Telegram «Haydovchi yetib keldi» FAQAT yetkazishda va faqat jonli
+  (`!late`) — olib ketishda mijoz uyda kutib turibdi, kechikkan xabar esa
+  yolg'on bo'lardi (foydalanuvchi bilan kelishilgan).
+- **«Joy mos emas» — HUKM EMAS, DALIL** (`isVisitMismatch`: yakunlangan,
+  tashrif yo'q, amal paytida 500 m dan uzoq). Bildirishnoma YO'Q — GPS
+  adashadi; faqat buyurtma sahifasida va dispetcher taxtasida belgi.
+- **Mijoz joyi yo'q bo'lsa — TAKLIF** (`suggestStop`: amal paytida turgan
+  joy), operator «Mijoz joyi qilib saqlash» bilan TASDIQLAYDI — avtomatik
+  yozilmaydi (haydovchi do'konga ham to'xtagan bo'lishi mumkin).
+- Ekranda: buyurtma tafsilotida haydovchi qatori ostida `OrderVisitLine`
+  («Yetib keldi 14:20 · 12 daqiqa turdi» + «Xaritada ko'rish» →
+  `/vehicles/:id?date=&at=` — o'sha paytdan qayta o'ynatish); taxtada
+  `boardVisitLabel` (web va mobil bitta funksiya; server `boardVisit`).
+- `GET /vehicles/visits/order/:orderId` — mashinalarni ko'radiganlar.
+Guardlar: `driver-tracking/order-visit-rules.spec.ts`, frontend
+`modules/driver-tracking/utils/order-visit.spec.ts`.
+
 ## Demo avatarlar — chizilgan, surat EMAS
 
 Demo korxona xodimlariga profil rasmi `modules/seed/demo-avatars.ts` dan

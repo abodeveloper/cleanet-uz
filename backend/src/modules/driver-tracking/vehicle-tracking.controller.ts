@@ -43,6 +43,7 @@ import {
   type EngineAction,
   type EngineChannel,
 } from './vehicle-engine-rules';
+import { OrderVisitService } from './order-visit.service';
 import { VehicleEngineService } from './vehicle-engine.service';
 import { VehicleReportService } from './vehicle-report.service';
 import { VehicleTrackingService } from './vehicle-tracking.service';
@@ -199,7 +200,20 @@ export class VehiclesController {
     private readonly vehicles: VehicleTrackingService,
     private readonly reports: VehicleReportService,
     private readonly engine: VehicleEngineService,
+    private readonly visits: OrderVisitService,
   ) {}
+
+  /**
+   * Buyurtma bo'yicha haydovchi tashrifi: yetib keldi / ketdi, «oldim»
+   * paytidagi masofa, «Joy mos emas» belgisi, mijoz joyi taklifi. Dalil —
+   * logistikani ko'radiganlarga (haydovchining o'ziga emas).
+   */
+  @Get('visits/order/:orderId')
+  @Roles(...VIEWER_ROLES)
+  @ApiOperation({ summary: 'Buyurtma bo‘yicha haydovchining mijozga tashrifi' })
+  orderVisits(@Param('orderId', ParseUUIDPipe) orderId: string) {
+    return this.visits.forOrder(orderId);
+  }
 
   @Get()
   @Roles(...VIEWER_ROLES)

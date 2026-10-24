@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   Archive,
   ArrowLeft,
@@ -72,7 +72,15 @@ export function VehicleDetailPage() {
   const { data: live } = useDriversLive();
   const vehicle = vehicles?.find((v) => v.id === id) ?? null;
   const today = todayKey();
-  const [day, setDay] = useState(today);
+  // Buyurtmadagi «Xaritada ko'rish» havolasi: `?date=` — kun, `?at=` — o'ynatish o'sha paytdan.
+  const [params] = useSearchParams();
+  const linkDate = params.get("date");
+  const linkAt = params.get("at");
+  const [day, setDay] = useState(
+    linkDate && /^\d{4}-\d{2}-\d{2}$/.test(linkDate) && linkDate <= today
+      ? linkDate
+      : today,
+  );
   const pastDay = day !== today;
   const dayLabel = useDayLabel(day, today);
   const history = useVehicleDayHistory(
@@ -106,6 +114,13 @@ export function VehicleDetailPage() {
     }, PLAYBACK_TICK_MS);
     return () => window.clearInterval(id);
   }, [playing, playSpeed, points.length, playActive]);
+  // `?at=` bir marta qo'llanadi (render paytida, effektsiz) — keyin odam o'zi boshqaradi.
+  const [appliedAt, setAppliedAt] = useState<string | null>(null);
+  if (linkAt && points.length > 1 && appliedAt !== linkAt) {
+    setAppliedAt(linkAt);
+    setPlaying(false);
+    setPlayIndex(nearestPointIndex(points, linkAt));
+  }
   /** Xronologiya qatori bosildi — o'ynatish aynan o'sha paytga o'tadi (to'xtagan holda). */
   const pickTime =
     points.length > 1

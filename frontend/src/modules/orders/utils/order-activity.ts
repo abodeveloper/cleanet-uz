@@ -460,6 +460,14 @@ export function describeOrderActivity(
       });
     case 'delivery_started':
       return t('orderDetail.activity.deliveryStarted');
+    case 'driver_arrived': {
+      // Tizim yozadi (joydan): qaysi bosqich va mijozdan qancha masofada.
+      const leg = meta.leg === 'delivery' ? 'Delivery' : 'Pickup';
+      return (
+        t(`orderDetail.activity.driverArrived${leg}`) +
+        segment(t, 'orderDetail.activity.driverArrivedDistance', meta.distanceM)
+      );
+    }
     case 'delivery_completed':
     case 'on_site_completed':
       return t(

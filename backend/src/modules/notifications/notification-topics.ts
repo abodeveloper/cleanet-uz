@@ -931,6 +931,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         when: 'Haydovchi yetkazishga chiqqanda',
       },
       {
+        id: 'customer_delivery_arrived',
+        text: 'Haydovchi yetib keldi — buyurtmani olishingiz mumkin',
+        who: 'Mijoz (SMS/Telegram)',
+        when: 'Yetkazishda haydovchi mijoz manzilida 2 daqiqa turganda (joyidan aniqlanadi)',
+      },
+      {
         id: 'customer_delivery_rescheduled',
         text: 'Yetkazish vaqti yangilandi',
         who: 'Mijoz (SMS/Telegram)',

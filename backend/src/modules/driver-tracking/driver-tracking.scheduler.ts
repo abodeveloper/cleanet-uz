@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { DriverTrackingService } from './driver-tracking.service';
+import { OrderVisitService } from './order-visit.service';
 import { VehicleReportService } from './vehicle-report.service';
 import { VehicleTrackingService } from './vehicle-tracking.service';
 
@@ -13,7 +14,31 @@ export class DriverTrackingScheduler {
     private readonly tracking: DriverTrackingService,
     private readonly vehicles: VehicleTrackingService,
     private readonly reports: VehicleReportService,
+    private readonly visits: OrderVisitService,
   ) {}
+
+  /** Yo'ldagi haydovchi mijozga yetib keldimi — jonli (yetkazishda mijozga xabar). */
+  @Cron(CronExpression.EVERY_MINUTE)
+  async liveVisits(): Promise<void> {
+    if (process.env.NODE_ENV === 'test') return;
+    try {
+      await this.visits.scanLive();
+    } catch (err) {
+      this.logger.error(`Jonli tashrif tekshiruvi xatoligi: ${String(err)}`);
+    }
+  }
+
+  /** Tugagan bosqichlar — nuqtalardan aniq tashrif va «oldim» paytidagi masofa. */
+  @Cron(CronExpression.EVERY_5_MINUTES)
+  async finalizeVisits(): Promise<void> {
+    if (process.env.NODE_ENV === 'test') return;
+    try {
+      const n = await this.visits.finalizeDue();
+      if (n) this.logger.log(`Tashriflar yakunlandi: ${n}`);
+    } catch (err) {
+      this.logger.error(`Tashrif yakuniy hisobi xatoligi: ${String(err)}`);
+    }
+  }
 
   /**
    * Tugagan kunlarni oylik hisobot uchun yig'adi — nuqtalar 30 kunda
