@@ -41,7 +41,11 @@ import {
   eventIcon,
   playheadIcon,
   MAP_TIP,
+  linkLabelIcon,
   mapTipHtml,
+  orderPinIcon,
+  personIcon,
+  type TipTone,
   routeArrowIcon,
   routeEndIcon,
   stopIcon,
@@ -107,6 +111,52 @@ function glideMarker(entry: MarkerEntry, to: L.LatLng) {
   };
   entry.frame = requestAnimationFrame(step);
 }
+/** Telefondan kuzatiladigan haydovchi (mashinasiz) — logistika xaritasi. */
+export type MapPerson = {
+  id: string;
+  lat: number;
+  lng: number;
+  initials: string;
+  name: string;
+  tone: TipTone;
+  /** Kartasi (`vehicleTooltipHtml` / `mapTipHtml`). */
+  tip: string;
+};
+/** Buyurtma belgisi — mijoz joyi. */
+export type MapTarget = {
+  id: string;
+  lat: number;
+  lng: number;
+  label: string;
+  kind: "assigned" | "pool";
+  urgent: boolean;
+  tip: string;
+};
+/** Ikki nuqtani bog'lovchi punktir — haydovchi → mijoz, o'rtasida masofa. */
+export type MapLink = {
+  id: string;
+  from: { lat: number; lng: number };
+  to: { lat: number; lng: number };
+  label: string | null;
+  kind: "assigned" | "suggest";
+};
+/**
+ * Logistika qatlami (`DriversMap`): «Mashinalar» xaritasining HAMMA
+ * imkoniyati (silliq siljish, kartalar, joy nomi, jonli belgi) shu yerda
+ * ham ishlasin — ikkinchi xarita yozilmasin.
+ */
+export type DispatchLayer = {
+  people: MapPerson[];
+  targets: MapTarget[];
+  links: MapLink[];
+  selectedPersonId: string | null;
+  selectedTargetId: string | null;
+  /** Tanlov o'zgarganda xarita shu nuqtalarga sig'adi (kalit o'zgarganda bir marta). */
+  focus: { key: string; points: { lat: number; lng: number }[] } | null;
+  onSelectPerson: (id: string) => void;
+  onSelectTarget: (id: string) => void;
+};
+
 type RoutePoint = {
   lat: number;
   lng: number;
@@ -147,6 +197,7 @@ export function FleetMap({
   onStartPlayback,
   overlay,
   liveUpdatedAt,
+  dispatch,
 }: {
   vehicles: Vehicle[];
   selectedId: string | null;
@@ -174,6 +225,8 @@ export function FleetMap({
   overlay?: ReactNode;
   /** Ma'lumot oxirgi marta qachon kelgan — berilsa chap tepada «● Jonli · 4 soniya oldin». */
   liveUpdatedAt?: number;
+  /** Logistika qatlami — haydovchilar, buyurtmalar, bog'lovchi chiziqlar. */
+  dispatch?: DispatchLayer;
 }) {
   const { t } = useTranslation();
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
@@ -183,6 +236,8 @@ export function FleetMap({
   const markerLayer = useRef<L.LayerGroup | null>(null);
   const workshopLayer = useRef<L.LayerGroup | null>(null);
   const vehicleMarkers = useRef(new Map<string, MarkerEntry>());
+  const personMarkers = useRef(new Map<string, MarkerEntry>());
+  const dispatchLayer = useRef<L.LayerGroup | null>(null);
   const [zoom, setZoom] = useState(12);
   const fittedAll = useRef(false);
   /** Qaysi tanlov uchun xarita allaqachon sig'dirilgan (yo'l kelgach bir marta). */
@@ -225,12 +280,14 @@ export function FleetMap({
     // Hududlar eng pastda — yo'l va mashina belgilari ularning ustida.
     zoneLayer.current = L.layerGroup().addTo(map);
     routeLayer.current = L.layerGroup().addTo(map);
+    dispatchLayer.current = L.layerGroup().addTo(map);
     workshopLayer.current = L.layerGroup().addTo(map);
     markerLayer.current = L.layerGroup().addTo(map);
     map.on("zoomend", () => setZoom(map.getZoom()));
     playheadLayer.current = L.layerGroup().addTo(map);
     mapRef.current = map;
     const markers = vehicleMarkers.current;
+    const people = personMarkers.current;
     const onResize = () => safeInvalidateMapSize(map);
     window.addEventListener("resize", onResize);
     const timer = window.setTimeout(onResize, 150);
@@ -247,6 +304,10 @@ export function FleetMap({
         if (entry.frame != null) cancelAnimationFrame(entry.frame);
       }
       markers.clear();
+      for (const entry of people.values()) {
+        if (entry.frame != null) cancelAnimationFrame(entry.frame);
+      }
+      people.clear();
       map.remove();
       mapRef.current = null;
       fittedAll.current = false;
@@ -299,6 +360,8 @@ export function FleetMap({
       .map((v) => vehiclePosition(v))
       .filter((p): p is NonNullable<typeof p> => Boolean(p))
       .map((p) => [p.lat, p.lng]);
+    for (const p of dispatch?.people ?? []) pts.push([p.lat, p.lng]);
+    for (const o of dispatch?.targets ?? []) pts.push([o.lat, o.lng]);
     // Sex faqat mashina yo'q bo'lsa: sex boshqa shaharda bo'lsa, xarita butun
     // mamlakatga sig'dirilib, mashinalar nuqtaga aylanib qolardi.
     if (pts.length === 0 && workshop) pts.push([workshop.lat, workshop.lng]);
@@ -454,10 +517,6 @@ export function FleetMap({
       entry.marker.remove();
       vehicleMarkers.current.delete(id);
     }
-    if (!fittedAll.current && vehicles.length > 0) {
-      fittedAll.current = true;
-      if (!selectedId) fitAll();
-    }
     // Kuzatib borish — tanlangan mashina har yangilanishda markazda.
     const followed =
       follow && selectedId ? vehicles.find((x) => x.id === selectedId) : null;
@@ -468,7 +527,6 @@ export function FleetMap({
         duration: GLIDE_MS / 1000,
       });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     vehicles,
     selectedId,
@@ -480,6 +538,131 @@ export function FleetMap({
     placeOf,
     zoom,
   ]);
+
+  // Telefondagi haydovchilar — mashina belgilari kabi DOIMIY va silliq siljiydi.
+  useEffect(() => {
+    const layer = markerLayer.current;
+    if (!layer) return;
+    const seen = new Set<string>();
+    for (const p of dispatch?.people ?? []) {
+      seen.add(p.id);
+      const selected = p.id === dispatch?.selectedPersonId;
+      const label = selected || zoom >= LABEL_MIN_ZOOM;
+      const iconKey = `${p.tone}|${selected}|${label}|${p.initials}|${p.name}`;
+      const z = selected ? 2000 : p.tone === "live" ? 900 : 0;
+      const existing = personMarkers.current.get(p.id);
+      if (existing) {
+        if (existing.iconKey !== iconKey) {
+          existing.marker.setIcon(
+            personIcon(p.initials, p.name, p.tone, selected, label),
+          );
+          existing.iconKey = iconKey;
+        }
+        existing.marker.setZIndexOffset(z);
+        existing.marker.setTooltipContent(p.tip);
+        glideMarker(existing, L.latLng(p.lat, p.lng));
+        existing.onClick = () => dispatch?.onSelectPerson(p.id);
+      } else {
+        const entry: MarkerEntry = {
+          marker: L.marker([p.lat, p.lng], {
+            icon: personIcon(p.initials, p.name, p.tone, selected, label),
+            keyboard: false,
+            zIndexOffset: z,
+          }),
+          iconKey,
+          frame: null,
+          onClick: () => dispatch?.onSelectPerson(p.id),
+        };
+        entry.marker
+          .bindTooltip(p.tip, {
+            ...MAP_TIP,
+            offset: [0, -20],
+            className: "vehicle-tip",
+          })
+          .on("click", () => entry.onClick())
+          .addTo(layer);
+        personMarkers.current.set(p.id, entry);
+      }
+    }
+    for (const [id, entry] of personMarkers.current) {
+      if (seen.has(id)) continue;
+      if (entry.frame != null) cancelAnimationFrame(entry.frame);
+      entry.marker.remove();
+      personMarkers.current.delete(id);
+    }
+  }, [dispatch, zoom, container]);
+
+  // Buyurtma belgilari va bog'lovchi chiziqlar (kam o'zgaradi — qayta chiziladi).
+  useEffect(() => {
+    const layer = dispatchLayer.current;
+    if (!layer) return;
+    layer.clearLayers();
+    if (!dispatch) return;
+    for (const l of dispatch.links) {
+      const color = l.kind === "assigned" ? "#0284c7" : "#10b981";
+      L.polyline(
+        [
+          [l.from.lat, l.from.lng],
+          [l.to.lat, l.to.lng],
+        ],
+        {
+          color,
+          weight: 3,
+          dashArray: "6 7",
+          opacity: 0.9,
+          interactive: false,
+        },
+      ).addTo(layer);
+      if (l.label) {
+        L.marker([(l.from.lat + l.to.lat) / 2, (l.from.lng + l.to.lng) / 2], {
+          icon: linkLabelIcon(l.label, l.kind),
+          interactive: false,
+          keyboard: false,
+        }).addTo(layer);
+      }
+    }
+    for (const o of dispatch.targets) {
+      const selected = o.id === dispatch.selectedTargetId;
+      L.marker([o.lat, o.lng], {
+        icon: orderPinIcon(o.label, o.kind, o.urgent, selected),
+        keyboard: false,
+        zIndexOffset: selected ? 1800 : o.urgent ? 700 : 600,
+      })
+        .bindTooltip(o.tip, { ...MAP_TIP, offset: [0, -30] })
+        .on("click", () => dispatch.onSelectTarget(o.id))
+        .addTo(layer);
+    }
+  }, [dispatch, container]);
+
+  // Birinchi ma'lumotda hammasini sig'diramiz (mashina yoki haydovchi/buyurtma
+  // kelganda); keyingi yangilanishlar xaritani SILJITMAYDI.
+  useEffect(() => {
+    if (fittedAll.current || !mapRef.current || selectedId) return;
+    const any =
+      vehicles.some((v) => vehiclePosition(v)) ||
+      (dispatch?.people.length ?? 0) > 0 ||
+      (dispatch?.targets.length ?? 0) > 0;
+    if (!any) return;
+    fittedAll.current = true;
+    fitAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vehicles, dispatch, container, selectedId]);
+
+  // Logistika tanlovi: haydovchi/buyurtma va unga bog'liq nuqtalar BIRGA ko'rinsin.
+  const focusKey = dispatch?.focus?.key ?? null;
+  useEffect(() => {
+    const map = mapRef.current;
+    const pts = dispatch?.focus?.points ?? [];
+    if (!map || !focusKey || pts.length === 0) return;
+    if (pts.length === 1)
+      map.setView([pts[0].lat, pts[0].lng], Math.max(map.getZoom(), 15));
+    else
+      map.fitBounds(L.latLngBounds(pts.map((p) => [p.lat, p.lng] as LatLng)), {
+        ...fitPadding(),
+        maxZoom: 16,
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusKey, container]);
 
   // Tanlangan mashinaning yo'li va unga yaqinlashish.
   useEffect(() => {
@@ -578,7 +761,9 @@ export function FleetMap({
       // bugun oxirgi nuqta mashinaning o'zi).
       const first = route[0];
       const last = route[route.length - 1];
-      const live = vehicles.some((x) => x.id === selectedId);
+      const live =
+        vehicles.some((x) => x.id === selectedId) ||
+        dispatch?.selectedPersonId === selectedId;
       const end = (kind: "start" | "end", p: (typeof route)[number]) =>
         L.marker([p.lat, p.lng], {
           icon: routeEndIcon(kind),
@@ -638,6 +823,8 @@ export function FleetMap({
       fittedFor.current = null;
       return;
     }
+    // Logistikada tanlov o'zi sig'diradi (`dispatch.focus`: haydovchi + mijozlar).
+    if (dispatch) return;
     const base = routeKey ?? selectedId;
     const key = `${base}:${path.length > 1 ? "route" : "point"}`;
     if (fittedFor.current === key || fittedFor.current === `${base}:route`)
@@ -748,6 +935,7 @@ export function FleetMap({
         open={legendOpen}
         onOpenChange={setLegendOpen}
         raised={Boolean(overlay)}
+        dispatch={Boolean(dispatch)}
       />
       {overlay ? (
         <div className="absolute bottom-3 left-1/2 z-[600] w-[min(560px,calc(100%-1.5rem))] -translate-x-1/2">

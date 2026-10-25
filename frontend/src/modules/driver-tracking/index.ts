@@ -13,6 +13,7 @@ export {
   useSaveVehicle,
   useVehicleDayHistory,
   usePlaceNames,
+  useNearestFree,
   useVehicleEngineCommand,
   useOrderVisits,
   useVehicles,
@@ -48,6 +49,7 @@ export {
 export { tashkentHm } from './utils/vehicle-pick';
 export { formatPlate, vehicleTitle, type PlateParts } from './utils/plate-number';
 export { splitPlaceName } from './utils/place-name';
+export { etaText } from './utils/eta';
 export {
   DEFAULT_FAST_KMH,
   ROUTE_BAND_COLOR,

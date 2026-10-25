@@ -204,6 +204,19 @@ const DRIVER_ROAD_STAGES: { phase: 'pickup' | 'delivery'; stage: string }[] = [
   { phase: 'delivery', stage: 'en_route' },
 ];
 
+/** Hali haydovchiga berilmagan olib kelish/yetkazish — dispetcher xaritasi uchun. */
+export interface DispatchPoolOrder {
+  id: string;
+  orderNumber: number;
+  phase: 'pickup' | 'delivery';
+  isUrgent: boolean;
+  scheduledAt: string | null;
+  customerName: string | null;
+  address: string | null;
+  customerLat: number | null;
+  customerLng: number | null;
+}
+
 export interface DriverRoadOrder {
   id: string;
   orderNumber: number;
@@ -4528,6 +4541,65 @@ export class OrderQueryService {
     );
     const seen = new Set<string>();
     return groups.flat().filter((o) => !seen.has(o.id) && seen.add(o.id));
+  }
+
+  /**
+   * Haydovchiga hali BERILMAGAN buyurtmalar (olib kelish va yetkazish
+   * navbati) — logistika xaritasida «kimni yuboray?» uchun. Filtr haydovchi
+   * vazifalaridagi «Navbat» bilan AYNAN bir (`applyDriverTasksPhaseFilter`,
+   * `pool`): ikkinchi qoida yozilsa xaritadagi va ro'yxatdagi navbat farq
+   * qilardi. Shoshilinchi va vaqti yaqini birinchi.
+   */
+  async dispatchPoolOrders(): Promise<DispatchPoolOrder[]> {
+    const companyId = this.tenantService.requireCompanyId();
+    const groups = await Promise.all(
+      (['pickup', 'delivery'] as const).map(async (phase) => {
+        const scheduled =
+          phase === 'pickup'
+            ? 'order.pickupScheduledAt'
+            : 'order.deliveryScheduledAt';
+        const qb = this.orderRepo
+          .createQueryBuilder('order')
+          .leftJoin('order.customer', 'customer')
+          .select([
+            'order.id',
+            'order.orderNumber',
+            'order.isUrgent',
+            'order.pickupScheduledAt',
+            'order.deliveryScheduledAt',
+            'customer.id',
+            'customer.fullName',
+            'customer.address',
+            'customer.locationLat',
+            'customer.locationLng',
+          ])
+          .where('order.companyId = :companyId', { companyId });
+        // `pool` bosqichi haydovchiga bog'liq emas — userId ishlatilmaydi.
+        this.applyDriverTasksPhaseFilter(qb, '', phase, 'pool');
+        qb.orderBy('order.isUrgent', 'DESC')
+          .addOrderBy(scheduled, 'ASC', 'NULLS LAST')
+          .limit(100);
+        const rows = await qb.getMany();
+        return rows.map((o) => ({
+          id: o.id,
+          orderNumber: o.orderNumber,
+          phase,
+          isUrgent: o.isUrgent,
+          scheduledAt:
+            (phase === 'pickup'
+              ? o.pickupScheduledAt
+              : o.deliveryScheduledAt
+            )?.toISOString() ?? null,
+          customerName: o.customer?.fullName ?? null,
+          address: o.customer?.address ?? null,
+          customerLat:
+            o.customer?.locationLat != null ? Number(o.customer.locationLat) : null,
+          customerLng:
+            o.customer?.locationLng != null ? Number(o.customer.locationLng) : null,
+        }));
+      }),
+    );
+    return groups.flat();
   }
 
   countDriverTasks(

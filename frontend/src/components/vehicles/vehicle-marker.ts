@@ -276,3 +276,78 @@ export function routeArrowIcon(bearing: number) {
     )}deg)"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M6 1.5 10.5 10 6 7.6 1.5 10Z" fill="#fff" stroke="rgba(15,23,42,.55)" stroke-width="1" stroke-linejoin="round"/></svg></span>`,
   });
 }
+
+/** Tooltip ohangi → doira rangi (telefondagi haydovchi belgisi). */
+const PERSON_BG: Record<TipTone, string> = {
+  live: "bg-emerald-500",
+  idle: "bg-slate-400",
+  warn: "bg-amber-500",
+  waiting: "bg-sky-500",
+  off: "bg-slate-300",
+};
+
+/**
+ * Telefondan kuzatiladigan haydovchi (mashinasiz) — bosh harflar doirasi,
+ * ostida ismi. Mashina belgisidan shakli bilan ajraladi (avatar ↔ mashina).
+ */
+export function personIcon(
+  initials: string,
+  name: string,
+  tone: TipTone,
+  selected: boolean,
+  withLabel = true,
+) {
+  const size = selected ? 38 : 32;
+  return L.divIcon({
+    className: "",
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+    html: `<span class="flex w-full flex-col items-center">
+      <span class="flex items-center justify-center rounded-full border-[3px] border-white text-[11px] font-bold text-white shadow-[0_2px_8px_rgba(0,0,0,.35)] ${PERSON_BG[tone]} ${
+        selected ? "ring-4 ring-primary/30" : ""
+      }" style="width:${size}px;height:${size}px">${escapeHtml(initials)}</span>
+      ${
+        withLabel
+          ? `<span class="mt-1 whitespace-nowrap rounded-md bg-card/95 px-1.5 py-px text-[11px] font-semibold text-foreground shadow">${escapeHtml(name)}</span>`
+          : ""
+      }
+    </span>`,
+  });
+}
+
+/**
+ * Buyurtma belgisi (mijoz joyi) — «#151» yorlig'i, pastida uchli:
+ * tayinlangani ko'k, navbatdagisi sariq, shoshilinchi qizil.
+ */
+export function orderPinIcon(
+  label: string,
+  kind: "assigned" | "pool",
+  urgent: boolean,
+  selected: boolean,
+) {
+  const bg = urgent ? "#dc2626" : kind === "pool" ? "#f59e0b" : "#0284c7";
+  return L.divIcon({
+    className: "",
+    iconSize: [44, 30],
+    iconAnchor: [22, 30],
+    html: `<span class="flex flex-col items-center">
+      <span class="whitespace-nowrap rounded-lg border-2 border-white px-1.5 py-0.5 text-[11px] font-bold text-white shadow-md ${
+        selected ? "ring-4 ring-primary/30" : ""
+      }" style="background:${bg}">${escapeHtml(label)}</span>
+      <span class="-mt-px block size-0 border-x-[5px] border-t-[6px] border-x-transparent" style="border-top-color:${bg}"></span>
+    </span>`,
+  });
+}
+
+/** Chiziq o'rtasidagi yorliq — «3,9 km · 7 daq». */
+export function linkLabelIcon(text: string, kind: "assigned" | "suggest") {
+  return L.divIcon({
+    className: "",
+    iconSize: [0, 0],
+    html: `<span class="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold shadow-sm ${
+      kind === "assigned"
+        ? "border-sky-200 bg-white text-sky-700"
+        : "border-emerald-200 bg-white text-emerald-700"
+    }">${escapeHtml(text)}</span>`,
+  });
+}

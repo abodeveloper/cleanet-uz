@@ -73,6 +73,13 @@ export class DriverTrackingController {
     return this.tracking.live();
   }
 
+  @Get('pool/:orderId/nearest')
+  @Roles(...VIEWER_ROLES)
+  @ApiOperation({ summary: 'Navbatdagi buyurtmaga eng yaqin bo‘sh haydovchilar (yo‘l bo‘ylab)' })
+  nearestFree(@Param('orderId', ParseUUIDPipe) orderId: string) {
+    return this.tracking.nearestFree(orderId);
+  }
+
   @Get(':userId/history')
   @Roles(...VIEWER_ROLES)
   @ApiOperation({ summary: 'Haydovchining bir kunlik yo‘li' })

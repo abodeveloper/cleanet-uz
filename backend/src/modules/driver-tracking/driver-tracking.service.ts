@@ -10,6 +10,8 @@ import { DriverLocationPoint } from '../../entities/driver-location-point.entity
 import { User } from '../../entities/user.entity';
 import { OrderQueryService } from '../orders/order-query.service';
 import { VehicleTrackingService } from './vehicle-tracking.service';
+import { RoutingService } from './routing.service';
+import type { LatLng, RouteLeg } from './routing-rules';
 import {
   DRIVER_TRACK_DISTANCE_M,
   DRIVER_TRACK_INTERVAL_SEC,
@@ -30,6 +32,7 @@ export class DriverTrackingService {
     private readonly orderQuery: OrderQueryService,
     private readonly tenant: TenantService,
     private readonly vehicles: VehicleTrackingService,
+    private readonly routing: RoutingService,
   ) {}
 
   /**
@@ -141,6 +144,28 @@ export class DriverTrackingService {
     const workshop = company
       ? resolveAttendanceRules(company.attendanceRules).location
       : null;
+
+    // Yo'ldagi har buyurtma: haydovchi (yoki u haydayotgan mashina) joyidan
+    // mijozgacha yo'l bo'ylab km va daqiqa — BITTA so'rov bilan.
+    const where = this.positionsOf(items, vehicles);
+    const legs: { order: { eta?: RouteLeg | null }; from: LatLng; to: LatLng }[] = [];
+    for (const d of items) {
+      const from = where.get(d.id);
+      for (const o of d.orders as ({ eta?: RouteLeg | null } & (typeof d.orders)[number])[]) {
+        o.eta = null;
+        if (!from || o.customerLat == null || o.customerLng == null) continue;
+        legs.push({ order: o, from, to: { lat: o.customerLat, lng: o.customerLng } });
+      }
+    }
+    if (legs.length > 0) {
+      const sources = uniquePoints(legs.map((l) => l.from));
+      const dests = uniquePoints(legs.map((l) => l.to));
+      const m = await this.routing.matrix(sources.list, dests.list);
+      for (const l of legs) {
+        l.order.eta = m[sources.index(l.from)][dests.index(l.to)];
+      }
+    }
+
     return {
       company: {
         name: company?.name ?? '',
@@ -148,6 +173,59 @@ export class DriverTrackingService {
       },
       drivers: items,
       vehicles,
+      pool: await this.orderQuery.dispatchPoolOrders(),
+    };
+  }
+
+  /**
+   * Haydovchi hozir qayerda: mashinada bo'lsa — mashinaning joyi (tracker,
+   * jim bo'lsa telefon zaxirasi), aks holda telefonining bugungi nuqtasi.
+   * Xarita bilan bir xil qoida (`vehiclePosition`).
+   */
+  private positionsOf(
+    drivers: { id: string; last: LatLng | null }[],
+    vehicles: Awaited<ReturnType<VehicleTrackingService['liveRows']>>,
+  ): Map<string, LatLng> {
+    const out = new Map<string, LatLng>();
+    for (const d of drivers) if (d.last) out.set(d.id, { lat: d.last.lat, lng: d.last.lng });
+    for (const v of vehicles) {
+      const pos = v.phoneFallback ?? v.last;
+      if (v.driver && pos) out.set(v.driver.id, { lat: pos.lat, lng: pos.lng });
+    }
+    return out;
+  }
+
+  /**
+   * Navbatdagi buyurtmaga eng yaqin BO'SH haydovchilar (yo'lda buyurtmasi
+   * yo'q, joyi ma'lum) — yo'l bo'ylab, eng yaqini birinchi. Dispetcher
+   * «kimni yuboray?» degan savolga xaritadan javob oladi.
+   */
+  async nearestFree(orderId: string) {
+    const live = await this.live();
+    const order = live.pool.find((o) => o.id === orderId);
+    if (!order) throw new NotFoundException('Buyurtma navbatda topilmadi');
+    if (order.customerLat == null || order.customerLng == null) return { drivers: [] };
+    const where = this.positionsOf(live.drivers, live.vehicles);
+    const free = live.drivers.filter((d) => !d.onRoad && where.has(d.id));
+    if (free.length === 0) return { drivers: [] };
+    const to = { lat: order.customerLat, lng: order.customerLng };
+    const m = await this.routing.matrix(free.map((d) => where.get(d.id)!), [to]);
+    const vehicleBy = new Map(
+      live.vehicles.filter((v) => v.driver).map((v) => [v.driver!.id, v]),
+    );
+    return {
+      drivers: free
+        .map((d, i) => ({
+          id: d.id,
+          fullName: d.fullName,
+          phone: d.phone,
+          vehicle: vehicleBy.get(d.id)
+            ? { id: vehicleBy.get(d.id)!.id, name: vehicleBy.get(d.id)!.name, plateNumber: vehicleBy.get(d.id)!.plateNumber }
+            : null,
+          eta: m[i][0],
+        }))
+        .sort((a, b) => a.eta.minutes - b.eta.minutes || a.eta.km - b.eta.km)
+        .slice(0, 5),
     };
   }
 
@@ -189,4 +267,18 @@ export class DriverTrackingService {
     const res = await this.pointRepo.delete({ recordedAt: LessThan(cutoff) });
     return res.affected ?? 0;
   }
+}
+
+/** Takrorsiz nuqtalar ro'yxati va nuqta → indeks (bitta matritsa so'rovi uchun). */
+function uniquePoints(points: LatLng[]) {
+  const key = (p: LatLng) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`;
+  const at = new Map<string, number>();
+  const list: LatLng[] = [];
+  for (const p of points) {
+    if (!at.has(key(p))) {
+      at.set(key(p), list.length);
+      list.push(p);
+    }
+  }
+  return { list, index: (p: LatLng) => at.get(key(p))! };
 }

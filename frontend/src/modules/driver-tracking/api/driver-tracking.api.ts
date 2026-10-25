@@ -3,6 +3,7 @@ import type {
   DriverDayHistory,
   DriverTrackStatus,
   DriversLiveResponse,
+  NearestFreeDrivers,
   TrackPointInput,
   MyVehicleState,
   Vehicle,
@@ -25,6 +26,10 @@ import type {
 
 export const driverTrackingApi = {
   live: () => api.get<DriversLiveResponse>('/driver-tracking/live').then((r) => r.data),
+
+  /** Navbatdagi buyurtmaga eng yaqin bo'sh haydovchilar — yo'l bo'ylab. */
+  nearestFree: (orderId: string) =>
+    api.get<NearestFreeDrivers>(`/driver-tracking/pool/${orderId}/nearest`).then((r) => r.data),
 
   history: (userId: string, date: string) =>
     api

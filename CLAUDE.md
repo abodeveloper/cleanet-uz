@@ -3818,11 +3818,31 @@ Identifikator `uz.cleanet.app` (o'zgartirilsa o'rnatilgan ilova yangilanmaydi).
 Taxmin qilinmaydi. Ro'yxatda e'tibor talab qiladigani tepada. Xarita
 yangilanishda SILJIMAYDI (faqat birinchi yuklashda sig'diriladi).
 Korxona belgisi mijozlar xaritasi bilan bitta (`components/maps/map-markers.ts`).
-**Xarita `useLayoutEffect` da yaratiladi** (`DriversMap`): belgilar ham layout
-effektda chiziladi va React ularni oddiy `useEffect` dan OLDIN bajaradi —
-xarita `useEffect` da bo'lganda birinchi chizishda belgilar tashlanib, faqat
-keyingi yangilanishda (30 s) paydo bo'lardi. Boshlang'ich sig'dirish sexsiz
-(sex faqat boshqa hech narsa bo'lmasa).
+**Logistika xaritasi — DISPETCHER ish joyi, xaritasi «Mashinalar» bilan BITTA**
+(`DriversMap` → `FleetMap` + `dispatch` qatlami: `MapPerson` — telefondagi
+haydovchi, `MapTarget` — buyurtma belgisi, `MapLink` — punktir va masofa).
+Avval alohida eski xarita edi va «Mashinalar»dagi yaxshilanishlarning
+birortasi (silliq siljish, kartalar, joy nomi, «● Jonli») yo'q edi —
+foydalanuvchi rad etgan. Logistikaga xos narsani `dispatch` ga qo'sh,
+ikkinchi xarita yozma. Ekranda:
+- tepada sonlar (Yo'lda · Bo'sh · Navbatda · Signal yo'q);
+- o'ngda ikki tab — «Haydovchilar» (karta: holat, joy nomi, buyurtmalar va
+  mijozgacha «3,9 km · 7 daqiqa») va «Navbat» (haydovchiga BERILMAGAN
+  buyurtmalar, `pool`; tanlansa eng yaqin bo'sh haydovchilar, yashil
+  punktir bilan);
+- xaritada tayinlangan buyurtma ko'k «#151», navbatdagisi sariq, shoshilinch
+  qizil; yo'ldagi haydovchi → mijoz ko'k punktir.
+**Masofa YO'L BO'YLAB** (`RoutingService`, OSRM `table`, BITTA so'rovda butun
+matritsa, 3 daqiqa kesh, ~55 m katak; `ROUTING_URL`, bo'sh — OpenStreetMap
+ochiq serveri, `off` — o'chiq). Xizmat javob bermasa to'g'ri chiziq ×1,3
+taxmini `approx: true` → ekranda «≈». Qoidalar sof — `routing-rules.ts`.
+Navbat `OrderQueryService.dispatchPoolOrders` — haydovchi vazifalaridagi
+«Navbat» bilan AYNAN bir filtr (`applyDriverTasksPhaseFilter`, `pool`).
+Eng yaqinlar — `GET /driver-tracking/pool/:orderId/nearest` (yo'lda
+buyurtmasi yo'q, joyi ma'lum haydovchilar; mashinada bo'lsa mashina joyi).
+Xarita belgilardan OLDIN yaratiladi (aks holda birinchi chizishda belgilar
+tashlanib, 30 s keyin paydo bo'lardi); boshlang'ich sig'dirish sexsiz.
+Guardlar: `routing-rules.spec.ts`, frontend `utils/eta.spec.ts`.
 Guardlar: `driver-tracking/driver-tracking-rules.spec.ts`,
 frontend `modules/driver-tracking/utils/driver-freshness.spec.ts`.
 

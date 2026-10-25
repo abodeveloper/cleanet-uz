@@ -20,6 +20,16 @@ export function useDriversLive(enabled = true) {
   });
 }
 
+/** Navbatdagi buyurtma tanlanganda — eng yaqin bo'sh haydovchilar (jonli xarita bilan bir ritmda). */
+export function useNearestFree(orderId: string | null) {
+  return useQuery({
+    queryKey: ['driver-tracking', 'nearest', orderId],
+    queryFn: () => driverTrackingApi.nearestFree(orderId!),
+    enabled: Boolean(orderId),
+    refetchInterval: LIVE_REFETCH_MS,
+  });
+}
+
 export function useDriverDayHistory(userId: string | null, date: string) {
   return useQuery({
     queryKey: ['driver-tracking', 'history', userId, date],

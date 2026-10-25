@@ -96,11 +96,14 @@ export function VehicleMapLegend({
   open,
   onOpenChange,
   raised,
+  dispatch,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Pastda o'ynatish paneli bor — izoh uning ustiga ko'tariladi. */
   raised?: boolean;
+  /** Logistika xaritasi — haydovchi va buyurtma belgilari ham. */
+  dispatch?: boolean;
 }) {
   const { t } = useTranslation();
   const toggle = () => {
@@ -161,6 +164,36 @@ export function VehicleMapLegend({
               ))}
             </span>
           </li>
+          {dispatch ? (
+            <>
+              <li className="flex items-center gap-2.5 text-xs">
+                <span className="flex w-5 shrink-0 justify-center">
+                  <span className="flex size-[18px] items-center justify-center rounded-full border-2 border-white bg-emerald-500 text-[8px] font-bold text-white shadow-sm">
+                    KK
+                  </span>
+                </span>
+                {t("driverTracking.legendPerson")}
+              </li>
+              {(
+                [
+                  ["#0284c7", "driverTracking.legendAssigned"],
+                  ["#f59e0b", "driverTracking.legendPool"],
+                ] as const
+              ).map(([color, key]) => (
+                <li key={key} className="flex items-center gap-2.5 text-xs">
+                  <span className="flex w-5 shrink-0 justify-center">
+                    <span
+                      className="rounded-[4px] border border-white px-1 text-[8px] font-bold leading-[14px] text-white shadow-sm"
+                      style={{ backgroundColor: color }}
+                    >
+                      #
+                    </span>
+                  </span>
+                  {t(key)}
+                </li>
+              ))}
+            </>
+          ) : null}
           {MAP_LEGEND_MARKS.map((k) => (
             <li key={k} className="flex items-center gap-2.5 text-xs">
               <span className="flex w-5 shrink-0 justify-center">

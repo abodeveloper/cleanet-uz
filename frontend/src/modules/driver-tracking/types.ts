@@ -6,6 +6,39 @@ export interface DriverRoadOrder {
   customerName: string | null;
   customerLat: number | null;
   customerLng: number | null;
+  /** Haydovchi (yoki mashinasi) joyidan mijozgacha — yo'l bo'ylab; joy noma'lum bo'lsa `null`. */
+  eta?: RouteLeg | null;
+}
+
+/** Yo'l bo'ylab masofa/vaqt (OSRM). `approx` — xizmat javob bermadi, to'g'ri chiziq taxmini. */
+export interface RouteLeg {
+  km: number;
+  minutes: number;
+  approx: boolean;
+}
+
+/** Haydovchiga hali BERILMAGAN olib kelish / yetkazish — dispetcher navbati. */
+export interface DispatchPoolOrder {
+  id: string;
+  orderNumber: number;
+  phase: 'pickup' | 'delivery';
+  isUrgent: boolean;
+  scheduledAt: string | null;
+  customerName: string | null;
+  address: string | null;
+  customerLat: number | null;
+  customerLng: number | null;
+}
+
+/** Navbatdagi buyurtmaga eng yaqin bo'sh haydovchilar (`GET /driver-tracking/pool/:id/nearest`). */
+export interface NearestFreeDrivers {
+  drivers: {
+    id: string;
+    fullName: string;
+    phone: string;
+    vehicle: { id: string; name: string; plateNumber: string | null } | null;
+    eta: RouteLeg;
+  }[];
 }
 
 export interface DriverLastPoint {
@@ -33,6 +66,8 @@ export interface DriversLiveResponse {
   drivers: LiveDriver[];
   /** GPS trackerli mashinalar — 24 soat kuzatiladi. */
   vehicles?: Vehicle[];
+  /** Haydovchiga hali berilmagan buyurtmalar (eski serverda yo'q). */
+  pool?: DispatchPoolOrder[];
 }
 
 export interface DriverDayHistory {
