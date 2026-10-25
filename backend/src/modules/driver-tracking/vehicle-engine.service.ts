@@ -325,6 +325,8 @@ function toEngineView(r: VehicleEngineCommand, now: Date) {
       byName: r.requestedBy?.fullName ?? null,
       reason: r.reason,
       confirmedAt: r.confirmedAt?.toISOString() ?? null,
+      // Trackerning O'Z javobi — «qabul qildi» bilan «bajardi» farqini shu matn aytadi.
+      result: r.result,
     },
     replyWaitMs: ENGINE_REPLY_WAIT_MS,
   };

@@ -330,11 +330,13 @@ export const en: TranslationSchema = {
     },
     engine: {
       title: "Engine",
+      trackerReply: "Tracker reply:",
+      checkHint: "Check that the vehicle does not start. If it starts, the relay (yellow wire) may not be connected to the fuel pump: show the installer or try via SMS.",
       state: {
         normal: "Not blocked",
         stopPending: "Block command sent — waiting for the tracker to reply",
         stopNoReply: "The tracker did not reply to the block command",
-        blocked: "Engine blocked",
+        blocked: "Tracker accepted the block command",
         blockedSms: "Engine blocked by SMS",
         resumePending: "Unblock command sent — waiting for the tracker to reply",
         resumeNoReply: "The tracker did not reply to the unblock command",

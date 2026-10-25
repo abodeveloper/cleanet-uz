@@ -134,6 +134,21 @@ export function VehicleEngineSection({
               {t("vehicles.engine.reason", { reason: last.reason })}
             </p>
           ) : null}
+          {last?.result ? (
+            // Trackerning o'z javobi — «qabul qildi» va «bajardi» farqini shu matn aytadi.
+            <p className="text-xs text-muted-foreground">
+              {t("vehicles.engine.trackerReply")}{" "}
+              <span className="font-mono text-foreground/80">
+                {last.result}
+              </span>
+            </p>
+          ) : null}
+          {state === "blocked" ? (
+            // Javob — buyruq TRACKERGA yetgani; nasos uzilgani faqat mashinada bilinadi.
+            <p className="text-xs text-foreground/80">
+              {t("vehicles.engine.checkHint")}
+            </p>
+          ) : null}
           {noReply ? (
             <p className="text-xs text-amber-700 dark:text-amber-500">
               {t("vehicles.engine.noReplyHint")}

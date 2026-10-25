@@ -4115,6 +4115,12 @@ o't oldirmaydigan qiladi. XAVFLI amal, shuning uchun:
   `stopPending` → tracker javobi (`commandResult`, `event.forward`) kelsa
   `blocked`, 3 daqiqada kelmasa `stopNoReply` («javob bermadi», SMS bilan
   takrorlash taklif qilinadi). Yoqish tasdiqsiz «yoqildi» DEMAYDI.
+  **«Javob» = buyruq TRACKERGA yetdi, nasos uzilgani EMAS:** ekranda
+  «Tracker bloklash buyrug'ini qabul qildi» (avval «Dvigatel bloklangan» —
+  foydalanuvchi bloklangan deb ko'rsatilgan mashinani o't oldirib ko'rgan),
+  trackerning o'z javob matni («Tracker javobi: …», `last.result`) va
+  «o't olmasligini tekshiring — o't olsa rele ulanmagan bo'lishi mumkin»
+  izohi (web va mobil).
 - **SMS — teng huquqli zaxira:** oyna `940`+parol / `941`+parol buyrug'ini,
   SIM raqamini va `sms:` havolani ko'rsatadi; «SMS yubordim» jurnalga
   `manual` bo'lib yoziladi (`blockedSms`). Parol tizimda saqlanmaydi.

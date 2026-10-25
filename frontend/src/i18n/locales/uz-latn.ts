@@ -328,11 +328,13 @@ export const uzLatn = {
     },
     engine: {
       title: "Dvigatel",
+      trackerReply: "Tracker javobi:",
+      checkHint: "Mashina o‘t olmasligini tekshiring. O‘t olsa — rele (sariq sim) yoqilg‘i nasosiga ulanmagan bo‘lishi mumkin: o‘rnatgan ustaga ko‘rsating yoki SMS bilan sinab ko‘ring.",
       state: {
         normal: "Bloklanmagan",
         stopPending: "Bloklash buyrug‘i yuborildi — tracker javobi kutilmoqda",
         stopNoReply: "Tracker bloklash buyrug‘iga javob bermadi",
-        blocked: "Dvigatel bloklangan",
+        blocked: "Tracker bloklash buyrug‘ini qabul qildi",
         blockedSms: "Dvigatel SMS bilan bloklangan",
         resumePending: "Yoqish buyrug‘i yuborildi — tracker javobi kutilmoqda",
         resumeNoReply: "Tracker yoqish buyrug‘iga javob bermadi",

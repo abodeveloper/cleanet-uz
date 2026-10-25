@@ -90,6 +90,9 @@ export function VehicleEngineCard({
         description={[
           last ? t('vehicles.engine.meta', { time: formatDateTime(last.requestedAt), name: last.byName ?? '—' }) : null,
           last?.reason ? t('vehicles.engine.reason', { reason: last.reason }) : null,
+          // Trackerning o'z javobi va «o't olmasligini tekshiring» — web kartasi bilan bir xil.
+          last?.result ? `${t('vehicles.engine.trackerReply')} ${last.result}` : null,
+          state === 'blocked' ? t('vehicles.engine.checkHint') : null,
           state.endsWith('NoReply') ? t('vehicles.engine.noReplyHint') : null,
         ]
           .filter(Boolean)

@@ -174,6 +174,8 @@ export interface VehicleEngine {
     byName: string | null;
     reason: string | null;
     confirmedAt: string | null;
+    /** Trackerning o'z javob matni (Traccar `commandResult`). */
+    result?: string | null;
   } | null;
 }
 
