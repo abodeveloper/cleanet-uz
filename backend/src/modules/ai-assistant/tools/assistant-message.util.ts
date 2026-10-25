@@ -34,6 +34,20 @@ export function extractOrderRef(message: string): string | null {
 }
 
 /**
+ * O‘zbekiston davlat raqami: «85 A 650 AA», «01A123BC».
+ * Bo‘shliqsiz NORMALIZE qilib qaytaradi (moslash uchun).
+ */
+export function extractPlateSearch(message: string): string | null {
+  const text = message.trim();
+  if (!text) return null;
+  const m = text.match(
+    /\b(\d{2}\s*[A-Za-zА-Яа-яЁё]\s*\d{2,4}\s*[A-Za-zА-Яа-яЁё]{1,3})\b/u,
+  );
+  if (!m) return null;
+  return m[1].replace(/\s+/g, '').toUpperCase().slice(0, 20);
+}
+
+/**
  * O‘zbekiston mobil raqami: +998XXXXXXXXX yoki 9XXXXXXXX.
  * Qisqa buyurtma raqamlari (2–8 raqam) telefon deb olinmaydi.
  */

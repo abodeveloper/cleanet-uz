@@ -8,7 +8,11 @@ import {
   ASSISTANT_TOOL_DEFINITIONS,
   toolsForRole,
 } from './assistant-tool.definitions';
-import { extractOrderRef, extractPhoneQuery } from './assistant-message.util';
+import {
+  extractOrderRef,
+  extractPhoneQuery,
+  extractPlateSearch,
+} from './assistant-message.util';
 import type {
   AssistantDataToolName,
   AssistantToolCall,
@@ -31,6 +35,14 @@ export const DRILL_QUESTION =
 /** Biznes tahlili savoli — `business_health` majburan qo‘shiladi. */
 export const ANALYSIS_QUESTION =
   /kamchilik|muammolar|muammo bor|muammo qayerda|qanday muammo|tahlil|nima yomon|yaxshila|biznes qanday|qanday ketyap|qanday ishlayap|zaif joy|недостат|проблем|анализ|kamchilig|муаммолар|камчилик|таҳлил|analy[sz]|weak spot|what.?s wrong/;
+
+/** Mashina/GPS jonli joy — sahifa yo‘riqnomasi emas, tool. */
+export const VEHICLE_LIVE_QUESTION =
+  /mashina|gps|tracker|avtomobil|\blabo\b|\bdamas\b|davlat raqam|raqamli.*mashina|mashina.*raqam/i;
+
+/** Haydovchilar jonli xarita. */
+export const DRIVERS_LIVE_QUESTION =
+  /yo.?lda|haydovchi.*(qayer|holat)|kim.*yo.?l|logistika.*(xarita|jonli)|avtopark/i;
 
 @Injectable()
 export class AssistantToolPlannerService {
@@ -72,14 +84,16 @@ Vazifa: xodim savoli uchun LIVE ma'lumot kerakmi yoki faqat tizim qo‘llanmasi 
 
 QOIDALAR:
 1) Javob shakli so‘rov sxemasi bilan belgilangan — faqat qiymatlarni to‘g‘ri tanlang.
-2) «Qanday qilish», «nima degani», «qayerda», «kim qiladi» — odatda needsData=false.
-3) «Nechta», «qancha», «bugun», «statistika», «hisobot», «qarz», «kirim», «vazifalarim» — needsData=true.
-   Biznes holati, kamchilik, muammo, tahlil, «nima yomon», «nimani yaxshilash kerak» — ham needsData=true
-   (ro‘yxatda bo‘lsa business_health tanlansin).
+2) «Qanday qilish», «nima degani», «kim qiladi» (qo‘llanma) — odatda needsData=false.
+3) LIVE ma'lumot: «nechta», «qancha», «bugun», «statistika», «hisobot», «qarz», «kirim»,
+   «vazifalarim», mashina/GPS «qayerda», haydovchi yo‘lda, ombor soni, kassa balansi,
+   davomat, qo‘ng‘iroq navbati, yo‘qotish, ish haqi qoldig‘i — needsData=true.
+   Biznes holati, kamchilik, muammo, tahlil — ham needsData=true (business_health).
 4) Tool'ni ro‘yxatdagi tavsifi bo‘yicha tanlang (faqat ro‘yxatdagi nomlar). Maksimum 3 ta tool.
 5) period qiymati: ${ASSISTANT_DATA_PERIODS.join(', ')}.
 6) Savol oldingi suhbat davomi bo‘lsa («a kechagisi-chi?», «yana ko‘rsat») —
     mavzuni suhbatdan oling va shunga mos tool/period tanlang.
+7) Davlat raqami («85 A 650 AA») bo‘lsa — vehicle_lookup, params.plateSearch ga yozing.
 `.trim();
 
     const priorContext = this.formatHistory(history);
@@ -194,6 +208,15 @@ ${message.trim()}
     const allowed = new Set(toolsForRole(role).map((t) => t.name));
 
     const rules: Array<[RegExp, AssistantDataToolName[]]> = [
+      [VEHICLE_LIVE_QUESTION, ['vehicle_lookup']],
+      [DRIVERS_LIVE_QUESTION, ['drivers_live']],
+      [/ombor|javonda|omborga qo/, ['warehouse_counts']],
+      [/kassa|pul joy|cashbox|qancha pul(im)? bor/, ['cashboxes_summary']],
+      [/davomat|kechikdi|kelmadi|kim keldi/, ['attendance_today']],
+      [/qo.?ng.?iroq|sifat navbat|mijozga telefon/, ['follow_ups_queue']],
+      [/yo.?qotish|yo.?qolgan buyum/, ['losses_open']],
+      [/maosh|ish haqi qoldiq|xodim hisob|kimga to.?lash/, ['payroll_balances']],
+      [/olish mumkin|bo.?sh pul|rahbar hisob/, ['owner_money_summary']],
       [
         /qarzdor|qarzi ko|eng katta qarz|muddati o|overdue/,
         ['debtors_summary', 'debtors_top'],
@@ -256,6 +279,17 @@ ${message.trim()}
                     type: 'STRING',
                     enum: Object.values(ExpenseStatus),
                   },
+                  plateSearch: { type: 'STRING' },
+                  onRoadOnly: { type: 'BOOLEAN' },
+                  followUpFilter: {
+                    type: 'STRING',
+                    enum: ['all', 'today', 'overdue', 'upcoming'],
+                  },
+                  followUpKind: {
+                    type: 'STRING',
+                    enum: ['sales', 'quality'],
+                  },
+                  workDate: { type: 'STRING' },
                 },
               },
             },
@@ -351,10 +385,35 @@ ${message.trim()}
       params.limit = Math.min(Math.max(Math.trunc(limit), 1), 10);
     }
 
+    const plate = this.asText(row.plateSearch);
+    if (plate.length >= 2) {
+      params.plateSearch = plate.replace(/\s+/g, '').toUpperCase().slice(0, 20);
+    }
+
+    if (typeof row.onRoadOnly === 'boolean') {
+      params.onRoadOnly = row.onRoadOnly;
+    }
+
+    const followFilter = this.asText(row.followUpFilter).toLowerCase();
+    if (['all', 'today', 'overdue', 'upcoming'].includes(followFilter)) {
+      params.followUpFilter =
+        followFilter as AssistantToolParams['followUpFilter'];
+    }
+
+    const followKind = this.asText(row.followUpKind).toLowerCase();
+    if (followKind === 'sales' || followKind === 'quality') {
+      params.followUpKind = followKind;
+    }
+
+    const workDate = this.asText(row.workDate);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(workDate)) {
+      params.workDate = workDate;
+    }
+
     return Object.keys(params).length > 0 ? params : undefined;
   }
 
-  /** Savolda buyurtma raqami yoki telefon bo‘lsa — mos tool qo‘shiladi. */
+  /** Savolda buyurtma raqami, telefon yoki mashina raqami bo‘lsa — mos tool. */
   private mergeWithLookupHints(
     plan: AssistantToolPlan,
     message: string,
@@ -366,7 +425,58 @@ ${message.trim()}
     next = this.mergeToolHint(next, role, 'customer_lookup', {
       customerSearch: extractPhoneQuery(message) ?? undefined,
     });
+    next = this.mergeToolHint(next, role, 'vehicle_lookup', {
+      plateSearch: extractPlateSearch(message) ?? undefined,
+    });
+    next = this.mergeLiveOpsHint(next, message, role);
     return this.mergeAnalysisHint(next, message, role);
+  }
+
+  /**
+   * Mashina/haydovchi jonli savoli — reja modeli «qayerda = qo‘llanma»
+   * deb needsData=false qilmasin (skrinshotdagi Labo savoli).
+   * «Mashinani qanday qo‘shaman?» kabi qo‘llanma savoliga tegmaydi.
+   */
+  private mergeLiveOpsHint(
+    plan: AssistantToolPlan,
+    message: string,
+    role: UserRole,
+  ): AssistantToolPlan {
+    const hasVehicle = plan.tools.some((t) => t.name === 'vehicle_lookup');
+    const hasDrivers = plan.tools.some((t) => t.name === 'drivers_live');
+    if (hasVehicle || hasDrivers) return plan;
+
+    const wantsLivePlace =
+      /qayerda|holat|yuryap|turib|signal|jonli|hozir/i.test(message);
+
+    if (
+      wantsLivePlace &&
+      VEHICLE_LIVE_QUESTION.test(message) &&
+      toolsForRole(role).some((t) => t.name === 'vehicle_lookup')
+    ) {
+      const plate = extractPlateSearch(message);
+      const call: AssistantToolCall = {
+        name: 'vehicle_lookup',
+        params: plate ? { plateSearch: plate } : undefined,
+      };
+      return {
+        needsData: true,
+        tools: [call, ...plan.tools].slice(0, 3),
+      };
+    }
+
+    if (
+      DRIVERS_LIVE_QUESTION.test(message) &&
+      toolsForRole(role).some((t) => t.name === 'drivers_live')
+    ) {
+      const call: AssistantToolCall = { name: 'drivers_live' };
+      return {
+        needsData: true,
+        tools: [call, ...plan.tools].slice(0, 3),
+      };
+    }
+
+    return plan;
   }
 
   /**

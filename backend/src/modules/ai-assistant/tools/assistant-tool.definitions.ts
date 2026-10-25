@@ -213,6 +213,88 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
       'Savdo kamayganda yoki «mijozlar ketyapti» savoliga.',
     allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
   },
+  {
+    name: 'vehicle_lookup',
+    description:
+      'Mashina jonli holati: davlat raqami yoki nom bo‘yicha (yoki butun avtopark). ' +
+      'Yuryapti/to‘xtagan/signal yo‘q, tezlik, haydovchi, oxirgi signal vaqti. ' +
+      '«Mashina qayerda», «85 A 650 AA», «Labo holati», «GPS» savollariga. params.plateSearch.',
+    allowedRoles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+    ],
+  },
+  {
+    name: 'drivers_live',
+    description:
+      'Haydovchilar jonli holati: kim yo‘lda, nechta buyurtma, mashinasi; navbatdagi pool. ' +
+      '«Kim yo‘lda», «haydovchilar qayerda», «logistika xarita» savollariga. params.onRoadOnly.',
+    allowedRoles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+    ],
+  },
+  {
+    name: 'warehouse_counts',
+    description:
+      'Ombor sonlari: qo‘yish navbati, javondagi zaxira, kechikkan/bugungi olib berish. ' +
+      '«Omborda nechta», «omborga qo‘yish», «ombor kechikkan» savollariga.',
+    allowedRoles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+      UserRole.PACKAGER,
+    ],
+  },
+  {
+    name: 'cashboxes_summary',
+    description:
+      'Kassalar qoldig‘i: har kassa/bank/karta balansi, kutilayotgan o‘tkazma, jami (ko‘rinadigan). ' +
+      '«Kassada qancha», «kassalar balansi», «pul qayerda» savollariga.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.CASHIER],
+  },
+  {
+    name: 'attendance_today',
+    description:
+      'Bugungi davomat: kelgan, kechikkan, yo‘q, hali kelmagan; kechikkanlar ismi. ' +
+      '«Kim kechikdi», «kim kelmadi», «davomat» savollariga. params.workDate (YYYY-MM-DD).',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+  },
+  {
+    name: 'follow_ups_queue',
+    description:
+      'Qo‘ng‘iroqlar navbati: bugun/kechikkan/kelgusi soni va bir necha mijoz. ' +
+      '«Qo‘ng‘iroqlar», «bugun kimga qo‘ng‘iroq», «sifat navbati» savollariga. ' +
+      'params.followUpFilter (today|overdue|upcoming|all), followUpKind (sales|quality).',
+    allowedRoles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+    ],
+  },
+  {
+    name: 'losses_open',
+    description:
+      'Yo‘qotish ishlari: ochiq, muddati o‘tgan, yopilgan soni. ' +
+      '«Yo‘qolgan buyum», «yo‘qotish ishlari» savollariga.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+  },
+  {
+    name: 'payroll_balances',
+    description:
+      'Xodim hisoblari: jami to‘lanishi kerak va eng katta qoldiqlar (top). ' +
+      '«Kimga maosh», «xodimlar qarzi», «ish haqi qoldig‘i» savollariga.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.CASHIER],
+  },
+  {
+    name: 'owner_money_summary',
+    description:
+      'Rahbar hisobi: qo‘ldagi pul, xodimlarga to‘lanishi kerak, zaxira, olish mumkin summa. ' +
+      '«Olish mumkin», «bo‘sh pul», «rahbar hisobi» savollariga.',
+    allowedRoles: [UserRole.COMPANY_ADMIN],
+  },
 ];
 
 export function toolsForRole(role: UserRole): AssistantToolDefinition[] {

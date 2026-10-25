@@ -26,7 +26,16 @@ export type AssistantDataToolName =
   | 'services_report'
   | 'pnl_report'
   | 'cash_close_history'
-  | 'lapsed_customers';
+  | 'lapsed_customers'
+  | 'vehicle_lookup'
+  | 'drivers_live'
+  | 'warehouse_counts'
+  | 'cashboxes_summary'
+  | 'attendance_today'
+  | 'follow_ups_queue'
+  | 'losses_open'
+  | 'payroll_balances'
+  | 'owner_money_summary';
 
 export type AssistantToolParams = {
   period?: DateRangePeriod;
@@ -34,11 +43,21 @@ export type AssistantToolParams = {
   orderRef?: string;
   /** Mijoz ismi yoki telefon (qidiruv). */
   customerSearch?: string;
+  /** Mashina davlat raqami yoki nomi (qidiruv). */
+  plateSearch?: string;
+  /** Faqat yo‘ldagi haydovchilar. */
+  onRoadOnly?: boolean;
   /** Faqat muddati o‘tgan qarzdorlar. */
   overdueOnly?: boolean;
   limit?: number;
   /** Chiqim holati: pending | approved | rejected */
   expenseStatus?: 'pending' | 'approved' | 'rejected';
+  /** Qo‘ng‘iroq navbati filtri. */
+  followUpFilter?: 'all' | 'today' | 'overdue' | 'upcoming';
+  /** Qo‘ng‘iroq turi. */
+  followUpKind?: 'sales' | 'quality';
+  /** Davomat sanasi YYYY-MM-DD (bo‘sh = bugun). */
+  workDate?: string;
 };
 
 export type AssistantToolCall = {

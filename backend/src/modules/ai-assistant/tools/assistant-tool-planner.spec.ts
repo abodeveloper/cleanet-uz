@@ -214,6 +214,31 @@ describe('AssistantToolPlannerService', () => {
         params: { orderRef: '452' },
       });
     });
+
+    it('mashina joyi savolida vehicle_lookup zaxirasi ishlaydi', async () => {
+      const result = await plan(
+        admin,
+        'Men labo mashinam qayerda hozir 85 A 650 AA raqamli',
+      );
+      expect(result.needsData).toBe(true);
+      expect(result.tools[0]).toEqual({
+        name: 'vehicle_lookup',
+        params: { plateSearch: '85A650AA' },
+      });
+    });
+  });
+
+  it('model «qayerda = qo‘llanma» desa ham mashina raqami tool qo‘shadi', async () => {
+    respond({ needsData: false, tools: [] });
+    const result = await plan(
+      admin,
+      'Men labo mashinam qayerda hozir 85 A 650 AA raqamli',
+    );
+    expect(result.needsData).toBe(true);
+    expect(result.tools.some((t) => t.name === 'vehicle_lookup')).toBe(true);
+    expect(result.tools.find((t) => t.name === 'vehicle_lookup')?.params).toEqual(
+      { plateSearch: '85A650AA' },
+    );
   });
 
   it('model ataylab «kerak emas» desa xato deb belgilanmaydi', async () => {

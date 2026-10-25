@@ -109,6 +109,31 @@ export function tashkentMinuteOfDay(at: Date): number {
 
 /** Shundan sekin — to'xtab turibdi (GPS tebranishi 2–3 km/soat beradi). */
 export const VEHICLE_MOVING_KMH = 5;
+/** Yurayotgan mashinadan shuncha vaqt signal kelmasa — «uzildi». */
+const MOVING_SILENCE_MS = 10 * 60 * 1000;
+const OFFLINE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Mashina (GPS tracker) xaritada QANDAY holatda — web/mobil
+ * `vehicleMapState` bilan BIR XIL qaror (AI ham shu matnni aytadi).
+ */
+export type VehicleMapState = 'moving' | 'lost' | 'parked' | 'offline' | 'none';
+
+export function vehicleSpeedKmh(speedMs: number | null | undefined): number {
+  return speedMs == null ? 0 : Math.round(speedMs * 3.6);
+}
+
+export function vehicleMapState(
+  last: { speed: number | null; recordedAt: string | Date } | null,
+  now: number,
+): VehicleMapState {
+  if (!last) return 'none';
+  const age = now - new Date(last.recordedAt).getTime();
+  if (age > OFFLINE_MS) return 'offline';
+  const moving = vehicleSpeedKmh(last.speed) >= VEHICLE_MOVING_KMH;
+  if (moving) return age <= MOVING_SILENCE_MS ? 'moving' : 'lost';
+  return 'parked';
+}
 /** Tezlik oshishi xabari bitta mashinaga shuncha vaqtda ko'pi bilan bir marta. */
 export const OVERSPEED_NOTIFY_WINDOW_MS = 15 * 60_000;
 /**

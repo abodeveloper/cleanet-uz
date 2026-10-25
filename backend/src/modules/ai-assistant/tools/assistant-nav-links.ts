@@ -273,6 +273,23 @@ const TOOL_PAGES: Partial<Record<AssistantDataToolName, string[]>> = {
   expenses_period: ['/finance/expenses'],
   customers_report: ['/reports/customers'],
   pending_orders: ['/orders', '/operations/workshop'],
+  business_health: ['/'],
+  problem_orders: ['/orders'],
+  rewash_breakdown: ['/rewash'],
+  staff_performance: ['/reports/workforce'],
+  services_report: ['/reports/services'],
+  pnl_report: ['/reports/finance'],
+  cash_close_history: ['/finance/closed-days'],
+  lapsed_customers: ['/customers'],
+  vehicle_lookup: ['/vehicles'],
+  drivers_live: ['/operations/logistics', '/vehicles'],
+  warehouse_counts: ['/warehouse'],
+  cashboxes_summary: ['/finance/cashboxes'],
+  attendance_today: ['/attendance'],
+  follow_ups_queue: ['/follow-ups/scheduled'],
+  losses_open: ['/losses'],
+  payroll_balances: ['/payroll/accounts'],
+  owner_money_summary: ['/finance/owner'],
 };
 
 const PREFIX_TO_HREF: Record<string, string> = {

@@ -17,6 +17,7 @@ describe('AssistantDataToolsService', () => {
     getTasksSummary: jest.fn(),
     findAssistantSummary: jest.fn(),
     getPendingOrdersSummary: jest.fn(),
+    getWarehouseCounts: jest.fn(),
   };
   const customers = {
     getDebtorsSummary: jest.fn(),
@@ -35,6 +36,14 @@ describe('AssistantDataToolsService', () => {
     cashCloseHistory: jest.fn(),
     lapsedCustomers: jest.fn(),
   };
+  const vehicles = { list: jest.fn() };
+  const driverTracking = { live: jest.fn() };
+  const moneyPlaces = { list: jest.fn() };
+  const ownerMoney = { summary: jest.fn() };
+  const attendance = { today: jest.fn() };
+  const followUps = { getQueue: jest.fn() };
+  const losses = { counts: jest.fn() };
+  const payroll = { getAccounts: jest.fn() };
 
   const service = new AssistantDataToolsService(
     reports as never,
@@ -44,6 +53,14 @@ describe('AssistantDataToolsService', () => {
     expenses as never,
     health as never,
     insights as never,
+    vehicles as never,
+    driverTracking as never,
+    moneyPlaces as never,
+    ownerMoney as never,
+    attendance as never,
+    followUps as never,
+    losses as never,
+    payroll as never,
   );
 
   const adminUser: AuthUser = {
@@ -346,5 +363,91 @@ describe('AssistantDataToolsService', () => {
     expect(names).toContain('my_work_stats');
     expect(names).toContain('tasks_summary');
     expect(names).not.toContain('finance_summary');
+  });
+
+  it('vehicle_lookup davlat raqami bo‘yicha holatni aytadi', async () => {
+    vehicles.list.mockResolvedValue([
+      {
+        id: 'v1',
+        name: 'Labo',
+        plateNumber: '85A650AA',
+        tracker: { uniqueId: 't1' },
+        driver: { id: 'd1', fullName: 'Bekzod Ergashev' },
+        last: {
+          lat: 41.3,
+          lng: 69.2,
+          speed: 11,
+          course: 0,
+          ignition: true,
+          recordedAt: new Date().toISOString(),
+        },
+      },
+      {
+        id: 'v2',
+        name: 'Damas',
+        plateNumber: '01A111AA',
+        tracker: null,
+        driver: null,
+        last: null,
+      },
+    ]);
+
+    const results = await service.executeAll(adminUser, [
+      { name: 'vehicle_lookup', params: { plateSearch: '85A650AA' } },
+    ]);
+    expect(results[0].ok).toBe(true);
+    expect(results[0].summary).toContain('85A650AA');
+    expect(results[0].summary).toContain('yuryapti');
+    expect(results[0].summary).toContain('Bekzod Ergashev');
+    expect(results[0].links?.[0].href).toBe('/vehicles/v1');
+    expect(vehicles.list).toHaveBeenCalled();
+  });
+
+  it('vehicle_lookup washer uchun yopiq', async () => {
+    const washer: AuthUser = { ...adminUser, role: UserRole.WASHER };
+    const results = await service.executeAll(washer, [
+      { name: 'vehicle_lookup', params: { plateSearch: '85A650AA' } },
+    ]);
+    expect(results[0].ok).toBe(false);
+    expect(vehicles.list).not.toHaveBeenCalled();
+  });
+
+  it('warehouse_counts ombor sonlarini beradi', async () => {
+    orderQuery.getWarehouseCounts.mockResolvedValue({
+      pendingStorage: 3,
+      inStorage: 12,
+      overdue: 1,
+      today: 4,
+      upcoming: 7,
+      total: 12,
+    });
+    const results = await service.executeAll(adminUser, [
+      { name: 'warehouse_counts' },
+    ]);
+    expect(results[0].ok).toBe(true);
+    expect(results[0].summary).toContain('Qo‘yish navbati: 3');
+    expect(results[0].summary).toContain('Omborda (javonda): 12');
+  });
+
+  it('cashboxes_summary kassir uchun', async () => {
+    moneyPlaces.list.mockResolvedValue({
+      places: [
+        {
+          id: 'p1',
+          kind: 'cash_drawer',
+          name: 'Asosiy kassa',
+          userName: null,
+          balance: '500000.00',
+          pendingIn: '0',
+          pendingOut: '0',
+        },
+      ],
+    });
+    const cashier: AuthUser = { ...adminUser, role: UserRole.CASHIER };
+    const results = await service.executeAll(cashier, [
+      { name: 'cashboxes_summary' },
+    ]);
+    expect(results[0].ok).toBe(true);
+    expect(results[0].summary).toContain('Asosiy kassa');
   });
 });

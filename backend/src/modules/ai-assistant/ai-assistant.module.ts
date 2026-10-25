@@ -23,6 +23,11 @@ import { BusinessInsightsService } from './health/business-insights.service';
 import { BusinessHealthNotifier } from './health/business-health-notifier.service';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { FollowUpsModule } from '../follow-ups/follow-ups.module';
+import { DriverTrackingModule } from '../driver-tracking/driver-tracking.module';
+import { LedgerModule } from '../ledger/ledger.module';
+import { AttendanceModule } from '../attendance/attendance.module';
+import { LossesModule } from '../losses/losses.module';
+import { PayrollModule } from '../payroll/payroll.module';
 import { JwtModule } from '@nestjs/jwt';
 import { Order } from '../../entities/order.entity';
 import { AssistantActionService } from './actions/assistant-action.service';
@@ -40,6 +45,11 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     RulesModule,
     NotificationsModule,
     FollowUpsModule,
+    DriverTrackingModule,
+    LedgerModule,
+    AttendanceModule,
+    LossesModule,
+    PayrollModule,
     JwtModule.register({}),
     TypeOrmModule.forFeature([
       AiAssistantLog,

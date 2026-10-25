@@ -47,6 +47,11 @@ import { OwnerMoneyService } from './owner-money.service';
     OwnerMoneyService,
     CashShiftService,
   ],
-  exports: [LedgerService, MoneyPlaceResolver, MoneyPlacesService],
+  exports: [
+    LedgerService,
+    MoneyPlaceResolver,
+    MoneyPlacesService,
+    OwnerMoneyService,
+  ],
 })
 export class LedgerModule {}

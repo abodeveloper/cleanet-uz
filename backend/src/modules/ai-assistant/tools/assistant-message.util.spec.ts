@@ -1,6 +1,7 @@
 import {
   extractOrderRef,
   extractPhoneQuery,
+  extractPlateSearch,
   maskPhone,
   redactPii,
 } from './assistant-message.util';
@@ -36,6 +37,22 @@ describe('extractOrderRef', () => {
   it('sanoq buyurtma raqami emas', () => {
     expect(extractOrderRef('bugun 2 ta buyurtma keldi')).toBeNull();
     expect(extractOrderRef('buyurtma 5 ta bor')).toBeNull();
+  });
+});
+
+describe('extractPlateSearch', () => {
+  it('bo‘shliqli davlat raqamini ajratadi', () => {
+    expect(
+      extractPlateSearch('Men labo mashinam qayerda hozir 85 A 650 AA raqamli'),
+    ).toBe('85A650AA');
+  });
+
+  it('yopiq yozuvni ham oladi', () => {
+    expect(extractPlateSearch('01A123BC qayerda?')).toBe('01A123BC');
+  });
+
+  it('raqam bo‘lmasa null', () => {
+    expect(extractPlateSearch('mashina qayerda')).toBeNull();
   });
 });
 

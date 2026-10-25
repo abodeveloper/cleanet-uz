@@ -1,13 +1,30 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DateRangePeriod } from '../../../common/dto/date-range-query.dto';
-import { ExpenseStatus } from '../../../common/enums';
+import {
+  ExpenseStatus,
+  FollowUpKind,
+  MoneyPlaceKind,
+  UserRole,
+} from '../../../common/enums';
 import { TenantContext } from '../../../common/context/tenant.context';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
+import {
+  vehicleMapState,
+  vehicleSpeedKmh,
+} from '../../../common/settings/vehicle-rules';
 import { CustomersService } from '../../customers/customers.service';
 import { ExpensesService } from '../../expenses/expenses.service';
 import { OrdersService } from '../../orders/orders.service';
 import { OrderQueryService } from '../../orders/order-query.service';
 import { ReportsService } from '../../reports/reports.service';
+import { VehicleTrackingService } from '../../driver-tracking/vehicle-tracking.service';
+import { DriverTrackingService } from '../../driver-tracking/driver-tracking.service';
+import { MoneyPlacesService } from '../../ledger/money-places.service';
+import { OwnerMoneyService } from '../../ledger/owner-money.service';
+import { AttendanceService } from '../../attendance/attendance.service';
+import { FollowUpsService } from '../../follow-ups/follow-ups.service';
+import { LossesService } from '../../losses/losses.service';
+import { PayrollService } from '../../payroll/payroll.service';
 import {
   ASSISTANT_TOOL_DEFINITIONS,
   toolsForRole,
@@ -37,12 +54,13 @@ import {
 import { ROLE_LABELS } from './role-labels';
 import { formatSom } from '../../../common/utils/money.util';
 import { EXPENSE_CATEGORY_LABEL_UZ } from '../../notifications/notification-actor';
-import { UserRole } from '../../../common/enums';
 import {
   drillDownsFor,
   formatHealthReport,
   hoursText,
 } from '../health/business-health-rules';
+
+type VehicleView = Awaited<ReturnType<VehicleTrackingService['list']>>[number];
 
 @Injectable()
 export class AssistantDataToolsService {
@@ -57,6 +75,14 @@ export class AssistantDataToolsService {
     private readonly expenses: ExpensesService,
     private readonly health: BusinessHealthService,
     private readonly insights: BusinessInsightsService,
+    private readonly vehicles: VehicleTrackingService,
+    private readonly driverTracking: DriverTrackingService,
+    private readonly moneyPlaces: MoneyPlacesService,
+    private readonly ownerMoney: OwnerMoneyService,
+    private readonly attendance: AttendanceService,
+    private readonly followUps: FollowUpsService,
+    private readonly losses: LossesService,
+    private readonly payroll: PayrollService,
   ) {}
 
   /** Foydalanuvchi roli va korxona kontekstida tool'larni bajaradi. */
@@ -397,6 +423,77 @@ export class AssistantDataToolsService {
             period,
           ),
         };
+      }
+      case 'vehicle_lookup': {
+        const rows = await this.vehicles.list(false);
+        const search = call.params?.plateSearch?.trim();
+        const matched = search
+          ? this.filterVehicles(rows, search)
+          : rows;
+        const links: AssistantNavLink[] = matched.slice(0, 3).map((v) => ({
+          href: `/vehicles/${v.id}`,
+          label: v.plateNumber
+            ? `${this.safeText(v.name, 24)} · ${v.plateNumber}`
+            : this.safeText(v.name, 40),
+          kind: 'page' as const,
+        }));
+        return {
+          summary: this.summarizeVehicles(matched, search),
+          links: links.length ? links : undefined,
+        };
+      }
+      case 'drivers_live': {
+        const live = await this.driverTracking.live();
+        return {
+          summary: this.summarizeDriversLive(
+            live,
+            call.params?.onRoadOnly === true,
+          ),
+        };
+      }
+      case 'warehouse_counts': {
+        const counts = await this.orderQuery.getWarehouseCounts({}, user);
+        return { summary: this.summarizeWarehouse(counts) };
+      }
+      case 'cashboxes_summary': {
+        const { places } = await this.moneyPlaces.list(user);
+        return { summary: this.summarizeCashboxes(places) };
+      }
+      case 'attendance_today': {
+        if (!user.companyId) throw new Error('Korxona konteksti yo‘q');
+        const board = await this.attendance.today(
+          user.companyId,
+          call.params?.workDate,
+        );
+        return { summary: this.summarizeAttendance(board) };
+      }
+      case 'follow_ups_queue': {
+        const kind =
+          call.params?.followUpKind === 'quality'
+            ? FollowUpKind.QUALITY
+            : FollowUpKind.SALES;
+        const filter = call.params?.followUpFilter ?? 'today';
+        const queue = await this.followUps.getQueue({
+          kind,
+          filter,
+          page: 1,
+          limit: 5,
+        });
+        return { summary: this.summarizeFollowUps(queue, kind, filter) };
+      }
+      case 'losses_open': {
+        const counts = await this.losses.counts();
+        return { summary: this.summarizeLosses(counts) };
+      }
+      case 'payroll_balances': {
+        const accounts = await this.payroll.getAccounts(undefined, {
+          withPeriod: false,
+        });
+        return { summary: this.summarizePayroll(accounts) };
+      }
+      case 'owner_money_summary': {
+        const summary = await this.ownerMoney.summary(user);
+        return { summary: this.summarizeOwnerMoney(summary) };
       }
       default: {
         // `call.name` bu yerda `never` — switch to‘liq qamrab olingan.
@@ -914,6 +1011,244 @@ export class AssistantDataToolsService {
       `- 7+ kun ochiq: ${p.staleOver7Days}`,
       `- Express ochiq: ${p.expressOpen}`,
       statusLine ? `- Holat bo‘yicha: ${statusLine}` : null,
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  private filterVehicles(rows: VehicleView[], search: string): VehicleView[] {
+    const needle = search.replace(/\s+/g, '').toUpperCase();
+    const nameNeedle = search.trim().toLowerCase();
+    return rows.filter((v) => {
+      const plate = (v.plateNumber ?? '').replace(/\s+/g, '').toUpperCase();
+      const name = (v.name ?? '').toLowerCase();
+      return (
+        (plate && (plate.includes(needle) || needle.includes(plate))) ||
+        (nameNeedle.length >= 2 && name.includes(nameNeedle))
+      );
+    });
+  }
+
+  private vehicleStatusLine(v: VehicleView, now: number): string {
+    const plate = v.plateNumber || 'raqamsiz';
+    const title = `${this.safeText(v.name, 28)} (${plate})`;
+    if (!v.tracker) {
+      return `${title}: tracker yo‘q — xaritada ko‘rinmaydi`;
+    }
+    const state = vehicleMapState(v.last, now);
+    const ago = v.last
+      ? this.agoMinutesText(
+          Math.max(
+            0,
+            Math.round((now - new Date(v.last.recordedAt).getTime()) / 60_000),
+          ),
+        )
+      : '';
+    const speed = v.last ? vehicleSpeedKmh(v.last.speed) : 0;
+    const stateText =
+      state === 'moving'
+        ? `yuryapti · ${speed} km/soat`
+        : state === 'parked'
+          ? v.last?.ignition
+            ? `to‘xtab turibdi (dvigatel yoniq) · ${ago}`
+            : `to‘xtab turibdi · ${ago}`
+          : state === 'lost'
+            ? `signal uzildi (yurib turgan edi) · ${ago}`
+            : state === 'offline'
+              ? `signal yo‘q · ${ago || '24 soatdan ortiq'}`
+              : 'hali signal kelmagan';
+    const driver = v.driver
+      ? `haydovchi: ${this.safeText(v.driver.fullName, 32)}`
+      : 'haydovchi biriktirilmagan';
+    return `${title}: ${stateText}; ${driver}`;
+  }
+
+  private agoMinutesText(minutes: number): string {
+    if (minutes < 1) return 'hozir';
+    if (minutes < 60) return `${minutes} daqiqa oldin`;
+    if (minutes < 48 * 60) return `${Math.floor(minutes / 60)} soat oldin`;
+    return `${Math.floor(minutes / 1440)} kun oldin`;
+  }
+
+  private summarizeVehicles(
+    rows: VehicleView[],
+    search: string | undefined,
+  ): string {
+    const now = Date.now();
+    if (search && rows.length === 0) {
+      return `«${this.safeText(search, 24)}» bo‘yicha mashina topilmadi. Mashinalar sahifasidan tekshiring.`;
+    }
+    if (rows.length === 0) {
+      return 'Korxonada faol mashina yo‘q.';
+    }
+    const head = search
+      ? `Mashina qidiruvi («${this.safeText(search, 24)}»), ${rows.length} ta:`
+      : `Avtopark: ${rows.length} ta mashina:`;
+    return [head, ...rows.slice(0, 12).map((v) => `- ${this.vehicleStatusLine(v, now)}`)].join(
+      '\n',
+    );
+  }
+
+  private summarizeDriversLive(
+    live: Awaited<ReturnType<DriverTrackingService['live']>>,
+    onRoadOnly: boolean,
+  ): string {
+    const drivers = onRoadOnly
+      ? live.drivers.filter((d) => d.onRoad)
+      : live.drivers;
+    const onRoad = live.drivers.filter((d) => d.onRoad).length;
+    const vehicleByDriver = new Map(
+      live.vehicles
+        .filter((v) => v.driver)
+        .map((v) => [v.driver!.id, v] as const),
+    );
+    const lines = drivers.slice(0, 15).map((d) => {
+      const v = vehicleByDriver.get(d.id);
+      const vehicle = v
+        ? `${this.safeText(v.name, 20)}${v.plateNumber ? ` · ${v.plateNumber}` : ''}`
+        : 'mashinasiz';
+      const orders = d.onRoad
+        ? `${d.orders.length} ta buyurtma yo‘lda`
+        : 'yo‘lda emas';
+      const place = d.last
+        ? `joy: ${this.agoMinutesText(
+            Math.max(
+              0,
+              Math.round(
+                (Date.now() - new Date(d.last.recordedAt).getTime()) / 60_000,
+              ),
+            ),
+          )}`
+        : 'joy yo‘q';
+      return `- ${this.safeText(d.fullName, 32)}: ${orders}; ${vehicle}; ${place}`;
+    });
+    return [
+      `Haydovchilar: ${live.drivers.length} ta, yo‘lda ${onRoad} ta; navbatda ${live.pool.length} ta buyurtma.`,
+      ...(lines.length ? lines : ['- Ro‘yxat bo‘sh.']),
+    ].join('\n');
+  }
+
+  private summarizeWarehouse(
+    c: Awaited<ReturnType<OrderQueryService['getWarehouseCounts']>>,
+  ): string {
+    return [
+      'Ombor:',
+      `- Qo‘yish navbati: ${c.pendingStorage} ta`,
+      `- Omborda (javonda): ${c.inStorage} ta`,
+      `- Olib berish: kechikkan ${c.overdue}, bugun ${c.today}, kelgusi ${c.upcoming}`,
+    ].join('\n');
+  }
+
+  private summarizeCashboxes(
+    places: Awaited<ReturnType<MoneyPlacesService['list']>>['places'],
+  ): string {
+    const visible = places.filter((p) => p.balance != null);
+    if (visible.length === 0) {
+      return 'Kassalar: balans ko‘rinmaydi yoki kassa yo‘q.';
+    }
+    const total = visible.reduce((s, p) => s + Number(p.balance ?? 0), 0);
+    const lines = visible.map((p) => {
+      const label =
+        p.userName && p.kind === MoneyPlaceKind.OWNER_CASH
+          ? `${this.safeText(p.name, 28)} — ${this.safeText(p.userName, 24)}`
+          : this.safeText(p.name, 40);
+      const pending =
+        Number(p.pendingIn) > 0
+          ? `; kelayotgan ${formatSom(p.pendingIn)}`
+          : Number(p.pendingOut) > 0
+            ? `; chiqayotgan ${formatSom(p.pendingOut)}`
+            : '';
+      return `- ${label}: ${formatSom(p.balance)}${pending}`;
+    });
+    return [
+      `Kassalar (jami ko‘rinadigan: ${formatSom(total.toFixed(2))}):`,
+      ...lines,
+    ].join('\n');
+  }
+
+  private summarizeAttendance(
+    board: Awaited<ReturnType<AttendanceService['today']>>,
+  ): string {
+    if (!board.enabled) {
+      return 'Davomat moduli o‘chirilgan.';
+    }
+    const s = board.summary;
+    const late = board.rows
+      .filter((r) => r.late)
+      .slice(0, 8)
+      .map(
+        (r) =>
+          `${this.safeText(r.fullName, 28)} (${ROLE_LABELS[r.role] ?? r.role})`,
+      );
+    const absent = board.rows
+      .filter((r) => r.state === 'absent' && !r.workedUnmarked)
+      .slice(0, 8)
+      .map((r) => this.safeText(r.fullName, 28));
+    return [
+      `Davomat (${board.workDate}): kutilgan ${s.expected}, kelgan ${s.arrived}, kechikkan ${s.late}, yo‘q ${s.absent}, hali kelmagan ${s.notYet}.`,
+      late.length ? `- Kechikkanlar: ${late.join(', ')}` : null,
+      absent.length ? `- Kelmaganlar: ${absent.join(', ')}` : null,
+      s.workedUnmarked > 0
+        ? `- Belgilamasdan ishlagan: ${s.workedUnmarked} ta`
+        : null,
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  private summarizeFollowUps(
+    queue: Awaited<ReturnType<FollowUpsService['getQueue']>>,
+    kind: FollowUpKind,
+    filter: string,
+  ): string {
+    const kindLabel = kind === FollowUpKind.QUALITY ? 'sifat' : 'sotuv';
+    const c = queue.counts;
+    const rows = (queue.data ?? []).slice(0, 5).map((item) => {
+      const name = this.safeText(item.customer?.fullName, 28);
+      return `- ${name}${item.urgency === 'overdue' ? ' (kechikkan)' : ''}`;
+    });
+    return [
+      `Qo‘ng‘iroqlar (${kindLabel}, filtr: ${filter}): jami ${c.total}, bugun ${c.today}, kechikkan ${c.overdue}, kelgusi ${c.upcoming}.`,
+      ...(rows.length ? rows : ['- Navbatda yozuv yo‘q.']),
+    ].join('\n');
+  }
+
+  private summarizeLosses(
+    c: Awaited<ReturnType<LossesService['counts']>>,
+  ): string {
+    return `Yo‘qotish ishlari: ochiq ${c.open} ta (muddati o‘tgan ${c.overdue}), yopilgan ${c.closed}.`;
+  }
+
+  private summarizePayroll(
+    accounts: Awaited<ReturnType<PayrollService['getAccounts']>>,
+  ): string {
+    const owed = accounts.rows
+      .filter((r) => Number(r.balance) > 0.009)
+      .slice(0, 10);
+    const lines = owed.map(
+      (r) =>
+        `- ${this.safeText(r.workerName, 28)}: ${formatSom(r.balance)}`,
+    );
+    return [
+      `Xodim hisoblari: jami to‘lanishi kerak ${formatSom(accounts.totalOwedToWorkers)}.`,
+      ...(lines.length ? lines : ['- Musbat qoldiq yo‘q.']),
+    ].join('\n');
+  }
+
+  private summarizeOwnerMoney(
+    s: Awaited<ReturnType<OwnerMoneyService['summary']>>,
+  ): string {
+    return [
+      'Rahbar hisobi:',
+      `- Qo‘ldagi pul: ${formatSom(s.money)}`,
+      `- Xodimlarga to‘lanishi kerak: ${formatSom(s.owedToStaff)}`,
+      `- Tasdiqlanmagan chiqim: ${formatSom(s.pendingExpenses)}`,
+      `- Zaxira: ${formatSom(s.reserve)}`,
+      `- Olish mumkin: ${formatSom(s.available)}`,
+      Number(s.shortfall) > 0
+        ? `- Kamomad (majburiyat ortiq): ${formatSom(s.shortfall)}`
+        : null,
+      Number(s.click) > 0 ? `- Click hisobi: ${formatSom(s.click)}` : null,
     ]
       .filter(Boolean)
       .join('\n');
