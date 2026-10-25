@@ -4004,7 +4004,12 @@ qilinmaydi va oyna «serverda yoqilmagan» deydi.
   `matchesVehicleFilter`), ostida uch bo'lim — «Ro'yxat | Xaritada |
   Hisobot». **Ro'yxat — JADVAL** (`VehicleTable`: mashina, holat, kim
   haydayapti, tracker; qator oxirida «⋯» — tahrirlash, tracker biriktirish,
-  haydovchini almashtirish, arxivga), qator bosilsa mashinaning **ALOHIDA
+  haydovchini almashtirish, arxivga). Holat va tracker — rangli NUQTA
+  (`StatusDot`): jonli holat (harakatda, onlayn, signal kutilmoqda)
+  miltillaydi (`animate-ping`, `motion-reduce` da yo'q), muammo sariq va
+  qotib turadi; tracker — «● Onlayn / Oflayn» belgisi (`TrackerPill`),
+  mashina ikonkasi xaritadagidek doira (yurganda o'q), diqqat qatori och
+  sariq fonda. Qator bosilsa mashinaning **ALOHIDA
   SAHIFASI** (`/vehicles/:id`, `VehicleDetailPage`: chapda kun yo'li
   xaritada, o'ngda holat, kun hisobi, kim haydayapti, qurilma). Amal
   oynalari BITTA joyda (`VehicleActionDialogs`) — jadval ham, sahifa ham

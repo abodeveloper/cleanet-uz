@@ -86,7 +86,7 @@ export const ru: TranslationSchema = {
   },
   vehicles: {
     trackerDialog: { current: "Текущий трекер", newId: "Новый ID трекера", remove: "Снять трекер", removeTitle: "Снять трекер с «{{name}}»?", removeDescription: "Машина пропадёт с карты, но останется в списке и в сменах водителей. История маршрутов сохранится.", attachHint: "После сохранения на странице машины появится готовая SMS-команда — отправьте её на SIM-номер трекера.", replaceHint: "Старый трекер будет снят, его история сохранится. На новый трекер тоже нужно отправить SMS-команду." },
-    table: { vehicle: "Машина", status: "Состояние", driver: "Водитель", tracker: "Трекер", online: "Онлайн", waiting: "Ждём сигнал" },
+    table: { vehicle: "Машина", status: "Состояние", driver: "Водитель", tracker: "Трекер", online: "Онлайн", waiting: "Ждём сигнал", offline: "Офлайн", offlineSince: "с {{time}}", noDriver: "Нет водителя" },
     menu: { open: "Открыть", edit: "Редактировать", attachTracker: "Привязать трекер", changeTracker: "Заменить трекер" },
     notFound: "Машина не найдена",
     backToList: "Машины",

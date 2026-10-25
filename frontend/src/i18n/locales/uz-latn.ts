@@ -84,7 +84,7 @@ export const uzLatn = {
   },
   vehicles: {
     trackerDialog: { current: "Hozirgi tracker", newId: "Yangi tracker ID", remove: "Trackerni yechish", removeTitle: "«{{name}}» dan tracker yechilsinmi?", removeDescription: "Mashina xaritadan yo'qoladi, lekin ro'yxatda va haydovchi navbatida qoladi. Yo'l tarixi saqlanadi.", attachHint: "Saqlagach mashina sahifasida tayyor SMS buyrug'i chiqadi — uni tracker ichidagi SIM raqamiga yuboring.", replaceHint: "Eski tracker yechiladi, uning yo'l tarixi saqlanadi. Yangi trackerga ham SMS buyrug'ini yuborish kerak." },
-    table: { vehicle: "Mashina", status: "Holat", driver: "Haydovchi", tracker: "Tracker", online: "Onlayn", waiting: "Signal kutilmoqda" },
+    table: { vehicle: "Mashina", status: "Holat", driver: "Haydovchi", tracker: "Tracker", online: "Onlayn", waiting: "Signal kutilmoqda", offline: "Oflayn", offlineSince: "{{time}} dan beri", noDriver: "Haydovchi yo‘q" },
     menu: { open: "Ochish", edit: "Tahrirlash", attachTracker: "Tracker biriktirish", changeTracker: "Trackerni almashtirish" },
     notFound: "Mashina topilmadi",
     backToList: "Mashinalar",

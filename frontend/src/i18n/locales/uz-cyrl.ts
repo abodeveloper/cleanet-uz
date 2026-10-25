@@ -86,7 +86,7 @@ export const uzCyrl: TranslationSchema = {
   },
   vehicles: {
     trackerDialog: { current: "Ҳозирги трекер", newId: "Янги трекер ID", remove: "Трекерни ечиш", removeTitle: "«{{name}}» дан трекер ечилсинми?", removeDescription: "Машина харитадан йўқолади, лекин рўйхатда ва ҳайдовчи навбатида қолади. Йўл тарихи сақланади.", attachHint: "Сақлагач машина саҳифасида тайёр SMS буйруғи чиқади — уни трекер ичидаги SIM рақамига юборинг.", replaceHint: "Эски трекер ечилади, унинг йўл тарихи сақланади. Янги трекерга ҳам SMS буйруғини юбориш керак." },
-    table: { vehicle: "Машина", status: "Ҳолат", driver: "Ҳайдовчи", tracker: "Трекер", online: "Онлайн", waiting: "Сигнал кутилмоқда" },
+    table: { vehicle: "Машина", status: "Ҳолат", driver: "Ҳайдовчи", tracker: "Трекер", online: "Онлайн", waiting: "Сигнал кутилмоқда", offline: "Офлайн", offlineSince: "{{time}} дан бери", noDriver: "Ҳайдовчи йўқ" },
     menu: { open: "Очиш", edit: "Таҳрирлаш", attachTracker: "Трекер бириктириш", changeTracker: "Трекерни алмаштириш" },
     notFound: "Машина топилмади",
     backToList: "Машиналар",
