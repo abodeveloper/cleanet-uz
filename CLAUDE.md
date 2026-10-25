@@ -4122,6 +4122,11 @@ o't oldirmaydigan qiladi. XAVFLI amal, shuning uchun:
   haqiqiy qurilmada sinalmaguncha SMS yo'li asosiy deb hisoblansin.
 - Serverda `TRACCAR_API_TOKEN` (= Traccar `web.serviceAccountToken`) bo'sh
   bo'lsa GPRS yopiq (`setup.engineGprs`), faqat SMS.
+  Qurilma `GET /api/devices?all=true&uniqueId=…` bilan topiladi — `all=true`
+  SHART: trackerlar o'zi ro'yxatdan o'tadi (`registerUnknown`) va hech
+  kimga biriktirilmagan, parametrsiz ro'yxat bo'sh kelib onlayn tracker
+  «serverda hali ko'rinmagan» (409) deb rad etilardi. Guard:
+  `traccar-command.client.spec.ts`.
 - Xabar `vehicle_engine_stopped` / `_resumed` (+ `_sms` matni) — darajasiz,
   huquq egalariga va mashinani haydayotgan haydovchiga, amal qilganga emas.
   Kun xronologiyasida har urinish (kim, nega, natija). Mobilda ham TO'LIQ

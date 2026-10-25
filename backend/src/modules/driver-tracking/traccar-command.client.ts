@@ -71,9 +71,17 @@ export class TraccarCommandClient {
     throw new TraccarCommandError('server', String(res.status));
   }
 
+  /**
+   * `all=true` SHART: Traccar `/api/devices` ga faqat foydalanuvchiga
+   * BIRIKTIRILGAN qurilmalarni qaytaradi, bizning trackerlar esa o'zi
+   * ro'yxatdan o'tadi (`registerUnknown`) va hech kimga biriktirilmagan —
+   * parametrsiz ro'yxat bo'sh kelib, ONLAYN tracker «serverda hali
+   * ko'rinmagan» deb rad etilardi (foydalanuvchi topgan). Xizmat tokeni
+   * admin huquqida, `all` unga ruxsat.
+   */
   private async deviceId(uniqueId: string): Promise<number> {
     const res = await this.request(
-      `/api/devices?uniqueId=${encodeURIComponent(uniqueId)}`,
+      `/api/devices?all=true&uniqueId=${encodeURIComponent(uniqueId)}`,
       {
         method: 'GET',
       },
