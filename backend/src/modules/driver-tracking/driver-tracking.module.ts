@@ -28,11 +28,13 @@ import { VehicleReportService } from './vehicle-report.service';
 import { VehicleTrackingService } from './vehicle-tracking.service';
 import { VehicleZoneService } from './vehicle-zone.service';
 import { VehicleAssignmentService } from './vehicle-assignment.service';
+import { GeoPlaceService } from './geo-place.service';
+import { GeoPlace } from '../../entities/geo-place.entity';
 import { VehicleHandoverRequest } from '../../entities/vehicle-handover-request.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([DriverLocationPoint, User, Vehicle, VehicleLocationPoint, VehicleAssignment, VehicleTracker, VehicleEvent, NotificationReminder, Company, VehicleDayStat, VehicleEngineCommand, OrderVisit, VehicleZone, VehicleZoneState, VehicleHandoverRequest]), OrdersModule, NotificationsModule],
+  imports: [TypeOrmModule.forFeature([DriverLocationPoint, User, Vehicle, VehicleLocationPoint, VehicleAssignment, VehicleTracker, VehicleEvent, NotificationReminder, Company, VehicleDayStat, VehicleEngineCommand, OrderVisit, VehicleZone, VehicleZoneState, VehicleHandoverRequest, GeoPlace]), OrdersModule, NotificationsModule],
   controllers: [DriverTrackingController, VehiclesController, VehicleTrackingWebhookController],
-  providers: [DriverTrackingService, VehicleTrackingService, VehicleNotifier, VehicleReportService, DriverTrackingScheduler, TraccarCommandClient, VehicleEngineService, OrderVisitService, VehicleZoneService, VehicleAssignmentService],
+  providers: [DriverTrackingService, VehicleTrackingService, VehicleNotifier, VehicleReportService, DriverTrackingScheduler, TraccarCommandClient, VehicleEngineService, OrderVisitService, VehicleZoneService, VehicleAssignmentService, GeoPlaceService],
 })
 export class DriverTrackingModule {}

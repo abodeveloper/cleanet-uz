@@ -29,6 +29,7 @@ import {
   Phone,
   Radio,
   WifiOff,
+  MapPin,
 } from 'lucide-react-native';
 import {
   ALERT_EVENTS,
@@ -39,6 +40,10 @@ import {
   PLAYBACK_TICK_MS,
   buildTimeline,
   liveRoute,
+  ROUTE_BAND_COLOR,
+  routeArrows,
+  routeSegments,
+  usePlaceNames,
   nearestPointIndex,
   playbackFrame,
   type PlaybackSpeed,
@@ -211,6 +216,9 @@ export default function VehicleDetailScreen() {
           tip: t('vehicles.mapLegend.endTip', { time: tashkentHm(pts[pts.length - 1].recordedAt) }),
         }
       : null;
+  const liveLine = liveRoute(routePoints, day === today && position && !position.viaPhone ? position : null);
+  // Qishloq / mahalla nomi — «qayerda» so'z bilan (web holat kartasi bilan bir xil).
+  const placeName = usePlaceNames([position])(position);
   const mapData: FleetMapData | null =
     vehicle && status
       ? {
@@ -222,14 +230,19 @@ export default function VehicleDetailScreen() {
                     lat: position.lat,
                     lng: position.lng,
                     color: VEHICLE_COLOR[status.state],
-                    label: vehicle.name,
+                    label: formatPlate(vehicle.plateNumber)?.text ?? vehicle.name,
+                    course: status.state === 'moving' ? (vehicle.last?.course ?? null) : null,
                   },
                 ]
               : [],
           // Bugun — yo'l oxiri mashinaning hozirgi joyiga ulanadi (jonli kuzatish).
-          route: liveRoute(routePoints, day === today && position && !position.viaPhone ? position : null).map(
-            (p) => [p.lat, p.lng] as [number, number],
-          ),
+          route: liveLine.map((p) => [p.lat, p.lng] as [number, number]),
+          // Tezlik bo'yicha rang va yo'nalish strelkalari — web `FleetMap` bilan bir xil qoida.
+          segments: routeSegments(liveLine, h?.speedLimitKmh ?? null).map((seg) => ({
+            color: ROUTE_BAND_COLOR[seg.band],
+            path: seg.path,
+          })),
+          arrows: routeArrows(liveLine),
           playhead: frame ? { lat: frame.lat, lng: frame.lng } : null,
           playedCount: playIndex != null ? playIndex + 1 : 0,
           stops: (h?.stops ?? []).map((s) => ({
@@ -288,6 +301,14 @@ export default function VehicleDetailScreen() {
               <Text variant="heading" tone={status.attention ? 'warning' : 'default'}>
                 {status.state === 'moving' ? status.text : status.short}
               </Text>
+              {placeName ? (
+                <View className="flex-row items-center gap-1">
+                  <MapPin size={13} color={colors.mutedForeground} />
+                  <Text variant="body" className="flex-shrink" numberOfLines={1}>
+                    {placeName}
+                  </Text>
+                </View>
+              ) : null}
               {position?.viaPhone ? (
                 <Text variant="caption" tone="muted">
                   {t('vehicles.viaPhone', { ago: agoText(t, minutesSince(position.recordedAt, now)) })}
@@ -672,7 +693,9 @@ function DriverCard({ vehicle, canAssign }: { vehicle: Vehicle; canAssign: boole
       {driver ? (
         <StatRow
           label={driver.fullName}
-          value={[t('vehicles.driverSince', { time: tashkentHm(driver.since) }), sourceText].filter(Boolean).join(' · ')}
+          value={[t('vehicles.driverSince', { time: tashkentHm(driver.since) }), sourceText]
+            .filter(Boolean)
+            .join(' · ')}
           action={
             <IconButton
               icon={Phone}

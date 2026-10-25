@@ -4187,14 +4187,50 @@ Foydalanuvchi «Salt turish degani nima — tushunarsiz» degan. Ekranda:
 «Salt turish» → **«Dvigatel yoniq turdi»** (izohi: mashina joyida —
 yoqilg'i bekorga ketgan). Kun kartalaridagi «Dvigatel ishladi» OLIB
 TASHLANDI — u yurgan + yoniq turgan vaqt yig'indisi edi va foydalanuvchi
-«ikkovining farqi nima?» deb so'radi; o'rnida «Ish vaqti» (birinchi
+«ikkovining farqi nima?» deb so'radi; o'rnida «Harakat oralig'i» (birinchi
 safar boshi – oxirgi safar oxiri, `dayWorkSpan`; nuqta emas — tracker
-kechasi ham yuboradi), «Quvvat uzildi» → «Tracker quvvatdan
+kechasi ham yuboradi). Avval u «Ish vaqti» deb atalgan edi — foydalanuvchi:
+«qat'iy jadvaldek tuyuladi»; bu fakt, belgilangan soat emas. Xuddi shu
+sababdan holat «Yuryapti» emas, **«Harakatda»**, «Turibdi» emas
+**«To'xtab turibdi»** (bir juft: harakatda ↔ to'xtab turibdi), «Quvvat uzildi» → «Tracker quvvatdan
 uzildi» (kimning quvvati — aytilmasdi), «Zaxira batareya» → «Tracker
 batareyasi». Kodda nomi eskicha (`idle`). «Onlayn / Oflayn», «Yurgani»,
 «Yo'lda», «Xronologiya», «Tebranish» — TUSHUNARLI, foydalanuvchi ularni
 o'zgartirmaslikni so'ragan: atamani faqat haqiqatan noaniq bo'lsa almashtir,
 hammasini birdan emas.
+
+### Xarita — yo'l TEZLIK bo'yicha, joy SO'Z bilan (SinoTrack naqshi)
+
+Foydalanuvchi: «strelkadan keyin xunuk», «Qayta ko'rish yaxshi qurilmagan»,
+«yo'l yaxshi chizilmayapti — SinoTrack'da zo'r», «qayerdaligini aytib turadi
+— qishloq, mahalla», «hover'da tezlik, batareya». Tuzatilgan:
+- **Yo'l** — oq ramka (`ROUTE_CASING_COLOR`) ustida TEZLIK rangidagi
+  bo'laklar: sekin (< 15 km/soat) sariq, oddiy yashil, tezlik chegarasidan
+  (`history.speedLimitKmh`; o'chiq bo'lsa 90) tez qizil. Har ~1 km da oq
+  yo'nalish strelkasi; chiziq ustiga borilsa «12:04 · 52 km/soat» (eng yaqin
+  nuqta). Qoida BITTA sof faylda — `utils/route-style.ts` (`routeSegments`,
+  `routeArrows`, `nearestRoutePoint`); web `FleetMap` ham, mobil
+  `FleetMapView` ham shu bilan chizadi. Izohda «Yurgan yo'li» guruhi
+  (`MAP_LEGEND_ROUTE`).
+- **Mashina belgisi — DOIRA**, yurayotganda ichida navigatsiya o'qi aylanadi
+  (belgining o'zi — o'q), turganda mashina ikonkasi; ostida raqam lavhasi
+  (`formatPlate`). Kvadrat ustiga yopishtirilgan uchburchak QAYTARILMASIN.
+  Ustiga borilsa karta (`vehicleTooltipHtml`): nomi va raqami, holat, joy
+  nomi, haydovchi, tracker batareyasi — faqat bor ma'lumot. Leaflet
+  tooltip'i har mavzuda oq, shuning uchun unda mavzu tokeni emas, qat'iy
+  `neutral` ranglar.
+- **Boshqaruv** — o'ng tepada BITTA ustun (to'liq ekran, butun yo'l,
+  kuzatib borish), «▶ Qayta ko'rish» — chap tepada alohida tugma.
+- **Joy nomi** — «Qalqonota, Karmana tumani» (`POST /vehicles/places`,
+  `usePlaceNames`): holat kartasida (web va mobil) va xronologiyadagi
+  to'xtash qatorida. Manba — OpenStreetMap Nominatim, ~100 m katakda
+  BAZADA keshlanadi (`geo_places`, `GeoPlaceService`): so'ralmagan katak
+  fonda navbatga tushadi (Nominatim qoidasi — soniyasiga ko'pi bilan bitta,
+  `User-Agent` bilan), javob `pending` bo'lsa mijoz 3 s da qayta so'raydi.
+  Nom qisqartirish sof funksiyada (`geo-place-rules.ts` → `shortPlaceName`:
+  qishloq/mahalla + shahar yoki tuman). Nom kelmasa joy aytilmaydi —
+  koordinata ko'rsatilmaydi.
+Guardlar: `utils/route-style.spec.ts`, backend `geo-place-rules.spec.ts`.
 
 ### Davlat raqami — raqam LAVHASIDEK
 

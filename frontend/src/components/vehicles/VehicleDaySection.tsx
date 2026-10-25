@@ -18,6 +18,7 @@ import {
   Route,
   WifiOff,
   type LucideIcon,
+  MapPin,
 } from "lucide-react";
 import {
   ALERT_EVENTS,
@@ -30,6 +31,7 @@ import {
   vehicleDurationText,
   type TimelineItem,
   type VehicleDayHistory,
+  usePlaceNames,
 } from "@/modules/driver-tracking";
 import { LoadingState } from "@/components/common";
 import { Button } from "@/components/ui/button";
@@ -80,6 +82,10 @@ export function VehicleDaySection({
   const idleDay = isIdleDay(history);
   const workSpan = dayWorkSpan(history);
   const shown = collapseTimeline(timeline, expanded);
+  // To'xtash joyi so'z bilan — «qayerda turdi?» xaritaga qaramasdan.
+  const placeOf = usePlaceNames(
+    timeline.map((i) => (i.kind === "stop" ? i : null)),
+  );
 
   return (
     <VehicleSection
@@ -173,7 +179,11 @@ export function VehicleDaySection({
                     key={`${item.kind}-${item.at}`}
                     value={onPickTime}
                   >
-                    <TimelineRow item={item} duration={duration} />
+                    <TimelineRow
+                      item={item}
+                      duration={duration}
+                      place={item.kind === "stop" ? placeOf(item) : null}
+                    />
                   </PickContext.Provider>
                 ))}
               </ol>
@@ -247,9 +257,12 @@ const minutesBetween = (from: string, to: string) =>
 function TimelineRow({
   item,
   duration,
+  place,
 }: {
   item: TimelineItem;
   duration: (m: number) => string;
+  /** To'xtash joyining nomi (qishloq, mahalla), bo'lsa. */
+  place?: string | null;
 }) {
   const { t } = useTranslation();
   if (item.kind === "trip") {
@@ -280,6 +293,12 @@ function TimelineRow({
         time={`${hm(item.at)}–${hm(item.to)}`}
         title={t("vehicles.tl.stop")}
       >
+        {place ? (
+          <Chip>
+            <MapPin className="size-3" />
+            {place}
+          </Chip>
+        ) : null}
         <Chip>{duration(item.minutes)}</Chip>
         {item.engineOn ? (
           // Dvigatel yoniq turish — yoqilg'i isrofi, ko'zga tashlanishi kerak.

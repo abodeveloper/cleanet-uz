@@ -12,6 +12,7 @@ export {
   useRestoreVehicle,
   useSaveVehicle,
   useVehicleDayHistory,
+  usePlaceNames,
   useVehicleEngineCommand,
   useOrderVisits,
   useVehicles,
@@ -47,6 +48,17 @@ export {
 export { tashkentHm } from './utils/vehicle-pick';
 export { formatPlate, vehicleTitle, type PlateParts } from './utils/plate-number';
 export {
+  DEFAULT_FAST_KMH,
+  ROUTE_BAND_COLOR,
+  ROUTE_CASING_COLOR,
+  SLOW_KMH,
+  nearestRoutePoint,
+  routeArrows,
+  routeSegments,
+  speedBand,
+  type SpeedBand,
+} from './utils/route-style';
+export {
   minutesLeft,
   needsRequest,
   orderPickOptions,
@@ -64,6 +76,7 @@ export type { VehicleFilter } from './utils/vehicle-status';
 export type { VehicleReportIssue, VehicleReportTone } from './utils/vehicle-report';
 export {
   MAP_LEGEND_MARKS,
+  MAP_LEGEND_ROUTE,
   MAP_LEGEND_VEHICLE,
   type MapLegendKey,
 } from './utils/vehicle-map-legend';

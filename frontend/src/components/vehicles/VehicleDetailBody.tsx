@@ -17,6 +17,7 @@ import {
   Wifi,
   WifiOff,
   type LucideIcon,
+  MapPin,
 } from "lucide-react";
 import {
   deviceNeedsAttention,
@@ -38,7 +39,11 @@ import { VehicleDriverRow } from "./VehicleDriverSection";
 import { VehicleEngineSection } from "./VehicleEngineSection";
 import { VehicleSection } from "./VehicleSection";
 import { VEHICLE_BG } from "./vehicle-marker";
-import { agoText, vehicleStatus } from "@/modules/driver-tracking";
+import {
+  agoText,
+  usePlaceNames,
+  vehicleStatus,
+} from "@/modules/driver-tracking";
 import { PlateNumber } from "./PlateNumber";
 
 const timeFmt = new Intl.DateTimeFormat("uz-UZ", {
@@ -96,6 +101,8 @@ export function VehicleDetailBody({
   const tracker = vehicle.tracker;
   const connected = Boolean(tracker && last);
   const position = vehiclePosition(vehicle);
+  // Qishloq / mahalla nomi — SinoTrack kabi «qayerda» so'z bilan.
+  const placeName = usePlaceNames([position])(position);
   // Qurilma — kamdan-kam kerak texnik ma'lumot: faqat muammo bo'lsa ochiq.
   const [deviceOpen, setDeviceOpen] = useState(() =>
     deviceNeedsAttention(vehicle, now),
@@ -126,6 +133,12 @@ export function VehicleDetailBody({
             >
               {status.state === "moving" ? status.text : status.short}
             </p>
+            {placeName ? (
+              <p className="flex items-center gap-1 text-sm text-foreground/80">
+                <MapPin className="size-3.5 shrink-0 text-muted-foreground" />
+                <span className="truncate">{placeName}</span>
+              </p>
+            ) : null}
             {position?.viaPhone ? (
               // Tracker jim — joy haydovchi telefonidan (zaxira), shuni ochiq aytamiz.
               <p className="text-xs text-muted-foreground">

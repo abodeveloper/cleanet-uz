@@ -1,7 +1,9 @@
 import { Car, ChevronDown, House, ListTree } from "lucide-react";
 import {
   MAP_LEGEND_MARKS,
+  MAP_LEGEND_ROUTE,
   MAP_LEGEND_VEHICLE,
+  ROUTE_BAND_COLOR,
   type MapLegendKey,
 } from "@/modules/driver-tracking";
 import { cn } from "@/lib/utils";
@@ -19,7 +21,7 @@ function Swatch({ k }: { k: MapLegendKey }) {
     return (
       <span
         className={cn(
-          "flex size-5 items-center justify-center rounded-md border border-white text-white shadow-sm",
+          "flex size-5 items-center justify-center rounded-full border-2 border-white text-white shadow-sm",
           k === "moving" && "bg-primary",
           k === "parked" && "bg-slate-500",
           k === "attention" && "bg-amber-500",
@@ -30,8 +32,14 @@ function Swatch({ k }: { k: MapLegendKey }) {
       </span>
     );
   }
-  if (k === "route") {
-    return <span className="h-1 w-5 rounded-full bg-[#10b981]" />;
+  if (k === "route" || k === "routeSlow" || k === "routeFast") {
+    const band = k === "route" ? "normal" : k === "routeSlow" ? "slow" : "fast";
+    return (
+      <span
+        className="h-[7px] w-5 rounded-full border-2 border-white shadow-sm"
+        style={{ backgroundColor: ROUTE_BAND_COLOR[band] }}
+      />
+    );
   }
   if (k === "start" || k === "end") {
     return (
@@ -133,6 +141,21 @@ export function VehicleMapLegend({
               {MAP_LEGEND_VEHICLE.map((k) => (
                 <span key={k} className="flex items-center gap-2">
                   <Swatch k={k} />
+                  {t(`vehicles.mapLegend.${k}`)}
+                </span>
+              ))}
+            </span>
+          </li>
+          <li className="space-y-1 pb-0.5 text-xs">
+            <span className="text-muted-foreground">
+              {t("vehicles.mapLegend.routeTitle")}
+            </span>
+            <span className="grid grid-cols-1 gap-y-1">
+              {MAP_LEGEND_ROUTE.map((k) => (
+                <span key={k} className="flex items-center gap-2">
+                  <span className="flex w-5 shrink-0 justify-center">
+                    <Swatch k={k} />
+                  </span>
                   {t(`vehicles.mapLegend.${k}`)}
                 </span>
               ))}

@@ -7,6 +7,7 @@ import type {
   MyVehicleState,
   Vehicle,
   VehicleDayHistory,
+  PlaceNamesResult,
   VehicleEngine,
   VehicleEngineCommandInput,
   VehicleInput,
@@ -133,6 +134,10 @@ export const driverTrackingApi = {
   releaseMyVehicle: () =>
     api.post<MyVehicleState>('/vehicles/mine/release').then((r) => r.data),
 
+
+  /** Joy nomlari (qishloq, mahalla) — server keshidan, yo'g'i fonda so'raladi. */
+  placeNames: (points: { lat: number; lng: number }[]) =>
+    api.post<PlaceNamesResult>('/vehicles/places', { points }).then((r) => r.data),
 
   vehicleHistory: (id: string, date: string) =>
     api

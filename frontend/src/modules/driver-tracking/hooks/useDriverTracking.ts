@@ -323,3 +323,34 @@ export function useReleaseMyVehicle() {
     onError: appToast.fromError,
   });
 }
+
+/** Backenddagi `placeKey` bilan bir xil — ~100 m katak. */
+const placeKey = (lat: number, lng: number) => `${lat.toFixed(3)},${lng.toFixed(3)}`;
+/** Yangi nuqta nomi serverda fonda so'raladi (soniyasiga bitta) — shu oraliqda qayta so'raymiz. */
+const PLACE_PENDING_REFETCH_MS = 3_000;
+const PLACE_PENDING_MAX_TRIES = 15;
+
+/**
+ * Joy nomlari — «Qalqonota, Karmana tumani». Qaytaradi: nuqta → nom
+ * (yo'q bo'lsa `null`). Nom kelmaguncha joy shunchaki aytilmaydi.
+ */
+export function usePlaceNames(points: ({ lat: number; lng: number } | null | undefined)[]) {
+  const unique = new Map<string, { lat: number; lng: number }>();
+  for (const p of points) {
+    if (!p) continue;
+    const k = placeKey(p.lat, p.lng);
+    if (!unique.has(k) && unique.size < 40) unique.set(k, { lat: Number(p.lat.toFixed(3)), lng: Number(p.lng.toFixed(3)) });
+  }
+  const keys = [...unique.keys()].sort();
+  const query = useQuery({
+    queryKey: ['driver-tracking', 'places', keys],
+    queryFn: () => driverTrackingApi.placeNames([...unique.values()]),
+    enabled: keys.length > 0,
+    staleTime: 10 * 60_000,
+    refetchInterval: (q) =>
+      q.state.data?.pending && q.state.dataUpdateCount < PLACE_PENDING_MAX_TRIES ? PLACE_PENDING_REFETCH_MS : false,
+  });
+  const names = new Map<string, string | null>();
+  for (const p of query.data?.places ?? []) names.set(placeKey(p.lat, p.lng), p.name);
+  return (p: { lat: number; lng: number } | null | undefined) => (p ? (names.get(placeKey(p.lat, p.lng)) ?? null) : null);
+}

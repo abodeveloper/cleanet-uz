@@ -632,6 +632,7 @@ export class VehicleTrackingService {
       order: { startedAt: 'ASC' },
     });
     const engineCommands = await this.engine.dayCommands(companyId, id, from, to);
+    const rules = await this.rulesFor(companyId);
     const split = splitRouteByDrivers(points, spans, from, to);
     const stops = findStops(points);
     const names = new Map(spans.map((a) => [a.driverId, a.driver?.fullName ?? '']));
@@ -673,6 +674,8 @@ export class VehicleTrackingService {
       // Dvigatel bloklash / yoqish urinishlari (kim, nega, natija) — xronologiyada.
       engineCommands,
       date,
+      // Yo'l rangi: shundan tez — qizil (qoida o'chiq bo'lsa ekran 90 ni oladi).
+      speedLimitKmh: rules.speedLimit.enabled ? rules.speedLimit.kmh : null,
       // Tracker aniqligi bermaydi — GPS moduli, telefon taxminidan aniq.
       distanceKm: trackDistanceKm(points.map((p) => ({ ...p, accuracy: null }))),
       firstAt: points[0]?.recordedAt.toISOString() ?? null,

@@ -283,6 +283,8 @@ export interface VehicleDayHistory {
     result: string | null;
   }[];
   distanceKm: number;
+  /** Korxonaning tezlik chegarasi (yoqilgan bo'lsa) — yo'l qizil shundan. */
+  speedLimitKmh?: number | null;
   firstAt: string | null;
   lastAt: string | null;
   /** `speed` (m/s) va `course` — tracker nuqtalarida bor (yo'lni qayta o'ynatish). */
@@ -412,3 +414,10 @@ export type VehicleEventKind =
   | 'afterHours'
   | 'zoneEnter'
   | 'zoneExit';
+
+/** Nuqtaning joy nomi («Qalqonota, Karmana tumani») — `POST /vehicles/places`. */
+export interface PlaceNamesResult {
+  places: { lat: number; lng: number; name: string | null }[];
+  /** Hali so'ralmagan nuqtalar bor — biroz keyin qayta so'raladi. */
+  pending: boolean;
+}

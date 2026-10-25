@@ -17,6 +17,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   IsBoolean,
   IsIn,
   IsInt,
@@ -50,6 +51,7 @@ import { VehicleEngineService } from './vehicle-engine.service';
 import { VehicleReportService } from './vehicle-report.service';
 import { VehicleTrackingService } from './vehicle-tracking.service';
 import { VehicleAssignmentService } from './vehicle-assignment.service';
+import { GeoPlaceService } from './geo-place.service';
 import { VehicleZoneService } from './vehicle-zone.service';
 
 class VehicleDto {
@@ -221,6 +223,21 @@ class ZoneDto {
   isBase?: boolean;
 }
 
+class PointDto {
+  @IsNumber()
+  lat: number;
+
+  @IsNumber()
+  lng: number;
+}
+
+class PlacesDto {
+  @ValidateNested({ each: true })
+  @Type(() => PointDto)
+  @ArrayMaxSize(40)
+  points: PointDto[];
+}
+
 class EngineCommandDto {
   @IsIn(ENGINE_ACTIONS)
   action: EngineAction;
@@ -304,7 +321,19 @@ export class VehiclesController {
     private readonly visits: OrderVisitService,
     private readonly zones: VehicleZoneService,
     private readonly assignments: VehicleAssignmentService,
+    private readonly places: GeoPlaceService,
   ) {}
+
+  /**
+   * Joy nomlari (qishloq, mahalla, tuman) — keshdan darrov, yo'g'i fonda
+   * so'raladi (`pending: true` — mijoz biroz keyin qayta so'raydi).
+   */
+  @Post('places')
+  @HttpCode(200)
+  @Roles(...VIEWER_ROLES)
+  placeNames(@Body() dto: PlacesDto) {
+    return this.places.names(dto.points);
+  }
 
   /** Hududlar (geozona) — xaritada chiziladi; «Sex» sex nuqtasidan o'zi. */
   @Get('zones')

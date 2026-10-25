@@ -1,5 +1,11 @@
 import { View } from 'react-native';
-import { MAP_LEGEND_MARKS, MAP_LEGEND_VEHICLE, type MapLegendKey } from '@/modules/driver-tracking';
+import {
+  MAP_LEGEND_MARKS,
+  MAP_LEGEND_ROUTE,
+  MAP_LEGEND_VEHICLE,
+  ROUTE_BAND_COLOR,
+  type MapLegendKey,
+} from '@/modules/driver-tracking';
 import { Text } from '~/components/ui';
 import { useTranslation } from '~/i18n';
 
@@ -17,7 +23,15 @@ function Swatch({ k }: { k: MapLegendKey }) {
   if (dot) {
     return <View className="size-3.5 rounded-full border-2 border-white" style={{ backgroundColor: dot }} />;
   }
-  if (k === 'route') return <View className="h-1 w-5 rounded-full" style={{ backgroundColor: '#10b981' }} />;
+  if (k === 'route' || k === 'routeSlow' || k === 'routeFast') {
+    const band = k === 'route' ? 'normal' : k === 'routeSlow' ? 'slow' : 'fast';
+    return (
+      <View
+        className="h-[7px] w-5 rounded-full border-2 border-white"
+        style={{ backgroundColor: ROUTE_BAND_COLOR[band] }}
+      />
+    );
+  }
   if (k === 'start' || k === 'end') {
     return (
       <View
@@ -68,16 +82,11 @@ const VEHICLE_ROWS: MapLegendKey[][] = [
   ['moving', 'parked'],
   ['attention', 'connecting'],
 ];
-const MARK_ROWS: MapLegendKey[][] = [
-  ['route'],
-  ['start', 'end'],
-  ['stop'],
-  ['stopEngine', 'workshop'],
-  ['event', 'zone'],
-];
+const ROUTE_ROWS: MapLegendKey[][] = [['route'], ['routeSlow', 'routeFast']];
+const MARK_ROWS: MapLegendKey[][] = [['start', 'end'], ['stop'], ['stopEngine', 'workshop'], ['event', 'zone']];
 // Qatorlarga qo'shilmagan yangi belgi tushib qolmasin — oxiriga yolg'iz qator bo'lib qo'shiladi.
-const covered = new Set([...VEHICLE_ROWS, ...MARK_ROWS].flat());
-for (const k of [...MAP_LEGEND_VEHICLE, ...MAP_LEGEND_MARKS]) {
+const covered = new Set([...VEHICLE_ROWS, ...ROUTE_ROWS, ...MARK_ROWS].flat());
+for (const k of [...MAP_LEGEND_VEHICLE, ...MAP_LEGEND_ROUTE, ...MAP_LEGEND_MARKS]) {
   if (!covered.has(k)) MARK_ROWS.push([k]);
 }
 
@@ -120,6 +129,12 @@ export function MapLegend() {
         {t('vehicles.mapLegend.vehicle')}
       </Text>
       {VEHICLE_ROWS.map((row) => (
+        <Row key={row.join()} keys={row} />
+      ))}
+      <Text variant="caption" tone="muted" className="mt-1">
+        {t('vehicles.mapLegend.routeTitle')}
+      </Text>
+      {ROUTE_ROWS.map((row) => (
         <Row key={row.join()} keys={row} />
       ))}
       <View className="h-1" />

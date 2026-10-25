@@ -6,12 +6,20 @@ import {
   LocateFixed,
   Maximize2,
   Minimize2,
-  PlayCircle,
+  Play,
   ScanSearch,
 } from "lucide-react";
 import {
   ALERT_EVENTS,
+  ROUTE_BAND_COLOR,
+  ROUTE_CASING_COLOR,
+  formatPlate,
   liveRoute,
+  nearestRoutePoint,
+  routeArrows,
+  routeSegments,
+  usePlaceNames,
+  vehicleStatus,
   vehicleDurationText,
   vehicleMapState,
   vehiclePosition,
@@ -20,7 +28,6 @@ import {
   type VehicleDayHistory,
   type VehicleZone,
 } from "@/modules/driver-tracking";
-import { Button } from "@/components/ui/button";
 import { workshopIcon } from "@/components/maps/map-markers";
 import { getDefaultMapCenter, safeInvalidateMapSize } from "@/lib/map-utils";
 import { cn } from "@/lib/utils";
@@ -30,9 +37,11 @@ import { readLegendOpen } from "./map-legend-store";
 import {
   eventIcon,
   playheadIcon,
+  routeArrowIcon,
   routeEndIcon,
   stopIcon,
   vehicleIcon,
+  vehicleTooltipHtml,
 } from "./vehicle-marker";
 
 const MAX_ZOOM = 19;
@@ -44,27 +53,36 @@ const timeFmt = new Intl.DateTimeFormat("uz-UZ", {
   minute: "2-digit",
 });
 const hm = (iso: string) => timeFmt.format(new Date(iso));
-/** Yo'l chizig'i — brend yashili (Leaflet CSS o'zgaruvchisini o'qimaydi). */
-const ROUTE_COLOR = "#10b981";
 /** O'ynatishda bosib o'tilgan qism — yo'l rangining to'qrog'i. */
 const PLAYED_COLOR = "#047857";
 type LatLng = [number, number];
+type RoutePoint = {
+  lat: number;
+  lng: number;
+  recordedAt?: string;
+  /** m/s */
+  speed?: number | null;
+};
 
 /**
  * Mashinalar xaritasi — hamma mashina, tanlanganining kun yo'li.
  * Xarita faqat BIRINCHI yuklashda va TANLOV o'zgarganda siljiydi: 10
  * soniyalik yangilanish odam qarab turgan joyni tortib ketmasin.
  *
- * Mashina tanlangan bo'lsa (mashina sahifasi) chap tepadagi tugma «Butun
- * yo'lni ko'rsatish» — kun yo'li (bugun — hozirgi joy bilan). Ilgari u
- * ham butun parkni va sexni sig'dirar edi va bitta mashina sahifasida
- * xarita boshqa joyga sakrardi. To'liq ekran — o'ng tepada (Esc chiqaradi);
- * kun yorlig'i (`caption`) va «Belgilar» u bilan birga o'tadi.
+ * Boshqaruv — o'ng tepada BITTA ustun (to'liq ekran, butun yo'l, kuzatib
+ * borish), «Qayta ko'rish» — chap tepada alohida tugma. Avval to'rt tugma
+ * xaritaning ikki chetiga sochilgan edi. Mashina tanlangan bo'lsa «Butun
+ * yo'l» — kun yo'li (bugun — hozirgi joy bilan), aks holda butun park.
+ *
+ * Yo'l TEZLIK bo'yicha bo'yaladi (`route-style.ts`), oq ramka bilan; har
+ * ~1 km da yo'nalish strelkasi, chiziq ustiga borilsa «12:04 · 52 km/soat».
+ * Mashina belgisi ustida — holat, joy nomi, haydovchi, batareya.
  */
 export function FleetMap({
   vehicles,
   selectedId,
   route,
+  speedLimitKmh = null,
   routeKey,
   stops = [],
   events = [],
@@ -80,7 +98,9 @@ export function FleetMap({
 }: {
   vehicles: Vehicle[];
   selectedId: string | null;
-  route: { lat: number; lng: number; recordedAt?: string }[];
+  route: RoutePoint[];
+  /** Tezlik chegarasi (km/soat) — yo'l qizil shundan; bo'sh — standart. */
+  speedLimitKmh?: number | null;
   /** Yo'l qaysi mashina va kunniki — o'zgarsa xarita yangi yo'lga sig'adi. */
   routeKey: string | null;
   /** Tanlangan kunning to'xtashlari va joyi bor hodisalari. */
@@ -118,6 +138,7 @@ export function FleetMap({
   const playheadLayer = useRef<L.LayerGroup | null>(null);
   // Yo'lni sig'dirish effekti panel almashganda qayta ishlamasin — ref orqali o'qiydi.
   const legendOpenRef = useRef(legendOpen);
+  const placeOf = usePlaceNames(vehicles.map((v) => vehiclePosition(v)));
   useEffect(() => {
     legendOpenRef.current = legendOpen;
   }, [legendOpen]);
@@ -279,6 +300,26 @@ export function FleetMap({
         keyboard: false,
         zIndexOffset: selected ? 2000 : state === "moving" ? 1000 : 0,
       })
+        .bindTooltip(
+          vehicleTooltipHtml({
+            title: v.name,
+            plate: formatPlate(v.plateNumber)?.text ?? null,
+            status: vehicleStatus(t, v, now).text,
+            place: placeOf(pos),
+            driver: v.driver
+              ? t("vehicles.mapLegend.hover.driver", {
+                  name: v.driver.fullName,
+                })
+              : null,
+            battery:
+              v.tracker?.batteryLevel != null
+                ? t("vehicles.mapLegend.hover.battery", {
+                    level: v.tracker.batteryLevel,
+                  })
+                : null,
+          }),
+          { direction: "top", offset: [0, -20], opacity: 1 },
+        )
         .on("click", () => onSelect(v.id))
         .addTo(layer);
     }
@@ -294,7 +335,17 @@ export function FleetMap({
       mapRef.current.panTo([fpos.lat, fpos.lng], { animate: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vehicles, selectedId, workshop, now, container, onSelect, t, follow]);
+  }, [
+    vehicles,
+    selectedId,
+    workshop,
+    now,
+    container,
+    onSelect,
+    t,
+    follow,
+    placeOf,
+  ]);
 
   // Tanlangan mashinaning yo'li va unga yaqinlashish.
   useEffect(() => {
@@ -310,16 +361,67 @@ export function FleetMap({
       selPos && !selPos.viaPhone ? selPos : null,
     ).map((p) => [p.lat, p.lng] as LatLng);
     if (selectedId && path.length > 1) {
-      L.polyline(path, { color: ROUTE_COLOR, weight: 4, opacity: 0.85 }).addTo(
-        layer,
-      );
-      // O'ynatishda bosib o'tilgan qism — to'qroq va qalinroq.
+      const live = liveRoute(route, selPos && !selPos.viaPhone ? selPos : null);
+      // Oq ramka — rangli chiziq xaritadagi yo'l va binolardan ajralib tursin.
+      L.polyline(path, {
+        color: ROUTE_CASING_COLOR,
+        weight: 9,
+        opacity: 0.95,
+        lineCap: "round",
+        lineJoin: "round",
+        interactive: false,
+      }).addTo(layer);
+      for (const seg of routeSegments(live, speedLimitKmh)) {
+        L.polyline(seg.path, {
+          color: ROUTE_BAND_COLOR[seg.band],
+          weight: 5,
+          opacity: 1,
+          lineCap: "round",
+          lineJoin: "round",
+          interactive: false,
+        }).addTo(layer);
+      }
+      // O'ynatishda bosib o'tilgan qism — to'q, ustida.
       if (playing && playedCount > 1) {
         L.polyline(path.slice(0, playedCount), {
           color: PLAYED_COLOR,
           weight: 6,
           opacity: 0.95,
+          lineCap: "round",
+          lineJoin: "round",
+          interactive: false,
         }).addTo(layer);
+      }
+      for (const a of routeArrows(live)) {
+        L.marker([a.lat, a.lng], {
+          icon: routeArrowIcon(a.bearing),
+          interactive: false,
+          keyboard: false,
+        }).addTo(layer);
+      }
+      // Ko'rinmas qalin chiziq — ustiga borilganda eng yaqin nuqtaning vaqti va tezligi.
+      const timed = route.filter((p) => p.recordedAt);
+      if (timed.length > 0) {
+        const hover = L.polyline(path, {
+          color: "#000",
+          weight: 18,
+          opacity: 0,
+        }).addTo(layer);
+        hover.bindTooltip("", {
+          sticky: true,
+          direction: "top",
+          offset: [0, -8],
+        });
+        hover.on("mousemove", (e: L.LeafletMouseEvent) => {
+          const p = nearestRoutePoint(timed, e.latlng);
+          if (!p?.recordedAt) return;
+          hover.setTooltipContent(
+            t("vehicles.mapLegend.routeTip", {
+              time: hm(p.recordedAt),
+              speed: Math.round((p.speed ?? 0) * 3.6),
+            }),
+          );
+        });
       }
     }
     if (selectedId && route.length > 1) {
@@ -395,6 +497,7 @@ export function FleetMap({
     container,
     playedCount,
     playing,
+    speedLimitKmh,
   ]);
 
   // O'ynatuvchi belgi — joriy kadr; ko'rinishdan chiqsa xarita unga suriladi.
@@ -426,77 +529,58 @@ export function FleetMap({
     >
       {/* Sinf O'ZGARMAS — Leaflet o'z sinflarini qo'shadi. */}
       <div ref={setContainer} className="absolute inset-0 z-0" />
-      <Button
-        type="button"
-        size="sm"
-        variant="secondary"
-        className="absolute left-3 top-3 z-[500] border border-border/60 bg-card text-foreground shadow-md hover:bg-muted"
-        onClick={() => (selection ? fitSelection(true) : fitAll())}
-      >
-        <ScanSearch className="size-4" />
-        {selection
-          ? t("vehicles.mapLegend.fitRoute")
-          : t("customers.map.fitAll")}
-      </Button>
       {selection && onStartPlayback && route.length > 1 && !playhead ? (
-        <Button
+        <button
           type="button"
-          size="sm"
-          variant="secondary"
-          className="absolute left-3 top-14 z-[500] border border-border/60 bg-card text-foreground shadow-md hover:bg-muted"
           onClick={onStartPlayback}
+          className="absolute left-3 top-3 z-[500] inline-flex h-9 items-center gap-2 rounded-full border border-border/60 bg-card pl-1.5 pr-3.5 text-sm font-medium text-foreground shadow-md transition-colors hover:bg-muted"
         >
-          <PlayCircle className="size-4" />
+          <span className="flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground">
+            <Play className="ml-px size-3 fill-current" />
+          </span>
           {t("vehicles.playback.start")}
-        </Button>
+        </button>
       ) : null}
       {caption ? (
         <span className="pointer-events-none absolute left-1/2 top-3 z-[500] hidden -translate-x-1/2 rounded-full bg-card/95 px-3 py-1.5 text-sm font-medium shadow-md sm:block">
           {caption}
         </span>
       ) : null}
-      {selection && vehicles.some((x) => x.id === selectedId) ? (
-        <Button
-          type="button"
-          size="icon"
-          variant="secondary"
-          className={cn(
-            "absolute right-14 top-3 z-[500] size-9 border border-border/60 shadow-md",
-            follow
-              ? "bg-primary text-primary-foreground hover:bg-primary/90"
-              : "bg-card text-foreground hover:bg-muted",
-          )}
-          onClick={() => setFollow((v) => !v)}
-          aria-pressed={follow}
-          aria-label={t("vehicles.playback.follow")}
-          title={t("vehicles.playback.follow")}
+      <div className="absolute right-3 top-3 z-[500] flex flex-col overflow-hidden rounded-xl border border-border/60 bg-card shadow-md">
+        <MapControl
+          label={
+            fullscreen
+              ? t("vehicles.mapLegend.exitFullscreen")
+              : t("vehicles.mapLegend.fullscreen")
+          }
+          onClick={() => setFullscreen((v) => !v)}
         >
-          <LocateFixed className="size-4" />
-        </Button>
-      ) : null}
-      <Button
-        type="button"
-        size="icon"
-        variant="secondary"
-        className="absolute right-3 top-3 z-[500] size-9 border border-border/60 bg-card text-foreground shadow-md hover:bg-muted"
-        onClick={() => setFullscreen((v) => !v)}
-        aria-label={
-          fullscreen
-            ? t("vehicles.mapLegend.exitFullscreen")
-            : t("vehicles.mapLegend.fullscreen")
-        }
-        title={
-          fullscreen
-            ? t("vehicles.mapLegend.exitFullscreen")
-            : t("vehicles.mapLegend.fullscreen")
-        }
-      >
-        {fullscreen ? (
-          <Minimize2 className="size-4" />
-        ) : (
-          <Maximize2 className="size-4" />
-        )}
-      </Button>
+          {fullscreen ? (
+            <Minimize2 className="size-4" />
+          ) : (
+            <Maximize2 className="size-4" />
+          )}
+        </MapControl>
+        <MapControl
+          label={
+            selection
+              ? t("vehicles.mapLegend.fitRoute")
+              : t("customers.map.fitAll")
+          }
+          onClick={() => (selection ? fitSelection(true) : fitAll())}
+        >
+          <ScanSearch className="size-4" />
+        </MapControl>
+        {selection && vehicles.some((x) => x.id === selectedId) ? (
+          <MapControl
+            label={t("vehicles.playback.follow")}
+            active={follow}
+            onClick={() => setFollow((v) => !v)}
+          >
+            <LocateFixed className="size-4" />
+          </MapControl>
+        ) : null}
+      </div>
       <VehicleMapLegend
         open={legendOpen}
         onOpenChange={setLegendOpen}
@@ -513,4 +597,35 @@ export function FleetMap({
   // yon menyu ustidan chiqa olmasdi. Konteyner almashadi va xarita qayta
   // quriladi — yo'l yana sig'diriladi.
   return fullscreen ? createPortal(content, document.body) : content;
+}
+
+/** Xarita tugmasi — o'ng tepadagi ustunda, nomi ustiga borilganda. */
+function MapControl({
+  label,
+  active,
+  onClick,
+  children,
+}: {
+  label: string;
+  active?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      aria-pressed={active}
+      className={cn(
+        "flex size-9 items-center justify-center border-b border-border/60 transition-colors last:border-b-0",
+        active
+          ? "bg-primary text-primary-foreground hover:bg-primary/90"
+          : "text-foreground hover:bg-muted",
+      )}
+    >
+      {children}
+    </button>
+  );
 }

@@ -26,12 +26,18 @@ export interface FleetMapMarker {
   /** Holat rangi (hex). */
   color: string;
   label: string;
+  /** Yurayotganda yo'nalish (gradus) — belgi ichida navigatsiya o'qi. */
+  course?: number | null;
 }
 
 export interface FleetMapData {
   markers: FleetMapMarker[];
   /** Tanlangan kunning yo'li. */
   route?: [number, number][];
+  /** Yo'l TEZLIK bo'yicha rangli bo'laklari (`routeSegments`, web bilan bir xil). */
+  segments?: { color: string; path: [number, number][] }[];
+  /** Yo'nalish strelkalari (`routeArrows`). */
+  arrows?: { lat: number; lng: number; bearing: number }[];
   /** To'xtashlar; `warn` — dvigatel yoniq turgan (salt); `tip` — bosilganda chiqadigan izoh. */
   stops?: { lat: number; lng: number; warn: boolean; tip?: string }[];
   workshop?: { lat: number; lng: number } | null;
@@ -120,10 +126,11 @@ const MAP_HTML = `<!DOCTYPE html>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <style>
       html, body, #map { height: 100%; margin: 0; }
-      .veh { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
-      .veh i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
-      .veh span { font: 600 11px -apple-system, Roboto, sans-serif; background: #fff; padding: 1px 5px; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,.25); color: #111; }
-      .veh.sel i { width: 18px; height: 18px; }
+      .veh { width: 100%; display: flex; flex-direction: column; align-items: center; white-space: nowrap; }
+      .veh i { box-sizing: border-box; width: 28px; height: 28px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.35); color: #fff; display: flex; align-items: center; justify-content: center; }
+      .veh.sel i { width: 34px; height: 34px; }
+      .veh span { margin-top: 3px; font: 700 10px ui-monospace, Menlo, monospace; letter-spacing: .3px; background: #fff; padding: 1px 4px; border: 1px solid #262626; border-radius: 4px; box-shadow: 0 1px 2px rgba(0,0,0,.25); color: #171717; }
+      .arr { width: 14px; height: 14px; display: flex; align-items: center; justify-content: center; }
       .stop { box-sizing: border-box; width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 2px solid #64748b; color: #475569; font: 700 9px sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
       .stop.warn { border-color: #f59e0b; color: #d97706; }
       .ab { box-sizing: border-box; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; color: #fff; font: 700 11px sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
@@ -139,6 +146,9 @@ const MAP_HTML = `<!DOCTYPE html>
       var map = L.map('map', { zoomControl: false }).setView([41.31, 69.28], 11);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
       var layer = L.layerGroup().addTo(map);
+      var NAV = '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M12 2.5 19.5 20.5 12 16.5 4.5 20.5Z"/></svg>';
+      var CAR = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg>';
+      var ARROW = '<svg width="12" height="12" viewBox="0 0 12 12"><path d="M6 1.5 10.5 10 6 7.6 1.5 10Z" fill="#fff" stroke="rgba(15,23,42,.55)" stroke-width="1" stroke-linejoin="round"/></svg>';
       function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
       window.render = function (d, fit) {
         layer.clearLayers();
@@ -149,10 +159,22 @@ const MAP_HTML = `<!DOCTYPE html>
             .addTo(layer);
         });
         if (d.route && d.route.length > 1) {
-          L.polyline(d.route, { color: '#10b981', weight: 4, opacity: 0.85 }).addTo(layer);
-          if (d.playhead && d.playedCount > 1) {
-            L.polyline(d.route.slice(0, d.playedCount), { color: '#047857', weight: 6, opacity: 0.95 }).addTo(layer);
+          var line = { lineCap: 'round', lineJoin: 'round', interactive: false };
+          if (d.segments && d.segments.length) {
+            // Oq ramka + tezlik rangidagi bo'laklar (web FleetMap bilan bir xil).
+            L.polyline(d.route, Object.assign({ color: '#fff', weight: 9, opacity: 0.95 }, line)).addTo(layer);
+            d.segments.forEach(function (s) {
+              L.polyline(s.path, Object.assign({ color: s.color, weight: 5, opacity: 1 }, line)).addTo(layer);
+            });
+          } else {
+            L.polyline(d.route, Object.assign({ color: '#10b981', weight: 4, opacity: 0.85 }, line)).addTo(layer);
           }
+          if (d.playhead && d.playedCount > 1) {
+            L.polyline(d.route.slice(0, d.playedCount), Object.assign({ color: '#047857', weight: 6, opacity: 0.95 }, line)).addTo(layer);
+          }
+          (d.arrows || []).forEach(function (a) {
+            L.marker([a.lat, a.lng], { interactive: false, icon: L.divIcon({ className: '', html: '<div class="arr" style="transform:rotate(' + Math.round(a.bearing) + 'deg)">' + ARROW + '</div>', iconSize: [14, 14], iconAnchor: [7, 7] }) }).addTo(layer);
+          });
           d.route.forEach(function (p) { bounds.push(p); });
         }
         (d.stops || []).forEach(function (s) {
@@ -176,8 +198,11 @@ const MAP_HTML = `<!DOCTYPE html>
         }
         d.markers.forEach(function (m) {
           var sel = m.id === d.selectedId;
-          var html = '<div class="veh' + (sel ? ' sel' : '') + '"><i style="background:' + m.color + '"></i><span>' + esc(m.label) + '</span></div>';
-          var mk = L.marker([m.lat, m.lng], { icon: L.divIcon({ className: '', html: html, iconSize: null, iconAnchor: [8, 8] }), zIndexOffset: sel ? 1000 : 0 }).addTo(layer);
+          var glyph = m.course != null ? '<b style="display:flex;transform:rotate(' + Math.round(m.course) + 'deg)">' + NAV + '</b>' : CAR;
+          var html = '<div class="veh' + (sel ? ' sel' : '') + '"><i style="background:' + m.color + '">' + glyph + '</i><span>' + esc(m.label) + '</span></div>';
+          // Belgi o'lchami = doira; raqam lavhasi uning ostida markazlangan holda chetga chiqadi.
+          var size = sel ? 34 : 28;
+          var mk = L.marker([m.lat, m.lng], { icon: L.divIcon({ className: '', html: html, iconSize: [size, size], iconAnchor: [size / 2, size / 2] }), zIndexOffset: sel ? 1000 : 0 }).addTo(layer);
           mk.on('click', function () { window.ReactNativeWebView.postMessage(m.id); });
           bounds.push([m.lat, m.lng]);
         });

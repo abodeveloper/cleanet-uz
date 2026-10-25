@@ -12,6 +12,7 @@ import {
   vehicleStatus,
   type VehicleFilter,
   vehicleTitle,
+  formatPlate,
 } from '@/modules/driver-tracking';
 import {
   Card,
@@ -61,7 +62,18 @@ export default function VehiclesScreen() {
   const markers = shown.flatMap((v) => {
     const pos = vehiclePosition(v);
     const s = statuses.get(v.id)!;
-    return pos ? [{ id: v.id, lat: pos.lat, lng: pos.lng, color: VEHICLE_COLOR[s.state], label: v.name }] : [];
+    return pos
+      ? [
+          {
+            id: v.id,
+            lat: pos.lat,
+            lng: pos.lng,
+            color: VEHICLE_COLOR[s.state],
+            label: formatPlate(v.plateNumber)?.text ?? v.name,
+            course: s.state === 'moving' ? (v.last?.course ?? null) : null,
+          },
+        ]
+      : [];
   });
 
   const mapData = {

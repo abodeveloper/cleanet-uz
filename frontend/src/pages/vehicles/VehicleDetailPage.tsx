@@ -235,6 +235,7 @@ export function VehicleDetailPage() {
               }
               selectedId={vehicle.id}
               route={history.data?.points ?? []}
+              speedLimitKmh={history.data?.speedLimitKmh ?? null}
               routeKey={`${vehicle.id}:${day}`}
               stops={history.data?.stops}
               events={history.data?.events}
