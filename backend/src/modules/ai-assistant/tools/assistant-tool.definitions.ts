@@ -217,8 +217,8 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
     name: 'vehicle_lookup',
     description:
       'Mashina jonli holati: davlat raqami yoki nom bo‘yicha (yoki butun avtopark). ' +
-      'Yuryapti/to‘xtagan/signal yo‘q, tezlik, haydovchi, oxirgi signal vaqti. ' +
-      '«Mashina qayerda», «85 A 650 AA», «Labo holati», «GPS» savollariga. params.plateSearch.',
+      'Yuryapti/to‘xtagan/signal yo‘q, tezlik, haydovchi, OXIRGI JOY (mahalla/ko‘cha yoki koordinata). ' +
+      '«Mashina qayerda», «qayerda to‘xtagan», «85 A 650 AA», «Labo holati» savollariga. params.plateSearch.',
     allowedRoles: [
       UserRole.COMPANY_ADMIN,
       UserRole.MANAGER,

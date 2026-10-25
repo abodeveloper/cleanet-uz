@@ -38,6 +38,7 @@ describe('AssistantDataToolsService', () => {
   };
   const vehicles = { list: jest.fn() };
   const driverTracking = { live: jest.fn() };
+  const geoPlaces = { names: jest.fn() };
   const moneyPlaces = { list: jest.fn() };
   const ownerMoney = { summary: jest.fn() };
   const attendance = { today: jest.fn() };
@@ -55,6 +56,7 @@ describe('AssistantDataToolsService', () => {
     insights as never,
     vehicles as never,
     driverTracking as never,
+    geoPlaces as never,
     moneyPlaces as never,
     ownerMoney as never,
     attendance as never,
@@ -365,7 +367,7 @@ describe('AssistantDataToolsService', () => {
     expect(names).not.toContain('finance_summary');
   });
 
-  it('vehicle_lookup davlat raqami bo‘yicha holatni aytadi', async () => {
+  it('vehicle_lookup davlat raqami bo‘yicha holat va joyini aytadi', async () => {
     vehicles.list.mockResolvedValue([
       {
         id: 'v1',
@@ -374,8 +376,8 @@ describe('AssistantDataToolsService', () => {
         tracker: { uniqueId: 't1' },
         driver: { id: 'd1', fullName: 'Bekzod Ergashev' },
         last: {
-          lat: 41.3,
-          lng: 69.2,
+          lat: 41.3111,
+          lng: 69.2797,
           speed: 11,
           course: 0,
           ignition: true,
@@ -391,6 +393,10 @@ describe('AssistantDataToolsService', () => {
         last: null,
       },
     ]);
+    geoPlaces.names.mockResolvedValue({
+      places: [{ lat: 41.3111, lng: 69.2797, name: 'Yunusobod, Amir Temur ko‘chasi' }],
+      pending: false,
+    });
 
     const results = await service.executeAll(adminUser, [
       { name: 'vehicle_lookup', params: { plateSearch: '85A650AA' } },
@@ -399,8 +405,10 @@ describe('AssistantDataToolsService', () => {
     expect(results[0].summary).toContain('85A650AA');
     expect(results[0].summary).toContain('yuryapti');
     expect(results[0].summary).toContain('Bekzod Ergashev');
+    expect(results[0].summary).toContain('Yunusobod');
     expect(results[0].links?.[0].href).toBe('/vehicles/v1');
     expect(vehicles.list).toHaveBeenCalled();
+    expect(geoPlaces.names).toHaveBeenCalled();
   });
 
   it('vehicle_lookup washer uchun yopiq', async () => {

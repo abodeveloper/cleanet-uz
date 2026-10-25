@@ -19,6 +19,7 @@ import { OrderQueryService } from '../../orders/order-query.service';
 import { ReportsService } from '../../reports/reports.service';
 import { VehicleTrackingService } from '../../driver-tracking/vehicle-tracking.service';
 import { DriverTrackingService } from '../../driver-tracking/driver-tracking.service';
+import { GeoPlaceService } from '../../driver-tracking/geo-place.service';
 import { MoneyPlacesService } from '../../ledger/money-places.service';
 import { OwnerMoneyService } from '../../ledger/owner-money.service';
 import { AttendanceService } from '../../attendance/attendance.service';
@@ -77,6 +78,7 @@ export class AssistantDataToolsService {
     private readonly insights: BusinessInsightsService,
     private readonly vehicles: VehicleTrackingService,
     private readonly driverTracking: DriverTrackingService,
+    private readonly geoPlaces: GeoPlaceService,
     private readonly moneyPlaces: MoneyPlacesService,
     private readonly ownerMoney: OwnerMoneyService,
     private readonly attendance: AttendanceService,
@@ -430,7 +432,9 @@ export class AssistantDataToolsService {
         const matched = search
           ? this.filterVehicles(rows, search)
           : rows;
-        const links: AssistantNavLink[] = matched.slice(0, 3).map((v) => ({
+        const slice = matched.slice(0, 12);
+        const places = await this.resolveVehiclePlaces(slice);
+        const links: AssistantNavLink[] = slice.slice(0, 3).map((v) => ({
           href: `/vehicles/${v.id}`,
           label: v.plateNumber
             ? `${this.safeText(v.name, 24)} · ${v.plateNumber}`
@@ -438,7 +442,7 @@ export class AssistantDataToolsService {
           kind: 'page' as const,
         }));
         return {
-          summary: this.summarizeVehicles(matched, search),
+          summary: this.summarizeVehicles(slice, search, places, matched.length),
           links: links.length ? links : undefined,
         };
       }
@@ -1029,7 +1033,31 @@ export class AssistantDataToolsService {
     });
   }
 
-  private vehicleStatusLine(v: VehicleView, now: number): string {
+  /**
+   * Oxirgi GPS nuqtalarining joy nomi (kesh). Keshda yo‘q bo‘lsa fon
+   * so‘rovi ketadi — birinchi javobda koordinata beriladi.
+   */
+  private async resolveVehiclePlaces(rows: VehicleView[]): Promise<{
+    byId: Map<string, string | null>;
+    pending: boolean;
+  }> {
+    const withFix = rows.filter((v) => v.last);
+    if (withFix.length === 0) {
+      return { byId: new Map(), pending: false };
+    }
+    const { places, pending } = await this.geoPlaces.names(
+      withFix.map((v) => ({ lat: v.last!.lat, lng: v.last!.lng })),
+    );
+    const byId = new Map<string, string | null>();
+    withFix.forEach((v, i) => byId.set(v.id, places[i]?.name ?? null));
+    return { byId, pending };
+  }
+
+  private vehicleStatusLine(
+    v: VehicleView,
+    now: number,
+    placeName: string | null | undefined,
+  ): string {
     const plate = v.plateNumber || 'raqamsiz';
     const title = `${this.safeText(v.name, 28)} (${plate})`;
     if (!v.tracker) {
@@ -1060,7 +1088,13 @@ export class AssistantDataToolsService {
     const driver = v.driver
       ? `haydovchi: ${this.safeText(v.driver.fullName, 32)}`
       : 'haydovchi biriktirilmagan';
-    return `${title}: ${stateText}; ${driver}`;
+    let place = '';
+    if (placeName) {
+      place = `; joyi: ${this.safeText(placeName, 100)}`;
+    } else if (v.last) {
+      place = `; joyi (koordinata): ${v.last.lat.toFixed(5)}, ${v.last.lng.toFixed(5)}`;
+    }
+    return `${title}: ${stateText}; ${driver}${place}`;
   }
 
   private agoMinutesText(minutes: number): string {
@@ -1073,20 +1107,26 @@ export class AssistantDataToolsService {
   private summarizeVehicles(
     rows: VehicleView[],
     search: string | undefined,
+    places: { byId: Map<string, string | null>; pending: boolean },
+    totalMatched: number,
   ): string {
     const now = Date.now();
-    if (search && rows.length === 0) {
+    if (search && totalMatched === 0) {
       return `«${this.safeText(search, 24)}» bo‘yicha mashina topilmadi. Mashinalar sahifasidan tekshiring.`;
     }
     if (rows.length === 0) {
       return 'Korxonada faol mashina yo‘q.';
     }
     const head = search
-      ? `Mashina qidiruvi («${this.safeText(search, 24)}»), ${rows.length} ta:`
-      : `Avtopark: ${rows.length} ta mashina:`;
-    return [head, ...rows.slice(0, 12).map((v) => `- ${this.vehicleStatusLine(v, now)}`)].join(
-      '\n',
+      ? `Mashina qidiruvi («${this.safeText(search, 24)}»), ${totalMatched} ta:`
+      : `Avtopark: ${totalMatched} ta mashina:`;
+    const lines = rows.map(
+      (v) => `- ${this.vehicleStatusLine(v, now, places.byId.get(v.id))}`,
     );
+    const note = places.pending
+      ? 'Eslatma: ba’zi joy nomlari hali tayyorlanmoqda — yuqorida koordinata bor; birozdan keyin mahalla/ko‘cha nomi ham chiqadi.'
+      : null;
+    return [head, ...lines, note].filter(Boolean).join('\n');
   }
 
   private summarizeDriversLive(
