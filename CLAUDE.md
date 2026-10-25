@@ -4124,8 +4124,11 @@ o't oldirmaydigan qiladi. XAVFLI amal, shuning uchun:
 - **SMS — teng huquqli zaxira:** oyna `940`+parol / `941`+parol buyrug'ini,
   SIM raqamini va `sms:` havolani ko'rsatadi; «SMS yubordim» jurnalga
   `manual` bo'lib yoziladi (`blockedSms`). Parol tizimda saqlanmaydi.
-  ST-901 GPRS orqali `S20` buyrug'ini bajarishi forumlarda turlicha —
-  haqiqiy qurilmada sinalmaguncha SMS yo'li asosiy deb hisoblansin.
+  ST-901 GPRS orqali `S20` ni QABUL QILADI — haqiqiy qurilmada sinalgan
+  (2026-10-25): javob `S20,OK,<vaqt>`. «OK» faqat trackerning rele chiqishi
+  yoqilganini bildiradi; mashina baribir o't olsa — rele (sariq sim) yoqilg'i
+  nasosiga ulanmagan, bu o'rnatish masalasi, dastur emas (sinovda aynan
+  shunday bo'lgan).
 - Serverda `TRACCAR_API_TOKEN` (= Traccar `web.serviceAccountToken`) bo'sh
   bo'lsa GPRS yopiq (`setup.engineGprs`), faqat SMS.
   Qurilma `GET /api/devices?all=true` (FILTRSIZ) ro'yxatidan ID bo'yicha
