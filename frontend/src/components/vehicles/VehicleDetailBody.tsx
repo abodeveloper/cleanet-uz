@@ -41,6 +41,7 @@ import { VehicleSection } from "./VehicleSection";
 import { VEHICLE_BG } from "./vehicle-marker";
 import {
   agoText,
+  splitPlaceName,
   usePlaceNames,
   vehicleStatus,
 } from "@/modules/driver-tracking";
@@ -103,6 +104,7 @@ export function VehicleDetailBody({
   const position = vehiclePosition(vehicle);
   // Qishloq / mahalla nomi — SinoTrack kabi «qayerda» so'z bilan.
   const placeName = usePlaceNames([position])(position);
+  const place = splitPlaceName(placeName);
   // Qurilma — kamdan-kam kerak texnik ma'lumot: faqat muammo bo'lsa ochiq.
   const [deviceOpen, setDeviceOpen] = useState(() =>
     deviceNeedsAttention(vehicle, now),
@@ -133,12 +135,6 @@ export function VehicleDetailBody({
             >
               {status.state === "moving" ? status.text : status.short}
             </p>
-            {placeName ? (
-              <p className="flex items-start gap-1 text-sm leading-snug text-foreground/80">
-                <MapPin className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-                <span>{placeName}</span>
-              </p>
-            ) : null}
             {position?.viaPhone ? (
               // Tracker jim — joy haydovchi telefonidan (zaxira), shuni ochiq aytamiz.
               <p className="text-xs text-muted-foreground">
@@ -156,6 +152,29 @@ export function VehicleDetailBody({
             ) : null}
           </div>
         </div>
+
+        {/* Qayerda — alohida qator: ko'cha, ostida mahalla va shahar. Holat
+            yonida turganda uzun nom ikonka ostiga o'ralib ketardi. */}
+        {place ? (
+          <div className="flex items-center gap-3 rounded-xl bg-muted/50 px-3 py-2.5">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-background text-primary shadow-sm">
+              <MapPin className="size-4" />
+            </span>
+            <span className="min-w-0">
+              <span
+                className="block truncate text-sm font-medium"
+                title={placeName ?? undefined}
+              >
+                {place.primary}
+              </span>
+              {place.secondary ? (
+                <span className="block truncate text-xs text-muted-foreground">
+                  {place.secondary}
+                </span>
+              ) : null}
+            </span>
+          </div>
+        ) : null}
 
         {/* Muammo bo'lsa — nima bo'ldi va nima qilish kerak (faktdan). */}
         <VehicleAttentionCard vehicle={vehicle} now={now} />

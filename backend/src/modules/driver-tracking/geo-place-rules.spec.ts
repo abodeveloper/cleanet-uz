@@ -1,8 +1,25 @@
-import { placeKey, shortPlaceName } from './geo-place-rules';
+import {
+  mergeAddresses,
+  placeKey,
+  shortPlaceName,
+  toLatin,
+} from './geo-place-rules';
 
-/** Haqiqiy Nominatim javoblari (zoom=17, accept-language=uz). */
+/** Haqiqiy Nominatim javoblari (accept-language=uz). */
 describe('joy nomi', () => {
-  it('shahar — ko‘cha, mahalla, tuman', () => {
+  it('ko‘cha, mahalla, shahar — kirill tuman nomi aralashmaydi', () => {
+    expect(
+      shortPlaceName({
+        road: "Orzu ko'chasi",
+        residential: "Xoncharbog' mahallasi",
+        city: 'Navoiy shahri',
+        district: 'Навоий Тумани',
+        state: 'Navoiy Viloyati',
+      }),
+    ).toBe("Orzu ko'chasi, Xoncharbog' mahallasi, Navoiy shahri");
+  });
+
+  it('Toshkent — ko‘cha, mahalla, shahar', () => {
     expect(
       shortPlaceName({
         road: "Qatortol ko'chasi",
@@ -11,7 +28,7 @@ describe('joy nomi', () => {
         district: 'Chilonzor Tumani',
         city: 'Toshkent',
       }),
-    ).toBe("Qatortol ko'chasi, Chilonzor-9, Chilonzor tumani");
+    ).toBe("Qatortol ko'chasi, Chilonzor-9, Toshkent");
   });
 
   it('tuman markazi — mahalla nomining ortiqcha qismi kesiladi', () => {
@@ -21,19 +38,18 @@ describe('joy nomi', () => {
         residential: "Arg'un mahallasi. Xuja Hayron axoli punkti",
         town: 'Karmana',
         county: 'Karmana tumani',
-        state: 'Navoiy Viloyati',
       }),
-    ).toBe("Argun shox ko'chasi, Arg'un mahallasi, Karmana tumani");
+    ).toBe("Argun shox ko'chasi, Arg'un mahallasi, Karmana");
   });
 
-  it('ko‘cha yo‘q — mahalla, tuman, shahar', () => {
+  it('ko‘cha yo‘q — mahalla, shahar, tuman; qishloqda tuman', () => {
     expect(
       shortPlaceName({
-        neighbourhood: 'Chilonzor-9',
-        district: 'Chilonzor Tumani',
-        city: 'Toshkent',
+        residential: "Xoncharbog' mahallasi",
+        city: 'Navoiy shahri',
+        district: 'Навоий Тумани',
       }),
-    ).toBe('Chilonzor-9, Chilonzor tumani, Toshkent');
+    ).toBe("Xoncharbog' mahallasi, Navoiy shahri, Navoiy tumani");
     expect(
       shortPlaceName({ village: 'Qalqonota', county: 'Karmana tumani' }),
     ).toBe('Qalqonota, Karmana tumani');
@@ -41,11 +57,31 @@ describe('joy nomi', () => {
 
   it('takror yozilmaydi, bo‘sh javob — null', () => {
     expect(shortPlaceName({ city: 'Navoiy', county: 'Navoiy' })).toBe('Navoiy');
-    expect(shortPlaceName({ state: 'Navoiy Viloyati' })).toBe(
-      'Navoiy Viloyati',
-    );
     expect(shortPlaceName({})).toBeNull();
     expect(shortPlaceName(null)).toBeNull();
+  });
+
+  it('ikki aniqlik birlashadi — ko‘cha qaysi birida bo‘lsa o‘sha', () => {
+    // zoom=18: Chilonzorda ko'chasiz uy; zoom=17: ko'cha bor.
+    expect(
+      mergeAddresses(
+        { neighbourhood: 'Chilonzor-9', city: 'Toshkent' },
+        { road: "Qatortol ko'chasi", neighbourhood: 'Chilonzor-9' },
+      )?.road,
+    ).toBe("Qatortol ko'chasi");
+    // zoom=18 da ko'cha bor — u ustun.
+    expect(
+      mergeAddresses({ road: 'Islom Karimov ko‘chasi' }, { road: 'Boshqa' })
+        ?.road,
+    ).toBe('Islom Karimov ko‘chasi');
+    expect(mergeAddresses(null, null)).toBeNull();
+  });
+
+  it('kirill → lotin', () => {
+    expect(toLatin('Навоий Тумани')).toBe('Navoiy Tumani');
+    expect(toLatin('Ғалаба кўчаси')).toBe("G'alaba ko'chasi");
+    expect(toLatin('Чилонзор')).toBe('Chilonzor');
+    expect(toLatin("Orzu ko'chasi")).toBe("Orzu ko'chasi");
   });
 
   it('kesh katagi ~55 m', () => {

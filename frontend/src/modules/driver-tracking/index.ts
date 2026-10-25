@@ -47,6 +47,7 @@ export {
 } from './utils/vehicle-state';
 export { tashkentHm } from './utils/vehicle-pick';
 export { formatPlate, vehicleTitle, type PlateParts } from './utils/plate-number';
+export { splitPlaceName } from './utils/place-name';
 export {
   DEFAULT_FAST_KMH,
   ROUTE_BAND_COLOR,

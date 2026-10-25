@@ -38,6 +38,8 @@ export function vehicleIcon(
   note?: string,
   /** Yo'nalish (gradus, 0 — shimol) — faqat yurayotganda. */
   course?: number | null,
+  /** Raqam yozuvi — kichik masshtabda yo'q (yonma-yon belgilar ustma-ust tushardi). */
+  withLabel = true,
 ) {
   const size = selected ? 40 : 34;
   const plate = formatPlate(vehicle.plateNumber);
@@ -54,41 +56,119 @@ export function vehicleIcon(
       <span class="flex items-center justify-center rounded-full border-[3px] border-white text-white shadow-[0_2px_8px_rgba(0,0,0,.35)] ${VEHICLE_BG[state]} ${
         selected ? "ring-4 ring-primary/30" : ""
       }" style="width:${size}px;height:${size}px">${glyph}</span>
-      <span class="mt-1 whitespace-nowrap rounded-[4px] border border-neutral-800 bg-white px-1 py-px font-mono text-[10.5px] font-bold leading-tight tracking-wide text-neutral-900 shadow">${label}${
-        note
-          ? `<span class="ml-1 font-sans font-medium tracking-normal text-amber-600">· ${escapeHtml(note)}</span>`
+      ${
+        withLabel
+          ? `<span class="mt-1 whitespace-nowrap rounded-[4px] border border-neutral-800 bg-white px-1 py-px font-mono text-[10.5px] font-bold leading-tight tracking-wide text-neutral-900 shadow">${label}${
+              note
+                ? `<span class="ml-1 font-sans font-medium tracking-normal text-amber-600">· ${escapeHtml(note)}</span>`
+                : ""
+            }</span>`
           : ""
-      }</span>
+      }
     </span>`,
   });
 }
 
+export type TipTone = "live" | "idle" | "warn" | "waiting" | "off";
+
+const TIP_PILL: Record<TipTone, { pill: string; dot: string }> = {
+  live: {
+    pill: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+    dot: "bg-emerald-500",
+  },
+  idle: { pill: "bg-muted text-foreground/80", dot: "bg-slate-400" },
+  warn: {
+    pill: "bg-amber-500/10 text-amber-700 dark:text-amber-500",
+    dot: "bg-amber-500",
+  },
+  waiting: {
+    pill: "bg-sky-500/10 text-sky-700 dark:text-sky-400",
+    dot: "bg-sky-500",
+  },
+  off: { pill: "bg-muted text-muted-foreground", dot: "bg-slate-300" },
+};
+
+/** Lucide ikonkalari (map-pin, user, battery) — tooltip HTML ichida. */
+const svg = (path: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
+const ICON_PIN = svg(
+  '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+);
+const ICON_USER = svg(
+  '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+);
+const ICON_BATTERY = svg(
+  '<rect width="16" height="10" x="2" y="7" rx="2" ry="2"/><line x1="22" x2="22" y1="11" y2="13"/>',
+);
+
 /**
- * Belgi ustiga borilganda — mashina haqida qisqa karta: nomi va raqami,
- * holat (tezlik / qancha turibdi), joy nomi, haydovchi, tracker batareyasi.
- * Faqat bor ma'lumot chiziladi.
+ * Belgi ustiga borilganda — mashina KARTASI (Leaflet'ning oddiy kulrang
+ * ramkasi emas, `vehicle-tip` sinfi bilan o'zimiznikiga almashtirilgan):
+ * tepada nom va raqam lavhasi, holat rangli nuqtali belgida (jadvaldagi bilan
+ * bir xil ohang), pastda ikonkali qatorlar — joy (ko'cha qalin, mahalla
+ * kulrang), haydovchi, tracker batareyasi (foizga qarab rangli). Faqat bor
+ * ma'lumot chiziladi. Ranglar mavzu tokenlaridan — qorong'i rejimda ham.
  */
-export function vehicleTooltipHtml(lines: {
+export function vehicleTooltipHtml(v: {
   title: string;
   plate: string | null;
   status: string;
-  place: string | null;
+  tone: TipTone;
+  place: { primary: string; secondary: string | null } | null;
   driver: string | null;
-  battery: string | null;
+  batteryLevel: number | null;
+  batteryLabel: string | null;
 }) {
-  // Leaflet tooltip har mavzuda OQ — mavzu tokenlari (qorong'ida och matn) bu yerda ko'rinmasdi.
-  const row = (text: string | null, cls = "text-neutral-500") =>
-    text ? `<div class="${cls}">${escapeHtml(text)}</div>` : "";
-  return `<div class="min-w-[180px] space-y-0.5 text-xs leading-snug">
-    <div class="flex items-center gap-1.5 text-[13px] font-semibold text-neutral-900">${escapeHtml(lines.title)}${
-      lines.plate
-        ? `<span class="rounded-[3px] border border-neutral-800 bg-white px-1 font-mono text-[10px] font-bold text-neutral-900">${escapeHtml(lines.plate)}</span>`
+  const tone = TIP_PILL[v.tone];
+  const row = (icon: string, body: string, iconCls = "text-muted-foreground") =>
+    `<div class="flex items-start gap-2"><span class="mt-px flex shrink-0 ${iconCls}">${icon}</span><div class="min-w-0 flex-1">${body}</div></div>`;
+  const rows = [
+    v.place
+      ? row(
+          ICON_PIN,
+          `<div class="font-medium text-foreground">${escapeHtml(v.place.primary)}</div>${
+            v.place.secondary
+              ? `<div class="text-muted-foreground">${escapeHtml(v.place.secondary)}</div>`
+              : ""
+          }`,
+          "text-primary",
+        )
+      : "",
+    v.driver
+      ? row(
+          ICON_USER,
+          `<div class="text-foreground">${escapeHtml(v.driver)}</div>`,
+        )
+      : "",
+    v.batteryLabel && v.batteryLevel != null
+      ? row(
+          ICON_BATTERY,
+          `<div class="text-foreground">${escapeHtml(v.batteryLabel)}</div>`,
+          v.batteryLevel < 20
+            ? "text-destructive"
+            : v.batteryLevel < 50
+              ? "text-amber-500"
+              : "text-emerald-500",
+        )
+      : "",
+  ].filter(Boolean);
+  return `<div class="w-[264px] text-xs leading-snug">
+    <div class="flex items-start gap-3 px-3.5 pb-2.5 pt-3">
+      <div class="min-w-0 flex-1">
+        <div class="truncate text-[13px] font-semibold text-foreground">${escapeHtml(v.title)}</div>
+        <span class="mt-1.5 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${tone.pill}"><span class="size-1.5 rounded-full ${tone.dot}"></span>${escapeHtml(v.status)}</span>
+      </div>
+      ${
+        v.plate
+          ? `<span class="shrink-0 whitespace-nowrap rounded-[4px] border border-neutral-800 bg-white px-1 py-px font-mono text-[10px] font-bold tracking-wide text-neutral-900">${escapeHtml(v.plate)}</span>`
+          : ""
+      }
+    </div>
+    ${
+      rows.length
+        ? `<div class="space-y-2 border-t border-border/70 px-3.5 py-2.5">${rows.join("")}</div>`
         : ""
-    }</div>
-    ${row(lines.status, "font-medium text-neutral-800")}
-    ${lines.place ? `<div class="text-neutral-500">📍 ${escapeHtml(lines.place)}</div>` : ""}
-    ${row(lines.driver)}
-    ${row(lines.battery)}
+    }
   </div>`;
 }
 

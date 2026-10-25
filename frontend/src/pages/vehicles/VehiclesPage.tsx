@@ -206,6 +206,7 @@ export function VehiclesPage() {
             zones={zones?.zones}
             now={now}
             onSelect={open}
+            liveUpdatedAt={now}
           />
         </Card>
       ) : (

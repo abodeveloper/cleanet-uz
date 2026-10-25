@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { GeoPlace } from '../../entities/geo-place.entity';
 import {
+  mergeAddresses,
   placeKey,
   shortPlaceName,
   type NominatimAddress,
@@ -87,10 +88,13 @@ export class GeoPlaceService {
     this.inFlight.add(id);
     this.chain = this.chain
       .then(async () => {
-        const wait = this.lastAt + MIN_GAP_MS - Date.now();
-        if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-        this.lastAt = Date.now();
-        const name = await this.fetchName(latKey, lngKey);
+        // Avval bino aniqligi (18), ko'cha chiqmasa — ko'cha aniqligi (17).
+        const fine = await this.fetchAddress(latKey, lngKey, 18);
+        const coarse = fine?.road
+          ? null
+          : await this.fetchAddress(latKey, lngKey, 17);
+        const name =
+          shortPlaceName(mergeAddresses(fine, coarse))?.slice(0, 160) ?? null;
         await this.repo.upsert(
           {
             latKey: String(latKey),
@@ -105,12 +109,20 @@ export class GeoPlaceService {
       .finally(() => this.inFlight.delete(id));
   }
 
-  private async fetchName(lat: number, lng: number): Promise<string | null> {
+  /** Bitta Nominatim so'rovi — siyosat: soniyasiga ko'pi bilan bitta. */
+  private async fetchAddress(
+    lat: number,
+    lng: number,
+    zoom: number,
+  ): Promise<NominatimAddress | null> {
+    const wait = this.lastAt + MIN_GAP_MS - Date.now();
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    this.lastAt = Date.now();
     const params = new URLSearchParams({
       lat: String(lat),
       lon: String(lng),
       format: 'jsonv2',
-      zoom: '17',
+      zoom: String(zoom),
       addressdetails: '1',
       'accept-language': 'uz',
     });
@@ -126,7 +138,7 @@ export class GeoPlaceService {
       );
       if (!res.ok) return null;
       const body = (await res.json()) as { address?: NominatimAddress };
-      return shortPlaceName(body.address)?.slice(0, 160) ?? null;
+      return body.address ?? null;
     } finally {
       clearTimeout(timer);
     }

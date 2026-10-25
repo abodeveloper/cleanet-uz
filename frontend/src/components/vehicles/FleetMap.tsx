@@ -18,7 +18,9 @@ import {
   nearestRoutePoint,
   routeArrows,
   routeSegments,
+  splitPlaceName,
   usePlaceNames,
+  vehicleSpeedKmh,
   vehicleStatus,
   vehicleDurationText,
   vehicleMapState,
@@ -56,6 +58,41 @@ const hm = (iso: string) => timeFmt.format(new Date(iso));
 /** O'ynatishda bosib o'tilgan qism — yo'l rangining to'qrog'i. */
 const PLAYED_COLOR = "#047857";
 type LatLng = [number, number];
+/** Belgi yangi joyga shuncha vaqtda siljiydi (yangilanish 10 s da bir). */
+const GLIDE_MS = 1200;
+/** Bundan uzoq sakrash siljitilmaydi — to'g'ri chiziq yo'l bo'ylab emas, binolar ustidan o'tardi. */
+const GLIDE_MAX_M = 3000;
+/** Raqam yozuvi shu masshtabdan boshlab (tanlangan mashinada doim). */
+const LABEL_MIN_ZOOM = 11;
+
+type MarkerEntry = {
+  marker: L.Marker;
+  iconKey: string;
+  frame: number | null;
+  onClick: () => void;
+};
+
+/** Belgini yangi joyga silliq siljitadi (ease-out). */
+function glideMarker(entry: MarkerEntry, to: L.LatLng) {
+  const from = entry.marker.getLatLng();
+  if (from.equals(to)) return;
+  if (entry.frame != null) cancelAnimationFrame(entry.frame);
+  if (from.distanceTo(to) > GLIDE_MAX_M) {
+    entry.marker.setLatLng(to);
+    return;
+  }
+  const start = performance.now();
+  const step = (t: number) => {
+    const k = Math.min(1, (t - start) / GLIDE_MS);
+    const e = 1 - (1 - k) ** 3;
+    entry.marker.setLatLng([
+      from.lat + (to.lat - from.lat) * e,
+      from.lng + (to.lng - from.lng) * e,
+    ]);
+    entry.frame = k < 1 ? requestAnimationFrame(step) : null;
+  };
+  entry.frame = requestAnimationFrame(step);
+}
 type RoutePoint = {
   lat: number;
   lng: number;
@@ -95,6 +132,7 @@ export function FleetMap({
   playedCount = 0,
   onStartPlayback,
   overlay,
+  liveUpdatedAt,
 }: {
   vehicles: Vehicle[];
   selectedId: string | null;
@@ -120,6 +158,8 @@ export function FleetMap({
   onStartPlayback?: () => void;
   /** Xarita ichidagi pastki panel (o'ynatish) — to'liq ekranda ham turadi. */
   overlay?: ReactNode;
+  /** Ma'lumot oxirgi marta qachon kelgan — berilsa chap tepada «● Jonli · 4 soniya oldin». */
+  liveUpdatedAt?: number;
 }) {
   const { t } = useTranslation();
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
@@ -127,6 +167,9 @@ export function FleetMap({
   const zoneLayer = useRef<L.LayerGroup | null>(null);
   const routeLayer = useRef<L.LayerGroup | null>(null);
   const markerLayer = useRef<L.LayerGroup | null>(null);
+  const workshopLayer = useRef<L.LayerGroup | null>(null);
+  const vehicleMarkers = useRef(new Map<string, MarkerEntry>());
+  const [zoom, setZoom] = useState(12);
   const fittedAll = useRef(false);
   /** Qaysi tanlov uchun xarita allaqachon sig'dirilgan (yo'l kelgach bir marta). */
   const fittedFor = useRef<string | null>(null);
@@ -161,9 +204,12 @@ export function FleetMap({
     // Hududlar eng pastda — yo'l va mashina belgilari ularning ustida.
     zoneLayer.current = L.layerGroup().addTo(map);
     routeLayer.current = L.layerGroup().addTo(map);
+    workshopLayer.current = L.layerGroup().addTo(map);
     markerLayer.current = L.layerGroup().addTo(map);
+    map.on("zoomend", () => setZoom(map.getZoom()));
     playheadLayer.current = L.layerGroup().addTo(map);
     mapRef.current = map;
+    const markers = vehicleMarkers.current;
     const onResize = () => safeInvalidateMapSize(map);
     window.addEventListener("resize", onResize);
     const timer = window.setTimeout(onResize, 150);
@@ -176,6 +222,10 @@ export function FleetMap({
       window.clearTimeout(timer);
       observer.disconnect();
       window.removeEventListener("resize", onResize);
+      for (const entry of markers.values()) {
+        if (entry.frame != null) cancelAnimationFrame(entry.frame);
+      }
+      markers.clear();
       map.remove();
       mapRef.current = null;
       fittedAll.current = false;
@@ -228,7 +278,9 @@ export function FleetMap({
       .map((v) => vehiclePosition(v))
       .filter((p): p is NonNullable<typeof p> => Boolean(p))
       .map((p) => [p.lat, p.lng]);
-    if (workshop) pts.push([workshop.lat, workshop.lng]);
+    // Sex faqat mashina yo'q bo'lsa: sex boshqa shaharda bo'lsa, xarita butun
+    // mamlakatga sig'dirilib, mashinalar nuqtaga aylanib qolardi.
+    if (pts.length === 0 && workshop) pts.push([workshop.lat, workshop.lng]);
     if (pts.length === 1) map.setView(pts[0], 14);
     else if (pts.length > 1)
       map.fitBounds(L.latLngBounds(pts), { padding: [60, 60], maxZoom: 15 });
@@ -266,62 +318,111 @@ export function FleetMap({
     }
   }, [zones, container, t]);
 
-  // Belgilar.
+  // Sex belgisi — alohida qatlam (mashina belgilari har yangilanishda qayta chizilmaydi).
+  useEffect(() => {
+    const layer = workshopLayer.current;
+    if (!layer) return;
+    layer.clearLayers();
+    if (!workshop) return;
+    L.marker([workshop.lat, workshop.lng], {
+      icon: workshopIcon(),
+      keyboard: false,
+    })
+      .bindTooltip(t("vehicles.mapLegend.workshop"), {
+        direction: "top",
+        offset: [0, -14],
+      })
+      .addTo(layer);
+  }, [workshop, container, t]);
+
+  // Mashina belgilari — BIR MARTA yaratiladi va keyin SILJITILADI. Avval har
+  // 10 soniyada hammasi o'chirib qayta chizilardi: belgi bir joydan boshqasiga
+  // sakrar, kichik masshtabda esa harakat umuman sezilmasdi va xarita «qotib
+  // turibdi» bo'lib ko'rinardi (foydalanuvchi ko'rsatgan).
   useEffect(() => {
     const layer = markerLayer.current;
     if (!layer) return;
-    layer.clearLayers();
-    if (workshop) {
-      L.marker([workshop.lat, workshop.lng], {
-        icon: workshopIcon(),
-        keyboard: false,
-      })
-        .bindTooltip(t("vehicles.mapLegend.workshop"), {
-          direction: "top",
-          offset: [0, -14],
-        })
-        .addTo(layer);
-    }
+    const seen = new Set<string>();
     for (const v of vehicles) {
       // Tracker jim bo'lsa — haydovchi telefonidagi zaxira nuqtada, yozuvi bilan.
       const pos = vehiclePosition(v);
       if (!pos) continue;
+      seen.add(v.id);
       const selected = v.id === selectedId;
       const state = vehicleMapState(v.last, now);
-      L.marker([pos.lat, pos.lng], {
-        icon: vehicleIcon(
-          v,
-          state,
-          selected,
-          pos.viaPhone ? t("vehicles.viaPhoneShort") : undefined,
-          // Yo'nalish o'qi — faqat yurayotganda (turganda yo'nalish ma'nosiz).
-          state === "moving" ? (v.last?.course ?? null) : null,
-        ),
-        keyboard: false,
-        zIndexOffset: selected ? 2000 : state === "moving" ? 1000 : 0,
-      })
-        .bindTooltip(
-          vehicleTooltipHtml({
-            title: v.name,
-            plate: formatPlate(v.plateNumber)?.text ?? null,
-            status: vehicleStatus(t, v, now).text,
-            place: placeOf(pos),
-            driver: v.driver
-              ? t("vehicles.mapLegend.hover.driver", {
-                  name: v.driver.fullName,
-                })
-              : null,
-            battery:
-              v.tracker?.batteryLevel != null
-                ? t("vehicles.mapLegend.hover.battery", {
-                    level: v.tracker.batteryLevel,
-                  })
-                : null,
+      const course = state === "moving" ? (v.last?.course ?? null) : null;
+      const note = pos.viaPhone ? t("vehicles.viaPhoneShort") : undefined;
+      // Kichik masshtabda raqam yozilmaydi — yonma-yon mashinalar ustma-ust tushardi.
+      const label = selected || zoom >= LABEL_MIN_ZOOM;
+      const iconKey = `${state}|${selected}|${note ?? ""}|${course == null ? "" : Math.round(course / 10)}|${label}|${v.plateNumber}|${v.name}`;
+      const st = vehicleStatus(t, v, now);
+      const tip = vehicleTooltipHtml({
+        title: v.name,
+        plate: formatPlate(v.plateNumber)?.text ?? null,
+        status:
+          st.state === "moving" && v.last
+            ? `${st.short} · ${vehicleSpeedKmh(v.last)} ${t("vehicles.kmh")}`
+            : st.short,
+        tone: st.attention
+          ? "warn"
+          : st.state === "moving"
+            ? "live"
+            : st.state === "none"
+              ? "waiting"
+              : st.state === "noTracker"
+                ? "off"
+                : "idle",
+        place: splitPlaceName(placeOf(pos)),
+        driver: v.driver?.fullName ?? null,
+        batteryLevel: v.tracker?.batteryLevel ?? null,
+        batteryLabel:
+          v.tracker?.batteryLevel != null
+            ? t("vehicles.mapLegend.hover.battery", {
+                level: v.tracker.batteryLevel,
+              })
+            : null,
+      });
+      const z = selected ? 2000 : state === "moving" ? 1000 : 0;
+      const existing = vehicleMarkers.current.get(v.id);
+      if (existing) {
+        if (existing.iconKey !== iconKey) {
+          existing.marker.setIcon(
+            vehicleIcon(v, state, selected, note, course, label),
+          );
+          existing.iconKey = iconKey;
+        }
+        existing.marker.setZIndexOffset(z);
+        existing.marker.setTooltipContent(tip);
+        glideMarker(existing, L.latLng(pos.lat, pos.lng));
+        existing.onClick = () => onSelect(v.id);
+      } else {
+        const entry: MarkerEntry = {
+          marker: L.marker([pos.lat, pos.lng], {
+            icon: vehicleIcon(v, state, selected, note, course, label),
+            keyboard: false,
+            zIndexOffset: z,
           }),
-          { direction: "top", offset: [0, -20], opacity: 1 },
-        )
-        .on("click", () => onSelect(v.id))
-        .addTo(layer);
+          iconKey,
+          frame: null,
+          onClick: () => onSelect(v.id),
+        };
+        entry.marker
+          .bindTooltip(tip, {
+            direction: "top",
+            offset: [0, -22],
+            opacity: 1,
+            className: "vehicle-tip",
+          })
+          .on("click", () => entry.onClick())
+          .addTo(layer);
+        vehicleMarkers.current.set(v.id, entry);
+      }
+    }
+    for (const [id, entry] of vehicleMarkers.current) {
+      if (seen.has(id)) continue;
+      if (entry.frame != null) cancelAnimationFrame(entry.frame);
+      entry.marker.remove();
+      vehicleMarkers.current.delete(id);
     }
     if (!fittedAll.current && vehicles.length > 0) {
       fittedAll.current = true;
@@ -332,19 +433,22 @@ export function FleetMap({
       follow && selectedId ? vehicles.find((x) => x.id === selectedId) : null;
     const fpos = followed ? vehiclePosition(followed) : null;
     if (fpos && mapRef.current) {
-      mapRef.current.panTo([fpos.lat, fpos.lng], { animate: true });
+      mapRef.current.panTo([fpos.lat, fpos.lng], {
+        animate: true,
+        duration: GLIDE_MS / 1000,
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     vehicles,
     selectedId,
-    workshop,
     now,
     container,
     onSelect,
     t,
     follow,
     placeOf,
+    zoom,
   ]);
 
   // Tanlangan mashinaning yo'li va unga yaqinlashish.
@@ -541,6 +645,9 @@ export function FleetMap({
           {t("vehicles.playback.start")}
         </button>
       ) : null}
+      {liveUpdatedAt && !(selection && onStartPlayback) ? (
+        <LiveBadge updatedAt={liveUpdatedAt} />
+      ) : null}
       {caption ? (
         <span className="pointer-events-none absolute left-1/2 top-3 z-[500] hidden -translate-x-1/2 rounded-full bg-card/95 px-3 py-1.5 text-sm font-medium shadow-md sm:block">
           {caption}
@@ -627,5 +734,49 @@ function MapControl({
     >
       {children}
     </button>
+  );
+}
+
+/**
+ * «● Jonli · 4 soniya oldin» — xarita o'zi yangilanib turganini ko'rsatadi.
+ * Belgisiz odam xaritani «qotib qolgan» deb o'ylardi (foydalanuvchi
+ * ko'rsatgan). Ma'lumot 1 daqiqadan eski bo'lsa (internet uzilgan) sariq.
+ */
+function LiveBadge({ updatedAt }: { updatedAt: number }) {
+  const { t } = useTranslation();
+  const [now, setNow] = useState(updatedAt);
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  const sec = Math.max(
+    0,
+    Math.round((Math.max(now, updatedAt) - updatedAt) / 1000),
+  );
+  const stale = sec >= 60;
+  return (
+    <span
+      className={cn(
+        "pointer-events-none absolute left-3 top-3 z-[500] inline-flex h-9 items-center gap-2 rounded-full border border-border/60 bg-card px-3.5 text-sm font-medium shadow-md",
+        stale && "text-amber-700 dark:text-amber-500",
+      )}
+    >
+      <span className="relative flex size-2">
+        {!stale ? (
+          <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-60 motion-reduce:animate-none" />
+        ) : null}
+        <span
+          className={cn(
+            "relative inline-flex size-2 rounded-full",
+            stale ? "bg-amber-500" : "bg-emerald-500",
+          )}
+        />
+      </span>
+      {stale
+        ? t("vehicles.mapLegend.liveStale")
+        : sec < 5
+          ? t("vehicles.mapLegend.liveNow")
+          : t("vehicles.mapLegend.liveSeconds", { count: sec })}
+    </span>
   );
 }

@@ -31,6 +31,7 @@ import {
   vehicleDurationText,
   type TimelineItem,
   type VehicleDayHistory,
+  splitPlaceName,
   usePlaceNames,
 } from "@/modules/driver-tracking";
 import { LoadingState } from "@/components/common";
@@ -292,13 +293,8 @@ function TimelineRow({
         tone={item.engineOn ? "warn" : "muted"}
         time={`${hm(item.at)}–${hm(item.to)}`}
         title={t("vehicles.tl.stop")}
+        place={place}
       >
-        {place ? (
-          <Chip>
-            <MapPin className="size-3" />
-            {place}
-          </Chip>
-        ) : null}
         <Chip>{duration(item.minutes)}</Chip>
         {item.engineOn ? (
           // Dvigatel yoniq turish — yoqilg'i isrofi, ko'zga tashlanishi kerak.
@@ -368,6 +364,7 @@ function Row({
   tone,
   time,
   title,
+  place,
   children,
 }: {
   at: string;
@@ -375,10 +372,13 @@ function Row({
   tone: Tone;
   time: string;
   title: string;
+  /** Joy nomi — sarlavha ostida bitta qator (chip ichida uzun nom sig'masdi). */
+  place?: string | null;
   children?: React.ReactNode;
 }) {
   const { t } = useTranslation();
   const pick = useContext(PickContext);
+  const placeParts = splitPlaceName(place);
   return (
     <li
       className={cn(
@@ -424,6 +424,23 @@ function Row({
             {time}
           </span>
         </div>
+        {place ? (
+          <p
+            className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted-foreground"
+            title={place}
+          >
+            <MapPin className="size-3 shrink-0" />
+            <span className="truncate">
+              {placeParts?.primary}
+              {placeParts?.secondary ? (
+                <span className="text-muted-foreground/70">
+                  {" · "}
+                  {placeParts.secondary}
+                </span>
+              ) : null}
+            </span>
+          </p>
+        ) : null}
         {children ? (
           <div className="mt-1 flex flex-wrap gap-1.5">{children}</div>
         ) : null}

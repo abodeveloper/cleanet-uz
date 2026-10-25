@@ -305,6 +305,25 @@ body {
   border-bottom-color: var(--color-card);
 }
 
+/*
+ * Mashina kartasi (xaritada belgi ustiga borilganda) — Leaflet'ning oddiy
+ * kulrang ramkasi o'rniga o'zimizning karta: yumaloq, soyali, mavzu rangida.
+ */
+.leaflet-tooltip.vehicle-tip {
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: var(--color-card);
+  color: var(--color-foreground);
+  box-shadow:
+    0 12px 32px -10px rgb(0 0 0 / 0.35),
+    0 0 0 1px rgb(0 0 0 / 0.06);
+  white-space: normal;
+}
+.leaflet-tooltip-top.vehicle-tip::before {
+  border-top-color: var(--color-card);
+}
+
 /* Leaflet xarita to'liq ekranda butun maydonni egallashi uchun */
 .customer-map-wrapper:fullscreen,
 .customer-map-wrapper:-webkit-full-screen {

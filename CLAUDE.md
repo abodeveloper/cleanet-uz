@@ -4220,28 +4220,53 @@ Foydalanuvchi: «strelkadan keyin xunuk», «Qayta ko'rish yaxshi qurilmagan»,
 - **Mashina belgisi — DOIRA**, yurayotganda ichida navigatsiya o'qi aylanadi
   (belgining o'zi — o'q), turganda mashina ikonkasi; ostida raqam lavhasi
   (`formatPlate`). Kvadrat ustiga yopishtirilgan uchburchak QAYTARILMASIN.
-  Ustiga borilsa karta (`vehicleTooltipHtml`): nomi va raqami, holat, joy
-  nomi, haydovchi, tracker batareyasi — faqat bor ma'lumot. Leaflet
-  tooltip'i har mavzuda oq, shuning uchun unda mavzu tokeni emas, qat'iy
-  `neutral` ranglar.
+  Ustiga borilsa karta (`vehicleTooltipHtml`, pastda «Hover»).
+- **Xarita «qotib turibdi» bo'lib ko'rinmasin** (foydalanuvchi ko'rsatgan):
+  mashina belgilari BIR MARTA yaratiladi va har yangilanishda (10 s) yangi
+  joyga 1,2 s da SILLIQ siljiydi (`glideMarker`; 3 km dan uzoq sakrash —
+  darhol). Ilgari hammasi o'chirib qayta chizilar va belgi sakrar edi.
+  Ikonka faqat holat/tanlov/yo'nalish o'zgarganda almashtiriladi
+  (`iconKey`). Park xaritasida chap tepada «● Jonli · 4 soniya oldin»
+  (`LiveBadge`, `liveUpdatedAt` = `dataUpdatedAt`; 1 daqiqadan eski —
+  sariq «Yangilanmayapti»). Boshlang'ich sig'dirish faqat MASHINALARGA —
+  sex boshqa shaharda bo'lsa xarita butun mamlakatga sig'ib, mashinalar
+  nuqtaga aylanardi. 11-masshtabdan kichikda raqam yozilmaydi (yonma-yon
+  mashinalar ustma-ust tushardi), tanlangan mashinada doim.
+- **Hover — o'zimizning KARTA** (`vehicle-tip` sinfi, `index.css`): nom va
+  raqam lavhasi, holat rangli nuqtali belgida (jadval ohangi), ikonkali
+  qatorlar — joy (ko'cha qalin, mahalla kulrang), haydovchi, batareya
+  (foizga qarab rang). Ranglar mavzu tokenlaridan: qorong'i rejimda
+  Leaflet tooltip'i karta rangida.
 - **Boshqaruv** — o'ng tepada BITTA ustun (to'liq ekran, butun yo'l,
   kuzatib borish), «▶ Qayta ko'rish» — chap tepada alohida tugma.
-- **Joy nomi** — SinoTrack'dagidek «Ko'cha, mahalla, tuman» («Qatortol
-  ko'chasi, Chilonzor-9, Chilonzor tumani»; `POST /vehicles/places`,
+- **Joy nomi** — SinoTrack'dagidek «Ko'cha, mahalla, shahar» («Orzu
+  ko'chasi, Xoncharbog' mahallasi, Navoiy shahri»; `POST /vehicles/places`,
   `usePlaceNames`): holat kartasida (web va mobil) va xronologiyadagi
-  to'xtash qatorida. Manba — OpenStreetMap Nominatim (`zoom=17` — ko'cha
-  darajasi), ~55 m katakda (0,0005°) BAZADA keshlanadi (`geo_places`,
-  `GeoPlaceService`): so'ralmagan katak fonda navbatga tushadi (Nominatim
-  qoidasi — soniyasiga ko'pi bilan bitta, `User-Agent` bilan), javob
-  `pending` bo'lsa mijoz 3 s da qayta so'raydi. Nom sof funksiyada
-  (`geo-place-rules.ts` → `shortPlaceName`): ko'cha (`road`), mahalla
-  (`residential` → `neighbourhood` → … qishloq), tuman (yo'q bo'lsa
-  shahar); ko'pi bilan uch qism. Avval faqat «Karmana, Karmana tumani»
-  chiqardi — `residential` (O'zbekistonda mahalla shu maydonda) o'qilmas,
-  ko'cha esa faqat zaxira edi; foydalanuvchi «ko'cha, mahallani
-  ko'rsatmayapti» degan. Nom kelmasa joy aytilmaydi — koordinata
-  ko'rsatilmaydi. Mijoz katak qoidasi (`snap`) backenddagi `placeKey`
-  bilan BIR XIL bo'lishi shart.
+  to'xtash qatorida. Manba — OpenStreetMap Nominatim, ~55 m katakda
+  (0,0005°) BAZADA keshlanadi (`geo_places`, `GeoPlaceService`): so'ralmagan
+  katak fonda navbatga tushadi (soniyasiga ko'pi bilan bitta so'rov,
+  `User-Agent` bilan), javob `pending` bo'lsa mijoz 3 s da qayta so'raydi.
+  **Ko'cha IKKI aniqlikda** (`mergeAddresses`): Nominatim ko'chani eng
+  yaqin OBYEKTdan oladi va u ko'pincha nomsiz — `zoom=17` mahalla ichida
+  nomsiz tor ko'chaga, `zoom=18` Chilonzorda ko'chasiz uyga tushardi;
+  avval 18, ko'cha chiqmasa 17. Kirill nomlar lotinga o'giriladi
+  (`toLatin`: «Навоий Тумани» aralash chiqqan). Nom sof funksiyada
+  (`shortPlaceName`): ko'cha, mahalla (`residential` → `neighbourhood` → …
+  qishloq), shahar (yo'q bo'lsa tuman); ko'pi bilan uch qism. Overpass
+  (eng yaqin NOMLI ko'cha) ko'rib chiqilgan, lekin ishlatilmagan:
+  ishlab chiqish muhitidan ulanib bo'lmadi va Nominatim ikki aniqlikda
+  sinov nuqtalarining hammasida ko'chani topdi. Google/Yandex geokoderi
+  pullik va litsenziyasi cheklangan («Yo'l» tugmasi bo'limiga qarang).
+  Nom kelmasa joy aytilmaydi. **Ekranda IKKI qator** (`splitPlaceName`,
+  web va mobil): ko'cha qalin, ostida «mahalla · shahar» kulrang, har biri
+  bitta qatorda kesiladi (to'liq nom `title` da). Holat kartasida joy —
+  ALOHIDA blok (holat jumlasi yonida uzun nom ikonka ostiga o'ralib
+  ketardi), xronologiyada to'xtash sarlavhasi ostidagi qator (chip ichida
+  sig'may chegaradan chiqardi), xarita kartasi ko'pi bilan 260 px va
+  o'raladi. Manzil uzunligi har xil — yangi joyda ham shu qoida.
+  Qoida o'zgarsa keshni migratsiya bilan
+  tozalang (`GeoPlacesStreet`, `GeoPlacesRefresh`). Mijoz katak qoidasi
+  (`snap`) backenddagi `placeKey` bilan BIR XIL bo'lishi shart.
 Guardlar: `utils/route-style.spec.ts`, backend `geo-place-rules.spec.ts`.
 
 ### Davlat raqami — raqam LAVHASIDEK

@@ -43,6 +43,7 @@ import {
   ROUTE_BAND_COLOR,
   routeArrows,
   routeSegments,
+  splitPlaceName,
   usePlaceNames,
   nearestPointIndex,
   playbackFrame,
@@ -218,7 +219,7 @@ export default function VehicleDetailScreen() {
       : null;
   const liveLine = liveRoute(routePoints, day === today && position && !position.viaPhone ? position : null);
   // Qishloq / mahalla nomi — «qayerda» so'z bilan (web holat kartasi bilan bir xil).
-  const placeName = usePlaceNames([position])(position);
+  const place = splitPlaceName(usePlaceNames([position])(position));
   const mapData: FleetMapData | null =
     vehicle && status
       ? {
@@ -301,12 +302,21 @@ export default function VehicleDetailScreen() {
               <Text variant="heading" tone={status.attention ? 'warning' : 'default'}>
                 {status.state === 'moving' ? status.text : status.short}
               </Text>
-              {placeName ? (
-                <View className="flex-row items-center gap-1">
-                  <MapPin size={13} color={colors.mutedForeground} />
-                  <Text variant="body" className="flex-shrink" numberOfLines={2}>
-                    {placeName}
-                  </Text>
+              {place ? (
+                // Ko'cha — birinchi qatorda, mahalla va shahar ostida (web bilan bir xil):
+                // uzun nom bir qatorga sig'may, o'ralib ketardi.
+                <View className="mt-1 flex-row items-center gap-2.5 rounded-xl bg-muted/50 px-3 py-2">
+                  <MapPin size={15} color={colors.primary} />
+                  <View className="min-w-0 flex-1">
+                    <Text variant="bodyStrong" numberOfLines={1}>
+                      {place.primary}
+                    </Text>
+                    {place.secondary ? (
+                      <Text variant="caption" tone="muted" numberOfLines={1}>
+                        {place.secondary}
+                      </Text>
+                    ) : null}
+                  </View>
                 </View>
               ) : null}
               {position?.viaPhone ? (
