@@ -4576,7 +4576,8 @@ export class OrderQueryService {
           .where('order.companyId = :companyId', { companyId });
         // `pool` bosqichi haydovchiga bog'liq emas — userId ishlatilmaydi.
         this.applyDriverTasksPhaseFilter(qb, '', phase, 'pool');
-        qb.orderBy('order.isUrgent', 'DESC')
+        // Navbat tartibi — yagona manba (shoshilinch → tezkor → muddat).
+        applyQueueRankOrder(qb)
           .addOrderBy(scheduled, 'ASC', 'NULLS LAST')
           .limit(100);
         const rows = await qb.getMany();
