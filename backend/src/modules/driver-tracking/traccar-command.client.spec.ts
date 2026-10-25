@@ -20,11 +20,18 @@ describe('Traccar buyrug‘i', () => {
     global.fetch = jest.fn(async (url: string) => {
       calls.push(url);
       if (url.includes('/api/devices'))
-        return new Response(JSON.stringify([{ id: 7 }]), { status: 200 });
+        return new Response(
+          JSON.stringify([
+            { id: 3, uniqueId: '111' },
+            { id: 7, uniqueId: '9210237294' },
+          ]),
+          { status: 200 },
+        );
       return new Response('', { status: 200 });
     }) as unknown as typeof fetch;
     await new TraccarCommandClient().send('9210237294', 'engineStop');
-    expect(calls[0]).toContain('/api/devices?all=true&uniqueId=9210237294');
+    // `uniqueId` filtri bilan Traccar `all` ni e'tiborsiz qoldiradi — filtrsiz olinadi.
+    expect(calls[0]).toMatch(/\/api\/devices\?all=true$/);
     expect(calls[1]).toContain('/api/commands/send');
   });
 

@@ -72,25 +72,31 @@ export class TraccarCommandClient {
   }
 
   /**
-   * `all=true` SHART: Traccar `/api/devices` ga faqat foydalanuvchiga
-   * BIRIKTIRILGAN qurilmalarni qaytaradi, bizning trackerlar esa o'zi
-   * ro'yxatdan o'tadi (`registerUnknown`) va hech kimga biriktirilmagan —
-   * parametrsiz ro'yxat bo'sh kelib, ONLAYN tracker «serverda hali
-   * ko'rinmagan» deb rad etilardi (foydalanuvchi topgan). Xizmat tokeni
-   * admin huquqida, `all` unga ruxsat.
+   * Qurilma HAMMA qurilmalar ro'yxatidan (`all=true`, filtrsiz) topiladi.
+   * Ikki marta tuzatilgan: Traccar `/api/devices` faqat foydalanuvchiga
+   * BIRIKTIRILGAN qurilmalarni beradi, bizning trackerlar esa o'zi
+   * ro'yxatdan o'tadi (`registerUnknown`) va hech kimga biriktirilmagan.
+   * `uniqueId` filtri bilan esa Traccar `all` ni e'tiborsiz qoldirib, yana
+   * ruxsat bo'yicha cheklaydi — ikkala holatda ro'yxat bo'sh kelib, onlayn
+   * tracker «serverda hali ko'rinmagan» (409) deb rad etilardi
+   * (foydalanuvchi topgan). Xizmat tokeni admin huquqida.
    */
   private async deviceId(uniqueId: string): Promise<number> {
-    const res = await this.request(
-      `/api/devices?all=true&uniqueId=${encodeURIComponent(uniqueId)}`,
-      {
-        method: 'GET',
-      },
-    );
+    const res = await this.request('/api/devices?all=true', { method: 'GET' });
     if (!res.ok) throw new TraccarCommandError('server', String(res.status));
-    const rows = (await res.json().catch(() => [])) as { id?: unknown }[];
-    const id = Array.isArray(rows) ? Number(rows[0]?.id) : NaN;
-    if (!Number.isInteger(id) || id <= 0)
+    const rows = (await res.json().catch(() => [])) as {
+      id?: unknown;
+      uniqueId?: unknown;
+    }[];
+    const list = Array.isArray(rows) ? rows : [];
+    const id = Number(list.find((d) => String(d.uniqueId) === uniqueId)?.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      // Bo'sh ro'yxat — token admin emas yoki Traccar boshqa bazada; aks holda tracker hali ulanmagan.
+      this.logger.warn(
+        `Traccar'da ${uniqueId} topilmadi (qaytgan qurilmalar: ${list.length})`,
+      );
       throw new TraccarCommandError('unknownDevice');
+    }
     return id;
   }
 
