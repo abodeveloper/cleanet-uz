@@ -257,7 +257,8 @@ export const en: TranslationSchema = {
       pick: "Show this moment on the map",
       back: "One minute back",
       forward: "One minute forward",
-      speed: { slow: "Slow", normal: "Medium", fast: "Fast" },
+      speed: { slow: "1×", normal: "4×", fast: "12×" },
+      speedLabel: "Playback speed",
     },
     mapLegend: {
       title: "Legend",
@@ -284,7 +285,6 @@ export const en: TranslationSchema = {
       routeSlow: "Slow (traffic)",
       routeFast: "Above the limit",
       routeTitle: "Route driven",
-      routeTip: "{{time}} · {{speed}} km/h",
       liveNow: "Live · just updated",
       liveSeconds: "Live · {{count}}s ago",
       liveStale: "Not updating — check your connection",
@@ -296,7 +296,7 @@ export const en: TranslationSchema = {
     shift: { unassigned: "No driver", unassignedHint: "No driver was assigned in the system at this time" },
     tl: { trip: "Trip · {{km}} km", stop: "Stop", maxSpeed: "max {{speed}} km/h", engineOn: "Engine left running" },
     nowTitle: "Now",
-    history: { title: "Day history", timeline: "Timeline", showAll: "Show all ({{count}})", showLess: "Show less", mapLabel: "{{day}} · {{km}}", mapIdle: "{{day}} · did not move" },
+    history: { title: "Day history", timeline: "Events", showAll: "Show all ({{count}})", showAllNotable: "Show all ({{count}}) · {{notable}} need attention", showLess: "Show less", mapLabel: "{{day}} · {{km}}", mapIdle: "{{day}} · did not move" },
     attention: {
       title: "What to do",
       powerCut: { title: "Tracker lost power", text: "At {{time}} the tracker was disconnected from the vehicle battery — someone may have switched it off. Check the vehicle and the tracker wiring." },

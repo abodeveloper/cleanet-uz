@@ -309,7 +309,8 @@ body {
  * Mashina kartasi (xaritada belgi ustiga borilganda) — Leaflet'ning oddiy
  * kulrang ramkasi o'rniga o'zimizning karta: yumaloq, soyali, mavzu rangida.
  */
-.leaflet-tooltip.vehicle-tip {
+.leaflet-tooltip.vehicle-tip,
+.leaflet-tooltip.map-tip {
   padding: 0;
   border: 0;
   border-radius: 14px;
@@ -320,8 +321,39 @@ body {
     0 0 0 1px rgb(0 0 0 / 0.06);
   white-space: normal;
 }
-.leaflet-tooltip-top.vehicle-tip::before {
+.leaflet-tooltip-top.vehicle-tip::before,
+.leaflet-tooltip-top.map-tip::before {
   border-top-color: var(--color-card);
+}
+
+/* Yo'lni qayta o'ynatish surgichi — iz div'larda, input faqat dastak. */
+.playback-range {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+}
+.playback-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #fff;
+  border: 3px solid var(--color-primary);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+}
+.playback-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #fff;
+  border: 3px solid var(--color-primary);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+}
+.playback-range::-webkit-slider-runnable-track {
+  background: transparent;
+}
+.playback-range::-moz-range-track {
+  background: transparent;
 }
 
 /* Leaflet xarita to'liq ekranda butun maydonni egallashi uchun */

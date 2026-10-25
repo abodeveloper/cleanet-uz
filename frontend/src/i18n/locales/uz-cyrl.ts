@@ -257,7 +257,8 @@ export const uzCyrl: TranslationSchema = {
       pick: "Шу пайтни харитада кўриш",
       back: "1 дақиқа орқага",
       forward: "1 дақиқа олдинга",
-      speed: { slow: "Секин", normal: "Ўрта", fast: "Тез" },
+      speed: { slow: "1×", normal: "4×", fast: "12×" },
+      speedLabel: "Кўриш тезлиги",
     },
     mapLegend: {
       title: "Белгилар",
@@ -284,7 +285,6 @@ export const uzCyrl: TranslationSchema = {
       routeSlow: "Секин (тирбандлик)",
       routeFast: "Чегарадан тез",
       routeTitle: "Юрган йўли",
-      routeTip: "{{time}} · {{speed}} км/соат",
       liveNow: "Жонли · ҳозир янгиланди",
       liveSeconds: "Жонли · {{count}} сония олдин",
       liveStale: "Янгиланмаяпти — интернетни текширинг",
@@ -296,7 +296,7 @@ export const uzCyrl: TranslationSchema = {
     shift: { unassigned: "Ҳайдовчисиз", unassignedHint: "Бу вақтда тизимда ҳайдовчи белгиланмаган эди" },
     tl: { trip: "Сафар · {{km}} км", stop: "Тўхташ", maxSpeed: "макс. {{speed}} км/соат", engineOn: "Двигатель ёниқ турди" },
     nowTitle: "Ҳозир",
-    history: { title: "Кун тарихи", timeline: "Хронология", showAll: "Ҳаммасини кўрсатиш ({{count}})", showLess: "Камроқ кўрсатиш", mapLabel: "{{day}} · {{km}}", mapIdle: "{{day}} · юрмади" },
+    history: { title: "Кун тарихи", timeline: "Воқеалар", showAll: "Ҳаммасини кўрсатиш ({{count}})", showAllNotable: "Ҳаммасини кўрсатиш ({{count}}) · {{notable}} таси диққат талаб қилади", showLess: "Камроқ кўрсатиш", mapLabel: "{{day}} · {{km}}", mapIdle: "{{day}} · юрмади" },
     attention: {
       title: "Нима қилиш керак",
       powerCut: { title: "Трекер қувватдан узилди", text: "{{time}} да трекер машина аккумуляторидан узилган — кимдир уни ўчирган бўлиши мумкин. Машина ва трекер симларини текширинг." },

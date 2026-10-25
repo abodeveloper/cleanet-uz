@@ -255,7 +255,8 @@ export const uzLatn = {
       pick: "Shu paytni xaritada ko‘rish",
       back: "1 daqiqa orqaga",
       forward: "1 daqiqa oldinga",
-      speed: { slow: "Sekin", normal: "O‘rta", fast: "Tez" },
+      speed: { slow: "1×", normal: "4×", fast: "12×" },
+      speedLabel: "Ko‘rish tezligi",
     },
     mapLegend: {
       title: "Belgilar",
@@ -282,7 +283,6 @@ export const uzLatn = {
       routeSlow: "Sekin (tirbandlik)",
       routeFast: "Chegaradan tez",
       routeTitle: "Yurgan yo‘li",
-      routeTip: "{{time}} · {{speed}} km/soat",
       liveNow: "Jonli · hozir yangilandi",
       liveSeconds: "Jonli · {{count}} soniya oldin",
       liveStale: "Yangilanmayapti — internetni tekshiring",
@@ -294,7 +294,7 @@ export const uzLatn = {
     shift: { unassigned: "Haydovchisiz", unassignedHint: "Bu vaqtda tizimda haydovchi belgilanmagan edi" },
     tl: { trip: "Safar · {{km}} km", stop: "To‘xtash", maxSpeed: "maks. {{speed}} km/soat", engineOn: "Dvigatel yoniq turdi" },
     nowTitle: "Hozir",
-    history: { title: "Kun tarixi", timeline: "Xronologiya", showAll: "Hammasini ko‘rsatish ({{count}})", showLess: "Kamroq ko‘rsatish", mapLabel: "{{day}} · {{km}}", mapIdle: "{{day}} · yurmadi" },
+    history: { title: "Kun tarixi", timeline: "Voqealar", showAll: "Hammasini ko‘rsatish ({{count}})", showAllNotable: "Hammasini ko‘rsatish ({{count}}) · {{notable}} tasi diqqat talab qiladi", showLess: "Kamroq ko‘rsatish", mapLabel: "{{day}} · {{km}}", mapIdle: "{{day}} · yurmadi" },
     attention: {
       title: "Nima qilish kerak",
       powerCut: { title: "Tracker quvvatdan uzildi", text: "{{time}} da tracker mashina akkumulyatoridan uzilgan — kimdir uni o‘chirgan bo‘lishi mumkin. Mashina va tracker simlarini tekshiring." },

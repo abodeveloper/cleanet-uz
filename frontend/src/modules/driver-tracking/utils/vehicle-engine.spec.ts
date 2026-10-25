@@ -65,7 +65,8 @@ describe('xronologiya', () => {
         { action: 'stop', channel: 'gprs', status: 'confirmed', at: '2026-10-24T08:00:00Z', byName: 'Abbos', reason: 'test', result: null },
       ],
     });
-    expect(items.map((i) => i.kind)).toEqual(['engine', 'trip']);
+    // Eng yangisi birinchi.
+    expect(items.map((i) => i.kind)).toEqual(['trip', 'engine']);
   });
 });
 

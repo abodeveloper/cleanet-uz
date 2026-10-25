@@ -257,7 +257,8 @@ export const ru: TranslationSchema = {
       pick: "Показать этот момент на карте",
       back: "На минуту назад",
       forward: "На минуту вперёд",
-      speed: { slow: "Медленно", normal: "Средне", fast: "Быстро" },
+      speed: { slow: "1×", normal: "4×", fast: "12×" },
+      speedLabel: "Скорость воспроизведения",
     },
     mapLegend: {
       title: "Обозначения",
@@ -284,7 +285,6 @@ export const ru: TranslationSchema = {
       routeSlow: "Медленно (пробка)",
       routeFast: "Быстрее лимита",
       routeTitle: "Пройденный путь",
-      routeTip: "{{time}} · {{speed}} км/ч",
       liveNow: "Онлайн · обновлено только что",
       liveSeconds: "Онлайн · {{count}} с назад",
       liveStale: "Не обновляется — проверьте интернет",
@@ -296,7 +296,7 @@ export const ru: TranslationSchema = {
     shift: { unassigned: "Без водителя", unassignedHint: "В это время в системе водитель не был назначен" },
     tl: { trip: "Поездка · {{km}} км", stop: "Остановка", maxSpeed: "макс. {{speed}} км/ч", engineOn: "Стоял с включённым двигателем" },
     nowTitle: "Сейчас",
-    history: { title: "История дня", timeline: "Хронология", showAll: "Показать всё ({{count}})", showLess: "Свернуть", mapLabel: "{{day}} · {{km}}", mapIdle: "{{day}} · не ездила" },
+    history: { title: "История дня", timeline: "События", showAll: "Показать всё ({{count}})", showAllNotable: "Показать всё ({{count}}) · требуют внимания: {{notable}}", showLess: "Свернуть", mapLabel: "{{day}} · {{km}}", mapIdle: "{{day}} · не ездила" },
     attention: {
       title: "Что делать",
       powerCut: { title: "Трекер отключён от питания", text: "В {{time}} трекер отключили от аккумулятора машины — возможно, намеренно. Проверьте машину и провода трекера." },

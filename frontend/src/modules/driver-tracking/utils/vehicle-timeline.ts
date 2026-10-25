@@ -42,8 +42,8 @@ export const ALERT_EVENTS: ReadonlySet<VehicleEventKind> = new Set([
 ]);
 
 /**
- * Kun xronologiyasi — safar, to'xtash, hodisa va dvigatel buyrug'i BITTA vaqt chizig'ida,
- * vaqt bo'yicha. Onlayn bo'ldi (`online`) ATAYLAB tashlanadi: u faqat
+ * Kun voqealari — safar, to'xtash, hodisa va dvigatel buyrug'i BITTA vaqt chizig'ida,
+ * vaqt bo'yicha, ENG YANGISI birinchi. Onlayn bo'ldi (`online`) ATAYLAB tashlanadi: u faqat
  * oflaynning yopilishi, alohida qator shovqin bo'lardi.
  */
 export function buildTimeline(
@@ -79,7 +79,9 @@ export function buildTimeline(
     // Dvigatel buyruqlari — kim, nega va natija (yiqilgani ham: urinish izi).
     ...(day.engineCommands ?? []).map((c) => ({ kind: 'engine' as const, ...c })),
   ];
-  return items.sort((a, b) => a.at.localeCompare(b.at));
+  // ENG YANGISI TEPADA: sahifani «hozir nima bo'lyapti?» deb ochishadi —
+  // oxirgi voqea pastda qolib, uni har safar aylantirib izlash kerak edi.
+  return items.sort((a, b) => b.at.localeCompare(a.at));
 }
 
 /**
@@ -107,17 +109,25 @@ export function dayWorkSpan(
   return { from: trips[0].from, to: trips[trips.length - 1].to };
 }
 
-/** Xronologiya yig'ilganda shuncha qator ko'rinadi (web va mobil). */
+/** Voqealar ro'yxati yig'ilganda shuncha qator ko'rinadi (web va mobil). */
 export const TIMELINE_PREVIEW = 5;
 
 /**
- * Yig'ilgan xronologiya: birinchi qatorlar + DIQQAT talab qiladiganlari
- * (dvigatel yoniq turish, signal, dvigatel buyrug'i) — ular hech qachon
- * «Hammasini ko'rsatish» ortiga yashirilmaydi, aynan ular kerak.
+ * Yig'ilgan ro'yxat: eng yangi qatorlar KETMA-KET, orasida bo'shliqsiz.
+ * Avval birinchi qatorlardan keyin pastdagi «muhim» qatorlar sakrab
+ * qo'shilardi va vaqt uzilib, ro'yxat «aralashib ketgandek» ko'rinardi
+ * (foydalanuvchi ko'rsatgan). Yashirin qolgan muhim qatorlar YO'QOLMAYDI —
+ * ularning soni tugmada aytiladi (`hiddenNotableCount`).
  */
 export function collapseTimeline(items: TimelineItem[], expanded: boolean): TimelineItem[] {
   if (expanded || items.length <= TIMELINE_PREVIEW + 1) return items;
-  return items.filter((item, i) => i < TIMELINE_PREVIEW || isNotable(item));
+  return items.slice(0, TIMELINE_PREVIEW);
+}
+
+/** Yig'ilganda ko'rinmay qolgan diqqat qatorlari (dvigatel yoniq turish, signal, buyruq). */
+export function hiddenNotableCount(items: TimelineItem[], expanded: boolean): number {
+  const shown = collapseTimeline(items, expanded).length;
+  return items.slice(shown).filter(isNotable).length;
 }
 
 function isNotable(item: TimelineItem): boolean {

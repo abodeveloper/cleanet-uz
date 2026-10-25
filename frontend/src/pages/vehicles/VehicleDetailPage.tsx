@@ -255,6 +255,9 @@ export function VehicleDetailPage() {
                     frame={frame}
                     index={playIndex}
                     total={points.length}
+                    startAt={points[0]?.recordedAt ?? null}
+                    endAt={points[points.length - 1]?.recordedAt ?? null}
+                    speedLimitKmh={history.data?.speedLimitKmh ?? null}
                     playing={playing}
                     speed={playSpeed}
                     onIndex={setPlayIndex}

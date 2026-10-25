@@ -18,6 +18,7 @@ import {
   nearestRoutePoint,
   routeArrows,
   routeSegments,
+  speedBand,
   splitPlaceName,
   usePlaceNames,
   vehicleSpeedKmh,
@@ -39,6 +40,8 @@ import { readLegendOpen } from "./map-legend-store";
 import {
   eventIcon,
   playheadIcon,
+  MAP_TIP,
+  mapTipHtml,
   routeArrowIcon,
   routeEndIcon,
   stopIcon,
@@ -49,6 +52,17 @@ import {
 const MAX_ZOOM = 19;
 /** Hudud doirasi — izohdagi (`VehicleMapLegend` → `zone`) bilan bir xil. */
 const ZONE_COLOR = "#6366f1";
+const glyph = (path: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
+const ZONE_GLYPH = glyph(
+  '<circle cx="12" cy="12" r="9" stroke-dasharray="4 3"/>',
+);
+const HOME_GLYPH = glyph(
+  '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/>',
+);
+const CLOCK_GLYPH = glyph(
+  '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+);
 const timeFmt = new Intl.DateTimeFormat("uz-UZ", {
   timeZone: "Asia/Tashkent",
   hour: "2-digit",
@@ -181,7 +195,14 @@ export function FleetMap({
   const playheadLayer = useRef<L.LayerGroup | null>(null);
   // Yo'lni sig'dirish effekti panel almashganda qayta ishlamasin — ref orqali o'qiydi.
   const legendOpenRef = useRef(legendOpen);
-  const placeOf = usePlaceNames(vehicles.map((v) => vehiclePosition(v)));
+  // Joy nomlari: mashinalar, to'xtashlar va hodisalar (kartalarda «qayerda»).
+  const placeOf = usePlaceNames([
+    ...vehicles.map((v) => vehiclePosition(v)),
+    ...stops,
+    ...events.map((e) =>
+      e.lat != null && e.lng != null ? { lat: e.lat, lng: e.lng } : null,
+    ),
+  ]);
   useEffect(() => {
     legendOpenRef.current = legendOpen;
   }, [legendOpen]);
@@ -311,8 +332,13 @@ export function FleetMap({
         fillOpacity: 0.06,
       })
         .bindTooltip(
-          z.isBase ? `${z.name} · ${t("vehicles.zones.base")}` : z.name,
-          { direction: "top", sticky: true },
+          mapTipHtml({
+            glyph: ZONE_GLYPH,
+            color: ZONE_COLOR,
+            title: z.name,
+            lines: [z.isBase ? t("vehicles.zones.base") : null],
+          }),
+          { ...MAP_TIP, sticky: true },
         )
         .addTo(layer);
     }
@@ -328,10 +354,14 @@ export function FleetMap({
       icon: workshopIcon(),
       keyboard: false,
     })
-      .bindTooltip(t("vehicles.mapLegend.workshop"), {
-        direction: "top",
-        offset: [0, -14],
-      })
+      .bindTooltip(
+        mapTipHtml({
+          glyph: HOME_GLYPH,
+          color: "#e11d48",
+          title: t("vehicles.mapLegend.workshop"),
+        }),
+        { ...MAP_TIP, offset: [0, -14] },
+      )
       .addTo(layer);
   }, [workshop, container, t]);
 
@@ -511,18 +541,21 @@ export function FleetMap({
           weight: 18,
           opacity: 0,
         }).addTo(layer);
-        hover.bindTooltip("", {
-          sticky: true,
-          direction: "top",
-          offset: [0, -8],
-        });
+        hover.bindTooltip("", { ...MAP_TIP, sticky: true, offset: [0, -8] });
         hover.on("mousemove", (e: L.LeafletMouseEvent) => {
           const p = nearestRoutePoint(timed, e.latlng);
           if (!p?.recordedAt) return;
+          const kmh = Math.round((p.speed ?? 0) * 3.6);
+          const color = ROUTE_BAND_COLOR[speedBand(kmh, speedLimitKmh)];
           hover.setTooltipContent(
-            t("vehicles.mapLegend.routeTip", {
-              time: hm(p.recordedAt),
-              speed: Math.round((p.speed ?? 0) * 3.6),
+            mapTipHtml({
+              glyph: CLOCK_GLYPH,
+              color,
+              title: hm(p.recordedAt),
+              badge: {
+                text: t("vehicles.playback.kmh", { speed: kmh }),
+                color,
+              },
             }),
           );
         });
@@ -541,10 +574,13 @@ export function FleetMap({
           zIndexOffset: 500,
         })
           .bindTooltip(
-            p.recordedAt
-              ? t(`vehicles.mapLegend.${kind}Tip`, { time: hm(p.recordedAt) })
-              : t(`vehicles.mapLegend.${kind}`),
-            { direction: "top", offset: [0, -11] },
+            mapTipHtml({
+              glyph: kind === "start" ? "A" : "B",
+              color: kind === "start" ? "#10b981" : "#1e293b",
+              title: t(`vehicles.mapLegend.${kind}`),
+              lines: [p.recordedAt ? hm(p.recordedAt) : null],
+            }),
+            { ...MAP_TIP, offset: [0, -11] },
           )
           .addTo(layer);
       end("start", first);
@@ -552,31 +588,37 @@ export function FleetMap({
     }
     if (selectedId) {
       for (const st of stops) {
-        // Belgi o'zi nima ekanini aytsin: vaqt, davomiylik, dvigatel.
-        const tip = [
-          t("vehicles.mapLegend.stopTip", {
-            from: hm(st.from),
-            to: hm(st.to),
-            duration: vehicleDurationText(t, st.minutes),
-          }),
-          st.engineOn ? t("vehicles.mapLegend.engineOnTip") : null,
-        ]
-          .filter(Boolean)
-          .join(" · ");
+        // Belgi o'zi nima ekanini aytsin: davomiylik, vaqt, joy, dvigatel.
+        const tip = mapTipHtml({
+          glyph: "P",
+          color: st.engineOn ? "#f59e0b" : "#64748b",
+          outline: true,
+          title: `${t("vehicles.tl.stop")} · ${vehicleDurationText(t, st.minutes)}`,
+          lines: [`${hm(st.from)}–${hm(st.to)}`, placeOf(st)],
+          badge: st.engineOn
+            ? { text: t("vehicles.tl.engineOn"), color: "#d97706" }
+            : null,
+        });
         L.marker([st.lat, st.lng], {
           icon: stopIcon(st.engineOn),
           keyboard: false,
         })
-          .bindTooltip(tip, { direction: "top", offset: [0, -10] })
+          .bindTooltip(tip, { ...MAP_TIP, offset: [0, -10] })
           .addTo(layer);
       }
       for (const ev of events) {
         if (ev.lat == null || ev.lng == null || !ALERT_EVENTS.has(ev.kind))
           continue;
-        const label = document.createElement("span");
-        label.textContent = `${t(`vehicles.event.${ev.kind}`)} · ${hm(ev.at)}`;
         L.marker([ev.lat, ev.lng], { icon: eventIcon(), keyboard: false })
-          .bindTooltip(label, { direction: "top", offset: [0, -10] })
+          .bindTooltip(
+            mapTipHtml({
+              glyph: "!",
+              color: "#f59e0b",
+              title: t(`vehicles.event.${ev.kind}`),
+              lines: [hm(ev.at), placeOf({ lat: ev.lat, lng: ev.lng })],
+            }),
+            { ...MAP_TIP, offset: [0, -10] },
+          )
           .addTo(layer);
       }
     }
@@ -602,6 +644,7 @@ export function FleetMap({
     playedCount,
     playing,
     speedLimitKmh,
+    placeOf,
   ]);
 
   // O'ynatuvchi belgi — joriy kadr; ko'rinishdan chiqsa xarita unga suriladi.

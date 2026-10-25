@@ -172,6 +172,49 @@ export function vehicleTooltipHtml(v: {
   </div>`;
 }
 
+/**
+ * Xaritadagi boshqa belgilarning kartasi (to'xtash, hodisa, A/B, yo'l
+ * chizig'i, sex, hudud) — mashina kartasi bilan BIR XIL uslub (`map-tip`):
+ * chapda rangli doira (belgining o'zi kabi), o'ngda sarlavha, kulrang
+ * qatorlar va ixtiyoriy rangli belgi. Avval oddiy kulrang ramkada bitta
+ * uzun «A · B · C» satri edi.
+ */
+export function mapTipHtml(v: {
+  /** Doira ichidagi harf yoki SVG. */
+  glyph: string;
+  /** Doira rangi (hex). */
+  color: string;
+  /** Doira ichi oq bo'lsinmi (to'xtash «P» kabi) yoki rangli. */
+  outline?: boolean;
+  title: string;
+  lines?: (string | null | undefined)[];
+  badge?: { text: string; color: string } | null;
+}) {
+  const circle = v.outline
+    ? `background:#fff;border:2px solid ${v.color};color:${v.color}`
+    : `background:${v.color};color:#fff`;
+  const lines = (v.lines ?? []).filter((l): l is string => Boolean(l));
+  return `<div class="flex w-max max-w-[260px] items-start gap-2.5 px-3 py-2.5 text-xs leading-snug">
+    <span class="flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold shadow-sm" style="${circle}">${v.glyph}</span>
+    <div class="min-w-0 pt-px">
+      <div class="text-[13px] font-semibold text-foreground">${escapeHtml(v.title)}</div>
+      ${lines.map((l) => `<div class="text-muted-foreground">${escapeHtml(l)}</div>`).join("")}
+      ${
+        v.badge
+          ? `<span class="mt-1.5 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold" style="background:${v.badge.color}1f;color:${v.badge.color}"><span class="size-1.5 rounded-full" style="background:${v.badge.color}"></span>${escapeHtml(v.badge.text)}</span>`
+          : ""
+      }
+    </div>
+  </div>`;
+}
+
+/** Tooltip sozlamasi — barcha xarita kartalari uchun bitta. */
+export const MAP_TIP = {
+  direction: "top" as const,
+  opacity: 1,
+  className: "map-tip",
+};
+
 /** To'xtash belgisi — kichik doira, ichida «P». Dvigatel yoniq bo'lsa sariq. */
 export function stopIcon(engineOn: boolean) {
   return L.divIcon({

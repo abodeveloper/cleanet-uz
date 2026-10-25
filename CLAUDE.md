@@ -4148,9 +4148,9 @@ ro'yxat bilan yonma-yon turardi, xaritada esa kechagi yo'l va bugungi belgi.
   bloklash — qizil), sarlavha, o'ngda vaqt, ostida chiplar (davomiylik,
   «maks. 55 km/soat», «Dvigatel yoniq turdi»). Ilgari bitta «To'xtash ·
   30 daqiqa · dvigatel yoniq» satri edi va «km/soat» qatorga uzilardi.
-- **Yig'ilgan xronologiya diqqat qatorlarini YASHIRMAYDI**
-  (`collapseTimeline`, web va mobil): dvigatel yoniq turish, signal va
-  dvigatel buyrug'i 5 talik chegaradan qat'i nazar ko'rinadi.
+- **Yig'ilgan voqealar ro'yxati ketma-ket** (`collapseTimeline`, web va
+  mobil): eng yangi 5 tasi; yashirin diqqat qatorlari soni tugmada
+  (`hiddenNotableCount`) — oradan sakrab qo'shish vaqtni uzib yuborardi.
 - **Xarita izohi — «Belgilar», DOIM to'liq** (`MAP_LEGEND_VEHICLE` +
   `MAP_LEGEND_MARKS`, web paneli xaritada chap pastda — yig'iladi va shu
   brauzerda eslab qolinadi; mobilda xarita OSTIDA). Xaritaga qarab
@@ -4238,7 +4238,21 @@ Foydalanuvchi: «strelkadan keyin xunuk», «Qayta ko'rish yaxshi qurilmagan»,
   raqam lavhasi, holat rangli nuqtali belgida (jadval ohangi), ikonkali
   qatorlar — joy (ko'cha qalin, mahalla kulrang), haydovchi, batareya
   (foizga qarab rang). Ranglar mavzu tokenlaridan: qorong'i rejimda
-  Leaflet tooltip'i karta rangida.
+  Leaflet tooltip'i karta rangida. Qolgan belgilar (to'xtash, hodisa, A/B,
+  yo'l chizig'i, sex, hudud) ham SHU uslubda — `mapTipHtml` + `MAP_TIP`
+  (`map-tip` sinfi): rangli doira, sarlavha, kulrang qatorlar (vaqt, joy
+  nomi), ixtiyoriy rangli belgi. Oddiy kulrang «A · B · C» satriga qaytarma.
+- **Voqealar ro'yxati** (avval «Xronologiya» — foydalanuvchiga yoqmagan):
+  ENG YANGISI TEPADA (`buildTimeline`). Yig'ilganda eng yangi 5 tasi
+  KETMA-KET (`collapseTimeline`) — avval pastdagi «muhim» qatorlar oradan
+  sakrab qo'shilar va vaqt uzilib, ro'yxat aralash ko'rinardi; endi
+  yashirin diqqat qatorlari soni tugmada («Hammasini ko'rsatish (24) · 3
+  tasi diqqat talab qiladi», `hiddenNotableCount`, sariq).
+- **Qayta o'ynatish paneli** (`RoutePlaybackBar`) — video pleyer naqshi:
+  dumaloq ▶, vaqt va tezlik yo'l rangida (`speedBand`), o'zimizning surgich
+  (`playback-range`, ostida kun boshi/oxiri), ko'rish tezligi BITTA tugma
+  «1× → 4× → 12×». «Sekin / O'rta / Tez» ATAYLAB yo'q — xaritadagi «Sekin
+  (tirbandlik)» bilan to'qnashib, mashina tezligi deb o'qilardi.
 - **Boshqaruv** — o'ng tepada BITTA ustun (to'liq ekran, butun yo'l,
   kuzatib borish), «▶ Qayta ko'rish» — chap tepada alohida tugma.
 - **Joy nomi** — SinoTrack'dagidek «Ko'cha, mahalla, shahar» («Orzu

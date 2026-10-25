@@ -111,6 +111,7 @@ export {
   ZONE_EVENTS,
   buildTimeline,
   collapseTimeline,
+  hiddenNotableCount,
   dayWorkSpan,
   isIdleDay,
   shiftDay,

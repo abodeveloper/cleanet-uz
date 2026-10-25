@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTimeline, collapseTimeline, vehiclePosition, dayWorkSpan } from './vehicle-timeline';
+import { buildTimeline, collapseTimeline, hiddenNotableCount, vehiclePosition, dayWorkSpan } from './vehicle-timeline';
 
 describe('vehiclePosition', () => {
   const last = { lat: 1, lng: 2, speed: 0, course: null, ignition: null, recordedAt: '2026-10-22T08:00:00Z' };
@@ -12,7 +12,7 @@ describe('vehiclePosition', () => {
 });
 
 describe('buildTimeline', () => {
-  it('safar, to‘xtash va hodisa vaqt bo‘yicha; «onlayn» qatori yo‘q', () => {
+  it('safar, to‘xtash va hodisa — eng yangisi birinchi; «onlayn» qatori yo‘q', () => {
     const items = buildTimeline({
       trips: [{ from: '2026-10-22T09:00:00Z', to: '2026-10-22T09:30:00Z', distanceKm: 12, maxSpeedKmh: 60 }],
       stops: [{ from: '2026-10-22T09:30:00Z', to: '2026-10-22T10:15:00Z', minutes: 45, lat: 1, lng: 2, engineOn: false }],
@@ -21,22 +21,23 @@ describe('buildTimeline', () => {
         { kind: 'online', at: '2026-10-22T09:50:00Z', lat: null, lng: null, speed: null },
       ],
     });
-    expect(items.map((i) => i.kind)).toEqual(['trip', 'stop', 'event']);
+    expect(items.map((i) => i.kind)).toEqual(['event', 'stop', 'trip']);
   });
 });
 
 describe('collapseTimeline', () => {
   const trip = (i: number) => ({ kind: 'trip' as const, at: `2026-10-22T0${i}:00:00Z`, to: `2026-10-22T0${i}:30:00Z`, distanceKm: 1, maxSpeedKmh: 40 });
-  it('yig‘ilganda ham dvigatel yoniq to‘xtash va dvigatel buyrug‘i yashirilmaydi', () => {
+  it('yig‘ilganda eng yangi qatorlar ketma-ket; yashirin diqqat qatorlari sanaladi', () => {
     const items = [
-      ...[0, 1, 2, 3, 4, 5].map(trip),
-      { kind: 'stop' as const, at: '2026-10-22T07:00:00Z', to: '2026-10-22T07:30:00Z', minutes: 30, engineOn: true, lat: 0, lng: 0 },
       { kind: 'stop' as const, at: '2026-10-22T08:00:00Z', to: '2026-10-22T08:30:00Z', minutes: 30, engineOn: false, lat: 0, lng: 0 },
+      ...[6, 5, 4, 3, 2].map(trip),
+      { kind: 'stop' as const, at: '2026-10-22T01:00:00Z', to: '2026-10-22T01:30:00Z', minutes: 30, engineOn: true, lat: 0, lng: 0 },
     ];
     const shown = collapseTimeline(items, false);
-    expect(shown).toHaveLength(6);
-    expect(shown.at(-1)).toMatchObject({ kind: 'stop', engineOn: true });
-    expect(collapseTimeline(items, true)).toHaveLength(8);
+    expect(shown).toEqual(items.slice(0, 5));
+    expect(hiddenNotableCount(items, false)).toBe(1);
+    expect(collapseTimeline(items, true)).toHaveLength(7);
+    expect(hiddenNotableCount(items, true)).toBe(0);
   });
 });
 

@@ -49,6 +49,7 @@ import {
   playbackFrame,
   type PlaybackSpeed,
   collapseTimeline,
+  hiddenNotableCount,
   dayWorkSpan,
   deviceNeedsAttention,
   isIdleDay,
@@ -510,7 +511,12 @@ export default function VehicleDetailScreen() {
                         label={
                           timelineOpen
                             ? t('vehicles.history.showLess')
-                            : t('vehicles.history.showAll', { count: timeline.length })
+                            : hiddenNotableCount(timeline, false) > 0
+                              ? t('vehicles.history.showAllNotable', {
+                                  count: timeline.length,
+                                  notable: hiddenNotableCount(timeline, false),
+                                })
+                              : t('vehicles.history.showAll', { count: timeline.length })
                         }
                         onPress={() => setTimelineOpen((v) => !v)}
                       />

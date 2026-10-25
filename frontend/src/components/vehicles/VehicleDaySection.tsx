@@ -25,6 +25,7 @@ import {
   VEHICLE_HISTORY_DAYS,
   buildTimeline,
   collapseTimeline,
+  hiddenNotableCount,
   dayWorkSpan,
   isIdleDay,
   shiftDay,
@@ -83,6 +84,7 @@ export function VehicleDaySection({
   const idleDay = isIdleDay(history);
   const workSpan = dayWorkSpan(history);
   const shown = collapseTimeline(timeline, expanded);
+  const hiddenNotable = hiddenNotableCount(timeline, expanded);
   // To'xtash joyi so'z bilan — «qayerda turdi?» xaritaga qaramasdan.
   const placeOf = usePlaceNames(
     timeline.map((i) => (i.kind === "stop" ? i : null)),
@@ -193,7 +195,12 @@ export function VehicleDaySection({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="w-full text-muted-foreground"
+                  className={cn(
+                    "w-full text-muted-foreground",
+                    hiddenNotable > 0 &&
+                      !expanded &&
+                      "text-amber-700 dark:text-amber-500",
+                  )}
                   onClick={() => setExpanded((v) => !v)}
                 >
                   {expanded ? (
@@ -203,7 +210,14 @@ export function VehicleDaySection({
                   )}
                   {expanded
                     ? t("vehicles.history.showLess")
-                    : t("vehicles.history.showAll", { count: timeline.length })}
+                    : hiddenNotable > 0
+                      ? t("vehicles.history.showAllNotable", {
+                          count: timeline.length,
+                          notable: hiddenNotable,
+                        })
+                      : t("vehicles.history.showAll", {
+                          count: timeline.length,
+                        })}
                 </Button>
               ) : null}
             </div>
