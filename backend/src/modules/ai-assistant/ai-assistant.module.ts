@@ -28,6 +28,13 @@ import { LedgerModule } from '../ledger/ledger.module';
 import { AttendanceModule } from '../attendance/attendance.module';
 import { LossesModule } from '../losses/losses.module';
 import { PayrollModule } from '../payroll/payroll.module';
+import { PaymentsModule } from '../payments/payments.module';
+import { OrderRequestsModule } from '../order-requests/order-requests.module';
+import { OperationsModule } from '../operations/operations.module';
+import { ReadinessModule } from '../readiness/readiness.module';
+import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
+import { ServicesModule } from '../services/services.module';
+import { IncentivesModule } from '../incentives/incentives.module';
 import { JwtModule } from '@nestjs/jwt';
 import { Order } from '../../entities/order.entity';
 import { AssistantActionService } from './actions/assistant-action.service';
@@ -50,6 +57,13 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     AttendanceModule,
     LossesModule,
     PayrollModule,
+    PaymentsModule,
+    OrderRequestsModule,
+    OperationsModule,
+    ReadinessModule,
+    SubscriptionsModule,
+    ServicesModule,
+    IncentivesModule,
     JwtModule.register({}),
     TypeOrmModule.forFeature([
       AiAssistantLog,

@@ -12091,6 +12091,11 @@ export const ru: TranslationSchema = {
         reason: 'Причина: {{reason}}',
         done: 'Заказ #{{n}} отмечен срочным',
       },
+      assignDriver: {
+        title: 'Назначить водителя на заказ #{{n}}',
+        driver: 'Водитель: {{name}}',
+        done: 'Заказ #{{n}} — назначен {{name}}',
+      },
       scheduleCall: {
         title: 'Запланировать звонок клиентам: {{count}}',
         when: 'Когда: {{when}}',

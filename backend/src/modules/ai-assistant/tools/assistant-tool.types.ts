@@ -35,7 +35,19 @@ export type AssistantDataToolName =
   | 'follow_ups_queue'
   | 'losses_open'
   | 'payroll_balances'
-  | 'owner_money_summary';
+  | 'owner_money_summary'
+  | 'staff_cash_pending'
+  | 'ops_counts'
+  | 'order_requests_queue'
+  | 'nearest_free_drivers'
+  | 'packaging_racks'
+  | 'readiness_status'
+  | 'quality_stats'
+  | 'rewash_open'
+  | 'subscription_status'
+  | 'services_catalog'
+  | 'incentives_progress'
+  | 'my_staff_cash';
 
 export type AssistantToolParams = {
   period?: DateRangePeriod;
@@ -102,6 +114,11 @@ export type AssistantToolResult = {
    * (chuqurlashtirish tsikli — model ishlamasa ham shu bilan davom etadi).
    */
   suggest?: AssistantDataToolName[];
+  /**
+   * Amal kandidatlari (masalan eng yaqin haydovchilar). UI tugmalariga
+   * chiqmaydi — faqat `assign_driver` taklifi uchun.
+   */
+  drivers?: Array<{ id: string; name: string }>;
 };
 
 export const ASSISTANT_DATA_PERIODS = Object.values(DateRangePeriod);

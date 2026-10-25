@@ -16,6 +16,7 @@ export const ASSISTANT_ACTION_TYPES = [
   'mark_urgent',
   'schedule_call',
   'watch_order',
+  'assign_driver',
 ] as const;
 export type AssistantActionType = (typeof ASSISTANT_ACTION_TYPES)[number];
 
@@ -39,6 +40,12 @@ export const ASSISTANT_ACTION_ROLES: Record<AssistantActionType, UserRole[]> = {
     UserRole.MANAGER,
     UserRole.OPERATOR,
     UserRole.CASHIER,
+  ],
+  // Olib kelish haydovchisini tayinlash — ekrandagi PATCH /orders/:id/driver.
+  assign_driver: [
+    UserRole.COMPANY_ADMIN,
+    UserRole.MANAGER,
+    UserRole.OPERATOR,
   ],
 };
 
@@ -66,12 +73,16 @@ export const URGENT_INTENT =
 export const WATCH_INTENT =
   /xabar ber|xabar qil|ogohlantir|kuzatib tur|kuzat|сообщи|уведоми|дай знать|notify me|let me know|alert me/;
 
+/** Haydovchi biriktirish — raqam + niyat aniq bo‘lsa model shart emas. */
+export const ASSIGN_DRIVER_INTENT =
+  /biriktir|tayinla|haydovchi.*(qo[‘'`’]?y|ber|yubor)|assign(ing)? (a )?driver|назнач.*водител/i;
+
 /**
  * Amal so‘ralgan savol. Faqat shunda taklif bosqichi ishlaydi: oddiy savolga
  * model o‘zicha amal o‘ylab topmasin va ortiqcha chaqiruv bo‘lmasin.
  */
 export const ACTION_QUESTION =
-  /xabar ber|xabar qil|ogohlantir|kuzatib tur|kuzat|сообщи|уведоми|дай знать|notify me|let me know|alert me|shoshilinch(ga|ka)?\s+(qil|ol|o[‘'`’]?tkaz|utkaz|qo[‘'`’]?y|belgila|aylantir)|qo[‘'`’]ng[‘'`’]iroq(ni|lar)? (rejalashtir|qo[‘'`’]y|belgila)|eslatma qo[‘'`’]y|rejalashtir|шошилинч|режалаштир|срочн|запланир|напомин|mark (it )?urgent|schedule (a )?call|remind/;
+  /xabar ber|xabar qil|ogohlantir|kuzatib tur|kuzat|сообщи|уведоми|дай знать|notify me|let me know|alert me|shoshilinch(ga|ka)?\s+(qil|ol|o[‘'`’]?tkaz|utkaz|qo[‘'`’]?y|belgila|aylantir)|qo[‘'`’]ng[‘'`’]iroq(ni|lar)? (rejalashtir|qo[‘'`’]y|belgila)|eslatma qo[‘'`’]y|rejalashtir|шошилинч|режалаштир|срочн|запланир|напомин|mark (it )?urgent|schedule (a )?call|remind|biriktir|tayinla|haydovchi.*(qo[‘'`’]?y|ber|yubor)|assign(ing)? (a )?driver|назнач/;
 
 export type MarkUrgentParams = {
   orderId: string;
@@ -97,6 +108,13 @@ export type WatchOrderParams = {
   stage: string;
 };
 
+export type AssignDriverParams = {
+  orderId: string;
+  orderNumber: number;
+  driverId: string;
+  driverName: string;
+};
+
 export type AssistantActionProposal =
   | {
       token: string;
@@ -115,6 +133,12 @@ export type AssistantActionProposal =
       type: 'watch_order';
       params: WatchOrderParams;
       expiresAt: string;
+    }
+  | {
+      token: string;
+      type: 'assign_driver';
+      params: AssignDriverParams;
+      expiresAt: string;
     };
 
 export type AssistantActionResult =
@@ -126,6 +150,12 @@ export type AssistantActionResult =
       orderNumber: number;
       kind: 'stays' | 'changes';
       dueAt: string;
+    }
+  | {
+      ok: true;
+      type: 'assign_driver';
+      orderNumber: number;
+      driverName: string;
     };
 
 /** Model chiqishi — ishonchsiz manba, har maydon tekshiriladi. */
@@ -138,6 +168,7 @@ export type RawActionDraft = {
   note?: unknown;
   watchKind?: unknown;
   minutes?: unknown;
+  driverId?: unknown;
 };
 
 /**
@@ -243,6 +274,9 @@ export function describeProposalUz(a: AssistantActionProposal): string {
     return `${a.params.customers.length} ta mijozga qo‘ng‘iroq rejalashtirish (${a.params.customers
       .map((c) => c.name)
       .join(', ')})`;
+  }
+  if (a.type === 'assign_driver') {
+    return `#${a.params.orderNumber} buyurtmaga haydovchi biriktirish: ${a.params.driverName}`;
   }
   const p = a.params;
   const base =

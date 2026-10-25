@@ -295,6 +295,138 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
       '«Olish mumkin», «bo‘sh pul», «rahbar hisobi» savollariga.',
     allowedRoles: [UserRole.COMPANY_ADMIN],
   },
+  {
+    name: 'staff_cash_pending',
+    description:
+      'Xodim (haydovchi) qo‘lidagi hali kassaga topshirilmagan pul: kimda qancha, nechta to‘lov. ' +
+      '«Haydovchida qancha pul», «kim topshirmagan», «kutilayotgan topshirish» savollariga. ' +
+      'Kassalar balansiga KIRMAYDI — alohida.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.CASHIER],
+  },
+  {
+    name: 'ops_counts',
+    description:
+      'Sex/ish doskasi: yuvish/qadoqlash navbati, ishlayotganlar, qayta yuvish/qotgan, ' +
+      'shoshilinch/ochiq/tezkor, qabul/ombor sonlari. «Sexda nechta», «qayer tiqilgan», ' +
+      '«yuvish navbati» savollariga. Admin uchun tasks_summary o‘rniga.',
+    allowedRoles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+      UserRole.PACKAGER,
+    ],
+  },
+  {
+    name: 'order_requests_queue',
+    description:
+      'Telegram botdan kelgan buyurtma so‘rovlari: ochiq/hozir qilinadigan soni va navbat. ' +
+      '«Botdan so‘rovlar», «javobsiz so‘rov», «telegram buyurtma» savollariga.',
+    allowedRoles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+    ],
+  },
+  {
+    name: 'nearest_free_drivers',
+    description:
+      'Buyurtmaga eng yaqin BO‘SH haydovchilar (ETA/km). params.orderRef majburiy (#452). ' +
+      '«Eng yaqin haydovchi», «kimni yuboray», «#452 ga haydovchi» savollariga. ' +
+      'Biriktirish uchun assign_driver amali (tasdiq kartasi).',
+    allowedRoles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+    ],
+  },
+  {
+    name: 'packaging_racks',
+    description:
+      'Qadoqlash javoni bandligi: har joyda nechta buyum (A1, A2…). ' +
+      '«Javonda qayer to‘la», «A1 da nechta» savollariga. Ombor emas — sexdagi javon.',
+    allowedRoles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+      UserRole.PACKAGER,
+    ],
+  },
+  {
+    name: 'readiness_status',
+    description:
+      'Ishga tayyorlik: to‘siqlar (kassir, xizmat, ish haqi rejasi, tarif), ko‘rib chiqish bandlari. ' +
+      '«Nima sozlanmagan», «ishga tayyorlik», «kimning ish haqi yo‘q» savollariga.',
+    allowedRoles: [UserRole.COMPANY_ADMIN],
+  },
+  {
+    name: 'quality_stats',
+    description:
+      'Sifat qo‘ng‘iroqlari NATIJASI: mamnun/neytral/norozi ulushi, navbat soni. ' +
+      '«Nechta norozi», «sifat bahosi», «mijozlar mamnunmi» savollariga. ' +
+      'Navbatning o‘zi — follow_ups_queue.',
+    allowedRoles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+    ],
+  },
+  {
+    name: 'rewash_open',
+    description:
+      'HOZIR ochiq qayta yuvish navbati: nechta buyum, qaysi buyurtmalar. ' +
+      '«Hozir qayta yuvishda nechta» savoliga. Sabablar (30 kun) — rewash_breakdown.',
+    allowedRoles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+      UserRole.WASHER,
+      UserRole.PACKAGER,
+    ],
+  },
+  {
+    name: 'subscription_status',
+    description:
+      'Korxona obunasi: holat, tugash sanasi, qolgan kun, ogohlantirish. ' +
+      '«Obuna qachon tugaydi», «bloklanamizmi», «trial» savollariga.',
+    allowedRoles: [UserRole.COMPANY_ADMIN],
+  },
+  {
+    name: 'services_catalog',
+    description:
+      'Xizmatlar KATALOGI: nom, narx, birlik, faol/nofaol. ' +
+      '«Gilam yuvish narxi», «qaysi xizmatlar bor» savollariga. ' +
+      'Tushum/ulush hisoboti — services_report.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
+  },
+  {
+    name: 'incentives_progress',
+    description:
+      'Rag‘bat progressi: joriy davr o‘lchovi, keyingi pog‘ona, taxminiy mukofot. ' +
+      '«Rag‘bat», «kim maqsadga yaqin», «bugungi bonus» savollariga.',
+    allowedRoles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+      UserRole.CASHIER,
+      UserRole.DRIVER,
+      UserRole.WASHER,
+      UserRole.PACKAGER,
+      UserRole.ON_SITE_WASHER,
+    ],
+  },
+  {
+    name: 'my_staff_cash',
+    description:
+      'Xodimning O‘Z qo‘lidagi hali topshirilmagan pul va ochiq jarima/javobgarlik. ' +
+      '«Menda qancha naqd», «mening pulim», «ochiq jarimam» savollariga.',
+    allowedRoles: [
+      UserRole.DRIVER,
+      UserRole.ON_SITE_WASHER,
+      UserRole.WASHER,
+      UserRole.PACKAGER,
+      UserRole.COMPANY_ADMIN,
+    ],
+  },
 ];
 
 export function toolsForRole(role: UserRole): AssistantToolDefinition[] {

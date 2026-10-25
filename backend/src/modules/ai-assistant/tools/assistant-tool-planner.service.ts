@@ -44,6 +44,22 @@ export const VEHICLE_LIVE_QUESTION =
 export const DRIVERS_LIVE_QUESTION =
   /yo.?lda|haydovchi.*(qayer|holat)|kim.*yo.?l|logistika.*(xarita|jonli)|avtopark/i;
 
+/** Xodim qo‘lidagi pul (kassaga hali tushmagan). */
+export const STAFF_CASH_QUESTION =
+  /haydovchi.*(pul|naqd)|qo.?lida.*pul|topshirmagan|kutilayotgan topshir|staff.?cash|pul.*haydovchi/i;
+
+/** Sex doskasi / tiqilish. */
+export const OPS_COUNTS_QUESTION =
+  /sexda|yuvish navbat|qadoqlash navbat|qayer tiqil|tiqilgan|ish doska|workshop/i;
+
+/** Botdan so‘rovlar. */
+export const ORDER_REQUESTS_QUESTION =
+  /botdan|telegram.*(so.?rov|buyurtma)|javobsiz so.?rov|order.?request/i;
+
+/** Eng yaqin haydovchi. */
+export const NEAREST_DRIVER_QUESTION =
+  /eng yaqin|yaqin.*haydovchi|kimni yubor|haydovchi.*biriktir|biriktir.*haydovchi|nearest/i;
+
 @Injectable()
 export class AssistantToolPlannerService {
   private readonly logger = new Logger(AssistantToolPlannerService.name);
@@ -209,7 +225,19 @@ ${message.trim()}
 
     const rules: Array<[RegExp, AssistantDataToolName[]]> = [
       [VEHICLE_LIVE_QUESTION, ['vehicle_lookup']],
+      [NEAREST_DRIVER_QUESTION, ['nearest_free_drivers']],
       [DRIVERS_LIVE_QUESTION, ['drivers_live']],
+      [STAFF_CASH_QUESTION, ['staff_cash_pending']],
+      [OPS_COUNTS_QUESTION, ['ops_counts']],
+      [ORDER_REQUESTS_QUESTION, ['order_requests_queue']],
+      [/qadoqlash javon|javon.*nechta|a\d+\s*da/, ['packaging_racks']],
+      [/ishga tayyor|sozlanmagan|to.?siq|readiness/, ['readiness_status']],
+      [/sifat.*(baho|natija|norozi)|mamnunlik|norozi/, ['quality_stats']],
+      [/hozir.*qayta yuv|qayta yuvishda nechta|ochiq qayta/, ['rewash_open']],
+      [/obuna|bloklan|trial|subscription/, ['subscription_status']],
+      [/xizmat.*narx|katalog|gilam yuvish narx/, ['services_catalog']],
+      [/rag.?bat|bonus|maqsadga yaqin|incentive/, ['incentives_progress']],
+      [/menda qancha|mening pulim|mening naqd|ochiq jarim/, ['my_staff_cash']],
       [/ombor|javonda|omborga qo/, ['warehouse_counts']],
       [/kassa|pul joy|cashbox|qancha pul(im)? bor/, ['cashboxes_summary']],
       [/davomat|kechikdi|kelmadi|kim keldi/, ['attendance_today']],
@@ -428,6 +456,11 @@ ${message.trim()}
     next = this.mergeToolHint(next, role, 'vehicle_lookup', {
       plateSearch: extractPlateSearch(message) ?? undefined,
     });
+    if (NEAREST_DRIVER_QUESTION.test(message)) {
+      next = this.mergeToolHint(next, role, 'nearest_free_drivers', {
+        orderRef: extractOrderRef(message) ?? undefined,
+      });
+    }
     next = this.mergeLiveOpsHint(next, message, role);
     return this.mergeAnalysisHint(next, message, role);
   }

@@ -11,5 +11,6 @@ import { OpsStreamListener } from './ops-stream.listener';
   imports: [TypeOrmModule.forFeature([Order, OrderItem, User])],
   controllers: [OperationsController],
   providers: [OperationsService, OpsStreamListener],
+  exports: [OperationsService],
 })
 export class OperationsModule {}

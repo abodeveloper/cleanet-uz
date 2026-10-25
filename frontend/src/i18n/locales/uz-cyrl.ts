@@ -12120,6 +12120,11 @@ export const uzCyrl: TranslationSchema = {
         reason: 'Сабаб: {{reason}}',
         done: '#{{n}} шошилинч қилинди',
       },
+      assignDriver: {
+        title: '#{{n}} буюртмага ҳайдовчи бириктириш',
+        driver: 'Ҳайдовчи: {{name}}',
+        done: '#{{n}} — {{name}} бириктирилди',
+      },
       scheduleCall: {
         title: '{{count}} та мижозга қўнғироқ режалаштириш',
         when: 'Қачон: {{when}}',

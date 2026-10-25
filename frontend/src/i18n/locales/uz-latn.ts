@@ -12155,6 +12155,11 @@ export const uzLatn = {
         reason: 'Sabab: {{reason}}',
         done: '#{{n}} shoshilinch qilindi',
       },
+      assignDriver: {
+        title: '#{{n}} buyurtmaga haydovchi biriktirish',
+        driver: 'Haydovchi: {{name}}',
+        done: '#{{n}} — {{name}} biriktirildi',
+      },
       scheduleCall: {
         title: '{{count}} ta mijozga qo‘ng‘iroq rejalashtirish',
         when: 'Qachon: {{when}}',

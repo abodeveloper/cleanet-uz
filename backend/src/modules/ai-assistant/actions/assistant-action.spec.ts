@@ -20,6 +20,7 @@ describe('AI yordamchi amallari', () => {
   const gemini = { generateJson: jest.fn() };
   const permissions = { can: jest.fn() };
   const orders = { setUrgent: jest.fn() };
+  const intake = { assignDriver: jest.fn() };
   const followUps = { scheduleSalesCall: jest.fn() };
   const watches = { create: jest.fn() };
   const order = {
@@ -28,6 +29,7 @@ describe('AI yordamchi amallari', () => {
     status: OrderLifecycleStatus.WASHING,
     fulfillmentMode: OrderFulfillmentMode.WORKSHOP,
     isUrgent: false,
+    driverId: null as string | null,
   };
   const qb = {
     select: () => qb,
@@ -43,6 +45,7 @@ describe('AI yordamchi amallari', () => {
     gemini as never,
     permissions as never,
     orders as never,
+    intake as never,
     followUps as never,
     watches as never,
     orderRepo as never,
@@ -106,6 +109,7 @@ describe('AI yordamchi amallari', () => {
     expect(ACTION_QUESTION.test('#3 ni shoshilinchga o‘tkaz')).toBe(true);
     expect(ACTION_QUESTION.test('shoshilinch qilib qo‘y')).toBe(true);
     expect(ACTION_QUESTION.test('ularga qo‘ng‘iroq rejalashtir')).toBe(true);
+    expect(ACTION_QUESTION.test('#452 ga haydovchini biriktir')).toBe(true);
     expect(ACTION_QUESTION.test('shoshilinch buyurtma nima degani?')).toBe(
       false,
     );
@@ -119,6 +123,7 @@ describe('AI yordamchi amallari', () => {
       'mark_urgent',
       'watch_order',
     ]);
+    expect(actionsForRole(UserRole.OPERATOR)).toContain('assign_driver');
   });
 
   it('qo‘ng‘iroq vaqti: o‘tmish va noto‘g‘ri sana — ertaga 10:00', () => {
@@ -298,5 +303,47 @@ describe('AI yordamchi amallari', () => {
       proposals: [],
       rejected: [],
     });
+  });
+
+  it('haydovchi biriktirish: nearest_free kandidatidan modelsiz karta', async () => {
+    const DRIVER_ID = '44444444-4444-4444-4444-444444444444';
+    gemini.generateJson.mockRejectedValue(new Error('429 quota'));
+    qb.getMany.mockResolvedValue([{ id: ORDER_ID, orderNumber: 452 }]);
+    orderRepo.findOne.mockResolvedValue({
+      ...order,
+      status: OrderLifecycleStatus.PENDING,
+      driverId: null,
+    });
+    const [p] = await propose('#452 ga eng yaqinini biriktir', [
+      {
+        name: 'nearest_free_drivers',
+        ok: true,
+        summary: '',
+        drivers: [{ id: DRIVER_ID, name: 'Ali Driver' }],
+        links: [
+          { href: `/orders/${ORDER_ID}`, label: '#452', kind: 'order' },
+        ],
+      },
+    ]);
+    expect(p).toMatchObject({
+      type: 'assign_driver',
+      params: {
+        orderNumber: 452,
+        driverId: DRIVER_ID,
+        driverName: 'Ali Driver',
+      },
+    });
+    intake.assignDriver.mockResolvedValue({});
+    expect(await service.confirm(p.token, admin)).toEqual({
+      ok: true,
+      type: 'assign_driver',
+      orderNumber: 452,
+      driverName: 'Ali Driver',
+    });
+    expect(intake.assignDriver).toHaveBeenCalledWith(
+      ORDER_ID,
+      { driverId: DRIVER_ID },
+      admin,
+    );
   });
 });

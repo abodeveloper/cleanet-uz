@@ -18,6 +18,8 @@ describe('AssistantDataToolsService', () => {
     findAssistantSummary: jest.fn(),
     getPendingOrdersSummary: jest.fn(),
     getWarehouseCounts: jest.fn(),
+    getOpsQueueCounts: jest.fn(),
+    getPackagingRacks: jest.fn(),
   };
   const customers = {
     getDebtorsSummary: jest.fn(),
@@ -37,14 +39,25 @@ describe('AssistantDataToolsService', () => {
     lapsedCustomers: jest.fn(),
   };
   const vehicles = { list: jest.fn() };
-  const driverTracking = { live: jest.fn() };
+  const driverTracking = { live: jest.fn(), nearestFree: jest.fn() };
   const geoPlaces = { names: jest.fn() };
   const moneyPlaces = { list: jest.fn() };
   const ownerMoney = { summary: jest.fn() };
   const attendance = { today: jest.fn() };
-  const followUps = { getQueue: jest.fn() };
+  const followUps = { getQueue: jest.fn(), getQualityStats: jest.fn() };
   const losses = { counts: jest.fn() };
   const payroll = { getAccounts: jest.fn() };
+  const payments = {
+    findPendingHandovers: jest.fn(),
+    findMyPendingHandovers: jest.fn(),
+  };
+  const waivers = { summarizeMyLiabilities: jest.fn() };
+  const orderRequests = { counts: jest.fn(), list: jest.fn() };
+  const operations = { getWorkshop: jest.fn() };
+  const readiness = { get: jest.fn() };
+  const subscriptions = { getMyStatus: jest.fn() };
+  const servicesCatalog = { findAll: jest.fn() };
+  const incentives = { progress: jest.fn() };
 
   const service = new AssistantDataToolsService(
     reports as never,
@@ -63,6 +76,14 @@ describe('AssistantDataToolsService', () => {
     followUps as never,
     losses as never,
     payroll as never,
+    payments as never,
+    waivers as never,
+    orderRequests as never,
+    operations as never,
+    readiness as never,
+    subscriptions as never,
+    servicesCatalog as never,
+    incentives as never,
   );
 
   const adminUser: AuthUser = {
@@ -457,5 +478,71 @@ describe('AssistantDataToolsService', () => {
     ]);
     expect(results[0].ok).toBe(true);
     expect(results[0].summary).toContain('Asosiy kassa');
+  });
+
+  it('staff_cash_pending xodim qo‘lidagi pulni guruhlaydi', async () => {
+    payments.findPendingHandovers.mockResolvedValue([
+      {
+        amount: '50000.00',
+        collectedById: 'd1',
+        collectedBy: { fullName: 'Bekzod Ergashev' },
+      },
+      {
+        amount: '30000.00',
+        collectedById: 'd1',
+        collectedBy: { fullName: 'Bekzod Ergashev' },
+      },
+    ]);
+    const results = await service.executeAll(adminUser, [
+      { name: 'staff_cash_pending' },
+    ]);
+    expect(results[0].ok).toBe(true);
+    expect(results[0].summary).toContain('Bekzod Ergashev');
+    expect(results[0].summary).toContain('2 ta to‘lov');
+  });
+
+  it('nearest_free_drivers haydovchi kandidatlarini qaytaradi', async () => {
+    orderQuery.findAssistantSummary.mockResolvedValue({
+      id: 'ord-1',
+      orderNumber: 452,
+    });
+    driverTracking.nearestFree.mockResolvedValue({
+      drivers: [
+        {
+          id: '11111111-1111-1111-1111-111111111111',
+          fullName: 'Ali Driver',
+          phone: null,
+          vehicle: { id: 'v1', name: 'Labo', plateNumber: '01A111AA' },
+          eta: { minutes: 12, km: 3.4 },
+        },
+      ],
+    });
+    const results = await service.executeAll(adminUser, [
+      { name: 'nearest_free_drivers', params: { orderRef: '452' } },
+    ]);
+    expect(results[0].ok).toBe(true);
+    expect(results[0].summary).toContain('Ali Driver');
+    expect(results[0].drivers?.[0].id).toBe(
+      '11111111-1111-1111-1111-111111111111',
+    );
+  });
+
+  it('admin uchun yangi P0 tool’lar ro‘yxatda', () => {
+    const names = toolsForRole(UserRole.COMPANY_ADMIN).map((t) => t.name);
+    expect(names).toEqual(
+      expect.arrayContaining([
+        'staff_cash_pending',
+        'ops_counts',
+        'order_requests_queue',
+        'nearest_free_drivers',
+        'packaging_racks',
+        'readiness_status',
+        'quality_stats',
+        'rewash_open',
+        'subscription_status',
+        'services_catalog',
+        'incentives_progress',
+      ]),
+    );
   });
 });

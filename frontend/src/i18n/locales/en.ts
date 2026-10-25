@@ -12082,6 +12082,11 @@ export const en: TranslationSchema = {
         reason: 'Reason: {{reason}}',
         done: 'Order #{{n}} marked urgent',
       },
+      assignDriver: {
+        title: 'Assign a driver to order #{{n}}',
+        driver: 'Driver: {{name}}',
+        done: 'Order #{{n}} — {{name}} assigned',
+      },
       scheduleCall: {
         title: 'Schedule a call for {{count}} customers',
         when: 'When: {{when}}',

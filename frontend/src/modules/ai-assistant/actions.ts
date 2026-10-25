@@ -39,6 +39,17 @@ export type AssistantActionProposal =
         stage: string;
       };
       expiresAt: string;
+    }
+  | {
+      token: string;
+      type: 'assign_driver';
+      params: {
+        orderId: string;
+        orderNumber: number;
+        driverId: string;
+        driverName: string;
+      };
+      expiresAt: string;
     };
 
 /** «Holati o'zgarsa» kuzatuvi shuncha kun davom etadi (backend bilan bir xil). */
@@ -53,6 +64,12 @@ export type AssistantActionResult =
       orderNumber: number;
       kind: 'stays' | 'changes';
       dueAt: string;
+    }
+  | {
+      ok: true;
+      type: 'assign_driver';
+      orderNumber: number;
+      driverName: string;
     };
 
 export type AssistantActionState = 'pending' | 'running' | 'done' | 'cancelled' | 'failed';
@@ -98,6 +115,12 @@ export function actionCardText(
       ].filter((x): x is string => Boolean(x)),
     };
   }
+  if (a.type === 'assign_driver') {
+    return {
+      title: t('assistant.actions.assignDriver.title', { n: a.params.orderNumber }),
+      lines: [t('assistant.actions.assignDriver.driver', { name: a.params.driverName })],
+    };
+  }
   const names = a.params.customers.map((c) => c.name);
   const rest = names.length - NAMES_SHOWN;
   return {
@@ -126,6 +149,12 @@ export function actionResultText(
           n: r.orderNumber,
           when: formatDateTime(r.dueAt),
         });
+  }
+  if (r.type === 'assign_driver') {
+    return t('assistant.actions.assignDriver.done', {
+      n: r.orderNumber,
+      name: r.driverName,
+    });
   }
   const done = t('assistant.actions.scheduleCall.done', { count: r.scheduled });
   return r.skipped > 0

@@ -26,6 +26,14 @@ import { AttendanceService } from '../../attendance/attendance.service';
 import { FollowUpsService } from '../../follow-ups/follow-ups.service';
 import { LossesService } from '../../losses/losses.service';
 import { PayrollService } from '../../payroll/payroll.service';
+import { PaymentsService } from '../../payments/payments.service';
+import { WaiverRequestsService } from '../../payments/waiver-requests.service';
+import { OrderRequestsService } from '../../order-requests/order-requests.service';
+import { OperationsService } from '../../operations/operations.service';
+import { ReadinessService } from '../../readiness/readiness.service';
+import { SubscriptionsService } from '../../subscriptions/subscriptions.service';
+import { ServicesService } from '../../services/services.service';
+import { IncentivesService } from '../../incentives/incentives.service';
 import {
   ASSISTANT_TOOL_DEFINITIONS,
   toolsForRole,
@@ -85,6 +93,14 @@ export class AssistantDataToolsService {
     private readonly followUps: FollowUpsService,
     private readonly losses: LossesService,
     private readonly payroll: PayrollService,
+    private readonly payments: PaymentsService,
+    private readonly waivers: WaiverRequestsService,
+    private readonly orderRequests: OrderRequestsService,
+    private readonly operations: OperationsService,
+    private readonly readiness: ReadinessService,
+    private readonly subscriptions: SubscriptionsService,
+    private readonly servicesCatalog: ServicesService,
+    private readonly incentives: IncentivesService,
   ) {}
 
   /** Foydalanuvchi roli va korxona kontekstida tool'larni bajaradi. */
@@ -125,6 +141,7 @@ export class AssistantDataToolsService {
           summary: payload.summary,
           links: payload.links,
           suggest: payload.suggest,
+          drivers: payload.drivers,
         });
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -202,6 +219,7 @@ export class AssistantDataToolsService {
     summary: string;
     links?: AssistantNavLink[];
     suggest?: AssistantDataToolName[];
+    drivers?: Array<{ id: string; name: string }>;
   }> {
     switch (call.name) {
       case 'dashboard_summary':
@@ -498,6 +516,90 @@ export class AssistantDataToolsService {
       case 'owner_money_summary': {
         const summary = await this.ownerMoney.summary(user);
         return { summary: this.summarizeOwnerMoney(summary) };
+      }
+      case 'staff_cash_pending': {
+        const rows = await this.payments.findPendingHandovers();
+        return { summary: this.summarizeStaffCashPending(rows) };
+      }
+      case 'ops_counts': {
+        const [ops, workshop] = await Promise.all([
+          this.orderQuery.getOpsQueueCounts(user),
+          this.operations.getWorkshop(),
+        ]);
+        return { summary: this.summarizeOpsCounts(ops, workshop) };
+      }
+      case 'order_requests_queue': {
+        const [counts, list] = await Promise.all([
+          this.orderRequests.counts(),
+          this.orderRequests.list({ view: 'open', page: 1, limit: 5 }),
+        ]);
+        return { summary: this.summarizeOrderRequests(counts, list) };
+      }
+      case 'nearest_free_drivers': {
+        const ref = call.params?.orderRef?.trim();
+        if (!ref) throw new Error('orderRef parametri kerak (#452)');
+        const order = await this.orderQuery.findAssistantSummary(ref, user);
+        let nearest: Awaited<
+          ReturnType<DriverTrackingService['nearestFree']>
+        >;
+        try {
+          nearest = await this.driverTracking.nearestFree(order.id);
+        } catch {
+          return {
+            summary: `#${order.orderNumber} olib kelish navbatida emas yoki mijoz manzili yo‘q — eng yaqin haydovchini hisoblab bo‘lmadi.`,
+            links: [orderNavLink(order.id, order.orderNumber)],
+          };
+        }
+        const drivers = nearest.drivers.map((d) => ({
+          id: d.id,
+          name: d.fullName,
+        }));
+        return {
+          summary: this.summarizeNearestDrivers(order.orderNumber, nearest),
+          links: [orderNavLink(order.id, order.orderNumber)],
+          drivers,
+        };
+      }
+      case 'packaging_racks': {
+        const racks = await this.orderQuery.getPackagingRacks();
+        return { summary: this.summarizePackagingRacks(racks) };
+      }
+      case 'readiness_status': {
+        const board = await this.readiness.get();
+        return { summary: this.summarizeReadiness(board) };
+      }
+      case 'quality_stats': {
+        const stats = await this.followUps.getQualityStats();
+        return { summary: this.summarizeQualityStats(stats) };
+      }
+      case 'rewash_open': {
+        const workshop = await this.operations.getWorkshop();
+        return { summary: this.summarizeRewashOpen(workshop) };
+      }
+      case 'subscription_status': {
+        const status = await this.subscriptions.getMyStatus();
+        return { summary: this.summarizeSubscription(status) };
+      }
+      case 'services_catalog': {
+        const result = await this.servicesCatalog.findAll({
+          page: 1,
+          limit: 20,
+          isActive: 'true',
+        });
+        return { summary: this.summarizeServicesCatalog(result) };
+      }
+      case 'incentives_progress': {
+        const rows = await this.incentives.progress(user);
+        return { summary: this.summarizeIncentives(rows) };
+      }
+      case 'my_staff_cash': {
+        const [handovers, liabilities] = await Promise.all([
+          this.payments.findMyPendingHandovers(user),
+          this.waivers.summarizeMyLiabilities(user),
+        ]);
+        return {
+          summary: this.summarizeMyStaffCash(handovers, liabilities),
+        };
       }
       default: {
         // `call.name` bu yerda `never` — switch to‘liq qamrab olingan.
@@ -1292,6 +1394,268 @@ export class AssistantDataToolsService {
     ]
       .filter(Boolean)
       .join('\n');
+  }
+
+  private summarizeStaffCashPending(
+    rows: Awaited<ReturnType<PaymentsService['findPendingHandovers']>>,
+  ): string {
+    if (rows.length === 0) {
+      return 'Xodim qo‘lida kassaga topshirilmagan pul yo‘q.';
+    }
+    const byStaff = new Map<
+      string,
+      { name: string; total: number; count: number }
+    >();
+    let grand = 0;
+    for (const p of rows) {
+      const id = p.collectedById ?? 'unknown';
+      const name = p.collectedBy?.fullName ?? 'Noma’lum xodim';
+      const cur = byStaff.get(id) ?? { name, total: 0, count: 0 };
+      const amt = Number(p.amount);
+      cur.total += amt;
+      cur.count += 1;
+      grand += amt;
+      byStaff.set(id, cur);
+    }
+    const lines = [...byStaff.values()]
+      .sort((a, b) => b.total - a.total)
+      .slice(0, 12)
+      .map(
+        (s) =>
+          `- ${this.safeText(s.name, 28)}: ${formatSom(s.total.toFixed(2))} (${s.count} ta to‘lov)`,
+      );
+    return [
+      `Xodim qo‘lidagi pul (kassaga hali tushmagan): jami ${formatSom(grand.toFixed(2))}, ${rows.length} ta to‘lov, ${byStaff.size} kishi.`,
+      ...lines,
+    ].join('\n');
+  }
+
+  private summarizeOpsCounts(
+    ops: Awaited<ReturnType<OrderQueryService['getOpsQueueCounts']>>,
+    workshop: Awaited<ReturnType<OperationsService['getWorkshop']>>,
+  ): string {
+    const s = workshop.summary;
+    return [
+      'Sex / ish doskasi:',
+      `- Yuvish navbati: ${s.washQueued}, yuvilyapti: ${s.washing} (yuvuvchi: ${s.washersWorking}/${s.washersTotal})`,
+      `- Qadoqlash navbati: ${s.packQueued}, qadoqlanyapti: ${s.packaging} (qadoqlovchi: ${s.packagersWorking}/${s.packagersTotal})`,
+      `- Qayta yuvish (ochiq): ${s.rewashCount}, qotgan: ${s.stuckCount}`,
+      s.busiestWasherName
+        ? `- Eng band yuvuvchi: ${this.safeText(s.busiestWasherName, 28)} (${s.busiestWasherItems} ta)`
+        : null,
+      s.busiestPackagerName
+        ? `- Eng band qadoqlovchi: ${this.safeText(s.busiestPackagerName, 28)} (${s.busiestPackagerItems} ta)`
+        : null,
+      'Buyurtmalar badge:',
+      `- Shoshilinch: ${ops.urgent}, ochiq: ${ops.open}, tezkor: ${ops.express}, kechikkan: ${ops.overdue}`,
+      ops.intake != null ? `- Sexga qabul: ${ops.intake}` : null,
+      ops.ready != null
+        ? `- Tayyor: ${ops.ready}${ops.readyOverdue != null ? ` (kechikkan ${ops.readyOverdue})` : ''}`
+        : null,
+      ops.warehouse != null
+        ? `- Ombor: ${ops.warehouse}${ops.warehouseOverdue != null ? ` (kechikkan ${ops.warehouseOverdue})` : ''}`
+        : null,
+      ops.losses != null
+        ? `- Yo‘qotish: ${ops.losses}${ops.lossesOverdue != null ? ` (muddati o‘tgan ${ops.lossesOverdue})` : ''}`
+        : null,
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  private summarizeOrderRequests(
+    counts: Awaited<ReturnType<OrderRequestsService['counts']>>,
+    list: Awaited<ReturnType<OrderRequestsService['list']>>,
+  ): string {
+    const rows = (list.data ?? []).slice(0, 5).map((r) => {
+      const name = this.safeText(r.customer?.fullName, 28);
+      const when = r.callbackAt
+        ? `qayta: ${this.fmtDate(r.callbackAt)}`
+        : `kelgan: ${this.fmtDate(r.createdAt)}`;
+      return `- ${name} · ${when}`;
+    });
+    return [
+      `Botdan so‘rovlar: ochiq ${counts.open} (hozir qilinadigan ${counts.due}), yopilgan ${counts.closed}.`,
+      ...(rows.length ? rows : ['- Ochiq so‘rov yo‘q.']),
+    ].join('\n');
+  }
+
+  private summarizeNearestDrivers(
+    orderNumber: number,
+    nearest: Awaited<ReturnType<DriverTrackingService['nearestFree']>>,
+  ): string {
+    if (nearest.drivers.length === 0) {
+      return `#${orderNumber}: bo‘sh haydovchi (joyi ma’lum) topilmadi — hammasi yo‘lda yoki GPS yo‘q.`;
+    }
+    const lines = nearest.drivers.map((d, i) => {
+      const v = d.vehicle
+        ? `${this.safeText(d.vehicle.name, 20)}${d.vehicle.plateNumber ? ` · ${d.vehicle.plateNumber}` : ''}`
+        : 'mashinasiz';
+      return `- ${i + 1}. ${this.safeText(d.fullName, 28)}: ~${d.eta.minutes} daq / ${d.eta.km} km; ${v}`;
+    });
+    return [`#${orderNumber} — eng yaqin bo‘sh haydovchilar:`, ...lines].join(
+      '\n',
+    );
+  }
+
+  private summarizePackagingRacks(
+    racks: Awaited<ReturnType<OrderQueryService['getPackagingRacks']>>,
+  ): string {
+    if (!racks.slots?.length && !(racks.outside?.length > 0)) {
+      return 'Qadoqlash javoni sxemasi sozlanmagan yoki bo‘sh.';
+    }
+    const occupied = [...(racks.slots ?? [])]
+      .filter((s) => s.itemCount > 0)
+      .sort((a, b) => b.itemCount - a.itemCount);
+    const outside = racks.outside ?? [];
+    const total = occupied.reduce((n, s) => n + s.itemCount, 0);
+    const lines = occupied
+      .slice(0, 15)
+      .map((s) => `- ${s.code}: ${s.itemCount} ta`);
+    return [
+      `Qadoqlash javoni (${racks.mode ?? 'grid'}): javonda ${total} ta buyum, ${occupied.length} ta joy band.`,
+      ...(lines.length ? lines : ['- Hamma joy bo‘sh.']),
+      outside.length
+        ? `- Sxemadan tashqarida: ${outside.map((o) => `${o.code} (${o.itemCount})`).join(', ')}`
+        : null,
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  private summarizeReadiness(
+    board: Awaited<ReturnType<ReadinessService['get']>>,
+  ): string {
+    const open = board.items.filter((i) => !i.done);
+    const blockers = open.filter((i) => i.level === 'blocker');
+    const review = open.filter((i) => i.level === 'review');
+    const line = (i: (typeof open)[number]) => {
+      const miss = i.missing.slice(0, 5).map((m) => this.safeText(m, 24));
+      return `- ${i.key}${i.level === 'blocker' ? ' (to‘siq)' : ''}: ${i.count}${miss.length ? ` — ${miss.join(', ')}` : ''}`;
+    };
+    return [
+      `Ishga tayyorlik: ${board.done}/${board.total} tayyor, to‘siq qolgan: ${board.blockersLeft}.`,
+      ...(blockers.length
+        ? ['To‘siqlar:', ...blockers.map(line)]
+        : ['- To‘siq yo‘q.']),
+      ...(review.length ? ['Ko‘rib chiqish:', ...review.map(line)] : []),
+    ].join('\n');
+  }
+
+  private summarizeQualityStats(
+    s: Awaited<ReturnType<FollowUpsService['getQualityStats']>>,
+  ): string {
+    const q = s.queue;
+    return [
+      `Sifat qo‘ng‘iroqlari: navbatda jami ${q.total}, bugun ${q.today}, kechikkan ${q.overdue}.`,
+      `Yakunlangan baholar: mamnun ${s.satisfied}, neytral ${s.neutral}, norozi ${s.dissatisfied}, javobsiz ${s.unreachable}.`,
+      s.satisfactionRate != null
+        ? `Mamnunlik: ${s.satisfactionRate}% (${s.rated} ta baholangan).`
+        : 'Hali baholangan qo‘ng‘iroq yo‘q.',
+    ].join('\n');
+  }
+
+  private summarizeRewashOpen(
+    workshop: Awaited<ReturnType<OperationsService['getWorkshop']>>,
+  ): string {
+    type Card = {
+      isRewash?: boolean;
+      orderNumber?: number;
+      itemId?: string;
+      serviceName?: string;
+    };
+    const all: Card[] = [
+      ...(workshop.queues?.wash ?? []),
+      ...(workshop.queues?.pack ?? []),
+      ...((workshop.washers ?? []).flatMap(
+        (w: { items?: Card[] }) => w.items ?? [],
+      ) as Card[]),
+      ...((workshop.packagers ?? []).flatMap(
+        (p: { items?: Card[] }) => p.items ?? [],
+      ) as Card[]),
+    ];
+    const byItem = new Map<string, Card>();
+    for (const c of all) {
+      if (c.isRewash && c.itemId && !byItem.has(c.itemId)) {
+        byItem.set(c.itemId, c);
+      }
+    }
+    const rows = [...byItem.values()].slice(0, 10);
+    const lines = rows.map(
+      (c) =>
+        `- #${c.orderNumber ?? '?'} · ${this.safeText(c.serviceName, 32)}`,
+    );
+    return [
+      `Ochiq qayta yuvish: ${byItem.size} ta buyum (sex doskasidan).`,
+      ...(lines.length ? lines : ['- Hozir ochiq qayta yuvish yo‘q.']),
+    ].join('\n');
+  }
+
+  private summarizeSubscription(
+    s: Awaited<ReturnType<SubscriptionsService['getMyStatus']>>,
+  ): string {
+    const days =
+      s.daysLeft == null
+        ? 'cheksiz'
+        : s.daysLeft < 0
+          ? `${Math.abs(s.daysLeft)} kun o‘tgan`
+          : `${s.daysLeft} kun qoldi`;
+    return [
+      `Obuna: holat ${s.status}, rejim ${s.mode}, ogohlantirish ${s.severity}.`,
+      `- Tugash: ${s.expiresAt ? this.fmtDate(s.expiresAt) : '—'} (${days})`,
+      s.message ? `- Izoh: ${this.safeText(s.message, 200)}` : null,
+      s.monthlyFee
+        ? `- Oylik to‘lov: ${formatSom(s.monthlyFee)}`
+        : null,
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  private summarizeServicesCatalog(
+    result: Awaited<ReturnType<ServicesService['findAll']>>,
+  ): string {
+    const rows = (result.data ?? []).slice(0, 15);
+    if (rows.length === 0) return 'Faol xizmat topilmadi.';
+    const lines = rows.map((svc) => {
+      const price = formatSom(String(svc.pricePerUnit ?? 0));
+      return `- ${this.safeText(svc.name, 36)}: ${price} / ${svc.unitType}${svc.isActive === false ? ' (nofaol)' : ''}`;
+    });
+    return [
+      `Xizmatlar katalogi (faol, ${result.meta?.total ?? rows.length} ta):`,
+      ...lines,
+    ].join('\n');
+  }
+
+  private summarizeIncentives(
+    rows: Awaited<ReturnType<IncentivesService['progress']>>,
+  ): string {
+    if (!rows.length) return 'Hozir faol rag‘bat qoidasi yo‘q.';
+    const lines = rows.slice(0, 8).map((r) => {
+      const next =
+        r.next != null
+          ? `keyingi pog‘ona ${r.next.threshold} (qolgan ${r.remaining})`
+          : 'yuqori pog‘ona';
+      return `- ${this.safeText(r.name, 40)}: o‘lchov ${r.self}${r.scope === 'team' ? ` / jamoa ${r.teamTotal}` : ''}; ${next}; taxmin ${formatSom(String(r.selfEstimate ?? 0))}`;
+    });
+    return ['Rag‘bat progressi:', ...lines].join('\n');
+  }
+
+  private summarizeMyStaffCash(
+    handovers: Awaited<
+      ReturnType<PaymentsService['findMyPendingHandovers']>
+    >,
+    liabilities: Awaited<
+      ReturnType<WaiverRequestsService['summarizeMyLiabilities']>
+    >,
+  ): string {
+    const total = handovers.reduce((s, p) => s + Number(p.amount), 0);
+    return [
+      `Mening qo‘limdagi pul: ${formatSom(total.toFixed(2))} (${handovers.length} ta tasdiqlanmagan to‘lov).`,
+      liabilities.openCount > 0
+        ? `- Ochiq javobgarlik/jarima: ${liabilities.openCount} ta, ${formatSom(String(liabilities.openTotal))}`
+        : '- Ochiq jarima yo‘q.',
+    ].join('\n');
   }
 
   /**
