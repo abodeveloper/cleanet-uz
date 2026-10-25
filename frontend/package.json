@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:prod": "VITE_API_PROXY_TARGET=https://api.cleanet.uz vite",
     "build": "node scripts/check-i18n-keys.mjs && vitest run && tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
