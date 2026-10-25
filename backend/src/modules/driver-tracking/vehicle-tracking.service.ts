@@ -289,7 +289,7 @@ export class VehicleTrackingService {
 
   async saveSettings(input: unknown): Promise<VehicleRules> {
     const companyId = this.tenant.requireCompanyId();
-    // Yuborilmagan qoida (eski mijoz `returnToBase` ni bilmaydi) — saqlangani qoladi.
+    // Yuborilmagan qoida (eski mijoz `returnToBase` / `assignment` ni bilmaydi) — saqlangani qoladi.
     const current = await this.settings();
     const rules = resolveVehicleRules({ ...current, ...(input as object) });
     await this.companyRepo.update({ id: companyId }, { vehicleRules: rules });

@@ -29,6 +29,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -39,6 +40,12 @@ import { RequiresAction } from '../../common/decorators/requires-action.decorato
 import { ActionPermissionGuard } from '../../common/guards/action-permission.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
+import {
+  PRESENCE_RADIUS_MAX_M,
+  PRESENCE_RADIUS_MIN_M,
+  REQUEST_TTL_MAX,
+  REQUEST_TTL_MIN,
+} from '../../common/settings/vehicle-rules';
 import type { TraccarEventForward, TraccarForward } from './vehicle-tracking-rules';
 import {
   ENGINE_ACTIONS,
@@ -185,7 +192,24 @@ class ReturnToBaseDto {
   time: string;
 }
 
-class VehicleRulesDto {
+class AssignmentDto {
+  /**
+   * 0 — joy tekshirilmaydi. Boshqa qiymat 100–2000 m
+   * (`PRESENCE_RADIUS_*`). 0 da qolgan chegaralar o‘tkazib yuboriladi.
+   */
+  @ValidateIf((o: AssignmentDto) => o.presenceRadiusM !== 0)
+  @IsInt()
+  @Min(PRESENCE_RADIUS_MIN_M)
+  @Max(PRESENCE_RADIUS_MAX_M)
+  presenceRadiusM: number;
+
+  @IsInt()
+  @Min(REQUEST_TTL_MIN)
+  @Max(REQUEST_TTL_MAX)
+  requestTtlMin: number;
+}
+
+export class VehicleRulesDto {
   @ValidateNested()
   @Type(() => AfterHoursDto)
   afterHours: AfterHoursDto;
@@ -199,6 +223,12 @@ class VehicleRulesDto {
   @ValidateNested()
   @Type(() => ReturnToBaseDto)
   returnToBase?: ReturnToBaseDto;
+
+  /** Mashina olish masofasi va so‘rov muddati. Eski mijoz yubormasa saqlangani qoladi. */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AssignmentDto)
+  assignment?: AssignmentDto;
 }
 
 class ZoneDto {
