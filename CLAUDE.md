@@ -3818,6 +3818,11 @@ Identifikator `uz.cleanet.app` (o'zgartirilsa o'rnatilgan ilova yangilanmaydi).
 Taxmin qilinmaydi. Ro'yxatda e'tibor talab qiladigani tepada. Xarita
 yangilanishda SILJIMAYDI (faqat birinchi yuklashda sig'diriladi).
 Korxona belgisi mijozlar xaritasi bilan bitta (`components/maps/map-markers.ts`).
+**Xarita `useLayoutEffect` da yaratiladi** (`DriversMap`): belgilar ham layout
+effektda chiziladi va React ularni oddiy `useEffect` dan OLDIN bajaradi —
+xarita `useEffect` da bo'lganda birinchi chizishda belgilar tashlanib, faqat
+keyingi yangilanishda (30 s) paydo bo'lardi. Boshlang'ich sig'dirish sexsiz
+(sex faqat boshqa hech narsa bo'lmasa).
 Guardlar: `driver-tracking/driver-tracking-rules.spec.ts`,
 frontend `modules/driver-tracking/utils/driver-freshness.spec.ts`.
 
@@ -4008,7 +4013,7 @@ qilinmaydi va oyna «serverda yoqilmagan» deydi.
   (`StatusDot`): jonli holat (harakatda, onlayn, signal kutilmoqda)
   miltillaydi (`animate-ping`, `motion-reduce` da yo'q), muammo sariq va
   qotib turadi; tracker — «● Onlayn / Oflayn» belgisi (`TrackerPill`),
-  mashina ikonkasi xaritadagidek doira (yurganda o'q), diqqat qatori och
+  mashina ikonkasi doira (holat rangida; o'q faqat xaritada), diqqat qatori och
   sariq fonda. Qator bosilsa mashinaning **ALOHIDA
   SAHIFASI** (`/vehicles/:id`, `VehicleDetailPage`: chapda kun yo'li
   xaritada, o'ngda holat, kun hisobi, kim haydayapti, qurilma). Amal
@@ -4228,7 +4233,8 @@ Foydalanuvchi: «strelkadan keyin xunuk», «Qayta ko'rish yaxshi qurilmagan»,
   Ikonka faqat holat/tanlov/yo'nalish o'zgarganda almashtiriladi
   (`iconKey`). Park xaritasida chap tepada «● Jonli · 4 soniya oldin»
   (`LiveBadge`, `liveUpdatedAt` = `dataUpdatedAt`; 1 daqiqadan eski —
-  sariq «Yangilanmayapti»). Boshlang'ich sig'dirish faqat MASHINALARGA —
+  sariq «Yangilanmayapti»; eni eng uzun matn bo'yicha QOTIRILGAN — soniya
+  o'zgarganda belgi qimirlamasin). Boshlang'ich sig'dirish faqat MASHINALARGA —
   sex boshqa shaharda bo'lsa xarita butun mamlakatga sig'ib, mashinalar
   nuqtaga aylanardi. 11-masshtabdan kichikda raqam yozilmaydi (yonma-yon
   mashinalar ustma-ust tushardi), tanlangan mashinada doim. Mobil
@@ -4253,6 +4259,11 @@ Foydalanuvchi: «strelkadan keyin xunuk», «Qayta ko'rish yaxshi qurilmagan»,
   (`playback-range`, ostida kun boshi/oxiri), ko'rish tezligi BITTA tugma
   «1× → 4× → 12×». «Sekin / O'rta / Tez» ATAYLAB yo'q — xaritadagi «Sekin
   (tirbandlik)» bilan to'qnashib, mashina tezligi deb o'qilardi.
+- **Xarita kartaning ICHIDA, hoshiya bilan** (`Card p-1.5` + `ring-1`):
+  chegarasiz xarita sahifa foniga qo'shilib ketardi. Yo'nalish
+  strelkalari oralig'i masshtabga qarab (400 m … 6 km) — uzoqda yo'l
+  «tikanli sim»ga aylanardi. Joy bloki — hoshiyali, ikonka och yashil
+  kvadratda (fonga qo'shilib ketmasin).
 - **Boshqaruv** — o'ng tepada BITTA ustun (to'liq ekran, butun yo'l,
   kuzatib borish), «▶ Qayta ko'rish» — chap tepada alohida tugma.
 - **Joy nomi** — SinoTrack'dagidek «Ko'cha, mahalla, shahar» («Orzu

@@ -218,59 +218,62 @@ export function VehicleDetailPage() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_400px]">
         {/* Trackersiz mashinada xarita yo'q — o'ng ustun butun kenglikka. */}
         {vehicle.tracker ? (
-          <Card className="h-[48vh] overflow-hidden p-0 lg:sticky lg:top-4 lg:h-[calc(100dvh-14rem)] lg:min-h-[480px]">
-            <FleetMap
-              // O'tgan kun — faqat o'sha kunning yo'li; hozirgi belgi chizilmaydi
-              // (kechagi yo'l bilan bugungi joy yonma-yon chalkashtirardi).
-              vehicles={pastDay ? [] : [vehicle]}
-              caption={
-                pastDay
-                  ? history.data && isIdleDay(history.data)
-                    ? t("vehicles.history.mapIdle", { day: dayLabel })
-                    : t("vehicles.history.mapLabel", {
-                        day: dayLabel,
-                        km: `${String(history.data?.distanceKm ?? 0).replace(".", ",")} km`,
-                      })
-                  : null
-              }
-              selectedId={vehicle.id}
-              route={history.data?.points ?? []}
-              speedLimitKmh={history.data?.speedLimitKmh ?? null}
-              routeKey={`${vehicle.id}:${day}`}
-              stops={history.data?.stops}
-              events={history.data?.events}
-              workshop={live?.company?.location ?? null}
-              zones={zones?.zones}
-              now={now}
-              onSelect={() => undefined}
-              playhead={frame}
-              playedCount={playIndex != null ? playIndex + 1 : 0}
-              onStartPlayback={() => {
-                setPlayIndex(0);
-                setPlaying(true);
-              }}
-              overlay={
-                frame && playIndex != null ? (
-                  <RoutePlaybackBar
-                    frame={frame}
-                    index={playIndex}
-                    total={points.length}
-                    startAt={points[0]?.recordedAt ?? null}
-                    endAt={points[points.length - 1]?.recordedAt ?? null}
-                    speedLimitKmh={history.data?.speedLimitKmh ?? null}
-                    playing={playing}
-                    speed={playSpeed}
-                    onIndex={setPlayIndex}
-                    onPlaying={setPlaying}
-                    onSpeed={setPlaySpeed}
-                    onClose={() => {
-                      setPlaying(false);
-                      setPlayIndex(null);
-                    }}
-                  />
-                ) : null
-              }
-            />
+          <Card className="h-[48vh] p-1.5 shadow-[var(--shadow-card)] lg:sticky lg:top-4 lg:h-[calc(100dvh-14rem)] lg:min-h-[480px]">
+            {/* Xarita kartaning ICHIDA, oq hoshiya bilan — sahifa fonidan ajralib tursin. */}
+            <div className="h-full overflow-hidden rounded-lg ring-1 ring-border/70">
+              <FleetMap
+                // O'tgan kun — faqat o'sha kunning yo'li; hozirgi belgi chizilmaydi
+                // (kechagi yo'l bilan bugungi joy yonma-yon chalkashtirardi).
+                vehicles={pastDay ? [] : [vehicle]}
+                caption={
+                  pastDay
+                    ? history.data && isIdleDay(history.data)
+                      ? t("vehicles.history.mapIdle", { day: dayLabel })
+                      : t("vehicles.history.mapLabel", {
+                          day: dayLabel,
+                          km: `${String(history.data?.distanceKm ?? 0).replace(".", ",")} km`,
+                        })
+                    : null
+                }
+                selectedId={vehicle.id}
+                route={history.data?.points ?? []}
+                speedLimitKmh={history.data?.speedLimitKmh ?? null}
+                routeKey={`${vehicle.id}:${day}`}
+                stops={history.data?.stops}
+                events={history.data?.events}
+                workshop={live?.company?.location ?? null}
+                zones={zones?.zones}
+                now={now}
+                onSelect={() => undefined}
+                playhead={frame}
+                playedCount={playIndex != null ? playIndex + 1 : 0}
+                onStartPlayback={() => {
+                  setPlayIndex(0);
+                  setPlaying(true);
+                }}
+                overlay={
+                  frame && playIndex != null ? (
+                    <RoutePlaybackBar
+                      frame={frame}
+                      index={playIndex}
+                      total={points.length}
+                      startAt={points[0]?.recordedAt ?? null}
+                      endAt={points[points.length - 1]?.recordedAt ?? null}
+                      speedLimitKmh={history.data?.speedLimitKmh ?? null}
+                      playing={playing}
+                      speed={playSpeed}
+                      onIndex={setPlayIndex}
+                      onPlaying={setPlaying}
+                      onSpeed={setPlaySpeed}
+                      onClose={() => {
+                        setPlaying(false);
+                        setPlayIndex(null);
+                      }}
+                    />
+                  ) : null
+                }
+              />
+            </div>
           </Card>
         ) : null}
         <Card className={vehicle.tracker ? undefined : "lg:col-span-2"}>

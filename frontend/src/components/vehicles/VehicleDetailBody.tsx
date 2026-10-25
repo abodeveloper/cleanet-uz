@@ -156,8 +156,8 @@ export function VehicleDetailBody({
         {/* Qayerda — alohida qator: ko'cha, ostida mahalla va shahar. Holat
             yonida turganda uzun nom ikonka ostiga o'ralib ketardi. */}
         {place ? (
-          <div className="flex items-center gap-3 rounded-xl bg-muted/50 px-3 py-2.5">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-background text-primary shadow-sm">
+          <div className="flex items-center gap-3 rounded-xl border border-border/70 px-3 py-2.5">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <MapPin className="size-4" />
             </span>
             <span className="min-w-0">

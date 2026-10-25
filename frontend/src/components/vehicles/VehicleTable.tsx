@@ -5,7 +5,6 @@ import {
   Car,
   ExternalLink,
   MoreHorizontal,
-  Navigation2,
   Pencil,
   Radio,
 } from "lucide-react";
@@ -131,23 +130,14 @@ export function VehicleTable({
               >
                 <TableCell className="py-3.5 pl-6">
                   <span className="flex items-center gap-3">
-                    {/* Xaritadagi belgi bilan bir xil: doira, yurganda yo'nalish o'qi. */}
+                    {/* Ro'yxatda — doim mashina ikonkasi, holat rangida (yo'nalish o'qi faqat xaritada). */}
                     <span
                       className={cn(
                         "flex size-10 shrink-0 items-center justify-center rounded-full text-white shadow-sm ring-4 ring-background",
                         VEHICLE_BG[s.state],
                       )}
                     >
-                      {s.state === "moving" ? (
-                        <Navigation2
-                          className="size-4 fill-current"
-                          style={{
-                            transform: `rotate(${Math.round(v.last?.course ?? 0)}deg)`,
-                          }}
-                        />
-                      ) : (
-                        <Car className="size-4" />
-                      )}
+                      <Car className="size-4" />
                     </span>
                     <span className="min-w-0">
                       <span className="block truncate font-semibold transition-colors group-hover:text-primary">

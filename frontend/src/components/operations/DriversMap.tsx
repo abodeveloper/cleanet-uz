@@ -145,7 +145,12 @@ export function DriversMap() {
         }
       : null;
 
-  useEffect(() => {
+  // Xarita `useLayoutEffect` da yaratiladi — belgilar ham layout effektda
+  // chiziladi va React ularni oddiy `useEffect` dan OLDIN bajaradi. Avval
+  // xarita `useEffect` da edi: birinchi chizishda qatlam hali yo'q, belgilar
+  // jimgina tashlanar va faqat keyingi yangilanishda (30 s) paydo bo'lardi —
+  // sahifa ochilganda mashinalar «birdaniga ko'rinmasdi» (foydalanuvchi topgan).
+  useLayoutEffect(() => {
     if (!container) return;
     const map = L.map(container, { zoomControl: true, maxZoom: MAX_ZOOM }).setView(
       getDefaultMapCenter(),
@@ -263,7 +268,9 @@ export function DriversMap() {
       const pos = vehiclePosition(v);
       if (pos) all.push([pos.lat, pos.lng]);
     }
-    if (workshop) all.push([workshop.lat, workshop.lng]);
+    // Sex faqat boshqa hech narsa bo'lmasa: u boshqa shaharda bo'lsa xarita
+    // butun mamlakatga sig'ib, mashinalar nuqtaga aylanardi.
+    if (all.length === 0 && workshop) all.push([workshop.lat, workshop.lng]);
     if (all.length === 0) return;
     if (all.length === 1) map.setView(all[0], 14);
     else map.fitBounds(L.latLngBounds(all), { padding: [48, 48], maxZoom: 15 });

@@ -196,18 +196,21 @@ export function VehiclesPage() {
       ) : isLoading ? (
         <LoadingState />
       ) : view === 'map' ? (
-        <Card className="h-[60vh] overflow-hidden p-0 lg:h-[calc(100dvh-22rem)] lg:min-h-[480px]">
-          <FleetMap
-            vehicles={vehicles.filter((v) => matchesVehicleFilter(filter, statuses.get(v.id)!))}
-            selectedId={null}
-            route={[]}
-            routeKey={null}
-            workshop={live?.company.location ?? null}
-            zones={zones?.zones}
-            now={now}
-            onSelect={open}
-            liveUpdatedAt={now}
-          />
+        <Card className="h-[60vh] p-1.5 shadow-[var(--shadow-card)] lg:h-[calc(100dvh-22rem)] lg:min-h-[480px]">
+          {/* Xarita kartaning ICHIDA, oq hoshiya bilan — sahifa fonidan ajralib tursin. */}
+          <div className="h-full overflow-hidden rounded-lg ring-1 ring-border/70">
+            <FleetMap
+              vehicles={vehicles.filter((v) => matchesVehicleFilter(filter, statuses.get(v.id)!))}
+              selectedId={null}
+              route={[]}
+              routeKey={null}
+              workshop={live?.company.location ?? null}
+              zones={zones?.zones}
+              now={now}
+              onSelect={open}
+              liveUpdatedAt={now}
+            />
+          </div>
         </Card>
       ) : (
         <>

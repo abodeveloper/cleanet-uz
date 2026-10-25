@@ -526,7 +526,19 @@ export function FleetMap({
           interactive: false,
         }).addTo(layer);
       }
-      for (const a of routeArrows(live)) {
+      // Strelkalar oralig'i masshtabga qarab: uzoqda zich bo'lib, yo'lni
+      // «tikanli sim»ga aylantirardi.
+      const arrowEveryM =
+        zoom >= 15
+          ? 400
+          : zoom >= 14
+            ? 800
+            : zoom >= 13
+              ? 1500
+              : zoom >= 12
+                ? 3000
+                : 6000;
+      for (const a of routeArrows(live, arrowEveryM)) {
         L.marker([a.lat, a.lng], {
           icon: routeArrowIcon(a.bearing),
           interactive: false,
@@ -645,6 +657,7 @@ export function FleetMap({
     playing,
     speedLimitKmh,
     placeOf,
+    zoom,
   ]);
 
   // O'ynatuvchi belgi — joriy kadr; ko'rinishdan chiqsa xarita unga suriladi.
@@ -815,11 +828,30 @@ function LiveBadge({ updatedAt }: { updatedAt: number }) {
           )}
         />
       </span>
-      {stale
-        ? t("vehicles.mapLegend.liveStale")
-        : sec < 5
-          ? t("vehicles.mapLegend.liveNow")
-          : t("vehicles.mapLegend.liveSeconds", { count: sec })}
+      {/* Eni QOTIRILGAN: ko'rinmas «eng uzun» matnlar bir katakda turadi,
+          haqiqiy matn ularning ustida — raqam yoki matn o'zgarganda belgi
+          qimirlamaydi (foydalanuvchi ko'rsatgan). Har tilda o'zi ishlaydi. */}
+      <span className="grid tabular-nums">
+        {[
+          t("vehicles.mapLegend.liveNow"),
+          t("vehicles.mapLegend.liveSeconds", { count: 59 }),
+        ].map((ghost) => (
+          <span
+            key={ghost}
+            aria-hidden
+            className="invisible col-start-1 row-start-1"
+          >
+            {ghost}
+          </span>
+        ))}
+        <span className="col-start-1 row-start-1">
+          {stale
+            ? t("vehicles.mapLegend.liveStale")
+            : sec < 5
+              ? t("vehicles.mapLegend.liveNow")
+              : t("vehicles.mapLegend.liveSeconds", { count: sec })}
+        </span>
+      </span>
     </span>
   );
 }
