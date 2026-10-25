@@ -152,17 +152,20 @@ export function vehicleTooltipHtml(v: {
         )
       : "",
   ].filter(Boolean);
+  // Nom va raqam lavhasi — birinchi qatorda; holat belgisi OSTIDA butun enida
+  // va bo'linmaydi. Avval belgi lavha bilan bitta ustunda turib siqilar va
+  // «Harakatda · 35 / km/soat» bo'lib ikkiga bo'linardi (foydalanuvchi ko'rsatgan).
   return `<div class="w-[264px] text-xs leading-snug">
-    <div class="flex items-start gap-3 px-3.5 pb-2.5 pt-3">
-      <div class="min-w-0 flex-1">
-        <div class="truncate text-[13px] font-semibold text-foreground">${escapeHtml(v.title)}</div>
-        <span class="mt-1.5 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${tone.pill}"><span class="size-1.5 rounded-full ${tone.dot}"></span>${escapeHtml(v.status)}</span>
+    <div class="px-3.5 pb-2.5 pt-3">
+      <div class="flex items-center gap-2">
+        <div class="min-w-0 flex-1 truncate text-[13px] font-semibold text-foreground">${escapeHtml(v.title)}</div>
+        ${
+          v.plate
+            ? `<span class="shrink-0 whitespace-nowrap rounded-[4px] border border-neutral-800 bg-white px-1 py-px font-mono text-[10px] font-bold tracking-wide text-neutral-900">${escapeHtml(v.plate)}</span>`
+            : ""
+        }
       </div>
-      ${
-        v.plate
-          ? `<span class="shrink-0 whitespace-nowrap rounded-[4px] border border-neutral-800 bg-white px-1 py-px font-mono text-[10px] font-bold tracking-wide text-neutral-900">${escapeHtml(v.plate)}</span>`
-          : ""
-      }
+      <span class="mt-1.5 inline-flex max-w-full items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${tone.pill}"><span class="size-1.5 shrink-0 rounded-full ${tone.dot}"></span><span class="truncate">${escapeHtml(v.status)}</span></span>
     </div>
     ${
       rows.length
@@ -201,7 +204,7 @@ export function mapTipHtml(v: {
       ${lines.map((l) => `<div class="text-muted-foreground">${escapeHtml(l)}</div>`).join("")}
       ${
         v.badge
-          ? `<span class="mt-1.5 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold" style="background:${v.badge.color}1f;color:${v.badge.color}"><span class="size-1.5 rounded-full" style="background:${v.badge.color}"></span>${escapeHtml(v.badge.text)}</span>`
+          ? `<span class="mt-1.5 inline-flex max-w-full items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold" style="background:${v.badge.color}1f;color:${v.badge.color}"><span class="size-1.5 shrink-0 rounded-full" style="background:${v.badge.color}"></span>${escapeHtml(v.badge.text)}</span>`
           : ""
       }
     </div>
