@@ -304,7 +304,7 @@ export default function VehicleDetailScreen() {
               {placeName ? (
                 <View className="flex-row items-center gap-1">
                   <MapPin size={13} color={colors.mutedForeground} />
-                  <Text variant="body" className="flex-shrink" numberOfLines={1}>
+                  <Text variant="body" className="flex-shrink" numberOfLines={2}>
                     {placeName}
                   </Text>
                 </View>

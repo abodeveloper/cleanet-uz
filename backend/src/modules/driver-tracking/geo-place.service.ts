@@ -110,7 +110,7 @@ export class GeoPlaceService {
       lat: String(lat),
       lon: String(lng),
       format: 'jsonv2',
-      zoom: '16',
+      zoom: '17',
       addressdetails: '1',
       'accept-language': 'uz',
     });

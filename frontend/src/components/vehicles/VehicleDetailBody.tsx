@@ -134,9 +134,9 @@ export function VehicleDetailBody({
               {status.state === "moving" ? status.text : status.short}
             </p>
             {placeName ? (
-              <p className="flex items-center gap-1 text-sm text-foreground/80">
-                <MapPin className="size-3.5 shrink-0 text-muted-foreground" />
-                <span className="truncate">{placeName}</span>
+              <p className="flex items-start gap-1 text-sm leading-snug text-foreground/80">
+                <MapPin className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+                <span>{placeName}</span>
               </p>
             ) : null}
             {position?.viaPhone ? (

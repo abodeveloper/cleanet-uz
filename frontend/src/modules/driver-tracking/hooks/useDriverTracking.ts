@@ -324,14 +324,15 @@ export function useReleaseMyVehicle() {
   });
 }
 
-/** Backenddagi `placeKey` bilan bir xil — ~100 m katak. */
-const placeKey = (lat: number, lng: number) => `${lat.toFixed(3)},${lng.toFixed(3)}`;
+/** Backenddagi `placeKey` bilan bir xil — 0,0005° (~55 m) katak. */
+const snap = (x: number) => Math.round(x * 2000) / 2000;
+const placeKey = (lat: number, lng: number) => `${snap(lat).toFixed(4)},${snap(lng).toFixed(4)}`;
 /** Yangi nuqta nomi serverda fonda so'raladi (soniyasiga bitta) — shu oraliqda qayta so'raymiz. */
 const PLACE_PENDING_REFETCH_MS = 3_000;
 const PLACE_PENDING_MAX_TRIES = 15;
 
 /**
- * Joy nomlari — «Qalqonota, Karmana tumani». Qaytaradi: nuqta → nom
+ * Joy nomlari — «Qatortol ko'chasi, Chilonzor-9, Chilonzor tumani». Qaytaradi: nuqta → nom
  * (yo'q bo'lsa `null`). Nom kelmaguncha joy shunchaki aytilmaydi.
  */
 export function usePlaceNames(points: ({ lat: number; lng: number } | null | undefined)[]) {
@@ -339,7 +340,7 @@ export function usePlaceNames(points: ({ lat: number; lng: number } | null | und
   for (const p of points) {
     if (!p) continue;
     const k = placeKey(p.lat, p.lng);
-    if (!unique.has(k) && unique.size < 40) unique.set(k, { lat: Number(p.lat.toFixed(3)), lng: Number(p.lng.toFixed(3)) });
+    if (!unique.has(k) && unique.size < 40) unique.set(k, { lat: snap(p.lat), lng: snap(p.lng) });
   }
   const keys = [...unique.keys()].sort();
   const query = useQuery({

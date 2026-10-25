@@ -4221,15 +4221,22 @@ Foydalanuvchi: «strelkadan keyin xunuk», «Qayta ko'rish yaxshi qurilmagan»,
   `neutral` ranglar.
 - **Boshqaruv** — o'ng tepada BITTA ustun (to'liq ekran, butun yo'l,
   kuzatib borish), «▶ Qayta ko'rish» — chap tepada alohida tugma.
-- **Joy nomi** — «Qalqonota, Karmana tumani» (`POST /vehicles/places`,
+- **Joy nomi** — SinoTrack'dagidek «Ko'cha, mahalla, tuman» («Qatortol
+  ko'chasi, Chilonzor-9, Chilonzor tumani»; `POST /vehicles/places`,
   `usePlaceNames`): holat kartasida (web va mobil) va xronologiyadagi
-  to'xtash qatorida. Manba — OpenStreetMap Nominatim, ~100 m katakda
-  BAZADA keshlanadi (`geo_places`, `GeoPlaceService`): so'ralmagan katak
-  fonda navbatga tushadi (Nominatim qoidasi — soniyasiga ko'pi bilan bitta,
-  `User-Agent` bilan), javob `pending` bo'lsa mijoz 3 s da qayta so'raydi.
-  Nom qisqartirish sof funksiyada (`geo-place-rules.ts` → `shortPlaceName`:
-  qishloq/mahalla + shahar yoki tuman). Nom kelmasa joy aytilmaydi —
-  koordinata ko'rsatilmaydi.
+  to'xtash qatorida. Manba — OpenStreetMap Nominatim (`zoom=17` — ko'cha
+  darajasi), ~55 m katakda (0,0005°) BAZADA keshlanadi (`geo_places`,
+  `GeoPlaceService`): so'ralmagan katak fonda navbatga tushadi (Nominatim
+  qoidasi — soniyasiga ko'pi bilan bitta, `User-Agent` bilan), javob
+  `pending` bo'lsa mijoz 3 s da qayta so'raydi. Nom sof funksiyada
+  (`geo-place-rules.ts` → `shortPlaceName`): ko'cha (`road`), mahalla
+  (`residential` → `neighbourhood` → … qishloq), tuman (yo'q bo'lsa
+  shahar); ko'pi bilan uch qism. Avval faqat «Karmana, Karmana tumani»
+  chiqardi — `residential` (O'zbekistonda mahalla shu maydonda) o'qilmas,
+  ko'cha esa faqat zaxira edi; foydalanuvchi «ko'cha, mahallani
+  ko'rsatmayapti» degan. Nom kelmasa joy aytilmaydi — koordinata
+  ko'rsatilmaydi. Mijoz katak qoidasi (`snap`) backenddagi `placeKey`
+  bilan BIR XIL bo'lishi shart.
 Guardlar: `utils/route-style.spec.ts`, backend `geo-place-rules.spec.ts`.
 
 ### Davlat raqami — raqam LAVHASIDEK
