@@ -268,7 +268,7 @@ export const en: TranslationSchema = {
     day: { today: "Today", yesterday: "Yesterday", prev: "Previous day", next: "Next day", noMovement: "The vehicle did not move this day" },
     duration: { h: "{{h}} h", hm: "{{h}} h {{m}} min", m: "{{m}} min" },
     timeline: { title: "Day timeline", empty: "No movement on this day", trip: "Trip · {{km}} km", maxSpeed: "max {{speed}} km/h", stop: "Stop · {{duration}}", engineOn: "engine on" },
-    event: { powerCut: "Tracker lost power", sos: "SOS pressed", overspeed: "Overspeed", vibration: "Vibration (impact)", lowBattery: "Low battery", offline: "Tracker went offline", online: "Tracker online", afterHours: "Moved outside work hours", zoneEnter: "Entered “{{zone}}”", zoneExit: "Left “{{zone}}”" },
+    event: { overspeedAt: "{{speed}} km/h · limit {{limit}} km/h", powerCut: "Tracker lost power", sos: "SOS pressed", overspeed: "Overspeed", vibration: "Vibration (impact)", lowBattery: "Low battery", offline: "Tracker went offline", online: "Tracker online", afterHours: "Moved outside work hours", zoneEnter: "Entered “{{zone}}”", zoneExit: "Left “{{zone}}”" },
     playback: {
       start: "Replay",
       play: "Play",

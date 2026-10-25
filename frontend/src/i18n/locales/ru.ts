@@ -268,7 +268,7 @@ export const ru: TranslationSchema = {
     day: { today: "Сегодня", yesterday: "Вчера", prev: "Предыдущий день", next: "Следующий день", noMovement: "В этот день машина не ездила" },
     duration: { h: "{{h}} ч", hm: "{{h}} ч {{m}} мин", m: "{{m}} мин" },
     timeline: { title: "Хронология дня", empty: "В этот день движения не было", trip: "Поездка · {{km}} км", maxSpeed: "макс. {{speed}} км/ч", stop: "Стоянка · {{duration}}", engineOn: "двигатель заведён" },
-    event: { powerCut: "Трекер отключён от питания", sos: "Нажата кнопка SOS", overspeed: "Превышение скорости", vibration: "Вибрация (удар)", lowBattery: "Низкий заряд", offline: "Трекер офлайн", online: "Трекер онлайн", afterHours: "Ехала в нерабочее время", zoneEnter: "Въехал в зону «{{zone}}»", zoneExit: "Выехал из зоны «{{zone}}»" },
+    event: { overspeedAt: "{{speed}} км/ч · лимит {{limit}} км/ч", powerCut: "Трекер отключён от питания", sos: "Нажата кнопка SOS", overspeed: "Превышение скорости", vibration: "Вибрация (удар)", lowBattery: "Низкий заряд", offline: "Трекер офлайн", online: "Трекер онлайн", afterHours: "Ехала в нерабочее время", zoneEnter: "Въехал в зону «{{zone}}»", zoneExit: "Выехал из зоны «{{zone}}»" },
     playback: {
       start: "Воспроизвести",
       play: "Воспроизвести",

@@ -3978,6 +3978,11 @@ qilinmaydi va oyna «serverda yoqilmagan» deydi.
   bermaydi; tezlik — mashinaga 15 daqiqada bitta, ish vaqti — kuniga
   bitta (claim kaliti). Buzilish xronologiyaga HODISA bo'lib ham tushadi
   (`overspeed`, `afterHours` — ikkinchisini tracker emas, Cleanet yozadi).
+  **Tezlik oshdi — CHEGARA hodisaga muzlatiladi** (`vehicle_events.detail` =
+  o'sha paytdagi `speedLimit.kmh`); ekranda «43 km/soat · chegara 40
+  km/soat» (`overspeedText`, web va mobil). Hozirgi sozlamadan olinsa
+  chegara keyin o'zgarganda «43 · chegara 70» kabi zid yozuv chiqardi.
+  Chegarasi yozilmagan (eski / trackerning o'zi aytgan) hodisada faqat tezlik.
   Mobilda xabar bosilsa o'sha mashina ekrani ochiladi.
   Guard: `common/settings/vehicle-rules.spec.ts`.
 - **Oylik HISOBOT — kunlik YIG'INDIDAN** (`VehicleReportService`,

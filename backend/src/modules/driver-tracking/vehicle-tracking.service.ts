@@ -226,7 +226,10 @@ export class VehicleTrackingService {
         select: ['id', 'driverId'],
       })
     )?.driverId ?? null;
-    const record = (kind: 'overspeed' | 'afterHours') =>
+    // Tezlik oshganda — O'SHA paytdagi chegara ham yoziladi (`detail`): chegara
+    // keyin o'zgarsa eski hodisa yangi chegara bilan solishtirilib, «43 km/soat ·
+    // chegara 70» kabi bir-biriga zid yozuv chiqardi (foydalanuvchi topgan).
+    const record = (kind: 'overspeed' | 'afterHours', detail: string | null = null) =>
       this.eventRepo
         .createQueryBuilder()
         .insert()
@@ -238,13 +241,14 @@ export class VehicleTrackingService {
           lat: fix.lat,
           lng: fix.lng,
           speed: fix.speed,
+          detail,
         })
         .orIgnore()
         .execute();
     if (alerts.overspeedKmh != null) {
       const slot = Math.floor(fix.recordedAt.getTime() / OVERSPEED_NOTIFY_WINDOW_MS);
       if (await this.notifier.claim(companyId, `vehicleOverspeed:${vehicle.id}:${slot}`)) {
-        await record('overspeed');
+        await record('overspeed', String(rules.speedLimit.kmh));
         await this.notifier.overspeed(
           companyId,
           vehicle,

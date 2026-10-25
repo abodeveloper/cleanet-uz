@@ -16,6 +16,7 @@ import {
   formatPlate,
   liveRoute,
   nearestRoutePoint,
+  overspeedText,
   routeArrows,
   routeSegments,
   speedBand,
@@ -813,6 +814,14 @@ export function FleetMap({
               color: "#f59e0b",
               title: t(`vehicles.event.${ev.kind}`),
               lines: [hm(ev.at), placeOf({ lat: ev.lat, lng: ev.lng })],
+              badge: (() => {
+                const sp = overspeedText(t, {
+                  event: ev.kind,
+                  speed: ev.speed,
+                  detail: ev.detail,
+                });
+                return sp ? { text: sp, color: "#dc2626" } : null;
+              })(),
             }),
             { ...MAP_TIP, offset: [0, -10] },
           )

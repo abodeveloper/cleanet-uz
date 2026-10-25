@@ -49,6 +49,7 @@ import {
   playbackFrame,
   type PlaybackSpeed,
   collapseTimeline,
+  overspeedText,
   hiddenNotableCount,
   dayWorkSpan,
   deviceNeedsAttention,
@@ -264,7 +265,20 @@ export default function VehicleDetailScreen() {
           })),
           events: (h?.events ?? []).flatMap((e) =>
             e.lat != null && e.lng != null && ALERT_EVENTS.has(e.kind)
-              ? [{ lat: e.lat, lng: e.lng, tip: `${t(`vehicles.event.${e.kind}`)} · ${tashkentHm(e.at)}` }]
+              ? [
+                  {
+                    lat: e.lat,
+                    lng: e.lng,
+                    // «Tezlik oshdi» — qancha tezlikda (web kartasi bilan bir xil).
+                    tip: [
+                      t(`vehicles.event.${e.kind}`),
+                      tashkentHm(e.at),
+                      overspeedText(t, { event: e.kind, speed: e.speed, detail: e.detail }),
+                    ]
+                      .filter(Boolean)
+                      .join(' · '),
+                  },
+                ]
               : [],
           ),
           workshop: live?.company?.location ?? null,
@@ -630,6 +644,8 @@ function TimelineRow({ item }: { item: TimelineItem }) {
     tone = ALERT_EVENTS.has(item.event) ? 'warn' : 'muted';
     Icon = item.event === 'offline' ? WifiOff : AlertTriangle;
     title = t(`vehicles.event.${item.event}`);
+    const speed = overspeedText(t, item);
+    if (speed) chips.push({ text: speed, tone: 'danger' });
   }
   const iconColor = {
     trip: colors.primary,

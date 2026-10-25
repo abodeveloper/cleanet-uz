@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTimeline, collapseTimeline, hiddenNotableCount, vehiclePosition, dayWorkSpan } from './vehicle-timeline';
+import { buildTimeline, collapseTimeline, hiddenNotableCount, overspeedText, vehiclePosition, dayWorkSpan } from './vehicle-timeline';
 
 describe('vehiclePosition', () => {
   const last = { lat: 1, lng: 2, speed: 0, course: null, ignition: null, recordedAt: '2026-10-22T08:00:00Z' };
@@ -49,5 +49,20 @@ describe('dayWorkSpan', () => {
     ).toEqual({ from: '2026-10-25T03:05:00Z', to: '2026-10-25T13:40:00Z' });
     expect(dayWorkSpan({ trips: [] })).toBeNull();
     expect(dayWorkSpan(undefined)).toBeNull();
+  });
+});
+
+describe('overspeedText', () => {
+  const t = (key: string, p?: Record<string, string | number>) =>
+    `${key}|${Object.entries(p ?? {}).map(([k, v]) => `${k}=${v}`).join(',')}`;
+  it('chegara HODISA paytidagisi (detail), hozirgi sozlama emas', () => {
+    // 12 m/s ≈ 43 km/soat, o'sha paytda chegara 40 edi.
+    expect(overspeedText(t, { event: 'overspeed', speed: 12, detail: '40' })).toBe(
+      'vehicles.event.overspeedAt|speed=43,limit=40',
+    );
+  });
+  it('chegarasi yozilmagan hodisa — faqat tezlik; boshqa hodisa — null', () => {
+    expect(overspeedText(t, { event: 'overspeed', speed: 12, detail: null })).toBe('vehicles.playback.kmh|speed=43');
+    expect(overspeedText(t, { event: 'powerCut', speed: 12 })).toBeNull();
   });
 });

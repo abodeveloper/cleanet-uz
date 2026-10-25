@@ -26,6 +26,8 @@ export type TimelineItem =
       lng: number | null;
       /** Hudud hodisasida — hudud nomi (`vehicles.event.zoneEnter` → `{{zone}}`). */
       detail?: string | null;
+      /** Hodisa paytidagi tezlik, m/s (tezlik oshganda — qancha). */
+      speed?: number | null;
     }
   | ({ kind: 'engine' } & EngineCommand);
 
@@ -75,6 +77,7 @@ export function buildTimeline(
         lat: e.lat,
         lng: e.lng,
         detail: e.detail ?? null,
+        speed: e.speed ?? null,
       })),
     // Dvigatel buyruqlari — kim, nega va natija (yiqilgani ham: urinish izi).
     ...(day.engineCommands ?? []).map((c) => ({ kind: 'engine' as const, ...c })),
@@ -148,4 +151,25 @@ export const VEHICLE_HISTORY_DAYS = 30;
 export function shiftDay(key: string, days: number): string {
   const [y, m, d] = key.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+type Tr = (key: string, params?: Record<string, string | number>) => string;
+
+/**
+ * «Tezlik oshdi» hodisasi QANCHA tezlikda bo'lgani — «92 km/soat · chegara
+ * 80 km/soat». Chegara hodisaga O'SHA paytda yozilgan (`detail`), hozirgi
+ * sozlamadan EMAS: chegara keyin o'zgarsa «43 km/soat · chegara 70» kabi
+ * bir-biriga zid yozuv chiqardi (foydalanuvchi topgan). Chegarasi
+ * yozilmagan hodisada (eski yoki trackerning o'zi aytgan) — faqat tezlik.
+ */
+export function overspeedText(
+  t: Tr,
+  ev: { event: string; speed?: number | null; detail?: string | null },
+): string | null {
+  if (ev.event !== 'overspeed' || ev.speed == null) return null;
+  const kmh = Math.round(ev.speed * 3.6);
+  const limit = Number(ev.detail);
+  return Number.isFinite(limit) && limit > 0
+    ? t('vehicles.event.overspeedAt', { speed: kmh, limit })
+    : t('vehicles.playback.kmh', { speed: kmh });
 }

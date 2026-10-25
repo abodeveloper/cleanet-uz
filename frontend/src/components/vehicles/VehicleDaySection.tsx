@@ -32,6 +32,7 @@ import {
   vehicleDurationText,
   type TimelineItem,
   type VehicleDayHistory,
+  overspeedText,
   splitPlaceName,
   usePlaceNames,
 } from "@/modules/driver-tracking";
@@ -356,6 +357,7 @@ function TimelineRow({
     );
   }
   const alert = ALERT_EVENTS.has(item.event);
+  const speed = overspeedText(t, item);
   return (
     <Row
       at={item.at}
@@ -363,7 +365,14 @@ function TimelineRow({
       tone={alert ? "warn" : "muted"}
       time={hm(item.at)}
       title={t(`vehicles.event.${item.event}`)}
-    />
+    >
+      {speed ? (
+        <Chip tone="danger">
+          <Gauge className="size-3" />
+          {speed}
+        </Chip>
+      ) : null}
+    </Row>
   );
 }
 
