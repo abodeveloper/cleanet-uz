@@ -318,6 +318,145 @@ export class GeminiClient {
     return vec ?? null;
   }
 
+  /**
+   * Ovoz → matn. Inline audio (base64) + qisqa ko‘rsatma.
+   * Javob faqat transcript — izohsiz.
+   */
+  async transcribeAudio(input: {
+    apiKey: string;
+    model: string;
+    mimeType: string;
+    base64: string;
+    localeHint: string;
+  }): Promise<GeminiGenerateResult> {
+    const preferred = this.normalizeModel(input.model);
+    const available = await this.listGenerateModels(input.apiKey);
+    const candidates = this.buildCandidateModels(preferred, available);
+    if (candidates.length === 0) {
+      throw new ServiceUnavailableException(
+        'Gemini kaliti model ro‘yxatini bermadi. Kalitni qayta yarating.',
+      );
+    }
+
+    const prompt =
+      'Transcribe the speech in this audio to plain text. ' +
+      `${input.localeHint} ` +
+      'Return ONLY the transcript — no quotes, labels, or commentary. ' +
+      'If there is no speech, return an empty string.';
+
+    const tried: string[] = [];
+    const errors: string[] = [];
+    const deadline = Date.now() + MODEL_LOOP_BUDGET_MS;
+
+    for (const model of candidates) {
+      if (tried.length > 0 && Date.now() > deadline) {
+        errors.push('vaqt byudjeti tugadi');
+        break;
+      }
+      tried.push(model);
+      const attempt = await this.tryTranscribe({
+        apiKey: input.apiKey,
+        model,
+        mimeType: input.mimeType,
+        base64: input.base64,
+        prompt,
+      });
+      if (attempt.ok) {
+        if (model !== preferred) {
+          this.logger.warn(
+            `Gemini STT: "${preferred}" ishlamadi, ishlagan: "${model}"`,
+          );
+        }
+        return { text: attempt.text, model, tried };
+      }
+      const short = `${model}: ${attempt.status} ${this.shortMsg(attempt.message)}`;
+      errors.push(short);
+      this.logger.warn(`Gemini STT xato — ${short}`);
+      if (attempt.status === 401 || attempt.status === 403) {
+        throw new ServiceUnavailableException(
+          'Gemini API kaliti noto‘g‘ri yoki ruxsat yo‘q.',
+        );
+      }
+    }
+
+    throw new ServiceUnavailableException(
+      `Ovozni matnga aylantirib bo‘lmadi. ${errors.slice(0, 3).join(' | ')}`,
+    );
+  }
+
+  private async tryTranscribe(input: {
+    apiKey: string;
+    model: string;
+    mimeType: string;
+    base64: string;
+    prompt: string;
+  }): Promise<
+    { ok: true; text: string } | { ok: false; status: number; message: string }
+  > {
+    const model = encodeURIComponent(input.model);
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(input.apiKey)}`;
+
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: 'POST',
+        signal: AbortSignal.timeout(TIMEOUT_GENERATE),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                {
+                  inlineData: {
+                    mimeType: input.mimeType,
+                    data: input.base64,
+                  },
+                },
+                { text: input.prompt },
+              ],
+            },
+          ],
+          generationConfig: {
+            temperature: 0,
+            maxOutputTokens: 1024,
+          },
+        }),
+      });
+    } catch (err) {
+      const timedOut = this.isTimeout(err);
+      return {
+        ok: false,
+        status: 0,
+        message: timedOut ? 'Vaqt tugadi (timeout)' : 'Tarmoq xatosi',
+      };
+    }
+
+    const raw = (await response.json().catch(() => null)) as
+      | (GeminiErrorBody & {
+          candidates?: Array<{
+            content?: { parts?: Array<{ text?: string }> };
+          }>;
+        })
+      | null;
+
+    if (!response.ok) {
+      return {
+        ok: false,
+        status: response.status,
+        message: raw?.error?.message || response.statusText,
+      };
+    }
+
+    const text = (raw?.candidates?.[0]?.content?.parts ?? [])
+      .map((p) => p.text || '')
+      .join('')
+      .trim();
+
+    // Bo‘sh audio — muvaffaqiyat (bo‘sh matn), model xatosi emas.
+    return { ok: true, text };
+  }
+
   private async tryGenerate(
     input: GeminiGenerateInput,
   ): Promise<

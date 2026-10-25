@@ -12170,14 +12170,26 @@ export const uzLatn = {
     },
     healthPrompt: 'Biznesimda qayerda kamchilik bor? To‘liq tahlil qilib ber.',
     title: 'AI yordamchi',
-    subtitle: 'Tizim haqida savol bering',
+    subtitle: 'Yozing yoki gapiring',
     open: 'AI yordamchini ochish',
     close: 'Yopish',
     welcome:
-      'Savol yozing — sahifa qanday ishlashini tushuntiraman yoki korxonangizdagi hozirgi raqamlarni aytaman.',
-    placeholder: 'Savolingizni yozing...',
+      'Savol yozing yoki mikrofonni bosing — sahifani tushuntiraman yoki korxonangizdagi hozirgi raqamlarni aytaman.',
+    placeholder: 'Savolingizni yozing yoki gapiring…',
     send: 'Yuborish',
     thinking: 'Javob tayyorlanmoqda...',
+    voice: {
+      start: 'Ovozli savol',
+      stop: 'Yozishni to‘xtatish',
+      cancel: 'Bekor',
+      listening: 'Gapiring…',
+      transcribing: 'Matnga aylantirilmoqda…',
+      hint: 'Mikrofon — gapirib savol berish (keyin matnni tekshirib yuborasiz).',
+      micDenied: 'Mikrofon ruxsati berilmadi. Brauzer sozlamasidan yoqing.',
+      tooShort: 'Juda qisqa yozuv. Qayta gapiring.',
+      empty: 'Nutq aniqlanmadi. Qayta urinib ko‘ring.',
+      failed: 'Ovozni matnga aylantirib bo‘lmadi. Keyinroq qayta urinib ko‘ring.',
+    },
     linksTitle: 'Ochish',
     newChat: 'Yangi suhbat',
     history: 'Suhbatlar',
@@ -12206,7 +12218,7 @@ export const uzLatn = {
       eyebrow: 'Xodim yordamchisi',
       title: 'AI yordamchi nima qila oladi',
       lead:
-        'Bu chat tizim qo‘llanmasi emas, xodim yordamchisi: sahifani tushuntiradi va ruxsatingizdagi jonli ma’lumotni o‘qiydi. Buyurtma yozmaydi, to‘lov olmaydi, sozlamani o‘zgartirmaydi.',
+        'Bu chat tizim qo‘llanmasi emas, xodim yordamchisi: sahifani tushuntiradi, ruxsatingizdagi jonli ma’lumotni o‘qiydi va ba’zi amallarni taklif qiladi (bajarish — sizning tasdig‘ingiz bilan). Ovozli savol ham mumkin.',
       askCta: 'Maydonga',
       examplesTitle: 'Savol tanlang',
       examplesHint:
@@ -12214,7 +12226,7 @@ export const uzLatn = {
       limitsTitle: 'Cheklovlar',
       limits: {
         noActions:
-          'Amal bajarmaydi — faqat o‘qiydi va tushuntiradi.',
+          'O‘zi hech narsani o‘zgartirmaydi. Amal taklif qilsa — «Bajarish»ni siz bosasiz.',
         phoneMasked:
           'Telefon bo‘yicha qidirish mumkin (admin/kassir/operator). Javobda to‘liq raqam chiqmaydi, faqat ***4567.',
         numbersFromErp:

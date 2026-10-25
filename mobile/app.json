@@ -20,6 +20,7 @@
       "infoPlist": {
         "NSCameraUsageDescription": "Qisqa ID ni skanerlash va nuqsonli buyum uchun dalil rasmini olish uchun kamera kerak",
         "NSPhotoLibraryUsageDescription": "Dalil rasmini tanlash uchun galereyaga kirish kerak",
+        "NSMicrophoneUsageDescription": "AI yordamchiga ovozli savol berish uchun mikrofon kerak",
         "NSLocationWhenInUseUsageDescription": "Mijoz manzilini joriy joylashuv orqali belgilash uchun",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Haydovchi buyurtma bilan yo'lda bo'lganda joyingiz korxonaga yuboriladi — ekran o'chiq bo'lsa ham. Qolgan vaqtda kuzatilmaydi.",
         "UIBackgroundModes": [
@@ -40,7 +41,8 @@
         "ACCESS_FINE_LOCATION",
         "ACCESS_BACKGROUND_LOCATION",
         "FOREGROUND_SERVICE",
-        "FOREGROUND_SERVICE_LOCATION"
+        "FOREGROUND_SERVICE_LOCATION",
+        "RECORD_AUDIO"
       ],
       "package": "uz.cleanet.app"
     },
@@ -61,6 +63,12 @@
       "expo-secure-store",
       "expo-font",
       "expo-splash-screen",
+      [
+        "expo-av",
+        {
+          "microphonePermission": "AI yordamchiga ovozli savol berish uchun mikrofon kerak"
+        }
+      ],
       [
         "expo-image-picker",
         {

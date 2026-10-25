@@ -1,6 +1,22 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  Get,
+  Post,
+  Query,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
+import { memoryStorage } from 'multer';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums';
@@ -13,6 +29,18 @@ import {
 import { AssistantActionService } from './actions/assistant-action.service';
 import { AiAssistantLogsQueryDto } from './dto/ai-assistant-logs-query.dto';
 
+const ASSISTANT_ROLES = [
+  UserRole.SUPER_ADMIN,
+  UserRole.COMPANY_ADMIN,
+  UserRole.MANAGER,
+  UserRole.OPERATOR,
+  UserRole.CASHIER,
+  UserRole.DRIVER,
+  UserRole.WASHER,
+  UserRole.PACKAGER,
+  UserRole.ON_SITE_WASHER,
+] as const;
+
 @ApiTags('AI yordamchi')
 @ApiBearerAuth()
 @Controller('ai/assistant')
@@ -24,20 +52,38 @@ export class AiAssistantController {
 
   @Post('ask')
   @Throttle({ default: { ttl: 60_000, limit: 20 } })
-  @Roles(
-    UserRole.SUPER_ADMIN,
-    UserRole.COMPANY_ADMIN,
-    UserRole.MANAGER,
-    UserRole.OPERATOR,
-    UserRole.CASHIER,
-    UserRole.DRIVER,
-    UserRole.WASHER,
-    UserRole.PACKAGER,
-    UserRole.ON_SITE_WASHER,
-  )
+  @Roles(...ASSISTANT_ROLES)
   @ApiOperation({ summary: 'AI yordamchidan savol so‘rash' })
   ask(@Body() dto: AskAssistantDto, @CurrentUser() user: AuthUser) {
     return this.assistant.ask(dto, user);
+  }
+
+  @Post('transcribe')
+  @Throttle({ default: { ttl: 60_000, limit: 12 } })
+  @Roles(...ASSISTANT_ROLES)
+  @ApiOperation({ summary: 'Ovoz yozuvini matnga aylantirish (mikrofon)' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        audio: { type: 'string', format: 'binary' },
+        locale: { type: 'string' },
+      },
+      required: ['audio'],
+    },
+  })
+  @UseInterceptors(
+    FileInterceptor('audio', {
+      storage: memoryStorage(),
+      limits: { fileSize: 4 * 1024 * 1024 },
+    }),
+  )
+  transcribe(
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Body('locale') locale: string | undefined,
+  ) {
+    return this.assistant.transcribe(file, locale);
   }
 
   /**

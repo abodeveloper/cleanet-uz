@@ -6,6 +6,7 @@ import {
   History,
   Loader2,
   Maximize2,
+  Mic,
   Minimize2,
   Send,
   Sparkles,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { getAssistantPages, useAskAssistant } from '@/modules/ai-assistant';
+import { useAssistantVoice } from '@/modules/ai-assistant/use-assistant-voice';
 import {
   useCompanyPermissions,
   useCompanyAllowedActions,
@@ -36,10 +38,12 @@ import {
 import { AiAssistantHelpPanel } from '@/components/ai/AiAssistantHelpPanel';
 import { AssistantMessageBody } from '@/components/ai/AssistantMessageBody';
 import { AssistantActionCard } from '@/components/ai/AssistantActionCard';
+import { AssistantVoiceButton } from '@/components/ai/AssistantVoiceButton';
 import { MobileBottomSheet } from '@/components/common/MobileBottomSheet';
 import { Button } from '@/components/ui/button';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { cn } from '@/lib/utils';
+import { appToast } from '@/lib/app-toast';
 
 function formatThreadTime(
   ts: number,
@@ -168,12 +172,32 @@ export function AiAssistantWidget() {
     }, 40);
   };
 
-  const fillDraft = (text: string) => {
+  const fillDraft = useCallback((text: string) => {
     const next = text.trim();
     if (!next) return;
     setInput(next);
     focusDraft(next);
-  };
+  }, []);
+
+  const voice = useAssistantVoice(locale, (text) => {
+    fillDraft(text);
+  });
+
+  const voiceError = voice.error;
+  const clearVoiceError = voice.clearError;
+  useEffect(() => {
+    if (!voiceError) return;
+    const key =
+      voiceError === 'micDenied'
+        ? 'assistant.voice.micDenied'
+        : voiceError === 'tooShort'
+          ? 'assistant.voice.tooShort'
+          : voiceError === 'empty'
+            ? 'assistant.voice.empty'
+            : 'assistant.voice.failed';
+    appToast.error(t(key));
+    clearVoiceError();
+  }, [voiceError, clearVoiceError, t]);
 
   useEffect(() => {
     if (helpOpen) return;
@@ -181,8 +205,7 @@ export function AiAssistantWidget() {
     if (!draft) return;
     pendingDraftRef.current = null;
     fillDraft(draft);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [helpOpen]);
+  }, [helpOpen, fillDraft]);
 
   const send = async (text: string) => {
     const message = text.trim();
@@ -383,9 +406,17 @@ export function AiAssistantWidget() {
         <>
           {messages.length === 0 && (
             <div className="space-y-3">
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                {t('assistant.welcome')}
-              </p>
+              <div className="rounded-xl border border-border/70 bg-muted/25 px-3 py-3">
+                <p className="text-sm leading-relaxed text-foreground">
+                  {t('assistant.welcome')}
+                </p>
+                {voice.supported && (
+                  <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <Mic className="size-3.5 shrink-0 text-primary" />
+                    {t('assistant.voice.hint')}
+                  </p>
+                )}
+              </div>
               <div className="flex flex-col gap-1.5">
                 {starters.map((id) => {
                   const prompt = t(
@@ -396,7 +427,7 @@ export function AiAssistantWidget() {
                       key={id}
                       type="button"
                       onClick={() => fillDraft(prompt)}
-                      className="rounded-lg border border-border/80 bg-background px-2.5 py-2.5 text-left text-xs leading-snug text-foreground transition-colors hover:bg-muted/60 sm:py-2"
+                      className="rounded-lg border border-border/80 bg-background px-2.5 py-2.5 text-left text-xs leading-snug text-foreground transition-colors hover:border-primary/30 hover:bg-muted/60 sm:py-2"
                     >
                       {prompt}
                     </button>
@@ -464,52 +495,102 @@ export function AiAssistantWidget() {
     </div>
   );
 
+  const voiceBusy =
+    voice.phase === 'recording' || voice.phase === 'transcribing';
+
   const chatComposer = (
-    <form
-      className="flex items-end gap-2 border-t border-border/70 bg-card p-2.5 sm:p-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void send(input);
-      }}
-    >
-      <div className="min-w-0 flex-1 rounded-xl border border-input bg-background shadow-sm focus-within:ring-2 focus-within:ring-ring/40">
-        <textarea
-          ref={inputRef}
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          rows={1}
-          maxLength={1000}
-          placeholder={t('assistant.placeholder')}
-          className={cn(
-            'block w-full resize-none border-0 bg-transparent px-3 py-2.5 text-base leading-snug',
-            'placeholder:text-muted-foreground focus-visible:outline-none sm:text-sm',
-          )}
-          style={{
-            minHeight: COMPOSER_MIN_HEIGHT,
-            maxHeight: COMPOSER_MAX_HEIGHT,
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault();
-              void send(input);
-            }
-          }}
-        />
-      </div>
-      <Button
-        type="submit"
-        size="icon"
-        className="size-11 shrink-0 rounded-xl sm:size-10"
-        disabled={!input.trim() || ask.isPending}
-        aria-label={t('assistant.send')}
+    <div className="border-t border-border/70 bg-card">
+      {voice.phase === 'recording' && (
+        <div className="flex items-center gap-2 border-b border-destructive/20 bg-destructive/8 px-3 py-1.5 text-xs text-destructive">
+          <span className="relative flex size-2">
+            <span className="absolute inline-flex size-full animate-ping rounded-full bg-destructive opacity-60" />
+            <span className="relative inline-flex size-2 rounded-full bg-destructive" />
+          </span>
+          <span className="flex-1 font-medium">{t('assistant.voice.listening')}</span>
+          <button
+            type="button"
+            className="font-medium underline-offset-2 hover:underline"
+            onClick={() => void voice.cancel()}
+          >
+            {t('assistant.voice.cancel')}
+          </button>
+        </div>
+      )}
+      {voice.phase === 'transcribing' && (
+        <div className="flex items-center gap-2 border-b border-border/60 bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">
+          <Loader2 className="size-3.5 animate-spin text-primary" />
+          {t('assistant.voice.transcribing')}
+        </div>
+      )}
+      <form
+        className="flex items-end gap-2 p-2.5 sm:p-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (voiceBusy) return;
+          void send(input);
+        }}
       >
-        {ask.isPending ? (
-          <Loader2 className="size-4 animate-spin" />
-        ) : (
-          <Send className="size-4" />
-        )}
-      </Button>
-    </form>
+        <AssistantVoiceButton
+          phase={voice.phase}
+          elapsedMs={voice.elapsedMs}
+          disabled={ask.isPending}
+          labelStart={t('assistant.voice.start')}
+          labelStop={t('assistant.voice.stop')}
+          labelBusy={t('assistant.voice.transcribing')}
+          onToggle={() => void voice.toggle()}
+          onCancel={() => void voice.cancel()}
+        />
+        <div
+          className={cn(
+            'min-w-0 flex-1 rounded-xl border bg-background shadow-sm focus-within:ring-2 focus-within:ring-ring/40',
+            voice.phase === 'recording'
+              ? 'border-destructive/40'
+              : 'border-input',
+          )}
+        >
+          <textarea
+            ref={inputRef}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            rows={1}
+            maxLength={1000}
+            disabled={voiceBusy}
+            placeholder={
+              voice.phase === 'recording'
+                ? t('assistant.voice.listening')
+                : t('assistant.placeholder')
+            }
+            className={cn(
+              'block w-full resize-none border-0 bg-transparent px-3 py-2.5 text-base leading-snug',
+              'placeholder:text-muted-foreground focus-visible:outline-none disabled:opacity-60 sm:text-sm',
+            )}
+            style={{
+              minHeight: COMPOSER_MIN_HEIGHT,
+              maxHeight: COMPOSER_MAX_HEIGHT,
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                if (!voiceBusy) void send(input);
+              }
+            }}
+          />
+        </div>
+        <Button
+          type="submit"
+          size="icon"
+          className="size-11 shrink-0 rounded-xl sm:size-10"
+          disabled={!input.trim() || ask.isPending || voiceBusy}
+          aria-label={t('assistant.send')}
+        >
+          {ask.isPending ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <Send className="size-4" />
+          )}
+        </Button>
+      </form>
+    </div>
   );
 
   return (

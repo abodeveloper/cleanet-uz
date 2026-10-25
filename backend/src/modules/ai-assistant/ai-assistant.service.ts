@@ -1,4 +1,8 @@
-import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import type { AiAssistantLogsQueryDto } from './dto/ai-assistant-logs-query.dto';
@@ -397,6 +401,95 @@ ${dto.message.trim()}
       all = [...all, ...(await this.dataTools.executeAll(user, next))];
     }
     return all;
+  }
+
+  /** Ovoz yozuvini matnga aylantirish (AI composer mikrofoni). */
+  async transcribe(
+    file: Express.Multer.File | undefined,
+    locale?: string,
+  ): Promise<{ text: string; model: string }> {
+    if (!file?.buffer?.length) {
+      throw new BadRequestException('Ovoz fayli yuborilmadi.');
+    }
+    // ~1 daqiqa webm/m4a uchun yetarli; kattaroq — keraksiz xarajat.
+    const maxBytes = 4 * 1024 * 1024;
+    if (file.size > maxBytes || file.buffer.length > maxBytes) {
+      throw new BadRequestException(
+        'Ovoz juda uzun. Qisqaroq gapiring (1 daqiqadan kam).',
+      );
+    }
+
+    const mimeType = this.normalizeAudioMime(file.mimetype, file.originalname);
+    if (!mimeType) {
+      throw new BadRequestException(
+        'Bu format qo‘llab-quvvatlanmaydi. WebM, MP4, OGG yoki WAV yuboring.',
+      );
+    }
+
+    const config = await this.platform.getGeminiConfig();
+    if (!config.apiKey) {
+      throw new ServiceUnavailableException(
+        'AI yordamchi sozlanmagan. Super admin Gemini API kalitini kiritsin.',
+      );
+    }
+
+    const result = await this.gemini.transcribeAudio({
+      apiKey: config.apiKey,
+      model: config.model,
+      mimeType,
+      base64: file.buffer.toString('base64'),
+      localeHint: this.transcribeLocaleHint(locale),
+    });
+
+    return { text: result.text, model: result.model };
+  }
+
+  private normalizeAudioMime(
+    raw: string | undefined,
+    filename?: string,
+  ): string | null {
+    const mime = (raw || '').split(';')[0].trim().toLowerCase();
+    const allowed = new Set([
+      'audio/webm',
+      'audio/ogg',
+      'audio/mp4',
+      'audio/mpeg',
+      'audio/mp3',
+      'audio/wav',
+      'audio/x-wav',
+      'audio/aac',
+      'audio/m4a',
+      'audio/x-m4a',
+      'video/webm', // ba’zi brauzerlar webm audio uchun shu MIME yuboradi
+    ]);
+    if (mime && allowed.has(mime)) {
+      if (mime === 'video/webm') return 'audio/webm';
+      if (mime === 'audio/x-wav') return 'audio/wav';
+      if (mime === 'audio/mp3') return 'audio/mpeg';
+      if (mime === 'audio/x-m4a' || mime === 'audio/m4a') return 'audio/mp4';
+      return mime;
+    }
+    const name = (filename || '').toLowerCase();
+    if (name.endsWith('.webm')) return 'audio/webm';
+    if (name.endsWith('.ogg') || name.endsWith('.opus')) return 'audio/ogg';
+    if (name.endsWith('.m4a') || name.endsWith('.mp4')) return 'audio/mp4';
+    if (name.endsWith('.mp3')) return 'audio/mpeg';
+    if (name.endsWith('.wav')) return 'audio/wav';
+    return null;
+  }
+
+  private transcribeLocaleHint(locale?: string): string {
+    const loc = (locale || 'uz-latn').toLowerCase();
+    if (loc.startsWith('uz-cyrl') || loc.includes('cyrl')) {
+      return 'Prefer Uzbek in Cyrillic script if the speaker used Uzbek.';
+    }
+    if (loc.startsWith('ru')) {
+      return 'Prefer Russian if the speaker used Russian.';
+    }
+    if (loc.startsWith('en')) {
+      return 'Prefer English if the speaker used English.';
+    }
+    return 'Prefer Uzbek in Latin script if the speaker used Uzbek.';
   }
 
   async testConnection() {

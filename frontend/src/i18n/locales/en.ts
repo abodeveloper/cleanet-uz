@@ -12097,14 +12097,26 @@ export const en: TranslationSchema = {
     },
     healthPrompt: 'Where are the weak spots in my business? Give me a full analysis.',
     title: 'AI assistant',
-    subtitle: 'Ask about the system',
+    subtitle: 'Type or speak',
     open: 'Open AI assistant',
     close: 'Close',
     welcome:
-      'Ask a question — I will explain this page or read live numbers from your company.',
-    placeholder: 'Type your question...',
+      'Ask a question or tap the mic — I will explain this page or read live numbers from your company.',
+    placeholder: 'Type or speak your question…',
     send: 'Send',
     thinking: 'Preparing an answer...',
+    voice: {
+      start: 'Voice question',
+      stop: 'Stop recording',
+      cancel: 'Cancel',
+      listening: 'Listening…',
+      transcribing: 'Converting to text…',
+      hint: 'Mic — ask by voice (review the text, then send).',
+      micDenied: 'Microphone permission denied. Enable it in browser settings.',
+      tooShort: 'Recording too short. Try again.',
+      empty: 'No speech detected. Please try again.',
+      failed: 'Could not convert speech to text. Try again later.',
+    },
     linksTitle: 'Open',
     newChat: 'New chat',
     history: 'Chats',
@@ -12132,14 +12144,15 @@ export const en: TranslationSchema = {
       eyebrow: 'Staff helper',
       title: 'What the AI assistant can do',
       lead:
-        'This is a staff helper, not a generic FAQ: it explains the screen and reads live data within your permissions. It does not create orders, take payments, or change settings.',
+        'This is a staff helper, not a generic FAQ: it explains the screen, reads live data within your permissions, and can suggest actions (you confirm before anything runs). Voice questions are supported.',
       askCta: 'To input',
       examplesTitle: 'Pick a question',
       examplesHint:
         'The question is placed in the input. Fill in a number or name if needed, then send.',
       limitsTitle: 'Limits',
       limits: {
-        noActions: 'It never changes data — it only reads and explains.',
+        noActions:
+          'It never changes data by itself. If it suggests an action, you tap «Do it».',
         phoneMasked:
           'Phone lookup is allowed (admin/cashier/operator). The full number is not shown in the answer, only ***4567.',
         numbersFromErp:

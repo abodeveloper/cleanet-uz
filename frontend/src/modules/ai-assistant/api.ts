@@ -82,6 +82,11 @@ export interface AiAssistantLogStats {
  */
 const ASK_TIMEOUT_MS = 90_000;
 
+export interface TranscribeResponse {
+  text: string;
+  model: string;
+}
+
 export const aiAssistantApi = {
   ask: (data: AskAssistantPayload) =>
     api
@@ -89,6 +94,26 @@ export const aiAssistantApi = {
         timeout: ASK_TIMEOUT_MS,
       })
       .then((r) => r.data),
+
+  /** Ovoz → matn. FormData: `audio` + ixtiyoriy `locale`. */
+  transcribe: (blob: Blob, locale?: string) => {
+    const form = new FormData();
+    const ext = blob.type.includes('mp4')
+      ? 'm4a'
+      : blob.type.includes('ogg')
+        ? 'ogg'
+        : blob.type.includes('wav')
+          ? 'wav'
+          : 'webm';
+    form.append('audio', blob, `voice.${ext}`);
+    if (locale) form.append('locale', locale);
+    return api
+      .post<TranscribeResponse>('/ai/assistant/transcribe', form, {
+        timeout: 45_000,
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      .then((r) => r.data);
+  },
 
   confirmAction: (token: string) =>
     api
