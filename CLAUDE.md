@@ -4231,7 +4231,9 @@ Foydalanuvchi: «strelkadan keyin xunuk», «Qayta ko'rish yaxshi qurilmagan»,
   sariq «Yangilanmayapti»). Boshlang'ich sig'dirish faqat MASHINALARGA —
   sex boshqa shaharda bo'lsa xarita butun mamlakatga sig'ib, mashinalar
   nuqtaga aylanardi. 11-masshtabdan kichikda raqam yozilmaydi (yonma-yon
-  mashinalar ustma-ust tushardi), tanlangan mashinada doim.
+  mashinalar ustma-ust tushardi), tanlangan mashinada doim. Mobil
+  `FleetMapView` ham AYNAN shunday (WebView ichida doimiy `markers`,
+  `glide`, `lowzoom` sinfi).
 - **Hover — o'zimizning KARTA** (`vehicle-tip` sinfi, `index.css`): nom va
   raqam lavhasi, holat rangli nuqtali belgida (jadval ohangi), ikonkali
   qatorlar — joy (ko'cha qalin, mahalla kulrang), haydovchi, batareya
