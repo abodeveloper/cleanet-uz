@@ -59,13 +59,26 @@ export class GeocodeService {
 
     const yandexKey = await this.yandexApiKey();
     if (yandexKey) {
-      const fromYandex = await this.searchWithProvider('yandex', key, () =>
-        this.fetchYandexSearch(key, yandexKey),
-      );
-      if (fromYandex.length > 0) return fromYandex;
-      this.logger.warn(
-        `Yandex geocode bo‘sh/xato — Nominatim zaxira («${key.slice(0, 40)}»)`,
-      );
+      // Yandex (joy/manzil) + Nominatim (ko‘cha/uy) — birga.
+      // Faqat Yandex qaytsa: mahalla topilib, uy raqami yo‘qolib qolardi
+      // (ilgari sof Nominatim topgan edi).
+      return this.searchWithProvider('yandex', key, async () => {
+        const [fromYandex, fromNominatim] = await Promise.all([
+          this.fetchYandexSearch(key, yandexKey),
+          this.enqueue(() => this.fetchNominatimSearch(key)),
+        ]);
+        const merged = mergeYandexHits(
+          fromYandex,
+          fromNominatim,
+          SEARCH_LIMIT,
+        );
+        if (merged.length === 0) {
+          this.logger.warn(
+            `Yandex+Nominatim bo‘sh («${key.slice(0, 40)}»)`,
+          );
+        }
+        return merged;
+      });
     }
 
     return this.searchWithProvider('nominatim', key, () =>
@@ -221,14 +234,16 @@ export class GeocodeService {
     q: string,
     apiKey: string,
   ): Promise<GeocodeHit[]> {
+    // ru_RU — O‘zbekistonda ko‘cha indeksi ko‘pincha ruscha;
+    // rspn=0 — bbox tashqarisini ham qidiradi (uy/ko‘cha yo‘qolib qolmasin).
     const params = new URLSearchParams({
       apikey: apiKey,
       geocode: q,
       format: 'json',
       results: String(SEARCH_LIMIT),
-      lang: 'uz_UZ',
+      lang: 'ru_RU',
       bbox: UZ_BBOX,
-      rspn: '1',
+      rspn: '0',
     });
     return this.fetchYandexGeocodeHttp(params);
   }
