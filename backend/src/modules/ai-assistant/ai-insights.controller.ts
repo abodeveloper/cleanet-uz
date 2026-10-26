@@ -16,6 +16,7 @@ import { UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { businessDateKey } from '../../common/utils/business-time.util';
 import { BusinessStatsService } from './analytics/business-stats.service';
+import { BusinessForecastService } from './analytics/business-forecast.service';
 import {
   type BusinessDay,
   type PeriodSummary,
@@ -44,7 +45,20 @@ export class AiInsightsController {
   constructor(
     private readonly findings: BusinessFindingsService,
     private readonly stats: BusinessStatsService,
+    private readonly forecasts: BusinessForecastService,
   ) {}
+
+  /** Keyingi 7 / 30 kun: buyurtmalar va (faqat rahbarga) tushum. */
+  @Get('forecast')
+  @ApiOperation({ summary: 'Buyurtma va tushum prognozi (oraliq bilan)' })
+  forecast(@CurrentUser() user: AuthUser) {
+    if (!user.companyId) throw new BadRequestException('Korxona aniqlanmadi');
+    const money = (HEALTH_AREAS_BY_ROLE[user.role] ?? []).includes('money');
+    return this.forecasts.forecast(
+      user.companyId,
+      money ? ['ordersCreated', 'revenue'] : ['ordersCreated'],
+    );
+  }
 
   @Get('findings')
   @ApiOperation({

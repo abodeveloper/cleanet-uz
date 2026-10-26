@@ -1046,6 +1046,20 @@ export const en: TranslationSchema = {
     },
   },
   insights: {
+    forecast: {
+      title: 'Forecast',
+      description: 'Based on the weekly pattern and recent months’ trend. The range has 80% probability.',
+      notEnough: 'A forecast needs at least {{weeks}} weeks of history — there are {{days}} days now.',
+      orders: '{{count}}',
+      about: '≈ {{value}}',
+      rangeLine: 'Range: {{range}} · same past days: {{actual}}',
+      next7: 'Next 7 days',
+      next30: 'Next 30 days',
+      metric: {
+        ordersCreated: 'New orders',
+        revenue: 'Revenue',
+      },
+    },
     title: 'Insights',
     description: 'How the business is doing: problems, key metrics and change versus the previous period.',
     askAi: 'Ask AI for analysis',

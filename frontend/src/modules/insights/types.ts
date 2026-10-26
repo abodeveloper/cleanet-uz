@@ -70,3 +70,17 @@ export const HEALTH_RULE_KEYS = [
   'revenueDropPct',
   'oldDebtPct',
 ] as const satisfies ReadonlyArray<keyof HealthRules>;
+
+export type ForecastRange = { value: number; low: number; high: number };
+
+export interface InsightsForecast {
+  historyDays: number;
+  minDays: number;
+  metrics: Array<{
+    metric: 'ordersCreated' | 'revenue';
+    week: ForecastRange;
+    month: ForecastRange;
+    lastWeek: number;
+    lastMonth: number;
+  }>;
+}

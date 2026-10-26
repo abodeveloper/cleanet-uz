@@ -21,6 +21,7 @@ export const queryKeys = {
     findings: ['insights', 'findings'] as const,
     kpi: ['insights', 'kpi'] as const,
     rules: ['insights', 'rules'] as const,
+    forecast: ['insights', 'forecast'] as const,
   },
   telephony: {
     settings: ['telephony', 'settings'] as const,

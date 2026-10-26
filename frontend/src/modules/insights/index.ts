@@ -3,6 +3,7 @@ export {
   useAcknowledgeFinding,
   useHealthRules,
   useInsightFindings,
+  useInsightsForecast,
   useInsightsKpi,
   useSaveHealthRules,
 } from './hooks';
@@ -20,6 +21,8 @@ export {
   type InsightFinding,
   type InsightSeverity,
   type InsightSummary,
+  type InsightsForecast,
+  type ForecastRange,
   type InsightsKpi,
   type ThresholdPair,
 } from './types';

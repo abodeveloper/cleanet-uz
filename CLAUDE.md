@@ -157,6 +157,15 @@ tushadi va ertasi kuni o'zi yopiladi; ko'rsatkichlar olinmasa — «yiqilgan
 tekshiruv», ochiq topilma yopilmaydi. Yangi metrika qo'shsang
 `notif.fmt.healthFinding.anomaly_<metric>` ni to'rt tilda yoz (guard).
 
+**Prognoz** (`analytics/forecast-rules.ts`, servis `business-forecast.service.ts`,
+`GET /ai/insights/forecast`). Holt-Winters: additiv, haftalik mavsum (7),
+so'ndirilgan trend (φ 0.9 — 30 kunga chiziq cho'zilmasin), α/γ kichik
+to'rdan bir qadamli xato bo'yicha tanlanadi. Bitta raqam emas — 80%
+ORALIQ (σ·√H) va yonida o'tgan shuncha kunning haqiqati. Tarix
+(korxonaning birinchi faol kunidan) 56 kundan kam yoki hammasi nol —
+prognoz YO'Q va ekran sababini aytadi. Buyurtmalar — rahbar va menejer,
+tushum — faqat rahbar. UI: «Tahlil» dagi `InsightsForecastCard`.
+
 ## AI yordamchi — biznes TAHLILI (muammoni qoida topadi, model emas)
 
 «Qayerda kamchilik bor?» kabi savolga AI ilgari raqamsiz javob berardi:

@@ -27,6 +27,7 @@ import {
   segmentTabsCountBadge,
 } from '@/components/common';
 import { HealthRulesDialog } from '@/components/insights/HealthRulesDialog';
+import { InsightsForecastCard } from '@/components/insights/InsightsForecastCard';
 import { InsightFindingCard } from '@/components/insights/InsightFindingCard';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -165,6 +166,8 @@ export function InsightsPage() {
           showMoney={isOwner}
         />
       )}
+
+      <InsightsForecastCard />
 
       <Tabs value={section} onValueChange={(v) => setSection(v as Section)}>
         <div className={segmentTabsShell}>

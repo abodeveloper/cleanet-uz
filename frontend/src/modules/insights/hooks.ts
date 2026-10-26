@@ -28,6 +28,15 @@ export function useInsightsKpi(from: string, to: string) {
   });
 }
 
+export function useInsightsForecast() {
+  return useQuery({
+    queryKey: queryKeys.insights.forecast,
+    queryFn: insightsApi.forecast,
+    // Prognoz kunlik ma'lumotdan — kun ichida o'zgarmaydi.
+    staleTime: 30 * 60 * 1000,
+  });
+}
+
 export function useHealthRules(enabled = true) {
   return useQuery({
     queryKey: queryKeys.insights.rules,

@@ -23,6 +23,7 @@ import { BusinessFinding } from '../../entities/business-finding.entity';
 import { BusinessFindingsService } from './health/business-findings.service';
 import { AiInsightsController } from './ai-insights.controller';
 import { BusinessStatsService } from './analytics/business-stats.service';
+import { BusinessForecastService } from './analytics/business-forecast.service';
 import { KnowledgeRetrieverService } from './knowledge-retriever.service';
 import { CompanyRulesRetrieverService } from './company-rules-retriever.service';
 import { AssistantDataToolsService } from './tools/assistant-data-tools.service';
@@ -96,6 +97,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     LlmClient,
     AiUsageService,
     BusinessStatsService,
+    BusinessForecastService,
     BusinessFindingsService,
     KnowledgeRetrieverService,
     CompanyRulesRetrieverService,

@@ -1046,6 +1046,20 @@ export const uzCyrl: TranslationSchema = {
     },
   },
   insights: {
+    forecast: {
+      title: 'Прогноз',
+      description: 'Ҳафта кунлари нақши ва сўнгги ойлар трендидан. Оралиқ — 80% эҳтимол билан.',
+      notEnough: 'Прогноз учун камида {{weeks}} ҳафталик тарих керак — ҳозир {{days}} кун бор.',
+      orders: '{{count}} та',
+      about: '≈ {{value}}',
+      rangeLine: 'Оралиқ: {{range}} · ўтган шунча кунда: {{actual}}',
+      next7: 'Кейинги 7 кун',
+      next30: 'Кейинги 30 кун',
+      metric: {
+        ordersCreated: 'Янги буюртмалар',
+        revenue: 'Тушум',
+      },
+    },
     title: 'Таҳлил',
     description: 'Бизнес қандай кетяпти: муаммолар, асосий кўрсаткичлар ва ўтган давр билан фарқ.',
     askAi: 'AI’дан таҳлил сўраш',

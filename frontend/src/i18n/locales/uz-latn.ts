@@ -1044,6 +1044,20 @@ export const uzLatn = {
     },
   },
   insights: {
+    forecast: {
+      title: 'Prognoz',
+      description: 'Hafta kunlari naqshi va so‘nggi oylar trendidan. Oraliq — 80% ehtimol bilan.',
+      notEnough: 'Prognoz uchun kamida {{weeks}} haftalik tarix kerak — hozir {{days}} kun bor.',
+      orders: '{{count}} ta',
+      about: '≈ {{value}}',
+      rangeLine: 'Oraliq: {{range}} · o‘tgan shuncha kunda: {{actual}}',
+      next7: 'Keyingi 7 kun',
+      next30: 'Keyingi 30 kun',
+      metric: {
+        ordersCreated: 'Yangi buyurtmalar',
+        revenue: 'Tushum',
+      },
+    },
     title: 'Tahlil',
     description: 'Biznes qanday ketyapti: muammolar, asosiy ko‘rsatkichlar va o‘tgan davr bilan farq.',
     askAi: 'AI’dan tahlil so‘rash',
