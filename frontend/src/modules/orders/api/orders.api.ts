@@ -630,6 +630,24 @@ export const ordersApi = {
       })
       .then((r) => r.data),
 
+  updateServiceLocation: (
+    orderId: string,
+    data: {
+      address?: string;
+      addressDetails?: string;
+      locationLat?: number;
+      locationLng?: number;
+    },
+  ) =>
+    api
+      .patch(`/orders/${orderId}/service-location`, {
+        address: data.address?.trim() || undefined,
+        addressDetails: data.addressDetails?.trim() || undefined,
+        locationLat: data.locationLat,
+        locationLng: data.locationLng,
+      })
+      .then((r) => r.data),
+
   updateStorage: (
     orderId: string,
     data: {

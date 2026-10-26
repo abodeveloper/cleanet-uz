@@ -208,6 +208,32 @@ export class CreateOrderDto {
   @IsDateString()
   promisedAt?: string;
 
+  @ApiPropertyOptional({
+    description:
+      'Shu buyurtma manzili (mijoz kartasidan farq qilsa). Bo‘sh = kartadagi.',
+  })
+  @IsOptional()
+  @IsString()
+  serviceAddress?: string;
+
+  @ApiPropertyOptional({ description: 'Buyurtma manzili orientiri' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  serviceAddressDetails?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  serviceLocationLat?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  serviceLocationLng?: number;
+
   @ApiPropertyOptional({ type: [CreateOrderItemDto] })
   @IsOptional()
   @IsArray()
@@ -721,6 +747,32 @@ export class UpdateIntakeLocationDto {
   @IsString()
   @MaxLength(50)
   intakeLocation?: string;
+}
+
+/** Haydovchi eshikda — shu buyurtma manzili/nuqtasi (mijoz kartasiga tegmaydi). */
+export class UpdateOrderServiceLocationDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  address?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  addressDetails?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  locationLat?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  locationLng?: number;
 }
 
 export class ConfirmStorageDto {

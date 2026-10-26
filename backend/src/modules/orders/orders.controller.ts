@@ -65,6 +65,7 @@ import {
   MarkItemLostDto,
   ConfirmStorageDto,
   UpdateIntakeLocationDto,
+  UpdateOrderServiceLocationDto,
   UpdateStorageDto,
   ReceiveCustomerIntakeDto,
 } from './dto/order.dto';
@@ -1012,6 +1013,26 @@ export class OrdersController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.intake.updateIntakeLocation(id, dto, user);
+  }
+
+  @Patch(':id/service-location')
+  @Roles(
+    UserRole.DRIVER,
+    UserRole.ON_SITE_WASHER,
+    UserRole.OPERATOR,
+    UserRole.MANAGER,
+    UserRole.COMPANY_ADMIN,
+  )
+  @ApiOperation({
+    summary:
+      'Shu buyurtma manzili/nuqtasi (mijoz kartasiga tegmaydi — boshqa joy)',
+  })
+  updateServiceLocation(
+    @Param('id') id: string,
+    @Body() dto: UpdateOrderServiceLocationDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ordersService.updateServiceLocation(id, dto, user);
   }
 
   @Post(':id/confirm-storage')

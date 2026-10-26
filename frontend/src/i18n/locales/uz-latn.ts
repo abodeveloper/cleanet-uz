@@ -7596,6 +7596,9 @@ export const uzLatn = {
       defectNotePlaceholder: 'Izoh: qanday nuqson bor? (masalan: yirtiq, dog\', rang o\'chgan)',
       updateLocationTitle: 'Mijoz lokatsiyasi',
       updateLocationDesc: 'Aniq manzilni kiriting yoki GPS orqali joriy joylashuvni aniqlang',
+      updateOrderLocationTitle: 'Buyurtma manzili',
+      updateOrderLocationDesc:
+        'Shu buyurtma uchun joy — mijoz kartasidagi asosiy manzil o‘zgarmaydi',
       pickedUpAt: 'Olib kelingan vaqt',
       handoverAt: 'Sexga topshirilgan vaqt',
       intakeAcceptedAt: 'Qabul qilingan vaqt',
@@ -8568,6 +8571,11 @@ export const uzLatn = {
       missingCoords: 'Koordinatasiz',
       missingCoordsHint:
         'Manzil bor, lekin xaritada nuqta yo‘q — haydovchi qidirib boradi. Xaritada belgilang.',
+      mapPinRequired:
+        'Avval xaritada belgilang — mashinaga olish yoki topshirish shundan keyin ochiladi.',
+      mapPinRequiredAction: 'Xaritada belgilash',
+      orderOverrideHint:
+        'Manzilni o‘zgartirsangiz — faqat shu buyurtmaga yoziladi. Mijozning asosiy manzili o‘zgarmaydi.',
     },
     blacklistWarning: 'Bu mijoz qora ro\'yxatda. Yangi buyurtma berishda ehtiyot bo\'ling.',
     blacklist: {

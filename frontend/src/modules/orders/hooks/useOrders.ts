@@ -1616,6 +1616,23 @@ export function useUpdateIntakeLocation() {
   });
 }
 
+export function useUpdateOrderServiceLocation(orderId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: {
+      address?: string;
+      addressDetails?: string;
+      locationLat?: number;
+      locationLng?: number;
+    }) => ordersApi.updateServiceLocation(orderId, data),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.customers.locationUpdated');
+    },
+    onError: appToast.fromError,
+  });
+}
+
 export function useConfirmStorage() {
   const queryClient = useQueryClient();
   return useMutation({

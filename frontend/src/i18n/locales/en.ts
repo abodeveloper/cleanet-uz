@@ -7537,6 +7537,9 @@ export const en: TranslationSchema = {
       defectNotePlaceholder: 'Note: what is the defect? (e.g. tear, stain, faded)',
       updateLocationTitle: 'Customer location',
       updateLocationDesc: 'Enter the exact address or use GPS to detect current position',
+      updateOrderLocationTitle: 'Order address',
+      updateOrderLocationDesc:
+        'Location for this order — the customer’s default address is unchanged',
       pickedUpAt: 'Picked up at',
       handoverAt: 'Handed to workshop at',
       intakeAcceptedAt: 'Intake confirmed at',
@@ -8503,6 +8506,11 @@ export const en: TranslationSchema = {
       missingCoords: 'No coordinates',
       missingCoordsHint:
         'There is an address, but no map pin — the driver will have to search. Mark it on the map.',
+      mapPinRequired:
+        'Mark on the map first — loading into the van or handover opens after that.',
+      mapPinRequiredAction: 'Mark on map',
+      orderOverrideHint:
+        'If you change the address, it is saved for this order only. The customer’s default address stays the same.',
     },
     blacklistWarning: 'This customer is blacklisted. Be careful when creating new orders.',
     blacklist: {

@@ -46,8 +46,8 @@ export class CustomerEtaService {
       return null;
     }
     const to = parseCustomerCoord(
-      order.customer?.locationLat,
-      order.customer?.locationLng,
+      order.serviceLocationLat ?? order.customer?.locationLat,
+      order.serviceLocationLng ?? order.customer?.locationLng,
     );
     if (!to) return null;
     const from = await this.driverFix(order.companyId, driverId);
@@ -76,7 +76,8 @@ export class CustomerEtaService {
       lng: string | null;
     }> = await this.db.query(
       `SELECT o.id, o.delivery_stop_rank,
-              c.location_lat AS lat, c.location_lng AS lng
+              COALESCE(o.service_location_lat, c.location_lat) AS lat,
+              COALESCE(o.service_location_lng, c.location_lng) AS lng
          FROM orders o
          JOIN customers c ON c.id = o.customer_id
         WHERE o.company_id = $1

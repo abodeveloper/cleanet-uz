@@ -2,6 +2,7 @@ import { MapPin } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useUpdateCustomerLocation } from '@/modules/customers';
+import { useUpdateOrderServiceLocation } from '@/modules/orders';
 import { Button, Sheet, Text, TextField } from '~/components/ui';
 import { useTranslation } from '~/i18n';
 import { sanitizeCoordinate, toNumberValue } from '~/lib/format';
@@ -10,11 +11,14 @@ import { useCurrentPosition } from '~/lib/use-current-position';
 /**
  * Mijoz lokatsiyasini tuzatish — haydovchi/joyida yuvuvchi eshik oldida
  * turib manzilni aniqlaydi. GPS (`expo-location`) yoki qo'lda kiritish.
+ * Buyurtma o‘z manziliga ega bo‘lsa — kartaga emas, buyurtmaga yoziladi.
  */
 export function CustomerLocationSheet({
   visible,
   onClose,
   customerId,
+  orderId,
+  serviceAddressOverride = false,
   address,
   lat,
   lng,
@@ -22,12 +26,19 @@ export function CustomerLocationSheet({
   visible: boolean;
   onClose: () => void;
   customerId: string;
+  orderId?: string;
+  serviceAddressOverride?: boolean;
   address: string | null | undefined;
   lat?: string | number | null;
   lng?: string | number | null;
 }) {
   const { t } = useTranslation();
-  const update = useUpdateCustomerLocation(customerId);
+  const updateCustomer = useUpdateCustomerLocation(customerId);
+  const updateOrder = useUpdateOrderServiceLocation(orderId ?? '');
+  const useOrderTarget = Boolean(orderId && serviceAddressOverride);
+  const updatePending = useOrderTarget
+    ? updateOrder.isPending
+    : updateCustomer.isPending;
 
   const { locating, locate } = useCurrentPosition();
   const [addressDraft, setAddressDraft] = useState('');
@@ -53,8 +64,16 @@ export function CustomerLocationSheet({
     <Sheet
       visible={visible}
       onClose={onClose}
-      title={t('tasks.driver.updateLocationTitle')}
-      subtitle={t('tasks.driver.updateLocationDesc')}
+      title={
+        useOrderTarget
+          ? t('tasks.driver.updateOrderLocationTitle')
+          : t('tasks.driver.updateLocationTitle')
+      }
+      subtitle={
+        useOrderTarget
+          ? t('tasks.driver.updateOrderLocationDesc')
+          : t('tasks.driver.updateLocationDesc')
+      }
       scrollable
     >
       <Button
@@ -102,17 +121,19 @@ export function CustomerLocationSheet({
         size="lg"
         fullWidth
         haptic="success"
-        loading={update.isPending}
-        onPress={() =>
-          update.mutate(
-            {
-              address: addressDraft.trim() || undefined,
-              locationLat: toNumberValue(latDraft) ?? undefined,
-              locationLng: toNumberValue(lngDraft) ?? undefined,
-            },
-            { onSuccess: onClose },
-          )
-        }
+        loading={updatePending}
+        onPress={() => {
+          const payload = {
+            address: addressDraft.trim() || undefined,
+            locationLat: toNumberValue(latDraft) ?? undefined,
+            locationLng: toNumberValue(lngDraft) ?? undefined,
+          };
+          if (useOrderTarget) {
+            updateOrder.mutate(payload, { onSuccess: onClose });
+            return;
+          }
+          updateCustomer.mutate(payload, { onSuccess: onClose });
+        }}
       />
     </Sheet>
   );

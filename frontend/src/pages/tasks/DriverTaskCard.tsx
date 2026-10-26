@@ -53,10 +53,12 @@ import {
   useReturnItemsForRewash,
   formatShortId,
 } from "@/modules/orders";
+import { needsCustomerMapPin } from "@/modules/orders/utils/customer-map-pin";
 import {
   TimeCountdownBadge,
   ImageUpload,
   MultiImageUpload,
+  InfoCallout,
 } from "@/components/common";
 import { CustomerLocationLinks } from "@/components/customers/CustomerLocationLinks";
 import { OrderHighlightStrip } from "@/components/orders/OrderHighlightStrip";
@@ -832,6 +834,19 @@ export function DriverTaskCard({
         !deliveryCompleted &&
         (task.status === "ready_for_delivery" ||
           task.status === "out_for_delivery")));
+  const doorActionNeedsPin =
+    needsCustomerMapPin(
+      task.customer?.locationLat,
+      task.customer?.locationLng,
+    ) &&
+    (pickupAtCustomer || canCompleteDelivery);
+  const openMapPinOr = (next: () => void) => {
+    if (doorActionNeedsPin && canUpdateLocation) {
+      setLocationOpen(true);
+      return;
+    }
+    next();
+  };
   let primaryAction: ReactNode = null;
   if (canClaim) {
     primaryAction = (
@@ -871,11 +886,13 @@ export function DriverTaskCard({
   } else if (pickupAtCustomer) {
     primaryAction = (
       <Button
-        onClick={() => setConfirmLoadInVan(true)}
+        onClick={() => openMapPinOr(() => setConfirmLoadInVan(true))}
         disabled={confirmInVan.isPending}
       >
         <Truck className="size-4" />
-        {t("tasks.actions.loadPickupInVan")}
+        {doorActionNeedsPin
+          ? t("customers.location.mapPinRequiredAction")
+          : t("tasks.actions.loadPickupInVan")}
       </Button>
     );
   } else if (pickupReady) {
@@ -928,10 +945,12 @@ export function DriverTaskCard({
   } else if (canCompleteDelivery) {
     primaryAction = (
       <Button
-        onClick={() => setPaymentOpen(true)}
+        onClick={() => openMapPinOr(() => setPaymentOpen(true))}
         disabled={completeDelivery.isPending}
       >
-        {t("tasks.actions.collectPayment")}
+        {doorActionNeedsPin
+          ? t("customers.location.mapPinRequiredAction")
+          : t("tasks.actions.collectPayment")}
       </Button>
     );
   }
@@ -1078,6 +1097,14 @@ export function DriverTaskCard({
               canUpdateLocation ? () => setLocationOpen(true) : undefined
             }
           />
+          {doorActionNeedsPin && canUpdateLocation ? (
+            <InfoCallout
+              tone="warning"
+              title={t("customers.location.missingCoords")}
+            >
+              {t("customers.location.mapPinRequired")}
+            </InfoCallout>
+          ) : null}
         </div>
 
         {/*
@@ -1967,6 +1994,10 @@ export function DriverTaskCard({
           open={locationOpen}
           onOpenChange={setLocationOpen}
           customerId={task.customer.id}
+          orderId={task.id}
+          serviceAddressOverride={Boolean(
+            task.customer.serviceAddressOverride,
+          )}
           defaultAddress={task.customer.address ?? ""}
           defaultLat={
             task.customer.locationLat

@@ -80,6 +80,7 @@ import {
 import { formatRewashDisplay } from "@/modules/orders/format-rewash";
 import { CustomerLocationPicker } from "@/components/customers/CustomerLocationPicker";
 import { useUpdateCustomerLocation } from "@/modules/customers";
+import { useUpdateOrderServiceLocation } from "@/modules/orders";
 import { cn, formatMoney } from "@/lib/utils";
 import {
   surfaceInsetPanel,
@@ -1606,6 +1607,8 @@ export function DriverLocationDialog({
   open,
   onOpenChange,
   customerId,
+  orderId,
+  serviceAddressOverride = false,
   defaultAddress,
   defaultLat,
   defaultLng,
@@ -1613,12 +1616,20 @@ export function DriverLocationDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   customerId: string;
+  /** Buyurtma o‘z manziliga ega bo‘lsa — pin kartaga emas, shu yerga. */
+  orderId?: string;
+  serviceAddressOverride?: boolean;
   defaultAddress: string;
   defaultLat?: number;
   defaultLng?: number;
 }) {
   const { t } = useTranslation();
-  const updateLocation = useUpdateCustomerLocation(customerId);
+  const updateCustomer = useUpdateCustomerLocation(customerId);
+  const updateOrder = useUpdateOrderServiceLocation(orderId ?? "");
+  const useOrderTarget = Boolean(orderId && serviceAddressOverride);
+  const updatePending = useOrderTarget
+    ? updateOrder.isPending
+    : updateCustomer.isPending;
 
   const locationForm = useForm<LocationFormValues>({
     defaultValues: {
@@ -1643,23 +1654,31 @@ export function DriverLocationDialog({
   );
 
   const onSubmit = (data: LocationFormValues) => {
-    updateLocation.mutate(
-      {
-        address: data.address?.trim() || undefined,
-        locationLat: data.locationLat,
-        locationLng: data.locationLng,
-      },
-      { onSuccess: () => onOpenChange(false) },
-    );
+    const payload = {
+      address: data.address?.trim() || undefined,
+      locationLat: data.locationLat,
+      locationLng: data.locationLng,
+    };
+    if (useOrderTarget) {
+      updateOrder.mutate(payload, { onSuccess: () => onOpenChange(false) });
+      return;
+    }
+    updateCustomer.mutate(payload, { onSuccess: () => onOpenChange(false) });
   };
 
   return (
     <Dialog open={open} onOpenChange={handleOpen}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{t("tasks.driver.updateLocationTitle")}</DialogTitle>
+          <DialogTitle>
+            {useOrderTarget
+              ? t("tasks.driver.updateOrderLocationTitle")
+              : t("tasks.driver.updateLocationTitle")}
+          </DialogTitle>
           <DialogDescription>
-            {t("tasks.driver.updateLocationDesc")}
+            {useOrderTarget
+              ? t("tasks.driver.updateOrderLocationDesc")
+              : t("tasks.driver.updateLocationDesc")}
           </DialogDescription>
         </DialogHeader>
         <FormProvider {...locationForm}>
@@ -1694,7 +1713,7 @@ export function DriverLocationDialog({
               >
                 {t("common.actions.cancel")}
               </Button>
-              <Button type="submit" disabled={updateLocation.isPending}>
+              <Button type="submit" disabled={updatePending}>
                 {t("common.actions.save")}
               </Button>
             </DialogFooter>

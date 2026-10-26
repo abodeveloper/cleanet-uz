@@ -29,6 +29,10 @@ import { CustomerFollowUp } from '../../entities/customer-follow-up.entity';
 import { businessDayStartUtc } from '../../common/utils/business-time.util';
 import { resolveDateRange } from '../../common/utils/date-range.util';
 import { resolveCustomerLocationUpdate } from '../customers/customer-location-patch';
+import {
+  buildOrderServiceAddressSnapshot,
+  shouldStoreAsOrderServiceAddress,
+} from '../../common/utils/order-service-address.util';
 import { CustomersService } from '../customers/customers.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
@@ -248,27 +252,53 @@ export class FollowUpsService {
 
     let customer = await this.customersService.findOne(customerId);
 
-    // Mavjud mijoz — qo‘ng‘iroqda aytilgan manzil/nuqtani saqlash (yangi
-    // mijozda bu `create` ichida bor). O‘zgarish bo‘lmasa tegilmaydi.
+    // Mavjud mijoz manzili: birinchi to‘ldirish / faqat orientir → kartaga;
+    // allaqachon joyi bor mijozda boshqa manzil → faqat SHU buyurtmaga
+    // (kartani buzmaslik). Follow-up/rad etishda ham kartaga yoziladi —
+    // buyurtma yo‘q.
+    let orderServiceAddress: {
+      serviceAddress?: string;
+      serviceAddressDetails?: string;
+      serviceLocationLat?: number;
+      serviceLocationLng?: number;
+    } | null = null;
+
     if (dto.customerId && dto.customerLocation) {
+      const snapshot = {
+        address: customer.address,
+        addressDetails: customer.addressDetails,
+        locationLat: customer.locationLat,
+        locationLng: customer.locationLng,
+      };
       const patch = resolveCustomerLocationUpdate(
-        {
-          address: customer.address,
-          addressDetails: customer.addressDetails,
-          locationLat: customer.locationLat,
-          locationLng: customer.locationLng,
-        },
+        snapshot,
         dto.customerLocation,
       );
       if (patch) {
-        // Natijani `customer`ga yozmaymiz: `findOne` boyitilgan ko‘rinish,
-        // `updateLocation` esa oddiy entity — tip mos kelmaydi. Keyin faqat
-        // telefon kerak, u o‘zgarmaydi.
-        await this.customersService.updateLocation(
-          customerId,
-          patch,
-          user.userId,
-        );
+        const forOrder =
+          dto.outcome === OperatorCallOutcome.ORDER &&
+          shouldStoreAsOrderServiceAddress(snapshot, patch);
+        if (forOrder) {
+          const snap = buildOrderServiceAddressSnapshot(snapshot, patch);
+          orderServiceAddress = {
+            serviceAddress: snap.serviceAddress ?? undefined,
+            serviceAddressDetails: snap.serviceAddressDetails ?? undefined,
+            serviceLocationLat:
+              snap.serviceLocationLat != null
+                ? Number(snap.serviceLocationLat)
+                : undefined,
+            serviceLocationLng:
+              snap.serviceLocationLng != null
+                ? Number(snap.serviceLocationLng)
+                : undefined,
+          };
+        } else {
+          await this.customersService.updateLocation(
+            customerId,
+            patch,
+            user.userId,
+          );
+        }
       }
     }
 
@@ -315,6 +345,7 @@ export class FollowUpsService {
             discountPercent: dto.discountPercent,
             discountValue: dto.discountValue,
             servicePriceOverrides: dto.servicePriceOverrides,
+            ...(orderServiceAddress ?? {}),
           },
           user,
         );

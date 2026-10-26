@@ -7567,6 +7567,9 @@ export const uzCyrl: TranslationSchema = {
       defectNotePlaceholder: 'Изоҳ: қандай нуқсон бор? (масалан: йиртиқ, доғ, ранг ўчган)',
       updateLocationTitle: 'Мижоз локацияси',
       updateLocationDesc: 'Аниқ манзилни киритинг ёки GPS орқали жорий жойлашувни аниқланг',
+      updateOrderLocationTitle: 'Буюртма манзили',
+      updateOrderLocationDesc:
+        'Шу буюртма учун жой — мижоз картасидаги асосий манзил ўзгармайди',
       pickedUpAt: 'Олиб келинган вақт',
       handoverAt: 'Сехга топширилган вақт',
       intakeAcceptedAt: 'Қабул қилинган вақт',
@@ -8535,6 +8538,11 @@ export const uzCyrl: TranslationSchema = {
       missingCoords: 'Координатасиз',
       missingCoordsHint:
         'Манзил бор, лекин харитада нуқта йўқ — ҳайдовчи қидириб боради. Харитада белгиланг.',
+      mapPinRequired:
+        'Аввал харитада белгиланг — машинага олиш ёки топшириш шундан кейин очилади.',
+      mapPinRequiredAction: 'Харитада белгилаш',
+      orderOverrideHint:
+        'Манзилни ўзгартирсангиз — фақат шу буюртмага ёзилади. Мижознинг асосий манзили ўзгармайди.',
     },
     blacklistWarning: 'Бу мижоз қора рўйхатда. Янги буюртма беришда эҳтиёт бўлинг.',
     blacklist: {

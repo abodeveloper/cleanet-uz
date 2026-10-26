@@ -192,6 +192,7 @@ beforeAll(async () => {
     ds.getRepository(OrderItemWasher),
     ds.getRepository(Service),
     ds.getRepository(User),
+    ds.getRepository(Customer),
     tenantService,
     new OrderNumberService(ds),
     activityLog,

@@ -42,6 +42,7 @@ import {
   terminalItemFields,
   type OrderItemStageProgress,
 } from '../../common/utils/order-items.util';
+import { resolveOrderServiceLocation } from '../../common/utils/order-service-address.util';
 import {
   findManualPendingAdvance,
   findOnlinePendingAdvance,
@@ -1747,17 +1748,7 @@ export class OrderQueryService {
             discountPercent: order.discountPercent,
             discountValue: order.discountValue,
             servicePriceOverrides: order.servicePriceOverrides ?? null,
-            customer: order.customer
-              ? {
-                  id: order.customer.id,
-                  fullName: order.customer.fullName,
-                  phoneNumber: order.customer.phoneNumber,
-                  address: order.customer.address,
-                  addressDetails: order.customer.addressDetails,
-                  locationLat: order.customer.locationLat,
-                  locationLng: order.customer.locationLng,
-                }
-              : null,
+            customer: this.taskCustomerLocation(order),
             pickedUpAt: order.pickedUpAt,
             deliveredAt: order.deliveredAt,
             completedAt:
@@ -3549,14 +3540,7 @@ export class OrderQueryService {
           promisedAt: order.promisedAt,
           totalAmount: order.totalAmount,
           servicePriceOverrides: order.servicePriceOverrides ?? null,
-          customer: order.customer
-            ? {
-                id: order.customer.id,
-                fullName: order.customer.fullName,
-                phoneNumber: order.customer.phoneNumber,
-                address: order.customer.address,
-              }
-            : null,
+          customer: this.taskCustomerLocation(order, { slim: true }),
           items: (order.items ?? []).map((item) => ({
             id: item.id,
             shortId: item.shortId,
@@ -3822,14 +3806,7 @@ export class OrderQueryService {
       // bilan hal bo'ladi (ombordan bo'lsa o'sha joy taklif qilinadi).
       previousWarehouseLocation: order.previousWarehouseLocation,
       returnHandedAt: order.returnHandedAt,
-      customer: order.customer
-        ? {
-            id: order.customer.id,
-            fullName: order.customer.fullName,
-            phoneNumber: order.customer.phoneNumber,
-            address: order.customer.address,
-          }
-        : null,
+      customer: this.taskCustomerLocation(order, { slim: true }),
       driverName: order.driver?.fullName ?? null,
       servicePriceOverrides: order.servicePriceOverrides ?? null,
       totalAmount: order.totalAmount,
@@ -4213,17 +4190,7 @@ export class OrderQueryService {
           workshopReleasedAt: order.workshopReleasedAt,
           workshopDispatchStaffAt: order.workshopDispatchStaffAt,
           workshopDispatchDriverAt: order.workshopDispatchDriverAt,
-          customer: order.customer
-            ? {
-                id: order.customer.id,
-                fullName: order.customer.fullName,
-                phoneNumber: order.customer.phoneNumber,
-                address: order.customer.address,
-                addressDetails: order.customer.addressDetails,
-                locationLat: order.customer.locationLat,
-                locationLng: order.customer.locationLng,
-              }
-            : null,
+          customer: this.taskCustomerLocation(order),
           items: (order.items ?? []).map((item) => ({
             id: item.id,
             shortId: item.shortId,
@@ -4529,25 +4496,32 @@ export class OrderQueryService {
           .select([
             'order.id',
             'order.orderNumber',
+            'order.serviceLocationLat',
+            'order.serviceLocationLng',
+            'order.serviceAddress',
             'customer.id',
             'customer.fullName',
             'customer.locationLat',
             'customer.locationLng',
+            'customer.address',
           ])
           .where('order.companyId = :companyId', { companyId });
         this.applyDriverTasksPhaseFilter(qb, userId, phase, stage);
         const rows = await qb.getMany();
-        return rows.map((o) => ({
-          id: o.id,
-          orderNumber: o.orderNumber,
-          phase,
-          stage,
-          customerName: o.customer?.fullName ?? null,
-          customerLat:
-            o.customer?.locationLat != null ? Number(o.customer.locationLat) : null,
-          customerLng:
-            o.customer?.locationLng != null ? Number(o.customer.locationLng) : null,
-        }));
+        return rows.map((o) => {
+          const loc = resolveOrderServiceLocation(o, o.customer);
+          return {
+            id: o.id,
+            orderNumber: o.orderNumber,
+            phase,
+            stage,
+            customerName: o.customer?.fullName ?? null,
+            customerLat:
+              loc.locationLat != null ? Number(loc.locationLat) : null,
+            customerLng:
+              loc.locationLng != null ? Number(loc.locationLng) : null,
+          };
+        });
       }),
     );
     const seen = new Set<string>();
@@ -4578,9 +4552,14 @@ export class OrderQueryService {
             'order.isUrgent',
             'order.pickupScheduledAt',
             'order.deliveryScheduledAt',
+            'order.serviceAddress',
+            'order.serviceAddressDetails',
+            'order.serviceLocationLat',
+            'order.serviceLocationLng',
             'customer.id',
             'customer.fullName',
             'customer.address',
+            'customer.addressDetails',
             'customer.locationLat',
             'customer.locationLng',
           ])
@@ -4592,23 +4571,26 @@ export class OrderQueryService {
           .addOrderBy(scheduled, 'ASC', 'NULLS LAST')
           .limit(100);
         const rows = await qb.getMany();
-        return rows.map((o) => ({
-          id: o.id,
-          orderNumber: o.orderNumber,
-          phase,
-          isUrgent: o.isUrgent,
-          scheduledAt:
-            (phase === 'pickup'
-              ? o.pickupScheduledAt
-              : o.deliveryScheduledAt
-            )?.toISOString() ?? null,
-          customerName: o.customer?.fullName ?? null,
-          address: o.customer?.address ?? null,
-          customerLat:
-            o.customer?.locationLat != null ? Number(o.customer.locationLat) : null,
-          customerLng:
-            o.customer?.locationLng != null ? Number(o.customer.locationLng) : null,
-        }));
+        return rows.map((o) => {
+          const loc = resolveOrderServiceLocation(o, o.customer);
+          return {
+            id: o.id,
+            orderNumber: o.orderNumber,
+            phase,
+            isUrgent: o.isUrgent,
+            scheduledAt:
+              (phase === 'pickup'
+                ? o.pickupScheduledAt
+                : o.deliveryScheduledAt
+              )?.toISOString() ?? null,
+            customerName: o.customer?.fullName ?? null,
+            address: loc.address,
+            customerLat:
+              loc.locationLat != null ? Number(loc.locationLat) : null,
+            customerLng:
+              loc.locationLng != null ? Number(loc.locationLng) : null,
+          };
+        });
       }),
     );
     return groups.flat();
@@ -4625,5 +4607,37 @@ export class OrderQueryService {
       .where('order.companyId = :companyId', { companyId });
     this.applyDriverTasksPhaseFilter(qb, userId, phase, stage);
     return qb.getCount();
+  }
+
+  /**
+   * Haydovchi/qabul kartasidagi manzil — buyurtma o‘z manzili bo‘lsa shu,
+   * aks holda mijoz kartasi. `serviceAddressOverride` pin saqlash yo‘lini
+   * ajratadi (buyurtma vs kartа).
+   */
+  private taskCustomerLocation(
+    order: Order,
+    opts?: { slim?: boolean },
+  ) {
+    if (!order.customer) return null;
+    const loc = resolveOrderServiceLocation(order, order.customer);
+    if (opts?.slim) {
+      return {
+        id: order.customer.id,
+        fullName: order.customer.fullName,
+        phoneNumber: order.customer.phoneNumber,
+        address: loc.address,
+        serviceAddressOverride: loc.isOverride,
+      };
+    }
+    return {
+      id: order.customer.id,
+      fullName: order.customer.fullName,
+      phoneNumber: order.customer.phoneNumber,
+      address: loc.address,
+      addressDetails: loc.addressDetails,
+      locationLat: loc.locationLat,
+      locationLng: loc.locationLng,
+      serviceAddressOverride: loc.isOverride,
+    };
   }
 }

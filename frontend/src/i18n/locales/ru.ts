@@ -7543,6 +7543,9 @@ export const ru: TranslationSchema = {
       defectNotePlaceholder: 'Комментарий: какой дефект? (напр.: разрыв, пятно, выцветание)',
       updateLocationTitle: 'Локация клиента',
       updateLocationDesc: 'Укажите точный адрес или определите местоположение по GPS',
+      updateOrderLocationTitle: 'Адрес заказа',
+      updateOrderLocationDesc:
+        'Место для этого заказа — основной адрес в карточке клиента не меняется',
       pickedUpAt: 'Время приёмки',
       handoverAt: 'Время сдачи в цех',
       intakeAcceptedAt: 'Время приёмки в цехе',
@@ -8510,6 +8513,11 @@ export const ru: TranslationSchema = {
       missingCoords: 'Без координат',
       missingCoordsHint:
         'Адрес есть, но точки на карте нет — водитель будет искать. Отметьте на карте.',
+      mapPinRequired:
+        'Сначала отметьте на карте — потом можно взять в машину или сдать.',
+      mapPinRequiredAction: 'Отметить на карте',
+      orderOverrideHint:
+        'Если изменить адрес — он сохранится только для этого заказа. Основной адрес клиента не меняется.',
     },
     blacklistWarning: 'Клиент в чёрном списке. Будьте осторожны с новыми заказами.',
     blacklist: {

@@ -460,6 +460,16 @@ export class OrdersService {
         servicePriceOverrides,
         servicePriceRules,
         notes: dto.notes ?? null,
+        serviceAddress: dto.serviceAddress?.trim() || null,
+        serviceAddressDetails: dto.serviceAddressDetails?.trim() || null,
+        serviceLocationLat:
+          dto.serviceLocationLat != null
+            ? dto.serviceLocationLat.toString()
+            : null,
+        serviceLocationLng:
+          dto.serviceLocationLng != null
+            ? dto.serviceLocationLng.toString()
+            : null,
         driverNote: !isOnSite
           ? pickupMode === OrderLogisticsMode.DRIVER
             ? dto.driverNote?.trim() || null
@@ -639,6 +649,19 @@ export class OrdersService {
     order.status = dto.status;
     await this.orderRepo.save(order);
     return order;
+  }
+
+  updateServiceLocation(
+    id: string,
+    dto: {
+      address?: string;
+      addressDetails?: string;
+      locationLat?: number;
+      locationLng?: number;
+    },
+    user: AuthUser,
+  ) {
+    return this.support.updateServiceLocation(id, dto, user);
   }
 
   async addOrderItems(

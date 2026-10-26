@@ -1052,6 +1052,7 @@ export class OrderDeliveryService {
     if (order.status !== OrderLifecycleStatus.OUT_FOR_DELIVERY) {
       throw new BadRequestException('Avval yetkazishni boshlang');
     }
+    await this.support.assertCustomerMapPin(order);
 
     const deliveredAt = new Date();
     // Faqat xotiradagi `order` ni to'ldiradi (bazaga yozmaydi).

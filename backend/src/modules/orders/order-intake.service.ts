@@ -998,6 +998,7 @@ export class OrderIntakeService {
     if (order.status !== OrderLifecycleStatus.IN_TRANSIT) {
       throw new BadRequestException("Avval yo'lga chiqishni tasdiqlang");
     }
+    await this.support.assertCustomerMapPin(order);
     if (order.pickupInVanAt) {
       return this.support.findOne(orderId);
     }

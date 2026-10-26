@@ -76,6 +76,7 @@ import {
   TextField,
 } from "~/components/ui";
 import { PaymentSheet } from "~/features/payments/PaymentSheet";
+import { needsCustomerMapPin } from "@/modules/orders/utils/customer-map-pin";
 import { CustomerLocationBlock } from "./CustomerLocationBlock";
 import { CustomerLocationSheet } from "./CustomerLocationSheet";
 import {
@@ -261,6 +262,17 @@ export function DriverTaskCard({
       (stage === "pool" || stage === "assigned" || stage === "en_route")) ||
       (phase === "delivery" &&
         (stage === "assigned" || stage === "in_van" || stage === "en_route")));
+  const doorActionNeedsPin =
+    needsCustomerMapPin(customer?.locationLat, customer?.locationLng) &&
+    ((phase === "pickup" && stage === "en_route" && hasItems) ||
+      (phase === "delivery" && stage === "en_route"));
+  const openMapPinOr = (next: () => void) => {
+    if (doorActionNeedsPin && canUpdateLocation) {
+      setLocationOpen(true);
+      return;
+    }
+    next();
+  };
   const canReleaseClaim =
     (phase === "pickup" && stage === "assigned" && task.isAssignedToMe) ||
     (phase === "delivery" &&
@@ -333,12 +345,16 @@ export function DriverTaskCard({
     ) : phase === "pickup" && stage === "en_route" ? (
       hasItems ? (
         <Button
-          label={t("tasks.actions.loadPickupInVan")}
+          label={
+            doorActionNeedsPin
+              ? t("customers.location.mapPinRequiredAction")
+              : t("tasks.actions.loadPickupInVan")
+          }
           icon={Truck}
           fullWidth
           size="lg"
           haptic="medium"
-          onPress={() => setConfirm("loadInVan")}
+          onPress={() => openMapPinOr(() => setConfirm("loadInVan"))}
         />
       ) : (
         <Button
@@ -404,15 +420,17 @@ export function DriverTaskCard({
     ) : phase === "delivery" && stage === "en_route" ? (
       <Button
         label={
-          due > 0
-            ? t("tasks.actions.completeDeliveryWithPayment")
-            : t("tasks.actions.completeDelivery")
+          doorActionNeedsPin
+            ? t("customers.location.mapPinRequiredAction")
+            : due > 0
+              ? t("tasks.actions.completeDeliveryWithPayment")
+              : t("tasks.actions.completeDelivery")
         }
         icon={CheckCircle2}
         fullWidth
         size="lg"
         haptic="success"
-        onPress={() => setPaymentOpen(true)}
+        onPress={() => openMapPinOr(() => setPaymentOpen(true))}
       />
     ) : null;
 
@@ -610,6 +628,16 @@ export function DriverTaskCard({
               canUpdateLocation ? () => setLocationOpen(true) : undefined
             }
           />
+          {doorActionNeedsPin && canUpdateLocation ? (
+            <View className="rounded-xl border border-amber-300/70 bg-amber-50/40 px-3 py-2 dark:border-amber-800/50 dark:bg-amber-950/20">
+              <Text
+                variant="caption"
+                className="text-amber-800 dark:text-amber-300"
+              >
+                {t("customers.location.mapPinRequired")}
+              </Text>
+            </View>
+          ) : null}
 
           {/*
             Buyum hali MASHINADA bo'lishi mumkin: haydovchi qaytardim dedi,
@@ -1072,6 +1100,10 @@ export function DriverTaskCard({
           visible={locationOpen}
           onClose={() => setLocationOpen(false)}
           customerId={task.customer.id}
+          orderId={task.id}
+          serviceAddressOverride={Boolean(
+            task.customer.serviceAddressOverride,
+          )}
           address={task.customer.address}
           lat={task.customer.locationLat}
           lng={task.customer.locationLng}

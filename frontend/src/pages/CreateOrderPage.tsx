@@ -467,7 +467,11 @@ export function CreateOrderPage() {
                         {t("customers.location.missingCoordsHint")}
                       </InfoCallout>
                     </>
-                  ) : null}
+                  ) : (
+                    <InfoCallout tone="info" icon={MapPin}>
+                      {t("customers.location.orderOverrideHint")}
+                    </InfoCallout>
+                  )}
                   <AddressAutocompleteField<OperatorCallFormData>
                     label={t("common.fields.address")}
                     placeholder={t("customers.fields.addressPlaceholder")}

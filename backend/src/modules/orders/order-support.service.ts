@@ -36,12 +36,18 @@ import {
   resolveItemUnitPrice,
 } from '../../common/utils/order-pricing.util';
 import { assertServiceMatchesFulfillment } from '../../common/utils/service-fulfillment.util';
+import {
+  CUSTOMER_MAP_PIN_REQUIRED,
+  hasCustomerMapPin,
+} from '../../common/utils/customer-map-pin.util';
+import { resolveOrderServiceLocation } from '../../common/utils/order-service-address.util';
 import { Order } from '../../entities/order.entity';
 import { OrderItem } from '../../entities/order-item.entity';
 import { OrderItemWasher } from '../../entities/order-item-washer.entity';
 import { OrderItemWorkLog } from '../../entities/order-item-work-log.entity';
 import { OrderItemPackager } from '../../entities/order-item-packager.entity';
 import { CompensationPlan } from '../../entities/compensation-plan.entity';
+import { Customer } from '../../entities/customer.entity';
 import { PayrollSettings } from '../../entities/payroll-settings.entity';
 import { Service } from '../../entities/service.entity';
 import { User } from '../../entities/user.entity';
@@ -75,6 +81,8 @@ export class OrderSupportService {
     private readonly serviceRepo: Repository<Service>,
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
+    @InjectRepository(Customer)
+    private readonly customerRepo: Repository<Customer>,
     private readonly tenantService: TenantService,
     private readonly orderNumberService: OrderNumberService,
     private readonly activityLogService: OrderActivityLogService,
@@ -680,13 +688,72 @@ export class OrderSupportService {
   }
 
   /**
-   * Buyurtma summasini buyumlardan qayta hisoblaydi.
-   *
-   * `manager` berilsa — hisob chaqiruvchining tranzaksiyasi ICHIDA bo'ladi.
-   * Aks holda buyum yozilib, summa yozilmay qolishi mumkin edi: buyum bor,
-   * summa esa eski. Pul mijoz bilan nizoda dalil, shuning uchun u buyumlar
-   * bilan bitta atomar yozuvda bo'lishi kerak.
+   * Mijoz eshigidagi amal (mashinaga olish / yetkazib berish) — xarita
+   * nuqtasisiz yo‘q. Matn manzil yetmaydi. Buyurtma o‘z manziliga ega
+   * bo‘lsa shu pin tekshiriladi (mijoz kartasidagi emas).
    */
+  async assertCustomerMapPin(order: Order): Promise<void> {
+    if (!order.customerId) {
+      throw new BadRequestException(CUSTOMER_MAP_PIN_REQUIRED);
+    }
+    const customer = await this.customerRepo.findOne({
+      where: { id: order.customerId, companyId: order.companyId },
+      select: ['id', 'address', 'addressDetails', 'locationLat', 'locationLng'],
+    });
+    const loc = resolveOrderServiceLocation(order, customer);
+    if (!hasCustomerMapPin(loc.locationLat, loc.locationLng)) {
+      throw new BadRequestException(CUSTOMER_MAP_PIN_REQUIRED);
+    }
+  }
+
+  /**
+   * Shu buyurtma manzilini yangilash — mijoz kartasiga tegmaydi.
+   * Haydovchi eshikda «boshqa joy» buyurtmasida pin qo‘yadi.
+   */
+  async updateServiceLocation(
+    orderId: string,
+    dto: {
+      address?: string;
+      addressDetails?: string;
+      locationLat?: number;
+      locationLng?: number;
+    },
+    user: AuthUser,
+  ) {
+    const order = await this.orderRepo.findOne({
+      where: { id: orderId, companyId: this.tenantService.requireCompanyId() },
+    });
+    if (!order) throw new NotFoundException('Buyurtma topilmadi');
+
+    if (dto.address !== undefined) {
+      order.serviceAddress = dto.address.trim() || null;
+    }
+    if (dto.addressDetails !== undefined) {
+      order.serviceAddressDetails = dto.addressDetails.trim() || null;
+    }
+    if (dto.locationLat !== undefined && dto.locationLng !== undefined) {
+      order.serviceLocationLat = dto.locationLat.toString();
+      order.serviceLocationLng = dto.locationLng.toString();
+    }
+    await this.orderRepo.save(order);
+
+    await this.activityLogService.log({
+      orderId: order.id,
+      activityType: OrderActivityType.ORDER_UPDATED,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: {
+        field: 'service_address',
+        address: order.serviceAddress,
+        hasPin: hasCustomerMapPin(
+          order.serviceLocationLat,
+          order.serviceLocationLng,
+        ),
+      },
+    });
+
+    return order;
+  }
 
   /**
    * Buyurtma summasini buyumlardan qayta hisoblaydi.

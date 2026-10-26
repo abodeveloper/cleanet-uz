@@ -264,6 +264,8 @@ export interface DriverTask {
     addressDetails?: string | null;
     locationLat?: string | null;
     locationLng?: string | null;
+    /** Shu buyurtma manzili kartadan farq qiladi — pin buyurtmaga yoziladi. */
+    serviceAddressOverride?: boolean;
   } | null;
   items: DriverTaskItem[];
   stageStartedAt?: string | null;

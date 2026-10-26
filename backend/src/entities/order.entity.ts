@@ -58,6 +58,40 @@ export class Order extends BaseTenantEntity {
   @JoinColumn({ name: 'customer_id' })
   customer: Customer;
 
+  /**
+   * Shu buyurtmaning manzili — mijoz kartasidagi asosiy manzildan ALOHIDA.
+   * Bo‘sh = kartadagi manzil ishlatiladi. Bir mijoz uy/ish uchun turli
+   * buyurtma bersa, har safar kartani o‘zgartirish shart emas.
+   */
+  @Column({ name: 'service_address', type: 'text', nullable: true })
+  serviceAddress: string | null;
+
+  @Column({
+    name: 'service_address_details',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  serviceAddressDetails: string | null;
+
+  @Column({
+    name: 'service_location_lat',
+    type: 'decimal',
+    precision: 10,
+    scale: 7,
+    nullable: true,
+  })
+  serviceLocationLat: string | null;
+
+  @Column({
+    name: 'service_location_lng',
+    type: 'decimal',
+    precision: 10,
+    scale: 7,
+    nullable: true,
+  })
+  serviceLocationLng: string | null;
+
   @Column({ name: 'operator_id', type: 'uuid', nullable: true })
   operatorId: string | null;
 

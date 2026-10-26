@@ -155,6 +155,7 @@ export {
   useReceiveCustomerIntake,
   useConfirmStorage,
   useUpdateIntakeLocation,
+  useUpdateOrderServiceLocation,
   useUpdateStorage,
 } from './hooks/useOrders';
 export {

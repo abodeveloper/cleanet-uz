@@ -96,11 +96,13 @@ export class OrderVisitService {
     const rows: Array<Record<string, unknown>> = await this.dataSource.query(
       `SELECT o.id, o.company_id, o.driver_id, o.delivery_driver_id,
               o.pickup_en_route_at, o.pickup_in_van_at, o.delivery_en_route_at, o.delivered_at,
-              c.location_lat, c.location_lng
+              COALESCE(o.service_location_lat, c.location_lat) AS location_lat,
+              COALESCE(o.service_location_lng, c.location_lng) AS location_lng
          FROM orders o
          JOIN customers c ON c.id = o.customer_id
         WHERE o.cancelled_at IS NULL
-          AND c.location_lat IS NOT NULL AND c.location_lng IS NOT NULL
+          AND COALESCE(o.service_location_lat, c.location_lat) IS NOT NULL
+          AND COALESCE(o.service_location_lng, c.location_lng) IS NOT NULL
           AND (
             (o.pickup_en_route_at > $1 AND o.pickup_in_van_at IS NULL AND o.driver_id IS NOT NULL)
             OR (o.delivery_en_route_at > $1 AND o.delivered_at IS NULL AND o.delivery_driver_id IS NOT NULL)
@@ -186,7 +188,8 @@ export class OrderVisitService {
     const rows: Array<Record<string, unknown>> = await this.dataSource.query(
       `SELECT o.id, o.company_id, o.driver_id, o.delivery_driver_id,
               o.pickup_en_route_at, o.pickup_in_van_at, o.delivery_en_route_at, o.delivered_at,
-              c.location_lat, c.location_lng,
+              COALESCE(o.service_location_lat, c.location_lat) AS location_lat,
+              COALESCE(o.service_location_lng, c.location_lng) AS location_lng,
               vp.finalized_at AS pickup_done, vd.finalized_at AS delivery_done
          FROM orders o
          JOIN customers c ON c.id = o.customer_id
@@ -349,7 +352,10 @@ export class OrderVisitService {
   async forOrder(orderId: string) {
     const companyId = this.tenant.requireCompanyId();
     const rows: Array<Record<string, unknown>> = await this.dataSource.query(
-      `SELECT o.id, c.location_lat, c.location_lng, c.id AS customer_id
+      `SELECT o.id,
+              COALESCE(o.service_location_lat, c.location_lat) AS location_lat,
+              COALESCE(o.service_location_lng, c.location_lng) AS location_lng,
+              c.id AS customer_id
          FROM orders o JOIN customers c ON c.id = o.customer_id
         WHERE o.id = $1 AND o.company_id = $2`,
       [orderId, companyId],
