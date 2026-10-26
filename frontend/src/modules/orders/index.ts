@@ -94,6 +94,8 @@ export {
   useUndoCompletePickup,
   useStartDelivery,
   useMoveDeliveryStop,
+  useReorderDeliveryStops,
+  useOptimizeDeliveryStops,
   useUndoDeliveryEnRoute,
   useCompleteDelivery,
   useClaimOnSite,

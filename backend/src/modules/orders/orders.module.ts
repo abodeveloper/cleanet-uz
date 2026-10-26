@@ -24,6 +24,7 @@ import { LossesModule } from '../losses/losses.module';
 import { CompanyClickModule } from '../click/company-click.module';
 import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
+import { RoutingService } from '../driver-tracking/routing.service';
 
 @Module({
   imports: [
@@ -58,6 +59,8 @@ import { OrdersService } from './orders.service';
     OrderDeliveryService,
     OrderIntakeService,
     OrderActivityLogService,
+    // DriverTrackingModule emas — tsikl bo‘lmasin (u OrdersModule ni import qiladi).
+    RoutingService,
   ],
   exports: [
     OrdersService,

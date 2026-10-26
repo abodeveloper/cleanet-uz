@@ -2,6 +2,7 @@ import {
   mapYandexGeoObject,
   mapYandexPlacesResponse,
   mapYandexResponse,
+  mapYandexSuggestResponse,
   mergeYandexHits,
   parseYandexPos,
 } from './yandex-geocode-rules';
@@ -92,8 +93,39 @@ describe('mapYandexPlacesResponse', () => {
   });
 });
 
+describe('mapYandexSuggestResponse', () => {
+  it('uri va manzil matnini oladi (koordinata yo‘q)', () => {
+    const hints = mapYandexSuggestResponse({
+      results: [
+        {
+          title: { text: 'Chilonzor' },
+          subtitle: { text: 'Toshkent' },
+          address: { formatted_address: 'Chilonzor, Toshkent' },
+          uri: 'ymapsbm1://geo?data=abc',
+        },
+        {
+          title: { text: 'bo‘sh' },
+          // uri yo‘q — matn bilan keyinroq Geocoder
+        },
+      ],
+    });
+    expect(hints).toEqual([
+      {
+        label: 'Chilonzor, Toshkent',
+        uri: 'ymapsbm1://geo?data=abc',
+      },
+      { label: "bo‘sh" },
+    ]);
+  });
+
+  it('bo‘sh yoki buzilgan — []', () => {
+    expect(mapYandexSuggestResponse(null)).toEqual([]);
+    expect(mapYandexSuggestResponse({})).toEqual([]);
+  });
+});
+
 describe('mergeYandexHits', () => {
-  it('Places birinchi, yaqin dublikat tashlanadi', () => {
+  it('Suggest → Places → Geocoder; yaqin dublikat tashlanadi', () => {
     const merged = mergeYandexHits(
       [{ lat: 41.31, lng: 69.24, displayName: 'Stadion' }],
       [
@@ -101,7 +133,12 @@ describe('mergeYandexHits', () => {
         { lat: 41.5, lng: 69.5, displayName: 'Boshqa' },
       ],
       5,
+      [{ lat: 41.2, lng: 69.2, displayName: 'Taklif' }],
     );
-    expect(merged.map((h) => h.displayName)).toEqual(['Stadion', 'Boshqa']);
+    expect(merged.map((h) => h.displayName)).toEqual([
+      'Taklif',
+      'Stadion',
+      'Boshqa',
+    ]);
   });
 });

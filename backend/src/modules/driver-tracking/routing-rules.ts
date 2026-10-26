@@ -90,3 +90,91 @@ export function parseOsrmTable(
 export function osrmCoords(points: LatLng[]): string {
   return points.map((p) => `${p.lng.toFixed(5)},${p.lat.toFixed(5)}`).join(';');
 }
+
+/**
+ * Ochilgan TSP: start → manzillar (qaytish YO‘Q).
+ * `cost[i][j]` — i→j daqiqa; `startCost[j]` — start→j (yo‘q = 0-indeksdan).
+ * NN + 2-opt — gilam reysida N odatda ≤10.
+ */
+export function optimizeVisitOrder(
+  cost: number[][],
+  startCost?: number[] | null,
+): number[] {
+  const n = cost.length;
+  if (n === 0) return [];
+  if (n === 1) return [0];
+
+  const remaining = new Set<number>();
+  for (let i = 0; i < n; i++) remaining.add(i);
+
+  let cur: number;
+  if (startCost && startCost.length >= n) {
+    cur = 0;
+    let best = startCost[0] ?? Infinity;
+    for (let i = 1; i < n; i++) {
+      const c = startCost[i] ?? Infinity;
+      if (c < best) {
+        best = c;
+        cur = i;
+      }
+    }
+  } else {
+    cur = 0;
+  }
+
+  const order: number[] = [cur];
+  remaining.delete(cur);
+  while (remaining.size > 0) {
+    let next = -1;
+    let best = Infinity;
+    for (const j of remaining) {
+      const c = cost[cur]?.[j] ?? Infinity;
+      if (c < best) {
+        best = c;
+        next = j;
+      }
+    }
+    if (next < 0) break;
+    order.push(next);
+    remaining.delete(next);
+    cur = next;
+  }
+
+  return twoOptOpen(order, cost);
+}
+
+/** Ochilgan yo‘l uchun 2-opt — segmentni aylantirib qisqartirish. */
+export function twoOptOpen(order: number[], cost: number[][]): number[] {
+  const n = order.length;
+  if (n < 4) return order.slice();
+  let path = order.slice();
+  let improved = true;
+  while (improved) {
+    improved = false;
+    for (let i = 0; i < n - 2; i++) {
+      for (let k = i + 2; k < n; k++) {
+        const a = path[i];
+        const b = path[i + 1];
+        const c = path[k];
+        const d = k + 1 < n ? path[k + 1] : null;
+        const before =
+          (cost[a]?.[b] ?? Infinity) +
+          (d == null ? 0 : (cost[c]?.[d] ?? Infinity));
+        const after =
+          (cost[a]?.[c] ?? Infinity) +
+          (d == null ? 0 : (cost[b]?.[d] ?? Infinity));
+        if (after + 1e-9 < before) {
+          const mid = path.slice(i + 1, k + 1).reverse();
+          path = [...path.slice(0, i + 1), ...mid, ...path.slice(k + 1)];
+          improved = true;
+        }
+      }
+    }
+  }
+  return path;
+}
+
+/** Matritsa → daqiqalar (approx ham OK — tartib uchun yetarli). */
+export function minutesCostMatrix(legs: RouteLeg[][]): number[][] {
+  return legs.map((row) => row.map((leg) => leg.minutes));
+}

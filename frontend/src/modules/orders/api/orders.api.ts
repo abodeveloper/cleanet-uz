@@ -186,6 +186,14 @@ export const ordersApi = {
       .post(`/orders/${orderId}/delivery-stop/move`, { direction })
       .then((r) => r.data),
 
+  reorderDeliveryStops: (orderIds: string[]) =>
+    api.put('/orders/driver/delivery-stops', { orderIds }).then((r) => r.data),
+
+  optimizeDeliveryStops: () =>
+    api
+      .post('/orders/driver/delivery-stops/optimize')
+      .then((r) => r.data as { ok: true; orderIds: string[] }),
+
   undoDeliveryEnRoute: (orderId: string) =>
     api.post(`/orders/${orderId}/undo-delivery-en-route`).then((r) => r.data),
 

@@ -628,6 +628,7 @@ export const en: TranslationSchema = {
       evidenceSaved: 'Defect evidence saved',
       deliveryStarted: 'Delivery started',
       deliveryEnRouteUndone: 'Delivery “en route” undone',
+      deliveryRouteOptimized: 'Route order updated',
       deliveryCompleted: 'Order delivered',
       deliveryCompletedCashPending: 'Payment recorded. Hand cash to the office',
       deliveryCompletedPaid: 'Delivered and payment received',
@@ -7419,6 +7420,9 @@ export const en: TranslationSchema = {
       routeStop: '{{n}} / {{total}}',
       routeMoveUp: 'Move earlier in the trip',
       routeMoveDown: 'Move later in the trip',
+      routeDragHint:
+        'Drag cards to change stop order — “About left” for the customer follows this sequence.',
+      routeOptimize: 'Optimize order',
       taskStatus: {
         pickupPending: 'Awaiting pickup',
         pickupEnRoute: 'Pickup — en route',
@@ -9900,7 +9904,7 @@ export const en: TranslationSchema = {
       clearGeminiKey: 'Clear key',
       geoTitle: 'Address search',
       geoDescription:
-        'Find addresses and place names (stadium, market…) on the map. With a Yandex key: Places + Geocoder; otherwise Nominatim (OSM).',
+        'Find addresses and place names (stadium, market…) on the map. With a Yandex key: Suggest + Places + Geocoder; otherwise Nominatim (OSM).',
       geoActiveProvider: 'Active provider',
       geoProviderYandex: 'Yandex',
       geoProviderNominatim: 'Nominatim (OSM)',

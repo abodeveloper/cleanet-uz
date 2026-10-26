@@ -628,6 +628,7 @@ export const uzCyrl: TranslationSchema = {
       evidenceSaved: 'Нуқсон исботи сақланди',
       deliveryStarted: 'Етказиб бериш бошланди',
       deliveryEnRouteUndone: 'Етказиш «йўлда» бекор қилинди',
+      deliveryRouteOptimized: 'Рейс тартиби янгиланди',
       deliveryCompleted: 'Буюртма мижозга етказилди',
       deliveryCompletedCashPending: 'Тўлов қабул қилинди. Нақд пулни кассага топширинг',
       deliveryCompletedPaid: 'Етказилди ва тўлов қабул қилинди',
@@ -7449,6 +7450,9 @@ export const uzCyrl: TranslationSchema = {
       routeStop: '{{n}} / {{total}}',
       routeMoveUp: 'Рейсда юқорига',
       routeMoveDown: 'Рейсда пастга',
+      routeDragHint:
+        'Картани судраб манзиллар тартибини ўзгартиринг — мижозга «Тахминан қолди» шу тартибга қараб ҳисобланади.',
+      routeOptimize: 'Оптимал тартиб',
       taskStatus: {
         pickupPending: 'Олиб келиш кутилмоқда',
         pickupEnRoute: 'Олиб келиш — йўлда',
@@ -9933,7 +9937,7 @@ export const uzCyrl: TranslationSchema = {
       clearGeminiKey: 'Калитни ўчириш',
       geoTitle: 'Манзил қидируви',
       geoDescription:
-        'Мижоз манзили ва жой номини (стадион, маркет…) харитада топиш. Yandex калити бўлса Places + Geocoder; йўқ ёки хато — Nominatim (OSM).',
+        'Мижоз манзили ва жой номини (стадион, маркет…) харитада топиш. Yandex калити бўлса Suggest + Places + Geocoder; йўқ ёки хато — Nominatim (OSM).',
       geoActiveProvider: 'Ҳозирги манба',
       geoProviderYandex: 'Yandex',
       geoProviderNominatim: 'Nominatim (OSM)',

@@ -19,8 +19,11 @@ import {
 import {
   mapYandexPlacesResponse,
   mapYandexResponse,
+  mapYandexSuggestResponse,
   mergeYandexHits,
+  SUGGEST_RESOLVE_LIMIT,
   UZ_BBOX,
+  type YandexSuggestHint,
 } from './yandex-geocode-rules';
 
 /** Nominatim siyosati — sekundiga ko‘pi bilan bitta so‘rov (joy nomi bilan ulashiladi). */
@@ -33,10 +36,12 @@ const UA = 'Cleanet/1.0 (https://cleanet.uz)';
 const YANDEX_GEOCODE_URL = 'https://geocode-maps.yandex.ru/1.x/';
 /** Joy/tashkilot qidiruvi (stadion, market…) — Geocoderdan ALOHIDA. */
 const YANDEX_PLACES_URL = 'https://search-maps.yandex.ru/v1/';
+/** Yozishda taklif (UZ sifat) — to‘liq manzil kutmaydi. */
+const YANDEX_SUGGEST_URL = 'https://suggest-maps.yandex.ru/v1/suggest';
 
 /**
  * Manzil ↔ koordinata.
- * Kalit bo‘lsa Yandex Places + Geocoder; yo‘q / xato / bo‘sh → Nominatim (OSM).
+ * Kalit bo‘lsa Yandex Suggest + Places + Geocoder; yo‘q / xato / bo‘sh → Nominatim.
  * Klientdan to‘g‘ridan-to‘g‘ri emas: rate-limit + kesh serverda.
  * Nominatim navbati `GeoPlaceService` bilan BIR XIL — ikkalasi birga bosmasin.
  */
@@ -182,18 +187,96 @@ export class GeocodeService {
   }
 
   /**
-   * Places (joy nomi) + Geocoder (manzil) parallel.
-   * Places 403/bo‘sh bo‘lsa ham Geocoder ishlayveradi.
+   * Suggest (yozish) → uri orqali nuqta; Places + Geocoder parallel.
+   * Suggest birinchi (qisman matn), keyin Places/Geocoder bilan birga
+   * uri’lar yechiladi — bitta qatlam 403 bo‘lsa qolganlari ishlayveradi.
    */
   private async fetchYandexSearch(
     q: string,
     apiKey: string,
   ): Promise<GeocodeHit[]> {
-    const [places, geocoder] = await Promise.all([
+    const hints = await this.fetchYandexSuggestHints(q, apiKey);
+    const [suggest, places, geocoder] = await Promise.all([
+      this.resolveSuggestHints(hints, q, apiKey),
       this.fetchYandexPlaces(q, apiKey),
       this.fetchYandexGeocoder(q, apiKey),
     ]);
-    return mergeYandexHits(places, geocoder, SEARCH_LIMIT);
+    return mergeYandexHits(places, geocoder, SEARCH_LIMIT, suggest);
+  }
+
+  private async fetchYandexSuggestHints(
+    q: string,
+    apiKey: string,
+  ): Promise<YandexSuggestHint[]> {
+    // attrs=uri — Geocoder uchun; countries=uz — tashqi mamlakat chiqmasin.
+    const params = new URLSearchParams({
+      apikey: apiKey,
+      text: q,
+      lang: 'uz',
+      results: String(SEARCH_LIMIT),
+      print_address: '1',
+      attrs: 'uri',
+      countries: 'uz',
+      bbox: UZ_BBOX,
+      types: 'geo,street,house,locality,district,metro,biz',
+    });
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const res = await fetch(`${YANDEX_SUGGEST_URL}?${params}`, {
+        headers: { Accept: 'application/json', 'User-Agent': UA },
+        signal: ctrl.signal,
+      });
+      if (!res.ok) {
+        this.logger.warn(`Yandex Suggest ${res.status}`);
+        return [];
+      }
+      return mapYandexSuggestResponse(await res.json());
+    } catch (err) {
+      this.logger.warn(`Yandex Suggest xato: ${String(err)}`);
+      return [];
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
+   * Suggest uri → Geocoder; uri yo‘q bo‘lsa — matn (faqat asl so‘rovdan FARQ).
+   * Ko‘pi bilan SUGGEST_RESOLVE_LIMIT ta — har tugmada kvota yeyilmasin.
+   */
+  private async resolveSuggestHints(
+    hints: YandexSuggestHint[],
+    q: string,
+    apiKey: string,
+  ): Promise<GeocodeHit[]> {
+    const picked = hints.slice(0, SUGGEST_RESOLVE_LIMIT);
+    const settled = await Promise.all(
+      picked.map(async (hint) => {
+        if (hint.uri) {
+          const byUri = await this.fetchYandexGeocodeByUri(hint.uri, apiKey);
+          if (byUri[0]) return byUri[0];
+        }
+        const alt = normalizeSearchQuery(hint.label);
+        if (!alt || alt === q) return null;
+        const byText = await this.fetchYandexGeocoder(hint.label, apiKey);
+        return byText[0] ?? null;
+      }),
+    );
+    return settled.filter((h): h is GeocodeHit => h != null);
+  }
+
+  private fetchYandexGeocodeByUri(
+    uri: string,
+    apiKey: string,
+  ): Promise<GeocodeHit[]> {
+    const params = new URLSearchParams({
+      apikey: apiKey,
+      uri,
+      format: 'json',
+      results: '1',
+      lang: 'ru_RU',
+    });
+    return this.fetchYandexGeocodeHttp(params);
   }
 
   private async fetchYandexPlaces(

@@ -72,3 +72,27 @@ export function moveDeliveryStop(
   [next[i], next[j]] = [next[j], next[i]];
   return next;
 }
+
+/**
+ * Sudrab tartiblash — `fromIndex` dagi element `toIndex` o‘rniga qo‘yiladi.
+ * Indekslar joriy ro‘yxat bo‘yicha (0…n-1).
+ */
+export function reorderDeliveryStopsByIndex(
+  orderedIds: string[],
+  fromIndex: number,
+  toIndex: number,
+): string[] | null {
+  if (
+    fromIndex < 0 ||
+    toIndex < 0 ||
+    fromIndex >= orderedIds.length ||
+    toIndex >= orderedIds.length ||
+    fromIndex === toIndex
+  ) {
+    return null;
+  }
+  const next = orderedIds.slice();
+  const [item] = next.splice(fromIndex, 1);
+  next.splice(toIndex, 0, item);
+  return next;
+}

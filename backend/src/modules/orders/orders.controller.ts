@@ -526,6 +526,15 @@ export class OrdersController {
     return this.delivery.reorderDeliveryStops(user, dto.orderIds);
   }
 
+  @Post('driver/delivery-stops/optimize')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({
+    summary: 'Mashinadagi yetkazishlarni yo‘l bo‘yicha optimal tartiblash',
+  })
+  optimizeDeliveryStops(@CurrentUser() user: AuthUser) {
+    return this.delivery.optimizeDeliveryStops(user);
+  }
+
   @Post(':id/delivery-stop/move')
   @Roles(UserRole.DRIVER)
   @ApiOperation({

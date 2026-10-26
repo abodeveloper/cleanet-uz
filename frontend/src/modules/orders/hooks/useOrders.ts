@@ -599,6 +599,30 @@ export function useMoveDeliveryStop() {
   });
 }
 
+export function useReorderDeliveryStops() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (orderIds: string[]) =>
+      ordersApi.reorderDeliveryStops(orderIds),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useOptimizeDeliveryStops() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => ordersApi.optimizeDeliveryStops(),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.deliveryRouteOptimized');
+    },
+    onError: appToast.fromError,
+  });
+}
+
 export function useUndoDeliveryEnRoute() {
   const queryClient = useQueryClient();
   return useMutation({

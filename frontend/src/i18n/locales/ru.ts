@@ -628,6 +628,7 @@ export const ru: TranslationSchema = {
       evidenceSaved: 'Свидетельство дефекта сохранено',
       deliveryStarted: 'Доставка начата',
       deliveryEnRouteUndone: '«В пути» по доставке отменено',
+      deliveryRouteOptimized: 'Порядок рейса обновлён',
       deliveryCompleted: 'Заказ доставлен',
       deliveryCompletedCashPending: 'Оплата записана. Сдайте наличные в кассу',
       deliveryCompletedPaid: 'Доставлено и оплата получена',
@@ -7425,6 +7426,9 @@ export const ru: TranslationSchema = {
       routeStop: '{{n}} / {{total}}',
       routeMoveUp: 'Раньше в рейсе',
       routeMoveDown: 'Позже в рейсе',
+      routeOptimize: 'Оптимальный порядок',
+      routeDragHint:
+        'Перетащите карточки, чтобы сменить порядок адресов — «Примерно осталось» для клиента считается по этому порядку.',
       taskStatus: {
         pickupPending: 'Ожидает забора',
         pickupEnRoute: 'Забор — в пути',
@@ -9908,7 +9912,7 @@ export const ru: TranslationSchema = {
       clearGeminiKey: 'Удалить ключ',
       geoTitle: 'Поиск адреса',
       geoDescription:
-        'Поиск адреса и названия места (стадион, магазин…) на карте. С ключом Yandex: Places + Geocoder; иначе Nominatim (OSM).',
+        'Поиск адреса и названия места (стадион, магазин…) на карте. С ключом Yandex: Suggest + Places + Geocoder; иначе Nominatim (OSM).',
       geoActiveProvider: 'Текущий источник',
       geoProviderYandex: 'Yandex',
       geoProviderNominatim: 'Nominatim (OSM)',

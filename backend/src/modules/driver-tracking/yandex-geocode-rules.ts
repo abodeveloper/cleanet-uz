@@ -1,5 +1,6 @@
 /**
- * Yandex Geocoder + Places → Cleanet hit.
+ * Yandex Suggest + Places + Geocoder → Cleanet hit.
+ * Suggest faqat matn/uri beradi; koordinata Geocoder `uri=` dan.
  * Geocoder Point.pos — «lng lat»; Places geometry — [lng, lat].
  */
 
@@ -132,14 +133,67 @@ export function mapYandexPlacesResponse(body: unknown): GeocodeHit[] {
   return hits;
 }
 
+type SuggestResult = {
+  title?: { text?: string };
+  subtitle?: { text?: string };
+  address?: { formatted_address?: string };
+  /** Geocoder `uri=` — Suggest o‘zi koordinata bermaydi. */
+  uri?: string;
+};
+
+/** Yozishdagi taklif — keyin Geocoder bilan nuqtaga aylantiriladi. */
+export type YandexSuggestHint = {
+  label: string;
+  uri?: string;
+};
+
 /**
- * Places birinchi (joy nomi), keyin Geocoder (manzil);
+ * Geosuggest qatori → hint (koordinatasiz).
+ * `attrs=uri` so‘ralganda uri keladi; bo‘lmasa faqat matn.
+ */
+export function mapYandexSuggestResult(
+  row: SuggestResult,
+): YandexSuggestHint | null {
+  const title = row.title?.text?.trim();
+  const subtitle = row.subtitle?.text?.trim();
+  const formatted = row.address?.formatted_address?.trim();
+  const raw =
+    formatted ||
+    (title
+      ? subtitle && !subtitle.toLowerCase().includes(title.toLowerCase())
+        ? `${title}, ${subtitle}`
+        : title
+      : subtitle);
+  if (!raw) return null;
+  const uri = row.uri?.trim();
+  return {
+    label: raw,
+    ...(uri ? { uri } : {}),
+  };
+}
+
+export function mapYandexSuggestResponse(body: unknown): YandexSuggestHint[] {
+  const rows = (body as { results?: SuggestResult[] })?.results ?? [];
+  const hints: YandexSuggestHint[] = [];
+  for (const row of rows) {
+    const hint = mapYandexSuggestResult(row);
+    if (hint) hints.push(hint);
+  }
+  return hints;
+}
+
+/** Bir so‘rovda nechta Suggest uri Geocoder’ga yuboriladi. */
+export const SUGGEST_RESOLVE_LIMIT = 3;
+
+/**
+ * Suggest (yozish) → Places (joy) → Geocoder (manzil);
  * yaqin dublikatlar tashlanadi.
  */
 export function mergeYandexHits(
   places: GeocodeHit[],
   geocoder: GeocodeHit[],
   limit: number,
+  suggest: GeocodeHit[] = [],
 ): GeocodeHit[] {
   const out: GeocodeHit[] = [];
   const add = (hit: GeocodeHit) => {
@@ -151,6 +205,7 @@ export function mergeYandexHits(
     );
     if (!dup) out.push(hit);
   };
+  for (const h of suggest) add(h);
   for (const h of places) add(h);
   for (const h of geocoder) add(h);
   return out;

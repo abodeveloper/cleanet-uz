@@ -626,6 +626,7 @@ export const uzLatn = {
       evidenceSaved: 'Nuqson isboti saqlandi',
       deliveryStarted: 'Yetkazib berish boshlandi',
       deliveryEnRouteUndone: 'Yetkazish «yo‘lda» bekor qilindi',
+      deliveryRouteOptimized: 'Reys tartibi yangilandi',
       deliveryCompleted: 'Buyurtma mijozga yetkazildi',
       deliveryCompletedCashPending: 'To\'lov qabul qilindi. Naqd pulni kassaga topshiring',
       deliveryCompletedPaid: 'Yetkazildi va to\'lov qabul qilindi',
@@ -7478,6 +7479,9 @@ export const uzLatn = {
       routeStop: '{{n}} / {{total}}',
       routeMoveUp: 'Reysda yuqoriga',
       routeMoveDown: 'Reysda pastga',
+      routeDragHint:
+        'Kartani sudrab manzillar tartibini o‘zgartiring — mijozga «Taxminan qoldi» shu tartibga qarab hisoblanadi.',
+      routeOptimize: 'Optimal tartib',
       taskStatus: {
         pickupPending: 'Olib kelish kutilmoqda',
         pickupEnRoute: 'Olib kelish — yo\'lda',
@@ -9970,7 +9974,7 @@ export const uzLatn = {
       clearGeminiKey: 'Kalitni o‘chirish',
       geoTitle: 'Manzil qidiruvi',
       geoDescription:
-        'Mijoz manzili va joy nomini (stadion, market…) xaritada topish. Yandex kaliti bo‘lsa Places + Geocoder; yo‘q yoki xato — Nominatim (OSM).',
+        'Mijoz manzili va joy nomini (stadion, market…) xaritada topish. Yandex kaliti bo‘lsa Suggest + Places + Geocoder; yo‘q yoki xato — Nominatim (OSM).',
       geoActiveProvider: 'Hozirgi manba',
       geoProviderYandex: 'Yandex',
       geoProviderNominatim: 'Nominatim (OSM)',

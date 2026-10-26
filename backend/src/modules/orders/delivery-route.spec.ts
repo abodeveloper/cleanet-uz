@@ -4,6 +4,7 @@ import {
   moveDeliveryStop,
   nextDeliveryStopRank,
   reindexDeliveryStops,
+  reorderDeliveryStopsByIndex,
 } from './delivery-route';
 
 describe('yetkazish reysi tartibi', () => {
@@ -40,5 +41,20 @@ describe('yetkazish reysi tartibi', () => {
     ]);
     expect(moveDeliveryStop(['a', 'b', 'c'], 'a', 'up')).toBeNull();
     expect(moveDeliveryStop(['a', 'b', 'c'], 'c', 'down')).toBeNull();
+  });
+
+  it('sudrab tartib', () => {
+    expect(reorderDeliveryStopsByIndex(['a', 'b', 'c'], 0, 2)).toEqual([
+      'b',
+      'c',
+      'a',
+    ]);
+    expect(reorderDeliveryStopsByIndex(['a', 'b', 'c'], 2, 0)).toEqual([
+      'c',
+      'a',
+      'b',
+    ]);
+    expect(reorderDeliveryStopsByIndex(['a', 'b'], 0, 0)).toBeNull();
+    expect(reorderDeliveryStopsByIndex(['a'], 0, 1)).toBeNull();
   });
 });

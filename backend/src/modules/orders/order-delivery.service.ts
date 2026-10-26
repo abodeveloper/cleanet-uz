@@ -48,7 +48,18 @@ import {
   moveDeliveryStop,
   reindexDeliveryStops,
 } from './delivery-route';
+import { RoutingService } from '../driver-tracking/routing.service';
+import {
+  minutesCostMatrix,
+  optimizeVisitOrder,
+  type LatLng,
+} from '../driver-tracking/routing-rules';
+import { resolveAttendanceRules } from '../../common/settings/attendance-rules';
+import { Company } from '../../entities/company.entity';
 import { IsArray, ArrayMinSize, IsIn, IsUUID } from 'class-validator';
+
+/** Reys optimallashtirishda haydovchi joyi shu yoshgacha ishonchli. */
+const OPTIMIZE_DRIVER_FIX_MAX_AGE_MS = 4 * 60 * 60_000;
 
 export class ReorderDeliveryStopsDto {
   @IsArray()
@@ -88,6 +99,8 @@ export class OrderDeliveryService {
     // Ishga qo'yish/tayinlashda ish haqi tayyorligi (`company-readiness.ts`).
     private readonly payReadiness: PayReadinessService,
     private readonly attendance: AttendanceService,
+    // DriverTrackingModule emas — tsikl bo‘lmasin; NotificationsModule kabi.
+    private readonly routing: RoutingService,
   ) {}
 
   async assignDeliveryDriver(
@@ -1646,6 +1659,121 @@ export class OrderDeliveryService {
       );
     }
     return this.reorderDeliveryStops(user, next);
+  }
+
+  /**
+   * Mashinadagi yetkazishlarni yo‘l bo‘yicha qisqa tartibga solish.
+   * Pinli manzillar — OSRM (yoki taxmin) + NN/2-opt; pinsizlar oxirida
+   * avvalgi tartibda qoladi (ularni taxmin qilib yolg‘on yo‘l qurmaslik).
+   */
+  async optimizeDeliveryStops(user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const rows: Array<{
+      id: string;
+      order_number: number;
+      delivery_stop_rank: number | null;
+      lat: string | null;
+      lng: string | null;
+    }> = await this.dataSource.query(
+      `SELECT o.id, o.order_number, o.delivery_stop_rank,
+              COALESCE(o.service_location_lat, c.location_lat)::text AS lat,
+              COALESCE(o.service_location_lng, c.location_lng)::text AS lng
+         FROM orders o
+         JOIN customers c ON c.id = o.customer_id
+        WHERE o.company_id = $1
+          AND o.delivery_driver_id = $2
+          AND o.delivered_at IS NULL
+          AND o.workshop_released_at IS NOT NULL
+        ORDER BY COALESCE(o.delivery_stop_rank, 1000000) ASC,
+                 o.order_number ASC`,
+      [companyId, user.userId],
+    );
+
+    if (rows.length < 2) {
+      throw new BadRequestException(
+        'Optimal tartib uchun mashinada kamida 2 ta buyurtma bo‘lishi kerak',
+      );
+    }
+
+    const withPin: Array<{ id: string; point: LatLng }> = [];
+    const withoutPin: string[] = [];
+    for (const r of rows) {
+      const lat = Number(r.lat);
+      const lng = Number(r.lng);
+      if (
+        Number.isFinite(lat) &&
+        Number.isFinite(lng) &&
+        !(lat === 0 && lng === 0)
+      ) {
+        withPin.push({ id: r.id, point: { lat, lng } });
+      } else {
+        withoutPin.push(r.id);
+      }
+    }
+
+    if (withPin.length < 2) {
+      throw new BadRequestException(
+        'Optimal tartib uchun kamida 2 ta manzilda xarita nuqtasi bo‘lishi kerak',
+      );
+    }
+
+    const points = withPin.map((s) => s.point);
+    const legs = await this.routing.matrix(points, points);
+    const cost = minutesCostMatrix(legs);
+
+    const start = await this.optimizeStartPoint(companyId, user.userId);
+    let startCost: number[] | null = null;
+    if (start) {
+      const startLegs = await this.routing.matrix([start], points);
+      startCost = (startLegs[0] ?? []).map((leg) => leg.minutes);
+    }
+
+    const orderIdx = optimizeVisitOrder(cost, startCost);
+    const optimizedIds = [
+      ...orderIdx.map((i) => withPin[i].id),
+      ...withoutPin,
+    ];
+    return this.reorderDeliveryStops(user, optimizedIds);
+  }
+
+  /** Haydovchi joyi (4 soatgacha) → sex joyi. */
+  private async optimizeStartPoint(
+    companyId: string,
+    driverId: string,
+  ): Promise<LatLng | null> {
+    const fixes: Array<{ lat: number; lng: number; recorded_at: Date }> =
+      await this.dataSource.query(
+        `SELECT lat, lng, recorded_at
+           FROM driver_location_points
+          WHERE company_id = $1 AND user_id = $2
+          ORDER BY recorded_at DESC
+          LIMIT 1`,
+        [companyId, driverId],
+      );
+    const fix = fixes[0];
+    if (fix) {
+      const age = Date.now() - new Date(fix.recorded_at).getTime();
+      const lat = Number(fix.lat);
+      const lng = Number(fix.lng);
+      if (
+        age <= OPTIMIZE_DRIVER_FIX_MAX_AGE_MS &&
+        Number.isFinite(lat) &&
+        Number.isFinite(lng) &&
+        !(lat === 0 && lng === 0)
+      ) {
+        return { lat, lng };
+      }
+    }
+
+    const company = await this.dataSource.getRepository(Company).findOne({
+      where: { id: companyId },
+      select: ['id', 'attendanceRules'],
+    });
+    const loc = company
+      ? resolveAttendanceRules(company.attendanceRules).location
+      : null;
+    if (!loc) return null;
+    return { lat: loc.lat, lng: loc.lng };
   }
 
   private async openDeliveryStops(
