@@ -74,7 +74,7 @@ describe('logistics attention → push', () => {
       expect(n).not.toBeNull();
       const type = n!.type;
       expect(NOTIFICATION_MESSAGE_KEYS).toContain(type);
-      expect(topicForType(type)).toBe('new_order');
+      expect(topicForType(type)).toBe('logistics');
       expect(watchLevelForType(type)).toBe('problem');
       expect(notificationEmoji({ type })).toBeTruthy();
       expect(n!.data?.msg).toBe(type);
@@ -93,7 +93,7 @@ describe('logistics attention → push', () => {
     });
     expect(n.type).toBe('logistics_visit_mismatch');
     expect(NOTIFICATION_MESSAGE_KEYS).toContain(n.type);
-    expect(topicForType(n.type)).toBe('new_order');
+    expect(topicForType(n.type)).toBe('logistics');
     expect(n.body).toContain('620 m');
   });
 });
