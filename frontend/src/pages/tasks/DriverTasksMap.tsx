@@ -28,18 +28,18 @@ import {
 import { mapTipHtml } from '@/components/vehicles/vehicle-marker';
 import { buildRouteLink } from '@/lib/map-utils';
 import type { NavigationApp } from '@/lib/geocode';
+import { cn } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
 
 /**
- * Haydovchi o‘z xaritası. Pin — OLISH (ko‘k) yoki BERISH (yashil);
- * admin «haydovchida/navbatda» ranglari bu yerda chalkashtiradi.
+ * Haydovchi o‘z xaritası — logistika kabi: xarita + o‘ngda manzillar
+ * ro‘yxati. Pin ustidagi/pastdagi suzuvchi karta YO‘Q (chalkashtirardi).
  */
 export function DriverTasksMap() {
   const { t } = useTranslation();
   const app = useNavigationApp();
   const stopsQuery = useDriverMapStops();
   const mine = useMyVehicle(true);
-  // Ixtiyoriy — prod’da 404 bo‘lsa ham pinlar + mine ishlaydi.
   const myMap = useDriverMyMap();
   const [selectedStopId, setSelectedStopId] = useState<string | null>(null);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(
@@ -60,11 +60,10 @@ export function DriverTasksMap() {
     myMap.dataUpdatedAt ||
     Date.now();
   const currentMine = mine.data?.current ?? null;
-  // `last` maydoni yo‘q = eski server (api hali joy bermaydi). «GPS
-  // yubormagan» deb yolg‘on aytmaslik — tracker aslida ishlashi mumkin.
   const vehicleGpsHint = (() => {
     if (!currentMine || vehicle) return null;
-    if (!('last' in currentMine)) return t('tasks.driver.mapVehicleGpsPendingDeploy');
+    if (!('last' in currentMine))
+      return t('tasks.driver.mapVehicleGpsPendingDeploy');
     if (currentMine.hasTracker === false) return t('tasks.driver.mapNoTracker');
     return t('tasks.driver.mapNoVehicleGps');
   })();
@@ -135,7 +134,6 @@ export function DriverTasksMap() {
   const dispatch: DispatchLayer = {
     people,
     targets,
-    // To‘g‘ri punktir YO‘L emas — chalkashtirardi; yo‘l «Navigatsiya»da.
     links: [],
     selectedPersonId: people.length && !selectedStopId ? 'me' : null,
     selectedTargetId: selectedStopId,
@@ -186,94 +184,154 @@ export function DriverTasksMap() {
           {t('tasks.driver.mapMissingCoords', { count: missingCoords })}
         </InfoCallout>
       ) : null}
-      <Card className="relative h-[60vh] p-1.5 shadow-[var(--shadow-card)] lg:h-[calc(100dvh-16rem)] lg:min-h-[480px]">
-        <div className="h-full overflow-hidden rounded-lg ring-1 ring-border/70">
-          <FleetMap
-            vehicles={mapVehicles}
-            selectedId={selectedVehicleId}
-            route={[]}
-            routeKey={null}
-            workshop={workshop}
-            now={now}
-            onSelect={(id) => {
-              setSelectedVehicleId((cur) => (cur === id ? null : id));
-              setSelectedStopId(null);
-            }}
-            liveUpdatedAt={now}
-            dispatch={dispatch}
-            overlay={
-              selected ? (
-                <StopSheet
-                  stop={selected}
-                  app={app}
-                  onClose={() => setSelectedStopId(null)}
-                />
-              ) : null
-            }
-          />
+
+      <Card className="overflow-hidden shadow-[var(--shadow-card)]">
+        <div className="grid lg:grid-cols-[1fr_320px]">
+          <div className="h-[52vh] min-h-[360px] p-1.5 lg:h-[calc(100dvh-16rem)] lg:min-h-[480px]">
+            <div className="h-full overflow-hidden rounded-lg ring-1 ring-border/70">
+              <FleetMap
+                vehicles={mapVehicles}
+                selectedId={selectedVehicleId}
+                route={[]}
+                routeKey={null}
+                workshop={workshop}
+                now={now}
+                onSelect={(id) => {
+                  setSelectedVehicleId((cur) => (cur === id ? null : id));
+                  setSelectedStopId(null);
+                }}
+                liveUpdatedAt={now}
+                dispatch={dispatch}
+              />
+            </div>
+          </div>
+
+          <div className="flex min-h-0 flex-col border-t border-border/60 lg:max-h-[calc(100dvh-16rem)] lg:min-h-[480px] lg:border-l lg:border-t-0">
+            <div className="border-b border-border/60 px-3 py-2.5">
+              <p className="text-sm font-semibold">
+                {t('tasks.driver.mapStopsTitle')}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {t('tasks.driver.mapStopsHint')}
+              </p>
+            </div>
+
+            <ul className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2">
+              {stops.length === 0 ? (
+                <li className="px-2 py-8 text-center text-sm text-muted-foreground">
+                  {t('tasks.driver.mapNoPins')}
+                </li>
+              ) : (
+                stops.map((stop) => (
+                  <StopRow
+                    key={stop.id}
+                    stop={stop}
+                    selected={selectedStopId === stop.id}
+                    onSelect={() =>
+                      setSelectedStopId((cur) =>
+                        cur === stop.id ? null : stop.id,
+                      )
+                    }
+                  />
+                ))
+              )}
+            </ul>
+
+            {selected ? (
+              <div className="shrink-0 space-y-2 border-t border-border/60 p-3">
+                <StopAction stop={selected} app={app} />
+              </div>
+            ) : null}
+          </div>
         </div>
       </Card>
     </div>
   );
 }
 
-/** Pin tanlanganda — xarita pastidagi varaq (FleetMap `overlay`). */
-function StopSheet({
+function StopRow({
+  stop,
+  selected,
+  onSelect,
+}: {
+  stop: DriverMapStop;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const { t } = useTranslation();
+  const pickup = stop.phase === 'pickup';
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onSelect}
+        className={cn(
+          'w-full rounded-xl border px-3 py-2.5 text-left transition-colors',
+          selected
+            ? 'border-primary/40 bg-primary/5'
+            : 'border-transparent bg-muted/40 hover:bg-muted/70',
+        )}
+      >
+        <p
+          className={cn(
+            'text-sm font-semibold',
+            pickup
+              ? 'text-sky-700 dark:text-sky-400'
+              : 'text-emerald-700 dark:text-emerald-400',
+          )}
+        >
+          {t(
+            pickup
+              ? 'tasks.driver.mapPinPickup'
+              : 'tasks.driver.mapPinDelivery',
+            { n: stop.orderNumber },
+          )}
+        </p>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          {t(driverMapStageTabKey(stop.phase, stop.stage))}
+          {stop.customerName ? ` · ${stop.customerName}` : ''}
+        </p>
+        {stop.address ? (
+          <p className="mt-1 line-clamp-2 text-xs leading-snug text-foreground/80">
+            {stop.address}
+          </p>
+        ) : null}
+      </button>
+    </li>
+  );
+}
+
+function StopAction({
   stop,
   app,
-  onClose,
 }: {
   stop: DriverMapStop;
   app: NavigationApp;
-  onClose: () => void;
 }) {
   const { t } = useTranslation();
+  if (stop.customerLat == null || stop.customerLng == null) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        {t('tasks.driver.mapNoAddress')}
+      </p>
+    );
+  }
   return (
-    <div className="rounded-xl border border-border/80 bg-card/95 p-3 shadow-lg backdrop-blur">
-      <p
-        className={
-          stop.phase === 'pickup'
-            ? 'text-sm font-semibold text-sky-700 dark:text-sky-400'
-            : 'text-sm font-semibold text-emerald-700 dark:text-emerald-400'
-        }
-      >
-        {t(
-          stop.phase === 'pickup'
-            ? 'tasks.driver.mapPinPickup'
-            : 'tasks.driver.mapPinDelivery',
-          { n: stop.orderNumber },
-        )}
-      </p>
-      <p className="mt-0.5 text-xs text-muted-foreground">
-        {t(driverMapStageTabKey(stop.phase, stop.stage))}
-      </p>
-      {stop.customerName ? (
-        <p className="mt-0.5 text-sm text-muted-foreground">{stop.customerName}</p>
-      ) : null}
-      <p className="mt-1 text-sm leading-snug">
-        {stop.address?.trim() || t('tasks.driver.mapNoAddress')}
-      </p>
-      {stop.customerLat != null && stop.customerLng != null ? (
-        <div className="mt-3 flex gap-2">
-          <Button asChild className="flex-1">
-            <a
-              href={buildRouteLink(stop.customerLat, stop.customerLng, app)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <Navigation className="size-4" />
-              {t('customers.location.navigate')}
-            </a>
-          </Button>
-          <Button type="button" variant="outline" onClick={onClose}>
-            {t('common.actions.close')}
-          </Button>
-        </div>
-      ) : null}
-      <p className="mt-2 text-center text-xs text-muted-foreground">
+    <>
+      <Button asChild className="w-full" size="lg">
+        <a
+          href={buildRouteLink(stop.customerLat, stop.customerLng, app)}
+          target="_blank"
+          rel="noreferrer"
+        >
+          <Navigation className="size-4" />
+          {t('customers.location.navigate')}
+        </a>
+      </Button>
+      <p className="text-center text-xs text-muted-foreground">
         {t('tasks.driver.mapNavigateHint')}
       </p>
-    </div>
+    </>
   );
 }
 

@@ -7418,6 +7418,8 @@ export const ru: TranslationSchema = {
       mapLegendPickup: 'Забор — забрать у клиента',
       mapLegendDelivery: 'Доставка — отдать клиенту',
       mapNoAddress: 'Адрес не указан',
+      mapStopsTitle: 'Адреса',
+      mapStopsHint: 'Выберите на карте или в списке',
       mapNavigateHint: 'Маршрут откроется в навигаторе из настроек',
       pickupSection: 'Забор',
       deliverySection: 'Доставка',

@@ -76,10 +76,11 @@ describe('driverTaskMapPins', () => {
     expect(map).toContain('kind: o.phase');
     expect(map).toContain('mapPinPickup');
     expect(map).toContain('mapPinDelivery');
-    // To‘g‘ri chiziq yo‘q; pin → xarita ichidagi overlay (pastda alohida emas).
+    // To‘g‘ri chiziq yo‘q; tafsilot — o‘ng panel (suzuvchi/overlay emas).
     expect(map).toContain('links: []');
-    expect(map).toContain('overlay=');
-    expect(map).toContain('StopSheet');
+    expect(map).toContain('mapStopsTitle');
+    expect(map).toContain('StopRow');
+    expect(map).not.toContain('overlay=');
   });
 
   it('legenda rejimlari chalkashmasin', () => {

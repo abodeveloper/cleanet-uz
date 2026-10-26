@@ -7442,6 +7442,8 @@ export const uzCyrl: TranslationSchema = {
       mapLegendPickup: 'Олиб келиш — мижоздан олиш',
       mapLegendDelivery: 'Етказиш — мижозга бериш',
       mapNoAddress: 'Манзил матни йўқ',
+      mapStopsTitle: 'Манзиллар',
+      mapStopsHint: 'Харитадан ёки шу рўйхатдан танланг',
       mapNavigateHint: 'Йўл созламадаги навигатор иловасида очилади',
       pickupSection: 'Олиб келиш',
       deliverySection: 'Етказиб бериш',

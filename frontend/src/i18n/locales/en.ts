@@ -7412,6 +7412,8 @@ export const en: TranslationSchema = {
       mapLegendPickup: 'Pickup — take from customer',
       mapLegendDelivery: 'Delivery — give to customer',
       mapNoAddress: 'No address text',
+      mapStopsTitle: 'Stops',
+      mapStopsHint: 'Pick on the map or from this list',
       mapNavigateHint: 'Route opens in the navigation app from settings',
       pickupSection: 'Pickup',
       deliverySection: 'Delivery',

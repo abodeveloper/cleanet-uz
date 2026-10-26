@@ -7471,6 +7471,8 @@ export const uzLatn = {
       mapLegendPickup: 'Olib kelish — mijozdan olish',
       mapLegendDelivery: 'Yetkazish — mijozga berish',
       mapNoAddress: 'Manzil matni yo‘q',
+      mapStopsTitle: 'Manzillar',
+      mapStopsHint: 'Xaritadan yoki shu ro‘yxatdan tanlang',
       mapNavigateHint: 'Yo‘l sozlamadagi navigator ilovasida ochiladi',
       pickupSection: 'Olib kelish',
       deliverySection: 'Yetkazib berish',
