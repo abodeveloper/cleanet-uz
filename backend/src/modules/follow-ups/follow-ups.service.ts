@@ -28,6 +28,7 @@ import {
 import { CustomerFollowUp } from '../../entities/customer-follow-up.entity';
 import { businessDayStartUtc } from '../../common/utils/business-time.util';
 import { resolveDateRange } from '../../common/utils/date-range.util';
+import { resolveCustomerLocationUpdate } from '../customers/customer-location-patch';
 import { CustomersService } from '../customers/customers.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
@@ -245,7 +246,28 @@ export class FollowUpsService {
       throw new BadRequestException('Mijoz aniqlanmadi');
     }
 
-    const customer = await this.customersService.findOne(customerId);
+    let customer = await this.customersService.findOne(customerId);
+
+    // Mavjud mijoz — qo‘ng‘iroqda aytilgan manzil/nuqtani saqlash (yangi
+    // mijozda bu `create` ichida bor). O‘zgarish bo‘lmasa tegilmaydi.
+    if (dto.customerId && dto.customerLocation) {
+      const patch = resolveCustomerLocationUpdate(
+        {
+          address: customer.address,
+          addressDetails: customer.addressDetails,
+          locationLat: customer.locationLat,
+          locationLng: customer.locationLng,
+        },
+        dto.customerLocation,
+      );
+      if (patch) {
+        customer = await this.customersService.updateLocation(
+          customerId,
+          patch,
+          user.userId,
+        );
+      }
+    }
 
     let followUpId = dto.followUpId;
     if (followUpId) {

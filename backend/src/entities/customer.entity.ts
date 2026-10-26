@@ -24,6 +24,18 @@ export class Customer extends BaseTenantEntity {
   @Column({ type: 'text', nullable: true })
   address: string | null;
 
+  /**
+   * Mo‘ljal — qavat, eshik, yorug‘lik, do‘kon yonida…
+   * Navigatsiya emas, haydovchi topishi uchun qo‘shimcha.
+   */
+  @Column({
+    name: 'address_details',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  addressDetails: string | null;
+
   @Column({
     type: 'enum',
     enum: CustomerSegment,

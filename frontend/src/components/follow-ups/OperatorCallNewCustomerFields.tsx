@@ -1,6 +1,7 @@
 import { useFormContext, useWatch } from 'react-hook-form';
 import { Phone } from 'lucide-react';
-import { FormInput, FormSelect, FormTextarea } from '@/components/forms';
+import { FormInput, FormSelect } from '@/components/forms';
+import { AddressAutocompleteField } from '@/components/customers/AddressAutocompleteField';
 import { CustomerLocationPicker } from '@/components/customers/CustomerLocationPicker';
 import {
   buildCustomerSegmentOptions,
@@ -39,11 +40,15 @@ export function OperatorCallNewCustomerFields() {
         />
       </div>
 
-      <FormTextarea<OperatorCallFormData>
-        name="address"
+      <AddressAutocompleteField<OperatorCallFormData>
         label={t('common.fields.address')}
         placeholder={t('customers.fields.addressPlaceholder')}
-        rows={2}
+      />
+      <FormInput<OperatorCallFormData>
+        name="addressDetails"
+        label={t('customers.fields.addressDetails')}
+        placeholder={t('customers.fields.addressDetailsPlaceholder')}
+        hint={t('customers.fields.addressDetailsHint')}
       />
       <CustomerLocationPicker<OperatorCallFormData> collapsible />
 

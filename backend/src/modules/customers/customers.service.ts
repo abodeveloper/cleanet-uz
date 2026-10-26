@@ -64,6 +64,7 @@ export class CustomersService {
       phoneNumber: customer.phoneNumber,
       phoneNumber2: customer.phoneNumber2,
       address: customer.address,
+      addressDetails: customer.addressDetails,
       segment: customer.segment,
       source: customer.source,
       sourceNote: customer.sourceNote,
@@ -560,6 +561,9 @@ export class CustomersService {
         'phoneNumber',
         'phoneNumber2',
         'address',
+        'addressDetails',
+        'locationLat',
+        'locationLng',
         'segment',
         'source',
         'sourceNote',
@@ -581,6 +585,9 @@ export class CustomersService {
         phoneNumber: existing.phoneNumber,
         phoneNumber2: existing.phoneNumber2,
         address: existing.address,
+        addressDetails: existing.addressDetails,
+        locationLat: existing.locationLat,
+        locationLng: existing.locationLng,
         segment: existing.segment,
         source: existing.source,
         sourceNote: existing.sourceNote,
@@ -611,6 +618,7 @@ export class CustomersService {
       phoneNumber: dto.phoneNumber,
       phoneNumber2: this.normalizeOptionalPhone(dto.phoneNumber2),
       address: dto.address ?? null,
+      addressDetails: dto.addressDetails?.trim() || null,
       segment: dto.segment ?? CustomerSegment.NARX,
       source: dto.source,
       sourceNote: this.normalizeSourceNote(dto.source, dto.sourceNote),
@@ -673,6 +681,9 @@ export class CustomersService {
       );
     }
     if (dto.address !== undefined) customer.address = dto.address;
+    if (dto.addressDetails !== undefined) {
+      customer.addressDetails = dto.addressDetails?.trim() || null;
+    }
     if (dto.segment !== undefined) customer.segment = dto.segment;
     if (dto.source !== undefined) customer.source = dto.source;
     if (dto.source !== undefined || dto.sourceNote !== undefined) {
@@ -718,6 +729,9 @@ export class CustomersService {
     const prevLng = customer.locationLng;
 
     if (dto.address !== undefined) customer.address = dto.address || null;
+    if (dto.addressDetails !== undefined) {
+      customer.addressDetails = dto.addressDetails?.trim() || null;
+    }
     if (dto.locationLat !== undefined)
       customer.locationLat = dto.locationLat?.toString() ?? null;
     if (dto.locationLng !== undefined)

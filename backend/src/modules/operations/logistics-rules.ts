@@ -232,7 +232,9 @@ export type AttentionKind =
   | 'driver_overdue'
   | 'stuck_in_van'
   | 'stuck_handover'
-  | 'signal_lost';
+  | 'signal_lost'
+  /** Mijozda xarita nuqtasi yo‘q — haydovchi qidirib boradi. */
+  | 'missing_coords';
 
 export type AttentionItem = {
   kind: AttentionKind;
@@ -260,6 +262,8 @@ export type AttentionOrder = {
   deadlineAt: Date | null;
   /** Kelishilgan vaqt o'tgan (soat bo'yicha, kun bo'yicha emas). */
   overdue: boolean;
+  /** Mijozda lat/lng bor-yo‘qligi. */
+  hasCoords: boolean;
 };
 
 export type LogisticsLimits = {
@@ -275,6 +279,7 @@ const ORDER: AttentionKind[] = [
   'stuck_handover',
   'stuck_in_van',
   'signal_lost',
+  'missing_coords',
 ];
 
 export function logisticsAttention(input: {
@@ -308,6 +313,26 @@ export function logisticsAttention(input: {
       phase: o.phase,
       minutes: mins(o.deadlineAt),
     });
+  }
+
+  // Koordinatasiz — navbat + haydovchidagi ochiq ishlar (bir buyurtma bir marta).
+  const seenMissing = new Set<string>();
+  const flagMissing = (o: AttentionOrder) => {
+    if (o.hasCoords || seenMissing.has(o.orderId)) return;
+    seenMissing.add(o.orderId);
+    out.push({
+      kind: 'missing_coords',
+      severity: 'warn',
+      orderId: o.orderId,
+      orderNumber: o.orderNumber,
+      customerName: o.customerName,
+      phase: o.phase,
+      step: o.step,
+    });
+  };
+  for (const o of input.queue) flagMissing(o);
+  for (const d of input.drivers) {
+    for (const o of d.orders) flagMissing(o);
   }
 
   for (const d of input.drivers) {

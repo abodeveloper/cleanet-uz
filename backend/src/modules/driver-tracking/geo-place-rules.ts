@@ -79,7 +79,7 @@ const CYR: Record<string, string> = {
 };
 
 /**
- * Kirill → lotin (o'zbekcha). OSM'da ba'zi nomlarning lotincha nusxasi yo'q
+ * Kirill → lotin (harfma-harf). OSM'da ba'zi nomlarning lotincha nusxasi yo'q
  * va `accept-language=uz` kirillni qaytaradi — ekranda «Навоий Тумани,
  * Navoiy shahri» aralash chiqardi (foydalanuvchi ko'rsatgan).
  */
@@ -98,11 +98,70 @@ export function toLatin(text: string): string {
     .join('');
 }
 
+/**
+ * Joy nomini sof o‘zbek lotiniga: avval kirill→lotin, keyin ruscha
+ * atamalarni o‘zbekchasiga («ulitsa» → «ko‘cha», «rayon» → «tumani»).
+ * Faqat transliteratsiya emas — foydalanuvchi «ulitsa» ko‘rmasin.
+ */
+export function toUzbekPlaceName(text: string): string {
+  let s = toLatin(text).trim();
+  if (!s) return s;
+
+  // «… mahallasi. Xuja … axoli punkti» — nuqtadan keyingi shovqin.
+  s = s.split(/\.\s+/)[0].trim();
+  s = s.replace(/\bA[xh]oli\s+punkti\b/gi, '');
+
+  // «Chilanzarskiy» → «Chilanzar» (sifatdosh oxiri — atamadan OLDIN).
+  s = s.replace(/([A-Za-z'ʻʼ]+?)sk(?:iy|aya|oye|iy)\b/gi, '$1');
+
+  // OSM: «ulitsa X» YOKI «X ulitsa» — ikkalasi ham uchraydi.
+  s = s.replace(/\bulitsa\s+([^,]+)/gi, (_, n: string) => `${n.trim()} ko'chasi`);
+  s = s.replace(/\b([^,]+?)\s+ulitsa\b/gi, (_, n: string) => `${n.trim()} ko'chasi`);
+  s = s.replace(/\bprospekt\s+([^,]+)/gi, (_, n: string) => `${n.trim()} shoh ko'chasi`);
+  s = s.replace(/\b([^,]+?)\s+prospekt\b/gi, (_, n: string) => `${n.trim()} shoh ko'chasi`);
+  s = s.replace(
+    /\b(maxallya|maxalla|makhalla|mahallya|mahalla)\s+([^,]+)/gi,
+    (_m, _t, n: string) => `${n.trim()} mahallasi`,
+  );
+  s = s.replace(
+    /\b([^,]+?)\s+(maxallya|maxalla|makhalla|mahallya)\b/gi,
+    (_m, n: string) => `${n.trim()} mahallasi`,
+  );
+  s = s.replace(/\bpereulok\s+([^,]+)/gi, (_, n: string) => `${n.trim()} tor ko'chasi`);
+  s = s.replace(/\b([^,]+?)\s+pereulok\b/gi, (_, n: string) => `${n.trim()} tor ko'chasi`);
+  s = s.replace(/\bshosse\s+([^,]+)/gi, (_, n: string) => `${n.trim()} yo'li`);
+  s = s.replace(/\b([^,]+?)\s+shosse\b/gi, (_, n: string) => `${n.trim()} yo'li`);
+  s = s.replace(/\b([^,]+?)\s+rayon\b/gi, (_, n: string) => `${n.trim()} tumani`);
+  s = s.replace(/\b([^,]+?)\s+district\b/gi, (_, n: string) => `${n.trim()} tumani`);
+  s = s.replace(/\b([^,]+?)\s+gorod\b/gi, (_, n: string) => `${n.trim()} shahri`);
+  s = s.replace(/\b([^,]+?)\s+oblast\b/gi, (_, n: string) => `${n.trim()} viloyati`);
+
+  // Qolib ketgan yakka atamalar
+  s = s.replace(/\bulitsa\b/gi, "ko'cha");
+  s = s.replace(/\bprospekt\b/gi, "shoh ko'chasi");
+  s = s.replace(/\bpereulok\b/gi, "tor ko'cha");
+  s = s.replace(/\bshosse\b/gi, "yo'l");
+  s = s.replace(/\brayon\b/gi, 'tumani');
+  s = s.replace(/\bdistrict\b/gi, 'tumani');
+  s = s.replace(/\bgorod\b/gi, 'shahri');
+  s = s.replace(/\boblast\b/gi, 'viloyati');
+  s = s.replace(/\bkvartal\b/gi, 'mavze');
+  s = s.replace(/\bdom\b/gi, 'uy');
+  s = s.replace(/\bTumani\b/g, 'tumani');
+
+  return s
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\s*,\s*/g, ', ')
+    .replace(/,\s*,+/g, ',')
+    .replace(/^,\s*|,\s*$/g, '')
+    .trim();
+}
+
 /** «Arg'un mahallasi. Xuja Hayron axoli punkti» → «Arg'un mahallasi»; «Tumani» → «tumani». */
 function clean(s: string | undefined): string | null {
   if (!s) return null;
-  const first = toLatin(s).split(/\.\s+/)[0].trim();
-  return first ? first.replace(/\bTumani\b/g, 'tumani') : null;
+  const first = toUzbekPlaceName(s);
+  return first || null;
 }
 
 /**

@@ -6,6 +6,7 @@ import {
   buildNavigatorAppLink,
   buildPlaceLink,
   buildRouteLink,
+  hasMapCoordinates,
   parseMapCoordinate,
   type NavigationApp,
 } from '~/lib/geocode';
@@ -32,12 +33,14 @@ function openRoute(lat: number, lng: number, app: NavigationApp) {
 /** Manzil matni va navigatsiya/xarita/tahrir tugmalari — bitta blokda. */
 export function CustomerLocationBlock({
   address,
+  addressDetails,
   locationLat,
   locationLng,
   onEditLocation,
   editDisabled,
 }: {
   address?: string | null;
+  addressDetails?: string | null;
   locationLat?: string | number | null;
   locationLng?: string | number | null;
   onEditLocation?: () => void;
@@ -48,14 +51,27 @@ export function CustomerLocationBlock({
   const app = useNavigationApp();
   const lat = parseMapCoordinate(locationLat);
   const lng = parseMapCoordinate(locationLng);
-  const hasCoords = lat != null && lng != null;
+  const hasCoords = lat != null && lng != null && hasMapCoordinates(locationLat, locationLng);
   const hasAddress = Boolean(address?.trim());
   const hasActions = hasCoords || hasAddress || onEditLocation;
 
   if (!hasAddress && !hasActions) return null;
 
   return (
-    <View className="gap-2.5 rounded-xl border border-border bg-muted/20 p-3">
+    <View
+      className={
+        hasCoords
+          ? 'gap-2.5 rounded-xl border border-border bg-muted/20 p-3'
+          : 'gap-2.5 rounded-xl border border-amber-300/70 bg-amber-50/40 p-3 dark:border-amber-800/50 dark:bg-amber-950/20'
+      }
+    >
+      {!hasCoords ? (
+        <View className="self-start rounded-full border border-amber-400/40 bg-amber-500/10 px-2.5 py-0.5">
+          <Text variant="caption" className="font-medium text-amber-800 dark:text-amber-300">
+            {t('customers.location.missingCoords')}
+          </Text>
+        </View>
+      ) : null}
       {hasAddress ? (
         <View className="flex-row items-start gap-2">
           <MapPin size={16} color={colors.mutedForeground} style={{ marginTop: 2 }} />
@@ -63,6 +79,19 @@ export function CustomerLocationBlock({
             {address}
           </Text>
         </View>
+      ) : null}
+      {addressDetails?.trim() ? (
+        <Text variant="caption" className="text-muted-foreground">
+          <Text variant="caption" className="font-medium text-foreground/80">
+            {t('customers.fields.addressDetails')}:{' '}
+          </Text>
+          {addressDetails.trim()}
+        </Text>
+      ) : null}
+      {!hasCoords ? (
+        <Text variant="caption" className="text-amber-800 dark:text-amber-300">
+          {t('customers.location.missingCoordsHint')}
+        </Text>
       ) : null}
 
       {hasActions ? (

@@ -203,6 +203,7 @@ export function attentionActions(item: LogisticsAttentionItem): AttentionAction[
     case 'absent_holds':
       return ['reassign', 'call'];
     case 'stuck_handover':
+    case 'missing_coords':
       return ['open'];
     default:
       return ['call'];
@@ -286,6 +287,8 @@ export function attentionCardNote(
       return t(item.phase === 'pickup' ? `${C}.inVanPickup` : `${C}.inVanDelivery`);
     case 'stuck_handover':
       return t(item.step === 'returning' ? `${C}.returning` : `${C}.handedOver`);
+    case 'missing_coords':
+      return t(`${C}.missingCoords`);
     default:
       return null;
   }

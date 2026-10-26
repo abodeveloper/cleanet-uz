@@ -33,6 +33,10 @@ export type GeminiPlatformConfig = {
   model: string;
 };
 
+export type YandexGeocoderConfig = {
+  apiKey: string | null;
+};
+
 export type EskizPlatformConfig = {
   email: string | null;
   password: string | null;
@@ -110,6 +114,7 @@ export class PlatformSettingsService {
       geminiModel,
       usingGeminiEnvFallback:
         !row.geminiApiKey && Boolean(geminiEnv.apiKey),
+      ...(this.yandexGeocoderPublicFields(row)),
       eskizEmail: eskizEmail || null,
       eskizFrom,
       eskizConfigured,
@@ -176,6 +181,16 @@ export class PlatformSettingsService {
     if (dto.geminiModel !== undefined) {
       const m = dto.geminiModel?.trim() || null;
       row.geminiModel = m;
+    }
+    if (dto.yandexGeocoderApiKey !== undefined) {
+      if (dto.yandexGeocoderApiKey === '') {
+        row.yandexGeocoderApiKey = null;
+      } else {
+        const k = dto.yandexGeocoderApiKey.trim();
+        if (k && !k.includes('•') && !k.includes('*')) {
+          row.yandexGeocoderApiKey = k;
+        }
+      }
     }
     if (dto.eskizEmail !== undefined) {
       row.eskizEmail = this.normalizeOptionalText(dto.eskizEmail, 255);
@@ -318,6 +333,18 @@ export class PlatformSettingsService {
     };
   }
 
+  /**
+   * Manzil qidiruvi: Yandex kaliti (DB yoki env).
+   * Bo‘sh → GeocodeService Nominatimga tushadi.
+   */
+  async getYandexGeocoderConfig(): Promise<YandexGeocoderConfig> {
+    const row = await this.getOrCreate();
+    const envKey = this.envYandexGeocoder();
+    return {
+      apiKey: row.yandexGeocoderApiKey?.trim() || envKey,
+    };
+  }
+
   /** Runtime: DB birinchi, env zaxira. Telegram/telefoniya webhook bazasi. */
   async getPublicApiBaseUrl(): Promise<string | null> {
     const row = await this.getOrCreate();
@@ -418,6 +445,25 @@ export class PlatformSettingsService {
     return {
       apiKey: this.config.get<string>('GEMINI_API_KEY')?.trim() || null,
       model: this.config.get<string>('GEMINI_MODEL')?.trim() || null,
+    };
+  }
+
+  private envYandexGeocoder(): string | null {
+    return (
+      this.config.get<string>('YANDEX_GEOCODER_API_KEY')?.trim() || null
+    );
+  }
+
+  private yandexGeocoderPublicFields(row: PlatformSettings) {
+    const envKey = this.envYandexGeocoder();
+    const apiKey = row.yandexGeocoderApiKey?.trim() || envKey;
+    return {
+      yandexGeocoderApiKeyConfigured: Boolean(apiKey),
+      yandexGeocoderApiKeyHint: apiKey ? this.mask(apiKey) : null,
+      usingYandexGeocoderEnvFallback:
+        !row.yandexGeocoderApiKey && Boolean(envKey),
+      /** Kalit yo‘q → Nominatim; bor → Yandex (xatoda Nominatim zaxira). */
+      geocoderProvider: apiKey ? ('yandex' as const) : ('nominatim' as const),
     };
   }
 

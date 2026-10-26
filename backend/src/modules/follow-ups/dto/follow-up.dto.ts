@@ -32,7 +32,10 @@ import {
   OperatorDeclineReason,
   QualityCallResult,
 } from '../../../common/enums';
-import { CreateCustomerDto } from '../../customers/dto/customer.dto';
+import {
+  CreateCustomerDto,
+  UpdateCustomerLocationDto,
+} from '../../customers/dto/customer.dto';
 import { ServicePriceOverrideDto } from '../../orders/dto/order.dto';
 
 export class HandleOperatorCallDto {
@@ -46,6 +49,17 @@ export class HandleOperatorCallDto {
   @ValidateNested()
   @Type(() => CreateCustomerDto)
   newCustomer?: CreateCustomerDto;
+
+  /**
+   * Mavjud mijoz manzili/nuqtasi — qo‘ng‘iroqda yangilanishi mumkin.
+   * Faqat `customerId` bilan; yangi mijozda manzil `newCustomer` ichida.
+   */
+  @ApiPropertyOptional({ type: UpdateCustomerLocationDto })
+  @ValidateIf((dto: HandleOperatorCallDto) => Boolean(dto.customerId))
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => UpdateCustomerLocationDto)
+  customerLocation?: UpdateCustomerLocationDto;
 
   @ApiProperty({ enum: OperatorCallOutcome })
   @IsEnum(OperatorCallOutcome)

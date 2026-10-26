@@ -994,6 +994,7 @@ export function DriverTaskCard({
           <TaskCardPhoneRow phone={task.customer?.phoneNumber} />
           <CustomerLocationLinks
             address={task.customer?.address}
+            addressDetails={task.customer?.addressDetails}
             locationLat={task.customer?.locationLat}
             locationLng={task.customer?.locationLng}
             prominent

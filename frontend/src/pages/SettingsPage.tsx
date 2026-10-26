@@ -95,6 +95,7 @@ import {
   PlatformBotTab,
   PlatformClickTab,
   PlatformContactsTab,
+  PlatformGeoTab,
   PlatformSmsTab,
 } from "@/components/platform";
 import { CustomerBotTab } from "@/components/settings/CustomerBotTab";
@@ -702,6 +703,7 @@ export function SettingsPage() {
           "platform-contacts",
           "platform-rules",
           "platform-ai",
+          "platform-geo",
           "platform-sms",
           "platform-click",
         ] as const)
@@ -1109,6 +1111,12 @@ export function SettingsPage() {
             </TabsTrigger>
           )}
           {isSuperAdmin && (
+            <TabsTrigger value="platform-geo" className={settingsNavItem}>
+              <MapPin className="size-4 shrink-0" />
+              {t("settings.tabs.platformGeo")}
+            </TabsTrigger>
+          )}
+          {isSuperAdmin && (
             <TabsTrigger value="platform-sms" className={settingsNavItem}>
               <MessageSquare className="size-4 shrink-0" />
               {t("settings.tabs.platformSms")}
@@ -1451,6 +1459,12 @@ export function SettingsPage() {
           {isSuperAdmin && (
             <TabsContent value="platform-ai" className="mt-0">
               <PlatformAiTab />
+            </TabsContent>
+          )}
+
+          {isSuperAdmin && (
+            <TabsContent value="platform-geo" className="mt-0">
+              <PlatformGeoTab />
             </TabsContent>
           )}
 

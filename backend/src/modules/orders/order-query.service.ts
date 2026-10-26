@@ -1744,6 +1744,7 @@ export class OrderQueryService {
                   fullName: order.customer.fullName,
                   phoneNumber: order.customer.phoneNumber,
                   address: order.customer.address,
+                  addressDetails: order.customer.addressDetails,
                   locationLat: order.customer.locationLat,
                   locationLng: order.customer.locationLng,
                 }
@@ -4209,6 +4210,7 @@ export class OrderQueryService {
                 fullName: order.customer.fullName,
                 phoneNumber: order.customer.phoneNumber,
                 address: order.customer.address,
+                addressDetails: order.customer.addressDetails,
                 locationLat: order.customer.locationLat,
                 locationLng: order.customer.locationLng,
               }

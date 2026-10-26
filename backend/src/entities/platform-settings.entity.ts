@@ -45,6 +45,18 @@ export class PlatformSettings {
   })
   geminiApiKey: string | null;
 
+  /**
+   * Yandex Geocoder API kaliti (manzil qidiruvi).
+   * Bo‘sh bo‘lsa Nominatim (OSM) ishlatiladi.
+   */
+  @Column({
+    name: 'yandex_geocoder_api_key',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  yandexGeocoderApiKey: string | null;
+
   /** Masalan: gemini-3.6-flash */
   @Column({
     name: 'gemini_model',

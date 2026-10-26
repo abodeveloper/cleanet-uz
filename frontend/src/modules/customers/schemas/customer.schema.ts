@@ -7,6 +7,7 @@ const customerFields = {
   phoneNumber: phoneSchema,
   phoneNumber2: optionalPhoneSchema,
   address: z.string(),
+  addressDetails: z.string(),
   locationLat: z.number().optional(),
   locationLng: z.number().optional(),
   segment: z.enum(CUSTOMER_SEGMENTS),

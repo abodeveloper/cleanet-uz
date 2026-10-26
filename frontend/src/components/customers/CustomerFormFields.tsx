@@ -1,5 +1,6 @@
 import { useFormContext, useWatch } from 'react-hook-form';
-import { FormInput, FormSelect, FormTextarea } from '@/components/forms';
+import { FormInput, FormSelect } from '@/components/forms';
+import { AddressAutocompleteField } from '@/components/customers/AddressAutocompleteField';
 import { CustomerPrimaryPhoneField } from '@/components/customers/CustomerPrimaryPhoneField';
 import { CustomerLocationPicker } from '@/components/customers/CustomerLocationPicker';
 import {
@@ -34,11 +35,15 @@ export function CustomerFormFields({ excludeCustomerId }: CustomerFormFieldsProp
           hint={t('customers.fields.phone2Hint')}
         />
       </div>
-      <FormTextarea<CreateCustomerFormData>
-        name="address"
+      <AddressAutocompleteField<CreateCustomerFormData>
         label={t('common.fields.address')}
         placeholder={t('customers.fields.addressPlaceholder')}
-        rows={2}
+      />
+      <FormInput<CreateCustomerFormData>
+        name="addressDetails"
+        label={t('customers.fields.addressDetails')}
+        placeholder={t('customers.fields.addressDetailsPlaceholder')}
+        hint={t('customers.fields.addressDetailsHint')}
       />
       <CustomerLocationPicker<CreateCustomerFormData> collapsible />
       <FormSelect<CreateCustomerFormData>

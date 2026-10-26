@@ -1353,6 +1353,7 @@ export const en: TranslationSchema = {
           inVanDelivery: "Too long — delivery not started",
           handedOver: "Too long — workshop hasn't taken it in",
           returning: "Too long — workshop hasn't confirmed",
+          missingCoords: "No map pin — the driver will have to search",
         },
         count: "{{count}} issues",
         title: "Needs attention",
@@ -1383,6 +1384,9 @@ export const en: TranslationSchema = {
         signal_lost: {
           title: "{{driver}} — no location",
           detail: "Has a carpet on hand, no signal for {{duration}}",
+        },
+        missing_coords: {
+          detail: "No map pin — mark the address",
         },
       },
       today: {
@@ -8426,7 +8430,12 @@ export const en: TranslationSchema = {
       debt: 'Debt',
       phone2: 'Second phone',
       phone2Hint: 'Optional',
-      addressPlaceholder: 'e.g. Chilanzar district, block 9, house 12...',
+      addressPlaceholder: 'Street, block, or place name…',
+      addressDetails: 'Landmark',
+      addressDetailsPlaceholder: 'e.g. 3rd floor, green door, next to the shop…',
+      addressDetailsHint: 'Helps the driver find the place — besides the map pin',
+      addressSearchHint:
+        'Start typing — matching places appear. Pick one and the map pin is set.',
       segment: 'Customer profile',
       source: 'How they found us',
       sourceNote: 'Source note',
@@ -8457,10 +8466,17 @@ export const en: TranslationSchema = {
     },
     location: {
       pickOnMap: 'Pick on map',
-      pickHint: 'Tap the spot on the map or drag the marker. You can also search by address.',
+      hideMap: 'Hide map',
+      mapTapHint: 'Tap the map or drag the marker',
+      pinSet: 'Pinned on map',
+      resolvingAddress: 'Finding address…',
+      searching: 'Searching…',
+      pickHint: 'Type an address — suggestions appear. Or tap a spot on the map.',
       title: 'Location',
-      hint: 'Click the map, drag the marker, search by address, or use current location. Used for driver navigation.',
+      hint: 'Pick an address above, or click the map / drag the marker.',
       findByAddress: 'Find by address',
+      suggestionsTitle: 'Matching places',
+      pickSuggestion: 'Show on map',
       currentLocation: 'Current location',
       locating: 'Getting location...',
       centerOnPoint: 'Center on point',
@@ -8481,6 +8497,9 @@ export const en: TranslationSchema = {
       geolocationDenied: 'Location permission denied. Allow it in browser settings.',
       geolocationUnavailable: 'Current location could not be determined',
       geolocationTimeout: 'Location request timed out, try again',
+      missingCoords: 'No coordinates',
+      missingCoordsHint:
+        'There is an address, but no map pin — the driver will have to search. Mark it on the map.',
     },
     blacklistWarning: 'This customer is blacklisted. Be careful when creating new orders.',
     blacklist: {
@@ -9657,6 +9676,7 @@ export const en: TranslationSchema = {
       platformBot: 'Telegram bot',
       platformContacts: 'Contacts',
       platformAi: 'AI assistant',
+      platformGeo: 'Address search',
       platformSms: 'SMS',
       platformClick: 'Click',
       telephony: 'Telephony',
@@ -9867,6 +9887,22 @@ export const en: TranslationSchema = {
       aiTesting: 'Testing...',
       aiTestOk: 'Gemini connection succeeded',
       clearGeminiKey: 'Clear key',
+      geoTitle: 'Address search',
+      geoDescription:
+        'Find a customer address on the map. With a Yandex key it is used first; if missing or failing — free Nominatim (OpenStreetMap).',
+      geoActiveProvider: 'Active provider',
+      geoProviderYandex: 'Yandex',
+      geoProviderNominatim: 'Nominatim (OSM)',
+      yandexGeocoderKey: 'Yandex Geocoder API key',
+      yandexGeocoderKeyHint:
+        'developer.tech.yandex.ru → Geocoder. Updated only when you enter a new key.',
+      yandexGeocoderKeyPlaceholder: 'Enter Yandex API key',
+      yandexGeocoderEnvFallback:
+        'Currently using YANDEX_GEOCODER_API_KEY from the server environment (.env). Save here to manage it in the panel.',
+      geoNominatimFallbackHint:
+        'No key — Nominatim is active. Quality for Uzbekistan may be lower.',
+      saveGeo: 'Save',
+      clearYandexGeocoderKey: 'Clear key',
       smsTitle: 'SMS (Eskiz)',
       smsDescription:
         'When a staff member resets their password, the code is sent via this SMS. Customer order SMS is still separate.',
@@ -12107,11 +12143,13 @@ export const en: TranslationSchema = {
     thinking: 'Preparing an answer...',
     voice: {
       start: 'Voice question',
-      stop: 'Stop recording',
+      stop: 'Done — convert to text',
       cancel: 'Cancel',
       listening: 'Listening…',
       transcribing: 'Converting to text…',
-      hint: 'Mic — ask by voice (review the text, then send).',
+      tapToFinish: 'Tap the mic again when finished — text will appear in the field.',
+      holdHint: 'Hold, speak, then release',
+      hint: 'Use the mic in the field — speak, review the text, then send.',
       micDenied: 'Microphone permission denied. Enable it in browser settings.',
       tooShort: 'Recording too short. Try again.',
       empty: 'No speech detected. Please try again.',

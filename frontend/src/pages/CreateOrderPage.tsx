@@ -21,7 +21,11 @@ import {
 import { queryKeys } from "@/api";
 import { CustomerSegmentBadge } from "@/components/customers/CustomerSegmentBadge";
 import { CustomerBlacklistBadge } from "@/components/customers/CustomerBlacklistBadge";
+import { AddressAutocompleteField } from "@/components/customers/AddressAutocompleteField";
+import { CustomerLocationPicker } from "@/components/customers/CustomerLocationPicker";
 import { OperatorCallNewCustomerFields } from "@/components/follow-ups/OperatorCallNewCustomerFields";
+import { Badge } from "@/components/ui/badge";
+import { hasMapCoordinates, parseMapCoordinate } from "@/lib/map-utils";
 import { LogisticsModeSegment } from "@/components/orders/LogisticsModeSegment";
 import { OrderRequestReference } from "@/components/orders/OrderRequestReference";
 import { useOrderRequest } from "@/modules/order-requests";
@@ -153,6 +157,9 @@ export function CreateOrderPage() {
   const lookupPhone = useWatch({ control: form.control, name: "lookupPhone" });
   const notes = useWatch({ control: form.control, name: "notes" }) ?? "";
   const customerId = useWatch({ control: form.control, name: "customerId" });
+  const locationLat = useWatch({ control: form.control, name: "locationLat" });
+  const locationLng = useWatch({ control: form.control, name: "locationLng" });
+  const hasCustomerCoords = hasMapCoordinates(locationLat, locationLng);
   const outcome = useWatch({ control: form.control, name: "outcome" });
   const fulfillmentMode = useWatch({
     control: form.control,
@@ -250,6 +257,9 @@ export function CreateOrderPage() {
     form.setValue("fullName", "");
     form.setValue("phoneNumber2", "");
     form.setValue("address", "");
+    form.setValue("addressDetails", "");
+    form.setValue("locationLat", undefined);
+    form.setValue("locationLng", undefined);
     form.setValue("segment", DEFAULT_OPERATOR_CALL_VALUES.segment);
     form.setValue("source", DEFAULT_OPERATOR_CALL_VALUES.source);
     form.setValue("sourceNote", "");
@@ -267,10 +277,15 @@ export function CreateOrderPage() {
 
     if (phoneCheck && !phoneCheck.available && phoneCheck.customer) {
       const customer = phoneCheck.customer;
+      const lat = parseMapCoordinate(customer.locationLat);
+      const lng = parseMapCoordinate(customer.locationLng);
       form.setValue("customerId", customer.id);
       form.setValue("fullName", customer.fullName);
       form.setValue("phoneNumber2", customer.phoneNumber2 ?? "");
       form.setValue("address", customer.address ?? "");
+      form.setValue("addressDetails", customer.addressDetails ?? "");
+      form.setValue("locationLat", lat ?? undefined);
+      form.setValue("locationLng", lng ?? undefined);
       form.setValue(
         "segment",
         customer.segment as OperatorCallFormData["segment"],
@@ -437,12 +452,37 @@ export function CreateOrderPage() {
                     <p className="mt-0.5 text-sm text-muted-foreground">
                       {formatPhoneOrDash(phoneCheck.customer.phoneNumber)}
                     </p>
-                    {phoneCheck.customer.address ? (
-                      <p className="mt-1.5 text-sm text-foreground/80">
-                        {phoneCheck.customer.address}
-                      </p>
-                    ) : null}
                   </div>
+                </div>
+              ) : null}
+
+              {hasExistingCustomer && lookupReady ? (
+                <div className="space-y-3 rounded-xl border border-border/70 bg-muted/15 p-4">
+                  {!hasCustomerCoords ? (
+                    <>
+                      <Badge variant="warning">
+                        {t("customers.location.missingCoords")}
+                      </Badge>
+                      <InfoCallout tone="warning" icon={MapPin}>
+                        {t("customers.location.missingCoordsHint")}
+                      </InfoCallout>
+                    </>
+                  ) : null}
+                  <AddressAutocompleteField<OperatorCallFormData>
+                    label={t("common.fields.address")}
+                    placeholder={t("customers.fields.addressPlaceholder")}
+                  />
+                  <FormInput<OperatorCallFormData>
+                    name="addressDetails"
+                    label={t("customers.fields.addressDetails")}
+                    placeholder={t("customers.fields.addressDetailsPlaceholder")}
+                    hint={t("customers.fields.addressDetailsHint")}
+                  />
+                  <CustomerLocationPicker<OperatorCallFormData>
+                    key={customerId}
+                    collapsible
+                    defaultExpanded={!hasCustomerCoords}
+                  />
                 </div>
               ) : null}
 
@@ -469,7 +509,7 @@ export function CreateOrderPage() {
               ) : null}
 
               {showNewCustomerFields ? (
-                <div className="overflow-hidden rounded-xl border border-primary/20 bg-primary/3 dark:border-primary/30 dark:bg-transparent">
+                <div className="rounded-xl border border-primary/20 bg-primary/3 dark:border-primary/30 dark:bg-transparent">
                   <div className="flex items-start gap-3 border-b border-primary/10 px-4 py-3.5 dark:border-primary/20 sm:px-5">
                     <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary dark:bg-primary/15">
                       <UserPlus className="size-5" />

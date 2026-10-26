@@ -536,6 +536,7 @@ export function DriverTaskCard({
 
           <CustomerLocationBlock
             address={customer?.address}
+            addressDetails={customer?.addressDetails}
             locationLat={customer?.locationLat}
             locationLng={customer?.locationLng}
             onEditLocation={

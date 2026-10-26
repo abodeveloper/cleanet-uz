@@ -1,10 +1,9 @@
 import { useRouter } from 'expo-router';
-import { Crosshair, LocateFixed, Search, Trash2 } from 'lucide-react-native';
+import { Crosshair, LocateFixed, MapPin, Trash2 } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import {
   Button,
-  IconButton,
   ScreenHeader,
   Text,
   TextField,
@@ -17,22 +16,26 @@ import {
 import { useTranslation } from '~/i18n';
 import {
   formatCoordinates,
-  geocodeAddress,
+  formatGeocodeHit,
   getDefaultMapCenter,
   reverseGeocode,
+  searchAddresses,
+  type GeocodeResult,
 } from '~/lib/geocode';
+import { useDebouncedValue } from '~/lib/use-debounced-value';
 import { useCurrentPosition } from '~/lib/use-current-position';
+import { useThemeColors } from '~/theme/ThemeProvider';
 import { useLocationPickerStore } from '~/stores/location-picker-store';
+
+const MIN_QUERY = 3;
 
 /**
  * Mijoz joylashuvini xaritadan belgilash — web `CustomerLocationPicker` ning
- * mobil varianti.
- *
- * Varaq emas, TO'LIQ EKRAN: xaritaga joy kerak, varaq ichida esa sudrash
- * jesti xarita bilan urishib qolardi.
+ * mobil varianti. Manzil yozilganda jonli takliflar chiqadi.
  */
 export default function PickLocationScreen() {
   const { t } = useTranslation();
+  const colors = useThemeColors();
   const router = useRouter();
   const mapRef = useRef<LeafletMapHandle>(null);
 
@@ -42,19 +45,19 @@ export default function PickLocationScreen() {
   const clear = useLocationPickerStore((state) => state.clear);
 
   const [query, setQuery] = useState(address);
-  const [searching, setSearching] = useState(false);
   const [picked, setPicked] = useState(initial);
-  /** Nuqta qaysi manzilga tushgani — tanlov to'g'riligini shu tasdiqlaydi. */
   const [resolved, setResolved] = useState<string | null>(null);
+  const [suggestions, setSuggestions] = useState<GeocodeResult[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [lockedQuery, setLockedQuery] = useState<string | null>(null);
   const { locating, locate } = useCurrentPosition();
   const [center] = useState<[number, number]>(() =>
     initial ? [initial.lat, initial.lng] : getDefaultMapCenter(),
   );
 
-  /*
-   * Teskari geokodlash kechiktiriladi: markerni sudrash o'nlab nuqta beradi,
-   * Nominatim esa sekundiga bitta so'rovga ruxsat etadi.
-   */
+  const debouncedQuery = useDebouncedValue(query.trim(), 450);
+  const seqRef = useRef(0);
+
   useEffect(() => {
     if (!picked) {
       setResolved(null);
@@ -76,6 +79,32 @@ export default function PickLocationScreen() {
     };
   }, [picked]);
 
+  useEffect(() => {
+    if (
+      debouncedQuery.length < MIN_QUERY ||
+      (lockedQuery != null && debouncedQuery === lockedQuery)
+    ) {
+      setSuggestions([]);
+      setSearching(false);
+      return;
+    }
+
+    const seq = ++seqRef.current;
+    setSearching(true);
+    void searchAddresses(debouncedQuery)
+      .then((results) => {
+        if (seq !== seqRef.current) return;
+        setSuggestions(results);
+      })
+      .catch(() => {
+        if (seq !== seqRef.current) return;
+        setSuggestions([]);
+      })
+      .finally(() => {
+        if (seq === seqRef.current) setSearching(false);
+      });
+  }, [debouncedQuery, lockedQuery]);
+
   const useMyLocation = async () => {
     const position = await locate();
     if (!position) return;
@@ -83,22 +112,14 @@ export default function PickLocationScreen() {
     mapRef.current?.setPoint(position.lat, position.lng);
   };
 
-  const search = async () => {
-    if (!query.trim()) return;
-    setSearching(true);
-    try {
-      const found = await geocodeAddress(query.trim());
-      if (!found) {
-        appToast.warning(t('customers.location.notFound'));
-        return;
-      }
-      setPicked({ lat: found.lat, lng: found.lng });
-      mapRef.current?.setPoint(found.lat, found.lng);
-    } catch {
-      appToast.warning(t('customers.location.notFound'));
-    } finally {
-      setSearching(false);
-    }
+  const applySuggestion = (hit: GeocodeResult) => {
+    const label = formatGeocodeHit(hit.displayName);
+    setLockedQuery(label.shortAddress.trim());
+    setQuery(label.shortAddress);
+    setSuggestions([]);
+    setPicked({ lat: hit.lat, lng: hit.lng });
+    setResolved(label.shortAddress);
+    mapRef.current?.setPoint(hit.lat, hit.lng);
   };
 
   const confirm = () => {
@@ -115,23 +136,58 @@ export default function PickLocationScreen() {
       />
 
       <View className="flex-1 bg-background">
-        <View className="flex-row items-end gap-2 px-4 pb-3 pt-3">
-          <View className="flex-1">
-            <TextField
-              value={query}
-              onChangeText={setQuery}
-              placeholder={t('customers.location.findByAddress')}
-              onSubmitEditing={() => void search()}
-              returnKeyType="search"
-            />
-          </View>
-          <IconButton
-            icon={Search}
-            accessibilityLabel={t('customers.location.findByAddress')}
-            disabled={searching || !query.trim()}
-            onPress={() => void search()}
+        <View className="px-4 pb-2 pt-3">
+          <TextField
+            value={query}
+            onChangeText={(text) => {
+              setQuery(text);
+              if (lockedQuery && text.trim() !== lockedQuery) {
+                setLockedQuery(null);
+              }
+            }}
+            placeholder={t('customers.fields.addressPlaceholder')}
+            returnKeyType="done"
           />
+          {searching ? (
+            <View className="mt-2 flex-row items-center gap-2">
+              <ActivityIndicator size="small" color={colors.mutedForeground} />
+              <Text variant="caption" tone="muted">
+                {t('common.loading')}
+              </Text>
+            </View>
+          ) : null}
         </View>
+
+        {suggestions.length > 0 ? (
+          <View className="mx-4 mb-2 max-h-52 overflow-hidden rounded-2xl border border-divider bg-card shadow-sm">
+            <ScrollView keyboardShouldPersistTaps="handled" className="max-h-48">
+              {suggestions.map((hit) => {
+                const parts = formatGeocodeHit(hit.displayName);
+                return (
+                  <Pressable
+                    key={`${hit.lat},${hit.lng},${hit.displayName}`}
+                    className="flex-row items-start gap-3 border-b border-divider px-3.5 py-3 active:bg-muted"
+                    onPress={() => applySuggestion(hit)}
+                  >
+                    <View className="mt-0.5 size-8 items-center justify-center rounded-full bg-muted">
+                      <MapPin size={16} color={colors.mutedForeground} />
+                    </View>
+                    <View className="min-w-0 flex-1">
+                      <Text variant="body" className="font-medium" numberOfLines={1}>
+                        {parts.primary}
+                      </Text>
+                      {parts.secondary ? (
+                        <Text variant="caption" tone="muted" className="mt-0.5" numberOfLines={1}>
+                          {parts.secondary}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        ) : null}
 
         <View className="flex-1 overflow-hidden">
           <LeafletMapView
@@ -172,6 +228,9 @@ export default function PickLocationScreen() {
                   variant="ghost"
                   onPress={() => {
                     setPicked(null);
+                    setSuggestions([]);
+                    setResolved(null);
+                    setLockedQuery(null);
                     mapRef.current?.clearPoint();
                   }}
                 />

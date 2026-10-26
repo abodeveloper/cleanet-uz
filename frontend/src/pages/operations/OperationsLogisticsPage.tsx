@@ -212,10 +212,17 @@ function OrderCard({
         <OrderBadges orderType={order.orderType} isUrgent={order.isUrgent} reason={null} />
       </div>
       <p className="mt-1.5 truncate text-sm font-medium">{order.customerName}</p>
-      {order.address ? (
+      {order.customerLat == null || order.customerLng == null ? (
+        <Badge variant="warning" className="mt-1">
+          {t("customers.location.missingCoords")}
+        </Badge>
+      ) : null}
+      {order.address || order.addressDetails ? (
         <p className="mt-0.5 flex items-start gap-1 text-xs text-muted-foreground">
           <MapPin className="mt-0.5 size-3 shrink-0 opacity-70" />
-          <span className="line-clamp-2">{order.address}</span>
+          <span className="line-clamp-2">
+            {[order.address, order.addressDetails?.trim()].filter(Boolean).join(' · ')}
+          </span>
         </p>
       ) : null}
 

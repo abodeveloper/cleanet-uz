@@ -189,6 +189,8 @@ describe("logisticsAttention — amal ro'yxati", () => {
     since: null,
     deadlineAt: null,
     overdue: false,
+    /** Testlar odatiy — koordinata BOR; yo‘qligi alohida beriladi. */
+    hasCoords: true,
     ...over,
   });
   const driver = (
@@ -214,6 +216,22 @@ describe("logisticsAttention — amal ro'yxati", () => {
         drivers: [driver()],
       }),
     ).toEqual([]);
+  });
+
+  it('koordinatasiz buyurtma — warn', () => {
+    const r = logisticsAttention({
+      now,
+      limits,
+      queue: [order(9, { hasCoords: false })],
+      drivers: [driver()],
+    });
+    expect(r).toEqual([
+      expect.objectContaining({
+        kind: 'missing_coords',
+        severity: 'warn',
+        orderNumber: 9,
+      }),
+    ]);
   });
 
   it('kechikkan haydovchisiz buyurtma birinchi, kechikish daqiqasi bilan', () => {

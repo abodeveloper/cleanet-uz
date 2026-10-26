@@ -3,6 +3,7 @@ import {
   placeKey,
   shortPlaceName,
   toLatin,
+  toUzbekPlaceName,
 } from './geo-place-rules';
 
 /** Haqiqiy Nominatim javoblari (accept-language=uz). */
@@ -82,6 +83,16 @@ describe('joy nomi', () => {
     expect(toLatin('Ғалаба кўчаси')).toBe("G'alaba ko'chasi");
     expect(toLatin('Чилонзор')).toBe('Chilonzor');
     expect(toLatin("Orzu ko'chasi")).toBe("Orzu ko'chasi");
+  });
+
+  it('ruscha atama → sof o‘zbek lotin', () => {
+    expect(toUzbekPlaceName('улица Янгиабад, Махалля Аргун')).toBe(
+      "Yangiabad ko'chasi, Argun mahallasi",
+    );
+    expect(toUzbekPlaceName('Чапаната улица, Чиланзарский район')).toBe(
+      "Chapanata ko'chasi, Chilanzar tumani",
+    );
+    expect(toUzbekPlaceName('Навоий Тумани')).toBe('Navoiy tumani');
   });
 
   it('kesh katagi ~55 m', () => {

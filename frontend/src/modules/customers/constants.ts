@@ -9,6 +9,7 @@ export const DEFAULT_CUSTOMER_FORM_VALUES = {
   phoneNumber: '',
   phoneNumber2: '',
   address: '',
+  addressDetails: '',
   locationLat: undefined as number | undefined,
   locationLng: undefined as number | undefined,
   segment: 'narx' as CustomerSegment,
@@ -21,6 +22,7 @@ export function customerToFormValues(customer: {
   phoneNumber: string;
   phoneNumber2?: string | null;
   address?: string | null;
+  addressDetails?: string | null;
   locationLat?: string | number | null;
   locationLng?: string | number | null;
   segment: CustomerSegment;
@@ -41,6 +43,7 @@ export function customerToFormValues(customer: {
     phoneNumber: customer.phoneNumber,
     phoneNumber2: customer.phoneNumber2 ?? '',
     address: customer.address ?? '',
+    addressDetails: customer.addressDetails ?? '',
     locationLat: Number.isFinite(lat) ? lat : undefined,
     locationLng: Number.isFinite(lng) ? lng : undefined,
     segment: customer.segment,

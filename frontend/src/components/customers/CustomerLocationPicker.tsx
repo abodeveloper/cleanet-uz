@@ -9,18 +9,15 @@ import {
   MapPin,
   Maximize2,
   Minimize2,
-  Search,
   Trash2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useTranslation } from '@/i18n';
 import {
   buildMapLink,
   configureLeafletIcons,
-  formatCoordinates,
-  geocodeAddress,
+  formatGeocodeHit,
   getBrowserGeolocation,
   getDefaultMapCenter,
   reverseGeocode,
@@ -37,6 +34,11 @@ type CustomerLocationPickerProps<T extends FieldValues> = {
   addressName?: Path<T>;
   /** Ko'p hollarda joylashuv kiritilmaydi — xarita faqat belgilanganda ochiladi. */
   collapsible?: boolean;
+  /**
+   * Collapsible bo‘lsa ham xaritani ochiq boshlash (masalan: manzil bor,
+   * lekin koordinata yo‘q — operatorni belgilashga undash).
+   */
+  defaultExpanded?: boolean;
 };
 
 function toCoords(lat?: number | null, lng?: number | null): MapCoordinates | null {
@@ -53,6 +55,7 @@ export function CustomerLocationPicker<T extends FieldValues>({
   lngName = 'locationLng' as Path<T>,
   addressName = 'address' as Path<T>,
   collapsible = false,
+  defaultExpanded = false,
 }: CustomerLocationPickerProps<T>) {
   const { t } = useTranslation();
   const form = useFormContext<T>();
@@ -62,17 +65,18 @@ export function CustomerLocationPicker<T extends FieldValues>({
   const markerRef = useRef<L.Marker | null>(null);
   const accuracyCircleRef = useRef<L.Circle | null>(null);
   const hadCoordsRef = useRef(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [isSearching, setIsSearching] = useState(false);
+  /** GPS / to‘liq ekran — xarita o‘zi yuklangan bo‘lsa ham chiqishi mumkin. */
+  const [actionError, setActionError] = useState<string | null>(null);
   const [isLocating, setIsLocating] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [resolvedAddress, setResolvedAddress] = useState<string | null>(null);
 
   const lat = useWatch({ control: form.control, name: latName }) as number | null | undefined;
   const lng = useWatch({ control: form.control, name: lngName }) as number | null | undefined;
-  const address = useWatch({ control: form.control, name: addressName }) as string | undefined;
   const coords = toCoords(lat, lng);
-  const [mapExpanded, setMapExpanded] = useState(() => !collapsible || !!coords);
+  const [mapExpanded, setMapExpanded] = useState(
+    () => !collapsible || defaultExpanded || !!coords,
+  );
   const mapActive = !collapsible || mapExpanded;
 
   const setLocation = useCallback(
@@ -129,9 +133,10 @@ export function CustomerLocationPicker<T extends FieldValues>({
       const marker = L.marker(coords, { draggable: true }).addTo(map);
       marker.on('dragend', () => {
         const position = marker.getLatLng();
+        // Sudraganda ham manzil yangilanadi (Google/Yandex uslubi).
         void applyCoordsRef.current?.([position.lat, position.lng], {
           moveMap: false,
-          fillAddressIfEmpty: true,
+          syncAddress: true,
         });
       });
 
@@ -148,32 +153,40 @@ export function CustomerLocationPicker<T extends FieldValues>({
   const applyCoordsRef = useRef<
     (
       coords: MapCoordinates,
-      options?: { moveMap?: boolean; fillAddressIfEmpty?: boolean; popupLabel?: string | null },
+      options?: {
+        moveMap?: boolean;
+        /** Xarita/GPS dan — manzil maydoniga teskari geokod yoziladi. */
+        syncAddress?: boolean;
+        popupLabel?: string | null;
+      },
     ) => Promise<void>
   >(undefined);
 
   useLayoutEffect(() => {
     applyCoordsRef.current = async (coords, options = {}) => {
-      const { moveMap = true, fillAddressIfEmpty = false, popupLabel = null } = options;
+      const { moveMap = true, syncAddress = false, popupLabel = null } = options;
 
       placeMarker(coords, moveMap, popupLabel);
       setLocation(coords);
-      setLoadError(null);
+      setActionError(null);
 
       try {
         const result = await reverseGeocode(coords[0], coords[1]);
-        setResolvedAddress(result?.displayName ?? null);
-        updateMarkerPopup(coords, result?.displayName ?? popupLabel);
+        const label = result
+          ? formatGeocodeHit(result.displayName).shortAddress
+          : null;
+        setResolvedAddress(label);
+        updateMarkerPopup(coords, label ?? popupLabel);
 
-        if (result && fillAddressIfEmpty) {
-          const currentAddress = String(form.getValues(addressName) ?? '').trim();
-          if (!currentAddress) {
-            form.setValue(addressName, result.displayName as PathValue<T, Path<T>>, {
-              shouldDirty: true,
-            });
-          }
+        // Ideal: xaritadan belgilansa «Manzil» maydoni ham to‘ldiriladi.
+        if (syncAddress && label) {
+          form.setValue(addressName, label as PathValue<T, Path<T>>, {
+            shouldDirty: true,
+            shouldValidate: true,
+          });
         }
       } catch {
+        // Nuqta qoladi; manzil matni keyin qo‘lda yozilishi mumkin.
         setResolvedAddress(null);
       }
     };
@@ -217,7 +230,7 @@ export function CustomerLocationPicker<T extends FieldValues>({
 
       map.on('click', (event) => {
         void applyCoordsRef.current?.([event.latlng.lat, event.latlng.lng], {
-          fillAddressIfEmpty: true,
+          syncAddress: true,
         });
       });
 
@@ -266,40 +279,29 @@ export function CustomerLocationPicker<T extends FieldValues>({
     };
   }, []);
 
+  // Autocomplete / tashqi forma: nuqta qo‘yilsa marker, o‘chirilsa tozalanadi.
   useEffect(() => {
-    const coords = toCoords(lat, lng);
-    if (!coords || !mapRef.current || !markerRef.current) return;
-    markerRef.current.setLatLng(coords);
-  }, [lat, lng]);
-
-  const handleFindByAddress = async () => {
-    const query = address?.trim();
-    if (!query) return;
-
-    setIsSearching(true);
-    try {
-      const result = await geocodeAddress(query);
-      if (!result) {
-        setLoadError(t('customers.location.notFound'));
-        return;
-      }
-
-      const coords: MapCoordinates = [result.lat, result.lng];
-      setResolvedAddress(result.displayName);
-      await applyCoordsRef.current?.(coords, {
-        popupLabel: result.displayName,
-      });
-      setLoadError(null);
-    } catch (error) {
-      setLoadError(error instanceof Error ? error.message : t('customers.location.loadError'));
-    } finally {
-      setIsSearching(false);
+    const next = toCoords(lat, lng);
+    if (!mapRef.current) return;
+    if (!next) {
+      markerRef.current?.remove();
+      markerRef.current = null;
+      setResolvedAddress(null);
+      return;
     }
-  };
+    // Manzil tanlanganda eski GPS xatosi qolib ketmasin.
+    setActionError(null);
+    if (markerRef.current) {
+      markerRef.current.setLatLng(next);
+      mapRef.current.setView(next, Math.max(mapRef.current.getZoom(), 16));
+      return;
+    }
+    void applyCoordsRef.current?.(next, { moveMap: true });
+  }, [lat, lng]);
 
   const handleCurrentLocation = async () => {
     setIsLocating(true);
-    setLoadError(null);
+    setActionError(null);
 
     try {
       const coords = await getBrowserGeolocation();
@@ -317,15 +319,21 @@ export function CustomerLocationPicker<T extends FieldValues>({
       }
 
       await applyCoordsRef.current?.(coords, {
-        fillAddressIfEmpty: true,
+        syncAddress: true,
       });
     } catch (error) {
+      // Bu — GPS xatosi, xarita emas. «Xarita yuklanmadi» deb yolg‘on aytmaslik.
       const code = error instanceof Error ? error.message : 'unavailable';
-      if (['unsupported', 'denied', 'unavailable', 'timeout'].includes(code)) {
-        setLoadError(t(geolocationErrorKey(code as GeolocationErrorCode)));
-      } else {
-        setLoadError(t('customers.location.loadError'));
-      }
+      const known: GeolocationErrorCode[] = [
+        'unsupported',
+        'denied',
+        'unavailable',
+        'timeout',
+      ];
+      const safe = known.includes(code as GeolocationErrorCode)
+        ? (code as GeolocationErrorCode)
+        : 'unavailable';
+      setActionError(t(geolocationErrorKey(safe)));
     } finally {
       setIsLocating(false);
     }
@@ -345,7 +353,7 @@ export function CustomerLocationPicker<T extends FieldValues>({
     accuracyCircleRef.current = null;
     setLocation(null);
     setResolvedAddress(null);
-    setLoadError(null);
+    setActionError(null);
     mapRef.current?.setView(getDefaultMapCenter(), 12);
   };
 
@@ -367,137 +375,154 @@ export function CustomerLocationPicker<T extends FieldValues>({
         await wrapper.requestFullscreen();
       }
     } catch {
-      setLoadError(t('customers.location.fullscreenError'));
+      setActionError(t('customers.location.fullscreenError'));
     }
   };
 
   return (
-    <div className="space-y-3">
-      {collapsible ? (
-        <label className="flex cursor-pointer items-center gap-3 select-none">
-          <Checkbox
-            checked={mapExpanded}
-            onChange={(event) => handleToggleMap(event.target.checked)}
-          />
-          <span className="text-sm font-medium">{t('customers.location.pickOnMap')}</span>
-        </label>
-      ) : (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-medium">{t('customers.location.title')}</p>
-          {coords ? (
-            <Button type="button" variant="link" size="sm" className="h-auto px-0" asChild>
-              <a href={buildMapLink(coords[0], coords[1])} target="_blank" rel="noreferrer">
-                {t('customers.location.openInMaps')}
-              </a>
-            </Button>
-          ) : null}
-        </div>
-      )}
+    <div className="space-y-2">
+      {collapsible && !mapExpanded ? (
+        <button
+          type="button"
+          onClick={() => setMapExpanded(true)}
+          className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border/80 bg-muted/30 px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:border-border hover:bg-muted/50 hover:text-foreground"
+        >
+          <MapPin className="size-4 shrink-0" />
+          {t('customers.location.pickOnMap')}
+        </button>
+      ) : null}
 
       {mapActive ? (
         <>
-      <p className="text-xs text-muted-foreground">{t('customers.location.hint')}</p>
-
-      {loadError ? (
-        <Alert variant="destructive">
-          <AlertDescription>{loadError}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      <div
-        ref={wrapperRef}
-        className="customer-map-wrapper relative overflow-hidden rounded-lg border bg-muted/20"
-      >
-        <div
-          ref={containerRef}
-          className="customer-map-container z-0 h-72 w-full min-h-0 [&_.leaflet-container]:h-full [&_.leaflet-container]:w-full"
-        />
-        {isFullscreen ? (
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-[1000] flex items-start justify-between gap-3 p-3">
-            <div className="pointer-events-auto rounded-md bg-background/90 px-2 py-1 text-xs shadow-sm">
-              {t('customers.location.fullscreenHint')}
-            </div>
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              className="pointer-events-auto shadow-sm"
-              onClick={toggleFullscreen}
-            >
-              <Minimize2 className="size-4" />
-              {t('customers.location.exitFullscreen')}
-            </Button>
-          </div>
-        ) : null}
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={!address?.trim() || isSearching}
-          onClick={handleFindByAddress}
-        >
-          <Search className="size-4" />
-          {isSearching ? t('common.loading') : t('customers.location.findByAddress')}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={isLocating}
-          onClick={handleCurrentLocation}
-        >
-          <LocateFixed className="size-4" />
-          {isLocating ? t('customers.location.locating') : t('customers.location.currentLocation')}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={!coords}
-          onClick={handleCenterOnPoint}
-        >
-          <Crosshair className="size-4" />
-          {t('customers.location.centerOnPoint')}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={!coords}
-          onClick={handleClear}
-        >
-          <Trash2 className="size-4" />
-          {t('customers.location.clear')}
-        </Button>
-        <Button type="button" size="sm" variant="outline" onClick={toggleFullscreen}>
-          {isFullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
-          {isFullscreen
-            ? t('customers.location.exitFullscreen')
-            : t('customers.location.fullscreen')}
-        </Button>
-      </div>
-
-      {coords ? (
-        <div className="space-y-1">
-          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <MapPin className="size-3.5 shrink-0" />
-            {t('customers.location.coords', {
-              lat: coords[0].toFixed(6),
-              lng: coords[1].toFixed(6),
-            })}
-          </p>
-          {resolvedAddress ? (
-            <p className="text-xs text-muted-foreground">
-              {t('customers.location.resolvedAddress', { address: resolvedAddress })}
-            </p>
+          {actionError ? (
+            <Alert variant="destructive">
+              <AlertDescription>{actionError}</AlertDescription>
+            </Alert>
           ) : null}
-        </div>
-      ) : (
-        <p className="text-xs text-muted-foreground">{t('customers.location.empty')}</p>
-      )}
+
+          <div
+            ref={wrapperRef}
+            className="customer-map-wrapper relative overflow-hidden rounded-xl border border-border/60 bg-muted/20 shadow-sm"
+          >
+            <div
+              ref={containerRef}
+              className="customer-map-container z-0 h-56 w-full min-h-0 [&_.leaflet-container]:h-full [&_.leaflet-container]:w-full [&_.leaflet-bottom.leaflet-right]:mb-1 [&_.leaflet-bottom.leaflet-right]:mr-1"
+            />
+
+            {/*
+              Faqat O‘NG yuqori — chapda Leaflet +/- qoladi.
+              Gorizontal qator: pastki atribyut/scale bilan to‘qnashmaydi.
+            */}
+            {/* Leaflet zoom (~1000) dan past — manzil takliflari ustiga chiqmasin */}
+            <div className="pointer-events-none absolute right-2 top-2 z-[400] flex gap-1">
+              <Button
+                type="button"
+                size="icon"
+                variant="secondary"
+                className="pointer-events-auto size-8 shadow-md"
+                disabled={isLocating}
+                title={t('customers.location.currentLocation')}
+                onClick={handleCurrentLocation}
+              >
+                <LocateFixed className="size-3.5" />
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="secondary"
+                className="pointer-events-auto size-8 shadow-md"
+                disabled={!coords}
+                title={t('customers.location.centerOnPoint')}
+                onClick={handleCenterOnPoint}
+              >
+                <Crosshair className="size-3.5" />
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="secondary"
+                className="pointer-events-auto size-8 shadow-md"
+                disabled={!coords}
+                title={t('customers.location.clear')}
+                onClick={handleClear}
+              >
+                <Trash2 className="size-3.5" />
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="secondary"
+                className="pointer-events-auto size-8 shadow-md"
+                title={
+                  isFullscreen
+                    ? t('customers.location.exitFullscreen')
+                    : t('customers.location.fullscreen')
+                }
+                onClick={toggleFullscreen}
+              >
+                {isFullscreen ? (
+                  <Minimize2 className="size-3.5" />
+                ) : (
+                  <Maximize2 className="size-3.5" />
+                )}
+              </Button>
+            </div>
+
+            {!coords ? (
+              <div className="pointer-events-none absolute inset-x-10 bottom-8 z-[400] flex justify-center">
+                <p className="rounded-lg bg-background/90 px-3 py-1.5 text-center text-xs text-muted-foreground shadow-sm backdrop-blur-sm">
+                  {t('customers.location.mapTapHint')}
+                </p>
+              </div>
+            ) : null}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-0.5">
+            <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+              {coords ? (
+                <>
+                  <MapPin className="size-3.5 shrink-0 text-primary" />
+                  <span className="truncate">
+                    {resolvedAddress ??
+                      t('customers.location.coords', {
+                        lat: coords[0].toFixed(5),
+                        lng: coords[1].toFixed(5),
+                      })}
+                  </span>
+                </>
+              ) : (
+                <span>{t('customers.location.empty')}</span>
+              )}
+            </p>
+            <div className="flex shrink-0 items-center gap-3">
+              {collapsible ? (
+                <button
+                  type="button"
+                  className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                  onClick={() => handleToggleMap(false)}
+                >
+                  {t('customers.location.hideMap')}
+                </button>
+              ) : null}
+              {coords ? (
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  className="h-auto px-0 text-xs"
+                  asChild
+                >
+                  <a
+                    href={buildMapLink(coords[0], coords[1])}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {t('customers.location.openInMaps')}
+                  </a>
+                </Button>
+              ) : null}
+            </div>
+          </div>
         </>
       ) : null}
     </div>

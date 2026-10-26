@@ -230,6 +230,7 @@ export function OnSiteTaskCard({
 
         <CustomerLocationBlock
           address={task.customer?.address}
+          addressDetails={task.customer?.addressDetails}
           locationLat={task.customer?.locationLat}
           locationLng={task.customer?.locationLng}
           onEditLocation={

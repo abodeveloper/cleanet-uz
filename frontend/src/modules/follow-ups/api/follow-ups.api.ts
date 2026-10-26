@@ -21,6 +21,7 @@ function serializeNewCustomer(data: OperatorCallFormData) {
     phoneNumber: data.lookupPhone,
     phoneNumber2: data.phoneNumber2?.trim() || undefined,
     address: data.address?.trim() || undefined,
+    addressDetails: data.addressDetails?.trim() || undefined,
     locationLat: data.locationLat,
     locationLng: data.locationLng,
     segment: data.segment,
@@ -55,6 +56,26 @@ export const followUpsApi = {
 
     if (data.customerId) {
       payload.customerId = data.customerId;
+      // Manzil qo‘ng‘iroqda yangilanishi mumkin — faqat berilgan maydonlar.
+      const customerLocation: {
+        address?: string;
+        addressDetails?: string;
+        locationLat?: number;
+        locationLng?: number;
+      } = {};
+      if (data.address !== undefined) {
+        customerLocation.address = data.address.trim();
+      }
+      if (data.addressDetails !== undefined) {
+        customerLocation.addressDetails = data.addressDetails.trim();
+      }
+      if (data.locationLat != null && data.locationLng != null) {
+        customerLocation.locationLat = data.locationLat;
+        customerLocation.locationLng = data.locationLng;
+      }
+      if (Object.keys(customerLocation).length > 0) {
+        payload.customerLocation = customerLocation;
+      }
     } else {
       payload.newCustomer = serializeNewCustomer(data);
     }

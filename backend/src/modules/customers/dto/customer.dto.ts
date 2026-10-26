@@ -36,6 +36,12 @@ export class CreateCustomerDto {
   @IsString()
   address?: string;
 
+  @ApiPropertyOptional({ description: 'Mo‘ljal (qavat, eshik, belgi…)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  addressDetails?: string;
+
   @ApiPropertyOptional({ enum: CustomerSegment })
   @IsOptional()
   @IsEnum(CustomerSegment)
@@ -76,6 +82,12 @@ export class UpdateCustomerLocationDto {
   @IsString()
   address?: string;
 
+  @ApiPropertyOptional({ description: 'Mo‘ljal (qavat, eshik, belgi…)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  addressDetails?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @Type(() => Number)
@@ -112,6 +124,12 @@ export class UpdateCustomerDto {
   @IsOptional()
   @IsString()
   address?: string;
+
+  @ApiPropertyOptional({ description: 'Mo‘ljal (qavat, eshik, belgi…)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  addressDetails?: string;
 
   @ApiPropertyOptional({ enum: CustomerSegment })
   @IsOptional()

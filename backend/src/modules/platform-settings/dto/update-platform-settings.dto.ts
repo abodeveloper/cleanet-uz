@@ -114,6 +114,15 @@ export class UpdatePlatformSettingsDto {
   geminiModel?: string;
 
   @ApiPropertyOptional({
+    description:
+      'Yandex Geocoder API kaliti; bo‘sh = o‘chirish (Nominatim zaxira)',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  yandexGeocoderApiKey?: string;
+
+  @ApiPropertyOptional({
     example: 'otp@cleanet.uz',
     description: 'Eskiz API email',
   })

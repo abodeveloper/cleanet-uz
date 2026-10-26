@@ -15,6 +15,7 @@ export type LogisticsOrderCard = {
   customerName: string;
   customerPhone: string | null;
   address: string | null;
+  addressDetails?: string | null;
   scheduledAt: string | null;
   phase: 'pickup' | 'delivery';
   /** Eski uch bosqich — yangi ekran `step` ni o'qiydi. */
@@ -48,7 +49,8 @@ export type LogisticsAttentionKind =
   | 'driver_overdue'
   | 'stuck_in_van'
   | 'stuck_handover'
-  | 'signal_lost';
+  | 'signal_lost'
+  | 'missing_coords';
 
 export type LogisticsAttentionItem = {
   kind: LogisticsAttentionKind;

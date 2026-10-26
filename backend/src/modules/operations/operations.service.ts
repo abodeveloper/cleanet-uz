@@ -187,6 +187,7 @@ export class OperationsService {
       customerName: string;
       customerPhone: string | null;
       address: string | null;
+      addressDetails: string | null;
       scheduledAt: string | null;
       deadlineAt: string | null;
       phase: 'pickup' | 'delivery';
@@ -234,6 +235,7 @@ export class OperationsService {
         customerName: o.customer?.fullName ?? '—',
         customerPhone: o.customer?.phoneNumber ?? null,
         address: o.customer?.address ?? null,
+        addressDetails: o.customer?.addressDetails ?? null,
         scheduledAt: scheduled ? scheduled.toISOString() : null,
         deadlineAt: deadline ? deadline.toISOString() : null,
         phase: task.phase,
@@ -459,6 +461,7 @@ export class OperationsService {
       since: c.since ? new Date(c.since) : null,
       deadlineAt: c.deadlineAt ? new Date(c.deadlineAt) : null,
       overdue: c.late,
+      hasCoords: c.customerLat != null && c.customerLng != null,
     });
     const attention = logisticsAttention({
       now,

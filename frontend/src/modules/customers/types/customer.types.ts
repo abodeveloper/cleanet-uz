@@ -6,6 +6,7 @@ export interface Customer {
   phoneNumber: string;
   phoneNumber2: string | null;
   address: string | null;
+  addressDetails: string | null;
   locationLat: string | null;
   locationLng: string | null;
   segment: CustomerSegment;

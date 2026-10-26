@@ -35,6 +35,10 @@ export interface PlatformSettingsView extends PlatformSubscriptionRules {
   geminiApiKeyHint: string | null;
   geminiModel: string;
   usingGeminiEnvFallback: boolean;
+  yandexGeocoderApiKeyConfigured: boolean;
+  yandexGeocoderApiKeyHint: string | null;
+  usingYandexGeocoderEnvFallback: boolean;
+  geocoderProvider: 'yandex' | 'nominatim';
   eskizEmail: string | null;
   eskizFrom: string;
   eskizConfigured: boolean;
@@ -68,6 +72,7 @@ export interface UpdatePlatformSettingsPayload {
   telegramWebhookSecret?: string;
   geminiApiKey?: string;
   geminiModel?: string;
+  yandexGeocoderApiKey?: string;
   eskizEmail?: string;
   eskizPassword?: string;
   eskizFrom?: string;

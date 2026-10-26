@@ -15,6 +15,7 @@ function serializeCustomerPayload(
     phoneNumber: data.phoneNumber,
     phoneNumber2: data.phoneNumber2?.trim() || null,
     address: data.address?.trim() || undefined,
+    addressDetails: data.addressDetails?.trim() || undefined,
     locationLat: data.locationLat,
     locationLng: data.locationLng,
     segment: data.segment,
@@ -35,6 +36,9 @@ export const customersApi = {
           phoneNumber: string;
           phoneNumber2: string | null;
           address: string | null;
+          addressDetails: string | null;
+          locationLat: string | null;
+          locationLng: string | null;
           segment: string;
           source: string;
           sourceNote: string | null;
@@ -94,8 +98,15 @@ export const customersApi = {
   update: (id: string, data: UpdateCustomerFormData) =>
     api.patch<Customer>(`/customers/${id}`, serializeCustomerPayload(data)).then((r) => r.data),
 
-  updateLocation: (id: string, data: { address?: string; locationLat?: number; locationLng?: number }) =>
-    api.patch(`/customers/${id}/location`, data).then((r) => r.data),
+  updateLocation: (
+    id: string,
+    data: {
+      address?: string;
+      addressDetails?: string;
+      locationLat?: number;
+      locationLng?: number;
+    },
+  ) => api.patch(`/customers/${id}/location`, data).then((r) => r.data),
 
   setActive: (id: string, isActive: boolean) =>
     api.patch<Customer>(`/customers/${id}/active`, { isActive }).then((r) => r.data),
