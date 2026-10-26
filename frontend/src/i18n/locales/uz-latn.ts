@@ -7451,7 +7451,17 @@ export const uzLatn = {
       viewMap: 'Xarita',
       mapMissingCoords:
         '{{count}} ta buyurtmada xarita nuqtasi yo‘q — ro‘yxatdan belgilang',
-      mapNoPins: 'Bu bosqichda xaritada ko‘rsatiladigan nuqta yo‘q',
+      mapNoPins: 'Xaritada ko‘rsatiladigan mijoz yo‘q',
+      mapEmptyHint:
+        'Ochiq vazifalardagi mijoz manzillari shu yerda chiqadi (GPS shart emas)',
+      mapMe: 'Men',
+      mapMePhone: 'Telefon joyi',
+      mapNoTracker:
+        'Tanlangan mashinada GPS tracker yo‘q — xaritada joyi chiqmaydi',
+      mapNoVehicleGps:
+        'Mashina GPS hali joy yubormagan — tracker signalini kuting',
+      mapVehicleGpsPendingDeploy:
+        'Mashina joyi serverda bor, lekin haydovchi xaritasiga hali ulanmagan — yangilanish kutilmoqda',
       mapUnavailable: 'Xarita bu qurilmada ochilmaydi',
       mapPinTitle: 'Buyurtma #{{n}}',
       mapNoAddress: 'Manzil matni yo‘q',

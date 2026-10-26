@@ -261,6 +261,56 @@ export class DriverTrackingService {
     };
   }
 
+  /**
+   * Haydovchining O‘Z xaritası. Asosiysi — ochiq vazifalardagi mijoz
+   * nuqtalari (GPS shart emas). Mashina/telefon joyi bo‘lsa qo‘shimcha.
+   * Ofis `live` emas: faqat o‘zi, boshqa haydovchilar yo‘q.
+   */
+  async myMap(userId: string) {
+    const companyId = this.tenant.requireCompanyId();
+    const dayStart = businessDayEdge(new Date(), 'start')!;
+    const [orders, vehicles, company, lastPhone] = await Promise.all([
+      this.orderQuery.driverMapOrders(userId),
+      this.vehicles.liveRows(companyId),
+      this.pointRepo.manager.findOne(Company, {
+        where: { id: companyId },
+        select: ['id', 'name', 'attendanceRules'],
+      }),
+      this.pointRepo.findOne({
+        where: { companyId, userId, recordedAt: Between(dayStart, new Date()) },
+        order: { recordedAt: 'DESC' },
+      }),
+    ]);
+    const vehicle = vehicles.find((v) => v.driver?.id === userId) ?? null;
+    const vehiclePos = vehicle
+      ? (vehicle.phoneFallback ?? vehicle.last)
+      : null;
+    // Mashina joyi bor — telefon nuqtasi kerak emas (ikki belgi chalkashtiradi).
+    const phone =
+      !vehiclePos && lastPhone
+        ? {
+            lat: lastPhone.lat,
+            lng: lastPhone.lng,
+            recordedAt: lastPhone.recordedAt.toISOString(),
+          }
+        : null;
+    const workshop = company
+      ? resolveAttendanceRules(company.attendanceRules).location
+      : null;
+    const withPin = orders.filter(
+      (o) => o.customerLat != null && o.customerLng != null,
+    );
+    return {
+      company: {
+        location: workshop ? { lat: workshop.lat, lng: workshop.lng } : null,
+      },
+      vehicle,
+      phone,
+      stops: withPin,
+      missingCoords: orders.length - withPin.length,
+    };
+  }
+
   /** Muddati o'tgan nuqtalar — barcha korxonalar bo'yicha bitta so'rov. */
   async purgeExpired(): Promise<number> {
     const cutoff = new Date(Date.now() - DRIVER_TRACK_RETENTION_DAYS * 86_400_000);

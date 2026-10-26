@@ -185,29 +185,15 @@ function DriverTasks() {
     ];
   }, [phase, stageCounts, t]);
 
-  // Xaritada hammasi ko‘rinsin — sahifa cheklovi bo‘sh joylarni yashirmasın.
   const list = useInfiniteList<DriverTask>(
     queryKeys.orders.myTasks({ phase, stage }),
     '/orders/my-tasks',
     {
       params: { phase, stage, search: debounced || undefined },
-      limit: view === 'map' ? 100 : 20,
+      limit: 20,
+      enabled: view === 'list',
     },
   );
-
-  // Xarita ochiq bo‘lsa keyingi sahifalarni ham yuklab qo‘yamiz.
-  useEffect(() => {
-    if (view !== 'map') return;
-    if (list.hasNextPage && !list.isFetchingNextPage) {
-      list.loadMore();
-    }
-  }, [
-    view,
-    list.hasNextPage,
-    list.isFetchingNextPage,
-    list.items.length,
-    list.loadMore,
-  ]);
 
   const hasActiveFilters = Boolean(search.trim());
   const clearFilters = () => setSearch('');
@@ -218,17 +204,6 @@ function DriverTasks() {
 
       <View className="gap-3 bg-background px-4 pb-2 pt-3">
         <MyVehicleStrip />
-        <SegmentedControl
-          value={phase}
-          onChange={(value) => {
-            setPhase(value);
-            setStage('pool');
-          }}
-          options={[
-            { value: 'pickup', label: t('tasks.driver.pickupSection') },
-            { value: 'delivery', label: t('tasks.driver.deliverySection') },
-          ]}
-        />
         <SegmentedControl<'list' | 'map'>
           value={view}
           onChange={setView}
@@ -238,18 +213,31 @@ function DriverTasks() {
           ]}
         />
         {view === 'list' ? (
-          <SearchField
-            value={search}
-            onChangeText={setSearch}
-            placeholder={t('tasks.driver.searchPlaceholder')}
-          />
+          <>
+            <SegmentedControl
+              value={phase}
+              onChange={(value) => {
+                setPhase(value);
+                setStage('pool');
+              }}
+              options={[
+                { value: 'pickup', label: t('tasks.driver.pickupSection') },
+                { value: 'delivery', label: t('tasks.driver.deliverySection') },
+              ]}
+            />
+            <SearchField
+              value={search}
+              onChangeText={setSearch}
+              placeholder={t('tasks.driver.searchPlaceholder')}
+            />
+            <FilterChips value={stage} onChange={setStage} options={stages} />
+          </>
         ) : null}
-        <FilterChips value={stage} onChange={setStage} options={stages} />
       </View>
 
       <View className="flex-1 bg-background">
         {view === 'map' ? (
-          <DriverTasksMap tasks={list.items} phase={phase} />
+          <DriverTasksMap />
         ) : (
           <InfiniteList<DriverTask>
             items={list.items}

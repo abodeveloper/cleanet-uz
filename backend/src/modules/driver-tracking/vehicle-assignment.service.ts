@@ -174,6 +174,22 @@ export class VehicleAssignmentService {
               plateNumber: mineVehicle.plateNumber,
               since: mineOpen.startedAt.toISOString(),
               keepsOvernight: mineVehicle.keepsOvernight,
+              /** Tracker oxirgi joyi — haydovchi o‘z xaritasida «men» uchun. */
+              last:
+                mineVehicle.lastFixAt &&
+                mineVehicle.lastLat != null &&
+                mineVehicle.lastLng != null
+                  ? {
+                      lat: mineVehicle.lastLat,
+                      lng: mineVehicle.lastLng,
+                      speed: mineVehicle.lastSpeed,
+                      course: mineVehicle.lastCourse,
+                      ignition: mineVehicle.lastIgnition,
+                      recordedAt: mineVehicle.lastFixAt.toISOString(),
+                    }
+                  : null,
+              /** Trackeri bormi — joy yo‘q sababini ajratish uchun. */
+              hasTracker: trackers.has(mineVehicle.id),
             }
           : null,
       // Doimiy mashinasi — birinchi taklif; bo'lmasa oxirgi haydagani.

@@ -160,6 +160,7 @@ export {
   useUpdateOrderServiceLocation,
   useUpdateStorage,
 } from './hooks/useOrders';
+export { useDriverMapStops } from './hooks/useDriverMapStops';
 export {
   describeOrderActivity,
   formatCorrectionSnapshot,

@@ -1,8 +1,15 @@
 import { Navigation } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Linking, View } from 'react-native';
-import type { DriverTask } from '@/modules/orders';
-import { driverTaskMapPins } from '@/modules/orders/utils/driver-task-map-pins';
+import {
+  useDriverMyMap,
+  useMyVehicle,
+  vehicleFromMine,
+  vehiclePosition,
+  vehicleStatus,
+  type DriverMapStop,
+} from '@/modules/driver-tracking';
+import { useDriverMapStops } from '@/modules/orders';
 import { useNavigationApp } from '@/modules/companies';
 import {
   buildNavigatorAppLink,
@@ -15,6 +22,7 @@ import {
   FleetMapView,
   type FleetMapData,
 } from '~/features/vehicles/FleetMapView';
+import { VEHICLE_COLOR } from '~/features/vehicles/vehicle-colors';
 
 function openRoute(lat: number, lng: number, app: NavigationApp) {
   const web = buildRouteLink(lat, lng, app);
@@ -27,69 +35,138 @@ function openRoute(lat: number, lng: number, app: NavigationApp) {
 }
 
 /**
- * Haydovchi vazifalari xaritasi — faqat joriy bosqichdagi buyurtma
- * nuqtalari. Yo‘l Yandex/Google Navigator’da ochiladi (ichida marshrut
- * chizilmaydi).
+ * Haydovchi o‘z xaritası — mijoz pinlari `/orders/my-tasks` dan (GPS
+ * va `my-map` shart emas). Mashina joyi bo‘lsa qo‘shimcha.
  */
-export function DriverTasksMap({
-  tasks,
-  phase,
-}: {
-  tasks: DriverTask[];
-  phase: 'pickup' | 'delivery';
-}) {
+export function DriverTasksMap() {
   const { t } = useTranslation();
   const app = useNavigationApp();
+  const stopsQuery = useDriverMapStops();
+  const mine = useMyVehicle(true);
+  const myMap = useDriverMyMap();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const { pins, missingCoords } = useMemo(
-    () => driverTaskMapPins(tasks, phase),
-    [tasks, phase],
-  );
+  const stops = stopsQuery.data?.stops ?? [];
+  const missingCoords = stopsQuery.data?.missingCoords ?? 0;
+  const selected: DriverMapStop | null =
+    stops.find((s) => s.id === selectedId) ?? null;
+  const now =
+    mine.dataUpdatedAt || stopsQuery.dataUpdatedAt || Date.now();
+  const vehicle =
+    myMap.data?.vehicle ?? vehicleFromMine(mine.data?.current ?? null);
+  const vehicleGpsHint = (() => {
+    const cur = mine.data?.current;
+    if (!cur || vehicle) return null;
+    if (!('last' in cur)) return t('tasks.driver.mapVehicleGpsPendingDeploy');
+    if (cur.hasTracker === false) return t('tasks.driver.mapNoTracker');
+    return t('tasks.driver.mapNoVehicleGps');
+  })();
 
-  const selected = pins.find((p) => p.id === selectedId) ?? null;
-
-  const mapData: FleetMapData = useMemo(
-    () => ({
-      markers: pins.map((p) => ({
-        id: p.id,
-        lat: p.lat,
-        lng: p.lng,
-        color: p.color,
-        label: p.label,
-        kind: 'stop' as const,
-      })),
+  const mapData: FleetMapData = useMemo(() => {
+    const markers: FleetMapData['markers'] = [];
+    if (vehicle) {
+      const pos = vehiclePosition(vehicle);
+      if (pos) {
+        const status = vehicleStatus(t, vehicle, now);
+        markers.push({
+          id: vehicle.id,
+          lat: pos.lat,
+          lng: pos.lng,
+          color: VEHICLE_COLOR[status.state],
+          label: vehicle.plateNumber?.slice(-3) || vehicle.name.slice(0, 2),
+          kind: 'vehicle',
+          course:
+            status.state === 'moving' ? (vehicle.last?.course ?? null) : null,
+        });
+      }
+    } else if (myMap.data?.phone) {
+      markers.push({
+        id: 'me',
+        lat: myMap.data.phone.lat,
+        lng: myMap.data.phone.lng,
+        color: '#0284c7',
+        label: 'M',
+        kind: 'vehicle',
+      });
+    }
+    for (const o of stops) {
+      if (o.customerLat == null || o.customerLng == null) continue;
+      markers.push({
+        id: o.id,
+        lat: o.customerLat,
+        lng: o.customerLng,
+        color: o.stage === 'pool' ? '#f59e0b' : '#0284c7',
+        label: String(o.orderNumber),
+        kind: 'stop',
+      });
+    }
+    return {
+      markers,
+      workshop: myMap.data?.company.location ?? null,
+      workshopLabel: t('vehicles.mapLegend.workshop'),
       selectedId,
-    }),
-    [pins, selectedId],
+    };
+  }, [vehicle, myMap.data, stops, selectedId, now, t]);
+
+  const fitKey = useMemo(
+    () =>
+      [
+        vehicle?.id ?? '',
+        myMap.data?.phone ? 'p' : '',
+        ...stops.map((s) => s.id),
+      ].join(','),
+    [vehicle?.id, myMap.data?.phone, stops],
   );
 
-  const fitKey = `${phase}:${pins.map((p) => p.id).join(',')}`;
+  if (stopsQuery.isLoading) {
+    return (
+      <View className="flex-1 items-center justify-center px-6">
+        <Text tone="muted">{t('common.loading')}</Text>
+      </View>
+    );
+  }
+
+  const empty =
+    mapData.markers.length === 0 && !myMap.data?.company.location;
 
   return (
     <View className="flex-1">
+      {vehicleGpsHint ? (
+        <View className="px-4 pb-2">
+          <Callout tone="warning" title={vehicleGpsHint} />
+        </View>
+      ) : null}
       {missingCoords > 0 ? (
         <View className="px-4 pb-2">
           <Callout
             tone="warning"
-            title={t('tasks.driver.mapMissingCoords', { count: missingCoords })}
+            title={t('tasks.driver.mapMissingCoords', {
+              count: missingCoords,
+            })}
           />
         </View>
       ) : null}
 
-      {pins.length === 0 ? (
+      {empty ? (
         <View className="flex-1 items-center justify-center px-6">
           <Text tone="muted" className="text-center">
-            {tasks.length === 0
-              ? t('tasks.driver.empty')
-              : t('tasks.driver.mapNoPins')}
+            {t('tasks.driver.mapNoPins')}
+          </Text>
+          <Text tone="muted" variant="caption" className="mt-2 text-center">
+            {t('tasks.driver.mapEmptyHint')}
           </Text>
         </View>
       ) : (
         <FleetMapView
           data={mapData}
           fitKey={fitKey}
-          onSelect={setSelectedId}
+          onSelect={(id) => {
+            if (stops.some((s) => s.id === id)) {
+              setSelectedId((cur) => (cur === id ? null : id));
+            } else {
+              setSelectedId(null);
+            }
+          }}
           unavailableLabel={t('tasks.driver.mapUnavailable')}
         />
       )}
@@ -104,6 +181,11 @@ export function DriverTasksMap({
         }
         subtitle={selected?.customerName ?? undefined}
       >
+        {selected ? (
+          <Text variant="caption" tone="muted" className="mb-1">
+            {t(`driverTracking.phase.${selected.phase}`)}
+          </Text>
+        ) : null}
         {selected?.address ? (
           <Text variant="body" className="mb-3 leading-snug">
             {selected.address}
@@ -120,8 +202,14 @@ export function DriverTasksMap({
           fullWidth
           haptic="medium"
           onPress={() => {
-            if (!selected) return;
-            openRoute(selected.lat, selected.lng, app);
+            if (
+              !selected ||
+              selected.customerLat == null ||
+              selected.customerLng == null
+            ) {
+              return;
+            }
+            openRoute(selected.customerLat, selected.customerLng, app);
           }}
         />
         <Text variant="caption" tone="muted" className="mt-2 text-center">

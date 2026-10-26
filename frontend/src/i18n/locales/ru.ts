@@ -7398,7 +7398,17 @@ export const ru: TranslationSchema = {
       viewMap: 'Карта',
       mapMissingCoords:
         'У {{count}} заказ(ов) нет точки на карте — отметьте в списке',
-      mapNoPins: 'На этом этапе нет точек для карты',
+      mapNoPins: 'На карте нет клиентов',
+      mapEmptyHint:
+        'Здесь адреса клиентов из открытых задач (GPS не обязателен)',
+      mapMe: 'Я',
+      mapMePhone: 'Место по телефону',
+      mapNoTracker:
+        'У выбранной машины нет GPS-трекера — место на карте не появится',
+      mapNoVehicleGps:
+        'GPS машины ещё не прислал место — дождитесь сигнала трекера',
+      mapVehicleGpsPendingDeploy:
+        'Место машины есть на сервере, но ещё не подключено к карте водителя — ждём обновление',
       mapUnavailable: 'Карта на этом устройстве недоступна',
       mapPinTitle: 'Заказ #{{n}}',
       mapNoAddress: 'Адрес не указан',

@@ -82,7 +82,7 @@ export function MyVehicleStrip() {
               </span>
             )}
           </span>
-          <div className="flex gap-2">
+          <div className="flex w-full gap-2 sm:w-auto [&>button]:flex-1 sm:[&>button]:flex-none">
             <Button
               type="button"
               variant="outline"
@@ -188,7 +188,7 @@ export function IncomingRequest({
             </span>
           ) : null}
         </span>
-        <div className="flex gap-2">
+        <div className="flex w-full gap-2 sm:w-auto [&>button]:flex-1 sm:[&>button]:flex-none">
           <Button
             type="button"
             variant="outline"

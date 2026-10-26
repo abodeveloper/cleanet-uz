@@ -59,6 +59,15 @@ export class DriverTrackingController {
     return this.tracking.status(user.userId);
   }
 
+  @Get('my-map')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({
+    summary: 'Haydovchi o‘z xaritası: mashina GPS + buyurtma nuqtalari',
+  })
+  myMap(@CurrentUser() user: AuthUser) {
+    return this.tracking.myMap(user.userId);
+  }
+
   @Post('points')
   @Roles(UserRole.DRIVER)
   @ApiOperation({ summary: 'Telefon: joy nuqtalarini yuborish (faqat yo‘lda yoziladi)' })

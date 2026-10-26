@@ -7422,7 +7422,17 @@ export const uzCyrl: TranslationSchema = {
       viewMap: 'Харита',
       mapMissingCoords:
         '{{count}} та буюртмада харита нуқтаси йўқ — рўйхатдан белгиланг',
-      mapNoPins: 'Бу босқичда харитада кўрсатиладиган нуқта йўқ',
+      mapNoPins: 'Харитада кўрсатиладиган мижоз йўқ',
+      mapEmptyHint:
+        'Очиқ вазифалардаги мижоз манзиллари шу ерда чиқади (GPS шарт эмас)',
+      mapMe: 'Мен',
+      mapMePhone: 'Телефон жойи',
+      mapNoTracker:
+        'Танланган машинада GPS tracker йўқ — харитада жойи чиқмайди',
+      mapNoVehicleGps:
+        'Машина GPS ҳали жой юбормаган — tracker сигналини кутинг',
+      mapVehicleGpsPendingDeploy:
+        'Машина жойи серверда бор, лекин ҳайдовчи харитасига ҳали уланмаган — янгиланиш кутилмоқда',
       mapUnavailable: 'Харита бу қурилмада очилмайди',
       mapPinTitle: 'Буюртма #{{n}}',
       mapNoAddress: 'Манзил матни йўқ',

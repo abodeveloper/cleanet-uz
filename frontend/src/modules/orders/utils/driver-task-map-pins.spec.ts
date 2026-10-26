@@ -47,12 +47,18 @@ describe('driverTaskMapPins', () => {
     expect(pins[0].label).toBe('1');
   });
 
-  it('mobil vazifalar ekranida xarita ko‘rinishi bor', () => {
-    const src = readFileSync(
+  it('mobil va web vazifalar ekranida xarita ko‘rinishi bor', () => {
+    const mobile = readFileSync(
       join(__dirname, '../../../../../mobile/app/(tabs)/tasks.tsx'),
       'utf8',
     );
-    expect(src).toContain('DriverTasksMap');
-    expect(src).toContain("value: 'map'");
+    const web = readFileSync(
+      join(__dirname, '../../../pages/tasks/DriverTasksList.tsx'),
+      'utf8',
+    );
+    expect(mobile).toContain('DriverTasksMap');
+    expect(mobile).toContain("value: 'map'");
+    expect(web).toContain('DriverTasksMap');
+    expect(web).toContain('value="map"');
   });
 });

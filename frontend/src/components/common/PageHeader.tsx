@@ -74,7 +74,7 @@ export function PageHeader({
       type="button"
       variant="outline"
       onClick={() => openChat(helpButtonPrompt)}
-      className="w-full justify-center gap-2 sm:w-auto"
+      className="justify-center gap-2"
     >
       <CircleHelp className="size-4 shrink-0" />
       {helpButtonLabel}
@@ -83,7 +83,7 @@ export function PageHeader({
 
   const actions =
     helpButton || action ? (
-      <div className="flex w-full min-w-0 shrink-0 flex-col items-stretch gap-2 sm:w-auto sm:max-w-none sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+      <div className="flex w-full min-w-0 shrink-0 flex-row flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
         {helpButton}
         {action}
       </div>

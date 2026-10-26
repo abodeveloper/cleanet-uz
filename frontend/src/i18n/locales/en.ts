@@ -7392,7 +7392,17 @@ export const en: TranslationSchema = {
       viewMap: 'Map',
       mapMissingCoords:
         '{{count}} order(s) have no map pin — mark them from the list',
-      mapNoPins: 'No pins to show on the map for this stage',
+      mapNoPins: 'No customers on the map',
+      mapEmptyHint:
+        'Customer addresses from open tasks show here (GPS not required)',
+      mapMe: 'Me',
+      mapMePhone: 'Phone location',
+      mapNoTracker:
+        'Selected vehicle has no GPS tracker — it won’t appear on the map',
+      mapNoVehicleGps:
+        'Vehicle GPS hasn’t reported yet — wait for the tracker signal',
+      mapVehicleGpsPendingDeploy:
+        'Vehicle location exists on the server but isn’t wired to the driver map yet — update pending',
       mapUnavailable: 'Map is not available on this device',
       mapPinTitle: 'Order #{{n}}',
       mapNoAddress: 'No address text',

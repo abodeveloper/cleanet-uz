@@ -1,6 +1,7 @@
 import { api } from '@/api';
 import type {
   DriverDayHistory,
+  DriverMyMapResponse,
   DriverTrackStatus,
   DriversLiveResponse,
   NearestFreeDrivers,
@@ -26,6 +27,10 @@ import type {
 
 export const driverTrackingApi = {
   live: () => api.get<DriversLiveResponse>('/driver-tracking/live').then((r) => r.data),
+
+  /** Haydovchi o‘z xaritası: mashina GPS + buyurtma nuqtalari. */
+  myMap: () =>
+    api.get<DriverMyMapResponse>('/driver-tracking/my-map').then((r) => r.data),
 
   /** Navbatdagi buyurtmaga eng yaqin bo'sh haydovchilar — yo'l bo'ylab. */
   nearestFree: (orderId: string) =>

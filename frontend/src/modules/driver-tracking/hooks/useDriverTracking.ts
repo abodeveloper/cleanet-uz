@@ -20,6 +20,20 @@ export function useDriversLive(enabled = true) {
   });
 }
 
+/**
+ * Mashina GPS / telefon / sex — ixtiyoriy. Prod’da hali bo‘lmasa xarita
+ * mijoz pinlarini `useDriverMapStops` orqali baribir ko‘rsatadi.
+ */
+export function useDriverMyMap(enabled = true) {
+  return useQuery({
+    queryKey: ['driver-tracking', 'my-map'],
+    queryFn: driverTrackingApi.myMap,
+    enabled,
+    refetchInterval: LIVE_REFETCH_MS,
+    retry: false,
+  });
+}
+
 /** Navbatdagi buyurtma tanlanganda — eng yaqin bo'sh haydovchilar (jonli xarita bilan bir ritmda). */
 export function useNearestFree(orderId: string | null) {
   return useQuery({
@@ -235,6 +249,8 @@ export function useMyVehicle(enabled: boolean) {
     queryKey: MY_VEHICLE_KEY,
     queryFn: driverTrackingApi.myVehicle,
     enabled,
+    // Xaritada «men» yangilanishi uchun — tracker ~10–30 s da yozadi.
+    refetchInterval: enabled ? LIVE_REFETCH_MS : false,
   });
 }
 

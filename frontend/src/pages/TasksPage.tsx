@@ -1,10 +1,15 @@
 import {
   ClipboardList,
+  List,
+  Map as MapIcon,
   Package,
   Truck,
 } from 'lucide-react';
 import {
   PageHeader,
+  segmentTabsList,
+  segmentTabsShell,
+  segmentTabsTrigger,
 } from '@/components/common';
 import { useUrlTabs, useDriverTaskTabs } from '@/hooks/useUrlTabs';
 import { MyVehicleStrip } from '@/components/vehicles/MyVehicleStrip';
@@ -23,6 +28,7 @@ import {
 } from './tasks/TaskTabStyles';
 import { TaskSubTabTrigger } from './tasks/TaskSubTabTrigger';
 import { DriverTasksList } from './tasks/DriverTasksList';
+import { DriverTasksMap } from './tasks/DriverTasksMap';
 import { OnSiteTasksList } from './tasks/OnSiteTasksList';
 import { StatusGlossaryDialog } from '@/components/orders/StatusGlossaryDialog';
 import type { StatusGlossaryVariant } from '@/components/orders/StatusGlossaryDialog';
@@ -52,6 +58,9 @@ function DriverTasksView() {
   const { data: tasksSummary } = useTasksSummary();
   const stageCounts = tasksSummary?.driverStages;
   const { phase, stage, setPhase, setStage } = useDriverTaskTabs();
+  // Ro‘yxat | Xarita — sahifa tepasida (Mashinalar kabi). Xarita barcha
+  // ochiq vazifalar + mashina GPS; bosqich filtri faqat ro‘yxatda.
+  const [view, setView] = useUrlTabs('view', ['list', 'map'] as const, 'list');
 
   const pickupStages = [
     { value: 'pool', label: t('tasks.driver.tabs.pickupPool'), empty: t('tasks.driver.pickupPoolEmpty') },
@@ -88,66 +97,85 @@ function DriverTasksView() {
         glossaryVariant="driver"
       />
       <MyVehicleStrip />
-      <Tabs value={phase} onValueChange={(v) => setPhase(v as typeof phase)}>
-        <div className={taskMainTabsShell}>
-          <TabsList className={taskMainTabsList}>
-            {mainPhases.map(({ value, icon: Icon, label }) => (
-              <TabsTrigger key={value} value={value} className={taskMainTabsTrigger}>
-                <Icon className="size-4" />
-                {label}
-              </TabsTrigger>
-            ))}
+      <Tabs value={view} onValueChange={(v) => setView(v as typeof view)}>
+        <div className={segmentTabsShell}>
+          <TabsList className={segmentTabsList}>
+            <TabsTrigger value="list" className={segmentTabsTrigger}>
+              <List className="size-4 shrink-0 opacity-70" />
+              {t('tasks.driver.viewList')}
+            </TabsTrigger>
+            <TabsTrigger value="map" className={segmentTabsTrigger}>
+              <MapIcon className="size-4 shrink-0 opacity-70" />
+              {t('tasks.driver.viewMap')}
+            </TabsTrigger>
           </TabsList>
         </div>
-
-        <TabsContent value="pickup" className="mt-5 space-y-5">
-          <Tabs
-            value={stage}
-            onValueChange={(v) => setStage(v as typeof stage)}
-            activationMode="manual"
-          >
-            <TabsList className={taskSubTabsList}>
-              {pickupStages.map(({ value, label }) => (
-                <TaskSubTabTrigger
-                  key={value}
-                  value={value}
-                  label={label}
-                  count={getPickupStageCount(value)}
-                />
-              ))}
-            </TabsList>
-            {pickupStages.map(({ value, empty }) => (
-              <TabsContent key={value} value={value} forceMount className={taskSubTabsPanel}>
-                <DriverTasksList phase="pickup" stage={value} empty={empty} />
-              </TabsContent>
-            ))}
-          </Tabs>
-        </TabsContent>
-
-        <TabsContent value="delivery" className="mt-5 space-y-5">
-          <Tabs
-            value={stage}
-            onValueChange={(v) => setStage(v as typeof stage)}
-            activationMode="manual"
-          >
-            <TabsList className={taskSubTabsList}>
-              {deliveryStages.map(({ value, label }) => (
-                <TaskSubTabTrigger
-                  key={value}
-                  value={value}
-                  label={label}
-                  count={getDeliveryStageCount(value)}
-                />
-              ))}
-            </TabsList>
-            {deliveryStages.map(({ value, empty }) => (
-              <TabsContent key={value} value={value} forceMount className={taskSubTabsPanel}>
-                <DriverTasksList phase="delivery" stage={value} empty={empty} />
-              </TabsContent>
-            ))}
-          </Tabs>
-        </TabsContent>
       </Tabs>
+
+      {view === 'map' ? (
+        <DriverTasksMap />
+      ) : (
+        <Tabs value={phase} onValueChange={(v) => setPhase(v as typeof phase)}>
+          <div className={taskMainTabsShell}>
+            <TabsList className={taskMainTabsList}>
+              {mainPhases.map(({ value, icon: Icon, label }) => (
+                <TabsTrigger key={value} value={value} className={taskMainTabsTrigger}>
+                  <Icon className="size-4" />
+                  {label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
+
+          <TabsContent value="pickup" className="mt-5 space-y-5">
+            <Tabs
+              value={stage}
+              onValueChange={(v) => setStage(v as typeof stage)}
+              activationMode="manual"
+            >
+              <TabsList className={taskSubTabsList}>
+                {pickupStages.map(({ value, label }) => (
+                  <TaskSubTabTrigger
+                    key={value}
+                    value={value}
+                    label={label}
+                    count={getPickupStageCount(value)}
+                  />
+                ))}
+              </TabsList>
+              {pickupStages.map(({ value, empty }) => (
+                <TabsContent key={value} value={value} forceMount className={taskSubTabsPanel}>
+                  <DriverTasksList phase="pickup" stage={value} empty={empty} />
+                </TabsContent>
+              ))}
+            </Tabs>
+          </TabsContent>
+
+          <TabsContent value="delivery" className="mt-5 space-y-5">
+            <Tabs
+              value={stage}
+              onValueChange={(v) => setStage(v as typeof stage)}
+              activationMode="manual"
+            >
+              <TabsList className={taskSubTabsList}>
+                {deliveryStages.map(({ value, label }) => (
+                  <TaskSubTabTrigger
+                    key={value}
+                    value={value}
+                    label={label}
+                    count={getDeliveryStageCount(value)}
+                  />
+                ))}
+              </TabsList>
+              {deliveryStages.map(({ value, empty }) => (
+                <TabsContent key={value} value={value} forceMount className={taskSubTabsPanel}>
+                  <DriverTasksList phase="delivery" stage={value} empty={empty} />
+                </TabsContent>
+              ))}
+            </Tabs>
+          </TabsContent>
+        </Tabs>
+      )}
     </div>
   );
 }

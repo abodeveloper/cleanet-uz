@@ -6,6 +6,7 @@ export {
   usePickMyVehicle,
   useReleaseMyVehicle,
   useDriversLive,
+  useDriverMyMap,
   useDriverDayHistory,
   useArchiveVehicle,
   useArchivedVehicles,
@@ -47,6 +48,7 @@ export {
   type VehicleState,
 } from './utils/vehicle-state';
 export { tashkentHm } from './utils/vehicle-pick';
+export { vehicleFromMine } from './utils/my-vehicle-on-map';
 export { formatPlate, vehicleTitle, type PlateParts } from './utils/plate-number';
 export { splitPlaceName } from './utils/place-name';
 export { etaText } from './utils/eta';

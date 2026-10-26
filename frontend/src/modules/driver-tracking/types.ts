@@ -85,6 +85,30 @@ export interface DriverTrackStatus {
   distanceM: number;
 }
 
+/** Haydovchi o‘z xaritası (`GET /driver-tracking/my-map`). */
+export interface DriverMapStop {
+  id: string;
+  orderNumber: number;
+  phase: 'pickup' | 'delivery';
+  stage: string;
+  customerName: string | null;
+  address: string | null;
+  customerLat: number | null;
+  customerLng: number | null;
+}
+
+export interface DriverMyMapResponse {
+  company: { location: { lat: number; lng: number } | null };
+  /** Hozir haydayotgan trackerli mashina (bo‘lmasa null). */
+  vehicle: Vehicle | null;
+  /** Mashina joyi yo‘q — bugungi telefon nuqtasi. */
+  phone: { lat: number; lng: number; recordedAt: string } | null;
+  /** Koordinatasi bor buyurtmalar. */
+  stops: DriverMapStop[];
+  /** Koordinatasi yo‘q ochiq vazifalar soni. */
+  missingCoords: number;
+}
+
 export interface TrackPointInput {
   lat: number;
   lng: number;
@@ -404,6 +428,10 @@ export interface MyVehicleState {
     since: string;
     /** Kechasi haydovchida qoladi — navbat kun oxirida yopilmaydi. */
     keepsOvernight?: boolean;
+    /** Tracker oxirgi joyi — haydovchi xaritasida «men». */
+    last?: VehicleLastPoint | null;
+    /** Trackeri o‘rnatilganmi (joy yo‘qligi sababini ajratish). */
+    hasTracker?: boolean;
   } | null;
   /** Doimiy mashinasi, bo'lmasa oxirgi haydagani — oldindan tanlanadi. */
   suggestedId: string | null;

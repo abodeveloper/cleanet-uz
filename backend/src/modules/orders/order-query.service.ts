@@ -42,6 +42,7 @@ import {
   terminalItemFields,
   type OrderItemStageProgress,
 } from '../../common/utils/order-items.util';
+import { hasCustomerMapPin } from '../../common/utils/customer-map-pin.util';
 import { resolveOrderServiceLocation } from '../../common/utils/order-service-address.util';
 import {
   findManualPendingAdvance,
@@ -205,6 +206,21 @@ const DRIVER_ROAD_STAGES: { phase: 'pickup' | 'delivery'; stage: string }[] = [
   { phase: 'delivery', stage: 'en_route' },
 ];
 
+/**
+ * Haydovchi o‘z xaritasida ko‘radigan bosqichlar — GPS’siz ham mijoz
+ * nuqtalari chiqadi. Navbat (pool) + biriktirilgan + yo‘lda: ro‘yxatda
+ * ko‘rinadigan ochiq vazifalar xaritada ham bo‘lsin. Yakunlanganlar
+ * (`picked_up` / `delivered`) ATAYLAB yo‘q — arxiv xaritani to‘ldirmasin.
+ */
+const DRIVER_MAP_STAGES: { phase: 'pickup' | 'delivery'; stage: string }[] = [
+  { phase: 'pickup', stage: 'pool' },
+  { phase: 'pickup', stage: 'assigned' },
+  ...DRIVER_ROAD_STAGES.filter((s) => s.phase === 'pickup'),
+  { phase: 'delivery', stage: 'pool' },
+  { phase: 'delivery', stage: 'assigned' },
+  ...DRIVER_ROAD_STAGES.filter((s) => s.phase === 'delivery'),
+];
+
 /** Hali haydovchiga berilmagan olib kelish/yetkazish — dispetcher xaritasi uchun. */
 export interface DispatchPoolOrder {
   id: string;
@@ -224,6 +240,7 @@ export interface DriverRoadOrder {
   phase: 'pickup' | 'delivery';
   stage: string;
   customerName: string | null;
+  address: string | null;
   customerLat: number | null;
   customerLng: number | null;
 }
@@ -4487,9 +4504,21 @@ export class OrderQueryService {
    * kirmaydi — haydovchi buyurtmani olgani uni harakatga keltirmaydi.
    */
   async driverRoadOrders(userId: string): Promise<DriverRoadOrder[]> {
+    return this.driverOrdersForStages(userId, DRIVER_ROAD_STAGES);
+  }
+
+  /** Haydovchi xaritasi — biriktirilgan + yo‘ldagi buyurtmalar. */
+  async driverMapOrders(userId: string): Promise<DriverRoadOrder[]> {
+    return this.driverOrdersForStages(userId, DRIVER_MAP_STAGES);
+  }
+
+  private async driverOrdersForStages(
+    userId: string,
+    stages: { phase: 'pickup' | 'delivery'; stage: string }[],
+  ): Promise<DriverRoadOrder[]> {
     const companyId = this.tenantService.requireCompanyId();
     const groups = await Promise.all(
-      DRIVER_ROAD_STAGES.map(async ({ phase, stage }) => {
+      stages.map(async ({ phase, stage }) => {
         const qb = this.orderRepo
           .createQueryBuilder('order')
           .leftJoin('order.customer', 'customer')
@@ -4510,16 +4539,16 @@ export class OrderQueryService {
         const rows = await qb.getMany();
         return rows.map((o) => {
           const loc = resolveOrderServiceLocation(o, o.customer);
+          const pinOk = hasCustomerMapPin(loc.locationLat, loc.locationLng);
           return {
             id: o.id,
             orderNumber: o.orderNumber,
             phase,
             stage,
             customerName: o.customer?.fullName ?? null,
-            customerLat:
-              loc.locationLat != null ? Number(loc.locationLat) : null,
-            customerLng:
-              loc.locationLng != null ? Number(loc.locationLng) : null,
+            address: loc.address,
+            customerLat: pinOk ? Number(loc.locationLat) : null,
+            customerLng: pinOk ? Number(loc.locationLng) : null,
           };
         });
       }),
