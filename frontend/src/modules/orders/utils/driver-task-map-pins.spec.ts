@@ -52,13 +52,21 @@ describe('driverTaskMapPins', () => {
       join(__dirname, '../../../../../mobile/app/(tabs)/tasks.tsx'),
       'utf8',
     );
+    // Ro‘yxat|Xarita — sahifa tepasida (`TasksPage`), bosqich ichida emas.
     const web = readFileSync(
-      join(__dirname, '../../../pages/tasks/DriverTasksList.tsx'),
+      join(__dirname, '../../../pages/TasksPage.tsx'),
+      'utf8',
+    );
+    const map = readFileSync(
+      join(__dirname, '../../../pages/tasks/DriverTasksMap.tsx'),
       'utf8',
     );
     expect(mobile).toContain('DriverTasksMap');
     expect(mobile).toContain("value: 'map'");
     expect(web).toContain('DriverTasksMap');
     expect(web).toContain('value="map"');
+    // Mijoz pinlari my-tasks dan; mashina joyi /vehicles/mine dan.
+    expect(map).toContain('useDriverMapStops');
+    expect(map).toContain('useMyVehicle');
   });
 });
