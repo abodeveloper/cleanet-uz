@@ -76,6 +76,9 @@ describe('driverTaskMapPins', () => {
     expect(map).toContain('kind: o.phase');
     expect(map).toContain('mapPinPickup');
     expect(map).toContain('mapPinDelivery');
+    // To‘g‘ri chiziq yo‘ldek ko‘rinmasin; karta xarita ustida emas.
+    expect(map).toContain('links: []');
+    expect(map).not.toContain('absolute inset-x-3 bottom-3');
   });
 
   it('legenda rejimlari chalkashmasin', () => {

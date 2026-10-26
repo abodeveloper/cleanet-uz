@@ -22,7 +22,6 @@ import { Card } from '@/components/ui/card';
 import {
   FleetMap,
   type DispatchLayer,
-  type MapLink,
   type MapPerson,
   type MapTarget,
 } from '@/components/vehicles/FleetMap';
@@ -119,26 +118,6 @@ export function DriverTasksMap() {
     [stops, t],
   );
 
-  const links: MapLink[] = useMemo(() => {
-    if (
-      !me ||
-      !selected ||
-      selected.customerLat == null ||
-      selected.customerLng == null
-    ) {
-      return [];
-    }
-    return [
-      {
-        id: `m:${selected.id}`,
-        from: me,
-        to: { lat: selected.customerLat, lng: selected.customerLng },
-        label: null,
-        kind: 'assigned' as const,
-      },
-    ];
-  }, [me, selected]);
-
   const focus = useMemo(() => {
     if (
       !selected ||
@@ -155,7 +134,8 @@ export function DriverTasksMap() {
   const dispatch: DispatchLayer = {
     people,
     targets,
-    links,
+    // To‘g‘ri punktir YO‘L emas — chalkashtirardi; yo‘l «Navigatsiya»da.
+    links: [],
     selectedPersonId: people.length && !selectedStopId ? 'me' : null,
     selectedTargetId: selectedStopId,
     focus,
@@ -222,64 +202,65 @@ export function DriverTasksMap() {
             dispatch={dispatch}
           />
         </div>
-        {selected ? (
-          <div className="pointer-events-auto absolute inset-x-3 bottom-3 z-[500] rounded-xl border border-border/80 bg-card/95 p-3 shadow-lg backdrop-blur sm:inset-x-auto sm:left-3 sm:w-80">
-            <p
-              className={
-                selected.phase === 'pickup'
-                  ? 'text-sm font-semibold text-sky-700 dark:text-sky-400'
-                  : 'text-sm font-semibold text-emerald-700 dark:text-emerald-400'
-              }
-            >
-              {t(
-                selected.phase === 'pickup'
-                  ? 'tasks.driver.mapPinPickup'
-                  : 'tasks.driver.mapPinDelivery',
-                { n: selected.orderNumber },
-              )}
-            </p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {t(driverMapStageTabKey(selected.phase, selected.stage))}
-            </p>
-            {selected.customerName ? (
-              <p className="mt-0.5 text-sm text-muted-foreground">
-                {selected.customerName}
-              </p>
-            ) : null}
-            <p className="mt-1 text-sm leading-snug">
-              {selected.address?.trim() || t('tasks.driver.mapNoAddress')}
-            </p>
-            {selected.customerLat != null && selected.customerLng != null ? (
-              <div className="mt-3 flex gap-2">
-                <Button asChild className="flex-1">
-                  <a
-                    href={buildRouteLink(
-                      selected.customerLat,
-                      selected.customerLng,
-                      app,
-                    )}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <Navigation className="size-4" />
-                    {t('customers.location.navigate')}
-                  </a>
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setSelectedStopId(null)}
-                >
-                  {t('common.actions.close')}
-                </Button>
-              </div>
-            ) : null}
-            <p className="mt-2 text-center text-xs text-muted-foreground">
-              {t('tasks.driver.mapNavigateHint')}
-            </p>
-          </div>
-        ) : null}
       </Card>
+      {/* Karta xarita ICHIDA emas — «Belgilar» bilan qo‘shilib ketmasin. */}
+      {selected ? (
+        <div className="rounded-xl border border-border/80 bg-card p-3 shadow-[var(--shadow-card)] sm:max-w-md">
+          <p
+            className={
+              selected.phase === 'pickup'
+                ? 'text-sm font-semibold text-sky-700 dark:text-sky-400'
+                : 'text-sm font-semibold text-emerald-700 dark:text-emerald-400'
+            }
+          >
+            {t(
+              selected.phase === 'pickup'
+                ? 'tasks.driver.mapPinPickup'
+                : 'tasks.driver.mapPinDelivery',
+              { n: selected.orderNumber },
+            )}
+          </p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {t(driverMapStageTabKey(selected.phase, selected.stage))}
+          </p>
+          {selected.customerName ? (
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              {selected.customerName}
+            </p>
+          ) : null}
+          <p className="mt-1 text-sm leading-snug">
+            {selected.address?.trim() || t('tasks.driver.mapNoAddress')}
+          </p>
+          {selected.customerLat != null && selected.customerLng != null ? (
+            <div className="mt-3 flex gap-2">
+              <Button asChild className="flex-1">
+                <a
+                  href={buildRouteLink(
+                    selected.customerLat,
+                    selected.customerLng,
+                    app,
+                  )}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <Navigation className="size-4" />
+                  {t('customers.location.navigate')}
+                </a>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setSelectedStopId(null)}
+              >
+                {t('common.actions.close')}
+              </Button>
+            </div>
+          ) : null}
+          <p className="mt-2 text-center text-xs text-muted-foreground">
+            {t('tasks.driver.mapNavigateHint')}
+          </p>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -118,7 +118,7 @@ export function VehicleMapLegend({
   const { t } = useTranslation();
   const sections = mapLegendSections(kind);
   const toggle = () => {
-    saveLegendOpen(!open);
+    saveLegendOpen(!open, kind);
     onOpenChange(!open);
   };
 

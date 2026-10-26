@@ -253,7 +253,13 @@ export function FleetMap({
   const fittedAll = useRef(false);
   /** Qaysi tanlov uchun xarita allaqachon sig'dirilgan (yo'l kelgach bir marta). */
   const fittedFor = useRef<string | null>(null);
-  const [legendOpen, setLegendOpen] = useState(readLegendOpen);
+  const legendKind = resolveMapLegendKind(
+    Boolean(dispatch),
+    dispatch?.orderLegend ?? null,
+  );
+  const [legendOpen, setLegendOpen] = useState(() =>
+    readLegendOpen(legendKind),
+  );
   const [fullscreen, setFullscreen] = useState(false);
   const playing = Boolean(playhead);
   // «Kuzatib borish»: xarita yurayotgan mashina ortidan o'zi suriladi.
@@ -954,10 +960,7 @@ export function FleetMap({
         open={legendOpen}
         onOpenChange={setLegendOpen}
         raised={Boolean(overlay)}
-        kind={resolveMapLegendKind(
-          Boolean(dispatch),
-          dispatch?.orderLegend ?? null,
-        )}
+        kind={legendKind}
       />
       {overlay ? (
         <div className="absolute bottom-3 left-1/2 z-[600] w-[min(560px,calc(100%-1.5rem))] -translate-x-1/2">
