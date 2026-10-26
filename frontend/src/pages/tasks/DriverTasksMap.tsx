@@ -27,6 +27,7 @@ import {
 } from '@/components/vehicles/FleetMap';
 import { mapTipHtml } from '@/components/vehicles/vehicle-marker';
 import { buildRouteLink } from '@/lib/map-utils';
+import type { NavigationApp } from '@/lib/geocode';
 import { useTranslation } from '@/i18n';
 
 /**
@@ -200,67 +201,78 @@ export function DriverTasksMap() {
             }}
             liveUpdatedAt={now}
             dispatch={dispatch}
+            overlay={
+              selected ? (
+                <StopSheet
+                  stop={selected}
+                  app={app}
+                  onClose={() => setSelectedStopId(null)}
+                />
+              ) : null
+            }
           />
         </div>
       </Card>
-      {/* Karta xarita ICHIDA emas — «Belgilar» bilan qo‘shilib ketmasin. */}
-      {selected ? (
-        <div className="rounded-xl border border-border/80 bg-card p-3 shadow-[var(--shadow-card)] sm:max-w-md">
-          <p
-            className={
-              selected.phase === 'pickup'
-                ? 'text-sm font-semibold text-sky-700 dark:text-sky-400'
-                : 'text-sm font-semibold text-emerald-700 dark:text-emerald-400'
-            }
-          >
-            {t(
-              selected.phase === 'pickup'
-                ? 'tasks.driver.mapPinPickup'
-                : 'tasks.driver.mapPinDelivery',
-              { n: selected.orderNumber },
-            )}
-          </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {t(driverMapStageTabKey(selected.phase, selected.stage))}
-          </p>
-          {selected.customerName ? (
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              {selected.customerName}
-            </p>
-          ) : null}
-          <p className="mt-1 text-sm leading-snug">
-            {selected.address?.trim() || t('tasks.driver.mapNoAddress')}
-          </p>
-          {selected.customerLat != null && selected.customerLng != null ? (
-            <div className="mt-3 flex gap-2">
-              <Button asChild className="flex-1">
-                <a
-                  href={buildRouteLink(
-                    selected.customerLat,
-                    selected.customerLng,
-                    app,
-                  )}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <Navigation className="size-4" />
-                  {t('customers.location.navigate')}
-                </a>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setSelectedStopId(null)}
-              >
-                {t('common.actions.close')}
-              </Button>
-            </div>
-          ) : null}
-          <p className="mt-2 text-center text-xs text-muted-foreground">
-            {t('tasks.driver.mapNavigateHint')}
-          </p>
+    </div>
+  );
+}
+
+/** Pin tanlanganda — xarita pastidagi varaq (FleetMap `overlay`). */
+function StopSheet({
+  stop,
+  app,
+  onClose,
+}: {
+  stop: DriverMapStop;
+  app: NavigationApp;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="rounded-xl border border-border/80 bg-card/95 p-3 shadow-lg backdrop-blur">
+      <p
+        className={
+          stop.phase === 'pickup'
+            ? 'text-sm font-semibold text-sky-700 dark:text-sky-400'
+            : 'text-sm font-semibold text-emerald-700 dark:text-emerald-400'
+        }
+      >
+        {t(
+          stop.phase === 'pickup'
+            ? 'tasks.driver.mapPinPickup'
+            : 'tasks.driver.mapPinDelivery',
+          { n: stop.orderNumber },
+        )}
+      </p>
+      <p className="mt-0.5 text-xs text-muted-foreground">
+        {t(driverMapStageTabKey(stop.phase, stop.stage))}
+      </p>
+      {stop.customerName ? (
+        <p className="mt-0.5 text-sm text-muted-foreground">{stop.customerName}</p>
+      ) : null}
+      <p className="mt-1 text-sm leading-snug">
+        {stop.address?.trim() || t('tasks.driver.mapNoAddress')}
+      </p>
+      {stop.customerLat != null && stop.customerLng != null ? (
+        <div className="mt-3 flex gap-2">
+          <Button asChild className="flex-1">
+            <a
+              href={buildRouteLink(stop.customerLat, stop.customerLng, app)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <Navigation className="size-4" />
+              {t('customers.location.navigate')}
+            </a>
+          </Button>
+          <Button type="button" variant="outline" onClick={onClose}>
+            {t('common.actions.close')}
+          </Button>
         </div>
       ) : null}
+      <p className="mt-2 text-center text-xs text-muted-foreground">
+        {t('tasks.driver.mapNavigateHint')}
+      </p>
     </div>
   );
 }

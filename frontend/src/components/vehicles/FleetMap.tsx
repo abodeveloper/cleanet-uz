@@ -275,6 +275,11 @@ export function FleetMap({
       e.lat != null && e.lng != null ? { lat: e.lat, lng: e.lng } : null,
     ),
   ]);
+  // Pin tanlanganda «Belgilar» yopilsin — pastki varaq bilan urushmasin.
+  useEffect(() => {
+    if (dispatch?.selectedTargetId) setLegendOpen(false);
+  }, [dispatch?.selectedTargetId]);
+
   useEffect(() => {
     legendOpenRef.current = legendOpen;
   }, [legendOpen]);
