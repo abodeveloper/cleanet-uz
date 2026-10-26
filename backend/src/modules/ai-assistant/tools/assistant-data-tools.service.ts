@@ -61,6 +61,28 @@ import {
   type InsightResult,
 } from '../health/business-insights.service';
 import { ROLE_LABELS } from './role-labels';
+import { BusinessStatsService } from '../analytics/business-stats.service';
+import { BusinessForecastService } from '../analytics/business-forecast.service';
+import {
+  enumerateDays,
+  shiftDay,
+  summarizePeriod,
+} from '../analytics/business-stats-rules';
+import {
+  ANOMALY_METRICS,
+  ANOMALY_WEEKS,
+  detectAnomaly,
+  type AnomalyMetric,
+  type AnomalyResult,
+} from '../analytics/anomaly-rules';
+import {
+  formatAnomalies,
+  formatForecast,
+  formatKpiTrend,
+} from '../analytics/insight-texts';
+import { HEALTH_AREAS_BY_ROLE } from '../health/business-health-rules';
+import { resolveDateRange } from '../../../common/utils/date-range.util';
+import { businessDateKey } from '../../../common/utils/business-time.util';
 import { formatSom } from '../../../common/utils/money.util';
 import { EXPENSE_CATEGORY_LABEL_UZ } from '../../notifications/notification-actor';
 import {
@@ -101,6 +123,8 @@ export class AssistantDataToolsService {
     private readonly subscriptions: SubscriptionsService,
     private readonly servicesCatalog: ServicesService,
     private readonly incentives: IncentivesService,
+    private readonly businessStats: BusinessStatsService,
+    private readonly businessForecast: BusinessForecastService,
   ) {}
 
   /** Foydalanuvchi roli va korxona kontekstida tool'larni bajaradi. */
@@ -200,6 +224,64 @@ export class AssistantDataToolsService {
     return (Object.values(ExpenseStatus) as string[]).includes(normalized)
       ? (normalized as ExpenseStatus)
       : undefined;
+  }
+
+  /** Pul sohasi (tushum, chiqim) — faqat rahbarga, `business_health` bilan bir xil. */
+  private seesMoney(user: AuthUser): boolean {
+    return (HEALTH_AREAS_BY_ROLE[user.role] ?? []).includes('money');
+  }
+
+  /** Davr ko'rsatkichlari va oldingi teng davr — «Tahlil» sahifasi bilan bir manba. */
+  private async kpiTrend(
+    user: AuthUser,
+    params?: AssistantToolParams,
+  ): Promise<string> {
+    if (!user.companyId) throw new Error('Korxona konteksti yo‘q');
+    const period = this.resolvePeriod('kpi_trend', params);
+    const range = resolveDateRange({ period });
+    const today = businessDateKey(new Date());
+    const to = range ? businessDateKey(range.to) : today;
+    const from = range ? businessDateKey(range.from) : shiftDay(today, -29);
+    const length = enumerateDays(from, to).length;
+    const prevTo = shiftDay(from, -1);
+    const prevFrom = shiftDay(prevTo, -(length - 1));
+    const [cur, prev] = await Promise.all([
+      this.businessStats.range(user.companyId, from, to > today ? today : to),
+      this.businessStats.range(user.companyId, prevFrom, prevTo),
+    ]);
+    return formatKpiTrend(
+      summarizePeriod(cur),
+      summarizePeriod(prev),
+      { from, to },
+      { from: prevFrom, to: prevTo },
+      this.seesMoney(user),
+    );
+  }
+
+  /** Oxirgi 7 tugagan kun — har biri haftaning o'sha kuni bilan. */
+  private async recentAnomalies(user: AuthUser): Promise<string> {
+    if (!user.companyId) throw new Error('Korxona konteksti yo‘q');
+    const CHECK_DAYS = 7;
+    const yesterday = shiftDay(businessDateKey(new Date()), -1);
+    const days = await this.businessStats.range(
+      user.companyId,
+      shiftDay(yesterday, -(ANOMALY_WEEKS * 7 + CHECK_DAYS - 1)),
+      yesterday,
+    );
+    const metrics = (Object.keys(ANOMALY_METRICS) as AnomalyMetric[]).filter(
+      (m) => this.seesMoney(user) || ANOMALY_METRICS[m].area !== 'money',
+    );
+    const found: Array<{ day: string; result: AnomalyResult }> = [];
+    for (let back = CHECK_DAYS - 1; back >= 0; back -= 1) {
+      const slice = days.slice(0, days.length - back);
+      const day = slice[slice.length - 1]?.day;
+      if (!day) continue;
+      for (const m of metrics) {
+        const result = detectAnomaly(slice, m);
+        if (result) found.push({ day, result });
+      }
+    }
+    return formatAnomalies(found, CHECK_DAYS);
   }
 
   private resolvePeriod(
@@ -407,6 +489,23 @@ export class AssistantDataToolsService {
           ),
         };
       }
+      case 'kpi_trend':
+        return { summary: await this.kpiTrend(user, call.params) };
+      case 'forecast': {
+        if (!user.companyId) throw new Error('Korxona konteksti yo‘q');
+        return {
+          summary: formatForecast(
+            await this.businessForecast.forecast(
+              user.companyId,
+              this.seesMoney(user)
+                ? ['ordersCreated', 'revenue']
+                : ['ordersCreated'],
+            ),
+          ),
+        };
+      }
+      case 'anomalies':
+        return { summary: await this.recentAnomalies(user) };
       case 'problem_orders':
         return this.insightPayload(await this.insights.problemOrders());
       case 'rewash_breakdown':

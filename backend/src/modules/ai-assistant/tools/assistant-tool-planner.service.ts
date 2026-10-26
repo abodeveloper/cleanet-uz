@@ -228,6 +228,12 @@ ${message.trim()}
       [STAFF_CASH_QUESTION, ['staff_cash_pending']],
       [OPS_COUNTS_QUESTION, ['ops_counts']],
       [ORDER_REQUESTS_QUESTION, ['order_requests_queue']],
+      [/prognoz|bashorat|keyingi (hafta|oy)|kutilayotgan|forecast/, ['forecast']],
+      [/g.?ayrioddiy|nega kecha|qaysi kun yomon|anomal/, ['anomalies']],
+      [
+        /o.?tgan oyga nisbatan|trend|o.?sdik|o.?rtacha chek|ko.?rsatkich/,
+        ['kpi_trend'],
+      ],
       [/qadoqlash javon|javon.*nechta|a\d+\s*da/, ['packaging_racks']],
       [/ishga tayyor|sozlanmagan|to.?siq|readiness/, ['readiness_status']],
       [/sifat.*(baho|natija|norozi)|mamnunlik|norozi/, ['quality_stats']],

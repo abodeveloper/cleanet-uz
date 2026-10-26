@@ -166,6 +166,15 @@ ORALIQ (σ·√H) va yonida o'tgan shuncha kunning haqiqati. Tarix
 prognoz YO'Q va ekran sababini aytadi. Buyurtmalar — rahbar va menejer,
 tushum — faqat rahbar. UI: «Tahlil» dagi `InsightsForecastCard`.
 
+**Chat tool'lari — `kpi_trend`, `forecast`, `anomalies`** (rahbar va
+menejer; matn sof — `analytics/insight-texts.ts`). Manba «Tahlil» bilan
+BIR XIL (`business_day_stats`), ya'ni chat va sahifa bir xil raqam aytadi.
+Pul (tushum, chiqim, tushum anomaliyasi) — `seesMoney` = `HEALTH_AREAS_BY_ROLE`
+dagi `money`, menejerga BERILMAYDI. Noma'lum qiymat «ma'lumot kam», prognoz
+yo'q bo'lsa «taxmin raqam aytmang» — model bo'shliqni to'ldirmasin.
+`business_health` va uchala tool havolasi — `/insights`. Zaxira reja
+(model yiqilganda) kalit so'zlari: prognoz, g'ayrioddiy, trend.
+
 ## AI yordamchi — biznes TAHLILI (muammoni qoida topadi, model emas)
 
 «Qayerda kamchilik bor?» kabi savolga AI ilgari raqamsiz javob berardi:

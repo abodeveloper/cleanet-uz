@@ -160,6 +160,31 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
       '«biznes qanday ketyapti», «tahlil qil», «nima yomon», «nimani yaxshilash kerak» savollariga — DOIM shu.',
     allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
   },
+  {
+    name: 'kpi_trend',
+    description:
+      'Asosiy KO‘RSATKICHLAR davr bo‘yicha va oldingi teng davr bilan solishtirilgan: tushum, chiqim, ' +
+      'yangi/yopilgan buyurtmalar, o‘rtacha chek, vaqtida topshirish %, bajarilish vaqti, qayta yuvish %, ' +
+      'bekor qilish %, qaytgan mijozlar, m². «Bu oy qanday», «o‘tgan oyga nisbatan», «o‘sdikmi», ' +
+      '«o‘rtacha chek», «trend» savollariga. params: period.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+    defaultPeriod: DateRangePeriod.LAST30,
+  },
+  {
+    name: 'forecast',
+    description:
+      'PROGNOZ: keyingi 7 va 30 kunda yangi buyurtmalar va tushum (oraliq bilan). «Keyingi oy qancha», ' +
+      '«prognoz», «kutilayotgan tushum», «reja qilish uchun» savollariga.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+  },
+  {
+    name: 'anomalies',
+    description:
+      'G‘AYRIODDIY KUNLAR oxirgi 7 kunda: buyurtma/tushum/yuvish keskin kam yoki bekor qilish/qayta yuvish ' +
+      'keskin ko‘p bo‘lgan kunlar (haftaning o‘sha kuni bilan solishtirilgan). «Qaysi kun yomon o‘tdi», ' +
+      '«nega kecha kam», «g‘alati kun» savollariga.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+  },
   // ─── Chuqurlashtirish: muammoning SABABI (kim, qaysi buyurtma, qaysi kun) ───
   {
     name: 'problem_orders',

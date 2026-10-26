@@ -58,6 +58,8 @@ describe('AssistantDataToolsService', () => {
   const subscriptions = { getMyStatus: jest.fn() };
   const servicesCatalog = { findAll: jest.fn() };
   const incentives = { progress: jest.fn() };
+  const businessStats = { range: jest.fn() };
+  const businessForecast = { forecast: jest.fn() };
 
   const service = new AssistantDataToolsService(
     reports as never,
@@ -84,6 +86,8 @@ describe('AssistantDataToolsService', () => {
     subscriptions as never,
     servicesCatalog as never,
     incentives as never,
+    businessStats as never,
+    businessForecast as never,
   );
 
   const adminUser: AuthUser = {
