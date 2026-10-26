@@ -77,6 +77,7 @@ function setup(over: {
     {} as never,
     payments as never,
     {} as never,
+    {} as never, // geocode
     {} as never,
     {} as never,
     orderRepo as never,

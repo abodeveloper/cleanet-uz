@@ -222,11 +222,12 @@ Qadoqlangan buyurtma keyingi bosqichga — omborga qo'yish yoki yetkazishga tayy
 
 **«Menda»** va **«Mashinada»** farqini eslang: buyum sexdan hali olinmagan bo'lsa u birinchi ro'yxatda (javonga borish kerak), olingandan keyin ikkinchisiga o'tadi. **«Yetkazishni boshlash»** tugmasi faqat **«Mashinada»** bo'limida bo'ladi.
 
-1. Vazifani olgach mijozga qo'ng'iroq qilib yetkazish vaqtini tasdiqlang.
-2. Buyumlarni sexdan olayotganda **sanab oling** va qabul qilganingizni tizimda tasdiqlang — topshirish ikki tomonlama.
-3. Yo'lga chiqqaningizda **«Yetkazishni boshlash»**ni bosing.
-4. Mijozga topshirganda buyumlarni birga sanang va holatini ko'rsating.
-5. Yakunlashda to'lovni qayd eting: **«To'lov bilan yakunlash»** yoki to'lovsiz — qolgan summa mijoz qarzi bo'lib yoziladi.
+1. **«Biriktirilmagan»** dan vazifani oling (ofis tayinlamagan bo'lsa ham). Xato olgan bo'lsangiz — sexdan olinmaguncha **«Egallashni bekor qilish»**.
+2. Vazifani olgach mijozga qo'ng'iroq qilib yetkazish vaqtini tasdiqlang.
+3. Buyumlarni sexdan olayotganda **sanab oling** va qabul qilganingizni tizimda tasdiqlang — topshirish ikki tomonlama.
+4. Yo'lga chiqqaningizda **«Yetkazishni boshlash»**ni bosing.
+5. Mijozga topshirganda buyumlarni birga sanang va holatini ko'rsating.
+6. Yakunlashda to'lovni qayd eting: **«To'lov bilan yakunlash»** yoki to'lovsiz — qolgan summa mijoz qarzi bo'lib yoziladi.
 
 ## To'lov
 - Naqd olingan pul **«Kassaga topshirish»** ro'yxatingizga tushadi va topshirib tasdiqlanmaguncha sizda hisoblanadi.

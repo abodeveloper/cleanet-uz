@@ -7475,6 +7475,9 @@ export const uzLatn = {
       deliveryInVanEmpty: 'Mashinangizda yetkazishga tayyor buyurtma yo‘q',
       deliveryEnRouteEmpty: 'Yetkazilayotgan buyurtma yo\'q',
       deliveryDoneEmpty: 'Yetkazilgan buyurtma yo\'q',
+      routeStop: '{{n}} / {{total}}',
+      routeMoveUp: 'Reysda yuqoriga',
+      routeMoveDown: 'Reysda pastga',
       taskStatus: {
         pickupPending: 'Olib kelish kutilmoqda',
         pickupEnRoute: 'Olib kelish — yo\'lda',
@@ -11248,6 +11251,46 @@ export const uzLatn = {
         who: 'Operator va rahbar',
         when: 'Shoshilinch buyurtma tayyor holatda ~25 daqiqadan beri turib qolganda',
       },
+      logistics_unassigned_overdue: {
+        text: 'Haydovchisiz kechikkan buyurtma',
+        who: 'Operator, menejer va rahbar',
+        when: 'Logistika taxtasida kechikkan va haydovchisiz buyurtma paydo bo‘lganda',
+      },
+      logistics_absent_holds: {
+        text: 'Ishda bo‘lmagan haydovchida buyurtma',
+        who: 'Operator, menejer va rahbar',
+        when: 'Haydovchi ishda emas, lekin uning nomida ochiq buyurtma bor',
+      },
+      logistics_driver_overdue: {
+        text: 'Haydovchidagi kechikkan vazifa',
+        who: 'Operator, menejer va rahbar',
+        when: 'Biriktirilgan haydovchining vazifasi muddatidan o‘tganda',
+      },
+      logistics_stuck_in_van: {
+        text: 'Buyurtma mashinada tiqilib qoldi',
+        who: 'Operator, menejer va rahbar',
+        when: 'Korxona sozlagan muddatdan beri mashinada siljimasa',
+      },
+      logistics_stuck_handover: {
+        text: 'Topshirish uzoq kutmoqda',
+        who: 'Operator, menejer va rahbar',
+        when: 'Sex ↔ haydovchi topshirishi uzoq ochiq qolganda',
+      },
+      logistics_signal_lost: {
+        text: 'Haydovchidan joy kelmayapti',
+        who: 'Operator, menejer va rahbar',
+        when: 'Gilam qo‘lida, lekin GPS signali yo‘qolganda',
+      },
+      logistics_missing_coords: {
+        text: 'Mijozda xarita nuqtasi yo‘q',
+        who: 'Operator, menejer va rahbar',
+        when: 'Ochiq logistika buyurtmasida mijoz koordinatasi bo‘lmasa',
+      },
+      logistics_visit_mismatch: {
+        text: 'Tashrif joyi mos kelmadi',
+        who: 'Operator, menejer va rahbar',
+        when: 'Haydovchi amalni mijoz manzilidan uzoqda qayd etganda',
+      },
       express_stuck_wash: {
         text: 'Tezkor yuvish kutmoqda',
         who: 'Yuvuvchilar va operator',
@@ -11764,14 +11807,14 @@ export const uzLatn = {
         when: 'Qarz to\'lash muddati kelgan kuni ertalab',
       },
       customer_pickup_en_route: {
-        text: 'Haydovchimiz yo‘lga chiqdi — ismi bilan',
+        text: 'Haydovchimiz yo‘lga chiqdi — ismi va taxminan qancha qolgani',
         who: 'Mijoz (SMS/Telegram)',
-        when: 'Haydovchi mijozga yo\'lga chiqqanda',
+        when: 'Haydovchi mijozga yo\'lga chiqqanda (km/daqiqa — faqat uning yagona ochiq manzili bo‘lsa)',
       },
       customer_onsite_en_route: {
-        text: 'Ustamiz yo‘lga chiqdi — ismi bilan',
+        text: 'Ustamiz yo‘lga chiqdi — ismi va taxminan qancha qolgani',
         who: 'Mijoz (SMS/Telegram)',
-        when: 'Joyida yuvuvchi mijozga yo\'lga chiqqanda',
+        when: 'Joyida yuvuvchi mijozga yo\'lga chiqqanda (km/daqiqa — faqat uning yagona ochiq manzili bo‘lsa)',
       },
       customer_delivery_ready: {
         text: 'Yetkazish vaqti belgilandi — vaqt va to‘lanadigan summa',
@@ -11779,9 +11822,9 @@ export const uzLatn = {
         when: 'Yetkazish rejalashtirilganda',
       },
       customer_delivery_en_route: {
-        text: 'Buyurtmangiz yo‘lda — to‘lanadigan summa bilan',
+        text: 'Buyurtmangiz yo‘lda — taxminan qancha qolgani va to‘lanadigan summa',
         who: 'Mijoz (SMS/Telegram)',
-        when: 'Haydovchi yetkazishga chiqqanda',
+        when: 'Haydovchi yetkazishga chiqqanda (km/daqiqa — faqat uning yagona ochiq manzili bo‘lsa; reysda bir nechtasi bo‘lsa faqat ism)',
       },
       customer_delivery_arrived: {
         text: 'Haydovchi yetib keldi — buyurtmani olishingiz mumkin',
@@ -12161,6 +12204,14 @@ export const uzLatn = {
     urgent_stuck_wash_watch: { title: 'Shoshilinch buyurtma — yuvish kutmoqda — #{{n}}', body: 'Kimda: {{holder}} · Nega kechikayotganini aniqlang.' },
     urgent_stuck_pack_watch: { title: 'Shoshilinch buyurtma — qadoqlash kutmoqda — #{{n}}', body: 'Kimda: {{holder}} · Nega kechikayotganini aniqlang.' },
     urgent_stuck_ready: { title: 'Shoshilinch buyurtma — yetkazish kutmoqda — #{{n}}', body: 'Kimda: {{holder}} · Tezroq rejalashtiring.' },
+    logistics_unassigned_overdue: { title: 'Haydovchisiz kechikdi — #{{n}}', body: '{{phase}} {{duration}} kechikdi — haydovchi tayinlanmagan · Mijoz: {{customer}}' },
+    logistics_absent_holds: { title: '{{driver}} ishda emas — qo‘lida buyurtma bor', body: 'Unda turibdi: {{orders}}' },
+    logistics_driver_overdue: { title: 'Kechikkan vazifa — #{{n}}', body: '{{phase}} {{duration}} kechikdi · Haydovchi: {{driver}}' },
+    logistics_stuck_in_van: { title: 'Mashinada tiqilib qoldi — #{{n}}', body: '{{duration}}dan beri mashinada · Haydovchi: {{driver}}' },
+    logistics_stuck_handover: { title: 'Topshirish kutmoqda — #{{n}}', body: '{{duration}}dan beri kutmoqda · Haydovchi: {{driver}}' },
+    logistics_signal_lost: { title: '{{driver}} — joy kelmayapti', body: 'Gilam qo‘lida, {{duration}}dan beri signal yo‘q' },
+    logistics_missing_coords: { title: 'Xaritada nuqta yo‘q — #{{n}}', body: 'Mijoz: {{customer}} · Manzilni xaritada belgilang' },
+    logistics_visit_mismatch: { title: 'Tashrif mos kelmadi — #{{n}}', body: '{{phase}} · {{distance}} uzoqda · Haydovchi: {{driver}} · Mijoz: {{customer}}' },
     order_marked_urgent: { title: 'Shoshilinch buyurtma — #{{n}}', body: 'Belgilagan: {{actor}} · Sabab: {{reason}} · Birinchi navbatda tugating.' },
     order_marked_urgent_watch: { title: 'Shoshilinch buyurtma — #{{n}}', body: 'Belgilagan: {{actor}} · Sabab: {{reason}}' },
     order_urgent_cleared: { title: 'Shoshilinchlik olib tashlandi — #{{n}}', body: 'Olib tashlagan: {{actor}} · Sabab: {{reason}}' },

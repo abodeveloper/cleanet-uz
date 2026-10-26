@@ -19,6 +19,8 @@ import { CustomerRatingService } from './customer-rating.service';
 import { TelegramCustomerFlowService } from './telegram-customer-flow.service';
 import { OrdersModule } from '../orders/orders.module';
 import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
+import { GeoSearchCache } from '../../entities/geo-search-cache.entity';
+import { GeocodeService } from '../driver-tracking/geocode.service';
 import { TelegramApiService } from './telegram-api.service';
 import { TelegramBotService } from './telegram-bot.service';
 import { TelegramCustomerBotService } from './telegram-customer-bot.service';
@@ -52,6 +54,8 @@ import { PlatformTelegramController } from './platform-telegram.controller';
       PortfolioItem,
       CustomerOrderRequest,
       Payment,
+      // Matn manzil → pin (DriverTrackingModule emas — tsikl bo‘lmasin).
+      GeoSearchCache,
     ]),
   ],
   controllers: [
@@ -71,6 +75,7 @@ import { PlatformTelegramController } from './platform-telegram.controller';
     TelegramBotService,
     TelegramCustomerBotService,
     CustomerPayLinkService,
+    GeocodeService,
   ],
   exports: [
     TelegramApiService,

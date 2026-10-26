@@ -54,6 +54,8 @@ const UI_TERMS = [
   'Nuqson kiritish',
   'Avans qabul qilish',
   'Yetkazishni boshlash',
+  'Biriktirilmagan',
+  'Egallashni bekor qilish',
   "To'lov bilan yakunlash",
   'Sexga qaytarish',
   'Qaytarishni bekor qilish',

@@ -73,7 +73,11 @@ import { OrdersService } from './orders.service';
 import { OrderOnSiteService } from './order-on-site.service';
 import { OrderQueryService } from './order-query.service';
 import { OrderWorkshopService } from './order-workshop.service';
-import { OrderDeliveryService } from './order-delivery.service';
+import {
+  MoveDeliveryStopDto,
+  OrderDeliveryService,
+  ReorderDeliveryStopsDto,
+} from './order-delivery.service';
 import { OrderIntakeService } from './order-intake.service';
 import { PaymentsService } from '../payments/payments.service';
 
@@ -507,6 +511,50 @@ export class OrdersController {
   @ApiOperation({ summary: 'Egallashni bekor qilish (xato bosilganda)' })
   releaseClaim(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.intake.releaseClaim(id, user);
+  }
+
+  @Put('driver/delivery-stops')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({
+    summary: 'Yetkazish reysi tartibini saqlash (Mashinadagi buyurtmalar)',
+  })
+  reorderDeliveryStops(
+    @Body() dto: ReorderDeliveryStopsDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.delivery.reorderDeliveryStops(user, dto.orderIds);
+  }
+
+  @Post(':id/delivery-stop/move')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({
+    summary: 'Yetkazish manzilini reysda yuqoriga yoki pastga surish',
+  })
+  moveDeliveryStop(
+    @Param('id') id: string,
+    @Body() dto: MoveDeliveryStopDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.delivery.moveDeliveryStop(id, user, dto.direction);
+  }
+
+  @Post(':id/claim-delivery')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({ summary: 'Yetkazish buyurtmasini ochiq navbatdan olish' })
+  claimDelivery(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.delivery.claimDelivery(id, user);
+  }
+
+  @Post(':id/release-delivery-claim')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({
+    summary: 'Yetkazish egallashini bekor qilish (sexdan olinmaguncha)',
+  })
+  releaseDeliveryClaim(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.delivery.releaseDeliveryClaim(id, user);
   }
 
   @Post(':id/confirm-en-route')

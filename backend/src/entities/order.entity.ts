@@ -278,6 +278,14 @@ export class Order extends BaseTenantEntity {
   })
   workshopReleasedAt: Date | null;
 
+  /**
+   * Yetkazish reysidagi manzil tartibi (1 = birinchi). Sexdan olingach
+   * avtomatik qo‘yiladi; haydovchi «Mashinada»da o‘zgartiradi. NULL —
+   * hali tartiblanmagan yoki yetkazib bo‘lingan.
+   */
+  @Column({ name: 'delivery_stop_rank', type: 'int', nullable: true })
+  deliveryStopRank: number | null;
+
   /** Dual yakunlagan oxirgi tomon (sex yoki haydovchi). */
   @Column({ name: 'workshop_released_by_id', type: 'uuid', nullable: true })
   workshopReleasedById: string | null;

@@ -185,6 +185,8 @@ export interface DriverTask {
   workshopDispatchStaffAt?: string | null;
   /** Haydovchi qabul qildi (dual). */
   workshopDispatchDriverAt?: string | null;
+  /** Yetkazish reysidagi manzil tartibi (1 = birinchi). */
+  deliveryStopRank?: number | null;
   totalAmount?: string;
   paidAmount?: string;
   subtotalAmount?: string;

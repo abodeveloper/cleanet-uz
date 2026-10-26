@@ -6,10 +6,14 @@ import { OrderActivityType } from '../../common/enums';
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
 import { TenantService } from '../../common/services/tenant.service';
 import { DriverLocationPoint } from '../../entities/driver-location-point.entity';
+import { NotificationReminder } from '../../entities/notification-reminder.entity';
 import { OrderVisit } from '../../entities/order-visit.entity';
 import { VehicleAssignment } from '../../entities/vehicle-assignment.entity';
 import { VehicleLocationPoint } from '../../entities/vehicle-location-point.entity';
 import { Vehicle } from '../../entities/vehicle.entity';
+import { buildVisitMismatchNotification } from '../operations/logistics-attention-notify';
+import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import {
   VISIT_RADIUS_M,
   detectVisit,
@@ -75,6 +79,10 @@ export class OrderVisitService {
     private readonly dataSource: DataSource,
     private readonly tenant: TenantService,
     private readonly activity: OrderActivityLogService,
+    @InjectRepository(NotificationReminder)
+    private readonly reminderRepo: Repository<NotificationReminder>,
+    private readonly notifications: NotificationsService,
+    private readonly recipients: NotificationRecipientsService,
   ) {}
 
   // ── Jonli skaner (har daqiqa, barcha korxonalar) ──────────────────
@@ -267,6 +275,73 @@ export class OrderVisitService {
     if (visit && !existing?.confirmedAt) {
       await this.logArrived(leg, visit.arrivedAt, visit.minDistanceM, track.source, true);
     }
+
+    // Tashrif topilmadi va amal uzoqda — operatorga bir marta.
+    const confirmedAt =
+      visit && !existing?.confirmedAt
+        ? new Date()
+        : (existing?.confirmedAt ?? null);
+    if (
+      isVisitMismatch({
+        arrivedAt: visit?.arrivedAt ?? existing?.arrivedAt ?? null,
+        confirmedAt,
+        leftAt: visit?.leftAt ?? existing?.leftAt ?? null,
+        finalizedAt: new Date(),
+        actionDistanceM,
+      })
+    ) {
+      await this.notifyVisitMismatch(leg, actionDistanceM as number).catch(
+        (err) =>
+          this.logger.warn(`Tashrif nomuvofiqligi xabari: ${String(err)}`),
+      );
+    }
+  }
+
+  private async notifyVisitMismatch(
+    leg: LegRow,
+    distanceM: number,
+  ): Promise<void> {
+    const key = `logistics:visit_mismatch:${leg.orderId}:${leg.leg}`;
+    try {
+      await this.reminderRepo.insert({
+        companyId: leg.companyId,
+        reminderKey: key,
+      });
+    } catch {
+      return;
+    }
+    const meta: Array<{
+      order_number: number;
+      customer_name: string | null;
+      driver_name: string | null;
+    }> = await this.dataSource.query(
+      `SELECT o.order_number,
+              c.full_name AS customer_name,
+              u.full_name AS driver_name
+         FROM orders o
+         JOIN customers c ON c.id = o.customer_id
+         LEFT JOIN users u ON u.id = $3
+        WHERE o.id = $1 AND o.company_id = $2`,
+      [leg.orderId, leg.companyId, leg.driverId],
+    );
+    const row = meta[0];
+    if (!row) return;
+    const watchers = await this.recipients.operatorsAndAdmins(leg.companyId);
+    if (watchers.length === 0) return;
+    const routed = buildVisitMismatchNotification({
+      orderId: leg.orderId,
+      orderNumber: Number(row.order_number),
+      customerName: row.customer_name,
+      driverName: row.driver_name,
+      leg: leg.leg,
+      distanceM,
+    });
+    await this.notifications.deliver(
+      leg.companyId,
+      watchers.map((recipientId) => ({ recipientId, ...routed })),
+      [],
+      null,
+    );
   }
 
   // ── Ko'rinish (buyurtma sahifasi) ─────────────────────────────────

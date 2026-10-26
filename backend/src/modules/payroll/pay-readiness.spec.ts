@@ -145,7 +145,7 @@ describe('ish haqi to‘sig‘i — ulanish nuqtalari', () => {
       'addOnSiteItems',
     ],
     'order-intake.service.ts': ['assignDriver', 'claimPickup'],
-    'order-delivery.service.ts': ['assignDeliveryDriver'],
+    'order-delivery.service.ts': ['assignDeliveryDriver', 'claimDelivery'],
   };
 
   for (const [file, names] of Object.entries(cases)) {

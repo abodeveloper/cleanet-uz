@@ -176,6 +176,15 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'urgent_stuck_ready',
   'urgent_stuck_wash_watch',
   'urgent_stuck_pack_watch',
+  // Logistika taxtasi «Diqqat» + tashrif nomuvofiqligi
+  'logistics_unassigned_overdue',
+  'logistics_absent_holds',
+  'logistics_driver_overdue',
+  'logistics_stuck_in_van',
+  'logistics_stuck_handover',
+  'logistics_signal_lost',
+  'logistics_missing_coords',
+  'logistics_visit_mismatch',
   'debt_prior',
   'debt_today',
   // Chiqim: tasdiq kutmoqda / tasdiqlandi / rad etildi

@@ -13,6 +13,8 @@ import {
   Calendar,
   ClipboardList,
   Navigation,
+  ChevronDown,
+  ChevronUp,
   Package,
   TriangleAlert,
   Truck,
@@ -32,6 +34,8 @@ import {
 } from "@/modules/orders/utils/workshop-dispatch-wait";
 import {
   useClaimPickup,
+  useClaimDelivery,
+  useReleaseDeliveryClaim,
   useCompleteDelivery,
   useCompletePickup,
   useUndoCompletePickup,
@@ -44,6 +48,7 @@ import {
   useUndoWorkshopDispatch,
   useSetPickupItemEvidence,
   useStartDelivery,
+  useMoveDeliveryStop,
   useUndoDeliveryEnRoute,
   useUndoReturnHandover,
   useUndoEnRoute,
@@ -62,6 +67,7 @@ import {
   Button,
   Card,
   ConfirmSheet,
+  IconButton,
   ImagePickerField,
   Sheet,
   StatRow,
@@ -95,15 +101,26 @@ export function DriverTaskCard({
   task,
   phase,
   stage,
+  routeIndex,
+  routeTotal,
 }: {
   task: DriverTask;
   phase: Phase;
   stage: string;
+  /** Yetkazish «Mashinada» — reysdagi o‘rin (0-based). */
+  routeIndex?: number;
+  routeTotal?: number;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
   const colors = useThemeColors();
   const { formatDateTime } = useFormatDate();
+  const moveDeliveryStop = useMoveDeliveryStop();
+  const showRouteOrder =
+    phase === "delivery" &&
+    stage === "in_van" &&
+    routeIndex != null &&
+    (routeTotal ?? 0) > 1;
 
   const [confirm, setConfirm] = useState<
     | null
@@ -133,8 +150,13 @@ export function DriverTaskCard({
   const [locationOpen, setLocationOpen] = useState(false);
   const [defectItem, setDefectItem] = useState<DriverTaskItem | null>(null);
 
-  const claim = useClaimPickup();
-  const releaseClaim = useReleaseClaim();
+  const claimPickup = useClaimPickup();
+  const releasePickupClaim = useReleaseClaim();
+  const claimDeliveryMut = useClaimDelivery();
+  const releaseDeliveryClaimMut = useReleaseDeliveryClaim();
+  const claim = phase === "delivery" ? claimDeliveryMut : claimPickup;
+  const releaseClaim =
+    phase === "delivery" ? releaseDeliveryClaimMut : releasePickupClaim;
   const cancelAdvance = useCancelAdvance();
   const { data: branding } = useCompanyBranding();
   const onlineClick = Boolean(branding?.clickOnlineReady);
@@ -240,7 +262,13 @@ export function DriverTaskCard({
       (phase === "delivery" &&
         (stage === "assigned" || stage === "in_van" || stage === "en_route")));
   const canReleaseClaim =
-    phase === "pickup" && stage === "assigned" && task.isAssignedToMe;
+    (phase === "pickup" && stage === "assigned" && task.isAssignedToMe) ||
+    (phase === "delivery" &&
+      stage === "assigned" &&
+      task.isAssignedToMe &&
+      !task.workshopReleasedAt &&
+      !task.workshopDispatchDriverAt &&
+      !task.workshopDispatchStaffAt);
   const canUndoEnRoute =
     phase === "pickup" &&
     stage === "en_route" &&
@@ -285,7 +313,7 @@ export function DriverTaskCard({
     phase === "pickup" ? task.pickupScheduledAt : task.deliveryScheduledAt;
 
   const primary =
-    phase === "pickup" && stage === "pool" ? (
+    (phase === "pickup" || phase === "delivery") && stage === "pool" ? (
       <Button
         label={t("tasks.actions.claim")}
         fullWidth
@@ -445,6 +473,45 @@ export function DriverTaskCard({
               />
             </View>
             <View className="items-end gap-1">
+              {showRouteOrder ? (
+                <View className="flex-row items-center gap-1">
+                  <Text variant="caption" tone="muted">
+                    {t("tasks.driver.routeStop", {
+                      n: routeIndex! + 1,
+                      total: routeTotal!,
+                    })}
+                  </Text>
+                  <IconButton
+                    icon={ChevronUp}
+                    variant="outline"
+                    size={36}
+                    disabled={routeIndex === 0 || moveDeliveryStop.isPending}
+                    accessibilityLabel={t("tasks.driver.routeMoveUp")}
+                    onPress={() =>
+                      moveDeliveryStop.mutate({
+                        orderId: task.id,
+                        direction: "up",
+                      })
+                    }
+                  />
+                  <IconButton
+                    icon={ChevronDown}
+                    variant="outline"
+                    size={36}
+                    disabled={
+                      routeIndex! >= routeTotal! - 1 ||
+                      moveDeliveryStop.isPending
+                    }
+                    accessibilityLabel={t("tasks.driver.routeMoveDown")}
+                    onPress={() =>
+                      moveDeliveryStop.mutate({
+                        orderId: task.id,
+                        direction: "down",
+                      })
+                    }
+                  />
+                </View>
+              ) : null}
               <Text
                 variant="subheading"
                 tone={pricingIncomplete ? "muted" : "default"}

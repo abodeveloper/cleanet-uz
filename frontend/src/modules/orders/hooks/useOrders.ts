@@ -406,6 +406,30 @@ export function useReleaseClaim() {
   });
 }
 
+export function useClaimDelivery() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (orderId: string) => ordersApi.claimDelivery(orderId),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.claimed');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useReleaseDeliveryClaim() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (orderId: string) => ordersApi.releaseDeliveryClaim(orderId),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.claimReleased');
+    },
+    onError: appToast.fromError,
+  });
+}
+
 export function useConfirmEnRoute() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -553,6 +577,23 @@ export function useStartDelivery() {
     onSuccess: () => {
       invalidateWorkflowQueries(queryClient);
       appToast.success('toast.orders.deliveryStarted');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useMoveDeliveryStop() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      orderId,
+      direction,
+    }: {
+      orderId: string;
+      direction: 'up' | 'down';
+    }) => ordersApi.moveDeliveryStop(orderId, direction),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
     },
     onError: appToast.fromError,
   });

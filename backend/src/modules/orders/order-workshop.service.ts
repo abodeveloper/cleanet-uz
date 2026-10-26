@@ -48,6 +48,7 @@ import {
   isWashTeamEligibleRole,
 } from '../../common/utils/workshop-labor.util';
 import { OrderSupportService } from './order-support.service';
+import { nextDeliveryStopRank } from './delivery-route';
 import {
   MeasureAndWashDto,
   PackageItemDto,
@@ -281,6 +282,13 @@ export class OrderWorkshopService {
       // javonda turadi va uni olib keladigan odamga joy KERAK.
       // Joyning O'ZI eslab qolinadi: buyum qaytsa o'sha joy taklif etiladi.
       Object.assign(patch, releasedStorageFields(order));
+      // Reys oxiriga qo‘shiladi — haydovchi «Mashinada»da tartibni o‘zgartiradi.
+      const driverId = order.deliveryDriverId;
+      if (driverId && order.deliveryStopRank == null) {
+        patch.deliveryStopRank = nextDeliveryStopRank(
+          await this.openDeliveryRanks(companyId, driverId),
+        );
+      }
     }
 
     await this.orderRepo.update({ id: orderId, companyId }, patch);
@@ -418,6 +426,7 @@ export class OrderWorkshopService {
     if (order.workshopReleasedAt) {
       patch.workshopReleasedAt = null;
       patch.workshopReleasedById = null;
+      patch.deliveryStopRank = null;
       // Sex to‘liq topshirishni bekor qilsa — haydovchi qabuli ham ochiladi.
       if (asStaff) {
         patch.workshopDispatchDriverAt = null;
@@ -2193,5 +2202,23 @@ export class OrderWorkshopService {
         );
       }
     }
+  }
+
+  /** Haydovchining mashinadagi ochiq yetkazishlari — reys o‘rni uchun. */
+  private async openDeliveryRanks(
+    companyId: string,
+    driverId: string,
+  ): Promise<Array<number | null>> {
+    const rows: Array<{ delivery_stop_rank: number | null }> =
+      await this.orderRepo.manager.query(
+        `SELECT delivery_stop_rank
+           FROM orders
+          WHERE company_id = $1
+            AND delivery_driver_id = $2
+            AND workshop_released_at IS NOT NULL
+            AND delivered_at IS NULL`,
+        [companyId, driverId],
+      );
+    return rows.map((r) => r.delivery_stop_rank);
   }
 }

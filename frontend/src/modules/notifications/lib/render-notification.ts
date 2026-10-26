@@ -84,6 +84,14 @@ const TYPE_TO_MSG: Record<string, string> = {
   urgent_stuck_wash: 'urgent_stuck_wash',
   urgent_stuck_pack: 'urgent_stuck_pack',
   urgent_stuck_ready: 'urgent_stuck_ready',
+  logistics_unassigned_overdue: 'logistics_unassigned_overdue',
+  logistics_absent_holds: 'logistics_absent_holds',
+  logistics_driver_overdue: 'logistics_driver_overdue',
+  logistics_stuck_in_van: 'logistics_stuck_in_van',
+  logistics_stuck_handover: 'logistics_stuck_handover',
+  logistics_signal_lost: 'logistics_signal_lost',
+  logistics_missing_coords: 'logistics_missing_coords',
+  logistics_visit_mismatch: 'logistics_visit_mismatch',
 };
 
 type Params = Record<string, string | number>;

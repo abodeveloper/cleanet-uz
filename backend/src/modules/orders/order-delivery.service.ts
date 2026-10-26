@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, IsNull, Repository } from 'typeorm';
 import {
   UserRole,
   OrderLifecycleStatus,
@@ -13,6 +13,7 @@ import {
   OrderDiscountType,
   OrderIntakeReason,
   OrderLogisticsMode,
+  OrderFulfillmentMode,
 } from '../../common/enums';
 import { computeItemLineTotal } from '../../common/utils/order-pricing.util';
 import { releasedStorageFields, clearedOutboundDispatchFields } from '../../common/utils/order-storage.util';
@@ -42,6 +43,24 @@ import {
   UpdateStorageDto,
 } from './dto/order.dto';
 import { PayReadinessService } from '../payroll/pay-readiness.service';
+import { AttendanceService } from '../attendance/attendance.service';
+import {
+  moveDeliveryStop,
+  reindexDeliveryStops,
+} from './delivery-route';
+import { IsArray, ArrayMinSize, IsIn, IsUUID } from 'class-validator';
+
+export class ReorderDeliveryStopsDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @IsUUID('4', { each: true })
+  orderIds: string[];
+}
+
+export class MoveDeliveryStopDto {
+  @IsIn(['up', 'down'])
+  direction: 'up' | 'down';
+}
 
 /**
  * YETKAZISH va OMBOR: sexdan chiqqan buyurtmani mijozga topshirish,
@@ -68,6 +87,7 @@ export class OrderDeliveryService {
     private readonly support: OrderSupportService,
     // Ishga qo'yish/tayinlashda ish haqi tayyorligi (`company-readiness.ts`).
     private readonly payReadiness: PayReadinessService,
+    private readonly attendance: AttendanceService,
   ) {}
 
   async assignDeliveryDriver(
@@ -778,6 +798,133 @@ export class OrderDeliveryService {
    * Ruxsat qabul huquqi bilan bir xil: kim joyni yozadi, o'sha tuzatadi.
    */
 
+  /**
+   * Yetkazish ochiq navbatidan egallash — olib kelishdagi `claimPickup` bilan
+   * bir xil: atomar (delivery_driver_id IS NULL), davomat + ish haqi tayyorligi.
+   * Sexdan berish (`releaseWorkshop`) faqat TAYINLANGAN haydovchiga ruxsat
+   * beradi; shuning uchun pool'dan avval shu qadam kerak.
+   */
+  async claimDelivery(orderId: string, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const order = await this.orderRepo.findOne({
+      where: { id: orderId, companyId },
+    });
+    if (!order) throw new NotFoundException('Buyurtma topilmadi');
+    if (order.fulfillmentMode === OrderFulfillmentMode.ON_SITE) {
+      throw new BadRequestException(
+        'Bu buyurtma joyida yuvish — haydovchi yetkazishi yo‘q',
+      );
+    }
+    if (order.deliveryMode === OrderLogisticsMode.CUSTOMER) {
+      throw new BadRequestException(
+        'Bu buyurtmada yetkazishni mijozning o‘zi qiladi',
+      );
+    }
+    await this.attendance.assertCanStartWork(companyId, user.userId);
+    await this.payReadiness.assertCanWork(
+      companyId,
+      [user.userId],
+      user.userId,
+    );
+    if (order.status !== OrderLifecycleStatus.READY_FOR_DELIVERY) {
+      throw new BadRequestException(
+        'Faqat yetkazishga tayyor buyurtmani olish mumkin',
+      );
+    }
+    if (order.deliveryDriverId && order.deliveryDriverId !== user.userId) {
+      throw new ForbiddenException('Buyurtma boshqa haydovchiga tayinlangan');
+    }
+    if (order.deliveryDriverId === user.userId) {
+      return this.support.findOne(orderId);
+    }
+
+    const result = await this.orderRepo.update(
+      {
+        id: orderId,
+        companyId,
+        status: OrderLifecycleStatus.READY_FOR_DELIVERY,
+        deliveryDriverId: IsNull(),
+      },
+      {
+        deliveryDriverId: user.userId,
+        deliveryDriverAssignedAt: new Date(),
+      },
+    );
+
+    if (!result.affected) {
+      const fresh = await this.orderRepo.findOne({
+        where: { id: orderId, companyId },
+      });
+      if (fresh?.deliveryDriverId && fresh.deliveryDriverId !== user.userId) {
+        throw new ForbiddenException('Buyurtma boshqa haydovchiga tayinlangan');
+      }
+      if (fresh?.deliveryDriverId === user.userId) {
+        return this.support.findOne(orderId);
+      }
+      throw new BadRequestException(
+        'Faqat yetkazishga tayyor buyurtmani olish mumkin',
+      );
+    }
+
+    await this.activityLogService.log({
+      orderId,
+      activityType: OrderActivityType.ORDER_CLAIMED,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: { phase: 'delivery' },
+    });
+
+    return this.support.findOne(orderId);
+  }
+
+  /** Haydovchi xato egallagan yetkazishni qaytaradi (sexdan hali olinmagan). */
+  async releaseDeliveryClaim(orderId: string, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const order = await this.orderRepo.findOne({
+      where: { id: orderId, companyId },
+    });
+    if (!order) throw new NotFoundException('Buyurtma topilmadi');
+    if (order.deliveryDriverId !== user.userId) {
+      throw new ForbiddenException('Bu buyurtmani siz egallamagan');
+    }
+    if (order.status !== OrderLifecycleStatus.READY_FOR_DELIVERY) {
+      throw new BadRequestException(
+        'Faqat hali sexdan olinmagan egallashni bekor qilish mumkin',
+      );
+    }
+    if (order.workshopReleasedAt) {
+      throw new BadRequestException(
+        'Buyum allaqachon sexdan olingan — egallashni bekor qilib bo‘lmaydi',
+      );
+    }
+    // Dual topshirish boshlangan — qaytarish ofis yoki undo orqali.
+    if (order.workshopDispatchStaffAt || order.workshopDispatchDriverAt) {
+      throw new BadRequestException(
+        'Sexdan berish boshlangan — egallashni bekor qilib bo‘lmaydi',
+      );
+    }
+
+    const previous = await this.support.findUserSummary(user.userId);
+    order.deliveryDriverId = null;
+    order.deliveryDriverAssignedAt = null;
+    delete (order as { deliveryDriver?: unknown }).deliveryDriver;
+    await this.orderRepo.save(order);
+    await this.activityLogService.log({
+      orderId,
+      activityType: OrderActivityType.DELIVERY_DRIVER_ASSIGNED,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: {
+        phase: 'delivery',
+        released: true,
+        driverId: null,
+        previousDriverId: user.userId,
+        previousDriverName: previous?.fullName ?? null,
+      },
+    });
+    return this.support.findOne(orderId);
+  }
+
   async startDelivery(orderId: string, user: AuthUser) {
     const order = await this.support.getOrderForDriverAction(
       orderId,
@@ -927,6 +1074,7 @@ export class OrderDeliveryService {
         {
           deliveredAt,
           completedAt: deliveredAt,
+          deliveryStopRank: null,
           ...(order.driverDeliveryPercent != null
             ? { driverDeliveryPercent: order.driverDeliveryPercent }
             : {}),
@@ -1435,5 +1583,84 @@ export class OrderDeliveryService {
       originalOrder: await this.support.findOne(order.id),
       subOrder: await this.support.findOne(savedSubOrder.id),
     };
+  }
+
+  /**
+   * «Mashinada»dagi yetkazishlar tartibini saqlash.
+   * Ro‘yxat — haydovchining OCHIQ (sexdan olingan, hali topshirilmagan)
+   * buyurtmalarining yangi ketma-ketligi.
+   */
+  async reorderDeliveryStops(user: AuthUser, orderIds: string[]) {
+    const companyId = this.tenantService.requireCompanyId();
+    const indexed = reindexDeliveryStops(orderIds);
+    if (indexed.length === 0) {
+      throw new BadRequestException('Tartib bo‘sh');
+    }
+    const open = await this.openDeliveryStops(companyId, user.userId);
+    const openIds = new Set(open.map((o) => o.id));
+    if (indexed.length !== open.length) {
+      throw new BadRequestException(
+        'Reys tartibida barcha mashinadagi buyurtmalar bo‘lishi kerak',
+      );
+    }
+    for (const { orderId } of indexed) {
+      if (!openIds.has(orderId)) {
+        throw new ForbiddenException('Buyurtma sizning reysingizda emas');
+      }
+    }
+    await this.dataSource.transaction(async (manager) => {
+      for (const { orderId, rank } of indexed) {
+        await manager.update(
+          Order,
+          { id: orderId, companyId },
+          { deliveryStopRank: rank },
+        );
+      }
+    });
+    return { ok: true as const, orderIds: indexed.map((x) => x.orderId) };
+  }
+
+  /** Bitta manzilni yuqoriga yoki pastga surish. */
+  async moveDeliveryStop(
+    orderId: string,
+    user: AuthUser,
+    direction: 'up' | 'down',
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const open = await this.openDeliveryStops(companyId, user.userId);
+    const orderedIds = open
+      .sort((a, b) => {
+        const ra = a.deliveryStopRank ?? 1_000_000;
+        const rb = b.deliveryStopRank ?? 1_000_000;
+        if (ra !== rb) return ra - rb;
+        return a.orderNumber - b.orderNumber;
+      })
+      .map((o) => o.id);
+    const next = moveDeliveryStop(orderedIds, orderId, direction);
+    if (!next) {
+      throw new BadRequestException(
+        direction === 'up'
+          ? 'Allaqachon birinchi manzil'
+          : 'Allaqachon oxirgi manzil',
+      );
+    }
+    return this.reorderDeliveryStops(user, next);
+  }
+
+  private async openDeliveryStops(
+    companyId: string,
+    driverId: string,
+  ): Promise<
+    Array<{ id: string; orderNumber: number; deliveryStopRank: number | null }>
+  > {
+    return this.orderRepo.find({
+      where: {
+        companyId,
+        deliveryDriverId: driverId,
+      },
+      select: ['id', 'orderNumber', 'deliveryStopRank', 'workshopReleasedAt', 'deliveredAt'],
+    }).then((rows) =>
+      rows.filter((o) => o.workshopReleasedAt && !o.deliveredAt),
+    );
   }
 }

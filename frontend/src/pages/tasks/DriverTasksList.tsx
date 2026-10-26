@@ -84,8 +84,21 @@ export function DriverTasksList({
       >
         {(tasks) => (
           <div className="space-y-4">
-            {tasks.map((task) => (
-              <DriverTaskCard key={task.id} task={task} phase={phase} stage={stage} />
+            {tasks.map((task, index) => (
+              <DriverTaskCard
+                key={task.id}
+                task={task}
+                phase={phase}
+                stage={stage}
+                routeIndex={
+                  phase === 'delivery' && stage === 'in_van' ? index : undefined
+                }
+                routeTotal={
+                  phase === 'delivery' && stage === 'in_van'
+                    ? tasks.length
+                    : undefined
+                }
+              />
             ))}
           </div>
         )}

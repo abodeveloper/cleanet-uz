@@ -132,6 +132,12 @@ export const ordersApi = {
   releaseClaim: (orderId: string) =>
     api.post(`/orders/${orderId}/release-claim`).then((r) => r.data),
 
+  claimDelivery: (orderId: string) =>
+    api.post(`/orders/${orderId}/claim-delivery`).then(workStarted),
+
+  releaseDeliveryClaim: (orderId: string) =>
+    api.post(`/orders/${orderId}/release-delivery-claim`).then((r) => r.data),
+
   confirmEnRoute: (orderId: string) =>
     api.post(`/orders/${orderId}/confirm-en-route`).then((r) => r.data),
 
@@ -174,6 +180,11 @@ export const ordersApi = {
 
   startDelivery: (orderId: string) =>
     api.post(`/orders/${orderId}/start-delivery`).then((r) => r.data),
+
+  moveDeliveryStop: (orderId: string, direction: 'up' | 'down') =>
+    api
+      .post(`/orders/${orderId}/delivery-stop/move`, { direction })
+      .then((r) => r.data),
 
   undoDeliveryEnRoute: (orderId: string) =>
     api.post(`/orders/${orderId}/undo-delivery-en-route`).then((r) => r.data),

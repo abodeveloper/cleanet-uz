@@ -228,8 +228,20 @@ function DriverTasks() {
           onEndReached={list.loadMore}
           onRefresh={() => void list.refetch()}
           keyExtractor={(task) => task.id}
-          renderItem={(task) => (
-            <DriverTaskCard task={task} phase={phase} stage={stage} />
+          renderItem={(task, index) => (
+            <DriverTaskCard
+              task={task}
+              phase={phase}
+              stage={stage}
+              routeIndex={
+                phase === 'delivery' && stage === 'in_van' ? index : undefined
+              }
+              routeTotal={
+                phase === 'delivery' && stage === 'in_van'
+                  ? list.items.length
+                  : undefined
+              }
+            />
           )}
           emptyIcon={ClipboardList}
           emptyTitle={t('tasks.driver.empty')}

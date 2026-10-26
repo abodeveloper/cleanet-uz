@@ -7446,6 +7446,9 @@ export const uzCyrl: TranslationSchema = {
       deliveryInVanEmpty: 'Машинангизда етказишга тайёр буюртма йўқ',
       deliveryEnRouteEmpty: 'Етказилаётган буюртма йўқ',
       deliveryDoneEmpty: 'Етказилган буюртма йўқ',
+      routeStop: '{{n}} / {{total}}',
+      routeMoveUp: 'Рейсда юқорига',
+      routeMoveDown: 'Рейсда пастга',
       taskStatus: {
         pickupPending: 'Олиб келиш кутилмоқда',
         pickupEnRoute: 'Олиб келиш — йўлда',
@@ -11213,6 +11216,46 @@ export const uzCyrl: TranslationSchema = {
         who: 'Оператор ва раҳбар',
         when: 'Шошилинч буюртма тайёр ҳолатда ~25 дақиқадан бери туриб қолганда',
       },
+      logistics_unassigned_overdue: {
+        text: 'Ҳайдовчисиз кечиккан буюртма',
+        who: 'Оператор, менежер ва раҳбар',
+        when: 'Логистика тахтасида кечиккан ва ҳайдовчисиз буюртма пайдо бўлганда',
+      },
+      logistics_absent_holds: {
+        text: 'Ишда бўлмаган ҳайдовчида буюртма',
+        who: 'Оператор, менежер ва раҳбар',
+        when: 'Ҳайдовчи ишда эмас, лекин унинг номида очиқ буюртма бор',
+      },
+      logistics_driver_overdue: {
+        text: 'Ҳайдовчидаги кечиккан вазифа',
+        who: 'Оператор, менежер ва раҳбар',
+        when: 'Бириктирилган ҳайдовчининг вазифаси муддатидан ўтганда',
+      },
+      logistics_stuck_in_van: {
+        text: 'Буюртма машинада тиқилиб қолди',
+        who: 'Оператор, менежер ва раҳбар',
+        when: 'Корхона созлаган муддатдан бери машинада силжимаса',
+      },
+      logistics_stuck_handover: {
+        text: 'Топшириш узоқ кутмоқда',
+        who: 'Оператор, менежер ва раҳбар',
+        when: 'Сех ↔ ҳайдовчи топшириши узоқ очиқ қолганда',
+      },
+      logistics_signal_lost: {
+        text: 'Ҳайдовчидан жой келмаяпти',
+        who: 'Оператор, менежер ва раҳбар',
+        when: 'Гилам қўлида, лекин GPS сигнали йўқолганда',
+      },
+      logistics_missing_coords: {
+        text: 'Мижозда харита нуқтаси йўқ',
+        who: 'Оператор, менежер ва раҳбар',
+        when: 'Очиқ логистика буюртмасида мижоз координатаси бўлмаса',
+      },
+      logistics_visit_mismatch: {
+        text: 'Ташриф жойи мос келмади',
+        who: 'Оператор, менежер ва раҳбар',
+        when: 'Ҳайдовчи амални мижоз манзилидан узоқда қайд этганда',
+      },
       express_stuck_wash: {
         text: 'Тезкор ювиш кутмоқда',
         who: 'Ювувчилар ва оператор',
@@ -11729,14 +11772,14 @@ export const uzCyrl: TranslationSchema = {
         when: 'Қарз тўлаш муддати келган куни эрталаб',
       },
       customer_pickup_en_route: {
-        text: 'Ҳайдовчимиз йўлга чиқди — исми билан',
+        text: 'Ҳайдовчимиз йўлга чиқди — исми ва тахминан қанча қолгани',
         who: 'Мижоз (SMS/Telegram)',
-        when: 'Ҳайдовчи мижозга йўлга чиққанда',
+        when: 'Ҳайдовчи мижозга йўлга чиққанда (км/дақиқа — фақат унинг ягона очиқ манзили бўлса)',
       },
       customer_onsite_en_route: {
-        text: 'Устамиз йўлга чиқди — исми билан',
+        text: 'Устамиз йўлга чиқди — исми ва тахминан қанча қолгани',
         who: 'Мижоз (SMS/Telegram)',
-        when: 'Жойида ювувчи мижозга йўлга чиққанда',
+        when: 'Жойида ювувчи мижозга йўлга чиққанда (км/дақиқа — фақат унинг ягона очиқ манзили бўлса)',
       },
       customer_delivery_ready: {
         text: 'Етказиш вақти белгиланди — вақт ва тўланадиган сумма',
@@ -11744,9 +11787,9 @@ export const uzCyrl: TranslationSchema = {
         when: 'Етказиш режалаштирилганда',
       },
       customer_delivery_en_route: {
-        text: 'Буюртмангиз йўлда — тўланадиган сумма билан',
+        text: 'Буюртмангиз йўлда — тахминан қанча қолгани ва тўланадиган сумма',
         who: 'Мижоз (SMS/Telegram)',
-        when: 'Ҳайдовчи етказишга чиққанда',
+        when: 'Ҳайдовчи етказишга чиққанда (км/дақиқа — фақат ягона очиқ манзил; рейсда бир нечтаси бўлса фақат исм)',
       },
       customer_delivery_arrived: {
         text: 'Ҳайдовчи етиб келди — буюртмани олишингиз мумкин',
@@ -12126,6 +12169,14 @@ export const uzCyrl: TranslationSchema = {
     urgent_stuck_wash_watch: { title: 'Шошилинч буюртма — ювиш кутмоқда — #{{n}}', body: 'Кимда: {{holder}} · Нега кечикаётганини аниқланг.' },
     urgent_stuck_pack_watch: { title: 'Шошилинч буюртма — қадоқлаш кутмоқда — #{{n}}', body: 'Кимда: {{holder}} · Нега кечикаётганини аниқланг.' },
     urgent_stuck_ready: { title: 'Шошилинч буюртма — етказиш кутмоқда — #{{n}}', body: 'Кимда: {{holder}} · Тезроқ режалаштиринг.' },
+    logistics_unassigned_overdue: { title: 'Ҳайдовчисиз кечикди — #{{n}}', body: '{{phase}} {{duration}} кечикди — ҳайдовчи тайинланмаган · Мижоз: {{customer}}' },
+    logistics_absent_holds: { title: '{{driver}} ишда эмас — қўлида буюртма бор', body: 'Унда турибди: {{orders}}' },
+    logistics_driver_overdue: { title: 'Кечиккан вазифа — #{{n}}', body: '{{phase}} {{duration}} кечикди · Ҳайдовчи: {{driver}}' },
+    logistics_stuck_in_van: { title: 'Машинада тиқилиб қолди — #{{n}}', body: '{{duration}}дан бери машинада · Ҳайдовчи: {{driver}}' },
+    logistics_stuck_handover: { title: 'Топшириш кутмоқда — #{{n}}', body: '{{duration}}дан бери кутмоқда · Ҳайдовчи: {{driver}}' },
+    logistics_signal_lost: { title: '{{driver}} — жой келмаяпти', body: 'Гилам қўлида, {{duration}}дан бери сигнал йўқ' },
+    logistics_missing_coords: { title: 'Харитада нуқта йўқ — #{{n}}', body: 'Мижоз: {{customer}} · Манзилни харитада белгиланг' },
+    logistics_visit_mismatch: { title: 'Ташриф мос келмади — #{{n}}', body: '{{phase}} · {{distance}} узоқда · Ҳайдовчи: {{driver}} · Мижоз: {{customer}}' },
     order_marked_urgent: { title: 'Шошилинч буюртма — #{{n}}', body: 'Белгилаган: {{actor}} · Сабаб: {{reason}} · Биринчи навбатда тугатинг.' },
     order_marked_urgent_watch: { title: 'Шошилинч буюртма — #{{n}}', body: 'Белгилаган: {{actor}} · Сабаб: {{reason}}' },
     order_urgent_cleared: { title: 'Шошилинчлик олиб ташланди — #{{n}}', body: 'Олиб ташлаган: {{actor}} · Сабаб: {{reason}}' },

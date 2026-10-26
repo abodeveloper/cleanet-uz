@@ -215,6 +215,41 @@ describe('Mijozga «yo‘lga chiqdi» — kim va uning raqami', () => {
     expect(msg.text).toContain('+998901234567');
     expect(msg.text).toContain('To‘lanadi');
   });
+
+  it('ETA bo‘lsa kartaga qo‘shiladi', async () => {
+    const withEta = new NotificationRouterService(
+      {
+        ...(recipients as object),
+        actorById: async () => ({
+          name: 'Bekzod Ergashev',
+          role: UserRole.DRIVER,
+          phone: '+998901234567',
+        }),
+      } as never,
+      { findOne: async () => ({ id: 'co-1', name: 'Toza Gilam' }) } as never,
+      { valueOf: async () => 0 } as never,
+      { count: async () => 0 } as never,
+      {
+        forOrder: async () => ({ km: 3.9, minutes: 7, approx: false }),
+      } as never,
+    );
+    const r = await withEta.resolve(
+      event(OrderActivityType.DELIVERY_STARTED, { performedById: 'driver-1' }),
+      order({
+        customer: {
+          fullName: 'Sardor Rahimov',
+          telegramChatId: '555',
+          locationLat: '41.3',
+          locationLng: '69.2',
+        },
+      } as Partial<Order>),
+    );
+    const [msg] = customerMessages(r);
+    expect(msg.text).toContain('Taxminan qoldi');
+    expect(msg.text).toContain('3,9 km');
+    expect(msg.text).toContain('7 daqiqa');
+    expect(String(msg.meta?.textRu)).toContain('Примерно осталось');
+  });
 });
 
 describe('Mijozga «yetkazish vaqti belgilandi»', () => {

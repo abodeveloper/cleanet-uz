@@ -1,6 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Not, Repository } from 'typeorm';
+import type { RouteLeg } from '../driver-tracking/routing-rules';
+import { customerEtaFactPair } from './customer-eta';
+import { CustomerEtaService } from './customer-eta.service';
 import {
   NotificationCategory,
   NotificationChannel,
@@ -32,7 +35,7 @@ import {
   cbtn,
   ratingKeyboard,
 } from '../telegram-bot/telegram-customer-copy';
-import { L, withBotLocale } from '../telegram-bot/telegram-locale';
+import { getBotLocale, L, withBotLocale } from '../telegram-bot/telegram-locale';
 import {
   formatBusinessDate,
   formatBusinessDay,
@@ -77,6 +80,8 @@ export class NotificationRouterService {
     private readonly timings: CompanyTimingsService,
     @InjectRepository(OrderActivityLog)
     private readonly activityRepo: Repository<OrderActivityLog>,
+    /** Testlarda ixtiyoriy — berilmasa ETA qatori chiqmaydi. */
+    @Optional() private readonly customerEta?: CustomerEtaService,
   ) {}
 
   async resolve(
@@ -338,13 +343,16 @@ export class NotificationRouterService {
         break;
       }
 
-      // Yo'lga chiqdi -> mijozga SMS/Telegram.
+      // Yo'lga chiqdi -> mijozga SMS/Telegram (+ ETA, joyi bor bo‘lsa).
       case OrderActivityType.EN_ROUTE_CONFIRMED:
       case OrderActivityType.ON_SITE_EN_ROUTE: {
+        const onSiteTrip =
+          isOnSite || event.activityType === OrderActivityType.ON_SITE_EN_ROUTE;
+        const eta = await this.etaLeg(order, event.performedById);
         await this.notifyCustomer(
           result,
           order,
-          isOnSite || event.activityType === OrderActivityType.ON_SITE_EN_ROUTE
+          onSiteTrip
             ? {
                 uz: `Ustamiz #${n} buyurtmangiz uchun yo‘lga chiqdi`,
                 ru: `Наш мастер выехал к вам по заказу #${n}`,
@@ -353,11 +361,14 @@ export class NotificationRouterService {
                 uz: `Haydovchimiz #${n} buyurtmangizni olish uchun yo‘lga chiqdi`,
                 ru: `Наш водитель выехал за заказом #${n}`,
               },
-          isOnSite || event.activityType === OrderActivityType.ON_SITE_EN_ROUTE
-            ? 'customer_onsite_visit'
-            : 'customer_pickup',
-          // KIM keladi — mijoz eshikni kimga ochishini bilsin.
-          { facts: this.customerFacts(() => this.comingFacts(actor, isOnSite || event.activityType === OrderActivityType.ON_SITE_EN_ROUTE)) },
+          onSiteTrip ? 'customer_onsite_visit' : 'customer_pickup',
+          // KIM keladi — mijoz eshikni kimga ochishini bilsin; ETA — qancha kutish.
+          {
+            facts: this.customerFacts(() => [
+              ...this.comingFacts(actor, onSiteTrip),
+              this.etaFact(eta),
+            ]),
+          },
         );
         break;
       }
@@ -743,8 +754,9 @@ export class NotificationRouterService {
         break;
       }
 
-      // Haydovchi yetkazishga chiqdi -> mijozga SMS/Telegram.
+      // Haydovchi yetkazishga chiqdi -> mijozga SMS/Telegram (+ ETA).
       case OrderActivityType.DELIVERY_STARTED: {
+        const eta = await this.etaLeg(order, event.performedById);
         await this.notifyCustomer(
           result,
           order,
@@ -753,10 +765,11 @@ export class NotificationRouterService {
             ru: `Заказ #${n} в пути — водитель едет к вам`,
           },
           'customer_delivery',
-          // Kim olib kelyapti va pulni tayyorlab qo'yish uchun summa.
+          // Kim olib kelyapti, qancha qoldi, pulni tayyorlab qo'yish uchun summa.
           {
             facts: this.customerFacts(() => [
               ...this.comingFacts(actor, false),
+              this.etaFact(eta),
               this.dueFact(order),
             ]),
           },
@@ -2535,6 +2548,21 @@ export class NotificationRouterService {
   private dueFact(order: Order): readonly [string, string] | null {
     const due = this.amountDue(order);
     return due > 0 ? [L('To‘lanadi', 'К оплате'), formatSomL(due)] : null;
+  }
+
+  /** «Taxminiy yetib kelish: 3,9 km · 7 daqiqa» — joyi va GPS bo‘lsa. */
+  private etaFact(leg: RouteLeg | null): readonly [string, string] | null {
+    if (!leg) return null;
+    // `customerFacts` har til uchun alohida chaqiriladi — getBotLocale joriy til.
+    return customerEtaFactPair(leg, getBotLocale());
+  }
+
+  private async etaLeg(
+    order: Order,
+    driverId: string | null | undefined,
+  ): Promise<RouteLeg | null> {
+    if (!this.customerEta) return null;
+    return this.customerEta.forOrder(order, driverId);
   }
 
   private async ratingEnabled(companyId: string): Promise<boolean> {

@@ -22,6 +22,7 @@ import { PortfolioItem } from '../../entities/portfolio-item.entity';
 import { PENDING_WAIVER_SUM_SQL } from '../payments/waiver-requests.service';
 import { withPendingWaiver, withPendingWaivers } from './customer-balance';
 import { CompanyClickService } from '../click/company-click.service';
+import { GeocodeService } from '../driver-tracking/geocode.service';
 import { PaymentsService } from '../payments/payments.service';
 import {
   BotRequestWhen,
@@ -44,6 +45,10 @@ import {
   skipOnlyKeyboard,
 } from './telegram-customer-copy';
 import {
+  telegramGeocodeOptions,
+  type TelegramGeocodeOption,
+} from './telegram-geocode';
+import {
   offersOnSite,
   offersWorkshop,
   orderRemaining,
@@ -64,6 +69,8 @@ export const FLOW = {
   ORDER_MODE: 'ord_mode',
   ORDER_SERVICES: 'ord_services',
   ORDER_LOCATION: 'ord_location',
+  /** Matn manzil → geokod taklifidan birini tanlash. */
+  ORDER_GEO_PICK: 'ord_geo_pick',
   ORDER_WHEN: 'ord_when',
   ORDER_COMMENT: 'ord_comment',
   ORDER_CONFIRM: 'ord_confirm',
@@ -86,6 +93,8 @@ type OrderDraft = {
   location: { lat: number; lng: number } | null;
   useSavedLocation: boolean;
   addressText: string | null;
+  /** Matn geokodi takliflari — tanlangach tozalanadi. */
+  geocodeHits: TelegramGeocodeOption[] | null;
   when: BotRequestWhen | null;
   comment: string | null;
 };
@@ -130,6 +139,7 @@ export class TelegramCustomerFlowService {
     private readonly rating: CustomerRatingService,
     private readonly payments: PaymentsService,
     private readonly companyClick: CompanyClickService,
+    private readonly geocode: GeocodeService,
     @InjectRepository(Company)
     private readonly companyRepo: Repository<Company>,
     @InjectRepository(Customer)
@@ -259,6 +269,7 @@ export class TelegramCustomerFlowService {
       location: null,
       useSavedLocation: false,
       addressText: null,
+      geocodeHits: null,
       when: null,
       comment: null,
     };
@@ -301,6 +312,7 @@ export class TelegramCustomerFlowService {
       location: null,
       useSavedLocation: false,
       addressText: null,
+      geocodeHits: null,
       when: null,
       comment: null,
     };
@@ -353,23 +365,44 @@ export class TelegramCustomerFlowService {
         await this.askMode(chatId, draft);
         return true;
       }
-      case FLOW.ORDER_LOCATION: {
+      case FLOW.ORDER_LOCATION:
+      case FLOW.ORDER_GEO_PICK: {
         if (message.location) {
           draft.location = {
             lat: message.location.latitude,
             lng: message.location.longitude,
           };
-        } else if (button === 'SAVED_LOCATION') {
-          draft.useSavedLocation = true;
-        } else if (button === 'SKIP') {
-          // manzilni operator so'raydi
-        } else if (text && !text.startsWith('/')) {
-          draft.addressText = text.slice(0, 300);
-        } else {
-          return false;
+          draft.useSavedLocation = false;
+          draft.geocodeHits = null;
+          await this.askWhen(chatId, draft);
+          return true;
         }
-        await this.askWhen(chatId, draft);
-        return true;
+        if (state === FLOW.ORDER_LOCATION && button === 'SAVED_LOCATION') {
+          draft.useSavedLocation = true;
+          draft.location = null;
+          draft.geocodeHits = null;
+          await this.askWhen(chatId, draft);
+          return true;
+        }
+        if (button === 'SKIP') {
+          // manzilni operator so'raydi
+          draft.geocodeHits = null;
+          await this.askWhen(chatId, draft);
+          return true;
+        }
+        if (text && !text.startsWith('/')) {
+          await this.offerGeocodeOrContinue(chatId, draft, text.slice(0, 300));
+          return true;
+        }
+        if (state === FLOW.ORDER_GEO_PICK) {
+          await this.api.sendMessage(
+            chatId,
+            CUSTOMER_COPY.orderAskGeocodePick(draft.addressText ?? '—'),
+            { replyMarkup: this.geocodePickKeyboard(draft.geocodeHits ?? []) },
+          );
+          return true;
+        }
+        return false;
       }
       case FLOW.ORDER_COMMENT: {
         if (button !== 'SKIP') {
@@ -451,9 +484,91 @@ export class TelegramCustomerFlowService {
       });
       return;
     }
+    if (session.state === FLOW.ORDER_GEO_PICK && data.startsWith('ord:g:')) {
+      await this.onGeocodePick(chatId, draft, data);
+      return;
+    }
     if (data === 'ord:ok' && session.state === FLOW.ORDER_CONFIRM) {
       await this.submit(chatId, draft, mainKeyboard);
     }
+  }
+
+  /** Matn → geokod taklifi; topilmasa faqat matn bilan davom. */
+  private async offerGeocodeOrContinue(
+    chatId: string,
+    draft: OrderDraft,
+    addressText: string,
+  ): Promise<void> {
+    draft.addressText = addressText;
+    draft.location = null;
+    draft.useSavedLocation = false;
+    let hits: TelegramGeocodeOption[] = [];
+    try {
+      hits = telegramGeocodeOptions(await this.geocode.search(addressText));
+    } catch (err) {
+      this.logger.warn(`Bot geokod: ${String(err)}`);
+    }
+    if (hits.length === 0) {
+      draft.geocodeHits = null;
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.orderGeocodeNotFound());
+      await this.askWhen(chatId, draft);
+      return;
+    }
+    draft.geocodeHits = hits;
+    await this.saveDraft(chatId, FLOW.ORDER_GEO_PICK, draft);
+    await this.api.sendMessage(
+      chatId,
+      CUSTOMER_COPY.orderAskGeocodePick(addressText),
+      { replyMarkup: this.geocodePickKeyboard(hits) },
+    );
+  }
+
+  private geocodePickKeyboard(hits: TelegramGeocodeOption[]) {
+    return this.api.inlineKeyboard([
+      ...hits.map((h, i) => [
+        { text: h.buttonLabel, callback_data: `ord:g:${i}` },
+      ]),
+      [
+        {
+          text: CUSTOMER_COPY.orderGeocodeSkipBtn(),
+          callback_data: 'ord:g:skip',
+        },
+      ],
+      [
+        {
+          text: CUSTOMER_COPY.cancelBtn(),
+          callback_data: 'ord:x',
+          style: 'danger',
+        },
+      ],
+    ]);
+  }
+
+  private async onGeocodePick(
+    chatId: string,
+    draft: OrderDraft,
+    data: string,
+  ): Promise<void> {
+    if (data === 'ord:g:skip') {
+      draft.location = null;
+      draft.geocodeHits = null;
+      await this.askWhen(chatId, draft);
+      return;
+    }
+    const idx = Number(data.slice('ord:g:'.length));
+    const hit = draft.geocodeHits?.[idx];
+    if (!hit) {
+      await this.api.sendMessage(
+        chatId,
+        CUSTOMER_COPY.orderAskGeocodePick(draft.addressText ?? '—'),
+        { replyMarkup: this.geocodePickKeyboard(draft.geocodeHits ?? []) },
+      );
+      return;
+    }
+    draft.location = { lat: hit.lat, lng: hit.lng };
+    draft.addressText = hit.label;
+    draft.geocodeHits = null;
+    await this.askWhen(chatId, draft);
   }
 
   private async onContact(
@@ -704,6 +819,18 @@ export class TelegramCustomerFlowService {
           select: ['id', 'name'],
         })
       : [];
+    let location = draft.location;
+    if (!location && draft.useSavedLocation && draft.customerId) {
+      const saved = await this.customerRepo.findOne({
+        where: { id: draft.customerId },
+        select: ['id', 'locationLat', 'locationLng'],
+      });
+      const lat = Number(saved?.locationLat);
+      const lng = Number(saved?.locationLng);
+      if (Number.isFinite(lat) && Number.isFinite(lng)) {
+        location = { lat, lng };
+      }
+    }
     const runtime = getTelegramBotRuntime();
     const result = await this.requests.submit({
       companyId: draft.companyId,
@@ -714,7 +841,7 @@ export class TelegramCustomerFlowService {
       telegramUsername: null,
       fulfillmentMode: draft.mode,
       services: services.map((s) => ({ id: s.id, name: s.name })),
-      location: draft.location,
+      location,
       addressText: draft.addressText,
       when: draft.when ?? 'agree',
       comment: draft.comment,

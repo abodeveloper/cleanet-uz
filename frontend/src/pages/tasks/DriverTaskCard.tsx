@@ -19,6 +19,8 @@ import {
   Undo2,
   Zap,
   CircleHelp,
+  ChevronUp,
+  ChevronDown,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -28,6 +30,8 @@ import {
   type CompletePaymentFormData,
   useClaimPickup,
   useReleaseClaim,
+  useClaimDelivery,
+  useReleaseDeliveryClaim,
   useConfirmEnRoute,
   useUndoEnRoute,
   useConfirmPickupInVan,
@@ -38,6 +42,7 @@ import {
   useCompletePickup,
   useUndoCompletePickup,
   useStartDelivery,
+  useMoveDeliveryStop,
   useReleaseWorkshop,
   useUndoWorkshopDispatch,
   useUndoDeliveryEnRoute,
@@ -143,15 +148,25 @@ export function DriverTaskCard({
   task,
   phase,
   stage,
+  routeIndex,
+  routeTotal,
 }: {
   task: DriverTask;
   phase: "pickup" | "delivery";
   stage?: string;
+  /** Yetkazish «Mashinada» — reysdagi o‘rin (0-based). */
+  routeIndex?: number;
+  routeTotal?: number;
 }) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
-  const claim = useClaimPickup();
-  const releaseClaim = useReleaseClaim();
+  const claimPickup = useClaimPickup();
+  const releasePickupClaim = useReleaseClaim();
+  const claimDelivery = useClaimDelivery();
+  const releaseDeliveryClaim = useReleaseDeliveryClaim();
+  const claim = phase === "delivery" ? claimDelivery : claimPickup;
+  const releaseClaim =
+    phase === "delivery" ? releaseDeliveryClaim : releasePickupClaim;
   const enRoute = useConfirmEnRoute();
   const undoEnRoute = useUndoEnRoute();
   const confirmInVan = useConfirmPickupInVan();
@@ -162,10 +177,16 @@ export function DriverTaskCard({
   const completePickup = useCompletePickup();
   const undoCompletePickup = useUndoCompletePickup();
   const startDelivery = useStartDelivery();
+  const moveDeliveryStop = useMoveDeliveryStop();
   const releaseWorkshop = useReleaseWorkshop();
   const undoWorkshopDispatch = useUndoWorkshopDispatch();
   const undoDeliveryEnRoute = useUndoDeliveryEnRoute();
   const completeDelivery = useCompleteDelivery();
+  const showRouteOrder =
+    phase === "delivery" &&
+    stage === "in_van" &&
+    routeIndex != null &&
+    (routeTotal ?? 0) > 1;
   const collectAdvance = useCollectAdvance();
   const updateAdvance = useUpdateAdvance();
   const cancelAdvance = useCancelAdvance();
@@ -589,16 +610,26 @@ export function DriverTaskCard({
 
   const canClaim =
     !readOnly &&
-    phase === "pickup" &&
-    task.status === "pending" &&
-    !task.driverId;
+    ((phase === "pickup" && task.status === "pending" && !task.driverId) ||
+      (phase === "delivery" &&
+        task.status === "ready_for_delivery" &&
+        !task.deliveryDriverId));
   const canMarkEnRoutePickup =
     !readOnly &&
     phase === "pickup" &&
     task.status === "pending" &&
     task.isAssignedToMe;
-  // Xato egallash — hali yo‘lda emas, buyum yozilmagan.
-  const canReleaseClaim = canMarkEnRoutePickup;
+  // Xato egallash — olib kelishda hali yo‘lda emas; yetkazishda sexdan
+  // olinmagan va dual topshirish boshlanmagan.
+  const canReleaseClaim =
+    canMarkEnRoutePickup ||
+    (!readOnly &&
+      phase === "delivery" &&
+      task.status === "ready_for_delivery" &&
+      task.isAssignedToMe &&
+      !task.workshopReleasedAt &&
+      !task.workshopDispatchDriverAt &&
+      !task.workshopDispatchStaffAt);
   // «Yo‘lda»ni bekor — faqat buyumlar hali saqlanmagan bo‘lsa.
   const canUndoEnRoute =
     !readOnly &&
@@ -607,20 +638,21 @@ export function DriverTaskCard({
     task.isAssignedToMe &&
     task.items.length === 0 &&
     !editingPickup;
+  // Sexdan qabul — faqat o‘ziga biriktirilgan (backend ham shuni talab qiladi).
   const canClaimWorkshop =
     !readOnly &&
     phase === "delivery" &&
     task.status === "ready_for_delivery" &&
     !task.workshopReleasedAt &&
     !task.workshopDispatchDriverAt &&
-    (!task.deliveryDriverId || task.isAssignedToMe);
+    task.isAssignedToMe;
   const awaitingStaffAfterClaim =
     !readOnly &&
     phase === "delivery" &&
     task.status === "ready_for_delivery" &&
     !task.workshopReleasedAt &&
     !!task.workshopDispatchDriverAt &&
-    (!task.deliveryDriverId || task.isAssignedToMe);
+    task.isAssignedToMe;
   const awaitingStaffLabel = useDispatchAwaitingLabel(
     t("tasks.actions.awaitingStaffDispatch"),
     awaitingStaffAfterClaim ? task.workshopDispatchDriverAt : null,
@@ -630,7 +662,7 @@ export function DriverTaskCard({
     phase === "delivery" &&
     task.status === "ready_for_delivery" &&
     !task.workshopReleasedAt &&
-    (!task.deliveryDriverId || task.isAssignedToMe);
+    task.isAssignedToMe;
   const canRejectStaffDispatch =
     canClaimWorkshop && staffAlreadyHanded;
   const canStartDelivery =
@@ -638,7 +670,7 @@ export function DriverTaskCard({
     phase === "delivery" &&
     task.status === "ready_for_delivery" &&
     !!task.workshopReleasedAt &&
-    (!task.deliveryDriverId || task.isAssignedToMe);
+    task.isAssignedToMe;
   const canCompleteDelivery =
     !readOnly &&
     phase === "delivery" &&
@@ -932,6 +964,50 @@ export function DriverTaskCard({
             />
           </CardTitle>
           <div className="flex flex-wrap items-center gap-2">
+            {showRouteOrder ? (
+              <div className="flex items-center gap-1">
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {t("tasks.driver.routeStop", {
+                    n: routeIndex! + 1,
+                    total: routeTotal!,
+                  })}
+                </span>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="outline"
+                  className="size-8"
+                  disabled={routeIndex === 0 || moveDeliveryStop.isPending}
+                  aria-label={t("tasks.driver.routeMoveUp")}
+                  onClick={() =>
+                    moveDeliveryStop.mutate({
+                      orderId: task.id,
+                      direction: "up",
+                    })
+                  }
+                >
+                  <ChevronUp className="size-4" />
+                </Button>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="outline"
+                  className="size-8"
+                  disabled={
+                    routeIndex! >= routeTotal! - 1 || moveDeliveryStop.isPending
+                  }
+                  aria-label={t("tasks.driver.routeMoveDown")}
+                  onClick={() =>
+                    moveDeliveryStop.mutate({
+                      orderId: task.id,
+                      direction: "down",
+                    })
+                  }
+                >
+                  <ChevronDown className="size-4" />
+                </Button>
+              </div>
+            ) : null}
             {phase === "pickup" &&
               task.pickupScheduledAt &&
               task.status === "pending" && (

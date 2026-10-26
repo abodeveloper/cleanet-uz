@@ -45,4 +45,9 @@ describe('yetkazish — «Mashinada» alohida bo‘lim', () => {
     expect(query).toContain("this.countDriverTasks(user.userId, 'delivery', 'in_van')");
     expect(query).toContain('in_van: deliveryInVan,');
   });
+
+  it('Mashinada / yo‘lda — deliveryStopRank bo‘yicha tartib', () => {
+    expect(query).toContain("deliveryStage === 'in_van' || deliveryStage === 'en_route'");
+    expect(query).toContain("orderBy('order.deliveryStopRank'");
+  });
 });

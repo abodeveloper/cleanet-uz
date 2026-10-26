@@ -188,6 +188,54 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         who: 'Operator va rahbar',
         when: 'Shoshilinch buyurtma tayyor holatda ~25 daqiqadan beri turib qolganda',
       },
+      {
+        id: 'logistics_unassigned_overdue',
+        text: 'Haydovchisiz kechikkan buyurtma',
+        who: 'Operator, menejer va rahbar',
+        when: 'Logistika taxtasida kechikkan va haydovchisiz buyurtma paydo bo‘lganda',
+      },
+      {
+        id: 'logistics_absent_holds',
+        text: 'Ishda bo‘lmagan haydovchida buyurtma',
+        who: 'Operator, menejer va rahbar',
+        when: 'Haydovchi ishda emas, lekin uning nomida ochiq buyurtma bor',
+      },
+      {
+        id: 'logistics_driver_overdue',
+        text: 'Haydovchidagi kechikkan vazifa',
+        who: 'Operator, menejer va rahbar',
+        when: 'Biriktirilgan haydovchining vazifasi muddatidan o‘tganda',
+      },
+      {
+        id: 'logistics_stuck_in_van',
+        text: 'Buyurtma mashinada tiqilib qoldi',
+        who: 'Operator, menejer va rahbar',
+        when: 'Korxona sozlagan muddatdan beri mashinada siljimasa',
+      },
+      {
+        id: 'logistics_stuck_handover',
+        text: 'Topshirish uzoq kutmoqda',
+        who: 'Operator, menejer va rahbar',
+        when: 'Sex ↔ haydovchi topshirishi uzoq ochiq qolganda',
+      },
+      {
+        id: 'logistics_signal_lost',
+        text: 'Haydovchidan joy kelmayapti',
+        who: 'Operator, menejer va rahbar',
+        when: 'Gilam qo‘lida, lekin GPS signali yo‘qolganda',
+      },
+      {
+        id: 'logistics_missing_coords',
+        text: 'Mijozda xarita nuqtasi yo‘q',
+        who: 'Operator, menejer va rahbar',
+        when: 'Ochiq logistika buyurtmasida mijoz koordinatasi bo‘lmasa',
+      },
+      {
+        id: 'logistics_visit_mismatch',
+        text: 'Tashrif joyi mos kelmadi',
+        who: 'Operator, menejer va rahbar',
+        when: 'Haydovchi amalni mijoz manzilidan uzoqda qayd etganda',
+      },
     ],
   },
   {
@@ -922,9 +970,9 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     examples: [
       {
         id: 'customer_pickup_en_route',
-        text: 'Haydovchimiz yo‘lga chiqdi — ismi bilan',
+        text: 'Haydovchimiz yo‘lga chiqdi — ismi va taxminan qancha qolgani',
         who: 'Mijoz (SMS/Telegram)',
-        when: "Haydovchi mijozga yo'lga chiqqanda",
+        when: "Haydovchi mijozga yo'lga chiqqanda (km/daqiqa — faqat uning yagona ochiq manzili bo‘lsa)",
       },
     ],
   },
@@ -935,9 +983,9 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     examples: [
       {
         id: 'customer_onsite_en_route',
-        text: 'Ustamiz yo‘lga chiqdi — ismi bilan',
+        text: 'Ustamiz yo‘lga chiqdi — ismi va taxminan qancha qolgani',
         who: 'Mijoz (SMS/Telegram)',
-        when: "Joyida yuvuvchi mijozga yo'lga chiqqanda",
+        when: "Joyida yuvuvchi mijozga yo'lga chiqqanda (km/daqiqa — faqat uning yagona ochiq manzili bo‘lsa)",
       },
     ],
   },
@@ -954,9 +1002,9 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
       },
       {
         id: 'customer_delivery_en_route',
-        text: "Buyurtmangiz yo'lda — to'lanadigan summa bilan",
+        text: "Buyurtmangiz yo'lda — taxminan qancha qolgani va to'lanadigan summa",
         who: 'Mijoz (SMS/Telegram)',
-        when: 'Haydovchi yetkazishga chiqqanda',
+        when: 'Haydovchi yetkazishga chiqqanda (km/daqiqa — faqat uning yagona ochiq manzili bo‘lsa; reysda bir nechtasi bo‘lsa faqat ism)',
       },
       {
         id: 'customer_delivery_arrived',
@@ -1360,6 +1408,14 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   urgent_stuck_wash: 'new_order',
   urgent_stuck_pack: 'new_order',
   urgent_stuck_ready: 'new_order',
+  logistics_unassigned_overdue: 'new_order',
+  logistics_absent_holds: 'new_order',
+  logistics_driver_overdue: 'new_order',
+  logistics_stuck_in_van: 'new_order',
+  logistics_stuck_handover: 'new_order',
+  logistics_signal_lost: 'new_order',
+  logistics_missing_coords: 'new_order',
+  logistics_visit_mismatch: 'new_order',
 
   pickup_driver_assigned: 'pickup',
   pickup_reminder: 'pickup',

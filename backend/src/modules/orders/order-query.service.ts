@@ -1657,10 +1657,18 @@ export class OrderQueryService {
       }
       qb.orderBy('order.deliveredAt', 'DESC', 'NULLS LAST');
     } else if (isDeliveryActive) {
-      // Shoshilinch → tezkor → standart, keyin eng yaqin muddat.
-      applyQueueRankOrder(qb)
-        .addOrderBy('order.deliveryScheduledAt', 'ASC', 'NULLS LAST')
-        .addOrderBy('order.createdAt', 'ASC');
+      // «Mashinada» / yo‘lda — reys tartibi (haydovchi qo‘ygan ketma-ketlik).
+      // Boshqa bosqichlarda (pool/assigned) avvalgidek navbat + muddat.
+      const deliveryStage = this.normalizeDeliveryStage(stage);
+      if (deliveryStage === 'in_van' || deliveryStage === 'en_route') {
+        qb.orderBy('order.deliveryStopRank', 'ASC', 'NULLS LAST')
+          .addOrderBy('order.deliveryScheduledAt', 'ASC', 'NULLS LAST')
+          .addOrderBy('order.createdAt', 'ASC');
+      } else {
+        applyQueueRankOrder(qb)
+          .addOrderBy('order.deliveryScheduledAt', 'ASC', 'NULLS LAST')
+          .addOrderBy('order.createdAt', 'ASC');
+      }
     } else if (isPickupActive) {
       // Shoshilinch → tezkor → standart, keyin eng yaqin muddat.
       applyQueueRankOrder(qb)
@@ -1730,6 +1738,7 @@ export class OrderQueryService {
             workshopReleasedAt: order.workshopReleasedAt,
             workshopDispatchStaffAt: order.workshopDispatchStaffAt,
             workshopDispatchDriverAt: order.workshopDispatchDriverAt,
+            deliveryStopRank: order.deliveryStopRank ?? null,
             totalAmount: order.totalAmount,
             paidAmount: order.paidAmount,
             waivedAmount: order.waivedAmount,

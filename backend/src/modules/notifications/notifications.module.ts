@@ -27,6 +27,8 @@ import { PushChannel } from './channels/push.channel';
 import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
 import { OrderActivityLog } from '../../entities/order-activity-log.entity';
 import { OrderItemLossCase } from '../../entities/order-item-loss-case.entity';
+import { RoutingService } from '../driver-tracking/routing.service';
+import { CustomerEtaService } from './customer-eta.service';
 
 @Module({
   imports: [
@@ -55,6 +57,9 @@ import { OrderItemLossCase } from '../../entities/order-item-loss-case.entity';
     NotificationSettingsService,
     NotificationPreferencesService,
     NotificationRouterService,
+    CustomerEtaService,
+    // DriverTrackingModule emas — tsikl bo‘lmasin; RoutingService mustaqil.
+    RoutingService,
     NotificationRecipientsService,
     NotificationSchedulerService,
     NotificationOutboxHandler,

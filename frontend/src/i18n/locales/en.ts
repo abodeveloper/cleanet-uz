@@ -7416,6 +7416,9 @@ export const en: TranslationSchema = {
       deliveryInVanEmpty: 'No orders in your van ready to deliver',
       deliveryEnRouteEmpty: 'No active deliveries',
       deliveryDoneEmpty: 'No delivered orders',
+      routeStop: '{{n}} / {{total}}',
+      routeMoveUp: 'Move earlier in the trip',
+      routeMoveDown: 'Move later in the trip',
       taskStatus: {
         pickupPending: 'Awaiting pickup',
         pickupEnRoute: 'Pickup — en route',
@@ -11175,6 +11178,46 @@ export const en: TranslationSchema = {
         who: 'Operator and admin',
         when: 'When an urgent order stays ready ~25 minutes',
       },
+      logistics_unassigned_overdue: {
+        text: 'Overdue order with no driver',
+        who: 'Operator, manager and admin',
+        when: 'When the logistics board shows an overdue unassigned order',
+      },
+      logistics_absent_holds: {
+        text: 'Off-duty driver still holds orders',
+        who: 'Operator, manager and admin',
+        when: 'When a driver is off but still has open orders',
+      },
+      logistics_driver_overdue: {
+        text: 'Overdue task on a driver',
+        who: 'Operator, manager and admin',
+        when: 'When an assigned driver’s task is past due',
+      },
+      logistics_stuck_in_van: {
+        text: 'Order stuck in the van',
+        who: 'Operator, manager and admin',
+        when: 'When a load sits in the van past the company threshold',
+      },
+      logistics_stuck_handover: {
+        text: 'Handover waiting too long',
+        who: 'Operator, manager and admin',
+        when: 'When workshop ↔ driver handover stays open too long',
+      },
+      logistics_signal_lost: {
+        text: 'Driver location missing',
+        who: 'Operator, manager and admin',
+        when: 'When rugs are with the driver but GPS signal is lost',
+      },
+      logistics_missing_coords: {
+        text: 'Customer has no map pin',
+        who: 'Operator, manager and admin',
+        when: 'When an open logistics order has no customer coordinates',
+      },
+      logistics_visit_mismatch: {
+        text: 'Visit location mismatch',
+        who: 'Operator, manager and admin',
+        when: 'When the driver records an action far from the customer address',
+      },
       express_stuck_wash: {
         text: 'Express wash waiting',
         who: 'Washers and operator',
@@ -11691,14 +11734,14 @@ export const en: TranslationSchema = {
         when: 'On the morning of the debt due date',
       },
       customer_pickup_en_route: {
-        text: 'Our driver is on the way — with name',
+        text: 'Our driver is on the way — name and roughly how long is left',
         who: 'Customer (SMS/Telegram)',
-        when: 'When the driver sets off to the customer',
+        when: 'When the driver sets off (km/minutes only if this is their only open stop)',
       },
       customer_onsite_en_route: {
-        text: 'Our specialist is on the way — with name',
+        text: 'Our specialist is on the way — name and roughly how long is left',
         who: 'Customer (SMS/Telegram)',
-        when: 'When the on-site washer sets off to the customer',
+        when: 'When the on-site washer sets off (km/minutes only if this is their only open stop)',
       },
       customer_delivery_ready: {
         text: 'Delivery time is set — time and amount due',
@@ -11706,9 +11749,9 @@ export const en: TranslationSchema = {
         when: 'When delivery is scheduled',
       },
       customer_delivery_en_route: {
-        text: 'Your order is on the way — with the amount due',
+        text: 'Your order is on the way — roughly how long is left and amount due',
         who: 'Customer (SMS/Telegram)',
-        when: 'When the driver leaves to deliver',
+        when: 'When the driver leaves to deliver (km/minutes only for a single open stop; multi-stop trip: name only)',
       },
       customer_delivery_arrived: {
         text: 'The driver has arrived — you can collect the order',
@@ -12088,6 +12131,14 @@ export const en: TranslationSchema = {
     urgent_stuck_wash_watch: { title: 'Urgent order — wash waiting — #{{n}}', body: 'With: {{holder}} · Find out why it is delayed.' },
     urgent_stuck_pack_watch: { title: 'Urgent order — packaging waiting — #{{n}}', body: 'With: {{holder}} · Find out why it is delayed.' },
     urgent_stuck_ready: { title: 'Urgent order — delivery waiting — #{{n}}', body: 'With: {{holder}} · Schedule sooner.' },
+    logistics_unassigned_overdue: { title: 'Overdue with no driver — #{{n}}', body: '{{phase}} overdue by {{duration}} — no driver assigned · Customer: {{customer}}' },
+    logistics_absent_holds: { title: '{{driver}} is off — still holds orders', body: 'Holding: {{orders}}' },
+    logistics_driver_overdue: { title: 'Overdue task — #{{n}}', body: '{{phase}} overdue by {{duration}} · Driver: {{driver}}' },
+    logistics_stuck_in_van: { title: 'Stuck in van — #{{n}}', body: 'In van for {{duration}} · Driver: {{driver}}' },
+    logistics_stuck_handover: { title: 'Handover waiting — #{{n}}', body: 'Waiting {{duration}} · Driver: {{driver}}' },
+    logistics_signal_lost: { title: '{{driver}} — no location', body: 'Has rugs, no signal for {{duration}}' },
+    logistics_missing_coords: { title: 'No map pin — #{{n}}', body: 'Customer: {{customer}} · Mark the address on the map' },
+    logistics_visit_mismatch: { title: 'Visit mismatch — #{{n}}', body: '{{phase}} · {{distance}} away · Driver: {{driver}} · Customer: {{customer}}' },
     order_marked_urgent: { title: 'Urgent order — #{{n}}', body: 'Marked by: {{actor}} · Reason: {{reason}} · Finish this first.' },
     order_marked_urgent_watch: { title: 'Urgent order — #{{n}}', body: 'Marked by: {{actor}} · Reason: {{reason}}' },
     order_urgent_cleared: { title: 'No longer urgent — #{{n}}', body: 'Cleared by: {{actor}} · Reason: {{reason}}' },

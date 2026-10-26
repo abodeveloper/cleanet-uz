@@ -97,6 +97,10 @@ const SAMPLE: Record<string, string> = {
   holder: 'Yuvuvchi Sardor Aliyev',
   assignee: 'Haydovchi Sardor Aliyev',
   driver: 'Haydovchi Bekzod Ergashev',
+  duration: '45 daqiqa',
+  phase: 'Olib kelish',
+  orders: '#12, #15',
+  distance: '620 m',
   amount: '10 000',
   debt: '5 000',
   claimed: '50 000',
@@ -155,8 +159,7 @@ const SAMPLE: Record<string, string> = {
   warning: '3',
   // Mashinalar: nom · raqam, tezlik va chegara (km/soat).
   vehicle: 'Damas · 01 A 123 BC',
-  // Mashina so'rovi: haydovchi mashinadan qancha uzoqda.
-  distance: '2,3 km',
+  // `distance` yuqorida (tashrif / mashina so‘rovi umumiy namuna).
   speed: '96',
   limit: '80',
   // AI kuzatuvi: holat nomi kod bo'lib keladi, renderer tilga o'giradi.

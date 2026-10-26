@@ -703,6 +703,12 @@ export const CUSTOMER_COPY = {
         'Joylashuvni yuboring yoki manzilni yozing.',
         'Отправьте геолокацию или напишите адрес.',
       ),
+      muted(
+        L(
+          'Matn yozsangiz — xaritadan mos nuqtani tanlashingiz so‘raladi.',
+          'Если напишете текст — предложим точку на карте.',
+        ),
+      ),
       ...(hasSaved
         ? [
             muted(
@@ -714,6 +720,27 @@ export const CUSTOMER_COPY = {
           ]
         : []),
     ].join('\n'),
+
+  orderAskGeocodePick: (query: string) =>
+    [
+      title('🗺', L('Xaritada qayer?', 'Где на карте?')),
+      L(
+        'Quyidagilardan birini tanlang — haydovchi shu nuqtaga boradi.',
+        'Выберите один вариант — водитель поедет к этой точке.',
+      ),
+      fact(L('Yozganingiz', 'Вы написали'), query),
+    ].join('\n'),
+
+  orderGeocodeSkipBtn: () =>
+    L('Faqat matn (xarita keyin)', 'Только текст (карта позже)'),
+
+  orderGeocodeNotFound: () =>
+    muted(
+      L(
+        'Xaritadan aniq nuqta topilmadi — manzil matn sifatida saqlandi, operator aniqlaydi.',
+        'Точную точку на карте не нашли — адрес сохранён текстом, оператор уточнит.',
+      ),
+    ),
 
   /**
    * «Qachon?» — NIMA vaqti so'ralayotgani aniq aytiladi. Ilgari «Qachon

@@ -5,6 +5,7 @@ import {
   UserRole,
 } from '../../../common/enums';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
+import type { AssistantToolResult } from '../tools/assistant-tool.types';
 import { AssistantActionService } from './assistant-action.service';
 import {
   ACTION_QUESTION,
@@ -72,7 +73,7 @@ describe('AI yordamchi amallari', () => {
   };
   const outcome = (
     message: string,
-    toolResults = [lapsedResult],
+    toolResults: AssistantToolResult[] = [lapsedResult],
     user = admin,
   ) =>
     service.propose({
@@ -85,7 +86,7 @@ describe('AI yordamchi amallari', () => {
     });
   const propose = async (
     message: string,
-    toolResults = [lapsedResult],
+    toolResults: AssistantToolResult[] = [lapsedResult],
     user = admin,
   ) => (await outcome(message, toolResults, user)).proposals;
   const respond = (actions: unknown[]) =>

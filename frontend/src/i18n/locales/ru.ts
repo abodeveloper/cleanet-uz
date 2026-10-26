@@ -7422,6 +7422,9 @@ export const ru: TranslationSchema = {
       deliveryInVanEmpty: 'В вашей машине нет заказов к доставке',
       deliveryEnRouteEmpty: 'Нет активных доставок',
       deliveryDoneEmpty: 'Нет доставленных заказов',
+      routeStop: '{{n}} / {{total}}',
+      routeMoveUp: 'Раньше в рейсе',
+      routeMoveDown: 'Позже в рейсе',
       taskStatus: {
         pickupPending: 'Ожидает забора',
         pickupEnRoute: 'Забор — в пути',
@@ -11184,6 +11187,46 @@ export const ru: TranslationSchema = {
         who: 'Оператор и руководитель',
         when: 'Когда срочный заказ готов к доставке ~25 минут',
       },
+      logistics_unassigned_overdue: {
+        text: 'Просроченный заказ без водителя',
+        who: 'Оператор, менеджер и руководитель',
+        when: 'Когда на доске логистики появляется просроченный неназначенный заказ',
+      },
+      logistics_absent_holds: {
+        text: 'У отсутствующего водителя есть заказы',
+        who: 'Оператор, менеджер и руководитель',
+        when: 'Когда водитель не на работе, но на нём открытые заказы',
+      },
+      logistics_driver_overdue: {
+        text: 'Просроченная задача у водителя',
+        who: 'Оператор, менеджер и руководитель',
+        when: 'Когда задача назначенного водителя просрочена',
+      },
+      logistics_stuck_in_van: {
+        text: 'Заказ застрял в машине',
+        who: 'Оператор, менеджер и руководитель',
+        when: 'Когда груз дольше порога компании лежит в машине',
+      },
+      logistics_stuck_handover: {
+        text: 'Передача ждёт слишком долго',
+        who: 'Оператор, менеджер и руководитель',
+        when: 'Когда передача цех ↔ водитель долго остаётся открытой',
+      },
+      logistics_signal_lost: {
+        text: 'Нет сигнала от водителя',
+        who: 'Оператор, менеджер и руководитель',
+        when: 'Когда ковры у водителя, но GPS-сигнал пропал',
+      },
+      logistics_missing_coords: {
+        text: 'У клиента нет точки на карте',
+        who: 'Оператор, менеджер и руководитель',
+        when: 'Когда у открытого логистического заказа нет координат клиента',
+      },
+      logistics_visit_mismatch: {
+        text: 'Место визита не совпало',
+        who: 'Оператор, менеджер и руководитель',
+        when: 'Когда водитель фиксирует действие далеко от адреса клиента',
+      },
       express_stuck_wash: {
         text: 'Срочный заказ — стирка ждёт',
         who: 'Мойщики и оператор',
@@ -11700,14 +11743,14 @@ export const ru: TranslationSchema = {
         when: 'Утром в день наступления срока долга',
       },
       customer_pickup_en_route: {
-        text: 'Водитель выехал за заказом — с именем',
+        text: 'Водитель выехал — имя и примерно сколько осталось',
         who: 'Клиент (SMS/Telegram)',
-        when: 'Когда водитель выехал к клиенту',
+        when: 'Когда водитель выехал к клиенту (км/минуты — только если это его единственная открытая точка)',
       },
       customer_onsite_en_route: {
-        text: 'Мастер выехал — с именем',
+        text: 'Мастер выехал — имя и примерно сколько осталось',
         who: 'Клиент (SMS/Telegram)',
-        when: 'Когда мойщик на месте выехал к клиенту',
+        when: 'Когда мойщик на месте выехал к клиенту (км/минуты — только если это его единственная открытая точка)',
       },
       customer_delivery_ready: {
         text: 'Назначено время доставки — время и сумма к оплате',
@@ -11715,9 +11758,9 @@ export const ru: TranslationSchema = {
         when: 'Когда доставка запланирована',
       },
       customer_delivery_en_route: {
-        text: 'Заказ в пути — с суммой к оплате',
+        text: 'Заказ в пути — примерно сколько осталось и сумма к оплате',
         who: 'Клиент (SMS/Telegram)',
-        when: 'Когда водитель выехал на доставку',
+        when: 'Когда водитель выехал на доставку (км/минуты — одна точка; несколько в рейсе — только имя)',
       },
       customer_delivery_arrived: {
         text: 'Водитель приехал — можно забрать заказ',
@@ -12097,6 +12140,14 @@ export const ru: TranslationSchema = {
     urgent_stuck_wash_watch: { title: 'Срочный заказ — стирка ждёт — #{{n}}', body: 'У кого: {{holder}} · Выясните причину задержки.' },
     urgent_stuck_pack_watch: { title: 'Срочный заказ — упаковка ждёт — #{{n}}', body: 'У кого: {{holder}} · Выясните причину задержки.' },
     urgent_stuck_ready: { title: 'Срочный заказ — доставка ждёт — #{{n}}', body: 'У кого: {{holder}} · Запланируйте быстрее.' },
+    logistics_unassigned_overdue: { title: 'Без водителя, просрочено — #{{n}}', body: '{{phase}} просрочено на {{duration}} — водитель не назначен · Клиент: {{customer}}' },
+    logistics_absent_holds: { title: '{{driver}} не на работе — заказы на нём', body: 'У него: {{orders}}' },
+    logistics_driver_overdue: { title: 'Просроченная задача — #{{n}}', body: '{{phase}} просрочено на {{duration}} · Водитель: {{driver}}' },
+    logistics_stuck_in_van: { title: 'Застряло в машине — #{{n}}', body: 'Уже {{duration}} в машине · Водитель: {{driver}}' },
+    logistics_stuck_handover: { title: 'Ожидает передачу — #{{n}}', body: 'Ждёт уже {{duration}} · Водитель: {{driver}}' },
+    logistics_signal_lost: { title: '{{driver}} — нет сигнала', body: 'Ковёр на руках, нет сигнала {{duration}}' },
+    logistics_missing_coords: { title: 'Нет точки на карте — #{{n}}', body: 'Клиент: {{customer}} · Отметьте адрес на карте' },
+    logistics_visit_mismatch: { title: 'Визит не совпал — #{{n}}', body: '{{phase}} · {{distance}} · Водитель: {{driver}} · Клиент: {{customer}}' },
     order_marked_urgent: { title: 'Срочный заказ — #{{n}}', body: 'Отметил: {{actor}} · Причина: {{reason}} · Завершите в первую очередь.' },
     order_marked_urgent_watch: { title: 'Срочный заказ — #{{n}}', body: 'Отметил: {{actor}} · Причина: {{reason}}' },
     order_urgent_cleared: { title: 'Срочность снята — #{{n}}', body: 'Снял: {{actor}} · Причина: {{reason}}' },
