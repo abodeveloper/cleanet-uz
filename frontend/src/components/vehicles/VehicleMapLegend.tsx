@@ -97,6 +97,7 @@ export function VehicleMapLegend({
   onOpenChange,
   raised,
   dispatch,
+  orderLegend = "ops",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -104,6 +105,8 @@ export function VehicleMapLegend({
   raised?: boolean;
   /** Logistika xaritasi — haydovchi va buyurtma belgilari ham. */
   dispatch?: boolean;
+  /** `driver` — olish/berish; `ops` — tayinlangan/navbatda. */
+  orderLegend?: "ops" | "driver";
 }) {
   const { t } = useTranslation();
   const toggle = () => {
@@ -166,19 +169,26 @@ export function VehicleMapLegend({
           </li>
           {dispatch ? (
             <>
-              <li className="flex items-center gap-2.5 text-xs">
-                <span className="flex w-5 shrink-0 justify-center">
-                  <span className="flex size-[18px] items-center justify-center rounded-full border-2 border-white bg-emerald-500 text-[8px] font-bold text-white shadow-sm">
-                    KK
+              {orderLegend === "ops" ? (
+                <li className="flex items-center gap-2.5 text-xs">
+                  <span className="flex w-5 shrink-0 justify-center">
+                    <span className="flex size-[18px] items-center justify-center rounded-full border-2 border-white bg-emerald-500 text-[8px] font-bold text-white shadow-sm">
+                      KK
+                    </span>
                   </span>
-                </span>
-                {t("driverTracking.legendPerson")}
-              </li>
+                  {t("driverTracking.legendPerson")}
+                </li>
+              ) : null}
               {(
-                [
-                  ["#0284c7", "driverTracking.legendAssigned"],
-                  ["#f59e0b", "driverTracking.legendPool"],
-                ] as const
+                orderLegend === "driver"
+                  ? ([
+                      ["#0ea5e9", "tasks.driver.mapLegendPickup"],
+                      ["#14d34b", "tasks.driver.mapLegendDelivery"],
+                    ] as const)
+                  : ([
+                      ["#0284c7", "driverTracking.legendAssigned"],
+                      ["#f59e0b", "driverTracking.legendPool"],
+                    ] as const)
               ).map(([color, key]) => (
                 <li key={key} className="flex items-center gap-2.5 text-xs">
                   <span className="flex w-5 shrink-0 justify-center">

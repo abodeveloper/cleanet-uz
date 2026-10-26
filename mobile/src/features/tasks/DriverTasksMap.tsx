@@ -9,7 +9,11 @@ import {
   vehicleStatus,
   type DriverMapStop,
 } from '@/modules/driver-tracking';
-import { useDriverMapStops } from '@/modules/orders';
+import {
+  DRIVER_MAP_PIN_COLOR,
+  driverMapStageTabKey,
+  useDriverMapStops,
+} from '@/modules/orders';
 import { useNavigationApp } from '@/modules/companies';
 import {
   buildNavigatorAppLink,
@@ -95,8 +99,13 @@ export function DriverTasksMap() {
         id: o.id,
         lat: o.customerLat,
         lng: o.customerLng,
-        color: o.stage === 'pool' ? '#f59e0b' : '#0284c7',
-        label: String(o.orderNumber),
+        color: DRIVER_MAP_PIN_COLOR[o.phase],
+        label: t(
+          o.phase === 'pickup'
+            ? 'tasks.driver.mapPinShortPickup'
+            : 'tasks.driver.mapPinShortDelivery',
+          { n: o.orderNumber },
+        ),
         kind: 'stop',
       });
     }
@@ -176,14 +185,19 @@ export function DriverTasksMap() {
         onClose={() => setSelectedId(null)}
         title={
           selected
-            ? t('tasks.driver.mapPinTitle', { n: selected.orderNumber })
+            ? t(
+                selected.phase === 'pickup'
+                  ? 'tasks.driver.mapPinPickup'
+                  : 'tasks.driver.mapPinDelivery',
+                { n: selected.orderNumber },
+              )
             : ''
         }
         subtitle={selected?.customerName ?? undefined}
       >
         {selected ? (
           <Text variant="caption" tone="muted" className="mb-1">
-            {t(`driverTracking.phase.${selected.phase}`)}
+            {t(driverMapStageTabKey(selected.phase, selected.stage))}
           </Text>
         ) : null}
         {selected?.address ? (

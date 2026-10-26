@@ -1,5 +1,11 @@
 import { hasMapCoordinates, parseMapCoordinate } from '@/lib/geocode';
 
+/** Olib kelish — ko‘k, yetkazish — yashil (admin «haydovchida/navbatda» emas). */
+export const DRIVER_MAP_PIN_COLOR = {
+  pickup: '#0ea5e9',
+  delivery: '#14d34b',
+} as const;
+
 /** Haydovchi xaritasidagi bitta buyurtma nuqtasi. */
 export type DriverTaskMapPin = {
   id: string;
@@ -14,8 +20,18 @@ export type DriverTaskMapPin = {
   color: string;
 };
 
-const PICKUP_COLOR = '#0ea5e9';
-const DELIVERY_COLOR = '#14d34b';
+/**
+ * Bosqich → ro‘yxat tab kaliti (`tasks.driver.tabs.pickupEnRoute` …).
+ * Xarita kartasida «nima qilish» ostida holat shu nom bilan chiqadi.
+ */
+export function driverMapStageTabKey(
+  phase: 'pickup' | 'delivery',
+  stage: string,
+): string {
+  const camel = stage.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
+  const capped = camel.charAt(0).toUpperCase() + camel.slice(1);
+  return `tasks.driver.tabs.${phase}${capped}`;
+}
 
 type TaskLike = {
   id: string;
@@ -37,7 +53,7 @@ export function driverTaskMapPins(
   tasks: TaskLike[],
   phase: 'pickup' | 'delivery',
 ): { pins: DriverTaskMapPin[]; missingCoords: number } {
-  const color = phase === 'pickup' ? PICKUP_COLOR : DELIVERY_COLOR;
+  const color = DRIVER_MAP_PIN_COLOR[phase];
   const pins: DriverTaskMapPin[] = [];
   let missingCoords = 0;
 

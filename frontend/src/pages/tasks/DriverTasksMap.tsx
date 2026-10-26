@@ -7,7 +7,10 @@ import {
   vehiclePosition,
   type DriverMapStop,
 } from '@/modules/driver-tracking';
-import { useDriverMapStops } from '@/modules/orders';
+import {
+  useDriverMapStops,
+  driverMapStageTabKey,
+} from '@/modules/orders';
 import { useNavigationApp } from '@/modules/companies';
 import {
   EmptyState,
@@ -28,8 +31,8 @@ import { buildRouteLink } from '@/lib/map-utils';
 import { useTranslation } from '@/i18n';
 
 /**
- * Haydovchi o‘z xaritası. Asosiysi — mijoz nuqtalari (`/orders/my-tasks`).
- * Mashina joyi — `/vehicles/mine` (strip bilan bir manba); `my-map` ixtiyoriy.
+ * Haydovchi o‘z xaritası. Pin — OLISH (ko‘k) yoki BERISH (yashil);
+ * admin «haydovchida/navbatda» ranglari bu yerda chalkashtiradi.
  */
 export function DriverTasksMap() {
   const { t } = useTranslation();
@@ -103,8 +106,13 @@ export function DriverTasksMap() {
         id: o.id,
         lat: o.customerLat!,
         lng: o.customerLng!,
-        label: `#${o.orderNumber}`,
-        kind: o.stage === 'pool' ? ('pool' as const) : ('assigned' as const),
+        label: t(
+          o.phase === 'pickup'
+            ? 'tasks.driver.mapPinShortPickup'
+            : 'tasks.driver.mapPinShortDelivery',
+          { n: o.orderNumber },
+        ),
+        kind: o.phase,
         urgent: false,
         tip: tipForStop(t, o),
       })),
@@ -151,6 +159,7 @@ export function DriverTasksMap() {
     selectedPersonId: people.length && !selectedStopId ? 'me' : null,
     selectedTargetId: selectedStopId,
     focus,
+    orderLegend: 'driver',
     onSelectPerson: () => {
       setSelectedStopId(null);
       setSelectedVehicleId(null);
@@ -215,11 +224,22 @@ export function DriverTasksMap() {
         </div>
         {selected ? (
           <div className="pointer-events-auto absolute inset-x-3 bottom-3 z-[500] rounded-xl border border-border/80 bg-card/95 p-3 shadow-lg backdrop-blur sm:inset-x-auto sm:left-3 sm:w-80">
-            <p className="text-sm font-semibold">
-              {t('tasks.driver.mapPinTitle', { n: selected.orderNumber })}
+            <p
+              className={
+                selected.phase === 'pickup'
+                  ? 'text-sm font-semibold text-sky-700 dark:text-sky-400'
+                  : 'text-sm font-semibold text-emerald-700 dark:text-emerald-400'
+              }
+            >
+              {t(
+                selected.phase === 'pickup'
+                  ? 'tasks.driver.mapPinPickup'
+                  : 'tasks.driver.mapPinDelivery',
+                { n: selected.orderNumber },
+              )}
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              {t(`driverTracking.phase.${selected.phase}`)}
+              {t(driverMapStageTabKey(selected.phase, selected.stage))}
             </p>
             {selected.customerName ? (
               <p className="mt-0.5 text-sm text-muted-foreground">
@@ -268,10 +288,18 @@ function tipForStop(
   t: (key: string, params?: Record<string, string | number>) => string,
   o: DriverMapStop,
 ) {
+  const action =
+    o.phase === 'pickup'
+      ? t('tasks.driver.mapPinPickup', { n: o.orderNumber })
+      : t('tasks.driver.mapPinDelivery', { n: o.orderNumber });
   return mapTipHtml({
     glyph: '#',
-    color: o.stage === 'pool' ? '#f59e0b' : '#0284c7',
-    title: `#${o.orderNumber} · ${t(`driverTracking.phase.${o.phase}`)}`,
-    lines: [o.customerName, o.address],
+    color: o.phase === 'pickup' ? '#0ea5e9' : '#14d34b',
+    title: action,
+    lines: [
+      t(driverMapStageTabKey(o.phase, o.stage)),
+      o.customerName,
+      o.address,
+    ],
   });
 }

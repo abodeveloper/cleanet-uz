@@ -129,7 +129,11 @@ export type MapTarget = {
   lat: number;
   lng: number;
   label: string;
-  kind: "assigned" | "pool";
+  /**
+   * `assigned`/`pool` — rahbar logistikasi (kimda / navbatda).
+   * `pickup`/`delivery` — haydovchi o‘z xaritası (olish / berish).
+   */
+  kind: "assigned" | "pool" | "pickup" | "delivery";
   urgent: boolean;
   tip: string;
 };
@@ -156,6 +160,11 @@ export type DispatchLayer = {
   focus: { key: string; points: { lat: number; lng: number }[] } | null;
   onSelectPerson: (id: string) => void;
   onSelectTarget: (id: string) => void;
+  /**
+   * Belgilar izohi: `ops` — tayinlangan/navbatda (rahbar);
+   * `driver` — olish/berish (haydovchi o‘z vazifasi).
+   */
+  orderLegend?: "ops" | "driver";
 };
 
 type RoutePoint = {
@@ -945,6 +954,7 @@ export function FleetMap({
         onOpenChange={setLegendOpen}
         raised={Boolean(overlay)}
         dispatch={Boolean(dispatch)}
+        orderLegend={dispatch?.orderLegend ?? "ops"}
       />
       {overlay ? (
         <div className="absolute bottom-3 left-1/2 z-[600] w-[min(560px,calc(100%-1.5rem))] -translate-x-1/2">

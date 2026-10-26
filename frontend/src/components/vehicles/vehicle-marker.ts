@@ -319,20 +319,29 @@ export function personIcon(
 }
 
 /**
- * Buyurtma belgisi (mijoz joyi) — «#151» yorlig'i, pastida uchli:
- * tayinlangani ko'k, navbatdagisi sariq, shoshilinchi qizil.
+ * Buyurtma belgisi (mijoz joyi) — yorliq + pastida uch:
+ * ops: tayinlangan ko‘k / navbat sariq; haydovchi: olish ko‘k / berish yashil;
+ * shoshilinch — qizil.
  */
 export function orderPinIcon(
   label: string,
-  kind: "assigned" | "pool",
+  kind: "assigned" | "pool" | "pickup" | "delivery",
   urgent: boolean,
   selected: boolean,
 ) {
-  const bg = urgent ? "#dc2626" : kind === "pool" ? "#f59e0b" : "#0284c7";
+  const bg = urgent
+    ? "#dc2626"
+    : kind === "pool"
+      ? "#f59e0b"
+      : kind === "pickup"
+        ? "#0ea5e9"
+        : kind === "delivery"
+          ? "#14d34b"
+          : "#0284c7";
   return L.divIcon({
     className: "",
-    iconSize: [44, 30],
-    iconAnchor: [22, 30],
+    iconSize: [72, 30],
+    iconAnchor: [36, 30],
     html: `<span class="flex flex-col items-center">
       <span class="whitespace-nowrap rounded-lg border-2 border-white px-1.5 py-0.5 text-[11px] font-bold text-white shadow-md ${
         selected ? "ring-4 ring-primary/30" : ""

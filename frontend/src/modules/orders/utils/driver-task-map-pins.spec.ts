@@ -1,7 +1,10 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { describe, expect, it } from 'vitest';
-import { driverTaskMapPins } from './driver-task-map-pins';
+import {
+  driverMapStageTabKey,
+  driverTaskMapPins,
+} from './driver-task-map-pins';
 
 describe('driverTaskMapPins', () => {
   it('koordinatasi borlarini pin qiladi, yo‘qlarini sanaydi', () => {
@@ -68,5 +71,20 @@ describe('driverTaskMapPins', () => {
     // Mijoz pinlari my-tasks dan; mashina joyi /vehicles/mine dan.
     expect(map).toContain('useDriverMapStops');
     expect(map).toContain('useMyVehicle');
+    // Pin rangi/matni — olish/berish (admin «haydovchida» emas).
+    expect(map).toContain("orderLegend: 'driver'");
+    expect(map).toContain('kind: o.phase');
+    expect(map).toContain('mapPinPickup');
+    expect(map).toContain('mapPinDelivery');
+  });
+
+  it('bosqich tab kaliti camelCase', () => {
+    expect(driverMapStageTabKey('pickup', 'en_route')).toBe(
+      'tasks.driver.tabs.pickupEnRoute',
+    );
+    expect(driverMapStageTabKey('delivery', 'in_van')).toBe(
+      'tasks.driver.tabs.deliveryInVan',
+    );
   });
 });
+

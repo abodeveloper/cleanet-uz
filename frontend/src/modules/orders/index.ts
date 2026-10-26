@@ -162,6 +162,12 @@ export {
 } from './hooks/useOrders';
 export { useDriverMapStops } from './hooks/useDriverMapStops';
 export {
+  DRIVER_MAP_PIN_COLOR,
+  driverMapStageTabKey,
+  driverTaskMapPins,
+} from './utils/driver-task-map-pins';
+export type { DriverTaskMapPin } from './utils/driver-task-map-pins';
+export {
   describeOrderActivity,
   formatCorrectionSnapshot,
   formatPerformer,
