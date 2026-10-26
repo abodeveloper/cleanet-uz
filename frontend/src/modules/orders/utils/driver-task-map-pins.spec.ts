@@ -78,6 +78,19 @@ describe('driverTaskMapPins', () => {
     expect(map).toContain('mapPinDelivery');
   });
 
+  it('legenda rejimlari chalkashmasin', () => {
+    const legend = readFileSync(
+      join(__dirname, '../../../components/vehicles/VehicleMapLegend.tsx'),
+      'utf8',
+    );
+    const fleet = readFileSync(
+      join(__dirname, '../../../components/vehicles/FleetMap.tsx'),
+      'utf8',
+    );
+    expect(legend).toContain('mapLegendSections(kind)');
+    expect(fleet).toContain('resolveMapLegendKind');
+  });
+
   it('bosqich tab kaliti camelCase', () => {
     expect(driverMapStageTabKey('pickup', 'en_route')).toBe(
       'tasks.driver.tabs.pickupEnRoute',

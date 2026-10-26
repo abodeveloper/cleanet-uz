@@ -27,6 +27,7 @@ import {
   vehicleDurationText,
   vehicleMapState,
   vehiclePosition,
+  resolveMapLegendKind,
   type PlaybackFrame,
   type Vehicle,
   type VehicleDayHistory,
@@ -953,8 +954,10 @@ export function FleetMap({
         open={legendOpen}
         onOpenChange={setLegendOpen}
         raised={Boolean(overlay)}
-        dispatch={Boolean(dispatch)}
-        orderLegend={dispatch?.orderLegend ?? "ops"}
+        kind={resolveMapLegendKind(
+          Boolean(dispatch),
+          dispatch?.orderLegend ?? null,
+        )}
       />
       {overlay ? (
         <div className="absolute bottom-3 left-1/2 z-[600] w-[min(560px,calc(100%-1.5rem))] -translate-x-1/2">

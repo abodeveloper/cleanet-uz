@@ -83,7 +83,11 @@ export {
   MAP_LEGEND_MARKS,
   MAP_LEGEND_ROUTE,
   MAP_LEGEND_VEHICLE,
+  mapLegendSections,
+  resolveMapLegendKind,
   type MapLegendKey,
+  type MapLegendKind,
+  type MapLegendSections,
 } from './utils/vehicle-map-legend';
 export {
   PLAYBACK_SPEEDS,
