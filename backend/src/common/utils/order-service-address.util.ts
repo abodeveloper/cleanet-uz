@@ -54,11 +54,26 @@ export function resolveOrderServiceLocation(
   customer: ServiceAddressCustomerSnapshot | null | undefined,
 ): ResolvedServiceLocation {
   if (hasOrderServiceAddress(order)) {
+    // Matn manzil bor, pin yo‘q — mijoz kartasidagi pinni ko‘rsat
+    // (haydovchi pinni kartaga yozgan bo‘lsa, karta «koordinatasiz»
+    // deb qolib ketmasin). Saqlash yo‘li baribir buyurtma (`isOverride`).
+    const orderHasPin = hasCustomerMapPin(
+      order?.serviceLocationLat,
+      order?.serviceLocationLng,
+    );
     return {
-      address: order?.serviceAddress?.trim() || null,
-      addressDetails: order?.serviceAddressDetails?.trim() || null,
-      locationLat: order?.serviceLocationLat ?? null,
-      locationLng: order?.serviceLocationLng ?? null,
+      address:
+        order?.serviceAddress?.trim() || customer?.address?.trim() || null,
+      addressDetails:
+        order?.serviceAddressDetails?.trim() ||
+        customer?.addressDetails?.trim() ||
+        null,
+      locationLat: orderHasPin
+        ? (order?.serviceLocationLat ?? null)
+        : (customer?.locationLat ?? null),
+      locationLng: orderHasPin
+        ? (order?.serviceLocationLng ?? null)
+        : (customer?.locationLng ?? null),
       isOverride: true,
     };
   }

@@ -13,6 +13,8 @@ export type NotificationTopicKey =
   | 'packaging'
   | 'order_ready'
   | 'delivery'
+  /** Logistika taxtasi «Diqqat» — yangi buyurtmadan ALOHIDA sozlanadi. */
+  | 'logistics'
   | 'payments'
   | 'warehouse'
   | 'promise'
@@ -188,6 +190,13 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         who: 'Operator va rahbar',
         when: 'Shoshilinch buyurtma tayyor holatda ~25 daqiqadan beri turib qolganda',
       },
+    ],
+  },
+  {
+    key: 'logistics',
+    audience: 'staff',
+    channels: STAFF_CHANNELS,
+    examples: [
       {
         id: 'logistics_unassigned_overdue',
         text: 'Haydovchisiz kechikkan buyurtma',
@@ -1408,14 +1417,14 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   urgent_stuck_wash: 'new_order',
   urgent_stuck_pack: 'new_order',
   urgent_stuck_ready: 'new_order',
-  logistics_unassigned_overdue: 'new_order',
-  logistics_absent_holds: 'new_order',
-  logistics_driver_overdue: 'new_order',
-  logistics_stuck_in_van: 'new_order',
-  logistics_stuck_handover: 'new_order',
-  logistics_signal_lost: 'new_order',
-  logistics_missing_coords: 'new_order',
-  logistics_visit_mismatch: 'new_order',
+  logistics_unassigned_overdue: 'logistics',
+  logistics_absent_holds: 'logistics',
+  logistics_driver_overdue: 'logistics',
+  logistics_stuck_in_van: 'logistics',
+  logistics_stuck_handover: 'logistics',
+  logistics_signal_lost: 'logistics',
+  logistics_missing_coords: 'logistics',
+  logistics_visit_mismatch: 'logistics',
 
   pickup_driver_assigned: 'pickup',
   pickup_reminder: 'pickup',

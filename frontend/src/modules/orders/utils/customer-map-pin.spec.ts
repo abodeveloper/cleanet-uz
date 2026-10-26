@@ -30,4 +30,35 @@ describe('haydovchi: mijoz pin majburiy', () => {
     expect(mobile).toContain('needsCustomerMapPin');
     expect(mobile).toContain('openMapPinOr');
   });
+
+  it('mijoz pin saqlangach my-tasks prefiks bilan yangilanadi', () => {
+    const src = readFileSync(
+      join(__dirname, '../../customers/hooks/useCustomers.ts'),
+      'utf8',
+    );
+    expect(src).toContain("queryKey: ['orders', 'my-tasks']");
+    expect(src).not.toContain('queryKeys.orders.myTasks()');
+  });
+
+  it('vazifa oynasidan pin har doim buyurtmaga yoziladi', () => {
+    const web = readFileSync(
+      join(__dirname, '../../../pages/tasks/taskCardParts.tsx'),
+      'utf8',
+    );
+    const mobile = readFileSync(
+      join(
+        __dirname,
+        '../../../../../mobile/src/features/tasks/CustomerLocationSheet.tsx',
+      ),
+      'utf8',
+    );
+    expect(web).toContain('const useOrderTarget = Boolean(orderId)');
+    expect(mobile).toContain('const useOrderTarget = Boolean(orderId)');
+    expect(web).not.toContain(
+      'Boolean(orderId && serviceAddressOverride)',
+    );
+    expect(mobile).not.toContain(
+      'Boolean(orderId && serviceAddressOverride)',
+    );
+  });
 });

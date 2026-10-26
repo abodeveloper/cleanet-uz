@@ -71,7 +71,13 @@ export function useUpdateCustomerLocation(customerId: string) {
     mutationFn: (data: { address?: string; locationLat?: number; locationLng?: number }) =>
       customersApi.updateLocation(customerId, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.orders.myTasks() });
+      // Prefiks — `myTasks(params)` uchinchi elementli kalit bilan
+      // `myTasks()` (undefined) MOS KELMAYDI; kartada pin saqlanib,
+      // ro‘yxat eski «koordinatasiz» holatda qolardi.
+      queryClient.invalidateQueries({ queryKey: ['orders', 'my-tasks'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
+      queryClient.invalidateQueries({ queryKey: ['operations'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.customers.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.customers.detail(customerId) });
       queryClient.invalidateQueries({
         queryKey: queryKeys.customers.locationHistory(customerId),

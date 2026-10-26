@@ -8578,6 +8578,7 @@ export const uzLatn = {
       mapPinRequired:
         'Avval xaritada belgilang — mashinaga olish yoki topshirish shundan keyin ochiladi.',
       mapPinRequiredAction: 'Xaritada belgilash',
+      pinRequiredToSave: 'Avval xaritada nuqtani belgilang, keyin saqlang.',
       orderOverrideHint:
         'Manzilni o‘zgartirsangiz — faqat shu buyurtmaga yoziladi. Mijozning asosiy manzili o‘zgarmaydi.',
     },
@@ -11040,7 +11041,8 @@ export const uzLatn = {
     levels: {
       problem: {
         title: 'Muammolar',
-        examples: 'Buyum sexga kelmadi yoki yo‘qoldi, mijoz buyurtmani qabul qilmadi, qayta yuvishga qaytdi, tezkor buyurtma kutib qoldi, va’da muddati o‘tdi.',
+        examples:
+          'Buyum sexga kelmadi yoki yo‘qoldi, mijoz buyurtmani qabul qilmadi, qayta yuvishga qaytdi, tezkor buyurtma kutib qoldi, va’da muddati o‘tdi, logistika diqqati (xarita nuqtasi yo‘q, mashinada tiqilib qoldi, signal yo‘q…).',
       },
       workshop: {
         title: 'Sex oqimi',
@@ -11068,6 +11070,7 @@ export const uzLatn = {
     },
     topics: {
       new_order: 'Yangi buyurtma',
+      logistics: 'Logistika diqqati',
       pickup: 'Olib kelish',
       on_site: 'Joyida yuvish',
       intake: 'Sexga qabul qilish',

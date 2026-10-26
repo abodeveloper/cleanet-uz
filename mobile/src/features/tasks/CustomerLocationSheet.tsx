@@ -1,9 +1,14 @@
 import { MapPin } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { useUpdateCustomerLocation } from '@/modules/customers';
+import {
+  customersApi,
+  useUpdateCustomerLocation,
+} from '@/modules/customers';
 import { useUpdateOrderServiceLocation } from '@/modules/orders';
-import { Button, Sheet, Text, TextField } from '~/components/ui';
+import { queryKeys } from '@/api';
+import { useQueryClient } from '@tanstack/react-query';
+import { Button, Sheet, Text, TextField, appToast } from '~/components/ui';
 import { useTranslation } from '~/i18n';
 import { sanitizeCoordinate, toNumberValue } from '~/lib/format';
 import { useCurrentPosition } from '~/lib/use-current-position';
@@ -33,12 +38,16 @@ export function CustomerLocationSheet({
   lng?: string | number | null;
 }) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const updateCustomer = useUpdateCustomerLocation(customerId);
   const updateOrder = useUpdateOrderServiceLocation(orderId ?? '');
-  const useOrderTarget = Boolean(orderId && serviceAddressOverride);
-  const updatePending = useOrderTarget
-    ? updateOrder.isPending
-    : updateCustomer.isPending;
+  // Vazifa ekranidan — pin shu buyurtmaga; override yo‘q bo‘lsa kartaga ham.
+  const useOrderTarget = Boolean(orderId);
+  const [customerSyncPending, setCustomerSyncPending] = useState(false);
+  const updatePending =
+    updateOrder.isPending ||
+    updateCustomer.isPending ||
+    customerSyncPending;
 
   const { locating, locate } = useCurrentPosition();
   const [addressDraft, setAddressDraft] = useState('');
@@ -123,13 +132,40 @@ export function CustomerLocationSheet({
         haptic="success"
         loading={updatePending}
         onPress={() => {
+          const locationLat = toNumberValue(latDraft) ?? undefined;
+          const locationLng = toNumberValue(lngDraft) ?? undefined;
+          if (locationLat == null || locationLng == null) {
+            appToast.error(t('customers.location.pinRequiredToSave'));
+            return;
+          }
           const payload = {
             address: addressDraft.trim() || undefined,
-            locationLat: toNumberValue(latDraft) ?? undefined,
-            locationLng: toNumberValue(lngDraft) ?? undefined,
+            locationLat,
+            locationLng,
           };
           if (useOrderTarget) {
-            updateOrder.mutate(payload, { onSuccess: onClose });
+            updateOrder.mutate(payload, {
+              onSuccess: () => {
+                if (!serviceAddressOverride) {
+                  setCustomerSyncPending(true);
+                  void customersApi
+                    .updateLocation(customerId, payload)
+                    .catch(() => undefined)
+                    .finally(() => {
+                      void queryClient.invalidateQueries({
+                        queryKey: queryKeys.customers.all,
+                      });
+                      void queryClient.invalidateQueries({
+                        queryKey: queryKeys.customers.detail(customerId),
+                      });
+                      setCustomerSyncPending(false);
+                      onClose();
+                    });
+                  return;
+                }
+                onClose();
+              },
+            });
             return;
           }
           updateCustomer.mutate(payload, { onSuccess: onClose });

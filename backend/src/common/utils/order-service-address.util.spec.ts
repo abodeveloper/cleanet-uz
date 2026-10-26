@@ -46,6 +46,22 @@ describe('order-service-address', () => {
     ).toBe(true);
   });
 
+  it('buyurtmada matn bor, pin yo‘q — mijoz pinini oladi', () => {
+    const r = resolveOrderServiceLocation(
+      {
+        serviceAddress: 'Ishxona',
+        serviceAddressDetails: null,
+        serviceLocationLat: null,
+        serviceLocationLng: null,
+      },
+      customer,
+    );
+    expect(r.isOverride).toBe(true);
+    expect(r.address).toBe('Ishxona');
+    expect(r.locationLat).toBe('41.3');
+    expect(r.locationLng).toBe('69.2');
+  });
+
   it('profil bo‘sh — birinchi to‘ldirish kartaga', () => {
     expect(
       shouldStoreAsOrderServiceAddress(

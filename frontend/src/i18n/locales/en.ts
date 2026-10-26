@@ -8513,6 +8513,7 @@ export const en: TranslationSchema = {
       mapPinRequired:
         'Mark on the map first — loading into the van or handover opens after that.',
       mapPinRequiredAction: 'Mark on map',
+      pinRequiredToSave: 'Mark the point on the map before saving.',
       orderOverrideHint:
         'If you change the address, it is saved for this order only. The customer’s default address stays the same.',
     },
@@ -10967,7 +10968,8 @@ export const en: TranslationSchema = {
     levels: {
       problem: {
         title: 'Problems',
-        examples: 'An item did not arrive at the workshop or was lost, the customer refused the order, returned for rewash, an express order is waiting, the promised deadline has passed.',
+        examples:
+          'An item did not arrive at the workshop or was lost, the customer refused the order, returned for rewash, an express order is waiting, the promised deadline has passed, logistics attention (no map pin, stuck in van, no GPS…).',
       },
       workshop: {
         title: 'Workshop flow',
@@ -10995,6 +10997,7 @@ export const en: TranslationSchema = {
     },
     topics: {
       new_order: 'New order',
+      logistics: 'Logistics attention',
       pickup: 'Pickup',
       on_site: 'On-site wash',
       intake: 'Workshop intake',

@@ -1,4 +1,10 @@
-import { useCallback, Children, useMemo, type ReactNode } from "react";
+import {
+  useCallback,
+  useState,
+  Children,
+  useMemo,
+  type ReactNode,
+} from "react";
 import { Link } from "react-router-dom";
 import { useForm, FormProvider } from "react-hook-form";
 import {
@@ -79,8 +85,11 @@ import {
 } from "@/components/ui/table";
 import { formatRewashDisplay } from "@/modules/orders/format-rewash";
 import { CustomerLocationPicker } from "@/components/customers/CustomerLocationPicker";
-import { useUpdateCustomerLocation } from "@/modules/customers";
+import { customersApi, useUpdateCustomerLocation } from "@/modules/customers";
 import { useUpdateOrderServiceLocation } from "@/modules/orders";
+import { queryKeys } from "@/api";
+import { appToast } from "@/lib/app-toast";
+import { useQueryClient } from "@tanstack/react-query";
 import { cn, formatMoney } from "@/lib/utils";
 import {
   surfaceInsetPanel,
@@ -1624,12 +1633,17 @@ export function DriverLocationDialog({
   defaultLng?: number;
 }) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const updateCustomer = useUpdateCustomerLocation(customerId);
   const updateOrder = useUpdateOrderServiceLocation(orderId ?? "");
-  const useOrderTarget = Boolean(orderId && serviceAddressOverride);
-  const updatePending = useOrderTarget
-    ? updateOrder.isPending
-    : updateCustomer.isPending;
+  // Vazifa kartasidan — pin shu buyurtmaga yoziladi (keyin ro‘yxat
+  // shu buyurtma pinini ko‘radi). Override bo‘lmasa mijoz kartasi ham.
+  const useOrderTarget = Boolean(orderId);
+  const [customerSyncPending, setCustomerSyncPending] = useState(false);
+  const updatePending =
+    updateOrder.isPending ||
+    updateCustomer.isPending ||
+    customerSyncPending;
 
   const locationForm = useForm<LocationFormValues>({
     defaultValues: {
@@ -1654,16 +1668,49 @@ export function DriverLocationDialog({
   );
 
   const onSubmit = (data: LocationFormValues) => {
+    if (
+      data.locationLat == null ||
+      data.locationLng == null ||
+      !Number.isFinite(data.locationLat) ||
+      !Number.isFinite(data.locationLng)
+    ) {
+      appToast.error(t("customers.location.pinRequiredToSave"));
+      return;
+    }
     const payload = {
       address: data.address?.trim() || undefined,
       locationLat: data.locationLat,
       locationLng: data.locationLng,
     };
+    const close = () => onOpenChange(false);
     if (useOrderTarget) {
-      updateOrder.mutate(payload, { onSuccess: () => onOpenChange(false) });
+      updateOrder.mutate(payload, {
+        onSuccess: () => {
+          // Override yo‘q — kartani ham yangila (keyingi buyurtmalar).
+          // Hook orqali emas: ikkinchi «saqlandi» toast chiqmasin.
+          if (!serviceAddressOverride) {
+            setCustomerSyncPending(true);
+            void customersApi
+              .updateLocation(customerId, payload)
+              .catch(() => undefined)
+              .finally(() => {
+                void queryClient.invalidateQueries({
+                  queryKey: queryKeys.customers.all,
+                });
+                void queryClient.invalidateQueries({
+                  queryKey: queryKeys.customers.detail(customerId),
+                });
+                setCustomerSyncPending(false);
+                close();
+              });
+            return;
+          }
+          close();
+        },
+      });
       return;
     }
-    updateCustomer.mutate(payload, { onSuccess: () => onOpenChange(false) });
+    updateCustomer.mutate(payload, { onSuccess: close });
   };
 
   return (

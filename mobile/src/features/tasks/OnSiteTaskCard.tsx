@@ -767,6 +767,10 @@ export function OnSiteTaskCard({
           visible={locationOpen}
           onClose={() => setLocationOpen(false)}
           customerId={task.customer.id}
+          orderId={task.id}
+          serviceAddressOverride={Boolean(
+            task.customer.serviceAddressOverride,
+          )}
           address={task.customer.address}
           lat={task.customer.locationLat}
           lng={task.customer.locationLng}
