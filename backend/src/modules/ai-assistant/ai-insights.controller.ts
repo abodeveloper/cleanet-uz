@@ -1,0 +1,124 @@
+import {
+  BadRequestException,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Query,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { UserRole } from '../../common/enums';
+import type { AuthUser } from '../../common/interfaces/auth.interface';
+import { businessDateKey } from '../../common/utils/business-time.util';
+import { BusinessStatsService } from './analytics/business-stats.service';
+import {
+  type BusinessDay,
+  type PeriodSummary,
+  enumerateDays,
+  shiftDay,
+  summarizePeriod,
+} from './analytics/business-stats-rules';
+import { BusinessFindingsService } from './health/business-findings.service';
+import { HEALTH_AREAS_BY_ROLE } from './health/business-health-rules';
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** Bir so'rovda ko'rsatiladigan eng uzun davr. */
+const MAX_RANGE_DAYS = 366;
+
+/**
+ * «Tahlil» sahifasi: topilmalar (hayot sikli bilan) va kunlik ko'rsatkichlar.
+ * Rahbar va menejer; menejerda pul sohasi yo'q (`HEALTH_AREAS_BY_ROLE`) —
+ * tushum va chiqim unga BERILMAYDI (frontendda yashirish himoya emas).
+ */
+@ApiTags('AI tahlil')
+@ApiBearerAuth()
+@Controller('ai/insights')
+@Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER)
+export class AiInsightsController {
+  constructor(
+    private readonly findings: BusinessFindingsService,
+    private readonly stats: BusinessStatsService,
+  ) {}
+
+  @Get('findings')
+  @ApiOperation({
+    summary: 'Biznes tahlili topilmalari (ochiq yoki hal bo‘lgan)',
+  })
+  listFindings(
+    @CurrentUser() user: AuthUser,
+    @Query('status') status?: string,
+  ) {
+    return this.findings.list(
+      user,
+      status === 'resolved' ? 'resolved' : 'open',
+    );
+  }
+
+  @Patch('findings/:id/ack')
+  @ApiOperation({ summary: 'Topilmani «Ko‘rdim» deb belgilash' })
+  acknowledge(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.findings.acknowledge(user, id);
+  }
+
+  /**
+   * Davr ko'rsatkichlari va undan OLDINGI teng davr bilan solishtirish.
+   * Standart — oxirgi 30 kun (bugun bilan).
+   */
+  @Get('kpi')
+  @ApiOperation({ summary: 'Kunlik ko‘rsatkichlar va davr xulosasi' })
+  async kpi(
+    @CurrentUser() user: AuthUser,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    if (!user.companyId) throw new BadRequestException('Korxona aniqlanmadi');
+    const today = businessDateKey(new Date());
+    const end = to && DAY_RE.test(to) ? to : today;
+    const start = from && DAY_RE.test(from) ? from : shiftDay(end, -29);
+    const length = enumerateDays(start, end).length;
+    if (start > end || length === 0 || length > MAX_RANGE_DAYS) {
+      throw new BadRequestException('Davr noto‘g‘ri');
+    }
+    const prevEnd = shiftDay(start, -1);
+    const prevStart = shiftDay(prevEnd, -(length - 1));
+
+    const [days, prevDays] = await Promise.all([
+      this.stats.range(user.companyId, start, end),
+      this.stats.range(user.companyId, prevStart, prevEnd),
+    ]);
+    const money = (HEALTH_AREAS_BY_ROLE[user.role] ?? []).includes('money');
+    return {
+      from: start,
+      to: end,
+      days: days.map((d) => (money ? d : hideMoneyDay(d))),
+      summary: money ? summarizePeriod(days) : hideMoney(summarizePeriod(days)),
+      previous: {
+        from: prevStart,
+        to: prevEnd,
+        summary: money
+          ? summarizePeriod(prevDays)
+          : hideMoney(summarizePeriod(prevDays)),
+      },
+    };
+  }
+}
+
+/** «0» emas, `null`: menejer ekranida «tushum 0» yolg'on raqam bo'lardi. */
+type MoneyHidden<T> = Omit<T, 'revenue' | 'expenses'> & {
+  revenue: number | null;
+  expenses: number | null;
+};
+
+function hideMoney(s: PeriodSummary): MoneyHidden<PeriodSummary> {
+  return { ...s, revenue: null, expenses: null };
+}
+
+function hideMoneyDay(d: BusinessDay): MoneyHidden<BusinessDay> {
+  return { ...d, revenue: null, expenses: null };
+}

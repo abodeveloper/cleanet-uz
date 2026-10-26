@@ -98,6 +98,30 @@ narxsiz modelda oylik $ ishlamaydi va UI buni aytadi. UI: «Platforma →
 AI yordamchi → AI sarfi va chegaralar» (`AiUsageSection`,
 `GET /ai/assistant/usage?month=`). Guard: `llm/ai-usage-rules.spec.ts`.
 
+**Kunlik ko'rsatkichlar — `business_day_stats`** (`analytics/business-stats.service.ts`,
+davr xulosasi sof — `business-stats-rules.ts`). Korxona × Toshkent kuni:
+tushum, chiqim, ochilgan/bekor/qaytgan mijoz buyurtmalari, yopilgan va
+o'rtacha chek, vaqtida topshirish, bajarilish vaqti, yuvilgan buyum va m²,
+qayta yuvish, yangi mijoz. Raqamlar «Hisobotlar» bilan BIR XIL qoidada
+(kun ifodasi `+ interval '5 hours'`, tushum `COALESCE(confirmed_at,
+created_at)`) — yangi ko'rsatkich qo'shsang hisobotdagi ta'rifni ol.
+Har kecha 01:00 oxirgi 2 kun qayta, yetishmagan kun birinchi o'qishda
+(≤ 400 kun), bugun jonli (saqlanmaydi). Nisbat — davr YIG'INDISIDAN, kichik
+namunada `null`. Filial qo'shilsa `branch_id` va unikal kalitga qo'shiladi.
+
+**Topilmalar — HOLAT emas, hayot sikli** (`business_findings`,
+`health/business-findings.service.ts`, qoida `business-findings-rules.ts`).
+Tekshiruv bo'yicha korxonada BITTA ochiq qator (qisman unikal indeks):
+har tahlilda yangilanadi, yo'qolsa `resolved`; yiqilgan tekshiruv va
+tahlil qamramagan soha yopmaydi. Tahlil RAHBAR doirasida bir marta
+(soatlik cron + o'qishda 10 daqiqadan eski bo'lsa), menejerga o'qishda pul
+sohasi olib tashlanadi. «Ko'rdim» (`acknowledged_*`) — ertalabki xabarda
+takrorlanmaydi (`needsAttention`), daraja OSHSA belgi yechiladi.
+Ertalabki xabar endi shu jadvaldan (`BusinessHealthNotifier.sendFor`).
+API: `GET /ai/insights/findings?status=`, `PATCH /ai/insights/findings/:id/ack`,
+`GET /ai/insights/kpi?from&to` (oldingi teng davr bilan; menejerga tushum
+va chiqim `null`, 0 emas). Guard: `health/business-findings-rules.spec.ts`.
+
 ## AI yordamchi — biznes TAHLILI (muammoni qoida topadi, model emas)
 
 «Qayerda kamchilik bor?» kabi savolga AI ilgari raqamsiz javob berardi:

@@ -1,0 +1,224 @@
+import {
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { DataSource, In, Repository } from 'typeorm';
+import { UserRole } from '../../../common/enums';
+import { TenantContext } from '../../../common/context/tenant.context';
+import type { AuthUser } from '../../../common/interfaces/auth.interface';
+import { BusinessFinding } from '../../../entities/business-finding.entity';
+import { BusinessHealthService } from './business-health.service';
+import {
+  HEALTH_AREAS_BY_ROLE,
+  SEVERITY_ORDER,
+  type HealthArea,
+  type HealthFinding,
+  type HealthSeverity,
+} from './business-health-rules';
+import { diffFindings } from './business-findings-rules';
+
+/** O'qishda qayta tahlil — shundan eski bo'lsa (har ochilishda 15 SQL emas). */
+const READ_RESYNC_MS = 10 * 60_000;
+
+export type FindingView = {
+  id: string;
+  checkId: string;
+  area: HealthArea;
+  severity: HealthSeverity;
+  status: 'open' | 'resolved';
+  title: string;
+  facts: string[];
+  action: string;
+  href: string | null;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  resolvedAt: string | null;
+  acknowledgedAt: string | null;
+  acknowledgedByName: string | null;
+};
+
+/**
+ * Topilmalarni `business_findings` ga yozadi va o'qiydi.
+ *
+ * Tahlil RAHBAR doirasida (hamma soha) bir marta ishlaydi, menejerga esa
+ * o'qishda pul sohasi chiqarib tashlanadi — ikki rol ikki xil yozuv
+ * yaratmasin. Har soatda va sahifa ochilganda (10 daqiqadan eski bo'lsa).
+ */
+@Injectable()
+export class BusinessFindingsService {
+  private readonly logger = new Logger(BusinessFindingsService.name);
+  private readonly lastSync = new Map<string, number>();
+
+  constructor(
+    @InjectRepository(BusinessFinding)
+    private readonly repo: Repository<BusinessFinding>,
+    @InjectDataSource() private readonly db: DataSource,
+    private readonly health: BusinessHealthService,
+  ) {}
+
+  @Cron(CronExpression.EVERY_HOUR)
+  async hourly(): Promise<void> {
+    // Platformaning o'z korxonasi (super admin turgan) mijoz emas.
+    const companies = await this.db.query<Array<{ id: string }>>(
+      `SELECT c.id FROM companies c
+        WHERE c.is_active = true
+          AND NOT EXISTS (SELECT 1 FROM users u WHERE u.company_id = c.id AND u.role = 'super_admin')`,
+    );
+    for (const { id } of companies) {
+      try {
+        await this.sync(id);
+      } catch (err) {
+        this.logger.warn(`Topilmalar yangilanmadi (${id}): ${String(err)}`);
+      }
+    }
+  }
+
+  /** Tahlilni ishga tushirib, ochiq topilmalarni yangilaydi; ochiqlarini qaytaradi. */
+  async sync(companyId: string): Promise<BusinessFinding[]> {
+    const report = await TenantContext.run(
+      { companyId, userId: 'system', role: UserRole.COMPANY_ADMIN },
+      () => this.health.run(UserRole.COMPANY_ADMIN),
+    );
+    const open = await this.repo.find({ where: { companyId, status: 'open' } });
+    const diff = diffFindings(
+      open.map((o) => ({
+        id: o.id,
+        checkId: o.checkId,
+        area: o.area as HealthArea,
+        severity: o.severity as HealthSeverity,
+        acknowledged: Boolean(o.acknowledgedAt),
+      })),
+      report.findings,
+      report.failedChecks,
+      report.checkedAreas,
+    );
+    const now = new Date();
+
+    await this.db.transaction(async (m) => {
+      const r = m.getRepository(BusinessFinding);
+      if (diff.opened.length) {
+        await r.insert(
+          diff.opened.map((f) => ({
+            companyId,
+            checkId: f.id,
+            ...this.content(f),
+            firstSeenAt: now,
+            lastSeenAt: now,
+          })),
+        );
+      }
+      for (const c of diff.continued) {
+        await r.update(c.id, {
+          ...this.content(c.finding),
+          lastSeenAt: now,
+          ...(c.escalated
+            ? { acknowledgedAt: null, acknowledgedById: null }
+            : {}),
+        });
+      }
+      if (diff.resolved.length) {
+        await r.update(
+          { id: In(diff.resolved) },
+          { status: 'resolved', resolvedAt: now },
+        );
+      }
+    });
+    this.lastSync.set(companyId, Date.now());
+    return this.repo.find({ where: { companyId, status: 'open' } });
+  }
+
+  async list(
+    user: AuthUser,
+    status: 'open' | 'resolved',
+  ): Promise<FindingView[]> {
+    const companyId = this.companyOf(user);
+    if (
+      status === 'open' &&
+      Date.now() - (this.lastSync.get(companyId) ?? 0) > READ_RESYNC_MS
+    ) {
+      await this.sync(companyId);
+    }
+    const areas = this.areasOf(user);
+    const rows = await this.repo.find({
+      where: { companyId, status, area: In(areas) },
+      relations: { acknowledgedBy: true },
+      order:
+        status === 'open' ? { firstSeenAt: 'ASC' } : { resolvedAt: 'DESC' },
+      take: status === 'open' ? 100 : 50,
+    });
+    const views = rows.map((r) => this.view(r));
+    if (status === 'open') {
+      views.sort(
+        (a, b) =>
+          SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] ||
+          a.firstSeenAt.localeCompare(b.firstSeenAt),
+      );
+    }
+    return views;
+  }
+
+  async acknowledge(user: AuthUser, id: string): Promise<FindingView> {
+    const companyId = this.companyOf(user);
+    const row = await this.repo.findOne({
+      where: { id, companyId },
+      relations: { acknowledgedBy: true },
+    });
+    if (!row) throw new NotFoundException('Topilma topilmadi');
+    if (!this.areasOf(user).includes(row.area as HealthArea)) {
+      throw new ForbiddenException('Bu topilma sizga tegishli emas');
+    }
+    if (!row.acknowledgedAt) {
+      row.acknowledgedAt = new Date();
+      row.acknowledgedById = user.userId || user.sub;
+      await this.repo.save(row);
+    }
+    const fresh = await this.repo.findOneOrFail({
+      where: { id },
+      relations: { acknowledgedBy: true },
+    });
+    return this.view(fresh);
+  }
+
+  private content(f: HealthFinding) {
+    return {
+      area: f.area,
+      severity: f.severity,
+      title: f.title.slice(0, 300),
+      facts: f.facts,
+      action: f.action.slice(0, 500),
+      href: f.href ?? null,
+    };
+  }
+
+  private view(r: BusinessFinding): FindingView {
+    return {
+      id: r.id,
+      checkId: r.checkId,
+      area: r.area as HealthArea,
+      severity: r.severity as HealthSeverity,
+      status: r.status as 'open' | 'resolved',
+      title: r.title,
+      facts: r.facts ?? [],
+      action: r.action,
+      href: r.href,
+      firstSeenAt: r.firstSeenAt.toISOString(),
+      lastSeenAt: r.lastSeenAt.toISOString(),
+      resolvedAt: r.resolvedAt?.toISOString() ?? null,
+      acknowledgedAt: r.acknowledgedAt?.toISOString() ?? null,
+      acknowledgedByName: r.acknowledgedBy?.fullName ?? null,
+    };
+  }
+
+  private areasOf(user: AuthUser): HealthArea[] {
+    return HEALTH_AREAS_BY_ROLE[user.role] ?? [];
+  }
+
+  private companyOf(user: AuthUser): string {
+    if (!user.companyId) throw new ForbiddenException('Korxona aniqlanmadi');
+    return user.companyId;
+  }
+}

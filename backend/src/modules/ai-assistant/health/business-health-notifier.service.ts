@@ -3,7 +3,6 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { NotificationCategory, UserRole } from '../../../common/enums';
-import { TenantContext } from '../../../common/context/tenant.context';
 import { CompanyTimingsService } from '../../../common/services/company-timings.service';
 import { COMPANY_TIMINGS } from '../../../common/settings/timing-rules';
 import {
@@ -13,8 +12,15 @@ import {
 import { NotificationReminder } from '../../../entities/notification-reminder.entity';
 import { NotificationsService } from '../../notifications/notifications.service';
 import type { RoutedNotification } from '../../notifications/notification.types';
-import { BusinessHealthService } from './business-health.service';
-import type { HealthFinding } from './business-health-rules';
+import { BusinessFindingsService } from './business-findings.service';
+import { needsAttention } from './business-findings-rules';
+import {
+  HEALTH_AREAS_BY_ROLE,
+  sortFindings,
+  type HealthArea,
+  type HealthFinding,
+  type HealthSeverity,
+} from './business-health-rules';
 
 /** Xabardagi muammolar ro'yxati — qolgani AI yordamchida. */
 export const DAILY_FINDINGS_MAX = 5;
@@ -44,7 +50,7 @@ export class BusinessHealthNotifier {
     @InjectRepository(NotificationReminder)
     private readonly reminderRepo: Repository<NotificationReminder>,
     private readonly timings: CompanyTimingsService,
-    private readonly health: BusinessHealthService,
+    private readonly findings: BusinessFindingsService,
     private readonly notifications: NotificationsService,
   ) {}
 
@@ -88,21 +94,40 @@ export class BusinessHealthNotifier {
     }
   }
 
-  /** Rahbar va menejerga — har biriga O'Z rolining tahlili (menejerda pul yo'q). */
+  /**
+   * Rahbar va menejerga — har biriga O'Z rolining sohalari (menejerda pul
+   * yo'q). Tahlil bir marta, topilmalar jadvali orqali: «Ko'rdim» deyilgan
+   * muammo har kuni qaytmaydi (`needsAttention`), daraja oshsa qaytadi.
+   */
   async sendFor(companyId: string): Promise<void> {
     const users: Array<{ id: string; role: UserRole }> = await this.db.query(
       `SELECT id, role FROM users
         WHERE company_id = $1 AND is_active = true AND role IN ('company_admin','manager')`,
       [companyId],
     );
+    if (users.length === 0) return;
+    const open = await this.findings.sync(companyId);
     for (const role of [UserRole.COMPANY_ADMIN, UserRole.MANAGER]) {
       const recipients = users.filter((u) => u.role === role).map((u) => u.id);
       if (recipients.length === 0) continue;
-      const report = await TenantContext.run(
-        { companyId, userId: 'system', role },
-        () => this.health.run(role),
-      );
-      const routed = buildDailyHealthNotification(report.findings);
+      const areas = HEALTH_AREAS_BY_ROLE[role] ?? [];
+      const pending: HealthFinding[] = open
+        .filter((o) => areas.includes(o.area as HealthArea))
+        .map((o) => ({
+          finding: {
+            id: o.checkId,
+            area: o.area as HealthArea,
+            severity: o.severity as HealthSeverity,
+            title: o.title,
+            facts: o.facts ?? [],
+            action: o.action,
+            href: o.href ?? undefined,
+          },
+          acknowledged: Boolean(o.acknowledgedAt),
+        }))
+        .filter((x) => needsAttention(x.finding, x.acknowledged))
+        .map((x) => x.finding);
+      const routed = buildDailyHealthNotification(sortFindings(pending));
       if (!routed) continue;
       await this.notifications.deliver(
         companyId,

@@ -19,6 +19,9 @@ import { LlmClient } from './llm/llm.client';
 import { AiUsageService } from './llm/ai-usage.service';
 import { AiUsageDay } from '../../entities/ai-usage-day.entity';
 import { BusinessDayStat } from '../../entities/business-day-stat.entity';
+import { BusinessFinding } from '../../entities/business-finding.entity';
+import { BusinessFindingsService } from './health/business-findings.service';
+import { AiInsightsController } from './ai-insights.controller';
 import { BusinessStatsService } from './analytics/business-stats.service';
 import { KnowledgeRetrieverService } from './knowledge-retriever.service';
 import { CompanyRulesRetrieverService } from './company-rules-retriever.service';
@@ -75,6 +78,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
       AiAssistantLog,
       AiUsageDay,
       BusinessDayStat,
+      BusinessFinding,
       Company,
       User,
       NotificationReminder,
@@ -82,7 +86,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
       AssistantWatch,
     ]),
   ],
-  controllers: [AiAssistantController],
+  controllers: [AiAssistantController, AiInsightsController],
   providers: [
     AiAssistantService,
     AiAssistantLogService,
@@ -92,6 +96,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     LlmClient,
     AiUsageService,
     BusinessStatsService,
+    BusinessFindingsService,
     KnowledgeRetrieverService,
     CompanyRulesRetrieverService,
     AssistantDataToolsService,
