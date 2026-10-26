@@ -48,6 +48,8 @@ const PAGES: PageDef[] = [
     label: 'Bosh sahifa',
     roles: [...ALL_COMPANY, UserRole.SUPER_ADMIN],
   },
+  // Biznes tahlili: topilmalar, ko'rsatkichlar (menejerda pulsiz).
+  { href: '/insights', label: 'Tahlil', roles: ADMIN_MANAGER },
   { href: '/orders', label: 'Buyurtmalar', roles: ALL_COMPANY },
   { href: '/orders/new', label: 'Yangi buyurtma', roles: ADMIN_OP },
   // Mijoz botidan kelgan buyurtma so'rovlari (korxona botda buyurtma
@@ -308,6 +310,7 @@ const PREFIX_TO_HREF: Record<string, string> = {
   '/orders': '/orders',
   '/orders/new': '/orders/new',
   '/order-requests': '/order-requests',
+  '/insights': '/insights',
   '/vehicles': '/vehicles',
   '/customers': '/customers',
   '/debtors': '/debtors',

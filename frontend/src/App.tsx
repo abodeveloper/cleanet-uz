@@ -63,6 +63,7 @@ import { CashHandoverPage } from '@/pages/CashHandoverPage';
 import { DriverMyCashPage } from '@/pages/DriverMyCashPage';
 import { RulesPage } from '@/pages/RulesPage';
 import { LossesPage } from '@/pages/LossesPage';
+import { InsightsPage } from '@/pages/InsightsPage';
 import { OrderRequestsPage } from '@/pages/OrderRequestsPage';
 import { AttendancePage } from '@/pages/AttendancePage';
 import { KioskPage } from '@/pages/KioskPage';
@@ -512,6 +513,10 @@ function AppRoutes() {
         <Route
           path="attendance"
           element={<GuardedPage path="/attendance" element={<AttendancePage />} />}
+        />
+        <Route
+          path="insights"
+          element={<GuardedPage path="/insights" element={<InsightsPage />} />}
         />
         <Route
           path="losses"

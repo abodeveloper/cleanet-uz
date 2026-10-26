@@ -16,6 +16,12 @@ export const queryKeys = {
     stats: ['ai-assistant', 'stats'] as const,
     usage: ['ai-assistant', 'usage'] as const,
   },
+  insights: {
+    all: ['insights'] as const,
+    findings: ['insights', 'findings'] as const,
+    kpi: ['insights', 'kpi'] as const,
+    rules: ['insights', 'rules'] as const,
+  },
   telephony: {
     settings: ['telephony', 'settings'] as const,
     /** Filtrdan qat'i nazar barcha qo'ng'iroq ro'yxatlari — bekor qilish uchun. */

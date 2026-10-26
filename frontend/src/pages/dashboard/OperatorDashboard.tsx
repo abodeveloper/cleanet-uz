@@ -10,6 +10,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
+import { InsightsSummaryCard } from '@/components/insights/InsightsSummaryCard';
 import { useDashboardStats } from '@/modules/reports';
 import { useOperatorReadyCounts, useWarehouseCounts } from '@/modules/orders';
 import { useFollowUpCounts, useQualityStats } from '@/modules/follow-ups';
@@ -55,6 +56,9 @@ export function OperatorDashboard() {
           </div>
         }
       />
+
+      {/* Menejerga biznes tahlili (operatorda o'zi chizilmaydi). */}
+      <InsightsSummaryCard />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <MetricCard

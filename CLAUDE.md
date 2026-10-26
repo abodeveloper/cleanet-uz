@@ -133,6 +133,20 @@ bir marta o'qiydi. `GET /ai/insights/rules`, `PUT` — faqat rahbar; saqlangach
 topilmalar darhol qayta hisoblanadi. Settings sahifasiga QO'SHILMAGAN —
 «Tahlil» sahifasidagi oyna (mashina «Qoidalar»i naqshi).
 
+**«Tahlil» sahifasi — `/insights`** (`InsightsPage`, rahbar va menejer,
+menyuda «Bosh sahifa» ostida; `NavFlags.insights` — faqat web uzatadi,
+mobil ekrani hali yo'q). Tartib: xulosa BITTA jumla (`insightsVerdict`) →
+`MetricCard` lar o'tgan teng davr bilan (7/30/90 kun; foizdagi
+ko'rsatkichda farq PUNKT, nisbiy % emas — `metricChange`; yaxshi tomonga
+yashil) → «Muammolar | Hal bo'lganlar» (`InsightFindingCard`: isboti,
+nima qilish kerak, qachondan beri, «Ko'rdim», «AI'dan so'rash» — chat shu
+muammo nomi bilan ochiladi). Bosh sahifadagi blok (`InsightsSummaryCard`,
+rahbar va menejer dashboard'i) faqat muammo bo'lsa chiziladi. Sof qatlam
+`modules/insights` (web va mobil ulashadi). Topilma matni (sarlavha,
+dalillar) server o'zbekcha yozadi — boshqa tilda ham o'zbekcha ko'rinadi;
+tarjima kerak bo'lsa `notif.fmt.healthFinding` naqshi bilan kod yuborish
+kerak. Guard: `modules/insights/insights-verdict.spec.ts`.
+
 ## AI yordamchi — biznes TAHLILI (muammoni qoida topadi, model emas)
 
 «Qayerda kamchilik bor?» kabi savolga AI ilgari raqamsiz javob berardi:

@@ -53,6 +53,7 @@ import {
   RefreshCw,
   ArrowLeftRight,
   ShoppingBasket,
+  Lightbulb,
 } from 'lucide-react';
 import type { UserRole } from '@/stores/auth-store';
 
@@ -701,6 +702,28 @@ export interface NavFlags {
    * uzatadi).
    */
   vehicles?: boolean;
+  /**
+   * «Tahlil» sahifasi (`/insights`). Berilmasa — O'CHIQ: mobilda ekrani
+   * hali yo'q, ochilmaydigan band chiqmasin (faqat web uzatadi).
+   */
+  insights?: boolean;
+}
+
+/**
+ * «Tahlil» — biznes tahlili: topilmalar, ko'rsatkichlar, chegaralar.
+ * Rahbar va menejer (menejerda pul sohasi yo'q — serverda ham).
+ */
+export function canAccessInsights(role: UserRole | undefined): boolean {
+  return role === 'company_admin' || role === 'manager';
+}
+
+/** Bosh sahifaning yonida: «hozir nima» ↔ «biznes qanday ketyapti». */
+function withInsights(
+  role: UserRole | undefined,
+  flags?: NavFlags,
+): NavItem[] {
+  if (flags?.insights !== true || !canAccessInsights(role)) return [];
+  return [{ to: '/insights', labelKey: 'nav.insights', icon: Lightbulb }];
 }
 
 /** Mashinalarni ko'rish — logistika xaritasini ko'radiganlar (serverda ham). */
@@ -951,6 +974,7 @@ export function getNavItems(
   if (role === 'manager') {
     return [
       { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard },
+      ...withInsights(role, flags),
       { to: '/my-account', labelKey: 'nav.myAccount', icon: HandCoins },
       { to: '/my-work', labelKey: 'nav.myWork', icon: Activity },
       {
@@ -996,6 +1020,7 @@ export function getNavItems(
   // company_admin (va noma'lum rol fallback)
   const items: NavEntry[] = [
     { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard },
+    ...withInsights(role, flags),
     {
       to: '/orders',
       labelKey: 'nav.orders',
@@ -1068,6 +1093,8 @@ export function canAccessRoute(
   // menyu bandi yo'qoladi, marshrutni esa sahifaning o'zi yopadi (server
   // `enabled: false` qaytaradi) — bu yerda rol bo'yicha cheklov yo'q.
   if (pathname.startsWith('/rules')) return true;
+
+  if (pathname.startsWith('/insights')) return canAccessInsights(role);
 
   // Davomat — hamma rolga ochiq (xodim o'zinikini ko'radi). Modul o'chiq
   // bo'lsa sahifaning o'zi yopadi; taxta va tabelni server rol bilan to'sadi.

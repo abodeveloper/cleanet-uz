@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { IncentiveDashboardSummary } from '@/components/incentives/IncentiveDashboardSummary';
 import { ReadinessCard } from '@/components/readiness/ReadinessCard';
+import { InsightsSummaryCard } from '@/components/insights/InsightsSummaryCard';
 import {
   Plus,
   Wallet,
@@ -56,6 +57,9 @@ export function AdminDashboard() {
 
       {/* Ishga tayyorlik — hammasi sozlangach o'zi yo'qoladi. */}
       <ReadinessCard />
+
+      {/* Biznes tahlili — muammo bo'lsagina; batafsili «Tahlil» sahifasida. */}
+      <InsightsSummaryCard />
 
       {/* Moliya */}
       <div className="space-y-3">

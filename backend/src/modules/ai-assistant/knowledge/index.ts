@@ -223,6 +223,7 @@ AI yordamchi FAQAT tushuntiradi; buyurtma ochmaydi, pul o‘tkazmaydi, amal baja
     content: `
 Muhim yo‘llar (qaysi sahifada nima bor):
 - / — Dashboard (rolga qarab boshqa kartochkalar)
+- /insights — «Tahlil» (rahbar va menejer): biznes holati bitta jumlada, asosiy ko'rsatkichlar o'tgan davr bilan solishtirilgan (tushum, o'rtacha chek, vaqtida topshirish, qayta yuvish, bekor qilish, qaytgan mijozlar — menejerda pulsiz), ochiq muammolar ro'yxati («Ko'rdim» — ertalabki xabarda takrorlanmaydi; «AI'dan so'rash» — yordamchi shu muammo bo'yicha tushuntiradi) va «Hal bo'lganlar» tarixi. Chegaralar (qaysi foizdan «e'tibor» / «jiddiy») — shu sahifadagi «Chegaralar» oynasida, o'zgartirish faqat rahbar
 - /orders — Buyurtmalar; /orders/new — yangi buyurtma; /orders/items — buyum tafsiloti (admin)
 - /order-requests — Botdan so'rovlar: mijozlar Telegram botdan yuborgan buyurtma so'rovlari (rahbar, menejer, operator; korxona botda buyurtma qabulini yoqgan bo'lsa)
 - /customers — Mijozlar; /customers/new — yangi mijoz; Qo'ng'iroqlar menyusi: /follow-ups/logs (jurnal), /follow-ups/scheduled (reja), /follow-ups/quality (sifat qo'ng'iroqlari), /follow-ups/quality-results (baholash natijalari), /follow-ups/telephony (telefoniya)
