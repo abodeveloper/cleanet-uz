@@ -17,7 +17,9 @@ import {
   type NominatimAddress,
 } from './geo-place-rules';
 import {
+  mapYandexPlacesResponse,
   mapYandexResponse,
+  mergeYandexHits,
   UZ_BBOX,
 } from './yandex-geocode-rules';
 
@@ -29,10 +31,12 @@ const CACHE_TTL_MS = 30 * 24 * 3600_000;
 
 const UA = 'Cleanet/1.0 (https://cleanet.uz)';
 const YANDEX_GEOCODE_URL = 'https://geocode-maps.yandex.ru/1.x/';
+/** Joy/tashkilot qidiruvi (stadion, market…) — Geocoderdan ALOHIDA. */
+const YANDEX_PLACES_URL = 'https://search-maps.yandex.ru/v1/';
 
 /**
  * Manzil ↔ koordinata.
- * Kalit bo‘lsa Yandex Geocoder; yo‘q / xato / bo‘sh → Nominatim (OSM).
+ * Kalit bo‘lsa Yandex Places + Geocoder; yo‘q / xato / bo‘sh → Nominatim (OSM).
  * Klientdan to‘g‘ridan-to‘g‘ri emas: rate-limit + kesh serverda.
  * Nominatim navbati `GeoPlaceService` bilan BIR XIL — ikkalasi birga bosmasin.
  */
@@ -164,7 +168,56 @@ export class GeocodeService {
     return run;
   }
 
+  /**
+   * Places (joy nomi) + Geocoder (manzil) parallel.
+   * Places 403/bo‘sh bo‘lsa ham Geocoder ishlayveradi.
+   */
   private async fetchYandexSearch(
+    q: string,
+    apiKey: string,
+  ): Promise<GeocodeHit[]> {
+    const [places, geocoder] = await Promise.all([
+      this.fetchYandexPlaces(q, apiKey),
+      this.fetchYandexGeocoder(q, apiKey),
+    ]);
+    return mergeYandexHits(places, geocoder, SEARCH_LIMIT);
+  }
+
+  private async fetchYandexPlaces(
+    q: string,
+    apiKey: string,
+  ): Promise<GeocodeHit[]> {
+    // type yo‘q — avto: biz ham, toponim ham. lang: uz_UZ Places’da
+    // qo‘llab-quvvatlanmasa eng yaqinini oladi.
+    const params = new URLSearchParams({
+      apikey: apiKey,
+      text: q,
+      lang: 'uz_UZ',
+      results: String(SEARCH_LIMIT),
+      bbox: UZ_BBOX,
+      rspn: '0',
+    });
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const res = await fetch(`${YANDEX_PLACES_URL}?${params}`, {
+        headers: { Accept: 'application/json', 'User-Agent': UA },
+        signal: ctrl.signal,
+      });
+      if (!res.ok) {
+        this.logger.warn(`Yandex Places ${res.status}`);
+        return [];
+      }
+      return mapYandexPlacesResponse(await res.json());
+    } catch (err) {
+      this.logger.warn(`Yandex Places xato: ${String(err)}`);
+      return [];
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async fetchYandexGeocoder(
     q: string,
     apiKey: string,
   ): Promise<GeocodeHit[]> {
@@ -177,7 +230,7 @@ export class GeocodeService {
       bbox: UZ_BBOX,
       rspn: '1',
     });
-    return this.fetchYandex(params);
+    return this.fetchYandexGeocodeHttp(params);
   }
 
   private async fetchYandexReverse(
@@ -192,11 +245,13 @@ export class GeocodeService {
       results: '1',
       lang: 'uz_UZ',
     });
-    const hits = await this.fetchYandex(params);
+    const hits = await this.fetchYandexGeocodeHttp(params);
     return hits[0] ?? null;
   }
 
-  private async fetchYandex(params: URLSearchParams): Promise<GeocodeHit[]> {
+  private async fetchYandexGeocodeHttp(
+    params: URLSearchParams,
+  ): Promise<GeocodeHit[]> {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 8000);
     try {

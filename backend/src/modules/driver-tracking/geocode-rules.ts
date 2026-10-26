@@ -23,13 +23,14 @@ export function normalizeSearchQuery(raw: string): string | null {
 
 /**
  * Keshda manba farqlanadi: Yandex yoqilganda eski Nominatim javobi
- * «yaxshi» deb qaytmasin. `n:` / `y:` prefiks + so‘rov ≤ 200.
+ * «yaxshi» deb qaytmasin. `y2:` = Places+Geocoder (eski `y:` faqat
+ * Geocoder edi — stadion qidiruvi keshi eskirgan bo‘lardi).
  */
 export function cacheQueryKey(
   provider: GeocodeProvider,
   normalizedQuery: string,
 ): string {
-  const prefix = provider === 'yandex' ? 'y:' : 'n:';
+  const prefix = provider === 'yandex' ? 'y2:' : 'n:';
   return (prefix + normalizedQuery).slice(0, 200);
 }
 

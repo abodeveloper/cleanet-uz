@@ -17,7 +17,7 @@ describe('normalizeSearchQuery', () => {
 
 describe('cacheQueryKey', () => {
   it('manba prefiksini qo‘yadi', () => {
-    expect(cacheQueryKey('yandex', 'chilonzor')).toBe('y:chilonzor');
+    expect(cacheQueryKey('yandex', 'chilonzor')).toBe('y2:chilonzor');
     expect(cacheQueryKey('nominatim', 'chilonzor')).toBe('n:chilonzor');
   });
 });

@@ -9959,13 +9959,13 @@ export const uzLatn = {
       clearGeminiKey: 'Kalitni o‘chirish',
       geoTitle: 'Manzil qidiruvi',
       geoDescription:
-        'Mijoz manzilini xaritada topish. Yandex kaliti bo‘lsa u ishlaydi; yo‘q yoki xato bo‘lsa — bepul Nominatim (OpenStreetMap).',
+        'Mijoz manzili va joy nomini (stadion, market…) xaritada topish. Yandex kaliti bo‘lsa Places + Geocoder; yo‘q yoki xato — Nominatim (OSM).',
       geoActiveProvider: 'Hozirgi manba',
       geoProviderYandex: 'Yandex',
       geoProviderNominatim: 'Nominatim (OSM)',
-      yandexGeocoderKey: 'Yandex Geocoder kaliti',
+      yandexGeocoderKey: 'Yandex Maps API kaliti',
       yandexGeocoderKeyHint:
-        'developer.tech.yandex.ru → Geocoder. Faqat yangi kalit kiritilganda yangilanadi.',
+        'developer.tech.yandex.ru — Geocoder VA Places (tashkilot qidiruvi) yoqilgan kalit. Faqat yangi kalit kiritilganda yangilanadi.',
       yandexGeocoderKeyPlaceholder: 'Yandex API kalitini kiriting',
       yandexGeocoderEnvFallback:
         'Hozircha server muhitidagi (.env) YANDEX_GEOCODER_API_KEY ishlatilmoqda. Bu yerga saqlab, boshqaruvni paneldan olib boring.',

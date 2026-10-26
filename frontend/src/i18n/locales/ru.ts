@@ -9897,13 +9897,13 @@ export const ru: TranslationSchema = {
       clearGeminiKey: 'Удалить ключ',
       geoTitle: 'Поиск адреса',
       geoDescription:
-        'Поиск адреса клиента на карте. Если есть ключ Yandex — он основной; нет или ошибка — бесплатный Nominatim (OpenStreetMap).',
+        'Поиск адреса и названия места (стадион, магазин…) на карте. С ключом Yandex: Places + Geocoder; иначе Nominatim (OSM).',
       geoActiveProvider: 'Текущий источник',
       geoProviderYandex: 'Yandex',
       geoProviderNominatim: 'Nominatim (OSM)',
-      yandexGeocoderKey: 'Ключ Yandex Geocoder',
+      yandexGeocoderKey: 'Ключ Yandex Maps API',
       yandexGeocoderKeyHint:
-        'developer.tech.yandex.ru → Geocoder. Обновляется только при вводе нового ключа.',
+        'developer.tech.yandex.ru — ключ с Geocoder И Places (поиск организаций). Обновляется только при вводе нового ключа.',
       yandexGeocoderKeyPlaceholder: 'Введите ключ Yandex API',
       yandexGeocoderEnvFallback:
         'Сейчас используется YANDEX_GEOCODER_API_KEY из окружения сервера (.env). Сохраните здесь для управления из панели.',

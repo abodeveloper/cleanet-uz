@@ -9922,13 +9922,13 @@ export const uzCyrl: TranslationSchema = {
       clearGeminiKey: 'Калитни ўчириш',
       geoTitle: 'Манзил қидируви',
       geoDescription:
-        'Мижоз манзилини харитада топиш. Yandex калити бўлса у ишлайди; йўқ ёки хато бўлса — бепул Nominatim (OpenStreetMap).',
+        'Мижоз манзили ва жой номини (стадион, маркет…) харитада топиш. Yandex калити бўлса Places + Geocoder; йўқ ёки хато — Nominatim (OSM).',
       geoActiveProvider: 'Ҳозирги манба',
       geoProviderYandex: 'Yandex',
       geoProviderNominatim: 'Nominatim (OSM)',
-      yandexGeocoderKey: 'Yandex Geocoder калити',
+      yandexGeocoderKey: 'Yandex Maps API калити',
       yandexGeocoderKeyHint:
-        'developer.tech.yandex.ru → Geocoder. Фақат янги калит киритилганда янгиланади.',
+        'developer.tech.yandex.ru — Geocoder ВА Places (ташкилот қидируви) ёқилган калит. Фақат янги калит киритилганда янгиланади.',
       yandexGeocoderKeyPlaceholder: 'Yandex API калитини киритинг',
       yandexGeocoderEnvFallback:
         'Ҳозирча сервер муҳитидаги (.env) YANDEX_GEOCODER_API_KEY ишлатилмоқда. Шу ерга сақлаб, бошқарувни панелдан олиб боринг.',

@@ -9889,13 +9889,13 @@ export const en: TranslationSchema = {
       clearGeminiKey: 'Clear key',
       geoTitle: 'Address search',
       geoDescription:
-        'Find a customer address on the map. With a Yandex key it is used first; if missing or failing — free Nominatim (OpenStreetMap).',
+        'Find addresses and place names (stadium, market…) on the map. With a Yandex key: Places + Geocoder; otherwise Nominatim (OSM).',
       geoActiveProvider: 'Active provider',
       geoProviderYandex: 'Yandex',
       geoProviderNominatim: 'Nominatim (OSM)',
-      yandexGeocoderKey: 'Yandex Geocoder API key',
+      yandexGeocoderKey: 'Yandex Maps API key',
       yandexGeocoderKeyHint:
-        'developer.tech.yandex.ru → Geocoder. Updated only when you enter a new key.',
+        'developer.tech.yandex.ru — key with Geocoder AND Places (organization search) enabled. Updated only when you enter a new key.',
       yandexGeocoderKeyPlaceholder: 'Enter Yandex API key',
       yandexGeocoderEnvFallback:
         'Currently using YANDEX_GEOCODER_API_KEY from the server environment (.env). Save here to manage it in the panel.',
