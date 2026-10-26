@@ -17,6 +17,7 @@ import { useTranslation } from '@/i18n';
 import {
   buildMapLink,
   configureLeafletIcons,
+  formatCoordinates,
   formatGeocodeHit,
   getBrowserGeolocation,
   getDefaultMapCenter,

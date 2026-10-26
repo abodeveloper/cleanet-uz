@@ -261,7 +261,10 @@ export class FollowUpsService {
         dto.customerLocation,
       );
       if (patch) {
-        customer = await this.customersService.updateLocation(
+        // Natijani `customer`ga yozmaymiz: `findOne` boyitilgan ko‘rinish,
+        // `updateLocation` esa oddiy entity — tip mos kelmaydi. Keyin faqat
+        // telefon kerak, u o‘zgarmaydi.
+        await this.customersService.updateLocation(
           customerId,
           patch,
           user.userId,

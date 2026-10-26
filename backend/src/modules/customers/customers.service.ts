@@ -715,7 +715,12 @@ export class CustomersService {
 
   async updateLocation(
     id: string,
-    dto: { address?: string; locationLat?: number; locationLng?: number },
+    dto: {
+      address?: string;
+      addressDetails?: string;
+      locationLat?: number;
+      locationLng?: number;
+    },
     actorUserId?: string | null,
   ) {
     const companyId = this.tenantService.requireCompanyId();

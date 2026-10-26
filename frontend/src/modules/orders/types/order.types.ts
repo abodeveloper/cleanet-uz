@@ -259,6 +259,7 @@ export interface DriverTask {
     fullName: string;
     phoneNumber: string | null;
     address: string | null;
+    addressDetails?: string | null;
     locationLat?: string | null;
     locationLng?: string | null;
   } | null;
