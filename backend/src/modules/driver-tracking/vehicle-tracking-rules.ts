@@ -109,12 +109,14 @@ export interface AssignmentSpan {
   endedAt: Date | null;
 }
 
-export interface DriverSegment {
+export interface DriverSegment<S extends AssignmentSpan = AssignmentSpan> {
   driverId: string;
   from: Date;
   /** Bo'sh — hozir ham davom etmoqda. */
   to: Date | null;
   distanceKm: number;
+  /** Bo'lak qaysi navbat qatoridan (iz: qanday olingan, qayerda topshirilgan). */
+  span: S;
 }
 
 /**
@@ -124,15 +126,15 @@ export interface DriverSegment {
  * (haydovchi belgilanmagan yoki mashinani kimdir ruxsatsiz olgan) —
  * yashirilmaydi, rahbar ko'rishi kerak.
  */
-export function splitRouteByDrivers(
+export function splitRouteByDrivers<S extends AssignmentSpan>(
   points: { lat: number; lng: number; recordedAt: Date }[],
-  spans: AssignmentSpan[],
+  spans: S[],
   dayFrom: Date,
   dayTo: Date,
-): { segments: DriverSegment[]; unassignedKm: number } {
+): { segments: DriverSegment<S>[]; unassignedKm: number } {
   const km = (ps: typeof points) =>
     trackDistanceKm(ps.map((p) => ({ ...p, accuracy: null })));
-  const segments: DriverSegment[] = [];
+  const segments: DriverSegment<S>[] = [];
   const covered = new Set<number>();
   for (const span of [...spans].sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime())) {
     const from = new Date(Math.max(span.startedAt.getTime(), dayFrom.getTime()));
@@ -151,6 +153,7 @@ export function splitRouteByDrivers(
       from,
       to: span.endedAt ? new Date(end) : null,
       distanceKm: km(inside),
+      span,
     });
   }
   // Belgilanmagan paytdagi nuqtalar ketma-ket bo'laklarga bo'linadi —

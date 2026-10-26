@@ -340,7 +340,7 @@ export function useUpdateVehicleDefaults() {
 export function useReleaseMyVehicle() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: driverTrackingApi.releaseMyVehicle,
+    mutationFn: (location: DriverLocation | null = null) => driverTrackingApi.releaseMyVehicle(location),
     onSuccess: (data) => {
       qc.setQueryData(MY_VEHICLE_KEY, data);
       qc.invalidateQueries({ queryKey: ['driver-tracking'] });

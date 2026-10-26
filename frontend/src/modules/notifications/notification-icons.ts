@@ -22,6 +22,7 @@ import {
   Gift,
   HandCoins,
   MapPin,
+  MapPinOff,
   MessageSquareWarning,
   Package,
   PackageCheck,
@@ -203,6 +204,7 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   vehicle_assigned: Car,
   vehicle_taken: Car,
   vehicle_driver_conflict: AlertTriangle,
+  vehicle_released_away: MapPinOff,
   vehicle_engine_stopped: OctagonX,
   vehicle_engine_resumed: KeyRound,
   expense_approved: CircleCheck,
@@ -277,6 +279,7 @@ const TYPE_TONE: Partial<Record<string, NotificationTone>> = {
   vehicle_assigned: 'info',
   vehicle_taken: 'warning',
   vehicle_driver_conflict: 'warning',
+  vehicle_released_away: 'warning',
   vehicle_engine_stopped: 'danger',
   vehicle_engine_resumed: 'success',
   // ——— Qizil ———

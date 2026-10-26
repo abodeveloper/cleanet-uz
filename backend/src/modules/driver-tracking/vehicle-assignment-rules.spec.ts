@@ -1,11 +1,16 @@
 import {
   canDecideRequest,
   closesAtDayEnd,
+  leaveBlock,
   managerAssignBlock,
   pickDecision,
   presenceCheck,
+  releasedAway,
   requestApprovers,
+  trackerIsStale,
 } from './vehicle-assignment-rules';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { plateText } from './vehicle-notifier.service';
 
 const car = { lat: 41.3, lng: 69.25 };
@@ -164,5 +169,64 @@ describe('xabardagi davlat raqami', () => {
     expect(plateText('85A141AA')).toBe('85 A 141 AA');
     expect(plateText('01123abc')).toBe('01 123 ABC');
     expect(plateText('D0123')).toBe('D0123');
+  });
+});
+
+describe('jim tracker — eski nuqta isbot emas', () => {
+  const now = new Date('2026-10-26T08:00:00Z');
+  const ago = (min: number) => new Date(now.getTime() - min * 60_000);
+  it('onlayn tracker turgan mashinada kam yuboradi — eskirgan EMAS', () => {
+    expect(
+      trackerIsStale({ offlineSince: null, lastMessageAt: ago(20), lastFixAt: ago(600) }, now),
+    ).toBe(false);
+  });
+  it('30 daqiqadan ortiq oflayn yoki 3 soat jim — eskirgan', () => {
+    expect(
+      trackerIsStale({ offlineSince: ago(45), lastMessageAt: ago(50), lastFixAt: ago(50) }, now),
+    ).toBe(true);
+    expect(
+      trackerIsStale({ offlineSince: ago(10), lastMessageAt: ago(15), lastFixAt: ago(15) }, now),
+    ).toBe(false);
+    expect(
+      trackerIsStale({ offlineSince: null, lastMessageAt: ago(200), lastFixAt: ago(200) }, now),
+    ).toBe(true);
+  });
+  it('eskirgan tracker yonida turgan odam ham o‘zi ololmaydi — so‘rov', () => {
+    const p = presenceCheck({
+      radiusM: 300,
+      vehicle: { ...car, stale: true },
+      driver: north(20),
+    });
+    expect(p.status).toBe('stale');
+    expect(
+      pickDecision({ requesterId: 'a', holderId: null, defaultDriverId: null, presence: p.status }),
+    ).toEqual({ take: false, block: 'trackerStale' });
+  });
+});
+
+describe('mashinani qoldirib ketish', () => {
+  it('yo‘ldagi buyurtma bilan topshirib / almashtirib bo‘lmaydi', () => {
+    expect(leaveBlock({ holdsVehicle: true, roadOrders: 2 })).toBe('roadOrders');
+    expect(leaveBlock({ holdsVehicle: true, roadOrders: 0 })).toBeNull();
+    expect(leaveBlock({ holdsVehicle: false, roadOrders: 3 })).toBeNull();
+  });
+  it('bazadan tashqarida topshirish — signal; kechasi uyda qoladigan mashina va noma’lum joy — yo‘q', () => {
+    expect(releasedAway({ awayM: 2400, keepsOvernight: false })).toBe(true);
+    expect(releasedAway({ awayM: 0, keepsOvernight: false })).toBe(false);
+    expect(releasedAway({ awayM: 2400, keepsOvernight: true })).toBe(false);
+    expect(releasedAway({ awayM: null, keepsOvernight: false })).toBe(false);
+  });
+  it('servis: har yo‘l to‘siqni tekshiradi va izni yozadi', () => {
+    const svc = readFileSync(join(__dirname, 'vehicle-assignment.service.ts'), 'utf8');
+    const body = (name: string) => svc.slice(svc.indexOf(name), svc.indexOf(name) + 2500);
+    for (const name of ['async take(', 'async request(']) {
+      expect(body(name)).toContain('leaveCheck(');
+    }
+    expect(body('async release(')).toMatch(/leaveBlock\(/);
+    expect(body('async release(')).toContain('shiftEnd(');
+    expect(body('async take(')).toContain('closeOwnShift(');
+    expect(body('async take(')).toMatch(/check: presence/);
+    expect(body('async decide(').length).toBeGreaterThan(0);
+    expect(svc).toMatch(/check: \{ status: req\.presence, distanceM: req\.distanceM \}/);
   });
 });

@@ -23,6 +23,7 @@ import { useNow } from "@/hooks/useNow";
 import { useTranslation } from "@/i18n";
 import { VehiclePickDialog } from "./VehiclePickDialog";
 import { PlateNumber } from "./PlateNumber";
+import { getDriverLocation } from "./driver-location";
 
 const timeFmt = new Intl.DateTimeFormat("uz-UZ", {
   timeZone: "Asia/Tashkent",
@@ -43,6 +44,16 @@ export function MyVehicleStrip() {
   const release = useReleaseMyVehicle();
   const cancel = useCancelVehicleRequest();
   const [picking, setPicking] = useState(false);
+  const [locating, setLocating] = useState(false);
+  // Topshirish joyi izda qolsin — trackersiz mashinada telefon joyi olinadi.
+  const releaseHere = async () => {
+    setLocating(true);
+    try {
+      release.mutate(await getDriverLocation(8_000));
+    } finally {
+      setLocating(false);
+    }
+  };
   // «… daqiqa qoldi» — har daqiqada yangilanadi.
   const now = useNow();
   if (!data || data.vehicles.length === 0) return null;
@@ -97,10 +108,10 @@ export function MyVehicleStrip() {
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => release.mutate()}
-                disabled={release.isPending}
+                onClick={() => void releaseHere()}
+                disabled={release.isPending || locating}
               >
-                {release.isPending ? (
+                {release.isPending || locating ? (
                   <Loader2 className="size-3.5 animate-spin" />
                 ) : (
                   <LogOut className="size-3.5" />

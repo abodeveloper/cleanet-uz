@@ -897,6 +897,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         when: 'Mashinani boshqa haydovchi olganda, oldingisining yo‘lda buyurtmalari bo‘lsa',
       },
       {
+        id: 'vehicle_released_away',
+        text: 'Mashina bazadan tashqarida topshirildi',
+        who: 'Mashinalarni boshqarish huquqi borlar',
+        when: 'Haydovchi «Topshirish» ni bosganda mashina «Baza» hududidan tashqarida bo‘lsa',
+      },
+      {
         id: 'vehicle_engine_stopped',
         text: 'Mashina dvigatelini bloklash buyrug‘i yuborildi',
         who: 'Dvigatelni bloklash huquqi borlar va mashinani haydayotgan haydovchi',
@@ -1515,6 +1521,7 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   vehicle_assigned: 'vehicles',
   vehicle_taken: 'vehicles',
   vehicle_driver_conflict: 'vehicles',
+  vehicle_released_away: 'vehicles',
   vehicle_engine_stopped: 'vehicles',
   vehicle_engine_resumed: 'vehicles',
   money_transfer_pending: 'cashbox',

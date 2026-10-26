@@ -264,6 +264,22 @@ export class VehicleZoneService {
     return true;
   }
 
+  /**
+   * Nuqta eng yaqin baza chegarasidan qancha uzoqda (0 — baza ichida);
+   * `null` — korxonada baza yo'q (hukm yo'q). Topshirish joyi shu bilan
+   * baholanadi — «bazaga qaytmadi» tekshiruvi bilan bir qoida.
+   */
+  async awayFromBase(
+    companyId: string,
+    point: { lat: number; lng: number },
+  ): Promise<number | null> {
+    const bases = (await this.zonesFor(companyId, false)).filter(
+      (z) => z.isBase,
+    );
+    if (bases.length === 0) return null;
+    return awayFromBases(point, bases)?.awayM ?? 0;
+  }
+
   // ── Yordamchilar ────────────────────────────────────────────────
 
   /**

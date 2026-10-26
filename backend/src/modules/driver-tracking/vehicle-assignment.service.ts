@@ -33,15 +33,20 @@ import {
   ASSIGN_REASON_MAX,
   canDecideRequest,
   closesAtDayEnd,
+  leaveBlock,
   managerAssignBlock,
   pickDecision,
+  PRESENCE_MAX_ACCURACY_M,
   presenceCheck,
+  releasedAway,
   requestApprovers,
+  trackerIsStale,
   type AssignmentSource,
   type PickBlock,
 } from './vehicle-assignment-rules';
 import { VehicleNotifier } from './vehicle-notifier.service';
-import { closeOpenVehicleShift } from './vehicle-shift';
+import { closeOpenVehicleShift, type ShiftEnd } from './vehicle-shift';
+import { VehicleZoneService } from './vehicle-zone.service';
 import { shouldAskVehicle, suggestVehicleId } from './vehicle-tracking-rules';
 
 export interface DriverLocation {
@@ -61,7 +66,12 @@ export type PickOutcome =
       distanceM: number | null;
       holderName: string | null;
       defaultDriverName: string | null;
+      /** `roadOrders` da — yo'ldagi buyurtmalar soni. */
+      roadOrders?: number;
     };
+
+const ROAD_ORDERS_MESSAGE = (n: number) =>
+  `Yo‘lda ${n} ta buyurtmangiz bor — gilam shu mashinada. Avval ularni yakunlang.`;
 
 /**
  * Mashina ↔ haydovchi: kim qaysi mashinani, qanday (o'zi / so'rov /
@@ -91,6 +101,7 @@ export class VehicleAssignmentService {
     private readonly notifier: VehicleNotifier,
     private readonly recipients: NotificationRecipientsService,
     private readonly orderQuery: OrderQueryService,
+    private readonly zones: VehicleZoneService,
   ) {}
 
   // ── Haydovchining o'zi ──────────────────────────────────────────
@@ -244,13 +255,13 @@ export class VehicleAssignmentService {
     location: DriverLocation,
   ) {
     const companyId = this.tenant.requireCompanyId();
+    // Hozirgi mashinani qoldirib ketish (mashinasiz yoki boshqasiga) — yo'ldagi
+    // buyurtma bilan emas: gilam shu mashinada qoladi.
+    const leaving = await this.leaveCheck(companyId, userId, vehicleId);
+    if (leaving) return { outcome: leaving, ...(await this.mine(userId)) };
     if (!vehicleId) {
       await this.dataSource.transaction(async (m) => {
-        await m.update(
-          VehicleAssignment,
-          { companyId, driverId: userId, endedAt: IsNull() },
-          { endedAt: new Date(), endedById: userId },
-        );
+        await this.closeOwnShift(m, companyId, userId, location);
         await this.markAnswered(m, companyId, userId);
       });
       return {
@@ -295,8 +306,11 @@ export class VehicleAssignmentService {
         };
         return;
       }
+      // Eski mashinamni qoldirdim — qayerda qoldirganim izda qolsin.
+      await this.closeOwnShift(m, companyId, userId, location);
       await this.assignInTx(m, companyId, vehicle, userId, userId, {
         source: 'self',
+        check: presence,
       });
       await this.markAnswered(m, companyId, userId);
       // Mashina meniki bo'ldi — boshqa mashinaga yuborgan so'rovim ma'nosiz.
@@ -321,6 +335,11 @@ export class VehicleAssignmentService {
     note: string | null,
   ) {
     const companyId = this.tenant.requireCompanyId();
+    const leaving = await this.leaveCheck(companyId, userId, vehicleId);
+    if (leaving)
+      throw new BadRequestException(
+        ROAD_ORDERS_MESSAGE(leaving.roadOrders ?? 0),
+      );
     const settings = await this.rules(companyId);
     const created = await this.dataSource.transaction(async (m) => {
       const vehicle = await this.lockVehicle(m, companyId, vehicleId);
@@ -392,16 +411,45 @@ export class VehicleAssignmentService {
     };
   }
 
-  /** «Mashinani topshirdim» — har doim erkin (o'zidan ketyapti). */
-  async release(userId: string) {
+  /**
+   * «Mashinani topshirdim». Yo'ldagi buyurtma bilan — YO'Q (gilam mashinada).
+   * Topshirish joyi yoziladi (tracker, bo'lmasa telefon); bazadan tashqarida
+   * topshirilsa rahbarga xabar — mashina keyin «bo'sh» ko'rinib, uni hech
+   * kim so'ramasdan oladi, shuning uchun qayerda qolgani bilinsin.
+   */
+  async release(userId: string, location: DriverLocation = {}) {
     const companyId = this.tenant.requireCompanyId();
+    const open = await this.assignmentRepo.findOne({
+      where: { companyId, driverId: userId, endedAt: IsNull() },
+      relations: { vehicle: true },
+    });
+    if (!open?.vehicle) return this.mine(userId);
+    const road = (await this.orderQuery.driverRoadOrders(userId)).length;
+    if (leaveBlock({ holdsVehicle: true, roadOrders: road }))
+      throw new BadRequestException(ROAD_ORDERS_MESSAGE(road));
+    const vehicle = open.vehicle;
+    const end = await this.shiftEnd(companyId, vehicle, location);
     await closeOpenVehicleShift(
       this.assignmentRepo.manager,
       companyId,
       userId,
       new Date(),
       userId,
+      'explicit',
+      end,
     );
+    if (
+      releasedAway({
+        awayM: end.endAwayM,
+        keepsOvernight: vehicle.keepsOvernight,
+      })
+    ) {
+      await this.notifier
+        .releasedAway(companyId, ref(vehicle), userId, end.endAwayM!)
+        .catch((err) =>
+          this.logger.error(`Topshirish xabari yiqildi: ${String(err)}`),
+        );
+    }
     return this.mine(userId);
   }
 
@@ -510,7 +558,10 @@ export class VehicleAssignmentService {
         vehicle,
         req.requesterId,
         user.userId,
-        { source: 'request' },
+        {
+          source: 'request',
+          check: { status: req.presence, distanceM: req.distanceM },
+        },
       );
       await m.update(
         VehicleHandoverRequest,
@@ -791,7 +842,12 @@ export class VehicleAssignmentService {
     vehicle: Vehicle,
     driverId: string,
     actorId: string,
-    meta: { source: AssignmentSource; reason?: string | null },
+    meta: {
+      source: AssignmentSource;
+      reason?: string | null;
+      /** Olish paytidagi joy tekshiruvi (iz); rahbar biriktirganda yo'q. */
+      check?: { status: string; distanceM: number | null };
+    },
   ) {
     const driver = await m.findOne(User, {
       where: { id: driverId, companyId, role: UserRole.DRIVER, isActive: true },
@@ -822,6 +878,8 @@ export class VehicleAssignmentService {
       startedById: actorId,
       source: meta.source,
       reason: meta.reason ?? null,
+      startCheck: meta.check?.status ?? null,
+      startDistanceM: meta.check?.distanceM ?? null,
     });
   }
 
@@ -874,14 +932,108 @@ export class VehicleAssignmentService {
     return vehicle;
   }
 
-  /** Tracker o'rnatilgan va joy yuborgan bo'lsa — mashinaning oxirgi joyi. */
+  /**
+   * Tracker o'rnatilgan va joy yuborgan bo'lsa — mashinaning oxirgi joyi.
+   * `stale` — tracker jim: nuqta «mashina shu yerda» isboti emas.
+   */
   private async trackerPosition(m: EntityManager, vehicle: Vehicle) {
     if (vehicle.lastLat == null || vehicle.lastLng == null) return null;
     const tracker = await m.findOne(VehicleTracker, {
       where: { vehicleId: vehicle.id, removedAt: IsNull() },
-      select: ['id'],
+      select: ['id', 'offlineSince', 'lastMessageAt'],
     });
-    return tracker ? { lat: vehicle.lastLat, lng: vehicle.lastLng } : null;
+    if (!tracker) return null;
+    return {
+      lat: vehicle.lastLat,
+      lng: vehicle.lastLng,
+      stale: trackerIsStale(
+        {
+          offlineSince: tracker.offlineSince,
+          lastMessageAt: tracker.lastMessageAt,
+          lastFixAt: vehicle.lastFixAt,
+        },
+        new Date(),
+      ),
+    };
+  }
+
+  /**
+   * Hozirgi mashinani qoldirib ketish to'siladimi (`leaveBlock`). Shu
+   * mashinaning o'zini qayta tanlash — qoldirish emas.
+   */
+  private async leaveCheck(
+    companyId: string,
+    userId: string,
+    nextVehicleId: string | null,
+  ): Promise<(PickOutcome & { status: 'blocked' }) | null> {
+    const open = await this.assignmentRepo.findOne({
+      where: { companyId, driverId: userId, endedAt: IsNull() },
+      select: ['id', 'vehicleId'],
+    });
+    if (!open || open.vehicleId === nextVehicleId) return null;
+    const road = (await this.orderQuery.driverRoadOrders(userId)).length;
+    if (!leaveBlock({ holdsVehicle: true, roadOrders: road })) return null;
+    return {
+      status: 'blocked',
+      block: 'roadOrders',
+      distanceM: null,
+      holderName: null,
+      defaultDriverName: null,
+      roadOrders: road,
+    };
+  }
+
+  /**
+   * Topshirish joyi: tracker ishlayotgan bo'lsa — mashinaning o'z nuqtasi
+   * (mashina qayerda qoldi), aks holda haydovchi telefoni (aniq bo'lsa).
+   * Bazaga nisbatan masofa — «bazaga qaytmadi» bilan bir qoida.
+   */
+  private async shiftEnd(
+    companyId: string,
+    vehicle: Vehicle,
+    location: DriverLocation,
+  ): Promise<ShiftEnd> {
+    const tracker = await this.trackerPosition(
+      this.assignmentRepo.manager,
+      vehicle,
+    );
+    const phone = toPoint(location);
+    const point =
+      tracker && !tracker.stale
+        ? { lat: tracker.lat, lng: tracker.lng, source: 'tracker' as const }
+        : phone &&
+            (phone.accuracy == null ||
+              phone.accuracy <= PRESENCE_MAX_ACCURACY_M)
+          ? { lat: phone.lat, lng: phone.lng, source: 'phone' as const }
+          : null;
+    if (!point)
+      return { endSource: 'none', endLat: null, endLng: null, endAwayM: null };
+    return {
+      endSource: point.source,
+      endLat: point.lat,
+      endLng: point.lng,
+      endAwayM: await this.zones.awayFromBase(companyId, point),
+    };
+  }
+
+  /** Haydovchining hozirgi navbatini o'zi yopadi — joyi bilan (iz). */
+  private async closeOwnShift(
+    m: EntityManager,
+    companyId: string,
+    userId: string,
+    location: DriverLocation,
+  ) {
+    const open = await m.findOne(VehicleAssignment, {
+      where: { companyId, driverId: userId, endedAt: IsNull() },
+      relations: { vehicle: true },
+    });
+    if (!open?.vehicle) return;
+    const end = await this.shiftEnd(companyId, open.vehicle, location);
+    await m.update(
+      VehicleAssignment,
+      { id: open.id, endedAt: IsNull() },
+      { endedAt: new Date(), endedById: userId, ...end },
+    );
   }
 
   private markAnswered(m: EntityManager, companyId: string, userId: string) {

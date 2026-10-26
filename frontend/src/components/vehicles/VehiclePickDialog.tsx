@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Car, Check, Footprints, KeyRound, Loader2, Star } from "lucide-react";
 import {
+  blockAllowsRequest,
   minutesLeft,
   needsRequest,
   orderPickOptions,
@@ -85,7 +86,11 @@ export function VehiclePickDialog({
   const selected = options.find((v) => v.id === choice) ?? null;
   const kind: PickKind | null = selected ? pickKind(selected, currentId) : null;
   const blockedHere = blocked && blocked.vehicleId === choice ? blocked : null;
-  const requestMode = Boolean(kind && (needsRequest(kind) || blockedHere));
+  // Yo'ldagi buyurtma to'sig'ini so'rov yechmaydi — buyurtmani yakunlash kerak.
+  const hardBlocked = Boolean(blockedHere && !blockAllowsRequest(blockedHere.block));
+  const requestMode = Boolean(
+    kind && (needsRequest(kind) || (blockedHere && !hardBlocked)),
+  );
   const busy = pick.isPending || request.isPending || locating;
   const outgoing = state.outgoing ?? null;
 
@@ -107,8 +112,16 @@ export function VehiclePickDialog({
   const submit = async () => {
     if (choice === NONE) {
       pick.mutate(
-        { vehicleId: null, location: null },
-        { onSuccess: () => onOpenChange(false) },
+        { vehicleId: null, location: await getDriverLocation(8_000) },
+        {
+          onSuccess: (data) => {
+            if (data.outcome?.status === "blocked") {
+              setBlocked({ ...data.outcome, vehicleId: NONE });
+              return;
+            }
+            onOpenChange(false);
+          },
+        },
       );
       return;
     }
@@ -258,7 +271,11 @@ export function VehiclePickDialog({
           >
             {dismissLabel}
           </Button>
-          <Button type="button" onClick={() => void submit()} disabled={busy}>
+          <Button
+            type="button"
+            onClick={() => void submit()}
+            disabled={busy || hardBlocked}
+          >
             {busy && <Loader2 className="size-4 animate-spin" />}
             {primaryLabel}
           </Button>

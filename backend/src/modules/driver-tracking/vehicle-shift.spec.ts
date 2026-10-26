@@ -18,7 +18,7 @@ describe('mashina navbatini yopish — bitta joyda', () => {
 
   it('«Topshirish» ham o‘sha funksiyadan', () => {
     const src = read('driver-tracking/vehicle-assignment.service.ts');
-    const release = src.slice(src.indexOf('async release('), src.indexOf('async release(') + 400);
+    const release = src.slice(src.indexOf('async release('), src.indexOf('async cancelRequest('));
     expect(release).toContain('closeOpenVehicleShift(');
   });
 });

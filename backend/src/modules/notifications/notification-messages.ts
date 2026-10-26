@@ -225,6 +225,7 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'vehicle_handover_request',
   'vehicle_handover_request_far',
   'vehicle_handover_request_noloc',
+  'vehicle_handover_request_stale',
   'vehicle_handover_approved',
   'vehicle_handover_rejected',
   'vehicle_handover_expired',
@@ -232,6 +233,7 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'vehicle_taken',
   'vehicle_taken_released',
   'vehicle_driver_conflict',
+  'vehicle_released_away',
   // Dvigatelni masofadan bloklash / yoqish (huquq egalari + haydovchiga)
   'vehicle_engine_stopped',
   'vehicle_engine_stopped_sms',

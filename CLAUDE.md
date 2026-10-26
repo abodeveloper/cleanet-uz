@@ -4391,6 +4391,23 @@ almashtirardi. Endi (Samsara / Wialon / Fleetio naqshi, kelishilgan):
   «bazaga qaytmadi» ro'yxatiga kirmaydi; kechki yurish shu haydovchiga
   yoziladi. «Topshirish» (`explicit`) — har doim yopadi. Belgilanmagan
   mashina uyga olib ketilsa — kechqurun «bazaga qaytmadi» signali (to'g'ri).
+- **Jim trackerning eski nuqtasi isbot EMAS** (`trackerIsStale`: 30 daqiqadan
+  ortiq oflayn yoki 3 soat xabarsiz) — `presence = 'stale'`, blok
+  `trackerStale`, so'rov bilan. Mezon nuqta yoshi emas, tracker ALOQASI:
+  onlayn tracker turgan mashinada kam yuboradi va bu normal.
+- **Yo'ldagi buyurtma bilan mashinani qoldirib bo'lmaydi** (`leaveBlock`):
+  «Topshirish», «Mashinasiz» va boshqa mashinaga o'tish/so'rov — gilam shu
+  mashinada. Blok `roadOrders` so'rov bilan yechilmaydi (`blockAllowsRequest`);
+  chiqish — buyurtmani yakunlash yoki rahbar almashtirishi. Davomatdagi
+  «Ishdan ketdim» bunga bo'ysunmaydi.
+- **Navbat IZI** (`vehicle_assignments`: `start_check`, `start_distance_m`,
+  `end_source`, `end_lat/lng`, `end_away_m`, migratsiya `1792890000000`):
+  olishdagi joy tekshiruvi (`skipped` — trackersiz, tekshirilmagan) va
+  topshirish joyi (tracker, bo'lmasa telefon; bazadan masofa —
+  `VehicleZoneService.awayFromBase`). Bazadan tashqarida topshirish —
+  `vehicle_released_away` («muammo», `VEHICLE_MANAGE`; «kechasi uyda»
+  mashinada yo'q). «Kim haydadi» qatorida iz chip bo'lib (`shiftTrace`, web
+  va mobil): shubhali — sariq, qolgani so'nik.
 - Ekranda: haydovchi — `VehiclePickDialog` / `VehiclePickSheet` (o'zi
   oladigan → «Olish», band/begona → «So'rov yuborish» + izoh, to'silsa
   sababi) va «Mashinam» da yuborgan so'rovi va unga kelganlar («Berdim» /

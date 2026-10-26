@@ -314,6 +314,15 @@ export interface VehicleDayHistory {
     /** Bo'sh — hozir ham haydayapti. */
     to: string | null;
     distanceKm: number;
+    /** Iz (eski serverda yo'q): qanday olingan va olish paytidagi joy tekshiruvi. */
+    source?: 'self' | 'request' | 'manager' | null;
+    startCheck?: VehiclePresence | null;
+    startDistanceM?: number | null;
+    /** Haydovchi o'zi topshirganda: joy manbai va bazadan masofa (0 — baza ichida). */
+    endSource?: 'tracker' | 'phone' | 'none' | null;
+    endAwayM?: number | null;
+    endLat?: number | null;
+    endLng?: number | null;
   }[];
   /** Hech kim belgilanmagan paytda yurilgan masofa. */
   unassignedKm: number;
@@ -396,7 +405,7 @@ export interface VehicleHandoverRequest {
   requester: { id: string; name: string };
   /** Nega o'zi ololmadi. */
   block: VehiclePickBlock;
-  presence: 'ok' | 'far' | 'unknown' | 'skipped';
+  presence: VehiclePresence;
   distanceM: number | null;
   note: string | null;
   createdAt: string;
@@ -405,8 +414,15 @@ export interface VehicleHandoverRequest {
   holderRoadOrders: number;
 }
 
-/** `occupied` — boshqada; `foreign` — doimiy haydovchisi boshqa; `far` / `noLocation` — joy. */
-export type VehiclePickBlock = 'occupied' | 'foreign' | 'far' | 'noLocation';
+/** Olish paytidagi joy tekshiruvi; `skipped` — trackersiz, `stale` — tracker jim. */
+export type VehiclePresence = 'ok' | 'far' | 'unknown' | 'skipped' | 'stale';
+
+/**
+ * `occupied` — boshqada; `foreign` — doimiy haydovchisi boshqa; `far` /
+ * `noLocation` — joy; `trackerStale` — tracker jim; `roadOrders` — yo'ldagi
+ * buyurtma bilan hozirgi mashinani qoldirib bo'lmaydi.
+ */
+export type VehiclePickBlock = 'occupied' | 'foreign' | 'far' | 'noLocation' | 'trackerStale' | 'roadOrders';
 
 export type VehiclePickOutcome =
   | { status: 'taken' | 'released' | 'requested' }
@@ -416,6 +432,7 @@ export type VehiclePickOutcome =
       distanceM: number | null;
       holderName: string | null;
       defaultDriverName: string | null;
+      roadOrders?: number;
     };
 
 export interface MyVehicleState {

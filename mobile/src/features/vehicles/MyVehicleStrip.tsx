@@ -12,6 +12,7 @@ import { Button, Card, Text } from '~/components/ui';
 import { useTranslation } from '~/i18n';
 import { useThemeColors } from '~/theme/ThemeProvider';
 import { IncomingRequestCard } from './IncomingRequestCard';
+import { getDriverLocation } from './driver-location';
 import { PlateNumber } from './PlateNumber';
 import { VehiclePickSheet } from './VehiclePickSheet';
 
@@ -28,6 +29,16 @@ export function MyVehicleStrip() {
   const release = useReleaseMyVehicle();
   const cancel = useCancelVehicleRequest();
   const [picking, setPicking] = useState(false);
+  const [locating, setLocating] = useState(false);
+  // Topshirish joyi izda qolsin — trackersiz mashinada telefon joyi olinadi.
+  const releaseHere = async () => {
+    setLocating(true);
+    try {
+      release.mutate(await getDriverLocation(8_000));
+    } finally {
+      setLocating(false);
+    }
+  };
   if (!data || data.vehicles.length === 0) return null;
   const current = data.current;
   const outgoing = data.outgoing ?? null;
@@ -79,8 +90,8 @@ export function MyVehicleStrip() {
               size="sm"
               variant="outline"
               className="flex-1"
-              onPress={() => release.mutate()}
-              loading={release.isPending}
+              onPress={() => void releaseHere()}
+              loading={release.isPending || locating}
               label={t('vehicles.mine.release')}
             />
           ) : null}

@@ -648,6 +648,15 @@ export class VehicleTrackingService {
         from: seg.from.toISOString(),
         to: seg.to?.toISOString() ?? null,
         distanceKm: seg.distanceKm,
+        // Iz: qanday olingan (o'zi / so'rov / rahbar), joy tekshiruvi va
+        // haydovchi o'zi topshirgan bo'lsa — qayerda (bazadan masofa).
+        source: seg.span.source,
+        startCheck: seg.span.startCheck,
+        startDistanceM: seg.span.startDistanceM,
+        endSource: seg.span.endSource,
+        endAwayM: seg.span.endAwayM,
+        endLat: seg.span.endLat,
+        endLng: seg.span.endLng,
       })),
       unassignedKm: split.unassignedKm,
       // Yurgan / salt turgan / dvigatel vaqti (daqiqa) va to'xtashlar — nuqtalardan.

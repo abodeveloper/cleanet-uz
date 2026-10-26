@@ -59,6 +59,7 @@ import {
   kmText,
   minutesSince,
   shiftDay,
+  shiftTrace,
   tashkentHm,
   useAssignVehicleDriver,
   useDriversLive,
@@ -71,6 +72,7 @@ import {
   vehicleStatus,
   type TimelineItem,
   type Vehicle,
+  type VehicleDayHistory,
   formatPlate,
 } from '@/modules/driver-tracking';
 import { useCompanyAllowedActions, useCompanyPermissions } from '@/modules/companies/hooks/useCompanyBranding';
@@ -99,6 +101,7 @@ import { MapLegend } from '~/features/vehicles/MapLegend';
 import { RoutePlaybackControls } from '~/features/vehicles/RoutePlaybackControls';
 import { VEHICLE_COLOR } from '~/features/vehicles/vehicle-colors';
 import { useFormatDate, useTranslation } from '~/i18n';
+import { cn } from '~/lib/utils';
 import { canAccessVehicles, canControlVehicleEngine, canManageVehicles } from '~/lib/role-access';
 import { VehicleEngineCard } from '~/features/vehicles/VehicleEngineCard';
 import { useCurrentRole } from '~/stores/auth-store';
@@ -842,21 +845,47 @@ function ShiftsCard({
   shifts,
   unassignedKm,
 }: {
-  shifts: { driverId: string; driverName: string; from: string; to: string | null; distanceKm: number }[];
+  shifts: VehicleDayHistory['drivers'];
   unassignedKm: number;
 }) {
   const { t } = useTranslation();
+  const colors = useThemeColors();
   if (shifts.length === 0 && unassignedKm <= 0) return null;
   return (
     <Card className="gap-1">
       <CardHeader title={t('vehicles.todayDrivers')} />
-      {shifts.map((s) => (
-        <StatRow
-          key={`${s.driverId}-${s.from}`}
-          label={`${s.driverName} · ${tashkentHm(s.from)}–${s.to ? tashkentHm(s.to) : t('vehicles.now')}`}
-          value={kmText(s.distanceKm)}
-        />
-      ))}
+      {shifts.map((s) => {
+        // Iz: qanday olingan va qayerda topshirilgan (web bilan bitta funksiya).
+        const trace = shiftTrace(t, s);
+        return (
+          <View key={`${s.driverId}-${s.from}`}>
+            <StatRow
+              label={`${s.driverName} · ${tashkentHm(s.from)}–${s.to ? tashkentHm(s.to) : t('vehicles.now')}`}
+              value={kmText(s.distanceKm)}
+            />
+            {trace.length ? (
+              <View className="-mt-1 mb-1 flex-row flex-wrap gap-1">
+                {trace.map((l) => (
+                  <View
+                    key={l.text}
+                    className={cn(
+                      'flex-row items-center gap-1 rounded-md px-1.5 py-0.5',
+                      l.tone === 'warn' ? 'bg-warning/10' : 'bg-muted',
+                    )}
+                  >
+                    {l.tone === 'warn' ? (
+                      <View className="size-1.5 rounded-full" style={{ backgroundColor: colors.warning }} />
+                    ) : null}
+                    <Text className={cn('text-[11px] font-medium', l.tone === 'warn' ? 'text-warning' : 'text-muted-foreground')}>
+                      {l.text}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+          </View>
+        );
+      })}
       {unassignedKm > 0 ? (
         // Haydovchisiz yurish — nazorat signali, izohi bilan (yolg'iz «belgilanmagan paytda» tushunarsiz edi).
         <Callout

@@ -435,11 +435,14 @@ export class VehiclesController {
     return this.assignments.request(user.userId, dto.vehicleId, dto, dto.note ?? null);
   }
 
-  /** Haydovchi: «Mashinani topshirdim». */
+  /**
+   * Haydovchi: «Mashinani topshirdim». Telefon joyi ixtiyoriy (eski mijoz
+   * yubormaydi) — trackerli mashinada joy trackerdan olinadi.
+   */
   @Post('mine/release')
   @Roles(UserRole.DRIVER)
-  releaseMine(@CurrentUser() user: AuthUser) {
-    return this.assignments.release(user.userId);
+  releaseMine(@CurrentUser() user: AuthUser, @Body() dto: DriverLocationDto) {
+    return this.assignments.release(user.userId, dto);
   }
 
   @Post('requests/:requestId/cancel')

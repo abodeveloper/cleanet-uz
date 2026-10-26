@@ -65,6 +65,35 @@ export class VehicleAssignment {
   @Column({ name: 'end_reason', type: 'varchar', length: 200, nullable: true })
   endReason: string | null;
 
+  /**
+   * Olish paytidagi joy tekshiruvi (`presenceCheck`): `ok` / `far` / `unknown`
+   * / `skipped` (trackersiz — tekshirilmagan) / `stale` (tracker jim). Rahbar
+   * biriktirganda bo'sh — u yerda joy savoli yo'q.
+   */
+  @Column({ name: 'start_check', type: 'varchar', length: 8, nullable: true })
+  startCheck: string | null;
+
+  /** Olish paytida haydovchi telefonidan mashinagacha, metr. */
+  @Column({ name: 'start_distance_m', type: 'int', nullable: true })
+  startDistanceM: number | null;
+
+  /**
+   * Haydovchi o'zi topshirganda joy qayerdan olindi: `tracker` / `phone` /
+   * `none` (aniqlanmadi). Boshqa yo'l bilan yopilgan navbatda bo'sh.
+   */
+  @Column({ name: 'end_source', type: 'varchar', length: 8, nullable: true })
+  endSource: string | null;
+
+  @Column({ name: 'end_lat', type: 'double precision', nullable: true })
+  endLat: number | null;
+
+  @Column({ name: 'end_lng', type: 'double precision', nullable: true })
+  endLng: number | null;
+
+  /** Topshirish joyi eng yaqin baza chegarasidan, metr (0 — baza ichida, bo'sh — hukm yo'q). */
+  @Column({ name: 'end_away_m', type: 'int', nullable: true })
+  endAwayM: number | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 }

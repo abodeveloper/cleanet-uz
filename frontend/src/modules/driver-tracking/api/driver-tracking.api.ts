@@ -140,9 +140,9 @@ export const driverTrackingApi = {
   cancelVehicleRequest: (id: string) =>
     api.post<MyVehicleState>(`/vehicles/requests/${id}/cancel`).then((r) => r.data),
 
-  /** Haydovchi: «Mashinani topshirdim». */
-  releaseMyVehicle: () =>
-    api.post<MyVehicleState>('/vehicles/mine/release').then((r) => r.data),
+  /** Haydovchi: «Mashinani topshirdim» — joy topshirish izi uchun (bo'lmasa trackerdan). */
+  releaseMyVehicle: (location: DriverLocation | null = null) =>
+    api.post<MyVehicleState>('/vehicles/mine/release', location ?? {}).then((r) => r.data),
 
 
   /** Joy nomlari (qishloq, mahalla) — server keshidan, yo'g'i fonda so'raladi. */

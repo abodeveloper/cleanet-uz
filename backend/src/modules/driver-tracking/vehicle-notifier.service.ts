@@ -320,13 +320,17 @@ export class VehicleNotifier {
         ? 'vehicle_handover_request_far'
         : req.block === 'noLocation'
           ? 'vehicle_handover_request_noloc'
-          : 'vehicle_handover_request';
+          : req.block === 'trackerStale'
+            ? 'vehicle_handover_request_stale'
+            : 'vehicle_handover_request';
     const reasonUz =
       req.block === 'far'
         ? `Mashinadan ${distance} uzoqda`
         : req.block === 'noLocation'
           ? 'Joyi aniqlanmadi'
-          : null;
+          : req.block === 'trackerStale'
+            ? 'Mashina trackeri jim — joyni tekshirib bo‘lmadi'
+            : null;
     const base = {
       type: 'vehicle_handover_request',
       title: `${who} mashina so‘rayapti`,
@@ -410,6 +414,38 @@ export class VehicleNotifier {
         },
       },
       actorId,
+    );
+  }
+
+  /**
+   * Haydovchi mashinani bazadan TASHQARIDA topshirdi. Mashina endi «bo'sh»
+   * ko'rinadi va uni keyingi odam so'ramasdan oladi — qayerda qolgani
+   * rahbarga ma'lum bo'lsin. «Muammo» darajasi (kuzatuvchi): odatda bu
+   * hamkasbga yo'lda berish, lekin shaxsiy ishga olib ketish ham bo'lishi mumkin.
+   */
+  async releasedAway(companyId: string, vehicle: VehicleRef, driverId: string, awayM: number) {
+    const driver = await this.person(companyId, driverId);
+    const label = vehicleLabel(vehicle);
+    const distance =
+      awayM < 1000 ? `${Math.round(awayM / 10) * 10} m` : `${(awayM / 1000).toFixed(1).replace('.', ',')} km`;
+    const who = driver ? actorLabelUz(driver.role, driver.fullName) : 'Haydovchi';
+    await this.send(
+      companyId,
+      await this.managers(companyId, driverId),
+      {
+        type: 'vehicle_released_away',
+        watch: true,
+        title: `${who} mashinani bazadan tashqarida topshirdi`,
+        body: [`Mashina: ${label}`, `Bazadan ${distance} uzoqda`].join(' · '),
+        data: {
+          msg: 'vehicle_released_away',
+          url: `/vehicles/${vehicle.id}`,
+          vehicle: label,
+          distance,
+          ...(driver ? employeeData(driver) : {}),
+        },
+      },
+      driverId,
     );
   }
 

@@ -64,6 +64,7 @@ export {
   type SpeedBand,
 } from './utils/route-style';
 export {
+  blockAllowsRequest,
   minutesLeft,
   needsRequest,
   orderPickOptions,
@@ -71,7 +72,9 @@ export {
   pickKind,
   pickKindText,
   requestReasonText,
+  shiftTrace,
   type PickKind,
+  type ShiftTraceLine,
 } from './utils/vehicle-handover';
 export { shiftMonth, vehicleReportVerdict } from './utils/vehicle-report';
 export { agoText, kmText, matchesVehicleFilter, vehicleDurationText, vehicleStatus } from './utils/vehicle-status';

@@ -10,7 +10,9 @@ import {
   UserRound,
 } from "lucide-react";
 import {
+  shiftTrace,
   useVehicleRequests,
+  type ShiftTraceLine,
   type Vehicle,
   type VehicleDayHistory,
 } from "@/modules/driver-tracking";
@@ -231,6 +233,7 @@ export function VehicleShiftList({
               <span className="block text-xs tabular-nums text-muted-foreground">
                 {hm(s.from)} – {s.to ? hm(s.to) : t("vehicles.now")}
               </span>
+              <ShiftTrace lines={shiftTrace(t, s)} />
             </span>
             <span className="shrink-0 text-sm font-semibold tabular-nums">
               {km(s.distanceKm)}
@@ -257,5 +260,33 @@ export function VehicleShiftList({
         ) : null}
       </ul>
     </div>
+  );
+}
+
+/**
+ * Navbat izi — qanday olingan va qayerda topshirilgan. Shubhalisi sariq
+ * nuqta bilan, qolgani so'nik: qator o'qilganda ko'z avval shubhaga tushsin.
+ */
+function ShiftTrace({ lines }: { lines: ShiftTraceLine[] }) {
+  if (lines.length === 0) return null;
+  return (
+    <span className="mt-1 flex flex-wrap gap-1">
+      {lines.map((l) => (
+        <span
+          key={l.text}
+          className={cn(
+            "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium",
+            l.tone === "warn"
+              ? "bg-amber-500/10 text-amber-700 dark:text-amber-400"
+              : "bg-muted text-muted-foreground",
+          )}
+        >
+          {l.tone === "warn" ? (
+            <span className="size-1.5 rounded-full bg-amber-500" />
+          ) : null}
+          {l.text}
+        </span>
+      ))}
+    </span>
   );
 }

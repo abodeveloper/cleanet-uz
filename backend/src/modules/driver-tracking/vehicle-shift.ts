@@ -3,6 +3,14 @@ import { User } from '../../entities/user.entity';
 import { VehicleAssignment } from '../../entities/vehicle-assignment.entity';
 import { closesAtDayEnd } from './vehicle-assignment-rules';
 
+/** Haydovchi o'zi topshirgan joy — navbat qatoriga yoziladi. */
+export interface ShiftEnd {
+  endSource: 'tracker' | 'phone' | 'none';
+  endLat: number | null;
+  endLng: number | null;
+  endAwayM: number | null;
+}
+
 /**
  * Haydovchining OCHIQ mashina navbatini yopadi — «Mashinani topshirdim»
  * va davomatdagi «Ishdan ketdim» bitta qoidadan o'tadi.
@@ -27,6 +35,8 @@ export async function closeOpenVehicleShift(
    * «Topshirish» (`explicit`) — har doim yopiladi: odam o'zi topshiryapti.
    */
   mode: 'explicit' | 'dayEnd' = 'explicit',
+  /** «Topshirish» da — topshirish joyi (iz, `ShiftEnd`). */
+  end: ShiftEnd | null = null,
 ): Promise<boolean> {
   if (mode === 'dayEnd') {
     const open = await m.findOne(VehicleAssignment, {
@@ -38,7 +48,7 @@ export async function closeOpenVehicleShift(
   const res = await m.update(
     VehicleAssignment,
     { companyId, driverId, endedAt: IsNull() },
-    { endedAt: at, endedById: actorId },
+    { endedAt: at, endedById: actorId, ...(end ?? {}) },
   );
   if (!res.affected) return false;
   await m.update(User, { id: driverId, companyId }, { vehicleAnsweredOn: null });

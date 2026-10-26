@@ -64,6 +64,7 @@ export const WATCH_LEVEL_BY_TYPE: Readonly<Record<string, WatchLevel>> = {
   vehicle_offline: 'problem',
   vehicle_overspeed: 'problem',
   vehicle_driver_conflict: 'problem',
+  vehicle_released_away: 'problem',
   // Ertalabki tahlil — ish talab qiladigan muammolar ro'yxati, lekin qaror
   // emas: rahbar uni o'zi uchun o'chira olsin.
   business_health_daily: 'problem',

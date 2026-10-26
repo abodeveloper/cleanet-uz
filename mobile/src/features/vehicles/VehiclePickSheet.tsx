@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import {
+  blockAllowsRequest,
   minutesLeft,
   needsRequest,
   orderPickOptions,
@@ -66,7 +67,9 @@ export function VehiclePickSheet({
   const selected = options.find((v) => v.id === choice) ?? null;
   const kind: PickKind | null = selected ? pickKind(selected, currentId) : null;
   const blockedHere = blocked && blocked.vehicleId === choice ? blocked : null;
-  const requestMode = Boolean(kind && (needsRequest(kind) || blockedHere));
+  // Yo'ldagi buyurtma to'sig'ini so'rov yechmaydi — buyurtmani yakunlash kerak.
+  const hardBlocked = Boolean(blockedHere && !blockAllowsRequest(blockedHere.block));
+  const requestMode = Boolean(kind && (needsRequest(kind) || (blockedHere && !hardBlocked)));
   const busy = pick.isPending || request.isPending || locating;
   const outgoing = state.outgoing ?? null;
 
@@ -77,7 +80,22 @@ export function VehiclePickSheet({
 
   const submit = async () => {
     if (choice === NONE) {
-      pick.mutate({ vehicleId: null, location: null }, { onSuccess: done });
+      setLocating(true);
+      const here = await getDriverLocation(8_000);
+      setLocating(false);
+      pick.mutate(
+        { vehicleId: null, location: here },
+        {
+          onSuccess: (data) => {
+            if (data.outcome?.status === 'blocked') {
+              void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+              setBlocked({ ...data.outcome, vehicleId: NONE });
+              return;
+            }
+            done();
+          },
+        },
+      );
       return;
     }
     if (!selected || kind === 'current') {
@@ -129,7 +147,13 @@ export function VehiclePickSheet({
       footer={
         <View className="flex-row gap-2">
           <Button variant="outline" className="flex-1" onPress={onClose} disabled={busy} label={dismissLabel} />
-          <Button className="flex-1" onPress={() => void submit()} loading={busy} label={primaryLabel} />
+          <Button
+            className="flex-1"
+            onPress={() => void submit()}
+            loading={busy}
+            disabled={hardBlocked}
+            label={primaryLabel}
+          />
         </View>
       }
     >

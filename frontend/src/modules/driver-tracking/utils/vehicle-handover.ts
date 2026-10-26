@@ -1,4 +1,4 @@
-import type { MyVehicleState, VehiclePickBlock, VehicleHandoverRequest } from '../types';
+import type { MyVehicleState, VehicleDayHistory, VehiclePickBlock, VehicleHandoverRequest } from '../types';
 import { visitDistanceText } from './order-visit';
 
 type T = (key: string, params?: Record<string, string | number>) => string;
@@ -57,7 +57,12 @@ export function pickKindText(t: T, v: PickVehicle, kind: PickKind): string {
 export function pickBlockText(
   t: T,
   block: VehiclePickBlock,
-  extra: { distanceM?: number | null; holderName?: string | null; defaultDriverName?: string | null },
+  extra: {
+    distanceM?: number | null;
+    holderName?: string | null;
+    defaultDriverName?: string | null;
+    roadOrders?: number;
+  },
 ): string {
   switch (block) {
     case 'occupied':
@@ -68,9 +73,50 @@ export function pickBlockText(
       return t('vehicles.handover.block.far', {
         distance: extra.distanceM != null ? visitDistanceText(extra.distanceM) : '—',
       });
+    case 'trackerStale':
+      return t('vehicles.handover.block.trackerStale');
+    case 'roadOrders':
+      return t('vehicles.handover.block.roadOrders', { count: extra.roadOrders ?? 0 });
     default:
       return t('vehicles.handover.block.noLocation');
   }
+}
+
+/** Bu to'siqni so'rov bilan yechib bo'ladimi (`roadOrders` — yo'q: buyurtmani yakunlash kerak). */
+export const blockAllowsRequest = (block: VehiclePickBlock) => block !== 'roadOrders';
+
+export type ShiftTraceLine = { text: string; tone: 'muted' | 'warn' };
+
+/**
+ * «Kim haydadi» qatorining izi (web va mobil): qanday olingan va qayerda
+ * topshirilgan. Ilgari faqat vaqt va km bor edi — haydovchi mashinani
+ * uyidan «meniki» qilganmi yoki bazadan tashqarida qoldirganmi, bilinmasdi.
+ * Faqat ma'lumot BOR narsa aytiladi; tekshiruvdan o'tgani (`ok`, bazada)
+ * so'nik, shubhalisi sariq.
+ */
+export function shiftTrace(t: T, s: VehicleDayHistory['drivers'][number]): ShiftTraceLine[] {
+  const out: ShiftTraceLine[] = [];
+  if (s.source) out.push({ text: t(`vehicles.assign.source.${s.source}`), tone: 'muted' });
+  const distance = s.startDistanceM != null ? visitDistanceText(s.startDistanceM) : null;
+  if (s.startCheck === 'skipped' && s.source === 'self') {
+    out.push({ text: t('vehicles.shift.trace.unchecked'), tone: 'warn' });
+  } else if (s.startCheck === 'stale') {
+    out.push({ text: t('vehicles.shift.trace.stale'), tone: 'warn' });
+  } else if (s.startCheck === 'far' && distance) {
+    out.push({ text: t('vehicles.shift.trace.far', { distance }), tone: 'warn' });
+  } else if (s.startCheck === 'unknown') {
+    out.push({ text: t('vehicles.shift.trace.noLocation'), tone: 'warn' });
+  }
+  if (s.endSource === 'none') {
+    out.push({ text: t('vehicles.shift.trace.endUnknown'), tone: 'warn' });
+  } else if (s.endSource && s.endAwayM != null) {
+    out.push(
+      s.endAwayM > 0
+        ? { text: t('vehicles.shift.trace.endAway', { distance: visitDistanceText(s.endAwayM) }), tone: 'warn' }
+        : { text: t('vehicles.shift.trace.endBase'), tone: 'muted' },
+    );
+  }
+  return out;
 }
 
 /** So'rov kartasidagi sabab (tasdiqlovchiga): faqat joy bo'yicha gapiradi — band/begona aniq. */
@@ -79,6 +125,7 @@ export function requestReasonText(t: T, r: VehicleHandoverRequest): string | nul
     return t('vehicles.handover.reason.far', { distance: visitDistanceText(r.distanceM) });
   }
   if (r.block === 'noLocation') return t('vehicles.handover.reason.noLocation');
+  if (r.block === 'trackerStale') return t('vehicles.handover.reason.trackerStale');
   return null;
 }
 
