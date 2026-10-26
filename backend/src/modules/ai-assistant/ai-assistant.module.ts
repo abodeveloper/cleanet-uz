@@ -18,6 +18,8 @@ import { AnthropicClient } from './llm/anthropic.client';
 import { LlmClient } from './llm/llm.client';
 import { AiUsageService } from './llm/ai-usage.service';
 import { AiUsageDay } from '../../entities/ai-usage-day.entity';
+import { BusinessDayStat } from '../../entities/business-day-stat.entity';
+import { BusinessStatsService } from './analytics/business-stats.service';
 import { KnowledgeRetrieverService } from './knowledge-retriever.service';
 import { CompanyRulesRetrieverService } from './company-rules-retriever.service';
 import { AssistantDataToolsService } from './tools/assistant-data-tools.service';
@@ -72,6 +74,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     TypeOrmModule.forFeature([
       AiAssistantLog,
       AiUsageDay,
+      BusinessDayStat,
       Company,
       User,
       NotificationReminder,
@@ -88,6 +91,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     AnthropicClient,
     LlmClient,
     AiUsageService,
+    BusinessStatsService,
     KnowledgeRetrieverService,
     CompanyRulesRetrieverService,
     AssistantDataToolsService,
