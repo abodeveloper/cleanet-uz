@@ -14,6 +14,10 @@ import { AiAssistantService } from './ai-assistant.service';
 import { AiAssistantLogService } from './ai-assistant-log.service';
 import { AssistantAnswerCacheService } from './assistant-answer-cache.service';
 import { GeminiClient } from './gemini.client';
+import { AnthropicClient } from './llm/anthropic.client';
+import { LlmClient } from './llm/llm.client';
+import { AiUsageService } from './llm/ai-usage.service';
+import { AiUsageDay } from '../../entities/ai-usage-day.entity';
 import { KnowledgeRetrieverService } from './knowledge-retriever.service';
 import { CompanyRulesRetrieverService } from './company-rules-retriever.service';
 import { AssistantDataToolsService } from './tools/assistant-data-tools.service';
@@ -67,6 +71,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     JwtModule.register({}),
     TypeOrmModule.forFeature([
       AiAssistantLog,
+      AiUsageDay,
       Company,
       User,
       NotificationReminder,
@@ -80,6 +85,9 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     AiAssistantLogService,
     AssistantAnswerCacheService,
     GeminiClient,
+    AnthropicClient,
+    LlmClient,
+    AiUsageService,
     KnowledgeRetrieverService,
     CompanyRulesRetrieverService,
     AssistantDataToolsService,

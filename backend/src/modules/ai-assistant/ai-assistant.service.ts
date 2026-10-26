@@ -8,6 +8,10 @@ import { PlatformSettingsService } from '../platform-settings/platform-settings.
 import type { AiAssistantLogsQueryDto } from './dto/ai-assistant-logs-query.dto';
 import { AskAssistantDto } from './dto/ask-assistant.dto';
 import { GeminiClient } from './gemini.client';
+import { LlmClient } from './llm/llm.client';
+import type { LlmConfig } from './llm/llm.types';
+import { AiUsageService } from './llm/ai-usage.service';
+import { currentLlmUsage, withLlmMeter } from './llm/llm-meter';
 import { formatKnowledgeContext } from './knowledge';
 import { KnowledgeRetrieverService } from './knowledge-retriever.service';
 import { CompanyRulesRetrieverService } from './company-rules-retriever.service';
@@ -46,6 +50,7 @@ export class AiAssistantService {
   constructor(
     private readonly platform: PlatformSettingsService,
     private readonly gemini: GeminiClient,
+    private readonly llm: LlmClient,
     private readonly retriever: KnowledgeRetrieverService,
     private readonly companyRules: CompanyRulesRetrieverService,
     private readonly logs: AiAssistantLogService,
@@ -53,14 +58,20 @@ export class AiAssistantService {
     private readonly actionService: AssistantActionService,
     private readonly dataTools: AssistantDataToolsService,
     private readonly answerCache: AssistantAnswerCacheService,
+    private readonly usage: AiUsageService,
   ) {}
 
-  async ask(dto: AskAssistantDto, user: AuthUser) {
+  /** Savolga ketgan hamma model chaqiruvi bitta hisoblagichda (`llm-meter`). */
+  ask(dto: AskAssistantDto, user: AuthUser) {
+    return withLlmMeter(() => this.answer(dto, user));
+  }
+
+  private async answer(dto: AskAssistantDto, user: AuthUser) {
     const askStarted = Date.now();
-    const config = await this.platform.getGeminiConfig();
-    if (!config.apiKey) {
+    const config = await this.platform.getLlmConfig();
+    if (!config) {
       throw new ServiceUnavailableException(
-        'AI yordamchi sozlanmagan. Super admin Gemini API kalitini kiritsin.',
+        'AI yordamchi sozlanmagan. Super admin AI provayder kalitini kiritsin.',
       );
     }
 
@@ -110,16 +121,13 @@ export class AiAssistantService {
       };
     }
 
+    // Chegara faqat modelga boradigan savolga — keshdan javob bepul.
+    await this.usage.assertWithinLimits(user);
+
     // Bilim qidiruvi va tool rejasi bir-biriga bog‘liq emas — parallel ketadi.
     const [retrieval, toolPlan, companyRules] = await Promise.all([
-      this.retriever.select(dto.pagePath, dto.message, config.apiKey),
-      this.toolPlanner.plan(
-        dto.message,
-        user,
-        config.apiKey,
-        config.model,
-        history,
-      ),
+      this.retriever.select(dto.pagePath, dto.message, config.geminiKey),
+      this.toolPlanner.plan(dto.message, user, config, history),
       // Korxonaning O'Z tartib-qoidalari — bilim bazasining uchinchi
       // qatlami. Rol bo'yicha filtrlangan: xodim boshqa bo'limning
       // qoidasidan javob olmasin.
@@ -127,7 +135,7 @@ export class AiAssistantService {
         user.companyId,
         user.role,
         dto.message,
-        config.apiKey,
+        config.geminiKey,
       ),
     ]);
     const sections = retrieval.sections;
@@ -143,7 +151,7 @@ export class AiAssistantService {
       toolResults = await this.drillDown(
         dto.message,
         user,
-        { apiKey: config.apiKey, model: config.model },
+        config,
         toolResults,
         askStarted,
       );
@@ -156,8 +164,7 @@ export class AiAssistantService {
       ? await this.actionService.propose({
           message: dto.message,
           user,
-          apiKey: config.apiKey,
-          model: config.model,
+          llm: config,
           history,
           toolResults,
         })
@@ -282,14 +289,16 @@ ${dto.message.trim()}
 
     const started = Date.now();
     try {
-      const result = await this.gemini.generateText({
-        apiKey: config.apiKey,
-        model: config.model,
+      const result = await this.llm.generateText({
+        llm: config,
         systemInstruction,
         userText,
         history,
         maxOutputTokens: isAnalysis ? 4096 : undefined,
       });
+
+      const spent = currentLlmUsage();
+      const costUsd = await this.usage.record(user, result.model, spent);
 
       await this.logs.logAsk({
         user,
@@ -298,6 +307,10 @@ ${dto.message.trim()}
         locale: dto.locale,
         success: true,
         model: result.model,
+        provider: result.provider,
+        inputTokens: spent?.inputTokens ?? null,
+        outputTokens: spent?.outputTokens ?? null,
+        costUsd,
         latencyMs: Date.now() - started,
         sources: [
           ...sections.map((s) => s.id),
@@ -376,7 +389,7 @@ ${dto.message.trim()}
   private async drillDown(
     message: string,
     user: AuthUser,
-    config: { apiKey: string; model: string },
+    config: LlmConfig,
     results: AssistantToolResult[],
     askStarted: number,
   ): Promise<AssistantToolResult[]> {
@@ -390,13 +403,7 @@ ${dto.message.trim()}
     let all = results;
     for (let round = 0; round < MAX_DRILL_ROUNDS; round += 1) {
       if (Date.now() - askStarted > DRILL_BUDGET_MS) break;
-      const next = await this.toolPlanner.followUp(
-        message,
-        user,
-        config.apiKey,
-        config.model,
-        all,
-      );
+      const next = await this.toolPlanner.followUp(message, user, config, all);
       if (next.length === 0) break;
       all = [...all, ...(await this.dataTools.executeAll(user, next))];
     }
@@ -426,10 +433,12 @@ ${dto.message.trim()}
       );
     }
 
+    // Ovozni matnga aylantirish faqat Gemini'da — Claude tanlangan bo'lsa
+    // ham Gemini kaliti kerak.
     const config = await this.platform.getGeminiConfig();
     if (!config.apiKey) {
       throw new ServiceUnavailableException(
-        'AI yordamchi sozlanmagan. Super admin Gemini API kalitini kiritsin.',
+        'Ovozli kiritish uchun Gemini API kaliti kerak. Super admin uni kiritsin.',
       );
     }
 
@@ -493,19 +502,21 @@ ${dto.message.trim()}
   }
 
   async testConnection() {
-    const config = await this.platform.getGeminiConfig();
-    if (!config.apiKey) {
+    const config = await this.platform.getLlmConfig();
+    if (!config) {
       throw new ServiceUnavailableException(
-        'Gemini API kaliti kiritilmagan (sozlama yoki GEMINI_API_KEY).',
+        'Tanlangan AI provayderining kaliti kiritilmagan (sozlama yoki muhit).',
       );
     }
 
-    const available = await this.gemini.listGenerateModels(config.apiKey);
+    const available =
+      config.provider === 'gemini'
+        ? await this.gemini.listGenerateModels(config.apiKey)
+        : [];
 
     try {
-      const result = await this.gemini.generateText({
-        apiKey: config.apiKey,
-        model: config.model,
+      const result = await this.llm.generateText({
+        llm: config,
         systemInstruction:
           'Siz test yordamchisisiz. Faqat bitta qisqa jumla bilan javob bering.',
         userText: 'Salom, ishlayapsanmi? Bir jumla bilan tasdiqla.',
@@ -513,6 +524,7 @@ ${dto.message.trim()}
 
       return {
         success: true,
+        provider: config.provider,
         configuredModel: config.model,
         model: result.model,
         triedModels: result.tried,
@@ -523,9 +535,11 @@ ${dto.message.trim()}
       const base =
         err instanceof Error ? err.message : 'AI test muvaffaqiyatsiz';
       const modelsHint =
-        available.length > 0
-          ? ` Kalitingizda mavjud modellardan misol: ${available.slice(0, 5).join(', ')}.`
-          : ' listModels bo‘sh — kalit yoki Google tomon blok.';
+        config.provider !== 'gemini'
+          ? ''
+          : available.length > 0
+            ? ` Kalitingizda mavjud modellardan misol: ${available.slice(0, 5).join(', ')}.`
+            : ' listModels bo‘sh — kalit yoki Google tomon blok.';
       throw new ServiceUnavailableException(base + modelsHint);
     }
   }

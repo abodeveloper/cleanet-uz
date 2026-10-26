@@ -28,6 +28,7 @@ import {
 } from './dto/ask-assistant.dto';
 import { AssistantActionService } from './actions/assistant-action.service';
 import { AiAssistantLogsQueryDto } from './dto/ai-assistant-logs-query.dto';
+import { AiUsageService } from './llm/ai-usage.service';
 
 const ASSISTANT_ROLES = [
   UserRole.SUPER_ADMIN,
@@ -48,6 +49,7 @@ export class AiAssistantController {
   constructor(
     private readonly assistant: AiAssistantService,
     private readonly actions: AssistantActionService,
+    private readonly usage: AiUsageService,
   ) {}
 
   @Post('ask')
@@ -110,7 +112,7 @@ export class AiAssistantController {
   @Post('test')
   @Throttle({ default: { ttl: 60_000, limit: 5 } })
   @Roles(UserRole.SUPER_ADMIN)
-  @ApiOperation({ summary: 'Gemini ulanishini sinash (super admin)' })
+  @ApiOperation({ summary: 'AI provayder ulanishini sinash (super admin)' })
   test() {
     return this.assistant.testConnection();
   }
@@ -120,6 +122,13 @@ export class AiAssistantController {
   @ApiOperation({ summary: 'AI savollar jurnali (super admin)' })
   logs(@Query() query: AiAssistantLogsQueryDto) {
     return this.assistant.findLogs(query);
+  }
+
+  @Get('usage')
+  @Roles(UserRole.SUPER_ADMIN)
+  @ApiOperation({ summary: 'AI sarfi korxonalar bo‘yicha, oy (super admin)' })
+  usageByMonth(@Query('month') month?: string) {
+    return this.usage.monthly(month);
   }
 
   @Get('logs/stats')

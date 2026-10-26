@@ -169,7 +169,10 @@ export class PlatformDashboardService {
       })),
       health: {
         telegramBotConfigured: settings.telegramBotTokenConfigured,
-        aiConfigured: settings.geminiApiKeyConfigured,
+        aiConfigured:
+          settings.llmProvider === 'anthropic'
+            ? settings.anthropicApiKeyConfigured
+            : settings.geminiApiKeyConfigured,
         warnDays: settings.subscriptionWarnDays,
         graceDays: settings.subscriptionGraceDays,
         purgeAfterDays: settings.purgeAfterDays,

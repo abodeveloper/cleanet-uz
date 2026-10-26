@@ -36,11 +36,14 @@ export class PlatformSettings {
   })
   telegramWebhookSecret: string | null;
 
-  /** Google Gemini API kaliti (AI yordamchi). */
+  /**
+   * Google Gemini API kaliti (AI yordamchi). Yangi yozuv shifrlangan
+   * (`secret-box.util`), eski ochiq qiymat o'qilaveradi.
+   */
   @Column({
     name: 'gemini_api_key',
     type: 'varchar',
-    length: 255,
+    length: 512,
     nullable: true,
   })
   geminiApiKey: string | null;
@@ -72,6 +75,36 @@ export class PlatformSettings {
     nullable: true,
   })
   geminiModel: string | null;
+
+  /**
+   * AI yordamchi qaysi provayderda ishlaydi: `gemini` | `anthropic`.
+   * Default `gemini` — «defaultlar bugungi xatti-harakat».
+   */
+  @Column({
+    name: 'llm_provider',
+    type: 'varchar',
+    length: 20,
+    default: 'gemini',
+  })
+  llmProvider: string;
+
+  /** Anthropic (Claude) API kaliti — shifrlangan (`secret-box.util`). */
+  @Column({
+    name: 'anthropic_api_key',
+    type: 'varchar',
+    length: 512,
+    nullable: true,
+  })
+  anthropicApiKey: string | null;
+
+  /** Masalan: claude-opus-5-5 (bo'sh = default). */
+  @Column({
+    name: 'anthropic_model',
+    type: 'varchar',
+    length: 80,
+    nullable: true,
+  })
+  anthropicModel: string | null;
 
   /** Eskiz.uz API email (platforma OTP SMS). */
   @Column({
@@ -194,6 +227,57 @@ export class PlatformSettings {
    */
   @Column({ name: 'ai_assistant_log_retention_days', type: 'int', default: 7 })
   aiAssistantLogRetentionDays: number;
+
+  /**
+   * AI sarfi chegaralari (`ai-usage-rules.ts`). 0 — cheklanmagan.
+   * O'lchov — SAVOL; oylik $ — sug'urta.
+   */
+  @Column({ name: 'ai_daily_company_limit', type: 'int', default: 100 })
+  aiDailyCompanyLimit: number;
+
+  @Column({ name: 'ai_daily_user_limit', type: 'int', default: 30 })
+  aiDailyUserLimit: number;
+
+  @Column({
+    name: 'ai_monthly_company_usd',
+    type: 'numeric',
+    precision: 10,
+    scale: 2,
+    default: 5,
+    transformer: { to: (v: number) => v, from: (v: string) => Number(v) },
+  })
+  aiMonthlyCompanyUsd: number;
+
+  /**
+   * 1 mln token narxi ($). Bo'sh — Claude uchun rasmiy jadval
+   * (`llm-pricing.ts`), Gemini uchun narx noma'lum (oylik $ chegara
+   * ishlamaydi). Kiritilsa jadvaldan USTUN.
+   */
+  @Column({
+    name: 'ai_price_input_per_m',
+    type: 'numeric',
+    precision: 10,
+    scale: 4,
+    nullable: true,
+    transformer: {
+      to: (v: number | null) => v,
+      from: (v: string | null) => (v == null ? null : Number(v)),
+    },
+  })
+  aiPriceInputPerM: number | null;
+
+  @Column({
+    name: 'ai_price_output_per_m',
+    type: 'numeric',
+    precision: 10,
+    scale: 4,
+    nullable: true,
+    transformer: {
+      to: (v: number | null) => v,
+      from: (v: string | null) => (v == null ? null : Number(v)),
+    },
+  })
+  aiPriceOutputPerM: number | null;
 
   /** Yangi korxonaga beriladigan sinov muddati (kun). */
   @Column({ name: 'subscription_trial_days', type: 'int', default: 14 })

@@ -27,6 +27,10 @@ export type LogAskInput = {
   answer?: string | null;
   retrievalMode?: string | null;
   errorMessage?: string | null;
+  provider?: string | null;
+  inputTokens?: number | null;
+  outputTokens?: number | null;
+  costUsd?: number | null;
 };
 
 @Injectable()
@@ -59,6 +63,10 @@ export class AiAssistantLogService {
         answer: redactPii(input.answer?.trim() ?? '').slice(0, 4000) || null,
         retrievalMode: input.retrievalMode?.slice(0, 20) || null,
         errorMessage: input.errorMessage?.slice(0, 500) || null,
+        provider: input.provider ?? null,
+        inputTokens: input.inputTokens ?? null,
+        outputTokens: input.outputTokens ?? null,
+        costUsd: input.costUsd == null ? null : String(input.costUsd),
       });
       await this.repo.save(row);
     } catch (err) {

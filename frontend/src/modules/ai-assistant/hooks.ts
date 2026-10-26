@@ -27,3 +27,10 @@ export function useAiAssistantLogStats(enabled: boolean) {
     enabled,
   });
 }
+
+export function useAiUsage(month: string) {
+  return useQuery({
+    queryKey: [...queryKeys.aiAssistant.usage, month],
+    queryFn: () => aiAssistantApi.usage(month),
+  });
+}

@@ -43,7 +43,7 @@ export class CompanyRulesRetrieverService {
     companyId: string | null | undefined,
     role: UserRole | undefined,
     message: string | null | undefined,
-    apiKey: string,
+    apiKey: string | null,
   ): Promise<{ title: string; body: string }[]> {
     if (!companyId || !role) return [];
 
@@ -60,6 +60,8 @@ export class CompanyRulesRetrieverService {
 
     const text = (message || '').trim();
     if (text.length < 3) return [];
+    // Gemini kaliti yo'q (Claude tanlangan) — embeddingsiz, so'z bo'yicha.
+    if (!apiKey) return this.lexical(sections, text);
 
     const vectors = await this.embeddings(
       companyId,

@@ -59,6 +59,27 @@ export class AiAssistantLog {
   })
   retrievalMode: string | null;
 
+  /** `gemini` | `anthropic` — model nomi yolg'iz buni aytmaydi. */
+  @Column({ name: 'provider', type: 'varchar', length: 20, nullable: true })
+  provider: string | null;
+
+  /** Savolga ketgan BARCHA chaqiruvlar (reja, amal, javob) yig'indisi. */
+  @Column({ name: 'input_tokens', type: 'int', nullable: true })
+  inputTokens: number | null;
+
+  @Column({ name: 'output_tokens', type: 'int', nullable: true })
+  outputTokens: number | null;
+
+  /** Taxminiy narx ($); narx noma'lum bo'lsa bo'sh. */
+  @Column({
+    name: 'cost_usd',
+    type: 'numeric',
+    precision: 12,
+    scale: 6,
+    nullable: true,
+  })
+  costUsd: string | null;
+
   @Column({
     name: 'error_message',
     type: 'varchar',

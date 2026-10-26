@@ -1,0 +1,207 @@
+import Anthropic from '@anthropic-ai/sdk';
+import {
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { toJsonSchema } from './json-schema';
+import type {
+  LlmGenerateInput,
+  LlmJsonResult,
+  LlmTextResult,
+  LlmTurn,
+  LlmUsage,
+} from './llm.types';
+
+/**
+ * Javob vaqti. Frontend 90 soniya kutadi, reja qadami esa tez bo'lishi
+ * kerak — u yiqilsa kalit so'z zaxirasi bor.
+ */
+const TIMEOUT_TEXT_MS = 60_000;
+const TIMEOUT_JSON_MS = 20_000;
+
+/**
+ * Server tomonidagi zaxira model (`fallbacks: "default"`) — xavfsizlik
+ * klassifikatori so'rovni rad etsa API uni o'zi boshqa modelda qayta
+ * ishlatadi. Faqat qo'llab-quvvatlaydigan modellarda yuboriladi: boshqasida
+ * so'rov 400 bilan yiqiladi.
+ */
+const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
+const FALLBACK_MODELS = /^claude-(opus-5|fable-5-1|sonnet-5-5)/;
+/** `effort` ni qabul qilmaydigan eski modellar (sozlamada tanlansa). */
+const NO_EFFORT_MODELS = /^claude-(haiku-4|sonnet-4-5|3)/;
+
+@Injectable()
+export class AnthropicClient {
+  private readonly logger = new Logger(AnthropicClient.name);
+  private readonly clients = new Map<string, Anthropic>();
+
+  async generateText(input: LlmGenerateInput): Promise<LlmTextResult> {
+    const message = await this.create(input, {
+      maxTokens: 16_000,
+      // Tahlil javobi (katta chegara so'ralgan) chuqurroq o'ylansin; oddiy
+      // savolga past effort yetadi va tezroq.
+      effort: (input.maxOutputTokens ?? 0) > 2048 ? 'medium' : 'low',
+      timeout: TIMEOUT_TEXT_MS,
+    });
+    const text = this.textOf(message);
+    if (!text) {
+      throw new ServiceUnavailableException('Claude bo‘sh javob qaytardi.');
+    }
+    return {
+      text,
+      provider: 'anthropic',
+      model: message.model,
+      tried: [message.model],
+      usage: this.usageOf(message),
+    };
+  }
+
+  async generateJson(input: LlmGenerateInput): Promise<LlmJsonResult> {
+    const message = await this.create(input, {
+      maxTokens: 4_000,
+      effort: 'low',
+      timeout: TIMEOUT_JSON_MS,
+      schema: input.responseSchema
+        ? toJsonSchema(input.responseSchema)
+        : undefined,
+    });
+    const text = this.textOf(message);
+    let data: unknown;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw new ServiceUnavailableException('Claude JSON javobi buzilgan.');
+    }
+    return {
+      data,
+      provider: 'anthropic',
+      model: message.model,
+      tried: [message.model],
+      usage: this.usageOf(message),
+    };
+  }
+
+  private async create(
+    input: LlmGenerateInput,
+    opts: {
+      maxTokens: number;
+      effort: 'low' | 'medium';
+      timeout: number;
+      schema?: Record<string, unknown>;
+    },
+  ): Promise<Anthropic.Beta.BetaMessage> {
+    const model = input.llm.model;
+    const withFallback = FALLBACK_MODELS.test(model);
+    try {
+      const message = await this.client(input.llm.apiKey).beta.messages.create(
+        {
+          model,
+          max_tokens: opts.maxTokens,
+          // Tizim ko'rsatmasi har so'rovda bir xil — kesh narxni kamaytiradi.
+          system: [
+            {
+              type: 'text',
+              text: input.systemInstruction,
+              cache_control: { type: 'ephemeral' },
+            },
+          ],
+          messages: this.messages(input.history ?? [], input.userText),
+          output_config: {
+            ...(NO_EFFORT_MODELS.test(model) ? {} : { effort: opts.effort }),
+            ...(opts.schema
+              ? { format: { type: 'json_schema', schema: opts.schema } }
+              : {}),
+          },
+          ...(withFallback
+            ? { betas: [FALLBACK_BETA], fallbacks: 'default' as const }
+            : {}),
+        },
+        { timeout: opts.timeout },
+      );
+      if (message.stop_reason === 'refusal') {
+        throw new ServiceUnavailableException(
+          'Claude bu savolga javob bermadi (xavfsizlik cheklovi). Savolni boshqacha bering.',
+        );
+      }
+      return message;
+    } catch (err) {
+      throw this.translate(err);
+    }
+  }
+
+  /** Suhbat `user` bilan boshlanishi shart — oldidagi javoblar tashlanadi. */
+  private messages(
+    history: LlmTurn[],
+    userText: string,
+  ): Anthropic.Beta.BetaMessageParam[] {
+    const turns = [...history];
+    while (turns.length && turns[0].role !== 'user') turns.shift();
+    return [
+      ...turns.map((t) => ({ role: t.role, content: t.text })),
+      { role: 'user' as const, content: userText },
+    ];
+  }
+
+  private textOf(message: Anthropic.Beta.BetaMessage): string {
+    return message.content
+      .map((block) => (block.type === 'text' ? block.text : ''))
+      .join('')
+      .trim();
+  }
+
+  private usageOf(message: Anthropic.Beta.BetaMessage): LlmUsage {
+    const u = message.usage;
+    return {
+      inputTokens:
+        u.input_tokens +
+        (u.cache_creation_input_tokens ?? 0) +
+        (u.cache_read_input_tokens ?? 0),
+      outputTokens: u.output_tokens,
+    };
+  }
+
+  private client(apiKey: string): Anthropic {
+    let client = this.clients.get(apiKey);
+    if (!client) {
+      // Kalit almashsa eski mijozlar to'planib qolmasin.
+      if (this.clients.size > 4) this.clients.clear();
+      client = new Anthropic({ apiKey, maxRetries: 1 });
+      this.clients.set(apiKey, client);
+    }
+    return client;
+  }
+
+  private translate(err: unknown): Error {
+    if (err instanceof ServiceUnavailableException) return err;
+    if (
+      err instanceof Anthropic.AuthenticationError ||
+      err instanceof Anthropic.PermissionDeniedError
+    ) {
+      return new ServiceUnavailableException(
+        'Claude API kaliti noto‘g‘ri yoki ruxsat yo‘q. Yangi kalit kiriting.',
+      );
+    }
+    if (err instanceof Anthropic.NotFoundError) {
+      return new ServiceUnavailableException(
+        'Claude modeli topilmadi. Sozlamadagi model nomini tekshiring.',
+      );
+    }
+    if (err instanceof Anthropic.RateLimitError) {
+      return new ServiceUnavailableException(
+        'Claude so‘rov chegarasiga yetdi. Birozdan keyin qayta urinib ko‘ring.',
+      );
+    }
+    if (err instanceof Anthropic.APIConnectionTimeoutError) {
+      return new ServiceUnavailableException('Claude javob bermadi (timeout).');
+    }
+    if (err instanceof Anthropic.APIError) {
+      this.logger.warn(`Claude xato ${err.status}: ${err.message}`);
+      return new ServiceUnavailableException(
+        `Claude xatosi (${err.status ?? 'tarmoq'}). Keyinroq urinib ko‘ring.`,
+      );
+    }
+    this.logger.error('Claude kutilmagan xato', err);
+    return new ServiceUnavailableException('Claude bilan bog‘lanib bo‘lmadi.');
+  }
+}

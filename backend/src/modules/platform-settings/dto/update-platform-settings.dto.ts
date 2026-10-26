@@ -1,7 +1,9 @@
 import { Type } from 'class-transformer';
 import {
   IsBoolean,
+  IsIn,
   IsInt,
+  IsNumber,
   IsOptional,
   IsString,
   Max,
@@ -9,6 +11,10 @@ import {
   Min,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  LLM_PROVIDERS,
+  type LlmProvider,
+} from '../../ai-assistant/llm/llm.types';
 
 export class UpdatePlatformSettingsDto {
   // ===== Obuna qoidalari =====
@@ -78,6 +84,56 @@ export class UpdatePlatformSettingsDto {
   @Max(3650)
   aiAssistantLogRetentionDays?: number;
 
+  @ApiPropertyOptional({
+    description: 'Korxona bo‘yicha kunlik AI savol chegarasi (0 = cheklanmagan)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(100000)
+  aiDailyCompanyLimit?: number;
+
+  @ApiPropertyOptional({
+    description: 'Bitta xodimning kunlik AI savol chegarasi (0 = cheklanmagan)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(100000)
+  aiDailyUserLimit?: number;
+
+  @ApiPropertyOptional({
+    description: 'Korxona bo‘yicha oylik AI chegarasi, $ (0 = cheklanmagan)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100000)
+  aiMonthlyCompanyUsd?: number;
+
+  @ApiPropertyOptional({
+    description: '1 mln kirish tokeni narxi, $ (null = jadval)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0)
+  @Max(1000)
+  aiPriceInputPerM?: number | null;
+
+  @ApiPropertyOptional({
+    description: '1 mln chiqish tokeni narxi, $ (null = jadval)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0)
+  @Max(1000)
+  aiPriceOutputPerM?: number | null;
+
   @ApiPropertyOptional({ description: 'BotFather token; bo‘sh = o‘chirish' })
   @IsOptional()
   @IsString()
@@ -112,6 +168,31 @@ export class UpdatePlatformSettingsDto {
   @IsString()
   @MaxLength(80)
   geminiModel?: string;
+
+  @ApiPropertyOptional({
+    enum: LLM_PROVIDERS,
+    description: 'AI yordamchi provayderi',
+  })
+  @IsOptional()
+  @IsIn(LLM_PROVIDERS)
+  llmProvider?: LlmProvider;
+
+  @ApiPropertyOptional({
+    description: 'Anthropic (Claude) API kaliti; bo‘sh string = o‘chirish',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  anthropicApiKey?: string;
+
+  @ApiPropertyOptional({
+    example: 'claude-opus-5-5',
+    description: 'Claude model nomi (bo‘sh = default)',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  anthropicModel?: string;
 
   @ApiPropertyOptional({
     description:

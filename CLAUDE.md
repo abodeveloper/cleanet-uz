@@ -66,6 +66,38 @@ Tez tekshirish: `npm run test:knowledge`.
 **Retrieval:** semantik (Gemini embedding) + leksik gibrid. Model default
 `gemini-3.6-flash`; sifat uchun flash > flash-lite.
 
+**Provayder — Gemini YOKI Claude, super admin tanlaydi** (`platform_settings.
+llm_provider`, «Platforma → AI yordamchi»). Yordamchi kodi provayderni
+BILMAYDI: matn va JSON faqat `LlmClient` (`ai-assistant/llm/`) orqali,
+sozlama `PlatformSettingsService.getLlmConfig()` dan (bitta so'rovda reja,
+amal va javob bir provayderda). `GeminiClient` ni to'g'ridan-to'g'ri faqat
+embedding va ovoz uchun chaqir — Claude'da ular yo'q, shuning uchun Claude
+tanlanganda ham Gemini kaliti ixtiyoriy ishlatiladi (`geminiKey`; bo'lmasa
+qidiruv leksik, ovoz o'chiq). JSON sxemasi bitta (Gemini `OBJECT/STRING`
+uslubi), Claude uchun `toJsonSchema` o'giradi. Tanlangan provayder kaliti
+yo'q bo'lsa boshqasiga JIM o'tilmaydi — «sozlanmagan». Natijada `usage`
+(token) qaytadi — limit va narx hisobi shundan. Kalitlar bazada SHIFRLANGAN
+(`common/utils/secret-box.util.ts`, sir `AI_KEYS_SECRET` yoki `JWT_SECRET`;
+eski ochiq qiymat o'qilaveradi, keyingi saqlashda shifrlanadi) — sir
+almashsa kalitlarni qayta kiritish kerak.
+
+**Sarf va chegaralar** (`llm/ai-usage.service.ts`, qoida sof —
+`llm/ai-usage-rules.ts`). Bir savol = BARCHA chaqiruvlar (reja,
+chuqurlashtirish, amal, javob) — `withLlmMeter` (AsyncLocalStorage),
+`LlmClient` har chaqiruvdan keyin o'zi yozadi; yangi chaqiruv yo'lini
+`LlmClient` dan o'tkaz, aks holda sarf yashirinadi. Sanoq
+`ai_usage_days` da (xodim × Toshkent kuni, atomar upsert) — jurnal
+(`ai_assistant_logs`) bir haftada tozalanadi, oylik $ esa butun oyni
+ko'radi. Chegaralar platformada (`ai_daily_company_limit` 100,
+`ai_daily_user_limit` 30, `ai_monthly_company_usd` 5; 0 = cheksiz),
+o'lchov — SAVOL, $ — sug'urta; tekshiruv faqat modelga boradigan savolda
+(kesh bepul), super admin chegaralanmaydi, javob 429 + `code: AI_LIMIT`.
+Narx: Claude — rasmiy jadval (`llm-pricing.ts`), Gemini — ATAYLAB
+qotirilmagan (manbalar zid), super admin `ai_price_*_per_m` ga kiritadi;
+narxsiz modelda oylik $ ishlamaydi va UI buni aytadi. UI: «Platforma →
+AI yordamchi → AI sarfi va chegaralar» (`AiUsageSection`,
+`GET /ai/assistant/usage?month=`). Guard: `llm/ai-usage-rules.spec.ts`.
+
 ## AI yordamchi — biznes TAHLILI (muammoni qoida topadi, model emas)
 
 «Qayerda kamchilik bor?» kabi savolga AI ilgari raqamsiz javob berardi:

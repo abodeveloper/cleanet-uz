@@ -44,13 +44,14 @@ export class KnowledgeRetrieverService {
   async select(
     pagePath: string | null | undefined,
     message: string | null | undefined,
-    apiKey: string,
+    apiKey: string | null,
   ): Promise<RetrievalResult> {
     const lexical = scoreSections(pagePath, message);
     const text = (message || '').trim();
 
-    // Savol juda qisqa/bo‘sh yoki embedding vaqtincha ishlamayapti.
-    if (text.length < 3 || Date.now() < this.embedCooldownUntil) {
+    // Savol juda qisqa/bo‘sh, embedding vaqtincha ishlamayapti yoki Gemini
+    // kaliti yo'q (Claude tanlangan — embedding faqat Gemini'da).
+    if (!apiKey || text.length < 3 || Date.now() < this.embedCooldownUntil) {
       return {
         sections: this.lexicalOnly(lexical, pagePath, message),
         mode: 'lexical',

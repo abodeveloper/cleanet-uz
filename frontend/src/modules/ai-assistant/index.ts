@@ -6,6 +6,7 @@ export type {
   TestAssistantResponse,
   AiAssistantLogRow,
   AiAssistantLogStats,
+  AiUsageMonth,
 } from './api';
 export { getAssistantPages } from './nav-pages';
 export {
@@ -23,4 +24,5 @@ export {
   useAskAssistant,
   useTestAssistant,
   useAiAssistantLogStats,
+  useAiUsage,
 } from './hooks';

@@ -14,6 +14,7 @@ export const queryKeys = {
   aiAssistant: {
     logs: ['ai-assistant', 'logs'] as const,
     stats: ['ai-assistant', 'stats'] as const,
+    usage: ['ai-assistant', 'usage'] as const,
   },
   telephony: {
     settings: ['telephony', 'settings'] as const,

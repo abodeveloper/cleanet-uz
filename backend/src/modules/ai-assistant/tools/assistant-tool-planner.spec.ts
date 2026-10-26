@@ -4,8 +4,15 @@ import type { AuthUser } from '../../../common/interfaces/auth.interface';
 import { AssistantToolPlannerService } from './assistant-tool-planner.service';
 
 describe('AssistantToolPlannerService', () => {
-  const gemini = { generateJson: jest.fn() };
-  const service = new AssistantToolPlannerService(gemini as never);
+  const llm = { generateJson: jest.fn() };
+  const cfg = {
+    provider: 'gemini' as const,
+    apiKey: 'key',
+    model: 'gemini-3.6-flash',
+    geminiKey: 'key',
+    geminiModel: 'gemini-3.6-flash',
+  };
+  const service = new AssistantToolPlannerService(llm as never);
 
   const admin: AuthUser = {
     sub: 'u1',
@@ -17,10 +24,10 @@ describe('AssistantToolPlannerService', () => {
   const washer: AuthUser = { ...admin, role: UserRole.WASHER };
 
   const plan = (user: AuthUser, message: string, history = []) =>
-    service.plan(message, user, 'key', 'gemini-3.6-flash', history);
+    service.plan(message, user, cfg, history);
 
   const respond = (data: unknown) =>
-    gemini.generateJson.mockResolvedValue({ data, model: 'm', tried: ['m'] });
+    llm.generateJson.mockResolvedValue({ data, model: 'm', tried: ['m'] });
 
   beforeEach(() => jest.clearAllMocks());
 
@@ -30,7 +37,7 @@ describe('AssistantToolPlannerService', () => {
       'Qancha qarz bor?',
     );
     expect(result).toEqual({ needsData: false, tools: [] });
-    expect(gemini.generateJson).not.toHaveBeenCalled();
+    expect(llm.generateJson).not.toHaveBeenCalled();
   });
 
   it('noma’lum tool nomini tashlab yuboradi', async () => {
@@ -109,7 +116,7 @@ describe('AssistantToolPlannerService', () => {
     });
 
     it('reja modeli yiqilganda ham ishlaydi', async () => {
-      gemini.generateJson.mockRejectedValue(new Error('kvota tugadi'));
+      llm.generateJson.mockRejectedValue(new Error('kvota tugadi'));
       const result = await plan(admin, question);
       expect(result.tools.map((t) => t.name)).toContain('business_health');
     });
@@ -136,8 +143,8 @@ describe('AssistantToolPlannerService', () => {
     };
 
     it('model yiqilsa ham natija taklif qilgan tool olinadi', async () => {
-      gemini.generateJson.mockRejectedValue(new Error('kvota tugadi'));
-      const next = await service.followUp('kamchilik?', admin, 'k', 'm', [
+      llm.generateJson.mockRejectedValue(new Error('kvota tugadi'));
+      const next = await service.followUp('kamchilik?', admin, cfg, [
         healthResult,
       ]);
       expect(next.map((t) => t.name)).toEqual([
@@ -151,7 +158,7 @@ describe('AssistantToolPlannerService', () => {
         needsData: true,
         tools: [{ name: 'business_health' }, { name: 'rewash_breakdown' }],
       });
-      const next = await service.followUp('kamchilik?', admin, 'k', 'm', [
+      const next = await service.followUp('kamchilik?', admin, cfg, [
         healthResult,
       ]);
       expect(next.map((t) => t.name)).toEqual([
@@ -164,7 +171,7 @@ describe('AssistantToolPlannerService', () => {
     it('rolga ruxsatsiz taklif tashlanadi', async () => {
       respond({ needsData: false, tools: [] });
       const manager = { ...admin, role: UserRole.MANAGER };
-      const next = await service.followUp('kamchilik?', manager, 'k', 'm', [
+      const next = await service.followUp('kamchilik?', manager, cfg, [
         healthResult,
       ]);
       // Kassa tarixi — faqat rahbarga.
@@ -173,7 +180,7 @@ describe('AssistantToolPlannerService', () => {
 
     it('yiqilgan natijaning taklifi ishlatilmaydi', async () => {
       respond({ needsData: false, tools: [] });
-      const next = await service.followUp('kamchilik?', admin, 'k', 'm', [
+      const next = await service.followUp('kamchilik?', admin, cfg, [
         { ...healthResult, ok: false },
       ]);
       expect(next).toEqual([]);
@@ -182,7 +189,7 @@ describe('AssistantToolPlannerService', () => {
 
   describe('reja modeli javob bermaganda (kvota/timeout)', () => {
     beforeEach(() => {
-      gemini.generateJson.mockRejectedValue(new Error('kvota tugadi'));
+      llm.generateJson.mockRejectedValue(new Error('kvota tugadi'));
     });
 
     it('qarzdorlar savolida kalit so‘z zaxirasi ishlaydi', async () => {
@@ -253,7 +260,7 @@ describe('AssistantToolPlannerService', () => {
     await plan(admin, 'Kechagisi-chi?', [
       { role: 'user', text: 'Bugungi kirim qancha?' },
     ] as never);
-    const call = gemini.generateJson.mock.calls[0][0];
+    const call = llm.generateJson.mock.calls[0][0];
     expect(call.userText).toContain('Bugungi kirim qancha?');
   });
 });

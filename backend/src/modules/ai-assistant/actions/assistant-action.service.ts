@@ -21,7 +21,9 @@ import { FollowUpsService } from '../../follow-ups/follow-ups.service';
 import { OrdersService } from '../../orders/orders.service';
 import { OrderIntakeService } from '../../orders/order-intake.service';
 import { AssistantWatchService } from './assistant-watch.service';
-import { GeminiClient, type GeminiTurn } from '../gemini.client';
+import type { GeminiTurn } from '../gemini.client';
+import { LlmClient } from '../llm/llm.client';
+import type { LlmConfig } from '../llm/llm.types';
 import { extractOrderRef } from '../tools/assistant-message.util';
 import type { AssistantToolResult } from '../tools/assistant-tool.types';
 import {
@@ -84,7 +86,7 @@ export class AssistantActionService {
   constructor(
     config: ConfigService,
     private readonly jwt: JwtService,
-    private readonly gemini: GeminiClient,
+    private readonly llm: LlmClient,
     private readonly permissions: CompanyPermissionsService,
     private readonly orders: OrdersService,
     private readonly intake: OrderIntakeService,
@@ -100,8 +102,7 @@ export class AssistantActionService {
   async propose(input: {
     message: string;
     user: AuthUser;
-    apiKey: string;
-    model: string;
+    llm: LlmConfig;
     history: GeminiTurn[];
     toolResults: AssistantToolResult[];
   }): Promise<ProposeOutcome> {
@@ -127,9 +128,8 @@ export class AssistantActionService {
     );
     let drafts: RawActionDraft[] = [];
     try {
-      const result = await this.gemini.generateJson({
-        apiKey: input.apiKey,
-        model: input.model,
+      const result = await this.llm.generateJson({
+        llm: input.llm,
         systemInstruction: `
 Siz Cleanet yordamchisining amal rejalovchisisiz. Xodim tizimda biror ishni BAJARISHNI so‘rayapti.
 Vazifa: so‘ralgan amalni ro‘yxatdagi turlardan biriga aylantirish. Amal DARHOL bajarilmaydi —

@@ -53,6 +53,7 @@ export { FinancialAuditLog } from './financial-audit-log.entity';
 export { SecurityAuditLog } from './security-audit-log.entity';
 export { DomainAuditLog } from './domain-audit-log.entity';
 export { AiAssistantLog } from './ai-assistant-log.entity';
+export { AiUsageDay } from './ai-usage-day.entity';
 export { TelephonyCall } from './telephony-call.entity';
 export { PortfolioItem } from './portfolio-item.entity';
 export { DriverLocationPoint } from './driver-location-point.entity';

@@ -1,5 +1,6 @@
 export { platformSettingsApi } from './api';
 export type {
+  LlmProvider,
   PlatformAboutView,
   PlatformSettingsView,
   UpdatePlatformSettingsPayload,

@@ -68,6 +68,19 @@ export interface AiAssistantLogRow {
   createdAt: string;
 }
 
+/** Korxona bo'yicha oylik AI sarfi (super admin). */
+export interface AiUsageMonth {
+  month: string;
+  rows: Array<{
+    companyId: string;
+    companyName: string;
+    questions: number;
+    inputTokens: number;
+    outputTokens: number;
+    costUsd: number;
+  }>;
+}
+
 export interface AiAssistantLogStats {
   total: number;
   failed: number;
@@ -132,6 +145,11 @@ export const aiAssistantApi = {
       .get<PaginatedResponse<AiAssistantLogRow>>('/ai/assistant/logs', {
         params,
       })
+      .then((r) => r.data),
+
+  usage: (month?: string) =>
+    api
+      .get<AiUsageMonth>('/ai/assistant/usage', { params: { month } })
       .then((r) => r.data),
 
   logStats: () =>

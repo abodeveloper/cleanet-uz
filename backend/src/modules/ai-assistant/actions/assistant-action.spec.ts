@@ -18,7 +18,7 @@ const CUSTOMER_ID = '22222222-2222-2222-2222-222222222222';
 const STRANGER_ID = '33333333-3333-3333-3333-333333333333';
 
 describe('AI yordamchi amallari', () => {
-  const gemini = { generateJson: jest.fn() };
+  const llm = { generateJson: jest.fn() };
   const permissions = { can: jest.fn() };
   const orders = { setUrgent: jest.fn() };
   const intake = { assignDriver: jest.fn() };
@@ -43,7 +43,7 @@ describe('AI yordamchi amallari', () => {
   const service = new AssistantActionService(
     config as never,
     new JwtService({}),
-    gemini as never,
+    llm as never,
     permissions as never,
     orders as never,
     intake as never,
@@ -79,8 +79,13 @@ describe('AI yordamchi amallari', () => {
     service.propose({
       message,
       user,
-      apiKey: 'k',
-      model: 'm',
+      llm: {
+        provider: 'gemini',
+        apiKey: 'k',
+        model: 'm',
+        geminiKey: 'k',
+        geminiModel: 'm',
+      },
       history: [],
       toolResults,
     });
@@ -90,7 +95,7 @@ describe('AI yordamchi amallari', () => {
     user = admin,
   ) => (await outcome(message, toolResults, user)).proposals;
   const respond = (actions: unknown[]) =>
-    gemini.generateJson.mockResolvedValue({
+    llm.generateJson.mockResolvedValue({
       data: { actions },
       model: 'm',
       tried: ['m'],
@@ -238,7 +243,7 @@ describe('AI yordamchi amallari', () => {
 
   it('model yiqilsa ham aniq so‘rovdan karta chiqadi (Gemini kvotasi tugagan holat)', async () => {
     // Foydalanuvchining haqiqiy savoli: kvota tugagani uchun ilgari karta chiqmasdi.
-    gemini.generateJson.mockRejectedValue(new Error('429 quota'));
+    llm.generateJson.mockRejectedValue(new Error('429 quota'));
     qb.getMany.mockResolvedValue([{ id: ORDER_ID, orderNumber: 151 }]);
     orderRepo.findOne.mockResolvedValue({ ...order, orderNumber: 151 });
     const [p] = await propose('151 chi buyurtmani shoshilinchga utkaz', []);
@@ -249,7 +254,7 @@ describe('AI yordamchi amallari', () => {
   });
 
   it('raqamsiz shoshilinch so‘rovi — sababi aytiladi', async () => {
-    gemini.generateJson.mockRejectedValue(new Error('429 quota'));
+    llm.generateJson.mockRejectedValue(new Error('429 quota'));
     const r = await outcome('buyurtmani shoshilinchga o‘tkaz', []);
     expect(r.proposals).toEqual([]);
     expect(r.rejected[0]).toContain('raqami aytilmagan');
@@ -257,7 +262,7 @@ describe('AI yordamchi amallari', () => {
 
   it('kuzatuv: model yiqilsa ham aniq so‘rovdan karta, muddat chegaralanadi', async () => {
     // Foydalanuvchining haqiqiy savoli.
-    gemini.generateJson.mockRejectedValue(new Error('429 quota'));
+    llm.generateJson.mockRejectedValue(new Error('429 quota'));
     qb.getMany.mockResolvedValue([{ id: ORDER_ID, orderNumber: 151 }]);
     orderRepo.findOne.mockResolvedValue({ ...order, orderNumber: 151 });
     const [p] = await propose(
@@ -288,7 +293,7 @@ describe('AI yordamchi amallari', () => {
   });
 
   it('yopilgan buyurtmani kuzatib bo‘lmaydi — sababi aytiladi', async () => {
-    gemini.generateJson.mockRejectedValue(new Error('429 quota'));
+    llm.generateJson.mockRejectedValue(new Error('429 quota'));
     orderRepo.findOne.mockResolvedValue({
       ...order,
       status: OrderLifecycleStatus.COMPLETED,
@@ -299,7 +304,7 @@ describe('AI yordamchi amallari', () => {
   });
 
   it('boshqa amal so‘ralganda model yiqilsa — jim (o‘ylab topilmaydi)', async () => {
-    gemini.generateJson.mockRejectedValue(new Error('kvota'));
+    llm.generateJson.mockRejectedValue(new Error('kvota'));
     expect(await outcome('ularga qo‘ng‘iroq rejalashtir')).toEqual({
       proposals: [],
       rejected: [],
@@ -308,7 +313,7 @@ describe('AI yordamchi amallari', () => {
 
   it('haydovchi biriktirish: nearest_free kandidatidan modelsiz karta', async () => {
     const DRIVER_ID = '44444444-4444-4444-4444-444444444444';
-    gemini.generateJson.mockRejectedValue(new Error('429 quota'));
+    llm.generateJson.mockRejectedValue(new Error('429 quota'));
     qb.getMany.mockResolvedValue([{ id: ORDER_ID, orderNumber: 452 }]);
     orderRepo.findOne.mockResolvedValue({
       ...order,

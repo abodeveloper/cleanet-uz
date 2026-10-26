@@ -22,7 +22,17 @@ export interface PlatformSubscriptionRules {
   platformAuditRetentionDays: number;
   /** AI savollar jurnali saqlash muddati (kun). 0 = cheksiz. */
   aiAssistantLogRetentionDays: number;
+  /** AI sarfi chegaralari; 0 = cheklanmagan. */
+  aiDailyCompanyLimit: number;
+  aiDailyUserLimit: number;
+  aiMonthlyCompanyUsd: number;
+  /** 1 mln token narxi ($); null — Claude uchun rasmiy jadval. */
+  aiPriceInputPerM: number | null;
+  aiPriceOutputPerM: number | null;
 }
+
+/** AI yordamchi provayderi (backend `LLM_PROVIDERS`). */
+export type LlmProvider = 'gemini' | 'anthropic';
 
 export interface PlatformSettingsView extends PlatformSubscriptionRules {
   telegramBotUsername: string | null;
@@ -35,6 +45,11 @@ export interface PlatformSettingsView extends PlatformSubscriptionRules {
   geminiApiKeyHint: string | null;
   geminiModel: string;
   usingGeminiEnvFallback: boolean;
+  llmProvider: LlmProvider;
+  anthropicApiKeyConfigured: boolean;
+  anthropicApiKeyHint: string | null;
+  anthropicModel: string;
+  usingAnthropicEnvFallback: boolean;
   yandexGeocoderEnabled: boolean;
   yandexGeocoderApiKeyConfigured: boolean;
   yandexGeocoderApiKeyHint: string | null;
@@ -73,6 +88,9 @@ export interface UpdatePlatformSettingsPayload {
   telegramWebhookSecret?: string;
   geminiApiKey?: string;
   geminiModel?: string;
+  llmProvider?: LlmProvider;
+  anthropicApiKey?: string;
+  anthropicModel?: string;
   yandexGeocoderApiKey?: string;
   yandexGeocoderEnabled?: boolean;
   eskizEmail?: string;
@@ -85,6 +103,11 @@ export interface UpdatePlatformSettingsPayload {
   clickSecretKey?: string;
   publicApiBaseUrl?: string;
   aiAssistantLogRetentionDays?: number;
+  aiDailyCompanyLimit?: number;
+  aiDailyUserLimit?: number;
+  aiMonthlyCompanyUsd?: number;
+  aiPriceInputPerM?: number | null;
+  aiPriceOutputPerM?: number | null;
   supportPhone?: string;
   salesPhone?: string;
   contactTelegram?: string;

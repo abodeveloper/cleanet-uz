@@ -3,11 +3,9 @@ import {
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import type { LlmTurn, LlmUsage } from './llm/llm.types';
 
-export type GeminiTurn = {
-  role: 'user' | 'assistant';
-  text: string;
-};
+export type GeminiTurn = LlmTurn;
 
 export type GeminiGenerateInput = {
   apiKey: string;
@@ -26,12 +24,20 @@ export type GeminiGenerateResult = {
   text: string;
   model: string;
   tried: string[];
+  usage: LlmUsage | null;
 };
 
 export type GeminiJsonResult = {
   data: unknown;
   model: string;
   tried: string[];
+  usage: LlmUsage | null;
+};
+
+type GeminiUsageMetadata = {
+  promptTokenCount?: number;
+  candidatesTokenCount?: number;
+  thoughtsTokenCount?: number;
 };
 
 type GeminiErrorBody = {
@@ -117,7 +123,7 @@ export class GeminiClient {
             `Gemini: "${preferred}" ishlamadi, ishlagan model: "${model}"`,
           );
         }
-        return { text: attempt.text, model, tried };
+        return { text: attempt.text, model, tried, usage: attempt.usage };
       }
 
       const short = `${model}: ${attempt.status} ${this.shortMsg(attempt.message)}`;
@@ -173,7 +179,7 @@ export class GeminiClient {
       tried.push(model);
       const attempt = await this.tryGenerateJson({ ...input, model });
       if (attempt.ok) {
-        return { data: attempt.data, model, tried };
+        return { data: attempt.data, model, tried, usage: attempt.usage };
       }
       errors.push(
         `${model}: ${attempt.status} ${this.shortMsg(attempt.message)}`,
@@ -367,7 +373,7 @@ export class GeminiClient {
             `Gemini STT: "${preferred}" ishlamadi, ishlagan: "${model}"`,
           );
         }
-        return { text: attempt.text, model, tried };
+        return { text: attempt.text, model, tried, usage: null };
       }
       const short = `${model}: ${attempt.status} ${this.shortMsg(attempt.message)}`;
       errors.push(short);
@@ -437,6 +443,7 @@ export class GeminiClient {
           candidates?: Array<{
             content?: { parts?: Array<{ text?: string }> };
           }>;
+          usageMetadata?: GeminiUsageMetadata;
         })
       | null;
 
@@ -460,7 +467,8 @@ export class GeminiClient {
   private async tryGenerate(
     input: GeminiGenerateInput,
   ): Promise<
-    { ok: true; text: string } | { ok: false; status: number; message: string }
+    | { ok: true; text: string; usage: LlmUsage | null }
+    | { ok: false; status: number; message: string }
   > {
     const model = encodeURIComponent(input.model);
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(input.apiKey)}`;
@@ -508,6 +516,7 @@ export class GeminiClient {
           candidates?: Array<{
             content?: { parts?: Array<{ text?: string }> };
           }>;
+          usageMetadata?: GeminiUsageMetadata;
         })
       | null;
 
@@ -528,13 +537,14 @@ export class GeminiClient {
       return { ok: false, status: 502, message: 'Bo‘sh javob' };
     }
 
-    return { ok: true, text };
+    return { ok: true, text, usage: this.usageOf(raw?.usageMetadata) };
   }
 
   private async tryGenerateJson(
     input: GeminiGenerateInput,
   ): Promise<
-    { ok: true; data: unknown } | { ok: false; status: number; message: string }
+    | { ok: true; data: unknown; usage: LlmUsage | null }
+    | { ok: false; status: number; message: string }
   > {
     const model = encodeURIComponent(input.model);
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(input.apiKey)}`;
@@ -586,6 +596,7 @@ export class GeminiClient {
           candidates?: Array<{
             content?: { parts?: Array<{ text?: string }> };
           }>;
+          usageMetadata?: GeminiUsageMetadata;
         })
       | null;
 
@@ -607,7 +618,11 @@ export class GeminiClient {
     }
 
     try {
-      return { ok: true, data: JSON.parse(text) };
+      return {
+        ok: true,
+        data: JSON.parse(text),
+        usage: this.usageOf(raw?.usageMetadata),
+      };
     } catch {
       return { ok: false, status: 502, message: 'JSON parse xato' };
     }
@@ -651,6 +666,16 @@ export class GeminiClient {
       if (out.length >= MAX_MODEL_ATTEMPTS) break;
     }
     return out;
+  }
+
+  /** Fikrlash tokenlari ham chiqish sifatida hisoblanadi (narx shunday). */
+  private usageOf(meta: GeminiUsageMetadata | undefined): LlmUsage | null {
+    if (!meta) return null;
+    return {
+      inputTokens: meta.promptTokenCount ?? 0,
+      outputTokens:
+        (meta.candidatesTokenCount ?? 0) + (meta.thoughtsTokenCount ?? 0),
+    };
   }
 
   private isTimeout(err: unknown): boolean {

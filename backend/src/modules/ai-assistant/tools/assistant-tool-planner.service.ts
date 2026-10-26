@@ -2,7 +2,9 @@ import { Injectable, Logger } from '@nestjs/common';
 import { DateRangePeriod } from '../../../common/dto/date-range-query.dto';
 import { ExpenseStatus, UserRole } from '../../../common/enums';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
-import { GeminiClient, type GeminiTurn } from '../gemini.client';
+import type { GeminiTurn } from '../gemini.client';
+import { LlmClient } from '../llm/llm.client';
+import type { LlmConfig } from '../llm/llm.types';
 import { ASSISTANT_DATA_PERIODS } from './assistant-tool.types';
 import {
   ASSISTANT_TOOL_DEFINITIONS,
@@ -64,7 +66,7 @@ export const NEAREST_DRIVER_QUESTION =
 export class AssistantToolPlannerService {
   private readonly logger = new Logger(AssistantToolPlannerService.name);
 
-  constructor(private readonly gemini: GeminiClient) {}
+  constructor(private readonly llm: LlmClient) {}
 
   /**
    * Savol uchun ma'lumot tool'lari kerakligini aniqlaydi.
@@ -73,8 +75,7 @@ export class AssistantToolPlannerService {
   async plan(
     message: string,
     user: AuthUser,
-    apiKey: string,
-    model: string,
+    llm: LlmConfig,
     history: GeminiTurn[] = [],
   ): Promise<AssistantToolPlan> {
     if (!user.companyId) {
@@ -122,9 +123,8 @@ ${message.trim()}
 `.trim();
 
     try {
-      const result = await this.gemini.generateJson({
-        apiKey,
-        model,
+      const result = await this.llm.generateJson({
+        llm,
         systemInstruction,
         userText,
         responseSchema: this.planSchema(available.map((t) => t.name)),
@@ -152,8 +152,7 @@ ${message.trim()}
   async followUp(
     message: string,
     user: AuthUser,
-    apiKey: string,
-    model: string,
+    llm: LlmConfig,
     results: AssistantToolResult[],
   ): Promise<AssistantToolCall[]> {
     const used = new Set<string>(results.map((r) => r.name));
@@ -169,9 +168,8 @@ ${message.trim()}
 
     let picked: AssistantToolCall[] = [];
     try {
-      const result = await this.gemini.generateJson({
-        apiKey,
-        model,
+      const result = await this.llm.generateJson({
+        llm,
         systemInstruction: `
 Siz Cleanet biznes tahlilchisisiz. Xodim savoliga javob berish uchun quyidagi ma'lumot olindi.
 Vazifa: topilgan muammolarning SABABINI aniqlash uchun yana ma'lumot kerakmi?

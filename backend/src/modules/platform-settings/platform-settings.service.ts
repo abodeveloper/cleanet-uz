@@ -5,6 +5,16 @@ import { Repository } from 'typeorm';
 import { PlatformSettings } from '../../entities/platform-settings.entity';
 import { CompanyAccessService } from '../../common/services/company-access.service';
 import { UpdatePlatformSettingsDto } from './dto/update-platform-settings.dto';
+import { openSecret, sealSecret } from '../../common/utils/secret-box.util';
+import { getJwtSecret } from '../../config/jwt.config';
+import type { AiLimits } from '../ai-assistant/llm/ai-usage-rules';
+import type { LlmPrice } from '../ai-assistant/llm/llm-pricing';
+import {
+  DEFAULT_ANTHROPIC_MODEL,
+  LLM_PROVIDERS,
+  type LlmConfig,
+  type LlmProvider,
+} from '../ai-assistant/llm/llm.types';
 
 const ROW_ID = 'default';
 const DEFAULT_GEMINI_MODEL = 'gemini-3.6-flash';
@@ -86,9 +96,12 @@ export class PlatformSettingsService {
     const secret = row.telegramWebhookSecret || envFallback.webhookSecret;
 
     const geminiEnv = this.envGemini();
-    const geminiKey = row.geminiApiKey || geminiEnv.apiKey;
+    const geminiKey = this.open(row.geminiApiKey) || geminiEnv.apiKey;
     const geminiModel =
       row.geminiModel?.trim() || geminiEnv.model || DEFAULT_GEMINI_MODEL;
+    const anthropicEnv = this.envAnthropic();
+    const anthropicKey =
+      this.open(row.anthropicApiKey) || anthropicEnv.apiKey;
 
     const eskizEnv = this.envEskiz();
     const eskizEmail = row.eskizEmail?.trim() || eskizEnv.email;
@@ -116,6 +129,15 @@ export class PlatformSettingsService {
       geminiModel,
       usingGeminiEnvFallback:
         !row.geminiApiKey && Boolean(geminiEnv.apiKey),
+      llmProvider: this.provider(row),
+      anthropicApiKeyConfigured: Boolean(anthropicKey),
+      anthropicApiKeyHint: anthropicKey ? this.mask(anthropicKey) : null,
+      anthropicModel:
+        row.anthropicModel?.trim() ||
+        anthropicEnv.model ||
+        DEFAULT_ANTHROPIC_MODEL,
+      usingAnthropicEnvFallback:
+        !row.anthropicApiKey && Boolean(anthropicEnv.apiKey),
       ...(this.yandexGeocoderPublicFields(row)),
       eskizEmail: eskizEmail || null,
       eskizFrom,
@@ -134,6 +156,11 @@ export class PlatformSettingsService {
       purgeAfterDays: row.purgeAfterDays,
       platformAuditRetentionDays: row.platformAuditRetentionDays,
       aiAssistantLogRetentionDays: row.aiAssistantLogRetentionDays,
+      aiDailyCompanyLimit: row.aiDailyCompanyLimit,
+      aiDailyUserLimit: row.aiDailyUserLimit,
+      aiMonthlyCompanyUsd: row.aiMonthlyCompanyUsd,
+      aiPriceInputPerM: row.aiPriceInputPerM,
+      aiPriceOutputPerM: row.aiPriceOutputPerM,
       updatedAt: row.updatedAt.toISOString(),
     };
   }
@@ -176,13 +203,29 @@ export class PlatformSettingsService {
       } else {
         const k = dto.geminiApiKey.trim();
         if (k && !k.includes('•') && !k.includes('*')) {
-          row.geminiApiKey = k;
+          row.geminiApiKey = this.seal(k);
         }
       }
     }
     if (dto.geminiModel !== undefined) {
       const m = dto.geminiModel?.trim() || null;
       row.geminiModel = m;
+    }
+    if (dto.llmProvider !== undefined) {
+      row.llmProvider = dto.llmProvider;
+    }
+    if (dto.anthropicApiKey !== undefined) {
+      if (dto.anthropicApiKey === '') {
+        row.anthropicApiKey = null;
+      } else {
+        const k = dto.anthropicApiKey.trim();
+        if (k && !k.includes('•') && !k.includes('*')) {
+          row.anthropicApiKey = this.seal(k);
+        }
+      }
+    }
+    if (dto.anthropicModel !== undefined) {
+      row.anthropicModel = dto.anthropicModel?.trim() || null;
     }
     if (dto.yandexGeocoderApiKey !== undefined) {
       if (dto.yandexGeocoderApiKey === '') {
@@ -301,11 +344,26 @@ export class PlatformSettingsService {
       'purgeAfterDays',
       'platformAuditRetentionDays',
       'aiAssistantLogRetentionDays',
+      'aiDailyCompanyLimit',
+      'aiDailyUserLimit',
+      'aiMonthlyCompanyUsd',
     ] as const) {
       const value = dto[field];
       if (value !== undefined) {
         row[field] = value;
       }
+    }
+
+    // Narx: ikkalasi birga — biri bo'lsa ikkinchisisiz narx yarim bo'lardi.
+    if (
+      dto.aiPriceInputPerM !== undefined ||
+      dto.aiPriceOutputPerM !== undefined
+    ) {
+      const input = dto.aiPriceInputPerM ?? null;
+      const output = dto.aiPriceOutputPerM ?? null;
+      const both = input != null && output != null;
+      row.aiPriceInputPerM = both ? input : null;
+      row.aiPriceOutputPerM = both ? output : null;
     }
 
     await this.repo.save(row);
@@ -332,9 +390,62 @@ export class PlatformSettingsService {
     const row = await this.getOrCreate();
     const env = this.envGemini();
     return {
-      apiKey: row.geminiApiKey?.trim() || env.apiKey,
+      apiKey: this.open(row.geminiApiKey) || env.apiKey,
       model:
         row.geminiModel?.trim() || env.model || DEFAULT_GEMINI_MODEL,
+    };
+  }
+
+  /** AI sarfi chegaralari va narx sozlamasi (`AiUsageService`). */
+  async getAiLimits(): Promise<{
+    limits: AiLimits;
+    priceOverride: LlmPrice | null;
+  }> {
+    const row = await this.getOrCreate();
+    const input = row.aiPriceInputPerM;
+    const output = row.aiPriceOutputPerM;
+    return {
+      limits: {
+        dailyCompany: row.aiDailyCompanyLimit,
+        dailyUser: row.aiDailyUserLimit,
+        monthlyCompanyUsd: Number(row.aiMonthlyCompanyUsd) || 0,
+      },
+      priceOverride:
+        input != null && output != null
+          ? { inputPerM: Number(input), outputPerM: Number(output) }
+          : null,
+    };
+  }
+
+  /**
+   * AI yordamchi uchun tanlangan provayder. Tanlangan provayderning kaliti
+   * yo'q bo'lsa — `null` (yordamchi «sozlanmagan» deydi): jimgina boshqa
+   * provayderga o'tish super admin tanlovini aylanib o'tgan bo'lardi.
+   */
+  async getLlmConfig(): Promise<LlmConfig | null> {
+    const row = await this.getOrCreate();
+    const gemini = await this.getGeminiConfig();
+    const provider = this.provider(row);
+    if (provider === 'anthropic') {
+      const env = this.envAnthropic();
+      const apiKey = this.open(row.anthropicApiKey) || env.apiKey;
+      if (!apiKey) return null;
+      return {
+        provider,
+        apiKey,
+        model:
+          row.anthropicModel?.trim() || env.model || DEFAULT_ANTHROPIC_MODEL,
+        geminiKey: gemini.apiKey,
+        geminiModel: gemini.model,
+      };
+    }
+    if (!gemini.apiKey) return null;
+    return {
+      provider: 'gemini',
+      apiKey: gemini.apiKey,
+      model: gemini.model,
+      geminiKey: gemini.apiKey,
+      geminiModel: gemini.model,
     };
   }
 
@@ -445,6 +556,35 @@ export class PlatformSettingsService {
         this.config.get<string>('TELEGRAM_BOT_USERNAME')?.trim() || null,
       webhookSecret:
         this.config.get<string>('TELEGRAM_WEBHOOK_SECRET')?.trim() || null,
+    };
+  }
+
+  private provider(row: PlatformSettings): LlmProvider {
+    return (LLM_PROVIDERS as readonly string[]).includes(row.llmProvider)
+      ? (row.llmProvider as LlmProvider)
+      : 'gemini';
+  }
+
+  /** Kalitlarni shifrlash siri — bazada emas, muhitda. */
+  private keysSecret(): string {
+    return (
+      this.config.get<string>('AI_KEYS_SECRET')?.trim() ||
+      getJwtSecret(this.config)
+    );
+  }
+
+  private seal(value: string): string {
+    return sealSecret(value, this.keysSecret());
+  }
+
+  private open(value: string | null | undefined): string | null {
+    return openSecret(value?.trim(), this.keysSecret())?.trim() || null;
+  }
+
+  private envAnthropic(): { apiKey: string | null; model: string | null } {
+    return {
+      apiKey: this.config.get<string>('ANTHROPIC_API_KEY')?.trim() || null,
+      model: this.config.get<string>('ANTHROPIC_MODEL')?.trim() || null,
     };
   }
 
