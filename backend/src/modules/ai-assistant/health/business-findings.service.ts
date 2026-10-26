@@ -11,6 +11,11 @@ import { UserRole } from '../../../common/enums';
 import { TenantContext } from '../../../common/context/tenant.context';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
 import { BusinessFinding } from '../../../entities/business-finding.entity';
+import { Company } from '../../../entities/company.entity';
+import {
+  resolveHealthRules,
+  type HealthRules,
+} from '../../../common/settings/health-rules';
 import { BusinessHealthService } from './business-health.service';
 import {
   HEALTH_AREAS_BY_ROLE,
@@ -56,9 +61,33 @@ export class BusinessFindingsService {
   constructor(
     @InjectRepository(BusinessFinding)
     private readonly repo: Repository<BusinessFinding>,
+    @InjectRepository(Company)
+    private readonly companyRepo: Repository<Company>,
     @InjectDataSource() private readonly db: DataSource,
     private readonly health: BusinessHealthService,
   ) {}
+
+  /** Korxona sozlagan tahlil chegaralari (to'liq, defaultlar bilan). */
+  async rules(user: AuthUser): Promise<HealthRules> {
+    const companyId = this.companyOf(user);
+    const company = await this.companyRepo.findOne({
+      where: { id: companyId },
+      select: { id: true, healthRules: true },
+    });
+    return resolveHealthRules(company?.healthRules);
+  }
+
+  /**
+   * Chegaralarni saqlaydi va topilmalarni DARHOL yangi chegara bilan qayta
+   * hisoblaydi — aks holda sahifa bir soatgacha eski hukmni ko'rsatardi.
+   */
+  async saveRules(user: AuthUser, input: unknown): Promise<HealthRules> {
+    const companyId = this.companyOf(user);
+    const rules = resolveHealthRules(input);
+    await this.companyRepo.update({ id: companyId }, { healthRules: rules });
+    await this.sync(companyId);
+    return rules;
+  }
 
   @Cron(CronExpression.EVERY_HOUR)
   async hourly(): Promise<void> {

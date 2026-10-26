@@ -122,6 +122,17 @@ API: `GET /ai/insights/findings?status=`, `PATCH /ai/insights/findings/:id/ack`,
 `GET /ai/insights/kpi?from&to` (oldingi teng davr bilan; menejerga tushum
 va chiqim `null`, 0 emas). Guard: `health/business-findings-rules.spec.ts`.
 
+**Tahlil chegaralari — korxona sozlamasi** (`companies.health_rules`,
+`common/settings/health-rules.ts`). Faqat rahbar tushunadigan 6 foiz:
+kechikish, qayta yuvish, bekor qilish, savdo va tushum pasayishi, eski
+qarz ulushi — har birida `warn` / `crit` (`crit ≥ warn`, 1–100). Defaultlar
+= ilgari qotirilgan raqamlar. Qolgan raqamlar (minimal namuna, soatlar)
+ATAYLAB kodda: ular tahlil ishonchliligi, biznes qarori emas. Judge
+funksiyalari chegarani parametr oladi (default bilan), servis korxonanikini
+bir marta o'qiydi. `GET /ai/insights/rules`, `PUT` — faqat rahbar; saqlangach
+topilmalar darhol qayta hisoblanadi. Settings sahifasiga QO'SHILMAGAN —
+«Tahlil» sahifasidagi oyna (mashina «Qoidalar»i naqshi).
+
 ## AI yordamchi — biznes TAHLILI (muammoni qoida topadi, model emas)
 
 «Qayerda kamchilik bor?» kabi savolga AI ilgari raqamsiz javob berardi:

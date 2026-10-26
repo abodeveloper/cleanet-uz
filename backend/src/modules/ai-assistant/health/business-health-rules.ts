@@ -1,4 +1,8 @@
 import { UserRole } from '../../../common/enums';
+import {
+  DEFAULT_HEALTH_RULES,
+  type ThresholdPair,
+} from '../../../common/settings/health-rules';
 import { formatSom } from '../../../common/utils/money.util';
 
 /**
@@ -157,16 +161,17 @@ export type LateCompletionMetrics = {
 /** Topshirilgan buyurtmalarning necha foizi kechikib topshirilgan — trend. */
 export function judgeLateCompletion(
   m: LateCompletionMetrics,
+  t: ThresholdPair = DEFAULT_HEALTH_RULES.latePct,
 ): HealthFinding | null {
   if (m.completed < 5) return null;
   const cur = pct(m.late, m.completed);
   const prev = pct(m.prevLate, m.prevCompleted);
   const worse = m.prevCompleted >= 5 && cur - prev >= 5;
-  if (cur < 15 && !worse) return null;
+  if (cur < t.warn && !worse) return null;
   return {
     id: 'late_completion',
     area: 'workshop',
-    severity: cur >= 30 ? 'critical' : 'warning',
+    severity: cur >= t.crit ? 'critical' : 'warning',
     title: `Buyurtmalarning ${cur}% i va’da qilingan muddatdan kech topshirilgan`,
     facts: [
       `Oxirgi ${HEALTH_WINDOW_DAYS} kunda: ${m.late} / ${m.completed} ta kechikkan`,
@@ -208,7 +213,10 @@ export type RewashMetrics = {
 };
 
 /** Qayta yuvish ulushi — va u kimda yuqori. */
-export function judgeRewash(m: RewashMetrics): HealthFinding | null {
+export function judgeRewash(
+  m: RewashMetrics,
+  t: ThresholdPair = DEFAULT_HEALTH_RULES.rewashPct,
+): HealthFinding | null {
   if (m.washed < 10) return null;
   const cur = pct(m.rewash, m.washed);
   const prev = pct(m.prevRewash, m.prevWashed);
@@ -219,11 +227,11 @@ export function judgeRewash(m: RewashMetrics): HealthFinding | null {
     .filter((w) => w.rate >= 10 && w.rate >= cur * 2)
     .sort((a, b) => b.rate - a.rate)
     .slice(0, 3);
-  if (cur < 5 && !worse && outliers.length === 0) return null;
+  if (cur < t.warn && !worse && outliers.length === 0) return null;
   return {
     id: 'rewash',
     area: 'quality',
-    severity: cur >= 10 ? 'critical' : 'warning',
+    severity: cur >= t.crit ? 'critical' : 'warning',
     title:
       outliers.length > 0
         ? `Qayta yuvish ${cur}% — asosan ${outliers.map((o) => o.name).join(', ')} da yuqori`
@@ -274,14 +282,17 @@ export function judgeLowRatings(m: LowRatingMetrics): HealthFinding | null {
 export type SalesTrendMetrics = { orders: number; prevOrders: number };
 
 /** Yangi buyurtmalar soni — o‘sish yoki pasayish. */
-export function judgeSalesTrend(m: SalesTrendMetrics): HealthFinding | null {
+export function judgeSalesTrend(
+  m: SalesTrendMetrics,
+  t: ThresholdPair = DEFAULT_HEALTH_RULES.salesDropPct,
+): HealthFinding | null {
   if (m.prevOrders < 10) return null;
   const change = Math.round(((m.orders - m.prevOrders) / m.prevOrders) * 100);
-  if (change > -15) return null;
+  if (change > -t.warn) return null;
   return {
     id: 'sales_trend',
     area: 'sales',
-    severity: change <= -30 ? 'critical' : 'warning',
+    severity: change <= -t.crit ? 'critical' : 'warning',
     title: `Yangi buyurtmalar ${Math.abs(change)}% kamaygan`,
     facts: [
       `Oxirgi ${HEALTH_WINDOW_DAYS} kun: ${m.orders} ta, undan oldingi ${HEALTH_WINDOW_DAYS} kun: ${m.prevOrders} ta`,
@@ -302,16 +313,17 @@ export type CancellationMetrics = {
 
 export function judgeCancellations(
   m: CancellationMetrics,
+  t: ThresholdPair = DEFAULT_HEALTH_RULES.cancelPct,
 ): HealthFinding | null {
   if (m.created < 10) return null;
   const cur = pct(m.cancelled, m.created);
   const prev = pct(m.prevCancelled, m.prevCreated);
   const worse = m.prevCreated >= 10 && cur - prev >= 5;
-  if (cur < 10 && !worse) return null;
+  if (cur < t.warn && !worse) return null;
   return {
     id: 'cancellations',
     area: 'sales',
-    severity: cur >= 20 ? 'critical' : 'warning',
+    severity: cur >= t.crit ? 'critical' : 'warning',
     title: `Buyurtmalarning ${cur}% i bekor qilingan`,
     facts: [
       `Oxirgi ${HEALTH_WINDOW_DAYS} kunda: ${m.cancelled} / ${m.created} ta`,
@@ -328,16 +340,19 @@ export function judgeCancellations(
 
 export type RevenueMetrics = { revenue: number; prevRevenue: number };
 
-export function judgeRevenue(m: RevenueMetrics): HealthFinding | null {
+export function judgeRevenue(
+  m: RevenueMetrics,
+  t: ThresholdPair = DEFAULT_HEALTH_RULES.revenueDropPct,
+): HealthFinding | null {
   if (m.prevRevenue <= 0) return null;
   const change = Math.round(
     ((m.revenue - m.prevRevenue) / m.prevRevenue) * 100,
   );
-  if (change > -15) return null;
+  if (change > -t.warn) return null;
   return {
     id: 'revenue_trend',
     area: 'money',
-    severity: change <= -30 ? 'critical' : 'warning',
+    severity: change <= -t.crit ? 'critical' : 'warning',
     title: `Tushum ${Math.abs(change)}% kamaygan`,
     facts: [
       `Oxirgi ${HEALTH_WINDOW_DAYS} kun: ${formatSom(m.revenue)}, undan oldingi: ${formatSom(m.prevRevenue)}`,
@@ -413,14 +428,18 @@ export function judgeStaffCash(m: StaffCashMetrics): HealthFinding | null {
 export type DebtMetrics = { total: number; overdue: number; debtors: number };
 
 /** Mijozlar qarzi — ayniqsa 30 kundan eskisi. */
-export function judgeDebt(m: DebtMetrics): HealthFinding | null {
+export function judgeDebt(
+  m: DebtMetrics,
+  t: ThresholdPair = DEFAULT_HEALTH_RULES.oldDebtPct,
+): HealthFinding | null {
   if (m.total <= 0) return null;
   const share = pct(m.overdue, m.total);
-  if (share < 30 && m.overdue <= 0) return null;
+  if (share < t.warn && m.overdue <= 0) return null;
   return {
     id: 'debt',
     area: 'money',
-    severity: share >= 50 ? 'critical' : share >= 30 ? 'warning' : 'info',
+    severity:
+      share >= t.crit ? 'critical' : share >= t.warn ? 'warning' : 'info',
     title: `Mijozlar qarzi ${formatSom(m.total)}, shundan ${formatSom(m.overdue)} 30 kundan eski`,
     facts: [`Qarzdorlar: ${m.debtors} ta`, `Eski qarz ulushi: ${share}%`],
     action:

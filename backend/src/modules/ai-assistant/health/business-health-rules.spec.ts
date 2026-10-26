@@ -206,3 +206,29 @@ describe('biznes salomatligi qoidalari', () => {
     expect(hrefs.filter((h) => !menu.has(h))).toEqual([]);
   });
 });
+
+describe('korxona sozlagan chegaralar', () => {
+  const rewash = {
+    washed: 100,
+    rewash: 4,
+    prevWashed: 100,
+    prevRewash: 4,
+    workers: [],
+  };
+
+  it('chegara pasaytirilsa — avval jim ko‘rsatkich topilma bo‘ladi', () => {
+    expect(judgeRewash(rewash)).toBeNull();
+    expect(judgeRewash(rewash, { warn: 3, crit: 8 })?.severity).toBe(
+      'warning',
+    );
+  });
+
+  it('chegara ko‘tarilsa — topilma jimiydi, jiddiylik ham shundan', () => {
+    const sales = { orders: 70, prevOrders: 100 };
+    expect(judgeSalesTrend(sales)?.severity).toBe('critical');
+    expect(judgeSalesTrend(sales, { warn: 20, crit: 40 })?.severity).toBe(
+      'warning',
+    );
+    expect(judgeSalesTrend(sales, { warn: 35, crit: 50 })).toBeNull();
+  });
+});

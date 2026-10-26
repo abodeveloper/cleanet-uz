@@ -4,6 +4,10 @@ import { DataSource } from 'typeorm';
 import { UserRole } from '../../../common/enums';
 import { TenantContext } from '../../../common/context/tenant.context';
 import {
+  resolveHealthRules,
+  type HealthRules,
+} from '../../../common/settings/health-rules';
+import {
   type CompanyTimingRules,
   resolveAllTimings,
 } from '../../../common/settings/timing-rules';
@@ -65,7 +69,10 @@ export class BusinessHealthService {
     const companyId = TenantContext.getCompanyId();
     if (!companyId) throw new Error('Korxona konteksti yo‘q');
     const areas = HEALTH_AREAS_BY_ROLE[role] ?? [];
-    const checks = this.checks(companyId).filter((c) => areas.includes(c.area));
+    const rules = await this.rules(companyId);
+    const checks = this.checks(companyId, rules).filter((c) =>
+      areas.includes(c.area),
+    );
 
     const settled = await Promise.allSettled(checks.map((c) => c.run()));
     const findings: HealthFinding[] = [];
@@ -87,24 +94,32 @@ export class BusinessHealthService {
     };
   }
 
-  private checks(c: string): Check[] {
+  private checks(c: string, rules: HealthRules): Check[] {
     return [
       { id: 'stuck_stage', area: 'workshop', run: () => this.stuckStages(c) },
       { id: 'overdue_open', area: 'workshop', run: () => this.overdueOpen(c) },
       {
         id: 'late_completion',
         area: 'workshop',
-        run: () => this.lateCompletion(c),
+        run: () => this.lateCompletion(c, rules),
       },
       { id: 'ready_idle', area: 'workshop', run: () => this.readyIdle(c) },
-      { id: 'rewash', area: 'quality', run: () => this.rewash(c) },
+      { id: 'rewash', area: 'quality', run: () => this.rewash(c, rules) },
       { id: 'low_ratings', area: 'quality', run: () => this.lowRatings(c) },
-      { id: 'sales_trend', area: 'sales', run: () => this.salesTrend(c) },
-      { id: 'cancellations', area: 'sales', run: () => this.cancellations(c) },
-      { id: 'revenue_trend', area: 'money', run: () => this.revenue(c) },
+      {
+        id: 'sales_trend',
+        area: 'sales',
+        run: () => this.salesTrend(c, rules),
+      },
+      {
+        id: 'cancellations',
+        area: 'sales',
+        run: () => this.cancellations(c, rules),
+      },
+      { id: 'revenue_trend', area: 'money', run: () => this.revenue(c, rules) },
       { id: 'cash_shortage', area: 'money', run: () => this.cashShortage(c) },
       { id: 'staff_cash', area: 'money', run: () => this.staffCash(c) },
-      { id: 'debt', area: 'money', run: () => this.debt(c) },
+      { id: 'debt', area: 'money', run: () => this.debt(c, rules) },
       { id: 'pending_money', area: 'money', run: () => this.pendingMoney(c) },
       { id: 'losses', area: 'losses', run: () => this.losses(c) },
       {
@@ -113,6 +128,15 @@ export class BusinessHealthService {
         run: () => this.customerQueues(c),
       },
     ];
+  }
+
+  /** Korxona sozlagan chegaralar (`companies.health_rules`); yo'q — default. */
+  private async rules(companyId: string): Promise<HealthRules> {
+    const row = await this.one<{ health_rules: unknown } | undefined>(
+      `SELECT health_rules FROM companies WHERE id = $1`,
+      [companyId],
+    );
+    return resolveHealthRules(row?.health_rules);
   }
 
   private async one<T>(sql: string, params: unknown[]): Promise<T> {
@@ -200,7 +224,7 @@ export class BusinessHealthService {
     });
   }
 
-  private async lateCompletion(c: string) {
+  private async lateCompletion(c: string, rules: HealthRules) {
     const r = await this.one<Record<string, string>>(
       `SELECT COUNT(*) FILTER (WHERE completed_at >= now() - ${this.W}) AS completed,
               COUNT(*) FILTER (WHERE completed_at >= now() - ${this.W} AND completed_at > promised_at) AS late,
@@ -211,12 +235,15 @@ export class BusinessHealthService {
           AND promised_at IS NOT NULL AND completed_at >= now() - 2 * ${this.W}`,
       [c],
     );
-    return judgeLateCompletion({
-      completed: this.n(r?.completed),
-      late: this.n(r?.late),
-      prevCompleted: this.n(r?.prev_completed),
-      prevLate: this.n(r?.prev_late),
-    });
+    return judgeLateCompletion(
+      {
+        completed: this.n(r?.completed),
+        late: this.n(r?.late),
+        prevCompleted: this.n(r?.prev_completed),
+        prevLate: this.n(r?.prev_late),
+      },
+      rules.latePct,
+    );
   }
 
   private async readyIdle(c: string) {
@@ -238,7 +265,7 @@ export class BusinessHealthService {
 
   // ─── Sifat ────────────────────────────────────────────────────────────────
 
-  private async rewash(c: string) {
+  private async rewash(c: string, rules: HealthRules) {
     const r = await this.one<Record<string, string>>(
       `SELECT COUNT(*) FILTER (WHERE washed_at >= now() - ${this.W}) AS washed,
               COUNT(*) FILTER (WHERE washed_at >= now() - ${this.W} AND is_rewash) AS rewash,
@@ -257,17 +284,20 @@ export class BusinessHealthService {
         GROUP BY u.id, u.full_name`,
       [c],
     );
-    return judgeRewash({
-      washed: this.n(r?.washed),
-      rewash: this.n(r?.rewash),
-      prevWashed: this.n(r?.prev_washed),
-      prevRewash: this.n(r?.prev_rewash),
-      workers: workers.map((w) => ({
-        name: w.name,
-        washed: this.n(w.washed),
-        rewash: this.n(w.rewash),
-      })),
-    });
+    return judgeRewash(
+      {
+        washed: this.n(r?.washed),
+        rewash: this.n(r?.rewash),
+        prevWashed: this.n(r?.prev_washed),
+        prevRewash: this.n(r?.prev_rewash),
+        workers: workers.map((w) => ({
+          name: w.name,
+          washed: this.n(w.washed),
+          rewash: this.n(w.rewash),
+        })),
+      },
+      rules.rewashPct,
+    );
   }
 
   private async lowRatings(c: string) {
@@ -293,20 +323,23 @@ export class BusinessHealthService {
 
   // ─── Savdo ────────────────────────────────────────────────────────────────
 
-  private async salesTrend(c: string) {
+  private async salesTrend(c: string, rules: HealthRules) {
     const r = await this.one<Record<string, string>>(
       `SELECT COUNT(*) FILTER (WHERE created_at >= now() - ${this.W}) AS cur,
               COUNT(*) FILTER (WHERE created_at < now() - ${this.W}) AS prev
          FROM orders WHERE company_id = $1 AND created_at >= now() - 2 * ${this.W}`,
       [c],
     );
-    return judgeSalesTrend({
-      orders: this.n(r?.cur),
-      prevOrders: this.n(r?.prev),
-    });
+    return judgeSalesTrend(
+      {
+        orders: this.n(r?.cur),
+        prevOrders: this.n(r?.prev),
+      },
+      rules.salesDropPct,
+    );
   }
 
-  private async cancellations(c: string) {
+  private async cancellations(c: string, rules: HealthRules) {
     const r = await this.one<Record<string, string>>(
       `SELECT
          COUNT(*) FILTER (WHERE created_at >= now() - ${this.W}) AS created,
@@ -318,18 +351,21 @@ export class BusinessHealthService {
          FROM orders WHERE company_id = $1 AND created_at >= now() - 2 * ${this.W}`,
       [c],
     );
-    return judgeCancellations({
-      created: this.n(r?.created),
-      prevCreated: this.n(r?.prev_created),
-      cancelled: this.n(r?.cancelled),
-      prevCancelled: this.n(r?.prev_cancelled),
-      topReason: r?.top_reason ?? null,
-    });
+    return judgeCancellations(
+      {
+        created: this.n(r?.created),
+        prevCreated: this.n(r?.prev_created),
+        cancelled: this.n(r?.cancelled),
+        prevCancelled: this.n(r?.prev_cancelled),
+        topReason: r?.top_reason ?? null,
+      },
+      rules.cancelPct,
+    );
   }
 
   // ─── Pul ──────────────────────────────────────────────────────────────────
 
-  private async revenue(c: string) {
+  private async revenue(c: string, rules: HealthRules) {
     const r = await this.one<Record<string, string>>(
       `SELECT COALESCE(SUM(amount) FILTER (WHERE created_at >= now() - ${this.W}), 0) AS cur,
               COALESCE(SUM(amount) FILTER (WHERE created_at < now() - ${this.W}), 0) AS prev
@@ -337,10 +373,13 @@ export class BusinessHealthService {
           AND created_at >= now() - 2 * ${this.W}`,
       [c],
     );
-    return judgeRevenue({
-      revenue: this.n(r?.cur),
-      prevRevenue: this.n(r?.prev),
-    });
+    return judgeRevenue(
+      {
+        revenue: this.n(r?.cur),
+        prevRevenue: this.n(r?.prev),
+      },
+      rules.revenueDropPct,
+    );
   }
 
   private async cashShortage(c: string) {
@@ -389,7 +428,7 @@ export class BusinessHealthService {
     });
   }
 
-  private async debt(c: string) {
+  private async debt(c: string, rules: HealthRules) {
     const r = await this.one<Record<string, string>>(
       `SELECT COALESCE(SUM(rest), 0) AS total,
               COALESCE(SUM(rest) FILTER (WHERE completed_at < now() - ${this.W}), 0) AS overdue,
@@ -400,11 +439,14 @@ export class BusinessHealthService {
         WHERE rest > 0`,
       [c],
     );
-    return judgeDebt({
-      total: this.n(r?.total),
-      overdue: this.n(r?.overdue),
-      debtors: this.n(r?.debtors),
-    });
+    return judgeDebt(
+      {
+        total: this.n(r?.total),
+        overdue: this.n(r?.overdue),
+        debtors: this.n(r?.debtors),
+      },
+      rules.oldDebtPct,
+    );
   }
 
   private async pendingMoney(c: string) {

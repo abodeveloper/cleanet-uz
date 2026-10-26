@@ -1,10 +1,12 @@
 import {
   BadRequestException,
+  Body,
   Controller,
   Get,
   Param,
   ParseUUIDPipe,
   Patch,
+  Put,
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -22,6 +24,7 @@ import {
   summarizePeriod,
 } from './analytics/business-stats-rules';
 import { BusinessFindingsService } from './health/business-findings.service';
+import { HealthRulesDto } from './dto/health-rules.dto';
 import { HEALTH_AREAS_BY_ROLE } from './health/business-health-rules';
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -55,6 +58,20 @@ export class AiInsightsController {
       user,
       status === 'resolved' ? 'resolved' : 'open',
     );
+  }
+
+  @Get('rules')
+  @ApiOperation({ summary: 'Tahlil chegaralari (foizlar)' })
+  rules(@CurrentUser() user: AuthUser) {
+    return this.findings.rules(user);
+  }
+
+  /** Chegarani faqat RAHBAR o'zgartiradi — u biznes qarori. */
+  @Put('rules')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Tahlil chegaralarini saqlash (rahbar)' })
+  saveRules(@CurrentUser() user: AuthUser, @Body() dto: HealthRulesDto) {
+    return this.findings.saveRules(user, dto);
   }
 
   @Patch('findings/:id/ack')

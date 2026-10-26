@@ -1,3 +1,4 @@
+import type { HealthRules } from '../common/settings/health-rules';
 import type { StoredVehicleRules } from '../common/settings/vehicle-rules';
 import type { ContactLinks } from '../common/settings/contact-links';
 import type { CustomerBotSettings } from '../common/settings/customer-bot';
@@ -500,6 +501,19 @@ export class Company {
     default: () => "'{}'::jsonb",
   })
   timingRules: CompanyTimingRules;
+
+  /**
+   * Biznes tahlili chegaralari (`common/settings/health-rules.ts`):
+   * `{ "rewashPct": { "warn": 5, "crit": 10 } }`. Kalit yo'q — default
+   * (bugungi qotirilgan raqamlar).
+   */
+  @Column({
+    name: 'health_rules',
+    type: 'jsonb',
+    nullable: false,
+    default: () => "'{}'::jsonb",
+  })
+  healthRules: Partial<HealthRules>;
 
   /**
    * Mashinalar qoidalari: ish vaqtidan tashqari harakat va tezlik chegarasi
