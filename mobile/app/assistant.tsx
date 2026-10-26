@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Mic, Send, Sparkles, Square } from 'lucide-react-native';
+import { Mic, Send, Sparkles, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -26,7 +26,6 @@ import {
   Button,
   Card,
   EmptyState,
-  IconButton,
   ScreenHeader,
   Text,
   appToast,
@@ -46,9 +45,7 @@ interface ChatMessage {
 }
 
 /**
- * AI yordamchi — xodimga tizimni tushuntiradi.
- *
- * Sahifa lug'ati foydalanuvchi MENYUSIDAN yuboriladi (`getAssistantPages`).
+ * AI yordamchi — dictation composer (hold-to-talk).
  */
 export default function AssistantScreen() {
   const { t, locale } = useTranslation();
@@ -72,8 +69,10 @@ export default function AssistantScreen() {
   }, []);
 
   const voice = useAssistantVoice(locale, onTranscript);
-  const voiceBusy =
-    voice.phase === 'recording' || voice.phase === 'transcribing';
+  const recording = voice.phase === 'recording';
+  const transcribing = voice.phase === 'transcribing';
+  const voiceBusy = recording || transcribing;
+  const hasText = input.trim().length > 0;
 
   const ask = useMutation({
     mutationFn: (message: string) =>
@@ -142,16 +141,28 @@ export default function AssistantScreen() {
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
   };
 
-  const onMic = async () => {
-    const result = await voice.toggle();
-    if (!result || !('error' in result) || !result.error) return;
+  const reportVoiceError = (error: string) => {
     const key =
-      result.error === 'micDenied'
+      error === 'micDenied'
         ? 'assistant.voice.micDenied'
-        : result.error === 'empty'
+        : error === 'empty'
           ? 'assistant.voice.empty'
           : 'assistant.voice.failed';
     appToast.error(t(key));
+  };
+
+  const onHoldStart = async () => {
+    if (ask.isPending || voiceBusy || hasText) return;
+    const result = await voice.start();
+    if (result?.error) reportVoiceError(result.error);
+  };
+
+  const onHoldEnd = async () => {
+    if (voice.phase !== 'recording') return;
+    const result = await voice.stopAndTranscribe();
+    if (result && 'error' in result && result.error) {
+      reportVoiceError(result.error);
+    }
   };
 
   const { ask: askParam } = useLocalSearchParams<{ ask?: string }>();
@@ -186,7 +197,7 @@ export default function AssistantScreen() {
                   <View className="mb-1 flex-row items-center gap-2 px-1">
                     <Mic size={14} color={colors.primary} />
                     <Text variant="caption" tone="muted" className="flex-1">
-                      {t('assistant.voice.hint')}
+                      {t('assistant.voice.holdHint')}
                     </Text>
                   </View>
                   <Button
@@ -259,67 +270,98 @@ export default function AssistantScreen() {
 
         <View
           style={{ paddingBottom: insets.bottom || 12 }}
-          className="border-t border-divider bg-card"
+          className="border-t border-divider bg-card px-4 pt-3"
         >
-          {voice.phase === 'recording' ? (
-            <View className="flex-row items-center gap-2 border-b border-destructive/20 bg-destructive/10 px-4 py-2">
-              <View className="size-2 rounded-full bg-destructive" />
-              <Text variant="caption" className="flex-1 text-destructive">
-                {t('assistant.voice.listening')} ·{' '}
-                {formatVoiceElapsed(voice.elapsedMs)}
-              </Text>
-              <Pressable onPress={() => void voice.cancel()} hitSlop={8}>
-                <Text variant="caption" className="font-medium text-destructive">
-                  {t('assistant.voice.cancel')}
+          <View
+            className={cn(
+              'rounded-2xl border bg-background',
+              recording ? 'border-primary' : 'border-input',
+            )}
+          >
+            {recording ? (
+              <View className="flex-row items-center gap-2 border-b border-primary/15 px-3 py-2">
+                <View className="size-2 rounded-full bg-primary" />
+                <Text variant="caption" tone="muted" className="flex-1">
+                  {t('assistant.voice.listening')} ·{' '}
+                  {formatVoiceElapsed(voice.elapsedMs)}
                 </Text>
-              </Pressable>
-            </View>
-          ) : null}
-          {voice.phase === 'transcribing' ? (
-            <View className="flex-row items-center gap-2 border-b border-divider bg-muted/40 px-4 py-2">
-              <ActivityIndicator color={colors.primary} size="small" />
-              <Text variant="caption" tone="muted">
-                {t('assistant.voice.transcribing')}
-              </Text>
-            </View>
-          ) : null}
+                <Pressable
+                  onPress={() => void voice.cancel()}
+                  hitSlop={10}
+                  accessibilityLabel={t('assistant.voice.cancel')}
+                >
+                  <X size={16} color={colors.mutedForeground} />
+                </Pressable>
+              </View>
+            ) : null}
 
-          <View className="flex-row items-end gap-2 px-4 pt-3">
-            <IconButton
-              icon={voice.phase === 'recording' ? Square : Mic}
-              variant={voice.phase === 'recording' ? 'destructive' : 'outline'}
-              size={48}
-              accessibilityLabel={
-                voice.phase === 'recording'
-                  ? t('assistant.voice.stop')
-                  : t('assistant.voice.start')
-              }
-              disabled={ask.isPending || voice.phase === 'transcribing'}
-              onPress={() => void onMic()}
-            />
-            <View className="max-h-28 flex-1 rounded-xl border border-input bg-background px-3 py-2">
+            <View className="min-h-12 flex-row items-end gap-1 px-2 py-1.5">
               <TextInput
                 value={input}
                 onChangeText={setInput}
                 placeholder={
-                  voice.phase === 'recording'
+                  recording
                     ? t('assistant.voice.listening')
-                    : t('assistant.placeholder')
+                    : transcribing
+                      ? t('assistant.voice.transcribing')
+                      : t('assistant.placeholder')
                 }
                 placeholderTextColor={colors.mutedForeground}
                 multiline
                 editable={!voiceBusy}
-                className="font-sans text-base text-foreground"
+                className="max-h-28 min-h-10 flex-1 px-2 py-2 font-sans text-base text-foreground"
               />
+
+              {transcribing ? (
+                <View className="mb-1 size-11 items-center justify-center">
+                  <ActivityIndicator color={colors.primary} />
+                </View>
+              ) : hasText || ask.isPending ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('assistant.send')}
+                  disabled={!hasText || ask.isPending || voiceBusy}
+                  onPress={() => send()}
+                  className={cn(
+                    'mb-0.5 size-11 items-center justify-center rounded-xl bg-primary',
+                    (!hasText || ask.isPending || voiceBusy) && 'opacity-40',
+                  )}
+                >
+                  {ask.isPending ? (
+                    <ActivityIndicator color={colors.primaryForeground} />
+                  ) : (
+                    <Send size={18} color={colors.primaryForeground} />
+                  )}
+                </Pressable>
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('assistant.voice.start')}
+                  disabled={ask.isPending}
+                  onPressIn={() => void onHoldStart()}
+                  onPressOut={() => void onHoldEnd()}
+                  className={cn(
+                    'mb-0.5 size-11 items-center justify-center rounded-xl',
+                    recording ? 'bg-primary' : 'bg-transparent',
+                  )}
+                >
+                  <Mic
+                    size={20}
+                    color={recording ? colors.primaryForeground : colors.mutedForeground}
+                  />
+                </Pressable>
+              )}
             </View>
-            <IconButton
-              icon={Send}
-              variant="primary"
-              size={48}
-              accessibilityLabel={t('assistant.send')}
-              disabled={!input.trim() || ask.isPending || voiceBusy}
-              onPress={() => send()}
-            />
+
+            {recording ? (
+              <Text
+                variant="caption"
+                tone="muted"
+                className="px-3 pb-2"
+              >
+                {t('assistant.voice.holdHint')}
+              </Text>
+            ) : null}
           </View>
         </View>
       </KeyboardAvoidingView>

@@ -8,6 +8,8 @@ export type AssistantVoicePhase =
   | 'unsupported';
 
 const MAX_MS = 60_000;
+/** Composer to‘lqini uchun — kam bo‘lsa chapda “bir necha chiziq” bo‘lib qoladi. */
+const LEVEL_BARS = 28;
 
 function pickMimeType(): string | undefined {
   if (typeof MediaRecorder === 'undefined') return undefined;
@@ -21,8 +23,8 @@ function pickMimeType(): string | undefined {
 }
 
 /**
- * AI composer mikrofoni: bosib yozish → to‘xtatish → server STT → matn.
- * Avtomatik yubormaydi — odam matnni ko‘rib tuzatishi mumkin.
+ * Dictation: mic → yozish → STT → matn maydonga.
+ * Avtomatik yubormaydi — tahrir uchun.
  */
 export function useAssistantVoice(
   locale: string,
@@ -36,11 +38,17 @@ export function useAssistantVoice(
       : 'unsupported',
   );
   const [elapsedMs, setElapsedMs] = useState(0);
+  const [levels, setLevels] = useState<number[]>(() =>
+    Array.from({ length: LEVEL_BARS }, () => 0.15),
+  );
   const [error, setError] = useState<string | null>(null);
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const rafRef = useRef<number | null>(null);
   const tickRef = useRef<number | null>(null);
   const maxRef = useRef<number | null>(null);
   const startedAtRef = useRef(0);
@@ -59,6 +67,21 @@ export function useAssistantVoice(
       window.clearTimeout(maxRef.current);
       maxRef.current = null;
     }
+    if (rafRef.current != null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+  };
+
+  const stopMeter = () => {
+    if (rafRef.current != null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    analyserRef.current = null;
+    void audioCtxRef.current?.close().catch(() => undefined);
+    audioCtxRef.current = null;
+    setLevels(Array.from({ length: LEVEL_BARS }, () => 0.15));
   };
 
   const releaseStream = () => {
@@ -69,6 +92,7 @@ export function useAssistantVoice(
   useEffect(() => {
     return () => {
       clearTimers();
+      stopMeter();
       releaseStream();
       try {
         recorderRef.current?.stop();
@@ -78,9 +102,46 @@ export function useAssistantVoice(
     };
   }, []);
 
+  const startMeter = (stream: MediaStream) => {
+    try {
+      const Ctx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext })
+          .webkitAudioContext;
+      const ctx = new Ctx();
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.7;
+      source.connect(analyser);
+      audioCtxRef.current = ctx;
+      analyserRef.current = analyser;
+      const data = new Uint8Array(analyser.frequencyBinCount);
+
+      const pump = () => {
+        const a = analyserRef.current;
+        if (!a) return;
+        a.getByteFrequencyData(data);
+        const step = Math.floor(data.length / LEVEL_BARS);
+        const next: number[] = [];
+        for (let i = 0; i < LEVEL_BARS; i += 1) {
+          let sum = 0;
+          for (let j = 0; j < step; j += 1) sum += data[i * step + j] ?? 0;
+          next.push(Math.min(1, Math.max(0.12, sum / step / 180)));
+        }
+        setLevels(next);
+        rafRef.current = requestAnimationFrame(pump);
+      };
+      rafRef.current = requestAnimationFrame(pump);
+    } catch {
+      /* meter ixtiyoriy */
+    }
+  };
+
   const finishRecording = useCallback((): Promise<Blob | null> => {
     const rec = recorderRef.current;
     clearTimers();
+    stopMeter();
     if (!rec || rec.state === 'inactive') {
       releaseStream();
       return Promise.resolve(null);
@@ -150,6 +211,7 @@ export function useAssistantVoice(
         },
       });
       streamRef.current = stream;
+      startMeter(stream);
       const mime = pickMimeType();
       const rec = mime
         ? new MediaRecorder(stream, { mimeType: mime })
@@ -162,6 +224,7 @@ export function useAssistantVoice(
       };
       rec.onstop = () => {
         clearTimers();
+        stopMeter();
         const type = rec.mimeType || mime || 'audio/webm';
         const blob =
           chunksRef.current.length > 0
@@ -185,6 +248,7 @@ export function useAssistantVoice(
         void stopRef.current();
       }, MAX_MS);
     } catch {
+      stopMeter();
       releaseStream();
       setPhase('idle');
       setError('micDenied');
@@ -193,6 +257,7 @@ export function useAssistantVoice(
 
   const cancel = useCallback(async () => {
     clearTimers();
+    stopMeter();
     chunksRef.current = [];
     if (recorderRef.current?.state === 'recording') {
       stopResolveRef.current = () => undefined;
@@ -210,7 +275,10 @@ export function useAssistantVoice(
   }, []);
 
   const toggle = useCallback(async () => {
-    if (phaseRef.current === 'unsupported' || phaseRef.current === 'transcribing') {
+    if (
+      phaseRef.current === 'unsupported' ||
+      phaseRef.current === 'transcribing'
+    ) {
       return;
     }
     if (phaseRef.current === 'recording') {
@@ -225,6 +293,7 @@ export function useAssistantVoice(
   return {
     phase,
     elapsedMs,
+    levels,
     error,
     clearError,
     start,

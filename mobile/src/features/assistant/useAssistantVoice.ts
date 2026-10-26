@@ -9,7 +9,7 @@ const MAX_MS = 60_000;
 type TranscribeResponse = { text: string; model: string };
 
 /**
- * Mobil AI mikrofoni — expo-av yozuv + server STT.
+ * Mobil dictation — hold-to-talk yoki tap toggle.
  * Matn inputga tushadi; avtomatik yuborilmaydi.
  */
 export function useAssistantVoice(
@@ -26,6 +26,8 @@ export function useAssistantVoice(
   onTranscriptRef.current = onTranscript;
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
+  /** Hold rejimida cancel qilinganda STT chaqirilmasin. */
+  const discardRef = useRef(false);
 
   const clearTimers = () => {
     if (tickRef.current) clearInterval(tickRef.current);
@@ -47,7 +49,6 @@ export function useAssistantVoice(
       setPhase('transcribing');
       try {
         const form = new FormData();
-        // HIGH_QUALITY preset odatda m4a/mp4 beradi.
         form.append('audio', {
           uri,
           name: 'voice.m4a',
@@ -79,6 +80,8 @@ export function useAssistantVoice(
     clearTimers();
     const rec = recordingRef.current;
     recordingRef.current = null;
+    const discard = discardRef.current;
+    discardRef.current = false;
     if (!rec) {
       setPhase('idle');
       return null;
@@ -90,9 +93,10 @@ export function useAssistantVoice(
         allowsRecordingIOS: false,
         playsInSilentModeIOS: true,
       });
-      if (!uri) {
+      if (discard || !uri) {
         setPhase('idle');
-        return { error: 'failed' as const };
+        setElapsedMs(0);
+        return null;
       }
       return transcribeUri(uri);
     } catch {
@@ -107,6 +111,7 @@ export function useAssistantVoice(
 
   const start = useCallback(async () => {
     if (phaseRef.current !== 'idle') return { error: null };
+    discardRef.current = false;
     const perm = await Audio.requestPermissionsAsync();
     if (!perm.granted) {
       return { error: 'micDenied' as const };
@@ -137,6 +142,7 @@ export function useAssistantVoice(
   }, []);
 
   const cancel = useCallback(async () => {
+    discardRef.current = true;
     clearTimers();
     const rec = recordingRef.current;
     recordingRef.current = null;
@@ -155,18 +161,11 @@ export function useAssistantVoice(
     setElapsedMs(0);
   }, []);
 
-  const toggle = useCallback(async () => {
-    if (phaseRef.current === 'transcribing') return null;
-    if (phaseRef.current === 'recording') {
-      return stopAndTranscribe();
-    }
-    return start();
-  }, [start, stopAndTranscribe]);
-
   return {
     phase,
     elapsedMs,
-    toggle,
+    start,
+    stopAndTranscribe,
     cancel,
   };
 }
