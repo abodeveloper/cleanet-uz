@@ -100,6 +100,10 @@ const SAMPLE: Record<string, string> = {
   duration: '45 daqiqa',
   phase: 'Olib kelish',
   orders: '#12, #15',
+  // Haftalik xulosa: yangi buyurtmalar soni va o'zgarish.
+  newOrders: '74',
+  ordersChange: '+12%',
+  problems: '3',
   distance: '620 m',
   amount: '10 000',
   debt: '5 000',

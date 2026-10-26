@@ -21,6 +21,7 @@ import { AiUsageDay } from '../../entities/ai-usage-day.entity';
 import { BusinessDayStat } from '../../entities/business-day-stat.entity';
 import { BusinessFinding } from '../../entities/business-finding.entity';
 import { BusinessFindingsService } from './health/business-findings.service';
+import { BusinessWeeklyBriefService } from './health/business-weekly-brief.service';
 import { AiInsightsController } from './ai-insights.controller';
 import { BusinessStatsService } from './analytics/business-stats.service';
 import { BusinessForecastService } from './analytics/business-forecast.service';
@@ -99,6 +100,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     BusinessStatsService,
     BusinessForecastService,
     BusinessFindingsService,
+    BusinessWeeklyBriefService,
     KnowledgeRetrieverService,
     CompanyRulesRetrieverService,
     AssistantDataToolsService,

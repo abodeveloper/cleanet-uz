@@ -241,6 +241,8 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'vehicle_engine_resumed_sms',
   // Ertalabki biznes tahlili — rahbar va menejerga (AI yordamchi tekshiruvlari)
   'business_health_daily',
+  // Haftalik biznes xulosasi — rahbar va menejerga
+  'business_health_weekly',
   // Xodim AI yordamchidan so'ragan buyurtma kuzatuvi
   'assistant_watch_stays',
   'assistant_watch_changed',

@@ -11781,6 +11781,11 @@ export const uzLatn = {
         who: 'Korxona rahbari va menejer',
         when: 'Har kuni ertalab, eslatmalar soatida — faqat muammo topilgan kuni',
       },
+      business_health_weekly: {
+        text: 'Haftalik biznes xulosasi: o‘tgan hafta raqamlari, ochiq muammolar va tavsiya',
+        who: 'Korxona rahbari va menejer',
+        when: 'Har dushanba, eslatmalar soatida — o‘tgan hafta ish bo‘lgan bo‘lsa',
+      },
       assistant_watch_stays: {
         text: 'Kuzatilayotgan buyurtma hali ham o‘sha holatda',
         who: 'Kuzatuvni so‘ragan xodimning o‘zi',
@@ -12294,6 +12299,7 @@ export const uzLatn = {
     attendance_early_leave: { title: '{{employee}} {{remaining}} erta ketdi', body: 'Ketdi: {{time}} · Ish tugashi: {{end}}' },
     attendance_absent: { title: 'Ishga kelmaganlar: {{count}} kishi', body: '{{names}}' },
     business_health_daily: { title: 'Biznes tahlili: {{count}} ta muammo', body: 'Jiddiy: {{critical}} ta · E’tibor talab qiladi: {{warning}} ta · Bosing — AI yordamchi batafsil tahlil qiladi' },
+    business_health_weekly: { title: 'Haftalik xulosa: {{newOrders}} ta yangi buyurtma', body: 'O‘tgan haftaga nisbatan: {{ordersChange}} · Ochiq muammolar: {{problems}} ta · Bosing — «Tahlil» sahifasi' },
     assistant_watch_stays: { title: '#{{n}} hali ham: {{stage}}', body: 'Siz so‘ragan kuzatuv · {{remaining}} o‘tib ham holat o‘zgarmadi' },
     assistant_watch_changed: { title: '#{{n}} holati o‘zgardi', body: '{{stage}} → {{toStage}} · Siz so‘ragan kuzatuv' },
     attendance_review_pending: { title: 'Davomat belgilashi qaroringizni kutmoqda', body: 'Xodim: {{employee}} · Joyi shubhali — tasdiqlang yoki rad eting' },

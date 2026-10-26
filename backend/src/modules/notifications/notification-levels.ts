@@ -68,6 +68,8 @@ export const WATCH_LEVEL_BY_TYPE: Readonly<Record<string, WatchLevel>> = {
   // Ertalabki tahlil — ish talab qiladigan muammolar ro'yxati, lekin qaror
   // emas: rahbar uni o'zi uchun o'chira olsin.
   business_health_daily: 'problem',
+  // Haftalik xulosa — o'qish uchun, qaror emas.
+  business_health_weekly: 'problem',
 
   // ===== Sex oqimi — buyum sex ichida bir bosqichdan ikkinchisiga =====
   intake_pending: 'workshop',

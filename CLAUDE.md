@@ -175,6 +175,21 @@ yo'q bo'lsa «taxmin raqam aytmang» — model bo'shliqni to'ldirmasin.
 `business_health` va uchala tool havolasi — `/insights`. Zaxira reja
 (model yiqilganda) kalit so'zlari: prognoz, g'ayrioddiy, trend.
 
+**Haftalik xulosa** (`health/business-weekly-brief.service.ts`, qoidalar sof —
+`analytics/weekly-brief-rules.ts`, tur/mavzu `business_health_weekly` /
+`business_health`). Har DUSHANBA korxona `day_reminder_hour` dan keyingi 3
+soatda, kuniga BIR marta (`healthWeekly:<korxona>:<sana>`), rahbar va
+menejerga — har biriga o'z rolining sohalari (menejerda tushum yo'q).
+O'tgan TO'LIQ hafta (dushanba–yakshanba) oldingi hafta bilan; butunlay bo'sh
+haftada yuborilmaydi. Raqamlar kodda (ko'rsatkichlar, ochiq topilmalar,
+prognoz), LLM faqat izohlaydi: javobdagi HAR raqam ma'lumotda bo'lishi shart
+(`numbersGrounded`; ≤ 7 butun son — matn tuzilishi), aks holda va AI
+sozlanmagan bo'lsa — LLM'siz shablon (`fallbackBrief`). Ilovada matn kod
+bilan to'rt tilda (`newOrders`, `ordersChange`, `problems` — `orders` emas:
+u «#12, #15» ma'nosida band), LLM matni Telegram/push uchun. Bosilganda
+«Tahlil». Savol chegarasiga kirmaydi. Guard: `weekly-brief-rules.spec.ts`,
+bildirishnoma guardlari.
+
 ## AI yordamchi — biznes TAHLILI (muammoni qoida topadi, model emas)
 
 «Qayerda kamchilik bor?» kabi savolga AI ilgari raqamsiz javob berardi:

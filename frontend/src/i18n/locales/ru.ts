@@ -11717,6 +11717,11 @@ export const ru: TranslationSchema = {
         who: 'Руководитель компании и менеджер',
         when: 'Каждое утро в час напоминаний — только если найдены проблемы',
       },
+      business_health_weekly: {
+        text: 'Еженедельная сводка: цифры прошлой недели, открытые проблемы и совет',
+        who: 'Руководитель компании и менеджер',
+        when: 'Каждый понедельник в час напоминаний — если на прошлой неделе была работа',
+      },
       assistant_watch_stays: {
         text: 'Заказ под наблюдением всё ещё в том же статусе',
         who: 'Сотрудник, запросивший наблюдение',
@@ -12230,6 +12235,7 @@ export const ru: TranslationSchema = {
     attendance_early_leave: { title: '{{employee}}: ушёл раньше на {{remaining}}', body: 'Ушёл: {{time}} · Конец работы: {{end}}' },
     attendance_absent: { title: 'Не пришли на работу: {{count}}', body: '{{names}}' },
     business_health_daily: { title: 'Анализ бизнеса: проблем — {{count}}', body: 'Серьёзных: {{critical}} · Требуют внимания: {{warning}} · Нажмите — AI-помощник разберёт подробно' },
+    business_health_weekly: { title: 'Итоги недели: новых заказов — {{newOrders}}', body: 'К прошлой неделе: {{ordersChange}} · Открытых проблем: {{problems}} · Нажмите — страница «Аналитика»' },
     assistant_watch_stays: { title: '#{{n}} всё ещё: {{stage}}', body: 'Ваше наблюдение · прошло {{remaining}}, статус не изменился' },
     assistant_watch_changed: { title: 'Статус #{{n}} изменился', body: '{{stage}} → {{toStage}} · Ваше наблюдение' },
     attendance_review_pending: { title: 'Отметка посещаемости ждёт вашего решения', body: 'Сотрудник: {{employee}} · Место вызывает сомнения — подтвердите или отклоните' },

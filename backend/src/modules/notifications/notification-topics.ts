@@ -1247,6 +1247,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         who: 'Korxona rahbari va menejer',
         when: 'Har kuni ertalab, eslatmalar soatida — faqat muammo topilgan kuni',
       },
+      {
+        id: 'business_health_weekly',
+        text: 'Haftalik biznes xulosasi: o‘tgan hafta raqamlari, ochiq muammolar va tavsiya',
+        who: 'Korxona rahbari va menejer',
+        when: 'Har dushanba, eslatmalar soatida — o‘tgan hafta ish bo‘lgan bo‘lsa',
+      },
     ],
   },
   {
@@ -1541,6 +1547,7 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   rules_updated: 'rules',
 
   business_health_daily: 'business_health',
+  business_health_weekly: 'business_health',
   assistant_watch: 'assistant_watch',
 
   subscription_expiring: 'subscription',

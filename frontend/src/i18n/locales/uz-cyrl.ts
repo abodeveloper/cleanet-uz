@@ -11746,6 +11746,11 @@ export const uzCyrl: TranslationSchema = {
         who: 'Корхона раҳбари ва менежер',
         when: 'Ҳар куни эрталаб, эслатмалар соатида — фақат муаммо топилган куни',
       },
+      business_health_weekly: {
+        text: 'Ҳафталик бизнес хулосаси: ўтган ҳафта рақамлари, очиқ муаммолар ва тавсия',
+        who: 'Корхона раҳбари ва менежер',
+        when: 'Ҳар душанба, эслатмалар соатида — ўтган ҳафта иш бўлган бўлса',
+      },
       assistant_watch_stays: {
         text: 'Кузатилаётган буюртма ҳали ҳам ўша ҳолатда',
         who: 'Кузатувни сўраган ходимнинг ўзи',
@@ -12259,6 +12264,7 @@ export const uzCyrl: TranslationSchema = {
     attendance_early_leave: { title: '{{employee}} {{remaining}} эрта кетди', body: 'Кетди: {{time}} · Иш тугаши: {{end}}' },
     attendance_absent: { title: 'Ишга келмаганлар: {{count}} киши', body: '{{names}}' },
     business_health_daily: { title: 'Бизнес таҳлили: {{count}} та муаммо', body: 'Жиддий: {{critical}} та · Эътибор талаб қилади: {{warning}} та · Босинг — AI ёрдамчи батафсил таҳлил қилади' },
+    business_health_weekly: { title: 'Ҳафталик хулоса: {{newOrders}} та янги буюртма', body: 'Ўтган ҳафтага нисбатан: {{ordersChange}} · Очиқ муаммолар: {{problems}} та · Босинг — «Таҳлил» саҳифаси' },
     assistant_watch_stays: { title: '#{{n}} ҳали ҳам: {{stage}}', body: 'Сиз сўраган кузатув · {{remaining}} ўтиб ҳам ҳолат ўзгармади' },
     assistant_watch_changed: { title: '#{{n}} ҳолати ўзгарди', body: '{{stage}} → {{toStage}} · Сиз сўраган кузатув' },
     attendance_review_pending: { title: 'Давомат белгилаши қарорингизни кутмоқда', body: 'Ходим: {{employee}} · Жойи шубҳали — тасдиқланг ёки рад этинг' },

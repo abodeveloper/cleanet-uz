@@ -187,6 +187,8 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   attendance_absent: CalendarX,
   // Ertalabki biznes tahlili — AI yordamchi tugmasi bilan bir xil belgi.
   business_health_daily: Sparkles,
+  // Haftalik xulosa — «Tahlil» sahifasiga olib boradi.
+  business_health_weekly: Sparkles,
   // AI yordamchidan so'ralgan buyurtma kuzatuvi.
   assistant_watch: Sparkles,
   attendance_review_pending: MapPin,
@@ -264,6 +266,7 @@ const TYPE_TONE: Partial<Record<string, NotificationTone>> = {
   attendance_early_leave: 'warning',
   attendance_absent: 'danger',
   business_health_daily: 'warning',
+  business_health_weekly: 'info',
   assistant_watch: 'info',
   attendance_review_pending: 'warning',
   attendance_face_rejected: 'danger',

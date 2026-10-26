@@ -11708,6 +11708,11 @@ export const en: TranslationSchema = {
         who: 'Company owner and manager',
         when: 'Every morning at the reminder hour — only on days with problems',
       },
+      business_health_weekly: {
+        text: 'Weekly business summary: last week’s numbers, open problems and a recommendation',
+        who: 'Company owner and manager',
+        when: 'Every Monday at the reminder hour — if there was work last week',
+      },
       assistant_watch_stays: {
         text: 'A watched order is still in the same status',
         who: 'The employee who asked for the watch',
@@ -12221,6 +12226,7 @@ export const en: TranslationSchema = {
     attendance_early_leave: { title: '{{employee}} left {{remaining}} early', body: 'Left: {{time}} · Work ends: {{end}}' },
     attendance_absent: { title: 'Not at work: {{count}}', body: '{{names}}' },
     business_health_daily: { title: 'Business analysis: {{count}} problems', body: 'Critical: {{critical}} · Need attention: {{warning}} · Tap — the AI assistant will analyse in detail' },
+    business_health_weekly: { title: 'Weekly summary: {{newOrders}} new orders', body: 'Vs previous week: {{ordersChange}} · Open problems: {{problems}} · Tap — Insights page' },
     assistant_watch_stays: { title: '#{{n}} still: {{stage}}', body: 'Your watch · {{remaining}} passed, status unchanged' },
     assistant_watch_changed: { title: '#{{n}} changed status', body: '{{stage}} → {{toStage}} · Your watch' },
     attendance_review_pending: { title: 'An attendance check-in needs your decision', body: 'Employee: {{employee}} · The location is doubtful — approve or reject' },
