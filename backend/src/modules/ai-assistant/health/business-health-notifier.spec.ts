@@ -1,3 +1,4 @@
+import { ANOMALY_METRICS } from '../analytics/anomaly-rules';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { NOTIFICATION_MESSAGE_KEYS } from '../../notifications/notification-messages';
@@ -89,6 +90,9 @@ describe('ertalabki biznes tahlili xabari', () => {
       ids.delete(id);
     ids.delete('pending_money');
     ids.add('pending_money');
+    // G'ayrioddiy kun topilmalari kodi shablondan (`anomaly_<metric>`).
+    for (const metric of Object.keys(ANOMALY_METRICS))
+      ids.add(`anomaly_${metric}`);
     for (const locale of ['uz-latn', 'uz-cyrl', 'ru', 'en']) {
       const src = readFileSync(
         resolve(

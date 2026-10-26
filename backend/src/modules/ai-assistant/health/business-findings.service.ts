@@ -25,6 +25,16 @@ import {
   type HealthSeverity,
 } from './business-health-rules';
 import { diffFindings } from './business-findings-rules';
+import { BusinessStatsService } from '../analytics/business-stats.service';
+import {
+  ANOMALY_METRICS,
+  ANOMALY_WEEKS,
+  anomalyFinding,
+  detectAnomaly,
+  type AnomalyMetric,
+} from '../analytics/anomaly-rules';
+import { shiftDay } from '../analytics/business-stats-rules';
+import { businessDateKey } from '../../../common/utils/business-time.util';
 
 /** O'qishda qayta tahlil — shundan eski bo'lsa (har ochilishda 15 SQL emas). */
 const READ_RESYNC_MS = 10 * 60_000;
@@ -65,6 +75,7 @@ export class BusinessFindingsService {
     private readonly companyRepo: Repository<Company>,
     @InjectDataSource() private readonly db: DataSource,
     private readonly health: BusinessHealthService,
+    private readonly stats: BusinessStatsService,
   ) {}
 
   /** Korxona sozlagan tahlil chegaralari (to'liq, defaultlar bilan). */
@@ -112,6 +123,9 @@ export class BusinessFindingsService {
       { companyId, userId: 'system', role: UserRole.COMPANY_ADMIN },
       () => this.health.run(UserRole.COMPANY_ADMIN),
     );
+    const anomalies = await this.anomalies(companyId);
+    report.findings.push(...anomalies.findings);
+    report.failedChecks.push(...anomalies.failed);
     const open = await this.repo.find({ where: { companyId, status: 'open' } });
     const diff = diffFindings(
       open.map((o) => ({
@@ -210,6 +224,35 @@ export class BusinessFindingsService {
       relations: { acknowledgedBy: true },
     });
     return this.view(fresh);
+  }
+
+  /**
+   * Kechagi kun g'ayrioddiymi (`anomaly-rules.ts`). Kunlik ko'rsatkichlar
+   * olinmasa — hamma anomaliya tekshiruvi «yiqilgan»: ochiq anomaliya
+   * topilmalari yopilmaydi (xato «muammo hal bo'ldi» degani emas).
+   */
+  private async anomalies(
+    companyId: string,
+  ): Promise<{ findings: HealthFinding[]; failed: string[] }> {
+    const metrics = Object.keys(ANOMALY_METRICS) as AnomalyMetric[];
+    const yesterday = shiftDay(businessDateKey(new Date()), -1);
+    try {
+      const days = await this.stats.range(
+        companyId,
+        shiftDay(yesterday, -ANOMALY_WEEKS * 7),
+        yesterday,
+      );
+      const findings = metrics
+        .map((m) => detectAnomaly(days, m))
+        .filter((r): r is NonNullable<typeof r> => r !== null)
+        .map((r) => anomalyFinding(r, yesterday));
+      return { findings, failed: [] };
+    } catch (err) {
+      this.logger.warn(
+        `Anomaliya tekshiruvi yiqildi (${companyId}): ${String(err)}`,
+      );
+      return { findings: [], failed: metrics.map((m) => `anomaly_${m}`) };
+    }
   }
 
   private content(f: HealthFinding) {

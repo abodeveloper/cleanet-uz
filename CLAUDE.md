@@ -147,6 +147,16 @@ dalillar) server o'zbekcha yozadi — boshqa tilda ham o'zbekcha ko'rinadi;
 tarjima kerak bo'lsa `notif.fmt.healthFinding` naqshi bilan kod yuborish
 kerak. Guard: `modules/insights/insights-verdict.spec.ts`.
 
+**G'ayrioddiy kun — statistik qoida** (`analytics/anomaly-rules.ts`). Kecha
+haftaning O'SHA kuni bilan solishtiriladi (oxirgi 8 hafta, kamida 6):
+mediana + MAD, robust |z| ≥ 3.5 (≥ 5 — jiddiy); MAD 0 bo'lsa nisbiy farq
+≥ 50%. Faqat YOMON tomon: buyurtma/tushum/yuvilgan — kamayish, bekor
+qilish/qayta yuvish — oshish. Kichik sonlar (mediana < 3) hukm qilinmaydi.
+Natija oddiy topilma (`anomaly_<metric>`) bo'lib `business_findings` ga
+tushadi va ertasi kuni o'zi yopiladi; ko'rsatkichlar olinmasa — «yiqilgan
+tekshiruv», ochiq topilma yopilmaydi. Yangi metrika qo'shsang
+`notif.fmt.healthFinding.anomaly_<metric>` ni to'rt tilda yoz (guard).
+
 ## AI yordamchi — biznes TAHLILI (muammoni qoida topadi, model emas)
 
 «Qayerda kamchilik bor?» kabi savolga AI ilgari raqamsiz javob berardi:
