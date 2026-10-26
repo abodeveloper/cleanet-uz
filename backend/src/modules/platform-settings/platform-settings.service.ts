@@ -34,7 +34,9 @@ export type GeminiPlatformConfig = {
 };
 
 export type YandexGeocoderConfig = {
+  /** O‘chirilgan bo‘lsa null — GeocodeService Nominatimga tushadi. */
   apiKey: string | null;
+  enabled: boolean;
 };
 
 export type EskizPlatformConfig = {
@@ -192,6 +194,9 @@ export class PlatformSettingsService {
         }
       }
     }
+    if (dto.yandexGeocoderEnabled !== undefined) {
+      row.yandexGeocoderEnabled = Boolean(dto.yandexGeocoderEnabled);
+    }
     if (dto.eskizEmail !== undefined) {
       row.eskizEmail = this.normalizeOptionalText(dto.eskizEmail, 255);
     }
@@ -335,13 +340,15 @@ export class PlatformSettingsService {
 
   /**
    * Manzil qidiruvi: Yandex kaliti (DB yoki env).
-   * Bo‘sh → GeocodeService Nominatimga tushadi.
+   * O‘chirilgan yoki bo‘sh → GeocodeService Nominatimga tushadi (kalit saqlanadi).
    */
   async getYandexGeocoderConfig(): Promise<YandexGeocoderConfig> {
     const row = await this.getOrCreate();
-    const envKey = this.envYandexGeocoder();
+    const enabled = row.yandexGeocoderEnabled !== false;
+    const stored = row.yandexGeocoderApiKey?.trim() || this.envYandexGeocoder();
     return {
-      apiKey: row.yandexGeocoderApiKey?.trim() || envKey,
+      enabled,
+      apiKey: enabled ? stored : null,
     };
   }
 
@@ -457,13 +464,16 @@ export class PlatformSettingsService {
   private yandexGeocoderPublicFields(row: PlatformSettings) {
     const envKey = this.envYandexGeocoder();
     const apiKey = row.yandexGeocoderApiKey?.trim() || envKey;
+    const enabled = row.yandexGeocoderEnabled !== false;
     return {
+      yandexGeocoderEnabled: enabled,
       yandexGeocoderApiKeyConfigured: Boolean(apiKey),
       yandexGeocoderApiKeyHint: apiKey ? this.mask(apiKey) : null,
       usingYandexGeocoderEnvFallback:
         !row.yandexGeocoderApiKey && Boolean(envKey),
-      /** Kalit yo‘q → Nominatim; bor → Yandex (xatoda Nominatim zaxira). */
-      geocoderProvider: apiKey ? ('yandex' as const) : ('nominatim' as const),
+      /** Kalit yo‘q yoki o‘chirilgan → Nominatim. */
+      geocoderProvider:
+        apiKey && enabled ? ('yandex' as const) : ('nominatim' as const),
     };
   }
 

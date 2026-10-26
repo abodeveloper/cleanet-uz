@@ -9893,6 +9893,11 @@ export const en: TranslationSchema = {
       geoActiveProvider: 'Active provider',
       geoProviderYandex: 'Yandex',
       geoProviderNominatim: 'Nominatim (OSM)',
+      yandexGeocoderEnabled: 'Use Yandex search',
+      yandexGeocoderEnabledHint:
+        'When off, the key is kept and search falls back to Nominatim (OSM).',
+      yandexGeocoderDisabledHint:
+        'Yandex is off — Nominatim is active. The key was not deleted.',
       yandexGeocoderKey: 'Yandex Maps API key',
       yandexGeocoderKeyHint:
         'developer.tech.yandex.ru — key with Geocoder AND Places (organization search) enabled. Updated only when you enter a new key.',

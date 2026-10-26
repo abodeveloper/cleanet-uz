@@ -9963,6 +9963,11 @@ export const uzLatn = {
       geoActiveProvider: 'Hozirgi manba',
       geoProviderYandex: 'Yandex',
       geoProviderNominatim: 'Nominatim (OSM)',
+      yandexGeocoderEnabled: 'Yandex qidiruvini ishlatish',
+      yandexGeocoderEnabledHint:
+        'O‘chirilsa kalit saqlanadi, qidiruv Nominatim (OSM) ga o‘tadi.',
+      yandexGeocoderDisabledHint:
+        'Yandex o‘chirilgan — hozir Nominatim ishlayapti. Kalit o‘chirilmagan.',
       yandexGeocoderKey: 'Yandex Maps API kaliti',
       yandexGeocoderKeyHint:
         'developer.tech.yandex.ru — Geocoder VA Places (tashkilot qidiruvi) yoqilgan kalit. Faqat yangi kalit kiritilganda yangilanadi.',

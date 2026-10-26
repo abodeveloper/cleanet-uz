@@ -46,8 +46,8 @@ export class PlatformSettings {
   geminiApiKey: string | null;
 
   /**
-   * Yandex Geocoder API kaliti (manzil qidiruvi).
-   * Bo‘sh bo‘lsa Nominatim (OSM) ishlatiladi.
+   * Yandex Geocoder / Places API kaliti (manzil qidiruvi).
+   * Bo‘sh yoki o‘chirilgan bo‘lsa Nominatim (OSM) ishlatiladi.
    */
   @Column({
     name: 'yandex_geocoder_api_key',
@@ -56,6 +56,13 @@ export class PlatformSettings {
     nullable: true,
   })
   yandexGeocoderApiKey: string | null;
+
+  /**
+   * Yandex qidiruvini yoqish/o‘chirish — kalit saqlanadi.
+   * Default true: «defaultlar bugungi xatti-harakat».
+   */
+  @Column({ name: 'yandex_geocoder_enabled', type: 'boolean', default: true })
+  yandexGeocoderEnabled: boolean;
 
   /** Masalan: gemini-3.6-flash */
   @Column({

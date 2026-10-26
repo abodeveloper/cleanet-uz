@@ -35,6 +35,7 @@ export interface PlatformSettingsView extends PlatformSubscriptionRules {
   geminiApiKeyHint: string | null;
   geminiModel: string;
   usingGeminiEnvFallback: boolean;
+  yandexGeocoderEnabled: boolean;
   yandexGeocoderApiKeyConfigured: boolean;
   yandexGeocoderApiKeyHint: string | null;
   usingYandexGeocoderEnvFallback: boolean;
@@ -73,6 +74,7 @@ export interface UpdatePlatformSettingsPayload {
   geminiApiKey?: string;
   geminiModel?: string;
   yandexGeocoderApiKey?: string;
+  yandexGeocoderEnabled?: boolean;
   eskizEmail?: string;
   eskizPassword?: string;
   eskizFrom?: string;

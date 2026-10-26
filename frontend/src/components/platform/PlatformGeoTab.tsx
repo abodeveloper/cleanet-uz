@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { PasswordInput } from '@/components/ui/password-input';
+import { Switch } from '@/components/ui/switch';
 import { useServerDraft } from '@/hooks/useServerDraft';
 import {
   usePlatformSettings,
@@ -19,6 +20,7 @@ export function PlatformGeoTab() {
 
   const { value: form, patch, reset } = useServerDraft({
     apiKey: '',
+    enabled: settings?.yandexGeocoderEnabled ?? true,
   });
 
   if (isLoading || !settings) {
@@ -26,9 +28,11 @@ export function PlatformGeoTab() {
   }
 
   const handleSave = async () => {
-    if (!form.apiKey.trim()) return;
     await updatePlatform.mutateAsync({
-      yandexGeocoderApiKey: form.apiKey.trim(),
+      yandexGeocoderEnabled: form.enabled,
+      ...(form.apiKey.trim()
+        ? { yandexGeocoderApiKey: form.apiKey.trim() }
+        : {}),
     });
     reset();
   };
@@ -42,6 +46,10 @@ export function PlatformGeoTab() {
     settings.geocoderProvider === 'yandex'
       ? t('settings.platform.geoProviderYandex')
       : t('settings.platform.geoProviderNominatim');
+
+  const dirty =
+    form.enabled !== settings.yandexGeocoderEnabled ||
+    Boolean(form.apiKey.trim());
 
   return (
     <div className="space-y-6">
@@ -63,6 +71,21 @@ export function PlatformGeoTab() {
             >
               {providerLabel}
             </Badge>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5">
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-sm font-medium">
+                {t('settings.platform.yandexGeocoderEnabled')}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {t('settings.platform.yandexGeocoderEnabledHint')}
+              </p>
+            </div>
+            <Switch
+              checked={form.enabled}
+              onCheckedChange={(v) => patch({ enabled: v })}
+            />
           </div>
 
           <div className="space-y-2">
@@ -101,6 +124,13 @@ export function PlatformGeoTab() {
             </InfoCallout>
           )}
 
+          {settings.yandexGeocoderApiKeyConfigured &&
+            !settings.yandexGeocoderEnabled && (
+              <InfoCallout tone="info">
+                {t('settings.platform.yandexGeocoderDisabledHint')}
+              </InfoCallout>
+            )}
+
           {!settings.yandexGeocoderApiKeyConfigured && (
             <InfoCallout tone="info">
               {t('settings.platform.geoNominatimFallbackHint')}
@@ -110,7 +140,7 @@ export function PlatformGeoTab() {
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
-              disabled={updatePlatform.isPending || !form.apiKey.trim()}
+              disabled={updatePlatform.isPending || !dirty}
               onClick={() => void handleSave()}
             >
               {updatePlatform.isPending

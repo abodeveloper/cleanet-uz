@@ -9926,6 +9926,11 @@ export const uzCyrl: TranslationSchema = {
       geoActiveProvider: 'Ҳозирги манба',
       geoProviderYandex: 'Yandex',
       geoProviderNominatim: 'Nominatim (OSM)',
+      yandexGeocoderEnabled: 'Yandex қидирувини ишлатиш',
+      yandexGeocoderEnabledHint:
+        'Ўчирилса калит сақланади, қидирув Nominatim (OSM) га ўтади.',
+      yandexGeocoderDisabledHint:
+        'Yandex ўчирилган — ҳозир Nominatim ишлаяпти. Калит ўчирилмаган.',
       yandexGeocoderKey: 'Yandex Maps API калити',
       yandexGeocoderKeyHint:
         'developer.tech.yandex.ru — Geocoder ВА Places (ташкилот қидируви) ёқилган калит. Фақат янги калит киритилганда янгиланади.',

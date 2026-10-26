@@ -123,6 +123,15 @@ export class UpdatePlatformSettingsDto {
   yandexGeocoderApiKey?: string;
 
   @ApiPropertyOptional({
+    description:
+      'Yandex manzil qidiruvini yoqish/o‘chirish (kalit o‘chirilmaydi)',
+  })
+  @IsOptional()
+  @Type(() => Boolean)
+  @IsBoolean()
+  yandexGeocoderEnabled?: boolean;
+
+  @ApiPropertyOptional({
     example: 'otp@cleanet.uz',
     description: 'Eskiz API email',
   })
