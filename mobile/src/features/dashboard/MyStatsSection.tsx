@@ -16,6 +16,7 @@ import { SectionLabel } from '~/features/dashboard/HeroActionCard';
 import { resources, useTranslation } from '~/i18n';
 import { useLocaleStore } from '~/i18n/locale-store';
 import { formatMoney, formatNumber } from '~/lib/format';
+import { useAuthStore } from '~/stores/auth-store';
 
 /**
  * Xodimning shu oylik shaxsiy ko'rsatkichlari — web'dagi
@@ -42,13 +43,18 @@ export function MyStatsSection({
     ? payPeriodLabel(period, resources[locale].date.months, locale === 'en')
     : '';
 
+  // Ko'rinish ROLDAN, javobdan emas: javob kelguncha `data?.role` bo'sh va
+  // haydovchiga yuvuvchining kartalari chiqib qolardi (web bilan bir xil).
+  const isDriver = useAuthStore((st) => st.user?.role) === 'driver';
   const openMyPay = () => router.push('/my-account');
   const earned = data ? formatMoney(data.earned) : '—';
-  const measureBreakdown = formatWorkerMeasureBreakdown(data, {
-    sqMeter: t('services.units.sqMeter'),
-    piece: t('services.units.piece'),
-    kg: t('services.units.kg'),
-  });
+  const measureBreakdown = data
+    ? formatWorkerMeasureBreakdown(data, {
+        sqMeter: t('services.units.sqMeter'),
+        piece: t('services.units.piece'),
+        kg: t('services.units.kg'),
+      })
+    : '—';
 
   return (
     <View className="gap-2">
@@ -84,18 +90,18 @@ export function MyStatsSection({
               onPress={openMyPay}
             />
           </>
-        ) : data?.role === 'driver' ? (
+        ) : isDriver ? (
           <>
             <MetricCard
               label={t('dashboard.myStats.pickups')}
-              value={formatNumber(data.pickupCount)}
+              value={data ? formatNumber(data.pickupCount) : '—'}
               tooltip={t('dashboard.myStatsHints.pickups')}
               icon={Package}
               tone="primary"
             />
             <MetricCard
               label={t('dashboard.myStats.deliveries')}
-              value={formatNumber(data.deliveryCount)}
+              value={data ? formatNumber(data.deliveryCount) : '—'}
               tooltip={t('dashboard.myStatsHints.deliveries')}
               icon={Truck}
             />
@@ -113,7 +119,7 @@ export function MyStatsSection({
           <>
             <MetricCard
               label={t('dashboard.myStats.doneThisMonth')}
-              value={formatWorkShareCount(data?.workCount)}
+              value={data ? formatWorkShareCount(data.workCount) : '—'}
               tooltip={t('dashboard.myStatsHints.doneThisMonth')}
               icon={CheckCircle2}
               tone="success"

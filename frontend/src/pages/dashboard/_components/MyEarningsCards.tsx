@@ -9,6 +9,7 @@ import {
 import { useMyPayPeriod, useMyPayrollSummary, formatWorkerMeasureBreakdown, formatWorkShareCount, formatQualityScore, formatRewashRateOneDecimal } from '@/modules/payroll';
 import { formatMoney } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
+import { useAuthStore } from '@/stores/auth-store';
 import { MetricCard } from './MetricCard';
 
 /** Xodimning JORIY TO'LOV DAVRIDAGI ko'rsatkichlari: bajarilgan ish, hajm, sifat, taxminiy haq. */
@@ -18,22 +19,27 @@ export function MyEarningsCards() {
   const { range } = useMyPayPeriod();
   const { data } = useMyPayrollSummary(range?.from ?? '', range?.to ?? '');
 
-  const earned = data ? formatMoney(data.earned) : '—';
+  // Ko'rinish ROLDAN, javobdan emas: javob kelguncha (yoki xato bo'lsa)
+  // `data?.role` bo'sh va haydovchiga yuvuvchining «0 · 100%» kartalari
+  // chiqib qolardi.
+  const isDriver = useAuthStore((s) => s.user?.role) === 'driver';
+  const empty = '—';
+  const earned = data ? formatMoney(data.earned) : empty;
 
   // Haydovchi: safar bo'yicha (olib kelish / yetkazish), buyurtma foizidan haq.
-  if (data?.role === 'driver') {
+  if (isDriver) {
     return (
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <MetricCard
           label={t('dashboard.myStats.pickups')}
-          value={data.pickupCount}
+          value={data?.pickupCount ?? empty}
           hint={t('dashboard.myStatsHints.pickups')}
           icon={Package}
           tone="blue"
         />
         <MetricCard
           label={t('dashboard.myStats.deliveries')}
-          value={data.deliveryCount}
+          value={data?.deliveryCount ?? empty}
           hint={t('dashboard.myStatsHints.deliveries')}
           icon={Truck}
           tone="teal"
@@ -50,14 +56,16 @@ export function MyEarningsCards() {
     );
   }
 
-  const workCount = formatWorkShareCount(data?.workCount);
-  const measure = formatWorkerMeasureBreakdown(data, {
-    sqMeter: t('services.units.sqMeter'),
-    piece: t('services.units.piece'),
-    kg: t('services.units.kg'),
-  });
+  const workCount = data ? formatWorkShareCount(data.workCount) : empty;
+  const measure = data
+    ? formatWorkerMeasureBreakdown(data, {
+        sqMeter: t('services.units.sqMeter'),
+        piece: t('services.units.piece'),
+        kg: t('services.units.kg'),
+      })
+    : empty;
   const rewashRate = data ? Number(data.rewashRate) : null;
-  const qualityScore = formatQualityScore(rewashRate);
+  const qualityScore = data ? formatQualityScore(rewashRate) : empty;
   const qualityTone =
     rewashRate == null
       ? 'teal'

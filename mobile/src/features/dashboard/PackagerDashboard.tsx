@@ -29,6 +29,7 @@ import { TasksHero } from '~/features/dashboard/TasksHero';
 import { useTranslation } from '~/i18n';
 import { formatNumber } from '~/lib/format';
 import { MyTodayCard } from '~/features/dashboard/MyTodayCard';
+import { MyStatsSection } from '~/features/dashboard/MyStatsSection';
 
 /** Qadoqlovchi — qadoqlash navbati, tayyor buyurtma va (ruxsat bo'lsa) ombor/qabul. */
 export function PackagerDashboard() {
@@ -170,6 +171,8 @@ export function PackagerDashboard() {
           />
         </MetricGrid>
       </View>
+
+      <MyStatsSection />
     </View>
   );
 }

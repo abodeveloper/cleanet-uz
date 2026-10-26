@@ -8,7 +8,13 @@ import {
 import { useAuthStore } from '@/stores/auth-store';
 import { useTasksSummary } from '@/modules/orders';
 import { useTranslation } from '@/i18n';
-import { DashboardHero, MetricCard, MyTodayCard } from './_components';
+import {
+  DashboardHero,
+  MetricCard,
+  MyTodayCard,
+  MyStatsHeading,
+  MyEarningsCards,
+} from './_components';
 
 export function WasherDashboard() {
   const { t } = useTranslation();
@@ -59,6 +65,12 @@ export function WasherDashboard() {
           icon={Sparkles}
           tone="violet"
         />
+      </div>
+
+      {/* Joriy to'lov davridagi ulush, hajm, sifat va taxminiy haq. */}
+      <div className="space-y-3">
+        <MyStatsHeading />
+        <MyEarningsCards />
       </div>
     </div>
   );

@@ -22,6 +22,8 @@ import {
   AttentionCard,
   SectionHeading,
   MyTodayCard,
+  MyStatsHeading,
+  MyEarningsCards,
 } from './_components';
 
 export function PackagerDashboard() {
@@ -159,6 +161,12 @@ export function PackagerDashboard() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {attentionCards}
         </div>
+      </div>
+
+      {/* Joriy to'lov davridagi ulush, hajm, sifat va taxminiy haq. */}
+      <div className="space-y-3">
+        <MyStatsHeading />
+        <MyEarningsCards />
       </div>
     </div>
   );

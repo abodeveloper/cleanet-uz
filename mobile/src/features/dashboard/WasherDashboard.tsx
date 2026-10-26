@@ -11,6 +11,7 @@ import { MetricCard, MetricGrid, SkeletonMetrics } from '~/components/ui';
 import { SectionLabel } from '~/features/dashboard/HeroActionCard';
 import { TasksHero } from '~/features/dashboard/TasksHero';
 import { MyTodayCard } from '~/features/dashboard/MyTodayCard';
+import { MyStatsSection } from '~/features/dashboard/MyStatsSection';
 import { useTranslation } from '~/i18n';
 import { formatNumber } from '~/lib/format';
 
@@ -70,6 +71,8 @@ export function WasherDashboard() {
           />
         </MetricGrid>
       </View>
+
+      <MyStatsSection />
     </View>
   );
 }
