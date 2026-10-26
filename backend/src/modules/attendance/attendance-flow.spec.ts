@@ -250,7 +250,7 @@ describe('«Kelmasdan ish boshlab bo\'lmaydi» — faqat ish BOSHLASH nuqtalarid
     return src.slice(start, end === -1 ? undefined : end);
   };
 
-  it('xodim ishni O\'ZI boshlaydigan sakkiz joyda chaqiriladi', () => {
+  it('xodim ishni O\'ZI boshlaydigan to‘qqiz joyda chaqiriladi', () => {
     const starts: [string, string][] = [
       ['order-workshop', 'measureAndWash'],
       ['order-workshop', 'joinWash'],
@@ -260,6 +260,8 @@ describe('«Kelmasdan ish boshlab bo\'lmaydi» — faqat ish BOSHLASH nuqtalarid
       ['order-on-site', 'startOnSiteWork'],
       ['order-on-site', 'joinOnSite'],
       ['order-intake', 'claimPickup'],
+      // Yetkazish claim — olib kelishdagi kabi ish boshlash.
+      ['order-delivery', 'claimDelivery'],
     ];
     for (const [file, method] of starts) {
       expect(body(orders(file), method)).toContain(
