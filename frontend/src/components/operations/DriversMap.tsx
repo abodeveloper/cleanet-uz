@@ -721,6 +721,11 @@ function MoverCard({
 
         {orders.length > 0 ? (
           <div className="mt-2.5 space-y-1.5">
+            {orders.length > 1 ? (
+              <p className="px-0.5 text-[11px] leading-snug text-muted-foreground">
+                {t("driverTracking.etaIndependentHint")}
+              </p>
+            ) : null}
             {orders.map((o) => (
               <OrderLine
                 key={o.id}

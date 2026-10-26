@@ -83,7 +83,9 @@ export const uzLatn = {
     nearestLoading: "Hisoblanmoqda…",
     poolEmpty: "Navbat bo‘sh — hamma buyurtma haydovchilarda",
     freeStatus: "Bo‘sh — buyurtmasi yo‘q",
-    toCustomer: "Mijozgacha",
+    toCustomer: "Mashinadan shu mijozgacha — yo‘l bo‘ylab",
+    etaIndependentHint:
+      "Har raqam — hozirgi joydan shu mijozgacha. Ketma-ket marshrut emas.",
     legendPerson: "Haydovchi (telefon orqali)",
     legendAssigned: "Buyurtma — haydovchida",
     legendPool: "Buyurtma — navbatda",

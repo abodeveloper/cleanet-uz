@@ -85,7 +85,9 @@ export const uzCyrl: TranslationSchema = {
     nearestLoading: "Ҳисобланмоқда…",
     poolEmpty: "Навбат бўш — ҳамма буюртма ҳайдовчиларда",
     freeStatus: "Бўш — буюртмаси йўқ",
-    toCustomer: "Мижозгача",
+    toCustomer: "Машинадан шу мижозгача — йўл бўйлаб",
+    etaIndependentHint:
+      "Ҳар рақам — ҳозирги жойдан шу мижозгача. Кетма-кет маршрут эмас.",
     legendPerson: "Ҳайдовчи (телефон орқали)",
     legendAssigned: "Буюртма — ҳайдовчида",
     legendPool: "Буюртма — навбатда",

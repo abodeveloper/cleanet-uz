@@ -85,7 +85,9 @@ export const en: TranslationSchema = {
     nearestLoading: "Calculating…",
     poolEmpty: "Queue is empty — all orders are with drivers",
     freeStatus: "Free — no orders",
-    toCustomer: "To customer",
+    toCustomer: "From the vehicle to this customer — by road",
+    etaIndependentHint:
+      "Each figure is from the current spot to that customer — not a sequential route.",
     legendPerson: "Driver (via phone)",
     legendAssigned: "Order — with a driver",
     legendPool: "Order — in queue",

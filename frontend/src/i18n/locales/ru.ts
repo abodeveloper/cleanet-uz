@@ -85,7 +85,9 @@ export const ru: TranslationSchema = {
     nearestLoading: "Считаем…",
     poolEmpty: "Очередь пуста — все заказы у водителей",
     freeStatus: "Свободен — заказов нет",
-    toCustomer: "До клиента",
+    toCustomer: "От машины до этого клиента — по дороге",
+    etaIndependentHint:
+      "Каждая цифра — от текущего места до этого клиента. Не маршрут по порядку.",
     legendPerson: "Водитель (по телефону)",
     legendAssigned: "Заказ — у водителя",
     legendPool: "Заказ — в очереди",
