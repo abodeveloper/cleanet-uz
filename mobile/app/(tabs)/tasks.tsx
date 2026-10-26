@@ -17,6 +17,7 @@ import {
 import { MyVehicleStrip } from '~/features/vehicles/MyVehicleStrip';
 import { WorkshopLocationsScreen } from '~/features/orders/WorkshopLocationsScreen';
 import { DriverTaskCard } from '~/features/tasks/DriverTaskCard';
+import { DriverTasksMap } from '~/features/tasks/DriverTasksMap';
 import { OnSiteTaskCard } from '~/features/tasks/OnSiteTaskCard';
 import { QueueItemCard } from '~/features/tasks/QueueItemCard';
 import { useTranslation } from '~/i18n';
@@ -97,6 +98,7 @@ function DriverTasks() {
   const { data: summary } = useTasksSummary();
   const [phase, setPhase] = useState<'pickup' | 'delivery'>('pickup');
   const [stage, setStage] = useState('pool');
+  const [view, setView] = useState<'list' | 'map'>('list');
   const [search, setSearch] = useState('');
   const debounced = useDebouncedValue(search, 400);
 
@@ -183,11 +185,29 @@ function DriverTasks() {
     ];
   }, [phase, stageCounts, t]);
 
+  // Xaritada hammasi ko‘rinsin — sahifa cheklovi bo‘sh joylarni yashirmasın.
   const list = useInfiniteList<DriverTask>(
     queryKeys.orders.myTasks({ phase, stage }),
     '/orders/my-tasks',
-    { params: { phase, stage, search: debounced || undefined } },
+    {
+      params: { phase, stage, search: debounced || undefined },
+      limit: view === 'map' ? 100 : 20,
+    },
   );
+
+  // Xarita ochiq bo‘lsa keyingi sahifalarni ham yuklab qo‘yamiz.
+  useEffect(() => {
+    if (view !== 'map') return;
+    if (list.hasNextPage && !list.isFetchingNextPage) {
+      list.loadMore();
+    }
+  }, [
+    view,
+    list.hasNextPage,
+    list.isFetchingNextPage,
+    list.items.length,
+    list.loadMore,
+  ]);
 
   const hasActiveFilters = Boolean(search.trim());
   const clearFilters = () => setSearch('');
@@ -209,45 +229,59 @@ function DriverTasks() {
             { value: 'delivery', label: t('tasks.driver.deliverySection') },
           ]}
         />
-        <SearchField
-          value={search}
-          onChangeText={setSearch}
-          placeholder={t('tasks.driver.searchPlaceholder')}
+        <SegmentedControl<'list' | 'map'>
+          value={view}
+          onChange={setView}
+          options={[
+            { value: 'list', label: t('tasks.driver.viewList') },
+            { value: 'map', label: t('tasks.driver.viewMap') },
+          ]}
         />
+        {view === 'list' ? (
+          <SearchField
+            value={search}
+            onChangeText={setSearch}
+            placeholder={t('tasks.driver.searchPlaceholder')}
+          />
+        ) : null}
         <FilterChips value={stage} onChange={setStage} options={stages} />
       </View>
 
       <View className="flex-1 bg-background">
-        <InfiniteList<DriverTask>
-          items={list.items}
-          total={list.total}
-          isLoading={list.isLoading}
-          isRefetching={list.isRefetching}
-          isFetchingNextPage={list.isFetchingNextPage}
-          error={list.error}
-          onEndReached={list.loadMore}
-          onRefresh={() => void list.refetch()}
-          keyExtractor={(task) => task.id}
-          renderItem={(task, index) => (
-            <DriverTaskCard
-              task={task}
-              phase={phase}
-              stage={stage}
-              routeIndex={
-                phase === 'delivery' && stage === 'in_van' ? index : undefined
-              }
-              routeTotal={
-                phase === 'delivery' && stage === 'in_van'
-                  ? list.items.length
-                  : undefined
-              }
-            />
-          )}
-          emptyIcon={ClipboardList}
-          emptyTitle={t('tasks.driver.empty')}
-          hasActiveFilters={hasActiveFilters}
-          onClearFilters={clearFilters}
-        />
+        {view === 'map' ? (
+          <DriverTasksMap tasks={list.items} phase={phase} />
+        ) : (
+          <InfiniteList<DriverTask>
+            items={list.items}
+            total={list.total}
+            isLoading={list.isLoading}
+            isRefetching={list.isRefetching}
+            isFetchingNextPage={list.isFetchingNextPage}
+            error={list.error}
+            onEndReached={list.loadMore}
+            onRefresh={() => void list.refetch()}
+            keyExtractor={(task) => task.id}
+            renderItem={(task, index) => (
+              <DriverTaskCard
+                task={task}
+                phase={phase}
+                stage={stage}
+                routeIndex={
+                  phase === 'delivery' && stage === 'in_van' ? index : undefined
+                }
+                routeTotal={
+                  phase === 'delivery' && stage === 'in_van'
+                    ? list.items.length
+                    : undefined
+                }
+              />
+            )}
+            emptyIcon={ClipboardList}
+            emptyTitle={t('tasks.driver.empty')}
+            hasActiveFilters={hasActiveFilters}
+            onClearFilters={clearFilters}
+          />
+        )}
       </View>
     </>
   );

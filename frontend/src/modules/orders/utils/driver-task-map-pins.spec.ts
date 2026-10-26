@@ -1,0 +1,58 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import { describe, expect, it } from 'vitest';
+import { driverTaskMapPins } from './driver-task-map-pins';
+
+describe('driverTaskMapPins', () => {
+  it('koordinatasi borlarini pin qiladi, yo‘qlarini sanaydi', () => {
+    const { pins, missingCoords } = driverTaskMapPins(
+      [
+        {
+          id: 'a',
+          orderNumber: 1,
+          customer: {
+            fullName: 'Ali',
+            address: 'Chilonzor',
+            locationLat: '41.3',
+            locationLng: '69.2',
+          },
+        },
+        {
+          id: 'b',
+          orderNumber: 2,
+          customer: { fullName: 'Vali', address: 'Yunusobod' },
+        },
+      ],
+      'pickup',
+    );
+    expect(pins).toHaveLength(1);
+    expect(pins[0].id).toBe('a');
+    expect(pins[0].label).toBe('1');
+    expect(pins[0].color).toBe('#0ea5e9');
+    expect(missingCoords).toBe(1);
+  });
+
+  it('yetkazishda yashil rang', () => {
+    const { pins } = driverTaskMapPins(
+      [
+        {
+          id: 'a',
+          orderNumber: 5,
+          customer: { locationLat: 41.3, locationLng: 69.2 },
+        },
+      ],
+      'delivery',
+    );
+    expect(pins[0].color).toBe('#14d34b');
+    expect(pins[0].label).toBe('1');
+  });
+
+  it('mobil vazifalar ekranida xarita ko‘rinishi bor', () => {
+    const src = readFileSync(
+      join(__dirname, '../../../../../mobile/app/(tabs)/tasks.tsx'),
+      'utf8',
+    );
+    expect(src).toContain('DriverTasksMap');
+    expect(src).toContain("value: 'map'");
+  });
+});

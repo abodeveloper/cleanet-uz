@@ -28,6 +28,11 @@ export interface FleetMapMarker {
   label: string;
   /** Yurayotganda yo'nalish (gradus) — belgi ichida navigatsiya o'qi. */
   course?: number | null;
+  /**
+   * `stop` — buyurtma nuqtasi (raqam doirada); default `vehicle` —
+   * mashina (mashina/strelka ikonkasi).
+   */
+  kind?: 'vehicle' | 'stop';
 }
 
 export interface FleetMapData {
@@ -224,8 +229,14 @@ const MAP_HTML = `<!DOCTYPE html>
         d.markers.forEach(function (m) {
           seen[m.id] = true;
           var sel = m.id === d.selectedId;
-          var glyph = m.course != null ? '<b style="display:flex;transform:rotate(' + Math.round(m.course) + 'deg)">' + NAV + '</b>' : CAR;
-          var html = '<div class="veh' + (sel ? ' sel' : '') + '"><i style="background:' + m.color + '">' + glyph + '</i><span>' + esc(m.label) + '</span></div>';
+          var isStop = m.kind === 'stop';
+          var glyph = isStop
+            ? '<b style="font:700 11px ui-sans-serif,system-ui,sans-serif">' + esc(m.label) + '</b>'
+            : (m.course != null ? '<b style="display:flex;transform:rotate(' + Math.round(m.course) + 'deg)">' + NAV + '</b>' : CAR);
+          // Stop: raqam doirada; mashina: ikonka + pastida lavha.
+          var html = isStop
+            ? '<div class="veh' + (sel ? ' sel' : '') + '"><i style="background:' + m.color + '">' + glyph + '</i></div>'
+            : '<div class="veh' + (sel ? ' sel' : '') + '"><i style="background:' + m.color + '">' + glyph + '</i><span>' + esc(m.label) + '</span></div>';
           // Belgi o'lchami = doira; raqam lavhasi uning ostida markazlangan holda chetga chiqadi.
           var size = sel ? 34 : 28;
           var e = markers[m.id];
