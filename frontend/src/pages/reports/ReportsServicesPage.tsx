@@ -92,7 +92,7 @@ export function ReportsServicesPage() {
         description={t("reports.services.description")}
         icon={Layers}
         action={
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
             <DateRangeFilter
               value={range}
               onChange={setRange}

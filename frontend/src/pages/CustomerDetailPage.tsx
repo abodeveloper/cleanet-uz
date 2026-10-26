@@ -207,7 +207,7 @@ export function CustomerDetailPage() {
         description={t('customers.detail.description')}
         icon={User}
         action={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
             {canEditCustomer || canDelete ? (
               <DropdownMenu>
               <DropdownMenuTrigger asChild>

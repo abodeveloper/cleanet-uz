@@ -487,7 +487,7 @@ export function ExpensesPage() {
         icon={TrendingDown}
         showHelp={false}
         action={
-          <div className="flex flex-wrap gap-2">
+          <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
             <MoneyGuideButton />
             <StatusGlossaryDialog variant="expense" />
             <Button onClick={() => setAddOpen(true)}>

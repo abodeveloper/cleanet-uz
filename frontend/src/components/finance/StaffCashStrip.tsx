@@ -25,7 +25,7 @@ export function StaffCashStrip({ enabled }: { enabled: boolean }) {
   return (
     <Card>
       <CardContent className="flex flex-wrap items-center gap-x-6 gap-y-3 p-4 sm:px-5">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
+        <div className="flex min-w-0 flex-1 basis-[16rem] items-center gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400">
             <Truck className="size-5" />
           </span>
@@ -34,7 +34,7 @@ export function StaffCashStrip({ enabled }: { enabled: boolean }) {
             <p className="text-sm text-muted-foreground">{t('cashboxes.staffCash.hint')}</p>
           </div>
         </div>
-        <p className="text-lg font-bold tabular-nums">{formatMoney(amount)}</p>
+        <p className="flex-1 text-lg font-bold tabular-nums sm:flex-none">{formatMoney(amount)}</p>
         <Button asChild variant="outline">
           <Link to="/cash-handover">
             {t('cashboxes.staffCash.action')}

@@ -92,7 +92,7 @@ export function TodayCashCard({
   return (
     <Card>
       <CardContent className="flex flex-wrap items-center gap-x-6 gap-y-3 p-4 sm:px-5">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
+        <div className="flex min-w-0 flex-1 basis-[16rem] items-center gap-3">
           <span
             className={cn(
               'flex size-10 shrink-0 items-center justify-center rounded-xl',
@@ -108,7 +108,7 @@ export function TodayCashCard({
             <p className="truncate text-sm text-muted-foreground">{status}</p>
           </div>
         </div>
-        <p className="text-lg font-bold tabular-nums">{formatMoney(amount)}</p>
+        <p className="flex-1 text-lg font-bold tabular-nums sm:flex-none">{formatMoney(amount)}</p>
         <Button asChild variant={closed || !canAct ? 'outline' : 'default'}>
           <Link to={href}>
             {closed || !canAct ? t('cashboxes.today.open') : t('cashboxes.today.close')}

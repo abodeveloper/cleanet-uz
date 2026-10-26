@@ -841,14 +841,83 @@ export function ReadyOrderItemsSummary({
   // noto'g'ri raqam berardi.
   const countedItems = liveItems(items).length;
 
+  const rows = items.map((item) => {
+    const locations = locationsOf(item);
+    const service = taskItemPricedService(item);
+    const pending = service
+      ? isPricePending({ area: item.area, quantity: item.quantity }, service)
+      : false;
+    return {
+      item,
+      service,
+      pending,
+      measure: formatItemMeasure(item, t),
+      lineTotal: readyItemLineTotal(item, servicePriceOverrides),
+      locationText: locations
+        .map(
+          (entry) =>
+            `${t(physicalLocationLabelKey(entry.code))}: ${entry.value}`,
+        )
+        .join(" · "),
+      // Chiqib ketgan buyum qatordan YO'QOLMAYDI — aks holda uni
+      // chiqargan odam «hech narsa bo'lmadi» deb o'ylardi va bu
+      // amal o'chirishdan farq qilmasdi (qabul jadvalida shu
+      // qoida bor edi, tayyor buyurtmada esa unutilgan).
+      removed: isTerminalItemStatus(item.itemStatus),
+    };
+  });
+
   return (
     <div className="space-y-3">
       <TaskCardItemsTitle title={title} count={countedItems} />
+      {/* Telefonda — ixcham ro'yxat: jadvalni yon tomonga surish kerak bo'lmasin. */}
+      <TaskItemMobileList>
+        {rows.map(({ item, service, pending, measure, lineTotal, locationText, removed }) => (
+          <TaskItemMobileRow
+            key={item.id}
+            item={item}
+            removed={removed}
+            measure={measure}
+            price={
+              <ItemPriceDisplay
+                item={{
+                  serviceId: item.serviceId,
+                  unitPrice: item.unitPrice,
+                  area: item.area,
+                  quantity: item.quantity,
+                }}
+                service={service}
+                overrides={servicePriceOverrides}
+                pending={pending}
+              />
+            }
+            total={
+              <TerminalItemLineTotal
+                amount={lineTotal}
+                pending={pending}
+                removed={removed}
+              />
+            }
+            meta={locationText || null}
+            actions={renderRowActions?.(item.id)}
+            evidence={
+              (item.defectPhotos?.length ?? 0) > 0 || item.defectNote ? (
+                <DefectView
+                  variant="link"
+                  photos={item.defectPhotos}
+                  note={item.defectNote}
+                />
+              ) : null
+            }
+          />
+        ))}
+      </TaskItemMobileList>
       {/*
         Kataklar O'RALMAYDI: ustun qisilib matn pastga tushsa qatorlar
         bir-biriga qo'shilib ketadi va jadvalni o'qib bo'lmaydi. Sig'masa
         jadvalning O'ZI gorizontal scroll qiladi (`Table` konteyneri).
       */}
+      <div className="hidden sm:block">
       <Table inset className="min-w-lg">
         <TableHeader>
           <TableRow className="hover:bg-transparent">
@@ -895,30 +964,7 @@ export function ReadyOrderItemsSummary({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {items.map((item) => {
-            const locations = locationsOf(item);
-            const measure = formatItemMeasure(item, t);
-            const service = taskItemPricedService(item);
-            const pending = service
-              ? isPricePending(
-                  { area: item.area, quantity: item.quantity },
-                  service,
-                )
-              : false;
-            const lineTotal = readyItemLineTotal(item, servicePriceOverrides);
-            const locationText = locations
-              .map(
-                (entry) =>
-                  `${t(physicalLocationLabelKey(entry.code))}: ${entry.value}`,
-              )
-              .join(" · ");
-
-            // Chiqib ketgan buyum qatordan YO'QOLMAYDI — aks holda uni
-            // chiqargan odam «hech narsa bo'lmadi» deb o'ylardi va bu
-            // amal o'chirishdan farq qilmasdi (qabul jadvalida shu
-            // qoida bor edi, tayyor buyurtmada esa unutilgan).
-            const removed = isTerminalItemStatus(item.itemStatus);
-
+          {rows.map(({ item, service, pending, measure, lineTotal, locationText, removed }) => {
             return (
               <TableRow
                 key={item.id}
@@ -997,6 +1043,7 @@ export function ReadyOrderItemsSummary({
           })}
         </TableBody>
       </Table>
+      </div>
       {footer}
     </div>
   );
@@ -1221,11 +1268,97 @@ export function IntakeItemsSummary({
     return hasDefect || hasRewash;
   });
 
+  const rows = items.map((item) => {
+    const service = taskItemPricedService(item);
+    const pending = service
+      ? isPricePending({ area: item.area, quantity: item.quantity }, service)
+      : false;
+    return {
+      item,
+      service,
+      pending,
+      measure: formatItemMeasure(item, t),
+      lineTotal: readyItemLineTotal(item, servicePriceOverrides),
+      hasDefect: (item.defectPhotos?.length ?? 0) > 0 || !!item.defectNote,
+      hasRewash:
+        !!item.isRewash &&
+        ((item.rewashPhotos?.length ?? 0) > 0 ||
+          !!item.rewashCategory ||
+          !!item.rewashReason),
+      // Buyurtmadan chiqib ketgan buyum (kelmadi / bekor qilindi) —
+      // qatordan YO'QOLMAYDI, aks holda belgilagan odam «hech narsa
+      // bo'lmadi» deb o'ylardi. Aksincha: ko'zga tashlanib turadi.
+      removed: isTerminalItemStatus(item.itemStatus),
+    };
+  });
+
+  const evidenceOf = ({
+    item,
+    hasDefect,
+    hasRewash,
+  }: (typeof rows)[number]) =>
+    hasDefect || hasRewash ? (
+      <div className="space-y-2">
+        {hasDefect ? (
+          <DefectView
+            variant="cell"
+            photos={item.defectPhotos}
+            note={item.defectNote}
+          />
+        ) : null}
+        {hasRewash ? (
+          <DefectView
+            variant="cell"
+            photos={item.rewashPhotos}
+            note={formatRewashDisplay(rewashCategories, {
+              category: item.rewashCategory,
+              extraCategories: item.rewashExtraCategories,
+              note: item.rewashReason,
+            })}
+            title={t("tasks.queue.rewashReasonTitle")}
+          />
+        ) : null}
+      </div>
+    ) : null;
+
   return (
     <div className="space-y-3">
       {/* Son TIRIK buyumlar bo'yicha: «kelmadi» deb belgilangani
           sexga kelmagan, uni sanash yolg'on raqam berardi. */}
       <TaskCardItemsTitle title={title} count={liveItems(items).length} />
+      <TaskItemMobileList>
+        {rows.map((row) => (
+          <TaskItemMobileRow
+            key={row.item.id}
+            item={row.item}
+            removed={row.removed}
+            measure={row.measure}
+            price={
+              <ItemPriceDisplay
+                item={{
+                  serviceId: row.item.serviceId,
+                  unitPrice: row.item.unitPrice,
+                  area: row.item.area,
+                  quantity: row.item.quantity,
+                }}
+                service={row.service}
+                overrides={servicePriceOverrides}
+                pending={row.pending}
+              />
+            }
+            total={
+              <TerminalItemLineTotal
+                amount={row.lineTotal}
+                pending={row.pending}
+                removed={row.removed}
+              />
+            }
+            actions={renderRowActions?.(row.item.id)}
+            evidence={evidenceOf(row)}
+          />
+        ))}
+      </TaskItemMobileList>
+      <div className="hidden sm:block">
       <Table inset className="min-w-lg">
         <TableHeader>
           <TableRow className="hover:bg-transparent">
@@ -1265,29 +1398,8 @@ export function IntakeItemsSummary({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {items.map((item) => {
-            const measure = formatItemMeasure(item, t);
-            const service = taskItemPricedService(item);
-            const pending = service
-              ? isPricePending(
-                  { area: item.area, quantity: item.quantity },
-                  service,
-                )
-              : false;
-            const lineTotal = readyItemLineTotal(item, servicePriceOverrides);
-            const hasDefect =
-              (item.defectPhotos?.length ?? 0) > 0 || !!item.defectNote;
-            const hasRewash =
-              !!item.isRewash &&
-              ((item.rewashPhotos?.length ?? 0) > 0 ||
-                !!item.rewashCategory ||
-                !!item.rewashReason);
-
-            // Buyurtmadan chiqib ketgan buyum (kelmadi / bekor qilindi) —
-            // qatordan YO'QOLMAYDI, aks holda belgilagan odam «hech narsa
-            // bo'lmadi» deb o'ylardi. Aksincha: ko'zga tashlanib turadi.
-            const removed = isTerminalItemStatus(item.itemStatus);
-
+          {rows.map((row) => {
+            const { item, service, pending, measure, lineTotal, removed } = row;
             return (
               <TableRow
                 key={item.id}
@@ -1346,29 +1458,7 @@ export function IntakeItemsSummary({
                 ) : null}
                 {showEvidenceCol ? (
                   <TableCell className="align-top">
-                    {hasDefect || hasRewash ? (
-                      <div className="space-y-2">
-                        {hasDefect ? (
-                          <DefectView
-                            variant="cell"
-                            photos={item.defectPhotos}
-                            note={item.defectNote}
-                          />
-                        ) : null}
-                        {hasRewash ? (
-                          <DefectView
-                            variant="cell"
-                            photos={item.rewashPhotos}
-                            note={formatRewashDisplay(rewashCategories, {
-                              category: item.rewashCategory,
-                              extraCategories: item.rewashExtraCategories,
-                              note: item.rewashReason,
-                            })}
-                            title={t("tasks.queue.rewashReasonTitle")}
-                          />
-                        ) : null}
-                      </div>
-                    ) : (
+                    {evidenceOf(row) ?? (
                       <span className="text-muted-foreground/50">—</span>
                     )}
                   </TableCell>
@@ -1378,8 +1468,93 @@ export function IntakeItemsSummary({
           })}
         </TableBody>
       </Table>
+      </div>
       {footer}
     </div>
+  );
+}
+
+function TaskItemMobileList({ children }: { children: ReactNode }) {
+  return (
+    <ul className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60 sm:hidden">
+      {children}
+    </ul>
+  );
+}
+
+/**
+ * Telefondagi buyum qatori: chapda kod va xizmat, ostida o'lcham × narx,
+ * o'ngda summa. Jadvaldagi ustunlar BIR XIL — faqat joylashuv boshqa.
+ */
+function TaskItemMobileRow({
+  item,
+  removed,
+  measure,
+  price,
+  total,
+  meta,
+  actions,
+  evidence,
+}: {
+  item: TerminalItemFields & {
+    shortId: string;
+    serviceName: string;
+    itemStatus: string;
+    unitType?: string | null;
+  };
+  removed: boolean;
+  measure: ReactNode;
+  price: ReactNode;
+  total: ReactNode;
+  meta?: ReactNode;
+  actions?: ReactNode;
+  evidence?: ReactNode;
+}) {
+  return (
+    <li
+      className={cn(
+        "space-y-1.5 px-3 py-2.5",
+        removed && "bg-destructive/5 text-muted-foreground",
+      )}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <p className="flex items-baseline gap-2">
+            <span className="shrink-0 font-mono text-xs font-semibold text-primary">
+              {formatShortId(item.shortId)}
+            </span>
+            <span
+              className={cn(
+                "min-w-0 text-sm font-medium",
+                removed && "line-through",
+              )}
+            >
+              {item.serviceName}
+            </span>
+          </p>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <MeasureGlyph unitType={item.unitType} />
+              {measure}
+            </span>
+            <span aria-hidden>×</span>
+            {price}
+          </div>
+        </div>
+        <div className="shrink-0 text-right text-sm font-semibold tabular-nums">
+          {total}
+        </div>
+      </div>
+      <TerminalItemBadge item={item} />
+      <TerminalItemNote item={item} />
+      {meta ? <p className="text-xs text-muted-foreground">{meta}</p> : null}
+      {actions || evidence ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {actions}
+          {evidence}
+        </div>
+      ) : null}
+    </li>
   );
 }
 

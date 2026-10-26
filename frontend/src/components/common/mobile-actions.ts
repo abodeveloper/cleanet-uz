@@ -1,10 +1,13 @@
 import { cn } from '@/lib/utils';
 
-/** Kartalar pastidagi amal tugmalari — mobilda ustma-ust, to‘liq kenglik. */
+/**
+ * Kartalar pastidagi amal tugmalari. Telefonda sig'gani YONMA-YON, teng
+ * enda (har biri kamida ~7rem), qolgani keyingi qatorga o'tadi. Ilgari hammasi
+ * ustma-ust to'liq enda turardi va uchta tugma kartaning yarmini egallardi.
+ */
 export const mobileActionRowClass = cn(
-  'flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center',
-  '[&_button]:w-full sm:[&_button]:w-auto',
-  '[&_a]:w-full sm:[&_a]:w-auto',
+  'flex flex-wrap items-center gap-2',
+  '[&>*]:flex-[1_1_7rem] sm:[&>*]:flex-none',
 );
 
 /** Dialog pastki tugmalari — mobilda to‘liq kenglik. */

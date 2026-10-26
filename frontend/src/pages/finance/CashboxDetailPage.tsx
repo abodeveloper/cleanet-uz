@@ -103,7 +103,7 @@ export function CashboxDetailPage() {
         icon={PLACE_ICON[kind]}
         showHelp={false}
         action={
-          <div className="flex flex-wrap gap-2">
+          <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
             <MoneyGuideButton />
             {/* Sozlash amallari — kamdan-kam kerak bo'ladi, shuning uchun
                 «⋯» ichida. Boshlang'ich qoldiq BIR MARTALIK sozlash: u tepada

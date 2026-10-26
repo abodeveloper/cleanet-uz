@@ -156,7 +156,7 @@ export function VehicleDetailPage() {
         description={formatPlate(vehicle.plateNumber)?.text}
         icon={Car}
         action={
-          <div className="flex gap-2">
+          <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
             <Button type="button" variant="outline" onClick={back}>
               <ArrowLeft className="size-4" />
               {t("vehicles.backToList")}

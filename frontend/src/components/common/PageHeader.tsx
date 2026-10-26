@@ -74,7 +74,7 @@ export function PageHeader({
       type="button"
       variant="outline"
       onClick={() => openChat(helpButtonPrompt)}
-      className="justify-center gap-2"
+      className="justify-center gap-2 max-sm:gap-1.5 max-sm:px-2.5"
     >
       <CircleHelp className="size-4 shrink-0" />
       {helpButtonLabel}

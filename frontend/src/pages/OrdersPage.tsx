@@ -341,7 +341,7 @@ export function OrdersPage() {
         description={t("orders.description")}
         icon={ShoppingBag}
         action={
-          <div className="flex flex-wrap gap-2">
+          <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
             <StatusGlossaryDialog
               variant={
                 fulfillmentScope === "on_site"
@@ -352,10 +352,8 @@ export function OrdersPage() {
               }
             />
             {showCreate ? (
-              /* Telefonda sarlavha tugmalari ustma-ust ustun bo'lib
-                 tushadi — «Sahifa haqida» va «Holatlar haqida» kabi bu ham
-                 to'liq enni egallasin, aks holda yolg'iz qisqa tugma
-                 qatorda osilib qolardi. */
+              /* Telefonda asosiy amal — yordam tugmalari ostida o'z
+                 qatorida, to'liq enda. */
               <Button asChild className="w-full justify-center sm:w-auto">
                 <Link to="/orders/new">
                   <Plus size={16} />

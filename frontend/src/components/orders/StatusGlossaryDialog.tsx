@@ -90,7 +90,7 @@ export function StatusGlossaryDialog({
           <Button
             type="button"
             variant="outline"
-            className={cn('justify-center gap-2', className)}
+            className={cn('justify-center gap-2 max-sm:gap-1.5 max-sm:px-2.5', className)}
           >
             <CircleHelp className="size-4 shrink-0" />
             {buttonLabel}
