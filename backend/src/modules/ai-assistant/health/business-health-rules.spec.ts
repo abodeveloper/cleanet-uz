@@ -13,6 +13,8 @@ import {
   judgeLateCompletion,
   judgeOverdueOpen,
   judgePendingMoney,
+  judgeStaffCash,
+  sinceText,
   judgeRewash,
   judgeSalesTrend,
   judgeStuckStages,
@@ -24,6 +26,19 @@ import {
  * topadi, shuning uchun «muammo bor/yo‘q» qarori testda qotiriladi.
  */
 describe('biznes salomatligi qoidalari', () => {
+  it('dalildagi muddat oddiy so‘z bilan — «11 kundan beri», soat aniqligi yo‘q', () => {
+    expect(sinceText(5.4)).toBe('5 soatdan beri');
+    expect(sinceText(11 * 24 + 16)).toBe('11 kundan beri');
+    const f = judgeStaffCash({
+      count: 1,
+      amount: 20000,
+      byPerson: [{ name: 'Kamron Komilov', amount: 20000, oldestHours: 280 }],
+    } as never)!;
+    expect(f.facts[0]).toBe(
+      "Kamron Komilov — 20 000 so'm, 11 kundan beri topshirilmagan",
+    );
+  });
+
   it('hammasi joyida bo‘lsa topilma yo‘q (soxta muammo o‘ylab topilmaydi)', () => {
     expect(judgeStuckStages([])).toBeNull();
     expect(
@@ -218,9 +233,7 @@ describe('korxona sozlagan chegaralar', () => {
 
   it('chegara pasaytirilsa — avval jim ko‘rsatkich topilma bo‘ladi', () => {
     expect(judgeRewash(rewash)).toBeNull();
-    expect(judgeRewash(rewash, { warn: 3, crit: 8 })?.severity).toBe(
-      'warning',
-    );
+    expect(judgeRewash(rewash, { warn: 3, crit: 8 })?.severity).toBe('warning');
   });
 
   it('chegara ko‘tarilsa — topilma jimiydi, jiddiylik ham shundan', () => {

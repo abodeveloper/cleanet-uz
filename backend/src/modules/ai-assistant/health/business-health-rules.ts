@@ -79,6 +79,16 @@ export function hoursText(hours: number): string {
   return rest > 0 ? `${days} kun ${rest} soat` : `${days} kun`;
 }
 
+/**
+ * Topilma dalilidagi muddat — «11 kundan beri», «5 soatdan beri».
+ * «11 kun 16 soat oldin» kabi aniqlik rahbarga kerak emas va jumlani
+ * o'qib bo'lmaydigan qilardi; sutkadan oshsa faqat kun.
+ */
+export function sinceText(hours: number): string {
+  if (hours < 24) return `${Math.max(1, Math.round(hours))} soatdan beri`;
+  return `${Math.floor(hours / 24)} kundan beri`;
+}
+
 const STAGE_LABEL: Record<string, string> = {
   pending_intake: 'sexga qabul kutmoqda',
   queued: 'yuvish navbatida',
@@ -112,7 +122,7 @@ export function judgeStuckStages(rows: StuckStageRow[]): HealthFinding | null {
     title: `Sexda ${total} ta buyum bosqichda me’yordan uzoq turibdi — eng ko‘pi «${STAGE_LABEL[worst.stage] ?? worst.stage}» bosqichida`,
     facts: stuck.map(
       (r) =>
-        `${STAGE_LABEL[r.stage] ?? r.stage}: ${r.count} ta, eng eskisi ${hoursText(r.oldestHours)}`,
+        `${STAGE_LABEL[r.stage] ?? r.stage}: ${r.count} ta buyum, eng uzog‘i ${sinceText(r.oldestHours)} turibdi`,
     ),
     action:
       'Shu bosqichdagi buyumlarni ko‘rib chiqing: ish kimda qotgan yoki odam yetmayaptimi; kerak bo‘lsa buyurtmani shoshilinch qiling.',
@@ -193,7 +203,7 @@ export function judgeReadyIdle(m: ReadyIdleMetrics): HealthFinding | null {
     area: 'workshop',
     severity: m.count >= 10 ? 'critical' : 'warning',
     title: `${m.count} ta tayyor buyurtma 3 kundan beri mijozga yetkazilmagan va yetkazish rejalashtirilmagan`,
-    facts: [`Eng eskisi tayyor bo‘lganiga ${hoursText(m.oldestHours)}`],
+    facts: [`Eng uzoq kutayotgani ${sinceText(m.oldestHours)} tayyor`],
     action:
       'Mijozlarga qo‘ng‘iroq qilib yetkazish vaqtini kelishing yoki buyurtmani omborga o‘tkazing — javon bo‘shasin, pul ham tezroq tushadi.',
     href: '/ready-orders',
@@ -417,7 +427,7 @@ export function judgeStaffCash(m: StaffCashMetrics): HealthFinding | null {
       .slice(0, 4)
       .map(
         (p) =>
-          `${p.name}: ${formatSom(p.amount)}, eng eskisi ${hoursText(p.oldestHours)} oldin yig‘ilgan`,
+          `${p.name} — ${formatSom(p.amount)}, ${sinceText(p.oldestHours)} topshirilmagan`,
       ),
     action:
       'Xodimlardan pulni kassaga topshirishni so‘rang — kassir qabul qilgunicha pul hech qaysi kassada yo‘q.',
@@ -487,7 +497,7 @@ export function judgePendingMoney(
     title: spec.title,
     facts: [
       `Summa: ${formatSom(m.amount)}`,
-      `Eng eskisi: ${hoursText(m.oldestHours)}`,
+      `Eng uzog‘i ${sinceText(m.oldestHours)} kutmoqda`,
     ],
     action: spec.action,
     href: spec.href,

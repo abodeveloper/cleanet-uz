@@ -5,17 +5,14 @@ import { Card } from '@/components/ui/card';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { canAccessInsights } from '@/lib/role-access';
-import {
-  findingAgeDays,
-  insightsVerdict,
-  useInsightFindings,
-} from '@/modules/insights';
+import { insightsVerdict, useInsightFindings } from '@/modules/insights';
 import { useAuthStore } from '@/stores/auth-store';
 import {
   FINDING_TONE,
   useFindingPageLabel,
   verdictLine,
 } from './insight-findings';
+import { FindingMeta } from './InsightsProblemsPanel';
 
 /** Bosh sahifada ko'rsatiladigan muammolar soni — qolgani «Tahlil» da. */
 const SHOWN = 3;
@@ -68,7 +65,6 @@ export function InsightsSummaryCard() {
       <ul className="divide-y divide-border border-t border-border">
         {findings.slice(0, SHOWN).map((f) => {
           const ft = FINDING_TONE[f.severity];
-          const age = findingAgeDays(f.firstSeenAt);
           return (
             <li key={f.id}>
               {/* Butun qator — havola: telefonda tugma sig'maydi. */}
@@ -83,15 +79,7 @@ export function InsightsSummaryCard() {
                   <span className="line-clamp-2 text-sm font-medium">
                     {f.title}
                   </span>
-                  <span className="mt-0.5 block text-xs text-muted-foreground/80">
-                    {[
-                      t(`insights.severity.${f.severity}`),
-                      age > 0
-                        ? t('insights.finding.openForDays', { days: age })
-                        : t('insights.finding.openToday'),
-                      t(`insights.area.${f.area}`),
-                    ].join(' · ')}
-                  </span>
+                  <FindingMeta finding={f} />
                 </span>
                 {f.href && (
                   <span

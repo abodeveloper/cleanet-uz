@@ -4,10 +4,12 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  Clock,
   ChevronDown,
   Eye,
   History,
   Sparkles,
+  Tag,
 } from 'lucide-react';
 import { LoadingState } from '@/components/common';
 import { Button } from '@/components/ui/button';
@@ -145,33 +147,13 @@ function ProblemRow({
   onAsk: () => void;
 }) {
   const { t } = useTranslation();
-  const { formatDate } = useFormatDate();
   const [expanded, setExpanded] = useState(false);
   const resolved = finding.status === 'resolved';
   const tone = FINDING_TONE[finding.severity];
-  const age = findingAgeDays(finding.firstSeenAt);
 
   // Rang FAQAT sarlavha oldidagi nuqtada — qolgani neytral. Har elementga
   // rang berilganda (chiziq, nishon, yashil havola) qator «bachkana» va
   // tartibsiz ko'rinardi.
-  const meta = [
-    resolved
-      ? t('insights.finding.resolvedOn', {
-          date: formatDate(finding.resolvedAt ?? finding.lastSeenAt),
-        })
-      : t(`insights.severity.${finding.severity}`),
-    !resolved &&
-      (age > 0
-        ? t('insights.finding.openForDays', { days: age })
-        : t('insights.finding.openToday')),
-    t(`insights.area.${finding.area}`),
-    finding.acknowledgedAt &&
-      !resolved &&
-      t('insights.finding.seenBy', {
-        name: finding.acknowledgedByName ?? '—',
-        date: formatDate(finding.acknowledgedAt),
-      }),
-  ].filter(Boolean);
 
   return (
     <li>
@@ -196,9 +178,7 @@ function ProblemRow({
               {finding.action}
             </span>
           )}
-          <span className="mt-1.5 block text-xs text-muted-foreground/80">
-            {meta.join(' · ')}
-          </span>
+          <FindingMeta finding={finding} />
         </button>
 
         <div className="flex shrink-0 items-center gap-1">
@@ -301,5 +281,62 @@ function ProblemRow({
         </div>
       )}
     </li>
+  );
+}
+
+/**
+ * Daraja, vaqt va soha — ALOHIDA belgilar, nuqta bilan tizilgan satr
+ * emas: «Jiddiy · Bugun paydo bo'ldi · Pul» uchta har xil narsani bitta
+ * kulrang qatorga qo'shib yuborardi. Rang faqat daraja nuqtasida.
+ */
+export function FindingMeta({ finding }: { finding: InsightFinding }) {
+  const { t } = useTranslation();
+  const { formatDate } = useFormatDate();
+  const resolved = finding.status === 'resolved';
+  const age = findingAgeDays(finding.firstSeenAt);
+  const item = 'inline-flex items-center gap-1.5';
+
+  return (
+    <span className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+      <span
+        className={cn(
+          item,
+          'rounded-md border border-border bg-card px-2 py-0.5 font-medium text-foreground/80',
+        )}
+      >
+        <span
+          className={cn(
+            'size-1.5 rounded-full',
+            resolved ? 'bg-emerald-500' : FINDING_TONE[finding.severity].dot,
+          )}
+        />
+        {resolved
+          ? t('insights.problems.resolvedBadge')
+          : t(`insights.severity.${finding.severity}`)}
+      </span>
+      <span className={item}>
+        <Clock className="size-3.5" />
+        {resolved
+          ? t('insights.finding.resolvedOn', {
+              date: formatDate(finding.resolvedAt ?? finding.lastSeenAt),
+            })
+          : age > 0
+            ? t('insights.finding.openForDays', { days: age })
+            : t('insights.finding.openToday')}
+      </span>
+      <span className={item}>
+        <Tag className="size-3.5" />
+        {t(`insights.area.${finding.area}`)}
+      </span>
+      {finding.acknowledgedAt && !resolved && (
+        <span className={item}>
+          <Eye className="size-3.5" />
+          {t('insights.finding.seenBy', {
+            name: finding.acknowledgedByName ?? '—',
+            date: formatDate(finding.acknowledgedAt),
+          })}
+        </span>
+      )}
+    </span>
   );
 }
