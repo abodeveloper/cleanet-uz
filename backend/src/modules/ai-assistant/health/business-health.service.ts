@@ -185,7 +185,12 @@ export class BusinessHealthService {
         area: 'money',
         run: async () => {
           const m = await money();
-          return judgeLaborShare(m.cur, m.base, m.windows);
+          return judgeLaborShare(
+            m.cur,
+            m.base,
+            m.windows,
+            rules.laborShareRisePp,
+          );
         },
       },
       {
@@ -198,6 +203,7 @@ export class BusinessHealthService {
             m.base,
             m.windows,
             expenseCategoryLabelUz,
+            rules.expenseGrowthPct,
           );
         },
       },
@@ -206,7 +212,13 @@ export class BusinessHealthService {
         area: 'money',
         run: async () => {
           const m = await money();
-          return judgeNetResult(m.cur, m.base, m.windows, m.season);
+          return judgeNetResult(
+            m.cur,
+            m.base,
+            m.windows,
+            m.season,
+            rules.netResultDropPct,
+          );
         },
       },
       { id: 'losses', area: 'losses', run: () => this.losses(c) },
@@ -221,7 +233,7 @@ export class BusinessHealthService {
       {
         id: 'driver_punctuality',
         area: 'staff',
-        run: () => this.driverPunctuality(c),
+        run: () => this.driverPunctuality(c, rules),
       },
       {
         id: 'vehicle_violations',
@@ -941,7 +953,7 @@ export class BusinessHealthService {
    * oldim», yetkazishda «Yetkazildi» payti. Soati yo'q (yarim tun) reja —
    * faqat sana kelishilgan, vaqt bilan solishtirilmaydi.
    */
-  private async driverPunctuality(c: string) {
+  private async driverPunctuality(c: string, rules: HealthRules) {
     const rows: Record<string, string>[] = await this.db.query(
       `WITH v AS (
          SELECT driver_id AS d, pickup_scheduled_at AS s, pickup_in_van_at AS a
@@ -971,6 +983,7 @@ export class BusinessHealthService {
         scheduled: this.n(r.scheduled),
         late: this.n(r.late),
       })),
+      rules.driverLatePct,
     );
   }
 

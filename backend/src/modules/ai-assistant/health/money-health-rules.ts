@@ -1,5 +1,6 @@
 import { PayoutRhythm } from '../../../common/enums';
 import { formatSom } from '../../../common/utils/money.util';
+import type { ThresholdPair } from '../../../common/settings/health-rules';
 import type { HealthFinding, HealthSeverity } from './business-health-rules';
 import {
   lastYearText,
@@ -252,12 +253,13 @@ export function judgeLaborShare(
   cur: MoneyPeriod,
   base: MoneyPeriod,
   w: MoneyWindows,
+  t: ThresholdPair = LABOR_SHARE_RISE,
 ): HealthFinding | null {
   if (cur.revenue <= 0 || base.revenue <= 0 || base.labor <= 0) return null;
   const now = pct1(cur.labor, cur.revenue);
   const before = pct1(base.labor, base.revenue);
   const rise = Math.round((now - before) * 10) / 10;
-  if (rise < LABOR_SHARE_RISE.warn) return null;
+  if (rise < t.warn) return null;
   const revCh = change(cur.revenue, base.revenue) ?? 0;
   const labCh = change(cur.labor, base.labor) ?? 0;
   const reason =
@@ -269,7 +271,7 @@ export function judgeLaborShare(
   return {
     id: 'labor_share',
     area: 'money',
-    severity: rise >= LABOR_SHARE_RISE.crit ? 'critical' : 'warning',
+    severity: rise >= t.crit ? 'critical' : 'warning',
     title: `Ish haqi tushumning ${num(now)}%iga chiqdi — odatda ${num(before)}% edi`,
     facts: [
       `${capital(w.current.label)}: tushum ${formatSom(cur.revenue)}, xodimlarga hisoblangan ish haqi ${formatSom(cur.labor)}`,
@@ -291,12 +293,13 @@ export function judgeExpenseGrowth(
   base: MoneyPeriod,
   w: MoneyWindows,
   categoryLabel: (c: string) => string,
+  t: ThresholdPair = EXPENSE_GROWTH,
 ): HealthFinding | null {
   if (base.expenses <= 0 || cur.revenue <= 0) return null;
   const growth = change(cur.expenses, base.expenses) ?? 0;
   const revGrowth = change(cur.revenue, base.revenue) ?? 0;
   const delta = cur.expenses - base.expenses;
-  if (growth < EXPENSE_GROWTH.warn) return null;
+  if (growth < t.warn) return null;
   if (growth - revGrowth < EXPENSE_GROWTH.fasterThanRevenue) return null;
   if (pct1(delta, cur.revenue) < EXPENSE_MIN_SHARE_OF_REVENUE) return null;
 
@@ -318,7 +321,7 @@ export function judgeExpenseGrowth(
   return {
     id: 'expense_growth',
     area: 'money',
-    severity: growth >= EXPENSE_GROWTH.crit ? 'critical' : 'warning',
+    severity: growth >= t.crit ? 'critical' : 'warning',
     title: `Chiqimlar ${growth}% oshdi — tushum esa ${Math.abs(revGrowth) < 5 ? 'deyarli o‘zgarmadi' : revGrowth > 0 ? `${revGrowth}% o‘sdi` : `${Math.abs(revGrowth)}% kamaydi`}`,
     facts: [
       `${capital(w.current.label)}: ${formatSom(cur.expenses)}, ${w.previous.label}: ${formatSom(base.expenses)}`,
@@ -346,13 +349,14 @@ export function judgeNetResult(
   w: MoneyWindows,
   /** TUSHUM mavsumi (o'tgan yil shu davrlar) — `undefined` = tekshirilmadi. */
   s?: Season,
+  t: ThresholdPair = PROFIT_DROP,
 ): HealthFinding | null {
   if (cur.revenue <= 0 && base.revenue <= 0) return null;
   const now = netResult(cur);
   const before = netResult(base);
   const loss = now < 0;
   const drop = before > 0 ? Math.round(((before - now) / before) * 100) : null;
-  if (!loss && (drop == null || drop < PROFIT_DROP.warn)) return null;
+  if (!loss && (drop == null || drop < t.warn)) return null;
 
   // Har tarkibning natijaga ta'siri (manfiy — natijani kamaytirdi).
   const effects = [
@@ -376,12 +380,12 @@ export function judgeNetResult(
   // Pasayish TUSHUMDAN bo'lsa mavsumni hisobga olamiz: qishda natija
   // tushishi har yili bo'ladi. Zarar esa har doim jiddiy — u pul.
   let severity: HealthSeverity =
-    loss || (drop ?? 0) >= PROFIT_DROP.crit ? 'critical' : 'warning';
+    loss || (drop ?? 0) >= t.crit ? 'critical' : 'warning';
   let seasonFact = '';
   if (worst.key === 'revenue' && s) {
     if (s.known) {
       seasonFact = lastYearText(s);
-      if (!loss && s.adjustedPct > -PROFIT_DROP.warn) {
+      if (!loss && s.adjustedPct > -t.warn) {
         severity = 'info';
         seasonFact += ' — pasayish mavsumiy';
       }

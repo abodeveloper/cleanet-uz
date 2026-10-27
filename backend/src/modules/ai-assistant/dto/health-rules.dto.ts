@@ -58,4 +58,28 @@ export class HealthRulesDto {
   @ValidateNested()
   @Type(() => ThresholdPairDto)
   oldDebtPct?: ThresholdPairDto;
+
+  @ApiPropertyOptional({ type: ThresholdPairDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ThresholdPairDto)
+  laborShareRisePp?: ThresholdPairDto;
+
+  @ApiPropertyOptional({ type: ThresholdPairDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ThresholdPairDto)
+  expenseGrowthPct?: ThresholdPairDto;
+
+  @ApiPropertyOptional({ type: ThresholdPairDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ThresholdPairDto)
+  netResultDropPct?: ThresholdPairDto;
+
+  @ApiPropertyOptional({ type: ThresholdPairDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ThresholdPairDto)
+  driverLatePct?: ThresholdPairDto;
 }

@@ -15,7 +15,9 @@ export {
   type MetricChange,
 } from './insights-verdict';
 export {
+  HEALTH_RULE_GROUPS,
   HEALTH_RULE_KEYS,
+  HEALTH_RULE_POINTS,
   type HealthRules,
   type InsightArea,
   type InsightFinding,

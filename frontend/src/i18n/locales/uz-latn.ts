@@ -1084,7 +1084,18 @@ export const uzLatn = {
       hint: 'Saqlangach muammolar ro‘yxati darhol yangi chegaralar bilan qayta hisoblanadi. «Jiddiy» «E’tibor»dan kichik bo‘lolmaydi.',
       readOnly: 'Chegaralarni faqat rahbar o‘zgartiradi.',
       saved: 'Chegaralar saqlandi',
+      unitPoints: 'p.',
+      groups: {
+        workshop: 'Sex va sifat',
+        sales: 'Savdo',
+        money: 'Pul',
+        staff: 'Xodimlar',
+      },
       fields: {
+        laborShareRisePp: 'Ish haqi ulushining o‘sishi',
+        expenseGrowthPct: 'Chiqimlar o‘sishi',
+        netResultDropPct: 'Sof natija pasayishi',
+        driverLatePct: 'Haydovchi kechikkan tashriflar',
         latePct: 'Kech topshirilgan buyurtmalar',
         rewashPct: 'Qayta yuvishga qaytgan buyumlar',
         cancelPct: 'Bekor qilingan buyurtmalar',

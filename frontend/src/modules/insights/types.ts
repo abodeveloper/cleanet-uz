@@ -80,6 +80,10 @@ export interface HealthRules {
   salesDropPct: ThresholdPair;
   revenueDropPct: ThresholdPair;
   oldDebtPct: ThresholdPair;
+  laborShareRisePp: ThresholdPair;
+  expenseGrowthPct: ThresholdPair;
+  netResultDropPct: ThresholdPair;
+  driverLatePct: ThresholdPair;
 }
 
 export const HEALTH_RULE_KEYS = [
@@ -89,7 +93,41 @@ export const HEALTH_RULE_KEYS = [
   'salesDropPct',
   'revenueDropPct',
   'oldDebtPct',
+  'laborShareRisePp',
+  'expenseGrowthPct',
+  'netResultDropPct',
+  'driverLatePct',
 ] as const satisfies ReadonlyArray<keyof HealthRules>;
+
+/**
+ * «Chegaralar» oynasidagi guruhlar — o'n qator bitta ro'yxatda o'qilmasdi.
+ * `money` — faqat rahbarga (server ham menejerga pul sohasini bermaydi).
+ */
+export const HEALTH_RULE_GROUPS: ReadonlyArray<{
+  key: 'workshop' | 'sales' | 'money' | 'staff';
+  money: boolean;
+  rules: ReadonlyArray<(typeof HEALTH_RULE_KEYS)[number]>;
+}> = [
+  { key: 'workshop', money: false, rules: ['latePct', 'rewashPct'] },
+  { key: 'sales', money: false, rules: ['cancelPct', 'salesDropPct'] },
+  {
+    key: 'money',
+    money: true,
+    rules: [
+      'revenueDropPct',
+      'oldDebtPct',
+      'laborShareRisePp',
+      'expenseGrowthPct',
+      'netResultDropPct',
+    ],
+  },
+  { key: 'staff', money: false, rules: ['driverLatePct'] },
+];
+
+/** Foiz emas, PUNKT bilan o'lchanadiganlar (ulushning o'zgarishi). */
+export const HEALTH_RULE_POINTS: ReadonlyArray<keyof HealthRules> = [
+  'laborShareRisePp',
+];
 
 export type ForecastRange = { value: number; low: number; high: number };
 

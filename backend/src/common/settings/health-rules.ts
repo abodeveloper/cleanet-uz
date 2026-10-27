@@ -25,6 +25,14 @@ export type HealthRules = {
   revenueDropPct: ThresholdPair;
   /** Mijozlar qarzining 30 kundan eski ulushi %. */
   oldDebtPct: ThresholdPair;
+  /** Ish haqining tushumdagi ulushi odatdagidan necha PUNKT oshdi. */
+  laborShareRisePp: ThresholdPair;
+  /** Chiqimlar (ish haqisiz) necha % oshdi — tushumdan tez bo'lsa. */
+  expenseGrowthPct: ThresholdPair;
+  /** Sof natija (tushum − ish haqi − chiqim) necha % kamaydi. */
+  netResultDropPct: ThresholdPair;
+  /** Haydovchi kelishilgan tashriflarning necha %ida kechikdi. */
+  driverLatePct: ThresholdPair;
 };
 
 export const HEALTH_RULE_KEYS = [
@@ -34,6 +42,10 @@ export const HEALTH_RULE_KEYS = [
   'salesDropPct',
   'revenueDropPct',
   'oldDebtPct',
+  'laborShareRisePp',
+  'expenseGrowthPct',
+  'netResultDropPct',
+  'driverLatePct',
 ] as const satisfies ReadonlyArray<keyof HealthRules>;
 
 export const DEFAULT_HEALTH_RULES: HealthRules = {
@@ -43,6 +55,10 @@ export const DEFAULT_HEALTH_RULES: HealthRules = {
   salesDropPct: { warn: 15, crit: 30 },
   revenueDropPct: { warn: 15, crit: 30 },
   oldDebtPct: { warn: 30, crit: 50 },
+  laborShareRisePp: { warn: 5, crit: 10 },
+  expenseGrowthPct: { warn: 30, crit: 60 },
+  netResultDropPct: { warn: 20, crit: 40 },
+  driverLatePct: { warn: 30, crit: 50 },
 };
 
 export const HEALTH_RULE_MIN = 1;

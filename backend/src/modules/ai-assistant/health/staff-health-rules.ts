@@ -1,3 +1,4 @@
+import type { ThresholdPair } from '../../../common/settings/health-rules';
 import type { HealthFinding, HealthSeverity } from './business-health-rules';
 
 /**
@@ -236,16 +237,15 @@ export const DRIVER_LATE_GRACE_MINUTES = 60;
  */
 export function judgeDriverPunctuality(
   rows: DriverPunctualityRow[],
+  t: ThresholdPair = DRIVER_LATE_PCT,
 ): HealthFinding | null {
   const flagged = rows
     .filter((r) => r.scheduled >= DRIVER_MIN_VISITS)
     .map((r) => ({ ...r, pct: Math.round((r.late / r.scheduled) * 100) }))
-    .filter((r) => r.pct >= DRIVER_LATE_PCT.warn)
+    .filter((r) => r.pct >= t.warn)
     .sort((a, b) => b.pct - a.pct);
   if (flagged.length === 0) return null;
-  const severity: HealthSeverity = flagged.some(
-    (r) => r.pct >= DRIVER_LATE_PCT.crit,
-  )
+  const severity: HealthSeverity = flagged.some((r) => r.pct >= t.crit)
     ? 'critical'
     : 'warning';
   return {

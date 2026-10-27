@@ -1086,7 +1086,18 @@ export const en: TranslationSchema = {
       hint: 'After saving, the problem list is recalculated with the new thresholds right away. “Critical” cannot be lower than “Attention”.',
       readOnly: 'Only the owner can change thresholds.',
       saved: 'Thresholds saved',
+      unitPoints: 'pt',
+      groups: {
+        workshop: 'Workshop and quality',
+        sales: 'Sales',
+        money: 'Money',
+        staff: 'Staff',
+      },
       fields: {
+        laborShareRisePp: 'Wage share increase',
+        expenseGrowthPct: 'Expense growth',
+        netResultDropPct: 'Net result drop',
+        driverLatePct: 'Driver late visits',
         latePct: 'Orders delivered late',
         rewashPct: 'Items sent back for rewash',
         cancelPct: 'Cancelled orders',

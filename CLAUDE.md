@@ -123,9 +123,11 @@ API: `GET /ai/insights/findings?status=`, `PATCH /ai/insights/findings/:id/ack`,
 va chiqim `null`, 0 emas). Guard: `health/business-findings-rules.spec.ts`.
 
 **Tahlil chegaralari — korxona sozlamasi** (`companies.health_rules`,
-`common/settings/health-rules.ts`). Faqat rahbar tushunadigan 6 foiz:
+`common/settings/health-rules.ts`). Faqat rahbar tushunadigan 10 ta:
 kechikish, qayta yuvish, bekor qilish, savdo va tushum pasayishi, eski
-qarz ulushi — har birida `warn` / `crit` (`crit ≥ warn`, 1–100). Defaultlar
+qarz ulushi, ish haqi ulushi o'sishi (PUNKT), chiqim o'sishi, sof natija
+pasayishi, haydovchi kechikishi — oynada sohalar bo'yicha guruhlangan
+(`HEALTH_RULE_GROUPS`; «Pul» guruhi menejerga ko'rinmaydi). Har birida `warn` / `crit` (`crit ≥ warn`, 1–100). Defaultlar
 = ilgari qotirilgan raqamlar. Qolgan raqamlar (minimal namuna, soatlar)
 ATAYLAB kodda: ular tahlil ishonchliligi, biznes qarori emas. Judge
 funksiyalari chegarani parametr oladi (default bilan), servis korxonanikini

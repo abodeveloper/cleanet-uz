@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { InfoCallout, LoadingState } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import {
@@ -13,7 +14,8 @@ import { Input } from '@/components/ui/input';
 import { useServerDraft } from '@/hooks/useServerDraft';
 import { useTranslation } from '@/i18n';
 import {
-  HEALTH_RULE_KEYS,
+  HEALTH_RULE_GROUPS,
+  HEALTH_RULE_POINTS,
   type HealthRules,
   useHealthRules,
   useSaveHealthRules,
@@ -44,9 +46,7 @@ export function HealthRulesDialog({
   >(rules.data ?? {});
   const draft = rules.data ? (value as HealthRules) : null;
 
-  const keys = HEALTH_RULE_KEYS.filter(
-    (k) => showMoney || (k !== 'revenueDropPct' && k !== 'oldDebtPct'),
-  );
+  const groups = HEALTH_RULE_GROUPS.filter((g) => showMoney || !g.money);
 
   const patch = (key: keyof HealthRules, side: 'warn' | 'crit', raw: string) => {
     if (!draft) return;
@@ -84,16 +84,28 @@ export function HealthRulesDialog({
                 <span className="text-xs font-medium text-red-700 dark:text-red-300">
                   {t('insights.severity.critical')}
                 </span>
-                {keys.map((key) => (
-                  <RuleRow
-                    key={key}
-                    label={t(`insights.rules.fields.${key}`)}
-                    warn={draft[key].warn}
-                    crit={draft[key].crit}
-                    disabled={!canEdit}
-                    onWarn={(v) => patch(key, 'warn', v)}
-                    onCrit={(v) => patch(key, 'crit', v)}
-                  />
+                {groups.map((g) => (
+                  <Fragment key={g.key}>
+                    <span className="col-span-3 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      {t(`insights.rules.groups.${g.key}`)}
+                    </span>
+                    {g.rules.map((key) => (
+                      <RuleRow
+                        key={key}
+                        label={t(`insights.rules.fields.${key}`)}
+                        unit={
+                          HEALTH_RULE_POINTS.includes(key)
+                            ? t('insights.rules.unitPoints')
+                            : '%'
+                        }
+                        warn={draft[key].warn}
+                        crit={draft[key].crit}
+                        disabled={!canEdit}
+                        onWarn={(v) => patch(key, 'warn', v)}
+                        onCrit={(v) => patch(key, 'crit', v)}
+                      />
+                    ))}
+                  </Fragment>
                 ))}
               </div>
               <InfoCallout tone="info">
@@ -123,6 +135,7 @@ export function HealthRulesDialog({
 
 function RuleRow({
   label,
+  unit,
   warn,
   crit,
   disabled,
@@ -130,6 +143,8 @@ function RuleRow({
   onCrit,
 }: {
   label: string;
+  /** «%» yoki «p.» — ulush o'zgarishi punktda. */
+  unit: string;
   warn: number;
   crit: number;
   disabled: boolean;
@@ -145,10 +160,10 @@ function RuleRow({
         value={value}
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
-        className="pr-6 tabular-nums"
+        className="pr-7 tabular-nums"
       />
       <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-muted-foreground">
-        %
+        {unit}
       </span>
     </div>
   );
