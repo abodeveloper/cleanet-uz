@@ -381,6 +381,10 @@ export interface OrderVisitView {
   source: 'tracker' | 'phone' | null;
   /** Tasdiqlangan tashrif (2 daqiqa turdi); bo'sh — aniqlanmagan. */
   arrivedAt: string | null;
+  /** Haydovchi «Yetib keldim» bosgan payt (eski serverda yo'q). */
+  buttonAt?: string | null;
+  /** Tugma paytida mijoz nuqtasidan masofa; joy yoki nuqta yo'q — `null`. */
+  buttonDistanceM?: number | null;
   leftAt: string | null;
   minDistanceM: number | null;
   /** «Mashinaga oldim» / «Yetkazildi» bosilgan payt. */
@@ -512,4 +516,14 @@ export interface PlaceNamesResult {
   places: { lat: number; lng: number; name: string | null }[];
   /** Hali so'ralmagan nuqtalar bor — biroz keyin qayta so'raladi. */
   pending: boolean;
+}
+
+/** «Yetib keldim» natijasi (`POST /driver-tracking/orders/:id/arrived`). */
+export interface DriverArrivedResult {
+  leg: 'pickup' | 'delivery';
+  buttonAt: string;
+  /** Bosilgan joydan mijoz nuqtasigacha; joy yoki nuqta yo'q — `null`. */
+  distanceM: number | null;
+  /** Mijoz nuqtasidan uzoqda bosildi — dalil, to'siq emas. */
+  far: boolean;
 }

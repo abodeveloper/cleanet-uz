@@ -83,6 +83,18 @@ export class OrderVisit {
   @Column({ name: 'suggest_lng', type: 'double precision', nullable: true })
   suggestLng: number | null;
 
+  /**
+   * Haydovchi «Yetib keldim» bosgan payt — uning o'z bayonoti, joydan
+   * aniqlangan tashrifdan alohida (yakuniy hisob uni qayta yozmaydi).
+   * Mijozga xabar shu paytda ketadi.
+   */
+  @Column({ name: 'button_at', type: 'timestamptz', nullable: true })
+  buttonAt: Date | null;
+
+  /** Tugma paytidagi joydan tasdiqlangan mijoz nuqtasigacha; joy/nuqta yo'q — `null`. */
+  @Column({ name: 'button_distance_m', type: 'real', nullable: true })
+  buttonDistanceM: number | null;
+
   /** Yakuniy hisob qilindi — jonli skaner bu qatorga endi tegmaydi. */
   @Column({ name: 'finalized_at', type: 'timestamptz', nullable: true })
   finalizedAt: Date | null;

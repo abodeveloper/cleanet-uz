@@ -17,6 +17,7 @@ export {
   useNearestFree,
   useVehicleEngineCommand,
   useOrderVisits,
+  useMarkArrived,
   useVehicles,
   useVehicleTrackerSetup,
   useVehicleRules,

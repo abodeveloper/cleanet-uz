@@ -7,6 +7,7 @@ import type {
   VehicleZoneInput,
 } from '../types';
 import { driverTrackingApi } from '../api/driver-tracking.api';
+import { visitDistanceText } from '../utils/order-visit';
 
 /** Telefon har 30 soniyada yuboradi — xarita ham shu ritmda yangilanadi. */
 const LIVE_REFETCH_MS = 30_000;
@@ -227,6 +228,37 @@ export function useVehicleEngineCommand() {
             ? 'vehicles.engine.toast.stopSent'
             : 'vehicles.engine.toast.resumeSent',
       );
+    },
+    onError: appToast.fromError,
+  });
+}
+
+/**
+ * «Yetib keldim». Joyni har platforma o'zi oladi (web — brauzer, mobil —
+ * expo-location) va bu yerga beradi; olinmasa ham amal o'tadi — server
+ * tracker yoki telefon kuzatuvidagi oxirgi joyni ishlatadi.
+ */
+export function useMarkArrived() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: {
+      orderId: string;
+      position?: { lat: number; lng: number; accuracy?: number | null } | null;
+    }) => driverTrackingApi.markArrived(input.orderId, input.position),
+    onSuccess: (res) => {
+      void qc.invalidateQueries({ queryKey: ['orders', 'my-tasks'] });
+      void qc.invalidateQueries({ queryKey: ['driver-tracking', 'order-visits'] });
+      if (res.far && res.distanceM != null) {
+        appToast.success('tasks.actions.arrivedSavedFar', {
+          distance: visitDistanceText(res.distanceM),
+        });
+      } else {
+        appToast.success(
+          res.leg === 'delivery'
+            ? 'tasks.actions.arrivedSavedDelivery'
+            : 'tasks.actions.arrivedSavedPickup',
+        );
+      }
     },
     onError: appToast.fromError,
   });

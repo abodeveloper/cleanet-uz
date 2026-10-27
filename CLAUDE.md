@@ -4700,6 +4700,15 @@ nuqtasi bo'lmasa natija ham yo'q.
   Mijozga Telegram «Haydovchi yetib keldi» FAQAT yetkazishda va faqat jonli
   (`!late`) — olib ketishda mijoz uyda kutib turibdi, kechikkan xabar esa
   yolg'on bo'lardi (foydalanuvchi bilan kelishilgan).
+- **«Yetib keldim» tugmasi — Yandex/kuryer naqshi** (`OrderVisitService.markArrived`,
+  `POST /driver-tracking/orders/:id/arrived`, web va mobil haydovchi kartasi,
+  umumiy hook `useMarkArrived`). Haydovchi bosadi — hodisa (`source: 'button'`)
+  va mijoz xabari DARHOL; joydan aniqlash (2 daqiqa) ZAXIRA bo'lib qoladi va
+  tugmadan keyin ikkinchi xabar yubormaydi. Joy TO'SIQ EMAS, DALIL: bosilgan
+  paytdagi joydan (tracker/telefon, bo'lmasa so'rovdagi) TASDIQLANGAN nuqtagacha
+  masofa `order_visits.button_at / button_distance_m` ga (GPS tashrifidan
+  alohida — yakuniy hisob qayta yozmaydi); 500 m dan uzoq — buyurtma sahifasida
+  ogohlantirish. Faqat o'z yo'ldagi buyurtmasida, bir marta (`button_at IS NULL`).
 - **«Joy mos emas» — HUKM EMAS, DALIL** (`isVisitMismatch`: yakunlangan,
   tashrif yo'q, amal paytida 500 m dan uzoq). Bildirishnoma YO'Q — GPS
   adashadi; faqat buyurtma sahifasida va dispetcher taxtasida belgi.

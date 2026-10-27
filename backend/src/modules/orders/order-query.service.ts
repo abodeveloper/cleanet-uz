@@ -1707,6 +1707,13 @@ export class OrderQueryService {
 
     return qb.getManyAndCount().then(async ([data, total]) => {
       const buildClickUrl = await this.clickPaymentUrlBuilder();
+      const arrivedBy =
+        phase === 'pickup' || phase === 'delivery'
+          ? await this.arrivalButtonsFor(
+              data.map((o) => o.id),
+              phase,
+            )
+          : new Map<string, Date>();
       return buildPaginatedResult(
         data.map((order) => {
           const timing = isDone
@@ -1750,6 +1757,8 @@ export class OrderQueryService {
             // Sexga qaytardim, sex hali tasdiqlamadi — kartada kutish
             // holati va «bekor qilish» shu maydonga qarab chiqadi.
             returnHandedAt: order.returnHandedAt,
+            // Haydovchi shu bosqichda «Yetib keldim» bosgan payt (tugma qayta chiqmaydi).
+            arrivedAt: arrivedBy.get(order.id) ?? null,
             pickupScheduledAt: order.pickupScheduledAt,
             deliveryScheduledAt: order.deliveryScheduledAt,
             deliveryNotes: order.deliveryNotes,
@@ -4493,6 +4502,21 @@ export class OrderQueryService {
     } else {
       qb.andWhere('order.workshopReleasedAt IS NULL');
     }
+  }
+
+  /** «Yetib keldim» bosilgan vaqt — buyurtma × bosqich (`order_visits.button_at`). */
+  private async arrivalButtonsFor(
+    orderIds: string[],
+    leg: 'pickup' | 'delivery',
+  ): Promise<Map<string, Date>> {
+    if (orderIds.length === 0) return new Map();
+    const rows: { order_id: string; button_at: Date }[] =
+      await this.orderRepo.manager.query(
+        `SELECT order_id, button_at FROM order_visits
+          WHERE order_id = ANY($1::uuid[]) AND leg = $2 AND button_at IS NOT NULL`,
+        [orderIds, leg],
+      );
+    return new Map(rows.map((r) => [r.order_id, new Date(r.button_at)]));
   }
 
   /**

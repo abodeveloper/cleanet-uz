@@ -21,6 +21,7 @@ import {
   Undo2,
   Zap,
   Smartphone,
+  MapPinCheck,
 } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
@@ -77,6 +78,8 @@ import {
 } from "~/components/ui";
 import { PaymentSheet } from "~/features/payments/PaymentSheet";
 import { needsCustomerMapPin } from "@/modules/orders/utils/customer-map-pin";
+import { useMarkArrived } from "@/modules/driver-tracking";
+import { getDriverLocation } from "~/features/vehicles/driver-location";
 import { CustomerLocationBlock } from "./CustomerLocationBlock";
 import { CustomerLocationSheet } from "./CustomerLocationSheet";
 import {
@@ -185,6 +188,7 @@ export function DriverTaskCard({
     stage === "in_van" &&
     task.status === "pending_intake";
   const completeDelivery = useCompleteDelivery();
+  const markArrived = useMarkArrived();
 
   const needsWorkshopRelease =
     phase === "delivery" &&
@@ -306,6 +310,15 @@ export function DriverTaskCard({
         live.length > 0 && live.every((item) => item.itemStatus === "completed")
       );
     })();
+
+  // «Yetib keldim» — mijoz eshigida, bir marta; asosiy ishni to'smaydi
+  // (joy aniqlanmasa ham o'tadi — server tracker/kuzatuv joyini oladi).
+  const canMarkArrived =
+    !task.arrivedAt &&
+    task.isAssignedToMe &&
+    stage === "en_route" &&
+    ((phase === "pickup" && task.status === "in_transit") ||
+      (phase === "delivery" && task.status === "out_for_delivery"));
 
   const total = Number(task.totalAmount ?? 0);
   const paid = Number(task.paidAmount ?? 0);
@@ -899,6 +912,21 @@ export function DriverTaskCard({
                   />
                 ) : null}
               </View>
+            ) : null}
+            {canMarkArrived ? (
+              <Button
+                label={t("tasks.actions.markArrived")}
+                icon={MapPinCheck}
+                variant="outline"
+                fullWidth
+                size="lg"
+                loading={markArrived.isPending}
+                onPress={() => {
+                  void getDriverLocation(5_000).then((position) =>
+                    markArrived.mutate({ orderId: task.id, position }),
+                  );
+                }}
+              />
             ) : null}
             {primary}
           </View>

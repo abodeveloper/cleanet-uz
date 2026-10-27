@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, DataSource, IsNull, LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
 import { TenantContext } from '../../common/context/tenant.context';
@@ -15,6 +15,7 @@ import { buildVisitMismatchNotification } from '../operations/logistics-attentio
 import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import {
+  VISIT_MISMATCH_M,
   VISIT_RADIUS_M,
   detectVisit,
   distanceM,
@@ -27,7 +28,6 @@ import {
   type VisitPoint,
 } from './order-visit-rules';
 
-/** Jonli joy shundan eski bo'lsa — hozir qayerdaligini bilmaymiz. */
 /**
  * Tashrif DALILI bo'ladigan mijoz nuqtasi (`o` — orders, `c` — customers).
  * Buyurtmaning o'z nuqtasi bo'lsa — u, aks holda mijoz kartasiniki; lekin
@@ -45,6 +45,7 @@ const verifiedPin = (axis: 'lat' | 'lng') =>
 const PIN_LAT = verifiedPin('lat');
 const PIN_LNG = verifiedPin('lng');
 
+/** Jonli joy shundan eski bo'lsa — hozir qayerdaligini bilmaymiz. */
 const LIVE_FIX_MAX_AGE_MS = 3 * 60_000;
 /** Telefon aniqligi shundan yomon — tashrifga yaramaydi (Wi-Fi/antenna taxmini). */
 const PHONE_MAX_ACCURACY_M = 100;
@@ -188,7 +189,9 @@ export class OrderVisitService {
       .set({ confirmedAt: now })
       .where('order_id = :o AND leg = :l AND confirmed_at IS NULL', { o: leg.orderId, l: leg.leg })
       .execute();
-    if (res.affected) {
+    // Haydovchi «Yetib keldim» bosgan bo'lsa hodisa va mijoz xabari allaqachon
+    // ketgan — joydan tasdiq faqat dalil bo'lib yoziladi.
+    if (res.affected && !visit?.buttonAt) {
       await this.logArrived(leg, visit!.arrivedAt!, distanceM(pos, leg.target), pos.source, false);
     }
     return true;
@@ -292,7 +295,7 @@ export class OrderVisitService {
     );
     // Jonli skaner ko'rmagan (nuqtalar kechikib kelgan) tashrif ham jurnalda dalil bo'lsin —
     // lekin KECH: mijozga «yetib keldi» endi yuborilmaydi.
-    if (visit && !existing?.confirmedAt) {
+    if (visit && !existing?.confirmedAt && !existing?.buttonAt) {
       await this.logArrived(leg, visit.arrivedAt, visit.minDistanceM, track.source, true);
     }
 
@@ -364,6 +367,82 @@ export class OrderVisitService {
     );
   }
 
+  // ── «Yetib keldim» tugmasi (haydovchi) ────────────────────────────
+
+  /**
+   * Haydovchi mijozga yetib kelganini O'ZI aytadi — Yandex/kuryer naqshi:
+   * mijozga xabar DARHOL ketadi (joydan aniqlash kamida 2 daqiqa kutadi va
+   * joy kelmasa umuman ishlamaydi). Joy TO'SIQ EMAS, DALIL: bosilgan paytdagi
+   * joydan (tracker/telefon, bo'lmasa so'rovdagi) tasdiqlangan mijoz
+   * nuqtasigacha masofa yoziladi — GPS adashadi, uzoqdan bosilgani esa
+   * buyurtma sahifasida ko'rinadi. Faqat yo'ldagi buyurtmada va BIR marta.
+   */
+  async markArrived(
+    orderId: string,
+    userId: string,
+    reported: { lat?: number; lng?: number; accuracy?: number | null },
+  ) {
+    const companyId = this.tenant.requireCompanyId();
+    const rows: Array<Record<string, unknown>> = await this.dataSource.query(
+      `SELECT o.id,
+              (o.status = 'in_transit' AND o.pickup_in_van_at IS NULL AND o.driver_id = $3) AS pickup,
+              (o.status = 'out_for_delivery' AND o.delivered_at IS NULL AND o.delivery_driver_id = $3) AS delivery,
+              ${PIN_LAT} AS location_lat,
+              ${PIN_LNG} AS location_lng
+         FROM orders o JOIN customers c ON c.id = o.customer_id
+        WHERE o.id = $1 AND o.company_id = $2`,
+      [orderId, companyId, userId],
+    );
+    const r = rows[0];
+    if (!r) throw new NotFoundException('Buyurtma topilmadi');
+    const leg: VisitLeg | null = r.delivery ? 'delivery' : r.pickup ? 'pickup' : null;
+    if (!leg) {
+      throw new BadRequestException(
+        '«Yetib keldim» faqat sizdagi yo‘ldagi buyurtmada bosiladi',
+      );
+    }
+
+    const now = new Date();
+    const live = await this.livePosition(companyId, userId, now);
+    const phone =
+      reported.lat != null &&
+      reported.lng != null &&
+      (reported.accuracy == null || reported.accuracy <= PHONE_MAX_ACCURACY_M)
+        ? { lat: reported.lat, lng: reported.lng }
+        : null;
+    const pos = live ?? phone;
+    const target =
+      r.location_lat != null && r.location_lng != null
+        ? { lat: Number(r.location_lat), lng: Number(r.location_lng) }
+        : null;
+    const distance = pos && target ? Math.round(distanceM(pos, target)) : null;
+
+    await this.visitRepo
+      .createQueryBuilder()
+      .insert()
+      .values({ companyId, orderId, leg, driverId: userId, vehicleId: live?.vehicleId ?? null, source: live?.source ?? (phone ? 'phone' : null) })
+      .orIgnore()
+      .execute();
+    // Bir marta: ikki bosish (yoki ikki qurilma) ikki xabar bermasin.
+    const res = await this.visitRepo
+      .createQueryBuilder()
+      .update()
+      .set({ buttonAt: now, buttonDistanceM: distance })
+      .where('order_id = :o AND leg = :l AND button_at IS NULL', { o: orderId, l: leg })
+      .execute();
+    if (res.affected) {
+      await this.logArrived({ orderId, companyId, driverId: userId, leg }, now, distance, 'button', false);
+    }
+    const row = await this.visitRepo.findOne({ where: { orderId, leg } });
+    return {
+      leg,
+      buttonAt: row?.buttonAt?.toISOString() ?? now.toISOString(),
+      distanceM: row?.buttonDistanceM ?? distance,
+      // Mijoz nuqtasidan uzoqda bosildi — ekranda ogohlantirish (to'siq emas).
+      far: (row?.buttonDistanceM ?? distance ?? 0) > VISIT_MISMATCH_M,
+    };
+  }
+
   // ── Ko'rinish (buyurtma sahifasi) ─────────────────────────────────
 
   async forOrder(orderId: string) {
@@ -416,6 +495,9 @@ export class OrderVisitService {
         finalized: Boolean(v.finalizedAt),
         // Hukm emas — dalil: amal paytida uzoqda va tashrif topilmadi.
         mismatch: isVisitMismatch(v),
+        // Haydovchining «Yetib keldim» bosgani va o'sha paytda mijozdan masofa.
+        buttonAt: v.buttonAt?.toISOString() ?? null,
+        buttonDistanceM: v.buttonDistanceM,
         suggest:
           !customerHasLocation && v.suggestLat != null && v.suggestLng != null
             ? { lat: v.suggestLat, lng: v.suggestLng }
@@ -517,10 +599,10 @@ export class OrderVisitService {
    * haydovchi. `late` — yakuniy hisobda topilgan: mijozga xabar yuborilmaydi.
    */
   private async logArrived(
-    leg: LegRow,
+    leg: Pick<LegRow, 'orderId' | 'companyId' | 'driverId' | 'leg'>,
     arrivedAt: Date,
-    distance: number,
-    source: 'tracker' | 'phone' | null,
+    distance: number | null,
+    source: 'tracker' | 'phone' | 'button' | null,
     late: boolean,
   ) {
     await TenantContext.run(
@@ -534,7 +616,7 @@ export class OrderVisitService {
           metadata: {
             leg: leg.leg,
             arrivedAt: arrivedAt.toISOString(),
-            distanceM: Math.round(distance),
+            distanceM: distance == null ? null : Math.round(distance),
             source,
             late,
           },

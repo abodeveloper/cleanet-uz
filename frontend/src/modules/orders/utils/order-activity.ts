@@ -461,10 +461,14 @@ export function describeOrderActivity(
     case 'delivery_started':
       return t('orderDetail.activity.deliveryStarted');
     case 'driver_arrived': {
-      // Tizim yozadi (joydan): qaysi bosqich va mijozdan qancha masofada.
+      // Joydan (tizim) yoki haydovchining «Yetib keldim» tugmasidan: qaysi
+      // bosqich, qanday aniqlangan va mijoz nuqtasidan qancha masofada.
       const leg = meta.leg === 'delivery' ? 'Delivery' : 'Pickup';
       return (
         t(`orderDetail.activity.driverArrived${leg}`) +
+        (meta.source === 'button'
+          ? t('orderDetail.activity.driverArrivedButton')
+          : '') +
         segment(t, 'orderDetail.activity.driverArrivedDistance', meta.distanceM)
       );
     }

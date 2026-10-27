@@ -9,6 +9,7 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { DRIVER_TRACK_MAX_BATCH } from './driver-tracking-rules';
 import { DriverTrackingService } from './driver-tracking.service';
+import { OrderVisitService } from './order-visit.service';
 
 class TrackPointDto {
   @IsNumber()
@@ -37,6 +38,21 @@ class TrackBatchDto {
   points: TrackPointDto[];
 }
 
+/** «Yetib keldim» — telefon o'z joyini ham yuboradi (tracker bo'lmasa dalil). */
+class ArrivedDto {
+  @IsOptional()
+  @IsNumber()
+  lat?: number;
+
+  @IsOptional()
+  @IsNumber()
+  lng?: number;
+
+  @IsOptional()
+  @IsNumber()
+  accuracy?: number;
+}
+
 class HistoryQueryDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   date: string;
@@ -50,7 +66,21 @@ const VIEWER_ROLES = [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATO
 @Controller('driver-tracking')
 @UseGuards(RolesGuard)
 export class DriverTrackingController {
-  constructor(private readonly tracking: DriverTrackingService) {}
+  constructor(
+    private readonly tracking: DriverTrackingService,
+    private readonly visits: OrderVisitService,
+  ) {}
+
+  @Post('orders/:orderId/arrived')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({ summary: '«Yetib keldim» — mijozga darhol xabar, joy dalil bo‘lib yoziladi' })
+  arrived(
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: ArrivedDto,
+  ) {
+    return this.visits.markArrived(orderId, user.userId, dto);
+  }
 
   @Get('me')
   @Roles(UserRole.DRIVER)

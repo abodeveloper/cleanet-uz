@@ -23,6 +23,8 @@ const timeFmt = new Intl.DateTimeFormat("uz-UZ", {
   minute: "2-digit",
 });
 const hm = (iso: string) => timeFmt.format(new Date(iso));
+/** Backend `VISIT_MISMATCH_M` bilan bir xil — shundan uzoqda bosilgan «Yetib keldim» shubhali. */
+const VISIT_FAR_M = 500;
 const dayKey = (iso: string) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tashkent" }).format(
     new Date(iso),
@@ -135,6 +137,23 @@ function VisitBody({
             duration: vehicleDurationText(t, stayed),
           })
         : t("orderVisit.arrivedHere", { time: hm(v.arrivedAt) });
+  } else if (v.buttonAt) {
+    // Joydan tashrif topilmagan, lekin haydovchi «Yetib keldim» bosgan —
+    // uning bayonoti; uzoqdan bosilgan bo'lsa dalil sifatida ogohlantiradi.
+    const far =
+      v.buttonDistanceM != null && v.buttonDistanceM > VISIT_FAR_M;
+    tone = far ? "warn" : "ok";
+    line = far
+      ? t("orderVisit.buttonFar", {
+          time: hm(v.buttonAt),
+          distance: visitDistanceText(v.buttonDistanceM!),
+        })
+      : v.buttonDistanceM != null
+        ? t("orderVisit.buttonNear", {
+            time: hm(v.buttonAt),
+            distance: visitDistanceText(v.buttonDistanceM),
+          })
+        : t("orderVisit.button", { time: hm(v.buttonAt) });
   } else if (v.mismatch && v.actionDistanceM != null) {
     tone = "warn";
     line = t("orderVisit.mismatch", {

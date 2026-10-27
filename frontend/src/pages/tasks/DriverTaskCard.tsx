@@ -21,6 +21,7 @@ import {
   CircleHelp,
   ChevronUp,
   ChevronDown,
+  MapPinCheck,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -54,6 +55,8 @@ import {
   formatShortId,
 } from "@/modules/orders";
 import { needsCustomerMapPin } from "@/modules/orders/utils/customer-map-pin";
+import { useMarkArrived } from "@/modules/driver-tracking";
+import { getDriverLocation } from "@/components/vehicles/driver-location";
 import {
   TimeCountdownBadge,
   ImageUpload,
@@ -184,6 +187,7 @@ export function DriverTaskCard({
   const undoWorkshopDispatch = useUndoWorkshopDispatch();
   const undoDeliveryEnRoute = useUndoDeliveryEnRoute();
   const completeDelivery = useCompleteDelivery();
+  const markArrived = useMarkArrived();
   const showRouteOrder =
     phase === "delivery" &&
     stage === "in_van" &&
@@ -680,7 +684,27 @@ export function DriverTaskCard({
     !deliveryCompleted;
   const canUndoDeliveryEnRoute = canCompleteDelivery && task.isAssignedToMe;
 
+  // «Yetib keldim» — mijoz eshigida (olib ketishda yo'lda, yetkazishda
+  // yo'lda), bir marta. Asosiy ishni to'smaydi: joy aniqlanmasa ham o'tadi.
+  const canMarkArrived =
+    !task.arrivedAt &&
+    task.isAssignedToMe &&
+    (atCustomer || canCompleteDelivery);
+
   const secondaryActions: TaskCardSecondaryAction[] = [];
+  if (canMarkArrived) {
+    secondaryActions.push({
+      key: "mark-arrived",
+      label: t("tasks.actions.markArrived"),
+      icon: MapPinCheck,
+      onClick: () => {
+        void getDriverLocation(5_000).then((position) =>
+          markArrived.mutate({ orderId: task.id, position }),
+        );
+      },
+      disabled: markArrived.isPending,
+    });
+  }
   if (canReleaseClaim) {
     secondaryActions.push({
       key: "release-claim",

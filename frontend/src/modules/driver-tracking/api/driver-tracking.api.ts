@@ -20,6 +20,7 @@ import type {
   VehicleZones,
   VehicleTrackerSetup,
   OrderVisits,
+  DriverArrivedResult,
   DriverLocation,
   MyVehiclePickResult,
   VehicleHandoverRequest,
@@ -110,6 +111,19 @@ export const driverTrackingApi = {
   /** Dvigatelni bloklash / yoqish — tekshiruv serverda (sabab kodi bilan rad etadi). */
   vehicleEngineCommand: (id: string, input: VehicleEngineCommandInput) =>
     api.post<VehicleEngine>(`/vehicles/${id}/engine`, input).then((r) => r.data),
+
+  /** Haydovchi: «Yetib keldim» — mijozga darhol xabar, joy dalil bo'lib yoziladi. */
+  markArrived: (
+    orderId: string,
+    position?: { lat: number; lng: number; accuracy?: number | null } | null,
+  ) =>
+    api
+      .post<DriverArrivedResult>(`/driver-tracking/orders/${orderId}/arrived`, {
+        lat: position?.lat,
+        lng: position?.lng,
+        accuracy: position?.accuracy ?? undefined,
+      })
+      .then((r) => r.data),
 
   /** Buyurtma bo'yicha haydovchi tashrifi (yetib keldi, «oldim» paytidagi masofa). */
   orderVisits: (orderId: string) =>

@@ -1,3 +1,5 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import {
   VISIT_MIN_DWELL_MS,
   boardVisit,
@@ -98,5 +100,31 @@ describe('boardVisit', () => {
     expect(boardVisit({ ...base, finalizedAt: at(0), actionDistanceM: 2340.4 })?.mismatchM).toBe(2340);
     expect(boardVisit({ ...base, finalizedAt: at(0), actionDistanceM: 300 })).toBeNull();
     expect(boardVisit({ ...base, actionDistanceM: 2340 })).toBeNull();
+  });
+});
+
+describe('«Yetib keldim» tugmasi', () => {
+  const src = readFileSync(join(__dirname, 'order-visit.service.ts'), 'utf8');
+  const fn = src.slice(
+    src.indexOf('async markArrived('),
+    src.indexOf("// ── Ko'rinish (buyurtma sahifasi)"),
+  );
+
+  it('faqat haydovchining O‘Z yo‘ldagi buyurtmasida', () => {
+    expect(fn).toContain("o.status = 'in_transit' AND o.pickup_in_van_at IS NULL AND o.driver_id = $3");
+    expect(fn).toContain("o.status = 'out_for_delivery' AND o.delivered_at IS NULL AND o.delivery_driver_id = $3");
+  });
+
+  it('bir marta — ikki bosish ikki xabar bermaydi; joy dalil, to‘siq emas', () => {
+    expect(fn).toContain('button_at IS NULL');
+    expect(fn).toContain("'button'");
+    expect(fn).toContain('far:');
+    // Tasdiqlanmagan (haydovchi qo'ygan) nuqta masofa uchun ham olinmaydi.
+    expect(fn).toContain('${PIN_LAT}');
+  });
+
+  it('tugmadan keyin joydan aniqlash mijozga ikkinchi xabar yubormaydi', () => {
+    expect(src).toContain('if (res.affected && !visit?.buttonAt)');
+    expect(src).toContain('!existing?.confirmedAt && !existing?.buttonAt');
   });
 });

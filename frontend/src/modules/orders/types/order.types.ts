@@ -165,6 +165,8 @@ export interface DriverTask {
    * qila oladi.
    */
   returnHandedAt?: string | null;
+  /** Haydovchi shu bosqichda «Yetib keldim» bosgan payt (eski serverda yo'q). */
+  arrivedAt?: string | null;
   phase: 'pickup' | 'delivery' | 'pickup-done';
   notes: string | null;
   driverNote?: string | null;
