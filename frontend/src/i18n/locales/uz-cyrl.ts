@@ -12151,6 +12151,8 @@ export const uzCyrl: TranslationSchema = {
       botWhen: { today: 'Бугун', tomorrow: 'Эртага', agree: 'оператор билан келишади' },
       andMore: '… ва яна {{count}} киши',
       healthFinding: {
+        lapsed_customers: 'Доимий мижозлар одатдаги вақтида қайтмади',
+        service_trends: 'Хизмат бўйича буюртмалар кескин камайди',
         attendance: 'Давоматда камчилик такрорланяпти',
         productivity: 'Ходим ҳамкасбларидан кам ишлаяпти',
         driver_punctuality: 'Ҳайдовчи келишилган вақтга кечикяпти',

@@ -12113,6 +12113,8 @@ export const en: TranslationSchema = {
       botWhen: { today: 'Today', tomorrow: 'Tomorrow', agree: 'will agree with the operator' },
       andMore: '… and {{count}} more',
       healthFinding: {
+        lapsed_customers: 'Regular customers overdue to return',
+        service_trends: 'Sharp drop in orders for a service',
         attendance: 'Repeated attendance issues',
         productivity: 'Employee doing far less than peers',
         driver_punctuality: 'Driver late for agreed times',

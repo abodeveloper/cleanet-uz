@@ -263,6 +263,16 @@ deydi, kichik namunada gapirmaydi:
   vaqtidan tashqari ≥ 2, tracker uzilishi ≥ 1.
 Frontend tugma nomi bayroqli bandlarni ham topadi («Davomat», «Mashinalar»).
 Guard: `health/staff-health-rules.spec.ts`.
+**Mijozlar va xizmatlar** (`health/customer-health-rules.ts`, sof):
+- `lapsed_customers` — mijozning O'Z RITMI: 3+ yakunlangan buyurtma,
+  oraliqlar medianasi (kamida 30 kun), undan 1,5 baravar ko'p kelmagan
+  (1,5 yildan uzog'i — allaqachon yo'qotilgan, kirmaydi). Qotirilgan
+  «60 kun» EMAS: gilamni yilda 1–2 marta yuvadigan mijoz «yo'qolgan»
+  chiqardi. Chatdagi `lapsed_customers` ham SHU qoida va SHU so'rov
+  (`customer-history.query.ts`). 1–2 mijoz — `info`;
+- `service_trends` — xizmat bo'yicha buyumlar 30 ↔ 30 kun, o'tgan yil
+  bilan (mavsum: ko'rpa qishda kamayadi); oldingi davrda ≥ 8 buyum.
+Guard: `health/customer-health-rules.spec.ts`.
 - SQL — `business-health.service.ts`, HUKM (chegaralar) — sof
   `business-health-rules.ts`. Model faqat tushuntiradi va tartiblaydi;
   promptda «ro'yxatda yo'q muammo/raqam/ismni o'ylab topma» qoidasi.

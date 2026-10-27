@@ -12122,6 +12122,8 @@ export const ru: TranslationSchema = {
       botWhen: { today: 'Сегодня', tomorrow: 'Завтра', agree: 'согласует с оператором' },
       andMore: '… и ещё {{count}} чел.',
       healthFinding: {
+        lapsed_customers: 'Постоянные клиенты не вернулись в обычный срок',
+        service_trends: 'Резко упали заказы по услуге',
         attendance: 'Повторяющиеся нарушения посещаемости',
         productivity: 'Сотрудник работает заметно меньше коллег',
         driver_punctuality: 'Водитель опаздывает к согласованному времени',

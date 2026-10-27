@@ -12186,6 +12186,8 @@ export const uzLatn = {
       botWhen: { today: 'Bugun', tomorrow: 'Ertaga', agree: 'operator bilan kelishadi' },
       andMore: '… va yana {{count}} kishi',
       healthFinding: {
+        lapsed_customers: 'Doimiy mijozlar odatdagi vaqtida qaytmadi',
+        service_trends: 'Xizmat bo‘yicha buyurtmalar keskin kamaydi',
         attendance: 'Davomatda kamchilik takrorlanyapti',
         productivity: 'Xodim hamkasblaridan kam ishlayapti',
         driver_punctuality: 'Haydovchi kelishilgan vaqtga kechikyapti',

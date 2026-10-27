@@ -7,6 +7,8 @@ import { sanitizePromptText } from '../tools/assistant-message.util';
 import { OrderQueryService } from '../../orders/order-query.service';
 import { HEALTH_WINDOW_DAYS, hoursText, pct } from './business-health-rules';
 import { ORDER_STAGE_LABEL_UZ as STAGE_LABEL } from './stage-labels';
+import { agoText, lapsedByRhythm, rhythmText } from './customer-health-rules';
+import { loadCustomerHistories } from './customer-history.query';
 
 /**
  * Chuqurlashtiruvchi ma'lumot — salomatlik tekshiruvi topgan muammoning
@@ -204,44 +206,28 @@ export class BusinessInsightsService {
   }
 
   /**
-   * Qaytmay qo‘ygan doimiy mijozlar — kamida 2 marta buyurtma bergan,
-   * oxirgisi 60–365 kun oldin. Eng ko‘p pul keltirganlari tepada.
+   * Qaytmay qo‘ygan doimiy mijozlar — mijozning O‘Z ritmi bo‘yicha
+   * («Tahlil» dagi `lapsed_customers` topilmasi bilan BIR qoida va so‘rov).
+   * Ilgari «2+ buyurtma, oxirgisi 60 kundan eski» edi — gilamni yilda bir-ikki
+   * marta yuvadigan mijoz ham «yo‘qotilgan» bo‘lib chiqardi.
    */
   async lapsedCustomers(): Promise<InsightResult> {
-    const c = this.company();
-    const rows = await this.rows(
-      `SELECT cu.id, cu.full_name AS name, COUNT(o.id) AS orders,
-              SUM(o.total_amount) AS spent,
-              EXTRACT(DAY FROM now() - MAX(o.created_at)) AS days
-         FROM customers cu JOIN orders o ON o.customer_id = cu.id AND o.status = 'completed'
-        WHERE cu.company_id = $1
-        GROUP BY cu.id, cu.full_name
-       HAVING COUNT(o.id) >= 2
-          AND MAX(o.created_at) < now() - interval '60 days'
-          AND MAX(o.created_at) >= now() - interval '365 days'
-        ORDER BY spent DESC`,
-      [c],
-    );
-    const active = await this.rows(
-      `SELECT COUNT(DISTINCT customer_id) AS n FROM orders
-        WHERE company_id = $1 AND created_at >= now() - interval '60 days'`,
-      [c],
-    );
+    const histories = await loadCustomerHistories(this.db, this.company());
+    const rows = lapsedByRhythm(histories, new Date());
     if (rows.length === 0) {
       return {
-        summary:
-          'Qaytmay qo‘ygan doimiy mijoz yo‘q (2+ buyurtma, oxirgisi 60 kundan eski).',
+        summary: `Odatdagi vaqtida qaytmagan doimiy mijoz yo‘q (doimiy — 3+ buyurtma; jami ${histories.length} ta).`,
       };
     }
-    const lost = rows.reduce((s, r) => s + this.n(r.spent), 0);
+    const lost = rows.reduce((s, r) => s + r.spent, 0);
     const top = rows.slice(0, 5);
     return {
       summary: [
-        `Qaytmay qo‘ygan doimiy mijozlar: ${rows.length} ta (oxirgi 60 kunda faol mijozlar: ${this.n(active[0]?.n)} ta).`,
-        `Ular ilgari jami ${formatSom(lost)} buyurtma bergan.`,
+        `Odatdagi vaqtida qaytmagan doimiy mijozlar: ${rows.length} ta (doimiy mijozlar — 3+ buyurtma: ${histories.length} ta).`,
+        `Ular ilgari jami ${formatSom(lost)} to‘lagan.`,
         ...top.map(
           (r) =>
-            `- ${this.name(r.name)}: ${this.n(r.orders)} ta buyurtma, ${formatSom(r.spent)}, oxirgisi ${this.n(r.days)} kun oldin`,
+            `- ${this.name(r.name)}: odatda ${rhythmText(r.typicalGapDays)} kelardi, oxirgi buyurtma ${agoText(r.silentDays)} oldin, ${r.orders} ta buyurtma, ${formatSom(r.spent)}`,
         ),
       ].join('\n'),
       customers: top.map((r) => ({ id: r.id, name: r.name })),

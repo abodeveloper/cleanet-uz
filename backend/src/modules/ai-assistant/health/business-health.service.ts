@@ -16,6 +16,13 @@ import { PayrollService } from '../../payroll/payroll.service';
 import { AttendanceService } from '../../attendance/attendance.service';
 import { plateText } from '../../driver-tracking/vehicle-notifier.service';
 import {
+  SERVICE_MIN_BASE,
+  judgeLapsedCustomers,
+  judgeServiceTrends,
+  lapsedByRhythm,
+} from './customer-health-rules';
+import { loadCustomerHistories } from './customer-history.query';
+import {
   DRIVER_LATE_GRACE_MINUTES,
   STAFF_WINDOW_DAYS,
   judgeAttendance,
@@ -203,6 +210,12 @@ export class BusinessHealthService {
         },
       },
       { id: 'losses', area: 'losses', run: () => this.losses(c) },
+      {
+        id: 'lapsed_customers',
+        area: 'customers',
+        run: () => this.lapsedCustomers(c),
+      },
+      { id: 'service_trends', area: 'sales', run: () => this.serviceTrends(c) },
       { id: 'attendance', area: 'staff', run: () => this.attendanceCheck(c) },
       { id: 'productivity', area: 'staff', run: () => this.productivity(c) },
       {
@@ -788,6 +801,68 @@ export class BusinessHealthService {
       cashShortage: Math.max(0, this.n(cash?.net)),
       byCategory,
     };
+  }
+
+  // ─── Mijozlar va xizmatlar ─────────────────────────────────────────────
+
+  /** Mijozning O'Z ritmi bo'yicha (`customer-health-rules.ts`). */
+  private async lapsedCustomers(c: string) {
+    const histories = await loadCustomerHistories(this.db, c);
+    return judgeLapsedCustomers(
+      lapsedByRhythm(histories, new Date()),
+      histories.length,
+    );
+  }
+
+  /** Xizmatlar bo'yicha buyumlar soni — 30 ↔ 30 kun, o'tgan yil bilan. */
+  private async serviceTrends(c: string) {
+    const Y = `make_interval(days => ${YEAR_SHIFT_DAYS})`;
+    const [rows, first] = await Promise.all([
+      this.db.query(
+        `SELECT s.name,
+                COUNT(*) FILTER (WHERE o.created_at >= now() - ${this.W}) AS cur,
+                COUNT(*) FILTER (WHERE o.created_at >= now() - 2 * ${this.W}
+                                   AND o.created_at < now() - ${this.W}) AS prev,
+                COUNT(*) FILTER (WHERE o.created_at >= now() - ${Y} - ${this.W}
+                                   AND o.created_at < now() - ${Y}) AS ly_cur,
+                COUNT(*) FILTER (WHERE o.created_at >= now() - ${Y} - 2 * ${this.W}
+                                   AND o.created_at < now() - ${Y} - ${this.W}) AS ly_prev
+           FROM order_items i
+           JOIN orders o ON o.id = i.order_id
+           JOIN services s ON s.id = i.service_id
+          WHERE o.company_id = $1 AND o.status <> 'cancelled'
+            AND o.created_at >= now() - ${Y} - 2 * ${this.W}
+          GROUP BY s.id, s.name`,
+        [c],
+      ) as Promise<Record<string, string>[]>,
+      this.one<{ has_year: unknown } | undefined>(
+        `SELECT MIN(created_at) <= now() - make_interval(days => ${YEAR_SHIFT_DAYS}) - 2 * ${this.W} AS has_year
+           FROM orders WHERE company_id = $1`,
+        [c],
+      ),
+    ]);
+    const hasYear = this.bool(first?.has_year);
+    return judgeServiceTrends(
+      rows.map((r) => {
+        const cur = this.n(r.cur);
+        const prev = this.n(r.prev);
+        return {
+          name: r.name,
+          cur,
+          prev,
+          season: season(
+            {
+              cur,
+              prev,
+              lyCur: this.n(r.ly_cur),
+              lyPrev: this.n(r.ly_prev),
+              hasYear,
+            },
+            SERVICE_MIN_BASE,
+          ),
+        };
+      }),
+    );
   }
 
   // ─── Xodimlar va transport ─────────────────────────────────────────────

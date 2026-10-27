@@ -159,7 +159,8 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
       'so‘rovlar, yo‘qotishlar — oldingi 30 kun bilan solishtirilgan; rahbarga yana pul MAOSH RITMIDA ' +
       '(haftalik korxonada 4 hafta, oylikda oy): to‘lov kunida berilmagan maosh, ish haqining tushumdagi ' +
       'ulushi, chiqim o‘sishi, sof natija (tushum − hisoblangan ish haqi − chiqim); xodimlar: davomat, ' +
-      'hamkasblaridan kam ishlayotgan xodim, kelishilgan vaqtga kechikadigan haydovchi, mashina qoidabuzarligi. ' +
+      'hamkasblaridan kam ishlayotgan xodim, kelishilgan vaqtga kechikadigan haydovchi, mashina qoidabuzarligi; ' +
+      'mijozlar: o‘z ritmidan kechikkan doimiy mijozlar, keskin kamaygan xizmat (mavsum bilan). ' +
       '«Qayerda kamchilik/muammo», ' +
       '«biznes qanday ketyapti», «tahlil qil», «nima yomon», «nimani yaxshilash kerak» savollariga — DOIM shu.',
     allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
@@ -238,7 +239,7 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
   {
     name: 'lapsed_customers',
     description:
-      'Qaytmay qo‘ygan doimiy mijozlar (2+ buyurtma, oxirgisi 60–365 kun oldin) va ular keltirgan pul. ' +
+      'O‘z ritmidan kechikkan doimiy mijozlar (3+ buyurtma; odatdagi oralig‘idan 1,5 baravar ko‘p kelmagan) va ular keltirgan pul. ' +
       'Savdo kamayganda yoki «mijozlar ketyapti» savoliga.',
     allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
   },
