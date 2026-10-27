@@ -295,8 +295,14 @@ oxirgi 30 kun; sarlavha dalilga zid emas (haqiqiy muddat, «1 kundan
 ortiq» emas); summa nomlangan («Kechish so'ralgan summa»); nol qism
 aytilmaydi; foiz vergul bilan (`num`); «mediana» kabi atama yo'q, sana
 «26-oktabr, dushanba». Ekranda vaqt — muammo boshlangani emas, tahlil
-ANIQLAGANI («Tahlil bugun aniqladi»). Matnlarni namunaviy raqamlar bilan
-chop etib, o'qib tekshir.
+ANIQLAGANI («Tahlil bugun aniqladi»). DAVR gapning ICHIDA — yolg'iz
+«Oxirgi 30 kun» qatori ma'nosiz (foydalanuvchi ko'rsatgan); usul haqidagi
+izoh («… bilan bir hisob», «Ish haqi — hisoblangani») dalil emas — kerak
+bo'lsa formulaning o'ziga kiritiladi. Bitta odam/narsa bo'lsa ismi va
+summasi SARLAVHADA, dalil uni takrorlamaydi. Son o'zi yetmaydi: «8 marta
+tezlik oshgan» → chegara, eng yuqori tezlik va KIM haydagani; «60%
+kechikkan» → o'rtacha qancha. Zarar — «1 000 000 so'm zarar», «-1 000 000»
+emas. Matnlarni namunaviy raqamlar bilan chop etib, o'qib tekshir.
 Yangi tekshiruv: judge funksiyasi + testi, SQL metodi, `checks()` ro'yxati.
 Guardlar: `health/business-health-rules.spec.ts`,
 `tools/assistant-tool-planner.spec.ts` («biznes tahlili savoli»).

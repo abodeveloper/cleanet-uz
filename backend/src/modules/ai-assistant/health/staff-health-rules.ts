@@ -101,21 +101,28 @@ export function judgeAttendance(m: AttendanceMetrics): HealthFinding | null {
   const critical = flagged.some(
     (p) => p.lateCount >= LATE_COUNT.crit || p.absentDays >= ABSENT_DAYS.crit,
   );
-  const lines = flagged.map((p) => {
-    const parts = [
+  const what = (p: AttendancePerson) =>
+    [
       p.lateCount > 0
         ? `${p.lateCount} marta kechikdi (jami ${minutesText(p.lateMinutes)})`
         : '',
       p.absentDays > 0 ? `${p.absentDays} kun sababsiz kelmadi` : '',
-    ].filter(Boolean);
-    return `${p.name} — ${parts.join(', ')}`;
-  });
+    ]
+      .filter(Boolean)
+      .join(', ');
 
+  // Davr GAPNING ichida — «Oxirgi 30 kun» alohida qator bo'lib hech narsa
+  // aytmasdi.
   const title = teamRise
-    ? `Kechikishlar ko‘paydi: oxirgi ${STAFF_WINDOW_DAYS} kunda ${m.lateTotal} marta, undan oldin ${m.prevLateTotal} marta`
+    ? `Kechikishlar ko‘paydi: oxirgi ${STAFF_WINDOW_DAYS} kunda ${m.lateTotal} marta, undan oldingi ${STAFF_WINDOW_DAYS} kunda ${m.prevLateTotal} marta`
     : flagged.length === 1
-      ? `${flagged[0].name} davomatda tez-tez kamchilik qilyapti`
-      : `${flagged.length} ta xodim davomatda tez-tez kamchilik qilyapti`;
+      ? `${flagged[0].name} oxirgi ${STAFF_WINDOW_DAYS} kunda ${what(flagged[0])}`
+      : `${flagged.length} ta xodim oxirgi ${STAFF_WINDOW_DAYS} kunda tez-tez kechikdi yoki kelmadi`;
+
+  const lines =
+    flagged.length === 1 && !teamRise
+      ? []
+      : flagged.map((p) => `${p.name} — ${what(p)}`);
 
   return {
     id: 'attendance',
@@ -125,9 +132,11 @@ export function judgeAttendance(m: AttendanceMetrics): HealthFinding | null {
     facts: [
       ...people(lines),
       teamRise && flagged.length === 0
-        ? 'Hech kim alohida ajralib turmaydi — jamoa bo‘yicha ko‘paygan'
+        ? 'Hech kim alohida ajralib turmaydi — kechikish butun jamoada ko‘paygan'
         : '',
-      `Oxirgi ${STAFF_WINDOW_DAYS} kun, «Davomat → Oy bo‘yicha» bilan bir hisob`,
+      flagged.length === 1 && !teamRise && flagged[0].lateCount > 0
+        ? `Har safar o‘rtacha ${minutesText(flagged[0].lateMinutes / flagged[0].lateCount)} kech kelgan`
+        : '',
     ].filter(Boolean),
     action:
       'Xodim bilan gaplashing: sababi bormi (yo‘l, jadval noqulay)? Kerak bo‘lsa shaxsiy jadval bering yoki jarima qoidasini eslating.',
@@ -204,10 +213,9 @@ export function judgeProductivity(
       ...people(
         low.map(
           (r) =>
-            `${r.name} (${r.roleLabel}) — kuniga ${per(r.rate)} ta buyum, odatda ${r.roleLabel.toLowerCase()}lar kuniga ${per(r.typical)} ta`,
+            `${low.length === 1 ? 'Oxirgi' : `${r.name} (${r.roleLabel.toLowerCase()}) — oxirgi`} ${STAFF_WINDOW_DAYS} kunda ishlagan ${r.days} kunida kuniga o‘rtacha ${per(r.rate)} ta buyum; boshqa ${r.roleLabel.toLowerCase()}lar kuniga ${per(r.typical)} ta`,
         ),
       ),
-      `Oxirgi ${STAFF_WINDOW_DAYS} kunda, faqat ish qayd etilgan kunlar bo‘yicha`,
     ],
     action:
       'Sababini aniqlang: boshqa ishga jalb qilinganmi, o‘qitish kerakmi yoki ish taqsimoti notekismi — «Xodimlar» sahifasidagi natijalardan ko‘ring.',
@@ -223,6 +231,8 @@ export type DriverPunctualityRow = {
   scheduled: number;
   /** Kelishilgan vaqtdan 1 soatdan ko'p kech. */
   late: number;
+  /** Kechikkanlarida o'rtacha necha daqiqa kech. */
+  avgLateMinutes: number;
 };
 
 export const DRIVER_MIN_VISITS = 5;
@@ -260,10 +270,9 @@ export function judgeDriverPunctuality(
       ...people(
         flagged.map(
           (r) =>
-            `${r.name} — ${r.scheduled} ta kelishilgan tashrifdan ${r.late} tasida 1 soatdan ko‘p kechikkan (${r.pct}%)`,
+            `${flagged.length === 1 ? 'Oxirgi' : `${r.name} — oxirgi`} ${STAFF_WINDOW_DAYS} kunda vaqti kelishilgan ${r.scheduled} ta tashrifdan (olib ketish va yetkazish) ${r.late} tasiga 1 soatdan ko‘p kech borgan (${r.pct}%), o‘rtacha ${minutesText(r.avgLateMinutes)} kech`,
         ),
       ),
-      `Oxirgi ${STAFF_WINDOW_DAYS} kun; olib ketish va yetkazish`,
     ],
     action:
       'Haydovchi bilan marshrutni ko‘rib chiqing: buyurtmalar ko‘pmi, yo‘l uzoqmi? Mijozga vaqtni realroq ayting yoki ishni boshqa haydovchiga bo‘ling.',
@@ -277,15 +286,105 @@ export type VehicleViolationRow = {
   /** «Damas · 85 A 141 AA». */
   title: string;
   overspeed: number;
+  /** Tezlik oshgandagi eng yuqori tezlik, km/soat. */
+  maxSpeedKmh: number | null;
+  /** O'sha paytdagi chegara (hodisaga muzlatilgan), km/soat. */
+  limitKmh: number | null;
   afterHours: number;
+  /** Oxirgi hodisa vaqti (ISO). */
+  lastAfterHours: string | null;
   powerCut: number;
+  lastPowerCut: string | null;
+  /** Qoidabuzarlik paytida mashinani kim haydagan (ko'pi tepada). */
+  drivers: Array<{ name: string; count: number }>;
+  /** Hech kim belgilanmagan paytdagi qoidabuzarliklar. */
+  unassigned: number;
 };
+
+const MONTHS_UZ = [
+  'yanvar',
+  'fevral',
+  'mart',
+  'aprel',
+  'may',
+  'iyun',
+  'iyul',
+  'avgust',
+  'sentabr',
+  'oktabr',
+  'noyabr',
+  'dekabr',
+];
+
+/** «21-oktabr 23:40» — Toshkent vaqti. */
+export function momentUz(iso: string): string {
+  const d = new Date(Date.parse(iso) + 5 * 3_600_000);
+  const hh = String(d.getUTCHours()).padStart(2, '0');
+  const mm = String(d.getUTCMinutes()).padStart(2, '0');
+  return `${d.getUTCDate()}-${MONTHS_UZ[d.getUTCMonth()]} ${hh}:${mm}`;
+}
+
+/** Mashina uchun dalil qatorlari — har buzilish turi alohida, to'liq. */
+function vehicleLines(r: VehicleViolationRow, prefix: string): string[] {
+  const lines: string[] = [];
+  if (r.overspeed > 0) {
+    const limit = r.limitKmh
+      ? `${r.limitKmh} km/soat chegarasidan`
+      : 'tezlik chegarasidan';
+    const max = r.maxSpeedKmh
+      ? `, eng yuqori ${Math.round(r.maxSpeedKmh)} km/soat`
+      : '';
+    lines.push(`${prefix}${r.overspeed} marta ${limit} oshgan${max}`);
+  }
+  if (r.afterHours > 0) {
+    lines.push(
+      `${prefix}ish vaqtidan tashqari ${r.afterHours} marta yurgan${r.lastAfterHours ? `, oxirgisi ${momentUz(r.lastAfterHours)}` : ''}`,
+    );
+  }
+  if (r.powerCut > 0) {
+    lines.push(
+      `${prefix}tracker ${r.powerCut} marta quvvatdan uzilgan${r.lastPowerCut ? `, oxirgisi ${momentUz(r.lastPowerCut)}` : ''} — kimdir o‘chirgan bo‘lishi mumkin`,
+    );
+  }
+  lines.push(...whoLine(r).map((l) => `${prefix}${l}`));
+  return lines;
+}
+
+/** Kim haydaganda — «Jasur Karimov (7 marta)»; belgilanmagani alohida gap. */
+function whoLine(r: VehicleViolationRow): string[] {
+  const named = r.drivers
+    .slice(0, 2)
+    .map((d) => `${d.name} (${d.count} marta)`);
+  const out: string[] = [];
+  if (named.length) out.push(`haydagan: ${named.join(', ')}`);
+  if (r.unassigned > 0) {
+    out.push(`${r.unassigned} tasida haydovchi tizimda belgilanmagan edi`);
+  }
+  return out;
+}
+
+/** Bir nechta mashina — har biriga BITTA ixcham qator. */
+function vehicleSummary(r: VehicleViolationRow): string {
+  const speed = r.maxSpeedKmh
+    ? ` (eng yuqori ${Math.round(r.maxSpeedKmh)} km/soat${r.limitKmh ? `, chegara ${r.limitKmh}` : ''})`
+    : '';
+  const parts = [
+    r.overspeed > 0 ? `${r.overspeed} marta tezlik oshgan${speed}` : '',
+    r.afterHours > 0
+      ? `${r.afterHours} marta ish vaqtidan tashqari yurgan`
+      : '',
+    r.powerCut > 0 ? `tracker ${r.powerCut} marta quvvatdan uzilgan` : '',
+  ].filter(Boolean);
+  const top = r.drivers[0];
+  return `${r.title} — ${parts.join(', ')}${top ? `; ko‘pi ${top.name} haydaganda` : ''}`;
+}
 
 /**
  * Mashina qoidalari buzilishi (tezlik, ish vaqtidan tashqari yurish) va
  * tracker o'chirilishi — 30 kunda yig'ilgan. Har biri alohida xabar bo'lib
- * kelgan, lekin «qaysi mashina muntazam buzadi?» degan savolga faqat
- * yig'indi javob beradi.
+ * kelgan, lekin «qaysi mashina muntazam buzadi va kim haydaganda?» degan
+ * savolga faqat yig'indi javob beradi. Faqat «8 marta tezlik oshgan»
+ * yetmaydi — chegara, eng yuqori tezlik va haydovchi ham aytiladi.
  */
 export function judgeVehicleViolations(
   rows: VehicleViolationRow[],
@@ -301,29 +400,22 @@ export function judgeVehicleViolations(
     );
   if (flagged.length === 0) return null;
   const critical = flagged.some((r) => r.powerCut >= 2 || r.afterHours >= 3);
+  const one = flagged.length === 1 ? flagged[0] : null;
+  const onlySpeed = one && one.afterHours === 0 && one.powerCut === 0;
   return {
     id: 'vehicle_violations',
     area: 'staff',
     severity: critical ? 'critical' : 'warning',
-    title:
-      flagged.length === 1
-        ? `${flagged[0].title} qoidalarni muntazam buzyapti`
-        : `${flagged.length} ta mashinada qoidabuzarlik takrorlanyapti`,
-    facts: [
-      ...flagged.slice(0, SHOWN).map((r) => {
-        const parts = [
-          r.overspeed > 0 ? `${r.overspeed} marta tezlik oshgan` : '',
-          r.afterHours > 0
-            ? `${r.afterHours} marta ish vaqtidan tashqari yurgan`
-            : '',
-          r.powerCut > 0 ? `${r.powerCut} marta tracker quvvatdan uzilgan` : '',
-        ].filter(Boolean);
-        return `${r.title} — ${parts.join(', ')}`;
-      }),
-      `Oxirgi ${STAFF_WINDOW_DAYS} kun`,
-    ],
+    title: one
+      ? onlySpeed
+        ? `${one.title} oxirgi ${STAFF_WINDOW_DAYS} kunda ${one.overspeed} marta tezlikni oshirdi`
+        : `${one.title} oxirgi ${STAFF_WINDOW_DAYS} kunda qoidalarni ${one.overspeed + one.afterHours + one.powerCut} marta buzdi`
+      : `${flagged.length} ta mashina oxirgi ${STAFF_WINDOW_DAYS} kunda qoidalarni muntazam buzdi`,
+    facts: one
+      ? vehicleLines(one, '').map((l) => l.charAt(0).toUpperCase() + l.slice(1))
+      : flagged.slice(0, SHOWN).map(vehicleSummary),
     action:
-      'Mashina sahifasida o‘sha kunlarning yo‘lini oching va kim haydaganini ko‘ring; tracker uzilgan bo‘lsa — o‘chirilganmi, tekshiring.',
+      'Mashina sahifasida o‘sha kunlarning yo‘lini oching va haydovchi bilan gaplashing; tracker uzilgan bo‘lsa — o‘chirilganmi, tekshiring.',
     href: '/vehicles',
   };
 }

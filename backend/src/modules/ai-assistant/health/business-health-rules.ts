@@ -24,13 +24,7 @@ import {
  */
 
 export type HealthArea =
-  | 'workshop'
-  | 'quality'
-  | 'sales'
-  | 'money'
-  | 'losses'
-  | 'customers'
-  | 'staff';
+  'workshop' | 'quality' | 'sales' | 'money' | 'losses' | 'customers' | 'staff';
 
 export type HealthSeverity = 'critical' | 'warning' | 'info';
 
@@ -152,11 +146,22 @@ export function judgeStuckStages(rows: StuckStageRow[]): HealthFinding | null {
     id: 'stuck_stage',
     area: 'workshop',
     severity: total >= 5 || oldest >= 72 ? 'critical' : 'warning',
-    title: `Sexda ${total} ta buyum odatdagidan uzoq turibdi — ko‘pi «${STAGE_LABEL[worst.stage] ?? worst.stage}» bosqichida`,
-    facts: stuck.map(
-      (r) =>
-        `«${STAGE_LABEL[r.stage] ?? r.stage}» bosqichida ${r.count} ta buyum, eng uzog‘i ${sinceText(r.oldestHours)}`,
-    ),
+    // Bitta bosqich — «ko'pi» deyilmaydi va dalil sarlavhani takrorlamaydi.
+    title:
+      stuck.length === 1
+        ? `«${STAGE_LABEL[worst.stage] ?? worst.stage}» bosqichida ${total} ta buyum odatdagidan uzoq turibdi`
+        : `Sexda ${total} ta buyum odatdagidan uzoq turibdi — ko‘pi «${STAGE_LABEL[worst.stage] ?? worst.stage}» bosqichida`,
+    facts:
+      stuck.length === 1
+        ? [
+            total === 1
+              ? `${sinceText(worst.oldestHours).replace(/^./, (c) => c.toUpperCase())} turibdi`
+              : `Eng uzog‘i ${sinceText(worst.oldestHours)} turibdi`,
+          ]
+        : stuck.map(
+            (r) =>
+              `«${STAGE_LABEL[r.stage] ?? r.stage}» bosqichida ${r.count} ta buyum, eng uzog‘i ${sinceText(r.oldestHours)}`,
+          ),
     action:
       'Shu bosqichdagi buyumlarni ko‘rib chiqing: ish kimda qotgan yoki odam yetmayaptimi; kerak bo‘lsa buyurtmani shoshilinch qiling.',
     href: '/orders',

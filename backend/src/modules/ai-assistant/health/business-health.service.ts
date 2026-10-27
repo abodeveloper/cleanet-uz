@@ -29,6 +29,7 @@ import {
   judgeDriverPunctuality,
   judgeProductivity,
   judgeVehicleViolations,
+  type VehicleViolationRow,
 } from './staff-health-rules';
 import { businessDateKey } from '../../../common/utils/business-time.util';
 import { businessDayEdge } from '../../../common/utils/date-range.util';
@@ -971,7 +972,10 @@ export class BusinessHealthService {
        SELECT u.full_name AS name, COUNT(*) AS scheduled,
               COUNT(*) FILTER (
                 WHERE v.a > v.s + make_interval(mins => ${DRIVER_LATE_GRACE_MINUTES})
-              ) AS late
+              ) AS late,
+              COALESCE(AVG(EXTRACT(EPOCH FROM v.a - v.s) / 60) FILTER (
+                WHERE v.a > v.s + make_interval(mins => ${DRIVER_LATE_GRACE_MINUTES})
+              ), 0) AS avg_late
          FROM v JOIN users u ON u.id = v.d
         WHERE to_char(v.s AT TIME ZONE 'Asia/Tashkent', 'HH24:MI') <> '00:00'
         GROUP BY u.id, u.full_name`,
@@ -982,33 +986,85 @@ export class BusinessHealthService {
         name: r.name,
         scheduled: this.n(r.scheduled),
         late: this.n(r.late),
+        avgLateMinutes: this.n(r.avg_late),
       })),
       rules.driverLatePct,
     );
   }
 
-  /** Mashina hodisalari jurnalidan (`vehicle_events`) — 30 kunlik yig'indi. */
+  /**
+   * Mashina hodisalari jurnalidan (`vehicle_events`) — 30 kunlik yig'indi.
+   * Har hodisaga o'sha PAYTDA mashinani haydagan odam (`vehicle_assignments`)
+   * biriktiriladi; tezlik m/s, chegara — hodisaga muzlatilgan km/soat.
+   */
   private async vehicleViolations(c: string) {
-    const rows: Record<string, string>[] = await this.db.query(
-      `SELECT v.name, v.plate_number AS plate,
-              COUNT(*) FILTER (WHERE e.kind = 'overspeed') AS overspeed,
-              COUNT(*) FILTER (WHERE e.kind = 'afterHours') AS after_hours,
-              COUNT(*) FILTER (WHERE e.kind = 'powerCut') AS power_cut
-         FROM vehicle_events e JOIN vehicles v ON v.id = e.vehicle_id
+    const events: Record<string, unknown>[] = await this.db.query(
+      `SELECT e.vehicle_id, v.name, v.plate_number AS plate, e.kind,
+              e.occurred_at, e.speed, e.detail, u.full_name AS driver
+         FROM vehicle_events e
+         JOIN vehicles v ON v.id = e.vehicle_id
+         LEFT JOIN vehicle_assignments a
+           ON a.vehicle_id = e.vehicle_id AND a.started_at <= e.occurred_at
+          AND (a.ended_at IS NULL OR a.ended_at > e.occurred_at)
+         LEFT JOIN users u ON u.id = a.driver_id
         WHERE e.company_id = $1
           AND e.occurred_at >= now() - make_interval(days => ${STAFF_WINDOW_DAYS})
           AND e.kind IN ('overspeed', 'afterHours', 'powerCut')
-        GROUP BY v.id, v.name, v.plate_number`,
+        ORDER BY e.occurred_at`,
       [c],
     );
-    return judgeVehicleViolations(
-      rows.map((r) => ({
-        title: r.plate ? `${r.name} · ${plateText(r.plate)}` : r.name,
-        overspeed: this.n(r.overspeed),
-        afterHours: this.n(r.after_hours),
-        powerCut: this.n(r.power_cut),
-      })),
-    );
+    const byVehicle = new Map<string, VehicleViolationRow>();
+    const driverCounts = new Map<string, Map<string, number>>();
+    for (const e of events) {
+      const id = String(e.vehicle_id);
+      let row = byVehicle.get(id);
+      if (!row) {
+        const plate = e.plate ? String(e.plate) : '';
+        row = {
+          title: plate
+            ? `${String(e.name)} · ${plateText(plate)}`
+            : String(e.name),
+          overspeed: 0,
+          maxSpeedKmh: null,
+          limitKmh: null,
+          afterHours: 0,
+          lastAfterHours: null,
+          powerCut: 0,
+          lastPowerCut: null,
+          drivers: [],
+          unassigned: 0,
+        };
+        byVehicle.set(id, row);
+        driverCounts.set(id, new Map());
+      }
+      const at = new Date(e.occurred_at as string | Date).toISOString();
+      if (e.kind === 'overspeed') {
+        row.overspeed += 1;
+        const kmh = e.speed == null ? null : this.n(e.speed) * 3.6;
+        if (kmh != null) row.maxSpeedKmh = Math.max(row.maxSpeedKmh ?? 0, kmh);
+        const limit = Number(e.detail);
+        if (Number.isFinite(limit) && limit > 0) row.limitKmh = limit;
+      } else if (e.kind === 'afterHours') {
+        row.afterHours += 1;
+        row.lastAfterHours = at;
+      } else {
+        row.powerCut += 1;
+        row.lastPowerCut = at;
+      }
+      if (e.driver) {
+        const m = driverCounts.get(id)!;
+        const name = String(e.driver);
+        m.set(name, (m.get(name) ?? 0) + 1);
+      } else {
+        row.unassigned += 1;
+      }
+    }
+    for (const [id, row] of byVehicle) {
+      row.drivers = [...(driverCounts.get(id) ?? new Map<string, number>())]
+        .map(([name, count]) => ({ name, count }))
+        .sort((x, y) => y.count - x.count);
+    }
+    return judgeVehicleViolations([...byVehicle.values()]);
   }
 }
 

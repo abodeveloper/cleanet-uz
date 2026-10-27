@@ -1,4 +1,5 @@
 import {
+  type VehicleViolationRow,
   judgeAttendance,
   judgeDriverPunctuality,
   judgeProductivity,
@@ -31,11 +32,9 @@ describe('davomat', () => {
       prevLateTotal: 4,
     })!;
     expect(f.title).toBe(
-      'Bekzod Ergashev davomatda tez-tez kamchilik qilyapti',
+      'Bekzod Ergashev oxirgi 30 kunda 6 marta kechikdi (jami 2 soat 10 daqiqa), 2 kun sababsiz kelmadi',
     );
-    expect(f.facts[0]).toBe(
-      'Bekzod Ergashev — 6 marta kechikdi (jami 2 soat 10 daqiqa), 2 kun sababsiz kelmadi',
-    );
+    expect(f.facts).toEqual(['Har safar o‘rtacha 22 daqiqa kech kelgan']);
     expect(f.severity).toBe('warning');
   });
 
@@ -46,10 +45,10 @@ describe('davomat', () => {
       prevLateTotal: 4,
     })!;
     expect(f.title).toBe(
-      'Kechikishlar ko‘paydi: oxirgi 30 kunda 12 marta, undan oldin 4 marta',
+      'Kechikishlar ko‘paydi: oxirgi 30 kunda 12 marta, undan oldingi 30 kunda 4 marta',
     );
     expect(f.facts[0]).toBe(
-      'Hech kim alohida ajralib turmaydi — jamoa bo‘yicha ko‘paygan',
+      'Hech kim alohida ajralib turmaydi — kechikish butun jamoada ko‘paygan',
     );
   });
 
@@ -104,7 +103,8 @@ describe('unumdorlik', () => {
     const f = judgeProductivity([w('A', 100), w('B', 110), w('C', 40)])!;
     expect(f.title).toBe('C hamkasblaridan ancha kam ish bajaryapti');
     expect(f.facts[0]).toBe(
-      'C (Yuvuvchi) — kuniga 4 ta buyum, odatda yuvuvchilar kuniga 10 ta',
+      // Bitta xodim — ismi sarlavhada, dalilda takrorlanmaydi.
+      'Oxirgi 30 kunda ishlagan 10 kunida kuniga o‘rtacha 4 ta buyum; boshqa yuvuvchilar kuniga 10 ta',
     );
     expect(f.severity).toBe('warning');
   });
@@ -131,41 +131,118 @@ describe('unumdorlik', () => {
 describe('haydovchi vaqti', () => {
   it('kichik namunada gapirilmaydi', () => {
     expect(
-      judgeDriverPunctuality([{ name: 'A', scheduled: 4, late: 4 }]),
+      judgeDriverPunctuality([
+        { name: 'A', scheduled: 4, late: 4, avgLateMinutes: 90 },
+      ]),
     ).toBeNull();
   });
 
-  it('yarmidan ko‘pida kechikkan — jiddiy, foiz bilan', () => {
+  it('davr, nima va qancha kech — BITTA gapda', () => {
     const f = judgeDriverPunctuality([
-      { name: 'Jasur Karimov', scheduled: 10, late: 6 },
+      { name: 'Jasur Karimov', scheduled: 10, late: 6, avgLateMinutes: 100 },
     ])!;
     expect(f.severity).toBe('critical');
-    expect(f.facts[0]).toBe(
-      'Jasur Karimov — 10 ta kelishilgan tashrifdan 6 tasida 1 soatdan ko‘p kechikkan (60%)',
-    );
+    expect(f.facts).toEqual([
+      'Oxirgi 30 kunda vaqti kelishilgan 10 ta tashrifdan (olib ketish va yetkazish) 6 tasiga 1 soatdan ko‘p kech borgan (60%), o‘rtacha 1 soat 40 daqiqa kech',
+    ]);
   });
+});
+
+const vehicle = (o: Partial<VehicleViolationRow>): VehicleViolationRow => ({
+  title: 'Oq Labo · 85 A 142 AA',
+  overspeed: 0,
+  maxSpeedKmh: null,
+  limitKmh: null,
+  afterHours: 0,
+  lastAfterHours: null,
+  powerCut: 0,
+  lastPowerCut: null,
+  drivers: [],
+  unassigned: 0,
+  ...o,
 });
 
 describe('mashinalar', () => {
   it('bir-ikki tezlik oshishi — shovqin emas', () => {
     expect(
-      judgeVehicleViolations([
-        { title: 'Damas', overspeed: 2, afterHours: 1, powerCut: 0 },
-      ]),
+      judgeVehicleViolations([vehicle({ overspeed: 2, afterHours: 1 })]),
     ).toBeNull();
   });
 
-  it('tracker o‘chirilishi — darhol signal', () => {
+  it('«8 marta tezlik oshgan» yetmaydi — chegara, eng yuqori tezlik, kim haydagan', () => {
     const f = judgeVehicleViolations([
-      {
-        title: 'Damas · 85 A 141 AA',
-        overspeed: 0,
-        afterHours: 0,
-        powerCut: 1,
-      },
+      vehicle({
+        overspeed: 8,
+        maxSpeedKmh: 92.4,
+        limitKmh: 70,
+        drivers: [{ name: 'Jasur Karimov', count: 6 }],
+        unassigned: 2,
+      }),
+    ])!;
+    expect(f.title).toBe(
+      'Oq Labo · 85 A 142 AA oxirgi 30 kunda 8 marta tezlikni oshirdi',
+    );
+    expect(f.facts).toEqual([
+      '8 marta 70 km/soat chegarasidan oshgan, eng yuqori 92 km/soat',
+      'Haydagan: Jasur Karimov (6 marta)',
+      '2 tasida haydovchi tizimda belgilanmagan edi',
+    ]);
+    // Davr alohida qator bo'lib turmaydi.
+    expect(f.facts.join(' ')).not.toMatch(/^Oxirgi 30 kun$/m);
+  });
+
+  it('tracker o‘chirilishi — qachon va nima degani', () => {
+    const f = judgeVehicleViolations([
+      vehicle({ powerCut: 1, lastPowerCut: '2026-10-19T09:05:00Z' }),
     ])!;
     expect(f.facts[0]).toBe(
-      'Damas · 85 A 141 AA — 1 marta tracker quvvatdan uzilgan',
+      'Tracker 1 marta quvvatdan uzilgan, oxirgisi 19-oktabr 14:05 — kimdir o‘chirgan bo‘lishi mumkin',
     );
+  });
+});
+
+describe('bir nechta mashina', () => {
+  it('har mashinaga BITTA ixcham qator', () => {
+    const f = judgeVehicleViolations([
+      vehicle({
+        overspeed: 8,
+        maxSpeedKmh: 92,
+        limitKmh: 70,
+        drivers: [{ name: 'Jasur Karimov', count: 7 }],
+      }),
+      vehicle({ title: 'Damas · 01 D 101 MO', afterHours: 2 }),
+    ])!;
+    expect(f.facts).toEqual([
+      'Oq Labo · 85 A 142 AA — 8 marta tezlik oshgan (eng yuqori 92 km/soat, chegara 70); ko‘pi Jasur Karimov haydaganda',
+      'Damas · 01 D 101 MO — 2 marta ish vaqtidan tashqari yurgan',
+    ]);
+  });
+});
+
+describe('davr — gapning ichida, alohida qator emas', () => {
+  it('hech bir topilmada yolg‘iz «Oxirgi 30 kun» qatori yo‘q', () => {
+    const all = [
+      judgeAttendance({
+        people: [
+          { name: 'A', lateCount: 6, lateMinutes: 60, absentDays: 0 },
+          { name: 'B', lateCount: 0, lateMinutes: 0, absentDays: 0 },
+          { name: 'C', lateCount: 0, lateMinutes: 0, absentDays: 0 },
+        ],
+        lateTotal: 6,
+        prevLateTotal: 5,
+      }),
+      judgeProductivity([
+        { name: 'A', role: 'w', roleLabel: 'Yuvuvchi', items: 100, days: 10 },
+        { name: 'B', role: 'w', roleLabel: 'Yuvuvchi', items: 100, days: 10 },
+        { name: 'C', role: 'w', roleLabel: 'Yuvuvchi', items: 30, days: 10 },
+      ]),
+      judgeDriverPunctuality([
+        { name: 'A', scheduled: 10, late: 5, avgLateMinutes: 70 },
+      ]),
+      judgeVehicleViolations([vehicle({ overspeed: 5 })]),
+    ];
+    for (const f of all) {
+      for (const fact of f!.facts) expect(fact).not.toMatch(/^Oxirgi \d+ kun$/);
+    }
   });
 });

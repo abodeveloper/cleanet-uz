@@ -74,9 +74,7 @@ describe('kechikkan maosh', () => {
     expect(f.title).toBe(
       "Bekzod Ergashevga maosh to‘lov kunida berilmagan — 420 000 so'm",
     );
-    expect(f.facts[0]).toBe(
-      "Bekzod Ergashev — 420 000 so'm, to‘lov kuni 24-oktabr edi",
-    );
+    expect(f.facts).toEqual(['To‘lov kuni 24-oktabr edi — 3 kun o‘tdi']);
     expect(f.severity).toBe('warning');
   });
 
@@ -86,9 +84,7 @@ describe('kechikkan maosh', () => {
       '2026-10-27',
     )!;
     expect(f.severity).toBe('critical');
-    expect(f.facts[0]).toBe(
-      "A — 1 000 so'm, 13-oktabrdan beri 2 ta to‘lov kunida olmagan",
-    );
+    expect(f.facts[0]).toBe('13-oktabrdan beri 2 ta to‘lov kunida olmagan');
   });
 });
 
@@ -184,7 +180,9 @@ describe('sof natija', () => {
 
   it('zarar — har doim jiddiy', () => {
     const f = judgeNetResult(period({ revenue: 8_000_000 }), period(), w)!;
-    expect(f.title).toMatch(/^Oxirgi 4 hafta .* zarar bilan yakunlandi/);
+    expect(f.title).toBe(
+      "Oxirgi 4 hafta zarar bilan yakunlandi — 1 000 000 so'm zarar",
+    );
     expect(f.severity).toBe('critical');
   });
 });

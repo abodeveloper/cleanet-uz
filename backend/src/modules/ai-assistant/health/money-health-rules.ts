@@ -62,6 +62,8 @@ export type MoneyWindow = {
   to: string;
   /** Ekrandagi nomi: «oxirgi 4 hafta (29-sentabr – 26-oktabr)». */
   label: string;
+  /** Sarlavha uchun qisqasi (sanasiz): «oxirgi 4 hafta», «sentabr oyi». */
+  short: string;
 };
 
 export type MoneyWindows = {
@@ -100,11 +102,13 @@ export function moneyWindows(
         from,
         to: end,
         label: `oxirgi ${WEEKS} hafta (${dayShortUz(from)} – ${dayShortUz(end)})`,
+        short: `oxirgi ${WEEKS} hafta`,
       },
       previous: {
         from: prevFrom,
         to: prevTo,
         label: `undan oldingi ${WEEKS} hafta`,
+        short: `undan oldingi ${WEEKS} hafta`,
       },
       previousSpan: 1,
     };
@@ -124,11 +128,13 @@ export function moneyWindows(
       from,
       to,
       label: `${MONTHS_UZ[pm - 1]} oyi`,
+      short: `${MONTHS_UZ[pm - 1]} oyi`,
     },
     previous: {
       from: prevFrom,
       to: prevTo,
       label: `oldingi ${MONTHS_BACK} oyda o‘rtacha`,
+      short: `oldingi ${MONTHS_BACK} oyda o‘rtacha`,
     },
     previousSpan: MONTHS_BACK,
   };
@@ -222,8 +228,15 @@ export function judgePayrollOverdue(
       late.length === 1
         ? `${late[0].name}ga maosh to‘lov kunida berilmagan — ${formatSom(total)}`
         : `${late.length} ta xodimga maosh to‘lov kunida berilmagan — jami ${formatSom(total)}`,
+    // Bitta xodimda ism va summa SARLAVHADA — dalil faqat «qachondan».
     facts: [
       ...sorted.slice(0, SHOWN_PEOPLE).map((r) => {
+        if (late.length === 1) {
+          if (!r.missedDay) return 'To‘lov kuni o‘tgan';
+          return r.missedCount >= 2
+            ? `${dayShortUz(r.missedDay)}dan beri ${r.missedCount} ta to‘lov kunida olmagan`
+            : `To‘lov kuni ${dayShortUz(r.missedDay)} edi — ${daysLate(r)} kun o‘tdi`;
+        }
         const sum = `${r.name} — ${formatSom(r.payable)}`;
         if (!r.missedDay) return `${sum}, to‘lov kuni o‘tgan`;
         // Bir nechta o'tkazilgan kun — BITTA gap: qachondan va nechta.
@@ -399,13 +412,16 @@ export function judgeNetResult(
     area: 'money',
     severity,
     title: loss
-      ? `${capital(w.current.label)} zarar bilan yakunlandi: ${formatSom(now)}`
+      ? `${capital(w.current.short)} zarar bilan yakunlandi — ${formatSom(-now)} zarar`
       : `Sof natija ${drop}% kamaydi — ${formatSom(now)}, oldin ${formatSom(before)}`,
     facts: [
-      `Tushum ${formatSom(cur.revenue)} − ish haqi ${formatSom(cur.labor)} − chiqimlar ${formatSom(cur.expenses)}${cur.cashShortage > 0 ? ` − kassa kamomadi ${formatSom(cur.cashShortage)}` : ''} = ${formatSom(now)}`,
+      // Davr va «hisoblangan» so'zi formulaning O'ZIDA: alohida izoh
+      // qatori («Ish haqi — hisoblangani») hech narsani isbotlamasdi.
+      `${capital(w.current.label)}: tushum ${formatSom(cur.revenue)} − hisoblangan ish haqi ${formatSom(cur.labor)} − chiqimlar ${formatSom(cur.expenses)}${cur.cashShortage > 0 ? ` − kassa kamomadi ${formatSom(cur.cashShortage)}` : ''} = ${now < 0 ? `${formatSom(-now)} zarar` : formatSom(now)}`,
+      // Oldingi davr summasi sarlavhada («oldin …») — bu yerda takrorlanmaydi.
+      loss ? `${capital(w.previous.label)}: ${formatSom(before)}` : '',
       cause,
       seasonFact,
-      'Ish haqi — xodimlarga hisoblangani (to‘langan kuni emas)',
     ].filter(Boolean),
     action:
       worst.key === 'revenue'
