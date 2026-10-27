@@ -1047,6 +1047,7 @@ export const uzCyrl: TranslationSchema = {
   },
   insights: {
     problems: {
+      resolvedBadge: 'Ҳал бўлди',
       sub: 'Таҳлил ҳар соатда янгиланади. Қаторни боссангиз — исбот ва кейинги қадам.',
       resolvedTitle: 'Ҳал бўлган муаммолар',
       showOpen: 'Очиқ муаммолар',

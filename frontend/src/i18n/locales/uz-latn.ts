@@ -1045,6 +1045,7 @@ export const uzLatn = {
   },
   insights: {
     problems: {
+      resolvedBadge: 'Hal bo‘ldi',
       sub: 'Tahlil har soatda yangilanadi. Qatorni bossangiz — isbot va keyingi qadam.',
       resolvedTitle: 'Hal bo‘lgan muammolar',
       showOpen: 'Ochiq muammolar',

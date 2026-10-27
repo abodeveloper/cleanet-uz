@@ -1047,6 +1047,7 @@ export const en: TranslationSchema = {
   },
   insights: {
     problems: {
+      resolvedBadge: 'Resolved',
       sub: 'Analysis refreshes every hour. Click a row for the evidence and next step.',
       resolvedTitle: 'Resolved problems',
       showOpen: 'Open problems',

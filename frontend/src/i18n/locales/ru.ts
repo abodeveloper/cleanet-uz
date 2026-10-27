@@ -1047,6 +1047,7 @@ export const ru: TranslationSchema = {
   },
   insights: {
     problems: {
+      resolvedBadge: 'Решено',
       sub: 'Анализ обновляется каждый час. Нажмите на строку — доказательства и следующий шаг.',
       resolvedTitle: 'Решённые проблемы',
       showOpen: 'Открытые проблемы',

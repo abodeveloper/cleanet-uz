@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowRight, ChevronRight, Info } from 'lucide-react';
+import { AlertTriangle, ArrowRight, ChevronRight } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useTranslation } from '@/i18n';
@@ -43,7 +43,7 @@ export function InsightsSummaryCard() {
       <div className="flex items-center gap-3 px-4 py-3.5">
         <span
           className={cn(
-            'flex size-10 shrink-0 items-center justify-center rounded-xl',
+            'flex size-9 shrink-0 items-center justify-center rounded-lg',
             tone.icon,
           )}
         >
@@ -68,28 +68,32 @@ export function InsightsSummaryCard() {
       <ul className="divide-y divide-border border-t border-border">
         {findings.slice(0, SHOWN).map((f) => {
           const ft = FINDING_TONE[f.severity];
-          const Icon = f.severity === 'info' ? Info : AlertTriangle;
           const age = findingAgeDays(f.firstSeenAt);
           return (
             <li key={f.id}>
               {/* Butun qator — havola: telefonda tugma sig'maydi. */}
               <Link
                 to={f.href ?? '/insights'}
-                className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40"
+                className={cn(
+                  "relative flex items-center gap-3 px-4 py-3 transition-colors before:absolute before:inset-y-2.5 before:left-0 before:w-1 before:rounded-r-full before:content-[''] hover:bg-muted/40",
+                  ft.stripe,
+                )}
               >
-                <span
-                  className={cn(
-                    'flex size-7 shrink-0 items-center justify-center rounded-lg',
-                    ft.icon,
-                  )}
-                >
-                  <Icon className="size-3.5" />
-                </span>
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-2 text-sm font-medium">
                     {f.title}
                   </span>
-                  <span className="block text-xs text-muted-foreground">
+                  <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                    <span
+                      className={cn(
+                        'inline-flex items-center gap-1.5 font-medium',
+                        ft.text,
+                      )}
+                    >
+                      <span className={cn('size-1.5 rounded-full', ft.dot)} />
+                      {t(`insights.severity.${f.severity}`)}
+                    </span>
+                    {'· '}
                     {age > 0
                       ? t('insights.finding.openForDays', { days: age })
                       : t('insights.finding.openToday')}
@@ -100,8 +104,8 @@ export function InsightsSummaryCard() {
                 {f.href && (
                   <span
                     className={cn(
-                      buttonVariants({ size: 'sm', variant: 'outline' }),
-                      'hidden shrink-0 sm:inline-flex',
+                      buttonVariants({ size: 'sm', variant: 'ghost' }),
+                      'hidden shrink-0 font-medium text-primary sm:inline-flex',
                     )}
                   >
                     {pageLabel(f.href)}

@@ -7,11 +7,9 @@ import {
   ChevronDown,
   Eye,
   History,
-  Info,
   Sparkles,
 } from 'lucide-react';
 import { LoadingState } from '@/components/common';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useFormatDate, useTranslation } from '@/i18n';
@@ -53,10 +51,10 @@ export function InsightsProblemsPanel({
 
   return (
     <Card className="overflow-hidden">
-      <div className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-5">
+      <div className="flex flex-wrap items-center gap-3 px-4 py-3.5 sm:px-5">
         <span
           className={cn(
-            'flex size-11 shrink-0 items-center justify-center rounded-xl',
+            'flex size-9 shrink-0 items-center justify-center rounded-lg',
             tone?.icon ??
               'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400',
           )}
@@ -68,7 +66,7 @@ export function InsightsProblemsPanel({
           )}
         </span>
         <div className="min-w-[12rem] flex-1">
-          <p className="text-lg font-semibold leading-snug">
+          <p className="font-semibold leading-snug">
             {showResolved
               ? t('insights.problems.resolvedTitle')
               : open.isLoading
@@ -77,7 +75,7 @@ export function InsightsProblemsPanel({
                   ? t(verdict.key)
                   : verdictLine(t, verdict)}
           </p>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             {showResolved
               ? t('insights.empty.resolvedHint')
               : t('insights.problems.sub')}
@@ -152,7 +150,6 @@ function ProblemRow({
   const resolved = finding.status === 'resolved';
   const tone = FINDING_TONE[finding.severity];
   const age = findingAgeDays(finding.firstSeenAt);
-  const Icon = finding.severity === 'info' ? Info : AlertTriangle;
 
   const meta = [
     resolved
@@ -166,44 +163,50 @@ function ProblemRow({
   ];
 
   return (
-    <li className={cn('transition-colors', expanded && 'bg-muted/30')}>
-      <div className="flex items-start gap-3 px-4 py-3.5 sm:px-5">
-        <span
-          className={cn(
-            'mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg',
-            resolved
-              ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400'
-              : tone.icon,
-          )}
-        >
-          {resolved ? (
-            <CheckCircle2 className="size-4" />
-          ) : (
-            <Icon className="size-4" />
-          )}
-        </span>
-
+    <li
+      className={cn(
+        // Daraja BITTA belgida — chetdagi rangli chiziq (ikonka va nishon
+        // emas: qatorda bir xil vazndagi besh element «qorishib» ketardi).
+        "relative transition-colors before:absolute before:inset-y-3 before:left-0 before:w-1 before:rounded-r-full before:content-['']",
+        resolved ? 'before:bg-emerald-500' : tone.stripe,
+        expanded ? 'bg-muted/30' : 'hover:bg-muted/20',
+      )}
+    >
+      <div className="flex items-start gap-3 px-4 py-4 sm:px-5">
         <button
           type="button"
           className="min-w-0 flex-1 text-left"
           aria-expanded={expanded}
           onClick={() => setExpanded((v) => !v)}
         >
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="font-medium leading-snug">{finding.title}</span>
-            {!resolved && (
-              <Badge variant={tone.badge}>
-                {t(`insights.severity.${finding.severity}`)}
-              </Badge>
-            )}
+          <span className="block font-semibold leading-snug">
+            {finding.title}
           </span>
           {!resolved && finding.action && (
-            <span className="mt-0.5 block text-sm text-muted-foreground">
+            <span className="mt-1 block text-sm text-muted-foreground">
               {finding.action}
             </span>
           )}
-          <span className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-            {meta.join(' · ')}
+          <span className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
+            <span
+              className={cn(
+                'inline-flex items-center gap-1.5 font-medium',
+                resolved ? 'text-emerald-600 dark:text-emerald-400' : tone.text,
+              )}
+            >
+              <span
+                className={cn(
+                  'size-1.5 rounded-full',
+                  resolved ? 'bg-emerald-500' : tone.dot,
+                )}
+              />
+              {resolved
+                ? t('insights.problems.resolvedBadge')
+                : t(`insights.severity.${finding.severity}`)}
+            </span>
+            {meta.map((m) => (
+              <span key={m}>· {m}</span>
+            ))}
             {finding.acknowledgedAt && !resolved && (
               <span className="inline-flex items-center gap-1">
                 · <Eye className="size-3" />
@@ -221,8 +224,8 @@ function ProblemRow({
             <Button
               asChild
               size="sm"
-              variant="outline"
-              className="hidden sm:inline-flex"
+              variant="ghost"
+              className="hidden font-medium text-primary hover:text-primary sm:inline-flex"
             >
               <Link to={finding.href}>
                 {pageLabel}
@@ -234,6 +237,7 @@ function ProblemRow({
             type="button"
             size="icon"
             variant="ghost"
+            className="text-muted-foreground"
             aria-label={t(
               expanded ? 'insights.problems.hide' : 'insights.problems.details',
             )}
@@ -250,7 +254,7 @@ function ProblemRow({
       </div>
 
       {expanded && (
-        <div className="space-y-3 pb-4 pl-15 pr-4 sm:pr-5">
+        <div className="space-y-3 px-4 pb-4 sm:px-5">
           {finding.facts.length > 0 && (
             <ul className="space-y-1.5">
               {finding.facts.map((fact) => (
