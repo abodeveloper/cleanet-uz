@@ -39,6 +39,12 @@ describe('«Tahlil» grafiklari', () => {
     expect(p[2]).toMatchObject({ day: '2026-10-27', actual: null, forecast: 11, band: [8, 14] });
   });
 
+  it('eski server javobi (kunlarsiz) — yiqilmaydi, bo‘sh', () => {
+    expect(trendPoints(undefined, undefined, 'ordersCreated', '2026-10-27')).toEqual([]);
+    expect(trendPoints(days, undefined, 'ordersCreated', '2026-10-27')[0].previous).toBeNull();
+    expect(sparkSeries(undefined, 'revenue', '2026-10-27')).toEqual([]);
+  });
+
   it('foizda namunasiz kun chizilmaydi (0 emas)', () => {
     expect(sparkSeries(days, 'rewash', '2026-10-27')).toEqual([null, null]);
     expect(sparkSeries(days, 'onTime', '2026-10-27')).toEqual([75, 75]);

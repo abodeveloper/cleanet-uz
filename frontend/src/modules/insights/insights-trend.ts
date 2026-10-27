@@ -31,23 +31,25 @@ function shiftYmd(day: string, delta: number): string {
  * prognoz boshlanadi (server ham prognozni bugundan beradi).
  */
 export function trendPoints(
-  days: InsightDay[],
-  previousDays: InsightDay[],
+  // Eski server `days` / `previous.days` / `daily` ni yubormaydi — grafik
+  // bo'sh qoladi, sahifa yiqilmaydi.
+  days: InsightDay[] | undefined,
+  previousDays: InsightDay[] | undefined,
   metric: TrendMetric,
   today: string,
   forecast?: InsightsForecast['metrics'][number],
 ): TrendPoint[] {
   const value = (d: InsightDay | undefined) =>
     d == null ? null : (d[metric] ?? null);
-  const done = days.filter((d) => d.day < today);
+  const done = (days ?? []).filter((d) => d.day < today);
   const points: TrendPoint[] = done.map((d, i) => ({
     day: d.day,
     actual: value(d),
-    previous: value(previousDays[i]),
+    previous: value(previousDays?.[i]),
     forecast: null,
     band: null,
   }));
-  if (!forecast?.daily.length) return points;
+  if (!forecast?.daily?.length) return points;
 
   // Prognoz chizig'i haqiqatning oxirgi nuqtasidan uzilmasin.
   const last = points[points.length - 1];
@@ -74,11 +76,11 @@ export type SparkMetric = 'revenue' | 'ordersCompleted' | 'onTime' | 'rewash' | 
  * (`null`) chizilmaydi — 0 bo'lib ko'rinsa yolg'on tushish bo'lardi.
  */
 export function sparkSeries(
-  days: InsightDay[],
+  days: InsightDay[] | undefined,
   metric: SparkMetric,
   today: string,
 ): Array<number | null> {
-  return days
+  return (days ?? [])
     .filter((d) => d.day < today)
     .map((d) => {
       switch (metric) {
