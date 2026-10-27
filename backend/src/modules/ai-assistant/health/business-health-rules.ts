@@ -4,6 +4,11 @@ import {
   type ThresholdPair,
 } from '../../../common/settings/health-rules';
 import { formatSom } from '../../../common/utils/money.util';
+import {
+  lastYearText,
+  SEASON_UNKNOWN_TEXT,
+  type Season,
+} from '../analytics/seasonality';
 
 /**
  * Biznes salomatligi — muammoni LLM EMAS, shu qoidalar topadi.
@@ -312,22 +317,53 @@ export function judgeLowRatings(m: LowRatingMetrics): HealthFinding | null {
 
 export type SalesTrendMetrics = { orders: number; prevOrders: number };
 
+/**
+ * Pasayishni MAVSUM bilan hukm qilish (`analytics/seasonality.ts`).
+ * - o'tgan yil ma'lum: hukm mavsumdan tashqari qismga — o'tgan yil ham
+ *   shuncha tushgan bo'lsa topilma yo'q;
+ * - noma'lum (`season` berilmagan yoki tarix yo'q): xom o'zgarish, lekin
+ *   «jiddiy» EMAS va «mavsumiy bo'lishi mumkin» deb aytiladi;
+ * - `season` umuman uzatilmasa — eski xatti-harakat (testlar, chat).
+ */
+export function judgeDrop(
+  change: number,
+  t: ThresholdPair,
+  s?: Season,
+): { severity: HealthSeverity; fact: string } | null {
+  if (s?.known) {
+    const eff = s.adjustedPct;
+    if (eff > -t.warn) return null;
+    return {
+      severity: eff <= -t.crit ? 'critical' : 'warning',
+      fact: `${lastYearText(s)} — bu yil odatdagidan ${Math.abs(eff)} punkt ko‘proq tushdi`,
+    };
+  }
+  if (change > -t.warn) return null;
+  if (!s) {
+    return { severity: change <= -t.crit ? 'critical' : 'warning', fact: '' };
+  }
+  return { severity: 'warning', fact: SEASON_UNKNOWN_TEXT };
+}
+
 /** Yangi buyurtmalar soni — o‘sish yoki pasayish. */
 export function judgeSalesTrend(
   m: SalesTrendMetrics,
   t: ThresholdPair = DEFAULT_HEALTH_RULES.salesDropPct,
+  s?: Season,
 ): HealthFinding | null {
   if (m.prevOrders < 10) return null;
   const change = Math.round(((m.orders - m.prevOrders) / m.prevOrders) * 100);
-  if (change > -t.warn) return null;
+  const verdict = judgeDrop(change, t, s);
+  if (!verdict) return null;
   return {
     id: 'sales_trend',
     area: 'sales',
-    severity: change <= -t.crit ? 'critical' : 'warning',
+    severity: verdict.severity,
     title: `Yangi buyurtmalar ${Math.abs(change)}% kamaygan`,
     facts: [
       `Oxirgi ${HEALTH_WINDOW_DAYS} kunda ${m.orders} ta, undan oldingi ${HEALTH_WINDOW_DAYS} kunda ${m.prevOrders} ta buyurtma ochilgan`,
-    ],
+      verdict.fact,
+    ].filter(Boolean),
     action:
       'Doimiy mijozlarga eslatma yoki aksiya yuboring; mavsumiy pasayishmi yoki mijoz yo‘qotyapsizmi — mijozlar hisobotidan tekshiring.',
     href: '/reports/customers',
@@ -374,20 +410,23 @@ export type RevenueMetrics = { revenue: number; prevRevenue: number };
 export function judgeRevenue(
   m: RevenueMetrics,
   t: ThresholdPair = DEFAULT_HEALTH_RULES.revenueDropPct,
+  s?: Season,
 ): HealthFinding | null {
   if (m.prevRevenue <= 0) return null;
   const change = Math.round(
     ((m.revenue - m.prevRevenue) / m.prevRevenue) * 100,
   );
-  if (change > -t.warn) return null;
+  const verdict = judgeDrop(change, t, s);
+  if (!verdict) return null;
   return {
     id: 'revenue_trend',
     area: 'money',
-    severity: change <= -t.crit ? 'critical' : 'warning',
+    severity: verdict.severity,
     title: `Tushum ${Math.abs(change)}% kamaygan`,
     facts: [
       `Oxirgi ${HEALTH_WINDOW_DAYS} kunda ${formatSom(m.revenue)}, undan oldingi ${HEALTH_WINDOW_DAYS} kunda ${formatSom(m.prevRevenue)}`,
-    ],
+      verdict.fact,
+    ].filter(Boolean),
     action:
       'Buyurtmalar soni kamayganmi yoki o‘rtacha chek — «Foyda va zarar» va mijozlar hisobotidan aniqlang.',
     href: '/reports/finance',

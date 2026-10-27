@@ -18,6 +18,12 @@ import { businessDayEdge } from '../../../common/utils/date-range.util';
 import { expenseCategoryLabelUz } from '../../notifications/notification-actor';
 import { BusinessStatsService } from '../analytics/business-stats.service';
 import {
+  season,
+  yearAgo,
+  YEAR_SHIFT_DAYS,
+  type Season,
+} from '../analytics/seasonality';
+import {
   judgeExpenseGrowth,
   judgeLaborShare,
   judgeNetResult,
@@ -182,7 +188,7 @@ export class BusinessHealthService {
         area: 'money',
         run: async () => {
           const m = await money();
-          return judgeNetResult(m.cur, m.base, m.windows);
+          return judgeNetResult(m.cur, m.base, m.windows, m.season);
         },
       },
       { id: 'losses', area: 'losses', run: () => this.losses(c) },
@@ -206,6 +212,10 @@ export class BusinessHealthService {
   private async one<T>(sql: string, params: unknown[]): Promise<T> {
     const rows: T[] = await this.db.query(sql, params);
     return rows[0];
+  }
+
+  private bool(v: unknown): boolean {
+    return v === true || v === 't' || v === 'true';
   }
 
   private n(v: unknown): number {
@@ -388,18 +398,32 @@ export class BusinessHealthService {
   // ─── Savdo ────────────────────────────────────────────────────────────────
 
   private async salesTrend(c: string, rules: HealthRules) {
+    // O'tgan yilning SHU ikki davri (364 kun oldin) — mavsum
+    // (`analytics/seasonality.ts`). `first_at` — korxona o'shanda ishlaganmi.
+    const Y = `make_interval(days => ${YEAR_SHIFT_DAYS})`;
     const r = await this.one<Record<string, string>>(
       `SELECT COUNT(*) FILTER (WHERE created_at >= now() - ${this.W}) AS cur,
-              COUNT(*) FILTER (WHERE created_at < now() - ${this.W}) AS prev
-         FROM orders WHERE company_id = $1 AND created_at >= now() - 2 * ${this.W}`,
+              COUNT(*) FILTER (WHERE created_at >= now() - 2 * ${this.W}
+                                 AND created_at < now() - ${this.W}) AS prev,
+              COUNT(*) FILTER (WHERE created_at >= now() - ${Y} - ${this.W}
+                                 AND created_at < now() - ${Y}) AS ly_cur,
+              COUNT(*) FILTER (WHERE created_at >= now() - ${Y} - 2 * ${this.W}
+                                 AND created_at < now() - ${Y} - ${this.W}) AS ly_prev,
+              MIN(created_at) <= now() - ${Y} - 2 * ${this.W} AS has_year
+         FROM orders WHERE company_id = $1`,
       [c],
     );
+    const m = { orders: this.n(r?.cur), prevOrders: this.n(r?.prev) };
     return judgeSalesTrend(
-      {
-        orders: this.n(r?.cur),
-        prevOrders: this.n(r?.prev),
-      },
+      m,
       rules.salesDropPct,
+      season({
+        cur: m.orders,
+        prev: m.prevOrders,
+        lyCur: this.n(r?.ly_cur),
+        lyPrev: this.n(r?.ly_prev),
+        hasYear: this.bool(r?.has_year),
+      }),
     );
   }
 
@@ -430,19 +454,34 @@ export class BusinessHealthService {
   // ─── Pul ──────────────────────────────────────────────────────────────────
 
   private async revenue(c: string, rules: HealthRules) {
+    const Y = `make_interval(days => ${YEAR_SHIFT_DAYS})`;
     const r = await this.one<Record<string, string>>(
       `SELECT COALESCE(SUM(amount) FILTER (WHERE created_at >= now() - ${this.W}), 0) AS cur,
-              COALESCE(SUM(amount) FILTER (WHERE created_at < now() - ${this.W}), 0) AS prev
-         FROM payments WHERE company_id = $1 AND status = 'completed'
-          AND created_at >= now() - 2 * ${this.W}`,
+              COALESCE(SUM(amount) FILTER (WHERE created_at >= now() - 2 * ${this.W}
+                                             AND created_at < now() - ${this.W}), 0) AS prev,
+              COALESCE(SUM(amount) FILTER (WHERE created_at >= now() - ${Y} - ${this.W}
+                                             AND created_at < now() - ${Y}), 0) AS ly_cur,
+              COALESCE(SUM(amount) FILTER (WHERE created_at >= now() - ${Y} - 2 * ${this.W}
+                                             AND created_at < now() - ${Y} - ${this.W}), 0) AS ly_prev,
+              MIN(created_at) <= now() - ${Y} - 2 * ${this.W} AS has_year
+         FROM payments WHERE company_id = $1 AND status = 'completed'`,
       [c],
     );
+    const m = { revenue: this.n(r?.cur), prevRevenue: this.n(r?.prev) };
     return judgeRevenue(
-      {
-        revenue: this.n(r?.cur),
-        prevRevenue: this.n(r?.prev),
-      },
+      m,
       rules.revenueDropPct,
+      // Pulda «kichik namuna» chegarasi yo'q — o'tgan yil tushum bo'lsa yetadi.
+      season(
+        {
+          cur: m.revenue,
+          prev: m.prevRevenue,
+          lyCur: this.n(r?.ly_cur),
+          lyPrev: this.n(r?.ly_prev),
+          hasYear: this.bool(r?.has_year),
+        },
+        1,
+      ),
     );
   }
 
@@ -628,11 +667,60 @@ export class BusinessHealthService {
       settings.workPayoutRhythm,
       businessDateKey(new Date()),
     );
-    const [cur, base] = await Promise.all([
+    const [cur, base, ly] = await Promise.all([
       this.moneyPeriod(companyId, windows.current),
       this.moneyPeriod(companyId, windows.previous),
+      this.lastYearRevenue(companyId, windows),
     ]);
-    return { windows, cur, base: perPeriod(base, windows.previousSpan) };
+    const basePer = perPeriod(base, windows.previousSpan);
+    return {
+      windows,
+      cur,
+      base: basePer,
+      season: season(
+        {
+          cur: cur.revenue,
+          prev: basePer.revenue,
+          lyCur: ly.cur,
+          lyPrev: ly.prev / windows.previousSpan,
+          hasYear: ly.hasYear,
+        },
+        1,
+      ),
+    };
+  }
+
+  /**
+   * O'tgan yilning SHU davrlari tushumi (364 kun oldin) — kunlik jadvalsiz:
+   * u 400 kungacha to'ldiriladi, bu yerga ~425 kun kerak. Ta'rif
+   * `business_day_stats` bilan bir xil (yakunlangan, `COALESCE(confirmed_at,
+   * created_at)`).
+   */
+  private async lastYearRevenue(companyId: string, w: MoneyWindows) {
+    const edge = (day: string, e: 'start' | 'end') => {
+      const d = businessDayEdge(yearAgo(day), e);
+      if (!d) throw new Error('Davr noto‘g‘ri');
+      return d;
+    };
+    const r = await this.one<Record<string, unknown> | undefined>(
+      `SELECT
+         COALESCE(SUM(amount) FILTER (WHERE COALESCE(confirmed_at, created_at) BETWEEN $2 AND $3), 0) AS cur,
+         COALESCE(SUM(amount) FILTER (WHERE COALESCE(confirmed_at, created_at) BETWEEN $4 AND $5), 0) AS prev,
+         MIN(created_at) <= $4 AS has_year
+         FROM payments WHERE company_id = $1 AND status = 'completed'`,
+      [
+        companyId,
+        edge(w.current.from, 'start'),
+        edge(w.current.to, 'end'),
+        edge(w.previous.from, 'start'),
+        edge(w.previous.to, 'end'),
+      ],
+    );
+    return {
+      cur: this.n(r?.cur),
+      prev: this.n(r?.prev),
+      hasYear: this.bool(r?.has_year),
+    };
   }
 
   /**
@@ -680,7 +768,12 @@ export class BusinessHealthService {
   }
 }
 
-type MoneyData = { windows: MoneyWindows; cur: MoneyPeriod; base: MoneyPeriod };
+type MoneyData = {
+  windows: MoneyWindows;
+  cur: MoneyPeriod;
+  base: MoneyPeriod;
+  season: Season;
+};
 
 /** Pul davrlari keshi — tugagan kunlardan, kun ichida o'zgarmaydi. */
 const MONEY_CACHE_MS = 6 * 60 * 60 * 1000;

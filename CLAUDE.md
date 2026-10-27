@@ -232,6 +232,19 @@ chiqimi emas (davr yopilganda bir yo'la yoziladi va sakrardi); chiqimdan
 `SALARY` chiqariladi (ikki marta sanalmasin). Tushum yo'q davrda hukm yo'q.
 Uchala davr tekshiruvi bitta hisobni ulashadi, kun bo'yi keshlanadi.
 Guard: `health/money-health-rules.spec.ts`.
+**MAVSUM — o'tgan yilning SHU davri bilan** (`analytics/seasonality.ts`,
+sof). Gilam yuvish kuchli mavsumiy, qotirilgan «30 ↔ 30 kun» har
+kuz–qishda yolg'on «jiddiy pasayish» berardi. Pasayish tekshiruvlari
+(`sales_trend`, `revenue_trend`, `net_result` — sababi tushum bo'lsa)
+o'tgan yilning o'sha ikki davri (364 kun oldin — hafta kuni mos) bilan
+solishtiriladi: hukm MAVSUMDAN TASHQARI qismga (`adjustedPct`); o'tgan
+yil ham shuncha tushgan bo'lsa topilma yo'q (`net_result` — `info`).
+Tarix bo'lmasa (korxona yangi, `has_year` — o'tgan yilning oldingi davri
+boshida yozuv bor) mavsum TAXMIN qilinmaydi: pasayish aytiladi, lekin
+«jiddiy» EMAS va «mavsumiy bo'lishi mumkin» deb yoziladi. Zarar —
+mavsumdan qat'i nazar jiddiy. O'tgan yil raqamlari xom jadvallardan
+(`business_day_stats` 400 kungacha to'ldiriladi, bu yerga ~425 kerak),
+ta'rif o'sha. Guard: `analytics/seasonality.spec.ts`.
 - SQL — `business-health.service.ts`, HUKM (chegaralar) — sof
   `business-health-rules.ts`. Model faqat tushuntiradi va tartiblaydi;
   promptda «ro'yxatda yo'q muammo/raqam/ismni o'ylab topma» qoidasi.

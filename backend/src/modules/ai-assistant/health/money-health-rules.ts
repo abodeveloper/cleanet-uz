@@ -1,6 +1,11 @@
 import { PayoutRhythm } from '../../../common/enums';
 import { formatSom } from '../../../common/utils/money.util';
-import type { HealthFinding } from './business-health-rules';
+import type { HealthFinding, HealthSeverity } from './business-health-rules';
+import {
+  lastYearText,
+  SEASON_UNKNOWN_TEXT,
+  type Season,
+} from '../analytics/seasonality';
 
 /**
  * Pul tahlili — ish haqi, chiqim va sof natija. Sof qoidalar (SQL yo'q).
@@ -339,6 +344,8 @@ export function judgeNetResult(
   cur: MoneyPeriod,
   base: MoneyPeriod,
   w: MoneyWindows,
+  /** TUSHUM mavsumi (o'tgan yil shu davrlar) — `undefined` = tekshirilmadi. */
+  s?: Season,
 ): HealthFinding | null {
   if (cur.revenue <= 0 && base.revenue <= 0) return null;
   const now = netResult(cur);
@@ -366,16 +373,34 @@ export function judgeNetResult(
             ? `Asosiy sabab: chiqimlar ${formatSom(-worst.v)}ga oshdi`
             : `Asosiy sabab: kassa kamomadi ${formatSom(-worst.v)}ga oshdi`;
 
+  // Pasayish TUSHUMDAN bo'lsa mavsumni hisobga olamiz: qishda natija
+  // tushishi har yili bo'ladi. Zarar esa har doim jiddiy — u pul.
+  let severity: HealthSeverity =
+    loss || (drop ?? 0) >= PROFIT_DROP.crit ? 'critical' : 'warning';
+  let seasonFact = '';
+  if (worst.key === 'revenue' && s) {
+    if (s.known) {
+      seasonFact = lastYearText(s);
+      if (!loss && s.adjustedPct > -PROFIT_DROP.warn) {
+        severity = 'info';
+        seasonFact += ' — pasayish mavsumiy';
+      }
+    } else {
+      seasonFact = SEASON_UNKNOWN_TEXT;
+      if (!loss) severity = 'warning';
+    }
+  }
   return {
     id: 'net_result',
     area: 'money',
-    severity: loss || (drop ?? 0) >= PROFIT_DROP.crit ? 'critical' : 'warning',
+    severity,
     title: loss
       ? `${capital(w.current.label)} zarar bilan yakunlandi: ${formatSom(now)}`
       : `Sof natija ${drop}% kamaydi — ${formatSom(now)}, oldin ${formatSom(before)}`,
     facts: [
       `Tushum ${formatSom(cur.revenue)} − ish haqi ${formatSom(cur.labor)} − chiqimlar ${formatSom(cur.expenses)}${cur.cashShortage > 0 ? ` − kassa kamomadi ${formatSom(cur.cashShortage)}` : ''} = ${formatSom(now)}`,
       cause,
+      seasonFact,
       'Ish haqi — xodimlarga hisoblangani (to‘langan kuni emas)',
     ].filter(Boolean),
     action:
