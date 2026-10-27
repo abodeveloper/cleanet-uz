@@ -12150,6 +12150,10 @@ export const uzCyrl: TranslationSchema = {
       botWhen: { today: 'Бугун', tomorrow: 'Эртага', agree: 'оператор билан келишади' },
       andMore: '… ва яна {{count}} киши',
       healthFinding: {
+        payroll_overdue: 'Маош тўлов кунида берилмаган',
+        labor_share: 'Иш ҳақи тушумга нисбатан ошди',
+        expense_growth: 'Чиқимлар тушумдан тез ўсяпти',
+        net_result: 'Соф натижа пасайди',
         stuck_stage: 'Цехда буюмлар босқичда қотиб қолган',
         overdue_open: 'Муддати ўтган буюртмалар бор',
         late_completion: 'Буюртмалар кечикиб топширилмоқда',

@@ -12112,6 +12112,10 @@ export const en: TranslationSchema = {
       botWhen: { today: 'Today', tomorrow: 'Tomorrow', agree: 'will agree with the operator' },
       andMore: '… and {{count}} more',
       healthFinding: {
+        payroll_overdue: 'Wages not paid on payday',
+        labor_share: 'Wage share of revenue went up',
+        expense_growth: 'Expenses growing faster than revenue',
+        net_result: 'Net result went down',
         stuck_stage: 'Items stuck at a workshop stage',
         overdue_open: 'Overdue orders',
         late_completion: 'Orders delivered late',

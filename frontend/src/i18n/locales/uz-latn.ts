@@ -12185,6 +12185,10 @@ export const uzLatn = {
       botWhen: { today: 'Bugun', tomorrow: 'Ertaga', agree: 'operator bilan kelishadi' },
       andMore: '… va yana {{count}} kishi',
       healthFinding: {
+        payroll_overdue: 'Maosh to‘lov kunida berilmagan',
+        labor_share: 'Ish haqi tushumga nisbatan oshdi',
+        expense_growth: 'Chiqimlar tushumdan tez o‘syapti',
+        net_result: 'Sof natija pasaydi',
         stuck_stage: 'Sexda buyumlar bosqichda qotib qolgan',
         overdue_open: 'Muddati o‘tgan buyurtmalar bor',
         late_completion: 'Buyurtmalar kechikib topshirilyapti',

@@ -12121,6 +12121,10 @@ export const ru: TranslationSchema = {
       botWhen: { today: 'Сегодня', tomorrow: 'Завтра', agree: 'согласует с оператором' },
       andMore: '… и ещё {{count}} чел.',
       healthFinding: {
+        payroll_overdue: 'Зарплата не выдана в день выплаты',
+        labor_share: 'Доля зарплаты в выручке выросла',
+        expense_growth: 'Расходы растут быстрее выручки',
+        net_result: 'Чистый результат снизился',
         stuck_stage: 'Изделия застряли на этапе в цехе',
         overdue_open: 'Есть просроченные заказы',
         late_completion: 'Заказы сдаются с опозданием',

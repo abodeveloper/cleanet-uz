@@ -621,6 +621,10 @@ export const FINDING_DRILLDOWN: Record<string, string[]> = {
   cancellations: ['lapsed_customers'],
   revenue_trend: ['pnl_report', 'services_report'],
   cash_shortage: ['cash_close_history'],
+  // Pul — maosh ritmidagi tekshiruvlar (`money-health-rules.ts`).
+  labor_share: ['staff_performance', 'pnl_report'],
+  expense_growth: ['pnl_report'],
+  net_result: ['pnl_report', 'services_report'],
 };
 
 /** Jiddiylik tartibida, takrorsiz. */

@@ -212,11 +212,26 @@ bildirishnoma guardlari.
 «Qayerda kamchilik bor?» kabi savolga AI ilgari raqamsiz javob berardi:
 reja modeli «nechta/qancha» so'zini topmay ma'lumot so'ramas, mavjud
 tool'lar esa faqat jamlanma edi. Endi `business_health` tool'i
-(`ai-assistant/health/`): 15 ta tekshiruv (sex tiqilishi, kechikkan va'da,
+(`ai-assistant/health/`): 19 ta tekshiruv (sex tiqilishi, kechikkan va'da,
 qayta yuvish xodim kesimida, past baho, bekor qilish, savdo/tushum trendi,
 kassa kamomadi, xodim qo'lidagi pul, qarz, javobsiz pul navbatlari,
 yo'qotish ishlari, javobsiz bot so'rovlari) — har biri o'tgan 30 kun
 bilan SOLISHTIRILADI.
+**Pul — MAOSH RITMIDA** (`health/money-health-rules.ts`, sof): to'lov
+kunida berilmagan maosh (`payroll_overdue` — «Maosh berish»dagi
+«kechikkan» bilan AYNAN bir manba, `getPayday`), ish haqining tushumdagi
+ulushi o'sishi (`labor_share`, sababi bilan), chiqim tushumdan tez o'sishi
+(`expense_growth`, eng ko'p o'sgan turlari), sof natija pasayishi yoki
+zarar (`net_result`, ENG KATTA sababi — tushum/ish haqi/chiqim). Davr
+qotirilgan 30 kun EMAS — `payroll_settings.workPayoutRhythm`: haftalik va
+kunlik korxonada oxirgi 4 to'liq maosh haftasi (dushanba–yakshanba) ↔
+oldingi 4, oylikda o'tgan oy ↔ oldingi 3 oy o'rtachasi (`moneyWindows`).
+Bitta hafta EMAS — ijara/soliq oyda bir to'lanadi. Ish haqi xarajati —
+HISOBLANGAN (`getWorkforceValuation` → `earned`), muhrlangan `SALARY`
+chiqimi emas (davr yopilganda bir yo'la yoziladi va sakrardi); chiqimdan
+`SALARY` chiqariladi (ikki marta sanalmasin). Tushum yo'q davrda hukm yo'q.
+Uchala davr tekshiruvi bitta hisobni ulashadi, kun bo'yi keshlanadi.
+Guard: `health/money-health-rules.spec.ts`.
 - SQL — `business-health.service.ts`, HUKM (chegaralar) — sof
   `business-health-rules.ts`. Model faqat tushuntiradi va tartiblaydi;
   promptda «ro'yxatda yo'q muammo/raqam/ismni o'ylab topma» qoidasi.

@@ -12,6 +12,22 @@ import {
   resolveAllTimings,
 } from '../../../common/settings/timing-rules';
 import { OrderQueryService } from '../../orders/order-query.service';
+import { PayrollService } from '../../payroll/payroll.service';
+import { businessDateKey } from '../../../common/utils/business-time.util';
+import { businessDayEdge } from '../../../common/utils/date-range.util';
+import { expenseCategoryLabelUz } from '../../notifications/notification-actor';
+import { BusinessStatsService } from '../analytics/business-stats.service';
+import {
+  judgeExpenseGrowth,
+  judgeLaborShare,
+  judgeNetResult,
+  judgePayrollOverdue,
+  moneyWindows,
+  perPeriod,
+  type MoneyPeriod,
+  type MoneyWindow,
+  type MoneyWindows,
+} from './money-health-rules';
 import {
   HEALTH_AREAS_BY_ROLE,
   HEALTH_WINDOW_DAYS,
@@ -63,7 +79,20 @@ export class BusinessHealthService {
   constructor(
     @InjectDataSource() private readonly db: DataSource,
     private readonly orderQuery: OrderQueryService,
+    private readonly payroll: PayrollService,
+    private readonly stats: BusinessStatsService,
   ) {}
+
+  /**
+   * Pul davrlari (ish haqi, chiqim, sof natija) — uchala tekshiruv BITTA
+   * hisobni ulashadi. Davrlar TUGAGAN kunlardan, ya'ni kun ichida
+   * o'zgarmaydi: hisoblangan ish haqi og'ir (`computeEmployeePay`), soatlik
+   * tahlilda har safar qayta hisoblash keraksiz yuk bo'lardi.
+   */
+  private readonly moneyCache = new Map<
+    string,
+    { at: number; value: Promise<MoneyData> }
+  >();
 
   async run(role: UserRole): Promise<BusinessHealthReport> {
     const companyId = TenantContext.getCompanyId();
@@ -95,6 +124,7 @@ export class BusinessHealthService {
   }
 
   private checks(c: string, rules: HealthRules): Check[] {
+    const money = () => this.moneyData(c);
     return [
       { id: 'stuck_stage', area: 'workshop', run: () => this.stuckStages(c) },
       { id: 'overdue_open', area: 'workshop', run: () => this.overdueOpen(c) },
@@ -121,6 +151,40 @@ export class BusinessHealthService {
       { id: 'staff_cash', area: 'money', run: () => this.staffCash(c) },
       { id: 'debt', area: 'money', run: () => this.debt(c, rules) },
       { id: 'pending_money', area: 'money', run: () => this.pendingMoney(c) },
+      {
+        id: 'payroll_overdue',
+        area: 'money',
+        run: () => this.payrollOverdue(),
+      },
+      {
+        id: 'labor_share',
+        area: 'money',
+        run: async () => {
+          const m = await money();
+          return judgeLaborShare(m.cur, m.base, m.windows);
+        },
+      },
+      {
+        id: 'expense_growth',
+        area: 'money',
+        run: async () => {
+          const m = await money();
+          return judgeExpenseGrowth(
+            m.cur,
+            m.base,
+            m.windows,
+            expenseCategoryLabelUz,
+          );
+        },
+      },
+      {
+        id: 'net_result',
+        area: 'money',
+        run: async () => {
+          const m = await money();
+          return judgeNetResult(m.cur, m.base, m.windows);
+        },
+      },
       { id: 'losses', area: 'losses', run: () => this.losses(c) },
       {
         id: 'customer_queues',
@@ -524,4 +588,99 @@ export class BusinessHealthService {
       qualityCalls: this.n(r?.quality),
     });
   }
+
+  // ─── Pul: maosh ritmida ────────────────────────────────────────────────
+
+  /** «Maosh berish» sahifasidagi «kechikkan» bilan AYNAN bir manba. */
+  private async payrollOverdue() {
+    const day = await this.payroll.getPayday();
+    return judgePayrollOverdue(
+      day.rows
+        .filter((r) => r.overdue)
+        .map((r) => ({
+          name: r.workerName,
+          payable: this.n(r.payable),
+          missedDay: r.missedDay ?? null,
+          missedCount: r.missedCount ?? 0,
+        })),
+      day.date,
+    );
+  }
+
+  private moneyData(companyId: string): Promise<MoneyData> {
+    const key = `${companyId}:${businessDateKey(new Date())}`;
+    const hit = this.moneyCache.get(key);
+    if (hit && Date.now() - hit.at < MONEY_CACHE_MS) return hit.value;
+    // Kechagi kalitlar — keraksiz (kesh kun bo'yicha).
+    for (const [k, v] of this.moneyCache) {
+      if (Date.now() - v.at >= MONEY_CACHE_MS) this.moneyCache.delete(k);
+    }
+    const value = this.loadMoney(companyId);
+    // Xato keshda qolmasin — keyingi tahlil qayta urinsin.
+    value.catch(() => this.moneyCache.delete(key));
+    this.moneyCache.set(key, { at: Date.now(), value });
+    return value;
+  }
+
+  private async loadMoney(companyId: string): Promise<MoneyData> {
+    const settings = await this.payroll.getSettings();
+    const windows = moneyWindows(
+      settings.workPayoutRhythm,
+      businessDateKey(new Date()),
+    );
+    const [cur, base] = await Promise.all([
+      this.moneyPeriod(companyId, windows.current),
+      this.moneyPeriod(companyId, windows.previous),
+    ]);
+    return { windows, cur, base: perPeriod(base, windows.previousSpan) };
+  }
+
+  /**
+   * Bitta davrning pul tarkibi. Tushum — «Tahlil» bilan bir manba
+   * (`business_day_stats`), ish haqi — hisoblangan (`earned`), chiqim —
+   * tasdiqlangan, `SALARY` siz (u muhrlashda yoziladigan o'sha ish haqi —
+   * ikki marta sanalardi).
+   */
+  private async moneyPeriod(
+    companyId: string,
+    w: MoneyWindow,
+  ): Promise<MoneyPeriod> {
+    const from = businessDayEdge(w.from, 'start');
+    const to = businessDayEdge(w.to, 'end');
+    if (!from || !to) throw new Error('Davr noto‘g‘ri');
+    const [days, valuation, expenseRows, cash] = await Promise.all([
+      this.stats.range(companyId, w.from, w.to),
+      this.payroll.getWorkforceValuation(w.from, w.to),
+      this.db.query(
+        `SELECT category, COALESCE(SUM(amount), 0) AS total
+           FROM expenses
+          WHERE company_id = $1 AND status = 'approved'
+            AND category <> 'salary'
+            AND spent_at BETWEEN $2 AND $3
+          GROUP BY category`,
+        [companyId, from, to],
+      ) as Promise<{ category: string; total: string }[]>,
+      this.one<{ net: string } | undefined>(
+        `SELECT COALESCE(SUM(debit), 0) - COALESCE(SUM(credit), 0) AS net
+           FROM ledger_entries
+          WHERE company_id = $1 AND account = 'cash_over_short'
+            AND occurred_at BETWEEN $2 AND $3`,
+        [companyId, from, to],
+      ),
+    ]);
+    const byCategory: Record<string, number> = {};
+    for (const r of expenseRows) byCategory[r.category] = this.n(r.total);
+    return {
+      revenue: days.reduce((s, d) => s + this.n(d.revenue), 0),
+      labor: valuation.reduce((s, v) => s + this.n(v.earned), 0),
+      expenses: Object.values(byCategory).reduce((s, v) => s + v, 0),
+      cashShortage: Math.max(0, this.n(cash?.net)),
+      byCategory,
+    };
+  }
 }
+
+type MoneyData = { windows: MoneyWindows; cur: MoneyPeriod; base: MoneyPeriod };
+
+/** Pul davrlari keshi — tugagan kunlardan, kun ichida o'zgarmaydi. */
+const MONEY_CACHE_MS = 6 * 60 * 60 * 1000;

@@ -156,7 +156,9 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
     description:
       'Biznes salomatligi TEKSHIRUVI: sexdagi tiqilish, kechikkan va’dalar, qayta yuvish (xodim kesimida), ' +
       'past baho, bekor qilish, savdo/tushum trendi, kassa kamomadi, xodim qo‘lidagi pul, qarz, javobsiz ' +
-      'so‘rovlar, yo‘qotishlar — har biri o‘tgan 30 kun bilan solishtirilgan. «Qayerda kamchilik/muammo», ' +
+      'so‘rovlar, yo‘qotishlar — oldingi 30 kun bilan solishtirilgan; rahbarga yana pul MAOSH RITMIDA ' +
+      '(haftalik korxonada 4 hafta, oylikda oy): to‘lov kunida berilmagan maosh, ish haqining tushumdagi ' +
+      'ulushi, chiqim o‘sishi, sof natija (tushum − hisoblangan ish haqi − chiqim). «Qayerda kamchilik/muammo», ' +
       '«biznes qanday ketyapti», «tahlil qil», «nima yomon», «nimani yaxshilash kerak» savollariga — DOIM shu.',
     allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
   },
