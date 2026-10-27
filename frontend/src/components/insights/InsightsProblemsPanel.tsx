@@ -299,6 +299,17 @@ function ProblemRow({
               )}
             </div>
           )}
+          {!resolved && (
+            // Ikki tugmaning natijasi ko'rinmaydi (chat yon panelda, belgi
+            // ertalabki xabarda) — shuning uchun so'z bilan aytiladi.
+            <p className="text-xs text-muted-foreground">
+              {t(
+                finding.acknowledgedAt
+                  ? 'insights.finding.actionsHintSeen'
+                  : 'insights.finding.actionsHint',
+              )}
+            </p>
+          )}
         </div>
       )}
     </li>
