@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState } from 'react';
 import {
   Area,
   ComposedChart,
@@ -8,24 +8,24 @@ import {
   Tooltip,
   XAxis,
   YAxis,
-} from "recharts";
-import { TrendingUp } from "lucide-react";
-import { ChartCard } from "@/components/charts";
-import { CHART_PALETTE } from "@/components/charts/palette";
+} from 'recharts';
+import { TrendingUp } from 'lucide-react';
+import { ChartCard } from '@/components/charts';
+import { CHART_PALETTE } from '@/components/charts/palette';
 import {
   LoadingState,
   segmentTabsList,
   segmentTabsShell,
   segmentTabsTrigger,
-} from "@/components/common";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useFormatDate, useTranslation } from "@/i18n";
+} from '@/components/common';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useFormatDate, useTranslation } from '@/i18n';
 import {
   formatCompactNumber,
   formatMoney,
   formatNumber,
-} from "@/lib/number-format";
-import { cn } from "@/lib/utils";
+} from '@/lib/number-format';
+import { cn } from '@/lib/utils';
 import {
   TREND_FORECAST_DAYS,
   trendPoints,
@@ -34,10 +34,10 @@ import {
   type InsightsKpi,
   type TrendMetric,
   type TrendPoint,
-} from "@/modules/insights";
+} from '@/modules/insights';
 
-const ACTUAL = "#2a78d6";
-const PREVIOUS = "#a8a29e";
+const ACTUAL = '#2a78d6';
+const PREVIOUS = '#a8a29e';
 
 /** Kun yorlig'i o'qda: «25.10» — tilga bog'liq emas, qisqa. */
 const axisDay = (day: string) => `${day.slice(8, 10)}.${day.slice(5, 7)}`;
@@ -59,14 +59,14 @@ export function InsightsTrendCard({
   showMoney: boolean;
 }) {
   const { t } = useTranslation();
-  const [metric, setMetric] = useState<TrendMetric>("ordersCreated");
-  const active: TrendMetric = showMoney ? metric : "ordersCreated";
-  const money = active === "revenue";
+  const [metric, setMetric] = useState<TrendMetric>('ordersCreated');
+  const active: TrendMetric = showMoney ? metric : 'ordersCreated';
+  const money = active === 'revenue';
   const fc = forecast?.metrics.find((m) => m.metric === active);
   const fmt = (n: number) =>
     money
       ? formatMoney(n)
-      : t("insights.forecast.orders", { count: formatNumber(n) });
+      : t('insights.forecast.orders', { count: formatNumber(n) });
 
   const points = kpi
     ? trendPoints(kpi.days, kpi.previous.days, active, today, fc)
@@ -74,8 +74,8 @@ export function InsightsTrendCard({
 
   return (
     <ChartCard
-      title={t("insights.trend.title")}
-      subtitle={t("insights.trend.subtitle")}
+      title={t('insights.trend.title')}
+      subtitle={t('insights.trend.subtitle')}
     >
       {!kpi ? (
         <LoadingState />
@@ -93,10 +93,10 @@ export function InsightsTrendCard({
                       value="ordersCreated"
                       className={segmentTabsTrigger}
                     >
-                      {t("insights.forecast.metric.ordersCreated")}
+                      {t('insights.forecast.metric.ordersCreated')}
                     </TabsTrigger>
                     <TabsTrigger value="revenue" className={segmentTabsTrigger}>
-                      {t("insights.forecast.metric.revenue")}
+                      {t('insights.forecast.metric.revenue')}
                     </TabsTrigger>
                   </TabsList>
                 </div>
@@ -115,7 +115,7 @@ export function InsightsTrendCard({
               notEnough={
                 fc
                   ? null
-                  : t("insights.forecast.notEnough", {
+                  : t('insights.forecast.notEnough', {
                       days: forecast.historyDays,
                       weeks: Math.ceil(forecast.minDays / 7),
                     })
@@ -142,12 +142,12 @@ function TrendChart({
   if (points.length < 2) {
     return (
       <p className="py-10 text-center text-sm text-muted-foreground">
-        {t("insights.trend.empty")}
+        {t('insights.trend.empty')}
       </p>
     );
   }
   return (
-    <div className={cn(CHART_PALETTE, "h-60 w-full sm:h-72")}>
+    <div className={cn(CHART_PALETTE, 'h-60 w-full sm:h-72')}>
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart
           data={points}
@@ -161,14 +161,14 @@ function TrendChart({
           <XAxis
             dataKey="day"
             tickFormatter={axisDay}
-            tick={{ fontSize: 11, fill: "var(--chart-axis)" }}
+            tick={{ fontSize: 11, fill: 'var(--chart-axis)' }}
             axisLine={false}
             tickLine={false}
             minTickGap={24}
             dy={6}
           />
           <YAxis
-            tick={{ fontSize: 11, fill: "var(--chart-axis)" }}
+            tick={{ fontSize: 11, fill: 'var(--chart-axis)' }}
             axisLine={false}
             tickLine={false}
             width={money ? 52 : 32}
@@ -176,11 +176,11 @@ function TrendChart({
             tickFormatter={(n: number) => formatCompactNumber(n, locale)}
           />
           <Tooltip
-            cursor={{ stroke: "var(--chart-grid)", strokeWidth: 1 }}
+            cursor={{ stroke: 'var(--chart-grid)', strokeWidth: 1 }}
             wrapperStyle={{
               zIndex: 50,
-              outline: "none",
-              pointerEvents: "none",
+              outline: 'none',
+              pointerEvents: 'none',
             }}
             content={({ active, payload }) => {
               const p = payload?.[0]?.payload as TrendPoint | undefined;
@@ -196,12 +196,12 @@ function TrendChart({
                       <TipRow
                         color={ACTUAL}
                         dashed
-                        label={t("insights.trend.forecast")}
+                        label={t('insights.trend.forecast')}
                         value={fmt(p.forecast!)}
                       />
                       {p.band && (
                         <p className="mt-0.5 text-[11px] tabular-nums text-muted-foreground">
-                          {t("insights.trend.bandTip", {
+                          {t('insights.trend.bandTip', {
                             low: formatNumber(p.band[0]),
                             high: formatNumber(p.band[1]),
                           })}
@@ -213,7 +213,7 @@ function TrendChart({
                       {p.actual != null && (
                         <TipRow
                           color={ACTUAL}
-                          label={t("insights.trend.current")}
+                          label={t('insights.trend.current')}
                           value={fmt(p.actual)}
                         />
                       )}
@@ -221,7 +221,7 @@ function TrendChart({
                         <TipRow
                           color={PREVIOUS}
                           dashed
-                          label={t("insights.trend.previous")}
+                          label={t('insights.trend.previous')}
                           value={fmt(p.previous)}
                         />
                       )}
@@ -263,7 +263,7 @@ function TrendChart({
             activeDot={{
               r: 4,
               strokeWidth: 2,
-              stroke: "var(--color-card, #fff)",
+              stroke: 'var(--color-card, #fff)',
             }}
             isAnimationActive={false}
           />
@@ -291,7 +291,7 @@ function TipRow({
           className="h-0 w-3 border-t-2"
           style={{
             borderColor: color,
-            borderTopStyle: dashed ? "dashed" : "solid",
+            borderTopStyle: dashed ? 'dashed' : 'solid',
           }}
         />
         {label}
@@ -316,14 +316,14 @@ function Legend({ hasForecast }: { hasForecast: boolean }) {
           className="h-0 w-4 border-t-[2.5px]"
           style={{ borderColor: ACTUAL }}
         />,
-        t("insights.trend.current"),
+        t('insights.trend.current'),
       )}
       {item(
         <span
           className="h-0 w-4 border-t-2 border-dashed"
           style={{ borderColor: PREVIOUS }}
         />,
-        t("insights.trend.previous"),
+        t('insights.trend.previous'),
       )}
       {hasForecast &&
         item(
@@ -331,7 +331,7 @@ function Legend({ hasForecast }: { hasForecast: boolean }) {
             className="h-2.5 w-4 rounded-sm"
             style={{ background: `${ACTUAL}26` }}
           />,
-          t("insights.trend.forecastLegend", { days: TREND_FORECAST_DAYS }),
+          t('insights.trend.forecastLegend', { days: TREND_FORECAST_DAYS }),
         )}
     </div>
   );
@@ -366,7 +366,7 @@ function ForecastStrip({
   const value = (n: number) =>
     money
       ? formatMoney(n)
-      : t("insights.forecast.orders", { count: formatNumber(n) });
+      : t('insights.forecast.orders', { count: formatNumber(n) });
   const range = (r: ForecastRange) =>
     money
       ? `${formatCompactNumber(r.low, locale)} – ${formatCompactNumber(r.high, locale)}`
@@ -375,10 +375,10 @@ function ForecastStrip({
     <div className="rounded-lg bg-muted/40 px-3 py-2.5">
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="mt-0.5 text-lg font-semibold tabular-nums">
-        {t("insights.forecast.about", { value: value(r.value) })}
+        {t('insights.forecast.about', { value: value(r.value) })}
       </p>
       <p className="text-xs tabular-nums text-muted-foreground">
-        {t("insights.trend.rangeLine", {
+        {t('insights.trend.rangeLine', {
           range: range(r),
           actual: value(last),
         })}
@@ -387,8 +387,8 @@ function ForecastStrip({
   );
   return (
     <div className="grid gap-2 sm:grid-cols-2">
-      {cell(t("insights.forecast.next7"), range7, last7 ?? 0)}
-      {cell(t("insights.forecast.next30"), range30, last30 ?? 0)}
+      {cell(t('insights.forecast.next7'), range7, last7 ?? 0)}
+      {cell(t('insights.forecast.next30'), range30, last30 ?? 0)}
     </div>
   );
 }

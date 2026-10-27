@@ -151,7 +151,9 @@ chizig'iga kirmaydi — prognoz bugundan (`trendPoints`); 4) qolganlari
 ixcham ro'yxat. KPI javobida `days` va `previous.days`, prognozda
 `daily` (kunlik 80% oraliq, `forecast().day`). Alohida prognoz kartasi
 yo'q. Bosh sahifadagi blok (`InsightsSummaryCard`,
-rahbar va menejer dashboard'i) faqat muammo bo'lsa chiziladi. Sof qatlam
+rahbar va menejer dashboard'i) faqat muammo bo'lsa chiziladi va panelning
+QISQA nusxasi (bir xil ranglar va tugma nomi — `insight-findings.ts`):
+eng muhim 3 ta, butun qator havola (telefonda tugma sig'maydi). Sof qatlam
 `modules/insights` (web va mobil ulashadi). Topilma matni (sarlavha,
 dalillar) server o'zbekcha yozadi — boshqa tilda ham o'zbekcha ko'rinadi;
 tarjima kerak bo'lsa `notif.fmt.healthFinding` naqshi bilan kod yuborish

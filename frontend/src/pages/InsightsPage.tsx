@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState } from 'react';
 import {
   Banknote,
   BarChart3,
@@ -15,7 +15,7 @@ import {
   Timer,
   UserPlus,
   XCircle,
-} from "lucide-react";
+} from 'lucide-react';
 import {
   LoadingState,
   PageHeader,
@@ -23,20 +23,20 @@ import {
   segmentTabsList,
   segmentTabsShell,
   segmentTabsTrigger,
-} from "@/components/common";
-import { ChangePill } from "@/components/insights/ChangePill";
-import { HealthRulesDialog } from "@/components/insights/HealthRulesDialog";
-import { InsightsProblemsPanel } from "@/components/insights/InsightsProblemsPanel";
-import { InsightsTrendCard } from "@/components/insights/InsightsTrendCard";
-import { Sparkline } from "@/components/insights/Sparkline";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useUrlTabs } from "@/hooks/useUrlTabs";
-import { useTranslation } from "@/i18n";
-import { businessTodayYmd } from "@/lib/resolve-date-range";
-import { formatMoney, formatNumber } from "@/lib/number-format";
-import { MetricCard, type MetricTone } from "@/pages/dashboard/_components";
+} from '@/components/common';
+import { ChangePill } from '@/components/insights/ChangePill';
+import { HealthRulesDialog } from '@/components/insights/HealthRulesDialog';
+import { InsightsProblemsPanel } from '@/components/insights/InsightsProblemsPanel';
+import { InsightsTrendCard } from '@/components/insights/InsightsTrendCard';
+import { Sparkline } from '@/components/insights/Sparkline';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useUrlTabs } from '@/hooks/useUrlTabs';
+import { useTranslation } from '@/i18n';
+import { businessTodayYmd } from '@/lib/resolve-date-range';
+import { formatMoney, formatNumber } from '@/lib/number-format';
+import { MetricCard, type MetricTone } from '@/pages/dashboard/_components';
 import {
   sparkSeries,
   type InsightDay,
@@ -44,16 +44,16 @@ import {
   type SparkMetric,
   useInsightsForecast,
   useInsightsKpi,
-} from "@/modules/insights";
-import { useAuthStore } from "@/stores/auth-store";
-import { useAssistantUiStore } from "@/stores/assistant-ui-store";
+} from '@/modules/insights';
+import { useAuthStore } from '@/stores/auth-store';
+import { useAssistantUiStore } from '@/stores/assistant-ui-store';
 
-const PERIODS = ["7", "30", "90"] as const;
+const PERIODS = ['7', '30', '90'] as const;
 type Period = (typeof PERIODS)[number];
 
 /** Kalendar kunini suradi (`YYYY-MM-DD`, mintaqasiz — faqat sana). */
 function shiftYmd(day: string, delta: number): string {
-  const [y, m, d] = day.split("-").map(Number);
+  const [y, m, d] = day.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
 }
 
@@ -68,9 +68,9 @@ function shiftYmd(day: string, delta: number): string {
 export function InsightsPage() {
   const { t } = useTranslation();
   const role = useAuthStore((s) => s.user?.role);
-  const isOwner = role === "company_admin";
+  const isOwner = role === 'company_admin';
   const openChat = useAssistantUiStore((s) => s.openChat);
-  const [period, setPeriod] = useUrlTabs<Period>("period", PERIODS, "30");
+  const [period, setPeriod] = useUrlTabs<Period>('period', PERIODS, '30');
   const [rulesOpen, setRulesOpen] = useState(false);
 
   const today = businessTodayYmd();
@@ -81,8 +81,8 @@ export function InsightsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title={t("insights.title")}
-        description={t("insights.description")}
+        title={t('insights.title')}
+        description={t('insights.description')}
         icon={Lightbulb}
         showHelp={false}
         action={
@@ -93,14 +93,14 @@ export function InsightsPage() {
               onClick={() => setRulesOpen(true)}
             >
               <SlidersHorizontal className="size-4" />
-              {t("insights.rules.button")}
+              {t('insights.rules.button')}
             </Button>
             <Button
               type="button"
-              onClick={() => openChat(t("assistant.healthPrompt"))}
+              onClick={() => openChat(t('assistant.healthPrompt'))}
             >
               <Sparkles className="size-4" />
-              {t("insights.askAi")}
+              {t('insights.askAi')}
             </Button>
           </div>
         }
@@ -108,17 +108,17 @@ export function InsightsPage() {
 
       <InsightsProblemsPanel
         onAsk={(f) =>
-          openChat(t("insights.finding.askPrompt", { title: f.title }))
+          openChat(t('insights.finding.askPrompt', { title: f.title }))
         }
       />
 
       <div className="flex flex-wrap items-end justify-between gap-2 pt-1">
         <div>
           <h2 className="text-base font-semibold">
-            {t("insights.metrics.title")}
+            {t('insights.metrics.title')}
           </h2>
           <p className="text-sm text-muted-foreground">
-            {t("insights.verdict.sub", { days: period })}
+            {t('insights.verdict.sub', { days: period })}
           </p>
         </div>
         <Tabs value={period} onValueChange={(v) => setPeriod(v as Period)}>
@@ -126,7 +126,7 @@ export function InsightsPage() {
             <TabsList className={segmentTabsList}>
               {PERIODS.map((p) => (
                 <TabsTrigger key={p} value={p} className={segmentTabsTrigger}>
-                  {t("insights.period.days", { days: p })}
+                  {t('insights.period.days', { days: p })}
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -171,19 +171,19 @@ export function InsightsPage() {
   );
 }
 
-type T = ReturnType<typeof useTranslation>["t"];
+type T = ReturnType<typeof useTranslation>['t'];
 
 function hoursText(t: T, hours: number): string {
   if (hours < 24)
-    return t("insights.units.hours", { hours: Math.round(hours) });
+    return t('insights.units.hours', { hours: Math.round(hours) });
   const days = Math.floor(hours / 24);
   const rest = Math.round(hours - days * 24);
   return rest > 0
-    ? t("insights.units.daysHours", { days, hours: rest })
-    : t("insights.units.days", { days });
+    ? t('insights.units.daysHours', { days, hours: rest })
+    : t('insights.units.days', { days });
 }
 
-const pct = (v: number | null) => (v == null ? "—" : `${formatNumber(v)}%`);
+const pct = (v: number | null) => (v == null ? '—' : `${formatNumber(v)}%`);
 
 type Metric = {
   key: string;
@@ -217,22 +217,22 @@ function PrimaryMetrics({
   const cards: Metric[] = [
     showMoney && cur.revenue != null
       ? {
-          key: "revenue",
-          label: t("insights.metrics.revenue"),
+          key: 'revenue',
+          label: t('insights.metrics.revenue'),
           value: formatMoney(cur.revenue),
           icon: Banknote,
-          tone: "green",
+          tone: 'green',
           change: (
             <ChangePill cur={cur.revenue} prev={prev.revenue} higherIsBetter />
           ),
-          spark: "revenue",
+          spark: 'revenue',
         }
       : {
-          key: "created",
-          label: t("insights.metrics.ordersCreated"),
+          key: 'created',
+          label: t('insights.metrics.ordersCreated'),
           value: formatNumber(cur.ordersCreated),
           icon: Inbox,
-          tone: "green",
+          tone: 'green',
           change: (
             <ChangePill
               cur={cur.ordersCreated}
@@ -240,14 +240,14 @@ function PrimaryMetrics({
               higherIsBetter
             />
           ),
-          spark: "ordersCreated",
+          spark: 'ordersCreated',
         },
     {
-      key: "completed",
-      label: t("insights.metrics.ordersCompleted"),
+      key: 'completed',
+      label: t('insights.metrics.ordersCompleted'),
       value: formatNumber(cur.ordersCompleted),
       icon: CheckCircle2,
-      tone: "blue",
+      tone: 'blue',
       change: (
         <ChangePill
           cur={cur.ordersCompleted}
@@ -255,14 +255,14 @@ function PrimaryMetrics({
           higherIsBetter
         />
       ),
-      spark: "ordersCompleted",
+      spark: 'ordersCompleted',
     },
     {
-      key: "onTime",
-      label: t("insights.metrics.onTime"),
+      key: 'onTime',
+      label: t('insights.metrics.onTime'),
       value: pct(cur.onTimePct),
       icon: Clock,
-      tone: "teal",
+      tone: 'teal',
       change: (
         <ChangePill
           cur={cur.onTimePct}
@@ -271,14 +271,14 @@ function PrimaryMetrics({
           kind="points"
         />
       ),
-      spark: "onTime",
+      spark: 'onTime',
     },
     {
-      key: "rewash",
-      label: t("insights.metrics.rewash"),
+      key: 'rewash',
+      label: t('insights.metrics.rewash'),
       value: pct(cur.rewashPct),
       icon: RefreshCcw,
-      tone: "amber",
+      tone: 'amber',
       change: (
         <ChangePill
           cur={cur.rewashPct}
@@ -287,7 +287,7 @@ function PrimaryMetrics({
           kind="points"
         />
       ),
-      spark: "rewash",
+      spark: 'rewash',
     },
   ];
 
@@ -334,11 +334,11 @@ function SecondaryMetrics({
     ...(showMoney
       ? [
           {
-            key: "created",
-            label: t("insights.metrics.ordersCreated"),
+            key: 'created',
+            label: t('insights.metrics.ordersCreated'),
             value: formatNumber(cur.ordersCreated),
             icon: Inbox,
-            tone: "green" as const,
+            tone: 'green' as const,
             change: (
               <ChangePill
                 cur={cur.ordersCreated}
@@ -350,21 +350,21 @@ function SecondaryMetrics({
         ]
       : []),
     {
-      key: "avgCheck",
-      label: t("insights.metrics.avgCheck"),
-      value: cur.avgCheck == null ? "—" : formatMoney(cur.avgCheck),
+      key: 'avgCheck',
+      label: t('insights.metrics.avgCheck'),
+      value: cur.avgCheck == null ? '—' : formatMoney(cur.avgCheck),
       icon: Receipt,
-      tone: "violet",
+      tone: 'violet',
       change: (
         <ChangePill cur={cur.avgCheck} prev={prev.avgCheck} higherIsBetter />
       ),
     },
     {
-      key: "lead",
-      label: t("insights.metrics.leadTime"),
-      value: cur.leadHoursAvg == null ? "—" : hoursText(t, cur.leadHoursAvg),
+      key: 'lead',
+      label: t('insights.metrics.leadTime'),
+      value: cur.leadHoursAvg == null ? '—' : hoursText(t, cur.leadHoursAvg),
       icon: Timer,
-      tone: "default",
+      tone: 'default',
       change: (
         <ChangePill
           cur={cur.leadHoursAvg}
@@ -374,11 +374,11 @@ function SecondaryMetrics({
       ),
     },
     {
-      key: "cancel",
-      label: t("insights.metrics.cancel"),
+      key: 'cancel',
+      label: t('insights.metrics.cancel'),
       value: pct(cur.cancelPct),
       icon: XCircle,
-      tone: "red",
+      tone: 'red',
       change: (
         <ChangePill
           cur={cur.cancelPct}
@@ -389,11 +389,11 @@ function SecondaryMetrics({
       ),
     },
     {
-      key: "returning",
-      label: t("insights.metrics.returning"),
+      key: 'returning',
+      label: t('insights.metrics.returning'),
       value: pct(cur.returningPct),
       icon: Repeat,
-      tone: "green",
+      tone: 'green',
       change: (
         <ChangePill
           cur={cur.returningPct}
@@ -404,11 +404,11 @@ function SecondaryMetrics({
       ),
     },
     {
-      key: "newCustomers",
-      label: t("insights.metrics.newCustomers"),
+      key: 'newCustomers',
+      label: t('insights.metrics.newCustomers'),
       value: formatNumber(cur.newCustomers),
       icon: UserPlus,
-      tone: "blue",
+      tone: 'blue',
       change: (
         <ChangePill
           cur={cur.newCustomers}
@@ -418,11 +418,11 @@ function SecondaryMetrics({
       ),
     },
     {
-      key: "area",
-      label: t("insights.metrics.areaWashed"),
-      value: t("insights.units.sqm", { value: formatNumber(cur.areaWashed) }),
+      key: 'area',
+      label: t('insights.metrics.areaWashed'),
+      value: t('insights.units.sqm', { value: formatNumber(cur.areaWashed) }),
       icon: Ruler,
-      tone: "teal",
+      tone: 'teal',
       change: (
         <ChangePill
           cur={cur.areaWashed}
@@ -435,7 +435,7 @@ function SecondaryMetrics({
 
   return (
     <Card>
-      <SectionHeader icon={BarChart3} title={t("insights.metrics.more")} />
+      <SectionHeader icon={BarChart3} title={t('insights.metrics.more')} />
       <CardContent className="pt-0">
         <ul className="grid gap-x-8 sm:grid-cols-2">
           {rows.map((r) => (

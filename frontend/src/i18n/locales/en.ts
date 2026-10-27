@@ -1165,7 +1165,8 @@ export const en: TranslationSchema = {
       askPrompt: '“{{title}}” — what causes this problem and what should I do? Explain with numbers.',
     },
     summary: {
-      more: 'Details',
+      sub: 'Refreshed hourly — each one is resolved on its own page',
+      more: 'Insights',
       andMore: '{{count}} more on the Insights page',
     },
   },

@@ -69,7 +69,13 @@ export function trendPoints(
   return points;
 }
 
-export type SparkMetric = 'revenue' | 'ordersCompleted' | 'onTime' | 'rewash' | 'cancel' | 'ordersCreated';
+export type SparkMetric =
+  | 'revenue'
+  | 'ordersCompleted'
+  | 'onTime'
+  | 'rewash'
+  | 'cancel'
+  | 'ordersCreated';
 
 /**
  * Kartadagi kichik chiziq uchun kunlik qatorlar. Foizda namuna yo'q kun
@@ -95,7 +101,9 @@ export function sparkSeries(
             ? (d.onTimeCompleted / d.promisedCompleted) * 100
             : null;
         case 'rewash':
-          return d.itemsWashed > 0 ? (d.rewashItems / d.itemsWashed) * 100 : null;
+          return d.itemsWashed > 0
+            ? (d.rewashItems / d.itemsWashed) * 100
+            : null;
         case 'cancel':
           return d.ordersCreated > 0
             ? (d.ordersCancelled / d.ordersCreated) * 100

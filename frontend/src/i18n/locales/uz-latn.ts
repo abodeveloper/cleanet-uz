@@ -1163,7 +1163,8 @@ export const uzLatn = {
       askPrompt: '«{{title}}» — bu muammoning sababi nima va nima qilishim kerak? Raqamlar bilan tushuntir.',
     },
     summary: {
-      more: 'Batafsil',
+      sub: 'Har soatda yangilanadi — har biri o‘z sahifasida hal qilinadi',
+      more: 'Tahlil',
       andMore: 'Yana {{count}} ta — «Tahlil» sahifasida',
     },
   },
