@@ -86,6 +86,10 @@ export const uzLatn = {
     poolEmpty: "Navbat bo‘sh — hamma buyurtma haydovchilarda",
     freeStatus: "Bo‘sh — buyurtmasi yo‘q",
     toCustomer: "Mashinadan shu mijozgacha — yo‘l bo‘ylab",
+    stopHeading: "Hozir",
+    stopAtCustomer: "Mijoz oldida",
+    stopNext: "Keyin: {{orders}}",
+    stopInVan: "Mashinada: {{orders}}",
     etaIndependentHint:
       "Har raqam — hozirgi joydan shu mijozgacha. Ketma-ket marshrut emas.",
     legendPerson: "Haydovchi (telefon orqali)",
@@ -1503,6 +1507,7 @@ export const uzLatn = {
       attention: {
         card: {
           overdue: "Muddati {{duration}} o'tdi",
+          enRoute: "{{duration}}dan beri yo'lda — mijozga yetib bormadi",
           inVanPickup: "Uzoq turibdi — sexga topshirilmagan",
           inVanDelivery: "Uzoq turibdi — yetkazishga chiqilmagan",
           handedOver: "Uzoq turibdi — sex hali qabul qilmagan",
@@ -1526,6 +1531,9 @@ export const uzLatn = {
         },
         driver_overdue: {
           detail: "{{phase}} {{duration}} kechikdi · Haydovchi: {{driver}}",
+        },
+        stuck_en_route: {
+          detail: "{{phase}}: {{duration}}dan beri yo'lda, mijozga yetib kelmadi · Haydovchi: {{driver}}",
         },
         stuck_in_van: {
           detailPickup: "{{duration}}dan beri mashinada, sexga topshirilmagan · Haydovchi: {{driver}}",
@@ -7670,6 +7678,7 @@ export const uzLatn = {
       taskStatus: {
         pickupPending: 'Olib kelish kutilmoqda',
         pickupEnRoute: 'Olib kelish — yo\'lda',
+        pickupAtCustomer: 'Olib kelish — mijoz oldida',
         pickupInVan: 'Olib kelish — mashinada',
         pickupPendingIntake: 'Sexda qabul qilinmoqda',
         pickupAccepted: 'Qabul qilindi',
@@ -7678,6 +7687,7 @@ export const uzLatn = {
         deliveryInVan: 'Yetkazish — mashinada',
         deliveryScheduled: 'Yetkazish rejalashtirilgan',
         deliveryEnRoute: 'Yetkazish — yo\'lda',
+        deliveryAtCustomer: 'Yetkazish — mijoz oldida',
         deliveryDone: 'Mijozga yetkazilgan',
       },
       deliveredPendingTitle: 'Buyurtma yetkazildi',
@@ -8173,6 +8183,7 @@ export const uzLatn = {
       completePickup: 'Sexga topshirish',
       loadPickupInVan: 'Mashinaga oldim',
       markArrived: 'Yetib keldim',
+      savePickupItemsHint: 'Har qatorda xizmatni tanlang — keyin saqlanadi',
       arrivedSavedPickup: 'Yetib kelganingiz qayd etildi',
       arrivedSavedDelivery: 'Yetib kelganingiz qayd etildi — mijozga xabar yuborildi',
       arrivedSavedFar: 'Qayd etildi, lekin siz mijoz nuqtasidan {{distance}} uzoqdasiz',
@@ -8343,6 +8354,7 @@ export const uzLatn = {
       elapsedDeliveryAssignedTitle: 'Menga biriktirilgan',
       elapsedDeliveryInVanTitle: 'Mashinada',
       elapsedEnRouteTitle: 'Yo‘lda',
+      elapsedAtCustomerTitle: 'Mijoz oldida',
       elapsedGenericTitle: 'O‘tgan vaqt',
       untilPickup: 'Olib kelishgacha {{time}}',
       untilDelivery: 'Yetkazishgacha {{time}}',
@@ -10541,6 +10553,11 @@ export const uzLatn = {
             hint: 'Bir bosqichda shuncha daqiqa qotib qolsa — ogohlantirish.',
             unit: 'daqiqa',
           },
+          logistics_en_route_minutes: {
+            label: "Mijozga yetib bormadi",
+            hint: "Haydovchi yo'lga chiqqanidan beri shuncha daqiqada mijozga yetib kelmasa («Yetib keldim» bosilmagan) — Logistikada diqqat bandi.",
+            unit: "daqiqa",
+          },
           logistics_in_van_minutes: {
             label: "Mashinada turib qolishi",
             hint: "Gilam mashinada shuncha daqiqa tursa (sexga topshirilmagan yoki yetkazishga chiqilmagan) — Logistikada diqqat bandi.",
@@ -11501,6 +11518,11 @@ export const uzLatn = {
         text: 'Haydovchidagi kechikkan vazifa',
         who: 'Operator, menejer va rahbar',
         when: 'Biriktirilgan haydovchining vazifasi muddatidan o‘tganda',
+      },
+      logistics_stuck_en_route: {
+        text: 'Haydovchi mijozga yetib bormadi',
+        who: 'Operator, menejer va rahbar',
+        when: 'Yo‘lga chiqqanidan beri korxona sozlagan muddatda yetib kelmasa',
       },
       logistics_stuck_in_van: {
         text: 'Buyurtma mashinada tiqilib qoldi',
@@ -12471,6 +12493,7 @@ export const uzLatn = {
     logistics_unassigned_overdue: { title: 'Haydovchisiz kechikdi — #{{n}}', body: '{{phase}} {{duration}} kechikdi — haydovchi tayinlanmagan · Mijoz: {{customer}}' },
     logistics_absent_holds: { title: '{{driver}} ishda emas — qo‘lida buyurtma bor', body: 'Unda turibdi: {{orders}}' },
     logistics_driver_overdue: { title: 'Kechikkan vazifa — #{{n}}', body: '{{phase}} {{duration}} kechikdi · Haydovchi: {{driver}}' },
+    logistics_stuck_en_route: { title: 'Mijozga yetib bormadi — #{{n}}', body: '{{phase}}: {{duration}}dan beri yo‘lda · Haydovchi: {{driver}}' },
     logistics_stuck_in_van: { title: 'Mashinada tiqilib qoldi — #{{n}}', body: '{{duration}}dan beri mashinada · Haydovchi: {{driver}}' },
     logistics_stuck_handover: { title: 'Topshirish kutmoqda — #{{n}}', body: '{{duration}}dan beri kutmoqda · Haydovchi: {{driver}}' },
     logistics_signal_lost: { title: '{{driver}} — joy kelmayapti', body: 'Gilam qo‘lida, {{duration}}dan beri signal yo‘q' },

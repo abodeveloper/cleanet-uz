@@ -1436,6 +1436,28 @@ describe('Logistika', () => {
     expect(row.workshopReleasedAt).not.toBeNull();
   });
 
+  it('haydovchida bir vaqtda bitta «Yo‘lda» — ikkinchisi birinchisi mashinaga olingach', async () => {
+    const first = await newOrder([{ area: 4 }]);
+    const second = await newOrder([{ area: 4 }]);
+    for (const id of [first, second]) {
+      await ds
+        .getRepository(Order)
+        .update(id, { status: OrderLifecycleStatus.PENDING, driverId: DRIVER_ID });
+    }
+    await asUser(driver, () => intake.confirmEnRoute(first, driver));
+    await expect(
+      asUser(driver, () => intake.confirmEnRoute(second, driver)),
+    ).rejects.toThrow(/#\d+/);
+    expect((await readOrder(second)).status).toBe(OrderLifecycleStatus.PENDING);
+
+    // Birinchi mijozdan gilam olindi — endi keyingisiga yo'l.
+    await ds.getRepository(Order).update(first, { pickupInVanAt: new Date() });
+    await asUser(driver, () => intake.confirmEnRoute(second, driver));
+    expect((await readOrder(second)).status).toBe(
+      OrderLifecycleStatus.IN_TRANSIT,
+    );
+  });
+
   it('haydovchi bo‘lmagan odamga olib kelish tayinlanmaydi', async () => {
     const id = await newOrder([{ area: 4 }]);
     await expect(

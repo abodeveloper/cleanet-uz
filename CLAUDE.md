@@ -4700,6 +4700,28 @@ nuqtasi bo'lmasa natija ham yo'q.
   Mijozga Telegram «Haydovchi yetib keldi» FAQAT yetkazishda va faqat jonli
   (`!late`) — olib ketishda mijoz uyda kutib turibdi, kechikkan xabar esa
   yolg'on bo'lardi (foydalanuvchi bilan kelishilgan).
+- **Haydovchi QADAMLARI — Tookan/Onfleet naqshi** (foydalanuvchi «hamma narsa
+  birdan chiqadi» deb rad etgan karta o'rniga). Qoida BITTA sof funksiyada —
+  `frontend/src/modules/orders/utils/driver-stop.ts` → `driverStopState`
+  (web va mobil): «Yo'lda» → (Yetib keldim) → «Mijoz oldida». «Yo'lda» da
+  YAGONA asosiy tugma «Yetib keldim»; buyum formasi, to'lov, «Tezkorga
+  o'tkazish» faqat yetib kelgach. «Yetib keldi» = tugma YOKI joydan
+  tasdiqlangan tashrif (`visitArrivedAt` — taxta, «Diqqat», vazifalar BIR
+  qoida). Server eshikdagi amalni yetib kelmaganlikka rad ETMAYDI — eski
+  mobil ilova to'xtab qolmasin; qadam ekranda. Olib ketishda buyum yozilgan
+  bo'lsa ham «yetib kelgan» (yarim yo'ldagi ish to'xtamasin).
+- **Bir vaqtda BITTA faol manzil** (Onfleet: boshlangan vazifa tugamaguncha
+  boshqasi boshlanmaydi) — `OrderSupportService.assertNoOtherActiveStop`
+  (`confirmEnRoute` va `startDelivery`, haydovchi bo'yicha qulf). Faol =
+  olib ketishda «Yo'lda» (mashinaga olinmagan), yetkazishda yo'lga
+  chiqilgan (qaytarilgani emas). Keyingisini haydovchi O'ZI tanlaydi.
+  Shundan dispetcher xaritasida «Hozir: #7 · 7 daqiqa / Mijoz oldida»,
+  «Keyin: #4, #3» (`driverStopPlan`), chiziq faqat hozirgi manzilga;
+  qoidadan oldingi bir nechta «Yo'lda» bo'lsa tizim tanlamaydi.
+- **«Mijozga yetib bormadi»** (`stuck_en_route`, `logistics_en_route_minutes`,
+  standart 120, sozlanadi — Tookan kechikish ogohlantirishi kabi): yo'lga
+  chiqqanidan beri yetib kelmagan. Ilgari «Yo'lda» faqat kelishilgan vaqt
+  o'tganda signal berardi — vaqtsiz buyurtma 17 soat «yo'lda» turgan.
 - **«Yetib keldim» tugmasi — Yandex/kuryer naqshi** (`OrderVisitService.markArrived`,
   `POST /driver-tracking/orders/:id/arrived`, web va mobil haydovchi kartasi,
   umumiy hook `useMarkArrived`). Haydovchi bosadi — hodisa (`source: 'button'`)

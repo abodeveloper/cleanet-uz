@@ -27,7 +27,9 @@ export type ElapsedContext =
   | 'pickup_assigned'
   | 'delivery_assigned'
   | 'delivery_in_van'
-  | 'en_route';
+  | 'en_route'
+  /** Haydovchi mijoz eshigida — «Yetib keldim» dan beri. */
+  | 'at_customer';
 
 function completedLabelKey(context: ElapsedContext): string {
   switch (context) {
@@ -103,6 +105,8 @@ export function elapsedTitleKey(context: ElapsedContext): string {
       return 'tasks.timing.elapsedDeliveryInVanTitle';
     case 'en_route':
       return 'tasks.timing.elapsedEnRouteTitle';
+    case 'at_customer':
+      return 'tasks.timing.elapsedAtCustomerTitle';
     default:
       return 'tasks.timing.elapsedGenericTitle';
   }

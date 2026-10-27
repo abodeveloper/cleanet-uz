@@ -29,6 +29,7 @@ export function logisticsAttentionClaimKey(item: AttentionItem): string | null {
         : null;
     case 'unassigned_overdue':
     case 'driver_overdue':
+    case 'stuck_en_route':
     case 'stuck_in_van':
     case 'stuck_handover':
     case 'missing_coords':
@@ -98,6 +99,13 @@ export function buildLogisticsAttentionNotification(
         ...base,
         title: `Kechikkan vazifa — #${n}`,
         body: `${phase} ${duration} kechikdi · Haydovchi: ${driver}`,
+      };
+    case 'stuck_en_route':
+      if (n == null || !duration || !driver || !phase) return null;
+      return {
+        ...base,
+        title: `Mijozga yetib bormadi — #${n}`,
+        body: `${phase}: ${duration}dan beri yo‘lda · Haydovchi: ${driver}`,
       };
     case 'stuck_in_van':
       if (n == null || !duration || !driver || !item.phase) return null;
@@ -182,6 +190,7 @@ export const LOGISTICS_ATTENTION_KINDS: AttentionKind[] = [
   'unassigned_overdue',
   'absent_holds',
   'driver_overdue',
+  'stuck_en_route',
   'stuck_in_van',
   'stuck_handover',
   'signal_lost',

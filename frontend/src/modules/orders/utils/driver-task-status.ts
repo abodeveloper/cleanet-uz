@@ -1,5 +1,6 @@
 import type { DriverTask } from '../types/order.types';
 import { liveItems } from '@/modules/orders/utils/terminal-item';
+import { driverStopState } from './driver-stop';
 
 /** Haydovchi olib kelish yakunlangan, lekin sex qabuli kutilmoqda. */
 export function isDriverPickupPendingIntake(task: Pick<DriverTask, 'status'>) {
@@ -35,7 +36,12 @@ export function getDriverTaskStatusKey(
         ? 'driver_pickup_pending_intake'
         : 'driver_pickup_in_van';
     }
-    if (task.status === 'in_transit') return 'driver_pickup_en_route';
+    if (task.status === 'in_transit') {
+      // Yetib kelgan haydovchi «yo'lda» emas — kartadagi qadam bilan bir xil.
+      return driverStopState(task, 'pickup', stage) === 'at_customer'
+        ? 'driver_pickup_at_customer'
+        : 'driver_pickup_en_route';
+    }
     return 'driver_pickup_pending';
   }
   // Sexga qaytarilgan — olib kelishdagi kutish holatining ko'zgusi.
@@ -55,7 +61,11 @@ export function getDriverTaskStatusKey(
     return 'driver_delivery_done';
   }
   if (stage === 'delivered') return 'driver_delivery_done';
-  if (task.status === 'out_for_delivery') return 'driver_delivery_en_route';
+  if (task.status === 'out_for_delivery') {
+    return driverStopState(task, 'delivery', stage) === 'at_customer'
+      ? 'driver_delivery_at_customer'
+      : 'driver_delivery_en_route';
+  }
   return task.status;
 }
 

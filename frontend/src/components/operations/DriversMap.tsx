@@ -4,6 +4,7 @@ import { Car, MapPin, Phone, Route } from "lucide-react";
 import {
   agoText,
   driverMapState,
+  driverStopPlan,
   etaText,
   minutesSince,
   splitPlaceName,
@@ -271,6 +272,12 @@ export function DriversMap() {
   for (const { driver, order, to } of assigned) {
     const from = positionOf(driver.id);
     if (!from) continue;
+    // Chiziq faqat HOZIRGI manzilga: qolganlari keyingi manzillar, ularga
+    // bir xil chiziq «hammasiga birdan ketyapti» degan yolg'on rasm berardi.
+    // Hozirgisi aniq bo'lmasa (qoidadan oldingi bir nechta «Yo'lda») —
+    // avvalgidek hammasiga.
+    const plan = driverStopPlan(driver.orders);
+    if (!plan.ambiguous && plan.current?.id !== order.id) continue;
     const mine = driver.id === selDriverId;
     if (selection && !mine) continue;
     links.push({
@@ -634,6 +641,7 @@ function MoverCard({
   const phone = driver?.phone ?? vehicle?.driver?.phone ?? null;
   const placeParts = splitPlaceName(place);
   const orders = driver?.orders ?? [];
+  const plan = driverStopPlan(orders);
 
   return (
     <li>
@@ -723,21 +731,55 @@ function MoverCard({
 
         {orders.length > 0 ? (
           <div className="mt-2.5 space-y-1.5">
-            {orders.length > 1 ? (
-              <p className="px-0.5 text-[11px] leading-snug text-muted-foreground">
-                {t("driverTracking.etaIndependentHint")}
-              </p>
-            ) : null}
-            {orders.map((o) => (
-              <OrderLine
-                key={o.id}
-                to={`/orders/${o.id}`}
-                number={o.orderNumber}
-                phase={o.phase}
-                customer={o.customerName}
-                eta={o.eta ?? null}
-              />
-            ))}
+            {plan.ambiguous ? (
+              <>
+                <p className="px-0.5 text-[11px] leading-snug text-muted-foreground">
+                  {t("driverTracking.etaIndependentHint")}
+                </p>
+                {orders.map((o) => (
+                  <OrderLine
+                    key={o.id}
+                    to={`/orders/${o.id}`}
+                    number={o.orderNumber}
+                    phase={o.phase}
+                    customer={o.customerName}
+                    eta={o.eta ?? null}
+                  />
+                ))}
+              </>
+            ) : (
+              <>
+                {plan.current ? (
+                  <OrderLine
+                    to={`/orders/${plan.current.id}`}
+                    lead={t(
+                      plan.atCustomer
+                        ? "driverTracking.stopAtCustomer"
+                        : "driverTracking.stopHeading",
+                    )}
+                    number={plan.current.orderNumber}
+                    phase={plan.current.phase}
+                    customer={plan.current.customerName}
+                    // Eshikda turgan bo'lsa «qancha qoldi» ma'nosiz.
+                    eta={plan.atCustomer ? null : (plan.current.eta ?? null)}
+                  />
+                ) : null}
+                {plan.next.length > 0 ? (
+                  <p className="px-0.5 text-[11px] leading-snug text-muted-foreground">
+                    {t(
+                      plan.current
+                        ? "driverTracking.stopNext"
+                        : "driverTracking.stopInVan",
+                      {
+                        orders: plan.next
+                          .map((o) => `#${o.orderNumber}`)
+                          .join(", "),
+                      },
+                    )}
+                  </p>
+                ) : null}
+              </>
+            )}
           </div>
         ) : null}
 
@@ -757,12 +799,15 @@ function MoverCard({
 /** Haydovchidagi buyurtma — raqam, bosqich, mijoz va mijozgacha yo'l. */
 function OrderLine({
   to,
+  lead,
   number,
   phase,
   customer,
   eta,
 }: {
   to: string;
+  /** «Hozir» / «Mijoz oldida» — haydovchi shu buyurtma bilan band. */
+  lead?: string;
   number: number;
   phase: "pickup" | "delivery";
   customer: string | null;
@@ -776,6 +821,11 @@ function OrderLine({
       title={t("driverTracking.openOrder")}
       className="flex items-center gap-2 rounded-lg bg-sky-500/[0.07] px-2.5 py-1.5 text-xs transition-colors hover:bg-sky-500/15"
     >
+      {lead ? (
+        <span className="shrink-0 font-medium text-muted-foreground">
+          {lead}:
+        </span>
+      ) : null}
       <span className="font-bold text-sky-700 dark:text-sky-400">
         #{number}
       </span>

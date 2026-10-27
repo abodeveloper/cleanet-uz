@@ -88,6 +88,10 @@ export const en: TranslationSchema = {
     poolEmpty: "Queue is empty — all orders are with drivers",
     freeStatus: "Free — no orders",
     toCustomer: "From the vehicle to this customer — by road",
+    stopHeading: "Now",
+    stopAtCustomer: "At the customer",
+    stopNext: "Next: {{orders}}",
+    stopInVan: "In the van: {{orders}}",
     etaIndependentHint:
       "Each figure is from the current spot to that customer — not a sequential route.",
     legendPerson: "Driver (via phone)",
@@ -1505,6 +1509,7 @@ export const en: TranslationSchema = {
       attention: {
         card: {
           overdue: "Overdue by {{duration}}",
+          enRoute: "En route for {{duration}} — not at the customer",
           inVanPickup: "Too long — not handed to the workshop",
           inVanDelivery: "Too long — delivery not started",
           handedOver: "Too long — workshop hasn't taken it in",
@@ -1528,6 +1533,9 @@ export const en: TranslationSchema = {
         },
         driver_overdue: {
           detail: "{{phase}} overdue by {{duration}} · Driver: {{driver}}",
+        },
+        stuck_en_route: {
+          detail: "{{phase}}: en route for {{duration}}, not at the customer yet · Driver: {{driver}}",
         },
         stuck_in_van: {
           detailPickup: "In the van for {{duration}}, not handed to the workshop · Driver: {{driver}}",
@@ -7611,6 +7619,7 @@ export const en: TranslationSchema = {
       taskStatus: {
         pickupPending: 'Awaiting pickup',
         pickupEnRoute: 'Pickup — en route',
+        pickupAtCustomer: 'Pickup — at the customer',
         pickupInVan: 'Pickup — in the van',
         pickupPendingIntake: 'Awaiting workshop intake',
         pickupAccepted: 'Intake confirmed',
@@ -7619,6 +7628,7 @@ export const en: TranslationSchema = {
         deliveryInVan: 'Delivery — in the van',
         deliveryScheduled: 'Scheduled for delivery',
         deliveryEnRoute: 'Delivery — en route',
+        deliveryAtCustomer: 'Delivery — at the customer',
         deliveryDone: 'Delivered to customer',
       },
       deliveredPendingTitle: 'Order delivered',
@@ -8111,6 +8121,7 @@ export const en: TranslationSchema = {
       completePickup: 'Hand over to workshop',
       loadPickupInVan: 'Loaded into van',
       markArrived: 'I’ve arrived',
+      savePickupItemsHint: 'Choose a service in each row — then save',
       arrivedSavedPickup: 'Arrival recorded',
       arrivedSavedDelivery: 'Arrival recorded — the customer has been notified',
       arrivedSavedFar: 'Recorded, but you are {{distance}} from the customer’s point',
@@ -8281,6 +8292,7 @@ export const en: TranslationSchema = {
       elapsedDeliveryAssignedTitle: 'Assigned to me',
       elapsedDeliveryInVanTitle: 'In the van',
       elapsedEnRouteTitle: 'En route',
+      elapsedAtCustomerTitle: 'At the customer',
       elapsedGenericTitle: 'Elapsed time',
       untilPickup: '{{time}} until pickup',
       untilDelivery: '{{time}} until delivery',
@@ -10471,6 +10483,11 @@ export const en: TranslationSchema = {
             hint: 'Alert if stuck in one stage this long.',
             unit: 'min',
           },
+          logistics_en_route_minutes: {
+            label: "Not at the customer yet",
+            hint: "If the driver has not arrived at the customer this many minutes after setting off (“I’ve arrived” not tapped) — an attention item in Logistics.",
+            unit: "min",
+          },
           logistics_in_van_minutes: {
             label: "Stuck in the van",
             hint: "If a carpet stays in the van this long (not handed to the workshop or delivery not started) — an attention item in Logistics.",
@@ -11428,6 +11445,11 @@ export const en: TranslationSchema = {
         text: 'Overdue task on a driver',
         who: 'Operator, manager and admin',
         when: 'When an assigned driver’s task is past due',
+      },
+      logistics_stuck_en_route: {
+        text: 'Driver has not reached the customer',
+        who: 'Operator, manager and owner',
+        when: 'If the driver has not arrived within the company-set time after setting off',
       },
       logistics_stuck_in_van: {
         text: 'Order stuck in the van',
@@ -12398,6 +12420,7 @@ export const en: TranslationSchema = {
     logistics_unassigned_overdue: { title: 'Overdue with no driver — #{{n}}', body: '{{phase}} overdue by {{duration}} — no driver assigned · Customer: {{customer}}' },
     logistics_absent_holds: { title: '{{driver}} is off — still holds orders', body: 'Holding: {{orders}}' },
     logistics_driver_overdue: { title: 'Overdue task — #{{n}}', body: '{{phase}} overdue by {{duration}} · Driver: {{driver}}' },
+    logistics_stuck_en_route: { title: 'Not at the customer — #{{n}}', body: '{{phase}}: en route for {{duration}} · Driver: {{driver}}' },
     logistics_stuck_in_van: { title: 'Stuck in van — #{{n}}', body: 'In van for {{duration}} · Driver: {{driver}}' },
     logistics_stuck_handover: { title: 'Handover waiting — #{{n}}', body: 'Waiting {{duration}} · Driver: {{driver}}' },
     logistics_signal_lost: { title: '{{driver}} — no location', body: 'Has rugs, no signal for {{duration}}' },

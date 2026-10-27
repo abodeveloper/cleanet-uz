@@ -55,6 +55,7 @@ import {
   formatShortId,
 } from "@/modules/orders";
 import { needsCustomerMapPin } from "@/modules/orders/utils/customer-map-pin";
+import { driverStopState } from "@/modules/orders/utils/driver-stop";
 import { useMarkArrived } from "@/modules/driver-tracking";
 import { getDriverLocation } from "@/components/vehicles/driver-location";
 import {
@@ -207,6 +208,7 @@ export function DriverTaskCard({
   const driverTaskStatus: Record<string, string> = {
     driver_pickup_pending: t("tasks.driver.taskStatus.pickupPending"),
     driver_pickup_en_route: t("tasks.driver.taskStatus.pickupEnRoute"),
+    driver_pickup_at_customer: t("tasks.driver.taskStatus.pickupAtCustomer"),
     driver_pickup_in_van: t("tasks.driver.taskStatus.pickupInVan"),
     driver_pickup_pending_intake: t(
       "tasks.driver.taskStatus.pickupPendingIntake",
@@ -215,6 +217,9 @@ export function DriverTaskCard({
     driver_delivery_scheduled: t("tasks.driver.taskStatus.deliveryScheduled"),
     driver_delivery_in_van: t("tasks.driver.taskStatus.deliveryInVan"),
     driver_delivery_en_route: t("tasks.driver.taskStatus.deliveryEnRoute"),
+    driver_delivery_at_customer: t(
+      "tasks.driver.taskStatus.deliveryAtCustomer",
+    ),
     driver_delivery_pending_intake: t(
       "tasks.driver.taskStatus.deliveryPendingIntake",
     ),
@@ -580,6 +585,11 @@ export function DriverTaskCard({
     phase === "pickup" &&
     stage === "en_route" &&
     task.status === "in_transit";
+  // Mijoz manzilidagi qadam: «Yo'lda» → (Yetib keldim) → «Mijoz oldida».
+  // Eshikdagi ishlar faqat yetib kelgach ochiladi (`driver-stop.ts`).
+  const stop = readOnly ? "other" : driverStopState(task, phase, stage);
+  const atDoor = stop === "at_customer";
+  const canMarkArrived = stop === "en_route" && task.isAssignedToMe;
   const inVan =
     !readOnly &&
     phase === "pickup" &&
@@ -588,7 +598,7 @@ export function DriverTaskCard({
 
   const nextOrderType =
     task.orderType === "express" ? "standard" : "express";
-  const canSwitchOrderType = atCustomer && task.isAssignedToMe;
+  const canSwitchOrderType = atCustomer && atDoor && task.isAssignedToMe;
 
   const advancePickupWindow =
     atCustomer && task.isAssignedToMe && task.items.length > 0;
@@ -607,10 +617,10 @@ export function DriverTaskCard({
   const canEditAdvance = advanceActions.edit;
 
   const pickupEditing =
-    atCustomer && (task.items.length === 0 || editingPickup);
+    atCustomer && atDoor && (task.items.length === 0 || editingPickup);
 
   const pickupAtCustomer =
-    atCustomer && task.items.length > 0 && !editingPickup;
+    atCustomer && atDoor && task.items.length > 0 && !editingPickup;
 
   const pickupReady = inVan && task.items.length > 0;
 
@@ -684,27 +694,7 @@ export function DriverTaskCard({
     !deliveryCompleted;
   const canUndoDeliveryEnRoute = canCompleteDelivery && task.isAssignedToMe;
 
-  // «Yetib keldim» — mijoz eshigida (olib ketishda yo'lda, yetkazishda
-  // yo'lda), bir marta. Asosiy ishni to'smaydi: joy aniqlanmasa ham o'tadi.
-  const canMarkArrived =
-    !task.arrivedAt &&
-    task.isAssignedToMe &&
-    (atCustomer || canCompleteDelivery);
-
   const secondaryActions: TaskCardSecondaryAction[] = [];
-  if (canMarkArrived) {
-    secondaryActions.push({
-      key: "mark-arrived",
-      label: t("tasks.actions.markArrived"),
-      icon: MapPinCheck,
-      onClick: () => {
-        void getDriverLocation(5_000).then((position) =>
-          markArrived.mutate({ orderId: task.id, position }),
-        );
-      },
-      disabled: markArrived.isPending,
-    });
-  }
   if (canReleaseClaim) {
     secondaryActions.push({
       key: "release-claim",
@@ -863,7 +853,7 @@ export function DriverTaskCard({
       task.customer?.locationLat,
       task.customer?.locationLng,
     ) &&
-    (pickupAtCustomer || canCompleteDelivery);
+    (pickupAtCustomer || (canCompleteDelivery && atDoor));
   const openMapPinOr = (next: () => void) => {
     if (doorActionNeedsPin && canUpdateLocation) {
       setLocationOpen(true);
@@ -887,6 +877,22 @@ export function DriverTaskCard({
         {t("tasks.actions.markEnRoutePickup")}
       </Button>
     );
+  } else if (canMarkArrived) {
+    // «Yo'lda» qadamining YAGONA asosiy amali. Joy aniqlanmasa ham o'tadi —
+    // masofa dalil bo'lib yoziladi, to'siq emas.
+    primaryAction = (
+      <Button
+        onClick={() => {
+          void getDriverLocation(5_000).then((position) =>
+            markArrived.mutate({ orderId: task.id, position }),
+          );
+        }}
+        disabled={markArrived.isPending}
+      >
+        <MapPinCheck className="size-4" />
+        {t("tasks.actions.markArrived")}
+      </Button>
+    );
   } else if (pickupEditing) {
     primaryAction = (
       <>
@@ -905,6 +911,12 @@ export function DriverTaskCard({
         >
           {t("tasks.actions.savePickupItems")}
         </Button>
+        {/* O'chiq tugma sababsiz turmasin. */}
+        {!canSubmitPickup ? (
+          <p className="text-center text-xs text-muted-foreground">
+            {t("tasks.actions.savePickupItemsHint")}
+          </p>
+        ) : null}
       </>
     );
   } else if (pickupAtCustomer) {
@@ -966,7 +978,7 @@ export function DriverTaskCard({
         {t("tasks.actions.markEnRouteDelivery")}
       </Button>
     );
-  } else if (canCompleteDelivery) {
+  } else if (canCompleteDelivery && atDoor) {
     primaryAction = (
       <Button
         onClick={() => openMapPinOr(() => setPaymentOpen(true))}
@@ -1148,8 +1160,14 @@ export function DriverTaskCard({
         )}
 
         <InfoPanel>
-          {!readOnly &&
-          (task.stageStartedAt || task.stageElapsedMinutes != null) ? (
+          {readOnly ? null : atDoor && task.arrivedAt ? (
+            // Eshikda — vaqt yetib kelgan paytdan («Yo'lda 17 soat» emas).
+            <TaskCardElapsedRow
+              startedAt={task.arrivedAt}
+              elapsedMinutes={null}
+              context="at_customer"
+            />
+          ) : task.stageStartedAt || task.stageElapsedMinutes != null ? (
             <TaskCardElapsedRow
               startedAt={task.stageStartedAt}
               elapsedMinutes={task.stageElapsedMinutes}

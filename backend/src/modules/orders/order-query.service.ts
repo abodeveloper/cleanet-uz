@@ -243,6 +243,10 @@ export interface DriverRoadOrder {
   address: string | null;
   customerLat: number | null;
   customerLng: number | null;
+  /** Mijozga yetib kelgan payt (tugma yoki joydan) — «Mijoz oldida». */
+  arrivedAt: string | null;
+  /** Yetkazish reysidagi o'rin (haydovchi tartibi) — «keyin» ro'yxati shundan. */
+  deliveryStopRank: number | null;
 }
 
 @Injectable()
@@ -1709,7 +1713,7 @@ export class OrderQueryService {
       const buildClickUrl = await this.clickPaymentUrlBuilder();
       const arrivedBy =
         phase === 'pickup' || phase === 'delivery'
-          ? await this.arrivalButtonsFor(
+          ? await this.arrivalsFor(
               data.map((o) => o.id),
               phase,
             )
@@ -1757,7 +1761,8 @@ export class OrderQueryService {
             // Sexga qaytardim, sex hali tasdiqlamadi — kartada kutish
             // holati va «bekor qilish» shu maydonga qarab chiqadi.
             returnHandedAt: order.returnHandedAt,
-            // Haydovchi shu bosqichda «Yetib keldim» bosgan payt (tugma qayta chiqmaydi).
+            // Mijozga yetib kelgan payt — tugma yoki joydan (`visitArrivedAt`).
+            // Karta shundan «Mijoz oldida» bosqichiga o'tadi.
             arrivedAt: arrivedBy.get(order.id) ?? null,
             pickupScheduledAt: order.pickupScheduledAt,
             deliveryScheduledAt: order.deliveryScheduledAt,
@@ -4504,16 +4509,23 @@ export class OrderQueryService {
     }
   }
 
-  /** «Yetib keldim» bosilgan vaqt — buyurtma × bosqich (`order_visits.button_at`). */
-  private async arrivalButtonsFor(
+  /**
+   * Mijozga yetib kelgan vaqt — buyurtma × bosqich. Qoida
+   * `order-visit-rules.ts` → `visitArrivedAt` bilan BIR XIL: «Yetib keldim»
+   * tugmasi, aks holda joydan tasdiqlangan tashrif.
+   */
+  private async arrivalsFor(
     orderIds: string[],
     leg: 'pickup' | 'delivery',
   ): Promise<Map<string, Date>> {
     if (orderIds.length === 0) return new Map();
     const rows: { order_id: string; button_at: Date }[] =
       await this.orderRepo.manager.query(
-        `SELECT order_id, button_at FROM order_visits
-          WHERE order_id = ANY($1::uuid[]) AND leg = $2 AND button_at IS NOT NULL`,
+        `SELECT order_id,
+                COALESCE(button_at, CASE WHEN confirmed_at IS NOT NULL THEN arrived_at END) AS button_at
+           FROM order_visits
+          WHERE order_id = ANY($1::uuid[]) AND leg = $2
+            AND (button_at IS NOT NULL OR (confirmed_at IS NOT NULL AND arrived_at IS NOT NULL))`,
         [orderIds, leg],
       );
     return new Map(rows.map((r) => [r.order_id, new Date(r.button_at)]));
@@ -4570,6 +4582,7 @@ export class OrderQueryService {
             'order.serviceLocationLat',
             'order.serviceLocationLng',
             'order.serviceAddress',
+            'order.deliveryStopRank',
             'customer.id',
             'customer.fullName',
             'customer.locationLat',
@@ -4580,6 +4593,10 @@ export class OrderQueryService {
         this.applyDriverTasksPhaseFilter(qb, userId, phase, stage);
         narrow?.(qb);
         const rows = await qb.getMany();
+        const arrived = await this.arrivalsFor(
+          rows.map((o) => o.id),
+          phase,
+        );
         return rows.map((o) => {
           const loc = resolveOrderServiceLocation(o, o.customer);
           const pinOk = hasCustomerMapPin(loc.locationLat, loc.locationLng);
@@ -4592,6 +4609,8 @@ export class OrderQueryService {
             address: loc.address,
             customerLat: pinOk ? Number(loc.locationLat) : null,
             customerLng: pinOk ? Number(loc.locationLng) : null,
+            arrivedAt: arrived.get(o.id)?.toISOString() ?? null,
+            deliveryStopRank: o.deliveryStopRank ?? null,
           };
         });
       }),

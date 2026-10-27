@@ -889,6 +889,45 @@ export class OrderSupportService {
     }
   }
 
+  /**
+   * Haydovchida bir vaqtda BITTA faol manzil (Onfleet qoidasi: boshlangan
+   * vazifa tugamaguncha boshqasi boshlanmaydi). Faol = olib ketishda
+   * «Yo'lda» (mashinaga hali olinmagan) yoki yetkazishda yo'lga chiqilgan.
+   * Ilgari haydovchi bir nechta buyurtmada «Yo'ldaman» bosa olardi va
+   * dispetcher u hozir QAYSI mijozga ketayotganini bilmasdi. Keyingisini
+   * haydovchi o'zi tanlaydi — tartib majburlanmaydi.
+   *
+   * Tranzaksiya ICHIDA chaqiriladi: haydovchi bo'yicha qulf ikki bir
+   * vaqtdagi bosish ikkita faol manzil yaratmasin.
+   */
+  async assertNoOtherActiveStop(
+    manager: EntityManager,
+    companyId: string,
+    driverId: string,
+    orderId: string,
+  ): Promise<void> {
+    await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+      `active-stop:${driverId}`,
+    ]);
+    const rows: { order_number: number }[] = await manager.query(
+      `SELECT order_number FROM orders
+        WHERE company_id = $1 AND id <> $2 AND fulfillment_mode = 'workshop'
+          AND (
+            (driver_id = $3 AND status = 'in_transit' AND pickup_in_van_at IS NULL)
+            OR (delivery_driver_id = $3 AND status = 'out_for_delivery'
+                AND delivered_at IS NULL AND return_handed_at IS NULL)
+          )
+        ORDER BY order_number
+        LIMIT 1`,
+      [companyId, orderId, driverId],
+    );
+    if (rows[0]) {
+      throw new BadRequestException(
+        `Sizda «Yo‘lda» turgan buyurtma bor — #${rows[0].order_number}. Avval uni yakunlang yoki «Yo‘lda»ni bekor qiling`,
+      );
+    }
+  }
+
   async findUserSummary(userId: string) {
     const companyId = this.tenantService.requireCompanyId();
     const user = await this.userRepo.findOne({

@@ -216,6 +216,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         when: 'Biriktirilgan haydovchining vazifasi muddatidan o‘tganda',
       },
       {
+        id: 'logistics_stuck_en_route',
+        text: 'Haydovchi mijozga yetib bormadi',
+        who: 'Operator, menejer va rahbar',
+        when: 'Yo‘lga chiqqanidan beri korxona sozlagan muddatda yetib kelmasa',
+      },
+      {
         id: 'logistics_stuck_in_van',
         text: 'Buyurtma mashinada tiqilib qoldi',
         who: 'Operator, menejer va rahbar',
@@ -1432,6 +1438,7 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   logistics_unassigned_overdue: 'logistics',
   logistics_absent_holds: 'logistics',
   logistics_driver_overdue: 'logistics',
+  logistics_stuck_en_route: 'logistics',
   logistics_stuck_in_van: 'logistics',
   logistics_stuck_handover: 'logistics',
   logistics_signal_lost: 'logistics',

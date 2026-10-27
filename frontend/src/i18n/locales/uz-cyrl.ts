@@ -88,6 +88,10 @@ export const uzCyrl: TranslationSchema = {
     poolEmpty: "Навбат бўш — ҳамма буюртма ҳайдовчиларда",
     freeStatus: "Бўш — буюртмаси йўқ",
     toCustomer: "Машинадан шу мижозгача — йўл бўйлаб",
+    stopHeading: "Ҳозир",
+    stopAtCustomer: "Мижоз олдида",
+    stopNext: "Кейин: {{orders}}",
+    stopInVan: "Машинада: {{orders}}",
     etaIndependentHint:
       "Ҳар рақам — ҳозирги жойдан шу мижозгача. Кетма-кет маршрут эмас.",
     legendPerson: "Ҳайдовчи (телефон орқали)",
@@ -1505,6 +1509,7 @@ export const uzCyrl: TranslationSchema = {
       attention: {
         card: {
           overdue: "Муддати {{duration}} ўтди",
+          enRoute: "{{duration}}дан бери йўлда — мижозга етиб бормади",
           inVanPickup: "Узоқ турибди — сехга топширилмаган",
           inVanDelivery: "Узоқ турибди — етказишга чиқилмаган",
           handedOver: "Узоқ турибди — сех ҳали қабул қилмаган",
@@ -1528,6 +1533,9 @@ export const uzCyrl: TranslationSchema = {
         },
         driver_overdue: {
           detail: "{{phase}} {{duration}} кечикди · Ҳайдовчи: {{driver}}",
+        },
+        stuck_en_route: {
+          detail: "{{phase}}: {{duration}}дан бери йўлда, мижозга етиб келмади · Ҳайдовчи: {{driver}}",
         },
         stuck_in_van: {
           detailPickup: "{{duration}}дан бери машинада, сехга топширилмаган · Ҳайдовчи: {{driver}}",
@@ -7641,6 +7649,7 @@ export const uzCyrl: TranslationSchema = {
       taskStatus: {
         pickupPending: 'Олиб келиш кутилмоқда',
         pickupEnRoute: 'Олиб келиш — йўлда',
+        pickupAtCustomer: 'Олиб келиш — мижоз олдида',
         pickupInVan: 'Олиб келиш — машинада',
         pickupPendingIntake: 'Сехда қабул қилинмоқда',
         pickupAccepted: 'Қабул қилинди',
@@ -7649,6 +7658,7 @@ export const uzCyrl: TranslationSchema = {
         deliveryInVan: 'Етказиш — машинада',
         deliveryScheduled: 'Етказиш режалаштирилган',
         deliveryEnRoute: 'Етказиш — йўлда',
+        deliveryAtCustomer: 'Етказиш — мижоз олдида',
         deliveryDone: 'Мижозга етказилган',
       },
       deliveredPendingTitle: 'Буюртма етказилди',
@@ -8141,6 +8151,7 @@ export const uzCyrl: TranslationSchema = {
       completePickup: 'Сехга топшириш',
       loadPickupInVan: 'Машинага олдим',
       markArrived: 'Етиб келдим',
+      savePickupItemsHint: 'Ҳар қаторда хизматни танланг — кейин сақланади',
       arrivedSavedPickup: 'Етиб келганингиз қайд этилди',
       arrivedSavedDelivery: 'Етиб келганингиз қайд этилди — мижозга хабар юборилди',
       arrivedSavedFar: 'Қайд этилди, лекин сиз мижоз нуқтасидан {{distance}} узоқдасиз',
@@ -8311,6 +8322,7 @@ export const uzCyrl: TranslationSchema = {
       elapsedDeliveryInVanTitle: 'Машинада',
       elapsedDeliveryWaitTitle: 'Етказиш кутmoqda',
       elapsedEnRouteTitle: 'Йўлда',
+      elapsedAtCustomerTitle: 'Мижоз олдида',
       elapsedGenericTitle: 'Ўtgan vaqt',
       untilPickup: 'Олиб келишгача {{time}}',
       untilDelivery: 'Етказишгача {{time}}',
@@ -10505,6 +10517,11 @@ export const uzCyrl: TranslationSchema = {
             hint: 'Бир босқичда шунча дақиқа қотиб қолса — огоҳлантириш.',
             unit: 'дақиқа',
           },
+          logistics_en_route_minutes: {
+            label: "Мижозга етиб бормади",
+            hint: "Ҳайдовчи йўлга чиққанидан бери шунча дақиқада мижозга етиб келмаса («Етиб келдим» босилмаган) — Логистикада диққат банди.",
+            unit: "дақиқа",
+          },
           logistics_in_van_minutes: {
             label: "Машинада туриб қолиши",
             hint: "Гилам машинада шунча дақиқа турса (сехга топширилмаган ёки етказишга чиқилмаган) — Логистикада диққат банди.",
@@ -11466,6 +11483,11 @@ export const uzCyrl: TranslationSchema = {
         text: 'Ҳайдовчидаги кечиккан вазифа',
         who: 'Оператор, менежер ва раҳбар',
         when: 'Бириктирилган ҳайдовчининг вазифаси муддатидан ўтганда',
+      },
+      logistics_stuck_en_route: {
+        text: 'Ҳайдовчи мижозга етиб бормади',
+        who: 'Оператор, менежер ва раҳбар',
+        when: 'Йўлга чиққанидан бери корхона созлаган муддатда етиб келмаса',
       },
       logistics_stuck_in_van: {
         text: 'Буюртма машинада тиқилиб қолди',
@@ -12436,6 +12458,7 @@ export const uzCyrl: TranslationSchema = {
     logistics_unassigned_overdue: { title: 'Ҳайдовчисиз кечикди — #{{n}}', body: '{{phase}} {{duration}} кечикди — ҳайдовчи тайинланмаган · Мижоз: {{customer}}' },
     logistics_absent_holds: { title: '{{driver}} ишда эмас — қўлида буюртма бор', body: 'Унда турибди: {{orders}}' },
     logistics_driver_overdue: { title: 'Кечиккан вазифа — #{{n}}', body: '{{phase}} {{duration}} кечикди · Ҳайдовчи: {{driver}}' },
+    logistics_stuck_en_route: { title: 'Мижозга етиб бормади — #{{n}}', body: '{{phase}}: {{duration}}дан бери йўлда · Ҳайдовчи: {{driver}}' },
     logistics_stuck_in_van: { title: 'Машинада тиқилиб қолди — #{{n}}', body: '{{duration}}дан бери машинада · Ҳайдовчи: {{driver}}' },
     logistics_stuck_handover: { title: 'Топшириш кутмоқда — #{{n}}', body: '{{duration}}дан бери кутмоқда · Ҳайдовчи: {{driver}}' },
     logistics_signal_lost: { title: '{{driver}} — жой келмаяпти', body: 'Гилам қўлида, {{duration}}дан бери сигнал йўқ' },

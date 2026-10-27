@@ -88,6 +88,10 @@ export const ru: TranslationSchema = {
     poolEmpty: "Очередь пуста — все заказы у водителей",
     freeStatus: "Свободен — заказов нет",
     toCustomer: "От машины до этого клиента — по дороге",
+    stopHeading: "Сейчас",
+    stopAtCustomer: "У клиента",
+    stopNext: "Дальше: {{orders}}",
+    stopInVan: "В машине: {{orders}}",
     etaIndependentHint:
       "Каждая цифра — от текущего места до этого клиента. Не маршрут по порядку.",
     legendPerson: "Водитель (по телефону)",
@@ -1505,6 +1509,7 @@ export const ru: TranslationSchema = {
       attention: {
         card: {
           overdue: "Просрочено на {{duration}}",
+          enRoute: "В пути {{duration}} — не доехал до клиента",
           inVanPickup: "Слишком долго — не сдан в цех",
           inVanDelivery: "Слишком долго — доставка не начата",
           handedOver: "Слишком долго — цех ещё не принял",
@@ -1528,6 +1533,9 @@ export const ru: TranslationSchema = {
         },
         driver_overdue: {
           detail: "{{phase}}: просрочено на {{duration}} · Водитель: {{driver}}",
+        },
+        stuck_en_route: {
+          detail: "{{phase}}: в пути {{duration}}, не доехал до клиента · Водитель: {{driver}}",
         },
         stuck_in_van: {
           detailPickup: "В машине уже {{duration}}, не сдан в цех · Водитель: {{driver}}",
@@ -7617,6 +7625,7 @@ export const ru: TranslationSchema = {
       taskStatus: {
         pickupPending: 'Ожидает забора',
         pickupEnRoute: 'Забор — в пути',
+        pickupAtCustomer: 'Забор — у клиента',
         pickupInVan: 'Забор — в машине',
         pickupPendingIntake: 'Ожидает приёмки в цехе',
         pickupAccepted: 'Принято в цехе',
@@ -7625,6 +7634,7 @@ export const ru: TranslationSchema = {
         deliveryInVan: 'Доставка — в машине',
         deliveryScheduled: 'Запланирована доставка',
         deliveryEnRoute: 'Доставка — в пути',
+        deliveryAtCustomer: 'Доставка — у клиента',
         deliveryDone: 'Доставлено клиенту',
       },
       deliveredPendingTitle: 'Заказ доставлен',
@@ -8117,6 +8127,7 @@ export const ru: TranslationSchema = {
       completePickup: 'Сдать в цех',
       loadPickupInVan: 'Загрузил в машину',
       markArrived: 'Я на месте',
+      savePickupItemsHint: 'Выберите услугу в каждой строке — затем сохраните',
       arrivedSavedPickup: 'Прибытие отмечено',
       arrivedSavedDelivery: 'Прибытие отмечено — клиенту отправлено сообщение',
       arrivedSavedFar: 'Отмечено, но вы в {{distance}} от точки клиента',
@@ -8287,6 +8298,7 @@ export const ru: TranslationSchema = {
       elapsedDeliveryAssignedTitle: 'Назначено мне',
       elapsedDeliveryInVanTitle: 'В машине',
       elapsedEnRouteTitle: 'В пути',
+      elapsedAtCustomerTitle: 'У клиента',
       elapsedGenericTitle: 'Прошло времени',
       untilPickup: 'До забора {{time}}',
       untilDelivery: 'До доставки {{time}}',
@@ -10479,6 +10491,11 @@ export const ru: TranslationSchema = {
             hint: 'Предупреждение, если завис на одном этапе столько минут.',
             unit: 'мин',
           },
+          logistics_en_route_minutes: {
+            label: "Не доехал до клиента",
+            hint: "Если водитель за столько минут после выезда не приехал к клиенту («Я на месте» не нажато) — пункт «Требует внимания» в Логистике.",
+            unit: "мин",
+          },
           logistics_in_van_minutes: {
             label: "Задержка в машине",
             hint: "Если ковёр столько минут в машине (не сдан в цех или доставка не начата) — пункт «Требует внимания» в Логистике.",
@@ -11437,6 +11454,11 @@ export const ru: TranslationSchema = {
         text: 'Просроченная задача у водителя',
         who: 'Оператор, менеджер и руководитель',
         when: 'Когда задача назначенного водителя просрочена',
+      },
+      logistics_stuck_en_route: {
+        text: 'Водитель не доехал до клиента',
+        who: 'Оператор, менеджер и руководитель',
+        when: 'Если после выезда не прибыл за заданное компанией время',
       },
       logistics_stuck_in_van: {
         text: 'Заказ застрял в машине',
@@ -12407,6 +12429,7 @@ export const ru: TranslationSchema = {
     logistics_unassigned_overdue: { title: 'Без водителя, просрочено — #{{n}}', body: '{{phase}} просрочено на {{duration}} — водитель не назначен · Клиент: {{customer}}' },
     logistics_absent_holds: { title: '{{driver}} не на работе — заказы на нём', body: 'У него: {{orders}}' },
     logistics_driver_overdue: { title: 'Просроченная задача — #{{n}}', body: '{{phase}} просрочено на {{duration}} · Водитель: {{driver}}' },
+    logistics_stuck_en_route: { title: 'Не доехал до клиента — #{{n}}', body: '{{phase}}: в пути {{duration}} · Водитель: {{driver}}' },
     logistics_stuck_in_van: { title: 'Застряло в машине — #{{n}}', body: 'Уже {{duration}} в машине · Водитель: {{driver}}' },
     logistics_stuck_handover: { title: 'Ожидает передачу — #{{n}}', body: 'Ждёт уже {{duration}} · Водитель: {{driver}}' },
     logistics_signal_lost: { title: '{{driver}} — нет сигнала', body: 'Ковёр на руках, нет сигнала {{duration}}' },

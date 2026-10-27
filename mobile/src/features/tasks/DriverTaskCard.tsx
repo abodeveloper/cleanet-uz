@@ -78,6 +78,7 @@ import {
 } from "~/components/ui";
 import { PaymentSheet } from "~/features/payments/PaymentSheet";
 import { needsCustomerMapPin } from "@/modules/orders/utils/customer-map-pin";
+import { driverStopState } from "@/modules/orders/utils/driver-stop";
 import { useMarkArrived } from "@/modules/driver-tracking";
 import { getDriverLocation } from "~/features/vehicles/driver-location";
 import { CustomerLocationBlock } from "./CustomerLocationBlock";
@@ -189,6 +190,31 @@ export function DriverTaskCard({
     task.status === "pending_intake";
   const completeDelivery = useCompleteDelivery();
   const markArrived = useMarkArrived();
+  // Mijoz manzilidagi qadam (web bilan bitta qoida — `driver-stop.ts`):
+  // «Yo'lda» da yagona asosiy tugma «Yetib keldim», eshikdagi ishlar
+  // (buyumlar, to'lov, tur) faqat yetib kelgach ochiladi.
+  const stop =
+    phase === "pickup" || phase === "delivery"
+      ? driverStopState(task, phase, stage)
+      : "other";
+  const atDoor = stop === "at_customer";
+  const canMarkArrived = stop === "en_route" && task.isAssignedToMe;
+  const arrivedButton = (
+    <Button
+      label={t("tasks.actions.markArrived")}
+      icon={MapPinCheck}
+      fullWidth
+      size="lg"
+      haptic="medium"
+      loading={markArrived.isPending}
+      onPress={() => {
+        void getDriverLocation(5_000).then((position) =>
+          markArrived.mutate({ orderId: task.id, position }),
+        );
+      }}
+    />
+  );
+
 
   const needsWorkshopRelease =
     phase === "delivery" &&
@@ -294,6 +320,7 @@ export function DriverTaskCard({
   const canSwitchOrderType =
     phase === "pickup" &&
     stage === "en_route" &&
+    atDoor &&
     task.isAssignedToMe &&
     task.status === "in_transit";
   const canUndoDeliveryEnRoute =
@@ -310,15 +337,6 @@ export function DriverTaskCard({
         live.length > 0 && live.every((item) => item.itemStatus === "completed")
       );
     })();
-
-  // «Yetib keldim» — mijoz eshigida, bir marta; asosiy ishni to'smaydi
-  // (joy aniqlanmasa ham o'tadi — server tracker/kuzatuv joyini oladi).
-  const canMarkArrived =
-    !task.arrivedAt &&
-    task.isAssignedToMe &&
-    stage === "en_route" &&
-    ((phase === "pickup" && task.status === "in_transit") ||
-      (phase === "delivery" && task.status === "out_for_delivery"));
 
   const total = Number(task.totalAmount ?? 0);
   const paid = Number(task.paidAmount ?? 0);
@@ -355,6 +373,8 @@ export function DriverTaskCard({
         haptic="medium"
         onPress={() => setConfirm("enRoute")}
       />
+    ) : canMarkArrived ? (
+      arrivedButton
     ) : phase === "pickup" && stage === "en_route" ? (
       hasItems ? (
         <Button
@@ -430,7 +450,7 @@ export function DriverTaskCard({
         haptic="medium"
         onPress={() => setConfirm("startDelivery")}
       />
-    ) : phase === "delivery" && stage === "en_route" ? (
+    ) : phase === "delivery" && stage === "en_route" && atDoor ? (
       <Button
         label={
           doorActionNeedsPin
@@ -912,21 +932,6 @@ export function DriverTaskCard({
                   />
                 ) : null}
               </View>
-            ) : null}
-            {canMarkArrived ? (
-              <Button
-                label={t("tasks.actions.markArrived")}
-                icon={MapPinCheck}
-                variant="outline"
-                fullWidth
-                size="lg"
-                loading={markArrived.isPending}
-                onPress={() => {
-                  void getDriverLocation(5_000).then((position) =>
-                    markArrived.mutate({ orderId: task.id, position }),
-                  );
-                }}
-              />
             ) : null}
             {primary}
           </View>

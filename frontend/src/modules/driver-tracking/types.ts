@@ -8,6 +8,10 @@ export interface DriverRoadOrder {
   customerLng: number | null;
   /** Haydovchi (yoki mashinasi) joyidan mijozgacha — yo'l bo'ylab; joy noma'lum bo'lsa `null`. */
   eta?: RouteLeg | null;
+  /** Mijozga yetib kelgan payt (tugma yoki joydan); eski serverda yo'q. */
+  arrivedAt?: string | null;
+  /** Yetkazish reysidagi o'rin. */
+  deliveryStopRank?: number | null;
 }
 
 /** Yo'l bo'ylab masofa/vaqt (OSRM). `approx` — xizmat javob bermadi, to'g'ri chiziq taxmini. */

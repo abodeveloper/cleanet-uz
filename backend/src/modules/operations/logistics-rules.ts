@@ -240,6 +240,7 @@ export type AttentionKind =
   | 'unassigned_overdue'
   | 'absent_holds'
   | 'driver_overdue'
+  | 'stuck_en_route'
   | 'stuck_in_van'
   | 'stuck_handover'
   | 'signal_lost'
@@ -274,11 +275,15 @@ export type AttentionOrder = {
   overdue: boolean;
   /** Mijozda lat/lng bor-yo‘qligi. */
   hasCoords: boolean;
+  /** Haydovchi mijozga yetib kelgan (`visitArrivedAt`) — «yo'lda» vaqti to'xtaydi. */
+  arrived?: boolean;
 };
 
 export type LogisticsLimits = {
   inVanMinutes: number;
   handoverMinutes: number;
+  /** «Yo'lga chiqdim» dan beri mijozga yetib kelmadi. */
+  enRouteMinutes: number;
   signalMinutes: number;
 };
 
@@ -286,6 +291,7 @@ const ORDER: AttentionKind[] = [
   'unassigned_overdue',
   'absent_holds',
   'driver_overdue',
+  'stuck_en_route',
   'stuck_handover',
   'stuck_in_van',
   'signal_lost',
@@ -382,6 +388,22 @@ export function logisticsAttention(input: {
       ) {
         out.push({
           kind: 'stuck_handover',
+          severity: 'warn',
+          ...who,
+          ...order,
+          minutes: inStep,
+        });
+      } else if (
+        // Yo'lga chiqdi, lekin shuncha vaqtda mijozga yetib kelmadi. Ilgari
+        // bu faqat kelishilgan vaqt o'tganda ko'rinardi — vaqtsiz buyurtma
+        // bir kun «yo'lda» tursa ham hech kim sezmasdi.
+        o.step === 'en_route' &&
+        !o.arrived &&
+        o.since &&
+        inStep >= input.limits.enRouteMinutes
+      ) {
+        out.push({
+          kind: 'stuck_en_route',
           severity: 'warn',
           ...who,
           ...order,

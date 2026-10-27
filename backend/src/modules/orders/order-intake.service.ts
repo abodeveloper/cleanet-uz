@@ -895,6 +895,12 @@ export class OrderIntakeService {
     // bir vaqtda bosilgan ikkinchi so'rov oldingisini bosib ketmasin.
     const enRouteAt = new Date();
     await this.dataSource.transaction(async (manager) => {
+      await this.support.assertNoOtherActiveStop(
+        manager,
+        order.companyId,
+        user.userId,
+        orderId,
+      );
       const result = await manager.update(
         Order,
         {

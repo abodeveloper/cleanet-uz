@@ -283,6 +283,8 @@ export function attentionCardNote(
   switch (item.kind) {
     case 'driver_overdue':
       return t(`${C}.overdue`, { duration: duration(item.minutes ?? 0) });
+    case 'stuck_en_route':
+      return t(`${C}.enRoute`, { duration: duration(item.minutes ?? 0) });
     case 'stuck_in_van':
       return t(item.phase === 'pickup' ? `${C}.inVanPickup` : `${C}.inVanDelivery`);
     case 'stuck_handover':

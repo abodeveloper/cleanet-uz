@@ -78,6 +78,13 @@ export const COMPANY_TIMINGS = {
   LOGISTICS_IN_VAN_MINUTES: 'logistics_in_van_minutes',
   /** Sexga topshirilgan / qaytarilgan gilam shuncha daqiqa qabul kutsa. */
   LOGISTICS_HANDOVER_MINUTES: 'logistics_handover_minutes',
+  /**
+   * Haydovchi «Yo'lga chiqdim» bosganidan beri shuncha daqiqa o'tdi, mijozga
+   * yetib kelmadi va ishni yakunlamadi. Ilgari bu faqat kelishilgan vaqt
+   * o'tganda ko'rinardi — vaqtsiz buyurtma bir kun «yo'lda» tursa ham hech
+   * kim sezmasdi. Shahar va hudud kattaligiga qarab korxona sozlaydi.
+   */
+  LOGISTICS_EN_ROUTE_MINUTES: 'logistics_en_route_minutes',
   /** Yo'ldagi haydovchidan joy shuncha daqiqa kelmasa. */
   LOGISTICS_SIGNAL_MINUTES: 'logistics_signal_minutes',
 } as const;
@@ -104,6 +111,7 @@ export const COMPANY_TIMING_DEFAULTS: Record<CompanyTimingCode, number> = {
   [COMPANY_TIMINGS.LOSS_INVESTIGATION_DAYS]: 3,
   [COMPANY_TIMINGS.LOGISTICS_IN_VAN_MINUTES]: 120,
   [COMPANY_TIMINGS.LOGISTICS_HANDOVER_MINUTES]: 30,
+  [COMPANY_TIMINGS.LOGISTICS_EN_ROUTE_MINUTES]: 120,
   [COMPANY_TIMINGS.LOGISTICS_SIGNAL_MINUTES]: 15,
 };
 
@@ -130,6 +138,7 @@ export const COMPANY_TIMING_LIMITS: Record<
   [COMPANY_TIMINGS.LOSS_INVESTIGATION_DAYS]: { min: 0, max: 60 },
   [COMPANY_TIMINGS.LOGISTICS_IN_VAN_MINUTES]: { min: 15, max: 720 },
   [COMPANY_TIMINGS.LOGISTICS_HANDOVER_MINUTES]: { min: 5, max: 480 },
+  [COMPANY_TIMINGS.LOGISTICS_EN_ROUTE_MINUTES]: { min: 15, max: 720 },
   [COMPANY_TIMINGS.LOGISTICS_SIGNAL_MINUTES]: { min: 5, max: 240 },
 };
 

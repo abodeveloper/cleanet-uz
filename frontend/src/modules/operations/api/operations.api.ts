@@ -47,6 +47,7 @@ export type LogisticsAttentionKind =
   | 'unassigned_overdue'
   | 'absent_holds'
   | 'driver_overdue'
+  | 'stuck_en_route'
   | 'stuck_in_van'
   | 'stuck_handover'
   | 'signal_lost'

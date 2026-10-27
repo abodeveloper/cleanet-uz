@@ -41,6 +41,7 @@ const TIMING_DEFAULTS: Record<string, number> = {
   quality_call_hour: 10,
   loss_investigation_days: 3,
   logistics_in_van_minutes: 120,
+  logistics_en_route_minutes: 120,
   logistics_handover_minutes: 30,
   logistics_signal_minutes: 15,
   express_wait_minutes: 20,

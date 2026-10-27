@@ -1,5 +1,6 @@
 import {
   DoorOpen,
+  Navigation,
   KeyRound,
   OctagonX,
   ArrowLeftRight,
@@ -104,6 +105,7 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   logistics_unassigned_overdue: AlertTriangle,
   logistics_absent_holds: AlertTriangle,
   logistics_driver_overdue: AlertTriangle,
+  logistics_stuck_en_route: Navigation,
   logistics_stuck_in_van: Truck,
   logistics_stuck_handover: AlarmClock,
   logistics_signal_lost: Radio,
@@ -313,6 +315,7 @@ const TYPE_TONE: Partial<Record<string, NotificationTone>> = {
   logistics_unassigned_overdue: 'warning',
   logistics_absent_holds: 'warning',
   logistics_driver_overdue: 'warning',
+  logistics_stuck_en_route: 'warning',
   logistics_stuck_in_van: 'warning',
   logistics_stuck_handover: 'warning',
   logistics_signal_lost: 'warning',

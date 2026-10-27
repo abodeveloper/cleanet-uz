@@ -989,6 +989,12 @@ export class OrderDeliveryService {
     }
 
     await this.dataSource.transaction(async (manager) => {
+      await this.support.assertNoOtherActiveStop(
+        manager,
+        order.companyId,
+        user.userId,
+        order.id,
+      );
       await manager.update(
         OrderItem,
         {

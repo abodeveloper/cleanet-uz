@@ -39,6 +39,7 @@ describe('korxona vaqt sozlamalari', () => {
       // Logistika taxtasining «Diqqat talab qiladi» chegaralari — faqat
       // ko'rinish (oqim to'silmaydi, xabar ketmaydi).
       logistics_in_van_minutes: 120,
+      logistics_en_route_minutes: 120,
       logistics_handover_minutes: 30,
       logistics_signal_minutes: 15,
     });

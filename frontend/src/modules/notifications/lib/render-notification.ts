@@ -87,6 +87,7 @@ const TYPE_TO_MSG: Record<string, string> = {
   logistics_unassigned_overdue: 'logistics_unassigned_overdue',
   logistics_absent_holds: 'logistics_absent_holds',
   logistics_driver_overdue: 'logistics_driver_overdue',
+  logistics_stuck_en_route: 'logistics_stuck_en_route',
   logistics_stuck_in_van: 'logistics_stuck_in_van',
   logistics_stuck_handover: 'logistics_stuck_handover',
   logistics_signal_lost: 'logistics_signal_lost',

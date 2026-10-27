@@ -165,6 +165,20 @@ interface VisitFacts {
   leftAt: Date | null;
   finalizedAt: Date | null;
   actionDistanceM: number | null;
+  /** Haydovchi «Yetib keldim» bosgan payt. */
+  buttonAt?: Date | null;
+}
+
+/**
+ * Haydovchi mijozga YETIB KELGANI — BITTA qoida (haydovchi kartasi, taxta,
+ * «Diqqat» ro'yxati shuni o'qiydi): «Yetib keldim» bosilgan, aks holda
+ * joydan tasdiqlangan tashrif (2 daqiqa turdi). Tookan'dagi «Arrived» kabi:
+ * tugma yoki avtomatik — qaysi biri oldin bo'lsa.
+ */
+export function visitArrivedAt(
+  v: Pick<VisitFacts, 'arrivedAt' | 'confirmedAt' | 'buttonAt'>,
+): Date | null {
+  return v.buttonAt ?? (v.confirmedAt ? v.arrivedAt : null);
 }
 
 export function isVisitMismatch(v: VisitFacts): boolean {
@@ -172,7 +186,9 @@ export function isVisitMismatch(v: VisitFacts): boolean {
 }
 
 export function boardVisit(v: VisitFacts): BoardVisit | null {
-  const atCustomerSince = v.confirmedAt && v.arrivedAt && !v.leftAt ? v.arrivedAt.toISOString() : null;
+  // Yetib kelgan va joydan chiqib ketgani ko'rinmagan — hozir mijoz oldida.
+  const arrived = visitArrivedAt(v);
+  const atCustomerSince = arrived && !v.leftAt ? arrived.toISOString() : null;
   const mismatchM = isVisitMismatch(v) ? Math.round(v.actionDistanceM as number) : null;
   return atCustomerSince || mismatchM != null ? { atCustomerSince, mismatchM } : null;
 }

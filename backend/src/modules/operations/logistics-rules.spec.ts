@@ -174,7 +174,12 @@ describe('driverPresence — taxmin emas, fakt', () => {
 describe("logisticsAttention — amal ro'yxati", () => {
   const now = new Date('2026-10-22T10:00:00Z');
   const ago = (m: number) => new Date(now.getTime() - m * 60_000);
-  const limits = { inVanMinutes: 120, handoverMinutes: 30, signalMinutes: 15 };
+  const limits = {
+    inVanMinutes: 120,
+    handoverMinutes: 30,
+    enRouteMinutes: 120,
+    signalMinutes: 15,
+  };
   const order = (
     n: number,
     over: Partial<
@@ -205,6 +210,42 @@ describe("logisticsAttention — amal ro'yxati", () => {
     lastSeenAt: null,
     orders: [],
     ...over,
+  });
+
+  it("yo'lga chiqib muddatda yetib kelmagan — «mijozga yetib bormadi»; yetib kelgani sanalmaydi", () => {
+    const stuck = logisticsAttention({
+      now,
+      limits,
+      queue: [],
+      drivers: [
+        driver({ orders: [order(4, { step: 'en_route', since: ago(130) })] }),
+      ],
+    });
+    expect(stuck).toEqual([
+      expect.objectContaining({ kind: 'stuck_en_route', minutes: 130 }),
+    ]);
+    // Yetib kelgan (eshikda ishlayapti) — yo'lda qotib qolgan emas.
+    expect(
+      logisticsAttention({
+        now,
+        limits,
+        queue: [],
+        drivers: [
+          driver({
+            orders: [order(4, { step: 'en_route', since: ago(130), arrived: true })],
+          }),
+        ],
+      }),
+    ).toEqual([]);
+    // Chegaradan oldin — hech narsa.
+    expect(
+      logisticsAttention({
+        now,
+        limits,
+        queue: [],
+        drivers: [driver({ orders: [order(4, { step: 'en_route', since: ago(60) })] })],
+      }),
+    ).toEqual([]);
   });
 
   it("hech narsa bo'lmasa — bo'sh", () => {

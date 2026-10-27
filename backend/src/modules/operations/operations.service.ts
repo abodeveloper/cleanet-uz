@@ -33,7 +33,11 @@ import { Company } from '../../entities/company.entity';
 import { AttendanceRecord } from '../../entities/attendance-record.entity';
 import { VehicleAssignment } from '../../entities/vehicle-assignment.entity';
 import { OrderVisit } from '../../entities/order-visit.entity';
-import { boardVisit, type BoardVisit } from '../driver-tracking/order-visit-rules';
+import {
+  boardVisit,
+  visitArrivedAt,
+  type BoardVisit,
+} from '../driver-tracking/order-visit-rules';
 import {
   driverPresence,
   driverTaskStep,
@@ -129,6 +133,7 @@ export class OperationsService {
     const limits: LogisticsLimits = {
       inVanMinutes: timings[COMPANY_TIMINGS.LOGISTICS_IN_VAN_MINUTES],
       handoverMinutes: timings[COMPANY_TIMINGS.LOGISTICS_HANDOVER_MINUTES],
+      enRouteMinutes: timings[COMPANY_TIMINGS.LOGISTICS_EN_ROUTE_MINUTES],
       signalMinutes: timings[COMPANY_TIMINGS.LOGISTICS_SIGNAL_MINUTES],
     };
     const driverIds = drivers.map((d) => d.id);
@@ -170,7 +175,7 @@ export class OperationsService {
       hasOutItem.set(String(raw.order_id), Boolean(raw.has_out_item));
     }
 
-    const visitBy = await this.boardVisits(
+    const { map: visitBy, arrived: arrivedKeys } = await this.boardVisits(
       companyId,
       orderRows.entities.map((o) => o.id),
     );
@@ -462,6 +467,7 @@ export class OperationsService {
       deadlineAt: c.deadlineAt ? new Date(c.deadlineAt) : null,
       overdue: c.late,
       hasCoords: c.customerLat != null && c.customerLng != null,
+      arrived: arrivedKeys.has(`${c.id}:${c.phase}`),
     });
     const attention = logisticsAttention({
       now,
@@ -510,15 +516,18 @@ export class OperationsService {
   /** Taxtadagi tashrif belgilari — `orderId:leg` bo'yicha (`boardVisit`). */
   private async boardVisits(companyId: string, orderIds: string[]) {
     const map = new Map<string, BoardVisit>();
-    if (!orderIds.length) return map;
+    // Mijozga yetib kelgan bosqichlar — «yo'lda qotib qoldi» ularni sanamaydi.
+    const arrived = new Set<string>();
+    if (!orderIds.length) return { map, arrived };
     const rows = await this.orderRepo.manager.find(OrderVisit, {
       where: { companyId, orderId: In(orderIds) },
     });
     for (const v of rows) {
       const b = boardVisit(v);
       if (b) map.set(`${v.orderId}:${v.leg}`, b);
+      if (visitArrivedAt(v)) arrived.add(`${v.orderId}:${v.leg}`);
     }
-    return map;
+    return { map, arrived };
   }
 
   private async driverActivityToday(
