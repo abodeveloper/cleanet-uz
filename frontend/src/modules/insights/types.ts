@@ -44,11 +44,30 @@ export interface InsightSummary {
   itemsWashed: number;
 }
 
+/** Bitta biznes kuni (`business_day_stats`); menejerda pul `null`. */
+export interface InsightDay {
+  day: string;
+  revenue: number | null;
+  ordersCreated: number;
+  ordersCompleted: number;
+  ordersCancelled: number;
+  promisedCompleted: number;
+  onTimeCompleted: number;
+  itemsWashed: number;
+  rewashItems: number;
+}
+
 export interface InsightsKpi {
   from: string;
   to: string;
+  days: InsightDay[];
   summary: InsightSummary;
-  previous: { from: string; to: string; summary: InsightSummary };
+  previous: {
+    from: string;
+    to: string;
+    days: InsightDay[];
+    summary: InsightSummary;
+  };
 }
 
 export type ThresholdPair = { warn: number; crit: number };
@@ -82,5 +101,7 @@ export interface InsightsForecast {
     month: ForecastRange;
     lastWeek: number;
     lastMonth: number;
+    /** Bugundan boshlab har kun, oraliq bilan. */
+    daily: ForecastRange[];
   }>;
 }

@@ -1046,13 +1046,28 @@ export const uzCyrl: TranslationSchema = {
     },
   },
   insights: {
+    problems: {
+      sub: 'Таҳлил ҳар соатда янгиланади. Қаторни боссангиз — исбот ва кейинги қадам.',
+      resolvedTitle: 'Ҳал бўлган муаммолар',
+      showOpen: 'Очиқ муаммолар',
+      details: 'Батафсил',
+      hide: 'Ёпиш',
+    },
+    trend: {
+      title: 'Кунлик динамика',
+      subtitle: 'Шу давр ўтган тенг давр билан, охирида — кейинги кунлар прогнози.',
+      current: 'Шу давр',
+      previous: 'Ўтган давр',
+      forecast: 'Прогноз',
+      forecastLegend: 'Прогноз оралиғи (кейинги {{days}} кун)',
+      bandTip: 'Эҳтимолий оралиқ: {{low}}–{{high}}',
+      rangeLine: 'Оралиқ: {{range}} · ўтган шунча кунда: {{actual}}',
+      empty: 'Бу даврда ҳали тугаган кун йўқ.',
+    },
     forecast: {
-      title: 'Прогноз',
-      description: 'Ҳафта кунлари нақши ва сўнгги ойлар трендидан. Оралиқ — 80% эҳтимол билан.',
       notEnough: 'Прогноз учун камида {{weeks}} ҳафталик тарих керак — ҳозир {{days}} кун бор.',
       orders: '{{count}} та',
       about: '≈ {{value}}',
-      rangeLine: 'Оралиқ: {{range}} · ўтган шунча кунда: {{actual}}',
       next7: 'Кейинги 7 кун',
       next30: 'Кейинги 30 кун',
       metric: {
@@ -1089,6 +1104,8 @@ export const uzCyrl: TranslationSchema = {
       warning: '{{count}} та эътибор талаб қиладиган муаммо бор',
     },
     metrics: {
+      more: 'Бошқа кўрсаткичлар',
+      ordersCreated: 'Янги буюртмалар',
       title: 'Асосий кўрсаткичлар',
       noChange: 'Ўзгармаган',
       noCompare: 'Таққослаш учун маълумот кам',
@@ -1109,7 +1126,6 @@ export const uzCyrl: TranslationSchema = {
       days: '{{days}} кун',
     },
     sections: {
-      open: 'Муаммолар',
       resolved: 'Ҳал бўлганлар',
     },
     empty: {

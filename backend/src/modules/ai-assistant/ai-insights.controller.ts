@@ -132,6 +132,8 @@ export class AiInsightsController {
       previous: {
         from: prevStart,
         to: prevEnd,
+        // Grafikdagi punktir chiziq — o'tgan davr kunma-kun.
+        days: prevDays.map((d) => (money ? d : hideMoneyDay(d))),
         summary: money
           ? summarizePeriod(prevDays)
           : hideMoney(summarizePeriod(prevDays)),

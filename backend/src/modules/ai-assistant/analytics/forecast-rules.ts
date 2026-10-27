@@ -61,6 +61,11 @@ export type ForecastResult = {
   daily: number[];
   /** Ufq yig'indisi va 80% oraliq. */
   total: (horizon: number) => { value: number; low: number; high: number };
+  /**
+   * Bitta kunning 80% oralig'i (grafikdagi soya). Xatolar kun sayin
+   * to'planmaydi, shuning uchun √H yo'q — faqat bir qadamli σ.
+   */
+  day: (index: number) => { value: number; low: number; high: number };
 };
 
 /**
@@ -99,6 +104,15 @@ export function forecast(
     total: (h) => {
       const value = daily.slice(0, h).reduce((s, v) => s + v, 0);
       const spread = Z80 * sigma * Math.sqrt(h);
+      return {
+        value: Math.round(value),
+        low: Math.max(0, Math.round(value - spread)),
+        high: Math.round(value + spread),
+      };
+    },
+    day: (i) => {
+      const value = daily[i] ?? 0;
+      const spread = Z80 * sigma;
       return {
         value: Math.round(value),
         low: Math.max(0, Math.round(value - spread)),

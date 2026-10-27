@@ -24,5 +24,14 @@ export {
   type InsightsForecast,
   type ForecastRange,
   type InsightsKpi,
+  type InsightDay,
   type ThresholdPair,
 } from './types';
+export {
+  sparkSeries,
+  trendPoints,
+  TREND_FORECAST_DAYS,
+  type SparkMetric,
+  type TrendMetric,
+  type TrendPoint,
+} from './insights-trend';

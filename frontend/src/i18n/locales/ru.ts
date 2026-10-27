@@ -1046,13 +1046,28 @@ export const ru: TranslationSchema = {
     },
   },
   insights: {
+    problems: {
+      sub: 'Анализ обновляется каждый час. Нажмите на строку — доказательства и следующий шаг.',
+      resolvedTitle: 'Решённые проблемы',
+      showOpen: 'Открытые проблемы',
+      details: 'Подробнее',
+      hide: 'Свернуть',
+    },
+    trend: {
+      title: 'Динамика по дням',
+      subtitle: 'Текущий период против такого же прошлого, в конце — прогноз на следующие дни.',
+      current: 'Текущий период',
+      previous: 'Прошлый период',
+      forecast: 'Прогноз',
+      forecastLegend: 'Интервал прогноза (следующие {{days}} дн.)',
+      bandTip: 'Вероятный интервал: {{low}}–{{high}}',
+      rangeLine: 'Интервал: {{range}} · за столько же прошедших дней: {{actual}}',
+      empty: 'В этом периоде ещё нет завершённых дней.',
+    },
     forecast: {
-      title: 'Прогноз',
-      description: 'По недельному ритму и тренду последних месяцев. Интервал — с вероятностью 80%.',
       notEnough: 'Для прогноза нужна история минимум за {{weeks}} недель — сейчас {{days}} дн.',
       orders: '{{count}} шт.',
       about: '≈ {{value}}',
-      rangeLine: 'Интервал: {{range}} · за столько же прошедших дней: {{actual}}',
       next7: 'Следующие 7 дней',
       next30: 'Следующие 30 дней',
       metric: {
@@ -1089,6 +1104,8 @@ export const ru: TranslationSchema = {
       warning: 'Проблем, требующих внимания: {{count}}',
     },
     metrics: {
+      more: 'Другие показатели',
+      ordersCreated: 'Новые заказы',
       title: 'Ключевые показатели',
       noChange: 'Без изменений',
       noCompare: 'Мало данных для сравнения',
@@ -1109,7 +1126,6 @@ export const ru: TranslationSchema = {
       days: '{{days}} дн.',
     },
     sections: {
-      open: 'Проблемы',
       resolved: 'Решённые',
     },
     empty: {

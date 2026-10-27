@@ -1044,13 +1044,28 @@ export const uzLatn = {
     },
   },
   insights: {
+    problems: {
+      sub: 'Tahlil har soatda yangilanadi. Qatorni bossangiz — isbot va keyingi qadam.',
+      resolvedTitle: 'Hal bo‘lgan muammolar',
+      showOpen: 'Ochiq muammolar',
+      details: 'Batafsil',
+      hide: 'Yopish',
+    },
+    trend: {
+      title: 'Kunlik dinamika',
+      subtitle: 'Shu davr o‘tgan teng davr bilan, oxirida — keyingi kunlar prognozi.',
+      current: 'Shu davr',
+      previous: 'O‘tgan davr',
+      forecast: 'Prognoz',
+      forecastLegend: 'Prognoz oralig‘i (keyingi {{days}} kun)',
+      bandTip: 'Ehtimoliy oraliq: {{low}}–{{high}}',
+      rangeLine: 'Oraliq: {{range}} · o‘tgan shuncha kunda: {{actual}}',
+      empty: 'Bu davrda hali tugagan kun yo‘q.',
+    },
     forecast: {
-      title: 'Prognoz',
-      description: 'Hafta kunlari naqshi va so‘nggi oylar trendidan. Oraliq — 80% ehtimol bilan.',
       notEnough: 'Prognoz uchun kamida {{weeks}} haftalik tarix kerak — hozir {{days}} kun bor.',
       orders: '{{count}} ta',
       about: '≈ {{value}}',
-      rangeLine: 'Oraliq: {{range}} · o‘tgan shuncha kunda: {{actual}}',
       next7: 'Keyingi 7 kun',
       next30: 'Keyingi 30 kun',
       metric: {
@@ -1087,6 +1102,8 @@ export const uzLatn = {
       warning: '{{count}} ta e’tibor talab qiladigan muammo bor',
     },
     metrics: {
+      more: 'Boshqa ko‘rsatkichlar',
+      ordersCreated: 'Yangi buyurtmalar',
       title: 'Asosiy ko‘rsatkichlar',
       noChange: 'O‘zgarmagan',
       noCompare: 'Taqqoslash uchun ma’lumot kam',
@@ -1107,7 +1124,6 @@ export const uzLatn = {
       days: '{{days}} kun',
     },
     sections: {
-      open: 'Muammolar',
       resolved: 'Hal bo‘lganlar',
     },
     empty: {

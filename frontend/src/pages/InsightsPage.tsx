@@ -1,12 +1,11 @@
-import { useState } from 'react';
+import { useState } from "react";
 import {
-  AlertTriangle,
   Banknote,
+  BarChart3,
   CheckCircle2,
-  CircleCheckBig,
   Clock,
+  Inbox,
   Lightbulb,
-  ListChecks,
   Receipt,
   RefreshCcw,
   Repeat,
@@ -16,140 +15,118 @@ import {
   Timer,
   UserPlus,
   XCircle,
-} from 'lucide-react';
+} from "lucide-react";
 import {
-  EmptyState,
   LoadingState,
   PageHeader,
+  SectionHeader,
   segmentTabsList,
   segmentTabsShell,
   segmentTabsTrigger,
-  segmentTabsCountBadge,
-} from '@/components/common';
-import { HealthRulesDialog } from '@/components/insights/HealthRulesDialog';
-import { InsightsForecastCard } from '@/components/insights/InsightsForecastCard';
-import { InsightFindingCard } from '@/components/insights/InsightFindingCard';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useUrlTabs } from '@/hooks/useUrlTabs';
-import { useTranslation } from '@/i18n';
-import { businessTodayYmd } from '@/lib/resolve-date-range';
-import { formatMoney, formatNumber } from '@/lib/number-format';
-import { cn } from '@/lib/utils';
-import { MetricCard, type MetricTone } from '@/pages/dashboard/_components';
+} from "@/components/common";
+import { ChangePill } from "@/components/insights/ChangePill";
+import { HealthRulesDialog } from "@/components/insights/HealthRulesDialog";
+import { InsightsProblemsPanel } from "@/components/insights/InsightsProblemsPanel";
+import { InsightsTrendCard } from "@/components/insights/InsightsTrendCard";
+import { Sparkline } from "@/components/insights/Sparkline";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useUrlTabs } from "@/hooks/useUrlTabs";
+import { useTranslation } from "@/i18n";
+import { businessTodayYmd } from "@/lib/resolve-date-range";
+import { formatMoney, formatNumber } from "@/lib/number-format";
+import { MetricCard, type MetricTone } from "@/pages/dashboard/_components";
 import {
-  insightsVerdict,
-  metricChange,
+  sparkSeries,
+  type InsightDay,
   type InsightSummary,
-  useAcknowledgeFinding,
-  useInsightFindings,
+  type SparkMetric,
+  useInsightsForecast,
   useInsightsKpi,
-} from '@/modules/insights';
-import { useAuthStore } from '@/stores/auth-store';
-import { useAssistantUiStore } from '@/stores/assistant-ui-store';
+} from "@/modules/insights";
+import { useAuthStore } from "@/stores/auth-store";
+import { useAssistantUiStore } from "@/stores/assistant-ui-store";
 
-const PERIODS = ['7', '30', '90'] as const;
+const PERIODS = ["7", "30", "90"] as const;
 type Period = (typeof PERIODS)[number];
-const SECTIONS = ['open', 'resolved'] as const;
-type Section = (typeof SECTIONS)[number];
 
 /** Kalendar kunini suradi (`YYYY-MM-DD`, mintaqasiz — faqat sana). */
 function shiftYmd(day: string, delta: number): string {
-  const [y, m, d] = day.split('-').map(Number);
+  const [y, m, d] = day.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
 }
 
 /**
- * «Tahlil» — biznes qanday ketyapti. Bosh sahifa «bugun nima qilaman?»
- * deydi, bu sahifa — «qayerda kamchilik bor va u qachondan beri?».
- * Tartib: xulosa so'z bilan → ko'rsatkichlar (o'tgan davr bilan) →
- * muammolar. Raqamlarni server hisoblaydi (`business_day_stats`,
- * `business_findings`), sahifa faqat ko'rsatadi.
+ * «Tahlil» — biznes qanday ketyapti. Tartib rahbarning savollari bo'yicha:
+ * 1) nima yomon va qayerda hal qilinadi (muammolar, har biri tugma bilan);
+ * 2) o'syapmizmi (4 asosiy raqam, kunlik chiziq bilan);
+ * 3) kunlik dinamika va prognoz (bitta grafik);
+ * 4) qolgan ko'rsatkichlar ixcham ro'yxatda.
+ * Raqamlarni server hisoblaydi, sahifa faqat ko'rsatadi.
  */
 export function InsightsPage() {
   const { t } = useTranslation();
   const role = useAuthStore((s) => s.user?.role);
-  const isOwner = role === 'company_admin';
+  const isOwner = role === "company_admin";
   const openChat = useAssistantUiStore((s) => s.openChat);
-  const [period, setPeriod] = useUrlTabs<Period>('period', PERIODS, '30');
-  const [section, setSection] = useUrlTabs<Section>('section', SECTIONS, 'open');
+  const [period, setPeriod] = useUrlTabs<Period>("period", PERIODS, "30");
   const [rulesOpen, setRulesOpen] = useState(false);
 
-  const to = businessTodayYmd();
-  const from = shiftYmd(to, -(Number(period) - 1));
-  const kpi = useInsightsKpi(from, to);
-  const open = useInsightFindings('open');
-  const resolved = useInsightFindings('resolved', section === 'resolved');
-  const ack = useAcknowledgeFinding();
-
-  const verdict = insightsVerdict(open.data ?? []);
-  const findings = section === 'open' ? open : resolved;
+  const today = businessTodayYmd();
+  const from = shiftYmd(today, -(Number(period) - 1));
+  const kpi = useInsightsKpi(from, today);
+  const forecast = useInsightsForecast();
 
   return (
     <div className="space-y-5">
       <PageHeader
-        title={t('insights.title')}
-        description={t('insights.description')}
+        title={t("insights.title")}
+        description={t("insights.description")}
         icon={Lightbulb}
         showHelp={false}
         action={
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" onClick={() => setRulesOpen(true)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setRulesOpen(true)}
+            >
               <SlidersHorizontal className="size-4" />
-              {t('insights.rules.button')}
+              {t("insights.rules.button")}
             </Button>
-            <Button type="button" onClick={() => openChat(t('assistant.healthPrompt'))}>
+            <Button
+              type="button"
+              onClick={() => openChat(t("assistant.healthPrompt"))}
+            >
               <Sparkles className="size-4" />
-              {t('insights.askAi')}
+              {t("insights.askAi")}
             </Button>
           </div>
         }
       />
 
-      <Card>
-        <CardContent className="flex items-start gap-3 p-4">
-          <span
-            className={cn(
-              'flex size-10 shrink-0 items-center justify-center rounded-full',
-              verdict.tone === 'ok'
-                ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400'
-                : verdict.tone === 'critical'
-                  ? 'bg-red-100 text-red-600 dark:bg-red-950/40 dark:text-red-400'
-                  : 'bg-amber-100 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400',
-            )}
-          >
-            {verdict.tone === 'ok' ? (
-              <CheckCircle2 className="size-5" />
-            ) : (
-              <AlertTriangle className="size-5" />
-            )}
-          </span>
-          <div className="min-w-0 space-y-0.5">
-            <p className="text-base font-semibold leading-snug">
-              {open.isLoading
-                ? t('insights.verdict.loading')
-                : verdict.tone === 'ok'
-                  ? t(verdict.key)
-                  : verdictText(t, verdict.critical, verdict.warning)}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {t('insights.verdict.sub', { days: period })}
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+      <InsightsProblemsPanel
+        onAsk={(f) =>
+          openChat(t("insights.finding.askPrompt", { title: f.title }))
+        }
+      />
 
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-muted-foreground">
-          {t('insights.metrics.title')}
-        </h2>
+      <div className="flex flex-wrap items-end justify-between gap-2 pt-1">
+        <div>
+          <h2 className="text-base font-semibold">
+            {t("insights.metrics.title")}
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            {t("insights.verdict.sub", { days: period })}
+          </p>
+        </div>
         <Tabs value={period} onValueChange={(v) => setPeriod(v as Period)}>
           <div className={segmentTabsShell}>
             <TabsList className={segmentTabsList}>
               {PERIODS.map((p) => (
                 <TabsTrigger key={p} value={p} className={segmentTabsTrigger}>
-                  {t('insights.period.days', { days: p })}
+                  {t("insights.period.days", { days: p })}
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -160,63 +137,28 @@ export function InsightsPage() {
       {kpi.isLoading || !kpi.data ? (
         <LoadingState />
       ) : (
-        <MetricsGrid
+        <PrimaryMetrics
           cur={kpi.data.summary}
           prev={kpi.data.previous.summary}
+          days={kpi.data.days}
+          today={today}
           showMoney={isOwner}
         />
       )}
 
-      <InsightsForecastCard />
+      <InsightsTrendCard
+        kpi={kpi.data}
+        forecast={forecast.data}
+        today={today}
+        showMoney={isOwner}
+      />
 
-      <Tabs value={section} onValueChange={(v) => setSection(v as Section)}>
-        <div className={segmentTabsShell}>
-          <TabsList className={segmentTabsList}>
-            <TabsTrigger value="open" className={segmentTabsTrigger}>
-              <ListChecks className="size-4 shrink-0 opacity-70" />
-              {t('insights.sections.open')}
-              {open.data?.length ? (
-                <span className={segmentTabsCountBadge}>{open.data.length}</span>
-              ) : null}
-            </TabsTrigger>
-            <TabsTrigger value="resolved" className={segmentTabsTrigger}>
-              <CircleCheckBig className="size-4 shrink-0 opacity-70" />
-              {t('insights.sections.resolved')}
-            </TabsTrigger>
-          </TabsList>
-        </div>
-      </Tabs>
-
-      {findings.isLoading ? (
-        <LoadingState />
-      ) : !findings.data?.length ? (
-        <EmptyState
-          icon={section === 'open' ? CheckCircle2 : CircleCheckBig}
-          title={
-            section === 'open'
-              ? t('insights.empty.openTitle')
-              : t('insights.empty.resolvedTitle')
-          }
-          description={
-            section === 'open'
-              ? t('insights.empty.openHint')
-              : t('insights.empty.resolvedHint')
-          }
+      {kpi.data && (
+        <SecondaryMetrics
+          cur={kpi.data.summary}
+          prev={kpi.data.previous.summary}
+          showMoney={isOwner}
         />
-      ) : (
-        <div className="space-y-3">
-          {findings.data.map((f) => (
-            <InsightFindingCard
-              key={f.id}
-              finding={f}
-              acknowledging={ack.isPending && ack.variables === f.id}
-              onAcknowledge={() => ack.mutate(f.id)}
-              onAsk={() =>
-                openChat(t('insights.finding.askPrompt', { title: f.title }))
-              }
-            />
-          ))}
-        </div>
       )}
 
       <HealthRulesDialog
@@ -229,30 +171,156 @@ export function InsightsPage() {
   );
 }
 
-type T = ReturnType<typeof useTranslation>['t'];
-
-function verdictText(t: T, critical: number, warning: number): string {
-  if (critical > 0 && warning > 0) {
-    return t('insights.verdict.both', { critical, warning });
-  }
-  if (critical > 0) return t('insights.verdict.critical', { count: critical });
-  return t('insights.verdict.warning', { count: warning });
-}
+type T = ReturnType<typeof useTranslation>["t"];
 
 function hoursText(t: T, hours: number): string {
-  if (hours < 24) return t('insights.units.hours', { hours: Math.round(hours) });
+  if (hours < 24)
+    return t("insights.units.hours", { hours: Math.round(hours) });
   const days = Math.floor(hours / 24);
   const rest = Math.round(hours - days * 24);
   return rest > 0
-    ? t('insights.units.daysHours', { days, hours: rest })
-    : t('insights.units.days', { days });
+    ? t("insights.units.daysHours", { days, hours: rest })
+    : t("insights.units.days", { days });
 }
 
+const pct = (v: number | null) => (v == null ? "—" : `${formatNumber(v)}%`);
+
+type Metric = {
+  key: string;
+  label: string;
+  value: string;
+  icon: typeof Banknote;
+  tone: MetricTone;
+  change: React.ReactNode;
+  spark?: SparkMetric;
+};
+
 /**
- * Ko'rsatkich kataklari — har birida o'tgan teng davr bilan farq.
- * Yaxshi tomonga — yashil, yomoniga — qizil; namuna kichik bo'lsa «—».
+ * Asosiy 4 raqam — rahbar «o'syapmizmi?» ga birinchi qaraydigan joy.
+ * Har birida o'tgan davr bilan farq va davr ichidagi kunlik chiziq.
+ * Menejerda tushum yo'q — o'rniga yangi buyurtmalar.
  */
-function MetricsGrid({
+function PrimaryMetrics({
+  cur,
+  prev,
+  days,
+  today,
+  showMoney,
+}: {
+  cur: InsightSummary;
+  prev: InsightSummary;
+  days: InsightDay[];
+  today: string;
+  showMoney: boolean;
+}) {
+  const { t } = useTranslation();
+  const cards: Metric[] = [
+    showMoney && cur.revenue != null
+      ? {
+          key: "revenue",
+          label: t("insights.metrics.revenue"),
+          value: formatMoney(cur.revenue),
+          icon: Banknote,
+          tone: "green",
+          change: (
+            <ChangePill cur={cur.revenue} prev={prev.revenue} higherIsBetter />
+          ),
+          spark: "revenue",
+        }
+      : {
+          key: "created",
+          label: t("insights.metrics.ordersCreated"),
+          value: formatNumber(cur.ordersCreated),
+          icon: Inbox,
+          tone: "green",
+          change: (
+            <ChangePill
+              cur={cur.ordersCreated}
+              prev={prev.ordersCreated}
+              higherIsBetter
+            />
+          ),
+          spark: "ordersCreated",
+        },
+    {
+      key: "completed",
+      label: t("insights.metrics.ordersCompleted"),
+      value: formatNumber(cur.ordersCompleted),
+      icon: CheckCircle2,
+      tone: "blue",
+      change: (
+        <ChangePill
+          cur={cur.ordersCompleted}
+          prev={prev.ordersCompleted}
+          higherIsBetter
+        />
+      ),
+      spark: "ordersCompleted",
+    },
+    {
+      key: "onTime",
+      label: t("insights.metrics.onTime"),
+      value: pct(cur.onTimePct),
+      icon: Clock,
+      tone: "teal",
+      change: (
+        <ChangePill
+          cur={cur.onTimePct}
+          prev={prev.onTimePct}
+          higherIsBetter
+          kind="points"
+        />
+      ),
+      spark: "onTime",
+    },
+    {
+      key: "rewash",
+      label: t("insights.metrics.rewash"),
+      value: pct(cur.rewashPct),
+      icon: RefreshCcw,
+      tone: "amber",
+      change: (
+        <ChangePill
+          cur={cur.rewashPct}
+          prev={prev.rewashPct}
+          higherIsBetter={false}
+          kind="points"
+        />
+      ),
+      spark: "rewash",
+    },
+  ];
+
+  return (
+    <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4">
+      {cards.map((c) => (
+        <MetricCard
+          key={c.key}
+          label={c.label}
+          icon={c.icon}
+          tone={c.tone}
+          // ReactNode: matnli qiymat («21 400 000 so'm») kichik shriftga tushmasin.
+          value={
+            <span className="block truncate text-xl font-semibold tabular-nums leading-none tracking-tight sm:text-2xl">
+              {c.value}
+            </span>
+          }
+          sub={
+            <div className="space-y-2 pt-1">
+              <div>{c.change}</div>
+              {c.spark && (
+                <Sparkline values={sparkSeries(days, c.spark, today)} />
+              )}
+            </div>
+          }
+        />
+      ))}
+    </div>
+  );
+}
+
+/** Qolgan ko'rsatkichlar — ixcham ro'yxat: nom, qiymat, farq. */
+function SecondaryMetrics({
   cur,
   prev,
   showMoney,
@@ -262,141 +330,133 @@ function MetricsGrid({
   showMoney: boolean;
 }) {
   const { t } = useTranslation();
-
-  const change = (
-    c: number | null,
-    p: number | null,
-    higherIsBetter: boolean,
-    kind: 'relative' | 'points' = 'relative',
-  ) => {
-    const ch = metricChange(c, p, higherIsBetter, kind);
-    if (ch.pct == null) return t('insights.metrics.noCompare');
-    if (ch.pct === 0) return t('insights.metrics.noChange');
-    const value = `${ch.pct > 0 ? '↑ +' : '↓ −'}${formatNumber(Math.abs(ch.pct))}`;
-    const text =
-      kind === 'points'
-        ? t('insights.metrics.changePoints', { value })
-        : t('insights.metrics.changePct', { value });
-    return (
-      <span
-        className={cn(
-          ch.good === true && 'text-emerald-600 dark:text-emerald-400',
-          ch.good === false && 'text-red-600 dark:text-red-400',
-        )}
-      >
-        {text}
-      </span>
-    );
-  };
-
-  const pct = (v: number | null) => (v == null ? '—' : `${formatNumber(v)}%`);
-
-  const cards: Array<{
-    key: string;
-    label: string;
-    value: string;
-    icon: typeof Banknote;
-    tone: MetricTone;
-    sub: React.ReactNode;
-  }> = [
-    ...(showMoney && cur.revenue != null
+  const rows: Metric[] = [
+    ...(showMoney
       ? [
           {
-            key: 'revenue',
-            label: t('insights.metrics.revenue'),
-            value: formatMoney(cur.revenue),
-            icon: Banknote,
-            tone: 'green' as const,
-            sub: change(cur.revenue, prev.revenue, true),
+            key: "created",
+            label: t("insights.metrics.ordersCreated"),
+            value: formatNumber(cur.ordersCreated),
+            icon: Inbox,
+            tone: "green" as const,
+            change: (
+              <ChangePill
+                cur={cur.ordersCreated}
+                prev={prev.ordersCreated}
+                higherIsBetter
+              />
+            ),
           },
         ]
       : []),
     {
-      key: 'completed',
-      label: t('insights.metrics.ordersCompleted'),
-      value: formatNumber(cur.ordersCompleted),
-      icon: CheckCircle2,
-      tone: 'blue',
-      sub: change(cur.ordersCompleted, prev.ordersCompleted, true),
-    },
-    {
-      key: 'avgCheck',
-      label: t('insights.metrics.avgCheck'),
-      value: cur.avgCheck == null ? '—' : formatMoney(cur.avgCheck),
+      key: "avgCheck",
+      label: t("insights.metrics.avgCheck"),
+      value: cur.avgCheck == null ? "—" : formatMoney(cur.avgCheck),
       icon: Receipt,
-      tone: 'violet',
-      sub: change(cur.avgCheck, prev.avgCheck, true),
+      tone: "violet",
+      change: (
+        <ChangePill cur={cur.avgCheck} prev={prev.avgCheck} higherIsBetter />
+      ),
     },
     {
-      key: 'onTime',
-      label: t('insights.metrics.onTime'),
-      value: pct(cur.onTimePct),
-      icon: Clock,
-      tone: 'teal',
-      sub: change(cur.onTimePct, prev.onTimePct, true, 'points'),
-    },
-    {
-      key: 'lead',
-      label: t('insights.metrics.leadTime'),
-      value: cur.leadHoursAvg == null ? '—' : hoursText(t, cur.leadHoursAvg),
+      key: "lead",
+      label: t("insights.metrics.leadTime"),
+      value: cur.leadHoursAvg == null ? "—" : hoursText(t, cur.leadHoursAvg),
       icon: Timer,
-      tone: 'default',
-      sub: change(cur.leadHoursAvg, prev.leadHoursAvg, false),
+      tone: "default",
+      change: (
+        <ChangePill
+          cur={cur.leadHoursAvg}
+          prev={prev.leadHoursAvg}
+          higherIsBetter={false}
+        />
+      ),
     },
     {
-      key: 'rewash',
-      label: t('insights.metrics.rewash'),
-      value: pct(cur.rewashPct),
-      icon: RefreshCcw,
-      tone: 'amber',
-      sub: change(cur.rewashPct, prev.rewashPct, false, 'points'),
-    },
-    {
-      key: 'cancel',
-      label: t('insights.metrics.cancel'),
+      key: "cancel",
+      label: t("insights.metrics.cancel"),
       value: pct(cur.cancelPct),
       icon: XCircle,
-      tone: 'red',
-      sub: change(cur.cancelPct, prev.cancelPct, false, 'points'),
+      tone: "red",
+      change: (
+        <ChangePill
+          cur={cur.cancelPct}
+          prev={prev.cancelPct}
+          higherIsBetter={false}
+          kind="points"
+        />
+      ),
     },
     {
-      key: 'returning',
-      label: t('insights.metrics.returning'),
+      key: "returning",
+      label: t("insights.metrics.returning"),
       value: pct(cur.returningPct),
       icon: Repeat,
-      tone: 'green',
-      sub: change(cur.returningPct, prev.returningPct, true, 'points'),
+      tone: "green",
+      change: (
+        <ChangePill
+          cur={cur.returningPct}
+          prev={prev.returningPct}
+          higherIsBetter
+          kind="points"
+        />
+      ),
     },
     {
-      key: 'newCustomers',
-      label: t('insights.metrics.newCustomers'),
+      key: "newCustomers",
+      label: t("insights.metrics.newCustomers"),
       value: formatNumber(cur.newCustomers),
       icon: UserPlus,
-      tone: 'blue',
-      sub: change(cur.newCustomers, prev.newCustomers, true),
+      tone: "blue",
+      change: (
+        <ChangePill
+          cur={cur.newCustomers}
+          prev={prev.newCustomers}
+          higherIsBetter
+        />
+      ),
     },
     {
-      key: 'area',
-      label: t('insights.metrics.areaWashed'),
-      value: t('insights.units.sqm', { value: formatNumber(cur.areaWashed) }),
+      key: "area",
+      label: t("insights.metrics.areaWashed"),
+      value: t("insights.units.sqm", { value: formatNumber(cur.areaWashed) }),
       icon: Ruler,
-      tone: 'teal',
-      sub: change(cur.areaWashed, prev.areaWashed, true),
+      tone: "teal",
+      change: (
+        <ChangePill
+          cur={cur.areaWashed}
+          prev={prev.areaWashed}
+          higherIsBetter
+        />
+      ),
     },
   ];
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
-      {cards.map((c) => (
-        <MetricCard
-          key={c.key}
-          label={c.label}
-          value={c.value}
-          icon={c.icon}
-          tone={c.tone}
-          sub={c.sub}
-        />
-      ))}
-    </div>
+    <Card>
+      <SectionHeader icon={BarChart3} title={t("insights.metrics.more")} />
+      <CardContent className="pt-0">
+        <ul className="grid gap-x-8 sm:grid-cols-2">
+          {rows.map((r) => (
+            <li
+              key={r.key}
+              className="flex items-center gap-3 border-b border-border py-3 last:border-b-0 sm:[&:nth-last-child(2):nth-child(odd)]:border-b-0"
+            >
+              <r.icon className="size-4 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+                {r.label}
+              </span>
+              <span className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
+                <span className="text-sm font-semibold tabular-nums">
+                  {r.value}
+                </span>
+                <span className="sm:w-28 sm:text-right">{r.change}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
   );
 }

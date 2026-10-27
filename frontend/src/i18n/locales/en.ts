@@ -1046,13 +1046,28 @@ export const en: TranslationSchema = {
     },
   },
   insights: {
+    problems: {
+      sub: 'Analysis refreshes every hour. Click a row for the evidence and next step.',
+      resolvedTitle: 'Resolved problems',
+      showOpen: 'Open problems',
+      details: 'Details',
+      hide: 'Collapse',
+    },
+    trend: {
+      title: 'Daily trend',
+      subtitle: 'This period against the same previous period, followed by a forecast for the coming days.',
+      current: 'This period',
+      previous: 'Previous period',
+      forecast: 'Forecast',
+      forecastLegend: 'Forecast range (next {{days}} days)',
+      bandTip: 'Likely range: {{low}}–{{high}}',
+      rangeLine: 'Range: {{range}} · same past days: {{actual}}',
+      empty: 'No completed days in this period yet.',
+    },
     forecast: {
-      title: 'Forecast',
-      description: 'Based on the weekly pattern and recent months’ trend. The range has 80% probability.',
       notEnough: 'A forecast needs at least {{weeks}} weeks of history — there are {{days}} days now.',
       orders: '{{count}}',
       about: '≈ {{value}}',
-      rangeLine: 'Range: {{range}} · same past days: {{actual}}',
       next7: 'Next 7 days',
       next30: 'Next 30 days',
       metric: {
@@ -1089,6 +1104,8 @@ export const en: TranslationSchema = {
       warning: '{{count}} problems needing attention',
     },
     metrics: {
+      more: 'Other metrics',
+      ordersCreated: 'New orders',
       title: 'Key metrics',
       noChange: 'No change',
       noCompare: 'Not enough data to compare',
@@ -1109,7 +1126,6 @@ export const en: TranslationSchema = {
       days: '{{days}} days',
     },
     sections: {
-      open: 'Problems',
       resolved: 'Resolved',
     },
     empty: {

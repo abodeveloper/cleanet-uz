@@ -135,12 +135,22 @@ topilmalar darhol qayta hisoblanadi. Settings sahifasiga QO'SHILMAGAN —
 
 **«Tahlil» sahifasi — `/insights`** (`InsightsPage`, rahbar va menejer,
 menyuda «Bosh sahifa» ostida; `NavFlags.insights` — faqat web uzatadi,
-mobil ekrani hali yo'q). Tartib: xulosa BITTA jumla (`insightsVerdict`) →
-`MetricCard` lar o'tgan teng davr bilan (7/30/90 kun; foizdagi
-ko'rsatkichda farq PUNKT, nisbiy % emas — `metricChange`; yaxshi tomonga
-yashil) → «Muammolar | Hal bo'lganlar» (`InsightFindingCard`: isboti,
-nima qilish kerak, qachondan beri, «Ko'rdim», «AI'dan so'rash» — chat shu
-muammo nomi bilan ochiladi). Bosh sahifadagi blok (`InsightsSummaryCard`,
+mobil ekrani hali yo'q). Tartib RAHBAR SAVOLLARI bo'yicha (birinchi
+variant — xulosa, 10 ta bir xil karta, matnli prognoz, muammolar eng
+pastda — «UX yaxshi emas» deb qayta qurilgan): 1) `InsightsProblemsPanel`
+— xulosa jumlasi va ostida muammolar, har biri o'z sahifasi tugmasi bilan
+(nomi MENYUDAN, `getAssistantNavPages`; isbot, «AI'dan so'rash» — chat shu
+muammo nomi bilan, «Ko'rdim» qator ochilganda; «Hal bo'lganlar» — shu
+kartaning ikkinchi ko'rinishi); 2) 4 asosiy `MetricCard` (tushum yoki
+menejerda yangi buyurtmalar, yopilgan, vaqtida, qayta yuvish) — farq
+`ChangePill` (o'q = yo'nalish, RANG = yaxshi/yomon; foizda PUNKT —
+`metricChange`) va kunlik `Sparkline`; 3) `InsightsTrendCard` — shu
+davr, o'tgan davr (punktir) va keyingi 7 kun prognozi oralig'i (soya)
+BITTA grafikda, ostida 7/30 kun raqami; bugun (tugamagan kun) haqiqat
+chizig'iga kirmaydi — prognoz bugundan (`trendPoints`); 4) qolganlari
+ixcham ro'yxat. KPI javobida `days` va `previous.days`, prognozda
+`daily` (kunlik 80% oraliq, `forecast().day`). Alohida prognoz kartasi
+yo'q. Bosh sahifadagi blok (`InsightsSummaryCard`,
 rahbar va menejer dashboard'i) faqat muammo bo'lsa chiziladi. Sof qatlam
 `modules/insights` (web va mobil ulashadi). Topilma matni (sarlavha,
 dalillar) server o'zbekcha yozadi — boshqa tilda ham o'zbekcha ko'rinadi;
@@ -164,7 +174,7 @@ to'rdan bir qadamli xato bo'yicha tanlanadi. Bitta raqam emas — 80%
 ORALIQ (σ·√H) va yonida o'tgan shuncha kunning haqiqati. Tarix
 (korxonaning birinchi faol kunidan) 56 kundan kam yoki hammasi nol —
 prognoz YO'Q va ekran sababini aytadi. Buyurtmalar — rahbar va menejer,
-tushum — faqat rahbar. UI: «Tahlil» dagi `InsightsForecastCard`.
+tushum — faqat rahbar. UI: «Tahlil» dagi `InsightsTrendCard`.
 
 **Chat tool'lari — `kpi_trend`, `forecast`, `anomalies`** (rahbar va
 menejer; matn sof — `analytics/insight-texts.ts`). Manba «Tahlil» bilan

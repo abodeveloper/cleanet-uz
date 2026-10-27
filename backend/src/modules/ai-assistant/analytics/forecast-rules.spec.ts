@@ -33,6 +33,19 @@ describe('prognoz (Holt-Winters)', () => {
     expect(m.low).toBeGreaterThanOrEqual(0);
   });
 
+  it('kunlik oraliq — nuqtali prognoz atrofida, ufq bilan kengaymaydi', () => {
+    const noisy = weekly(84, (i) => ((i * 7919) % 5) - 2);
+    const f = forecast(noisy, 30)!;
+    const d0 = f.day(0);
+    const d20 = f.day(20);
+    expect(d0.value).toBe(Math.round(f.daily[0]));
+    expect(d0.low).toBeLessThanOrEqual(d0.value);
+    expect(d0.high).toBeGreaterThanOrEqual(d0.value);
+    expect(
+      Math.abs(d20.high - d20.value - (d0.high - d0.value)),
+    ).toBeLessThanOrEqual(1);
+  });
+
   it('o‘sish trendini ushlaydi, lekin so‘ndiradi', () => {
     const growing = weekly(84, (i) => i * 0.1);
     const f = forecast(growing, 30)!;

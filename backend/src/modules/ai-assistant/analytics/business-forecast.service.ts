@@ -19,6 +19,8 @@ export type MetricForecast = {
   /** Taqqoslash uchun: oxirgi 7 / 30 tugagan kun haqiqati. */
   lastWeek: number;
   lastMonth: number;
+  /** Bugundan boshlab har kun (grafikdagi davom va soya), 30 ta. */
+  daily: Range[];
 };
 
 export type BusinessForecast = {
@@ -66,6 +68,7 @@ export class BusinessForecastService {
         month: f.total(30),
         lastWeek: sum(7),
         lastMonth: sum(30),
+        daily: f.daily.map((_, i) => f.day(i)),
       });
     }
     return {
