@@ -39,7 +39,7 @@ export function InsightsSummaryCard() {
   const tone = FINDING_TONE[verdict.tone];
 
   return (
-    <Card className="overflow-hidden">
+    <Card className="overflow-hidden border border-border">
       <div className="flex items-center gap-3 px-4 py-3.5">
         <span
           className={cn(
@@ -74,45 +74,37 @@ export function InsightsSummaryCard() {
               {/* Butun qator — havola: telefonda tugma sig'maydi. */}
               <Link
                 to={f.href ?? '/insights'}
-                className={cn(
-                  "relative flex items-center gap-3 px-4 py-3 transition-colors before:absolute before:inset-y-2.5 before:left-0 before:w-1 before:rounded-r-full before:content-[''] hover:bg-muted/40",
-                  ft.stripe,
-                )}
+                className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-muted/30"
               >
+                <span
+                  className={cn('mt-1.5 size-2 shrink-0 rounded-full', ft.dot)}
+                />
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-2 text-sm font-medium">
                     {f.title}
                   </span>
-                  <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-                    <span
-                      className={cn(
-                        'inline-flex items-center gap-1.5 font-medium',
-                        ft.text,
-                      )}
-                    >
-                      <span className={cn('size-1.5 rounded-full', ft.dot)} />
-                      {t(`insights.severity.${f.severity}`)}
-                    </span>
-                    {'· '}
-                    {age > 0
-                      ? t('insights.finding.openForDays', { days: age })
-                      : t('insights.finding.openToday')}
-                    {' · '}
-                    {t(`insights.area.${f.area}`)}
+                  <span className="mt-0.5 block text-xs text-muted-foreground/80">
+                    {[
+                      t(`insights.severity.${f.severity}`),
+                      age > 0
+                        ? t('insights.finding.openForDays', { days: age })
+                        : t('insights.finding.openToday'),
+                      t(`insights.area.${f.area}`),
+                    ].join(' · ')}
                   </span>
                 </span>
                 {f.href && (
                   <span
                     className={cn(
-                      buttonVariants({ size: 'sm', variant: 'ghost' }),
-                      'hidden shrink-0 font-medium text-primary sm:inline-flex',
+                      buttonVariants({ size: 'sm', variant: 'outline' }),
+                      'hidden shrink-0 self-center sm:inline-flex',
                     )}
                   >
                     {pageLabel(f.href)}
-                    <ArrowRight className="size-4" />
+                    <ArrowRight className="size-4 text-muted-foreground" />
                   </span>
                 )}
-                <ChevronRight className="size-4 shrink-0 text-muted-foreground sm:hidden" />
+                <ChevronRight className="size-4 shrink-0 self-center text-muted-foreground sm:hidden" />
               </Link>
             </li>
           );
@@ -122,7 +114,7 @@ export function InsightsSummaryCard() {
       {findings.length > SHOWN && (
         <Link
           to="/insights"
-          className="block border-t border-border bg-muted/30 px-4 py-2 text-xs text-muted-foreground hover:text-foreground"
+          className="block border-t border-border px-4 py-2 text-xs text-muted-foreground hover:text-foreground"
         >
           {t('insights.summary.andMore', { count: findings.length - SHOWN })}
         </Link>

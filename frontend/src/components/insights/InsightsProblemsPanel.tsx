@@ -50,7 +50,7 @@ export function InsightsProblemsPanel({
   const tone = verdict.tone === 'ok' ? null : FINDING_TONE[verdict.tone];
 
   return (
-    <Card className="overflow-hidden">
+    <Card className="overflow-hidden border border-border">
       <div className="flex flex-wrap items-center gap-3 px-4 py-3.5 sm:px-5">
         <span
           className={cn(
@@ -123,7 +123,7 @@ export function InsightsProblemsPanel({
           {t('insights.empty.resolvedTitle')}
         </p>
       ) : !open.isLoading ? (
-        <p className="border-t border-border bg-muted/30 px-5 py-3 text-sm text-muted-foreground">
+        <p className="border-t border-border px-5 py-3 text-sm text-muted-foreground">
           {t('insights.empty.openHint')}
         </p>
       ) : null}
@@ -151,35 +151,44 @@ function ProblemRow({
   const tone = FINDING_TONE[finding.severity];
   const age = findingAgeDays(finding.firstSeenAt);
 
+  // Rang FAQAT sarlavha oldidagi nuqtada — qolgani neytral. Har elementga
+  // rang berilganda (chiziq, nishon, yashil havola) qator «bachkana» va
+  // tartibsiz ko'rinardi.
   const meta = [
     resolved
       ? t('insights.finding.resolvedOn', {
           date: formatDate(finding.resolvedAt ?? finding.lastSeenAt),
         })
-      : age > 0
+      : t(`insights.severity.${finding.severity}`),
+    !resolved &&
+      (age > 0
         ? t('insights.finding.openForDays', { days: age })
-        : t('insights.finding.openToday'),
+        : t('insights.finding.openToday')),
     t(`insights.area.${finding.area}`),
-  ];
+    finding.acknowledgedAt &&
+      !resolved &&
+      t('insights.finding.seenBy', {
+        name: finding.acknowledgedByName ?? '—',
+        date: formatDate(finding.acknowledgedAt),
+      }),
+  ].filter(Boolean);
 
   return (
-    <li
-      className={cn(
-        // Daraja BITTA belgida — chetdagi rangli chiziq (ikonka va nishon
-        // emas: qatorda bir xil vazndagi besh element «qorishib» ketardi).
-        "relative transition-colors before:absolute before:inset-y-3 before:left-0 before:w-1 before:rounded-r-full before:content-['']",
-        resolved ? 'before:bg-emerald-500' : tone.stripe,
-        expanded ? 'bg-muted/30' : 'hover:bg-muted/20',
-      )}
-    >
+    <li>
       <div className="flex items-start gap-3 px-4 py-4 sm:px-5">
+        <span
+          className={cn(
+            'mt-[0.45rem] size-2 shrink-0 rounded-full',
+            resolved ? 'bg-emerald-500' : tone.dot,
+          )}
+        />
         <button
           type="button"
           className="min-w-0 flex-1 text-left"
           aria-expanded={expanded}
           onClick={() => setExpanded((v) => !v)}
         >
-          <span className="block font-semibold leading-snug">
+          <span className="block font-medium leading-snug">
             {finding.title}
           </span>
           {!resolved && finding.action && (
@@ -187,35 +196,8 @@ function ProblemRow({
               {finding.action}
             </span>
           )}
-          <span className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
-            <span
-              className={cn(
-                'inline-flex items-center gap-1.5 font-medium',
-                resolved ? 'text-emerald-600 dark:text-emerald-400' : tone.text,
-              )}
-            >
-              <span
-                className={cn(
-                  'size-1.5 rounded-full',
-                  resolved ? 'bg-emerald-500' : tone.dot,
-                )}
-              />
-              {resolved
-                ? t('insights.problems.resolvedBadge')
-                : t(`insights.severity.${finding.severity}`)}
-            </span>
-            {meta.map((m) => (
-              <span key={m}>· {m}</span>
-            ))}
-            {finding.acknowledgedAt && !resolved && (
-              <span className="inline-flex items-center gap-1">
-                · <Eye className="size-3" />
-                {t('insights.finding.seenBy', {
-                  name: finding.acknowledgedByName ?? '—',
-                  date: formatDate(finding.acknowledgedAt),
-                })}
-              </span>
-            )}
+          <span className="mt-1.5 block text-xs text-muted-foreground/80">
+            {meta.join(' · ')}
           </span>
         </button>
 
@@ -224,12 +206,12 @@ function ProblemRow({
             <Button
               asChild
               size="sm"
-              variant="ghost"
-              className="hidden font-medium text-primary hover:text-primary sm:inline-flex"
+              variant="outline"
+              className="hidden sm:inline-flex"
             >
               <Link to={finding.href}>
                 {pageLabel}
-                <ArrowRight className="size-4" />
+                <ArrowRight className="size-4 text-muted-foreground" />
               </Link>
             </Button>
           )}
@@ -254,66 +236,68 @@ function ProblemRow({
       </div>
 
       {expanded && (
-        <div className="space-y-3 px-4 pb-4 sm:px-5">
-          {finding.facts.length > 0 && (
-            <ul className="space-y-1.5">
-              {finding.facts.map((fact) => (
-                <li key={fact} className="flex gap-2 text-sm">
-                  <span
-                    className={cn(
-                      'mt-2 size-1.5 shrink-0 rounded-full',
-                      resolved ? 'bg-emerald-500' : tone.dot,
-                    )}
-                  />
-                  {fact}
-                </li>
-              ))}
-            </ul>
-          )}
-          {!resolved && (
-            <div className="flex flex-wrap items-center gap-2">
-              {finding.href && pageLabel && (
-                <Button
-                  asChild
-                  size="sm"
-                  variant="outline"
-                  className="sm:hidden"
-                >
-                  <Link to={finding.href}>
-                    {pageLabel}
-                    <ArrowRight className="size-4" />
-                  </Link>
-                </Button>
-              )}
-              <Button type="button" size="sm" variant="outline" onClick={onAsk}>
-                <Sparkles className="size-4" />
-                {t('insights.finding.ask')}
-              </Button>
-              {!finding.acknowledgedAt && (
+        // Tafsilot — oq qator ICHIDAGI yumshoq panel: qatorning o'zi
+        // bo'yalsa karta sahifa foniga qo'shilib ketardi.
+        <div className="px-4 pb-4 sm:pl-10 sm:pr-5">
+          <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-3.5">
+            {finding.facts.length > 0 && (
+              <ul className="space-y-1.5 text-sm">
+                {finding.facts.map((fact) => (
+                  <li key={fact} className="flex gap-2.5">
+                    <span className="mt-[0.55rem] h-px w-2.5 shrink-0 bg-muted-foreground/50" />
+                    {fact}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {!resolved && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+                {finding.href && pageLabel && (
+                  <Button
+                    asChild
+                    size="sm"
+                    variant="outline"
+                    className="sm:hidden"
+                  >
+                    <Link to={finding.href}>
+                      {pageLabel}
+                      <ArrowRight className="size-4 text-muted-foreground" />
+                    </Link>
+                  </Button>
+                )}
                 <Button
                   type="button"
                   size="sm"
-                  variant="ghost"
-                  disabled={acknowledging}
-                  onClick={onAcknowledge}
+                  variant="outline"
+                  title={t('insights.finding.askHint')}
+                  onClick={onAsk}
                 >
-                  <Eye className="size-4" />
-                  {t('insights.finding.acknowledge')}
+                  <Sparkles className="size-4" />
+                  {t('insights.finding.ask')}
                 </Button>
-              )}
-            </div>
-          )}
-          {!resolved && (
-            // Ikki tugmaning natijasi ko'rinmaydi (chat yon panelda, belgi
-            // ertalabki xabarda) — shuning uchun so'z bilan aytiladi.
-            <p className="text-xs text-muted-foreground">
-              {t(
-                finding.acknowledgedAt
-                  ? 'insights.finding.actionsHintSeen'
-                  : 'insights.finding.actionsHint',
-              )}
-            </p>
-          )}
+                {!finding.acknowledgedAt && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    title={t('insights.finding.acknowledgeHint')}
+                    disabled={acknowledging}
+                    onClick={onAcknowledge}
+                  >
+                    <Eye className="size-4" />
+                    {t('insights.finding.acknowledge')}
+                  </Button>
+                )}
+                <span className="basis-full text-xs text-muted-foreground">
+                  {t(
+                    finding.acknowledgedAt
+                      ? 'insights.finding.actionsHintSeen'
+                      : 'insights.finding.actionsHint',
+                  )}
+                </span>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </li>

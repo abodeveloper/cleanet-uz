@@ -153,7 +153,12 @@ ixcham ro'yxat. KPI javobida `days` va `previous.days`, prognozda
 yo'q. Bosh sahifadagi blok (`InsightsSummaryCard`,
 rahbar va menejer dashboard'i) faqat muammo bo'lsa chiziladi va panelning
 QISQA nusxasi (bir xil ranglar va tugma nomi — `insight-findings.ts`):
-eng muhim 3 ta, butun qator havola (telefonda tugma sig'maydi). Sof qatlam
+eng muhim 3 ta, butun qator havola (telefonda tugma sig'maydi).
+**Muammo qatori VAZMIN (ikki marta rad etilgan):** rang FAQAT sarlavha
+oldidagi nuqtada; meta («Jiddiy · 2 kundan beri · Pul») kulrang matn,
+sahifa tugmasi neytral `outline`. Chetdagi rangli chiziq, nishon, rangli
+meta va yashil havola — «bachkana»; ochilganda qatorni bo'yash kartani
+sahifa foniga qo'shib yuborardi — tafsilot qator ICHIDAGI panelda. Sof qatlam
 `modules/insights` (web va mobil ulashadi). Topilma matni (sarlavha,
 dalillar) server o'zbekcha yozadi — boshqa tilda ham o'zbekcha ko'rinadi;
 tarjima kerak bo'lsa `notif.fmt.healthFinding` naqshi bilan kod yuborish
