@@ -192,7 +192,8 @@ export const en: TranslationSchema = {
     trackerId: "Tracker ID",
     trackerIdHint: "The «ID» number on the device label",
     ago: { now: "just now", minutes: "{{count}} min ago", hours: "{{count}} h ago", days: "{{count}} d ago" },
-    since: { now: "just now", minutes: "for {{count}} min", hours: "for {{count}} h", days: "for {{count}} d" },
+    since: { now: "under a minute", minutes: "for {{count}} min", hours: "for {{count}} h", days: "for {{count}} d" },
+    sinceAt: "since {{time}} · {{duration}}",
     state: {
       noTracker: "No tracker",
       moving: "Moving · {{speed}} km/h",

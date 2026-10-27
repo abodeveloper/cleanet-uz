@@ -192,7 +192,8 @@ export const ru: TranslationSchema = {
     trackerId: "ID трекера",
     trackerIdHint: "Номер «ID» на наклейке устройства",
     ago: { now: "только что", minutes: "{{count}} мин назад", hours: "{{count}} ч назад", days: "{{count}} дн. назад" },
-    since: { now: "только что", minutes: "уже {{count}} мин", hours: "уже {{count}} ч", days: "уже {{count}} дн." },
+    since: { now: "меньше минуты", minutes: "уже {{count}} мин", hours: "уже {{count}} ч", days: "уже {{count}} дн." },
+    sinceAt: "с {{time}} · {{duration}}",
     state: {
       noTracker: "Без трекера",
       moving: "В движении · {{speed}} км/ч",

@@ -1,5 +1,6 @@
 import type { Vehicle } from '../types';
 import { minutesSince } from './driver-freshness';
+import { tashkentHm } from './vehicle-pick';
 import { TRACKER_CONNECT_GRACE_MS, vehicleMapState, vehicleSpeedKmh } from './vehicle-state';
 
 /**
@@ -28,6 +29,19 @@ export function sinceText(t: T, minutes: number) {
 }
 
 /**
+ * Ro'yxat qatori: «20:55 dan beri · 18 daqiqa» — mashina sahifasidagi
+ * Voqealar («20:55–21:13 · 18 daqiqa») bilan bir xil o'qilsin. Yolg'iz
+ * «2 daqiqadan beri» nimaning vaqti ekanini aytmasdi. Sutkadan oshsa —
+ * soat ma'nosiz (qaysi kunniki?), faqat «2 kundan beri».
+ */
+export function sinceAtText(t: T, at: string, now: number) {
+  const minutes = minutesSince(at, now);
+  if (minutes < 1) return t('vehicles.since.now');
+  if (minutes >= 24 * 60) return sinceText(t, minutes);
+  return t('vehicles.sinceAt', { time: tashkentHm(at), duration: vehicleDurationText(t, minutes) });
+}
+
+/**
  * Mashina hozir nima qilyapti — BITTA jumla (ro'yxat, xarita va sahifa
  * bir xil gapirsin). `attention` — rahbar e'tibor berishi kerak.
  *
@@ -45,8 +59,9 @@ export function vehicleStatus(t: T, vehicle: Vehicle, now: number) {
   const signalAgo = vehicle.last
     ? agoText(t, minutesSince(vehicle.last.recordedAt, now))
     : '';
-  // Holat boshlanishi — oxirgi GPS emas (server `motionSince`).
-  const motionAt = vehicle.motionSince ?? vehicle.last?.recordedAt ?? null;
+  // Holat boshlanishi — FAQAT server `motionSince`. Oxirgi GPS ga tushmasin:
+  // to'xtab turgan mashina ham yangi nuqta yuboradi va «hozir» chiqardi.
+  const motionAt = vehicle.motionSince ?? null;
   const stateSince = motionAt
     ? sinceText(t, minutesSince(motionAt, now))
     : '';
@@ -75,7 +90,9 @@ export function vehicleStatus(t: T, vehicle: Vehicle, now: number) {
   // oxirgi xabar yoshi (u yerda «beri» emas, «oldin»).
   const detail =
     state === 'moving' || state === 'parked'
-      ? stateSince
+      ? motionAt
+        ? sinceAtText(t, motionAt, now)
+        : ''
       : state === 'lost' || state === 'offline'
         ? signalAgo
         : '';

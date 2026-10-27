@@ -64,9 +64,22 @@ describe('vehicleStatus', () => {
     };
     const s = vehicleStatus(t, v, NOW);
     expect(s.state).toBe('parked');
-    expect(s.detail).toContain('since.hours');
-    expect(s.detail).toContain('"count":2');
+    // Voqealar kabi: boshlangan soat (Toshkent) va davomiylik.
+    expect(s.detail).toContain('vehicles.sinceAt');
+    expect(s.detail).toContain('"time":"13:00"');
+    expect(s.detail).toContain('duration.h');
     expect(s.detail).not.toContain('ago.');
+  });
+
+  it('motionSince yo‘q — «hozir» deb yolg‘on aytmaydi', () => {
+    const v = {
+      ...base,
+      tracker: tracker(ago(600)),
+      last: { lat: 41, lng: 69, speed: 0, course: null, ignition: false, recordedAt: ago(0) },
+    };
+    const s = vehicleStatus(t, v, NOW);
+    expect(s.state).toBe('parked');
+    expect(s.detail).toBe('');
   });
 });
 

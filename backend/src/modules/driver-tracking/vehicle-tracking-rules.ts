@@ -118,6 +118,9 @@ export function isVehicleMoving(speedMs: number | null | undefined): boolean {
  * yangilanadi; xuddi shu holatda yangi nuqta kelsa — eski vaqt saqlanadi.
  * Shuning uchun ro'yxatda «hozir» (oxirgi signal) emas, «2 soatdan beri
  * to'xtab turibdi» chiqadi.
+ *
+ * `prevMotionSince` bo'sh bo'lsa — `null`. Ro'yxat va sahifa baribir
+ * nuqtalardan hisoblaydi (`applyMotionSince`), bu ustun — faqat zaxira.
  */
 export function nextMotionSince(input: {
   prevSpeedMs: number | null;
@@ -125,12 +128,12 @@ export function nextMotionSince(input: {
   prevMotionSince: Date | null;
   nextSpeedMs: number | null;
   nextFixAt: Date;
-}): Date {
+}): Date | null {
   if (!input.prevFixAt) return input.nextFixAt;
   if (isVehicleMoving(input.prevSpeedMs) !== isVehicleMoving(input.nextSpeedMs)) {
     return input.nextFixAt;
   }
-  return input.prevMotionSince ?? input.nextFixAt;
+  return input.prevMotionSince;
 }
 
 export interface AssignmentSpan {

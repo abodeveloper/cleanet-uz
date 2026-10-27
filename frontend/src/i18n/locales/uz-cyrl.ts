@@ -192,7 +192,8 @@ export const uzCyrl: TranslationSchema = {
     trackerId: "Трекер ID",
     trackerIdHint: "Қурилма ёрлиғидаги «ID» рақами",
     ago: { now: "ҳозир", minutes: "{{count}} дақиқа олдин", hours: "{{count}} соат олдин", days: "{{count}} кун олдин" },
-    since: { now: "ҳозир", minutes: "{{count}} дақиқадан бери", hours: "{{count}} соатдан бери", days: "{{count}} кундан бери" },
+    since: { now: "1 дақиқадан кам", minutes: "{{count}} дақиқадан бери", hours: "{{count}} соатдан бери", days: "{{count}} кундан бери" },
+    sinceAt: "{{time}} дан бери · {{duration}}",
     state: {
       noTracker: "Трекерсиз",
       moving: "Ҳаракатда · {{speed}} км/соат",

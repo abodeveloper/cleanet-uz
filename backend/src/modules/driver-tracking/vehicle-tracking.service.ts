@@ -39,11 +39,13 @@ import {
   findStops,
   findTrips,
   isNewerFix,
+  isVehicleMoving,
   nextMotionSince,
   normalizeTrackerId,
   parseTraccarEvent,
   parseTraccarForward,
   splitRouteByDrivers,
+  VEHICLE_MOVING_KMH,
   vehicleCoversDriver,
 } from './vehicle-tracking-rules';
 
@@ -69,6 +71,8 @@ const CLEARED_LAST = {
 
 /** Tracker hodisalari shuncha kun saqlanadi (joy nuqtalari — 30 kun). */
 const VEHICLE_EVENT_RETENTION_DAYS = 365;
+/** Holat boshini nuqtalardan qidirish oynasi (soat). */
+const MOTION_LOOKBACK_H = 36;
 
 /** Tracker shuncha vaqt oflayn tursa rahbarga xabar (qisqa uzilish — tunnel, shovqin). */
 const OFFLINE_NOTIFY_AFTER_MS = 60 * 60_000;
@@ -180,13 +184,14 @@ export class VehicleTrackingService {
       .execute();
 
     if (isNewerFix(vehicle.lastFixAt, fix)) {
-      const motionSince = nextMotionSince({
-        prevSpeedMs: vehicle.lastSpeed,
-        prevFixAt: vehicle.lastFixAt,
-        prevMotionSince: vehicle.motionSince,
-        nextSpeedMs: fix.speed,
-        nextFixAt: fix.recordedAt,
-      });
+      const motionSince =
+        nextMotionSince({
+          prevSpeedMs: vehicle.lastSpeed,
+          prevFixAt: vehicle.lastFixAt,
+          prevMotionSince: vehicle.motionSince,
+          nextSpeedMs: fix.speed,
+          nextFixAt: fix.recordedAt,
+        }) ?? fix.recordedAt;
       // Shart bazada ham — ikki so'rov parallel kelsa eskisi yangisini bosmasin.
       await this.vehicleRepo
         .createQueryBuilder()
@@ -504,6 +509,7 @@ export class VehicleTrackingService {
       where: { companyId, archivedAt: IsNull() },
       order: { name: 'ASC' },
     });
+    await this.applyMotionSince(rows);
     const ids = rows.map((v) => v.id);
     const [open, trackers, engines, defaults] = await Promise.all([
       this.openAssignments(companyId, ids),
@@ -517,6 +523,48 @@ export class VehicleTrackingService {
       phoneFallback: fallback.get(v.id) ?? null,
       engine: engines.get(v.id) ?? null,
     }));
+  }
+
+  /**
+   * Holat (to'xtash / yurish) QACHON boshlangani — mashina sahifasidagi
+   * «Voqealar» bilan BIR XIL manba va qoida: nuqtalar, `VEHICLE_MOVING_KMH`.
+   * Saqlangan `motion_since` ga ishonilmaydi: migratsiya uni `last_fix_at`
+   * bilan to'ldirgan va ro'yxatda hamma mashina «2 daqiqadan beri» to'xtab
+   * turardi, Voqealarda esa «20:55–21:13 · 18 daqiqa».
+   *
+   * Bitta so'rov: oxirgi `MOTION_LOOKBACK_H` soatda joriy holatdan FARQ
+   * qilgan oxirgi nuqtadan keyingi birinchi nuqta. Farq topilmasa holat
+   * oynadan eski — saqlangan qiymat bilan oynaning boshidan eskisi olinadi.
+   */
+  private async applyMotionSince(vehicles: Vehicle[]) {
+    const live = vehicles.filter((v) => v.lastFixAt);
+    if (live.length === 0) return;
+    const from = new Date(Date.now() - MOTION_LOOKBACK_H * 3600_000);
+    const rows: { id: string; since: Date | null; changed: boolean }[] = await this.dataSource.query(
+      `WITH v AS (SELECT * FROM unnest($1::uuid[], $2::boolean[]) AS t(id, moving)),
+            b AS (
+              SELECT v.id, (
+                SELECT max(q.recorded_at) FROM vehicle_location_points q
+                 WHERE q.vehicle_id = v.id AND q.recorded_at > $3
+                   AND (COALESCE(q.speed, 0) * 3.6 >= $4) <> v.moving
+              ) AS edge
+              FROM v
+            )
+       SELECT b.id, b.edge IS NOT NULL AS changed, (
+                SELECT min(p.recorded_at) FROM vehicle_location_points p
+                 WHERE p.vehicle_id = b.id AND p.recorded_at > COALESCE(b.edge, $3)
+              ) AS since
+         FROM b`,
+      [live.map((v) => v.id), live.map((v) => isVehicleMoving(v.lastSpeed)), from, VEHICLE_MOVING_KMH],
+    );
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    for (const v of live) {
+      const r = byId.get(v.id);
+      if (!r?.since) continue;
+      const since = new Date(r.since);
+      v.motionSince =
+        r.changed || !v.motionSince || v.motionSince > since ? since : v.motionSince;
+    }
   }
 
   /**
@@ -739,6 +787,7 @@ export class VehicleTrackingService {
   private async findView(id: string) {
     const v = await this.vehicleRepo.findOne({ where: { id } });
     if (!v) throw new NotFoundException('Mashina topilmadi');
+    await this.applyMotionSince([v]);
     const [open, trackers, engine, defaults] = await Promise.all([
       this.openAssignments(v.companyId, [v.id]),
       this.openTrackers(v.companyId, [v.id]),

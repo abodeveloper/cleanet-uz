@@ -122,6 +122,18 @@ describe('nextMotionSince — holat qachondan', () => {
     ).toBe(t0);
   });
 
+  it('saqlangan vaqt yo‘q — null (nuqtalardan qidiriladi), «hozir» emas', () => {
+    expect(
+      nextMotionSince({
+        prevSpeedMs: 0,
+        prevFixAt: t0,
+        prevMotionSince: null,
+        nextSpeedMs: 0,
+        nextFixAt: t2,
+      }),
+    ).toBeNull();
+  });
+
   it('yurish → to‘xtash — yangi vaqt', () => {
     expect(
       nextMotionSince({

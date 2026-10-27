@@ -190,7 +190,8 @@ export const uzLatn = {
     trackerId: "Tracker ID",
     trackerIdHint: "Qurilma yorlig'idagi «ID» raqami",
     ago: { now: "hozir", minutes: "{{count}} daqiqa oldin", hours: "{{count}} soat oldin", days: "{{count}} kun oldin" },
-    since: { now: "hozir", minutes: "{{count}} daqiqadan beri", hours: "{{count}} soatdan beri", days: "{{count}} kundan beri" },
+    since: { now: "1 daqiqadan kam", minutes: "{{count}} daqiqadan beri", hours: "{{count}} soatdan beri", days: "{{count}} kundan beri" },
+    sinceAt: "{{time}} dan beri · {{duration}}",
     state: {
       noTracker: "Trackersiz",
       moving: "Harakatda · {{speed}} km/soat",
