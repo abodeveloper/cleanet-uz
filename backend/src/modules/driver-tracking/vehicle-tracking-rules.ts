@@ -102,6 +102,37 @@ export function isNewerFix(lastFixAt: Date | null, fix: Pick<VehicleFix, 'record
   return !lastFixAt || fix.recordedAt.getTime() > lastFixAt.getTime();
 }
 
+/**
+ * Harakat chegarasi — frontend `VEHICLE_MOVING_KMH` va kunlik statistikadagi
+ * `STOP_SPEED_KMH` bilan BIR XIL. GPS tebranishi 2–3 km/soat beradi.
+ */
+export const VEHICLE_MOVING_KMH = 5;
+
+/** Tezlik m/s — yuryaptimi (ro'yxatdagi «Harakatda» / «To'xtab turibdi»). */
+export function isVehicleMoving(speedMs: number | null | undefined): boolean {
+  return (speedMs ?? 0) * 3.6 >= VEHICLE_MOVING_KMH;
+}
+
+/**
+ * Joriy harakat holati QACHON boshlangani. Tezlik chegarasidan o'tganda
+ * yangilanadi; xuddi shu holatda yangi nuqta kelsa — eski vaqt saqlanadi.
+ * Shuning uchun ro'yxatda «hozir» (oxirgi signal) emas, «2 soatdan beri
+ * to'xtab turibdi» chiqadi.
+ */
+export function nextMotionSince(input: {
+  prevSpeedMs: number | null;
+  prevFixAt: Date | null;
+  prevMotionSince: Date | null;
+  nextSpeedMs: number | null;
+  nextFixAt: Date;
+}): Date {
+  if (!input.prevFixAt) return input.nextFixAt;
+  if (isVehicleMoving(input.prevSpeedMs) !== isVehicleMoving(input.nextSpeedMs)) {
+    return input.nextFixAt;
+  }
+  return input.prevMotionSince ?? input.nextFixAt;
+}
+
 export interface AssignmentSpan {
   driverId: string;
   startedAt: Date;
@@ -323,8 +354,6 @@ export function parseTraccarEvent(body: TraccarEventForward, now: Date): Vehicle
 
 // ── Nuqtalardan hisob: harakat, salt turish, to'xtashlar ─────────────
 
-/** Shundan sekin — to'xtab turibdi (km/soat; GPS tebranishi 2–3 beradi). */
-const STOP_SPEED_KMH = 5;
 /** Ikki nuqta orasidagi bo'shliq shundan katta bo'lsa — vaqt sanalmaydi (noma'lum). */
 const MAX_SAMPLE_GAP_MS = 10 * 60 * 1000;
 /** Shundan qisqa to'xtash — svetofor/tirbandlik, ro'yxatga kirmaydi. */
@@ -332,7 +361,7 @@ export const MIN_STOP_MINUTES = 5;
 
 type StatPoint = { lat: number; lng: number; speed: number | null; ignition: boolean | null; recordedAt: Date };
 
-const isSlow = (p: StatPoint) => (p.speed ?? 0) * 3.6 < STOP_SPEED_KMH;
+const isSlow = (p: StatPoint) => !isVehicleMoving(p.speed);
 
 /**
  * Kunlik vaqt taqsimoti (daqiqa): yurgan, SALT turgan (dvigatel yoniq,

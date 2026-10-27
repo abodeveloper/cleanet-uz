@@ -6,6 +6,8 @@ import {
   findStops,
   findTrips,
   isNewerFix,
+  isVehicleMoving,
+  nextMotionSince,
   normalizeTrackerId,
   parseTraccarEvent,
   parseTraccarForward,
@@ -88,6 +90,65 @@ describe('isNewerFix', () => {
     expect(isNewerFix(null, { recordedAt: last })).toBe(true);
     expect(isNewerFix(last, { recordedAt: new Date(at(-30)) })).toBe(false);
     expect(isNewerFix(last, { recordedAt: new Date(at(0)) })).toBe(true);
+  });
+});
+
+describe('nextMotionSince — holat qachondan', () => {
+  const t0 = new Date('2026-10-27T10:00:00Z');
+  const t1 = new Date('2026-10-27T10:05:00Z');
+  const t2 = new Date('2026-10-27T12:00:00Z');
+
+  it('birinchi nuqta — o‘sha vaqtdan', () => {
+    expect(
+      nextMotionSince({
+        prevSpeedMs: null,
+        prevFixAt: null,
+        prevMotionSince: null,
+        nextSpeedMs: 0,
+        nextFixAt: t0,
+      }),
+    ).toBe(t0);
+  });
+
+  it('to‘xtab turgan mashina yangi signal yuborsa — vaqt saqlanadi', () => {
+    expect(
+      nextMotionSince({
+        prevSpeedMs: 0,
+        prevFixAt: t0,
+        prevMotionSince: t0,
+        nextSpeedMs: 0.5 / 3.6, // < 5 km/soat
+        nextFixAt: t2,
+      }),
+    ).toBe(t0);
+  });
+
+  it('yurish → to‘xtash — yangi vaqt', () => {
+    expect(
+      nextMotionSince({
+        prevSpeedMs: 40 / 3.6,
+        prevFixAt: t0,
+        prevMotionSince: t0,
+        nextSpeedMs: 0,
+        nextFixAt: t1,
+      }),
+    ).toBe(t1);
+  });
+
+  it('to‘xtash → yurish — yangi vaqt', () => {
+    expect(
+      nextMotionSince({
+        prevSpeedMs: 0,
+        prevFixAt: t0,
+        prevMotionSince: t0,
+        nextSpeedMs: 20 / 3.6,
+        nextFixAt: t1,
+      }),
+    ).toBe(t1);
+  });
+
+  it('5 km/soat — harakat chegarasi', () => {
+    expect(isVehicleMoving(4.9 / 3.6)).toBe(false);
+    expect(isVehicleMoving(5 / 3.6)).toBe(true);
   });
 });
 

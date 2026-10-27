@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Vehicle } from '../types';
-import { matchesVehicleFilter, vehicleDurationText, vehicleStatus } from './vehicle-status';
+import {
+  matchesVehicleFilter,
+  sinceText,
+  vehicleDurationText,
+  vehicleStatus,
+} from './vehicle-status';
 
-const t = ((key: string) => key) as never;
+const t = ((key: string, p?: Record<string, unknown>) =>
+  p ? `${key}:${JSON.stringify(p)}` : key) as never;
 const NOW = Date.parse('2026-10-22T10:00:00Z');
 const ago = (min: number) => new Date(NOW - min * 60_000).toISOString();
 const tracker = (installedAt: string) => ({
@@ -47,15 +53,37 @@ describe('vehicleStatus', () => {
     };
     expect(vehicleStatus(t, v, NOW)).toMatchObject({ state: 'lost', attention: true });
   });
+
+  it('to‘xtab turibdi — oxirgi signal emas, holat muddati', () => {
+    const v = {
+      ...base,
+      tracker: tracker(ago(600)),
+      // Oxirgi nuqta hozir kelgan, lekin to'xtash 2 soat oldin boshlangan.
+      last: { lat: 41, lng: 69, speed: 0, course: null, ignition: false, recordedAt: ago(0) },
+      motionSince: ago(120),
+    };
+    const s = vehicleStatus(t, v, NOW);
+    expect(s.state).toBe('parked');
+    expect(s.detail).toContain('since.hours');
+    expect(s.detail).toContain('"count":2');
+    expect(s.detail).not.toContain('ago.');
+  });
+});
+
+describe('sinceText', () => {
+  it('beri — oldin emas', () => {
+    expect(sinceText(t, 0)).toBe('vehicles.since.now');
+    expect(sinceText(t, 12)).toBe('vehicles.since.minutes:{"count":12}');
+    expect(sinceText(t, 125)).toBe('vehicles.since.hours:{"count":2}');
+  });
 });
 
 describe('vehicleDurationText', () => {
-  const tt = ((key: string, p?: Record<string, unknown>) => `${key}:${JSON.stringify(p)}`) as never;
-  it('null — noma’lum', () => expect(vehicleDurationText(tt, null)).toBe('—'));
-  it('daqiqa', () => expect(vehicleDurationText(tt, 12)).toContain('duration.m'));
-  it('butun soatda daqiqa yozilmaydi', () => expect(vehicleDurationText(tt, 120)).toContain('duration.h:'));
+  it('null — noma’lum', () => expect(vehicleDurationText(t, null)).toBe('—'));
+  it('daqiqa', () => expect(vehicleDurationText(t, 12)).toContain('duration.m'));
+  it('butun soatda daqiqa yozilmaydi', () => expect(vehicleDurationText(t, 120)).toContain('duration.h:'));
   it('oy miqyosida 10 soatdan oshsa yaxlitlanadi', () => {
-    expect(vehicleDurationText(tt, 64 * 60 + 32, true)).toBe('vehicles.duration.h:{"h":65}');
-    expect(vehicleDurationText(tt, 64 * 60 + 32)).toContain('duration.hm');
+    expect(vehicleDurationText(t, 64 * 60 + 32, true)).toBe('vehicles.duration.h:{"h":65}');
+    expect(vehicleDurationText(t, 64 * 60 + 32)).toContain('duration.hm');
   });
 });

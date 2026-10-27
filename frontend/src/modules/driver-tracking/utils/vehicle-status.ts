@@ -17,6 +17,17 @@ export function agoText(t: T, minutes: number) {
 }
 
 /**
+ * Holat qachondan — «2 soatdan beri». Signal yoshi (`agoText`) emas:
+ * to'xtab turgan mashina ham har daqiqa nuqta yuboradi.
+ */
+export function sinceText(t: T, minutes: number) {
+  if (minutes < 1) return t('vehicles.since.now');
+  if (minutes < 60) return t('vehicles.since.minutes', { count: minutes });
+  if (minutes < 48 * 60) return t('vehicles.since.hours', { count: Math.floor(minutes / 60) });
+  return t('vehicles.since.days', { count: Math.floor(minutes / 1440) });
+}
+
+/**
  * Mashina hozir nima qilyapti — BITTA jumla (ro'yxat, xarita va sahifa
  * bir xil gapirsin). `attention` — rahbar e'tibor berishi kerak.
  *
@@ -31,18 +42,25 @@ export function vehicleStatus(t: T, vehicle: Vehicle, now: number) {
     return { state: 'noTracker' as const, text, short: text, attention: false };
   }
   const state = vehicleMapState(vehicle.last, now);
-  const ago = vehicle.last ? agoText(t, minutesSince(vehicle.last.recordedAt, now)) : '';
+  const signalAgo = vehicle.last
+    ? agoText(t, minutesSince(vehicle.last.recordedAt, now))
+    : '';
+  // Holat boshlanishi — oxirgi GPS emas (server `motionSince`).
+  const motionAt = vehicle.motionSince ?? vehicle.last?.recordedAt ?? null;
+  const stateSince = motionAt
+    ? sinceText(t, minutesSince(motionAt, now))
+    : '';
   const text =
     state === 'moving'
       ? t('vehicles.state.moving', { speed: vehicleSpeedKmh(vehicle.last!) })
       : state === 'parked'
         ? vehicle.last!.ignition
-          ? t('vehicles.state.idling', { ago })
-          : t('vehicles.state.parked', { ago })
+          ? t('vehicles.state.idling', { since: stateSince })
+          : t('vehicles.state.parked', { since: stateSince })
         : state === 'lost'
-          ? t('vehicles.state.lost', { ago })
+          ? t('vehicles.state.lost', { ago: signalAgo })
           : state === 'offline'
-            ? t('vehicles.state.offline', { ago })
+            ? t('vehicles.state.offline', { ago: signalAgo })
             : t('vehicles.state.none');
   // Tracker jim, joy haydovchi telefonidan (zaxira) — ro'yxatda shuni aytamiz.
   const shortKey = vehicle.phoneFallback
@@ -53,11 +71,20 @@ export function vehicleStatus(t: T, vehicle: Vehicle, now: number) {
   const connectOverdue =
     state === 'none' &&
     now - new Date(vehicle.tracker.installedAt).getTime() > TRACKER_CONNECT_GRACE_MS;
+  // Ro'yxat ostidagi qator: yurish/to'xtash — holat muddati; signal yo'q —
+  // oxirgi xabar yoshi (u yerda «beri» emas, «oldin»).
+  const detail =
+    state === 'moving' || state === 'parked'
+      ? stateSince
+      : state === 'lost' || state === 'offline'
+        ? signalAgo
+        : '';
   return {
     state,
     text,
     /** Ro'yxat uchun — vaqt va tezlik qatorning o'ng tomonida alohida turadi. */
     short: t(`vehicles.short.${shortKey}`),
+    detail,
     attention: state === 'lost' || state === 'offline' || connectOverdue || Boolean(vehicle.phoneFallback),
   };
 }

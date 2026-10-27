@@ -26,7 +26,10 @@ export type VehicleState = VehicleMapState | 'noTracker';
 /** Tracker o'rnatilganidan shuncha vaqt o'tib ham signal yo'q — ulash tugamagan, diqqat. */
 export const TRACKER_CONNECT_GRACE_MS = 24 * 60 * 60 * 1000;
 
-/** Shundan sekin — to'xtab turibdi (GPS tebranishi ham 2–3 km/soat beradi). */
+/**
+ * Shundan sekin — to'xtab turibdi (GPS tebranishi ham 2–3 km/soat beradi).
+ * Backend `VEHICLE_MOVING_KMH` (`vehicle-tracking-rules`) bilan bir xil.
+ */
 export const VEHICLE_MOVING_KMH = 5;
 /** Yurayotgan mashinadan shuncha vaqt signal kelmasa — «uzildi». */
 const MOVING_SILENCE_MS = 10 * 60 * 1000;

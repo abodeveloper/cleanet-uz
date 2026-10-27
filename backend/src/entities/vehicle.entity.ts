@@ -57,6 +57,15 @@ export class Vehicle extends BaseTenantEntity {
   lastFixAt: Date | null;
 
   /**
+   * Hozirgi harakat holati (yurish ↔ to'xtash) QACHON boshlangani.
+   * Oxirgi nuqta vaqtidan FARQ qiladi: to'xtab turgan mashina har daqiqa
+   * signal yuborsa ham bu maydon o'zgarmaydi — ro'yxatda «2 soatdan beri
+   * to'xtab turibdi» chiqsin, «hozir» emas.
+   */
+  @Column({ name: 'motion_since', type: 'timestamptz', nullable: true })
+  motionSince: Date | null;
+
+  /**
    * Doimiy haydovchi — mashinaning odatiy egasi (rahbar belgilaydi). U o'z
    * mashinasini so'rovsiz oladi; boshqa haydovchi uchun mashina «begona» —
    * so'rov orqali. Kim HOZIR haydayotgani bu emas — u `vehicle_assignments`.

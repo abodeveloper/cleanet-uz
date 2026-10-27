@@ -3,17 +3,22 @@ import {
   Archive,
   ArrowLeftRight,
   Car,
+  Clock,
   ExternalLink,
+  Hash,
+  MapPin,
   MoreHorizontal,
   Pencil,
   Radio,
+  Smartphone,
 } from "lucide-react";
 import {
-  agoText,
   engineStateTone,
   matchesVehicleFilter,
-  minutesSince,
+  splitPlaceName,
   tashkentHm,
+  usePlaceNames,
+  vehiclePosition,
   vehicleSpeedKmh,
   vehicleStatus,
   type Vehicle,
@@ -75,20 +80,29 @@ export function VehicleTable({
 }) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
+  // Joy nomlari — holat ostida («Chilonzor…»). Nom kelmaguncha qator
+  // chizilmaydi: bo'sh joy «noma'lum» deb chalkashtirmasin.
+  const placeOf = usePlaceNames(vehicles.map(vehiclePosition));
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     const qDigits = q.replace(/\D/g, "");
     return vehicles
-      .map((v) => ({ v, s: vehicleStatus(t, v, now) }))
+      .map((v) => {
+        const pos = vehiclePosition(v);
+        const place = splitPlaceName(placeOf(pos));
+        return { v, s: vehicleStatus(t, v, now), place, pos };
+      })
       .filter(
-        ({ v, s }) =>
+        ({ v, s, place }) =>
           matchesVehicleFilter(filter, s) &&
           (!q ||
             v.name.toLowerCase().includes(q) ||
             (v.plateNumber ?? "").toLowerCase().includes(q) ||
             (v.driver?.fullName ?? "").toLowerCase().includes(q) ||
             (v.tracker?.uniqueId ?? "").includes(q) ||
+            (place?.primary ?? "").toLowerCase().includes(q) ||
+            (place?.secondary ?? "").toLowerCase().includes(q) ||
             (qDigits.length > 0 &&
               (v.tracker?.simPhone ?? "").replace(/\D/g, "").includes(qDigits))),
       )
@@ -98,7 +112,7 @@ export function VehicleTable({
           Number(b.s.state === "moving") - Number(a.s.state === "moving") ||
           a.v.name.localeCompare(b.v.name),
       );
-  }, [vehicles, now, t, filter, query]);
+  }, [vehicles, now, t, filter, query, placeOf]);
 
   // Mashina umuman yo'q holatni sahifa o'zi chizadi (hamma bo'limda bir xil);
   // bu yerda faqat qidiruv/filtr hech narsa topmagani. EmptyState o'z kartasini
@@ -116,14 +130,16 @@ export function VehicleTable({
               <TableHead className="pl-6">
                 {t("vehicles.table.vehicle")}
               </TableHead>
-              <TableHead>{t("vehicles.table.status")}</TableHead>
+              <TableHead className="min-w-[14rem]">
+                {t("vehicles.table.status")}
+              </TableHead>
               <TableHead>{t("vehicles.table.driver")}</TableHead>
               <TableHead>{t("vehicles.table.tracker")}</TableHead>
               <TableHead className="w-12" />
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map(({ v, s }) => (
+            {rows.map(({ v, s, place }) => (
               <TableRow
                 key={v.id}
                 className={cn(
@@ -154,7 +170,7 @@ export function VehicleTable({
                     </span>
                   </span>
                 </TableCell>
-                <TableCell>
+                <TableCell className="max-w-[18rem]">
                   <span
                     className={cn(
                       "flex items-center gap-2 text-sm font-medium",
@@ -171,9 +187,44 @@ export function VehicleTable({
                       </span>
                     ) : null}
                   </span>
-                  {v.last ? (
-                    <span className="mt-0.5 block pl-4 text-xs text-muted-foreground">
-                      {agoText(t, minutesSince(v.last.recordedAt, now))}
+                  {/* Muddat va manzil — ikonka bilan, ikki qator: bitta
+                      kesilgan qator o'qilmas edi. */}
+                  {s.detail || place ? (
+                    <span className="mt-1.5 flex flex-col gap-1 pl-4">
+                      {s.detail ? (
+                        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <Clock
+                            className="size-3 shrink-0 text-muted-foreground/70"
+                            aria-hidden
+                          />
+                          {s.detail}
+                        </span>
+                      ) : null}
+                      {place ? (
+                        <span
+                          className="flex min-w-0 items-start gap-1.5 text-xs text-muted-foreground"
+                          title={
+                            place.secondary
+                              ? `${place.primary}, ${place.secondary}`
+                              : place.primary
+                          }
+                        >
+                          <MapPin
+                            className="mt-0.5 size-3 shrink-0 text-muted-foreground/70"
+                            aria-hidden
+                          />
+                          <span className="min-w-0 leading-snug">
+                            <span className="block font-medium text-foreground/80">
+                              {place.primary}
+                            </span>
+                            {place.secondary ? (
+                              <span className="mt-0.5 block text-[11px] text-muted-foreground/80">
+                                {place.secondary}
+                              </span>
+                            ) : null}
+                          </span>
+                        </span>
+                      ) : null}
                     </span>
                   ) : null}
                   {v.engine && engineStateTone(v.engine.state) === "danger" ? (
@@ -221,26 +272,51 @@ export function VehicleTable({
                               : "waiting"
                         }
                       />
-                      <span
-                        className={cn(
-                          "mt-1 block text-xs text-muted-foreground",
-                          !v.tracker.offlineSince && "font-mono",
-                        )}
-                      >
-                        {v.tracker.offlineSince
-                          ? t("vehicles.table.offlineSince", {
-                              time: formatDateTime(v.tracker.offlineSince),
-                            })
-                          : v.tracker.uniqueId}
-                      </span>
-                      {v.tracker.simPhone ? (
-                        <span className="mt-0.5 block text-xs tabular-nums text-muted-foreground">
-                          {formatCallNumber(v.tracker.simPhone)}
+                      {/* ID va SIM — Holat ustunidagi muddat/manzil kabi
+                          ikonka + qator; oflaynda vaqt ID o‘rnida. */}
+                      <span className="mt-1.5 flex flex-col gap-1">
+                        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                          {v.tracker.offlineSince ? (
+                            <>
+                              <Clock
+                                className="size-3 shrink-0 text-muted-foreground/70"
+                                aria-hidden
+                              />
+                              {t("vehicles.table.offlineSince", {
+                                time: formatDateTime(v.tracker.offlineSince),
+                              })}
+                            </>
+                          ) : (
+                            <>
+                              <Hash
+                                className="size-3 shrink-0 text-muted-foreground/70"
+                                aria-hidden
+                              />
+                              <span className="font-mono tabular-nums tracking-wide">
+                                {v.tracker.uniqueId}
+                              </span>
+                            </>
+                          )}
                         </span>
-                      ) : null}
+                        {v.tracker.simPhone ? (
+                          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <Smartphone
+                              className="size-3 shrink-0 text-muted-foreground/70"
+                              aria-hidden
+                            />
+                            <span className="tabular-nums tracking-wide">
+                              {formatCallNumber(v.tracker.simPhone)}
+                            </span>
+                          </span>
+                        ) : null}
+                      </span>
                     </>
                   ) : (
-                    <span className="text-sm text-muted-foreground">
+                    <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+                      <Radio
+                        className="size-3.5 shrink-0 text-muted-foreground/60"
+                        aria-hidden
+                      />
                       {t("vehicles.noTracker.short")}
                     </span>
                   )}

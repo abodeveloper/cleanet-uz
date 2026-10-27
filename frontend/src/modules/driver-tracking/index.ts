@@ -78,7 +78,14 @@ export {
   type ShiftTraceLine,
 } from './utils/vehicle-handover';
 export { shiftMonth, vehicleReportVerdict } from './utils/vehicle-report';
-export { agoText, kmText, matchesVehicleFilter, vehicleDurationText, vehicleStatus } from './utils/vehicle-status';
+export {
+  agoText,
+  kmText,
+  matchesVehicleFilter,
+  sinceText,
+  vehicleDurationText,
+  vehicleStatus,
+} from './utils/vehicle-status';
 export { boardVisitLabel, visitDistanceText } from './utils/order-visit';
 export {
   driverStopPlan,

@@ -39,6 +39,7 @@ import {
   findStops,
   findTrips,
   isNewerFix,
+  nextMotionSince,
   normalizeTrackerId,
   parseTraccarEvent,
   parseTraccarForward,
@@ -63,6 +64,7 @@ const CLEARED_LAST = {
   lastCourse: null,
   lastIgnition: null,
   lastFixAt: null,
+  motionSince: null,
 };
 
 /** Tracker hodisalari shuncha kun saqlanadi (joy nuqtalari — 30 kun). */
@@ -178,6 +180,13 @@ export class VehicleTrackingService {
       .execute();
 
     if (isNewerFix(vehicle.lastFixAt, fix)) {
+      const motionSince = nextMotionSince({
+        prevSpeedMs: vehicle.lastSpeed,
+        prevFixAt: vehicle.lastFixAt,
+        prevMotionSince: vehicle.motionSince,
+        nextSpeedMs: fix.speed,
+        nextFixAt: fix.recordedAt,
+      });
       // Shart bazada ham — ikki so'rov parallel kelsa eskisi yangisini bosmasin.
       await this.vehicleRepo
         .createQueryBuilder()
@@ -189,6 +198,7 @@ export class VehicleTrackingService {
           lastCourse: fix.course,
           lastIgnition: fix.ignition,
           lastFixAt: fix.recordedAt,
+          motionSince,
         })
         .where('id = :id', { id: vehicle.id })
         .andWhere('(last_fix_at IS NULL OR last_fix_at < :at)', { at: fix.recordedAt })
@@ -815,6 +825,9 @@ export class VehicleTrackingService {
               recordedAt: v.lastFixAt.toISOString(),
             }
           : null,
+      // Holat qachondan — oxirgi signal emas (to'xtab turgan mashina ham
+      // yangi nuqta yuboradi; aks holda ro'yxat «hozir» deb yolg'on aytardi).
+      motionSince: v.motionSince?.toISOString() ?? null,
     };
   }
 

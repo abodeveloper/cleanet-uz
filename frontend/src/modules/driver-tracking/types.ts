@@ -175,6 +175,12 @@ export interface Vehicle {
   keepsOvernight?: boolean;
   last: VehicleLastPoint | null;
   /**
+   * Joriy harakat holati (yurish ↔ to'xtash) qachondan — oxirgi GPS emas.
+   * To'xtab turgan mashina ham yangi signal yuboradi; aks holda ro'yxat
+   * «hozir» deb yolg'on aytardi.
+   */
+  motionSince?: string | null;
+  /**
    * Tracker jim qolganda (15 daqiqadan ko'p) haydovchi telefonidagi oxirgi
    * nuqta — xaritada mashina shu yerda «telefon orqali» turadi.
    */
