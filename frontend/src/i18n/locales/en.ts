@@ -59,7 +59,7 @@ export const en: TranslationSchema = {
     },
   },
   driverTracking: {
-    description: "Where drivers are now — location is visible only while on the road.",
+    description: "Where vehicles and drivers are now. A tracked vehicle is always visible; a driver’s phone only while on the road.",
     summary: "On the road: {{onRoad}} · drivers total: {{total}}",
     noDrivers: "No active drivers",
     legend: { live: "On the road", stale: "No signal", idle: "Not on the road" },
@@ -88,10 +88,12 @@ export const en: TranslationSchema = {
     poolEmpty: "Queue is empty — all orders are with drivers",
     freeStatus: "Free — no orders",
     toCustomer: "From the vehicle to this customer — by road",
+    noDriver: "No driver assigned",
     stopHeading: "Now",
     stopAtCustomer: "At the customer",
     stopNext: "Next: {{orders}}",
     stopInVan: "In the van: {{orders}}",
+    stopCarrying: "In the van, to the workshop: {{orders}}",
     etaIndependentHint:
       "Each figure is from the current spot to that customer — not a sequential route.",
     legendPerson: "Driver (via phone)",

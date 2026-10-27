@@ -59,7 +59,7 @@ export const ru: TranslationSchema = {
     },
   },
   driverTracking: {
-    description: "Где сейчас водители — местоположение видно только в пути.",
+    description: "Где сейчас машины и водители. Машина с трекером видна всегда, водитель с телефона — только в пути.",
     summary: "В пути: {{onRoad}} · всего водителей: {{total}}",
     noDrivers: "Нет активных водителей",
     legend: { live: "В пути", stale: "Нет сигнала", idle: "Не в пути" },
@@ -88,10 +88,12 @@ export const ru: TranslationSchema = {
     poolEmpty: "Очередь пуста — все заказы у водителей",
     freeStatus: "Свободен — заказов нет",
     toCustomer: "От машины до этого клиента — по дороге",
+    noDriver: "Водитель не назначен",
     stopHeading: "Сейчас",
     stopAtCustomer: "У клиента",
     stopNext: "Дальше: {{orders}}",
     stopInVan: "В машине: {{orders}}",
+    stopCarrying: "В машине, в цех: {{orders}}",
     etaIndependentHint:
       "Каждая цифра — от текущего места до этого клиента. Не маршрут по порядку.",
     legendPerson: "Водитель (по телефону)",

@@ -5,6 +5,7 @@ import {
   agoText,
   driverMapState,
   driverStopPlan,
+  isCarriedToWorkshop,
   etaText,
   minutesSince,
   splitPlaceName,
@@ -203,9 +204,12 @@ export function DriversMap() {
     ];
   });
 
+  // Xaritada faqat hali BORILADIGAN mijozlar. Olingan gilamning mijozi —
+  // tugagan ish: u yerdagi belgi «u yerga ketyapti» deb yolg'on aytardi va
+  // ko'pincha mashina belgisining ustiga tushardi.
   const assigned = (data?.drivers ?? []).flatMap((d) =>
     d.orders.flatMap((o) =>
-      o.customerLat != null && o.customerLng != null
+      !isCarriedToWorkshop(o) && o.customerLat != null && o.customerLng != null
         ? [
             {
               driver: d,
@@ -230,7 +234,11 @@ export function DriversMap() {
         lines: [
           order.customerName,
           driver.fullName,
-          order.eta ? etaText(t, order.eta) : null,
+          // Vaqt faqat HOZIRGI manzilga to'g'ri: qolganlariga haydovchi undan
+          // keyin boradi, hozirgi joydan hisob yolg'on bo'lardi.
+          order.eta && driverStopPlan(driver.orders).current?.id === order.id
+            ? etaText(t, order.eta)
+            : null,
         ],
       }),
     })),
@@ -700,6 +708,19 @@ function MoverCard({
               <p className="truncate text-xs text-muted-foreground">
                 {vehicle.driver.fullName}
               </p>
+            ) : kind === "vehicle" && vehicle ? (
+              // Haydovchisiz mashina — yashirilmaydi; yurib turgan bo'lsa bu
+              // nazorat signali: kim haydayotgani tizimda yo'q.
+              <p
+                className={cn(
+                  "truncate text-xs",
+                  vs?.state === "moving"
+                    ? "font-medium text-amber-700 dark:text-amber-500"
+                    : "text-muted-foreground",
+                )}
+              >
+                {t("driverTracking.noDriver")}
+              </p>
             ) : null}
             <p
               className={cn(
@@ -776,6 +797,15 @@ function MoverCard({
                           .join(", "),
                       },
                     )}
+                  </p>
+                ) : null}
+                {plan.carrying.length > 0 ? (
+                  <p className="px-0.5 text-[11px] leading-snug text-muted-foreground">
+                    {t("driverTracking.stopCarrying", {
+                      orders: plan.carrying
+                        .map((o) => `#${o.orderNumber}`)
+                        .join(", "),
+                    })}
                   </p>
                 ) : null}
               </>

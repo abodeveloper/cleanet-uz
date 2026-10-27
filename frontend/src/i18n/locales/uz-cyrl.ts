@@ -59,7 +59,7 @@ export const uzCyrl: TranslationSchema = {
     },
   },
   driverTracking: {
-    description: "Ҳайдовчилар ҳозир қаерда — жой фақат йўлда бўлганда кўринади.",
+    description: "Машиналар ва ҳайдовчилар ҳозир қаерда. Трекерли машина доим, телефондаги ҳайдовчи фақат йўлда кўринади.",
     summary: "Йўлда: {{onRoad}} та · жами ҳайдовчилар: {{total}} та",
     noDrivers: "Фаол ҳайдовчи йўқ",
     legend: { live: "Йўлда", stale: "Жой келмаяпти", idle: "Йўлда эмас" },
@@ -88,10 +88,12 @@ export const uzCyrl: TranslationSchema = {
     poolEmpty: "Навбат бўш — ҳамма буюртма ҳайдовчиларда",
     freeStatus: "Бўш — буюртмаси йўқ",
     toCustomer: "Машинадан шу мижозгача — йўл бўйлаб",
+    noDriver: "Ҳайдовчи белгиланмаган",
     stopHeading: "Ҳозир",
     stopAtCustomer: "Мижоз олдида",
     stopNext: "Кейин: {{orders}}",
     stopInVan: "Машинада: {{orders}}",
+    stopCarrying: "Машинада, сехга: {{orders}}",
     etaIndependentHint:
       "Ҳар рақам — ҳозирги жойдан шу мижозгача. Кетма-кет маршрут эмас.",
     legendPerson: "Ҳайдовчи (телефон орқали)",

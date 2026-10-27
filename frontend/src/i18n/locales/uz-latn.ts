@@ -57,7 +57,7 @@ export const uzLatn = {
     },
   },
   driverTracking: {
-    description: "Haydovchilar hozir qayerda — joy faqat yo'lda bo'lganda ko'rinadi.",
+    description: "Mashinalar va haydovchilar hozir qayerda. Trackerli mashina doim, telefondagi haydovchi faqat yo'lda ko'rinadi.",
     summary: "Yo'lda: {{onRoad}} ta · jami haydovchilar: {{total}} ta",
     noDrivers: "Faol haydovchi yo'q",
     legend: { live: "Yo'lda", stale: "Joy kelmayapti", idle: "Yo'lda emas" },
@@ -86,10 +86,12 @@ export const uzLatn = {
     poolEmpty: "Navbat bo‘sh — hamma buyurtma haydovchilarda",
     freeStatus: "Bo‘sh — buyurtmasi yo‘q",
     toCustomer: "Mashinadan shu mijozgacha — yo‘l bo‘ylab",
+    noDriver: "Haydovchi belgilanmagan",
     stopHeading: "Hozir",
     stopAtCustomer: "Mijoz oldida",
     stopNext: "Keyin: {{orders}}",
     stopInVan: "Mashinada: {{orders}}",
+    stopCarrying: "Mashinada, sexga: {{orders}}",
     etaIndependentHint:
       "Har raqam — hozirgi joydan shu mijozgacha. Ketma-ket marshrut emas.",
     legendPerson: "Haydovchi (telefon orqali)",

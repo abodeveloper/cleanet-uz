@@ -28,7 +28,9 @@ describe('driverStopPlan — hozir qayerga, keyin qaysilari', () => {
     ]);
     expect(plan.current?.orderNumber).toBe(7);
     expect(plan.atCustomer).toBe(false);
-    expect(plan.next.map((x) => x.orderNumber)).toEqual([4, 3, 5]);
+    // #5 — mijozdan olingan, sexga ketyapti: «keyin» manzil emas.
+    expect(plan.next.map((x) => x.orderNumber)).toEqual([4, 3]);
+    expect(plan.carrying.map((x) => x.orderNumber)).toEqual([5]);
     expect(plan.ambiguous).toBe(false);
   });
 
@@ -47,5 +49,15 @@ describe('driverStopPlan — hozir qayerga, keyin qaysilari', () => {
     expect(plan.current).toBeNull();
     expect(plan.ambiguous).toBe(true);
     expect(plan.next).toHaveLength(2);
+  });
+
+  it('skrinshotdagi holat: #3 ga ketyapti, #1 allaqachon olingan — «keyin» bo‘sh', () => {
+    const plan = driverStopPlan([
+      o(1, { phase: 'pickup', stage: 'in_van' }),
+      o(3, { phase: 'pickup', stage: 'en_route' }),
+    ]);
+    expect(plan.current?.orderNumber).toBe(3);
+    expect(plan.next).toEqual([]);
+    expect(plan.carrying.map((x) => x.orderNumber)).toEqual([1]);
   });
 });

@@ -80,7 +80,11 @@ export {
 export { shiftMonth, vehicleReportVerdict } from './utils/vehicle-report';
 export { agoText, kmText, matchesVehicleFilter, vehicleDurationText, vehicleStatus } from './utils/vehicle-status';
 export { boardVisitLabel, visitDistanceText } from './utils/order-visit';
-export { driverStopPlan, type DriverStopPlan } from './utils/stop-plan';
+export {
+  driverStopPlan,
+  isCarriedToWorkshop,
+  type DriverStopPlan,
+} from './utils/stop-plan';
 export type { BoardVisit } from './utils/order-visit';
 export type { VehicleFilter } from './utils/vehicle-status';
 export type { VehicleReportIssue, VehicleReportTone } from './utils/vehicle-report';
