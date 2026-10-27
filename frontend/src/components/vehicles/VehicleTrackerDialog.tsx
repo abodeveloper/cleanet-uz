@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { useFormatDate, useTranslation } from "@/i18n";
 
 /**
@@ -123,13 +124,10 @@ export function VehicleTrackerDialog({
             </div>
             <div className="space-y-1.5">
               <Label>{t("vehicles.simPhone")}</Label>
-              <Input
+              <PhoneInput
                 value={simPhone}
-                onChange={(e) => setSimPhone(e.target.value)}
-                placeholder="+998 90 123 45 67"
-                maxLength={30}
-                inputMode="tel"
-                className="font-mono"
+                onChange={setSimPhone}
+                placeholder={t("common.fields.phonePlaceholder")}
               />
               <p className="text-xs text-muted-foreground">
                 {t("vehicles.simPhoneHint")}

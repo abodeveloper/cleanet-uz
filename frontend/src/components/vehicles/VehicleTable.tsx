@@ -37,6 +37,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { formatCallNumber } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import { useFormatDate, useTranslation } from "@/i18n";
 import type { VehicleAction } from "./VehicleActionDialogs";
@@ -45,8 +46,9 @@ import { PlateNumber } from "./PlateNumber";
 
 /**
  * «Mashinalar» ro'yxati — tizimdagi boshqa ro'yxatlar kabi JADVAL. Har
- * qatorda: mashina, hozirgi holat, kim haydayapti, tracker; oxirida «⋯»
- * menyu (tahrirlash, tracker, haydovchi, arxiv). Qator bosilsa mashinaning
+ * qatorda: mashina, hozirgi holat, kim haydayapti, tracker va uning SIM
+ * raqami (kiritilgan bo‘lsa); oxirida «⋯» menyu (tahrirlash, tracker,
+ * haydovchi, arxiv). Qator bosilsa mashinaning
  * o'z sahifasi ochiladi. Diqqat talab qiladigani tepada.
  *
  * Holat va tracker — rangli NUQTA bilan (`StatusDot`): jonli holat
@@ -76,6 +78,7 @@ export function VehicleTable({
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const qDigits = q.replace(/\D/g, "");
     return vehicles
       .map((v) => ({ v, s: vehicleStatus(t, v, now) }))
       .filter(
@@ -85,7 +88,9 @@ export function VehicleTable({
             v.name.toLowerCase().includes(q) ||
             (v.plateNumber ?? "").toLowerCase().includes(q) ||
             (v.driver?.fullName ?? "").toLowerCase().includes(q) ||
-            (v.tracker?.uniqueId ?? "").includes(q)),
+            (v.tracker?.uniqueId ?? "").includes(q) ||
+            (qDigits.length > 0 &&
+              (v.tracker?.simPhone ?? "").replace(/\D/g, "").includes(qDigits))),
       )
       .sort(
         (a, b) =>
@@ -228,6 +233,11 @@ export function VehicleTable({
                             })
                           : v.tracker.uniqueId}
                       </span>
+                      {v.tracker.simPhone ? (
+                        <span className="mt-0.5 block text-xs tabular-nums text-muted-foreground">
+                          {formatCallNumber(v.tracker.simPhone)}
+                        </span>
+                      ) : null}
                     </>
                   ) : (
                     <span className="text-sm text-muted-foreground">

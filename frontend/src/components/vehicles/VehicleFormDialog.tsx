@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { useTranslation } from "@/i18n";
 import { PlateNumber } from "./PlateNumber";
 
@@ -126,13 +127,10 @@ export function VehicleFormDialog({
                     label={t("vehicles.simPhone")}
                     hint={t("vehicles.simPhoneHint")}
                   >
-                    <Input
+                    <PhoneInput
                       value={simPhone}
-                      onChange={(e) => setSimPhone(e.target.value)}
-                      placeholder="+998 90 123 45 67"
-                      maxLength={30}
-                      inputMode="tel"
-                      className="font-mono"
+                      onChange={setSimPhone}
+                      placeholder={t("common.fields.phonePlaceholder")}
                     />
                   </Field>
                 ) : null}
