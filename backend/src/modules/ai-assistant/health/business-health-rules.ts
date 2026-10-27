@@ -65,11 +65,20 @@ export function pct(part: number, total: number): number {
   return total > 0 ? Math.round((part / total) * 1000) / 10 : 0;
 }
 
-/** «4% → 6%» — o‘zgarish bilan. */
+/**
+ * Oldingi davr bilan solishtirish. «o‘tgan 30 kun» EMAS — o‘zbekchada u
+ * aynan oxirgi 30 kunni bildiradi va rahbar bir davr uchun ikki raqam
+ * ko‘rardi.
+ */
+/** «33.3» → «33,3» — o‘zbekchada o‘nlik vergul bilan. */
+export function num(value: number): string {
+  return String(value).replace('.', ',');
+}
+
 function trend(prev: number, cur: number, unit = '%'): string {
   if (prev === cur)
-    return `o‘tgan ${HEALTH_WINDOW_DAYS} kunda ham ${cur}${unit}`;
-  return `o‘tgan ${HEALTH_WINDOW_DAYS} kunda ${prev}${unit} edi`;
+    return `undan oldingi ${HEALTH_WINDOW_DAYS} kunda ham ${num(cur)}${unit} edi`;
+  return `undan oldingi ${HEALTH_WINDOW_DAYS} kunda ${num(prev)}${unit} edi`;
 }
 
 export function hoursText(hours: number): string {
@@ -85,17 +94,22 @@ export function hoursText(hours: number): string {
  * o'qib bo'lmaydigan qilardi; sutkadan oshsa faqat kun.
  */
 export function sinceText(hours: number): string {
-  if (hours < 24) return `${Math.max(1, Math.round(hours))} soatdan beri`;
-  return `${Math.floor(hours / 24)} kundan beri`;
+  return `${durationText(hours)}dan beri`;
+}
+
+/** «5 soat», «11 kun» — sutkadan oshsa faqat kun. */
+export function durationText(hours: number): string {
+  if (hours < 24) return `${Math.max(1, Math.round(hours))} soat`;
+  return `${Math.floor(hours / 24)} kun`;
 }
 
 const STAGE_LABEL: Record<string, string> = {
-  pending_intake: 'sexga qabul kutmoqda',
-  queued: 'yuvish navbatida',
-  washing: 'yuvilmoqda',
-  washed: 'yuvilgan, qadoqlash kutmoqda',
-  packaging: 'qadoqlanmoqda',
-  pending_storage: 'omborga qo‘yish kutmoqda',
+  pending_intake: 'Sexga qabul',
+  queued: 'Yuvish navbati',
+  washing: 'Yuvish',
+  washed: 'Qadoqlashni kutish',
+  packaging: 'Qadoqlash',
+  pending_storage: 'Omborga qo‘yish',
 };
 
 // ─── Sex ───────────────────────────────────────────────────────────────────
@@ -119,10 +133,10 @@ export function judgeStuckStages(rows: StuckStageRow[]): HealthFinding | null {
     id: 'stuck_stage',
     area: 'workshop',
     severity: total >= 5 || oldest >= 72 ? 'critical' : 'warning',
-    title: `Sexda ${total} ta buyum bosqichda me’yordan uzoq turibdi — eng ko‘pi «${STAGE_LABEL[worst.stage] ?? worst.stage}» bosqichida`,
+    title: `Sexda ${total} ta buyum odatdagidan uzoq turibdi — ko‘pi «${STAGE_LABEL[worst.stage] ?? worst.stage}» bosqichida`,
     facts: stuck.map(
       (r) =>
-        `${STAGE_LABEL[r.stage] ?? r.stage}: ${r.count} ta buyum, eng uzog‘i ${sinceText(r.oldestHours)} turibdi`,
+        `«${STAGE_LABEL[r.stage] ?? r.stage}» bosqichida ${r.count} ta buyum, eng uzog‘i ${sinceText(r.oldestHours)}`,
     ),
     action:
       'Shu bosqichdagi buyumlarni ko‘rib chiqing: ish kimda qotgan yoki odam yetmayaptimi; kerak bo‘lsa buyurtmani shoshilinch qiling.',
@@ -151,9 +165,9 @@ export function judgeOverdueOpen(m: OverdueOpenMetrics): HealthFinding | null {
     title: `${m.overdue} ta buyurtmaning mijozga aytilgan muddati o‘tgan`,
     facts: [
       m.openWithPromise >= 5
-        ? `Muddatli ochiq buyurtmalarning ${share}% i kechikkan (${m.overdue} / ${m.openWithPromise})`
-        : `Muddatli ochiq buyurtmalar: ${m.openWithPromise} ta, shundan ${m.overdue} tasi kechikkan`,
-      `Eng ko‘p kechikkani: ${hoursText(m.oldestHours)}`,
+        ? `Muddati aytilgan ${m.openWithPromise} ta ochiq buyurtmadan ${m.overdue} tasi kechikmoqda (${num(share)}%)`
+        : `Muddati aytilgan ${m.openWithPromise} ta ochiq buyurtmadan ${m.overdue} tasi kechikmoqda`,
+      `Eng ko‘p kechikkanining muddati ${durationText(m.oldestHours)} oldin o‘tgan`,
     ],
     action:
       'Kechikkan buyurtmalarni oching, mijozga qo‘ng‘iroq qilib yangi muddat kelishing va ishni shoshilinch qiling.',
@@ -182,10 +196,10 @@ export function judgeLateCompletion(
     id: 'late_completion',
     area: 'workshop',
     severity: cur >= t.crit ? 'critical' : 'warning',
-    title: `Buyurtmalarning ${cur}% i va’da qilingan muddatdan kech topshirilgan`,
+    title: `Buyurtmalarning ${num(cur)}% i va’da qilingan muddatdan kech topshirilgan`,
     facts: [
-      `Oxirgi ${HEALTH_WINDOW_DAYS} kunda: ${m.late} / ${m.completed} ta kechikkan`,
-      m.prevCompleted > 0 ? `Taqqoslash: ${trend(prev, cur)}` : '',
+      `Oxirgi ${HEALTH_WINDOW_DAYS} kunda topshirilgan ${m.completed} ta buyurtmadan ${m.late} tasi kech topshirilgan`,
+      m.prevCompleted > 0 ? `Solishtirish uchun: ${trend(prev, cur)}` : '',
     ].filter(Boolean),
     action:
       'Qaysi bosqich sekinlashtirayotganini «Buyurtmalar hisoboti»dagi bosqich vaqtlaridan aniqlang; va’da muddati sozlamasi real sex tezligiga mosmi — tekshiring.',
@@ -244,13 +258,14 @@ export function judgeRewash(
     severity: cur >= t.crit ? 'critical' : 'warning',
     title:
       outliers.length > 0
-        ? `Qayta yuvish ${cur}% — asosan ${outliers.map((o) => o.name).join(', ')} da yuqori`
-        : `Qayta yuvishga qaytgan buyumlar ${cur}%`,
+        ? `Qayta yuvish ${num(cur)}% — asosan ${outliers.map((o) => o.name).join(', ')} yuvgan buyumlarda`
+        : `Qayta yuvishga qaytgan buyumlar ${num(cur)}%`,
     facts: [
-      `Oxirgi ${HEALTH_WINDOW_DAYS} kunda: ${m.rewash} / ${m.washed} ta buyum qayta yuvildi`,
-      m.prevWashed > 0 ? `Taqqoslash: ${trend(prev, cur)}` : '',
+      `Oxirgi ${HEALTH_WINDOW_DAYS} kunda yuvilgan ${m.washed} ta buyumdan ${m.rewash} tasi qayta yuvishga qaytgan`,
+      m.prevWashed > 0 ? `Solishtirish uchun: ${trend(prev, cur)}` : '',
       ...outliers.map(
-        (o) => `${o.name}: ${o.rate}% (${o.rewash} / ${o.washed})`,
+        (o) =>
+          `${o.name} yuvgan ${o.washed} ta buyumdan ${o.rewash} tasi qaytgan (${num(o.rate)}%)`,
       ),
     ].filter(Boolean),
     action:
@@ -274,12 +289,18 @@ export function judgeLowRatings(m: LowRatingMetrics): HealthFinding | null {
     id: 'low_ratings',
     area: 'quality',
     severity: total >= 5 ? 'critical' : 'warning',
-    title: `Oxirgi ${HEALTH_WINDOW_DAYS} kunda ${m.low} ta past baho va ${m.complaints} ta shikoyat`,
+    // Nol qism aytilmaydi: «0 ta past baho va 2 ta shikoyat» emas.
+    title: `Oxirgi ${HEALTH_WINDOW_DAYS} kunda ${[
+      m.low > 0 ? `${m.low} ta past baho` : '',
+      m.complaints > 0 ? `${m.complaints} ta shikoyat` : '',
+    ]
+      .filter(Boolean)
+      .join(' va ')}`,
     facts: [
-      m.rated > 0
-        ? `Baho qo‘yilgan buyurtmalarning ${pct(m.low, m.rated)}% i 3 ⭐ yoki past`
+      m.rated > 0 && m.low > 0
+        ? `Baho qo‘ygan ${m.rated} ta mijozdan ${m.low} tasi 3 ⭐ yoki past qo‘ygan`
         : '',
-      `Past baholar: o‘tgan ${HEALTH_WINDOW_DAYS} kunda ${m.prevLow} ta edi`,
+      `Undan oldingi ${HEALTH_WINDOW_DAYS} kunda past baho: ${m.prevLow} ta`,
     ].filter(Boolean),
     action:
       'Past baho qo‘ygan mijozlarning izohini o‘qing va ularga qo‘ng‘iroq qiling — norozi mijoz qaytmaydi va boshqalarga aytadi.',
@@ -305,7 +326,7 @@ export function judgeSalesTrend(
     severity: change <= -t.crit ? 'critical' : 'warning',
     title: `Yangi buyurtmalar ${Math.abs(change)}% kamaygan`,
     facts: [
-      `Oxirgi ${HEALTH_WINDOW_DAYS} kun: ${m.orders} ta, undan oldingi ${HEALTH_WINDOW_DAYS} kun: ${m.prevOrders} ta`,
+      `Oxirgi ${HEALTH_WINDOW_DAYS} kunda ${m.orders} ta, undan oldingi ${HEALTH_WINDOW_DAYS} kunda ${m.prevOrders} ta buyurtma ochilgan`,
     ],
     action:
       'Doimiy mijozlarga eslatma yoki aksiya yuboring; mavsumiy pasayishmi yoki mijoz yo‘qotyapsizmi — mijozlar hisobotidan tekshiring.',
@@ -334,10 +355,10 @@ export function judgeCancellations(
     id: 'cancellations',
     area: 'sales',
     severity: cur >= t.crit ? 'critical' : 'warning',
-    title: `Buyurtmalarning ${cur}% i bekor qilingan`,
+    title: `Buyurtmalarning ${num(cur)}% i bekor qilingan`,
     facts: [
-      `Oxirgi ${HEALTH_WINDOW_DAYS} kunda: ${m.cancelled} / ${m.created} ta`,
-      m.prevCreated > 0 ? `Taqqoslash: ${trend(prev, cur)}` : '',
+      `Oxirgi ${HEALTH_WINDOW_DAYS} kunda ochilgan ${m.created} ta buyurtmadan ${m.cancelled} tasi bekor qilingan`,
+      m.prevCreated > 0 ? `Solishtirish uchun: ${trend(prev, cur)}` : '',
       m.topReason ? `Eng ko‘p sabab: ${m.topReason}` : '',
     ].filter(Boolean),
     action:
@@ -365,7 +386,7 @@ export function judgeRevenue(
     severity: change <= -t.crit ? 'critical' : 'warning',
     title: `Tushum ${Math.abs(change)}% kamaygan`,
     facts: [
-      `Oxirgi ${HEALTH_WINDOW_DAYS} kun: ${formatSom(m.revenue)}, undan oldingi: ${formatSom(m.prevRevenue)}`,
+      `Oxirgi ${HEALTH_WINDOW_DAYS} kunda ${formatSom(m.revenue)}, undan oldingi ${HEALTH_WINDOW_DAYS} kunda ${formatSom(m.prevRevenue)}`,
     ],
     action:
       'Buyurtmalar soni kamayganmi yoki o‘rtacha chek — «Foyda va zarar» va mijozlar hisobotidan aniqlang.',
@@ -394,7 +415,10 @@ export function judgeCashShortage(
     title: `Oxirgi ${HEALTH_WINDOW_DAYS} kunda ${m.days} kun kassa kam chiqqan — jami ${formatSom(m.amount)}`,
     facts: m.byPerson
       .slice(0, 3)
-      .map((p) => `${p.name}: ${p.days} kun, ${formatSom(p.amount)}`),
+      .map(
+        (p) =>
+          `${p.name} yopgan ${p.days} kunda kassa kam chiqqan — jami ${formatSom(p.amount)}`,
+      ),
     action:
       'Har kamomadning sababini «Yopilgan kunlar»da ko‘ring; bir odamda takrorlansa — javobgarlikka yozish yoki smena topshirishni joriy qilish kerak.',
     href: '/finance/closed-days',
@@ -451,7 +475,10 @@ export function judgeDebt(
     severity:
       share >= t.crit ? 'critical' : share >= t.warn ? 'warning' : 'info',
     title: `Mijozlar qarzi ${formatSom(m.total)}, shundan ${formatSom(m.overdue)} 30 kundan eski`,
-    facts: [`Qarzdorlar: ${m.debtors} ta`, `Eski qarz ulushi: ${share}%`],
+    facts: [
+      `${m.debtors} ta mijoz qarzdor`,
+      `Qarzning ${num(share)}% i 30 kundan beri to‘lanmagan`,
+    ],
     action:
       'Eng katta va eng eski qarzdorlarga qo‘ng‘iroq qiling; to‘lov muddati qo‘yilmaganlarga muddat qo‘ying.',
     href: '/debtors',
@@ -470,21 +497,34 @@ export function judgePendingMoney(
   m: PendingQueueMetrics,
 ): HealthFinding | null {
   if (m.count === 0) return null;
+  // Sarlavha HAQIQIY muddatni aytadi: «1 kundan ortiq» deb yozib,
+  // dalilda «7 kun» chiqsa, ikki gap bir-biriga zid ko'rinardi.
+  const age = durationText(m.oldestHours);
+  const many = m.count > 1;
   const spec = {
     expenses: {
-      title: `${m.count} ta chiqim 1 kundan ortiq tasdiq kutmoqda`,
+      title: many
+        ? `${m.count} ta chiqim tasdiq kutmoqda — eng uzog‘i ${age}dan beri`
+        : `Chiqim ${age}dan beri tasdiq kutmoqda`,
+      amount: 'Chiqimlar summasi',
       action:
         'Chiqimlarni tasdiqlang yoki rad eting — hal bo‘lmaguncha kassa kunini yopib bo‘lmaydi.',
       href: '/finance/expenses',
     },
     waivers: {
-      title: `${m.count} ta kechish so‘rovi 1 kundan ortiq javobsiz`,
+      title: many
+        ? `${m.count} ta kechish so‘rovi javobsiz — eng uzog‘i ${age}dan beri`
+        : `Kechish so‘rovi ${age}dan beri javobsiz`,
+      amount: 'Kechish so‘ralgan summa',
       action:
-        'Kechish so‘rovlarini ko‘rib chiqing — mijoz qarzi shungacha noaniq turadi.',
+        'So‘rovni tasdiqlang yoki rad eting — shungacha mijoz qancha qarzdorligi noaniq turadi.',
       href: '/finance/waivers',
     },
     transfers: {
-      title: `${m.count} ta pul o‘tkazmasi 1 kundan ortiq qabul qilinmagan`,
+      title: many
+        ? `${m.count} ta pul o‘tkazmasi qabul qilinmagan — eng uzog‘i ${age}dan beri`
+        : `Pul o‘tkazmasi ${age}dan beri qabul qilinmagan`,
+      amount: 'O‘tkazmalar summasi',
       action:
         'Oluvchi «Qabul qildim» deyishi kerak — shungacha pul beruvchida hisoblanadi.',
       href: '/finance/cashboxes',
@@ -495,10 +535,7 @@ export function judgePendingMoney(
     area: 'money',
     severity: m.oldestHours >= 72 ? 'warning' : 'info',
     title: spec.title,
-    facts: [
-      `Summa: ${formatSom(m.amount)}`,
-      `Eng uzog‘i ${sinceText(m.oldestHours)} kutmoqda`,
-    ],
+    facts: [`${spec.amount}: ${formatSom(m.amount)}`],
     action: spec.action,
     href: spec.href,
   };
@@ -519,7 +556,7 @@ export function judgeLosses(m: LossMetrics): HealthFinding | null {
     area: 'losses',
     severity: m.overdue > 0 ? 'critical' : 'warning',
     title: `${m.open} ta yo‘qolgan buyum ishi ochiq${m.overdue > 0 ? `, ${m.overdue} tasining muddati o‘tgan` : ''}`,
-    facts: [`Eng eski ish: ${hoursText(m.oldestHours)}`],
+    facts: [`Eng uzoq ochiq turgan ish — ${sinceText(m.oldestHours)}`],
     action:
       'Har ishni yakunlang: topildimi, tovon to‘landimi yoki hisobdan chiqarildimi — ochiq ish mijoz bilan nizo demakdir.',
     href: '/losses',
@@ -556,7 +593,9 @@ export function judgeCustomerQueues(
       .join(', '),
     facts:
       m.requests > 0
-        ? [`Eng uzoq kutayotgan so‘rov: ${hoursText(m.requestsOldestHours)}`]
+        ? [
+            `Eng uzoq kutayotgan mijoz ${sinceText(m.requestsOldestHours)} qo‘ng‘iroq kutmoqda`,
+          ]
         : [],
     action:
       'Bot so‘roviga tez qo‘ng‘iroq qiling — kutgan mijoz boshqa sexga buyurtma beradi.',

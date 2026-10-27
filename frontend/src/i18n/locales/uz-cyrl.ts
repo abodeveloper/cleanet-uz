@@ -1156,8 +1156,8 @@ export const uzCyrl: TranslationSchema = {
     },
     finding: {
       resolvedOn: 'Ҳал бўлди: {{date}}',
-      openForDays: '{{days}} кундан бери',
-      openToday: 'Бугун пайдо бўлди',
+      openForDays: 'Таҳлил {{days}} кун олдин аниқлаган',
+      openToday: 'Таҳлил бугун аниқлади',
       whatToDo: 'Нима қилиш керак:',
       ask: 'Сабабини AI’дан сўраш',
       open: 'Очиш',

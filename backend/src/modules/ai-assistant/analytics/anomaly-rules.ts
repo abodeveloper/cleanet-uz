@@ -166,6 +166,27 @@ function fmt(n: number): string {
     .replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 }
 
+const MONTHS_UZ = [
+  'yanvar',
+  'fevral',
+  'mart',
+  'aprel',
+  'may',
+  'iyun',
+  'iyul',
+  'avgust',
+  'sentabr',
+  'oktabr',
+  'noyabr',
+  'dekabr',
+];
+
+/** «2026-10-26» → «26-oktabr, dushanba». */
+export function dayLabelUz(day: string): string {
+  const [, m, d] = day.split('-').map(Number);
+  return `${d}-${MONTHS_UZ[m - 1]}, ${weekdayUz(day)}`;
+}
+
 /** Topilma — `business_findings` ga boshqa tekshiruvlar bilan bir xil yo'l. */
 export function anomalyFinding(r: AnomalyResult, day: string): HealthFinding {
   const def = ANOMALY_METRICS[r.metric];
@@ -180,12 +201,13 @@ export function anomalyFinding(r: AnomalyResult, day: string): HealthFinding {
     severity: strong ? 'critical' : 'warning',
     title: `Kecha ${text.name} ${verb}: ${text.unit(r.value)}`,
     facts: [
-      `Odatda ${weekday} kunlari: ${text.unit(r.baseline)} (oxirgi ${r.weeks} hafta medianasi)`,
-      `Sana: ${day}`,
+      // «mediana» — statistika atamasi; rahbarga «odatda» yetarli.
+      `Odatda ${weekday} kunlari ${text.unit(r.baseline)} bo‘ladi (oxirgi ${r.weeks} haftadagi ${weekday}lar bo‘yicha)`,
+      `Sana: ${dayLabelUz(day)}`,
     ],
     action:
       r.direction === 'drop'
-        ? 'Sababini aniqlang: dam olish, xodim yetishmasligi, texnik nosozlik yoki mijozlar kamaygani. Bir martalik bo‘lsa — e’tibor bermasa ham bo‘ladi.'
+        ? 'Sababini aniqlang: dam olish, xodim yetishmasligi, texnik nosozlik yoki mijozlar kamaygani. Bir martalik bo‘lsa — e’tibor bermasangiz ham bo‘ladi.'
         : 'Shu kungi yozuvlarni ko‘rib chiqing: bitta sabab (xodim, mijoz, xizmat) takrorlanayotgan bo‘lsa — o‘sha joydan boshlang.',
     href: def.href,
   };

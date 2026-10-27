@@ -14,6 +14,7 @@ import {
   judgeOverdueOpen,
   judgePendingMoney,
   judgeStaffCash,
+  judgeLowRatings,
   sinceText,
   judgeRewash,
   judgeSalesTrend,
@@ -26,6 +27,31 @@ import {
  * topadi, shuning uchun «muammo bor/yo‘q» qarori testda qotiriladi.
  */
 describe('biznes salomatligi qoidalari', () => {
+  it('sarlavha dalil bilan zid emas: haqiqiy muddat, nomlangan summa', () => {
+    const one = judgePendingMoney('waivers', {
+      count: 1,
+      amount: 8000,
+      oldestHours: 7 * 24 + 21,
+    })!;
+    expect(one.title).toBe('Kechish so‘rovi 7 kundan beri javobsiz');
+    expect(one.facts).toEqual(["Kechish so‘ralgan summa: 8 000 so'm"]);
+    const many = judgePendingMoney('expenses', {
+      count: 3,
+      amount: 90000,
+      oldestHours: 30,
+    })!;
+    expect(many.title).toBe(
+      '3 ta chiqim tasdiq kutmoqda — eng uzog‘i 1 kundan beri',
+    );
+  });
+
+  it('nol aytilmaydi va oldingi davr «undan oldingi» deb nomlanadi', () => {
+    const f = judgeLowRatings({ low: 0, rated: 4, complaints: 2, prevLow: 1 })!;
+    expect(f.title).toBe('Oxirgi 30 kunda 2 ta shikoyat');
+    expect(f.facts.join(' ')).not.toMatch(/o‘tgan 30 kun/);
+    expect(f.facts).toContain('Undan oldingi 30 kunda past baho: 1 ta');
+  });
+
   it('dalildagi muddat oddiy so‘z bilan — «11 kundan beri», soat aniqligi yo‘q', () => {
     expect(sinceText(5.4)).toBe('5 soatdan beri');
     expect(sinceText(11 * 24 + 16)).toBe('11 kundan beri');
@@ -137,8 +163,20 @@ describe('biznes salomatligi qoidalari', () => {
       { stage: 'queued', count: 1, oldestHours: 30 },
       { stage: 'washed', count: 4, oldestHours: 50 },
     ]);
-    expect(f!.title).toContain('qadoqlash kutmoqda');
+    expect(f!.title).toContain('ko‘pi «Qadoqlashni kutish» bosqichida');
+    expect(f!.facts[1]).toBe(
+      '«Yuvish navbati» bosqichida 1 ta buyum, eng uzog‘i 1 kundan beri',
+    );
     expect(f!.severity).toBe('critical');
+  });
+
+  it('foiz o‘zbekcha — o‘nlik vergul bilan', () => {
+    const f = judgeOverdueOpen({
+      overdue: 4,
+      openWithPromise: 12,
+      oldestHours: 50,
+    })!;
+    expect(f.facts[0]).toContain('(33,3%)');
   });
 
   it('menejer pul sohasini ko‘rmaydi', () => {

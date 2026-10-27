@@ -1154,8 +1154,8 @@ export const uzLatn = {
     },
     finding: {
       resolvedOn: 'Hal bo‘ldi: {{date}}',
-      openForDays: '{{days}} kundan beri',
-      openToday: 'Bugun paydo bo‘ldi',
+      openForDays: 'Tahlil {{days}} kun oldin aniqlagan',
+      openToday: 'Tahlil bugun aniqladi',
       whatToDo: 'Nima qilish kerak:',
       ask: 'Sababini AI’dan so‘rash',
       open: 'Ochish',

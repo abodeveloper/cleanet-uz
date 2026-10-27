@@ -228,6 +228,17 @@ bilan SOLISHTIRILADI.
   model bo'shliqni o'zi to'ldiradi.
 - Pul sohasi faqat rahbarga (`HEALTH_AREAS_BY_ROLE`); havolalar rahbar
   MENYUSIDAGI sahifa bo'lishi shart (guard).
+**Topilma MATNI — rahbar o'qiydi, dasturchi emas** (foydalanuvchi «tahlil
+tushuntirib berolmayapti» deb rad etgan): «12 / 80» emas — «topshirilgan 80
+ta buyurtmadan 12 tasi»; «eng eskisi 7 kun 21 soat» emas — «eng uzog'i 7
+kundan beri kutmoqda» (`sinceText`, sutkadan oshsa faqat kun); oldingi
+davr «undan oldingi 30 kun» (`trend`) — «o'tgan 30 kun» o'zbekchada AYNAN
+oxirgi 30 kun; sarlavha dalilga zid emas (haqiqiy muddat, «1 kundan
+ortiq» emas); summa nomlangan («Kechish so'ralgan summa»); nol qism
+aytilmaydi; foiz vergul bilan (`num`); «mediana» kabi atama yo'q, sana
+«26-oktabr, dushanba». Ekranda vaqt — muammo boshlangani emas, tahlil
+ANIQLAGANI («Tahlil bugun aniqladi»). Matnlarni namunaviy raqamlar bilan
+chop etib, o'qib tekshir.
 Yangi tekshiruv: judge funksiyasi + testi, SQL metodi, `checks()` ro'yxati.
 Guardlar: `health/business-health-rules.spec.ts`,
 `tools/assistant-tool-planner.spec.ts` («biznes tahlili savoli»).

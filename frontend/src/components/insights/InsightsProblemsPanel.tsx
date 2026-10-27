@@ -314,6 +314,8 @@ export function FindingMeta({ finding }: { finding: InsightFinding }) {
           ? t('insights.problems.resolvedBadge')
           : t(`insights.severity.${finding.severity}`)}
       </span>
+      {/* Muammo qachon BOSHLANGANI emas — tahlil uni qachon ANIQLAGANI:
+          7 kundan beri javobsiz so'rov ham «bugun» aniqlanishi mumkin. */}
       <span className={item}>
         <Clock className="size-3.5" />
         {resolved

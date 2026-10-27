@@ -1156,8 +1156,8 @@ export const ru: TranslationSchema = {
     },
     finding: {
       resolvedOn: 'Решено: {{date}}',
-      openForDays: 'Уже {{days}} дн.',
-      openToday: 'Появилась сегодня',
+      openForDays: 'Анализ выявил {{days}} дн. назад',
+      openToday: 'Анализ выявил сегодня',
       whatToDo: 'Что делать:',
       ask: 'Спросить у AI о причине',
       open: 'Открыть',

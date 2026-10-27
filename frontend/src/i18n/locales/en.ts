@@ -1156,8 +1156,8 @@ export const en: TranslationSchema = {
     },
     finding: {
       resolvedOn: 'Resolved: {{date}}',
-      openForDays: 'For {{days}} days',
-      openToday: 'Appeared today',
+      openForDays: 'Detected {{days}} days ago',
+      openToday: 'Detected today',
       whatToDo: 'What to do:',
       ask: 'Ask AI why',
       open: 'Open',
