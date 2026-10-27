@@ -30,6 +30,7 @@ import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import { OrderItem } from '../../entities/order-item.entity';
 import { Order } from '../../entities/order.entity';
 import { PaymentsService } from '../payments/payments.service';
+import { WaiverRequestsService } from '../payments/waiver-requests.service';
 import { PayrollService } from '../payroll/payroll.service';
 import { OrderSupportService } from './order-support.service';
 import {
@@ -51,7 +52,7 @@ import {
 import { RoutingService } from '../driver-tracking/routing.service';
 import {
   minutesCostMatrix,
-  optimizeVisitOrder,
+  planTimedRoute,
   type LatLng,
 } from '../driver-tracking/routing-rules';
 import { resolveAttendanceRules } from '../../common/settings/attendance-rules';
@@ -93,6 +94,7 @@ export class OrderDeliveryService {
     private readonly orderNumberService: OrderNumberService,
     private readonly activityLogService: OrderActivityLogService,
     private readonly paymentsService: PaymentsService,
+    private readonly waiverRequests: WaiverRequestsService,
     private readonly payrollService: PayrollService,
     private readonly dataSource: DataSource,
     private readonly support: OrderSupportService,
@@ -157,10 +159,29 @@ export class OrderDeliveryService {
       );
     }
 
+    const driverChanges =
+      dto.deliveryDriverId !== undefined &&
+      (dto.deliveryDriverId ?? null) !== (order.deliveryDriverId ?? null);
+    /*
+     * Haydovchi buyumni sexdan QABUL QILGAN bo'lsa gilam uning mashinasida.
+     * Ilgari shu payt ham boshqa haydovchiga berib bo'lardi: yangisining
+     * «Mashinada» ro'yxatida yo'q gilam paydo bo'lar, egasidan esa yo'qolardi.
+     * Avval sexdan berish bekor qilinadi (gilam sexga qaytadi).
+     */
+    if (
+      driverChanges &&
+      (order.workshopReleasedAt || order.workshopDispatchDriverAt)
+    ) {
+      throw new BadRequestException(
+        'Buyum allaqachon haydovchiga berilgan — almashtirishdan oldin sexdan berishni bekor qiling',
+      );
+    }
+
     if (
       dto.deliveryDriverId &&
       dto.deliveryDriverId !== order.deliveryDriverId
     ) {
+      await this.support.assertAssignableDriver(dto.deliveryDriverId);
       await this.payReadiness.assertCanWork(
         order.companyId,
         [dto.deliveryDriverId],
@@ -189,6 +210,9 @@ export class OrderDeliveryService {
       } else if (!dto.deliveryDriverId) {
         order.deliveryDriverAssignedAt = null;
       }
+      // Reysdagi o'rin oldingi haydovchining tartibi edi — yangisida u
+      // sexdan berilganda oxiriga qo'shiladi.
+      if (driverChanges) order.deliveryStopRank = null;
       // MUHIM: relation obyektini null qilmaymiz — aks holda TypeORM save() da relation
       // (null) FK ustunni bekor qilib, yangi id berilgan bo'lsa ham haydovchini tozalab qo'yadi.
       // Relation kalitini olib tashlaymiz, shunda deliveryDriverId (FK) obro'li bo'ladi.
@@ -921,19 +945,24 @@ export class OrderDeliveryService {
     order.deliveryDriverId = null;
     order.deliveryDriverAssignedAt = null;
     delete (order as { deliveryDriver?: unknown }).deliveryDriver;
-    await this.orderRepo.save(order);
-    await this.activityLogService.log({
-      orderId,
-      activityType: OrderActivityType.DELIVERY_DRIVER_ASSIGNED,
-      performedById: user.userId,
-      performedByRole: user.role,
-      metadata: {
-        phase: 'delivery',
-        released: true,
-        driverId: null,
-        previousDriverId: user.userId,
-        previousDriverName: previous?.fullName ?? null,
-      },
+    await this.dataSource.transaction(async (manager) => {
+      await manager.save(order);
+      await this.activityLogService.log(
+        {
+          orderId,
+          activityType: OrderActivityType.DELIVERY_DRIVER_ASSIGNED,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: {
+            phase: 'delivery',
+            released: true,
+            driverId: null,
+            previousDriverId: user.userId,
+            previousDriverName: previous?.fullName ?? null,
+          },
+        },
+        manager,
+      );
     });
     return this.support.findOne(orderId);
   }
@@ -1026,34 +1055,59 @@ export class OrderDeliveryService {
       );
     }
 
-    await this.itemRepo.update(
-      {
-        orderId: order.id,
-        companyId: order.companyId,
-        itemStatus: OrderLifecycleStatus.OUT_FOR_DELIVERY,
-      },
-      { itemStatus: OrderLifecycleStatus.READY_FOR_DELIVERY },
-    );
-
-    order.status = OrderLifecycleStatus.READY_FOR_DELIVERY;
-    order.deliveryEnRouteAt = null;
-    await this.orderRepo.save(order);
-
-    await this.activityLogService.log({
-      orderId,
-      activityType: OrderActivityType.ORDER_STATUS_CHANGED,
-      fromStatus: OrderLifecycleStatus.OUT_FOR_DELIVERY,
-      toStatus: OrderLifecycleStatus.READY_FOR_DELIVERY,
-      performedById: user.userId,
-      performedByRole: user.role,
-      metadata: {
-        undo: true,
-        undoKind: 'delivery_en_route',
-        phase: 'delivery',
-      },
+    // Buyumlar, buyurtma va jurnal — bitta yozuv: ilgari alohida edi va
+    // yarmida yiqilsa buyumlar «tayyor», buyurtma esa «yo'lda» qolardi.
+    await this.dataSource.transaction(async (manager) => {
+      await manager.update(
+        OrderItem,
+        {
+          orderId: order.id,
+          companyId: order.companyId,
+          itemStatus: OrderLifecycleStatus.OUT_FOR_DELIVERY,
+        },
+        { itemStatus: OrderLifecycleStatus.READY_FOR_DELIVERY },
+      );
+      await manager.update(
+        Order,
+        { id: order.id, companyId: order.companyId },
+        {
+          status: OrderLifecycleStatus.READY_FOR_DELIVERY,
+          deliveryEnRouteAt: null,
+        },
+      );
+      await this.activityLogService.log(
+        {
+          orderId,
+          activityType: OrderActivityType.ORDER_STATUS_CHANGED,
+          fromStatus: OrderLifecycleStatus.OUT_FOR_DELIVERY,
+          toStatus: OrderLifecycleStatus.READY_FOR_DELIVERY,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: {
+            undo: true,
+            undoKind: 'delivery_en_route',
+            phase: 'delivery',
+          },
+        },
+        manager,
+      );
     });
 
     return this.support.findOne(orderId);
+  }
+
+  /**
+   * Yopilishda qoladigan qarz — to'lov moduli bilan BIR qoida
+   * (`orderRemainingBalance`): kechilgan va hali tasdiqdagi kechish ham
+   * ayiriladi. Ilgari `jami − to'langan` olinardi va kechish bilan to'liq
+   * yopilgan buyurtma mijozga «qarz qoldi» bo'lib ketardi.
+   */
+  private async closingDebt(order: Order): Promise<number> {
+    const pending = await this.waiverRequests.sumPendingForOrder(
+      this.dataSource.manager,
+      order.id,
+    );
+    return this.waiverRequests.orderRemainingBalance(order, pending);
   }
 
   async completeDelivery(orderId: string, user: AuthUser) {
@@ -1070,6 +1124,7 @@ export class OrderDeliveryService {
     const deliveredAt = new Date();
     // Faqat xotiradagi `order` ni to'ldiradi (bazaga yozmaydi).
     await this.payrollService.freezeOrderDeliveryPercent(order);
+    const remaining = await this.closingDebt(order);
 
     await this.dataSource.transaction(async (manager) => {
       await manager.update(
@@ -1110,9 +1165,7 @@ export class OrderDeliveryService {
             itemCount: order.items?.length ?? null,
             totalAmount: order.totalAmount,
             paidAmount: order.paidAmount,
-            remainingAmount: (
-              Number(order.totalAmount) - Number(order.paidAmount)
-            ).toFixed(2),
+            remainingAmount: remaining.toFixed(2),
           },
         },
         manager,
@@ -1121,7 +1174,6 @@ export class OrderDeliveryService {
 
     // Qarz hisobi ATAYLAB commitdan keyin: u boshqa ulanishdan buyurtmalarni
     // qayta o'qiydi va hali commit bo'lmagan yopilishni ko'rmasdi.
-    const remaining = Number(order.totalAmount) - Number(order.paidAmount);
     if (remaining > 0) {
       await this.paymentsService.syncCustomerDebt(order.customerId);
       await this.activityLogService.log({
@@ -1132,6 +1184,7 @@ export class OrderDeliveryService {
         metadata: {
           totalAmount: order.totalAmount,
           paidAmount: order.paidAmount,
+          waivedAmount: order.waivedAmount,
           debt: remaining.toFixed(2),
         },
       });
@@ -1219,6 +1272,7 @@ export class OrderDeliveryService {
     }
 
     const deliveredAt = new Date();
+    const remaining = await this.closingDebt(order);
     await this.dataSource.transaction(async (manager) => {
       await manager
         .createQueryBuilder()
@@ -1251,9 +1305,7 @@ export class OrderDeliveryService {
             itemCount: order.items?.length ?? null,
             totalAmount: order.totalAmount,
             paidAmount: order.paidAmount,
-            remainingAmount: (
-              Number(order.totalAmount) - Number(order.paidAmount)
-            ).toFixed(2),
+            remainingAmount: remaining.toFixed(2),
           },
         },
         manager,
@@ -1261,7 +1313,6 @@ export class OrderDeliveryService {
     });
 
     // Qarz hisobi commitdan keyin (completeDelivery dagi kabi).
-    const remaining = Number(order.totalAmount) - Number(order.paidAmount);
     if (remaining > 0) {
       await this.paymentsService.syncCustomerDebt(order.customerId);
       await this.activityLogService.log({
@@ -1272,6 +1323,7 @@ export class OrderDeliveryService {
         metadata: {
           totalAmount: order.totalAmount,
           paidAmount: order.paidAmount,
+          waivedAmount: order.waivedAmount,
           debt: remaining.toFixed(2),
         },
       });
@@ -1672,10 +1724,11 @@ export class OrderDeliveryService {
       id: string;
       order_number: number;
       delivery_stop_rank: number | null;
+      delivery_scheduled_at: Date | null;
       lat: string | null;
       lng: string | null;
     }> = await this.dataSource.query(
-      `SELECT o.id, o.order_number, o.delivery_stop_rank,
+      `SELECT o.id, o.order_number, o.delivery_stop_rank, o.delivery_scheduled_at,
               COALESCE(o.service_location_lat, c.location_lat)::text AS lat,
               COALESCE(o.service_location_lng, c.location_lng)::text AS lng
          FROM orders o
@@ -1695,7 +1748,12 @@ export class OrderDeliveryService {
       );
     }
 
-    const withPin: Array<{ id: string; point: LatLng }> = [];
+    const withPin: Array<{
+      id: string;
+      orderNumber: number;
+      scheduledAt: Date | null;
+      point: LatLng;
+    }> = [];
     const withoutPin: string[] = [];
     for (const r of rows) {
       const lat = Number(r.lat);
@@ -1705,7 +1763,14 @@ export class OrderDeliveryService {
         Number.isFinite(lng) &&
         !(lat === 0 && lng === 0)
       ) {
-        withPin.push({ id: r.id, point: { lat, lng } });
+        withPin.push({
+          id: r.id,
+          orderNumber: r.order_number,
+          scheduledAt: r.delivery_scheduled_at
+            ? new Date(r.delivery_scheduled_at)
+            : null,
+          point: { lat, lng },
+        });
       } else {
         withoutPin.push(r.id);
       }
@@ -1728,12 +1793,30 @@ export class OrderDeliveryService {
       startCost = (startLegs[0] ?? []).map((leg) => leg.minutes);
     }
 
-    const orderIdx = optimizeVisitOrder(cost, startCost);
+    // Mijoz bilan kelishilgan vaqt — tartibning qat'iy qismi (`planTimedRoute`).
+    const now = Date.now();
+    const plan = planTimedRoute(
+      cost,
+      startCost,
+      withPin.map((w) =>
+        w.scheduledAt ? (w.scheduledAt.getTime() - now) / 60_000 : null,
+      ),
+    );
     const optimizedIds = [
-      ...orderIdx.map((i) => withPin[i].id),
+      ...plan.order.map((i) => withPin[i].id),
       ...withoutPin,
     ];
-    return this.reorderDeliveryStops(user, optimizedIds);
+    const saved = await this.reorderDeliveryStops(user, optimizedIds);
+    return {
+      ...saved,
+      // Kelishilgan vaqtga ulgurmaydiganlar — haydovchi mijozga oldindan aytsin.
+      late: plan.late.map((i) => ({
+        orderId: withPin[i].id,
+        orderNumber: withPin[i].orderNumber,
+        scheduledAt: withPin[i].scheduledAt!.toISOString(),
+        etaAt: new Date(now + plan.arrival[i] * 60_000).toISOString(),
+      })),
+    };
   }
 
   /** Haydovchi joyi (4 soatgacha) → sex joyi. */

@@ -3,7 +3,10 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Between, LessThan, Repository } from 'typeorm';
 import { UserRole } from '../../common/enums';
 import { TenantService } from '../../common/services/tenant.service';
-import { resolveAttendanceRules } from '../../common/settings/attendance-rules';
+import {
+  resolveAttendanceRules,
+  workDateOf,
+} from '../../common/settings/attendance-rules';
 import { businessDayEdge } from '../../common/utils/date-range.util';
 import { Company } from '../../entities/company.entity';
 import { DriverLocationPoint } from '../../entities/driver-location-point.entity';
@@ -18,6 +21,7 @@ import {
   DRIVER_TRACK_RETENTION_DAYS,
   type RawTrackPoint,
   acceptTrackBatch,
+  rankFreeDrivers,
   sanitizeTrackPoints,
   trackDistanceKm,
 } from './driver-tracking-rules';
@@ -196,37 +200,154 @@ export class DriverTrackingService {
   }
 
   /**
-   * Navbatdagi buyurtmaga eng yaqin BO'SH haydovchilar (yo'lda buyurtmasi
-   * yo'q, joyi ma'lum) — yo'l bo'ylab, eng yaqini birinchi. Dispetcher
-   * «kimni yuboray?» degan savolga xaritadan javob oladi.
+   * Navbatdagi buyurtmaga eng yaqin BO'SH haydovchilar — yo'l bo'ylab.
+   * Dispetcher «kimni yuboray?» degan savolga xaritadan javob oladi.
+   *
+   * «Bo'sh» = yo'lda buyurtmasi yo'q va bugun ishdan KETMAGAN (davomatda
+   * ketishi belgilangan odam yuborilmaydi). Tayinlangan, lekin hali
+   * boshlanmagan buyurtmalari bor haydovchi chiqariLMAYDI — u yo'l-yo'lakay
+   * olishi mumkin — lekin soni (`queued`) ko'rsatiladi: ilgari u ham
+   * «bo'sh» edi va dispetcherga yuki ko'rinmasdi. Joyning yoshi ham
+   * qaytadi: eski joydan hisoblangan vaqt ro'yxat oxirida
+   * (`rankFreeDrivers`).
    */
   async nearestFree(orderId: string) {
-    const live = await this.live();
-    const order = live.pool.find((o) => o.id === orderId);
+    const companyId = this.tenant.requireCompanyId();
+    const pool = await this.orderQuery.dispatchPoolOrders();
+    const order = pool.find((o) => o.id === orderId);
     if (!order) throw new NotFoundException('Buyurtma navbatda topilmadi');
-    if (order.customerLat == null || order.customerLng == null) return { drivers: [] };
-    const where = this.positionsOf(live.drivers, live.vehicles);
-    const free = live.drivers.filter((d) => !d.onRoad && where.has(d.id));
+    if (order.customerLat == null || order.customerLng == null)
+      return { drivers: [] };
+
+    const now = new Date();
+    const dayStart = businessDayEdge(now, 'start')!;
+    const [drivers, lastRows, vehicles, leftToday] = await Promise.all([
+      this.userRepo.find({
+        where: { companyId, role: UserRole.DRIVER, isActive: true },
+        select: ['id', 'fullName', 'phone'],
+      }),
+      this.pointRepo
+        .createQueryBuilder('p')
+        .distinctOn(['p.userId'])
+        .where('p.companyId = :companyId', { companyId })
+        .andWhere('p.recordedAt >= :dayStart', { dayStart })
+        .orderBy('p.userId')
+        .addOrderBy('p.recordedAt', 'DESC')
+        .getMany(),
+      this.vehicles.liveRows(companyId),
+      this.leftWorkToday(companyId, now),
+    ]);
+
+    const fixes = this.positionFixesOf(
+      lastRows.map((p) => ({
+        id: p.userId,
+        last: {
+          lat: p.lat,
+          lng: p.lng,
+          recordedAt: p.recordedAt.toISOString(),
+        },
+      })),
+      vehicles,
+    );
+    const loads = await Promise.all(
+      drivers
+        .filter((d) => !leftToday.has(d.id) && fixes.has(d.id))
+        .map(async (d) => {
+          const [road, pickups, deliveries] = await Promise.all([
+            this.orderQuery.driverRoadOrders(d.id),
+            this.orderQuery.countDriverTasks(d.id, 'pickup', 'assigned'),
+            this.orderQuery.countDriverTasks(d.id, 'delivery', 'assigned'),
+          ]);
+          return { d, onRoad: road.length > 0, queued: pickups + deliveries };
+        }),
+    );
+    const free = loads.filter((l) => !l.onRoad);
     if (free.length === 0) return { drivers: [] };
+
     const to = { lat: order.customerLat, lng: order.customerLng };
-    const m = await this.routing.matrix(free.map((d) => where.get(d.id)!), [to]);
+    const m = await this.routing.matrix(
+      free.map((l) => fixes.get(l.d.id)!),
+      [to],
+    );
     const vehicleBy = new Map(
-      live.vehicles.filter((v) => v.driver).map((v) => [v.driver!.id, v]),
+      vehicles.filter((v) => v.driver).map((v) => [v.driver!.id, v]),
+    );
+    const ranked = rankFreeDrivers(
+      free.map((l, i) => ({
+        l,
+        fixAt: fixes.get(l.d.id)!.at,
+        eta: m[i][0],
+      })),
+      now,
     );
     return {
-      drivers: free
-        .map((d, i) => ({
-          id: d.id,
-          fullName: d.fullName,
-          phone: d.phone,
-          vehicle: vehicleBy.get(d.id)
-            ? { id: vehicleBy.get(d.id)!.id, name: vehicleBy.get(d.id)!.name, plateNumber: vehicleBy.get(d.id)!.plateNumber }
+      drivers: ranked.slice(0, 5).map(({ l, fixAt, eta, stale }) => {
+        const v = vehicleBy.get(l.d.id);
+        return {
+          id: l.d.id,
+          fullName: l.d.fullName,
+          phone: l.d.phone,
+          vehicle: v
+            ? { id: v.id, name: v.name, plateNumber: v.plateNumber }
             : null,
-          eta: m[i][0],
-        }))
-        .sort((a, b) => a.eta.minutes - b.eta.minutes || a.eta.km - b.eta.km)
-        .slice(0, 5),
+          eta,
+          queued: l.queued,
+          fixAt: fixAt.toISOString(),
+          stale,
+        };
+      }),
     };
+  }
+
+  /**
+   * Bugun davomatda ishdan KETGANI belgilangan haydovchilar. Qayta «keldim»
+   * bosilsa ketish bekor bo'ladi (`check_out_at` tozalanadi), ya'ni bu
+   * ro'yxat faqat hozir ishda bo'lmaganlar. Davomat o'chiq korxonada bo'sh.
+   */
+  private async leftWorkToday(
+    companyId: string,
+    now: Date,
+  ): Promise<Set<string>> {
+    const rows: { user_id: string }[] = await this.pointRepo.manager.query(
+      `SELECT user_id FROM attendance_records
+        WHERE company_id = $1 AND work_date = $2 AND check_out_at IS NOT NULL`,
+      [companyId, workDateOf(now)],
+    );
+    return new Set(rows.map((r) => r.user_id));
+  }
+
+  /**
+   * Haydovchi joyi VA uning yoshi: mashinada bo'lsa mashinaniki (tracker,
+   * jim bo'lsa telefon zaxirasi), aks holda telefonining bugungi nuqtasi.
+   */
+  private positionFixesOf(
+    drivers: {
+      id: string;
+      last: { lat: number; lng: number; recordedAt: string } | null;
+    }[],
+    vehicles: Awaited<ReturnType<VehicleTrackingService['liveRows']>>,
+  ): Map<string, LatLng & { at: Date }> {
+    const out = new Map<string, LatLng & { at: Date }>();
+    for (const d of drivers) {
+      if (d.last) {
+        out.set(d.id, {
+          lat: d.last.lat,
+          lng: d.last.lng,
+          at: new Date(d.last.recordedAt),
+        });
+      }
+    }
+    for (const v of vehicles) {
+      const pos = v.phoneFallback ?? v.last;
+      if (v.driver && pos) {
+        out.set(v.driver.id, {
+          lat: pos.lat,
+          lng: pos.lng,
+          at: new Date(pos.recordedAt),
+        });
+      }
+    }
+    return out;
   }
 
   /** Haydovchining bir kunlik yo'li (Toshkent biznes kuni) va yurgan masofasi. */

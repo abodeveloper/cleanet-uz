@@ -4504,7 +4504,24 @@ export class OrderQueryService {
    * kirmaydi — haydovchi buyurtmani olgani uni harakatga keltirmaydi.
    */
   async driverRoadOrders(userId: string): Promise<DriverRoadOrder[]> {
-    return this.driverOrdersForStages(userId, DRIVER_ROAD_STAGES);
+    /*
+     * Sexga TOPSHIRILGAN (qabul kutilmoqda) va «qaytardim» bosilgan buyurtma
+     * vazifalar ro'yxatida qoladi (haydovchi bekor qila oladi), lekin YO'LDA
+     * EMAS: gilam sex eshigida. Ilgari sex qabulni tasdiqlamasa haydovchi
+     * abadiy «yo'lda» qolardi — telefon uyda ham kuzatardi, dispetcher uni
+     * hech qachon bo'sh ko'rmasdi. Uzoq kutish — `stuck_handover` signali.
+     */
+    return this.driverOrdersForStages(userId, DRIVER_ROAD_STAGES, (qb) =>
+      qb
+        .andWhere(
+          'NOT (order.status = :handedStatus AND order.intakeReason = :handedReason)',
+          {
+            handedStatus: OrderLifecycleStatus.PENDING_INTAKE,
+            handedReason: OrderIntakeReason.PICKUP,
+          },
+        )
+        .andWhere('order.returnHandedAt IS NULL'),
+    );
   }
 
   /** Haydovchi xaritasi — biriktirilgan + yo‘ldagi buyurtmalar. */
@@ -4515,6 +4532,7 @@ export class OrderQueryService {
   private async driverOrdersForStages(
     userId: string,
     stages: { phase: 'pickup' | 'delivery'; stage: string }[],
+    narrow?: (qb: SelectQueryBuilder<Order>) => void,
   ): Promise<DriverRoadOrder[]> {
     const companyId = this.tenantService.requireCompanyId();
     const groups = await Promise.all(
@@ -4536,6 +4554,7 @@ export class OrderQueryService {
           ])
           .where('order.companyId = :companyId', { companyId });
         this.applyDriverTasksPhaseFilter(qb, userId, phase, stage);
+        narrow?.(qb);
         const rows = await qb.getMany();
         return rows.map((o) => {
           const loc = resolveOrderServiceLocation(o, o.customer);

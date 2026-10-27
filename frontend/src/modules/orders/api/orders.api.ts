@@ -192,7 +192,20 @@ export const ordersApi = {
   optimizeDeliveryStops: () =>
     api
       .post('/orders/driver/delivery-stops/optimize')
-      .then((r) => r.data as { ok: true; orderIds: string[] }),
+      .then(
+        (r) =>
+          r.data as {
+            ok: true;
+            orderIds: string[];
+            /** Kelishilgan vaqtga ulgurmaydiganlar (eski serverda yo'q). */
+            late?: {
+              orderId: string;
+              orderNumber: number;
+              scheduledAt: string;
+              etaAt: string;
+            }[];
+          },
+      ),
 
   undoDeliveryEnRoute: (orderId: string) =>
     api.post(`/orders/${orderId}/undo-delivery-en-route`).then((r) => r.data),

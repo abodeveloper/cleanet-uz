@@ -169,7 +169,29 @@ export class OrderWorkshopService {
 
   async releaseWorkshop(orderId: string, user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
-    const order = await this.orderRepo.findOne({
+    /*
+     * Dual topshirish — ikki odam deyarli bir vaqtda bosadi. Qulfsiz ikkalasi
+     * ham ikkinchi tomonni bo'sh ko'rib `fullyReleased = false` hisoblardi:
+     * ikkala belgi qo'yilib, `workshop_released_at` NULL qolardi va buyurtma
+     * qotardi. Qator qulflanadi — ikkinchi so'rov birinchisini kutadi.
+     */
+    await this.dataSource.transaction(async (manager) => {
+      await manager.query(
+        'SELECT 1 FROM orders WHERE id = $1 AND company_id = $2 FOR UPDATE',
+        [orderId, companyId],
+      );
+      await this.releaseWorkshopLocked(manager, orderId, user);
+    });
+    return this.support.findOne(orderId);
+  }
+
+  private async releaseWorkshopLocked(
+    manager: EntityManager,
+    orderId: string,
+    user: AuthUser,
+  ): Promise<void> {
+    const companyId = this.tenantService.requireCompanyId();
+    const order = await manager.getRepository(Order).findOne({
       where: { id: orderId, companyId },
       relations: ['items'],
     });
@@ -179,7 +201,7 @@ export class OrderWorkshopService {
       throw new BadRequestException('Bu amal faqat sex buyurtmalari uchun');
     }
     if (order.workshopReleasedAt) {
-      return this.support.findOne(orderId);
+      return;
     }
 
     const isCustomer = order.deliveryMode === OrderLogisticsMode.CUSTOMER;
@@ -227,7 +249,7 @@ export class OrderWorkshopService {
 
     if (asStaff) {
       if (order.workshopDispatchStaffAt) {
-        return this.support.findOne(orderId);
+        return;
       }
       if (
         order.workshopDispatchDriverById &&
@@ -242,7 +264,7 @@ export class OrderWorkshopService {
       partialActivity = OrderActivityType.DISPATCH_STAFF_HANDED;
     } else {
       if (order.workshopDispatchDriverAt) {
-        return this.support.findOne(orderId);
+        return;
       }
       if (
         order.workshopDispatchStaffById &&
@@ -286,12 +308,12 @@ export class OrderWorkshopService {
       const driverId = order.deliveryDriverId;
       if (driverId && order.deliveryStopRank == null) {
         patch.deliveryStopRank = nextDeliveryStopRank(
-          await this.openDeliveryRanks(companyId, driverId),
+          await this.openDeliveryRanks(companyId, driverId, manager),
         );
       }
     }
 
-    await this.orderRepo.update({ id: orderId, companyId }, patch);
+    await manager.update(Order, { id: orderId, companyId }, patch);
 
     if (retrievedFromStorage) {
       await this.activityLogService.log({
@@ -304,7 +326,7 @@ export class OrderWorkshopService {
           storageReason: order.storageReason,
           itemCount: order.items?.length ?? null,
         },
-      });
+      }, manager);
     }
 
     // Ikkinchi tomon yopganda faqat yakuniy hodisa — qisman + yakuniy
@@ -327,7 +349,7 @@ export class OrderWorkshopService {
             order.workshopDispatchDriverById,
           completedBy: asStaff ? 'staff' : 'driver',
         },
-      });
+      }, manager);
     } else if (partialActivity) {
       await this.activityLogService.log({
         orderId,
@@ -340,10 +362,10 @@ export class OrderWorkshopService {
           deliveryDriverId: order.deliveryDriverId,
           waitingFor: asStaff ? 'driver' : 'staff',
         },
-      });
+      }, manager);
     }
 
-    return this.support.findOne(orderId);
+    return;
   }
 
   /**
@@ -359,7 +381,24 @@ export class OrderWorkshopService {
    */
   async undoWorkshopDispatch(orderId: string, user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
-    const order = await this.orderRepo.findOne({
+    // Berish bilan bir qulf: bekor qilish yarim yozilgan holatni ko'rmasin.
+    await this.dataSource.transaction(async (manager) => {
+      await manager.query(
+        'SELECT 1 FROM orders WHERE id = $1 AND company_id = $2 FOR UPDATE',
+        [orderId, companyId],
+      );
+      await this.undoWorkshopDispatchLocked(manager, orderId, user);
+    });
+    return this.support.findOne(orderId);
+  }
+
+  private async undoWorkshopDispatchLocked(
+    manager: EntityManager,
+    orderId: string,
+    user: AuthUser,
+  ): Promise<void> {
+    const companyId = this.tenantService.requireCompanyId();
+    const order = await manager.getRepository(Order).findOne({
       where: { id: orderId, companyId },
       relations: ['items'],
     });
@@ -434,7 +473,7 @@ export class OrderWorkshopService {
       }
     }
 
-    await this.orderRepo.update({ id: orderId, companyId }, patch);
+    await manager.update(Order, { id: orderId, companyId }, patch);
 
     const rejectedByDriver = isAssignedDriver && side === 'staff';
 
@@ -457,9 +496,9 @@ export class OrderWorkshopService {
         deliveryDriverId: order.deliveryDriverId,
         itemCount: order.items?.length ?? null,
       },
-    });
+    }, manager);
 
-    return this.support.findOne(orderId);
+    return;
   }
 
   async measureAndWash(itemId: string, dto: MeasureAndWashDto, user: AuthUser) {
@@ -2208,9 +2247,10 @@ export class OrderWorkshopService {
   private async openDeliveryRanks(
     companyId: string,
     driverId: string,
+    manager: EntityManager = this.orderRepo.manager,
   ): Promise<Array<number | null>> {
     const rows: Array<{ delivery_stop_rank: number | null }> =
-      await this.orderRepo.manager.query(
+      await manager.query(
         `SELECT delivery_stop_rank
            FROM orders
           WHERE company_id = $1

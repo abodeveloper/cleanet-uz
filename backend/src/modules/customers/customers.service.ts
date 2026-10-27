@@ -1,13 +1,14 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
   forwardRef,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Brackets, Repository } from 'typeorm';
 import {
   buildPaginatedResult,
   resolvePagination,
@@ -695,6 +696,10 @@ export class CustomersService {
     if (dto.locationLng !== undefined) {
       customer.locationLng = dto.locationLng?.toString() ?? null;
     }
+    // Kartani xodim (operator/rahbar) saqladi — nuqta tasdiqlangan.
+    if (dto.locationLat !== undefined || dto.locationLng !== undefined) {
+      customer.locationUnverifiedById = null;
+    }
 
     const saved = await this.customerRepo.save(customer);
     await this.recordLocationIfChanged(
@@ -713,6 +718,51 @@ export class CustomersService {
     return saved;
   }
 
+  /**
+   * Haydovchi mijoz kartasidagi nuqtani faqat O'ZIGA tayinlangan ochiq
+   * buyurtmasi bo'lgan mijozda o'zgartiradi (eshik oldida nuqta yo'q
+   * bo'lganda). Ilgari istalgan haydovchi istalgan mijoz nuqtasini
+   * ko'chira olardi — tashrif tekshiruvi aynan shu nuqta bilan ishlaydi.
+   */
+  async assertDriverCanPin(customerId: string, driverId: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const open = await this.orderRepo
+      .createQueryBuilder('o')
+      .where('o.companyId = :companyId', { companyId })
+      .andWhere('o.customerId = :customerId', { customerId })
+      .andWhere('o.status NOT IN (:...closed)', {
+        closed: [OrderLifecycleStatus.COMPLETED, OrderLifecycleStatus.CANCELLED],
+      })
+      .andWhere(
+        new Brackets((b) =>
+          b
+            .where('o.driverId = :driverId', { driverId })
+            .orWhere('o.deliveryDriverId = :driverId', { driverId }),
+        ),
+      )
+      .getExists();
+    if (!open) {
+      throw new ForbiddenException(
+        'Bu mijozda sizga tayinlangan ochiq buyurtma yo‘q',
+      );
+    }
+    // Mavjud nuqtani ko'chirish — operatorniki; haydovchi faqat bo'sh
+    // kartaga (yoki o'zi qo'ygan tasdiqlanmagan nuqtani tuzatib) qo'yadi.
+    const customer = await this.customerRepo.findOne({
+      where: { id: customerId, companyId },
+      select: ['id', 'locationLat', 'locationLng', 'locationUnverifiedById'],
+    });
+    if (
+      customer?.locationLat != null &&
+      customer.locationLng != null &&
+      customer.locationUnverifiedById !== driverId
+    ) {
+      throw new ForbiddenException(
+        'Xaritada nuqta allaqachon bor — o‘zgartirish kerak bo‘lsa operatorga ayting',
+      );
+    }
+  }
+
   async updateLocation(
     id: string,
     dto: {
@@ -722,6 +772,8 @@ export class CustomersService {
       locationLng?: number;
     },
     actorUserId?: string | null,
+    /** Maydon xodimi qo'ydi — nuqta TASDIQLANMAGAN (tashrifda dalil emas). */
+    opts: { unverified?: boolean } = {},
   ) {
     const companyId = this.tenantService.requireCompanyId();
     const customer = await this.customerRepo.findOne({
@@ -741,6 +793,11 @@ export class CustomersService {
       customer.locationLat = dto.locationLat?.toString() ?? null;
     if (dto.locationLng !== undefined)
       customer.locationLng = dto.locationLng?.toString() ?? null;
+    if (dto.locationLat !== undefined || dto.locationLng !== undefined) {
+      customer.locationUnverifiedById = opts.unverified
+        ? (actorUserId ?? null)
+        : null;
+    }
     const saved = await this.customerRepo.save(customer);
 
     await this.recordLocationIfChanged(

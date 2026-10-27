@@ -105,6 +105,9 @@ export function clearedStorageOrigin(): Partial<Order> {
  * `deliveryScheduledAt` ham eskirgan reja: omborda yotganda u
  * `COALESCE(delivery_scheduled_at, expected_retrieval_at)` orqali muddat
  * sifatida ko‘rinib, yangi taxminni yolg‘onga aylantirardi.
+ *
+ * `deliveryStopRank` — o'tgan reysdagi o'rin. Qolsa keyingi reysda buyurtma
+ * eski «1-o'rin» bilan boshqa buyurtmalardan oldinga chiqib qolardi.
  */
 export function clearedOutboundDispatchFields(): Partial<Order> {
   return {
@@ -116,5 +119,6 @@ export function clearedOutboundDispatchFields(): Partial<Order> {
     workshopDispatchDriverById: null,
     deliveryEnRouteAt: null,
     deliveryScheduledAt: null,
+    deliveryStopRank: null,
   };
 }

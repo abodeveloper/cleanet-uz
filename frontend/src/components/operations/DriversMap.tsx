@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Car, MapPin, Phone, Route } from "lucide-react";
 import {
+  agoText,
   driverMapState,
   etaText,
   minutesSince,
@@ -18,6 +19,7 @@ import {
   type DispatchPoolOrder,
   type DriverMapState,
   type LiveDriver,
+  type NearestFreeDrivers,
   type RouteLeg,
   type Vehicle,
 } from "@/modules/driver-tracking";
@@ -798,6 +800,24 @@ function OrderLine({
 }
 
 /** Navbatdagi buyurtma — tanlansa eng yaqin bo'sh haydovchilar. */
+/**
+ * Bo'sh haydovchi ostidagi qator: yuki va joy yoshi. «Bo'sh» deb chiqqan
+ * odamning navbatida buyurtmalar bo'lishi mumkin, joyi esa eski bo'lsa
+ * yonidagi daqiqa taxmin — ikkalasi ham dispetcherga aytiladi.
+ */
+function nearestMeta(t: T, n: NearestFreeDrivers["drivers"][number]): string {
+  const parts: string[] = [];
+  if (n.queued) parts.push(t("driverTracking.nearestQueued", { count: n.queued }));
+  if (n.stale && n.fixAt) {
+    parts.push(
+      t("driverTracking.nearestStale", {
+        ago: agoText(t, minutesSince(n.fixAt, Date.now())),
+      }),
+    );
+  }
+  return parts.join(" · ");
+}
+
 function PoolCard({
   order,
   selected,
@@ -886,8 +906,15 @@ function PoolCard({
                     <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-[10px] font-bold text-white">
                       {i + 1}
                     </span>
-                    <span className="min-w-0 truncate font-medium">
-                      {n.fullName}
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">
+                        {n.fullName}
+                      </span>
+                      {nearestMeta(t, n) ? (
+                        <span className="block truncate text-[11px] text-muted-foreground">
+                          {nearestMeta(t, n)}
+                        </span>
+                      ) : null}
                     </span>
                     {n.vehicle ? (
                       <PlateNumber value={n.vehicle.plateNumber} />

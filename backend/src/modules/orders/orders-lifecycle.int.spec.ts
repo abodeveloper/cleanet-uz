@@ -1394,3 +1394,60 @@ describe('Qabulda buyum kelmadi', () => {
     expect(Number((await readOrder(id)).totalAmount)).toBe(200000);
   });
 });
+
+// ===========================================================================
+// LOGISTIKA — dual topshirish qulfi va haydovchi tayinlash
+// ===========================================================================
+describe('Logistika', () => {
+  const DRIVER_ID = 'd0d0d0d0-0000-4000-8000-000000000006';
+  const driver: AuthUser = {
+    sub: DRIVER_ID,
+    userId: DRIVER_ID,
+    companyId: COMPANY,
+    role: UserRole.DRIVER,
+    fullName: 'Haydovchi',
+  };
+
+  it('sex va haydovchi bir vaqtda bossa ham buyurtma sexdan to‘liq chiqadi', async () => {
+    const id = await newOrder([{ area: 4 }]);
+    // Qadoqlangan va yetkazish rejalashtirilgan holat — dual topshirish oldi.
+    await ds.getRepository(Order).update(id, {
+      status: OrderLifecycleStatus.READY_FOR_DELIVERY,
+      deliveryMode: OrderLogisticsMode.DRIVER,
+      deliveryDriverId: DRIVER_ID,
+    });
+    await ds
+      .getRepository(OrderItem)
+      .update(
+        { orderId: id },
+        { itemStatus: OrderLifecycleStatus.READY_FOR_DELIVERY },
+      );
+
+    // Qulfsiz ikkalasi ham ikkinchi tomonni bo'sh ko'rib, buyurtma
+    // «ikkala belgi bor, lekin chiqmagan» holatida qotardi.
+    await Promise.all([
+      asUser(admin, () => workshop.releaseWorkshop(id, admin)),
+      asUser(driver, () => workshop.releaseWorkshop(id, driver)),
+    ]);
+
+    const row = await readOrder(id);
+    expect(row.workshopDispatchStaffAt).not.toBeNull();
+    expect(row.workshopDispatchDriverAt).not.toBeNull();
+    expect(row.workshopReleasedAt).not.toBeNull();
+  });
+
+  it('haydovchi bo‘lmagan odamga olib kelish tayinlanmaydi', async () => {
+    const id = await newOrder([{ area: 4 }]);
+    await expect(
+      asUser(operator, () =>
+        intake.assignDriver(id, { driverId: WASHER_ID }, operator),
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect((await readOrder(id)).driverId).not.toBe(WASHER_ID);
+
+    await asUser(operator, () =>
+      intake.assignDriver(id, { driverId: DRIVER_ID }, operator),
+    );
+    expect((await readOrder(id)).driverId).toBe(DRIVER_ID);
+  });
+});

@@ -4004,7 +4004,12 @@ YO'LDA bo'lganda — `OrderQueryService.driverRoadOrders` (olib kelish:
 haydovchi vazifalari bilan AYNAN bir filtrdan (`applyDriverTasksPhaseFilter`)
 — ikkinchi qoida yozilsa «Yo'lda» turgan buyurtma xaritada ko'rinmasdi.
 «Tayinlangan» kirmaydi. Butun smena («B variant») kerak bo'lsa faqat shu
-qaror o'zgaradi.
+qaror o'zgaradi. **Sexga TOPSHIRILGAN** (`pending_intake` + `pickup`) va
+**«qaytardim»** (`return_handed_at`) buyurtma vazifalar ro'yxatida qoladi
+(haydovchi bekor qila oladi), lekin yo'lda EMAS — kuzatuv to'xtaydi va
+haydovchi dispetcherga bo'sh ko'rinadi. Ilgari sex qabulni tasdiqlamasa u
+abadiy «yo'lda» qolardi (telefon uyda ham kuzatardi). Uzoq kutish —
+`stuck_handover`; «signal yo'q» shu qadamlarda chiqmaydi (`isTracked`).
 
 **Haydovchi trackerli mashinada bo'lsa telefon JIM** — joyni tracker beradi
 (pastdagi «Bitta haydovchi — bitta joy manbai»).
@@ -4701,6 +4706,16 @@ nuqtasi bo'lmasa natija ham yo'q.
 - **Mijoz joyi yo'q bo'lsa — TAKLIF** (`suggestStop`: amal paytida turgan
   joy), operator «Mijoz joyi qilib saqlash» bilan TASDIQLAYDI — avtomatik
   yozilmaydi (haydovchi do'konga ham to'xtagan bo'lishi mumkin).
+- **Haydovchi qo'ygan nuqta — TASDIQLANMAGAN, dalil emas.** Eshikda nuqta
+  bo'lmasa haydovchi (joyida yuvuvchi) uni o'zi qo'yadi — ish to'xtamaydi,
+  lekin `orders.service_pin_unverified_by_id` / `customers.location_unverified_by_id`
+  yoziladi va tashrif tekshiruvi uni YO'Q deb oladi (`order-visit.service.ts`
+  → `verifiedPin`; aks holda haydovchi turgan joyini qo'yib «yetib keldi»ni
+  o'zi isbotlardi). Mavjud nuqtani maydon xodimi ko'chira olmaydi (o'zi
+  qo'ygan tasdiqlanmaganini tuzata oladi). Operator «Nuqtani tasdiqlash»
+  yoki o'zi saqlasa — belgi o'chadi; mijozning Telegram'dan yuborgan joyi
+  ham tasdiqlangan. Saqlash joyi: buyurtmaning o'z manzili bo'lsa buyurtmaga
+  (`pinTarget`), aks holda mijoz kartasiga.
 - Ekranda: buyurtma tafsilotida haydovchi qatori ostida `OrderVisitLine`
   («Yetib keldi 14:20 · 12 daqiqa turdi» + «Xaritada ko'rish» →
   `/vehicles/:id?date=&at=` — o'sha paytdan qayta o'ynatish); taxtada

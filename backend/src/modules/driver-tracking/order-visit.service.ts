@@ -28,6 +28,23 @@ import {
 } from './order-visit-rules';
 
 /** Jonli joy shundan eski bo'lsa — hozir qayerdaligini bilmaymiz. */
+/**
+ * Tashrif DALILI bo'ladigan mijoz nuqtasi (`o` — orders, `c` — customers).
+ * Buyurtmaning o'z nuqtasi bo'lsa — u, aks holda mijoz kartasiniki; lekin
+ * maydon xodimi qo'ygan TASDIQLANMAGAN nuqta dalil emas (`NULL`): haydovchi
+ * o'zi turgan joyni qo'yib, «yetib keldi»ni o'zi isbotlardi. Nuqta yo'q
+ * bo'lsa taklif oqimi ishlaydi va operator tasdiqlaydi. Ikkala o'q bitta
+ * manbadan (ilgari lat va lng alohida `COALESCE` edi).
+ */
+const ownPin = `(o.service_location_lat IS NOT NULL AND o.service_location_lng IS NOT NULL)`;
+const verifiedPin = (axis: 'lat' | 'lng') =>
+  `(CASE WHEN ${ownPin}
+     THEN CASE WHEN o.service_pin_unverified_by_id IS NULL THEN o.service_location_${axis} END
+     ELSE CASE WHEN c.location_unverified_by_id IS NULL THEN c.location_${axis} END
+   END)`;
+const PIN_LAT = verifiedPin('lat');
+const PIN_LNG = verifiedPin('lng');
+
 const LIVE_FIX_MAX_AGE_MS = 3 * 60_000;
 /** Telefon aniqligi shundan yomon — tashrifga yaramaydi (Wi-Fi/antenna taxmini). */
 const PHONE_MAX_ACCURACY_M = 100;
@@ -96,13 +113,13 @@ export class OrderVisitService {
     const rows: Array<Record<string, unknown>> = await this.dataSource.query(
       `SELECT o.id, o.company_id, o.driver_id, o.delivery_driver_id,
               o.pickup_en_route_at, o.pickup_in_van_at, o.delivery_en_route_at, o.delivered_at,
-              COALESCE(o.service_location_lat, c.location_lat) AS location_lat,
-              COALESCE(o.service_location_lng, c.location_lng) AS location_lng
+              ${PIN_LAT} AS location_lat,
+              ${PIN_LNG} AS location_lng
          FROM orders o
          JOIN customers c ON c.id = o.customer_id
         WHERE o.cancelled_at IS NULL
-          AND COALESCE(o.service_location_lat, c.location_lat) IS NOT NULL
-          AND COALESCE(o.service_location_lng, c.location_lng) IS NOT NULL
+          AND ${PIN_LAT} IS NOT NULL
+          AND ${PIN_LNG} IS NOT NULL
           AND (
             (o.pickup_en_route_at > $1 AND o.pickup_in_van_at IS NULL AND o.driver_id IS NOT NULL)
             OR (o.delivery_en_route_at > $1 AND o.delivered_at IS NULL AND o.delivery_driver_id IS NOT NULL)
@@ -188,8 +205,8 @@ export class OrderVisitService {
     const rows: Array<Record<string, unknown>> = await this.dataSource.query(
       `SELECT o.id, o.company_id, o.driver_id, o.delivery_driver_id,
               o.pickup_en_route_at, o.pickup_in_van_at, o.delivery_en_route_at, o.delivered_at,
-              COALESCE(o.service_location_lat, c.location_lat) AS location_lat,
-              COALESCE(o.service_location_lng, c.location_lng) AS location_lng,
+              ${PIN_LAT} AS location_lat,
+              ${PIN_LNG} AS location_lng,
               vp.finalized_at AS pickup_done, vd.finalized_at AS delivery_done
          FROM orders o
          JOIN customers c ON c.id = o.customer_id
@@ -353,19 +370,39 @@ export class OrderVisitService {
     const companyId = this.tenant.requireCompanyId();
     const rows: Array<Record<string, unknown>> = await this.dataSource.query(
       `SELECT o.id,
-              COALESCE(o.service_location_lat, c.location_lat) AS location_lat,
-              COALESCE(o.service_location_lng, c.location_lng) AS location_lng,
-              c.id AS customer_id
+              ${PIN_LAT} AS location_lat,
+              ${PIN_LNG} AS location_lng,
+              c.id AS customer_id,
+              CASE WHEN ${ownPin} THEN o.service_location_lat ELSE c.location_lat END AS raw_lat,
+              CASE WHEN ${ownPin} THEN o.service_location_lng ELSE c.location_lng END AS raw_lng,
+              u.full_name AS unverified_by_name,
+              (${ownPin} OR NULLIF(TRIM(o.service_address), '') IS NOT NULL) AS order_pin
          FROM orders o JOIN customers c ON c.id = o.customer_id
+         LEFT JOIN users u ON u.id = CASE WHEN ${ownPin}
+              THEN o.service_pin_unverified_by_id ELSE c.location_unverified_by_id END
         WHERE o.id = $1 AND o.company_id = $2`,
       [orderId, companyId],
     );
     if (rows.length === 0) throw new NotFoundException('Buyurtma topilmadi');
-    const customerHasLocation = rows[0].location_lat != null && rows[0].location_lng != null;
+    const r0 = rows[0];
+    const customerHasLocation = r0.location_lat != null && r0.location_lng != null;
+    // Maydon xodimi qo'ygan, hali tasdiqlanmagan nuqta — operator tasdiqlasin.
+    const unverifiedPin =
+      !customerHasLocation && r0.raw_lat != null && r0.raw_lng != null
+        ? {
+            lat: Number(r0.raw_lat),
+            lng: Number(r0.raw_lng),
+            byName: (r0.unverified_by_name as string | null) ?? null,
+          }
+        : null;
     const visits = await this.visitRepo.find({ where: { orderId, companyId }, order: { createdAt: 'ASC' } });
     return {
-      customerId: String(rows[0].customer_id),
+      customerId: String(r0.customer_id),
       customerHasLocation,
+      unverifiedPin,
+      // Nuqta qayerga saqlanadi: buyurtmaning o'z manzili bo'lsa — buyurtmaga
+      // (mijoz kartasidagi boshqa uy emas), aks holda mijoz kartasiga.
+      pinTarget: r0.order_pin ? ('order' as const) : ('customer' as const),
       visits: visits.map((v) => ({
         id: v.id,
         leg: v.leg as VisitLeg,

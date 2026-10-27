@@ -124,12 +124,18 @@ export class CustomersController {
   @Patch(':id/location')
   @Roles(UserRole.DRIVER, UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Mijoz lokatsiyasini yangilash' })
-  updateLocation(
+  async updateLocation(
     @Param('id') id: string,
     @Body() dto: UpdateCustomerLocationDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.customersService.updateLocation(id, dto, user.userId);
+    const isDriver = user.role === UserRole.DRIVER;
+    if (isDriver) {
+      await this.customersService.assertDriverCanPin(id, user.userId);
+    }
+    return this.customersService.updateLocation(id, dto, user.userId, {
+      unverified: isDriver,
+    });
   }
 
   @Patch(':id/active')

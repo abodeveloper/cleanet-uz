@@ -49,6 +49,8 @@ export async function recordCustomerLocation(
 ): Promise<void> {
   customer.locationLat = lat.toFixed(7);
   customer.locationLng = lng.toFixed(7);
+  // Mijozning o'zi yuborgan joy — haydovchi taxmini emas.
+  customer.locationUnverifiedById = null;
   await customers.save(customer);
   await audit.save(
     audit.create({

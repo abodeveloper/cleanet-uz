@@ -152,3 +152,39 @@ export function trackDistanceKm(
   }
   return Math.round(total / 100) / 10;
 }
+
+/**
+ * «Eng yaqin bo'sh haydovchi» uchun joy shundan yangi bo'lsa ishonchli.
+ * Telefon faqat YO'LDA kuzatadi, ya'ni bo'sh haydovchining telefon nuqtasi
+ * — oxirgi reysi tugagan joy va u soatlab eski bo'lishi mumkin.
+ */
+export const FREE_DRIVER_FRESH_MS = 30 * 60_000;
+
+export interface FreeDriverCandidate {
+  /** Joy olingan payt (mashina trackeri yoki telefon). */
+  fixAt: Date;
+  /** Yo'l bo'ylab daqiqa va km. */
+  eta: { minutes: number; km: number };
+}
+
+/**
+ * Dispetcherga ko'rsatish tartibi: avval joyi YANGI haydovchilar (yo'l
+ * vaqti bo'yicha), keyin joyi eskilari — eski joydan hisoblangan «7 daqiqa»
+ * yangi joydan hisoblangan «12 daqiqa» dan oldinga chiqmasin.
+ */
+export function rankFreeDrivers<T extends FreeDriverCandidate>(
+  rows: T[],
+  now: Date,
+): Array<T & { stale: boolean }> {
+  return rows
+    .map((r) => ({
+      ...r,
+      stale: now.getTime() - r.fixAt.getTime() > FREE_DRIVER_FRESH_MS,
+    }))
+    .sort(
+      (a, b) =>
+        Number(a.stale) - Number(b.stale) ||
+        a.eta.minutes - b.eta.minutes ||
+        a.eta.km - b.eta.km,
+    );
+}

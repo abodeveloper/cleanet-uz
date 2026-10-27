@@ -146,6 +146,16 @@ export function isOnHand(t: DriverTaskStep): boolean {
   return t.step !== 'pool' && t.step !== 'assigned';
 }
 
+/**
+ * Joyi KUZATILADIGAN qadam — haydovchi yo'lda (`driverRoadOrders` bilan bir
+ * qoida). Sexga topshirilgan / qaytarilgan buyurtma uning javobgarligida
+ * qoladi (`isOnHand`), lekin telefon kuzatuvi to'xtaydi: shu payt joy
+ * kelmasligi «signal yo'q» emas.
+ */
+export function isTracked(t: DriverTaskStep): boolean {
+  return isOnHand(t) && t.step !== 'handed_over' && t.step !== 'returning';
+}
+
 export type DriverPresence = 'working' | 'left' | 'off';
 export type PresenceSource = 'attendance' | 'vehicle' | 'activity' | 'orders';
 
@@ -394,7 +404,7 @@ export function logisticsAttention(input: {
     // Signal faqat qo'lida gilam bo'lganda va bugun kuzatuv BOR bo'lganda:
     // kuzatuvni umuman ishlatmaydigan korxonada har kuni yolg'on signal bo'lardi.
     const onRoad = d.orders.some((o) =>
-      isOnHand({ phase: o.phase, step: o.step } as DriverTaskStep),
+      isTracked({ phase: o.phase, step: o.step } as DriverTaskStep),
     );
     const silent = mins(d.lastSeenAt);
     if (onRoad && d.lastSeenAt && silent >= input.limits.signalMinutes) {

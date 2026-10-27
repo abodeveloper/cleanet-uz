@@ -38,6 +38,11 @@ export interface NearestFreeDrivers {
     phone: string;
     vehicle: { id: string; name: string; plateNumber: string | null } | null;
     eta: RouteLeg;
+    /** Tayinlangan, hali boshlanmagan buyurtmalari (eski serverda yo'q). */
+    queued?: number;
+    /** Joy olingan payt; `stale` — 30 daqiqadan eski, vaqt taxminiy. */
+    fixAt?: string;
+    stale?: boolean;
   }[];
 }
 
@@ -391,7 +396,12 @@ export interface OrderVisitView {
 
 export interface OrderVisits {
   customerId: string;
+  /** Tashrif dalili bo'ladigan (TASDIQLANGAN) mijoz nuqtasi bor. */
   customerHasLocation: boolean;
+  /** Haydovchi eshikda qo'ygan, hali tasdiqlanmagan nuqta (eski serverda yo'q). */
+  unverifiedPin?: { lat: number; lng: number; byName: string | null } | null;
+  /** Nuqta qayerga saqlanadi: buyurtmaning o'z manziliga yoki mijoz kartasiga. */
+  pinTarget?: "order" | "customer";
   visits: OrderVisitView[];
 }
 

@@ -290,11 +290,29 @@ describe("logisticsAttention — amal ro'yxati", () => {
       drivers: [
         driver({
           lastSeenAt: ago(40),
-          orders: [order(5, { step: 'handed_over', since: ago(45) })],
+          orders: [
+            order(5, { step: 'handed_over', since: ago(45) }),
+            order(6, { step: 'en_route', since: ago(10) }),
+          ],
         }),
       ],
     });
     expect(r.map((x) => x.kind)).toEqual(['stuck_handover', 'signal_lost']);
+  });
+
+  it('faqat sexga topshirilgan buyurtma bo‘lsa «signal yo‘q» emas — kuzatuv to‘xtagan', () => {
+    const r = logisticsAttention({
+      now,
+      limits,
+      queue: [],
+      drivers: [
+        driver({
+          lastSeenAt: ago(90),
+          orders: [order(5, { step: 'handed_over', since: ago(45) })],
+        }),
+      ],
+    });
+    expect(r.map((x) => x.kind)).toEqual(['stuck_handover']);
   });
 
   it("kuzatuv umuman bo'lmasa (bugun joy yo'q) — signal bandi chiqmaydi", () => {

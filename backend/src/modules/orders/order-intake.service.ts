@@ -104,6 +104,7 @@ export class OrderIntakeService {
     }
 
     if (dto.driverId && dto.driverId !== order.driverId) {
+      await this.support.assertAssignableDriver(dto.driverId);
       await this.payReadiness.assertCanWork(
         order.companyId,
         [dto.driverId],
@@ -127,22 +128,26 @@ export class OrderIntakeService {
     if (!dto.driverId && order.status === OrderLifecycleStatus.IN_TRANSIT) {
       order.status = OrderLifecycleStatus.PENDING;
     }
-    await this.orderRepo.save(order);
-
     const driver = dto.driverId
       ? await this.support.findUserSummary(dto.driverId)
       : null;
-    await this.activityLogService.log({
-      orderId: id,
-      activityType: OrderActivityType.PICKUP_DRIVER_ASSIGNED,
-      performedById: user?.userId ?? null,
-      performedByRole: user?.role ?? null,
-      metadata: {
-        driverId: dto.driverId ?? null,
-        driverName: driver?.fullName ?? null,
-        previousDriverId,
-        previousDriverName: previousDriver?.fullName ?? null,
-      },
+    await this.dataSource.transaction(async (manager) => {
+      await manager.save(order);
+      await this.activityLogService.log(
+        {
+          orderId: id,
+          activityType: OrderActivityType.PICKUP_DRIVER_ASSIGNED,
+          performedById: user?.userId ?? null,
+          performedByRole: user?.role ?? null,
+          metadata: {
+            driverId: dto.driverId ?? null,
+            driverName: driver?.fullName ?? null,
+            previousDriverId,
+            previousDriverName: previousDriver?.fullName ?? null,
+          },
+        },
+        manager,
+      );
     });
 
     return this.support.findOne(id);
@@ -876,24 +881,49 @@ export class OrderIntakeService {
         "Buyurtma allaqachon yo'lda yoki keyingi bosqichda",
       );
     }
+    /*
+     * Navbatdagi (hech kimga berilmagan) buyurtmada «Yo'ldaman» — avval
+     * EGALLASH. Ilgari haydovchi shu yerda jimgina yozilardi va egallashning
+     * hamma qoidasi (atomar, davomat, ish haqi rejasi, «mijoz o'zi olib
+     * keladi») chetlab o'tilardi.
+     */
     if (!order.driverId) {
-      order.driverId = user.userId;
+      await this.claimPickup(orderId, user);
     }
 
-    order.status = OrderLifecycleStatus.IN_TRANSIT;
-    order.pickupEnRouteAt = new Date();
-    await this.orderRepo.save(order);
-
-    await this.activityLogService.log({
-      orderId,
-      activityType: OrderActivityType.EN_ROUTE_CONFIRMED,
-      performedById: user.userId,
-      performedByRole: user.role,
-      metadata: {
-        phase: 'pickup',
-        enRouteAt: order.pickupEnRouteAt,
-        scheduledAt: order.pickupScheduledAt,
-      },
+    // Atomar: faqat hali kutilayotgan va AYNAN shu haydovchiniki o'tadi —
+    // bir vaqtda bosilgan ikkinchi so'rov oldingisini bosib ketmasin.
+    const enRouteAt = new Date();
+    await this.dataSource.transaction(async (manager) => {
+      const result = await manager.update(
+        Order,
+        {
+          id: orderId,
+          companyId: order.companyId,
+          status: OrderLifecycleStatus.PENDING,
+          driverId: user.userId,
+        },
+        { status: OrderLifecycleStatus.IN_TRANSIT, pickupEnRouteAt: enRouteAt },
+      );
+      if (!result.affected) {
+        throw new BadRequestException(
+          "Buyurtma allaqachon yo'lda yoki boshqa haydovchiga o'tgan",
+        );
+      }
+      await this.activityLogService.log(
+        {
+          orderId,
+          activityType: OrderActivityType.EN_ROUTE_CONFIRMED,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: {
+            phase: 'pickup',
+            enRouteAt,
+            scheduledAt: order.pickupScheduledAt,
+          },
+        },
+        manager,
+      );
     });
 
     return this.support.findOne(orderId);
@@ -921,19 +951,24 @@ export class OrderIntakeService {
     const previous = await this.support.findUserSummary(user.userId);
     order.driverId = null;
     order.pickupDriverAssignedAt = null;
-    await this.orderRepo.save(order);
-    await this.activityLogService.log({
-      orderId,
-      activityType: OrderActivityType.PICKUP_DRIVER_ASSIGNED,
-      performedById: user.userId,
-      performedByRole: user.role,
-      metadata: {
-        phase: 'pickup',
-        released: true,
-        driverId: null,
-        previousDriverId: user.userId,
-        previousDriverName: previous?.fullName ?? null,
-      },
+    await this.dataSource.transaction(async (manager) => {
+      await manager.save(order);
+      await this.activityLogService.log(
+        {
+          orderId,
+          activityType: OrderActivityType.PICKUP_DRIVER_ASSIGNED,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: {
+            phase: 'pickup',
+            released: true,
+            driverId: null,
+            previousDriverId: user.userId,
+            previousDriverName: previous?.fullName ?? null,
+          },
+        },
+        manager,
+      );
     });
     return this.support.findOne(orderId);
   }

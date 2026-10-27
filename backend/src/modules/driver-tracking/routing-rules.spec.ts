@@ -1,10 +1,14 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import {
+  STOP_SERVICE_MIN,
   approxLeg,
   minutesCostMatrix,
   optimizeVisitOrder,
   osrmCoords,
   pairKey,
   parseOsrmTable,
+  planTimedRoute,
   straightKm,
   twoOptOpen,
 } from './routing-rules';
@@ -75,5 +79,62 @@ describe('optimizeVisitOrder', () => {
         ],
       ]),
     ).toEqual([[3, 5]]);
+  });
+});
+
+describe('planTimedRoute — kelishilgan vaqt bilan reys', () => {
+  // 3 manzil, har biri orasida 10 daqiqa; startdan 0 → 5, 1 → 10, 2 → 30.
+  const cost = [
+    [0, 10, 10],
+    [10, 0, 10],
+    [10, 10, 0],
+  ];
+  const start = [5, 10, 30];
+
+  it('vaqtli manzillar vaqti tartibida — yo‘l qisqaroq bo‘lsa ham', () => {
+    // 2 — 20 daqiqadan keyin kelishilgan, 0 — 3 soatdan keyin.
+    const plan = planTimedRoute(cost, start, [180, null, 20]);
+    expect(plan.order.indexOf(2)).toBeLessThan(plan.order.indexOf(0));
+    expect(plan.late).toEqual([]);
+  });
+
+  it('vaqtsiz manzil kechikish keltirmaydigan joyga qo‘yiladi', () => {
+    // 0 — 10 daqiqada kelishilgan (start 5 → ulguradi), vaqtsiz 1 undan KEYIN.
+    const plan = planTimedRoute(cost, start, [10, null, null]);
+    expect(plan.order[0]).toBe(0);
+    expect(plan.late).toEqual([]);
+  });
+
+  it('ulgurmaydigan manzil «kechikadi» deb qaytadi, yetib borish vaqti bilan', () => {
+    // 2 ga startdan 30 daqiqa, kelishilgan — hozirdan 15 daqiqa oldin.
+    const plan = planTimedRoute(cost, start, [null, null, -15]);
+    expect(plan.late).toEqual([2]);
+    // Vaqtsiz manzillar kechikkan manzilni yanada kechiktirmaydi:
+    // 0 orqali (5 + 10 tushirish + 10) 25 da — to'g'ridan-to'g'ri 30 dan tezroq.
+    expect(plan.arrival[2]).toBe(25);
+    expect(plan.order.indexOf(2)).toBeLessThan(plan.order.indexOf(1));
+  });
+
+  it('vaqtli manzil yo‘q — eski eng qisqa yo‘l', () => {
+    const plan = planTimedRoute(cost, start, [null, null, null]);
+    expect(plan.order).toEqual(optimizeVisitOrder(cost, start));
+    // Har manzilda turish keyingisiga qo'shiladi.
+    expect(plan.arrival[plan.order[1]]).toBe(
+      start[plan.order[0]] + STOP_SERVICE_MIN + cost[plan.order[0]][plan.order[1]],
+    );
+  });
+
+  it('optimallash kelishilgan vaqtni o‘qiydi va kechikishni qaytaradi', () => {
+    const src = readFileSync(
+      join(__dirname, '../orders/order-delivery.service.ts'),
+      'utf8',
+    );
+    const fn = src.slice(
+      src.indexOf('async optimizeDeliveryStops('),
+      src.indexOf('private async optimizeStartPoint('),
+    );
+    expect(fn).toContain('o.delivery_scheduled_at');
+    expect(fn).toContain('planTimedRoute(');
+    expect(fn).toContain('late:');
   });
 });

@@ -3,7 +3,9 @@ import { join } from 'path';
 import {
   DRIVER_TRACK_CONTINUATION_MS,
   DRIVER_TRACK_MAX_BATCH,
+  FREE_DRIVER_FRESH_MS,
   acceptTrackBatch,
+  rankFreeDrivers,
   sanitizeTrackPoints,
   trackDistanceKm,
 } from './driver-tracking-rules';
@@ -110,12 +112,68 @@ describe('kuzatuv chegarasi — bitta manba', () => {
   it('driverRoadOrders vazifa filtridan foydalanadi', () => {
     const src = read('../orders/order-query.service.ts');
     const body = src.slice(src.indexOf('async driverRoadOrders('));
-    expect(body.slice(0, 1500)).toContain('this.applyDriverTasksPhaseFilter(');
+    expect(body.slice(0, 2500)).toContain('this.applyDriverTasksPhaseFilter(');
+  });
+  it('sexga topshirilgan / qaytarilgan buyurtma yo‘lda EMAS — kuzatuv to‘xtaydi', () => {
+    const src = read('../orders/order-query.service.ts');
+    const fn = src.slice(
+      src.indexOf('async driverRoadOrders('),
+      src.indexOf('async driverMapOrders('),
+    );
+    expect(fn).toContain('OrderIntakeReason.PICKUP');
+    expect(fn).toContain('order.returnHandedAt IS NULL');
   });
   it('servis qabul qarorini sof funksiyaga beradi', () => {
     const src = read('driver-tracking.service.ts');
     expect(src).toContain('acceptTrackBatch(');
     expect(src).toContain('sanitizeTrackPoints(');
     expect(src).toContain('driverRoadOrders(');
+  });
+});
+
+describe('rankFreeDrivers — eng yaqin bo‘sh haydovchi', () => {
+  const fix = (minAgo: number) => new Date(NOW.getTime() - minAgo * 60_000);
+  const eta = (minutes: number) => ({ minutes, km: minutes / 2 });
+
+  it('joyi yangi haydovchilar eski joydagilardan oldin, ichida yo‘l vaqti bo‘yicha', () => {
+    const ranked = rankFreeDrivers(
+      [
+        { id: 'eski-yaqin', fixAt: fix(120), eta: eta(3) },
+        { id: 'yangi-uzoq', fixAt: fix(5), eta: eta(15) },
+        { id: 'yangi-yaqin', fixAt: fix(1), eta: eta(7) },
+      ],
+      NOW,
+    );
+    expect(ranked.map((r) => r.id)).toEqual([
+      'yangi-yaqin',
+      'yangi-uzoq',
+      'eski-yaqin',
+    ]);
+    expect(ranked.map((r) => r.stale)).toEqual([false, false, true]);
+  });
+
+  it('chegara: aynan 30 daqiqalik joy hali yangi', () => {
+    const [r] = rankFreeDrivers(
+      [{ fixAt: new Date(NOW.getTime() - FREE_DRIVER_FRESH_MS), eta: eta(5) }],
+      NOW,
+    );
+    expect(r.stale).toBe(false);
+  });
+
+  it('servis: ketganlar chiqariladi, yuk va joy yoshi qaytadi, butun xarita qayta hisoblanmaydi', () => {
+    const src = readFileSync(
+      join(__dirname, 'driver-tracking.service.ts'),
+      'utf8',
+    );
+    const fn = src.slice(
+      src.indexOf('async nearestFree('),
+      src.indexOf('private async leftWorkToday('),
+    );
+    expect(fn).toContain('leftToday.has(');
+    expect(fn).toContain("countDriverTasks(d.id, 'pickup', 'assigned')");
+    expect(fn).toContain("countDriverTasks(d.id, 'delivery', 'assigned')");
+    expect(fn).toContain('rankFreeDrivers(');
+    expect(fn).not.toContain('this.live()');
+    expect(src).toContain('check_out_at IS NOT NULL');
   });
 });

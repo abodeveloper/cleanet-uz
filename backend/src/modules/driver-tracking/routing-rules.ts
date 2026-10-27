@@ -178,3 +178,93 @@ export function twoOptOpen(order: number[], cost: number[][]): number[] {
 export function minutesCostMatrix(legs: RouteLeg[][]): number[][] {
   return legs.map((row) => row.map((leg) => leg.minutes));
 }
+
+/** Har manzilda turish (tushirish, to'lov) — keyingi manzilga vaqt shundan keyin. */
+export const STOP_SERVICE_MIN = 10;
+/** Kelishilgan vaqtdan shuncha kechikish — hali «ulgurdi». */
+export const ARRIVAL_GRACE_MIN = 30;
+
+export interface TimedRoutePlan {
+  /** Manzillar tartibi (indekslar). */
+  order: number[];
+  /** Har manzilga yetib borish — hozirdan daqiqa, manzil indeksi bo'yicha. */
+  arrival: number[];
+  /** Kelishilgan vaqtga ulgurmaydigan manzillar (indekslar). */
+  late: number[];
+}
+
+/**
+ * Reys tartibi KELISHILGAN VAQT bilan. Mijozga «14:00 da boramiz» deyilgan
+ * bo'lsa, faqat yo'l bo'yicha tartib uni 17:00 dagidan keyinga qo'yib
+ * yuborardi. Qoida:
+ *  - vaqti kelishilganlar o'z vaqti tartibida (bu mijoz bilan kelishuv);
+ *  - vaqtsizlari ular orasiga eng arzon joyga — avval kechikadiganlar
+ *    soni, keyin jami kechikish, keyin yo'l;
+ *  - vaqtli manzil yo'q bo'lsa — oddiy eng qisqa yo'l (`optimizeVisitOrder`).
+ * Erta yetib borishda kutish modellashtirilmaydi; `due` — hozirdan daqiqa
+ * (o'tib ketgan vaqt manfiy), `null` — vaqt kelishilmagan.
+ */
+export function planTimedRoute(
+  cost: number[][],
+  startCost: number[] | null,
+  due: (number | null)[],
+): TimedRoutePlan {
+  const n = cost.length;
+  const simulate = (order: number[]) => {
+    const arrival: number[] = new Array<number>(n).fill(0);
+    let t = 0;
+    let prev: number | null = null;
+    for (const s of order) {
+      t += prev == null ? (startCost?.[s] ?? 0) : (cost[prev]?.[s] ?? 0);
+      arrival[s] = t;
+      t += STOP_SERVICE_MIN;
+      prev = s;
+    }
+    let lateMin = 0;
+    const late = order.filter((s) => {
+      const d = due[s];
+      if (d == null || arrival[s] <= d + ARRIVAL_GRACE_MIN) return false;
+      lateMin += arrival[s] - (d + ARRIVAL_GRACE_MIN);
+      return true;
+    });
+    return {
+      arrival,
+      late,
+      lateMin,
+      travel: t - order.length * STOP_SERVICE_MIN,
+    };
+  };
+
+  const timed = due
+    .map((d, i) => ({ d, i }))
+    .filter((x): x is { d: number; i: number } => x.d != null)
+    .sort((a, b) => a.d - b.d || (startCost?.[a.i] ?? 0) - (startCost?.[b.i] ?? 0))
+    .map((x) => x.i);
+
+  let order: number[];
+  if (timed.length === 0) {
+    order = optimizeVisitOrder(cost, startCost);
+  } else {
+    order = timed;
+    for (let u = 0; u < n; u++) {
+      if (due[u] != null) continue;
+      // Solishtirish: kechikadiganlar soni → jami kechikish → yo'l.
+      let best: number[] | null = null;
+      let bestKey = [Infinity, Infinity, Infinity];
+      for (let p = 0; p <= order.length; p++) {
+        const cand = [...order.slice(0, p), u, ...order.slice(p)];
+        const r = simulate(cand);
+        const key = [r.late.length, r.lateMin, r.travel];
+        const better =
+          key[0] - bestKey[0] || key[1] - bestKey[1] || key[2] - bestKey[2];
+        if (better < 0) {
+          best = cand;
+          bestKey = key;
+        }
+      }
+      order = best!;
+    }
+  }
+  const { arrival, late } = simulate(order);
+  return { order, arrival, late };
+}

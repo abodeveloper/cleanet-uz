@@ -92,6 +92,14 @@ export class Order extends BaseTenantEntity {
   })
   serviceLocationLng: string | null;
 
+  /**
+   * Nuqtani maydon xodimi (haydovchi) eshikda qo'ygan — TASDIQLANMAGAN:
+   * navigatsiyada ishlaydi, tashrif tekshiruvida dalil emas. Operator
+   * tasdiqlasa yoki o'zi saqlasa `null`.
+   */
+  @Column({ name: 'service_pin_unverified_by_id', type: 'uuid', nullable: true })
+  servicePinUnverifiedById: string | null;
+
   @Column({ name: 'operator_id', type: 'uuid', nullable: true })
   operatorId: string | null;
 

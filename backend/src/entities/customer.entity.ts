@@ -71,6 +71,10 @@ export class Customer extends BaseTenantEntity {
   })
   locationLng: string | null;
 
+  /** Kartadagi nuqtani haydovchi qo'ygan — tasdiqlanmagan (`Order.servicePinUnverifiedById` kabi). */
+  @Column({ name: 'location_unverified_by_id', type: 'uuid', nullable: true })
+  locationUnverifiedById: string | null;
+
   @Column({
     name: 'debt_balance',
     type: 'decimal',

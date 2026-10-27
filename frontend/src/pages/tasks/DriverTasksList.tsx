@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type DragEvent } from 'react';
-import { GripVertical, Route } from 'lucide-react';
+import { Clock, GripVertical, Route } from 'lucide-react';
 import { useListFilters } from '@/hooks/useListFilters';
 import { queryKeys } from '@/api';
 import {
@@ -18,6 +18,7 @@ import {
 } from '@/modules/orders';
 import { reorderDeliveryStopsByIndex } from '@/modules/orders/utils/delivery-route';
 import { useTranslation } from '@/i18n';
+import { formatDateValue } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import { DriverTaskCard } from './TaskCards';
 
@@ -133,9 +134,16 @@ function DeliveryRouteSortableList({
   phase: 'pickup' | 'delivery';
   stage?: string;
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const reorder = useReorderDeliveryStops();
   const optimize = useOptimizeDeliveryStops();
+  // Optimal tartibdan keyin kelishilgan vaqtga ulgurmaydiganlar — haydovchi
+  // mijozga oldindan qo'ng'iroq qilsin.
+  const [late, setLate] = useState<
+    NonNullable<
+      Awaited<ReturnType<typeof optimize.mutateAsync>>['late']
+    >
+  >([]);
   const [orderIds, setOrderIds] = useState(() => tasks.map((x) => x.id));
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
@@ -158,6 +166,8 @@ function DeliveryRouteSortableList({
     if (!next) return;
     const prev = orderIds;
     setOrderIds(next);
+    // Haydovchi tartibni o'zi o'zgartirdi — eski hisob endi to'g'ri emas.
+    setLate([]);
     reorder.mutate(next, {
       onError: () => setOrderIds(prev),
     });
@@ -180,6 +190,7 @@ function DeliveryRouteSortableList({
               optimize.mutate(undefined, {
                 onSuccess: (res) => {
                   if (res?.orderIds?.length) setOrderIds(res.orderIds);
+                  setLate(res?.late ?? []);
                 },
               })
             }
@@ -187,6 +198,27 @@ function DeliveryRouteSortableList({
             <Route className="size-4" />
             {t('tasks.driver.routeOptimize')}
           </Button>
+          {late.length > 0 ? (
+            <InfoCallout
+              tone="warning"
+              icon={Clock}
+              title={t('tasks.driver.routeLateTitle')}
+            >
+              <ul className="space-y-0.5">
+                {late.map((x) => (
+                  <li key={x.orderId}>
+                    {t('tasks.driver.routeLateLine', {
+                      number: x.orderNumber,
+                      agreed: formatDateValue(x.scheduledAt, locale, {
+                        withTime: true,
+                      }),
+                      eta: formatDateValue(x.etaAt, locale, { withTime: true }),
+                    })}
+                  </li>
+                ))}
+              </ul>
+            </InfoCallout>
+          ) : null}
         </div>
       ) : null}
       {ordered.map((task, index) => (

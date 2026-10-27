@@ -15,6 +15,7 @@ import {
   OrderFulfillmentMode,
   OrderIntakeReason,
   OrderLifecycleStatus,
+  OrderLogisticsMode,
   RewashCategory,
   ServiceUnitType,
   UserRole,
@@ -673,6 +674,16 @@ export class OrderSupportService {
       );
     }
 
+    // «Mijoz o'zi olib keladi / oladi» — bu bosqichda haydovchi ishi yo'q.
+    const mode = phase === 'pickup' ? order.pickupMode : order.deliveryMode;
+    if (mode === OrderLogisticsMode.CUSTOMER) {
+      throw new BadRequestException(
+        phase === 'pickup'
+          ? 'Bu buyurtmada olib kelishni mijozning o‘zi qiladi'
+          : 'Bu buyurtmada yetkazishni mijozning o‘zi qiladi',
+      );
+    }
+
     if (phase === 'pickup') {
       if (order.driverId && order.driverId !== user.userId) {
         throw new ForbiddenException('Bu vazifa sizga tayinlanmagan');
@@ -725,15 +736,71 @@ export class OrderSupportService {
     });
     if (!order) throw new NotFoundException('Buyurtma topilmadi');
 
+    /*
+     * Maydon xodimi (haydovchi, joyida yuvuvchi) faqat O'ZIGA tayinlangan va
+     * hali yopilmagan buyurtma nuqtasini qo'yadi. Ilgari istalgan haydovchi
+     * korxonadagi istalgan buyurtmaning nuqtasini ko'chira olardi — tashrif
+     * tekshiruvi esa aynan shu nuqta bilan solishtiriladi.
+     */
+    const isField =
+      user.role === UserRole.DRIVER || user.role === UserRole.ON_SITE_WASHER;
+    const setsPin =
+      dto.locationLat !== undefined && dto.locationLng !== undefined;
+    if (isField) {
+      const assigned =
+        user.role === UserRole.DRIVER
+          ? order.driverId === user.userId ||
+            order.deliveryDriverId === user.userId
+          : order.onSiteWasherId === user.userId;
+      if (!assigned) {
+        throw new ForbiddenException('Bu buyurtma sizga tayinlanmagan');
+      }
+      if (
+        order.status === OrderLifecycleStatus.COMPLETED ||
+        order.status === OrderLifecycleStatus.CANCELLED
+      ) {
+        throw new BadRequestException(
+          'Yopilgan buyurtmaning manzilini o‘zgartirib bo‘lmaydi',
+        );
+      }
+    }
+
+    /*
+     * Maydon xodimi nuqtani faqat u UMUMAN yo'q bo'lganda qo'yadi (eshikda
+     * ish to'xtamasin) va u TASDIQLANMAGAN bo'ladi: tashrif tekshiruvi uni
+     * dalil deb olmaydi, operator tasdiqlaydi. Mavjud nuqtani ko'chirish —
+     * operatorniki. O'zi qo'ygan tasdiqlanmagan nuqtani tuzata oladi.
+     */
+    if (isField && setsPin && order.servicePinUnverifiedById !== user.userId) {
+      const customer = order.customerId
+        ? await this.customerRepo.findOne({
+            where: { id: order.customerId, companyId: order.companyId },
+            select: ['id', 'address', 'addressDetails', 'locationLat', 'locationLng'],
+          })
+        : null;
+      const current = resolveOrderServiceLocation(order, customer);
+      if (hasCustomerMapPin(current.locationLat, current.locationLng)) {
+        throw new ForbiddenException(
+          'Xaritada nuqta allaqachon bor — o‘zgartirish kerak bo‘lsa operatorga ayting',
+        );
+      }
+    }
+
+    // Eski nuqta jurnalda qoladi — kim, qayerdan qayerga ko'chirgani dalil.
+    const previousLat = order.serviceLocationLat;
+    const previousLng = order.serviceLocationLng;
+
     if (dto.address !== undefined) {
       order.serviceAddress = dto.address.trim() || null;
     }
     if (dto.addressDetails !== undefined) {
       order.serviceAddressDetails = dto.addressDetails.trim() || null;
     }
-    if (dto.locationLat !== undefined && dto.locationLng !== undefined) {
-      order.serviceLocationLat = dto.locationLat.toString();
-      order.serviceLocationLng = dto.locationLng.toString();
+    if (setsPin) {
+      order.serviceLocationLat = dto.locationLat!.toString();
+      order.serviceLocationLng = dto.locationLng!.toString();
+      // Operator saqlasa — tasdiqlangan; maydon xodimi qo'ysa — yo'q.
+      order.servicePinUnverifiedById = isField ? user.userId : null;
     }
     await this.orderRepo.save(order);
 
@@ -749,6 +816,11 @@ export class OrderSupportService {
           order.serviceLocationLat,
           order.serviceLocationLng,
         ),
+        previousLat,
+        previousLng,
+        pinUnverified: order.servicePinUnverifiedById != null,
+        lat: order.serviceLocationLat,
+        lng: order.serviceLocationLng,
       },
     });
 
@@ -798,6 +870,23 @@ export class OrderSupportService {
     order.subtotalAmount = subtotal.toFixed(2);
     order.totalAmount = applyOrderDiscountFromOrder(subtotal, order).toFixed(2);
     await repo.save(order);
+  }
+
+  /**
+   * Tayinlanayotgan odam — shu korxonaning FAOL HAYDOVCHISI. Ilgari id
+   * tekshirilmasdi: `assertCanWork` topilmagan odamni jimgina o'tkazib
+   * yuborardi va buyurtma yuvuvchiga, bloklangan xodimga yoki boshqa
+   * korxona foydalanuvchisiga yozilib qolardi.
+   */
+  async assertAssignableDriver(driverId: string): Promise<void> {
+    const companyId = this.tenantService.requireCompanyId();
+    const driver = await this.userRepo.findOne({
+      where: { id: driverId, companyId, role: UserRole.DRIVER, isActive: true },
+      select: ['id'],
+    });
+    if (!driver) {
+      throw new BadRequestException('Haydovchi topilmadi yoki faol emas');
+    }
   }
 
   async findUserSummary(userId: string) {

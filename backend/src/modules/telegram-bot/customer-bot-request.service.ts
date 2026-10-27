@@ -139,6 +139,8 @@ export class CustomerBotRequestService {
       if (input.location) {
         customer.locationLat = input.location.lat.toFixed(7);
         customer.locationLng = input.location.lng.toFixed(7);
+        // Mijozning o'zi yuborgan joy — haydovchi taxmini emas.
+        customer.locationUnverifiedById = null;
         await manager.save(customer);
         await manager.save(
           manager.create(CustomerLocationUpdate, {

@@ -10,6 +10,7 @@ import {
 } from "@/modules/driver-tracking";
 import { useNavigationApp } from "@/modules/companies";
 import { useUpdateCustomerLocation } from "@/modules/customers";
+import { useUpdateOrderServiceLocation } from "@/modules/orders";
 import { ConfirmDialog } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { buildPlaceLink } from "@/lib/geocode";
@@ -34,7 +35,9 @@ const dayKey = (iso: string) =>
  * - «Joy mos emas» — tugma bosilgan payt mijozdan uzoqda va tashrif yo'q.
  *   Hukm emas, dalil: GPS adashishi mumkin, shuning uchun xabar yuborilmaydi;
  * - mijoz joyi kiritilmagan — haydovchi turgan joy TAKLIFI (operator
- *   tasdiqlaydi; haydovchi do'konga ham to'xtagan bo'lishi mumkin).
+ *   tasdiqlaydi; haydovchi do'konga ham to'xtagan bo'lishi mumkin);
+ * - nuqtani haydovchining O'ZI eshikda qo'ygan — tasdiqlanmaguncha u
+ *   tashrif dalili emas, operator xaritada ko'rib tasdiqlaydi.
  * Ma'lumot bo'lmasa (bosqich boshlanmagan, joy yo'q) — hech narsa chizilmaydi.
  */
 export function OrderVisitLine({
@@ -50,12 +53,17 @@ export function OrderVisitLine({
   const { data } = useOrderVisits(orderId, enabled);
   const visit = data?.visits.find((v) => v.leg === leg);
   if (!data || !visit) return null;
+  // Tasdiqlanmagan nuqta buyurtma darajasida — bir marta, birinchi bosqichda.
+  const pinHere = data.visits[0]?.leg === leg;
   return (
     <VisitBody
       visit={visit}
       leg={leg}
+      orderId={orderId}
       customerId={data.customerId}
       customerHasLocation={data.customerHasLocation}
+      unverifiedPin={pinHere ? (data.unverifiedPin ?? null) : null}
+      pinTarget={data.pinTarget ?? "customer"}
       t={t}
     />
   );
@@ -64,19 +72,29 @@ export function OrderVisitLine({
 function VisitBody({
   visit: v,
   leg,
+  orderId,
   customerId,
   customerHasLocation,
+  unverifiedPin,
+  pinTarget,
   t,
 }: {
   visit: OrderVisitView;
   leg: "pickup" | "delivery";
+  orderId: string;
   customerId: string;
   customerHasLocation: boolean;
+  unverifiedPin: { lat: number; lng: number; byName: string | null } | null;
+  pinTarget: "order" | "customer";
   t: ReturnType<typeof useTranslation>["t"];
 }) {
   const nav = useNavigationApp();
-  const [confirming, setConfirming] = useState(false);
-  const saveLocation = useUpdateCustomerLocation(customerId);
+  const [confirming, setConfirming] = useState<null | "suggest" | "pin">(null);
+  const saveCustomer = useUpdateCustomerLocation(customerId);
+  const saveOrder = useUpdateOrderServiceLocation(orderId);
+  // Buyurtmaning o'z manzili bo'lsa — nuqta buyurtmaga, aks holda kartaga.
+  // Xodim saqlagani TASDIQLANGAN hisoblanadi (server belgini o'chiradi).
+  const saveLocation = pinTarget === "order" ? saveOrder : saveCustomer;
   const qc = useQueryClient();
   // Ilovadagi tugmaning AYNAN o'z nomi — haydovchi bosgan tugma.
   const action = t(
@@ -129,8 +147,25 @@ function VisitBody({
     line = t("orderVisit.notDetected");
   }
 
-  const suggest = !customerHasLocation ? v.suggest : null;
-  if (!line && !suggest) return null;
+  // Haydovchi qo'ygan nuqta bor — avval uni tasdiqlash (taklif ikkinchi gap).
+  const suggest = !customerHasLocation && !unverifiedPin ? v.suggest : null;
+  const pending = confirming === "pin" ? unverifiedPin : suggest;
+  const saveConfirmed = () => {
+    if (!pending) return;
+    saveLocation.mutate(
+      { locationLat: pending.lat, locationLng: pending.lng },
+      {
+        onSuccess: () => {
+          setConfirming(null);
+          // Nuqta endi tasdiqlangan — keyingi tashrif joydan aniqlanadi.
+          void qc.invalidateQueries({
+            queryKey: ["driver-tracking", "order-visits"],
+          });
+        },
+      },
+    );
+  };
+  if (!line && !suggest && !unverifiedPin) return null;
 
   return (
     <div className="ml-11 space-y-1.5">
@@ -156,6 +191,34 @@ function VisitBody({
           {replay}
         </div>
       ) : null}
+      {unverifiedPin ? (
+        <div className="space-y-1.5 rounded-lg border border-dashed border-border px-2.5 py-2 text-xs">
+          <p className="text-muted-foreground">
+            {unverifiedPin.byName
+              ? t("orderVisit.unverifiedBy", { name: unverifiedPin.byName })
+              : t("orderVisit.unverified")}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={buildPlaceLink(unverifiedPin.lat, unverifiedPin.lng, nav)}
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium text-primary hover:underline"
+            >
+              {t("orderVisit.suggestOpen")}
+            </a>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7"
+              onClick={() => setConfirming("pin")}
+            >
+              {t("orderVisit.unverifiedConfirm")}
+            </Button>
+          </div>
+        </div>
+      ) : null}
       {suggest ? (
         <div className="space-y-1.5 rounded-lg border border-dashed border-border px-2.5 py-2 text-xs">
           <p className="text-muted-foreground">
@@ -178,36 +241,37 @@ function VisitBody({
               size="sm"
               variant="outline"
               className="h-7"
-              onClick={() => setConfirming(true)}
+              onClick={() => setConfirming("suggest")}
             >
               {t("orderVisit.suggestSave")}
             </Button>
           </div>
-          <ConfirmDialog
-            open={confirming}
-            onOpenChange={setConfirming}
-            title={t("orderVisit.suggestConfirmTitle")}
-            description={t("orderVisit.suggestConfirmText")}
-            confirmLabel={t("orderVisit.suggestSave")}
-            confirmVariant="default"
-            isLoading={saveLocation.isPending}
-            onConfirm={() =>
-              saveLocation.mutate(
-                { locationLat: suggest.lat, locationLng: suggest.lng },
-                {
-                  onSuccess: () => {
-                    setConfirming(false);
-                    // Mijoz joyi endi bor — taklif yo'qoladi, keyingi tashrif joydan aniqlanadi.
-                    void qc.invalidateQueries({
-                      queryKey: ["driver-tracking", "order-visits"],
-                    });
-                  },
-                },
-              )
-            }
-          />
         </div>
       ) : null}
+      <ConfirmDialog
+        open={confirming != null}
+        onOpenChange={(open) => {
+          if (!open) setConfirming(null);
+        }}
+        title={
+          confirming === "pin"
+            ? t("orderVisit.unverifiedConfirmTitle")
+            : t("orderVisit.suggestConfirmTitle")
+        }
+        description={
+          confirming === "pin"
+            ? t("orderVisit.unverifiedConfirmText")
+            : t("orderVisit.suggestConfirmText")
+        }
+        confirmLabel={
+          confirming === "pin"
+            ? t("orderVisit.unverifiedConfirm")
+            : t("orderVisit.suggestSave")
+        }
+        confirmVariant="default"
+        isLoading={saveLocation.isPending}
+        onConfirm={saveConfirmed}
+      />
     </div>
   );
 }
