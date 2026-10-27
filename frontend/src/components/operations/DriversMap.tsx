@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { Car, MapPin, Phone, Route } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Car, MapPin, Phone, Route, X } from "lucide-react";
 import {
   agoText,
   driverMapState,
@@ -47,6 +47,7 @@ import { useTranslation } from "@/i18n";
 type LatLng = { lat: number; lng: number };
 /** Tanlov: haydovchi (telefon), mashina (tracker) yoki navbatdagi buyurtma. */
 type Selection = { kind: "driver" | "vehicle" | "order"; id: string } | null;
+type Layer = "all" | "road" | "pool";
 
 const DRIVER_TONE: Record<DriverMapState, TipTone> = {
   live: "live",
@@ -121,13 +122,20 @@ export function DriversMap() {
   const { data: zones } = useVehicleZones();
   const [tab, setTab] = useState<"drivers" | "pool">("drivers");
   const [selection, setSelection] = useState<Selection>(null);
+  // Qatlam: hech kim tanlanmaganda nimani ko'rsatish (sonli chiplar bosiladi).
+  const [layer, setLayer] = useState<Layer>("all");
+  const [searchParams] = useSearchParams();
   const select = (s: Selection) =>
     setSelection((cur) =>
       cur && s && cur.kind === s.kind && cur.id === s.id ? null : s,
     );
 
+  // Faqat HAYDOVCHISI bor mashinalar: bu dispetcher xaritasi — odamlar
+  // haqida. Bo'sh turgan mashina «Mashinalar» bo'limida; bu yerda u
+  // belgilarni ko'paytirib, «Haydovchilar» sonini ham buzardi (10 ta
+  // qator, ishdagi haydovchi esa 4 ta edi).
   const vehicles = useMemo(
-    () => (data?.vehicles ?? []).filter((v) => v.tracker),
+    () => (data?.vehicles ?? []).filter((v) => v.tracker && v.driver),
     [data],
   );
   const pool = useMemo(() => data?.pool ?? [], [data]);
@@ -140,6 +148,24 @@ export function DriversMap() {
       new Map(vehicles.filter((v) => v.driver).map((v) => [v.driver!.id, v])),
     [vehicles],
   );
+  // «Haydovchilar» sahifasidan `?driver=<id>` — xarita o'sha odamga fokus bilan ochiladi.
+  // Bir marta qo'llanadi (render paytida moslash — effektsiz): «Hammasini
+  // ko'rsatish» bosilgach URL'dagi parametr fokusni qaytarmaydi.
+  const deepDriver = searchParams.get("driver");
+  const [appliedDeep, setAppliedDeep] = useState<string | null>(null);
+  if (deepDriver && data && appliedDeep !== deepDriver) {
+    const v = vehicleOfDriver.get(deepDriver);
+    setAppliedDeep(deepDriver);
+    setTab("drivers");
+    setSelection(v ? { kind: "vehicle", id: v.id } : { kind: "driver", id: deepDriver });
+  }
+  useEffect(() => {
+    if (!selection) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setSelection(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selection]);
+
   // Trackerli mashinadagi haydovchi mashina orqali ko'rinadi — telefon nuqtasi
   // ham chizilsa bitta odam xaritada ikki joyda turardi.
   const phoneDrivers = useMemo(
@@ -166,6 +192,28 @@ export function DriversMap() {
       ? (pool.find((o) => o.id === selection.id) ?? null)
       : null;
   const nearest = useNearestFree(selOrder?.id ?? null);
+
+  /**
+   * KIM xaritada qoladi. Tanlov bo'lsa — FAQAT o'sha (haydovchi: o'zi va
+   * mijozlari; navbatdagi buyurtma: u va eng yaqin bo'shlar). Ilgari
+   * tanlovda faqat chiziqlar yashirilardi, qolgan hamma belgi joyida
+   * turib tanlangan odam ular orasida ko'rinmay ketardi.
+   */
+  const nearestIds = new Set((nearest.data?.drivers ?? []).map((n) => n.id));
+  const showDriver = (driverId: string | null | undefined): boolean => {
+    if (selection?.kind === "order") return !!driverId && nearestIds.has(driverId);
+    if (selection) return !!driverId && driverId === selDriverId;
+    if (layer === "road") return !!driverId && !!driverById.get(driverId)?.onRoad;
+    if (layer === "pool") return !!driverId && !driverById.get(driverId)?.onRoad;
+    return true;
+  };
+  const vehiclesOnMap = vehicles.filter((v) =>
+    selection?.kind === "vehicle"
+      ? v.id === selection.id
+      : selection || layer !== "all"
+        ? showDriver(v.driver?.id)
+        : true,
+  );
   const driverHistory = useDriverDayHistory(
     selection?.kind === "driver" ? selection.id : null,
     todayKey(),
@@ -184,7 +232,7 @@ export function DriversMap() {
 
   // ── Xarita qatlami ─────────────────────────────────────────────
   const people: MapPerson[] = phoneDrivers.flatMap((d) => {
-    if (!d.last) return [];
+    if (!d.last || !showDriver(d.id)) return [];
     const tone = DRIVER_TONE[driverMapState(d, now)];
     return [
       {
@@ -220,11 +268,30 @@ export function DriversMap() {
         : [],
     ),
   );
+  // Fokusdagi haydovchining mijozlari reys tartibida raqamlanadi («1 · #216»).
+  const focusDriver = selDriverId ? driverById.get(selDriverId) : undefined;
+  const stopNo = new Map<string, number>();
+  if (focusDriver) {
+    const plan = driverStopPlan(focusDriver.orders);
+    [plan.current, ...plan.next].forEach((o, i) => o && stopNo.set(o.id, i + 1));
+  }
+  const assignedOnMap = assigned.filter(({ driver }) =>
+    selection?.kind === "order"
+      ? false
+      : selection
+        ? driver.id === selDriverId
+        : layer !== "pool" && showDriver(driver.id),
+  );
+  const poolOnMap = pool.filter((o) =>
+    selection?.kind === "order" ? o.id === selection.id : !selection && layer !== "road",
+  );
   const targets: MapTarget[] = [
-    ...assigned.map(({ driver, order, to }) => ({
+    ...assignedOnMap.map(({ driver, order, to }) => ({
       id: order.id,
       ...to,
-      label: `#${order.orderNumber}`,
+      label: stopNo.has(order.id)
+        ? `${stopNo.get(order.id)} · #${order.orderNumber}`
+        : `#${order.orderNumber}`,
       kind: "assigned" as const,
       urgent: false,
       tip: mapTipHtml({
@@ -242,7 +309,7 @@ export function DriversMap() {
         ],
       }),
     })),
-    ...pool.flatMap((o) =>
+    ...poolOnMap.flatMap((o) =>
       o.customerLat != null && o.customerLng != null
         ? [
             {
@@ -277,7 +344,7 @@ export function DriversMap() {
   // Chiziqlar: yo'ldagi har haydovchi → mijozi (tanlanganida masofa bilan);
   // navbatdagi buyurtma tanlansa — eng yaqin bo'sh haydovchilardan unga.
   const links: MapLink[] = [];
-  for (const { driver, order, to } of assigned) {
+  for (const { driver, order, to } of assignedOnMap) {
     const from = positionOf(driver.id);
     if (!from) continue;
     // Chiziq faqat HOZIRGI manzilga: qolganlari keyingi manzillar, ularga
@@ -377,7 +444,15 @@ export function DriversMap() {
   )[] = [
     ...vehicles.map((v) => ({ kind: "vehicle" as const, v })),
     ...phoneDrivers.map((d) => ({ kind: "driver" as const, d })),
-  ].sort((a, b) => rank(a) - rank(b));
+  ]
+    .filter((r) =>
+      selection?.kind === "vehicle"
+        ? r.kind === "vehicle" && r.v.id === selection.id
+        : selection?.kind === "driver"
+          ? r.kind === "driver" && r.d.id === selection.id
+          : layer === "all" || showDriver(r.kind === "vehicle" ? r.v.driver?.id : r.d.id),
+    )
+    .sort((a, b) => rank(a) - rank(b));
   function rank(r: (typeof rows)[number]) {
     const driverId = r.kind === "vehicle" ? r.v.driver?.id : r.d.id;
     const d = driverId ? driverById.get(driverId) : null;
@@ -386,25 +461,60 @@ export function DriversMap() {
     return 2;
   }
 
+  const focusName =
+    selection?.kind === "order"
+      ? selOrder
+        ? `#${selOrder.orderNumber} · ${selOrder.customerName}`
+        : null
+      : selection?.kind === "vehicle"
+        ? (focusDriver?.fullName ?? vehicles.find((v) => v.id === selection.id)?.name ?? null)
+        : (focusDriver?.fullName ?? null);
+
   return (
     <div className="space-y-3">
       <Card className="gap-0 overflow-hidden p-0 shadow-[var(--shadow-card)]">
         <div className="flex flex-wrap items-center gap-2 border-b border-border/60 px-4 py-3">
           <CountChip
+            tone="off"
+            label={t("driverTracking.layerAll")}
+            active={!selection && layer === "all"}
+            onClick={() => {
+              setSelection(null);
+              setLayer("all");
+            }}
+          />
+          <CountChip
             tone="live"
             label={t("driverTracking.onRoad")}
             value={onRoad}
+            active={!selection && layer === "road"}
+            onClick={() => {
+              setSelection(null);
+              setLayer("road");
+              setTab("drivers");
+            }}
           />
           <CountChip
             tone="idle"
             label={t("driverTracking.free")}
             value={free}
+            active={!selection && layer === "pool" && tab === "drivers"}
+            onClick={() => {
+              setSelection(null);
+              setLayer("pool");
+              setTab("drivers");
+            }}
           />
           <CountChip
             tone={pool.length > 0 ? "waiting" : "off"}
             label={t("driverTracking.queued")}
             value={pool.length}
-            onClick={() => setTab("pool")}
+            active={!selection && layer === "pool" && tab === "pool"}
+            onClick={() => {
+              setSelection(null);
+              setLayer("pool");
+              setTab("pool");
+            }}
           />
           {noSignal > 0 ? (
             <CountChip
@@ -429,9 +539,26 @@ export function DriversMap() {
 
         <div className="grid lg:grid-cols-[1fr_360px]">
           <div className="h-[62vh] min-h-[420px] p-1.5">
-            <div className="h-full overflow-hidden rounded-lg ring-1 ring-border/70">
+            <div className="relative h-full overflow-hidden rounded-lg ring-1 ring-border/70">
+              {focusName ? (
+                <div className="pointer-events-none absolute inset-x-0 top-3 z-[500] flex justify-center px-3">
+                  <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-border bg-card py-1 pl-3.5 pr-1 text-sm shadow-[var(--shadow-card)]">
+                    <span className="truncate">
+                      {t("driverTracking.focusOnly", { name: focusName })}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSelection(null)}
+                      className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs font-medium hover:bg-muted/70"
+                    >
+                      <X className="size-3.5" />
+                      {t("driverTracking.showAll")}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
               <FleetMap
-                vehicles={vehicles}
+                vehicles={vehiclesOnMap}
                 selectedId={
                   selection?.kind === "vehicle" || selection?.kind === "driver"
                     ? selection.id
@@ -580,11 +707,14 @@ function CountChip({
   tone,
   label,
   value,
+  active,
   onClick,
 }: {
   tone: TipTone;
   label: string;
-  value: number;
+  value?: number;
+  /** Shu qatlam hozir ko'rsatilmoqda. */
+  active?: boolean;
   onClick?: () => void;
 }) {
   const Tag = onClick ? "button" : "span";
@@ -592,13 +722,17 @@ function CountChip({
     <Tag
       {...(onClick ? { type: "button" as const, onClick } : {})}
       className={cn(
-        "inline-flex items-center gap-2 rounded-full border border-border/70 px-3 py-1 text-sm",
-        onClick && "transition-colors hover:bg-muted",
+        "inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm",
+        active
+          ? "border-foreground/80 bg-foreground text-background"
+          : "border-border/70",
+        onClick && !active && "transition-colors hover:bg-muted",
       )}
+      {...(onClick ? { "aria-pressed": !!active } : {})}
     >
-      <span className={cn("size-2 rounded-full", DOT[tone])} />
-      <span className="text-muted-foreground">{label}</span>
-      <span className="font-semibold tabular-nums">{value}</span>
+      {value !== undefined ? <span className={cn("size-2 rounded-full", DOT[tone])} /> : null}
+      <span className={active ? "" : "text-muted-foreground"}>{label}</span>
+      {value !== undefined ? <span className="font-semibold tabular-nums">{value}</span> : null}
     </Tag>
   );
 }

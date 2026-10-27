@@ -40,6 +40,7 @@ import { ReportsFinancePage } from '@/pages/reports/ReportsFinancePage';
 import { ReportsCashFlowPage } from '@/pages/reports/ReportsCashFlowPage';
 import { ClosedDaysPage } from '@/pages/finance/ClosedDaysPage';
 import { OperationsLogisticsPage } from '@/pages/operations/OperationsLogisticsPage';
+import { LogisticsMapPage } from '@/pages/operations/LogisticsMapPage';
 import { VehicleDetailPage } from '@/pages/vehicles/VehicleDetailPage';
 import { VehiclesPage } from '@/pages/vehicles/VehiclesPage';
 import { WaiversPage } from '@/pages/finance/WaiversPage';
@@ -466,6 +467,10 @@ function AppRoutes() {
           element={
             <GuardedPage path="/operations" element={<OperationsLogisticsPage />} />
           }
+        />
+        <Route
+          path="operations/logistics/map"
+          element={<GuardedPage path="/operations" element={<LogisticsMapPage />} />}
         />
         {/* Ro'yxat (jadval, xarita, hisobot) va mashinaning alohida sahifasi. */}
         <Route

@@ -233,6 +233,7 @@ export function AiAssistantWidget() {
           attendance,
           orderRequests,
           vehicles: true,
+          logisticsMap: true,
         }),
       });
       appendMessage({

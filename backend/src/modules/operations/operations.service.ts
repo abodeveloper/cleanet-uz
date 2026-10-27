@@ -216,6 +216,8 @@ export class OperationsService {
       customerLng: number | null;
       /** Haydovchi mijoz oldida / «Joy mos emas» — joydan (`order_visits`). */
       visit: BoardVisit | null;
+      /** Haydovchi reysidagi o'rni (o'zi qo'ygan yoki «Optimal tartib»). */
+      stopRank: number | null;
     };
 
     const toCard = (
@@ -256,6 +258,8 @@ export class OperationsService {
         customerLng:
           o.customer?.locationLng != null ? Number(o.customer.locationLng) : null,
         visit: visitBy.get(`${o.id}:${task.phase}`) ?? null,
+        stopRank:
+          (task.phase === 'pickup' ? o.pickupStopRank : o.deliveryStopRank) ?? null,
       };
     };
 

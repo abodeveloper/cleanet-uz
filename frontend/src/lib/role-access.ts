@@ -54,6 +54,7 @@ import {
   ArrowLeftRight,
   ShoppingBasket,
   Lightbulb,
+  Map as MapIcon,
 } from 'lucide-react';
 import type { UserRole } from '@/stores/auth-store';
 
@@ -528,7 +529,6 @@ function operationsNavGroup(
   role: UserRole,
   perms?: ActionPermissions,
   allowedActions?: AllowedActions,
-  flags?: NavFlags,
 ): NavGroup {
   const children: NavItem[] = [];
 
@@ -582,23 +582,36 @@ function operationsNavGroup(
       badgeKey: 'warehouse',
     });
   }
-  if (canAccessOperationsBoards(role)) {
-    children.push({
-      to: '/operations/logistics',
-      labelKey: 'nav.operationsLogistics',
-      icon: Truck,
-    });
-    // Mashinalar va GPS trackerlar — hozircha faqat web'da (mobil bayroq uzatmaydi).
-    if (flags?.vehicles === true) {
-      children.push({ to: '/vehicles', labelKey: 'nav.vehicles', icon: Car });
-    }
-  }
-
   return {
     labelKey: 'nav.operations',
     icon: Activity,
     children,
   };
+}
+
+/**
+ * «Logistika» — ALOHIDA guruh: haydovchilar (nazorat), xarita va mashinalar.
+ * Ilgari «Ish jarayoni» ichida sex/ombor bilan aralash turardi, mashinalar
+ * esa uning oxirida — haydovchi va uning mashinasi ikki joyda edi.
+ */
+function logisticsNavGroup(role: UserRole, flags?: NavFlags): NavGroup[] {
+  if (!canAccessOperationsBoards(role)) return [];
+  const children: NavItem[] = [
+    {
+      to: '/operations/logistics',
+      labelKey: 'nav.logisticsDrivers',
+      icon: Users,
+      excludeActivePaths: ['/operations/logistics/map'],
+    },
+  ];
+  if (flags?.logisticsMap === true) {
+    children.push({ to: '/operations/logistics/map', labelKey: 'nav.logisticsMap', icon: MapIcon });
+  }
+  // Mashinalar va GPS trackerlar — hozircha faqat web'da (mobil bayroq uzatmaydi).
+  if (flags?.vehicles === true) {
+    children.push({ to: '/vehicles', labelKey: 'nav.vehicles', icon: Car });
+  }
+  return [{ labelKey: 'nav.operationsLogistics', icon: Truck, children }];
 }
 
 function reportsNavGroup(includeFinance: boolean): NavGroup {
@@ -702,6 +715,11 @@ export interface NavFlags {
    * uzatadi).
    */
   vehicles?: boolean;
+  /**
+   * «Logistika → Xarita» bandi. Berilmasa — O'CHIQ: mobilda bu sahifaning
+   * ekrani yo'q (u yerda xarita «Mashinalar» ichida), web uzatadi.
+   */
+  logisticsMap?: boolean;
   /**
    * «Tahlil» sahifasi (`/insights`). Berilmasa — O'CHIQ: mobilda ekrani
    * hali yo'q, ochilmaydigan band chiqmasin (faqat web uzatadi).
@@ -920,7 +938,7 @@ export function getNavItems(
       canAccessDispatch(fieldRole, perms, allowedActions) ||
       canAccessReadyOrders(fieldRole)
     ) {
-      items.push(operationsNavGroup(fieldRole, perms, allowedActions, flags));
+      items.push(operationsNavGroup(fieldRole, perms, allowedActions));
     }
 
     items.push(
@@ -960,7 +978,8 @@ export function getNavItems(
       { to: '/orders/new', labelKey: 'nav.newOrder', icon: Phone },
       ...withOrderRequests(role, flags),
       callsNavGroup(),
-      operationsNavGroup(role, perms, allowedActions, flags),
+      operationsNavGroup(role, perms, allowedActions),
+      ...logisticsNavGroup(role, flags),
       { to: '/customers', labelKey: 'nav.customers', icon: Users },
       ...withAttendance(flags),
       ...withLosses(role, perms, allowedActions),
@@ -987,7 +1006,8 @@ export function getNavItems(
       { to: '/orders/new', labelKey: 'nav.newOrder', icon: Phone },
       ...withOrderRequests(role, flags),
       callsNavGroup(),
-      operationsNavGroup(role, perms, allowedActions, flags),
+      operationsNavGroup(role, perms, allowedActions),
+      ...logisticsNavGroup(role, flags),
       reportsNavGroup(false),
       { to: '/customers', labelKey: 'nav.customers', icon: Users },
       ...withAttendance(flags),
@@ -1031,7 +1051,8 @@ export function getNavItems(
     { to: '/orders/new', labelKey: 'nav.newOrder', icon: Phone },
     ...withOrderRequests(role, flags),
     callsNavGroup(),
-    operationsNavGroup('company_admin', perms, allowedActions, flags),
+    operationsNavGroup('company_admin', perms, allowedActions),
+    ...logisticsNavGroup('company_admin', flags),
   ];
 
   if (canAccessFinance(role)) {

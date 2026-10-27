@@ -118,9 +118,10 @@ const PAGES: PageDef[] = [
   },
   {
     href: '/operations/logistics',
-    label: 'Logistika',
+    label: 'Haydovchilar',
     roles: ADMIN_OP,
   },
+  { href: '/operations/logistics/map', label: 'Xarita', roles: ADMIN_OP },
   { href: '/vehicles', label: 'Mashinalar', roles: ADMIN_OP },
   { href: '/finance/income', label: 'Kirim', roles: ADMIN_CASH },
   {
@@ -287,7 +288,7 @@ const TOOL_PAGES: Partial<Record<AssistantDataToolName, string[]>> = {
   cash_close_history: ['/finance/closed-days'],
   lapsed_customers: ['/customers'],
   vehicle_lookup: ['/vehicles'],
-  drivers_live: ['/operations/logistics', '/vehicles'],
+  drivers_live: ['/operations/logistics/map', '/vehicles'],
   warehouse_counts: ['/warehouse'],
   cashboxes_summary: ['/finance/cashboxes'],
   attendance_today: ['/attendance'],
@@ -326,6 +327,7 @@ const PREFIX_TO_HREF: Record<string, string> = {
   '/workshop/pack': '/workshop/pack',
   '/workshop-locations': '/workshop/wash',
   '/operations/workshop': '/workshop/wash',
+  '/operations/logistics': '/operations/logistics',
   '/operations': '/workshop/wash',
   '/finance': '/finance/income',
   '/finance/expenses': '/finance/expenses',

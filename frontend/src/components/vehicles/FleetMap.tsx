@@ -26,6 +26,7 @@ import {
   vehicleStatus,
   vehicleDurationText,
   vehicleMapState,
+  spreadOffsets,
   vehiclePosition,
   resolveMapLegendKind,
   type PlaybackFrame,
@@ -613,6 +614,34 @@ export function FleetMap({
       personMarkers.current.delete(id);
     }
   }, [dispatch, zoom, container]);
+
+  // Ustma-ust tushgan mashina va haydovchi belgilari doira bo'ylab yoyiladi
+  // (`spreadOffsets`) — faqat KO'RINISH, joy o'zgarmaydi. CSS `translate`
+  // Leaflet'ning `transform` iga qo'shiladi, silliq siljish ham buzilmaydi.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const points: { id: string; x: number; y: number; el: HTMLElement | undefined }[] = [];
+    for (const v of vehicles) {
+      const pos = vehiclePosition(v);
+      const el = vehicleMarkers.current.get(v.id)?.marker.getElement();
+      if (!pos || !el) continue;
+      const pt = map.latLngToLayerPoint([pos.lat, pos.lng]);
+      points.push({ id: `v:${v.id}`, x: pt.x, y: pt.y, el });
+    }
+    for (const p of dispatch?.people ?? []) {
+      const el = personMarkers.current.get(p.id)?.marker.getElement();
+      if (!el) continue;
+      const pt = map.latLngToLayerPoint([p.lat, p.lng]);
+      points.push({ id: `p:${p.id}`, x: pt.x, y: pt.y, el });
+    }
+    // Belgi ostida ism yorlig'i bor (~60 px) — oraliq shunga yetsin.
+    const offsets = spreadOffsets(points, zoom >= LABEL_MIN_ZOOM ? 64 : 36);
+    for (const p of points) {
+      const o = offsets.get(p.id);
+      if (p.el) p.el.style.translate = o && (o.dx || o.dy) ? `${o.dx}px ${o.dy}px` : "";
+    }
+  }, [vehicles, dispatch, zoom, container]);
 
   // Buyurtma belgilari va bog'lovchi chiziqlar (kam o'zgaradi — qayta chiziladi).
   useEffect(() => {

@@ -1,5 +1,6 @@
 export * from './types';
 export { driverTrackingApi } from './api/driver-tracking.api';
+export { spreadOffsets, type ScreenPoint } from './utils/map-spread';
 export {
   useAssignVehicleDriver,
   useMyVehicle,

@@ -1,426 +1,554 @@
 import { useRouter } from 'expo-router';
-import {
-  AlertTriangle,
-  ChevronDown,
-  ChevronUp,
-  Package,
-  Phone,
-  Truck,
-  UserPlus,
-  Users,
-} from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { AlertTriangle, CheckCircle2, ChevronRight, Phone } from 'lucide-react-native';
+import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
-import type { LogisticsDriver, LogisticsOrderCard } from '@/modules/operations';
+import type {
+  DeskAttention,
+  DeskTone,
+  DriverDeskState,
+  LogisticsDriver,
+  LogisticsOrderCard,
+  LogisticsReport,
+} from '@/modules/operations';
 import {
+  attentionActions,
+  attentionCardNote,
+  attentionIndex,
   attentionText,
+  canMoveTo,
+  deskAttention,
+  deskRows,
+  driverLoad,
   driverPresenceLabel,
+  driverRoute,
+  findOrder,
+  minutesSince,
+  offDuty,
+  queueRows,
+  stepLabel,
+  todayProgress,
   useLogisticsOps,
 } from '@/modules/operations';
 import { formatTimeOf } from '@/modules/attendance';
-import { boardVisitLabel } from '@/modules/driver-tracking';
 import { formatRemaining } from '@/modules/notifications/lib/notification-format';
 import {
-  Badge,
+  Avatar,
   Button,
   Card,
-  CardHeader,
-  Divider,
-  IconButton,
-  MetricCard,
-  MetricGrid,
   Screen,
   ScreenHeader,
-  SegmentedControl,
+  Sheet,
   SkeletonMetrics,
   Text,
 } from '~/components/ui';
 import { AssignDriverSheet } from '~/features/operations/AssignDriverSheet';
 import { useFormatDate, useTranslation } from '~/i18n';
+import { cn } from '~/lib/utils';
 import { useThemeColors } from '~/theme/ThemeProvider';
 
-type Tab = 'drivers' | 'unassigned';
+const L = 'operations.logistics';
+const D = 'operations.logistics.desk';
 
-/** Logistika doskasi — haydovchilar yuki, tayinlash va tayinlanmagan navbatlar. */
+/**
+ * Logistika — haydovchilar nazorati (web «Logistika → Haydovchilar» bilan
+ * BIR XIL tuzilish va mantiq — `modules/operations/logistics-desk.ts`):
+ *  1. nima joyida emas — amallar ro'yxati;
+ *  2. har haydovchi bitta qator, bosilsa uning bugungi ishi;
+ *  3. hech kimga berilmagan ishlar va kimga bersa bo'ladi.
+ */
 export default function LogisticsScreen() {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<Tab>('drivers');
-  const [assignTarget, setAssignTarget] = useState<LogisticsOrderCard | null>(
-    null,
-  );
-  const { data, isLoading, refetch, isRefetching } = useLogisticsOps();
-
-  const router = useRouter();
-  const duration = (m: number) => formatRemaining(m, t);
-  const drivers = data?.drivers ?? [];
-  const working = drivers.filter((d) => d.presence === 'working');
-  const absent = drivers.filter((d) => d.presence !== 'working');
+  const { data, isLoading, refetch, isRefetching, dataUpdatedAt } = useLogisticsOps();
+  const [assignTarget, setAssignTarget] = useState<LogisticsOrderCard | null>(null);
+  const [openDriverId, setOpenDriverId] = useState<string | null>(null);
+  const now = dataUpdatedAt;
+  const rows = data ? deskRows(data, now) : [];
+  const open = rows.find((r) => r.driver.workerId === openDriverId) ?? null;
 
   return (
     <>
-      <ScreenHeader
-        title={t('operations.logistics.title')}
-        subtitle={t('operations.logistics.description')}
-      />
+      <ScreenHeader title={t(`${L}.title`)} subtitle={t(`${D}.description`)} />
 
       <Screen onRefresh={() => void refetch()} refreshing={isRefetching}>
-        {isLoading ? (
+        {isLoading || !data ? (
           <SkeletonMetrics count={2} />
         ) : (
           <>
-            {data ? (
-              <Card className="gap-2">
-                <Text variant="bodyStrong">
-                  {data.attention.length
-                    ? `${t('operations.logistics.attention.title')} · ${data.attention.length}`
-                    : t('operations.logistics.attention.allClear')}
-                </Text>
-                {data.attention.length === 0 ? (
-                  <Text variant="caption" tone="muted">
-                    {t('operations.logistics.attention.allClearHint')}
-                  </Text>
-                ) : null}
-                {data.attention.map((item, i) => {
-                  const text = attentionText(item, t, duration);
-                  return (
-                    <Pressable
-                      key={`${item.kind}-${item.orderId ?? item.driverId}-${i}`}
-                      accessibilityRole="button"
-                      onPress={() =>
-                        item.orderId
-                          ? router.push(`/orders/${item.orderId}`)
-                          : item.driverPhone
-                            ? void Linking.openURL(`tel:${item.driverPhone}`)
-                            : undefined
-                      }
-                      className="gap-0.5 rounded-lg bg-muted/40 px-3 py-2 active:bg-muted"
-                    >
-                      <Text variant="body" numberOfLines={1}>
-                        {text.title}
-                      </Text>
-                      <Text
-                        variant="caption"
-                        tone={item.severity === 'bad' ? 'destructive' : 'muted'}
-                      >
-                        {text.detail}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-                <Divider />
-                <Text variant="caption" tone="muted">
-                  {t('operations.logistics.today.title')}: {data.today.done} / {data.today.planned}{' '}
-                  {t('operations.logistics.today.done')}
-                  {' · '}
-                  {t('operations.logistics.team.working')}: {data.summary.driversWorking}
-                  {' · '}
-                  {t('operations.logistics.team.idle')}: {data.summary.driversIdle}
-                </Text>
-              </Card>
-            ) : null}
-
-            <SegmentedControl<Tab>
-              value={tab}
-              onChange={setTab}
-              options={[
-                {
-                  value: 'drivers',
-                  label: t('operations.logistics.teamSection'),
-                },
-                {
-                  value: 'unassigned',
-                  label: t('operations.logistics.queuesSection'),
-                },
-              ]}
+            <AttentionCard
+              report={data}
+              onAssign={setAssignTarget}
+              onOpenDriver={setOpenDriverId}
             />
-
-            {tab === 'drivers' ? (
-              <>
-                <DriverGroup
-                  title={`${t('operations.logistics.workingSection')} (${working.length})`}
-                  empty={t('operations.logistics.noneWorkingYet')}
-                  drivers={working}
-                  onAssign={setAssignTarget}
-                />
-                {absent.length ? (
-                  <DriverGroup
-                    title={`${t('operations.logistics.offSection')} (${absent.length})`}
-                    drivers={absent}
-                    onAssign={setAssignTarget}
-                  />
-                ) : null}
-              </>
-            ) : (
-              <>
-                <OrderGroup
-                  title={t('operations.logistics.unassignedPickup')}
-                  hint={t('operations.logistics.pickupQueueHint')}
-                  orders={data?.unassigned.pickup ?? []}
-                  onAssign={setAssignTarget}
-                />
-                <OrderGroup
-                  title={t('operations.logistics.unassignedDelivery')}
-                  hint={t('operations.logistics.deliveryQueueHint')}
-                  orders={data?.unassigned.delivery ?? []}
-                  onAssign={setAssignTarget}
-                />
-              </>
-            )}
+            <DriversCard report={data} rows={rows} onOpen={setOpenDriverId} />
+            <QueueCard report={data} now={now} onAssign={setAssignTarget} />
           </>
         )}
       </Screen>
 
+      <DriverSheet
+        driver={open?.driver ?? null}
+        state={open?.state ?? null}
+        report={data ?? null}
+        now={now}
+        onClose={() => setOpenDriverId(null)}
+        onReassign={(o) => {
+          setOpenDriverId(null);
+          setAssignTarget(o);
+        }}
+      />
       <AssignDriverSheet
         target={assignTarget}
-        drivers={drivers}
+        drivers={data?.drivers ?? []}
         onClose={() => setAssignTarget(null)}
       />
     </>
   );
 }
 
-function DriverSection({
-  driver,
+// ─────────────── umumiy bo'laklar ───────────────
+
+const DOT: Record<DeskTone, string> = {
+  bad: 'bg-red-500',
+  warn: 'bg-amber-500',
+  road: 'bg-sky-500',
+  busy: 'bg-foreground/40',
+  idle: 'bg-emerald-500',
+  off: 'bg-muted-foreground/30',
+};
+
+function Dot({ tone }: { tone: DeskTone }) {
+  return <View className={cn('mt-1.5 size-2 rounded-full', DOT[tone])} />;
+}
+
+function useDuration() {
+  const { t } = useTranslation();
+  return (m: number) => formatRemaining(m, t);
+}
+
+function usePresenceText() {
+  const { t } = useTranslation();
+  return (d: LogisticsDriver) => {
+    const p = driverPresenceLabel(d);
+    return t(p.key, { time: p.time ? formatTimeOf(p.time) : '' });
+  };
+}
+
+function StateText({ state }: { state: DriverDeskState }) {
+  const { t } = useTranslation();
+  const duration = useDuration();
+  const o = state.order;
+  return (
+    <View className="flex-1 gap-0.5">
+      <Text variant="body" numberOfLines={2}>
+        <Text variant="bodyStrong" tone={state.tone === 'off' ? 'muted' : 'default'}>
+          {t(`${D}.state.${state.key}`)}
+        </Text>
+        {o && state.key !== 'waiting' ? (
+          <Text tone="muted">{` · #${o.orderNumber} ${o.customerName}`}</Text>
+        ) : null}
+      </Text>
+      {state.minutes != null && state.minutes > 0 ? (
+        <Text variant="caption" tone="muted">
+          {t(`${D}.since`, { duration: duration(state.minutes) })}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+function CardTitle({ children }: { children: string }) {
+  return (
+    <Text variant="bodyStrong" className="mb-1">
+      {children}
+    </Text>
+  );
+}
+
+// ─────────────── 1. nima joyida emas ───────────────
+
+function AttentionCard({
+  report,
   onAssign,
+  onOpenDriver,
 }: {
-  driver: LogisticsDriver;
-  onAssign: (order: LogisticsOrderCard) => void;
+  report: LogisticsReport;
+  onAssign: (o: LogisticsOrderCard) => void;
+  onOpenDriver: (id: string) => void;
 }) {
   const { t } = useTranslation();
+  const duration = useDuration();
   const colors = useThemeColors();
-  const orders = useMemo(
-    () => [...driver.pickup.orders, ...driver.delivery.orders],
-    [driver],
-  );
-  const [open, setOpen] = useState(orders.length > 0 && orders.length <= 4);
-  const presence = driverPresenceLabel(driver);
-  const pill =
-    driver.presence === 'working'
-      ? driver.totalActive > 0
-        ? 'busy'
-        : 'idle'
-      : driver.presence;
+  const items = deskAttention(report.attention);
+
+  if (items.length === 0) {
+    return (
+      <Card>
+        <View className="flex-row items-center gap-3">
+          <CheckCircle2 size={20} color={colors.success} />
+          <View className="flex-1">
+            <Text variant="bodyStrong">{t(`${D}.attention.allClear`)}</Text>
+            <Text variant="caption" tone="muted">
+              {t(`${D}.attention.allClearHint`)}
+            </Text>
+          </View>
+        </View>
+      </Card>
+    );
+  }
 
   return (
-    <View>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => setOpen((value) => !value)}
-        className="flex-row items-center gap-3 px-4 py-3 active:bg-muted"
-      >
-        <View className="flex-1 gap-1">
-          <Text variant="bodyStrong">{driver.workerName}</Text>
-          <Text variant="caption" tone="muted" numberOfLines={1}>
-            {[
-              t(presence.key, {
-                time: presence.time ? formatTimeOf(presence.time) : '',
-              }),
-              driver.vehicle?.name ?? null,
-              driver.totalActive > 0
-                ? t('operations.logistics.activeOrdersShort', {
-                    count: driver.totalActive,
-                  })
-                : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
+    <Card>
+      <CardTitle>{t(`${D}.attention.title`, { count: items.length })}</CardTitle>
+      {items.map((entry, i) => (
+        <AttentionRow
+          key={i}
+          entry={entry}
+          first={i === 0}
+          report={report}
+          duration={duration}
+          onAssign={onAssign}
+          onOpenDriver={onOpenDriver}
+        />
+      ))}
+    </Card>
+  );
+}
+
+function AttentionRow({
+  entry,
+  first,
+  report,
+  duration,
+  onAssign,
+  onOpenDriver,
+}: {
+  entry: DeskAttention;
+  first: boolean;
+  report: LogisticsReport;
+  duration: (m: number) => string;
+  onAssign: (o: LogisticsOrderCard) => void;
+  onOpenDriver: (id: string) => void;
+}) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  let title: string;
+  let detail: string;
+  let tone: DeskTone = 'bad';
+  const buttons: { label: string; onPress: () => void }[] = [];
+  const call = (phone: string | null | undefined) =>
+    phone
+      ? buttons.push({
+          label: t(`${L}.attention.call`),
+          onPress: () => void Linking.openURL(`tel:${phone}`),
+        })
+      : undefined;
+
+  if (entry.type === 'queueOverdue') {
+    title = t(`${D}.attention.queueOverdue`, { count: entry.count });
+    detail = t(`${D}.attention.queueOverdueHint`);
+  } else if (entry.type === 'driverOverdue') {
+    title = t(`${D}.attention.driverOverdue`, {
+      driver: entry.driverName,
+      count: entry.orderNumbers.length,
+    });
+    detail = entry.orderNumbers.map((n) => `#${n}`).join(', ');
+    buttons.push({ label: t(`${D}.attention.openDriver`), onPress: () => onOpenDriver(entry.driverId) });
+    call(entry.driverPhone);
+  } else {
+    const item = entry.item;
+    const text = attentionText(item, t, duration);
+    title = text.title;
+    detail = text.detail;
+    tone = item.severity;
+    const order = findOrder(report, item.orderId);
+    for (const a of attentionActions(item)) {
+      if (a === 'call') call(item.driverPhone);
+      else if (a === 'open' && item.orderId) {
+        const id = item.orderId;
+        buttons.push({ label: t(`${L}.attention.open`), onPress: () => router.push(`/orders/${id}`) });
+      } else if (a === 'assign' || a === 'reassign') {
+        const label = a === 'assign' ? t(`${D}.attention.assign`) : t(`${L}.attention.reassign`);
+        if (order) buttons.push({ label, onPress: () => onAssign(order) });
+        else if (item.driverId) {
+          const id = item.driverId;
+          buttons.push({ label, onPress: () => onOpenDriver(id) });
+        }
+      }
+    }
+  }
+
+  return (
+    <View className={cn('gap-2 py-3', !first && 'border-t border-border')}>
+      <View className="flex-row gap-2.5">
+        <Dot tone={tone} />
+        <View className="flex-1">
+          <Text variant="body" numberOfLines={2}>
+            {title}
+          </Text>
+          <Text variant="caption" tone="muted">
+            {detail}
           </Text>
         </View>
-        <View className="flex-row items-center gap-2">
-          {driver.overdue > 0 ? (
-            <Badge label={String(driver.overdue)} tone="destructive" />
-          ) : null}
-          <Badge
-            label={t(`operations.logistics.presence.${pill}`)}
-            tone={pill === 'busy' ? 'primary' : pill === 'idle' ? 'success' : 'neutral'}
-          />
-          {driver.phone ? (
-            <IconButton
-              icon={Phone}
-              accessibilityLabel={t('common.actions.call')}
-              size={36}
-              onPress={() => void Linking.openURL(`tel:${driver.phone}`)}
-            />
-          ) : null}
-          {open ? (
-            <ChevronUp size={18} color={colors.mutedForeground} />
-          ) : (
-            <ChevronDown size={18} color={colors.mutedForeground} />
-          )}
-        </View>
-      </Pressable>
-
-      {open ? (
-        <View className="gap-2 bg-muted/30 px-4 pb-3">
-          {orders.length === 0 ? (
-            <Text variant="body" tone="muted" className="py-2 text-center">
-              {t('operations.logistics.noActiveOrders')}
-            </Text>
-          ) : (
-            orders.map((order) => (
-              <LogisticsOrderRow
-                key={`${order.phase}-${order.id}`}
-                order={order}
-                onAssign={onAssign}
-              />
-            ))
-          )}
+      </View>
+      {buttons.length ? (
+        <View className="flex-row flex-wrap gap-2 pl-4">
+          {buttons.map((b) => (
+            <Button key={b.label} label={b.label} size="sm" variant="outline" onPress={b.onPress} />
+          ))}
         </View>
       ) : null}
     </View>
   );
 }
 
-function DriverGroup({
-  title,
-  empty,
-  drivers,
-  onAssign,
-}: {
-  title: string;
-  empty?: string;
-  drivers: LogisticsDriver[];
-  onAssign: (order: LogisticsOrderCard) => void;
-}) {
-  return (
-    <Card padded={false}>
-      <View className="p-4 pb-2">
-        <CardHeader title={title} icon={Users} />
-      </View>
-      {drivers.length === 0 && empty ? (
-        <View className="px-4 pb-4">
-          <Text variant="body" tone="muted">
-            {empty}
-          </Text>
-        </View>
-      ) : null}
-      {drivers.map((driver, index) => (
-        <View key={driver.workerId}>
-          {index > 0 ? <Divider inset /> : null}
-          <DriverSection driver={driver} onAssign={onAssign} />
-        </View>
-      ))}
-    </Card>
-  );
-}
+// ─────────────── 2. haydovchilar ───────────────
 
-function OrderGroup({
-  title,
-  hint,
-  orders,
-  onAssign,
+function DriversCard({
+  report,
+  rows,
+  onOpen,
 }: {
-  title: string;
-  hint: string;
-  orders: LogisticsOrderCard[];
-  onAssign: (order: LogisticsOrderCard) => void;
+  report: LogisticsReport;
+  rows: { driver: LogisticsDriver; state: DriverDeskState }[];
+  onOpen: (id: string) => void;
 }) {
   const { t } = useTranslation();
+  const colors = useThemeColors();
+  const presenceText = usePresenceText();
+  const off = offDuty(report);
+  const working = report.drivers.filter((d) => d.presence === 'working').length;
+  const p = todayProgress(report);
 
   return (
-    <Card padded={false}>
-      <View className="p-4 pb-2">
-        <CardHeader title={`${title} (${orders.length})`} subtitle={hint} />
-      </View>
-      {orders.length === 0 ? (
-        <View className="px-4 pb-4">
-          <Text variant="body" tone="muted">
-            {t('operations.emptyPool')}
-          </Text>
-        </View>
+    <Card>
+      <CardTitle>{t(`${D}.drivers.title`)}</CardTitle>
+      <Text variant="caption" tone="muted">
+        {[
+          t(`${D}.drivers.working`, { count: working }),
+          off.length ? t(`${D}.drivers.off`, { count: off.length }) : null,
+          p.planned > 0 ? t(`${D}.progress`, { done: p.done, planned: p.planned }) : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </Text>
+      {rows.length === 0 ? (
+        <Text tone="muted" className="py-4 text-center">
+          {report.drivers.length ? t(`${D}.drivers.noneWorking`) : t(`${L}.noDrivers`)}
+        </Text>
       ) : (
-        <View className="gap-2 px-4 pb-4">
-          {orders.slice(0, 30).map((order) => (
-            <LogisticsOrderRow
-              key={`${order.id}-${order.phase}`}
-              order={order}
-              onAssign={onAssign}
-            />
-          ))}
-        </View>
+        rows.map(({ driver: d, state }) => {
+          const load = driverLoad(d);
+          return (
+            <Pressable
+              key={d.workerId}
+              accessibilityRole="button"
+              onPress={() => onOpen(d.workerId)}
+              className="mt-2 flex-row items-start gap-3 border-t border-border pt-3 active:opacity-70"
+            >
+              <Avatar name={d.workerName} size={36} />
+              <View className="flex-1 gap-1">
+                <Text variant="bodyStrong" numberOfLines={1}>
+                  {d.workerName}
+                </Text>
+                <View className="flex-row gap-2">
+                  <Dot tone={state.tone} />
+                  <StateText state={state} />
+                </View>
+                {load.onHand || load.waiting ? (
+                  <Text variant="caption" tone="muted">
+                    {[
+                      load.onHand ? t(`${D}.drivers.onHand`, { count: load.onHand }) : null,
+                      load.waiting ? t(`${D}.drivers.waiting`, { count: load.waiting }) : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </Text>
+                ) : null}
+              </View>
+              <ChevronRight size={18} color={colors.mutedForeground} />
+            </Pressable>
+          );
+        })
       )}
+      {off.length ? (
+        <Text variant="caption" tone="muted" className="mt-3 border-t border-border pt-3">
+          {`${t(`${D}.drivers.offDuty`)}: `}
+          {off.map((d) => `${d.workerName} — ${presenceText(d).toLowerCase()}`).join(' · ')}
+        </Text>
+      ) : null}
     </Card>
   );
 }
 
-function LogisticsOrderRow({
-  order,
-  onAssign,
+function DriverSheet({
+  driver,
+  state,
+  report,
+  now,
+  onClose,
+  onReassign,
 }: {
-  order: LogisticsOrderCard;
-  onAssign: (order: LogisticsOrderCard) => void;
+  driver: LogisticsDriver | null;
+  state: DriverDeskState | null;
+  report: LogisticsReport | null;
+  now: number;
+  onClose: () => void;
+  onReassign: (o: LogisticsOrderCard) => void;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const { formatDateTime } = useFormatDate();
-
-  const canAssign =
-    order.step === 'pool' || order.step === 'assigned' || order.orphan === true;
-  const isReassign = order.step !== 'pool';
-  const visitLabel = boardVisitLabel(t, order.visit, Date.now());
-  const phaseLabel =
-    order.phase === 'pickup'
-      ? t('operations.logistics.phasePickup')
-      : t('operations.logistics.phaseDelivery');
+  const colors = useThemeColors();
+  const duration = useDuration();
+  const byOrder = attentionIndex(report?.attention ?? []).byOrder;
+  const route = driver ? driverRoute(driver) : [];
 
   return (
-    <Card padded className="gap-2">
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.push(`/orders/${order.id}`)}
-      >
-        <View className="flex-row flex-wrap items-center gap-1.5">
-          <Text variant="bodyStrong">
-            {t('operations.orderNum', { number: order.orderNumber })}
-          </Text>
-          <Badge label={phaseLabel} tone={order.phase === 'pickup' ? 'warning' : 'info'} />
-          {order.step !== 'pool' ? (
-            <Badge
-              label={t(`operations.logistics.step.${order.phase}.${order.step}`)}
-              tone="neutral"
+    <Sheet
+      visible={!!driver}
+      onClose={onClose}
+      title={driver?.workerName}
+      subtitle={driver?.vehicle?.name ?? undefined}
+      snapPoints={['85%']}
+      scrollable
+    >
+      {driver && state ? (
+        <View className="gap-3">
+          <View className="flex-row gap-2.5 rounded-xl border border-border px-3 py-2.5">
+            <Dot tone={state.tone} />
+            <StateText state={state} />
+          </View>
+          {driver.phone ? (
+            <Button
+              label={t(`${L}.attention.call`)}
+              icon={Phone}
+              variant="outline"
+              onPress={() => void Linking.openURL(`tel:${driver.phone}`)}
             />
           ) : null}
-          {visitLabel ? <Badge label={visitLabel.text} tone={visitLabel.tone === 'ok' ? 'success' : 'warning'} /> : null}
-          {order.late ? (
-            <Badge
-              label={t('operations.logistics.overdueBadge')}
-              tone="destructive"
-            />
-          ) : null}
-          {order.orphan ? (
-            <Badge
-              label={t('operations.logistics.orphanBadge')}
-              tone="destructive"
-            />
-          ) : null}
+          <Text variant="bodyStrong">{t(`${D}.panel.route`)}</Text>
+          {route.length === 0 ? (
+            <Text tone="muted">{t(`${D}.panel.empty`)}</Text>
+          ) : (
+            route.map((o) => {
+              const issue = byOrder.get(o.id);
+              const note =
+                issue && !(issue.kind === 'driver_overdue' && o.late)
+                  ? attentionCardNote(issue, t, duration)
+                  : null;
+              const since = minutesSince(o.since, now);
+              return (
+                <View key={`${o.phase}-${o.id}`} className="gap-1 rounded-xl border border-border px-3 py-2.5">
+                  <Text variant="caption" tone="muted">
+                    {stepLabel(t, o)}
+                    {o.step !== 'assigned' && since != null ? ` · ${duration(since)}` : ''}
+                  </Text>
+                  <Pressable onPress={() => router.push(`/orders/${o.id}`)}>
+                    <Text variant="bodyStrong" numberOfLines={1}>
+                      {`#${o.orderNumber} · ${o.customerName}`}
+                    </Text>
+                  </Pressable>
+                  {o.address ? (
+                    <Text variant="caption" tone="muted" numberOfLines={1}>
+                      {o.address}
+                    </Text>
+                  ) : null}
+                  {o.late ? (
+                    <Text variant="caption" tone="destructive">
+                      {t(`${L}.queue.overdueBy`, {
+                        duration: duration(minutesSince(o.deadlineAt ?? o.scheduledAt, now) ?? 0),
+                      })}
+                    </Text>
+                  ) : null}
+                  {note ? (
+                    <View className="flex-row items-start gap-1.5">
+                      <AlertTriangle size={13} color={colors.warning} />
+                      <Text variant="caption" tone="warning" className="flex-1">
+                        {note}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {canMoveTo(o, '') ? (
+                    <Button
+                      label={t(`${L}.attention.reassign`)}
+                      size="sm"
+                      variant="ghost"
+                      onPress={() => onReassign(o)}
+                    />
+                  ) : null}
+                </View>
+              );
+            })
+          )}
         </View>
-        <Text variant="body" numberOfLines={1}>
-          {order.customerName}
-        </Text>
-        {order.scheduledAt ? (
-          <Text variant="caption" tone="muted">
-            {formatDateTime(order.scheduledAt)}
-          </Text>
-        ) : order.address ? (
-          <Text variant="caption" tone="muted" numberOfLines={2}>
-            {order.address}
-          </Text>
-        ) : null}
-      </Pressable>
-
-      {canAssign ? (
-        <Button
-          label={
-            isReassign
-              ? t('operations.logistics.reassign')
-              : t('operations.logistics.assign')
-          }
-          icon={UserPlus}
-          variant="secondary"
-          size="sm"
-          onPress={() => onAssign(order)}
-        />
       ) : null}
+    </Sheet>
+  );
+}
+
+// ─────────────── 3. berilmagan ishlar ───────────────
+
+function QueueCard({
+  report,
+  now,
+  onAssign,
+}: {
+  report: LogisticsReport;
+  now: number;
+  onAssign: (o: LogisticsOrderCard) => void;
+}) {
+  const { t } = useTranslation();
+  const { formatDateTime } = useFormatDate();
+  const duration = useDuration();
+  const rows = queueRows(report);
+
+  return (
+    <Card>
+      <CardTitle>{`${t(`${D}.queue.title`)}${rows.length ? ` · ${rows.length}` : ''}`}</CardTitle>
+      {rows.length === 0 ? (
+        <Text variant="caption" tone="muted">
+          {t(`${D}.queue.empty`)}
+        </Text>
+      ) : (
+        rows.map(({ order: o, suggestion }, i) => (
+          <View key={`${o.phase}-${o.id}`} className={cn('gap-1.5 py-3', i > 0 && 'border-t border-border')}>
+            <View className="flex-row gap-2.5">
+              <Dot tone={o.late ? 'bad' : o.isUrgent ? 'warn' : 'busy'} />
+              <View className="flex-1 gap-0.5">
+                <Text variant="body" numberOfLines={1}>
+                  {`#${o.orderNumber} · ${o.customerName}`}
+                </Text>
+                <Text variant="caption" tone="muted" numberOfLines={1}>
+                  {[o.phase === 'pickup' ? t(`${L}.phasePickup`) : t(`${L}.phaseDelivery`), o.address]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Text>
+                <Text variant="caption" tone={o.late ? 'destructive' : 'muted'}>
+                  {o.late
+                    ? t(`${L}.queue.overdueBy`, {
+                        duration: duration(minutesSince(o.deadlineAt ?? o.scheduledAt, now) ?? 0),
+                      })
+                    : o.scheduledAt
+                      ? formatDateTime(o.scheduledAt)
+                      : t(`${L}.queue.noTime`)}
+                </Text>
+              </View>
+            </View>
+            <View className="flex-row items-center justify-between gap-2 pl-4">
+              <Text variant="caption" tone="muted" className="flex-1" numberOfLines={1}>
+                {suggestion
+                  ? suggestion.distanceKm != null
+                    ? t(`${D}.queue.suggest`, {
+                        driver: suggestion.driver.workerName,
+                        km: suggestion.distanceKm.toLocaleString('ru-RU'),
+                      })
+                    : t(`${D}.queue.suggestFree`, { driver: suggestion.driver.workerName })
+                  : ''}
+              </Text>
+              <Button label={t(`${D}.queue.give`)} size="sm" variant="outline" onPress={() => onAssign(o)} />
+            </View>
+          </View>
+        ))
+      )}
     </Card>
   );
 }

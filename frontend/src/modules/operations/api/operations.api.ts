@@ -33,6 +33,8 @@ export type LogisticsOrderCard = {
   customerLng: number | null;
   /** Haydovchi mijoz oldida / «Joy mos emas» — joydan (server `boardVisit`). */
   visit?: BoardVisit | null;
+  /** Haydovchi reysidagi o'rni (eski serverda yo'q). */
+  stopRank?: number | null;
 };
 
 export type LogisticsStep =

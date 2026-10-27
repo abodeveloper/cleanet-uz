@@ -31,3 +31,17 @@ export {
   type SignalState,
 } from './logistics-board';
 export { useLogisticsOps, useWorkshopOps } from './hooks/useOperations';
+export {
+  deskAttention,
+  deskRows,
+  driverDeskState,
+  driverIssues,
+  driverLoad,
+  findOrder,
+  offDuty,
+  queueRows,
+  type DeskAttention,
+  type DeskTone,
+  type DriverDeskState,
+  type QueueRow,
+} from './logistics-desk';

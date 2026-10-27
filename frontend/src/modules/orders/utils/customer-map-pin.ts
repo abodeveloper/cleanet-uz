@@ -1,4 +1,4 @@
-import { hasMapCoordinates } from '@/lib/map-utils';
+import { hasMapCoordinates } from '@/lib/geocode';
 
 /**
  * Haydovchi mijoz eshigida amal (mashinaga olish / to‘lov-topshirish)

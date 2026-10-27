@@ -385,6 +385,7 @@ export function DashboardLayout() {
     attendance,
     orderRequests,
     vehicles: true,
+    logisticsMap: true,
     insights: true,
   });
   const badges = useNavBadges();

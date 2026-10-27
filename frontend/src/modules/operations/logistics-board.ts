@@ -37,9 +37,13 @@ export function minutesSince(iso: string | null, now: number): number | null {
 export function driverRoute(d: LogisticsDriver): LogisticsOrderCard[] {
   const time = (o: LogisticsOrderCard) =>
     new Date(o.deadlineAt ?? o.scheduledAt ?? 8.64e15).getTime();
+  // Bir qadam ichida — haydovchining reys tartibi (o'zi qo'ygan yoki
+  // «Optimal tartib»), tartiblanmaganlar kechikkan → vaqt bo'yicha.
+  const rank = (o: LogisticsOrderCard) => o.stopRank ?? Number.MAX_SAFE_INTEGER;
   return [...d.pickup.orders, ...d.delivery.orders].sort(
     (a, b) =>
       STEP_RANK[a.step] - STEP_RANK[b.step] ||
+      rank(a) - rank(b) ||
       Number(b.late) - Number(a.late) ||
       time(a) - time(b),
   );

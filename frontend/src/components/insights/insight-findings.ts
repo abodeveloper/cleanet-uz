@@ -7,6 +7,7 @@ const ALL_FLAGS: NavFlags = {
   attendance: true,
   orderRequests: true,
   vehicles: true,
+  logisticsMap: true,
   insights: true,
 };
 import { useAuthStore } from '@/stores/auth-store';
