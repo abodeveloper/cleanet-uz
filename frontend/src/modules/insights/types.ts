@@ -6,7 +6,8 @@ export type InsightArea =
   | 'sales'
   | 'money'
   | 'losses'
-  | 'customers';
+  | 'customers'
+  | 'staff';
 
 export interface InsightFinding {
   id: string;

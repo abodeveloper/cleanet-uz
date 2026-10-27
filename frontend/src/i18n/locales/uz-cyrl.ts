@@ -1147,6 +1147,7 @@ export const uzCyrl: TranslationSchema = {
       info: 'Маълумот',
     },
     area: {
+      staff: 'Ходимлар ва транспорт',
       workshop: 'Сех',
       quality: 'Сифат',
       sales: 'Савдо',
@@ -12150,6 +12151,10 @@ export const uzCyrl: TranslationSchema = {
       botWhen: { today: 'Бугун', tomorrow: 'Эртага', agree: 'оператор билан келишади' },
       andMore: '… ва яна {{count}} киши',
       healthFinding: {
+        attendance: 'Давоматда камчилик такрорланяпти',
+        productivity: 'Ходим ҳамкасбларидан кам ишлаяпти',
+        driver_punctuality: 'Ҳайдовчи келишилган вақтга кечикяпти',
+        vehicle_violations: 'Машинада қоидабузарлик такрорланяпти',
         payroll_overdue: 'Маош тўлов кунида берилмаган',
         labor_share: 'Иш ҳақи тушумга нисбатан ошди',
         expense_growth: 'Чиқимлар тушумдан тез ўсяпти',

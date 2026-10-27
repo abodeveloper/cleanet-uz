@@ -1147,6 +1147,7 @@ export const en: TranslationSchema = {
       info: 'Info',
     },
     area: {
+      staff: 'Staff and vehicles',
       workshop: 'Workshop',
       quality: 'Quality',
       sales: 'Sales',
@@ -12112,6 +12113,10 @@ export const en: TranslationSchema = {
       botWhen: { today: 'Today', tomorrow: 'Tomorrow', agree: 'will agree with the operator' },
       andMore: '… and {{count}} more',
       healthFinding: {
+        attendance: 'Repeated attendance issues',
+        productivity: 'Employee doing far less than peers',
+        driver_punctuality: 'Driver late for agreed times',
+        vehicle_violations: 'Repeated vehicle violations',
         payroll_overdue: 'Wages not paid on payday',
         labor_share: 'Wage share of revenue went up',
         expense_growth: 'Expenses growing faster than revenue',

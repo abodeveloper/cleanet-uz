@@ -24,7 +24,13 @@ import {
  */
 
 export type HealthArea =
-  'workshop' | 'quality' | 'sales' | 'money' | 'losses' | 'customers';
+  | 'workshop'
+  | 'quality'
+  | 'sales'
+  | 'money'
+  | 'losses'
+  | 'customers'
+  | 'staff';
 
 export type HealthSeverity = 'critical' | 'warning' | 'info';
 
@@ -51,8 +57,16 @@ export const HEALTH_AREAS_BY_ROLE: Partial<Record<UserRole, HealthArea[]>> = {
     'money',
     'losses',
     'customers',
+    'staff',
   ],
-  [UserRole.MANAGER]: ['workshop', 'quality', 'sales', 'losses', 'customers'],
+  [UserRole.MANAGER]: [
+    'workshop',
+    'quality',
+    'sales',
+    'losses',
+    'customers',
+    'staff',
+  ],
 };
 
 export const SEVERITY_ORDER: Record<HealthSeverity, number> = {
@@ -690,6 +704,7 @@ const AREA_LABEL: Record<HealthArea, string> = {
   money: 'Pul',
   losses: 'Yo‘qotishlar',
   customers: 'Mijozlar bilan ishlash',
+  staff: 'Xodimlar va transport',
 };
 
 const SEVERITY_LABEL: Record<HealthSeverity, string> = {

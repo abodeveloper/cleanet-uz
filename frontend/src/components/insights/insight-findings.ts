@@ -1,5 +1,14 @@
 import { useTranslation } from '@/i18n';
+import type { NavFlags } from '@/lib/role-access';
 import { getAssistantNavPages } from '@/modules/ai-assistant/nav-pages';
+
+const ALL_FLAGS: NavFlags = {
+  internalRules: true,
+  attendance: true,
+  orderRequests: true,
+  vehicles: true,
+  insights: true,
+};
 import { useAuthStore } from '@/stores/auth-store';
 
 /** Topilma darajasi ranglari — «Tahlil» paneli va bosh sahifa kartasi. */
@@ -31,7 +40,14 @@ export function useFindingPageLabel() {
   const role = useAuthStore((s) => s.user?.role);
   return (href: string) => {
     const path = href.split('?')[0];
-    const page = getAssistantNavPages(role).find((p) => p.href === path);
+    // Faqat NOM uchun — bayroqli bandlar («Davomat», «Mashinalar») ham
+    // topilsin. Ruxsat bu yerda emas: havolani server menyudan tekshirgan.
+    const page = getAssistantNavPages(
+      role,
+      undefined,
+      undefined,
+      ALL_FLAGS,
+    ).find((p) => p.href === path);
     return page ? t(page.labelKey) : t('insights.finding.open');
   };
 }

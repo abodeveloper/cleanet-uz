@@ -245,6 +245,24 @@ boshida yozuv bor) mavsum TAXMIN qilinmaydi: pasayish aytiladi, lekin
 mavsumdan qat'i nazar jiddiy. O'tgan yil raqamlari xom jadvallardan
 (`business_day_stats` 400 kungacha to'ldiriladi, bu yerga ~425 kerak),
 ta'rif o'sha. Guard: `analytics/seasonality.spec.ts`.
+**Xodimlar va transport — `staff` sohasi** (`health/staff-health-rules.ts`,
+sof; rahbar VA menejer). HUKM emas, SIGNAL — matn faktni aytib «aniqlang»
+deydi, kichik namunada gapirmaydi:
+- `attendance` — «Oy bo'yicha» bilan BIR manba (`AttendanceService.timesheet`);
+  kelmagan kun o'sha kuni buyurtma jurnalida amali bo'lsa sanalmaydi
+  (belgilamasdan ishlagan). Jamoaning yarmidan ko'pi «kelmagan» chiqsa —
+  odamlar EMAS, «Davomat yuritilmayapti» (birma-bir ayblash yolg'on edi —
+  lokal sinovda 15 kishi chiqqan). Davomat o'chiq korxonada — jim;
+- `productivity` — yuvuvchi/qadoqlovchining kunlik ishi (faqat ish qayd
+  etilgan kunlar) o'z LAVOZIMI medianasining yarmidan kam; lavozimda ≥ 3
+  kishi va ≥ 5 ish kuni;
+- `driver_punctuality` — kelishilgan vaqtga (soati bor reja) 1 soatdan
+  ko'p kechikish ulushi ≥ 30%: olib ketishda `pickup_in_van_at`,
+  yetkazishda `delivered_at`; ≥ 5 tashrif;
+- `vehicle_violations` — `vehicle_events` yig'indisi: tezlik ≥ 3, ish
+  vaqtidan tashqari ≥ 2, tracker uzilishi ≥ 1.
+Frontend tugma nomi bayroqli bandlarni ham topadi («Davomat», «Mashinalar»).
+Guard: `health/staff-health-rules.spec.ts`.
 - SQL — `business-health.service.ts`, HUKM (chegaralar) — sof
   `business-health-rules.ts`. Model faqat tushuntiradi va tartiblaydi;
   promptda «ro'yxatda yo'q muammo/raqam/ismni o'ylab topma» qoidasi.

@@ -1145,6 +1145,7 @@ export const uzLatn = {
       info: 'Ma’lumot',
     },
     area: {
+      staff: 'Xodimlar va transport',
       workshop: 'Sex',
       quality: 'Sifat',
       sales: 'Savdo',
@@ -12185,6 +12186,10 @@ export const uzLatn = {
       botWhen: { today: 'Bugun', tomorrow: 'Ertaga', agree: 'operator bilan kelishadi' },
       andMore: '… va yana {{count}} kishi',
       healthFinding: {
+        attendance: 'Davomatda kamchilik takrorlanyapti',
+        productivity: 'Xodim hamkasblaridan kam ishlayapti',
+        driver_punctuality: 'Haydovchi kelishilgan vaqtga kechikyapti',
+        vehicle_violations: 'Mashinada qoidabuzarlik takrorlanyapti',
         payroll_overdue: 'Maosh to‘lov kunida berilmagan',
         labor_share: 'Ish haqi tushumga nisbatan oshdi',
         expense_growth: 'Chiqimlar tushumdan tez o‘syapti',

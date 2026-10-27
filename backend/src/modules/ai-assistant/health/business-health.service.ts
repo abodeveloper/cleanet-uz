@@ -13,6 +13,16 @@ import {
 } from '../../../common/settings/timing-rules';
 import { OrderQueryService } from '../../orders/order-query.service';
 import { PayrollService } from '../../payroll/payroll.service';
+import { AttendanceService } from '../../attendance/attendance.service';
+import { plateText } from '../../driver-tracking/vehicle-notifier.service';
+import {
+  DRIVER_LATE_GRACE_MINUTES,
+  STAFF_WINDOW_DAYS,
+  judgeAttendance,
+  judgeDriverPunctuality,
+  judgeProductivity,
+  judgeVehicleViolations,
+} from './staff-health-rules';
 import { businessDateKey } from '../../../common/utils/business-time.util';
 import { businessDayEdge } from '../../../common/utils/date-range.util';
 import { expenseCategoryLabelUz } from '../../notifications/notification-actor';
@@ -87,6 +97,7 @@ export class BusinessHealthService {
     private readonly orderQuery: OrderQueryService,
     private readonly payroll: PayrollService,
     private readonly stats: BusinessStatsService,
+    private readonly attendance: AttendanceService,
   ) {}
 
   /**
@@ -192,6 +203,18 @@ export class BusinessHealthService {
         },
       },
       { id: 'losses', area: 'losses', run: () => this.losses(c) },
+      { id: 'attendance', area: 'staff', run: () => this.attendanceCheck(c) },
+      { id: 'productivity', area: 'staff', run: () => this.productivity(c) },
+      {
+        id: 'driver_punctuality',
+        area: 'staff',
+        run: () => this.driverPunctuality(c),
+      },
+      {
+        id: 'vehicle_violations',
+        area: 'staff',
+        run: () => this.vehicleViolations(c),
+      },
       {
         id: 'customer_queues',
         area: 'customers',
@@ -766,6 +789,145 @@ export class BusinessHealthService {
       byCategory,
     };
   }
+
+  // ─── Xodimlar va transport ─────────────────────────────────────────────
+
+  /**
+   * Davomat — «Oy bo'yicha» bilan BIR manba (`timesheet`). Kelmagan kun
+   * shu kunda buyurtma jurnalida amali bo'lsa SANALMAYDI: odam
+   * belgilamasdan ishlagan («Bugun»dagi «Belgilamasdan ishlagan» qoidasi).
+   */
+  private async attendanceCheck(c: string) {
+    const today = businessDateKey(new Date());
+    const curTo = shiftKey(today, -1);
+    const curFrom = shiftKey(curTo, -(STAFF_WINDOW_DAYS - 1));
+    const prevTo = shiftKey(curFrom, -1);
+    const prevFrom = shiftKey(prevTo, -(STAFF_WINDOW_DAYS - 1));
+    const cur = await this.attendance.timesheet(c, curFrom, curTo);
+    if (!cur.enabled || cur.rows.length === 0) return null;
+    const prev = await this.attendance.timesheet(c, prevFrom, prevTo);
+
+    const worked: { uid: string; day: string }[] = await this.db.query(
+      `SELECT DISTINCT performed_by_id AS uid,
+              to_char(created_at + interval '5 hours', 'YYYY-MM-DD') AS day
+         FROM order_activity_logs
+        WHERE company_id = $1 AND performed_by_id IS NOT NULL
+          AND created_at >= $2 AND created_at <= $3`,
+      [c, businessDayEdge(curFrom, 'start'), businessDayEdge(curTo, 'end')],
+    );
+    const workedSet = new Set(worked.map((w) => `${w.uid}:${w.day}`));
+
+    return judgeAttendance({
+      people: cur.rows.map((r) => ({
+        name: r.fullName,
+        lateCount: r.totals.lateCount,
+        lateMinutes: r.totals.lateMinutes,
+        absentDays: r.days.filter(
+          (d) =>
+            d.state === 'absent' && !workedSet.has(`${r.userId}:${d.workDate}`),
+        ).length,
+      })),
+      lateTotal: cur.rows.reduce((s, r) => s + r.totals.lateCount, 0),
+      prevLateTotal: prev.rows.reduce((s, r) => s + r.totals.lateCount, 0),
+    });
+  }
+
+  /** Yuvuvchi va qadoqlovchining kunlik ishi — o'z lavozimi ichida. */
+  private async productivity(c: string) {
+    const rows: Record<string, string>[] = await this.db.query(
+      `SELECT u.full_name AS name, w.role::text AS role,
+              SUM(w.share) AS items,
+              COUNT(DISTINCT to_char(w.completed_at + interval '5 hours', 'YYYY-MM-DD')) AS days
+         FROM order_item_work_logs w
+         JOIN users u ON u.id = w.worker_id
+        WHERE w.company_id = $1 AND w.status = 'counted'
+          AND w.role IN ('washer', 'packager') AND u.is_active
+          AND w.completed_at >= now() - make_interval(days => ${STAFF_WINDOW_DAYS})
+        GROUP BY u.id, u.full_name, w.role`,
+      [c],
+    );
+    const label: Record<string, string> = {
+      washer: 'Yuvuvchi',
+      packager: 'Qadoqlovchi',
+    };
+    return judgeProductivity(
+      rows.map((r) => ({
+        name: r.name,
+        role: r.role,
+        roleLabel: label[r.role] ?? r.role,
+        items: this.n(r.items),
+        days: this.n(r.days),
+      })),
+    );
+  }
+
+  /**
+   * Haydovchi mijozga KELISHILGAN vaqtda bordimi: olib ketishda «Mashinaga
+   * oldim», yetkazishda «Yetkazildi» payti. Soati yo'q (yarim tun) reja —
+   * faqat sana kelishilgan, vaqt bilan solishtirilmaydi.
+   */
+  private async driverPunctuality(c: string) {
+    const rows: Record<string, string>[] = await this.db.query(
+      `WITH v AS (
+         SELECT driver_id AS d, pickup_scheduled_at AS s, pickup_in_van_at AS a
+           FROM orders
+          WHERE company_id = $1 AND driver_id IS NOT NULL
+            AND pickup_in_van_at IS NOT NULL
+            AND pickup_scheduled_at >= now() - make_interval(days => ${STAFF_WINDOW_DAYS})
+         UNION ALL
+         SELECT delivery_driver_id, delivery_scheduled_at, delivered_at
+           FROM orders
+          WHERE company_id = $1 AND delivery_driver_id IS NOT NULL
+            AND delivered_at IS NOT NULL
+            AND delivery_scheduled_at >= now() - make_interval(days => ${STAFF_WINDOW_DAYS})
+       )
+       SELECT u.full_name AS name, COUNT(*) AS scheduled,
+              COUNT(*) FILTER (
+                WHERE v.a > v.s + make_interval(mins => ${DRIVER_LATE_GRACE_MINUTES})
+              ) AS late
+         FROM v JOIN users u ON u.id = v.d
+        WHERE to_char(v.s AT TIME ZONE 'Asia/Tashkent', 'HH24:MI') <> '00:00'
+        GROUP BY u.id, u.full_name`,
+      [c],
+    );
+    return judgeDriverPunctuality(
+      rows.map((r) => ({
+        name: r.name,
+        scheduled: this.n(r.scheduled),
+        late: this.n(r.late),
+      })),
+    );
+  }
+
+  /** Mashina hodisalari jurnalidan (`vehicle_events`) — 30 kunlik yig'indi. */
+  private async vehicleViolations(c: string) {
+    const rows: Record<string, string>[] = await this.db.query(
+      `SELECT v.name, v.plate_number AS plate,
+              COUNT(*) FILTER (WHERE e.kind = 'overspeed') AS overspeed,
+              COUNT(*) FILTER (WHERE e.kind = 'afterHours') AS after_hours,
+              COUNT(*) FILTER (WHERE e.kind = 'powerCut') AS power_cut
+         FROM vehicle_events e JOIN vehicles v ON v.id = e.vehicle_id
+        WHERE e.company_id = $1
+          AND e.occurred_at >= now() - make_interval(days => ${STAFF_WINDOW_DAYS})
+          AND e.kind IN ('overspeed', 'afterHours', 'powerCut')
+        GROUP BY v.id, v.name, v.plate_number`,
+      [c],
+    );
+    return judgeVehicleViolations(
+      rows.map((r) => ({
+        title: r.plate ? `${r.name} · ${plateText(r.plate)}` : r.name,
+        overspeed: this.n(r.overspeed),
+        afterHours: this.n(r.after_hours),
+        powerCut: this.n(r.power_cut),
+      })),
+    );
+  }
+}
+
+/** Kun kalitini suradi (`YYYY-MM-DD`). */
+function shiftKey(day: string, delta: number): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
 }
 
 type MoneyData = {

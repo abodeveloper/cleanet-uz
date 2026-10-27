@@ -1147,6 +1147,7 @@ export const ru: TranslationSchema = {
       info: 'Информация',
     },
     area: {
+      staff: 'Сотрудники и транспорт',
       workshop: 'Цех',
       quality: 'Качество',
       sales: 'Продажи',
@@ -12121,6 +12122,10 @@ export const ru: TranslationSchema = {
       botWhen: { today: 'Сегодня', tomorrow: 'Завтра', agree: 'согласует с оператором' },
       andMore: '… и ещё {{count}} чел.',
       healthFinding: {
+        attendance: 'Повторяющиеся нарушения посещаемости',
+        productivity: 'Сотрудник работает заметно меньше коллег',
+        driver_punctuality: 'Водитель опаздывает к согласованному времени',
+        vehicle_violations: 'Повторяющиеся нарушения на машине',
         payroll_overdue: 'Зарплата не выдана в день выплаты',
         labor_share: 'Доля зарплаты в выручке выросла',
         expense_growth: 'Расходы растут быстрее выручки',
