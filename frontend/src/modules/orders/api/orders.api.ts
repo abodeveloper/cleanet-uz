@@ -43,6 +43,8 @@ const workStarted = <T>(r: { data: T }): T => {
   return r.data;
 };
 
+export type DriverRoutePhase = 'pickup' | 'delivery';
+
 export const ordersApi = {
   getById: (id: string) =>
     api.get<OrderDetail>(`/orders/${id}`).then((r) => r.data),
@@ -181,17 +183,25 @@ export const ordersApi = {
   startDelivery: (orderId: string) =>
     api.post(`/orders/${orderId}/start-delivery`).then((r) => r.data),
 
-  moveDeliveryStop: (orderId: string, direction: 'up' | 'down') =>
+  /**
+   * Haydovchi reysi tartibi — `delivery` («Mashinada») yoki `pickup`
+   * («Menda»). Ikkala bosqich bir xil shakldagi endpointlar.
+   */
+  moveDriverStop: (
+    phase: DriverRoutePhase,
+    orderId: string,
+    direction: 'up' | 'down',
+  ) =>
     api
-      .post(`/orders/${orderId}/delivery-stop/move`, { direction })
+      .post(`/orders/${orderId}/${phase}-stop/move`, { direction })
       .then((r) => r.data),
 
-  reorderDeliveryStops: (orderIds: string[]) =>
-    api.put('/orders/driver/delivery-stops', { orderIds }).then((r) => r.data),
+  reorderDriverStops: (phase: DriverRoutePhase, orderIds: string[]) =>
+    api.put(`/orders/driver/${phase}-stops`, { orderIds }).then((r) => r.data),
 
-  optimizeDeliveryStops: () =>
+  optimizeDriverStops: (phase: DriverRoutePhase) =>
     api
-      .post('/orders/driver/delivery-stops/optimize')
+      .post(`/orders/driver/${phase}-stops/optimize`)
       .then(
         (r) =>
           r.data as {

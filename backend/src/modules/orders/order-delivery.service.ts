@@ -49,18 +49,8 @@ import {
   moveDeliveryStop,
   reindexDeliveryStops,
 } from './delivery-route';
-import { RoutingService } from '../driver-tracking/routing.service';
-import {
-  minutesCostMatrix,
-  planTimedRoute,
-  type LatLng,
-} from '../driver-tracking/routing-rules';
-import { resolveAttendanceRules } from '../../common/settings/attendance-rules';
-import { Company } from '../../entities/company.entity';
+import { OrderStopRouteService } from './order-stop-route.service';
 import { IsArray, ArrayMinSize, IsIn, IsUUID } from 'class-validator';
-
-/** Reys optimallashtirishda haydovchi joyi shu yoshgacha ishonchli. */
-const OPTIMIZE_DRIVER_FIX_MAX_AGE_MS = 4 * 60 * 60_000;
 
 export class ReorderDeliveryStopsDto {
   @IsArray()
@@ -101,8 +91,8 @@ export class OrderDeliveryService {
     // Ishga qo'yish/tayinlashda ish haqi tayyorligi (`company-readiness.ts`).
     private readonly payReadiness: PayReadinessService,
     private readonly attendance: AttendanceService,
-    // DriverTrackingModule emas — tsikl bo‘lmasin; NotificationsModule kabi.
-    private readonly routing: RoutingService,
+    // Reys tartibi — olib kelish bilan bitta qoida (`OrderStopRouteService`).
+    private readonly stopRoute: OrderStopRouteService,
   ) {}
 
   async assignDeliveryDriver(
@@ -1393,6 +1383,7 @@ export class OrderDeliveryService {
       order.pickupMode = dto.pickupMode;
       if (dto.pickupMode === OrderLogisticsMode.CUSTOMER) {
         order.driverId = null;
+        order.pickupStopRank = null;
         delete (order as { driver?: unknown }).driver;
         order.pickupScheduledAt = null;
         order.driverNote = null;
@@ -1754,115 +1745,23 @@ export class OrderDeliveryService {
       );
     }
 
-    const withPin: Array<{
-      id: string;
-      orderNumber: number;
-      scheduledAt: Date | null;
-      point: LatLng;
-    }> = [];
-    const withoutPin: string[] = [];
-    for (const r of rows) {
-      const lat = Number(r.lat);
-      const lng = Number(r.lng);
-      if (
-        Number.isFinite(lat) &&
-        Number.isFinite(lng) &&
-        !(lat === 0 && lng === 0)
-      ) {
-        withPin.push({
-          id: r.id,
-          orderNumber: r.order_number,
-          scheduledAt: r.delivery_scheduled_at
-            ? new Date(r.delivery_scheduled_at)
-            : null,
-          point: { lat, lng },
-        });
-      } else {
-        withoutPin.push(r.id);
-      }
-    }
-
-    if (withPin.length < 2) {
-      throw new BadRequestException(
-        'Optimal tartib uchun kamida 2 ta manzilda xarita nuqtasi bo‘lishi kerak',
-      );
-    }
-
-    const points = withPin.map((s) => s.point);
-    const legs = await this.routing.matrix(points, points);
-    const cost = minutesCostMatrix(legs);
-
-    const start = await this.optimizeStartPoint(companyId, user.userId);
-    let startCost: number[] | null = null;
-    if (start) {
-      const startLegs = await this.routing.matrix([start], points);
-      startCost = (startLegs[0] ?? []).map((leg) => leg.minutes);
-    }
-
-    // Mijoz bilan kelishilgan vaqt — tartibning qat'iy qismi (`planTimedRoute`).
-    const now = Date.now();
-    const plan = planTimedRoute(
-      cost,
-      startCost,
-      withPin.map((w) =>
-        w.scheduledAt ? (w.scheduledAt.getTime() - now) / 60_000 : null,
-      ),
+    const plan = await this.stopRoute.plan(
+      companyId,
+      user.userId,
+      rows.map((r) => ({
+        id: r.id,
+        orderNumber: r.order_number,
+        scheduledAt: r.delivery_scheduled_at,
+        lat: r.lat,
+        lng: r.lng,
+      })),
     );
-    const optimizedIds = [
-      ...plan.order.map((i) => withPin[i].id),
-      ...withoutPin,
-    ];
-    const saved = await this.reorderDeliveryStops(user, optimizedIds);
+    const saved = await this.reorderDeliveryStops(user, plan.orderedIds);
     return {
       ...saved,
       // Kelishilgan vaqtga ulgurmaydiganlar — haydovchi mijozga oldindan aytsin.
-      late: plan.late.map((i) => ({
-        orderId: withPin[i].id,
-        orderNumber: withPin[i].orderNumber,
-        scheduledAt: withPin[i].scheduledAt!.toISOString(),
-        etaAt: new Date(now + plan.arrival[i] * 60_000).toISOString(),
-      })),
+      late: plan.late,
     };
-  }
-
-  /** Haydovchi joyi (4 soatgacha) → sex joyi. */
-  private async optimizeStartPoint(
-    companyId: string,
-    driverId: string,
-  ): Promise<LatLng | null> {
-    const fixes: Array<{ lat: number; lng: number; recorded_at: Date }> =
-      await this.dataSource.query(
-        `SELECT lat, lng, recorded_at
-           FROM driver_location_points
-          WHERE company_id = $1 AND user_id = $2
-          ORDER BY recorded_at DESC
-          LIMIT 1`,
-        [companyId, driverId],
-      );
-    const fix = fixes[0];
-    if (fix) {
-      const age = Date.now() - new Date(fix.recorded_at).getTime();
-      const lat = Number(fix.lat);
-      const lng = Number(fix.lng);
-      if (
-        age <= OPTIMIZE_DRIVER_FIX_MAX_AGE_MS &&
-        Number.isFinite(lat) &&
-        Number.isFinite(lng) &&
-        !(lat === 0 && lng === 0)
-      ) {
-        return { lat, lng };
-      }
-    }
-
-    const company = await this.dataSource.getRepository(Company).findOne({
-      where: { id: companyId },
-      select: ['id', 'attendanceRules'],
-    });
-    const loc = company
-      ? resolveAttendanceRules(company.attendanceRules).location
-      : null;
-    if (!loc) return null;
-    return { lat: loc.lat, lng: loc.lng };
   }
 
   private async openDeliveryStops(

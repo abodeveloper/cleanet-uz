@@ -514,6 +514,40 @@ export class OrdersController {
     return this.intake.releaseClaim(id, user);
   }
 
+  @Put('driver/pickup-stops')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({
+    summary: 'Olib kelish reysi tartibini saqlash («Menda»dagi buyurtmalar)',
+  })
+  reorderPickupStops(
+    @Body() dto: ReorderDeliveryStopsDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.intake.reorderPickupStops(user, dto.orderIds);
+  }
+
+  @Post('driver/pickup-stops/optimize')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({
+    summary: 'Biriktirilgan olib kelishlarni yo‘l bo‘yicha optimal tartiblash',
+  })
+  optimizePickupStops(@CurrentUser() user: AuthUser) {
+    return this.intake.optimizePickupStops(user);
+  }
+
+  @Post(':id/pickup-stop/move')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({
+    summary: 'Olib kelish manzilini reysda yuqoriga yoki pastga surish',
+  })
+  movePickupStop(
+    @Param('id') id: string,
+    @Body() dto: MoveDeliveryStopDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.intake.movePickupStop(id, user, dto.direction);
+  }
+
   @Put('driver/delivery-stops')
   @Roles(UserRole.DRIVER)
   @ApiOperation({

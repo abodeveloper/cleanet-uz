@@ -249,6 +249,8 @@ beforeAll(async () => {
     new LossCaseService(ds.getRepository(OrderItemLossCase)),
     payReadinessStub,
     attendanceStub,
+    // Reys tartibi bu to'plamda chaqirilmaydi.
+    {} as never,
   );
 
   workshop = new OrderWorkshopService(

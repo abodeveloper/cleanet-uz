@@ -125,16 +125,29 @@ describe('planTimedRoute — kelishilgan vaqt bilan reys', () => {
   });
 
   it('optimallash kelishilgan vaqtni o‘qiydi va kechikishni qaytaradi', () => {
-    const src = readFileSync(
-      join(__dirname, '../orders/order-delivery.service.ts'),
-      'utf8',
+    const read = (f: string) =>
+      readFileSync(join(__dirname, '../orders', f), 'utf8');
+    const slice = (src: string, from: string, to: string) =>
+      src.slice(src.indexOf(from), src.indexOf(to, src.indexOf(from)));
+    // Reja BITTA joyda — yetkazish ham, olib kelish ham shuni chaqiradi.
+    const planner = read('order-stop-route.service.ts');
+    expect(planner).toContain('planTimedRoute(');
+    expect(planner).toContain('late:');
+    const delivery = slice(
+      read('order-delivery.service.ts'),
+      'async optimizeDeliveryStops(',
+      'private async openDeliveryStops(',
     );
-    const fn = src.slice(
-      src.indexOf('async optimizeDeliveryStops('),
-      src.indexOf('private async optimizeStartPoint('),
+    expect(delivery).toContain('o.delivery_scheduled_at');
+    expect(delivery).toContain('this.stopRoute.plan(');
+    expect(delivery).toContain('late:');
+    const pickup = slice(
+      read('order-intake.service.ts'),
+      'async optimizePickupStops(',
+      'private openPickupStops(',
     );
-    expect(fn).toContain('o.delivery_scheduled_at');
-    expect(fn).toContain('planTimedRoute(');
-    expect(fn).toContain('late:');
+    expect(pickup).toContain('scheduledAt: o.pickupScheduledAt');
+    expect(pickup).toContain('this.stopRoute.plan(');
+    expect(pickup).toContain('late:');
   });
 });

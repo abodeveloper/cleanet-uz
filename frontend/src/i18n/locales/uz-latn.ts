@@ -7674,6 +7674,8 @@ export const uzLatn = {
       routeStop: '{{n}} / {{total}}',
       routeMoveUp: 'Reysda yuqoriga',
       routeMoveDown: 'Reysda pastga',
+      routeDragHintPickup:
+        'Kartani sudrab yoki ↑/↓ bilan qaysi mijozga birinchi borishingizni belgilang. «Optimal tartib» yo‘l va kelishilgan vaqtga qarab o‘zi tuzadi.',
       routeDragHint:
         'Kartani sudrab manzillar tartibini o‘zgartiring — mijozga «Taxminan qoldi» shu tartibga qarab hisoblanadi.',
       routeOptimize: 'Optimal tartib',

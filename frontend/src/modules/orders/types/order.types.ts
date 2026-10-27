@@ -189,6 +189,8 @@ export interface DriverTask {
   workshopDispatchDriverAt?: string | null;
   /** Yetkazish reysidagi manzil tartibi (1 = birinchi). */
   deliveryStopRank?: number | null;
+  /** Olib kelish reysidagi tartib («Menda», 1 = birinchi). */
+  pickupStopRank?: number | null;
   totalAmount?: string;
   paidAmount?: string;
   subtotalAmount?: string;

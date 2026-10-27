@@ -1,7 +1,19 @@
 /**
- * Yetkazish reysi tartibi — backend `delivery-route.ts` bilan bir xil.
+ * Haydovchi reysi tartibi — backend `delivery-route.ts` bilan bir xil.
  * Sudrab tartiblash UI shu yerda hisoblaydi, server qayta indekslaydi.
  */
+
+/**
+ * Qaysi bo'limda tartib qo'yiladi (web va mobil BITTA qoida): yetkazishda
+ * «Mashinada» (yuklangan, endi tarqatiladi), olib kelishda «Menda»
+ * (biriktirilgan, hali borilmagan).
+ */
+export function isDriverRouteStage(
+  phase: 'pickup' | 'delivery',
+  stage: string | undefined,
+): boolean {
+  return phase === 'delivery' ? stage === 'in_van' : stage === 'assigned';
+}
 
 export function reorderDeliveryStopsByIndex(
   orderedIds: string[],

@@ -328,6 +328,14 @@ export class Order extends BaseTenantEntity {
   @Column({ name: 'delivery_stop_rank', type: 'int', nullable: true })
   deliveryStopRank: number | null;
 
+  /**
+   * Olib kelish reysidagi o'rin (1 = birinchi) — haydovchi «Menda»da
+   * qo'yadi yoki «Optimal tartib» bilan oladi. NULL — tartiblanmagan
+   * (ro'yxat navbat bo'yicha). Haydovchi almashsa tozalanadi.
+   */
+  @Column({ name: 'pickup_stop_rank', type: 'int', nullable: true })
+  pickupStopRank: number | null;
+
   /** Dual yakunlagan oxirgi tomon (sex yoki haydovchi). */
   @Column({ name: 'workshop_released_by_id', type: 'uuid', nullable: true })
   workshopReleasedById: string | null;

@@ -18,6 +18,7 @@ import { OrderQueryService } from './order-query.service';
 import { OrderWorkshopService } from './order-workshop.service';
 import { OrderDeliveryService } from './order-delivery.service';
 import { OrderIntakeService } from './order-intake.service';
+import { OrderStopRouteService } from './order-stop-route.service';
 import { PaymentsModule } from '../payments/payments.module';
 import { PayrollModule } from '../payroll/payroll.module';
 import { LossesModule } from '../losses/losses.module';
@@ -58,6 +59,7 @@ import { RoutingService } from '../driver-tracking/routing.service';
     OrderWorkshopService,
     OrderDeliveryService,
     OrderIntakeService,
+    OrderStopRouteService,
     OrderActivityLogService,
     // DriverTrackingModule emas — tsikl bo‘lmasin (u OrdersModule ni import qiladi).
     RoutingService,

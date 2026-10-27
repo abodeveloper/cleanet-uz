@@ -17,6 +17,8 @@ import {
 import { MyVehicleStrip } from '~/features/vehicles/MyVehicleStrip';
 import { WorkshopLocationsScreen } from '~/features/orders/WorkshopLocationsScreen';
 import { DriverTaskCard } from '~/features/tasks/DriverTaskCard';
+import { DriverRouteOptimizeBar } from '~/features/tasks/DriverRouteOptimizeBar';
+import { isDriverRouteStage } from '@/modules/orders/utils/delivery-route';
 import { DriverTasksMap } from '~/features/tasks/DriverTasksMap';
 import { OnSiteTaskCard } from '~/features/tasks/OnSiteTaskCard';
 import { QueueItemCard } from '~/features/tasks/QueueItemCard';
@@ -114,6 +116,10 @@ function DriverTasks() {
     ];
     setStage(route.stage && allowed.includes(route.stage) ? route.stage : 'pool');
   });
+
+  // Reys tartibi qo'yiladigan bo'lim (olib kelishda «Menda», yetkazishda
+  // «Mashinada») — web bilan bitta qoida.
+  const routeStage = isDriverRouteStage(phase, stage);
 
   const stageCounts =
     phase === 'pickup'
@@ -249,19 +255,18 @@ function DriverTasks() {
             onEndReached={list.loadMore}
             onRefresh={() => void list.refetch()}
             keyExtractor={(task) => task.id}
+            header={
+              routeStage && list.items.length > 1 ? (
+                <DriverRouteOptimizeBar phase={phase} />
+              ) : undefined
+            }
             renderItem={(task, index) => (
               <DriverTaskCard
                 task={task}
                 phase={phase}
                 stage={stage}
-                routeIndex={
-                  phase === 'delivery' && stage === 'in_van' ? index : undefined
-                }
-                routeTotal={
-                  phase === 'delivery' && stage === 'in_van'
-                    ? list.items.length
-                    : undefined
-                }
+                routeIndex={routeStage ? index : undefined}
+                routeTotal={routeStage ? list.items.length : undefined}
               />
             )}
             emptyIcon={ClipboardList}

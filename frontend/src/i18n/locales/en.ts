@@ -7615,6 +7615,8 @@ export const en: TranslationSchema = {
       routeStop: '{{n}} / {{total}}',
       routeMoveUp: 'Move earlier in the trip',
       routeMoveDown: 'Move later in the trip',
+      routeDragHintPickup:
+        'Drag a card or use ↑/↓ to set which customer to visit first. «Optimize order» builds the route from roads and agreed times.',
       routeDragHint:
         'Drag cards to change stop order — “About left” for the customer follows this sequence.',
       routeOptimize: 'Optimize order',

@@ -49,7 +49,7 @@ import {
   useUndoWorkshopDispatch,
   useSetPickupItemEvidence,
   useStartDelivery,
-  useMoveDeliveryStop,
+  useMoveDriverStop,
   useUndoDeliveryEnRoute,
   useUndoReturnHandover,
   useUndoEnRoute,
@@ -79,6 +79,7 @@ import {
 import { PaymentSheet } from "~/features/payments/PaymentSheet";
 import { needsCustomerMapPin } from "@/modules/orders/utils/customer-map-pin";
 import { driverStopState } from "@/modules/orders/utils/driver-stop";
+import { isDriverRouteStage } from "@/modules/orders/utils/delivery-route";
 import { useMarkArrived } from "@/modules/driver-tracking";
 import { getDriverLocation } from "~/features/vehicles/driver-location";
 import { CustomerLocationBlock } from "./CustomerLocationBlock";
@@ -120,10 +121,9 @@ export function DriverTaskCard({
   const router = useRouter();
   const colors = useThemeColors();
   const { formatDateTime } = useFormatDate();
-  const moveDeliveryStop = useMoveDeliveryStop();
+  const moveRouteStop = useMoveDriverStop(phase);
   const showRouteOrder =
-    phase === "delivery" &&
-    stage === "in_van" &&
+    isDriverRouteStage(phase, stage) &&
     routeIndex != null &&
     (routeTotal ?? 0) > 1;
 
@@ -536,10 +536,10 @@ export function DriverTaskCard({
                     icon={ChevronUp}
                     variant="outline"
                     size={36}
-                    disabled={routeIndex === 0 || moveDeliveryStop.isPending}
+                    disabled={routeIndex === 0 || moveRouteStop.isPending}
                     accessibilityLabel={t("tasks.driver.routeMoveUp")}
                     onPress={() =>
-                      moveDeliveryStop.mutate({
+                      moveRouteStop.mutate({
                         orderId: task.id,
                         direction: "up",
                       })
@@ -551,11 +551,11 @@ export function DriverTaskCard({
                     size={36}
                     disabled={
                       routeIndex! >= routeTotal! - 1 ||
-                      moveDeliveryStop.isPending
+                      moveRouteStop.isPending
                     }
                     accessibilityLabel={t("tasks.driver.routeMoveDown")}
                     onPress={() =>
-                      moveDeliveryStop.mutate({
+                      moveRouteStop.mutate({
                         orderId: task.id,
                         direction: "down",
                       })

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
-import { ordersApi } from '../api/orders.api';
+import { ordersApi, type DriverRoutePhase } from '../api/orders.api';
 import type { CompletePaymentFormData, CreateOrderFormData } from '../schemas/order.schema';
 import type {
   SetOrderUrgentFormData,
@@ -582,7 +582,7 @@ export function useStartDelivery() {
   });
 }
 
-export function useMoveDeliveryStop() {
+export function useMoveDriverStop(phase: DriverRoutePhase) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({
@@ -591,7 +591,7 @@ export function useMoveDeliveryStop() {
     }: {
       orderId: string;
       direction: 'up' | 'down';
-    }) => ordersApi.moveDeliveryStop(orderId, direction),
+    }) => ordersApi.moveDriverStop(phase, orderId, direction),
     onSuccess: () => {
       invalidateWorkflowQueries(queryClient);
     },
@@ -599,11 +599,11 @@ export function useMoveDeliveryStop() {
   });
 }
 
-export function useReorderDeliveryStops() {
+export function useReorderDriverStops(phase: DriverRoutePhase) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (orderIds: string[]) =>
-      ordersApi.reorderDeliveryStops(orderIds),
+      ordersApi.reorderDriverStops(phase, orderIds),
     onSuccess: () => {
       invalidateWorkflowQueries(queryClient);
     },
@@ -611,10 +611,10 @@ export function useReorderDeliveryStops() {
   });
 }
 
-export function useOptimizeDeliveryStops() {
+export function useOptimizeDriverStops(phase: DriverRoutePhase) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => ordersApi.optimizeDeliveryStops(),
+    mutationFn: () => ordersApi.optimizeDriverStops(phase),
     onSuccess: () => {
       invalidateWorkflowQueries(queryClient);
       appToast.success('toast.orders.deliveryRouteOptimized');

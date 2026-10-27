@@ -43,7 +43,7 @@ import {
   useCompletePickup,
   useUndoCompletePickup,
   useStartDelivery,
-  useMoveDeliveryStop,
+  useMoveDriverStop,
   useReleaseWorkshop,
   useUndoWorkshopDispatch,
   useUndoDeliveryEnRoute,
@@ -56,6 +56,7 @@ import {
 } from "@/modules/orders";
 import { needsCustomerMapPin } from "@/modules/orders/utils/customer-map-pin";
 import { driverStopState } from "@/modules/orders/utils/driver-stop";
+import { isDriverRouteStage } from "@/modules/orders/utils/delivery-route";
 import { useMarkArrived } from "@/modules/driver-tracking";
 import { getDriverLocation } from "@/components/vehicles/driver-location";
 import {
@@ -183,15 +184,14 @@ export function DriverTaskCard({
   const completePickup = useCompletePickup();
   const undoCompletePickup = useUndoCompletePickup();
   const startDelivery = useStartDelivery();
-  const moveDeliveryStop = useMoveDeliveryStop();
+  const moveRouteStop = useMoveDriverStop(phase);
   const releaseWorkshop = useReleaseWorkshop();
   const undoWorkshopDispatch = useUndoWorkshopDispatch();
   const undoDeliveryEnRoute = useUndoDeliveryEnRoute();
   const completeDelivery = useCompleteDelivery();
   const markArrived = useMarkArrived();
   const showRouteOrder =
-    phase === "delivery" &&
-    stage === "in_van" &&
+    isDriverRouteStage(phase, stage) &&
     routeIndex != null &&
     (routeTotal ?? 0) > 1;
   const collectAdvance = useCollectAdvance();
@@ -1032,10 +1032,10 @@ export function DriverTaskCard({
                   size="icon"
                   variant="outline"
                   className="size-8"
-                  disabled={routeIndex === 0 || moveDeliveryStop.isPending}
+                  disabled={routeIndex === 0 || moveRouteStop.isPending}
                   aria-label={t("tasks.driver.routeMoveUp")}
                   onClick={() =>
-                    moveDeliveryStop.mutate({
+                    moveRouteStop.mutate({
                       orderId: task.id,
                       direction: "up",
                     })
@@ -1049,11 +1049,11 @@ export function DriverTaskCard({
                   variant="outline"
                   className="size-8"
                   disabled={
-                    routeIndex! >= routeTotal! - 1 || moveDeliveryStop.isPending
+                    routeIndex! >= routeTotal! - 1 || moveRouteStop.isPending
                   }
                   aria-label={t("tasks.driver.routeMoveDown")}
                   onClick={() =>
-                    moveDeliveryStop.mutate({
+                    moveRouteStop.mutate({
                       orderId: task.id,
                       direction: "down",
                     })

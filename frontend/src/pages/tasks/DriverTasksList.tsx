@@ -13,10 +13,13 @@ import { Button } from '@/components/ui/button';
 import type { DriverTask } from '@/modules/orders';
 import {
   useDeliveryUrgencyCounts,
-  useOptimizeDeliveryStops,
-  useReorderDeliveryStops,
+  useOptimizeDriverStops,
+  useReorderDriverStops,
 } from '@/modules/orders';
-import { reorderDeliveryStopsByIndex } from '@/modules/orders/utils/delivery-route';
+import {
+  isDriverRouteStage,
+  reorderDeliveryStopsByIndex,
+} from '@/modules/orders/utils/delivery-route';
 import { useTranslation } from '@/i18n';
 import { formatDateValue } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
@@ -41,7 +44,7 @@ export function DriverTasksList({
     (phase === 'delivery' && stage === 'delivered');
   // "Ochiq navbat" va "Menga biriktirilgan" — muddat chiplari (olib kelish + yetkazish)
   const showUrgency = stage === 'pool' || stage === 'assigned';
-  const routeSortable = phase === 'delivery' && stage === 'in_van';
+  const routeSortable = isDriverRouteStage(phase, stage);
   const filters = useListFilters(
     { urgency: '', period: '', dateFrom: '', dateTo: '' },
     300,
@@ -135,8 +138,8 @@ function DeliveryRouteSortableList({
   stage?: string;
 }) {
   const { t, locale } = useTranslation();
-  const reorder = useReorderDeliveryStops();
-  const optimize = useOptimizeDeliveryStops();
+  const reorder = useReorderDriverStops(phase);
+  const optimize = useOptimizeDriverStops(phase);
   // Optimal tartibdan keyin kelishilgan vaqtga ulgurmaydiganlar — haydovchi
   // mijozga oldindan qo'ng'iroq qilsin.
   const [late, setLate] = useState<
@@ -178,7 +181,11 @@ function DeliveryRouteSortableList({
       {ordered.length > 1 ? (
         <div className="space-y-2">
           <InfoCallout tone="info" icon={GripVertical}>
-            {t('tasks.driver.routeDragHint')}
+            {t(
+              phase === 'pickup'
+                ? 'tasks.driver.routeDragHintPickup'
+                : 'tasks.driver.routeDragHint',
+            )}
           </InfoCallout>
           <Button
             type="button"

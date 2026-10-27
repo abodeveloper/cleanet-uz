@@ -1692,8 +1692,17 @@ export class OrderQueryService {
           .addOrderBy('order.createdAt', 'ASC');
       }
     } else if (isPickupActive) {
+      // «Menda» — avval haydovchi qo'ygan reys tartibi (`pickup-route.ts`
+      // bilan BIR XIL), tartiblanmaganlar navbat bo'yicha.
+      if (this.normalizePickupStage(stage) === 'assigned') {
+        qb.addSelect(queueRankSql('order'), 'queue_rank')
+          .orderBy('order.pickupStopRank', 'ASC', 'NULLS LAST')
+          .addOrderBy('queue_rank', 'ASC');
+      } else {
+        applyQueueRankOrder(qb);
+      }
       // Shoshilinch → tezkor → standart, keyin eng yaqin muddat.
-      applyQueueRankOrder(qb)
+      qb
         .addOrderBy('order.pickupScheduledAt', 'ASC', 'NULLS LAST')
         .addOrderBy('order.createdAt', 'ASC');
     } else {
@@ -1771,6 +1780,7 @@ export class OrderQueryService {
             workshopDispatchStaffAt: order.workshopDispatchStaffAt,
             workshopDispatchDriverAt: order.workshopDispatchDriverAt,
             deliveryStopRank: order.deliveryStopRank ?? null,
+            pickupStopRank: order.pickupStopRank ?? null,
             totalAmount: order.totalAmount,
             paidAmount: order.paidAmount,
             waivedAmount: order.waivedAmount,
