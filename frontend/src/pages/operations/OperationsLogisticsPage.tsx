@@ -70,6 +70,7 @@ import {
   useDuration,
   useDriverSubline,
   usePresenceText,
+  useSideIssue,
   useWhen,
 } from "./logistics/logistics-hooks";
 import { DriverAvatar, PhaseBadge, ToneDot } from "./logistics/logistics-ui";
@@ -515,6 +516,9 @@ function DriversCard({
   const subline = useDriverSubline();
   const off = offDuty(report);
   const working = report.drivers.filter((d) => d.presence === "working").length;
+  // Ishda emaslar HAMMASI sanaladi — qo'lida buyurtmasi bor (jadvalda turgan) ham.
+  const notWorking = report.drivers.length - working;
+  const sideIssue = useSideIssue(report);
   const p = todayProgress(report);
 
   return (
@@ -524,7 +528,7 @@ function DriversCard({
         title={t(`${D}.drivers.title`)}
         subtitle={[
           t(`${D}.drivers.working`, { count: working }),
-          off.length ? t(`${D}.drivers.off`, { count: off.length }) : null,
+          notWorking ? t(`${D}.drivers.off`, { count: notWorking }) : null,
         ]
           .filter(Boolean)
           .join(" · ")}
@@ -575,7 +579,7 @@ function DriversCard({
                       </p>
                       <div className="flex items-start gap-2">
                         <ToneDot tone={state.tone} className="mt-1.5" />
-                        <DeskStateText state={state} eta={stateEta(state)} />
+                        <DeskStateText state={state} eta={stateEta(state)} issue={sideIssue(d, state)} />
                       </div>
                       {load.delivery || load.pickup ? (
                         <p className="text-xs text-muted-foreground">
@@ -667,7 +671,7 @@ function DriversCard({
                     <TableCell>
                       <div className="flex items-start gap-2.5">
                         <ToneDot tone={state.tone} className="mt-1.5" />
-                        <DeskStateText state={state} eta={stateEta(state)} />
+                        <DeskStateText state={state} eta={stateEta(state)} issue={sideIssue(d, state)} />
                       </div>
                     </TableCell>
                     <TableCell>

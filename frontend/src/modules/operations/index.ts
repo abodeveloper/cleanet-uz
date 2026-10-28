@@ -37,6 +37,7 @@ export {
   driverDeskState,
   driverIssues,
   driverLoad,
+  driverSideIssue,
   findOrder,
   offDuty,
   queueRows,

@@ -1528,6 +1528,7 @@ export const uzLatn = {
           assign: "Haydovchi berish",
         },
         drivers: {
+          moreIssues: "yana {{count}} ta",
           title: "Haydovchilar",
           working: "{{count}} kishi ishda",
           off: "{{count}} kishi ishda emas",

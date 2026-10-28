@@ -1530,6 +1530,7 @@ export const uzCyrl: TranslationSchema = {
           assign: "Ҳайдовчи бериш",
         },
         drivers: {
+          moreIssues: "яна {{count}} та",
           title: "Ҳайдовчилар",
           working: "{{count}} киши ишда",
           off: "{{count}} киши ишда эмас",

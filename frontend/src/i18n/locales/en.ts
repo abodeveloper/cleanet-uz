@@ -1530,6 +1530,7 @@ export const en: TranslationSchema = {
           assign: "Assign driver",
         },
         drivers: {
+          moreIssues: "{{count}} more",
           title: "Drivers",
           working: "{{count}} at work",
           off: "{{count}} not at work",

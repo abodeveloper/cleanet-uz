@@ -1,9 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+  attentionCardNote,
+  attentionText,
   driverPresenceLabel,
+  driverSideIssue,
   minutesSince,
+  type DriverDeskState,
   type LogisticsDriver,
   type LogisticsOrderCard,
+  type LogisticsReport,
 } from "@/modules/operations";
 import { formatTimeOf } from "@/modules/attendance";
 import { formatRemaining } from "@/modules/notifications/lib/notification-format";
@@ -99,3 +104,25 @@ export const PHASE_TONE = {
   pickup: "bg-sky-500/10 text-sky-700 dark:text-sky-300",
   delivery: "bg-violet-500/10 text-violet-700 dark:text-violet-300",
 } as const;
+
+/** Haydovchi qatoridagi «nega qizil» satri (`driverSideIssue`). */
+export function useSideIssue(report: Pick<LogisticsReport, "attention">) {
+  const { t } = useTranslation();
+  const duration = useDuration();
+  return (d: LogisticsDriver, state: DriverDeskState) => {
+    const r = driverSideIssue(d, state, report.attention);
+    if (!r) return null;
+    const i = r.item;
+    const note = attentionCardNote(i, t, duration) ?? attentionText(i, t, duration).detail;
+    return {
+      text: [
+        `${i.orderNumber != null ? `#${i.orderNumber} — ` : ""}${note}`,
+        r.more ? t(`${D}.drivers.moreIssues`, { count: r.more }) : null,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      tone: i.severity,
+    };
+  };
+}
+

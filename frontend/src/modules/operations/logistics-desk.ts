@@ -263,3 +263,23 @@ export function deskAttention(attention: LogisticsAttentionItem[]): DeskAttentio
   }
   return out;
 }
+
+/**
+ * Nuqta nega qizil/sariq — qatorda SABAB bilan. Haydovchi hozir vaqtida
+ * yetkazayotgan bo'lsa ham boshqa buyurtmasi kechikkan bo'lishi mumkin;
+ * sababsiz qizil nuqta «hozirgi safari yomon» deb o'qilardi.
+ * Hozirgi buyurtmaning o'z muammosi va «ishda emas» (holatning o'zi aytadi)
+ * bu yerga chiqmaydi. `more` — yana nechta.
+ */
+export function driverSideIssue(
+  d: LogisticsDriver,
+  state: DriverDeskState,
+  attention: LogisticsAttentionItem[],
+): { item: LogisticsAttentionItem; more: number } | null {
+  const rest = driverIssues(d, attention).filter(
+    (i) => i.kind !== 'absent_holds' && (i.orderId == null || i.orderId !== state.order?.id),
+  );
+  if (rest.length === 0) return null;
+  const sorted = [...rest].sort((a, b) => Number(b.severity === 'bad') - Number(a.severity === 'bad'));
+  return { item: sorted[0], more: rest.length - 1 };
+}

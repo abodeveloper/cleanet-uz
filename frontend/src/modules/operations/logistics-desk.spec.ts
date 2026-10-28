@@ -11,6 +11,7 @@ import {
   deskAttention,
   deskRows,
   driverDeskState,
+  driverSideIssue,
   offDuty,
   queueRows,
 } from './logistics-desk';
@@ -182,5 +183,29 @@ describe('sahifa', () => {
     );
     expect(page).not.toMatch(/draggable|onDrop|dataTransfer/);
     expect(page).toContain('/operations/logistics/map');
+  });
+});
+
+describe('qizil nuqtaning sababi', () => {
+  it('hozirgi ish vaqtida, boshqa buyurtma kechikkan — sabab o‘sha buyurtma', () => {
+    const road = order('o1', { step: 'en_route' });
+    const late = order('o2', { orderNumber: 199 });
+    const d = driver('d1', [road, late]);
+    const issues: LogisticsAttentionItem[] = [
+      { kind: 'driver_overdue', severity: 'bad', orderId: 'o2', orderNumber: 199 },
+    ];
+    const state = driverDeskState(d, issues, NOW);
+    expect(state).toMatchObject({ key: 'pickupRoad', tone: 'bad' });
+    expect(driverSideIssue(d, state, issues)?.item.orderNumber).toBe(199);
+  });
+
+  it('muammo hozirgi buyurtmaning o‘zida yoki «ishda emas» — alohida satr yo‘q', () => {
+    const road = order('o1', { step: 'en_route' });
+    const d = driver('d1', [road]);
+    const own: LogisticsAttentionItem[] = [{ kind: 'stuck_en_route', severity: 'bad', orderId: 'o1' }];
+    expect(driverSideIssue(d, driverDeskState(d, own, NOW), own)).toBeNull();
+    const absent: LogisticsAttentionItem[] = [{ kind: 'absent_holds', severity: 'bad', driverId: 'd1' }];
+    const off = driver('d1', [order('o3')], { presence: 'off' });
+    expect(driverSideIssue(off, driverDeskState(off, absent, NOW), absent)).toBeNull();
   });
 });

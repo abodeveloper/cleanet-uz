@@ -36,7 +36,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/i18n";
 import { OrderBadges } from "@/pages/tasks/taskCardParts";
-import { D, L, useDuration, useDriverSubline, useWhen } from "./logistics-hooks";
+import { D, L, useDuration, useDriverSubline, useSideIssue, useWhen } from "./logistics-hooks";
 import { DriverAvatar, ToneDot } from "./logistics-ui";
 import { DeskStateText } from "./DeskStateText";
 
@@ -65,6 +65,7 @@ export function DriverDetailSheet({
 }) {
   const { t } = useTranslation();
   const subline = useDriverSubline();
+  const sideIssue = useSideIssue({ attention });
   const byOrder = attentionIndex(attention).byOrder;
   const route = driver ? driverRoute(driver) : [];
   const current = state?.order?.id ?? null;
@@ -98,7 +99,7 @@ export function DriverDetailSheet({
               </div>
               <div className="flex items-start gap-2.5 rounded-xl border border-border px-3.5 py-3">
                 <ToneDot tone={state.tone} className="mt-1.5" />
-                <DeskStateText state={state} eta={eta} />
+                <DeskStateText state={state} eta={eta} issue={sideIssue(driver, state)} />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {driver.phone ? (

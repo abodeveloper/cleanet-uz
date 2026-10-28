@@ -20,6 +20,7 @@ import {
   deskRows,
   driverLoad,
   driverPresenceLabel,
+  driverSideIssue,
   driverRoute,
   findOrder,
   minutesSince,
@@ -133,7 +134,14 @@ function usePresenceText() {
   };
 }
 
-function StateText({ state }: { state: DriverDeskState }) {
+function StateText({
+  state,
+  issue,
+}: {
+  state: DriverDeskState;
+  /** Nuqta rangining sababi — hozirgi ishdan boshqa muammo (web bilan bir qoida). */
+  issue?: { text: string; tone: 'bad' | 'warn' } | null;
+}) {
   const { t } = useTranslation();
   const duration = useDuration();
   const o = state.order;
@@ -150,6 +158,11 @@ function StateText({ state }: { state: DriverDeskState }) {
       {state.minutes != null && state.minutes > 0 ? (
         <Text variant="caption" tone="muted">
           {t(`${D}.since`, { duration: duration(state.minutes) })}
+        </Text>
+      ) : null}
+      {issue ? (
+        <Text variant="caption" tone={issue.tone === 'bad' ? 'destructive' : 'warning'}>
+          {issue.text}
         </Text>
       ) : null}
     </View>
@@ -333,8 +346,25 @@ function DriversCard({
   const { t } = useTranslation();
   const colors = useThemeColors();
   const presenceText = usePresenceText();
+  const duration = useDuration();
   const off = offDuty(report);
   const working = report.drivers.filter((d) => d.presence === 'working').length;
+  const notWorking = report.drivers.length - working;
+  const sideIssue = (d: LogisticsDriver, state: DriverDeskState) => {
+    const r = driverSideIssue(d, state, report.attention);
+    if (!r) return null;
+    const i = r.item;
+    const note = attentionCardNote(i, t, duration) ?? attentionText(i, t, duration).detail;
+    return {
+      text: [
+        `${i.orderNumber != null ? `#${i.orderNumber} — ` : ''}${note}`,
+        r.more ? t(`${D}.drivers.moreIssues`, { count: r.more }) : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      tone: i.severity,
+    };
+  };
   const p = todayProgress(report);
 
   return (
@@ -343,7 +373,7 @@ function DriversCard({
       <Text variant="caption" tone="muted">
         {[
           t(`${D}.drivers.working`, { count: working }),
-          off.length ? t(`${D}.drivers.off`, { count: off.length }) : null,
+          notWorking ? t(`${D}.drivers.off`, { count: notWorking }) : null,
           p.planned > 0 ? t(`${D}.progress`, { done: p.done, planned: p.planned }) : null,
         ]
           .filter(Boolean)
@@ -370,7 +400,7 @@ function DriversCard({
                 </Text>
                 <View className="flex-row gap-2">
                   <Dot tone={state.tone} />
-                  <StateText state={state} />
+                  <StateText state={state} issue={sideIssue(d, state)} />
                 </View>
                 {load.delivery || load.pickup ? (
                   <Text variant="caption" tone="muted">

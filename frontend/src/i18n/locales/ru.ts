@@ -1530,6 +1530,7 @@ export const ru: TranslationSchema = {
           assign: "Назначить водителя",
         },
         drivers: {
+          moreIssues: "ещё {{count}}",
           title: "Водители",
           working: "На работе: {{count}}",
           off: "Не на работе: {{count}}",
