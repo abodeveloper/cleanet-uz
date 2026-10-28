@@ -1,6 +1,8 @@
 import type { DeskTone } from "@/modules/operations";
 import { cn } from "@/lib/utils";
-import { initials } from "./logistics-hooks";
+import { UserAvatar } from "@/components/common";
+import { useTranslation } from "@/i18n";
+import { PHASE_TONE } from "./logistics-hooks";
 
 /**
  * Qatordagi YAGONA rangli belgi — holat nuqtasi. Qolgan hamma narsa
@@ -19,16 +21,48 @@ export function ToneDot({ tone, className }: { tone: DeskTone; className?: strin
   return <span className={cn("inline-block size-2 shrink-0 rounded-full", DOT[tone], className)} />;
 }
 
-export function DriverAvatar({ name, muted }: { name: string; muted?: boolean }) {
+export function DriverAvatar({
+  name,
+  avatarUrl,
+  muted,
+  size = "md",
+}: {
+  name: string;
+  avatarUrl?: string | null;
+  muted?: boolean;
+  size?: "md" | "lg";
+}) {
   return (
-    <span
-      className={cn(
-        "flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
+    <UserAvatar
+      avatarUrl={avatarUrl}
+      fullName={name}
+      className={cn("shrink-0", size === "lg" ? "size-12" : "size-9", muted && "opacity-60")}
+      fallbackClassName={cn(
+        "text-xs font-semibold",
         muted ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary",
       )}
-    >
-      {initials(name)}
-    </span>
+    />
   );
 }
 
+/**
+ * Ish turi — HOLAT, shuning uchun belgi (kulrang matn emas). Ikki xil
+ * yumshoq rang ro'yxatni bir qarashda ajratadi; qizil (kechikdi) va sariq
+ * (ogohlantirish) bilan to'qnashmaydi.
+ */
+
+export function PhaseBadge({ phase }: { phase: "pickup" | "delivery" }) {
+  const { t } = useTranslation();
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium",
+        PHASE_TONE[phase],
+      )}
+    >
+      {phase === "pickup"
+        ? t("operations.logistics.phasePickup")
+        : t("operations.logistics.phaseDelivery")}
+    </span>
+  );
+}

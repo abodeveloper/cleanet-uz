@@ -120,12 +120,13 @@ export function driverDeskState(
   }
 }
 
-/** Qatordagi «ishi» ustuni: qo'lidagi va hali boshlanmagan ishlar soni. */
-export function driverLoad(d: LogisticsDriver): { onHand: number; waiting: number } {
-  return {
-    onHand: d.onHand,
-    waiting: d.steps.pickupAssigned + d.steps.deliveryAssigned,
-  };
+/**
+ * Haydovchidagi ish — TURI bo'yicha: nechta yetkazishi va nechta olib
+ * kelishi bor. Ilgari «Qo'lida 3 · Navbatda 7» edi va foydalanuvchi
+ * «qo'lida nima — olib kelishmi, yetkazishmi?» deb tushunmagan.
+ */
+export function driverLoad(d: LogisticsDriver): { delivery: number; pickup: number } {
+  return { delivery: d.delivery.orders.length, pickup: d.pickup.orders.length };
 }
 
 const TONE_RANK: Record<DeskTone, number> = {

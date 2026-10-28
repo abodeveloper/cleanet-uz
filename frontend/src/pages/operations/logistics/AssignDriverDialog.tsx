@@ -20,7 +20,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/i18n";
 import { L, useAssignDriver, useDuration, usePresenceText } from "./logistics-hooks";
-import { DriverAvatar } from "./logistics-ui";
+import { DriverAvatar, PhaseBadge } from "./logistics-ui";
 
 /**
  * Kimga berish — tavsiya tartibida (`rankDrivers`): ishda va bo'sh, keyin
@@ -68,17 +68,15 @@ export function AssignDriverDialog({
         <DialogBody className="space-y-4">
           {target ? (
             <div className="rounded-lg border border-border bg-muted/40 px-3 py-2.5">
-              <p className="text-sm font-medium">
-                #{target.orderNumber} · {target.customerName}
+              <p className="flex items-center gap-2 text-sm font-medium">
+                <span className="truncate">
+                  #{target.orderNumber} · {target.customerName}
+                </span>
+                <PhaseBadge phase={target.phase} />
               </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {[
-                  target.phase === "pickup" ? t(`${L}.phasePickup`) : t(`${L}.phaseDelivery`),
-                  target.address,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
+              {target.address ? (
+                <p className="mt-0.5 text-xs text-muted-foreground">{target.address}</p>
+              ) : null}
             </div>
           ) : null}
           {[0, 1, 2].map((tier) => {
@@ -106,7 +104,7 @@ export function AssignDriverDialog({
                         current && "cursor-default opacity-60",
                       )}
                     >
-                      <DriverAvatar name={d.workerName} muted={tier === 2} />
+                      <DriverAvatar name={d.workerName} avatarUrl={d.avatarUrl} muted={tier === 2} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium">{d.workerName}</span>
                         <span className="block truncate text-xs text-muted-foreground">

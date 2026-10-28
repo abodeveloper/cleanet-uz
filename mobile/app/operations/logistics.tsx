@@ -166,6 +166,8 @@ function CardTitle({ children }: { children: string }) {
 
 // ─────────────── 1. nima joyida emas ───────────────
 
+const ATTENTION_VISIBLE = 3;
+
 function AttentionCard({
   report,
   onAssign,
@@ -179,6 +181,9 @@ function AttentionCard({
   const duration = useDuration();
   const colors = useThemeColors();
   const items = deskAttention(report.attention);
+  // Telefonda ro'yxat qolgan ekranni ko'mib tashlamasin — eng muhim 3 tasi.
+  const [expanded, setExpanded] = useState(false);
+  const visible = expanded ? items : items.slice(0, ATTENTION_VISIBLE);
 
   if (items.length === 0) {
     return (
@@ -198,8 +203,8 @@ function AttentionCard({
 
   return (
     <Card>
-      <CardTitle>{t(`${D}.attention.title`, { count: items.length })}</CardTitle>
-      {items.map((entry, i) => (
+      <CardTitle>{`${t(`${D}.attention.heading`)} · ${items.length}`}</CardTitle>
+      {visible.map((entry, i) => (
         <AttentionRow
           key={i}
           entry={entry}
@@ -210,6 +215,19 @@ function AttentionCard({
           onOpenDriver={onOpenDriver}
         />
       ))}
+      {items.length > ATTENTION_VISIBLE ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setExpanded((v) => !v)}
+          className="border-t border-border pt-3"
+        >
+          <Text variant="caption" tone="primary">
+            {expanded
+              ? t(`${D}.attention.less`)
+              : t(`${D}.attention.more`, { count: items.length - ATTENTION_VISIBLE })}
+          </Text>
+        </Pressable>
+      ) : null}
     </Card>
   );
 }
@@ -345,7 +363,7 @@ function DriversCard({
               onPress={() => onOpen(d.workerId)}
               className="mt-2 flex-row items-start gap-3 border-t border-border pt-3 active:opacity-70"
             >
-              <Avatar name={d.workerName} size={36} />
+              <Avatar name={d.workerName} url={d.avatarUrl} size={36} />
               <View className="flex-1 gap-1">
                 <Text variant="bodyStrong" numberOfLines={1}>
                   {d.workerName}
@@ -354,11 +372,11 @@ function DriversCard({
                   <Dot tone={state.tone} />
                   <StateText state={state} />
                 </View>
-                {load.onHand || load.waiting ? (
+                {load.delivery || load.pickup ? (
                   <Text variant="caption" tone="muted">
                     {[
-                      load.onHand ? t(`${D}.drivers.onHand`, { count: load.onHand }) : null,
-                      load.waiting ? t(`${D}.drivers.waiting`, { count: load.waiting }) : null,
+                      load.delivery ? t(`${D}.drivers.loadDelivery`, { count: load.delivery }) : null,
+                      load.pickup ? t(`${D}.drivers.loadPickup`, { count: load.pickup }) : null,
                     ]
                       .filter(Boolean)
                       .join(' · ')}

@@ -88,6 +88,8 @@ export type LogisticsDriver = {
   workerId: string;
   workerName: string;
   phone: string;
+  /** Profil rasmi (eski serverda yo'q). */
+  avatarUrl?: string | null;
   presence: DriverPresence;
   presenceSource: DriverPresenceSource | null;
   checkedInAt: string | null;

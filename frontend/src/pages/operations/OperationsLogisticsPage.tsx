@@ -1,13 +1,32 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import {
+  AlertTriangle,
   CheckCircle2,
   ChevronRight,
+  Clock3,
+  Inbox,
+  MapPin,
+  MapPinOff,
+  Navigation,
+  Package,
+  Truck,
+  UserPlus,
+  UserX,
+  Users,
+  Warehouse,
+  WifiOff,
+  type LucideIcon,
   Map as MapIcon,
   Phone,
   RefreshCw,
 } from "lucide-react";
-import { PageHeader, LoadingState, ErrorAlert } from "@/components/common";
+import {
+  PageHeader,
+  LoadingState,
+  ErrorAlert,
+  UserAvatar,
+} from "@/components/common";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -47,12 +66,13 @@ import { DriverDetailSheet } from "./logistics/DriverDetailSheet";
 import {
   D,
   L,
+  PHASE_TONE,
   useDuration,
   useDriverSubline,
   usePresenceText,
   useWhen,
 } from "./logistics/logistics-hooks";
-import { DriverAvatar, ToneDot } from "./logistics/logistics-ui";
+import { DriverAvatar, PhaseBadge, ToneDot } from "./logistics/logistics-ui";
 
 /**
  * «Logistika — Bugun»: nazoratchi ekrani. Uchta savol, tepadan pastga:
@@ -69,9 +89,12 @@ import { DriverAvatar, ToneDot } from "./logistics/logistics-ui";
 export function OperationsLogisticsPage() {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
-  const { data, isLoading, isFetching, refetch, error, dataUpdatedAt } = useLogisticsOps();
+  const { data, isLoading, isFetching, refetch, error, dataUpdatedAt } =
+    useLogisticsOps();
   const live = useDriversLive();
-  const [assignTarget, setAssignTarget] = useState<LogisticsOrderCard | null>(null);
+  const [assignTarget, setAssignTarget] = useState<LogisticsOrderCard | null>(
+    null,
+  );
   const [openDriverId, setOpenDriverId] = useState<string | null>(null);
   // Eski havola (`?view=map`) — xarita endi alohida sahifa.
   const [searchParams] = useSearchParams();
@@ -92,7 +115,11 @@ export function OperationsLogisticsPage() {
     <PageHeader
       title={t(`${L}.title`)}
       description={t(`${D}.description`)}
-      meta={data ? t(`${L}.refreshedAt`, { time: formatDateTime(data.refreshedAt) }) : null}
+      meta={
+        data
+          ? t(`${L}.refreshedAt`, { time: formatDateTime(data.refreshedAt) })
+          : null
+      }
       action={
         <div className="flex gap-2">
           <Button asChild variant="outline">
@@ -131,24 +158,38 @@ export function OperationsLogisticsPage() {
   const openRow = rows.find((r) => r.driver.workerId === openDriverId) ?? null;
   const stateEta = (s: DriverDeskState) =>
     s.order && (s.key === "pickupRoad" || s.key === "deliveryRoad")
-      ? etaByOrder.get(s.order.id) ?? null
+      ? (etaByOrder.get(s.order.id) ?? null)
       : null;
 
   return (
     <div className="space-y-5">
       {header}
-      <AttentionCard
-        report={data}
-        onAssign={setAssignTarget}
-        onOpenDriver={setOpenDriverId}
-      />
-      <DriversCard
-        report={data}
-        rows={rows}
-        stateEta={stateEta}
-        onOpen={setOpenDriverId}
-      />
-      <QueueCard report={data} now={now} onAssign={setAssignTarget} />
+      {/*
+        Kompyuterda IKKI ustun: chapda asosiy savol — haydovchilar (sahifa
+        ochilishi bilan ko'rinadi), o'ngda tor ustunda muammolar va navbat.
+        Telefonda ustma-ust: muammolar → haydovchilar → navbat (DOM tartibi).
+        Ilgari uchta keng karta ketma-ket turib, jadval pastga tushib ketardi.
+      */}
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="min-w-0 xl:col-start-2 xl:row-start-1">
+          <AttentionCard
+            report={data}
+            onAssign={setAssignTarget}
+            onOpenDriver={setOpenDriverId}
+          />
+        </div>
+        <div className="min-w-0 xl:col-start-1 xl:row-span-2 xl:row-start-1">
+          <DriversCard
+            report={data}
+            rows={rows}
+            stateEta={stateEta}
+            onOpen={setOpenDriverId}
+          />
+        </div>
+        <div className="min-w-0 xl:col-start-2 xl:row-start-2">
+          <QueueCard report={data} now={now} onAssign={setAssignTarget} />
+        </div>
+      </div>
 
       <DriverDetailSheet
         driver={openRow?.driver ?? null}
@@ -171,7 +212,7 @@ export function OperationsLogisticsPage() {
 
 // ────────────────────────────── 1. Nima joyida emas ──────────────────────────────
 
-const ATTENTION_VISIBLE = 5;
+const ATTENTION_VISIBLE = 4;
 
 /**
  * Xulosa — JUMLA emas, AMAL ro'yxati: har band nima bo'lganini aytadi va
@@ -194,11 +235,15 @@ function AttentionCard({
 
   if (items.length === 0) {
     return (
-      <Card className="flex items-center gap-3 px-4 py-3.5">
-        <CheckCircle2 className="size-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+      <Card className="flex items-center gap-3 px-4 py-4">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10">
+          <CheckCircle2 className="size-5 text-emerald-600 dark:text-emerald-400" />
+        </span>
         <div>
           <p className="text-sm font-medium">{t(`${D}.attention.allClear`)}</p>
-          <p className="text-xs text-muted-foreground">{t(`${D}.attention.allClearHint`)}</p>
+          <p className="text-xs text-muted-foreground">
+            {t(`${D}.attention.allClearHint`)}
+          </p>
         </div>
       </Card>
     );
@@ -207,10 +252,17 @@ function AttentionCard({
   const visible = expanded ? items : items.slice(0, ATTENTION_VISIBLE);
   return (
     <Card className="overflow-hidden">
-      <div className="border-b border-border px-4 py-3">
-        <p className="text-sm font-semibold">{t(`${D}.attention.title`, { count: items.length })}</p>
-      </div>
-      <ul className="divide-y divide-border">
+      <SectionHeader
+        icon={AlertTriangle}
+        tone={
+          items.some((e) => e.type !== "item" || e.item.severity === "bad")
+            ? "bad"
+            : "warn"
+        }
+        title={t(`${D}.attention.heading`)}
+        count={items.length}
+      />
+      <ul className="space-y-2 bg-muted/40 p-3">
         {visible.map((entry, i) =>
           entry.type === "item" ? (
             <AttentionRow
@@ -222,7 +274,11 @@ function AttentionCard({
               onOpenDriver={onOpenDriver}
             />
           ) : (
-            <GroupRow key={`${entry.type}-${i}`} entry={entry} onOpenDriver={onOpenDriver} />
+            <GroupRow
+              key={`${entry.type}-${i}`}
+              entry={entry}
+              onOpenDriver={onOpenDriver}
+            />
           ),
         )}
       </ul>
@@ -234,7 +290,9 @@ function AttentionCard({
         >
           {expanded
             ? t(`${D}.attention.less`)
-            : t(`${D}.attention.more`, { count: items.length - ATTENTION_VISIBLE })}
+            : t(`${D}.attention.more`, {
+                count: items.length - ATTENTION_VISIBLE,
+              })}
         </button>
       ) : null}
     </Card>
@@ -258,53 +316,119 @@ function AttentionRow({
   const order = findOrder(report, item.orderId);
   const actions = attentionActions(item);
   return (
-    <li className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center">
-      <div className="flex min-w-0 flex-1 items-start gap-2.5">
-        <ToneDot tone={item.severity} className="mt-1.5" />
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium">{text.title}</p>
-          <p className="text-xs text-muted-foreground">{text.detail}</p>
-        </div>
-      </div>
-      <div className="flex shrink-0 gap-2 pl-4.5 sm:pl-0">
-        {actions.map((a) => {
-          if (a === "call") {
-            return item.driverPhone ? (
-              <Button key={a} asChild size="sm" variant="outline">
-                <a href={`tel:${item.driverPhone}`}>
-                  <Phone className="size-3.5" />
-                  {t(`${L}.attention.call`)}
-                </a>
-              </Button>
-            ) : null;
-          }
-          if (a === "open") {
-            return item.orderId ? (
-              <Button key={a} asChild size="sm" variant="outline">
-                <Link to={`/orders/${item.orderId}`}>{t(`${L}.attention.open`)}</Link>
-              </Button>
-            ) : null;
-          }
-          // Berish / boshqaga berish: buyurtma bo'lsa oyna, haydovchi bandi
-          // bo'lsa (masalan ishda yo'q odamda buyurtmalar) — uning paneli.
-          const label = a === "assign" ? t(`${D}.attention.assign`) : t(`${L}.attention.reassign`);
-          if (order) {
-            return (
-              <Button key={a} size="sm" variant="outline" onClick={() => onAssign(order)}>
-                {label}
-              </Button>
-            );
-          }
-          return item.driverId ? (
-            <Button key={a} size="sm" variant="outline" onClick={() => onOpenDriver(item.driverId!)}>
-              {label}
+    <AttentionTile
+      icon={ATTENTION_ICON[item.kind]}
+      tone={item.severity}
+      title={text.title}
+      detail={text.detail}
+    >
+      {actions.map((a) => {
+        if (a === "call") {
+          return item.driverPhone ? (
+            <Button key={a} asChild size="sm" variant="outline">
+              <a href={`tel:${item.driverPhone}`}>
+                <Phone className="size-3.5" />
+                {t(`${L}.attention.call`)}
+              </a>
             </Button>
           ) : null;
-        })}
+        }
+        if (a === "open") {
+          return item.orderId ? (
+            <Button key={a} asChild size="sm" variant="outline">
+              <Link to={`/orders/${item.orderId}`}>
+                {t(`${L}.attention.open`)}
+              </Link>
+            </Button>
+          ) : null;
+        }
+        // Berish / boshqaga berish: buyurtma bo'lsa oyna, haydovchi bandi
+        // bo'lsa (masalan ishda yo'q odamda buyurtmalar) — uning paneli.
+        const label =
+          a === "assign"
+            ? t(`${D}.attention.assign`)
+            : t(`${L}.attention.reassign`);
+        if (order) {
+          return (
+            <Button
+              key={a}
+              size="sm"
+              variant="outline"
+              onClick={() => onAssign(order)}
+            >
+              {label}
+            </Button>
+          );
+        }
+        return item.driverId ? (
+          <Button
+            key={a}
+            size="sm"
+            variant="outline"
+            onClick={() => onOpenDriver(item.driverId!)}
+          >
+            {label}
+          </Button>
+        ) : null;
+      })}
+    </AttentionTile>
+  );
+}
+
+/**
+ * Muammo kartasi — «Berilmagan» va haydovchi panelidagi buyurtma kartalari
+ * bilan BIR uslub: chapda turi belgisi (qizil — jiddiy, sariq — ogohlantirish),
+ * sarlavha va izoh, pastda chiziq ostida amallar.
+ */
+function AttentionTile({
+  icon: Icon,
+  tone,
+  title,
+  detail,
+  children,
+}: {
+  icon: LucideIcon;
+  tone: "bad" | "warn";
+  title: string;
+  detail: string;
+  children: ReactNode;
+}) {
+  return (
+    <li className="rounded-xl border border-border bg-card p-3 transition-shadow hover:shadow-sm">
+      <div className="flex gap-3">
+        <span
+          className={cn(
+            "flex size-9 shrink-0 items-center justify-center rounded-lg",
+            tone === "bad"
+              ? "bg-red-500/10 text-red-600 dark:text-red-400"
+              : "bg-amber-500/10 text-amber-700 dark:text-amber-300",
+          )}
+        >
+          <Icon className="size-4" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold leading-snug">{title}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{detail}</p>
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-border pt-3">
+        {children}
       </div>
     </li>
   );
 }
+
+/** Muammo turi belgisi — matnni o'qimasdan nima haqida ekani ko'rinsin. */
+const ATTENTION_ICON: Record<LogisticsAttentionItem["kind"], LucideIcon> = {
+  unassigned_overdue: Inbox,
+  absent_holds: UserX,
+  driver_overdue: Clock3,
+  stuck_en_route: Navigation,
+  stuck_in_van: Package,
+  stuck_handover: Warehouse,
+  signal_lost: WifiOff,
+  missing_coords: MapPinOff,
+};
 
 /** Guruhlangan band: kechikkan berilmaganlar yoki bir haydovchining kechikkanlari. */
 function GroupRow({
@@ -327,42 +451,44 @@ function GroupRow({
       ? t(`${D}.attention.queueOverdueHint`)
       : entry.orderNumbers.map((n) => `#${n}`).join(", ");
   return (
-    <li className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center">
-      <div className="flex min-w-0 flex-1 items-start gap-2.5">
-        <ToneDot tone="bad" className="mt-1.5" />
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium">{title}</p>
-          <p className="text-xs text-muted-foreground">{detail}</p>
-        </div>
-      </div>
-      <div className="flex shrink-0 gap-2 pl-4.5 sm:pl-0">
-        {entry.type === "queueOverdue" ? (
+    <AttentionTile
+      icon={entry.type === "queueOverdue" ? Inbox : Clock3}
+      tone="bad"
+      title={title}
+      detail={detail}
+    >
+      {entry.type === "queueOverdue" ? (
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() =>
+            document
+              .getElementById("logistics-queue")
+              ?.scrollIntoView({ behavior: "smooth" })
+          }
+        >
+          {t(`${D}.attention.show`)}
+        </Button>
+      ) : (
+        <>
           <Button
             size="sm"
             variant="outline"
-            onClick={() =>
-              document.getElementById("logistics-queue")?.scrollIntoView({ behavior: "smooth" })
-            }
+            onClick={() => onOpenDriver(entry.driverId)}
           >
-            {t(`${D}.attention.show`)}
+            {t(`${D}.attention.openDriver`)}
           </Button>
-        ) : (
-          <>
-            <Button size="sm" variant="outline" onClick={() => onOpenDriver(entry.driverId)}>
-              {t(`${D}.attention.openDriver`)}
+          {entry.driverPhone ? (
+            <Button asChild size="sm" variant="outline">
+              <a href={`tel:${entry.driverPhone}`}>
+                <Phone className="size-3.5" />
+                {t(`${L}.attention.call`)}
+              </a>
             </Button>
-            {entry.driverPhone ? (
-              <Button asChild size="sm" variant="outline">
-                <a href={`tel:${entry.driverPhone}`}>
-                  <Phone className="size-3.5" />
-                  {t(`${L}.attention.call`)}
-                </a>
-              </Button>
-            ) : null}
-          </>
-        )}
-      </div>
-    </li>
+          ) : null}
+        </>
+      )}
+    </AttentionTile>
   );
 }
 
@@ -393,165 +519,209 @@ function DriversCard({
 
   return (
     <Card className="overflow-hidden">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border px-4 py-3">
-        <p className="text-sm font-semibold">
-          {t(`${D}.drivers.title`)}
-          <span className="ml-2 font-normal text-muted-foreground">
-            {[
-              t(`${D}.drivers.working`, { count: working }),
-              off.length ? t(`${D}.drivers.off`, { count: off.length }) : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </span>
-        </p>
-        {p.planned > 0 ? (
-          <p className="text-xs text-muted-foreground">
-            {t(`${D}.progress`, { done: p.done, planned: p.planned })}
-          </p>
-        ) : null}
-      </div>
+      <SectionHeader
+        icon={Users}
+        title={t(`${D}.drivers.title`)}
+        subtitle={[
+          t(`${D}.drivers.working`, { count: working }),
+          off.length ? t(`${D}.drivers.off`, { count: off.length }) : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+        aside={
+          p.planned > 0 ? (
+            <div className="hidden w-44 space-y-1.5 sm:block">
+              <p className="text-right text-xs text-muted-foreground">
+                {t(`${D}.progress`, { done: p.done, planned: p.planned })}
+              </p>
+              <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full bg-primary"
+                  style={{ width: `${p.percent}%` }}
+                />
+              </div>
+            </div>
+          ) : null
+        }
+      />
 
       {rows.length === 0 ? (
         <p className="px-4 py-8 text-center text-sm text-muted-foreground">
-          {report.drivers.length ? t(`${D}.drivers.noneWorking`) : t(`${L}.noDrivers`)}
+          {report.drivers.length
+            ? t(`${D}.drivers.noneWorking`)
+            : t(`${L}.noDrivers`)}
         </p>
       ) : (
         <>
-        {/* Telefonda jadval sig'maydi — har haydovchi bitta blok. */}
-        <ul className="divide-y divide-border md:hidden">
-          {rows.map(({ driver: d, state }) => {
-            const load = driverLoad(d);
-            return (
-              <li key={d.workerId}>
-                <button
-                  type="button"
-                  onClick={() => onOpen(d.workerId)}
-                  className="flex w-full items-start gap-3 px-4 py-3 text-left active:bg-muted/40"
-                >
-                  <DriverAvatar name={d.workerName} muted={d.presence !== "working"} />
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <p className="truncate text-sm font-medium">{d.workerName}</p>
-                    <div className="flex items-start gap-2">
-                      <ToneDot tone={state.tone} className="mt-1.5" />
-                      <DeskStateText state={state} eta={stateEta(state)} />
-                    </div>
-                    {load.onHand || load.waiting ? (
-                      <p className="text-xs text-muted-foreground">
-                        {[
-                          load.onHand ? t(`${D}.drivers.onHand`, { count: load.onHand }) : null,
-                          load.waiting ? t(`${D}.drivers.waiting`, { count: load.waiting }) : null,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </p>
-                    ) : null}
-                  </div>
-                  <ChevronRight className="mt-2 size-4 shrink-0 text-muted-foreground" />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-        <Table className="hidden md:table">
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-[26%]">{t(`${D}.drivers.colDriver`)}</TableHead>
-              <TableHead>{t(`${D}.drivers.colNow`)}</TableHead>
-              <TableHead className="hidden w-[20%] md:table-cell">{t(`${D}.drivers.colLoad`)}</TableHead>
-              <TableHead className="w-28" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
+          {/* Telefonda jadval sig'maydi — har haydovchi bitta blok. */}
+          <ul className="divide-y divide-border md:hidden">
             {rows.map(({ driver: d, state }) => {
               const load = driverLoad(d);
               return (
-                <TableRow
-                  key={d.workerId}
-                  className="cursor-pointer"
-                  onClick={() => onOpen(d.workerId)}
-                >
-                  <TableCell>
-                    <div className="flex items-center gap-3">
-                      <DriverAvatar name={d.workerName} muted={d.presence !== "working"} />
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium">{d.workerName}</p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {subline(d)}
+                <li key={d.workerId}>
+                  <button
+                    type="button"
+                    onClick={() => onOpen(d.workerId)}
+                    className="flex w-full items-start gap-3 px-4 py-3 text-left active:bg-muted/40"
+                  >
+                    <DriverAvatar
+                      name={d.workerName}
+                      avatarUrl={d.avatarUrl}
+                      muted={d.presence !== "working"}
+                    />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="truncate text-sm font-medium">
+                        {d.workerName}
+                      </p>
+                      <div className="flex items-start gap-2">
+                        <ToneDot tone={state.tone} className="mt-1.5" />
+                        <DeskStateText state={state} eta={stateEta(state)} />
+                      </div>
+                      {load.delivery || load.pickup ? (
+                        <p className="text-xs text-muted-foreground">
+                          {[
+                            load.delivery
+                              ? t(`${D}.drivers.loadDelivery`, {
+                                  count: load.delivery,
+                                })
+                              : null,
+                            load.pickup
+                              ? t(`${D}.drivers.loadPickup`, {
+                                  count: load.pickup,
+                                })
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
                         </p>
-                      </div>
+                      ) : null}
                     </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-start gap-2.5">
-                      <ToneDot tone={state.tone} className="mt-1.5" />
-                      <DeskStateText state={state} eta={stateEta(state)} />
-                    </div>
-                  </TableCell>
-                  <TableCell className="hidden text-sm md:table-cell">
-                    {load.onHand || load.waiting || d.doneToday ? (
-                      <div className="space-y-0.5">
-                        {load.onHand ? <p>{t(`${D}.drivers.onHand`, { count: load.onHand })}</p> : null}
-                        {load.waiting ? (
-                          <p className="text-muted-foreground">
-                            {t(`${D}.drivers.waiting`, { count: load.waiting })}
+                    <ChevronRight className="mt-2 size-4 shrink-0 text-muted-foreground" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <Table className="hidden table-fixed md:table">
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-[260px]">
+                  {t(`${D}.drivers.colDriver`)}
+                </TableHead>
+                <TableHead>{t(`${D}.drivers.colNow`)}</TableHead>
+                <TableHead className="w-[104px]" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map(({ driver: d, state }) => {
+                const load = driverLoad(d);
+                return (
+                  <TableRow
+                    key={d.workerId}
+                    className="cursor-pointer"
+                    onClick={() => onOpen(d.workerId)}
+                  >
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        <DriverAvatar
+                          name={d.workerName}
+                          avatarUrl={d.avatarUrl}
+                          muted={d.presence !== "working"}
+                        />
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium">
+                            {d.workerName}
                           </p>
-                        ) : null}
-                        {d.doneToday ? (
-                          <p className="text-muted-foreground">
-                            {t(`${D}.drivers.doneToday`, { count: d.doneToday })}
+                          {/* Qo'lidagi ish — ism ostida: alohida ustun «Hozir» ni toraytirib,
+                            jumlani to'rt qatorga bo'lib yuborardi. */}
+                          <p className="truncate text-xs text-muted-foreground">
+                            {[
+                              load.delivery
+                                ? t(`${D}.drivers.loadDelivery`, {
+                                    count: load.delivery,
+                                  })
+                                : null,
+                              load.pickup
+                                ? t(`${D}.drivers.loadPickup`, {
+                                    count: load.pickup,
+                                  })
+                                : null,
+                              d.doneToday
+                                ? t(`${D}.drivers.doneToday`, {
+                                    count: d.doneToday,
+                                  })
+                                : null,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
                           </p>
-                        ) : null}
+                          {/* Ishda emaslarda sabab «Hozir» da allaqachon yozilgan — takrorlanmaydi. */}
+                          {d.presence === "working" && subline(d) ? (
+                            <p className="truncate text-xs text-muted-foreground/80">
+                              {subline(d)}
+                            </p>
+                          ) : null}
+                        </div>
                       </div>
-                    ) : (
-                      <span className="text-muted-foreground">—</span>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center justify-end gap-1">
-                      <Button
-                        asChild
-                        size="icon"
-                        variant="ghost"
-                        className="size-8"
-                        aria-label={t(`${D}.panel.map`)}
-                        title={t(`${D}.panel.map`)}
-                      >
-                        <Link
-                          to={`/operations/logistics/map?driver=${d.workerId}`}
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <MapIcon className="size-4" />
-                        </Link>
-                      </Button>
-                      {d.phone ? (
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-start gap-2.5">
+                        <ToneDot tone={state.tone} className="mt-1.5" />
+                        <DeskStateText state={state} eta={stateEta(state)} />
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center justify-end gap-1">
                         <Button
                           asChild
                           size="icon"
                           variant="ghost"
                           className="size-8"
-                          aria-label={t(`${L}.attention.call`)}
+                          aria-label={t(`${D}.panel.map`)}
+                          title={t(`${D}.panel.map`)}
                         >
-                          <a href={`tel:${d.phone}`} onClick={(e) => e.stopPropagation()}>
-                            <Phone className="size-4" />
-                          </a>
+                          <Link
+                            to={`/operations/logistics/map?driver=${d.workerId}`}
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <MapIcon className="size-4" />
+                          </Link>
                         </Button>
-                      ) : null}
-                      <ChevronRight className="size-4 text-muted-foreground" />
-                    </div>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+                        {d.phone ? (
+                          <Button
+                            asChild
+                            size="icon"
+                            variant="ghost"
+                            className="size-8"
+                            aria-label={t(`${L}.attention.call`)}
+                          >
+                            <a
+                              href={`tel:${d.phone}`}
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <Phone className="size-4" />
+                            </a>
+                          </Button>
+                        ) : null}
+                        <ChevronRight className="size-4 text-muted-foreground" />
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
         </>
       )}
 
       {off.length ? (
         <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
-          <span className="font-medium text-foreground/70">{t(`${D}.drivers.offDuty`)}:</span>{" "}
-          {off.map((d) => `${d.workerName} — ${presenceText(d).toLowerCase()}`).join(" · ")}
+          <span className="font-medium text-foreground/70">
+            {t(`${D}.drivers.offDuty`)}:
+          </span>{" "}
+          {off
+            .map((d) => `${d.workerName} — ${presenceText(d).toLowerCase()}`)
+            .join(" · ")}
         </p>
       ) : null}
     </Card>
@@ -575,65 +745,112 @@ function QueueCard({
 
   return (
     <Card id="logistics-queue" className="scroll-mt-4 overflow-hidden">
-      <div className="border-b border-border px-4 py-3">
-        <p className="text-sm font-semibold">
-          {t(`${D}.queue.title`)}
-          {rows.length ? <span className="ml-2 font-normal text-muted-foreground">{rows.length}</span> : null}
-        </p>
-      </div>
+      <SectionHeader
+        icon={Inbox}
+        title={t(`${D}.queue.title`)}
+        count={rows.length || undefined}
+      />
       {rows.length === 0 ? (
         <p className="flex items-center gap-2 px-4 py-4 text-sm text-muted-foreground">
           <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
           {t(`${D}.queue.empty`)}
         </p>
       ) : (
-        <ul className="divide-y divide-border">
+        // Paneldagi buyurtma kartalari bilan BIR uslub: chapda ish turi
+        // belgisi, belgili vaqt va manzil qatorlari, pastda tavsiya.
+        <ul className="space-y-2 bg-muted/40 p-3">
           {rows.map(({ order: o, suggestion }) => {
             const w = when(o, now);
+            const PhaseIcon = o.phase === "pickup" ? Inbox : Truck;
             return (
-              <li key={`${o.phase}-${o.id}`} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center">
-                <div className="flex min-w-0 flex-1 items-start gap-2.5">
-                  <ToneDot
-                    tone={o.late ? "bad" : o.isUrgent ? "warn" : "busy"}
-                    className="mt-1.5"
-                  />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <Link to={`/orders/${o.id}`} className="truncate text-sm font-medium hover:underline">
-                        #{o.orderNumber} · {o.customerName}
-                      </Link>
-                      <OrderBadges orderType={o.orderType} isUrgent={o.isUrgent} reason={null} />
+              <li
+                key={`${o.phase}-${o.id}`}
+                className="rounded-xl border border-border bg-card p-3 transition-shadow hover:shadow-sm"
+              >
+                <div className="flex gap-3">
+                  <span
+                    className={cn(
+                      "flex size-9 shrink-0 items-center justify-center rounded-lg",
+                      o.late
+                        ? "bg-red-500/10 text-red-600 dark:text-red-400"
+                        : PHASE_TONE[o.phase],
+                    )}
+                  >
+                    <PhaseIcon className="size-4" />
+                  </span>
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <Link
+                          to={`/orders/${o.id}`}
+                          className="block truncate text-sm font-semibold hover:underline"
+                        >
+                          #{o.orderNumber} · {o.customerName}
+                        </Link>
+                        <div className="mt-1">
+                          <PhaseBadge phase={o.phase} />
+                        </div>
+                      </div>
+                      <OrderBadges
+                        orderType={o.orderType}
+                        isUrgent={o.isUrgent}
+                        reason={null}
+                      />
                     </div>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {[
-                        o.phase === "pickup" ? t(`${L}.phasePickup`) : t(`${L}.phaseDelivery`),
-                        o.address,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
                     <p
                       className={cn(
-                        "text-xs",
-                        w.tone === "bad" ? "font-medium text-red-600 dark:text-red-400" : "text-muted-foreground",
+                        "flex items-center gap-1.5 text-xs",
+                        w.tone === "bad"
+                          ? "font-medium text-red-600 dark:text-red-400"
+                          : "text-muted-foreground",
                       )}
                     >
+                      <Clock3 className="size-3.5 shrink-0" />
                       {w.text}
                     </p>
+                    {o.address ? (
+                      <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                        <MapPin className="mt-px size-3.5 shrink-0" />
+                        <span className="line-clamp-2">{o.address}</span>
+                      </p>
+                    ) : null}
                   </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-3 pl-4.5 sm:pl-0">
+                <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
                   {suggestion ? (
-                    <p className="text-xs text-muted-foreground">
-                      {suggestion.distanceKm != null
-                        ? t(`${D}.queue.suggest`, {
-                            driver: suggestion.driver.workerName,
-                            km: suggestion.distanceKm.toLocaleString("ru-RU"),
-                          })
-                        : t(`${D}.queue.suggestFree`, { driver: suggestion.driver.workerName })}
-                    </p>
-                  ) : null}
-                  <Button size="sm" variant="outline" onClick={() => onAssign(o)}>
+                    <div className="flex min-w-0 items-center gap-2">
+                      <UserAvatar
+                        avatarUrl={suggestion.driver.avatarUrl}
+                        fullName={suggestion.driver.workerName}
+                        className="size-6 shrink-0"
+                        fallbackClassName="bg-primary/10 text-[10px] font-semibold text-primary"
+                      />
+                      <p className="min-w-0 truncate text-xs text-muted-foreground">
+                        {suggestion.distanceKm != null
+                          ? t(`${D}.queue.suggest`, {
+                              // Faqat ism — tor ustunda familiya masofani kesib qo'yardi.
+                              driver:
+                                suggestion.driver.workerName.split(/\s+/)[0] ??
+                                suggestion.driver.workerName,
+                              km: suggestion.distanceKm.toLocaleString("ru-RU"),
+                            })
+                          : t(`${D}.queue.suggestFree`, {
+                              driver:
+                                suggestion.driver.workerName.split(/\s+/)[0] ??
+                                suggestion.driver.workerName,
+                            })}
+                      </p>
+                    </div>
+                  ) : (
+                    <span />
+                  )}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 shrink-0 gap-1.5"
+                    onClick={() => onAssign(o)}
+                  >
+                    <UserPlus className="size-3.5" />
                     {t(`${D}.queue.give`)}
                   </Button>
                 </div>
@@ -643,5 +860,56 @@ function QueueCard({
         </ul>
       )}
     </Card>
+  );
+}
+
+/**
+ * Bo'lim sarlavhasi — uchala kartada BIR XIL: belgi o'rami, nom, son
+ * belgisi va ixtiyoriy o'ng qism. Rang faqat muammo bo'lsa (belgi o'rami).
+ */
+function SectionHeader({
+  icon: Icon,
+  title,
+  subtitle,
+  count,
+  tone,
+  aside,
+}: {
+  icon: LucideIcon;
+  title: string;
+  subtitle?: string;
+  count?: number;
+  tone?: "bad" | "warn";
+  aside?: ReactNode;
+}) {
+  return (
+    <div className="flex items-center gap-3 border-b border-border px-4 py-3">
+      <span
+        className={cn(
+          "flex size-8 shrink-0 items-center justify-center rounded-lg",
+          tone === "bad"
+            ? "bg-red-500/10 text-red-600 dark:text-red-400"
+            : tone === "warn"
+              ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
+              : "bg-muted text-muted-foreground",
+        )}
+      >
+        <Icon className="size-4" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="flex items-center gap-2 text-sm font-semibold">
+          <span className="truncate">{title}</span>
+          {count != null ? (
+            <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
+              {count}
+            </span>
+          ) : null}
+        </p>
+        {subtitle ? (
+          <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
+        ) : null}
+      </div>
+      {aside}
+    </div>
   );
 }

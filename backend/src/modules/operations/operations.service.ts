@@ -82,7 +82,7 @@ export class OperationsService {
       this.userRepo.find({
         where: { companyId, role: UserRole.DRIVER, isActive: true },
         order: { fullName: 'ASC' },
-        select: ['id', 'fullName', 'phone', 'isActive'],
+        select: ['id', 'fullName', 'phone', 'isActive', 'avatarUrl'],
       }),
       this.orderRepo.manager.findOne(Company, {
         where: { id: companyId },
@@ -356,6 +356,7 @@ export class OperationsService {
         workerId: d.id,
         workerName: d.fullName,
         phone: d.phone,
+        avatarUrl: d.avatarUrl ?? null,
         presence,
         presenceSource: source,
         checkedInAt: record?.checkInAt?.toISOString() ?? null,

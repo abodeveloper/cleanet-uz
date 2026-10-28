@@ -16,13 +16,6 @@ import { useTranslation, useFormatDate } from "@/i18n";
 export const L = "operations.logistics";
 export const D = "operations.logistics.desk";
 
-export function initials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return "?";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0] ?? ""}${parts[1][0] ?? ""}`.toUpperCase();
-}
-
 /** «2 soat 10 daqiqa» — sutkadan oshsa kun bilan. */
 export function useDuration() {
   const { t } = useTranslation();
@@ -100,3 +93,9 @@ export function useDriverSubline() {
     return "";
   };
 }
+
+/** Ish turi rangi — `PhaseBadge` va karta belgisi bir xil. */
+export const PHASE_TONE = {
+  pickup: "bg-sky-500/10 text-sky-700 dark:text-sky-300",
+  delivery: "bg-violet-500/10 text-violet-700 dark:text-violet-300",
+} as const;
