@@ -49,6 +49,7 @@ import {
 } from '../driver-tracking/driver-duty';
 import { NotificationCategory, UserRole } from '../../common/enums';
 import { DriverRouteService } from '../orders/driver-route.service';
+import { loadOrInferTripState } from '../orders/trip-state.query';
 import { OrderDeliveryService } from '../orders/order-delivery.service';
 import { OrderIntakeService } from '../orders/order-intake.service';
 import {
@@ -146,7 +147,7 @@ export class OrderDispatchService {
    */
   async myDuty(user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
-    const [duty, company, me] = await Promise.all([
+    const [found, company, me, trip] = await Promise.all([
       todayDriverDuty(this.dataSource.manager, user.userId),
       this.dataSource.getRepository(Company).findOne({
         where: { id: companyId },
@@ -156,7 +157,22 @@ export class OrderDispatchService {
         where: { id: user.userId, companyId },
         select: ['id', 'role', 'attendanceSchedule'],
       }),
+      loadOrInferTripState(this.dataSource.manager, companyId, user.userId),
     ]);
+    // Safarda turgan, lekin ish kuni yozuvi yo'q (funksiyadan oldin yo'lga
+    // chiqqan yoki yozilmay qolgan) — ish kuni safar boshidan tiklanadi.
+    // Aks holda ekranda «Safarda» va «Ish kuningiz boshlanmagan» yonma-yon
+    // turardi.
+    const duty =
+      trip && (!found || found.endedAt)
+        ? await startDriverDuty(
+            this.dataSource.manager,
+            companyId,
+            user.userId,
+            found ? new Date() : trip.startedAt,
+            'trip',
+          )
+        : found;
     return {
       startedAt: duty?.startedAt?.toISOString() ?? null,
       endedAt: duty?.endedAt?.toISOString() ?? null,

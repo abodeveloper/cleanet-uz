@@ -198,3 +198,20 @@ describe('avtomatik taqsimlash chegaralari', () => {
     expect(rebalanceWorth(opt({ driverId: 'a', skip: 'off' }), opt({ driverId: 'b' }))).toBe(true);
   });
 });
+
+describe('ish kuni — ishlayotgan haydovchi «boshlanmagan» bo‘lib turmaydi', () => {
+  const read = (p: string) => readFileSync(join(__dirname, '../../modules', p), 'utf8');
+  it('yo‘lga chiqish va mashinani o‘zi olish ish kunini ochadi', () => {
+    expect(read('orders/driver-trip.service.ts')).toMatch(
+      /ensureStarted[\s\S]{0,400}startDriverDuty\([^;]{0,80}'trip'\)/,
+    );
+    const vehicles = read('driver-tracking/vehicle-assignment.service.ts');
+    expect(vehicles.match(/startDriverDuty\([^;]{0,80}'vehicle'\)/g)?.length).toBe(2);
+  });
+
+  it('safarda turib yozuvi yo‘q ish kuni o‘qishda tiklanadi', () => {
+    const src = read('dispatch/order-dispatch.service.ts');
+    expect(src).toMatch(/loadOrInferTripState\(/);
+    expect(src).toMatch(/trip && \(!found \|\| found\.endedAt\)/);
+  });
+});

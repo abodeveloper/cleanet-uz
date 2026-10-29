@@ -299,6 +299,8 @@ export function usePickMyVehicle() {
     onSuccess: (data) => {
       qc.setQueryData(MY_VEHICLE_KEY, data);
       qc.invalidateQueries({ queryKey: ['driver-tracking'] });
+      // Mashinani o'zi oldi — server ish kunini ochdi.
+      qc.invalidateQueries({ queryKey: ['orders', 'driver-duty'] });
     },
     onError: appToast.fromError,
   });
@@ -338,6 +340,7 @@ export function useDecideVehicleRequest() {
       }),
     onSuccess: (_d, v) => {
       qc.invalidateQueries({ queryKey: ['driver-tracking'] });
+      qc.invalidateQueries({ queryKey: ['orders', 'driver-duty'] });
       appToast.success(v.approve ? 'vehicles.handover.approvedToast' : 'vehicles.handover.rejectedToast');
     },
     onError: appToast.fromError,

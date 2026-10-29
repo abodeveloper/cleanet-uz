@@ -5,6 +5,7 @@ import { dispatchApi } from '../api/dispatch.api';
 import type { DispatchLeg, DriverReturnReason } from '../types';
 
 const KEY = ['dispatch'] as const;
+const DUTY_KEY = [...queryKeys.orders.all, 'driver-duty'] as const;
 
 /** Buyurtma ro'yxatlari, vazifalar va logistika taxtasi — taqsimlashdan keyin. */
 function invalidateWork(qc: ReturnType<typeof useQueryClient>) {
@@ -57,7 +58,9 @@ export function useReturnRequest() {
 /** Haydovchining bugungi ish kuni. */
 export function useMyDuty(enabled = true) {
   return useQuery({
-    queryKey: [...KEY, 'duty'],
+    // Buyurtmalar kaliti ostida: yo'lga chiqish va boshqa ish amallari ish
+    // kunini serverda o'zi ochadi — `invalidateWork` qatorni darrov yangilasin.
+    queryKey: DUTY_KEY,
     queryFn: dispatchApi.myDuty,
     enabled,
     refetchInterval: 60_000,
@@ -71,7 +74,7 @@ export function useDutyAction() {
     mutationFn: (action: 'start' | 'end') =>
       action === 'start' ? dispatchApi.startDuty() : dispatchApi.endDuty(),
     onSuccess: (duty, action) => {
-      qc.setQueryData([...KEY, 'duty'], duty);
+      qc.setQueryData(DUTY_KEY, duty);
       invalidateWork(qc);
       // Ish tugadi — mashina navbati va safar ham yopildi (safar
       // `orders` kaliti ostida, `invalidateWork` yangilaydi).

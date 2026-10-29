@@ -6,6 +6,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { startDriverDuty } from './driver-duty';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   DataSource,
@@ -312,6 +313,8 @@ export class VehicleAssignmentService {
         source: 'self',
         check: presence,
       });
+      // Mashinani o'zi oldi — ish boshladi (davomat/tugma kutilmaydi).
+      await startDriverDuty(m, companyId, userId, new Date(), 'vehicle');
       await this.markAnswered(m, companyId, userId);
       // Mashina meniki bo'ldi — boshqa mashinaga yuborgan so'rovim ma'nosiz.
       await m.update(
@@ -563,6 +566,8 @@ export class VehicleAssignmentService {
           check: { status: req.presence, distanceM: req.distanceM },
         },
       );
+      // So'rovni haydovchining o'zi yuborgan — mashina unga o'tdi, ish boshladi.
+      await startDriverDuty(m, companyId, req.requesterId, now, 'vehicle');
       await m.update(
         VehicleHandoverRequest,
         { id },

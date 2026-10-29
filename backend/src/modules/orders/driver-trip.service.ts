@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { startDriverDuty } from '../driver-tracking/driver-duty';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, IsNull, Repository } from 'typeorm';
 import { DriverTrip } from '../../entities/driver-trip.entity';
@@ -56,6 +57,9 @@ export class DriverTripService {
    */
   async ensureStarted(manager: EntityManager, companyId: string, driverId: string) {
     const now = new Date();
+    // Yo'lga chiqqan odam ishda — ish kuni o'zi ochiladi (yopilgan bo'lsa
+    // qayta ochiladi: «Ishni tugatish» dan keyin yana mijozga yo'l oldi).
+    await startDriverDuty(manager, companyId, driverId, now, 'trip');
     const state = await loadTripState(manager, companyId, driverId, now);
     if (state) {
       // Yo'lga chiqdi — to'xtash (yoqilg'i, tushlik …) o'zi tugaydi.

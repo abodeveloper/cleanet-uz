@@ -1,7 +1,12 @@
 import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
-/** Kim/nima ochdi yoki yopdi: haydovchining o'z tugmasi yoki davomat. */
-export const DRIVER_DUTY_SOURCES = ['button', 'attendance'] as const;
+/**
+ * Kim/nima ochdi yoki yopdi: haydovchining o'z tugmasi, davomat, yoki
+ * haydovchining O'ZI qilgan ish amali — yo'lga chiqdi (`trip`), mashinani
+ * o'zi oldi (`vehicle`). Ish qilayotgan odam «ish kuni boshlanmagan» bo'lib
+ * turmasin (productionda safardagi haydovchi shunday ko'ringan).
+ */
+export const DRIVER_DUTY_SOURCES = ['button', 'attendance', 'trip', 'vehicle'] as const;
 export type DriverDutySource = (typeof DRIVER_DUTY_SOURCES)[number];
 
 /**

@@ -2258,6 +2258,16 @@ poygasi edi, xabar BARCHA haydovchilarga ketardi, yetkazish navbati esa jim.
   hali yo'q) oddiy tugma. «Ishni tugatish» = «Ishdan ketdim» oqibati: safar
   va mashina navbati yopiladi. Ekranda «Bugungi ishim» kartasining birinchi
   qatori (`DriverDutyRow`, web va mobil), boshlanmagan holat asosiy tugma.
+  **Ishlayotgan odam «boshlanmagan» bo'lib TURMAYDI** (productionda safardagi
+  haydovchi «Ish kuningiz hali boshlanmagan» va «Safarda · 20:38 dan beri»
+  bilan yonma-yon ko'ringan). Haydovchining O'ZI qilgan ish amali ish kunini
+  ochadi: yo'lga chiqish (`DriverTripService.ensureStarted` → `'trip'`),
+  mashinani o'zi olish yoki uning so'rovi tasdiqlanishi (`'vehicle'`).
+  Rahbar biriktirgan yoki kechadan qolgan mashina — OCHMAYDI (bu uning
+  amali emas). Yozuvi yo'q, lekin safarda turgan haydovchida
+  `myDuty` ish kunini safar boshidan TIKLAYDI (`loadOrInferTripState`).
+  Ekranda kalit buyurtmalar ostida (`['orders','driver-duty']`) — ish
+  amalidan keyin qator darrov yangilanadi.
 - **«Hali kelmagan» ≠ «kelmadi»** (`isAwayFromWork`, `driverWorkStartMinute`,
   `DRIVER_ABSENT_AFTER_MINUTES` = 60 — taxta va avtomatik qaytarish BIR qoida).
   Ish boshlanishi davomat jadvalidan (shaxsiy jadval ustun), davomatsiz —
