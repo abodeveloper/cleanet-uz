@@ -70,7 +70,8 @@ export type LogisticsAttentionKind =
   | 'signal_lost'
   | 'pause_overrun'
   | 'missing_coords'
-  | 'return_request';
+  | 'return_request'
+  | 'pickup_imbalance';
 
 export type LogisticsAttentionItem = {
   kind: LogisticsAttentionKind;
@@ -91,10 +92,12 @@ export type LogisticsAttentionItem = {
   requestId?: string;
   returnReason?: string | null;
   returnNote?: string | null;
+  /** `pickup_imbalance`: ishda va bo'sh turgan haydovchilar. */
+  idleDrivers?: string[];
 };
 
 export type DriverPresence = 'working' | 'left' | 'off';
-export type DriverPresenceSource = 'attendance' | 'vehicle' | 'activity' | 'orders' | 'trip';
+export type DriverPresenceSource = 'attendance' | 'vehicle' | 'activity' | 'orders' | 'trip' | 'duty';
 
 export type LogisticsDriverSteps = {
   pickupAssigned: number;
@@ -162,6 +165,20 @@ export type LogisticsDriver = {
   };
 };
 
+/** `short` — yetmaydi, `enough` — yetadi, `surplus` — ortiqcha, `idle` — ish yo'q, `closed` — kun tugayapti. */
+export type LogisticsDemand = {
+  status: 'short' | 'enough' | 'surplus' | 'idle' | 'closed';
+  stops: number;
+  minutesPerStop: number;
+  fromData: boolean;
+  minutesLeft: number;
+  dayEnd: string;
+  needed: number | null;
+  onDuty: number;
+  missing: number;
+  callable: number;
+};
+
 export type LogisticsReport = {
   summary: {
     attendanceEnabled: boolean;
@@ -191,6 +208,8 @@ export type LogisticsReport = {
   limits: { inVanMinutes: number; handoverMinutes: number; signalMinutes: number };
   /** «Diqqat talab qiladi» — server qoidasi (`logistics-rules.ts`). */
   attention: LogisticsAttentionItem[];
+  /** Nechta haydovchi kerak — server qoidasi (`driverDemand`). Eski serverda yo'q. */
+  demand?: LogisticsDemand;
   drivers: LogisticsDriver[];
   unassigned: {
     pickup: LogisticsOrderCard[];

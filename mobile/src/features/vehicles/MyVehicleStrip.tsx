@@ -23,7 +23,14 @@ import { VehiclePickSheet } from './VehiclePickSheet';
  * (`children` — `DriverTripBar embedded`) ostida; so'rovlar eng pastda va
  * doim ochiq (javob kutadi). Korxonada mashina bo'lmasa faqat safar qoladi.
  */
-export function MyVehicleStrip({ children }: { children?: ReactNode }) {
+export function MyVehicleStrip({
+  children,
+  header,
+}: {
+  children?: ReactNode;
+  /** Eng tepadagi qator — haydovchining ish kuni (`DriverDutyRow`). */
+  header?: ReactNode;
+}) {
   const { t } = useTranslation();
   const colors = useThemeColors();
   const { data } = useMyVehicle(true);
@@ -47,11 +54,12 @@ export function MyVehicleStrip({ children }: { children?: ReactNode }) {
   const outgoing = data?.outgoing ?? null;
   const incoming = data?.incoming ?? [];
   // Ko'rsatadigan hech narsa yo'q — bo'sh chegarali karta chizilmasin.
-  if (!hasVehicles && !children && !outgoing && incoming.length === 0) return null;
+  if (!header && !hasVehicles && !children && !outgoing && incoming.length === 0) return null;
 
   return (
     <>
       <Card padded={false} elevated={false} className="overflow-hidden">
+        {header}
         {hasVehicles ? (
           current ? (
             <Pressable

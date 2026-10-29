@@ -10,6 +10,7 @@ export type {
   LogisticsDriverSteps,
   DriverPresence,
   LogisticsAttentionItem,
+  LogisticsDemand,
 } from './api/operations.api';
 export {
   attentionActions,
@@ -18,6 +19,7 @@ export {
   canHandOff,
   canMoveTo,
   attentionText,
+  demandText,
   driverPresenceLabel,
   driverNow,
   driverRoute,

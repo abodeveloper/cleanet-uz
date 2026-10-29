@@ -21,8 +21,19 @@ export interface DispatchRules {
   /** Avtomatik taqsimlash shu oraliqda ishlaydi (Toshkent, `HH:MM`). */
   from: string;
   to: string;
-  /** Bir haydovchida bir vaqtda ko'pi bilan shuncha ochiq buyurtma (0 — cheksiz). */
-  maxOpen: number;
+  /**
+   * Olib kelish: tizim haydovchiga OLDINDA (hali mashinaga olinmagan)
+   * ko'pi bilan shuncha buyurtma beradi; biri olinishi bilan keyingisini
+   * qo'shadi. Hammasini ertalab bitta haydovchiga to'kib yubormaslik uchun.
+   */
+  pickupAhead: number;
+  /**
+   * Yetkazish: bir safarga (sexdan bir yuklashga) ko'pi bilan shuncha.
+   * Bu MAKSIMUM, kvota emas — haydovchi kamroq yuklashi mumkin, yuklamagani
+   * navbatga qaytadi. Mashina sig'imi tizimga noma'lum, shuning uchun
+   * taxmin qilinmaydi.
+   */
+  deliveryPerTrip: number;
 }
 
 export type StoredDispatchRules = Partial<DispatchRules>;
@@ -31,10 +42,12 @@ export const DEFAULT_DISPATCH_RULES: DispatchRules = {
   mode: 'manual',
   from: '09:00',
   to: '19:00',
-  maxOpen: 0,
+  pickupAhead: 4,
+  deliveryPerTrip: 5,
 };
 
-export const DISPATCH_MAX_OPEN_LIMIT = 50;
+export const DISPATCH_PICKUP_AHEAD_LIMIT = 20;
+export const DISPATCH_DELIVERY_PER_TRIP_LIMIT = 30;
 
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
@@ -49,13 +62,30 @@ export function resolveDispatchRules(raw: unknown): DispatchRules {
   if (hhmmMinutes(to) <= hhmmMinutes(from)) {
     to = hhmmMinutes(DEFAULT_DISPATCH_RULES.to) > hhmmMinutes(from) ? DEFAULT_DISPATCH_RULES.to : '23:59';
   }
-  const max = Math.round(Number(r.maxOpen));
+  // Eski `maxOpen` (bir vaqtdagi ochiq buyurtmalar) — o'rnini «oldinda»
+  // egalladi: saqlangan chegara bo'lsa shu qiymat olinadi.
+  const legacy = Math.round(Number(r.maxOpen));
   return {
     mode,
     from,
     to,
-    maxOpen: Number.isFinite(max) && max > 0 ? Math.min(max, DISPATCH_MAX_OPEN_LIMIT) : 0,
+    pickupAhead: clampCount(
+      r.pickupAhead ?? (Number.isFinite(legacy) && legacy > 0 ? legacy : undefined),
+      DEFAULT_DISPATCH_RULES.pickupAhead,
+      DISPATCH_PICKUP_AHEAD_LIMIT,
+    ),
+    deliveryPerTrip: clampCount(
+      r.deliveryPerTrip,
+      DEFAULT_DISPATCH_RULES.deliveryPerTrip,
+      DISPATCH_DELIVERY_PER_TRIP_LIMIT,
+    ),
   };
+}
+
+function clampCount(raw: unknown, fallback: number, max: number): number {
+  const n = Math.round(Number(raw));
+  if (raw == null || !Number.isFinite(n) || n < 1) return fallback;
+  return Math.min(n, max);
 }
 
 function hhmmMinutes(v: string): number {
@@ -136,8 +166,10 @@ export const TRANSFER_REQUEST_TTL_MINUTES = 15;
 /** Haydovchi nega nomzod EMAS. */
 export const DRIVER_SKIP_REASONS = [
   'off', // bugun ishda emas yoki ishdan ketgan
+  'not_started', // ishlayapti, lekin «Ishni boshlash» ni bosmagan
   'declined', // shu buyurtmani qaytargan
-  'max_open', // ochiq buyurtmalari chegarada
+  'pickup_full', // oldinda «oldinda N ta» olib kelish bor
+  'trip_full', // bu safarga «ko'pi bilan M ta» yetkazish berilgan
   'van_full', // «Mashina to'la» — sexga qaytguncha olib kelish berilmaydi
   'returning', // ish kuni tugadi — sexga qaytyapti
   'not_ready', // ish haqi rejasi tasdiqlanmagan / ishni boshlay olmaydi
@@ -218,4 +250,67 @@ export function pickDriver(
   const fits = eligible.filter((o) => o.newLate === 0 && o.extraMinutes != null);
   if (fits.length === 0) return { block: 'late' };
   return { driverId: rankDriverOptions(fits)[0].driverId };
+}
+
+// ===== Haydovchi yuki — avtomatik taqsimlash chegaralari =====
+
+/** Haydovchining hozirgi ishi tur bo'yicha. */
+export interface DriverLoad {
+  /** Olib kelish: tayinlangan, hali mashinaga olinmagan. */
+  pickupsAhead: number;
+  /** Yetkazish: tayinlangan, gilami hali sexda (yuklanmagan). */
+  deliveriesHeld: number;
+}
+
+/**
+ * Tizim bu haydovchiga shu turdagi buyurtmani yana bera oladimi. Faqat
+ * AVTOMATIK taqsimlashda — dispetcher ataylab ko'proq bera oladi.
+ */
+export function capacitySkip(
+  leg: RouteLeg,
+  load: DriverLoad,
+  rules: Pick<DispatchRules, 'pickupAhead' | 'deliveryPerTrip'>,
+): 'pickup_full' | 'trip_full' | null {
+  if (leg === 'pickup') return load.pickupsAhead >= rules.pickupAhead ? 'pickup_full' : null;
+  return load.deliveriesHeld >= rules.deliveryPerTrip ? 'trip_full' : null;
+}
+
+/**
+ * Sexdan yuklash tugagani shuncha daqiqa o'tgach hisoblanadi — haydovchi
+ * buyurtmalarni birin-ketin topshirib oladi, oradagi daqiqalar «tashlab
+ * ketdi» emas.
+ */
+export const DISPATCH_LOAD_GRACE_MINUTES = 10;
+
+/**
+ * Tizim bergan yetkazish yuklanmay QOLDI: shu buyurtma berilgandan KEYIN
+ * haydovchi sexdan boshqa buyurtmalarni olib ketgan (yuklash bo'ldi) va
+ * shundan beri `DISPATCH_LOAD_GRACE_MINUTES` o'tdi, bu esa hamon javonda.
+ * Mashina to'lgan yoki haydovchi ataylab kamroq olgan — ikkalasida ham
+ * buyurtma navbatga qaytadi va boshqaga beriladi.
+ */
+export function leftAtWorkshop(
+  assignedAt: Date | null,
+  lastLoadAt: Date | null,
+  now: Date,
+): boolean {
+  if (!assignedAt || !lastLoadAt) return false;
+  if (lastLoadAt.getTime() <= assignedAt.getTime()) return false;
+  return now.getTime() - lastLoadAt.getTime() >= DISPATCH_LOAD_GRACE_MINUTES * 60_000;
+}
+
+/** Yangi kelgan haydovchiga o'tkazish shundan katta yutuqda (daqiqa ball). */
+export const DISPATCH_REBALANCE_MARGIN_MINUTES = 15;
+
+/**
+ * Tizim bergan, hali yuklanmagan yetkazishni boshqa haydovchiga o'tkazish
+ * arziydimi: yangi nomzod kechiktirmaydi va balli sezilarli yaxshi. Kichik
+ * farqda ko'chirilmaydi — haydovchilarga «sizdan olindi / sizga berildi»
+ * xabari yog'ilib ketardi.
+ */
+export function rebalanceWorth(holder: DriverOption | undefined, best: DriverOption): boolean {
+  if (best.skip || best.newLate > 0 || best.extraMinutes == null) return false;
+  if (!holder || holder.skip) return true;
+  if (holder.newLate > best.newLate) return true;
+  return dispatchScore(holder) - dispatchScore(best) >= DISPATCH_REBALANCE_MARGIN_MINUTES;
 }

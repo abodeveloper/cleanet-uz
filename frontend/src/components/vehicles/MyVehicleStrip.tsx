@@ -49,7 +49,14 @@ const timeFmt = new Intl.DateTimeFormat("uz-UZ", {
  * va menga kelgan) eng pastda, javob kutadi — doim ochiq. Korxonada
  * mashina bo'lmasa faqat safar qoladi.
  */
-export function MyVehicleStrip({ children }: { children?: React.ReactNode }) {
+export function MyVehicleStrip({
+  children,
+  header,
+}: {
+  children?: React.ReactNode;
+  /** Eng tepadagi qator — haydovchining ish kuni (`DriverDutyRow`). */
+  header?: React.ReactNode;
+}) {
   const { t } = useTranslation();
   const { data } = useMyVehicle(true);
   const cancel = useCancelVehicleRequest();
@@ -62,11 +69,12 @@ export function MyVehicleStrip({ children }: { children?: React.ReactNode }) {
   const outgoing = data?.outgoing ?? null;
   const incoming = data?.incoming ?? [];
   // Ko'rsatadigan hech narsa yo'q — bo'sh chegarali karta chizilmasin.
-  if (!hasVehicles && !children && !outgoing && incoming.length === 0) return null;
+  if (!header && !hasVehicles && !children && !outgoing && incoming.length === 0) return null;
 
   return (
     <>
       <Card className="divide-y divide-border/60 overflow-hidden p-0">
+        {header}
         {hasVehicles ? (
           current ? (
             <button

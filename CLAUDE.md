@@ -2162,8 +2162,30 @@ poygasi edi, xabar BARCHA haydovchilarga ketardi, yetkazish navbati esa jim.
   faqat rahbar): `manual` (STANDART — bugungi xatti-harakat), `suggest`
   (tayinlash oynasida tavsiya), `auto` (tizim beradi). Avtomatikda soatlar
   (`from`/`to`, oraliqdan tashqarida navbat kutadi — erta tongda birinchi
-  kelgan haydovchiga hammasi tushmasin) va `maxOpen` (bir vaqtdagi ochiq
-  buyurtmalar, 0 — cheksiz; kunlik EMAS).
+  kelgan haydovchiga hammasi tushmasin) va IKKI chegara (`capacitySkip`,
+  faqat avtomatikda — tavsiyada dispetcher ataylab ko'proq beradi):
+  `pickupAhead` (4) — haydovchida hali mashinaga olinmagan olib kelishlar
+  («oldinda»), biri olinishi bilan keyingisi; `deliveryPerTrip` (5) — gilami
+  sexda turgan yetkazishlar («bir safarga»). Eski `maxOpen` o'qishda
+  `pickupAhead` bo'ladi (DTO uni qabul qiladi, e'tiborsiz). Mashina SIG'IMI
+  tizimga noma'lum — `deliveryPerTrip` MAKSIMUM, kvota emas.
+- **Sexda YUKLANMAGAN yetkazish navbatga qaytadi** (`releaseNotLoaded`,
+  sof `leftAtWorkshop`): tizim bergan (`auto`), sexdan berish boshlanmagan
+  buyurtma; haydovchi u berilgandan KEYIN sexdan boshqalarini olib ketgan
+  (`workshop_released_at`) va 10 daqiqa (`DISPATCH_LOAD_GRACE_MINUTES`)
+  o'tgan. Iz — `order_driver_returns.reason = 'not_loaded'`; `declinedBy`
+  uni faqat haydovchining safari yopilguncha hisobga oladi (keyingi
+  yuklashda sig'ishi mumkin). Navbat kartasida «… sexdan olmadi».
+- **Yangi kelgan haydovchiga o'tkazish** (`rebalance`, sof
+  `rebalanceWorth`): faqat YETKAZISH, faqat `auto`, gilam javonda va
+  buyurtma oxirgi ish kuni boshlanishidan OLDIN berilgan; ball
+  ≥ 15 daqiqa yaxshi va kechiktirmasa (har kichik farqda «sizdan olindi»
+  xabari yog'ilmasin). Olib kelish KO'CHIRILMAYDI (haydovchi mijozga
+  qo'ng'iroq qilgan bo'lishi mumkin) — taxtada `pickup_imbalance` tavsiyasi:
+  ishdagi haydovchida ≥ 3 ta kutayotgan olib kelish va boshqa ishdagi
+  haydovchi bo'sh (`PICKUP_IMBALANCE_MIN`), amal — haydovchi paneli.
+  Sozlama kartasi: har qoida qator (belgi, nom, bir qator izoh, o'ngda
+  − N +), ostida «Tizim kimga beradi» izohi.
 - **KIM BERGAN — qoidaning markazi** (`orders.pickup_assign_source` /
   `delivery_assign_source`: `manual` | `auto` | `claim`). Bo'sh + haydovchi
   bor = eski yozuv, DISPETCHERNIKI deb o'qiladi (`effectiveAssignSource` —
@@ -2224,7 +2246,57 @@ poygasi edi, xabar BARCHA haydovchilarga ketardi, yetkazish navbati esa jim.
   `near_deadline` — haydovchi qaytargan va vaqt bir soatdan kam qolgan:
   jim qayta berilmaydi). Berilganda dispetcherlik bildirishnomasi o'sha
   («Tayinlagan: Tizim (avtomatik taqsimlash)»).
-- **Mashina sig'imi** — bilinmaydi; hozircha faqat `maxOpen` va «mashina
+- **ISH KUNI — tizim faqat shunga beradi** (`driver_duty_days`, migratsiya
+  `1793040000000`, funksiyalar `driver-tracking/driver-duty.ts`,
+  `GET /dispatch/duty/me`, `POST …/duty/start|end`; Tookan/Onfleet «On
+  duty»). Avtomatik taqsimlash va tavsiya `isOnDuty` ni tekshiradi: ish
+  kunini boshlagan, davomatda kelgan yoki qo'lida gilam bor. Mashina olgani
+  yoki biror amal qilgani — taxmin: taxtada «ishda», lekin tizim bermaydi
+  (`not_started` — «Ishni boshlamagan»). Davomat yoqilgan korxonada «Ishga
+  keldim» ish kunini O'ZI ochadi, «Ishdan ketdim» — yopadi (ikki tugma
+  bo'lmasin); web'da tugma davomatga olib boradi, mobilda (belgilash ekrani
+  hali yo'q) oddiy tugma. «Ishni tugatish» = «Ishdan ketdim» oqibati: safar
+  va mashina navbati yopiladi. Ekranda «Bugungi ishim» kartasining birinchi
+  qatori (`DriverDutyRow`, web va mobil), boshlanmagan holat asosiy tugma.
+- **«Hali kelmagan» ≠ «kelmadi»** (`isAwayFromWork`, `driverWorkStartMinute`,
+  `DRIVER_ABSENT_AFTER_MINUTES` = 60 — taxta va avtomatik qaytarish BIR qoida).
+  Ish boshlanishi davomat jadvalidan (shaxsiy jadval ustun), davomatsiz —
+  taqsimlash soatidan. Undan bir soat o'tmaguncha «ishda yo'q odamda
+  buyurtma» muammosi chiqmaydi, qatorda kulrang «Hali kelmagan · ish 09:00
+  da» (`deskStateLabel`, web va mobil). Ilgari ertalab 07:30 da butun jamoa
+  qizil muammo edi.
+- **Qaytarish so'rovi SAQLANADI** (`order_return_requests`, migratsiya
+  `1793030000000`; buyurtmaga bitta ochiq). Taxtadagi «Muammolar» da
+  `return_request` — «Rad etish» (`POST /dispatch/return-requests/:id/reject`,
+  izoh bilan, haydovchiga `driver_return_rejected`) yoki «Boshqaga berish»
+  (oddiy tayinlash — buyurtma boshqasiga o'tgach so'rov o'zi tushadi: faqat
+  hali o'sha haydovchida va qo'lga olinmagani ko'rinadi). Ilgari so'rov
+  faqat bildirishnoma edi va yo'qolib ketardi.
+- Taxtada: sarlavhada taqsimlash usuli («Taqsimlash: Tavsiya», rahbarga
+  sozlamaga havola), navbat kartasida bugun kim qaytargani va nega
+  (`returned`), ishda emaslar — yig'ilgan «Ishda emas: N kishi» qatori.
+- **«Nechta haydovchi kerak»** (sof `driverDemand`, `isPendingStop`,
+  `stopCycleMinutes` — `operations/logistics-rules.ts`; taxta javobida
+  `demand`, web `DemandStrip`, mobil `DemandCard`, matn BITTA —
+  `logistics-board.ts` → `demandText`). Foydalanuvchi: ehtiyoj ISTALGAN
+  paytda ma'lum bo'lsin (buyurtma kun davomida ko'payadi), ish haqi asosan
+  buyurtma soniga — ortiqcha haydovchi xavotir EMAS (sokin ohang). Hisob:
+  bugungi (kechikkan, vaqtsiz) hali borilishi kerak bo'lgan manzillar ×
+  bitta manzil vaqti ÷ taqsimlash `to` gacha qolgan vaqt. Manzil vaqti
+  korxona TARIXIDAN — haydovchining bir kundagi ketma-ket ikki tashrifi
+  orasi (yo'l + turish), 30 kun, median, ≥ 10 namuna, aks holda 30 va
+  ekran «taxminan» deydi. Holat: `short` / `enough` / `surplus` / `idle` /
+  `closed` (qolgani < 30 daqiqa). Reja emas, SIGNAL — sig'im va tirbandlik
+  yo'q. Yetmasa dispetcherlarga `logistics_driver_shortage` (QAROR —
+  darajasiz; kalit kun + yetishmagan son: oshgandagina qayta;
+  chaqiradigan odam yo'q bo'lsa `_none` matni).
+  **«Haydovchilarni chaqirish»** (`POST /dispatch/call-drivers`,
+  `callDrivers`): ish kunini boshlamagan va KETMAGAN faol haydovchilarga
+  `logistics_drivers_called`; kimni chaqirishni tizim tanlamaydi — kim
+  chiqishini haydovchi hal qiladi. Korxonaga 15 daqiqada bir marta
+  (`notification_reminders` kaliti). «Haydovchi yetmayapti» gapi faqat
+  hisob `short` bo'lsa yoziladi.
+- **Mashina sig'imi** — bilinmaydi; hozircha `deliveryPerTrip` va «mashina
   to'la» signali. Gilam sonini mijoz tarixidan taxmin qilish — keyingi bosqich.
 
 Guardlar: `common/settings/dispatch-rules.spec.ts` (qoidalar + manba yozuvi),

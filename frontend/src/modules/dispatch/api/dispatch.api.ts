@@ -2,6 +2,7 @@ import { api } from '@/api';
 import type {
   DispatchLeg,
   DispatchRules,
+  DriverDuty,
   DriverReturnReason,
   DriverSuggestions,
   MyTransfers,
@@ -17,6 +18,13 @@ export const dispatchApi = {
     api
       .get<DriverSuggestions>(`/dispatch/orders/${orderId}/suggestions`, { params: { leg } })
       .then((r) => r.data),
+
+  myDuty: () => api.get<DriverDuty>('/dispatch/duty/me').then((r) => r.data),
+  startDuty: () => api.post<DriverDuty>('/dispatch/duty/start').then((r) => r.data),
+  /** «Haydovchilarni chaqirish» — ish kunini boshlamaganlarga xabar. */
+  callDrivers: () =>
+    api.post<{ called: number }>('/dispatch/call-drivers').then((r) => r.data),
+  endDuty: () => api.post<DriverDuty>('/dispatch/duty/end').then((r) => r.data),
 
   rejectReturnRequest: (id: string, note?: string) =>
     api.post<{ rejected: boolean }>(`/dispatch/return-requests/${id}/reject`, { note }).then((r) => r.data),

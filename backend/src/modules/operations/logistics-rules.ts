@@ -157,7 +157,7 @@ export function isTracked(t: DriverTaskStep): boolean {
 }
 
 export type DriverPresence = 'working' | 'left' | 'off';
-export type PresenceSource = 'attendance' | 'vehicle' | 'activity' | 'orders' | 'trip';
+export type PresenceSource = 'attendance' | 'vehicle' | 'activity' | 'orders' | 'trip' | 'duty';
 
 /**
  * Haydovchi BUGUN ishdami. Taxmin emas — faqat bazadagi fakt:
@@ -183,8 +183,15 @@ export function driverPresence(input: {
   dayEndedAt?: Date | null;
   /** Bugungi oxirgi amali. */
   lastActivityAt?: Date | null;
+  /**
+   * Ish kuni («Ishni boshlash» / davomat, `driver_duty_days`). Eng aniq
+   * fakt: haydovchi o'zi aytgan. Yopilgan bo'lsa — «ketdi».
+   */
+  dutyStartedAt?: Date | null;
+  dutyEndedAt?: Date | null;
 }): { presence: DriverPresence; source: PresenceSource | null } {
   if (input.onHand > 0) return { presence: 'working', source: 'orders' };
+  if (input.dutyEndedAt) return { presence: 'left', source: 'duty' };
   if (input.checkedInAt && input.checkedOutAt) {
     return { presence: 'left', source: 'attendance' };
   }
@@ -196,6 +203,7 @@ export function driverPresence(input: {
   ) {
     return { presence: 'left', source: 'trip' };
   }
+  if (input.dutyStartedAt) return { presence: 'working', source: 'duty' };
   if (input.checkedInAt) return { presence: 'working', source: 'attendance' };
   if (input.vehicleOpen) return { presence: 'working', source: 'vehicle' };
   if (input.activityToday) return { presence: 'working', source: 'activity' };
@@ -235,6 +243,19 @@ export function isAwayFromWork(
   if (presence === 'left') return true;
   if (presence !== 'off') return false;
   return now.getTime() >= startsAt.getTime() + DRIVER_ABSENT_AFTER_MINUTES * 60_000;
+}
+
+/**
+ * Tizim buyurtma bera oladimi — haydovchi ISH KUNINI boshlaganmi. Mashina
+ * olgani yoki bugun biror amal qilgani taxmin: taxtada «ishda» ko'rinadi,
+ * lekin avtomatik taqsimlash unga bermaydi (`not_started`). Qo'lida gilam
+ * bo'lsa — baribir ishda.
+ */
+export function isOnDuty(p: { presence: DriverPresence; source: PresenceSource | null }): boolean {
+  return (
+    p.presence === 'working' &&
+    (p.source === 'duty' || p.source === 'attendance' || p.source === 'orders')
+  );
 }
 
 /** Qadam boshlangan payt — «qancha vaqtdan beri shu holatda». */
@@ -301,7 +322,14 @@ export type AttentionKind =
   /** Haydovchi to'xtashdan qaytmadi — rejadan 15 daqiqadan ko'p oshdi. */
   | 'pause_overrun'
   /** Haydovchi dispetcher bergan buyurtmani qaytarishni SO'RADI — qaror kerak. */
-  | 'return_request';
+  | 'return_request'
+  /**
+   * Olib kelish NOTEKIS: bir haydovchida hali boshlanmagan olib kelishlar
+   * to'planib qolgan, boshqasi ishda va bo'sh. Tizim ularni o'zi
+   * ko'chirmaydi (haydovchi mijozga qo'ng'iroq qilgan bo'lishi mumkin) —
+   * dispetcherga TAVSIYA.
+   */
+  | 'pickup_imbalance';
 
 export type AttentionItem = {
   kind: AttentionKind;
@@ -326,7 +354,12 @@ export type AttentionItem = {
   requestId?: string;
   returnReason?: string | null;
   returnNote?: string | null;
+  /** `pickup_imbalance`: ishda va bo'sh turgan haydovchilar (ismi). */
+  idleDrivers?: string[];
 };
+
+/** Bir haydovchida shuncha va undan ko'p kutayotgan olib kelish — notekislik. */
+export const PICKUP_IMBALANCE_MIN = 3;
 
 /** Ochiq qaytarish so'rovi (`order_return_requests`). */
 export type ReturnRequestInput = {
@@ -373,6 +406,7 @@ const ORDER: AttentionKind[] = [
   'stuck_in_van',
   'signal_lost',
   'pause_overrun',
+  'pickup_imbalance',
   'missing_coords',
 ];
 
@@ -387,6 +421,8 @@ export function logisticsAttention(input: {
     presence: DriverPresence;
     /** `isAwayFromWork` — ketgan yoki ish boshlanib bir soatda kelmagan. */
     away: boolean;
+    /** `isOnDuty` — ish kunini boshlagan (tizim unga bera oladi). */
+    onDuty?: boolean;
     /** Oxirgi joy (telefon yoki tracker), bugun. Yo'q — kuzatilmaydi. */
     lastSeenAt: Date | null;
     /**
@@ -577,9 +613,132 @@ export function logisticsAttention(input: {
     }
   }
 
+  // Notekislik: bo'sh haydovchi = ishda, safarda emas, qo'lida hech narsa yo'q.
+  const idle = input.drivers.filter((d) => d.onDuty && !d.paused && d.orders.length === 0);
+  if (idle.length) {
+    for (const d of input.drivers) {
+      const waiting = d.orders.filter((o) => o.phase === 'pickup' && o.step === 'assigned');
+      if (!d.onDuty || waiting.length < PICKUP_IMBALANCE_MIN) continue;
+      out.push({
+        kind: 'pickup_imbalance',
+        severity: 'warn',
+        driverId: d.id,
+        driverName: d.name,
+        driverPhone: d.phone,
+        orderNumbers: waiting.map((o) => o.orderNumber),
+        idleDrivers: idle.map((x) => x.name),
+      });
+    }
+  }
+
   return out.sort(
     (a, b) =>
       ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) ||
       (b.minutes ?? 0) - (a.minutes ?? 0),
   );
+}
+
+// ===== Haydovchi ehtiyoji — «nechta haydovchi kerak» =====
+
+/** Tarix kam bo'lsa bitta manzilga (yo'l + turish) shuncha daqiqa olinadi. */
+export const DEMAND_DEFAULT_STOP_MINUTES = 30;
+/** Korxonaning o'z ritmini aytish uchun kamida shuncha oraliq kerak. */
+export const DEMAND_MIN_SAMPLES = 10;
+/** Ish oxirigacha shundan kam qolsa — bugun hisob qilinmaydi. */
+export const DEMAND_MIN_MINUTES_LEFT = 30;
+
+/**
+ * Bitta manzilga ketadigan vaqt — korxonaning HAQIQIY ishidan: bir
+ * haydovchining bir kundagi ketma-ket ikki tashrifi orasidagi daqiqa (yo'l
+ * + mijoz oldida turish birga). Median — tushlik yoki sexga qaytish kabi
+ * uzun bo'shliq natijani buzmasin; 2 soatdan uzog'i olinmaydi. Kam
+ * namunada qotirilgan `DEMAND_DEFAULT_STOP_MINUTES` va ekran «taxminan»
+ * deydi.
+ */
+export function stopCycleMinutes(samples: number[]): { minutes: number; fromData: boolean } {
+  const clean = samples.filter((m) => Number.isFinite(m) && m > 0 && m <= 120).sort((a, b) => a - b);
+  if (clean.length < DEMAND_MIN_SAMPLES) {
+    return { minutes: DEMAND_DEFAULT_STOP_MINUTES, fromData: false };
+  }
+  const mid = clean.length >> 1;
+  const median = clean.length % 2 ? clean[mid] : (clean[mid - 1] + clean[mid]) / 2;
+  return { minutes: Math.min(90, Math.max(5, Math.round(median))), fromData: true };
+}
+
+/**
+ * - `short` — ishdagilar ulgurmaydi, yana `missing` kishi kerak;
+ * - `enough` — aynan yetadi;
+ * - `surplus` — ortiqcha (ish haqi asosan buyurtma soniga — xavotir EMAS,
+ *   faqat ma'lumot);
+ * - `idle` — bugun qilinadigan manzil yo'q;
+ * - `closed` — ish oxirigacha vaqt qolmadi, hisob ma'nosiz.
+ */
+export type DemandStatus = 'short' | 'enough' | 'surplus' | 'idle' | 'closed';
+
+export type DriverDemand = {
+  status: DemandStatus;
+  /** Bugun hali borilishi kerak bo'lgan mijoz manzillari. */
+  stops: number;
+  minutesPerStop: number;
+  /** `minutesPerStop` korxona tarixidan (aks holda taxmin). */
+  fromData: boolean;
+  /** Ish oxirigacha qolgan daqiqa. */
+  minutesLeft: number;
+  /** Ish oxiri (Toshkent, `HH:MM`). */
+  dayEnd: string;
+  /** Kerakli haydovchilar; `idle` / `closed` da `null`. */
+  needed: number | null;
+  /** Ish kunini boshlaganlar (`isOnDuty`). */
+  onDuty: number;
+  /** `short` da — yana nechta kerak. */
+  missing: number;
+  /** Chaqirsa bo'ladiganlar: faol, ish kunini boshlamagan va ketmagan. */
+  callable: number;
+};
+
+/**
+ * Nechta haydovchi kerak — HOZIR, qolgan ish bo'yicha (foydalanuvchi:
+ * «buyurtmalar kun davomida ko'payishi mumkin — ehtiyoj istalgan paytda
+ * ma'lum bo'lsin»): qolgan manzillar × bitta manzil vaqti ÷ ish oxirigacha
+ * qolgan vaqt. Mashina sig'imi va tirbandlik hisobga olinmaydi — natija
+ * reja emas, signal.
+ */
+export function driverDemand(input: {
+  stops: number;
+  cycle: { minutes: number; fromData: boolean };
+  onDuty: number;
+  callable: number;
+  now: Date;
+  dayEnd: Date;
+  dayEndLabel: string;
+}): DriverDemand {
+  const minutesLeft = Math.max(0, Math.floor((input.dayEnd.getTime() - input.now.getTime()) / 60_000));
+  const base = {
+    stops: input.stops,
+    minutesPerStop: input.cycle.minutes,
+    fromData: input.cycle.fromData,
+    minutesLeft,
+    dayEnd: input.dayEndLabel,
+    onDuty: input.onDuty,
+    callable: input.callable,
+  };
+  if (input.stops === 0) return { ...base, status: 'idle', needed: null, missing: 0 };
+  if (minutesLeft < DEMAND_MIN_MINUTES_LEFT) {
+    return { ...base, status: 'closed', needed: null, missing: 0 };
+  }
+  const needed = Math.max(1, Math.ceil((input.stops * input.cycle.minutes) / minutesLeft));
+  const missing = Math.max(0, needed - input.onDuty);
+  const status: DemandStatus =
+    missing > 0 ? 'short' : input.onDuty > needed ? 'surplus' : 'enough';
+  return { ...base, status, needed, missing };
+}
+
+/**
+ * Manzil sanaladimi: mijozga hali BORILISHI kerak. Olib kelishda gilam
+ * mashinaga olinguncha, yetkazishda mijozga topshirilguncha. Sexga
+ * topshirish / qaytarish — mijoz manzili emas.
+ */
+export function isPendingStop(phase: 'pickup' | 'delivery', step: DriverTaskStep['step']): boolean {
+  if (phase === 'pickup') return step === 'pool' || step === 'assigned' || step === 'en_route';
+  return step === 'pool' || step === 'assigned' || step === 'in_van' || step === 'en_route';
 }

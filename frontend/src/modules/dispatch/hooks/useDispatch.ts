@@ -54,6 +54,43 @@ export function useReturnRequest() {
   });
 }
 
+/** Haydovchining bugungi ish kuni. */
+export function useMyDuty(enabled = true) {
+  return useQuery({
+    queryKey: [...KEY, 'duty'],
+    queryFn: dispatchApi.myDuty,
+    enabled,
+    refetchInterval: 60_000,
+  });
+}
+
+/** «Ishni boshlash» / «Ishni tugatish» — tizim buyurtma berishni boshlaydi / to'xtatadi. */
+export function useDutyAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (action: 'start' | 'end') =>
+      action === 'start' ? dispatchApi.startDuty() : dispatchApi.endDuty(),
+    onSuccess: (duty, action) => {
+      qc.setQueryData([...KEY, 'duty'], duty);
+      invalidateWork(qc);
+      // Ish tugadi — mashina navbati va safar ham yopildi (safar
+      // `orders` kaliti ostida, `invalidateWork` yangilaydi).
+      qc.invalidateQueries({ queryKey: ['driver-tracking'] });
+      appToast.success(action === 'start' ? 'dispatch.duty.started' : 'dispatch.duty.ended');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+/** «Haydovchilarni chaqirish» — taxtadagi haydovchi ehtiyoji qatoridan. */
+export function useCallDrivers() {
+  return useMutation({
+    mutationFn: dispatchApi.callDrivers,
+    onSuccess: (r) => appToast.success('dispatch.call.done', { count: r.called }),
+    onError: appToast.fromError,
+  });
+}
+
 /** Dispetcher qaytarish so'rovini rad etadi — buyurtma haydovchida qoladi. */
 export function useRejectReturnRequest(onDone?: () => void) {
   const qc = useQueryClient();

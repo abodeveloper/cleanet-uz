@@ -1,0 +1,44 @@
+import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+
+/** Kim/nima ochdi yoki yopdi: haydovchining o'z tugmasi yoki davomat. */
+export const DRIVER_DUTY_SOURCES = ['button', 'attendance'] as const;
+export type DriverDutySource = (typeof DRIVER_DUTY_SOURCES)[number];
+
+/**
+ * Haydovchining ISH KUNI — «Ishni boshlash» → «Ishni tugatish». Tizim
+ * buyurtmani faqat ish kunini boshlagan haydovchiga beradi (Tookan /
+ * Onfleet'dagi «On duty» bilan bir xil ma'no). Ilgari «ishda» TAXMIN edi:
+ * mashina olgan yoki bugun biror amal qilgan haydovchi ishda sanalardi.
+ *
+ * Davomatdan ATAYLAB alohida: davomat — korxona tanlovi (yuz, joy, ish
+ * haqi), ish kuni esa har haydovchida bor. Davomat yoqilgan bo'lsa
+ * «Ishga keldim» shu yozuvni o'zi ochadi, «Ishdan ketdim» — yopadi.
+ */
+@Entity('driver_duty_days')
+@Index('UQ_driver_duty_days_day', ['userId', 'workDate'], { unique: true })
+export class DriverDutyDay {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column({ name: 'company_id', type: 'uuid' })
+  companyId: string;
+
+  @Column({ name: 'user_id', type: 'uuid' })
+  userId: string;
+
+  /** Toshkent kuni, `YYYY-MM-DD`. */
+  @Column({ name: 'work_date', type: 'date' })
+  workDate: string;
+
+  @Column({ name: 'started_at', type: 'timestamptz' })
+  startedAt: Date;
+
+  @Column({ name: 'start_source', type: 'varchar', length: 16 })
+  startSource: DriverDutySource;
+
+  @Column({ name: 'ended_at', type: 'timestamptz', nullable: true })
+  endedAt: Date | null;
+
+  @Column({ name: 'end_source', type: 'varchar', length: 16, nullable: true })
+  endSource: DriverDutySource | null;
+}

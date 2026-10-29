@@ -195,6 +195,9 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'logistics_missing_coords',
   'logistics_pause_overrun',
   'logistics_visit_mismatch',
+  'logistics_driver_shortage',
+  'logistics_driver_shortage_none',
+  'logistics_drivers_called',
   'debt_prior',
   'debt_today',
   // Chiqim: tasdiq kutmoqda / tasdiqlandi / rad etildi

@@ -1,5 +1,6 @@
 import type {
   LogisticsAttentionItem,
+  LogisticsDemand,
   LogisticsDriver,
   LogisticsOrderCard,
   LogisticsReport,
@@ -145,6 +146,41 @@ export function todayProgress(r: LogisticsReport): {
   };
 }
 
+/**
+ * «Nechta haydovchi kerak» — avval XULOSA so'z bilan, ostida isboti
+ * (manzillar, bitta manzil vaqti, qolgan vaqt, ishdagilar). Ortiqcha
+ * haydovchi — xavotir emas (ish haqi asosan buyurtma soniga), sokin ohang.
+ */
+export function demandText(
+  d: LogisticsDemand,
+  t: T,
+  duration: Duration,
+): { title: string; detail: string; tone: 'warn' | 'ok' | 'muted' } {
+  const K = `${L}.demand`;
+  const proof = [
+    t(`${K}.stops`, { count: d.stops }),
+    t(d.fromData ? `${K}.perStop` : `${K}.perStopGuess`, { minutes: d.minutesPerStop }),
+    t(`${K}.left`, { time: d.dayEnd, duration: duration(d.minutesLeft) }),
+    t(`${K}.onDuty`, { count: d.onDuty }),
+  ].join(' · ');
+  switch (d.status) {
+    case 'short':
+      return { title: t(`${K}.short`, { count: d.missing, needed: d.needed ?? 0 }), detail: proof, tone: 'warn' };
+    case 'enough':
+      return { title: t(`${K}.enough`, { count: d.onDuty }), detail: proof, tone: 'ok' };
+    case 'surplus':
+      return {
+        title: t(`${K}.surplus`, { needed: d.needed ?? 0, count: d.onDuty - (d.needed ?? 0) }),
+        detail: proof,
+        tone: 'muted',
+      };
+    case 'closed':
+      return { title: t(`${K}.closed`, { count: d.stops, time: d.dayEnd }), detail: '', tone: 'muted' };
+    default:
+      return { title: t(`${K}.idle`), detail: '', tone: 'muted' };
+  }
+}
+
 /** «Diqqat» bandining matni: sarlavha (kim / qaysi buyurtma) va nima bo'lgani. */
 export function attentionText(
   item: LogisticsAttentionItem,
@@ -179,6 +215,14 @@ export function attentionText(
       };
     case 'signal_lost':
       return { title: t(`${A}.title`, params), detail: t(`${A}.detail`, params) };
+    case 'pickup_imbalance':
+      return {
+        title: t(`${A}.title`, { driver: item.driverName ?? '', count: item.orderNumbers?.length ?? 0 }),
+        detail: t(`${A}.detail`, {
+          idle: (item.idleDrivers ?? []).join(', '),
+          orders: (item.orderNumbers ?? []).map((n) => `#${n}`).join(', '),
+        }),
+      };
     case 'pause_overrun':
       return {
         title: t(`${A}.title`, params),
@@ -229,6 +273,9 @@ export function attentionActions(item: LogisticsAttentionItem): AttentionAction[
       return ['assign'];
     case 'absent_holds':
       return ['reassign', 'call'];
+    // Tizim olib kelishni o'zi ko'chirmaydi — dispetcher haydovchi panelidan.
+    case 'pickup_imbalance':
+      return ['reassign'];
     // Qaror dispetcherniki: boshqaga berish yoki haydovchida qoldirish.
     case 'return_request':
       return ['reject', 'reassign'];
@@ -256,6 +303,8 @@ export function driverPresenceLabel(d: LogisticsDriver): {
       : { key: `${P}.off`, time: null };
   }
   switch (d.presenceSource) {
+    case 'duty':
+      return { key: `${P}.duty`, time: d.checkedInAt };
     case 'attendance':
       return { key: `${P}.attendance`, time: d.checkedInAt };
     case 'vehicle':

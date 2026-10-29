@@ -6,8 +6,14 @@ export interface DispatchRules {
   mode: DispatchMode;
   from: string;
   to: string;
-  maxOpen: number;
+  /** Olib kelish: tizim haydovchiga OLDINDA ko'pi bilan shuncha beradi. */
+  pickupAhead: number;
+  /** Yetkazish: bir safarga (sexdan bir yuklash) ko'pi bilan shuncha. */
+  deliveryPerTrip: number;
 }
+
+export const DISPATCH_PICKUP_AHEAD_LIMIT = 20;
+export const DISPATCH_DELIVERY_PER_TRIP_LIMIT = 30;
 
 export type AssignSource = 'manual' | 'auto' | 'claim';
 export type DispatchLeg = 'pickup' | 'delivery';
@@ -17,8 +23,10 @@ export type DriverReturnReason = (typeof DRIVER_RETURN_REASONS)[number];
 
 export type DriverSkipReason =
   | 'off'
+  | 'not_started'
   | 'declined'
-  | 'max_open'
+  | 'pickup_full'
+  | 'trip_full'
   | 'van_full'
   | 'returning'
   | 'not_ready';
@@ -67,3 +75,12 @@ export interface MyTransfers {
   incoming: OrderTransfer[];
   outgoing: OrderTransfer[];
 }
+
+/** Haydovchining bugungi ish kuni (`GET /dispatch/duty/me`). */
+export type DriverDuty = {
+  startedAt: string | null;
+  endedAt: string | null;
+  /** Davomat yoqilgan — web ish kunini davomat («Ishga keldim») orqali boshlaydi. */
+  attendance: boolean;
+  dispatchMode: DispatchMode;
+};

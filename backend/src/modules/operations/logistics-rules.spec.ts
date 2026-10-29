@@ -12,10 +12,14 @@ import {
   driverTaskStep,
   driverWorkStartMinute,
   isAwayFromWork,
+  isOnDuty,
   isLate,
   isOnHand,
   legacyStage,
+  driverDemand,
+  isPendingStop,
   logisticsAttention,
+  stopCycleMinutes,
   type LogisticsOrderFacts,
 } from './logistics-rules';
 
@@ -145,6 +149,23 @@ describe('driverPresence — taxmin emas, fakt', () => {
     activityToday: false,
     onHand: 0,
   };
+
+  it('ish kuni — eng aniq fakt; avtomatik taqsimlash faqat shunga ishonadi', () => {
+    const started = driverPresence({ ...none, dutyStartedAt: at });
+    expect(started).toEqual({ presence: 'working', source: 'duty' });
+    expect(isOnDuty(started)).toBe(true);
+    // Tugatgan — mashina hali ochiq bo'lsa ham «ketdi».
+    expect(driverPresence({ ...none, vehicleOpen: true, dutyStartedAt: at, dutyEndedAt: at })).toEqual({
+      presence: 'left',
+      source: 'duty',
+    });
+    // Mashina olgan / bugun amal qilgan — taxtada ishda, lekin ish kunini boshlamagan.
+    expect(isOnDuty(driverPresence({ ...none, vehicleOpen: true }))).toBe(false);
+    expect(isOnDuty(driverPresence({ ...none, activityToday: true }))).toBe(false);
+    // Davomatda kelgan va qo'lida gilam borlar — ish kunida.
+    expect(isOnDuty(driverPresence({ ...none, checkedInAt: at }))).toBe(true);
+    expect(isOnDuty(driverPresence({ ...none, onHand: 1 }))).toBe(true);
+  });
 
   it("hech qanday belgi bo'lmasa — ishda emas (faqat tayinlangan buyurtma ham)", () => {
     expect(driverPresence(none).presence).toBe('off');
@@ -492,5 +513,87 @@ describe("isLate — vaqt o'tgani faqat mijoz oldidagi ish qolganda", () => {
       isLate(delivery('en_route'), new Date('2026-10-22T11:00:00Z'), now),
     ).toBe(false);
     expect(isLate(delivery('en_route'), null, now)).toBe(false);
+  });
+});
+
+describe('olib kelish notekisligi — dispetcherga tavsiya', () => {
+  const now = new Date('2026-10-29T06:00:00Z');
+  const limits = { inVanMinutes: 999, handoverMinutes: 999, enRouteMinutes: 999, signalMinutes: 999 };
+  const pickup = (n: number) => ({
+    orderId: `o${n}`,
+    orderNumber: n,
+    customerName: 'Mijoz',
+    phase: 'pickup' as const,
+    step: 'assigned' as const,
+    since: now,
+    deadlineAt: null,
+    overdue: false,
+    hasCoords: true,
+  });
+  const driver = (id: string, orders: ReturnType<typeof pickup>[], onDuty = true) => ({
+    id,
+    name: id,
+    phone: '',
+    presence: 'working' as const,
+    away: false,
+    onDuty,
+    lastSeenAt: null,
+    orders,
+  });
+
+  it('birida kutayotgan olib kelishlar to‘plangan, boshqasi ishda va bo‘sh', () => {
+    const items = logisticsAttention({
+      now,
+      limits,
+      queue: [],
+      drivers: [driver('Bekzod', [pickup(1), pickup(2), pickup(3)]), driver('Sardor', [])],
+    });
+    const it = items.find((x) => x.kind === 'pickup_imbalance');
+    expect(it?.driverId).toBe('Bekzod');
+    expect(it?.orderNumbers).toEqual([1, 2, 3]);
+    expect(it?.idleDrivers).toEqual(['Sardor']);
+  });
+
+  it('bo‘sh haydovchi ish kunini boshlamagan yoki to‘planish kichik — jim', () => {
+    const quiet = (drivers: ReturnType<typeof driver>[]) =>
+      logisticsAttention({ now, limits, queue: [], drivers }).some(
+        (x) => x.kind === 'pickup_imbalance',
+      );
+    expect(quiet([driver('Bekzod', [pickup(1), pickup(2), pickup(3)]), driver('Sardor', [], false)])).toBe(false);
+    expect(quiet([driver('Bekzod', [pickup(1), pickup(2)]), driver('Sardor', [])])).toBe(false);
+  });
+});
+
+describe('nechta haydovchi kerak', () => {
+  const now = new Date('2026-10-29T06:00:00Z'); // 11:00 Toshkent
+  const dayEnd = new Date('2026-10-29T14:00:00Z'); // 19:00 — 480 daqiqa
+  const base = { cycle: { minutes: 30, fromData: true }, callable: 2, now, dayEnd, dayEndLabel: '19:00' };
+
+  it('qolgan manzillar × manzil vaqti ÷ ish oxirigacha', () => {
+    // 20 × 30 = 600 daqiqa ÷ 480 → 2 haydovchi.
+    const d = driverDemand({ ...base, stops: 20, onDuty: 1 });
+    expect(d).toMatchObject({ status: 'short', needed: 2, missing: 1, minutesLeft: 480 });
+    expect(driverDemand({ ...base, stops: 20, onDuty: 2 }).status).toBe('enough');
+    // Ortiqcha — xavotir emas, faqat holat.
+    expect(driverDemand({ ...base, stops: 4, onDuty: 3 })).toMatchObject({ status: 'surplus', needed: 1, missing: 0 });
+  });
+
+  it('ish yo‘q yoki kun tugayapti — hisob yo‘q', () => {
+    expect(driverDemand({ ...base, stops: 0, onDuty: 0 })).toMatchObject({ status: 'idle', needed: null });
+    const late = driverDemand({ ...base, stops: 5, onDuty: 0, now: new Date('2026-10-29T13:45:00Z') });
+    expect(late).toMatchObject({ status: 'closed', needed: null, missing: 0 });
+  });
+
+  it('manzil vaqti — tarixdan median, kam bo‘lsa taxmin', () => {
+    expect(stopCycleMinutes([20, 25])).toEqual({ minutes: 30, fromData: false });
+    const s = [18, 20, 22, 24, 25, 26, 26, 28, 30, 240, 0, 35];
+    expect(stopCycleMinutes(s)).toEqual({ minutes: 26, fromData: true });
+  });
+
+  it('manzil — mijozga hali borilishi kerak bo‘lgan qadam', () => {
+    expect(isPendingStop('pickup', 'en_route')).toBe(true);
+    expect(isPendingStop('pickup', 'in_van')).toBe(false);
+    expect(isPendingStop('delivery', 'in_van')).toBe(true);
+    expect(isPendingStop('delivery', 'returning')).toBe(false);
   });
 });

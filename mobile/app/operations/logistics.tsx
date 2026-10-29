@@ -1,11 +1,12 @@
 import { useRouter } from 'expo-router';
-import { AlertTriangle, CheckCircle2, ChevronRight, Phone } from 'lucide-react-native';
+import { AlertTriangle, CheckCircle2, ChevronRight, Phone, PhoneCall, Users } from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import type {
   DeskAttention,
   DeskTone,
   DriverDeskState,
+  LogisticsDemand,
   LogisticsDriver,
   LogisticsOrderCard,
   LogisticsReport,
@@ -16,6 +17,7 @@ import {
   attentionIndex,
   attentionText,
   canMoveTo,
+  demandText,
   deskAttention,
   deskRows,
   deskStateLabel,
@@ -32,11 +34,13 @@ import {
   useLogisticsOps,
 } from '@/modules/operations';
 import { formatTimeOf } from '@/modules/attendance';
+import { useCallDrivers } from '@/modules/dispatch';
 import { formatRemaining } from '@/modules/notifications/lib/notification-format';
 import {
   Avatar,
   Button,
   Card,
+  ConfirmSheet,
   Screen,
   ScreenHeader,
   Sheet,
@@ -76,6 +80,7 @@ export default function LogisticsScreen() {
           <SkeletonMetrics count={2} />
         ) : (
           <>
+            {data.demand ? <DemandCard demand={data.demand} /> : null}
             <AttentionCard
               report={data}
               onAssign={setAssignTarget}
@@ -104,6 +109,63 @@ export default function LogisticsScreen() {
         onClose={() => setAssignTarget(null)}
       />
     </>
+  );
+}
+
+// ─────────────── haydovchi ehtiyoji ───────────────
+
+/**
+ * «Nechta haydovchi kerak» — web `DemandStrip` bilan bir matn
+ * (`demandText`): xulosa, isboti va yetmasa «Haydovchilarni chaqirish».
+ */
+function DemandCard({ demand }: { demand: LogisticsDemand }) {
+  const { t } = useTranslation();
+  const colors = useThemeColors();
+  const duration = useDuration();
+  const call = useCallDrivers();
+  const [confirming, setConfirming] = useState(false);
+  const text = demandText(demand, t, duration);
+  const canCall = demand.status === 'short' && demand.callable > 0;
+  const tint =
+    text.tone === 'warn' ? colors.warning : text.tone === 'ok' ? colors.primary : colors.mutedForeground;
+  return (
+    <Card className="gap-3 p-4">
+      <View className="flex-row gap-3">
+        <View
+          className={cn(
+            'size-10 items-center justify-center rounded-lg',
+            text.tone === 'warn' ? 'bg-amber-500/15' : text.tone === 'ok' ? 'bg-primary/10' : 'bg-muted',
+          )}
+        >
+          <Users size={20} color={tint} />
+        </View>
+        <View className="flex-1">
+          <Text variant="bodyStrong">{text.title}</Text>
+          {text.detail ? (
+            <Text variant="caption" tone="muted">
+              {text.detail}
+            </Text>
+          ) : null}
+        </View>
+      </View>
+      {canCall ? (
+        <Button
+          label={t('dispatch.call.action')}
+          icon={PhoneCall}
+          variant="outline"
+          onPress={() => setConfirming(true)}
+        />
+      ) : null}
+      <ConfirmSheet
+        visible={confirming}
+        onClose={() => setConfirming(false)}
+        onConfirm={() => call.mutate(undefined, { onSuccess: () => setConfirming(false) })}
+        title={t('dispatch.call.title')}
+        description={t('dispatch.call.text', { count: demand.callable })}
+        confirmLabel={t('dispatch.call.confirm', { count: demand.callable })}
+        loading={call.isPending}
+      />
+    </Card>
   );
 }
 

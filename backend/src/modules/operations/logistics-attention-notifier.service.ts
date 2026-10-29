@@ -9,10 +9,12 @@ import { NotificationRecipientsService } from '../notifications/notification-rec
 import { OperationsService } from './operations.service';
 import {
   LOGISTICS_NOTIFY_MAX,
+  buildDriverShortageNotification,
   buildLogisticsAttentionNotification,
+  driverShortageClaimKey,
   logisticsAttentionClaimKey,
 } from './logistics-attention-notify';
-import type { AttentionItem } from './logistics-rules';
+import type { AttentionItem, DriverDemand } from './logistics-rules';
 
 /**
  * Logistika taxtasidagi «Diqqat» — operator/menejer/rahbarga push.
@@ -64,12 +66,29 @@ export class LogisticsAttentionNotifier {
       0,
       LOGISTICS_NOTIFY_MAX,
     );
-    if (items.length === 0) return 0;
+    const demand = board.demand as DriverDemand;
+    const shortageKey = driverShortageClaimKey(demand);
+    if (items.length === 0 && !shortageKey) return 0;
 
     const watchers = await this.recipients.operatorsAndAdmins(companyId);
     if (watchers.length === 0) return 0;
 
     let sent = 0;
+    // Haydovchi yetmayapti — qaror (chaqirish) kerak, kuzatuvchi nusxasi emas.
+    const shortage = buildDriverShortageNotification(demand);
+    if (shortageKey && shortage && (await this.claim(companyId, shortageKey))) {
+      try {
+        await this.notifications.deliver(
+          companyId,
+          watchers.map((recipientId) => ({ recipientId, ...shortage })),
+          [],
+          null,
+        );
+        sent += 1;
+      } catch (err) {
+        this.logger.error('Haydovchi yetishmasligi xabari yetkazilmadi', err as Error);
+      }
+    }
     for (const item of items) {
       const key = logisticsAttentionClaimKey(item);
       if (!key || !(await this.claim(companyId, key))) continue;

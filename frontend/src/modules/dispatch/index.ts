@@ -2,8 +2,11 @@ export * from './types';
 export { dispatchApi } from './api/dispatch.api';
 export {
   useAnswerTransfer,
+  useCallDrivers,
   useCreateTransfer,
   useDispatchSettings,
+  useDutyAction,
+  useMyDuty,
   useDriverSuggestions,
   useRejectReturnRequest,
   useMyTransfers,

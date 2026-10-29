@@ -17,7 +17,8 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import {
-  DISPATCH_MAX_OPEN_LIMIT,
+  DISPATCH_DELIVERY_PER_TRIP_LIMIT,
+  DISPATCH_PICKUP_AHEAD_LIMIT,
   DISPATCH_MODES,
   type RouteLeg,
 } from '../../common/settings/dispatch-rules';
@@ -46,8 +47,22 @@ class DispatchSettingsDto {
   @IsOptional()
   @Type(() => Number)
   @IsInt()
+  @Min(1)
+  @Max(DISPATCH_PICKUP_AHEAD_LIMIT)
+  pickupAhead?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(DISPATCH_DELIVERY_PER_TRIP_LIMIT)
+  deliveryPerTrip?: number;
+
+  /** Eski mijozlar yuboradi — e'tiborga olinmaydi (o'rnini `pickupAhead` egalladi). */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
   @Min(0)
-  @Max(DISPATCH_MAX_OPEN_LIMIT)
   maxOpen?: number;
 }
 
@@ -93,11 +108,39 @@ export class DispatchController {
     return this.dispatch.saveSettings(dto);
   }
 
+  @Post('call-drivers')
+  @Roles(...DISPATCHERS)
+  @ApiOperation({ summary: '«Haydovchilarni chaqirish» — ishda bo‘lmagan haydovchilarga xabar' })
+  callDrivers(@CurrentUser() user: AuthUser) {
+    return this.dispatch.callDrivers(user);
+  }
+
   @Get('orders/:id/suggestions')
   @Roles(...DISPATCHERS)
   @ApiOperation({ summary: 'Buyurtmani kimga berish qulay — tavsiya' })
   suggestions(@Param('id') id: string, @Query() q: LegQueryDto) {
     return this.dispatch.suggestions(id, q.leg);
+  }
+
+  @Get('duty/me')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({ summary: 'Haydovchining bugungi ish kuni' })
+  myDuty(@CurrentUser() user: AuthUser) {
+    return this.dispatch.myDuty(user);
+  }
+
+  @Post('duty/start')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({ summary: '«Ishni boshlash» — tizim buyurtma bera boshlaydi' })
+  startDuty(@CurrentUser() user: AuthUser) {
+    return this.dispatch.startDuty(user);
+  }
+
+  @Post('duty/end')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({ summary: '«Ishni tugatish» — safar va mashina navbati yopiladi' })
+  endDuty(@CurrentUser() user: AuthUser) {
+    return this.dispatch.endDuty(user);
   }
 
   @Post('orders/:id/return-request')

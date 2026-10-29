@@ -48,6 +48,7 @@ import { AttendanceRecord } from '../../entities/attendance-record.entity';
 import { VehicleAssignment } from '../../entities/vehicle-assignment.entity';
 import { OrderVisit } from '../../entities/order-visit.entity';
 import { OrderReturnRequest } from '../../entities/order-return-request.entity';
+import { DriverDutyDay } from '../../entities/driver-duty-day.entity';
 import {
   boardVisit,
   visitArrivedAt,
@@ -59,9 +60,13 @@ import {
   driverWorkStartMinute,
   isAwayFromWork,
   isLate,
+  isOnDuty,
   isOnHand,
   legacyStage,
+  driverDemand,
+  isPendingStop,
   logisticsAttention,
+  stopCycleMinutes,
   stepSince,
   type AttentionOrder,
   type DriverTaskStep,
@@ -71,8 +76,13 @@ import { compareWorkshopLoad, pickBusiest } from './workshop-load';
 
 type Urgency = DeadlineUrgency;
 
+/** Bitta manzil vaqti tarixdan bir soatda bir marta o'qiladi. */
+const STOP_CYCLE_CACHE_MS = 60 * 60_000;
+
 @Injectable()
 export class OperationsService {
+  private readonly cycleCache = new Map<string, { at: number; value: { minutes: number; fromData: boolean } }>();
+
   constructor(
     @InjectRepository(Order)
     private readonly orderRepo: Repository<Order>,
@@ -149,7 +159,8 @@ export class OperationsService {
     const attendanceRules = attendanceEnabled
       ? resolveAttendanceRules(company?.attendanceRules)
       : null;
-    const dispatchFrom = resolveDispatchRules(company?.dispatchRules).from;
+    const dispatchRules = resolveDispatchRules(company?.dispatchRules);
+    const dispatchFrom = dispatchRules.from;
     // Haydovchi bugun qachon ishga kutiladi — «hali kelmagan» va «kelmadi»
     // shu vaqtdan ajraladi (`isAwayFromWork`).
     const startsAtOf = (d: (typeof drivers)[number]) =>
@@ -171,7 +182,7 @@ export class OperationsService {
     };
     const driverIds = drivers.map((d) => d.id);
     const dayStart = atMinuteOf(workDate, 0);
-    const [records, shifts, activity, phonePoints, done, dayEnded] = await Promise.all([
+    const [records, shifts, activity, phonePoints, done, dayEnded, duties] = await Promise.all([
       attendanceEnabled && driverIds.length
         ? this.orderRepo.manager.find(AttendanceRecord, {
             where: { companyId, workDate, userId: In(driverIds) },
@@ -199,7 +210,13 @@ export class OperationsService {
         : Promise.resolve([] as DriverLocationPoint[]),
       this.driverDoneToday(companyId, dayStart),
       this.driverDayEnded(companyId, dayStart, driverIds),
+      driverIds.length
+        ? this.orderRepo.manager.find(DriverDutyDay, {
+            where: { companyId, workDate, userId: In(driverIds) },
+          })
+        : Promise.resolve([] as DriverDutyDay[]),
     ]);
+    const dutyBy = new Map(duties.map((x) => [x.userId, x]));
     const phoneBy = new Map(phonePoints.map((p) => [p.userId, p]));
     const recordBy = new Map(records.map((r) => [r.userId, r]));
     const shiftBy = new Map(shifts.map((s) => [s.driverId, s]));
@@ -386,6 +403,8 @@ export class OperationsService {
         onHand,
         dayEndedAt: dayEnded.get(d.id) ?? null,
         lastActivityAt: activity.get(d.id) ?? null,
+        dutyStartedAt: dutyBy.get(d.id)?.startedAt ?? null,
+        dutyEndedAt: dutyBy.get(d.id)?.endedAt ?? null,
       });
       const startsAt = startsAtOf(d);
       const away = isAwayFromWork(presence, now, startsAt);
@@ -429,9 +448,10 @@ export class OperationsService {
         startsAt: startsAt.toISOString(),
         /** Ketgan yoki ish boshlanib bir soatda kelmagan. */
         away,
-        checkedInAt: record?.checkInAt?.toISOString() ?? null,
+        checkedInAt: (dutyBy.get(d.id)?.startedAt ?? record?.checkInAt)?.toISOString() ?? null,
         checkedOutAt:
-          (record?.checkOutAt ??
+          (dutyBy.get(d.id)?.endedAt ??
+            record?.checkOutAt ??
             (source === 'trip' ? (dayEnded.get(d.id) ?? null) : null)
           )?.toISOString() ?? null,
         vehicle: shift?.vehicle
@@ -583,6 +603,7 @@ export class OperationsService {
         phone: d.phone,
         presence: d.presence,
         away: d.away,
+        onDuty: isOnDuty({ presence: d.presence, source: d.presenceSource ?? null }),
         lastSeenAt: d.location ? new Date(d.location.at) : null,
         paused: pauses.get(d.workerId)?.status === 'active',
         pauseOverrun:
@@ -598,6 +619,27 @@ export class OperationsService {
       (c) => c.urgency === 'overdue' || c.urgency === 'today',
     ).length;
 
+    // Nechta haydovchi kerak: bugun (va kechikkan, vaqtsiz) hali borilishi
+    // kerak bo'lgan manzillar — kelgusi kun ishi kirmaydi.
+    const onDutyIds = new Set(
+      driverRows
+        .filter((d) => isOnDuty({ presence: d.presence, source: d.presenceSource ?? null }))
+        .map((d) => d.workerId),
+    );
+    const [toH, toM] = dispatchRules.to.split(':').map(Number);
+    const demand = driverDemand({
+      stops: allCards.filter(
+        (c) => c.urgency !== 'upcoming' && isPendingStop(c.phase, c.step),
+      ).length,
+      cycle: await this.stopCycle(companyId),
+      onDuty: onDutyIds.size,
+      callable: driverRows.filter((d) => d.presence !== 'left' && !onDutyIds.has(d.workerId))
+        .length,
+      now,
+      dayEnd: atMinuteOf(workDate, toH * 60 + toM),
+      dayEndLabel: dispatchRules.to,
+    });
+
     return {
       summary,
       today: {
@@ -608,6 +650,7 @@ export class OperationsService {
       },
       limits,
       attention,
+      demand,
       // To'xtash holati taxtada ko'rinsin: «yo'lda» emas, «to'xtashda».
       drivers: driverRows.map((d) => ({
         ...d,
@@ -627,6 +670,28 @@ export class OperationsService {
    * qoida (`AttendanceService.workActivity`): `created_at` mintaqasiz
    * ustun, chegaralar sessiya mintaqasiga o'giriladi.
    */
+  /**
+   * Bitta manzilga ketadigan vaqt (`stopCycleMinutes`): oxirgi 30 kunda
+   * haydovchining bir kundagi ketma-ket ikki tashrifi orasi.
+   */
+  private async stopCycle(companyId: string) {
+    const hit = this.cycleCache.get(companyId);
+    if (hit && Date.now() - hit.at < STOP_CYCLE_CACHE_MS) return hit.value;
+    const rows: { m: string }[] = await this.orderRepo.manager.query(
+      `SELECT EXTRACT(EPOCH FROM (t - prev)) / 60 AS m FROM (
+         SELECT t, LAG(t) OVER (PARTITION BY driver_id, (t + interval '5 hours')::date ORDER BY t) AS prev
+           FROM (SELECT driver_id, COALESCE(arrived_at, button_at) AS t
+                   FROM order_visits
+                  WHERE company_id = $1 AND driver_id IS NOT NULL
+                    AND COALESCE(arrived_at, button_at) >= now() - interval '30 days') v
+       ) x WHERE prev IS NOT NULL`,
+      [companyId],
+    );
+    const value = stopCycleMinutes(rows.map((r) => Number(r.m)));
+    this.cycleCache.set(companyId, { at: Date.now(), value });
+    return value;
+  }
+
   /** Taxtadagi tashrif belgilari — `orderId:leg` bo'yicha (`boardVisit`). */
   private async boardVisits(companyId: string, orderIds: string[]) {
     const map = new Map<string, BoardVisit>();

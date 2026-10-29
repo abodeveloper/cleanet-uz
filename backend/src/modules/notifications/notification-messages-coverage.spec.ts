@@ -77,6 +77,10 @@ const NON_MESSAGE_KEYS = new Set(['fmt', 'method']);
  * `amount`/`debt` ATAYLAB valyutasiz: valyuta so'zi shablonda turadi.
  */
 const SAMPLE: Record<string, string> = {
+  // Haydovchi ehtiyoji (`logistics_driver_shortage`, `logistics_drivers_called`).
+  stops: '18',
+  missing: '2',
+  onDuty: '1',
   // Mijoz boti: buyurtma so'rovi va past baho.
   services: 'Gilam, Parda',
   botWhen: 'Ertaga',

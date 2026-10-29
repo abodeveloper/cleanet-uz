@@ -1,3 +1,4 @@
+import { DriverDutyRow } from '~/features/tasks/DriverDutyRow';
 import { useLocalSearchParams } from 'expo-router';
 import { DriverStopCompact } from '~/features/tasks/DriverStopCompact';
 import { useDriverRoutePlan } from '@/modules/orders/hooks/useDriverRoutePlan';
@@ -265,7 +266,9 @@ function DriverTasks() {
 
       <View className="gap-3 bg-background px-4 pb-2 pt-3">
         {/* «Bugungi ishim»: mashina va safar bitta kartada (web bilan bir xil). */}
-        <MyVehicleStrip>{tripData ? <DriverTripBar embedded /> : null}</MyVehicleStrip>
+        <MyVehicleStrip header={<DriverDutyRow />}>
+          {tripData ? <DriverTripBar embedded /> : null}
+        </MyVehicleStrip>
         <TransferRequestsCard />
         <SegmentedControl<'list' | 'map'>
           value={view}

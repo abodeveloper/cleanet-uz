@@ -259,6 +259,18 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         who: 'Operator, menejer va rahbar',
         when: 'Haydovchi amalni mijoz manzilidan uzoqda qayd etganda',
       },
+      {
+        id: 'logistics_driver_shortage',
+        text: 'Haydovchi yetmayapti',
+        who: 'Operator, menejer va rahbar',
+        when: 'Qolgan manzillarga ishdagi haydovchilar ish oxirigacha ulgurmasa',
+      },
+      {
+        id: 'logistics_drivers_called',
+        text: 'Ishga chiqish so‘ralmoqda',
+        who: 'Ish kunini boshlamagan haydovchilar',
+        when: 'Dispetcher «Haydovchilarni chaqirish» ni bosganda',
+      },
     ],
   },
   {
@@ -1495,6 +1507,8 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   logistics_missing_coords: 'logistics',
   logistics_pause_overrun: 'logistics',
   logistics_visit_mismatch: 'logistics',
+  logistics_driver_shortage: 'logistics',
+  logistics_drivers_called: 'logistics',
 
   pickup_driver_assigned: 'pickup',
   pickup_reminder: 'pickup',

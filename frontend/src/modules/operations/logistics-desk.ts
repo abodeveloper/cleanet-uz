@@ -293,8 +293,13 @@ export function driverSideIssue(
   state: DriverDeskState,
   attention: LogisticsAttentionItem[],
 ): { item: LogisticsAttentionItem; more: number } | null {
+  // «Ishda emas» va qaytarish so'rovi — qatorda takrorlanmaydi: ular
+  // «Muammolar» da qaror tugmasi bilan turadi.
   const rest = driverIssues(d, attention).filter(
-    (i) => i.kind !== 'absent_holds' && (i.orderId == null || i.orderId !== state.order?.id),
+    (i) =>
+      i.kind !== 'absent_holds' &&
+      i.kind !== 'return_request' &&
+      (i.orderId == null || i.orderId !== state.order?.id),
   );
   if (rest.length === 0) return null;
   const sorted = [...rest].sort((a, b) => Number(b.severity === 'bad') - Number(a.severity === 'bad'));

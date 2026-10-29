@@ -1,4 +1,4 @@
-import { dispatchBlockKey, useDispatchSettings } from "@/modules/dispatch";
+import { dispatchBlockKey, useCallDrivers, useDispatchSettings } from "@/modules/dispatch";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import {
@@ -21,12 +21,15 @@ import {
   type LucideIcon,
   Map as MapIcon,
   Phone,
+  PhoneCall,
   RefreshCw,
+  Scale,
   PauseCircle,
   Undo2,
   Workflow,
 } from "lucide-react";
 import {
+  ConfirmDialog,
   PageHeader,
   LoadingState,
   ErrorAlert,
@@ -45,6 +48,7 @@ import {
 import {
   attentionActions,
   attentionText,
+  demandText,
   deskAttention,
   deskRows,
   driverLoad,
@@ -56,6 +60,7 @@ import {
   type DeskAttention,
   type DriverDeskState,
   type LogisticsAttentionItem,
+  type LogisticsDemand,
   type LogisticsDriver,
   type LogisticsOrderCard,
   type LogisticsReport,
@@ -181,6 +186,7 @@ export function OperationsLogisticsPage() {
   return (
     <div className="space-y-5">
       {header}
+      {data.demand ? <DemandStrip demand={data.demand} /> : null}
       {/*
         Kompyuterda IKKI ustun: chapda asosiy savol — haydovchilar (sahifa
         ochilishi bilan ko'rinadi), o'ngda tor ustunda muammolar va navbat.
@@ -236,6 +242,60 @@ export function OperationsLogisticsPage() {
         }}
       />
     </div>
+  );
+}
+
+// ────────────────────────────── Haydovchi ehtiyoji ──────────────────────────────
+
+/**
+ * «Nechta haydovchi kerak» — sahifa tepasida BITTA qator: xulosa jumla,
+ * ostida isboti, yetmasa «Haydovchilarni chaqirish». Ortiqcha haydovchi
+ * sokin ko'rinadi — ish haqi asosan buyurtma soniga, bu xavotir emas.
+ */
+function DemandStrip({ demand }: { demand: LogisticsDemand }) {
+  const { t } = useTranslation();
+  const duration = useDuration();
+  const call = useCallDrivers();
+  const [confirming, setConfirming] = useState(false);
+  const text = demandText(demand, t, duration);
+  const canCall = demand.status === "short" && demand.callable > 0;
+  return (
+    <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+      <span
+        className={cn(
+          "flex size-10 shrink-0 items-center justify-center rounded-xl",
+          text.tone === "warn"
+            ? "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
+            : text.tone === "ok"
+              ? "bg-primary/10 text-primary"
+              : "bg-muted text-muted-foreground dark:bg-white/10",
+        )}
+      >
+        <Users className="size-5" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold">{text.title}</p>
+        {text.detail ? (
+          <p className="text-xs text-muted-foreground">{text.detail}</p>
+        ) : null}
+      </div>
+      {canCall ? (
+        <Button type="button" variant="outline" onClick={() => setConfirming(true)}>
+          <PhoneCall className="size-4" />
+          {t(`dispatch.call.action`)}
+        </Button>
+      ) : null}
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={t(`dispatch.call.title`)}
+        description={t(`dispatch.call.text`, { count: demand.callable })}
+        confirmVariant="default"
+        confirmLabel={t(`dispatch.call.confirm`, { count: demand.callable })}
+        isLoading={call.isPending}
+        onConfirm={() => call.mutate(undefined, { onSuccess: () => setConfirming(false) })}
+      />
+    </Card>
   );
 }
 
@@ -471,6 +531,7 @@ const ATTENTION_ICON: Record<LogisticsAttentionItem["kind"], LucideIcon> = {
   pause_overrun: PauseCircle,
   missing_coords: MapPinOff,
   return_request: Undo2,
+  pickup_imbalance: Scale,
 };
 
 /** Guruhlangan band: kechikkan berilmaganlar yoki bir haydovchining kechikkanlari. */
@@ -892,10 +953,14 @@ function QueueCard({
                         <Undo2 className="mt-px size-3.5 shrink-0" />
                         <span>
                           {[
-                            o.returned.driverName
-                              ? t(`${D}.queue.returnedBy`, { driver: o.returned.driverName })
-                              : t(`${D}.queue.returned`),
-                            o.returned.reason
+                            // Sexdan yuklashda olinmay qolgan — haydovchi
+                            // qaytarmagan, tizim navbatga qaytargan.
+                            o.returned.reason === "not_loaded"
+                              ? t(`${D}.queue.notLoaded`, { driver: o.returned.driverName ?? "" })
+                              : o.returned.driverName
+                                ? t(`${D}.queue.returnedBy`, { driver: o.returned.driverName })
+                                : t(`${D}.queue.returned`),
+                            o.returned.reason && o.returned.reason !== "not_loaded"
                               ? t(`dispatch.returnReason.${o.returned.reason}`)
                               : null,
                             o.returned.note ? `«${o.returned.note}»` : null,
@@ -974,7 +1039,7 @@ function DispatchModeChip() {
     </>
   );
   const cls =
-    "inline-flex h-9 items-center gap-1.5 rounded-md border border-border px-3 text-xs text-muted-foreground dark:border-white/15";
+    "inline-flex h-10 items-center gap-1.5 rounded-md border border-border px-3 text-sm text-muted-foreground dark:border-white/15";
   return isAdmin ? (
     <Link
       to="/settings?tab=work-rules"

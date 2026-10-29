@@ -1,7 +1,11 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import {
+  capacitySkip,
+  DISPATCH_LOAD_GRACE_MINUTES,
   effectiveAssignSource,
+  leftAtWorkshop,
+  rebalanceWorth,
   handBackBlock,
   isDispatchHour,
   isNearDeadline,
@@ -31,16 +35,24 @@ describe('taqsimlash sozlamasi', () => {
       mode: 'manual',
       from: '09:00',
       to: '19:00',
-      maxOpen: 0,
+      pickupAhead: 4,
+      deliveryPerTrip: 5,
     });
   });
 
   it('noto‘g‘ri qiymatlar tozalanadi, teskari oraliq tuzatiladi', () => {
-    const r = resolveDispatchRules({ mode: 'x', from: '20:00', to: '08:00', maxOpen: -3 });
+    const r = resolveDispatchRules({ mode: 'x', from: '20:00', to: '08:00', pickupAhead: -3 });
     expect(r.mode).toBe('manual');
-    expect(r.maxOpen).toBe(0);
+    expect(r.pickupAhead).toBe(4);
     expect(r.to > r.from).toBe(true);
-    expect(resolveDispatchRules({ maxOpen: 500 }).maxOpen).toBe(50);
+    expect(resolveDispatchRules({ pickupAhead: 500 }).pickupAhead).toBe(20);
+    expect(resolveDispatchRules({ deliveryPerTrip: 0 }).deliveryPerTrip).toBe(5);
+  });
+
+  it('eski «bir vaqtda ko‘pi bilan» — «oldinda» bo‘lib o‘qiladi', () => {
+    expect(resolveDispatchRules({ maxOpen: 6 }).pickupAhead).toBe(6);
+    expect(resolveDispatchRules({ maxOpen: 6, pickupAhead: 3 }).pickupAhead).toBe(3);
+    expect(resolveDispatchRules({ maxOpen: 0 }).pickupAhead).toBe(4);
   });
 
   it('soatlar Toshkent bo‘yicha', () => {
@@ -96,7 +108,7 @@ describe('eng mos haydovchi', () => {
 
   it('hech kim yo‘q / hammasi kechikadi / manzil yo‘q — sababi bilan', () => {
     expect(pickDriver([opt({ driverId: 'a', skip: 'off' })], true)).toEqual({ block: 'no_driver' });
-    expect(pickDriver([opt({ driverId: 'a', skip: 'max_open' })], true)).toEqual({ block: 'busy' });
+    expect(pickDriver([opt({ driverId: 'a', skip: 'pickup_full' })], true)).toEqual({ block: 'busy' });
     expect(pickDriver([opt({ driverId: 'a', newLate: 1 })], true)).toEqual({ block: 'late' });
     expect(pickDriver([opt({ driverId: 'a' })], false)).toEqual({ block: 'no_location' });
   });
@@ -153,5 +165,36 @@ describe('manba matni — kim bergan har yo‘lda yoziladi', () => {
     expect(src).toMatch(/intake\.assignDriver\(/);
     expect(src).toMatch(/delivery\.assignDeliveryDriver\(/);
     expect(src).not.toMatch(/UPDATE orders SET driver_id/);
+  });
+});
+
+describe('avtomatik taqsimlash chegaralari', () => {
+  const rules = { pickupAhead: 4, deliveryPerTrip: 5 };
+
+  it('olib kelish — oldinda N ta; yetkazish — bir safarga M ta', () => {
+    expect(capacitySkip('pickup', { pickupsAhead: 3, deliveriesHeld: 9 }, rules)).toBeNull();
+    expect(capacitySkip('pickup', { pickupsAhead: 4, deliveriesHeld: 0 }, rules)).toBe('pickup_full');
+    expect(capacitySkip('delivery', { pickupsAhead: 9, deliveriesHeld: 4 }, rules)).toBeNull();
+    expect(capacitySkip('delivery', { pickupsAhead: 0, deliveriesHeld: 5 }, rules)).toBe('trip_full');
+  });
+
+  it('sexda yuklanmadi — berilgandan KEYIN yuklash bo‘lgan va muhlat o‘tgan', () => {
+    const assigned = tsh('2026-10-29T09:00:00');
+    const loaded = tsh('2026-10-29T09:20:00');
+    const after = (min: number) => new Date(loaded.getTime() + min * 60_000);
+    expect(leftAtWorkshop(assigned, loaded, after(DISPATCH_LOAD_GRACE_MINUTES))).toBe(true);
+    // Yuklash davom etmoqda — birin-ketin topshirib oladi.
+    expect(leftAtWorkshop(assigned, loaded, after(3))).toBe(false);
+    // Yuklash buyurtma berilishidan OLDIN bo'lgan — u hali sexga bormagan.
+    expect(leftAtWorkshop(tsh('2026-10-29T09:30:00'), loaded, after(30))).toBe(false);
+    expect(leftAtWorkshop(assigned, null, after(30))).toBe(false);
+  });
+
+  it('yangi haydovchiga faqat sezilarli yutuqda o‘tkaziladi', () => {
+    const holder = opt({ driverId: 'a', extraMinutes: 20, open: 3 });
+    expect(rebalanceWorth(holder, opt({ driverId: 'b', extraMinutes: 10, open: 0 }))).toBe(true);
+    expect(rebalanceWorth(holder, opt({ driverId: 'b', extraMinutes: 30, open: 0 }))).toBe(false);
+    expect(rebalanceWorth(holder, opt({ driverId: 'b', extraMinutes: 5, newLate: 1 }))).toBe(false);
+    expect(rebalanceWorth(opt({ driverId: 'a', skip: 'off' }), opt({ driverId: 'b' }))).toBe(true);
   });
 });

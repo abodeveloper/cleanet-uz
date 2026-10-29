@@ -15,6 +15,7 @@ import {
 import { useUrlTabs, useDriverTaskTabs } from '@/hooks/useUrlTabs';
 import { MyVehicleStrip } from '@/components/vehicles/MyVehicleStrip';
 import { TransferRequestsCard } from './tasks/TransferRequestsCard';
+import { DriverDutyRow } from './tasks/DriverDutyRow';
 import { DriverTripBar } from './tasks/DriverTripBar';
 import { useDriverTrip } from '@/modules/orders/hooks/useDriverTrip';
 import { useAuthStore } from '@/stores/auth-store';
@@ -105,8 +106,10 @@ function DriverTasksView() {
         description={t('tasks.driver.descriptionV3')}
         glossaryVariant="driver"
       />
-      {/* «Bugungi ishim»: mashina va safar bitta kartada. */}
-      <MyVehicleStrip>{tripData ? <DriverTripBar embedded /> : null}</MyVehicleStrip>
+      {/* «Bugungi ishim»: ish kuni, mashina va safar bitta kartada. */}
+      <MyVehicleStrip header={<DriverDutyRow />}>
+        {tripData ? <DriverTripBar embedded /> : null}
+      </MyVehicleStrip>
       {/* Hamkasbdan kelgan / hamkasbga yuborilgan berish takliflari. */}
       <TransferRequestsCard />
       <Tabs value={view} onValueChange={(v) => setView(v as typeof view)}>

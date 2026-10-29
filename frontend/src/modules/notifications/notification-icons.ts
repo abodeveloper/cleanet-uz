@@ -117,6 +117,8 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   logistics_missing_coords: MapPin,
   logistics_pause_overrun: PauseCircle,
   logistics_visit_mismatch: MapPin,
+  logistics_driver_shortage: Truck,
+  logistics_drivers_called: PhoneCall,
   // Olib kelish
   pickup_driver_assigned: Truck,
   pickup_reminder: AlarmClock,
@@ -328,6 +330,7 @@ const TYPE_TONE: Partial<Record<string, NotificationTone>> = {
   logistics_missing_coords: 'warning',
   logistics_pause_overrun: 'warning',
   logistics_visit_mismatch: 'warning',
+  logistics_driver_shortage: 'warning',
   pickup_reminder: 'warning',
   on_site_reminder: 'warning',
   delivery_reminder: 'warning',

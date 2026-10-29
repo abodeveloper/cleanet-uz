@@ -76,6 +76,7 @@ import { Company } from '../../entities/company.entity';
 import { User } from '../../entities/user.entity';
 import { FaceAuthService } from '../face-auth/face-auth.service';
 import { closeOpenVehicleShift } from '../driver-tracking/vehicle-shift';
+import { endDriverDuty, startDriverDuty } from '../driver-tracking/driver-duty';
 import { AttendanceNotifier } from './attendance-notifier.service';
 import { toStoredFacePhoto } from '../face-auth/face-photo';
 import {
@@ -1134,6 +1135,18 @@ export class AttendanceService {
       await closeOpenVehicleShift(this.recordRepo.manager, ctx.company.id, user.id, now, user.id, 'dayEnd').catch(
         (err) => this.logger.error(`Mashina navbati yopilmadi: ${String(err)}`),
       );
+    }
+    // Haydovchining ISH KUNI davomat bilan birga: «Ishga keldim» uni ochadi,
+    // «Ishdan ketdim» — yopadi (ikki alohida tugma bo'lmasin). Xato ish
+    // kunini yiqitmaydi — davomat allaqachon yozilgan.
+    if (user.role === UserRole.DRIVER) {
+      const duty =
+        direction === 'in'
+          ? startDriverDuty(this.recordRepo.manager, ctx.company.id, user.id, now, 'attendance')
+          : resumed
+            ? Promise.resolve(null)
+            : endDriverDuty(this.recordRepo.manager, ctx.company.id, user.id, now, 'attendance', false);
+      await duty.catch((err) => this.logger.error(`Ish kuni yozilmadi: ${String(err)}`));
     }
 
     return {

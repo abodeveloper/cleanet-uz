@@ -1,7 +1,7 @@
 import { NotificationCategory } from '../../common/enums';
 import { businessDayKeyOf } from '../../common/utils/business-time.util';
 import type { RoutedNotification } from '../notifications/notification.types';
-import type { AttentionItem, AttentionKind } from './logistics-rules';
+import type { AttentionItem, AttentionKind, DriverDemand } from './logistics-rules';
 
 /** Bitta skanda bir korxonaga shunchadan ortiq xabar ketmasin. */
 export const LOGISTICS_NOTIFY_MAX = 12;
@@ -243,3 +243,38 @@ export const LOGISTICS_ATTENTION_KINDS: AttentionKind[] = [
   'pause_overrun',
   'missing_coords',
 ];
+
+/**
+ * «Haydovchi yetmayapti» — dispetcher va rahbarga, QAROR kerak (darajasiz).
+ * Kalit kun + yetishmagan son: bir xil holat qayta yuborilmaydi, ehtiyoj
+ * OSHSA (buyurtmalar ko'paydi) yana xabar qilinadi.
+ */
+export function driverShortageClaimKey(demand: DriverDemand, now: Date = new Date()): string | null {
+  if (demand.status !== 'short' || demand.missing < 1) return null;
+  return `logistics:driver_shortage:${businessDayKeyOf(now)}:${demand.missing}`;
+}
+
+export function buildDriverShortageNotification(demand: DriverDemand): Built | null {
+  if (demand.status !== 'short' || demand.needed == null) return null;
+  const type = 'logistics_driver_shortage';
+  return {
+    category: NotificationCategory.TASK,
+    type,
+    title: `Haydovchi yetmayapti — yana ${demand.missing} kishi kerak`,
+    body: [
+      `Bugun ${demand.stops} ta manzil qoldi`,
+      `Ishda: ${demand.onDuty} kishi`,
+      demand.callable > 0 ? 'Logistikada «Haydovchilarni chaqirish»' : null,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    data: {
+      msg: demand.callable > 0 ? type : `${type}_none`,
+      url: '/operations/logistics',
+      stops: demand.stops,
+      needed: demand.needed,
+      missing: demand.missing,
+      onDuty: demand.onDuty,
+    },
+  };
+}
