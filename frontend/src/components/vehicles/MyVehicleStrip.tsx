@@ -2,8 +2,8 @@ import { useState } from "react";
 import {
   ArrowLeftRight,
   Car,
+  ChevronRight,
   KeyRound,
-  Loader2,
   LogOut,
   MoonStar,
 } from "lucide-react";
@@ -14,9 +14,17 @@ import {
   useDecideVehicleRequest,
   useMyVehicle,
   useReleaseMyVehicle,
+  type MyVehicleState,
   type VehicleHandoverRequest,
 } from "@/modules/driver-tracking";
-import { ConfirmDialog } from "@/components/common";
+import { ConfirmDialog, InfoCallout } from "@/components/common";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useNow } from "@/hooks/useNow";
@@ -32,95 +40,75 @@ const timeFmt = new Intl.DateTimeFormat("uz-UZ", {
 });
 
 /**
- * Haydovchining «Mashinam» qatori (vazifalar sahifasi tepasida): bugun qaysi
- * mashinada, qachondan beri, «Almashtirish» va «Topshirish»; yuborgan
- * so'rovi (javob kutilmoqda · bekor qilish) va UNGA kelgan so'rovlar —
- * «Berdim» / «Rad etish» shu yerning o'zida (alohida sahifa izlamasin).
- * Korxonada mashina bo'lmasa chizilmaydi.
+ * «Bugungi ishim» kartasi (vazifalar sahifasi tepasida): mashina va safar
+ * BITTA kartada — ilgari ikki alohida panel edi va tepani to'ldirib
+ * qo'yardi. Mashina qatori IXCHAM (nomi, raqami, qachondan beri); bosilsa
+ * mashina varag'i ochiladi («Boshqa mashinaga o'tish», «Topshirish») —
+ * kuniga bir marta kerak bo'ladigan amal har kuni ko'z oldida turmasin.
+ * Safar (`children` — `DriverTripBar embedded`) ostida; so'rovlar (yuborgan
+ * va menga kelgan) eng pastda, javob kutadi — doim ochiq. Korxonada
+ * mashina bo'lmasa faqat safar qoladi.
  */
-export function MyVehicleStrip() {
+export function MyVehicleStrip({ children }: { children?: React.ReactNode }) {
   const { t } = useTranslation();
   const { data } = useMyVehicle(true);
-  const release = useReleaseMyVehicle();
   const cancel = useCancelVehicleRequest();
   const [picking, setPicking] = useState(false);
-  const [locating, setLocating] = useState(false);
-  // Topshirish joyi izda qolsin — trackersiz mashinada telefon joyi olinadi.
-  const releaseHere = async () => {
-    setLocating(true);
-    try {
-      release.mutate(await getDriverLocation(8_000));
-    } finally {
-      setLocating(false);
-    }
-  };
+  const [sheetOpen, setSheetOpen] = useState(false);
   // «… daqiqa qoldi» — har daqiqada yangilanadi.
   const now = useNow();
-  if (!data || data.vehicles.length === 0) return null;
-  const current = data.current;
-  const outgoing = data.outgoing ?? null;
-  const incoming = data.incoming ?? [];
+  const hasVehicles = Boolean(data && data.vehicles.length > 0);
+  const current = data?.current ?? null;
+  const outgoing = data?.outgoing ?? null;
+  const incoming = data?.incoming ?? [];
+  // Ko'rsatadigan hech narsa yo'q — bo'sh chegarali karta chizilmasin.
+  if (!hasVehicles && !children && !outgoing && incoming.length === 0) return null;
 
   return (
     <>
-      <Card className="divide-y divide-border/60 p-0">
-        <div className="flex flex-wrap items-center gap-3 px-4 py-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Car className="size-4" />
-          </span>
-          <span className="min-w-0 flex-1">
-            {current ? (
-              <>
+      <Card className="divide-y divide-border/60 overflow-hidden p-0">
+        {hasVehicles ? (
+          current ? (
+            <button
+              type="button"
+              onClick={() => setSheetOpen(true)}
+              aria-label={t("vehicles.mine.open")}
+              className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40 dark:hover:bg-white/5"
+            >
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Car className="size-4" />
+              </span>
+              <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold">
-                  {t("vehicles.mine.current", { name: current.name })}
+                  {current.name}
                   <PlateNumber value={current.plateNumber} />
+                </span>
+                <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                  {t("vehicles.driverSince", { time: timeFmt.format(new Date(current.since)) })}
                   {current.keepsOvernight ? (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-indigo-500/10 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700 dark:text-indigo-300">
+                    <span className="inline-flex items-center gap-1 text-indigo-700 dark:text-indigo-300">
                       <MoonStar className="size-3" />
                       {t("vehicles.mine.overnight")}
                     </span>
                   ) : null}
                 </span>
-                <span className="block text-xs text-muted-foreground">
-                  {t("vehicles.driverSince", {
-                    time: timeFmt.format(new Date(current.since)),
-                  })}
-                </span>
-              </>
-            ) : (
-              <span className="block text-sm text-muted-foreground">
-                {t("vehicles.mine.none")}
               </span>
-            )}
-          </span>
-          <div className="flex w-full gap-2 sm:w-auto [&>button]:flex-1 sm:[&>button]:flex-none">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setPicking(true)}
-            >
-              <ArrowLeftRight className="size-3.5" />
-              {current ? t("vehicles.changeDriver") : t("vehicles.mine.pick")}
-            </Button>
-            {current ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => void releaseHere()}
-                disabled={release.isPending || locating}
-              >
-                {release.isPending || locating ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <LogOut className="size-3.5" />
-                )}
-                {t("vehicles.mine.release")}
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+            </button>
+          ) : (
+            <div className="flex items-center gap-3 px-4 py-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground dark:bg-white/10">
+                <Car className="size-4" />
+              </span>
+              <span className="min-w-0 flex-1 text-sm text-muted-foreground">{t("vehicles.mine.none")}</span>
+              <Button type="button" variant="outline" size="sm" onClick={() => setPicking(true)}>
+                {t("vehicles.mine.pick")}
               </Button>
-            ) : null}
-          </div>
-        </div>
+            </div>
+          )
+        ) : null}
+
+        {children}
 
         {outgoing ? (
           <div className="flex flex-wrap items-center gap-3 bg-amber-50/70 px-4 py-2.5 dark:bg-amber-950/20">
@@ -153,11 +141,114 @@ export function MyVehicleStrip() {
           <IncomingRequest key={r.id} request={r} />
         ))}
       </Card>
-      <VehiclePickDialog
-        open={picking}
-        onOpenChange={setPicking}
-        state={data}
-        dismissLabel={t("common.actions.cancel")}
+      {data ? (
+        <>
+          <MyVehicleSheet
+            open={sheetOpen}
+            onOpenChange={setSheetOpen}
+            current={current}
+            onSwitch={() => {
+              setSheetOpen(false);
+              setPicking(true);
+            }}
+          />
+          <VehiclePickDialog
+            open={picking}
+            onOpenChange={setPicking}
+            state={data}
+            dismissLabel={t("common.actions.cancel")}
+          />
+        </>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * Mashina varag'i — kartadagi qator bosilganda. Kuniga bir-ikki marta
+ * kerak bo'ladigan amallar shu yerda: boshqa mashinaga o'tish va topshirish
+ * (tasdiq bilan — topshirilgan mashina darrov bo'sh bo'ladi).
+ */
+function MyVehicleSheet({
+  open,
+  onOpenChange,
+  current,
+  onSwitch,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  current: MyVehicleState["current"];
+  onSwitch: () => void;
+}) {
+  const { t } = useTranslation();
+  const release = useReleaseMyVehicle();
+  const [locating, setLocating] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  // Topshirish joyi izda qolsin — trackersiz mashinada telefon joyi olinadi.
+  const releaseHere = async () => {
+    setLocating(true);
+    try {
+      release.mutate(await getDriverLocation(8_000), {
+        onSuccess: () => {
+          setConfirming(false);
+          onOpenChange(false);
+        },
+      });
+    } finally {
+      setLocating(false);
+    }
+  };
+  if (!current) return null;
+  return (
+    <>
+      <Sheet open={open} onOpenChange={onOpenChange}>
+        <SheetContent side="right" className="w-full gap-0 bg-card p-0 text-foreground sm:max-w-sm">
+          <SheetHeader className="space-y-3 p-5 pr-12 text-left">
+            <span className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <Car className="size-5" />
+            </span>
+            <div className="space-y-1.5">
+              <SheetTitle className="text-lg">{current.name}</SheetTitle>
+              <PlateNumber value={current.plateNumber} />
+              <SheetDescription>
+                {t("vehicles.driverSince", { time: timeFmt.format(new Date(current.since)) })}
+              </SheetDescription>
+            </div>
+          </SheetHeader>
+          <div className="space-y-4 px-5 pb-5">
+            {current.keepsOvernight ? (
+              <InfoCallout tone="info" icon={MoonStar}>
+                {t("vehicles.mine.overnightHint")}
+              </InfoCallout>
+            ) : null}
+            <div className="space-y-2">
+              <Button type="button" variant="outline" className="w-full justify-start" onClick={onSwitch}>
+                <ArrowLeftRight className="size-4" />
+                {t("vehicles.mine.switch")}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full justify-start"
+                onClick={() => setConfirming(true)}
+              >
+                <LogOut className="size-4" />
+                {t("vehicles.mine.releaseFull")}
+              </Button>
+              <p className="px-1 text-xs text-muted-foreground">{t("vehicles.mine.releaseHint")}</p>
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={t("vehicles.mine.releaseTitle", { name: current.name })}
+        description={t("vehicles.mine.releaseText")}
+        confirmVariant="default"
+        confirmLabel={t("vehicles.mine.release")}
+        isLoading={release.isPending || locating}
+        onConfirm={() => void releaseHere()}
       />
     </>
   );

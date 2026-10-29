@@ -1,5 +1,5 @@
 import { AlertTriangle } from "lucide-react";
-import type { DriverDeskState } from "@/modules/operations";
+import { deskStateLabel, type DriverDeskState } from "@/modules/operations";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/i18n";
 import { D, useDuration } from "./logistics-hooks";
@@ -27,7 +27,7 @@ export function DeskStateText({
     <div className="min-w-0">
       <p className="text-sm leading-snug">
         <span className={state.tone === "off" ? "text-muted-foreground" : "font-medium"}>
-          {t(`${D}.state.${state.key}`)}
+          {deskStateLabel(t, state)}
         </span>
         {o && state.key !== "waiting" ? (
           <span className="text-muted-foreground">

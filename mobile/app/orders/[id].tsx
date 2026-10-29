@@ -1,4 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { describeTimeWindow, orderTimeWindow } from '@/modules/orders/utils/time-window';
 import {
   Archive,
   Banknote,
@@ -526,7 +527,8 @@ export default function OrderDetailScreen() {
               {order.pickupScheduledAt ? (
                 <StatRow
                   label={t('tasks.fields.pickupAt')}
-                  value={formatDateTime(order.pickupScheduledAt)}
+                  value={describeTimeWindow(t, orderTimeWindow(order, 'pickup')) ??
+                    formatDateTime(order.pickupScheduledAt)}
                 />
               ) : null}
               {/*
@@ -565,7 +567,8 @@ export default function OrderDetailScreen() {
               {order.deliveryScheduledAt ? (
                 <StatRow
                   label={t('tasks.fields.deliveryAt')}
-                  value={formatDateTime(order.deliveryScheduledAt)}
+                  value={describeTimeWindow(t, orderTimeWindow(order, 'delivery')) ??
+                    formatDateTime(order.deliveryScheduledAt)}
                 />
               ) : null}
               {/* Sexdagi joyni yozgan xodim uni tuzata olsin — buyum

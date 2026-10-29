@@ -157,14 +157,19 @@ export function isTracked(t: DriverTaskStep): boolean {
 }
 
 export type DriverPresence = 'working' | 'left' | 'off';
-export type PresenceSource = 'attendance' | 'vehicle' | 'activity' | 'orders';
+export type PresenceSource = 'attendance' | 'vehicle' | 'activity' | 'orders' | 'trip';
 
 /**
  * Haydovchi BUGUN ishdami. Taxmin emas — faqat bazadagi fakt:
  *  1. qo'lida gilam bor (mashinada / yo'lda) — har doim ishda;
  *  2. davomatda kelgan, ketmagan — ishda; ketgan — «ketdi»;
- *  3. ochiq mashina navbati — ishda;
- *  4. bugun biror amal qilgan — ishda (davomatda belgilamagan bo'lsa ham).
+ *  3. ish kunini TUGATGAN — «Ishdan ketdim» yoki mashinani «Topshirish»
+ *     (safar `checkout` / `released` bilan yopilgan) va undan keyin na
+ *     mashina olgan, na biror amal qilgan — «ketdi». Davomatsiz korxonada
+ *     ham kun oxiri ko'rinsin: aks holda bugun bir amal qilgan haydovchi
+ *     kechgacha «ishda» sanalib, avtomatik taqsimlash unga buyurtma berardi;
+ *  4. ochiq mashina navbati — ishda;
+ *  5. bugun biror amal qilgan — ishda (davomatda belgilamagan bo'lsa ham).
  * Faqat tayinlangan buyurtma (ertangi olib kelish ham bo'lishi mumkin)
  * odamni «ishda» qilmaydi.
  */
@@ -174,15 +179,62 @@ export function driverPresence(input: {
   vehicleOpen: boolean;
   activityToday: boolean;
   onHand: number;
+  /** Bugun ish kuni tugatilgan payt (safar `checkout` / `released`). */
+  dayEndedAt?: Date | null;
+  /** Bugungi oxirgi amali. */
+  lastActivityAt?: Date | null;
 }): { presence: DriverPresence; source: PresenceSource | null } {
   if (input.onHand > 0) return { presence: 'working', source: 'orders' };
   if (input.checkedInAt && input.checkedOutAt) {
     return { presence: 'left', source: 'attendance' };
   }
+  if (
+    input.dayEndedAt &&
+    !input.vehicleOpen &&
+    !(input.checkedInAt && input.checkedInAt > input.dayEndedAt) &&
+    !(input.lastActivityAt && input.lastActivityAt > input.dayEndedAt)
+  ) {
+    return { presence: 'left', source: 'trip' };
+  }
   if (input.checkedInAt) return { presence: 'working', source: 'attendance' };
   if (input.vehicleOpen) return { presence: 'working', source: 'vehicle' };
   if (input.activityToday) return { presence: 'working', source: 'activity' };
   return { presence: 'off', source: null };
+}
+
+/**
+ * Ish boshlanganidan shuncha vaqt o'tib ham ko'rinmagan haydovchi «kelmadi»
+ * sanaladi. Avtomatik taqsimlash ham AYNAN shu chegarada tizim bergan
+ * buyurtmalarni navbatga qaytaradi (`OrderDispatchService.reclaim`).
+ */
+export const DRIVER_ABSENT_AFTER_MINUTES = 60;
+
+/**
+ * Haydovchi bugun qaysi daqiqada ishga kutiladi: davomat yoqilgan bo'lsa
+ * uning jadvalidan (shaxsiy jadval ustun), aks holda taqsimlash soatidan.
+ */
+export function driverWorkStartMinute(input: {
+  attendanceStart: number | null;
+  dispatchFrom: string;
+}): number {
+  if (input.attendanceStart != null) return input.attendanceStart;
+  const [h, m] = input.dispatchFrom.split(':').map(Number);
+  return h * 60 + m;
+}
+
+/**
+ * Haydovchi ISHDAN TASHQARIDA — ketgan, yoki ish boshlanib bir soat o'tib
+ * ham ko'rinmagan. Ish boshlanmasdan oldin «kelmagan» emas, «hali
+ * kelmagan»: ertalab 07:30 da butun jamoa qizil muammo bo'lib chiqardi.
+ */
+export function isAwayFromWork(
+  presence: DriverPresence,
+  now: Date,
+  startsAt: Date,
+): boolean {
+  if (presence === 'left') return true;
+  if (presence !== 'off') return false;
+  return now.getTime() >= startsAt.getTime() + DRIVER_ABSENT_AFTER_MINUTES * 60_000;
 }
 
 /** Qadam boshlangan payt — «qancha vaqtdan beri shu holatda». */
@@ -245,7 +297,11 @@ export type AttentionKind =
   | 'stuck_handover'
   | 'signal_lost'
   /** Mijozda xarita nuqtasi yo‘q — haydovchi qidirib boradi. */
-  | 'missing_coords';
+  | 'missing_coords'
+  /** Haydovchi to'xtashdan qaytmadi — rejadan 15 daqiqadan ko'p oshdi. */
+  | 'pause_overrun'
+  /** Haydovchi dispetcher bergan buyurtmani qaytarishni SO'RADI — qaror kerak. */
+  | 'return_request';
 
 export type AttentionItem = {
   kind: AttentionKind;
@@ -261,6 +317,26 @@ export type AttentionItem = {
   /** Kechikish / qadamda turgan / signalsiz o'tgan daqiqalar. */
   minutes?: number;
   orderNumbers?: number[];
+  /** `pause_overrun`: rejadagi to'xtash daqiqasi va sababi (kod). */
+  plannedMinutes?: number;
+  pauseReason?: string;
+  /** To'xtash boshlangan payt — har to'xtashga bitta xabar (claim kaliti). */
+  pauseStartedAt?: string;
+  /** `return_request`: so'rov, sababi (`DRIVER_RETURN_REASONS`) va izohi. */
+  requestId?: string;
+  returnReason?: string | null;
+  returnNote?: string | null;
+};
+
+/** Ochiq qaytarish so'rovi (`order_return_requests`). */
+export type ReturnRequestInput = {
+  id: string;
+  orderId: string;
+  leg: string;
+  driverId: string;
+  reason: string | null;
+  note: string | null;
+  createdAt: Date;
 };
 
 export type AttentionOrder = {
@@ -289,12 +365,14 @@ export type LogisticsLimits = {
 
 const ORDER: AttentionKind[] = [
   'unassigned_overdue',
+  'return_request',
   'absent_holds',
   'driver_overdue',
   'stuck_en_route',
   'stuck_handover',
   'stuck_in_van',
   'signal_lost',
+  'pause_overrun',
   'missing_coords',
 ];
 
@@ -307,10 +385,34 @@ export function logisticsAttention(input: {
     name: string;
     phone: string;
     presence: DriverPresence;
+    /** `isAwayFromWork` — ketgan yoki ish boshlanib bir soatda kelmagan. */
+    away: boolean;
     /** Oxirgi joy (telefon yoki tracker), bugun. Yo'q — kuzatilmaydi. */
     lastSeenAt: Date | null;
+    /**
+     * Safarda TO'XTASH (yoqilg'i, tushlik …) — haydovchi sababini aytgan,
+     * shuning uchun «yetib bormadi» va «signal yo'q» chiqmaydi
+     * (`DriverTripService`). Kechikkan va'da esa baribir aytiladi.
+     */
+    paused?: boolean;
+    /**
+     * To'xtash rejadan oshdi (`pauseStatus` → `overrun`) — jimlik tugaydi va
+     * «to'xtashdan qaytmadi» signali chiqadi.
+     */
+    pauseOverrun?: {
+      reason: string;
+      plannedMinutes: number;
+      elapsed: number;
+      startedAt?: string;
+    } | null;
     orders: AttentionOrder[];
   }[];
+  /**
+   * Ochiq qaytarish so'rovlari. Faqat AMALDA turganlari chiqadi: buyurtma
+   * hali o'sha haydovchida va qo'lga olinmagan — boshqasiga berilgan
+   * yoki yo'lga chiqilgan so'rov o'z-o'zidan eskirgan.
+   */
+  returnRequests?: ReturnRequestInput[];
 }): AttentionItem[] {
   const mins = (from: Date | null) =>
     from
@@ -347,13 +449,48 @@ export function logisticsAttention(input: {
     });
   };
   for (const o of input.queue) flagMissing(o);
+  for (const r of input.returnRequests ?? []) {
+    const d = input.drivers.find((x) => x.id === r.driverId);
+    const o = d?.orders.find(
+      (x) => x.orderId === r.orderId && x.phase === r.leg && x.step === 'assigned',
+    );
+    if (!d || !o) continue;
+    out.push({
+      kind: 'return_request',
+      severity: 'warn',
+      driverId: d.id,
+      driverName: d.name,
+      driverPhone: d.phone,
+      orderId: o.orderId,
+      orderNumber: o.orderNumber,
+      customerName: o.customerName,
+      phase: o.phase,
+      minutes: mins(r.createdAt),
+      requestId: r.id,
+      returnReason: r.reason,
+      returnNote: r.note,
+    });
+  }
   for (const d of input.drivers) {
     for (const o of d.orders) flagMissing(o);
   }
 
   for (const d of input.drivers) {
     const who = { driverId: d.id, driverName: d.name, driverPhone: d.phone };
-    if (d.presence !== 'working' && d.orders.length) {
+    if (d.pauseOverrun) {
+      out.push({
+        kind: 'pause_overrun',
+        severity: 'warn',
+        ...who,
+        minutes: d.pauseOverrun.elapsed,
+        plannedMinutes: d.pauseOverrun.plannedMinutes,
+        pauseReason: d.pauseOverrun.reason,
+        pauseStartedAt: d.pauseOverrun.startedAt,
+      });
+    }
+    // Ish boshlanmagan (yoki bir soatlik kutish ichida) — «ishda yo'q»
+    // hali muammo emas; kechikkan buyurtma esa pastda baribir aytiladi.
+    if (d.presence !== 'working' && d.orders.length && d.away) {
       out.push({
         kind: 'absent_holds',
         severity: 'bad',
@@ -399,6 +536,7 @@ export function logisticsAttention(input: {
         // bir kun «yo'lda» tursa ham hech kim sezmasdi.
         o.step === 'en_route' &&
         !o.arrived &&
+        !d.paused &&
         o.since &&
         inStep >= input.limits.enRouteMinutes
       ) {
@@ -429,7 +567,7 @@ export function logisticsAttention(input: {
       isTracked({ phase: o.phase, step: o.step } as DriverTaskStep),
     );
     const silent = mins(d.lastSeenAt);
-    if (onRoad && d.lastSeenAt && silent >= input.limits.signalMinutes) {
+    if (onRoad && !d.paused && d.lastSeenAt && silent >= input.limits.signalMinutes) {
       out.push({
         kind: 'signal_lost',
         severity: 'warn',

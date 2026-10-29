@@ -5,6 +5,11 @@ import { useFormatDate } from '@/i18n/useFormatDate';
 import { formatNumber } from '@/lib/number-format';
 import { moneyPlaceLabel } from '../../money/place-label';
 import { formatRemaining, whenLabel } from './notification-format';
+import {
+  cardTimeWindow,
+  describeTimeWindow,
+  type TimeWindowKind,
+} from '../../orders/utils/time-window';
 import type { AppNotification } from '../types/notification.types';
 import { describeRateDiff, type WorkRateDiff } from '../../payroll/rate-changes';
 import { isInitialBaseRate } from '../../payroll/base-rate-history';
@@ -92,6 +97,7 @@ const TYPE_TO_MSG: Record<string, string> = {
   logistics_stuck_handover: 'logistics_stuck_handover',
   logistics_signal_lost: 'logistics_signal_lost',
   logistics_missing_coords: 'logistics_missing_coords',
+  logistics_pause_overrun: 'logistics_pause_overrun',
   logistics_visit_mismatch: 'logistics_visit_mismatch',
 };
 
@@ -283,7 +289,19 @@ export function useRenderNotification() {
       }
     }
     if (typeof data.scheduledAt === 'string') {
-      params.when = whenLabel(data.scheduledAt, t, formatDateTime);
+      // Oraliq bo'lsa — mijoz aytganidek («Bugun, 14:00–17:00»,
+      // «Ertaga, kun davomida»), aks holda eski aniq vaqt.
+      params.when =
+        (typeof data.windowKind === 'string' &&
+          describeTimeWindow(
+            t,
+            cardTimeWindow({
+              scheduledAt: data.scheduledAt,
+              windowEnd: typeof data.windowEnd === 'string' ? data.windowEnd : null,
+              windowKind: data.windowKind as TimeWindowKind,
+            }),
+          )) ||
+        whenLabel(data.scheduledAt, t, formatDateTime);
     }
     // FAQAT raqam — valyuta so'zi shablonda turadi (`{{amount}} so'm`).
     // `formatMoney` bu yerga yaramaydi: u «so'm» ni o'zi qo'shadi (natijada
@@ -335,6 +353,26 @@ export function useRenderNotification() {
     if (typeof data.penaltyType === 'string' && data.penaltyType) {
       params.penaltyType =
         translated(t, `penaltyTypes.${data.penaltyType}`) ?? data.penaltyType;
+    }
+    // To'xtash sababi va daqiqalari — backend matni o'zbekcha, ilova tilida
+    // koddan chiziladi (`logistics_pause_overrun`).
+    if (typeof data.pauseReason === 'string' && data.pauseReason) {
+      params.reason =
+        translated(t, `tasks.driver.trip.reason.${data.pauseReason}`) ?? data.pauseReason;
+    }
+    if (typeof data.plannedMinutes === 'number') {
+      params.planned = formatRemaining(data.plannedMinutes, t);
+    }
+    if (typeof data.elapsedMinutes === 'number') {
+      params.duration = formatRemaining(data.elapsedMinutes, t);
+    }
+    // Haydovchi buyurtmani qaytarish sababi (`DRIVER_RETURN_REASONS`) va izohi.
+    if (typeof data.returnReason === 'string' && data.returnReason) {
+      params.reason =
+        translated(t, `dispatch.returnReason.${data.returnReason}`) ?? data.returnReason;
+    }
+    if (typeof data.returnNote === 'string' && data.returnNote) {
+      params.note = data.returnNote;
     }
     // Yo'qotish ishi natijasi (`compensated`, `written_off` ...) — xuddi
     // shunday xom kod.

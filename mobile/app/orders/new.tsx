@@ -1,4 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { TimeWindowField } from '~/features/orders/TimeWindowField';
 import { User, UserPlus } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
@@ -622,12 +623,10 @@ export default function CreateOrderScreen() {
                             options={driverOptions}
                             searchable
                           />
-                          <DatetimeField
+                          <TimeWindowField
                             label={t('createOrder.fields.pickupScheduledAt')}
-                            value={form.pickupScheduledAt}
-                            onChange={(pickupScheduledAt) =>
-                              patch({ pickupScheduledAt })
-                            }
+                            value={form.pickupWindow ?? null}
+                            onChange={(pickupWindow) => patch({ pickupWindow })}
                           />
                           <TextField
                             label={t('createOrder.fields.driverNote')}

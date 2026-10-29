@@ -49,7 +49,9 @@ export function TaskCardOrderRef({
       </View>
       <View className="h-3.5 w-px bg-border" />
       <User size={13} color={colors.mutedForeground} />
-      <Text variant="caption" numberOfLines={1} className="min-w-0 flex-1 font-medium">
+      {/* 2 qatorgacha: yonida summa turganda ism «Kamola Naz…» bo'lib
+          kesilardi — mijozni ismidan taniydigan haydovchi uchun yomon. */}
+      <Text variant="caption" numberOfLines={2} className="min-w-0 flex-1 font-medium">
         {customerName}
       </Text>
     </View>

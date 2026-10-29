@@ -48,6 +48,14 @@ import {
 } from "./taskCardParts";
 import { TaskCardFooter, type TaskCardSecondaryAction } from "./TaskCardFooter";
 import { toDatetimeLocalValue } from "@/lib/format-date";
+import { TimeWindowField } from "@/components/orders/TimeWindowField";
+import {
+  orderTimeWindow,
+  retrievalDayDraft,
+  timeWindowDraftError,
+  timeWindowDraftOf,
+  type TimeWindowDraft,
+} from "@/modules/orders/utils/time-window";
 import { formatMoney, orderCardHighlightClass, cn } from "@/lib/utils";
 import { useTranslation, useFormatDate } from "@/i18n";
 import { useCompanyFieldRules, useCompanyAllowedActions } from "@/modules/companies";
@@ -120,7 +128,9 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
 
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [driverId, setDriverId] = useState("");
-  const [scheduledAt, setScheduledAt] = useState("");
+  const [deliveryWindow, setDeliveryWindow] = useState<TimeWindowDraft | null>(
+    null,
+  );
   const [deliveryNotes, setDeliveryNotes] = useState("");
 
   const openConfirm = () => {
@@ -150,10 +160,12 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
      * operator mijoz bilan aynan shu sana haqida gaplashadi. Bu majburiy
      * emas: mijoz boshqa kunni so'rasa, kiritilgan vaqt almashtiriladi.
      */
-    setScheduledAt(
-      toDatetimeLocalValue(
-        order.deliveryScheduledAt ?? order.expectedRetrievalAt,
-      ),
+    // Taxmin — SANA («mijoz shu kuni oladi»), soat emas: «kun davomida».
+    setDeliveryWindow(
+      timeWindowDraftOf(orderTimeWindow(order, "delivery")) ??
+        (order.expectedRetrievalAt
+          ? retrievalDayDraft(order.expectedRetrievalAt)
+          : null),
     );
     // Yaratishdagi «yetkazuvchi ham shu» / oldindan tanlov — bo'sh qoldirilmasin.
     setDriverId(order.deliveryDriverId ?? "");
@@ -185,7 +197,7 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
   const handleSchedule = async () => {
     await assignDelivery.mutateAsync({
       deliveryDriverId: driverId || undefined,
-      deliveryScheduledAt: scheduledAt || undefined,
+      deliveryWindow,
       deliveryNotes: deliveryNotes || undefined,
       toastIntent: "schedule",
     });
@@ -518,16 +530,11 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="grid gap-3">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                {t("tasks.operator.scheduleLabel")}
-              </label>
-              <Input
-                type="datetime-local"
-                value={scheduledAt}
-                onChange={(e) => setScheduledAt(e.target.value)}
-              />
-            </div>
+            <TimeWindowField
+              label={t("tasks.operator.scheduleLabel")}
+              value={deliveryWindow}
+              onChange={setDeliveryWindow}
+            />
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 {t("orderDetail.deliveryDialog.driverLabel")}
@@ -563,7 +570,10 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
             </Button>
             <Button
               onClick={() => void handleSchedule()}
-              disabled={assignDelivery.isPending}
+              disabled={
+                assignDelivery.isPending ||
+                (!!deliveryWindow && !!timeWindowDraftError(deliveryWindow))
+              }
             >
               {assignDelivery.isPending
                 ? t("common.actions.saving")

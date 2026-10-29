@@ -36,7 +36,15 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'delivery_unassigned',
   // Xodim o'zi voz kechdi — operator/rahbarga
   'pickup_released',
+  'delivery_released',
   'onsite_released',
+  // Taqsimlash: navbat, qaytarish so'rovi, haydovchidan haydovchiga berish
+  'delivery_pool_open',
+  'driver_return_request',
+  'driver_return_rejected',
+  'order_transfer_request',
+  'order_transfer_rejected',
+  'order_transfer_expired',
   // Joyida qayta yuvish
   'onsite_rewash_requested',
   'onsite_rewash_requested_pending',
@@ -185,6 +193,7 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'logistics_stuck_handover',
   'logistics_signal_lost',
   'logistics_missing_coords',
+  'logistics_pause_overrun',
   'logistics_visit_mismatch',
   'debt_prior',
   'debt_today',

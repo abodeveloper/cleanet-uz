@@ -38,13 +38,16 @@ export function driverRoute(d: LogisticsDriver): LogisticsOrderCard[] {
   const time = (o: LogisticsOrderCard) =>
     new Date(o.deadlineAt ?? o.scheduledAt ?? 8.64e15).getTime();
   // Bir qadam ichida — haydovchining reys tartibi (o'zi qo'ygan yoki
-  // «Optimal tartib»), tartiblanmaganlar kechikkan → vaqt bo'yicha.
+  // «Optimal tartib»), tartiblanmaganlar kechikkan → shoshilinch → vaqt
+  // (oraliq OXIRI). Shoshilinch haydovchi ilovasida ham tepada turadi —
+  // dispetcher boshqa tartibni ko'rmasin.
   const rank = (o: LogisticsOrderCard) => o.stopRank ?? Number.MAX_SAFE_INTEGER;
   return [...d.pickup.orders, ...d.delivery.orders].sort(
     (a, b) =>
       STEP_RANK[a.step] - STEP_RANK[b.step] ||
       rank(a) - rank(b) ||
       Number(b.late) - Number(a.late) ||
+      Number(b.isUrgent) - Number(a.isUrgent) ||
       time(a) - time(b),
   );
 }
@@ -176,6 +179,26 @@ export function attentionText(
       };
     case 'signal_lost':
       return { title: t(`${A}.title`, params), detail: t(`${A}.detail`, params) };
+    case 'pause_overrun':
+      return {
+        title: t(`${A}.title`, params),
+        detail: t(`${A}.detail`, {
+          ...params,
+          reason: t(`tasks.driver.trip.reason.${item.pauseReason ?? 'other'}`),
+          planned: duration(item.plannedMinutes ?? 0),
+        }),
+      };
+    case 'return_request':
+      return {
+        title: t(`${A}.title`, { driver: item.driverName ?? '', number: item.orderNumber ?? '' }),
+        detail: [
+          item.returnReason ? t(`dispatch.returnReason.${item.returnReason}`) : null,
+          item.returnNote ? `«${item.returnNote}»` : null,
+          t(`${A}.since`, { duration: duration(Math.max(1, item.minutes ?? 0)) }),
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      };
     case 'stuck_in_van':
       return {
         title: order,
@@ -198,7 +221,7 @@ export function attentionText(
 }
 
 /** Bandning amali: kimga qo'ng'iroq, nimani tayinlash yoki qaysi buyurtmani ochish. */
-export type AttentionAction = 'assign' | 'reassign' | 'call' | 'open';
+export type AttentionAction = 'assign' | 'reassign' | 'reject' | 'call' | 'open';
 
 export function attentionActions(item: LogisticsAttentionItem): AttentionAction[] {
   switch (item.kind) {
@@ -206,6 +229,9 @@ export function attentionActions(item: LogisticsAttentionItem): AttentionAction[
       return ['assign'];
     case 'absent_holds':
       return ['reassign', 'call'];
+    // Qaror dispetcherniki: boshqaga berish yoki haydovchida qoldirish.
+    case 'return_request':
+      return ['reject', 'reassign'];
     case 'stuck_handover':
     case 'missing_coords':
       return ['open'];
@@ -224,7 +250,11 @@ export function driverPresenceLabel(d: LogisticsDriver): {
 } {
   const P = `${L}.presenceSource`;
   if (d.presence === 'left') return { key: `${P}.left`, time: d.checkedOutAt };
-  if (d.presence === 'off') return { key: `${P}.off`, time: null };
+  if (d.presence === 'off') {
+    return d.away === false
+      ? { key: d.startsAt ? `${P}.notYetAt` : `${P}.notYet`, time: d.startsAt ?? null }
+      : { key: `${P}.off`, time: null };
+  }
   switch (d.presenceSource) {
     case 'attendance':
       return { key: `${P}.attendance`, time: d.checkedInAt };
@@ -270,6 +300,18 @@ export function canMoveTo(
 ): boolean {
   const movable = order.step === 'pool' || order.step === 'assigned' || order.orphan === true;
   return movable && order.driverId !== driverId;
+}
+
+/**
+ * Boshqa haydovchiga BERISH mumkinmi (tayinlangan, navbatdagi, yoki olib
+ * kelishda «Yo'lda» — gilam hali mijozda). Mashinadagi gilam berilmaydi:
+ * u JISMONAN shu mashinada, boshqa haydovchi uni ololmaydi. «Yo'lda»
+ * buyurtmada eshikda buyum yozilgan bo'lsa server rad etadi — sababi aytiladi.
+ */
+export function canHandOff(
+  order: Pick<LogisticsOrderCard, 'step' | 'orphan' | 'driverId' | 'phase'>,
+): boolean {
+  return canMoveTo(order, '') || (order.phase === 'pickup' && order.step === 'en_route');
 }
 
 /**

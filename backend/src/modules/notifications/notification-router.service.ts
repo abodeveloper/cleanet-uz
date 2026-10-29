@@ -1,4 +1,9 @@
 import { Injectable, Optional } from '@nestjs/common';
+import {
+  orderWindow,
+  timeWindowLabel,
+  windowWire,
+} from '../../common/utils/time-window.util';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Not, Repository } from 'typeorm';
 import type { RouteLeg } from '../driver-tracking/routing-rules';
@@ -37,8 +42,8 @@ import {
 } from '../telegram-bot/telegram-customer-copy';
 import { getBotLocale, L, withBotLocale } from '../telegram-bot/telegram-locale';
 import {
-  formatBusinessDate,
   formatBusinessDay,
+  formatOrderWindow,
   formatSom as formatSomL,
 } from '../telegram-bot/telegram-order-format';
 import {
@@ -52,6 +57,8 @@ import { CompanyTimingsService } from '../../common/services/company-timings.ser
 import { COMPANY_TIMINGS } from '../../common/settings/timing-rules';
 import type { NotificationActor } from './notification-actor';
 import type { NotificationMessageKey } from './notification-messages';
+import { poolNotifyDriverIds } from '../operations/driver-presence.query';
+import { DRIVER_RETURN_REASON_UZ } from './notification-actor';
 
 /** Sex ichidagi bosqichlar — shulardan `packaged` ga o'tish «tayyor bo'ldi». */
 const WORKSHOP_STAGES: ReadonlySet<string> = new Set([
@@ -96,7 +103,9 @@ export class NotificationRouterService {
     // «Kim qildi» va «kimning buyurtmasi» — deyarli har bir xabarda kerak,
     // shuning uchun bir marta yechiladi va `data()` ularni o'zi qo'shadi.
     const actor = await this.resolveActor(event);
-    const who = actor.label; // "Haydovchi Bekzod Ergashev"
+    // Avtomatik taqsimlash — aktyor yo'q, Telegram matnida «Kimdir» emas.
+    const who =
+      event.metadata?.source === 'auto' ? 'Tizim (avtomatik taqsimlash)' : actor.label; // "Haydovchi Bekzod Ergashev"
     const customer = order.customer?.fullName?.trim() || null;
     const customerLine = customer ? `Mijoz: ${customer}` : null;
 
@@ -178,9 +187,12 @@ export class NotificationRouterService {
           break;
         }
 
-        const drivers = await this.recipients.byRole(
+        // Faqat BUGUN ishdagi haydovchilarga — dam olayotgan yoki ishdan
+        // ketgan odamga «o'zingizga oling» shovqin (`poolNotifyDriverIds`).
+        const drivers = await poolNotifyDriverIds(
+          this.activityRepo.manager,
           companyId,
-          UserRole.DRIVER,
+          await this.recipients.byRole(companyId, UserRole.DRIVER),
         );
         this.addAll(result, drivers, {
           category: NotificationCategory.TASK,
@@ -213,6 +225,7 @@ export class NotificationRouterService {
             data,
             'pickup_released',
             `${who} olib kelishdan voz kechdi — #${n}`,
+            event,
           );
           break;
         }
@@ -601,7 +614,7 @@ export class NotificationRouterService {
               scheduled
                 ? [
                     L('Yetkazish vaqti', 'Время доставки'),
-                    formatBusinessDate(scheduled) ?? '',
+                    formatOrderWindow(order, 'delivery') ?? '',
                   ]
                 : null,
               this.dueFact(order),
@@ -628,15 +641,37 @@ export class NotificationRouterService {
         const curScheduled = order.deliveryScheduledAt
           ? order.deliveryScheduledAt.toISOString()
           : null;
+        const deliveryWindow = orderWindow(order, 'delivery');
         const driverChanged = prevDriverId !== order.deliveryDriverId;
-        const timeChanged = !!prevScheduled && prevScheduled !== curScheduled;
+        // Oraliq bo'yicha: «kun davomida» → «14:00 gacha» boshini (yarim
+        // tun) o'zgartirmaydi, lekin mijoz uchun bu YANGI vaqt. Eski
+        // hodisalarda oraliq matni yo'q — boshi bilan solishtiriladi.
+        const prevLabel = this.metaStr(event, 'previousWindowLabel');
+        const timeChanged =
+          !!prevScheduled &&
+          (prevLabel != null
+            ? prevLabel !== timeWindowLabel(deliveryWindow, 'uz', null)
+            : prevScheduled !== curScheduled);
         // Birinchi marta yetkazish rejalashtirilmoqda (qadoqlangandan keyin).
         // Yaratishdagi oldindan haydovchi tanlovi bu yerga kelmaydi.
         const isInitialSchedule = event.metadata?.isInitialSchedule === true;
         const firstSchedule = !prevScheduled && !!curScheduled;
-        const whenStr = order.deliveryScheduledAt
-          ? businessDateTimeLabel(order.deliveryScheduledAt)
-          : null;
+        const whenStr = timeWindowLabel(deliveryWindow);
+
+        if (event.metadata?.released === true) {
+          // Haydovchi o'zi qaytardi — o'ziga «sizdan olindi» emas, dispetcherga.
+          await this.notifySelfReleased(
+            result,
+            order,
+            who,
+            data,
+            'delivery_released',
+            `${who} yetkazishdan voz kechdi — #${n}`,
+            event,
+          );
+          await this.notifyDeliveryPool(result, order, data, whenStr);
+          break;
+        }
 
         await this.notifyReleased(result, {
           event,
@@ -652,6 +687,12 @@ export class NotificationRouterService {
           data,
         });
 
+        if (!order.deliveryDriverId && (isInitialSchedule || driverChanged)) {
+          // Haydovchisiz rejalashtirildi (yoki dispetcher olib tashladi) —
+          // navbatga tushdi: ishdagi haydovchilar bilsin.
+          await this.notifyDeliveryPool(result, order, data, whenStr);
+        }
+
         if (order.deliveryDriverId) {
           if (timeChanged && !driverChanged && !isInitialSchedule) {
             // Xuddi shu haydovchi, faqat yetkazish vaqti o'zgardi.
@@ -665,6 +706,7 @@ export class NotificationRouterService {
               ),
               data: data('delivery_rescheduled', {
                 scheduledAt: curScheduled,
+                ...windowWire(deliveryWindow),
               }),
             });
           } else if (driverChanged || isInitialSchedule || firstSchedule) {
@@ -697,6 +739,7 @@ export class NotificationRouterService {
                     : 'delivery_assigned',
                 {
                   scheduledAt: curScheduled,
+                ...windowWire(deliveryWindow),
                 },
               ),
             });
@@ -720,7 +763,7 @@ export class NotificationRouterService {
                 order.deliveryScheduledAt
                   ? [
                       L('Yangi vaqt', 'Новое время'),
-                      formatBusinessDate(order.deliveryScheduledAt) ?? '',
+                      formatOrderWindow(order, 'delivery') ?? '',
                     ]
                   : null,
               ]),
@@ -744,7 +787,7 @@ export class NotificationRouterService {
               facts: this.customerFacts(() => [
                 [
                   L('Vaqt', 'Время'),
-                  formatBusinessDate(order.deliveryScheduledAt) ?? '',
+                  formatOrderWindow(order, 'delivery') ?? '',
                 ],
                 this.dueFact(order),
               ]),
@@ -2284,14 +2327,72 @@ export class NotificationRouterService {
     ) => Record<string, unknown>,
     msg: NotificationMessageKey,
     title: string,
+    event?: OrderActivityEvent,
   ): Promise<void> {
     const staff = await this.recipients.operatorsAndAdmins(order.companyId);
+    // Haydovchi qaytarish SABABI (`DRIVER_RETURN_REASONS`) — dispetcher
+    // keyingi qadamni shundan biladi («mijoz boshqa vaqt aytdi» → vaqtni o'zgartirish).
+    const reason = event ? this.metaStr(event, 'returnReason') : null;
+    const note = event ? this.metaStr(event, 'returnNote') : null;
     this.addWatchers(result, staff, {
       category: NotificationCategory.TASK,
-      type: OrderActivityType.PICKUP_DRIVER_ASSIGNED,
+      type:
+        msg === 'delivery_released'
+          ? OrderActivityType.DELIVERY_DRIVER_ASSIGNED
+          : OrderActivityType.PICKUP_DRIVER_ASSIGNED,
       title,
-      body: "Buyurtma yana ochiq ro'yxatga qaytdi.",
-      data: data(msg),
+      body: [
+        "Buyurtma yana ochiq ro'yxatga qaytdi.",
+        reason ? `Sabab: ${DRIVER_RETURN_REASON_UZ[reason] ?? reason}` : null,
+        note ? `Izoh: ${note}` : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      data: data(msg, {
+        ...(reason ? { returnReason: reason } : {}),
+        ...(note ? { returnNote: note } : {}),
+      }),
+    });
+  }
+
+  /**
+   * Yetkazish navbatga tushdi (haydovchisiz rejalashtirildi yoki haydovchi
+   * qaytardi) — BUGUN ishdagi haydovchilarga. Ilgari bu navbat jim edi:
+   * olib kelishda xabar ketardi, yetkazishda esa kimdir navbatni o'zi
+   * ochib ko'rishi kerak edi.
+   */
+  private async notifyDeliveryPool(
+    result: RoutingResult,
+    order: Order,
+    data: (
+      msg: NotificationMessageKey,
+      extra?: Record<string, unknown>,
+    ) => Record<string, unknown>,
+    whenStr: string | null,
+  ): Promise<void> {
+    if (order.deliveryMode !== OrderLogisticsMode.DRIVER) return;
+    if (order.status !== OrderLifecycleStatus.READY_FOR_DELIVERY) return;
+    const drivers = await poolNotifyDriverIds(
+      this.activityRepo.manager,
+      order.companyId,
+      await this.recipients.byRole(order.companyId, UserRole.DRIVER),
+    );
+    const customer = order.customer?.fullName?.trim() || null;
+    this.addAll(result, drivers, {
+      category: NotificationCategory.TASK,
+      type: 'delivery_pool_open',
+      title: `Yetkazish navbatida yangi buyurtma — #${order.orderNumber}`,
+      body: [
+        customer ? `Mijoz: ${customer}` : null,
+        whenStr ? `Vaqt: ${whenStr}` : null,
+        "O'zingizga oling.",
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      data: data('delivery_pool_open', {
+        scheduledAt: order.deliveryScheduledAt?.toISOString() ?? null,
+        ...windowWire(orderWindow(order, 'delivery')),
+      }),
     });
   }
 

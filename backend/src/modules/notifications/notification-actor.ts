@@ -105,3 +105,12 @@ export function penaltyTypeLabelUz(
 ): string {
   return (penaltyType && PENALTY_TYPE_LABEL_UZ[penaltyType]) || 'Jarima';
 }
+
+/** Haydovchi buyurtmani qaytarish sababi (`DRIVER_RETURN_REASONS`) — Telegram/push matni. */
+export const DRIVER_RETURN_REASON_UZ: Record<string, string> = {
+  van_full: 'Mashina to‘la',
+  no_time: 'Ulgurmayman',
+  far: 'Uzoq',
+  customer_time: 'Mijoz boshqa vaqt aytdi',
+  other: 'Boshqa',
+};

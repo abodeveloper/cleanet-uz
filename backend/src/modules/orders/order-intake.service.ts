@@ -1,9 +1,13 @@
+import { endOpenPause } from './trip-state.query';
+import { DriverTripService } from './driver-trip.service';
 import {
   BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { RouteStopInput } from './order-stop-route.service';
+import { orderWindow, routeDayOf } from '../../common/utils/time-window.util';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   DataSource,
@@ -59,6 +63,16 @@ import { AttendanceService } from '../attendance/attendance.service';
 import { moveDeliveryStop, reindexDeliveryStops } from './delivery-route';
 import { sortPickupStops } from './pickup-route';
 import { OrderStopRouteService } from './order-stop-route.service';
+import {
+  effectiveAssignSource,
+  type AssignSource,
+} from '../../common/settings/dispatch-rules';
+import {
+  assertDriverCanHandBack,
+  normalizeReturnInput,
+  recordDriverReturn,
+  type DriverReturnInput,
+} from './driver-return';
 
 /**
  * QABUL: buyumni mijozdan olib kelish (haydovchi) yoki mijoz o'zi keltirishi,
@@ -87,9 +101,21 @@ export class OrderIntakeService {
     private readonly payReadiness: PayReadinessService,
     private readonly attendance: AttendanceService,
     private readonly stopRoute: OrderStopRouteService,
+    // Haydovchi safari — «Yo'ldaman» da o'zi ochiladi, topshirishda yopiladi.
+    private readonly trips: DriverTripService,
   ) {}
 
-  async assignDriver(id: string, dto: AssignDriverDto, user?: AuthUser) {
+  async assignDriver(
+    id: string,
+    dto: AssignDriverDto,
+    user?: AuthUser,
+    /**
+     * Kim beryapti: odatda dispetcher (`manual`). Avtomatik taqsimlash
+     * (`auto`) va haydovchidan haydovchiga berish (`claim`) shu yo'ldan
+     * o'tadi — qoida va jurnal bitta; `metadata` jurnal yozuviga qo'shiladi.
+     */
+    opts: { source?: AssignSource; metadata?: Record<string, unknown> } = {},
+  ) {
     const order = await this.support.findOne(id);
     if (order.pickupMode === OrderLogisticsMode.CUSTOMER) {
       throw new BadRequestException(
@@ -123,7 +149,11 @@ export class OrderIntakeService {
 
     order.driverId = dto.driverId ?? null;
     // Boshqa haydovchining reysidagi o'rin yangisiga tegishli emas.
-    if (order.driverId !== previousDriverId) order.pickupStopRank = null;
+    if (order.driverId !== previousDriverId) {
+      order.pickupStopRank = null;
+      order.pickupAssignSource = order.driverId ? (opts.source ?? 'manual') : null;
+      order.dispatchBlock = null;
+    }
     if (dto.driverId && dto.driverId !== previousDriverId) {
       order.pickupDriverAssignedAt = new Date();
     } else if (!dto.driverId) {
@@ -131,8 +161,16 @@ export class OrderIntakeService {
     }
     // Relation null qilinsa TypeORM FK ustunni bekor qiladi — relation kalitini olib tashlaymiz.
     delete (order as { driver?: unknown }).driver;
-    if (!dto.driverId && order.status === OrderLifecycleStatus.IN_TRANSIT) {
+    // «Yo'lda» oldingi haydovchiniki edi: boshqasiga berilsa (mashina
+    // buzildi, haydovchi ishni tashladi) yangi haydovchi o'zi «Yo'ldaman»
+    // bosadi — aks holda u bosmagan safar va «bir vaqtda bitta mijoz»
+    // to'sig'i uning nomiga tushardi.
+    if (
+      order.status === OrderLifecycleStatus.IN_TRANSIT &&
+      order.driverId !== previousDriverId
+    ) {
       order.status = OrderLifecycleStatus.PENDING;
+      order.pickupEnRouteAt = null;
     }
     const driver = dto.driverId
       ? await this.support.findUserSummary(dto.driverId)
@@ -150,6 +188,8 @@ export class OrderIntakeService {
             driverName: driver?.fullName ?? null,
             previousDriverId,
             previousDriverName: previousDriver?.fullName ?? null,
+            ...(opts.source && opts.source !== 'manual' ? { source: opts.source } : {}),
+            ...opts.metadata,
           },
         },
         manager,
@@ -848,7 +888,12 @@ export class OrderIntakeService {
         status: OrderLifecycleStatus.PENDING,
         driverId: IsNull(),
       },
-      { driverId: user.userId, pickupDriverAssignedAt: new Date() },
+      {
+        driverId: user.userId,
+        pickupDriverAssignedAt: new Date(),
+        pickupAssignSource: 'claim',
+        dispatchBlock: null,
+      },
     );
 
     if (!result.affected) {
@@ -901,6 +946,7 @@ export class OrderIntakeService {
     // bir vaqtda bosilgan ikkinchi so'rov oldingisini bosib ketmasin.
     const enRouteAt = new Date();
     await this.dataSource.transaction(async (manager) => {
+      await this.trips.ensureStarted(manager, order.companyId, user.userId);
       await this.support.assertNoOtherActiveStop(
         manager,
         order.companyId,
@@ -941,10 +987,13 @@ export class OrderIntakeService {
     return this.support.findOne(orderId);
   }
 
-  /** Haydovchi xato egallagan buyurtmani qaytaradi (hali yo‘lda emas). */
-
-  /** Haydovchi xato egallagan buyurtmani qaytaradi (hali yo‘lda emas). */
-  async releaseClaim(orderId: string, user: AuthUser) {
+  /**
+   * Haydovchi buyurtmani QAYTARADI (hali yo'lga chiqmagan) — sabab bilan.
+   * Dispetcher biriktirganini qaytarib bo'lmaydi (dispetcherga so'rov);
+   * tizim bergan va o'zi olganini — mumkin: iz qoladi va avtomatik
+   * taqsimlash uni qayta shu haydovchiga bermaydi.
+   */
+  async releaseClaim(orderId: string, user: AuthUser, input?: DriverReturnInput) {
     const companyId = this.tenantService.requireCompanyId();
     const order = await this.orderRepo.findOne({
       where: { id: orderId, companyId },
@@ -953,19 +1002,32 @@ export class OrderIntakeService {
     if (order.driverId !== user.userId) {
       throw new ForbiddenException('Bu buyurtmani siz egallamagan');
     }
-    if (order.status !== OrderLifecycleStatus.PENDING) {
-      throw new BadRequestException(
-        'Faqat hali yo‘lda bo‘lmagan egallashni bekor qilish mumkin',
-      );
-    }
+    const source = effectiveAssignSource(order.driverId, order.pickupAssignSource);
+    assertDriverCanHandBack({
+      leg: 'pickup',
+      pickupPending: order.status === OrderLifecycleStatus.PENDING,
+      source,
+    });
+    const { reason, note } = normalizeReturnInput(input);
     // Avvalgi mas'ulni yozib qo'yamiz: bildirishnoma ham, tarix ham «kim voz
     // kechdi» degan savolga javob bera olsin (joyida yuvishda ham shunday).
     const previous = await this.support.findUserSummary(user.userId);
     order.driverId = null;
     order.pickupDriverAssignedAt = null;
     order.pickupStopRank = null;
+    order.pickupAssignSource = null;
+    order.dispatchBlock = null;
     await this.dataSource.transaction(async (manager) => {
       await manager.save(order);
+      await recordDriverReturn(manager, {
+        companyId,
+        orderId,
+        leg: 'pickup',
+        driverId: user.userId,
+        source,
+        reason,
+        note,
+      });
       await this.activityLogService.log(
         {
           orderId,
@@ -978,6 +1040,8 @@ export class OrderIntakeService {
             driverId: null,
             previousDriverId: user.userId,
             previousDriverName: previous?.fullName ?? null,
+            ...(reason ? { returnReason: reason } : {}),
+            ...(note ? { returnNote: note } : {}),
           },
         },
         manager,
@@ -1063,6 +1127,8 @@ export class OrderIntakeService {
 
     order.pickupInVanAt = new Date();
     await this.orderRepo.save(order);
+    // Ish amali — safardagi to'xtash (yoqilg'i, tushlik …) o'zi tugaydi.
+    await endOpenPause(this.dataSource.manager, order.companyId, user.userId);
     await this.activityLogService.log({
       orderId,
       activityType: OrderActivityType.ORDER_STATUS_CHANGED,
@@ -1426,8 +1492,48 @@ export class OrderIntakeService {
       );
     });
 
+    // Sexda topshirildi — to'xtash tugaydi, mashinada boshqa narsa qolmasa
+    // safar yopiladi.
+    await endOpenPause(this.dataSource.manager, companyId, user.userId);
+    await this.trips.endIfVanEmpty(companyId, user.userId);
+
     return this.support.findOne(orderId);
   }
+  /**
+   * Sexda «Mashinadagilarni topshirish» — haydovchining mashinadagi BARCHA
+   * olib kelishlari bitta amalda (har biri oddiy `completePickup` orqali —
+   * qoida, jurnal va ish haqi o'sha). 10 ta gilam bilan qaytgan haydovchi
+   * tugmani 10 marta bosmasin. Bittasi yiqilsa qolganlari to'xtamaydi —
+   * javobda nima o'tmagani va nega.
+   */
+  async completePickupAll(user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const inVan = await this.orderRepo.find({
+      where: {
+        companyId,
+        driverId: user.userId,
+        status: OrderLifecycleStatus.IN_TRANSIT,
+        pickupMode: OrderLogisticsMode.DRIVER,
+      },
+      select: ['id', 'orderNumber', 'pickupInVanAt'],
+      order: { orderNumber: 'ASC' },
+    });
+    const done: number[] = [];
+    const failed: { orderNumber: number; reason: string }[] = [];
+    for (const o of inVan.filter((x) => x.pickupInVanAt)) {
+      try {
+        await this.completePickup(o.id, user);
+        done.push(o.orderNumber);
+      } catch (e) {
+        failed.push({
+          orderNumber: o.orderNumber,
+          reason: e instanceof Error ? e.message : String(e),
+        });
+      }
+    }
+    return { done, failed };
+  }
+
 
   /**
    * «Sexga topshirdim» ni BEKOR qiladi — qabul qiluvchi hali tasdiqlamagan.
@@ -1805,11 +1911,64 @@ export class OrderIntakeService {
     const open = sortPickupStops(
       await this.openPickupStops(companyId, user.userId),
     );
-    if (open.length < 2) {
+    // Reys — BUGUNNING rejasi: ertangi va vaqtsiz buyurtmalar tartiblanmaydi,
+    // avvalgi tartibida reysdan keyin qoladi (`routeDayOf`).
+    const now = new Date();
+    const today = open.filter((o) => routeDayOf(orderWindow(o, 'pickup'), now) === 'today');
+    const rest = open.filter((o) => !today.includes(o));
+    if (today.length < 2) {
       throw new BadRequestException(
-        'Optimal tartib uchun sizga kamida 2 ta olib kelish biriktirilgan bo‘lishi kerak',
+        'Optimal tartib uchun bugungi reysda kamida 2 ta manzil bo‘lishi kerak',
       );
     }
+    const plan = await this.stopRoute.plan(
+      companyId,
+      user.userId,
+      await this.pickupStopInputs(companyId, today),
+      'pickup',
+    );
+    const saved = await this.reorderPickupStops(user, [
+      ...plan.orderedIds,
+      ...rest.map((o) => o.id),
+    ]);
+    return { ...saved, late: plan.late };
+  }
+
+  /**
+   * Haydovchi ekranidagi reys taxmini — ekrandagi TARTIB bo'yicha (mijoz
+   * yuboradi: sudrab o'zgartirilgan, hali saqlanmagan tartib ham to'g'ri
+   * hisoblansin). Faqat shu haydovchining «Menda»dagi buyurtmalari.
+   */
+  async pickupRoutePlan(user: AuthUser, orderIds: string[]) {
+    const companyId = this.tenantService.requireCompanyId();
+    const open = await this.openPickupStops(companyId, user.userId);
+    const byId = new Map(open.map((o) => [o.id, o]));
+    const ordered = orderIds
+      .map((id) => byId.get(id))
+      .filter((o): o is (typeof open)[number] => Boolean(o));
+    return this.stopRoute.estimate(
+      companyId,
+      user.userId,
+      await this.pickupStopInputs(companyId, ordered),
+      'pickup',
+    );
+  }
+
+  /**
+   * «Bugungi reys» uchun — haydovchining olib kelish manzillari reys
+   * tartibida (`DriverRouteService` ikkala turni birlashtiradi).
+   */
+  async pickupRouteStops(companyId: string, driverId: string): Promise<RouteStopInput[]> {
+    const open = sortPickupStops(await this.openPickupStops(companyId, driverId));
+    return (await this.pickupStopInputs(companyId, open)).map((s) => ({ ...s, leg: 'pickup' as const }));
+  }
+
+  /** Reys manzillari: kelishilgan oraliq va xaritadagi nuqta. */
+  private async pickupStopInputs(
+    companyId: string,
+    open: Awaited<ReturnType<OrderIntakeService['openPickupStops']>>,
+  ): Promise<RouteStopInput[]> {
+    if (open.length === 0) return [];
     const pins: Array<{ id: string; lat: string | null; lng: string | null }> =
       await this.dataSource.query(
         `SELECT o.id,
@@ -1821,19 +1980,13 @@ export class OrderIntakeService {
         [companyId, open.map((o) => o.id)],
       );
     const pinById = new Map(pins.map((p) => [p.id, p]));
-    const plan = await this.stopRoute.plan(
-      companyId,
-      user.userId,
-      open.map((o) => ({
-        id: o.id,
-        orderNumber: o.orderNumber,
-        scheduledAt: o.pickupScheduledAt,
-        lat: pinById.get(o.id)?.lat ?? null,
-        lng: pinById.get(o.id)?.lng ?? null,
-      })),
-    );
-    const saved = await this.reorderPickupStops(user, plan.orderedIds);
-    return { ...saved, late: plan.late };
+    return open.map((o) => ({
+      id: o.id,
+      orderNumber: o.orderNumber,
+      window: orderWindow(o, 'pickup'),
+      lat: pinById.get(o.id)?.lat ?? null,
+      lng: pinById.get(o.id)?.lng ?? null,
+    }));
   }
 
   /** Haydovchiga biriktirilgan, hali yo'lga chiqmagan olib kelishlar («Menda»). */
@@ -1850,6 +2003,8 @@ export class OrderIntakeService {
         'orderNumber',
         'pickupStopRank',
         'pickupScheduledAt',
+        'pickupWindowEnd',
+        'pickupWindowKind',
         'isUrgent',
         'orderType',
         'createdAt',

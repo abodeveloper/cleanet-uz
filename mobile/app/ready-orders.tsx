@@ -1,4 +1,13 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { TimeWindowField } from "~/features/orders/TimeWindowField";
+import {
+  defaultTimeWindowDraft,
+  describeTimeWindow,
+  orderTimeWindow,
+  timeWindowDraftError,
+  timeWindowDraftOf,
+  type TimeWindowDraft,
+} from "@/modules/orders/utils/time-window";
 import {
   CalendarClock,
   PackageCheck,
@@ -199,8 +208,11 @@ function ScheduleReadyCard({ order }: { order: OperatorReadyOrder }) {
   const assign = useAssignDeliveryDriver(order.id);
 
   const [open, setOpen] = useState(false);
-  const [scheduledAt, setScheduledAt] = useState<Date | null>(
-    order.deliveryScheduledAt ? new Date(order.deliveryScheduledAt) : null,
+  // Bu ekranda vaqt majburiy — bo'sh bo'lsa «bugun, kun davomida» dan.
+  const [deliveryWindow, setDeliveryWindow] = useState<TimeWindowDraft>(
+    () =>
+      timeWindowDraftOf(orderTimeWindow(order, "delivery")) ??
+      defaultTimeWindowDraft(),
   );
   const [driverId, setDriverId] = useState(order.deliveryDriverId ?? "");
   const [notes, setNotes] = useState(order.deliveryNotes ?? "");
@@ -249,7 +261,10 @@ function ScheduleReadyCard({ order }: { order: OperatorReadyOrder }) {
           {order.deliveryScheduledAt ? (
             <StatRow
               label={t("tasks.operator.scheduleLabel")}
-              value={formatDateTime(order.deliveryScheduledAt)}
+              value={
+                describeTimeWindow(t, orderTimeWindow(order, "delivery")) ??
+                formatDateTime(order.deliveryScheduledAt)
+              }
               icon={CalendarClock}
             />
           ) : null}
@@ -310,11 +325,11 @@ function ScheduleReadyCard({ order }: { order: OperatorReadyOrder }) {
         subtitle={t("tasks.operator.scheduleHint")}
         scrollable
       >
-        <DateField
+        <TimeWindowField
           label={t("tasks.operator.scheduleLabel")}
-          mode="datetime"
-          value={scheduledAt ?? new Date()}
-          onChange={setScheduledAt}
+          value={deliveryWindow}
+          optional={false}
+          onChange={(next) => next && setDeliveryWindow(next)}
         />
 
         <Select
@@ -341,14 +356,12 @@ function ScheduleReadyCard({ order }: { order: OperatorReadyOrder }) {
           fullWidth
           haptic="success"
           loading={assign.isPending}
-          disabled={!scheduledAt}
+          disabled={!!timeWindowDraftError(deliveryWindow)}
           onPress={() =>
             assign.mutate(
               {
                 deliveryDriverId: driverId || undefined,
-                deliveryScheduledAt: scheduledAt
-                  ? fromPickedDate(scheduledAt)
-                  : undefined,
+                deliveryWindow,
                 deliveryNotes: notes.trim() || undefined,
                 toastIntent: isScheduled ? "update" : "schedule",
               },

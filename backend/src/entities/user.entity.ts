@@ -135,6 +135,21 @@ export class User extends BaseTenantEntity {
   vehicleAnsweredOn: string | null;
 
   /**
+   * Haydovchining «Bugungi reys»i: tanlangan tartib (`DriverRouteMode`,
+   * eslab qolinadi) va BUGUNGI umumiy navbat (`phase:orderId`, faqat `day`
+   * kuni amal qiladi). `manual` — haydovchi o'zi surgan: tizim navbatni
+   * avtomatik qayta tartiblamaydi.
+   */
+  @Column({ name: 'driver_route', type: 'jsonb', nullable: true, select: false })
+  driverRoute: {
+    mode?: string;
+    day?: string;
+    order?: string[];
+    manual?: boolean;
+    basis?: string;
+  } | null;
+
+  /**
    * Shaxsiy davomat jadvali — korxona jadvalini almashtiradi (smena, boshqa
    * boshlanish vaqti) yoki xodimni davomatdan ozod qiladi (`exempt`).
    * `null` = korxona jadvali (`attendance-rules.ts` → `resolveSchedule`).

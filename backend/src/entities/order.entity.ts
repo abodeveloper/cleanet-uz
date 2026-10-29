@@ -1,4 +1,5 @@
 import type { ServicePriceRule } from '../common/utils/price-rules.util';
+import type { TimeWindowKind } from '../common/utils/time-window.util';
 import {
   Column,
   Entity,
@@ -274,16 +275,34 @@ export class Order extends BaseTenantEntity {
   })
   intakeDisposition: string | null;
 
-  /** Ixtiyoriy: haydovchi mijozdan olib kelishi rejalashtirilgan vaqt. */
+  /**
+   * Olib kelish uchun kelishilgan vaqt ORALIG'INING BOSHI. Oraliq oxiri va
+   * mijoz nima degani (`kun davomida`, `… gacha`) yonidagi ustunlarda —
+   * `common/utils/time-window.util.ts`. Kechikish OXIRIDAN sanaladi.
+   */
   @Column({ name: 'pickup_scheduled_at', type: 'timestamptz', nullable: true })
   pickupScheduledAt: Date | null;
 
+  @Column({ name: 'pickup_window_end', type: 'timestamptz', nullable: true })
+  pickupWindowEnd: Date | null;
+
+  /** `TimeWindowKind`; bo'sh = aniq vaqt (eski yozuv). */
+  @Column({ name: 'pickup_window_kind', type: 'varchar', length: 8, nullable: true })
+  pickupWindowKind: TimeWindowKind | null;
+
+  /** Yetkazish oralig'ining boshi — `pickup*` bilan bir xil model. */
   @Column({
     name: 'delivery_scheduled_at',
     type: 'timestamptz',
     nullable: true,
   })
   deliveryScheduledAt: Date | null;
+
+  @Column({ name: 'delivery_window_end', type: 'timestamptz', nullable: true })
+  deliveryWindowEnd: Date | null;
+
+  @Column({ name: 'delivery_window_kind', type: 'varchar', length: 8, nullable: true })
+  deliveryWindowKind: TimeWindowKind | null;
 
   /** Haydovchi buyurtmani olib kelgan (pickup qayd etilgan) vaqt. */
   @Column({ name: 'picked_up_at', type: 'timestamptz', nullable: true })
@@ -335,6 +354,28 @@ export class Order extends BaseTenantEntity {
    */
   @Column({ name: 'pickup_stop_rank', type: 'int', nullable: true })
   pickupStopRank: number | null;
+
+  /**
+   * Olib kelishni KIM bergan (`AssignSource`): `manual` — dispetcher
+   * biriktirgan (tizim ham, haydovchi ham tegmaydi), `auto` — tizim
+   * taqsimlagan, `claim` — haydovchi o'zi olgan. Bo'sh + haydovchi bor =
+   * eski yozuv, dispetcherniki deb o'qiladi (`effectiveAssignSource`).
+   */
+  @Column({ name: 'pickup_assign_source', type: 'varchar', length: 8, nullable: true })
+  pickupAssignSource: string | null;
+
+  @Column({ name: 'delivery_assign_source', type: 'varchar', length: 8, nullable: true })
+  deliveryAssignSource: string | null;
+
+  /**
+   * Avtomatik taqsimlash bu buyurtmani NEGA bera olmadi (`DispatchBlock`) —
+   * navbatda dispetcherga ko'rinadi. Haydovchi olgach tozalanadi.
+   */
+  @Column({ name: 'dispatch_block', type: 'varchar', length: 24, nullable: true })
+  dispatchBlock: string | null;
+
+  @Column({ name: 'dispatch_checked_at', type: 'timestamptz', nullable: true })
+  dispatchCheckedAt: Date | null;
 
   /** Dual yakunlagan oxirgi tomon (sex yoki haydovchi). */
   @Column({ name: 'workshop_released_by_id', type: 'uuid', nullable: true })

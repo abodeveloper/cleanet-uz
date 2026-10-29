@@ -353,6 +353,7 @@ export function Callout({
   tone = 'warning',
   action,
   onPress,
+  children,
 }: {
   title: string;
   description?: string;
@@ -360,6 +361,8 @@ export function Callout({
   tone?: 'warning' | 'destructive' | 'info' | 'success' | 'primary';
   action?: ReactNode;
   onPress?: () => void;
+  /** Matndan keyingi tarkib (ro'yxat) — sarlavha qatori ostida, ikonka bilan bir chiziqda. */
+  children?: ReactNode;
 }) {
   const colors = useThemeColors();
 
@@ -405,6 +408,7 @@ export function Callout({
           <ChevronRight size={18} color={color} />
         ) : null}
       </View>
+      {children ? <View className="px-3.5 pb-3">{children}</View> : null}
     </View>
   );
 

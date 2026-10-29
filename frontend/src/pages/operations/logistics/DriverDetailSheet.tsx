@@ -1,3 +1,4 @@
+import { assignSourceKey } from "@/modules/dispatch";
 import { Link } from "react-router-dom";
 import {
   AlertTriangle,
@@ -10,6 +11,7 @@ import {
   Phone,
   Truck,
   UserPlus,
+  Users,
   Warehouse,
   type LucideIcon,
 } from "lucide-react";
@@ -24,7 +26,7 @@ import {
 import {
   attentionCardNote,
   attentionIndex,
-  canMoveTo,
+  canHandOff,
   driverRoute,
   minutesSince,
   stepLabel,
@@ -54,6 +56,7 @@ export function DriverDetailSheet({
   now,
   onClose,
   onReassign,
+  onHandOff,
 }: {
   driver: LogisticsDriver | null;
   state: DriverDeskState | null;
@@ -62,6 +65,8 @@ export function DriverDetailSheet({
   now: number;
   onClose: () => void;
   onReassign: (order: LogisticsOrderCard) => void;
+  /** Hamma berib bo'ladiganini boshqasiga (mashina buzildi). */
+  onHandOff: (driver: LogisticsDriver, orders: LogisticsOrderCard[], staying: LogisticsOrderCard[]) => void;
 }) {
   const { t } = useTranslation();
   const subline = useDriverSubline();
@@ -69,6 +74,8 @@ export function DriverDetailSheet({
   const byOrder = attentionIndex(attention).byOrder;
   const route = driver ? driverRoute(driver) : [];
   const current = state?.order?.id ?? null;
+  const movable = route.filter(canHandOff);
+  const staying = route.filter((o) => !canHandOff(o));
   const sections = [
     { key: "delivery" as const, icon: Truck, title: t(`${L}.phaseDelivery`), orders: route.filter((o) => o.phase === "delivery") },
     { key: "pickup" as const, icon: Inbox, title: t(`${L}.phasePickup`), orders: route.filter((o) => o.phase === "pickup") },
@@ -116,6 +123,19 @@ export function DriverDetailSheet({
                     {t(`${D}.panel.map`)}
                   </Link>
                 </Button>
+                {/* Mashina buzildi / haydovchi ishni davom ettira olmaydi:
+                    buyurtmalarni birma-bir emas, bitta amal bilan. */}
+                {movable.length > 1 ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="col-span-2"
+                    onClick={() => onHandOff(driver, movable, staying)}
+                  >
+                    <Users className="size-4" />
+                    {t(`${L}.handOff.button`, { count: movable.length })}
+                  </Button>
+                ) : null}
               </div>
             </SheetHeader>
 
@@ -216,6 +236,9 @@ function OrderRow({
               <p className="text-xs text-muted-foreground">
                 {stepLabel(t, o)}
                 {o.step !== "assigned" && since != null ? ` · ${duration(since)}` : ""}
+                {/* Kim bergani: tizim bergan va dispetcher biriktirgan turli
+                    qoida bilan ishlaydi (haydovchi qaytara oladimi). */}
+                {assignSourceKey(o.assignSource) ? ` · ${t(assignSourceKey(o.assignSource)!)}` : ""}
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
@@ -248,7 +271,7 @@ function OrderRow({
               {note}
             </p>
           ) : null}
-          {canMoveTo(o, "") ? (
+          {canHandOff(o) ? (
             <div className="pt-1">
               <Button type="button" size="sm" variant="outline" className="h-7 gap-1.5 text-xs" onClick={() => onReassign(o)}>
                 <UserPlus className="size-3.5" />

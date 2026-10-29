@@ -1,3 +1,7 @@
+import { DriverTrip } from '../../entities/driver-trip.entity';
+import { DriverTripPause } from '../../entities/driver-trip-pause.entity';
+import { DriverTripService } from './driver-trip.service';
+import { DriverRouteService } from './driver-route.service';
 import { AttendanceModule } from '../attendance/attendance.module';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -40,6 +44,8 @@ import { RoutingService } from '../driver-tracking/routing.service';
       User,
       OrderActivityLog,
       EventOutbox,
+      DriverTrip,
+      DriverTripPause,
     ]),
     PaymentsModule,
     PayrollModule,
@@ -53,6 +59,8 @@ import { RoutingService } from '../driver-tracking/routing.service';
   controllers: [OrdersController],
   providers: [
     OrdersService,
+    DriverTripService,
+    DriverRouteService,
     OrderSupportService,
     OrderOnSiteService,
     OrderQueryService,
@@ -66,6 +74,8 @@ import { RoutingService } from '../driver-tracking/routing.service';
   ],
   exports: [
     OrdersService,
+    DriverRouteService,
+    OrderStopRouteService,
     OrderOnSiteService,
     OrderQueryService,
     OrderWorkshopService,

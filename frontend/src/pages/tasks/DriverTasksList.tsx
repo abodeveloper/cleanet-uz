@@ -1,5 +1,19 @@
 import { useEffect, useMemo, useState, type DragEvent } from 'react';
-import { Clock, GripVertical, Route } from 'lucide-react';
+import {
+  planMatchesOrder,
+  routeFacts,
+  routeHeadline,
+  routeLateItems,
+  routeOptimizeResult,
+  routeOrderSource,
+  type RouteEstimate,
+} from '@/modules/orders/utils/driver-route-plan';
+import { useDriverRoutePlan } from '@/modules/orders/hooks/useDriverRoutePlan';
+import { groupByRouteDay, ROUTE_DAYS, type RouteDay } from '@/modules/orders/utils/route-day';
+import {
+  GripVertical,
+  Loader2,
+} from 'lucide-react';
 import { useListFilters } from '@/hooks/useListFilters';
 import { queryKeys } from '@/api';
 import {
@@ -24,6 +38,8 @@ import { useTranslation } from '@/i18n';
 import { formatDateValue } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import { DriverTaskCard } from './TaskCards';
+import { DriverStopCompact } from './DriverStopCompact';
+import { RoutePlanHeader } from './RoutePlanHeader';
 
 const URGENCY_FILTERS = ['all', 'overdue', 'today', 'upcoming'] as const;
 const ROUTE_DRAG = 'application/x-cleanet-delivery-stop';
@@ -43,8 +59,10 @@ export function DriverTasksList({
     (phase === 'pickup' && stage === 'picked_up') ||
     (phase === 'delivery' && stage === 'delivered');
   // "Ochiq navbat" va "Menga biriktirilgan" — muddat chiplari (olib kelish + yetkazish)
-  const showUrgency = stage === 'pool' || stage === 'assigned';
   const routeSortable = isDriverRouteStage(phase, stage);
+  // Reysda chiplar o'rniga KUN BO'LIMLARI (bugun / ertaga / keyinroq) —
+  // ikkalasi bir narsani takrorlardi. Navbatda chiplar qoladi.
+  const showUrgency = stage === 'pool' || (stage === 'assigned' && !routeSortable);
   const filters = useListFilters(
     { urgency: '', period: '', dateFrom: '', dateTo: '' },
     300,
@@ -52,7 +70,14 @@ export function DriverTasksList({
     // Har bir bosqich alohida mount bo'ladi (forceMount) — URL kalitlarini izolyatsiya qilamiz
     { persistSearchInUrl: true, keyPrefix: `dt-${phase}-${stage ?? 'all'}-` },
   );
-  const params = { ...filters.params, phase, ...(stage ? { stage } : {}) };
+  // Reysda kun chiplari sonlari to'g'ri bo'lishi uchun hammasi bitta
+  // sahifada (server chegarasi 100 — haydovchida undan ko'p ochiq ish yo'q).
+  const params = {
+    ...filters.params,
+    phase,
+    ...(stage ? { stage } : {}),
+    ...(routeSortable ? { limit: 100 } : {}),
+  };
   const dateRangeValue = {
     period: filters.filters.period,
     dateFrom: filters.filters.dateFrom,
@@ -140,15 +165,22 @@ function DeliveryRouteSortableList({
   const { t, locale } = useTranslation();
   const reorder = useReorderDriverStops(phase);
   const optimize = useOptimizeDriverStops(phase);
-  // Optimal tartibdan keyin kelishilgan vaqtga ulgurmaydiganlar — haydovchi
-  // mijozga oldindan qo'ng'iroq qilsin.
-  const [late, setLate] = useState<
-    NonNullable<
-      Awaited<ReturnType<typeof optimize.mutateAsync>>['late']
-    >
-  >([]);
   const [orderIds, setOrderIds] = useState(() => tasks.map((x) => x.id));
   const [dragId, setDragId] = useState<string | null>(null);
+  const [optimized, setOptimized] = useState<{
+    before: RouteEstimate['summary'];
+    orderKey: string;
+  } | null>(null);
+  // Birinchi («Keyingi») manzil ochiq, qolganlari yig'ilgan; bosilgani
+  // shu odatiy holatdan teskari bo'ladi.
+  const [toggled, setToggled] = useState<Set<string>>(() => new Set());
+  const toggle = (id: string) =>
+    setToggled((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   const [overId, setOverId] = useState<string | null>(null);
   const busy = reorder.isPending || optimize.isPending;
 
@@ -163,14 +195,62 @@ function DeliveryRouteSortableList({
   const ordered = orderIds
     .map((id) => byId.get(id))
     .filter((task): task is DriverTask => Boolean(task));
+  // Reys — BUGUNNING rejasi (`route-day.ts`): ertangi buyurtma bugungi
+  // zanjirga qo'shilsa kechasi «~01:11 yetib borasiz» chiqardi. Taxmin, km,
+  // «Optimal tartib», «Ulgurmaysiz» faqat bugungi bo'limda.
+  const groups = groupByRouteDay(ordered, phase);
+  const todayTasks = groups.find((g) => g.day === 'today')?.tasks ?? [];
+  // Bir vaqtda BITTA kun (foydalanuvchi tanlagan variant): «Bugun» doim,
+  // qolganlari faqat buyurtma bo'lsa. Tanlangan kun bo'shab qolsa — Bugun.
+  const [picked, setPicked] = useState<RouteDay>('today');
+  const day: RouteDay =
+    picked === 'today' || groups.some((g) => g.day === picked) ? picked : 'today';
+  const nextDay = groups.find((g) => g.day !== 'today');
+  const todayIds = todayTasks.map((task) => task.id);
+  // Reys taxmini — EKRANDAGI tartib bo'yicha; tartib o'zgarsa qayta hisob.
+  const plan = useDriverRoutePlan(phase, todayIds, todayIds.length > 0).data;
+  const estimateById = new Map(
+    plan?.stops.map((e) => [e.orderId, { ...e, from: plan.from }]),
+  );
+  const lateItems = routeLateItems(t, todayTasks, plan, phase, (iso) =>
+    formatDateValue(iso, locale, { withTime: true }),
+  );
+  const headline = routeHeadline(t, todayTasks.length, plan);
+  const facts = routeFacts(t, plan, routeOrderSource(todayTasks, phase));
+  // «Optimal tartib» bosilgandagi xulosa — taxmin AYNAN yangi tartibniki
+  // bo'lgandagina (oldingisi hali ko'rinib turishi mumkin).
+  const optimizedResult =
+    optimized &&
+    plan &&
+    optimized.orderKey === orderIds.join(',') &&
+    planMatchesOrder(plan, todayIds)
+      ? routeOptimizeResult(t, optimized.before)
+      : null;
 
-  const applyReorder = (fromIndex: number, toIndex: number) => {
-    const next = reorderDeliveryStopsByIndex(orderIds, fromIndex, toIndex);
-    if (!next) return;
+  const runOptimize = () => {
+    const before = plan?.summary ?? null;
+    setOptimized(null);
+    optimize.mutate(undefined, {
+      onSuccess: (res) => {
+        if (res?.orderIds?.length) {
+          setOrderIds(res.orderIds);
+          if (before) setOptimized({ before, orderKey: res.orderIds.join(',') });
+        }
+      },
+    });
+  };
+
+  /** Sudrash faqat BITTA bo'lim ichida; serverga to'liq tartib — bo'limlar ketma-ket. */
+  const applyReorder = (fromId: string, toId: string) => {
+    const group = groups.find((g) => g.tasks.some((x) => x.id === fromId));
+    if (!group || !group.tasks.some((x) => x.id === toId)) return;
+    const ids = group.tasks.map((x) => x.id);
+    const moved = reorderDeliveryStopsByIndex(ids, ids.indexOf(fromId), ids.indexOf(toId));
+    if (!moved) return;
+    const next = groups.flatMap((g) => (g === group ? moved : g.tasks.map((x) => x.id)));
     const prev = orderIds;
     setOrderIds(next);
-    // Haydovchi tartibni o'zi o'zgartirdi — eski hisob endi to'g'ri emas.
-    setLate([]);
+    setOptimized(null);
     reorder.mutate(next, {
       onError: () => setOrderIds(prev),
     });
@@ -178,114 +258,161 @@ function DeliveryRouteSortableList({
 
   return (
     <div className="space-y-3">
-      {ordered.length > 1 ? (
-        <div className="space-y-2">
-          <InfoCallout tone="info" icon={GripVertical}>
-            {t(
-              phase === 'pickup'
-                ? 'tasks.driver.routeDragHintPickup'
-                : 'tasks.driver.routeDragHint',
-            )}
-          </InfoCallout>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="w-full sm:w-auto"
-            disabled={busy}
-            onClick={() =>
-              optimize.mutate(undefined, {
-                onSuccess: (res) => {
-                  if (res?.orderIds?.length) setOrderIds(res.orderIds);
-                  setLate(res?.late ?? []);
-                },
-              })
-            }
-          >
-            <Route className="size-4" />
-            {t('tasks.driver.routeOptimize')}
-          </Button>
-          {late.length > 0 ? (
-            <InfoCallout
-              tone="warning"
-              icon={Clock}
-              title={t('tasks.driver.routeLateTitle')}
+      <FilterCountChips
+        activeValue={day}
+        onSelect={(value) => setPicked(value as RouteDay)}
+        items={ROUTE_DAYS.filter(
+          (d) => d === 'today' || groups.some((g) => g.day === d),
+        ).map((d) => ({
+          value: d,
+          label: t(`tasks.driver.routeDay.${d}`),
+          count: groups.find((g) => g.day === d)?.tasks.length ?? 0,
+        }))}
+      />
+      {day === 'today' && todayTasks.length === 0 ? (
+        // Bugun reys yo'q — bo'sh ro'yxat o'rniga keyingi ish qayerdaligi.
+        <div className="rounded-xl border border-dashed border-border px-4 py-8 text-center dark:border-white/15">
+          <p className="font-medium">{t('tasks.driver.routeTodayEmpty')}</p>
+          {nextDay ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-3"
+              onClick={() => setPicked(nextDay.day)}
             >
-              <ul className="space-y-0.5">
-                {late.map((x) => (
-                  <li key={x.orderId}>
-                    {t('tasks.driver.routeLateLine', {
-                      number: x.orderNumber,
-                      agreed: formatDateValue(x.scheduledAt, locale, {
-                        withTime: true,
-                      }),
-                      eta: formatDateValue(x.etaAt, locale, { withTime: true }),
-                    })}
-                  </li>
-                ))}
-              </ul>
-            </InfoCallout>
+              {t('tasks.driver.routeGoToDay', {
+                day: t(`tasks.driver.routeDay.${nextDay.day}`),
+                count: nextDay.tasks.length,
+              })}
+            </Button>
           ) : null}
         </div>
       ) : null}
-      {ordered.map((task, index) => (
+      {day !== 'today' ? (
+        <InfoCallout tone="info" compact>
+          {t(`tasks.driver.routeDayHint.${day}`)}
+        </InfoCallout>
+      ) : null}
+      {day === 'today' && todayTasks.length > 0 ? (
+        <RoutePlanHeader
+          headline={headline}
+          facts={facts}
+          plan={plan}
+          lateItems={lateItems}
+          busy={busy}
+          optimizing={optimize.isPending}
+          canOptimize={todayTasks.length >= 2}
+          onOptimize={runOptimize}
+          optimizedResult={optimizedResult}
+          onCloseOptimized={() => setOptimized(null)}
+        />
+      ) : null}
+      {/* Hisoblanayotganda ro'yxat XIRALASHADI va ustida yozuv — ekran
+          to'liq to'silmaydi (haydovchi qotib qolgandek bo'lmasin). */}
+      <div className="relative">
+        {optimize.isPending ? (
+          <div className="pointer-events-none absolute inset-x-0 top-6 z-20 flex justify-center">
+            <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium shadow-md dark:border-white/15">
+              <Loader2 className="size-4 animate-spin text-primary" />
+              {t('tasks.driver.routeOptimizing')}
+            </span>
+          </div>
+        ) : null}
         <div
-          key={task.id}
-          draggable={!busy}
-          onDragStart={(e: DragEvent) => {
-            e.dataTransfer.setData(ROUTE_DRAG, task.id);
-            e.dataTransfer.effectAllowed = 'move';
-            setDragId(task.id);
-          }}
-          onDragEnd={() => {
-            setDragId(null);
-            setOverId(null);
-          }}
-          onDragOver={(e: DragEvent) => {
-            e.preventDefault();
-            e.dataTransfer.dropEffect = 'move';
-            if (overId !== task.id) setOverId(task.id);
-          }}
-          onDragLeave={() => {
-            if (overId === task.id) setOverId(null);
-          }}
-          onDrop={(e: DragEvent) => {
-            e.preventDefault();
-            const fromId = e.dataTransfer.getData(ROUTE_DRAG) || dragId;
-            setDragId(null);
-            setOverId(null);
-            if (!fromId || fromId === task.id) return;
-            const fromIndex = orderIds.indexOf(fromId);
-            const toIndex = orderIds.indexOf(task.id);
-            applyReorder(fromIndex, toIndex);
-          }}
           className={cn(
-            'relative rounded-xl transition',
-            !busy && 'cursor-grab active:cursor-grabbing',
-            dragId === task.id && 'opacity-60',
-            overId === task.id &&
-              dragId &&
-              dragId !== task.id &&
-              'ring-2 ring-primary/40',
+            'space-y-3 transition-opacity',
+            optimize.isPending && 'pointer-events-none opacity-40',
           )}
+          aria-busy={optimize.isPending}
         >
-          <div
-            className="pointer-events-none absolute left-2 top-3 z-10 text-muted-foreground/70"
-            aria-hidden
-          >
-            <GripVertical className="size-4" />
-          </div>
-          <div className={cn(ordered.length > 1 && 'pl-5')}>
-            <DriverTaskCard
-              task={task}
-              phase={phase}
-              stage={stage}
-              routeIndex={index}
-              routeTotal={ordered.length}
-            />
-          </div>
+      {groups
+        .filter((g) => g.day === day)
+        .map(({ day: groupDay, tasks: list }) => {
+        const inRoute = groupDay === 'today';
+        return (
+          <section key={groupDay} className="space-y-3">
+            {list.map((task, index) => (
+            <div
+              key={task.id}
+              draggable={!busy && list.length > 1}
+              onDragStart={(e: DragEvent) => {
+                e.dataTransfer.setData(ROUTE_DRAG, task.id);
+                e.dataTransfer.effectAllowed = 'move';
+                setDragId(task.id);
+              }}
+              onDragEnd={() => {
+                setDragId(null);
+                setOverId(null);
+              }}
+              onDragOver={(e: DragEvent) => {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                if (overId !== task.id) setOverId(task.id);
+              }}
+              onDragLeave={() => {
+                if (overId === task.id) setOverId(null);
+              }}
+              onDrop={(e: DragEvent) => {
+                e.preventDefault();
+                const fromId = e.dataTransfer.getData(ROUTE_DRAG) || dragId;
+                setDragId(null);
+                setOverId(null);
+                if (!fromId || fromId === task.id) return;
+                applyReorder(fromId, task.id);
+              }}
+              className={cn(
+                'group/stop relative rounded-xl transition',
+                !busy && 'cursor-grab active:cursor-grabbing',
+                dragId === task.id && 'opacity-60',
+                overId === task.id &&
+                  dragId &&
+                  dragId !== task.id &&
+                  'ring-2 ring-primary/40',
+              )}
+            >
+              {/* Ushlagich kartaning ICHKI chetida va faqat hoverda: alohida
+                  ustun bo'lganda kartalar sarlavhadan 20px o'ngga surilib turardi. */}
+              {inRoute && list.length > 1 && !busy ? (
+                <div
+                  className="pointer-events-none absolute left-0.5 top-1/2 z-10 -translate-y-1/2 text-muted-foreground/60 opacity-0 transition-opacity group-hover/stop:opacity-100"
+                  aria-hidden
+                >
+                  <GripVertical className="size-3.5" />
+                </div>
+              ) : null}
+              <div>
+                {/* Odatda: reysda «Keyingi» (birinchi) ochiq, qolgani va reysdan
+                  tashqaridagilar yig'ilgan; bosilgani teskari. */}
+                {(inRoute ? list.length === 1 || index === 0 : false) === toggled.has(task.id) ? (
+                  <DriverStopCompact
+                    task={task}
+                    phase={phase}
+                    routeIndex={index}
+                    routeTotal={list.length}
+                    routeEstimate={inRoute ? estimateById.get(task.id) : undefined}
+                    onExpand={() => toggle(task.id)}
+                    outsideRoute={!inRoute}
+                  />
+                ) : (
+                  <DriverTaskCard
+                    task={task}
+                    phase={phase}
+                    stage={stage}
+                    routeIndex={inRoute ? index : undefined}
+                    routeTotal={inRoute ? list.length : undefined}
+                    routeEstimate={inRoute ? estimateById.get(task.id) : undefined}
+                    onCollapse={!inRoute || list.length > 1 ? () => toggle(task.id) : undefined}
+                  />
+                )}
+              </div>
+            </div>
+            ))}
+          </section>
+        );
+      })}
         </div>
-      ))}
+      </div>
     </div>
   );
 }

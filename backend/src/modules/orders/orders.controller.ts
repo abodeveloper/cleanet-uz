@@ -1,3 +1,6 @@
+import { DriverTripService } from './driver-trip.service';
+import { DriverRouteService } from './driver-route.service';
+import type { DriverRouteMode } from './trip-rules';
 import {
   Body,
   Controller,
@@ -29,6 +32,7 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import {
+  DriverReturnDto,
   AssignDriverDto,
   AssignOnSiteWasherDto,
   AssignDeliveryDriverDto,
@@ -68,6 +72,11 @@ import {
   UpdateOrderServiceLocationDto,
   UpdateStorageDto,
   ReceiveCustomerIntakeDto,
+  TripPauseDto,
+  TripPauseExtendDto,
+  TripReturnDto,
+  DriverRouteModeDto,
+  DriverRouteOrderDto,
 } from './dto/order.dto';
 import { CompleteDeliveryDto } from './dto/complete-delivery.dto';
 import { OrdersService } from './orders.service';
@@ -100,6 +109,8 @@ export class OrdersController {
     // Joyida yuvish oqimi alohida servisda — sex oqimidan ajratilgan.
     private readonly onSite: OrderOnSiteService,
     private readonly paymentsService: PaymentsService,
+    private readonly trips: DriverTripService,
+    private readonly route: DriverRouteService,
   ) { }
 
   @Get()
@@ -510,8 +521,12 @@ export class OrdersController {
   @Post(':id/release-claim')
   @Roles(UserRole.DRIVER)
   @ApiOperation({ summary: 'Egallashni bekor qilish (xato bosilganda)' })
-  releaseClaim(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.intake.releaseClaim(id, user);
+  releaseClaim(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: DriverReturnDto,
+  ) {
+    return this.intake.releaseClaim(id, user, dto);
   }
 
   @Put('driver/pickup-stops')
@@ -533,6 +548,107 @@ export class OrdersController {
   })
   optimizePickupStops(@CurrentUser() user: AuthUser) {
     return this.intake.optimizePickupStops(user);
+  }
+
+  // ── «Bugungi reys» (`DriverRouteService`): olib kelish va yetkazish bitta
+  // ro'yxatda, tartibni haydovchi tanlaydi.
+  @Get('driver/route')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({ summary: '«Bugungi reys»: tartib va navbat' })
+  driverRoute(@CurrentUser() user: AuthUser) {
+    return this.route.get(user);
+  }
+
+  @Put('driver/route/mode')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({ summary: 'Reys tartibini tanlash — navbat qayta quriladi' })
+  setDriverRouteMode(@Body() dto: DriverRouteModeDto, @CurrentUser() user: AuthUser) {
+    return this.route.setMode(user, dto.mode as DriverRouteMode);
+  }
+
+  @Put('driver/route')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({ summary: '«Bugungi reys» navbatini saqlash (haydovchi surdi)' })
+  reorderDriverRoute(@Body() dto: DriverRouteOrderDto, @CurrentUser() user: AuthUser) {
+    return this.route.reorder(user, dto.order);
+  }
+
+  @Post('driver/route/optimize')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({ summary: '«Bugungi reys» — tanlangan tartib ichida optimal' })
+  optimizeDriverRoute(@CurrentUser() user: AuthUser) {
+    return this.route.optimize(user);
+  }
+
+  @Post('driver/route/plan')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({ summary: '«Bugungi reys» taxmini — ekrandagi tartib bo‘yicha' })
+  driverRoutePlan(@Body() dto: DriverRouteOrderDto, @CurrentUser() user: AuthUser) {
+    return this.route.plan(user, dto.order);
+  }
+
+  // ── Haydovchi SAFARI (`DriverTripService`): o'zi boshlanadi, haydovchi
+  // faqat to'xtash va sexga qaytishni aytadi.
+  @Get('driver/trip')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({ summary: 'Haydovchi safari holati: reja / yo‘lda / to‘xtash / sexga qaytish' })
+  driverTrip(@CurrentUser() user: AuthUser) {
+    return this.trips.current(user);
+  }
+
+  @Post('driver/trip/pause')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({ summary: 'Safarda to‘xtash — sabab va taxminiy vaqt' })
+  pauseTrip(@Body() dto: TripPauseDto, @CurrentUser() user: AuthUser) {
+    return this.trips.pause(user, dto.reason, dto.minutes);
+  }
+
+  @Post('driver/trip/pause/extend')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({ summary: 'To‘xtashni uzaytirish' })
+  extendTripPause(@Body() dto: TripPauseExtendDto, @CurrentUser() user: AuthUser) {
+    return this.trips.extendPause(user, dto.minutes);
+  }
+
+  @Post('driver/trip/resume')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({ summary: 'To‘xtashdan keyin davom etish' })
+  resumeTrip(@CurrentUser() user: AuthUser) {
+    return this.trips.resume(user);
+  }
+
+  @Post('driver/trip/return')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({ summary: '«Mashina to‘ldi — sexga qaytaman»' })
+  returnToWorkshop(@Body() dto: TripReturnDto, @CurrentUser() user: AuthUser) {
+    return this.trips.startReturn(user, dto.reason ?? null);
+  }
+
+  @Post('driver/trip/return/cancel')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({ summary: 'Sexga qaytishni bekor qilish' })
+  cancelReturnToWorkshop(@CurrentUser() user: AuthUser) {
+    return this.trips.cancelReturn(user);
+  }
+
+  @Post('driver/pickups/handover-all')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({ summary: 'Mashinadagi barcha olib kelishlarni sexga topshirish' })
+  completePickupAll(@CurrentUser() user: AuthUser) {
+    return this.intake.completePickupAll(user);
+  }
+
+  @Post('driver/pickup-stops/plan')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({
+    summary:
+      'Olib kelish reysi taxmini — ekrandagi tartib bo‘yicha yetib borish vaqti va masofa',
+  })
+  pickupRoutePlan(
+    @Body() dto: ReorderDeliveryStopsDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.intake.pickupRoutePlan(user, dto.orderIds);
   }
 
   @Post(':id/pickup-stop/move')
@@ -569,6 +685,19 @@ export class OrdersController {
     return this.delivery.optimizeDeliveryStops(user);
   }
 
+  @Post('driver/delivery-stops/plan')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({
+    summary:
+      'Yetkazish reysi taxmini — ekrandagi tartib bo‘yicha yetib borish vaqti va masofa',
+  })
+  deliveryRoutePlan(
+    @Body() dto: ReorderDeliveryStopsDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.delivery.deliveryRoutePlan(user, dto.orderIds);
+  }
+
   @Post(':id/delivery-stop/move')
   @Roles(UserRole.DRIVER)
   @ApiOperation({
@@ -597,8 +726,9 @@ export class OrdersController {
   releaseDeliveryClaim(
     @Param('id') id: string,
     @CurrentUser() user: AuthUser,
+    @Body() dto: DriverReturnDto,
   ) {
-    return this.delivery.releaseDeliveryClaim(id, user);
+    return this.delivery.releaseDeliveryClaim(id, user, dto);
   }
 
   @Post(':id/confirm-en-route')

@@ -14,6 +14,8 @@ const CACHE_MS = 3 * 60_000;
 const TIMEOUT_MS = 6_000;
 /** Ochiq server siyosati — bir so'rovda ko'p bo'lmasin. */
 const MAX_POINTS = 60;
+/** Xizmat yiqilgach shuncha vaqt taxmin bilan ishlanadi. */
+const DOWN_MS = 60_000;
 
 /**
  * Yo'l bo'ylab masofa/vaqt — bitta `table` so'rovi bilan butun matritsa,
@@ -28,6 +30,12 @@ export class RoutingService {
     string,
     { leg: RouteLeg | null; at: number }
   >();
+  /**
+   * Xizmat yiqilgan bo'lsa shu paytgacha qayta urinilmaydi — har so'rov
+   * kutib (taymaut) taxminga tushardi va reys/taqsimlash oynasi o'nlab
+   * soniya osilib qolardi.
+   */
+  private downUntil = 0;
 
   private get url(): string | null {
     const v = process.env.ROUTING_URL?.trim();
@@ -45,7 +53,12 @@ export class RoutingService {
       }),
     );
     const missing = out.some((row) => row.some((c) => c === undefined));
-    if (missing && this.url && sources.length + dests.length <= MAX_POINTS) {
+    if (
+      missing &&
+      this.url &&
+      now >= this.downUntil &&
+      sources.length + dests.length <= MAX_POINTS
+    ) {
       const fetched = await this.fetchTable(sources, dests);
       if (fetched) {
         fetched.forEach((row, i) =>
@@ -79,9 +92,13 @@ export class RoutingService {
           signal: ctrl.signal,
         },
       );
-      if (!res.ok) return null;
+      if (!res.ok) {
+        if (res.status >= 500 || res.status === 429) this.downUntil = Date.now() + DOWN_MS;
+        return null;
+      }
       return parseOsrmTable(await res.json(), sources.length, dests.length);
     } catch (err) {
+      this.downUntil = Date.now() + DOWN_MS;
       this.logger.warn(`Yo'l xizmati javob bermadi: ${String(err)}`);
       return null;
     } finally {

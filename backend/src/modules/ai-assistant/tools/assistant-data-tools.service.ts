@@ -1,9 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
+import {
+  orderWindow,
+  timeWindowLabel,
+} from '../../../common/utils/time-window.util';
 import { DateRangePeriod } from '../../../common/dto/date-range-query.dto';
 import {
   ExpenseStatus,
   FollowUpKind,
   MoneyPlaceKind,
+  OrderLifecycleStatus,
   UserRole,
 } from '../../../common/enums';
 import { TenantContext } from '../../../common/context/tenant.context';
@@ -1006,9 +1011,14 @@ export class AssistantDataToolsService {
     lines.push(`- Yaratilgan: ${this.fmtDate(o.createdAt)}`);
     if (o.pickedUpAt)
       lines.push(`- Olib ketilgan: ${this.fmtDate(o.pickedUpAt)}`);
-    if (o.deliveryScheduledAt) {
-      lines.push(`- Yetkazish vaqti: ${this.fmtDate(o.deliveryScheduledAt)}`);
+    // Oraliq so'z bilan («Ertaga, kun davomida») — model «00:00» ni
+    // kelishilgan soat deb aytmasin.
+    const pickupWhen = timeWindowLabel(orderWindow(o, 'pickup'), 'uz', null);
+    if (pickupWhen && o.status === OrderLifecycleStatus.PENDING) {
+      lines.push(`- Olib ketish kelishilgan vaqt: ${pickupWhen}`);
     }
+    const deliveryWhen = timeWindowLabel(orderWindow(o, 'delivery'), 'uz', null);
+    if (deliveryWhen) lines.push(`- Yetkazish vaqti: ${deliveryWhen}`);
     if (o.deliveredAt)
       lines.push(`- Yetkazilgan: ${this.fmtDate(o.deliveredAt)}`);
     if (o.completedAt) lines.push(`- Yopilgan: ${this.fmtDate(o.completedAt)}`);

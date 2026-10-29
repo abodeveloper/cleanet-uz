@@ -1,4 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { describeTimeWindow, orderTimeWindow } from "@/modules/orders/utils/time-window";
 import {
   Archive,
   CalendarClock,
@@ -307,7 +308,8 @@ function DispatchOrderCard({
           {order.deliveryScheduledAt ? (
             <StatRow
               label={t("tasks.operator.scheduleLabel")}
-              value={formatDateTime(order.deliveryScheduledAt)}
+              value={describeTimeWindow(t, orderTimeWindow(order, "delivery")) ??
+                formatDateTime(order.deliveryScheduledAt)}
               icon={CalendarClock}
             />
           ) : null}

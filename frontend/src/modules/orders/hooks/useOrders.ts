@@ -397,7 +397,11 @@ export function useClaimPickup() {
 export function useReleaseClaim() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (orderId: string) => ordersApi.releaseClaim(orderId),
+    // Sabab (`DRIVER_RETURN_REASONS`) bilan — eski chaqiruvlar faqat id beradi.
+    mutationFn: (v: string | { orderId: string; reason?: string; note?: string }) =>
+      typeof v === 'string'
+        ? ordersApi.releaseClaim(v)
+        : ordersApi.releaseClaim(v.orderId, { reason: v.reason, note: v.note }),
     onSuccess: () => {
       invalidateWorkflowQueries(queryClient);
       appToast.success('toast.orders.claimReleased');
@@ -421,7 +425,10 @@ export function useClaimDelivery() {
 export function useReleaseDeliveryClaim() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (orderId: string) => ordersApi.releaseDeliveryClaim(orderId),
+    mutationFn: (v: string | { orderId: string; reason?: string; note?: string }) =>
+      typeof v === 'string'
+        ? ordersApi.releaseDeliveryClaim(v)
+        : ordersApi.releaseDeliveryClaim(v.orderId, { reason: v.reason, note: v.note }),
     onSuccess: () => {
       invalidateWorkflowQueries(queryClient);
       appToast.success('toast.orders.claimReleased');
@@ -594,6 +601,8 @@ export function useMoveDriverStop(phase: DriverRoutePhase) {
     }) => ordersApi.moveDriverStop(phase, orderId, direction),
     onSuccess: () => {
       invalidateWorkflowQueries(queryClient);
+      // Qo'lda o'zgartirish ham sezilsin — ilgari jim saqlanardi.
+      appToast.success('toast.orders.driverRouteReordered');
     },
     onError: appToast.fromError,
   });
@@ -606,6 +615,8 @@ export function useReorderDriverStops(phase: DriverRoutePhase) {
       ordersApi.reorderDriverStops(phase, orderIds),
     onSuccess: () => {
       invalidateWorkflowQueries(queryClient);
+      // Qo'lda o'zgartirish ham sezilsin — ilgari jim saqlanardi.
+      appToast.success('toast.orders.driverRouteReordered');
     },
     onError: appToast.fromError,
   });
@@ -616,8 +627,9 @@ export function useOptimizeDriverStops(phase: DriverRoutePhase) {
   return useMutation({
     mutationFn: () => ordersApi.optimizeDriverStops(phase),
     onSuccess: () => {
+      // Natijani sahifaning o'zi aytadi (nima o'zgardi yoki «allaqachon eng
+      // qulay edi») — «yangilandi» toast'i o'sha xabarga zid chiqardi.
       invalidateWorkflowQueries(queryClient);
-      appToast.success('toast.orders.deliveryRouteOptimized');
     },
     onError: appToast.fromError,
   });

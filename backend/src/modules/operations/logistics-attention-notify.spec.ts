@@ -33,16 +33,19 @@ describe('logistics attention → push', () => {
         severity: 'warn',
         ...baseOrder,
       }),
-    ).toBe('logistics:stuck_in_van:o1');
+    ).toBe('logistics:stuck_in_van:o1:pickup');
+    // Yetkazishda xuddi shu buyurtma yana tiqilsa — yangi xabar.
     expect(
-      logisticsAttentionClaimKey({
-        kind: 'signal_lost',
-        severity: 'warn',
-        driverId: 'd1',
-        driverName: 'Bekzod',
-        minutes: 20,
-      }),
-    ).toBe('logistics:signal_lost:d1');
+      logisticsAttentionClaimKey({ kind: 'stuck_in_van', severity: 'warn', ...baseOrder, phase: 'delivery' }),
+    ).toBe('logistics:stuck_in_van:o1:delivery');
+    // Haydovchi holati kuniga bitta — ertasi kuni yana yuboriladi.
+    const lost = { kind: 'signal_lost' as const, severity: 'warn' as const, driverId: 'd1', minutes: 20 };
+    expect(logisticsAttentionClaimKey(lost, new Date('2026-10-29T06:00:00Z'))).toBe(
+      'logistics:signal_lost:d1:2026-10-29',
+    );
+    expect(logisticsAttentionClaimKey(lost, new Date('2026-10-30T06:00:00Z'))).toBe(
+      'logistics:signal_lost:d1:2026-10-30',
+    );
   });
 
   it('har kind xabar beradi va ulanish to‘liq', () => {
@@ -80,6 +83,29 @@ describe('logistics attention → push', () => {
       expect(n!.data?.msg).toBe(type);
       expect(n!.watch).toBe(true);
     }
+  });
+
+  it('to‘xtashdan qaytmadi: matn o‘zbekcha, ilovaga KODLAR (o‘z tilida chizadi)', () => {
+    const n = buildLogisticsAttentionNotification({
+      kind: 'pause_overrun',
+      severity: 'warn',
+      driverId: 'd1',
+      driverName: 'Bekzod',
+      minutes: 40,
+      plannedMinutes: 15,
+      pauseReason: 'fuel',
+    })!;
+    expect(n.type).toBe('logistics_pause_overrun');
+    expect(NOTIFICATION_MESSAGE_KEYS).toContain(n.type);
+    expect(topicForType(n.type)).toBe('logistics');
+    expect(watchLevelForType(n.type)).toBe('problem');
+    expect(n.title).toBe('Bekzod to‘xtashdan qaytmadi');
+    expect(n.body).toBe('Sabab: Yoqilg‘i · 15 daqiqa edi, 40 daqiqa o‘tdi');
+    expect(n.data).toMatchObject({ pauseReason: 'fuel', plannedMinutes: 15, elapsedMinutes: 40 });
+    // Har to'xtashga bitta xabar — keyingi to'xtash yangi kalit.
+    const key = (at: string) =>
+      logisticsAttentionClaimKey({ kind: 'pause_overrun', severity: 'warn', driverId: 'd1', pauseStartedAt: at });
+    expect(key('2026-10-29T09:00:00.000Z')).not.toBe(key('2026-10-29T13:00:00.000Z'));
   });
 
   it('tashrif nomuvofiqligi xabari', () => {

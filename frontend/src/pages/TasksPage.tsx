@@ -3,6 +3,7 @@ import {
   List,
   Map as MapIcon,
   Package,
+  Route,
   Truck,
 } from 'lucide-react';
 import {
@@ -13,6 +14,9 @@ import {
 } from '@/components/common';
 import { useUrlTabs, useDriverTaskTabs } from '@/hooks/useUrlTabs';
 import { MyVehicleStrip } from '@/components/vehicles/MyVehicleStrip';
+import { TransferRequestsCard } from './tasks/TransferRequestsCard';
+import { DriverTripBar } from './tasks/DriverTripBar';
+import { useDriverTrip } from '@/modules/orders/hooks/useDriverTrip';
 import { useAuthStore } from '@/stores/auth-store';
 import { Navigate } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -28,6 +32,7 @@ import {
 } from './tasks/TaskTabStyles';
 import { TaskSubTabTrigger } from './tasks/TaskSubTabTrigger';
 import { DriverTasksList } from './tasks/DriverTasksList';
+import { DriverRouteView } from './tasks/DriverRouteView';
 import { DriverTasksMap } from './tasks/DriverTasksMap';
 import { OnSiteTasksList } from './tasks/OnSiteTasksList';
 import { StatusGlossaryDialog } from '@/components/orders/StatusGlossaryDialog';
@@ -56,8 +61,10 @@ function TasksPageHeader({
 function DriverTasksView() {
   const { t } = useTranslation();
   const { data: tasksSummary } = useTasksSummary();
+  // Safar holati kelmaguncha kartada uning o'rni chizilmaydi.
+  const tripData = useDriverTrip().data;
   const stageCounts = tasksSummary?.driverStages;
-  const { phase, stage, setPhase, setStage } = useDriverTaskTabs();
+  const { phase, stage, setPhase, setStage, routeView, showRoute } = useDriverTaskTabs();
   // Ro‘yxat | Xarita — sahifa tepasida (Mashinalar kabi). Xarita barcha
   // ochiq vazifalar + mashina GPS; bosqich filtri faqat ro‘yxatda.
   const [view, setView] = useUrlTabs('view', ['list', 'map'] as const, 'list');
@@ -84,7 +91,9 @@ function DriverTasksView() {
   const getDeliveryStageCount = (value: string) =>
     stageCounts?.delivery?.[value as keyof DriverTaskStagesSummary['delivery']];
 
+  // «Bugungi reys» — odatiy tab: olib kelish va yetkazish bitta ro'yxatda.
   const mainPhases = [
+    { value: 'route' as const, icon: Route, label: t('tasks.driver.routeTab') },
     { value: 'pickup' as const, icon: Package, label: t('tasks.driver.pickupSection') },
     { value: 'delivery' as const, icon: Truck, label: t('tasks.driver.deliverySection') },
   ];
@@ -96,7 +105,10 @@ function DriverTasksView() {
         description={t('tasks.driver.descriptionV3')}
         glossaryVariant="driver"
       />
-      <MyVehicleStrip />
+      {/* «Bugungi ishim»: mashina va safar bitta kartada. */}
+      <MyVehicleStrip>{tripData ? <DriverTripBar embedded /> : null}</MyVehicleStrip>
+      {/* Hamkasbdan kelgan / hamkasbga yuborilgan berish takliflari. */}
+      <TransferRequestsCard />
       <Tabs value={view} onValueChange={(v) => setView(v as typeof view)}>
         <div className={segmentTabsShell}>
           <TabsList className={segmentTabsList}>
@@ -115,7 +127,10 @@ function DriverTasksView() {
       {view === 'map' ? (
         <DriverTasksMap />
       ) : (
-        <Tabs value={phase} onValueChange={(v) => setPhase(v as typeof phase)}>
+        <Tabs
+          value={routeView ? 'route' : phase}
+          onValueChange={(v) => (v === 'route' ? showRoute() : setPhase(v as typeof phase))}
+        >
           <div className={taskMainTabsShell}>
             <TabsList className={taskMainTabsList}>
               {mainPhases.map(({ value, icon: Icon, label }) => (
@@ -126,6 +141,10 @@ function DriverTasksView() {
               ))}
             </TabsList>
           </div>
+
+          <TabsContent value="route" className="mt-5 space-y-5">
+            <DriverRouteView />
+          </TabsContent>
 
           <TabsContent value="pickup" className="mt-5 space-y-5">
             <Tabs
@@ -139,7 +158,9 @@ function DriverTasksView() {
                     key={value}
                     value={value}
                     label={label}
-                    count={getPickupStageCount(value)}
+                    // Tarix tabi («Sexga qabul qilingan») son ko'rsatmaydi —
+                    // u bajarilgan ish, kamaymaydi va ish navbatidek o'qilardi.
+                    count={value === 'picked_up' ? undefined : getPickupStageCount(value)}
                   />
                 ))}
               </TabsList>
@@ -163,7 +184,7 @@ function DriverTasksView() {
                     key={value}
                     value={value}
                     label={label}
-                    count={getDeliveryStageCount(value)}
+                    count={value === 'delivered' ? undefined : getDeliveryStageCount(value)}
                   />
                 ))}
               </TabsList>

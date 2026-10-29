@@ -1,9 +1,20 @@
+import { endOpenPause } from './trip-state.query';
+import { DriverTripService } from './driver-trip.service';
 import {
   BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { RouteStopInput } from './order-stop-route.service';
+import {
+  assertWindowNotPast,
+  normalizeTimeWindow,
+  orderWindow,
+  routeDayOf,
+  timeWindowLabel,
+  windowColumns,
+} from '../../common/utils/time-window.util';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, IsNull, Repository } from 'typeorm';
 import {
@@ -50,6 +61,16 @@ import {
   reindexDeliveryStops,
 } from './delivery-route';
 import { OrderStopRouteService } from './order-stop-route.service';
+import {
+  effectiveAssignSource,
+  type AssignSource,
+} from '../../common/settings/dispatch-rules';
+import {
+  assertDriverCanHandBack,
+  normalizeReturnInput,
+  recordDriverReturn,
+  type DriverReturnInput,
+} from './driver-return';
 import { IsArray, ArrayMinSize, IsIn, IsUUID } from 'class-validator';
 
 export class ReorderDeliveryStopsDto {
@@ -93,12 +114,16 @@ export class OrderDeliveryService {
     private readonly attendance: AttendanceService,
     // Reys tartibi — olib kelish bilan bitta qoida (`OrderStopRouteService`).
     private readonly stopRoute: OrderStopRouteService,
+    // Haydovchi safari — yo'lga chiqishda o'zi ochiladi, mashina bo'shasa yopiladi.
+    private readonly trips: DriverTripService,
   ) {}
 
   async assignDeliveryDriver(
     id: string,
     dto: AssignDeliveryDriverDto,
     user?: AuthUser,
+    /** Kim beryapti — `OrderIntakeService.assignDriver` dagi kabi. */
+    opts: { source?: AssignSource; metadata?: Record<string, unknown> } = {},
   ) {
     const order = await this.support.findOne(id);
     if (order.deliveryMode === OrderLogisticsMode.CUSTOMER) {
@@ -202,16 +227,34 @@ export class OrderDeliveryService {
       }
       // Reysdagi o'rin oldingi haydovchining tartibi edi — yangisida u
       // sexdan berilganda oxiriga qo'shiladi.
-      if (driverChanges) order.deliveryStopRank = null;
+      if (driverChanges) {
+        order.deliveryStopRank = null;
+        order.deliveryAssignSource = order.deliveryDriverId ? (opts.source ?? 'manual') : null;
+        order.dispatchBlock = null;
+      }
       // MUHIM: relation obyektini null qilmaymiz — aks holda TypeORM save() da relation
       // (null) FK ustunni bekor qilib, yangi id berilgan bo'lsa ham haydovchini tozalab qo'yadi.
       // Relation kalitini olib tashlaymiz, shunda deliveryDriverId (FK) obro'li bo'ladi.
       delete (order as { deliveryDriver?: unknown }).deliveryDriver;
     }
-    if (dto.deliveryScheduledAt !== undefined) {
-      order.deliveryScheduledAt = dto.deliveryScheduledAt
-        ? new Date(dto.deliveryScheduledAt)
-        : null;
+    const previousWindowLabel = timeWindowLabel(
+      orderWindow(order, 'delivery'),
+      'uz',
+      null,
+    );
+    if (
+      dto.deliveryScheduledAt !== undefined ||
+      dto.deliveryWindowEnd !== undefined ||
+      dto.deliveryWindowKind !== undefined
+    ) {
+      // Uchala ustun BIRGA — `time-window.util.ts`.
+      const window = normalizeTimeWindow({
+        at: dto.deliveryScheduledAt,
+        end: dto.deliveryWindowEnd,
+        kind: dto.deliveryWindowKind,
+      });
+      assertWindowNotPast(window, orderWindow(order, 'delivery'));
+      Object.assign(order, windowColumns('delivery', window));
     }
     if (dto.deliveryNotes !== undefined) {
       order.deliveryNotes = dto.deliveryNotes ?? null;
@@ -295,16 +338,24 @@ export class OrderDeliveryService {
               : null,
             previousStatus,
             isInitialSchedule,
-            deliveryScheduledAt:
-              dto.deliveryScheduledAt !== undefined
-                ? dto.deliveryScheduledAt
-                : order.deliveryScheduledAt
-                  ? order.deliveryScheduledAt.toISOString()
-                  : null,
+            deliveryScheduledAt: order.deliveryScheduledAt
+              ? order.deliveryScheduledAt.toISOString()
+              : null,
+            deliveryWindowEnd: order.deliveryWindowEnd
+              ? order.deliveryWindowEnd.toISOString()
+              : null,
+            deliveryWindowKind: order.deliveryWindowKind,
+            // «Vaqt o'zgardi» — oraliq bo'yicha (faqat boshi emas: «kun
+            // davomida» → «14:00 gacha» boshini o'zgartirmaydi).
+            previousWindowLabel,
             deliveryNotes:
               dto.deliveryNotes !== undefined
                 ? dto.deliveryNotes
                 : order.deliveryNotes,
+            ...(driverChanges && opts.source && opts.source !== 'manual'
+              ? { source: opts.source }
+              : {}),
+            ...(driverChanges ? opts.metadata : {}),
           },
         },
         manager,
@@ -343,6 +394,8 @@ export class OrderDeliveryService {
     // ombordan rejalashtirishda taklif qilinadi. Haydovchini ham o'chirish
     // operatorni qayta tanlashga majbur qilardi.
     order.deliveryScheduledAt = null;
+    order.deliveryWindowEnd = null;
+    order.deliveryWindowKind = null;
     order.storageReason = dto.storageReason?.trim() || null;
     order.expectedRetrievalAt = dto.expectedRetrievalAt
       ? new Date(dto.expectedRetrievalAt)
@@ -401,6 +454,8 @@ export class OrderDeliveryService {
       ? new Date(dto.expectedRetrievalAt)
       : null;
     order.deliveryScheduledAt = null;
+    order.deliveryWindowEnd = null;
+    order.deliveryWindowKind = null;
     order.deliveryEnRouteAt = null;
     order.intakeReason = OrderIntakeReason.NOT_ACCEPTED;
     // Haydovchi taqdirni tanladi (bilmasa null — admin hal qiladi).
@@ -649,6 +704,8 @@ export class OrderDeliveryService {
         fullOrder.deliveryDriverId = null;
         fullOrder.deliveryDriver = null;
         fullOrder.deliveryScheduledAt = null;
+        fullOrder.deliveryWindowEnd = null;
+        fullOrder.deliveryWindowKind = null;
         fullOrder.deliveryEnRouteAt = null;
         fullOrder.intakeReason = OrderIntakeReason.REWORK;
         Object.assign(fullOrder, clearedOutboundDispatchFields());
@@ -875,6 +932,8 @@ export class OrderDeliveryService {
       {
         deliveryDriverId: user.userId,
         deliveryDriverAssignedAt: new Date(),
+        deliveryAssignSource: 'claim',
+        dispatchBlock: null,
       },
     );
 
@@ -905,7 +964,11 @@ export class OrderDeliveryService {
   }
 
   /** Haydovchi xato egallagan yetkazishni qaytaradi (sexdan hali olinmagan). */
-  async releaseDeliveryClaim(orderId: string, user: AuthUser) {
+  async releaseDeliveryClaim(
+    orderId: string,
+    user: AuthUser,
+    input?: DriverReturnInput,
+  ) {
     const companyId = this.tenantService.requireCompanyId();
     const order = await this.orderRepo.findOne({
       where: { id: orderId, companyId },
@@ -914,29 +977,37 @@ export class OrderDeliveryService {
     if (order.deliveryDriverId !== user.userId) {
       throw new ForbiddenException('Bu buyurtmani siz egallamagan');
     }
-    if (order.status !== OrderLifecycleStatus.READY_FOR_DELIVERY) {
-      throw new BadRequestException(
-        'Faqat hali sexdan olinmagan egallashni bekor qilish mumkin',
-      );
-    }
-    if (order.workshopReleasedAt) {
-      throw new BadRequestException(
-        'Buyum allaqachon sexdan olingan — egallashni bekor qilib bo‘lmaydi',
-      );
-    }
-    // Dual topshirish boshlangan — qaytarish ofis yoki undo orqali.
-    if (order.workshopDispatchStaffAt || order.workshopDispatchDriverAt) {
-      throw new BadRequestException(
-        'Sexdan berish boshlangan — egallashni bekor qilib bo‘lmaydi',
-      );
-    }
+    // Gilam javonda turibdi va sexdan berish boshlanmagan — aks holda
+    // qaytarish ofis yoki «bekor qilish» orqali (gilam mashinada).
+    const source = effectiveAssignSource(order.deliveryDriverId, order.deliveryAssignSource);
+    assertDriverCanHandBack({
+      leg: 'delivery',
+      deliveryOnShelf:
+        order.status === OrderLifecycleStatus.READY_FOR_DELIVERY &&
+        !order.workshopReleasedAt &&
+        !order.workshopDispatchStaffAt &&
+        !order.workshopDispatchDriverAt,
+      source,
+    });
+    const { reason, note } = normalizeReturnInput(input);
 
     const previous = await this.support.findUserSummary(user.userId);
     order.deliveryDriverId = null;
     order.deliveryDriverAssignedAt = null;
+    order.deliveryAssignSource = null;
+    order.dispatchBlock = null;
     delete (order as { deliveryDriver?: unknown }).deliveryDriver;
     await this.dataSource.transaction(async (manager) => {
       await manager.save(order);
+      await recordDriverReturn(manager, {
+        companyId,
+        orderId,
+        leg: 'delivery',
+        driverId: user.userId,
+        source,
+        reason,
+        note,
+      });
       await this.activityLogService.log(
         {
           orderId,
@@ -949,6 +1020,8 @@ export class OrderDeliveryService {
             driverId: null,
             previousDriverId: user.userId,
             previousDriverName: previous?.fullName ?? null,
+            ...(reason ? { returnReason: reason } : {}),
+            ...(note ? { returnNote: note } : {}),
           },
         },
         manager,
@@ -979,6 +1052,7 @@ export class OrderDeliveryService {
     }
 
     await this.dataSource.transaction(async (manager) => {
+      await this.trips.ensureStarted(manager, order.companyId, user.userId);
       await this.support.assertNoOtherActiveStop(
         manager,
         order.companyId,
@@ -998,6 +1072,8 @@ export class OrderDeliveryService {
       if (!order.deliveryDriverId) {
         order.deliveryDriverId = user.userId;
         order.deliveryDriverAssignedAt = new Date();
+        order.deliveryAssignSource = 'claim';
+        order.dispatchBlock = null;
       }
       order.deliveryEnRouteAt = new Date();
       await manager.save(order);
@@ -1185,6 +1261,9 @@ export class OrderDeliveryService {
         },
       });
     }
+    // Yetkazildi — to'xtash tugaydi; oxirgisi bo'lsa safar yopiladi.
+    await endOpenPause(this.dataSource.manager, order.companyId, user.userId);
+    await this.trips.endIfVanEmpty(order.companyId, user.userId);
 
     return this.support.findOne(orderId);
   }
@@ -1386,6 +1465,8 @@ export class OrderDeliveryService {
         order.pickupStopRank = null;
         delete (order as { driver?: unknown }).driver;
         order.pickupScheduledAt = null;
+        order.pickupWindowEnd = null;
+        order.pickupWindowKind = null;
         order.driverNote = null;
       }
       changes.pickupMode = { from: previous, to: dto.pickupMode };
@@ -1406,6 +1487,8 @@ export class OrderDeliveryService {
         order.deliveryDriverId = null;
         delete (order as { deliveryDriver?: unknown }).deliveryDriver;
         order.deliveryScheduledAt = null;
+        order.deliveryWindowEnd = null;
+        order.deliveryWindowKind = null;
         // Rejalashtirilgan (READY) dan mijoz olib ketishga o‘tganda —
         // PACKAGED ga qaytaramiz: «Rejalashtirilmagan» tabiga tushadi
         // (boshidan mijoz olib ketadi deb yaratilgandagi kabi).
@@ -1717,15 +1800,94 @@ export class OrderDeliveryService {
    */
   async optimizeDeliveryStops(user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
+    const all = await this.deliveryStopInputs(companyId, user.userId);
+    // Reys — BUGUNNING rejasi (olib kelish bilan bir qoida, `routeDayOf`).
+    const now = new Date();
+    const stops = all.filter((x) => routeDayOf(x.window, now) === 'today');
+    const rest = all.filter((x) => !stops.includes(x));
+
+    if (stops.length < 2) {
+      throw new BadRequestException(
+        'Optimal tartib uchun bugungi reysda kamida 2 ta manzil bo‘lishi kerak',
+      );
+    }
+
+    const plan = await this.stopRoute.plan(
+      companyId,
+      user.userId,
+      stops,
+      'delivery',
+    );
+    const saved = await this.reorderDeliveryStops(user, [
+      ...plan.orderedIds,
+      ...rest.map((x) => x.id),
+    ]);
+    return {
+      ...saved,
+      // Kelishilgan vaqtga ulgurmaydiganlar — haydovchi mijozga oldindan aytsin.
+      late: plan.late,
+    };
+  }
+
+  /**
+   * Haydovchi ekranidagi reys taxmini — ekrandagi TARTIB bo'yicha
+   * (`OrderStopRouteService.estimate`). Faqat shu haydovchining mashinadagi
+   * buyurtmalari.
+   */
+  async deliveryRoutePlan(user: AuthUser, orderIds: string[]) {
+    const companyId = this.tenantService.requireCompanyId();
+    const all = await this.deliveryStopInputs(companyId, user.userId);
+    const byId = new Map(all.map((s) => [s.id, s]));
+    const ordered = orderIds
+      .map((id) => byId.get(id))
+      .filter((s): s is RouteStopInput => Boolean(s));
+    return this.stopRoute.estimate(
+      companyId,
+      user.userId,
+      ordered,
+      'delivery',
+    );
+  }
+
+  /** «Bugungi reys» uchun — mashinadagi yetkazishlar reys tartibida. */
+  async deliveryRouteStops(companyId: string, driverId: string): Promise<RouteStopInput[]> {
+    return (await this.deliveryStopInputs(companyId, driverId)).map((s) => ({
+      ...s,
+      leg: 'delivery' as const,
+    }));
+  }
+
+  /**
+   * «Bugungi reys» uchun — haydovchiga biriktirilgan, lekin gilami hali
+   * SEXDA («Menda»: rejalashtirilgan, sexdan berilmagan). Reysga ular sex
+   * to'xtashidan («gilamlarni olish») keyin kiradi.
+   */
+  async heldDeliveryRouteStops(companyId: string, driverId: string): Promise<RouteStopInput[]> {
+    return (await this.deliveryStopInputs(companyId, driverId, true)).map((s) => ({
+      ...s,
+      leg: 'delivery' as const,
+    }));
+  }
+
+  /** Mashinadagi (sexdan berilgan, topshirilmagan) yetkazishlar — oraliq va nuqta bilan. */
+  private async deliveryStopInputs(
+    companyId: string,
+    driverId: string,
+    /** `true` — hali sexda («Menda»), aks holda mashinada. */
+    held = false,
+  ): Promise<RouteStopInput[]> {
     const rows: Array<{
       id: string;
       order_number: number;
       delivery_stop_rank: number | null;
       delivery_scheduled_at: Date | null;
+      delivery_window_end: Date | null;
+      delivery_window_kind: string | null;
       lat: string | null;
       lng: string | null;
     }> = await this.dataSource.query(
       `SELECT o.id, o.order_number, o.delivery_stop_rank, o.delivery_scheduled_at,
+              o.delivery_window_end, o.delivery_window_kind,
               COALESCE(o.service_location_lat, c.location_lat)::text AS lat,
               COALESCE(o.service_location_lng, c.location_lng)::text AS lng
          FROM orders o
@@ -1733,35 +1895,29 @@ export class OrderDeliveryService {
         WHERE o.company_id = $1
           AND o.delivery_driver_id = $2
           AND o.delivered_at IS NULL
-          AND o.workshop_released_at IS NOT NULL
+          AND ${
+            held
+              ? `o.workshop_released_at IS NULL AND o.status = 'ready_for_delivery'`
+              : 'o.workshop_released_at IS NOT NULL'
+          }
         ORDER BY COALESCE(o.delivery_stop_rank, 1000000) ASC,
                  o.order_number ASC`,
-      [companyId, user.userId],
+      [companyId, driverId],
     );
-
-    if (rows.length < 2) {
-      throw new BadRequestException(
-        'Optimal tartib uchun mashinada kamida 2 ta buyurtma bo‘lishi kerak',
-      );
-    }
-
-    const plan = await this.stopRoute.plan(
-      companyId,
-      user.userId,
-      rows.map((r) => ({
-        id: r.id,
-        orderNumber: r.order_number,
-        scheduledAt: r.delivery_scheduled_at,
-        lat: r.lat,
-        lng: r.lng,
-      })),
-    );
-    const saved = await this.reorderDeliveryStops(user, plan.orderedIds);
-    return {
-      ...saved,
-      // Kelishilgan vaqtga ulgurmaydiganlar — haydovchi mijozga oldindan aytsin.
-      late: plan.late,
-    };
+    return rows.map((r) => ({
+      id: r.id,
+      orderNumber: r.order_number,
+      window: orderWindow(
+        {
+          deliveryScheduledAt: r.delivery_scheduled_at,
+          deliveryWindowEnd: r.delivery_window_end,
+          deliveryWindowKind: r.delivery_window_kind,
+        },
+        'delivery',
+      ),
+      lat: r.lat,
+      lng: r.lng,
+    }));
   }
 
   private async openDeliveryStops(

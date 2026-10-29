@@ -62,3 +62,4 @@ export {
 } from './segment-tabs';
 export { NoteText } from './NoteText';
 export { PersonCell } from './PersonCell';
+export { HintTooltip } from './HintTooltip';

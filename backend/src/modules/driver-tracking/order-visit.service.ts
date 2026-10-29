@@ -1,3 +1,4 @@
+import { endOpenPause } from '../orders/trip-state.query';
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, DataSource, IsNull, LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
@@ -403,6 +404,8 @@ export class OrderVisitService {
     }
 
     const now = new Date();
+    // Ish amali — safardagi to'xtash o'zi tugaydi.
+    await endOpenPause(this.dataSource.manager, companyId, userId);
     const live = await this.livePosition(companyId, userId, now);
     const phone =
       reported.lat != null &&

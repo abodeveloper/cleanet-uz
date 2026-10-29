@@ -16,7 +16,7 @@ import { useColorScheme } from '~/theme/ThemeProvider';
 import { Button, IconButton } from './Button';
 import { Text } from './Text';
 
-type PickerMode = 'date' | 'datetime';
+type PickerMode = 'date' | 'datetime' | 'time';
 
 /**
  * Sana/vaqt tanlash — platformalar bir-biridan juda farq qiladi, shuning
@@ -36,10 +36,23 @@ function openAndroidPicker(
   mode: PickerMode,
   value: Date,
   onPicked: (date: Date) => void,
+  minimumDate?: Date,
 ) {
+  if (mode === 'time') {
+    DateTimePickerAndroid.open({
+      value,
+      mode: 'time',
+      is24Hour: true,
+      onChange: (event, time) => {
+        if (event.type === 'set' && time) onPicked(time);
+      },
+    });
+    return;
+  }
   DateTimePickerAndroid.open({
     value,
     mode: 'date',
+    minimumDate,
     onChange: (event, date) => {
       if (event.type !== 'set' || !date) return;
       if (mode === 'date') {
@@ -72,7 +85,10 @@ function PickerField({
   display,
   onPicked,
   onClear,
+  minimumDate,
 }: {
+  /** Undan oldingi kunni tanlab bo'lmaydi (masalan o'tgan kun). */
+  minimumDate?: Date;
   /** Yo'q bo'lsa maydon yalang tugma bo'lib chiqadi (ekran boshidagi sana). */
   label?: string;
   hint?: string;
@@ -91,7 +107,7 @@ function PickerField({
 
   const open = () => {
     if (Platform.OS === 'android') {
-      openAndroidPicker(mode, value, onPicked);
+      openAndroidPicker(mode, value, onPicked, minimumDate);
       return;
     }
     setDraft(value);
@@ -108,7 +124,7 @@ function PickerField({
         {/* Yorliq ustida turgan bo'lsa tugma uni takrorlamaydi. */}
         <Button
           label={display || (label ? t('common.actions.select') : '')}
-          icon={mode === 'datetime' ? CalendarClock : CalendarDays}
+          icon={mode === 'date' ? CalendarDays : CalendarClock}
           variant="outline"
           className={cn('flex-1', error && 'border-destructive')}
           onPress={open}
@@ -140,7 +156,9 @@ function PickerField({
           <DateTimePicker
             value={draft}
             mode={mode}
-            display="inline"
+            // iOS'da soat uchun «inline» ko'rinish yo'q — g'ildirak.
+            display={mode === 'time' ? 'spinner' : 'inline'}
+            minimumDate={minimumDate}
             themeVariant={scheme === 'dark' ? 'dark' : 'light'}
             onChange={(_event, date) => {
               if (date) setDraft(date);
@@ -210,12 +228,14 @@ export function DateLocalField({
   error,
   value,
   onChange,
+  minimumDate,
 }: {
   label: string;
   hint?: string;
   error?: string;
   value: string;
   onChange: (localValue: string) => void;
+  minimumDate?: Date;
 }) {
   const { formatDate } = useFormatDate();
   const iso = value ? fromDateLocalValue(value) : undefined;
@@ -229,6 +249,7 @@ export function DateLocalField({
       mode="date"
       value={picked}
       display={value ? formatDate(picked) : ''}
+      minimumDate={minimumDate}
       onPicked={(date) => {
         const y = date.getFullYear();
         const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -270,6 +291,37 @@ export function DateField({
       value={value}
       display={mode === 'datetime' ? formatDateTime(value) : formatDate(value)}
       onPicked={onChange}
+    />
+  );
+}
+
+/**
+ * Faqat soat (`HH:mm`) — kelishilgan vaqt oralig'ining boshi/oxiri
+ * (`TimeWindowField`). Sana alohida tanlanadi.
+ */
+export function TimeField({
+  label,
+  value,
+  onChange,
+}: {
+  label?: string;
+  value: string;
+  onChange: (clock: string) => void;
+}) {
+  const picked = new Date();
+  const [h, m] = value ? value.split(':').map(Number) : [12, 0];
+  picked.setHours(h, m, 0, 0);
+  return (
+    <PickerField
+      label={label}
+      mode="time"
+      value={picked}
+      display={value}
+      onPicked={(date) =>
+        onChange(
+          `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`,
+        )
+      }
     />
   );
 }

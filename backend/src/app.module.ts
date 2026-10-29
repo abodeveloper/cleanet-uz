@@ -28,6 +28,7 @@ import { FaceAuthModule } from './modules/face-auth/face-auth.module';
 import { AttendanceModule } from './modules/attendance/attendance.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { OperationsModule } from './modules/operations/operations.module';
+import { DispatchModule } from './modules/dispatch/dispatch.module';
 import { FollowUpsModule } from './modules/follow-ups/follow-ups.module';
 import { OrderRequestsModule } from './modules/order-requests/order-requests.module';
 import { OutboxModule } from './common/outbox/outbox.module';
@@ -77,6 +78,7 @@ import { SecurityAuditModule } from './common/services/security-audit.module';
     AttendanceModule,
     ReportsModule,
     OperationsModule,
+    DispatchModule,
     FollowUpsModule,
     OrderRequestsModule,
     OutboxModule,

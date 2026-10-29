@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { HintTooltip } from '@/components/common/HintTooltip';
 import { Plus, Trash2 } from 'lucide-react';
 import { ImageUpload } from '@/components/common';
 import { Button } from '@/components/ui/button';
@@ -190,16 +191,19 @@ export function TenderLinesInput({
                 className="w-full sm:flex-1"
               />
               {value.length > 1 && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="shrink-0 text-muted-foreground"
-                  onClick={() => remove(i)}
-                  disabled={disabled}
-                >
-                  <Trash2 className="size-4" />
-                </Button>
+                <HintTooltip label={t('common.actions.delete')}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="shrink-0 text-muted-foreground"
+                    onClick={() => remove(i)}
+                    disabled={disabled}
+                    aria-label={t('common.actions.delete')}
+                  >
+                    <Trash2 className="size-4" />
+                  </Button>
+                </HintTooltip>
               )}
             </div>
             {!isCash && cards.length > 0 ? (

@@ -1,4 +1,5 @@
 import { NotificationCategory } from '../../common/enums';
+import { businessDayKeyOf } from '../../common/utils/business-time.util';
 import type { RoutedNotification } from '../notifications/notification.types';
 import type { AttentionItem, AttentionKind } from './logistics-rules';
 
@@ -10,6 +11,14 @@ const PHASE_UZ: Record<'pickup' | 'delivery', string> = {
   delivery: 'Yetkazish',
 };
 
+/** To'xtash sababi (Telegram/push; ilova o'z tilida). */
+const PAUSE_REASON_UZ: Record<string, string> = {
+  fuel: 'Yoqilg‘i',
+  lunch: 'Tushlik',
+  repair: 'Ta’mir',
+  other: 'Boshqa',
+};
+
 /** Push/Telegram uchun qisqa vaqt. */
 export function logisticsDurationUz(minutes: number): string {
   const m = Math.max(1, Math.round(minutes));
@@ -19,13 +28,28 @@ export function logisticsDurationUz(minutes: number): string {
   return rem === 0 ? `${h} soat` : `${h} soat ${rem} daqiqa`;
 }
 
-/** Takrorlanmaslik kaliti — bir xil holat qayta yuborilmasin. */
-export function logisticsAttentionClaimKey(item: AttentionItem): string | null {
+/**
+ * Takrorlanmaslik kaliti — bir xil holat qayta yuborilmasin. Kalit DOIMIY
+ * (bazada tozalanmaydi), shuning uchun u HODISANI aniqlashi kerak, odamni
+ * emas: ilgari haydovchi kaliti faqat `driverId` edi va «joy kelmayapti»
+ * har haydovchiga umrida bir marta ketardi. Haydovchi holati — kuniga
+ * bitta, buyurtma holati — bosqichi (olib kelish / yetkazish) bilan.
+ */
+export function logisticsAttentionClaimKey(
+  item: AttentionItem,
+  now: Date = new Date(),
+): string | null {
   switch (item.kind) {
+    case 'pause_overrun':
+      // Har TO'XTASHGA bitta xabar: kalit doimiy, faqat haydovchi bo'lsa
+      // ikkinchi «qaytmadi» hech qachon yuborilmasdi.
+      return item.driverId && item.pauseStartedAt
+        ? `logistics:pause_overrun:${item.driverId}:${item.pauseStartedAt}`
+        : null;
     case 'signal_lost':
     case 'absent_holds':
       return item.driverId
-        ? `logistics:${item.kind}:${item.driverId}`
+        ? `logistics:${item.kind}:${item.driverId}:${businessDayKeyOf(now)}`
         : null;
     case 'unassigned_overdue':
     case 'driver_overdue':
@@ -33,7 +57,9 @@ export function logisticsAttentionClaimKey(item: AttentionItem): string | null {
     case 'stuck_in_van':
     case 'stuck_handover':
     case 'missing_coords':
-      return item.orderId ? `logistics:${item.kind}:${item.orderId}` : null;
+      return item.orderId
+        ? `logistics:${item.kind}:${item.orderId}${item.phase ? `:${item.phase}` : ''}`
+        : null;
     default:
       return null;
   }
@@ -134,6 +160,26 @@ export function buildLogisticsAttentionNotification(
         title: `${driver} — joy kelmayapti`,
         body: `Gilam qo‘lida, ${duration}dan beri signal yo‘q`,
       };
+    case 'pause_overrun': {
+      if (!driver || !duration || item.plannedMinutes == null) return null;
+      const reason = PAUSE_REASON_UZ[item.pauseReason ?? ''] ?? PAUSE_REASON_UZ.other;
+      const planned = logisticsDurationUz(item.plannedMinutes);
+      return {
+        ...base,
+        title: `${driver} to‘xtashdan qaytmadi`,
+        body: `Sabab: ${reason} · ${planned} edi, ${duration} o‘tdi`,
+        // Matn Telegram/push uchun o'zbekcha; ilova esa kodlardan o'z
+        // tilida chizadi (`pauseReason`, `plannedMinutes`, `elapsedMinutes`).
+        data: {
+          ...base.data,
+          reason,
+          planned,
+          pauseReason: item.pauseReason ?? 'other',
+          plannedMinutes: item.plannedMinutes,
+          elapsedMinutes: item.minutes ?? 0,
+        },
+      };
+    }
     case 'missing_coords':
       if (n == null) return null;
       return {
@@ -194,5 +240,6 @@ export const LOGISTICS_ATTENTION_KINDS: AttentionKind[] = [
   'stuck_in_van',
   'stuck_handover',
   'signal_lost',
+  'pause_overrun',
   'missing_coords',
 ];

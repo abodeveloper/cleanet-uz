@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { HintTooltip } from '@/components/common/HintTooltip';
 import {
   Copy,
   ExternalLink,
@@ -282,18 +283,19 @@ export function ClickPayLinkBlock({
               {formatMoney(String(linkAmount))}
             </span>
           ) : null}
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="size-8 text-muted-foreground"
-            disabled={refreshing}
-            onClick={refreshStatus}
-            aria-label={t('payment.clickOnline.refreshStatus')}
-            title={t('payment.clickOnline.refreshStatus')}
-          >
-            <RefreshCw className={cn('size-4', refreshing && 'animate-spin')} />
-          </Button>
+          <HintTooltip label={t('payment.clickOnline.refreshStatus')}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-8 text-muted-foreground"
+              disabled={refreshing}
+              onClick={refreshStatus}
+              aria-label={t('payment.clickOnline.refreshStatus')}
+            >
+              <RefreshCw className={cn('size-4', refreshing && 'animate-spin')} />
+            </Button>
+          </HintTooltip>
         </div>
       </div>
 

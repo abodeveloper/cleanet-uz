@@ -116,7 +116,8 @@ export function useDriverTaskTabs() {
         (prev) => {
           const nextParams = new URLSearchParams(prev);
           if (next === 'pickup') {
-            nextParams.delete('phase');
+            // Aniq yoziladi: parametrsiz /tasks endi «Bugungi reys».
+            nextParams.set('phase', 'pickup');
             const currentStage = nextParams.get('stage');
             if (
               !currentStage ||
@@ -164,7 +165,29 @@ export function useDriverTaskTabs() {
     [setSearchParams],
   );
 
-  return { phase, stage, setPhase, setStage };
+  /**
+   * Yuqori tab: «Bugungi reys» (odatiy — `phase` va `stage` yo'q yoki
+   * `phase=route`) yoki tur tablari. Eski havola (`?stage=…` faqat) olib
+   * kelish tabini ochadi.
+   */
+  const routeView = useMemo(() => {
+    const raw = searchParams.get('phase');
+    return raw === 'route' || (!raw && !searchParams.get('stage'));
+  }, [searchParams]);
+
+  const showRoute = useCallback(() => {
+    setSearchParams(
+      (prev) => {
+        const nextParams = new URLSearchParams(prev);
+        nextParams.set('phase', 'route');
+        nextParams.delete('stage');
+        return nextParams;
+      },
+      { replace: true },
+    );
+  }, [setSearchParams]);
+
+  return { phase, stage, setPhase, setStage, routeView, showRoute };
 }
 
 export const DRIVER_MY_WORK_TABS = ['picked-up', 'delivered'] as const;

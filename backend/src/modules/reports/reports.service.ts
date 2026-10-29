@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { windowDeadlineSql } from '../../common/utils/time-window.util';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, Brackets, In, Repository } from 'typeorm';
 import {
@@ -1667,7 +1668,7 @@ export class ReportsService {
           .createQueryBuilder('o')
           .select('COUNT(*)', 'total')
           .addSelect(
-            'COUNT(*) FILTER (WHERE o.delivered_at <= o.delivery_scheduled_at)',
+            `COUNT(*) FILTER (WHERE o.delivered_at <= ${windowDeadlineSql('o.delivery_scheduled_at', 'o.delivery_window_end')})`,
             'onTime',
           )
           .where('o.company_id = :companyId', { companyId })
@@ -1873,7 +1874,7 @@ export class ReportsService {
             'scheduled',
           )
           .addSelect(
-            `COUNT(*) FILTER (WHERE o.pickup_scheduled_at IS NOT NULL AND o.picked_up_at <= o.pickup_scheduled_at)`,
+            `COUNT(*) FILTER (WHERE o.pickup_scheduled_at IS NOT NULL AND o.picked_up_at <= ${windowDeadlineSql('o.pickup_scheduled_at', 'o.pickup_window_end')})`,
             'onTime',
           )
           .where('o.company_id = :companyId', { companyId })
@@ -1901,7 +1902,7 @@ export class ReportsService {
             'scheduled',
           )
           .addSelect(
-            `COUNT(*) FILTER (WHERE o.delivery_scheduled_at IS NOT NULL AND o.delivered_at <= o.delivery_scheduled_at)`,
+            `COUNT(*) FILTER (WHERE o.delivery_scheduled_at IS NOT NULL AND o.delivered_at <= ${windowDeadlineSql('o.delivery_scheduled_at', 'o.delivery_window_end')})`,
             'onTime',
           )
           .where('o.company_id = :companyId', { companyId })
@@ -3746,7 +3747,7 @@ export class ReportsService {
               'scheduled',
             )
             .addSelect(
-              `COUNT(*) FILTER (WHERE o.pickup_scheduled_at IS NOT NULL AND o.picked_up_at <= o.pickup_scheduled_at)`,
+              `COUNT(*) FILTER (WHERE o.pickup_scheduled_at IS NOT NULL AND o.picked_up_at <= ${windowDeadlineSql('o.pickup_scheduled_at', 'o.pickup_window_end')})`,
               'onTime',
             )
             .where('o.company_id = :companyId', { companyId })
@@ -3761,7 +3762,7 @@ export class ReportsService {
               'scheduled',
             )
             .addSelect(
-              `COUNT(*) FILTER (WHERE o.delivery_scheduled_at IS NOT NULL AND o.delivered_at <= o.delivery_scheduled_at)`,
+              `COUNT(*) FILTER (WHERE o.delivery_scheduled_at IS NOT NULL AND o.delivered_at <= ${windowDeadlineSql('o.delivery_scheduled_at', 'o.delivery_window_end')})`,
               'onTime',
             )
             .addSelect(

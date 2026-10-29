@@ -15,8 +15,14 @@ import { hasOrderPercentOrAmountDiscount, hasServicePriceOverrides, resolveOrder
 import { toDatetimeLocalValue } from '@/lib/format-date';
 import { OrderDiscountSection } from '@/pages/orders/OrderDiscountSection';
 import { useTranslation } from '@/i18n';
+import { TimeWindowField } from '@/components/orders/TimeWindowField';
+import {
+  orderTimeWindow,
+  timeWindowDraftError,
+  timeWindowDraftOf,
+} from '@/modules/orders/utils/time-window';
 
-export type OrderAdminEditSection = 'schedule' | 'notes' | 'discount';
+export type OrderAdminEditSection = 'schedule' | 'pickup' | 'notes' | 'discount';
 
 function orderToAdminDefaults(order: OrderDetail): UpdateOrderAdminFormData {
   const { percent, amount } = resolveOrderDiscountInputs(order);
@@ -35,6 +41,7 @@ function orderToAdminDefaults(order: OrderDetail): UpdateOrderAdminFormData {
     orderType: order.orderType === 'express' ? 'express' : 'standard',
     promisedAt: toDatetimeLocalValue(order.promisedAt),
     onSiteScheduledAt: toDatetimeLocalValue(order.onSiteScheduledAt),
+    pickupWindow: timeWindowDraftOf(orderTimeWindow(order, 'pickup')),
     discountEnabled: hasOrderPercentOrAmountDiscount(order),
     servicePriceEnabled: hasServicePriceOverrides(order),
     discountPercent: percent > 0 ? String(percent) : '',
@@ -58,6 +65,7 @@ function payloadForSection(
           promisedAt: data.promisedAt,
         };
   }
+  if (section === 'pickup') return { pickupWindow: data.pickupWindow };
   if (section === 'notes') {
     return {
       notes: data.notes,
@@ -103,10 +111,14 @@ export function OrderAdminEditDialog({
   }, [open, order, form]);
 
   const orderType = useWatch({ control: form.control, name: 'orderType' });
+  const pickupWindow = useWatch({ control: form.control, name: 'pickupWindow' });
   const isOnSite = order.fulfillmentMode === 'on_site';
 
   const onSubmit = async (data: UpdateOrderAdminFormData) => {
     if (!section) return;
+    if (section === 'pickup' && data.pickupWindow && timeWindowDraftError(data.pickupWindow)) {
+      return;
+    }
     await updateOrder.mutateAsync(payloadForSection(section, data, isOnSite));
     onOpenChange(false);
   };
@@ -114,13 +126,17 @@ export function OrderAdminEditDialog({
   const title =
     section === 'schedule'
       ? t('orderDetail.correction.scheduleTitle')
-      : section === 'notes'
+      : section === 'pickup'
+        ? t('timeWindow.editPickupTitle')
+        : section === 'notes'
         ? t('orderDetail.correction.notesTitle')
         : t('orderDetail.correction.discountTitle');
   const description =
     section === 'schedule'
       ? t('orderDetail.correction.scheduleDescription')
-      : section === 'notes'
+      : section === 'pickup'
+        ? t('timeWindow.editPickupDescription')
+        : section === 'notes'
         ? t('orderDetail.correction.notesDescription')
         : t('orderDetail.correction.discountDescription');
 
@@ -143,6 +159,15 @@ export function OrderAdminEditDialog({
           type="datetime-local"
           label={t('createOrder.fields.onSiteScheduledAt')}
           hint={t('createOrder.fields.onSiteScheduledAtHint')}
+        />
+      ) : null}
+
+      {section === 'pickup' ? (
+        <TimeWindowField
+          value={pickupWindow ?? null}
+          onChange={(value) =>
+            form.setValue('pickupWindow', value, { shouldDirty: true })
+          }
         />
       ) : null}
 

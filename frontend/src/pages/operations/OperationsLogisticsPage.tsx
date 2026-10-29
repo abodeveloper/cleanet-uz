@@ -1,3 +1,4 @@
+import { dispatchBlockKey, useDispatchSettings } from "@/modules/dispatch";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import {
@@ -6,6 +7,7 @@ import {
   ChevronRight,
   Clock3,
   Inbox,
+  Info,
   MapPin,
   MapPinOff,
   Navigation,
@@ -20,6 +22,9 @@ import {
   Map as MapIcon,
   Phone,
   RefreshCw,
+  PauseCircle,
+  Undo2,
+  Workflow,
 } from "lucide-react";
 import {
   PageHeader,
@@ -57,12 +62,14 @@ import {
 } from "@/modules/operations";
 import { etaText, useDriversLive } from "@/modules/driver-tracking";
 import { getErrorMessage } from "@/lib/app-toast";
+import { useAuthStore } from "@/stores/auth-store";
 import { cn } from "@/lib/utils";
 import { useTranslation, useFormatDate } from "@/i18n";
 import { OrderBadges } from "@/pages/tasks/taskCardParts";
 import { AssignDriverDialog } from "./logistics/AssignDriverDialog";
 import { DeskStateText } from "./logistics/DeskStateText";
 import { DriverDetailSheet } from "./logistics/DriverDetailSheet";
+import { RejectReturnDialog } from "./logistics/RejectReturnDialog";
 import {
   D,
   L,
@@ -93,10 +100,18 @@ export function OperationsLogisticsPage() {
   const { data, isLoading, isFetching, refetch, error, dataUpdatedAt } =
     useLogisticsOps();
   const live = useDriversLive();
+  const [handOff, setHandOff] = useState<{
+    fromId: string;
+    fromName: string;
+    orders: LogisticsOrderCard[];
+    staying: LogisticsOrderCard[];
+  } | null>(null);
   const [assignTarget, setAssignTarget] = useState<LogisticsOrderCard | null>(
     null,
   );
   const [openDriverId, setOpenDriverId] = useState<string | null>(null);
+  const [rejectTarget, setRejectTarget] =
+    useState<LogisticsAttentionItem | null>(null);
   // Eski havola (`?view=map`) — xarita endi alohida sahifa.
   const [searchParams] = useSearchParams();
   const legacyMap = searchParams.get("view") === "map";
@@ -122,7 +137,8 @@ export function OperationsLogisticsPage() {
           : null
       }
       action={
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <DispatchModeChip />
           <Button asChild variant="outline">
             <Link to="/operations/logistics/map">
               <MapIcon className="size-4" />
@@ -177,6 +193,7 @@ export function OperationsLogisticsPage() {
             report={data}
             onAssign={setAssignTarget}
             onOpenDriver={setOpenDriverId}
+            onReject={setRejectTarget}
           />
         </div>
         <div className="min-w-0 xl:col-start-1 xl:row-span-2 xl:row-start-1">
@@ -200,12 +217,23 @@ export function OperationsLogisticsPage() {
         now={now}
         onClose={() => setOpenDriverId(null)}
         onReassign={setAssignTarget}
+        onHandOff={(d, orders, staying) =>
+          setHandOff({ fromId: d.workerId, fromName: d.workerName, orders, staying })
+        }
+      />
+      <RejectReturnDialog
+        item={rejectTarget}
+        onClose={() => setRejectTarget(null)}
       />
       <AssignDriverDialog
         target={assignTarget}
+        bulk={handOff}
         drivers={data.drivers}
         now={now}
-        onClose={() => setAssignTarget(null)}
+        onClose={() => {
+          setAssignTarget(null);
+          setHandOff(null);
+        }}
       />
     </div>
   );
@@ -224,10 +252,12 @@ function AttentionCard({
   report,
   onAssign,
   onOpenDriver,
+  onReject,
 }: {
   report: LogisticsReport;
   onAssign: (order: LogisticsOrderCard) => void;
   onOpenDriver: (driverId: string) => void;
+  onReject: (item: LogisticsAttentionItem) => void;
 }) {
   const { t } = useTranslation();
   const duration = useDuration();
@@ -273,6 +303,7 @@ function AttentionCard({
               text={attentionText(entry.item, t, duration)}
               onAssign={onAssign}
               onOpenDriver={onOpenDriver}
+              onReject={onReject}
             />
           ) : (
             <GroupRow
@@ -306,12 +337,14 @@ function AttentionRow({
   text,
   onAssign,
   onOpenDriver,
+  onReject,
 }: {
   item: LogisticsAttentionItem;
   report: LogisticsReport;
   text: { title: string; detail: string };
   onAssign: (order: LogisticsOrderCard) => void;
   onOpenDriver: (driverId: string) => void;
+  onReject: (item: LogisticsAttentionItem) => void;
 }) {
   const { t } = useTranslation();
   const order = findOrder(report, item.orderId);
@@ -333,6 +366,13 @@ function AttentionRow({
               </a>
             </Button>
           ) : null;
+        }
+        if (a === "reject") {
+          return (
+            <Button key={a} size="sm" variant="outline" onClick={() => onReject(item)}>
+              {t(`${D}.attention.reject`)}
+            </Button>
+          );
         }
         if (a === "open") {
           return item.orderId ? (
@@ -428,7 +468,9 @@ const ATTENTION_ICON: Record<LogisticsAttentionItem["kind"], LucideIcon> = {
   stuck_in_van: Package,
   stuck_handover: Warehouse,
   signal_lost: WifiOff,
+  pause_overrun: PauseCircle,
   missing_coords: MapPinOff,
+  return_request: Undo2,
 };
 
 /** Guruhlangan band: kechikkan berilmaganlar yoki bir haydovchining kechikkanlari. */
@@ -515,6 +557,7 @@ function DriversCard({
   const presenceText = usePresenceText();
   const subline = useDriverSubline();
   const off = offDuty(report);
+  const [offOpen, setOffOpen] = useState(false);
   const working = report.drivers.filter((d) => d.presence === "working").length;
   // Ishda emaslar HAMMASI sanaladi — qo'lida buyurtmasi bor (jadvalda turgan) ham.
   const notWorking = report.drivers.length - working;
@@ -718,15 +761,31 @@ function DriversCard({
         </>
       )}
 
+      {/* Ishda emas va ishi yo'qlar — bitta yig'ilgan qator, bosilsa
+          ro'yxat. Ilgari ismlar uzun matn bo'lib jadval ostiga tizilardi. */}
       {off.length ? (
-        <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
-          <span className="font-medium text-foreground/70">
-            {t(`${D}.drivers.offDuty`)}:
-          </span>{" "}
-          {off
-            .map((d) => `${d.workerName} — ${presenceText(d).toLowerCase()}`)
-            .join(" · ")}
-        </p>
+        <div className="border-t border-border text-xs">
+          <button
+            type="button"
+            onClick={() => setOffOpen((v) => !v)}
+            className="flex w-full items-center gap-2 px-4 py-3 text-left text-muted-foreground hover:bg-muted/40"
+          >
+            <ChevronRight
+              className={cn("size-3.5 transition-transform", offOpen && "rotate-90")}
+            />
+            {t(`${D}.drivers.offDutyCount`, { count: off.length })}
+          </button>
+          {offOpen ? (
+            <ul className="space-y-1.5 px-4 pb-3 pl-9">
+              {off.map((d) => (
+                <li key={d.workerId} className="flex items-center justify-between gap-3">
+                  <span className="truncate text-foreground/80">{d.workerName}</span>
+                  <span className="shrink-0 text-muted-foreground">{presenceText(d)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
       ) : null}
     </Card>
   );
@@ -818,6 +877,34 @@ function QueueCard({
                         <span className="line-clamp-2">{o.address}</span>
                       </p>
                     ) : null}
+                    {/* Avtomatik usulda: tizim nega bermadi — dispetcher shu
+                        buyurtma bilan nima qilishni biladi. */}
+                    {dispatchBlockKey(o.dispatchBlock) ? (
+                      <p className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+                        <Info className="mt-px size-3.5 shrink-0" />
+                        <span>{t(dispatchBlockKey(o.dispatchBlock)!)}</span>
+                      </p>
+                    ) : null}
+                    {/* Bugun haydovchi qaytargan — kim va nega: dispetcher
+                        o'sha odamga qayta bermaydi. */}
+                    {o.returned ? (
+                      <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                        <Undo2 className="mt-px size-3.5 shrink-0" />
+                        <span>
+                          {[
+                            o.returned.driverName
+                              ? t(`${D}.queue.returnedBy`, { driver: o.returned.driverName })
+                              : t(`${D}.queue.returned`),
+                            o.returned.reason
+                              ? t(`dispatch.returnReason.${o.returned.reason}`)
+                              : null,
+                            o.returned.note ? `«${o.returned.note}»` : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                      </p>
+                    ) : null}
                   </div>
                 </div>
                 <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
@@ -864,6 +951,40 @@ function QueueCard({
         </ul>
       )}
     </Card>
+  );
+}
+
+/**
+ * Taqsimlash usuli — dispetcher tizim hozir o'zi buyurtma beryaptimi yoki
+ * yo'qmi bilsin. Rahbarga sozlamaga havola (usulni faqat u o'zgartiradi).
+ */
+function DispatchModeChip() {
+  const { t } = useTranslation();
+  const isAdmin = useAuthStore((s) => s.user?.role) === "company_admin";
+  const { data } = useDispatchSettings();
+  if (!data) return null;
+  const text =
+    data.mode === "auto"
+      ? t(`${D}.mode.auto`, { from: data.from, to: data.to })
+      : t(`${D}.mode.other`, { mode: t(`dispatch.settings.mode.${data.mode}`) });
+  const body = (
+    <>
+      <Workflow className="size-3.5" />
+      {text}
+    </>
+  );
+  const cls =
+    "inline-flex h-9 items-center gap-1.5 rounded-md border border-border px-3 text-xs text-muted-foreground dark:border-white/15";
+  return isAdmin ? (
+    <Link
+      to="/settings?tab=work-rules"
+      className={cn(cls, "hover:bg-muted/50 hover:text-foreground")}
+      title={t(`${D}.mode.change`)}
+    >
+      {body}
+    </Link>
+  ) : (
+    <span className={cls}>{body}</span>
   );
 }
 

@@ -3,6 +3,10 @@ import {
   type ServicePriceRule,
 } from '../../common/utils/price-rules.util';
 import {
+  orderWindow,
+  timeWindowLabel,
+} from '../../common/utils/time-window.util';
+import {
   OrderDiscountType,
   OrderFulfillmentMode,
   OrderLifecycleStatus,
@@ -271,6 +275,22 @@ export function formatBusinessDate(
   return businessDateTimeLabel(dt);
 }
 
+/**
+ * Kelishilgan vaqt ORALIG'I mijoz tilida: «Ertaga, kun davomida»,
+ * «Bugun, 14:00–17:00». Yetkazish/olib ketish vaqtini mijozga aytadigan
+ * HAR joy shuni ishlatadi — aks holda «kun davomida» deyilgan mijozga
+ * «Ertaga 00:00» yozilardi.
+ */
+export function formatOrderWindow(
+  order: Parameters<typeof orderWindow>[0],
+  leg: 'pickup' | 'delivery',
+): string | null {
+  return timeWindowLabel(
+    orderWindow(order, leg),
+    getBotLocale() === 'ru' ? 'ru' : 'uz',
+  );
+}
+
 const RU_MONTHS = [
   'янв', 'фев', 'мар', 'апр', 'мая', 'июн',
   'июл', 'авг', 'сен', 'окт', 'ноя', 'дек',
@@ -303,7 +323,7 @@ export function customerScheduleFact(
 ): readonly [string, string] | null {
   const completed = order.status === OrderLifecycleStatus.COMPLETED;
   const deliveredAt = formatBusinessDate(order.deliveredAt);
-  const deliveryAt = formatBusinessDate(order.deliveryScheduledAt);
+  const deliveryAt = formatOrderWindow(order, 'delivery');
   const promisedAt = formatBusinessDate(order.promisedAt);
   const visitAt = formatBusinessDate(order.onSiteScheduledAt);
   const onSite = order.fulfillmentMode === OrderFulfillmentMode.ON_SITE;

@@ -1,4 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
+import {
+  orderWindow,
+  reminderAnchor,
+  timeWindowLabel,
+  windowWire,
+} from '../../common/utils/time-window.util';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
@@ -88,7 +94,7 @@ const MIN_EXPRESS_STAGE_MINUTES = 5;
 function scheduledVisitOrPickupAt(order: Order): Date | null {
   return order.fulfillmentMode === OrderFulfillmentMode.ON_SITE
     ? (order.onSiteScheduledAt ?? order.pickupScheduledAt ?? null)
-    : (order.pickupScheduledAt ?? null);
+    : reminderAnchor(orderWindow(order, 'pickup'));
 }
 
 function formatRemaining(minutes: number): string {
@@ -426,6 +432,12 @@ export class NotificationSchedulerService {
           status: OrderLifecycleStatus.PENDING,
           pickupScheduledAt: Between(now, window),
         },
+        // «… gacha» — eslatma oxiriga qaraydi (boshi yarim tun).
+        {
+          status: OrderLifecycleStatus.PENDING,
+          pickupWindowKind: 'until',
+          pickupWindowEnd: Between(now, window),
+        },
         {
           status: OrderLifecycleStatus.PENDING,
           onSiteScheduledAt: Between(now, window),
@@ -513,7 +525,11 @@ export class NotificationSchedulerService {
     if (recipientIds.size === 0) return;
 
     const scheduledAt = scheduledVisitOrPickupAt(order)!;
-    const whenStr = businessDateTimeLabel(scheduledAt);
+    // Sexda — oraliq matni («Bugun, 14:00 gacha»), joyida — tashrif vaqti.
+    const pickupWindow = isOnSite ? null : orderWindow(order, 'pickup');
+    const whenStr =
+      (pickupWindow && timeWindowLabel(pickupWindow)) ??
+      businessDateTimeLabel(scheduledAt);
     const customer = order.customer?.fullName?.trim() || null;
     const body = [
       isOpen ? 'Ochiq buyurtma' : null,
@@ -545,7 +561,14 @@ export class NotificationSchedulerService {
               ? 'pickup_reminder_open'
               : 'pickup_reminder',
           minutes: Math.round(minutesLeft),
-          scheduledAt: scheduledAt.toISOString(),
+          // `when` ilovada shu uchtadan chiziladi — boshi yuboriladi, «…
+          // gacha» da esa eslatma oxiriga qaragani matnni o'zgartirmaydi.
+          ...(pickupWindow
+            ? {
+                scheduledAt: pickupWindow.at!.toISOString(),
+                ...windowWire(pickupWindow),
+              }
+            : { scheduledAt: scheduledAt.toISOString() }),
           ...(customer ? { customerName: customer } : {}),
         },
       }),
@@ -560,10 +583,17 @@ export class NotificationSchedulerService {
     const window = new Date(now.getTime() + MAX_REMINDER_LEAD_MINUTES * 60_000);
 
     const orders = await this.orderRepo.find({
-      where: {
-        status: OrderLifecycleStatus.READY_FOR_DELIVERY,
-        deliveryScheduledAt: Between(now, window),
-      },
+      where: [
+        {
+          status: OrderLifecycleStatus.READY_FOR_DELIVERY,
+          deliveryScheduledAt: Between(now, window),
+        },
+        {
+          status: OrderLifecycleStatus.READY_FOR_DELIVERY,
+          deliveryWindowKind: 'until',
+          deliveryWindowEnd: Between(now, window),
+        },
+      ],
       relations: ['customer'],
     });
     if (orders.length === 0) return;
@@ -572,12 +602,14 @@ export class NotificationSchedulerService {
     );
 
     for (const order of orders) {
-      if (!order.deliveryScheduledAt) continue;
+      // «Kun davomida» da eslatma yo'q, «… gacha» da — oxiriga.
+      const anchor = reminderAnchor(orderWindow(order, 'delivery'));
+      if (!anchor) continue;
       const rules = timings.get(order.companyId);
       if (!rules) continue;
       const first = rules[COMPANY_TIMINGS.REMINDER_FIRST_MINUTES];
       const last = rules[COMPANY_TIMINGS.REMINDER_LAST_MINUTES];
-      const scheduledMs = order.deliveryScheduledAt.getTime();
+      const scheduledMs = anchor.getTime();
       const minutesLeft = (scheduledMs - now.getTime()) / 60_000;
 
       if (first > last && minutesLeft > last && minutesLeft <= first) {
@@ -632,7 +664,8 @@ export class NotificationSchedulerService {
     }
     if (recipientIds.size === 0) return;
 
-    const whenStr = businessDateTimeLabel(order.deliveryScheduledAt!);
+    const window = orderWindow(order, 'delivery');
+    const whenStr = timeWindowLabel(window);
     const customer = order.customer?.fullName?.trim() || null;
     const body = [
       isOpen ? 'Ochiq yetkazish' : null,
@@ -656,6 +689,7 @@ export class NotificationSchedulerService {
           msg: isOpen ? 'delivery_reminder_open' : 'delivery_reminder',
           minutes: Math.round(minutesLeft),
           scheduledAt: order.deliveryScheduledAt!.toISOString(),
+          ...windowWire(window),
           ...(customer ? { customerName: customer } : {}),
         },
       }),

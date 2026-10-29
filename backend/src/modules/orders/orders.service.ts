@@ -4,6 +4,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import {
+  assertWindowNotPast,
+  normalizeTimeWindow,
+  orderWindow,
+  timeWindowLabel,
+  windowColumns,
+} from '../../common/utils/time-window.util';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Not, Repository } from 'typeorm';
 import {
@@ -403,6 +410,16 @@ export class OrdersService {
           ? new Date(dto.onSiteScheduledAt ?? dto.pickupScheduledAt!)
           : null;
 
+      const pickupWindow =
+        !isOnSite && pickupMode === OrderLogisticsMode.DRIVER
+          ? normalizeTimeWindow({
+              at: dto.pickupScheduledAt,
+              end: dto.pickupWindowEnd,
+              kind: dto.pickupWindowKind,
+            })
+          : { at: null, end: null, kind: null };
+      // Yangi buyurtmaga o'tib ketgan vaqtni va'da qilib bo'lmaydi.
+      assertWindowNotPast(pickupWindow);
       const order = manager.create(Order, {
         companyId,
         orderNumber,
@@ -410,16 +427,14 @@ export class OrdersService {
         operatorId: user.userId,
         driverId,
         deliveryDriverId,
+        // Qabulda tanlangan haydovchi — dispetcher biriktirgani.
+        pickupAssignSource: driverId ? 'manual' : null,
+        deliveryAssignSource: deliveryDriverId ? 'manual' : null,
         fulfillmentMode,
         onSiteWasherId,
         pickupMode,
         deliveryMode,
-        pickupScheduledAt:
-          !isOnSite &&
-          pickupMode === OrderLogisticsMode.DRIVER &&
-          dto.pickupScheduledAt
-            ? new Date(dto.pickupScheduledAt)
-            : null,
+        ...windowColumns('pickup', pickupWindow),
         onSiteScheduledAt: onSiteScheduledAtValue,
         status: OrderLifecycleStatus.PENDING,
         // Joyida yuvishda TUR YO'Q — soxta `standard` yozilmaydi. Mijoz
@@ -1432,15 +1447,25 @@ export class OrdersService {
       order.onSiteNote = dto.onSiteNote.trim() || null;
       touched = true;
     }
-    if (dto.pickupScheduledAt !== undefined) {
+    if (
+      dto.pickupScheduledAt !== undefined ||
+      dto.pickupWindowEnd !== undefined ||
+      dto.pickupWindowKind !== undefined
+    ) {
       if (isOnSite) {
         order.onSiteScheduledAt = dto.pickupScheduledAt
           ? new Date(dto.pickupScheduledAt)
           : null;
       } else {
-        order.pickupScheduledAt = dto.pickupScheduledAt
-          ? new Date(dto.pickupScheduledAt)
-          : null;
+        // Uchala ustun BIRGA yoziladi: faqat boshini almashtirish eski
+        // oraliq oxirini qoldirib, «14:00–12:00» kabi buzuq oraliq berardi.
+        const window = normalizeTimeWindow({
+          at: dto.pickupScheduledAt,
+          end: dto.pickupWindowEnd,
+          kind: dto.pickupWindowKind,
+        });
+        assertWindowNotPast(window, orderWindow(order, 'pickup'));
+        Object.assign(order, windowColumns('pickup', window));
       }
       touched = true;
     }
@@ -1690,7 +1715,9 @@ export class OrdersService {
       deliveryNotes: order.deliveryNotes,
       driverNote: order.driverNote,
       onSiteNote: order.onSiteNote,
-      pickupScheduledAt: order.pickupScheduledAt,
+      // Oraliq — BITTA matn: «boshi 00:00 → oxiri 23:59» kabi uch ustunli
+      // farq tarixda o'qilmasdi. Eski yozuvlarda `pickupScheduledAt` qoladi.
+      pickupWindow: timeWindowLabel(orderWindow(order, 'pickup'), 'uz', null),
       onSiteScheduledAt: order.onSiteScheduledAt,
       orderType: order.orderType,
       isUrgent: order.isUrgent,

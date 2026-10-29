@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  timeWindowDraftError,
+  type TimeWindowDraft,
+} from '@/modules/orders/utils/time-window';
 import { validateUrgentReason } from '@/modules/orders/schemas/order.schema';
 import { validatePricingAdjustmentFields, servicePriceRuleRowSchema } from '@/modules/orders/lib/discount-form';
 import { CUSTOMER_SEGMENTS, CUSTOMER_SOURCES } from '@/modules/customers/constants';
@@ -36,6 +40,8 @@ export const operatorCallSchema = z
     notes: z.string(),
     driverNote: z.string(),
     pickupScheduledAt: z.string(),
+    /** Kelishilgan vaqt ORALIG'I (`time-window.ts`); `null` — kelishilmagan. */
+    pickupWindow: z.custom<TimeWindowDraft | null>(),
     onSiteNote: z.string(),
     onSiteScheduledAt: z.string(),
     orderType: z.enum(['standard', 'express']),
@@ -56,6 +62,20 @@ export const operatorCallSchema = z
   })
   .superRefine((data, ctx) => {
     const isExisting = Boolean(data.customerId);
+
+    if (
+      data.outcome === 'order' &&
+      data.fulfillmentMode === 'workshop' &&
+      data.pickupMode === 'driver' &&
+      data.pickupWindow &&
+      timeWindowDraftError(data.pickupWindow)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        message: "Olib kelish vaqti to'liq kiritilmagan",
+        path: ['pickupWindow'],
+      });
+    }
 
     if (!isExisting) {
       if (!data.fullName.trim()) {
@@ -153,6 +173,7 @@ export const DEFAULT_OPERATOR_CALL_VALUES: OperatorCallFormData = {
   notes: '',
   driverNote: '',
   pickupScheduledAt: '',
+  pickupWindow: null,
   onSiteNote: '',
   onSiteScheduledAt: '',
   orderType: 'standard',

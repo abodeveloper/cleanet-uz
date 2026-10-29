@@ -4,6 +4,7 @@ import type {
   LogisticsOrderCard,
   LogisticsReport,
 } from './api/operations.api';
+import { formatTimeOf } from '../attendance/attendance-text';
 import { driverRoute, minutesSince, rankDrivers } from './logistics-board';
 
 /**
@@ -32,7 +33,9 @@ export type DriverDeskState = {
    *  - `loaded` — sexdan yukladi, hali yo'lga chiqmagan;
    *  - `handover` / `returning` — sex tasdiqini kutyapti;
    *  - `waiting` — ishi bor, lekin hali boshlamagan;
-   *  - `idle` — ishi yo'q; `left` / `off` — bugun ishda emas.
+   *  - `idle` — ishi yo'q; `left` / `off` — bugun ishda emas;
+   *  - `notYet` — hali kelmagan, lekin ish hali boshlanmagan (yoki bir
+   *    soatlik kutish ichida) — muammo emas, kulrang.
    */
   key:
     | 'atCustomer'
@@ -45,7 +48,10 @@ export type DriverDeskState = {
     | 'waiting'
     | 'idle'
     | 'left'
-    | 'off';
+    | 'off'
+    | 'notYet';
+  /** `notYet`: ish boshlanadigan payt. */
+  startsAt?: string | null;
   /** Holat tegishli buyurtma (bo'lsa). */
   order: LogisticsOrderCard | null;
   /** Holat necha daqiqadan beri. */
@@ -89,6 +95,17 @@ export function driverDeskState(
   // Ishda emas — qo'lida ish bo'lsa ham holat SHU (ish to'xtab turibdi,
   // «boshlamagan» deyish uni oddiy kutish qilib ko'rsatardi).
   if (d.presence !== 'working') {
+    // Ish hali boshlanmagan — «kelmagan» qizil emas, kulrang: ertalab
+    // butun jamoa muammo bo'lib ko'rinardi (`isAwayFromWork`, server).
+    if (d.presence === 'off' && d.away === false) {
+      return {
+        key: 'notYet',
+        startsAt: d.startsAt ?? null,
+        order: null,
+        minutes: null,
+        tone: issue ?? 'off',
+      };
+    }
     return {
       key: d.presence === 'left' ? 'left' : 'off',
       order: null,
@@ -282,4 +299,17 @@ export function driverSideIssue(
   if (rest.length === 0) return null;
   const sorted = [...rest].sort((a, b) => Number(b.severity === 'bad') - Number(a.severity === 'bad'));
   return { item: sorted[0], more: rest.length - 1 };
+}
+
+/** Holat nomi — web va mobil BIR matn («Hali kelmagan · ish 09:00 da»). */
+export function deskStateLabel(
+  t: (key: string, params?: Record<string, string | number>) => string,
+  state: DriverDeskState,
+): string {
+  if (state.key === 'notYet') {
+    return state.startsAt
+      ? t('operations.logistics.desk.state.notYetAt', { time: formatTimeOf(state.startsAt) })
+      : t('operations.logistics.desk.state.notYet');
+  }
+  return t(`operations.logistics.desk.state.${state.key}`);
 }

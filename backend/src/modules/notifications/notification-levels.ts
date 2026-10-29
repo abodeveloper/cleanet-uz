@@ -50,6 +50,7 @@ export const WATCH_LEVEL_BY_TYPE: Readonly<Record<string, WatchLevel>> = {
   logistics_stuck_handover: 'problem',
   logistics_signal_lost: 'problem',
   logistics_missing_coords: 'problem',
+  logistics_pause_overrun: 'problem',
   logistics_visit_mismatch: 'problem',
   urgent_stuck_wash: 'problem',
   urgent_stuck_pack: 'problem',

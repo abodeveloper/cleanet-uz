@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,14 @@ import {
 } from "@/modules/operations";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/i18n";
-import { L, useAssignDriver, useDuration, usePresenceText } from "./logistics-hooks";
+import { InfoCallout } from "@/components/common";
+import {
+  suggestionLine,
+  useDispatchSettings,
+  useDriverSuggestions,
+  type DriverSuggestion,
+} from "@/modules/dispatch";
+import { L, useAssignDriver, useDuration, useHandOffAll, usePresenceText } from "./logistics-hooks";
 import { DriverAvatar, PhaseBadge } from "./logistics-ui";
 
 /**
@@ -30,11 +37,22 @@ import { DriverAvatar, PhaseBadge } from "./logistics-ui";
  */
 export function AssignDriverDialog({
   target,
+  bulk = null,
   drivers,
   now,
   onClose,
 }: {
   target: LogisticsOrderCard | null;
+  /**
+   * Haydovchining HAMMA berib bo'ladigan buyurtmasi birdan (mashina buzildi).
+   * `staying` — mashinadagi gilam, berilmaydi, faqat aytiladi.
+   */
+  bulk?: {
+    fromId: string;
+    fromName: string;
+    orders: LogisticsOrderCard[];
+    staying: LogisticsOrderCard[];
+  } | null;
   drivers: LogisticsDriver[];
   now: number;
   onClose: () => void;
@@ -48,17 +66,37 @@ export function AssignDriverDialog({
     setDriverId("");
   };
   const assign = useAssignDriver(close);
-  const phase = target?.phase ?? "pickup";
+  const handOff = useHandOffAll(close);
+  // Tavsiya tartibi — bitta buyurtma bo'yicha (ko'pda birinchisi: reysdagi navbatdagi).
+  const ref = target ?? bulk?.orders[0] ?? null;
+  const open = !!target || !!bulk;
+  const phase = ref?.phase ?? "pickup";
   const isReassign = !!target && target.step !== "pool";
-  const candidates = target ? rankDrivers(target, drivers) : [];
+  const candidates = ref
+    ? rankDrivers(ref, drivers).filter((c) => !bulk || c.driver.workerId !== bulk.fromId)
+    : [];
+  const pending = assign.isPending || handOff.isPending;
+  // Tizim tavsiyasi — «Tavsiya» va «Avtomatik» usulda, bitta buyurtma uchun:
+  // reysiga qo'shilsa qancha yo'l, kim kechikadi, ish yuki (`suggestions`).
+  const settings = useDispatchSettings(open);
+  const suggestOn = !!target && !!settings.data && settings.data.mode !== "manual";
+  const suggestions = useDriverSuggestions(target?.id ?? null, phase, suggestOn);
+  const ranked = suggestOn ? (suggestions.data?.options ?? null) : null;
+  const best = ranked?.find((o) => o.best && !o.current) ?? null;
+  // Eng mosi oldindan tanlanadi — dispetcher bir bosishda tasdiqlaydi.
+  useEffect(() => {
+    if (best && !driverId) setDriverId(best.driverId);
+  }, [best, driverId]);
   const tierTitle = [t(`${L}.assignGroup.free`), t(`${L}.assignGroup.busy`), t(`${L}.offSection`)];
 
   return (
-    <Dialog open={!!target} onOpenChange={(v) => !v && close()}>
+    <Dialog open={open} onOpenChange={(v) => !v && close()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
-            {isReassign
+            {bulk
+              ? t(`${L}.handOff.title`, { name: bulk.fromName })
+              : isReassign
               ? t(`${L}.reassignTitle`)
               : phase === "pickup"
                 ? t(`${L}.assignPickup`)
@@ -66,7 +104,33 @@ export function AssignDriverDialog({
           </DialogTitle>
         </DialogHeader>
         <DialogBody className="space-y-4">
-          {target ? (
+          {bulk ? (
+            <div className="space-y-2">
+              <p className="text-sm text-muted-foreground">{t(`${L}.handOff.hint`)}</p>
+              <div className="rounded-lg border border-border bg-muted/40 px-3 py-2.5">
+                <p className="text-xs font-medium text-muted-foreground">
+                  {t(`${L}.handOff.moving`, { count: bulk.orders.length })}
+                </p>
+                <ul className="mt-1 max-h-36 space-y-0.5 overflow-y-auto">
+                  {bulk.orders.map((o) => (
+                    <li key={o.id} className="flex items-center gap-2 text-sm">
+                      <span className="truncate">
+                        #{o.orderNumber} · {o.customerName}
+                      </span>
+                      <PhaseBadge phase={o.phase} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              {bulk.staying.length ? (
+                <InfoCallout tone="warning">
+                  {t(`${L}.handOff.staying`, {
+                    orders: bulk.staying.map((o) => `#${o.orderNumber}`).join(", "),
+                  })}
+                </InfoCallout>
+              ) : null}
+            </div>
+          ) : target ? (
             <div className="rounded-lg border border-border bg-muted/40 px-3 py-2.5">
               <p className="flex items-center gap-2 text-sm font-medium">
                 <span className="truncate">
@@ -79,7 +143,21 @@ export function AssignDriverDialog({
               ) : null}
             </div>
           ) : null}
-          {[0, 1, 2].map((tier) => {
+          {suggestOn && suggestions.isLoading ? (
+            <p className="text-sm text-muted-foreground">{t("dispatch.suggest.loading")}</p>
+          ) : null}
+          {ranked ? (
+            <SuggestionList
+              options={ranked}
+              hasLocation={suggestions.data?.hasLocation ?? false}
+              overdue={suggestions.data?.overdue ?? false}
+              laterDay={suggestions.data?.laterDay ?? false}
+              drivers={drivers}
+              selectedId={driverId}
+              onSelect={setDriverId}
+            />
+          ) : null}
+          {!ranked && !(suggestOn && suggestions.isLoading) && [0, 1, 2].map((tier) => {
             const group = candidates.filter((c) => c.tier === tier);
             if (!group.length) return null;
             return (
@@ -90,7 +168,7 @@ export function AssignDriverDialog({
                 </p>
                 {group.map(({ driver: d, distanceKm }) => {
                   const selected = driverId === d.workerId;
-                  const current = target?.driverId === d.workerId;
+                  const current = !bulk && target?.driverId === d.workerId;
                   const n = driverNow(d, now);
                   return (
                     <button
@@ -144,17 +222,110 @@ export function AssignDriverDialog({
           </Button>
           <Button
             type="button"
-            disabled={!driverId || !target || assign.isPending}
-            onClick={() => target && assign.mutate({ order: target, driverId })}
+            disabled={!driverId || !open || pending}
+            onClick={() => {
+              if (bulk) handOff.mutate({ orders: bulk.orders, driverId });
+              else if (target) assign.mutate({ order: target, driverId });
+            }}
           >
-            {assign.isPending
+            {pending
               ? t("common.actions.saving")
-              : isReassign
+              : bulk
+                ? t(`${L}.handOff.submit`, { count: bulk.orders.length })
+                : isReassign
                 ? t(`${L}.reassignSubmit`)
                 : t(`${L}.assignSubmit`)}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * Tavsiya tartibidagi ro'yxat — har qatorda NEGA: qo'shimcha yo'l, kim
+ * kechikadi, qo'lida nechta buyurtma; nomzod emaslar pastda, sababi bilan.
+ */
+function SuggestionList({
+  options,
+  hasLocation,
+  overdue,
+  laterDay,
+  drivers,
+  selectedId,
+  onSelect,
+}: {
+  options: DriverSuggestion[];
+  hasLocation: boolean;
+  overdue: boolean;
+  laterDay: boolean;
+  drivers: LogisticsDriver[];
+  selectedId: string;
+  onSelect: (id: string) => void;
+}) {
+  const { t } = useTranslation();
+  const byId = new Map(drivers.map((d) => [d.workerId, d]));
+  const fit = options.filter((o) => !o.skip);
+  const rest = options.filter((o) => o.skip);
+  const row = (o: DriverSuggestion) => {
+    const selected = selectedId === o.driverId;
+    const d = byId.get(o.driverId);
+    return (
+      <button
+        key={o.driverId}
+        type="button"
+        disabled={o.current}
+        onClick={() => onSelect(o.driverId)}
+        className={cn(
+          "flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors",
+          selected ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border hover:bg-muted/50",
+          o.current && "cursor-default opacity-60",
+        )}
+      >
+        <DriverAvatar name={o.name} avatarUrl={o.avatarUrl} muted={!!o.skip} />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-2">
+            <span className="truncate text-sm font-medium">{o.name}</span>
+            {o.best && !o.current ? (
+              <Badge variant="success" className="text-[10px]">
+                {t("dispatch.suggest.best")}
+              </Badge>
+            ) : null}
+            {o.current ? (
+              <Badge variant="muted" className="text-[10px]">
+                {t(`${L}.assignCurrent`)}
+              </Badge>
+            ) : null}
+          </span>
+          <span
+            className={cn(
+              "line-clamp-2 block text-xs text-muted-foreground",
+              !o.skip && o.newLate > 0 && "text-amber-700 dark:text-amber-400",
+            )}
+          >
+            {[suggestionLine(t, o, hasLocation && !laterDay, overdue), d?.vehicle?.name ?? null].filter(Boolean).join(" · ")}
+          </span>
+        </span>
+        {selected ? <Check className="size-4 shrink-0 text-primary" /> : null}
+      </button>
+    );
+  };
+  return (
+    <div className="space-y-3">
+      {!hasLocation ? <InfoCallout tone="warning">{t("dispatch.suggest.noLocation")}</InfoCallout> : null}
+      {hasLocation && laterDay ? <InfoCallout tone="info">{t("dispatch.suggest.laterDay")}</InfoCallout> : null}
+      {fit.length ? (
+        <div className="space-y-1.5">
+          <p className="text-xs font-medium text-muted-foreground">{t("dispatch.suggest.title")}</p>
+          {fit.map(row)}
+        </div>
+      ) : null}
+      {rest.length ? (
+        <div className="space-y-1.5">
+          <p className="text-xs font-medium text-muted-foreground">{t("dispatch.suggest.others")}</p>
+          {rest.map(row)}
+        </div>
+      ) : null}
+    </div>
   );
 }

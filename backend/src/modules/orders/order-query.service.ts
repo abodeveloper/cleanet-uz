@@ -4,6 +4,15 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { effectiveAssignSource } from '../../common/settings/dispatch-rules';
+import {
+  orderWindow,
+  windowDeadline,
+  windowDeadlineSql,
+  windowDeadlineSqlFor,
+  windowWire,
+  type TimeWindowKind,
+} from '../../common/utils/time-window.util';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
@@ -228,6 +237,8 @@ export interface DispatchPoolOrder {
   phase: 'pickup' | 'delivery';
   isUrgent: boolean;
   scheduledAt: string | null;
+  windowEnd: string | null;
+  windowKind: TimeWindowKind | null;
   customerName: string | null;
   address: string | null;
   customerLat: number | null;
@@ -1683,12 +1694,16 @@ export class OrderQueryService {
       // Boshqa bosqichlarda (pool/assigned) avvalgidek navbat + muddat.
       const deliveryStage = this.normalizeDeliveryStage(stage);
       if (deliveryStage === 'in_van' || deliveryStage === 'en_route') {
-        qb.orderBy('order.deliveryStopRank', 'ASC', 'NULLS LAST')
-          .addOrderBy('order.deliveryScheduledAt', 'ASC', 'NULLS LAST')
+        qb.addSelect(windowDeadlineSqlFor('order', 'delivery'), 'window_deadline')
+          .orderBy('order.deliveryStopRank', 'ASC', 'NULLS LAST')
+          .addOrderBy('window_deadline', 'ASC', 'NULLS LAST')
           .addOrderBy('order.createdAt', 'ASC');
       } else {
+        // Kelishilgan oraliq OXIRI bo'yicha — «kun davomida» (boshi yarim
+        // tun) bugun 10:00 dagi aniq vaqtdan oldin chiqmasin.
         applyQueueRankOrder(qb)
-          .addOrderBy('order.deliveryScheduledAt', 'ASC', 'NULLS LAST')
+          .addSelect(windowDeadlineSqlFor('order', 'delivery'), 'window_deadline')
+          .addOrderBy('window_deadline', 'ASC', 'NULLS LAST')
           .addOrderBy('order.createdAt', 'ASC');
       }
     } else if (isPickupActive) {
@@ -1701,9 +1716,11 @@ export class OrderQueryService {
       } else {
         applyQueueRankOrder(qb);
       }
-      // Shoshilinch → tezkor → standart, keyin eng yaqin muddat.
+      // Shoshilinch → tezkor → standart, keyin eng yaqin CHEGARA (oraliq
+      // oxiri — `pickup-route.ts` bilan bir xil).
       qb
-        .addOrderBy('order.pickupScheduledAt', 'ASC', 'NULLS LAST')
+        .addSelect(windowDeadlineSqlFor('order', 'pickup'), 'window_deadline')
+        .addOrderBy('window_deadline', 'ASC', 'NULLS LAST')
         .addOrderBy('order.createdAt', 'ASC');
     } else {
       // Faol navbat: avval shoshilinch, keyin tezkor, so‘ng vaqt (eng eski birinchi)
@@ -1774,13 +1791,23 @@ export class OrderQueryService {
             // Karta shundan «Mijoz oldida» bosqichiga o'tadi.
             arrivedAt: arrivedBy.get(order.id) ?? null,
             pickupScheduledAt: order.pickupScheduledAt,
+            pickupWindowEnd: order.pickupWindowEnd,
+            pickupWindowKind: order.pickupWindowKind,
             deliveryScheduledAt: order.deliveryScheduledAt,
+            deliveryWindowEnd: order.deliveryWindowEnd,
+            deliveryWindowKind: order.deliveryWindowKind,
             deliveryNotes: order.deliveryNotes,
             workshopReleasedAt: order.workshopReleasedAt,
             workshopDispatchStaffAt: order.workshopDispatchStaffAt,
             workshopDispatchDriverAt: order.workshopDispatchDriverAt,
             deliveryStopRank: order.deliveryStopRank ?? null,
             pickupStopRank: order.pickupStopRank ?? null,
+            // Kim bergan (dispetcher / tizim / o'zi oldi) — karta «Qaytarish»
+            // yoki «Dispetcherga so'rov» ni shundan tanlaydi.
+            assignSource: effectiveAssignSource(
+              phase === 'delivery' ? order.deliveryDriverId : order.driverId,
+              phase === 'delivery' ? order.deliveryAssignSource : order.pickupAssignSource,
+            ),
             totalAmount: order.totalAmount,
             paidAmount: order.paidAmount,
             waivedAmount: order.waivedAmount,
@@ -2499,69 +2526,7 @@ export class OrderQueryService {
 
     if (user.role === UserRole.DRIVER) {
       return Promise.all([
-        this.orderRepo
-          .createQueryBuilder('order')
-          .where('order.companyId = :companyId', { companyId })
-          .andWhere(
-            new Brackets((sub) => {
-              sub
-                .where('order.status IN (:...statuses)', {
-                  statuses: [
-                    OrderLifecycleStatus.PENDING,
-                    OrderLifecycleStatus.IN_TRANSIT,
-                  ],
-                })
-                // Sexga topshirilgan, lekin qabul qilinmagan buyurtma ham
-                // hali haydovchining ochiq vazifasi — mas'uliyat o'tmagan.
-                .orWhere(
-                  'order.status = :awaitingIntakeStatus AND order.intakeReason = :pickupReason AND order.driverId = :driverId',
-                  {
-                    awaitingIntakeStatus: OrderLifecycleStatus.PENDING_INTAKE,
-                    pickupReason: OrderIntakeReason.PICKUP,
-                    driverId: user.userId,
-                  },
-                );
-            }),
-          )
-          .andWhere(
-            new Brackets((sub) => {
-              sub
-                .where('order.driverId = :driverId', { driverId: user.userId })
-                .orWhere('order.driverId IS NULL');
-            }),
-          )
-          .getCount(),
-        this.orderRepo
-          .createQueryBuilder('order')
-          .where('order.companyId = :companyId', { companyId })
-          .andWhere('order.driverId = :driverId', { driverId: user.userId })
-          .andWhere('order.status NOT IN (:...excludeStatuses)', {
-            excludeStatuses: [
-              OrderLifecycleStatus.PENDING,
-              OrderLifecycleStatus.IN_TRANSIT,
-              OrderLifecycleStatus.COMPLETED,
-            ],
-          })
-          .getCount(),
-        this.orderRepo
-          .createQueryBuilder('order')
-          .where('order.companyId = :companyId', { companyId })
-          .andWhere('order.status IN (:...statuses)', {
-            statuses: [
-              OrderLifecycleStatus.READY_FOR_DELIVERY,
-              OrderLifecycleStatus.OUT_FOR_DELIVERY,
-            ],
-          })
-          .andWhere(
-            new Brackets((sub) => {
-              sub
-                .where('order.deliveryDriverId = :driverId', {
-                  driverId: user.userId,
-                })
-                .orWhere('order.deliveryDriverId IS NULL');
-            }),
-          )
-          .getCount(),
+        this.support.findActiveStop(this.dataSource.manager, companyId, user.userId),
         this.countDriverTasks(user.userId, 'pickup', 'pool'),
         this.countDriverTasks(user.userId, 'pickup', 'assigned'),
         this.countDriverTasks(user.userId, 'pickup', 'en_route'),
@@ -2598,9 +2563,7 @@ export class OrderQueryService {
           .getRawOne<{ cnt: string; amt: string }>(),
       ]).then(
         ([
-          pickupTasks,
-          _pickupDoneTasks,
-          deliveryTasks,
+          activeStop,
           pickupPool,
           pickupAssigned,
           pickupEnRoute,
@@ -2614,9 +2577,20 @@ export class OrderQueryService {
           deliveredToday,
           pendingHandover,
         ]) => ({
-          pickupTasks,
+          /*
+           * Menyu belgisi — OCHIQ tablar yig'indisi, alohida so'rov EMAS.
+           * Ilgari alohida so'rov olib kelish/yetkazish USULINI tekshirmasdi
+           * va «mijozning o'zi olib keladi / olib ketadi» buyurtmalarni ham
+           * sanardi: belgida 19, tablarda 17 turardi. Endi ikkalasi bitta
+           * filtrdan (`applyDriverTasksPhaseFilter`).
+           */
+          pickupTasks: pickupPool + pickupAssigned + pickupEnRoute + pickupInVan,
           pickupDoneTasks: pickedUp,
-          deliveryTasks,
+          // Hozir yo'lda turgan manzil — boshqa kartada «Yo'ldaman» o'rniga
+          // «Avval #N ni yetkazing» (`assertNoOtherActiveStop` bilan bir so'rov).
+          activeStop,
+          deliveryTasks:
+            deliveryPool + deliveryAssigned + deliveryInVan + deliveryEnRoute,
           deliveredToday,
           queueItems: 0,
           pendingCashCount: Number(pendingHandover?.cnt ?? 0),
@@ -2857,6 +2831,9 @@ export class OrderQueryService {
       completedAt: order.completedAt?.toISOString?.() ?? order.completedAt,
       deliveryScheduledAt:
         order.deliveryScheduledAt?.toISOString?.() ?? order.deliveryScheduledAt,
+      deliveryWindowEnd:
+        order.deliveryWindowEnd?.toISOString?.() ?? order.deliveryWindowEnd,
+      deliveryWindowKind: order.deliveryWindowKind,
       cancelledAt: order.cancelledAt?.toISOString?.() ?? order.cancelledAt,
       cancelReason: order.cancelReason,
       ...delay,
@@ -2902,7 +2879,10 @@ export class OrderQueryService {
           .where('o.company_id = :companyId', { companyId })
           .andWhere('o.status IN (:...deliveryOpen)', { deliveryOpen })
           .andWhere('o.delivery_scheduled_at IS NOT NULL')
-          .andWhere('o.delivery_scheduled_at < NOW()')
+          // Oraliq OXIRI o'tgandagina kechikkan — «kun davomida» ertalab emas.
+          .andWhere(
+            `${windowDeadlineSql('o.delivery_scheduled_at', 'o.delivery_window_end')} < NOW()`,
+          )
           .getCount(),
         this.orderRepo
           .createQueryBuilder('o')
@@ -2978,10 +2958,11 @@ export class OrderQueryService {
     }
 
     const now = Date.now();
+    const deliveryDeadline = windowDeadline(orderWindow(order, 'delivery'));
     const isDeliveryLate = Boolean(
-      order.deliveryScheduledAt &&
+      deliveryDeadline &&
       !order.deliveredAt &&
-      new Date(order.deliveryScheduledAt).getTime() < now &&
+      deliveryDeadline.getTime() < now &&
       [
         OrderLifecycleStatus.READY_FOR_DELIVERY,
         OrderLifecycleStatus.OUT_FOR_DELIVERY,
@@ -3619,6 +3600,8 @@ export class OrderQueryService {
            * eskirgan taxmin turib, ombor xodimi buyumni kech tayyorlardi.
            */
           deliveryScheduledAt: order.deliveryScheduledAt,
+          deliveryWindowEnd: order.deliveryWindowEnd,
+          deliveryWindowKind: order.deliveryWindowKind,
           // Yaratishdagi «shu haydovchi» / oldindan tanlov — rejalashtirish
           // oynasida oldindan to'ldiriladi (faqat ism yetarli emas).
           deliveryDriverId: order.deliveryDriverId,
@@ -4259,6 +4242,8 @@ export class OrderQueryService {
           deliveryDriverId: order.deliveryDriverId,
           deliveryDriverName: order.deliveryDriver?.fullName ?? null,
           deliveryScheduledAt: order.deliveryScheduledAt,
+          deliveryWindowEnd: order.deliveryWindowEnd,
+          deliveryWindowKind: order.deliveryWindowKind,
           deliveryNotes: order.deliveryNotes,
           notes: order.notes,
           driverNote: order.driverNote,
@@ -4640,10 +4625,6 @@ export class OrderQueryService {
     const companyId = this.tenantService.requireCompanyId();
     const groups = await Promise.all(
       (['pickup', 'delivery'] as const).map(async (phase) => {
-        const scheduled =
-          phase === 'pickup'
-            ? 'order.pickupScheduledAt'
-            : 'order.deliveryScheduledAt';
         const qb = this.orderRepo
           .createQueryBuilder('order')
           .leftJoin('order.customer', 'customer')
@@ -4652,7 +4633,11 @@ export class OrderQueryService {
             'order.orderNumber',
             'order.isUrgent',
             'order.pickupScheduledAt',
+            'order.pickupWindowEnd',
+            'order.pickupWindowKind',
             'order.deliveryScheduledAt',
+            'order.deliveryWindowEnd',
+            'order.deliveryWindowKind',
             'order.serviceAddress',
             'order.serviceAddressDetails',
             'order.serviceLocationLat',
@@ -4669,7 +4654,8 @@ export class OrderQueryService {
         this.applyDriverTasksPhaseFilter(qb, '', phase, 'pool');
         // Navbat tartibi — yagona manba (shoshilinch → tezkor → muddat).
         applyQueueRankOrder(qb)
-          .addOrderBy(scheduled, 'ASC', 'NULLS LAST')
+          .addSelect(windowDeadlineSqlFor('order', phase), 'window_deadline')
+          .addOrderBy('window_deadline', 'ASC', 'NULLS LAST')
           .limit(100);
         const rows = await qb.getMany();
         return rows.map((o) => {
@@ -4684,6 +4670,7 @@ export class OrderQueryService {
                 ? o.pickupScheduledAt
                 : o.deliveryScheduledAt
               )?.toISOString() ?? null,
+            ...windowWire(orderWindow(o, phase)),
             customerName: o.customer?.fullName ?? null,
             address: loc.address,
             customerLat:

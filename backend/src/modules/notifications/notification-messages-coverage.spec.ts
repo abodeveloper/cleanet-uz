@@ -105,6 +105,7 @@ const SAMPLE: Record<string, string> = {
   ordersChange: '+12%',
   problems: '3',
   distance: '620 m',
+  planned: '15 daqiqa',
   amount: '10 000',
   debt: '5 000',
   claimed: '50 000',

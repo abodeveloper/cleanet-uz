@@ -1,5 +1,8 @@
 import { useLocalSearchParams } from 'expo-router';
-import { ClipboardList } from 'lucide-react-native';
+import { DriverStopCompact } from '~/features/tasks/DriverStopCompact';
+import { useDriverRoutePlan } from '@/modules/orders/hooks/useDriverRoutePlan';
+import { useDriverTrip } from '@/modules/orders/hooks/useDriverTrip';
+import { ClipboardList, Info } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import type { DriverTask, OnSiteTask, QueueItem } from '@/modules/orders';
@@ -7,6 +10,8 @@ import { useTasksSummary } from '@/modules/orders';
 import { queryKeys } from '~/api';
 import { AppTopBar } from '~/components/app/AppTopBar';
 import {
+  Button,
+  Callout,
   FilterChips,
   InfiniteList,
   SearchField,
@@ -15,9 +20,13 @@ import {
   type SegmentOption,
 } from '~/components/ui';
 import { MyVehicleStrip } from '~/features/vehicles/MyVehicleStrip';
+import { TransferRequestsCard } from '~/features/tasks/TransferRequestsCard';
+import { DriverTripBar } from '~/features/tasks/DriverTripBar';
 import { WorkshopLocationsScreen } from '~/features/orders/WorkshopLocationsScreen';
 import { DriverTaskCard } from '~/features/tasks/DriverTaskCard';
 import { DriverRouteOptimizeBar } from '~/features/tasks/DriverRouteOptimizeBar';
+import { DriverRouteMixedList } from '~/features/tasks/DriverRouteMixedList';
+import { groupByRouteDay, ROUTE_DAYS, type RouteDay } from '@/modules/orders/utils/route-day';
 import { isDriverRouteStage } from '@/modules/orders/utils/delivery-route';
 import { DriverTasksMap } from '~/features/tasks/DriverTasksMap';
 import { OnSiteTaskCard } from '~/features/tasks/OnSiteTaskCard';
@@ -98,7 +107,12 @@ export default function TasksScreen() {
 function DriverTasks() {
   const { t } = useTranslation();
   const { data: summary } = useTasksSummary();
+  // Safar holati kelmaguncha kartada uning o'rni chizilmaydi (bo'sh joy qolardi).
+  const tripData = useDriverTrip().data;
   const [phase, setPhase] = useState<'pickup' | 'delivery'>('pickup');
+  // «Bugungi reys» — odatiy bo'lim (web bilan bir xil); tur bo'limlari navbat
+  // va tarix uchun qoladi.
+  const [section, setSection] = useState<'route' | 'pickup' | 'delivery'>('route');
   const [stage, setStage] = useState('pool');
   const [view, setView] = useState<'list' | 'map'>('list');
   const [search, setSearch] = useState('');
@@ -107,6 +121,10 @@ function DriverTasks() {
   useRouteStage((route) => {
     const nextPhase = route.phase === 'delivery' ? 'delivery' : 'pickup';
     setPhase(nextPhase);
+    // Bosqichli havola (bosh sahifa metrikasi) — o'sha tur bo'limi.
+    setSection(
+      route.phase === 'route' || (!route.phase && !route.stage) ? 'route' : nextPhase,
+    );
     const allowed = [
       'pool',
       'assigned',
@@ -196,10 +214,47 @@ function DriverTasks() {
     '/orders/my-tasks',
     {
       params: { phase, stage, search: debounced || undefined },
-      limit: 20,
-      enabled: view === 'list',
+      // Reysda kun chiplari sonlari to'g'ri bo'lsin — hammasi bitta sahifada.
+      limit: routeStage ? 100 : 20,
+      enabled: view === 'list' && section !== 'route',
     },
   );
+
+  const [toggled, setToggled] = useState<Set<string>>(() => new Set());
+  const toggle = (id: string) =>
+    setToggled((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  // Reys — BUGUNNING rejasi (`route-day.ts`, web bilan bir xil): ro'yxat
+  // kun bo'limlariga ajraladi, taxmin va «Optimal tartib» faqat bugungi.
+  const groups = routeStage ? groupByRouteDay(list.items, phase) : [];
+  // Bir vaqtda BITTA kun (web bilan bir xil): «Bugun» doim, qolganlari
+  // faqat buyurtma bo'lsa; tanlangan kun bo'shab qolsa — Bugun.
+  const [pickedDay, setPickedDay] = useState<RouteDay>('today');
+  const day: RouteDay =
+    pickedDay === 'today' || groups.some((g) => g.day === pickedDay) ? pickedDay : 'today';
+  const nextDay = groups.find((g) => g.day !== 'today');
+  const items = routeStage
+    ? (groups.find((g) => g.day === day)?.tasks ?? [])
+    : list.items;
+  const slot = new Map<string, { day: RouteDay; index: number; size: number }>();
+  for (const g of groups) {
+    g.tasks.forEach((task, index) =>
+      slot.set(task.id, { day: g.day, index, size: g.tasks.length }),
+    );
+  }
+  const todayTasks = groups.find((g) => g.day === 'today')?.tasks ?? [];
+
+  // Reys taxmini — ekrandagi tartib bo'yicha (web bilan bir xil hisob).
+  const routePlan = useDriverRoutePlan(
+    phase,
+    todayTasks.map((task) => task.id),
+    routeStage && view === 'list' && section !== 'route' && todayTasks.length > 0,
+  ).data;
 
   const hasActiveFilters = Boolean(search.trim());
   const clearFilters = () => setSearch('');
@@ -209,7 +264,9 @@ function DriverTasks() {
       <AppTopBar title={t('tasks.driver.title')} />
 
       <View className="gap-3 bg-background px-4 pb-2 pt-3">
-        <MyVehicleStrip />
+        {/* «Bugungi ishim»: mashina va safar bitta kartada (web bilan bir xil). */}
+        <MyVehicleStrip>{tripData ? <DriverTripBar embedded /> : null}</MyVehicleStrip>
+        <TransferRequestsCard />
         <SegmentedControl<'list' | 'map'>
           value={view}
           onChange={setView}
@@ -220,23 +277,31 @@ function DriverTasks() {
         />
         {view === 'list' ? (
           <>
-            <SegmentedControl
-              value={phase}
+            <SegmentedControl<'route' | 'pickup' | 'delivery'>
+              value={section}
               onChange={(value) => {
-                setPhase(value);
-                setStage('pool');
+                setSection(value);
+                if (value !== 'route') {
+                  setPhase(value);
+                  setStage('pool');
+                }
               }}
               options={[
+                { value: 'route', label: t('tasks.driver.routeTab') },
                 { value: 'pickup', label: t('tasks.driver.pickupSection') },
                 { value: 'delivery', label: t('tasks.driver.deliverySection') },
               ]}
             />
-            <SearchField
-              value={search}
-              onChangeText={setSearch}
-              placeholder={t('tasks.driver.searchPlaceholder')}
-            />
-            <FilterChips value={stage} onChange={setStage} options={stages} />
+            {section !== 'route' ? (
+              <>
+                <SearchField
+                  value={search}
+                  onChangeText={setSearch}
+                  placeholder={t('tasks.driver.searchPlaceholder')}
+                />
+                <FilterChips value={stage} onChange={setStage} options={stages} />
+              </>
+            ) : null}
           </>
         ) : null}
       </View>
@@ -244,9 +309,11 @@ function DriverTasks() {
       <View className="flex-1 bg-background">
         {view === 'map' ? (
           <DriverTasksMap />
+        ) : section === 'route' ? (
+          <DriverRouteMixedList />
         ) : (
           <InfiniteList<DriverTask>
-            items={list.items}
+            items={items}
             total={list.total}
             isLoading={list.isLoading}
             isRefetching={list.isRefetching}
@@ -256,19 +323,91 @@ function DriverTasks() {
             onRefresh={() => void list.refetch()}
             keyExtractor={(task) => task.id}
             header={
-              routeStage && list.items.length > 1 ? (
-                <DriverRouteOptimizeBar phase={phase} />
+              routeStage ? (
+                <View className="gap-3">
+                  <FilterChips<RouteDay>
+                    value={day}
+                    onChange={setPickedDay}
+                    options={ROUTE_DAYS.filter(
+                      (d) => d === 'today' || groups.some((g) => g.day === d),
+                    ).map((d) => ({
+                      value: d,
+                      label: t(`tasks.driver.routeDay.${d}`),
+                      count: groups.find((g) => g.day === d)?.tasks.length ?? 0,
+                    }))}
+                  />
+                  {day === 'today' && todayTasks.length > 0 ? (
+                    <DriverRouteOptimizeBar
+                      phase={phase}
+                      tasks={todayTasks}
+                      plan={routePlan}
+                    />
+                  ) : null}
+                  {day === 'today' && todayTasks.length === 0 ? (
+                    <View className="items-center gap-3 rounded-2xl border border-dashed border-border px-4 py-8">
+                      <Text variant="bodyStrong">{t('tasks.driver.routeTodayEmpty')}</Text>
+                      {nextDay ? (
+                        <Button
+                          label={t('tasks.driver.routeGoToDay', {
+                            day: t(`tasks.driver.routeDay.${nextDay.day}`),
+                            count: nextDay.tasks.length,
+                          })}
+                          variant="outline"
+                          size="sm"
+                          onPress={() => setPickedDay(nextDay.day)}
+                        />
+                      ) : null}
+                    </View>
+                  ) : null}
+                  {day !== 'today' ? (
+                    <Callout
+                      tone="info"
+                      icon={Info}
+                      title={t(`tasks.driver.routeDayHint.${day}`)}
+                    />
+                  ) : null}
+                </View>
               ) : undefined
             }
-            renderItem={(task, index) => (
-              <DriverTaskCard
-                task={task}
-                phase={phase}
-                stage={stage}
-                routeIndex={routeStage ? index : undefined}
-                routeTotal={routeStage ? list.items.length : undefined}
-              />
-            )}
+            renderItem={(task) => {
+              const pos = slot.get(task.id);
+              const inRoute = routeStage && pos?.day === 'today';
+              const found = inRoute
+                ? routePlan?.stops.find((e) => e.orderId === task.id)
+                : undefined;
+              // Km qayerdan: birinchisida boshlanish nuqtasi, keyin oldingi mijoz.
+              const estimate = found ? { ...found, from: routePlan?.from ?? null } : undefined;
+              const index = pos?.index ?? 0;
+              const size = pos?.size ?? 1;
+              // Odatda: reysda «Keyingi» ochiq, qolgani va reysdan
+              // tashqaridagilar yig'ilgan; bosilgani teskari (web bilan bir xil).
+              const defaultOpen = inRoute ? size === 1 || index === 0 : !routeStage;
+              const card =
+                routeStage && defaultOpen === toggled.has(task.id) ? (
+                  <DriverStopCompact
+                    task={task}
+                    phase={phase}
+                    routeIndex={index}
+                    routeTotal={size}
+                    routeEstimate={estimate}
+                    onExpand={() => toggle(task.id)}
+                    outsideRoute={!inRoute}
+                  />
+                ) : (
+                  <DriverTaskCard
+                    task={task}
+                    phase={phase}
+                    stage={stage}
+                    routeIndex={inRoute ? index : undefined}
+                    routeTotal={inRoute ? size : undefined}
+                    routeEstimate={estimate}
+                    onCollapse={
+                      routeStage && (!inRoute || size > 1) ? () => toggle(task.id) : undefined
+                    }
+                  />
+                );
+              return card;
+            }}
             emptyIcon={ClipboardList}
             emptyTitle={t('tasks.driver.empty')}
             hasActiveFilters={hasActiveFilters}

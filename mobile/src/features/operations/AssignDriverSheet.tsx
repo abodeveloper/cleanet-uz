@@ -6,6 +6,11 @@ import { queryKeys } from '~/api';
 import { Button, Select, Sheet, appToast } from '~/components/ui';
 import { useTranslation } from '~/i18n';
 import { useMutation } from '@tanstack/react-query';
+import {
+  suggestionLine,
+  useDispatchSettings,
+  useDriverSuggestions,
+} from '@/modules/dispatch';
 
 /**
  * Logistika doskasidan haydovchi tayinlash — web `AssignDriverDialog` bilan
@@ -54,8 +59,35 @@ export function AssignDriverSheet({
   });
 
   const isReassign = !!target && target.step !== 'pool';
+  // Tizim tavsiyasi — web oynasi bilan bir xil (`suggestions`): tartib,
+  // har qatorda NEGA, eng mosi oldindan tanlanadi.
+  const settings = useDispatchSettings(target !== null);
+  const suggestOn = !!target && !!settings.data && settings.data.mode !== 'manual';
+  const suggestions = useDriverSuggestions(
+    target?.id ?? null,
+    target?.phase ?? 'pickup',
+    suggestOn,
+  );
+  const ranked = suggestOn ? (suggestions.data?.options ?? null) : null;
+  const best = ranked?.find((o) => o.best && !o.current) ?? null;
+  useEffect(() => {
+    if (best && !driverId) setDriverId(best.driverId);
+  }, [best, driverId]);
 
   const options = useMemo(() => {
+    if (ranked) {
+      const has = (suggestions.data?.hasLocation ?? false) && !suggestions.data?.laterDay;
+      const overdue = suggestions.data?.overdue ?? false;
+      return ranked
+        .filter((o) => !o.current)
+        .map((o) => ({
+          value: o.driverId,
+          label: [
+            o.best ? `★ ${o.name}` : o.name,
+            suggestionLine(t, o, has, overdue),
+          ].join(' · '),
+        }));
+    }
     const label = (d: LogisticsDriver) =>
       [
         d.workerName,
@@ -72,7 +104,7 @@ export function AssignDriverSheet({
           Number(a.presence !== 'working') - Number(b.presence !== 'working'),
       )
       .map((d) => ({ value: d.workerId, label: label(d) }));
-  }, [drivers, target?.driverId, t]);
+  }, [drivers, target?.driverId, t, ranked, suggestions.data]);
 
   const title = useMemo(() => {
     if (!target) return '';

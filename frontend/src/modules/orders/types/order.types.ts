@@ -1,3 +1,4 @@
+import type { TimeWindowDraft, TimeWindowKind } from '../utils/time-window';
 import type { PromiseRules } from '../utils/promise-preview';
 
 export interface Order {
@@ -23,6 +24,8 @@ export interface Order {
   promisedAt?: string | null;
   /** Rejalashtirilgan yetkazish — muddat badge'i va'da bilan solishtiradi. */
   deliveryScheduledAt?: string | null;
+  deliveryWindowEnd?: string | null;
+  deliveryWindowKind?: TimeWindowKind | null;
   /** Joyida yuvishda — yuvuvchi yetib kelgan (tashrif bo'lgan) vaqt. */
   pickedUpAt?: string | null;
   deliveredAt?: string | null;
@@ -178,8 +181,12 @@ export interface DriverTask {
   createdAt?: string;
   updatedAt?: string;
   pickupScheduledAt?: string | null;
+  pickupWindowEnd?: string | null;
+  pickupWindowKind?: TimeWindowKind | null;
   onSiteScheduledAt?: string | null;
   deliveryScheduledAt?: string | null;
+  deliveryWindowEnd?: string | null;
+  deliveryWindowKind?: TimeWindowKind | null;
   deliveryNotes?: string | null;
   /** Sexdan berib yuborilgan vaqt — bo‘sh bo‘lsa «Yo‘lga chiqdim» yopiq. */
   workshopReleasedAt?: string | null;
@@ -191,6 +198,8 @@ export interface DriverTask {
   deliveryStopRank?: number | null;
   /** Olib kelish reysidagi tartib («Menda», 1 = birinchi). */
   pickupStopRank?: number | null;
+  /** Kim bergan: dispetcher / tizim / haydovchi o'zi (`dispatch-rules.ts`). */
+  assignSource?: 'manual' | 'auto' | 'claim' | null;
   totalAmount?: string;
   paidAmount?: string;
   subtotalAmount?: string;
@@ -563,6 +572,8 @@ export interface OperatorReadyOrder {
   servicePriceOverrides?: { serviceId: string; unitPrice: string }[] | null;
   notes?: string | null;
   deliveryScheduledAt?: string | null;
+  deliveryWindowEnd?: string | null;
+  deliveryWindowKind?: TimeWindowKind | null;
   deliveryNotes?: string | null;
   deliveryMode?: 'driver' | 'customer';
   deliveryDriverId?: string | null;
@@ -726,6 +737,8 @@ export interface WarehouseOrder {
   promisedAt?: string | null;
   /** Mijoz bilan kelishilgan yetkazish vaqti — taxminiy sanadan ustun. */
   deliveryScheduledAt?: string | null;
+  deliveryWindowEnd?: string | null;
+  deliveryWindowKind?: TimeWindowKind | null;
   /** Yaratishda yoki oldin tanlangan yetkazish haydovchisi — rejalashtirishda taklif. */
   deliveryDriverId?: string | null;
   deliveryDriverName?: string | null;
@@ -930,6 +943,18 @@ export interface TasksSummary {
   /** Haydovchi kassaga topshirishi kerak bo'lgan naqd jami. */
   pendingCashAmount?: string;
   driverStages?: DriverTaskStagesSummary;
+  /**
+   * Haydovchi hozir yo'lda turgan manzil (bir vaqtda bitta). Boshqa kartada
+   * «Yo'ldaman» o'rniga «Avval #N ni …» ko'rsatiladi.
+   */
+  activeStop?: {
+    orderId: string;
+    orderNumber: number;
+    leg: 'pickup' | 'delivery';
+    /** Mijoz nuqtasi — bir joydagi ikkinchi ish to'silmasin (`sameSpot`). */
+    lat?: number | null;
+    lng?: number | null;
+  } | null;
   onSiteTasks?: number;
   onSiteStages?: {
     pool: number;
@@ -1058,8 +1083,12 @@ export interface OrderDetail {
   pickupMode?: 'driver' | 'customer';
   deliveryMode?: 'driver' | 'customer';
   pickupScheduledAt: string | null;
+  pickupWindowEnd: string | null;
+  pickupWindowKind: TimeWindowKind | null;
   onSiteScheduledAt?: string | null;
   deliveryScheduledAt: string | null;
+  deliveryWindowEnd: string | null;
+  deliveryWindowKind: TimeWindowKind | null;
   deliveryNotes: string | null;
   createdAt: string;
   pickedUpAt?: string | null;
@@ -1148,7 +1177,13 @@ export interface PickupLinePayload {
 
 export interface AssignDeliveryPayload {
   deliveryDriverId?: string;
+  /** Eski shakl (`datetime-local`) — mobil hali shuni yuboradi. */
   deliveryScheduledAt?: string;
+  /**
+   * Kelishilgan oraliq (`time-window.ts`). `undefined` — o'zgarmaydi,
+   * `null` — vaqt olib tashlandi.
+   */
+  deliveryWindow?: TimeWindowDraft | null;
   deliveryNotes?: string;
 }
 

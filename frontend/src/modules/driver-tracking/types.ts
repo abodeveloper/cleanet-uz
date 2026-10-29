@@ -1,3 +1,4 @@
+import type { TimeWindowKind } from '@/modules/orders/utils/time-window';
 export interface DriverRoadOrder {
   id: string;
   orderNumber: number;
@@ -28,6 +29,9 @@ export interface DispatchPoolOrder {
   phase: 'pickup' | 'delivery';
   isUrgent: boolean;
   scheduledAt: string | null;
+  /** Kelishilgan oraliq oxiri va turi (`time-window.ts`). */
+  windowEnd?: string | null;
+  windowKind?: TimeWindowKind | null;
   customerName: string | null;
   address: string | null;
   customerLat: number | null;

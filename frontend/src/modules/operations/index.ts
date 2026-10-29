@@ -15,6 +15,7 @@ export {
   attentionActions,
   attentionCardNote,
   attentionIndex,
+  canHandOff,
   canMoveTo,
   attentionText,
   driverPresenceLabel,
@@ -34,6 +35,7 @@ export { useLogisticsOps, useWorkshopOps } from './hooks/useOperations';
 export {
   deskAttention,
   deskRows,
+  deskStateLabel,
   driverDeskState,
   driverIssues,
   driverLoad,

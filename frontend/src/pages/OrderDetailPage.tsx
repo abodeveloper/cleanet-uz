@@ -1,4 +1,12 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { TimeWindowField } from "@/components/orders/TimeWindowField";
+import {
+  describeTimeWindow,
+  orderTimeWindow,
+  timeWindowDraftError,
+  timeWindowDraftOf,
+  type TimeWindowDraft,
+} from "@/modules/orders/utils/time-window";
 import { Link, useParams } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -205,7 +213,6 @@ import { Input } from "@/components/ui/input";
 import { useCompanyBranding, useWaiverSettings } from "@/modules/companies";
 import { CustomerLocationLinks } from "@/components/customers/CustomerLocationLinks";
 import { computeItemLineTotal, isPricePending } from "@/lib/order-pricing";
-import { toDatetimeLocalValue } from "@/lib/format-date";
 import {
   ORDER_STATUS_FLOW,
   ON_SITE_ORDER_STATUS_FLOW,
@@ -675,7 +682,9 @@ export function OrderDetailPage() {
   const [deliveryModeDraft, setDeliveryModeDraft] = useState<
     "driver" | "customer"
   >("driver");
-  const [deliveryScheduledAt, setDeliveryScheduledAt] = useState("");
+  const [deliveryWindow, setDeliveryWindow] = useState<TimeWindowDraft | null>(
+    null,
+  );
   const [deliveryNotes, setDeliveryNotes] = useState("");
   const [editingItem, setEditingItem] = useState<OrderItem | null>(null);
   const [editingDefect, setEditingDefect] = useState<OrderItem | null>(null);
@@ -813,6 +822,12 @@ export function OrderDetailPage() {
   );
   const canAssignOnSiteWasher = actions.assignOnSiteWasher;
   const canEditOrder = actions.editOrder;
+  // Olib kelish vaqti faqat haydovchi hali OLMAGAN paytda kelishiladi.
+  const canEditPickupWindow =
+    canEditOrder &&
+    !isOnSite &&
+    (order.pickupMode ?? "driver") === "driver" &&
+    order.status === "pending";
   // Joyida yuvishda shoshilinch YO'Q — qoida `resolveOrderActions` da.
   const canMarkUrgent = actions.markUrgent;
   const canCancelOrder = actions.cancel;
@@ -852,14 +867,14 @@ export function OrderDetailPage() {
         const shouldAssign =
           canPickDriver &&
           (current === "driver" ||
-            Boolean(deliveryDriverId || deliveryScheduledAt || deliveryNotes));
+            Boolean(deliveryDriverId || deliveryWindow || deliveryNotes));
         if (shouldAssign) {
           const isScheduled =
             order.status === "ready_for_delivery" ||
             !!order.deliveryScheduledAt;
           await assignDeliveryDriver.mutateAsync({
             deliveryDriverId: deliveryDriverId || undefined,
-            deliveryScheduledAt: deliveryScheduledAt || undefined,
+            deliveryWindow,
             deliveryNotes: deliveryNotes || undefined,
             toastIntent: isScheduled ? "update" : "schedule",
           });
@@ -870,7 +885,7 @@ export function OrderDetailPage() {
     }
     setDeliveryOpen(false);
     setDeliveryDriverId("");
-    setDeliveryScheduledAt("");
+    setDeliveryWindow(null);
     setDeliveryNotes("");
   };
 
@@ -924,7 +939,7 @@ export function OrderDetailPage() {
       (order.deliveryMode ?? "driver") === "customer" ? "customer" : "driver",
     );
     setDeliveryDriverId(order.deliveryDriverId ?? "");
-    setDeliveryScheduledAt(toDatetimeLocalValue(order.deliveryScheduledAt));
+    setDeliveryWindow(timeWindowDraftOf(orderTimeWindow(order, "delivery")));
     setDeliveryNotes(order.deliveryNotes ?? "");
     setDeliveryOpen(true);
   };
@@ -1597,7 +1612,7 @@ export function OrderDetailPage() {
               ? order.onSiteScheduledAt ||
                 order.pickupScheduledAt ||
                 canEditOrder
-              : order.pickupScheduledAt) && (
+              : order.pickupScheduledAt || canEditPickupWindow) && (
               <InfoRow
                 icon={CalendarClock}
                 tone="sky"
@@ -1606,17 +1621,27 @@ export function OrderDetailPage() {
                     ? t("tasks.fields.visitAt")
                     : t("tasks.fields.pickupAt")
                 }
-                value={(() => {
-                  const at = isOnSite
-                    ? order.onSiteScheduledAt || order.pickupScheduledAt
-                    : order.pickupScheduledAt;
-                  return at ? formatDateTime(at) : "";
-                })()}
+                value={
+                  isOnSite
+                    ? (() => {
+                        const at =
+                          order.onSiteScheduledAt || order.pickupScheduledAt;
+                        return at ? formatDateTime(at) : "";
+                      })()
+                    : // Oraliq so'z bilan («Ertaga, kun davomida»).
+                      (describeTimeWindow(t, orderTimeWindow(order, "pickup")) ??
+                      t("timeWindow.notAgreed"))
+                }
                 action={
                   isOnSite && canEditOrder ? (
                     <SectionEditButton
                       label={t("orderDetail.rowActions.change")}
                       onClick={() => setAdminEditSection("schedule")}
+                    />
+                  ) : canEditPickupWindow ? (
+                    <SectionEditButton
+                      label={t("orderDetail.rowActions.change")}
+                      onClick={() => setAdminEditSection("pickup")}
                     />
                   ) : undefined
                 }
@@ -1765,7 +1790,10 @@ export function OrderDetailPage() {
                 icon={CalendarCheck}
                 tone="indigo"
                 label={t("orderDetail.deliveryDialog.scheduleLabel")}
-                value={formatDateTime(order.deliveryScheduledAt)}
+                value={
+                  describeTimeWindow(t, orderTimeWindow(order, "delivery")) ??
+                  formatDateTime(order.deliveryScheduledAt)
+                }
                 hint={
                   retrieval?.supersededEstimate
                     ? t("tasks.warehouse.expectedSuperseded", {
@@ -2548,18 +2576,10 @@ export function OrderDetailPage() {
                         </option>
                       ))}
                     </select>
-                    <label
-                      className="text-sm font-medium"
-                      htmlFor="deliverySchedule"
-                    >
-                      {t("orderDetail.deliveryDialog.scheduleLabel")}
-                    </label>
-                    <input
-                      id="deliverySchedule"
-                      type="datetime-local"
-                      className={FIELD_SELECT_CLASS}
-                      value={deliveryScheduledAt}
-                      onChange={(e) => setDeliveryScheduledAt(e.target.value)}
+                    <TimeWindowField
+                      label={t("orderDetail.deliveryDialog.scheduleLabel")}
+                      value={deliveryWindow}
+                      onChange={setDeliveryWindow}
                     />
                     <label
                       className="text-sm font-medium"
@@ -2594,7 +2614,11 @@ export function OrderDetailPage() {
             <Button
               onClick={() => void handleSaveDelivery()}
               disabled={
-                assignDeliveryDriver.isPending || updateLogisticsMode.isPending
+                assignDeliveryDriver.isPending ||
+                updateLogisticsMode.isPending ||
+                (deliveryModeDraft === "driver" &&
+                  !!deliveryWindow &&
+                  !!timeWindowDraftError(deliveryWindow))
               }
             >
               {assignDeliveryDriver.isPending || updateLogisticsMode.isPending

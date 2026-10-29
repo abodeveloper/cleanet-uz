@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { HintTooltip } from "@/components/common/HintTooltip";
 import { FormProvider, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -692,30 +693,34 @@ export function OnSiteTaskCard({
                         !!item.defectNote;
                       return (
                         <div className="flex gap-1">
-                          <Button
-                            type="button"
-                            size="icon"
-                            variant="outline"
-                            className="size-8"
-                            onClick={() => openEditItem(item)}
-                            aria-label={t("tasks.onSite.editItem.action")}
-                          >
-                            <Pencil className="size-3.5" />
-                          </Button>
-                          <Button
-                            type="button"
-                            size="icon"
-                            variant={hasEvidence ? "secondary" : "outline"}
-                            className="size-8"
-                            onClick={() => openEvidence(item)}
-                            aria-label={
-                              hasEvidence
-                                ? t("orderDetail.correction.editDefect")
-                                : t("tasks.driver.addDefect")
-                            }
-                          >
-                            <Camera className="size-3.5" />
-                          </Button>
+                          <HintTooltip label={t("tasks.onSite.editItem.action")}>
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="outline"
+                              className="size-8"
+                              onClick={() => openEditItem(item)}
+                              aria-label={t("tasks.onSite.editItem.action")}
+                            >
+                              <Pencil className="size-3.5" />
+                            </Button>
+                          </HintTooltip>
+                          <HintTooltip label={hasEvidence ? t("orderDetail.correction.editDefect") : t("tasks.driver.addDefect")}>
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant={hasEvidence ? "secondary" : "outline"}
+                              className="size-8"
+                              onClick={() => openEvidence(item)}
+                              aria-label={
+                                hasEvidence
+                                  ? t("orderDetail.correction.editDefect")
+                                  : t("tasks.driver.addDefect")
+                              }
+                            >
+                              <Camera className="size-3.5" />
+                            </Button>
+                          </HintTooltip>
                         </div>
                       );
                     }

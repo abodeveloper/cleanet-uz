@@ -1,3 +1,11 @@
+import {
+  TRIP_PAUSE_MAX_MINUTES,
+  TRIP_PAUSE_MIN_MINUTES,
+  TRIP_PAUSE_REASONS,
+  TRIP_RETURN_REASONS,
+  DRIVER_ROUTE_MODES,
+} from '../trip-rules';
+import { DRIVER_RETURN_REASONS } from '../../../common/settings/dispatch-rules';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -21,6 +29,10 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  TIME_WINDOW_KINDS,
+  type TimeWindowKind,
+} from '../../../common/utils/time-window.util';
 import {
   OrderLifecycleStatus,
   OrderType,
@@ -166,6 +178,23 @@ export class CreateOrderDto {
   @IsOptional()
   @IsDateString()
   pickupScheduledAt?: string;
+
+  @ApiPropertyOptional({
+    nullable: false,
+    description: 'Kelishilgan oraliq OXIRI (ISO) — `time-window.util.ts`',
+  })
+  @IsOptional()
+  @IsDateString()
+  pickupWindowEnd?: string;
+
+  @ApiPropertyOptional({
+    enum: TIME_WINDOW_KINDS,
+    nullable: false,
+    description: 'exact | range | until | day; bo‘sh = aniq vaqt',
+  })
+  @IsOptional()
+  @IsIn(TIME_WINDOW_KINDS)
+  pickupWindowKind?: TimeWindowKind;
 
   @ApiPropertyOptional({
     description: 'Ixtiyoriy: joyida tashrif vaqti (ISO)',
@@ -399,6 +428,23 @@ export class AssignDeliveryDriverDto {
   @IsOptional()
   @IsDateString()
   deliveryScheduledAt?: string;
+
+  @ApiPropertyOptional({
+    nullable: false,
+    description: 'Kelishilgan oraliq OXIRI (ISO) — `time-window.util.ts`',
+  })
+  @IsOptional()
+  @IsDateString()
+  deliveryWindowEnd?: string;
+
+  @ApiPropertyOptional({
+    enum: TIME_WINDOW_KINDS,
+    nullable: false,
+    description: 'exact | range | until | day; bo‘sh = aniq vaqt',
+  })
+  @IsOptional()
+  @IsIn(TIME_WINDOW_KINDS)
+  deliveryWindowKind?: TimeWindowKind;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -1202,6 +1248,25 @@ export class UpdateOrderAdminDto {
   @IsDateString()
   pickupScheduledAt?: string | null;
 
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Kelishilgan oraliq OXIRI (ISO) — `time-window.util.ts`',
+  })
+  @IsOptional()
+  @ValidateIf((o: UpdateOrderAdminDto) => o.pickupWindowEnd !== null)
+  @IsDateString()
+  pickupWindowEnd?: string | null;
+
+  @ApiPropertyOptional({
+    enum: TIME_WINDOW_KINDS,
+    nullable: true,
+    description: 'exact | range | until | day; bo‘sh = aniq vaqt',
+  })
+  @IsOptional()
+  @ValidateIf((o: UpdateOrderAdminDto) => o.pickupWindowKind !== null)
+  @IsIn(TIME_WINDOW_KINDS)
+  pickupWindowKind?: TimeWindowKind | null;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
@@ -1316,4 +1381,102 @@ export class UpdatePickupOrderTypeDto {
   })
   @IsEnum(OrderType)
   orderType: OrderType;
+}
+
+/** To'xtashni uzaytirish — qo'shiladigan daqiqa. */
+export class TripPauseExtendDto {
+  @ApiProperty({ minimum: TRIP_PAUSE_MIN_MINUTES, maximum: TRIP_PAUSE_MAX_MINUTES })
+  @IsInt()
+  @Min(TRIP_PAUSE_MIN_MINUTES)
+  @Max(TRIP_PAUSE_MAX_MINUTES)
+  minutes: number;
+}
+
+/** «Bugungi reys» tartibi: avval yetkazish / aralash / avval olib kelish. */
+export class DriverRouteModeDto {
+  @ApiProperty({ enum: DRIVER_ROUTE_MODES })
+  @IsIn(DRIVER_ROUTE_MODES as unknown as string[])
+  mode: string;
+}
+
+/** «Bugungi reys» navbati — `pickup:<id>` / `delivery:<id>` kalitlari. */
+export class DriverRouteOrderDto {
+  @ApiProperty({ type: [String] })
+  @IsArray()
+  @ArrayMaxSize(300)
+  @IsString({ each: true })
+  order: string[];
+}
+
+/** Sexga qaytish sababi. Ixtiyoriy — eski mobil ilova yubormaydi. */
+export class TripReturnDto {
+  @ApiPropertyOptional({ enum: TRIP_RETURN_REASONS })
+  @IsOptional()
+  @IsIn(TRIP_RETURN_REASONS as unknown as string[])
+  reason?: string;
+}
+
+/** Safar ichida to'xtash — sabab va taxminiy davomiylik (`DriverTripService`). */
+export class TripPauseDto {
+  @ApiProperty({ enum: TRIP_PAUSE_REASONS })
+  @IsIn(TRIP_PAUSE_REASONS as unknown as string[])
+  reason: string;
+
+  @ApiProperty({ minimum: TRIP_PAUSE_MIN_MINUTES, maximum: TRIP_PAUSE_MAX_MINUTES })
+  @IsInt()
+  @Min(TRIP_PAUSE_MIN_MINUTES)
+  @Max(TRIP_PAUSE_MAX_MINUTES)
+  minutes: number;
+}
+
+/**
+ * Haydovchi buyurtmani QAYTARADI — sabab (`DRIVER_RETURN_REASONS`) va
+ * ixtiyoriy izoh («Boshqa» da majburiy). Hammasi ixtiyoriy: eski ilova
+ * bo'sh so'rov yuboradi va u ham ishlashi kerak.
+ */
+export class DriverReturnDto {
+  @ApiPropertyOptional({ enum: DRIVER_RETURN_REASONS })
+  @IsOptional()
+  @IsIn(DRIVER_RETURN_REASONS as unknown as string[])
+  reason?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  note?: string;
+}
+
+/** Dispetcher biriktirgan buyurtmani qaytarish SO'ROVI (sabab majburiy). */
+export class DriverReturnRequestDto {
+  @ApiProperty({ enum: ['pickup', 'delivery'] })
+  @IsIn(['pickup', 'delivery'])
+  leg: 'pickup' | 'delivery';
+
+  @ApiProperty({ enum: DRIVER_RETURN_REASONS })
+  @IsIn(DRIVER_RETURN_REASONS as unknown as string[])
+  reason: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  note?: string;
+}
+
+/** Buyurtmani boshqa haydovchiga berish so'rovi. */
+export class OrderTransferCreateDto {
+  @ApiProperty({ enum: ['pickup', 'delivery'] })
+  @IsIn(['pickup', 'delivery'])
+  leg: 'pickup' | 'delivery';
+
+  @ApiProperty()
+  @IsUUID()
+  toDriverId: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  note?: string;
 }

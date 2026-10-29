@@ -13,7 +13,6 @@ import {
   type CompletePaymentFormData,
 } from "@/modules/orders";
 import { useMissingAtDispatchUi } from "./MissingAtDispatchAction";
-import { TimeCountdownBadge } from "@/components/common";
 import { DeadlineBadge } from "@/components/orders/DeadlineBadge";
 import { OrderHighlightStrip } from "@/components/orders/OrderHighlightStrip";
 import { CustomerLocationLinks } from "@/components/customers/CustomerLocationLinks";
@@ -34,7 +33,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { toDatetimeLocalValue } from "@/lib/format-date";
+import { TimeWindowBadge } from "@/components/orders/TimeWindowBadge";
+import { TimeWindowField } from "@/components/orders/TimeWindowField";
+import {
+  describeTimeWindow,
+  orderTimeWindow,
+  timeWindowDraftError,
+  timeWindowDraftOf,
+  type TimeWindowDraft,
+} from "@/modules/orders/utils/time-window";
 import { orderCardHighlightClass, cn, formatMoney } from "@/lib/utils";
 import { useTranslation, useFormatDate } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
@@ -92,7 +99,9 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
   const requestStorage = useRequestStorage();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [driverId, setDriverId] = useState("");
-  const [scheduledAt, setScheduledAt] = useState("");
+  const [deliveryWindow, setDeliveryWindow] = useState<TimeWindowDraft | null>(
+    null,
+  );
   const [confirmUndoDispatch, setConfirmUndoDispatch] = useState(false);
   const [notes, setNotes] = useState("");
   const [storageOpen, setStorageOpen] = useState(false);
@@ -164,7 +173,9 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
 
   const openDeliveryDialog = () => {
     setDriverId(order.deliveryDriverId ?? "");
-    setScheduledAt(toDatetimeLocalValue(order.deliveryScheduledAt));
+    setDeliveryWindow(
+      timeWindowDraftOf(orderTimeWindow(order, "delivery")),
+    );
     setNotes(order.deliveryNotes ?? "");
     setDialogOpen(true);
   };
@@ -172,7 +183,7 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
   const handleSaveDelivery = async () => {
     await assignDelivery.mutateAsync({
       deliveryDriverId: driverId || undefined,
-      deliveryScheduledAt: scheduledAt || undefined,
+      deliveryWindow,
       deliveryNotes: notes || undefined,
       toastIntent: isScheduled ? "update" : "schedule",
     });
@@ -329,8 +340,8 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
           </CardTitle>
           <div className="flex flex-wrap items-center gap-2">
             {isScheduled && order.deliveryScheduledAt && (
-              <TimeCountdownBadge
-                targetAt={order.deliveryScheduledAt}
+              <TimeWindowBadge
+                window={orderTimeWindow(order, "delivery")}
                 purpose="delivery"
               />
             )}
@@ -417,7 +428,10 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
                 icon={Calendar}
                 iconTone="green"
                 label={t("tasks.operator.scheduleLabel")}
-                value={formatDateTime(order.deliveryScheduledAt)}
+                value={
+                  describeTimeWindow(t, orderTimeWindow(order, "delivery")) ??
+                  formatDateTime(order.deliveryScheduledAt)
+                }
               />
             ) : null}
             {isScheduled && !isCustomerDelivery ? (
@@ -541,16 +555,11 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="grid gap-3">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                {t("tasks.operator.scheduleLabel")}
-              </label>
-              <Input
-                type="datetime-local"
-                value={scheduledAt}
-                onChange={(e) => setScheduledAt(e.target.value)}
-              />
-            </div>
+            <TimeWindowField
+              label={t("tasks.operator.scheduleLabel")}
+              value={deliveryWindow}
+              onChange={setDeliveryWindow}
+            />
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 {t("orderDetail.deliveryDialog.driverLabel")}
@@ -586,7 +595,10 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
             </Button>
             <Button
               onClick={() => void handleSaveDelivery()}
-              disabled={assignDelivery.isPending}
+              disabled={
+                assignDelivery.isPending ||
+                (!!deliveryWindow && !!timeWindowDraftError(deliveryWindow))
+              }
             >
               {assignDelivery.isPending
                 ? t("common.actions.saving")

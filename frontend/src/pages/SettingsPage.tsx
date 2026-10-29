@@ -1,3 +1,4 @@
+import { DispatchSettingsCard } from "@/components/settings/DispatchSettingsCard";
 import { downscaleImage } from '@/lib/resize-image';
 import { useEffect, useRef } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -2298,6 +2299,9 @@ export function SettingsPage() {
                       }
                     />
                   </Card>
+
+                  {/* Buyurtmalarni haydovchilarga taqsimlash — o'z saqlashi bilan. */}
+                  <DispatchSettingsCard />
 
                   {/*
                   «Yo'l» tugmasi — tashqi ilovaga havola, Cleanet ichidagi

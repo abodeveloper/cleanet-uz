@@ -1,4 +1,14 @@
+import type {
+  DriverRouteMode,
+  DriverRouteState,
+  DriverTripView,
+  TripPauseReason,
+  TripReturnReason,
+} from '../utils/driver-trip';
 import type { SlotMap } from '../utils/slot-layouts';
+import type { RouteEstimate } from '../utils/driver-route-plan';
+import type { TimeWindowKind } from '../utils/time-window';
+import { timeWindowFields } from '../utils/time-window';
 import { api } from '@/api';
 import { announceWorkStarted } from '../../attendance/work-start-nudge';
 import { fromDatetimeLocalValue } from '@/lib/format-date';
@@ -131,14 +141,14 @@ export const ordersApi = {
   claimPickup: (orderId: string) =>
     api.post(`/orders/${orderId}/claim`).then(workStarted),
 
-  releaseClaim: (orderId: string) =>
-    api.post(`/orders/${orderId}/release-claim`).then((r) => r.data),
+  releaseClaim: (orderId: string, body?: { reason?: string; note?: string }) =>
+    api.post(`/orders/${orderId}/release-claim`, body ?? {}).then((r) => r.data),
 
   claimDelivery: (orderId: string) =>
     api.post(`/orders/${orderId}/claim-delivery`).then(workStarted),
 
-  releaseDeliveryClaim: (orderId: string) =>
-    api.post(`/orders/${orderId}/release-delivery-claim`).then((r) => r.data),
+  releaseDeliveryClaim: (orderId: string, body?: { reason?: string; note?: string }) =>
+    api.post(`/orders/${orderId}/release-delivery-claim`, body ?? {}).then((r) => r.data),
 
   confirmEnRoute: (orderId: string) =>
     api.post(`/orders/${orderId}/confirm-en-route`).then((r) => r.data),
@@ -199,6 +209,46 @@ export const ordersApi = {
   reorderDriverStops: (phase: DriverRoutePhase, orderIds: string[]) =>
     api.put(`/orders/driver/${phase}-stops`, { orderIds }).then((r) => r.data),
 
+  /** Reys taxmini — EKRANDAGI tartib bo'yicha (`driver-route-plan.ts`). */
+  driverRoutePlan: (phase: DriverRoutePhase, orderIds: string[]) =>
+    api
+      .post(`/orders/driver/${phase}-stops/plan`, { orderIds })
+      .then((r) => r.data as RouteEstimate),
+
+  /** «Bugungi reys» — olib kelish va yetkazish bitta ro'yxatda (`DriverRouteService`). */
+  driverRoute: () => api.get('/orders/driver/route').then((r) => r.data as DriverRouteState),
+  setDriverRouteMode: (mode: DriverRouteMode) =>
+    api.put('/orders/driver/route/mode', { mode }).then((r) => r.data as DriverRouteState),
+  reorderDriverRoute: (order: string[]) =>
+    api.put('/orders/driver/route', { order }).then((r) => r.data as DriverRouteState),
+  optimizeDriverRoute: () =>
+    api
+      .post('/orders/driver/route/optimize')
+      .then((r) => r.data as DriverRouteState & { late?: unknown[] }),
+  driverMixedRoutePlan: (order: string[]) =>
+    api.post('/orders/driver/route/plan', { order }).then((r) => r.data as RouteEstimate),
+
+  /** Haydovchi SAFARI (`driver-trip.ts`): holat, to'xtash, sexga qaytish. */
+  driverTrip: () => api.get('/orders/driver/trip').then((r) => r.data as DriverTripView),
+  pauseDriverTrip: (reason: TripPauseReason, minutes: number) =>
+    api
+      .post('/orders/driver/trip/pause', { reason, minutes })
+      .then((r) => r.data as DriverTripView),
+  extendDriverTripPause: (minutes: number) =>
+    api
+      .post('/orders/driver/trip/pause/extend', { minutes })
+      .then((r) => r.data as DriverTripView),
+  resumeDriverTrip: () =>
+    api.post('/orders/driver/trip/resume').then((r) => r.data as DriverTripView),
+  returnToWorkshop: (reason?: TripReturnReason) =>
+    api.post('/orders/driver/trip/return', { reason }).then((r) => r.data as DriverTripView),
+  cancelReturnToWorkshop: () =>
+    api.post('/orders/driver/trip/return/cancel').then((r) => r.data as DriverTripView),
+  handoverAllPickups: () =>
+    api
+      .post('/orders/driver/pickups/handover-all')
+      .then((r) => r.data as { done: number[]; failed: { orderNumber: number; reason: string }[] }),
+
   optimizeDriverStops: (phase: DriverRoutePhase) =>
     api
       .post(`/orders/driver/${phase}-stops/optimize`)
@@ -212,6 +262,8 @@ export const ordersApi = {
               orderId: string;
               orderNumber: number;
               scheduledAt: string;
+              windowEnd?: string | null;
+              windowKind?: TimeWindowKind | null;
               etaAt: string;
             }[];
           },
@@ -443,7 +495,13 @@ export const ordersApi = {
 
   assignDeliveryDriver: (orderId: string, payload: AssignDeliveryPayload) => {
     const body: Record<string, unknown> = {
-      deliveryScheduledAt: fromDatetimeLocalValue(payload.deliveryScheduledAt),
+      ...(payload.deliveryWindow !== undefined
+        ? timeWindowFields('delivery', payload.deliveryWindow)
+        : {
+            deliveryScheduledAt: fromDatetimeLocalValue(
+              payload.deliveryScheduledAt,
+            ),
+          }),
       deliveryNotes: payload.deliveryNotes ?? undefined,
     };
     // Haydovchi maydoni faqat tanlangan bo'lsa yuboriladi — bo'sh bo'lsa yuborilmaydi,
@@ -776,6 +834,10 @@ export const ordersApi = {
     if (data.onSiteScheduledAt !== undefined) {
       payload.onSiteScheduledAt =
         fromDatetimeLocalValue(data.onSiteScheduledAt) || null;
+    }
+    // Uchala ustun birga (`time-window.ts`) — `null` vaqtni olib tashlaydi.
+    if (data.pickupWindow !== undefined) {
+      Object.assign(payload, timeWindowFields('pickup', data.pickupWindow));
     }
     if (
       data.discountEnabled !== undefined ||

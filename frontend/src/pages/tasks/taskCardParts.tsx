@@ -1,3 +1,4 @@
+import { assignSourceKey } from "@/modules/dispatch";
 import {
   useCallback,
   useState,
@@ -339,7 +340,7 @@ export function InfoRow({
 }: {
   label: string;
   value: React.ReactNode;
-  hint?: string;
+  hint?: React.ReactNode;
   icon?: LucideIcon;
   iconTone?: InfoIconTone;
 }) {
@@ -360,9 +361,9 @@ export function InfoRow({
         <p className="text-xs leading-snug text-muted-foreground">{label}</p>
         <div className="mt-0.5 text-sm font-medium leading-snug">{value}</div>
         {hint ? (
-          <p className="mt-1.5 text-xs leading-snug text-muted-foreground">
+          <div className="mt-1.5 text-xs leading-snug text-muted-foreground">
             {hint}
-          </p>
+          </div>
         ) : null}
       </div>
     </div>
@@ -1657,7 +1658,14 @@ export function DriverAssignmentHint({
       )}
     >
       <Icon className={cn("mt-0.5 size-4 shrink-0", icon)} />
-      <p className="font-medium leading-snug">{text}</p>
+      <p className="font-medium leading-snug">
+        {text}
+        {/* Kim bergani — «Qaytarish» shundan farq qiladi (dispetcher
+            biriktirganini faqat so'rov bilan). */}
+        {kind === "mine" && assignSourceKey(task.assignSource) ? (
+          <span className="font-normal opacity-80"> · {t(assignSourceKey(task.assignSource)!)}</span>
+        ) : null}
+      </p>
     </div>
   );
 }

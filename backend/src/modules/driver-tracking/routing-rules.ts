@@ -179,10 +179,57 @@ export function minutesCostMatrix(legs: RouteLeg[][]): number[][] {
   return legs.map((row) => row.map((leg) => leg.minutes));
 }
 
-/** Har manzilda turish (tushirish, to'lov) — keyingi manzilga vaqt shundan keyin. */
+/**
+ * Har manzilda turish (o'lchash, yuklash, to'lov) — korxonada tashrif
+ * ma'lumoti yetarli bo'lmaganda. Bo'lsa — `stopServiceMinutes`.
+ */
 export const STOP_SERVICE_MIN = 10;
-/** Kelishilgan vaqtdan shuncha kechikish — hali «ulgurdi». */
-export const ARRIVAL_GRACE_MIN = 30;
+/** Korxonaning o'z o'rtachasi uchun kamida shuncha tashrif. */
+export const STOP_SERVICE_MIN_SAMPLES = 5;
+const STOP_SERVICE_BOUNDS = { min: 3, max: 45 } as const;
+
+/**
+ * Bir manzilda turish — korxonaning HAQIQIY tashriflaridan (oxirgi 30 kun,
+ * `order_visits`: yetib kelgan → ketgan). Median — bitta uzoq qolgan
+ * tashrif (mijoz uyda yo'q edi) o'rtachani buzmasin. Kam namunada
+ * qotirilgan `STOP_SERVICE_MIN`: ikki tashrifdan «o'rtacha» aytish yolg'on.
+ */
+export function stopServiceMinutes(samples: number[]): {
+  minutes: number;
+  fromData: boolean;
+} {
+  const clean = samples
+    .filter((m) => Number.isFinite(m) && m > 0)
+    .sort((a, b) => a - b);
+  if (clean.length < STOP_SERVICE_MIN_SAMPLES) {
+    return { minutes: STOP_SERVICE_MIN, fromData: false };
+  }
+  const mid = clean.length >> 1;
+  const median =
+    clean.length % 2 ? clean[mid] : (clean[mid - 1] + clean[mid]) / 2;
+  return {
+    minutes: Math.min(
+      STOP_SERVICE_BOUNDS.max,
+      Math.max(STOP_SERVICE_BOUNDS.min, Math.round(median)),
+    ),
+    fromData: true,
+  };
+}
+/**
+ * Manzilning kelishilgan ORALIG'I — hozirdan daqiqa (`time-window.util.ts`):
+ * `open` — undan oldin borilmaydi (oraliq boshi; «kun davomida» va «… gacha»
+ * da o'tmishda, ya'ni cheklov yo'q), `close` — KECHIKISH CHEGARASI
+ * (`windowDeadline`: oraliq oxiri, aniq vaqtda muhlat bilan).
+ */
+export interface StopWindow {
+  open: number;
+  close: number;
+  /**
+   * Aniq vaqt — reja aynan shu daqiqaga qaratiladi. `close` dagi muhlat
+   * (30 daqiqa) favqulodda holat uchun, rejada ataylab sarflanmaydi.
+   */
+  exact?: boolean;
+}
 
 export interface TimedRoutePlan {
   /** Manzillar tartibi (indekslar). */
@@ -194,77 +241,197 @@ export interface TimedRoutePlan {
 }
 
 /**
- * Reys tartibi KELISHILGAN VAQT bilan. Mijozga «14:00 da boramiz» deyilgan
- * bo'lsa, faqat yo'l bo'yicha tartib uni 17:00 dagidan keyinga qo'yib
- * yuborardi. Qoida:
- *  - vaqti kelishilganlar o'z vaqti tartibida (bu mijoz bilan kelishuv);
- *  - vaqtsizlari ular orasiga eng arzon joyga — avval kechikadiganlar
- *    soni, keyin jami kechikish, keyin yo'l;
- *  - vaqtli manzil yo'q bo'lsa — oddiy eng qisqa yo'l (`optimizeVisitOrder`).
- * Erta yetib borishda kutish modellashtirilmaydi; `due` — hozirdan daqiqa
- * (o'tib ketgan vaqt manfiy), `null` — vaqt kelishilmagan.
+ * Berilgan TARTIB bo'yicha reysni yurib chiqadi: har manzilga yetib borish
+ * (hozirdan daqiqa), oraliq boshidan oldin kelinsa kutish, kechikkanlar.
+ * «Optimal tartib» ham, haydovchi ekranidagi taxminiy vaqtlar ham SHU
+ * hisobdan — ikkalasi bir xil raqam aytsin.
+ */
+export function simulateRoute(
+  cost: number[][],
+  startCost: number[] | null,
+  windows: (StopWindow | null)[],
+  order: number[],
+  /** Bitta raqam — hammasiga; massiv — har manzilning o'z turishi (aralash reys). */
+  serviceMin: number | number[] = STOP_SERVICE_MIN,
+): {
+  arrival: number[];
+  late: number[];
+  lateMin: number;
+  drift: number;
+  finish: number;
+} {
+  const arrival: number[] = new Array<number>(cost.length).fill(0);
+  let t = 0;
+  let prev: number | null = null;
+  let lateMin = 0;
+  let drift = 0;
+  const late: number[] = [];
+  for (const s of order) {
+    t += prev == null ? (startCost?.[s] ?? 0) : (cost[prev]?.[s] ?? 0);
+    const w = windows[s];
+    // Erta yetib borilsa — oraliq boshigacha kutiladi.
+    if (w && t < w.open) t = w.open;
+    arrival[s] = t;
+    if (w?.exact) drift += t - w.open;
+    if (w && t > w.close) {
+      late.push(s);
+      lateMin += t - w.close;
+    }
+    t += typeof serviceMin === 'number' ? serviceMin : (serviceMin[s] ?? STOP_SERVICE_MIN);
+    prev = s;
+  }
+  return { arrival, late, lateMin, drift, finish: t };
+}
+
+/**
+ * Reys tartibi KELISHILGAN ORALIQ bilan. Ilgari har vaqt NUQTA edi va
+ * vaqtlilar o'sha nuqta tartibida qotirilardi: «kun davomida» deyilgan
+ * (boshi yarim tun) manzil yonginada bo'lsa ham hamma vaqtlilardan oldin
+ * yoki keyin turar, «14–17» ga esa 10:00 da yuborilardi. Qoida:
+ *  - manzillar chegarasi (`close`) tartibida birma-bir ENG ARZON joyga
+ *    qo'yiladi — avval kechikadiganlar soni, keyin jami kechikish, keyin
+ *    aniq vaqtli manzillarda soatidan surilish, keyin reys tugash vaqti
+ *    (kutish ham, yo'l ham);
+ *  - oraliq boshidan oldin yetib borilsa — KUTILADI (mijoz «2 dan keyin»
+ *    degan), shuning uchun algoritm u yerga ertaroq bormaydi;
+ *  - vaqtsiz manzillar (`null`) oxirida, xuddi shu qoida bilan;
+ *  - hech kimda vaqt yo'q — oddiy eng qisqa yo'l (`optimizeVisitOrder`).
  */
 export function planTimedRoute(
   cost: number[][],
   startCost: number[] | null,
-  due: (number | null)[],
+  windows: (StopWindow | null)[],
+  serviceMin: number | number[] = STOP_SERVICE_MIN,
 ): TimedRoutePlan {
-  const n = cost.length;
-  const simulate = (order: number[]) => {
-    const arrival: number[] = new Array<number>(n).fill(0);
-    let t = 0;
-    let prev: number | null = null;
-    for (const s of order) {
-      t += prev == null ? (startCost?.[s] ?? 0) : (cost[prev]?.[s] ?? 0);
-      arrival[s] = t;
-      t += STOP_SERVICE_MIN;
-      prev = s;
-    }
-    let lateMin = 0;
-    const late = order.filter((s) => {
-      const d = due[s];
-      if (d == null || arrival[s] <= d + ARRIVAL_GRACE_MIN) return false;
-      lateMin += arrival[s] - (d + ARRIVAL_GRACE_MIN);
-      return true;
-    });
-    return {
-      arrival,
-      late,
-      lateMin,
-      travel: t - order.length * STOP_SERVICE_MIN,
-    };
-  };
+  const simulate = (order: number[]) =>
+    simulateRoute(cost, startCost, windows, order, serviceMin);
 
-  const timed = due
-    .map((d, i) => ({ d, i }))
-    .filter((x): x is { d: number; i: number } => x.d != null)
-    .sort((a, b) => a.d - b.d || (startCost?.[a.i] ?? 0) - (startCost?.[b.i] ?? 0))
+  if (windows.every((w) => w == null)) {
+    const order = optimizeVisitOrder(cost, startCost);
+    const { arrival, late } = simulate(order);
+    return { order, arrival, late };
+  }
+
+  // Tor chegaralisi birinchi joylashadi — keng oraliq («kun davomida»)
+  // va vaqtsizlar keyin, qolgan bo'shliqlarga eng arzon joyga.
+  const queue = windows
+    .map((w, i) => ({ i, close: w?.close ?? Infinity }))
+    .sort((a, b) => a.close - b.close || (startCost?.[a.i] ?? 0) - (startCost?.[b.i] ?? 0))
     .map((x) => x.i);
 
-  let order: number[];
-  if (timed.length === 0) {
-    order = optimizeVisitOrder(cost, startCost);
-  } else {
-    order = timed;
-    for (let u = 0; u < n; u++) {
-      if (due[u] != null) continue;
-      // Solishtirish: kechikadiganlar soni → jami kechikish → yo'l.
-      let best: number[] | null = null;
-      let bestKey = [Infinity, Infinity, Infinity];
-      for (let p = 0; p <= order.length; p++) {
-        const cand = [...order.slice(0, p), u, ...order.slice(p)];
-        const r = simulate(cand);
-        const key = [r.late.length, r.lateMin, r.travel];
-        const better =
-          key[0] - bestKey[0] || key[1] - bestKey[1] || key[2] - bestKey[2];
-        if (better < 0) {
-          best = cand;
-          bestKey = key;
-        }
+  let order: number[] = [];
+  for (const u of queue) {
+    let best: number[] = [...order, u];
+    let bestKey = [Infinity, Infinity, Infinity, Infinity];
+    for (let p = 0; p <= order.length; p++) {
+      const cand = [...order.slice(0, p), u, ...order.slice(p)];
+      const r = simulate(cand);
+      const key = [r.late.length, r.lateMin, r.drift, r.finish];
+      const better =
+        key[0] - bestKey[0] ||
+        key[1] - bestKey[1] ||
+        key[2] - bestKey[2] ||
+        key[3] - bestKey[3];
+      if (better < 0) {
+        best = cand;
+        bestKey = key;
       }
-      order = best!;
     }
+    order = best;
   }
   const { arrival, late } = simulate(order);
   return { order, arrival, late };
+}
+
+/** Joriy tartib tizim tavsiyasidan qanchalik yomon. */
+export interface RouteGain {
+  /** Tavsiya SEZILARLI yaxshiroq — haydovchiga aytishga arziydi. */
+  better: boolean;
+  kmSaved: number;
+  minutesSaved: number;
+  lateFewer: number;
+  /** Kelishilgan vaqtdan jami kechikish qancha kamayadi (daqiqa). */
+  lateMinutesSaved: number;
+}
+
+/**
+ * Shundan kichik farq «bir xil» — haydovchini bekorga bezovta qilmaymiz
+ * (0,6 km uchun «eng qulayi emas» deyish shovqin edi).
+ */
+export const ROUTE_GAIN_MIN_KM = 2;
+export const ROUTE_GAIN_MIN_MINUTES = 10;
+
+/**
+ * Haydovchi ekranidagi tartib ↔ «Optimal tartib» tavsiyasi. Avval
+ * kechikish: kechikadigan mijozlar soni, keyin jami kechikish daqiqasi
+ * (soni bir xil bo'lsa ham mijozga bir soat kech borish muhim). Tavsiya
+ * kechikishni ko'paytirsa hech qachon «yaxshiroq» emas (evristika qo'lda
+ * qo'yilgan tartibdan yomonroq chiqishi mumkin). Arzimas farq — «bir xil».
+ */
+export function routeGain(
+  current: { km: number; finish: number; late: number; lateMin?: number },
+  recommended: { km: number; finish: number; late: number; lateMin?: number },
+): RouteGain {
+  const lateFewer = current.late - recommended.late;
+  const lateMinutesSaved = Math.round((current.lateMin ?? 0) - (recommended.lateMin ?? 0));
+  const kmSaved = Math.round((current.km - recommended.km) * 10) / 10;
+  const minutesSaved = Math.round(current.finish - recommended.finish);
+  const notWorseOnLate = lateFewer > 0 || (lateFewer === 0 && lateMinutesSaved > -ROUTE_GAIN_MIN_MINUTES);
+  const better =
+    lateFewer > 0 ||
+    (lateFewer === 0 && lateMinutesSaved >= ROUTE_GAIN_MIN_MINUTES) ||
+    (notWorseOnLate &&
+      (kmSaved >= ROUTE_GAIN_MIN_KM || minutesSaved >= ROUTE_GAIN_MIN_MINUTES) &&
+      kmSaved > -ROUTE_GAIN_MIN_KM &&
+      minutesSaved > -ROUTE_GAIN_MIN_MINUTES);
+  return {
+    better,
+    kmSaved: Math.max(0, kmSaved),
+    minutesSaved: Math.max(0, minutesSaved),
+    lateFewer: Math.max(0, lateFewer),
+    lateMinutesSaved: Math.max(0, lateMinutesSaved),
+  };
+}
+
+/**
+ * Reys GURUHLAR ketma-ketligida («Avval yetkazish» / «Avval olib kelish»):
+ * har guruh o'z ichida `planTimedRoute` bilan, keyingisi oldingisining
+ * OXIRGI manzilidan va o'sha paytdan boshlanadi. Bitta guruh (yoki
+ * «Aralash») — oddiy `planTimedRoute`. Bo'sh guruhlar o'tkazib yuboriladi.
+ */
+export function planGroupedRoute(
+  cost: number[][],
+  startCost: number[] | null,
+  windows: (StopWindow | null)[],
+  serviceMin: number | number[],
+  groups: number[][],
+): TimedRoutePlan {
+  const svc = (i: number) =>
+    typeof serviceMin === 'number' ? serviceMin : (serviceMin[i] ?? STOP_SERVICE_MIN);
+  const order: number[] = [];
+  let t = 0;
+  let prev: number | null = null;
+  for (const g of groups) {
+    if (g.length === 0) continue;
+    const subCost = g.map((a) => g.map((b) => cost[a]?.[b] ?? 0));
+    const subStart =
+      prev == null
+        ? startCost
+          ? g.map((i) => startCost[i] ?? 0)
+          : null
+        : g.map((i) => cost[prev!]?.[i] ?? 0);
+    const offset = t;
+    const subWindows = g.map((i) => {
+      const w = windows[i];
+      return w ? { ...w, open: w.open - offset, close: w.close - offset } : null;
+    });
+    const subSvc = g.map(svc);
+    const sub = planTimedRoute(subCost, subStart, subWindows, subSvc);
+    const sim = simulateRoute(subCost, subStart, subWindows, sub.order, subSvc);
+    for (const k of sub.order) order.push(g[k]);
+    t += sim.finish;
+    prev = g[sub.order[sub.order.length - 1]];
+  }
+  const sim = simulateRoute(cost, startCost, windows, order, serviceMin);
+  return { order, arrival: sim.arrival, late: sim.late };
 }

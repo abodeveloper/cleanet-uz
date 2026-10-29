@@ -119,6 +119,8 @@ export function clearedOutboundDispatchFields(): Partial<Order> {
     workshopDispatchDriverById: null,
     deliveryEnRouteAt: null,
     deliveryScheduledAt: null,
+    deliveryWindowEnd: null,
+    deliveryWindowKind: null,
     deliveryStopRank: null,
   };
 }

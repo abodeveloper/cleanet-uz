@@ -6,6 +6,10 @@ const TYPE_EMOJI: Record<string, string> = {
   // Yangi buyurtma
   order_created: '📋',
   order_claimed: '✅',
+  delivery_pool_open: '📦',
+  driver_return_request: '↩️',
+  order_transfer_request: '🔁',
+  order_transfer_answered: '🔁',
   express_waiting: '⚡',
   urgent_waiting: '⚠️',
   order_marked_urgent: '⚠️',
@@ -23,6 +27,7 @@ const TYPE_EMOJI: Record<string, string> = {
   logistics_stuck_handover: '⏳',
   logistics_signal_lost: '📡',
   logistics_missing_coords: '📍',
+  logistics_pause_overrun: '⏸️',
   logistics_visit_mismatch: '📍',
   urgent_stuck_wash: '⚠️',
   urgent_stuck_pack: '⚠️',

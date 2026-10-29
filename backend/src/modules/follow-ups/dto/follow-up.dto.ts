@@ -3,6 +3,7 @@ import {
   IsBoolean,
   IsDateString,
   IsEnum,
+  IsIn,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -16,6 +17,10 @@ import {
   ApiPropertyOptional,
   IntersectionType,
 } from '@nestjs/swagger';
+import {
+  TIME_WINDOW_KINDS,
+  type TimeWindowKind,
+} from '../../../common/utils/time-window.util';
 import { SearchPaginationQueryDto } from '../../../common/dto/search-query.dto';
 import { DateRangeQueryDto } from '../../../common/dto/date-range-query.dto';
 import {
@@ -159,6 +164,29 @@ export class HandleOperatorCallDto {
   @IsOptional()
   @IsDateString()
   pickupScheduledAt?: string;
+
+  @ApiPropertyOptional({
+    nullable: false,
+    description: 'Kelishilgan oraliq OXIRI (ISO) — `time-window.util.ts`',
+  })
+  @ValidateIf(
+    (dto: HandleOperatorCallDto) => dto.outcome === OperatorCallOutcome.ORDER,
+  )
+  @IsOptional()
+  @IsDateString()
+  pickupWindowEnd?: string;
+
+  @ApiPropertyOptional({
+    enum: TIME_WINDOW_KINDS,
+    nullable: false,
+    description: 'exact | range | until | day; bo‘sh = aniq vaqt',
+  })
+  @ValidateIf(
+    (dto: HandleOperatorCallDto) => dto.outcome === OperatorCallOutcome.ORDER,
+  )
+  @IsOptional()
+  @IsIn(TIME_WINDOW_KINDS)
+  pickupWindowKind?: TimeWindowKind;
 
   @ApiPropertyOptional({ description: 'Joyida yuvuvchi uchun izoh' })
   @ValidateIf(

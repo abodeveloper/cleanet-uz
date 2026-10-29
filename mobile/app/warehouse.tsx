@@ -1,4 +1,13 @@
 import { useRouter } from "expo-router";
+import { TimeWindowField } from "~/features/orders/TimeWindowField";
+import {
+  defaultTimeWindowDraft,
+  orderTimeWindow,
+  retrievalDayDraft,
+  timeWindowDraftError,
+  timeWindowDraftOf,
+  type TimeWindowDraft,
+} from "@/modules/orders/utils/time-window";
 import {
   Archive,
   MapPin,
@@ -203,7 +212,9 @@ function WarehouseCard({ order }: { order: WarehouseOrder }) {
   const [reason, setReason] = useState("");
   const [expectedAt, setExpectedAt] = useState("");
   const [driverId, setDriverId] = useState("");
-  const [scheduledAt, setScheduledAt] = useState("");
+  const [deliveryWindow, setDeliveryWindow] = useState<TimeWindowDraft>(() =>
+    defaultTimeWindowDraft(),
+  );
   const [deliveryNotes, setDeliveryNotes] = useState("");
 
   useEffect(() => {
@@ -216,10 +227,13 @@ function WarehouseCard({ order }: { order: WarehouseOrder }) {
     setDriverId(order.deliveryDriverId ?? "");
     // Rejalashtirishda maydon TAXMIN bilan to'ldiriladi — operator mijoz
     // bilan aynan shu sana haqida gaplashadi (majburiy emas).
-    setScheduledAt(
-      toDatetimeLocalValue(
-        order.deliveryScheduledAt ?? order.expectedRetrievalAt ?? null,
-      ),
+    // Taxmin SANA — «shu kuni, kun davomida» (web bilan bir xil qoida).
+    setDeliveryWindow(
+      timeWindowDraftOf(orderTimeWindow(order, "delivery")) ??
+        (order.expectedRetrievalAt
+          ? retrievalDayDraft(order.expectedRetrievalAt)
+          : null) ??
+        defaultTimeWindowDraft(),
     );
     setDeliveryNotes("");
   }, [sheet, order]);
@@ -457,10 +471,11 @@ function WarehouseCard({ order }: { order: WarehouseOrder }) {
         subtitle={t("tasks.warehouse.scheduleHint")}
         scrollable
       >
-        <DatetimeField
+        <TimeWindowField
           label={t("tasks.operator.scheduleLabel")}
-          value={scheduledAt}
-          onChange={setScheduledAt}
+          value={deliveryWindow}
+          optional={false}
+          onChange={(next) => next && setDeliveryWindow(next)}
         />
         <Select
           label={t("common.fields.driver")}
@@ -485,13 +500,12 @@ function WarehouseCard({ order }: { order: WarehouseOrder }) {
           fullWidth
           haptic="success"
           loading={assignDelivery.isPending}
-          disabled={!scheduledAt}
+          disabled={!!timeWindowDraftError(deliveryWindow)}
           onPress={() =>
             assignDelivery.mutate(
               {
                 deliveryDriverId: driverId || undefined,
-                deliveryScheduledAt:
-                  fromDatetimeLocalValue(scheduledAt) ?? undefined,
+                deliveryWindow,
                 deliveryNotes: deliveryNotes.trim() || undefined,
                 toastIntent: "schedule",
               },

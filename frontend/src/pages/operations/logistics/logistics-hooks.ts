@@ -1,5 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+  cardTimeWindow,
+  describeTimeWindow,
+} from "@/modules/orders/utils/time-window";
+import {
   attentionCardNote,
   attentionText,
   driverPresenceLabel,
@@ -39,7 +43,10 @@ export function useWhen() {
     }
     if (o.scheduledAt) {
       return {
-        text: formatDateTime(o.scheduledAt),
+        // Oraliq so'z bilan — «Bugun, kun davomida» soxta «00:00» emas.
+        text:
+          describeTimeWindow(t, cardTimeWindow(o)) ??
+          formatDateTime(o.scheduledAt),
         tone: o.urgency === "today" ? ("warn" as const) : ("muted" as const),
       };
     }
@@ -60,6 +67,47 @@ export function usePresenceText() {
     const p = driverPresenceLabel(d);
     return t(p.key, { time: p.time ? formatTimeOf(p.time) : "" });
   };
+}
+
+/**
+ * Haydovchining berib bo'ladigan HAMMA buyurtmasini boshqasiga (mashina
+ * buzildi, haydovchi ishni davom ettira olmaydi). Har biri ODDIY tayinlash
+ * yo'lidan — qoida va jurnal bir xil; biri yiqilsa qolganlari to'xtamaydi.
+ */
+export function useHandOffAll(onDone?: () => void) {
+  const queryClient = useQueryClient();
+  const { t } = useTranslation();
+  return useMutation({
+    mutationFn: async ({ orders, driverId }: { orders: LogisticsOrderCard[]; driverId: string }) => {
+      const failed: { orderNumber: number; reason: string }[] = [];
+      let done = 0;
+      for (const o of orders) {
+        try {
+          await (o.phase === "pickup"
+            ? ordersApi.assignPickupDriver(o.id, driverId)
+            : ordersApi.assignDeliveryDriver(o.id, { deliveryDriverId: driverId }));
+          done += 1;
+        } catch (err) {
+          const reason =
+            (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+            (err as Error).message;
+          failed.push({ orderNumber: o.orderNumber, reason: String(reason) });
+        }
+      }
+      return { done, failed };
+    },
+    onSuccess: ({ done, failed }) => {
+      queryClient.invalidateQueries({ queryKey: ["operations"] });
+      queryClient.invalidateQueries({ queryKey: ["orders"] });
+      queryClient.invalidateQueries({ queryKey: ["driver-tracking"] });
+      if (done) appToast.success(`${L}.handOff.done`, { count: done });
+      for (const f of failed) {
+        appToast.error(t(`${L}.handOff.failed`, { number: f.orderNumber, reason: f.reason }));
+      }
+      onDone?.();
+    },
+    onError: appToast.fromError,
+  });
 }
 
 /** Haydovchini tayinlash yoki almashtirish — sahifadagi yagona yo'l. */
@@ -91,8 +139,24 @@ export function useAssignDriver(onDone?: () => void) {
  * narsa aytmaydi — u «Ishi» ustunida allaqachon ko'rinadi.
  */
 export function useDriverSubline() {
+  const { t } = useTranslation();
   const presenceText = usePresenceText();
+  const duration = useDuration();
   return (d: LogisticsDriver): string => {
+    // To'xtash — hozirgi holat, mashina nomidan muhimroq: dispetcher «nega
+    // joyida turibdi?» deb so'ramasin.
+    if (d.pause) {
+      const reason = t(`tasks.driver.trip.reason.${d.pause.reason}`);
+      const left = d.pause.plannedMinutes - d.pause.elapsed;
+      return left >= 0
+        ? t(`${D}.drivers.paused`, { reason, time: duration(Math.max(1, left)) })
+        : t(`${D}.drivers.pausedOver`, { reason, time: duration(-left) });
+    }
+    if (d.returning) {
+      return d.returning.reason
+        ? t(`${D}.drivers.returningTo`, { reason: t(`tasks.driver.trip.returnReasons.${d.returning.reason}`) })
+        : t(`${D}.drivers.returningToPlain`);
+    }
     if (d.vehicle?.name) return d.vehicle.name;
     if (d.presence !== "working" || d.presenceSource === "attendance") return presenceText(d);
     return "";

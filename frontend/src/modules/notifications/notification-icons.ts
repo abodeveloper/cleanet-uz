@@ -41,6 +41,7 @@ import {
   Sparkles,
   Truck,
   Undo2,
+  Repeat,
   UserCheck,
   UserPlus,
   Wallet,
@@ -89,6 +90,10 @@ export const CATEGORY_TONE: Record<NotificationCategory, NotificationTone> = {
 const TYPE_ICON: Record<string, LucideIcon> = {
   // Yangi buyurtma
   order_created: ClipboardList,
+  delivery_pool_open: Package,
+  driver_return_request: Undo2,
+  order_transfer_request: Repeat,
+  order_transfer_answered: Repeat,
   order_claimed: PackageCheck,
   express_waiting: Zap,
   urgent_waiting: AlertTriangle,
@@ -110,6 +115,7 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   logistics_stuck_handover: AlarmClock,
   logistics_signal_lost: Radio,
   logistics_missing_coords: MapPin,
+  logistics_pause_overrun: PauseCircle,
   logistics_visit_mismatch: MapPin,
   // Olib kelish
   pickup_driver_assigned: Truck,
@@ -320,6 +326,7 @@ const TYPE_TONE: Partial<Record<string, NotificationTone>> = {
   logistics_stuck_handover: 'warning',
   logistics_signal_lost: 'warning',
   logistics_missing_coords: 'warning',
+  logistics_pause_overrun: 'warning',
   logistics_visit_mismatch: 'warning',
   pickup_reminder: 'warning',
   on_site_reminder: 'warning',
@@ -400,6 +407,10 @@ const MSG_TONE: Partial<Record<string, NotificationTone>> = {
   onsite_unassigned: 'warning',
   delivery_unassigned: 'warning',
   pickup_released: 'warning',
+  delivery_released: 'warning',
+  driver_return_request: 'warning',
+  order_transfer_rejected: 'warning',
+  order_transfer_expired: 'warning',
   onsite_released: 'warning',
   order_closed_debt: 'warning',
 };

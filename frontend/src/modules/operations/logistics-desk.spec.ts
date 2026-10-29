@@ -6,10 +6,11 @@ import type {
   LogisticsDriver,
   LogisticsOrderCard,
 } from './api/operations.api';
-import { driverRoute } from './logistics-board';
+import { canHandOff, driverRoute } from './logistics-board';
 import {
   deskAttention,
   deskRows,
+  deskStateLabel,
   driverDeskState,
   driverSideIssue,
   offDuty,
@@ -105,6 +106,20 @@ describe('haydovchi holati — bitta jumla', () => {
     const d = driver('d1', [order('o1')], { presence: 'off' });
     expect(driverDeskState(d, [], NOW)).toMatchObject({ key: 'off', tone: 'warn', order: null });
     expect(driverDeskState(driver('d2', [], { presence: 'left' }), [], NOW).key).toBe('left');
+  });
+
+  it('ish hali boshlanmagan — «kelmagan» emas, kulrang «hali kelmagan · ish 09:00 da»', () => {
+    const d = driver('d1', [order('o1')], {
+      presence: 'off',
+      away: false,
+      startsAt: '2026-10-27T04:00:00.000Z',
+    });
+    const state = driverDeskState(d, [], NOW);
+    expect(state).toMatchObject({ key: 'notYet', tone: 'off', order: null });
+    const t = (k: string, p?: Record<string, string | number>) => (p ? `${k}|${p.time}` : k);
+    expect(deskStateLabel(t, state)).toBe('operations.logistics.desk.state.notYetAt|09:00');
+    // Eski server (`away` yo'q) — avvalgidek «kelmagan».
+    expect(driverDeskState(driver('d2', [order('o2')], { presence: 'off' }), [], NOW).key).toBe('off');
   });
 
   it('muammo bo‘lsa nuqta rangi muammoniki', () => {
@@ -207,5 +222,18 @@ describe('qizil nuqtaning sababi', () => {
     const absent: LogisticsAttentionItem[] = [{ kind: 'absent_holds', severity: 'bad', driverId: 'd1' }];
     const off = driver('d1', [order('o3')], { presence: 'off' });
     expect(driverSideIssue(off, driverDeskState(off, absent, NOW), absent)).toBeNull();
+  });
+});
+
+describe('hammasini boshqasiga berish — nima o‘tadi', () => {
+  const o = (phase: 'pickup' | 'delivery', step: string) =>
+    ({ phase, step, orphan: false, driverId: 'd1' }) as never;
+  it('tayinlangan va gilami hali mijozdagi «Yo‘lda» o‘tadi, mashinadagi qoladi', () => {
+    expect(canHandOff(o('pickup', 'assigned'))).toBe(true);
+    expect(canHandOff(o('delivery', 'assigned'))).toBe(true);
+    expect(canHandOff(o('pickup', 'en_route'))).toBe(true);
+    expect(canHandOff(o('pickup', 'in_van'))).toBe(false);
+    expect(canHandOff(o('delivery', 'in_van'))).toBe(false);
+    expect(canHandOff(o('delivery', 'en_route'))).toBe(false);
   });
 });

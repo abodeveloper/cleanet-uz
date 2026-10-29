@@ -156,4 +156,10 @@ describe('logistika — tayinlash va dalil himoyasi', () => {
     expect(visit).toContain('c.location_unverified_by_id IS NULL');
     expect(visit).not.toContain('COALESCE(o.service_location_lat');
   });
+
+  it('«Yo‘lda» buyurtma boshqa haydovchiga berilsa — u o‘zi «Yo‘ldaman» bosadi', () => {
+    const fn = between(intake, 'async assignDriver(', 'async updateIntakeLocation(');
+    expect(fn).toMatch(/IN_TRANSIT &&\s*order\.driverId !== previousDriverId/);
+    expect(fn).toContain('order.pickupEnRouteAt = null');
+  });
 });

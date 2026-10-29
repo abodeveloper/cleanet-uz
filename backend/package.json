@@ -35,6 +35,8 @@
     "db:seed-avatars": "SEED_DATA=false ts-node scripts/seed-demo-avatars.ts",
     "db:seed-attendance": "SEED_DATA=false ts-node scripts/seed-demo-attendance.ts",
     "db:seed-logistics": "SEED_DATA=false ts-node scripts/seed-demo-logistics.ts",
+    "db:seed-driver-windows": "SEED_DATA=false ts-node scripts/seed-demo-driver-windows.ts",
+    "db:seed-fresh-day": "SEED_DATA=false ts-node scripts/seed-demo-fresh-day.ts",
     "tracker:simulate": "ts-node scripts/tracker-simulate.ts",
     "face:models": "node scripts/fetch-face-models.mjs"
   },

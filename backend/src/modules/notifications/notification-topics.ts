@@ -15,6 +15,8 @@ export type NotificationTopicKey =
   | 'delivery'
   /** Logistika taxtasi «Diqqat» — yangi buyurtmadan ALOHIDA sozlanadi. */
   | 'logistics'
+  /** Haydovchilar o'rtasida buyurtma berish va qaytarish so'rovlari. */
+  | 'driver_transfer'
   | 'payments'
   | 'warehouse'
   | 'promise'
@@ -240,6 +242,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         when: 'Gilam qo‘lida, lekin GPS signali yo‘qolganda',
       },
       {
+        id: 'logistics_pause_overrun',
+        text: 'Haydovchi to‘xtashdan qaytmadi',
+        who: 'Operator, menejer va rahbar',
+        when: 'Aytgan to‘xtash vaqtidan 15 daqiqa o‘tib ham yo‘lga tushmasa',
+      },
+      {
         id: 'logistics_missing_coords',
         text: 'Mijozda xarita nuqtasi yo‘q',
         who: 'Operator, menejer va rahbar',
@@ -457,6 +465,18 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         when: "Yetkazish boshqa haydovchiga o'tkazilganda yoki bo'shatilganda",
       },
       {
+        id: 'delivery_pool_open',
+        text: 'Yetkazish navbatida yangi buyurtma',
+        who: 'Bugun ishdagi haydovchilar',
+        when: 'Yetkazish haydovchisiz rejalashtirilganda yoki haydovchi uni qaytarganda',
+      },
+      {
+        id: 'delivery_released',
+        text: 'Haydovchi yetkazishdan voz kechdi',
+        who: 'Operator va rahbar',
+        when: 'Haydovchi o‘zi olgan yetkazishni qaytarganda',
+      },
+      {
         id: 'delivery_rescheduled',
         text: "Yetkazish vaqti o'zgardi",
         who: 'Tayinlangan haydovchi',
@@ -509,6 +529,31 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         text: 'Sexdan berish yoki olish bekor qilindi',
         who: 'Ikkinchi tomon',
         when: 'Bir tomon o‘z tasdig‘ini bekor qilganda yoki haydovchi olmaganini bildirganda',
+      },
+    ],
+  },
+  {
+    key: 'driver_transfer',
+    audience: 'staff',
+    channels: STAFF_CHANNELS,
+    examples: [
+      {
+        id: 'order_transfer_request',
+        text: 'Hamkasbingiz sizga buyurtma bermoqchi',
+        who: 'Buyurtma taklif qilingan haydovchi',
+        when: 'Haydovchi o‘z buyurtmasini boshqa haydovchiga berishni so‘raganda',
+      },
+      {
+        id: 'order_transfer_rejected',
+        text: 'Hamkasbingiz buyurtmani olmadi',
+        who: 'Buyurtmani bermoqchi bo‘lgan haydovchi',
+        when: 'Taklif rad etilganda yoki 15 daqiqada javob bo‘lmaganda',
+      },
+      {
+        id: 'driver_return_request',
+        text: 'Haydovchi biriktirilgan buyurtmani qaytarmoqchi',
+        who: 'Operator, menejer va rahbar',
+        when: 'Dispetcher biriktirgan buyurtmani haydovchi qaytarishni so‘raganda',
       },
     ],
   },
@@ -1392,6 +1437,11 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
 // har doim ko'rsatiladigan fallback (pastdagi resolver default=true beradi).
 export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   // Kalit — HODISA turi (`event.activityType`), xabar kaliti emas.
+  delivery_pool_open: 'delivery',
+  // Taqsimlash (to'g'ridan-to'g'ri yetkaziladi, hodisa emas).
+  driver_return_request: 'driver_transfer',
+  order_transfer_request: 'driver_transfer',
+  order_transfer_answered: 'driver_transfer',
   order_item_lost: 'item_removed',
   order_item_not_arrived: 'item_removed',
   order_item_extra_arrived: 'item_removed',
@@ -1443,6 +1493,7 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   logistics_stuck_handover: 'logistics',
   logistics_signal_lost: 'logistics',
   logistics_missing_coords: 'logistics',
+  logistics_pause_overrun: 'logistics',
   logistics_visit_mismatch: 'logistics',
 
   pickup_driver_assigned: 'pickup',

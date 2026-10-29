@@ -20,7 +20,7 @@ import { useThemeColors } from '~/theme/ThemeProvider';
  * bo'lsa o'sha ochiladi) beriladi. `canOpenURL` ATAYLAB yo'q: iOS'da u
  * `LSApplicationQueriesSchemes` ro'yxatisiz doim `false` qaytaradi.
  */
-function openRoute(lat: number, lng: number, app: NavigationApp) {
+export function openRoute(lat: number, lng: number, app: NavigationApp) {
   const web = buildRouteLink(lat, lng, app);
   const native = buildNavigatorAppLink(lat, lng, app);
   if (!native) {

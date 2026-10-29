@@ -210,6 +210,10 @@ beforeAll(async () => {
   const attendanceStub = {
     assertCanStartWork: () => Promise.resolve(undefined),
   } as never;
+  const tripStub = {
+    ensureStarted: () => Promise.resolve(undefined),
+    endIfVanEmpty: () => Promise.resolve(undefined),
+  } as never;
 
   // Joyida yuvish — bu to'plamda sinalmaydi, lekin OrdersService uni
   // haydovchi ro'yxatida chaqiradi, shuning uchun haqiqiy nusxa beriladi.
@@ -251,6 +255,8 @@ beforeAll(async () => {
     attendanceStub,
     // Reys tartibi bu to'plamda chaqirilmaydi.
     {} as never,
+    // Haydovchi safari — o'z spec'i bor (`trip-rules.spec.ts`).
+    tripStub,
   );
 
   workshop = new OrderWorkshopService(

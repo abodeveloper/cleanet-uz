@@ -18,6 +18,7 @@ import {
   canMoveTo,
   deskAttention,
   deskRows,
+  deskStateLabel,
   driverLoad,
   driverPresenceLabel,
   driverSideIssue,
@@ -149,7 +150,7 @@ function StateText({
     <View className="flex-1 gap-0.5">
       <Text variant="body" numberOfLines={2}>
         <Text variant="bodyStrong" tone={state.tone === 'off' ? 'muted' : 'default'}>
-          {t(`${D}.state.${state.key}`)}
+          {deskStateLabel(t, state)}
         </Text>
         {o && state.key !== 'waiting' ? (
           <Text tone="muted">{` · #${o.orderNumber} ${o.customerName}`}</Text>

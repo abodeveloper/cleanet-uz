@@ -1,4 +1,5 @@
 import { useState, useMemo, type ReactNode } from "react";
+import { HintTooltip } from "@/components/common/HintTooltip";
 import {
   Check,
   Inbox,
@@ -839,21 +840,23 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
               return (
                 <div className="flex items-center gap-1.5">
                   {canAddDefect ? (
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant={hasEvidence ? "secondary" : "outline"}
-                      className="size-8"
-                      onClick={() => openEvidence(item)}
-                      disabled={setPickupEvidence.isPending}
-                      aria-label={
-                        hasEvidence
-                          ? t("orderDetail.correction.editDefect")
-                          : t("tasks.driver.addDefect")
-                      }
-                    >
-                      <Camera className="size-3.5" />
-                    </Button>
+                    <HintTooltip label={hasEvidence ? t("orderDetail.correction.editDefect") : t("tasks.driver.addDefect")}>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant={hasEvidence ? "secondary" : "outline"}
+                        className="size-8"
+                        onClick={() => openEvidence(item)}
+                        disabled={setPickupEvidence.isPending}
+                        aria-label={
+                          hasEvidence
+                            ? t("orderDetail.correction.editDefect")
+                            : t("tasks.driver.addDefect")
+                        }
+                      >
+                        <Camera className="size-3.5" />
+                      </Button>
+                    </HintTooltip>
                   ) : null}
                   {canReportMissing ? (
                     <Button

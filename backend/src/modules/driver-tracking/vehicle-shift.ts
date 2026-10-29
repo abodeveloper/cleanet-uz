@@ -1,3 +1,4 @@
+import { endTripForDay } from '../orders/trip-state.query';
 import { IsNull, type EntityManager } from 'typeorm';
 import { User } from '../../entities/user.entity';
 import { VehicleAssignment } from '../../entities/vehicle-assignment.entity';
@@ -38,6 +39,10 @@ export async function closeOpenVehicleShift(
   /** «Topshirish» da — topshirish joyi (iz, `ShiftEnd`). */
   end: ShiftEnd | null = null,
 ): Promise<boolean> {
+  // Ishni tugatdi («Ishdan ketdim» / «Topshirish») — safar ham yopiladi va
+  // bugun qayta tiklanmaydi. «Kechasi haydovchida qoladi» mashinada ham:
+  // mashina uyda, lekin ish kuni tugagan.
+  await endTripForDay(m, companyId, driverId, mode === 'dayEnd' ? 'checkout' : 'released');
   if (mode === 'dayEnd') {
     const open = await m.findOne(VehicleAssignment, {
       where: { companyId, driverId, endedAt: IsNull() },

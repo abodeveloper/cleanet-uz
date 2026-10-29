@@ -1,5 +1,6 @@
 import type { HealthRules } from '../common/settings/health-rules';
 import type { StoredVehicleRules } from '../common/settings/vehicle-rules';
+import type { StoredDispatchRules } from '../common/settings/dispatch-rules';
 import type { ContactLinks } from '../common/settings/contact-links';
 import type { CustomerBotSettings } from '../common/settings/customer-bot';
 import {
@@ -526,6 +527,19 @@ export class Company {
     default: () => "'{}'::jsonb",
   })
   vehicleRules: StoredVehicleRules;
+
+  /**
+   * Buyurtmalarni haydovchilarga taqsimlash (`dispatch-rules.ts`): usul
+   * (qo'lda / tavsiya / avtomatik), ishlash soatlari va bir haydovchidagi
+   * ochiq buyurtmalar chegarasi. Bo'sh = qo'lda (bugungi xatti-harakat).
+   */
+  @Column({
+    name: 'dispatch_rules',
+    type: 'jsonb',
+    nullable: false,
+    default: () => "'{}'::jsonb",
+  })
+  dispatchRules: StoredDispatchRules;
 
   /**
    * Qadoqlash javoni sxemasi: `{ "mode": "grid", "rows": 3, "columns": 4 }`

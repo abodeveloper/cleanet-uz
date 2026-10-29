@@ -330,6 +330,8 @@ export class FollowUpsService {
             notes: dto.notes,
             driverNote: dto.driverNote,
             pickupScheduledAt: dto.pickupScheduledAt,
+            pickupWindowEnd: dto.pickupWindowEnd,
+            pickupWindowKind: dto.pickupWindowKind,
             onSiteNote: dto.onSiteNote,
             onSiteScheduledAt: dto.onSiteScheduledAt,
             // Joyida yuvishda tur yo'q — `create` uni baribir tashlaydi,

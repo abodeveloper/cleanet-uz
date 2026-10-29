@@ -7,8 +7,11 @@ import {
   OrderLogisticsMode,
 } from '../../common/enums';
 import {
+  DRIVER_ABSENT_AFTER_MINUTES,
   driverPresence,
   driverTaskStep,
+  driverWorkStartMinute,
+  isAwayFromWork,
   isLate,
   isOnHand,
   legacyStage,
@@ -169,6 +172,22 @@ describe('driverPresence — taxmin emas, fakt', () => {
     expect(driverPresence(left).presence).toBe('left');
     expect(driverPresence({ ...left, onHand: 1 }).presence).toBe('working');
   });
+  it("davomatsiz: «Ishdan ketdim» / mashinani topshirgan — ketdi, keyin ish boshlasa yana ishda", () => {
+    const ended = new Date('2026-10-22T13:00:00Z');
+    const base = {
+      ...none,
+      activityToday: true,
+      lastActivityAt: new Date('2026-10-22T12:00:00Z'),
+      dayEndedAt: ended,
+    };
+    expect(driverPresence(base)).toEqual({ presence: 'left', source: 'trip' });
+    // Boshqa mashina olgan — ishda (mashina almashtirishda safar ham yopiladi).
+    expect(driverPresence({ ...base, vehicleOpen: true }).presence).toBe('working');
+    // Ketgandan keyin yana amal qilgan — qaytib keldi.
+    expect(
+      driverPresence({ ...base, lastActivityAt: new Date('2026-10-22T14:00:00Z') }).presence,
+    ).toBe('working');
+  });
 });
 
 describe("logisticsAttention — amal ro'yxati", () => {
@@ -207,6 +226,7 @@ describe("logisticsAttention — amal ro'yxati", () => {
     name: 'Bekzod',
     phone: '+998',
     presence: 'working' as const,
+    away: false,
     lastSeenAt: null,
     orders: [],
     ...over,
@@ -299,6 +319,7 @@ describe("logisticsAttention — amal ro'yxati", () => {
       drivers: [
         driver({
           presence: 'off',
+          away: true,
           orders: [
             order(3, { step: 'assigned' }),
             order(4, { step: 'assigned' }),
@@ -308,6 +329,62 @@ describe("logisticsAttention — amal ro'yxati", () => {
     });
     expect(r).toHaveLength(1);
     expect(r[0]).toMatchObject({ kind: 'absent_holds', orderNumbers: [3, 4] });
+  });
+
+  it('ish boshlanmasdan «ishda yo\'q» muammo emas — faqat bir soatdan keyin', () => {
+    const startsAt = new Date('2026-10-29T09:00:00+05:00');
+    const at = (hhmm: string) => new Date(`2026-10-29T${hhmm}:00+05:00`);
+    expect(isAwayFromWork('off', at('07:30'), startsAt)).toBe(false);
+    expect(isAwayFromWork('off', at('09:59'), startsAt)).toBe(false);
+    expect(isAwayFromWork('off', at('10:00'), startsAt)).toBe(true);
+    expect(isAwayFromWork('left', at('07:30'), startsAt)).toBe(true);
+    expect(isAwayFromWork('working', at('12:00'), startsAt)).toBe(false);
+    expect(
+      DRIVER_ABSENT_AFTER_MINUTES,
+    ).toBe(60);
+    const quiet = logisticsAttention({
+      now,
+      limits,
+      queue: [],
+      drivers: [
+        driver({ presence: 'off', away: false, orders: [order(3, { step: 'assigned' })] }),
+      ],
+    });
+    expect(quiet.some((i) => i.kind === 'absent_holds')).toBe(false);
+  });
+
+  it('qaytarish so\'rovi — faqat buyurtma hali o\'sha haydovchida va qo\'lga olinmagan bo\'lsa', () => {
+    const req = (over: Record<string, unknown> = {}) => ({
+      id: 'r1',
+      orderId: 'o3',
+      leg: 'pickup',
+      driverId: 'd1',
+      reason: 'van_full',
+      note: null,
+      createdAt: ago(20),
+      ...over,
+    });
+    const run = (orders: ReturnType<typeof order>[], r = req()) =>
+      logisticsAttention({ now, limits, queue: [], drivers: [driver({ orders })], returnRequests: [r] });
+    const open = run([order(3, { step: 'assigned' })]);
+    expect(open).toEqual([
+      expect.objectContaining({
+        kind: 'return_request',
+        requestId: 'r1',
+        orderNumber: 3,
+        returnReason: 'van_full',
+        minutes: 20,
+      }),
+    ]);
+    // Yo'lga chiqqan — so'rov eskirgan.
+    expect(run([order(3, { step: 'en_route', since: ago(5) })]).some((i) => i.kind === 'return_request')).toBe(false);
+    // Boshqa haydovchiga o'tgan.
+    expect(run([order(3, { step: 'assigned' })], req({ driverId: 'd2' }))).toEqual([]);
+  });
+
+  it('ish boshlanishi — davomat jadvalidan, bo\'lmasa taqsimlash soatidan', () => {
+    expect(driverWorkStartMinute({ attendanceStart: 8 * 60, dispatchFrom: '09:00' })).toBe(480);
+    expect(driverWorkStartMinute({ attendanceStart: null, dispatchFrom: '09:30' })).toBe(570);
   });
 
   it("chegaradan oldin band yo'q; qabul kutish va signal chegarasi sozlamadan", () => {
@@ -339,6 +416,32 @@ describe("logisticsAttention — amal ro'yxati", () => {
       ],
     });
     expect(r.map((x) => x.kind)).toEqual(['stuck_handover', 'signal_lost']);
+  });
+
+  it('to‘xtash: rejada — jim, rejadan oshsa «qaytmadi» va oddiy signallar qaytadi', () => {
+    const onRoad = [order(6, { step: 'en_route', since: ago(200) })];
+    const quiet = logisticsAttention({
+      now,
+      limits,
+      queue: [],
+      drivers: [driver({ lastSeenAt: ago(40), paused: true, orders: onRoad })],
+    });
+    expect(quiet.map((x) => x.kind)).toEqual([]);
+    const over = logisticsAttention({
+      now,
+      limits,
+      queue: [],
+      drivers: [
+        driver({
+          lastSeenAt: ago(40),
+          pauseOverrun: { reason: 'fuel', plannedMinutes: 15, elapsed: 40 },
+          orders: onRoad,
+        }),
+      ],
+    });
+    expect(over.map((x) => x.kind)).toEqual(['stuck_en_route', 'signal_lost', 'pause_overrun']);
+    const item = over.find((x) => x.kind === 'pause_overrun')!;
+    expect(item).toMatchObject({ minutes: 40, plannedMinutes: 15, pauseReason: 'fuel' });
   });
 
   it('faqat sexga topshirilgan buyurtma bo‘lsa «signal yo‘q» emas — kuzatuv to‘xtagan', () => {

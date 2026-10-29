@@ -1,4 +1,5 @@
 import { api } from '@/api';
+import { timeWindowFields } from '@/modules/orders/utils/time-window';
 import { buildDiscountPayload } from '@/modules/orders/lib/discount-payload';
 import { fromDatetimeLocalValue } from '@/lib/format-date';
 import type { OperatorCallFormData } from '../schemas/operator-call.schema';
@@ -94,8 +95,16 @@ export const followUpsApi = {
       if (data.fulfillmentMode === 'workshop' && data.pickupMode === 'driver') {
         payload.driverId = data.driverId || undefined;
         payload.driverNote = data.driverNote?.trim() || undefined;
-        payload.pickupScheduledAt =
-          fromDatetimeLocalValue(data.pickupScheduledAt) || undefined;
+        // Oraliq (`time-window.ts`); eski mijoz maydoni zaxira.
+        Object.assign(
+          payload,
+          data.pickupWindow
+            ? timeWindowFields('pickup', data.pickupWindow)
+            : {
+                pickupScheduledAt:
+                  fromDatetimeLocalValue(data.pickupScheduledAt) || undefined,
+              },
+        );
       }
       if (data.fulfillmentMode === 'workshop' && data.deliveryMode === 'driver') {
         const deliveryDriverId =

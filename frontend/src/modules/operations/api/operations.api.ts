@@ -1,3 +1,4 @@
+import type { TimeWindowKind } from '@/modules/orders/utils/time-window';
 import { api } from '@/api';
 import type { BoardVisit } from '@/modules/driver-tracking/utils/order-visit';
 
@@ -17,6 +18,9 @@ export type LogisticsOrderCard = {
   address: string | null;
   addressDetails?: string | null;
   scheduledAt: string | null;
+  /** Kelishilgan oraliq oxiri va turi (`time-window.ts`). */
+  windowEnd?: string | null;
+  windowKind?: TimeWindowKind | null;
   phase: 'pickup' | 'delivery';
   /** Eski uch bosqich — yangi ekran `step` ni o'qiydi. */
   stage: 'pool' | 'assigned' | 'en_route';
@@ -35,6 +39,17 @@ export type LogisticsOrderCard = {
   visit?: BoardVisit | null;
   /** Haydovchi reysidagi o'rni (eski serverda yo'q). */
   stopRank?: number | null;
+  /** Kim bergan: dispetcher / tizim / haydovchi o'zi. */
+  assignSource?: 'manual' | 'auto' | 'claim' | null;
+  /** Navbatda: avtomatik taqsimlash nega bera olmadi. */
+  dispatchBlock?: string | null;
+  /** Navbatda: bugun haydovchi qaytargan — kim va nega (eski serverda yo'q). */
+  returned?: {
+    driverName: string | null;
+    reason: string | null;
+    note: string | null;
+    at: string;
+  } | null;
 };
 
 export type LogisticsStep =
@@ -53,7 +68,9 @@ export type LogisticsAttentionKind =
   | 'stuck_in_van'
   | 'stuck_handover'
   | 'signal_lost'
-  | 'missing_coords';
+  | 'pause_overrun'
+  | 'missing_coords'
+  | 'return_request';
 
 export type LogisticsAttentionItem = {
   kind: LogisticsAttentionKind;
@@ -68,10 +85,16 @@ export type LogisticsAttentionItem = {
   driverPhone?: string;
   minutes?: number;
   orderNumbers?: number[];
+  plannedMinutes?: number;
+  pauseReason?: string;
+  /** `return_request`: so'rov va haydovchi aytgan sabab. */
+  requestId?: string;
+  returnReason?: string | null;
+  returnNote?: string | null;
 };
 
 export type DriverPresence = 'working' | 'left' | 'off';
-export type DriverPresenceSource = 'attendance' | 'vehicle' | 'activity' | 'orders';
+export type DriverPresenceSource = 'attendance' | 'vehicle' | 'activity' | 'orders' | 'trip';
 
 export type LogisticsDriverSteps = {
   pickupAssigned: number;
@@ -94,6 +117,13 @@ export type LogisticsDriver = {
   presenceSource: DriverPresenceSource | null;
   checkedInAt: string | null;
   checkedOutAt: string | null;
+  /** Bugun ishga kutilgan payt (eski serverda yo'q). */
+  startsAt?: string;
+  /**
+   * Ketgan yoki ish boshlanib bir soatda kelmagan. `false` + `off` — hali
+   * «kelmagan» emas, «hali kelmagan» (ish boshlanmagan). Eski serverda yo'q.
+   */
+  away?: boolean;
   vehicle: { id: string; name: string; plateNumber: string | null } | null;
   steps: LogisticsDriverSteps;
   /** Bugungi oxirgi joy — telefon yoki mashina trackeri (eng yangisi). */
@@ -108,6 +138,15 @@ export type LogisticsDriver = {
   /** Gilam qo'lida (mashinada / yo'lda) bo'lgan buyurtmalar. */
   onHand: number;
   status: 'idle' | 'busy';
+  /** Safardagi ochiq to'xtash (eski serverda yo'q). `overrun` — rejadan oshdi. */
+  pause?: {
+    reason: string;
+    plannedMinutes: number;
+    elapsed: number;
+    status: 'active' | 'overrun';
+  } | null;
+  /** Sexga qaytyapti (eski serverda yo'q). */
+  returning?: { reason: string | null; at: string } | null;
   totalActive: number;
   overdue: number;
   pickup: {

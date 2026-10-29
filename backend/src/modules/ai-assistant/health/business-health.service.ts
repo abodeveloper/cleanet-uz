@@ -951,19 +951,25 @@ export class BusinessHealthService {
 
   /**
    * Haydovchi mijozga KELISHILGAN vaqtda bordimi: olib ketishda «Mashinaga
-   * oldim», yetkazishda «Yetkazildi» payti. Soati yo'q (yarim tun) reja —
-   * faqat sana kelishilgan, vaqt bilan solishtirilmaydi.
+   * oldim», yetkazishda «Yetkazildi» payti. Solishtirish oraliq OXIRI bilan
+   * (`time-window.util.ts`): «14:00–17:00» ga 16:30 da borgan kechikmagan.
+   * Aniq vaqtda oxir = boshi. Turi yo'q, soati 00:00 eski reja — faqat sana
+   * kelishilgan, solishtirilmaydi.
    */
   private async driverPunctuality(c: string, rules: HealthRules) {
     const rows: Record<string, string>[] = await this.db.query(
       `WITH v AS (
-         SELECT driver_id AS d, pickup_scheduled_at AS s, pickup_in_van_at AS a
+         SELECT driver_id AS d, pickup_scheduled_at AS s,
+                COALESCE(pickup_window_end, pickup_scheduled_at) AS e,
+                pickup_window_kind AS k, pickup_in_van_at AS a
            FROM orders
           WHERE company_id = $1 AND driver_id IS NOT NULL
             AND pickup_in_van_at IS NOT NULL
             AND pickup_scheduled_at >= now() - make_interval(days => ${STAFF_WINDOW_DAYS})
          UNION ALL
-         SELECT delivery_driver_id, delivery_scheduled_at, delivered_at
+         SELECT delivery_driver_id, delivery_scheduled_at,
+                COALESCE(delivery_window_end, delivery_scheduled_at),
+                delivery_window_kind, delivered_at
            FROM orders
           WHERE company_id = $1 AND delivery_driver_id IS NOT NULL
             AND delivered_at IS NOT NULL
@@ -971,13 +977,14 @@ export class BusinessHealthService {
        )
        SELECT u.full_name AS name, COUNT(*) AS scheduled,
               COUNT(*) FILTER (
-                WHERE v.a > v.s + make_interval(mins => ${DRIVER_LATE_GRACE_MINUTES})
+                WHERE v.a > v.e + make_interval(mins => ${DRIVER_LATE_GRACE_MINUTES})
               ) AS late,
-              COALESCE(AVG(EXTRACT(EPOCH FROM v.a - v.s) / 60) FILTER (
-                WHERE v.a > v.s + make_interval(mins => ${DRIVER_LATE_GRACE_MINUTES})
+              COALESCE(AVG(EXTRACT(EPOCH FROM v.a - v.e) / 60) FILTER (
+                WHERE v.a > v.e + make_interval(mins => ${DRIVER_LATE_GRACE_MINUTES})
               ), 0) AS avg_late
          FROM v JOIN users u ON u.id = v.d
-        WHERE to_char(v.s AT TIME ZONE 'Asia/Tashkent', 'HH24:MI') <> '00:00'
+        WHERE v.k IS NOT NULL
+           OR to_char(v.s AT TIME ZONE 'Asia/Tashkent', 'HH24:MI') <> '00:00'
         GROUP BY u.id, u.full_name`,
       [c],
     );

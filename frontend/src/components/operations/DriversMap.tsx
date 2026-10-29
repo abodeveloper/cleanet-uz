@@ -1,4 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import {
+  cardTimeWindow,
+  timeWindowClock,
+} from "@/modules/orders/utils/time-window";
 import { Link, useSearchParams } from "react-router-dom";
 import { Car, MapPin, Phone, Route, X } from "lucide-react";
 import {
@@ -327,7 +331,9 @@ export function DriversMap() {
                   o.customerName,
                   o.scheduledAt
                     ? t("driverTracking.scheduledAt", {
-                        time: timeFmt.format(new Date(o.scheduledAt)),
+                        time:
+                          timeWindowClock(t, cardTimeWindow(o)) ??
+                          timeFmt.format(new Date(o.scheduledAt)),
                       })
                     : null,
                 ],
@@ -1078,7 +1084,9 @@ function PoolCard({
           {order.scheduledAt ? (
             <span className="ml-auto text-xs tabular-nums text-muted-foreground">
               {t("driverTracking.scheduledAt", {
-                time: timeFmt.format(new Date(order.scheduledAt)),
+                time:
+                  timeWindowClock(t, cardTimeWindow(order)) ??
+                  timeFmt.format(new Date(order.scheduledAt)),
               })}
             </span>
           ) : null}

@@ -28,6 +28,8 @@ import { Badge } from "@/components/ui/badge";
 import { hasMapCoordinates, parseMapCoordinate } from "@/lib/map-utils";
 import { LogisticsModeSegment } from "@/components/orders/LogisticsModeSegment";
 import { OrderRequestReference } from "@/components/orders/OrderRequestReference";
+import { TimeWindowField } from "@/components/orders/TimeWindowField";
+import { requestWhenDraft } from "@/modules/orders/utils/time-window";
 import { useOrderRequest } from "@/modules/order-requests";
 import {
   FormInput,
@@ -174,10 +176,16 @@ export function CreateOrderPage() {
     control: form.control,
     name: "onSiteScheduledAt",
   });
-  const pickupScheduledAt = useWatch({
+  const pickupWindow = useWatch({
     control: form.control,
-    name: "pickupScheduledAt",
+    name: "pickupWindow",
   });
+  // Botdagi «Bugun / Ertaga» — «kun davomida» taklifi (operator o'zgartiradi).
+  useEffect(() => {
+    if (!botRequest || form.getValues("pickupWindow")) return;
+    const draft = requestWhenDraft(botRequest.preferredWhen, botRequest.createdAt);
+    if (draft) form.setValue("pickupWindow", draft);
+  }, [botRequest, form]);
   const followUpScheduledAt = useWatch({
     control: form.control,
     name: "followUpScheduledAt",
@@ -994,28 +1002,20 @@ export function CreateOrderPage() {
                         </div>
                         {pickupMode === "driver" ? (
                           <>
-                            <div className="grid gap-4 sm:grid-cols-2">
-                              <FormSearchableSelect<OperatorCallFormData>
-                                name="driverId"
-                                label={t("createOrder.fields.pickupDriver")}
-                                options={drivers}
-                              />
-                              <div>
-                                <label className="mb-1 block text-sm font-medium">
-                                  {t("createOrder.fields.pickupScheduledAt")}
-                                </label>
-                                <Input
-                                  type="datetime-local"
-                                  value={pickupScheduledAt}
-                                  onChange={(e) =>
-                                    form.setValue(
-                                      "pickupScheduledAt",
-                                      e.target.value,
-                                    )
-                                  }
-                                />
-                              </div>
-                            </div>
+                            <FormSearchableSelect<OperatorCallFormData>
+                              name="driverId"
+                              label={t("createOrder.fields.pickupDriver")}
+                              options={drivers}
+                            />
+                            <TimeWindowField
+                              label={t("createOrder.fields.pickupScheduledAt")}
+                              value={pickupWindow ?? null}
+                              onChange={(value) =>
+                                form.setValue("pickupWindow", value, {
+                                  shouldDirty: true,
+                                })
+                              }
+                            />
                             <FormTextarea<OperatorCallFormData>
                               name="driverNote"
                               label={t("createOrder.fields.driverNote")}

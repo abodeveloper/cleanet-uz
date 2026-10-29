@@ -1,3 +1,5 @@
+import { findActiveStopRow, findActiveStopRows } from './active-stop.query';
+import { sameSpot } from './same-spot';
 import {
   resolvePriceRules,
   unconditionalOverrides,
@@ -900,6 +902,22 @@ export class OrderSupportService {
    * Tranzaksiya ICHIDA chaqiriladi: haydovchi bo'yicha qulf ikki bir
    * vaqtdagi bosish ikkita faol manzil yaratmasin.
    */
+  /**
+   * Haydovchining hozirgi FAOL manzili (yo'lda): olib kelishda «Yo'lda»
+   * (mashinaga hali olinmagan), yetkazishda yo'lga chiqilgan (topshirilmagan
+   * va qaytarilmagan). To'siq ham, haydovchi ekrani ham SHU so'rovdan —
+   * ekran tugmani bosishdan OLDIN «Avval #152 ni yetkazing» deydi.
+   */
+  async findActiveStop(
+    manager: EntityManager,
+    companyId: string,
+    driverId: string,
+    excludeOrderId: string | null = null,
+  ): Promise<{ orderId: string; orderNumber: number; leg: 'pickup' | 'delivery' } | null> {
+    return findActiveStopRow(manager, companyId, driverId, excludeOrderId);
+  }
+
+
   async assertNoOtherActiveStop(
     manager: EntityManager,
     companyId: string,
@@ -909,21 +927,30 @@ export class OrderSupportService {
     await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
       `active-stop:${driverId}`,
     ]);
-    const rows: { order_number: number }[] = await manager.query(
-      `SELECT order_number FROM orders
-        WHERE company_id = $1 AND id <> $2 AND fulfillment_mode = 'workshop'
-          AND (
-            (driver_id = $3 AND status = 'in_transit' AND pickup_in_van_at IS NULL)
-            OR (delivery_driver_id = $3 AND status = 'out_for_delivery'
-                AND delivered_at IS NULL AND return_handed_at IS NULL)
-          )
-        ORDER BY order_number
-        LIMIT 1`,
-      [companyId, orderId, driverId],
-    );
-    if (rows[0]) {
+    const actives = await findActiveStopRows(manager, companyId, driverId, orderId);
+    // Bitta tashrif: o'sha joydagi ikkinchi ish (tozasini topshirib, kirini
+    // olish) to'silmaydi — haydovchi allaqachon shu eshik oldida.
+    let active: (typeof actives)[number] | null = actives[0] ?? null;
+    if (actives.length) {
+      const target: { lat: number | null; lng: number | null }[] = await manager.query(
+        `SELECT COALESCE(o.service_location_lat, c.location_lat)::float AS lat,
+                COALESCE(o.service_location_lng, c.location_lng)::float AS lng
+           FROM orders o LEFT JOIN customers c ON c.id = o.customer_id
+          WHERE o.company_id = $1 AND o.id = $2`,
+        [companyId, orderId],
+      );
+      if (actives.every((x) => sameSpot(x, target[0]))) active = null;
+    }
+    if (active) {
+      // QAYSI bo'limda ekanini aytamiz: qoida olib kelish va yetkazishni
+      // birga sanaydi, haydovchi esa odatda shu paytdagi bo'limning
+      // «Yo'lda»siga qaraydi va u yerda 0 ni ko'rib, xabarni xato deb
+      // o'ylardi (#152 yetkazishda yo'lda, «Olib kelish → Yo'lda» bo'sh edi).
+      const n = active.orderNumber;
       throw new BadRequestException(
-        `Sizda «Yo‘lda» turgan buyurtma bor — #${rows[0].order_number}. Avval uni yakunlang yoki «Yo‘lda»ni bekor qiling`,
+        active.leg === 'delivery'
+          ? `Siz hozir #${n} ni yetkazyapsiz («Yetkazib berish → Yo‘lda»). Bir vaqtda bitta mijozga yo‘lga chiqiladi — avval uni yetkazing yoki o‘sha yerda «Yo‘lda»ni bekor qiling`
+          : `Siz hozir #${n} ni olib kelishga yo‘ldasiz («Olib kelish → Yo‘lda»). Bir vaqtda bitta mijozga yo‘lga chiqiladi — avval uni mashinaga oling yoki o‘sha yerda «Yo‘lda»ni bekor qiling`,
       );
     }
   }

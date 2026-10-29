@@ -47,7 +47,7 @@ export type { SelectOption } from './Select';
 
 export { Sheet } from './Sheet';
 export { ConfirmSheet } from './ConfirmSheet';
-export { DateField, DateLocalField, DatetimeField } from './DatetimeField';
+export { DateField, DateLocalField, DatetimeField, TimeField } from './DatetimeField';
 
 export {
   ActionRow,

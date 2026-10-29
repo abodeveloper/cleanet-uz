@@ -7,7 +7,9 @@
  *
  * Tartib ro'yxat so'rovi (`order-query.service.ts`, `pickupStage ===
  * 'assigned'`) bilan BIR XIL: rank → navbat (shoshilinch → tezkor →
- * standart) → kelishilgan vaqt → yaratilgan. Aks holda «yuqoriga» tugmasi
+ * standart) → kelishilgan oraliq OXIRI (eng shoshilinch chegara; «kun
+ * davomida» boshi yarim tun bo'lgani uchun boshi bo'yicha u har doim
+ * birinchi chiqardi) → yaratilgan. Aks holda «yuqoriga» tugmasi
  * ekranda ko'rinmagan qo'shnisi bilan almashardi.
  */
 import { queueRank, type QueueRankInput } from '../../common/utils/order-queue-rank.util';
@@ -17,6 +19,8 @@ export interface PickupStopRow extends QueueRankInput {
   id: string;
   pickupStopRank: number | null;
   pickupScheduledAt: Date | null;
+  /** Oraliq oxiri — tartib KECHIKISH CHEGARASI bo'yicha (`time-window.util.ts`). */
+  pickupWindowEnd?: Date | null;
   createdAt: Date;
 }
 
@@ -28,7 +32,8 @@ export function sortPickupStops<T extends PickupStopRow>(rows: T[]): T[] {
       effectiveDeliveryStopRank(a.pickupStopRank) -
         effectiveDeliveryStopRank(b.pickupStopRank) ||
       queueRank(a) - queueRank(b) ||
-      time(a.pickupScheduledAt) - time(b.pickupScheduledAt) ||
+      time(a.pickupWindowEnd ?? a.pickupScheduledAt) -
+        time(b.pickupWindowEnd ?? b.pickupScheduledAt) ||
       new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
   );
 }

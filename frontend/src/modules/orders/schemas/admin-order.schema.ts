@@ -1,3 +1,4 @@
+import type { TimeWindowDraft } from '../utils/time-window';
 import { z } from 'zod';
 import {
   ORDER_TYPE_VALUES,
@@ -72,6 +73,8 @@ export const updateOrderAdminSchema = z
      * yagona vaqt tashrif, muddat esa uning ko'zgusi.
      */
     onSiteScheduledAt: z.string(),
+    /** Sexda: olib kelish uchun kelishilgan ORALIQ (`time-window.ts`). */
+    pickupWindow: z.custom<TimeWindowDraft | null>(),
     discountEnabled: z.boolean(),
     servicePriceEnabled: z.boolean(),
     discountPercent: z.string(),

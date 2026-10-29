@@ -1,4 +1,15 @@
 import { Injectable } from '@nestjs/common';
+import {
+  effectiveAssignSource,
+  resolveDispatchRules,
+  type AssignSource,
+} from '../../common/settings/dispatch-rules';
+import {
+  orderWindow,
+  windowDeadline,
+  windowWire,
+  type TimeWindowKind,
+} from '../../common/utils/time-window.util';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, In, IsNull, Repository } from 'typeorm';
 import {
@@ -16,8 +27,11 @@ import { DriverLocationPoint } from '../../entities/driver-location-point.entity
 import {
   addDays,
   atMinuteOf,
+  resolveAttendanceRules,
+  resolveSchedule,
   workDateOf,
 } from '../../common/settings/attendance-rules';
+import { openPausesForCompany, returningTripsForCompany } from '../orders/trip-state.query';
 import { elapsedMinutesSince } from '../../common/utils/stage-timing.util';
 import {
   compareByQueueOrder,
@@ -33,6 +47,7 @@ import { Company } from '../../entities/company.entity';
 import { AttendanceRecord } from '../../entities/attendance-record.entity';
 import { VehicleAssignment } from '../../entities/vehicle-assignment.entity';
 import { OrderVisit } from '../../entities/order-visit.entity';
+import { OrderReturnRequest } from '../../entities/order-return-request.entity';
 import {
   boardVisit,
   visitArrivedAt,
@@ -41,6 +56,8 @@ import {
 import {
   driverPresence,
   driverTaskStep,
+  driverWorkStartMinute,
+  isAwayFromWork,
   isLate,
   isOnHand,
   legacyStage,
@@ -82,11 +99,11 @@ export class OperationsService {
       this.userRepo.find({
         where: { companyId, role: UserRole.DRIVER, isActive: true },
         order: { fullName: 'ASC' },
-        select: ['id', 'fullName', 'phone', 'isActive', 'avatarUrl'],
+        select: ['id', 'fullName', 'phone', 'isActive', 'avatarUrl', 'attendanceSchedule'],
       }),
       this.orderRepo.manager.findOne(Company, {
         where: { id: companyId },
-        select: ['id', 'attendanceEnabled', 'timingRules'],
+        select: ['id', 'attendanceEnabled', 'attendanceRules', 'timingRules', 'dispatchRules'],
       }),
       this.orderRepo
         .createQueryBuilder('order')
@@ -129,6 +146,22 @@ export class OperationsService {
     ]);
 
     const attendanceEnabled = company?.attendanceEnabled === true;
+    const attendanceRules = attendanceEnabled
+      ? resolveAttendanceRules(company?.attendanceRules)
+      : null;
+    const dispatchFrom = resolveDispatchRules(company?.dispatchRules).from;
+    // Haydovchi bugun qachon ishga kutiladi — «hali kelmagan» va «kelmadi»
+    // shu vaqtdan ajraladi (`isAwayFromWork`).
+    const startsAtOf = (d: (typeof drivers)[number]) =>
+      atMinuteOf(
+        workDate,
+        driverWorkStartMinute({
+          attendanceStart: attendanceRules
+            ? resolveSchedule(attendanceRules, d.attendanceSchedule).workStart
+            : null,
+          dispatchFrom,
+        }),
+      );
     const timings = resolveAllTimings(company?.timingRules);
     const limits: LogisticsLimits = {
       inVanMinutes: timings[COMPANY_TIMINGS.LOGISTICS_IN_VAN_MINUTES],
@@ -138,7 +171,7 @@ export class OperationsService {
     };
     const driverIds = drivers.map((d) => d.id);
     const dayStart = atMinuteOf(workDate, 0);
-    const [records, shifts, activity, phonePoints, done] = await Promise.all([
+    const [records, shifts, activity, phonePoints, done, dayEnded] = await Promise.all([
       attendanceEnabled && driverIds.length
         ? this.orderRepo.manager.find(AttendanceRecord, {
             where: { companyId, workDate, userId: In(driverIds) },
@@ -165,6 +198,7 @@ export class OperationsService {
             .getMany()
         : Promise.resolve([] as DriverLocationPoint[]),
       this.driverDoneToday(companyId, dayStart),
+      this.driverDayEnded(companyId, dayStart, driverIds),
     ]);
     const phoneBy = new Map(phonePoints.map((p) => [p.userId, p]));
     const recordBy = new Map(records.map((r) => [r.userId, r]));
@@ -194,6 +228,9 @@ export class OperationsService {
       address: string | null;
       addressDetails: string | null;
       scheduledAt: string | null;
+      /** Kelishilgan oraliq oxiri va turi — `time-window.util.ts`. */
+      windowEnd: string | null;
+      windowKind: TimeWindowKind | null;
       deadlineAt: string | null;
       phase: 'pickup' | 'delivery';
       /** Haydovchi ekranidagi qadam — yangi mijozlar shuni o'qiydi. */
@@ -218,6 +255,21 @@ export class OperationsService {
       visit: BoardVisit | null;
       /** Haydovchi reysidagi o'rni (o'zi qo'ygan yoki «Optimal tartib»). */
       stopRank: number | null;
+      /** Kim bergan: dispetcher / tizim / haydovchi o'zi (`AssignSource`). */
+      assignSource: AssignSource | null;
+      /** Navbatda: avtomatik taqsimlash nega bera olmadi (`DispatchBlock`). */
+      dispatchBlock: string | null;
+      /**
+       * Navbatdagi buyurtmani bugun haydovchi QAYTARGAN — kim va nega
+       * («Bekzod qaytardi: mashina to'la»). Dispetcher kimga berishni shundan
+       * biladi (o'sha odamga qayta bermaydi).
+       */
+      returned?: {
+        driverName: string | null;
+        reason: string | null;
+        note: string | null;
+        at: string;
+      } | null;
     };
 
     const toCard = (
@@ -225,12 +277,16 @@ export class OperationsService {
       task: DriverTaskStep,
       orphan: boolean,
     ): OrderCard => {
-      const scheduled =
-        task.phase === 'pickup' ? o.pickupScheduledAt : o.deliveryScheduledAt;
+      const window = orderWindow(o, task.phase);
+      const scheduled = window.at;
+      // Kechikish — oraliq OXIRIDAN (`time-window.util.ts`): «kun davomida»
+      // deyilgan olib kelish ertalab «kechikkan» bo'lib chiqmasin. Vaqti
+      // kelishilmagan yetkazishda — mijozga va'da.
       const deadline =
-        task.phase === 'pickup'
-          ? scheduled
-          : effectiveDeadline(o.deliveryScheduledAt, o.promisedAt);
+        windowDeadline(window) ??
+        (task.phase === 'delivery'
+          ? effectiveDeadline(null, o.promisedAt)
+          : null);
       return {
         id: o.id,
         orderNumber: o.orderNumber,
@@ -244,6 +300,7 @@ export class OperationsService {
         address: o.customer?.address ?? null,
         addressDetails: o.customer?.addressDetails ?? null,
         scheduledAt: scheduled ? scheduled.toISOString() : null,
+        ...windowWire(window),
         deadlineAt: deadline ? deadline.toISOString() : null,
         phase: task.phase,
         step: task.step,
@@ -260,6 +317,11 @@ export class OperationsService {
         visit: visitBy.get(`${o.id}:${task.phase}`) ?? null,
         stopRank:
           (task.phase === 'pickup' ? o.pickupStopRank : o.deliveryStopRank) ?? null,
+        assignSource: effectiveAssignSource(
+          task.driverId,
+          task.phase === 'pickup' ? o.pickupAssignSource : o.deliveryAssignSource,
+        ),
+        dispatchBlock: task.step === 'pool' ? (o.dispatchBlock ?? null) : null,
       };
     };
 
@@ -322,7 +384,11 @@ export class OperationsService {
         vehicleOpen: !!shift,
         activityToday: activity.has(d.id),
         onHand,
+        dayEndedAt: dayEnded.get(d.id) ?? null,
+        lastActivityAt: activity.get(d.id) ?? null,
       });
+      const startsAt = startsAtOf(d);
+      const away = isAwayFromWork(presence, now, startsAt);
       const steps = {
         pickupAssigned: count(list, 'pickup', 'assigned'),
         pickupEnRoute: count(list, 'pickup', 'en_route'),
@@ -359,8 +425,15 @@ export class OperationsService {
         avatarUrl: d.avatarUrl ?? null,
         presence,
         presenceSource: source,
+        /** Bugun ishga kutilgan payt — «hali kelmagan · ish 09:00 da». */
+        startsAt: startsAt.toISOString(),
+        /** Ketgan yoki ish boshlanib bir soatda kelmagan. */
+        away,
         checkedInAt: record?.checkInAt?.toISOString() ?? null,
-        checkedOutAt: record?.checkOutAt?.toISOString() ?? null,
+        checkedOutAt:
+          (record?.checkOutAt ??
+            (source === 'trip' ? (dayEnded.get(d.id) ?? null) : null)
+          )?.toISOString() ?? null,
         vehicle: shift?.vehicle
           ? {
               id: shift.vehicle.id,
@@ -474,6 +547,32 @@ export class OperationsService {
       hasCoords: c.customerLat != null && c.customerLng != null,
       arrived: arrivedKeys.has(`${c.id}:${c.phase}`),
     });
+    // Ochiq to'xtashlar: rejada — jim, rejadan oshgan — signal.
+    const pauses = await openPausesForCompany(this.orderRepo.manager, companyId, now);
+    const returning = await returningTripsForCompany(this.orderRepo.manager, companyId, now);
+    const [returnRequests, returnedToday] = await Promise.all([
+      this.orderRepo.manager.find(OrderReturnRequest, {
+        where: { companyId, resolvedAt: IsNull() },
+        order: { createdAt: 'ASC' },
+      }),
+      this.returnedToday(
+        companyId,
+        dayStart,
+        [...queue.pickup, ...queue.delivery].map((c) => c.id),
+      ),
+    ]);
+    const nameOf = new Map(drivers.map((d) => [d.id, d.fullName]));
+    for (const c of [...queue.pickup, ...queue.delivery]) {
+      const r = returnedToday.get(`${c.id}:${c.phase}`);
+      if (r) {
+        c.returned = {
+          driverName: nameOf.get(r.driver_id) ?? null,
+          reason: r.reason,
+          note: r.note,
+          at: new Date(r.created_at).toISOString(),
+        };
+      }
+    }
     const attention = logisticsAttention({
       now,
       limits,
@@ -483,9 +582,14 @@ export class OperationsService {
         name: d.workerName,
         phone: d.phone,
         presence: d.presence,
+        away: d.away,
         lastSeenAt: d.location ? new Date(d.location.at) : null,
+        paused: pauses.get(d.workerId)?.status === 'active',
+        pauseOverrun:
+          pauses.get(d.workerId)?.status === 'overrun' ? pauses.get(d.workerId)! : null,
         orders: [...d.pickup.orders, ...d.delivery.orders].map(toAttention),
       })),
+      returnRequests,
     });
 
     // Bugungi reja: bajarilgani + hali qilinishi kerak bo'lgan (bugungi va
@@ -504,7 +608,12 @@ export class OperationsService {
       },
       limits,
       attention,
-      drivers: driverRows,
+      // To'xtash holati taxtada ko'rinsin: «yo'lda» emas, «to'xtashda».
+      drivers: driverRows.map((d) => ({
+        ...d,
+        pause: pauses.get(d.workerId) ?? null,
+        returning: returning.get(d.workerId) ?? null,
+      })),
       unassigned: {
         pickup: sortCards(queue.pickup),
         delivery: sortCards(queue.delivery),
@@ -539,15 +648,17 @@ export class OperationsService {
     companyId: string,
     workDate: string,
     userIds: string[],
-  ): Promise<Set<string>> {
-    if (!userIds.length) return new Set();
-    const rows: { user_id: string }[] = await this.orderRepo.manager.query(
-      `SELECT DISTINCT performed_by_id AS user_id
+  ): Promise<Map<string, Date>> {
+    if (!userIds.length) return new Map();
+    const rows: { user_id: string; at: Date }[] = await this.orderRepo.manager.query(
+      `SELECT performed_by_id AS user_id,
+              MAX(created_at) AT TIME ZONE current_setting('TimeZone') AS at
          FROM order_activity_logs
         WHERE company_id = $1
           AND performed_by_id = ANY($2::uuid[])
           AND created_at >= ($3::timestamptz AT TIME ZONE current_setting('TimeZone'))
-          AND created_at < ($4::timestamptz AT TIME ZONE current_setting('TimeZone'))`,
+          AND created_at < ($4::timestamptz AT TIME ZONE current_setting('TimeZone'))
+        GROUP BY performed_by_id`,
       [
         companyId,
         userIds,
@@ -555,7 +666,58 @@ export class OperationsService {
         atMinuteOf(addDays(workDate, 1), 0).toISOString(),
       ],
     );
-    return new Set(rows.map((r) => r.user_id));
+    return new Map(rows.map((r) => [r.user_id, new Date(r.at)]));
+  }
+
+  /**
+   * Bugun ish kunini TUGATGAN payt — safar «Ishdan ketdim» (`checkout`) yoki
+   * mashinani «Topshirish» (`released`) bilan yopilgan (`driverPresence`).
+   */
+  /** Bugun qaytarilgan navbat buyurtmalari — har buyurtma × tur bo'yicha oxirgisi. */
+  private async returnedToday(
+    companyId: string,
+    dayStart: Date,
+    orderIds: string[],
+  ): Promise<
+    Map<string, { driver_id: string; reason: string | null; note: string | null; created_at: Date }>
+  > {
+    const out = new Map<
+      string,
+      { driver_id: string; reason: string | null; note: string | null; created_at: Date }
+    >();
+    if (!orderIds.length) return out;
+    const rows: {
+      order_id: string;
+      leg: string;
+      driver_id: string;
+      reason: string | null;
+      note: string | null;
+      created_at: Date;
+    }[] = await this.orderRepo.manager.query(
+      `SELECT DISTINCT ON (order_id, leg) order_id, leg, driver_id, reason, note, created_at
+         FROM order_driver_returns
+        WHERE company_id = $1 AND created_at >= $2 AND order_id = ANY($3::uuid[])
+        ORDER BY order_id, leg, created_at DESC`,
+      [companyId, dayStart, orderIds],
+    );
+    for (const r of rows) out.set(`${r.order_id}:${r.leg}`, r);
+    return out;
+  }
+
+  private async driverDayEnded(
+    companyId: string,
+    dayStart: Date,
+    userIds: string[],
+  ): Promise<Map<string, Date>> {
+    if (!userIds.length) return new Map();
+    const rows: { driver_id: string; at: Date }[] = await this.orderRepo.manager.query(
+      `SELECT driver_id, MAX(ended_at) AS at FROM driver_trips
+        WHERE company_id = $1 AND driver_id = ANY($2::uuid[])
+          AND ended_at >= $3 AND end_reason IN ('checkout', 'released')
+        GROUP BY driver_id`,
+      [companyId, userIds, dayStart.toISOString()],
+    );
+    return new Map(rows.map((r) => [r.driver_id, new Date(r.at)]));
   }
 
   /**
