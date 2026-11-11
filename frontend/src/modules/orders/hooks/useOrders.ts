@@ -394,6 +394,19 @@ export function useClaimPickup() {
   });
 }
 
+export function useFailPickupVisit() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { orderId: string; reason: string; note?: string }) =>
+      ordersApi.failPickupVisit(v.orderId, { reason: v.reason, note: v.note }),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.visitFailed');
+    },
+    onError: appToast.fromError,
+  });
+}
+
 export function useReleaseClaim() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -432,6 +445,32 @@ export function useReleaseDeliveryClaim() {
     onSuccess: () => {
       invalidateWorkflowQueries(queryClient);
       appToast.success('toast.orders.claimReleased');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useDriverReschedule() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: {
+      orderId: string;
+      leg: 'pickup' | 'delivery';
+      scheduledAt: string;
+      windowEnd?: string | null;
+      windowKind?: string | null;
+      note?: string;
+    }) =>
+      ordersApi.driverReschedule(v.orderId, {
+        leg: v.leg,
+        scheduledAt: v.scheduledAt,
+        windowEnd: v.windowEnd,
+        windowKind: v.windowKind as 'exact' | 'range' | 'until' | 'day' | null | undefined,
+        note: v.note,
+      }),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.rescheduled');
     },
     onError: appToast.fromError,
   });
@@ -1660,6 +1699,7 @@ export function useUpdateOrderServiceLocation(orderId: string) {
       addressDetails?: string;
       locationLat?: number;
       locationLng?: number;
+      locationSource?: 'search' | 'map' | 'visit';
     }) => ordersApi.updateServiceLocation(orderId, data),
     onSuccess: () => {
       invalidateWorkflowQueries(queryClient);

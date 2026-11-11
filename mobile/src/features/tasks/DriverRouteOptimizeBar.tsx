@@ -29,6 +29,8 @@ import {
 import { Button, Callout, Text } from '~/components/ui';
 import { useFormatDate, useTranslation } from '~/i18n';
 import { useThemeColors } from '~/theme/ThemeProvider';
+import { DriverRescheduleSheet } from './DriverRescheduleSheet';
+import type { DispatchLeg } from '@/modules/dispatch';
 
 const FACT_ICON = {
   from: MapPin,
@@ -80,6 +82,10 @@ export function DriverRouteOptimizeBar({
   const [optimized, setOptimized] = useState<{
     before: RouteEstimate['summary'];
     orderKey: string;
+  } | null>(null);
+  const [reschedule, setReschedule] = useState<{
+    id: string;
+    leg: DispatchLeg;
   } | null>(null);
 
   const headline = routeHeadline(t, tasks.length, plan);
@@ -261,19 +267,36 @@ export function DriverRouteOptimizeBar({
                     ) : null}
                   </Text>
                 </View>
-                {item.phone ? (
+                <View className="shrink-0 gap-1.5">
+                  {item.phone ? (
+                    <Button
+                      label={t('tasks.driver.callShort')}
+                      icon={Phone}
+                      variant="outline"
+                      size="sm"
+                      onPress={() => void Linking.openURL(`tel:${item.phone}`)}
+                    />
+                  ) : null}
                   <Button
-                    label={t('tasks.driver.callShort')}
-                    icon={Phone}
+                    label={t('dispatch.reschedule.action')}
+                    icon={CalendarClock}
                     variant="outline"
                     size="sm"
-                    onPress={() => void Linking.openURL(`tel:${item.phone}`)}
+                    onPress={() => setReschedule({ id: item.id, leg: item.phase })}
                   />
-                ) : null}
+                </View>
               </View>
             ))}
           </View>
         </Callout>
+      ) : null}
+      {reschedule ? (
+        <DriverRescheduleSheet
+          visible
+          onClose={() => setReschedule(null)}
+          orderId={reschedule.id}
+          leg={reschedule.leg}
+        />
       ) : null}
     </View>
   );

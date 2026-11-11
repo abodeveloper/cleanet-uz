@@ -68,7 +68,7 @@ export class PayrollController {
    * kelgusi o'zgarish — jarima tushishi mumkin bo'lgan har bir rolga.
    */
   @Get('rewash/me')
-  @Roles(UserRole.WASHER, UserRole.PACKAGER, UserRole.ON_SITE_WASHER, UserRole.MANAGER)
+  @Roles(UserRole.WASHER, UserRole.PACKAGER, UserRole.ON_SITE_WASHER)
   getMyRewash(@CurrentUser() user: AuthUser, @Query('month') month?: string) {
     return this.rewashOverview.mine(user.userId, month);
   }

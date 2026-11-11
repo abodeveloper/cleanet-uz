@@ -7,4 +7,4 @@ export type {
 export { readinessApi } from './api';
 export { useReadiness } from './hooks';
 export { READINESS_HREF } from './readiness-links';
-export { readinessMissingText } from './readiness-text';
+export { readinessMissingNames, readinessMissingText } from './readiness-text';

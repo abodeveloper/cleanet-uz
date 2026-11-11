@@ -12,6 +12,7 @@ export type ReadinessKey =
   | 'drivers'
   | 'profile'
   | 'opening_balance'
+  | 'workshop_location'
   | 'click'
   | 'customer_bot';
 

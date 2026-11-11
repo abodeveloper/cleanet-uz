@@ -1,10 +1,43 @@
 import type { DriverTask } from '../types/order.types';
 import { liveItems } from '@/modules/orders/utils/terminal-item';
+import type { DeadlineSource } from './deadline-urgency';
 import { driverStopState } from './driver-stop';
 
 /** Haydovchi olib kelish yakunlangan, lekin sex qabuli kutilmoqda. */
 export function isDriverPickupPendingIntake(task: Pick<DriverTask, 'status'>) {
   return task.status === 'pending_intake';
+}
+
+/**
+ * Haydovchi kartasida muddat badge'lari qaysi biri kerak.
+ *
+ * `TimeWindowBadge` yetkazish oralig'ini («… kechikdi») aytganda
+ * `DeadlineBadge` `source=delivery` bir xil faktni takrorlaydi
+ * («Yetkazish muddati o'tgan») — ikkalasi yonma-yon chalkashtirardi.
+ * Va'da (`promise`) boshqa muddat — u qoladi.
+ *
+ * Reysda taxmin allaqachon «kech yetasiz» desa, oraliq badge ham
+ * takrorlanmasin: kelishilgan vaqt kartaning ichida qator bo'lib turadi.
+ */
+export function driverCardTimingBadges(input: {
+  phase: 'pickup' | 'delivery';
+  hasTimeWindow: boolean;
+  deadlineSource: DeadlineSource | null;
+  onRoute: boolean;
+  routeLate: boolean;
+}): { timeWindow: boolean; deadline: boolean } {
+  const timeWindow =
+    input.hasTimeWindow && !(input.onRoute && input.routeLate);
+  // Yetkazish oralig'i ko'rsatilishi MUMKIN bo'lgan holatda (hatto reys
+  // kechikishi yashirsa ham) delivery-source Deadline takrorlanmasin.
+  const deadlineCoversSameDelivery =
+    input.phase === 'delivery' &&
+    input.hasTimeWindow &&
+    input.deadlineSource === 'delivery';
+  return {
+    timeWindow,
+    deadline: !deadlineCoversSameDelivery,
+  };
 }
 
 /**

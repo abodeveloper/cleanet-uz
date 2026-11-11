@@ -12,10 +12,10 @@ const read = (rel: string) => readFileSync(join(__dirname, rel), 'utf8');
 
 describe('«Qayta yuvish» — xodim kartasi', () => {
   it('jarima tushishi mumkin bo‘lgan rollarga', () => {
-    for (const r of ['washer', 'packager', 'on_site_washer', 'manager']) {
+    for (const r of ['washer', 'packager', 'on_site_washer']) {
       expect(hasRewashExposure(r)).toBe(true);
     }
-    for (const r of ['driver', 'operator', 'cashier', 'company_admin']) {
+    for (const r of ['driver', 'operator', 'cashier', 'manager', 'company_admin']) {
       expect(hasRewashExposure(r)).toBe(false);
     }
   });

@@ -46,4 +46,18 @@ export class DriverDutyDay {
 
   @Column({ name: 'end_source', type: 'varchar', length: 16, nullable: true })
   endSource: DriverDutySource | null;
+
+  /** Ishni boshlagan joy — reys hisobi uchun (telefon joy berganda). */
+  @Column({ name: 'start_lat', type: 'double precision', nullable: true })
+  startLat: number | null;
+
+  @Column({ name: 'start_lng', type: 'double precision', nullable: true })
+  startLng: number | null;
+
+  /**
+   * «Oxirgi buyurtmalar»: haydovchi hali ishda, qo'lidagilarni tugatadi,
+   * tizim unga yangi bermaydi. Ish kuni yopilishi EMAS — qaytarib yoqiladi.
+   */
+  @Column({ name: 'last_orders_at', type: 'timestamptz', nullable: true })
+  lastOrdersAt: Date | null;
 }

@@ -49,6 +49,11 @@ export const COMPANY_ACTIONS = {
    */
   LOSS_RESOLVE: 'loss_resolve',
   /**
+   * Gilamga YANGI yorliq berish (eski kod o'ladi). Skanerlashni aylanib
+   * o'tishning yagona yo'li, shuning uchun yorliqni chop etishdan alohida.
+   */
+  ITEM_LABEL_REISSUE: 'item_label_reissue',
+  /**
    * Chiqimni tasdiqlash / rad etish.
    *
    * Kassir kassani o'zi ushlab turadi — ko'p korxonada naqd chiqimni u
@@ -83,6 +88,16 @@ export const COMPANY_ACTIONS = {
    * yoqish xabarlari ham shu huquq egalariga boradi.
    */
   VEHICLE_ENGINE_CONTROL: 'vehicle_engine_control',
+  /**
+   * MENEJER HUQUQLARI (`MANAGER_PERMISSION_GROUPS`). Bu amallar FAQAT
+   * menejerni cheklaydi (`@ManagerGate`): operator va boshqa rollarning o'z
+   * `@Roles` ro'yxati o'zgarmaydi.
+   */
+  MANAGER_ORDERS: 'manager_orders',
+  MANAGER_ORDER_CANCEL: 'manager_order_cancel',
+  MANAGER_CUSTOMERS: 'manager_customers',
+  MANAGER_STAFF_PAY: 'manager_staff_pay',
+  MANAGER_ATTENDANCE: 'manager_attendance',
 } as const;
 
 export type CompanyActionCode =
@@ -100,27 +115,25 @@ export const COMPANY_ACTION_CATALOG: Record<
   CompanyActionDef
 > = {
   [COMPANY_ACTIONS.INTAKE_CONFIRM]: {
-    defaultRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+    defaultRoles: [UserRole.COMPANY_ADMIN],
     // Sexdagi jismoniy qabul — qadoqlovchi/yuvuvchi. Ofis: menejer.
     // Tartib: ofis (menejer) → sex — sozlamalar ro‘yxatida rahbardan keyin.
     assignableRoles: [UserRole.MANAGER, UserRole.PACKAGER, UserRole.WASHER],
   },
   [COMPANY_ACTIONS.WAREHOUSE_DISPATCH]: {
-    defaultRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+    defaultRoles: [UserRole.COMPANY_ADMIN],
     // Javon bilan ishlaydigan odam — qadoqlovchi/yuvuvchi. Ofis: menejer.
     assignableRoles: [UserRole.MANAGER, UserRole.PACKAGER, UserRole.WASHER],
   },
   [COMPANY_ACTIONS.ORDER_MARK_URGENT]: {
-    defaultRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
+    defaultRoles: [UserRole.COMPANY_ADMIN, UserRole.OPERATOR],
     // Operator/menejer — ofisda mijoz shikoyati/navbat; kassir kerak emas.
     // Haydovchi — mijoz bilan YUZMA-YUZ: «ertaga kerak» degan gapni birinchi
     // u eshitadi. Defaultda YO'Q (bugungi xatti-harakat), korxona o'zi beradi.
     assignableRoles: [UserRole.MANAGER, UserRole.OPERATOR, UserRole.DRIVER],
   },
   [COMPANY_ACTIONS.ORDER_ITEM_REMOVE]: {
-    // Menejer: ish jarayonida noto‘g‘ri/yo‘qolgan buyumni chiqaradi.
-    // Defaultga kiritilgan — sozlanmagan korxonada ham ishlaydi.
-    defaultRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+    defaultRoles: [UserRole.COMPANY_ADMIN],
     assignableRoles: [UserRole.MANAGER, UserRole.OPERATOR],
   },
   [COMPANY_ACTIONS.LOSS_RESOLVE]: {
@@ -129,6 +142,10 @@ export const COMPANY_ACTION_CATALOG: Record<
     defaultRoles: [UserRole.COMPANY_ADMIN],
     assignableRoles: [UserRole.MANAGER],
   },
+  [COMPANY_ACTIONS.ITEM_LABEL_REISSUE]: {
+    defaultRoles: [UserRole.COMPANY_ADMIN],
+    assignableRoles: [UserRole.MANAGER, UserRole.OPERATOR],
+  },
   [COMPANY_ACTIONS.RULES_EDIT]: {
     // Default bugungi xatti-harakat: qoidalarni faqat rahbar yozadi.
     defaultRoles: [UserRole.COMPANY_ADMIN],
@@ -136,14 +153,34 @@ export const COMPANY_ACTION_CATALOG: Record<
     assignableRoles: [UserRole.MANAGER],
   },
   [COMPANY_ACTIONS.VEHICLE_MANAGE]: {
-    // Avtopark — ofis ishi: rahbar va menejer. Dispetcherlikni operator
-    // qiladigan korxonada sozlamadan unga ham beriladi.
-    defaultRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+    // Avtopark: standart rahbar; menejer va dispetcherlikni qiladigan
+    // operatorga sozlamadan beriladi.
+    defaultRoles: [UserRole.COMPANY_ADMIN],
     assignableRoles: [UserRole.MANAGER, UserRole.OPERATOR],
   },
   [COMPANY_ACTIONS.VEHICLE_ENGINE_CONTROL]: {
     // Xavfli amal — default faqat rahbar. Operatorga ATAYLAB berilmaydi:
     // dispetcherlik mashinani to'xtatish huquqini talab qilmaydi.
+    defaultRoles: [UserRole.COMPANY_ADMIN],
+    assignableRoles: [UserRole.MANAGER],
+  },
+  [COMPANY_ACTIONS.MANAGER_ORDERS]: {
+    defaultRoles: [UserRole.COMPANY_ADMIN],
+    assignableRoles: [UserRole.MANAGER],
+  },
+  [COMPANY_ACTIONS.MANAGER_ORDER_CANCEL]: {
+    defaultRoles: [UserRole.COMPANY_ADMIN],
+    assignableRoles: [UserRole.MANAGER],
+  },
+  [COMPANY_ACTIONS.MANAGER_CUSTOMERS]: {
+    defaultRoles: [UserRole.COMPANY_ADMIN],
+    assignableRoles: [UserRole.MANAGER],
+  },
+  [COMPANY_ACTIONS.MANAGER_STAFF_PAY]: {
+    defaultRoles: [UserRole.COMPANY_ADMIN],
+    assignableRoles: [UserRole.MANAGER],
+  },
+  [COMPANY_ACTIONS.MANAGER_ATTENDANCE]: {
     defaultRoles: [UserRole.COMPANY_ADMIN],
     assignableRoles: [UserRole.MANAGER],
   },
@@ -155,6 +192,50 @@ export const COMPANY_ACTION_CATALOG: Record<
     assignableRoles: [UserRole.CASHIER],
   },
 };
+
+/**
+ * «Menejer huquqlari» — rahbar bitta kartada ko'radigan 8 ta o'chirgich.
+ *
+ * Menejer lavozimi — NAZORAT: ko'rish doim ochiq, har bir yozish amali
+ * rahbar yoqqandagina ishlaydi (standart hammasi o'chiq). Guruh bir nechta
+ * amalni birga boshqaradi, chunki ular rahbar uchun bitta qaror.
+ * Frontend oynasi: `modules/companies/action-permissions.ts` (guard solishtiradi).
+ */
+export const MANAGER_PERMISSION_GROUPS = [
+  {
+    key: 'orders',
+    actions: [COMPANY_ACTIONS.MANAGER_ORDERS, COMPANY_ACTIONS.ORDER_MARK_URGENT],
+  },
+  {
+    key: 'order_cancel',
+    actions: [
+      COMPANY_ACTIONS.MANAGER_ORDER_CANCEL,
+      COMPANY_ACTIONS.ORDER_ITEM_REMOVE,
+    ],
+  },
+  {
+    key: 'workshop_handover',
+    actions: [
+      COMPANY_ACTIONS.INTAKE_CONFIRM,
+      COMPANY_ACTIONS.WAREHOUSE_DISPATCH,
+      COMPANY_ACTIONS.ITEM_LABEL_REISSUE,
+    ],
+  },
+  { key: 'customers', actions: [COMPANY_ACTIONS.MANAGER_CUSTOMERS] },
+  { key: 'staff_pay', actions: [COMPANY_ACTIONS.MANAGER_STAFF_PAY] },
+  { key: 'attendance', actions: [COMPANY_ACTIONS.MANAGER_ATTENDANCE] },
+  {
+    key: 'vehicles',
+    actions: [
+      COMPANY_ACTIONS.VEHICLE_MANAGE,
+      COMPANY_ACTIONS.VEHICLE_ENGINE_CONTROL,
+    ],
+  },
+  {
+    key: 'control',
+    actions: [COMPANY_ACTIONS.LOSS_RESOLVE, COMPANY_ACTIONS.RULES_EDIT],
+  },
+] as const;
 
 export const COMPANY_ACTION_CODES = Object.keys(
   COMPANY_ACTION_CATALOG,

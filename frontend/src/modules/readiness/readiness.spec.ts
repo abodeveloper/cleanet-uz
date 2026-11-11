@@ -119,6 +119,36 @@ describe('readinessMissingText', () => {
     ).toContain('"count":2');
     expect(readinessMissingText(item({ key: 'profile' }), t)).toBeNull();
   });
+
+  it('kassalar va aloqa maydoni — NOMI bilan, kod ekranga chiqmaydi', () => {
+    const cash = readinessMissingText(
+      item({
+        key: 'opening_balance',
+        missing: ['cash_drawer', 'owner_cash:Abbos', 'Filial'],
+        count: 3,
+      }),
+      t,
+    )!;
+    expect(cash).toContain('readiness.missing.places');
+    expect(cash).toContain('readiness.places.cash_drawer');
+    expect(cash).toContain('readiness.places.owner_cash_of');
+    expect(cash).toContain('Filial');
+    expect(cash).not.toContain('owner_cash:Abbos');
+    const profile = readinessMissingText(
+      item({ key: 'profile', missing: ['address'] }),
+      t,
+    )!;
+    expect(profile).toContain('readiness.profileFields.address');
+    expect(profile).not.toContain('profileFields.phone');
+  });
+
+  it('«Bajarilganlar» tepadagi sanoq bilan bir xil — ixtiyoriylarsiz', () => {
+    const card = readFileSync(
+      join(__dirname, '../../components/readiness/ReadinessCard.tsx'),
+      'utf8',
+    );
+    expect(card).toContain('const done = counted.filter((i) => i.done)');
+  });
 });
 
 describe('«Ishga tayyorlik» — xato INDAMAY yashirilmaydi', () => {

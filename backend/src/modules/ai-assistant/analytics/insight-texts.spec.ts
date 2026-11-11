@@ -26,7 +26,7 @@ describe('AI tool matnlari', () => {
 
   it('noma’lum foiz — «ma’lumot kam», o‘ylab topilmaydi', () => {
     expect(formatKpiTrend(summary, summary, range, range, false)).toContain(
-      'Vaqtida topshirilgan: ma’lumot kam',
+      'Muddatida tayyorlangan: ma’lumot kam',
     );
   });
 

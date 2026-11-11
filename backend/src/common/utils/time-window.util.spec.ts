@@ -4,6 +4,7 @@ import {
   EXACT_TIME_GRACE_MINUTES,
   normalizeTimeWindow,
   routeDayOf,
+  leavesTodayRoute,
   orderWindow,
   reminderAnchor,
   timeWindowLabel,
@@ -41,7 +42,7 @@ describe('kelishilgan vaqt oralig‘i', () => {
     expect(() =>
       normalizeTimeWindow({
         at: at('20:00'),
-        end: at('02:00', '2026-10-29'),
+        end: at('05:00', '2026-10-29'),
         kind: 'range',
       }),
     ).toThrow(BadRequestException);
@@ -133,11 +134,31 @@ describe('routeDayOf — reys qaysi kunga tegishli', () => {
   it('ertaga (kun davomida ham) — reysga kirmaydi', () => {
     // «Kun davomida» boshi yarim tun — UTC da hali bugun, Toshkentda ertaga.
     expect(routeDayOf(w('2026-10-29T12:00:00+05:00', 'day'), now)).toBe('tomorrow');
-    expect(routeDayOf(w('2026-10-29T00:05:00+05:00'), now)).toBe('tomorrow');
+    expect(routeDayOf(w('2026-10-29T09:00:00+05:00'), now)).toBe('tomorrow');
+    // Yarim tundan keyingi aniq vaqt — shu kechaning ishi (reys kuni 04:00 da).
+    expect(routeDayOf(w('2026-10-29T00:05:00+05:00'), now)).toBe('today');
   });
   it('keyinroq va vaqtsiz', () => {
     expect(routeDayOf(w('2026-11-02T10:00:00+05:00'), now)).toBe('later');
     expect(routeDayOf(w(null), now)).toBe('unscheduled');
+  });
+});
+
+describe('leavesTodayRoute — haydovchi yangi vaqtida bugungi reysdan chiqishi', () => {
+  const now = new Date('2026-10-28T23:40:00+05:00');
+  const w = (iso: string | null) =>
+    normalizeTimeWindow({ at: iso ?? undefined, kind: iso ? 'exact' : null });
+
+  it('bugun / kechikkan — reysda qoladi', () => {
+    expect(leavesTodayRoute(w('2026-10-28T14:00:00+05:00'), now)).toBe(false);
+    expect(leavesTodayRoute(w('2026-10-25T10:00:00+05:00'), now)).toBe(false);
+  });
+  it('ertaga / keyinroq — bugungi ro‘yxatdan chiqadi', () => {
+    expect(leavesTodayRoute(w('2026-10-29T12:00:00+05:00'), now)).toBe(true);
+    expect(leavesTodayRoute(w('2026-11-02T10:00:00+05:00'), now)).toBe(true);
+  });
+  it('vaqtsiz — chiqmaydi (reysga umuman kirmagan)', () => {
+    expect(leavesTodayRoute(w(null), now)).toBe(false);
   });
 });
 

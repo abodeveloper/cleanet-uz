@@ -1,3 +1,4 @@
+import type { AttendanceBreak } from '../common/settings/attendance-rules';
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
 import type {
@@ -84,6 +85,10 @@ export class AttendanceRecord extends BaseTenantEntity {
 
   @Column({ name: 'check_out_meta', type: 'jsonb', nullable: true })
   checkOutMeta: AttendanceMarkMeta | null;
+
+  /** Kun ichidagi tanaffuslar — ishlangan vaqtdan ayiriladi. */
+  @Column({ type: 'jsonb', default: () => "'[]'" })
+  breaks: AttendanceBreak[];
 
   /** Kelgan paytdagi jadval — kun boshidan daqiqa. */
   @Column({ name: 'scheduled_start', type: 'smallint', nullable: true })

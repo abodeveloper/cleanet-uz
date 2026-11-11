@@ -9,10 +9,16 @@ export type CompanyActionCode =
   | "order_mark_urgent"
   | "order_item_remove"
   | "loss_resolve"
+  | "item_label_reissue"
   | "expense_approve"
   | "rules_edit"
   | "vehicle_manage"
-  | "vehicle_engine_control";
+  | "vehicle_engine_control"
+  | "manager_orders"
+  | "manager_order_cancel"
+  | "manager_customers"
+  | "manager_staff_pay"
+  | "manager_attendance";
 
 /**
  * Sozlamada tanlash mumkin bo'lgan rollar. Har amalda o'z ro'yxati:
@@ -65,6 +71,7 @@ export const ASSIGNABLE_ROLES_BY_ACTION: Record<
   order_item_remove: ["manager", "operator"],
   // Ofisda menejerga berish mumkin. Default — faqat rahbar.
   loss_resolve: ["manager"],
+  item_label_reissue: ["manager", "operator"],
   // Kassani ushlab turadigan odam — kassir. Moliya menyusi boshqa rolda yo'q.
   expense_approve: ["cashier"],
   // Ofisda menejerga berish mumkin. Default — faqat rahbar.
@@ -73,6 +80,11 @@ export const ASSIGNABLE_ROLES_BY_ACTION: Record<
   vehicle_manage: ["manager", "operator"],
   // Xavfli amal: faqat menejerga berish mumkin (operatorga ATAYLAB emas).
   vehicle_engine_control: ["manager"],
+  manager_orders: ["manager"],
+  manager_order_cancel: ["manager"],
+  manager_customers: ["manager"],
+  manager_staff_pay: ["manager"],
+  manager_attendance: ["manager"],
 };
 
 export function assignableRolesFor(
@@ -89,22 +101,23 @@ export const DEFAULT_ACTION_ROLES: Record<
   CompanyActionCode,
   AssignableActionRole[]
 > = {
-  intake_confirm: ["manager"],
-  warehouse_dispatch: ["manager"],
-  order_mark_urgent: ["manager", "operator"],
-  // Default: rahbar + menejer — ish jarayonida buyum chiqarish.
-  order_item_remove: ["manager"],
-  // Default bugungi xatti-harakat: yo'qotish bo'yicha qarorni rahbar
-  // chiqaradi (tovon ham, jarima ham uning imzosi bilan yozilardi).
+  // Menejer — nazorat lavozimi: standartda unga hech qaysi amal yoqilmagan,
+  // rahbar «Menejer huquqlari» dan yoqadi.
+  intake_confirm: [],
+  warehouse_dispatch: [],
+  order_mark_urgent: ["operator"],
+  order_item_remove: [],
   loss_resolve: [],
-  // Default bugungi xatti-harakat: chiqimni faqat rahbar tasdiqlaydi.
+  item_label_reissue: [],
   expense_approve: [],
-  // Qoidalar butun jamoaga ko'rinadigan matn — default faqat rahbar.
   rules_edit: [],
-  // Avtopark — ofis ishi: default rahbar va menejer.
-  vehicle_manage: ["manager"],
-  // Dvigatelni bloklash — default faqat rahbar.
+  vehicle_manage: [],
   vehicle_engine_control: [],
+  manager_orders: [],
+  manager_order_cancel: [],
+  manager_customers: [],
+  manager_staff_pay: [],
+  manager_attendance: [],
 };
 
 /** Forma uchun bo'sh grantlar (har ikkala rol). */
@@ -203,4 +216,73 @@ export function canDoAction(
   if (role === "company_admin") return true;
   // Branding yuklanmaguncha kengaytirmaslik — faqat rahbar.
   return false;
+}
+
+
+/**
+ * «Menejer huquqlari» — backend `MANAGER_PERMISSION_GROUPS` ning oynasi
+ * (guard solishtiradi). Bitta o'chirgich bir nechta amalni birga boshqaradi.
+ */
+export const MANAGER_PERMISSION_GROUPS = [
+  { key: "orders", actions: ["manager_orders", "order_mark_urgent"] },
+  { key: "order_cancel", actions: ["manager_order_cancel", "order_item_remove"] },
+  {
+    key: "workshop_handover",
+    actions: ["intake_confirm", "warehouse_dispatch", "item_label_reissue"],
+  },
+  { key: "customers", actions: ["manager_customers"] },
+  { key: "staff_pay", actions: ["manager_staff_pay"] },
+  { key: "attendance", actions: ["manager_attendance"] },
+  { key: "vehicles", actions: ["vehicle_manage", "vehicle_engine_control"] },
+  { key: "control", actions: ["loss_resolve", "rules_edit"] },
+] as const satisfies ReadonlyArray<{
+  key: string;
+  actions: readonly CompanyActionCode[];
+}>;
+
+export type ManagerPermissionKey =
+  (typeof MANAGER_PERMISSION_GROUPS)[number]["key"];
+export type ManagerPermissionsForm = Record<ManagerPermissionKey, boolean>;
+
+/** Forma: guruh yoniq — guruhning HAMMA amali menejerga berilgan bo'lsa. */
+export function managerPermissionsForm(
+  stored?: StoredActionPermissions | null,
+): ManagerPermissionsForm {
+  return Object.fromEntries(
+    MANAGER_PERMISSION_GROUPS.map((group) => [
+      group.key,
+      group.actions.every(
+        (action) =>
+          emptyActionForm(stored, action).grants.find(
+            (g) => g.role === "manager",
+          )?.enabled === true,
+      ),
+    ]),
+  ) as ManagerPermissionsForm;
+}
+
+function withManagerGrant(
+  stored: StoredActionPermission | undefined,
+  on: boolean,
+): StoredActionPermission {
+  if (stored && !Array.isArray(stored)) {
+    const grants = stored.grants.filter((g) => g.role !== "manager");
+    return { grants: on ? [...grants, { role: "manager" }] : grants };
+  }
+  const roles = (stored ?? []).filter((role) => role !== "manager");
+  return on ? [...roles, "manager"] : roles;
+}
+
+/** Saqlash: menejer huquqini har amalning boshqa rollariga tegmay yozadi. */
+export function applyManagerPermissions(
+  stored: StoredActionPermissions,
+  form: ManagerPermissionsForm,
+): StoredActionPermissions {
+  const next: StoredActionPermissions = { ...stored };
+  for (const group of MANAGER_PERMISSION_GROUPS) {
+    for (const action of group.actions) {
+      next[action] = withManagerGrant(next[action], form[group.key]);
+    }
+  }
+  return next;
 }

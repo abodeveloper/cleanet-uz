@@ -36,11 +36,14 @@ import {
   StaffLiabilitiesQueryDto,
 } from './dto/waiver-request.dto';
 import { OrderClickCheckoutDto } from '../click/dto/company-click.dto';
+import { ManagerGate } from '../../common/decorators/requires-action.decorator';
+import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
+import { ActionPermissionGuard } from '../../common/guards/action-permission.guard';
 
 @ApiTags("To'lovlar")
 @ApiBearerAuth()
 @Controller('payments')
-@UseGuards(RolesGuard)
+@UseGuards(RolesGuard, ActionPermissionGuard)
 export class PaymentsController {
   constructor(
     private readonly paymentsService: PaymentsService,
@@ -117,6 +120,8 @@ export class PaymentsController {
   }
 
   @Post('orders/:orderId/click/checkout')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
   @Roles(
     UserRole.COMPANY_ADMIN,
     UserRole.CASHIER,

@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form';
 import { useStaffFace } from '@/components/face-auth/useStaffFace';
 import { Plus, UserCog, Eye, Trash2, Ban, CircleCheck, ScanFace } from 'lucide-react';
 import { queryKeys } from '@/api';
+import { isPayrollStaff } from '@/modules/payroll/role-pay';
 import { todayIso } from '@/modules/payroll/open-period';
 import { useAuthStore } from '@/stores/auth-store';
 import {
@@ -12,6 +13,11 @@ import {
   useCreateUser,
   useDeleteUser,
   useToggleUserActive,
+  useUserRoleCounts,
+  roleTabs,
+  roleColumns,
+  rowProblems,
+  type UserRoleColumn,
   type CreateUserFormData,
   type UserItem,
 } from '@/modules/users';
@@ -49,11 +55,20 @@ import { canManageUsers } from '@/lib/role-access';
 import { cn } from '@/lib/utils';
 import { formatPresenceLabel, hasNeverSignedIn } from '@/modules/users';
 import { PayStructureBadge } from '@/components/payroll/PayStructureBadge';
+import { PlateNumber } from '@/components/vehicles/PlateNumber';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  segmentTabsCountBadge,
+  segmentTabsList,
+  segmentTabsShell,
+  segmentTabsTrigger,
+} from '@/components/common/segment-tabs';
+import { formatMinuteOfDay, weekdaysText } from '@/modules/attendance';
 
 export function UsersPage() {
   const { t } = useTranslation();
   const { formatDate, formatDateTime, formatDateAbsolute } = useFormatDate();
-  const { roles, creatableRoleOptions, roleFilterOptions } = useLabels();
+  const { roles, creatableRoleOptions } = useLabels();
   const navigate = useNavigate();
   const currentUser = useAuthStore((s) => s.user);
   const isAdmin = canManageUsers(currentUser?.role);
@@ -75,6 +90,22 @@ export function UsersPage() {
     );
 
   const dateRangeValue = { period: filters.period, dateFrom: filters.dateFrom, dateTo: filters.dateTo };
+
+  // Rol — sahifaning BO'LIMI (chip), filtrlar ichidagi dropdown emas: ustunlar
+  // tarkibi shunga bog'liq. Chiplar doim ko'rinadi (xodim soniga qaramaydi).
+  const roleCounts = useUserRoleCounts(params);
+  const tabs = roleTabs(roleCounts.data, filters.role);
+  const dayLabel = (d: number) => t(`attendance.weekdays.${d}`);
+  // Rol — bo'lim, filtr EMAS: «Filtrlarni tozalash» uni sanamaydi va
+  // tozalaganda tanlangan bo'lim saqlanadi.
+  const hasToolbarFilters = hasActiveFilters && Boolean(
+    search || filters.isActive || filters.payStructure || filters.period || filters.dateFrom || filters.dateTo,
+  );
+  const clearToolbar = () => {
+    const role = filters.role;
+    clearAll();
+    if (role) setFilter('role', role);
+  };
 
   const createUser = useCreateUser();
   const deleteUser = useDeleteUser();
@@ -148,19 +179,25 @@ export function UsersPage() {
         }
       />
 
+      <div className={segmentTabsShell}>
+        <Tabs value={filters.role || 'all'} onValueChange={(v) => setFilter('role', v === 'all' ? '' : v)}>
+          <TabsList className={segmentTabsList}>
+            {tabs.map((tab) => (
+              <TabsTrigger key={tab.role || 'all'} value={tab.role || 'all'} className={segmentTabsTrigger}>
+                {tab.role ? (roles[tab.role as keyof typeof roles] ?? tab.role) : t('users.roleTabs.all')}
+                {roleCounts.data ? <span className={segmentTabsCountBadge}>{tab.count}</span> : null}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+      </div>
+
       <ListToolbar
         search={search}
         onSearchChange={setSearch}
         searchPlaceholder={t('users.searchPlaceholder')}
         dateFilter={<DateRangeFilter value={dateRangeValue} onChange={setFilters} label={t('common.dateFilter.byRegistered')} />}
         filters={[
-          {
-            key: 'role',
-            label: t('users.filters.role'),
-            value: filters.role,
-            options: roleFilterOptions,
-            onChange: (value) => setFilter('role', value),
-          },
           {
             key: 'payStructure',
             label: t('users.filters.payStructure'),
@@ -176,8 +213,8 @@ export function UsersPage() {
             onChange: (value) => setFilter('isActive', value),
           },
         ]}
-        onClear={clearAll}
-        showClear={hasActiveFilters}
+        onClear={clearToolbar}
+        showClear={hasToolbarFilters}
       />
 
       <PaginatedListView<UserItem>
@@ -189,7 +226,13 @@ export function UsersPage() {
         onClearFilters={clearAll}
         refetchInterval={30_000}
       >
-        {(users, { rowOffset }) => (
+        {(users, { rowOffset }) => {
+          // Davomat o'chiq korxonada `attendance` kelmaydi — ustun ham yo'q.
+          const columns = roleColumns(filters.role, {
+            attendance: users.some((u) => u.attendance),
+            location: users.some((u) => u.attendance?.locationChecked != null),
+          });
+          return (
           <Table>
             <TableHeader>
               <TableRow>
@@ -208,26 +251,13 @@ export function UsersPage() {
                   sortOrder={sortOrder!}
                   onSort={toggleSort!}
                 />
-                <SortableTableHead
-                  label={t('common.fields.role')}
-                  column="role"
-                  sortBy={sortBy!}
-                  sortOrder={sortOrder!}
-                  onSort={toggleSort!}
-                />
-                <TableHead>{t('users.detail.payTypeLabel')}</TableHead>
+                {columns.map((col) => (
+                  <TableHead key={col}>{t(ROLE_COLUMN_LABEL[col])}</TableHead>
+                ))}
                 <TableHead>{t('users.presence.column')}</TableHead>
                 <SortableTableHead
                   label={t('users.accountStatus.column')}
                   column="isActive"
-                  sortBy={sortBy!}
-                  sortOrder={sortOrder!}
-                  onSort={toggleSort!}
-                />
-                <TableHead>{t('common.fields.telegram')}</TableHead>
-                <SortableTableHead
-                  label={t('common.fields.createdAt')}
-                  column="createdAt"
                   sortBy={sortBy!}
                   sortOrder={sortOrder!}
                   onSort={toggleSort!}
@@ -258,37 +288,48 @@ export function UsersPage() {
                           />
                           <PresenceDot online={u.isOnline} />
                         </div>
-                        <Link
-                          to={`/users/${u.id}`}
-                          // Ism qisilmaydi: «Jahongir Tursunov» ikki qatorga
-                          // bo'linib, qator balandligini oshirardi.
-                          className="whitespace-nowrap font-medium text-foreground"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          {u.fullName}
-                        </Link>
+                        <div className="min-w-0 space-y-1">
+                          <Link
+                            to={`/users/${u.id}`}
+                            // Ism qisilmaydi: «Jahongir Tursunov» ikki qatorga
+                            // bo'linib, qator balandligini oshirardi.
+                            className="block whitespace-nowrap font-medium text-foreground"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {u.fullName}
+                          </Link>
+                          {/* Rol — ism OSTIDA (alohida ustun jadvalni kengaytirardi);
+                              rol bo'limida takrorlanmaydi. */}
+                          {!filters.role ? (
+                            <span
+                              className={cn(
+                                'inline-flex w-max whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium',
+                                roleToneClass(u.role),
+                              )}
+                            >
+                              {roles[u.role as keyof typeof roles] ?? u.role}
+                            </span>
+                          ) : null}
+                          {rowProblems(u, columns).map((p) => (
+                            <p
+                              key={p}
+                              className="flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-destructive"
+                            >
+                              <span className="size-1.5 rounded-full bg-destructive" />
+                              {t(`users.roleView.problems.${p}`)}
+                            </p>
+                          ))}
+                        </div>
                       </div>
                     </TableCell>
                     <TableCell className="whitespace-nowrap tabular-nums">
                       {formatPhoneOrDash(u.phone)}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      <span
-                        className={cn(
-                          'inline-flex w-max shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium',
-                          roleToneClass(u.role),
-                        )}
-                      >
-                        {roles[u.role] ?? u.role}
-                      </span>
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      <PayStructureBadge
-                        structure={u.payStructure}
-                        missing={u.payPlanMissing}
-                        size="sm"
-                      />
-                    </TableCell>
+                    {columns.map((col) => (
+                      <TableCell key={col} className="whitespace-nowrap">
+                        <RoleColumnCell column={col} user={u} dayLabel={dayLabel} />
+                      </TableCell>
+                    ))}
                     <TableCell className="whitespace-nowrap">
                       <div className="flex flex-col items-start gap-0.5">
                         {/* «Hali kirmagan» — «uzoq vaqt kirmagan» dan boshqa holat:
@@ -363,15 +404,6 @@ export function UsersPage() {
                         )
                       )}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      <TelegramLinkCell
-                        linked={Boolean(u.telegramChatId)}
-                        username={u.telegramUsername}
-                      />
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
-                      {formatDateTime(u.createdAt)}
-                    </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">
                         <IconActionButton
@@ -426,7 +458,8 @@ export function UsersPage() {
               })}
             </TableBody>
           </Table>
-        )}
+          );
+        }}
       </PaginatedListView>
 
       <FormDialog
@@ -508,4 +541,99 @@ export function UsersPage() {
       {face.dialogs}
     </div>
   );
+}
+
+const ROLE_COLUMN_LABEL: Record<UserRoleColumn, string> = {
+  vehicle: 'users.roleView.columns.vehicle',
+  cashDrawer: 'users.roleView.columns.cashDrawer',
+  payStructure: 'users.detail.payTypeLabel',
+  schedule: 'users.roleView.columns.schedule',
+  location: 'users.roleView.columns.location',
+  telegram: 'common.fields.telegram',
+};
+
+/**
+ * Rol bo'limidagi ustun — xodimning SOZLAMASI (holat emas). Bo'sh qiymat
+ * «belgilanmagan» deb aytiladi, «—» bilan yashirilmaydi: rahbar aynan shuni
+ * qidiradi.
+ */
+function RoleColumnCell({
+  column,
+  user,
+  dayLabel,
+}: {
+  column: UserRoleColumn;
+  user: UserItem;
+  dayLabel: (d: number) => string;
+}) {
+  const { t } = useTranslation();
+  const muted = <span className="text-sm text-muted-foreground">—</span>;
+  switch (column) {
+    case 'vehicle':
+      return user.defaultVehicle ? (
+        <div className="flex items-center gap-2">
+          <span className="text-sm">{user.defaultVehicle.name}</span>
+          <PlateNumber value={user.defaultVehicle.plateNumber} />
+        </div>
+      ) : (
+        <span className="text-sm text-muted-foreground">{t('users.roleView.vehicleNone')}</span>
+      );
+    case 'cashDrawer':
+      return user.cashDrawer ? (
+        <span className="text-sm">{user.cashDrawer.name || t('users.roleView.cashDrawerUnnamed')}</span>
+      ) : (
+        <span className="text-sm text-muted-foreground">{t('users.roleView.cashDrawerShared')}</span>
+      );
+    case 'payStructure':
+      // Rahbarga ish haqi hisoblanmaydi (`isPayrollStaff`).
+      return isPayrollStaff(user.role) ? (
+        <PayStructureBadge structure={user.payStructure} missing={user.payPlanMissing} size="sm" />
+      ) : (
+        muted
+      );
+    case 'schedule': {
+      const a = user.attendance;
+      if (!a) return muted;
+      if (a.exempt) {
+        return <span className="text-sm text-muted-foreground">{t('attendance.schedule.exemptShort')}</span>;
+      }
+      // Davomat sozlamalaridagi xodimlar jadvali bilan BIR shakl: korxona
+      // jadvali so'nik, shaxsiy farq to'q va «shaxsiy» belgisi.
+      return (
+        <div className="flex items-start gap-2 tabular-nums">
+          <div>
+            <p className={cn('text-sm', a.ownHours ? 'font-semibold' : 'text-muted-foreground')}>
+              {formatMinuteOfDay(a.workStart)}–{formatMinuteOfDay(a.workEnd)}
+            </p>
+            <p className={cn('text-xs', a.ownDays ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
+              {weekdaysText(a.workDays, dayLabel)}
+            </p>
+          </div>
+          {a.ownHours || a.ownDays ? (
+            <span className="mt-0.5 shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+              {t('attendance.schedule.ownBadge')}
+            </span>
+          ) : null}
+        </div>
+      );
+    }
+    case 'location': {
+      const a = user.attendance;
+      if (!a || a.locationChecked === null) return muted;
+      return (
+        <div>
+          <p className={cn('text-sm', !a.locationChecked && 'text-muted-foreground')}>
+            {t(a.locationChecked ? 'attendance.schedule.locationChecked' : 'attendance.schedule.locationFree')}
+          </p>
+          {a.locationOwn ? (
+            <p className="text-xs text-muted-foreground">{t('attendance.schedule.locationOwn')}</p>
+          ) : null}
+        </div>
+      );
+    }
+    case 'telegram':
+      return <TelegramLinkCell linked={Boolean(user.telegramChatId)} username={user.telegramUsername} />;
+    default:
+      return muted;
+  }
 }

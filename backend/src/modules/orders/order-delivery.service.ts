@@ -1,3 +1,4 @@
+import { OrderLabelService } from './order-label.service';
 import { endOpenPause } from './trip-state.query';
 import { DriverTripService } from './driver-trip.service';
 import {
@@ -9,6 +10,7 @@ import {
 import type { RouteStopInput } from './order-stop-route.service';
 import {
   assertWindowNotPast,
+  leavesTodayRoute,
   normalizeTimeWindow,
   orderWindow,
   routeDayOf,
@@ -56,6 +58,7 @@ import {
 } from './dto/order.dto';
 import { PayReadinessService } from '../payroll/pay-readiness.service';
 import { AttendanceService } from '../attendance/attendance.service';
+import { todayDriverDuty } from '../driver-tracking/driver-duty';
 import {
   moveDeliveryStop,
   reindexDeliveryStops,
@@ -116,6 +119,7 @@ export class OrderDeliveryService {
     private readonly stopRoute: OrderStopRouteService,
     // Haydovchi safari — yo'lga chiqishda o'zi ochiladi, mashina bo'shasa yopiladi.
     private readonly trips: DriverTripService,
+    private readonly labels: OrderLabelService,
   ) {}
 
   async assignDeliveryDriver(
@@ -783,6 +787,7 @@ export class OrderDeliveryService {
         "Faqat omborga qo'yish kutilayotgan buyurtmani tasdiqlash mumkin",
       );
     }
+    await this.labels.assertOrderProof(id, 'storage');
 
     // Joy yozildi — kelib chiqish xotirasi ishlatilib bo'ldi.
     order.previousWarehouseLocation = null;
@@ -910,6 +915,13 @@ export class OrderDeliveryService {
       [user.userId],
       user.userId,
     );
+    // Navbatdan olish — ish kuni ochiq bo'lsin (auto taqsimlash bilan bir xil).
+    const duty = await todayDriverDuty(this.dataSource.manager, user.userId);
+    if (!duty || duty.endedAt) {
+      throw new BadRequestException(
+        'Avval ish kunini boshlang — «Ishni boshlash» tugmasi',
+      );
+    }
     if (order.status !== OrderLifecycleStatus.READY_FOR_DELIVERY) {
       throw new BadRequestException(
         'Faqat yetkazishga tayyor buyurtmani olish mumkin',
@@ -960,6 +972,80 @@ export class OrderDeliveryService {
       metadata: { phase: 'delivery' },
     });
 
+    return this.support.findOne(orderId);
+  }
+
+  /**
+   * Haydovchi mijoz bilan YANGI yetkazish vaqtini yozadi. Biriktirish
+   * saqlanadi — ertaga surilsa bugungi reysdan o‘zi chiqadi (`routeDayOf`).
+   */
+  async rescheduleByDriver(
+    orderId: string,
+    user: AuthUser,
+    dto: {
+      scheduledAt: string;
+      windowEnd?: string | null;
+      windowKind?: string | null;
+      note?: string | null;
+    },
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const order = await this.orderRepo.findOne({ where: { id: orderId, companyId } });
+    if (!order) throw new NotFoundException('Buyurtma topilmadi');
+    if (order.deliveryDriverId !== user.userId) {
+      throw new ForbiddenException('Bu yetkazish sizga biriktirilmagan');
+    }
+    if (
+      order.status === OrderLifecycleStatus.COMPLETED ||
+      order.deliveredAt
+    ) {
+      throw new BadRequestException('Yetkazilgan buyurtmaning vaqtini o‘zgartirib bo‘lmaydi');
+    }
+    if (
+      order.status !== OrderLifecycleStatus.READY_FOR_DELIVERY &&
+      order.status !== OrderLifecycleStatus.OUT_FOR_DELIVERY
+    ) {
+      throw new BadRequestException('Yetkazish vaqtini hozir o‘zgartirib bo‘lmaydi');
+    }
+    const previous = orderWindow(order, 'delivery');
+    const previousWindowLabel = timeWindowLabel(previous, 'uz', null);
+    const previousScheduledAt = order.deliveryScheduledAt;
+    const window = normalizeTimeWindow({
+      at: dto.scheduledAt,
+      end: dto.windowEnd,
+      kind: dto.windowKind,
+    });
+    if (!window.at) throw new BadRequestException('Yangi vaqtni tanlang');
+    assertWindowNotPast(window, previous);
+    Object.assign(order, windowColumns('delivery', window));
+    await this.dataSource.transaction(async (manager) => {
+      await manager.save(order);
+      await this.activityLogService.log(
+        {
+          orderId,
+          activityType: OrderActivityType.DELIVERY_DRIVER_ASSIGNED,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: {
+            phase: 'delivery',
+            driverId: user.userId,
+            previousDriverId: user.userId,
+            previousScheduledAt: previousScheduledAt
+              ? previousScheduledAt.toISOString()
+              : null,
+            previousWindowLabel,
+            deliveryScheduledAt: order.deliveryScheduledAt?.toISOString() ?? null,
+            deliveryWindowEnd: order.deliveryWindowEnd?.toISOString() ?? null,
+            deliveryWindowKind: order.deliveryWindowKind,
+            isInitialSchedule: false,
+            rescheduledByDriver: true,
+            leavesToday: leavesTodayRoute(window),
+            ...(dto.note?.trim() ? { note: dto.note.trim() } : {}),
+          },
+        },
+        manager,
+      );
+    });
     return this.support.findOne(orderId);
   }
 
@@ -1165,6 +1251,7 @@ export class OrderDeliveryService {
       );
     });
 
+    await this.trips.closeIfNotDeparted(this.tenantService.requireCompanyId(), user.userId);
     return this.support.findOne(orderId);
   }
 
@@ -1192,6 +1279,7 @@ export class OrderDeliveryService {
       throw new BadRequestException('Avval yetkazishni boshlang');
     }
     await this.support.assertCustomerMapPin(order);
+    await this.labels.assertOrderProof(orderId, 'delivery');
 
     const deliveredAt = new Date();
     // Faqat xotiradagi `order` ni to'ldiradi (bazaga yozmaydi).
@@ -1292,6 +1380,7 @@ export class OrderDeliveryService {
     if (!canDispatch) {
       throw new ForbiddenException('Mijozga berib yuborishga ruxsat yo‘q');
     }
+    await this.labels.assertOrderProof(orderId, 'dispatch');
 
     const order = await this.orderRepo.findOne({
       where: { id: orderId, companyId },

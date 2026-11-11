@@ -53,6 +53,7 @@ import {
 } from '../../common/utils/order-items.util';
 import { hasCustomerMapPin } from '../../common/utils/customer-map-pin.util';
 import { resolveOrderServiceLocation } from '../../common/utils/order-service-address.util';
+import { pinQuality } from '../../common/utils/pin-source.util';
 import {
   findManualPendingAdvance,
   findOnlinePendingAdvance,
@@ -259,6 +260,13 @@ export interface DriverRoadOrder {
   /** Yetkazish reysidagi o'rin (haydovchi tartibi) — «keyin» ro'yxati shundan. */
   deliveryStopRank: number | null;
 }
+
+/**
+ * Sexga qabul — gilam BIRINCHI marta keldi. Mijozga chiqib qaytgani (`rework`,
+ * `not_accepted`) qaysi taqdirda bo'lsa ham «Qaytgan buyurtmalar» da: sahifa
+ * gilam QAYERDAN kelgani bilan belgilanadi, taqdiri esa qabulda o'zgaradi.
+ */
+const NEW_INTAKE_SQL = `(order.intakeReason IS NULL OR order.intakeReason = :newReason)`;
 
 @Injectable()
 export class OrderQueryService {
@@ -995,6 +1003,9 @@ export class OrderQueryService {
       relations: [
         'order',
         'order.customer',
+        'order.driver',
+        'order.deliveryDriver',
+        'order.onSiteWasher',
         'service',
         'worker',
         'packager',
@@ -1064,6 +1075,27 @@ export class OrderQueryService {
       dryingLocation: item.dryingLocation,
       // Hozirgi jismoniy joy: qadoqlangan bo'lsa javon, keyin quritish, aks holda sexdagi joy.
       intakeLocation: item.order?.intakeLocation ?? null,
+      // «Buyum hozir qayerda» — yorliq skanerlanganda (sarlavhadagi «Buyumni
+      // topish») shu maydonlardan bitta jumla quriladi: mijozda, mashinada,
+      // sexda, javonda, omborda yoki topshirilgan.
+      whereabouts: item.order
+        ? {
+            fulfillmentMode: item.order.fulfillmentMode,
+            pickupMode: item.order.pickupMode,
+            deliveryMode: item.order.deliveryMode,
+            pickupInVanAt: item.order.pickupInVanAt,
+            pickedUpAt: item.order.pickedUpAt,
+            workshopReleasedAt: item.order.workshopReleasedAt,
+            storedAt: item.order.storedAt,
+            warehouseLocation: item.order.warehouseLocation,
+            deliveredAt: item.order.deliveredAt,
+            completedAt: item.order.completedAt,
+            returnHandedAt: item.order.returnHandedAt,
+            driverName: item.order.driver?.fullName ?? null,
+            deliveryDriverName: item.order.deliveryDriver?.fullName ?? null,
+            onSiteWasherName: item.order.onSiteWasher?.fullName ?? null,
+          }
+        : null,
       isRewash: item.isRewash,
       rewashReason: item.rewashReason,
       rewashCategory: item.rewashCategory,
@@ -1771,6 +1803,7 @@ export class OrderQueryService {
             isUrgent: order.isUrgent,
             urgentReason: order.urgentReason,
             promisedAt: order.promisedAt,
+            readyAt: order.readyAt,
             phase,
             notes: order.notes,
             driverId: order.driverId,
@@ -2514,6 +2547,36 @@ export class OrderQueryService {
     );
   }
 
+  /**
+   * Boshqa haydovchilardagi bugungi ochiq buyurtmalar — haydovchiga korxona
+   * hajmini ko'rsatadi. Faqat SON: mijoz va pul ma'lumoti berilmaydi.
+   */
+  private async otherDriversToday(companyId: string, driverId: string): Promise<number> {
+    const dayEnd = resolveDateRange({ period: DateRangePeriod.TODAY })!.to;
+    const rows: { n: string }[] = await this.dataSource.query(
+      `SELECT COUNT(*) AS n FROM orders
+        WHERE company_id = $1 AND fulfillment_mode::text = $3
+          AND ((pickup_mode::text = $4 AND status::text IN ($5, $6)
+                AND driver_id IS NOT NULL AND driver_id <> $2
+                AND (pickup_scheduled_at IS NULL OR pickup_scheduled_at <= $9))
+            OR (delivery_mode::text = $4 AND status::text IN ($7, $8)
+                AND delivery_driver_id IS NOT NULL AND delivery_driver_id <> $2
+                AND (delivery_scheduled_at IS NULL OR delivery_scheduled_at <= $9)))`,
+      [
+        companyId,
+        driverId,
+        OrderFulfillmentMode.WORKSHOP,
+        OrderLogisticsMode.DRIVER,
+        OrderLifecycleStatus.PENDING,
+        OrderLifecycleStatus.IN_TRANSIT,
+        OrderLifecycleStatus.READY_FOR_DELIVERY,
+        OrderLifecycleStatus.OUT_FOR_DELIVERY,
+        dayEnd,
+      ],
+    );
+    return Number(rows[0]?.n ?? 0);
+  }
+
   async getTasksSummary(
     user: AuthUser,
     department?: 'wash' | 'pack',
@@ -2525,6 +2588,7 @@ export class OrderQueryService {
     })!.from;
 
     if (user.role === UserRole.DRIVER) {
+      const otherDriversToday = await this.otherDriversToday(companyId, user.userId);
       return Promise.all([
         this.support.findActiveStop(this.dataSource.manager, companyId, user.userId),
         this.countDriverTasks(user.userId, 'pickup', 'pool'),
@@ -2611,6 +2675,7 @@ export class OrderQueryService {
               delivered,
             },
           },
+          otherDriversToday,
         }),
       );
     }
@@ -3098,14 +3163,7 @@ export class OrderQueryService {
 
   /**
    * Muddat (deadline) ustuni bo'yicha urgency filtri — overdue/today/upcoming.
-   * `column` — masalan 'order.expectedRetrievalAt' yoki
-   * `COALESCE(order.delivery_scheduled_at, order.promised_at)`.
-   */
-
-  /**
-   * Muddat (deadline) ustuni bo'yicha urgency filtri — overdue/today/upcoming.
-   * `column` — masalan 'order.expectedRetrievalAt' yoki
-   * `COALESCE(order.delivery_scheduled_at, order.promised_at)`.
+   * `column` — masalan 'order.expectedRetrievalAt' yoki `effectiveDeadlineSql()`.
    */
   applyUrgencyFilter(
     qb: SelectQueryBuilder<Order>,
@@ -3127,20 +3185,24 @@ export class OrderQueryService {
     }
   }
 
-  /** Yetkazish rejasi yoki va’da — urgency filtri/sort uchun. */
-
-  /** Yetkazish rejasi yoki va’da — urgency filtri/sort uchun. */
+  /**
+   * Amaldagi muddat — urgency filtri/sort uchun. `effectiveDeadline`
+   * (`deadline-urgency.util.ts`) ning SQL aksi, qoida o'sha yerda.
+   *
+   * Joyida yuvishda `promised_at` — TASHRIF vaqti, faqat yuvuvchi yetib
+   * kelguncha (keyin ish davom etayotgan buyurtma «kechikkan» to'lib
+   * turardi). Sexda tayyor buyurtmada (`ready_at`) tayyor bo'lish muddati
+   * bajarilgan — faqat yetkazish oralig'ining OXIRI qoladi. `LEAST` NULL ni
+   * tashlab yuboradi — ikkalasidan mavjudi.
+   */
   effectiveDeadlineSql(alias = 'order'): string {
-    // Joyida yuvishda `promised_at` — TASHRIF vaqti, topshirish muddati emas.
-    // Yuvuvchi yetib kelgach (`picked_up_at`) u o'z-o'zidan o'tmishda qoladi,
-    // shuning uchun bunday buyurtma «kechikkan» deb sanalmasligi kerak: aks
-    // holda ish davom etayotgan har bir joyida-yuvish buyurtmasi kechikkanlar
-    // ro'yxatini to'ldirib turardi. Muddat signali faqat TASHRIFGACHA.
+    const delivery = windowDeadlineSqlFor(alias, 'delivery');
     return `CASE
       WHEN ${alias}.fulfillment_mode = 'on_site'
         THEN CASE WHEN ${alias}.picked_up_at IS NULL
                   THEN ${alias}.promised_at END
-      ELSE COALESCE(${alias}.delivery_scheduled_at, ${alias}.promised_at)
+      WHEN ${alias}.ready_at IS NOT NULL THEN ${delivery}
+      ELSE LEAST(${delivery}, ${alias}.promised_at)
     END`;
   }
 
@@ -3306,6 +3368,11 @@ export class OrderQueryService {
       UserRole.OPERATOR,
       UserRole.PACKAGER,
     ].includes(user.role);
+    const canBoards = [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+    ].includes(user.role);
     // Yo'qotish ishlari — sozlanadigan amal ostida. Ruxsati yo'q odamga
     // son ham qaytarilmaydi: bosilganda yopiq sahifa ochilardi.
     const canLosses = await this.companyPermissions.can(
@@ -3326,6 +3393,8 @@ export class OrderQueryService {
       express,
       overdueCounts,
       intake,
+      returned,
+      failedVisits,
       ready,
       warehouse,
       readyUrgency,
@@ -3385,6 +3454,31 @@ export class OrderQueryService {
                 workshopMode: OrderFulfillmentMode.WORKSHOP,
               },
             )
+            .andWhere(NEW_INTAKE_SQL, {
+              newReason: OrderIntakeReason.PICKUP,
+            })
+            .getCount()
+        : undefined,
+      canIntake
+        ? (() => {
+            const qb = this.orderRepo
+              .createQueryBuilder('order')
+              .where('order.companyId = :companyId', { companyId })
+              .andWhere('order.status = :status', {
+                status: OrderLifecycleStatus.PENDING_INTAKE,
+              });
+            this.applyIntakeIntentFilter(qb, 'came_back');
+            return qb.getCount();
+          })()
+        : undefined,
+      canBoards
+        ? this.orderRepo
+            .createQueryBuilder('order')
+            .where('order.companyId = :companyId', { companyId })
+            .andWhere('order.visitFailedAt IS NOT NULL')
+            .andWhere('order.status NOT IN (:...failedClosed)', {
+              failedClosed: closedStatuses,
+            })
             .getCount()
         : undefined,
       canQueues ? countByStatus(OrderLifecycleStatus.PACKAGED) : undefined,
@@ -3429,6 +3523,8 @@ export class OrderQueryService {
       express,
       overdue: overdueCounts.overdue,
       intake,
+      returned,
+      failedVisits,
       ready,
       readyOverdue: readyUrgency?.overdue,
       warehouse,
@@ -3560,6 +3656,7 @@ export class OrderQueryService {
           isUrgent: order.isUrgent,
           urgentReason: order.urgentReason,
           promisedAt: order.promisedAt,
+          readyAt: order.readyAt,
           totalAmount: order.totalAmount,
           servicePriceOverrides: order.servicePriceOverrides ?? null,
           customer: this.taskCustomerLocation(order, { slim: true }),
@@ -3651,7 +3748,9 @@ export class OrderQueryService {
     ]);
 
     return {
-      count: pickup + rework + returned + customer,
+      // Mijozga chiqib qaytganlar — alohida sahifa («Qaytgan buyurtmalar»).
+      count: pickup + customer,
+      cameBack: rework + returned,
       pickup,
       rework,
       returned,
@@ -3682,7 +3781,11 @@ export class OrderQueryService {
       this.applyCustomerWaitingIntakeFilter(qb);
       return;
     }
-    if (intent === 'pickup') {
+    if (intent === 'came_back') {
+      qb.andWhere('order.intakeReason IN (:...cameBack)', {
+        cameBack: [OrderIntakeReason.REWORK, OrderIntakeReason.NOT_ACCEPTED],
+      });
+    } else if (intent === 'pickup') {
       qb.andWhere('order.intakeReason = :r', { r: OrderIntakeReason.PICKUP });
     } else if (intent === 'rework') {
       qb.andWhere(
@@ -3751,6 +3854,20 @@ export class OrderQueryService {
 
     if (query.intent === 'customer') {
       this.applyCustomerWaitingIntakeFilter(qb);
+    } else if (query.intent === 'inbound') {
+      // Sexga qabul: birinchi marta kelganlar.
+      qb.andWhere(
+        `(order.status = :pendingIntake OR (order.status = :customerPending AND order.pickupMode = :customerPickup AND order.fulfillmentMode = :workshopMode))`,
+        {
+          pendingIntake: OrderLifecycleStatus.PENDING_INTAKE,
+          customerPending: OrderLifecycleStatus.PENDING,
+          customerPickup: OrderLogisticsMode.CUSTOMER,
+          workshopMode: OrderFulfillmentMode.WORKSHOP,
+        },
+      );
+      qb.andWhere(NEW_INTAKE_SQL, {
+        newReason: OrderIntakeReason.PICKUP,
+      });
     } else if (query.intent) {
       qb.andWhere('order.status = :status', {
         status: OrderLifecycleStatus.PENDING_INTAKE,
@@ -3823,6 +3940,7 @@ export class OrderQueryService {
       isUrgent: order.isUrgent,
       urgentReason: order.urgentReason,
       promisedAt: order.promisedAt,
+      readyAt: order.readyAt,
       pickupMode: order.pickupMode,
       intakeReason: order.intakeReason,
       intakeDisposition: order.intakeDisposition,
@@ -4172,6 +4290,7 @@ export class OrderQueryService {
           isUrgent: order.isUrgent,
           urgentReason: order.urgentReason,
           promisedAt: order.promisedAt,
+          readyAt: order.readyAt,
           totalAmount: order.totalAmount,
           subtotalAmount: order.subtotalAmount,
           discountType: order.discountType,
@@ -4349,6 +4468,8 @@ export class OrderQueryService {
       qb.andWhere('order.pickupMode = :pickupMode', {
         pickupMode: OrderLogisticsMode.DRIVER,
       });
+      // Mijoz topilmagan buyurtma — operatorda, vaqt kelishilguncha navbatda emas.
+      if (pickupStage === 'pool') qb.andWhere('order.visitFailedAt IS NULL');
       if (pickupStage === 'picked_up') {
         /*
          * «Topshirildi» = sex QABUL QILGAN. Haydovchi «topshirdim» bosgani
@@ -4708,6 +4829,7 @@ export class OrderQueryService {
   ) {
     if (!order.customer) return null;
     const loc = resolveOrderServiceLocation(order, order.customer);
+    const hasPin = hasCustomerMapPin(loc.locationLat, loc.locationLng);
     if (opts?.slim) {
       return {
         id: order.customer.id,
@@ -4725,6 +4847,9 @@ export class OrderQueryService {
       addressDetails: loc.addressDetails,
       locationLat: loc.locationLat,
       locationLng: loc.locationLng,
+      // Haydovchi nuqtaga qanchalik ishonishini bilsin (`pin-source.util.ts`).
+      locationSource: hasPin ? loc.pinSource : null,
+      locationApprox: hasPin && pinQuality(loc.pinSource) === 'approx',
       serviceAddressOverride: loc.isOverride,
     };
   }

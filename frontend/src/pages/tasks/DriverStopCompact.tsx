@@ -29,19 +29,20 @@ import {
   TaskCardOrderRef,
   type InfoIconTone,
 } from "./taskCardParts";
+import { isDutyActive, useMyDuty } from "@/modules/dispatch";
 import { PhaseBadge } from "@/pages/operations/logistics/logistics-ui";
 import { ExpandToggle } from "./RouteStopControls";
+import { DriverStopCompactPrimary } from "./DriverStopCompactPrimary";
 
 /**
  * Reysdagi YIG'ILGAN manzil — haydovchi bir qarashda butun reysni ko'rsin.
- * Faqat yo'ldagi savollarga javob: qaysi o'rinda, qachon yetadi, qayerga,
- * qachongacha kelishilgan; qo'ng'iroq va navigatsiya darhol. Qolgani
- * (buyumlar, summa, amallar) — bosilganda ochiladigan to'liq kartada.
- * Ilgari har karta to'liq ochiq edi va 8 ta manzil ~5700px bo'lardi.
+ * Yo'l savollari + qo'ng'iroq/navigatsiya + BITTA keyingi amal (olish,
+ * yo'ldaman…). Buyum/to'lov — ochilganda.
  */
 export function DriverStopCompact({
   task,
   phase,
+  stage,
   routeIndex,
   routeTotal,
   routeEstimate,
@@ -51,6 +52,7 @@ export function DriverStopCompact({
 }: {
   task: DriverTask;
   phase: "pickup" | "delivery";
+  stage?: string;
   routeIndex: number;
   routeTotal: number;
   routeEstimate?: RouteStopEstimate;
@@ -62,12 +64,16 @@ export function DriverStopCompact({
 }) {
   const { t } = useTranslation();
   const app = useNavigationApp();
+  // Ish kuni ochilmaganda reja ko'rinadi — qo'ng'iroq/navigatsiya yo'q.
+  const dutyActive = isDutyActive(useMyDuty().data);
   const lat = parseMapCoordinate(task.customer?.locationLat);
   const lng = parseMapCoordinate(task.customer?.locationLng);
   const hasCoords =
     lat != null &&
     lng != null &&
     hasMapCoordinates(task.customer?.locationLat, task.customer?.locationLng);
+  // Qidiruvdan olingan nuqta — yig'ilgan kartada ham aytiladi.
+  const approxPin = hasCoords && task.customer?.locationApprox === true;
   const tel = normalizePhone(task.customer?.phoneNumber ?? "");
   const agreed = describeTimeWindow(t, orderTimeWindow(task, phase));
   const first = !outsideRoute && routeIndex === 0;
@@ -185,30 +191,43 @@ export function DriverStopCompact({
                 iconTone="neutral"
                 label={t("common.fields.address")}
                 value={<span className="line-clamp-2">{address || "—"}</span>}
-                hint={km ?? undefined}
+                hint={
+                  approxPin ? (
+                    <>
+                      <span className="font-medium text-amber-700 dark:text-amber-400">
+                        {t("customers.location.pinApproxShort")}
+                      </span>
+                      {km ? ` · ${km}` : null}
+                    </>
+                  ) : (
+                    (km ?? undefined)
+                  )
+                }
               />
             </InfoPanel>
           </div>
-          {/* Ikkala tugma HAR DOIM o'z joyida — imkoni bo'lmasa o'chiq va
-                sababi bilan. Biri yo'q bo'lganda kartalar har xil ko'rinardi
-                (telefonda biri tepada, biri pastda). Tor ekranda teng ustun. */}
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:flex">
-            <StopAction
-              icon={Phone}
-              label={t("tasks.driver.callShort")}
-              href={tel ? `tel:${tel}` : null}
-              disabledHint={t("tasks.driver.noPhoneHint")}
-            />
-            <StopAction
-              icon={Navigation}
-              label={t("customers.location.navigate")}
-              href={hasCoords ? buildRouteLink(lat!, lng!, app) : null}
-              external
-              disabledHint={t("tasks.driver.noPinHint")}
-            />
-          </div>
+          {/* Ish kunida — qo'ng'iroq/navigatsiya; aks holda faqat reja. */}
+          {dutyActive ? (
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:flex">
+              <StopAction
+                icon={Phone}
+                label={t("tasks.driver.callShort")}
+                href={tel ? `tel:${tel}` : null}
+                disabledHint={t("tasks.driver.noPhoneHint")}
+              />
+              <StopAction
+                icon={Navigation}
+                label={t("customers.location.navigate")}
+                href={hasCoords ? buildRouteLink(lat!, lng!, app) : null}
+                external
+                disabledHint={t("tasks.driver.noPinHint")}
+              />
+            </div>
+          ) : null}
         </div>
       </div>
+      {/* Asosiy amallar — ochilgan kartadagi pastki footer bilan bir xil. */}
+      <DriverStopCompactPrimary task={task} phase={phase} stage={stage} />
     </Card>
   );
 }

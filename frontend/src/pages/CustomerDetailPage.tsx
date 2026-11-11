@@ -1,3 +1,4 @@
+import { useCompanyAllowedActions } from '@/modules/companies/hooks/useCompanyBranding';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -104,9 +105,10 @@ export function CustomerDetailPage() {
   // Qarz to'lash / va'da sanasini belgilash — admin va kassir (moliya).
   const canManageDebt = role === 'company_admin' || role === 'cashier';
   // Mijozni tahrirlash — admin/operator; kassir faqat ko'radi.
-  const canEditCustomer = canManageCustomers(role);
+  const allowedActions = useCompanyAllowedActions();
+  const canEditCustomer = canManageCustomers(role, allowedActions);
   // Yangi buyurtma yaratish — admin/operator; kassir yarata olmaydi.
-  const canCreate = canCreateOrder(role);
+  const canCreate = canCreateOrder(role, allowedActions);
   const canDelete = canDeleteCustomer(role);
   const [debtDialogOpen, setDebtDialogOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -616,7 +618,9 @@ export function CustomerDetailPage() {
                             <div className="flex flex-wrap items-center gap-2">
                               <p className="font-medium">
                                 {row.actorName ??
-                                  t('customers.locationHistory.customerSelf')}
+                                  (row.source === 'erp'
+                                    ? t('customers.locationHistory.unknownStaff')
+                                    : t('customers.locationHistory.customerSelf'))}
                               </p>
                               {row.actorRole ? (
                                 <Badge variant="muted" className="font-normal">

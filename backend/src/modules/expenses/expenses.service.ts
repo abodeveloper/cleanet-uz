@@ -58,6 +58,7 @@ import { LedgerEntry } from '../../entities/ledger-entry.entity';
 import { MoneyPlace } from '../../entities/money-place.entity';
 import { canManagePlace, isCashierHeld } from '../ledger/money-place-rules';
 import { User } from '../../entities/user.entity';
+import { isPayrollStaff } from '../../common/settings/role-pay';
 import {
   CreateExpenseDto,
   ExpensesListQueryDto,
@@ -491,10 +492,17 @@ export class ExpensesService {
 
     const payer = await this.userRepo.findOne({
       where: { id: payerId, companyId },
-      select: ['id'],
+      select: ['id', 'role'],
     });
     if (!payer) {
       throw new BadRequestException("To'lovchi xodim topilmadi");
+    }
+    // Rahbar — egasi: uning puli korxonaning unga QARZI emas, «Rahbar
+    // hisobi → Pul kiritish» (`isPayrollStaff`).
+    if (!isPayrollStaff(payer.role)) {
+      throw new BadRequestException(
+        "Rahbarning o'z puli xodim chiqimi emas — avval «Rahbar hisobi» dagi «Pul kiritish» bilan kiriting, keyin chiqimni kassadan yozing",
+      );
     }
 
     return { paidBy, payerId };
@@ -1128,11 +1136,12 @@ export class ExpensesService {
   /** Admin/kassir/operator: «Xodim to'ladi» uchun faol xodimlar. */
   async listPayers() {
     const companyId = this.tenantService.requireCompanyId();
-    return this.userRepo.find({
+    const users = await this.userRepo.find({
       where: { companyId, isActive: true },
       select: ['id', 'fullName', 'role'],
       order: { fullName: 'ASC' },
     });
+    return users.filter((u) => isPayrollStaff(u.role));
   }
 
   /**

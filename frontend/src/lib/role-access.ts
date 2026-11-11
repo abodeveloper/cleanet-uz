@@ -6,6 +6,8 @@ import type {
 } from '@/modules/companies/action-permissions';
 import { canDoAction as checkAction } from '@/modules/companies/action-permissions';
 import {
+  CalendarDays,
+  Navigation,
   ChartColumn,
   LayoutDashboard,
   ShoppingBag,
@@ -55,6 +57,8 @@ import {
   ShoppingBasket,
   Lightbulb,
   Map as MapIcon,
+  Undo2,
+  UserX,
 } from 'lucide-react';
 import type { UserRole } from '@/stores/auth-store';
 
@@ -70,6 +74,10 @@ export type NavBadgeKey =
   /** Shoshilinch buyurtmalar — «Buyurtmalar» bandida, qizil. */
   | 'urgent'
   | 'intake'
+  /** Yetkazishdan qaytgan, qabul kutayotgan buyurtmalar. */
+  | 'returned'
+  /** Mijoz topilmagan, hal qilinmagan olib kelishlar. */
+  | 'failedVisits'
   | 'ready'
   | 'dispatch'
   | 'warehouse'
@@ -175,12 +183,37 @@ export function canAccessMyStats(role: UserRole | undefined): boolean {
   return canAccessMyReports(role);
 }
 
-export function canCreateOrder(role: UserRole | undefined): boolean {
-  return role === 'company_admin' || isOpsOfficeRole(role);
+/**
+ * Menejer — nazorat lavozimi: amal faqat rahbar «Menejer huquqlari» dan
+ * yoqqan bo'lsa. Boshqa rollarga bu to'siq taalluqli EMAS. Server ham xuddi
+ * shunday (`@ManagerGate`); bu yerda faqat ko'rsatish.
+ */
+export function managerMay(
+  role: UserRole | undefined,
+  action: CompanyActionCode,
+  allowedActions?: AllowedActions,
+): boolean {
+  return role !== 'manager' || Boolean(allowedActions?.includes(action));
 }
 
-export function canManageCustomers(role: UserRole | undefined): boolean {
-  return role === 'company_admin' || isOpsOfficeRole(role);
+export function canCreateOrder(
+  role: UserRole | undefined,
+  allowedActions?: AllowedActions,
+): boolean {
+  return (
+    (role === 'company_admin' || isOpsOfficeRole(role)) &&
+    managerMay(role, 'manager_orders', allowedActions)
+  );
+}
+
+export function canManageCustomers(
+  role: UserRole | undefined,
+  allowedActions?: AllowedActions,
+): boolean {
+  return (
+    (role === 'company_admin' || isOpsOfficeRole(role)) &&
+    managerMay(role, 'manager_customers', allowedActions)
+  );
 }
 
 /** Mijozni butunlay o'chirish — faqat korxona admini (buyurtma va qarz bo'lmasa). */
@@ -190,11 +223,12 @@ export function canDeleteCustomer(role: UserRole | undefined): boolean {
 
 /** Mijozlarni ko'rish (read): admin, operator + hisobchi (moliyaviy solishtirish uchun). */
 export function canViewCustomers(role: UserRole | undefined): boolean {
-  return canManageCustomers(role) || role === 'cashier';
+  return role === 'company_admin' || isOpsOfficeRole(role) || role === 'cashier';
 }
 
+/** Ko'rish: menejer navbatni nazorat qiladi, natija yozish — `canManageCustomers`. */
 export function canAccessFollowUps(role: UserRole | undefined): boolean {
-  return canManageCustomers(role);
+  return role === 'company_admin' || isOpsOfficeRole(role);
 }
 
 export function canManageServices(role: UserRole | undefined): boolean {
@@ -356,6 +390,8 @@ export function canAccessMyCash(
   if (role === 'driver' || role === 'on_site_washer' || role === 'company_admin') {
     return true;
   }
+  // Menejer pulga tegmaydi — qabul huquqi unga kassa bermaydi.
+  if (role === 'manager') return false;
   return (
     canDoAction(role, 'intake_confirm', perms, allowedActions) ||
     canDoAction(role, 'warehouse_dispatch', perms, allowedActions)
@@ -532,30 +568,6 @@ function operationsNavGroup(
 ): NavGroup {
   const children: NavItem[] = [];
 
-  if (canAccessIntake(role, perms, allowedActions)) {
-    children.push({
-      to: '/intake',
-      labelKey: 'nav.intake',
-      icon: Inbox,
-      badgeKey: 'intake',
-    });
-  }
-  if (canAccessReadyOrders(role)) {
-    children.push({
-      to: '/ready-orders',
-      labelKey: 'nav.readyOrders',
-      icon: PackageCheck,
-      badgeKey: 'ready',
-    });
-  }
-  if (canAccessDispatch(role, perms, allowedActions)) {
-    children.push({
-      to: '/dispatch',
-      labelKey: 'nav.dispatch',
-      icon: PackageOpen,
-      badgeKey: 'dispatch',
-    });
-  }
   // Yuvish / Qadoqlash — ofis menyusida. Yuvuvchi/qadoqlovchi ularni
   // asosiy band sifatida ko‘radi (yuqorida), shu yerda takrorlanmasin.
   if (role !== 'washer' && role !== 'packager') {
@@ -590,27 +602,72 @@ function operationsNavGroup(
 }
 
 /**
- * «Logistika» — ALOHIDA guruh: haydovchilar (nazorat), xarita va mashinalar.
- * Ilgari «Ish jarayoni» ichida sex/ombor bilan aralash turardi, mashinalar
- * esa uning oxirida — haydovchi va uning mashinasi ikki joyda edi.
+ * «Logistika» — gilam sex bilan mijoz orasida: haydovchilar, xarita, sex
+ * darvozalari (tayyor, berish, qabul, qaytgan), bajarilmagan ishlar, mashinalar.
+ * «Ish jarayoni» esa gilam sex ichida. Guruh huquq bo'yicha quriladi: qabul
+ * huquqi bor yuvuvchida taxtalarsiz ham chiqadi.
  */
-function logisticsNavGroup(role: UserRole, flags?: NavFlags): NavGroup[] {
-  if (!canAccessOperationsBoards(role)) return [];
-  const children: NavItem[] = [
-    {
+function logisticsNavGroup(
+  role: UserRole,
+  flags?: NavFlags,
+  perms?: ActionPermissions,
+  allowedActions?: AllowedActions,
+): NavGroup[] {
+  const boards = canAccessOperationsBoards(role);
+  const intake = canAccessIntake(role, perms, allowedActions);
+  const children: NavItem[] = [];
+  if (boards) {
+    children.push({
       to: '/operations/logistics',
       labelKey: 'nav.logisticsDrivers',
       icon: Users,
       excludeActivePaths: ['/operations/logistics/map'],
-    },
-  ];
-  if (flags?.logisticsMap === true) {
-    children.push({ to: '/operations/logistics/map', labelKey: 'nav.logisticsMap', icon: MapIcon });
+    });
+    if (flags?.logisticsMap === true) {
+      children.push({ to: '/operations/logistics/map', labelKey: 'nav.logisticsMap', icon: MapIcon });
+    }
+  }
+  // Gilamning sex bilan yo'l orasidagi darvozalari, oqim tartibida.
+  if (canAccessReadyOrders(role)) {
+    children.push({
+      to: '/ready-orders',
+      labelKey: 'nav.readyOrders',
+      icon: PackageCheck,
+      badgeKey: 'ready',
+    });
+  }
+  if (canAccessDispatch(role, perms, allowedActions)) {
+    children.push({
+      to: '/dispatch',
+      labelKey: 'nav.dispatch',
+      icon: PackageOpen,
+      badgeKey: 'dispatch',
+    });
+  }
+  if (intake) {
+    children.push({ to: '/intake', labelKey: 'nav.intake', icon: Inbox, badgeKey: 'intake' });
+    if (flags?.logisticsPages === true) {
+      children.push({
+        to: '/returned-orders',
+        labelKey: 'nav.returnedOrders',
+        icon: Undo2,
+        badgeKey: 'returned',
+      });
+    }
+  }
+  if (boards && flags?.logisticsPages === true) {
+    children.push({
+      to: '/failed-visits',
+      labelKey: 'nav.failedVisits',
+      icon: UserX,
+      badgeKey: 'failedVisits',
+    });
   }
   // Mashinalar va GPS trackerlar — hozircha faqat web'da (mobil bayroq uzatmaydi).
-  if (flags?.vehicles === true) {
+  if (boards && flags?.vehicles === true) {
     children.push({ to: '/vehicles', labelKey: 'nav.vehicles', icon: Car });
   }
+  if (children.length === 0) return [];
   return [{ labelKey: 'nav.operationsLogistics', icon: Truck, children }];
 }
 
@@ -638,8 +695,14 @@ function reportsNavGroup(includeFinance: boolean): NavGroup {
   };
 }
 
-export function canDeleteOrder(role: UserRole | undefined): boolean {
-  return role === 'company_admin' || isOpsOfficeRole(role);
+export function canDeleteOrder(
+  role: UserRole | undefined,
+  allowedActions?: AllowedActions,
+): boolean {
+  return (
+    (role === 'company_admin' || isOpsOfficeRole(role)) &&
+    managerMay(role, 'manager_order_cancel', allowedActions)
+  );
 }
 
 /**
@@ -663,8 +726,14 @@ export function canFilterOrdersByFulfillmentMode(
   return ordersFulfillmentScope(role) === null;
 }
 
-export function canEditOrderDetails(role: UserRole | undefined): boolean {
-  return role === 'company_admin' || isOpsOfficeRole(role);
+export function canEditOrderDetails(
+  role: UserRole | undefined,
+  allowedActions?: AllowedActions,
+): boolean {
+  return (
+    (role === 'company_admin' || isOpsOfficeRole(role)) &&
+    managerMay(role, 'manager_orders', allowedActions)
+  );
 }
 
 /**
@@ -720,6 +789,8 @@ export interface NavFlags {
    * ekrani yo'q (u yerda xarita «Mashinalar» ichida), web uzatadi.
    */
   logisticsMap?: boolean;
+  /** «Qaytgan buyurtmalar», «Bajarilmagan ishlar» — hozircha faqat web. */
+  logisticsPages?: boolean;
   /**
    * «Tahlil» sahifasi (`/insights`). Berilmasa — O'CHIQ: mobilda ekrani
    * hali yo'q, ochilmaydigan band chiqmasin (faqat web uzatadi).
@@ -904,6 +975,18 @@ export function getNavItems(
         icon: LayoutGrid,
         badgeKey: 'tasks',
       });
+    } else if (fieldRole === 'driver') {
+      // Bosh sahifadan alohida: «Hozir» — bajariladigan ish, «Reja» — manzara.
+      items.push(
+        {
+          to: '/tasks',
+          labelKey: 'nav.driverNow',
+          icon: Navigation,
+          badgeKey: 'tasks',
+          excludeActivePaths: ['/tasks/plan'],
+        },
+        { to: '/tasks/plan', labelKey: 'nav.driverPlan', icon: CalendarDays },
+      );
     } else {
       items.push({
         to: '/tasks',
@@ -932,14 +1015,10 @@ export function getNavItems(
 
     // Pipeline: sozlamada sex/ombor huquqi bor xodim (yuvuvchi/qadoqlovchi
     // bo‘limi yuqorida alohida — bu yerda qabul/ombor/tayyor).
-    if (
-      canAccessIntake(fieldRole, perms, allowedActions) ||
-      canAccessWarehouse(fieldRole, allowedActions, perms) ||
-      canAccessDispatch(fieldRole, perms, allowedActions) ||
-      canAccessReadyOrders(fieldRole)
-    ) {
+    if (canAccessWarehouse(fieldRole, allowedActions, perms)) {
       items.push(operationsNavGroup(fieldRole, perms, allowedActions));
     }
+    items.push(...logisticsNavGroup(fieldRole, flags, perms, allowedActions));
 
     items.push(
       {
@@ -979,7 +1058,7 @@ export function getNavItems(
       ...withOrderRequests(role, flags),
       callsNavGroup(),
       operationsNavGroup(role, perms, allowedActions),
-      ...logisticsNavGroup(role, flags),
+      ...logisticsNavGroup(role, flags, perms, allowedActions),
       { to: '/customers', labelKey: 'nav.customers', icon: Users },
       ...withAttendance(flags),
       ...withLosses(role, perms, allowedActions),
@@ -988,8 +1067,8 @@ export function getNavItems(
     ];
   }
 
-  // Menejer: operatsiya to‘liq, pul va sozlamalar (xodim/xizmat/korxona) yo‘q.
-  // «Mening vazifalarim» (/tasks) YO‘Q — sex ishi /workshop/wash|pack da.
+  // Menejer — NAZORAT: ko'radi; yozish amallari «Menejer huquqlari» dan.
+  // Pul va sozlamalar (xodim/xizmat/korxona) yo'q. Sexda ishlamaydi.
   if (role === 'manager') {
     return [
       { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard },
@@ -1003,11 +1082,13 @@ export function getNavItems(
         badgeKey: 'urgent',
         excludeActivePaths: ['/orders/new'],
       },
-      { to: '/orders/new', labelKey: 'nav.newOrder', icon: Phone },
+      ...(canCreateOrder(role, allowedActions)
+        ? [{ to: '/orders/new', labelKey: 'nav.newOrder', icon: Phone } as NavItem]
+        : []),
       ...withOrderRequests(role, flags),
       callsNavGroup(),
       operationsNavGroup(role, perms, allowedActions),
-      ...logisticsNavGroup(role, flags),
+      ...logisticsNavGroup(role, flags, perms, allowedActions),
       reportsNavGroup(false),
       { to: '/customers', labelKey: 'nav.customers', icon: Users },
       ...withAttendance(flags),
@@ -1052,7 +1133,7 @@ export function getNavItems(
     ...withOrderRequests(role, flags),
     callsNavGroup(),
     operationsNavGroup('company_admin', perms, allowedActions),
-    ...logisticsNavGroup('company_admin', flags),
+    ...logisticsNavGroup('company_admin', flags, perms, allowedActions),
   ];
 
   if (canAccessFinance(role)) {
@@ -1135,7 +1216,7 @@ export function canAccessRoute(
   }
 
   if (pathname.startsWith('/orders')) {
-    if (pathname === '/orders/new') return canCreateOrder(role);
+    if (pathname === '/orders/new') return canCreateOrder(role, allowedActions);
     return true;
   }
 
@@ -1159,7 +1240,10 @@ export function canAccessRoute(
   if (pathname.startsWith('/dispatch')) {
     return canAccessDispatch(role, perms, allowedActions);
   }
-  if (pathname.startsWith('/intake')) return canAccessIntake(role, perms, allowedActions);
+  if (pathname.startsWith('/intake') || pathname.startsWith('/returned-orders')) {
+    return canAccessIntake(role, perms, allowedActions);
+  }
+  if (pathname.startsWith('/failed-visits')) return canAccessOperationsBoards(role);
   if (pathname.startsWith('/warehouse')) {
     return canAccessWarehouse(role, allowedActions, perms);
   }
@@ -1211,7 +1295,7 @@ export function canAccessRoute(
   if (pathname.startsWith('/vehicles')) return canAccessVehicles(role);
   if (pathname.startsWith('/debtors')) return canAccessFinance(role);
   if (pathname.startsWith('/customers')) {
-    if (pathname === '/customers/new') return canManageCustomers(role);
+    if (pathname === '/customers/new') return canManageCustomers(role, allowedActions);
     return canViewCustomers(role);
   }
   if (pathname.startsWith('/follow-ups')) return canAccessFollowUps(role);

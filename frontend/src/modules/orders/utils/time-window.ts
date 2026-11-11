@@ -232,6 +232,30 @@ export function timeWindowDraftOf(w: TimeWindowWire): TimeWindowDraft | null {
   };
 }
 
+/** Oxiri ertangi 04:00 gacha: «22:00 – 01:00». */
+const OVERNIGHT_LIMIT = '04:00';
+const EVENING_FROM = '12:00';
+
+function isOvernightRange(d: TimeWindowDraft): boolean {
+  return d.kind === 'range' && d.to <= d.from && d.to < OVERNIGHT_LIMIT && d.from >= EVENING_FROM;
+}
+
+/**
+ * Vaqtdan tashqari buyurtma: mijoz bilan borish vaqtidan tashqariga
+ * kelishilgan (server `isOffHoursOrder` bilan bir xil). Tizim uni o'zi bermaydi.
+ */
+export function isOffHoursWindow(
+  w: TimeWindowWire,
+  visitStart: string,
+  visitEnd: string,
+): boolean {
+  if (!w.at || !w.kind || w.kind === 'day' || w.kind === 'until') return false;
+  const start = businessClock(new Date(w.at));
+  // `00:00` — yarim tungacha.
+  if (start < OVERNIGHT_LIMIT || (visitEnd !== '00:00' && start >= visitEnd)) return true;
+  return w.end ? businessClock(new Date(w.end)) <= visitStart : start < visitStart;
+}
+
 /** Shakl xatosi — vaqtga (hozirga) bog'liq EMAS: to'lmagan / teskari oraliq. */
 function draftShapeError(d: TimeWindowDraft): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date)) return 'timeWindow.errors.date';
@@ -239,7 +263,7 @@ function draftShapeError(d: TimeWindowDraft): string | null {
   if (d.kind === 'until' && !d.to) return 'timeWindow.errors.time';
   if (d.kind === 'range') {
     if (!d.from || !d.to) return 'timeWindow.errors.range';
-    if (d.to <= d.from) return 'timeWindow.errors.order';
+    if (d.to <= d.from && !isOvernightRange(d)) return 'timeWindow.errors.order';
   }
   return null;
 }
@@ -285,7 +309,11 @@ export function timeWindowDraftError(
     if (d.kind === 'exact' && clockMinutes(d.from) < firstStartSlot(now)) {
       return 'timeWindow.errors.pastTime';
     }
-    if ((d.kind === 'until' || d.kind === 'range') && clockMinutes(d.to) <= nowMins) {
+    if (
+      (d.kind === 'until' || d.kind === 'range') &&
+      !isOvernightRange(d) &&
+      clockMinutes(d.to) <= nowMins
+    ) {
       return 'timeWindow.errors.pastTime';
     }
     if (d.kind === 'range' && clockMinutes(d.from) < firstStartSlot(now)) {
@@ -323,9 +351,15 @@ export function timeSlotOptions(
   for (let m = 0; m < 24 * 60; m += TIME_STEP_MINUTES) {
     if (m >= min) slots.push(minutesClock(m));
   }
+  // Kechki oraliqning oxiri yarim tundan o'tishi mumkin — ro'yxat oxirida.
+  if (role === 'end' && opts.after && opts.after >= EVENING_FROM) {
+    for (let m = 0; m < clockMinutes(OVERNIGHT_LIMIT); m += TIME_STEP_MINUTES) {
+      slots.push(minutesClock(m));
+    }
+  }
   if (opts.current && !slots.includes(opts.current)) {
     slots.push(opts.current);
-    slots.sort();
+    if (!(opts.after && opts.current < OVERNIGHT_LIMIT)) slots.sort();
   }
   return slots;
 }
@@ -362,7 +396,13 @@ export function timeWindowPayload(
     case 'until':
       return { at: null, end: iso(d.to), kind: 'until' };
     case 'range':
-      return { at: iso(d.from), end: iso(d.to), kind: 'range' };
+      return {
+        at: iso(d.from),
+        end: isOvernightRange(d)
+          ? (businessInstant(addDaysKey(d.date, 1), d.to)?.toISOString() ?? null)
+          : iso(d.to),
+        kind: 'range',
+      };
     default:
       return { at: iso(d.from), end: null, kind: 'exact' };
   }

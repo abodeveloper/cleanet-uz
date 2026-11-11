@@ -1,3 +1,4 @@
+import { businessDayKeyOf } from '../../common/utils/business-time.util';
 import {
   OrderFulfillmentMode,
   OrderIntakeReason,
@@ -344,6 +345,8 @@ export type AttentionItem = {
   driverPhone?: string;
   /** Kechikish / qadamda turgan / signalsiz o'tgan daqiqalar. */
   minutes?: number;
+  /** `stuck_in_van`: gilam kechadan beri mashinada. */
+  overnight?: boolean;
   orderNumbers?: number[];
   /** `pause_overrun`: rejadagi to'xtash daqiqasi va sababi (kod). */
   plannedMinutes?: number;
@@ -588,9 +591,12 @@ export function logisticsAttention(input: {
         o.since &&
         inStep >= input.limits.inVanMinutes
       ) {
+        // Kechadan qolgan gilam — oddiy kechikish emas: mijoz gilami tunab qolgan.
+        const overnight = businessDayKeyOf(new Date(o.since)) < businessDayKeyOf(input.now);
         out.push({
           kind: 'stuck_in_van',
-          severity: 'warn',
+          severity: overnight ? 'bad' : 'warn',
+          overnight,
           ...who,
           ...order,
           minutes: inStep,
@@ -707,6 +713,8 @@ export function driverDemand(input: {
   stops: number;
   cycle: { minutes: number; fromData: boolean };
   onDuty: number;
+  /** «Oxirgi buyurtmalar» ni bosganlar — `onDuty` ga kirmaydi. */
+  finishing?: number;
   callable: number;
   now: Date;
   dayEnd: Date;
@@ -720,6 +728,7 @@ export function driverDemand(input: {
     minutesLeft,
     dayEnd: input.dayEndLabel,
     onDuty: input.onDuty,
+    finishing: input.finishing ?? 0,
     callable: input.callable,
   };
   if (input.stops === 0) return { ...base, status: 'idle', needed: null, missing: 0 };

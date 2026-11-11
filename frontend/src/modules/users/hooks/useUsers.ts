@@ -15,6 +15,23 @@ export function useOperatorOptions() {
   });
 }
 
+/**
+ * Rol chiplari sonlari — ro'yxat bilan BIR doira (qidiruv, hisob, to'lov
+ * shakli, sana), rolsiz. Kalit `users.all` ostida: xodim qo'shilsa/o'chsa
+ * sonlar ham yangilanadi.
+ */
+export function useUserRoleCounts(params: Record<string, unknown>) {
+  const { role: _role, page: _page, limit: _limit, sortBy: _s, sortOrder: _o, ...scope } = params;
+  return useQuery({
+    queryKey: [...queryKeys.users.all, 'role-counts', scope] as const,
+    queryFn: () =>
+      api
+        .get<Record<string, number>>('/users/role-counts', { params: scope })
+        .then((r) => r.data),
+    refetchInterval: 30_000,
+  });
+}
+
 export function useUser(id: string | undefined) {
   return useQuery({
     queryKey: queryKeys.users.detail(id ?? ''),

@@ -2,6 +2,13 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { GeoSearchCache } from '../../entities/geo-search-cache.entity';
+import { Company } from '../../entities/company.entity';
+import { resolveAttendanceRules } from '../../common/settings/attendance-rules';
+import {
+  sanitizeServiceArea,
+  serviceAreaSearchBox,
+  type GeoPoint,
+} from '../../common/settings/service-area';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import {
   cacheQueryKey,
@@ -26,6 +33,16 @@ import {
   type YandexSuggestHint,
 } from './yandex-geocode-rules';
 
+type SearchBox = ReturnType<typeof serviceAreaSearchBox>;
+/** Qidiruv ustuvor hududi — korxonaning xizmat hududi. */
+export type SearchArea = { center: GeoPoint; radiusKm: number };
+
+const insideBox = (h: GeocodeHit, box: SearchBox) =>
+  h.lat >= box.minLat &&
+  h.lat <= box.maxLat &&
+  h.lng >= box.minLng &&
+  h.lng <= box.maxLng;
+
 /** Nominatim siyosati — sekundiga ko‘pi bilan bitta so‘rov (joy nomi bilan ulashiladi). */
 const MIN_GAP_MS = 1100;
 const SEARCH_LIMIT = 5;
@@ -49,6 +66,10 @@ const YANDEX_SUGGEST_URL = 'https://suggest-maps.yandex.ru/v1/suggest';
 export class GeocodeService {
   private readonly logger = new Logger(GeocodeService.name);
   private chain: Promise<void> = Promise.resolve();
+  private readonly areas = new Map<
+    string,
+    { at: number; area: SearchArea | null }
+  >();
   private lastAt = 0;
 
   constructor(
@@ -57,37 +78,86 @@ export class GeocodeService {
     private readonly platform: PlatformSettingsService,
   ) {}
 
-  /** Matn → eng yaxshi nuqtalar (bo‘sh massiv = topilmadi). */
-  async search(query: string): Promise<GeocodeHit[]> {
+  /**
+   * Matn → eng yaxshi nuqtalar (bo‘sh massiv = topilmadi).
+   *
+   * `near` — korxonaning xizmat hududi: avval SHU hudud ichidan izlanadi
+   * (boshqa shahardagi shu nomli ko‘cha chiqmasin). Hududda topilmasa —
+   * oddiy qidiruv: hududdan tashqaridagi manzil ham topilsin, forma uni
+   * «sexdan … km» deb ogohlantiradi.
+   */
+  async search(query: string, near?: SearchArea | null): Promise<GeocodeHit[]> {
     const key = normalizeSearchQuery(query);
     if (!key) return [];
+    if (near) {
+      const local = await this.searchOnce(key, near);
+      if (local.length > 0) return local;
+    }
+    return this.searchOnce(key, null);
+  }
+
+  /** Korxona hududi (radius + sex nuqtasi) — bir daqiqa xotirada. */
+  async areaFor(companyId: string): Promise<SearchArea | null> {
+    const hit = this.areas.get(companyId);
+    if (hit && Date.now() - hit.at < 60_000) return hit.area;
+    const company = await this.cache.manager.getRepository(Company).findOne({
+      where: { id: companyId },
+      select: ['id', 'serviceArea', 'attendanceRules'],
+    });
+    const radiusKm = sanitizeServiceArea(company?.serviceArea).radiusKm;
+    const loc = company
+      ? resolveAttendanceRules(company.attendanceRules).location
+      : null;
+    const area =
+      radiusKm != null && loc
+        ? { center: { lat: loc.lat, lng: loc.lng }, radiusKm }
+        : null;
+    this.areas.set(companyId, { at: Date.now(), area });
+    return area;
+  }
+
+  private async searchOnce(
+    key: string,
+    near: SearchArea | null,
+  ): Promise<GeocodeHit[]> {
+    const box = near ? serviceAreaSearchBox(near.center, near.radiusKm) : null;
+    // Kesh kaliti hududni ham o‘z ichiga oladi — bir korxonaning natijasi
+    // boshqa shahardagi korxonaga chiqmasin.
+    const cacheKey = box
+      ? `${key} @${box.minLat},${box.minLng},${box.maxLat},${box.maxLng}`
+      : key;
+    const yandexBbox = box
+      ? `${box.minLng},${box.minLat}~${box.maxLng},${box.maxLat}`
+      : UZ_BBOX;
 
     const yandexKey = await this.yandexApiKey();
     if (yandexKey) {
       // Yandex (joy/manzil) + Nominatim (ko‘cha/uy) — birga.
       // Faqat Yandex qaytsa: mahalla topilib, uy raqami yo‘qolib qolardi
       // (ilgari sof Nominatim topgan edi).
-      return this.searchWithProvider('yandex', key, async () => {
+      return this.searchWithProvider('yandex', cacheKey, async () => {
         const [fromYandex, fromNominatim] = await Promise.all([
-          this.fetchYandexSearch(key, yandexKey),
-          this.enqueue(() => this.fetchNominatimSearch(key)),
+          this.fetchYandexSearch(key, yandexKey, yandexBbox),
+          this.enqueue(() => this.fetchNominatimSearch(key, box)),
         ]);
         const merged = mergeYandexHits(
           fromYandex,
           fromNominatim,
           SEARCH_LIMIT,
         );
-        if (merged.length === 0) {
+        if (merged.length === 0 && !box) {
           this.logger.warn(
             `Yandex+Nominatim bo‘sh («${key.slice(0, 40)}»)`,
           );
         }
-        return merged;
+        // Yandex bbox — faqat USTUVORLIK (rspn=0), shuning uchun hudud
+        // qidiruvida natijani o‘zimiz kesamiz.
+        return box ? merged.filter((h) => insideBox(h, box)) : merged;
       });
     }
 
-    return this.searchWithProvider('nominatim', key, () =>
-      this.enqueue(() => this.fetchNominatimSearch(key)),
+    return this.searchWithProvider('nominatim', cacheKey, () =>
+      this.enqueue(() => this.fetchNominatimSearch(key, box)),
     );
   }
 
@@ -194,12 +264,13 @@ export class GeocodeService {
   private async fetchYandexSearch(
     q: string,
     apiKey: string,
+    bbox: string = UZ_BBOX,
   ): Promise<GeocodeHit[]> {
-    const hints = await this.fetchYandexSuggestHints(q, apiKey);
+    const hints = await this.fetchYandexSuggestHints(q, apiKey, bbox);
     const [suggest, places, geocoder] = await Promise.all([
       this.resolveSuggestHints(hints, q, apiKey),
-      this.fetchYandexPlaces(q, apiKey),
-      this.fetchYandexGeocoder(q, apiKey),
+      this.fetchYandexPlaces(q, apiKey, bbox),
+      this.fetchYandexGeocoder(q, apiKey, bbox),
     ]);
     return mergeYandexHits(places, geocoder, SEARCH_LIMIT, suggest);
   }
@@ -207,6 +278,7 @@ export class GeocodeService {
   private async fetchYandexSuggestHints(
     q: string,
     apiKey: string,
+    bbox: string = UZ_BBOX,
   ): Promise<YandexSuggestHint[]> {
     // attrs=uri — Geocoder uchun; countries=uz — tashqi mamlakat chiqmasin.
     const params = new URLSearchParams({
@@ -217,7 +289,7 @@ export class GeocodeService {
       print_address: '1',
       attrs: 'uri',
       countries: 'uz',
-      bbox: UZ_BBOX,
+      bbox,
       types: 'geo,street,house,locality,district,metro,biz',
     });
     const ctrl = new AbortController();
@@ -282,6 +354,7 @@ export class GeocodeService {
   private async fetchYandexPlaces(
     q: string,
     apiKey: string,
+    bbox: string = UZ_BBOX,
   ): Promise<GeocodeHit[]> {
     // type yo‘q — avto: biz ham, toponim ham. lang: uz_UZ Places’da
     // qo‘llab-quvvatlanmasa eng yaqinini oladi.
@@ -290,7 +363,7 @@ export class GeocodeService {
       text: q,
       lang: 'uz_UZ',
       results: String(SEARCH_LIMIT),
-      bbox: UZ_BBOX,
+      bbox,
       rspn: '0',
     });
     const ctrl = new AbortController();
@@ -316,6 +389,7 @@ export class GeocodeService {
   private async fetchYandexGeocoder(
     q: string,
     apiKey: string,
+    bbox: string = UZ_BBOX,
   ): Promise<GeocodeHit[]> {
     // ru_RU — O‘zbekistonda ko‘cha indeksi ko‘pincha ruscha;
     // rspn=0 — bbox tashqarisini ham qidiradi (uy/ko‘cha yo‘qolib qolmasin).
@@ -325,7 +399,7 @@ export class GeocodeService {
       format: 'json',
       results: String(SEARCH_LIMIT),
       lang: 'ru_RU',
-      bbox: UZ_BBOX,
+      bbox,
       rspn: '0',
     });
     return this.fetchYandexGeocodeHttp(params);
@@ -370,8 +444,18 @@ export class GeocodeService {
     }
   }
 
-  private async fetchNominatimSearch(q: string): Promise<GeocodeHit[]> {
+  private async fetchNominatimSearch(
+    q: string,
+    box: SearchBox | null = null,
+  ): Promise<GeocodeHit[]> {
     const params = new URLSearchParams({
+      // Hudud qidiruvi: faqat shu to‘rtburchak ichidan (`bounded`).
+      ...(box
+        ? {
+            viewbox: `${box.minLng},${box.maxLat},${box.maxLng},${box.minLat}`,
+            bounded: '1',
+          }
+        : {}),
       q,
       format: 'json',
       limit: String(SEARCH_LIMIT),

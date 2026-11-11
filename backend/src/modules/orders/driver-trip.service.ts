@@ -8,12 +8,18 @@ import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { TenantService } from '../../common/services/tenant.service';
 import {
   clampPauseMinutes,
+  isTripOpenToday,
   pauseMinutesLeft,
   TRIP_PAUSE_REASONS,
   TRIP_PAUSE_TOTAL_MAX_MINUTES,
   tripMode,
 } from './trip-rules';
-import { loadOrInferTripState, loadTripState } from './trip-state.query';
+import {
+  closeEmptyTrip,
+  loadOrInferTripState,
+  loadTripState,
+  vanCargoCount,
+} from './trip-state.query';
 
 /**
  * Haydovchi SAFARI (`driver_trips`) — sexdan chiqib, qaytguncha. O'zi
@@ -82,12 +88,13 @@ export class DriverTripService {
       throw new BadRequestException("To'xtash sababi noto'g'ri");
     }
     const companyId = this.tenantService.requireCompanyId();
-    const state = await this.requireTrip(companyId, user.userId);
+    const state = await loadOrInferTripState(this.dataSource.manager, companyId, user.userId);
     await this.dataSource.transaction(async (manager) => {
-      await this.closePause(manager, state.id);
+      const tripId = state?.id ?? (await this.openForPause(manager, companyId, user.userId));
+      await this.closePause(manager, tripId);
       await manager.insert(DriverTripPause, {
         companyId,
-        tripId: state.id,
+        tripId,
         driverId: user.userId,
         reason,
         plannedMinutes: clampPauseMinutes(minutes),
@@ -119,10 +126,15 @@ export class DriverTripService {
     const companyId = this.tenantService.requireCompanyId();
     const state = await this.requireTrip(companyId, user.userId);
     await this.closePause(this.dataSource.manager, state.id);
+    await closeEmptyTrip(this.dataSource.manager, companyId, user.userId);
     return this.current(user);
   }
 
-  /** «Mashina to'ldi — sexga qaytaman»: qolgan mijozlar keyingi safarga. */
+  /**
+   * «Mashina to'ldi — sexga qaytaman»: qolgan mijozlar keyingi safarga.
+   * Sabab «full» bo‘lsa controller olinmagan olib kelishlarni ozod qiladi
+   * (`OrderIntakeService.releaseAutoPickupsAhead`) — tsikl bo‘lmasin.
+   */
   async startReturn(user: AuthUser, reason: string | null = null) {
     const companyId = this.tenantService.requireCompanyId();
     const state = await this.requireTrip(companyId, user.userId);
@@ -144,26 +156,71 @@ export class DriverTripService {
   }
 
   /**
+   * «Yo'ldaman» bekor qilindi va safarda hali hech narsa bajarilmagan —
+   * safar yopiladi, haydovchi reys tuzish bosqichiga qaytadi. Aks holda u
+   * sexda turib ham «Safarda» bo'lib qolardi.
+   */
+  async closeIfNotDeparted(companyId: string, driverId: string) {
+    const open = await this.trips.findOne({ where: { companyId, driverId, endedAt: IsNull() } });
+    if (!open || open.returningAt) return;
+    const rows: { n: string }[] = await this.dataSource.query(
+      `SELECT COUNT(*) AS n FROM orders
+        WHERE company_id = $1 AND fulfillment_mode = 'workshop'
+          AND ((driver_id = $2 AND (status = 'in_transit' OR pickup_in_van_at >= $3))
+            OR (delivery_driver_id = $2
+                AND (status = 'out_for_delivery' OR delivered_at >= $3)))`,
+      [companyId, driverId, open.startedAt],
+    );
+    if (Number(rows[0]?.n ?? 0) > 0) return;
+    await this.dataSource.transaction(async (manager) => {
+      await this.closePause(manager, open.id);
+      await manager.update(DriverTrip, { id: open.id }, { endedAt: new Date(), endReason: 'cancelled' });
+    });
+  }
+
+  /**
    * Sexda topshirilgach yoki oxirgi yetkazishdan keyin — mashinada hech narsa
    * qolmagan bo'lsa safar yopiladi. Mashinada: yo'ldagi yoki olingan olib
    * kelish, sexdan berilgan va topshirilmagan yetkazish.
    */
   async endIfVanEmpty(companyId: string, driverId: string) {
-    const rows: { n: string }[] = await this.dataSource.query(
-      `SELECT COUNT(*) AS n FROM orders
-        WHERE company_id = $1 AND fulfillment_mode = 'workshop'
-          AND ((driver_id = $2 AND status = 'in_transit')
-            OR (delivery_driver_id = $2 AND workshop_released_at IS NOT NULL
-                AND delivered_at IS NULL AND return_handed_at IS NULL))`,
-      [companyId, driverId],
+    if ((await vanCargoCount(this.dataSource.manager, companyId, driverId)) > 0) return;
+    // Mashina bo'shadi — «Mashina to'ldi» belgisi keyingi yuklashga o'tmasin.
+    await this.dataSource.query(
+      `UPDATE users SET driver_route = driver_route - 'vanFull' - 'loadDone'
+        WHERE id = $1 AND driver_route IS NOT NULL`,
+      [driverId],
     );
-    if (Number(rows[0]?.n ?? 0) > 0) return;
     const open = await this.trips.findOne({ where: { companyId, driverId, endedAt: IsNull() } });
     if (!open) return;
     await this.dataSource.transaction(async (manager) => {
       await this.closePause(manager, open.id);
       await manager.update(DriverTrip, { id: open.id }, { endedAt: new Date(), endReason: 'handover' });
     });
+  }
+
+  /**
+   * Yo'lga chiqmagan haydovchining to'xtashi (yoqilg'i, tushlik) — safar yozuvi
+   * shu bilan ochiladi. Bugun ishni tugatgan haydovchiga ochilmaydi.
+   */
+  private async openForPause(manager: EntityManager, companyId: string, driverId: string) {
+    const now = new Date();
+    const closed: { ended_at: Date }[] = await manager.query(
+      `SELECT ended_at FROM driver_trips
+        WHERE company_id = $1 AND driver_id = $2 AND end_reason IN ('checkout', 'released')
+        ORDER BY ended_at DESC LIMIT 1`,
+      [companyId, driverId],
+    );
+    if (closed[0] && isTripOpenToday(new Date(closed[0].ended_at), now)) {
+      throw new BadRequestException('Bugungi ish yakunlangan');
+    }
+    await manager.update(
+      DriverTrip,
+      { companyId, driverId, endedAt: IsNull() },
+      { endedAt: now, endReason: 'day_end' },
+    );
+    const trip = await manager.save(manager.create(DriverTrip, { companyId, driverId, startedAt: now }));
+    return trip.id;
   }
 
   private async requireTrip(companyId: string, driverId: string) {

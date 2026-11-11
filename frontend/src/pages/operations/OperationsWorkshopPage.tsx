@@ -1,3 +1,5 @@
+import { useAuthStore } from "@/stores/auth-store";
+import { useLabelGate } from '@/components/item-labels/useLabelGate';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -114,10 +116,14 @@ function ItemChip({
           ? 'border-l-amber-500'
           : 'border-l-border';
 
+  // Menejer sexda ishlamaydi va jamoani boshqarmaydi — doska faqat nazorat.
+  const supervisorOnly = useAuthStore((st) => st.user?.role) === 'manager';
   const canAssign =
-    item.itemStatus === 'queued' || item.itemStatus === 'washed';
+    !supervisorOnly &&
+    (item.itemStatus === 'queued' || item.itemStatus === 'washed');
   const canManage =
-    item.itemStatus === 'washing' || item.itemStatus === 'packaging';
+    !supervisorOnly &&
+    (item.itemStatus === 'washing' || item.itemStatus === 'packaging');
 
   const durationLabel =
     item.durationMinutes >= 60
@@ -609,6 +615,16 @@ export function OperationsWorkshopPage({
         : null;
   const activeTab = lockedTab ?? tab;
   const [assignItem, setAssignItem] = useState<WorkshopItemCard | null>(null);
+  const labelGate = useLabelGate();
+  const openAssign = (item: WorkshopItemCard) =>
+    void labelGate.guard(
+      {
+        orderId: item.orderId,
+        itemId: item.itemId,
+        step: item.itemStatus === 'queued' ? 'wash_start' : 'pack_start',
+      },
+      () => setAssignItem(item),
+    );
   const [manageItem, setManageItem] = useState<WorkshopItemCard | null>(null);
 
   const refreshedLabel = useMemo(() => {
@@ -829,7 +845,7 @@ export function OperationsWorkshopPage({
                   <WorkerCard
                     key={w.workerId}
                     worker={w}
-                    onAssign={setAssignItem}
+                    onAssign={openAssign}
                     onManage={setManageItem}
                   />
                 ))}
@@ -843,7 +859,7 @@ export function OperationsWorkshopPage({
                 <WorkerCard
                   key={w.workerId}
                   worker={w}
-                  onAssign={setAssignItem}
+                  onAssign={openAssign}
                   onManage={setManageItem}
                 />
               ))}
@@ -882,7 +898,7 @@ export function OperationsWorkshopPage({
                     <WorkerCard
                       key={w.workerId}
                       worker={w}
-                      onAssign={setAssignItem}
+                      onAssign={openAssign}
                       onManage={setManageItem}
                     />
                   ))}
@@ -899,7 +915,7 @@ export function OperationsWorkshopPage({
                     <WorkerCard
                       key={w.workerId}
                       worker={w}
-                      onAssign={setAssignItem}
+                      onAssign={openAssign}
                       onManage={setManageItem}
                     />
                   ))}
@@ -927,7 +943,7 @@ export function OperationsWorkshopPage({
               items={queues.wash}
               accent="amber"
               icon={CircleDashed}
-              onAssign={setAssignItem}
+              onAssign={openAssign}
               onManage={setManageItem}
             />
           ) : null}
@@ -938,12 +954,14 @@ export function OperationsWorkshopPage({
               items={queues.pack}
               accent="violet"
               icon={Layers}
-              onAssign={setAssignItem}
+              onAssign={openAssign}
               onManage={setManageItem}
             />
           ) : null}
         </div>
       </div>
+
+      {labelGate.gate}
 
       <AssignWorkerDialog
         item={assignItem}

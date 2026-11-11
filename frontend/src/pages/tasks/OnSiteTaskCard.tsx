@@ -618,6 +618,7 @@ export function OnSiteTaskCard({
               address={task.customer?.address}
               locationLat={task.customer?.locationLat}
               locationLng={task.customer?.locationLng}
+              locationSource={task.customer?.locationSource}
               prominent
             />
           </div>

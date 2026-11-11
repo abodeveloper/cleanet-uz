@@ -15,7 +15,6 @@ import type {
 } from "@/modules/orders";
 import { resolveOrderHighlightTone } from "@/modules/orders/utils/order-highlight";
 import {
-  formatDispatchAwaitingLabel,
   formatDispatchDoneElapsed,
   resolveWorkshopDispatchWait,
 } from "@/modules/orders/utils/workshop-dispatch-wait";
@@ -418,19 +417,8 @@ function DispatchOrderCard({
             onPress={() => setConfirmRelease(true)}
           />
         ) : showAwaitingDriver ? (
-          <Button
-            label={formatDispatchAwaitingLabel(
-              t("tasks.operator.awaitingDriverConfirm"),
-              order.workshopDispatchStaffAt,
-              t,
-              dispatchNow,
-            )}
-            size="lg"
-            fullWidth
-            variant="outline"
-            disabled
-            className="mt-2"
-          />
+          // Kutish — tepadagi progressda; pastga takrorlanmaydi.
+          null
         ) : showCustomerCollect ? (
           <Button
             label={

@@ -13,12 +13,25 @@
  * olganini haydovchi sabab bilan qaytaradi va tizim qayta taqsimlaydi.
  */
 
+import { ROUTE_DAY_START_MINUTES } from '../utils/time-window.util';
+
 export const DISPATCH_MODES = ['manual', 'suggest', 'auto'] as const;
 export type DispatchMode = (typeof DISPATCH_MODES)[number];
 
 export interface DispatchRules {
   mode: DispatchMode;
-  /** Avtomatik taqsimlash shu oraliqda ishlaydi (Toshkent, `HH:MM`). */
+  /**
+   * «Buyurtma berish boshlanishi»: bundan oldin TIZIM bermaydi (avtomatik
+   * usul). Cheklov faqat rejaga: haydovchi navbatdan o'zi ola oladi —
+   * fors-major ish to'xtatmasin.
+   */
+  offersFrom: string;
+  /**
+   * «Mijozlarga borish vaqti» (Toshkent, `HH:MM`) — MIJOZ qoidasi, haydovchi
+   * ish vaqti EMAS: buyurtmadan haq oladigan haydovchi vaqtini o'zi tanlaydi.
+   * Faqat vaqti kelishilmagan buyurtmaga qo'llanadi; kelishilgan vaqt ustun.
+   * `to` = `00:00` — yarim tungacha.
+   */
   from: string;
   to: string;
   /**
@@ -40,6 +53,7 @@ export type StoredDispatchRules = Partial<DispatchRules>;
 
 export const DEFAULT_DISPATCH_RULES: DispatchRules = {
   mode: 'manual',
+  offersFrom: '07:00',
   from: '09:00',
   to: '19:00',
   pickupAhead: 4,
@@ -59,14 +73,21 @@ export function resolveDispatchRules(raw: unknown): DispatchRules {
   const from = typeof r.from === 'string' && HHMM.test(r.from) ? r.from : DEFAULT_DISPATCH_RULES.from;
   let to = typeof r.to === 'string' && HHMM.test(r.to) ? r.to : DEFAULT_DISPATCH_RULES.to;
   // Oraliq bo'sh yoki teskari bo'lsa — standart oxiri (tun bo'yi taqsimlash yo'q).
-  if (hhmmMinutes(to) <= hhmmMinutes(from)) {
+  if (visitEndMinutes(to) <= hhmmMinutes(from)) {
     to = hhmmMinutes(DEFAULT_DISPATCH_RULES.to) > hhmmMinutes(from) ? DEFAULT_DISPATCH_RULES.to : '23:59';
   }
+  const rawOffers =
+    typeof r.offersFrom === 'string' && HHMM.test(r.offersFrom)
+      ? r.offersFrom
+      : DEFAULT_DISPATCH_RULES.offersFrom;
+  // Mijozga borish boshlanganda buyurtma berilmasligi ma'nosiz.
+  const offersFrom = hhmmMinutes(rawOffers) > hhmmMinutes(from) ? from : rawOffers;
   // Eski `maxOpen` (bir vaqtdagi ochiq buyurtmalar) — o'rnini «oldinda»
   // egalladi: saqlangan chegara bo'lsa shu qiymat olinadi.
   const legacy = Math.round(Number(r.maxOpen));
   return {
     mode,
+    offersFrom,
     from,
     to,
     pickupAhead: clampCount(
@@ -93,11 +114,173 @@ function hhmmMinutes(v: string): number {
   return h * 60 + m;
 }
 
-/** Hozir avtomatik taqsimlash oralig'idami (Toshkent vaqti). */
-export function isDispatchHour(rules: DispatchRules, now: Date): boolean {
-  const t = new Date(now.getTime() + 5 * 3600_000);
-  const minute = t.getUTCHours() * 60 + t.getUTCMinutes();
-  return minute >= hhmmMinutes(rules.from) && minute < hhmmMinutes(rules.to);
+/** Borish vaqti oxiri: `00:00` — kun boshi emas, yarim tun. */
+function visitEndMinutes(to: string): number {
+  return hhmmMinutes(to) || 24 * 60;
+}
+
+/** Hozir mijozlarga borish vaqtimi (Toshkent vaqti). */
+export function isDispatchHour(rules: Pick<DispatchRules, 'from' | 'to'>, now: Date): boolean {
+  const minute = tashkentMinute(now);
+  return minute >= hhmmMinutes(rules.from) && minute < visitEndMinutes(rules.to);
+}
+
+/**
+ * Hali buyurtma berilmaydi: reys kuni boshlangan (04:00), berish hali
+ * boshlanmagan. Yarim tundan keyingi tun kechagi kunning davomi — kechki
+ * buyurtmalar ishlayveradi.
+ */
+export function isBeforeOffers(rules: Pick<DispatchRules, 'offersFrom'>, now: Date): boolean {
+  const minute = tashkentMinute(now);
+  return minute >= ROUTE_DAY_START_MINUTES && minute < hhmmMinutes(rules.offersFrom);
+}
+
+function tashkentMinute(at: Date): number {
+  const t = new Date(at.getTime() + 5 * 3600_000);
+  return t.getUTCHours() * 60 + t.getUTCMinutes();
+}
+
+/** O'sha Toshkent kunining `HH:MM` payti. */
+function atClockOf(day: Date, minutes: number): Date {
+  const shifted = day.getTime() + 5 * 3600_000;
+  const dayStart = shifted - (shifted % 86_400_000) - 5 * 3600_000;
+  return new Date(dayStart + minutes * 60_000);
+}
+
+/** Taqsimlash uchun buyurtma vaqti (`TimeWindow` bilan bir xil shakl). */
+export interface DispatchWindow {
+  at: Date | null;
+  end: Date | null;
+  kind: 'exact' | 'range' | 'until' | 'day' | null;
+}
+
+/** Mijoz bilan aniq vaqt kelishilgan: aniq soat, oraliq yoki «… gacha». */
+export function hasAgreedTime(w: DispatchWindow): boolean {
+  return w.at != null && w.kind != null && w.kind !== 'day';
+}
+
+/**
+ * VAQTDAN TASHQARI buyurtma: mijoz bilan borish vaqtidan tashqariga
+ * kelishilgan (06:00 yoki 22:00 – 01:00). Tizim uni o'zi BERMAYDI — bunday
+ * ishga rozilik kerak: haydovchi navbatdan o'zi oladi (buyurtma berish
+ * boshlanishi unga to'siq emas) yoki dispetcher biriktiradi.
+ */
+export function isOffHoursOrder(
+  w: DispatchWindow,
+  rules: Pick<DispatchRules, 'from' | 'to'>,
+): boolean {
+  if (!hasAgreedTime(w) || w.kind === 'until' || !w.at) return false;
+  const start = tashkentMinute(w.at);
+  if (start < ROUTE_DAY_START_MINUTES || start >= visitEndMinutes(rules.to)) return true;
+  // Oraliq borish vaqtiga tegsa — oddiy buyurtma.
+  return w.end
+    ? tashkentMinute(w.end) <= hhmmMinutes(rules.from)
+    : start < hhmmMinutes(rules.from);
+}
+
+/** Yarim tundan keyin, reys kuni almashguncha (00:00–04:00). */
+function isNightHours(at: Date): boolean {
+  return tashkentMinute(at) < ROUTE_DAY_START_MINUTES;
+}
+
+/** Vaqtdan tashqari buyurtmani ishdagi haydovchilarga shuncha oldin aytamiz. */
+export const OFF_HOURS_OFFER_MINUTES = 4 * 60;
+/** Shuncha qolganda ham hech kim olmagan bo'lsa — dispetcherga. */
+export const OFF_HOURS_ALERT_MINUTES = 2 * 60;
+/** Ertalabkisi kechqurundan aytiladi: 04:00 da hech kim javob bermaydi. */
+const MORNING_NOTICE_MINUTES = 24 * 60;
+
+/** Qaysi xabar vaqti keldi. Ertalabki buyurtma oldingi ish kunida aytiladi. */
+export function offHoursNoticeDue(
+  w: DispatchWindow,
+  rules: Pick<DispatchRules, 'from' | 'to'>,
+  now: Date,
+): { offer: boolean; alert: boolean } {
+  if (!w.at) return { offer: false, alert: false };
+  const left = (w.at.getTime() - now.getTime()) / 60_000;
+  const start = tashkentMinute(w.at);
+  const morning =
+    start >= ROUTE_DAY_START_MINUTES &&
+    start < hhmmMinutes(rules.from) &&
+    left <= MORNING_NOTICE_MINUTES &&
+    isDispatchHour(rules, now);
+  return {
+    offer: morning || left <= OFF_HOURS_OFFER_MINUTES,
+    alert: morning || left <= OFF_HOURS_ALERT_MINUTES,
+  };
+}
+
+/** Ertalabki vaqtdan tashqari buyurtma oldingi kechqurundan ko'rinadi. */
+export function offHoursInPool(
+  w: DispatchWindow,
+  rules: Pick<DispatchRules, 'from' | 'to'>,
+  now: Date,
+): boolean {
+  if (!w.at || !isOffHoursOrder(w, rules)) return false;
+  return w.at.getTime() - now.getTime() <= MORNING_NOTICE_MINUTES * 60_000;
+}
+
+/** Vaqti kelishilmagan buyurtmaga bugun borish vaqti tugadi. */
+export function visitHoursOver(
+  w: DispatchWindow,
+  rules: Pick<DispatchRules, 'to'>,
+  now: Date,
+): boolean {
+  if (hasAgreedTime(w)) return false;
+  return isNightHours(now) || now.getTime() >= atClockOf(now, visitEndMinutes(rules.to)).getTime();
+}
+
+/**
+ * Reys hisobi uchun oyna: vaqti kelishilmagan buyurtma borish vaqti ichiga
+ * siqiladi — erta boshlagan haydovchi mijozga undan oldin bormaydi, oxiriga
+ * ulgurmasa buyurtma unga berilmaydi. Kelishilgan vaqtga TEGILMAYDI.
+ */
+export function visitWindow<W extends DispatchWindow>(
+  w: W,
+  rules: Pick<DispatchRules, 'from' | 'to'>,
+  now: Date,
+): W | { at: Date; end: Date; kind: 'range' } {
+  if (hasAgreedTime(w)) return w;
+  const close = atClockOf(now, visitEndMinutes(rules.to));
+  if (isNightHours(now) || now.getTime() >= close.getTime()) return w;
+  return { at: atClockOf(now, hhmmMinutes(rules.from)), end: close, kind: 'range' };
+}
+
+// ===== Haydovchi ish vaqti =====
+
+/**
+ * Oylik yoki kunlik oladigan haydovchining vaqti korxonaniki — jadval
+ * bo'yicha ishlaydi. Faqat buyurtmadan haq oladigan (`none`) yoki maoshi
+ * hali belgilanmagan haydovchi vaqtini o'zi tanlaydi. Qoida maoshdan o'zi
+ * chiqadi: alohida belgi ikkinchi haqiqat manbai bo'lardi.
+ */
+export function hasFixedHours(wageType: string | null | undefined, configured: boolean): boolean {
+  return configured && !!wageType && wageType !== 'none';
+}
+
+/** Oylikdagi haydovchi «Oxirgi buyurtmalar» ni ish tugashidan shuncha oldin bosa oladi. */
+export const LAST_ORDERS_BEFORE_END_MINUTES = 60;
+
+/** «Oxirgi buyurtmalar» qachondan ochiq; `null` — istalgan payt. */
+export function lastOrdersFrom(shiftEnd: Date | null): Date | null {
+  return shiftEnd ? new Date(shiftEnd.getTime() - LAST_ORDERS_BEFORE_END_MINUTES * 60_000) : null;
+}
+
+/**
+ * Jadvalli haydovchiga shu buyurtmani tizim bera oladimi va qaysi oynada:
+ * ish tugagandan keyin boshlanadigani — `null`; oxiri ish vaqtidan oshsa —
+ * ish tugashiga qisiladi (ulgurmasa reys hisobi «kechikadi» deydi).
+ */
+export function windowWithinShift<W extends DispatchWindow>(
+  w: W,
+  shiftEnd: Date | null,
+  now: Date,
+): W | null {
+  if (!shiftEnd) return w;
+  if (now.getTime() >= shiftEnd.getTime()) return null;
+  if (w.at && w.at.getTime() >= shiftEnd.getTime()) return null;
+  if (w.end && w.end.getTime() > shiftEnd.getTime()) return { ...w, end: shiftEnd };
+  return w;
 }
 
 // ===== Kim bergan =====
@@ -122,6 +305,10 @@ export function effectiveAssignSource(
 
 export const DRIVER_RETURN_REASONS = ['van_full', 'no_time', 'far', 'customer_time', 'other'] as const;
 export type DriverReturnReason = (typeof DRIVER_RETURN_REASONS)[number];
+
+/** Mijozga borildi, lekin ish bo'lmadi. Haydovchiga haq YOZILMAYDI. */
+export const VISIT_FAILED_REASONS = ['no_answer', 'not_home', 'other'] as const;
+export type VisitFailedReason = (typeof VISIT_FAILED_REASONS)[number];
 
 export type RouteLeg = 'pickup' | 'delivery';
 
@@ -172,6 +359,8 @@ export const DRIVER_SKIP_REASONS = [
   'trip_full', // bu safarga «ko'pi bilan M ta» yetkazish berilgan
   'van_full', // «Mashina to'la» — sexga qaytguncha olib kelish berilmaydi
   'returning', // ish kuni tugadi — sexga qaytyapti
+  'last_orders', // «Oxirgi buyurtmalar» — qo'lidagilarni tugatyapti
+  'shift_end', // oylikdagi haydovchi — ish vaqti ichiga sig'maydi
   'not_ready', // ish haqi rejasi tasdiqlanmagan / ishni boshlay olmaydi
 ] as const;
 export type DriverSkipReason = (typeof DRIVER_SKIP_REASONS)[number];
@@ -183,6 +372,8 @@ export const DISPATCH_BLOCKS = [
   'late', // kimga bersa ham kechikadi
   'busy', // hammasi band (chegara, mashina to'la, qaytgan)
   'near_deadline', // haydovchi qaytardi va vaqt yaqin — dispetcher hal qiladi
+  'off_hours', // vaqtdan tashqari — tizim bermaydi, haydovchi yoki dispetcher hal qiladi
+  'after_hours', // vaqti kelishilmagan, bugungi borish vaqti tugadi
 ] as const;
 export type DispatchBlock = (typeof DISPATCH_BLOCKS)[number];
 
@@ -192,6 +383,8 @@ export interface DriverOption {
   skip: DriverSkipReason | null;
   /** Hozirgi ochiq buyurtmalari. */
   open: number;
+  /** Bugun bajargani — ish haqi buyurtmadan bo'lgani uchun adolat. */
+  doneToday?: number;
   /** Reysiga qo'shilsa: qo'shimcha vaqt va yo'l; `null` — hisoblab bo'lmadi. */
   extraMinutes: number | null;
   extraKm: number | null;
@@ -202,6 +395,11 @@ export interface DriverOption {
 
 /** Ish yuki — har ochiq buyurtma shuncha «qo'shimcha daqiqa» deb tortiladi. */
 export const LOAD_WEIGHT_MINUTES = 8;
+/**
+ * Bugun bajargan har buyurtma shuncha daqiqa: yo'l deyarli teng bo'lganda
+ * kam ishlagan oldin oladi. Kichik ataylab — mijozga yaqini baribir ustun.
+ */
+export const DONE_WEIGHT_MINUTES = 2;
 
 /**
  * Ball (kichigi yaxshi): qo'shimcha haydash + ish yuki + allaqachon
@@ -209,9 +407,15 @@ export const LOAD_WEIGHT_MINUTES = 8;
  * bo'lmasa ham, boshqalarni yana 50 daqiqa kechiktirish arzon emas.
  */
 export function dispatchScore(
-  o: Pick<DriverOption, 'extraMinutes' | 'open'> & Partial<Pick<DriverOption, 'newLateMinutes'>>,
+  o: Pick<DriverOption, 'extraMinutes' | 'open'> &
+    Partial<Pick<DriverOption, 'newLateMinutes' | 'doneToday'>>,
 ): number {
-  return (o.extraMinutes ?? 0) + o.open * LOAD_WEIGHT_MINUTES + (o.newLateMinutes ?? 0);
+  return (
+    (o.extraMinutes ?? 0) +
+    o.open * LOAD_WEIGHT_MINUTES +
+    (o.newLateMinutes ?? 0) +
+    (o.doneToday ?? 0) * DONE_WEIGHT_MINUTES
+  );
 }
 
 /**
@@ -232,14 +436,40 @@ export function rankDriverOptions(options: DriverOption[]): DriverOption[] {
 }
 
 /**
+ * Olib kelishni yetkazish yo‘liga yopishtirish: qo‘shimcha haydash shu
+ * daqiqadan oshsa — «yo‘ldagi» emas, alohida reys. Bringg/Onfleet dagi
+ * «insert if low detour» bilan bir xil maqsad.
+ */
+export const ON_ROUTE_PICKUP_DETOUR_MINUTES = 12;
+
+/**
+ * Haydovchining yetkazish safari (yuklanmoqda / mashinada / yo‘lda) bor va
+ * olib kelishni qo‘shish kechiktirmaydi va ±N daqiqadan oshmaydi.
+ */
+export function onRoutePickupFit(
+  o: Pick<DriverOption, 'skip' | 'newLate' | 'extraMinutes'>,
+  onDeliveryTrip: boolean,
+  maxDetour: number = ON_ROUTE_PICKUP_DETOUR_MINUTES,
+): boolean {
+  if (!onDeliveryTrip || o.skip) return false;
+  if (o.newLate > 0 || o.extraMinutes == null) return false;
+  return o.extraMinutes <= maxDetour;
+}
+
+/**
  * Avtomatik taqsimlash qarori: kechiktirmaydigan eng mos nomzod. Hech kim
  * bo'lmasa — nega (`DispatchBlock`), buyurtma navbatda qoladi va
  * dispetcher ko'radi. Xaritasiz manzilda yo'l hisoblanmaydi — tizim
  * TAXMIN qilib bermaydi.
+ *
+ * Olib kelishda `preferOnRoute` berilsa: yetkazish yo‘lidagi haydovchi
+ * ±N daqiqada olsagina USTUVOR — bo‘sh haydovchiga uzoqdan «ertalab 4 ta»
+ * berib yo‘lni bo‘sh qoldirmaslik.
  */
 export function pickDriver(
   options: DriverOption[],
   hasLocation: boolean,
+  preferOnRoute?: ReadonlySet<string>,
 ): { driverId: string } | { block: DispatchBlock } {
   const eligible = options.filter((o) => !o.skip);
   if (eligible.length === 0) {
@@ -249,6 +479,10 @@ export function pickDriver(
   if (!hasLocation) return { block: 'no_location' };
   const fits = eligible.filter((o) => o.newLate === 0 && o.extraMinutes != null);
   if (fits.length === 0) return { block: 'late' };
+  if (preferOnRoute?.size) {
+    const onRoute = fits.filter((o) => onRoutePickupFit(o, preferOnRoute.has(o.driverId)));
+    if (onRoute.length) return { driverId: rankDriverOptions(onRoute)[0].driverId };
+  }
   return { driverId: rankDriverOptions(fits)[0].driverId };
 }
 
@@ -265,6 +499,11 @@ export interface DriverLoad {
 /**
  * Tizim bu haydovchiga shu turdagi buyurtmani yana bera oladimi. Faqat
  * AVTOMATIK taqsimlashda — dispetcher ataylab ko'proq bera oladi.
+ *
+ * Yetkazishdagi «bir safarga M ta» — ish chegarasi (bron to‘ldirish),
+ * mashina sig‘imi EMAS: haydovchi «Mashina to‘ldi» / «Olib kelishga
+ * ketaman» desaguncha yoki hammasi yuklanguncha yangi partiya
+ * qo‘shilmaydi (`loadingBatch` — avvalgi tikdan qolgan yuk).
  */
 export function capacitySkip(
   leg: RouteLeg,
@@ -273,6 +512,27 @@ export function capacitySkip(
 ): 'pickup_full' | 'trip_full' | null {
   if (leg === 'pickup') return load.pickupsAhead >= rules.pickupAhead ? 'pickup_full' : null;
   return load.deliveriesHeld >= rules.deliveryPerTrip ? 'trip_full' : null;
+}
+
+/**
+ * Sexda hali yuklanmagan yetkazishi bor — partiyasi bronlangan, keyingi
+ * tikda yangi yetkazish qo‘shilmaydi. Birinchi tikda 0 dan `deliveryPerTrip`
+ * gacha to‘ldiriladi (`bumpLoad`); bu belgi faqat bazadagi holatdan.
+ */
+export function loadingBatch(load: Pick<DriverLoad, 'deliveriesHeld'>): boolean {
+  return load.deliveriesHeld > 0;
+}
+
+/**
+ * Soft limmit — avto bermas edi, lekin dispetcher ogohlantirib biriktirishi
+ * mumkin (`suggestions.atLimit`). Hard skip emas.
+ */
+export function suggestionAtLimit(
+  leg: RouteLeg,
+  load: DriverLoad,
+  rules: Pick<DispatchRules, 'pickupAhead' | 'deliveryPerTrip'>,
+): boolean {
+  return !!capacitySkip(leg, load, rules) || (leg === 'delivery' && loadingBatch(load));
 }
 
 /**

@@ -5,7 +5,11 @@ import { describe, expect, it } from 'vitest';
 import {
   ASSIGNABLE_ROLES_BY_ACTION,
   DEFAULT_ACTION_ROLES,
+  MANAGER_PERMISSION_GROUPS,
+  applyManagerPermissions,
+  managerPermissionsForm,
   type CompanyActionCode,
+  type ManagerPermissionsForm,
 } from './action-permissions';
 
 /**
@@ -117,11 +121,55 @@ describe('amal huquqlari: frontend nusxasi backend katalogiga mos', () => {
       resolve(repoRoot, 'frontend/src/pages/SettingsPage.tsx'),
       'utf8',
     );
-    for (const code of backend.map((a) => a.code)) {
+    // `manager_*` — faqat «Menejer huquqlari» dan (`applyManagerPermissions`).
+    for (const code of backend
+      .map((a) => a.code)
+      .filter((c) => !c.startsWith('manager_'))) {
       expect(api).toContain(`${code}:`);
       expect(settings).toContain(`"${code}"`);
     }
+    expect(api).toContain('applyManagerPermissions(');
     expect(schema).toContain('itemRemovePermissions');
     expect(settings).toContain('itemRemovePermissions');
+  });
+
+  it('«Menejer huquqlari» guruhlari backend bilan bir xil', () => {
+    const source = readFileSync(
+      resolve(repoRoot, 'backend/src/common/permissions/action-permissions.ts'),
+      'utf8',
+    );
+    const block = source.slice(
+      source.indexOf('export const MANAGER_PERMISSION_GROUPS'),
+      source.indexOf('] as const;', source.indexOf('export const MANAGER_PERMISSION_GROUPS')),
+    );
+    const names = Object.fromEntries(
+      [...source.matchAll(/^\s+([A-Z_]+): '([a-z_]+)',$/gm)].map((m) => [m[1], m[2]]),
+    );
+    const parsed = [...block.matchAll(/key: '(\w+)',\s*actions: \[([^\]]*)\]/g)].map(
+      (m) => ({
+        key: m[1],
+        actions: [...m[2].matchAll(/COMPANY_ACTIONS\.([A-Z_]+)/g)].map((a) => names[a[1]]),
+      }),
+    );
+    expect(parsed).toEqual(
+      MANAGER_PERMISSION_GROUPS.map((g) => ({ key: g.key, actions: [...g.actions] })),
+    );
+  });
+
+  it('menejer yoqilsa boshqa rollarga tegmaydi, o‘chirilsa qaytadi', () => {
+    const off = Object.fromEntries(
+      MANAGER_PERMISSION_GROUPS.map((g) => [g.key, false]),
+    ) as ManagerPermissionsForm;
+    const on = { ...off, workshop_handover: true };
+    const saved = applyManagerPermissions(
+      { intake_confirm: ['packager'], warehouse_dispatch: ['manager', 'washer'] },
+      on,
+    );
+    expect(saved.intake_confirm).toEqual(['packager', 'manager']);
+    expect(saved.warehouse_dispatch).toEqual(['washer', 'manager']);
+    expect(saved.item_label_reissue).toEqual(['manager']);
+    expect(managerPermissionsForm(saved).workshop_handover).toBe(true);
+    expect(managerPermissionsForm(saved).orders).toBe(false);
+    expect(applyManagerPermissions(saved, off).intake_confirm).toEqual(['packager']);
   });
 });

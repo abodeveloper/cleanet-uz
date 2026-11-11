@@ -1,3 +1,4 @@
+import { useCompanyAllowedActions } from '@/modules/companies/hooks/useCompanyBranding';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, Users, Eye, Trash2, Ban, CircleCheck, List, Map as MapIcon } from 'lucide-react';
@@ -51,7 +52,8 @@ export function CustomersPage() {
   const { formatDateTime } = useFormatDate();
   const navigate = useNavigate();
   const role = useAuthStore((s) => s.user?.role);
-  const canManage = canManageCustomers(role);
+  const allowedActions = useCompanyAllowedActions();
+  const canManage = canManageCustomers(role, allowedActions);
   const canDelete = canDeleteCustomer(role);
   const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null);
   const [blockTarget, setBlockTarget] = useState<Customer | null>(null);

@@ -83,6 +83,7 @@ export {
   useReleaseClaim,
   useClaimDelivery,
   useReleaseDeliveryClaim,
+  useDriverReschedule,
   useConfirmEnRoute,
   useUndoEnRoute,
   useConfirmPickupInVan,

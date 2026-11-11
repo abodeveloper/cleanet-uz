@@ -18,6 +18,11 @@ import { resolveCustomerActiveFilter } from '../../common/utils/customer-active-
 import { applyIlikeSearch } from '../../common/utils/list-search.util';
 import { applyListSort } from '../../common/utils/list-sort.util';
 import { resolveDateRange } from '../../common/utils/date-range.util';
+import {
+  asPinSource,
+  pinMoved,
+  staffPinSource,
+} from '../../common/utils/pin-source.util';
 import { CustomersListQueryDto } from './dto/customers-list-query.dto';
 import { DebtorsQueryDto } from './dto/debtors-query.dto';
 import { TenantService } from '../../common/services/tenant.service';
@@ -71,6 +76,7 @@ export class CustomersService {
       sourceNote: customer.sourceNote,
       locationLat: customer.locationLat,
       locationLng: customer.locationLng,
+      locationSource: customer.locationSource,
       debtDueAt: customer.debtDueAt?.toISOString?.() ?? customer.debtDueAt,
       debtBalance: customer.debtBalance,
       isActive: customer.isActive,
@@ -565,6 +571,7 @@ export class CustomersService {
         'addressDetails',
         'locationLat',
         'locationLng',
+        'locationSource',
         'segment',
         'source',
         'sourceNote',
@@ -589,6 +596,7 @@ export class CustomersService {
         addressDetails: existing.addressDetails,
         locationLat: existing.locationLat,
         locationLng: existing.locationLng,
+        locationSource: existing.locationSource,
         segment: existing.segment,
         source: existing.source,
         sourceNote: existing.sourceNote,
@@ -627,6 +635,10 @@ export class CustomersService {
       companyId,
       locationLat: dto.locationLat?.toString() ?? null,
       locationLng: dto.locationLng?.toString() ?? null,
+      locationSource:
+        dto.locationLat != null && dto.locationLng != null
+          ? asPinSource(dto.locationSource)
+          : null,
     });
     const saved = await this.customerRepo.save(customer);
     await this.recordLocationIfPresent(
@@ -673,6 +685,7 @@ export class CustomersService {
     const before = this.customerSnapshot(customer);
     const prevLat = customer.locationLat;
     const prevLng = customer.locationLng;
+    const prevSource = customer.locationSource;
 
     if (dto.fullName !== undefined) customer.fullName = dto.fullName;
     if (dto.phoneNumber !== undefined) customer.phoneNumber = dto.phoneNumber;
@@ -696,9 +709,20 @@ export class CustomersService {
     if (dto.locationLng !== undefined) {
       customer.locationLng = dto.locationLng?.toString() ?? null;
     }
-    // Kartani xodim (operator/rahbar) saqladi — nuqta tasdiqlangan.
+    // Kartani ofis xodimi saqladi. Nuqta KO'CHGAN bo'lsa — ofis taxmini
+    // (qidiruv / xarita), uni kim belgilagani ham tozalanadi; joyida qolgan
+    // bo'lsa — haydovchi yoki mijoz qo'ygan aniq joy o'zgarmaydi.
     if (dto.locationLat !== undefined || dto.locationLng !== undefined) {
-      customer.locationUnverifiedById = null;
+      const pin = { prevLat, prevLng, lat: customer.locationLat, lng: customer.locationLng };
+      if (pinMoved(pin)) customer.locationUnverifiedById = null;
+      customer.locationSource = staffPinSource({
+        prevLat,
+        prevLng,
+        prevSource,
+        lat: customer.locationLat,
+        lng: customer.locationLng,
+        requested: dto.locationSource,
+      });
     }
 
     const saved = await this.customerRepo.save(customer);
@@ -746,21 +770,9 @@ export class CustomersService {
         'Bu mijozda sizga tayinlangan ochiq buyurtma yo‘q',
       );
     }
-    // Mavjud nuqtani ko'chirish — operatorniki; haydovchi faqat bo'sh
-    // kartaga (yoki o'zi qo'ygan tasdiqlanmagan nuqtani tuzatib) qo'yadi.
-    const customer = await this.customerRepo.findOne({
-      where: { id: customerId, companyId },
-      select: ['id', 'locationLat', 'locationLng', 'locationUnverifiedById'],
-    });
-    if (
-      customer?.locationLat != null &&
-      customer.locationLng != null &&
-      customer.locationUnverifiedById !== driverId
-    ) {
-      throw new ForbiddenException(
-        'Xaritada nuqta allaqachon bor — o‘zgartirish kerak bo‘lsa operatorga ayting',
-      );
-    }
+    // Aniq joyni mijoz eshigidagi haydovchi biladi — u har qanday nuqtani
+    // (operator taxminini ham) tuzata oladi. Faqat o'ziga tayinlangan OCHIQ
+    // buyurtma bo'lsa; eski nuqta jurnalda qoladi.
   }
 
   async updateLocation(
@@ -770,6 +782,7 @@ export class CustomersService {
       addressDetails?: string;
       locationLat?: number;
       locationLng?: number;
+      locationSource?: string | null;
     },
     actorUserId?: string | null,
     /** Maydon xodimi qo'ydi — nuqta TASDIQLANMAGAN (tashrifda dalil emas). */
@@ -784,6 +797,7 @@ export class CustomersService {
     const before = this.customerSnapshot(customer);
     const prevLat = customer.locationLat;
     const prevLng = customer.locationLng;
+    const prevSource = customer.locationSource;
 
     if (dto.address !== undefined) customer.address = dto.address || null;
     if (dto.addressDetails !== undefined) {
@@ -794,9 +808,30 @@ export class CustomersService {
     if (dto.locationLng !== undefined)
       customer.locationLng = dto.locationLng?.toString() ?? null;
     if (dto.locationLat !== undefined || dto.locationLng !== undefined) {
-      customer.locationUnverifiedById = opts.unverified
-        ? (actorUserId ?? null)
-        : null;
+      const moved = pinMoved({
+        prevLat,
+        prevLng,
+        lat: customer.locationLat,
+        lng: customer.locationLng,
+      });
+      // Haydovchi belgiladi — kim ekani yoziladi (shu buyurtmada isbot emas).
+      // Ofis ko'chirsa — tozalanadi; joyida qoldirsa — tegilmaydi.
+      if (opts.unverified) customer.locationUnverifiedById = actorUserId ?? null;
+      else if (moved) customer.locationUnverifiedById = null;
+      const pin = {
+        prevLat,
+        prevLng,
+        prevSource,
+        lat: customer.locationLat,
+        lng: customer.locationLng,
+        requested: dto.locationSource,
+      };
+      customer.locationSource =
+        customer.locationLat == null || customer.locationLng == null
+          ? null
+          : opts.unverified
+            ? 'field'
+            : staffPinSource(pin);
     }
     const saved = await this.customerRepo.save(customer);
 

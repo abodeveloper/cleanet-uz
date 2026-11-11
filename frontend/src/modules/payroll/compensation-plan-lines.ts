@@ -79,8 +79,7 @@ export function compensationPlanWorkItems(
   if (
     role === 'washer' ||
     role === 'packager' ||
-    role === 'on_site_washer' ||
-    role === 'manager'
+    role === 'on_site_washer'
   ) {
     // Sex ishi — faqat xizmat bo'yicha birlik tarifi («narx ulushi» yo'q).
     if (plan.serviceRates?.length) {

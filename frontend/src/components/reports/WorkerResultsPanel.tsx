@@ -30,9 +30,17 @@ type ResultView = (typeof RESULT_VIEWS)[number];
  * statistika alohida sahifa edi (`/reports/workforce/:id`) va pulni hisob
  * bilan ikkinchi marta ko'rsatardi.
  */
-export function WorkerResultsPanel({ workerId }: { workerId: string }) {
+export function WorkerResultsPanel({
+  workerId,
+  withWorkDays = true,
+}: {
+  workerId: string;
+  /** Rahbarda «Ish kunlari» yo'q: unga maosh va ish kuni yuritilmaydi. */
+  withWorkDays?: boolean;
+}) {
   const { t } = useTranslation();
-  const [view, setView] = useUrlTabs<ResultView>('view', RESULT_VIEWS, 'stats');
+  const [urlView, setView] = useUrlTabs<ResultView>('view', RESULT_VIEWS, 'stats');
+  const view: ResultView = withWorkDays ? urlView : 'stats';
   // Davr URL'dan ham kelishi mumkin (`?from=&to=`) — ish haqi oynasidan
   // «Ish statistikasi» bosilganda aynan o'sha davr ochilsin.
   const [params] = useSearchParams();
@@ -55,10 +63,12 @@ export function WorkerResultsPanel({ workerId }: { workerId: string }) {
                 <Activity className="size-4 shrink-0 opacity-70" />
                 {t('users.results.stats')}
               </TabsTrigger>
-              <TabsTrigger value="days" className={segmentTabsTrigger}>
-                <CalendarDays className="size-4 shrink-0 opacity-70" />
-                {t('users.results.days')}
-              </TabsTrigger>
+              {withWorkDays ? (
+                <TabsTrigger value="days" className={segmentTabsTrigger}>
+                  <CalendarDays className="size-4 shrink-0 opacity-70" />
+                  {t('users.results.days')}
+                </TabsTrigger>
+              ) : null}
             </TabsList>
           </div>
         </Tabs>

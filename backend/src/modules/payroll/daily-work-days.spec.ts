@@ -49,7 +49,10 @@ describe('payroll daily work days', () => {
     );
     // Har kalendar kuni faqat «Har kuni» maoshda.
     expect(card).toContain('!hasWorkRates(worker.role) && rates.wageType === WageType.DAILY_FIXED');
-    expect(service).toContain("markDay(r.actor, new Date(r.at), 'office')");
+    expect(service).toContain('markOfficeDay(r.actor, new Date(r.at))');
+    expect(service).toContain("markDay(workerId, at, 'office')");
+    // Ofisda davomat yoqilgan bo'lsa amal kun bermaydi.
+    expect(service).toContain('attendancePaysOfficeFrom');
     expect(service).toContain("markDay(r.user_id, new Date(r.check_in_at), 'attendance')");
   });
 

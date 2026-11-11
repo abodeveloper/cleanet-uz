@@ -45,6 +45,11 @@ import { EmploymentService } from './employment.service';
 import { EmploymentPeriod } from '../../entities/employment-period.entity';
 import { leftOnOf, toDayKey } from '../payroll/employment';
 import {
+  isAttendanceTracked,
+  isLocationBound,
+  resolveAttendanceRules,
+} from '../../common/settings/attendance-rules';
+import {
   isPayPlanConfigured,
   requiresPayPlan,
 } from '../../common/settings/company-readiness';
@@ -86,10 +91,12 @@ export class UsersService {
     private readonly sessions: SessionsService,
   ) {}
 
-  async findAll(query: UsersListQueryDto) {
-    const companyId = this.tenantService.requireCompanyId();
-    const { page, limit, skip } = resolvePagination(query);
-
+  /**
+   * Ro'yxat DOIRASI — qidiruv, hisob holati, to'lov shakli va sana. Rol
+   * bu yerda YO'Q: rol chiplari sonlari (`roleCounts`) ham shu doiradan
+   * olinadi, ya'ni «Haydovchi (3)» bosilgandan keyingi ro'yxat bilan mos.
+   */
+  private scopedListQuery(companyId: string, query: UsersListQueryDto) {
     const qb = this.userRepo
       .createQueryBuilder('user')
       .leftJoin(
@@ -98,31 +105,12 @@ export class UsersService {
         'plan.worker_id = user.id AND plan.company_id = :companyId',
         { companyId },
       )
-      .select([
-        'user.id',
-        'user.fullName',
-        'user.phone',
-        'user.role',
-        'user.isActive',
-        'user.avatarUrl',
-        'user.monthlySalary',
-        'user.telegramChatId',
-        'user.telegramUsername',
-        'user.telephonyExtension',
-        'user.lastSeenAt',
-        'user.firstLoginAt',
-        'user.createdAt',
-      ])
       .where('user.companyId = :companyId', { companyId })
       // Platforma hisobi (agar shu korxonada bo'lsa) xodimlar ro'yxatiga
       // kirmaydi — u korxonaning xodimi emas.
       .andWhere('user.role != :platformRole', {
         platformRole: UserRole.SUPER_ADMIN,
       });
-
-    if (query.role) {
-      qb.andWhere('user.role = :role', { role: query.role });
-    }
 
     if (query.isActive === 'true') {
       qb.andWhere('user.isActive = true');
@@ -164,6 +152,49 @@ export class UsersService {
     }
 
     applyIlikeSearch(qb, query.search, ['user.fullName', 'user.phone']);
+
+    return qb;
+  }
+
+  /** Rol chiplari uchun sonlar — ro'yxat bilan BIR doira, rolsiz. */
+  async roleCounts(query: UsersListQueryDto): Promise<Record<string, number>> {
+    const companyId = this.tenantService.requireCompanyId();
+    const rows: { role: string; count: string }[] = await this.scopedListQuery(
+      companyId,
+      query,
+    )
+      .select('user.role', 'role')
+      .addSelect('COUNT(DISTINCT user.id)', 'count')
+      .groupBy('user.role')
+      .getRawMany();
+    return Object.fromEntries(rows.map((r) => [r.role, Number(r.count)]));
+  }
+
+  async findAll(query: UsersListQueryDto) {
+    const companyId = this.tenantService.requireCompanyId();
+    const { page, limit, skip } = resolvePagination(query);
+
+    const qb = this.scopedListQuery(companyId, query)
+      .select([
+        'user.id',
+        'user.fullName',
+        'user.phone',
+        'user.role',
+        'user.isActive',
+        'user.avatarUrl',
+        'user.monthlySalary',
+        'user.telegramChatId',
+        'user.telegramUsername',
+        'user.telephonyExtension',
+        'user.lastSeenAt',
+        'user.firstLoginAt',
+        'user.createdAt',
+        'user.attendanceSchedule',
+      ]);
+
+    if (query.role) {
+      qb.andWhere('user.role = :role', { role: query.role });
+    }
 
     applyListSort(
       qb,
@@ -227,8 +258,9 @@ export class UsersService {
     // qilmaydi (davomat uchun kerakligi «Davomat» da ko'rinadi).
     const company = await this.companyRepo.findOne({
       where: { id: companyId },
-      select: ['id', 'faceLoginRequired'],
+      select: ['id', 'faceLoginRequired', 'attendanceEnabled', 'attendanceRules'],
     });
+    const extras = await this.roleExtras(companyId, data, company);
     let withFace: Set<string> | null = null;
     if (company?.faceLoginRequired && workerIds.length > 0) {
       const rows: { user_id: string }[] = await this.userRepo.manager.query(
@@ -249,11 +281,107 @@ export class UsersService {
           requiresPayPlan(user.role) &&
           !isPayPlanConfigured(planByWorker.get(user.id)),
         leftOn: leftOnByWorker.get(user.id) ?? null,
+        ...extras(user),
       })),
       total,
       page,
       limit,
     );
+  }
+
+  /**
+   * Rol bo'limidagi ustunlar uchun SOZLAMA (holat emas — nazorat o'z
+   * sahifasida: davomat, logistika, kassalar):
+   * - haydovchi — doimiy mashinasi (`vehicles.default_driver_id`);
+   * - kassir — mas'ul kassasi (`money_places`, `cash_drawer`);
+   * - davomat yoqilgan korxonada — amaldagi ish vaqti va joy tekshiruvi
+   *   (davomat sozlamalaridagi xodimlar jadvali bilan BIR qoida).
+   * So'rovlar faqat sahifadagi xodimlar bo'yicha va faqat kerak bo'lsa.
+   */
+  private async roleExtras(
+    companyId: string,
+    users: User[],
+    company: Pick<Company, 'attendanceEnabled' | 'attendanceRules'> | null,
+  ) {
+    const idsOf = (role: UserRole) =>
+      users.filter((u) => u.role === role).map((u) => u.id);
+    const driverIds = idsOf(UserRole.DRIVER);
+    const cashierIds = idsOf(UserRole.CASHIER);
+
+    const vehicles: {
+      id: string;
+      name: string;
+      plate_number: string | null;
+      default_driver_id: string;
+    }[] =
+      driverIds.length === 0
+        ? []
+        : await this.userRepo.manager.query(
+            `SELECT id, name, plate_number, default_driver_id FROM vehicles
+              WHERE company_id = $1 AND archived_at IS NULL
+                AND default_driver_id = ANY($2::uuid[])`,
+            [companyId, driverIds],
+          );
+    const vehicleBy = new Map(
+      vehicles.map((v) => [
+        v.default_driver_id,
+        { id: v.id, name: v.name, plateNumber: v.plate_number },
+      ]),
+    );
+
+    const drawers: { id: string; name: string | null; user_id: string }[] =
+      cashierIds.length === 0
+        ? []
+        : await this.userRepo.manager.query(
+            `SELECT id, name, user_id FROM money_places
+              WHERE company_id = $1 AND kind = 'cash_drawer'
+                AND archived_at IS NULL AND user_id = ANY($2::uuid[])`,
+            [companyId, cashierIds],
+          );
+    const drawerBy = new Map(
+      drawers.map((d) => [d.user_id, { id: d.id, name: d.name }]),
+    );
+
+    const rules = company?.attendanceEnabled
+      ? resolveAttendanceRules(company.attendanceRules)
+      : null;
+    // Joy faqat telefon usuli yoniq va sex nuqtasi belgilangan bo'lsa
+    // tekshiriladi — aks holda ustun ma'nosiz.
+    const locationApplies = Boolean(rules?.methods.phone && rules.location);
+
+    return (user: User) => {
+      const own = user.attendanceSchedule;
+      const tracked = rules ? isAttendanceTracked(user.role, own) : false;
+      return {
+        defaultVehicle: vehicleBy.get(user.id) ?? null,
+        cashDrawer: drawerBy.get(user.id) ?? null,
+        attendance:
+          rules && user.role !== UserRole.COMPANY_ADMIN
+            ? {
+                exempt: !tracked,
+                workStart: own?.workStart ?? rules.workStart,
+                workEnd: own?.workEnd ?? rules.workEnd,
+                workDays: own?.workDays ?? rules.workDays,
+                ownHours:
+                  (own?.workStart != null && own.workStart !== rules.workStart) ||
+                  (own?.workEnd != null && own.workEnd !== rules.workEnd),
+                ownDays:
+                  own?.workDays != null &&
+                  [...own.workDays].sort().join(',') !==
+                    [...rules.workDays].sort().join(','),
+                locationChecked:
+                  locationApplies && tracked
+                    ? isLocationBound(
+                        user.role,
+                        rules.locationFreeRoles,
+                        own?.location,
+                      )
+                    : null,
+                locationOwn: own?.location != null,
+              }
+            : null,
+      };
+    };
   }
 
   async findOne(id: string) {

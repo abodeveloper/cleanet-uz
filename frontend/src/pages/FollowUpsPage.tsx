@@ -1,3 +1,4 @@
+import { useManagerAccess } from '@/lib/use-manager-access';
 import { Link } from 'react-router-dom';
 import {
   Frown,
@@ -56,6 +57,7 @@ type Props = {
 
 export function FollowUpsPage({ section }: Props) {
   const { t } = useTranslation();
+  const canLogCall = useManagerAccess().orders;
   const { customerCallLogTypeOptions } = useLabels();
   const telephonyFilters = useListFilters({ direction: '', status: '' });
   const { data: counts } = useFollowUpCounts();
@@ -128,7 +130,7 @@ export function FollowUpsPage({ section }: Props) {
         description={t(pageDescriptionKey)}
         icon={section === 'telephony' ? PhoneCall : Phone}
         action={
-          section === 'logs' ? (
+          section === 'logs' && canLogCall ? (
             <Button asChild>
               <Link to="/orders/new">
                 <Phone className="size-4" />
@@ -184,12 +186,14 @@ export function FollowUpsPage({ section }: Props) {
             hasActiveFilters={allFilters.hasActiveFilters}
             onClearFilters={allFilters.clearAll}
             emptyAction={
-              <Button asChild>
-                <Link to="/orders/new">
-                  <Phone className="size-4" />
-                  {t('followUps.allCalls.logCall')}
-                </Link>
-              </Button>
+              canLogCall ? (
+                <Button asChild>
+                  <Link to="/orders/new">
+                    <Phone className="size-4" />
+                    {t('followUps.allCalls.logCall')}
+                  </Link>
+                </Button>
+              ) : undefined
             }
           >
             {(logs, { rowOffset }) => (

@@ -137,7 +137,7 @@ describe('formatCustomerOrderDetail', () => {
         discountType: OrderDiscountType.NONE,
       }),
     );
-    expect(text).toContain('Chegirma: −20 000 so‘m');
+    expect(text).toContain('Qo‘shimcha chegirma: −20 000 so‘m');
     expect(text).toContain('Yakuniy summa: <b>80 000 so‘m</b>');
     expect(text).toContain('80 000 so‘m');
     expect(text).not.toMatch(/Kechish|Kechildi|Списано|Kechirish/);
@@ -288,10 +288,9 @@ describe('formatCustomerOrderDetail', () => {
         discountPercent: '5',
       }),
     );
-    // 5% chegirma (11 412) + kechish (1 838) = bitta «Chegirma» 13 250;
-    // foiz ko'rsatilmaydi — yonidagi summa endi faqat foizniki emas.
-    expect(text).toContain('Chegirma: −13 250 so‘m');
-    expect(text).not.toContain('(5%)');
+    // Manbasi bilan: 5% chegirma va kechish alohida, kechish AYNAN bazadagidek.
+    expect(text).toContain('Chegirma (5%): −11 412 so‘m');
+    expect(text).toContain('Qo‘shimcha chegirma: −1 838 so‘m');
     expect(text).toContain('Yakuniy summa: <b>215 000 so‘m</b>');
     expect(text).not.toMatch(/Kechish|Списано/);
     // 215 000 − 160 000 = 55 000 (kechishni qarzga qo‘shmasin)

@@ -104,6 +104,13 @@ export function useNavBadges(): NavBadges {
       if (access.canIntake && ops.data.intake != null) {
         badges.intake = { count: ops.data.intake, overdue: false };
       }
+      if (access.canIntake && ops.data.returned) {
+        badges.returned = { count: ops.data.returned, overdue: false };
+      }
+      // Hal bo'lmagan ish — mijoz hamon kutmoqda, shuning uchun qizil.
+      if (ops.data.failedVisits) {
+        badges.failedVisits = { count: ops.data.failedVisits, overdue: true };
+      }
       if (access.canReady && ops.data.ready != null) {
         badges.ready = {
           count: ops.data.ready + (ops.data.readyOverdue ?? 0),

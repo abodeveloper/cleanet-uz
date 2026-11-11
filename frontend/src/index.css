@@ -415,3 +415,15 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .face-scan-screen { animation: none; }
 }
+
+/* Yorliq skaneri: ramka ichida yuradigan chiziq. */
+.scan-line {
+  animation: scan-line 2.2s ease-in-out infinite alternate;
+}
+@keyframes scan-line {
+  from { top: 8%; }
+  to { top: 92%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scan-line { animation: none; top: 50%; }
+}

@@ -47,6 +47,9 @@ import {
   UpdateAttendanceSettingsDto,
   UpsertAttendanceRecordDto,
 } from './dto/attendance.dto';
+import { ManagerGate } from '../../common/decorators/requires-action.decorator';
+import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
+import { ActionPermissionGuard } from '../../common/guards/action-permission.guard';
 
 /**
  * Davomat. Uch doira:
@@ -61,7 +64,7 @@ import {
 @ApiTags('Davomat')
 @ApiBearerAuth()
 @Controller('attendance')
-@UseGuards(RolesGuard)
+@UseGuards(RolesGuard, ActionPermissionGuard)
 export class AttendanceController {
   constructor(
     private readonly attendance: AttendanceService,
@@ -173,6 +176,8 @@ export class AttendanceController {
   }
 
   @Put('records')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ATTENDANCE)
   @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER)
   @ApiOperation({ summary: 'Yozuvni qo‘lda kiritish yoki tuzatish' })
   upsert(@CurrentUser() user: AuthUser, @Body() dto: UpsertAttendanceRecordDto) {
@@ -180,6 +185,8 @@ export class AttendanceController {
   }
 
   @Post('records/:id/review')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ATTENDANCE)
   @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER)
   @ApiOperation({ summary: 'Joyi shubhali belgilash bo‘yicha qaror' })
   review(
@@ -219,6 +226,8 @@ export class AttendanceController {
   }
 
   @Put('staff/:userId/schedule')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ATTENDANCE)
   @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER)
   @ApiOperation({ summary: 'Xodimning shaxsiy jadvali' })
   schedule(

@@ -46,6 +46,7 @@ export {
   useInternalRulesEnabled,
   useTelephonyEnabled,
   useNavigationApp,
+  useServiceArea,
 } from './hooks/useCompanyBranding';
 export type { WaiverSettings } from './hooks/useCompanyBranding';
 export type {

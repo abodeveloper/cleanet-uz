@@ -5,7 +5,7 @@ import {
   UserRole,
   WorkLogRole,
 } from '../enums';
-import { rolePayFor } from './role-pay';
+import { isPayrollStaff, rolePayFor } from './role-pay';
 
 /**
  * Korxonaning ISHGA TAYYORLIGI — sozlanmasa ma'lumot noto'g'ri yoziladigan
@@ -26,7 +26,7 @@ import { rolePayFor } from './role-pay';
 
 /** Rahbar va platforma — ish haqi rejasi talab qilinmaydi (ular xodim emas). */
 export function requiresPayPlan(role: string | null | undefined): boolean {
-  return role !== UserRole.COMPANY_ADMIN && role !== UserRole.SUPER_ADMIN;
+  return isPayrollStaff(role);
 }
 
 /** Rahbar rejani o'zi saqlaganmi (`compensation_plans.configured_at`). */
@@ -130,6 +130,7 @@ export const READINESS_KEYS = [
   'service_rates',
   'profile',
   'opening_balance',
+  'workshop_location',
   'drivers',
   'click',
   'customer_bot',
@@ -160,15 +161,20 @@ export interface ReadinessInput {
   activeCashiers: number;
   profile: { customerPhone: string | null; address: string | null };
   /**
-   * Boshlang'ich puli KIRITILMAGAN faol naqd kassalar soni (0 so'm ham
-   * kiritilgan hisoblanadi — `money_places.opening_confirmed_at`).
+   * Boshlang'ich puli KIRITILMAGAN faol naqd kassalar (0 so'm ham
+   * kiritilgan hisoblanadi — `money_places.opening_confirmed_at`). Har biri
+   * KOD: `cash_drawer` (nomsiz «Asosiy kassa»), `owner_cash` (yagona rahbar
+   * kassasi), `owner_cash:<ism>` (bir nechta rahbar bo'lsa), aks holda
+   * kassaning o'z nomi — ekran qaysi kassa ekanini o'z tilida aytadi.
    */
-  cashPlacesWithoutOpening: number;
+  cashPlacesWithoutOpening: string[];
+  /** Sex nuqtasi kiritilganmi (`attendance_rules.location` — yagona joy). */
+  workshopLocation: boolean;
   clickEnabled: boolean;
   customerBot: boolean;
 }
 
-/** Qaysi ish tomonlarini bajaradi (menejer sexda yuvadi ham, qadoqlaydi ham). */
+/** Qaysi ish tomonlarini bajaradi (menejer sexda ishlamaydi — faqat nazorat). */
 export function workSidesForRole(role: string): WorkLogRole[] {
   switch (role as UserRole) {
     case UserRole.WASHER:
@@ -177,8 +183,6 @@ export function workSidesForRole(role: string): WorkLogRole[] {
       return [WorkLogRole.PACKAGER];
     case UserRole.ON_SITE_WASHER:
       return [WorkLogRole.ON_SITE_WASHER];
-    case UserRole.MANAGER:
-      return [WorkLogRole.WASHER, WorkLogRole.PACKAGER];
     default:
       return [];
   }
@@ -214,6 +218,10 @@ export function buildReadiness(input: ReadinessInput): ReadinessItem[] {
     missingModes.push('on_site');
   }
 
+  const profileMissing: string[] = [];
+  if (!input.profile.customerPhone?.trim()) profileMissing.push('phone');
+  if (!input.profile.address?.trim()) profileMissing.push('address');
+
   return [
     // KASSIR — TO'SIQ: pulni faqat kassir qabul qiladi (kassa-model.md,
     // 0-qoida). Kassirsiz korxonada haydovchi puli ham, ofisdagi to'lov ham
@@ -232,18 +240,18 @@ export function buildReadiness(input: ReadinessInput): ReadinessItem[] {
       input.servicesMissingRates.length === 0,
       input.servicesMissingRates,
     ),
-    item(
-      'profile',
-      'review',
-      !!input.profile.customerPhone?.trim() && !!input.profile.address?.trim(),
-    ),
+    // Qaysi maydon yetishmasligi KOD bilan (`phone` / `address`) — «telefon
+    // va manzil» deyish kiritilgan telefonni ham yo'qdek ko'rsatardi.
+    item('profile', 'review', profileMissing.length === 0, profileMissing),
     item(
       'opening_balance',
       'review',
-      input.cashPlacesWithoutOpening === 0,
-      [],
+      input.cashPlacesWithoutOpening.length === 0,
       input.cashPlacesWithoutOpening,
     ),
+    // Sex nuqtasi — IXTIYORIY: usiz ish to'xtamaydi, lekin reys taxmini,
+    // mijozlar xaritasi va mijoz botidagi xarita sexni bilmaydi.
+    item('workshop_location', 'optional', input.workshopLocation),
     // Haydovchi — IXTIYORIY: mijoz buyumni o'zi olib keladigan korxona
     // haydovchisiz ham to'liq ishlaydi. Majburiy bo'lsa bunday korxonada
     // band hech qachon yopilmasdi.

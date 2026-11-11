@@ -4,9 +4,10 @@
  */
 
 /**
- * Qaysi bo'limda tartib qo'yiladi (web va mobil BITTA qoida): yetkazishda
- * «Mashinada» (yuklangan, endi tarqatiladi), olib kelishda «Menda»
- * (biriktirilgan, hali borilmagan).
+ * Qaysi bosqichda reys TARTIBI (↑↓ / sudrash) ma'noli.
+ * «Mashinamda» inventar emas — u yerda tartib yo'q; tartib «Hozirgi ish»
+ * / reja ekranida. Bu funksiya faqat bosqich kodini aytadi (yetkazish
+ * `in_van`, olib kelish `assigned`); UI `onRouteMove` berilganda ochadi.
  */
 export function isDriverRouteStage(
   phase: 'pickup' | 'delivery',

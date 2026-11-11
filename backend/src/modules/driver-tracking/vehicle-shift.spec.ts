@@ -1,3 +1,4 @@
+import { dutyDateOf } from './driver-duty';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
@@ -20,5 +21,12 @@ describe('mashina navbatini yopish — bitta joyda', () => {
     const src = read('driver-tracking/vehicle-assignment.service.ts');
     const release = src.slice(src.indexOf('async release('), src.indexOf('async cancelRequest('));
     expect(release).toContain('closeOpenVehicleShift(');
+  });
+});
+
+describe('ish kuni sanasi', () => {
+  it('04:00 da almashadi', () => {
+    expect(dutyDateOf(new Date('2026-11-03T02:00:00+05:00'))).toBe('2026-11-02');
+    expect(dutyDateOf(new Date('2026-11-03T09:00:00+05:00'))).toBe('2026-11-03');
   });
 });

@@ -14,23 +14,15 @@ describe('manager action defaults', () => {
   const uid = 'manager-1';
   const role = UserRole.MANAGER;
 
-  it('defaultda intake/dispatch/urgent/remove bor', () => {
-    const allowed = resolveAllowedActions(uid, role, null);
-    expect(allowed).toEqual(
-      expect.arrayContaining([
-        COMPANY_ACTIONS.INTAKE_CONFIRM,
-        COMPANY_ACTIONS.WAREHOUSE_DISPATCH,
-        COMPANY_ACTIONS.ORDER_MARK_URGENT,
-        COMPANY_ACTIONS.ORDER_ITEM_REMOVE,
-      ]),
-    );
+  it('standartda hech qanday amal yoqilmagan — menejer nazorat qiladi', () => {
+    expect(resolveAllowedActions(uid, role, null)).toEqual([]);
     for (const action of [
       COMPANY_ACTIONS.INTAKE_CONFIRM,
       COMPANY_ACTIONS.WAREHOUSE_DISPATCH,
       COMPANY_ACTIONS.ORDER_MARK_URGENT,
       COMPANY_ACTIONS.ORDER_ITEM_REMOVE,
     ]) {
-      expect(canUserDoAction(uid, role, action, null)).toBe(true);
+      expect(canUserDoAction(uid, role, action, null)).toBe(false);
     }
   });
 

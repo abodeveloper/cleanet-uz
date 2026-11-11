@@ -86,6 +86,8 @@ export interface AttendanceRecord {
   lateMinutes: number;
   earlyLeaveMinutes: number;
   workedMinutes: number | null;
+  /** Kun ichidagi tanaffuslar. */
+  breaks?: { from: string; to: string }[];
   reviewStatus: AttendanceReviewStatus;
   /** `in:outside_zone`, `out:no_location` … */
   reviewReasons: string[];

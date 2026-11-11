@@ -188,7 +188,7 @@ export class BusinessStatsService {
         >(
           `WITH c AS (
              SELECT ${DAY('o.completed_at')} AS day, o.total_amount,
-                    o.promised_at, o.completed_at,
+                    o.promised_at, o.ready_at, o.completed_at,
                     CASE WHEN o.fulfillment_mode <> 'on_site' AND o.picked_up_at IS NOT NULL
                          THEN EXTRACT(EPOCH FROM (o.completed_at - o.picked_up_at)) / 3600 END AS lead_h,
                     o.fulfillment_mode
@@ -197,8 +197,11 @@ export class BusinessStatsService {
                 AND o.completed_at >= $2 AND o.completed_at < $3)
            SELECT day, COUNT(*) AS n, SUM(total_amount) AS amount,
                   COUNT(*) FILTER (WHERE fulfillment_mode <> 'on_site' AND promised_at IS NOT NULL) AS promised,
+                  -- «Vaqtida» = TAYYOR bo'lish muddatida qadoqlandi (ready_at),
+                  -- topshirish emas: mijoz tanlagan kech sana sexning kechikishi
+                  -- emas. Eski yozuvda ready_at yo'q — yopilish (zaxira).
                   COUNT(*) FILTER (WHERE fulfillment_mode <> 'on_site' AND promised_at IS NOT NULL
-                                     AND completed_at <= promised_at) AS on_time,
+                                     AND COALESCE(ready_at, completed_at) <= promised_at) AS on_time,
                   SUM(lead_h) AS lead_sum,
                   COUNT(lead_h) AS lead_n,
                   percentile_cont(0.5) WITHIN GROUP (ORDER BY lead_h) AS lead_median

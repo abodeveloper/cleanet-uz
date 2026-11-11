@@ -419,6 +419,8 @@ export interface RouteLateItem {
   eta: string;
   /** «6 soat 52 daqiqa kech» */
   lateBy: string | null;
+  /** Yangi vaqt yozish uchun. */
+  phase: 'pickup' | 'delivery';
 }
 
 /**
@@ -440,14 +442,16 @@ export function routeLateItems(
   return tasks.flatMap((task) => {
     const est = byId.get(task.id);
     if (est?.state !== 'late') return [];
+    const phase = phaseOf(task);
     return [
       {
         id: task.id,
         number: task.orderNumber,
         customer: task.customer?.fullName ?? null,
         phone: task.customer?.phoneNumber ?? null,
+        phase,
         agreed: t('tasks.driver.routeLateAgreed', {
-          time: describeTimeWindow(t, orderTimeWindow(task, phaseOf(task))) ?? '—',
+          time: describeTimeWindow(t, orderTimeWindow(task, phase)) ?? '—',
         }),
         eta: t('tasks.driver.routeLateEta', { time: est.etaAt ? formatEta(est.etaAt) : '—' }),
         lateBy:

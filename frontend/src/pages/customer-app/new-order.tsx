@@ -99,8 +99,13 @@ export function NewOrderScreen() {
     } catch (e) {
       haptic(webApp, 'error');
       const status = isAxiosError(e) ? e.response?.status : undefined;
+      const code = isAxiosError(e)
+        ? (e.response?.data as { code?: string } | undefined)?.code
+        : undefined;
       setError(
-        status === 409
+        code === 'OUTSIDE_SERVICE_AREA'
+          ? t('customerApp.newOrder.errorOutsideArea')
+          : status === 409
           ? t('customerApp.newOrder.errorPending')
           : status === 403
             ? t('customerApp.newOrder.errorDisabled')

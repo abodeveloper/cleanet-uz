@@ -25,6 +25,7 @@ function serializeNewCustomer(data: OperatorCallFormData) {
     addressDetails: data.addressDetails?.trim() || undefined,
     locationLat: data.locationLat,
     locationLng: data.locationLng,
+    locationSource: data.locationLat != null ? data.locationSource : undefined,
     segment: data.segment,
     source: data.source,
     sourceNote: data.sourceNote?.trim() || undefined,
@@ -63,6 +64,7 @@ export const followUpsApi = {
         addressDetails?: string;
         locationLat?: number;
         locationLng?: number;
+        locationSource?: string;
       } = {};
       if (data.address !== undefined) {
         customerLocation.address = data.address.trim();
@@ -73,6 +75,7 @@ export const followUpsApi = {
       if (data.locationLat != null && data.locationLng != null) {
         customerLocation.locationLat = data.locationLat;
         customerLocation.locationLng = data.locationLng;
+        if (data.locationSource) customerLocation.locationSource = data.locationSource;
       }
       if (Object.keys(customerLocation).length > 0) {
         payload.customerLocation = customerLocation;

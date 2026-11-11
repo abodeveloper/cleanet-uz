@@ -84,7 +84,8 @@ export function normalizeTimeWindow(input: {
         'Oraliqning oxiri boshidan keyin bo‘lishi kerak',
       );
     }
-    if (businessDayKeyOf(end) !== businessDayKeyOf(at)) {
+    // «22:00 – 01:00» bitta reys kuni: chegara 00:00 emas, 04:00.
+    if (routeDayKey(end) !== routeDayKey(at)) {
       throw new BadRequestException('Oraliq bitta kun ichida bo‘lishi kerak');
     }
     return { at, end, kind };
@@ -270,11 +271,33 @@ export function timeWindowLabel(
  */
 export type RouteDay = 'today' | 'tomorrow' | 'later' | 'unscheduled';
 
+/**
+ * Reys kuni 00:00 da emas, 04:00 da almashadi: kechqurun kelishilgan «01:00»
+ * shu kechaning ishi, ertangi reys emas. Faqat reys va taqsimlash uchun —
+ * hisobot, kassa va maosh kuni o'zgarmaydi. Qotirilgan: tungi smena yo'q.
+ */
+export const ROUTE_DAY_START_MINUTES = 4 * 60;
+
+function routeDayKey(at: Date): string {
+  return businessDayKeyOf(new Date(at.getTime() - ROUTE_DAY_START_MINUTES * 60_000));
+}
+
 export function routeDayOf(w: TimeWindow, now: Date = new Date()): RouteDay {
   if (!w.at) return 'unscheduled';
-  const day = businessDayKeyOf(w.at);
-  const today = businessDayKeyOf(now);
+  // «Kun davomida» va «… gacha» ning boshi 00:00 — bu SOAT emas, kun belgisi.
+  const day = w.kind === 'day' || w.kind === 'until' ? businessDayKeyOf(w.at) : routeDayKey(w.at);
+  const today = routeDayKey(now);
   if (day <= today) return 'today';
-  const tomorrow = businessDayKeyOf(new Date(now.getTime() + 24 * 3600_000));
+  const tomorrow = routeDayKey(new Date(now.getTime() + 24 * 3600_000));
   return day === tomorrow ? 'tomorrow' : 'later';
+}
+
+/**
+ * Haydovchi yangi vaqt yozganda bugungi reysdan chiqadimi.
+ * `today` / kechikkan — reysda qoladi; ertaga / keyinroq — chiqadi
+ * (haydovchida qoladi, faqat bugungi ro‘yxatdan).
+ */
+export function leavesTodayRoute(w: TimeWindow, now: Date = new Date()): boolean {
+  const day = routeDayOf(w, now);
+  return day === 'tomorrow' || day === 'later';
 }

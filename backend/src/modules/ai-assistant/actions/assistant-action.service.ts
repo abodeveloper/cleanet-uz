@@ -14,7 +14,11 @@ import {
   OrderLifecycleStatus,
 } from '../../../common/enums';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
-import { COMPANY_ACTIONS } from '../../../common/permissions/action-permissions';
+import { UserRole } from '../../../common/enums';
+import {
+  COMPANY_ACTIONS,
+  type CompanyActionCode,
+} from '../../../common/permissions/action-permissions';
 import { CompanyPermissionsService } from '../../../common/services/company-permissions.service';
 import { Order } from '../../../entities/order.entity';
 import { FollowUpsService } from '../../follow-ups/follow-ups.service';
@@ -78,6 +82,14 @@ type Candidates = {
  * Sir xodim tokeninikidan ALOHIDA (`…:ai-action`) — bu token kirish tokeni
  * o‘rnida ishlatilmasin.
  */
+/** Menejerda shu amallar «Menejer huquqlari» sozlamasiga bo'ysunadi. */
+const ASSISTANT_MANAGER_GATE: Partial<
+  Record<AssistantActionType, CompanyActionCode>
+> = {
+  assign_driver: COMPANY_ACTIONS.MANAGER_ORDERS,
+  schedule_call: COMPANY_ACTIONS.MANAGER_CUSTOMERS,
+};
+
 @Injectable()
 export class AssistantActionService {
   private readonly logger = new Logger(AssistantActionService.name);
@@ -263,9 +275,20 @@ ${message.trim()}
     const out: AssistantActionType[] = [];
     for (const type of actionsForRole(user.role)) {
       if (type === 'mark_urgent' && !(await this.canMarkUrgent(user))) continue;
+      if (!(await this.managerMay(user, type))) continue;
       out.push(type);
     }
     return out;
+  }
+
+  /** «Menejer huquqlari»: ekrandagi `@ManagerGate` bilan bir xil to'siq. */
+  private async managerMay(
+    user: AuthUser,
+    type: AssistantActionType,
+  ): Promise<boolean> {
+    const action = ASSISTANT_MANAGER_GATE[type];
+    if (user.role !== UserRole.MANAGER || !action) return true;
+    return this.permissions.can(user.companyId!, user.userId, user.role, action);
   }
 
   private canMarkUrgent(user: AuthUser): Promise<boolean> {
@@ -558,7 +581,10 @@ ${message.trim()}
       throw new ForbiddenException('Bu taklif sizga tegishli emas');
     }
     // Rol taklifdan keyin o‘zgargan bo‘lishi mumkin — qayta tekshiriladi.
-    if (!ASSISTANT_ACTION_ROLES[p.type]?.includes(user.role)) {
+    if (
+      !ASSISTANT_ACTION_ROLES[p.type]?.includes(user.role) ||
+      !(await this.managerMay(user, p.type))
+    ) {
       throw new ForbiddenException('Bu amalga ruxsat yo‘q');
     }
 

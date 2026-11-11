@@ -1,3 +1,4 @@
+import type { FormPinSource } from '../pin-source';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
@@ -68,7 +69,12 @@ export function useUpdateCustomerLocation(customerId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (data: { address?: string; locationLat?: number; locationLng?: number }) =>
+    mutationFn: (data: {
+      address?: string;
+      locationLat?: number;
+      locationLng?: number;
+      locationSource?: FormPinSource | 'visit';
+    }) =>
       customersApi.updateLocation(customerId, data),
     onSuccess: () => {
       // Prefiks — `myTasks(params)` uchinchi elementli kalit bilan
@@ -168,3 +174,4 @@ export function useUpdateDebtDue(id: string) {
     onError: appToast.fromError,
   });
 }
+

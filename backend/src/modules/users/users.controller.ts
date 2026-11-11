@@ -47,6 +47,14 @@ export class UsersController {
     return this.usersService.findAll(query);
   }
 
+  // Rol chiplari sonlari — ro'yxat bilan bir doira (`:id` dan OLDIN).
+  @Get('role-counts')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR)
+  @ApiOperation({ summary: 'Xodimlar soni rol bo\'yicha' })
+  roleCounts(@Query() query: UsersListQueryDto) {
+    return this.usersService.roleCounts(query);
+  }
+
   // Xodim kartasi: kassir (hisob + natija) va menejer (natija) ham ochadi.
   // Menejer pulni ko'rmaydi — maosh maydoni javobdan olib tashlanadi.
   @Get(':id')

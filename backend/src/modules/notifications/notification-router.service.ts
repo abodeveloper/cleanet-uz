@@ -249,6 +249,30 @@ export class NotificationRouterService {
           }
           break;
         }
+        // Haydovchi o‘zi yangi vaqt yozdi — o‘ziga «tayinlandi» emas, dispetcherga.
+        if (event.metadata?.rescheduledByDriver === true) {
+          const whenStr = timeWindowLabel(orderWindow(order, 'pickup'));
+          const staff = (
+            await this.recipients.operatorsAndAdmins(companyId)
+          ).filter((id) => id !== event.performedById);
+          this.addWatchers(result, staff, {
+            category: NotificationCategory.TASK,
+            type: event.activityType,
+            title: `Olib kelish vaqti o'zgardi — #${n}`,
+            body: facts(
+              whenStr ? `Yangi vaqt: ${whenStr}` : null,
+              `O'zgartirgan: ${who}`,
+              event.metadata?.leavesToday === true
+                ? 'Ertaga/keyinga surildi — bugungi reysdan chiqadi.'
+                : null,
+            ),
+            data: data('pickup_assigned', {
+              scheduledAt: order.pickupScheduledAt?.toISOString() ?? null,
+              ...windowWire(orderWindow(order, 'pickup')),
+            }),
+          });
+          break;
+        }
         if (order.driverId) {
           // Shoshilinch turdan mustaqil — tezkordan kuchliroq matn.
           const tier = this.speedTier(order);
@@ -695,20 +719,43 @@ export class NotificationRouterService {
 
         if (order.deliveryDriverId) {
           if (timeChanged && !driverChanged && !isInitialSchedule) {
-            // Xuddi shu haydovchi, faqat yetkazish vaqti o'zgardi.
-            this.add(result, order.deliveryDriverId, {
-              category: NotificationCategory.TASK,
-              type: 'delivery_rescheduled',
-              title: `Yetkazish vaqti o'zgardi — #${n}`,
-              body: facts(
-                whenStr ? `Yangi vaqt: ${whenStr}` : null,
-                `O'zgartirgan: ${who}`,
-              ),
-              data: data('delivery_rescheduled', {
-                scheduledAt: curScheduled,
-                ...windowWire(deliveryWindow),
-              }),
-            });
+            // Haydovchi o‘zi yozgan — o‘ziga emas, dispetcherga.
+            if (event.metadata?.rescheduledByDriver === true) {
+              const staff = (
+                await this.recipients.operatorsAndAdmins(companyId)
+              ).filter((id) => id !== event.performedById);
+              this.addWatchers(result, staff, {
+                category: NotificationCategory.TASK,
+                type: 'delivery_rescheduled',
+                title: `Yetkazish vaqti o'zgardi — #${n}`,
+                body: facts(
+                  whenStr ? `Yangi vaqt: ${whenStr}` : null,
+                  `O'zgartirgan: ${who}`,
+                  event.metadata?.leavesToday === true
+                    ? 'Ertaga/keyinga surildi — bugungi reysdan chiqadi.'
+                    : null,
+                ),
+                data: data('delivery_rescheduled', {
+                  scheduledAt: curScheduled,
+                  ...windowWire(deliveryWindow),
+                }),
+              });
+            } else {
+              // Xuddi shu haydovchi, faqat yetkazish vaqti o'zgardi (operator).
+              this.add(result, order.deliveryDriverId, {
+                category: NotificationCategory.TASK,
+                type: 'delivery_rescheduled',
+                title: `Yetkazish vaqti o'zgardi — #${n}`,
+                body: facts(
+                  whenStr ? `Yangi vaqt: ${whenStr}` : null,
+                  `O'zgartirgan: ${who}`,
+                ),
+                data: data('delivery_rescheduled', {
+                  scheduledAt: curScheduled,
+                  ...windowWire(deliveryWindow),
+                }),
+              });
+            }
           } else if (driverChanged || isInitialSchedule || firstSchedule) {
             // Yangi haydovchi, yoki operator birinchi marta yetkazishni rejalashtirdi
             // (hatto haydovchi buyurtma yaratilganda oldindan tanlangan bo'lsa ham).
@@ -2179,7 +2226,10 @@ export class NotificationRouterService {
       // Tur o'zgardi = mijozga berilgan MUDDAT o'zgardi.
       case OrderActivityType.ORDER_TYPE_CHANGED: {
         const toType = this.metaChangeTo(event, 'orderType');
-        const promisedAt = this.metaStr(event, 'promisedAt');
+        // «Yangi muddat» faqat muddat HAQIQATAN siljigan bo'lsa: tayyor yoki
+        // qo'lda kelishilgan buyurtmada tur o'zgarsa muddat o'zgarmaydi va
+        // eski sana «yangi» bo'lib ko'rinardi.
+        const promisedAt = this.metaChangeTo(event, 'promisedAt');
         const deadline = promisedAt
           ? businessDateTimeLabel(new Date(promisedAt))
           : null;
@@ -2244,7 +2294,7 @@ export class NotificationRouterService {
         this.addWatchers(result, watchers, {
           category: NotificationCategory.ORDER,
           type: event.activityType,
-          title: `Va'da muddati o'zgardi — #${n}`,
+          title: `Tayyor bo'lish muddati o'zgardi — #${n}`,
           body: facts(customerLine, `Yangi muddat: ${deadline}`),
           data: data('promise_recalculated', { scheduledAt: promisedAt }),
         });

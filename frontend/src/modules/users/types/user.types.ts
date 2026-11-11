@@ -37,4 +37,24 @@ export interface UserItem {
    * Faqat ro'yxatda keladi.
    */
   leftOn?: string | null;
+  /** Haydovchining doimiy mashinasi (`vehicles.default_driver_id`). */
+  defaultVehicle?: { id: string; name: string; plateNumber: string | null } | null;
+  /** Kassirning mas'ul kassasi (`money_places`, `cash_drawer`). */
+  cashDrawer?: { id: string; name: string | null } | null;
+  /**
+   * Amaldagi davomat jadvali — faqat davomat YOQILGAN korxonada keladi.
+   * `locationChecked: null` — joy tekshiruvi umuman qo'llanmaydi.
+   */
+  attendance?: UserAttendanceSummary | null;
+}
+
+export interface UserAttendanceSummary {
+  exempt: boolean;
+  workStart: number;
+  workEnd: number;
+  workDays: number[];
+  ownHours: boolean;
+  ownDays: boolean;
+  locationChecked: boolean | null;
+  locationOwn: boolean;
 }

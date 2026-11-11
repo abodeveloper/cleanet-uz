@@ -27,6 +27,7 @@ import {
   type AttendanceScheduleTarget,
 } from './AttendanceScheduleDialog';
 import { AttendanceMyMonth } from './AttendanceMyMonth';
+import { useManagerAccess } from '@/lib/use-manager-access';
 
 type TileTone = 'primary' | 'ok' | 'warn' | 'muted';
 
@@ -119,6 +120,7 @@ export function UserAttendancePanel({
   isAdmin: boolean;
 }) {
   const { t } = useTranslation();
+  const { attendance: mayCorrect } = useManagerAccess();
   const { data, isLoading } = useAttendanceStaff(userId);
   const [scheduling, setScheduling] = useState<AttendanceScheduleTarget | null>(null);
 
@@ -240,6 +242,7 @@ export function UserAttendancePanel({
               <CalendarCheck2 className="size-4" />
             </span>
             <p className="min-w-0 flex-1 text-base font-semibold">{t('attendance.person.rulesTitle')}</p>
+            {mayCorrect ? (
             <Button
               type="button"
               variant="outline"
@@ -257,6 +260,7 @@ export function UserAttendancePanel({
               <Pencil className="size-4" />
               {t('common.actions.edit')}
             </Button>
+            ) : null}
           </div>
           <div className={cn('grid gap-3', tiles.length > 1 && 'sm:grid-cols-2 lg:grid-cols-3')}>
             {tiles.map((tile) => (

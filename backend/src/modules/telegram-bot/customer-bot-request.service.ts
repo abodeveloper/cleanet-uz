@@ -20,6 +20,8 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
 import type { RoutedNotification } from '../notifications/notification.types';
 import { uzPhoneLocalDigits } from './telegram.types';
+import { serviceAreaCheck } from '../../common/settings/service-area';
+import { loadServiceArea } from '../../common/settings/service-area.query';
 
 export type BotRequestWhen = OrderRequestWhen;
 
@@ -42,7 +44,9 @@ export type BotOrderRequestInput = {
 export type BotOrderRequestResult =
   | { ok: true; requestId: string; customerId: string }
   | { ok: false; reason: 'pending'; since: Date }
-  | { ok: false; reason: 'blocked' };
+  | { ok: false; reason: 'blocked' }
+  /** Joy xizmat hududidan tashqarida va korxona bunday so'rovni olmaydi. */
+  | { ok: false; reason: 'outside_area'; distanceKm: number; phone: string | null };
 
 const WHEN_UZ: Record<BotRequestWhen, string> = {
   today: 'Bugun',
@@ -110,6 +114,24 @@ export class CustomerBotRequestService {
     if (await this.isChatBlocked(input.companyId, input.chatId)) {
       return { ok: false, reason: 'blocked' };
     }
+    /*
+     * Xizmat hududi: faqat mijoz JOY yuborgan bo'lsa va korxona «qabul
+     * qilinmasin» rejimini tanlagan bo'lsa rad etiladi. Standart rejimda
+     * so'rov qabul qilinadi — operator kartada «hududdan tashqarida»
+     * belgisini ko'radi. Joysiz so'rovda hukm yo'q (taxmin qilinmaydi).
+     */
+    if (input.location) {
+      const sa = await loadServiceArea(this.dataSource.manager, input.companyId);
+      const check = serviceAreaCheck(sa.area, sa.center, input.location);
+      if (check?.outside && sa.area.outside === 'reject') {
+        return {
+          ok: false,
+          reason: 'outside_area',
+          distanceKm: check.distanceKm,
+          phone: sa.phone,
+        };
+      }
+    }
     const result = await this.dataSource.transaction(async (manager) => {
       // «Yuborish» ikki marta tez bosilsa ikkala so'rov parallel keladi va
       // «ochiq so'rov bormi» tekshiruvidan birga o'tib ketardi. Shu mijoz
@@ -141,6 +163,7 @@ export class CustomerBotRequestService {
         customer.locationLng = input.location.lng.toFixed(7);
         // Mijozning o'zi yuborgan joy — haydovchi taxmini emas.
         customer.locationUnverifiedById = null;
+        customer.locationSource = 'customer';
         await manager.save(customer);
         await manager.save(
           manager.create(CustomerLocationUpdate, {

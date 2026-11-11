@@ -2,6 +2,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsBoolean,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsNumber,
@@ -10,7 +11,6 @@ import {
   IsString,
   Max,
   MaxLength,
-  IsIn,
   Min,
   ValidateIf,
 } from 'class-validator';
@@ -85,6 +85,33 @@ export class UpdateCompanyProfileDto {
   @IsOptional()
   @IsBoolean()
   internalRulesEnabled?: boolean;
+
+  /** Har gilamga QR yorliq; yoqilsa skanerlash majburiy. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  itemLabelsEnabled?: boolean;
+
+  /** Olib ketishda imzolangan shartnoma rasmi majburiy. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  pickupContractRequired?: boolean;
+
+  /** Xato yorliq kodi chegarasi. 0 — cheklov o'chiq. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  itemLabelBadLimit?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(1440)
+  itemLabelBadWindowMinutes?: number;
 
   /**
    * Yuz orqali kirish majburiymi. Yoqish shartlari serverda: modellar
@@ -163,6 +190,12 @@ export class UpdateCompanyProfileDto {
   @IsIn(NAVIGATION_APPS)
   navigationApp?: NavigationApp;
 
+  /** Xizmat hududi: `{ radiusKm, outside }` — tozalash servisda. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsObject()
+  serviceArea?: Record<string, unknown>;
+
   /**
    * Korxona (sex) nuqtasi — mijoz botidagi «Aloqa» xaritasi va mijozlar
    * xaritasi uchun. `attendance_rules.location` ga yoziladi (bitta manba),
@@ -173,6 +206,21 @@ export class UpdateCompanyProfileDto {
   @ValidateIf((_, value) => value !== null)
   @IsObject()
   workshopLocation?: { lat: number; lng: number } | null;
+
+  /**
+   * Sexning ish kalendari — hafta ish kunlari (1–7) va bayramlar. Davomat
+   * sozlamasidagi bilan BIR ma'lumot (`work-calendar.ts`); faqat shu ikki
+   * maydon yoziladi. Tayyor bo'lish muddati faqat ish kunlarini sanaydi.
+   */
+  @ApiPropertyOptional({
+    example: { workDays: [1, 2, 3, 4, 5, 6], holidays: [{ date: '2027-01-01', name: 'Yangi yil' }] },
+  })
+  @IsOptional()
+  @IsObject()
+  workCalendar?: {
+    workDays?: number[];
+    holidays?: { date: string; name?: string }[];
+  };
 
   /**
    * Qadoqlash javoni sxemasi:

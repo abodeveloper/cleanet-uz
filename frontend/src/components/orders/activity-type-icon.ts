@@ -1,4 +1,5 @@
 import {
+  FileSignature,
   AlertTriangle,
   ArrowLeftRight,
   Banknote,
@@ -125,6 +126,9 @@ export function activityTypeIcon(type: string): LucideIcon {
     case 'return_handover_undone':
     case 'pickup_handover_undone':
       return PackageCheck;
+    case 'contract_attached':
+    case 'contract_skipped':
+      return FileSignature;
     case 'storage_requested':
     case 'storage_confirmed':
     case 'storage_updated':

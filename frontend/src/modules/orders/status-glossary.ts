@@ -10,6 +10,12 @@ import { WAIVER_TYPE_IDS, type WaiverTypeId } from '@/lib/waiver-types';
 export type GlossaryEntry = {
   badgeStatus: string;
   label: string;
+  /**
+   * Telefondagi nom — tab telefonda qisqa yozilsa (`tabQueueShort`), oyna
+   * ham AYNAN shuni ko'rsatsin: aks holda tabda «Bajarildi», izohda
+   * «Bajarilgan ishlarim» turardi (foydalanuvchi ko'rsatgan).
+   */
+  shortLabel?: string;
   description: string;
 };
 
@@ -166,6 +172,7 @@ function buildWasherEntries(t: (key: string) => string): GlossaryEntry[] {
     {
       badgeStatus: 'queued',
       label: t('tasks.queue.tabQueued'),
+      shortLabel: t('tasks.queue.tabQueueShort'),
       description: t('statusGlossary.washer.queued'),
     },
     {
@@ -176,6 +183,7 @@ function buildWasherEntries(t: (key: string) => string): GlossaryEntry[] {
     {
       badgeStatus: 'washed',
       label: t('tasks.queue.tabDone'),
+      shortLabel: t('tasks.queue.tabDoneShort'),
       description: t('statusGlossary.washer.done'),
     },
   ];
@@ -186,6 +194,7 @@ function buildPackagerEntries(t: (key: string) => string): GlossaryEntry[] {
     {
       badgeStatus: 'washed',
       label: t('tasks.queue.tabPackagingQueue'),
+      shortLabel: t('tasks.queue.tabQueueShort'),
       description: t('statusGlossary.packager.queue'),
     },
     {
@@ -196,6 +205,7 @@ function buildPackagerEntries(t: (key: string) => string): GlossaryEntry[] {
     {
       badgeStatus: 'packaged',
       label: t('tasks.queue.tabDone'),
+      shortLabel: t('tasks.queue.tabDoneShort'),
       description: t('statusGlossary.packager.done'),
     },
   ];

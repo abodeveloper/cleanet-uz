@@ -16,6 +16,8 @@
 export type DeadlineDisplayKind =
   | 'visit'
   | 'promise'
+  /** Ochiq buyurtma TAYYOR bo'lgan payt — tayyor bo'lish muddati bajarilgan. */
+  | 'ready'
   | 'delivery'
   | 'delivered';
 
@@ -28,6 +30,7 @@ export type DeadlineDisplayOrder = {
   fulfillmentMode?: string | null;
   status?: string | null;
   promisedAt?: string | null;
+  readyAt?: string | null;
   deliveryScheduledAt?: string | null;
   deliveredAt?: string | null;
   completedAt?: string | null;
@@ -62,6 +65,12 @@ export function resolveDeadlineDisplayLines(
   const lines: DeadlineDisplayLine[] = [];
   if (order.deliveryScheduledAt) {
     lines.push({ kind: 'delivery', at: order.deliveryScheduledAt });
+  }
+  // Tayyor buyurtmada muddat bajarilgan: «Tayyor bo'ldi» qatori, muddat esa
+  // so'nik iz. Aks holda ro'yxatda qalin «Tayyor bo'lishi: …» turib, gilam
+  // hali tayyor emasdek o'qilardi.
+  if (order.readyAt) {
+    lines.push({ kind: 'ready', at: order.readyAt });
   }
   if (order.promisedAt) {
     lines.push({ kind: 'promise', at: order.promisedAt });

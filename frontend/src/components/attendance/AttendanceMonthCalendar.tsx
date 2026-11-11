@@ -26,6 +26,7 @@ import {
   AttendancePhotoLightbox,
   type AttendancePhotoTarget,
 } from './AttendancePhotoLightbox';
+import { useManagerAccess } from '@/lib/use-manager-access';
 
 /** To'ldirilgan katak — xodim sahifasidagi «ishlagan kunlari» kalendari uslubida. */
 const CELL_CLASS: Record<AttendanceTone, string> = {
@@ -109,7 +110,8 @@ function DayDetail({
   const late = r && r.lateMinutes > 0 && day.late ? durationText(r.lateMinutes) : null;
   const early =
     r && r.earlyLeaveMinutes > 0 && day.earlyLeave ? durationText(r.earlyLeaveMinutes) : null;
-  const canEdit = viewer.kind === 'manager' && day.workDate <= today;
+  const { attendance: mayCorrect } = useManagerAccess();
+  const canEdit = viewer.kind === 'manager' && mayCorrect && day.workDate <= today;
 
   const CHIP =
     'inline-flex h-7 items-center gap-1.5 rounded-full bg-background/80 px-2.5 text-xs font-medium text-foreground/75 ring-1 ring-border/60 transition hover:bg-background hover:text-foreground';
@@ -259,6 +261,12 @@ function DayDetail({
               early
                 ? t('attendance.board.earlyBy', { duration: t(early.key, early.params) })
                 : null,
+            )}
+            {(r?.breaks ?? []).map((b) =>
+              line(
+                t('attendance.columns.away'),
+                `${formatTimeOf(b.from)} – ${formatTimeOf(b.to)}`,
+              ),
             )}
             {worked && line(t('attendance.columns.worked'), t(worked.key, worked.params))}
           </dl>

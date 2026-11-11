@@ -15,10 +15,11 @@ describe('maosh turi rolga qarab', () => {
     for (const role of ['washer', 'packager', 'on_site_washer', 'driver']) {
       expect(rolePayFor(role).wageTypes).toEqual(['daily', 'daily_fixed', 'none']);
     }
-    for (const role of ['operator', 'manager']) {
+    for (const role of ['operator']) {
       expect(rolePayFor(role).wageTypes).toEqual(['daily_fixed', 'daily', 'none']);
     }
-    for (const role of ['cashier', 'company_admin']) {
+    // Menejer sexda ishlamaydi — «faqat ish» (0 so'm) yo'q.
+    for (const role of ['manager', 'cashier', 'company_admin']) {
       expect(rolePayFor(role).wageTypes).toEqual(['daily_fixed', 'daily']);
     }
     for (const role of ['washer', 'operator', 'manager', 'cashier', 'company_admin']) {
@@ -54,5 +55,51 @@ describe('maosh turi rolga qarab', () => {
     expect(dialog).toContain('compensationPlan.mode.monthlyApprox');
     expect(dialog).not.toContain("label={t('compensationPlan.baseMonthly')}");
     expect(dialog).not.toContain('allowWageNone');
+  });
+});
+
+describe('korxona rahbari — xodim emas, egasi', () => {
+  const root = resolve(__dirname, '../../../..');
+  const read = (p: string) => readFileSync(resolve(root, p), 'utf8');
+
+  it('«Xodimlar» hisobotida rahbar yo‘q (web va server)', () => {
+    expect(read('frontend/src/pages/reports/ReportsWorkforcePage.tsx')).not.toContain(
+      'company_admin',
+    );
+    const service = read('backend/src/modules/reports/reports.service.ts');
+    const list = service.slice(
+      service.indexOf('async getWorkforce('),
+      service.indexOf('const staff = await this.userRepo.find', service.indexOf('async getWorkforce(')),
+    );
+    expect(list).not.toContain('UserRole.COMPANY_ADMIN,');
+  });
+
+  it('menejer tabi bor, «Ish haqi» ustuni ikki marta chizilmaydi', () => {
+    const page = read('frontend/src/pages/reports/ReportsWorkforcePage.tsx');
+    expect(page).toContain('role === "manager"');
+    expect(page).toMatch(/comparePayments"\)\s*: null;/);
+    expect(read('backend/src/modules/reports/reports.service.ts')).toMatch(
+      /UserRole\.CASHIER,[\s\S]{0,120}UserRole\.MANAGER,/,
+    );
+  });
+
+  it('rahbar sahifasida natija, ish kunlari, davomat va ish davri yo‘q', () => {
+    const page = read('frontend/src/pages/UserDetailPage.tsx');
+    expect(page).toContain('isPayrollStaff(user.role)');
+    expect(page).toContain('withWorkDays={subjectIsStaff}');
+    expect(page).toMatch(/subjectIsStaff \? \(\s*<EmploymentCard/);
+    expect(page).toMatch(/attendanceEnabled &&\s*subjectIsStaff/);
+  });
+
+  it('server: mukofot, maosh, reja va cho‘ntak chiqimi rahbarga yopiq', () => {
+    const payroll = read('backend/src/modules/payroll/payroll.service.ts');
+    expect(payroll).toMatch(/async recordAdjustment[\s\S]{0,400}assertPayrollRecipient\(worker\)/);
+    expect(payroll).toMatch(/async recordPayment[\s\S]{0,400}assertPayrollRecipient\(worker\)/);
+    expect(read('backend/src/modules/payroll/rate-change/pay-rate-change.service.ts')).toContain(
+      'isPayrollStaff(worker.role)',
+    );
+    expect(read('backend/src/modules/expenses/expenses.service.ts')).toContain(
+      'isPayrollStaff(payer.role)',
+    );
   });
 });

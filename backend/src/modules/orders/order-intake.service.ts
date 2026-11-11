@@ -1,3 +1,10 @@
+import { OrderContractService } from './order-contract.service';
+import { OrderLabelService } from './order-label.service';
+import {
+  VISIT_FAILED_REASONS,
+  type VisitFailedReason,
+} from '../../common/settings/dispatch-rules';
+import { clearVisitFailed } from './driver-return';
 import { endOpenPause } from './trip-state.query';
 import { DriverTripService } from './driver-trip.service';
 import {
@@ -7,7 +14,15 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { RouteStopInput } from './order-stop-route.service';
-import { orderWindow, routeDayOf } from '../../common/utils/time-window.util';
+import {
+  assertWindowNotPast,
+  leavesTodayRoute,
+  normalizeTimeWindow,
+  orderWindow,
+  routeDayOf,
+  timeWindowLabel,
+  windowColumns,
+} from '../../common/utils/time-window.util';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   DataSource,
@@ -60,6 +75,7 @@ import {
 } from './dto/order.dto';
 import { PayReadinessService } from '../payroll/pay-readiness.service';
 import { AttendanceService } from '../attendance/attendance.service';
+import { todayDriverDuty } from '../driver-tracking/driver-duty';
 import { moveDeliveryStop, reindexDeliveryStops } from './delivery-route';
 import { sortPickupStops } from './pickup-route';
 import { OrderStopRouteService } from './order-stop-route.service';
@@ -103,7 +119,43 @@ export class OrderIntakeService {
     private readonly stopRoute: OrderStopRouteService,
     // Haydovchi safari — «Yo'ldaman» da o'zi ochiladi, topshirishda yopiladi.
     private readonly trips: DriverTripService,
+    private readonly labels: OrderLabelService,
+    private readonly contracts: OrderContractService,
   ) {}
+
+  /**
+   * Yo‘lda «Mashina to‘ldi»: hali olinmagan tizim bergan olib kelishlar
+   * navbatga qaytadi. Dispetcher biriktirgani va yo‘ldagisi tegilmaydi.
+   */
+  async releaseAutoPickupsAhead(user: AuthUser): Promise<void> {
+    const companyId = this.tenantService.requireCompanyId();
+    const driverId = user.userId;
+    const rows: { id: string }[] = await this.dataSource.query(
+      `SELECT o.id FROM orders o
+        WHERE o.company_id = $1 AND o.driver_id = $2
+          AND o.pickup_mode = 'driver'
+          AND o.status IN ('pending', 'in_transit')
+          AND o.pickup_assign_source = 'auto'
+          AND o.pickup_in_van_at IS NULL
+          AND o.pickup_en_route_at IS NULL`,
+      [companyId, driverId],
+    );
+    for (const r of rows) {
+      try {
+        await this.assignDriver(r.id, { driverId: null }, undefined, {
+          source: 'auto',
+          metadata: { source: 'auto', notLoaded: true },
+        });
+        await this.dataSource.query(
+          `INSERT INTO order_driver_returns (company_id, order_id, leg, driver_id, source, reason)
+           VALUES ($1, $2, 'pickup', $3, 'auto', 'not_loaded')`,
+          [companyId, r.id, driverId],
+        );
+      } catch {
+        // Holat o'zgargan — jim.
+      }
+    }
+  }
 
   async assignDriver(
     id: string,
@@ -148,6 +200,7 @@ export class OrderIntakeService {
       : null;
 
     order.driverId = dto.driverId ?? null;
+    if (dto.driverId) clearVisitFailed(order);
     // Boshqa haydovchining reysidagi o'rin yangisiga tegishli emas.
     if (order.driverId !== previousDriverId) {
       order.pickupStopRank = null;
@@ -288,6 +341,11 @@ export class OrderIntakeService {
     if (item.itemStatus !== OrderLifecycleStatus.PENDING_INTAKE) {
       throw new BadRequestException(
         'Faqat qabul kutayotgan buyumni «kelmadi» deb belgilash mumkin',
+      );
+    }
+    if (item.intakeScannedAt) {
+      throw new BadRequestException(
+        'Bu buyum skanerlangan — u sexda, «kelmadi» deb bo‘lmaydi',
       );
     }
 
@@ -498,10 +556,14 @@ export class OrderIntakeService {
     const intakeItems = order.items.filter(
       (i) => i.itemStatus === OrderLifecycleStatus.PENDING_INTAKE,
     );
+    await this.labels.assertIntakeReady(orderId, intakeItems);
+    // Xotiradagi nusxa ham: `moveOrderItems` saqlaganda belgi qaytib yozilmasin.
+    for (const item of order.items) item.intakeScannedAt = null;
 
     // Buyum harakati, buyurtma maydonlari, holat va jurnal — bitta
     // atomar yozuv (qabul bir necha buyumga tegadi).
     await this.dataSource.transaction(async (manager) => {
+      await this.labels.clearIntakeScans(orderId, manager);
       if (reason === OrderIntakeReason.PICKUP) {
         await this.support.moveOrderItems(
           order,
@@ -867,6 +929,13 @@ export class OrderIntakeService {
       [user.userId],
       user.userId,
     );
+    // Navbatdan olish — ish kuni ochiq bo'lsin (auto taqsimlash bilan bir xil).
+    const duty = await todayDriverDuty(this.dataSource.manager, user.userId);
+    if (!duty || duty.endedAt) {
+      throw new BadRequestException(
+        'Avval ish kunini boshlang — «Ishni boshlash» tugmasi',
+      );
+    }
     if (order.status !== OrderLifecycleStatus.PENDING) {
       throw new BadRequestException(
         'Faqat kutilayotgan buyurtmani olish mumkin',
@@ -988,6 +1057,79 @@ export class OrderIntakeService {
   }
 
   /**
+   * Haydovchi mijoz bilan YANGI olib kelish vaqtini yozadi. Biriktirish
+   * saqlanadi — ertaga surilsa bugungi reysdan o‘zi chiqadi.
+   */
+  async rescheduleByDriver(
+    orderId: string,
+    user: AuthUser,
+    dto: {
+      scheduledAt: string;
+      windowEnd?: string | null;
+      windowKind?: string | null;
+      note?: string | null;
+    },
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const order = await this.orderRepo.findOne({ where: { id: orderId, companyId } });
+    if (!order) throw new NotFoundException('Buyurtma topilmadi');
+    if (order.driverId !== user.userId) {
+      throw new ForbiddenException('Bu olib kelish sizga biriktirilmagan');
+    }
+    if (order.pickupInVanAt) {
+      throw new BadRequestException('Mashinaga olingan buyurtmaning vaqtini o‘zgartirib bo‘lmaydi');
+    }
+    if (
+      order.status !== OrderLifecycleStatus.PENDING &&
+      order.status !== OrderLifecycleStatus.IN_TRANSIT
+    ) {
+      throw new BadRequestException('Olib kelish vaqtini hozir o‘zgartirib bo‘lmaydi');
+    }
+    const previous = orderWindow(order, 'pickup');
+    const previousWindowLabel = timeWindowLabel(previous, 'uz', null);
+    const previousScheduledAt = order.pickupScheduledAt;
+    const window = normalizeTimeWindow({
+      at: dto.scheduledAt,
+      end: dto.windowEnd,
+      kind: dto.windowKind,
+    });
+    if (!window.at) throw new BadRequestException('Yangi vaqtni tanlang');
+    assertWindowNotPast(window, previous);
+    Object.assign(order, windowColumns('pickup', window));
+    const previousDriver = await this.support.findUserSummary(user.userId);
+    await this.dataSource.transaction(async (manager) => {
+      await manager.save(order);
+      await this.activityLogService.log(
+        {
+          orderId,
+          activityType: OrderActivityType.PICKUP_DRIVER_ASSIGNED,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: {
+            phase: 'pickup',
+            driverId: user.userId,
+            driverName: previousDriver?.fullName ?? null,
+            previousDriverId: user.userId,
+            previousDriverName: previousDriver?.fullName ?? null,
+            previousScheduledAt: previousScheduledAt
+              ? previousScheduledAt.toISOString()
+              : null,
+            previousWindowLabel,
+            pickupScheduledAt: order.pickupScheduledAt?.toISOString() ?? null,
+            pickupWindowEnd: order.pickupWindowEnd?.toISOString() ?? null,
+            pickupWindowKind: order.pickupWindowKind,
+            rescheduledByDriver: true,
+            leavesToday: leavesTodayRoute(window),
+            ...(dto.note?.trim() ? { note: dto.note.trim() } : {}),
+          },
+        },
+        manager,
+      );
+    });
+    return this.support.findOne(orderId);
+  }
+
+  /**
    * Haydovchi buyurtmani QAYTARADI (hali yo'lga chiqmagan) — sabab bilan.
    * Dispetcher biriktirganini qaytarib bo'lmaydi (dispetcherga so'rov);
    * tizim bergan va o'zi olganini — mumkin: iz qoladi va avtomatik
@@ -1050,6 +1192,84 @@ export class OrderIntakeService {
     return this.support.findOne(orderId);
   }
 
+  /**
+   * «Bajarilmadi»: haydovchi borgan, mijoz topilmagan. Buyurtma qaytadi va
+   * Logistikadagi «Bajarilmagan ishlar» da turadi; yangi vaqt kelishilgach yoki
+   * dispetcher biriktirgach yana ishga kiradi. Qo'ng'iroqlar navbatiga
+   * yozilmaydi: u yerda oddiy qatorlar orasida yo'qolardi. Haq yozilmaydi: ish haqi faqat
+   * bajarilgan olib kelishga (rahbar qarori — pullansa soxta «Bajarilmadi»
+   * ko'payardi).
+   */
+  async failPickupVisit(
+    orderId: string,
+    user: AuthUser,
+    input: { reason?: string; note?: string },
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const order = await this.orderRepo.findOne({ where: { id: orderId, companyId } });
+    if (!order) throw new NotFoundException('Buyurtma topilmadi');
+    if (order.driverId !== user.userId) {
+      throw new ForbiddenException('Bu buyurtma sizga biriktirilmagan');
+    }
+    if (!VISIT_FAILED_REASONS.includes(input.reason as VisitFailedReason)) {
+      throw new BadRequestException("Sabab noto'g'ri");
+    }
+    const reason = input.reason as VisitFailedReason;
+    const note = input.note?.trim() || null;
+    if (reason === 'other' && !note) {
+      throw new BadRequestException('Sababini qisqacha yozing');
+    }
+    if (
+      order.pickupInVanAt ||
+      ![OrderLifecycleStatus.PENDING, OrderLifecycleStatus.IN_TRANSIT].includes(order.status)
+    ) {
+      throw new BadRequestException('Gilam olingan — bajarilmadi deb bo‘lmaydi');
+    }
+    const source = effectiveAssignSource(order.driverId, order.pickupAssignSource);
+    const previous = await this.support.findUserSummary(user.userId);
+    order.status = OrderLifecycleStatus.PENDING;
+    order.driverId = null;
+    order.pickupDriverAssignedAt = null;
+    order.pickupEnRouteAt = null;
+    order.pickupStopRank = null;
+    order.pickupAssignSource = null;
+    order.dispatchBlock = null;
+    order.visitFailedAt = new Date();
+    order.visitFailedReason = reason;
+    await this.dataSource.transaction(async (manager) => {
+      await manager.save(order);
+      await recordDriverReturn(manager, {
+        companyId,
+        orderId,
+        leg: 'pickup',
+        driverId: user.userId,
+        source,
+        reason,
+        note,
+      });
+      await this.activityLogService.log(
+        {
+          orderId,
+          activityType: OrderActivityType.PICKUP_DRIVER_ASSIGNED,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: {
+            phase: 'pickup',
+            released: true,
+            visitFailed: true,
+            driverId: null,
+            previousDriverId: user.userId,
+            previousDriverName: previous?.fullName ?? null,
+            returnReason: reason,
+            ...(note ? { returnNote: note } : {}),
+          },
+        },
+        manager,
+      );
+    });
+    return this.support.findOne(orderId);
+  }
+
   /** «Yo‘lda»ni bekor — buyumlar hali yozilmagan bo‘lsa. */
 
   /** «Yo‘lda»ni bekor — buyumlar hali yozilmagan bo‘lsa. */
@@ -1062,15 +1282,14 @@ export class OrderIntakeService {
     if (order.status !== OrderLifecycleStatus.IN_TRANSIT) {
       throw new BadRequestException('Buyurtma yo‘lda emas');
     }
-    const companyId = this.tenantService.requireCompanyId();
-    const itemCount = await this.itemRepo.count({
-      where: { orderId, companyId },
-    });
-    if (itemCount > 0) {
+    // Faqat gilam mashinaga olinmaguncha. Oldindan yozilgan buyum to'siq
+    // emas: operator kiritgan buyurtmada haydovchi xato bosib qotib qolardi.
+    if (order.pickupInVanAt) {
       throw new BadRequestException(
-        'Buyumlar allaqachon yozilgan — «yo‘lda»ni bekor qilib bo‘lmaydi',
+        'Gilam mashinaga olingan — avval «Mashinaga oldim» ni bekor qiling',
       );
     }
+    const companyId = this.tenantService.requireCompanyId();
     order.status = OrderLifecycleStatus.PENDING;
     order.pickupEnRouteAt = null;
     // Tur o'zgartirish vaqtida qo'yilgan avto muddat — yo'lda bekor
@@ -1088,6 +1307,7 @@ export class OrderIntakeService {
       performedByRole: user.role,
       metadata: { undo: true, undoKind: 'en_route' },
     });
+    await this.trips.closeIfNotDeparted(companyId, user.userId);
     return this.support.findOne(orderId);
   }
 
@@ -1124,6 +1344,17 @@ export class OrderIntakeService {
     if (draftCount === 0) {
       throw new BadRequestException('Avval buyumlarni kiriting');
     }
+    await this.labels.assertPickupReady(
+      orderId,
+      await this.itemRepo.find({
+        where: {
+          orderId,
+          companyId,
+          itemStatus: OrderLifecycleStatus.IN_TRANSIT,
+        },
+      }),
+    );
+    await this.contracts.assertPickupReady(order);
 
     order.pickupInVanAt = new Date();
     await this.orderRepo.save(order);

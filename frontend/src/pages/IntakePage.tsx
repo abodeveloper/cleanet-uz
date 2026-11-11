@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { Inbox } from 'lucide-react';
 import type { IntakeOrder } from '@/modules/orders';
 import { useIntakeCount } from '@/modules/orders';
@@ -18,10 +19,20 @@ import { useUrlTabs } from '@/hooks/useUrlTabs';
 import { useTranslation } from '@/i18n';
 import { IntakeCard } from './tasks/IntakeCards';
 
-const INTAKE_TABS = ['all', 'pickup', 'rework', 'returned', 'customer'] as const;
+const INTAKE_TABS = ['all', 'pickup', 'customer'] as const;
 type IntakeTab = (typeof INTAKE_TABS)[number];
 
 export function IntakePage() {
+  const [params] = useSearchParams();
+  // Eski havolalar: mijozga chiqib qaytganlar endi alohida sahifada.
+  const old = params.get('tab');
+  if (old === 'returned' || old === 'rework') {
+    return <Navigate to={`/returned-orders?tab=${old}`} replace />;
+  }
+  return <IntakeQueue />;
+}
+
+function IntakeQueue() {
   const { t } = useTranslation();
   const [tab, setTab] = useUrlTabs('tab', INTAKE_TABS, 'all');
   const { data: counts } = useIntakeCount();
@@ -30,19 +41,12 @@ export function IntakePage() {
   });
 
   const listParams = useMemo(() => {
-    if (tab === 'all') return filters.params;
-    return { ...filters.params, intent: tab };
+    return { ...filters.params, intent: tab === 'all' ? 'inbound' : tab };
   }, [filters.params, tab]);
 
   const tabs: { value: IntakeTab; label: string; count?: number }[] = [
     { value: 'all', label: t('tasks.intake.tab.all'), count: counts?.count },
     { value: 'pickup', label: t('tasks.intake.tab.pickup'), count: counts?.pickup },
-    { value: 'rework', label: t('tasks.intake.tab.rework'), count: counts?.rework },
-    {
-      value: 'returned',
-      label: t('tasks.intake.tab.returned'),
-      count: counts?.returned,
-    },
     {
       value: 'customer',
       label: t('tasks.intake.tab.customer'),
@@ -55,11 +59,7 @@ export function IntakePage() {
       ? 'tasks.intake.tabHint.customer'
       : tab === 'pickup'
         ? 'tasks.intake.tabHint.pickup'
-        : tab === 'rework'
-          ? 'tasks.intake.tabHint.rework'
-          : tab === 'returned'
-            ? 'tasks.intake.tabHint.returned'
-            : 'tasks.intake.tabHint.all';
+        : 'tasks.intake.tabHint.all';
 
   return (
     <div className="space-y-6">

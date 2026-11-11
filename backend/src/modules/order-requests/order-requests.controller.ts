@@ -21,6 +21,9 @@ import {
   OrderRequestsQueryDto,
 } from './dto/order-request.dto';
 import { OrderRequestsService } from './order-requests.service';
+import { ManagerGate } from '../../common/decorators/requires-action.decorator';
+import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
+import { ActionPermissionGuard } from '../../common/guards/action-permission.guard';
 
 /** Qo'ng'iroq qilib buyurtma ochadiganlar — qo'ng'iroqlar bo'limi bilan bir xil. */
 const HANDLERS = [UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN];
@@ -28,7 +31,7 @@ const HANDLERS = [UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN];
 @ApiTags("Botdan so'rovlar")
 @ApiBearerAuth()
 @Controller('order-requests')
-@UseGuards(RolesGuard)
+@UseGuards(RolesGuard, ActionPermissionGuard)
 export class OrderRequestsController {
   constructor(private readonly service: OrderRequestsService) {}
 
@@ -54,6 +57,8 @@ export class OrderRequestsController {
   }
 
   @Post(':id/calling')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
   @Roles(...HANDLERS)
   @ApiOperation({ summary: "«Hozir qo'ng'iroq qilyapman» belgisi" })
   calling(
@@ -64,6 +69,8 @@ export class OrderRequestsController {
   }
 
   @Delete(':id/calling')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
   @Roles(...HANDLERS)
   @ApiOperation({
     summary: "Qo'ng'iroq natijasiz tugadi — «qo'ng'iroq qilyapti» belgisini olish",
@@ -76,6 +83,8 @@ export class OrderRequestsController {
   }
 
   @Post(':id/outcome')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
   @Roles(...HANDLERS)
   @ApiOperation({ summary: "Qo'ng'iroq natijasi" })
   outcome(

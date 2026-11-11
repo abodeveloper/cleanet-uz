@@ -56,11 +56,9 @@ const PAGES: PageDef[] = [
   // qabulini o'chirsa menyuda yo'q — server ro'yxati shunga qaraydi).
   { href: '/order-requests', label: 'Botdan so‘rovlar', roles: ADMIN_OP },
   { href: '/debtors', label: 'Qarzdorlar', roles: ADMIN_CASH },
-  {
-    href: '/tasks',
-    label: 'Mening vazifalarim',
-    roles: [UserRole.DRIVER, UserRole.ON_SITE_WASHER],
-  },
+  { href: '/tasks', label: 'Hozir', roles: [UserRole.DRIVER] },
+  { href: '/tasks/plan', label: 'Reja', roles: [UserRole.DRIVER] },
+  { href: '/tasks', label: 'Mening vazifalarim', roles: [UserRole.ON_SITE_WASHER] },
   {
     href: '/intake',
     label: 'Sexga qabul',
@@ -70,6 +68,21 @@ const PAGES: PageDef[] = [
       UserRole.PACKAGER,
       UserRole.WASHER,
     ],
+  },
+  {
+    href: '/returned-orders',
+    label: 'Qaytgan buyurtmalar',
+    roles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.PACKAGER,
+      UserRole.WASHER,
+    ],
+  },
+  {
+    href: '/failed-visits',
+    label: 'Bajarilmagan ishlar',
+    roles: ADMIN_OP,
   },
   {
     href: '/ready-orders',
@@ -318,8 +331,11 @@ const PREFIX_TO_HREF: Record<string, string> = {
   '/vehicles': '/vehicles',
   '/customers': '/customers',
   '/debtors': '/debtors',
+  '/tasks/plan': '/tasks/plan',
   '/tasks': '/tasks',
   '/intake': '/intake',
+  '/returned-orders': '/returned-orders',
+  '/failed-visits': '/failed-visits',
   '/ready-orders': '/ready-orders',
   '/dispatch': '/dispatch',
   '/warehouse': '/warehouse',

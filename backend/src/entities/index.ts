@@ -19,6 +19,8 @@ export { SubscriptionInvoice } from './subscription-invoice.entity';
 export { Service } from './service.entity';
 export { Order } from './order.entity';
 export { OrderItem } from './order-item.entity';
+export { ItemLabelEvent } from './item-label-event.entity';
+export { OrderContractPhoto } from './order-contract-photo.entity';
 export { OrderItemLossCase } from './order-item-loss-case.entity';
 export { Payment } from './payment.entity';
 export { WaiverRequest } from './waiver-request.entity';

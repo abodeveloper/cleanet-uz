@@ -60,11 +60,28 @@ export function StatusGlossaryDialog({
       {list.map((entry) => (
         <li
           key={`${keyPrefix}-${entry.badgeStatus}-${entry.label}`}
-          className="flex gap-3 rounded-lg border p-3"
+          // Telefonda belgi tepada, izoh ostida to'liq kenglikda: yonma-yon
+          // qo'yilganda izoh tor ustunda uch qatorga o'ralardi.
+          className="flex gap-3 rounded-lg border p-3 max-sm:flex-col max-sm:gap-1.5"
         >
           <div className="shrink-0 pt-0.5">
             {keyPrefix === 'waiver' ? (
               <WaiverTypeBadge type={entry.badgeStatus} />
+            ) : entry.shortLabel ? (
+              <>
+                <span className="sm:hidden">
+                  <StatusBadge
+                    status={entry.badgeStatus}
+                    labels={{ [entry.badgeStatus]: entry.shortLabel }}
+                  />
+                </span>
+                <span className="max-sm:hidden">
+                  <StatusBadge
+                    status={entry.badgeStatus}
+                    labels={{ [entry.badgeStatus]: entry.label }}
+                  />
+                </span>
+              </>
             ) : (
               <StatusBadge
                 status={entry.badgeStatus}

@@ -1,74 +1,61 @@
-import { ExecutionContext, ForbiddenException } from '@nestjs/common';
-import { Reflector } from '@nestjs/core';
+import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
+import type { Reflector } from '@nestjs/core';
 import { UserRole } from '../enums';
+import {
+  MANAGER_GATE_KEY,
+  REQUIRES_ACTION_KEY,
+} from '../decorators/requires-action.decorator';
 import { COMPANY_ACTIONS } from '../permissions/action-permissions';
-import { REQUIRES_ACTION_KEY } from '../decorators/requires-action.decorator';
-import { CompanyPermissionsService } from '../services/company-permissions.service';
+import type { CompanyPermissionsService } from '../services/company-permissions.service';
 import { ActionPermissionGuard } from './action-permission.guard';
 
-function contextFor(user: unknown): ExecutionContext {
-  return {
-    switchToHttp: () => ({ getRequest: () => ({ user }) }),
-    getHandler: () => undefined,
-    getClass: () => undefined,
+function run(
+  role: UserRole,
+  meta: Record<string, string | undefined>,
+  allowed: boolean,
+) {
+  const can = jest.fn().mockResolvedValue(allowed);
+  const guard = new ActionPermissionGuard(
+    {
+      getAllAndOverride: (key: string) => meta[key],
+    } as unknown as Reflector,
+    { can } as unknown as CompanyPermissionsService,
+  );
+  const ctx = {
+    getHandler: () => null,
+    getClass: () => null,
+    switchToHttp: () => ({
+      getRequest: () => ({ user: { role, companyId: 'c1', userId: 'u1' } }),
+    }),
   } as unknown as ExecutionContext;
+  return { result: guard.canActivate(ctx), can };
 }
 
-describe('ActionPermissionGuard', () => {
-  const admin = {
-    userId: 'u1',
-    role: UserRole.COMPANY_ADMIN,
-    companyId: 'c1',
-  };
-  const washer = { userId: 'u2', role: UserRole.WASHER, companyId: 'c1' };
+describe('ActionPermissionGuard — @ManagerGate', () => {
+  const gate = { [MANAGER_GATE_KEY]: COMPANY_ACTIONS.MANAGER_ORDERS };
 
-  function build(action: string | undefined, allowed: boolean) {
-    const reflector = {
-      getAllAndOverride: (key: string) =>
-        key === REQUIRES_ACTION_KEY ? action : undefined,
-    } as unknown as Reflector;
-    const permissions = {
-      can: jest.fn().mockResolvedValue(allowed),
-    } as unknown as CompanyPermissionsService;
-    return {
-      guard: new ActionPermissionGuard(reflector, permissions),
-      permissions,
-    };
-  }
-
-  it('amal belgilanmagan endpointga aralashmaydi', async () => {
-    const { guard, permissions } = build(undefined, false);
-    await expect(guard.canActivate(contextFor(washer))).resolves.toBe(true);
-    expect(permissions.can).not.toHaveBeenCalled();
-  });
-
-  it('ruxsat bo‘lsa o‘tkazadi', async () => {
-    const { guard } = build(COMPANY_ACTIONS.INTAKE_CONFIRM, true);
-    await expect(guard.canActivate(contextFor(washer))).resolves.toBe(true);
-  });
-
-  it('ruxsat bo‘lmasa 403 beradi', async () => {
-    const { guard } = build(COMPANY_ACTIONS.INTAKE_CONFIRM, false);
-    await expect(guard.canActivate(contextFor(washer))).rejects.toBeInstanceOf(
+  it('o‘chiq bo‘lsa menejer 403 oladi', async () => {
+    await expect(run(UserRole.MANAGER, gate, false).result).rejects.toThrow(
       ForbiddenException,
     );
   });
 
-  it('korxona sozlamasini aynan foydalanuvchi korxonasi bo‘yicha so‘raydi', async () => {
-    const { guard, permissions } = build(COMPANY_ACTIONS.INTAKE_CONFIRM, true);
-    await guard.canActivate(contextFor(admin));
-    expect(permissions.can).toHaveBeenCalledWith(
-      'c1',
-      'u1',
-      UserRole.COMPANY_ADMIN,
-      COMPANY_ACTIONS.INTAKE_CONFIRM,
-    );
+  it('rahbar yoqqan bo‘lsa menejer o‘tadi', async () => {
+    await expect(run(UserRole.MANAGER, gate, true).result).resolves.toBe(true);
   });
 
-  it('korxona konteksti yo‘q bo‘lsa o‘tkazmaydi', async () => {
-    const { guard } = build(COMPANY_ACTIONS.INTAKE_CONFIRM, true);
-    await expect(
-      guard.canActivate(contextFor({ userId: 'u3', role: UserRole.WASHER })),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+  it('operator va haydovchi sozlamaga umuman qaramaydi', async () => {
+    for (const role of [UserRole.OPERATOR, UserRole.DRIVER]) {
+      const { result, can } = run(role, gate, false);
+      await expect(result).resolves.toBe(true);
+      expect(can).not.toHaveBeenCalled();
+    }
+  });
+
+  it('@RequiresAction hamma rolda avvalgidek', async () => {
+    const meta = { [REQUIRES_ACTION_KEY]: COMPANY_ACTIONS.LOSS_RESOLVE };
+    await expect(run(UserRole.OPERATOR, meta, false).result).rejects.toThrow(
+      ForbiddenException,
+    );
   });
 });

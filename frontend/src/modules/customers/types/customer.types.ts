@@ -9,6 +9,8 @@ export interface Customer {
   addressDetails: string | null;
   locationLat: string | null;
   locationLng: string | null;
+  /** Nuqta manbasi (`pin-source.ts`); `search` — taxminiy. */
+  locationSource?: string | null;
   segment: CustomerSegment;
   source: CustomerSource;
   sourceNote: string | null;

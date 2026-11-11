@@ -11,7 +11,10 @@ import { CreateOrderPage } from '@/pages/CreateOrderPage';
 import { OrderDetailPage } from '@/pages/OrderDetailPage';
 import { ItemDetailPage } from '@/pages/ItemDetailPage';
 import { TasksPage } from '@/pages/TasksPage';
+import { DriverPlanPage } from '@/pages/DriverPlanPage';
 import { ReadyOrdersPage } from '@/pages/ReadyOrdersPage';
+import { ReturnedOrdersPage } from '@/pages/ReturnedOrdersPage';
+import { FailedVisitsPage } from '@/pages/FailedVisitsPage';
 import { DispatchPage } from '@/pages/DispatchPage';
 import { IntakePage } from '@/pages/IntakePage';
 import { WarehousePage } from '@/pages/WarehousePage';
@@ -184,6 +187,14 @@ function AppRoutes() {
           element={<GuardedPage path="/dispatch" element={<DispatchPage />} />}
         />
         <Route
+          path="returned-orders"
+          element={<GuardedPage path="/returned-orders" element={<ReturnedOrdersPage />} />}
+        />
+        <Route
+          path="failed-visits"
+          element={<GuardedPage path="/failed-visits" element={<FailedVisitsPage />} />}
+        />
+        <Route
           path="intake"
           element={<GuardedPage path="/intake" element={<IntakePage />} />}
         />
@@ -216,6 +227,10 @@ function AppRoutes() {
         <Route
           path="tasks"
           element={<GuardedPage path="/tasks" element={<TasksPage />} />}
+        />
+        <Route
+          path="tasks/plan"
+          element={<GuardedPage path="/tasks/plan" element={<DriverPlanPage />} />}
         />
         <Route
           path="my-work"

@@ -10,7 +10,7 @@ import { NotificationCategory, UserRole } from '../../../common/enums';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
 import { TenantService } from '../../../common/services/tenant.service';
 import { TenantContext } from '../../../common/context/tenant.context';
-import { hasWorkRates } from '../../../common/settings/role-pay';
+import { hasWorkRates, isPayrollStaff } from '../../../common/settings/role-pay';
 import {
   businessDateLabel,
   businessDayKeyOf,
@@ -341,6 +341,12 @@ export class PayRateChangeService {
       where: { id: workerId!, companyId },
     });
     if (!worker) throw new NotFoundException('Xodim topilmadi');
+    // Rahbarga ish haqi hisoblanmaydi — kelgusi shart ham qo'yilmaydi.
+    if (!isPayrollStaff(worker.role)) {
+      throw new BadRequestException(
+        "Korxona rahbariga ish haqi hisoblanmaydi — o'zingizga pulni «Rahbar hisobi» dagi «Pul olish» bilan olasiz",
+      );
+    }
     const loadPlan = async () =>
       (await this.planRepo.findOne({
         where: { companyId, workerId: worker.id },

@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { HintTooltip } from "./HintTooltip";
 import { cn } from "@/lib/utils";
 
 interface PageHeaderProps {
@@ -69,21 +70,44 @@ export function PageHeader({
         : '',
     });
 
+  // Kompyuterda — yozuvli tugma, telefonda — sarlavha yonida faqat ikonka:
+  // yozuvli tugma amallar qatorini ikki qatorga o'rab, ishni ekrandan
+  // pastga surib yuborardi (foydalanuvchi ko'rsatgan).
   const helpButton = showHelp ? (
     <Button
       type="button"
       variant="outline"
       onClick={() => openChat(helpButtonPrompt)}
-      className="justify-center gap-2 max-sm:gap-1.5 max-sm:px-2.5"
+      className="justify-center gap-2 max-sm:hidden"
     >
       <CircleHelp className="size-4 shrink-0" />
       {helpButtonLabel}
     </Button>
   ) : null;
+  const helpIcon = showHelp ? (
+    <HintTooltip label={helpButtonLabel}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        onClick={() => openChat(helpButtonPrompt)}
+        aria-label={helpButtonLabel}
+        className="size-9 shrink-0 text-muted-foreground sm:hidden"
+      >
+        <CircleHelp className="size-5" />
+      </Button>
+    </HintTooltip>
+  ) : null;
 
   const actions =
     helpButton || action ? (
-      <div className="flex w-full min-w-0 shrink-0 flex-row flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+      <div
+        className={cn(
+          "flex w-full min-w-0 shrink-0 flex-row flex-wrap items-center gap-2 sm:w-auto sm:justify-end",
+          // Telefonda faqat yordam bo'lsa qator bo'sh qolmasin.
+          !action && "max-sm:hidden",
+        )}
+      >
         {helpButton}
         {action}
       </div>
@@ -91,13 +115,13 @@ export function PageHeader({
 
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-      <div className="flex min-w-0 items-center gap-3.5">
+      <div className="flex min-w-0 items-center gap-3.5 max-sm:gap-3">
         {Icon && (
           <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-primary/15 to-primary/5 text-primary">
             <Icon className="size-4" />
           </div>
         )}
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           {titleAdornment ? (
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
               <h1 className="text-lg font-semibold tracking-tight sm:text-xl">
@@ -110,8 +134,14 @@ export function PageHeader({
               {title}
             </h1>
           )}
+          {/* Telefonda ham ko'rinadi (foydalanuvchi so'ragan) — lekin ko'pi
+              bilan IKKI qator: uzun izoh sarlavhani cho'zib, ishni pastga
+              surmasin; to'liq matn `title` da. */}
           {description && (
-            <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
+            <p
+              title={description}
+              className="mt-0.5 text-xs text-muted-foreground max-sm:line-clamp-2 sm:text-sm"
+            >
               {description}
             </p>
           )}
@@ -121,6 +151,7 @@ export function PageHeader({
             </p>
           ) : null}
         </div>
+        {helpIcon}
       </div>
       {actions}
     </div>

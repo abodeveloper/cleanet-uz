@@ -119,6 +119,8 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   logistics_visit_mismatch: MapPin,
   logistics_driver_shortage: Truck,
   logistics_drivers_called: PhoneCall,
+  off_hours_order_open: Truck,
+  off_hours_order_unclaimed: Truck,
   // Olib kelish
   pickup_driver_assigned: Truck,
   pickup_reminder: AlarmClock,

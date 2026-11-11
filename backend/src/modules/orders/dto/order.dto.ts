@@ -1,3 +1,4 @@
+import { LABEL_PROOF_STEPS, type LabelProofStep } from '../item-label-rules';
 import {
   TRIP_PAUSE_MAX_MINUTES,
   TRIP_PAUSE_MIN_MINUTES,
@@ -28,6 +29,10 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import {
+  CLIENT_PIN_SOURCES,
+  PIN_SOURCES,
+} from '../../../common/utils/pin-source.util';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   TIME_WINDOW_KINDS,
@@ -263,6 +268,11 @@ export class CreateOrderDto {
   @IsNumber()
   serviceLocationLng?: number;
 
+  @ApiPropertyOptional({ description: 'Buyurtma nuqtasining manbasi' })
+  @IsOptional()
+  @IsIn(PIN_SOURCES)
+  serviceLocationSource?: string;
+
   @ApiPropertyOptional({ type: [CreateOrderItemDto] })
   @IsOptional()
   @IsArray()
@@ -389,6 +399,71 @@ export class LookupShortIdDto {
   @IsString()
   @IsNotEmpty()
   shortId: string;
+}
+
+export class LabelScanDto {
+  @ApiProperty({ example: 'K7M4QX' })
+  @IsString()
+  @IsNotEmpty()
+  code: string;
+
+  /** Skanermi yoki qo'lda yozilganmi — izda alohida ko'rinadi. */
+  @ApiProperty({ enum: ['scan', 'manual'] })
+  @IsIn(['scan', 'manual'])
+  method: 'scan' | 'manual';
+}
+
+export class LabelProofDto extends LabelScanDto {
+  @ApiProperty({ enum: LABEL_PROOF_STEPS })
+  @IsIn(LABEL_PROOF_STEPS)
+  step: LabelProofStep;
+
+  /** Bitta buyum amalida: yorliq aynan shu buyumniki bo'lsin. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  itemId?: string;
+}
+
+export class LabelProofCheckDto {
+  @ApiProperty({ example: 'K7M4QX' })
+  @IsString()
+  @IsNotEmpty()
+  code: string;
+
+  @ApiProperty({ enum: LABEL_PROOF_STEPS })
+  @IsIn(LABEL_PROOF_STEPS)
+  step: LabelProofStep;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  itemId?: string;
+}
+
+export class LabelProofUndoDto {
+  @ApiProperty()
+  @IsUUID()
+  itemId: string;
+
+  @ApiProperty({ enum: LABEL_PROOF_STEPS })
+  @IsIn(LABEL_PROOF_STEPS)
+  step: LabelProofStep;
+}
+
+export class SkipLabelsDto {
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  reason: string;
+}
+
+export class ReissueLabelDto {
+  /** Majburiyligi holatga bog'liq — qaror servisda. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  reason?: string;
 }
 
 export class SplitOrderDto {
@@ -819,6 +894,11 @@ export class UpdateOrderServiceLocationDto {
   @Type(() => Number)
   @IsNumber()
   locationLng?: number;
+
+  @ApiPropertyOptional({ enum: CLIENT_PIN_SOURCES })
+  @IsOptional()
+  @IsIn(CLIENT_PIN_SOURCES)
+  locationSource?: string;
 }
 
 export class ConfirmStorageDto {
@@ -1400,6 +1480,18 @@ export class DriverRouteModeDto {
 }
 
 /** «Bugungi reys» navbati — `pickup:<id>` / `delivery:<id>` kalitlari. */
+export class DriverVanFullDto {
+  @ApiProperty()
+  @IsBoolean()
+  full: boolean;
+
+  /** Sexdan olmasdan chiqish — mashinada yuk bo'lmasa ham. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  skip?: boolean;
+}
+
 export class DriverRouteOrderDto {
   @ApiProperty({ type: [String] })
   @IsArray()
@@ -1447,6 +1539,36 @@ export class DriverReturnDto {
   note?: string;
 }
 
+/**
+ * Haydovchi mijoz bilan YANGI vaqt kelishadi (kechikish / qo‘ng‘iroq).
+ * Haydovchi biriktirilgan qoladi; ertaga surilsa bugungi reysdan o‘zi chiqadi.
+ */
+export class DriverRescheduleDto {
+  @ApiProperty({ enum: ['pickup', 'delivery'] })
+  @IsIn(['pickup', 'delivery'])
+  leg: 'pickup' | 'delivery';
+
+  @ApiProperty({ description: 'Oraliq boshi (ISO)' })
+  @IsDateString()
+  scheduledAt: string;
+
+  @ApiPropertyOptional({ description: 'Oraliq oxiri (ISO)' })
+  @IsOptional()
+  @IsDateString()
+  windowEnd?: string | null;
+
+  @ApiPropertyOptional({ enum: ['exact', 'range', 'until', 'day'] })
+  @IsOptional()
+  @IsIn(['exact', 'range', 'until', 'day'])
+  windowKind?: TimeWindowKind | null;
+
+  @ApiPropertyOptional({ description: 'Qo‘shimcha izoh' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  note?: string;
+}
+
 /** Dispetcher biriktirgan buyurtmani qaytarish SO'ROVI (sabab majburiy). */
 export class DriverReturnRequestDto {
   @ApiProperty({ enum: ['pickup', 'delivery'] })
@@ -1475,6 +1597,17 @@ export class OrderTransferCreateDto {
   toDriverId: string;
 
   @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  note?: string;
+}
+
+/** «Bajarilmadi» — mijoz topilmadi. Sabab servisda tekshiriladi. */
+export class VisitFailedDto {
+  @IsString()
+  reason: string;
+
   @IsOptional()
   @IsString()
   @MaxLength(300)

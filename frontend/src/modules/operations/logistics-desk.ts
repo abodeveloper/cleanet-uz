@@ -25,6 +25,8 @@ import { driverRoute, minutesSince, rankDrivers } from './logistics-board';
 export type DeskTone = 'bad' | 'warn' | 'road' | 'busy' | 'idle' | 'off';
 
 export type DriverDeskState = {
+  /** «Oxirgi buyurtmalar» — yangi buyurtma olmaydi. */
+  lastOrders?: boolean;
   /**
    * Holat kaliti (`operations.logistics.desk.state.*`):
    *  - `atCustomer` — mijozga yetib keldi (tugma yoki joydan);
@@ -78,6 +80,14 @@ export function driverIssues(
 }
 
 export function driverDeskState(
+  d: LogisticsDriver,
+  attention: LogisticsAttentionItem[],
+  now: number,
+): DriverDeskState {
+  return { ...baseDeskState(d, attention, now), lastOrders: d.lastOrders === true };
+}
+
+function baseDeskState(
   d: LogisticsDriver,
   attention: LogisticsAttentionItem[],
   now: number,
@@ -316,5 +326,6 @@ export function deskStateLabel(
       ? t('operations.logistics.desk.state.notYetAt', { time: formatTimeOf(state.startsAt) })
       : t('operations.logistics.desk.state.notYet');
   }
-  return t(`operations.logistics.desk.state.${state.key}`);
+  const label = t(`operations.logistics.desk.state.${state.key}`);
+  return state.lastOrders ? `${label} · ${t('dispatch.duty.lastOrders')}` : label;
 }

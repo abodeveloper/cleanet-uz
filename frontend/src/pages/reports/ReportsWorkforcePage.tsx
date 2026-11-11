@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ComponentProps } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Users,
@@ -61,6 +61,13 @@ import {
   channelScopeToFulfillmentMode,
   type ChannelScope,
 } from "@/components/reports/channel-scope";
+import { useManagerAccess } from '@/lib/use-manager-access';
+
+/** Maosh kartasi: «Xodimlar maoshini ko'rish» o'chiq menejerda chizilmaydi. */
+function PayMetricCard(props: ComponentProps<typeof MetricCard>) {
+  const { staffPay } = useManagerAccess();
+  return staffPay ? <MetricCard {...props} /> : null;
+}
 
 const ROLE_ORDER_ALL: WorkforceRow["role"][] = [
   "washer",
@@ -69,7 +76,7 @@ const ROLE_ORDER_ALL: WorkforceRow["role"][] = [
   "driver",
   "operator",
   "cashier",
-  "company_admin",
+  "manager",
 ];
 
 const ROLE_ORDER_WORKSHOP: WorkforceRow["role"][] = [
@@ -119,11 +126,17 @@ export function ReportsWorkforcePage() {
     ...range,
     fulfillmentMode});
 
+  const { staffPay } = useManagerAccess();
   const rolesWithData = useMemo(() => {
     if (!data) return [];
     const order = rolesForScope(channelScope);
-    return order.filter((role) => data.rows.some((r) => r.role === role));
-  }, [data, channelScope]);
+    return order.filter(
+      (role) =>
+        // Menejer tabi faqat maoshdan iborat — maosh yopiq bo'lsa kerak emas.
+        (staffPay || role !== "manager") &&
+        data.rows.some((r) => r.role === role),
+    );
+  }, [data, channelScope, staffPay]);
 
   const companyStats = useMemo(() => {
     if (!data) return null;
@@ -185,6 +198,7 @@ export function ReportsWorkforcePage() {
               onChange={setRange}
               variant="solid"
             />
+            {staffPay ? (
             <CsvExportButton
               filename={`xodimlar-${String(data?.from ?? "").slice(0, 10) || "davr"}`}
               title="Xodimlar ish haqi"
@@ -208,6 +222,7 @@ export function ReportsWorkforcePage() {
                   Buyumlar: row.workCount})) ?? []
               }
             />
+            ) : null}
           </div>
         }
       />
@@ -235,7 +250,7 @@ export function ReportsWorkforcePage() {
                 icon={UsersRound}
                 tone="blue"
               />
-              <MetricCard
+              <PayMetricCard
                 label={t("reports.workforce.totalPay")}
                 value={formatMoney(data.totalPay)}
                 icon={Wallet}
@@ -293,6 +308,7 @@ export function ReportsWorkforcePage() {
                     <p className="text-sm font-semibold">
                       {t("fulfillmentMode.workshop")}
                     </p>
+                    {staffPay ? (
                     <p className="text-lg font-semibold tabular-nums">
                       {formatMoney(
                         Number(data.roleSummaries.washer?.totalPay ?? 0) +
@@ -301,6 +317,7 @@ export function ReportsWorkforcePage() {
                           Number(data.roleSummaries.operator?.totalPay ?? 0),
                       )}
                     </p>
+                    ) : null}
                     <p className="text-xs text-muted-foreground">
                       {(data.roleSummaries.washer?.workerCount ?? 0) +
                         (data.roleSummaries.packager?.workerCount ?? 0) +
@@ -315,11 +332,13 @@ export function ReportsWorkforcePage() {
                     <p className="text-sm font-semibold">
                       {t("fulfillmentMode.on_site")}
                     </p>
+                    {staffPay ? (
                     <p className="text-lg font-semibold tabular-nums">
                       {formatMoney(
                         data.roleSummaries.on_site_washer?.totalPay ?? 0,
                       )}
                     </p>
+                    ) : null}
                     <p className="text-xs text-muted-foreground">
                       {data.roleSummaries.on_site_washer?.workerCount ?? 0}{" "}
                       {t("reports.workforce.workerCount").toLowerCase()}
@@ -330,33 +349,34 @@ export function ReportsWorkforcePage() {
             </div>
           )}
 
+          {staffPay ? (
           <div className="space-y-3">
             <SectionHeading>
               {t("reports.sections.workforcePay")}
             </SectionHeading>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              <MetricCard
+              <PayMetricCard
                 label={t("reports.workforce.totalPay")}
                 value={formatMoney(data.totalPay)}
                 icon={Wallet}
                 tone="green"
                 hint={t("reports.hints.totalPay")}
               />
-              <MetricCard
+              <PayMetricCard
                 label={t("reports.workforce.base")}
                 value={formatMoney(companyStats.baseTotal)}
                 icon={Coins}
                 tone="blue"
                 hint={t("reports.hints.workforceBase")}
               />
-              <MetricCard
+              <PayMetricCard
                 label={t("reports.workforce.variable")}
                 value={formatMoney(companyStats.variableTotal)}
                 icon={TrendingUp}
                 tone="teal"
                 hint={t("reports.hints.workforceVariable")}
               />
-              <MetricCard
+              <PayMetricCard
                 label={t("reports.workforce.avgPay")}
                 value={formatMoney(
                   data.workerCount > 0
@@ -369,6 +389,7 @@ export function ReportsWorkforcePage() {
               />
             </div>
           </div>
+          ) : null}
 
           <div className="space-y-3">
             <SectionHeading>
@@ -389,7 +410,7 @@ export function ReportsWorkforcePage() {
                 tone="teal"
                 hint={t("reports.hints.rolesActive")}
               />
-              <MetricCard
+              <PayMetricCard
                 label={t("reports.workforce.topEarner")}
                 value={companyStats.top?.workerName ?? "—"}
                 icon={Award}
@@ -514,6 +535,10 @@ function RoleSection({
   const isDriver = role === "driver";
   const isOperator = role === "operator";
   const isCashier = role === "cashier";
+  // Menejerning o'lchanadigan ishi yo'q (sexda ishlamaydi, faqat nazorat) —
+  // reyting maosh bo'yicha va «Ish haqi» ustuni ikki marta chizilmaydi.
+  const payOnly = !isProduction && !isDriver && !isOperator && !isCashier;
+  const { staffPay } = useManagerAccess();
   const participateLabel =
     role === "washer" || role === "on_site_washer"
       ? t("reports.workforce.itemsParticipatedWasher")
@@ -601,7 +626,7 @@ function RoleSection({
         ? t("reports.workforce.compareOrders")
         : isCashier
           ? t("reports.workforce.comparePayments")
-          : t("reports.workforce.pay");
+          : null;
 
   const secondaryCol = isProduction
     ? t("reports.workforce.rewash")
@@ -665,7 +690,7 @@ function RoleSection({
     <div className="space-y-5">
       {role === "washer" && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <MetricCard
+          <PayMetricCard
             label={t("reports.workforce.pay")}
             value={formatMoney(summary.washer.totalPay)}
             icon={Wallet}
@@ -714,7 +739,7 @@ function RoleSection({
 
       {role === "on_site_washer" && summary.on_site_washer && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <MetricCard
+          <PayMetricCard
             label={t("reports.workforce.pay")}
             value={formatMoney(summary.on_site_washer.totalPay)}
             icon={Wallet}
@@ -763,7 +788,7 @@ function RoleSection({
 
       {role === "packager" && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <MetricCard
+          <PayMetricCard
             label={t("reports.workforce.pay")}
             value={formatMoney(summary.packager.totalPay)}
             icon={Wallet}
@@ -851,7 +876,7 @@ function RoleSection({
             tone="teal"
             hint={t("reports.workforce.hintRevenueDelivered")}
           />
-          <MetricCard
+          <PayMetricCard
             label={t("reports.workforce.pay")}
             value={formatMoney(summary.driver.totalPay)}
             icon={Wallet}
@@ -884,7 +909,7 @@ function RoleSection({
             tone="teal"
             hint={t("reports.workforce.hintRevenue")}
           />
-          <MetricCard
+          <PayMetricCard
             label={t("reports.workforce.pay")}
             value={formatMoney(summary.operator.totalPay)}
             icon={Wallet}
@@ -910,7 +935,7 @@ function RoleSection({
             tone="green"
             hint={t("reports.workforce.hintAmount")}
           />
-          <MetricCard
+          <PayMetricCard
             label={t("reports.workforce.pay")}
             value={formatMoney(summary.cashier.totalPay)}
             icon={HandCoins}
@@ -920,9 +945,9 @@ function RoleSection({
         </div>
       )}
 
-      {role === "company_admin" && (
+      {role === "manager" && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <MetricCard
+          <PayMetricCard
             label={t("reports.workforce.pay")}
             value={formatMoney(rows.reduce((s, r) => s + Number(r.earned), 0))}
             icon={Wallet}
@@ -936,7 +961,7 @@ function RoleSection({
             tone="blue"
             hint={t("reports.hints.workerCount")}
           />
-          <MetricCard
+          <PayMetricCard
             label={t("reports.workforce.avgPay")}
             value={formatMoney(
               rows.length > 0
@@ -977,7 +1002,9 @@ function RoleSection({
                       {t("reports.workforce.rank")}
                     </TableHead>
                     <TableHead>{t("reports.workforce.worker")}</TableHead>
-                    <TableHead className="text-right">{primaryCol}</TableHead>
+                    {primaryCol && (
+                      <TableHead className="text-right">{primaryCol}</TableHead>
+                    )}
                     {isProduction && (
                       <TableHead className="text-right">
                         {t("reports.workforce.workShare")}
@@ -998,14 +1025,16 @@ function RoleSection({
                         {secondaryCol}
                       </TableHead>
                     )}
-                    {isProduction && (
+                    {staffPay && isProduction && (
                       <TableHead className="text-right">
                         {t("reports.workforce.payPerUnit")}
                       </TableHead>
                     )}
-                    <TableHead className="text-right">
-                      {t("reports.workforce.pay")}
-                    </TableHead>
+                    {staffPay ? (
+                      <TableHead className="text-right">
+                        {t("reports.workforce.pay")}
+                      </TableHead>
+                    ) : null}
                     <TableHead className="w-10" />
                   </TableRow>
                 </TableHeader>
@@ -1044,9 +1073,11 @@ function RoleSection({
                             {r.workerName}
                           </span>
                         </TableCell>
-                        <TableCell className="text-right text-base font-semibold tabular-nums tracking-tight">
-                          {r.primaryLabel}
-                        </TableCell>
+                        {primaryCol && (
+                          <TableCell className="text-right text-base font-semibold tabular-nums tracking-tight">
+                            {r.primaryLabel}
+                          </TableCell>
+                        )}
                         {isProduction && (
                           <TableCell className="text-right tabular-nums text-muted-foreground">
                             {r.workShare != null
@@ -1092,10 +1123,7 @@ function RoleSection({
                             >
                               {fmtDelta(
                                 r.vsAvg,
-                                !isProduction &&
-                                  !isDriver &&
-                                  !isOperator &&
-                                  !isCashier,
+                                payOnly,
                               )}
                             </span>
                           </TableCell>
@@ -1112,16 +1140,18 @@ function RoleSection({
                             {r.secondaryLabel}
                           </TableCell>
                         )}
-                        {isProduction && (
+                        {staffPay && isProduction && (
                           <TableCell className="text-right tabular-nums text-muted-foreground">
                             {r.payPerUnit != null
                               ? formatMoney(r.payPerUnit)
                               : "—"}
                           </TableCell>
                         )}
-                        <TableCell className="text-right font-semibold tabular-nums text-foreground">
-                          {formatMoney(r.pay)}
-                        </TableCell>
+                        {staffPay ? (
+                          <TableCell className="text-right font-semibold tabular-nums text-foreground">
+                            {formatMoney(r.pay)}
+                          </TableCell>
+                        ) : null}
                         <TableCell className="text-right">
                           <ChevronRight className="ml-auto size-4 text-muted-foreground/40 transition-all group-hover:translate-x-0.5 group-hover:text-primary" />
                         </TableCell>
@@ -1161,17 +1191,19 @@ function RoleSection({
                 <ChartEmpty label={t("reports.empty")} />
               )}
             </ChartCard>
-            <ChartCard title={secondaryTitle} subtitle={secondarySubtitle}>
-              {chartSecondary.some((p) => p.value > 0) ? (
-                <HBarChart
-                  items={chartSecondary}
-                  formatValue={secondaryFormat}
-                  maxRows={10}
-                />
-              ) : (
-                <ChartEmpty label={t("reports.empty")} />
-              )}
-            </ChartCard>
+            {!payOnly && (
+              <ChartCard title={secondaryTitle} subtitle={secondarySubtitle}>
+                {chartSecondary.some((p) => p.value > 0) ? (
+                  <HBarChart
+                    items={chartSecondary}
+                    formatValue={secondaryFormat}
+                    maxRows={10}
+                  />
+                ) : (
+                  <ChartEmpty label={t("reports.empty")} />
+                )}
+              </ChartCard>
+            )}
           </div>
         )}
       </div>

@@ -680,6 +680,10 @@ export enum OrderActivityType {
    * tasdiqlamagan edi, gilam mashinada qoladi.
    */
   PICKUP_HANDOVER_UNDONE = 'pickup_handover_undone',
+  /** Haydovchi mijoz imzolagan shartnoma rasmini biriktirdi. */
+  CONTRACT_ATTACHED = 'contract_attached',
+  /** Shartnoma imzolanmadi — sababi bilan, gilam baribir olindi. */
+  CONTRACT_SKIPPED = 'contract_skipped',
   INTAKE_CONFIRMED = 'intake_confirmed',
   /** Sex xodimi berib yubordi — dualning birinchi tomoni. */
   DISPATCH_STAFF_HANDED = 'dispatch_staff_handed',

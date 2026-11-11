@@ -10,6 +10,7 @@ import { Link } from "react-router-dom";
 import { useForm, FormProvider } from "react-hook-form";
 import {
   AlertCircle,
+  ChevronDown,
   RefreshCw,
   CheckCircle2,
   Check,
@@ -85,6 +86,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatRewashDisplay } from "@/modules/orders/format-rewash";
+import { driverTrackingApi } from "@/modules/driver-tracking";
 import { CustomerLocationPicker } from "@/components/customers/CustomerLocationPicker";
 import { customersApi, useUpdateCustomerLocation } from "@/modules/customers";
 import { useUpdateOrderServiceLocation } from "@/modules/orders";
@@ -120,7 +122,6 @@ import { useLabels } from "@/i18n/useLabels";
 import { useNow } from "@/hooks/useNow";
 import { formatElapsedSince } from "@/lib/stage-duration";
 import {
-  formatDispatchAwaitingLabel,
   formatDispatchDoneElapsed,
   resolveWorkshopDispatchWait,
 } from "@/modules/orders/utils/workshop-dispatch-wait";
@@ -495,20 +496,6 @@ export function WorkshopDispatchProgress({
         </p>
       ) : null}
     </div>
-  );
-}
-
-/** Kutish tugmasi matni — «… kutilmoqda · 2 daqiqadan beri». */
-export function useDispatchAwaitingLabel(
-  baseLabel: string,
-  waitingSinceAt?: string | null,
-): string {
-  const { t } = useTranslation();
-  const live = Boolean(waitingSinceAt);
-  const now = useNow(live);
-  return useMemo(
-    () => formatDispatchAwaitingLabel(baseLabel, waitingSinceAt, t, now),
-    [baseLabel, waitingSinceAt, now, t],
   );
 }
 
@@ -1901,12 +1888,14 @@ export function DriverLocationDialog({
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
-            {useOrderTarget
+            {/* Buyurtmaning O'Z manzili bo'lsagina «faqat shu buyurtma»;
+                aks holda nuqta mijoz kartasiga ham yoziladi (`onSubmit`). */}
+            {useOrderTarget && serviceAddressOverride
               ? t("tasks.driver.updateOrderLocationTitle")
               : t("tasks.driver.updateLocationTitle")}
           </DialogTitle>
           <DialogDescription>
-            {useOrderTarget
+            {useOrderTarget && serviceAddressOverride
               ? t("tasks.driver.updateOrderLocationDesc")
               : t("tasks.driver.updateLocationDesc")}
           </DialogDescription>
@@ -1929,10 +1918,19 @@ export function DriverLocationDialog({
                   placeholder={t("common.fields.address")}
                 />
               </div>
+              {/* Haydovchi mijoz eshigida — eng aniq nuqta uning o'z joyi. */}
               <CustomerLocationPicker<LocationFormValues>
                 latName="locationLat"
                 lngName="locationLng"
                 addressName="address"
+                fieldMode
+                hereButton={{
+                  label: t("tasks.driver.markHere"),
+                  hint: t("tasks.driver.markHereHint"),
+                  // Tracker ixtiyoriy: yo'q / jim / mashinasiz — `null`, telefon qoladi.
+                  vehiclePosition: () =>
+                    driverTrackingApi.vehiclePosition().catch(() => null),
+                }}
               />
             </DialogBody>
             <DialogFooter>
@@ -1959,31 +1957,76 @@ export function TaskCardActionPanel({
   title,
   description,
   children,
+  collapsibleOnMobile = false,
+  forceOpen = false,
 }: {
   title: string;
   description?: string;
   children?: React.ReactNode;
+  /**
+   * Telefonda forma YIG'IQ turadi, sarlavha bosilsa ochiladi; kompyuterda doim
+   * ochiq. Odatda qiymatlar to'g'ri keladi (qabuldagi o'lcham, katalog narxi)
+   * va ochiq forma asosiy tugmani ikki ekran pastga surib yuborardi
+   * (foydalanuvchi ko'rsatgan). Hech narsa olib tashlanmaydi.
+   */
+  collapsibleOnMobile?: boolean;
+  /** Tuzatish SHART bo'lsa (o'lcham yo'q, narx xato) — telefonda ham ochiq. */
+  forceOpen?: boolean;
 }) {
   const hasBody = Children.toArray(children).some(Boolean);
+  const [open, setOpen] = useState(false);
+  const collapsible = collapsibleOnMobile && hasBody;
+  const shown = !collapsible || open || forceOpen;
+
+  const head = (
+    <>
+      <p className="text-sm font-semibold leading-snug text-foreground">
+        {title}
+      </p>
+      {description ? (
+        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+          {description}
+        </p>
+      ) : null}
+    </>
+  );
 
   return (
     <div className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-sm">
-      <div
-        className={cn(
-          "bg-muted/20 px-4 py-3",
-          hasBody && "border-b border-border/50",
-        )}
-      >
-        <p className="text-sm font-semibold leading-snug text-foreground">
-          {title}
-        </p>
-        {description ? (
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            {description}
-          </p>
-        ) : null}
-      </div>
-      {hasBody ? <div className="space-y-4 p-4">{children}</div> : null}
+      {collapsible && !forceOpen ? (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+          className={cn(
+            "flex w-full items-start gap-3 bg-muted/20 px-4 py-3 text-left sm:pointer-events-none",
+            hasBody && "sm:border-b sm:border-border/50",
+            open && "border-b border-border/50",
+          )}
+        >
+          <span className="min-w-0 flex-1">{head}</span>
+          <ChevronDown
+            className={cn(
+              "mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform sm:hidden",
+              open && "rotate-180",
+            )}
+          />
+        </button>
+      ) : (
+        <div
+          className={cn(
+            "bg-muted/20 px-4 py-3",
+            hasBody && "border-b border-border/50",
+          )}
+        >
+          {head}
+        </div>
+      )}
+      {hasBody ? (
+        <div className={cn("space-y-4 p-4", !shown && "max-sm:hidden")}>
+          {children}
+        </div>
+      ) : null}
     </div>
   );
 }

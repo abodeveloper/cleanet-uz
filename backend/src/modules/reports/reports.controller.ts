@@ -30,6 +30,9 @@ import { FinancialAuditQueryDto } from './dto/financial-audit-query.dto';
 import { WorkforceLinesQueryDto } from './dto/workforce-lines-query.dto';
 import { OperatorDayOrdersQueryDto } from './dto/operator-day-orders-query.dto';
 import { ReportsService } from './reports.service';
+import { stripStaffPay } from './staff-pay-visibility';
+import { CompanyPermissionsService } from '../../common/services/company-permissions.service';
+import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 
 @ApiTags('Hisobotlar')
 @ApiBearerAuth()
@@ -40,7 +43,24 @@ export class ReportsController {
     private readonly reportsService: ReportsService,
     private readonly cashClose: CashCloseService,
     private readonly placeStatement: PlaceStatementService,
+    private readonly permissions: CompanyPermissionsService,
   ) {}
+
+  /** «Xodimlar maoshini ko'rish» o'chiq menejerdan maosh yashiriladi. */
+  private async staffPayHidden(user: AuthUser): Promise<boolean> {
+    if (user.role !== UserRole.MANAGER) return false;
+    return !(await this.permissions.can(
+      user.companyId!,
+      user.userId,
+      user.role,
+      COMPANY_ACTIONS.MANAGER_STAFF_PAY,
+    ));
+  }
+
+  private async withStaffPay<T>(user: AuthUser, data: Promise<T>): Promise<T> {
+    const [result, hidden] = await Promise.all([data, this.staffPayHidden(user)]);
+    return hidden ? stripStaffPay(result) : result;
+  }
 
   @Get('dashboard')
   @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR, UserRole.CASHIER)
@@ -179,8 +199,15 @@ export class ReportsController {
   @Get('overview')
   @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER)
   @ApiOperation({ summary: "Biznes sharhi: KPI + o'sish + trend" })
-  getOverview(@Query() query: ReportsQueryDto) {
-    return this.reportsService.getOverview(query);
+  async getOverview(
+    @Query() query: ReportsQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const [result, hidden] = await Promise.all([
+      this.reportsService.getOverview(query),
+      this.staffPayHidden(user),
+    ]);
+    return hidden ? { ...result, topWorkers: [] } : result;
   }
 
   @Get('orders')
@@ -278,8 +305,11 @@ export class ReportsController {
   // «Xodim hisoblari»da ko'rinadi.
   @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.CASHIER)
   @ApiOperation({ summary: 'Xodimlar: ish, rewash, haq (leaderboard)' })
-  getWorkforce(@Query() query: ReportsQueryDto) {
-    return this.reportsService.getWorkforce(query);
+  getWorkforce(
+    @Query() query: ReportsQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.withStaffPay(user, this.reportsService.getWorkforce(query));
   }
 
   @Get('workforce/:workerId/lines')
@@ -292,8 +322,12 @@ export class ReportsController {
   getWorkforceLines(
     @Param('workerId') workerId: string,
     @Query() query: WorkforceLinesQueryDto,
+    @CurrentUser() user: AuthUser,
   ) {
-    return this.reportsService.getWorkforceWorkLines(workerId, query);
+    return this.withStaffPay(
+      user,
+      this.reportsService.getWorkforceWorkLines(workerId, query),
+    );
   }
 
   @Get('workforce/:workerId/orders')
@@ -306,8 +340,12 @@ export class ReportsController {
   getOperatorDayOrders(
     @Param('workerId') workerId: string,
     @Query() query: OperatorDayOrdersQueryDto,
+    @CurrentUser() user: AuthUser,
   ) {
-    return this.reportsService.getOperatorDayOrders(workerId, query);
+    return this.withStaffPay(
+      user,
+      this.reportsService.getOperatorDayOrders(workerId, query),
+    );
   }
 
   @Get('workforce/:workerId/trips')
@@ -320,8 +358,12 @@ export class ReportsController {
   getDriverDayTrips(
     @Param('workerId') workerId: string,
     @Query() query: OperatorDayOrdersQueryDto,
+    @CurrentUser() user: AuthUser,
   ) {
-    return this.reportsService.getDriverDayTrips(workerId, query);
+    return this.withStaffPay(
+      user,
+      this.reportsService.getDriverDayTrips(workerId, query),
+    );
   }
 
   @Get('workforce/:workerId')
@@ -332,8 +374,12 @@ export class ReportsController {
   getWorkforceDetail(
     @Param('workerId') workerId: string,
     @Query() query: DateRangeQueryDto,
+    @CurrentUser() user: AuthUser,
   ) {
-    return this.reportsService.getWorkforceDetail(workerId, query);
+    return this.withStaffPay(
+      user,
+      this.reportsService.getWorkforceDetail(workerId, query),
+    );
   }
 
   @Get('finance/pnl')

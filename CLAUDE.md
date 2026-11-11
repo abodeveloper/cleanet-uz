@@ -40,6 +40,19 @@ brend bilan bir xil. Docker compose loyiha nomi ham `cleanet` (volume:
   `text-xs`, soyasiz) — sahifa o'lchami oynada kattalik qilardi. Oynaga
   alohida `className` bilan o'lcham berma; majburan kerak bo'lsa `size`.
 
+- **Sozlama sahifasida saqlash — `UnsavedChangesBar`** (`components/common`):
+  o'zgarish bo'lsa ekran pastida yopishib turadi. Umumiy forma ichidagi
+  kartaga O'Z «Saqlash» tugmasini qo'yma — alohida endpointli bo'lsa ham
+  formaning maydoni qil va sahifa saqlashida chaqir (`DispatchSettingsCard`
+  → `handleCompanySave`). Ilgari «Ish qoidalari»da ikki xil saqlash bor edi:
+  taqsimlash kartasidagi tugma bosilsa sahifadagi boshqa o'zgarishlar
+  saqlanmay qolardi, pastdagi tugma esa 23 karta ostida ko'rinmasdi.
+
+- **«Ish qoidalari» — besh BO'LIM** (`components/settings/WorkRulesSections.tsx`):
+  Kim nima qiladi · Buyurtma va muddatlar · Sexdagi joylar · Nazorat · Logistika,
+  tepada yopishgan tanlov. Yangi kartani O'Z mavzusi bo'limiga qo'y, ro'yxat
+  oxiriga emas — ilgari 20+ karta qo'shilgan vaqti bo'yicha aralash turardi.
+
 - **Faqat ikonkali tugma — `HintTooltip`** (`components/common`): hoverda
   tugma nima qilishini aytadi («Ochish», «Yig'ish», «Nuqson rasmi»).
   Brauzerning `title` i kech chiqadi va uslubsiz, `aria-label` esa faqat
@@ -458,6 +471,22 @@ ishlaydi):
 
 Sozlamalar UI: «Sozlamalar → Ish qoidalari». O'zgarish domain audit'ga tushadi.
 
+**Menejer — NAZORAT, huquqlari sakkiz o'chirgichda** (`MANAGER_PERMISSION_GROUPS`,
+«Sozlamalar → Ish qoidalari → Menejer huquqlari», foydalanuvchi bilan kelishilgan,
+2026-11-09). Ko'rish doim ochiq, har YOZISH amali standartda o'chiq va lavozim
+bo'yicha yoqiladi. Sex ishi (yuvish/qadoqlash) va pul amallari umuman yo'q.
+- `@ManagerGate(action)` (`requires-action.decorator.ts`) `@Roles` yonida turadi va
+  FAQAT menejerni tekshiradi — operator va boshqalar o'zgarmaydi. Controllerda
+  `ActionPermissionGuard` bo'lishi shart. Beshta amal (`manager_*`) katalogda, qolgan
+  to'qqiztasi mavjud amallar (qabul, ombor, shoshilinch …): ularda boshqa rollar «Kim nima
+  qiladi» LAVOZIM kartalarida (`ActionPermissionMatrix`; amal × rol jadvali «juda sodda» deb
+  rad etilgan; menejer kartasi ATAYLAB yo'q), menejer FAQAT «Menejer huquqlari» kartasida.
+- Ekran: `managerMay` (`role-access.ts`), tugmalar — `useManagerAccess()`.
+- Maosh o'chiq bo'lsa summa serverdan chiqmaydi (`stripStaffPay`, «Xodimlar» hisoboti).
+- Yangi yozish endpointi menejerga ochilsa `@ManagerGate` qo'y yoki sababi bilan
+  `NOT_GATED` ga yoz. Guard: `common/permissions/manager-permissions.spec.ts` (hamma
+  controllerni o'qiydi), frontend `action-permissions-sync.spec.ts` (guruhlar bir xil).
+
 **Sozlanadigan amalda ROL NOMINI matnga yozma (MUHIM).** «Qadoqlovchi
 omborga joylashtirishini kutmoqda» — yolg'on: omborga kim qo'yishi
 `WAREHOUSE_PLACE` sozlamasidan keladi va u korxonada yuvuvchi ham,
@@ -525,6 +554,158 @@ demakdir. Ilgari qamov ROL bo'yicha edi (`role === 'packager'`), holbuki
 huquq SOZLAMADAN keladi: bir xil huquqli yuvuvchi ikkala bo'limni ko'rar,
 sozlamada belgilangan qadoqlovchi esa bo'sh sahifaga tushib qolardi.
 Guard: `frontend/src/pages/warehouse-sections.spec.ts`.
+
+## Buyum yorlig'i (QR) — yoqilsa MAJBURIY
+
+Ekrandagi so'z doim «buyum», «gilam» emas: ko'rpa va parda ham yorliq oladi.
+
+`companies.item_labels_enabled` (default o'chiq; o'chiqda oqim o'zgarmaydi).
+Buyum `item_labels_enabled_at` dan KEYIN qo'lga tegsa ishlaydi: buyurtma
+undan keyin ochilgan, gilam undan keyin olingan yoki hali sexga yetmagan
+(mijozda / mashinada, `picked_up_at` bo'sh) — sexga kirgan eskilari qotib
+qolmasin (`OrderLabelService.required`, taqqoslash bazada: `created_at`
+mintaqasiz). Faqat «ochilgan sana» qaralganda yoqishdan oldin ochilgan, hali
+mijoz uyidagi buyurtmada yorliq chiqmas edi (foydalanuvchi topgan). Haydovchi
+kartasida yorliq bloki «Mashinada» bosqichida ham turadi.
+
+**«Kodsiz davom etish» YO'Q va qaytarilmasin** (foydalanuvchi rad etgan:
+yuvilmagan gilam «yuvildi» bo'lib ketardi). QR shikastlansa yorliqdagi kod
+kiritiladi. Bu kod `short_id` EMAS: `short_id` ekranda ko'rinadi, uni yozish
+gilam qo'lda ekanini isbotlamaydi. `order_items.label_code` — tasodifiy, 6
+belgi, `select: false`, faqat chop etishda qaytadi; QR ichida faqat shu kod
+(ism va telefon yorliqda matn). Usul (`scan` / `manual`), chop etish, xato kod
+— `item_label_events`. Skaner klaviaturadek yozadi, usul tezlikdan aniqlanadi
+va FAQAT izga yoziladi. Kod maydonida `Tasdiqlash` tugmasi va natija maydon ostida (faqat
+Enter bilan yuborish foydalanuvchiga ko'rinmagan); xatoda qo'lda yozilgan kod qoladi. Xato kod chegarasi — korxona sozlamasi (`item_label_bad_limit`, 0 = o'chiq; `item_label_bad_window_minutes`, default 10 va 10), foydalanuvchi so'ragan.
+
+Yorliq BIR MARTA va HAMMASI birga chiqadi; qayta chop etish BITTALAB va HAR
+DOIM YANGI kod bilan (`reissue`), eski kod o'ladi — bir kodli ikki yorliq boshqa
+gilamga yopishib ketardi. Ikki xil tugma («Qayta chop etish» / «Yangi yorliq»)
+foydalanuvchini chalkashtirgani uchun birlashtirilgan. Birinchi qabulda
+skanerlanmagan gilamda bu oddiy ish (`canReprintFreely`, printer xatosi), aks
+holda `ITEM_LABEL_REISSUE` (default rahbar + menejer) va sabab — ruxsat holatga
+bog'liq, shuning uchun servisda. Bildirishnoma yo'q, qabul qiluvchilar ro'yxati
+kerak emas. Skanerlangan gilamni «Kelmadi» qilib bo'lmaydi (server ham),
+chiqib ketgan gilam yorlig'i xato beradi (`labelScanProblem`). Yorliqda «1/4»
+YO'Q: gilam kelmasa yoki qo'shilsa qog'ozdagi son yolg'on qolardi.
+
+Haydovchi yorliqni MIJOZ UYIDA chiqaradi (`ItemLabelChecklist stage="pickup"`,
+`assertCanLabel`: faqat o'z buyurtmasi, sexga topshirguncha) va yopishtiradi —
+SKANERLAMAYDI (foydalanuvchi «maqsadi nima?» deb rad etgan: qo'ldagi yorliqni ham
+skanerlash mumkin, ya'ni isbot emas; isbot — sexga qabuldagi skaner; `pickup-scan`
+endpointi qoldi, ekranda yo'q). Buzilgan yorliq — buyum qatoridagi «⋯» → «Yorliqni
+qayta chop etish» (bittalab, yangi kod), «Mashinada» bosqichida ham. Tizim printer qog'oz
+chiqarganini BILMAYDI (faqat chop etish yuborilganini), shuning uchun chop etishdan
+keyin «Yorliqlar chiqdimi?» so'raladi: «Qayta chop etish» — hammasi yangi kod bilan. «Mashinaga oldim» —
+har buyum yorlig'i CHOP ETILGAN yoki «Printer ishlamadi» sabab bilan aytilgan (`assertPickupReady`,
+`label_skipped_at`, `POST /labels/skip`): ish mijoz oldida to'xtamaydi, marker
+bilan belgilanadi, yorliqsiz buyum baribir sexga qabuldan o'tmaydi. Chop etish
+hozir brauzer oynasi orqali — yagona ulanish nuqtasi `printItemLabels`, ko'chma
+printer shu yerga ulanadi. Web birinchi (foydalanuvchi qarori, mobil keyin).
+
+**Ikki yorliq.** Birinchisi (qabul): korxona, `short_id`, QR, mijoz, telefon, buyum,
+o'lcham — son va narx YO'Q, ular hali o'zgaradi. Yakuniy (qadoqlash tugagach o'zi
+chiqadi, `finalLabel`, `final_label_at`): shu qatorlar ustiga `5/6`, narx va summa;
+kod YANGILANADI, keyingi bosqichlar qadoq ustidagini skanerlaydi, eski yorliq
+ichkarida qoladi. Joylashuv uch qavat: tepada brend (o'ngda «5/6»), o'rtada QR + katta
+№ + mijoz (qabulda telefon ham) + «Qabul sanasi» («Olingan» noaniq deb rad etilgan) (`picked_up_at`; mijoz uyida chop
+etilganda hali bo'sh — o'sha payt), pastda chiziq ostida BUYUM nomi va o'lcham, yakuniy
+yorliqda narx HISOBI («6 m² × 15 000 so'm» — yolg'iz «Narx: 15 000» tushunarsiz deb rad
+etilgan) va ramkada «Summa». Buyum nomi xizmat nomidan (`itemNameFromService`: «Gilam
+yuvish» → «Gilam»). Brend qatori ilova shrifti Plus Jakarta Sans 800 da (`BRAND_FONT`; Arial «oddiy» edi),
+chop etish shriftni kutadi (internetsiz 1,5 s dan keyin Arial). Har yorliqda korxona logosi va nomi (telefon kerak emas — foydalanuvchi). Logo
+termoprinterda oq-qora chiqadi.
+
+**Buyurtma CHEKI (58×60)**: tepada «Mijoz» va «Chek sanasi» YORLIQLI qatorlarda («Ism ·
+sana» bitta qatorda — qaysi sana ekani tushunarsiz deb rad etilgan); xizmat sarlavhasi buyum nomi va soni bilan («Gilam · 3 ta»),
+ostida NARX bo'yicha qatorlar («2 ta · 12 m² × 15 000 … 180 000», «1 ta · 6 m² × 20 000 …») —
+gilamlar har xil narxda yuviladi, bitta «18 m²» narxni yashirardi (rad etilgan); joy
+yetmasa ko'p narxli xizmat bitta qatorga, keyin «Yana N ta xizmat» (`summaryLinesHtml`), chegirma MANBASI bilan — `customerDiscountLines`: «Chegirma 10%», «Chegirma»
+(summa), «Qo'shimcha chegirma» (kechish; foydalanuvchi tanlagan nom). Bot va kabinet ham
+shu funksiyadan (avval bitta «Chegirma» edi — manbasi bilinmasdi). To'lov usuli
+(«To‘landi (naqd)»), sana va soat, ramkada «To‘lash kerak». Chek so'zlari (foydalanuvchi
+«content juda yomon» degan): «Xizmatlar» (chegirmagacha), «Jami to‘lov», «To‘landi», «To‘lash
+kerak» — «Jami / To'lanadi / Qoldiq» rad etilgan. Sana «3-noyabr 2026» (`printDate`), tutuq
+belgisi bitta (`typeset`: bazadagi «Ko'rpa» → «Ko‘rpa»).
+**Buyurtma yorlig'i** — sexdan BERISHDA (raqamlar eng yangi paytda; qadoqda emas: keyin
+to'lov/kechish o'zgartirardi), bitta, bir qadoqqa: buyum yorlig'i uslubida «№ 12» va «3 ta buyum», mijoz,
+uzuq chiziq ostida Xizmatlar va Chegirma (faqat bo'lsa), Jami to‘lov, To‘landi (so'msiz),
+pastda ramkada katta «To‘lash kerak … so‘m» yoki «To'liq to'langan» — haydovchi shuni oladi.
+Birinchi variant (oddiy ro'yxat, ikki qalin qator) «umuman yoqmadi» deb rad etilgan. Raqamlar bot bilan BIR qoida
+(`customerTotals` + `withPendingWaivers`: kechish ham «Chegirma»). `GET
+/orders/:id/labels/order-summary`, berish/mijoz olib ketishda o'zi chiqadi, kartada qayta
+chop etish. Buyumlar ro'yxati sig'maydi — har buyum narxi o'z yorlig'ida.
+Sozlamalarda «Namunani ko'rish» (`LabelPreviewButton`) — uchala yorliq, sinab chop etish.
+
+**Bosqichlar — ISBOT** (`order_items.label_proofs` JSONB: bosqich → vaqt, 15 daqiqa,
+`POST /orders/:id/labels/proof`): yuvish va qadoqlash BOSHI (buyum bo'yicha; TUGATISHDA skaner yo'q — buyum o'sha odamning qo'lida, qadoq yopilganda eski yorliq ichida qoladi; foydalanuvchi bilan kelishilgan),
+ombor, sexdan berish, mijozga topshirish (buyurtma bo'yicha). Tekshiruv SERVERDA —
+`assertItemProof` / `assertOrderProof`; `updateItemStatus` da ham
+(`proofStepForStatus`), aks holda `PATCH items/:id/status` skanersiz o'tardi.
+Ekranda `useLabelGate`: skaner tugma OLDIDAN, tasdiq oynasi KEYIN (ochiq oyna ichida
+kod maydoni fokus olmasdi). Yorliqsiz eski buyum va `required` emas buyurtma tegilmaydi.
+Yangi amal qo'shsang: bosqich, server tekshiruvi, `useLabelGate`, `itemLabels.step.*`.
+Sexdan berish IKKI tomonlama: sex `dispatch`, haydovchi `load`, har biri o'zi
+(`assertReleaseProof`). Bitta tomon skaneri foydalanuvchi tomonidan rad etilgan: «berdim» deb
+aldash mumkin edi; gilam yo'qolsa aynan ikki qayddan kimda ekani bilinadi.
+
+**Sexga qabulda O'QISH va QABUL alohida** (foydalanuvchi so'ragan): kod
+o'qilsa `POST /orders/:id/labels/intake-check` HECH NARSA yozmaydi, ekranda
+buyum KARTASI (№, nom, o'lcham — yorliq bilan bir funksiya `itemMeasure`,
+mijoz) va ikki tugma: «Ha, shu buyum» (`intake-scan`, USB skanerda bo'sh
+maydonda Enter) va «Mos emas» (`intake-mismatch` — iz `mismatch`, qabul YO'Q;
+yangi yorliq chop etish taklif qilinadi). Boshqa buyurtma, allaqachon qabul
+qilingan, qabul kutmayotgan buyum — xato emas, alohida karta. Qaror kutilganda
+kamera o'qimaydi (`paused`), kamera panelida «Qolganlar» ro'yxati, ovoz
+`scanSound`. UI: `use-intake-review.ts`, `IntakeScanReview.tsx`.
+**Keyingi bosqichlarda (`useLabelGate`) «Ha» YO'Q — ataylab:** yorliq qabulda
+tekshirilgan, 12 buyumda 12 ortiqcha bosish bo'lardi. `proof-check`
+(yozmaydi) → mos bo'lsa darhol `proof` va 5 soniya «№ … skanerlandi · Xato
+edi» (`proof/undo`, iz `proof_undo`); boshqa buyurtma / boshqa buyum
+(`wrong_item`) / chiqib ketgan buyum — skaner to'xtaydi (`ScanStopCard`,
+qabul bilan bitta). «Allaqachon» — to'siq emas (ramkada qolgan yorliq).
+Begona QR serverga bormaydi va xato urinishga SANALMAYDI (`isLabelCode`).
+**Isbot BIR MARTALIK** (`assertItemProof` / `assertOrderProof` →
+`consumeProofs`), ekran ham har amal oldidan YANGIDAN so'raydi (oldingi
+urinishning `proofSteps` i hisobga olinmaydi). Ilgari isbot 15 daqiqa qayta
+ishlatilardi: yuvish bekor qilinib qayta boshlansa skanersiz o'tardi.
+Sexga qabul to'sig'i — `assertIntakeReady` (`confirmIntake`), belgi
+`intake_scanned_at` qabuldan keyin tozalanadi: qaytgan gilam qayta skanerlanadi.
+UI: `ItemLabelChecklist` (umumiy holat, chop etish, skaner; gilamlar ro'yxati unda YO'Q — bitta gilam ikki joyda turardi) + `ItemLabelRowControls` («Buyumlar» qatorida badge va «⋯» menyusi: qayta chop etish, «Kelmadi»), `ItemScanButton` (sarlavha — skanerdan keyin buyurtmaga OTMAYDI: `ItemFoundDialog` buyum nima, TIZIM bo'yicha qayerda va kimda ekanini aytadi — tugma nomi «Buyumni tekshirish», «topish» EMAS: buyum skanerlovchining qo'lida, foydalanuvchi «topish» nomini noto'g'ri deb ko'rsatgan; «Tizim bo'yicha» yozuv jismoniy joydan farq qilsa adashgan buyum ko'rinadi, keyin «Buyum sahifasi» / «Buyurtmani ochish»; qaror sof `resolveItemWhereabouts` — status emas, jismoniy belgilar: mashinada, javonda, omborda, sexdan chiqqan; guard `item-whereabouts.spec.ts`),
+`printItemLabels` (58×60 mm — chek sig'sin deb 58×40 dan o'tilgan, brauzer chop etishi; tepada OQ fonda logo va korxona nomi (qora tasma va telefon rad etilgan); chapda katta QR + kod; o'ngda katta `short_id` va YORLIQLI qatorlar — ustma-ust taxlangan variant «juda xunuk» deb rad etilgan; raqam oldida «№» (nima ekani bilinsin); o'lchamda maydon ham «2 × 3 = 6 m²» (birlik bir marta — «2x3 m = 6 m²» ortiqcha deb rad etilgan); «Mijoz:», «Tel:», «Buyum:», birlikka qarab «2 × 3 = 6 m²» / «Soni: 1 dona» / «Og'irligi: 5 kg», foydalanuvchi shunday so'ragan, qatorlar orasi zich (keng oraliq rad etilgan); faqat qora rang). Telefon: kod maydoni yonidagi kamera
+tugmasi (`CameraScanDialog`, `jsqr`) — to'liq ekranli skaner (ramka, yuradigan chiziq, natija, `n / m`, chiroq, «Qo'lda kiritish»; oynadagi kichik video «juda oddiy» deb rad etilgan), ochiq qoladi, kamera faqat HTTPS'da ochiladi. Yorliq hujjatda BOSQICHLAB:
+bajarildi: chop etish, haydovchi, qabul, topish. Keyingisi: Bluetooth printerga to'g'ridan-to'g'ri
+chop etish, rahbar uchun yorliq izi ekrani.
+Guardlar: `orders/item-label-rules.spec.ts`, frontend
+`modules/item-labels/item-labels.spec.ts`.
+
+## Olib ketishda SHARTNOMA — imzolangan blankaning rasmi
+
+Haydovchi mijoz uyida mijoz imzolagan shartnomani suratga olib buyurtmaga
+biriktiradi (foydalanuvchi bilan kelishilgan: sozlama, yoqilsa majburiy,
+HAR buyurtmada, blanka korxonaniki — tizim faqat rasmni saqlaydi).
+- Sozlama `companies.pickup_contract_required` (default o'chiq) +
+  `pickup_contract_required_at` — undan keyin ochilgan YOKI hali mashinaga
+  olinmagan buyurtmaga. «Sozlamalar → Ish qoidalari → Olib
+  ketishda shartnoma».
+- Rasm — `order_contract_photos` (`bytea`, `select: false`), `/uploads` ga
+  HECH QACHON (imzo — shaxsiy hujjat): serverda 1800 px JPEG, EXIF (telefon
+  suratidagi joy) o'chiriladi; faqat `GET /orders/:id/contract/:photoId`,
+  token bilan, `no-store`, mijozda blob, keshlanmaydi. Ko'pi bilan 5 varaq.
+- To'siq — `confirmPickupInVan` → `OrderContractService.assertPickupReady`:
+  rasm yoki «Mijoz imzolamadi» (sabab majburiy, `orders.contract_skipped_*`).
+  Ish mijoz eshigida to'xtamaydi (yorliqdagi «Printer ishlamadi» naqshi).
+  Rasm kelsa «imzolamadi» belgisi tozalanadi.
+- Huquq: ko'rish — rahbar, menejer, operator va o'sha buyurtmaning
+  haydovchisi; biriktirish/olib tashlash — ofis istalgan payt, haydovchi
+  faqat o'z buyurtmasida sexga topshirguncha.
+- Jurnal: `contract_attached`, `contract_skipped`.
+- UI: `OrderContractCard` (`mode="pickup"` — haydovchi kartasida yorliq
+  ro'yxati ostida; `mode="detail"` — buyurtma sahifasida, faqat rasm yoki
+  sabab bo'lsa), `useContractBlocked` «Mashinaga oldim» ni o'chiradi;
+  kamera — `<input capture="environment">`, yuklashdan oldin brauzerda
+  kichraytiriladi. Mobil ilova keyin.
+Guard: `orders/order-contract.spec.ts`.
 
 ## Sozlanadigan «jismoniy joy» maydonlari
 
@@ -1796,9 +1977,53 @@ Shoshilinch muddatdan ham oldinda — «hamma ishni qo'yib turib shuni qiling»
 degani shu. Yangi ro'yxat yozsang shu funksiyani chaqir, o'z CASE'ingni yozma
 (ilgari tartib uch xil joyda uch xil edi).
 
-### Va'da muddati avtomatik
+### Tayyor bo'lish muddati (ilgari «va'da muddati») — avtomatik
 
 `common/utils/promise-deadline.util.ts` + `common/services/order-promise.service.ts`.
+
+**Nomi va ma'nosi (2026-11-10, foydalanuvchi bilan kelishilgan).** `promised_at`
+— gilam qachongacha qadoqlanib TAYYOR bo'lishi kerak, TOPSHIRISH muddati EMAS.
+«Va'da» nomi rad etilgan: mijozga bu so'z aytilmaydi (botda «Tayyor bo'ladi»),
+sanani odam emas formula qo'yadi. Ekranda «Tayyor bo'lish muddati» (ru «Срок
+готовности», en «Ready-by date»); ustun nomi tarixiy. Qarz qaytarish «va'da
+sanasi» — haqiqiy mijoz va'dasi, u o'zgarmaydi.
+- **Tayyor = `orders.ready_at`** (`common/utils/order-ready.util.ts` →
+  `nextReadyAt`, yozuvchi `syncOrderStatus`; migratsiya `1793160000000`):
+  hamma tirik buyum qadoqlangan yoki keyingi bosqichda; qayta yuvishga
+  qaytsa TOZALANADI (muddat yana sanaladi); `pending_intake` (mijoz qabul
+  qilmay qaytgan) tayyorlikni o'zgartirmaydi. Faqat sex oqimida.
+- **Tayyor buyurtmada muddat BAJARILGAN:** «Kechikkan»ga tushmaydi, muddat
+  eslatmasi ketmaydi (ilgari omborda mijozni kutayotgan gilam har kuni
+  «muddati o'tgan» edi). Tayyor buyurtmaning muddati — faqat kelishilgan
+  yetkazish oralig'ining OXIRI; reja yo'q bo'lsa muddat yo'q. Qoida BITTA:
+  backend `effectiveDeadline` (`deadline-urgency.util.ts`) = SQL
+  `effectiveDeadlineSql` (`LEAST`, `ready_at`) = web/mobil
+  `resolveEffectiveDeadline` (javobda `readyAt` yo'q bo'lsa holatdan).
+  Ilgari TS «eng yaqini», SQL «reja bori» ni olardi va oraliq BOSHIGA qarardi.
+- **«Vaqtida» = tayyor bo'lgan payt ≤ muddat**, yopilish emas: mijoz tanlagan
+  kech sana sexning kechikishi emas (`business_day_stats.on_time`,
+  `late_completion` tekshiruvi, yopilgan buyurtma belgisi «Vaqtida
+  tayyorlandi»). Eski yozuvda `ready_at` yo'q — yopilish (zaxira).
+- **Muddat tug'ilishidanoq o'tmaydi:** hisob buyum olingan paytdan oldin
+  qolsa («o'sha kuni 18:00», gilam 19:00 da) — keyingi kunning o'sha soati.
+- **Faqat ISH kunlari sanaladi** (`common/settings/work-calendar.ts`,
+  `computePromisedAt(…, calendar)`): «3 kun» = 3 ish kuni, dam olish kuni
+  olingan gilamda «o'sha kuni» — keyingi ish kuni, muddat dam olish/bayramga
+  tushmaydi. Kalendar ALOHIDA EMAS — `attendance_rules.workDays/holidays`
+  (davomat bilan bitta); «Sozlamalar → Ish qoidalari → Sexning ish kunlari»
+  (`WorkCalendarCard`, `workCalendar` + `workCalendarTouched` — faqat shu
+  ikki maydon yoziladi, `withWorkCalendar`). Hech qachon kiritilmagan
+  (`workCalendarOf` → `null`) — har kun sanaladi (bugungi xatti-harakat;
+  aks holda Du–Sha standarti 7 kun ishlaydigan sexning muddatini cho'zardi).
+  Kalendar FAQAT avtomatik hisob uchun: qo'lda kelishilgan sana bayram ham
+  bo'la oladi — forma faqat eslatadi (`isPromiseDayOff`,
+  `promisedAtDayOff`), ish ham to'silmaydi (foydalanuvchi bilan kelishilgan:
+  mijoz istagi ustun). Forma matni «N ish kuni» (`countsWorkingDays`).
+  Eski muddatlar qayta hisoblanmaydi.
+- Hali qilinmagan: muddatni ish hajmiga (m², buyum soni, quritish)
+  moslash — alohida qaror.
+Guard: `common/utils/order-ready.util.spec.ts`, `common/settings/work-calendar.spec.ts`,
+frontend `modules/orders/utils/deadline-urgency.spec.ts`, `promise-work-calendar.spec.ts`.
 
 - Sanoq **buyum qo'lga tekkan kundan** (`orders.picked_up_at` — haydovchi olib
   keldi yoki mijoz o'zi keltirdi), buyurtma yaratilgan kundan EMAS.
@@ -1815,7 +2040,7 @@ degani shu. Yangi ro'yxat yozsang shu funksiyani chaqir, o'z CASE'ingni yozma
 - Joyida yuvishda kun qo'shilmaydi: va'da = `on_site_scheduled_at`.
 - **Qabulda sana ko'rsatilmaydi ham, kiritilmaydi ham** — u hali mavjud emas.
   Forma faqat QOIDANI yozadi: «Buyum olingandan keyin 4 kun ichida
-  topshiriladi» (`utils/promise-preview.ts` → `promiseLeadDays`, kun soni
+  tayyor bo'ladi» (`utils/promise-preview.ts` → `promiseLeadDays`, kun soni
   `/orders/form-data` → `promiseRules` dan). Kun sonini matnga qotirmang —
   u korxona sozlamasidan keladi.
 - Bo'sh sana maydoni turgan bo'lsa operator uni to'ldiradi, to'ldirilishi
@@ -1969,17 +2194,51 @@ qoldirib buzuq oraliq berardi; tozalanadigan joyda uchalasi ham.
     «Mashinadagilarni topshirish» — BITTA amal (`completePickupAll`, har
     biri oddiy `completePickup`);
   - reys oxiriga «sexga ~HH:MM» qo'shiladi (`returnAt`).
-  Haydovchi AMALDA safarda (mashinada gilam yoki yo'ldagi mijoz), lekin
+  **Sexda yuklangan gilam safar EMAS** — haydovchi hali sexda turibdi
+  (foydalanuvchi ko'rsatgan), safar birinchi manzilga yo'lga chiqqanda boshlanadi.
+  Haydovchi AMALDA yo'lda (olib kelish yoki yetkazishga chiqqan), lekin
   yozuv yo'q bo'lsa — safar TIKLANADI (`loadOrInferTripState`): aks holda
   funksiyadan oldin yo'lga chiqqan haydovchida «To'xtash» umuman chiqmasdi
   (foydalanuvchi topgan). Panel — `DriverTripBar` (web `pages/tasks`, mobil
   `features/tasks`); reja holatida ham ko'rinadi va safar qachon
   boshlanishini aytadi (yashirilganda haydovchi tugmani topolmagan).
-  **«Bugungi reys» — olib kelish va yetkazish BITTA ro'yxatda** (haydovchi
-  vazifalarida ODATIY tab, web `DriverRouteView`, mobil
-  `DriverRouteMixedList`; foydalanuvchi tanlagan variant — tur tablari
-  navbat, tarix va bosqich ishlari uchun QOLADI, ularni almashtirish rad
-  etilgan). Server — `DriverRouteService` (`GET|PUT /orders/driver/route`,
+  **Haydovchi ekranlari — «Hozir» va «Reja», tur tablari YO'Q** (2026-10-30,
+  foydalanuvchi bilan kelishilgan; eski Olib kelish/Yetkazish va ichidagi 10
+  ta bosqich tabi olib tashlangan: haydovchi «qaysi bosqich?» emas, «hozir
+  nima qilaman?» deb o'ylaydi). Menyu: Bosh sahifa (kun xulosasi, ALOHIDA,
+  aralashmaydi), «Hozir» (`/tasks`, `DriverNowView`: tepada to'rt raqam — mashinada,
+  qolgan manzil, kechikayotgan, qo'ldagi pul — va UCH tab: «Hozirgi ish»,
+  «Mashinamda», «Keyingi manzillar»; bitta uzun sahifa «qorishib ketyapti» deb
+  rad etilgan) va «Reja»
+  (`/tasks/plan`, `DriverPlanPage`, mobil tab `plan`: Bugun, Ertaga, Keyinroq,
+  Vaqtsiz, Navbat, Xarita). Boshqa haydovchilar — faqat SON
+  (`otherDriversToday`), mijoz va pul ma'lumoti berilmaydi. Tarix —
+  «Natijalarim». Eski `/tasks?phase=…&stage=…` havolalari
+  `legacyDriverTaskHref` bilan yangi joyiga boradi (`driver-now.ts`, web va
+  mobil). Sex birinchi manzil bo'lsa olinadigan kartalar ochiq — «Qabul
+  qildim» ularda. Mashinada topshiriladigan gilam bo'lsa ham reysda SEX
+  to'xtashi chiqadi («Sex — 1 ta topshirish, 2 ta olish»), tugma shu yerda.
+  Guard: `modules/orders/utils/driver-now.spec.ts`.
+  **Kun BOSQICHLARI — bitta ketma-ketlik** (2026-10-30, foydalanuvchi
+  «reja ham, hozir ham chalkash» deb rad etgan; `driverFlowStep`, `useDriverFlow`,
+  `DriverFlowBar`, web va mobil): Yuklash → Reys → Yo'lda → Sexga → Tugadi. Safar
+  faqat «Yo'lga chiqish» (reysdagi birinchi mijoz, `firstRouteStop`) yoki
+  kartadagi «Yo'ldaman» bilan boshlanadi. Hamma gilam olingach Reys bosqichi o'zi
+  ochiladi. Mashina bo'sh bo'lsa «Olmasdan chiqish» (`skip`, `loadDone`,
+  ogohlantirish bilan), qolganlari keyingi safarga. «Yo'ldaman» bekor qilinsa va
+  safarda hech narsa bajarilmagan bo'lsa safar yopiladi (`closeIfNotDeparted`),
+  haydovchi Reys bosqichiga qaytadi; oldindan yozilgan buyum bekor qilishni
+  to'smaydi, faqat «Mashinaga oldim» to'sadi. «Keyingi manzillar» tabi faqat
+  Yo'lda bosqichida; sexga qaytayotganda hozirgi ish — topshirish.
+  **«Mashina to'ldi»** (`POST /orders/driver/route/van-full`,
+  `users.driver_route.vanFull`, kun bo'yicha): sig'im tizimga noma'lum, shuning
+  uchun haydovchi sex kartasida o'zi aytadi. Sexda qolganlari reysdan chiqadi
+  (`leftAtWorkshop`, «Hozir» tepasida bekor qilish bilan), mashina bo'shaguncha
+  tizim unga hech qaysi turdan yangi ish bermaydi (`ctx.loadFull`), bo'shagach
+  belgi o'zi tushadi. Tizim bergan va yuklanmagan buyurtma `releaseNotLoaded`
+  bilan navbatga qaytadi, dispetcher bergani haydovchida qoladi.
+  **«Bugungi reys» — olib kelish va yetkazish BITTA ro'yxatda** (web
+  `DriverRouteView view=current|next|plan`, mobil `DriverRouteMixedList`). Server — `DriverRouteService` (`GET|PUT /orders/driver/route`,
   `PUT …/route/mode`, `POST …/route/optimize`, `POST …/route/plan`):
   bugungi manzillar ikkala turdan (`pickupRouteStops` /
   `deliveryRouteStops`, faol mijoz chiqariladi — reys u tugagan joydan),
@@ -1993,6 +2252,14 @@ qoldirib buzuq oraliq berardi; tozalanadigan joyda uchalasi ham.
   o'sha paytdan; «Aralash» — bitta guruh. Har manzil O'Z turishi bilan
   (`serviceMin` massiv: olib kelishda o'lchash uzoqroq) — faktda
   «yetkazishda ~8, olib kelishda ~12 daqiqa» (`stopMinutesByLeg`).
+  **«Hozir» bloki — reys ustida** (`useActiveDriverStop`, web
+  `DriverRouteView`, mobil `DriverRouteMixedList`): yo'lda yoki mijoz
+  oldida turgan buyurtma (`activeStop`) TO'LIQ karta bo'lib tepada, ostida
+  «Keyin — bugungi reys». Reys faol mijozni ATAYLAB chiqarib tashlaydi
+  (u tugagan joydan hisoblanadi), shuning uchun ilgari haydovchi reysda
+  faqat «Keyingi» ni ko'rardi va hozirgi ishini boshqa tabdan izlardi
+  (foydalanuvchi ko'rsatgan). Reysda boshqa manzil bo'lmasa — «bugungi
+  reysdagi oxirgi manzil».
   **Navbatdan chetlab o'tish** = kartadagi «Yo'ldaman» / «Yetkazishni
   boshlash»: manzil faol bo'lib reysdan chiqadi va QOLGANLARI o'sha joydan
   qayta tartiblanadi. Bu SERVERDA (`DriverRouteService.get`): navbat
@@ -2060,8 +2327,12 @@ qoldirib buzuq oraliq berardi; tozalanadigan joyda uchalasi ham.
   **To'xtash o'zi tugaydi — haydovchi «Davom etish»ni unutishi normal**
   (foydalanuvchi bilan kelishilgan): ish amali («Yo'ldaman», «Mashinaga
   oldim», «Yetib keldim», topshirish, yetkazish — `endOpenPause`) yoki
-  HARAKAT (to'xtashdan 3 daqiqa keyin tracker/telefon ≥ 3 m/s —
-  `settlePauseByMovement`, o'qishda) to'xtashni yopadi. Cho'zilsa —
+  HARAKAT (REJALANGAN vaqt tugagach, kamida 3 daqiqadan keyin, tracker/telefon
+  ≥ 3 m/s — `pauseMoveCheckFrom`, `settlePauseByMovement`, o'qishda) to'xtashni
+  yopadi. Reja ichidagi harakat to'xtashning o'zi: shoxobchaga haydash ham.
+  To'xtash safarga bog'lanmaydi: yuksiz haydovchi ham oladi (`openForPause`),
+  tugagach yuksiz safar yopiladi (`closeEmptyTrip`, ekran rejaga qaytadi) va
+  sexga qaytayotganda ham ishlaydi — qaytish to'xtashdan keyin davom etadi. Cho'zilsa —
   «Uzaytirish» OYNASI (qancha qolgani, +10/15/30/60 va yangi
   taxminiy yo'lga chiqish vaqti; `pause/extend`, jami ≤ 360) — panelda
   tugmalar qatori emas, bitta tugma. Reja + 15 daqiqadan
@@ -2160,9 +2431,31 @@ poygasi edi, xabar BARCHA haydovchilarga ketardi, yetkazish navbati esa jim.
 - **Usul — korxona sozlamasi** (`companies.dispatch_rules`, «Sozlamalar → Ish
   qoidalari», `DispatchSettingsCard`, `GET|PUT /dispatch/settings`, saqlash
   faqat rahbar): `manual` (STANDART — bugungi xatti-harakat), `suggest`
-  (tayinlash oynasida tavsiya), `auto` (tizim beradi). Avtomatikda soatlar
-  (`from`/`to`, oraliqdan tashqarida navbat kutadi — erta tongda birinchi
-  kelgan haydovchiga hammasi tushmasin) va IKKI chegara (`capacitySkip`,
+  (tayinlash oynasida tavsiya), `auto` (tizim beradi). `offersFrom` — «Buyurtma berish boshlanishi» (07:00):
+  undan oldin TIZIM bermaydi. **Cheklovlar faqat tizim rejasiga, odamni TO'SMAYDI**
+  (foydalanuvchi: «fors-major bo'ladi, ish to'silmasin»): haydovchi navbatdan istalgan
+  payt o'zi oladi, dispetcher biriktiradi. `from`/`to` — «Mijozlarga
+  borish vaqti», haydovchi ish vaqti EMAS: tik soat bilan to'xtamaydi, oraliq
+  faqat vaqti kelishilmagan buyurtmaga (`visitWindow`), kelishilgan vaqt ustun
+  (vaqtdan tashqari buyurtmani — 06:00 yoki 22:00 ga kelishilgan — tizim bermaydi,
+  `isOffHoursOrder`: haydovchi navbatdan o'zi oladi; `to` = `00:00` — yarim tungacha;
+  `off_hours_order_open`, hech kim olmasa dispetcherlarga
+  `off_hours_order_unclaimed`, ertalabkisi oldingi ish kunida — `offHoursNoticeDue`;
+  yo'ldagi buyurtmali mashinaga «ish vaqtidan tashqari» va «bazaga qaytmadi» signali
+  chiqmaydi). **Gilam mashinada qolib ish tugasa** (`carpetsInVan`): to'silmaydi
+  (sex yopiq bo'lishi mumkin), oyna ogohlantiradi, mashina navbati YOPILMAYDI
+  (`closeOpenVehicleShift`, `closeStaleAssignments`), ertalab `driverFlowStep` → `return`
+  («Avval sexga topshiring») va `stuck_in_van` + `overnight` — jiddiy, qayta xabar. **Biriktirilgan vaqtdan tashqari ishni ekran TO'SMAYDI** (`offHoursWork`, `isDutyActive`):
+  ish kuni yopiq bo'lsa ham 4 soat qolganda tugmalar ochiq, «Ishga keldim» sexdan uzoqda
+  rad etilishi mumkin; yo'lga chiqish ish kunini o'zi ochadi. Ish kuni sanasi va safar
+  ham 04:00 da almashadi (`dutyDateOf`, `isTripOpenToday`). Reys kuni 04:00 da
+  almashadi (`ROUTE_DAY_START_MINUTES`, faqat aniq vaqtli buyurtmaga; hisobot,
+  kassa va maosh kuni o'zgarmaydi), oraliq yarim tundan o'tadi. Haydovchi vaqti maoshdan
+  chiqadi (`hasFixedHours`, alohida belgi YO'Q): faqat buyurtmadan haq oladigan
+  o'zi tanlaydi va «Oxirgi buyurtmalar» (`driver_duty_days.last_orders_at`) ni
+  bosadi; oylik/kunlik — davomat jadvali, ish vaqtiga sig'maydigan berilmaydi
+  (`windowWithinShift`), tugma ish tugashidan 1 soat oldin. Yo'l teng bo'lsa
+  bugun kam bajargan oldin (`DONE_WEIGHT_MINUTES`). IKKI chegara (`capacitySkip`,
   faqat avtomatikda — tavsiyada dispetcher ataylab ko'proq beradi):
   `pickupAhead` (4) — haydovchida hali mashinaga olinmagan olib kelishlar
   («oldinda»), biri olinishi bilan keyingisi; `deliveryPerTrip` (5) — gilami
@@ -2246,6 +2539,42 @@ poygasi edi, xabar BARCHA haydovchilarga ketardi, yetkazish navbati esa jim.
   `near_deadline` — haydovchi qaytargan va vaqt bir soatdan kam qolgan:
   jim qayta berilmaydi). Berilganda dispetcherlik bildirishnomasi o'sha
   («Tayinlagan: Tizim (avtomatik taqsimlash)»).
+- **Menyu: «Ish jarayoni» — gilam SEX ichida, «Logistika» — gilam sex bilan mijoz orasida**
+  (2026-11-02, foydalanuvchi bilan kelishilgan). «Ish jarayoni»: Yuvish, Qadoqlash, Ombor.
+  «Logistika» (`logisticsNavGroup`, huquq bo'yicha quriladi — qabul huquqi bor yuvuvchida ham
+  guruh chiqadi): Haydovchilar, Xarita, Tayyor buyurtmalar, Sexdan berish, Sexga qabul,
+  Qaytgan buyurtmalar, Bajarilmagan ishlar, Mashinalar. Har biri alohida sahifa, «Haydovchilar»
+  ichiga tiqilmaydi. **Qabul sahifalari gilam QAYERDAN kelgani bilan ajraladi, taqdiri bilan EMAS** (taqdirni qabul
+  qiluvchi o'zgartira oladi, unda buyurtma sahifadan sahifaga sakrardi). «Sexga qabul» — birinchi
+  marta kelgan (`intent=inbound`, `NEW_INTAKE_SQL`, tablar: Yangi olib kelindi, Mijoz kutilmoqda).
+  «Qaytgan buyurtmalar» (`/returned-orders`, `ReturnedOrdersPage`, huquq `canAccessIntake`) —
+  mijozga chiqib qaytgan hammasi (`intent=came_back`: `rework` + `not_accepted`, tablar: Qayta
+  yuvish, Mijoz olmadi; `ops-counts` → `returned`, `intake/count` → `cameBack`), taqdir SHU yerda
+  hal bo'ladi: yuvish navbati, ombor yoki «Tayyor buyurtmalar». `/intake?tab=returned|rework`
+  yangi sahifaga yo'naltiradi. Ikki yangi sahifa `NavFlags.logisticsPages` ostida — faqat web.
+- **Logistika tuzilmasi (2026-11-02, foydalanuvchi bilan kelishilgan, sahifalar shundan
+  quriladi):** ISH (qozonda → biriktirilgan → yo'lda → mijoz oldida → bajarildi /
+  bajarilmadi), GILAM joyi (mijozda → mashinada → sexda) ishdan ALOHIDA, HAYDOVCHI
+  beshta holat (ishda emas, bo'sh, band, to'xtashda, sexda; «Oxirgi buyurtmalar» —
+  belgi; «safar» faqat ichki), ish KIMDA (qozon — daqiqa va km YO'Q; reys — vaqt,
+  xarita, tartib; hozirgi ish). Tizim taklif qiladi, odam qaror qiladi, hech narsa
+  to'silmaydi.
+- **«Bajarilmadi» — mijoz topilmadi** (`POST /orders/:id/visit-failed`,
+  `failPickupVisit`, `VISIT_FAILED_REASONS`, `orders.visit_failed_at`): haydovchidan
+  olinadi va «Logistika → Bajarilmagan ishlar» sahifasiga tushadi (`/failed-visits`,
+  `FailedVisitsPage`, `FailedVisitsCard`, taxta javobida `failedVisits`, qizil son `ops-counts`; natija: yangi vaqt, biriktirish yoki bekor). Qo'ng'iroqlar
+  navbatiga YOZILMAYDI — oddiy qatorlar orasida yo'qolardi, buyurtmaga bog'lanmasdi
+  (bot so'rovlaridagi rad etilgan xato). Navbatda TURMAYDI. Haq YOZILMAYDI (rahbar qarori: pullansa
+  soxta «Bajarilmadi» ko'payadi), haydovchi tizimning «qaytargan» ro'yxatiga
+  tushmaydi. Mijoz boshqa vaqt aytsa — bu emas, «Yangi vaqt».
+- **Haydovchida BITTA tugma — «Ishni boshlash»** (`DriverDutyRow`, web). Davomat
+  — RAHBARGA hisobot, ish boshlash — TIZIMGA signal; haydovchi uchun bitta harakat.
+  Davomat yoqiq bo'lsa tugma yuz so'raydi (`AttendanceCheckScreen`), yuz yoki joy
+  o'tmasa «Belgilamasdan boshlash» — ish TO'XTAMAYDI, rahbar «Belgilamasdan
+  ishlagan» ni ko'radi. Uydan chiqadigan haydovchi uchun joy tekshiruvi sozlamadan
+  o'chiriladi (`locationFreeRoles` yoki xodimga). Ishni boshlagan joy
+  (`driver_duty_days.start_lat/lng`, yoki davomat joyi) reys hisobining boshi
+  (`startPoint`), «sexdasiz» deb taxmin qilinmaydi.
 - **ISH KUNI — tizim faqat shunga beradi** (`driver_duty_days`, migratsiya
   `1793040000000`, funksiyalar `driver-tracking/driver-duty.ts`,
   `GET /dispatch/duty/me`, `POST …/duty/start|end`; Tookan/Onfleet «On
@@ -3540,8 +3869,11 @@ qurilma ham) — aks holda «kechikdi» ikki usulda ikki xil hisoblanardi.
   ishlay oladi (`AttendanceReminder` faqat eslatadi). Kechikish va kelmaganlik
   jarimasi avtomatik yozilmaydi — rahbar qarori. Korxona yoqsa
   (`rules.paysWorkDay`, default o'chiq) davomat «faqat ishlagan kuni»
-  maoshda ish kunini faqat QO'SHADI — tasdiqlangan kelish kuni
-  (`collectDailyActivityDays`, batafsil `docs/agents/payroll.md`).
+  maoshda tasdiqlangan kelish kunini ish kuni qiladi
+  (`collectDailyActivityDays`, batafsil `docs/agents/payroll.md`): sex va
+  maydonda faqat QO'SHADI, OFISDA (operator, menejer, kassir) YAGONA manba —
+  tizimdagi amal kun bermaydi (`attendancePaysOfficeFrom`, 2026-11-09).
+  Belgilamay ishlagan kun — rahbar «Belgilamasdan ishlagan» dan kiritadi.
 - **Belgilamaslik OQIBATSIZ QOLMAYDI — to'siq emas, ikki SIGNAL**
   (foydalanuvchi bilan kelishilgan). Qattiq to'siq ATAYLAB yo'q: telefon
   o'chgan, yuz tanilmagan, GPS adashgan yoki planshet internetsiz qolgan
@@ -3674,8 +4006,12 @@ qurilma ham) — aks holda «kechikdi» ikki usulda ikki xil hisoblanardi.
   oyna ish vaqtini faqat TEGILGANDA yozadi, aks holda joyni o'zgartirish
   jadvalni korxonanikidan uzib muzlatardi.
 - **Ketishni unutgan kun YO'QOLMAYDI** (`missingCheckout`); rahbar vaqtni
-  sabab bilan qo'lda kiritadi. Xato bosilgan «ketdim» — o'sha kuni yana
-  «keldim» ketishni bekor qiladi.
+  sabab bilan qo'lda kiritadi. Qayta «keldim»: 15 daqiqa ichida
+  (`CHECKOUT_UNDO_MINUTES`, kodda) — xato bosilgan ketish, bekor qilinadi;
+  keyinroq — haqiqiy qaytish, oradagi vaqt `attendance_records.breaks` ga
+  tushadi va ishlangan vaqtdan ayiriladi (`workedMinutes`). Ilgari ketish
+  o'chib, yo'q bo'lgan vaqt ish vaqtiga qo'shilardi (foydalanuvchi topgan).
+  Kechikish birinchi kelishdan, erta ketish oxirgi ketishdan.
   «Kelgandan keyin N soniya ichida ketib bo'lmaydi» cheklovi YO'Q (60
   soniyalik to'siq olib tashlangan): telefonda ketish — alohida tugma va
   yuz tekshiruvi, qurilmada `kioskStep`; to'siq yuz qadamlaridan KEYIN
@@ -5271,16 +5607,23 @@ nuqtasi bo'lmasa natija ham yo'q.
 - **Mijoz joyi yo'q bo'lsa — TAKLIF** (`suggestStop`: amal paytida turgan
   joy), operator «Mijoz joyi qilib saqlash» bilan TASDIQLAYDI — avtomatik
   yozilmaydi (haydovchi do'konga ham to'xtagan bo'lishi mumkin).
-- **Haydovchi qo'ygan nuqta — TASDIQLANMAGAN, dalil emas.** Eshikda nuqta
-  bo'lmasa haydovchi (joyida yuvuvchi) uni o'zi qo'yadi — ish to'xtamaydi,
-  lekin `orders.service_pin_unverified_by_id` / `customers.location_unverified_by_id`
-  yoziladi va tashrif tekshiruvi uni YO'Q deb oladi (`order-visit.service.ts`
-  → `verifiedPin`; aks holda haydovchi turgan joyini qo'yib «yetib keldi»ni
-  o'zi isbotlardi). Mavjud nuqtani maydon xodimi ko'chira olmaydi (o'zi
-  qo'ygan tasdiqlanmaganini tuzata oladi). Operator «Nuqtani tasdiqlash»
-  yoki o'zi saqlasa — belgi o'chadi; mijozning Telegram'dan yuborgan joyi
-  ham tasdiqlangan. Saqlash joyi: buyurtmaning o'z manzili bo'lsa buyurtmaga
-  (`pinTarget`), aks holda mijoz kartasiga.
+- **ANIQ joyni HAYDOVCHI belgilaydi** (foydalanuvchi bilan kelishilgan,
+  2026-11-11: «operator faqat boshida, zakaz olishda ishtirok etadi —
+  buyumni olishga haydovchi boradi, aniq manzilni u biladi»). Haydovchi
+  (joyida yuvuvchi) o'ziga tayinlangan ochiq buyurtmada HAR QANDAY nuqtani
+  (operator taxminini ham) tuzata oladi; nuqtasi `field` — ANIQ, kim
+  belgilagani `*_unverified_by_id` da (tarixiy nom). Faqat SHU buyurtmaning
+  tashrif isboti emas (`ORDER_PIN_SELF`, `CARD_PIN_SELF` — kartadagi nuqta
+  buyurtma ochilgandan keyin o'sha haydovchi tomonidan qo'yilgan):
+  aks holda turgan joyini qo'yib «yetib keldi»ni o'zi isbotlardi; keyingi
+  buyurtmalarda oddiy aniq nuqta. Operatorning «Nuqtani tasdiqlash»i va
+  «allaqachon bor — operatorga ayting» to'sig'i OLIB TASHLANGAN. Eski
+  nuqta jurnalda qoladi. Saqlash joyi: buyurtmaning o'z manzili bo'lsa
+  buyurtmaga (`pinTarget`), aks holda mijoz kartasiga.
+  Haydovchi kartasida taxminiy nuqtada amal bloki «Nuqta taxminiy … Aniq
+  joyni belgilash» (`markExactPin`), oynada «Shu yerda turibman — joyni
+  belgilash» (telefon GPS'i) va xarita (`fieldMode` — «taxminiy» va xizmat
+  hududi izohlari chiqmaydi).
 - Ekranda: buyurtma tafsilotida haydovchi qatori ostida `OrderVisitLine`
   («Yetib keldi 14:20 · 12 daqiqa turdi» + «Xaritada ko'rish» →
   `/vehicles/:id?date=&at=` — o'sha paytdan qayta o'ynatish); taxtada
@@ -5288,6 +5631,168 @@ nuqtasi bo'lmasa natija ham yo'q.
 - `GET /vehicles/visits/order/:orderId` — mashinalarni ko'radiganlar.
 Guardlar: `driver-tracking/order-visit-rules.spec.ts`, frontend
 `modules/driver-tracking/utils/order-visit.spec.ts`.
+
+## Mijoz nuqtasining MANBASI — taxminiy nuqta aniq bo'lib ko'rinmasin
+
+Ilgari har xarita nuqtasi bir xil «aniq» edi: operator manzil qidiruvidan
+ko'chani tanlasa pin ko'chaning O'RTASIGA tushar va tizim uni mijoz uyi deb
+olardi — tashrif isboti, «joy mos emas» belgisi shu taxmin ustida ishlar,
+haydovchi esa farqni ko'rmasdi (foydalanuvchi: «taxminanmi yoki aniqmi —
+haydovchi bilmaydi»). Ko'cha nomlari OpenStreetMap bilan mos kelmasligi
+ODDIY hol, shuning uchun matn va nuqta ajratilgan: matn (manzil + mo'ljal)
+odam uchun, nuqta yo'l uchun, va nuqtaning MANBASI yoziladi.
+
+**Yagona manba:** `backend/src/common/utils/pin-source.util.ts`, web/mobil
+oynasi `frontend/src/modules/customers/pin-source.ts`. Ustunlar:
+`customers.location_source`, `orders.service_pin_source` (migratsiya
+`1793170000000-PinSource`).
+
+| Manba | Kim / qayerdan | Daraja | Tashrif isboti |
+|---|---|---|---|
+| `search` | operator manzil qidiruvidan tanlagan | TAXMINIY | yo'q |
+| `map` | operator xaritada qo'ygan / surgan | TAXMINIY | yo'q |
+| `field` | haydovchi mijoz oldida belgilagan | aniq | shu buyurtmada yo'q, keyin ha |
+| `customer` | mijoz botdan yuborgan | aniq | ha |
+| `visit` | haydovchi ish qilgan joy (tashrifdan) | aniq | ha |
+| `office` | operator ATAYLAB «Aniq joy deb belgilash» bosgan | aniq | ha |
+| `null` | manbasi yozilmagan eski nuqta | aniq | ha |
+
+- **Ofisdan qo'yilgan nuqta ODATDA TAXMIN — «aniq» faqat ATAYLAB belgi
+  bilan** (`office`). Qidiruvdan tanlash (`search`) va xaritada qo'yish /
+  surish (`map`) hech qachon o'zi «aniq» qilmaydi (foydalanuvchi: «biroz
+  boshqa joyni belgiladim xolos — bu aniq degani emas»). Lekin operator ham
+  aniq joyni biladigan holat bor: mijoz Telegram/WhatsApp'da lokatsiya
+  yuborgan, qo'ng'iroqda xaritada birga aniqlashtirilgan, taniqli joy —
+  shunda taxminiy izoh ichidagi «Aniq joy deb belgilash» (foydalanuvchi:
+  «operator ham aniq manzilni kiritishi mumkin-ku»). Belgi IXTIYORIY va
+  qaytariladi («Taxminiyga qaytarish»), nuqta surilsa o'zi tushadi (`map`).
+  Boshqalar qo'ygan nuqtani operator tasdiqlamaydi va tasdiqlash qadami
+  qo'shilmaydi. Izoh matni SHAXSSIZ («Haydovchi aniq joyni mijoz oldida
+  belgilaydi…») — uni kiritayotgan odamning o'zi operator; «Operator
+  belgilagan» faqat haydovchi kartasida. Forma maydoni `locationSource`
+  (`FORM_PIN_SOURCES` — `office` ham, qayta ochilganda ko'rinsin); zod
+  sxemasiga qo'shilmasa tashlab yuboriladi. Nuqta joyida turib faqat belgi
+  o'zgarsa ham yuboriladi (`pinDeclarationChanges`).
+- **Manzil MATNI tahrirlansa ANIQ nuqta o'chmaydi** (foydalanuvchi bilan
+  kelishilgan): imlo tuzatish mijoz yuborgan yoki xaritada qo'yilgan nuqtani
+  yo'qotmasin. Faqat qidiruvdan olingan TAXMINIY nuqta matnga bog'liq — u
+  tozalanadi. Aniq nuqta qolganda maydon ostida «Xaritadagi nuqta
+  o'zgarmadi. Boshqa joy bo'lsa — ro'yxatdan tanlang yoki xaritada
+  belgilang» (`pinKept`); yangi natija tanlansa nuqta almashadi. Ilgari
+  har harf nuqtani o'chirardi.
+- **Ofis saqlashi aniq nuqtani buzmaydi** — `staffPinSource`: nuqta
+  KO'CHSA so'rovdagi manba (ofis taxmini; tashrifdan — `visit`) va kim
+  belgilagani tozalanadi; JOYIDA qolsa manba va belgilagan odam o'zgarmaydi —
+  istisno: taxminiyni `office` qilish va o'z `office` belgisini olish
+  (forma o'zgarmagan nuqtani qayta yuboradi — haydovchi yoki mijoz qo'ygan
+  joy «taxminiy»ga tushmasin). Nuqta yozadigan yangi yo'l shu funksiyani
+  chaqirsin.
+- **Isbot qoidasi** — `isProofPin` = SQL `proofPinSql` (`order-visit.service`
+  → `verifiedPin`): taxminiy nuqta bilan «yetib keldi» joydan ANIQLANMAYDI
+  va «joy mos emas» chiqmaydi — haydovchi «Yetib keldim» tugmasini bosadi.
+  Taxminiy nuqtada tashrif joyi operatorga TAKLIF («Mijoz joyi qilib
+  saqlash» → `visit`).
+- **Haydovchi kartasi aytadi** (`pinNoteKey`, `CustomerLocationLinks`):
+  taxminiy — sariq «Nuqta taxminiy — operator belgilagan …», mijoz
+  yuborgani — «Joyni mijozning o'zi yuborgan», haydovchi belgilagani —
+  «Haydovchi mijoz oldida belgilagan», operator belgilagani — «Aniq joy —
+  operator mijoz bilan aniqlashtirgan», eski nuqtada izoh YO'Q (har kartada «aniq» shovqin bo'lardi). Yig'ilgan reys kartasida
+  manzil ostida «Nuqta taxminiy». Javobda `customer.locationSource` /
+  `locationApprox` (`taskCustomerLocation`).
+- **«Shu yerda turibman» — telefon VA mashina trackeri** (sof qoida
+  `modules/customers/here-position.ts` → `pickHerePosition`, server
+  `GET /driver-tracking/me/vehicle-position`). Tracker uyni emas, MASHINA
+  turgan joyni beradi (tor mahallada mashina katta yo'lda qoladi) va
+  IXTIYORIY (mashinada yo'q, jim, haydovchi mashinasiz) — server faqat ochiq
+  navbatdagi, 3 daqiqadan yangi va TURGAN mashina nuqtasini beradi. Tartib:
+  telefon ±30 m gacha — telefon; aks holda tracker (telefon doirasi + 100 m
+  ichida bo'lsa); faqat noaniq telefon — sariq ogohlantirish («±300 m —
+  ochiq joyga chiqing yoki nuqtani suring»); hech narsa yo'q — to'siq.
+  Tugma xaritadagi GPS tugmasi bilan BIR yo'l (`applyCoords` — nuqta,
+  yorliq va «Manzil» birga yangilanadi; alohida yo'l manzilni eski joyda
+  qoldirgan edi). Doira — telefonning HAQIQIY aniqligi. Joylashuv o'chiq /
+  ruxsat yo'q bo'lsa — platformaga qarab qadamlar (Android / iPhone) va
+  ekranga qaytilishi bilan O'ZI qayta urinadi: brauzer telefonning «Joylashuvni
+  yoqing» tizim oynasini OCHA OLMAYDI (bu faqat o'rnatiladigan ilovada —
+  mobil qayta boshlanganda Android'da `enableNetworkProviderAsync`). Saqlash
+  hech qachon to'silmaydi — nuqtani xaritada qo'lda qo'yish doim mumkin.
+- Kartadagi nuqta buyurtmaga nusxalanganda manbasi ham ko'chadi
+  (`buildOrderServiceAddressSnapshot`).
+- Reys vaqti taxminiy nuqtada ham hisoblanadi (yo'lga yaraydi); reys
+  qatorida alohida «≈» hali YO'Q — kartadagi izoh aytadi.
+- **Jarayonda mijozdan botda joy SO'RALMAYDI — ataylab** (foydalanuvchi
+  qarori, 2026-11-11): operator telefonda — «botni oching» deyish suhbatni
+  cho'zadi, tugma faqat botga ulangan mijozda bo'lardi, aniq joyni esa
+  haydovchi eshikda belgilaydi. «Mijozdan botda so'rash» qilingan va olib
+  tashlangan; qaytarma. Bot joyni faqat mijoz botning O'ZIDAN buyurtma
+  berganda so'raydi.
+- **Tashrifdan O'RGANISH** (Veho «learned geocodes» naqshi, sof
+  `learnedSpot` — `order-visit-rules.ts`). Yakuniy hisob «joy mos emas»
+  tashrifda ham haydovchi amal paytida turgan joyni yozadi (`suggest_*`;
+  ilgari faqat nuqta yo'q bo'lganda). Mijoz kartasidagi ANIQ nuqtada
+  ko'rinishda faqat ko'chirish taklifi ishlatadi: oxirgi «mos emas»
+  tashriflarning eng yangisi atrofida (100 m) kamida 2 ta TURLI buyurtma
+  va markazi nuqtadan 500 m dan uzoq bo'lsa — `relocate` («Oxirgi 2 ta
+  buyurtmada haydovchi … har safar bir joyda ish qilgan»). Bitta tashrif
+  dalil EMAS (do'kon, GPS). Avtomatik ko'chirilmaydi — operator xaritada
+  ko'rib «Nuqtani shu yerga ko'chirish» (`visit` manbasi); ko'chirilgach
+  taklif o'zi tushadi. Buyurtmaning o'z manzili bo'lsa hisobga olinmaydi.
+  Ekranda `RelocatePinHint` (`OrderVisitLine`) — tashrif hali bo'lmasa
+  ham olib kelish qatorida, haydovchi borishidan oldin tuzatilsin.
+Guardlar: `common/utils/pin-source.util.spec.ts`,
+`customers/customer-location-patch.spec.ts`,
+`orders/logistics-assignment-guards.spec.ts`,
+`driver-tracking/order-visit-rules.spec.ts` («tashrifdan o'rganish»), frontend
+`modules/customers/pin-source.spec.ts`.
+
+## Xizmat hududi — sex atrofidagi doira, XODIMNI TO'SMAYDI
+
+Operator manzilni qidiruvdan tanlaganda boshqa shahardagi shu nomli ko'cha
+chiqardi («Navoiy ko'chasi» → Toshkent), bot esa mijoz joyini qayerdan
+yuborsa ham qabul qilardi. Boshqa tizimlar hujjatidan olingan naqsh
+(CleanCloud, Housecall Pro, Shopify, Redbox — 2026-11-11): hudud MIJOZ
+kanalini cheklaydi, xodim qo'lda ochgan ishni esa to'smaydi, faqat aytadi.
+
+**Yagona manba:** `backend/src/common/settings/service-area.ts`
+(`sanitizeServiceArea`, `serviceAreaCheck`, `serviceAreaSearchBox`),
+web/mobil oynasi `frontend/src/modules/customers/service-area.ts`. Saqlash:
+`companies.service_area` (JSONB `{radiusKm, outside}`, migratsiya
+`1793180000000`).
+
+- **Shakl — bitta DOIRA**, markazi SAQLANMAYDI: korxonaning yagona nuqtasi
+  (`attendance_rules.location`, sex joyi). Indeks O'zbekistonda
+  ishlatilmaydi, chizilgan shakl va bir nechta zona ATAYLAB yo'q (zona
+  bo'yicha narx / yo'l haqi — alohida qaror).
+- **Radius kiritilmaguncha hudud YO'Q** (`radiusKm: null` — standart):
+  tizim bilmagan chegarani o'zi o'ylab topmaydi. Sex nuqtasi bo'lmasa ham
+  hukm yo'q; `/companies/branding` hududni faqat ISHLAYDIGAN holda yuboradi
+  (`serviceAreaView`: radius + markaz), aks holda `null`.
+- **Xodim — ogohlantirish, to'siq EMAS:** forma xaritasi ostida «Nuqta
+  sexdan 350 km uzoqda — xizmat hududidan tashqarida. Manzil to'g'ri bo'lsa
+  davom eting» (`CustomerLocationPicker`, `useServiceArea`); saqlash ochiq.
+  Server xodim yo'lida hududni TEKSHIRMAYDI.
+- **Qidiruv avval hudud ICHIDAN** (`GeocodeService.search(q, near)`,
+  `areaFor`): Nominatim `viewbox` + `bounded`, Yandex `bbox` (u faqat
+  ustuvorlik — natija o'zimizda kesiladi); to'rtburchak hududdan 20% keng.
+  Hududda topilmasa — oddiy qidiruv (uzoq manzil ham topilsin, forma uni
+  ogohlantiradi). Kesh kaliti hududni o'z ichiga oladi — bir korxonaning
+  natijasi boshqa shahardagi korxonaga chiqmasin. Korxona hududi xotirada
+  1 daqiqa turadi: radius o'zgarsa qidiruvga shuncha kechikib yetadi.
+- **Mijoz kanali (bot, Kabinet) — korxona tanlaydi** (`outside`):
+  `flag` (STANDART) — so'rov qabul qilinadi, «Botdan so'rovlar» kartasida
+  manzil ostida «Xizmat hududidan tashqarida · sexdan 48 km»
+  (`outsideAreaKm`); `reject` — `CustomerBotRequestService.submit`
+  `outside_area` qaytaradi: botda `orderOutsideArea` (telefon bilan),
+  Kabinetda `code: OUTSIDE_SERVICE_AREA`. Faqat mijoz JOY yuborgan bo'lsa —
+  joysiz so'rovda hukm yo'q.
+- Masofa to'g'ri chiziq bo'yicha (yo'l bo'ylab emas) — sozlama kartasi buni
+  aytadi. UI: «Sozlamalar → Ish qoidalari → Logistika → Xizmat hududi»
+  (`ServiceAreaCard`, formaning maydoni — sahifa saqlashi bilan).
+- Tekshirilmagan: bot va Kabinetdagi `reject` yo'li va so'rov kartasidagi
+  belgi jonli sinalmagan (lokal bazada bot so'rovi yo'q edi) — faqat sof
+  qoida testlari.
+Guardlar: `common/settings/service-area.spec.ts`, frontend
+`modules/customers/service-area.spec.ts`.
 
 ## Demo avatarlar — chizilgan, surat EMAS
 
@@ -5388,6 +5893,12 @@ UI'da `platformAudit.notes.*` orqali o'zbekchaga o'giriladi (yangi kod
 qo'shsang tarjimasini ham qo'sh).
 
 ## Mobil ilova ↔ web ulashilgan qatlami
+
+**MOBIL ISHLAB CHIQISH TO'XTATILGAN (2026-11-01, foydalanuvchi qarori).** Avval
+WEB to'liq tugallanadi va tizim to'g'ri quriladi, mobil keyin qilinadi — parallel
+EMAS. Yangi funksiya va ekranni `mobile/` ga yozma, web bilan birga moslashtirma,
+«mobilda ham» deb reja tuzma. Ulashilgan `frontend/src/modules/*` o'zgarsa mobilni
+qo'lda to'g'rilash ham shart emas. Foydalanuvchi ochiq aytmaguncha to'xtab turadi.
 
 `mobile/` — Expo (SDK 54) + expo-router + NativeWind. Unda **web bilan
 ulashilgan domen qatlami** ishlatiladi: `frontend/src/modules/*` (axios

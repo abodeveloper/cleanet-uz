@@ -54,6 +54,7 @@ import {
   formatBusinessDate,
   formatBusinessDay,
   formatUnitRate,
+  customerDiscountLines,
   customerTotals,
 } from '../telegram-bot/telegram-order-format';
 import {
@@ -300,8 +301,9 @@ export class CustomerAppService {
         items,
         billing: {
           subtotal: customerTotals(order).subtotal,
-          // Chegirma + kechish — mijozga BITTA «Chegirma» (`customerTotals`).
           discount: customerTotals(order).discount,
+          // Manbasi bilan: foiz, summa, qo'shimcha (kechish) — chek va bot bilan bir.
+          discounts: customerDiscountLines(order),
           debtDue:
             order.status === OrderLifecycleStatus.COMPLETED
               ? formatBusinessDay(order.customer?.debtDueAt)
@@ -451,6 +453,13 @@ export class CustomerAppService {
     });
     if (!result.ok && result.reason === 'blocked') {
       throw new ForbiddenException('Buyurtma qabul qilinmaydi');
+    }
+    if (!result.ok && result.reason === 'outside_area') {
+      throw new BadRequestException({
+        message: 'Bu manzilga hozircha xizmat ko‘rsatmaymiz',
+        code: 'OUTSIDE_SERVICE_AREA',
+        phone: result.phone,
+      });
     }
     if (!result.ok) throw new ConflictException('Ochiq so‘rov bor');
     return { ok: true as const, requestId: result.requestId };

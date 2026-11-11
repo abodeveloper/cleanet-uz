@@ -7,6 +7,7 @@ import {
   findServiceRateOverride,
   laborSideFromWorkLogRole,
   rolePayFor,
+  isPayrollStaff,
   type LaborSide,
 } from './role-pay';
 
@@ -19,11 +20,11 @@ describe('role-pay', () => {
     expect(s.wageTypes).toEqual(['daily_fixed', 'daily']);
   });
 
-  it('menejer — asosiy + yuvish/qadoqlash, ikkala rejim', () => {
+  it('menejer — faqat asosiy maosh (sexda ishlamaydi, nazorat qiladi)', () => {
     const s = rolePayFor(UserRole.MANAGER);
-    expect(s.unitLabor).toBe(true);
-    expect(s.dualLabor).toBe(true);
-    expect(s.wageTypes).toEqual(['daily_fixed', 'daily', 'none']);
+    expect(s.unitLabor).toBe(false);
+    expect(s.dualLabor).toBe(false);
+    expect(s.wageTypes).toEqual(['daily_fixed', 'daily']);
   });
 
   it('operator — komissiya, haydovchi — logistika', () => {
@@ -113,5 +114,36 @@ describe('role-pay', () => {
     ).toBeNull();
     expect(defaultOverrideSide(UserRole.PACKAGER)).toBe('pack');
     expect(laborSideFromWorkLogRole('packager')).toBe('pack');
+  });
+});
+
+describe('isPayrollStaff — rahbar ish haqi olmaydi', () => {
+  it('korxona rahbari va super admin — ish haqi hisoblanmaydi', () => {
+    expect(isPayrollStaff(UserRole.COMPANY_ADMIN)).toBe(false);
+    expect(isPayrollStaff(UserRole.SUPER_ADMIN)).toBe(false);
+    expect(isPayrollStaff(null)).toBe(false);
+  });
+
+  it('qolgan lavozimlar — hisoblanadi', () => {
+    for (const role of [
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+      UserRole.CASHIER,
+      UserRole.WASHER,
+      UserRole.PACKAGER,
+      UserRole.DRIVER,
+      UserRole.ON_SITE_WASHER,
+    ]) {
+      expect(isPayrollStaff(role)).toBe(true);
+    }
+  });
+
+  it('hisob va reja shu qoidaga bo‘ysunadi (manba matni)', () => {
+    const src = require('fs').readFileSync(
+      require('path').resolve(__dirname, '../../modules/payroll/payroll.service.ts'),
+      'utf8',
+    ) as string;
+    expect(src).toMatch(/const ensure = [\s\S]{0,400}isPayrollStaff\(userById\.get\(id\)\?\.role\)/);
+    expect(src).toMatch(/async updateCompensationPlan[\s\S]{0,600}isPayrollStaff\(worker\.role\)/);
   });
 });

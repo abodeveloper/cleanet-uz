@@ -341,6 +341,6 @@ export interface MyRewash {
 
 /** Qayta yuvish jarimasi tushishi mumkin bo'lgan rollar (backend `rewash/me` bilan bir xil). */
 export function hasRewashExposure(role: string | null | undefined): boolean {
-  return role === 'washer' || role === 'packager' || role === 'on_site_washer' || role === 'manager';
+  return role === 'washer' || role === 'packager' || role === 'on_site_washer';
 }
 

@@ -1,9 +1,9 @@
 import { UserRole } from '../enums';
 
 /**
- * Sex ishi (yuvish/qadoqlash) — lavozim emas, bosqich.
- * Menejer ofis roli bo‘lib qoladi, lekin polga tushib ishlay oladi
- * va work_log orqali haq oladi (WorkLogRole.WASHER / PACKAGER).
+ * Sex ishi (yuvish/qadoqlash) — yuvuvchi va qadoqlovchi qiladi (rahbar
+ * tuzatish uchun). Menejer sexda ISHLAMAYDI — faqat nazorat qiladi
+ * (foydalanuvchi qarori, 2026-11-09): navbatni va jamoa doskasini ko'radi.
  */
 
 export type WorkshopLaborSide = 'wash' | 'pack';
@@ -12,7 +12,6 @@ export type WorkshopLaborSide = 'wash' | 'pack';
 export function canPerformWashLabor(role: string | UserRole | undefined): boolean {
   return (
     role === UserRole.WASHER ||
-    role === UserRole.MANAGER ||
     role === UserRole.COMPANY_ADMIN
   );
 }
@@ -21,18 +20,17 @@ export function canPerformWashLabor(role: string | UserRole | undefined): boolea
 export function canPerformPackLabor(role: string | UserRole | undefined): boolean {
   return (
     role === UserRole.PACKAGER ||
-    role === UserRole.MANAGER ||
     role === UserRole.COMPANY_ADMIN
   );
 }
 
 /** Jamoaga a’zo bo‘lishi mumkin (yordamchi / lead). Admin emas — u odatda o‘zi ishlamaydi. */
 export function isWashTeamEligibleRole(role: UserRole): boolean {
-  return role === UserRole.WASHER || role === UserRole.MANAGER;
+  return role === UserRole.WASHER;
 }
 
 export function isPackTeamEligibleRole(role: UserRole): boolean {
-  return role === UserRole.PACKAGER || role === UserRole.MANAGER;
+  return role === UserRole.PACKAGER;
 }
 
 /** Navbat/summary: rol yoki department dan yuvish/qadoqlash tomoni. */

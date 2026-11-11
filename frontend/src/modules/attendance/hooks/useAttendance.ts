@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/api';
 import { attendanceApi } from '../api/attendance.api';
 import type {
   AttendanceRules,
@@ -104,7 +105,13 @@ function useAttendanceMutation<TVars, TData>(fn: (vars: TVars) => Promise<TData>
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: fn,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: attendanceKeys.all }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: attendanceKeys.all });
+      // «Ishga keldim» haydovchi ish kunini ham ochadi — vazifalar sahifasi
+      // eski «boshlanmagan» holatida qolib ketmasin.
+      queryClient.invalidateQueries({ queryKey: [...queryKeys.orders.all, 'driver-duty'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
+    },
   });
 }
 
@@ -147,6 +154,8 @@ export const useUpdateAttendanceSettings = () => {
       queryClient.invalidateQueries({ queryKey: attendanceKeys.all });
       queryClient.invalidateQueries({ queryKey: ['auth', 'company'] });
       queryClient.invalidateQueries({ queryKey: ['customers', 'map'] });
+      // Ish kunlari va bayramlar — tayyor bo'lish muddati kalendari ham.
+      queryClient.invalidateQueries({ queryKey: ['orders', 'form-data'] });
     },
   });
 };

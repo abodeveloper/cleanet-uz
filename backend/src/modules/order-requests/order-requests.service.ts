@@ -37,6 +37,8 @@ import { NotificationRecipientsService } from '../notifications/notification-rec
 import { NotificationsService } from '../notifications/notifications.service';
 import type { RoutedNotification } from '../notifications/notification.types';
 import { COPY } from '../telegram-bot/telegram-copy';
+import { serviceAreaCheck } from '../../common/settings/service-area';
+import { loadServiceArea } from '../../common/settings/service-area.query';
 import type {
   OrderRequestOutcomeDto,
   OrderRequestsQueryDto,
@@ -127,9 +129,10 @@ export class OrderRequestsService {
     }
     const [items, total] = await qb.skip(skip).take(limit).getManyAndCount();
     const history = await this.customerHistory(companyId, items);
+    const area = await loadServiceArea(this.repo.manager, companyId);
     return {
       ...buildPaginatedResult(
-        items.map((r) => this.toView(r, history)),
+        items.map((r) => this.toView(r, history, area)),
         total,
         page,
         limit,
@@ -152,7 +155,11 @@ export class OrderRequestsService {
     });
     if (!r) throw new NotFoundException("So'rov topilmadi");
     const history = await this.customerHistory(companyId, [r]);
-    return this.toView(r, history);
+    return this.toView(
+      r,
+      history,
+      await loadServiceArea(this.repo.manager, companyId),
+    );
   }
 
   async counts(): Promise<{ open: number; closed: number; due: number }> {
@@ -597,9 +604,19 @@ export class OrderRequestsService {
     return new Map(raw.map((r) => [r.customerId, Number(r.n) || 0]));
   }
 
-  private toView(r: CustomerOrderRequest, history: Map<string, number>) {
+  private toView(
+    r: CustomerOrderRequest,
+    history: Map<string, number>,
+    area: Awaited<ReturnType<typeof loadServiceArea>>,
+  ) {
     const lat = r.locationLat != null ? Number(r.locationLat) : null;
     const lng = r.locationLng != null ? Number(r.locationLng) : null;
+    // Mijoz yuborgan joy xizmat hududidan tashqarida — operator qo'ng'iroqdan
+    // OLDIN bilsin (necha km). Joysiz so'rovda hukm yo'q.
+    const areaCheck =
+      lat != null && lng != null
+        ? serviceAreaCheck(area.area, area.center, { lat, lng })
+        : null;
     const callingFresh =
       r.callingAt &&
       Date.now() - new Date(r.callingAt).getTime() <
@@ -618,6 +635,7 @@ export class OrderRequestsService {
         Number.isFinite(lng)
           ? { lat, lng }
           : null,
+      outsideAreaKm: areaCheck?.outside ? areaCheck.distanceKm : null,
       addressText: r.addressText,
       preferredWhen: r.preferredWhen,
       comment: r.comment,

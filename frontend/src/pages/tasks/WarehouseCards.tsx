@@ -1,3 +1,4 @@
+import { useLabelGate } from "@/components/item-labels/useLabelGate";
 import { useState, type ReactNode } from "react";
 import {
   Archive,
@@ -68,6 +69,7 @@ import { canDoAction } from "@/lib/role-access";
 import { useLabels } from "@/i18n/useLabels";
 import { useAuthStore } from "@/stores/auth-store";
 import { useMissingAtDispatchUi } from "./MissingAtDispatchAction";
+import { useManagerAccess } from '@/lib/use-manager-access';
 
 export function WarehouseCard({ order }: { order: WarehouseOrder }) {
   const { t } = useTranslation();
@@ -79,6 +81,7 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
   const missingAtDispatch = useMissingAtDispatchUi();
 
   const confirmStorage = useConfirmStorage();
+  const labelGate = useLabelGate();
   const updateStorage = useUpdateStorage();
   const assignDelivery = useAssignDeliveryDriver(order.id);
 
@@ -100,7 +103,11 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
   const previousWarehouseSlot = warehouseOriginSlot(
     order.previousWarehouseLocation,
   );
-  const canManage = role === "operator" || role === "manager" || role === "company_admin";
+  const managerAccess = useManagerAccess();
+  const canManage =
+    role === "operator" ||
+    role === "company_admin" ||
+    (role === "manager" && managerAccess.orders);
   const canConfirm = canDoAction(
     role,
     "warehouse_dispatch",
@@ -217,7 +224,9 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
   let primary: ReactNode = null;
   if (isPending && canConfirm) {
     primary = (
-      <Button onClick={openConfirm}>
+      <Button onClick={() =>
+            void labelGate.guard({ orderId: order.id, step: "storage" }, openConfirm)
+          }>
         <Archive />
         {t("tasks.warehouse.confirmAction")}
       </Button>
@@ -267,7 +276,11 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
             )}
             <DeadlineBadge
               deliveryScheduledAt={order.deliveryScheduledAt}
+              deliveryWindowEnd={order.deliveryWindowEnd}
+              deliveryWindowKind={order.deliveryWindowKind}
               promisedAt={order.promisedAt}
+              readyAt={order.readyAt}
+              status={order.status}
             />
             <OrderBadges
               orderType={order.orderType}
@@ -282,7 +295,7 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
 
         <div className="space-y-2">
           <TaskCardPhoneRow phone={order.customer?.phoneNumber} />
-          <CustomerLocationLinks address={order.customer?.address} />
+          <CustomerLocationLinks address={order.customer?.address} addressOnly />
         </div>
 
         <InfoPanel>
@@ -402,6 +415,7 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
 
       {missingAtDispatch.dialog}
       {/* Qadoqlovchi: skladga joyladim */}
+      {labelGate.gate}
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent className="overflow-x-hidden sm:max-w-md">
           <DialogHeader>

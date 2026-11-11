@@ -39,6 +39,7 @@ import { cn } from '@/lib/utils';
 import { FulfillmentModeBadge } from '@/components/orders/FulfillmentModeBadge';
 import { RatingStars } from '@/components/common';
 import { QualityFeedbackOutcomeGrid } from '@/components/follow-ups/OutcomeOptionGrid';
+import { useManagerAccess } from '@/lib/use-manager-access';
 
 function accentClass(urgency: FollowUpQueueItem['urgency'], locked: boolean) {
   if (locked) return 'border-l-[3px] border-l-muted-foreground/35';
@@ -58,6 +59,7 @@ function statusBadgeClass(urgency: FollowUpQueueItem['urgency'], locked: boolean
 
 export function QualityCallCard({ item }: { item: FollowUpQueueItem }) {
   const { t } = useTranslation();
+  const { customers: canWork } = useManagerAccess();
   const { formatDateTime } = useFormatDate();
   const complete = useCompleteQualityCall();
   const reschedule = useRescheduleFollowUp();
@@ -188,6 +190,7 @@ export function QualityCallCard({ item }: { item: FollowUpQueueItem }) {
           </p>
         ) : null}
 
+        {canWork ? (
         <div className="flex flex-col gap-2 border-t border-border/60 pt-3 sm:flex-row sm:flex-wrap">
           <Button
             size="sm"
@@ -228,6 +231,7 @@ export function QualityCallCard({ item }: { item: FollowUpQueueItem }) {
             {t('followUps.actions.reschedule')}
           </Button>
         </div>
+        ) : null}
       </CardContent>
 
       <Dialog open={feedbackOpen} onOpenChange={closeFeedback}>

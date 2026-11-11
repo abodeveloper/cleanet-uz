@@ -16,8 +16,9 @@ import {
 } from '@/lib/role-access';
 import type { AllowedActions } from '@/modules/companies/action-permissions';
 
-/** Brandingdan keladigan default amallar (sozlanmagan korxona). */
-const DEFAULT_MANAGER_ACTIONS: AllowedActions = [
+/** Rahbar yoqqan amallar (standartda menejerda hech narsa yo'q). */
+const ENABLED_MANAGER_ACTIONS: AllowedActions = [
+  'manager_orders',
   'intake_confirm',
   'warehouse_dispatch',
   'order_mark_urgent',
@@ -30,7 +31,9 @@ const DEFAULT_MANAGER_ACTIONS: AllowedActions = [
  */
 describe('manager role access', () => {
   it('operatsiya: buyurtma, vazifa yo‘q — yuvish/qadoqlash, hisobot', () => {
-    expect(canCreateOrder('manager')).toBe(true);
+    expect(canCreateOrder('manager')).toBe(false);
+    expect(canCreateOrder('manager', ENABLED_MANAGER_ACTIONS)).toBe(true);
+    expect(canCreateOrder('operator')).toBe(true);
     expect(canAccessReadyOrders('manager')).toBe(true);
     expect(canAccessTasks('manager')).toBe(false);
     expect(canAccessOpsReports('manager')).toBe(true);
@@ -66,7 +69,7 @@ describe('manager role access', () => {
         'manager',
         'order_mark_urgent',
         undefined,
-        DEFAULT_MANAGER_ACTIONS,
+        ENABLED_MANAGER_ACTIONS,
       ),
     ).toBe(true);
     expect(
@@ -74,38 +77,38 @@ describe('manager role access', () => {
         'manager',
         'order_item_remove',
         undefined,
-        DEFAULT_MANAGER_ACTIONS,
+        ENABLED_MANAGER_ACTIONS,
       ),
     ).toBe(true);
     expect(
-      canDoAction('manager', 'intake_confirm', undefined, DEFAULT_MANAGER_ACTIONS),
+      canDoAction('manager', 'intake_confirm', undefined, ENABLED_MANAGER_ACTIONS),
     ).toBe(true);
     expect(
       canDoAction(
         'manager',
         'warehouse_dispatch',
         undefined,
-        DEFAULT_MANAGER_ACTIONS,
+        ENABLED_MANAGER_ACTIONS,
       ),
     ).toBe(true);
     expect(
-      canDoAction('manager', 'loss_resolve', undefined, DEFAULT_MANAGER_ACTIONS),
+      canDoAction('manager', 'loss_resolve', undefined, ENABLED_MANAGER_ACTIONS),
     ).toBe(false);
     expect(
       canDoAction(
         'manager',
         'expense_approve',
         undefined,
-        DEFAULT_MANAGER_ACTIONS,
+        ENABLED_MANAGER_ACTIONS,
       ),
     ).toBe(false);
     expect(
-      canDoAction('manager', 'rules_edit', undefined, DEFAULT_MANAGER_ACTIONS),
+      canDoAction('manager', 'rules_edit', undefined, ENABLED_MANAGER_ACTIONS),
     ).toBe(false);
   });
 
   it('menyuda moliya/xodim/xizmat yo‘q, operatsiya va ops hisobot bor', () => {
-    const items = getNavItems('manager', undefined, DEFAULT_MANAGER_ACTIONS);
+    const items = getNavItems('manager', undefined, ENABLED_MANAGER_ACTIONS);
     const paths = items.flatMap((e) =>
       isNavGroup(e) ? e.children.map((c) => c.to) : [e.to],
     );
@@ -121,5 +124,19 @@ describe('manager role access', () => {
     expect(paths).not.toContain('/cash-handover');
     expect(paths).not.toContain('/users');
     expect(paths).not.toContain('/services');
+  });
+
+  it('standartda menyuda yozish sahifalari yo‘q, ko‘rish sahifalari bor', () => {
+    const items = getNavItems('manager', undefined, []);
+    const paths = items.flatMap((e) =>
+      isNavGroup(e) ? e.children.map((c) => c.to) : [e.to],
+    );
+    expect(paths).not.toContain('/orders/new');
+    expect(paths).not.toContain('/intake');
+    expect(paths).not.toContain('/dispatch');
+    expect(paths).toContain('/orders');
+    expect(paths).toContain('/operations/logistics');
+    expect(paths).toContain('/workshop/wash');
+    expect(paths).toContain('/reports/workforce');
   });
 });

@@ -33,6 +33,7 @@ import { OrderActivityLogService } from '../../common/services/order-activity-lo
 import { OrderNumberService } from '../../common/services/order-number.service';
 import { applyItemStageTimestamps } from '../../common/utils/stage-timing.util';
 import { liveOrderItems } from '../../common/utils/order-items.util';
+import { nextReadyAt } from '../../common/utils/order-ready.util';
 import {
   applyOrderDiscountFromOrder,
   computeItemLineTotal,
@@ -44,6 +45,7 @@ import {
   hasCustomerMapPin,
 } from '../../common/utils/customer-map-pin.util';
 import { resolveOrderServiceLocation } from '../../common/utils/order-service-address.util';
+import { pinMoved, staffPinSource } from '../../common/utils/pin-source.util';
 import { Order } from '../../entities/order.entity';
 import { OrderItem } from '../../entities/order-item.entity';
 import { OrderItemWasher } from '../../entities/order-item-washer.entity';
@@ -518,9 +520,11 @@ export class OrderSupportService {
       onSiteWasherId?: string | null;
     },
   ) {
+    // Menejer bu yerga faqat rahbar yoqqan bo'lsa yetadi (`@ManagerGate`).
     if (
       user.role === UserRole.COMPANY_ADMIN ||
-      user.role === UserRole.OPERATOR
+      user.role === UserRole.OPERATOR ||
+      user.role === UserRole.MANAGER
     ) {
       return;
     }
@@ -730,6 +734,7 @@ export class OrderSupportService {
       addressDetails?: string;
       locationLat?: number;
       locationLng?: number;
+      locationSource?: string | null;
     },
     user: AuthUser,
   ) {
@@ -768,26 +773,10 @@ export class OrderSupportService {
     }
 
     /*
-     * Maydon xodimi nuqtani faqat u UMUMAN yo'q bo'lganda qo'yadi (eshikda
-     * ish to'xtamasin) va u TASDIQLANMAGAN bo'ladi: tashrif tekshiruvi uni
-     * dalil deb olmaydi, operator tasdiqlaydi. Mavjud nuqtani ko'chirish —
-     * operatorniki. O'zi qo'ygan tasdiqlanmagan nuqtani tuzata oladi.
+     * Aniq joyni mijoz eshigidagi maydon xodimi biladi — u har qanday nuqtani
+     * (operator taxminini ham) tuzata oladi. Uning nuqtasi `field` (aniq),
+     * lekin SHU buyurtmaning tashrif isboti emas (`order-visit.service`).
      */
-    if (isField && setsPin && order.servicePinUnverifiedById !== user.userId) {
-      const customer = order.customerId
-        ? await this.customerRepo.findOne({
-            where: { id: order.customerId, companyId: order.companyId },
-            select: ['id', 'address', 'addressDetails', 'locationLat', 'locationLng'],
-          })
-        : null;
-      const current = resolveOrderServiceLocation(order, customer);
-      if (hasCustomerMapPin(current.locationLat, current.locationLng)) {
-        throw new ForbiddenException(
-          'Xaritada nuqta allaqachon bor — o‘zgartirish kerak bo‘lsa operatorga ayting',
-        );
-      }
-    }
-
     // Eski nuqta jurnalda qoladi — kim, qayerdan qayerga ko'chirgani dalil.
     const previousLat = order.serviceLocationLat;
     const previousLng = order.serviceLocationLng;
@@ -801,8 +790,26 @@ export class OrderSupportService {
     if (setsPin) {
       order.serviceLocationLat = dto.locationLat!.toString();
       order.serviceLocationLng = dto.locationLng!.toString();
-      // Operator saqlasa — tasdiqlangan; maydon xodimi qo'ysa — yo'q.
-      order.servicePinUnverifiedById = isField ? user.userId : null;
+      // Maydon xodimi qo'ysa — kim ekani yoziladi; ofis KO'CHIRSA — tozalanadi.
+      const moved = pinMoved({
+        prevLat: previousLat,
+        prevLng: previousLng,
+        lat: dto.locationLat,
+        lng: dto.locationLng,
+      });
+      if (isField) order.servicePinUnverifiedById = user.userId;
+      else if (moved) order.servicePinUnverifiedById = null;
+      // Manba: ofisdan qo'yilgani (qidiruv / xarita) — TAXMINIY, haydovchiniki — aniq.
+      order.servicePinSource = isField
+        ? 'field'
+        : staffPinSource({
+            prevLat: previousLat,
+            prevLng: previousLng,
+            prevSource: order.servicePinSource,
+            lat: dto.locationLat,
+            lng: dto.locationLng,
+            requested: dto.locationSource,
+          });
     }
     await this.orderRepo.save(order);
 
@@ -821,6 +828,7 @@ export class OrderSupportService {
         previousLat,
         previousLng,
         pinUnverified: order.servicePinUnverifiedById != null,
+        pinSource: order.servicePinSource,
         lat: order.serviceLocationLat,
         lng: order.serviceLocationLng,
       },
@@ -988,6 +996,9 @@ export class OrderSupportService {
 
     const previousStatus = order.status;
     const persist = async () => {
+      // Tayyor bo'lgan payt — tayyor bo'lish muddati shu bilan o'lchanadi
+      // (`order-ready.util.ts`). Holat bilan birga, bitta saqlashda.
+      order.readyAt = nextReadyAt(order);
       await repo.save(order);
       if (order.status === previousStatus) return;
       // `manager` bilan: jurnal yozuvi ham, undan chiqadigan hodisa ham

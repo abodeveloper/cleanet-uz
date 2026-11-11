@@ -1,6 +1,15 @@
 export type { Customer, Debtor, DebtorsSummary } from './types/customer.types';
 export { customersApi } from './api/customers.api';
 export {
+  FORM_PIN_SOURCES,
+  PIN_SOURCES,
+  formPinSource,
+  isApproxPin,
+  pinNoteKey,
+  type FormPinSource,
+  type PinSource,
+} from './pin-source';
+export {
   CUSTOMER_SEGMENTS,
   CUSTOMER_SOURCES,
   DEFAULT_CUSTOMER_FORM_VALUES,

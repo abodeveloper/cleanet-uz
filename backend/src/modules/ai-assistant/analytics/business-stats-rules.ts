@@ -98,7 +98,7 @@ export type PeriodSummary = {
   ordersCompleted: number;
   /** O'rtacha chek — yopilgan buyurtmalar bo'yicha. */
   avgCheck: number | null;
-  /** Vaqtida topshirilgan %, va'da muddati bo'lganlardan. */
+  /** Tayyor bo'lish muddatida tayyorlangan %, muddati bo'lganlardan (`ready_at`). */
   onTimePct: number | null;
   /** O'rtacha bajarilish vaqti, soat. */
   leadHoursAvg: number | null;

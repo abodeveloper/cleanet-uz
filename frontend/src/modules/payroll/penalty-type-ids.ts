@@ -56,7 +56,6 @@ const MANUAL_BY_ROLE: Record<string, PenaltyTypeId[]> = {
   packager: ['lost_item', 'quality', 'discipline', 'other'],
   cashier: ['cash_shortage', 'quality', 'discipline', 'other'],
   operator: ['discipline', 'other'],
-  company_admin: ['discipline', 'other'],
 };
 
 export function isPenaltyTypeId(

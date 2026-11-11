@@ -52,7 +52,7 @@ export function formatKpiTrend(
     `- Yangi buyurtmalar: ${n(cur.ordersCreated)} ta${change(cur.ordersCreated, prev.ordersCreated)}`,
     `- Yopilgan buyurtmalar: ${n(cur.ordersCompleted)} ta${change(cur.ordersCompleted, prev.ordersCompleted)}`,
     `- O‘rtacha chek: ${cur.avgCheck == null ? 'ma’lumot kam' : formatSom(cur.avgCheck)}${change(cur.avgCheck, prev.avgCheck)}`,
-    `- Vaqtida topshirilgan: ${pctText(cur.onTimePct)}${change(cur.onTimePct, prev.onTimePct, true)}`,
+    `- Muddatida tayyorlangan: ${pctText(cur.onTimePct)}${change(cur.onTimePct, prev.onTimePct, true)}`,
     `- O‘rtacha bajarilish vaqti: ${cur.leadHoursAvg == null ? 'ma’lumot kam' : `${cur.leadHoursAvg} soat`}${change(cur.leadHoursAvg, prev.leadHoursAvg)}`,
     `- Qayta yuvish: ${pctText(cur.rewashPct)}${change(cur.rewashPct, prev.rewashPct, true)}`,
     `- Bekor qilish: ${pctText(cur.cancelPct)}${change(cur.cancelPct, prev.cancelPct, true)}`,

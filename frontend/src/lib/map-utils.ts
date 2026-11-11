@@ -56,6 +56,38 @@ export function getBrowserGeolocation(options?: PositionOptions): Promise<MapCoo
   });
 }
 
+/** Joy + telefon aytgan aniqlik (metr) — «Shu yerda turibman» shu bilan tanlaydi. */
+export function getBrowserPosition(
+  options?: PositionOptions,
+): Promise<{ lat: number; lng: number; accuracy: number | null }> {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(new Error('unsupported' satisfies GeolocationErrorCode));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (p) =>
+        resolve({
+          lat: p.coords.latitude,
+          lng: p.coords.longitude,
+          accuracy: Number.isFinite(p.coords.accuracy) ? p.coords.accuracy : null,
+        }),
+      (error) => {
+        if (error.code === error.PERMISSION_DENIED) {
+          reject(new Error('denied' satisfies GeolocationErrorCode));
+          return;
+        }
+        if (error.code === error.TIMEOUT) {
+          reject(new Error('timeout' satisfies GeolocationErrorCode));
+          return;
+        }
+        reject(new Error('unavailable' satisfies GeolocationErrorCode));
+      },
+      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0, ...options },
+    );
+  });
+}
+
 export function configureLeafletIcons(L: typeof import('leaflet')) {
   const iconUrl = new URL('leaflet/dist/images/marker-icon.png', import.meta.url).toString();
   const iconRetinaUrl = new URL('leaflet/dist/images/marker-icon-2x.png', import.meta.url).toString();

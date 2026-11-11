@@ -35,16 +35,13 @@ export function payTermsLines(
   if (workOn) {
     const role = plan.workerRole;
     const sexRole =
-      role === 'washer' || role === 'packager' || role === 'on_site_washer' || role === 'manager';
+      role === 'washer' || role === 'packager' || role === 'on_site_washer';
     if (sexRole && plan.serviceRates?.length) {
       const rates = plan.serviceRates.filter((x) => x.rate > 0 || (x.packRate ?? 0) > 0);
       const shown = rates.slice(0, 3).map((x) => {
         const unit = opts.unitLabel(x.unitType);
         const parts = [
           x.rate > 0 ? `${opts.number(x.rate)}/${unit}` : null,
-          role === 'manager' && (x.packRate ?? 0) > 0
-            ? t('payroll.statement.terms.packRate', { rate: opts.number(x.packRate!), unit })
-            : null,
         ].filter(Boolean);
         return `${x.serviceName} ${parts.join(', ')}`;
       });

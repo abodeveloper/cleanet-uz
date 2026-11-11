@@ -61,6 +61,7 @@ import {
   type EmploymentAction,
 } from "@/components/users/EmploymentCard";
 import {
+  isPayrollStaff,
   resolvePayStructure,
   useCompensationPlan,
 } from "@/modules/payroll";
@@ -216,7 +217,11 @@ export function UserDetailPage() {
   const role = currentUser?.role;
   const isAdmin = role === "company_admin";
   // Pulni rahbar va kassir ko'radi; menejer — faqat ish natijasini.
-  const canSeePay = isAdmin || role === "cashier";
+  const viewerSeesPay = isAdmin || role === "cashier";
+  // Korxona rahbariga ish haqi hisoblanmaydi (`isPayrollStaff`) — uning
+  // sahifasida maosh tabi, kartasi va reja oynasi yo'q.
+  const subjectIsStaff = user ? isPayrollStaff(user.role) : true;
+  const canSeePay = viewerSeesPay && subjectIsStaff;
   const { data: plan } = useCompensationPlan(canSeePay ? id : undefined);
   const updateUser = useUpdateUser(id ?? "");
   const deleteUser = useDeleteUser();
@@ -227,16 +232,23 @@ export function UserDetailPage() {
       ALL_TABS.filter((tb) =>
         tb === "profile"
           ? isAdmin
+          : tb === "results"
+            ? // Rahbar — egasi: ish natijasi va ish kunlari unga yuritilmaydi.
+              // Boshqa rol uning sahifasiga kirsa bo'sh qolmasin.
+              subjectIsStaff || !isAdmin
           : tb === "account"
             ? canSeePay
             : tb === "telephony"
               ? isAdmin && telephonyEnabled
               : tb === "attendance"
-                ? // Davomatni rahbar va menejer boshqaradi (`canManageAttendance`).
-                  (isAdmin || role === "manager") && attendanceEnabled
+                ? // Davomatni rahbar va menejer boshqaradi (`canManageAttendance`);
+                  // rahbardan davomat so'ralmaydi (`isAttendanceTracked`).
+                  (isAdmin || role === "manager") &&
+                  attendanceEnabled &&
+                  subjectIsStaff
                 : true,
       ),
-    [isAdmin, canSeePay, telephonyEnabled, role, attendanceEnabled],
+    [isAdmin, canSeePay, telephonyEnabled, role, attendanceEnabled, subjectIsStaff],
   );
   const [tab, setTab] = useUrlTabs(
     "tab",
@@ -245,7 +257,7 @@ export function UserDetailPage() {
     TAB_ALIASES,
   );
   // «Orqaga» — kim qayerdan kelgan bo'lsa o'sha ro'yxatga.
-  const backTo = isAdmin ? "/users" : canSeePay ? "/payroll/accounts" : "/reports/workforce";
+  const backTo = isAdmin ? "/users" : viewerSeesPay ? "/payroll/accounts" : "/reports/workforce";
 
   const [editScope, setEditScope] = useState<EditScope | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -385,7 +397,11 @@ export function UserDetailPage() {
     <div className="min-w-0 space-y-4 sm:space-y-5">
       <PageHeader
         title={user.fullName}
-        description={t("users.detail.description")}
+        description={
+          subjectIsStaff
+            ? t("users.detail.description")
+            : t("users.detail.ownerDescription")
+        }
         icon={UserCog}
         action={
           <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
@@ -407,16 +423,18 @@ export function UserDetailPage() {
                   <Pencil className="size-4" />
                   {t("common.actions.edit")}
                 </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => {
-                    setTab("account");
-                    setPlanOpen(true);
-                  }}
-                >
-                  <Wallet className="size-4" />
-                  {t("compensationPlan.open")}
-                </DropdownMenuItem>
-                {!isSelf && employment.data ? (
+                {canSeePay ? (
+                  <DropdownMenuItem
+                    onClick={() => {
+                      setTab("account");
+                      setPlanOpen(true);
+                    }}
+                  >
+                    <Wallet className="size-4" />
+                    {t("compensationPlan.open")}
+                  </DropdownMenuItem>
+                ) : null}
+                {!isSelf && subjectIsStaff && employment.data ? (
                   // Ishdan bo'shatish — oylikni to'xtatadi va bloklaydi;
                   // bloklash esa faqat kirishni yopadi (quyida alohida).
                   <DropdownMenuItem
@@ -656,10 +674,12 @@ export function UserDetailPage() {
                 <span className="truncate">{t("users.tabs.account")}</span>
               </TabsTrigger>
             ) : null}
-            <TabsTrigger value="results" className={segmentTabsTrigger}>
-              <ChartColumn className="size-4 shrink-0" />
-              <span className="truncate">{t("users.tabs.results")}</span>
-            </TabsTrigger>
+            {allowedTabs.includes("results") ? (
+              <TabsTrigger value="results" className={segmentTabsTrigger}>
+                <ChartColumn className="size-4 shrink-0" />
+                <span className="truncate">{t("users.tabs.results")}</span>
+              </TabsTrigger>
+            ) : null}
             {allowedTabs.includes("attendance") ? (
               <TabsTrigger value="attendance" className={segmentTabsTrigger}>
                 <CalendarCheck2 className="size-4 shrink-0" />
@@ -761,13 +781,15 @@ export function UserDetailPage() {
               />
             </CardContent>
           </Card>
-          <EmploymentCard
-            workerId={user.id}
-            canManage={!isSelf}
-            action={employmentAction}
-            onActionChange={setEmploymentAction}
-            className="mt-4 shadow-(--shadow-card)"
-          />
+          {subjectIsStaff ? (
+            <EmploymentCard
+              workerId={user.id}
+              canManage={!isSelf}
+              action={employmentAction}
+              onActionChange={setEmploymentAction}
+              className="mt-4 shadow-(--shadow-card)"
+            />
+          ) : null}
           <UserFaceCard
             user={{ id: user.id, fullName: user.fullName }}
             className="mt-4 shadow-(--shadow-card)"
@@ -785,9 +807,11 @@ export function UserDetailPage() {
           </TabsContent>
         ) : null}
 
-        <TabsContent value="results" className="mt-4 min-w-0">
-          <WorkerResultsPanel workerId={user.id} />
-        </TabsContent>
+        {allowedTabs.includes("results") ? (
+          <TabsContent value="results" className="mt-4 min-w-0">
+            <WorkerResultsPanel workerId={user.id} withWorkDays={subjectIsStaff} />
+          </TabsContent>
+        ) : null}
 
         {allowedTabs.includes("attendance") ? (
           <TabsContent value="attendance" className="mt-4 min-w-0">

@@ -1,5 +1,6 @@
 import { Wallet, Coins, TrendingUp } from 'lucide-react';
-import { useMyPayPeriod, useMyPayrollSummary } from '@/modules/payroll';
+import { hasWorkPay, useMyPayPeriod, useMyPayrollSummary } from '@/modules/payroll';
+import { useAuthStore } from '@/stores/auth-store';
 import { formatMoney } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
 import { MetricCard } from './MetricCard';
@@ -10,9 +11,11 @@ export function MyPayCard() {
   // Joriy TO'LOV DAVRI (haftalik jadvalda — to'lov haftasi), kalendar oy emas.
   const { range } = useMyPayPeriod();
   const { data } = useMyPayrollSummary(range?.from ?? '', range?.to ?? '');
+  // Faqat asosiy maosh oladigan lavozimda «Ish bo'yicha haq» doim 0 — chizilmaydi.
+  const workPay = hasWorkPay(useAuthStore((st) => st.user?.role));
 
   return (
-    <div className="grid gap-4 sm:grid-cols-3">
+    <div className={workPay ? 'grid gap-4 sm:grid-cols-3' : 'grid gap-4 sm:grid-cols-2'}>
       <MetricCard
         label={t('dashboard.myStats.estEarnings')}
         value={data ? formatMoney(data.earned) : '—'}
@@ -28,13 +31,15 @@ export function MyPayCard() {
         icon={Coins}
         tone="blue"
       />
-      <MetricCard
-        label={t('reports.workforce.variable')}
-        value={data ? formatMoney(data.variableAmount) : '—'}
-        hint={t('dashboard.myStatsHints.variableAmount')}
-        icon={TrendingUp}
-        tone="teal"
-      />
+      {workPay ? (
+        <MetricCard
+          label={t('reports.workforce.variable')}
+          value={data ? formatMoney(data.variableAmount) : '—'}
+          hint={t('dashboard.myStatsHints.variableAmount')}
+          icon={TrendingUp}
+          tone="teal"
+        />
+      ) : null}
     </div>
   );
 }

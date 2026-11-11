@@ -1,4 +1,12 @@
+import { WorkCalendarCard } from "@/components/settings/WorkCalendarCard";
+import { LabelPreviewButton } from "@/components/item-labels/LabelPreviewDialog";
 import { DispatchSettingsCard } from "@/components/settings/DispatchSettingsCard";
+import { ServiceAreaCard } from "@/components/settings/ServiceAreaCard";
+import {
+  EMPTY_SERVICE_AREA_FORM,
+  readServiceAreaForm,
+} from "@/modules/customers/service-area";
+import { useDispatchSettings, useSaveDispatchSettings } from "@/modules/dispatch";
 import { downscaleImage } from '@/lib/resize-image';
 import { useEffect, useRef } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -21,9 +29,8 @@ import {
   MonitorSmartphone,
   Link2,
   CalendarClock,
-  TriangleAlert,
-  ReceiptText,
-  PackageX,
+  QrCode,
+  FileSignature,
   PhoneCall,
   Settings,
   ShieldCheck,
@@ -33,7 +40,6 @@ import {
   Unlink,
   User,
   BookMarked,
-  Pencil,
   Bot,
   Loader2,
   Sparkles,
@@ -44,8 +50,7 @@ import {
   ScanFace,
   UserRoundCheck,
   CalendarCheck2,
-  Car,
-  OctagonX,
+  UserCog,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth-store";
@@ -88,6 +93,7 @@ import {
   SectionHeader,
   ChoiceRow,
   InfoCallout,
+  UnsavedChangesBar,
   UserAvatar,
 } from "@/components/common";
 import { NAVIGATION_APPS, resolveNavigationApp } from "@/lib/geocode";
@@ -104,6 +110,7 @@ import { Form } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ActiveSessionsCard } from "@/components/users/ActiveSessionsCard";
@@ -132,9 +139,16 @@ import type { FieldMode } from "@/lib/field-rules";
 import { DEFAULT_FIELD_MODES } from "@/lib/field-rules";
 import {
   emptyActionForm,
+  managerPermissionsForm,
   type StoredActionPermissions,
 } from "@/modules/companies/action-permissions";
-import { ActionPermissionSettingsCard } from "@/components/settings/ActionPermissionSettingsCard";
+import { ActionPermissionMatrix } from "@/components/settings/ActionPermissionMatrix";
+import {
+  VehicleRulesCard,
+  WorkRulesNav,
+  WorkRulesSection,
+} from "@/components/settings/WorkRulesSections";
+import { ManagerPermissionsCard } from "@/components/settings/ManagerPermissionsCard";
 import { useUrlTabs } from "@/hooks/useUrlTabs";
 import { ReadinessCard } from "@/components/readiness/ReadinessCard";
 import { telegramBenefitKeys } from "@/lib/telegram-bot-caps";
@@ -729,6 +743,8 @@ export function SettingsPage() {
   const changePassword = useChangePassword();
   const { data: companyInfo } = useMyCompany(isCompanyAdmin);
   const updateCompany = useUpdateMyCompany();
+  const { data: dispatchSettings } = useDispatchSettings(isCompanyAdmin);
+  const saveDispatch = useSaveDispatchSettings();
   const uploadLogo = useUploadCompanyLogo();
   const removeLogo = useRemoveCompanyLogo();
   const uploadAvatar = useUploadUserAvatar();
@@ -777,12 +793,19 @@ export function SettingsPage() {
       contactLinks: readContactLinksForm(),
       workshopLocation: null,
       workshopLocationTouched: false,
+      workCalendarTouched: false,
       navigationApp: "yandex",
+      serviceArea: EMPTY_SERVICE_AREA_FORM,
       waiverMaxAmount: "",
       waiverCommentThreshold: "",
       qualityCallEnabled: true,
       autoPromiseEnabled: true,
       internalRulesEnabled: true,
+      itemLabelsEnabled: false,
+      pickupContractRequired: false,
+      itemLabelBadLimit: 10,
+      itemLabelBadWindowMinutes: 10,
+      managerPermissions: managerPermissionsForm(),
       intakePermissions: emptyActionForm(),
       warehouseDispatchPermissions: emptyActionForm(
         undefined,
@@ -791,6 +814,7 @@ export function SettingsPage() {
       urgentPermissions: emptyActionForm(undefined, "order_mark_urgent"),
       expenseApprovePermissions: emptyActionForm(undefined, "expense_approve"),
       lossResolvePermissions: emptyActionForm(undefined, "loss_resolve"),
+      itemLabelReissuePermissions: emptyActionForm(undefined, "item_label_reissue"),
       itemRemovePermissions: emptyActionForm(undefined, "order_item_remove"),
       rulesEditPermissions: emptyActionForm(undefined, "rules_edit"),
       vehicleManagePermissions: emptyActionForm(undefined, "vehicle_manage"),
@@ -835,13 +859,28 @@ export function SettingsPage() {
         address: companyInfo.address ?? "",
         contactLinks: readContactLinksForm(companyInfo.contactLinks),
         workshopLocation: companyInfo.workshopLocation ?? null,
+        workCalendar: companyInfo.workCalendar
+          ? {
+              workDays: companyInfo.workCalendar.workDays,
+              holidays: companyInfo.workCalendar.holidays,
+            }
+          : undefined,
         navigationApp: resolveNavigationApp(companyInfo.navigationApp),
+        serviceArea: readServiceAreaForm(companyInfo.serviceArea),
         workshopLocationTouched: false,
+      workCalendarTouched: false,
         waiverMaxAmount: companyInfo.waiverMaxAmount ?? "",
         waiverCommentThreshold: companyInfo.waiverCommentThreshold ?? "",
         qualityCallEnabled: companyInfo.qualityCallEnabled ?? true,
         autoPromiseEnabled: companyInfo.autoPromiseEnabled ?? true,
         internalRulesEnabled: companyInfo.internalRulesEnabled ?? true,
+        itemLabelsEnabled: companyInfo.itemLabelsEnabled ?? false,
+        pickupContractRequired: companyInfo.pickupContractRequired ?? false,
+        itemLabelBadLimit: companyInfo.itemLabelBadLimit ?? 10,
+        itemLabelBadWindowMinutes: companyInfo.itemLabelBadWindowMinutes ?? 10,
+        managerPermissions: managerPermissionsForm(
+          companyInfo.actionPermissions as StoredActionPermissions,
+        ),
         intakePermissions: emptyActionForm(
           companyInfo.actionPermissions as StoredActionPermissions,
           "intake_confirm",
@@ -861,6 +900,10 @@ export function SettingsPage() {
         lossResolvePermissions: emptyActionForm(
           companyInfo.actionPermissions as StoredActionPermissions,
           "loss_resolve",
+        ),
+        itemLabelReissuePermissions: emptyActionForm(
+          companyInfo.actionPermissions as StoredActionPermissions,
+          "item_label_reissue",
         ),
         itemRemovePermissions: emptyActionForm(
           companyInfo.actionPermissions as StoredActionPermissions,
@@ -898,9 +941,15 @@ export function SettingsPage() {
         telegramBotDescription: companyInfo.telegramBotDescription ?? "",
         telegramBotToken: "",
         telegramWebhookSecret: "",
+        // Taqsimlash alohida so'rov bilan keladi. `resetField` bu yerda
+        // YARAMAYDI: tab ochilmaguncha maydon ro'yxatdan o'tmagan bo'ladi va
+        // u jim hech narsa qilmaydi — karta bo'sh qiymat bilan umuman
+        // chizilmay qolgan edi. Shuning uchun ikkala so'rov ham shu bitta
+        // `reset` ga kiradi.
+        dispatchRules: dispatchSettings ?? null,
       });
     }
-  }, [companyInfo, companyForm]);
+  }, [companyInfo, dispatchSettings, companyForm]);
 
   const handleProfileSave = async (data: ProfileFormData) => {
     await updateProfile.mutateAsync(data);
@@ -911,8 +960,23 @@ export function SettingsPage() {
     passwordForm.reset();
   };
 
-  const handleCompanySave = async (data: CompanySettingsFormData) => {
-    await updateCompany.mutateAsync(data);
+  /**
+   * «Ish qoidalari» da saqlash BITTA: taqsimlash alohida endpointga ketadi,
+   * qolgani korxona so'roviga. Faqat taqsimlash o'zgargan bo'lsa korxona
+   * so'rovi yuborilmaydi (bot va boshqa sozlamalar bekorga qayta yozilmasin).
+   */
+  const handleCompanySave = async ({
+    dispatchRules,
+    ...company
+  }: CompanySettingsFormData) => {
+    const dirty = Object.keys(companyForm.formState.dirtyFields);
+    const dispatchDirty = dirty.includes("dispatchRules");
+    if (dispatchDirty && dispatchRules) {
+      await saveDispatch.mutateAsync(dispatchRules);
+    }
+    if (!dispatchDirty || dirty.length > 1) {
+      await updateCompany.mutateAsync(company);
+    }
   };
 
   const handleLogoSelect = async (
@@ -953,7 +1017,7 @@ export function SettingsPage() {
       tab === "work-rules" ||
       tab === "retention" ||
       tab === "customer-bot") &&
-      updateCompany.isPending);
+      (updateCompany.isPending || saveDispatch.isPending));
 
   const isTelegramLinkBusy =
     createTelegramLink.isPending || unlinkTelegram.isPending;
@@ -1613,755 +1677,742 @@ export function SettingsPage() {
               <Form {...companyForm}>
                 <form
                   onSubmit={companyForm.handleSubmit(handleCompanySave)}
-                  className="space-y-5"
+                  className="space-y-8"
                 >
-                  <Card>
-                    <SectionHeader
-                      icon={ShieldCheck}
-                      title={t("settings.company.intakeRoles.title")}
-                      description={t(
-                        "settings.company.intakeRoles.description",
-                      )}
+                  <WorkRulesNav />
+
+                  <WorkRulesSection id="who">
+                    <ActionPermissionMatrix
+                      control={companyForm.control}
+                      itemLabelsEnabled={companyForm.watch("itemLabelsEnabled")}
                     />
-                    <CardContent>
-                      <Controller
-                        control={companyForm.control}
-                        name="intakePermissions"
-                        render={({ field }) => (
-                          <ActionPermissionSettingsCard
-                            value={field.value}
-                            onChange={field.onChange}
-                          />
+
+                    <Card>
+                      <SectionHeader
+                        icon={UserCog}
+                        title={t("settings.company.managerPermissions.title")}
+                        description={t(
+                          "settings.company.managerPermissions.description",
                         )}
                       />
-                    </CardContent>
-                  </Card>
-
-                  {/*
-                  Ombor va berib yuborish — BITTA huquq: javonga qo'yadigan
-                  odam o'sha javondan olib topshiradi ham. Ilgari ikki
-                  alohida sozlama edi va ular ajralib qolsa yarim ishlaydigan
-                  huquq chiqardi.
-                */}
-                  <Card>
-                    <SectionHeader
-                      icon={Archive}
-                      title={t("settings.company.warehouseDispatchRoles.title")}
-                      description={t(
-                        "settings.company.warehouseDispatchRoles.description",
-                      )}
-                    />
-                    <CardContent>
-                      <Controller
-                        control={companyForm.control}
-                        name="warehouseDispatchPermissions"
-                        render={({ field }) => (
-                          <ActionPermissionSettingsCard
-                            value={field.value}
-                            onChange={field.onChange}
-                          />
-                        )}
-                      />
-                    </CardContent>
-                  </Card>
-
-                  <Card>
-                    <SectionHeader
-                      icon={TriangleAlert}
-                      title={t("settings.company.urgentRoles.title")}
-                      description={t(
-                        "settings.company.urgentRoles.description",
-                      )}
-                    />
-                    <CardContent>
-                      <Controller
-                        control={companyForm.control}
-                        name="urgentPermissions"
-                        render={({ field }) => (
-                          <ActionPermissionSettingsCard
-                            value={field.value}
-                            onChange={field.onChange}
-                          />
-                        )}
-                      />
-                    </CardContent>
-                  </Card>
-
-                  <Card>
-                    <SectionHeader
-                      icon={ReceiptText}
-                      title={t("settings.company.expenseApproveRoles.title")}
-                      description={t(
-                        "settings.company.expenseApproveRoles.description",
-                      )}
-                    />
-                    <CardContent>
-                      <Controller
-                        control={companyForm.control}
-                        name="expenseApprovePermissions"
-                        render={({ field }) => (
-                          <ActionPermissionSettingsCard
-                            value={field.value}
-                            onChange={field.onChange}
-                          />
-                        )}
-                      />
-                    </CardContent>
-                  </Card>
-
-                  <Card>
-                    <SectionHeader
-                      icon={PackageX}
-                      title={t("settings.company.lossResolveRoles.title")}
-                      description={t(
-                        "settings.company.lossResolveRoles.description",
-                      )}
-                    />
-                    <CardContent>
-                      <Controller
-                        control={companyForm.control}
-                        name="lossResolvePermissions"
-                        render={({ field }) => (
-                          <ActionPermissionSettingsCard
-                            value={field.value}
-                            onChange={field.onChange}
-                          />
-                        )}
-                      />
-                    </CardContent>
-                  </Card>
-
-                  <Card>
-                    <SectionHeader
-                      icon={Trash2}
-                      title={t("settings.company.itemRemoveRoles.title")}
-                      description={t(
-                        "settings.company.itemRemoveRoles.description",
-                      )}
-                    />
-                    <CardContent>
-                      <Controller
-                        control={companyForm.control}
-                        name="itemRemovePermissions"
-                        render={({ field }) => (
-                          <ActionPermissionSettingsCard
-                            value={field.value}
-                            onChange={field.onChange}
-                          />
-                        )}
-                      />
-                    </CardContent>
-                  </Card>
-
-                  <Card>
-                    <SectionHeader
-                      icon={BookMarked}
-                      title={t("settings.company.internalRules.title")}
-                      description={t(
-                        "settings.company.internalRules.description",
-                      )}
-                      action={
+                      <CardContent>
                         <Controller
                           control={companyForm.control}
-                          name="internalRulesEnabled"
+                          name="managerPermissions"
                           render={({ field }) => (
-                            <Switch
-                              checked={field.value}
-                              onCheckedChange={field.onChange}
+                            <ManagerPermissionsCard
+                              value={field.value}
+                              onChange={field.onChange}
                             />
                           )}
                         />
-                      }
-                    />
-                  </Card>
+                      </CardContent>
+                    </Card>
+                  </WorkRulesSection>
 
-                  <Card>
-                    <SectionHeader
-                      icon={Pencil}
-                      title={t("settings.company.rulesEditRoles.title")}
-                      description={t(
-                        "settings.company.rulesEditRoles.description",
-                      )}
-                    />
-                    <CardContent>
-                      <Controller
-                        control={companyForm.control}
-                        name="rulesEditPermissions"
-                        render={({ field }) => (
-                          <ActionPermissionSettingsCard
-                            value={field.value}
-                            onChange={field.onChange}
+                  <WorkRulesSection id="orders">
+                    <Card>
+                      <SectionHeader
+                        icon={CalendarClock}
+                        title={t("settings.company.autoPromise.title")}
+                        description={t(
+                          "settings.company.autoPromise.description",
+                        )}
+                        action={
+                          <Controller
+                            control={companyForm.control}
+                            name="autoPromiseEnabled"
+                            render={({ field }) => (
+                              <Switch
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                              />
+                            )}
                           />
+                        }
+                      />
+                    </Card>
+
+                    <Card>
+                      <SectionHeader
+                        icon={Timer}
+                        title={t("settings.company.timingRules.title")}
+                        description={t(
+                          "settings.company.timingRules.description",
                         )}
                       />
-                    </CardContent>
-                  </Card>
-
-                  <Card>
-                    <SectionHeader
-                      icon={Car}
-                      title={t("settings.company.vehicleManageRoles.title")}
-                      description={t(
-                        "settings.company.vehicleManageRoles.description",
-                      )}
-                    />
-                    <CardContent>
-                      <Controller
-                        control={companyForm.control}
-                        name="vehicleManagePermissions"
-                        render={({ field }) => (
-                          <ActionPermissionSettingsCard
-                            value={field.value}
-                            onChange={field.onChange}
-                          />
-                        )}
-                      />
-                    </CardContent>
-                  </Card>
-
-                  <Card>
-                    <SectionHeader
-                      icon={OctagonX}
-                      title={t("settings.company.vehicleEngineRoles.title")}
-                      description={t(
-                        "settings.company.vehicleEngineRoles.description",
-                      )}
-                    />
-                    <CardContent>
-                      <Controller
-                        control={companyForm.control}
-                        name="vehicleEnginePermissions"
-                        render={({ field }) => (
-                          <ActionPermissionSettingsCard
-                            value={field.value}
-                            onChange={field.onChange}
-                          />
-                        )}
-                      />
-                    </CardContent>
-                  </Card>
-
-                  <Card>
-                    <SectionHeader
-                      icon={CalendarClock}
-                      title={t("settings.company.autoPromise.title")}
-                      description={t(
-                        "settings.company.autoPromise.description",
-                      )}
-                      action={
-                        <Controller
-                          control={companyForm.control}
-                          name="autoPromiseEnabled"
-                          render={({ field }) => (
-                            <Switch
-                              checked={field.value}
-                              onCheckedChange={field.onChange}
-                            />
-                          )}
-                        />
-                      }
-                    />
-                  </Card>
-
-                  <Card>
-                    <SectionHeader
-                      icon={MapPin}
-                      title={t("settings.company.fieldRules.title")}
-                      description={t("settings.company.fieldRules.description")}
-                    />
-                    <CardContent>
-                      <Controller
-                        control={companyForm.control}
-                        name="fieldRules"
-                        render={({ field }) => (
-                          <div className="space-y-3">
-                            {LOCATION_FIELDS.map((code) => {
-                              const Icon = physicalLocationIcon(code);
-                              return (
-                              <div
-                                key={code}
-                                className="flex flex-col gap-3 rounded-xl border border-border/60 bg-muted/20 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
-                              >
-                                <div className="flex min-w-0 items-start gap-3">
-                                  <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                                    <Icon className="size-4" strokeWidth={1.75} />
-                                  </div>
-                                  <div className="min-w-0 space-y-1">
-                                    <p className="text-sm font-medium leading-snug">
-                                      {t(
-                                        `settings.company.fieldRules.fields.${code}.label`,
-                                      )}
-                                    </p>
-                                    <p className="text-xs leading-relaxed text-muted-foreground">
-                                      {t(
-                                        `settings.company.fieldRules.fields.${code}.hint`,
-                                      )}
-                                    </p>
-                                  </div>
-                                </div>
-                                <Select
-                                  value={field.value[code]}
-                                  onValueChange={(mode) =>
-                                    field.onChange({
-                                      ...field.value,
-                                      [code]: mode as FieldMode,
-                                    })
-                                  }
-                                >
-                                  <SelectTrigger className="w-full sm:w-44">
-                                    <SelectValue />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {(
-                                      ["off", "optional", "required"] as const
-                                    ).map((mode) => (
-                                      <SelectItem key={mode} value={mode}>
-                                        {t(
-                                          `settings.company.fieldRules.modes.${mode}`,
-                                        )}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                              </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                      />
-                    </CardContent>
-                  </Card>
-
-                  {/*
-                    Oqim tartibi: sex → quritish → qadoqlash → ombor.
-                    Sex/quritish/ombor — chiziqli model (LinearSlotsCard).
-                  */}
-                  <LinearSlotsCard
-                    control={companyForm.control}
-                    name="intakeLocations"
-                    icon={MapPin}
-                    group="intakeLocations"
-                    outside={intakeMap?.outside}
-                  />
-
-                  <LinearSlotsCard
-                    control={companyForm.control}
-                    name="dryingLocations"
-                    icon={Sun}
-                    group="dryingLocations"
-                    outside={dryingMap?.outside}
-                  />
-
-                  {/*
-                    QADOQLASH JAVONI — katak to'r. O'chirilgan holatda javon
-                    raqami erkin matn bo'lib qoladi (bugungi xatti-harakat),
-                    shuning uchun to'r alohida yoqiladi.
-                  */}
-                  <Card>
-                    <SectionHeader
-                      icon={Archive}
-                      title={t("settings.company.packagingRacks.title")}
-                      description={t(
-                        "settings.company.packagingRacks.description",
-                      )}
-                    />
-                    <CardContent>
-                      <Controller
-                        control={companyForm.control}
-                        name="packagingRacks"
-                        render={({ field }) => {
-                          const mode = field.value.mode;
-                          const isLinear = mode === "linear";
-                          const rows = Number(field.value.rows) || 0;
-                          // Chiziqli javonda ustun yo'q — namuna ham,
-                          // saqlanadigan qiymat ham 1 ustundan iborat.
-                          const columns = isLinear
-                            ? 1
-                            : Number(field.value.columns) || 0;
-                          const codes = field.value.enabled
-                            ? slotCodes({ mode, rows, columns })
-                            : [];
-                          // Matritsada ikkita o'lcham, chiziqlida bitta
-                          // («joylar soni») so'raladi.
-                          const dimensions = isLinear
-                            ? (["rows"] as const)
-                            : (["rows", "columns"] as const);
-                          return (
-                            <div className="space-y-4">
-                              <SlotSettingsPanel>
-                                <SlotSettingsPanelHead
-                                  title={t(
-                                    "settings.company.packagingRacks.enabled",
-                                  )}
-                                  hint={t(
-                                    "settings.company.packagingRacks.enabledHint",
-                                  )}
-                                  trailing={
-                                    <Switch
-                                      checked={field.value.enabled}
-                                      onCheckedChange={(enabled) =>
-                                        field.onChange({
-                                          ...field.value,
-                                          enabled,
-                                        })
-                                      }
+                      <CardContent>
+                        <div className="space-y-4">
+                          {TIMING_GROUPS.map((group) => {
+                            const GroupIcon =
+                              group.key === "promise"
+                                ? CalendarClock
+                                : group.key === "workshop"
+                                  ? Sun
+                                  : group.key === "reminders"
+                                    ? Bell
+                                    : Zap;
+                            return (
+                              <SlotSettingsPanel key={group.key}>
+                                <div className="flex items-center gap-2.5 border-b border-border/50 px-4 py-3 dark:border-white/10">
+                                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                                    <GroupIcon
+                                      className="size-4"
+                                      strokeWidth={1.75}
                                     />
-                                  }
-                                />
-                              </SlotSettingsPanel>
-
-                              {field.value.enabled ? (
-                                <>
-                                  <SlotSettingsPanel>
-                                    <SlotSettingsPanelHead
-                                      title={t(
-                                        "settings.company.packagingRacks.mode",
-                                      )}
-                                      hint={t(
-                                        `settings.company.packagingRacks.modes.${mode}Hint`,
-                                      )}
-                                      trailing={
-                                        <Select
-                                          value={mode}
-                                          onValueChange={(next) =>
-                                            field.onChange({
-                                              ...field.value,
-                                              mode: next as SlotLayoutMode,
-                                            })
-                                          }
-                                        >
-                                          <SelectTrigger className="w-full sm:w-56">
-                                            <SelectValue />
-                                          </SelectTrigger>
-                                          <SelectContent>
-                                            {(
-                                              ["grid", "linear"] as const
-                                            ).map((option) => (
-                                              <SelectItem
-                                                key={option}
-                                                value={option}
-                                              >
-                                                {t(
-                                                  `settings.company.packagingRacks.modes.${option}`,
-                                                )}
-                                              </SelectItem>
-                                            ))}
-                                          </SelectContent>
-                                        </Select>
-                                      }
-                                    />
-                                  </SlotSettingsPanel>
-
-                                  <div
-                                    className={cn(
-                                      "grid gap-3",
-                                      isLinear ? "sm:grid-cols-1" : "sm:grid-cols-2",
-                                    )}
-                                  >
-                                    {dimensions.map((dimension) => (
-                                      <SlotSettingsPanel key={dimension}>
-                                        <SlotSettingsPanelHead
-                                          title={t(
-                                            `settings.company.packagingRacks.${
-                                              isLinear ? "slots" : dimension
-                                            }`,
-                                          )}
-                                          hint={t(
-                                            `settings.company.packagingRacks.${
-                                              isLinear ? "slots" : dimension
-                                            }Hint`,
-                                          )}
-                                        />
-                                        <div className="px-4 py-4">
-                                          <Input
-                                            type="number"
-                                            min={1}
-                                            max={26}
-                                            value={field.value[dimension]}
-                                            onChange={(e) =>
-                                              field.onChange({
-                                                ...field.value,
-                                                [dimension]: e.target.value,
-                                              })
-                                            }
-                                            className="h-11 w-28 text-base font-semibold tabular-nums"
-                                          />
-                                        </div>
-                                      </SlotSettingsPanel>
-                                    ))}
-                                  </div>
-
-                                  {codes.length > 0 ? (
-                                    <SlotSettingsPanel>
-                                      <SlotSettingsPanelHead
-                                        title={t(
-                                          "settings.company.packagingRacks.previewTitle",
-                                          { count: codes.length },
-                                        )}
-                                        hint={t(
-                                          "settings.company.packagingRacks.multiHint",
-                                        )}
-                                      />
-                                      <div className="overflow-x-auto px-4 py-4">
-                                        <div
-                                          className="inline-grid gap-1.5"
-                                          style={{
-                                            gridTemplateColumns: `repeat(${columns}, minmax(2.25rem, 1fr))`,
-                                          }}
-                                        >
-                                          {codes.map((code) => (
-                                            <SlotCodeChip
-                                              key={code}
-                                              code={code}
-                                            />
-                                          ))}
-                                        </div>
-                                      </div>
-                                    </SlotSettingsPanel>
-                                  ) : null}
-
-                                  <p className="text-xs leading-relaxed text-muted-foreground">
+                                  </span>
+                                  <p className="text-sm font-medium tracking-tight">
                                     {t(
-                                      "settings.company.packagingRacks.shrinkHint",
+                                      `settings.company.timingRules.groups.${group.key}`,
                                     )}
                                   </p>
-                                  {rackMap?.outside?.length ? (
-                                    <SlotOutsideCallout
-                                      message={t(
-                                        "settings.company.packagingRacks.outsideWarning",
-                                        {
-                                          slots: rackMap.outside
-                                            .map(
-                                              (slot) =>
-                                                `${slot.code} (${slot.itemCount})`,
-                                            )
-                                            .join(", "),
-                                        },
-                                      )}
-                                    />
-                                  ) : null}
-                                </>
-                              ) : null}
-                            </div>
-                          );
+                                </div>
+                                <div className="divide-y divide-border/50 dark:divide-white/10">
+                                  {group.fields.map((code) => (
+                                    <div
+                                      key={code}
+                                      className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                                    >
+                                      <div className="min-w-0 space-y-1">
+                                        <p className="text-sm font-medium leading-snug">
+                                          {t(
+                                            `settings.company.timingRules.fields.${code}.label`,
+                                          )}
+                                        </p>
+                                        <p className="text-xs leading-relaxed text-muted-foreground">
+                                          {t(
+                                            `settings.company.timingRules.fields.${code}.hint`,
+                                          )}
+                                        </p>
+                                      </div>
+                                      <div className="sm:w-44">
+                                        {HOUR_FIELDS.has(code) ? (
+                                          <Controller
+                                            control={companyForm.control}
+                                            name={`timingRules.${code}` as const}
+                                            render={({ field }) => (
+                                              <Select
+                                                value={field.value}
+                                                onValueChange={field.onChange}
+                                              >
+                                                <SelectTrigger className="w-full">
+                                                  <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                  {HOUR_OPTIONS.map((option) => (
+                                                    <SelectItem
+                                                      key={option.value}
+                                                      value={option.value}
+                                                    >
+                                                      {option.label}
+                                                    </SelectItem>
+                                                  ))}
+                                                </SelectContent>
+                                              </Select>
+                                            )}
+                                          />
+                                        ) : (
+                                          <div className="flex items-center gap-2">
+                                            <Input
+                                              type="number"
+                                              inputMode="numeric"
+                                              min={TIMING_LIMITS[code]?.min}
+                                              max={TIMING_LIMITS[code]?.max}
+                                              className="h-10 w-full font-semibold tabular-nums"
+                                              {...companyForm.register(
+                                                `timingRules.${code}` as const,
+                                              )}
+                                            />
+                                            <span className="whitespace-nowrap text-xs text-muted-foreground">
+                                              {t(
+                                                `settings.company.timingRules.fields.${code}.unit`,
+                                              )}
+                                            </span>
+                                          </div>
+                                        )}
+                                        {companyForm.formState.errors
+                                          .timingRules?.[code] ? (
+                                          <p className="mt-1.5 text-xs text-destructive">
+                                            {t(
+                                              "settings.company.timingRules.range",
+                                              TIMING_LIMITS[code] ?? {
+                                                min: 0,
+                                                max: 0,
+                                              },
+                                            )}
+                                          </p>
+                                        ) : null}
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </SlotSettingsPanel>
+                            );
+                          })}
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    {companyInfo?.workCalendar ? (
+                      <WorkCalendarCard
+                        value={
+                          companyForm.watch("workCalendar") ?? {
+                            workDays: companyInfo.workCalendar.workDays,
+                            holidays: companyInfo.workCalendar.holidays,
+                          }
+                        }
+                        onChange={(next) => {
+                          companyForm.setValue("workCalendar", next, {
+                            shouldDirty: true,
+                          });
+                          companyForm.setValue("workCalendarTouched", true);
                         }}
                       />
-                    </CardContent>
-                  </Card>
+                    ) : null}
 
-                  <LinearSlotsCard
-                    control={companyForm.control}
-                    name="warehouseLocations"
-                    icon={Warehouse}
-                    group="warehouseLocations"
-                    outside={warehouseMap?.outside}
-                    withExpress={false}
-                  />
+                    <Card>
+                      <SectionHeader
+                        icon={PhoneCall}
+                        title={t("settings.company.qualityCall.title")}
+                        description={t(
+                          "settings.company.qualityCall.description",
+                        )}
+                        action={
+                          <Controller
+                            control={companyForm.control}
+                            name="qualityCallEnabled"
+                            render={({ field }) => (
+                              <Switch
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                              />
+                            )}
+                          />
+                        }
+                      />
+                    </Card>
 
-                  <Card>
-                    <SectionHeader
-                      icon={Timer}
-                      title={t("settings.company.timingRules.title")}
-                      description={t(
-                        "settings.company.timingRules.description",
-                      )}
-                    />
-                    <CardContent>
-                      <div className="space-y-4">
-                        {TIMING_GROUPS.map((group) => {
-                          const GroupIcon =
-                            group.key === "promise"
-                              ? CalendarClock
-                              : group.key === "workshop"
-                                ? Sun
-                                : group.key === "reminders"
-                                  ? Bell
-                                  : Zap;
-                          return (
-                            <SlotSettingsPanel key={group.key}>
-                              <div className="flex items-center gap-2.5 border-b border-border/50 px-4 py-3 dark:border-white/10">
-                                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                                  <GroupIcon
-                                    className="size-4"
-                                    strokeWidth={1.75}
-                                  />
-                                </span>
-                                <p className="text-sm font-medium tracking-tight">
-                                  {t(
-                                    `settings.company.timingRules.groups.${group.key}`,
-                                  )}
-                                </p>
-                              </div>
-                              <div className="divide-y divide-border/50 dark:divide-white/10">
-                                {group.fields.map((code) => (
-                                  <div
-                                    key={code}
-                                    className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
-                                  >
+                    <Card>
+                      <SectionHeader
+                        icon={Coins}
+                        title={t("settings.company.waiver.title")}
+                        description={t("settings.company.waiver.description")}
+                      />
+                      <CardContent>
+                        <FormInput<CompanySettingsFormData>
+                          name="waiverCommentThreshold"
+                          label={t("settings.company.waiver.autoLimitLabel")}
+                          hint={t("settings.company.waiver.autoLimitHint")}
+                          money
+                        />
+                      </CardContent>
+                    </Card>
+                  </WorkRulesSection>
+
+                  <WorkRulesSection id="places">
+                    <Card>
+                      <SectionHeader
+                        icon={MapPin}
+                        title={t("settings.company.fieldRules.title")}
+                        description={t("settings.company.fieldRules.description")}
+                      />
+                      <CardContent>
+                        <Controller
+                          control={companyForm.control}
+                          name="fieldRules"
+                          render={({ field }) => (
+                            <div className="space-y-3">
+                              {LOCATION_FIELDS.map((code) => {
+                                const Icon = physicalLocationIcon(code);
+                                return (
+                                <div
+                                  key={code}
+                                  className="flex flex-col gap-3 rounded-xl border border-border/60 bg-muted/20 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                                >
+                                  <div className="flex min-w-0 items-start gap-3">
+                                    <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                                      <Icon className="size-4" strokeWidth={1.75} />
+                                    </div>
                                     <div className="min-w-0 space-y-1">
                                       <p className="text-sm font-medium leading-snug">
                                         {t(
-                                          `settings.company.timingRules.fields.${code}.label`,
+                                          `settings.company.fieldRules.fields.${code}.label`,
                                         )}
                                       </p>
                                       <p className="text-xs leading-relaxed text-muted-foreground">
                                         {t(
-                                          `settings.company.timingRules.fields.${code}.hint`,
+                                          `settings.company.fieldRules.fields.${code}.hint`,
                                         )}
                                       </p>
                                     </div>
-                                    <div className="sm:w-44">
-                                      {HOUR_FIELDS.has(code) ? (
-                                        <Controller
-                                          control={companyForm.control}
-                                          name={`timingRules.${code}` as const}
-                                          render={({ field }) => (
-                                            <Select
-                                              value={field.value}
-                                              onValueChange={field.onChange}
-                                            >
-                                              <SelectTrigger className="w-full">
-                                                <SelectValue />
-                                              </SelectTrigger>
-                                              <SelectContent>
-                                                {HOUR_OPTIONS.map((option) => (
-                                                  <SelectItem
-                                                    key={option.value}
-                                                    value={option.value}
-                                                  >
-                                                    {option.label}
-                                                  </SelectItem>
-                                                ))}
-                                              </SelectContent>
-                                            </Select>
-                                          )}
-                                        />
-                                      ) : (
-                                        <div className="flex items-center gap-2">
-                                          <Input
-                                            type="number"
-                                            inputMode="numeric"
-                                            min={TIMING_LIMITS[code]?.min}
-                                            max={TIMING_LIMITS[code]?.max}
-                                            className="h-10 w-full font-semibold tabular-nums"
-                                            {...companyForm.register(
-                                              `timingRules.${code}` as const,
-                                            )}
-                                          />
-                                          <span className="whitespace-nowrap text-xs text-muted-foreground">
-                                            {t(
-                                              `settings.company.timingRules.fields.${code}.unit`,
-                                            )}
-                                          </span>
-                                        </div>
-                                      )}
-                                      {companyForm.formState.errors
-                                        .timingRules?.[code] ? (
-                                        <p className="mt-1.5 text-xs text-destructive">
-                                          {t(
-                                            "settings.company.timingRules.range",
-                                            TIMING_LIMITS[code] ?? {
-                                              min: 0,
-                                              max: 0,
-                                            },
-                                          )}
-                                        </p>
-                                      ) : null}
-                                    </div>
                                   </div>
-                                ))}
-                              </div>
-                            </SlotSettingsPanel>
-                          );
-                        })}
-                      </div>
-                    </CardContent>
-                  </Card>
-
-                  <Card>
-                    <SectionHeader
-                      icon={PhoneCall}
-                      title={t("settings.company.qualityCall.title")}
-                      description={t(
-                        "settings.company.qualityCall.description",
-                      )}
-                      action={
-                        <Controller
-                          control={companyForm.control}
-                          name="qualityCallEnabled"
-                          render={({ field }) => (
-                            <Switch
-                              checked={field.value}
-                              onCheckedChange={field.onChange}
-                            />
+                                  <Select
+                                    value={field.value[code]}
+                                    onValueChange={(mode) =>
+                                      field.onChange({
+                                        ...field.value,
+                                        [code]: mode as FieldMode,
+                                      })
+                                    }
+                                  >
+                                    <SelectTrigger className="w-full sm:w-44">
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {(
+                                        ["off", "optional", "required"] as const
+                                      ).map((mode) => (
+                                        <SelectItem key={mode} value={mode}>
+                                          {t(
+                                            `settings.company.fieldRules.modes.${mode}`,
+                                          )}
+                                        </SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+                                );
+                              })}
+                            </div>
                           )}
                         />
-                      }
-                    />
-                  </Card>
+                      </CardContent>
+                    </Card>
 
-                  {/* Buyurtmalarni haydovchilarga taqsimlash — o'z saqlashi bilan. */}
-                  <DispatchSettingsCard />
-
-                  {/*
-                  «Yo'l» tugmasi — tashqi ilovaga havola, Cleanet ichidagi
-                  xarita emas. Haydovchi kartalari, mijozlar xaritasi va
-                  botdan kelgan so'rovlar shu sozlamaga qaraydi.
-                */}
-                  <Card>
-                    <SectionHeader
-                      icon={Navigation}
-                      title={t("settings.company.navigationApp.title")}
-                      description={t(
-                        "settings.company.navigationApp.description",
-                      )}
+                    {/*
+                      Oqim tartibi: sex → quritish → qadoqlash → ombor.
+                      Sex/quritish/ombor — chiziqli model (LinearSlotsCard).
+                    */}
+                    <LinearSlotsCard
+                      control={companyForm.control}
+                      name="intakeLocations"
+                      icon={MapPin}
+                      group="intakeLocations"
+                      outside={intakeMap?.outside}
                     />
-                    <CardContent>
-                      <Controller
-                        control={companyForm.control}
-                        name="navigationApp"
-                        render={({ field }) => (
-                          <div role="radiogroup" className="space-y-2">
-                            {NAVIGATION_APPS.map((app) => (
-                              <ChoiceRow
-                                key={app}
-                                checked={(field.value ?? "yandex") === app}
-                                title={t(
-                                  `settings.company.navigationApp.${app}`,
-                                )}
-                                hint={t(
-                                  `settings.company.navigationApp.${app}Hint`,
-                                )}
-                                onSelect={() => field.onChange(app)}
-                              />
-                            ))}
-                          </div>
+
+                    <LinearSlotsCard
+                      control={companyForm.control}
+                      name="dryingLocations"
+                      icon={Sun}
+                      group="dryingLocations"
+                      outside={dryingMap?.outside}
+                    />
+
+                    {/*
+                      QADOQLASH JAVONI — katak to'r. O'chirilgan holatda javon
+                      raqami erkin matn bo'lib qoladi (bugungi xatti-harakat),
+                      shuning uchun to'r alohida yoqiladi.
+                    */}
+                    <Card>
+                      <SectionHeader
+                        icon={Archive}
+                        title={t("settings.company.packagingRacks.title")}
+                        description={t(
+                          "settings.company.packagingRacks.description",
                         )}
                       />
-                    </CardContent>
-                  </Card>
+                      <CardContent>
+                        <Controller
+                          control={companyForm.control}
+                          name="packagingRacks"
+                          render={({ field }) => {
+                            const mode = field.value.mode;
+                            const isLinear = mode === "linear";
+                            const rows = Number(field.value.rows) || 0;
+                            // Chiziqli javonda ustun yo'q — namuna ham,
+                            // saqlanadigan qiymat ham 1 ustundan iborat.
+                            const columns = isLinear
+                              ? 1
+                              : Number(field.value.columns) || 0;
+                            const codes = field.value.enabled
+                              ? slotCodes({ mode, rows, columns })
+                              : [];
+                            // Matritsada ikkita o'lcham, chiziqlida bitta
+                            // («joylar soni») so'raladi.
+                            const dimensions = isLinear
+                              ? (["rows"] as const)
+                              : (["rows", "columns"] as const);
+                            return (
+                              <div className="space-y-4">
+                                <SlotSettingsPanel>
+                                  <SlotSettingsPanelHead
+                                    title={t(
+                                      "settings.company.packagingRacks.enabled",
+                                    )}
+                                    hint={t(
+                                      "settings.company.packagingRacks.enabledHint",
+                                    )}
+                                    trailing={
+                                      <Switch
+                                        checked={field.value.enabled}
+                                        onCheckedChange={(enabled) =>
+                                          field.onChange({
+                                            ...field.value,
+                                            enabled,
+                                          })
+                                        }
+                                      />
+                                    }
+                                  />
+                                </SlotSettingsPanel>
+                                {field.value.enabled ? (
+                                  <>
+                                    <SlotSettingsPanel>
+                                      <SlotSettingsPanelHead
+                                        title={t(
+                                          "settings.company.packagingRacks.mode",
+                                        )}
+                                        hint={t(
+                                          `settings.company.packagingRacks.modes.${mode}Hint`,
+                                        )}
+                                        trailing={
+                                          <Select
+                                            value={mode}
+                                            onValueChange={(next) =>
+                                              field.onChange({
+                                                ...field.value,
+                                                mode: next as SlotLayoutMode,
+                                              })
+                                            }
+                                          >
+                                            <SelectTrigger className="w-full sm:w-56">
+                                              <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                              {(
+                                                ["grid", "linear"] as const
+                                              ).map((option) => (
+                                                <SelectItem
+                                                  key={option}
+                                                  value={option}
+                                                >
+                                                  {t(
+                                                    `settings.company.packagingRacks.modes.${option}`,
+                                                  )}
+                                                </SelectItem>
+                                              ))}
+                                            </SelectContent>
+                                          </Select>
+                                        }
+                                      />
+                                    </SlotSettingsPanel>
+                                    <div
+                                      className={cn(
+                                        "grid gap-3",
+                                        isLinear ? "sm:grid-cols-1" : "sm:grid-cols-2",
+                                      )}
+                                    >
+                                      {dimensions.map((dimension) => (
+                                        <SlotSettingsPanel key={dimension}>
+                                          <SlotSettingsPanelHead
+                                            title={t(
+                                              `settings.company.packagingRacks.${
+                                                isLinear ? "slots" : dimension
+                                              }`,
+                                            )}
+                                            hint={t(
+                                              `settings.company.packagingRacks.${
+                                                isLinear ? "slots" : dimension
+                                              }Hint`,
+                                            )}
+                                          />
+                                          <div className="px-4 py-4">
+                                            <Input
+                                              type="number"
+                                              min={1}
+                                              max={26}
+                                              value={field.value[dimension]}
+                                              onChange={(e) =>
+                                                field.onChange({
+                                                  ...field.value,
+                                                  [dimension]: e.target.value,
+                                                })
+                                              }
+                                              className="h-11 w-28 text-base font-semibold tabular-nums"
+                                            />
+                                          </div>
+                                        </SlotSettingsPanel>
+                                      ))}
+                                    </div>
+                                    {codes.length > 0 ? (
+                                      <SlotSettingsPanel>
+                                        <SlotSettingsPanelHead
+                                          title={t(
+                                            "settings.company.packagingRacks.previewTitle",
+                                            { count: codes.length },
+                                          )}
+                                          hint={t(
+                                            "settings.company.packagingRacks.multiHint",
+                                          )}
+                                        />
+                                        <div className="overflow-x-auto px-4 py-4">
+                                          <div
+                                            className="inline-grid gap-1.5"
+                                            style={{
+                                              gridTemplateColumns: `repeat(${columns}, minmax(2.25rem, 1fr))`,
+                                            }}
+                                          >
+                                            {codes.map((code) => (
+                                              <SlotCodeChip
+                                                key={code}
+                                                code={code}
+                                              />
+                                            ))}
+                                          </div>
+                                        </div>
+                                      </SlotSettingsPanel>
+                                    ) : null}
+                                    <p className="text-xs leading-relaxed text-muted-foreground">
+                                      {t(
+                                        "settings.company.packagingRacks.shrinkHint",
+                                      )}
+                                    </p>
+                                    {rackMap?.outside?.length ? (
+                                      <SlotOutsideCallout
+                                        message={t(
+                                          "settings.company.packagingRacks.outsideWarning",
+                                          {
+                                            slots: rackMap.outside
+                                              .map(
+                                                (slot) =>
+                                                  `${slot.code} (${slot.itemCount})`,
+                                              )
+                                              .join(", "),
+                                          },
+                                        )}
+                                      />
+                                    ) : null}
+                                  </>
+                                ) : null}
+                              </div>
+                            );
+                          }}
+                        />
+                      </CardContent>
+                    </Card>
 
-                  <Card>
-                    <SectionHeader
-                      icon={Coins}
-                      title={t("settings.company.waiver.title")}
-                      description={t("settings.company.waiver.description")}
+                    <LinearSlotsCard
+                      control={companyForm.control}
+                      name="warehouseLocations"
+                      icon={Warehouse}
+                      group="warehouseLocations"
+                      outside={warehouseMap?.outside}
+                      withExpress={false}
                     />
-                    <CardContent>
-                      <FormInput<CompanySettingsFormData>
-                        name="waiverCommentThreshold"
-                        label={t("settings.company.waiver.autoLimitLabel")}
-                        hint={t("settings.company.waiver.autoLimitHint")}
-                        money
-                      />
-                    </CardContent>
-                  </Card>
+                  </WorkRulesSection>
 
-                  <Button type="submit" disabled={isLoading}>
-                    {isLoading
-                      ? t("common.actions.saving")
-                      : t("settings.company.workRulesSubmit")}
-                  </Button>
+                  <WorkRulesSection id="control">
+                    <Card>
+                      <SectionHeader
+                        icon={QrCode}
+                        title={t("settings.company.itemLabels.title")}
+                        description={t("settings.company.itemLabels.description")}
+                        action={
+                          <Controller
+                            control={companyForm.control}
+                            name="itemLabelsEnabled"
+                            render={({ field }) => (
+                              <Switch
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                              />
+                            )}
+                          />
+                        }
+                      >
+                        <LabelPreviewButton />
+                      </SectionHeader>
+                      {companyForm.watch("itemLabelsEnabled") ? (
+                        <CardContent className="space-y-5">
+                          <Controller
+                            control={companyForm.control}
+                            name="itemLabelBadLimit"
+                            render={({ field }) => (
+                              <div className="space-y-3">
+                                <div className="flex items-start justify-between gap-4">
+                                  <div>
+                                    <p className="text-sm font-medium">
+                                      {t("settings.company.itemLabels.lockTitle")}
+                                    </p>
+                                    <p className="text-sm text-muted-foreground">
+                                      {t("settings.company.itemLabels.lockHint")}
+                                    </p>
+                                  </div>
+                                  <Switch
+                                    checked={field.value > 0}
+                                    onCheckedChange={(on) => field.onChange(on ? 10 : 0)}
+                                  />
+                                </div>
+                                {field.value > 0 ? (
+                                  <div className="grid gap-3 sm:grid-cols-2">
+                                    <div className="space-y-1.5">
+                                      <Label htmlFor="label-bad-limit">
+                                        {t("settings.company.itemLabels.lockLimit")}
+                                      </Label>
+                                      <Input
+                                        id="label-bad-limit"
+                                        type="number"
+                                        min={1}
+                                        max={100}
+                                        value={field.value}
+                                        onChange={(e) =>
+                                          field.onChange(
+                                            Math.min(100, Math.max(1, Number(e.target.value) || 1)),
+                                          )
+                                        }
+                                      />
+                                    </div>
+                                    <Controller
+                                      control={companyForm.control}
+                                      name="itemLabelBadWindowMinutes"
+                                      render={({ field: minutes }) => (
+                                        <div className="space-y-1.5">
+                                          <Label htmlFor="label-bad-window">
+                                            {t("settings.company.itemLabels.lockMinutes")}
+                                          </Label>
+                                          <Input
+                                            id="label-bad-window"
+                                            type="number"
+                                            min={1}
+                                            max={1440}
+                                            value={minutes.value}
+                                            onChange={(e) =>
+                                              minutes.onChange(
+                                                Math.min(1440, Math.max(1, Number(e.target.value) || 1)),
+                                              )
+                                            }
+                                          />
+                                        </div>
+                                      )}
+                                    />
+                                  </div>
+                                ) : null}
+                              </div>
+                            )}
+                          />
+                        </CardContent>
+                      ) : null}
+                    </Card>
+
+                    <Card>
+                      <SectionHeader
+                        icon={FileSignature}
+                        title={t("settings.company.pickupContract.title")}
+                        description={t("settings.company.pickupContract.description")}
+                        action={
+                          <Controller
+                            control={companyForm.control}
+                            name="pickupContractRequired"
+                            render={({ field }) => (
+                              <Switch
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                              />
+                            )}
+                          />
+                        }
+                      />
+                    </Card>
+
+                    <Card>
+                      <SectionHeader
+                        icon={BookMarked}
+                        title={t("settings.company.internalRules.title")}
+                        description={t(
+                          "settings.company.internalRules.description",
+                        )}
+                        action={
+                          <Controller
+                            control={companyForm.control}
+                            name="internalRulesEnabled"
+                            render={({ field }) => (
+                              <Switch
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                              />
+                            )}
+                          />
+                        }
+                      />
+                    </Card>
+                  </WorkRulesSection>
+
+                  <WorkRulesSection id="logistics">
+                    {/* Buyurtmalarni haydovchilarga taqsimlash — umumiy saqlash bilan. */}
+                    <Controller
+                      control={companyForm.control}
+                      name="dispatchRules"
+                      render={({ field }) => (
+                        <DispatchSettingsCard
+                          value={field.value}
+                          onChange={field.onChange}
+                        />
+                      )}
+                    />
+
+                    {/*
+                    «Yo'l» tugmasi — tashqi ilovaga havola, Cleanet ichidagi
+                    xarita emas. Haydovchi kartalari, mijozlar xaritasi va
+                    botdan kelgan so'rovlar shu sozlamaga qaraydi.
+                  */}
+                    <Card>
+                      <SectionHeader
+                        icon={Navigation}
+                        title={t("settings.company.navigationApp.title")}
+                        description={t(
+                          "settings.company.navigationApp.description",
+                        )}
+                      />
+                      <CardContent>
+                        <Controller
+                          control={companyForm.control}
+                          name="navigationApp"
+                          render={({ field }) => (
+                            <div role="radiogroup" className="space-y-2">
+                              {NAVIGATION_APPS.map((app) => (
+                                <ChoiceRow
+                                  key={app}
+                                  checked={(field.value ?? "yandex") === app}
+                                  title={t(
+                                    `settings.company.navigationApp.${app}`,
+                                  )}
+                                  hint={t(
+                                    `settings.company.navigationApp.${app}Hint`,
+                                  )}
+                                  onSelect={() => field.onChange(app)}
+                                />
+                              ))}
+                            </div>
+                          )}
+                        />
+                      </CardContent>
+                    </Card>
+
+                    {/* Xizmat hududi — xodimni to'smaydi, faqat aytadi. */}
+                    <Controller
+                      control={companyForm.control}
+                      name="serviceArea"
+                      render={({ field }) => (
+                        <ServiceAreaCard
+                          value={field.value}
+                          onChange={field.onChange}
+                          hasWorkshopPoint={Boolean(companyInfo?.workshopLocation)}
+                        />
+                      )}
+                    />
+
+                    <VehicleRulesCard />
+                  </WorkRulesSection>
+
+                  {/* Sahifa uzun — «Saqlash» eng pastda ko'rinmay qolardi.
+                      Panel o'zgarish bo'lsa ekran pastida yopishib turadi. */}
+                  {companyForm.formState.isDirty && (
+                    <UnsavedChangesBar
+                      saving={isLoading}
+                      onCancel={() => companyForm.reset()}
+                    />
+                  )}
                 </form>
               </Form>
             </TabsContent>

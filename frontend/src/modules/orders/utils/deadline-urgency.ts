@@ -3,13 +3,15 @@
  * Backend `deadline-urgency.util.ts` bilan bir xil qoida (Tashkent kuni).
  */
 
+import { timeWindowDeadline, type TimeWindowKind } from './time-window';
+
 const BUSINESS_OFFSET_MS = 5 * 60 * 60 * 1000;
 
 export type DeadlineUrgency = 'overdue' | 'today' | 'upcoming' | null;
 /**
  * Muddat qayerdan keldi:
  * - `delivery` — rejalashtirilgan yetkazish,
- * - `promise` — mijozga berilgan topshirish muddati (sex oqimi),
+ * - `promise` — tayyor bo'lish muddati (sex oqimi, `promisedAt`),
  * - `visit`   — joyida yuvish TASHRIFI (u yerda topshirish degan bosqich yo'q).
  */
 export type DeadlineSource = 'delivery' | 'promise' | 'visit';
@@ -40,29 +42,75 @@ function toDate(value: Date | string | null | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-/** Yetkazish rejasi yoki va’da — qaysi yaqinroq / mavjud. */
+/** Kelishilgan yetkazish oralig'i — kechikish OXIRIDAN (`time-window.ts`). */
+type DeliveryWindowInput = {
+  deliveryScheduledAt?: Date | string | null;
+  deliveryWindowEnd?: Date | string | null;
+  deliveryWindowKind?: TimeWindowKind | null;
+};
+
+function deliveryDeadline(o: DeliveryWindowInput): Date | null {
+  const at = toDate(o.deliveryScheduledAt);
+  if (!at) return null;
+  const end = toDate(o.deliveryWindowEnd);
+  return timeWindowDeadline({
+    at: at.toISOString(),
+    end: end ? end.toISOString() : null,
+    kind: o.deliveryWindowKind ?? 'exact',
+  });
+}
+
+/** Qadoqlangan va undan keyingi bosqichlar (backend `READY_ITEM_STATUSES`). */
+const READY_STATUSES = [
+  'packaged',
+  'pending_storage',
+  'in_storage',
+  'ready_for_delivery',
+  'out_for_delivery',
+  'completed',
+];
+
+/**
+ * Buyurtma TAYYORMI. Asosiy manba — `readyAt` (backend `order-ready.util.ts`).
+ * Javobda maydon umuman yo'q bo'lsa (eski / ixcham karta) — holatdan.
+ */
+export function isOrderReady(o: {
+  readyAt?: Date | string | null;
+  status?: string | null;
+}): boolean {
+  if (o.readyAt !== undefined) return Boolean(toDate(o.readyAt));
+  return READY_STATUSES.includes(o.status ?? '');
+}
+
+/**
+ * Sex buyurtmasining AMALDAGI muddati — backend `effectiveDeadline` va
+ * `effectiveDeadlineSql` bilan BIR XIL qoida:
+ *  • hali tayyor emas — tayyor bo'lish muddati (yetkazish rejasi erta
+ *    bo'lsa — u);
+ *  • tayyor — tayyor bo'lish muddati BAJARILGAN, faqat kelishilgan yetkazish
+ *    oralig'ining oxiri; reja yo'q bo'lsa muddat yo'q (gilam mijozni
+ *    kutmoqda — bu kechikish emas).
+ */
 export function resolveEffectiveDeadline(
-  deliveryScheduledAt?: Date | string | null,
-  promisedAt?: Date | string | null,
+  order: DeliveryWindowInput & {
+    promisedAt?: Date | string | null;
+    readyAt?: Date | string | null;
+    status?: string | null;
+  },
 ): { at: Date | null; source: DeadlineSource | null } {
-  const delivery = toDate(deliveryScheduledAt);
-  const promised = toDate(promisedAt);
+  const delivery = deliveryDeadline(order);
+  if (isOrderReady(order)) {
+    return delivery ? { at: delivery, source: 'delivery' } : { at: null, source: null };
+  }
+  const promised = toDate(order.promisedAt);
   if (delivery && promised) {
-    if (delivery.getTime() <= promised.getTime()) {
-      return { at: delivery, source: 'delivery' };
-    }
-    return { at: promised, source: 'promise' };
+    return delivery.getTime() <= promised.getTime()
+      ? { at: delivery, source: 'delivery' }
+      : { at: promised, source: 'promise' };
   }
   if (delivery) return { at: delivery, source: 'delivery' };
   if (promised) return { at: promised, source: 'promise' };
   return { at: null, source: null };
-}
-
-export function effectiveDeadline(
-  deliveryScheduledAt?: Date | string | null,
-  promisedAt?: Date | string | null,
-): Date | null {
-  return resolveEffectiveDeadline(deliveryScheduledAt, promisedAt).at;
 }
 
 export function deadlineUrgencyOf(
@@ -78,21 +126,23 @@ export function deadlineUrgencyOf(
 }
 
 export function orderDeadlineUrgency(
-  order: {
-    deliveryScheduledAt?: string | Date | null;
+  order: DeliveryWindowInput & {
     promisedAt?: string | Date | null;
+    readyAt?: string | Date | null;
+    status?: string | null;
   },
   now = new Date(),
 ): DeadlineUrgency {
-  return deadlineUrgencyOf(
-    effectiveDeadline(order.deliveryScheduledAt, order.promisedAt),
-    now,
-  );
+  return deadlineUrgencyOf(resolveEffectiveDeadline(order).at, now);
 }
 
 export type DeadlineOrderInput = {
   deliveryScheduledAt?: string | Date | null;
+  deliveryWindowEnd?: string | Date | null;
+  deliveryWindowKind?: TimeWindowKind | null;
   promisedAt?: string | Date | null;
+  /** Buyurtma tayyor bo'lgan payt — tayyor bo'lish muddati shu bilan o'lchanadi. */
+  readyAt?: string | Date | null;
   status?: string | null;
   deliveredAt?: string | Date | null;
   completedAt?: string | Date | null;
@@ -155,25 +205,39 @@ export function resolveOrderDeadline(
     };
   }
 
-  const { at, source } = resolveEffectiveDeadline(
-    order.deliveryScheduledAt,
-    order.promisedAt,
-  );
-  if (!at) {
+  if (order.status === 'completed') {
+    // Yopilgan buyurtma: tayyor bo'lish muddati bo'lsa — TAYYOR bo'lgan
+    // payt bilan (topshirish emas: mijoz tanlagan kech sana sexning
+    // kechikishi emas). Eski javobda `readyAt` yo'q — yopilish vaqti.
+    const promised = toDate(order.promisedAt);
+    const closedAt = toDate(order.deliveredAt) ?? toDate(order.completedAt);
+    if (promised) {
+      const readyAt =
+        order.readyAt !== undefined ? toDate(order.readyAt) : closedAt;
+      if (!readyAt) return { urgency: null, source: null, closedOutcome: null };
+      return {
+        urgency: null,
+        source: 'promise',
+        closedOutcome:
+          readyAt.getTime() > promised.getTime() ? 'late' : 'on_time',
+      };
+    }
+    const delivery = deliveryDeadline(order);
+    if (delivery && closedAt) {
+      return {
+        urgency: null,
+        source: 'delivery',
+        closedOutcome:
+          closedAt.getTime() > delivery.getTime() ? 'late' : 'on_time',
+      };
+    }
     return { urgency: null, source: null, closedOutcome: null };
   }
 
-  if (order.status === 'completed') {
-    const closedAt = toDate(order.deliveredAt) ?? toDate(order.completedAt);
-    if (closedAt) {
-      return {
-        urgency: null,
-        source,
-        closedOutcome: closedAt.getTime() > at.getTime() ? 'late' : 'on_time',
-      };
-    }
+  const { at, source } = resolveEffectiveDeadline(order);
+  if (!at) {
+    return { urgency: null, source: null, closedOutcome: null };
   }
-
   return {
     urgency: deadlineUrgencyOf(at, now),
     source,

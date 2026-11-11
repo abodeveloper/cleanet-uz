@@ -12,6 +12,7 @@ export type {
   LogisticsAttentionItem,
   LogisticsDemand,
 } from './api/operations.api';
+export type { LogisticsFailedVisit } from './api/operations.api';
 export {
   attentionActions,
   attentionCardNote,
@@ -20,6 +21,7 @@ export {
   canMoveTo,
   attentionText,
   demandText,
+  driverDutyPending,
   driverPresenceLabel,
   driverNow,
   driverRoute,

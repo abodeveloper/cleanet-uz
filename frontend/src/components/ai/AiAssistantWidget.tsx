@@ -41,6 +41,7 @@ import { AssistantDictationComposer } from "@/components/ai/AssistantDictationCo
 import { MobileBottomSheet } from "@/components/common/MobileBottomSheet";
 import { Button } from "@/components/ui/button";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useHideOnScroll } from "@/hooks/useHideOnScroll";
 import { cn } from "@/lib/utils";
 import { appToast } from "@/lib/app-toast";
 
@@ -76,6 +77,7 @@ export function AiAssistantWidget() {
   const { pathname } = useLocation();
   const isMobile = useMediaQuery("(max-width: 1023px)");
   const open = useAssistantUiStore((s) => s.open);
+  const fabHidden = useHideOnScroll(isMobile && !open);
   const expanded = useAssistantUiStore((s) => s.expanded);
   const toggleExpanded = useAssistantUiStore((s) => s.toggleExpanded);
   const draftTick = useAssistantUiStore((s) => s.draftTick);
@@ -234,6 +236,7 @@ export function AiAssistantWidget() {
           orderRequests,
           vehicles: true,
           logisticsMap: true,
+          logisticsPages: true,
         }),
       });
       appendMessage({
@@ -536,10 +539,19 @@ export function AiAssistantWidget() {
           onClick={() => (open ? closeChat() : openChat())}
           className={cn(
             "fixed z-40 flex size-12 items-center justify-center rounded-full",
-            "bg-primary text-primary-foreground shadow-lg transition-transform",
+            "bg-primary text-primary-foreground shadow-lg",
             "hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             "bottom-[calc(6rem+env(safe-area-inset-bottom))] right-6 lg:bottom-10 lg:right-10",
+            // Telefonda pastga aylantirganda yashirinadi: aks holda kartadagi
+            // tugma va chiplarni yopib turardi (foydalanuvchi ko'rsatgan).
+            // JOYIDA kichrayib so'nadi — pastga sirpanish (translate-y)
+            // ekran pastidagi kontent ustidan «tushib ketayotgandek»
+            // g'alati ko'rinardi.
+            "transition-[transform,opacity] duration-150 ease-out",
+            fabHidden && "pointer-events-none scale-75 opacity-0",
           )}
+          aria-hidden={fabHidden || undefined}
+          tabIndex={fabHidden ? -1 : undefined}
           aria-label={open ? t("assistant.close") : t("assistant.open")}
         >
           {open ? <X className="size-5" /> : <Sparkles className="size-5" />}

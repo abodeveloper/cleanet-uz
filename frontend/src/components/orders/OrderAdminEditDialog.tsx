@@ -15,6 +15,9 @@ import { hasOrderPercentOrAmountDiscount, hasServicePriceOverrides, resolveOrder
 import { toDatetimeLocalValue } from '@/lib/format-date';
 import { OrderDiscountSection } from '@/pages/orders/OrderDiscountSection';
 import { useTranslation } from '@/i18n';
+import { InfoCallout } from '@/components/common';
+import { useOrderFormData } from '@/modules/orders';
+import { isPromiseDayOff } from '@/modules/orders/utils/promise-preview';
 import { TimeWindowField } from '@/components/orders/TimeWindowField';
 import {
   orderTimeWindow,
@@ -113,6 +116,15 @@ export function OrderAdminEditDialog({
   const orderType = useWatch({ control: form.control, name: 'orderType' });
   const pickupWindow = useWatch({ control: form.control, name: 'pickupWindow' });
   const isOnSite = order.fulfillmentMode === 'on_site';
+  const promisedAtValue = useWatch({ control: form.control, name: 'promisedAt' });
+  const { data: orderFormData } = useOrderFormData();
+  // Taqiq emas — mijoz bilan bayram kuniga ham kelishish mumkin.
+  const promiseDayOff =
+    section === 'schedule' &&
+    !isOnSite &&
+    Boolean(promisedAtValue) &&
+    promisedAtValue !== toDatetimeLocalValue(order.promisedAt) &&
+    isPromiseDayOff(promisedAtValue, orderFormData?.promiseRules);
 
   const onSubmit = async (data: UpdateOrderAdminFormData) => {
     if (!section) return;
@@ -198,6 +210,11 @@ export function OrderAdminEditDialog({
                 : 'createOrder.fields.promisedAtAutoHint',
             )}
           />
+          {promiseDayOff ? (
+            <InfoCallout tone="warning">
+              {t('createOrder.fields.promisedAtDayOff')}
+            </InfoCallout>
+          ) : null}
         </>
       ) : null}
 

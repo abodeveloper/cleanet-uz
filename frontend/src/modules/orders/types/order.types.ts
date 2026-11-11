@@ -22,7 +22,9 @@ export interface Order {
    * `fulfillmentMode` bo'yicha ajratadi).
    */
   promisedAt?: string | null;
-  /** Rejalashtirilgan yetkazish — muddat badge'i va'da bilan solishtiradi. */
+  /** Buyurtma tayyor (qadoqlangan) bo'lgan payt — tayyor bo'lish muddati shu bilan o'lchanadi. */
+  readyAt?: string | null;
+  /** Rejalashtirilgan yetkazish — tayyor buyurtmada muddat shundan. */
   deliveryScheduledAt?: string | null;
   deliveryWindowEnd?: string | null;
   deliveryWindowKind?: TimeWindowKind | null;
@@ -162,6 +164,8 @@ export interface DriverTask {
   urgentReason?: string | null;
   /** Mijozga berilgan va'da muddati — badge va navbat uchun. */
   promisedAt?: string | null;
+  /** Buyurtma tayyor bo'lgan payt — tayyor bo'lish muddati bajarilgan. */
+  readyAt?: string | null;
   /**
    * Haydovchi sexga qaytardi, sex hali TASDIQLAMADI. Gilam mashinada
    * bo'lishi mumkin, shuning uchun vazifa haydovchida turadi va u bekor
@@ -277,6 +281,10 @@ export interface DriverTask {
     addressDetails?: string | null;
     locationLat?: string | null;
     locationLng?: string | null;
+    /** Nuqta manbasi (`modules/customers/pin-source.ts`). */
+    locationSource?: string | null;
+    /** Nuqta qidiruvdan olingan — taxminiy (ko'cha/mahalla o'rtasi). */
+    locationApprox?: boolean;
     /** Shu buyurtma manzili kartadan farq qiladi — pin buyurtmaga yoziladi. */
     serviceAddressOverride?: boolean;
   } | null;
@@ -456,6 +464,24 @@ export interface ItemWorkLogEntry {
 }
 
 /** Buyumning to'liq ma'lumoti va tarixi (admin buyum sahifasi uchun). */
+/** Buyum turgan joyni aniqlash uchun buyurtma maydonlari. */
+export interface ItemWhereaboutsOrder {
+  fulfillmentMode: 'workshop' | 'on_site';
+  pickupMode: 'driver' | 'customer' | null;
+  deliveryMode: 'driver' | 'customer' | null;
+  pickupInVanAt: string | null;
+  pickedUpAt: string | null;
+  workshopReleasedAt: string | null;
+  storedAt: string | null;
+  warehouseLocation: string | null;
+  deliveredAt: string | null;
+  completedAt: string | null;
+  returnHandedAt: string | null;
+  driverName: string | null;
+  deliveryDriverName: string | null;
+  onSiteWasherName: string | null;
+}
+
 export interface ItemDetail {
   id: string;
   shortId: string;
@@ -477,6 +503,8 @@ export interface ItemDetail {
   dryingLocation?: string | null;
   /** Buyurtmaning sexdagi joyi. */
   intakeLocation?: string | null;
+  /** «Buyum hozir qayerda» uchun buyurtma maydonlari (`item-whereabouts.ts`). */
+  whereabouts?: ItemWhereaboutsOrder | null;
   /** Yo'qolgan buyum tafsilotlari (`itemStatus === 'lost'` bo'lganda). */
   lostReason?: string | null;
   lostFromStatus?: string | null;
@@ -547,6 +575,8 @@ export interface OperatorReadyOrder {
   isUrgent: boolean;
   urgentReason?: string | null;
   promisedAt?: string | null;
+  /** Buyurtma tayyor bo'lgan payt — tayyor bo'lish muddati bajarilgan. */
+  readyAt?: string | null;
   totalAmount: string;
   subtotalAmount?: string;
   discountType?: string;
@@ -625,6 +655,8 @@ export interface IntakeCounts {
   pickup: number;
   rework: number;
   returned: number;
+  /** Mijozga chiqib qaytganlar: `rework` + `returned`. */
+  cameBack: number;
   /** Mijoz o‘zi olib kelishi kutilayotganlar. */
   customer: number;
 }
@@ -638,6 +670,8 @@ export interface IntakeOrder {
   /** Shoshilinch sababi — xodim nima uchun shoshilayotganini ko'radi. */
   urgentReason?: string | null;
   promisedAt?: string | null;
+  /** Buyurtma tayyor bo'lgan payt — tayyor bo'lish muddati bajarilgan. */
+  readyAt?: string | null;
   /** Mijoz kutilayotganda 'customer'; haydovchi keltirganda odatda 'driver'. */
   pickupMode?: 'driver' | 'customer' | null;
   intakeReason: 'pickup' | 'rework' | 'not_accepted' | null;
@@ -735,6 +769,8 @@ export interface WarehouseOrder {
   /** Shoshilinch sababi — xodim nima uchun shoshilayotganini ko'radi. */
   urgentReason?: string | null;
   promisedAt?: string | null;
+  /** Buyurtma tayyor bo'lgan payt — tayyor bo'lish muddati bajarilgan. */
+  readyAt?: string | null;
   /** Mijoz bilan kelishilgan yetkazish vaqti — taxminiy sanadan ustun. */
   deliveryScheduledAt?: string | null;
   deliveryWindowEnd?: string | null;
@@ -878,8 +914,12 @@ export interface OpsQueueCounts {
   express: number;
   /** Kechikkan (yopilmagan + muddat o'tgan) — tez-filtr chipi. */
   overdue: number;
-  /** Sexga qabul kutayotgan buyurtmalar (PENDING_INTAKE). */
+  /** Sexga qabul kutayotgan buyurtmalar (PENDING_INTAKE), qaytganlarsiz. */
   intake: number;
+  /** Yetkazishdan qaytgan, qabul kutayotganlar. Ruxsatsizda kelmaydi. */
+  returned?: number;
+  /** Mijoz topilmagan, hal qilinmagan olib kelishlar. */
+  failedVisits?: number;
   /** Yetkazishi rejalashtirilmagan tayyor buyurtmalar (PACKAGED). */
   ready: number;
   /** Rejalashtirilgan, lekin muddati o'tgan yetkazishlar. */
@@ -943,6 +983,8 @@ export interface TasksSummary {
   /** Haydovchi kassaga topshirishi kerak bo'lgan naqd jami. */
   pendingCashAmount?: string;
   driverStages?: DriverTaskStagesSummary;
+  /** Boshqa haydovchilardagi bugungi buyurtmalar soni (faqat son). */
+  otherDriversToday?: number;
   /**
    * Haydovchi hozir yo'lda turgan manzil (bir vaqtda bitta). Boshqa kartada
    * «Yo'ldaman» o'rniga «Avval #N ni …» ko'rsatiladi.
@@ -1012,6 +1054,8 @@ export interface OrderDetail {
   promiseManual?: boolean;
   /** Mijozga va’da qilingan muddat. */
   promisedAt?: string | null;
+  /** Buyurtma tayyor (qadoqlangan) bo'lgan payt. */
+  readyAt?: string | null;
   intakeReason?: 'pickup' | 'rework' | 'not_accepted' | null;
   intakeDisposition?: 'storage' | 'rewash' | 'reschedule' | null;
   /** Sexdagi joy — qabulda kiritiladi (rejimi korxona sozlamasidan). */
@@ -1105,6 +1149,7 @@ export interface OrderDetail {
     address?: string | null;
     locationLat?: string | null;
     locationLng?: string | null;
+    locationSource?: string | null;
   };
   operator?: { fullName: string };
   driverId?: string | null;

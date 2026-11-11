@@ -82,6 +82,13 @@ export class DriverTrackingController {
     return this.visits.markArrived(orderId, user.userId, dto);
   }
 
+  @Get('me/vehicle-position')
+  @Roles(UserRole.DRIVER, UserRole.ON_SITE_WASHER)
+  @ApiOperation({ summary: 'Mashina trackerining hozirgi joyi (yangi bo‘lsa)' })
+  vehiclePosition(@CurrentUser() user: AuthUser) {
+    return this.visits.trackerPosition(user.userId);
+  }
+
   @Get('me')
   @Roles(UserRole.DRIVER)
   @ApiOperation({ summary: 'Telefon: hozir joy yuborish kerakmi' })

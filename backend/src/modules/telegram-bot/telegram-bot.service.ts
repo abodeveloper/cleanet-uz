@@ -711,6 +711,11 @@ export class TelegramBotService {
       lng,
       CustomerLocationSource.TELEGRAM_STAFF,
       staff.id,
+      {
+        fieldActor:
+          staff.role === UserRole.DRIVER ||
+          staff.role === UserRole.ON_SITE_WASHER,
+      },
     );
     await this.sessions.clear(chatId);
     await this.api.sendMessage(

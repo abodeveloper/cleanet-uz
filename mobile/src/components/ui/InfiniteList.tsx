@@ -57,6 +57,7 @@ export function InfiniteList<T>({
   hasActiveFilters = false,
   onClearFilters,
   header,
+  footer,
   total,
   groupByDate,
   summaryHint,
@@ -82,6 +83,8 @@ export function InfiniteList<T>({
   /** Berilsa, filtrlangan bo'sh natijada «tozalash» tugmasi chiqadi. */
   onClearFilters?: () => void;
   header?: ReactElement;
+  /** Ro'yxat oxiridagi qo'shimcha blok. */
+  footer?: ReactElement;
   /** Serverdagi umumiy soni — tepadagi natija paneli uchun. */
   total?: number;
   /**
@@ -281,7 +284,9 @@ export function InfiniteList<T>({
             <View className="items-center py-6">
               <ActivityIndicator color={colors.primary} />
             </View>
-          ) : null
+          ) : (
+            footer ?? null
+          )
         }
       />
 

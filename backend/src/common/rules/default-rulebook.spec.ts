@@ -98,7 +98,7 @@ const UI_TERMS = [
   'Kechikkan yetkazish',
   "Buyum yo'qolgan",
   // Boshqa
-  "Va'da muddati",
+  "Tayyor bo'lish muddati",
 ];
 
 /**

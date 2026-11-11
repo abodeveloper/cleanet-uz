@@ -101,6 +101,10 @@ export class Order extends BaseTenantEntity {
   @Column({ name: 'service_pin_unverified_by_id', type: 'uuid', nullable: true })
   servicePinUnverifiedById: string | null;
 
+  /** Buyurtma nuqtasining manbasi (`pin-source.util.ts`); `search` — taxminiy. */
+  @Column({ name: 'service_pin_source', type: 'varchar', length: 16, nullable: true })
+  servicePinSource: string | null;
+
   @Column({ name: 'operator_id', type: 'uuid', nullable: true })
   operatorId: string | null;
 
@@ -213,8 +217,10 @@ export class Order extends BaseTenantEntity {
   urgentMarkedBy: User | null;
 
   /**
-   * Mijozga va’da qilingan muddat (tayyor / yetkazish).
-   * Yetkazish rejasidan oldin ham «Bugun / Kechikkan» shu yerdan chiqadi.
+   * TAYYOR BO'LISH MUDDATI — gilam shu paytgacha qadoqlanib tayyor bo'lishi
+   * kerak (ekranda «Tayyor bo'lish muddati»; ustun nomi tarixiy). Topshirish
+   * muddati EMAS: buyurtma tayyor bo'lgach (`readyAt`) muddat bajarilgan,
+   * keyingi kechikish — yetkazish rejasi (`deliveryScheduledAt`) haqida.
    *
    * Odatda AVTOMATIK: buyum qo'lga tekkan kundan (`pickedUpAt`) turga mos
    * kun qo'shiladi (`common/utils/promise-deadline.util.ts`).
@@ -224,6 +230,15 @@ export class Order extends BaseTenantEntity {
    */
   @Column({ name: 'promised_at', type: 'timestamptz', nullable: true })
   promisedAt: Date | null;
+
+  /**
+   * Buyurtma TAYYOR bo'lgan payt — hamma tirik buyum qadoqlangan yoki undan
+   * keyingi bosqichda. Qayta yuvishga qaytsa tozalanadi. Qoida —
+   * `common/utils/order-ready.util.ts` (`nextReadyAt`), yozuvchi —
+   * `syncOrderStatus`. Faqat sex oqimida.
+   */
+  @Column({ name: 'ready_at', type: 'timestamptz', nullable: true })
+  readyAt: Date | null;
 
   /**
    * Va'da qo'lda kiritilganmi. `true` bo'lsa avtomatik qayta hisoblash uni
@@ -324,6 +339,16 @@ export class Order extends BaseTenantEntity {
   @Column({ name: 'pickup_in_van_at', type: 'timestamptz', nullable: true })
   pickupInVanAt: Date | null;
 
+  /** Shartnoma imzolanmadi (sozlama majburiy qilgan bo'lsa ham) — kim, qachon, nega. */
+  @Column({ name: 'contract_skipped_at', type: 'timestamptz', nullable: true })
+  contractSkippedAt: Date | null;
+
+  @Column({ name: 'contract_skip_reason', type: 'varchar', length: 255, nullable: true })
+  contractSkipReason: string | null;
+
+  @Column({ name: 'contract_skipped_by_id', type: 'uuid', nullable: true })
+  contractSkippedById: string | null;
+
   /** Yetkazish: haydovchi yo'lga chiqqan vaqt. */
   @Column({ name: 'delivery_en_route_at', type: 'timestamptz', nullable: true })
   deliveryEnRouteAt: Date | null;
@@ -373,6 +398,16 @@ export class Order extends BaseTenantEntity {
    */
   @Column({ name: 'dispatch_block', type: 'varchar', length: 24, nullable: true })
   dispatchBlock: string | null;
+
+  /**
+   * Mijoz topilmadi (haydovchi «Bajarilmadi»). Yangi vaqt kelishilguncha yoki
+   * dispetcher biriktirguncha buyurtma haydovchilar navbatida turmaydi.
+   */
+  @Column({ name: 'visit_failed_at', type: 'timestamptz', nullable: true })
+  visitFailedAt: Date | null;
+
+  @Column({ name: 'visit_failed_reason', type: 'varchar', length: 24, nullable: true })
+  visitFailedReason: string | null;
 
   @Column({ name: 'dispatch_checked_at', type: 'timestamptz', nullable: true })
   dispatchCheckedAt: Date | null;

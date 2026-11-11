@@ -1,3 +1,5 @@
+import { asPinSource } from '../../common/utils/pin-source.util';
+import { clearVisitFailed } from './driver-return';
 import {
   BadRequestException,
   ForbiddenException,
@@ -484,6 +486,10 @@ export class OrdersService {
         serviceLocationLng:
           dto.serviceLocationLng != null
             ? dto.serviceLocationLng.toString()
+            : null,
+        servicePinSource:
+          dto.serviceLocationLat != null && dto.serviceLocationLng != null
+            ? asPinSource(dto.serviceLocationSource)
             : null,
         driverNote: !isOnSite
           ? pickupMode === OrderLogisticsMode.DRIVER
@@ -1466,6 +1472,8 @@ export class OrdersService {
         });
         assertWindowNotPast(window, orderWindow(order, 'pickup'));
         Object.assign(order, windowColumns('pickup', window));
+        // Yangi vaqt kelishildi — buyurtma navbatga qaytadi.
+        if (window.at) clearVisitFailed(order);
       }
       touched = true;
     }

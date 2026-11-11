@@ -15,6 +15,7 @@ import {
   Warehouse,
   type LucideIcon,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -41,6 +42,7 @@ import { OrderBadges } from "@/pages/tasks/taskCardParts";
 import { D, L, useDuration, useDriverSubline, useSideIssue, useWhen } from "./logistics-hooks";
 import { DriverAvatar, ToneDot } from "./logistics-ui";
 import { DeskStateText } from "./DeskStateText";
+import { useManagerAccess } from '@/lib/use-manager-access';
 
 /**
  * Haydovchi ochilganda — kim, hozir nima qilyapti va BUGUNGI ishi TURI
@@ -69,6 +71,7 @@ export function DriverDetailSheet({
   onHandOff: (driver: LogisticsDriver, orders: LogisticsOrderCard[], staying: LogisticsOrderCard[]) => void;
 }) {
   const { t } = useTranslation();
+  const { orders: canDispatch } = useManagerAccess();
   const subline = useDriverSubline();
   const sideIssue = useSideIssue({ attention });
   const byOrder = attentionIndex(attention).byOrder;
@@ -125,7 +128,7 @@ export function DriverDetailSheet({
                 </Button>
                 {/* Mashina buzildi / haydovchi ishni davom ettira olmaydi:
                     buyurtmalarni birma-bir emas, bitta amal bilan. */}
-                {movable.length > 1 ? (
+                {canDispatch && movable.length > 1 ? (
                   <Button
                     type="button"
                     variant="outline"
@@ -210,6 +213,7 @@ function OrderRow({
   const { t } = useTranslation();
   const duration = useDuration();
   const when = useWhen();
+  const { orders: canDispatch } = useManagerAccess();
   const since = minutesSince(o.since, now);
   const w = when(o, now);
   const step = STEP_ICON[o.step];
@@ -236,9 +240,6 @@ function OrderRow({
               <p className="text-xs text-muted-foreground">
                 {stepLabel(t, o)}
                 {o.step !== "assigned" && since != null ? ` · ${duration(since)}` : ""}
-                {/* Kim bergani: tizim bergan va dispetcher biriktirgan turli
-                    qoida bilan ishlaydi (haydovchi qaytara oladimi). */}
-                {assignSourceKey(o.assignSource) ? ` · ${t(assignSourceKey(o.assignSource)!)}` : ""}
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
@@ -246,6 +247,15 @@ function OrderRow({
                 <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
                   {t(`${D}.panel.current`)}
                 </span>
+              ) : null}
+              {/* Kim bergani: pin — tizim/haydovchi tegmaydi. */}
+              {assignSourceKey(o.assignSource) ? (
+                <Badge
+                  variant={o.assignSource === "manual" ? "default" : "muted"}
+                  className="text-[10px]"
+                >
+                  {t(assignSourceKey(o.assignSource)!)}
+                </Badge>
               ) : null}
               <OrderBadges orderType={o.orderType} isUrgent={o.isUrgent} reason={null} />
             </div>
@@ -271,7 +281,7 @@ function OrderRow({
               {note}
             </p>
           ) : null}
-          {canHandOff(o) ? (
+          {canDispatch && canHandOff(o) ? (
             <div className="pt-1">
               <Button type="button" size="sm" variant="outline" className="h-7 gap-1.5 text-xs" onClick={() => onReassign(o)}>
                 <UserPlus className="size-3.5" />

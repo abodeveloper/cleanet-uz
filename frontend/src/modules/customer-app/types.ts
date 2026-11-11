@@ -1,3 +1,4 @@
+import type { CustomerDiscountLine } from '@/modules/item-labels/types';
 import type { SocialKind } from '@/modules/auth/schemas/contact-links-form';
 export type CustomerAppLocale = 'uz' | 'ru';
 
@@ -64,6 +65,8 @@ export interface CustomerAppOrderDetail
     subtotal: number;
     /** Chegirma + kechish — mijozga bitta «Chegirma». */
     discount: number;
+    /** Manbasi bilan: foiz, summa, qo'shimcha (kechish). Eski serverda yo'q. */
+    discounts?: CustomerDiscountLine[];
     debtDue: string | null;
   };
   canPay: boolean;

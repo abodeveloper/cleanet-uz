@@ -1,3 +1,5 @@
+import { printOrderSummaryFor } from "@/components/item-labels/print-order-summary";
+import { useLabelGate } from "@/components/item-labels/useLabelGate";
 import {
   type OperatorReadyOrder,
   useAssignDeliveryDriver,
@@ -57,9 +59,9 @@ import {
   TaskCardPricingFooter,
   OrderBadges,
   WorkshopDispatchProgress,
-  useDispatchAwaitingLabel,
 } from "./taskCardParts";
 import { TaskCardFooter, type TaskCardSecondaryAction } from "./TaskCardFooter";
+import { Receipt } from "lucide-react";
 import {
   Truck,
   Archive,
@@ -75,6 +77,7 @@ import {
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useManagerAccess } from '@/lib/use-manager-access';
 
 export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
   const { t } = useTranslation();
@@ -84,7 +87,11 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
   const role = useAuthStore((s) => s.user?.role);
   const { data: branding } = useCompanyBranding();
   const onlineClick = Boolean(branding?.clickOnlineReady);
-  const canManage = role === "operator" || role === "manager" || role === "company_admin";
+  const managerAccess = useManagerAccess();
+  const canManage =
+    role === "operator" ||
+    role === "company_admin" ||
+    (role === "manager" && managerAccess.orders);
   const canDispatch = canDoAction(
     role,
     "warehouse_dispatch",
@@ -94,6 +101,7 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
   const assignDelivery = useAssignDeliveryDriver(order.id);
   const confirmCustomerCollect = useConfirmCustomerCollect(order.id);
   const releaseWorkshop = useReleaseWorkshop();
+  const labelGate = useLabelGate();
   const undoWorkshopDispatch = useUndoWorkshopDispatch();
   const updateLogisticsMode = useUpdateLogisticsMode(order.id);
   const requestStorage = useRequestStorage();
@@ -131,10 +139,6 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
     !isCustomerDelivery;
   const awaitingDriver =
     needsRelease && !!order.workshopDispatchStaffAt && !isCustomerDelivery;
-  const awaitingDriverLabel = useDispatchAwaitingLabel(
-    t("tasks.operator.awaitingDriverConfirm"),
-    awaitingDriver ? order.workshopDispatchStaffAt : null,
-  );
   const canUndoStaffDispatch =
     canDispatch &&
     !isCustomerDelivery &&
@@ -169,6 +173,7 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
   const submitCustomerCollect = async (data: CompletePaymentFormData) => {
     await confirmCustomerCollect.mutateAsync(data);
     setPaymentOpen(false);
+    void printOrderSummaryFor(order.id, t);
   };
 
   const openDeliveryDialog = () => {
@@ -202,6 +207,15 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
   };
 
   const secondary: TaskCardSecondaryAction[] = [];
+  // Qog'oz tiqilsa yoki raqam o'zgarsa: buyurtma yorlig'i shu yerdan.
+  if (branding?.itemLabelsEnabled === true) {
+    secondary.push({
+      key: "order-summary-label",
+      label: t("itemLabels.summary.print"),
+      icon: Receipt,
+      onClick: () => void printOrderSummaryFor(order.id, t, true),
+    });
+  }
   if (canManage && !isCustomerDelivery && isScheduled) {
     secondary.push({
       key: "edit",
@@ -268,7 +282,11 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
   if (canDispatch && needsStaffConfirm && isScheduled && !isCustomerDelivery) {
     primary = (
       <Button
-        onClick={() => setLogisticsConfirm({ kind: "dispatch" })}
+        onClick={() =>
+          void labelGate.guard({ orderId: order.id, step: "dispatch" }, () =>
+            setLogisticsConfirm({ kind: "dispatch" }),
+          )
+        }
         disabled={releaseWorkshop.isPending}
       >
         <PackageOpen />
@@ -276,20 +294,16 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
       </Button>
     );
   } else if (canDispatch && awaitingDriver) {
+    // Kutish matni tepadagi progressda — past faqat bekor tugmasi.
     primary = (
-      <>
-        <Button disabled variant="secondary">
-          {awaitingDriverLabel}
-        </Button>
-        <Button
-          variant="outline"
-          disabled={undoWorkshopDispatch.isPending}
-          onClick={() => setConfirmUndoDispatch(true)}
-        >
-          <Undo2 />
-          {t("tasks.operator.undoStaffDispatch")}
-        </Button>
-      </>
+      <Button
+        variant="outline"
+        disabled={undoWorkshopDispatch.isPending}
+        onClick={() => setConfirmUndoDispatch(true)}
+      >
+        <Undo2 />
+        {t("tasks.operator.undoStaffDispatch")}
+      </Button>
     );
   } else if (canManage && !isCustomerDelivery && !isScheduled) {
     primary = (
@@ -300,7 +314,11 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
   } else if (canDispatch && isCustomerDelivery) {
     primary = (
       <Button
-        onClick={() => setPaymentOpen(true)}
+        onClick={() =>
+          void labelGate.guard({ orderId: order.id, step: "dispatch" }, () =>
+            setPaymentOpen(true),
+          )
+        }
         disabled={confirmCustomerCollect.isPending}
       >
         <CheckCircle2 />
@@ -347,7 +365,11 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
             )}
             <DeadlineBadge
               deliveryScheduledAt={order.deliveryScheduledAt}
+              deliveryWindowEnd={order.deliveryWindowEnd}
+              deliveryWindowKind={order.deliveryWindowKind}
               promisedAt={order.promisedAt}
+              readyAt={order.readyAt}
+              status={order.status}
             />
             <OrderBadges
               orderType={order.orderType}
@@ -638,7 +660,10 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
           if (!logisticsConfirm) return;
           if (logisticsConfirm.kind === "dispatch") {
             releaseWorkshop.mutate(order.id, {
-              onSuccess: () => setLogisticsConfirm(null),
+              onSuccess: () => {
+                setLogisticsConfirm(null);
+                void printOrderSummaryFor(order.id, t);
+              },
             });
             return;
           }
@@ -649,6 +674,7 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
         }}
       />
 
+      {labelGate.gate}
       <FormDialog
         open={paymentOpen}
         onOpenChange={setPaymentOpen}

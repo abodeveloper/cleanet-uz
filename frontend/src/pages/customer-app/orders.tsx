@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { Fragment, useCallback, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarClock, Check, CircleCheck, CreditCard, Star } from 'lucide-react';
@@ -322,7 +322,24 @@ function Receipt({ t, order }: { t: T; order: CustomerAppOrderDetail }) {
             {subtotal > 0 && discount > 0
               ? line(t('customerApp.detail.subtotal'), money(t, subtotal))
               : null}
-            {discount > 0 ? line(t('customerApp.detail.discount'), `−${money(t, discount)}`, 'text-[#10b981]') : null}
+            {(order.billing.discounts?.length
+              ? order.billing.discounts
+              : discount > 0
+                ? [{ kind: 'amount' as const, amount: discount }]
+                : []
+            ).map((d) => (
+              <Fragment key={d.kind}>
+                {line(
+                  d.kind === 'percent'
+                    ? `${t('customerApp.detail.discount')} (${d.percent}%)`
+                    : d.kind === 'extra'
+                      ? t('customerApp.detail.discountExtra')
+                      : t('customerApp.detail.discount'),
+                  `−${money(t, d.amount)}`,
+                  'text-[#10b981]',
+                )}
+              </Fragment>
+            ))}
             {line(t('customerApp.detail.total'), money(t, order.total))}
             {line(t('customerApp.detail.paid'), money(t, order.paid))}
             {order.closed && due && debtDue ? line(t('customerApp.detail.debtDue'), debtDue) : null}

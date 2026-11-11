@@ -1,5 +1,6 @@
 import type { EntityManager } from 'typeorm';
 import { addDays, atMinuteOf, workDateOf } from '../../common/settings/attendance-rules';
+import { dutyDateOf } from '../driver-tracking/driver-duty';
 import {
   driverPresence,
   type DriverPresence,
@@ -29,6 +30,7 @@ export async function driverPresenceDetails(
   now: Date = new Date(),
 ): Promise<Map<string, { presence: DriverPresence; source: PresenceSource | null }>> {
   const workDate = workDateOf(now);
+  const dutyDate = dutyDateOf(now);
   const dayStart = atMinuteOf(workDate, 0);
   const dayEnd = atMinuteOf(addDays(workDate, 1), 0);
   const rows: Array<{
@@ -70,9 +72,10 @@ export async function driverPresenceDetails(
        LEFT JOIN attendance_records ar
               ON ar.company_id = u.company_id AND ar.user_id = u.id AND ar.work_date = $2
        LEFT JOIN driver_duty_days dd
-              ON dd.company_id = u.company_id AND dd.user_id = u.id AND dd.work_date = $2
+              ON dd.company_id = u.company_id AND dd.user_id = u.id
+             AND dd.work_date = $5
       WHERE u.company_id = $1 AND u.role = 'driver' AND u.is_active = true`,
-    [companyId, workDate, dayStart.toISOString(), dayEnd.toISOString()],
+    [companyId, workDate, dayStart.toISOString(), dayEnd.toISOString(), dutyDate],
   );
   const out = new Map<string, { presence: DriverPresence; source: PresenceSource | null }>();
   for (const r of rows) {

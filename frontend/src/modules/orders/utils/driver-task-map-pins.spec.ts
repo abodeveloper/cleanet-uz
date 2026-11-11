@@ -52,12 +52,12 @@ describe('driverTaskMapPins', () => {
 
   it('mobil va web vazifalar ekranida xarita ko‘rinishi bor', () => {
     const mobile = readFileSync(
-      join(__dirname, '../../../../../mobile/app/(tabs)/tasks.tsx'),
+      join(__dirname, '../../../../../mobile/app/(tabs)/plan.tsx'),
       'utf8',
     );
-    // Ro‘yxat|Xarita — sahifa tepasida (`TasksPage`), bosqich ichida emas.
+    // Ro‘yxat|Xarita — sahifa tepasida («Reja»), bosqich ichida emas.
     const web = readFileSync(
-      join(__dirname, '../../../pages/TasksPage.tsx'),
+      join(__dirname, '../../../pages/DriverPlanPage.tsx'),
       'utf8',
     );
     const map = readFileSync(

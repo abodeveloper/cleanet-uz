@@ -3,19 +3,45 @@ import {
   businessDayStartUtc,
 } from './business-time.util';
 import { queueRank, type QueueRankInput } from './order-queue-rank.util';
+import { windowDeadline, type TimeWindowKind } from './time-window.util';
 
 export type DeadlineUrgency = 'overdue' | 'today' | 'upcoming' | null;
 
+export type DeadlineOrderInput = {
+  fulfillmentMode?: string | null;
+  promisedAt?: Date | string | null;
+  /** Buyurtma tayyor bo'lgan payt (`order-ready.util.ts`). */
+  readyAt?: Date | string | null;
+  /** Joyida yuvish: yuvuvchi yetib kelgan payt — tashrif o'tdi. */
+  pickedUpAt?: Date | string | null;
+  deliveryScheduledAt?: Date | string | null;
+  deliveryWindowEnd?: Date | string | null;
+  deliveryWindowKind?: string | null;
+};
+
 /**
- * Ish kartalari uchun amaldagi muddat:
- * yetkazish rejasi bor bo‘lsa u, aks holda mijozga va’da.
+ * Buyurtmaning AMALDAGI muddati — kechikkan / bugun / tartib shundan.
+ * SQL aksi — `OrderQueryService.effectiveDeadlineSql` (bir xil bo'lishi
+ * shart), web/mobil — `modules/orders/utils/deadline-urgency.ts`.
+ *
+ *  • Joyida yuvish: tashrif vaqti, faqat yuvuvchi yetib kelguncha.
+ *  • Sex, hali TAYYOR EMAS: tayyor bo'lish muddati (yetkazish rejasi
+ *    erta bo'lsa — u).
+ *  • Sex, TAYYOR: tayyor bo'lish muddati BAJARILGAN — faqat kelishilgan
+ *    yetkazish oralig'ining oxiri; reja yo'q bo'lsa muddat yo'q (gilam
+ *    mijozni kutmoqda, bu kechikish emas).
  */
-export function effectiveDeadline(
-  deliveryScheduledAt?: Date | string | null,
-  promisedAt?: Date | string | null,
-): Date | null {
-  const delivery = toDate(deliveryScheduledAt);
-  const promised = toDate(promisedAt);
+export function effectiveDeadline(order: DeadlineOrderInput): Date | null {
+  if (order.fulfillmentMode === 'on_site') {
+    return toDate(order.pickedUpAt) ? null : toDate(order.promisedAt);
+  }
+  const delivery = windowDeadline({
+    at: toDate(order.deliveryScheduledAt),
+    end: toDate(order.deliveryWindowEnd),
+    kind: (order.deliveryWindowKind ?? null) as TimeWindowKind | null,
+  });
+  if (toDate(order.readyAt)) return delivery;
+  const promised = toDate(order.promisedAt);
   if (delivery && promised) {
     return delivery.getTime() <= promised.getTime() ? delivery : promised;
   }

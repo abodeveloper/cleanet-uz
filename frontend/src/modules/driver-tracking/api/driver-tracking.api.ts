@@ -42,6 +42,14 @@ export const driverTrackingApi = {
       .get<DriverDayHistory>(`/driver-tracking/${userId}/history`, { params: { date } })
       .then((r) => r.data),
 
+  /** Haydovchi mashinasi trackerining hozirgi joyi — yangi va turgan bo'lsa, aks holda `null`. */
+  vehiclePosition: () =>
+    api
+      .get<{ tracker: { lat: number; lng: number; at: string } | null }>(
+        '/driver-tracking/me/vehicle-position',
+      )
+      .then((r) => r.data.tracker),
+
   /** Mobil: hozir joy yuborish kerakmi (qaror serverda). */
   status: () => api.get<DriverTrackStatus>('/driver-tracking/me').then((r) => r.data),
 

@@ -9,6 +9,37 @@ type Translate = (
 const MAX_NAMES = 5;
 
 /**
+ * Yetishmayotganlarning ekrandagi NOMLARI. Backend kod yuboradi (bajarish
+ * turi, aloqa maydoni, kassa turi) — nom foydalanuvchi tilida chiziladi;
+ * xodim va xizmat nomlari o'zgarmaydi.
+ */
+export function readinessMissingNames(
+  item: ReadinessItem,
+  t: Translate,
+): string[] {
+  switch (item.key) {
+    case 'services':
+      return item.missing.map((m) => t(`readiness.modes.${m}`));
+    case 'profile':
+      return item.missing.map((m) => t(`readiness.profileFields.${m}`));
+    case 'opening_balance':
+      return item.missing.map((code) => {
+        if (code === 'cash_drawer' || code === 'owner_cash') {
+          return t(`readiness.places.${code}`);
+        }
+        if (code.startsWith('owner_cash:')) {
+          return t('readiness.places.owner_cash_of', {
+            name: code.slice('owner_cash:'.length),
+          });
+        }
+        return code;
+      });
+    default:
+      return item.missing;
+  }
+}
+
+/**
  * «Nima yetishmayapti» — ismlar/nomlar yoki son. Sof funksiya (UI import
  * qilmaydi): web va mobil bitta bandni bir xil o'qisin.
  */
@@ -16,13 +47,21 @@ export function readinessMissingText(
   item: ReadinessItem,
   t: Translate,
 ): string | null {
-  if (item.key === 'services' && item.missing.length) {
-    return t('readiness.missing.modes', {
-      list: item.missing.map((m) => t(`readiness.modes.${m}`)).join(', '),
-    });
+  const names = readinessMissingNames(item, t);
+  if (item.key === 'services' && names.length) {
+    return t('readiness.missing.modes', { list: names.join(', ') });
   }
-  if (item.key === 'opening_balance' && item.count > 0) {
-    return t('readiness.missing.cashboxes', { count: item.count });
+  if (item.key === 'profile' && names.length) {
+    return t('readiness.missing.profile', { list: names.join(', ') });
+  }
+  if (item.key === 'opening_balance') {
+    // Eski server faqat sonni yuboradi (`missing` bo'sh).
+    if (names.length) {
+      return t('readiness.missing.places', { list: names.join(', ') });
+    }
+    if (item.count > 0) {
+      return t('readiness.missing.cashboxes', { count: item.count });
+    }
   }
   if (item.missing.length) {
     const shown = item.missing.slice(0, MAX_NAMES).join(', ');

@@ -16,6 +16,10 @@ import { OrderItemPackager } from './order-item-packager.entity';
 
 @Entity('order_items')
 @Index(['companyId', 'shortId'], { unique: true })
+@Index('UQ_order_items_label_code', ['companyId', 'labelCode'], {
+  unique: true,
+  where: 'label_code IS NOT NULL',
+})
 // FK ustuni Postgres'da avtomatik indekslanmaydi — `relations: ['items']` va
 // `NOT EXISTS (... FROM order_items ...)` shu indeksga tayanadi.
 @Index('IDX_order_items_order', ['orderId'])
@@ -40,6 +44,39 @@ export class OrderItem extends BaseTenantEntity {
 
   @Column({ name: 'short_id', length: 50 })
   shortId: string;
+
+  /**
+   * Yorliq kodi. `select: false` — ekranlarga tushmasin: kodni faqat yorliqni
+   * ko'rgan odam bilishi kerak (`item-label-rules.ts`).
+   */
+  @Column({ name: 'label_code', type: 'varchar', length: 12, nullable: true, select: false })
+  labelCode: string | null;
+
+  @Column({ name: 'label_printed_at', type: 'timestamptz', nullable: true })
+  labelPrintedAt: Date | null;
+
+  /** Shu qabulda skanerlandi. Qabul tasdiqlangach tozalanadi. */
+  @Column({ name: 'intake_scanned_at', type: 'timestamptz', nullable: true })
+  intakeScannedAt: Date | null;
+
+  /** Haydovchi yorliqni mijoz uyida yopishtirib skanerladi. */
+  @Column({ name: 'pickup_scanned_at', type: 'timestamptz', nullable: true })
+  pickupScannedAt: Date | null;
+
+  /**
+   * Bosqich isbotlari: `{ dispatch: iso, load: iso }`. Har bosqich alohida —
+   * qo'lma-qo'l o'tishda ikki tomon ham skanerlaydi va bir-birini bosmaydi.
+   */
+  @Column({ name: 'label_proofs', type: 'jsonb', default: {} })
+  labelProofs: Record<string, string>;
+
+  /** Qadoqqa yakuniy yorliq yopishtirildi. Yorliq kodi shu bilan yangilanadi. */
+  @Column({ name: 'final_label_at', type: 'timestamptz', nullable: true })
+  finalLabelAt: Date | null;
+
+  /** Printer ishlamadi: marker bilan belgilandi, yorliq sexda chiqadi. */
+  @Column({ name: 'label_skipped_at', type: 'timestamptz', nullable: true })
+  labelSkippedAt: Date | null;
 
   @Column({ type: 'decimal', precision: 8, scale: 2, nullable: true })
   width: string | null;

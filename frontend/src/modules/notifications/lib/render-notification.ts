@@ -101,6 +101,8 @@ const TYPE_TO_MSG: Record<string, string> = {
   logistics_visit_mismatch: 'logistics_visit_mismatch',
   logistics_driver_shortage: 'logistics_driver_shortage',
   logistics_drivers_called: 'logistics_drivers_called',
+  off_hours_order_open: 'off_hours_order_open',
+  off_hours_order_unclaimed: 'off_hours_order_unclaimed',
 };
 
 type Params = Record<string, string | number>;

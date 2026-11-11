@@ -6,6 +6,9 @@ import { UserRole } from '../../common/enums';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { CustomerPayLinkService } from './customer-pay-link.service';
+import { ManagerGate } from '../../common/decorators/requires-action.decorator';
+import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
+import { ActionPermissionGuard } from '../../common/guards/action-permission.guard';
 
 /** Havola yaratish (`POST /payments/orders/:id/click/checkout`) bilan bir xil rollar. */
 const CHECKOUT_ROLES = [
@@ -22,7 +25,7 @@ const CHECKOUT_ROLES = [
 @ApiTags("To'lovlar")
 @ApiBearerAuth()
 @Controller('payments')
-@UseGuards(RolesGuard)
+@UseGuards(RolesGuard, ActionPermissionGuard)
 export class CustomerPayLinkController {
   constructor(private readonly payLinks: CustomerPayLinkService) {}
 
@@ -37,6 +40,8 @@ export class CustomerPayLinkController {
   }
 
   @Post(':paymentId/click/bot-share')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
   @Roles(...CHECKOUT_ROLES)
   @ApiOperation({ summary: 'Click havolasini mijozga korxona botida yuborish' })
   send(

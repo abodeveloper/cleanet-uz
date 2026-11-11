@@ -36,6 +36,8 @@ export interface OrderRequest {
   fulfillmentMode: 'workshop' | 'on_site' | null;
   services: { id: string; name: string }[];
   location: { lat: number; lng: number } | null;
+  /** Joy xizmat hududidan tashqarida — sexdan necha km (`null` — ichkarida yoki hukm yo'q). */
+  outsideAreaKm?: number | null;
   addressText: string | null;
   preferredWhen: OrderRequestWhen;
   comment: string | null;

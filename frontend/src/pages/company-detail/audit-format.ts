@@ -25,6 +25,7 @@ const ACTION_LABEL_KEYS: Record<string, string> = {
   order_mark_urgent: 'settings.company.urgentRoles.title',
   expense_approve: 'settings.company.expenseApproveRoles.title',
   loss_resolve: 'settings.company.lossResolveRoles.title',
+  item_label_reissue: 'settings.company.itemLabelReissueRoles.title',
   order_item_remove: 'settings.company.itemRemoveRoles.title',
   rules_edit: 'settings.company.rulesEditRoles.title',
   vehicle_manage: 'settings.company.vehicleManageRoles.title',

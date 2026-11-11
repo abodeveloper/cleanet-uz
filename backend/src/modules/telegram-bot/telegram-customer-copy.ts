@@ -612,6 +612,23 @@ export const CUSTOMER_COPY = {
       ...(phone ? ['', fact(L('Telefon', 'Телефон'), phone)] : []),
     ].join('\n'),
 
+  /** Joy xizmat hududidan tashqarida — korxona bunday so'rovni olmaydi. */
+  orderOutsideArea: (phone: string | null) =>
+    [
+      title('📍', L('Xizmat hududidan tashqarida', 'Вне зоны обслуживания')),
+      L(
+        'Afsuski, yuborgan joyingizga hozircha xizmat ko‘rsatmaymiz.',
+        'К сожалению, по отправленному адресу мы пока не работаем.',
+      ),
+      ...(phone
+        ? [
+            '',
+            L('Savolingiz bo‘lsa, qo‘ng‘iroq qiling:', 'Если есть вопросы — позвоните:'),
+            fact(L('Telefon', 'Телефон'), phone),
+          ]
+        : []),
+    ].join('\n'),
+
   orderAskContact: () =>
     [
       title('🧺', L('Buyurtma berish', 'Оформить заказ')),

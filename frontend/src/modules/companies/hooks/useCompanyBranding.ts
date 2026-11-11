@@ -1,3 +1,4 @@
+import type { ActiveServiceArea } from '@/modules/customers/service-area';
 import { useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api';
@@ -28,6 +29,11 @@ export interface CompanyBranding {
   fieldRules?: CompanyFieldRules;
   /** Ichki tartib-qoidalar bo'limi yoqilganmi. */
   internalRulesEnabled?: boolean;
+  /** Har gilamga QR yorliq; yoqilsa skanerlash majburiy. */
+  itemLabelsEnabled?: boolean;
+  pickupContractRequired?: boolean;
+  itemLabelBadLimit?: number;
+  itemLabelBadWindowMinutes?: number;
   /** Davomat moduli yoqilganmi (default o'chiq). */
   attendanceEnabled?: boolean;
   /** Mijoz botidan buyurtma qabul qilinadimi («Botdan so'rovlar» bandi). */
@@ -38,6 +44,8 @@ export interface CompanyBranding {
   clickOnlineReady?: boolean;
   /** «Yo'l» / «Xaritada ochish» tugmalari qaysi ilovani ochadi. */
   navigationApp?: NavigationApp;
+  /** Xizmat hududi (radius + sex nuqtasi); `null` — belgilanmagan. */
+  serviceArea?: ActiveServiceArea | null;
   /** Muddat sozlamalari (quritish, eslatmalar va boshqalar). */
   timingRules?: Record<string, number>;
 }
@@ -88,6 +96,15 @@ export interface WaiverSettings {
 export function useNavigationApp(): NavigationApp {
   const { data } = useCompanyBranding();
   return resolveNavigationApp(data?.navigationApp);
+}
+
+/**
+ * Xizmat hududi — forma nuqta hududdan tashqarida bo'lsa OGOHLANTIRADI
+ * (to'smaydi). Belgilanmagan korxonada va eski serverda `null`.
+ */
+export function useServiceArea(): ActiveServiceArea | null {
+  const { data } = useCompanyBranding();
+  return data?.serviceArea ?? null;
 }
 
 /**

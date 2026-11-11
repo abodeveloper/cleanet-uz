@@ -16,6 +16,7 @@ import {
   timeWindowPayload,
   timeWindowState,
   timeWindowStateLabel,
+  isOffHoursWindow,
 } from './time-window';
 
 const at = (hhmm: string, day = '2026-10-28') => new Date(`${day}T${hhmm}:00+05:00`);
@@ -198,4 +199,32 @@ it('soat maydonlari erkin kiritish emas — qadamli ro\'yxat', () => {
     expect(src).toContain('timeSlotOptions(');
     expect(src).not.toMatch(/type="time"|<TimeField/);
   }
+});
+
+describe('kechki oraliq', () => {
+  const draft = { kind: 'range' as const, date: '2026-11-02', from: '22:00', to: '01:00' };
+
+  it('yarim tundan o‘tadi va oxiri ertangi kun', () => {
+    const p = timeWindowPayload(draft);
+    expect(p?.end).toBe(new Date('2026-11-03T01:00:00+05:00').toISOString());
+  });
+
+  it('kunduzgi teskari oraliq hamon xato', () => {
+    expect(timeWindowPayload({ ...draft, from: '10:00', to: '09:00' })).toBeNull();
+  });
+
+  it('kechki oraliq oxiri ro‘yxatda', () => {
+    const now = new Date('2026-10-01T10:00:00+05:00');
+    expect(timeSlotOptions('2026-11-02', 'end', { now, after: '22:00' })).toContain('01:00');
+    expect(timeSlotOptions('2026-11-02', 'end', { now, after: '10:00' })).not.toContain('01:00');
+  });
+
+  it('kechki buyurtma belgisi', () => {
+    const at = new Date('2026-11-02T22:00:00+05:00').toISOString();
+    const early = new Date('2026-11-02T06:00:00+05:00').toISOString();
+    expect(isOffHoursWindow({ at, end: null, kind: 'exact' }, '08:00', '21:00')).toBe(true);
+    expect(isOffHoursWindow({ at: early, end: null, kind: 'exact' }, '08:00', '21:00')).toBe(true);
+    expect(isOffHoursWindow({ at, end: null, kind: 'day' }, '08:00', '21:00')).toBe(false);
+    expect(isOffHoursWindow({ at, end: null, kind: 'exact' }, '08:00', '23:00')).toBe(false);
+  });
 });

@@ -6,6 +6,10 @@ import {
 import { validateUrgentReason } from '@/modules/orders/schemas/order.schema';
 import { validatePricingAdjustmentFields, servicePriceRuleRowSchema } from '@/modules/orders/lib/discount-form';
 import { CUSTOMER_SEGMENTS, CUSTOMER_SOURCES } from '@/modules/customers/constants';
+import {
+  FORM_PIN_SOURCES,
+  type FormPinSource,
+} from '@/modules/customers/pin-source';
 import { optionalPhoneSchema, phoneSchema } from '@/schemas/common';
 import {
   FOLLOW_UP_DEFER_REASONS,
@@ -26,6 +30,7 @@ export const operatorCallSchema = z
     addressDetails: z.string(),
     locationLat: z.number().optional(),
     locationLng: z.number().optional(),
+    locationSource: z.enum(FORM_PIN_SOURCES).optional(),
     segment: z.enum(CUSTOMER_SEGMENTS),
     source: z.enum(CUSTOMER_SOURCES),
     sourceNote: z.string(),
@@ -159,6 +164,7 @@ export const DEFAULT_OPERATOR_CALL_VALUES: OperatorCallFormData = {
   addressDetails: '',
   locationLat: undefined as number | undefined,
   locationLng: undefined as number | undefined,
+  locationSource: undefined as FormPinSource | undefined,
   segment: 'narx',
   source: 'instagram',
   sourceNote: '',

@@ -39,7 +39,7 @@ import {
 } from '@/lib/map-utils';
 import { canCreateOrder } from '@/lib/role-access';
 import { useAuthStore } from '@/stores/auth-store';
-import { useNavigationApp } from '@/modules/companies';
+import { useCompanyAllowedActions, useNavigationApp } from '@/modules/companies';
 import { useTranslation } from '@/i18n';
 import { workshopIcon } from '@/components/maps/map-markers';
 
@@ -95,6 +95,7 @@ export function CustomersMap({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const role = useAuthStore((s) => s.user?.role);
+  const allowedActions = useCompanyAllowedActions();
   // Ro'yxatning tartiblash parametrlari xaritaga ta'sir qilmaydi — kesh kaliti bekorga almashmasin.
   const { sortBy: _sortBy, sortOrder: _sortOrder, ...filters } = params;
   const { data, isLoading } = useCustomerMapPoints(filters);
@@ -349,7 +350,7 @@ export function CustomersMap({
             <SelectionCard
               items={selected}
               company={company}
-              canOrder={canCreateOrder(role)}
+              canOrder={canCreateOrder(role, allowedActions)}
               onPick={(p) => setSelected([p])}
               onClose={() => setSelected([])}
               onNavigate={navigate}

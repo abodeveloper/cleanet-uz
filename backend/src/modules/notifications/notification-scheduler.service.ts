@@ -850,16 +850,21 @@ export class NotificationSchedulerService {
     await this.notifications.deliver(order.companyId, inApp, outbound, null);
   }
 
-  // ===== Va'da muddati — oldindan + o'sha kuni + kechikkan =====
+  // ===== Tayyor bo'lish muddati — oldindan + o'sha kuni + kechikkan =====
 
   /**
-   * Mijozga berilgan `promised_at` bo'yicha eslatma.
+   * Tayyor bo'lish muddati (`promised_at`) bo'yicha eslatma — faqat buyurtma
+   * hali tayyor bo'lmaguncha.
    * Tezkor/shoshilinch daqiqalik eslatmadan ALOHIDA — bu bo'yin olingan muddat.
    */
   private async promiseDeadlineReminders(): Promise<void> {
     const orders = await this.orderRepo.find({
       where: {
         promisedAt: Not(IsNull()),
+        // Tayyor buyurtmada muddat BAJARILGAN: gilam omborda yoki javonda
+        // mijozni kutmoqda — bu kechikish emas (ilgari har kuni «muddati
+        // o'tgan» xabari ketardi). Keyingi muddat — yetkazish rejasi.
+        readyAt: IsNull(),
         status: Not(
           In([
             OrderLifecycleStatus.COMPLETED,
@@ -942,14 +947,14 @@ export class NotificationSchedulerService {
     const customer = order.customer?.fullName?.trim() || null;
     const title =
       stage === 'prior'
-        ? `Va'da muddati ertaga — #${n}`
+        ? `#${n} ertaga tayyor bo'lishi kerak`
         : stage === 'today'
-          ? `Bugun va'da muddati — #${n}`
-          : `Va'da muddati o'tgan — #${n}`;
+          ? `#${n} bugun tayyor bo'lishi kerak`
+          : `#${n} tayyor bo'lish muddati o'tdi`;
     const action =
       stage === 'overdue'
         ? 'Nega kechikayotganini aniqlang.'
-        : 'Topshirishga tayyorlang.';
+        : 'Sexda ulgurishini tekshiring.';
     const type =
       stage === 'prior'
         ? 'promise_deadline_prior'

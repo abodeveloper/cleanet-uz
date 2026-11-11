@@ -99,7 +99,8 @@ describe('buildReadiness — rahbar ro‘yxati', () => {
     activeDrivers: 1,
     activeCashiers: 1,
     profile: { customerPhone: '+998', address: 'Toshkent' },
-    cashPlacesWithoutOpening: 0,
+    cashPlacesWithoutOpening: [],
+    workshopLocation: true,
     clickEnabled: false,
     customerBot: false,
   };
@@ -151,6 +152,7 @@ describe('buildReadiness — rahbar ro‘yxati', () => {
         'service_rates',
         'profile',
         'opening_balance',
+        'workshop_location',
         'drivers',
         'click',
         'customer_bot',
@@ -164,6 +166,17 @@ describe('buildReadiness — rahbar ro‘yxati', () => {
     expect(r.pay_plans.done).toBe(false);
     expect(r.pay_plans.missing).toEqual(['Bekzod']);
     expect(r.profile.done).toBe(false);
+    // Kiritilgan telefon «yetishmaydi» deb aytilmaydi.
+    expect(r.profile.missing).toEqual(['address']);
+  });
+
+  it('sex nuqtasi ixtiyoriy — usiz ham korxona to‘liq tayyor', () => {
+    const items = buildReadiness({ ...ready, workshopLocation: false });
+    const loc = items.find((i) => i.key === 'workshop_location')!;
+    expect(loc.level).toBe('optional');
+    expect(loc.done).toBe(false);
+    const sum = readinessSummary(items);
+    expect(sum.done).toBe(sum.total);
   });
 
   it('haydovchi ixtiyoriy — mijoz o‘zi olib keladigan korxona to‘liq tayyor', () => {
@@ -175,9 +188,13 @@ describe('buildReadiness — rahbar ro‘yxati', () => {
     expect(sum.done).toBe(sum.total);
   });
 
-  it('boshlang‘ich pul — kiritilmagan kassalar soni bilan', () => {
-    const r = byKey({ ...ready, cashPlacesWithoutOpening: 2 });
+  it('boshlang‘ich pul — qaysi kassalar kiritilmagani bilan', () => {
+    const r = byKey({
+      ...ready,
+      cashPlacesWithoutOpening: ['cash_drawer', 'owner_cash'],
+    });
     expect(r.opening_balance.done).toBe(false);
     expect(r.opening_balance.count).toBe(2);
+    expect(r.opening_balance.missing).toEqual(['cash_drawer', 'owner_cash']);
   });
 });

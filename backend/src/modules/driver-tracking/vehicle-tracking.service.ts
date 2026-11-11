@@ -274,7 +274,8 @@ export class VehicleTrackingService {
         );
       }
     }
-    if (alerts.afterHours) {
+    // Yo'ldagi buyurtma bilan yurgan mashina (kechki buyurtma) — buzilish emas.
+    if (alerts.afterHours && !(driverId && (await this.orderQuery.driverRoadOrders(driverId)).length)) {
       const day = businessDayKeyOf(fix.recordedAt);
       if (await this.notifier.claim(companyId, `vehicleAfterHours:${vehicle.id}:${day}`)) {
         await record('afterHours');

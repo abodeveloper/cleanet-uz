@@ -5,6 +5,7 @@ import { IsNumber, IsString, MaxLength, MinLength } from 'class-validator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums';
 import { RolesGuard } from '../../common/guards/roles.guard';
+import { TenantService } from '../../common/services/tenant.service';
 import { GeocodeService } from './geocode.service';
 
 class GeoSearchQueryDto {
@@ -39,7 +40,10 @@ const GEO_ROLES = [
 @Controller('geo')
 @UseGuards(RolesGuard)
 export class GeoController {
-  constructor(private readonly geocode: GeocodeService) {}
+  constructor(
+    private readonly geocode: GeocodeService,
+    private readonly tenant: TenantService,
+  ) {}
 
   @Get('search')
   @Roles(...GEO_ROLES)
@@ -47,7 +51,9 @@ export class GeoController {
     summary: 'Manzil matnini xaritada qidirish (Yandex → Nominatim)',
   })
   async search(@Query() query: GeoSearchQueryDto) {
-    const results = await this.geocode.search(query.q);
+    // Avval korxonaning xizmat hududi ichidan (belgilangan bo'lsa).
+    const area = await this.geocode.areaFor(this.tenant.requireCompanyId());
+    const results = await this.geocode.search(query.q, area);
     return { results };
   }
 

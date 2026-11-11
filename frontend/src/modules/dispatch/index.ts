@@ -6,6 +6,7 @@ export {
   useCreateTransfer,
   useDispatchSettings,
   useDutyAction,
+  useLastOrders,
   useMyDuty,
   useDriverSuggestions,
   useRejectReturnRequest,
@@ -17,6 +18,9 @@ export {
 export {
   assignSourceKey,
   dispatchBlockKey,
+  pinAtLimitKeys,
   suggestionLine,
   transferMinutesLeft,
 } from './utils/dispatch-text';
+export { isDutyActive } from './utils/duty';
+export { VISIT_FAILED_REASONS, type VisitFailedReason } from './types';

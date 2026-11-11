@@ -1,3 +1,8 @@
+import { OrderLabelService } from './order-label.service';
+import { OrderContractService } from './order-contract.service';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
+import { contractImageUpload } from './contract-upload';
 import { DriverTripService } from './driver-trip.service';
 import { DriverRouteService } from './driver-route.service';
 import type { DriverRouteMode } from './trip-rules';
@@ -6,7 +11,12 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   Param,
+  ParseUUIDPipe,
+  StreamableFile,
+  UploadedFile,
+  UseInterceptors,
   Patch,
   Post,
   Put,
@@ -33,6 +43,8 @@ import { UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import {
   DriverReturnDto,
+  VisitFailedDto,
+  DriverRescheduleDto,
   AssignDriverDto,
   AssignOnSiteWasherDto,
   AssignDeliveryDriverDto,
@@ -76,7 +88,14 @@ import {
   TripPauseExtendDto,
   TripReturnDto,
   DriverRouteModeDto,
+  DriverVanFullDto,
   DriverRouteOrderDto,
+  LabelProofDto,
+  LabelProofCheckDto,
+  LabelProofUndoDto,
+  LabelScanDto,
+  ReissueLabelDto,
+  SkipLabelsDto,
 } from './dto/order.dto';
 import { CompleteDeliveryDto } from './dto/complete-delivery.dto';
 import { OrdersService } from './orders.service';
@@ -90,6 +109,7 @@ import {
 } from './order-delivery.service';
 import { OrderIntakeService } from './order-intake.service';
 import { PaymentsService } from '../payments/payments.service';
+import { ManagerGate } from '../../common/decorators/requires-action.decorator';
 
 @ApiTags('Buyurtmalar')
 @ApiBearerAuth()
@@ -98,6 +118,8 @@ import { PaymentsService } from '../payments/payments.service';
 export class OrdersController {
   constructor(
     private readonly ordersService: OrdersService,
+    private readonly labels: OrderLabelService,
+    private readonly contracts: OrderContractService,
     // O'qish (ro'yxat/navbat/hisob) alohida servisda.
     private readonly query: OrderQueryService,
     // Sex oqimi (yuvish/qadoqlash/jamoa) alohida servisda.
@@ -437,6 +459,8 @@ export class OrdersController {
   }
 
   @Delete(':id')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDER_CANCEL)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Buyurtmani o'chirish (faqat kutilayotgan)" })
   remove(@Param('id') id: string) {
@@ -444,6 +468,8 @@ export class OrdersController {
   }
 
   @Post(':id/cancel')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDER_CANCEL)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Buyurtmani bekor qilish (sabab majburiy)' })
   cancelOrder(
@@ -455,6 +481,8 @@ export class OrdersController {
   }
 
   @Post()
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Yangi buyurtma yaratish' })
   create(@Body() dto: CreateOrderDto, @CurrentUser() user: AuthUser) {
@@ -462,6 +490,8 @@ export class OrdersController {
   }
 
   @Patch(':id/status')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
   @Roles(
     UserRole.OPERATOR,
     UserRole.MANAGER,
@@ -479,6 +509,8 @@ export class OrdersController {
   }
 
   @Patch(':id/driver')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Olib kelish haydovchisini tayinlash' })
   assignDriver(
@@ -490,6 +522,8 @@ export class OrdersController {
   }
 
   @Patch(':id/on-site-washer')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Joyida yuvuvchini tayinlash / o‘zgartirish' })
   assignOnSiteWasher(
@@ -501,6 +535,8 @@ export class OrdersController {
   }
 
   @Patch(':id/delivery-driver')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Yetkazish haydovchisini tayinlash' })
   assignDeliveryDriver(
@@ -566,6 +602,13 @@ export class OrdersController {
     return this.route.setMode(user, dto.mode as DriverRouteMode);
   }
 
+  @Post('driver/route/van-full')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({ summary: '«Mashina to‘ldi» — sexda qolganlari keyingi safarga' })
+  setDriverVanFull(@Body() dto: DriverVanFullDto, @CurrentUser() user: AuthUser) {
+    return this.route.setVanFull(user, dto.full, dto.skip ?? false);
+  }
+
   @Put('driver/route')
   @Roles(UserRole.DRIVER)
   @ApiOperation({ summary: '«Bugungi reys» navbatini saqlash (haydovchi surdi)' })
@@ -620,8 +663,11 @@ export class OrdersController {
   @Post('driver/trip/return')
   @Roles(UserRole.DRIVER)
   @ApiOperation({ summary: '«Mashina to‘ldi — sexga qaytaman»' })
-  returnToWorkshop(@Body() dto: TripReturnDto, @CurrentUser() user: AuthUser) {
-    return this.trips.startReturn(user, dto.reason ?? null);
+  async returnToWorkshop(@Body() dto: TripReturnDto, @CurrentUser() user: AuthUser) {
+    const trip = await this.trips.startReturn(user, dto.reason ?? null);
+    // «Mashina to‘ldi» — olinmagan tizim bergan olib kelishlar navbatga.
+    if (dto.reason === 'full') await this.intake.releaseAutoPickupsAhead(user);
+    return trip;
   }
 
   @Post('driver/trip/return/cancel')
@@ -731,6 +777,38 @@ export class OrdersController {
     return this.delivery.releaseDeliveryClaim(id, user, dto);
   }
 
+  @Post(':id/visit-failed')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({ summary: 'Mijoz topilmadi — ish operator qo‘ng‘irog‘iga ketadi' })
+  failPickupVisit(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: VisitFailedDto,
+  ) {
+    return this.intake.failPickupVisit(id, user, dto);
+  }
+
+  @Post(':id/driver-reschedule')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({
+    summary: 'Haydovchi mijoz bilan yangi vaqt kelishadi (biriktirish saqlanadi)',
+  })
+  driverReschedule(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: DriverRescheduleDto,
+  ) {
+    const body = {
+      scheduledAt: dto.scheduledAt,
+      windowEnd: dto.windowEnd,
+      windowKind: dto.windowKind,
+      note: dto.note,
+    };
+    return dto.leg === 'pickup'
+      ? this.intake.rescheduleByDriver(id, user, body)
+      : this.delivery.rescheduleByDriver(id, user, body);
+  }
+
   @Post(':id/confirm-en-route')
   @Roles(UserRole.DRIVER)
   @ApiOperation({ summary: "Yo'lga chiqishni tasdiqlash" })
@@ -789,6 +867,8 @@ export class OrdersController {
   }
 
   @Patch('items/:itemId/pickup-evidence')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
   @Roles(
     UserRole.DRIVER,
     UserRole.ON_SITE_WASHER,
@@ -997,6 +1077,8 @@ export class OrdersController {
   }
 
   @Post(':id/on-site/request-rewash')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({
     summary:
@@ -1024,6 +1106,8 @@ export class OrdersController {
   }
 
   @Post(':id/customer-dropoff')
+
+  @ManagerGate(COMPANY_ACTIONS.INTAKE_CONFIRM)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({
     summary:
@@ -1052,6 +1136,8 @@ export class OrdersController {
   }
 
   @Post(':id/workshop-release')
+
+  @ManagerGate(COMPANY_ACTIONS.WAREHOUSE_DISPATCH)
   @Roles(
     UserRole.DRIVER,
     UserRole.COMPANY_ADMIN,
@@ -1068,6 +1154,8 @@ export class OrdersController {
   }
 
   @Post(':id/undo-workshop-dispatch')
+
+  @ManagerGate(COMPANY_ACTIONS.WAREHOUSE_DISPATCH)
   @Roles(
     UserRole.DRIVER,
     UserRole.COMPANY_ADMIN,
@@ -1102,6 +1190,8 @@ export class OrdersController {
   }
 
   @Post(':id/split')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Qisman yetkazib berish — sub-buyurtma yaratish' })
   splitOrder(
@@ -1113,6 +1203,8 @@ export class OrdersController {
   }
 
   @Post(':id/request-storage')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Buyurtmani omborga qo'yishni boshlash (operator)" })
   requestStorage(
@@ -1189,6 +1281,8 @@ export class OrdersController {
   }
 
   @Patch(':id/service-location')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
   @Roles(
     UserRole.DRIVER,
     UserRole.ON_SITE_WASHER,
@@ -1223,6 +1317,8 @@ export class OrdersController {
   }
 
   @Post(':id/update-storage')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN, UserRole.PACKAGER)
   @ApiOperation({ summary: "Ombor ma'lumotini yangilash (joy/sana/sabab)" })
   updateStorage(
@@ -1327,6 +1423,204 @@ export class OrdersController {
    * Ikkala amalning defaulti bir xil (faqat rahbar), ya'ni sozlanmagan
    * korxonada xatti-harakat o'zgarmaydi.
    */
+  @Get(':id/labels')
+  @ApiOperation({ summary: 'Yorliq holati (qabul kartasi uchun, kodsiz)' })
+  labelChecklist(@Param('id') id: string) {
+    return this.labels.checklist(id);
+  }
+
+  @Post(':id/labels/print')
+
+  @ManagerGate(COMPANY_ACTIONS.INTAKE_CONFIRM)
+  @ApiOperation({ summary: 'Yorlig‘i yo‘q gilamlarga yorliq chop etish' })
+  printLabels(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.labels.print(id, user);
+  }
+
+  @Post(':id/labels/intake-scan')
+
+  @ManagerGate(COMPANY_ACTIONS.INTAKE_CONFIRM)
+  @ApiOperation({ summary: 'Sexga qabulda gilamni skanerlash' })
+  intakeScanLabel(
+    @Param('id') id: string,
+    @Body() dto: LabelScanDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.labels.intakeScan(id, dto.code, dto.method, user);
+  }
+
+  @Post(':id/labels/intake-check')
+
+  @ManagerGate(COMPANY_ACTIONS.INTAKE_CONFIRM)
+  @ApiOperation({ summary: 'Sexga qabul: kod kimniki (yozmaydi)' })
+  intakeCheckLabel(
+    @Param('id') id: string,
+    @Body() dto: LabelScanDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.labels.intakeCheck(id, dto.code, user);
+  }
+
+  @Post(':id/labels/intake-mismatch')
+
+  @ManagerGate(COMPANY_ACTIONS.INTAKE_CONFIRM)
+  @ApiOperation({ summary: 'Sexga qabul: yorliq qo‘ldagi gilamga mos emas' })
+  intakeMismatchLabel(
+    @Param('id') id: string,
+    @Body() dto: LabelScanDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.labels.intakeMismatch(id, dto.code, user);
+  }
+
+  @Post(':id/labels/pickup-scan')
+
+  @ManagerGate(COMPANY_ACTIONS.INTAKE_CONFIRM)
+  @ApiOperation({ summary: 'Haydovchi: yorliqni yopishtirib skanerlash' })
+  pickupScanLabel(
+    @Param('id') id: string,
+    @Body() dto: LabelScanDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.labels.pickupScan(id, dto.code, dto.method, user);
+  }
+
+  @Post(':id/labels/skip')
+
+  @ManagerGate(COMPANY_ACTIONS.INTAKE_CONFIRM)
+  @ApiOperation({ summary: 'Haydovchi: printer ishlamadi, yorliq sexda chiqadi' })
+  skipPickupLabels(
+    @Param('id') id: string,
+    @Body() dto: SkipLabelsDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.labels.skipPickupLabels(id, dto.reason, user);
+  }
+
+  @Get(':id/contract')
+  @ApiOperation({ summary: 'Olib ketishdagi shartnoma: rasmlar ro‘yxati va holati' })
+  contractSummary(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
+    return this.contracts.summary(id, user);
+  }
+
+  @Post(':id/contract')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
+  @ApiOperation({ summary: 'Imzolangan shartnoma rasmini biriktirish' })
+  @UseInterceptors(FileInterceptor('photo', contractImageUpload(memoryStorage())))
+  addContractPhoto(
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFile() photo: Express.Multer.File | undefined,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.contracts.add(id, photo?.buffer, user);
+  }
+
+  /** Rasm fayl manzili EMAS — token bilan, keshlanmaydi (imzo — shaxsiy hujjat). */
+  @Get(':id/contract/:photoId')
+  @Header('Content-Type', 'image/jpeg')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({ summary: 'Shartnoma rasmi' })
+  async contractPhoto(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('photoId', ParseUUIDPipe) photoId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return new StreamableFile(await this.contracts.photo(id, photoId, user));
+  }
+
+  @Delete(':id/contract/:photoId')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
+  @ApiOperation({ summary: 'Shartnoma rasmini olib tashlash' })
+  removeContractPhoto(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('photoId', ParseUUIDPipe) photoId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.contracts.remove(id, photoId, user);
+  }
+
+  @Post(':id/contract/skip')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
+  @ApiOperation({ summary: 'Mijoz shartnomani imzolamadi — sababi bilan' })
+  skipContract(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SkipLabelsDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.contracts.skip(id, dto.reason, user);
+  }
+
+  @Get(':id/labels/order-summary')
+  @ApiOperation({ summary: 'Buyurtma yorlig‘i: jami, chegirma, to‘langan, qoldiq' })
+  orderSummaryLabel(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.labels.orderSummary(id, user);
+  }
+
+  @Post(':id/labels/proof')
+
+  @ManagerGate(COMPANY_ACTIONS.WAREHOUSE_DISPATCH)
+  @ApiOperation({ summary: 'Bosqich isboti: amal oldidan yorliqni skanerlash' })
+  labelProof(
+    @Param('id') id: string,
+    @Body() dto: LabelProofDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.labels.proof(id, dto, user);
+  }
+
+  @Post(':id/labels/proof-check')
+
+  @ManagerGate(COMPANY_ACTIONS.WAREHOUSE_DISPATCH)
+  @ApiOperation({ summary: 'Bosqich skaneri: kod kimniki (yozmaydi)' })
+  labelProofCheck(
+    @Param('id') id: string,
+    @Body() dto: LabelProofCheckDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.labels.proofCheck(id, dto, user);
+  }
+
+  @Post(':id/labels/proof/undo')
+
+  @ManagerGate(COMPANY_ACTIONS.WAREHOUSE_DISPATCH)
+  @ApiOperation({ summary: 'Bosqich skaneri: noto‘g‘ri skanerni bekor qilish' })
+  labelProofUndo(
+    @Param('id') id: string,
+    @Body() dto: LabelProofUndoDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.labels.proofUndo(id, dto, user);
+  }
+
+  @Post('labels/lookup')
+  @ApiOperation({ summary: 'Yorliq kodi bo‘yicha gilamni topish' })
+  lookupLabel(@Body() dto: LabelScanDto, @CurrentUser() user: AuthUser) {
+    return this.labels.lookup(dto.code, dto.method, user);
+  }
+
+  @Post('items/:itemId/label/final')
+
+  @ManagerGate(COMPANY_ACTIONS.INTAKE_CONFIRM)
+  @ApiOperation({ summary: 'Qadoqqa yakuniy yorliq (narx, summa, 5/6)' })
+  finalLabel(@Param('itemId') itemId: string, @CurrentUser() user: AuthUser) {
+    return this.labels.finalLabel(itemId, user);
+  }
+
+  /** Ruxsat holatga bog'liq, shuning uchun servisda (`reissue`). */
+  @Post('items/:itemId/label/reissue')
+  @ManagerGate(COMPANY_ACTIONS.ITEM_LABEL_REISSUE)
+  @ApiOperation({ summary: 'Yorliqni qayta chop etish (eski kod o‘ladi)' })
+  reissueLabel(
+    @Param('itemId') itemId: string,
+    @Body() dto: ReissueLabelDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.labels.reissue(itemId, dto.reason, user);
+  }
+
   @Patch('items/:itemId/found')
   @RequiresAction(COMPANY_ACTIONS.LOSS_RESOLVE)
   @ApiOperation({
@@ -1354,6 +1648,8 @@ export class OrdersController {
   }
 
   @Patch(':id/admin-details')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({
     summary: "Buyurtma ma'lumotlarini tuzatish (operator/admin)",
@@ -1367,6 +1663,8 @@ export class OrdersController {
   }
 
   @Patch(':id/logistics-mode')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({
     summary: 'Olib kelish / yetkazish usulini o‘zgartirish (haydovchi ↔ mijoz)',
@@ -1380,6 +1678,8 @@ export class OrdersController {
   }
 
   @Patch('items/:itemId/correction')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN, UserRole.ON_SITE_WASHER)
   @ApiOperation({
     summary:
@@ -1394,6 +1694,8 @@ export class OrdersController {
   }
 
   @Delete('items/:itemId')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDER_CANCEL)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Buyurtmadan buyumni o'chirish (operator/admin)" })
   deleteOrderItem(
@@ -1404,6 +1706,8 @@ export class OrdersController {
   }
 
   @Post(':id/items')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({
     summary: "Buyurtmaga qo'shimcha buyum qo'shish (operator/admin)",
@@ -1417,7 +1721,7 @@ export class OrdersController {
   }
 
   @Patch('items/:itemId/measure-and-wash')
-  @Roles(UserRole.WASHER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.WASHER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "O'lchab yuvishni boshlash" })
   measureAndWash(
     @Param('itemId') itemId: string,
@@ -1428,14 +1732,14 @@ export class OrdersController {
   }
 
   @Patch('items/:itemId/join-wash')
-  @Roles(UserRole.WASHER, UserRole.ON_SITE_WASHER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.WASHER, UserRole.ON_SITE_WASHER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Yuvishga qo'shilish uchun so'rov yuborish" })
   joinWash(@Param('itemId') itemId: string, @CurrentUser() user: AuthUser) {
     return this.workshop.joinWash(itemId, user);
   }
 
   @Patch('items/:itemId/washers/:workerId/approve')
-  @Roles(UserRole.WASHER, UserRole.ON_SITE_WASHER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.WASHER, UserRole.ON_SITE_WASHER, UserRole.COMPANY_ADMIN)
   @ApiOperation({
     summary: "Qo'shilish so'rovini tasdiqlash (asosiy yuvuvchi/admin)",
   })
@@ -1448,7 +1752,7 @@ export class OrdersController {
   }
 
   @Delete('items/:itemId/washers/:workerId')
-  @Roles(UserRole.WASHER, UserRole.ON_SITE_WASHER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.WASHER, UserRole.ON_SITE_WASHER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Yuvuvchini olib tashlash / so'rovni rad etish" })
   rejectWasher(
     @Param('itemId') itemId: string,
@@ -1459,7 +1763,7 @@ export class OrdersController {
   }
 
   @Put('items/:itemId/washers')
-  @Roles(UserRole.WASHER, UserRole.ON_SITE_WASHER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.WASHER, UserRole.ON_SITE_WASHER, UserRole.COMPANY_ADMIN)
   @ApiOperation({
     summary: "Faol yuvuvchilar ro'yxatini belgilash (tahrirlash)",
   })
@@ -1478,7 +1782,7 @@ export class OrdersController {
   }
 
   @Patch('items/:itemId/complete-wash')
-  @Roles(UserRole.WASHER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.WASHER, UserRole.COMPANY_ADMIN)
   completeWash(
     @Param('itemId') itemId: string,
     @Body() dto: CompleteWashDto,
@@ -1488,7 +1792,7 @@ export class OrdersController {
   }
 
   @Post('items/:itemId/undo-wash-start')
-  @Roles(UserRole.WASHER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.WASHER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Yuvishni bekor qilish (xato boshlash)' })
   undoWashStart(
     @Param('itemId') itemId: string,
@@ -1498,7 +1802,7 @@ export class OrdersController {
   }
 
   @Post('items/:itemId/undo-wash-complete')
-  @Roles(UserRole.WASHER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.WASHER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: '«Yuvildi» belgisini bekor qilish' })
   undoWashComplete(
     @Param('itemId') itemId: string,
@@ -1508,7 +1812,7 @@ export class OrdersController {
   }
 
   @Post('items/:itemId/cancel-wash-join')
-  @Roles(UserRole.WASHER, UserRole.ON_SITE_WASHER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.WASHER, UserRole.ON_SITE_WASHER, UserRole.COMPANY_ADMIN)
   @ApiOperation({
     summary: 'O‘z qo‘shilish so‘rovini / a’zoligini bekor qilish',
   })
@@ -1520,7 +1824,7 @@ export class OrdersController {
   }
 
   @Patch('items/:itemId/start-packaging')
-  @Roles(UserRole.PACKAGER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.PACKAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Qadoqlashni boshlash (+ yordamchilar)' })
   startPackaging(
     @Param('itemId') itemId: string,
@@ -1531,7 +1835,7 @@ export class OrdersController {
   }
 
   @Post('items/:itemId/undo-packaging-start')
-  @Roles(UserRole.PACKAGER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.PACKAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Qadoqlashni bekor qilish (xato boshlash)' })
   undoPackagingStart(
     @Param('itemId') itemId: string,
@@ -1541,7 +1845,7 @@ export class OrdersController {
   }
 
   @Post('items/:itemId/undo-packaging-complete')
-  @Roles(UserRole.PACKAGER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.PACKAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: '«Qadoqlandi» belgisini bekor qilish' })
   undoPackagingComplete(
     @Param('itemId') itemId: string,
@@ -1551,7 +1855,7 @@ export class OrdersController {
   }
 
   @Post('items/:itemId/cancel-packaging-join')
-  @Roles(UserRole.PACKAGER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.PACKAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'O‘z qadoqlash qo‘shilishini bekor qilish' })
   cancelPackagingJoin(
     @Param('itemId') itemId: string,
@@ -1561,7 +1865,7 @@ export class OrdersController {
   }
 
   @Patch('items/:itemId/join-packaging')
-  @Roles(UserRole.PACKAGER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.PACKAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Qadoqlashga qo'shilish uchun so'rov yuborish" })
   joinPackaging(
     @Param('itemId') itemId: string,
@@ -1571,7 +1875,7 @@ export class OrdersController {
   }
 
   @Patch('items/:itemId/packagers/:workerId/approve')
-  @Roles(UserRole.PACKAGER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.PACKAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Qadoqlash so'rovini tasdiqlash (asosiy/admin)" })
   approvePackager(
     @Param('itemId') itemId: string,
@@ -1582,7 +1886,7 @@ export class OrdersController {
   }
 
   @Delete('items/:itemId/packagers/:workerId')
-  @Roles(UserRole.PACKAGER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.PACKAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Qadoqlovchini olib tashlash / so'rovni rad etish" })
   rejectPackager(
     @Param('itemId') itemId: string,
@@ -1593,7 +1897,7 @@ export class OrdersController {
   }
 
   @Put('items/:itemId/packagers')
-  @Roles(UserRole.PACKAGER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.PACKAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Faol qadoqlovchilar ro'yxatini belgilash" })
   setPackagers(
     @Param('itemId') itemId: string,
@@ -1609,7 +1913,7 @@ export class OrdersController {
   }
 
   @Patch('items/:itemId/complete-packaging')
-  @Roles(UserRole.PACKAGER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.PACKAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Qadoqlashni yakunlash' })
   completePackaging(
     @Param('itemId') itemId: string,
@@ -1620,7 +1924,7 @@ export class OrdersController {
   }
 
   @Post('items/:itemId/rewash')
-  @Roles(UserRole.PACKAGER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.PACKAGER, UserRole.COMPANY_ADMIN)
   rewashItem(
     @Param('itemId') itemId: string,
     @Body() dto: RewashItemDto,
@@ -1634,7 +1938,6 @@ export class OrdersController {
     UserRole.DRIVER,
     UserRole.WASHER,
     UserRole.PACKAGER,
-    UserRole.MANAGER,
     UserRole.COMPANY_ADMIN,
   )
   updateItemStatus(
@@ -1650,7 +1953,6 @@ export class OrdersController {
     UserRole.DRIVER,
     UserRole.WASHER,
     UserRole.PACKAGER,
-    UserRole.MANAGER,
     UserRole.COMPANY_ADMIN,
   )
   @ApiOperation({ summary: 'Qisqa ID orqali buyum holatini yangilash' })

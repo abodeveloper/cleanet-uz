@@ -1,3 +1,4 @@
+import type { AttendanceBreak } from '../../common/settings/attendance-rules';
 import {
   BadRequestException,
   ForbiddenException,
@@ -55,6 +56,7 @@ import {
   trackingStartDate,
   workDateOf,
   workedMinutes,
+  isCheckoutMistake,
   type AttendanceDayVerdict,
   type AttendanceDirection,
   type AttendanceRules,
@@ -113,6 +115,7 @@ export interface AttendanceRecordView {
   lateMinutes: number;
   earlyLeaveMinutes: number;
   workedMinutes: number | null;
+  breaks: AttendanceBreak[];
   reviewStatus: string;
   reviewReasons: string[];
   /** Sex nuqtasigacha masofa (metr) — joy yozilgan va sex joyi sozlangan bo'lsa. */
@@ -269,7 +272,8 @@ export class AttendanceService {
       checkOutSource: r.checkOutSource,
       lateMinutes: r.lateMinutes,
       earlyLeaveMinutes: r.earlyLeaveMinutes,
-      workedMinutes: workedMinutes(r.checkInAt, r.checkOutAt),
+      workedMinutes: workedMinutes(r.checkInAt, r.checkOutAt, r.breaks ?? []),
+      breaks: r.breaks ?? [],
       reviewStatus: r.reviewStatus,
       reviewReasons: r.reviewReasons ?? [],
       checkInDistance: r.checkInMeta?.distance ?? null,
@@ -968,6 +972,7 @@ export class AttendanceService {
 
     let record: AttendanceRecord;
     let resumed = false;
+    let returned = false;
     let before: AttendanceEventState = this.stateOf(null);
 
     if (direction === 'in') {
@@ -990,8 +995,18 @@ export class AttendanceService {
         existing.checkOutAt &&
         existing.reviewStatus !== 'rejected'
       ) {
-        // Xato bosilgan «ketdim» — ketish bekor qilinadi, kun kelgan
-        // vaqtidan davom etadi (kechikish qayta hisoblanmaydi).
+        // Tezda qaytsa — xato bosilgan «ketdim», ketish izsiz bekor qilinadi.
+        // Keyinroq qaytsa — haqiqiy qaytish: oradagi vaqt tanaffus bo'ladi va
+        // ishlangan vaqtga kirmaydi. Ikkalasida ham kun kelgan vaqtidan davom
+        // etadi (kechikish qayta hisoblanmaydi).
+        const left = existing.checkOutAt;
+        returned = !isCheckoutMistake(left, now);
+        if (returned) {
+          existing.breaks = [
+            ...(existing.breaks ?? []),
+            { from: left.toISOString(), to: now.toISOString() },
+          ];
+        }
         existing.checkOutAt = null;
         existing.checkOutSource = null;
         existing.checkOutMeta = null;
@@ -1117,7 +1132,7 @@ export class AttendanceService {
     }
     await this.logEvent({
       record,
-      type: resumed
+      type: resumed && !returned
         ? 'check_out_undone'
         : direction === 'in'
           ? 'check_in'

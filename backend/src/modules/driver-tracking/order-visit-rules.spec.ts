@@ -9,6 +9,7 @@ import {
   pointAt,
   suggestStop,
   type VisitPoint,
+  learnedSpot,
 } from './order-visit-rules';
 
 const home = { lat: 41.3, lng: 69.25 };
@@ -126,5 +127,52 @@ describe('«Yetib keldim» tugmasi', () => {
   it('tugmadan keyin joydan aniqlash mijozga ikkinchi xabar yubormaydi', () => {
     expect(src).toContain('if (res.affected && !visit?.buttonAt)');
     expect(src).toContain('!existing?.confirmedAt && !existing?.buttonAt');
+  });
+});
+
+describe('tashrifdan o‘rganish (learnedSpot)', () => {
+  const PIN = { lat: 40.1, lng: 65.37 };
+  // Pindan ~1,1 km shimolda — haqiqiy uy.
+  const HOME = { lat: 40.11, lng: 65.37 };
+  const near = (dLat: number) => ({ lat: HOME.lat + dLat, lng: HOME.lng });
+
+  it('bitta tashrif — dalil emas', () => {
+    expect(learnedSpot([{ orderId: 'a', ...HOME }], PIN)).toBeNull();
+  });
+
+  it('bitta buyurtmaning ikki tashrifi ham yetmaydi', () => {
+    expect(
+      learnedSpot([{ orderId: 'a', ...HOME }, { orderId: 'a', ...near(0.0002) }], PIN),
+    ).toBeNull();
+  });
+
+  it('ikki turli buyurtma bir joyda — taklif, markazi o‘rtacha', () => {
+    const got = learnedSpot(
+      [{ orderId: 'a', ...HOME }, { orderId: 'b', ...near(0.0004) }],
+      PIN,
+    );
+    expect(got?.orders).toBe(2);
+    expect(got!.lat).toBeCloseTo(40.1102, 4);
+  });
+
+  it('har safar boshqa joyda — taklif yo‘q', () => {
+    expect(
+      learnedSpot(
+        [{ orderId: 'a', ...HOME }, { orderId: 'b', lat: 40.13, lng: 65.4 }],
+        PIN,
+      ),
+    ).toBeNull();
+  });
+
+  it('nuqta allaqachon shu joyda — taklif o‘zi tushadi', () => {
+    expect(
+      learnedSpot([{ orderId: 'a', ...HOME }, { orderId: 'b', ...near(0.0003) }], HOME),
+    ).toBeNull();
+  });
+
+  it('yakuniy hisob «mos emas» tashrifda ham turgan joyni yozadi', () => {
+    const svc = readFileSync(join(__dirname, 'order-visit.service.ts'), 'utf8');
+    expect(svc).toContain('!leg.target || mismatchHere ? suggestStop(');
+    expect(svc).toContain('relocate,');
   });
 });

@@ -6,7 +6,7 @@ import { businessDayKeyOf } from '../../common/utils/business-time.util';
 import { routeDayOf, windowDeadline } from '../../common/utils/time-window.util';
 import { User } from '../../entities/user.entity';
 import { findActiveStopRow } from './active-stop.query';
-import { loadOrInferTripState } from './trip-state.query';
+import { loadOrInferTripState, vanCargoCount, vanPickupCount } from './trip-state.query';
 import { sameSpot } from './same-spot';
 import { OrderDeliveryService } from './order-delivery.service';
 import { OrderIntakeService } from './order-intake.service';
@@ -36,6 +36,13 @@ interface RoutePref {
    * buyurtma tushdi, biri yakunlandi) navbat O'ZI qayta tuziladi.
    */
   basis: string;
+  /**
+   * Haydovchi «Mashina to'ldi» dedi: sexda qolganlari joriy reysdan chiqadi
+   * va mashina bo'shaguncha unga yangi buyurtma berilmaydi.
+   */
+  vanFull: boolean;
+  /** Haydovchi sexdan olmasdan chiqmoqchi: qolganlari keyingi safarga. */
+  loadDone: boolean;
 }
 
 /** Navbat asosi — faol mijoz + manzillar (tartibsiz). */
@@ -71,10 +78,20 @@ export class DriverRouteService {
   async get(user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
     const pref = await this.loadPref(user.userId);
-    const { stops, activeId } = await this.todayStops(companyId, user.userId);
+    // Mashina bo'shagan — belgi eskirdi, keyingi yuklashga o'tmasin.
+    if (pref.vanFull && (await vanCargoCount(this.dataSource.manager, companyId, user.userId)) === 0) {
+      await this.savePref(user.userId, { vanFull: false });
+    }
+    const { stops, activeId, leftAtWorkshop, toLoad } = await this.todayStops(companyId, user.userId);
+    const load = {
+      vanFull: pref.vanFull,
+      skippedLoad: pref.loadDone && !pref.vanFull,
+      leftAtWorkshop: leftAtWorkshop ?? 0,
+      toLoad,
+    };
     if (!pref.manual && pref.basis !== basisOf(activeId, stops) && stops.length >= 2) {
       try {
-        return await this.optimize(user);
+        return { ...(await this.optimize(user)), ...load };
       } catch (err) {
         // Xaritali manzil 2 tadan kam — tartiblab bo'lmaydi, shunchaki o'qiladi.
         if (!(err instanceof BadRequestException)) throw err;
@@ -84,7 +101,61 @@ export class DriverRouteService {
       mode: pref.mode,
       manual: pref.manual,
       order: this.ordered(stops, pref).map(keyOf),
+      ...load,
     };
+  }
+
+  /**
+   * «Mashina to'ldi» / «Olib kelishga ketaman» — sexda qolgan tizim bergan
+   * yetkazishlar DARHOL navbatga qaytadi (boshqa haydovchiga beriladi).
+   * Dispetcher biriktirgani tegilmaydi. Bekor qilinsa (`full=false`) faqat
+   * belgi yechiladi — allaqachon ozod qilinganlar qaytarilmaydi.
+   */
+  async setVanFull(user: AuthUser, full: boolean, skip = false) {
+    const companyId = this.tenantService.requireCompanyId();
+    if (skip) {
+      await this.savePref(user.userId, { vanFull: false, loadDone: true });
+      await this.releaseAutoHeldDeliveries(companyId, user.userId);
+      return this.get(user);
+    }
+    if (full && (await vanCargoCount(this.dataSource.manager, companyId, user.userId)) === 0) {
+      throw new BadRequestException("Mashinada hali gilam yo'q");
+    }
+    await this.savePref(user.userId, { vanFull: full, loadDone: false });
+    if (full) await this.releaseAutoHeldDeliveries(companyId, user.userId);
+    return this.get(user);
+  }
+
+  /**
+   * Yuklash yopilganda tizim bergan, hali sexda turgan yetkazishlarni ozod
+   * qiladi. Muhlat kutmaydi — haydovchi ataylab qoldirdi.
+   */
+  private async releaseAutoHeldDeliveries(companyId: string, driverId: string): Promise<void> {
+    const rows: { id: string; order_number: number }[] = await this.dataSource.query(
+      `SELECT o.id, o.order_number FROM orders o
+        WHERE o.company_id = $1 AND o.delivery_driver_id = $2
+          AND o.status = 'ready_for_delivery' AND o.delivery_mode = 'driver'
+          AND o.delivery_assign_source = 'auto'
+          AND o.workshop_released_at IS NULL
+          AND o.workshop_dispatch_staff_at IS NULL
+          AND o.workshop_dispatch_driver_at IS NULL`,
+      [companyId, driverId],
+    );
+    for (const r of rows) {
+      try {
+        await this.delivery.assignDeliveryDriver(r.id, { deliveryDriverId: null }, undefined, {
+          source: 'auto',
+          metadata: { source: 'auto', notLoaded: true },
+        });
+        await this.dataSource.query(
+          `INSERT INTO order_driver_returns (company_id, order_id, leg, driver_id, source, reason)
+           VALUES ($1, $2, 'delivery', $3, 'auto', 'not_loaded')`,
+          [companyId, r.id, driverId],
+        );
+      } catch {
+        // Boshqa jarayon olib ketgan yoki holat o'zgargan — jim.
+      }
+    }
   }
 
   /**
@@ -172,7 +243,12 @@ export class DriverRouteService {
      * kelish yoki (gilami sexda turgan) yetkazish reysga QO'SHIB hisoblanadi.
      */
     extra: { pickups?: RouteStopInput[]; held?: RouteStopInput[] } = {},
-  ): Promise<{ stops: RouteStopInput[]; activeId: string | null }> {
+  ): Promise<{
+    stops: RouteStopInput[];
+    activeId: string | null;
+    leftAtWorkshop: number | null;
+    toLoad: number;
+  }> {
     const now = new Date();
     const active = await findActiveStopRow(this.dataSource.manager, companyId, driverId);
     const today = (x: RouteStopInput) =>
@@ -182,12 +258,22 @@ export class DriverRouteService {
       ...(await this.intake.pickupRouteStops(companyId, driverId)).filter(today),
       ...(extra.pickups ?? []),
     ];
-    const held = [
+    const waiting = [
       ...(await this.delivery.heldDeliveryRouteStops(companyId, driverId)).filter(today),
       ...(extra.held ?? []),
     ];
+    // «Mashina to'ldi» — sexda qolganlari bu reysga kirmaydi.
+    const pref = await this.loadPref(driverId);
+    const full = pref.vanFull || pref.loadDone;
+    const held = full ? [] : waiting;
+    const leftAtWorkshop = full ? waiting.length : null;
+    const toLoad = held.length;
     const activeId = active?.orderId ?? null;
-    if (held.length === 0) return { stops: [...loaded, ...pickups], activeId };
+    // Sex to'xtashi ikki ish uchun: sexdan olish va mashinadagini topshirish.
+    const toHandOver = await vanPickupCount(this.dataSource.manager, companyId, driverId);
+    if (held.length === 0 && toHandOver === 0) {
+      return { stops: [...loaded, ...pickups], activeId, leftAtWorkshop, toLoad };
+    }
 
     const trip = tripMode(
       await loadOrInferTripState(this.dataSource.manager, companyId, driverId),
@@ -195,9 +281,11 @@ export class DriverRouteService {
     const workshop = trip === 'returning' ? null : await this.stopRoute.workshopPoint(companyId);
     if (!workshop) {
       // Sexga qaytyapti (hisob sexdan) yoki sex nuqtasi yo'q — bosqichsiz.
-      return { stops: [...loaded, ...pickups, ...held], activeId };
+      return { stops: [...loaded, ...pickups, ...held], activeId, leftAtWorkshop, toLoad };
     }
-    const started = trip !== 'plan';
+    // Yuksiz to'xtash (yoqilg'i) safar yozuvini ochadi, lekin reys boshlanmagan.
+    const started =
+      trip !== 'plan' && (await vanCargoCount(this.dataSource.manager, companyId, driverId)) > 0;
     const stop: RouteStopInput = {
       id: WORKSHOP_STOP_ID,
       orderNumber: 0,
@@ -221,6 +309,8 @@ export class DriverRouteService {
         ...held.map((x) => ({ ...x, segment: started ? 2 : 1 })),
       ],
       activeId,
+      leftAtWorkshop,
+      toLoad,
     };
   }
 
@@ -284,6 +374,8 @@ export class DriverRouteService {
       order: fresh && Array.isArray(raw?.order) ? raw!.order! : [],
       manual: fresh ? Boolean(raw?.manual) : false,
       basis: fresh && typeof raw?.basis === 'string' ? raw.basis : '',
+      vanFull: fresh ? Boolean(raw?.vanFull) : false,
+      loadDone: fresh ? Boolean(raw?.loadDone) : false,
     };
   }
 

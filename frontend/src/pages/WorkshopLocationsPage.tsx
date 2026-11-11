@@ -32,9 +32,9 @@ type Surface = "board" | "work" | "locations";
 /**
  * SEX BO‘LIMI — yuvish yoki qadoqlash.
  *
- * Ofis (admin/operator/menejer): odatiy sirt — JAMOA doskasi (kim nima
- * qilyapti). Joylar — sarlavha tugmasi.
- * Menejer qo‘shimcha: «Ishlar» — o‘zi yuvishi/qadoqlashi uchun field navbat.
+ * Ofis (admin/operator/menejer): sirt — JAMOA doskasi (kim nima
+ * qilyapti). Joylar — sarlavha tugmasi. Menejer sexda ISHLAMAYDI, faqat
+ * nazorat qiladi — o'zi uchun «Ishlar» navbati yo'q (foydalanuvchi qarori).
  *
  * Field (yuvuvchi/qadoqlovchi): odatiy — ish navbati; joylar — tugma.
  */
@@ -46,8 +46,6 @@ export function WorkshopLocationsPage({
   const { t } = useTranslation();
   const role = useAuthStore((s) => s.user?.role);
   const officeBoard = canAccessOperationsBoards(role);
-  /** Menejer nazorat + pol: doska va o‘z ishi. */
-  const canDoFieldLabor = role === "manager";
   const DeptIcon = DEPT_ICON[department];
 
   const filters = useListFilters({ view: "" }, 300, undefined, {
@@ -57,7 +55,7 @@ export function WorkshopLocationsPage({
   const surface: Surface =
     rawView === "locations"
       ? "locations"
-      : rawView === "work" && (canDoFieldLabor || !officeBoard)
+      : rawView === "work" && !officeBoard
         ? "work"
         : officeBoard
           ? "board"
@@ -75,11 +73,6 @@ export function WorkshopLocationsPage({
       return;
     }
     // Ofisda bo‘sh URL = doska; fieldda bo‘sh = ishlar.
-    // Menejer o‘z ishi uchun aniq `work`.
-    if (next === "work" && officeBoard) {
-      filters.setFilter("view", "work");
-      return;
-    }
     filters.setFilter("view", "");
   };
 
@@ -91,16 +84,6 @@ export function WorkshopLocationsPage({
         icon={DeptIcon}
         action={
           <>
-            {canDoFieldLabor && surface !== "work" ? (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setSurface("work")}
-              >
-                <ClipboardList className="size-4 shrink-0" aria-hidden />
-                {t("tasks.workshopLocations.view.work")}
-              </Button>
-            ) : null}
             {officeBoard && surface !== "board" ? (
               <Button
                 type="button"

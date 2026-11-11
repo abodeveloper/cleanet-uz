@@ -50,13 +50,9 @@ const ROLE_PAY: Record<string, RolePaySpec> = {
   washer: UNIT,
   packager: UNIT,
   on_site_washer: UNIT,
-  manager: {
-    wageTypes: OFFICE_WAGES,
-    unitLabor: true,
-    dualLabor: true,
-    driver: false,
-    operator: false,
-  },
+  // Menejer sexda ishlamaydi (faqat nazorat) — ish tarifi yo'q, faqat
+  // asosiy maosh; «faqat ish» (0 so'm) ma'nosiz.
+  manager: BASE_ONLY,
   driver: {
     wageTypes: FIELD_WAGES,
     unitLabor: false,
@@ -74,6 +70,21 @@ const ROLE_PAY: Record<string, RolePaySpec> = {
   cashier: BASE_ONLY,
   company_admin: BASE_ONLY,
 };
+
+/**
+ * Ish haqi OLADIGAN lavozimmi (backend `role-pay.ts` → `isPayrollStaff`).
+ * Korxona rahbari — biznes egasi: maosh yozilmaydi, pulni «Rahbar hisobi»
+ * dagi «Pul olish» bilan oladi.
+ */
+export function isPayrollStaff(role: string | null | undefined): boolean {
+  return !!role && role !== 'company_admin' && role !== 'super_admin';
+}
+
+/** Lavozimda ish bo'yicha haq bormi (birlik tarifi, haydovchi, operator). */
+export function hasWorkPay(role: string | null | undefined): boolean {
+  const spec = rolePayFor(role);
+  return spec.unitLabor || spec.driver || spec.operator;
+}
 
 export function rolePayFor(role: string | null | undefined): RolePaySpec {
   if (!role) return BASE_ONLY;

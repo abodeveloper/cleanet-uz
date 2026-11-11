@@ -24,11 +24,14 @@ import {
   UpdateTelephonySettingsDto,
 } from './dto/telephony.dto';
 import { TelephonyService } from './telephony.service';
+import { ManagerGate } from '../../common/decorators/requires-action.decorator';
+import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
+import { ActionPermissionGuard } from '../../common/guards/action-permission.guard';
 
 @ApiTags('IP telefoniya')
 @ApiBearerAuth()
 @Controller('telephony')
-@UseGuards(RolesGuard)
+@UseGuards(RolesGuard, ActionPermissionGuard)
 export class TelephonyController {
   constructor(private readonly telephony: TelephonyService) {}
 
@@ -65,6 +68,8 @@ export class TelephonyController {
   }
 
   @Post('calls')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
   @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR)
   @ApiOperation({ summary: "Raqamga qo'ng'iroq qilish (click-to-call)" })
   startCall(@Body() dto: StartCallDto, @CurrentUser() user: AuthUser) {

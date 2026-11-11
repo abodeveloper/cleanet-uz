@@ -5,6 +5,7 @@ import {
   MoreHorizontal,
   PackageCheck,
   PackageX,
+  Coffee,
   PauseCircle,
   PlayCircle,
   Route,
@@ -67,168 +68,11 @@ export function DriverTripBar({ embedded = false }: { embedded?: boolean }) {
 
   const inVan = summary?.driverStages?.pickup?.in_van ?? 0;
   if (!data) return null;
-  if (!data.trip) {
-    // Reja: panel baribir ko'rinadi (web bilan bir xil).
-    return (
-      <View
-        className={
-          embedded
-            ? 'flex-row items-center gap-3'
-            : 'flex-row items-center gap-3 rounded-2xl border border-border bg-card p-3'
-        }
-      >
-        <View className="size-9 items-center justify-center rounded-lg bg-muted">
-          <Route size={18} color={colors.mutedForeground} />
-        </View>
-        <View className="flex-1">
-          <Text variant="bodyStrong">{t('tasks.driver.trip.notStarted')}</Text>
-          <Text variant="caption" tone="muted">
-            {t('tasks.driver.trip.notStartedHint')}
-          </Text>
-        </View>
-      </View>
-    );
-  }
-  const trip = data.trip;
-  const p = trip.pause;
-  const left = p
-    ? Math.round(p.plannedMinutes - (Date.now() - new Date(p.startedAt).getTime()) / 60_000)
-    : 0;
-  const Icon = data.mode === 'returning' ? Warehouse : p ? PauseCircle : Route;
-
-  const runHandover = (after?: () => void) =>
-    handover.mutate(undefined, {
-      onSuccess: (res) => {
-        after?.();
-        const r = res as { done: number[]; failed: { orderNumber: number; reason: string }[] };
-        if (r.done.length) appToast.success('tasks.driver.trip.handoverDone', { count: r.done.length });
-        for (const f of r.failed) {
-          appToast.error(t('tasks.driver.trip.handoverFailed', { number: f.orderNumber, reason: f.reason }));
-        }
-      },
-    });
-
-  return (
-    <>
-      <View className={embedded ? 'gap-3' : 'gap-3 rounded-2xl border border-border bg-card p-3'}>
-        <View className="flex-row items-center gap-3">
-          <View
-            className={
-              p
-                ? 'size-9 items-center justify-center rounded-lg bg-warning/10'
-                : 'size-9 items-center justify-center rounded-lg bg-primary/10'
-            }
-          >
-            <Icon size={18} color={p ? colors.warning : colors.primary} />
-          </View>
-          <View className="flex-1">
-            <Text variant="bodyStrong">
-              {data.mode === 'returning'
-                ? trip.returnReason
-                  ? t('tasks.driver.trip.returningWith', {
-                      reason: t(`tasks.driver.trip.returnReasons.${trip.returnReason}`),
-                    })
-                  : t('tasks.driver.trip.returning')
-                : p
-                  ? t('tasks.driver.trip.paused', { reason: t(`tasks.driver.trip.reason.${p.reason}`) })
-                  : t('tasks.driver.trip.onTrip', { time: businessClock(new Date(trip.startedAt)) })}
-            </Text>
-            {data.mode === 'returning' ? (
-              <Text variant="caption" tone="muted">
-                {t('tasks.driver.trip.returningHint')}
-              </Text>
-            ) : p ? (
-              <Text variant="caption" tone={left < 0 ? 'warning' : 'muted'}>
-                {left >= 0
-                  ? t('tasks.driver.trip.pausedLeft', { time: formatRemaining(Math.max(1, left), t) })
-                  : t('tasks.driver.trip.pausedOver', { time: formatRemaining(-left, t) })}
-              </Text>
-            ) : null}
-          </View>
-        </View>
-        {/* Sexga qaytishda tugma matni uzun («Mashinadagilarni topshirish
-            (2)») — 390pt da yonma-yon kesilardi, shuning uchun ustma-ust. */}
-        <View className={data.mode === 'returning' ? 'gap-2' : 'flex-row gap-2'}>
-          {data.mode === 'returning' ? (
-            <>
-              {inVan > 0 ? (
-                <View>
-                  <Button
-                    label={t('tasks.driver.trip.handoverAll', { count: inVan })}
-                    icon={PackageCheck}
-                    size="sm"
-                    fullWidth
-                    loading={handover.isPending}
-                    onPress={() => setConfirm('handover')}
-                  />
-                </View>
-              ) : null}
-              <View>
-                <Button
-                  label={t('tasks.driver.trip.cancelReturn')}
-                  icon={Undo2}
-                  variant="outline"
-                  size="sm"
-                  fullWidth
-                  loading={cancelBack.isPending}
-                  onPress={() => setConfirm('cancelReturn')}
-                />
-              </View>
-            </>
-          ) : p ? (
-            <>
-              <View className="flex-1">
-                <Button
-                  label={t('tasks.driver.trip.resume')}
-                  icon={PlayCircle}
-                  size="sm"
-                  fullWidth
-                  loading={resume.isPending}
-                  onPress={() => setConfirm('resume')}
-                />
-              </View>
-              <View className="flex-1">
-                <Button
-                  label={t('tasks.driver.trip.extend')}
-                  icon={TimerReset}
-                  variant="outline"
-                  size="sm"
-                  fullWidth
-                  onPress={() => setExtendOpen(true)}
-                />
-              </View>
-            </>
-          ) : (
-            <>
-              <View className="flex-1">
-                <Button
-                  label={t('tasks.driver.trip.pause')}
-                  icon={PauseCircle}
-                  variant="outline"
-                  size="sm"
-                  fullWidth
-                  onPress={() => setPauseOpen(true)}
-                />
-              </View>
-              <View className="flex-1">
-                <Button
-                  label={t('tasks.driver.trip.returnBtn')}
-                  icon={Warehouse}
-                  variant="outline"
-                  size="sm"
-                  fullWidth
-                  onPress={() => setReturnOpen(true)}
-                />
-              </View>
-            </>
-          )}
-        </View>
-      </View>
-
-      <Sheet
+  const pauseDialog = (
+    <Sheet
         visible={pauseOpen}
         onClose={() => setPauseOpen(false)}
-        title={t('tasks.driver.trip.pauseTitle')}
+        title={t(data.trip ? 'tasks.driver.trip.pauseTitle' : 'tasks.driver.trip.planBreak')}
         subtitle={t('tasks.driver.trip.pauseHint')}
       >
         <View className="gap-4 pb-2">
@@ -259,7 +103,7 @@ export function DriverTripBar({ embedded = false }: { embedded?: boolean }) {
             </View>
           </View>
           <Button
-            label={t('tasks.driver.trip.pauseSubmit')}
+            label={t(data.trip ? 'tasks.driver.trip.pauseSubmit' : 'tasks.driver.trip.planBreakStart')}
             icon={PauseCircle}
             fullWidth
             loading={pause.isPending}
@@ -269,6 +113,186 @@ export function DriverTripBar({ embedded = false }: { embedded?: boolean }) {
           />
         </View>
       </Sheet>
+  );
+  if (!data.trip) {
+    // Reja: panel baribir ko'rinadi (web bilan bir xil).
+    return (
+      <>
+      <View
+        className={
+          embedded
+            ? 'flex-row items-center gap-3'
+            : 'flex-row items-center gap-3 rounded-2xl border border-border bg-card p-3'
+        }
+      >
+        <View className="size-9 items-center justify-center rounded-lg bg-muted">
+          <Route size={18} color={colors.mutedForeground} />
+        </View>
+        <View className="flex-1">
+          <Text variant="bodyStrong">{t('tasks.driver.trip.notStarted')}</Text>
+          <Text variant="caption" tone="muted">
+            {t('tasks.driver.trip.notStartedHint')}
+          </Text>
+        </View>
+        <Button
+          label={t('tasks.driver.trip.planBreak')}
+          icon={Coffee}
+          variant="outline"
+          size="sm"
+          onPress={() => setPauseOpen(true)}
+        />
+      </View>
+      {pauseDialog}
+      </>
+    );
+  }
+  const trip = data.trip;
+  const p = trip.pause;
+  const left = p
+    ? Math.round(p.plannedMinutes - (Date.now() - new Date(p.startedAt).getTime()) / 60_000)
+    : 0;
+  const Icon = p ? PauseCircle : data.mode === 'returning' ? Warehouse : Route;
+
+  const runHandover = (after?: () => void) =>
+    handover.mutate(undefined, {
+      onSuccess: (res) => {
+        after?.();
+        const r = res as { done: number[]; failed: { orderNumber: number; reason: string }[] };
+        if (r.done.length) appToast.success('tasks.driver.trip.handoverDone', { count: r.done.length });
+        for (const f of r.failed) {
+          appToast.error(t('tasks.driver.trip.handoverFailed', { number: f.orderNumber, reason: f.reason }));
+        }
+      },
+    });
+
+  return (
+    <>
+      <View className={embedded ? 'gap-3' : 'gap-3 rounded-2xl border border-border bg-card p-3'}>
+        <View className="flex-row items-center gap-3">
+          <View
+            className={
+              p
+                ? 'size-9 items-center justify-center rounded-lg bg-warning/10'
+                : 'size-9 items-center justify-center rounded-lg bg-primary/10'
+            }
+          >
+            <Icon size={18} color={p ? colors.warning : colors.primary} />
+          </View>
+          <View className="flex-1">
+            <Text variant="bodyStrong">
+              {p
+                ? t('tasks.driver.trip.paused', { reason: t(`tasks.driver.trip.reason.${p.reason}`) })
+                : data.mode === 'returning'
+                  ? trip.returnReason
+                    ? t('tasks.driver.trip.returningWith', {
+                        reason: t(`tasks.driver.trip.returnReasons.${trip.returnReason}`),
+                      })
+                    : t('tasks.driver.trip.returning')
+                  : t('tasks.driver.trip.onTrip', { time: businessClock(new Date(trip.startedAt)) })}
+            </Text>
+            {p ? (
+              <Text variant="caption" tone={left < 0 ? 'warning' : 'muted'}>
+                {left >= 0
+                  ? t('tasks.driver.trip.pausedLeft', { time: formatRemaining(Math.max(1, left), t) })
+                  : t('tasks.driver.trip.pausedOver', { time: formatRemaining(-left, t) })}
+              </Text>
+            ) : data.mode === 'returning' ? (
+              <Text variant="caption" tone="muted">
+                {t('tasks.driver.trip.returningHint')}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+        {/* Sexga qaytishda tugma matni uzun («Mashinadagilarni topshirish
+            (2)») — 390pt da yonma-yon kesilardi, shuning uchun ustma-ust. */}
+        <View className={data.mode === 'returning' && !p ? 'gap-2' : 'flex-row gap-2'}>
+          {p ? (
+            <>
+              <View className="flex-1">
+                <Button
+                  label={t('tasks.driver.trip.resume')}
+                  icon={PlayCircle}
+                  size="sm"
+                  fullWidth
+                  loading={resume.isPending}
+                  onPress={() => setConfirm('resume')}
+                />
+              </View>
+              <View className="flex-1">
+                <Button
+                  label={t('tasks.driver.trip.extend')}
+                  icon={TimerReset}
+                  variant="outline"
+                  size="sm"
+                  fullWidth
+                  onPress={() => setExtendOpen(true)}
+                />
+              </View>
+            </>
+          ) : data.mode === 'returning' ? (
+            <>
+              {inVan > 0 ? (
+                <View>
+                  <Button
+                    label={t('tasks.driver.trip.handoverAll', { count: inVan })}
+                    icon={PackageCheck}
+                    size="sm"
+                    fullWidth
+                    loading={handover.isPending}
+                    onPress={() => setConfirm('handover')}
+                  />
+                </View>
+              ) : null}
+              <View>
+                <Button
+                  label={t('tasks.driver.trip.pause')}
+                  icon={PauseCircle}
+                  variant="outline"
+                  size="sm"
+                  fullWidth
+                  onPress={() => setPauseOpen(true)}
+                />
+              </View>
+              <View>
+                <Button
+                  label={t('tasks.driver.trip.cancelReturn')}
+                  icon={Undo2}
+                  variant="outline"
+                  size="sm"
+                  fullWidth
+                  loading={cancelBack.isPending}
+                  onPress={() => setConfirm('cancelReturn')}
+                />
+              </View>
+            </>
+          ) : (
+            <>
+              <View className="flex-1">
+                <Button
+                  label={t('tasks.driver.trip.pause')}
+                  icon={PauseCircle}
+                  variant="outline"
+                  size="sm"
+                  fullWidth
+                  onPress={() => setPauseOpen(true)}
+                />
+              </View>
+              <View className="flex-1">
+                <Button
+                  label={t('tasks.driver.trip.returnBtn')}
+                  icon={Warehouse}
+                  variant="outline"
+                  size="sm"
+                  fullWidth
+                  onPress={() => setReturnOpen(true)}
+                />
+              </View>
+            </>
+          )}
+        </View>
+      </View>
+
+      {pauseDialog}
 
       {/* Uzaytirish — web oynasi bilan bir xil: qancha qolgani, qancha
           qo'shiladi va yangi taxminiy yo'lga chiqish vaqti. */}

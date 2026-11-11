@@ -37,6 +37,11 @@ import {
 } from "@/modules/payments";
 import { nonCashTenderMissingReceipt } from "@/modules/payments/utils/tender-receipt";
 import { ConfirmDialog, MultiImageUpload, ImageUpload } from "@/components/common";
+import {
+  ItemLabelChecklist,
+  ItemLabelRowControls,
+} from "@/components/item-labels/ItemLabelChecklist";
+import { useLabelsActive, useLabelsBlocked, useScannedItemIds } from "@/components/item-labels/use-item-labels";
 import { FormDialog, FormInput, FormSelect } from "@/components/forms";
 import { useForm, useFormState, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
@@ -182,6 +187,9 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
   const role = useAuthStore((s) => s.user?.role);
   const confirmIntake = useConfirmIntake();
   const receiveCustomer = useReceiveCustomerIntake();
+  const labelsBlocked = useLabelsBlocked(order.id);
+  const scannedItemIds = useScannedItemIds(order.id);
+  const labelsActive = useLabelsActive(order.id);
   const setPickupEvidence = useSetPickupItemEvidence();
   const collectAdvance = useCollectAdvance();
   const updateAdvance = useUpdateAdvance();
@@ -493,7 +501,8 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
     setCustomerItemsOpen(true);
   };
 
-  const acceptBusy = confirmIntake.isPending || receiveCustomer.isPending;
+  const acceptBusy =
+    confirmIntake.isPending || receiveCustomer.isPending || labelsBlocked;
 
   const openAdvance = (edit = false, mode: AdvanceDialogMode = "full") => {
     if (edit && order.pendingAdvance) {
@@ -718,7 +727,7 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
           setExpectedAt(toDatetimeLocalValue(order.expectedRetrievalAt));
           setDispositionOpen(true);
         }}
-        disabled={confirmIntake.isPending}
+        disabled={confirmIntake.isPending || labelsBlocked}
       >
         <PackageCheck />
         {t("tasks.intake.acceptAction")}
@@ -728,7 +737,7 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
     primary = (
       <Button
         onClick={() => setSimpleConfirmOpen(true)}
-        disabled={confirmIntake.isPending}
+        disabled={confirmIntake.isPending || labelsBlocked}
       >
         <PackageCheck />
         {t("tasks.intake.acceptAction")}
@@ -772,7 +781,7 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
               status={order.status}
               pickupMode={order.pickupMode}
             />
-            <DeadlineBadge promisedAt={order.promisedAt} />
+            <DeadlineBadge promisedAt={order.promisedAt} readyAt={order.readyAt} />
             <OrderBadges
               orderType={order.orderType}
               isUrgent={order.isUrgent}
@@ -786,7 +795,7 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
 
         <div className="space-y-2">
           <TaskCardPhoneRow phone={order.customer?.phoneNumber} />
-          <CustomerLocationLinks address={order.customer?.address} />
+          <CustomerLocationLinks address={order.customer?.address} addressOnly />
         </div>
 
         <InfoPanel>
@@ -816,9 +825,13 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
           ) : null}
         </InfoPanel>
 
+        <ItemLabelChecklist orderId={order.id} />
+
         {hasItems ? (
           <IntakeItemsSummary
-            items={order.items!}
+            items={[...order.items!].sort((a, b) =>
+              a.shortId.localeCompare(b.shortId, undefined, { numeric: true }),
+            )}
             title={t("tasks.fields.items")}
             rewashCategories={rewashCategories}
             servicePriceOverrides={order.servicePriceOverrides}
@@ -836,9 +849,23 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
               const canReportMissing =
                 !canAddDefect &&
                 item.itemStatus === "pending_intake" &&
-                pendingCount > 1;
+                pendingCount > 1 &&
+                !scannedItemIds.has(item.id);
               return (
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
+                  <ItemLabelRowControls
+                    orderId={order.id}
+                    itemId={item.id}
+                    onNotArrived={
+                      canReportMissing
+                        ? () =>
+                            setNotArrivedItem({
+                              id: item.id,
+                              shortId: item.shortId,
+                            })
+                        : undefined
+                    }
+                  />
                   {canAddDefect ? (
                     <HintTooltip label={hasEvidence ? t("orderDetail.correction.editDefect") : t("tasks.driver.addDefect")}>
                       <Button
@@ -858,7 +885,7 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
                       </Button>
                     </HintTooltip>
                   ) : null}
-                  {canReportMissing ? (
+                  {canReportMissing && !labelsActive ? (
                     <Button
                       type="button"
                       size="sm"

@@ -73,7 +73,18 @@ export type LogisticsAttentionKind =
   | 'return_request'
   | 'pickup_imbalance';
 
+/** Mijoz topilmagan olib kelish — hal bo'lguncha logistikada turadi. */
+export type LogisticsFailedVisit = {
+  order: LogisticsOrderCard;
+  reason: string;
+  failedAt: string;
+  driverName: string | null;
+  note: string | null;
+};
+
 export type LogisticsAttentionItem = {
+  /** `stuck_in_van`: gilam kechadan beri mashinada. */
+  overnight?: boolean;
   kind: LogisticsAttentionKind;
   severity: 'bad' | 'warn';
   orderId?: string;
@@ -118,6 +129,13 @@ export type LogisticsDriver = {
   avatarUrl?: string | null;
   presence: DriverPresence;
   presenceSource: DriverPresenceSource | null;
+  /**
+   * Ish kunini boshlaganmi — auto taqsimlash shunga qaraydi. `presence`
+   * «working» bo'lishi mumkin (mashina/faollik), lekin onDuty false.
+   * Eski serverda yo'q — yo'qligi «noma'lum», ogohlantirish chiqmasin.
+   */
+  onDuty?: boolean;
+  lastOrders?: boolean;
   checkedInAt: string | null;
   checkedOutAt: string | null;
   /** Bugun ishga kutilgan payt (eski serverda yo'q). */
@@ -175,6 +193,7 @@ export type LogisticsDemand = {
   dayEnd: string;
   needed: number | null;
   onDuty: number;
+  finishing?: number;
   missing: number;
   callable: number;
 };
@@ -211,6 +230,8 @@ export type LogisticsReport = {
   /** Nechta haydovchi kerak — server qoidasi (`driverDemand`). Eski serverda yo'q. */
   demand?: LogisticsDemand;
   drivers: LogisticsDriver[];
+  /** Eski serverda yo'q. */
+  failedVisits?: LogisticsFailedVisit[];
   unassigned: {
     pickup: LogisticsOrderCard[];
     delivery: LogisticsOrderCard[];

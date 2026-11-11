@@ -23,6 +23,7 @@ import {
   serviceUsedBySide,
   workSidesForRole,
 } from '../../common/settings/company-readiness';
+import { resolveAttendanceRules } from '../../common/settings/attendance-rules';
 import { PayrollService } from '../payroll/payroll.service';
 
 /**
@@ -72,10 +73,10 @@ export class ReadinessService {
     });
     if (!company) throw new NotFoundException('Korxona topilmadi');
 
-    const [services, staff, cashWithoutOpening] = await Promise.all([
+    const [services, staff, cashWithoutOpening, ownerCashCount] = await Promise.all([
       this.serviceRepo.find({ where: { companyId, isActive: true } }),
       this.userRepo.find({ where: { companyId, isActive: true } }),
-      this.placeRepo.count({
+      this.placeRepo.find({
         where: {
           companyId,
           kind: In([MoneyPlaceKind.CASH_DRAWER, MoneyPlaceKind.OWNER_CASH]),
@@ -83,8 +84,27 @@ export class ReadinessService {
           // 0 so'm ham kiritilgan hisoblanadi (`opening_confirmed_at`).
           openingConfirmedAt: IsNull(),
         },
+        relations: { user: true },
+        order: { createdAt: 'ASC' },
+      }),
+      this.placeRepo.count({
+        where: {
+          companyId,
+          kind: MoneyPlaceKind.OWNER_CASH,
+          archivedAt: IsNull(),
+        },
       }),
     ]);
+    // Kassa nomi ekranda o'z tilida chiziladi — bu yerda faqat KOD yoki
+    // kassaning o'z nomi (`ReadinessInput.cashPlacesWithoutOpening`).
+    const placeCodes = cashWithoutOpening.map((p) => {
+      if (p.kind === MoneyPlaceKind.OWNER_CASH) {
+        return ownerCashCount > 1 && p.user?.fullName
+          ? `owner_cash:${p.user.fullName}`
+          : 'owner_cash';
+      }
+      return p.name?.trim() || 'cash_drawer';
+    });
     const employees = staff.filter((u) => requiresPayPlan(u.role));
     const plans = employees.length
       ? await this.planRepo.find({
@@ -132,7 +152,9 @@ export class ReadinessService {
         customerPhone: company.customerPhone,
         address: company.address,
       },
-      cashPlacesWithoutOpening: cashWithoutOpening,
+      cashPlacesWithoutOpening: placeCodes,
+      workshopLocation: !!resolveAttendanceRules(company.attendanceRules)
+        .location,
       clickEnabled: !!company.clickOnlineEnabled,
       customerBot: !!company.telegramBotToken,
     });

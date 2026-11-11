@@ -630,7 +630,8 @@ export class OrderStopRouteService {
 
   /**
    * Haydovchi qayerdan boshlaydi: hozir haydayotgan mashinaning trackeri →
-   * telefoni (ikkalasi 4 soatgacha) → sex. Trackerli mashinada telefon
+   * telefoni → ishni boshlagan joyi / davomat joyi (hammasi 4 soatgacha) →
+   * sex. Mashinasi uyida turadigan haydovchi sexga kelmaydi. Trackerli mashinada telefon
    * kuzatuvi jim (`vehicleCoversDriver`), shuning uchun mashina birinchi.
    */
   private async startPoint(
@@ -656,6 +657,19 @@ export class OrderStopRouteService {
             FROM driver_location_points
            WHERE company_id = $1 AND user_id = $2
            ORDER BY recorded_at DESC
+           LIMIT 1)
+         UNION ALL
+         (SELECT d.start_lat, d.start_lng, d.started_at, 'phone'
+            FROM driver_duty_days d
+           WHERE d.company_id = $1 AND d.user_id = $2 AND d.start_lat IS NOT NULL
+           ORDER BY d.started_at DESC
+           LIMIT 1)
+         UNION ALL
+         (SELECT (r.check_in_meta->>'lat')::float, (r.check_in_meta->>'lng')::float,
+                 r.check_in_at, 'phone'
+            FROM attendance_records r
+           WHERE r.company_id = $1 AND r.user_id = $2 AND r.check_in_meta ? 'lat'
+           ORDER BY r.check_in_at DESC
            LIMIT 1)`,
         [companyId, driverId],
       );

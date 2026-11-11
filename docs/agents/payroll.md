@@ -568,8 +568,29 @@ yozilishini tanlaydi:
 | Lavozim | Ruxsat | Odatiy |
 |---|---|---|
 | yuvuvchi, qadoqlovchi, joyida yuvuvchi, haydovchi | ikkala rejim, faqat ish | ishlagan kuni |
-| operator, menejer | ikkala rejim, faqat ish | **har kuni** |
-| kassir, rahbar | ikkala rejim | **har kuni** |
+| operator | ikkala rejim, faqat ish | **har kuni** |
+| menejer, kassir | ikkala rejim | **har kuni** |
+| rahbar | — ish haqi hisoblanmaydi | — |
+
+**Korxona rahbariga ish haqi HISOBLANMAYDI** (2026-11-09, foydalanuvchi:
+«u o'z biznesi uchun oylik olmaydi»; `role-pay.ts` → `isPayrollStaff`).
+Rahbar — egasi: pulni «Rahbar hisobi» dagi «Pul olish» bilan oladi
+(`owner_movements`, xarajat emas). Hisobda (`computeEmployeePay` →
+`ensure`) uning ishi, kunligi va mukofot/jarimasi sanalmaydi, rejasini
+saqlab bo'lmaydi (`updateCompensationPlan` rad etadi), «Xodimlar hisobi»da
+faqat ESKI pul izi bo'lsa chiqadi. Rahbar sahifasida maosh, «Natijalar»,
+«Ish kunlari», davomat tabi va ish davri kartasi yo'q; «Xodimlar» hisobotida
+ham, guruh sanoqlarida ham, cho'ntak chiqimi to'lovchilarida ham yo'q (o'z
+puli — «Pul kiritish»). Mukofot, jarima va maosh berish rad etiladi
+(`assertPayrollRecipient`). Eski yozuvlar migratsiya
+`1793150000000-RemoveOwnerPayroll` bilan tozalangan (varaqa jami, oylik
+chiqimi va daftar ham). `requiresPayPlan` shu qoidaga
+bog'langan.
+
+**Menejer sexda ISHLAMAYDI** (2026-11-09, foydalanuvchi: «menejer faqat
+nazorat qiladi»): ish tarifi va «faqat ish» yo'q, yuvish/qadoqlash amallari
+va jamoaga qo'shilish unga yopiq (`workshop-labor.util.ts`). Eski ish
+yozuvlari tarixda qoladi.
 
 - **Ofisda «ishlagan kun» = tizimda AMAL bajargan kun** (buyurtma jurnali,
   to'lov qabul/tasdiq, xodimga pul, xarajat, nazorat jurnali —
@@ -583,7 +604,16 @@ yozilishini tanlaydi:
   Oynada «≈ oyiga X so'm (30 kun)» (`CALENDAR_DAYS_PER_MONTH`).
 - **Kelmagan kun** («har kuni» rejimida) — «Jarima». Davomat pulni
   KESMAYDI va bu ataylab: kelmagan kun uchun jarimani rahbar qo'yadi.
-- **Davomat faqat QO'SHADI** («faqat ishlagan kuni» rejimida, korxona
+- **Ofisda davomat — YAGONA manba** (2026-11-09, `attendancePaysOfficeFrom`):
+  «Ish haqi» o'chirgichi yoqiq korxonada operator, menejer va kassirning
+  ish kuni FAQAT tasdiqlangan kelishdan; tizimdagi amal (pastdagi
+  `OFFICE_ACTIVITY_ROLES` manbalari, operatorning buyurtma kuni) o'sha
+  kunlardan boshlab hisobga olinmaydi. Sabab: amal kelganini isbotlamaydi —
+  uydan bitta to'lovni tasdiqlagan menejer butun kunlik haq olardi.
+  Zaxira (amal): davomat/o'chirgich o'chiq, xodim ozod (`exempt`), sanoq
+  boshlanmagan kun. Belgilamay ishlagan kunni rahbar «Bugun → Belgilamasdan
+  ishlagan» dan kiritadi. Sex va maydonda o'zgarmagan — pastdagi qoida.
+- **Sex va maydonda davomat faqat QO'SHADI** («faqat ishlagan kuni» rejimida, korxona
   «Sozlamalar → Davomat → Ish haqi» da yoqsa — `attendance_rules.paysWorkDay`):
   kelgani tasdiqlangan kun ish kuni sanaladi (`collectDailyActivityDays`).
   Ofisdagi «kelib tizimga tegmagan kun yozilmaydi» teshigini yopadi. Rad

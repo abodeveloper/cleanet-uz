@@ -14,6 +14,8 @@ export type OrderServiceAddressFields = {
   serviceAddressDetails: string | null;
   serviceLocationLat: string | null;
   serviceLocationLng: string | null;
+  servicePinSource?: string | null;
+  servicePinUnverifiedById?: string | null;
 };
 
 export type ServiceAddressCustomerSnapshot = {
@@ -21,6 +23,8 @@ export type ServiceAddressCustomerSnapshot = {
   addressDetails?: string | null;
   locationLat: string | null;
   locationLng: string | null;
+  locationSource?: string | null;
+  locationUnverifiedById?: string | null;
 };
 
 export type ServiceAddressPatch = {
@@ -28,6 +32,7 @@ export type ServiceAddressPatch = {
   addressDetails?: string;
   locationLat?: number;
   locationLng?: number;
+  locationSource?: string | null;
 };
 
 export type ResolvedServiceLocation = {
@@ -35,6 +40,10 @@ export type ResolvedServiceLocation = {
   addressDetails: string | null;
   locationLat: string | null;
   locationLng: string | null;
+  /** Nuqta manbasi (`pin-source.util.ts`) — nuqta qayerdan olinsa o'shaniki. */
+  pinSource: string | null;
+  /** Maydon xodimi qo'ygan, hali tasdiqlanmagan. */
+  pinUnverified: boolean;
   /** Buyurtmada o‘z manzili bor — haydovchi pinini shu yerga yozish. */
   isOverride: boolean;
 };
@@ -74,6 +83,12 @@ export function resolveOrderServiceLocation(
       locationLng: orderHasPin
         ? (order?.serviceLocationLng ?? null)
         : (customer?.locationLng ?? null),
+      pinSource: orderHasPin
+        ? (order?.servicePinSource ?? null)
+        : (customer?.locationSource ?? null),
+      pinUnverified: orderHasPin
+        ? order?.servicePinUnverifiedById != null
+        : customer?.locationUnverifiedById != null,
       isOverride: true,
     };
   }
@@ -82,6 +97,8 @@ export function resolveOrderServiceLocation(
     addressDetails: customer?.addressDetails ?? null,
     locationLat: customer?.locationLat ?? null,
     locationLng: customer?.locationLng ?? null,
+    pinSource: customer?.locationSource ?? null,
+    pinUnverified: customer?.locationUnverifiedById != null,
     isOverride: false,
   };
 }
@@ -130,10 +147,19 @@ export function buildOrderServiceAddressSnapshot(
     patch.locationLng !== undefined
       ? patch.locationLng.toString()
       : customer.locationLng;
+  // Yangi nuqta — so'rovdagi manba; kartadan nusxalangani — kartaniki
+  // (taxminiy nuqta buyurtmaga ko'chib «aniq» bo'lib qolmasin).
+  const source =
+    lat == null || lng == null
+      ? null
+      : patch.locationLat !== undefined
+        ? (patch.locationSource ?? null)
+        : (customer.locationSource ?? null);
   return {
     serviceAddress: address,
     serviceAddressDetails: addressDetails,
     serviceLocationLat: lat,
     serviceLocationLng: lng,
+    servicePinSource: source,
   };
 }

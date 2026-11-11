@@ -32,6 +32,10 @@ function useRouteMutation<A>(fn: (arg: A) => Promise<unknown>, toast?: string) {
 export function useSetDriverRouteMode() {
   return useRouteMutation((mode: DriverRouteMode) => ordersApi.setDriverRouteMode(mode));
 }
+/** «Mashina to'ldi» — sexda qolganlari keyingi safarga. */
+export function useSetDriverVanFull() {
+  return useRouteMutation((input: { full: boolean; skip?: boolean }) => ordersApi.setDriverVanFull(input));
+}
 export function useReorderDriverRoute() {
   return useRouteMutation(
     (order: string[]) => ordersApi.reorderDriverRoute(order),

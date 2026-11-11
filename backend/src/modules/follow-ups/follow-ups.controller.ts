@@ -26,11 +26,14 @@ import {
 } from './dto/follow-up.dto';
 import { FollowUpsService } from './follow-ups.service';
 import { CustomerCallLogsService } from './customer-call-logs.service';
+import { ManagerGate } from '../../common/decorators/requires-action.decorator';
+import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
+import { ActionPermissionGuard } from '../../common/guards/action-permission.guard';
 
 @ApiTags("Qo'ng'iroqlar")
 @ApiBearerAuth()
 @Controller('follow-ups')
-@UseGuards(RolesGuard)
+@UseGuards(RolesGuard, ActionPermissionGuard)
 export class FollowUpsController {
   constructor(
     private readonly followUpsService: FollowUpsService,
@@ -92,6 +95,8 @@ export class FollowUpsController {
   }
 
   @Post('handle-call')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({
     summary: "Qo'ng'iroqni qayd etish (buyurtma / qayta qo'ng'iroq / rad)",
@@ -104,6 +109,8 @@ export class FollowUpsController {
   }
 
   @Patch(':id/complete')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   complete(
     @Param('id') id: string,
@@ -114,6 +121,8 @@ export class FollowUpsController {
   }
 
   @Patch(':id/complete-quality')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Sifat baholash qo'ng'irog'ini yakunlash" })
   completeQuality(
@@ -125,6 +134,8 @@ export class FollowUpsController {
   }
 
   @Patch(':id/cancel')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   cancel(
     @Param('id') id: string,
@@ -135,6 +146,8 @@ export class FollowUpsController {
   }
 
   @Patch(':id/reschedule')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   reschedule(
     @Param('id') id: string,

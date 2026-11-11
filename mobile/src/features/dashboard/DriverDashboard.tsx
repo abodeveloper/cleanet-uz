@@ -49,7 +49,7 @@ export function DriverDashboard() {
   const pickupCounts = getDriverPhaseOpenCounts(data?.driverStages?.pickup);
   const deliveryCounts = getDriverPhaseOpenCounts(data?.driverStages?.delivery);
 
-  const openDelivery = () => router.push('/tasks?phase=delivery');
+  const openDelivery = () => router.push('/plan?day=queue' as never);
 
   return (
     <View className="gap-5">
@@ -105,7 +105,7 @@ export function DriverDashboard() {
             tooltip={t('dashboard.metricHints.pickup')}
             icon={Package}
             tone="primary"
-            onPress={() => router.push('/tasks?phase=pickup')}
+            onPress={() => router.push('/plan' as never)}
           />
           <MetricCard
             label={t('dashboard.metric.delivery')}

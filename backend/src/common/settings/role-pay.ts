@@ -81,15 +81,9 @@ const ROLE_PAY: Record<string, RolePaySpec> = {
   [UserRole.WASHER]: UNIT,
   [UserRole.PACKAGER]: UNIT,
   [UserRole.ON_SITE_WASHER]: UNIT,
-  [UserRole.MANAGER]: {
-    // Menejer yuvmay-qadoqlamay ham ishlaydi — sexni nazorat qiladi.
-    // Odatiy «har kuni»; «ish qilingan kun» — ixtiyoriy.
-    wageTypes: OFFICE_WAGES,
-    unitLabor: true,
-    dualLabor: true,
-    driver: false,
-    operator: false,
-  },
+  // Menejer sexda ishlamaydi (faqat nazorat) — ish tarifi yo'q, faqat
+  // asosiy maosh; «faqat ish» (0 so'm) ma'nosiz.
+  [UserRole.MANAGER]: BASE_ONLY,
   [UserRole.DRIVER]: {
     wageTypes: FIELD_WAGES,
     unitLabor: false,
@@ -109,6 +103,19 @@ const ROLE_PAY: Record<string, RolePaySpec> = {
 };
 
 const FALLBACK: RolePaySpec = BASE_ONLY;
+
+/**
+ * Ish haqi OLADIGAN lavozimmi. Korxona rahbari — biznes egasi: u o'ziga
+ * maosh yozmaydi, pulni «Rahbar hisobi» dagi «Pul olish» bilan oladi
+ * (`owner_movements` — xarajat emas, foydani kamaytirmaydi). Unga kunlik
+ * stavka yozilsa foyda-zarar va «xodimlarga to'lanishi kerak» yolg'on
+ * bo'lardi (foydalanuvchi: «u o'z biznesi uchun oylik olmaydi»).
+ */
+export function isPayrollStaff(role: string | UserRole | null | undefined): boolean {
+  return (
+    !!role && role !== UserRole.COMPANY_ADMIN && role !== UserRole.SUPER_ADMIN
+  );
+}
 
 export function rolePayFor(
   role: string | UserRole | null | undefined,

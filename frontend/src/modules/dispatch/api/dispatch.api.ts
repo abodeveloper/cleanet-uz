@@ -20,11 +20,14 @@ export const dispatchApi = {
       .then((r) => r.data),
 
   myDuty: () => api.get<DriverDuty>('/dispatch/duty/me').then((r) => r.data),
-  startDuty: () => api.post<DriverDuty>('/dispatch/duty/start').then((r) => r.data),
+  startDuty: (point?: { lat: number; lng: number } | null) =>
+    api.post<DriverDuty>('/dispatch/duty/start', point ?? {}).then((r) => r.data),
   /** «Haydovchilarni chaqirish» — ish kunini boshlamaganlarga xabar. */
   callDrivers: () =>
     api.post<{ called: number }>('/dispatch/call-drivers').then((r) => r.data),
   endDuty: () => api.post<DriverDuty>('/dispatch/duty/end').then((r) => r.data),
+  setLastOrders: (on: boolean) =>
+    api.post<DriverDuty>('/dispatch/duty/last-orders', { on }).then((r) => r.data),
 
   rejectReturnRequest: (id: string, note?: string) =>
     api.post<{ rejected: boolean }>(`/dispatch/return-requests/${id}/reject`, { note }).then((r) => r.data),

@@ -53,6 +53,7 @@ import {
   Store,
   Tag,
   Timer,
+  PackageCheck,
   Trash2,
   TriangleAlert,
   Truck,
@@ -111,6 +112,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { StatusBadge } from "@/components/ui/badge";
 import { OrderStatusBadge } from "@/components/orders/OrderStatusBadge";
 import { OrderVisitLine } from "@/components/vehicles/OrderVisitLine";
+import { OrderContractCard } from "@/components/orders/OrderContractCard";
 import { StatusGlossaryDialog } from "@/components/orders/StatusGlossaryDialog";
 import { ItemPhysicalLocationList } from "@/components/orders/PhysicalLocationList";
 import { OrderPhysicalStateLine } from "@/components/orders/OrderPhysicalStateLine";
@@ -174,6 +176,7 @@ import {
   canAccessVehicles,
   canCloseOrder,
   canEditOrderDetails,
+  managerMay,
   canDoAction,
   canReceiveCash,
 } from "@/lib/role-access";
@@ -220,6 +223,7 @@ import {
   type OrderStatusCode,
   type OnSiteOrderStatusCode,
 } from "@/lib/order-status-flow";
+import { useManagerAccess } from '@/lib/use-manager-access';
 
 // ─── Sub-components ──────────────────────────────────────────────────────────
 
@@ -618,11 +622,20 @@ export function OrderDetailPage() {
   const showCloseOrder = canCloseOrder(user?.role);
   // Operatsion buyurtma amallari (haydovchi tayinlash, split) — admin/operator.
   // Hisobchi bularni bajarmaydi (backend ham ruxsat bermaydi).
+  // Menejerda — «Menejer huquqlari» sozlamasidan.
+  const managerAccess = useManagerAccess();
   const canManageOrderFlow =
     user?.role === "company_admin" ||
-    user?.role === "manager" ||
-    user?.role === "operator";
+    user?.role === "operator" ||
+    (user?.role === "manager" && managerAccess.orders);
   const isAdmin = user?.role === "company_admin";
+  // Shartnoma rasmi (imzo) — server bilan bir qoida: ofis va o'sha haydovchi.
+  // Ko'rish: menejer nazorat qiladi, shuning uchun sozlamaga bog'liq emas.
+  const canSeeContract =
+    isAdmin ||
+    user?.role === "operator" ||
+    user?.role === "manager" ||
+    user?.role === "driver";
   // Sexdagi joyni kim yozadi — o'sha tuzatadi (qabul huquqi bilan bir manba).
   const fieldRules = useCompanyFieldRules();
   const permissions = useCompanyPermissions();
@@ -786,7 +799,7 @@ export function OrderDetailPage() {
   // Amal shartlari ulashilgan modulda — mobil ham AYNAN shularni o'qiydi
   // (`modules/orders/order-actions.ts`). Bu yerda qo'lda hisoblanmaydi.
   const actions = resolveOrderActions(order, {
-    canEditDetails: canEditOrderDetails(user?.role),
+    canEditDetails: canEditOrderDetails(user?.role, allowedActions),
     canManageFlow: canManageOrderFlow,
     canClose: showCloseOrder,
     // Shoshilinch — sozlanadigan amal, tahrir huquqidan alohida.
@@ -811,7 +824,9 @@ export function OrderDetailPage() {
   });
   const canAssignDelivery = actions.assignDeliveryDriver;
   const canAssignPickup = actions.assignPickupDriver;
-  const canConfirmCustomerDropOff = actions.customerDropOff;
+  const canConfirmCustomerDropOff =
+    actions.customerDropOff &&
+    managerMay(user?.role, "intake_confirm", allowedActions);
   const canChangePickupMode = actions.changePickupMode;
   const canChangeDeliveryMode = actions.changeDeliveryMode;
   const isOnSite = (order.fulfillmentMode ?? "workshop") === "on_site";
@@ -830,7 +845,7 @@ export function OrderDetailPage() {
     order.status === "pending";
   // Joyida yuvishda shoshilinch YO'Q — qoida `resolveOrderActions` da.
   const canMarkUrgent = actions.markUrgent;
-  const canCancelOrder = actions.cancel;
+  const canCancelOrder = actions.cancel && managerAccess.orderCancel;
 
   const handleCancelOrder = async () => {
     if (!cancelCategory || !cancelReason.trim()) return;
@@ -1012,7 +1027,10 @@ export function OrderDetailPage() {
               />
               <DeadlineBadge
                 deliveryScheduledAt={order.deliveryScheduledAt}
+                deliveryWindowEnd={order.deliveryWindowEnd}
+                deliveryWindowKind={order.deliveryWindowKind}
                 promisedAt={order.promisedAt}
+                readyAt={order.readyAt}
                 status={order.status}
                 deliveredAt={order.deliveredAt}
                 completedAt={order.completedAt}
@@ -1373,6 +1391,7 @@ export function OrderDetailPage() {
                     <CustomerLocationLinks
                       locationLat={order.customer?.locationLat}
                       locationLng={order.customer?.locationLng}
+                      locationSource={order.customer?.locationSource}
                       prominent={user?.role === "driver"}
                     />
                   </div>
@@ -1606,6 +1625,10 @@ export function OrderDetailPage() {
                 enabled={canAccessVehicles(user?.role)}
               />
             ) : null}
+            {/* Olib ketishda imzolangan shartnoma — rasm yoki «imzolamadi» sababi. */}
+            {!isOnSite && canSeeContract ? (
+              <OrderContractCard orderId={order.id} mode="detail" />
+            ) : null}
             {/* Tashrif belgilanmagan bo'lsa ham qator turadi: joyida
                 yuvishda muddatni qo'yishning YAGONA yo'li shu maydon. */}
             {(isOnSite
@@ -1735,6 +1758,15 @@ export function OrderDetailPage() {
                 value={order.promisedAt ? formatDateTime(order.promisedAt) : ""}
               />
             )}
+            {/* Tayyor bo'lgan payt — muddat shu bilan o'lchanadi. */}
+            {!isOnSite && order.readyAt ? (
+              <InfoRow
+                icon={PackageCheck}
+                tone="teal"
+                label={t("orderDeadline.readyAt")}
+                value={formatDateTime(order.readyAt)}
+              />
+            ) : null}
             {/*
               OMBOR BLOKI — buyum javonda turganda. Ilgari bu ma'lumot
               tafsilotda UMUMAN yo'q edi: buyum qatorlaridagi qadoqlash
@@ -2187,9 +2219,7 @@ export function OrderDetailPage() {
                                     order,
                                     item,
                                     {
-                                      canEditDetails: canEditOrderDetails(
-                                        user?.role,
-                                      ),
+                                      canEditDetails: canEditOrderDetails(user?.role, allowedActions),
                                       canManageFlow: canManageOrderFlow,
                                     },
                                   );

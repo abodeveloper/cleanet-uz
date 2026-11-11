@@ -1,3 +1,4 @@
+import { dutyDateOf } from '../driver-tracking/driver-duty';
 import { Injectable } from '@nestjs/common';
 import {
   effectiveAssignSource,
@@ -161,6 +162,13 @@ export class OperationsService {
       : null;
     const dispatchRules = resolveDispatchRules(company?.dispatchRules);
     const dispatchFrom = dispatchRules.from;
+    const lastOrdersRows: { user_id: string }[] = await this.orderRepo.query(
+      `SELECT user_id FROM driver_duty_days
+        WHERE company_id = $1 AND work_date = $2 AND ended_at IS NULL
+          AND last_orders_at IS NOT NULL`,
+      [companyId, dutyDateOf(now)],
+    );
+    const lastOrdersIds = new Set(lastOrdersRows.map((r) => r.user_id));
     // Haydovchi bugun qachon ishga kutiladi — «hali kelmagan» va «kelmadi»
     // shu vaqtdan ajraladi (`isAwayFromWork`).
     const startsAtOf = (d: (typeof drivers)[number]) =>
@@ -298,12 +306,9 @@ export class OperationsService {
       const scheduled = window.at;
       // Kechikish — oraliq OXIRIDAN (`time-window.util.ts`): «kun davomida»
       // deyilgan olib kelish ertalab «kechikkan» bo'lib chiqmasin. Vaqti
-      // kelishilmagan yetkazishda — mijozga va'da.
-      const deadline =
-        windowDeadline(window) ??
-        (task.phase === 'delivery'
-          ? effectiveDeadline(null, o.promisedAt)
-          : null);
+      // kelishilmagan yetkazishda muddat YO'Q: gilam tayyor, tayyor bo'lish
+      // muddati bajarilgan — mijoz bilan vaqt kelishilmagani kechikish emas.
+      const deadline = windowDeadline(window);
       return {
         id: o.id,
         orderNumber: o.orderNumber,
@@ -361,6 +366,13 @@ export class OperationsService {
       );
 
     const queue = { pickup: [] as OrderCard[], delivery: [] as OrderCard[] };
+    const failedVisits: {
+      order: OrderCard;
+      reason: string;
+      failedAt: string;
+      driverName: string | null;
+      note: string | null;
+    }[] = [];
     const byDriver = new Map<
       string,
       { task: DriverTaskStep; card: OrderCard }[]
@@ -373,6 +385,17 @@ export class OperationsService {
       });
       if (!task) continue;
       if (task.step === 'pool') {
+        // Mijoz topilmagan — haydovchi kutmaydi, qaror operatorniki.
+        if (o.visitFailedAt) {
+          failedVisits.push({
+            order: toCard(o, task, false),
+            reason: o.visitFailedReason ?? 'other',
+            failedAt: o.visitFailedAt.toISOString(),
+            driverName: null,
+            note: null,
+          });
+          continue;
+        }
         queue[task.phase].push(toCard(o, task, false));
         continue;
       }
@@ -444,6 +467,13 @@ export class OperationsService {
         avatarUrl: d.avatarUrl ?? null,
         presence,
         presenceSource: source,
+        /**
+         * Tizim buyurtma bera oladimi (`isOnDuty`) — mashina/faollik bilan
+         * «ishda» ko'rinishi mumkin, lekin ish kuni ochilmagan bo'lsa false.
+         */
+        onDuty: isOnDuty({ presence, source }),
+        /** «Oxirgi buyurtmalar» — qo'lidagilarni tugatyapti, yangisi berilmaydi. */
+        lastOrders: lastOrdersIds.has(d.id),
         /** Bugun ishga kutilgan payt — «hali kelmagan · ish 09:00 da». */
         startsAt: startsAt.toISOString(),
         /** Ketgan yoki ish boshlanib bir soatda kelmagan. */
@@ -627,16 +657,19 @@ export class OperationsService {
         .map((d) => d.workerId),
     );
     const [toH, toM] = dispatchRules.to.split(':').map(Number);
+    const finishing = [...onDutyIds].filter((id) => lastOrdersIds.has(id)).length;
     const demand = driverDemand({
       stops: allCards.filter(
         (c) => c.urgency !== 'upcoming' && isPendingStop(c.phase, c.step),
       ).length,
       cycle: await this.stopCycle(companyId),
-      onDuty: onDutyIds.size,
+      // Oxirgi buyurtmalarini tugatayotgan haydovchi kechki rejaga kirmaydi.
+      onDuty: onDutyIds.size - finishing,
+      finishing,
       callable: driverRows.filter((d) => d.presence !== 'left' && !onDutyIds.has(d.workerId))
         .length,
       now,
-      dayEnd: atMinuteOf(workDate, toH * 60 + toM),
+      dayEnd: atMinuteOf(workDate, toH * 60 + toM || 24 * 60),
       dayEndLabel: dispatchRules.to,
     });
 
@@ -657,12 +690,35 @@ export class OperationsService {
         pause: pauses.get(d.workerId) ?? null,
         returning: returning.get(d.workerId) ?? null,
       })),
+      failedVisits: await this.withFailedVisitDrivers(companyId, failedVisits),
       unassigned: {
         pickup: sortCards(queue.pickup),
         delivery: sortCards(queue.delivery),
       },
       refreshedAt: now.toISOString(),
     };
+  }
+
+  /** Kim borgani va izohi — `order_driver_returns` dagi oxirgi yozuvdan. */
+  private async withFailedVisitDrivers<
+    T extends { order: { id: string }; driverName: string | null; note: string | null },
+  >(companyId: string, rows: T[]): Promise<T[]> {
+    if (rows.length === 0) return rows;
+    const found: { order_id: string; full_name: string | null; note: string | null }[] =
+      await this.orderRepo.query(
+        `SELECT DISTINCT ON (r.order_id) r.order_id, u.full_name, r.note
+           FROM order_driver_returns r
+           LEFT JOIN users u ON u.id = r.driver_id
+          WHERE r.company_id = $1 AND r.order_id = ANY($2::uuid[])
+          ORDER BY r.order_id, r.created_at DESC`,
+        [companyId, rows.map((r) => r.order.id)],
+      );
+    const byOrder = new Map(found.map((f) => [f.order_id, f]));
+    return rows.map((r) => ({
+      ...r,
+      driverName: byOrder.get(r.order.id)?.full_name ?? null,
+      note: byOrder.get(r.order.id)?.note ?? null,
+    }));
   }
 
   /**
@@ -926,10 +982,7 @@ export class OperationsService {
         item.itemStatus === OrderLifecycleStatus.QUEUED ||
         item.itemStatus === OrderLifecycleStatus.WASHED;
       const stuckLimit = active ? STUCK_ACTIVE_MIN : STUCK_QUEUE_MIN;
-      const deadline = effectiveDeadline(
-        item.order?.deliveryScheduledAt,
-        item.order?.promisedAt,
-      );
+      const deadline = item.order ? effectiveDeadline(item.order) : null;
       return {
         itemId: item.id,
         shortId: item.shortId,

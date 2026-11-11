@@ -26,6 +26,8 @@ import {
 import { useTranslation } from '@/i18n';
 import { normalizePhone } from '@/lib/phone';
 import { cn } from '@/lib/utils';
+import { DriverRescheduleDialog } from './DriverRescheduleDialog';
+import type { DispatchLeg } from '@/modules/dispatch';
 
 /**
  * Reys sarlavhasi — tur tablari («Menga biriktirilgan», «Mashinada») va
@@ -47,6 +49,7 @@ export function RoutePlanHeader({
   extra,
   mixed = false,
   onSwitchMode,
+  allowCalls = true,
 }: {
   headline: { title: string; finish: string | null };
   facts: RouteFact[];
@@ -64,9 +67,15 @@ export function RoutePlanHeader({
   mixed?: boolean;
   /** Boshqa reys tartibi kamroq kechiktirsa — o'sha tartibga o'tish. */
   onSwitchMode?: (mode: 'delivery_first' | 'mixed' | 'pickup_first') => void;
+  /** Ish kuni ochilmaganda kechikkanlar ro'yxatida telefon yo'q. */
+  allowCalls?: boolean;
 }) {
   const { t } = useTranslation();
   const [howOpen, setHowOpen] = useState(false);
+  const [reschedule, setReschedule] = useState<{
+    id: string;
+    leg: DispatchLeg;
+  } | null>(null);
   const runOptimize = onOptimize;
   const setOptimized = (_: null) => onCloseOptimized();
   return (
@@ -255,19 +264,41 @@ export function RoutePlanHeader({
                       ) : null}
                     </p>
                   </div>
-                  {tel ? (
-                    <Button asChild size="sm" variant="outline" className="h-8 bg-background/70">
-                      <a href={`tel:${tel}`}>
-                        <Phone />
-                        {t('tasks.driver.callShort')}
-                      </a>
+                  <div className="flex shrink-0 flex-wrap gap-1.5">
+                    {allowCalls && tel ? (
+                      <Button asChild size="sm" variant="outline" className="h-8 bg-background/70">
+                        <a href={`tel:${tel}`}>
+                          <Phone />
+                          {t('tasks.driver.callShort')}
+                        </a>
+                      </Button>
+                    ) : null}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-8 bg-background/70"
+                      onClick={() => setReschedule({ id: item.id, leg: item.phase })}
+                    >
+                      <CalendarClock />
+                      {t('dispatch.reschedule.action')}
                     </Button>
-                  ) : null}
+                  </div>
                 </li>
               );
             })}
           </ul>
         </InfoCallout>
+      ) : null}
+      {reschedule ? (
+        <DriverRescheduleDialog
+          open
+          onOpenChange={(v) => {
+            if (!v) setReschedule(null);
+          }}
+          orderId={reschedule.id}
+          leg={reschedule.leg}
+        />
       ) : null}
     </div>
   );

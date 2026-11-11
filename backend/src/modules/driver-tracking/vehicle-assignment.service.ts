@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { startDriverDuty } from './driver-duty';
+import { ROUTE_DAY_START_MINUTES } from '../../common/utils/time-window.util';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   DataSource,
@@ -46,7 +47,7 @@ import {
   type PickBlock,
 } from './vehicle-assignment-rules';
 import { VehicleNotifier } from './vehicle-notifier.service';
-import { closeOpenVehicleShift, type ShiftEnd } from './vehicle-shift';
+import { closeOpenVehicleShift, type ShiftEnd, carpetsInVan } from './vehicle-shift';
 import { VehicleZoneService } from './vehicle-zone.service';
 import { shouldAskVehicle, suggestVehicleId } from './vehicle-tracking-rules';
 
@@ -788,7 +789,11 @@ export class VehicleAssignmentService {
    * ertalab o'sha yerdan ish boshlaydi.
    */
   async closeStaleAssignments(now = new Date()): Promise<number> {
-    const todayStart = businessDayEdge(now, 'start')!;
+    // Reys kuni bilan bir xil: kechasi 02:00 dagi ish mashinasiz qolmasin.
+    const todayStart = businessDayEdge(
+      new Date(now.getTime() - ROUTE_DAY_START_MINUTES * 60_000),
+      'start',
+    )!;
     const stale = await this.assignmentRepo.find({
       where: { endedAt: IsNull(), startedAt: LessThan(todayStart) },
       relations: { vehicle: true },
@@ -796,6 +801,10 @@ export class VehicleAssignmentService {
     let closed = 0;
     for (const a of stale) {
       if (a.vehicle && !closesAtDayEnd(a.vehicle)) continue;
+      // Mashinada gilam bor — haydovchi topshirguncha navbat ochiq.
+      if ((await carpetsInVan(this.assignmentRepo.manager, a.companyId, a.driverId, now)).length) {
+        continue;
+      }
       await this.assignmentRepo.update(
         { id: a.id, endedAt: IsNull() },
         { endedAt: businessDayEdge(a.startedAt, 'end')! },

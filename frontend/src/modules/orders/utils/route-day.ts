@@ -13,18 +13,29 @@
  * o'tib ketgani — BUGUN (kechikkan, birinchi navbatdagi ish); vaqtsiz —
  * alohida, reysga kirmaydi.
  */
-import { addDaysKey, businessDayKey, orderTimeWindow } from './time-window';
+import { addDaysKey, businessDayKey, orderTimeWindow, type TimeWindowKind } from './time-window';
 
 export type RouteDay = 'today' | 'tomorrow' | 'later' | 'unscheduled';
 
 export const ROUTE_DAYS: RouteDay[] = ['today', 'tomorrow', 'later', 'unscheduled'];
 
-export function routeDayOf(at: string | Date | null | undefined, now: Date = new Date()): RouteDay {
+/** Reys kuni 04:00 da almashadi — kechasi «01:00» shu kechaning ishi (server bilan bir xil). */
+export const ROUTE_DAY_START_MINUTES = 4 * 60;
+
+const routeDayKey = (d: Date) =>
+  businessDayKey(new Date(d.getTime() - ROUTE_DAY_START_MINUTES * 60_000));
+
+export function routeDayOf(
+  at: string | Date | null | undefined,
+  now: Date = new Date(),
+  kind?: TimeWindowKind | null,
+): RouteDay {
   if (!at) return 'unscheduled';
   const d = at instanceof Date ? at : new Date(at);
   if (Number.isNaN(d.getTime())) return 'unscheduled';
-  const day = businessDayKey(d);
-  const today = businessDayKey(now);
+  // «Kun davomida» va «… gacha» ning boshi 00:00 — soat emas, kun belgisi.
+  const day = kind === 'day' || kind === 'until' ? businessDayKey(d) : routeDayKey(d);
+  const today = routeDayKey(now);
   if (day <= today) return 'today';
   return day === addDaysKey(today, 1) ? 'tomorrow' : 'later';
 }
@@ -37,7 +48,8 @@ export function taskRouteDay(
   phase: 'pickup' | 'delivery',
   now: Date = new Date(),
 ): RouteDay {
-  return routeDayOf(orderTimeWindow(task, phase).at, now);
+  const w = orderTimeWindow(task, phase);
+  return routeDayOf(w.at, now, w.kind);
 }
 
 /**

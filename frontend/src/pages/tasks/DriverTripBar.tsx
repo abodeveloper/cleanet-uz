@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   Clock,
+  Coffee,
   Fuel,
   Loader2,
   MoreHorizontal,
@@ -75,130 +76,14 @@ export function DriverTripBar({ embedded = false }: { embedded?: boolean }) {
 
   const inVan = summary?.driverStages?.pickup?.in_van ?? 0;
   if (!data) return null;
-  if (!data.trip) {
-    // Reja: panel baribir ko'rinadi — safar qachon boshlanishi va to'xtash
-    // qayerda chiqishi aytiladi (yashirilganda haydovchi uni topolmagan).
-    return (
-      <Shell className="flex items-center gap-3 px-4 py-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground dark:bg-white/10">
-          <Route className="size-4" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold">{t("tasks.driver.trip.notStarted")}</span>
-          <span className="block text-xs text-muted-foreground">{t("tasks.driver.trip.notStartedHint")}</span>
-        </span>
-      </Shell>
-    );
-  }
-  const trip = data.trip;
-  const p = trip.pause;
-  // Qolgan vaqt jonli (server javobi har daqiqada keladi).
-  const left = p
-    ? Math.round(p.plannedMinutes - (now - new Date(p.startedAt).getTime()) / 60_000)
-    : 0;
-
-  const runHandover = (after?: () => void) =>
-    handover.mutate(undefined, {
-      onSuccess: (res) => {
-        after?.();
-        const r = res as { done: number[]; failed: { orderNumber: number; reason: string }[] };
-        if (r.done.length) appToast.success("tasks.driver.trip.handoverDone", { count: r.done.length });
-        for (const f of r.failed) {
-          appToast.error(t("tasks.driver.trip.handoverFailed", { number: f.orderNumber, reason: f.reason }));
-        }
-      },
-    });
-
-  return (
-    <>
-      <Shell className="flex flex-wrap items-center gap-3 px-4 py-3">
-        <span
-          className={cn(
-            "flex size-9 shrink-0 items-center justify-center rounded-lg",
-            p
-              ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
-              : "bg-primary/10 text-primary",
-          )}
-        >
-          {data.mode === "returning" ? (
-            <Warehouse className="size-4" />
-          ) : p ? (
-            <PauseCircle className="size-4" />
-          ) : (
-            <Route className="size-4" />
-          )}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold">
-            {data.mode === "returning"
-              ? trip.returnReason
-                ? t("tasks.driver.trip.returningWith", {
-                    reason: t(`tasks.driver.trip.returnReasons.${trip.returnReason}`),
-                  })
-                : t("tasks.driver.trip.returning")
-              : p
-                ? t("tasks.driver.trip.paused", { reason: t(`tasks.driver.trip.reason.${p.reason}`) })
-                : t("tasks.driver.trip.onTrip", { time: businessClock(new Date(trip.startedAt)) })}
-          </span>
-          {data.mode === "returning" ? (
-            <span className="block text-xs text-muted-foreground">
-              {t("tasks.driver.trip.returningHint")}
-            </span>
-          ) : p ? (
-            <span className={cn("block text-xs", left < 0 ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground")}>
-              {left >= 0
-                ? t("tasks.driver.trip.pausedLeft", { time: formatRemaining(Math.max(1, left), t) })
-                : t("tasks.driver.trip.pausedOver", { time: formatRemaining(-left, t) })}
-            </span>
-          ) : null}
-        </span>
-        <div className="flex w-full flex-wrap gap-2 sm:w-auto [&>button]:flex-1 sm:[&>button]:flex-none">
-          {data.mode === "returning" ? (
-            <>
-              {inVan > 0 ? (
-                <Button type="button" size="sm" onClick={() => setConfirm("handover")} disabled={handover.isPending}>
-                  {handover.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <PackageCheck className="size-3.5" />}
-                  {t("tasks.driver.trip.handoverAll", { count: inVan })}
-                </Button>
-              ) : null}
-              <Button type="button" variant="outline" size="sm" onClick={() => setConfirm("cancelReturn")} disabled={cancelBack.isPending}>
-                <Undo2 className="size-3.5" />
-                {t("tasks.driver.trip.cancelReturn")}
-              </Button>
-            </>
-          ) : p ? (
-            <>
-              <Button type="button" size="sm" onClick={() => setConfirm("resume")} disabled={resume.isPending}>
-                {resume.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <PlayCircle className="size-3.5" />}
-                {t("tasks.driver.trip.resume")}
-              </Button>
-              <Button type="button" variant="outline" size="sm" onClick={() => setExtendOpen(true)}>
-                <TimerReset className="size-3.5" />
-                {t("tasks.driver.trip.extend")}
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button type="button" variant="outline" size="sm" onClick={() => setPauseOpen(true)}>
-                <PauseCircle className="size-3.5" />
-                {t("tasks.driver.trip.pause")}
-              </Button>
-              <Button type="button" variant="outline" size="sm" onClick={() => setReturnOpen(true)}>
-                <Warehouse className="size-3.5" />
-                {t("tasks.driver.trip.returnBtn")}
-              </Button>
-            </>
-          )}
-        </div>
-      </Shell>
-
-      <ConfirmDialog
+  const pauseDialog = (
+    <ConfirmDialog
         open={pauseOpen}
         onOpenChange={setPauseOpen}
-        title={t("tasks.driver.trip.pauseTitle")}
+        title={t(data.trip ? "tasks.driver.trip.pauseTitle" : "tasks.driver.trip.planBreak")}
         description={t("tasks.driver.trip.pauseHint")}
         confirmVariant="default"
-        confirmLabel={t("tasks.driver.trip.pauseSubmit")}
+        confirmLabel={t(data.trip ? "tasks.driver.trip.pauseSubmit" : "tasks.driver.trip.planBreakStart")}
         isLoading={pause.isPending}
         onConfirm={() =>
           pause.mutate({ reason, minutes }, { onSuccess: () => setPauseOpen(false) })
@@ -236,6 +121,136 @@ export function DriverTripBar({ embedded = false }: { embedded?: boolean }) {
           </div>
         </div>
       </ConfirmDialog>
+  );
+  if (!data.trip) {
+    // Reja: panel baribir ko'rinadi — safar qachon boshlanishi va to'xtash
+    // qayerda chiqishi aytiladi (yashirilganda haydovchi uni topolmagan).
+    return (
+      <>
+      <Shell className="flex flex-wrap items-center gap-3 px-4 py-3">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground dark:bg-white/10">
+          <Route className="size-4" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold">{t("tasks.driver.trip.notStarted")}</span>
+          <span className="block text-xs text-muted-foreground">{t("tasks.driver.trip.notStartedHint")}</span>
+        </span>
+        <Button type="button" variant="outline" size="sm" onClick={() => setPauseOpen(true)}>
+          <Coffee className="size-3.5" />
+          {t("tasks.driver.trip.planBreak")}
+        </Button>
+      </Shell>
+      {pauseDialog}
+      </>
+    );
+  }
+  const trip = data.trip;
+  const p = trip.pause;
+  // Qolgan vaqt jonli (server javobi har daqiqada keladi).
+  const left = p
+    ? Math.round(p.plannedMinutes - (now - new Date(p.startedAt).getTime()) / 60_000)
+    : 0;
+
+  const runHandover = (after?: () => void) =>
+    handover.mutate(undefined, {
+      onSuccess: (res) => {
+        after?.();
+        const r = res as { done: number[]; failed: { orderNumber: number; reason: string }[] };
+        if (r.done.length) appToast.success("tasks.driver.trip.handoverDone", { count: r.done.length });
+        for (const f of r.failed) {
+          appToast.error(t("tasks.driver.trip.handoverFailed", { number: f.orderNumber, reason: f.reason }));
+        }
+      },
+    });
+
+  return (
+    <>
+      <Shell className="flex flex-wrap items-center gap-3 px-4 py-3">
+        <span
+          className={cn(
+            "flex size-9 shrink-0 items-center justify-center rounded-lg",
+            p
+              ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
+              : "bg-primary/10 text-primary",
+          )}
+        >
+          {p ? (
+            <PauseCircle className="size-4" />
+          ) : data.mode === "returning" ? (
+            <Warehouse className="size-4" />
+          ) : (
+            <Route className="size-4" />
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold">
+            {p
+              ? t("tasks.driver.trip.paused", { reason: t(`tasks.driver.trip.reason.${p.reason}`) })
+              : data.mode === "returning"
+                ? trip.returnReason
+                  ? t("tasks.driver.trip.returningWith", {
+                      reason: t(`tasks.driver.trip.returnReasons.${trip.returnReason}`),
+                    })
+                  : t("tasks.driver.trip.returning")
+                : t("tasks.driver.trip.onTrip", { time: businessClock(new Date(trip.startedAt)) })}
+          </span>
+          {p ? (
+            <span className={cn("block text-xs", left < 0 ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground")}>
+              {left >= 0
+                ? t("tasks.driver.trip.pausedLeft", { time: formatRemaining(Math.max(1, left), t) })
+                : t("tasks.driver.trip.pausedOver", { time: formatRemaining(-left, t) })}
+            </span>
+          ) : data.mode === "returning" ? (
+            <span className="block text-xs text-muted-foreground">
+              {t("tasks.driver.trip.returningHint")}
+            </span>
+          ) : null}
+        </span>
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto [&>button]:flex-1 sm:[&>button]:flex-none">
+          {p ? (
+            <>
+              <Button type="button" size="sm" onClick={() => setConfirm("resume")} disabled={resume.isPending}>
+                {resume.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <PlayCircle className="size-3.5" />}
+                {t("tasks.driver.trip.resume")}
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => setExtendOpen(true)}>
+                <TimerReset className="size-3.5" />
+                {t("tasks.driver.trip.extend")}
+              </Button>
+            </>
+          ) : data.mode === "returning" ? (
+            <>
+              {inVan > 0 ? (
+                <Button type="button" size="sm" onClick={() => setConfirm("handover")} disabled={handover.isPending}>
+                  {handover.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <PackageCheck className="size-3.5" />}
+                  {t("tasks.driver.trip.handoverAll", { count: inVan })}
+                </Button>
+              ) : null}
+              <Button type="button" variant="outline" size="sm" onClick={() => setPauseOpen(true)}>
+                <PauseCircle className="size-3.5" />
+                {t("tasks.driver.trip.pause")}
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => setConfirm("cancelReturn")} disabled={cancelBack.isPending}>
+                <Undo2 className="size-3.5" />
+                {t("tasks.driver.trip.cancelReturn")}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button type="button" variant="outline" size="sm" onClick={() => setPauseOpen(true)}>
+                <PauseCircle className="size-3.5" />
+                {t("tasks.driver.trip.pause")}
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => setReturnOpen(true)}>
+                <Warehouse className="size-3.5" />
+                {t("tasks.driver.trip.returnBtn")}
+              </Button>
+            </>
+          )}
+        </div>
+      </Shell>
+
+      {pauseDialog}
 
       {/* Uzaytirish: avval qancha qolgani, so'ng qancha qo'shiladi va
           yangi taxminiy yo'lga chiqish vaqti — tugmalar qatorida emas. */}

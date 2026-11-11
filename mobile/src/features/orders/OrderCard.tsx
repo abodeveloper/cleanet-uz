@@ -137,7 +137,8 @@ export function OrderCard({ order }: { order: Order }) {
               );
             }
             const hasDelivery = lines.some(
-              (l) => l.kind === "delivery" || l.kind === "delivered",
+              (l) =>
+                l.kind === "delivery" || l.kind === "delivered" || l.kind === "ready",
             );
             return (
               <View className="mt-0.5 gap-1.5">
@@ -149,10 +150,14 @@ export function OrderCard({ order }: { order: Order }) {
                         ? t("orderDeadline.listDelivery")
                         : line.kind === "delivered"
                           ? t("orderDeadline.listDelivered")
-                          : t("orderDeadline.listPromise");
+                          : line.kind === "ready"
+                            ? t("orderDeadline.listReady")
+                            : t("orderDeadline.listPromise");
                   const secondary = line.kind === "promise" && hasDelivery;
                   const Icon =
-                    line.kind === "delivery" || line.kind === "delivered"
+                    line.kind === "delivery" ||
+                    line.kind === "delivered" ||
+                    line.kind === "ready"
                       ? CalendarCheck
                       : line.kind === "visit"
                         ? CalendarClock

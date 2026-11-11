@@ -853,6 +853,14 @@ export class TelegramCustomerFlowService {
       });
       return;
     }
+    if (!result.ok && result.reason === 'outside_area') {
+      await this.api.sendMessage(
+        chatId,
+        CUSTOMER_COPY.orderOutsideArea(result.phone),
+        { replyMarkup: await mainKeyboard() },
+      );
+      return;
+    }
     if (!result.ok) {
       await this.api.sendMessage(
         chatId,

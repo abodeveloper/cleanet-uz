@@ -117,6 +117,8 @@ export function useUpdateMyCompany() {
       // Korxona nuqtasi davomatdagi sex joyi bilan bitta — ikkalasi ham yangilansin.
       queryClient.invalidateQueries({ queryKey: ['attendance'] });
       queryClient.invalidateQueries({ queryKey: ['customers', 'map'] });
+      // Sex ish kalendari — qabul formasidagi «N ish kuni» shundan.
+      queryClient.invalidateQueries({ queryKey: queryKeys.orders.formData });
       if (user) {
         updateUser({
           ...user,

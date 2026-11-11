@@ -9,3 +9,13 @@ export const REQUIRES_ACTION_KEY = 'requiresAction';
  */
 export const RequiresAction = (action: CompanyActionCode) =>
   SetMetadata(REQUIRES_ACTION_KEY, action);
+
+export const MANAGER_GATE_KEY = 'managerGate';
+
+/**
+ * FAQAT menejerni korxonaning «Menejer huquqlari» sozlamasi bilan cheklaydi.
+ * Boshqa rollar uchun endpoint `@Roles` bo'yicha ishlayveradi — shuning uchun
+ * bir xil amal operator, haydovchi va boshqalarda buzilmaydi.
+ */
+export const ManagerGate = (action: CompanyActionCode) =>
+  SetMetadata(MANAGER_GATE_KEY, action);

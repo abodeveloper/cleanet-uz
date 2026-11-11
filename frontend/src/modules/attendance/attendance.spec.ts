@@ -732,7 +732,7 @@ describe('xodim sahifasi — davomat va yuz', () => {
     expect(page).toContain('<UserAttendancePanel');
     expect(page).toContain('<UserFaceCard');
     // Menejer ham ko'radi — davomatni u ham boshqaradi.
-    expect(page).toMatch(/\(isAdmin \|\| role === "manager"\) && attendanceEnabled/);
+    expect(page).toMatch(/\(isAdmin \|\| role === "manager"\) &&\s*attendanceEnabled/);
     const panel = read('components', 'attendance', 'UserAttendancePanel.tsx');
     // Yangi kalendar yozilmagan — «Oy bo'yicha» bilan bitta komponent.
     expect(panel).toContain('<AttendanceMyMonth person=');

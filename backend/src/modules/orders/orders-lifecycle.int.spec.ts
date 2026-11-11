@@ -16,6 +16,8 @@ import { OrderSupportService } from './order-support.service';
 import { OrderOnSiteService } from './order-on-site.service';
 import { OrderWorkshopService } from './order-workshop.service';
 import { OrderIntakeService } from './order-intake.service';
+import { OrderLabelService } from './order-label.service';
+import { ItemLabelEvent } from '../../entities/item-label-event.entity';
 import { OrderActivityLog } from '../../entities/order-activity-log.entity';
 import { EventOutbox } from '../../entities/event-outbox.entity';
 import { ORDER_ACTIVITY_EVENT } from '../../common/events/order-activity.event';
@@ -257,6 +259,13 @@ beforeAll(async () => {
     {} as never,
     // Haydovchi safari — o'z spec'i bor (`trip-rules.spec.ts`).
     tripStub,
+    {
+      assertIntakeReady: () => Promise.resolve(),
+      assertPickupReady: () => Promise.resolve(),
+      clearIntakeScans: () => Promise.resolve(),
+    } as never,
+    // Shartnoma rasmi — o'z spec'i bor (`order-contract.spec.ts`).
+    { assertPickupReady: () => Promise.resolve() } as never,
   );
 
   workshop = new OrderWorkshopService(
@@ -275,6 +284,11 @@ beforeAll(async () => {
     support,
     payReadinessStub,
     attendanceStub,
+    {
+      assertItemProof: () => Promise.resolve(),
+      assertReleaseProof: () => Promise.resolve(),
+      assertOrderProof: () => Promise.resolve(),
+    } as never,
   );
 
   service = new OrdersService(
@@ -1481,3 +1495,216 @@ describe('Logistika', () => {
     expect((await readOrder(id)).driverId).toBe(DRIVER_ID);
   });
 });
+
+// ===========================================================================
+// BUYUM YORLIG'I — har bosqichda skaner, isbot BIR MARTALIK
+// ===========================================================================
+
+/**
+ * Haqiqiy `OrderLabelService` va u ulangan sex servisi bilan: qabul (o'qish ≠
+ * qabul), yuvish/qadoqlash (buyum bo'yicha) va ombor/sexdan berish/topshirish
+ * (buyurtma bo'yicha). Asosiy qoida — isbot bir martalik: amal bekor qilinib
+ * qayta bosilsa YOKI boshqa buyum uchun skanersiz o'tib bo'lmaydi
+ * (foydalanuvchi topgan xato).
+ */
+describe('Buyum yorlig‘i — skaner har bosqichda', () => {
+  let labels: OrderLabelService;
+  let labeledWorkshop: OrderWorkshopService;
+
+  beforeAll(async () => {
+    const companyRepo = ds.getRepository(Company);
+    await companyRepo.update(
+      { id: COMPANY },
+      { itemLabelsEnabled: true, itemLabelsEnabledAt: new Date('2020-01-01') },
+    );
+    labels = new OrderLabelService(
+      ds.getRepository(Order),
+      ds.getRepository(OrderItem),
+      companyRepo,
+      ds.getRepository(ItemLabelEvent),
+      new TenantService(),
+      new CompanyPermissionsService(companyRepo),
+    );
+    labeledWorkshop = new OrderWorkshopService(
+      ds.getRepository(Order),
+      ds.getRepository(OrderItem),
+      ds.getRepository(OrderItemWasher),
+      ds.getRepository(OrderItemPackager),
+      ds.getRepository(User),
+      new TenantService(),
+      new CompanyPermissionsService(companyRepo),
+      new CompanyFieldRulesService(companyRepo),
+      new CompanyTimingsService(companyRepo),
+      new OrderLifecycleService(),
+      activityLog,
+      ds,
+      support,
+      { assertCanWork: () => Promise.resolve(undefined) } as never,
+      { assertCanStartWork: () => Promise.resolve(undefined) } as never,
+      labels,
+    );
+  });
+
+  afterAll(async () => {
+    await ds
+      .getRepository(Company)
+      .update({ id: COMPANY }, { itemLabelsEnabled: false, itemLabelsEnabledAt: null });
+  });
+
+  /** Ikki buyumli buyurtma, yorliqlari chop etilgan; kodlar qaytadi. */
+  async function labeledOrder() {
+    const id = await newOrder([{ area: 5 }, { area: 6 }]);
+    const printed = await asUser(admin, () => labels.print(id, admin));
+    const items = await itemsOf(id);
+    const code = (itemId: string) => printed.labels.find((l) => l.itemId === itemId)!.code;
+    return { id, a: items[0], b: items[1], codeA: code(items[0].id), codeB: code(items[1].id) };
+  }
+
+  const proof = (orderId: string, code: string, step: any, itemId?: string) =>
+    asUser(washer, () =>
+      labels.proof(orderId, { code, method: 'scan', step, itemId }, washer),
+    );
+  const proofsOf = async (itemId: string) =>
+    (await ds.getRepository(OrderItem).findOneByOrFail({ id: itemId })).labelProofs ?? {};
+  const toQueued = async (itemId: string) => {
+    await moveItem(itemId, OrderLifecycleStatus.IN_TRANSIT);
+    await moveItem(itemId, OrderLifecycleStatus.QUEUED);
+  };
+  const move = (itemId: string, status: OrderLifecycleStatus) =>
+    asUser(admin, () => labeledWorkshop.updateItemStatus(itemId, { status }, admin));
+
+  it('qabul: o‘qish yozmaydi, «Ha» qabul qiladi, qayta o‘qish — «allaqachon»', async () => {
+    const { id, a, codeA } = await labeledOrder();
+    const check = await asUser(admin, () => labels.intakeCheck(id, codeA, admin));
+    expect(check.status).toBe('ok');
+    expect((await ds.getRepository(OrderItem).findOneByOrFail({ id: a.id })).intakeScannedAt).toBeNull();
+
+    await asUser(admin, () => labels.intakeScan(id, codeA, 'scan', admin));
+    expect((await ds.getRepository(OrderItem).findOneByOrFail({ id: a.id })).intakeScannedAt).toBeTruthy();
+    expect((await asUser(admin, () => labels.intakeCheck(id, codeA, admin))).status).toBe('already');
+  });
+
+  it('qabul: boshqa buyurtma yorlig‘i holati bilan, «Mos emas» qabul qilmaydi', async () => {
+    const first = await labeledOrder();
+    const second = await labeledOrder();
+    await toQueued(second.a.id);
+    const other = await asUser(admin, () => labels.intakeCheck(first.id, second.codeA, admin));
+    expect(other).toMatchObject({
+      status: 'other_order',
+      awaitingIntake: false,
+      itemStatus: OrderLifecycleStatus.QUEUED,
+    });
+
+    await asUser(admin, () => labels.intakeMismatch(first.id, first.codeB, admin));
+    const b = await ds.getRepository(OrderItem).findOneByOrFail({ id: first.b.id });
+    expect(b.intakeScannedAt).toBeNull();
+    const events = await ds.getRepository(ItemLabelEvent).findBy({ orderItemId: first.b.id, kind: 'mismatch' });
+    expect(events).toHaveLength(1);
+  });
+
+  it('begona QR xato urinishga sanalmaydi', async () => {
+    const { id } = await labeledOrder();
+    const before = await ds.getRepository(ItemLabelEvent).countBy({ kind: 'failed' });
+    await expect(
+      asUser(admin, () => labels.intakeCheck(id, 'https://t.me/cleanet', admin)),
+    ).rejects.toThrow(BadRequestException);
+    expect(await ds.getRepository(ItemLabelEvent).countBy({ kind: 'failed' })).toBe(before);
+  });
+
+  it('yuvish → qadoqlash: boshlashda skaner, tugatishda yo‘q, isbot bir martalik', async () => {
+    const { id, a, codeA } = await labeledOrder();
+    await toQueued(a.id);
+
+    // Boshlash skanersiz o'tmaydi.
+    await expect(move(a.id, OrderLifecycleStatus.WASHING)).rejects.toThrow(/skanerlang/);
+    await proof(id, codeA, 'wash_start', a.id);
+    await move(a.id, OrderLifecycleStatus.WASHING);
+    expect((await proofsOf(a.id)).wash_start).toBeUndefined();
+    // Tugatish — skanersiz (buyum o'sha odamning qo'lida).
+    await move(a.id, OrderLifecycleStatus.WASHED);
+
+    await expect(move(a.id, OrderLifecycleStatus.PACKAGING)).rejects.toThrow(/skanerlang/);
+    await proof(id, codeA, 'pack_start', a.id);
+    await move(a.id, OrderLifecycleStatus.PACKAGING);
+    expect((await proofsOf(a.id)).pack_start).toBeUndefined();
+    await move(a.id, OrderLifecycleStatus.PACKAGED);
+  });
+
+  it('bekor qilinib qayta bosilsa — yana skaner kerak', async () => {
+    const { id, a, codeA } = await labeledOrder();
+    await toQueued(a.id);
+    const item = await ds.getRepository(OrderItem).findOneByOrFail({ id: a.id });
+    await proof(id, codeA, 'wash_start', a.id);
+    // Birinchi bosish o'tdi (amal keyin bekor qilinsa ham isbot ishlatildi).
+    await labels.assertItemProof(
+      await ds.getRepository(OrderItem).findOneByOrFail({ id: a.id }),
+      'wash_start',
+    );
+    await expect(
+      asUser(admin, async () =>
+        labels.assertItemProof(
+          await ds.getRepository(OrderItem).findOneByOrFail({ id: item.id }),
+          'wash_start',
+        ),
+      ),
+    ).rejects.toThrow(/skanerlang/);
+  });
+
+  it('bitta buyum skaneri boshqasini ochmaydi (9-1 ≠ 9-2)', async () => {
+    const { id, a, b, codeA, codeB } = await labeledOrder();
+    await toQueued(a.id);
+    await toQueued(b.id);
+    await proof(id, codeA, 'wash_start', a.id);
+    await move(a.id, OrderLifecycleStatus.WASHING);
+    await expect(move(b.id, OrderLifecycleStatus.WASHING)).rejects.toThrow(/skanerlang/);
+
+    // Bitta buyum amalida boshqa buyumning yorlig'i — rad.
+    await expect(proof(id, codeA, 'wash_start', b.id)).rejects.toThrow(BadRequestException);
+    await proof(id, codeB, 'wash_start', b.id);
+    await move(b.id, OrderLifecycleStatus.WASHING);
+  });
+
+  it('tekshiruv: boshqa buyum, boshqa buyurtma, allaqachon — hech narsa yozmaydi', async () => {
+    const first = await labeledOrder();
+    const second = await labeledOrder();
+    const check = (code: string, itemId?: string) =>
+      asUser(washer, () =>
+        labels.proofCheck(first.id, { code, step: 'wash_start', itemId }, washer),
+      );
+    expect((await check(first.codeB, first.a.id)).status).toBe('wrong_item');
+    expect((await check(second.codeA, first.a.id)).status).toBe('other_order');
+    expect((await check(first.codeA, first.a.id)).status).toBe('ok');
+    expect((await proofsOf(first.a.id)).wash_start).toBeUndefined();
+
+    await proof(first.id, first.codeA, 'wash_start', first.a.id);
+    expect((await check(first.codeA, first.a.id)).status).toBe('already');
+  });
+
+  it('«Xato edi» isbotni olib tashlaydi', async () => {
+    const { id, a, codeA } = await labeledOrder();
+    await toQueued(a.id);
+    await proof(id, codeA, 'wash_start', a.id);
+    await asUser(washer, () => labels.proofUndo(id, { itemId: a.id, step: 'wash_start' }, washer));
+    expect((await proofsOf(a.id)).wash_start).toBeUndefined();
+    await expect(move(a.id, OrderLifecycleStatus.WASHING)).rejects.toThrow(/skanerlang/);
+  });
+
+  it('buyurtma amallari (ombor, sexdan berish, yuklash, topshirish): hammasi skanerlanmaguncha yo‘q, keyin isbot o‘chadi', async () => {
+    const { id, a, b, codeA, codeB } = await labeledOrder();
+    for (const step of ['storage', 'dispatch', 'load', 'delivery'] as const) {
+      const assert = () => asUser(admin, () => labels.assertOrderProof(id, step));
+      await expect(assert()).rejects.toThrow('2 ta buyum skanerlanmagan');
+      await proof(id, codeA, step);
+      await expect(assert()).rejects.toThrow('1 ta buyum skanerlanmagan');
+      await proof(id, codeB, step);
+      await asUser(admin, () => labels.assertOrderProof(id, step));
+      expect((await proofsOf(a.id))[step]).toBeUndefined();
+      expect((await proofsOf(b.id))[step]).toBeUndefined();
+      // Qayta bosish — yana skaner.
+      await expect(
+        asUser(admin, () => labels.assertOrderProof(id, step)),
+      ).rejects.toThrow('2 ta buyum skanerlanmagan');
+    }
+  });
+});
+

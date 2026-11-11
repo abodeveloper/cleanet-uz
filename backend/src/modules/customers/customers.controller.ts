@@ -26,11 +26,14 @@ import {
 } from './dto/customer.dto';
 import { UpdateCustomerActiveDto } from './dto/update-customer-active.dto';
 import { UpdateCustomerBlacklistDto } from './dto/update-customer-blacklist.dto';
+import { ManagerGate } from '../../common/decorators/requires-action.decorator';
+import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
+import { ActionPermissionGuard } from '../../common/guards/action-permission.guard';
 
 @ApiTags('Mijozlar')
 @ApiBearerAuth()
 @Controller('customers')
-@UseGuards(RolesGuard)
+@UseGuards(RolesGuard, ActionPermissionGuard)
 export class CustomersController {
   constructor(private readonly customersService: CustomersService) {}
 
@@ -115,6 +118,8 @@ export class CustomersController {
   }
 
   @Post()
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Yangi mijoz yaratish' })
   create(@Body() dto: CreateCustomerDto, @CurrentUser() user: AuthUser) {
@@ -122,6 +127,8 @@ export class CustomersController {
   }
 
   @Patch(':id/location')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
   @Roles(UserRole.DRIVER, UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Mijoz lokatsiyasini yangilash' })
   async updateLocation(
@@ -139,6 +146,8 @@ export class CustomersController {
   }
 
   @Patch(':id/active')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Mijozni faollashtirish yoki nofaol qilish' })
   setActive(
@@ -150,6 +159,8 @@ export class CustomersController {
   }
 
   @Patch(':id/blacklist')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Mijozni qora ro‘yxatga qo‘shish yoki olib tashlash' })
   setBlacklisted(
@@ -165,6 +176,8 @@ export class CustomersController {
   }
 
   @Patch(':id')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   update(
     @Param('id') id: string,

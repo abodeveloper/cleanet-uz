@@ -4,7 +4,9 @@ import type { FieldValues, Path, PathValue } from 'react-hook-form';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
+  CheckCircle2,
   Crosshair,
+  Loader2,
   LocateFixed,
   MapPin,
   Maximize2,
@@ -14,12 +16,25 @@ import {
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useTranslation } from '@/i18n';
+import { InfoCallout } from '@/components/common';
+import { useServiceArea } from '@/modules/companies';
+import { areaKmText, serviceAreaCheck } from '@/modules/customers/service-area';
+import { isApproxPin, pinNoteKey } from '@/modules/customers/pin-source';
+import {
+  locationBlockOf,
+  phonePlatformOf,
+  pickHerePosition,
+  type HerePick,
+  type LocationBlock,
+  type TrackerFix,
+} from '@/modules/customers/here-position';
 import {
   buildMapLink,
   configureLeafletIcons,
   formatCoordinates,
   formatGeocodeHit,
   getBrowserGeolocation,
+  getBrowserPosition,
   getDefaultMapCenter,
   reverseGeocode,
   safeInvalidateMapSize,
@@ -33,6 +48,24 @@ type CustomerLocationPickerProps<T extends FieldValues> = {
   latName?: Path<T>;
   lngName?: Path<T>;
   addressName?: Path<T>;
+  /** Nuqta manbasi yoziladigan maydon (`pin-source.ts`). */
+  sourceName?: Path<T>;
+  /**
+   * Haydovchi mijoz oldida belgilayapti — uning nuqtasi ANIQ (server
+   * `field` qo'yadi), «taxminiy» izohi chiqmaydi.
+   */
+  fieldMode?: boolean;
+  /**
+   * Xarita ustidagi katta «Shu yerda turibman» tugmasi (haydovchi). U
+   * xaritadagi GPS tugmasining AYNAN o'zi: nuqta, yorliq va manzil matni
+   * birga yangilanadi — alohida yo'l yozilsa manzil eski joyda qolardi.
+   */
+  hereButton?: {
+    label: string;
+    hint: string;
+    /** Haydovchi mashinasi trackerining hozirgi joyi (yangi va turgan bo'lsa). */
+    vehiclePosition?: () => Promise<TrackerFix | null>;
+  };
   /** Ko'p hollarda joylashuv kiritilmaydi — xarita faqat belgilanganda ochiladi. */
   collapsible?: boolean;
   /**
@@ -55,6 +88,9 @@ export function CustomerLocationPicker<T extends FieldValues>({
   latName = 'locationLat' as Path<T>,
   lngName = 'locationLng' as Path<T>,
   addressName = 'address' as Path<T>,
+  sourceName = 'locationSource' as Path<T>,
+  fieldMode = false,
+  hereButton,
   collapsible = false,
   defaultExpanded = false,
 }: CustomerLocationPickerProps<T>) {
@@ -75,6 +111,22 @@ export function CustomerLocationPicker<T extends FieldValues>({
   const lat = useWatch({ control: form.control, name: latName }) as number | null | undefined;
   const lng = useWatch({ control: form.control, name: lngName }) as number | null | undefined;
   const coords = toCoords(lat, lng);
+  const source = useWatch({ control: form.control, name: sourceName }) as
+    | string
+    | undefined;
+  /**
+   * `map` — xodim xaritada qo'ydi / surdi (taxmin); `office` — operator
+   * ATAYLAB «aniq joy» dedi. Surilsa yana `map`.
+   */
+  const setSource = useCallback(
+    (next: 'map' | 'office' | undefined) =>
+      form.setValue(sourceName, next as PathValue<T, Path<T>>, { shouldDirty: true }),
+    [form, sourceName],
+  );
+  // Xizmat hududi: nuqta tashqarida bo'lsa operatorga AYTILADI (saqlash
+  // to'silmaydi). Mijoz eshigida turgan haydovchiga emas — u joyida.
+  const serviceArea = useServiceArea();
+  const areaCheck = fieldMode ? null : serviceAreaCheck(serviceArea, lat, lng);
   const [mapExpanded, setMapExpanded] = useState(
     () => !collapsible || defaultExpanded || !!coords,
   );
@@ -95,8 +147,9 @@ export function CustomerLocationPicker<T extends FieldValues>({
       if (nextAddress != null && addressName) {
         form.setValue(addressName, nextAddress as PathValue<T, Path<T>>, { shouldDirty: true });
       }
+      if (!coords) setSource(undefined);
     },
-    [form, latName, lngName, addressName],
+    [form, latName, lngName, addressName, setSource],
   );
 
   const updateMarkerPopup = useCallback(
@@ -169,6 +222,9 @@ export function CustomerLocationPicker<T extends FieldValues>({
 
       placeMarker(coords, moveMap, popupLabel);
       setLocation(coords);
+      // `syncAddress` — odam xaritada bosdi / surdi / GPS oldi: nuqta ANIQ.
+      // Tashqaridan kelgan nuqta (qidiruv natijasi) manbani o'zgartirmaydi.
+      if (syncAddress) setSource('map');
       setActionError(null);
 
       try {
@@ -191,7 +247,7 @@ export function CustomerLocationPicker<T extends FieldValues>({
         setResolvedAddress(null);
       }
     };
-  }, [addressName, form, placeMarker, setLocation, updateMarkerPopup]);
+  }, [addressName, form, placeMarker, setLocation, setSource, updateMarkerPopup]);
 
   useEffect(() => {
     if (!collapsible) return;
@@ -293,11 +349,28 @@ export function CustomerLocationPicker<T extends FieldValues>({
     // Manzil tanlanganda eski GPS xatosi qolib ketmasin.
     setActionError(null);
     if (markerRef.current) {
+      // Xaritada bosish / surish markerni allaqachon qo'ygan — qayta so'ramaymiz.
+      const at = markerRef.current.getLatLng();
+      if (at.lat === next[0] && at.lng === next[1]) return;
       markerRef.current.setLatLng(next);
       mapRef.current.setView(next, Math.max(mapRef.current.getZoom(), 16));
-      return;
+      // Nuqta tashqaridan ko'chdi (GPS tugmasi, qidiruv) — yorliq va pastdagi
+      // manzil ham YANGI joyniki bo'lsin, eski nom qolib ketmasin.
+      let stale = false;
+      void reverseGeocode(next[0], next[1])
+        .then((result) => {
+          if (stale) return;
+          const label = result ? formatGeocodeHit(result.displayName).shortAddress : null;
+          setResolvedAddress(label);
+          updateMarkerPopup(next, label);
+        })
+        .catch(() => undefined);
+      return () => {
+        stale = true;
+      };
     }
     void applyCoordsRef.current?.(next, { moveMap: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lat, lng]);
 
   const handleCurrentLocation = async () => {
@@ -340,6 +413,80 @@ export function CustomerLocationPicker<T extends FieldValues>({
     }
   };
 
+  /**
+   * «Shu yerda turibman»: telefon va mashina trackeri BIRGA so'raladi,
+   * joy `pickHerePosition` qoidasi bilan tanlanadi. Joy olinmasa — to'siq
+   * (`hereBlock`) qadamlari bilan; joylashuv yoqilishi bilan o'zi qayta urinadi.
+   */
+  const [herePick, setHerePick] = useState<HerePick | null>(null);
+  const [hereBlock, setHereBlock] = useState<LocationBlock | null>(null);
+  const hereBusyRef = useRef(false);
+  // Tugma obyekti har renderda yangi — tinglovchilar qayta ulanmasin.
+  const hereRef = useRef(hereButton);
+  useLayoutEffect(() => {
+    hereRef.current = hereButton;
+  });
+  const handleHere = useCallback(async () => {
+    const here = hereRef.current;
+    if (!here || hereBusyRef.current) return;
+    hereBusyRef.current = true;
+    setIsLocating(true);
+    setActionError(null);
+    try {
+      const [phoneRes, trackerRes] = await Promise.allSettled([
+        getBrowserPosition(),
+        here.vehiclePosition?.() ?? Promise.resolve(null),
+      ]);
+      const phone = phoneRes.status === 'fulfilled' ? phoneRes.value : null;
+      const tracker = trackerRes.status === 'fulfilled' ? trackerRes.value : null;
+      const pick = pickHerePosition(phone, tracker);
+      if (!pick) {
+        const code =
+          phoneRes.status === 'rejected' && phoneRes.reason instanceof Error
+            ? phoneRes.reason.message
+            : 'unavailable';
+        setHerePick(null);
+        setHereBlock(locationBlockOf({ errorCode: code, secure: window.isSecureContext }));
+        return;
+      }
+      setHereBlock(null);
+      setHerePick(pick);
+      const coords: MapCoordinates = [pick.lat, pick.lng];
+      accuracyCircleRef.current?.remove();
+      accuracyCircleRef.current = null;
+      if (mapRef.current && pick.accuracy != null) {
+        accuracyCircleRef.current = L.circle(coords, {
+          radius: Math.max(pick.accuracy, 5),
+          color: pick.poor ? '#d97706' : '#2563eb',
+          fillColor: pick.poor ? '#f59e0b' : '#3b82f6',
+          fillOpacity: 0.12,
+          weight: 2,
+        }).addTo(mapRef.current);
+      }
+      await applyCoordsRef.current?.(coords, { syncAddress: true });
+    } finally {
+      hereBusyRef.current = false;
+      setIsLocating(false);
+    }
+  }, []);
+
+  // Haydovchi telefon sozlamasida joylashuvni yoqib qaytsa — o'zi qayta
+  // urinadi (brauzer sozlamani ochib bera olmaydi, «qayta bosing» kerak emas).
+  useEffect(() => {
+    if (!hereBlock || hereBlock === 'insecure' || hereBlock === 'unsupported') return;
+    const retry = () => {
+      if (document.visibilityState === 'visible') void handleHere();
+    };
+    document.addEventListener('visibilitychange', retry);
+    window.addEventListener('focus', retry);
+    const timer = window.setInterval(retry, 5_000);
+    return () => {
+      document.removeEventListener('visibilitychange', retry);
+      window.removeEventListener('focus', retry);
+      window.clearInterval(timer);
+    };
+  }, [hereBlock, handleHere]);
+
   const handleCenterOnPoint = () => {
     const coords = toCoords(lat, lng);
     if (!coords || !mapRef.current) return;
@@ -380,8 +527,66 @@ export function CustomerLocationPicker<T extends FieldValues>({
     }
   };
 
+  // Nuqta keyin surilsa «telefondan olindi» endi rost emas — yozuv o'chadi.
+  const hereShown =
+    herePick && coords && coords[0] === herePick.lat && coords[1] === herePick.lng
+      ? herePick
+      : null;
+
   return (
     <div className="space-y-2">
+      {hereButton ? (
+        <div className="space-y-1.5">
+          <Button
+            type="button"
+            className="w-full"
+            disabled={isLocating}
+            onClick={() => void handleHere()}
+          >
+            {isLocating ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <LocateFixed className="size-4" />
+            )}
+            {hereButton.label}
+          </Button>
+          {hereBlock ? (
+            <InfoCallout tone="warning" size="sm" title={t(`customers.location.here.${hereBlock}Title`)}>
+              <p>
+                {hereBlock === 'off' || hereBlock === 'denied'
+                  ? t(`customers.location.here.${hereBlock}.${phonePlatformOf(navigator.userAgent)}`)
+                  : t(`customers.location.here.${hereBlock}`)}
+              </p>
+              <p className="mt-1">{t('customers.location.here.manual')}</p>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="mt-2"
+                disabled={isLocating}
+                onClick={() => void handleHere()}
+              >
+                {t('customers.location.here.retry')}
+              </Button>
+            </InfoCallout>
+          ) : hereShown?.poor ? (
+            <InfoCallout tone="warning" size="sm">
+              {hereShown.accuracy != null
+                ? t('customers.location.here.poor', { m: Math.round(hereShown.accuracy) })
+                : t('customers.location.here.poorUnknown')}
+            </InfoCallout>
+          ) : hereShown ? (
+            <p className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400">
+              <CheckCircle2 className="size-3.5 shrink-0" />
+              {hereShown.source === 'tracker'
+                ? t('customers.location.here.fromTracker')
+                : t('customers.location.here.fromPhone', { m: Math.round(hereShown.accuracy ?? 0) })}
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground">{hereButton.hint}</p>
+          )}
+        </div>
+      ) : null}
       {collapsible && !mapExpanded ? (
         <button
           type="button"
@@ -477,6 +682,50 @@ export function CustomerLocationPicker<T extends FieldValues>({
               </div>
             ) : null}
           </div>
+
+          {areaCheck?.outside ? (
+            <InfoCallout tone="warning" size="sm">
+              {t('customers.location.outsideArea', {
+                km: areaKmText(areaCheck.distanceKm),
+              })}
+            </InfoCallout>
+          ) : null}
+
+          {/* Ofisdan qo'yilgan nuqta — taxmin; operator uni ATAYLAB «aniq»
+              deya oladi (mijoz lokatsiya yuborgan, birga aniqlashtirilgan). */}
+          {coords && !fieldMode && isApproxPin(source) ? (
+            <InfoCallout tone="warning" size="sm" title={t('customers.location.approxTitle')}>
+              <p>{t('customers.location.approxHint')}</p>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="mt-2"
+                onClick={() => setSource('office')}
+              >
+                <CheckCircle2 className="size-3.5" />
+                {t('customers.location.markExactOffice')}
+              </Button>
+            </InfoCallout>
+          ) : null}
+          {coords && !fieldMode && source === 'office' ? (
+            <InfoCallout tone="primary" size="sm" icon={CheckCircle2} compact>
+              <span>{t('customers.location.officeExact')}</span>{' '}
+              <button
+                type="button"
+                className="font-medium underline underline-offset-2"
+                onClick={() => setSource('map')}
+              >
+                {t('customers.location.officeExactUndo')}
+              </button>
+            </InfoCallout>
+          ) : null}
+          {coords && !fieldMode && !isApproxPin(source) && source !== 'office' && pinNoteKey(source, true) ? (
+            <p className="flex items-center gap-1.5 px-0.5 text-xs text-muted-foreground">
+              <CheckCircle2 className="size-3.5 shrink-0 text-emerald-600" />
+              {t(pinNoteKey(source, true)!.key)}
+            </p>
+          ) : null}
 
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-0.5">
             <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">

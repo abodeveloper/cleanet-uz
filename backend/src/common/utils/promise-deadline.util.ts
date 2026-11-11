@@ -1,9 +1,17 @@
 import { OrderFulfillmentMode, OrderType } from '../enums';
 import { COMPANY_TIMINGS, type ResolvedTimings } from '../settings/timing-rules';
-import { businessDayAtHour } from './business-time.util';
+import { businessDateKey, businessDayAtHour } from './business-time.util';
+import {
+  addDays,
+  firstWorkingDateFrom,
+  type WorkCalendar,
+} from '../settings/work-calendar';
 
 /**
- * Mijozga beriladigan VA'DA MUDDATI — buyurtma turidan kelib chiqadi.
+ * TAYYOR BO'LISH MUDDATI (`promised_at`; ilgari «va'da muddati» deb
+ * atalardi) — buyurtma turidan kelib chiqadi. U gilam qachon TAYYOR
+ * (qadoqlangan) bo'lishini aytadi, topshirishni emas: buyurtma tayyor
+ * bo'lgach muddat bajarilgan (`orders.ready_at`, `order-ready.util.ts`).
  *
  * Ilgari `promised_at` faqat operator qo'lda kiritsa to'lardi, ya'ni ko'p
  * buyurtmada bo'sh qolardi va «bugun / kechikkan» hisobi ishlamasdi. Endi
@@ -89,13 +97,34 @@ export function onSiteVisitPromise(order: PromiseOrderInput): Date | null {
 export function computePromisedAt(
   order: PromiseOrderInput,
   timings: ResolvedTimings,
+  calendar: WorkCalendar | null = null,
 ): Date | null {
   if (isOnSiteOrder(order)) return onSiteVisitPromise(order);
   const pickedUpAt = toDate(order.pickedUpAt);
   if (!pickedUpAt) return null;
-  return businessDayAtHour(
-    pickedUpAt,
-    leadDaysFor(order.orderType, timings),
-    timings[COMPANY_TIMINGS.PROMISE_HOUR],
-  );
+  const hour = timings[COMPANY_TIMINGS.PROMISE_HOUR];
+  const lead = leadDaysFor(order.orderType, timings);
+  // Faqat sexning ISH kunlari sanaladi (`work-calendar.ts`): «3 kun» —
+  // 3 ish kuni. Kalendar yo'q (korxona kiritmagan) — har kun ish kuni.
+  // Dam olish kuni olingan gilamda «o'sha kuni» — keyingi ish kuni.
+  const start = businessDateKey(pickedUpAt);
+  let day = lead === 0 ? firstWorkingDateFrom(calendar, start) : start;
+  for (let n = 0; n < lead; n++) {
+    day = firstWorkingDateFrom(calendar, addDays(day, 1));
+  }
+  let at = atBusinessHour(day, hour);
+  // Muddat TUG'ILISHIDANOQ o'tib ketmasin: «o'sha kuni 18:00» bilan 19:00 da
+  // olingan gilam darrov «kechikkan» bo'lardi — keyingi ish kunining o'sha
+  // soati (sex baribir ertaga ishlaydi).
+  while (at.getTime() <= pickedUpAt.getTime()) {
+    day = firstWorkingDateFrom(calendar, addDays(day, 1));
+    at = atBusinessHour(day, hour);
+  }
+  return at;
+}
+
+/** Toshkent biznes kunining `hour` soati — haqiqiy vaqt. */
+function atBusinessHour(date: string, hour: number): Date {
+  const base = new Date(`${date}T12:00:00+05:00`);
+  return businessDayAtHour(base, 0, hour);
 }

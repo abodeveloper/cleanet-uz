@@ -150,7 +150,7 @@ export type EmployeeRole =
   | 'driver'
   | 'operator'
   | 'cashier'
-  | 'company_admin'
+  | 'manager'
   | 'on_site_washer';
 
 export interface WorkforceRow {

@@ -5,6 +5,7 @@ import {
   handBackBlock,
   type AssignSource,
   type DriverReturnReason,
+  type VisitFailedReason,
   type HandBackState,
 } from '../../common/settings/dispatch-rules';
 import { OrderDriverReturn } from '../../entities/order-driver-return.entity';
@@ -32,6 +33,11 @@ export function normalizeReturnInput(input?: DriverReturnInput | null): {
     throw new BadRequestException('Sababini qisqacha yozing');
   }
   return { reason: raw as DriverReturnReason, note };
+}
+
+export function clearVisitFailed(order: { visitFailedAt: Date | null; visitFailedReason: string | null }) {
+  order.visitFailedAt = null;
+  order.visitFailedReason = null;
 }
 
 /**
@@ -64,7 +70,7 @@ export async function recordDriverReturn(
     leg: 'pickup' | 'delivery';
     driverId: string;
     source: AssignSource | null;
-    reason: DriverReturnReason | null;
+    reason: DriverReturnReason | VisitFailedReason | null;
     note: string | null;
   },
 ): Promise<void> {

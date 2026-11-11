@@ -31,6 +31,8 @@ const TYPE_EMOJI: Record<string, string> = {
   logistics_visit_mismatch: '📍',
   logistics_driver_shortage: '🚐',
   logistics_drivers_called: '📣',
+  off_hours_order_open: '🌙',
+  off_hours_order_unclaimed: '🌙',
   urgent_stuck_wash: '⚠️',
   urgent_stuck_pack: '⚠️',
   urgent_stuck_ready: '⚠️',

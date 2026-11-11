@@ -1,3 +1,4 @@
+import { businessDayKeyOf } from '../../common/utils/business-time.util';
 import {
   BadRequestException,
   ForbiddenException,
@@ -13,19 +14,35 @@ import {
   addDays,
   atMinuteOf,
   isAttendanceTracked,
+  type AttendanceUserSchedule,
+  isWorkDay,
+  resolveAttendanceRules,
+  resolveSchedule,
   workDateOf,
 } from '../../common/settings/attendance-rules';
 import {
   capacitySkip,
   effectiveAssignSource,
   handBackBlock,
+  hasFixedHours,
+  isBeforeOffers,
+  isOffHoursOrder,
+  lastOrdersFrom,
   leftAtWorkshop,
+  loadingBatch,
+  onRoutePickupFit,
+  offHoursInPool,
+  offHoursNoticeDue,
   rebalanceWorth,
   isDispatchHour,
   isNearDeadline,
   pickDriver,
   rankDriverOptions,
   resolveDispatchRules,
+  suggestionAtLimit,
+  visitHoursOver,
+  visitWindow,
+  windowWithinShift,
   type DispatchBlock,
   type DispatchRules,
   type DriverLoad,
@@ -36,14 +53,18 @@ import {
 import {
   orderWindow,
   routeDayOf,
+  timeWindowLabel,
   windowDeadline,
   type TimeWindow,
 } from '../../common/utils/time-window.util';
 import { Company } from '../../entities/company.entity';
 import { OrderReturnRequest } from '../../entities/order-return-request.entity';
 import { User } from '../../entities/user.entity';
+import { carpetsInVan } from '../driver-tracking/vehicle-shift';
 import {
+  dutyDateOf,
   endDriverDuty,
+  setDriverLastOrders,
   startDriverDuty,
   todayDriverDuty,
 } from '../driver-tracking/driver-duty';
@@ -79,6 +100,8 @@ const SWEEP_MAX_ORDERS = 15;
 const REBALANCE_MAX_ORDERS = 10;
 /** «Haydovchilarni chaqirish» korxonaga shuncha daqiqada bir marta. */
 export const CALL_DRIVERS_COOLDOWN_MINUTES = 15;
+/** Vaqtdan tashqari ishga shuncha qolganda tugmalar ish kunisiz ham ochiq. */
+const OFF_HOURS_WORK_LEAD_MINUTES = 4 * 60;
 
 /** Taqsimlanadigan buyurtma (bitta tur bo'yicha). */
 export interface DispatchCandidate {
@@ -104,6 +127,13 @@ export interface DriverSuggestion extends DriverOption {
   presence: DriverPresence;
   current: boolean;
   best: boolean;
+  /** Olib kelish: yetkazish yo‘liga ±N daqiqada yopishadi. */
+  onRoute: boolean;
+  /**
+   * Soft limmit (avto bermas edi): olib kelishda oldinda N, yetkazishda
+   * safarga M / sexda yuk — dispetcher ogohlantirib biriktirishi mumkin.
+   */
+  atLimit: boolean;
 }
 
 type DriverRow = { id: string; full_name: string; avatar_url: string | null };
@@ -173,20 +203,47 @@ export class OrderDispatchService {
             'trip',
           )
         : found;
+    const rules = resolveDispatchRules(company?.dispatchRules);
+    const shift = (await this.shiftEnds(companyId, [user.userId], new Date())).get(user.userId) ?? null;
+    const from = lastOrdersFrom(shift);
+    const work = await this.driverWorkToday(companyId, user.userId);
+    const van = await carpetsInVan(this.dataSource.manager, companyId, user.userId);
     return {
       startedAt: duty?.startedAt?.toISOString() ?? null,
       endedAt: duty?.endedAt?.toISOString() ?? null,
+      lastOrdersAt: duty?.lastOrdersAt?.toISOString() ?? null,
+      /**
+       * «Ishga keldim» bosilgan va ketish yozilmagan. Faqat shunda ish
+       * tugatish davomatga olib boradi: ish kuni yo'lga chiqishdan ochilgan
+       * bo'lsa u yerda ketish tugmasi yo'q, faqat «Ishga keldim» turadi.
+       */
+      checkedIn: await this.hasOpenCheckIn(companyId, user.userId),
+      /** Vaqtdan tashqari ish: tugmalar ish kuni ochilmagan bo'lsa ham ochiq. */
+      offHoursWork: await this.offHoursWork(companyId, user.userId, rules),
+      /** Hali berilmayotgan bo'lsa — qachondan (avtomatik usulda). */
+      offersFrom:
+        rules.mode === 'auto' && isBeforeOffers(rules, new Date()) ? rules.offersFrom : null,
+      /** Borish vaqti — «vaqtdan tashqari» belgisi uchun. */
+      visitStart: rules.from,
+      visitEnd: rules.to,
+      /** Mashinada qolgan gilamlar; `overnight` — kechadan beri. */
+      vanOrders: van,
+      /** Jadvalli (oylik/kunlik) haydovchining ish tugashi; erkinda `null`. */
+      shiftEnd: shift?.toISOString() ?? null,
+      lastOrdersFrom: from?.toISOString() ?? null,
+      doneToday: work.done,
+      openOrders: work.open,
       attendance:
         company?.attendanceEnabled === true &&
         !!me &&
         isAttendanceTracked(me.role, me.attendanceSchedule),
-      dispatchMode: resolveDispatchRules(company?.dispatchRules).mode,
+      dispatchMode: rules.mode,
     };
   }
 
-  async startDuty(user: AuthUser) {
+  async startDuty(user: AuthUser, point: { lat: number; lng: number } | null = null) {
     const companyId = this.tenantService.requireCompanyId();
-    await startDriverDuty(this.dataSource.manager, companyId, user.userId, new Date(), 'button');
+    await startDriverDuty(this.dataSource.manager, companyId, user.userId, new Date(), 'button', point);
     return this.myDuty(user);
   }
 
@@ -197,6 +254,140 @@ export class OrderDispatchService {
       endDriverDuty(m, companyId, user.userId, new Date(), 'button', true),
     );
     return this.myDuty(user);
+  }
+
+  /** «Oxirgi buyurtmalar» — oylikdagi haydovchiga ish tugashidan bir soat oldin. */
+  async setLastOrders(user: AuthUser, on: boolean) {
+    const companyId = this.tenantService.requireCompanyId();
+    const now = new Date();
+    if (on) {
+      const shift = (await this.shiftEnds(companyId, [user.userId], now)).get(user.userId) ?? null;
+      const from = lastOrdersFrom(shift);
+      if (from && now < from) {
+        throw new BadRequestException('Ish vaqtingiz hali tugamagan');
+      }
+    }
+    const row = await setDriverLastOrders(this.dataSource.manager, user.userId, now, on);
+    if (!row) throw new BadRequestException('Avval ishni boshlang');
+    return this.myDuty(user);
+  }
+
+  /**
+   * Haydovchiga biriktirilgan, vaqti yaqin vaqtdan tashqari buyurtma. Ish
+   * kuni yopiq bo'lsa ham u borishi kerak: 02:00 dagi mijozga biriktirilgan
+   * odam uydan chiqadi, davomatdagi «Ishga keldim» esa sexdan uzoqda rad
+   * etiladi. Yo'lga chiqish ish kunini o'zi ochadi (`ensureStarted`).
+   */
+  private async offHoursWork(companyId: string, driverId: string, rules: DispatchRules) {
+    const now = new Date();
+    const held = [
+      ...(await this.queryCandidates(
+        companyId,
+        `o.driver_id = $2 AND o.status = 'pending' AND o.pickup_mode = 'driver'`,
+        [driverId],
+        'pickup',
+      )),
+      ...(await this.queryCandidates(
+        companyId,
+        `o.delivery_driver_id = $2 AND o.status = 'ready_for_delivery' AND o.delivery_mode = 'driver'`,
+        [driverId],
+        'delivery',
+      )),
+    ];
+    const next = held
+      .filter(
+        (c) =>
+          c.window.at &&
+          isOffHoursOrder(c.window, rules) &&
+          c.window.at.getTime() - now.getTime() <= OFF_HOURS_WORK_LEAD_MINUTES * 60_000,
+      )
+      .sort((a, b) => a.window.at!.getTime() - b.window.at!.getTime())[0];
+    return next
+      ? { orderNumber: next.orderNumber, when: timeWindowLabel(next.window, 'uz', now) }
+      : null;
+  }
+
+  private async hasOpenCheckIn(companyId: string, userId: string): Promise<boolean> {
+    const rows: unknown[] = await this.dataSource.query(
+      `SELECT 1 FROM attendance_records
+        WHERE company_id = $1 AND user_id = $2 AND work_date = $3
+          AND check_in_at IS NOT NULL AND check_out_at IS NULL`,
+      [companyId, userId, workDateOf(new Date())],
+    );
+    return rows.length > 0;
+  }
+
+  /** Bugun bajargani va qo'lidagi ochiq buyurtmalar. */
+  private async driverWorkToday(companyId: string, userId: string) {
+    const done = await this.doneToday(companyId, [userId], new Date());
+    const rows: { n: number }[] = await this.dataSource.query(
+      `SELECT COUNT(*)::int AS n FROM orders
+        WHERE company_id = $1 AND (
+          (driver_id = $2 AND pickup_mode = 'driver' AND status IN ('pending', 'in_transit'))
+          OR (delivery_driver_id = $2 AND delivery_mode = 'driver' AND delivered_at IS NULL
+              AND status IN ('ready_for_delivery', 'out_for_delivery')))`,
+      [companyId, userId],
+    );
+    return { done: done.get(userId) ?? 0, open: Number(rows[0]?.n) || 0 };
+  }
+
+  /** Bugun bajarilgan ish: mijozdan olingan va yetkazilgan buyurtmalar. */
+  private async doneToday(companyId: string, ids: string[], now: Date) {
+    const out = new Map<string, number>();
+    if (!ids.length) return out;
+    const dayStart = atMinuteOf(workDateOf(now), 0).toISOString();
+    const rows: { id: string; n: number }[] = await this.dataSource.query(
+      `SELECT id, SUM(n)::int AS n FROM (
+         SELECT driver_id AS id, COUNT(*) AS n FROM orders
+          WHERE company_id = $1 AND driver_id = ANY($2::uuid[]) AND pickup_in_van_at >= $3
+          GROUP BY driver_id
+         UNION ALL
+         SELECT delivery_driver_id, COUNT(*) FROM orders
+          WHERE company_id = $1 AND delivery_driver_id = ANY($2::uuid[]) AND delivered_at >= $3
+          GROUP BY delivery_driver_id
+       ) x GROUP BY id`,
+      [companyId, ids, dayStart],
+    );
+    for (const r of rows) out.set(r.id, Number(r.n) || 0);
+    return out;
+  }
+
+  /**
+   * Bugun jadval bo'yicha ishlaydigan haydovchilarning ish tugashi: maoshi
+   * oylik/kunlik (`hasFixedHours`) va davomat jadvali bor. Davomat o'chiq,
+   * dam olish kuni yoki tungi smenada ro'yxatda YO'Q — taxmin qilinmaydi.
+   */
+  private async shiftEnds(companyId: string, ids: string[], now: Date) {
+    const out = new Map<string, Date>();
+    if (!ids.length) return out;
+    const company = await this.dataSource.getRepository(Company).findOne({
+      where: { id: companyId },
+      select: ['id', 'attendanceEnabled', 'attendanceRules'],
+    });
+    if (company?.attendanceEnabled !== true) return out;
+    const rows: {
+      id: string;
+      role: UserRole;
+      attendance_schedule: AttendanceUserSchedule | null;
+      wage_type: string | null;
+      configured_at: Date | null;
+    }[] = await this.dataSource.query(
+      `SELECT u.id, u.role, u.attendance_schedule, p.wage_type::text AS wage_type, p.configured_at
+         FROM users u
+         LEFT JOIN compensation_plans p ON p.worker_id = u.id
+        WHERE u.company_id = $1 AND u.id = ANY($2::uuid[])`,
+      [companyId, ids],
+    );
+    const rules = resolveAttendanceRules(company.attendanceRules);
+    const workDate = workDateOf(now);
+    for (const r of rows) {
+      if (!hasFixedHours(r.wage_type, r.configured_at != null)) continue;
+      if (!isAttendanceTracked(r.role, r.attendance_schedule)) continue;
+      const schedule = resolveSchedule(rules, r.attendance_schedule);
+      if (!isWorkDay(schedule, workDate) || schedule.workEnd <= schedule.workStart) continue;
+      out.set(r.id, atMinuteOf(workDate, schedule.workEnd));
+    }
+    return out;
   }
 
   async rulesFor(companyId: string): Promise<DispatchRules> {
@@ -237,12 +428,22 @@ export class OrderDispatchService {
     const companyId = this.tenantService.requireCompanyId();
     const cand = await this.loadCandidate(companyId, orderId, leg);
     if (!cand) throw new NotFoundException('Buyurtma topilmadi');
-    const ctx = await this.loadContext(companyId);
+    const [ctx, rules] = await Promise.all([
+      this.loadContext(companyId),
+      this.rulesFor(companyId),
+    ]);
     const options = await this.evaluate(companyId, cand, ctx, new Map());
     const ranked = rankDriverOptions(options);
     const hasLocation = cand.lat != null && cand.lng != null;
     const today = isDispatchDay(cand.window, new Date());
-    const best = hasLocation && today ? pickDriver(ranked, true) : rankedBestByLoad(ranked);
+    const best =
+      hasLocation && today
+        ? pickDriver(
+            ranked,
+            true,
+            leg === 'pickup' ? ctx.onDeliveryTrip : undefined,
+          )
+        : rankedBestByLoad(ranked);
     const bestId = best && 'driverId' in best ? best.driverId : null;
     return {
       hasLocation,
@@ -251,6 +452,7 @@ export class OrderDispatchService {
       overdue: isOverdue(cand.window, new Date()),
       options: ranked.map<DriverSuggestion>((o) => {
         const d = ctx.drivers.get(o.driverId)!;
+        const load = ctx.load.get(o.driverId) ?? EMPTY_LOAD;
         return {
           ...o,
           name: d.full_name,
@@ -258,6 +460,11 @@ export class OrderDispatchService {
           presence: ctx.presence.get(o.driverId) ?? 'off',
           current: cand.driverId === o.driverId,
           best: o.driverId === bestId,
+          onRoute:
+            leg === 'pickup' &&
+            onRoutePickupFit(o, ctx.onDeliveryTrip.has(o.driverId)),
+          // Soft: avto bermas edi, dispetcher ogohlantirib biriktirishi mumkin.
+          atLimit: suggestionAtLimit(leg, load, rules),
         };
       }),
     };
@@ -267,14 +474,15 @@ export class OrderDispatchService {
 
   /**
    * Bitta tik: avval ishda yo'q haydovchidan qayta olinadi, so'ng navbat
-   * taqsimlanadi. Faqat `auto` usulda va sozlangan soatlarda.
+   * taqsimlanadi. Faqat `auto` usulda. Soat bilan TO'XTAMAYDI: haydovchi
+   * vaqtini o'zi tanlaydi, borish vaqti esa har buyurtmada tekshiriladi.
    */
   async tick(
     companyId: string,
     now = new Date(),
   ): Promise<{ assigned: number; reclaimed: number; notLoaded: number; moved: number }> {
     const rules = await this.rulesFor(companyId);
-    if (rules.mode !== 'auto' || !isDispatchHour(rules, now)) {
+    if (rules.mode !== 'auto') {
       return { assigned: 0, reclaimed: 0, notLoaded: 0, moved: 0 };
     }
     return TenantContext.run(
@@ -282,7 +490,9 @@ export class OrderDispatchService {
       async () => {
         const reclaimed = await this.reclaim(companyId, rules, now);
         const notLoaded = await this.releaseNotLoaded(companyId, now);
-        const moved = await this.rebalance(companyId, rules, now);
+        const moved = isBeforeOffers(rules, now)
+          ? 0
+          : await this.rebalance(companyId, rules, now);
         const assigned = await this.sweep(companyId, rules, now);
         return { assigned, reclaimed, notLoaded, moved };
       },
@@ -291,14 +501,27 @@ export class OrderDispatchService {
 
   /** Navbatdagi BUGUNGI buyurtmalarni eng mos haydovchiga beradi. */
   private async sweep(companyId: string, rules: DispatchRules, now: Date): Promise<number> {
-    const pool = (await this.loadPool(companyId, now)).slice(0, SWEEP_MAX_ORDERS);
+    const pool = (await this.loadPool(companyId, rules, now)).slice(0, SWEEP_MAX_ORDERS);
     if (pool.length === 0) return 0;
     const ctx = await this.loadContext(companyId);
+    // Berish boshlanmagan yoki tunda hech kim ishda emas — faqat vaqtdan
+    // tashqari buyurtmalar haqida xabar (navbatga «haydovchi yo'q» yozilmaydi).
+    const idle = isBeforeOffers(rules, now) || (ctx.onDuty.size === 0 && !isDispatchHour(rules, now));
     const returnedAt = await this.lastReturns(pool.map((c) => c.id));
     const baseCache = new Map<string, BaseCost>();
     let assigned = 0;
 
     for (const cand of pool) {
+      if (isOffHoursOrder(cand.window, rules)) {
+        await this.markBlocked(cand, 'off_hours');
+        await this.offHoursNotices(companyId, cand, ctx, rules, now);
+        continue;
+      }
+      if (idle) continue;
+      if (visitHoursOver(cand.window, rules, now)) {
+        await this.markBlocked(cand, 'after_hours');
+        continue;
+      }
       // Haydovchi qaytargan va vaqt yaqin — jim qayta berilmaydi, dispetcher
       // hal qiladi (mijozga qo'ng'iroq, vaqtni surish).
       if (
@@ -312,6 +535,7 @@ export class OrderDispatchService {
       const decision = pickDriver(
         this.withCapacity(options, cand.leg, ctx, rules),
         cand.lat != null && cand.lng != null,
+        cand.leg === 'pickup' ? ctx.onDeliveryTrip : undefined,
       );
       if ('block' in decision) {
         await this.markBlocked(cand, decision.block);
@@ -342,6 +566,14 @@ export class OrderDispatchService {
   ): DriverOption[] {
     return options.map((o) => {
       if (o.skip) return o;
+      // Partiya bronlangan yoki yuklash yopilgan — yangi yetkazish qo‘shilmaydi
+      // (olib kelish mumkin). Birinchi tikda 0→M to‘ldirish `bumpLoad` bilan.
+      if (
+        leg === 'delivery' &&
+        (ctx.loading.has(o.driverId) || ctx.loadDone.has(o.driverId))
+      ) {
+        return { ...o, skip: 'trip_full' };
+      }
       const skip = capacitySkip(leg, ctx.load.get(o.driverId) ?? EMPTY_LOAD, rules);
       return skip ? { ...o, skip } : o;
     });
@@ -422,7 +654,7 @@ export class OrderDispatchService {
     const latest: { at: Date | null }[] = await this.dataSource.query(
       `SELECT MAX(started_at) AS at FROM driver_duty_days
         WHERE company_id = $1 AND work_date = $2 AND ended_at IS NULL`,
-      [companyId, workDateOf(now)],
+      [companyId, dutyDateOf(now)],
     );
     const dutyAt = latest[0]?.at ? new Date(latest[0].at) : null;
     if (!dutyAt) return 0;
@@ -557,6 +789,76 @@ export class OrderDispatchService {
         WHERE id = $1 AND ${driverCol} IS NULL`,
       [cand.id, block],
     );
+  }
+
+  /**
+   * Vaqtdan tashqari buyurtma: avval ishdagi haydovchilarga taklif (kim ko'proq
+   * ishlamoqchi bo'lsa o'zi oladi), hech kim olmasa — dispetcherga. Har biri
+   * buyurtmaga bir marta. Xabar xatosi taqsimlashni to'xtatmaydi.
+   */
+  private async offHoursNotices(
+    companyId: string,
+    cand: DispatchCandidate,
+    ctx: DispatchContext,
+    rules: DispatchRules,
+    now: Date,
+  ) {
+    if (!cand.window.at) return;
+    const due = offHoursNoticeDue(cand.window, rules, now);
+    const data = {
+      orderId: cand.id,
+      orderNumber: cand.orderNumber,
+      phase: cand.leg,
+      scheduledAt: cand.window.at.toISOString(),
+      ...(cand.window.end ? { windowEnd: cand.window.end.toISOString() } : {}),
+      ...(cand.window.kind ? { windowKind: cand.window.kind } : {}),
+      ...(cand.customerName ? { customer: cand.customerName } : {}),
+    };
+    const when = timeWindowLabel(cand.window, 'uz', now);
+    const key = `${cand.id}:${cand.leg}:${cand.window.at.getTime()}`;
+    try {
+      if (due.offer && (await this.claimOnce(companyId, `offHoursOpen:${key}`))) {
+        const targets = [...ctx.onDuty].filter((id) => !ctx.lastOrders.has(id));
+        await this.notifications.deliver(
+          companyId,
+          targets.map((recipientId) => ({
+            recipientId,
+            category: NotificationCategory.TASK,
+            type: 'off_hours_order_open',
+            title: `Vaqtdan tashqari buyurtma — #${cand.orderNumber}`,
+            body: `${when} · Olmoqchi bo‘lsangiz, «Reja → Navbat» dan oling`,
+            data: { ...data, msg: 'off_hours_order_open', url: '/tasks/plan?day=queue' },
+          })),
+          [],
+        );
+      }
+      if (due.alert && (await this.claimOnce(companyId, `offHoursAlert:${key}`))) {
+        const targets = await this.recipients.operatorsAndAdmins(companyId);
+        await this.notifications.deliver(
+          companyId,
+          targets.map((recipientId) => ({
+            recipientId,
+            category: NotificationCategory.TASK,
+            type: 'off_hours_order_unclaimed',
+            title: `Vaqtdan tashqari buyurtmani hech kim olmadi — #${cand.orderNumber}`,
+            body: `${when} · Haydovchi bilan gaplashing yoki mijoz bilan vaqtni o‘zgartiring`,
+            data: { ...data, msg: 'off_hours_order_unclaimed', url: '/operations/logistics' },
+          })),
+          [],
+        );
+      }
+    } catch (err) {
+      this.logger.warn(`Vaqtdan tashqari buyurtma xabari ketmadi #${cand.orderNumber}: ${(err as Error).message}`);
+    }
+  }
+
+  private async claimOnce(companyId: string, key: string): Promise<boolean> {
+    const claimed: unknown[] = await this.dataSource.query(
+      `INSERT INTO notification_reminders (company_id, reminder_key)
+       VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING 1`,
+      [companyId, key],
+    );
+    return claimed.length > 0;
   }
 
   // ===== Haydovchilarni chaqirish =====
@@ -787,15 +1089,9 @@ export class OrderDispatchService {
     // Ertangi (va keyingi) buyurtmani BUGUNGI reysga qo'shib hisoblash
     // ma'nosiz — u kutib turadi va boshqa mijozlar «kechikadi» bo'lib
     // chiqardi. Bunday buyurtmada faqat ish yuki solishtiriladi.
-    const today = isDispatchDay(cand.window, new Date());
-    const input: RouteStopInput = {
-      id: cand.id,
-      orderNumber: cand.orderNumber,
-      window: routeWindow(cand.window),
-      lat: cand.lat,
-      lng: cand.lng,
-      leg: cand.leg,
-    };
+    const now = new Date();
+    const today = isDispatchDay(cand.window, now);
+    const window = visitWindow(routeWindow(cand.window, now), ctx.rules, now);
     // Haydovchilar PARALLEL baholanadi — ketma-ket hisob oynani sekinlatardi.
     const evalOne = async (id: string): Promise<DriverOption> => {
       const open = ctx.open.get(id) ?? 0;
@@ -803,6 +1099,7 @@ export class OrderDispatchService {
         driverId: id,
         skip: null,
         open,
+        doneToday: ctx.doneToday.get(id) ?? 0,
         extraMinutes: null,
         extraKm: null,
         newLate: 0,
@@ -812,9 +1109,21 @@ export class OrderDispatchService {
       if (skip) {
         return { ...base, skip };
       }
+      const fit = today ? windowWithinShift(window, ctx.shiftEnd.get(id) ?? null, now) : window;
+      if (!fit) {
+        return { ...base, skip: 'shift_end' };
+      }
       if (!hasLocation || !today) {
         return base;
       }
+      const input: RouteStopInput = {
+        id: cand.id,
+        orderNumber: cand.orderNumber,
+        window: fit as TimeWindow,
+        lat: cand.lat,
+        lng: cand.lng,
+        leg: cand.leg,
+      };
       try {
         const { stops, mode } = await this.driverRoute.stopsFor(
           companyId,
@@ -860,9 +1169,14 @@ export class OrderDispatchService {
     if (!ctx.onDuty.has(driverId)) return 'not_started';
     if (ctx.notReady.has(driverId)) return 'not_ready';
     if (declined.has(driverId)) return 'declined';
+    if (ctx.lastOrders.has(driverId)) return 'last_orders';
     const ret = ctx.returning.get(driverId);
     if (ret === 'day_end') return 'returning';
     if (cand.leg === 'pickup' && (ret === 'full' || ctx.vanFull.has(driverId))) return 'van_full';
+    // Haydovchi sexda «Mashina to'ldi» dedi — hech qaysi tur berilmaydi.
+    if (ctx.loadFull.has(driverId)) return 'van_full';
+    // «Olib kelishga ketaman» — yangi yetkazish bermaydi, olib kelish mumkin.
+    if (cand.leg === 'delivery' && ctx.loadDone.has(driverId)) return 'trip_full';
     return null;
   }
 
@@ -907,8 +1221,25 @@ export class OrderDispatchService {
     const load = new Map<string, DriverLoad>();
     const returning = new Map<string, string | null>();
     const vanFull = new Set<string>();
+    const loadFull = new Set<string>();
+    const loadDone = new Set<string>();
+    const loading = new Set<string>();
+    const onDeliveryTrip = new Set<string>();
     const notReady = new Set<string>();
+    const lastOrders = new Set<string>();
+    const [rules, doneToday, shiftEnd] = await Promise.all([
+      this.rulesFor(companyId),
+      this.doneToday(companyId, ids, now),
+      this.shiftEnds(companyId, ids, now),
+    ]);
     if (ids.length) {
+      const last: { user_id: string }[] = await this.dataSource.query(
+        `SELECT user_id FROM driver_duty_days
+          WHERE company_id = $1 AND work_date = $2 AND ended_at IS NULL
+            AND last_orders_at IS NOT NULL`,
+        [companyId, dutyDateOf(now)],
+      );
+      for (const r of last) lastOrders.add(r.user_id);
       const rows: { driver_id: string; n: number }[] = await this.dataSource.query(
         `SELECT driver_id, SUM(n)::int AS n FROM (
            SELECT driver_id, COUNT(*) AS n FROM orders
@@ -943,8 +1274,20 @@ export class OrderDispatchService {
           [companyId, ids],
         );
       for (const l of loads) {
-        load.set(l.driver_id, { pickupsAhead: Number(l.ahead) || 0, deliveriesHeld: Number(l.held) || 0 });
+        const row = { pickupsAhead: Number(l.ahead) || 0, deliveriesHeld: Number(l.held) || 0 };
+        load.set(l.driver_id, row);
+        if (loadingBatch(row)) loading.add(l.driver_id);
       }
+      // Yetkazish ochiq (sexda / mashinada / yo‘lda) — olib kelish shu yo‘lga.
+      const deliveryTrip: { id: string }[] = await this.dataSource.query(
+        `SELECT DISTINCT delivery_driver_id AS id FROM orders
+          WHERE company_id = $1 AND delivery_driver_id = ANY($2::uuid[])
+            AND delivery_mode = 'driver'
+            AND delivered_at IS NULL AND return_handed_at IS NULL
+            AND status IN ('ready_for_delivery', 'out_for_delivery')`,
+        [companyId, ids],
+      );
+      for (const r of deliveryTrip) onDeliveryTrip.add(r.id);
       const dayStart = atMinuteOf(workDateOf(now), 0);
       const trips: { driver_id: string; return_reason: string | null }[] =
         await this.dataSource.query(
@@ -966,6 +1309,25 @@ export class OrderDispatchService {
         [companyId, dayStart.toISOString()],
       );
       for (const f of full) vanFull.add(f.driver_id);
+      const dayKey = businessDayKeyOf(now);
+      const loaded: { id: string; van_full: boolean; load_done: boolean }[] =
+        await this.dataSource.query(
+          `SELECT id,
+                  COALESCE((driver_route->>'vanFull')::boolean, false) AS van_full,
+                  COALESCE((driver_route->>'loadDone')::boolean, false) AS load_done
+             FROM users
+            WHERE company_id = $1 AND id = ANY($2::uuid[])
+              AND driver_route->>'day' = $3
+              AND (
+                (driver_route->>'vanFull')::boolean IS TRUE
+                OR (driver_route->>'loadDone')::boolean IS TRUE
+              )`,
+          [companyId, ids, dayKey],
+        );
+      for (const u of loaded) {
+        if (u.van_full) loadFull.add(u.id);
+        if (u.load_done && !u.van_full) loadDone.add(u.id);
+      }
       for (const id of ids) {
         if (presence.get(id) !== 'working') continue;
         try {
@@ -983,7 +1345,15 @@ export class OrderDispatchService {
       load,
       returning,
       vanFull,
+      loadFull,
+      loadDone,
+      loading,
+      onDeliveryTrip,
       notReady,
+      rules,
+      doneToday,
+      shiftEnd,
+      lastOrders,
     };
   }
 
@@ -996,6 +1366,7 @@ export class OrderDispatchService {
     const rows: { driver_id: string }[] = await this.dataSource.query(
       `SELECT DISTINCT r.driver_id FROM order_driver_returns r
         WHERE r.order_id = $1 AND r.leg = $2
+          AND r.reason IS DISTINCT FROM 'no_answer' AND r.reason IS DISTINCT FROM 'not_home'
           AND (r.reason IS DISTINCT FROM 'not_loaded' OR NOT EXISTS (
             SELECT 1 FROM driver_trips t
              WHERE t.company_id = r.company_id AND t.driver_id = r.driver_id
@@ -1026,10 +1397,11 @@ export class OrderDispatchService {
   }
 
   /** Navbatdagi BUGUNGI buyurtmalar (ikkala tur), ish tartibida. */
-  private async loadPool(companyId: string, now: Date): Promise<DispatchCandidate[]> {
+  private async loadPool(companyId: string, rules: DispatchRules, now: Date): Promise<DispatchCandidate[]> {
     const pickups = await this.queryCandidates(
       companyId,
-      `o.status = 'pending' AND o.driver_id IS NULL AND o.pickup_mode = 'driver'`,
+      `o.status = 'pending' AND o.driver_id IS NULL AND o.pickup_mode = 'driver'
+        AND o.visit_failed_at IS NULL`,
       [],
       'pickup',
     );
@@ -1040,7 +1412,9 @@ export class OrderDispatchService {
       'delivery',
     );
     return sortForDispatch(
-      [...pickups, ...deliveries].filter((c) => isDispatchDay(c.window, now)),
+      [...pickups, ...deliveries].filter(
+        (c) => isDispatchDay(c.window, now) || offHoursInPool(c.window, rules, now),
+      ),
     );
   }
 
@@ -1140,7 +1514,24 @@ export interface DispatchContext {
   /** Sexga qaytayotganlar — sababi (`full` / `day_end` / `other`). */
   returning: Map<string, string | null>;
   vanFull: Set<string>;
+  /** Sexda «Mashina to'ldi» degan haydovchilar. */
+  loadFull: Set<string>;
+  /** Sexda «Olib kelishga ketaman» — yangi yetkazish bermaslik. */
+  loadDone: Set<string>;
+  /** Bazada hali yuklanmagan yetkazishi bor — partiya bronlangan. */
+  loading: Set<string>;
+  /**
+   * Yetkazish safari ochiq (sexda yuklanmoqda / mashinada / yo‘lda) —
+   * olib kelishni shu yo‘lga yopishtirish ustuvor.
+   */
+  onDeliveryTrip: Set<string>;
   notReady: Set<string>;
+  rules: DispatchRules;
+  doneToday: Map<string, number>;
+  /** Jadvalli haydovchilarning ish tugashi; erkinlar ro'yxatda yo'q. */
+  shiftEnd: Map<string, Date>;
+  /** «Oxirgi buyurtmalar» ni bosganlar. */
+  lastOrders: Set<string>;
 }
 
 /**

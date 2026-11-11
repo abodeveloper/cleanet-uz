@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { Printer } from "lucide-react";
 import {
   RefreshCw,
   CalendarCheck,
@@ -131,6 +132,9 @@ import {
   queueItemHasCustomPrice,
   queueItemPricedService,
 } from "./task-card.utils";
+import { useCompanyBranding } from "@/modules/companies";
+import { printFinalLabel } from "@/components/item-labels/print-final-label";
+import { useLabelGate } from "@/components/item-labels/useLabelGate";
 import { TaskCardFooter, type TaskCardSecondaryAction } from "./TaskCardFooter";
 
 export function QueueItemCard({
@@ -145,6 +149,8 @@ export function QueueItemCard({
   const { orderStatus, serviceUnits, rewashCategories } = useLabels();
   const { formatDateTime } = useFormatDate();
   const user = useAuthStore((s) => s.user);
+  const labelGate = useLabelGate();
+  const { data: branding } = useCompanyBranding();
   const measureAndWash = useMeasureAndWash();
   const joinWash = useJoinWash();
   const approveWasher = useApproveWasher();
@@ -274,7 +280,7 @@ export function QueueItemCard({
     [item.serviceId, item.servicePriceOverrides],
   );
   const restrictAgreedPrice =
-    (user?.role === "washer" || user?.role === "manager") && !isAdmin;
+    user?.role === "washer" && !isAdmin;
   const unitPriceAboveAgreed =
     restrictAgreedPrice &&
     isUnitPriceAboveAgreed(
@@ -301,13 +307,9 @@ export function QueueItemCard({
     ),
   );
   const canManageWashers =
-    isAdmin ||
-    user?.role === "manager" ||
-    (isWasher && item.isLead);
+    isAdmin || (isWasher && item.isLead);
   const canManagePackagers =
-    isAdmin ||
-    user?.role === "manager" ||
-    (isPackager && item.isPackLead);
+    isAdmin || (isPackager && item.isPackLead);
   const washerOptions = (formData?.washers ?? []).filter(
     (w) => w.id !== item.leadWasherId && w.id !== user?.id,
   );
@@ -474,7 +476,12 @@ export function QueueItemCard({
   if (actingAsWasher && item.itemStatus === "queued") {
     primaryAction = (
       <Button
-        onClick={() => setConfirmStartWash(true)}
+        onClick={() =>
+          void labelGate.guard(
+            { orderId: item.orderId, itemId: item.id, step: "wash_start" },
+            () => setConfirmStartWash(true),
+          )
+        }
         disabled={
           measureAndWash.isPending ||
           !washStartSharesOk ||
@@ -518,6 +525,8 @@ export function QueueItemCard({
     }
     primaryAction = (
       <Button
+        // Tugatishda skaner YO'Q: buyum boshlashda skanerlangan va hamon
+        // o'sha odamning qo'lida (item-label-rules.ts → LABEL_PROOF_STEPS).
         onClick={() => setConfirmCompleteWash(true)}
         disabled={
           completeWash.isPending || (dryingRequired && !effectiveDrying.trim())
@@ -569,7 +578,12 @@ export function QueueItemCard({
     });
     primaryAction = (
       <Button
-        onClick={() => setConfirmStartPackaging(true)}
+        onClick={() =>
+          void labelGate.guard(
+            { orderId: item.orderId, itemId: item.id, step: "pack_start" },
+            () => setConfirmStartPackaging(true),
+          )
+        }
         disabled={startPackaging.isPending || !packStartSharesOk}
       >
         {t("tasks.actions.startPackaging")}
@@ -669,6 +683,15 @@ export function QueueItemCard({
     item.workLogRole === "packager" &&
     item.itemStatus === "packaged"
   ) {
+    // Qog'oz tiqilsa yoki yorliq buzilsa: yakuniy yorliq shu yerdan.
+    if (branding?.itemLabelsEnabled === true) {
+      secondaryActions.push({
+        key: "final-label",
+        label: t("itemLabels.finalAgain"),
+        icon: Printer,
+        onClick: () => void printFinalLabel(item.orderId, item.id, t),
+      });
+    }
     primaryAction = (
       <Button
         variant="outline"
@@ -981,6 +1004,8 @@ export function QueueItemCard({
         )}
         {actingAsWasher && item.itemStatus === "queued" && (
           <TaskCardActionPanel
+            collapsibleOnMobile
+            forceOpen={!washMeasureOk || unitPriceAboveAgreed}
             title={
               item.isRewash
                 ? t("tasks.queue.rewashHint")
@@ -1160,7 +1185,11 @@ export function QueueItemCard({
         )}
         {/* Qadoqlashni boshlash (yuvilgan buyum) — rack yakunlashda so'raladi */}
         {actingAsPackager && item.itemStatus === "washed" && (
-          <TaskCardActionPanel title={t("tasks.queue.packageHint")}>
+          <TaskCardActionPanel
+            collapsibleOnMobile
+            forceOpen={startPackHelpers.length > 0}
+            title={t("tasks.queue.packageHint")}
+          >
             {packagerOptions.length > 0 && (
               <TaskCardFormField label={t("tasks.packagers.assignHelpers")}>
                 <SearchableMultiSelect
@@ -1274,6 +1303,7 @@ export function QueueItemCard({
       </CardContent>
 
       <TaskCardFooter secondary={secondaryActions} primary={primaryAction} />
+      {labelGate.gate}
 
       <ConfirmDialog
         open={confirmCompleteWash}
@@ -1380,10 +1410,13 @@ export function QueueItemCard({
         title={t("tasks.confirm.completePackagingTitle")}
         description={t("tasks.confirm.completePackagingDesc")}
         onConfirm={() => {
-          completePackaging.mutate({
-            itemId: item.id,
-            rackNumber: rackVisible ? effectiveRack || undefined : undefined,
-          });
+          completePackaging.mutate(
+            {
+              itemId: item.id,
+              rackNumber: rackVisible ? effectiveRack || undefined : undefined,
+            },
+            { onSuccess: () => void printFinalLabel(item.orderId, item.id, t) },
+          );
           setConfirmCompletePackaging(false);
         }}
         isLoading={completePackaging.isPending}

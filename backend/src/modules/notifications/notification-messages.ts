@@ -198,6 +198,8 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'logistics_driver_shortage',
   'logistics_driver_shortage_none',
   'logistics_drivers_called',
+  'off_hours_order_open',
+  'off_hours_order_unclaimed',
   'debt_prior',
   'debt_today',
   // Chiqim: tasdiq kutmoqda / tasdiqlandi / rad etildi

@@ -2,8 +2,10 @@ import { Body, Controller, Get, Param, Post, Put, Query, UseGuards } from '@nest
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsIn,
   IsInt,
+  IsNumber,
   IsOptional,
   IsString,
   Matches,
@@ -28,11 +30,19 @@ import {
 } from '../orders/dto/order.dto';
 import { OrderDispatchService } from './order-dispatch.service';
 import { OrderTransferService } from './order-transfer.service';
+import { ManagerGate } from '../../common/decorators/requires-action.decorator';
+import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
+import { ActionPermissionGuard } from '../../common/guards/action-permission.guard';
 
 class DispatchSettingsDto {
   @IsOptional()
   @IsIn(DISPATCH_MODES as unknown as string[])
   mode?: (typeof DISPATCH_MODES)[number];
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^([01]\d|2[0-3]):([0-5]\d)$/)
+  offersFrom?: string;
 
   @IsOptional()
   @IsString()
@@ -73,6 +83,23 @@ class ReturnRequestRejectDto {
   note?: string;
 }
 
+class StartDutyDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  lat?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  lng?: number;
+}
+
+class LastOrdersDto {
+  @IsBoolean()
+  on: boolean;
+}
+
 class LegQueryDto {
   @IsIn(['pickup', 'delivery'])
   leg: RouteLeg;
@@ -86,7 +113,7 @@ const DISPATCHERS = [UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN
  */
 @ApiTags('Dispatch')
 @ApiBearerAuth()
-@UseGuards(RolesGuard)
+@UseGuards(RolesGuard, ActionPermissionGuard)
 @Controller('dispatch')
 export class DispatchController {
   constructor(
@@ -109,6 +136,8 @@ export class DispatchController {
   }
 
   @Post('call-drivers')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
   @Roles(...DISPATCHERS)
   @ApiOperation({ summary: '«Haydovchilarni chaqirish» — ishda bo‘lmagan haydovchilarga xabar' })
   callDrivers(@CurrentUser() user: AuthUser) {
@@ -132,8 +161,9 @@ export class DispatchController {
   @Post('duty/start')
   @Roles(UserRole.DRIVER)
   @ApiOperation({ summary: '«Ishni boshlash» — tizim buyurtma bera boshlaydi' })
-  startDuty(@CurrentUser() user: AuthUser) {
-    return this.dispatch.startDuty(user);
+  startDuty(@CurrentUser() user: AuthUser, @Body() dto: StartDutyDto) {
+    const point = dto.lat != null && dto.lng != null ? { lat: dto.lat, lng: dto.lng } : null;
+    return this.dispatch.startDuty(user, point);
   }
 
   @Post('duty/end')
@@ -141,6 +171,13 @@ export class DispatchController {
   @ApiOperation({ summary: '«Ishni tugatish» — safar va mashina navbati yopiladi' })
   endDuty(@CurrentUser() user: AuthUser) {
     return this.dispatch.endDuty(user);
+  }
+
+  @Post('duty/last-orders')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({ summary: '«Oxirgi buyurtmalar» — tizim yangi buyurtma bermaydi' })
+  lastOrders(@CurrentUser() user: AuthUser, @Body() dto: LastOrdersDto) {
+    return this.dispatch.setLastOrders(user, dto.on);
   }
 
   @Post('orders/:id/return-request')
@@ -155,6 +192,8 @@ export class DispatchController {
   }
 
   @Post('return-requests/:id/reject')
+
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
   @Roles(...DISPATCHERS)
   @ApiOperation({ summary: 'Qaytarish so‘rovini rad etish — buyurtma haydovchida qoladi' })
   rejectReturnRequest(

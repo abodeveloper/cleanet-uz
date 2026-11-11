@@ -417,9 +417,20 @@ export interface OrderVisits {
   /** Tashrif dalili bo'ladigan (TASDIQLANGAN) mijoz nuqtasi bor. */
   customerHasLocation: boolean;
   /** Haydovchi eshikda qo'ygan, hali tasdiqlanmagan nuqta (eski serverda yo'q). */
-  unverifiedPin?: { lat: number; lng: number; byName: string | null } | null;
+  unverifiedPin?: {
+    lat: number;
+    lng: number;
+    byName: string | null;
+    /** `search` — qidiruvdan olingan taxminiy nuqta, `field` — haydovchi qo'ygan. */
+    reason?: "field" | "search";
+  } | null;
   /** Nuqta qayerga saqlanadi: buyurtmaning o'z manziliga yoki mijoz kartasiga. */
   pinTarget?: "order" | "customer";
+  /**
+   * Kartadagi aniq nuqta bir necha buyurtmada «mos emas» chiqqan va
+   * haydovchi har safar bir joyda ish qilgan — nuqtani ko'chirish taklifi.
+   */
+  relocate?: { lat: number; lng: number; orders: number } | null;
   visits: OrderVisitView[];
 }
 

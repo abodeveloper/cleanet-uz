@@ -1,3 +1,4 @@
+import { useCompanyAllowedActions } from '@/modules/companies/hooks/useCompanyBranding';
 import { useCallback, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Eye, Plus, ShoppingBag, Trash2 } from "lucide-react";
@@ -61,8 +62,9 @@ export function OrdersPage() {
   // Obuna tugagan bo'lsa yaratish tugmasi ko'rsatilmaydi — sahifa ochilsa ham
   // server yozuvni rad etadi (sabab bannerda yozilgan).
   const writeBlocked = useSubscriptionWriteBlocked();
-  const showCreate = canCreateOrder(user?.role) && !writeBlocked;
-  const showDelete = canDeleteOrder(user?.role);
+  const allowedActions = useCompanyAllowedActions();
+  const showCreate = canCreateOrder(user?.role, allowedActions) && !writeBlocked;
+  const showDelete = canDeleteOrder(user?.role, allowedActions);
   const fulfillmentScope = ordersFulfillmentScope(user?.role);
   const showFulfillmentFilter = canFilterOrdersByFulfillmentMode(user?.role);
   const [deleteTarget, setDeleteTarget] = useState<Order | null>(null);

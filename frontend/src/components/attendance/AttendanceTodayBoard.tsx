@@ -72,6 +72,7 @@ import {
   AttendanceScheduleDialog,
   type AttendanceScheduleTarget,
 } from './AttendanceScheduleDialog';
+import { useManagerAccess } from '@/lib/use-manager-access';
 
 /** Bo'lim sarlavhasidagi nuqta — ohang bo'lim nomidan oldin ko'rinadi. */
 const GROUP_DOT: Record<AttendanceGroup, string> = {
@@ -132,6 +133,7 @@ export function AttendanceTodayBoard() {
   const [date, setDate] = useState(today);
   const [editing, setEditing] = useState<AttendanceEditTarget | null>(null);
   // Xodimning shu kuni to'liq — «Oy bo'yicha» ga o'tmasdan.
+  const { attendance: mayCorrect } = useManagerAccess();
   const [dayOf, setDayOf] = useState<string | null>(null);
   // Kalendardan boshqa kun tuzatilsa — sarlavha o'sha kunniki.
   const [editLabel, setEditLabel] = useState<string | null>(null);
@@ -193,6 +195,7 @@ export function AttendanceTodayBoard() {
   };
 
   const action = (r: AttendanceTodayRow, group: AttendanceGroup) => {
+    if (!mayCorrect) return null;
     if (group === 'review' && r.record) {
       return (
         <>
@@ -423,6 +426,8 @@ export function AttendanceTodayBoard() {
                   <CalendarDays className="size-4" />
                   {t('attendance.board.openDay')}
                 </DropdownMenuItem>
+                {mayCorrect ? (
+                  <>
                 <DropdownMenuItem onSelect={() => edit(r)}>
                   <Pencil className="size-4" />
                   {t('attendance.edit.title')}
@@ -440,6 +445,8 @@ export function AttendanceTodayBoard() {
                   <CalendarClock className="size-4" />
                   {t('attendance.schedule.title')}
                 </DropdownMenuItem>
+                  </>
+                ) : null}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

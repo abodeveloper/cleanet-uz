@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Company } from '../../entities/company.entity';
 import { COMPANY_TIMINGS, resolveAllTimings } from '../settings/timing-rules';
+import { workCalendarOf, type WorkCalendar } from '../settings/work-calendar';
 import {
   computePromisedAt,
   isOnSiteOrder,
@@ -37,13 +38,20 @@ export class OrderPromiseService {
     standardLeadDays: number;
     expressLeadDays: number;
     promiseHour: number;
+    /**
+     * Sexning ish kalendari — `null`: kiritilmagan, har kun sanaladi.
+     * Forma «3 ish kuni» deb yozadi va qo'lda tanlangan sana dam olish
+     * kuniga tushsa ogohlantiradi (taqiq emas).
+     */
+    workCalendar: WorkCalendar | null;
   }> {
     const company = await this.companyRepo.findOne({
       where: { id: companyId },
-      select: ['id', 'timingRules', 'autoPromiseEnabled'],
+      select: ['id', 'timingRules', 'autoPromiseEnabled', 'attendanceRules'],
     });
     const timings = resolveAllTimings(company?.timingRules ?? null);
     return {
+      workCalendar: workCalendarOf(company?.attendanceRules ?? null),
       autoPromiseEnabled: company?.autoPromiseEnabled ?? true,
       standardLeadDays: timings[COMPANY_TIMINGS.STANDARD_LEAD_DAYS],
       expressLeadDays: timings[COMPANY_TIMINGS.EXPRESS_LEAD_DAYS],
@@ -68,12 +76,13 @@ export class OrderPromiseService {
 
     const company = await this.companyRepo.findOne({
       where: { id: companyId },
-      select: ['id', 'timingRules', 'autoPromiseEnabled'],
+      select: ['id', 'timingRules', 'autoPromiseEnabled', 'attendanceRules'],
     });
     if (company && !company.autoPromiseEnabled) return null;
     return computePromisedAt(
       order,
       resolveAllTimings(company?.timingRules ?? null),
+      workCalendarOf(company?.attendanceRules ?? null),
     );
   }
 
@@ -93,6 +102,7 @@ export class OrderPromiseService {
       companyId: string;
       promisedAt: Date | null;
       promiseManual: boolean;
+      readyAt?: Date | null;
     },
   >(
     order: T,
@@ -103,6 +113,11 @@ export class OrderPromiseService {
     // Eski yozuvda bayroq qolib ketgan bo'lsa ham u yerda hisobga olinmaydi,
     // aks holda tashrif ko'chirilganda muddat eski sanada qotib qolardi.
     if (order.promiseManual && !isOnSiteOrder(order)) return null;
+    // Tayyor buyurtmada muddat BAJARILGAN: tur o'zgarsa ham qayta
+    // hisoblanmaydi, aks holda gilam tayyor turganda «Yangi muddat» xabari
+    // ketar va muddat tayyor bo'lgan paytdan oldinga surilib, «vaqtida
+    // tayyorlandi» hisobini buzardi.
+    if (order.readyAt && !isOnSiteOrder(order)) return null;
 
     const next = await this.compute(order.companyId, {
       orderType: order.orderType,

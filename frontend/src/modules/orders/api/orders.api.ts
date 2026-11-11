@@ -141,6 +141,8 @@ export const ordersApi = {
   claimPickup: (orderId: string) =>
     api.post(`/orders/${orderId}/claim`).then(workStarted),
 
+  failPickupVisit: (orderId: string, body: { reason: string; note?: string }) =>
+    api.post(`/orders/${orderId}/visit-failed`, body).then((r) => r.data),
   releaseClaim: (orderId: string, body?: { reason?: string; note?: string }) =>
     api.post(`/orders/${orderId}/release-claim`, body ?? {}).then((r) => r.data),
 
@@ -149,6 +151,18 @@ export const ordersApi = {
 
   releaseDeliveryClaim: (orderId: string, body?: { reason?: string; note?: string }) =>
     api.post(`/orders/${orderId}/release-delivery-claim`, body ?? {}).then((r) => r.data),
+
+  /** Haydovchi mijoz bilan yangi vaqt kelishadi — biriktirish saqlanadi. */
+  driverReschedule: (
+    orderId: string,
+    body: {
+      leg: 'pickup' | 'delivery';
+      scheduledAt: string;
+      windowEnd?: string | null;
+      windowKind?: TimeWindowKind | null;
+      note?: string;
+    },
+  ) => api.post(`/orders/${orderId}/driver-reschedule`, body).then((r) => r.data),
 
   confirmEnRoute: (orderId: string) =>
     api.post(`/orders/${orderId}/confirm-en-route`).then((r) => r.data),
@@ -217,6 +231,8 @@ export const ordersApi = {
 
   /** «Bugungi reys» — olib kelish va yetkazish bitta ro'yxatda (`DriverRouteService`). */
   driverRoute: () => api.get('/orders/driver/route').then((r) => r.data as DriverRouteState),
+  setDriverVanFull: (input: { full: boolean; skip?: boolean }) =>
+    api.post('/orders/driver/route/van-full', input).then((r) => r.data as DriverRouteState),
   setDriverRouteMode: (mode: DriverRouteMode) =>
     api.put('/orders/driver/route/mode', { mode }).then((r) => r.data as DriverRouteState),
   reorderDriverRoute: (order: string[]) =>
@@ -726,6 +742,7 @@ export const ordersApi = {
       addressDetails?: string;
       locationLat?: number;
       locationLng?: number;
+      locationSource?: 'search' | 'map' | 'visit';
     },
   ) =>
     api
@@ -734,6 +751,7 @@ export const ordersApi = {
         addressDetails: data.addressDetails?.trim() || undefined,
         locationLat: data.locationLat,
         locationLng: data.locationLng,
+        locationSource: data.locationSource,
       })
       .then((r) => r.data),
 

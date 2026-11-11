@@ -10,6 +10,7 @@ import {
   parseMapCoordinate,
 } from '@/lib/map-utils';
 import { useNavigationApp } from '@/modules/companies';
+import { pinNoteKey } from '@/modules/customers/pin-source';
 import { cn } from '@/lib/utils';
 import { mobileActionRowClass } from '@/components/common/mobile-actions';
 
@@ -18,11 +19,21 @@ type CustomerLocationLinksProps = {
   addressDetails?: string | null;
   locationLat?: string | number | null;
   locationLng?: string | number | null;
+  /**
+   * Nuqta manbasi (`pin-source.ts`): qidiruvdan olingan nuqta TAXMINIY —
+   * karta buni aytadi, aks holda haydovchi ko'cha o'rtasini uy deb borardi.
+   */
+  locationSource?: string | null;
   /** Haydovchi kartalarida navigatsiya tugmasini ajratib ko'rsatish */
   prominent?: boolean;
   /** Manzilni tahrirlash — navigatsiya qatori bilan birga */
   onEditLocation?: () => void;
   editLocationPending?: boolean;
+  /**
+   * Faqat manzil matni (sex qabuli, ombor): koordinata bu kartaga kelmaydi va
+   * bu xodim mijozga bormaydi — «Koordinatasiz» ogohlantirishi yolg'on bo'lardi.
+   */
+  addressOnly?: boolean;
 };
 
 export function CustomerLocationLinks({
@@ -30,9 +41,11 @@ export function CustomerLocationLinks({
   addressDetails,
   locationLat,
   locationLng,
+  locationSource,
   prominent = false,
   onEditLocation,
   editLocationPending = false,
+  addressOnly = false,
 }: CustomerLocationLinksProps) {
   const { t } = useTranslation();
   const app = useNavigationApp();
@@ -40,8 +53,10 @@ export function CustomerLocationLinks({
   const lng = parseMapCoordinate(locationLng);
   // `lat/lng` torayishi uchun shu yerda tekshiramiz (hasMapCoordinates bilan bir xil).
   const hasCoords = lat != null && lng != null && hasMapCoordinates(locationLat, locationLng);
+  const warnNoCoords = !hasCoords && !addressOnly;
   const hasAddress = Boolean(address?.trim());
   const hasActions = hasCoords || hasAddress || onEditLocation;
+  const pinNote = pinNoteKey(locationSource, hasCoords);
 
   if (!hasAddress && !hasActions) return null;
 
@@ -49,12 +64,12 @@ export function CustomerLocationLinks({
     <div
       className={cn(
         'space-y-2.5 rounded-xl border p-3',
-        hasCoords
+        !warnNoCoords
           ? 'border-border/60 bg-muted/20'
           : 'border-amber-300/70 bg-amber-50/40 dark:border-amber-800/50 dark:bg-amber-950/20',
       )}
     >
-      {!hasCoords ? (
+      {warnNoCoords ? (
         <Badge variant="warning">{t('customers.location.missingCoords')}</Badge>
       ) : null}
       {hasAddress ? (
@@ -71,9 +86,28 @@ export function CustomerLocationLinks({
           {addressDetails.trim()}
         </p>
       ) : null}
-      {!hasCoords ? (
+      {warnNoCoords ? (
         <p className="text-xs text-amber-800 dark:text-amber-300">
           {t('customers.location.missingCoordsHint')}
+        </p>
+      ) : null}
+      {pinNote ? (
+        <p
+          className={cn(
+            'flex items-start gap-1.5 text-xs leading-snug',
+            pinNote.tone === 'warn'
+              ? 'font-medium text-amber-800 dark:text-amber-300'
+              : 'text-muted-foreground',
+          )}
+        >
+          <span
+            aria-hidden
+            className={cn(
+              'mt-1 size-1.5 shrink-0 rounded-full',
+              pinNote.tone === 'warn' ? 'bg-amber-500' : 'bg-emerald-500',
+            )}
+          />
+          {t(pinNote.key)}
         </p>
       ) : null}
 

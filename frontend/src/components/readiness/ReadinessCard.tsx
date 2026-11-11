@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
 import {
   READINESS_HREF,
+  readinessMissingNames,
   readinessMissingText,
   useReadiness,
   type ReadinessItem,
@@ -102,7 +103,10 @@ export function ReadinessCard() {
   const counted = items.filter((i) => i.level !== 'optional');
   const pending = counted.filter((i) => !i.done);
   const optional = items.filter((i) => !i.done && i.level === 'optional');
-  const done = items.filter((i) => i.done);
+  // Bajarilganlar — faqat progressga kiradiganlar: tepadagi «4 / 6» bilan
+  // bir sanoq. Ixtiyoriylar ham qo'shilganda «4 / 6» ostida «Bajarilganlar
+  // (6)» turib, bir kartada ikki xil son chiqardi.
+  const done = counted.filter((i) => i.done);
 
   return (
     <Card>
@@ -208,7 +212,7 @@ function ReadinessRow({ item }: { item: ReadinessItem }) {
   const Icon = tone.icon;
   const blocker = item.level === 'blocker';
   const chips = missingChips(item, t);
-  // Nomi chiqmaydigan yetishmovchilik (kassalar soni) — oddiy matn bilan.
+  // Chipsiz yetishmovchilik (aloqa maydoni, kassalar) — yorliqli jumla bilan.
   const note = chips.length ? null : readinessMissingText(item, t);
 
   return (
@@ -273,12 +277,12 @@ function ReadinessRow({ item }: { item: ReadinessItem }) {
  */
 function missingChips(
   item: ReadinessItem,
-  t: (key: string) => string,
+  t: (key: string, params?: Record<string, string | number>) => string,
 ): string[] {
-  const names =
-    item.key === 'services'
-      ? item.missing.map((mode) => t(`readiness.modes.${mode}`))
-      : item.missing;
+  // Aloqa maydoni va kassa — yolg'iz chip («manzil») nima ekanini aytmaydi,
+  // ular «Kiritilmagan: …» jumlasi bilan chiqadi.
+  if (item.key === 'profile' || item.key === 'opening_balance') return [];
+  const names = readinessMissingNames(item, t);
   if (names.length <= MAX_CHIPS) return names;
   return [...names.slice(0, MAX_CHIPS), `+${names.length - MAX_CHIPS}`];
 }

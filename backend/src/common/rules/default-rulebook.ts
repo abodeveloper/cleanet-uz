@@ -59,7 +59,7 @@ export const DEFAULT_RULEBOOK: RuleTemplateSection[] = [
 
 - Salomlashing, o'zingizni tanishtiring va nima qilayotganingizni tushuntiring.
 - **Narx haqida o'zingizdan gapirmang.** Narx xizmat katalogidan olinadi va uni ish joyida o'zgartirib bo'lmaydi.
-- **Muddat haqida o'zingizdan va'da bermang.** Mijozga aytiladigan sana — buyurtmadagi **«Va'da muddati»**. Mijoz bilan boshqa sana kelishilsa, u tizimda ham o'zgartirilishi shart, aks holda buyurtma «kechikkan» bo'lib qoladi.
+- **Muddat haqida o'zingizdan va'da bermang.** Gilam qachon tayyor bo'lishi — buyurtmadagi **«Tayyor bo‘lish muddati»**, olib borish vaqti esa mijoz bilan alohida kelishiladi. Mijoz bilan boshqa sana kelishilsa, u tizimda ham o'zgartirilishi shart, aks holda buyurtma «kechikkan» bo'lib qoladi.
 - **Chegirma va kechish — sizning qaroringiz emas.** Qoldiqni kechish tizimda alohida amal va u limitdan oshsa tasdiqqa yuboriladi. Og'zaki «qo'ying, kerak emas» degan gap tizimda mavjud emas.
 - Mijoz sifatdan norozi bo'lsa, bahslashmang: shikoyatni to'liq eshiting va rahbarga yetkazing. Qayta yuvish uchun mijozdan **qo'shimcha haq olinmaydi**.
 - Mijoz oldida hamkasb, boshqa mijoz yoki korxona haqida salbiy gapirmang.

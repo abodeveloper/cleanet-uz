@@ -34,6 +34,7 @@ import {
 } from '@/modules/follow-ups';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
+import { useManagerAccess } from '@/lib/use-manager-access';
 
 function accentClass(urgency: FollowUpQueueItem['urgency']) {
   if (urgency === 'overdue') return 'border-l-[3px] border-l-destructive';
@@ -54,6 +55,7 @@ type Props = {
 
 export function ScheduledFollowUpCard({ item, allowOrder = true }: Props) {
   const { t } = useTranslation();
+  const { customers: canWork } = useManagerAccess();
   const { formatDateTime } = useFormatDate();
   const navigate = useNavigate();
   const complete = useCompleteFollowUp();
@@ -142,6 +144,7 @@ export function ScheduledFollowUpCard({ item, allowOrder = true }: Props) {
           </div>
         ) : null}
 
+        {canWork ? (
         <div className="flex flex-col gap-2 border-t border-border/60 pt-3 sm:flex-row sm:flex-wrap">
           <Button size="sm" className="w-full sm:w-auto" onClick={openCompleteDialog}>
             <ClipboardList size={14} />
@@ -175,6 +178,7 @@ export function ScheduledFollowUpCard({ item, allowOrder = true }: Props) {
             {t('followUps.actions.cancel')}
           </Button>
         </div>
+        ) : null}
       </CardContent>
 
       <Dialog

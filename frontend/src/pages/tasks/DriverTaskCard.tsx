@@ -1,10 +1,16 @@
 import { DriverReturnDialog } from "./DriverReturnDialog";
+import { VisitFailedDialog } from "./VisitFailedDialog";
 import { TransferOrderDialog } from "./TransferOrderDialog";
 import { useState, useEffect, useMemo, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { HintTooltip } from "@/components/common/HintTooltip";
-import { ExpandToggle } from "./RouteStopControls";
+import {
+  DriverStopCollapsedSummary,
+  DriverStopTitleRow,
+} from "./DriverStopCardShell";
+import { DriverStopCompactPrimary } from "./DriverStopCompactPrimary";
 import { sameSpot } from "@/modules/orders/utils/same-spot";
+import { isDutyActive, useMyDuty } from "@/modules/dispatch";
 import { PhaseBadge } from "@/pages/operations/logistics/logistics-ui";
 import {
   routeStateLabel,
@@ -39,6 +45,8 @@ import {
   ChevronDown,
   MapPinCheck,
   type LucideIcon,
+  UserX,
+  MapPin,
 } from "lucide-react";
 import {
   type DriverTask,
@@ -76,6 +84,7 @@ import { driverStopState } from "@/modules/orders/utils/driver-stop";
 import {
   describeTimeWindow,
   orderTimeWindow,
+  isOffHoursWindow,
 } from "@/modules/orders/utils/time-window";
 import { TimeWindowBadge } from "@/components/orders/TimeWindowBadge";
 import { isDriverRouteStage } from "@/modules/orders/utils/delivery-route";
@@ -90,6 +99,12 @@ import { CustomerLocationLinks } from "@/components/customers/CustomerLocationLi
 import { OrderHighlightStrip } from "@/components/orders/OrderHighlightStrip";
 import { CardPicker } from "@/components/orders/CardPicker";
 import { DeadlineBadge } from "@/components/orders/DeadlineBadge";
+import { resolveOrderDeadline } from "@/modules/orders/utils/deadline-urgency";
+import { driverCardTimingBadges } from "@/modules/orders/utils/driver-task-status";
+import { useDriverFlow } from "@/modules/orders/hooks/useDriverFlow";
+import { useDriverTrip } from "@/modules/orders/hooks/useDriverTrip";
+import { physicalLocationIcon } from "@/modules/orders";
+import { physicalLocationLabelKey } from "@/modules/orders/utils/physical-locations";
 import {
   PaymentCollectFields,
   defaultCollectTenderLines,
@@ -159,7 +174,6 @@ import {
   TaskCardElapsedRow,
   OrderBadges,
   WorkshopDispatchProgress,
-  useDispatchAwaitingLabel,
   TaskCardNotice,
 } from "./taskCardParts";
 import {
@@ -169,6 +183,14 @@ import {
 } from "./task-card.utils";
 import { isDriverPickupPendingIntake } from "@/modules/orders";
 import { catalogForFulfillment } from "@/modules/services";
+import {
+  ItemLabelChecklist,
+  ItemLabelRowControls,
+} from "@/components/item-labels/ItemLabelChecklist";
+import { useLabelsBlocked } from "@/components/item-labels/use-item-labels";
+import { OrderContractCard } from "@/components/orders/OrderContractCard";
+import { useContractBlocked } from "@/modules/order-contracts";
+import { useLabelGate } from "@/components/item-labels/useLabelGate";
 import { TaskCardFooter, type TaskCardSecondaryAction } from "./TaskCardFooter";
 
 type AdvanceFormData = AdvanceCollectFormData & {
@@ -186,11 +208,14 @@ export function DriverTaskCard({
   onCollapse,
   onRouteMove,
   showPhase = false,
+  expanded = true,
+  onToggleExpand,
+  outsideRoute = false,
 }: {
   task: DriverTask;
   phase: "pickup" | "delivery";
   stage?: string;
-  /** Reysda — kartani yig'ish (ixcham ko'rinishga qaytish). */
+  /** @deprecated — `onToggleExpand` + `expanded` ishlatilsin (bitta karta). */
   onCollapse?: () => void;
   /** Yetkazish «Mashinada» — reysdagi o‘rin (0-based). */
   routeIndex?: number;
@@ -204,9 +229,25 @@ export function DriverTaskCard({
   onRouteMove?: (direction: "up" | "down") => void;
   /** «Bugungi reys» — tur belgisi (olib kelish / yetkazish). */
   showPhase?: boolean;
+  /**
+   * Yig'ilgan/ochiq — BITTA kartada. Compact ↔ Full almashtirish
+   * ichini sakratardi; shuning uchun holat shu yerda.
+   */
+  expanded?: boolean;
+  onToggleExpand?: () => void;
+  /** Reysdan tashqari (ertaga…) — o'rin raqami yo'q. */
+  outsideRoute?: boolean;
 }) {
+  const fold = onToggleExpand ?? onCollapse;
+  const isExpanded = onToggleExpand ? expanded : true;
+  const showCollapsed = Boolean(fold) && !isExpanded;
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
+  const dutyInfo = useMyDuty(stage === "pool").data;
+  const offHours =
+    stage === "pool" &&
+    !!dutyInfo &&
+    isOffHoursWindow(orderTimeWindow(task, phase), dutyInfo.visitStart, dutyInfo.visitEnd);
   const claimPickup = useClaimPickup();
   const releasePickupClaim = useReleaseClaim();
   const claimDelivery = useClaimDelivery();
@@ -219,20 +260,30 @@ export function DriverTaskCard({
   const confirmInVan = useConfirmPickupInVan();
   const undoInVan = useUndoPickupInVan();
   const recordPickup = useRecordPickupItems();
+  const labelGate = useLabelGate();
+  const labelsBlocked = useLabelsBlocked(task.id, 'pickup');
+  const contractBlocked = useContractBlocked(task.id);
   const updatePickupOrderType = useUpdatePickupOrderType();
   const setPickupEvidence = useSetPickupItemEvidence();
   const completePickup = useCompletePickup();
   const undoCompletePickup = useUndoCompletePickup();
   const startDelivery = useStartDelivery();
   const moveRouteStop = useMoveDriverStop(phase);
+  const tripPaused = useDriverTrip().data?.mode === "paused";
+  // Yuklash tugaguncha «Yo'lga chiqish» — sexdagi ish bilan zid.
+  const loadingVan = useDriverFlow().step === "load";
   const [itemsOpen, setItemsOpen] = useState(false);
   const activeStop = useTasksSummary().data?.activeStop ?? null;
+  // Navbatdan olish ish kunini talab qiladi — tepadagi «Ishni boshlash».
+  const dutyActive = isDutyActive(useMyDuty().data);
   const releaseWorkshop = useReleaseWorkshop();
   const undoWorkshopDispatch = useUndoWorkshopDispatch();
   const undoDeliveryEnRoute = useUndoDeliveryEnRoute();
   const completeDelivery = useCompleteDelivery();
   const markArrived = useMarkArrived();
-  // «Bugungi reys» da (`onRouteMove`) «Menda» yetkazish ham reysda turadi.
+  const [visitFailedOpen, setVisitFailedOpen] = useState(false);
+  // Reys tartibi — ota routeIndex bersa (Hozirgi ish / bosqich ro'yxati).
+  // «Mashinamda» inventar routeIndex bermaydi → ↑↓ va stop # chiqmaydi.
   const showRouteOrder =
     (isDriverRouteStage(phase, stage) || onRouteMove != null) &&
     routeIndex != null &&
@@ -313,6 +364,8 @@ export function DriverTaskCard({
   const [confirmStartDelivery, setConfirmStartDelivery] = useState(false);
   const [confirmWorkshopRelease, setConfirmWorkshopRelease] = useState(false);
   const [confirmRejectStaffDispatch, setConfirmRejectStaffDispatch] =
+    useState(false);
+  const [confirmUndoDriverDispatch, setConfirmUndoDriverDispatch] =
     useState(false);
   const [confirmUndoDeliveryEnRoute, setConfirmUndoDeliveryEnRoute] =
     useState(false);
@@ -731,10 +784,6 @@ export function DriverTaskCard({
     !task.workshopReleasedAt &&
     !!task.workshopDispatchDriverAt &&
     task.isAssignedToMe;
-  const awaitingStaffLabel = useDispatchAwaitingLabel(
-    t("tasks.actions.awaitingStaffDispatch"),
-    awaitingStaffAfterClaim ? task.workshopDispatchDriverAt : null,
-  );
   const staffAlreadyHanded = !!task.workshopDispatchStaffAt;
   const showDispatchProgress =
     phase === "delivery" &&
@@ -742,6 +791,21 @@ export function DriverTaskCard({
     !task.workshopReleasedAt &&
     task.isAssignedToMe;
   const canRejectStaffDispatch = canClaimWorkshop && staffAlreadyHanded;
+  // Sexdan olish — joy InfoPanel qatori (ombor / javon), sex kartasidagi kabi.
+  const showWorkshopPlace =
+    canClaimWorkshop || awaitingStaffAfterClaim || showDispatchProgress;
+  const workshopWarehouse = (
+    task as { warehouseLocation?: string | null }
+  ).warehouseLocation?.trim();
+  const workshopRacks = showWorkshopPlace
+    ? [
+        ...new Set(
+          task.items
+            .map((item) => item.rackNumber?.trim())
+            .filter((x): x is string => Boolean(x)),
+        ),
+      ]
+    : [];
   const canStartDelivery =
     !readOnly &&
     phase === "delivery" &&
@@ -756,32 +820,17 @@ export function DriverTaskCard({
   const canUndoDeliveryEnRoute = canCompleteDelivery && task.isAssignedToMe;
 
   const secondaryActions: TaskCardSecondaryAction[] = [];
-  // Reysda o'rinni surish — karta yuzida emas, amallar qatorida (sensorli
-  // ekran uchun; kompyuterda chapdagi ⠿ bilan sudrash ham bor).
-  if (showRouteOrder) {
-    secondaryActions.push(
-      {
-        key: "route-up",
-        label: t("tasks.driver.routeMoveUp"),
-        icon: ArrowUp,
-        onClick: () =>
-          onRouteMove
-            ? onRouteMove("up")
-            : moveRouteStop.mutate({ orderId: task.id, direction: "up" }),
-        disabled: routeIndex === 0 || moveRouteStop.isPending,
-      },
-      {
-        key: "route-down",
-        label: t("tasks.driver.routeMoveDown"),
-        icon: ArrowDown,
-        onClick: () =>
-          onRouteMove
-            ? onRouteMove("down")
-            : moveRouteStop.mutate({ orderId: task.id, direction: "down" }),
-        disabled: routeIndex! >= routeTotal! - 1 || moveRouteStop.isPending,
-      },
-    );
+  // Mijoz topilmasa — boshqa haydovchiga «qaytarish» emas, operatorga.
+  if (phase === "pickup" && stage === "en_route" && dutyActive) {
+    secondaryActions.push({
+      key: "visitFailed",
+      label: t("dispatch.visitFailed.action"),
+      icon: UserX,
+      onClick: () => setVisitFailedOpen(true),
+    });
   }
+  // Reys tartibi — pastida ikonkali qator (uzun «Reysda yuqoriga» CTA
+  // yonida chalkashtirardi). To'xtashda o'chiriladi.
   if (canReleaseClaim) {
     // Dispetcher biriktirganini haydovchi o'zi qaytarmaydi va boshqaga
     // bermaydi — faqat dispetcherga so'rov (`dispatch-rules.ts`).
@@ -945,6 +994,9 @@ export function DriverTaskCard({
         !deliveryCompleted &&
         (task.status === "ready_for_delivery" ||
           task.status === "out_for_delivery")));
+  // Nuqta bor, lekin ofisdan taxminan qo'yilgan — haydovchi aniqlashtiradi.
+  const markExactPin =
+    dutyActive && canUpdateLocation && task.customer?.locationApprox === true;
   const doorActionNeedsPin =
     needsCustomerMapPin(
       task.customer?.locationLat,
@@ -984,11 +1036,50 @@ export function DriverTaskCard({
           )}
         </p>
         <Button asChild size="sm" variant="outline">
-          <Link to={`/tasks?phase=${blockedBy.leg}&stage=en_route`}>
+          <Link to="/tasks">
             {t("tasks.driver.activeStopOpen", { number: blockedBy.orderNumber })}
           </Link>
         </Button>
       </div>
+    );
+  } else if (
+    !dutyActive &&
+    (canClaim ||
+      canMarkEnRoutePickup ||
+      canMarkArrived ||
+      canClaimWorkshop ||
+      canStartDelivery ||
+      canCompleteDelivery)
+  ) {
+    // Reja ko'rinadi — telefon/yo'lga chiqish ish kuni ochilgach.
+    primaryAction = (
+      <InfoCallout tone="info" title={t("dispatch.duty.startFirstTitle")}>
+        {t("dispatch.duty.startFirstHint")}
+      </InfoCallout>
+    );
+  } else if (
+    tripPaused &&
+    (canMarkEnRoutePickup ||
+      canMarkArrived ||
+      canClaimWorkshop ||
+      canStartDelivery ||
+      canCompleteDelivery)
+  ) {
+    // To'xtash (yoqilg'i/tushlik) — ish amali emas, avval «Davom etish».
+    primaryAction = (
+      <InfoCallout tone="warning" title={t("tasks.driver.trip.resumeFirstTitle")}>
+        {t("tasks.driver.trip.resumeFirstHint")}
+      </InfoCallout>
+    );
+  } else if (
+    loadingVan &&
+    (canMarkEnRoutePickup || canStartDelivery)
+  ) {
+    // Sexdan hali olinmaganlar bor — yo'lga chiqish yuklashni buzadi.
+    primaryAction = (
+      <InfoCallout tone="info" title={t("tasks.driver.nowScreen.loadFirstTitle")}>
+        {t("tasks.driver.nowScreen.loadFirstHint")}
+      </InfoCallout>
     );
   } else if (canClaim) {
     primaryAction = (
@@ -1051,7 +1142,7 @@ export function DriverTaskCard({
     primaryAction = (
       <Button
         onClick={() => openMapPinOr(() => setConfirmLoadInVan(true))}
-        disabled={confirmInVan.isPending}
+        disabled={confirmInVan.isPending || labelsBlocked || contractBlocked}
       >
         <Truck className="size-4" />
         {doorActionNeedsPin
@@ -1070,14 +1161,24 @@ export function DriverTaskCard({
       </Button>
     );
   } else if (canClaimWorkshop) {
+    // Sex allaqachon bergan → «Qabul qildim»; haydovchi o'zi bosayotgan → «Qabul qilish».
+    const claimLabel = t(
+      staffAlreadyHanded
+        ? "tasks.actions.claimWorkshopRelease"
+        : "tasks.actions.claimWorkshopReady",
+    );
     primaryAction = (
       <>
         <Button
-          onClick={() => setConfirmWorkshopRelease(true)}
+          onClick={() =>
+            void labelGate.guard({ orderId: task.id, step: "load" }, () =>
+              setConfirmWorkshopRelease(true),
+            )
+          }
           disabled={releaseWorkshop.isPending}
         >
           <Package className="size-4" />
-          {t("tasks.actions.claimWorkshopRelease")}
+          {claimLabel}
         </Button>
         {canRejectStaffDispatch ? (
           <Button
@@ -1092,9 +1193,15 @@ export function DriverTaskCard({
       </>
     );
   } else if (awaitingStaffAfterClaim) {
+    // Kutish matni tepada; past — o‘z «Qabul qilish» so‘rovini bekor.
     primaryAction = (
-      <Button disabled variant="secondary">
-        {awaitingStaffLabel}
+      <Button
+        variant="outline"
+        disabled={undoWorkshopDispatch.isPending}
+        onClick={() => setConfirmUndoDriverDispatch(true)}
+      >
+        <Undo2 className="size-4" />
+        {t("tasks.actions.undoDriverDispatch")}
       </Button>
     );
   } else if (canStartDelivery) {
@@ -1109,7 +1216,14 @@ export function DriverTaskCard({
   } else if (canCompleteDelivery && atDoor) {
     primaryAction = (
       <Button
-        onClick={() => openMapPinOr(() => setPaymentOpen(true))}
+        onClick={() =>
+          openMapPinOr(
+            () =>
+              void labelGate.guard({ orderId: task.id, step: "delivery" }, () =>
+                setPaymentOpen(true),
+              ),
+          )
+        }
         disabled={completeDelivery.isPending}
       >
         {doorActionNeedsPin
@@ -1119,31 +1233,52 @@ export function DriverTaskCard({
     );
   }
 
+  const hasTimeWindow =
+    phase === "pickup"
+      ? Boolean(task.pickupScheduledAt) && task.status === "pending"
+      : Boolean(task.deliveryScheduledAt) && !deliveryCompleted;
+  const deadline = resolveOrderDeadline({
+    deliveryScheduledAt: task.deliveryScheduledAt,
+    deliveryWindowEnd: task.deliveryWindowEnd,
+    deliveryWindowKind: task.deliveryWindowKind,
+    promisedAt: task.promisedAt,
+    readyAt: task.readyAt,
+    status: task.status,
+    deliveredAt: task.deliveredAt,
+    completedAt: task.completedAt,
+  });
+  const timing = driverCardTimingBadges({
+    phase,
+    hasTimeWindow,
+    deadlineSource: deadline.source,
+    onRoute: showRouteOrder,
+    routeLate: routeEstimate?.state === "late",
+  });
   const headerBadges = (
     <>
-      {phase === "pickup" &&
-        task.pickupScheduledAt &&
-        task.status === "pending" && (
-          <TimeWindowBadge
-            window={orderTimeWindow(task, "pickup")}
-            purpose="pickup"
-          />
-        )}
-      {phase === "delivery" &&
-        task.deliveryScheduledAt &&
-        !deliveryCompleted && (
-          <TimeWindowBadge
-            window={orderTimeWindow(task, "delivery")}
-            purpose="delivery"
-          />
-        )}
-      <DeadlineBadge
-        deliveryScheduledAt={task.deliveryScheduledAt}
-        promisedAt={task.promisedAt}
-        status={task.status}
-        deliveredAt={task.deliveredAt}
-        completedAt={task.completedAt}
-      />
+      {offHours ? (
+        <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
+          {t("dispatch.offHours")}
+        </span>
+      ) : null}
+      {timing.timeWindow && hasTimeWindow ? (
+        <TimeWindowBadge
+          window={orderTimeWindow(task, phase)}
+          purpose={phase}
+        />
+      ) : null}
+      {timing.deadline ? (
+        <DeadlineBadge
+          deliveryScheduledAt={task.deliveryScheduledAt}
+          promisedAt={task.promisedAt}
+          status={task.status}
+          deliveredAt={task.deliveredAt}
+          completedAt={task.completedAt}
+          urgency={deadline.urgency}
+          source={deadline.source}
+          closedOutcome={deadline.closedOutcome}
+        />
+      ) : null}
       <OrderBadges
         orderType={task.orderType}
         isUrgent={task.isUrgent}
@@ -1166,7 +1301,49 @@ export function DriverTaskCard({
         }),
       )}
     >
-      <CardHeader className="space-y-3 pb-3">
+      {/* Sarlavha DOIM bir xil DOM — ochilganda almashtirilmaydi. */}
+      {fold ? (
+        <div className="px-4 pt-4">
+          <DriverStopTitleRow
+            task={task}
+            phase={phase}
+            routeIndex={routeIndex}
+            routeTotal={routeTotal}
+            expanded={isExpanded}
+            onToggle={fold}
+            outsideRoute={outsideRoute}
+            showPhase={showPhase}
+          />
+        </div>
+      ) : null}
+
+      {showCollapsed ? (
+        <>
+          <div className="px-4 pb-4">
+            <DriverStopCollapsedSummary
+              task={task}
+              phase={phase}
+              routeIndex={routeIndex}
+              routeTotal={routeTotal}
+              routeEstimate={routeEstimate}
+              outsideRoute={outsideRoute}
+            />
+          </div>
+          <DriverStopCompactPrimary
+            task={task}
+            phase={phase}
+            stage={stage}
+          />
+        </>
+      ) : (
+        <>
+      <CardHeader
+        className={cn(
+          "space-y-3 pb-3",
+          // Yig'iladigan: sarlavha bilan bir xil p-4 — p-6 sakratmasin.
+          fold ? "border-b-0 p-4 pt-3" : null,
+        )}
+      >
         <OrderHighlightStrip
           orderType={task.orderType}
           isUrgent={task.isUrgent}
@@ -1174,6 +1351,21 @@ export function DriverTaskCard({
           urgentReason={task.urgentReason}
           omitExpress
         />
+        {/* Yig'iladigan kartada sarlavha yuqorida — takrorlamaymiz. */}
+        {fold ? (
+          <>
+            {showRouteOrder ? (
+              <RouteEstimateLine
+                estimate={routeEstimate}
+                next={routeIndex === 0}
+              />
+            ) : null}
+            <div className="flex flex-wrap items-center gap-2">
+              {headerBadges}
+            </div>
+          </>
+        ) : (
+          <>
         <div
           className={cn(
             "flex items-center justify-between gap-2",
@@ -1217,19 +1409,9 @@ export function DriverTaskCard({
               ) : null}
             </div>
           </div>
-          {showRouteOrder ? (
-            // Reysda boshqaruv o'ng YUQORIDA — yig'ilgan karta bilan bir joyda.
-            <div className="shrink-0 self-start pt-1">
-              {onCollapse ? (
-                <ExpandToggle expanded onClick={onCollapse} />
-              ) : null}
-            </div>
-          ) : (
+          {showRouteOrder ? null : (
             <div className="flex flex-wrap items-center gap-2">
               {headerBadges}
-              {/* Reysdan tashqari bo'lim (ertaga, keyinroq) — karta baribir
-                  yig'iladi, aks holda ochilgan karta ochiq qolib ketardi. */}
-              {onCollapse ? <ExpandToggle expanded onClick={onCollapse} /> : null}
             </div>
           )}
         </div>
@@ -1238,6 +1420,8 @@ export function DriverTaskCard({
             {headerBadges}
           </div>
         ) : null}
+          </>
+        )}
 
         {/* Reysda («Menda» / «Mashinada») hamma karta haydovchiniki —
             «Sizga biriktirilgan» banneri har kartada takrorlanib joy olardi. */}
@@ -1268,17 +1452,43 @@ export function DriverTaskCard({
         )}
 
         <div className="space-y-2">
-          <TaskCardPhoneRow phone={task.customer?.phoneNumber} />
+          {dutyActive ? (
+            <TaskCardPhoneRow phone={task.customer?.phoneNumber} />
+          ) : null}
           <CustomerLocationLinks
             address={task.customer?.address}
             addressDetails={task.customer?.addressDetails}
             locationLat={task.customer?.locationLat}
             locationLng={task.customer?.locationLng}
+            // Taxminiy nuqtada izoh pastdagi amal blokida — ikki marta yozilmasin.
+            locationSource={markExactPin ? undefined : task.customer?.locationSource}
             prominent
             onEditLocation={
-              canUpdateLocation ? () => setLocationOpen(true) : undefined
+              dutyActive && canUpdateLocation
+                ? () => setLocationOpen(true)
+                : undefined
             }
           />
+          {/* Operator boshida taxminiy joy bergan — aniq joyni haydovchi
+              mijoz oldida belgilaydi (keyingi safar to'g'ri boradi). */}
+          {markExactPin ? (
+            <InfoCallout
+              tone="warning"
+              title={t("customers.location.approxTitle")}
+            >
+              <span className="block">{t("tasks.driver.markExactHint")}</span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="mt-2"
+                onClick={() => setLocationOpen(true)}
+              >
+                <MapPin className="size-4" />
+                {t("tasks.driver.markExact")}
+              </Button>
+            </InfoCallout>
+          ) : null}
           {doorActionNeedsPin && canUpdateLocation ? (
             <InfoCallout
               tone="warning"
@@ -1395,6 +1605,33 @@ export function DriverTaskCard({
               value={task.deliveryNotes}
             />
           )}
+          {showWorkshopPlace && workshopWarehouse ? (
+            <InfoRow
+              icon={physicalLocationIcon("warehouse_location")}
+              iconTone="green"
+              label={t(physicalLocationLabelKey("warehouse_location"))}
+              value={workshopWarehouse}
+            />
+          ) : null}
+          {showWorkshopPlace
+            ? workshopRacks.map((code) => (
+                <InfoRow
+                  key={code}
+                  icon={physicalLocationIcon("packaging_rack")}
+                  iconTone="green"
+                  label={t(physicalLocationLabelKey("packaging_rack"))}
+                  value={code}
+                />
+              ))
+            : null}
+          {showWorkshopPlace && !workshopWarehouse && workshopRacks.length === 0 ? (
+            <InfoRow
+              icon={physicalLocationIcon("packaging_rack")}
+              iconTone="neutral"
+              label={t("tasks.driver.workshopStop.placeLabel")}
+              value={t("tasks.driver.workshopStop.noPlace")}
+            />
+          ) : null}
 
           {/* Yetkazishdan oldin: mijoz to'lashi kerak bo'lgan summa */}
           {phase === "delivery" &&
@@ -1567,6 +1804,14 @@ export function DriverTaskCard({
             </span>
           </button>
         ) : null}
+        {/* Mashinada ham: yorliq sozlamasi gilam olingandan keyin yoqilgan
+            bo'lsa, haydovchi sexga topshirguncha yorliqni shu yerda chiqaradi. */}
+        {pickupAtCustomer || pickupReady ? (
+          <ItemLabelChecklist orderId={task.id} stage="pickup" />
+        ) : awaitingIntakeConfirm ? (
+          <ItemLabelChecklist orderId={task.id} stage="pickup" readOnly />
+        ) : null}
+        {pickupAtCustomer ? <OrderContractCard orderId={task.id} mode="pickup" /> : null}
         {pricedItems.length > 0 &&
         !pickupEditing &&
         (!showRouteOrder || atCustomer || itemsOpen) ? (
@@ -1576,13 +1821,40 @@ export function DriverTaskCard({
             showLocations={false}
             items={pricedItems}
             renderRowActions={
-              atCustomer
+              pickupReady && !atCustomer
+                ? (itemId) => (
+                    // Mashinada: faqat yorliq holati va «Yorliqni qayta chop etish».
+                    <ItemLabelRowControls
+                      orderId={task.id}
+                      itemId={itemId}
+                      stage="pickup"
+                    />
+                  )
+                : awaitingIntakeConfirm
+                ? (itemId) => (
+                    // Topshirilgan: yorliq endi sexniki — faqat holat.
+                    <ItemLabelRowControls
+                      orderId={task.id}
+                      itemId={itemId}
+                      stage="pickup"
+                      readOnly
+                    />
+                  )
+                : atCustomer
                 ? (itemId) => {
                     const item = task.items.find((row) => row.id === itemId);
                     if (!item) return null;
                     const hasEvidence =
                       (item.defectPhotos?.length ?? 0) > 0 || !!item.defectNote;
                     return (
+                      <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
+                        {pickupAtCustomer || pickupReady ? (
+                          <ItemLabelRowControls
+                            orderId={task.id}
+                            itemId={item.id}
+                            stage="pickup"
+                          />
+                        ) : null}
                       <HintTooltip
                         label={
                           hasEvidence
@@ -1605,6 +1877,7 @@ export function DriverTaskCard({
                           <Camera className="size-3.5" />
                         </Button>
                       </HintTooltip>
+                      </div>
                     );
                   }
                 : undefined
@@ -1651,7 +1924,67 @@ export function DriverTaskCard({
         </CardContent>
       ) : null}
 
-      <TaskCardFooter secondary={secondaryActions} primary={primaryAction} />
+      {showRouteOrder || secondaryActions.length > 0 || primaryAction ? (
+        <div className="border-t border-border/70 bg-muted/30">
+          {showRouteOrder ? (
+            <div className="flex items-center justify-end gap-1.5 px-4 py-2.5 sm:px-6">
+              <HintTooltip label={t("tasks.driver.routeMoveUp")}>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="outline"
+                  className="size-9 rounded-xl bg-card"
+                  aria-label={t("tasks.driver.routeMoveUp")}
+                  disabled={
+                    tripPaused || routeIndex === 0 || moveRouteStop.isPending
+                  }
+                  onClick={() =>
+                    onRouteMove
+                      ? onRouteMove("up")
+                      : moveRouteStop.mutate({
+                          orderId: task.id,
+                          direction: "up",
+                        })
+                  }
+                >
+                  <ArrowUp className="size-4" />
+                </Button>
+              </HintTooltip>
+              <HintTooltip label={t("tasks.driver.routeMoveDown")}>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="outline"
+                  className="size-9 rounded-xl bg-card"
+                  aria-label={t("tasks.driver.routeMoveDown")}
+                  disabled={
+                    tripPaused ||
+                    routeIndex! >= routeTotal! - 1 ||
+                    moveRouteStop.isPending
+                  }
+                  onClick={() =>
+                    onRouteMove
+                      ? onRouteMove("down")
+                      : moveRouteStop.mutate({
+                          orderId: task.id,
+                          direction: "down",
+                        })
+                  }
+                >
+                  <ArrowDown className="size-4" />
+                </Button>
+              </HintTooltip>
+            </div>
+          ) : null}
+          <TaskCardFooter
+            className={showRouteOrder ? "border-t-0" : undefined}
+            secondary={secondaryActions}
+            primary={primaryAction}
+          />
+        </div>
+      ) : null}
+        </>
+      )}
 
       <ConfirmDialog
         open={confirmUndoCompletePickup}
@@ -1876,6 +2209,7 @@ export function DriverTaskCard({
         </DialogContent>
       </Dialog>
 
+      {labelGate.gate}
       <FormDialog
         open={paymentOpen}
         onOpenChange={setPaymentOpen}
@@ -2073,6 +2407,11 @@ export function DriverTaskCard({
         confirmLabel={t("common.actions.confirm")}
         confirmVariant="default"
       />
+      <VisitFailedDialog
+        open={visitFailedOpen}
+        onOpenChange={setVisitFailedOpen}
+        orderId={task.id}
+      />
       <DriverReturnDialog
         open={confirmReleaseClaim}
         onOpenChange={setConfirmReleaseClaim}
@@ -2147,7 +2486,11 @@ export function DriverTaskCard({
       <ConfirmDialog
         open={confirmWorkshopRelease}
         onOpenChange={setConfirmWorkshopRelease}
-        title={t("tasks.confirm.claimWorkshopReleaseTitle")}
+        title={t(
+          staffAlreadyHanded
+            ? "tasks.confirm.claimWorkshopReleaseTitle"
+            : "tasks.confirm.claimWorkshopReadyTitle",
+        )}
         description={
           staffAlreadyHanded
             ? t("tasks.confirm.claimWorkshopReleaseDesc")
@@ -2159,7 +2502,11 @@ export function DriverTaskCard({
           });
         }}
         isLoading={releaseWorkshop.isPending}
-        confirmLabel={t("tasks.actions.claimWorkshopRelease")}
+        confirmLabel={t(
+          staffAlreadyHanded
+            ? "tasks.actions.claimWorkshopRelease"
+            : "tasks.actions.claimWorkshopReady",
+        )}
         confirmVariant="default"
       />
       <ConfirmDialog
@@ -2174,6 +2521,20 @@ export function DriverTaskCard({
         }}
         isLoading={undoWorkshopDispatch.isPending}
         confirmLabel={t("tasks.actions.rejectStaffDispatch")}
+        confirmVariant="destructive"
+      />
+      <ConfirmDialog
+        open={confirmUndoDriverDispatch}
+        onOpenChange={setConfirmUndoDriverDispatch}
+        title={t("tasks.confirm.undoDriverDispatchTitle")}
+        description={t("tasks.confirm.undoDriverDispatchDesc")}
+        onConfirm={() => {
+          undoWorkshopDispatch.mutate(task.id, {
+            onSuccess: () => setConfirmUndoDriverDispatch(false),
+          });
+        }}
+        isLoading={undoWorkshopDispatch.isPending}
+        confirmLabel={t("tasks.actions.undoDriverDispatch")}
         confirmVariant="destructive"
       />
       <ConfirmDialog

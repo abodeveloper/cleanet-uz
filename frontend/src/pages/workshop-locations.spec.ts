@@ -40,12 +40,12 @@ describe('sex bo‘limlari — yuvish / qadoqlash', () => {
     expect(webPage).not.toContain('segmentTabsShell');
   });
 
-  it('web: menejer jamoa doskasi + o‘z ishi', () => {
-    // Nazorat — admin bilan bir xil doska; pol ishi — «Ishlar».
+  it('web: menejer faqat jamoa doskasi — o‘zi uchun «Ishlar» yo‘q', () => {
+    // Menejer sexda ishlamaydi, faqat nazorat qiladi (foydalanuvchi qarori).
     expect(webPage).toContain('OperationsWorkshopPage');
-    expect(webPage).toContain('canDoFieldLabor');
     expect(webPage).toContain('view.board');
-    expect(webPage).not.toContain('role !== "manager"');
+    expect(webPage).not.toContain('canDoFieldLabor');
+    expect(webPage).not.toContain('"manager"');
   });
 
   it('web joylar: yuvishda drying+intake, qadoqlashda javon', () => {

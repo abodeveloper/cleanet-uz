@@ -88,4 +88,14 @@ describe('muddat ko‘rsatish — ro‘yxat chalkashmasin', () => {
     expect(web).toContain('resolveDeadlineDisplayLines');
     expect(mobile).toContain('resolveDeadlineDisplayLines');
   });
+
+  it('tayyor ochiq buyurtma — «Tayyor bo‘ldi» qatori, muddat iz bo‘lib keyin', () => {
+    const lines = resolveDeadlineDisplayLines({
+      fulfillmentMode: 'workshop',
+      status: 'in_storage',
+      promisedAt: '2026-09-04T13:00:00.000Z',
+      readyAt: '2026-09-03T09:00:00.000Z',
+    });
+    expect(lines.map((l) => l.kind)).toEqual(['ready', 'promise']);
+  });
 });

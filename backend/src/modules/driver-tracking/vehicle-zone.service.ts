@@ -237,6 +237,18 @@ export class VehicleZoneService {
       },
       order: { name: 'ASC' },
     });
+    // Yo'ldagi buyurtma yoki mashinadagi gilam bilan yurgan haydovchi — kechki
+    // buyurtma bajarilyapti, mashina bazadan tashqarida bo'lishi tabiiy.
+    const onRoadRows: { vehicle_id: string }[] = await this.vehicleRepo.query(
+      `SELECT DISTINCT a.vehicle_id FROM vehicle_assignments a
+         JOIN orders o ON o.company_id = a.company_id AND (
+           (o.driver_id = a.driver_id AND o.pickup_mode = 'driver' AND o.status = 'in_transit')
+           OR (o.delivery_driver_id = a.driver_id AND o.delivery_mode = 'driver'
+               AND o.status = 'out_for_delivery' AND o.delivered_at IS NULL))
+        WHERE a.company_id = $1 AND a.ended_at IS NULL`,
+      [companyId],
+    );
+    const onRoad = new Set(onRoadRows.map((r) => r.vehicle_id));
     const away = vehicles
       // Kechasi haydovchida qoladigan mashina — bazada bo'lishi kutilmaydi.
       .filter((v) => !v.keepsOvernight)
@@ -245,7 +257,7 @@ export class VehicleZoneService {
         v,
         hit: awayFromBases({ lat: v.lastLat!, lng: v.lastLng! }, bases),
       }))
-      .filter((x) => x.hit)
+      .filter((x) => x.hit && !onRoad.has(x.v.id))
       .map((x) => ({
         vehicle: { id: x.v.id, name: x.v.name, plateNumber: x.v.plateNumber },
         awayM: x.hit!.awayM,

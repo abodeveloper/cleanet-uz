@@ -132,29 +132,33 @@ describe('logistika — tayinlash va dalil himoyasi', () => {
     }
   });
 
-  it('maydon xodimi qo‘ygan nuqta tasdiqlanmagan va mavjud nuqtani ko‘chirmaydi', () => {
+  it('aniq joyni haydovchi belgilaydi: taxminiy nuqtani tuzata oladi, kimligi yoziladi', () => {
     const fn = between(
       support,
       'async updateServiceLocation(',
       'async recalculateOrderTotal(',
     );
-    expect(fn).toContain('hasCustomerMapPin(current.locationLat');
-    expect(fn).toContain(
-      'order.servicePinUnverifiedById = isField ? user.userId : null',
-    );
+    // Faqat o'ziga tayinlangan ochiq buyurtma.
+    expect(fn).toContain("throw new ForbiddenException('Bu buyurtma sizga tayinlanmagan')");
+    expect(fn).not.toContain('Xaritada nuqta allaqachon bor');
+    expect(fn).toContain('if (isField) order.servicePinUnverifiedById = user.userId');
     const customers = read('..', 'customers', 'customers.service.ts');
     expect(
       between(customers, 'async assertDriverCanPin(', 'async updateLocation('),
-    ).toContain('locationUnverifiedById !== driverId');
-    expect(customers).toContain('customer.locationUnverifiedById = opts.unverified');
+    ).toContain('Bu mijozda sizga tayinlangan ochiq buyurtma yo‘q');
+    expect(customers).toContain(
+      'if (opts.unverified) customer.locationUnverifiedById = actorUserId ?? null',
+    );
   });
 
-  it('tasdiqlanmagan nuqta tashrif dalili emas', () => {
+  it('haydovchi SHU buyurtmada qo‘ygan nuqta va ofis taxmini tashrif dalili emas', () => {
     const visit = read('..', 'driver-tracking', 'order-visit.service.ts');
-    // Tashrif nuqtasi faqat tasdiqlangan manbadan; eski COALESCE qaytmasin.
-    expect(visit).toContain('o.service_pin_unverified_by_id IS NULL');
-    expect(visit).toContain('c.location_unverified_by_id IS NULL');
+    expect(visit).toContain("proofPinSql('o.service_pin_source', ORDER_PIN_SELF)");
+    expect(visit).toContain("proofPinSql('c.location_source', CARD_PIN_SELF)");
+    expect(visit).toContain('AND lu.created_at >= o.created_at');
     expect(visit).not.toContain('COALESCE(o.service_location_lat');
+    const rule = read('..', '..', 'common', 'utils', 'pin-source.util.ts');
+    expect(rule).toContain("NOT IN ('search', 'map')");
   });
 
   it('«Yo‘lda» buyurtma boshqa haydovchiga berilsa — u o‘zi «Yo‘ldaman» bosadi', () => {

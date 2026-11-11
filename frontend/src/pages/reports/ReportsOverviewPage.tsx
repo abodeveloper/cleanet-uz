@@ -1,3 +1,4 @@
+import { useManagerAccess } from '@/lib/use-manager-access';
 import { useState } from "react";
 import {
   LineChart,
@@ -59,6 +60,7 @@ const FULFILLMENT_SPLIT = [
 
 export function ReportsOverviewPage() {
   const { t } = useTranslation();
+  const { staffPay } = useManagerAccess();
   const { orderStatus } = useLabels();
   const [range, setRange] = useState<DateRangeValue>({
     period: "last30",
@@ -437,6 +439,7 @@ export function ReportsOverviewPage() {
           </div>
 
           {/* Top xodim */}
+          {staffPay ? (
           <ChartCard title={t("reports.overview.topWorkers")}>
             {data.topWorkers.length ? (
               <RankedList
@@ -450,6 +453,7 @@ export function ReportsOverviewPage() {
               <ChartEmpty label={t("reports.empty")} />
             )}
           </ChartCard>
+          ) : null}
         </div>
       )}
     </div>

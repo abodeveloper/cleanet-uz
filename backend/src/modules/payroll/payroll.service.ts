@@ -58,6 +58,7 @@ import {
   hasWorkRates,
   laborSideFromWorkLogRole,
   rolePayFor,
+  isPayrollStaff,
   type LaborSide,
   defaultWageType,
   initialWageType,
@@ -162,6 +163,11 @@ import {
   PayrollAdjustmentType,
 } from '../../entities/payroll-adjustment.entity';
 import { StaffLiability } from '../../entities/staff-liability.entity';
+import {
+  attendancePaysOfficeFrom,
+  resolveAttendanceRules,
+} from '../../common/settings/attendance-rules';
+
 import {
   RecordEmployeePaymentDto,
   RecordPayrollAdjustmentDto,
@@ -567,7 +573,6 @@ const OFFICE_ACTIVITY_ROLES = new Set<string>([
   UserRole.OPERATOR,
   UserRole.MANAGER,
   UserRole.CASHIER,
-  UserRole.COMPANY_ADMIN,
 ]);
 
 /** Rolga ruxsat etilmagan maosh turi — nega yo'qligi bilan. */
@@ -679,6 +684,7 @@ export class PayrollService {
       where: { id: dto.workerId, companyId },
     });
     if (!worker) throw new NotFoundException('Xodim topilmadi');
+    this.assertPayrollRecipient(worker);
 
     const note = dto.note?.trim() || null;
     if (!note || note.length < 2) {
@@ -1174,6 +1180,18 @@ export class PayrollService {
    * ko'chirma esa uni joriy sozlamaga qarab o'qib, «Avans» izohini goh
    * ko'rsatib goh yashirardi.
    */
+  /**
+   * Korxona rahbariga ish haqi yuritilmaydi (`isPayrollStaff`): unga
+   * mukofot, jarima va maosh berish YO'Q — rahbar pulni «Rahbar hisobi»
+   * dagi «Pul olish» bilan oladi.
+   */
+  private assertPayrollRecipient(worker: User): void {
+    if (isPayrollStaff(worker.role)) return;
+    throw new BadRequestException(
+      "Korxona rahbariga ish haqi yuritilmaydi — mukofot, jarima va maosh yozilmaydi. O'zingizga pulni «Rahbar hisobi» dagi «Pul olish» bilan olasiz",
+    );
+  }
+
   private async assertPaymentTypeAllowed(
     worker: User,
     type: PayrollPaymentType,
@@ -1223,6 +1241,7 @@ export class PayrollService {
       where: { id: dto.workerId, companyId },
     });
     if (!worker) throw new NotFoundException('Xodim topilmadi');
+    this.assertPayrollRecipient(worker);
     await this.assertPaymentTypeAllowed(worker, dto.type);
 
     let paidAt = dto.paidAt ? new Date(dto.paidAt) : new Date();
@@ -2026,12 +2045,13 @@ export class PayrollService {
     const rows = users
       .filter(
         (u) =>
-          u.isActive ||
-          accrualMap.has(u.id) ||
-          paidMap.has(u.id) ||
-          employeeExpenseMap.has(u.id) ||
-          adjustmentMap.has(u.id) ||
-          pendingMap.has(u.id),
+          isPayrollStaff(u.role) &&
+          (u.isActive ||
+            accrualMap.has(u.id) ||
+            paidMap.has(u.id) ||
+            employeeExpenseMap.has(u.id) ||
+            adjustmentMap.has(u.id) ||
+            pendingMap.has(u.id)),
       )
       .map((u) => {
         const accrued =
@@ -4655,6 +4675,11 @@ export class PayrollService {
       where: { id: workerId, companyId },
     });
     if (!worker) throw new NotFoundException('Xodim topilmadi');
+    if (!isPayrollStaff(worker.role)) {
+      throw new BadRequestException(
+        "Korxona rahbariga ish haqi hisoblanmaydi — o'zingizga pulni «Rahbar hisobi» dagi «Pul olish» bilan olasiz",
+      );
+    }
 
     const settings = await this.getSettings();
     let plan = await this.planRepo.findOne({ where: { companyId, workerId } });
@@ -5425,7 +5450,12 @@ export class PayrollService {
     const byWorker = new Map<string, EmployeePay>();
     const workDaysByWorker = new Map<string, Set<string>>();
     const ensure = (id: string, name: string) => {
-      if (workerFilter && !workerFilter.has(id)) {
+      // Rahbar ish haqi olmaydi (`isPayrollStaff`) — uning yozuvi hisobga
+      // KIRMAYDI: ishi, kunligi, mukofot/jarimasi ham.
+      if (
+        (workerFilter && !workerFilter.has(id)) ||
+        !isPayrollStaff(userById.get(id)?.role)
+      ) {
         return this.emptyPay(id, name);
       }
       let e = byWorker.get(id);
@@ -6561,7 +6591,7 @@ export class PayrollService {
    * buyurtma COMPLETED dan MUSTAQIL. «Har kuni» (`DAILY_FIXED`) bu yerga
    * kirmaydi: unga signal kerak emas.
    *
-   * - Sex / joyida / menejer: work_log.completedAt (yuvish/qadoqlash kuni)
+   * - Sex / joyida: work_log.completedAt (yuvish/qadoqlash kuni)
    * - Haydovchi: pickedUpAt / deliveredAt (amal kuni)
    * - Operator: buyurtma createdAt
    * - OFIS (operator, menejer, kassir, rahbar): tizimda AMAL bajargan kun —
@@ -6572,8 +6602,9 @@ export class PayrollService {
    *   kelib tizimga tegmagan kun yozilmaydi.
    *
    * - DAVOMAT (korxona yoqqan bo'lsa, `attendance_rules.paysWorkDay`):
-   *   kelgani tasdiqlangan kun — «kelib tizimga tegmagan kun» teshigini
-   *   yopadi. Faqat qo'shadi, hech qachon kunni olib tashlamaydi.
+   *   kelgani tasdiqlangan kun. Sex/maydonda faqat qo'shadi; OFISDA
+   *   (operator, menejer, kassir) YAGONA manba — ular uchun yuqoridagi
+   *   amal manbalari o'chadi (`attendancePaysOfficeFrom`).
    *
    * Ikki marta to‘lanmaslik: markDay yopilgan payroll oralig‘ini o‘tkazib yuboradi.
    */
@@ -6614,7 +6645,40 @@ export class PayrollService {
 
     const dailyIds = new Set(dailyUsers.map((u) => u.id));
 
-    // Sex / joyida / menejer — ish yozuvi kuni.
+    // OFIS xodimi davomat bilan sanaladigan korxonada — tizimdagi amal kun
+    // BERMAYDI (`attendancePaysOfficeFrom`): amal kelganini isbotlamaydi.
+    const [att]: {
+      attendance_enabled: boolean;
+      attendance_enabled_at: Date | string | null;
+      attendance_rules: unknown;
+    }[] = await this.orderRepo.query(
+      `SELECT attendance_enabled, attendance_enabled_at, attendance_rules
+         FROM companies WHERE id = $1`,
+      [companyId],
+    );
+    const attRules = resolveAttendanceRules(att?.attendance_rules);
+    const attendancePaysFrom = new Map<string, string>();
+    for (const u of dailyUsers) {
+      const fromKey = attendancePaysOfficeFrom({
+        enabled: att?.attendance_enabled === true,
+        enabledAt: att?.attendance_enabled_at
+          ? new Date(att.attendance_enabled_at)
+          : null,
+        rules: attRules,
+        role: u.role,
+        schedule: u.attendanceSchedule,
+      });
+      if (fromKey) attendancePaysFrom.set(u.id, fromKey);
+    }
+    /** Tizimdagi amal (ofis) — davomat sanaydigan kunda o'tkazib yuboriladi. */
+    const markOfficeDay = (workerId: string, at: Date | null | undefined) => {
+      if (!at) return;
+      const fromKey = attendancePaysFrom.get(workerId);
+      if (fromKey && this.businessDayKey(at) >= fromKey) return;
+      markDay(workerId, at, 'office');
+    };
+
+    // Sex / joyida — ish yozuvi kuni.
     const activityLogs = await this.workLogRepo
       .createQueryBuilder('log')
       .where('log.companyId = :companyId', { companyId })
@@ -6685,7 +6749,7 @@ export class PayrollService {
         .select(['o.id', 'o.operatorId', 'o.createdAt'])
         .getMany();
       for (const o of opOrders) {
-        if (o.operatorId) markDay(o.operatorId, o.createdAt);
+        if (o.operatorId) markOfficeDay(o.operatorId, o.createdAt);
       }
     }
 
@@ -6713,7 +6777,7 @@ export class PayrollService {
            WHERE actor = ANY($2::uuid[]) AND at BETWEEN $3 AND $4`,
           [companyId, officeIds, from, to],
         );
-      for (const r of rows) markDay(r.actor, new Date(r.at), 'office');
+      for (const r of rows) markOfficeDay(r.actor, new Date(r.at));
     }
 
     // DAVOMAT — korxona «ish kuni sanalsin» deb yoqqan bo'lsa (har rolda).
@@ -6828,8 +6892,7 @@ export class PayrollService {
     const rewashApplicable =
       worker.role === UserRole.WASHER ||
       worker.role === UserRole.PACKAGER ||
-      worker.role === UserRole.ON_SITE_WASHER ||
-      worker.role === UserRole.MANAGER;
+      worker.role === UserRole.ON_SITE_WASHER;
     const waiverPenalty = me?.waiverPenaltyAmount ?? 0;
     const rewashPenalty = rewashApplicable
       ? Math.max(0, (me?.penaltyAmount ?? 0) - waiverPenalty)
@@ -8675,6 +8738,7 @@ export class PayrollService {
     return users
       .filter(
         (u) =>
+          isPayrollStaff(u.role) &&
           this.payGroupOf(
             this.resolveRates(u, settings, planByWorker.get(u.id) ?? null),
           ) === payGroup,
@@ -8700,7 +8764,7 @@ export class PayrollService {
     const planByWorker = new Map(plans.map((p) => [p.workerId, p]));
     const counts = { monthly: 0, daily: 0, workOnly: 0 };
     for (const u of users) {
-      if (!u.isActive) continue;
+      if (!u.isActive || !isPayrollStaff(u.role)) continue;
       const group = this.payGroupOf(
         this.resolveRates(u, settings, planByWorker.get(u.id) ?? null),
       );

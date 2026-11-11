@@ -27,6 +27,8 @@ type AddressAutocompleteFieldProps<T extends FieldValues> = {
   name?: Path<T>;
   latName?: Path<T>;
   lngName?: Path<T>;
+  /** Nuqta manbasi yoziladigan maydon (`pin-source.ts`). */
+  sourceName?: Path<T>;
   label: string;
   placeholder?: string;
   className?: string;
@@ -41,6 +43,7 @@ export function AddressAutocompleteField<T extends FieldValues>({
   name = 'address' as Path<T>,
   latName = 'locationLat' as Path<T>,
   lngName = 'locationLng' as Path<T>,
+  sourceName = 'locationSource' as Path<T>,
   label,
   placeholder,
   className,
@@ -54,6 +57,10 @@ export function AddressAutocompleteField<T extends FieldValues>({
   const [activeIdx, setActiveIdx] = useState(-1);
   const [lockedQuery, setLockedQuery] = useState<string | null>(null);
   const [pinned, setPinned] = useState(false);
+  /** Matn tahrirlandi, ANIQ nuqta esa joyida qoldi — buni aytib turamiz. */
+  const [pinKept, setPinKept] = useState(false);
+  /** Oxirgi o'zgarish klaviaturadan — «tashqaridan keldi» deb qulflamaslik. */
+  const typedRef = useRef(false);
 
   const address = useWatch({ control: form.control, name }) as string | undefined;
   const lat = useWatch({ control: form.control, name: latName }) as
@@ -65,6 +72,11 @@ export function AddressAutocompleteField<T extends FieldValues>({
     | null
     | undefined;
   const hasPin = lat != null && lng != null && !Number.isNaN(lat) && !Number.isNaN(lng);
+  const source = useWatch({ control: form.control, name: sourceName }) as
+    | string
+    | undefined;
+  const setSource = (next: 'search' | undefined) =>
+    form.setValue(sourceName, next as PathValue<T, Path<T>>, { shouldDirty: true });
 
   const { suggestions, searching, clear } = useAddressSuggestions(address ?? '', {
     enabled: !disabled && open && !pinned,
@@ -73,7 +85,10 @@ export function AddressAutocompleteField<T extends FieldValues>({
 
   // Xaritadan belgilanganda manzil tashqaridan keladi — qidiruvni qayta ochmaslik.
   useEffect(() => {
-    if (!hasPin) return;
+    const typed = typedRef.current;
+    typedRef.current = false;
+    // Odam yozyapti (aniq nuqta joyida qolgan) — qidiruv ochiq qolsin.
+    if (!hasPin || typed) return;
     setPinned(true);
     setOpen(false);
     const trimmed = address?.trim();
@@ -104,6 +119,9 @@ export function AddressAutocompleteField<T extends FieldValues>({
     });
     form.setValue(latName, hit.lat as PathValue<T, Path<T>>, { shouldDirty: true });
     form.setValue(lngName, hit.lng as PathValue<T, Path<T>>, { shouldDirty: true });
+    // Qidiruv ko'cha yoki mahallani topadi — nuqta TAXMINIY (uyning o'zi emas).
+    setSource('search');
+    setPinKept(false);
     setLockedQuery(labelParts.shortAddress.trim());
     setPinned(true);
     clear();
@@ -118,6 +136,8 @@ export function AddressAutocompleteField<T extends FieldValues>({
     });
     form.setValue(latName, undefined as PathValue<T, Path<T>>, { shouldDirty: true });
     form.setValue(lngName, undefined as PathValue<T, Path<T>>, { shouldDirty: true });
+    setSource(undefined);
+    setPinKept(false);
     setLockedQuery(null);
     setPinned(false);
     clear();
@@ -173,8 +193,16 @@ export function AddressAutocompleteField<T extends FieldValues>({
                     if (lockedQuery && next.trim() !== lockedQuery) {
                       setLockedQuery(null);
                     }
-                    // Matn o‘zgarsa eski pin ishonchsiz — tozalaymiz.
-                    if (hasPin) {
+                    typedRef.current = true;
+                    /*
+                     * Matn — odam uchun, nuqta — yo'l uchun. Qidiruvdan olingan
+                     * TAXMINIY nuqta matnga bog'liq — matn o'zgarsa tozalanadi.
+                     * ANIQ nuqta (mijoz yuborgan, xaritada qo'yilgan) imlo
+                     * tuzatilgani uchun yo'qolmaydi: yangi joy bo'lsa
+                     * ro'yxatdan tanlanadi yoki xaritada belgilanadi.
+                     */
+                    if (hasPin && source !== 'search') setPinKept(true);
+                    if (hasPin && source === 'search') {
                       form.setValue(
                         latName,
                         undefined as PathValue<T, Path<T>>,
@@ -185,6 +213,7 @@ export function AddressAutocompleteField<T extends FieldValues>({
                         undefined as PathValue<T, Path<T>>,
                         { shouldDirty: true },
                       );
+                      setSource(undefined);
                     }
                   }}
                   onKeyDown={(event) => {
@@ -225,7 +254,13 @@ export function AddressAutocompleteField<T extends FieldValues>({
                 </div>
               </div>
 
-              {hasPin && !open ? (
+              {/* Taxminiy nuqtada «belgilangan» deyilmaydi — holatini xarita aytadi. */}
+              {hasPin && pinKept && source !== 'search' ? (
+                <p className="mt-1.5 flex items-start gap-1.5 text-xs text-muted-foreground">
+                  <MapPin className="mt-0.5 size-3.5 shrink-0" />
+                  {t('customers.location.pinKept')}
+                </p>
+              ) : hasPin && !open && source !== 'search' ? (
                 <p className="mt-1.5 flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400">
                   <Check className="size-3.5 shrink-0" />
                   {address?.trim()

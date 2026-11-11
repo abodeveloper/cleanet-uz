@@ -162,6 +162,7 @@ export function demandText(
     t(d.fromData ? `${K}.perStop` : `${K}.perStopGuess`, { minutes: d.minutesPerStop }),
     t(`${K}.left`, { time: d.dayEnd, duration: duration(d.minutesLeft) }),
     t(`${K}.onDuty`, { count: d.onDuty }),
+    ...(d.finishing ? [t(`${K}.finishing`, { count: d.finishing })] : []),
   ].join(' · ');
   switch (d.status) {
     case 'short':
@@ -288,6 +289,14 @@ export function attentionActions(item: LogisticsAttentionItem): AttentionAction[
 }
 
 /**
+ * «Ishda» ko'rinadi, lekin ish kunini boshlamagan — auto bermaydi.
+ * Eski serverda `onDuty` yo'q — ogohlantirmaymiz (`undefined`).
+ */
+export function driverDutyPending(d: LogisticsDriver): boolean {
+  return d.presence === 'working' && d.onDuty === false;
+}
+
+/**
  * Haydovchi nega «ishda» / «ishda emas» deb sanalgani («Keldi: 08:55»,
  * «Mashina olgan»). Vaqt (`time`) ekranda formatlanadi.
  */
@@ -381,6 +390,7 @@ export function attentionCardNote(
     case 'stuck_en_route':
       return t(`${C}.enRoute`, { duration: duration(item.minutes ?? 0) });
     case 'stuck_in_van':
+      if (item.overnight) return t(`${C}.inVanOvernight`);
       return t(item.phase === 'pickup' ? `${C}.inVanPickup` : `${C}.inVanDelivery`);
     case 'stuck_handover':
       return t(item.step === 'returning' ? `${C}.returning` : `${C}.handedOver`);

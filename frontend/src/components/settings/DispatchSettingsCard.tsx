@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react';
-import { Clock3, Minus, PackageOpen, Plus, Shuffle, Truck, type LucideIcon } from 'lucide-react';
+import { Clock3, Minus, PackageOpen, Plus, Shuffle, Sunrise, Truck, type LucideIcon } from 'lucide-react';
 import { ChoiceRow, InfoCallout, SectionHeader } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -9,30 +8,29 @@ import {
   DISPATCH_DELIVERY_PER_TRIP_LIMIT,
   DISPATCH_MODES,
   DISPATCH_PICKUP_AHEAD_LIMIT,
-  useDispatchSettings,
-  useSaveDispatchSettings,
   type DispatchRules,
 } from '@/modules/dispatch';
 
 /**
  * «Buyurtmalarni haydovchilarga taqsimlash» — usul (qo'lda / tavsiya /
- * avtomatik) va avtomatikning uch qoidasi: qachon ishlaydi, olib kelishda
+ * avtomatik) va avtomatikning uch qoidasi: mijozlarga borish vaqti, olib kelishda
  * «oldinda nechta», yetkazishda «bir safarga ko'pi bilan». Har qoida —
  * belgi, nom, bitta qator izoh va o'ngda boshqaruv (davomat sozlamalari
- * naqshi). O'z «Saqlash» tugmasi bilan: alohida endpoint
- * (`PUT /dispatch/settings`), korxona formasi bilan aralashmaydi.
+ * naqshi). O'z «Saqlash» tugmasi YO'Q — «Ish qoidalari» formasining bir
+ * maydoni, sahifadagi umumiy saqlash bilan ketadi (alohida endpoint
+ * `PUT /dispatch/settings` ni sahifa chaqiradi). Ilgari o'z tugmasi bor edi
+ * va rahbar uni bossa, sahifadagi boshqa o'zgarishlar saqlanmay qolardi.
  */
-export function DispatchSettingsCard() {
+export function DispatchSettingsCard({
+  value: draft,
+  onChange,
+}: {
+  value: DispatchRules | null | undefined;
+  onChange: (next: DispatchRules) => void;
+}) {
   const { t } = useTranslation();
-  const { data } = useDispatchSettings();
-  const save = useSaveDispatchSettings();
-  const [draft, setDraft] = useState<DispatchRules | null>(null);
-  useEffect(() => {
-    if (data) setDraft(data);
-  }, [data]);
   if (!draft) return null;
-  const set = (patch: Partial<DispatchRules>) => setDraft({ ...draft, ...patch });
-  const changed = JSON.stringify(draft) !== JSON.stringify(data);
+  const set = (patch: Partial<DispatchRules>) => onChange({ ...draft, ...patch });
   const K = 'dispatch.settings';
 
   return (
@@ -54,6 +52,16 @@ export function DispatchSettingsCard() {
           <div className="space-y-3">
             <p className="text-sm font-semibold">{t(`${K}.autoTitle`)}</p>
             <div className="divide-y divide-border/60 rounded-xl border border-border/70">
+              <RuleRow icon={Sunrise} title={t(`${K}.offers`)} hint={t(`${K}.offersHint`)}>
+                <Input
+                  type="time"
+                  step={900}
+                  aria-label={t(`${K}.offers`)}
+                  className="h-9 w-28"
+                  value={draft.offersFrom}
+                  onChange={(e) => set({ offersFrom: e.target.value })}
+                />
+              </RuleRow>
               <RuleRow icon={Clock3} title={t(`${K}.hours`)} hint={t(`${K}.hoursHint`)}>
                 <div className="flex items-center gap-1.5">
                   <Input
@@ -100,18 +108,20 @@ export function DispatchSettingsCard() {
                 />
               </RuleRow>
             </div>
+            <p className="text-sm font-semibold">{t(`${K}.whenTitle`)}</p>
+            <div className="divide-y divide-border/60 rounded-xl border border-border/70">
+              {(['Piece', 'Fixed', 'Evening'] as const).map((key) => (
+                <div key={key} className="px-4 py-3">
+                  <p className="text-sm font-medium">{t(`${K}.when${key}`)}</p>
+                  <p className="text-xs text-muted-foreground">{t(`${K}.when${key}Hint`)}</p>
+                </div>
+              ))}
+            </div>
             <InfoCallout tone="info" title={t(`${K}.whoTitle`)}>
               {t(`${K}.who`)}
             </InfoCallout>
           </div>
         ) : null}
-        <Button
-          type="button"
-          disabled={!changed || save.isPending}
-          onClick={() => save.mutate(draft)}
-        >
-          {save.isPending ? t('common.actions.saving') : t('common.actions.save')}
-        </Button>
       </CardContent>
     </Card>
   );

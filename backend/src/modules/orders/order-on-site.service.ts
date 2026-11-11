@@ -419,6 +419,10 @@ export class OrderOnSiteService {
                 address: order.customer.address,
                 locationLat: order.customer.locationLat,
                 locationLng: order.customer.locationLng,
+                locationSource: order.customer.locationSource ?? null,
+                locationApprox:
+                  order.customer.locationLat != null &&
+                  order.customer.locationSource === 'search',
               }
             : null,
           items: [...(order.items ?? [])]

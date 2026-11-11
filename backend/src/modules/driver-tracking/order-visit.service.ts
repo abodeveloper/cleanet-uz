@@ -15,6 +15,7 @@ import { Vehicle } from '../../entities/vehicle.entity';
 import { buildVisitMismatchNotification } from '../operations/logistics-attention-notify';
 import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { pinQuality, proofPinSql } from '../../common/utils/pin-source.util';
 import {
   VISIT_MISMATCH_M,
   VISIT_RADIUS_M,
@@ -24,6 +25,7 @@ import {
   liveVisitStep,
   pointAt,
   suggestStop,
+  learnedSpot,
   type LatLng,
   type VisitLeg,
   type VisitPoint,
@@ -31,17 +33,25 @@ import {
 
 /**
  * Tashrif DALILI bo'ladigan mijoz nuqtasi (`o` — orders, `c` — customers).
- * Buyurtmaning o'z nuqtasi bo'lsa — u, aks holda mijoz kartasiniki; lekin
- * maydon xodimi qo'ygan TASDIQLANMAGAN nuqta dalil emas (`NULL`): haydovchi
- * o'zi turgan joyni qo'yib, «yetib keldi»ni o'zi isbotlardi. Nuqta yo'q
- * bo'lsa taklif oqimi ishlaydi va operator tasdiqlaydi. Ikkala o'q bitta
- * manbadan (ilgari lat va lng alohida `COALESCE` edi).
+ * Buyurtmaning o'z nuqtasi bo'lsa — u, aks holda mijoz kartasiniki. Dalil
+ * EMAS (`NULL`): ofisdan qo'yilgan TAXMINIY nuqta (`search` / `map`) va
+ * haydovchi SHU buyurtmada o'zi belgilagan nuqta — u turgan joyini qo'yib
+ * «yetib keldi»ni o'zi isbotlardi. Keyingi buyurtmalarda haydovchi nuqtasi
+ * oddiy aniq nuqta. Ikkala o'q bitta manbadan.
  */
 const ownPin = `(o.service_location_lat IS NOT NULL AND o.service_location_lng IS NOT NULL)`;
+/** Buyurtma nuqtasi faqat shu buyurtmaniki — maydon xodimi qo'ygan bo'lsa, shu buyurtmada. */
+const ORDER_PIN_SELF = `o.service_pin_unverified_by_id IS NOT NULL`;
+/** Kartadagi nuqtani haydovchi shu buyurtma ochilganidan KEYIN belgilagan. */
+const CARD_PIN_SELF = `(c.location_unverified_by_id IS NOT NULL AND EXISTS (
+     SELECT 1 FROM customer_location_updates lu
+      WHERE lu.customer_id = c.id
+        AND lu.actor_user_id = c.location_unverified_by_id
+        AND lu.created_at >= o.created_at))`;
 const verifiedPin = (axis: 'lat' | 'lng') =>
   `(CASE WHEN ${ownPin}
-     THEN CASE WHEN o.service_pin_unverified_by_id IS NULL THEN o.service_location_${axis} END
-     ELSE CASE WHEN c.location_unverified_by_id IS NULL THEN c.location_${axis} END
+     THEN CASE WHEN ${proofPinSql('o.service_pin_source', ORDER_PIN_SELF)} THEN o.service_location_${axis} END
+     ELSE CASE WHEN ${proofPinSql('c.location_source', CARD_PIN_SELF)} THEN c.location_${axis} END
    END)`;
 const PIN_LAT = verifiedPin('lat');
 const PIN_LNG = verifiedPin('lng');
@@ -50,6 +60,8 @@ const PIN_LNG = verifiedPin('lng');
 const LIVE_FIX_MAX_AGE_MS = 3 * 60_000;
 /** Telefon aniqligi shundan yomon — tashrifga yaramaydi (Wi-Fi/antenna taxmini). */
 const PHONE_MAX_ACCURACY_M = 100;
+/** Mashina «turibdi» — 5 km/soatdan sekin (Traccar tezligi m/s ga o'girilgan). */
+const TRACKER_STILL_MPS = 1.5;
 /** Yakuniy hisob amal (`oldim` / `topshirdim`) dan shuncha keyin — haydovchi ketgani ham ko'rinsin. */
 const FINALIZE_AFTER_MS = 30 * 60_000;
 /** Yo'lga chiqish vaqti yo'q eski buyurtmada oyna amal paytidan shuncha oldin boshlanadi. */
@@ -270,8 +282,13 @@ export class OrderVisitService {
     const actionPoint = pointAt(track.points, actionAt);
     const actionDistanceM =
       leg.target && actionPoint ? Math.round(distanceM(actionPoint, leg.target)) : null;
-    // Mijoz joyi yo'q — haydovchi «oldim» paytida turgan joyni TAKLIF (o'zi yozilmaydi).
-    const suggest = !leg.target ? suggestStop(track.points, actionAt) : null;
+    // Haydovchi «oldim» paytida turgan joy — TAKLIF (o'zi yozilmaydi): mijoz
+    // joyi yo'q bo'lsa, yoki bor-u, tashrif topilmay amal undan uzoqda
+    // bo'lsa (`learnedSpot` — bir necha shunday tashrif bir joyga tushsa).
+    const mismatchHere =
+      !visit && actionDistanceM != null && actionDistanceM > VISIT_MISMATCH_M;
+    const suggest =
+      !leg.target || mismatchHere ? suggestStop(track.points, actionAt) : null;
     const existing = await this.visitRepo.findOne({ where: { orderId: leg.orderId, leg: leg.leg } });
     await this.upsert(
       {
@@ -458,6 +475,7 @@ export class OrderVisitService {
               CASE WHEN ${ownPin} THEN o.service_location_lat ELSE c.location_lat END AS raw_lat,
               CASE WHEN ${ownPin} THEN o.service_location_lng ELSE c.location_lng END AS raw_lng,
               u.full_name AS unverified_by_name,
+              CASE WHEN ${ownPin} THEN o.service_pin_source ELSE c.location_source END AS raw_source,
               (${ownPin} OR NULLIF(TRIM(o.service_address), '') IS NOT NULL) AS order_pin
          FROM orders o JOIN customers c ON c.id = o.customer_id
          LEFT JOIN users u ON u.id = CASE WHEN ${ownPin}
@@ -467,21 +485,37 @@ export class OrderVisitService {
     );
     if (rows.length === 0) throw new NotFoundException('Buyurtma topilmadi');
     const r0 = rows[0];
-    const customerHasLocation = r0.location_lat != null && r0.location_lng != null;
-    // Maydon xodimi qo'ygan, hali tasdiqlanmagan nuqta — operator tasdiqlasin.
-    const unverifiedPin =
-      !customerHasLocation && r0.raw_lat != null && r0.raw_lng != null
-        ? {
-            lat: Number(r0.raw_lat),
-            lng: Number(r0.raw_lng),
-            byName: (r0.unverified_by_name as string | null) ?? null,
-          }
-        : null;
+    const proofPin = r0.location_lat != null && r0.location_lng != null;
+    const rawPin = r0.raw_lat != null && r0.raw_lng != null;
+    const approx = rawPin && pinQuality(r0.raw_source as string | null) === 'approx';
+    // Aniq nuqta bor (isbot bo'lmasa ham — haydovchi shu buyurtmada qo'ygan):
+    // tashrif joyini «mijoz joyi qilib saqlash» taklifi kerak emas.
+    const customerHasLocation = rawPin && !approx;
+    // Ofisdan qo'yilgan TAXMINIY nuqta — operatorga tashrif joyi taklif qilinadi.
+    const unverifiedPin = approx
+      ? {
+          lat: Number(r0.raw_lat),
+          lng: Number(r0.raw_lng),
+          byName: null,
+          reason: 'search' as const,
+        }
+      : null;
     const visits = await this.visitRepo.find({ where: { orderId, companyId }, order: { createdAt: 'ASC' } });
+    // Mijoz kartasidagi ANIQ nuqta bir necha tashrifda «mos emas» chiqqan va
+    // haydovchi har safar bir joyda ish qilgan — nuqtani ko'chirish taklifi.
+    // Buyurtmaning o'z manzili bo'lsa emas (u boshqa uy).
+    const relocate =
+      proofPin && !r0.order_pin
+        ? await this.learnedCustomerSpot(companyId, String(r0.customer_id), {
+            lat: Number(r0.location_lat),
+            lng: Number(r0.location_lng),
+          })
+        : null;
     return {
       customerId: String(r0.customer_id),
       customerHasLocation,
       unverifiedPin,
+      relocate,
       // Nuqta qayerga saqlanadi: buyurtmaning o'z manzili bo'lsa — buyurtmaga
       // (mijoz kartasidagi boshqa uy emas), aks holda mijoz kartasiga.
       pinTarget: r0.order_pin ? ('order' as const) : ('customer' as const),
@@ -511,6 +545,35 @@ export class OrderVisitService {
 
   // ── Yordamchilar ──────────────────────────────────────────────────
 
+  /**
+   * Mijozning kartadagi nuqtasi bilan «mos emas» chiqqan oxirgi tashriflari
+   * (boshqa buyurtmalari ham) — haydovchi amal paytida turgan joylar.
+   * Hukm `learnedSpot` da.
+   */
+  private async learnedCustomerSpot(companyId: string, customerId: string, pin: LatLng) {
+    const rows: Array<{ order_id: string; lat: number; lng: number }> =
+      await this.dataSource.query(
+        `SELECT v.order_id, v.suggest_lat AS lat, v.suggest_lng AS lng
+           FROM order_visits v
+           JOIN orders o ON o.id = v.order_id
+          WHERE v.company_id = $1
+            AND o.customer_id = $2
+            AND NOT ${ownPin}
+            AND NULLIF(TRIM(o.service_address), '') IS NULL
+            AND v.finalized_at IS NOT NULL
+            AND v.confirmed_at IS NULL
+            AND v.action_distance_m > $3
+            AND v.suggest_lat IS NOT NULL
+          ORDER BY v.action_at DESC
+          LIMIT 6`,
+        [companyId, customerId, VISIT_MISMATCH_M],
+      );
+    return learnedSpot(
+      rows.map((r) => ({ orderId: r.order_id, lat: Number(r.lat), lng: Number(r.lng) })),
+      pin,
+    );
+  }
+
   private async upsert(
     base: Pick<OrderVisit, 'companyId' | 'orderId' | 'leg' | 'driverId' | 'vehicleId' | 'source'>,
     patch: Partial<OrderVisit>,
@@ -530,6 +593,31 @@ export class OrderVisitService {
         ['order_id', 'leg'],
       )
       .execute();
+  }
+
+  /**
+   * Haydovchi mashinasining HOZIRGI joyi (ochiq navbat, tracker nuqtasi 3
+   * daqiqadan yangi) — «Shu yerda turibman» shu bilan telefonni solishtiradi:
+   * bino ichida telefon yuzlab metr adashadi, mashina GPS'i esa eshik oldida.
+   */
+  async trackerPosition(driverId: string) {
+    const companyId = this.tenant.requireCompanyId();
+    const fresh = new Date(Date.now() - LIVE_FIX_MAX_AGE_MS);
+    const open = await this.assignmentRepo.findOne({
+      where: { companyId, driverId, endedAt: IsNull() },
+      select: ['id', 'vehicleId'],
+    });
+    if (!open) return { tracker: null };
+    const v = await this.vehicleRepo.findOne({
+      where: { id: open.vehicleId },
+      select: ['id', 'lastLat', 'lastLng', 'lastSpeed', 'lastFixAt'],
+    });
+    // Eski nuqta (tracker jim) va yurib turgan mashina — eshik oldi emas.
+    if (!v?.lastFixAt || v.lastLat == null || v.lastLng == null || v.lastFixAt < fresh) {
+      return { tracker: null };
+    }
+    if (v.lastSpeed != null && Number(v.lastSpeed) > TRACKER_STILL_MPS) return { tracker: null };
+    return { tracker: { lat: Number(v.lastLat), lng: Number(v.lastLng), at: v.lastFixAt } };
   }
 
   /** Hozirgi joy: ishlayotgan mashina trackeri, aks holda telefon (3 daqiqadan yangi). */

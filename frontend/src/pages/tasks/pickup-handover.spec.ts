@@ -65,12 +65,8 @@ describe('sexga topshirish — haydovchi kartasi', () => {
      * yetkazadi. «Menda» (sexdan olinmagan) va «Mashinada» (olingan)
      * bitta ro'yxatda tursa, qaysi biri hali javonda ekani ko'rinmasdi.
      */
-    const tabs = codeOf(
-      join(__dirname, '../../hooks/useUrlTabs.ts'),
-    );
-    expect(tabs).toContain(
-      "['pool', 'assigned', 'in_van', 'en_route', 'delivered']",
-    );
+    const van = codeOf(join(__dirname, './DriverVanSection.tsx'));
+    expect(van).toContain("useStage('delivery', 'in_van')");
     expect(statusUtil).toContain('driver_delivery_in_van');
     // Yetkazishni boshlash tugmasi aynan shu bo'limda.
     expect(mobile).toMatch(/canStartDelivery =[\s\S]*?stage === "in_van"/);

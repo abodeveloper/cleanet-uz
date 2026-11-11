@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { optionalPhoneSchema, phoneSchema, requiredString } from '@/schemas/common';
 import { CUSTOMER_SEGMENTS, CUSTOMER_SOURCES } from '../constants';
+import { FORM_PIN_SOURCES } from '../pin-source';
 
 const customerFields = {
   fullName: requiredString("F.I.Sh kiritilishi shart"),
@@ -10,6 +11,7 @@ const customerFields = {
   addressDetails: z.string(),
   locationLat: z.number().optional(),
   locationLng: z.number().optional(),
+  locationSource: z.enum(FORM_PIN_SOURCES).optional(),
   segment: z.enum(CUSTOMER_SEGMENTS),
   source: z.enum(CUSTOMER_SOURCES),
   sourceNote: z.string(),

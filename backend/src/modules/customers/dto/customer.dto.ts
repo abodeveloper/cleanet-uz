@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import {
   IsBoolean,
   IsEnum,
+  IsIn,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -11,6 +12,10 @@ import {
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CustomerSegment, CustomerSource } from '../../../common/enums';
+import {
+  CLIENT_PIN_SOURCES,
+  type ClientPinSource,
+} from '../../../common/utils/pin-source.util';
 
 export class CreateCustomerDto {
   @ApiProperty()
@@ -74,6 +79,11 @@ export class CreateCustomerDto {
   @Type(() => Number)
   @IsNumber()
   locationLng?: number;
+
+  @ApiPropertyOptional({ enum: CLIENT_PIN_SOURCES, description: 'Nuqta manbasi' })
+  @IsOptional()
+  @IsIn(CLIENT_PIN_SOURCES)
+  locationSource?: ClientPinSource;
 }
 
 export class UpdateCustomerLocationDto {
@@ -99,6 +109,11 @@ export class UpdateCustomerLocationDto {
   @Type(() => Number)
   @IsNumber()
   locationLng?: number;
+
+  @ApiPropertyOptional({ enum: CLIENT_PIN_SOURCES, description: 'Nuqta manbasi' })
+  @IsOptional()
+  @IsIn(CLIENT_PIN_SOURCES)
+  locationSource?: ClientPinSource;
 }
 
 export class UpdateCustomerDto {
@@ -158,4 +173,9 @@ export class UpdateCustomerDto {
   @Type(() => Number)
   @IsNumber()
   locationLng?: number;
+
+  @ApiPropertyOptional({ enum: CLIENT_PIN_SOURCES, description: 'Nuqta manbasi' })
+  @IsOptional()
+  @IsIn(CLIENT_PIN_SOURCES)
+  locationSource?: ClientPinSource;
 }

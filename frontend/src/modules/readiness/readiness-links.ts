@@ -13,6 +13,8 @@ export const READINESS_HREF: Record<ReadinessKey, string> = {
   drivers: '/users',
   profile: '/settings?tab=company',
   opening_balance: '/finance/cashboxes',
+  // «Korxona → Mijozlar uchun aloqa → Xaritadagi joy» (davomatdagi sex joyi bilan bitta).
+  workshop_location: '/settings?tab=company',
   click: '/settings?tab=company-click',
   customer_bot: '/settings?tab=customer-bot',
 };

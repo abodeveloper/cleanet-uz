@@ -1,14 +1,18 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
-import type { LogisticsDriver, LogisticsOrderCard } from '@/modules/operations';
+import {
+  driverDutyPending,
+  type LogisticsDriver,
+  type LogisticsOrderCard,
+} from '@/modules/operations';
 import { ordersApi } from '@/modules/orders/api/orders.api';
 import { queryKeys } from '~/api';
-import { Button, Select, Sheet, appToast } from '~/components/ui';
+import { Button, Callout, Select, Sheet, appToast } from '~/components/ui';
 import { useTranslation } from '~/i18n';
 import { useMutation } from '@tanstack/react-query';
 import {
+  pinAtLimitKeys,
   suggestionLine,
-  useDispatchSettings,
   useDriverSuggestions,
 } from '@/modules/dispatch';
 
@@ -59,10 +63,8 @@ export function AssignDriverSheet({
   });
 
   const isReassign = !!target && target.step !== 'pool';
-  // Tizim tavsiyasi — web oynasi bilan bir xil (`suggestions`): tartib,
-  // har qatorda NEGA, eng mosi oldindan tanlanadi.
-  const settings = useDispatchSettings(target !== null);
-  const suggestOn = !!target && !!settings.data && settings.data.mode !== 'manual';
+  // Yo‘l ta’siri — usuldan qat’i nazar (web bilan bir xil).
+  const suggestOn = !!target;
   const suggestions = useDriverSuggestions(
     target?.id ?? null,
     target?.phase ?? 'pickup',
@@ -70,9 +72,13 @@ export function AssignDriverSheet({
   );
   const ranked = suggestOn ? (suggestions.data?.options ?? null) : null;
   const best = ranked?.find((o) => o.best && !o.current) ?? null;
+  const selectedOpt = ranked?.find((o) => o.driverId === driverId) ?? null;
   useEffect(() => {
     if (best && !driverId) setDriverId(best.driverId);
   }, [best, driverId]);
+
+  const phase = target?.phase ?? 'pickup';
+  const atLimitKeys = pinAtLimitKeys(phase);
 
   const options = useMemo(() => {
     if (ranked) {
@@ -84,18 +90,24 @@ export function AssignDriverSheet({
           value: o.driverId,
           label: [
             o.best ? `★ ${o.name}` : o.name,
+            o.onRoute ? t('dispatch.suggest.onRoute') : null,
+            o.atLimit ? t(atLimitKeys.title) : null,
             suggestionLine(t, o, has, overdue),
-          ].join(' · '),
+          ]
+            .filter(Boolean)
+            .join(' · '),
         }));
     }
     const label = (d: LogisticsDriver) =>
       [
         d.workerName,
-        d.presence !== 'working'
-          ? t('operations.logistics.presence.off')
-          : d.totalActive > 0
-            ? t('operations.logistics.activeOrdersShort', { count: d.totalActive })
-            : t('operations.logistics.presence.idle'),
+        driverDutyPending(d)
+          ? t('operations.logistics.dutyPendingBadge')
+          : d.presence !== 'working'
+            ? t('operations.logistics.presence.off')
+            : d.totalActive > 0
+              ? t('operations.logistics.activeOrdersShort', { count: d.totalActive })
+              : t('operations.logistics.presence.idle'),
       ].join(' · ');
     return [...drivers]
       .filter((d) => d.workerId !== target?.driverId)
@@ -104,7 +116,9 @@ export function AssignDriverSheet({
           Number(a.presence !== 'working') - Number(b.presence !== 'working'),
       )
       .map((d) => ({ value: d.workerId, label: label(d) }));
-  }, [drivers, target?.driverId, t, ranked, suggestions.data]);
+  }, [drivers, target?.driverId, t, ranked, suggestions.data, atLimitKeys.title]);
+
+  const picked = drivers.find((d) => d.workerId === driverId);
 
   const title = useMemo(() => {
     if (!target) return '';
@@ -137,11 +151,29 @@ export function AssignDriverSheet({
             ]}
           />
 
+          {picked && driverDutyPending(picked) ? (
+            <Callout
+              tone="warning"
+              title={t('operations.logistics.assignDutyPendingTitle')}
+              description={t('operations.logistics.assignDutyPendingHint')}
+            />
+          ) : null}
+
+          {selectedOpt?.atLimit && !selectedOpt.current ? (
+            <Callout
+              tone="warning"
+              title={t(atLimitKeys.title)}
+              description={t(atLimitKeys.hint)}
+            />
+          ) : driverId ? (
+            <Callout tone="info" title={t('dispatch.pin.hint')} />
+          ) : null}
+
           <Button
             label={
               isReassign
                 ? t('operations.logistics.reassignSubmit')
-                : t('operations.logistics.assignSubmit')
+                : t('dispatch.pin.submit')
             }
             size="lg"
             fullWidth

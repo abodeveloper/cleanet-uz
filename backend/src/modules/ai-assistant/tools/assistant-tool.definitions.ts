@@ -169,7 +169,7 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
     name: 'kpi_trend',
     description:
       'Asosiy KO‘RSATKICHLAR davr bo‘yicha va oldingi teng davr bilan solishtirilgan: tushum, chiqim, ' +
-      'yangi/yopilgan buyurtmalar, o‘rtacha chek, vaqtida topshirish %, bajarilish vaqti, qayta yuvish %, ' +
+      'yangi/yopilgan buyurtmalar, o‘rtacha chek, muddatida tayyorlangan %, bajarilish vaqti, qayta yuvish %, ' +
       'bekor qilish %, qaytgan mijozlar, m². «Bu oy qanday», «o‘tgan oyga nisbatan», «o‘sdikmi», ' +
       '«o‘rtacha chek», «trend» savollariga. params: period.',
     allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],

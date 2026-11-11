@@ -1,3 +1,4 @@
+import { areaKmText } from '@/modules/customers/service-area';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -74,6 +75,7 @@ import {
   type OrderRequestDeclineReason,
   type OrderRequestView,
 } from '@/modules/order-requests';
+import { useManagerAccess } from '@/lib/use-manager-access';
 
 const VIEWS: readonly OrderRequestView[] = ['open', 'closed'];
 
@@ -214,6 +216,7 @@ function RequestCard({
 }) {
   const { t } = useTranslation();
   const markCalling = useMarkOrderRequestCalling();
+  const { customers: canWork } = useManagerAccess();
   const open = request.status === 'pending';
   const customer = request.customer;
   const tel = toTelHref(customer.phoneNumber);
@@ -290,6 +293,14 @@ function RequestCard({
                 {t('orderRequests.unknown.address')}
               </span>
             )}
+            {request.outsideAreaKm != null ? (
+              <span className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">
+                <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-amber-500" />
+                {t('orderRequests.outsideArea', {
+                  km: areaKmText(request.outsideAreaKm),
+                })}
+              </span>
+            ) : null}
           </Fact>
         </div>
 
@@ -308,7 +319,7 @@ function RequestCard({
         {open ? <OpenState request={request} /> : null}
 
         <div className="flex flex-col gap-2 border-t border-border/60 pt-3 sm:flex-row sm:flex-wrap">
-          {open ? (
+          {open && !canWork ? null : open ? (
             <>
               <Button size="sm" className="w-full sm:w-auto" onClick={onCall}>
                 <ClipboardList size={14} />

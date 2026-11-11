@@ -1,3 +1,4 @@
+import type { FormPinSource } from '../pin-source';
 import { api } from '@/api';
 import type {
   CreateCustomerFormData,
@@ -18,6 +19,7 @@ function serializeCustomerPayload(
     addressDetails: data.addressDetails?.trim() || undefined,
     locationLat: data.locationLat,
     locationLng: data.locationLng,
+    locationSource: data.locationLat != null ? data.locationSource : undefined,
     segment: data.segment,
     source: data.source,
     sourceNote: data.sourceNote?.trim() || undefined,
@@ -39,6 +41,7 @@ export const customersApi = {
           addressDetails: string | null;
           locationLat: string | null;
           locationLng: string | null;
+          locationSource?: string | null;
           segment: string;
           source: string;
           sourceNote: string | null;
@@ -105,6 +108,7 @@ export const customersApi = {
       addressDetails?: string;
       locationLat?: number;
       locationLng?: number;
+      locationSource?: FormPinSource | 'visit';
     },
   ) => api.patch(`/customers/${id}/location`, data).then((r) => r.data),
 

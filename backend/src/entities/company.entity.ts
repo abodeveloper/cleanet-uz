@@ -1,3 +1,4 @@
+import type { ServiceArea } from '../common/settings/service-area';
 import type { HealthRules } from '../common/settings/health-rules';
 import type { StoredVehicleRules } from '../common/settings/vehicle-rules';
 import type { StoredDispatchRules } from '../common/settings/dispatch-rules';
@@ -227,11 +228,49 @@ export class Company {
   internalRulesEnabled: boolean;
 
   /**
+   * Har gilamga QR yorliq: yoqilsa skanerlash MAJBURIY. O'chiq korxonada oqim
+   * o'zgarmaydi. Faqat `item_labels_enabled_at` dan keyin ochilgan buyurtmalarga
+   * ishlaydi — oqimdagi eskilari qotib qolmasin.
+   */
+  @Column({ name: 'item_labels_enabled', type: 'boolean', default: false })
+  itemLabelsEnabled: boolean;
+
+  @Column({ name: 'item_labels_enabled_at', type: 'timestamptz', nullable: true })
+  itemLabelsEnabledAt: Date | null;
+
+  /**
+   * Olib ketishda mijoz imzolagan shartnoma RASMI majburiy: rasmsiz (yoki
+   * «imzolamadi» sababisiz) «Mashinaga oldim» bosilmaydi. Faqat
+   * `pickup_contract_required_at` dan keyin ochilgan buyurtmalarga.
+   */
+  @Column({ name: 'pickup_contract_required', type: 'boolean', default: false })
+  pickupContractRequired: boolean;
+
+  @Column({ name: 'pickup_contract_required_at', type: 'timestamptz', nullable: true })
+  pickupContractRequiredAt: Date | null;
+
+  /** Xato yorliq kodi: shuncha urinishdan keyin rad etiladi. 0 — cheklov yo'q. */
+  @Column({ name: 'item_label_bad_limit', type: 'int', default: 10 })
+  itemLabelBadLimit: number;
+
+  /** Xato kodlar shu daqiqalar ichida sanaladi va rad etish shuncha davom etadi. */
+  @Column({ name: 'item_label_bad_window_minutes', type: 'int', default: 10 })
+  itemLabelBadWindowMinutes: number;
+
+  /**
    * «Yo'l» / «Xaritada ochish» tugmalari qaysi ilovani ochadi.
    * Qiymatlar va default — `common/settings/navigation-app.ts`.
    */
   @Column({ name: 'navigation_app', type: 'varchar', length: 16, default: 'yandex' })
   navigationApp: string;
+
+  /**
+   * Xizmat hududi: sex atrofidagi doira radiusi va hududdan tashqaridagi
+   * mijoz so'rovi rejimi (`common/settings/service-area.ts`). `null` —
+   * belgilanmagan.
+   */
+  @Column({ name: 'service_area', type: 'jsonb', nullable: true })
+  serviceArea: Partial<ServiceArea> | null;
 
   /**
    * Mijoz boti: buyurtma so'rovi, baho va mijozlar uchun ish vaqti.

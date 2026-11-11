@@ -8,6 +8,7 @@ import {
   type DeadlineUrgency,
 } from '@/modules/orders/utils/deadline-urgency';
 import { cn } from '@/lib/utils';
+import type { TimeWindowKind } from '@/modules/orders/utils/time-window';
 
 /**
  * Muddat signali — Tezkor badge dan alohida.
@@ -21,7 +22,10 @@ import { cn } from '@/lib/utils';
  */
 export function DeadlineBadge({
   deliveryScheduledAt,
+  deliveryWindowEnd,
+  deliveryWindowKind,
   promisedAt,
+  readyAt,
   status,
   deliveredAt,
   completedAt,
@@ -33,7 +37,15 @@ export function DeadlineBadge({
   className,
 }: {
   deliveryScheduledAt?: string | null;
+  /** Yetkazish oralig'i oxiri — kechikish oxiridan sanaladi. */
+  deliveryWindowEnd?: string | null;
+  deliveryWindowKind?: TimeWindowKind | null;
   promisedAt?: string | null;
+  /**
+   * Buyurtma tayyor bo'lgan payt. Tayyor buyurtmada tayyor bo'lish muddati
+   * BAJARILGAN — «muddati o'tgan» chiqmaydi. Uzatilmasa `status` dan.
+   */
+  readyAt?: string | null;
   status?: string | null;
   deliveredAt?: string | null;
   completedAt?: string | null;
@@ -49,7 +61,10 @@ export function DeadlineBadge({
   const { t } = useTranslation();
   const resolved = resolveOrderDeadline({
     deliveryScheduledAt,
+    deliveryWindowEnd,
+    deliveryWindowKind,
     promisedAt,
+    readyAt,
     status,
     deliveredAt,
     completedAt,

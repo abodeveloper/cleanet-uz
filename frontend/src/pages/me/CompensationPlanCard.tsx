@@ -250,9 +250,7 @@ export function CompensationPlanCard({
       : role === 'company_admin'
         ? 'compensationPlan.roleHintAdmin'
         : role === 'manager'
-          ? workOnly
-            ? 'compensationPlan.roleHintManagerWorkOnly'
-            : 'compensationPlan.roleHintManager'
+          ? 'compensationPlan.roleHintManager'
           : role === 'driver'
             ? workOnly
               ? 'compensationPlan.roleHintDriverWorkOnly'
@@ -273,8 +271,7 @@ export function CompensationPlanCard({
       role === 'driver' ||
       role === 'washer' ||
       role === 'packager' ||
-      role === 'on_site_washer' ||
-      role === 'manager');
+      role === 'on_site_washer');
 
 
   const infoNotes = [

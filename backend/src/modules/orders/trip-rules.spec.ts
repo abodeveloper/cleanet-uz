@@ -4,6 +4,7 @@ import {
   clampPauseMinutes,
   isTripOpenToday,
   pauseMinutesLeft,
+  pauseMoveCheckFrom,
   pauseStatus,
   PAUSE_OVERRUN_GRACE_MINUTES,
   tripMode,
@@ -51,6 +52,57 @@ describe('haydovchi safari — qoidalar', () => {
     expect(read('driver-trip.service.ts')).toMatch(/async ensureStarted\([\s\S]*?closePause|endOpenPause/);
   });
 
+  it('rejalangan to‘xtash ichidagi harakat uni yopmaydi — shoxobchaga haydash ham to‘xtash', () => {
+    const startedAt = at('2026-10-29T09:00:00Z');
+    expect(pauseMoveCheckFrom({ plannedMinutes: 15, startedAt })).toEqual(at('2026-10-29T09:15:00Z'));
+    // Qisqa to'xtashda eng kam 3 daqiqa saqlanadi.
+    expect(pauseMoveCheckFrom({ plannedMinutes: 2, startedAt })).toEqual(at('2026-10-29T09:03:00Z'));
+  });
+
+  it('safarsiz to‘xtash mumkin, yuksiz safar to‘xtash tugagach yopiladi (manba matnidan)', () => {
+    const read = (f: string) => readFileSync(join(__dirname, f), 'utf8');
+    const service = read('driver-trip.service.ts');
+    const pause = service.slice(service.indexOf('async pause('), service.indexOf('async extendPause('));
+    expect(pause).toContain('openForPause(');
+    expect(pause).not.toContain('requireTrip(');
+    expect(service.slice(service.indexOf('async resume('))).toContain('closeEmptyTrip(');
+    const query = read('trip-state.query.ts');
+    expect(query.match(/closeEmptyTrip\(manager/g)?.length).toBeGreaterThanOrEqual(1);
+    // Sexga qaytish davom etsa safar yopilmaydi.
+    expect(query).toContain('returning_at IS NULL');
+  });
+
+  it('sexda yuklangan gilam safar emas: tiklash faqat yo‘lga chiqqan yetkazishdan', () => {
+    const query = readFileSync(join(__dirname, 'trip-state.query.ts'), 'utf8');
+    const infer = query.slice(query.indexOf('export async function loadOrInferTripState('), query.indexOf('async function settlePauseByMovement('));
+    expect(infer).toContain("status = 'out_for_delivery'");
+    expect(infer).not.toContain('workshop_released_at IS NOT NULL');
+  });
+
+  it('«Mashina to‘ldi»: sexda qolgani reysdan chiqadi, yangi ish berilmaydi, mashina bo‘shasa tozalanadi', () => {
+    const read = (f: string) => readFileSync(join(__dirname, f), 'utf8');
+    const route = read('driver-route.service.ts');
+    expect(route).toContain('const held = full ? [] : waiting;');
+    expect(route).toContain("throw new BadRequestException(\"Mashinada hali gilam yo'q\")");
+    expect(route).toContain('releaseAutoHeldDeliveries');
+    expect(read('order-intake.service.ts')).toContain('releaseAutoPickupsAhead');
+    expect(read('driver-trip.service.ts')).toContain("driver_route - 'vanFull'");
+    const dispatch = read('../dispatch/order-dispatch.service.ts');
+    expect(dispatch).toContain('ctx.loadFull.has(driverId)');
+    expect(dispatch).toContain('ctx.loading.has');
+    expect(dispatch).toContain('ctx.loadDone.has');
+  });
+
+  it('yo‘lga chiqish bekor qilinsa safar qolib ketmaydi, oldindan yozilgan buyum to‘smaydi', () => {
+    const read = (f: string) => readFileSync(join(__dirname, f), 'utf8');
+    const intake = read('order-intake.service.ts');
+    const undo = intake.slice(intake.indexOf('async undoEnRoute('), intake.indexOf('async confirmPickupInVan('));
+    expect(undo).toContain('trips.closeIfNotDeparted(');
+    expect(undo).not.toContain('itemRepo.count');
+    const delivery = read('order-delivery.service.ts');
+    expect(delivery.slice(delivery.indexOf('async undoDeliveryEnRoute('))).toContain('trips.closeIfNotDeparted(');
+  });
+
   it('to‘xtash 5–180 daqiqa ichida', () => {
     expect(clampPauseMinutes(1)).toBe(5);
     expect(clampPauseMinutes(500)).toBe(180);
@@ -68,5 +120,13 @@ describe('haydovchi safari — qoidalar', () => {
     expect(delivery.slice(delivery.indexOf('async completeDelivery('))).toContain('trips.endIfVanEmpty(');
     // Reys taxmini safar holatini o'qiydi.
     expect(read('order-stop-route.service.ts')).toContain('loadOrInferTripState(');
+  });
+});
+
+describe('kechasi — safar 04:00 gacha davom etadi', () => {
+  it('kechqurun boshlangan safar 02:00 da ochiq, ertalab emas', () => {
+    const started = new Date('2026-11-02T21:00:00+05:00');
+    expect(isTripOpenToday(started, new Date('2026-11-03T02:00:00+05:00'))).toBe(true);
+    expect(isTripOpenToday(started, new Date('2026-11-03T09:00:00+05:00'))).toBe(false);
   });
 });

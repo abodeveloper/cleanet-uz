@@ -174,7 +174,7 @@ export type OverdueOpenMetrics = {
   oldestHours: number;
 };
 
-/** Va’da muddati o‘tgan, lekin hali topshirilmagan buyurtmalar. */
+/** Tayyor bo‘lish muddati o‘tgan va hali tayyor bo‘lmagan (yoki kelishilgan yetkazish vaqti o‘tgan) buyurtmalar. */
 export function judgeOverdueOpen(m: OverdueOpenMetrics): HealthFinding | null {
   if (m.overdue === 0) return null;
   const share = pct(m.overdue, m.openWithPromise);
@@ -186,11 +186,11 @@ export function judgeOverdueOpen(m: OverdueOpenMetrics): HealthFinding | null {
       m.overdue >= 10 || (m.openWithPromise >= 5 && share >= 20)
         ? 'critical'
         : 'warning',
-    title: `${m.overdue} ta buyurtmaning mijozga aytilgan muddati o‘tgan`,
+    title: `${m.overdue} ta buyurtma muddatidan kechikmoqda`,
     facts: [
       m.openWithPromise >= 5
-        ? `Muddati aytilgan ${m.openWithPromise} ta ochiq buyurtmadan ${m.overdue} tasi kechikmoqda (${num(share)}%)`
-        : `Muddati aytilgan ${m.openWithPromise} ta ochiq buyurtmadan ${m.overdue} tasi kechikmoqda`,
+        ? `Muddati bor ${m.openWithPromise} ta ochiq buyurtmadan ${m.overdue} tasi kechikmoqda (${num(share)}%)`
+        : `Muddati bor ${m.openWithPromise} ta ochiq buyurtmadan ${m.overdue} tasi kechikmoqda`,
       `Eng ko‘p kechikkanining muddati ${durationText(m.oldestHours)} oldin o‘tgan`,
     ],
     action:
@@ -220,13 +220,13 @@ export function judgeLateCompletion(
     id: 'late_completion',
     area: 'workshop',
     severity: cur >= t.crit ? 'critical' : 'warning',
-    title: `Buyurtmalarning ${num(cur)}% i va’da qilingan muddatdan kech topshirilgan`,
+    title: `Buyurtmalarning ${num(cur)}% i tayyor bo‘lish muddatidan kech tayyorlangan`,
     facts: [
-      `Oxirgi ${HEALTH_WINDOW_DAYS} kunda topshirilgan ${m.completed} ta buyurtmadan ${m.late} tasi kech topshirilgan`,
+      `Oxirgi ${HEALTH_WINDOW_DAYS} kunda topshirilgan ${m.completed} ta buyurtmadan ${m.late} tasi muddatidan kech tayyor bo‘lgan`,
       m.prevCompleted > 0 ? `Solishtirish uchun: ${trend(prev, cur)}` : '',
     ].filter(Boolean),
     action:
-      'Qaysi bosqich sekinlashtirayotganini «Buyurtmalar hisoboti»dagi bosqich vaqtlaridan aniqlang; va’da muddati sozlamasi real sex tezligiga mosmi — tekshiring.',
+      'Qaysi bosqich sekinlashtirayotganini «Buyurtmalar hisoboti»dagi bosqich vaqtlaridan aniqlang; tayyor bo‘lish muddati sozlamasi real sex tezligiga mosmi — tekshiring.',
     href: '/reports/orders',
   };
 }

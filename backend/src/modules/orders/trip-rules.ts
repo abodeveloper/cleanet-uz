@@ -4,6 +4,7 @@
  * vaqt bilan, sexga qaytish — qolganlari keyingi safarga.
  */
 import { businessDayKeyOf } from '../../common/utils/business-time.util';
+import { ROUTE_DAY_START_MINUTES } from '../../common/utils/time-window.util';
 
 export const TRIP_PAUSE_REASONS = ['fuel', 'lunch', 'repair', 'other'] as const;
 /**
@@ -46,7 +47,9 @@ export interface TripState {
  * aks holda kechagi to'xtash yoki «sexga qaytyapman» bugungi vaqtlarni surardi.
  */
 export function isTripOpenToday(startedAt: Date, now: Date = new Date()): boolean {
-  return businessDayKeyOf(startedAt) === businessDayKeyOf(now);
+  // Kun 04:00 da almashadi: kechasi 02:00 dagi safar kechqurungisining davomi.
+  const shift = (d: Date) => businessDayKeyOf(new Date(d.getTime() - ROUTE_DAY_START_MINUTES * 60_000));
+  return shift(startedAt) === shift(now);
 }
 
 export function tripMode(trip: TripState | null): TripMode {
@@ -84,6 +87,15 @@ export function clampPauseMinutes(minutes: number): number {
 export const PAUSE_OVERRUN_GRACE_MINUTES = 15;
 /** To'xtashdan keyin shuncha daqiqa o'tib harakat — haydovchi yo'lga tushdi. */
 export const PAUSE_MOVE_AFTER_MINUTES = 3;
+/**
+ * Harakat to'xtashni shu paytdan keyingina yopadi. Rejalangan vaqt ichidagi
+ * harakat — to'xtashning o'zi: haydovchi «Yoqilg'i» ni bosib, shoxobchaga
+ * 3 daqiqadan uzoq haydasa to'xtash yopilib, reys vaqtlari noto'g'ri chiqardi.
+ */
+export function pauseMoveCheckFrom(pause: { plannedMinutes: number; startedAt: Date }): Date {
+  const minutes = Math.max(PAUSE_MOVE_AFTER_MINUTES, pause.plannedMinutes);
+  return new Date(pause.startedAt.getTime() + minutes * 60_000);
+}
 /** Harakat — shundan tez (m/s, ≈11 km/soat): piyoda va GPS «sakrashi» emas. */
 export const PAUSE_MOVE_SPEED_MS = 3;
 /** Uzaytirish bilan ham to'xtash shundan uzun bo'lolmaydi (daqiqa). */

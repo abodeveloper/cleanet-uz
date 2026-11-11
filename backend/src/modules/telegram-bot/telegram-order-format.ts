@@ -337,8 +337,12 @@ export function customerScheduleFact(
 
   if (onSite && visitAt) return [L('Tashrif vaqti', 'Время визита'), visitAt];
   if (deliveryAt) return [L('Yetkazish vaqti', 'Время доставки'), deliveryAt];
-  // «Va'da muddati» — ichki atama; mijoz uchun javob: qachon tayyor.
-  if (promisedAt) return [L('Tayyor bo‘ladi', 'Будет готов'), promisedAt];
+  // «Tayyor bo'lish muddati» — mijoz uchun javob: qachon tayyor. Gilam
+  // allaqachon TAYYOR bo'lsa (`ready_at`) o'tgan sana «Tayyor bo'ladi»
+  // bo'lib turmasin — holat qatorining o'zi «tayyor» deydi.
+  if (promisedAt && !order.readyAt) {
+    return [L('Tayyor bo‘ladi', 'Будет готов'), promisedAt];
+  }
   return null;
 }
 
@@ -403,6 +407,55 @@ export function customerTotals(
     paid,
     remaining: Math.max(0, final - paid),
   };
+}
+
+/**
+ * Chegirma MANBASI bilan: foizli, summali va keyin berilgan kechish (mijozga
+ * «Qo'shimcha chegirma» — «kechish» ichki so'z). Yig'indisi `customerTotals`
+ * dagi chegirmaga teng; manbani ajratib bo'lmasa bitta qator qoladi.
+ * Chek, bot va kabinet shu bilan bir xil gapiradi.
+ */
+export type CustomerDiscountLine =
+  | { kind: 'percent'; percent: number; amount: number }
+  | { kind: 'amount'; amount: number }
+  | { kind: 'extra'; amount: number };
+
+export function customerDiscountLines(
+  order: Pick<
+    Order,
+    | 'subtotalAmount'
+    | 'totalAmount'
+    | 'paidAmount'
+    | 'waivedAmount'
+    | 'discountType'
+    | 'discountPercent'
+    | 'discountValue'
+  >,
+): CustomerDiscountLine[] {
+  const totals = customerTotals(order);
+  if (totals.discount < 0.5) return [];
+  const { percent, amount } = resolveOrderDiscountInputs(order);
+  const { percentDeduction, amountDeduction } = computeOrderDiscountBreakdown(
+    totals.subtotal,
+    percent,
+    amount,
+  );
+  // Kechish va summa bazada ANIQ — ular o'zgarmaydi; yaxlitlash farqini foizli
+  // qator oladi (kassada «1 838» yozilgan kechish chekda «1 837» bo'lmasin).
+  const extra = Math.round(Number(order.waivedAmount) || 0);
+  const fixed = Math.round(amountDeduction);
+  const byPercent = Math.round(totals.discount) - extra - fixed;
+  if (byPercent < -0.5 || (percentDeduction < 0.5 && Math.abs(byPercent) >= 1)) {
+    // Manbalar yig'indisi mos kelmadi (eski yozuv) — bitta qator, yolg'on bo'lmasin.
+    return [{ kind: 'amount', amount: Math.round(totals.discount) }];
+  }
+  const lines: CustomerDiscountLine[] = [];
+  if (percentDeduction >= 0.5 && byPercent >= 1) {
+    lines.push({ kind: 'percent', percent, amount: byPercent });
+  }
+  if (fixed >= 1) lines.push({ kind: 'amount', amount: fixed });
+  if (extra >= 1) lines.push({ kind: 'extra', amount: extra });
+  return lines;
 }
 
 function agreedRules(order: Order): ServicePriceRule[] {
@@ -513,26 +566,22 @@ function billingBlock(order: Order): string[] {
     ];
   }
 
-  // Mijozga chegirma va kechish BITTA «Chegirma» — u uchun ikkalasi ham
-  // «kamroq to'layman». «Yakuniy summa» esa barcha ayirmalardan KEYIN, ya'ni
-  // chek yuqoridan pastga qo'shilganda mos keladi (`customerTotals`).
+  // Chegirma MANBASI bilan (`customerDiscountLines`): foiz, summa, qo'shimcha.
+  // «Yakuniy summa» barcha ayirmalardan KEYIN — chek yuqoridan pastga mos.
   const t = customerTotals(order);
   const rows: string[] = [];
-  if (t.discount > 0.5) {
+  const discounts = customerDiscountLines(order);
+  if (discounts.length > 0) {
     rows.push(row(L('Xizmatlar jami', 'Итого за услуги'), formatSom(subtotal)));
-    // Foiz faqat chegirmaning YOLG'IZ manbai bo'lsa — aks holda «5%» yonida
-    // undan katta summa turib, o'zi bilan zid bo'lardi.
-    const onlyPercent =
-      waived < 0.5 && percent > 0 && amountDeduction < 0.5 &&
-      Math.abs(percentDeduction - t.discount) < 0.5;
-    rows.push(
-      row(
-        onlyPercent
-          ? `${L('Chegirma', 'Скидка')} (${trimNum(percent)}%)`
-          : L('Chegirma', 'Скидка'),
-        `−${formatSom(t.discount)}`,
-      ),
-    );
+    for (const d of discounts) {
+      const label =
+        d.kind === 'percent'
+          ? `${L('Chegirma', 'Скидка')} (${trimNum(d.percent)}%)`
+          : d.kind === 'extra'
+            ? L('Qo‘shimcha chegirma', 'Дополнительная скидка')
+            : L('Chegirma', 'Скидка');
+      rows.push(row(label, `−${formatSom(d.amount)}`));
+    }
   }
   rows.push(fact(L('Yakuniy summa', 'Итоговая сумма'), formatSom(t.final)));
   rows.push(row(L('To‘langan', 'Оплачено'), formatSom(paid)));

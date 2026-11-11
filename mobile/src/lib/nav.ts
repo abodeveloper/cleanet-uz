@@ -24,6 +24,7 @@ export type TabName =
   | 'index'
   | 'orders'
   | 'tasks'
+  | 'plan'
   | 'operations'
   | 'finance'
   | 'cash-handover'
@@ -37,6 +38,7 @@ export const ALL_TABS: TabName[] = [
   'index',
   'orders',
   'tasks',
+  'plan',
   'operations',
   'finance',
   'cash-handover',
@@ -72,7 +74,7 @@ const PRIMARY_PATHS: Record<UserRole, string[]> = {
   manager: ['/', '/orders', '/follow-ups', '/workshop/wash'],
   operator: ['/', '/orders', '/follow-ups', '/workshop/wash'],
   cashier: ['/', '/orders', '/cash-handover', '/finance/income'],
-  driver: ['/', '/tasks', '/my-cash'],
+  driver: ['/', '/tasks', '/tasks/plan', '/my-cash'],
   on_site_washer: ['/', '/tasks', '/my-cash'],
   washer: ['/', '/workshop/wash', '/my-work'],
   packager: ['/', '/workshop/pack', '/my-work'],
@@ -108,6 +110,7 @@ const PATH_TO_TAB: Record<string, TabName> = {
   '/': 'index',
   '/orders': 'orders',
   '/tasks': 'tasks',
+  '/tasks/plan': 'plan',
   '/operations/workshop': 'operations',
   '/finance/income': 'finance',
   '/cash-handover': 'cash-handover',
@@ -155,7 +158,8 @@ export function getTabs(
     if (!name || !item) continue;
     tabs.push({
       name,
-      labelKey: TAB_LABEL_OVERRIDE[path] ?? item.labelKey,
+      // Haydovchida «Hozir» — menyudagi nomi, umumiy «Vazifalar» emas.
+      labelKey: (role !== 'driver' && TAB_LABEL_OVERRIDE[path]) || item.labelKey,
       icon: item.icon,
       path,
     });

@@ -1,3 +1,5 @@
+import { formPinSource, type FormPinSource } from './pin-source';
+
 export const CUSTOMER_SEGMENTS = ['narx', 'sifat', 'premium'] as const;
 export const CUSTOMER_SOURCES = ['instagram', 'telegram', 'referral', 'manual'] as const;
 
@@ -12,6 +14,7 @@ export const DEFAULT_CUSTOMER_FORM_VALUES = {
   addressDetails: '',
   locationLat: undefined as number | undefined,
   locationLng: undefined as number | undefined,
+  locationSource: undefined as FormPinSource | undefined,
   segment: 'narx' as CustomerSegment,
   source: 'instagram' as CustomerSource,
   sourceNote: '',
@@ -25,6 +28,7 @@ export function customerToFormValues(customer: {
   addressDetails?: string | null;
   locationLat?: string | number | null;
   locationLng?: string | number | null;
+  locationSource?: string | null;
   segment: CustomerSegment;
   source: CustomerSource;
   sourceNote?: string | null;
@@ -46,6 +50,8 @@ export function customerToFormValues(customer: {
     addressDetails: customer.addressDetails ?? '',
     locationLat: Number.isFinite(lat) ? lat : undefined,
     locationLng: Number.isFinite(lng) ? lng : undefined,
+    // Taxminiy nuqta formada ham taxminiy ko'rinsin — operator tasdiqlaydi.
+    locationSource: Number.isFinite(lat) ? formPinSource(customer.locationSource) : undefined,
     segment: customer.segment,
     source: customer.source,
     sourceNote: customer.sourceNote ?? '',

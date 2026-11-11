@@ -46,11 +46,27 @@ export async function recordCustomerLocation(
   lng: number,
   source: CustomerLocationSource,
   actorUserId: string | null,
+  /** Xodim boti: maydon xodimi (haydovchi, joyida yuvuvchi) yubordi. */
+  opts: { fieldActor?: boolean } = {},
 ): Promise<void> {
   customer.locationLat = lat.toFixed(7);
   customer.locationLng = lng.toFixed(7);
-  // Mijozning o'zi yuborgan joy — haydovchi taxmini emas.
-  customer.locationUnverifiedById = null;
+  /*
+   * Manba — KIM yuborganiga qarab (`pin-source.util.ts`). Faqat mijozning
+   * o'zi yuborgani `customer`. Xodim botidan kelgani web bilan BIR qoida:
+   * maydon xodimi — `field` va tasdiqlanmagan (o'zi turgan joyni yuborib,
+   * tashrifni o'zi isbotlamasin), ofis xodimi — `map`.
+   */
+  if (source === CustomerLocationSource.TELEGRAM_CUSTOMER) {
+    customer.locationUnverifiedById = null;
+    customer.locationSource = 'customer';
+  } else if (opts.fieldActor) {
+    customer.locationUnverifiedById = actorUserId;
+    customer.locationSource = 'field';
+  } else {
+    customer.locationUnverifiedById = null;
+    customer.locationSource = 'map';
+  }
   await customers.save(customer);
   await audit.save(
     audit.create({

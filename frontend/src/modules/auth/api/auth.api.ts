@@ -1,10 +1,14 @@
+import { serializeServiceAreaForm } from '@/modules/customers/service-area';
 import { api } from '@/api';
 import {
   serializeContactLinksForm,
   type ContactLinksDto,
 } from '../schemas/contact-links-form';
 import type { StoredActionPermissions } from '@/modules/companies/action-permissions';
-import { serializeActionForm } from '@/modules/companies/action-permissions';
+import {
+  applyManagerPermissions,
+  serializeActionForm,
+} from '@/modules/companies/action-permissions';
 import type { LoginResponse } from '@/modules/face-auth/face-login';
 import type { AuthUser } from '@/stores/auth-store';
 import type {
@@ -66,8 +70,16 @@ interface CompanyProfile {
   contactLinks?: ContactLinksDto;
   /** Korxona nuqtasi (davomatdagi sex joyi bilan bitta; eski serverda yo'q). */
   workshopLocation?: { lat: number; lng: number } | null;
+  /** Sexning ish kalendari (eski serverda yo'q). `configured: false` — kiritilmagan. */
+  workCalendar?: {
+    workDays: number[];
+    holidays: { date: string; name: string }[];
+    configured: boolean;
+  };
   /** «Yo'l» tugmasi qaysi ilovani ochadi (eski serverda yo'q). */
   navigationApp?: 'yandex' | 'google';
+  /** Xizmat hududi (eski serverda yo'q). */
+  serviceArea?: { radiusKm: number | null; outside: 'flag' | 'reject' };
   logoUrl: string | null;
   subscriptionStatus: string;
   isActive: boolean;
@@ -79,6 +91,10 @@ interface CompanyProfile {
   autoPromiseEnabled?: boolean;
   /** Ichki tartib-qoidalar bo'limi ishlatilsinmi. */
   internalRulesEnabled?: boolean;
+  itemLabelsEnabled?: boolean;
+  pickupContractRequired?: boolean;
+  itemLabelBadLimit?: number;
+  itemLabelBadWindowMinutes?: number;
   /** Yuz orqali kirish majburiymi. */
   faceLoginRequired?: boolean;
   auditRetentionDays: number;
@@ -153,27 +169,41 @@ export const authApi = {
       address: data.address?.trim() || null,
       contactLinks: serializeContactLinksForm(data.contactLinks),
       ...(data.navigationApp ? { navigationApp: data.navigationApp } : {}),
+      ...(data.serviceArea
+        ? { serviceArea: serializeServiceAreaForm(data.serviceArea) }
+        : {}),
       ...(data.workshopLocationTouched
         ? { workshopLocation: data.workshopLocation ?? null }
+        : {}),
+      ...(data.workCalendarTouched && data.workCalendar
+        ? { workCalendar: data.workCalendar }
         : {}),
       waiverMaxAmount: Number(data.waiverMaxAmount) || 0,
       waiverCommentThreshold: Number(data.waiverCommentThreshold) || 0,
       qualityCallEnabled: data.qualityCallEnabled,
       autoPromiseEnabled: data.autoPromiseEnabled,
       internalRulesEnabled: data.internalRulesEnabled,
-      actionPermissions: {
-        intake_confirm: serializeActionForm(data.intakePermissions),
-        warehouse_dispatch: serializeActionForm(
-          data.warehouseDispatchPermissions,
-        ),
-        order_mark_urgent: serializeActionForm(data.urgentPermissions),
-        expense_approve: serializeActionForm(data.expenseApprovePermissions),
-        loss_resolve: serializeActionForm(data.lossResolvePermissions),
-        order_item_remove: serializeActionForm(data.itemRemovePermissions),
-        rules_edit: serializeActionForm(data.rulesEditPermissions),
-        vehicle_manage: serializeActionForm(data.vehicleManagePermissions),
-        vehicle_engine_control: serializeActionForm(data.vehicleEnginePermissions),
-      },
+      itemLabelsEnabled: data.itemLabelsEnabled,
+      pickupContractRequired: data.pickupContractRequired,
+      itemLabelBadLimit: data.itemLabelBadLimit,
+      itemLabelBadWindowMinutes: data.itemLabelBadWindowMinutes,
+      actionPermissions: applyManagerPermissions(
+        {
+          intake_confirm: serializeActionForm(data.intakePermissions),
+          warehouse_dispatch: serializeActionForm(
+            data.warehouseDispatchPermissions,
+          ),
+          order_mark_urgent: serializeActionForm(data.urgentPermissions),
+          expense_approve: serializeActionForm(data.expenseApprovePermissions),
+          loss_resolve: serializeActionForm(data.lossResolvePermissions),
+          item_label_reissue: serializeActionForm(data.itemLabelReissuePermissions),
+          order_item_remove: serializeActionForm(data.itemRemovePermissions),
+          rules_edit: serializeActionForm(data.rulesEditPermissions),
+          vehicle_manage: serializeActionForm(data.vehicleManagePermissions),
+          vehicle_engine_control: serializeActionForm(data.vehicleEnginePermissions),
+        },
+        data.managerPermissions,
+      ),
       fieldRules: data.fieldRules,
       // O'chirilgan sxema `{rows: 0}` bo'lib ketadi — backend uni
       // «sozlanmagan» deb o'qiydi va javon erkin matn bo'lib qoladi.

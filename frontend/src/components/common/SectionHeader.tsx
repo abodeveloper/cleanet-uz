@@ -6,17 +6,21 @@ import { CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
  *
  * `action` — sarlavha yonidagi boshqaruv (masalan yoqish/o'chirish tugmasi).
  * Bitta switch uchun alohida karta ichi yasamaslik uchun kerak.
+ * `children` — izoh ostidagi kichik amal (masalan «Namunani ko'rish»): u uchun
+ * alohida `CardContent` ochilsa karta o'rtasidan chiziq bilan bo'linib qolardi.
  */
 export function SectionHeader({
   icon: Icon,
   title,
   description,
   action,
+  children,
 }: {
   icon: LucideIcon;
   title: string;
   description?: string;
   action?: React.ReactNode;
+  children?: React.ReactNode;
 }) {
   return (
     <CardHeader>
@@ -27,6 +31,7 @@ export function SectionHeader({
         <div className="min-w-0 flex-1">
           <CardTitle>{title}</CardTitle>
           {description && <CardDescription className="mt-1">{description}</CardDescription>}
+          {children ? <div className="mt-3">{children}</div> : null}
         </div>
         {action && <div className="shrink-0">{action}</div>}
       </div>

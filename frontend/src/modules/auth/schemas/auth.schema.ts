@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { DispatchRules } from '@/modules/dispatch/types';
 import { phoneSchema, passwordSchema, requiredString } from '@/schemas/common';
 import {
   CONTACT_PHONES_MAX,
@@ -89,6 +90,10 @@ export const companySettingsSchema = z
     address: z.string().max(500).optional(),
     /** «Yo'l» / «Xaritada ochish» tugmalari qaysi ilovani ochadi. */
     navigationApp: z.enum(['yandex', 'google']).optional(),
+    /** Xizmat hududi: radius (bo'sh — belgilanmagan) va hududdan tashqari rejim. */
+    serviceArea: z
+      .object({ radiusKm: z.string(), outside: z.enum(['flag', 'reject']) })
+      .optional(),
     /** Korxona nuqtasi xaritada (`null` — belgilanmagan). */
     workshopLocation: z.object({ lat: z.number(), lng: z.number() }).nullable().optional(),
     /**
@@ -97,6 +102,18 @@ export const companySettingsSchema = z
      * davomatda keyinroq o'zgartirilgan sex joyi eski qiymat bilan bosilardi.
      */
     workshopLocationTouched: z.boolean().optional(),
+    /**
+     * Sexning ish kalendari (davomat bilan BIR ma'lumot). Faqat shu formada
+     * o'zgartirilganda yuboriladi (`workCalendarTouched`) — aks holda
+     * davomatda keyin o'zgartirilgan ish kunlari eski qiymat bilan bosilardi.
+     */
+    workCalendar: z
+      .object({
+        workDays: z.array(z.number()),
+        holidays: z.array(z.object({ date: z.string(), name: z.string() })),
+      })
+      .optional(),
+    workCalendarTouched: z.boolean().optional(),
     /** Mijozlar uchun qo'shimcha aloqa — `contact-links-form.ts`. */
     contactLinks: z.object({
       phones: z
@@ -132,8 +149,21 @@ export const companySettingsSchema = z
     expenseApprovePermissions: actionPermissionSchema,
     /** Yo'qotish ishini yopish — rollar va ixtiyoriy tanlangan xodimlar. */
     lossResolvePermissions: actionPermissionSchema,
+    /** Gilamga yangi yorliq berish. */
+    itemLabelReissuePermissions: actionPermissionSchema,
     /** Xato kiritilgan buyum qatorini o‘chirish. */
     itemRemovePermissions: actionPermissionSchema,
+    /** «Menejer huquqlari» — sakkiz o'chirgich. */
+    managerPermissions: z.object({
+      orders: z.boolean(),
+      order_cancel: z.boolean(),
+      workshop_handover: z.boolean(),
+      customers: z.boolean(),
+      staff_pay: z.boolean(),
+      attendance: z.boolean(),
+      vehicles: z.boolean(),
+      control: z.boolean(),
+    }),
     /** «Jismoniy joy» maydonlarining rejimi. */
     fieldRules: z.object({
       intake_location: z.enum(['off', 'optional', 'required']),
@@ -222,6 +252,12 @@ export const companySettingsSchema = z
     autoPromiseEnabled: z.boolean(),
     /** Ichki tartib-qoidalar bo'limi ishlatilsinmi. */
     internalRulesEnabled: z.boolean(),
+    itemLabelsEnabled: z.boolean(),
+    /** Olib ketishda imzolangan shartnoma rasmi majburiy. */
+    pickupContractRequired: z.boolean(),
+    /** 0 — xato kod cheklovi o'chiq. */
+    itemLabelBadLimit: z.number().int().min(0).max(100),
+    itemLabelBadWindowMinutes: z.number().int().min(1).max(1440),
     /** Tartib-qoidalarni tahrirlash — rollar va ixtiyoriy tanlangan xodimlar. */
     rulesEditPermissions: actionPermissionSchema,
     /** Mashinalarni boshqarish (avtopark). */
@@ -262,6 +298,12 @@ export const companySettingsSchema = z
       .optional(),
     telegramBotToken: z.string().optional(),
     telegramWebhookSecret: z.string().optional(),
+    /**
+     * Taqsimlash sozlamasi — alohida endpoint (`PUT /dispatch/settings`),
+     * lekin «Ish qoidalari» da BITTA saqlash bo'lsin deb shu formada turadi.
+     * Korxona so'roviga yuborilmaydi (`handleCompanySave` ajratadi).
+     */
+    dispatchRules: z.custom<DispatchRules>().nullable().optional(),
   });
 
 export type CompanySettingsFormData = z.infer<typeof companySettingsSchema>;

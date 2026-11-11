@@ -112,5 +112,7 @@ export const DRIVER_RETURN_REASON_UZ: Record<string, string> = {
   no_time: 'Ulgurmayman',
   far: 'Uzoq',
   customer_time: 'Mijoz boshqa vaqt aytdi',
+  no_answer: 'Mijoz javob bermadi',
+  not_home: 'Mijoz uyda yo‘q',
   other: 'Boshqa',
 };

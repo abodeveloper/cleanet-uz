@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
-import { SearchX } from 'lucide-react';
+import { Loader2, SearchX } from 'lucide-react';
+import { DEFAULT_PAGE_SIZE } from '@/api';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import type { PaginationMeta } from '@/modules/pagination';
 import { Pagination, usePaginatedQuery } from '@/modules/pagination';
 import { Card, CardContent } from '@/components/ui/card';
@@ -48,13 +50,15 @@ export function PaginatedListView<T>({
   children,
 }: PaginatedListViewProps<T>) {
   const { t } = useTranslation();
-  const { data, meta, page, limit, isLoading, error, goToPage, setLimit } = usePaginatedQuery<T>(
+  const { data, meta, page, limit, isLoading, isFetching, error, goToPage, setLimit } =
+    usePaginatedQuery<T>(
     queryKey,
     url,
     { params, refetchInterval },
   );
 
   const rowOffset = (page - 1) * limit;
+  const isPhone = useMediaQuery('(max-width: 639px)');
 
   if (error) {
     return <ErrorAlert message={getErrorMessage(error) ?? ''} />;
@@ -103,9 +107,60 @@ export function PaginatedListView<T>({
           <CardContent className="p-0">{children(data, { rowOffset })}</CardContent>
         </Card>
       )}
-      {meta && (
+      {meta && isPhone && page === 1 && limit < LOAD_MORE_MAX ? (
+        <LoadMore
+          shown={data.length}
+          total={meta.total}
+          loading={isFetching}
+          onMore={() => setLimit(Math.min(limit + DEFAULT_PAGE_SIZE, LOAD_MORE_MAX))}
+        />
+      ) : meta ? (
         <Pagination meta={meta} onPageChange={goToPage} onLimitChange={setLimit} />
-      )}
+      ) : null}
+    </div>
+  );
+}
+
+/** Server bir so'rovda shundan ko'p bermaydi (`MAX_LIMIT`) — keyin oddiy sahifalash. */
+const LOAD_MORE_MAX = 100;
+
+/**
+ * Telefonda sahifalash o'rniga — «Yana ko'rsatish»: keyingi qatorlar shu
+ * ro'yxatning DAVOMIGA qo'shiladi, odam o'z joyida qoladi. Sahifa raqami va
+ * «Ko'rsatish 10» tanlovi kichik ekranda noqulay edi: pastga yetib raqamni
+ * bosgach yana tepaga chiqish kerak bo'lardi. Kompyuterda sahifalash qoladi.
+ */
+function LoadMore({
+  shown,
+  total,
+  loading,
+  onMore,
+}: {
+  shown: number;
+  total: number;
+  loading: boolean;
+  onMore: () => void;
+}) {
+  const { t } = useTranslation();
+  if (total <= DEFAULT_PAGE_SIZE && shown >= total) return null;
+  const more = shown < total;
+  return (
+    <div className="flex flex-col items-center gap-2 pt-1">
+      <p className="text-xs text-muted-foreground">
+        {more ? t('pagination.shownOf', { shown, total }) : t('pagination.allShown', { total })}
+      </p>
+      {more ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 w-full"
+          disabled={loading}
+          onClick={onMore}
+        >
+          {loading ? <Loader2 className="animate-spin" /> : null}
+          {t('pagination.loadMore')}
+        </Button>
+      ) : null}
     </div>
   );
 }

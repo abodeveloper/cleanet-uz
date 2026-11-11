@@ -167,6 +167,8 @@ export class OperatorReadyQueryDto extends SearchPaginationQueryDto {
 }
 
 export type IntakeIntent =
+  | 'inbound'
+  | 'came_back'
   | 'pickup'
   | 'rework'
   | 'returned'
@@ -190,6 +192,8 @@ export class IntakeQueryDto extends SearchPaginationQueryDto {
   })
   @IsOptional()
   @IsIn([
+    'inbound',
+    'came_back',
     'pickup',
     'rework',
     'returned',

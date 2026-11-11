@@ -67,12 +67,25 @@ export function useMyDuty(enabled = true) {
   });
 }
 
+/** Tez joy (3 soniya, eski qiymat ham bo'ladi): bo'lmasa ish baribir boshlanadi. */
+function quickPosition(): Promise<{ lat: number; lng: number } | null> {
+  const geo = typeof navigator === 'undefined' ? undefined : navigator.geolocation;
+  if (!geo) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    geo.getCurrentPosition(
+      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      () => resolve(null),
+      { timeout: 3000, maximumAge: 600_000 },
+    );
+  });
+}
+
 /** «Ishni boshlash» / «Ishni tugatish» — tizim buyurtma berishni boshlaydi / to'xtatadi. */
 export function useDutyAction() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (action: 'start' | 'end') =>
-      action === 'start' ? dispatchApi.startDuty() : dispatchApi.endDuty(),
+    mutationFn: async (action: 'start' | 'end') =>
+      action === 'start' ? dispatchApi.startDuty(await quickPosition()) : dispatchApi.endDuty(),
     onSuccess: (duty, action) => {
       qc.setQueryData(DUTY_KEY, duty);
       invalidateWork(qc);
@@ -80,6 +93,19 @@ export function useDutyAction() {
       // `orders` kaliti ostida, `invalidateWork` yangilaydi).
       qc.invalidateQueries({ queryKey: ['driver-tracking'] });
       appToast.success(action === 'start' ? 'dispatch.duty.started' : 'dispatch.duty.ended');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+/** «Oxirgi buyurtmalar» — tizim yangi bermaydi; qaytarib yoqiladi. */
+export function useLastOrders() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (on: boolean) => dispatchApi.setLastOrders(on),
+    onSuccess: (duty, on) => {
+      qc.setQueryData(DUTY_KEY, duty);
+      appToast.success(on ? 'dispatch.duty.lastOrdersSaved' : 'dispatch.duty.lastOrdersResumed');
     },
     onError: appToast.fromError,
   });

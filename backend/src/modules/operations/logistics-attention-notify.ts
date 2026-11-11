@@ -57,8 +57,9 @@ export function logisticsAttentionClaimKey(
     case 'stuck_in_van':
     case 'stuck_handover':
     case 'missing_coords':
+      // Kechadan qolgani — yangi hodisa: kechagi xabardan keyin ham aytiladi.
       return item.orderId
-        ? `logistics:${item.kind}:${item.orderId}${item.phase ? `:${item.phase}` : ''}`
+        ? `logistics:${item.kind}:${item.orderId}${item.phase ? `:${item.phase}` : ''}${item.overnight ? ':overnight' : ''}`
         : null;
     default:
       return null;
@@ -137,7 +138,9 @@ export function buildLogisticsAttentionNotification(
       if (n == null || !duration || !driver || !item.phase) return null;
       return {
         ...base,
-        title: `Mashinada tiqilib qoldi — #${n}`,
+        title: item.overnight
+          ? `Kecha olingan gilam hali mashinada — #${n}`
+          : `Mashinada tiqilib qoldi — #${n}`,
         body:
           item.phase === 'pickup'
             ? `${duration}dan beri mashinada, sexga topshirilmagan · Haydovchi: ${driver}`

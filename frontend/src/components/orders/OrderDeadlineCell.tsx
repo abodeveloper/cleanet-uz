@@ -1,4 +1,11 @@
-import { CalendarCheck, CalendarClock, Timer, type LucideIcon } from 'lucide-react';
+import {
+  CalendarCheck,
+  CalendarClock,
+  PackageCheck,
+  Timer,
+  type LucideIcon,
+} from 'lucide-react';
+import type { TimeWindowKind } from '@/modules/orders/utils/time-window';
 import { DeadlineBadge } from '@/components/orders/DeadlineBadge';
 import { useFormatDate, useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
@@ -15,6 +22,7 @@ function lineLabel(
   if (kind === 'visit') return t('tasks.fields.visitAt');
   if (kind === 'delivery') return t('orderDeadline.listDelivery');
   if (kind === 'delivered') return t('orderDeadline.listDelivered');
+  if (kind === 'ready') return t('orderDeadline.listReady');
   return t('orderDeadline.listPromise');
 }
 
@@ -26,6 +34,10 @@ const LINE_META: Record<
   delivery: {
     Icon: CalendarCheck,
     chip: 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-400',
+  },
+  ready: {
+    Icon: PackageCheck,
+    chip: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
   },
   delivered: {
     Icon: CalendarCheck,
@@ -53,6 +65,9 @@ export function OrderDeadlineCell({
     deliveredAt?: string | null;
     completedAt?: string | null;
     pickedUpAt?: string | null;
+    readyAt?: string | null;
+    deliveryWindowEnd?: string | null;
+    deliveryWindowKind?: TimeWindowKind | null;
   };
 }) {
   const { t } = useTranslation();
@@ -63,8 +78,9 @@ export function OrderDeadlineCell({
     return <span className="text-muted-foreground">—</span>;
   }
 
+  // Muddat qatori — yetkazish yoki «Tayyor bo'ldi» bo'lsa so'nik iz.
   const hasDelivery = lines.some(
-    (l) => l.kind === 'delivery' || l.kind === 'delivered',
+    (l) => l.kind === 'delivery' || l.kind === 'delivered' || l.kind === 'ready',
   );
 
   return (
@@ -111,7 +127,10 @@ export function OrderDeadlineCell({
       })}
       <DeadlineBadge
         deliveryScheduledAt={order.deliveryScheduledAt}
+        deliveryWindowEnd={order.deliveryWindowEnd}
+        deliveryWindowKind={order.deliveryWindowKind}
         promisedAt={order.promisedAt}
+        readyAt={order.readyAt}
         status={order.status}
         deliveredAt={order.deliveredAt}
         completedAt={order.completedAt}

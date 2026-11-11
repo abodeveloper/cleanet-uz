@@ -16,15 +16,9 @@ const INTAKE = COMPANY_ACTIONS.INTAKE_CONFIRM;
 const WAREHOUSE = COMPANY_ACTIONS.WAREHOUSE_DISPATCH;
 
 describe('korxona amal huquqlari', () => {
-  it('sozlanmagan korxonada rahbar + menejer (default)', () => {
-    expect(resolveActionRoles(INTAKE, null)).toEqual([
-      UserRole.COMPANY_ADMIN,
-      UserRole.MANAGER,
-    ]);
-    expect(resolveActionRoles(WAREHOUSE, null)).toEqual([
-      UserRole.COMPANY_ADMIN,
-      UserRole.MANAGER,
-    ]);
+  it('sozlanmagan korxonada faqat rahbar — menejerga rahbar yoqadi', () => {
+    expect(resolveActionRoles(INTAKE, null)).toEqual([UserRole.COMPANY_ADMIN]);
+    expect(resolveActionRoles(WAREHOUSE, null)).toEqual([UserRole.COMPANY_ADMIN]);
   });
 
   it('sozlangan rollar defaultni almashtiradi', () => {
@@ -48,9 +42,9 @@ describe('korxona amal huquqlari', () => {
       false,
     );
     expect(canRoleDoAction(UserRole.PACKAGER, INTAKE, {})).toBe(false);
-    // null = default: menejer ruxsatli, qadoqlovchi yo‘q
+    // null = default: faqat rahbar
     expect(canRoleDoAction(UserRole.PACKAGER, INTAKE, null)).toBe(false);
-    expect(canRoleDoAction(UserRole.MANAGER, INTAKE, null)).toBe(true);
+    expect(canRoleDoAction(UserRole.MANAGER, INTAKE, null)).toBe(false);
   });
 
   it('katalogda ruxsat etilmagan rol e’tiborsiz qoldiriladi', () => {
@@ -207,6 +201,6 @@ describe('resolveAllActionRoles', () => {
     const all = resolveAllActionRoles({ [INTAKE]: [UserRole.WASHER] });
     expect(Object.keys(all).sort()).toEqual([...COMPANY_ACTION_CODES].sort());
     expect(all[INTAKE]).toEqual([UserRole.COMPANY_ADMIN, UserRole.WASHER]);
-    expect(all[WAREHOUSE]).toEqual([UserRole.COMPANY_ADMIN, UserRole.MANAGER]);
+    expect(all[WAREHOUSE]).toEqual([UserRole.COMPANY_ADMIN]);
   });
 });

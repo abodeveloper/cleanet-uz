@@ -28,7 +28,10 @@ import {
 import { CustomerFollowUp } from '../../entities/customer-follow-up.entity';
 import { businessDayStartUtc } from '../../common/utils/business-time.util';
 import { resolveDateRange } from '../../common/utils/date-range.util';
-import { resolveCustomerLocationUpdate } from '../customers/customer-location-patch';
+import {
+  isPinConfirmOnly,
+  resolveCustomerLocationUpdate,
+} from '../customers/customer-location-patch';
 import {
   buildOrderServiceAddressSnapshot,
   shouldStoreAsOrderServiceAddress,
@@ -242,7 +245,10 @@ export class FollowUpsService {
     let customerId = dto.customerId;
 
     if (!customerId && dto.newCustomer) {
-      const customer = await this.customersService.create(dto.newCustomer);
+      const customer = await this.customersService.create(
+        dto.newCustomer,
+        user.userId,
+      );
       customerId = customer.id;
     }
 
@@ -261,6 +267,7 @@ export class FollowUpsService {
       serviceAddressDetails?: string;
       serviceLocationLat?: number;
       serviceLocationLng?: number;
+      serviceLocationSource?: string;
     } | null = null;
 
     if (dto.customerId && dto.customerLocation) {
@@ -269,6 +276,7 @@ export class FollowUpsService {
         addressDetails: customer.addressDetails,
         locationLat: customer.locationLat,
         locationLng: customer.locationLng,
+        locationSource: customer.locationSource,
       };
       const patch = resolveCustomerLocationUpdate(
         snapshot,
@@ -277,6 +285,8 @@ export class FollowUpsService {
       if (patch) {
         const forOrder =
           dto.outcome === OperatorCallOutcome.ORDER &&
+          // Mavjud nuqtani tasdiqlash — kartaning o'zi, buyurtma manzili emas.
+          !isPinConfirmOnly(snapshot, patch) &&
           shouldStoreAsOrderServiceAddress(snapshot, patch);
         if (forOrder) {
           const snap = buildOrderServiceAddressSnapshot(snapshot, patch);
@@ -291,6 +301,7 @@ export class FollowUpsService {
               snap.serviceLocationLng != null
                 ? Number(snap.serviceLocationLng)
                 : undefined,
+            serviceLocationSource: snap.servicePinSource ?? undefined,
           };
         } else {
           await this.customersService.updateLocation(

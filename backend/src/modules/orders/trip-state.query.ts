@@ -2,8 +2,8 @@ import type { EntityManager } from 'typeorm';
 import { businessDayKeyOf } from '../../common/utils/business-time.util';
 import {
   isTripOpenToday,
-  PAUSE_MOVE_AFTER_MINUTES,
   PAUSE_MOVE_SPEED_MS,
+  pauseMoveCheckFrom,
   pauseStatus,
   type TripState,
 } from './trip-rules';
@@ -54,8 +54,9 @@ export async function loadTripState(
 }
 
 /**
- * Safar yozuvi yo'q, lekin haydovchi AMALDA safarda (mashinada gilam yoki
- * yo'ldagi mijoz bor) — safar TIKLANADI. Aks holda funksiyadan oldin yo'lga
+ * Safar yozuvi yo'q, lekin haydovchi AMALDA yo'lda (olib kelishda yoki
+ * yetkazishga chiqqan) — safar TIKLANADI. Sexda yuklangan gilam safar EMAS:
+ * haydovchi hali sexda turibdi. Aks holda funksiyadan oldin yo'lga
  * chiqqan yoki yozuvi yo'qolgan haydovchida panel chiqmas, to'xtash va sexga
  * qaytishni belgilab bo'lmasdi (foydalanuvchi «safarni to'xtatish qani?»
  * deb topgan). Boshlanishi — bugungi birinchi yo'lga chiqish, bo'lmasa hozir.
@@ -87,7 +88,7 @@ export async function loadOrInferTripState(
        FROM orders
       WHERE company_id = $1 AND fulfillment_mode = 'workshop'
         AND ((driver_id = $2 AND status = 'in_transit')
-          OR (delivery_driver_id = $2 AND workshop_released_at IS NOT NULL
+          OR (delivery_driver_id = $2 AND status = 'out_for_delivery'
               AND delivered_at IS NULL AND return_handed_at IS NULL))`,
     [companyId, driverId],
   );
@@ -110,25 +111,25 @@ export async function loadOrInferTripState(
 
 /**
  * To'xtashdan keyin haydovchi YO'LGA TUSHDI (tracker yoki telefon, ≈11 km/soat
- * dan tez, to'xtash boshlanganidan 3 daqiqa keyin) — to'xtash o'zi tugaydi.
+ * dan tez, rejalangan vaqt tugagach) — to'xtash o'zi tugaydi.
  * Aks holda «Davom etish» ni unutgan haydovchida reys vaqtlari bekorga surilib,
  * dispetcher ogohlantirishlari jim turardi.
  */
-async function settlePauseByMovement<S extends TripState & { id: string }>(
+async function settlePauseByMovement(
   manager: EntityManager,
   companyId: string,
   driverId: string,
-  state: S,
-): Promise<S> {
+  state: TripState & { id: string },
+): Promise<(TripState & { id: string }) | null> {
   if (!state.pause) return state;
-  const from = new Date(state.pause.startedAt.getTime() + PAUSE_MOVE_AFTER_MINUTES * 60_000);
-  const moved = await firstMoveAfter(manager, companyId, driverId, from);
+  const moved = await firstMoveAfter(manager, companyId, driverId, pauseMoveCheckFrom(state.pause));
   if (!moved) return state;
   await manager.query(
     `UPDATE driver_trip_pauses SET ended_at = $2 WHERE trip_id = $1 AND ended_at IS NULL`,
     [state.id, moved],
   );
-  return { ...state, pause: null };
+  await closeEmptyTrip(manager, companyId, driverId);
+  return loadTripState(manager, companyId, driverId);
 }
 
 /** Birinchi harakat nuqtasi — haydovchi haydayotgan mashina yoki telefoni. */
@@ -164,6 +165,56 @@ export async function endOpenPause(
   await manager.query(
     `UPDATE driver_trip_pauses SET ended_at = now()
       WHERE company_id = $1 AND driver_id = $2 AND ended_at IS NULL`,
+    [companyId, driverId],
+  );
+}
+
+/** Mashinadagi ish: yo'ldagi yoki olingan olib kelish, sexdan olingan yetkazish. */
+export async function vanCargoCount(
+  manager: EntityManager,
+  companyId: string,
+  driverId: string,
+): Promise<number> {
+  const rows: { n: string }[] = await manager.query(
+    `SELECT COUNT(*) AS n FROM orders
+      WHERE company_id = $1 AND fulfillment_mode = 'workshop'
+        AND ((driver_id = $2 AND status = 'in_transit')
+          OR (delivery_driver_id = $2 AND workshop_released_at IS NOT NULL
+              AND delivered_at IS NULL AND return_handed_at IS NULL))`,
+    [companyId, driverId],
+  );
+  return Number(rows[0]?.n ?? 0);
+}
+
+/** Mashinada turgan, sexga hali topshirilmagan olib kelishlar. */
+export async function vanPickupCount(
+  manager: EntityManager,
+  companyId: string,
+  driverId: string,
+): Promise<number> {
+  const rows: { n: string }[] = await manager.query(
+    `SELECT COUNT(*) AS n FROM orders
+      WHERE company_id = $1 AND fulfillment_mode = 'workshop' AND driver_id = $2
+        AND status = 'in_transit' AND pickup_in_van_at IS NOT NULL`,
+    [companyId, driverId],
+  );
+  return Number(rows[0]?.n ?? 0);
+}
+
+/**
+ * Yuksiz to'xtash tugadi — safar yopiladi, ekran rejaga qaytadi: ertalab
+ * yoki mashina bo'shagach yoqilg'iga chiqqan haydovchi yo'lda sanalmasin.
+ * Sexga qaytish davom etsa tegilmaydi.
+ */
+export async function closeEmptyTrip(
+  manager: EntityManager,
+  companyId: string,
+  driverId: string,
+): Promise<void> {
+  if ((await vanCargoCount(manager, companyId, driverId)) > 0) return;
+  await manager.query(
+    `UPDATE driver_trips SET ended_at = now(), end_reason = 'pause_only'
+      WHERE company_id = $1 AND driver_id = $2 AND ended_at IS NULL AND returning_at IS NULL`,
     [companyId, driverId],
   );
 }
@@ -254,20 +305,21 @@ export async function openPausesForCompany(
   for (const r of rows) {
     if (!isTripOpenToday(new Date(r.trip_started_at), now)) continue;
     const startedAt = new Date(r.started_at);
+    const plannedMinutes = Number(r.planned_minutes);
     const moved = await firstMoveAfter(
       manager,
       companyId,
       r.driver_id,
-      new Date(startedAt.getTime() + PAUSE_MOVE_AFTER_MINUTES * 60_000),
+      pauseMoveCheckFrom({ plannedMinutes, startedAt }),
     );
     if (moved) {
       await manager.query(
         `UPDATE driver_trip_pauses SET ended_at = $2 WHERE trip_id = $1 AND ended_at IS NULL`,
         [r.trip_id, moved],
       );
+      await closeEmptyTrip(manager, companyId, r.driver_id);
       continue;
     }
-    const plannedMinutes = Number(r.planned_minutes);
     const st = pauseStatus({ plannedMinutes, startedAt }, now);
     out.set(r.driver_id, {
       reason: r.reason,

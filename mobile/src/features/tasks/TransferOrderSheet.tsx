@@ -78,6 +78,9 @@ export function TransferOrderSheet({
                       {o.name}
                     </Text>
                     {o.best ? <Badge label={t('dispatch.suggest.best')} tone="success" /> : null}
+                    {o.onRoute ? (
+                      <Badge label={t('dispatch.suggest.onRoute')} tone="neutral" />
+                    ) : null}
                   </View>
                   <Text variant="caption" tone="muted" numberOfLines={2}>
                     {suggestionLine(

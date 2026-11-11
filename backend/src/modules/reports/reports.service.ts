@@ -2082,7 +2082,11 @@ export class ReportsService {
               UserRole.ON_SITE_WASHER,
               UserRole.OPERATOR,
               UserRole.CASHIER,
-              UserRole.COMPANY_ADMIN,
+              // Menejer sexda ishlamaydi, lekin maoshi bor — jami ish haqiga kirsin.
+              UserRole.MANAGER,
+              // Korxona rahbari YO'Q — u xodim emas, egasi: ish haqi
+              // hisoblanmaydi (`isPayrollStaff`), solishtirishda «0 so'm»
+              // bilan birinchi o'rinda turardi (foydalanuvchi ko'rsatgan).
             ];
     const staff = await this.userRepo.find({
       where: { companyId, isActive: true, role: In(staffRoles) },

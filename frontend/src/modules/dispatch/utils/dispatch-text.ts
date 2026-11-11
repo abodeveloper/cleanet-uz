@@ -1,5 +1,5 @@
 import { formatRemaining } from '@/modules/notifications/lib/notification-format';
-import type { AssignSource, DispatchBlock, DriverSuggestion } from '../types';
+import type { AssignSource, DispatchBlock, DispatchLeg, DriverSuggestion } from '../types';
 
 type T = (key: string, params?: Record<string, string | number>) => string;
 
@@ -47,6 +47,16 @@ export function assignSourceKey(source: AssignSource | null | undefined): string
   if (source === 'auto') return 'dispatch.source.auto';
   if (source === 'manual') return 'dispatch.source.manual';
   return null;
+}
+
+/**
+ * Soft limmit matni — olib kelish («oldinda N») va yetkazish («safarga M»)
+ * ALOHIDA. Umumiy «ish limiti» deyilmasin.
+ */
+export function pinAtLimitKeys(leg: DispatchLeg): { title: string; hint: string } {
+  return leg === 'pickup'
+    ? { title: 'dispatch.pin.atLimit.pickupTitle', hint: 'dispatch.pin.atLimit.pickupHint' }
+    : { title: 'dispatch.pin.atLimit.deliveryTitle', hint: 'dispatch.pin.atLimit.deliveryHint' };
 }
 
 /** Navbatdagi buyurtma — avtomatik taqsimlash nega bera olmadi. */

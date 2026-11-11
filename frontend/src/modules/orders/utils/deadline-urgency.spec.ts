@@ -4,14 +4,66 @@ import { resolveOrderDeadline } from './deadline-urgency';
 describe('resolveOrderDeadline closed outcome', () => {
   const promisedAt = '2026-09-04T13:00:00.000Z'; // 18:00 Tashkent-ish
 
-  it('open overdue still shows urgency, not closed outcome', () => {
+  it('hali tayyor emas — tayyor bo‘lish muddati o‘tgan', () => {
     const result = resolveOrderDeadline(
-      { promisedAt, status: 'ready_for_delivery' },
+      { promisedAt, status: 'washing' },
       new Date('2026-09-06T10:00:00.000Z'),
     );
     expect(result.urgency).toBe('overdue');
     expect(result.closedOutcome).toBeNull();
     expect(result.source).toBe('promise');
+  });
+
+  /*
+   * TAYYOR buyurtmada muddat bajarilgan: gilam omborda yoki javonda
+   * mijozni kutmoqda. Ilgari bunday buyurtma har kuni «muddati o'tgan»
+   * bo'lib chiqardi.
+   */
+  it('tayyor (omborda) — muddat yo‘q, kechikkan emas', () => {
+    for (const order of [
+      { promisedAt, status: 'in_storage' },
+      { promisedAt, status: 'washing', readyAt: '2026-09-04T09:00:00.000Z' },
+    ]) {
+      const r = resolveOrderDeadline(order, new Date('2026-09-10T10:00:00.000Z'));
+      expect(r.urgency).toBeNull();
+      expect(r.source).toBeNull();
+    }
+  });
+
+  it('tayyor + yetkazish rejasi — kechikish oraliq OXIRIDAN', () => {
+    const order = {
+      promisedAt,
+      status: 'ready_for_delivery',
+      readyAt: '2026-09-04T09:00:00.000Z',
+      // «Kun davomida»: boshi yarim tun, oxiri 23:59 (Toshkent).
+      deliveryScheduledAt: '2026-09-07T19:00:00.000Z',
+      deliveryWindowEnd: '2026-09-08T18:59:00.000Z',
+      deliveryWindowKind: 'day' as const,
+    };
+    const r = resolveOrderDeadline(order, new Date('2026-09-08T10:00:00.000Z'));
+    expect(r.source).toBe('delivery');
+    expect(r.urgency).toBe('today');
+  });
+
+  it('readyAt null — qayta yuvishga qaytgan, muddat yana sanaladi', () => {
+    const r = resolveOrderDeadline(
+      { promisedAt, status: 'packaged', readyAt: null },
+      new Date('2026-09-06T10:00:00.000Z'),
+    );
+    expect(r.urgency).toBe('overdue');
+    expect(r.source).toBe('promise');
+  });
+
+  it('yopilgan: TAYYOR bo‘lgan payt bilan, topshirish bilan emas', () => {
+    const r = resolveOrderDeadline({
+      promisedAt,
+      status: 'completed',
+      readyAt: '2026-09-04T09:00:00.000Z',
+      // Mijoz shanba kuni olishni xohlagan — bu sexning kechikishi emas.
+      deliveredAt: '2026-09-09T10:00:00.000Z',
+    });
+    expect(r.closedOutcome).toBe('on_time');
+    expect(r.source).toBe('promise');
   });
 
   it('completed on time vs promise', () => {
@@ -99,14 +151,18 @@ describe('resolveOrderDeadline closed outcome', () => {
     });
   });
 
-  it('prefers earlier delivery schedule for source', () => {
-    const result = resolveOrderDeadline({
-      promisedAt: '2026-09-10T13:00:00.000Z',
-      deliveryScheduledAt: '2026-09-03T12:22:00.000Z',
+  it('muddatsiz, faqat yetkazish rejasi bilan — yetkazilgan vaqt oraliq oxiri bilan', () => {
+    const base = {
+      deliveryScheduledAt: '2026-09-04T09:00:00.000Z',
+      deliveryWindowEnd: '2026-09-04T12:00:00.000Z',
+      deliveryWindowKind: 'range' as const,
       status: 'completed',
-      deliveredAt: '2026-09-04T10:00:00.000Z',
-    });
-    expect(result.source).toBe('delivery');
-    expect(result.closedOutcome).toBe('late');
+    };
+    expect(
+      resolveOrderDeadline({ ...base, deliveredAt: '2026-09-04T11:00:00.000Z' }).closedOutcome,
+    ).toBe('on_time');
+    const late = resolveOrderDeadline({ ...base, deliveredAt: '2026-09-04T12:30:00.000Z' });
+    expect(late.closedOutcome).toBe('late');
+    expect(late.source).toBe('delivery');
   });
 });

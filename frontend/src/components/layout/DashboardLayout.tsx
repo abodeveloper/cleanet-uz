@@ -43,6 +43,7 @@ import {
 import { HeaderPreferences } from '@/components/preferences';
 import { HeaderUserMenu } from '@/components/layout/HeaderUserMenu';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { ItemScanButton } from '@/components/item-labels/ItemScanButton';
 import { AiAssistantWidget } from '@/components/ai/AiAssistantWidget';
 import { AttendanceReminder } from '@/components/attendance/AttendanceReminder';
 import { AttendanceWorkNudge } from '@/components/attendance/AttendanceWorkNudge';
@@ -386,6 +387,7 @@ export function DashboardLayout() {
     orderRequests,
     vehicles: true,
     logisticsMap: true,
+    logisticsPages: true,
     insights: true,
   });
   const badges = useNavBadges();
@@ -485,6 +487,8 @@ export function DashboardLayout() {
 
             <div className="flex items-center gap-1">
               <HeaderPreferences className="hidden sm:flex" />
+
+              <ItemScanButton />
 
               <NotificationBell />
 

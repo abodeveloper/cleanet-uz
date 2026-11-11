@@ -5,15 +5,29 @@ import {
   DISPATCH_LOAD_GRACE_MINUTES,
   effectiveAssignSource,
   leftAtWorkshop,
+  loadingBatch,
   rebalanceWorth,
   handBackBlock,
   isDispatchHour,
+  dispatchScore,
+  hasFixedHours,
+  isBeforeOffers,
+  isOffHoursOrder,
+  offHoursNoticeDue,
+  lastOrdersFrom,
+  visitHoursOver,
+  visitWindow,
+  windowWithinShift,
   isNearDeadline,
+  ON_ROUTE_PICKUP_DETOUR_MINUTES,
+  onRoutePickupFit,
   pickDriver,
   rankDriverOptions,
   resolveDispatchRules,
+  suggestionAtLimit,
   type DriverOption,
 } from './dispatch-rules';
+import { normalizeTimeWindow, routeDayOf } from '../utils/time-window.util';
 import { isDispatchDay, routeWindow, sortForDispatch } from '../../modules/dispatch/order-dispatch.service';
 
 const opt = (o: Partial<DriverOption> & { driverId: string }): DriverOption => ({
@@ -33,6 +47,7 @@ describe('taqsimlash sozlamasi', () => {
   it('standart — qo‘lda (bugungi xatti-harakat)', () => {
     expect(resolveDispatchRules(undefined)).toEqual({
       mode: 'manual',
+      offersFrom: '07:00',
       from: '09:00',
       to: '19:00',
       pickupAhead: 4,
@@ -112,6 +127,42 @@ describe('eng mos haydovchi', () => {
     expect(pickDriver([opt({ driverId: 'a', newLate: 1 })], true)).toEqual({ block: 'late' });
     expect(pickDriver([opt({ driverId: 'a' })], false)).toEqual({ block: 'no_location' });
   });
+
+  it('olib kelish — yetkazish yo‘lidagi haydovchi ±N daqiqada ustuvor', () => {
+    const onTrip = new Set(['a']);
+    // a: yetkazishda, +8 daqiqa; b: bo‘sh, +2 daqiqa — yo‘lsiz bo‘lsa b yutardi.
+    const pick = pickDriver(
+      [
+        opt({ driverId: 'a', extraMinutes: 8, open: 3 }),
+        opt({ driverId: 'b', extraMinutes: 2, open: 0 }),
+      ],
+      true,
+      onTrip,
+    );
+    expect(pick).toEqual({ driverId: 'a' });
+    // Detour chegaradan oshsa — odatiy ball (bo‘sh haydovchi).
+    const far = pickDriver(
+      [
+        opt({ driverId: 'a', extraMinutes: ON_ROUTE_PICKUP_DETOUR_MINUTES + 1, open: 1 }),
+        opt({ driverId: 'b', extraMinutes: 5, open: 0 }),
+      ],
+      true,
+      onTrip,
+    );
+    expect(far).toEqual({ driverId: 'b' });
+  });
+});
+
+describe('onRoutePickupFit — yo‘lga yopishtirish', () => {
+  it('yetkazish safari + kechiktirmaydi + ±N', () => {
+    expect(onRoutePickupFit(opt({ driverId: 'a', extraMinutes: 12 }), true)).toBe(true);
+    expect(onRoutePickupFit(opt({ driverId: 'a', extraMinutes: 13 }), true)).toBe(false);
+    expect(onRoutePickupFit(opt({ driverId: 'a', extraMinutes: 5 }), false)).toBe(false);
+    expect(onRoutePickupFit(opt({ driverId: 'a', extraMinutes: 5, newLate: 1 }), true)).toBe(false);
+    expect(onRoutePickupFit(opt({ driverId: 'a', skip: 'van_full', extraMinutes: 2 }), true)).toBe(
+      false,
+    );
+  });
 });
 
 describe('taqsimlash kuni', () => {
@@ -171,11 +222,34 @@ describe('manba matni — kim bergan har yo‘lda yoziladi', () => {
 describe('avtomatik taqsimlash chegaralari', () => {
   const rules = { pickupAhead: 4, deliveryPerTrip: 5 };
 
-  it('olib kelish — oldinda N ta; yetkazish — bir safarga M ta', () => {
+  it('olib kelish — oldinda N ta; yetkazish — bir safarga M ta (sig‘im emas)', () => {
     expect(capacitySkip('pickup', { pickupsAhead: 3, deliveriesHeld: 9 }, rules)).toBeNull();
     expect(capacitySkip('pickup', { pickupsAhead: 4, deliveriesHeld: 0 }, rules)).toBe('pickup_full');
     expect(capacitySkip('delivery', { pickupsAhead: 9, deliveriesHeld: 4 }, rules)).toBeNull();
     expect(capacitySkip('delivery', { pickupsAhead: 0, deliveriesHeld: 5 }, rules)).toBe('trip_full');
+  });
+
+  it('sexda yuklanmagan yetkazish — partiya bronlangan (keyingi tikda qo‘shilmaydi)', () => {
+    expect(loadingBatch({ deliveriesHeld: 0 })).toBe(false);
+    expect(loadingBatch({ deliveriesHeld: 1 })).toBe(true);
+    expect(loadingBatch({ deliveriesHeld: 5 })).toBe(true);
+  });
+
+  it('tavsiyadagi soft limmit — avto bermas edi, dispetcher baribir biriktiradi', () => {
+    expect(suggestionAtLimit('pickup', { pickupsAhead: 3, deliveriesHeld: 0 }, rules)).toBe(false);
+    expect(suggestionAtLimit('pickup', { pickupsAhead: 4, deliveriesHeld: 0 }, rules)).toBe(true);
+    // Yetkazish: partiya bronlangan (1 ta sexda) — soft limmit.
+    expect(suggestionAtLimit('delivery', { pickupsAhead: 0, deliveriesHeld: 1 }, rules)).toBe(true);
+    expect(suggestionAtLimit('delivery', { pickupsAhead: 0, deliveriesHeld: 0 }, rules)).toBe(false);
+    expect(suggestionAtLimit('delivery', { pickupsAhead: 0, deliveriesHeld: 5 }, rules)).toBe(true);
+  });
+
+  it('suggestions API soft limmitni uzatadi', () => {
+    const src = readFileSync(
+      join(__dirname, '../../modules/dispatch/order-dispatch.service.ts'),
+      'utf8',
+    );
+    expect(src).toMatch(/atLimit:\s*suggestionAtLimit\(/);
   });
 
   it('sexda yuklanmadi — berilgandan KEYIN yuklash bo‘lgan va muhlat o‘tgan', () => {
@@ -213,5 +287,161 @@ describe('ish kuni — ishlayotgan haydovchi «boshlanmagan» bo‘lib turmaydi'
     const src = read('dispatch/order-dispatch.service.ts');
     expect(src).toMatch(/loadOrInferTripState\(/);
     expect(src).toMatch(/trip && \(!found \|\| found\.endedAt\)/);
+  });
+});
+
+describe('haydovchi vaqti va mijozlarga borish vaqti', () => {
+  const rules = { from: '08:00', to: '21:00' };
+  const at = (hhmm: string, day = '2026-11-02') => new Date(`${day}T${hhmm}:00+05:00`);
+
+  it('vaqti kelishilmagan buyurtma borish vaqtiga siqiladi', () => {
+    const w = visitWindow({ at: at('00:00'), end: at('23:59'), kind: 'day' }, rules, at('06:30'));
+    expect(w).toEqual({ at: at('08:00'), end: at('21:00'), kind: 'range' });
+  });
+
+  it('kelishilgan vaqtga tegilmaydi', () => {
+    const agreed = { at: at('07:30'), end: null, kind: 'exact' as const };
+    expect(visitWindow(agreed, rules, at('06:30'))).toBe(agreed);
+  });
+
+  it('borish vaqtidan keyin kelishilgani kechki buyurtma', () => {
+    expect(isOffHoursOrder({ at: at('22:00'), end: at('23:00'), kind: 'range' }, rules)).toBe(true);
+    expect(isOffHoursOrder({ at: at('20:00'), end: at('23:00'), kind: 'range' }, rules)).toBe(false);
+    expect(isOffHoursOrder({ at: at('00:00'), end: at('23:00'), kind: 'until' }, rules)).toBe(false);
+    expect(isOffHoursOrder({ at: at('00:00'), end: at('23:59'), kind: 'day' }, rules)).toBe(false);
+  });
+
+  it('borish vaqti tugagach faqat vaqtsiz buyurtma to‘xtaydi', () => {
+    expect(visitHoursOver({ at: null, end: null, kind: null }, rules, at('21:10'))).toBe(true);
+    expect(visitHoursOver({ at: at('21:30'), end: null, kind: 'exact' }, rules, at('21:10'))).toBe(false);
+    expect(visitHoursOver({ at: null, end: null, kind: null }, rules, at('20:50'))).toBe(false);
+  });
+
+  it('ish vaqti maoshdan chiqadi', () => {
+    expect(hasFixedHours('none', true)).toBe(false);
+    expect(hasFixedHours('daily', false)).toBe(false);
+    expect(hasFixedHours('daily', true)).toBe(true);
+    expect(hasFixedHours('monthly', true)).toBe(true);
+  });
+
+  it('jadvalli haydovchiga ish vaqtidan keyingi buyurtma berilmaydi', () => {
+    const end = at('18:00');
+    const w = { at: at('14:00'), end: at('20:00'), kind: 'range' as const };
+    expect(windowWithinShift(w, end, at('15:00'))?.end).toEqual(end);
+    expect(windowWithinShift({ at: at('18:30'), end: null, kind: 'exact' }, end, at('15:00'))).toBeNull();
+    expect(windowWithinShift(w, end, at('18:10'))).toBeNull();
+    expect(windowWithinShift(w, null, at('19:00'))).toBe(w);
+  });
+
+  it('«Oxirgi buyurtmalar» oylikda bir soat oldin ochiladi', () => {
+    expect(lastOrdersFrom(at('18:00'))).toEqual(at('17:00'));
+    expect(lastOrdersFrom(null)).toBeNull();
+  });
+
+  it('yo‘l teng bo‘lsa bugun kam bajargan oldin oladi', () => {
+    const o = { open: 1, extraMinutes: 10 };
+    expect(dispatchScore({ ...o, doneToday: 2 })).toBeLessThan(dispatchScore({ ...o, doneToday: 5 }));
+  });
+});
+
+describe('kechasi — reys kuni 04:00 da almashadi', () => {
+  const rules = { from: '08:00', to: '21:00' };
+  const at = (hhmm: string, day = '2026-11-02') => new Date(`${day}T${hhmm}:00+05:00`);
+
+  it('yarim tundan keyingi kelishilgan vaqt kechki buyurtma', () => {
+    expect(isOffHoursOrder({ at: at('01:00', '2026-11-03'), end: null, kind: 'exact' }, rules)).toBe(true);
+  });
+
+  it('01:00 kechqurun «bugungi» reys', () => {
+    const w = { at: at('01:00', '2026-11-03'), end: null, kind: 'exact' as const };
+    expect(routeDayOf(w, at('22:00'))).toBe('today');
+    expect(routeDayOf(w, at('00:30', '2026-11-03'))).toBe('today');
+  });
+
+  it('kun davomida buyurtma o‘z kunida qoladi', () => {
+    const w = { at: at('00:00', '2026-11-03'), end: at('23:59', '2026-11-03'), kind: 'day' as const };
+    expect(routeDayOf(w, at('10:00'))).toBe('tomorrow');
+    expect(routeDayOf(w, at('10:00', '2026-11-03'))).toBe('today');
+  });
+
+  it('oraliq yarim tundan o‘tadi, lekin 04:00 dan emas', () => {
+    expect(
+      normalizeTimeWindow({ at: at('22:00'), end: at('01:00', '2026-11-03'), kind: 'range' }).kind,
+    ).toBe('range');
+    expect(() =>
+      normalizeTimeWindow({ at: at('22:00'), end: at('05:00', '2026-11-03'), kind: 'range' }),
+    ).toThrow();
+  });
+
+  it('yarim tundan keyin vaqtsiz buyurtma berilmaydi', () => {
+    expect(visitHoursOver({ at: null, end: null, kind: null }, rules, at('01:00'))).toBe(true);
+  });
+});
+
+describe('buyurtma berish boshlanishi', () => {
+  const at = (hhmm: string) => new Date(`2026-11-02T${hhmm}:00+05:00`);
+  const rules = { offersFrom: '07:00' };
+
+  it('ertalab bermaydi, tunda kechki ish davom etadi', () => {
+    expect(isBeforeOffers(rules, at('06:30'))).toBe(true);
+    expect(isBeforeOffers(rules, at('07:00'))).toBe(false);
+    expect(isBeforeOffers(rules, at('01:00'))).toBe(false);
+  });
+
+  it('borish vaqtidan keyin bo‘lolmaydi', () => {
+    expect(resolveDispatchRules({ offersFrom: '10:00', from: '09:00' }).offersFrom).toBe('09:00');
+    expect(resolveDispatchRules({}).offersFrom).toBe('07:00');
+  });
+});
+
+describe('vaqtdan tashqari buyurtma', () => {
+  const rules = { from: '08:00', to: '21:00' };
+  const at = (hhmm: string, day = '2026-11-02') => new Date(`${day}T${hhmm}:00+05:00`);
+
+  it('06:00 ga kelishilgani ham, oraliq borish vaqtiga tegsa — yo‘q', () => {
+    expect(isOffHoursOrder({ at: at('06:00'), end: null, kind: 'exact' }, rules)).toBe(true);
+    expect(isOffHoursOrder({ at: at('06:00'), end: at('07:30'), kind: 'range' }, rules)).toBe(true);
+    expect(isOffHoursOrder({ at: at('07:00'), end: at('10:00'), kind: 'range' }, rules)).toBe(false);
+    expect(isOffHoursOrder({ at: at('08:00'), end: null, kind: 'exact' }, rules)).toBe(false);
+  });
+
+  it('ertalabkisi oldingi kechqurun aytiladi, 04:00 da emas', () => {
+    const w = { at: at('06:00', '2026-11-03'), end: null, kind: 'exact' as const };
+    expect(offHoursNoticeDue(w, rules, at('18:00')).alert).toBe(true);
+    expect(offHoursNoticeDue(w, rules, at('12:00', '2026-11-01')).alert).toBe(false);
+    const evening = { at: at('22:00'), end: null, kind: 'exact' as const };
+    expect(offHoursNoticeDue(evening, rules, at('17:00')).alert).toBe(false);
+    expect(offHoursNoticeDue(evening, rules, at('20:00')).alert).toBe(true);
+    expect(offHoursNoticeDue(evening, rules, at('18:30')).offer).toBe(true);
+  });
+});
+
+describe('borish vaqti oxiri — 00:00', () => {
+  const at = (hhmm: string) => new Date(`2026-11-02T${hhmm}:00+05:00`);
+
+  it('yarim tun oxir sifatida saqlanadi', () => {
+    const r = resolveDispatchRules({ from: '08:00', to: '00:00' });
+    expect(r.to).toBe('00:00');
+    expect(isDispatchHour(r, at('23:30'))).toBe(true);
+    expect(isOffHoursOrder({ at: at('23:30'), end: null, kind: 'exact' }, r)).toBe(false);
+    expect(isOffHoursOrder({ at: at('01:00'), end: null, kind: 'exact' }, r)).toBe(true);
+    expect(visitHoursOver({ at: null, end: null, kind: null }, r, at('23:30'))).toBe(false);
+  });
+
+  it('navbatdan o‘zi olish to‘silmaydi', () => {
+    const src = readFileSync(join(__dirname, '../../modules/orders/order-intake.service.ts'), 'utf8');
+    expect(src).not.toContain('assertOffersOpen');
+  });
+});
+
+describe('bajarilmadi — mijoz topilmadi', () => {
+  it('haq yozuvi va navbat qoidasi joyida', () => {
+    const src = readFileSync(join(__dirname, '../../modules/orders/order-intake.service.ts'), 'utf8');
+    const block = src.slice(src.indexOf('async failPickupVisit'), src.indexOf('async undoEnRoute'));
+    expect(block).toContain('order.visitFailedAt = new Date()');
+    expect(block).not.toContain('CustomerFollowUp');
+    expect(block).not.toMatch(/workLog|WorkLog|Payroll/);
+    const query = readFileSync(join(__dirname, '../../modules/orders/order-query.service.ts'), 'utf8');
+    expect(query).toContain("order.visitFailedAt IS NULL");
   });
 });

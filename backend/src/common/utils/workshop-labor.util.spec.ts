@@ -8,11 +8,11 @@ import {
 } from './workshop-labor.util';
 
 describe('workshop-labor', () => {
-  it('menejer yuvish va qadoqlash amallarini qila oladi', () => {
-    expect(canPerformWashLabor(UserRole.MANAGER)).toBe(true);
-    expect(canPerformPackLabor(UserRole.MANAGER)).toBe(true);
-    expect(isWashTeamEligibleRole(UserRole.MANAGER)).toBe(true);
-    expect(isPackTeamEligibleRole(UserRole.MANAGER)).toBe(true);
+  it('menejer sexda ishlamaydi — faqat nazorat', () => {
+    expect(canPerformWashLabor(UserRole.MANAGER)).toBe(false);
+    expect(canPerformPackLabor(UserRole.MANAGER)).toBe(false);
+    expect(isWashTeamEligibleRole(UserRole.MANAGER)).toBe(false);
+    expect(isPackTeamEligibleRole(UserRole.MANAGER)).toBe(false);
   });
 
   it('operator sexda ishlamaydi', () => {

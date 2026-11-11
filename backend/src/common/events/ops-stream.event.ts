@@ -106,6 +106,9 @@ export const OPS_TOPICS_BY_ACTIVITY: Record<
   // Topshirish bekor qilindi — buyurtma qabul navbatidan chiqib,
   // haydovchining «Mashinada» ro'yxatiga qaytadi.
   [OrderActivityType.PICKUP_HANDOVER_UNDONE]: ['logistics', 'queues'],
+  // Shartnoma rasmi navbatni o'zgartirmaydi — faqat buyurtma kartasi.
+  [OrderActivityType.CONTRACT_ATTACHED]: ['logistics'],
+  [OrderActivityType.CONTRACT_SKIPPED]: ['logistics'],
   [OrderActivityType.INTAKE_CONFIRMED]: ['workshop', 'queues'],
   [OrderActivityType.DISPATCH_STAFF_HANDED]: ['logistics', 'queues'],
   [OrderActivityType.DISPATCH_DRIVER_RECEIVED]: ['logistics', 'queues'],

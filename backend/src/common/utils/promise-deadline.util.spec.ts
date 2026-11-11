@@ -8,7 +8,7 @@ import { computePromisedAt, leadDaysFor } from './promise-deadline.util';
  * sanalishini test qotirib qo'yadi. Asosiy qoida: sanoq buyum QO'LGA TEKKAN
  * kundan ketadi, buyurtma yaratilgan kundan emas.
  */
-describe('va’da muddati', () => {
+describe('tayyor bo‘lish muddati', () => {
   const timings = resolveAllTimings(null); // standart 3 kun, tezkor 1, soat 18
 
   it('standart buyurtma — qabul kunidan 3 kun keyin', () => {
@@ -122,5 +122,36 @@ describe('va’da muddati', () => {
   it('tezkor standartdan uzoq bo‘lolmaydi (buzilgan sozlamada ham)', () => {
     const broken = { ...timings, standard_lead_days: 1, express_lead_days: 4 };
     expect(leadDaysFor(OrderType.EXPRESS, broken)).toBe(1);
+  });
+
+  /*
+   * Muddat TUG'ILISHIDANOQ o'tib ketmasin: «o'sha kuni 18:00» sozlamasida
+   * 19:00 da olingan gilam darrov «kechikkan» bo'lardi.
+   */
+  it('o‘sha kuni sozlamasida kech olingan gilam — ertangi soatga', () => {
+    const sameDay = resolveAllTimings({ express_lead_days: 0 });
+    const promised = computePromisedAt(
+      {
+        orderType: OrderType.EXPRESS,
+        fulfillmentMode: OrderFulfillmentMode.WORKSHOP,
+        pickedUpAt: new Date('2026-03-02T14:00:00.000Z'), // 19:00 Toshkent
+      },
+      sameDay,
+    );
+    expect(businessDateKey(promised!)).toBe('2026-03-03');
+    expect(businessHour(promised!)).toBe(18);
+  });
+
+  it('o‘sha kuni sozlamasida ertalab olingan gilam — o‘sha kuni', () => {
+    const sameDay = resolveAllTimings({ express_lead_days: 0 });
+    const promised = computePromisedAt(
+      {
+        orderType: OrderType.EXPRESS,
+        fulfillmentMode: OrderFulfillmentMode.WORKSHOP,
+        pickedUpAt: new Date('2026-03-02T04:00:00.000Z'), // 09:00
+      },
+      sameDay,
+    );
+    expect(businessDateKey(promised!)).toBe('2026-03-02');
   });
 });

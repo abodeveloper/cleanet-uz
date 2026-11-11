@@ -17,6 +17,7 @@ import {
   lateMinutesFor,
   minuteOfDayOf,
   resolveAttendanceRules,
+  attendancePaysOfficeFrom,
   resolveDayState,
   resolveSchedule,
   hasOwnHours,
@@ -28,6 +29,8 @@ import {
   trackingStartDate,
   workDateOf,
   type AttendanceDayInput,
+  isCheckoutMistake,
+  workedMinutes,
 } from './attendance-rules';
 
 const schedule = resolveSchedule(ATTENDANCE_DEFAULTS); // 09:00–18:00, 10 daq., du–sha
@@ -684,5 +687,65 @@ describe('korxona nuqtasini almashtirish (withWorkshopLocation)', () => {
   it('null va yaroqsiz nuqta joyni olib tashlaydi', () => {
     expect(withWorkshopLocation({ location: { lat: 41.3, lng: 69.2 } }, null).location).toBeNull();
     expect(withWorkshopLocation({}, { lat: 0, lng: 0 }).location).toBeNull();
+  });
+});
+
+describe('kun ichidagi tanaffus', () => {
+  const at = (hhmm: string) => new Date(`2026-11-02T${hhmm}:00+05:00`);
+
+  it('qaytgan vaqt ishlangan vaqtga kirmaydi', () => {
+    const breaks = [{ from: at('12:00').toISOString(), to: at('14:00').toISOString() }];
+    expect(workedMinutes(at('09:00'), at('18:00'), breaks)).toBe(7 * 60);
+    expect(workedMinutes(at('09:00'), at('18:00'))).toBe(9 * 60);
+  });
+
+  it('vaqt qo‘lda tuzatilsa kun tashqarisidagi tanaffus sanalmaydi', () => {
+    const breaks = [{ from: at('12:00').toISOString(), to: at('14:00').toISOString() }];
+    expect(workedMinutes(at('09:00'), at('13:00'), breaks)).toBe(3 * 60);
+  });
+
+  it('15 daqiqa ichida qaytish — xato bosilgan ketish', () => {
+    expect(isCheckoutMistake(at('12:00'), at('12:10'))).toBe(true);
+    expect(isCheckoutMistake(at('12:00'), at('12:20'))).toBe(false);
+  });
+});
+
+describe('attendancePaysOfficeFrom — ofisda ish kuni faqat davomatdan', () => {
+  const enabledAt = new Date('2026-11-02T03:00:00Z'); // 08:00 Toshkent
+  const rules = resolveAttendanceRules({ paysWorkDay: true });
+  const base = { enabled: true, enabledAt, rules };
+
+  it('operator, menejer, kassir — sanoq kunidan davomat', () => {
+    for (const role of [UserRole.OPERATOR, UserRole.MANAGER, UserRole.CASHIER]) {
+      expect(attendancePaysOfficeFrom({ ...base, role })).toBe('2026-11-02');
+    }
+  });
+
+  it('sex/maydon xodimi va rahbar — amal/ish yozuvi qoladi', () => {
+    for (const role of [
+      UserRole.WASHER,
+      UserRole.PACKAGER,
+      UserRole.DRIVER,
+      UserRole.ON_SITE_WASHER,
+      UserRole.COMPANY_ADMIN,
+    ]) {
+      expect(attendancePaysOfficeFrom({ ...base, role })).toBeNull();
+    }
+  });
+
+  it('davomat yoki «Ish haqi» o‘chirgichi o‘chiq, xodim ozod — zaxira (amal)', () => {
+    const role = UserRole.MANAGER;
+    expect(attendancePaysOfficeFrom({ ...base, role, enabled: false })).toBeNull();
+    expect(attendancePaysOfficeFrom({ ...base, role, enabledAt: null })).toBeNull();
+    expect(
+      attendancePaysOfficeFrom({
+        ...base,
+        role,
+        rules: resolveAttendanceRules({ paysWorkDay: false }),
+      }),
+    ).toBeNull();
+    expect(
+      attendancePaysOfficeFrom({ ...base, role, schedule: { exempt: true } }),
+    ).toBeNull();
   });
 });

@@ -10,6 +10,7 @@ import { useListFilters } from "@/hooks/useListFilters";
 import { useUrlTabs } from "@/hooks/useUrlTabs";
 import { queryKeys } from "@/api";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 import { useTranslation } from "@/i18n";
 import {
   taskMainTabsList,
@@ -166,6 +167,7 @@ export function WasherQueuePanel() {
       value: "queued" as const,
       icon: ListOrdered,
       label: t("tasks.queue.tabQueued"),
+      short: t("tasks.queue.tabQueueShort"),
       empty: t("tasks.queue.emptyQueued"),
       count: tasksSummary?.queuedItems,
     },
@@ -173,6 +175,7 @@ export function WasherQueuePanel() {
       value: "washing" as const,
       icon: Loader2,
       label: t("tasks.queue.tabWashing"),
+      short: t("tasks.queue.tabWashing"),
       empty: t("tasks.queue.emptyWashing"),
       count: tasksSummary?.washingItems,
     },
@@ -180,6 +183,7 @@ export function WasherQueuePanel() {
       value: "done" as const,
       icon: CheckCircle2,
       label: t("tasks.queue.tabDone"),
+      short: t("tasks.queue.tabDoneShort"),
       empty: t("tasks.queue.emptyDone"),
       count: tasksSummary?.doneItems,
     },
@@ -189,14 +193,17 @@ export function WasherQueuePanel() {
     <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
       <div className={taskMainTabsShell}>
         <TabsList className={taskMainTabsList}>
-          {stages.map(({ value, icon: Icon, label, count }) => (
+          {stages.map(({ value, icon: Icon, label, short, count }) => (
             <TabsTrigger
               key={value}
               value={value}
-              className={taskMainTabsTrigger}
+              className={cn(taskMainTabsTrigger, "max-sm:gap-1.5 max-sm:px-2")}
             >
-              <Icon className="size-4" />
-              {label}
+              {/* Telefonda qisqa nom, ikonkasiz: to'liq nomlar bilan uchinchi
+                  tab ekrandan chiqib, ko'rinmay qolardi (foydalanuvchi ko'rsatgan). */}
+              <Icon className="size-4 max-sm:hidden" />
+              <span className="sm:hidden">{short}</span>
+              <span className="max-sm:hidden">{label}</span>
               {typeof count === "number" && (
                 <span className={taskMainTabsCountBadge}>{count}</span>
               )}
@@ -230,6 +237,7 @@ export function PackagerQueuePanel() {
       value: "queue" as const,
       icon: Package,
       label: t("tasks.queue.tabPackagingQueue"),
+      short: t("tasks.queue.tabQueueShort"),
       empty: t("tasks.queue.emptyPackagingQueue"),
       count: tasksSummary?.queueItems,
     },
@@ -237,6 +245,7 @@ export function PackagerQueuePanel() {
       value: "packaging" as const,
       icon: Loader2,
       label: t("tasks.queue.tabPackaging"),
+      short: t("tasks.queue.tabPackaging"),
       empty: t("tasks.queue.emptyPackaging"),
       count: tasksSummary?.packagingItems,
     },
@@ -244,6 +253,7 @@ export function PackagerQueuePanel() {
       value: "done" as const,
       icon: CheckCircle2,
       label: t("tasks.queue.tabDone"),
+      short: t("tasks.queue.tabDoneShort"),
       empty: t("tasks.queue.emptyDone"),
       count: tasksSummary?.doneItems,
     },
@@ -253,14 +263,17 @@ export function PackagerQueuePanel() {
     <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
       <div className={taskMainTabsShell}>
         <TabsList className={taskMainTabsList}>
-          {stages.map(({ value, icon: Icon, label, count }) => (
+          {stages.map(({ value, icon: Icon, label, short, count }) => (
             <TabsTrigger
               key={value}
               value={value}
-              className={taskMainTabsTrigger}
+              className={cn(taskMainTabsTrigger, "max-sm:gap-1.5 max-sm:px-2")}
             >
-              <Icon className="size-4" />
-              {label}
+              {/* Telefonda qisqa nom, ikonkasiz: to'liq nomlar bilan uchinchi
+                  tab ekrandan chiqib, ko'rinmay qolardi (foydalanuvchi ko'rsatgan). */}
+              <Icon className="size-4 max-sm:hidden" />
+              <span className="sm:hidden">{short}</span>
+              <span className="max-sm:hidden">{label}</span>
               {typeof count === "number" && (
                 <span className={taskMainTabsCountBadge}>{count}</span>
               )}

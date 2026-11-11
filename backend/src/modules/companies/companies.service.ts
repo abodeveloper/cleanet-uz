@@ -1,3 +1,8 @@
+import { sanitizeServiceArea } from '../../common/settings/service-area';
+import {
+  withWorkCalendar,
+  workCalendarView,
+} from '../../common/settings/work-calendar';
 import { CUSTOMER_BOT_COMMANDS } from '../telegram-bot/telegram-customer-copy';
 import { sanitizeContactLinks } from '../../common/settings/contact-links';
 import { sanitizeNavigationApp } from '../../common/settings/navigation-app';
@@ -207,6 +212,17 @@ function workshopPointOf(company: Company): { lat: number; lng: number } | null 
   return location ? { lat: location.lat, lng: location.lng } : null;
 }
 
+/**
+ * Hudud ISHLAYDIGAN shaklda: radius ham, sex nuqtasi ham bor. Aks holda
+ * `null` — ekran ogohlantirmaydi (hukm qiladigan narsa yo'q).
+ */
+function serviceAreaView(company: Company) {
+  const area = sanitizeServiceArea(company.serviceArea);
+  const center = workshopPointOf(company);
+  if (area.radiusKm == null || !center) return null;
+  return { radiusKm: area.radiusKm, outside: area.outside, center };
+}
+
 @Injectable()
 export class CompaniesService {
   private readonly logger = new Logger(CompaniesService.name);
@@ -240,13 +256,19 @@ export class CompaniesService {
       address: company.address,
       contactLinks: sanitizeContactLinks(company.contactLinks),
       workshopLocation: workshopPointOf(company),
+      workCalendar: workCalendarView(company.attendanceRules),
       navigationApp: sanitizeNavigationApp(company.navigationApp),
+      serviceArea: sanitizeServiceArea(company.serviceArea),
       logoUrl: company.logoUrl,
       waiverMaxAmount: company.waiverMaxAmount,
       waiverCommentThreshold: company.waiverCommentThreshold,
       qualityCallEnabled: company.qualityCallEnabled,
       autoPromiseEnabled: company.autoPromiseEnabled,
       internalRulesEnabled: company.internalRulesEnabled,
+      itemLabelsEnabled: company.itemLabelsEnabled,
+      itemLabelBadLimit: company.itemLabelBadLimit,
+      itemLabelBadWindowMinutes: company.itemLabelBadWindowMinutes,
+      pickupContractRequired: company.pickupContractRequired,
       faceLoginRequired: company.faceLoginRequired,
       auditRetentionDays: company.auditRetentionDays,
       orderHistoryRetentionDays: company.orderHistoryRetentionDays,
@@ -539,8 +561,14 @@ export class CompaniesService {
       timingRules: resolveAllTimings(company.timingRules),
       // Menyu bandi va marshrut shu bayroqqa qaraydi.
       internalRulesEnabled: company.internalRulesEnabled,
+      itemLabelsEnabled: company.itemLabelsEnabled,
+      itemLabelBadLimit: company.itemLabelBadLimit,
+      itemLabelBadWindowMinutes: company.itemLabelBadWindowMinutes,
+      pickupContractRequired: company.pickupContractRequired,
       // «Yo'l» / «Xaritada ochish» tugmalari — haydovchiga ham kerak.
       navigationApp: sanitizeNavigationApp(company.navigationApp),
+      // Xizmat hududi — forma ogohlantirishi uchun markazi (sex nuqtasi) bilan.
+      serviceArea: serviceAreaView(company),
       // «Davomat» menyu bandi va ertalabki eslatma shu bayroqqa qaraydi.
       attendanceEnabled: company.attendanceEnabled,
       // «Botdan so'rovlar» menyu bandi — mijoz botidan buyurtma qabul qilinsa.
@@ -606,6 +634,29 @@ export class CompaniesService {
       company.internalRulesEnabled = dto.internalRulesEnabled;
     }
 
+    if (dto.itemLabelsEnabled !== undefined) {
+      // Boshlanish vaqti faqat yoqilganda: har saqlashda surilmasin.
+      if (dto.itemLabelsEnabled && !company.itemLabelsEnabled) {
+        company.itemLabelsEnabledAt = new Date();
+      }
+      company.itemLabelsEnabled = dto.itemLabelsEnabled;
+    }
+
+    if (dto.pickupContractRequired !== undefined) {
+      if (dto.pickupContractRequired && !company.pickupContractRequired) {
+        company.pickupContractRequiredAt = new Date();
+      }
+      company.pickupContractRequired = dto.pickupContractRequired;
+    }
+
+    if (dto.itemLabelBadLimit !== undefined) {
+      company.itemLabelBadLimit = dto.itemLabelBadLimit;
+    }
+
+    if (dto.itemLabelBadWindowMinutes !== undefined) {
+      company.itemLabelBadWindowMinutes = dto.itemLabelBadWindowMinutes;
+    }
+
     if (dto.faceLoginRequired !== undefined) {
       if (dto.faceLoginRequired && !company.faceLoginRequired) {
         await this.faceAuth.assertCanEnable(TenantContext.getUserId());
@@ -642,6 +693,17 @@ export class CompaniesService {
 
     if (dto.navigationApp !== undefined) {
       company.navigationApp = sanitizeNavigationApp(dto.navigationApp);
+    }
+
+    if (dto.serviceArea !== undefined) {
+      company.serviceArea = sanitizeServiceArea(dto.serviceArea);
+    }
+
+    if (dto.workCalendar !== undefined) {
+      company.attendanceRules = withWorkCalendar(
+        company.attendanceRules,
+        dto.workCalendar,
+      ) as Company['attendanceRules'];
     }
 
     if (dto.workshopLocation !== undefined) {
@@ -1144,7 +1206,9 @@ export class CompaniesService {
       address: company.address,
       contactLinks: sanitizeContactLinks(company.contactLinks),
       workshopLocation: workshopPointOf(company),
+      workCalendar: workCalendarView(company.attendanceRules),
       navigationApp: sanitizeNavigationApp(company.navigationApp),
+      serviceArea: sanitizeServiceArea(company.serviceArea),
       logoUrl: company.logoUrl,
       subscriptionStatus: company.subscriptionStatus,
       isActive: company.isActive,
@@ -1153,6 +1217,10 @@ export class CompaniesService {
       qualityCallEnabled: company.qualityCallEnabled,
       autoPromiseEnabled: company.autoPromiseEnabled,
       internalRulesEnabled: company.internalRulesEnabled,
+      itemLabelsEnabled: company.itemLabelsEnabled,
+      itemLabelBadLimit: company.itemLabelBadLimit,
+      itemLabelBadWindowMinutes: company.itemLabelBadWindowMinutes,
+      pickupContractRequired: company.pickupContractRequired,
       faceLoginRequired: company.faceLoginRequired,
       // Xom holda (rahbarsiz) — sozlamalar formasi aynan shu qiymatni ko'rsatadi.
       actionPermissions: company.actionPermissions ?? {},

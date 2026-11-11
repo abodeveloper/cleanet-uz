@@ -1,3 +1,5 @@
+import { useCompanyAllowedActions } from '@/modules/companies';
+import { canCreateOrder } from '@/lib/role-access';
 import {
   Phone,
   ShoppingBag,
@@ -28,6 +30,7 @@ export function OperatorDashboard() {
   const { t } = useTranslation();
   const user = useAuthStore((s) => s.user);
   const name = user?.fullName?.split(' ')[0] ?? '';
+  const allowedActions = useCompanyAllowedActions();
 
   const stats = useDashboardStats(true).data;
   const ready = useOperatorReadyCounts().data;
@@ -43,9 +46,17 @@ export function OperatorDashboard() {
     <div className="space-y-6">
       <DashboardHero
         title={t('dashboard.welcome.title', { name })}
-        subtitle={t('dashboard.operator.heroSubtitle')}
+        subtitle={t(
+          user?.role === 'manager'
+            ? 'dashboard.operator.managerHeroSubtitle'
+            : 'dashboard.operator.heroSubtitle',
+        )}
         icon={Phone}
-        cta={{ to: '/orders/new', label: t('dashboard.actions.newOrder'), icon: Phone }}
+        cta={
+          canCreateOrder(user?.role, allowedActions)
+            ? { to: '/orders/new', label: t('dashboard.actions.newOrder'), icon: Phone }
+            : undefined
+        }
         secondaryCta={{ to: '/follow-ups/scheduled', label: t('nav.callsScheduled'), icon: PhoneCall }}
         aside={
           <div className="rounded-xl bg-white/10 px-6 py-4 text-center ring-1 ring-white/20">

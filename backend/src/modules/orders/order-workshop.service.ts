@@ -1,3 +1,5 @@
+import { OrderLabelService } from './order-label.service';
+import { proofStepForStatus } from './item-label-rules';
 import { unconditionalOverrides } from '../../common/utils/price-rules.util';
 import {
   BadRequestException,
@@ -92,6 +94,7 @@ export class OrderWorkshopService {
     // Ishga qo'yish/tayinlashda ish haqi tayyorligi (`company-readiness.ts`).
     private readonly payReadiness: PayReadinessService,
     private readonly attendance: AttendanceService,
+    private readonly labels: OrderLabelService,
   ) {}
 
   async recomputePackagerShares(
@@ -169,6 +172,7 @@ export class OrderWorkshopService {
 
   async releaseWorkshop(orderId: string, user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
+    await this.labels.assertReleaseProof(orderId, user);
     /*
      * Dual topshirish — ikki odam deyarli bir vaqtda bosadi. Qulfsiz ikkalasi
      * ham ikkinchi tomonni bo'sh ko'rib `fullyReleased = false` hisoblardi:
@@ -444,29 +448,26 @@ export class OrderWorkshopService {
       patch.workshopDispatchStaffAt = null;
       patch.workshopDispatchStaffById = null;
       side = 'staff';
+    } else if (order.workshopDispatchDriverAt) {
+      // O‘z «Qabul qilish»ini bekor — sex yana kutadi (adashib bosgan).
+      patch.workshopDispatchDriverAt = null;
+      patch.workshopDispatchDriverById = null;
+      side = 'driver';
+    } else if (order.workshopDispatchStaffAt) {
+      // Hali o‘zi olmagan — sex «berdim»ini rad etadi.
+      patch.workshopDispatchStaffAt = null;
+      patch.workshopDispatchStaffById = null;
+      side = 'staff';
     } else {
-      // Haydovchi faqat sex «berib yubordim»ini rad eta oladi (hali o‘zi
-      // qabul qilmagan). O‘z «Qabul qildim»ini bekor qilish — firibgarlik.
-      if (
-        order.workshopDispatchStaffAt &&
-        !order.workshopDispatchDriverAt &&
-        !order.workshopReleasedAt
-      ) {
-        patch.workshopDispatchStaffAt = null;
-        patch.workshopDispatchStaffById = null;
-        side = 'staff';
-      } else {
-        throw new BadRequestException(
-          'Qabul qilingandan keyin bekor qilib bo‘lmaydi',
-        );
-      }
+      throw new BadRequestException('Bekor qilish uchun tasdiq yo‘q');
     }
 
     if (order.workshopReleasedAt) {
       patch.workshopReleasedAt = null;
       patch.workshopReleasedById = null;
       patch.deliveryStopRank = null;
-      // Sex to‘liq topshirishni bekor qilsa — haydovchi qabuli ham ochiladi.
+      // Sex to‘liq topshirishni bekor qilsa — haydovchi qabuli ham ochiladi
+      // (gilam yana sexda). Haydovchi o‘z tomonini bekor qilsa sex tomoni qoladi.
       if (asStaff) {
         patch.workshopDispatchDriverAt = null;
         patch.workshopDispatchDriverById = null;
@@ -515,6 +516,7 @@ export class OrderWorkshopService {
     if (item.itemStatus !== OrderLifecycleStatus.QUEUED) {
       throw new BadRequestException('Faqat navbatdagi buyumni yuvish mumkin');
     }
+    await this.labels.assertItemProof(item, 'wash_start');
 
     const service = item.service;
     if (service?.unitType === ServiceUnitType.SQ_METER) {
@@ -544,7 +546,7 @@ export class OrderWorkshopService {
     }
 
     if (
-      (user.role === UserRole.WASHER || user.role === UserRole.MANAGER) &&
+      user.role === UserRole.WASHER &&
       dto.unitPrice != null &&
       dto.unitPrice >= 0
     ) {
@@ -741,7 +743,6 @@ export class OrderWorkshopService {
     if (
       user.role !== UserRole.WASHER &&
       user.role !== UserRole.ON_SITE_WASHER &&
-      user.role !== UserRole.MANAGER &&
       user.role !== UserRole.COMPANY_ADMIN
     ) {
       throw new ForbiddenException("Faqat yuvuvchi qo'shila oladi");
@@ -1070,10 +1071,7 @@ export class OrderWorkshopService {
     });
     if (!item) throw new NotFoundException('Buyum topilmadi');
 
-    if (
-      user.role === UserRole.COMPANY_ADMIN ||
-      user.role === UserRole.MANAGER
-    ) {
+    if (user.role === UserRole.COMPANY_ADMIN) {
       return { item, companyId };
     }
 
@@ -1144,6 +1142,7 @@ export class OrderWorkshopService {
       throw new BadRequestException('Faqat yuvilgan buyumni qadoqlash mumkin');
     }
     await this.ensureDried(item, companyId);
+    await this.labels.assertItemProof(item, 'pack_start');
 
     let leadId = user.userId;
     if (dto.leadPackagerId) {
@@ -1357,10 +1356,7 @@ export class OrderWorkshopService {
           'Faqat yuvuvchi yoki rahbar bekor qila oladi',
         );
       }
-      if (
-        user.role === UserRole.WASHER ||
-        user.role === UserRole.MANAGER
-      ) {
+      if (user.role === UserRole.WASHER) {
         if (kind === 'wash_start') {
           const isLead = await this.itemWasherRepo.exists({
             where: {
@@ -1398,10 +1394,7 @@ export class OrderWorkshopService {
           'Faqat qadoqlovchi yoki rahbar bekor qila oladi',
         );
       }
-      if (
-        user.role === UserRole.PACKAGER ||
-        user.role === UserRole.MANAGER
-      ) {
+      if (user.role === UserRole.PACKAGER) {
         if (kind === 'pack_start') {
           const isLead = await this.itemPackagerRepo.exists({
             where: {
@@ -1839,10 +1832,7 @@ export class OrderWorkshopService {
     });
     if (!item) throw new NotFoundException('Buyum topilmadi');
 
-    if (
-      user.role === UserRole.COMPANY_ADMIN ||
-      user.role === UserRole.MANAGER
-    ) {
+    if (user.role === UserRole.COMPANY_ADMIN) {
       return { item, companyId };
     }
     if (user.role === UserRole.PACKAGER) {
@@ -1945,6 +1935,9 @@ export class OrderWorkshopService {
     );
     this.lifecycleService.assertRoleCanTransition(user.role, dto.status);
     this.assertDriverAssignment(item.order, item.itemStatus, dto.status, user);
+    // Skanersiz «yuvildi» yo'q: tugma ham, to'g'ridan-to'g'ri so'rov ham shu yerdan.
+    const proofStep = isRewash ? null : proofStepForStatus(dto.status);
+    if (proofStep) await this.labels.assertItemProof(item, proofStep);
 
     // Qayta yuvishda: avval o'sha buyumni yuvgan/qadoqlaganlarni bildirishnoma
     // uchun o'chirilishdan oldin saqlab qolamiz.
@@ -1985,7 +1978,7 @@ export class OrderWorkshopService {
 
     if (
       dto.status === OrderLifecycleStatus.WASHING &&
-      (user.role === UserRole.WASHER || user.role === UserRole.MANAGER)
+      user.role === UserRole.WASHER
     ) {
       item.workerId = user.userId;
       if (!item.isRewash) {
@@ -1995,7 +1988,7 @@ export class OrderWorkshopService {
 
     if (
       dto.status === OrderLifecycleStatus.WASHED &&
-      (user.role === UserRole.WASHER || user.role === UserRole.MANAGER)
+      user.role === UserRole.WASHER
     ) {
       const isActiveWasher = await this.itemWasherRepo.exists({
         where: {
@@ -2014,14 +2007,14 @@ export class OrderWorkshopService {
 
     if (
       dto.status === OrderLifecycleStatus.PACKAGING &&
-      (user.role === UserRole.PACKAGER || user.role === UserRole.MANAGER)
+      user.role === UserRole.PACKAGER
     ) {
       item.packagerId = user.userId;
     }
 
     if (
       dto.status === OrderLifecycleStatus.PACKAGED &&
-      (user.role === UserRole.PACKAGER || user.role === UserRole.MANAGER)
+      user.role === UserRole.PACKAGER
     ) {
       const isActivePackager = await this.itemPackagerRepo.exists({
         where: {
@@ -2069,10 +2062,10 @@ export class OrderWorkshopService {
     item.itemStatus = dto.status;
     const restartWash =
       dto.status === OrderLifecycleStatus.WASHING &&
-      (user.role === UserRole.WASHER || user.role === UserRole.MANAGER);
+      user.role === UserRole.WASHER;
     const restartPackaging =
       dto.status === OrderLifecycleStatus.PACKAGING &&
-      (user.role === UserRole.PACKAGER || user.role === UserRole.MANAGER);
+      user.role === UserRole.PACKAGER;
     await this.dataSource.transaction(async (manager) => {
       await manager.save(item);
       if (isRewash) {

@@ -31,6 +31,13 @@ export interface DriverRouteState {
   /** Haydovchi o'zi surgan — tizim navbatni o'zicha qayta tartiblamaydi. */
   manual: boolean;
   order: string[];
+  /** Eski serverda yo'q. «Mashina to'ldi» belgisi va sexda qolganlar soni. */
+  vanFull?: boolean;
+  leftAtWorkshop?: number;
+  /** Sexdan olmasdan chiqilgan. */
+  skippedLoad?: boolean;
+  /** Hozir sexdan olinishi kerak bo'lgan buyurtmalar. */
+  toLoad?: number;
 }
 
 export type TripMode = 'plan' | 'live' | 'paused' | 'returning';
@@ -49,4 +56,27 @@ export interface DriverTripView {
       minutesLeft: number;
     } | null;
   } | null;
+}
+
+/**
+ * Asosiy tab nomi — safar holatiga qarab. Hali yo'lda emas («reja») bilan
+ * faol reysni bir xil «Bugungi reys» deb atash chalkashtirardi.
+ */
+export function driverRouteTabKey(
+  mode: TripMode | null | undefined,
+): 'tasks.driver.routeTabPlan' | 'tasks.driver.routeTab' | 'tasks.driver.routeTabNext' {
+  if (mode === 'returning') return 'tasks.driver.routeTabNext';
+  if (mode === 'live' || mode === 'paused') return 'tasks.driver.routeTab';
+  return 'tasks.driver.routeTabPlan';
+}
+
+/**
+ * Safar paneli: ochiq safar doim; bo'sh «hali boshlanmagan» faqat ish
+ * kunida — aks holda «ish yo'q» yonida «safar» turib chalkashtirardi.
+ */
+export function shouldShowDriverTripBar(opts: {
+  dutyActive: boolean;
+  hasTrip: boolean;
+}): boolean {
+  return opts.hasTrip || opts.dutyActive;
 }

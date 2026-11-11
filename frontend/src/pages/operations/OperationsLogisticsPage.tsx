@@ -61,6 +61,7 @@ import {
   type DriverDeskState,
   type LogisticsAttentionItem,
   type LogisticsDemand,
+  driverDutyPending,
   type LogisticsDriver,
   type LogisticsOrderCard,
   type LogisticsReport,
@@ -86,6 +87,7 @@ import {
   useWhen,
 } from "./logistics/logistics-hooks";
 import { DriverAvatar, PhaseBadge, ToneDot } from "./logistics/logistics-ui";
+import { useManagerAccess } from '@/lib/use-manager-access';
 
 /**
  * «Logistika — Bugun»: nazoratchi ekrani. Uchta savol, tepadan pastga:
@@ -258,7 +260,8 @@ function DemandStrip({ demand }: { demand: LogisticsDemand }) {
   const call = useCallDrivers();
   const [confirming, setConfirming] = useState(false);
   const text = demandText(demand, t, duration);
-  const canCall = demand.status === "short" && demand.callable > 0;
+  const { orders: canDispatch } = useManagerAccess();
+  const canCall = canDispatch && demand.status === "short" && demand.callable > 0;
   return (
     <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
       <span
@@ -407,6 +410,7 @@ function AttentionRow({
   onReject: (item: LogisticsAttentionItem) => void;
 }) {
   const { t } = useTranslation();
+  const { orders: canDispatch } = useManagerAccess();
   const order = findOrder(report, item.orderId);
   const actions = attentionActions(item);
   return (
@@ -428,6 +432,7 @@ function AttentionRow({
           ) : null;
         }
         if (a === "reject") {
+          if (!canDispatch) return null;
           return (
             <Button key={a} size="sm" variant="outline" onClick={() => onReject(item)}>
               {t(`${D}.attention.reject`)}
@@ -443,6 +448,7 @@ function AttentionRow({
             </Button>
           ) : null;
         }
+        if (!canDispatch) return null;
         // Berish / boshqaga berish: buyurtma bo'lsa oyna, haydovchi bandi
         // bo'lsa (masalan ishda yo'q odamda buyurtmalar) — uning paneli.
         const label =
@@ -678,8 +684,13 @@ function DriversCard({
                       muted={d.presence !== "working"}
                     />
                     <div className="min-w-0 flex-1 space-y-1">
-                      <p className="truncate text-sm font-medium">
-                        {d.workerName}
+                      <p className="flex flex-wrap items-center gap-1.5 truncate text-sm font-medium">
+                        <span className="truncate">{d.workerName}</span>
+                        {driverDutyPending(d) ? (
+                          <span className="shrink-0 rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:text-amber-300">
+                            {t(`${L}.dutyPendingBadge`)}
+                          </span>
+                        ) : null}
                       </p>
                       <div className="flex items-start gap-2">
                         <ToneDot tone={state.tone} className="mt-1.5" />
@@ -737,8 +748,13 @@ function DriversCard({
                           muted={d.presence !== "working"}
                         />
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-medium">
-                            {d.workerName}
+                          <p className="flex flex-wrap items-center gap-1.5 truncate text-sm font-medium">
+                            <span className="truncate">{d.workerName}</span>
+                            {driverDutyPending(d) ? (
+                              <span className="shrink-0 rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:text-amber-300">
+                                {t(`${L}.dutyPendingBadge`)}
+                              </span>
+                            ) : null}
                           </p>
                           {/* Qo'lidagi ish — ism ostida: alohida ustun «Hozir» ni toraytirib,
                             jumlani to'rt qatorga bo'lib yuborardi. */}
@@ -865,6 +881,7 @@ function QueueCard({
 }) {
   const { t } = useTranslation();
   const when = useWhen();
+  const { orders: canDispatch } = useManagerAccess();
   const rows = queueRows(report);
 
   return (
@@ -1000,15 +1017,17 @@ function QueueCard({
                   ) : (
                     <span />
                   )}
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-8 shrink-0 gap-1.5"
-                    onClick={() => onAssign(o)}
-                  >
-                    <UserPlus className="size-3.5" />
-                    {t(`${D}.queue.give`)}
-                  </Button>
+                  {canDispatch ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-8 shrink-0 gap-1.5"
+                      onClick={() => onAssign(o)}
+                    >
+                      <UserPlus className="size-3.5" />
+                      {t(`${D}.queue.give`)}
+                    </Button>
+                  ) : null}
                 </div>
               </li>
             );

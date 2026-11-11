@@ -75,6 +75,10 @@ export class Customer extends BaseTenantEntity {
   @Column({ name: 'location_unverified_by_id', type: 'uuid', nullable: true })
   locationUnverifiedById: string | null;
 
+  /** Nuqta manbasi (`pin-source.util.ts`); `search` — taxminiy, `null` — eski nuqta. */
+  @Column({ name: 'location_source', type: 'varchar', length: 16, nullable: true })
+  locationSource: string | null;
+
   @Column({
     name: 'debt_balance',
     type: 'decimal',

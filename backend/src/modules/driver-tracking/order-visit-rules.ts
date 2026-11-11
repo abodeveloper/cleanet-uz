@@ -192,3 +192,41 @@ export function boardVisit(v: VisitFacts): BoardVisit | null {
   const mismatchM = isVisitMismatch(v) ? Math.round(v.actionDistanceM as number) : null;
   return atCustomerSince || mismatchM != null ? { atCustomerSince, mismatchM } : null;
 }
+
+/**
+ * TASHRIFDAN O'RGANISH — mijoz nuqtasi noto'g'ri bo'lishi mumkin.
+ *
+ * Bitta «joy mos emas» dalil emas: haydovchi do'konga to'xtagan yoki GPS
+ * adashgan bo'lishi mumkin. Lekin BIR NECHTA turli buyurtmada haydovchi
+ * nuqtadan uzoqda, lekin har safar BIR joyda ish qilgan bo'lsa — mijoz
+ * aslida o'sha yerda yashaydi (Veho «learned geocodes» naqshi). Nuqta
+ * AVTOMATIK ko'chirilmaydi: operatorga taklif, u xaritada ko'rib tasdiqlaydi.
+ */
+export const LEARN_MIN_ORDERS = 2;
+/** Shu masofadagi to'xtashlar — bitta joy (kiraverish, hovli). */
+export const LEARN_CLUSTER_M = 100;
+
+export type LearnSample = LatLng & { orderId: string };
+
+/**
+ * `samples` — eng yangisi BIRINCHI, faqat «joy mos emas» tashriflarning
+ * amal paytidagi joyi. Eng yangisi atrofidagi to'plam kamida
+ * `LEARN_MIN_ORDERS` ta TURLI buyurtmadan bo'lsa va uning markazi hozirgi
+ * nuqtadan `VISIT_MISMATCH_M` dan uzoq bo'lsa — taklif.
+ */
+export function learnedSpot(
+  samples: LearnSample[],
+  pin: LatLng,
+): (LatLng & { orders: number }) | null {
+  const anchor = samples[0];
+  if (!anchor) return null;
+  const cluster = samples.filter((s) => distanceM(s, anchor) <= LEARN_CLUSTER_M);
+  const orders = new Set(cluster.map((s) => s.orderId)).size;
+  if (orders < LEARN_MIN_ORDERS) return null;
+  const lat = cluster.reduce((a, s) => a + s.lat, 0) / cluster.length;
+  const lng = cluster.reduce((a, s) => a + s.lng, 0) / cluster.length;
+  const center = { lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6 };
+  // Nuqta allaqachon shu joyda (operator ko'chirgan) — taklif o'zi tushadi.
+  if (distanceM(center, pin) <= VISIT_MISMATCH_M) return null;
+  return { ...center, orders };
+}

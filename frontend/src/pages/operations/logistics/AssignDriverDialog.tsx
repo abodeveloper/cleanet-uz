@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  driverDutyPending,
   driverNow,
   rankDrivers,
   stepLabel,
@@ -21,8 +22,8 @@ import { cn } from "@/lib/utils";
 import { useTranslation } from "@/i18n";
 import { InfoCallout } from "@/components/common";
 import {
+  pinAtLimitKeys,
   suggestionLine,
-  useDispatchSettings,
   useDriverSuggestions,
   type DriverSuggestion,
 } from "@/modules/dispatch";
@@ -76,13 +77,12 @@ export function AssignDriverDialog({
     ? rankDrivers(ref, drivers).filter((c) => !bulk || c.driver.workerId !== bulk.fromId)
     : [];
   const pending = assign.isPending || handOff.isPending;
-  // Tizim tavsiyasi — «Tavsiya» va «Avtomatik» usulda, bitta buyurtma uchun:
-  // reysiga qo'shilsa qancha yo'l, kim kechikadi, ish yuki (`suggestions`).
-  const settings = useDispatchSettings(open);
-  const suggestOn = !!target && !!settings.data && settings.data.mode !== "manual";
+  // Yo‘l ta’siri — usuldan qat’i nazar (qo‘lda ham): pin qarori uchun kerak.
+  const suggestOn = !!target;
   const suggestions = useDriverSuggestions(target?.id ?? null, phase, suggestOn);
   const ranked = suggestOn ? (suggestions.data?.options ?? null) : null;
   const best = ranked?.find((o) => o.best && !o.current) ?? null;
+  const selectedOpt = ranked?.find((o) => o.driverId === driverId) ?? null;
   // Eng mosi oldindan tanlanadi — dispetcher bir bosishda tasdiqlaydi.
   useEffect(() => {
     if (best && !driverId) setDriverId(best.driverId);
@@ -148,6 +148,7 @@ export function AssignDriverDialog({
           ) : null}
           {ranked ? (
             <SuggestionList
+              phase={phase}
               options={ranked}
               hasLocation={suggestions.data?.hasLocation ?? false}
               overdue={suggestions.data?.overdue ?? false}
@@ -203,6 +204,10 @@ export function AssignDriverDialog({
                         <Badge variant="muted" className="text-[10px]">
                           {t(`${L}.assignCurrent`)}
                         </Badge>
+                      ) : driverDutyPending(d) ? (
+                        <Badge variant="outline" className="text-[10px] text-amber-800 dark:text-amber-300">
+                          {t(`${L}.dutyPendingBadge`)}
+                        </Badge>
                       ) : distanceKm != null ? (
                         <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
                           {t(`${L}.assignDistance`, { km: distanceKm.toLocaleString("ru-RU") })}
@@ -215,6 +220,22 @@ export function AssignDriverDialog({
               </div>
             );
           })}
+          {(() => {
+            const picked = drivers.find((d) => d.workerId === driverId);
+            return picked && driverDutyPending(picked) ? (
+              <InfoCallout tone="warning" title={t(`${L}.assignDutyPendingTitle`)}>
+                {t(`${L}.assignDutyPendingHint`)}
+              </InfoCallout>
+            ) : null;
+          })()}
+          {target && selectedOpt?.atLimit && !selectedOpt.current ? (
+            <InfoCallout tone="warning" title={t(pinAtLimitKeys(phase).title)}>
+              {t(pinAtLimitKeys(phase).hint)}
+            </InfoCallout>
+          ) : null}
+          {target && driverId && !(selectedOpt?.atLimit && !selectedOpt.current) ? (
+            <InfoCallout tone="info">{t("dispatch.pin.hint")}</InfoCallout>
+          ) : null}
         </DialogBody>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={close}>
@@ -234,7 +255,7 @@ export function AssignDriverDialog({
                 ? t(`${L}.handOff.submit`, { count: bulk.orders.length })
                 : isReassign
                 ? t(`${L}.reassignSubmit`)
-                : t(`${L}.assignSubmit`)}
+                : t("dispatch.pin.submit")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -247,6 +268,7 @@ export function AssignDriverDialog({
  * kechikadi, qo'lida nechta buyurtma; nomzod emaslar pastda, sababi bilan.
  */
 function SuggestionList({
+  phase,
   options,
   hasLocation,
   overdue,
@@ -255,6 +277,7 @@ function SuggestionList({
   selectedId,
   onSelect,
 }: {
+  phase: "pickup" | "delivery";
   options: DriverSuggestion[];
   hasLocation: boolean;
   overdue: boolean;
@@ -264,6 +287,7 @@ function SuggestionList({
   onSelect: (id: string) => void;
 }) {
   const { t } = useTranslation();
+  const atLimit = pinAtLimitKeys(phase);
   const byId = new Map(drivers.map((d) => [d.workerId, d]));
   const fit = options.filter((o) => !o.skip);
   const rest = options.filter((o) => o.skip);
@@ -289,6 +313,16 @@ function SuggestionList({
             {o.best && !o.current ? (
               <Badge variant="success" className="text-[10px]">
                 {t("dispatch.suggest.best")}
+              </Badge>
+            ) : null}
+            {o.onRoute && !o.current ? (
+              <Badge variant="outline" className="text-[10px]">
+                {t("dispatch.suggest.onRoute")}
+              </Badge>
+            ) : null}
+            {o.atLimit && !o.current ? (
+              <Badge variant="warning" className="text-[10px]">
+                {t(atLimit.title)}
               </Badge>
             ) : null}
             {o.current ? (

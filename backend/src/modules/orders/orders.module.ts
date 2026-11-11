@@ -1,3 +1,8 @@
+import { Company } from '../../entities/company.entity';
+import { OrderLabelService } from './order-label.service';
+import { ItemLabelEvent } from '../../entities/item-label-event.entity';
+import { OrderContractPhoto } from '../../entities/order-contract-photo.entity';
+import { OrderContractService } from './order-contract.service';
 import { DriverTrip } from '../../entities/driver-trip.entity';
 import { DriverTripPause } from '../../entities/driver-trip-pause.entity';
 import { DriverTripService } from './driver-trip.service';
@@ -39,6 +44,9 @@ import { RoutingService } from '../driver-tracking/routing.service';
       OrderItemWasher,
       OrderItemPackager,
       OrderItemWorkLog,
+      ItemLabelEvent,
+      OrderContractPhoto,
+      Company,
       Customer,
       Service,
       User,
@@ -58,6 +66,8 @@ import { RoutingService } from '../driver-tracking/routing.service';
   ],
   controllers: [OrdersController],
   providers: [
+    OrderContractService,
+    OrderLabelService,
     OrdersService,
     DriverTripService,
     DriverRouteService,

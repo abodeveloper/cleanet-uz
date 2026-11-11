@@ -147,6 +147,8 @@ export class User extends BaseTenantEntity {
     order?: string[];
     manual?: boolean;
     basis?: string;
+    vanFull?: boolean;
+    loadDone?: boolean;
   } | null;
 
   /**

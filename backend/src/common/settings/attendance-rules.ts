@@ -58,10 +58,12 @@ export interface AttendanceRules {
    */
   holidays: AttendanceHoliday[];
   /**
-   * «Faqat ishlagan kuni» maoshli xodimga davomat bilan KELGAN kun ham ish
-   * kuni sanalsinmi. Faqat QO'SHADI: ish qayd etilgan kun avvalgidek
-   * sanaladi, davomat hech qachon kunni olib tashlamaydi (kelmagan kun —
-   * rahbar qarori bilan jarima, `payroll.md`). Default `false`.
+   * «Faqat ishlagan kuni» maoshli xodimga davomat bilan KELGAN kun ish
+   * kuni sanalsinmi. Default `false`.
+   * - Sex va maydon xodimi: davomat faqat QO'SHADI (ish yozuvi kuni
+   *   avvalgidek sanaladi).
+   * - OFIS xodimi (`ATTENDANCE_PAID_OFFICE_ROLES`): davomat YAGONA manba —
+   *   tizimdagi amal kun bermaydi (`attendancePaysOfficeFrom`).
    */
   paysWorkDay: boolean;
   /**
@@ -914,16 +916,41 @@ export function isOpenCheckIn(
   );
 }
 
-/** Ishlangan daqiqalar. Ketish belgilanmagan bo'lsa — noma'lum (`null`). */
+/** Kun ichidagi tanaffus: xodim ketib, keyin qaytgan (ISO vaqtlar). */
+export interface AttendanceBreak {
+  from: string;
+  to: string;
+}
+
+/**
+ * Ketgandan shuncha daqiqa ichida qayta «keldim» — xato bosilgan ketish,
+ * bekor qilinadi. Undan keyin — haqiqiy qaytish, oradagi vaqt tanaffus.
+ */
+export const CHECKOUT_UNDO_MINUTES = 15;
+
+export function isCheckoutMistake(checkOutAt: Date, now: Date): boolean {
+  return now.getTime() - checkOutAt.getTime() <= CHECKOUT_UNDO_MINUTES * 60_000;
+}
+
+/**
+ * Ishlangan daqiqalar. Ketish belgilanmagan bo'lsa — noma'lum (`null`).
+ * Tanaffus ayiriladi; vaqt qo'lda tuzatilgach kun tashqarisida qolgani
+ * sanalmaydi.
+ */
 export function workedMinutes(
   checkInAt: Date | null,
   checkOutAt: Date | null,
+  breaks: readonly AttendanceBreak[] = [],
 ): number | null {
   if (!checkInAt || !checkOutAt) return null;
-  return Math.max(
-    0,
-    Math.floor((checkOutAt.getTime() - checkInAt.getTime()) / 60_000),
-  );
+  const start = checkInAt.getTime();
+  const end = checkOutAt.getTime();
+  const away = breaks.reduce((sum, b) => {
+    const from = Math.max(new Date(b.from).getTime(), start);
+    const to = Math.min(new Date(b.to).getTime(), end);
+    return sum + Math.max(0, to - from);
+  }, 0);
+  return Math.max(0, Math.floor((end - start - away) / 60_000));
 }
 
 export type KioskStep =
@@ -1002,4 +1029,41 @@ export function kioskConfirmDirection(
 ): 'in' | 'out' | null {
   if (step.action !== 'repeat') return step.action;
   return step.direction === 'in' && requested === 'out' ? 'out' : null;
+}
+
+/**
+ * Ofis lavozimlari — ishi o'lchanmaydi (yuvish/yetkazish yozuvi yo'q), ya'ni
+ * «ishlagan kun» ni faqat kelgani aytadi. Rahbar davomatdan ozod.
+ */
+export const ATTENDANCE_PAID_OFFICE_ROLES: readonly UserRole[] = [
+  UserRole.OPERATOR,
+  UserRole.MANAGER,
+  UserRole.CASHIER,
+];
+
+/**
+ * Ofis xodimining «faqat ishlagan kuni» maoshida qaysi kundan boshlab ish
+ * kuni FAQAT davomatdan olinadi (`YYYY-MM-DD`, Toshkent), aks holda `null` —
+ * tizimdagi amal (buyurtma jurnali, to'lov, xarajat…) ishlatiladi.
+ *
+ * Nega: amal kelganini isbotlamaydi — uydan bitta to'lovni tasdiqlagan
+ * odam butun kunlik haq olardi, kelib tizimga tegmagan kun esa yo'qolardi.
+ * Davomat ikkala xatoni ham yopadi. Belgilamasdan ishlagan kun YO'QOLMAYDI:
+ * rahbar «Bugun» dagi «Belgilamasdan ishlagan» dan kelgan vaqtini kiritadi.
+ *
+ * Zaxira (amal) qoladi: davomat o'chiq yoki «Ish haqi» o'chirgichi o'chiq,
+ * xodim davomatdan ozod, sanoq hali boshlanmagan kunlar.
+ */
+export function attendancePaysOfficeFrom(input: {
+  enabled: boolean;
+  enabledAt: Date | null;
+  rules: AttendanceRules;
+  role: UserRole | string;
+  schedule?: AttendanceUserSchedule | null;
+}): string | null {
+  const { enabled, enabledAt, rules, role, schedule } = input;
+  if (!enabled || !enabledAt || !rules.paysWorkDay) return null;
+  if (!ATTENDANCE_PAID_OFFICE_ROLES.includes(role as UserRole)) return null;
+  if (!isAttendanceTracked(role, schedule)) return null;
+  return trackingStartDate(enabledAt, rules);
 }

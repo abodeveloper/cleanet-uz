@@ -38,7 +38,12 @@ import {
   FormTextarea,
 } from "@/components/forms";
 import { Form } from "@/components/ui/form";
-import { leadDaysFor, promiseLeadDays } from "@/modules/orders/utils/promise-preview";
+import {
+  countsWorkingDays,
+  isPromiseDayOff,
+  leadDaysFor,
+  promiseLeadDays,
+} from "@/modules/orders/utils/promise-preview";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { PageHeader, LoadingState, InfoCallout } from "@/components/common";
@@ -55,6 +60,7 @@ import { cn } from "@/lib/utils";
 import { formatPhoneOrDash } from "@/lib/phone";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { customersApi } from "@/modules/customers/api/customers.api";
+import { formPinSource } from "@/modules/customers/pin-source";
 import {
   DEFAULT_OPERATOR_CALL_VALUES,
   operatorCallSchema,
@@ -228,6 +234,11 @@ export function CreateOrderPage() {
       }),
     [orderType, fulfillmentMode, formData?.promiseRules],
   );
+  /** «3 ish kuni» — sex kalendari kiritilgan bo'lsa (`work-calendar.ts`). */
+  const workingDays = countsWorkingDays(formData?.promiseRules);
+  const manualPromiseValue = useWatch({ control: form.control, name: "promisedAt" });
+  const manualPromiseDayOff =
+    manualPromise && isPromiseDayOff(manualPromiseValue, formData?.promiseRules);
   /** Tur kartalaridagi hint — sozlamadagi kun soni. */
   const orderTypeLeadDays = useMemo(() => {
     const rules = formData?.promiseRules;
@@ -268,6 +279,7 @@ export function CreateOrderPage() {
     form.setValue("addressDetails", "");
     form.setValue("locationLat", undefined);
     form.setValue("locationLng", undefined);
+    form.setValue("locationSource", undefined);
     form.setValue("segment", DEFAULT_OPERATOR_CALL_VALUES.segment);
     form.setValue("source", DEFAULT_OPERATOR_CALL_VALUES.source);
     form.setValue("sourceNote", "");
@@ -294,6 +306,10 @@ export function CreateOrderPage() {
       form.setValue("addressDetails", customer.addressDetails ?? "");
       form.setValue("locationLat", lat ?? undefined);
       form.setValue("locationLng", lng ?? undefined);
+      form.setValue(
+        "locationSource",
+        lat != null ? formPinSource(customer.locationSource) : undefined,
+      );
       form.setValue(
         "segment",
         customer.segment as OperatorCallFormData["segment"],
@@ -726,7 +742,7 @@ export function CreateOrderPage() {
                                   ? t(option.hintKey)
                                   : typeDays === 0
                                     ? t("createOrder.fields.orderTypeLeadSameDay")
-                                    : t("createOrder.fields.orderTypeLeadDays", {
+                                    : t(workingDays ? "createOrder.fields.orderTypeLeadWorkDays" : "createOrder.fields.orderTypeLeadDays", {
                                         days: typeDays,
                                       });
                               return (
@@ -867,7 +883,9 @@ export function CreateOrderPage() {
                                   : t(
                                       leadDays === 0
                                         ? "createOrder.fields.promiseRuleSameDay"
-                                        : "createOrder.fields.promiseRule",
+                                        : workingDays
+                                          ? "createOrder.fields.promiseRuleWorkDays"
+                                          : "createOrder.fields.promiseRule",
                                       { days: leadDays },
                                     )}
                               </p>
@@ -911,6 +929,11 @@ export function CreateOrderPage() {
                                 : "createOrder.fields.promisedAtManualHint",
                             )}
                           />
+                        ) : null}
+                        {manualPromiseDayOff ? (
+                          <InfoCallout tone="warning">
+                            {t("createOrder.fields.promisedAtDayOff")}
+                          </InfoCallout>
                         ) : null}
                       </>
                     )}

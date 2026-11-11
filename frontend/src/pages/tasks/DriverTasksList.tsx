@@ -38,7 +38,6 @@ import { useTranslation } from '@/i18n';
 import { formatDateValue } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import { DriverTaskCard } from './TaskCards';
-import { DriverStopCompact } from './DriverStopCompact';
 import { RoutePlanHeader } from './RoutePlanHeader';
 
 const URGENCY_FILTERS = ['all', 'overdue', 'today', 'upcoming'] as const;
@@ -384,27 +383,24 @@ function DeliveryRouteSortableList({
               <div>
                 {/* Odatda: reysda «Keyingi» (birinchi) ochiq, qolgani va reysdan
                   tashqaridagilar yig'ilgan; bosilgani teskari. */}
-                {(inRoute ? list.length === 1 || index === 0 : false) === toggled.has(task.id) ? (
-                  <DriverStopCompact
-                    task={task}
-                    phase={phase}
-                    routeIndex={index}
-                    routeTotal={list.length}
-                    routeEstimate={inRoute ? estimateById.get(task.id) : undefined}
-                    onExpand={() => toggle(task.id)}
-                    outsideRoute={!inRoute}
-                  />
-                ) : (
-                  <DriverTaskCard
-                    task={task}
-                    phase={phase}
-                    stage={stage}
-                    routeIndex={inRoute ? index : undefined}
-                    routeTotal={inRoute ? list.length : undefined}
-                    routeEstimate={inRoute ? estimateById.get(task.id) : undefined}
-                    onCollapse={!inRoute || list.length > 1 ? () => toggle(task.id) : undefined}
-                  />
-                )}
+                <DriverTaskCard
+                  task={task}
+                  phase={phase}
+                  stage={stage}
+                  routeIndex={inRoute ? index : undefined}
+                  routeTotal={inRoute ? list.length : undefined}
+                  routeEstimate={inRoute ? estimateById.get(task.id) : undefined}
+                  expanded={
+                    (inRoute ? list.length === 1 || index === 0 : false) !==
+                    toggled.has(task.id)
+                  }
+                  onToggleExpand={
+                    !inRoute || list.length > 1
+                      ? () => toggle(task.id)
+                      : undefined
+                  }
+                  outsideRoute={!inRoute}
+                />
               </div>
             </div>
             ))}
