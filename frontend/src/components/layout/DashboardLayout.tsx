@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useWebDriverTracking } from '@/modules/driver-tracking/hooks/useWebDriverTracking';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Menu,
@@ -394,6 +395,8 @@ export function DashboardLayout() {
 
   // Real vaqt bildirishnoma oqimini (SSE) ochamiz — butun ilova bo'ylab bitta ulanish.
   useRealtimeStream();
+  // Haydovchi yo'lda va trackerli mashinada bo'lmasa — joy brauzerdan (sahifa ochiq paytda).
+  useWebDriverTracking();
 
   const mobileTabs = navItems
     .filter((i): i is NavItem => !isNavGroup(i))

@@ -4936,6 +4936,17 @@ masofa — noaniq nuqta va mumkin bo'lmagan sakrash km'ga qo'shilmaydi).
 Jadval `driver_location_points` (faqat qo'shiladi), 30 kun saqlanadi
 (`purgeExpired`, har kecha).
 
+**Web — brauzerdan, sahifa OCHIQ paytda** (`useWebDriverTracking`, `DashboardLayout`
+da; qoidalar sof — `modules/driver-tracking/utils/web-track.ts`). Tracker yo'q va mobil
+ilova o'rnatilmagan korxonada ham dispetcher haydovchini xaritada ko'rsin: o'sha
+`GET /driver-tracking/me` (45 s), `track` bo'lsa `watchPosition`, nuqta 30 s yoki 50 m
+da, navbat 30 s da `POST /driver-tracking/points` ga `source: 'web'` bilan (navbat
+≤ 200, internet yo'q bo'lsa qoladi). Ruxsat berilmasa jim. Fon kuzatuvi EMAS — sahifa
+yopilsa yoki ekran o'chsa to'xtaydi, shuning uchun nuqta manbasi yoziladi
+(`driver_location_points.source`, migratsiya `1793200000000`) va BRAUZER jimligi «signal
+yo'q» bermaydi (`lastSeenSource !== 'web'`, `logistics-rules.ts`) — u nosozlik emas.
+Guard: `utils/web-track.spec.ts`, `operations/logistics-rules.spec.ts`.
+
 **Mobil** (`features/tracking`): `expo-task-manager` fon vazifasi
 (`defineTask` modul darajasida, `_layout.tsx` import qiladi), navbat
 AsyncStorage'da (internetsiz yig'iladi), fondagi ruxsatdan OLDIN izoh oynasi.

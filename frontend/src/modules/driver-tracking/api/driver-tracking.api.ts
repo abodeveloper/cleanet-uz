@@ -54,9 +54,10 @@ export const driverTrackingApi = {
   status: () => api.get<DriverTrackStatus>('/driver-tracking/me').then((r) => r.data),
 
   /** Mobil: yig'ilgan nuqtalar. Server yo'lda bo'lmasa yozmaydi. */
-  sendPoints: (points: TrackPointInput[]) =>
+  /** `source: 'web'` — brauzerdan (sahifa ochiq paytda); mobil ilova yubormaydi. */
+  sendPoints: (points: TrackPointInput[], source?: 'web') =>
     api
-      .post<{ track: boolean; saved: number }>('/driver-tracking/points', { points })
+      .post<{ track: boolean; saved: number }>('/driver-tracking/points', source ? { points, source } : { points })
       .then((r) => r.data),
 
   vehicles: () => api.get<Vehicle[]>('/vehicles').then((r) => r.data),

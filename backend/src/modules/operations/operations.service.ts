@@ -453,7 +453,12 @@ export class OperationsService {
       const car = shift?.vehicle;
       const candidates = [
         phone
-          ? { lat: phone.lat, lng: phone.lng, at: phone.recordedAt, source: 'phone' as const }
+          ? {
+              lat: phone.lat,
+              lng: phone.lng,
+              at: phone.recordedAt,
+              source: phone.source === 'web' ? ('web' as const) : ('phone' as const),
+            }
           : null,
         car?.lastFixAt && car.lastLat != null && car.lastLng != null && car.lastFixAt >= dayStart
           ? { lat: car.lastLat, lng: car.lastLng, at: car.lastFixAt, source: 'vehicle' as const }
@@ -635,6 +640,7 @@ export class OperationsService {
         away: d.away,
         onDuty: isOnDuty({ presence: d.presence, source: d.presenceSource ?? null }),
         lastSeenAt: d.location ? new Date(d.location.at) : null,
+        lastSeenSource: d.location?.source ?? null,
         paused: pauses.get(d.workerId)?.status === 'active',
         pauseOverrun:
           pauses.get(d.workerId)?.status === 'overrun' ? pauses.get(d.workerId)! : null,

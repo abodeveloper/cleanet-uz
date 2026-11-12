@@ -152,7 +152,7 @@ export type LogisticsDriver = {
     lat: number;
     lng: number;
     at: string;
-    source: 'phone' | 'vehicle';
+    source: 'phone' | 'web' | 'vehicle';
   } | null;
   /** Bugun olib kelgan / yetkazgan buyurtmalari. */
   doneToday: number;

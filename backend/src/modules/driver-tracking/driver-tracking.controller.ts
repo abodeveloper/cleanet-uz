@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsNumber, IsOptional, IsString, Matches, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsNumber, IsOptional, IsString, Matches, ValidateNested, IsIn } from 'class-validator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums';
@@ -36,6 +36,11 @@ class TrackBatchDto {
   @ValidateNested({ each: true })
   @Type(() => TrackPointDto)
   points: TrackPointDto[];
+
+  /** `web` — brauzerdan (sahifa ochiq paytda); yuborilmasa mobil ilova. */
+  @IsOptional()
+  @IsIn(['web'])
+  source?: 'web';
 }
 
 /** «Yetib keldim» — telefon o'z joyini ham yuboradi (tracker bo'lmasa dalil). */
@@ -109,7 +114,7 @@ export class DriverTrackingController {
   @Roles(UserRole.DRIVER)
   @ApiOperation({ summary: 'Telefon: joy nuqtalarini yuborish (faqat yo‘lda yoziladi)' })
   ingest(@CurrentUser() user: AuthUser, @Body() dto: TrackBatchDto) {
-    return this.tracking.ingest(user.userId, dto.points);
+    return this.tracking.ingest(user.userId, dto.points, dto.source ?? null);
   }
 
   @Get('live')

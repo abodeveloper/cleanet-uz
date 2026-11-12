@@ -48,6 +48,13 @@ export class DriverLocationPoint {
   @Column({ type: 'real', nullable: true })
   speed: number | null;
 
+  /**
+   * Manba: `web` — brauzer (haydovchi sahifasi ochiq paytda; sahifa yopilsa
+   * tabiiy uziladi), bo'sh — mobil ilova (fonda ham yuboradi).
+   */
+  @Column({ type: 'varchar', length: 8, nullable: true })
+  source: 'web' | null;
+
   /** Telefonda olingan payt — internet uzilsa nuqtalar keyin keladi. */
   @Column({ name: 'recorded_at', type: 'timestamptz' })
   recordedAt: Date;

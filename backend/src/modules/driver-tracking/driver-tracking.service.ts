@@ -60,7 +60,7 @@ export class DriverTrackingService {
   }
 
   /** Telefondan kelgan nuqtalar. Yo'lda bo'lmasa yozilmaydi (shaxsiy vaqt). */
-  async ingest(userId: string, raw: RawTrackPoint[]) {
+  async ingest(userId: string, raw: RawTrackPoint[], source: 'web' | null = null) {
     const companyId = this.tenant.requireCompanyId();
     const points = sanitizeTrackPoints(raw, new Date());
     // Joyni mashina trackeri bersa telefon nuqtalari yozilmaydi — bitta odam,
@@ -85,7 +85,7 @@ export class DriverTrackingService {
     if (!accepted) return { track: false, saved: 0 };
 
     await this.pointRepo.insert(
-      points.map((p) => ({ ...p, companyId, userId })),
+      points.map((p) => ({ ...p, companyId, userId, source })),
     );
     return { track: onRoad, saved: points.length };
   }

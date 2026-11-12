@@ -465,6 +465,24 @@ describe("logisticsAttention — amal ro'yxati", () => {
     expect(item).toMatchObject({ minutes: 40, plannedMinutes: 15, pauseReason: 'fuel' });
   });
 
+  it('brauzer manbasining jimligi «signal yo‘q» emas — sahifa yopilgan', () => {
+    const onRoad = [order(7, { step: 'en_route', since: ago(10) })];
+    const web = logisticsAttention({
+      now,
+      limits,
+      queue: [],
+      drivers: [driver({ lastSeenAt: ago(40), lastSeenSource: 'web', orders: onRoad })],
+    });
+    expect(web.map((x) => x.kind)).toEqual([]);
+    const app = logisticsAttention({
+      now,
+      limits,
+      queue: [],
+      drivers: [driver({ lastSeenAt: ago(40), lastSeenSource: 'phone', orders: onRoad })],
+    });
+    expect(app.map((x) => x.kind)).toEqual(['signal_lost']);
+  });
+
   it('faqat sexga topshirilgan buyurtma bo‘lsa «signal yo‘q» emas — kuzatuv to‘xtagan', () => {
     const r = logisticsAttention({
       now,

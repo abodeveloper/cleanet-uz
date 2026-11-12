@@ -428,6 +428,8 @@ export function logisticsAttention(input: {
     onDuty?: boolean;
     /** Oxirgi joy (telefon yoki tracker), bugun. Yo'q — kuzatilmaydi. */
     lastSeenAt: Date | null;
+    /** Oxirgi joy manbasi; `web` (brauzer) jimligi «signal yo'q» emas. */
+    lastSeenSource?: 'phone' | 'web' | 'vehicle' | null;
     /**
      * Safarda TO'XTASH (yoqilg'i, tushlik …) — haydovchi sababini aytgan,
      * shuning uchun «yetib bormadi» va «signal yo'q» chiqmaydi
@@ -609,7 +611,15 @@ export function logisticsAttention(input: {
       isTracked({ phase: o.phase, step: o.step } as DriverTaskStep),
     );
     const silent = mins(d.lastSeenAt);
-    if (onRoad && !d.paused && d.lastSeenAt && silent >= input.limits.signalMinutes) {
+    // Brauzer manbasi (`web`) sahifa yopilsa yoki ekran o'chsa TABIIY uziladi —
+    // bu nosozlik emas, «signal yo'q» faqat ilova va tracker uchun.
+    if (
+      onRoad &&
+      !d.paused &&
+      d.lastSeenAt &&
+      d.lastSeenSource !== 'web' &&
+      silent >= input.limits.signalMinutes
+    ) {
       out.push({
         kind: 'signal_lost',
         severity: 'warn',
