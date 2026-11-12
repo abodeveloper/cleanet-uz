@@ -278,7 +278,7 @@ export type RouteDay = 'today' | 'tomorrow' | 'later' | 'unscheduled';
  */
 export const ROUTE_DAY_START_MINUTES = 4 * 60;
 
-function routeDayKey(at: Date): string {
+export function routeDayKey(at: Date): string {
   return businessDayKeyOf(new Date(at.getTime() - ROUTE_DAY_START_MINUTES * 60_000));
 }
 

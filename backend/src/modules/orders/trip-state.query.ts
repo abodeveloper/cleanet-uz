@@ -1,5 +1,5 @@
 import type { EntityManager } from 'typeorm';
-import { businessDayKeyOf } from '../../common/utils/business-time.util';
+import { routeDayKey } from '../../common/utils/time-window.util';
 import {
   isTripOpenToday,
   PAUSE_MOVE_SPEED_MS,
@@ -78,7 +78,7 @@ export async function loadOrInferTripState(
       ORDER BY ended_at DESC LIMIT 1`,
     [companyId, driverId],
   );
-  if (closed[0] && businessDayKeyOf(new Date(closed[0].ended_at)) === businessDayKeyOf(now)) {
+  if (closed[0] && routeDayKey(new Date(closed[0].ended_at)) === routeDayKey(now)) {
     return null;
   }
   const rows: { n: string; first: Date | null }[] = await manager.query(

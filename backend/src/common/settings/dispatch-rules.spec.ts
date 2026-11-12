@@ -7,6 +7,8 @@ import {
   leftAtWorkshop,
   loadingBatch,
   rebalanceWorth,
+  reclaimDue,
+  sweepOrder,
   handBackBlock,
   isDispatchHour,
   dispatchScore,
@@ -182,7 +184,7 @@ describe('taqsimlash kuni', () => {
   });
 
   it('ish tartibi: shoshilinch → tezkor → chegara', () => {
-    const base = { leg: 'pickup' as const, customerName: null, lat: null, lng: null, driverId: null, source: null, free: true };
+    const base = { leg: 'pickup' as const, customerName: null, lat: null, lng: null, driverId: null, source: null, free: true, block: null, checkedAt: null };
     const list = sortForDispatch([
       { ...base, id: '1', orderNumber: 1, isUrgent: false, orderType: 'standard', window: { at: tsh('2026-10-29T11:00:00'), end: null, kind: 'exact' } },
       { ...base, id: '2', orderNumber: 2, isUrgent: false, orderType: 'express', window: { at: tsh('2026-10-29T16:00:00'), end: null, kind: 'exact' } },
@@ -443,5 +445,63 @@ describe('bajarilmadi — mijoz topilmadi', () => {
     expect(block).not.toMatch(/workLog|WorkLog|Payroll/);
     const query = readFileSync(join(__dirname, '../../modules/orders/order-query.service.ts'), 'utf8');
     expect(query).toContain("order.visitFailedAt IS NULL");
+  });
+});
+
+describe('taxminiy yo‘l bilan tizim bermaydi', () => {
+  it('yo‘l xizmati javob bermagan bo‘lsa — no_route, aniq hisoblisi bo‘lsa o‘sha', () => {
+    expect(pickDriver([opt({ driverId: 'a', approx: true })], true)).toEqual({ block: 'no_route' });
+    expect(
+      pickDriver([opt({ driverId: 'a', approx: true, extraMinutes: 1 }), opt({ driverId: 'b' })], true),
+    ).toEqual({ driverId: 'b' });
+  });
+
+  it('kechikish taxminiylikdan ustun sabab', () => {
+    expect(pickDriver([opt({ driverId: 'a', approx: true, newLate: 1 })], true)).toEqual({ block: 'late' });
+  });
+});
+
+describe('tik navbati', () => {
+  const at = (m: number) => new Date(Date.UTC(2026, 10, 12, 5, m));
+  it('tekshirilmaganlar avval, bera olinmaganlar eng eski tekshiruvdan', () => {
+    const pool = [
+      { id: 'b1', block: 'late', checkedAt: at(10) },
+      { id: 'f1', block: null, checkedAt: null },
+      { id: 'b2', block: 'no_location', checkedAt: at(5) },
+      { id: 'f2', block: null, checkedAt: at(1) },
+    ];
+    expect(sweepOrder(pool).map((c) => c.id)).toEqual(['f1', 'f2', 'b2', 'b1']);
+  });
+
+  it('bloklangan 20 ta buyurtma yangi buyurtmani to‘smaydi', () => {
+    const pool = [
+      ...Array.from({ length: 20 }, (_, i) => ({ id: `b${i}`, block: 'no_location', checkedAt: at(i) })),
+      { id: 'new', block: null, checkedAt: null },
+    ];
+    expect(sweepOrder(pool)[0].id).toBe('new');
+  });
+});
+
+describe('ishda yo‘q haydovchidan qaytarib olish', () => {
+  const now = new Date('2026-11-12T05:30:00Z');
+  const before = new Date('2026-11-12T06:00:00Z');
+  const after = new Date('2026-11-12T05:00:00Z');
+  const base = { left: false, onDuty: false, source: 'auto' as const, fixedHours: true, now, absentFrom: after };
+
+  it('ketgan — har doim; ishda — hech qachon', () => {
+    expect(reclaimDue({ ...base, left: true, onDuty: true })).toBe(true);
+    expect(reclaimDue({ ...base, onDuty: true })).toBe(false);
+  });
+
+  it('o‘z ish boshlanishidan kutish vaqti o‘tmaguncha olinmaydi', () => {
+    expect(reclaimDue({ ...base, absentFrom: before })).toBe(false);
+    expect(reclaimDue(base)).toBe(true);
+  });
+
+  it('vaqtini o‘zi tanlaydigan haydovchi O‘ZI olgani olinmaydi, tizim bergani olinadi', () => {
+    expect(reclaimDue({ ...base, source: 'claim', fixedHours: false })).toBe(false);
+    expect(reclaimDue({ ...base, source: 'auto', fixedHours: false })).toBe(true);
+    expect(reclaimDue({ ...base, source: 'claim', fixedHours: true })).toBe(true);
+    expect(reclaimDue({ ...base, source: 'claim', fixedHours: false, left: true })).toBe(true);
   });
 });

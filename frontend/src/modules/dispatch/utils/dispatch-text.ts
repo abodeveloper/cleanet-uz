@@ -24,7 +24,7 @@ export function suggestionLine(
     parts.push(
       s.extraKm < 0.5
         ? t('dispatch.suggest.onTheWay')
-        : t('dispatch.suggest.extraKm', { km: km(s.extraKm) }),
+        : t('dispatch.suggest.extraKm', { km: `${s.approx ? '≈' : ''}${km(s.extraKm)}` }),
     );
     parts.push(
       s.newLate > 0

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type DragEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Banknote,
@@ -85,6 +85,8 @@ const HELD_PARAMS = { phase: 'delivery', stage: 'assigned', limit: 100 };
  * kartalar — tur tablaridagi o'sha kartalar, ustida tur belgisi.
  */
 export function DriverRouteView({ view }: { view: 'current' | 'next' | 'plan' }) {
+  // «Reja» sahifasining o'zida «… Reja da» deb yo'llamaymiz.
+  const onPlanPage = useLocation().pathname.startsWith('/tasks/plan');
   const isCurrent = view === 'current';
   const { t, locale } = useTranslation();
   const dutyActive = isDutyActive(useMyDuty().data);
@@ -362,7 +364,9 @@ export function DriverRouteView({ view }: { view: 'current' | 'next' | 'plan' })
       <div className="rounded-xl border border-dashed border-border px-4 py-10 text-center dark:border-white/15">
         <Route className="mx-auto size-6 text-muted-foreground" />
         <p className="mt-2 font-medium">{t('tasks.driver.routeMixedEmpty')}</p>
-        <p className="mt-1 text-sm text-muted-foreground">{t('tasks.driver.routeMixedEmptyHint')}</p>
+        {onPlanPage ? null : (
+          <p className="mt-1 text-sm text-muted-foreground">{t('tasks.driver.routeMixedEmptyHint')}</p>
+        )}
       </div>
     );
     if (view === 'next') return nextEmpty;

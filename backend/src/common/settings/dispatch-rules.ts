@@ -374,6 +374,7 @@ export const DISPATCH_BLOCKS = [
   'near_deadline', // haydovchi qaytardi va vaqt yaqin — dispetcher hal qiladi
   'off_hours', // vaqtdan tashqari — tizim bermaydi, haydovchi yoki dispetcher hal qiladi
   'after_hours', // vaqti kelishilmagan, bugungi borish vaqti tugadi
+  'no_route', // yo'l xizmati javob bermadi — taxminiy masofa bilan berilmaydi
 ] as const;
 export type DispatchBlock = (typeof DISPATCH_BLOCKS)[number];
 
@@ -391,6 +392,11 @@ export interface DriverOption {
   /** Shu buyurtma tufayli YANGI kechikadigan mijozlar (o'zi ham) va daqiqalari. */
   newLate: number;
   newLateMinutes: number;
+  /**
+   * Yo'l xizmati javob bermadi — raqamlar to'g'ri chiziq taxmini. Tavsiyada
+   * «≈» bilan ko'rsatiladi, avtomatik taqsimlash esa bunga tayanib BERMAYDI.
+   */
+  approx?: boolean;
 }
 
 /** Ish yuki — har ochiq buyurtma shuncha «qo'shimcha daqiqa» deb tortiladi. */
@@ -479,11 +485,62 @@ export function pickDriver(
   if (!hasLocation) return { block: 'no_location' };
   const fits = eligible.filter((o) => o.newLate === 0 && o.extraMinutes != null);
   if (fits.length === 0) return { block: 'late' };
+  // Taxminiy yo'l (xizmat javob bermadi) bilan «kechikmaydi» degan hukm
+  // ishonchsiz — tizim o'zi bermaydi, buyurtma dispetcherga qoladi.
+  const sure = fits.filter((o) => !o.approx);
+  if (sure.length === 0) return { block: 'no_route' };
   if (preferOnRoute?.size) {
-    const onRoute = fits.filter((o) => onRoutePickupFit(o, preferOnRoute.has(o.driverId)));
+    const onRoute = sure.filter((o) => onRoutePickupFit(o, preferOnRoute.has(o.driverId)));
     if (onRoute.length) return { driverId: rankDriverOptions(onRoute)[0].driverId };
   }
-  return { driverId: rankDriverOptions(fits)[0].driverId };
+  return { driverId: rankDriverOptions(sure)[0].driverId };
+}
+
+// ===== Tik navbati =====
+
+/**
+ * Bir tikda yo'l hisobi cheklangan (og'ir), shuning uchun navbat TARTIBI
+ * muhim: hali tekshirilmagan buyurtmalar avval (ish tartibida), tizim bera
+ * olmaganlari keyin — eng avval tekshirilgani birinchi. Aks holda berib
+ * bo'lmaydigan (xaritasiz, kechikadigan) buyurtmalar navbat boshini egallab,
+ * ortidagi oddiy buyurtmalar hech qachon ko'rilmasdi.
+ */
+export function sweepOrder<T extends { block: string | null; checkedAt: Date | null }>(
+  pool: T[],
+): T[] {
+  const fresh = pool.filter((c) => !c.block);
+  const blocked = pool
+    .filter((c) => !!c.block)
+    .sort((a, b) => (a.checkedAt?.getTime() ?? 0) - (b.checkedAt?.getTime() ?? 0));
+  return [...fresh, ...blocked];
+}
+
+// ===== Ishda yo'q haydovchidan qaytarib olish =====
+
+/**
+ * Tizim shu buyurtmani haydovchidan navbatga qaytaradimi:
+ * - ishni tugatgan («ketdi») — ha;
+ * - ish kunini boshlagan — yo'q;
+ * - ishi boshlanishidan beri kutish vaqti o'tmagan — yo'q («hali kelmagan»);
+ * - buyurtmani O'ZI olgan va vaqtini o'zi tanlaydigan (faqat buyurtmadan haq
+ *   oladigan) haydovchi — yo'q: u qachon chiqishini o'zi hal qiladi,
+ *   kechiksa taxtada kechikkan buyurtma bo'lib ko'rinadi.
+ * Dispetcher biriktirgani bu yerga kelmaydi (`handBackBlock`).
+ */
+export function reclaimDue(input: {
+  left: boolean;
+  onDuty: boolean;
+  source: AssignSource | null;
+  fixedHours: boolean;
+  now: Date;
+  /** Shu paytdan «kelmadi» sanaladi (ish boshlanishi + kutish). */
+  absentFrom: Date;
+}): boolean {
+  if (input.left) return true;
+  if (input.onDuty) return false;
+  if (input.now.getTime() < input.absentFrom.getTime()) return false;
+  if (input.source === 'claim' && !input.fixedHours) return false;
+  return true;
 }
 
 // ===== Haydovchi yuki — avtomatik taqsimlash chegaralari =====

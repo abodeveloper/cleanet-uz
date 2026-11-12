@@ -39,7 +39,15 @@ export type DriverSkipReason =
   | 'returning'
   | 'not_ready';
 
-export type DispatchBlock = 'no_driver' | 'no_location' | 'late' | 'busy' | 'near_deadline';
+export type DispatchBlock =
+  | 'no_driver'
+  | 'no_location'
+  | 'late'
+  | 'busy'
+  | 'near_deadline'
+  | 'off_hours'
+  | 'after_hours'
+  | 'no_route';
 
 export interface DriverSuggestion {
   driverId: string;
@@ -52,6 +60,8 @@ export interface DriverSuggestion {
   extraKm: number | null;
   newLate: number;
   newLateMinutes: number;
+  /** Yo'l xizmati javob bermadi — masofa taxminiy («≈»). */
+  approx?: boolean;
   current: boolean;
   best: boolean;
   /** Olib kelish: yetkazish yo‘liga yaqin (±N daqiqa). */

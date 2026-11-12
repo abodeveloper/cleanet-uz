@@ -14233,6 +14233,7 @@ export const en: TranslationSchema = {
       late: 'Not assigned: late with any driver',
       busy: 'Not assigned: all drivers busy',
       near_deadline: 'A driver returned it and time is short — your call',
+      no_route: 'Not auto-assigned: the routing service is not responding — assign it yourself',
     },
     returnReject: {
       title: 'Keep #{{number}} with the driver?',

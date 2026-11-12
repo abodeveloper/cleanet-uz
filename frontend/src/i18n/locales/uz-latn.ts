@@ -14310,6 +14310,7 @@ export const uzLatn = {
       late: 'Tizim bermadi: kimga bersa ham kechikadi',
       busy: 'Tizim bermadi: hamma haydovchi band',
       near_deadline: 'Haydovchi qaytardi, vaqt yaqin — siz hal qiling',
+      no_route: 'Tizim bermadi: yo‘l xizmati javob bermayapti — o‘zingiz biriktiring',
     },
     returnReject: {
       title: '#{{number}} haydovchida qolsinmi?',

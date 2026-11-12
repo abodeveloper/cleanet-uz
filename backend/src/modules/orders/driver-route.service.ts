@@ -2,8 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { AuthUser } from '../../common/interfaces/auth.interface';
 import { TenantService } from '../../common/services/tenant.service';
-import { businessDayKeyOf } from '../../common/utils/business-time.util';
-import { routeDayOf, windowDeadline } from '../../common/utils/time-window.util';
+import { routeDayKey, routeDayOf, windowDeadline } from '../../common/utils/time-window.util';
 import { User } from '../../entities/user.entity';
 import { findActiveStopRow } from './active-stop.query';
 import { loadOrInferTripState, vanCargoCount, vanPickupCount } from './trip-state.query';
@@ -367,7 +366,7 @@ export class DriverRouteService {
       ? (raw!.mode as DriverRouteMode)
       : DEFAULT_DRIVER_ROUTE_MODE;
     // Navbat faqat O'SHA kuni amal qiladi — ertalab yangi reys.
-    const today = businessDayKeyOf(new Date());
+    const today = routeDayKey(new Date());
     const fresh = raw?.day === today;
     return {
       mode,
@@ -381,7 +380,7 @@ export class DriverRouteService {
 
   private async savePref(userId: string, patch: Partial<RoutePref>) {
     const cur = await this.loadPref(userId);
-    const next = { ...cur, ...patch, day: businessDayKeyOf(new Date()) };
+    const next = { ...cur, ...patch, day: routeDayKey(new Date()) };
     await this.dataSource.getRepository(User).update({ id: userId }, { driverRoute: next });
   }
 }

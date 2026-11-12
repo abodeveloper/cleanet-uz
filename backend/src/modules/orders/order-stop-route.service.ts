@@ -383,18 +383,23 @@ export class OrderStopRouteService {
     driverId: string,
     stops: RouteStopInput[],
     routeMode: DriverRouteMode,
-  ): Promise<{ km: number; drive: number; late: string[]; lateMin: number }> {
+  ): Promise<{ km: number; drive: number; late: string[]; lateMin: number; approx: boolean }> {
     const ctx = await this.prepare(companyId, driverId, stops, 'mixed');
-    if (ctx.withPin.length === 0) return { km: 0, drive: 0, late: [], lateMin: 0 };
+    if (ctx.withPin.length === 0) return { km: 0, drive: 0, late: [], lateMin: 0, approx: false };
     const best = bestRoute(ctx, routeMode);
     const sim = simulateRoute(ctx.cost, ctx.startCost, ctx.windows, best.order, ctx.svc);
     // HAYDASH vaqti (kutish va turishsiz): reys tugashi bilan solishtirilsa
     // bo'sh haydovchi kechki buyurtmani «kutish» uchun hech qachon olmasdi.
     let drive = 0;
+    // Yoqilgan yo'l xizmati javob bermay, masofa to'g'ri chiziqdan olindi.
+    let approx = false;
     best.order.forEach((s, k) => {
       drive += k === 0 ? (ctx.startCost?.[s] ?? 0) : (ctx.cost[best.order[k - 1]]?.[s] ?? 0);
+      const leg = k === 0 ? ctx.startLegs?.[0]?.[s] : ctx.legs[best.order[k - 1]]?.[s];
+      approx ||= leg?.approx === true;
     });
     return {
+      approx: approx && this.routing.enabled,
       km: Math.round(orderKm(ctx, best.order) * 10) / 10,
       drive: Math.round(drive),
       late: sim.late.map((i) => ctx.withPin[i].id),

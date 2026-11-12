@@ -43,6 +43,15 @@ export class RoutingService {
     return (v || DEFAULT_URL).replace(/\/$/, '');
   }
 
+  /**
+   * Yo'l xizmati YOQILGAN (sozlamada o'chirilmagan). Yoqilgan xizmat javob
+   * bermay taxminga tushsa — bu nosozlik, avtomatik qaror unga tayanmaydi;
+   * ataylab o'chirilgan bo'lsa taxmin — kutilgan ish tartibi.
+   */
+  get enabled(): boolean {
+    return this.url != null;
+  }
+
   /** [manba][manzil]; yo'l topilmasa ham taxmin qaytadi (hech qachon bo'sh emas). */
   async matrix(sources: LatLng[], dests: LatLng[]): Promise<RouteLeg[][]> {
     const now = Date.now();

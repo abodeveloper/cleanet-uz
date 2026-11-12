@@ -2539,6 +2539,19 @@ poygasi edi, xabar BARCHA haydovchilarga ketardi, yetkazish navbati esa jim.
   `near_deadline` — haydovchi qaytargan va vaqt bir soatdan kam qolgan:
   jim qayta berilmaydi). Berilganda dispetcherlik bildirishnomasi o'sha
   («Tayinlagan: Tizim (avtomatik taqsimlash)»).
+  **Tik qoidalari (2026-11-12, sof — `dispatch-rules.ts`, int-test
+  `dispatch/order-dispatch.int.spec.ts`):** navbat `sweepOrder` bilan —
+  tekshirilmaganlar avval, bera olinmaganlar eng eski tekshiruvdan (15 talik
+  chegara faqat yo'l hisobiga; ilgari berib bo'lmaydigan 15 ta buyurtma
+  ortidagilarni abadiy to'sardi). Yoqilgan yo'l xizmati javob bermay masofa
+  taxminiy chiqsa tizim BERMAYDI — `no_route` (`routeCost().approx`,
+  `RoutingService.enabled`; `ROUTING_URL=off` da taxmin — kutilgan tartib),
+  tavsiyada km oldida «≈». Qaytarib olish `reclaimDue`: «kelmadi» har
+  haydovchining O'Z ish boshlanishidan (`driverWorkStartMinute`, taxta bilan
+  bir xil), vaqtini o'zi tanlaydigan haydovchining O'ZI olgani (`claim`)
+  faqat u ishni tugatganda qaytadi (foydalanuvchi bilan kelishilgan).
+  Haydovchi ishidagi «bugun» (bajargani, «mashina to'la», reys navbati,
+  yopilgan safar) 04:00 dan — `routeDayKey` / `dutyDayStart`.
 - **Menyu: «Ish jarayoni» — gilam SEX ichida, «Logistika» — gilam sex bilan mijoz orasida**
   (2026-11-02, foydalanuvchi bilan kelishilgan). «Ish jarayoni»: Yuvish, Qadoqlash, Ombor.
   «Logistika» (`logisticsNavGroup`, huquq bo'yicha quriladi — qabul huquqi bor yuvuvchida ham
