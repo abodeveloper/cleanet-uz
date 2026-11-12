@@ -2206,10 +2206,7 @@ qoldirib buzuq oraliq berardi; tozalanadigan joyda uchalasi ham.
   foydalanuvchi bilan kelishilgan; eski Olib kelish/Yetkazish va ichidagi 10
   ta bosqich tabi olib tashlangan: haydovchi «qaysi bosqich?» emas, «hozir
   nima qilaman?» deb o'ylaydi). Menyu: Bosh sahifa (kun xulosasi, ALOHIDA,
-  aralashmaydi), «Hozir» (`/tasks`, `DriverNowView`: tepada to'rt raqam — mashinada,
-  qolgan manzil, kechikayotgan, qo'ldagi pul — va UCH tab: «Hozirgi ish»,
-  «Mashinamda», «Keyingi manzillar»; bitta uzun sahifa «qorishib ketyapti» deb
-  rad etilgan) va «Reja»
+  aralashmaydi), «Hozir» (`/tasks`, `DriverNowView`) va «Reja»
   (`/tasks/plan`, `DriverPlanPage`, mobil tab `plan`: Bugun, Ertaga, Keyinroq,
   Vaqtsiz, Navbat, Xarita). Boshqa haydovchilar — faqat SON
   (`otherDriversToday`), mijoz va pul ma'lumoti berilmaydi. Tarix —
@@ -2219,6 +2216,25 @@ qoldirib buzuq oraliq berardi; tozalanadigan joyda uchalasi ham.
   qildim» ularda. Mashinada topshiriladigan gilam bo'lsa ham reysda SEX
   to'xtashi chiqadi («Sex — 1 ta topshirish, 2 ta olish»), tugma shu yerda.
   Guard: `modules/orders/utils/driver-now.spec.ts`.
+  **«Hozir» — BITTA savol: hozir nima qilaman (2026-11-12, kelishilgan;
+  avvalgi «to'rt raqam + besh bosqichli chiziq + uch tab» varianti bekor —
+  telefonda «Yetib keldim» 1286 px da, ekrandan tashqarida edi).** Tepada
+  `DriverWorkBar` — ish kuni, yo'l holati va mashina BITTA ixcham qatorda,
+  «Oxirgi buyurtmalar», «Ishni tugatish», «To'xtash», «Sexga qaytaman» va
+  mashina «⋯» ortida (ochilsa to'liq panel + «Yig'ish»). To'liq panel O'ZI
+  ochiq turadi, amal kutilganda: ish boshlanmagan, to'xtashda, sexga
+  qaytyapti, mashina so'rovi, kechadan mashinada gilam. Ostida
+  `DriverRouteView view="work"`: hozirgi ish (yoki reysning birinchisi)
+  asosiy tugmasi bilan birinchi ekranda, «Keyin — bugungi reys (N)», so'ng
+  «Bugun olib kelinadi». «Mashinamda» — tab emas, pastda ochiladigan qator.
+  Haydovchi matnlarida «safar» yo'q («Yo'ldasiz», «keyingi reys»).
+  **Bosh sahifa QOLADI** (foydalanuvchi talabi), lekin «Hozir» ni
+  takrorlamaydi: holat jumlasi + «Ishga o'tish», «Bajarildi» / «Qoldi»
+  (`driverTodayKeys` — «Hozir» bilan bir manba), haq, va faqat BOR muammo
+  (topshirilmagan pul, kechikkan yetkazish, kechadan mashinada gilam).
+  «Reja → Navbat» da muddat chiplari yo'q (`DriverTasksList hideUrgency`).
+  Bosqich chizig'i (`DriverFlowBar`) ekrandan olib tashlangan, hook
+  (`useDriverFlow`) qoladi.
   **Kun BOSQICHLARI — bitta ketma-ketlik** (2026-10-30, foydalanuvchi
   «reja ham, hozir ham chalkash» deb rad etgan; `driverFlowStep`, `useDriverFlow`,
   `DriverFlowBar`, web va mobil): Yuklash → Reys → Yo'lda → Sexga → Tugadi. Safar

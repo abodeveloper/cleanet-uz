@@ -20,8 +20,8 @@ describe('haydovchi «Hozir» ekrani', () => {
     expect(legacyDriverTaskHref('delivery', null, null)).toBe('/tasks/plan?day=queue');
     expect(legacyDriverTaskHref('pickup', 'pool', null)).toBe('/tasks/plan?day=queue');
     expect(legacyDriverTaskHref('pickup', 'assigned', null)).toBe('/tasks/plan');
-    expect(legacyDriverTaskHref('delivery', 'in_van', null)).toBe('/tasks?tab=van');
-    expect(legacyDriverTaskHref('pickup', 'en_route', null)).toBe('/tasks?tab=van');
+    expect(legacyDriverTaskHref('delivery', 'in_van', null)).toBe('/tasks');
+    expect(legacyDriverTaskHref('pickup', 'en_route', null)).toBe('/tasks');
     expect(legacyDriverTaskHref('pickup', 'picked_up', null)).toBe('/my-work');
     expect(legacyDriverTaskHref('delivery', 'delivered', null)).toBe('/my-work?tab=delivered');
     expect(legacyDriverTaskHref(null, null, 'map')).toBe('/tasks/plan?view=map');

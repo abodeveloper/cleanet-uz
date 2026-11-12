@@ -128,6 +128,9 @@ export function DriverDutyRow() {
         </div>
       ) : null}
       {started ? (
+        // Telefonda tugmalar matn OSTIDA, to'liq enida — yonma-yon turganda
+        // «Ish kunida · 09:52 dan» to'rt qatorga sinardi.
+        <div className="flex w-full gap-2 sm:w-auto [&>button]:flex-1 sm:[&>button]:flex-none">
         <Button
           type="button"
           size="sm"
@@ -141,14 +144,12 @@ export function DriverDutyRow() {
               ? t("dispatch.duty.lastOrdersUntil", { time: formatTimeOf(data.lastOrdersFrom) })
               : t("dispatch.duty.lastOrders")}
         </Button>
-      ) : null}
-      {started ? (
-        <Button type="button" size="sm" variant="ghost" onClick={() => setConfirming(true)}>
+        <Button type="button" size="sm" variant="outline" onClick={() => setConfirming(true)}>
           {t("dispatch.duty.end")}
         </Button>
-      ) : (
-        startButton
-      )}
+        </div>
+      ) : null}
+      {started ? null : startButton}
       {offerSkip && !started ? (
         <div className="flex w-full flex-wrap items-center gap-2">
           <p className="min-w-0 flex-1 text-xs text-muted-foreground">

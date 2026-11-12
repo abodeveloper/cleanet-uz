@@ -55,7 +55,7 @@ export function legacyDriverTaskHref(
   if (phase === 'route') return '/tasks';
   if (phase === 'pickup-done' || stage === 'picked_up') return '/my-work';
   if (stage === 'delivered') return '/my-work?tab=delivered';
-  if (stage === 'en_route' || stage === 'in_van' || stage === 'delivering') return '/tasks?tab=van';
+  if (stage === 'en_route' || stage === 'in_van' || stage === 'delivering') return '/tasks';
   if (stage === 'assigned') return '/tasks/plan';
   return '/tasks/plan?day=queue';
 }

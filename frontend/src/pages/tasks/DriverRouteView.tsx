@@ -77,10 +77,13 @@ const HELD_PARAMS = { phase: 'delivery', stage: 'assigned', limit: 100 };
  * taxmin `DriverRouteService` dan (bugungi manzillar, faol mijozsiz);
  * kartalar — tur tablaridagi o'sha kartalar, ustida tur belgisi.
  */
-export function DriverRouteView({ view }: { view: 'current' | 'next' | 'plan' }) {
+export function DriverRouteView({ view }: { view: 'current' | 'next' | 'plan' | 'work' }) {
   // «Reja» sahifasining o'zida «… Reja da» deb yo'llamaymiz.
   const onPlanPage = useLocation().pathname.startsWith('/tasks/plan');
-  const isCurrent = view === 'current';
+  // «work» — «Hozir» ekranining yagona ro'yxati: hozirgi ish (yoki reysning
+  // birinchisi) tepada, ostida bugungi reysning qolgani va taxminiylar.
+  const isWork = view === 'work';
+  const isCurrent = view === 'current' || isWork;
   const { t, locale } = useTranslation();
   const dutyActive = isDutyActive(useMyDuty().data);
   const routeQuery = useDriverRoute();
@@ -274,19 +277,15 @@ export function DriverRouteView({ view }: { view: 'current' | 'next' | 'plan' })
       })
     : null;
   const loadKeys = loadVisible ? new Set(loadVisible.map((e) => e.key)) : null;
-  const visible = isCurrent
-    ? current
-      ? []
-      : (loadVisible ?? entries.slice(0, 1))
-    : view === 'next'
-      ? loadKeys
-        ? entries.filter((e) => !loadKeys.has(e.key))
-        : // Hozirgi mijoz bo'lsa «Hozirgi ish» da u turadi, reysning
-          // birinchisi emas — ilgari u ikkala tabda ham ko'rinmay qolardi.
-          current
-          ? entries
-          : entries.slice(1)
-      : entries;
+  const head = current ? [] : (loadVisible ?? entries.slice(0, 1));
+  const rest = loadKeys
+    ? entries.filter((e) => !loadKeys.has(e.key))
+    : // Hozirgi mijoz bo'lsa u tepada alohida turadi, reysning birinchisi
+      // emas — ilgari u ikkala tabda ham ko'rinmay qolardi.
+      current
+      ? entries
+      : entries.slice(1);
+  const visible = isCurrent ? head : view === 'next' ? rest : entries;
 
   const looseSection =
     looseStops.length > 0 ? (
@@ -354,8 +353,13 @@ export function DriverRouteView({ view }: { view: 'current' | 'next' | 'plan' })
     );
     if (looseSection) {
       // Reys bo'sh, lekin taxminiy olib kelishlar bor — kunning ishi shular.
-      if (isCurrent && now) return now;
-      return <div className="space-y-3">{view === 'plan' ? now : null}{looseSection}</div>;
+      if (view === 'current' && now) return now;
+      return (
+        <div className="space-y-3">
+          {view === 'plan' || isWork ? now : null}
+          {looseSection}
+        </div>
+      );
     }
     if (view === 'next') return nextEmpty;
     return isCurrent ? (now ?? (vanCounts.total > 0 ? nextEmpty : empty)) : empty;
@@ -368,6 +372,128 @@ export function DriverRouteView({ view }: { view: 'current' | 'next' | 'plan' })
   // berilgani uchun sexdan keyingi «Menda» lar ham ochiq turardi.
   const defaultOpenKey =
     isCurrent && !current ? (visible.find(isStop)?.key ?? null) : null;
+
+  const renderVisits = (list: Entry[]) =>
+    groupSameVisits(list, (e) =>
+            isStop(e)
+              ? {
+                  lat: e.task.customer?.locationLat ?? null,
+                  lng: e.task.customer?.locationLng ?? null,
+                }
+              : null,
+          ).map((visit) => {
+            const cards = visit.map((entry) => {
+              const index = entries.indexOf(entry);
+              if (!isStop(entry)) {
+                return (
+                  <WorkshopStopCard
+                    key={entry.key}
+                    index={index}
+                    hideStopNumber={inLoadPhase}
+                    tasks={heldTasks}
+                    handover={vanPickups}
+                    canHandOver={isCurrent && index === 0 && !current}
+                    // «Mashina to‘ldi» — faqat mashinada yuk bo‘lganda (sig‘im).
+                    // «Olib kelishga ketaman» — yetkazishlarni olmasdan chiqish;
+                    // mashina bo‘sh/to‘liqligidan QAT’I (olib kelish uchun ketishi mumkin).
+                    canMarkFull={
+                      isCurrent && !current && heldTasks.length > 0 && vanCounts.total > 0
+                    }
+                    canSkip={isCurrent && !current && heldTasks.length > 0}
+                    estimate={estimateById.get(WORKSHOP_STOP_KEY)}
+                  />
+                );
+              }
+              const stop = entry;
+              const openByDefault = stop.key === defaultOpenKey;
+              // Yuklash bosqichi — inventar, reys tartibi emas (1, 2…).
+              const card = (
+                <DriverTaskCard
+                  task={stop.task}
+                  phase={stop.phase}
+                  stage={stop.stage}
+                  routeIndex={inLoadPhase ? undefined : index}
+                  routeTotal={inLoadPhase ? undefined : entries.length}
+                  routeEstimate={
+                    inLoadPhase ? undefined : estimateById.get(stop.task.id)
+                  }
+                  expanded={openByDefault !== toggled.has(stop.key)}
+                  onToggleExpand={
+                    entries.length > 1 ? () => toggle(stop.key) : undefined
+                  }
+                  onRouteMove={
+                    !inLoadPhase && canDrag ? (dir) => move(index, dir) : undefined
+                  }
+                  showPhase
+                />
+              );
+              // Sudrash — eski yetkazish reyisidagi ⠿ ushlagich; sex qatori emas.
+              return (
+                <div
+                  key={stop.key}
+                  draggable={canDrag}
+                  onDragStart={(e: DragEvent) => {
+                    e.dataTransfer.setData(ROUTE_DRAG, stop.key);
+                    e.dataTransfer.effectAllowed = 'move';
+                    setDragKey(stop.key);
+                  }}
+                  onDragEnd={() => {
+                    setDragKey(null);
+                    setOverKey(null);
+                  }}
+                  onDragOver={(e: DragEvent) => {
+                    if (!canDrag) return;
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                    if (overKey !== stop.key) setOverKey(stop.key);
+                  }}
+                  onDragLeave={() => {
+                    if (overKey === stop.key) setOverKey(null);
+                  }}
+                  onDrop={(e: DragEvent) => {
+                    e.preventDefault();
+                    const fromKey = e.dataTransfer.getData(ROUTE_DRAG) || dragKey;
+                    setDragKey(null);
+                    setOverKey(null);
+                    if (!fromKey) return;
+                    applyDrag(fromKey, stop.key);
+                  }}
+                  className={cn(
+                    'group/stop relative rounded-xl transition',
+                    canDrag && 'cursor-grab active:cursor-grabbing',
+                    dragKey === stop.key && 'opacity-60',
+                    overKey === stop.key &&
+                      dragKey &&
+                      dragKey !== stop.key &&
+                      'ring-2 ring-primary/40',
+                  )}
+                >
+                  {canDrag ? (
+                    <div
+                      className="pointer-events-none absolute left-0.5 top-1/2 z-10 -translate-y-1/2 text-muted-foreground/60 opacity-0 transition-opacity group-hover/stop:opacity-100"
+                      aria-hidden
+                    >
+                      <GripVertical className="size-3.5" />
+                    </div>
+                  ) : null}
+                  {card}
+                </div>
+              );
+            });
+            if (visit.length === 1) return cards[0];
+            return (
+              <section
+                key={visit.map((x) => x.key).join('|')}
+                className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-2 dark:border-primary/25"
+              >
+                <p className="flex items-center gap-2 px-1 pt-0.5 text-sm font-medium">
+                  <MapPin className="size-4 shrink-0 text-primary" />
+                  {t('tasks.driver.routeSameVisit', { count: visit.length })}
+                </p>
+                {cards}
+              </section>
+            );
+          });
 
   return (
     <div className="space-y-3">
@@ -440,128 +566,31 @@ export function DriverRouteView({ view }: { view: 'current' | 'next' | 'plan' })
         aria-busy={busy}
       >
         {/* Bitta tashrif (bir joydagi ikki ish) — bir ramkada, ustida izoh. */}
-        {groupSameVisits(visible, (e) =>
-          isStop(e)
-            ? {
-                lat: e.task.customer?.locationLat ?? null,
-                lng: e.task.customer?.locationLng ?? null,
-              }
-            : null,
-        ).map((visit) => {
-          const cards = visit.map((entry) => {
-            const index = entries.indexOf(entry);
-            if (!isStop(entry)) {
-              return (
-                <WorkshopStopCard
-                  key={entry.key}
-                  index={index}
-                  hideStopNumber={inLoadPhase}
-                  tasks={heldTasks}
-                  handover={vanPickups}
-                  canHandOver={isCurrent && index === 0 && !current}
-                  // «Mashina to‘ldi» — faqat mashinada yuk bo‘lganda (sig‘im).
-                  // «Olib kelishga ketaman» — yetkazishlarni olmasdan chiqish;
-                  // mashina bo‘sh/to‘liqligidan QAT’I (olib kelish uchun ketishi mumkin).
-                  canMarkFull={
-                    isCurrent && !current && heldTasks.length > 0 && vanCounts.total > 0
-                  }
-                  canSkip={isCurrent && !current && heldTasks.length > 0}
-                  estimate={estimateById.get(WORKSHOP_STOP_KEY)}
-                />
-              );
-            }
-            const stop = entry;
-            const openByDefault = stop.key === defaultOpenKey;
-            // Yuklash bosqichi — inventar, reys tartibi emas (1, 2…).
-            const card = (
-              <DriverTaskCard
-                task={stop.task}
-                phase={stop.phase}
-                stage={stop.stage}
-                routeIndex={inLoadPhase ? undefined : index}
-                routeTotal={inLoadPhase ? undefined : entries.length}
-                routeEstimate={
-                  inLoadPhase ? undefined : estimateById.get(stop.task.id)
-                }
-                expanded={openByDefault !== toggled.has(stop.key)}
-                onToggleExpand={
-                  entries.length > 1 ? () => toggle(stop.key) : undefined
-                }
-                onRouteMove={
-                  !inLoadPhase && canDrag ? (dir) => move(index, dir) : undefined
-                }
-                showPhase
-              />
-            );
-            // Sudrash — eski yetkazish reyisidagi ⠿ ushlagich; sex qatori emas.
-            return (
-              <div
-                key={stop.key}
-                draggable={canDrag}
-                onDragStart={(e: DragEvent) => {
-                  e.dataTransfer.setData(ROUTE_DRAG, stop.key);
-                  e.dataTransfer.effectAllowed = 'move';
-                  setDragKey(stop.key);
-                }}
-                onDragEnd={() => {
-                  setDragKey(null);
-                  setOverKey(null);
-                }}
-                onDragOver={(e: DragEvent) => {
-                  if (!canDrag) return;
-                  e.preventDefault();
-                  e.dataTransfer.dropEffect = 'move';
-                  if (overKey !== stop.key) setOverKey(stop.key);
-                }}
-                onDragLeave={() => {
-                  if (overKey === stop.key) setOverKey(null);
-                }}
-                onDrop={(e: DragEvent) => {
-                  e.preventDefault();
-                  const fromKey = e.dataTransfer.getData(ROUTE_DRAG) || dragKey;
-                  setDragKey(null);
-                  setOverKey(null);
-                  if (!fromKey) return;
-                  applyDrag(fromKey, stop.key);
-                }}
-                className={cn(
-                  'group/stop relative rounded-xl transition',
-                  canDrag && 'cursor-grab active:cursor-grabbing',
-                  dragKey === stop.key && 'opacity-60',
-                  overKey === stop.key &&
-                    dragKey &&
-                    dragKey !== stop.key &&
-                    'ring-2 ring-primary/40',
-                )}
-              >
-                {canDrag ? (
-                  <div
-                    className="pointer-events-none absolute left-0.5 top-1/2 z-10 -translate-y-1/2 text-muted-foreground/60 opacity-0 transition-opacity group-hover/stop:opacity-100"
-                    aria-hidden
-                  >
-                    <GripVertical className="size-3.5" />
-                  </div>
-                ) : null}
-                {card}
-              </div>
-            );
-          });
-          if (visit.length === 1) return cards[0];
-          return (
-            <section
-              key={visit.map((x) => x.key).join('|')}
-              className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-2 dark:border-primary/25"
-            >
-              <p className="flex items-center gap-2 px-1 pt-0.5 text-sm font-medium">
-                <MapPin className="size-4 shrink-0 text-primary" />
-                {t('tasks.driver.routeSameVisit', { count: visit.length })}
-              </p>
-              {cards}
-            </section>
-          );
-        })}
+        {renderVisits(visible)}
       </div>
       </div>
+      {isWork && rest.length > 0 ? (
+        <section className="space-y-3 pt-2">
+          <div className="space-y-0.5 px-1">
+            <p className="text-sm font-semibold">
+              {t('tasks.driver.nowScreen.restTitle', { count: rest.filter(isStop).length })}
+            </p>
+            {headline.finish ? (
+              <p className="text-xs text-muted-foreground">{headline.finish}</p>
+            ) : null}
+          </div>
+          {lateItems.length > 0 ? (
+            <InfoCallout tone="warning">
+              <Link to="/tasks/plan" className="underline">
+                {t('tasks.driver.nowScreen.late', { count: lateItems.length })}
+              </Link>
+            </InfoCallout>
+          ) : null}
+          <div className={cn('space-y-3', busy && 'pointer-events-none opacity-40')}>
+            {renderVisits(rest)}
+          </div>
+        </section>
+      ) : null}
       {view !== 'current' ? looseSection : null}
       {view === 'next' ? (
         <Button asChild variant="outline" className="w-full">

@@ -47,10 +47,17 @@ export function DriverTasksList({
   phase,
   stage,
   empty,
+  hideUrgency = false,
 }: {
   phase: 'pickup' | 'delivery';
   stage?: string;
   empty: string;
+  /**
+   * Muddat chiplari ko'rsatilmaydi — «Reja → Navbat» da ikki ro'yxat
+   * ustma-ust turib, ikki qavat «Barchasi · Kechikkan · Bugun · Kelgusi»
+   * berardi; ro'yxat baribir ish tartibida (kechikkan tepada).
+   */
+  hideUrgency?: boolean;
 }) {
   const { t } = useTranslation();
   // Bajarilgan (tugatilgan) bosqichlarda vaqt bo'yicha filtr foydali
@@ -61,7 +68,7 @@ export function DriverTasksList({
   const routeSortable = isDriverRouteStage(phase, stage);
   // Reysda chiplar o'rniga KUN BO'LIMLARI (bugun / ertaga / keyinroq) —
   // ikkalasi bir narsani takrorlardi. Navbatda chiplar qoladi.
-  const showUrgency = stage === 'pool' || (stage === 'assigned' && !routeSortable);
+  const showUrgency = !hideUrgency && (stage === 'pool' || (stage === 'assigned' && !routeSortable));
   const filters = useListFilters(
     { urgency: '', period: '', dateFrom: '', dateTo: '' },
     300,

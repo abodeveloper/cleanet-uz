@@ -1,15 +1,9 @@
-import {
-  ClipboardList,
-  Package,
-  Truck,
-  TriangleAlert,
-  CheckCircle2,
-  Clock,
-  CalendarClock,
-  Banknote,
-} from 'lucide-react';
+import { Banknote, CheckCircle2, MapPin, Navigation, TriangleAlert, Truck } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
-import { useTasksSummary, useDeliveryUrgencyCounts, getDriverPhaseOpenCounts } from '@/modules/orders';
+import { useTasksSummary, useDeliveryUrgencyCounts } from '@/modules/orders';
+import { useDriverRoute } from '@/modules/orders/hooks/useDriverRoute';
+import { driverRemainingStops, driverTodayKeys } from '@/modules/orders/utils/driver-now';
+import { isDutyActive, useMyDuty } from '@/modules/dispatch';
 import { formatMoney } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
 import {
@@ -19,88 +13,74 @@ import {
   SectionHeading,
   MyStatsHeading,
   MyEarningsCards,
-  WorkCountShareValue,
   MyTodayCard,
 } from './_components';
 
+/**
+ * Haydovchining Bosh sahifasi — «kunim qanday o'tyapti?». «Hozir» ekranini
+ * TAKRORLAMAYDI: ish ro'yxati u yerda. Bu yerda holat jumlasi va «Ishga
+ * o'tish», bugun bajarilgani, haqi, qo'ldagi pul va faqat HAQIQIY muammo.
+ * Ilgari 13 ta karta turardi (olib kelish 5/5, uch xil shoshilinchlik …),
+ * deyarli hammasi nol va «Hozir» dagi raqamlar bilan mos kelmasdi.
+ */
 export function DriverDashboard() {
   const { t } = useTranslation();
   const user = useAuthStore((s) => s.user);
   const name = user?.fullName?.split(' ')[0] ?? '';
 
   const tasks = useTasksSummary(true).data;
-  const deliveryPoolUrgency = useDeliveryUrgencyCounts(
-    { phase: 'delivery', stage: 'pool' },
-    true,
-  ).data;
-  const deliveryAssignedUrgency = useDeliveryUrgencyCounts(
-    { phase: 'delivery', stage: 'assigned' },
-    true,
-  ).data;
+  const duty = useMyDuty().data;
+  const route = useDriverRoute().data;
+  const assignedUrgency = useDeliveryUrgencyCounts({ phase: 'delivery', stage: 'assigned' }, true).data;
 
-  const overdueDelivery =
-    (deliveryPoolUrgency?.overdue ?? 0) + (deliveryAssignedUrgency?.overdue ?? 0);
-  const todayDelivery =
-    (deliveryPoolUrgency?.today ?? 0) + (deliveryAssignedUrgency?.today ?? 0);
+  const active = tasks?.activeStop ?? null;
+  const left = driverRemainingStops(
+    driverTodayKeys(route).filter((k) => k !== 'workshop'),
+    Boolean(active),
+  );
+  const status = !isDutyActive(duty)
+    ? t('dashboard.driver.statusOff')
+    : active
+      ? t(
+          active.leg === 'delivery'
+            ? 'dashboard.driver.statusActiveDelivery'
+            : 'dashboard.driver.statusActivePickup',
+          { number: active.orderNumber },
+        )
+      : left > 0
+        ? t('dashboard.driver.statusLeft', { count: left })
+        : t('dashboard.driver.statusDone');
+
   const pendingCashCount = tasks?.pendingCashCount ?? 0;
-  const pendingCashAmount = tasks?.pendingCashAmount ?? '0';
-  const pickupCounts = getDriverPhaseOpenCounts(tasks?.driverStages?.pickup);
-  const deliveryCounts = getDriverPhaseOpenCounts(tasks?.driverStages?.delivery);
+  const overdueMine = assignedUrgency?.overdue ?? 0;
+  const overnight = duty?.vanOrders.filter((o) => o.overnight) ?? [];
 
   return (
     <div className="space-y-6">
       <DashboardHero
         title={t('dashboard.welcome.title', { name })}
-        subtitle={t('dashboard.driver.heroSubtitle')}
+        subtitle={status}
         icon={Truck}
-        cta={{ to: '/tasks', label: t('dashboard.action.myTasks'), icon: ClipboardList }}
+        cta={{ to: '/tasks', label: t('dashboard.driver.goToWork'), icon: Navigation }}
       />
-      {/* Rag'bat va qayta yuvish — bir qatorli xulosa; batafsil «Natijalarim» da. */}
       <MyTodayCard />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4">
         <MetricCard
-          label={t('dashboard.metric.pickup')}
-          value={
-            <WorkCountShareValue
-              count={pickupCounts.mine}
-              share={pickupCounts.total}
-            />
-          }
-          sub={t('dashboard.metric.mineAndTotal')}
-          hint={t('dashboard.metricHints.pickup')}
-          icon={Package}
-          tone="blue"
-          to="/tasks"
-        />
-        <MetricCard
-          label={t('dashboard.metric.delivery')}
-          value={
-            <WorkCountShareValue
-              count={deliveryCounts.mine}
-              share={deliveryCounts.total}
-            />
-          }
-          sub={t('dashboard.metric.mineAndTotal')}
-          hint={t('dashboard.metricHints.delivery')}
-          icon={Truck}
-          tone="teal"
-          to="/tasks?phase=delivery"
-        />
-        <MetricCard
-          label={t('dashboard.metric.urgent')}
-          value={overdueDelivery}
-          hint={t('dashboard.metricHints.urgent')}
-          icon={TriangleAlert}
-          tone="red"
-          to="/tasks?phase=delivery"
-        />
-        <MetricCard
-          label={t('dashboard.metric.deliveredToday')}
-          value={tasks?.deliveredToday ?? 0}
-          hint={t('dashboard.metricHints.deliveredToday')}
+          label={t('dashboard.driver.doneToday')}
+          value={duty?.doneToday ?? 0}
+          hint={t('dashboard.driver.doneTodayHint')}
           icon={CheckCircle2}
           tone="green"
+          to="/my-work"
+        />
+        <MetricCard
+          label={t('dashboard.driver.leftToday')}
+          value={left}
+          hint={t('dashboard.driver.leftTodayHint')}
+          icon={MapPin}
+          tone="blue"
+          to="/tasks"
         />
       </div>
 
@@ -109,69 +89,50 @@ export function DriverDashboard() {
         <MyEarningsCards />
       </div>
 
-      <div className="space-y-3">
-        <SectionHeading>{t('dashboard.section.attention')}</SectionHeading>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <AttentionCard
-            icon={Banknote}
-            label={t('dashboard.attention.pendingCashHandover')}
-            count={pendingCashCount}
-            amount={formatMoney(pendingCashAmount)}
-            hint={t('dashboard.attentionHints.pendingCashHandover')}
-            to="/my-cash"
-            tone="amber"
-            emptyLabel={t('dashboard.attention.noPendingCash')}
-          />
-          <AttentionCard
-            icon={TriangleAlert}
-            label={t('dashboard.attention.overdueDelivery')}
-            count={overdueDelivery}
-            hint={t('dashboard.attentionHints.overdueDelivery')}
-            to="/tasks?phase=delivery"
-            tone="red"
-            emptyLabel={t('dashboard.attention.onTrack')}
-          />
-          <AttentionCard
-            icon={Clock}
-            label={t('dashboard.attention.todayDelivery')}
-            count={todayDelivery}
-            hint={t('dashboard.attentionHints.todayDelivery')}
-            to="/tasks?phase=delivery"
-            tone="amber"
-            emptyLabel={t('dashboard.attention.onTrack')}
-          />
+      {/* Faqat bor muammo — «Hammasi jadval bo'yicha» kartalari shovqin edi. */}
+      {pendingCashCount > 0 || overdueMine > 0 || overnight.length > 0 ? (
+        <div className="space-y-3">
+          <SectionHeading>{t('dashboard.section.attention')}</SectionHeading>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {pendingCashCount > 0 ? (
+              <AttentionCard
+                icon={Banknote}
+                label={t('dashboard.attention.pendingCashHandover')}
+                count={pendingCashCount}
+                amount={formatMoney(tasks?.pendingCashAmount ?? '0')}
+                hint={t('dashboard.attentionHints.pendingCashHandover')}
+                to="/my-cash"
+                tone="amber"
+                emptyLabel={t('dashboard.attention.noPendingCash')}
+              />
+            ) : null}
+            {overdueMine > 0 ? (
+              <AttentionCard
+                icon={TriangleAlert}
+                label={t('dashboard.attention.overdueDelivery')}
+                count={overdueMine}
+                hint={t('dashboard.attentionHints.overdueDelivery')}
+                to="/tasks"
+                tone="red"
+                emptyLabel={t('dashboard.attention.onTrack')}
+              />
+            ) : null}
+            {overnight.length > 0 ? (
+              <AttentionCard
+                icon={Truck}
+                label={t('dispatch.duty.vanOvernight', {
+                  count: overnight.length,
+                  orders: overnight.map((o) => `#${o.orderNumber}`).join(', '),
+                })}
+                count={overnight.length}
+                to="/tasks"
+                tone="red"
+                emptyLabel=""
+              />
+            ) : null}
+          </div>
         </div>
-      </div>
-
-      <div className="space-y-3">
-        <SectionHeading>{t('dashboard.section.deliveryUrgency')}</SectionHeading>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <MetricCard
-            label={t('dashboard.metric.overdue')}
-            value={overdueDelivery}
-            hint={t('dashboard.metricHints.overdue')}
-            icon={TriangleAlert}
-            tone="red"
-          />
-          <MetricCard
-            label={t('dashboard.metric.today')}
-            value={todayDelivery}
-            hint={t('dashboard.metricHints.today')}
-            icon={Clock}
-            tone="amber"
-          />
-          <MetricCard
-            label={t('dashboard.metric.upcoming')}
-            value={
-              (deliveryPoolUrgency?.upcoming ?? 0) +
-              (deliveryAssignedUrgency?.upcoming ?? 0)
-            }
-            hint={t('dashboard.metricHints.upcoming')}
-            icon={CalendarClock}
-            tone="blue"
-          />
-        </div>
-      </div>
+      ) : null}
     </div>
   );
 }

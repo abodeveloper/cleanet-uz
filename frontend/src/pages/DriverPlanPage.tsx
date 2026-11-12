@@ -88,11 +88,11 @@ export function DriverPlanPage() {
             <div className="space-y-6">
               <section className="space-y-3">
                 <h2 className="text-sm font-semibold">{t('tasks.driver.nowScreen.queuePickup')}</h2>
-                <DriverTasksList phase="pickup" stage="pool" empty={t('tasks.driver.pickupPoolEmpty')} />
+                <DriverTasksList phase="pickup" stage="pool" hideUrgency empty={t('tasks.driver.pickupPoolEmpty')} />
               </section>
               <section className="space-y-3">
                 <h2 className="text-sm font-semibold">{t('tasks.driver.nowScreen.queueDelivery')}</h2>
-                <DriverTasksList phase="delivery" stage="pool" empty={t('tasks.driver.deliveryPoolEmpty')} />
+                <DriverTasksList phase="delivery" stage="pool" hideUrgency empty={t('tasks.driver.deliveryPoolEmpty')} />
               </section>
             </div>
           ) : (
