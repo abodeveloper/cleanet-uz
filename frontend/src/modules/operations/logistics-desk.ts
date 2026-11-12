@@ -256,7 +256,27 @@ export type DeskAttention =
       orderNumbers: number[];
     };
 
-export function deskAttention(attention: LogisticsAttentionItem[]): DeskAttention[] {
+/**
+ * Bitta buyurtma — bitta qator. Bir buyurtmaga bir nechta tekshiruv tushishi
+ * mumkin (kechikdi + mijozga yetib bormadi + signal yo'q), ular ketma-ket
+ * uch karta bo'lib dispetcherni «uchta muammo bor» deb chalg'itardi. Qoladi:
+ * qaror kutayotgani (qaytarish so'rovi), aks holda jiddiyrog'i, teng bo'lsa
+ * ro'yxatda birinchisi (server tartibi).
+ */
+function onePerOrder(attention: LogisticsAttentionItem[]): LogisticsAttentionItem[] {
+  const rank = (i: LogisticsAttentionItem) =>
+    i.kind === 'return_request' ? 2 : i.severity === 'bad' ? 1 : 0;
+  const best = new Map<string, LogisticsAttentionItem>();
+  for (const i of attention) {
+    if (!i.orderId) continue;
+    const cur = best.get(i.orderId);
+    if (!cur || rank(i) > rank(cur)) best.set(i.orderId, i);
+  }
+  return attention.filter((i) => !i.orderId || best.get(i.orderId) === i);
+}
+
+export function deskAttention(all: LogisticsAttentionItem[]): DeskAttention[] {
+  const attention = onePerOrder(all);
   const out: DeskAttention[] = [];
   const queueOverdue = attention.filter((i) => i.kind === 'unassigned_overdue').length;
   if (queueOverdue > 1) out.push({ type: 'queueOverdue', count: queueOverdue });

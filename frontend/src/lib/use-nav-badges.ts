@@ -22,6 +22,8 @@ import {
   useTasksSummary,
 } from '@/modules/orders/hooks/useOrders';
 import { resolveOpenTasksCount } from '@/modules/orders/utils/nav-tasks-count';
+import { useDriverRoute } from '@/modules/orders/hooks/useDriverRoute';
+import { driverRemainingStops, driverTodayKeys } from '@/modules/orders/utils/driver-now';
 import { useFollowUpCounts, useQualityStats } from '@/modules/follow-ups';
 import {
   useMyPendingHandovers,
@@ -77,6 +79,10 @@ export function useNavBadges(): NavBadges {
     access.canDispatch || access.canReady,
   );
   const tasks = useTasksSummary(tasksEnabled);
+  // Haydovchining «Hozir» soni — BUGUN qolgan manzillar (Bosh sahifadagi
+  // «Qoldi» va «Hozir» ro'yxati bilan bir manba). Ilgari barcha ochiq ish
+  // (ertangisi ham) sanalib, menyuda 5, sahifada 1 turardi.
+  const driverRoute = useDriverRoute(role === 'driver');
   const followUps = useFollowUpCounts(followUpsEnabled);
   // Botdan so'rovlar — bayroq yoqilgan korxonada, qo'ng'iroq qiladiganlarga.
   const botOrdering = useBotOrderingEnabled();
@@ -141,7 +147,10 @@ export function useNavBadges(): NavBadges {
     }
 
     if (tasksEnabled && tasks.data) {
-      const count = resolveOpenTasksCount(role, tasks.data);
+      const count =
+        role === 'driver'
+          ? driverRemainingStops(driverTodayKeys(driverRoute.data), Boolean(tasks.data.activeStop))
+          : resolveOpenTasksCount(role, tasks.data);
       if (count > 0) {
         badges.tasks = { count, overdue: false };
       }
@@ -211,6 +220,7 @@ export function useNavBadges(): NavBadges {
     ops.data,
     tasksEnabled,
     tasks.data,
+    driverRoute.data,
     myCashEnabled,
     myHandovers.data,
     followUpsEnabled,

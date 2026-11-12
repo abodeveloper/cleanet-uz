@@ -3,6 +3,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
+  Car,
   CheckCircle2,
   ChevronRight,
   Clock3,
@@ -66,7 +67,13 @@ import {
   type LogisticsOrderCard,
   type LogisticsReport,
 } from "@/modules/operations";
-import { etaText, useDriversLive } from "@/modules/driver-tracking";
+import {
+  etaText,
+  useDriversLive,
+  useVehicles,
+  vehicleStatus,
+  vehicleTitle,
+} from "@/modules/driver-tracking";
 import { getErrorMessage } from "@/lib/app-toast";
 import { useAuthStore } from "@/stores/auth-store";
 import { cn } from "@/lib/utils";
@@ -327,6 +334,8 @@ function AttentionCard({
   const duration = useDuration();
   const [expanded, setExpanded] = useState(false);
   const items = deskAttention(report.attention);
+  const vehiclesQuery = useVehicles(true);
+  const vehicles = vehiclesQuery.data ?? [];
   // Bajarilmagan ishlar ham shu ro'yxatda, TEPADA: mijoz kutib qolgan.
   const failed = report.failedVisits ?? [];
   const rowsAll: ReactNode[] = [
@@ -349,6 +358,33 @@ function AttentionCard({
       ),
     ),
   ];
+  // Mashina muammolari ham shu YAGONA ro'yxatda (oxirida): tracker jim,
+  // signal uzilgan — dispetcher «Mashinalar» ga alohida qaramasin.
+  for (const v of vehicles) {
+    const st = vehicleStatus(t, v, vehiclesQuery.dataUpdatedAt);
+    if (!st.attention) continue;
+    rowsAll.push(
+      <AttentionTile
+        key={`vehicle-${v.id}`}
+        icon={Car}
+        tone="warn"
+        title={vehicleTitle(v)}
+        detail={[st.text, v.driver?.fullName].filter(Boolean).join(" · ")}
+      >
+        {v.driver?.phone ? (
+          <Button asChild size="sm" variant="outline">
+            <a href={`tel:${v.driver.phone}`}>
+              <Phone className="size-3.5" />
+              {t(`${L}.attention.call`)}
+            </a>
+          </Button>
+        ) : null}
+        <Button asChild size="sm" variant="outline">
+          <Link to={`/vehicles/${v.id}`}>{t(`${L}.attention.open`)}</Link>
+        </Button>
+      </AttentionTile>,
+    );
+  }
   const total = rowsAll.length;
 
   if (total === 0) {

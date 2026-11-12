@@ -953,6 +953,10 @@ menda + mashinada + yo'lda) — `getTasksSummary` ularni alohida so'rov
 bilan EMAS, tab sonlaridan oladi. Ilgari alohida so'rov usulni
 tekshirmasdi va «mijozning o'zi» buyurtmalarini sanardi (19 ↔ 17).
 Guard: `modules/orders/driver-tasks-badge.spec.ts`.
+HAYDOVCHIDA esa menyudagi «Hozir» soni — BUGUN qolgan manzillar (reys +
+«Bugun olib kelinadi» + hozirgi mijoz; `use-nav-badges` → `driverRemainingStops`,
+Bosh sahifadagi «Qoldi» bilan bir manba). Ilgari tab yig'indisi (ertangisi
+ham) sanalib menyuda 5, sahifada 1 turardi. Yig'indi boshqa field rollarda qoladi.
 
 **Bir vaqtda bitta mijozga yo'lga chiqiladi** — olib kelish VA yetkazish
 birga (`assertNoOtherActiveStop`). Xabar to'sayotgan buyurtma QAYSI
@@ -2596,7 +2600,10 @@ poygasi edi, xabar BARCHA haydovchilarga ketardi, yetkazish navbati esa jim.
   Mashinalar. Xarita BITTA — «Mashinalar» dagi «Xaritada» bo'limi olib tashlangan
   (`/vehicles?view=map` → `/operations/logistics/map`). «Bajarilmagan ishlar» sahifasi YO'Q —
   taxtadagi «Muammolar» ro'yxatining TEPASIDA (`FailedVisitTile`), son «Haydovchilar»
-  bandida; `/failed-visits` taxtaga yo'naltiradi. Guard: `lib/logistics-menu.spec.ts`. Har sahifa
+  bandida; `/failed-visits` taxtaga yo'naltiradi. Mashina muammolari (`vehicleStatus().attention`:
+  signal yo'q, tracker jim) ham shu ro'yxatning oxirida — «Ochish» mashina sahifasiga.
+  Bitta buyurtma — bitta qator (`deskAttention` → `onePerOrder`: qaytarish so'rovi, so'ng
+  jiddiyrog'i) — ilgari bir buyurtma uch tekshiruvdan uch karta bo'lardi. Guard: `lib/logistics-menu.spec.ts`. Har sahifa
   alohida, «Haydovchilar»
   ichiga tiqilmaydi. **Qabul sahifalari gilam QAYERDAN kelgani bilan ajraladi, taqdiri bilan EMAS** (taqdirni qabul
   qiluvchi o'zgartira oladi, unda buyurtma sahifadan sahifaga sakrardi). «Sexga qabul» — birinchi

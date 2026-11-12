@@ -169,6 +169,21 @@ describe('«sizni kutmoqda» — takrorsiz', () => {
     expect(out[1]).toMatchObject({ driverName: 'Bekzod', orderNumbers: [5, 6] });
   });
 
+  it('bitta buyurtma — bitta qator: qaror kutayotgani, keyin jiddiyrog‘i', () => {
+    const out = deskAttention([
+      { kind: 'signal_lost', severity: 'warn', orderId: 'o1', driverId: 'd1' },
+      { kind: 'stuck_en_route', severity: 'bad', orderId: 'o1', driverId: 'd1' },
+      { kind: 'return_request', severity: 'warn', orderId: 'o2', driverId: 'd1' },
+      { kind: 'driver_overdue', severity: 'bad', orderId: 'o2', driverId: 'd1' },
+      { kind: 'absent_holds', severity: 'bad', driverId: 'd2' },
+    ]);
+    expect(out.map((e) => (e.type === 'item' ? e.item.kind : e.type))).toEqual([
+      'stuck_en_route',
+      'return_request',
+      'absent_holds',
+    ]);
+  });
+
   it('bitta berilmagan kechikkan — o‘z qatori (guruh emas)', () => {
     const out = deskAttention([{ kind: 'unassigned_overdue', severity: 'bad', orderId: 'q1' }]);
     expect(out).toEqual([{ type: 'item', item: expect.objectContaining({ orderId: 'q1' }) }]);
