@@ -137,7 +137,7 @@ export function ReportsServicesPage() {
       />
 
       {isLoading || !data || !serviceStats ? (
-        <LoadingState />
+        <LoadingState kind="data" />
       ) : (
         <div className="space-y-6">
           <div className="space-y-3">

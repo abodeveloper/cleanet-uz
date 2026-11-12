@@ -146,7 +146,7 @@ export function OrderRequestsPage() {
         params={{ view }}
         bare
         refetchInterval={view === 'open' ? 30_000 : false}
-        loadingState={<LoadingState />}
+        loadingState={<LoadingState kind="data" />}
         emptyTitle={t(`orderRequests.empty.${view}.title`)}
         emptyDescription={t(`orderRequests.empty.${view}.description`)}
       >

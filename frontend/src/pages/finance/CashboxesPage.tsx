@@ -144,7 +144,7 @@ export function CashboxesPage() {
       />
 
       {isLoading ? (
-        <LoadingState />
+        <LoadingState kind="data" />
       ) : (
         <>
           {/* Bosh blok — sahifaning eng muhim raqami. Rahbarga: korxonadagi

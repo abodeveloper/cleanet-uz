@@ -112,7 +112,7 @@ export function RewashResultsTab({ onOpenRule }: { onOpenRule: () => void }) {
       ) : null}
 
       {isLoading || !data ? (
-        <LoadingState />
+        <LoadingState kind="data" />
       ) : data.totals.returns === 0 ? (
         <EmptyState
           icon={RotateCcw}

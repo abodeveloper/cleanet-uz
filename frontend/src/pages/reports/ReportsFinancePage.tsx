@@ -195,7 +195,7 @@ export function ReportsFinancePage() {
         }
       />
 {isLoading || !data ? (
-        <LoadingState />
+        <LoadingState kind="data" />
       ) : (
         <div className="space-y-6">
           <div className="space-y-3">

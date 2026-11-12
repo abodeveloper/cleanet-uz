@@ -4,7 +4,15 @@ import { join, relative } from 'node:path';
 
 /**
  * Guard: sahifa va bo'lim yuklanishi — FAQAT `LoadingState`
- * («Yuklanmoqda…»; kartaning ichida `bare`).
+ * («Sahifa yuklanmoqda…» / «Maʼlumot yuklanmoqda…»; kartaning ichida `bare`).
+ *
+ * Matn `kind` bilan ajraladi:
+ * - `page` — butun sahifa o‘rniga (default, `bare` emas)
+ * - `data` — bo‘lim, tab, oyna, karta (`bare` bo‘lsa o‘zi `data`)
+ *
+ * `components/` dagi chaqiriq sahifa emas — `bare` yoki `kind="data"`
+ * bo‘lishi shart; aks holda ochiq sozlama ichida «Sahifa yuklanmoqda»
+ * chiqardi (foydalanuvchi shikoyati).
  *
  * Ilgari har sahifa o'zicha yuklanish chizardi: biri kulrang
  * skelet bloklar (`<Skeleton className="h-64" />`), biri
@@ -34,6 +42,8 @@ function walk(dir: string): string[] {
 
 const rel = (f: string) => relative(SRC, f).split('\\').join('/');
 
+const LOADING_TAG = /<LoadingState\b[^>]*\/?>/g;
+
 describe('yuklanish — LoadingState', () => {
   it('ListLoadingState faqat umumiy ro‘yxat komponentida', () => {
     const hits = walk(SRC)
@@ -52,6 +62,21 @@ describe('yuklanish — LoadingState', () => {
       .map(rel)
       .filter((f) => !allowed.has(f))
       .filter((f) => /<Skeleton\b/.test(readFileSync(join(SRC, f), 'utf8')));
+    expect(hits).toEqual([]);
+  });
+
+  it('components/ ichida LoadingState — bare yoki kind="data"', () => {
+    const hits: string[] = [];
+    for (const f of walk(join(SRC, 'components'))) {
+      const path = rel(f);
+      if (path === 'components/common/PageHeader.tsx') continue;
+      const src = readFileSync(f, 'utf8');
+      for (const tag of src.match(LOADING_TAG) ?? []) {
+        if (/\bbare\b/.test(tag)) continue;
+        if (/\bkind\s*=\s*["']data["']/.test(tag)) continue;
+        hits.push(`${path}: ${tag}`);
+      }
+    }
     expect(hits).toEqual([]);
   });
 });

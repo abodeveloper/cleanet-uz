@@ -60,7 +60,7 @@ export function AttendanceMyMonth({
         </div>
 
         {isLoading ? (
-          <LoadingState />
+          <LoadingState kind="data" />
         ) : !data ? (
           <p className="rounded-xl bg-muted/40 px-4 py-8 text-center text-sm text-muted-foreground">
             {t('attendance.person.noMonth')}

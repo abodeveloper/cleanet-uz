@@ -124,7 +124,7 @@ export function CashCloseHistory({
       </div>
 
       {isLoading || !totals ? (
-        <LoadingState />
+        <LoadingState kind="data" />
       ) : !all.length ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 px-6 py-12 text-center">

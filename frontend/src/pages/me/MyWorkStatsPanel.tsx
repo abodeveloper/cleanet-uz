@@ -36,7 +36,7 @@ export function MyWorkStatsPanel() {
         <DateRangeFilter value={range} onChange={setRange} variant="solid" />
       </div>
       {workforce.isLoading || !data ? (
-        <LoadingState />
+        <LoadingState kind="data" />
       ) : (
         <WorkerDetailStats data={data} range={range} workerId="me" withPay={false} />
       )}

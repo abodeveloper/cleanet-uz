@@ -176,7 +176,7 @@ export function OperationsLogisticsPage() {
   );
 
   if (legacyMap) return <Navigate to="/operations/logistics/map" replace />;
-  if (isLoading) return <LoadingState label={t("common.loading")} />;
+  if (isLoading) return <LoadingState />;
   if (!data) {
     return (
       <div className="space-y-6">

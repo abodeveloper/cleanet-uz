@@ -47,7 +47,7 @@ export function RewashRuleTab({
   onEdit: () => void;
 }) {
   const { data, isLoading } = useRewashRule();
-  if (isLoading || !data) return <LoadingState />;
+  if (isLoading || !data) return <LoadingState kind="data" />;
   return (
     <div className="space-y-4">
       <CurrentRuleCard rule={data.current} canEdit={canEdit} onEdit={onEdit} />

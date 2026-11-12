@@ -16,7 +16,7 @@ export function DriverPlanDayList({ rows, day, loading }: { rows: PlanRow[]; day
       else next.add(id);
       return next;
     });
-  if (loading) return <LoadingState />;
+  if (loading) return <LoadingState kind="data" />;
   return (
     <div className="space-y-3">
       <InfoCallout tone="info">{t(`tasks.driver.routeDayHint.${day}`)}</InfoCallout>

@@ -45,7 +45,7 @@ export function MyAccountSelfPage() {
       <MyRewashCard compact className="mb-4" />
 
       {isLoading || !data ? (
-        <LoadingState />
+        <LoadingState kind="data" />
       ) : (
         <AccountStatementView
           statement={data}

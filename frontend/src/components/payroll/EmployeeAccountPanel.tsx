@@ -153,7 +153,7 @@ export function EmployeeAccountPanel({ workerId }: { workerId: string }) {
       ) : null}
 
       {isLoading || !data ? (
-        <LoadingState />
+        <LoadingState kind="data" />
       ) : (
         <>
           <AccountStatementView

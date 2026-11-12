@@ -179,7 +179,7 @@ export function EmployeeAccountsPage() {
 
       {/* Birinchi yuklanishda — standart «Sahifa yuklanmoqda»: bo'sh kartalar
           va nol raqamlar «hech kimga pul yo'q» deb o'qilardi. */}
-      {isLoading ? <LoadingState /> : (
+      {isLoading ? <LoadingState kind="data" /> : (
       <>
       {/* Davr tanlagichi va raqamlar — BITTA blok: tanlagich aynan shu
           raqamlarni boshqaradi (birinchi karta bundan mustasno — u bugungi

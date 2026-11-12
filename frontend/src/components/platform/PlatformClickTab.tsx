@@ -49,7 +49,7 @@ export function PlatformClickTab() {
   });
 
   if (isLoading || !settings) {
-    return <LoadingState />;
+    return <LoadingState kind="data" />;
   }
 
   const handleSave = async (e: FormEvent) => {

@@ -39,7 +39,7 @@ export function PlatformSubscriptionRulesTab() {
     draft[key] ?? String(settings?.[key] ?? '');
 
   if (isLoading || !settings) {
-    return <LoadingState />;
+    return <LoadingState kind="data" />;
   }
 
   const handleSave = async (e: FormEvent) => {

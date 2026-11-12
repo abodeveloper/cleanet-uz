@@ -121,7 +121,7 @@ export function MyWaiversTab() {
     (liabilitiesQ.isLoading && !liabilitiesQ.data.length);
 
   if (loading) {
-    return <LoadingState />;
+    return <LoadingState kind="data" />;
   }
 
   const pending = pendingQ.data ?? [];

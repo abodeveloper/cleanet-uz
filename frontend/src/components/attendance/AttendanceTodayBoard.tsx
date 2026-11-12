@@ -145,7 +145,7 @@ export function AttendanceTodayBoard() {
 
   const dateLabel = formatDateAbsolute(`${date}T12:00:00+05:00`);
 
-  if (isLoading || !data) return <LoadingState />;
+  if (isLoading || !data) return <LoadingState kind="data" />;
 
   const counted = !data.trackedFrom || data.workDate >= data.trackedFrom;
   const verdict = todayVerdict(data.summary, { isToday: data.isToday, counted });

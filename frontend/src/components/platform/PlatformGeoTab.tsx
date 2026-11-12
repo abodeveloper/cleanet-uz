@@ -24,7 +24,7 @@ export function PlatformGeoTab() {
   });
 
   if (isLoading || !settings) {
-    return <LoadingState />;
+    return <LoadingState kind="data" />;
   }
 
   const handleSave = async () => {

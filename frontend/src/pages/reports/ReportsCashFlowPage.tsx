@@ -50,7 +50,7 @@ export function ReportsCashFlowPage() {
         action={<DateRangeFilter value={range} onChange={setRange} variant="solid" />}
       />
       {isLoading || !cashFlow ? (
-        <LoadingState />
+        <LoadingState kind="data" />
       ) : (
         <>
           <CashFlowCategories inflows={cashFlow.inflows} outflows={cashFlow.outflows} />

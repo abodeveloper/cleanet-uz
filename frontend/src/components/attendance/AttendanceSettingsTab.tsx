@@ -369,7 +369,7 @@ export function AttendanceSettingsTab() {
   // Qurilma holati sahifa ochilgan payt bo'yicha (render ichida soat o'qilmaydi).
   const [now] = useState(() => Date.now());
 
-  if (isLoading || !data) return <LoadingState />;
+  if (isLoading || !data) return <LoadingState kind="data" />;
 
   const form = draft ?? toForm(data.rules);
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>

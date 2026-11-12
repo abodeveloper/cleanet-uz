@@ -50,7 +50,7 @@ export function AttendancePage() {
     return (
       <div className="space-y-4">
         {header}
-        <LoadingState />
+        <LoadingState kind="data" />
       </div>
     );
   }

@@ -145,7 +145,7 @@ export function AttendanceTimesheet() {
       )}
 
       {isLoading || !data ? (
-        <LoadingState />
+        <LoadingState kind="data" />
       ) : rows.length === 0 ? (
         <EmptyState
           title={t('attendance.board.emptyTitle')}

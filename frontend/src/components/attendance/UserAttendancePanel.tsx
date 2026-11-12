@@ -124,7 +124,7 @@ export function UserAttendancePanel({
   const { data, isLoading } = useAttendanceStaff(userId);
   const [scheduling, setScheduling] = useState<AttendanceScheduleTarget | null>(null);
 
-  if (isLoading || !data) return <LoadingState />;
+  if (isLoading || !data) return <LoadingState kind="data" />;
 
   if (!data.enabled) {
     return (

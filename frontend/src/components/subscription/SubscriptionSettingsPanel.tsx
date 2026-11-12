@@ -105,7 +105,7 @@ export function SubscriptionSettingsPanel() {
   const [payMethod, setPayMethod] = useState<SubscriptionPayMethodId>("click");
   const clickReturn = useClickPaymentReturn(useClickReturnFlag());
 
-  if (isLoading) return <LoadingState />;
+  if (isLoading) return <LoadingState kind="data" />;
 
   if (isError || !data) {
     return <ErrorAlert message={t("subscription.settings.loadFailed")} />;

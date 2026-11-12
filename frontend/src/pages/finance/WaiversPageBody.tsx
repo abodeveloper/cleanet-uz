@@ -395,7 +395,7 @@ export function WaiversPageBody({ tab, onTabChange }: Props) {
   };
 
   if (loading) {
-    return <LoadingState />;
+    return <LoadingState kind="data" />;
   }
 
   return (
@@ -518,7 +518,7 @@ export function WaiversPageBody({ tab, onTabChange }: Props) {
             ]}
           />
           {liabilitiesQ.isLoading && !liabilityRows.length ? (
-            <LoadingState />
+            <LoadingState kind="data" />
           ) : !liabilityRows.length ? (
             liabilityHasFilters ? (
               <EmptyState
@@ -564,7 +564,7 @@ export function WaiversPageBody({ tab, onTabChange }: Props) {
 
         <TabsContent value="history" className="mt-0">
           {historyQ.isLoading && !historyQ.data.length ? (
-            <LoadingState />
+            <LoadingState kind="data" />
           ) : historyTotal === 0 ? (
             <EmptyState
               icon={History}

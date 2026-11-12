@@ -187,7 +187,7 @@ export function VehiclesPage() {
           onMonthChange={(m) => setParams({ month: m }, { replace: true })}
         />
       ) : isLoading ? (
-        <LoadingState />
+        <LoadingState kind="data" />
       ) : (
         <>
           <ListToolbar search={query} onSearchChange={setQuery} searchPlaceholder={t('vehicles.search')} />

@@ -638,7 +638,7 @@ export function OperationsWorkshopPage({
   }, [data?.refreshedAt, dataUpdatedAt, formatDateTime, t]);
 
   if (isLoading) {
-    return <LoadingState label={t('common.loading')} />;
+    return <LoadingState />;
   }
 
   if (!data) {

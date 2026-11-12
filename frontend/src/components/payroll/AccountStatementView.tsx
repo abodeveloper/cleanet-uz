@@ -204,7 +204,7 @@ export function AccountStatementView({
       return next;
     });
 
-  if (!statement) return <LoadingState />;
+  if (!statement) return <LoadingState kind="data" />;
 
   const who = selfView ? 'self' : 'staff';
   // Oylikchi (to'lov kuni bor) — pul shu kungacha «beriladi» emas.

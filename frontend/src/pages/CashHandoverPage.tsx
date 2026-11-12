@@ -539,7 +539,7 @@ export function CashHandoverPage() {
           description={t("cashHandover.description")}
           icon={Banknote}
         />
-        <LoadingState />
+        <LoadingState kind="data" />
       </div>
     );
   }

@@ -80,7 +80,7 @@ export function WorkerResultsPanel({
       {view === 'days' ? (
         <WorkerActivityDaysCard workerId={workerId} />
       ) : isLoading || !data ? (
-        <LoadingState />
+        <LoadingState kind="data" />
       ) : (
         <WorkerDetailStats data={data} range={range} workerId={workerId} withPay={false} />
       )}

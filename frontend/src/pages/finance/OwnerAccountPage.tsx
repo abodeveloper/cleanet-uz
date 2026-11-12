@@ -30,7 +30,7 @@ export function OwnerAccountPage() {
         showHelp={false}
         action={<MoneyGuideButton />}
       />
-      {isLoading ? <LoadingState /> : <OwnerAccountCard places={sortMoneyPlaces(places ?? [])} />}
+      {isLoading ? <LoadingState kind="data" /> : <OwnerAccountCard places={sortMoneyPlaces(places ?? [])} />}
       <section className="space-y-3">
         <SectionHeading>{t('cashboxes.owner.historyTitle')}</SectionHeading>
         <OwnerMovementsList />

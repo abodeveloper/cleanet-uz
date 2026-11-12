@@ -73,7 +73,7 @@ export function HealthRulesDialog({
         </DialogHeader>
         <DialogBody className="space-y-3">
           {!draft ? (
-            <LoadingState />
+            <LoadingState kind="data" />
           ) : (
             <>
               <div className="grid grid-cols-[1fr_5rem_5rem] items-center gap-x-3 gap-y-2 text-sm">

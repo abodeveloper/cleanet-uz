@@ -56,7 +56,7 @@ export function CompanyClickSettingsTab() {
   });
 
   if (isLoading || !settings) {
-    return <LoadingState />;
+    return <LoadingState kind="data" />;
   }
 
   const handleSave = async (e: FormEvent) => {

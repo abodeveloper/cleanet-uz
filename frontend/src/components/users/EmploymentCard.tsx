@@ -64,7 +64,7 @@ export function EmploymentCard({
   const { data: info, isLoading } = useEmployment(workerId);
   const [editing, setEditing] = useState<EmploymentPeriodItem | null>(null);
 
-  if (isLoading || !info) return <LoadingState />;
+  if (isLoading || !info) return <LoadingState kind="data" />;
 
   const open = info.periods.find((p) => p.endedOn === null) ?? null;
   const today = todayIso();

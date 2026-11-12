@@ -78,7 +78,7 @@ export function CashboxDetailPage() {
     return (
       <div className="space-y-5">
         <BackLink />
-        <LoadingState />
+        <LoadingState kind="data" />
       </div>
     );
   }

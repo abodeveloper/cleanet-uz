@@ -111,7 +111,7 @@ export function ReportsOverviewPage() {
         }
       />
 {isLoading || !k ? (
-        <LoadingState />
+        <LoadingState kind="data" />
       ) : (
         <div className="space-y-6">
           {data.byFulfillmentMode ? (

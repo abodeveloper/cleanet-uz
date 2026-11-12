@@ -427,7 +427,7 @@ export function PayrollRatesTab() {
   };
 
   if (isLoading) {
-    return <LoadingState />;
+    return <LoadingState kind="data" />;
   }
 
   const isSaving = update.isPending || updateRates.isPending;

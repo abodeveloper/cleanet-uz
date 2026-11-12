@@ -53,7 +53,7 @@ export function PlatformBotTab() {
   });
 
   if (isLoading || !settings) {
-    return <LoadingState />;
+    return <LoadingState kind="data" />;
   }
 
   const hasPublicUrl = Boolean(settings.publicApiBaseUrl?.trim());

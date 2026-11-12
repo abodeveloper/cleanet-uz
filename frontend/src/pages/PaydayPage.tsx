@@ -66,7 +66,7 @@ export function PaydayPage() {
         action={<MoneyGuideButton />}
       />
 
-      {isLoading || !data ? <LoadingState /> : null}
+      {isLoading || !data ? <LoadingState kind="data" /> : null}
       {data ? <PaydayMetrics data={data} /> : null}
       {data ? <TodayCard data={data} /> : null}
 

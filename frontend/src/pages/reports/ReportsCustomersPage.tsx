@@ -161,7 +161,7 @@ export function ReportsCustomersPage() {
       />
 
       {isLoading || !data ? (
-        <LoadingState />
+        <LoadingState kind="data" />
       ) : (
         <div className="space-y-6">
           {/* Akvizitsiya — CRM faqat Umumiy */}

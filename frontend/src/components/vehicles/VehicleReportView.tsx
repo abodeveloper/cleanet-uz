@@ -45,7 +45,7 @@ export function VehicleReportView({
   const { data, isLoading, error } = useVehicleReport(month);
   const duration = useDuration();
 
-  if (isLoading && !data) return <LoadingState />;
+  if (isLoading && !data) return <LoadingState kind="data" />;
   // Xato jim yutilmasin — avval bo'sh sahifa chiqib, «hisobot yo'q» deb o'qilardi.
   if (!data) {
     return (

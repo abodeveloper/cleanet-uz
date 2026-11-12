@@ -125,7 +125,7 @@ export function SuperAdminDashboard() {
       />
 
       {loading || !data ? (
-        <LoadingState />
+        <LoadingState kind="data" />
       ) : (
         <>
           <div className="space-y-3">

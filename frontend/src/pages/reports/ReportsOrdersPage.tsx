@@ -899,7 +899,7 @@ export function ReportsOrdersPage() {
       />
 
       {isLoading || !data ? (
-        <LoadingState />
+        <LoadingState kind="data" />
       ) : channelScope === "all" ? (
         <OrdersAllView data={data} t={t} />
       ) : channelScope === "on_site" ? (

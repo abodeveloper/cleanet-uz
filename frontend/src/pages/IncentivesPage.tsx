@@ -179,7 +179,7 @@ export function IncentivesPage() {
       </Tabs>
 
       {isLoading ? (
-        <LoadingState />
+        <LoadingState kind="data" />
       ) : shown.length === 0 ? (
         <EmptyState
           icon={Trophy}

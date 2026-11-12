@@ -78,7 +78,7 @@ export function InsightsTrendCard({
       subtitle={t('insights.trend.subtitle')}
     >
       {!kpi ? (
-        <LoadingState />
+        <LoadingState kind="data" />
       ) : (
         <div className="space-y-4">
           {showMoney && (

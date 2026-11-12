@@ -109,7 +109,7 @@ export function TelephonySettingsTab() {
   const { data: settings, isLoading } = useTelephonySettings(true);
 
   if (isLoading || !settings) {
-    return <LoadingState />;
+    return <LoadingState kind="data" />;
   }
 
   return <TelephonySettingsForm settings={settings} />;

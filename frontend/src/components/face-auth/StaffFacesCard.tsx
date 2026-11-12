@@ -44,7 +44,7 @@ export function StaffFacesCard() {
   });
 
   if (status.isLoading || staff.isLoading || !status.data) {
-    return <LoadingState />;
+    return <LoadingState kind="data" />;
   }
 
   const { engineReady, required, profiles } = status.data;

@@ -353,7 +353,7 @@ export function CashClosePage() {
 
 
       {isLoading || !data ? (
-        <LoadingState />
+        <LoadingState kind="data" />
       ) : (
         <div className={cn("space-y-5", isFetching && "opacity-80")}>
           {/* Bosh blok: qaysi kun, qaysi kassa, kassada qancha bo'lishi kerak

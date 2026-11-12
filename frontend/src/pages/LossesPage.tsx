@@ -388,7 +388,7 @@ export function LossesPage() {
       />
 
       {list.isLoading && rows.length === 0 ? (
-        <LoadingState />
+        <LoadingState kind="data" />
       ) : rows.length === 0 ? (
         hasActiveFilters || search ? (
           <EmptyState

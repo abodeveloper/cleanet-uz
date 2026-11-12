@@ -212,7 +212,7 @@ export function RulesPage() {
       ) : null}
 
       {isLoading ? (
-        <LoadingState />
+        <LoadingState kind="data" />
       ) : visible.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-sm text-muted-foreground">

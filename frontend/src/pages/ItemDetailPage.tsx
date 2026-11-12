@@ -370,9 +370,7 @@ export function ItemDetailPage() {
   } = useItemRewashHistory(itemId ?? '', showRewashHistory);
 
   if (isLoading) {
-    return (
-      <LoadingState />
-    );
+    return <LoadingState />;
   }
   if (isError || !item) {
     return (
