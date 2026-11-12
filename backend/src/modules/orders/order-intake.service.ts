@@ -1,3 +1,4 @@
+import { pinQuality } from '../../common/utils/pin-source.util';
 import { OrderContractService } from './order-contract.service';
 import { OrderLabelService } from './order-label.service';
 import {
@@ -2200,24 +2201,32 @@ export class OrderIntakeService {
     open: Awaited<ReturnType<OrderIntakeService['openPickupStops']>>,
   ): Promise<RouteStopInput[]> {
     if (open.length === 0) return [];
-    const pins: Array<{ id: string; lat: string | null; lng: string | null }> =
+    const pins: Array<{ id: string; lat: string | null; lng: string | null; source: string | null }> =
       await this.dataSource.query(
         `SELECT o.id,
                 COALESCE(o.service_location_lat, c.location_lat)::text AS lat,
-                COALESCE(o.service_location_lng, c.location_lng)::text AS lng
+                COALESCE(o.service_location_lng, c.location_lng)::text AS lng,
+                CASE WHEN o.service_location_lat IS NOT NULL
+                     THEN o.service_pin_source ELSE c.location_source END::text AS source
            FROM orders o
            JOIN customers c ON c.id = o.customer_id
           WHERE o.company_id = $1 AND o.id = ANY($2::uuid[])`,
         [companyId, open.map((o) => o.id)],
       );
     const pinById = new Map(pins.map((p) => [p.id, p]));
-    return open.map((o) => ({
-      id: o.id,
-      orderNumber: o.orderNumber,
-      window: orderWindow(o, 'pickup'),
-      lat: pinById.get(o.id)?.lat ?? null,
-      lng: pinById.get(o.id)?.lng ?? null,
-    }));
+    return open.map((o) => {
+      const pin = pinById.get(o.id);
+      const lat = pin?.lat ?? null;
+      const lng = pin?.lng ?? null;
+      return {
+        id: o.id,
+        orderNumber: o.orderNumber,
+        window: orderWindow(o, 'pickup'),
+        lat,
+        lng,
+        approxPin: lat == null || lng == null || pinQuality(pin?.source) === 'approx',
+      };
+    });
   }
 
   /** Haydovchiga biriktirilgan, hali yo'lga chiqmagan olib kelishlar («Menda»). */

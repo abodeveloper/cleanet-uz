@@ -7,10 +7,8 @@ import {
   GripVertical,
   Loader2,
   MapPin,
-  Package,
+  PhoneCall,
   Route,
-  Shuffle,
-  Truck,
 } from 'lucide-react';
 import { queryKeys } from '@/api';
 import { InfoCallout, LoadingState } from '@/components/common';
@@ -22,7 +20,6 @@ import {
   useDriverRoute,
   useOptimizeDriverRoute,
   useReorderDriverRoute,
-  useSetDriverRouteMode,
 } from '@/modules/orders/hooks/useDriverRoute';
 import { useDriverRoutePlan } from '@/modules/orders/hooks/useDriverRoutePlan';
 import { useDriverTrip } from '@/modules/orders/hooks/useDriverTrip';
@@ -35,11 +32,7 @@ import {
   routeOptimizeResult,
   type RouteEstimate,
 } from '@/modules/orders/utils/driver-route-plan';
-import {
-  DRIVER_ROUTE_MODES,
-  routeStopKey,
-  type DriverRouteMode,
-} from '@/modules/orders/utils/driver-trip';
+import { routeStopKey } from '@/modules/orders/utils/driver-trip';
 import {
   driverVanCounts,
   driverWorkshopLoadVisible,
@@ -111,7 +104,6 @@ export function DriverRouteView({ view }: { view: 'current' | 'next' | 'plan' })
   const tripData = useDriverTrip().data;
   const tripStarted = Boolean(tripData?.trip);
   const tripMode = tripData?.mode;
-  const setMode = useSetDriverRouteMode();
   const reorder = useReorderDriverRoute();
   const optimize = useOptimizeDriverRoute();
 
@@ -150,6 +142,11 @@ export function DriverRouteView({ view }: { view: 'current' | 'next' | 'plan' })
   const stopKeys = entries.map((e) => e.key);
   const entryIds = entries.map((e) => (isStop(e) ? e.task.id : WORKSHOP_STOP_KEY));
   const phaseById = new Map(stops.map((s) => [s.task.id, s.phase]));
+  // Gibrid reys: taxminiy / nuqtasiz olib kelishlar reysda EMAS (vaqt va
+  // tartib yo'q) — ostida «Bugun olib kelinadi» ro'yxati.
+  const looseStops = (route?.loose ?? [])
+    .map((k) => byKey.get(k))
+    .filter((x): x is Stop => Boolean(x));
 
   const plan = useDriverRoutePlan('mixed', stopKeys, stopKeys.length > 0).data;
   const estimateById = new Map(plan?.stops.map((e) => [e.orderId, { ...e, from: plan.from }]));
@@ -175,7 +172,7 @@ export function DriverRouteView({ view }: { view: 'current' | 'next' | 'plan' })
     optimized && plan && optimized.orderKey === keys.join(',') && planMatchesOrder(plan, entryIds)
       ? routeOptimizeResult(t, optimized.before)
       : null;
-  const busy = setMode.isPending || reorder.isPending || optimize.isPending;
+  const busy = reorder.isPending || optimize.isPending;
 
   const runOptimize = () => {
     const before = plan?.summary ?? null;
@@ -242,48 +239,6 @@ export function DriverRouteView({ view }: { view: 'current' | 'next' | 'plan' })
 
   const loading =
     routeQuery.isLoading || pickups.isLoading || deliveries.isLoading || held.isLoading;
-  const mode: DriverRouteMode = route?.mode ?? 'delivery_first';
-
-  const modePicker = (
-    <div className="space-y-2">
-      <p className="text-sm font-medium">{t('tasks.driver.routeMode.title')}</p>
-      <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1 dark:bg-white/5">
-        {DRIVER_ROUTE_MODES.map((m) => {
-          const Icon = MODE_ICON[m];
-          // Bosilgan tartib qayta tuzilayotganda — o'sha tugmada aylanuvchi belgi.
-          const loadingThis = setMode.isPending && setMode.variables === m;
-          return (
-            <button
-              key={m}
-              type="button"
-              aria-pressed={mode === m}
-              disabled={busy}
-              onClick={() => {
-                if (m === mode) return;
-                setOptimized(null);
-                setMode.mutate(m);
-              }}
-              className={cn(
-                'flex items-center justify-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium transition-colors disabled:cursor-default',
-                mode === m || loadingThis
-                  ? 'bg-card text-foreground shadow-sm dark:bg-white/10'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {loadingThis ? (
-                <Loader2 className="size-4 shrink-0 animate-spin text-primary" />
-              ) : (
-                <Icon className={cn('size-4 shrink-0', mode === m && 'text-primary')} />
-              )}
-              <span className="truncate">{t(`tasks.driver.routeMode.${m}`)}</span>
-            </button>
-          );
-        })}
-      </div>
-      <p className="text-xs text-muted-foreground">{t(`tasks.driver.routeModeHint.${mode}`)}</p>
-    </div>
-  );
-
   if (loading) {
     return <LoadingState />;
   }
@@ -326,8 +281,36 @@ export function DriverRouteView({ view }: { view: 'current' | 'next' | 'plan' })
     : view === 'next'
       ? loadKeys
         ? entries.filter((e) => !loadKeys.has(e.key))
-        : entries.slice(1)
+        : // Hozirgi mijoz bo'lsa «Hozirgi ish» da u turadi, reysning
+          // birinchisi emas — ilgari u ikkala tabda ham ko'rinmay qolardi.
+          current
+          ? entries
+          : entries.slice(1)
       : entries;
+
+  const looseSection =
+    looseStops.length > 0 ? (
+      <section className="space-y-2">
+        <div className="space-y-0.5 px-1">
+          <p className="flex items-center gap-2 text-sm font-semibold">
+            <PhoneCall className="size-4 shrink-0 text-primary" />
+            {t('tasks.driver.looseTitle', { count: looseStops.length })}
+          </p>
+          <p className="text-xs text-muted-foreground">{t('tasks.driver.looseHint')}</p>
+        </div>
+        {looseStops.map((stop) => (
+          <DriverTaskCard
+            key={stop.key}
+            task={stop.task}
+            phase={stop.phase}
+            stage={stop.stage}
+            expanded={toggled.has(stop.key)}
+            onToggleExpand={() => toggle(stop.key)}
+            showPhase
+          />
+        ))}
+      </section>
+    ) : null;
 
   const nextEmpty = (
     <div className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground dark:border-white/15">
@@ -369,11 +352,16 @@ export function DriverRouteView({ view }: { view: 'current' | 'next' | 'plan' })
         )}
       </div>
     );
+    if (looseSection) {
+      // Reys bo'sh, lekin taxminiy olib kelishlar bor — kunning ishi shular.
+      if (isCurrent && now) return now;
+      return <div className="space-y-3">{view === 'plan' ? now : null}{looseSection}</div>;
+    }
     if (view === 'next') return nextEmpty;
     return isCurrent ? (now ?? (vanCounts.total > 0 ? nextEmpty : empty)) : empty;
   }
 
-  if (view === 'next' && visible.length === 0) return nextEmpty;
+  if (view === 'next' && visible.length === 0 && !looseSection) return nextEmpty;
 
   // «Hozir» da faqat BIRINCHI manzil ochiq; «Reja» / «Keyingi» — hammasi yig'ilgan
   // (bosilganda ochiladi). Ilgari `isCurrent && !current` hamma kartaga
@@ -422,21 +410,13 @@ export function DriverRouteView({ view }: { view: 'current' | 'next' | 'plan' })
         plan={dutyActive ? plan : undefined}
         lateItems={dutyActive ? lateItems : []}
         busy={busy}
-        optimizing={optimize.isPending || setMode.isPending}
+        optimizing={optimize.isPending}
         canOptimize={dutyActive && entries.length >= 2}
         onOptimize={runOptimize}
         optimizedResult={dutyActive ? optimizedResult : null}
         onCloseOptimized={() => setOptimized(null)}
-        extra={dutyActive ? modePicker : undefined}
+        hideOptimize
         mixed
-        onSwitchMode={
-          dutyActive
-            ? (m) => {
-                setOptimized(null);
-                setMode.mutate(m);
-              }
-            : undefined
-        }
         allowCalls={dutyActive}
       />
       )}
@@ -582,6 +562,7 @@ export function DriverRouteView({ view }: { view: 'current' | 'next' | 'plan' })
         })}
       </div>
       </div>
+      {view !== 'current' ? looseSection : null}
       {view === 'next' ? (
         <Button asChild variant="outline" className="w-full">
           <Link to="/tasks/plan">{t('tasks.driver.nowScreen.fullPlan')}</Link>
@@ -590,10 +571,3 @@ export function DriverRouteView({ view }: { view: 'current' | 'next' | 'plan' })
     </div>
   );
 }
-
-/** Tartib — ikonka bilan: yuk mashinasi (yetkazish), aralash, quti (olib kelish). */
-const MODE_ICON: Record<DriverRouteMode, typeof Truck> = {
-  delivery_first: Truck,
-  mixed: Shuffle,
-  pickup_first: Package,
-};

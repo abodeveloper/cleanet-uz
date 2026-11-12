@@ -59,6 +59,12 @@ export interface RouteStopInput {
   segment?: number;
   /** Manzilda turish (daqiqa) — sex to'xtashi uchun (`WORKSHOP_HANDOVER_MINUTES`). */
   serviceMinutes?: number;
+  /**
+   * Nuqta TAXMINIY yoki yo'q (operator qidiruvdan / xaritadan qo'ygan,
+   * `pinQuality` = `approx`). Bunday olib kelish reysga daqiqa bilan
+   * kirmaydi — «Bugun olib kelinadi» ro'yxatida turadi.
+   */
+  approxPin?: boolean;
 }
 
 /** Chegaragacha shundan kam qolsa — «qisqa» (sariq). */
@@ -304,7 +310,7 @@ export class OrderStopRouteService {
           lateMin: bestSim.lateMin,
         },
       );
-      if (leg === 'mixed') betterMode = otherModeGain(ctx, routeMode, bestSim);
+      // Reys tartibi endi bitta (avval yetkazish) — boshqa tartibga o'tish taklif qilinmaydi.
     }
     return {
       // Haydovchi qaysi joydan boshlashi — «sexdan» yoki «hozirgi joyingizdan».

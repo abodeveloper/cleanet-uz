@@ -1,5 +1,5 @@
 import { isDutyActive, useMyDuty } from '@/modules/dispatch';
-import { driverFlowStep, firstRouteStop, type DriverFlowStep } from '../utils/driver-now';
+import { driverFlowStep, driverTodayKeys, firstRouteStop, type DriverFlowStep } from '../utils/driver-now';
 import { useConfirmEnRoute, useStartDelivery, useTasksSummary } from './useOrders';
 import { useDriverRoute } from './useDriverRoute';
 import { useDriverTrip } from './useDriverTrip';
@@ -22,7 +22,8 @@ export function useDriverFlow(): {
   const dutyActive = isDutyActive(duty);
   const enRoute = useConfirmEnRoute();
   const startDelivery = useStartDelivery();
-  const first = firstRouteStop(route?.order ?? []);
+  const today = driverTodayKeys(route);
+  const first = firstRouteStop(today);
   const paused = trip?.mode === 'paused';
   const start = () => {
     if (paused) return;
@@ -37,7 +38,7 @@ export function useDriverFlow(): {
           tripMode: trip.mode,
           hasActive: Boolean(summary?.activeStop),
           toLoad: route.toLoad ?? 0,
-          order: route.order,
+          order: today,
           vanPickups: summary?.driverStages?.pickup?.in_van ?? 0,
         })
       : null;

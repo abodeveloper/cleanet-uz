@@ -22,6 +22,13 @@ import {
 export const WORKSHOP_STOP_ID = 'workshop';
 
 /** Manzil kaliti — bitta buyurtma bugun faqat BITTA turda reysda bo'ladi. */
+/** Taxminiy olib kelishlar — kelishilgan vaqt chegarasi bo'yicha, vaqtsizlar oxirida. */
+function sortLoose(list: RouteStopInput[]): RouteStopInput[] {
+  const deadline = (s: RouteStopInput) =>
+    windowDeadline(s.window)?.getTime() ?? Number.POSITIVE_INFINITY;
+  return [...list].sort((a, b) => deadline(a) - deadline(b) || a.orderNumber - b.orderNumber);
+}
+
 const keyOf = (s: RouteStopInput) => (s.id === WORKSHOP_STOP_ID ? WORKSHOP_STOP_ID : `${s.leg}:${s.id}`);
 
 interface RoutePref {
@@ -81,12 +88,16 @@ export class DriverRouteService {
     if (pref.vanFull && (await vanCargoCount(this.dataSource.manager, companyId, user.userId)) === 0) {
       await this.savePref(user.userId, { vanFull: false });
     }
-    const { stops, activeId, leftAtWorkshop, toLoad } = await this.todayStops(companyId, user.userId);
+    const { stops, activeId, leftAtWorkshop, toLoad, loose } = await this.todayStops(
+      companyId,
+      user.userId,
+    );
     const load = {
       vanFull: pref.vanFull,
       skippedLoad: pref.loadDone && !pref.vanFull,
       leftAtWorkshop: leftAtWorkshop ?? 0,
       toLoad,
+      loose: loose.map(keyOf),
     };
     if (!pref.manual && pref.basis !== basisOf(activeId, stops) && stops.length >= 2) {
       try {
@@ -166,8 +177,9 @@ export class DriverRouteService {
     if (!DRIVER_ROUTE_MODES.includes(mode)) {
       throw new BadRequestException('Noma’lum reys tartibi');
     }
-    await this.savePref(user.userId, { mode, order: [], manual: false, basis: '' });
-    return this.optimizeOrGet(user);
+    // Tartib tanlovi olib tashlangan (2026-11-12): reys doim «avval
+    // yetkazish». Endpoint eski mobil ilova uchun qoldi — tanlov e'tiborsiz.
+    return this.get(user);
   }
 
   /** Haydovchi o'zi surdi — saqlanadi, tizim keyin o'zicha qayta tartiblamaydi. */
@@ -247,16 +259,24 @@ export class DriverRouteService {
     activeId: string | null;
     leftAtWorkshop: number | null;
     toLoad: number;
+    /** Taxminiy / nuqtasiz olib kelishlar — reysda EMAS, alohida ro'yxat. */
+    loose: RouteStopInput[];
   }> {
     const now = new Date();
     const active = await findActiveStopRow(this.dataSource.manager, companyId, driverId);
     const today = (x: RouteStopInput) =>
       x.id !== active?.orderId && routeDayOf(x.window, now) === 'today';
     const loaded = (await this.delivery.deliveryRouteStops(companyId, driverId)).filter(today);
-    const pickups = [
+    // Gibrid reys qoidasi: reysning umurtqasi — yetkazishlar (manzil va vaqt
+    // aniq). Olib kelish reysga faqat ANIQ nuqta bilan kiradi; taxminiy yoki
+    // nuqtasizini daqiqa bilan rejalab bo'lmaydi — u «Bugun olib kelinadi»
+    // ro'yxatida turadi, haydovchi qo'ng'iroq qilib boradi.
+    const allPickups = [
       ...(await this.intake.pickupRouteStops(companyId, driverId)).filter(today),
       ...(extra.pickups ?? []),
     ];
+    const pickups = allPickups.filter((x) => !x.approxPin);
+    const loose = sortLoose(allPickups.filter((x) => x.approxPin));
     const waiting = [
       ...(await this.delivery.heldDeliveryRouteStops(companyId, driverId)).filter(today),
       ...(extra.held ?? []),
@@ -271,7 +291,7 @@ export class DriverRouteService {
     // Sex to'xtashi ikki ish uchun: sexdan olish va mashinadagini topshirish.
     const toHandOver = await vanPickupCount(this.dataSource.manager, companyId, driverId);
     if (held.length === 0 && toHandOver === 0) {
-      return { stops: [...loaded, ...pickups], activeId, leftAtWorkshop, toLoad };
+      return { stops: [...loaded, ...pickups], activeId, leftAtWorkshop, toLoad, loose };
     }
 
     const trip = tripMode(
@@ -280,7 +300,7 @@ export class DriverRouteService {
     const workshop = trip === 'returning' ? null : await this.stopRoute.workshopPoint(companyId);
     if (!workshop) {
       // Sexga qaytyapti (hisob sexdan) yoki sex nuqtasi yo'q — bosqichsiz.
-      return { stops: [...loaded, ...pickups, ...held], activeId, leftAtWorkshop, toLoad };
+      return { stops: [...loaded, ...pickups, ...held], activeId, leftAtWorkshop, toLoad, loose };
     }
     // Yuksiz to'xtash (yoqilg'i) safar yozuvini ochadi, lekin reys boshlanmagan.
     const started =
@@ -310,6 +330,7 @@ export class DriverRouteService {
       activeId,
       leftAtWorkshop,
       toLoad,
+      loose,
     };
   }
 
@@ -362,9 +383,8 @@ export class DriverRouteService {
       select: ['id', 'driverRoute'],
     });
     const raw = row?.driverRoute ?? null;
-    const mode = DRIVER_ROUTE_MODES.includes(raw?.mode as DriverRouteMode)
-      ? (raw!.mode as DriverRouteMode)
-      : DEFAULT_DRIVER_ROUTE_MODE;
+    // Tartib bitta — saqlangan eski tanlov (aralash / avval olib kelish) o'qilmaydi.
+    const mode: DriverRouteMode = DEFAULT_DRIVER_ROUTE_MODE;
     // Navbat faqat O'SHA kuni amal qiladi — ertalab yangi reys.
     const today = routeDayKey(new Date());
     const fresh = raw?.day === today;

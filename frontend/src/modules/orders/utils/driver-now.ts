@@ -114,6 +114,17 @@ export function driverFlowStep(input: {
   return input.vanPickups > 0 ? 'return' : 'done';
 }
 
+/**
+ * Haydovchining BUGUNGI ishi: reys (vaqt bilan) va undan keyin taxminiy
+ * nuqtali olib kelishlar. Bosqich, «qolgan manzil» va «Yo'lga chiqish» shu
+ * ro'yxatdan — aks holda faqat taxminiy olib kelish qolgan kun «tugadi»
+ * bo'lib ko'rinardi.
+ */
+export function driverTodayKeys(route: { order: string[]; loose?: string[] } | null | undefined): string[] {
+  if (!route) return [];
+  return [...route.order, ...(route.loose ?? [])];
+}
+
 /** Reysdagi birinchi mijoz: «Yo'lga chiqish» shunga boshlanadi. */
 export function firstRouteStop(
   order: string[],

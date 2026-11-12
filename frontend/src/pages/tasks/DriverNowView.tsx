@@ -11,7 +11,12 @@ import { useTasksSummary } from '@/modules/orders';
 import { useDriverRoute, useSetDriverVanFull } from '@/modules/orders/hooks/useDriverRoute';
 import { useDriverRoutePlan } from '@/modules/orders/hooks/useDriverRoutePlan';
 import { useDriverTrip } from '@/modules/orders/hooks/useDriverTrip';
-import { DRIVER_NOW_TABS, driverRemainingStops, driverVanCounts } from '@/modules/orders/utils/driver-now';
+import {
+  DRIVER_NOW_TABS,
+  driverRemainingStops,
+  driverTodayKeys,
+  driverVanCounts,
+} from '@/modules/orders/utils/driver-now';
 import { shouldShowDriverTripBar } from '@/modules/orders/utils/driver-trip';
 import { MetricCard } from '../dashboard/_components';
 import { useDriverFlow } from '@/modules/orders/hooks/useDriverFlow';
@@ -44,14 +49,16 @@ export function DriverNowView() {
   const order = route?.order ?? [];
   const plan = useDriverRoutePlan('mixed', order, order.length > 0).data;
   const van = driverVanCounts(summary?.driverStages);
-  const remaining = driverRemainingStops(order, Boolean(summary?.activeStop));
+  const remaining = driverRemainingStops(driverTodayKeys(route), Boolean(summary?.activeStop));
+  // «Keyingi manzillar» — hozirgi mijozsiz (u «Hozirgi ish» da).
+  const nextCount = driverRemainingStops(driverTodayKeys(route), false);
   const late = plan?.summary.lateCount ?? 0;
 
   const tabs = [
     { value: 'current' as const, icon: ClipboardList, label: t('tasks.driver.nowScreen.tabCurrent') },
     { value: 'van' as const, icon: Truck, label: `${t('tasks.driver.nowScreen.tabVan')} (${van.total})` },
     ...(showNext
-      ? [{ value: 'next' as const, icon: Route, label: `${t('tasks.driver.nowScreen.tabNext')} (${remaining})` }]
+      ? [{ value: 'next' as const, icon: Route, label: `${t('tasks.driver.nowScreen.tabNext')} (${nextCount})` }]
       : []),
   ];
 

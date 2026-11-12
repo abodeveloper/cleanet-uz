@@ -8,6 +8,9 @@ import { Order } from '../../entities/order.entity';
 import { User } from '../../entities/user.entity';
 import { startDriverDuty } from '../driver-tracking/driver-duty';
 import { OrderDispatchService } from './order-dispatch.service';
+import { TenantContext } from '../../common/context/tenant.context';
+import { DriverRouteService } from '../orders/driver-route.service';
+import { OrderIntakeService } from '../orders/order-intake.service';
 
 /**
  * Avtomatik taqsimlash — haqiqiy Postgres bilan. Sof qoidalar
@@ -150,6 +153,8 @@ async function pickup(opts: {
   source?: string;
   hoursLeft?: number;
   timed?: boolean;
+  /** Nuqta manbasi (`search`/`map` — taxminiy). */
+  pinSource?: string;
 }): Promise<string> {
   orderNumber += 1;
   const now = Date.now();
@@ -171,6 +176,7 @@ async function pickup(opts: {
       pickupWindowKind: timed ? 'until' : null,
       serviceLocationLat: opts.pin === false ? null : '41.3000000',
       serviceLocationLng: opts.pin === false ? null : '69.2500000',
+      servicePinSource: opts.pinSource ?? null,
     } as never),
   );
   return (saved as unknown as Order).id;
@@ -274,5 +280,52 @@ describe('avtomatik taqsimlash — ishda yo‘q haydovchidan qaytarib olish', ()
     const res = await service.tick(COMPANY, noon);
     expect(res.reclaimed).toBe(0);
     expect((await row(auto)).driver_id).toBe(DRIVER_B);
+  });
+});
+
+describe('gibrid reys — taxminiy nuqtali olib kelish', () => {
+  it('tizim uni yo‘l bo‘yicha emas, ish yuki bo‘yicha beradi', async () => {
+    await onDuty(DRIVER_A);
+    await onDuty(DRIVER_B);
+    // A da allaqachon 2 ta ochiq olib kelish bor (dispetcher bergan).
+    await pickup({ driverId: DRIVER_A, source: 'manual', timed: false });
+    await pickup({ driverId: DRIVER_A, source: 'manual', timed: false });
+    // Taxminiy nuqtada yo'l hisobi ishlamaydi — xizmat «javob bermasa» ham.
+    routeApprox = true;
+    const id = await pickup({ pinSource: 'search' });
+    const res = await service.tick(COMPANY);
+    expect(res.assigned).toBe(1);
+    expect(await row(id)).toMatchObject({ driver_id: DRIVER_B, source: 'auto', block: null });
+  });
+
+  it('reysda turmaydi — alohida «loose» ro‘yxatda, aniq nuqtalisi reysda', async () => {
+    const exact = await pickup({ driverId: DRIVER_A, source: 'manual', pinSource: 'field' });
+    const approx = await pickup({ driverId: DRIVER_A, source: 'manual', pinSource: 'map' });
+    const noPin = await pickup({ driverId: DRIVER_A, source: 'manual', pin: false });
+    // Haqiqiy so'rov (`pickupRouteStops`) — faqat u ishlatadigan ikki maydon bilan.
+    const intake = Object.assign(Object.create(OrderIntakeService.prototype) as OrderIntakeService, {
+      dataSource: ds,
+      orderRepo: ds.getRepository(Order),
+    });
+    const route = new DriverRouteService(
+      ds,
+      new TenantService(),
+      intake,
+      {
+        deliveryRouteStops: () => Promise.resolve([]),
+        heldDeliveryRouteStops: () => Promise.resolve([]),
+      } as never,
+      {
+        plan: (_c: string, _d: string, stops: { id: string }[]) =>
+          Promise.resolve({ orderedIds: stops.map((x) => x.id), late: [] }),
+        workshopPoint: () => Promise.resolve(null),
+      } as never,
+    );
+    const res = await TenantContext.run({ companyId: COMPANY, userId: DRIVER_A, role: UserRole.DRIVER }, () =>
+      route.get({ userId: DRIVER_A, sub: DRIVER_A, companyId: COMPANY, role: UserRole.DRIVER } as never),
+    );
+    expect(res.order).toEqual([`pickup:${exact}`]);
+    expect(res.loose.sort()).toEqual([`pickup:${approx}`, `pickup:${noPin}`].sort());
+    expect(res.mode).toBe('delivery_first');
   });
 });

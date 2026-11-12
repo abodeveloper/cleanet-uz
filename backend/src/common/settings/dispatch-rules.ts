@@ -496,6 +496,29 @@ export function pickDriver(
   return { driverId: rankDriverOptions(sure)[0].driverId };
 }
 
+/**
+ * Taxminiy nuqtali olib kelish: yo'l daqiqasi ishonchsiz (nuqta ko'chaning
+ * o'rtasida bo'lishi mumkin), shuning uchun haydovchi ISH YUKI bo'yicha
+ * tanlanadi — kamroq ochig'i, so'ng bugun kamroq bajargani. Reysga daqiqa
+ * bilan qo'shilmaydi (`DriverRouteService.todayStops` → `loose`).
+ */
+export function pickLooseDriver(
+  options: DriverOption[],
+): { driverId: string } | { block: DispatchBlock } {
+  const eligible = options.filter((o) => !o.skip);
+  if (eligible.length === 0) {
+    const anyWorking = options.some((o) => o.skip !== 'off' && o.skip !== 'not_ready');
+    return { block: anyWorking ? 'busy' : 'no_driver' };
+  }
+  const best = [...eligible].sort(
+    (a, b) =>
+      a.open - b.open ||
+      (a.doneToday ?? 0) - (b.doneToday ?? 0) ||
+      a.driverId.localeCompare(b.driverId),
+  )[0];
+  return { driverId: best.driverId };
+}
+
 // ===== Tik navbati =====
 
 /**

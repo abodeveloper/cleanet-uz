@@ -13,9 +13,11 @@ import {
   useConfirmEnRoute,
   useReleaseWorkshop,
   useStartDelivery,
+  useTasksSummary,
   useUndoWorkshopDispatch,
   type DriverTask,
 } from '@/modules/orders';
+import { sameSpot } from '@/modules/orders/utils/same-spot';
 import {
   resolveCompactDriverAction,
   resolveCompactDriverUndo,
@@ -38,7 +40,21 @@ export function DriverStopCompactPrimary({
 }) {
   const { t } = useTranslation();
   const dutyActive = isDutyActive(useMyDuty().data);
-  const action = resolveCompactDriverAction({ task, phase, stage });
+  const resolved = resolveCompactDriverAction({ task, phase, stage });
+  // Bir vaqtda bitta mijozga yo'lga chiqiladi — ochiq kartadagi qoida bilan
+  // bir xil: boshqa manzil yo'lda bo'lsa yo'lga chiqish tugmasi yo'q (bir
+  // joydagi ikkinchi ish bundan mustasno). Ilgari yig'ilgan kartada tugma
+  // turar va server uni rad etardi.
+  const activeStop = useTasksSummary().data?.activeStop ?? null;
+  const blocked =
+    (resolved?.kind === 'en_route_pickup' || resolved?.kind === 'start_delivery') &&
+    !!activeStop &&
+    activeStop.orderId !== task.id &&
+    !sameSpot(activeStop, {
+      lat: task.customer?.locationLat ?? null,
+      lng: task.customer?.locationLng ?? null,
+    });
+  const action = blocked ? null : resolved;
   const undo = resolveCompactDriverUndo({ task, phase, stage });
   const claimPickup = useClaimPickup();
   const claimDelivery = useClaimDelivery();

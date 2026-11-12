@@ -2237,6 +2237,25 @@ qoldirib buzuq oraliq berardi; tozalanadigan joyda uchalasi ham.
   tizim unga hech qaysi turdan yangi ish bermaydi (`ctx.loadFull`), bo'shagach
   belgi o'zi tushadi. Tizim bergan va yuklanmagan buyurtma `releaseNotLoaded`
   bilan navbatga qaytadi, dispetcher bergani haydovchida qoladi.
+  **GIBRID REYS QOIDASI (2026-11-12, foydalanuvchi bilan kelishilgan —
+  pastdagi «tartibni haydovchi tanlaydi» ni ALMASHTIRADI).** Reysning
+  umurtqasi — yetkazishlar (manzil va vaqt aniq). Olib kelish reysga faqat
+  ANIQ nuqta bilan kiradi; nuqtasi TAXMINIY (`search`/`map`) yoki YO'Q
+  olib kelish reysda emas — `DriverRouteService.todayStops` → `loose`,
+  javobda `loose` kalitlari, ekranda reys ostida «Bugun olib kelinadi»
+  (vaqtsiz, raqamsiz, «qo'ng'iroq qilib boring»). Sababi: gilam yuvishda
+  olib kelish nuqtasi ko'pincha operator taxmini, unga «~19:35 yetib
+  borasiz» va «Optimal tartib» yolg'on edi. Bosqich, «qolgan manzil» va
+  «Yo'lga chiqish» reys + `loose` dan (`driverTodayKeys`). Tartib tanlovi
+  OLIB TASHLANGAN: doim «avval yetkazish» (`loadPref` saqlanganini
+  o'qimaydi, `PUT …/route/mode` eski mobil uchun qoldi va e'tiborsiz),
+  «Optimal tartib» tugmasi yo'q (`RoutePlanHeader hideOptimize`) —
+  «Tavsiyani qo'llash» qoladi, `betterMode` taklifi yo'q. Taqsimlash:
+  taxminiy nuqtali olib kelish yo'l bilan emas, ISH YUKI bilan beriladi
+  (`pickLooseDriver`, tavsiyada `approxPin`); nuqtasizi avvalgidek
+  `no_location`. «Yo'l-yo'lakay» qo'shish hozircha faqat bir joydagi
+  tashrif (aniq nuqtali olib kelish yetkazishlardan keyin). Guard:
+  `dispatch/order-dispatch.int.spec.ts` («gibrid reys»).
   **«Bugungi reys» — olib kelish va yetkazish BITTA ro'yxatda** (web
   `DriverRouteView view=current|next|plan`, mobil `DriverRouteMixedList`). Server — `DriverRouteService` (`GET|PUT /orders/driver/route`,
   `PUT …/route/mode`, `POST …/route/optimize`, `POST …/route/plan`):

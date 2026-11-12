@@ -13,7 +13,7 @@ import { useTranslation } from '@/i18n';
 import { useTasksSummary } from '@/modules/orders';
 import { useDriverRoute } from '@/modules/orders/hooks/useDriverRoute';
 import { WORKSHOP_STOP_KEY } from '@/modules/orders/utils/workshop-stop';
-import { DRIVER_PLAN_DAYS, type DriverPlanDay } from '@/modules/orders/utils/driver-now';
+import { DRIVER_PLAN_DAYS, type DriverPlanDay, driverTodayKeys } from '@/modules/orders/utils/driver-now';
 import { useAuthStore } from '@/stores/auth-store';
 import { useDriverPlanRows } from '@/modules/orders/hooks/useDriverPlanRows';
 import { DriverPlanDayList } from './tasks/DriverPlanDayList';
@@ -38,7 +38,7 @@ export function DriverPlanPage() {
   const queue = (stages?.pickup?.pool ?? 0) + (stages?.delivery?.pool ?? 0);
   const countOf = (d: DriverPlanDay) =>
     d === 'today'
-      ? (route?.order.filter((key) => key !== WORKSHOP_STOP_KEY).length ?? 0)
+      ? driverTodayKeys(route).filter((key) => key !== WORKSHOP_STOP_KEY).length
       : d === 'queue'
         ? queue
         : rows.filter((row) => row.day === d).length;

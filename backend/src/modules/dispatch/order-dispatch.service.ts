@@ -1,3 +1,4 @@
+import { pinQuality } from '../../common/utils/pin-source.util';
 import {
   BadRequestException,
   ForbiddenException,
@@ -32,6 +33,7 @@ import {
   onRoutePickupFit,
   offHoursInPool,
   offHoursNoticeDue,
+  pickLooseDriver,
   rebalanceWorth,
   reclaimDue,
   sweepOrder,
@@ -125,6 +127,8 @@ export interface DispatchCandidate {
   /** Tizim oxirgi marta nega bera olmagani va qachon tekshirgani. */
   block: string | null;
   checkedAt: Date | null;
+  /** Olib kelish: nuqta taxminiy (operator qo'ygan) — yo'l hisoblanmaydi. */
+  approxPin: boolean;
 }
 
 /** Tavsiya qatori — ekranda haydovchi nomi bilan. */
@@ -443,8 +447,9 @@ export class OrderDispatchService {
     const ranked = rankDriverOptions(options);
     const hasLocation = cand.lat != null && cand.lng != null;
     const today = isDispatchDay(cand.window, new Date());
-    const best =
-      hasLocation && today
+    const best = isLoose(cand)
+      ? rankedBestByLoad(ranked)
+      : hasLocation && today
         ? pickDriver(
             ranked,
             true,
@@ -456,6 +461,8 @@ export class OrderDispatchService {
       hasLocation,
       /** Bugungi reysga kirmaydi — yo'l hisoblanmadi, faqat ish yuki. */
       laterDay: !today,
+      /** Nuqta taxminiy — yo'l hisoblanmadi, faqat ish yuki. */
+      approxPin: isLoose(cand),
       overdue: isOverdue(cand.window, new Date()),
       options: ranked.map<DriverSuggestion>((o) => {
         const d = ctx.drivers.get(o.driverId)!;
@@ -545,11 +552,15 @@ export class OrderDispatchService {
       if (evaluated >= SWEEP_MAX_ORDERS) continue;
       evaluated += 1;
       const options = await this.evaluate(companyId, cand, ctx, baseCache);
-      const decision = pickDriver(
-        this.withCapacity(options, cand.leg, ctx, rules),
-        cand.lat != null && cand.lng != null,
-        cand.leg === 'pickup' ? ctx.onDeliveryTrip : undefined,
-      );
+      const capped = this.withCapacity(options, cand.leg, ctx, rules);
+      const decision =
+        isLoose(cand)
+          ? pickLooseDriver(capped)
+          : pickDriver(
+              capped,
+              cand.lat != null && cand.lng != null,
+              cand.leg === 'pickup' ? ctx.onDeliveryTrip : undefined,
+            );
       if ('block' in decision) {
         await this.markBlocked(cand, decision.block);
         continue;
@@ -1183,7 +1194,7 @@ export class OrderDispatchService {
       if (!fit) {
         return { ...base, skip: 'shift_end' };
       }
-      if (!hasLocation || !today) {
+      if (!hasLocation || !today || isLoose(cand)) {
         return base;
       }
       const input: RouteStopInput = {
@@ -1525,6 +1536,8 @@ export class OrderDispatchService {
               o.delivery_scheduled_at, o.delivery_window_end, o.delivery_window_kind,
               o.workshop_released_at, o.workshop_dispatch_staff_at, o.workshop_dispatch_driver_at,
               o.dispatch_block, o.dispatch_checked_at,
+              CASE WHEN o.service_location_lat IS NOT NULL
+                   THEN o.service_pin_source ELSE c.location_source END::text AS pin_source,
               COALESCE(o.service_location_lat, c.location_lat)::float AS lat,
               COALESCE(o.service_location_lng, c.location_lng)::float AS lng,
               c.full_name AS customer_name
@@ -1567,6 +1580,7 @@ export class OrderDispatchService {
               !r.workshop_dispatch_staff_at &&
               !r.workshop_dispatch_driver_at,
         block: r.dispatch_block ?? null,
+        approxPin: leg === 'pickup' && pinQuality(r.pin_source) === 'approx',
         checkedAt: r.dispatch_checked_at ? new Date(r.dispatch_checked_at) : null,
       };
     });
@@ -1639,6 +1653,11 @@ export function routeWindow(window: TimeWindow, now = new Date()): TimeWindow {
     end: new Date(atMinuteOf(addDays(day, 1), 0).getTime() - 60_000),
     kind: 'day',
   };
+}
+
+/** Taxminiy nuqtali olib kelish — reysga daqiqa bilan qo'shilmaydi. */
+function isLoose(cand: DispatchCandidate): boolean {
+  return cand.leg === 'pickup' && cand.approxPin && cand.lat != null;
 }
 
 /** Yo'l hisoblanmaganda (ertangi buyurtma, xaritasiz manzil) — eng bo'shi. */

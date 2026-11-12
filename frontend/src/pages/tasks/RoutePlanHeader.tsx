@@ -48,6 +48,7 @@ export function RoutePlanHeader({
   onCloseOptimized,
   extra,
   mixed = false,
+  hideOptimize = false,
   onSwitchMode,
   allowCalls = true,
 }: {
@@ -65,6 +66,11 @@ export function RoutePlanHeader({
   extra?: React.ReactNode;
   /** «Bugungi reys» — izoh ikkala tur uchun (`routeHowItems`). */
   mixed?: boolean;
+  /**
+   * «Optimal tartib» tugmasi ko'rsatilmaydi — reysni tizim o'zi tartiblaydi,
+   * haydovchi tavsiyadan chetga chiqqanda «Tavsiyani qo'llash» qoladi.
+   */
+  hideOptimize?: boolean;
   /** Boshqa reys tartibi kamroq kechiktirsa — o'sha tartibga o'tish. */
   onSwitchMode?: (mode: 'delivery_first' | 'mixed' | 'pickup_first') => void;
   /** Ish kuni ochilmaganda kechikkanlar ro'yxatida telefon yo'q. */
@@ -96,6 +102,7 @@ export function RoutePlanHeader({
               ) : null}
             </div>
           </div>
+          {hideOptimize ? null : (
           <Button
             type="button"
             variant="outline"
@@ -114,6 +121,7 @@ export function RoutePlanHeader({
               ? t('tasks.driver.routeOptimizing')
               : t('tasks.driver.routeOptimize')}
           </Button>
+          )}
         </div>
         {extra ? (
           <div className="border-t border-border px-4 py-3 dark:border-white/10">{extra}</div>

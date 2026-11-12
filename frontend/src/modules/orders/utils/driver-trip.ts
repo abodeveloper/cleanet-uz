@@ -38,6 +38,12 @@ export interface DriverRouteState {
   skippedLoad?: boolean;
   /** Hozir sexdan olinishi kerak bo'lgan buyurtmalar. */
   toLoad?: number;
+  /**
+   * Bugungi olib kelishlar, nuqtasi TAXMINIY yoki yo'q (`phase:orderId`).
+   * Reysga vaqt bilan kirmaydi — «Bugun olib kelinadi» ro'yxati. Eski
+   * serverda yo'q.
+   */
+  loose?: string[];
 }
 
 export type TripMode = 'plan' | 'live' | 'paused' | 'returning';

@@ -6,6 +6,7 @@ import {
   effectiveAssignSource,
   leftAtWorkshop,
   loadingBatch,
+  pickLooseDriver,
   rebalanceWorth,
   reclaimDue,
   sweepOrder,
@@ -184,7 +185,7 @@ describe('taqsimlash kuni', () => {
   });
 
   it('ish tartibi: shoshilinch → tezkor → chegara', () => {
-    const base = { leg: 'pickup' as const, customerName: null, lat: null, lng: null, driverId: null, source: null, free: true, block: null, checkedAt: null };
+    const base = { leg: 'pickup' as const, customerName: null, lat: null, lng: null, driverId: null, source: null, free: true, block: null, checkedAt: null, approxPin: false };
     const list = sortForDispatch([
       { ...base, id: '1', orderNumber: 1, isUrgent: false, orderType: 'standard', window: { at: tsh('2026-10-29T11:00:00'), end: null, kind: 'exact' } },
       { ...base, id: '2', orderNumber: 2, isUrgent: false, orderType: 'express', window: { at: tsh('2026-10-29T16:00:00'), end: null, kind: 'exact' } },
@@ -503,5 +504,24 @@ describe('ishda yo‘q haydovchidan qaytarib olish', () => {
     expect(reclaimDue({ ...base, source: 'auto', fixedHours: false })).toBe(true);
     expect(reclaimDue({ ...base, source: 'claim', fixedHours: true })).toBe(true);
     expect(reclaimDue({ ...base, source: 'claim', fixedHours: false, left: true })).toBe(true);
+  });
+});
+
+describe('taxminiy nuqtali olib kelish — ish yuki bo‘yicha', () => {
+  it('yo‘l emas, ochig‘i kam haydovchi; teng bo‘lsa bugun kam bajargani', () => {
+    expect(
+      pickLooseDriver([
+        opt({ driverId: 'a', open: 3, extraMinutes: 1 }),
+        opt({ driverId: 'b', open: 1, extraMinutes: 50 }),
+      ]),
+    ).toEqual({ driverId: 'b' });
+    expect(
+      pickLooseDriver([opt({ driverId: 'a', open: 1, doneToday: 5 }), opt({ driverId: 'b', open: 1, doneToday: 2 })]),
+    ).toEqual({ driverId: 'b' });
+  });
+
+  it('nomzod bo‘lmasa sababi — pickDriver bilan bir xil', () => {
+    expect(pickLooseDriver([opt({ driverId: 'a', skip: 'off' })])).toEqual({ block: 'no_driver' });
+    expect(pickLooseDriver([opt({ driverId: 'a', skip: 'pickup_full' })])).toEqual({ block: 'busy' });
   });
 });
