@@ -1,4 +1,6 @@
 import { DriverReturnDialog } from "./DriverReturnDialog";
+import { DefectEvidenceDialog } from "./DefectEvidenceDialog";
+import { RouteEstimateLine } from "./RouteEstimateLine";
 import { VisitFailedDialog } from "./VisitFailedDialog";
 import { TransferOrderDialog } from "./TransferOrderDialog";
 import { useState, useEffect, useMemo, type ReactNode } from "react";
@@ -12,11 +14,7 @@ import { DriverStopCompactPrimary } from "./DriverStopCompactPrimary";
 import { sameSpot } from "@/modules/orders/utils/same-spot";
 import { isDutyActive, useMyDuty } from "@/modules/dispatch";
 import { PhaseBadge } from "@/pages/operations/logistics/logistics-ui";
-import {
-  routeStateLabel,
-  routeStopLine,
-  type RouteStopEstimate,
-} from "@/modules/orders/utils/driver-route-plan";
+import type { RouteStopEstimate } from "@/modules/orders/utils/driver-route-plan";
 import { formatRemaining } from "@/modules/notifications/lib/notification-format";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useFormState, useWatch } from "react-hook-form";
@@ -63,7 +61,6 @@ import {
   useUndoPickupInVan,
   useRecordPickupItems,
   useUpdatePickupOrderType,
-  useSetPickupItemEvidence,
   useCompletePickup,
   useUndoCompletePickup,
   useStartDelivery,
@@ -264,7 +261,6 @@ export function DriverTaskCard({
   const labelsBlocked = useLabelsBlocked(task.id, 'pickup');
   const contractBlocked = useContractBlocked(task.id);
   const updatePickupOrderType = useUpdatePickupOrderType();
-  const setPickupEvidence = useSetPickupItemEvidence();
   const completePickup = useCompletePickup();
   const undoCompletePickup = useUndoCompletePickup();
   const startDelivery = useStartDelivery();
@@ -341,8 +337,6 @@ export function DriverTaskCard({
   const [editingPickup, setEditingPickup] = useState(false);
   // Nuqson dialogi uchun tanlangan buyum + ko'p rasm + izoh.
   const [evidenceItem, setEvidenceItem] = useState<DriverTaskItem | null>(null);
-  const [defectPhotos, setDefectPhotos] = useState<string[]>([]);
-  const [defectNote, setDefectNote] = useState("");
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [advanceOpen, setAdvanceOpen] = useState(false);
   const [editingAdvanceId, setEditingAdvanceId] = useState<string | null>(null);
@@ -520,21 +514,7 @@ export function DriverTaskCard({
     setEditingPickup(false);
   };
 
-  const openEvidence = (item: DriverTaskItem) => {
-    setEvidenceItem(item);
-    setDefectPhotos(item.defectPhotos ?? []);
-    setDefectNote(item.defectNote ?? "");
-  };
-
-  const saveEvidence = async () => {
-    if (!evidenceItem) return;
-    await setPickupEvidence.mutateAsync({
-      itemId: evidenceItem.id,
-      photos: defectPhotos,
-      note: defectNote.trim() || undefined,
-    });
-    setEvidenceItem(null);
-  };
+  const openEvidence = (item: DriverTaskItem) => setEvidenceItem(item);
 
   const submitDeliveryWithPayment = async (data: CompletePaymentFormData) => {
     await completeDelivery.mutateAsync({ orderId: task.id, payment: data });
@@ -2613,104 +2593,7 @@ export function DriverTaskCard({
       )}
 
       {/* Nuqson isboti — buyumga rasm + izoh */}
-      <Dialog
-        open={!!evidenceItem}
-        onOpenChange={(o) => {
-          if (!o) setEvidenceItem(null);
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("tasks.driver.defectDialogTitle")}</DialogTitle>
-            <DialogDescription>
-              {t("tasks.driver.defectDialogDesc", {
-                item: evidenceItem?.shortId ?? "",
-              })}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogBody className="space-y-3">
-            <div className="space-y-1.5">
-              <label className="text-sm font-medium">
-                {t("tasks.driver.defectPhotos")}
-              </label>
-              <MultiImageUpload
-                value={defectPhotos}
-                onChange={setDefectPhotos}
-              />
-              <p className="text-xs text-muted-foreground">
-                {t("tasks.driver.defectPhotoHint")}
-              </p>
-            </div>
-            <Textarea
-              value={defectNote}
-              onChange={(e) => setDefectNote(e.target.value)}
-              placeholder={t("tasks.driver.defectNotePlaceholder")}
-              rows={3}
-            />
-          </DialogBody>
-          <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setEvidenceItem(null)}>
-              {t("common.actions.cancel")}
-            </Button>
-            <Button
-              onClick={() => void saveEvidence()}
-              disabled={setPickupEvidence.isPending}
-            >
-              {t("common.actions.save")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DefectEvidenceDialog item={evidenceItem} onClose={() => setEvidenceItem(null)} />
     </Card>
-  );
-}
-
-export const ROUTE_STATE_DOT = {
-  ok: "bg-emerald-500",
-  tight: "bg-amber-500",
-  late: "bg-destructive",
-} as const;
-
-/**
- * Sarlavha ostidagi bitta qator: «Keyingi · ~19:35 yetib borasiz · 4,2 km ·
- * ● Ulguradi». Rang faqat holat nuqtasida (vazmin qator).
- */
-export function RouteEstimateLine({
-  estimate,
-  next,
-}: {
-  estimate?: RouteStopEstimate;
-  next: boolean;
-}) {
-  const { t } = useTranslation();
-  const line = routeStopLine(t, estimate, { first: next, from: estimate?.from ?? null });
-  const state = routeStateLabel(t, estimate, (m) => formatRemaining(m, t));
-  if (!line && !next) return null;
-  return (
-    // Ikonka chapda QOTIRILGAN, matn yonida bitta blokda o'raladi: ikonka
-    // alohida flex element bo'lganda tor ekranda u yolg'iz qatorda qolardi.
-    <p className="mt-0.5 flex items-start gap-1.5 text-xs text-muted-foreground">
-      <Clock className="mt-px size-3.5 shrink-0" aria-hidden />
-      <span className="min-w-0">
-        {next ? (
-          <span className="font-semibold text-primary">{t("tasks.driver.routeNext")}</span>
-        ) : null}
-        {next && (line || estimate) ? " · " : null}
-        {line ? <span className="tabular-nums">{line}</span> : null}
-        {!line && estimate ? t("tasks.driver.routeNoPin") : null}
-        {state && estimate?.state ? (
-          <span className={cn(estimate.state === "late" && "font-medium text-destructive")}>
-            {" · "}
-            <span
-              className={cn(
-                "mr-1 inline-block size-1.5 rounded-full align-middle",
-                ROUTE_STATE_DOT[estimate.state],
-              )}
-            />
-            {state}
-          </span>
-        ) : null}
-      </span>
-    </p>
   );
 }
