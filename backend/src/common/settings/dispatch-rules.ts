@@ -538,6 +538,25 @@ export function sweepOrder<T extends { block: string | null; checkedAt: Date | n
   return [...fresh, ...blocked];
 }
 
+/** Tizim bera olmagan buyurtma yo'l hisobi bilan shuncha daqiqada bir marta qayta ko'riladi. */
+export const DISPATCH_RECHECK_MINUTES = 3;
+
+/**
+ * Bloklangan buyurtmani bu tikda QAYTA hisoblash kerakmi. Har daqiqalik tik
+ * ilgari har bloklangan buyurtmaga har daqiqa yo'l matritsasini so'rardi —
+ * xaritasiz, kechikadigan buyurtma kun bo'yi bekorga hisoblanardi. Endi u
+ * oxirgi tekshiruvdan `DISPATCH_RECHECK_MINUTES` o'tgachgina; yangi
+ * (bloksiz) buyurtma doim darhol. Narxi: yangi haydovchi ishga chiqsa
+ * bloklangan buyurtma unga ko'pi bilan shuncha kechikib beriladi.
+ */
+export function recheckDue(
+  cand: { block: string | null; checkedAt: Date | null },
+  now: Date,
+): boolean {
+  if (!cand.block || !cand.checkedAt) return true;
+  return now.getTime() - cand.checkedAt.getTime() >= DISPATCH_RECHECK_MINUTES * 60_000;
+}
+
 // ===== Ishda yo'q haydovchidan qaytarib olish =====
 
 /**

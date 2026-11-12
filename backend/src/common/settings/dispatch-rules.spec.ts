@@ -10,6 +10,7 @@ import {
   rebalanceWorth,
   reclaimDue,
   sweepOrder,
+  recheckDue,
   handBackBlock,
   isDispatchHour,
   dispatchScore,
@@ -472,6 +473,15 @@ describe('tik navbati', () => {
       { id: 'f2', block: null, checkedAt: at(1) },
     ];
     expect(sweepOrder(pool).map((c) => c.id)).toEqual(['f1', 'f2', 'b2', 'b1']);
+  });
+
+  it('bloklangan buyurtma 3 daqiqada bir marta qayta hisoblanadi, yangisi darhol', () => {
+    const now = new Date('2026-11-12T08:00:00Z');
+    const ago = (m: number) => new Date(now.getTime() - m * 60_000);
+    expect(recheckDue({ block: null, checkedAt: ago(0) }, now)).toBe(true);
+    expect(recheckDue({ block: 'no_driver', checkedAt: null }, now)).toBe(true);
+    expect(recheckDue({ block: 'no_driver', checkedAt: ago(1) }, now)).toBe(false);
+    expect(recheckDue({ block: 'no_driver', checkedAt: ago(3) }, now)).toBe(true);
   });
 
   it('bloklangan 20 ta buyurtma yangi buyurtmani to‘smaydi', () => {

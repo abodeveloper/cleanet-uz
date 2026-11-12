@@ -30,6 +30,7 @@ import {
   pickLooseDriver,
   rebalanceWorth,
   reclaimDue,
+  recheckDue,
   sweepOrder,
   isDispatchHour,
   isNearDeadline,
@@ -305,6 +306,7 @@ export class OrderDispatchService {
         await this.markBlocked(cand, 'near_deadline');
         continue;
       }
+      if (!recheckDue(cand, now)) continue;
       if (evaluated >= SWEEP_MAX_ORDERS) continue;
       evaluated += 1;
       const options = await this.evaluate(companyId, cand, ctx, baseCache);

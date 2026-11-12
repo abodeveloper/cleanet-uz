@@ -85,15 +85,19 @@ Tez tekshirish: `npm run test:knowledge`.
 **Retrieval:** semantik (Gemini embedding) + leksik gibrid. Model default
 `gemini-3.6-flash`; sifat uchun flash > flash-lite.
 
-**Provayder — Gemini YOKI Claude, super admin tanlaydi** (`platform_settings.
-llm_provider`, «Platforma → AI yordamchi»). Yordamchi kodi provayderni
-BILMAYDI: matn va JSON faqat `LlmClient` (`ai-assistant/llm/`) orqali,
-sozlama `PlatformSettingsService.getLlmConfig()` dan (bitta so'rovda reja,
-amal va javob bir provayderda). `GeminiClient` ni to'g'ridan-to'g'ri faqat
-embedding va ovoz uchun chaqir — Claude'da ular yo'q, shuning uchun Claude
-tanlanganda ham Gemini kaliti ixtiyoriy ishlatiladi (`geminiKey`; bo'lmasa
-qidiruv leksik, ovoz o'chiq). JSON sxemasi bitta (Gemini `OBJECT/STRING`
-uslubi), Claude uchun `toJsonSchema` o'giradi. Tanlangan provayder kaliti
+**Provayder — Gemini / Claude / DeepInfra, super admin tanlaydi**
+(`platform_settings.llm_provider`, «Platforma → AI yordamchi»; korxona
+o‘z kaliti ham shu uchlikdan). Yordamchi kodi provayderni BILMAYDI: matn
+va JSON faqat `LlmClient` (`ai-assistant/llm/`) orqali, sozlama
+`PlatformSettingsService.getLlmConfig()` yoki korxona BYOK dan (bitta
+so'rovda reja, amal va javob bir provayderda). DeepInfra —
+OpenAI-compatible (`DeepInfraClient`); model nomi erkin matn
+(`deepseek-ai/DeepSeek-V4-Flash`, `Qwen/…`) — Qwen ga o‘tish kod
+o‘zgartirmaydi. `GeminiClient` ni to'g'ridan-to'g'ri faqat embedding va
+ovoz uchun chaqir — Claude/DeepInfra'da ular yo'q, shuning uchun ular
+tanlanganda ham Gemini kaliti ixtiyoriy (`geminiKey`; bo'lmasa qidiruv
+leksik, ovoz o'chiq). JSON sxemasi bitta (Gemini `OBJECT/STRING` uslubi),
+Claude/DeepInfra uchun `toJsonSchema` o'giradi. Tanlangan provayder kaliti
 yo'q bo'lsa boshqasiga JIM o'tilmaydi — «sozlanmagan». Natijada `usage`
 (token) qaytadi — limit va narx hisobi shundan. Kalitlar bazada SHIFRLANGAN
 (`common/utils/secret-box.util.ts`, sir `AI_KEYS_SECRET` yoki `JWT_SECRET`;
@@ -2582,7 +2586,9 @@ poygasi edi, xabar BARCHA haydovchilarga ketardi, yetkazish navbati esa jim.
   `dispatch/order-dispatch.int.spec.ts`):** navbat `sweepOrder` bilan —
   tekshirilmaganlar avval, bera olinmaganlar eng eski tekshiruvdan (15 talik
   chegara faqat yo'l hisobiga; ilgari berib bo'lmaydigan 15 ta buyurtma
-  ortidagilarni abadiy to'sardi). Yoqilgan yo'l xizmati javob bermay masofa
+  ortidagilarni abadiy to'sardi). Bloklangan buyurtma yo'l hisobi bilan
+  `DISPATCH_RECHECK_MINUTES` (3) da bir marta qayta ko'riladi (`recheckDue`), yangisi
+  darhol — ilgari xaritasiz/kechikadigan buyurtma har daqiqa bekorga hisoblanardi. Yoqilgan yo'l xizmati javob bermay masofa
   taxminiy chiqsa tizim BERMAYDI — `no_route` (`routeCost().approx`,
   `RoutingService.enabled`; `ROUTING_URL=off` da taxmin — kutilgan tartib),
   tavsiyada km oldida «≈». Qaytarib olish `reclaimDue`: «kelmadi» har
