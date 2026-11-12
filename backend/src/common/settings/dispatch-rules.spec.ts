@@ -287,7 +287,7 @@ describe('ish kuni — ishlayotgan haydovchi «boshlanmagan» bo‘lib turmaydi'
   });
 
   it('safarda turib yozuvi yo‘q ish kuni o‘qishda tiklanadi', () => {
-    const src = read('dispatch/order-dispatch.service.ts');
+    const src = read('dispatch/driver-duty.service.ts');
     expect(src).toMatch(/loadOrInferTripState\(/);
     expect(src).toMatch(/trip && \(!found \|\| found\.endedAt\)/);
   });

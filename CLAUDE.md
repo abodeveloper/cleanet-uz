@@ -2700,6 +2700,11 @@ poygasi edi, xabar BARCHA haydovchilarga ketardi, yetkazish navbati esa jim.
 - **Mashina sig'imi** — bilinmaydi; hozircha `deliveryPerTrip` va «mashina
   to'la» signali. Gilam sonini mijoz tarixidan taxmin qilish — keyingi bosqich.
 
+**Modul tuzilishi** (`modules/dispatch`): `order-dispatch.service.ts` — FAQAT tizim
+taqsimlashi (tik, baholash, tavsiya, qaytarib olish); `driver-duty.service.ts` — haydovchining
+ish kuni (`/dispatch/duty/*`); `dispatch-requests.service.ts` — odamlar orasidagi so'rovlar
+(chaqirish, qaytarish so'rovi va rad etish); `dispatch-day.queries.ts` — «bugun» so'rovlari
+(bajargani, jadval tugashi, `dutyDayStart`), ikkala servis BIR manbadan o'qisin.
 Guardlar: `common/settings/dispatch-rules.spec.ts` (qoidalar + manba yozuvi),
 `operations/logistics-rules.spec.ts` (ish kuni tugashi), frontend
 `modules/dispatch/utils/dispatch-text.spec.ts`.

@@ -29,6 +29,8 @@ import {
   OrderTransferCreateDto,
 } from '../orders/dto/order.dto';
 import { OrderDispatchService } from './order-dispatch.service';
+import { DriverDutyService } from './driver-duty.service';
+import { DispatchRequestsService } from './dispatch-requests.service';
 import { OrderTransferService } from './order-transfer.service';
 import { ManagerGate } from '../../common/decorators/requires-action.decorator';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
@@ -118,6 +120,8 @@ const DISPATCHERS = [UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN
 export class DispatchController {
   constructor(
     private readonly dispatch: OrderDispatchService,
+    private readonly duty: DriverDutyService,
+    private readonly requests: DispatchRequestsService,
     private readonly transfers: OrderTransferService,
   ) {}
 
@@ -141,7 +145,7 @@ export class DispatchController {
   @Roles(...DISPATCHERS)
   @ApiOperation({ summary: '«Haydovchilarni chaqirish» — ishda bo‘lmagan haydovchilarga xabar' })
   callDrivers(@CurrentUser() user: AuthUser) {
-    return this.dispatch.callDrivers(user);
+    return this.requests.callDrivers(user);
   }
 
   @Get('orders/:id/suggestions')
@@ -155,7 +159,7 @@ export class DispatchController {
   @Roles(UserRole.DRIVER)
   @ApiOperation({ summary: 'Haydovchining bugungi ish kuni' })
   myDuty(@CurrentUser() user: AuthUser) {
-    return this.dispatch.myDuty(user);
+    return this.duty.myDuty(user);
   }
 
   @Post('duty/start')
@@ -163,21 +167,21 @@ export class DispatchController {
   @ApiOperation({ summary: '«Ishni boshlash» — tizim buyurtma bera boshlaydi' })
   startDuty(@CurrentUser() user: AuthUser, @Body() dto: StartDutyDto) {
     const point = dto.lat != null && dto.lng != null ? { lat: dto.lat, lng: dto.lng } : null;
-    return this.dispatch.startDuty(user, point);
+    return this.duty.startDuty(user, point);
   }
 
   @Post('duty/end')
   @Roles(UserRole.DRIVER)
   @ApiOperation({ summary: '«Ishni tugatish» — safar va mashina navbati yopiladi' })
   endDuty(@CurrentUser() user: AuthUser) {
-    return this.dispatch.endDuty(user);
+    return this.duty.endDuty(user);
   }
 
   @Post('duty/last-orders')
   @Roles(UserRole.DRIVER)
   @ApiOperation({ summary: '«Oxirgi buyurtmalar» — tizim yangi buyurtma bermaydi' })
   lastOrders(@CurrentUser() user: AuthUser, @Body() dto: LastOrdersDto) {
-    return this.dispatch.setLastOrders(user, dto.on);
+    return this.duty.setLastOrders(user, dto.on);
   }
 
   @Post('orders/:id/return-request')
@@ -188,7 +192,7 @@ export class DispatchController {
     @Body() dto: DriverReturnRequestDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.dispatch.returnRequest(id, dto, user);
+    return this.requests.returnRequest(id, dto, user);
   }
 
   @Post('return-requests/:id/reject')
@@ -201,7 +205,7 @@ export class DispatchController {
     @Body() dto: ReturnRequestRejectDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.dispatch.rejectReturnRequest(id, dto.note, user);
+    return this.requests.rejectReturnRequest(id, dto.note, user);
   }
 
   @Get('transfers')

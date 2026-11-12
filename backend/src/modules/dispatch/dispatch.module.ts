@@ -12,6 +12,8 @@ import { PayrollModule } from '../payroll/payroll.module';
 import { DispatchController } from './dispatch.controller';
 import { DispatchScheduler } from './dispatch.scheduler';
 import { OrderDispatchService } from './order-dispatch.service';
+import { DriverDutyService } from './driver-duty.service';
+import { DispatchRequestsService } from './dispatch-requests.service';
 import { OrderTransferService } from './order-transfer.service';
 
 @Module({
@@ -29,7 +31,13 @@ import { OrderTransferService } from './order-transfer.service';
     NotificationsModule,
   ],
   controllers: [DispatchController],
-  providers: [OrderDispatchService, OrderTransferService, DispatchScheduler],
+  providers: [
+    OrderDispatchService,
+    DriverDutyService,
+    DispatchRequestsService,
+    OrderTransferService,
+    DispatchScheduler,
+  ],
   exports: [OrderDispatchService],
 })
 export class DispatchModule {}
