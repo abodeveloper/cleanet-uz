@@ -85,6 +85,15 @@ export function useDisableCompanyFaceLogin(id: string) {
   );
 }
 
+export function useSetCompanyAiControl(id: string) {
+  return useCompanyMutation(
+    id,
+    (data: { aiEnabled?: boolean; aiMonthlyUsd?: number | null }) =>
+      companiesApi.setAiControl(id, data),
+    'toast.companies.aiUpdated',
+  );
+}
+
 export function useSetCompanyDemo(id: string) {
   return useCompanyMutation(
     id,

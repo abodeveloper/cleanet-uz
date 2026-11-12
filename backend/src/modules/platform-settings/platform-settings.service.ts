@@ -11,6 +11,7 @@ import type { AiLimits } from '../ai-assistant/llm/ai-usage-rules';
 import type { LlmPrice } from '../ai-assistant/llm/llm-pricing';
 import {
   DEFAULT_ANTHROPIC_MODEL,
+  DEFAULT_DEEPINFRA_MODEL,
   LLM_PROVIDERS,
   type LlmConfig,
   type LlmProvider,
@@ -102,6 +103,9 @@ export class PlatformSettingsService {
     const anthropicEnv = this.envAnthropic();
     const anthropicKey =
       this.open(row.anthropicApiKey) || anthropicEnv.apiKey;
+    const deepinfraEnv = this.envDeepinfra();
+    const deepinfraKey =
+      this.open(row.deepinfraApiKey) || deepinfraEnv.apiKey;
 
     const eskizEnv = this.envEskiz();
     const eskizEmail = row.eskizEmail?.trim() || eskizEnv.email;
@@ -138,6 +142,14 @@ export class PlatformSettingsService {
         DEFAULT_ANTHROPIC_MODEL,
       usingAnthropicEnvFallback:
         !row.anthropicApiKey && Boolean(anthropicEnv.apiKey),
+      deepinfraApiKeyConfigured: Boolean(deepinfraKey),
+      deepinfraApiKeyHint: deepinfraKey ? this.mask(deepinfraKey) : null,
+      deepinfraModel:
+        row.deepinfraModel?.trim() ||
+        deepinfraEnv.model ||
+        DEFAULT_DEEPINFRA_MODEL,
+      usingDeepinfraEnvFallback:
+        !row.deepinfraApiKey && Boolean(deepinfraEnv.apiKey),
       ...(this.yandexGeocoderPublicFields(row)),
       eskizEmail: eskizEmail || null,
       eskizFrom,
@@ -226,6 +238,19 @@ export class PlatformSettingsService {
     }
     if (dto.anthropicModel !== undefined) {
       row.anthropicModel = dto.anthropicModel?.trim() || null;
+    }
+    if (dto.deepinfraApiKey !== undefined) {
+      if (dto.deepinfraApiKey === '') {
+        row.deepinfraApiKey = null;
+      } else {
+        const k = dto.deepinfraApiKey.trim();
+        if (k && !k.includes('•') && !k.includes('*')) {
+          row.deepinfraApiKey = this.seal(k);
+        }
+      }
+    }
+    if (dto.deepinfraModel !== undefined) {
+      row.deepinfraModel = dto.deepinfraModel?.trim() || null;
     }
     if (dto.yandexGeocoderApiKey !== undefined) {
       if (dto.yandexGeocoderApiKey === '') {
@@ -410,9 +435,15 @@ export class PlatformSettingsService {
         dailyUser: row.aiDailyUserLimit,
         monthlyCompanyUsd: Number(row.aiMonthlyCompanyUsd) || 0,
       },
+      // Bitta maydon ham yetadi: ikkinchisi shu qiymatga teng deb olinadi —
+      // faqat kirish 0.03 kiritib chiqishni bo‘sh qoldirish «narx yo‘q»
+      // bo‘lib, jami $0 ko‘rsatardi.
       priceOverride:
-        input != null && output != null
-          ? { inputPerM: Number(input), outputPerM: Number(output) }
+        input != null || output != null
+          ? {
+              inputPerM: Number(input ?? output),
+              outputPerM: Number(output ?? input),
+            }
           : null,
     };
   }
@@ -437,6 +468,21 @@ export class PlatformSettingsService {
           row.anthropicModel?.trim() || env.model || DEFAULT_ANTHROPIC_MODEL,
         geminiKey: gemini.apiKey,
         geminiModel: gemini.model,
+        keySource: 'platform',
+      };
+    }
+    if (provider === 'deepinfra') {
+      const env = this.envDeepinfra();
+      const apiKey = this.open(row.deepinfraApiKey) || env.apiKey;
+      if (!apiKey) return null;
+      return {
+        provider: 'deepinfra',
+        apiKey,
+        model:
+          row.deepinfraModel?.trim() || env.model || DEFAULT_DEEPINFRA_MODEL,
+        geminiKey: gemini.apiKey,
+        geminiModel: gemini.model,
+        keySource: 'platform',
       };
     }
     if (!gemini.apiKey) return null;
@@ -446,6 +492,7 @@ export class PlatformSettingsService {
       model: gemini.model,
       geminiKey: gemini.apiKey,
       geminiModel: gemini.model,
+      keySource: 'platform',
     };
   }
 
@@ -585,6 +632,13 @@ export class PlatformSettingsService {
     return {
       apiKey: this.config.get<string>('ANTHROPIC_API_KEY')?.trim() || null,
       model: this.config.get<string>('ANTHROPIC_MODEL')?.trim() || null,
+    };
+  }
+
+  private envDeepinfra(): { apiKey: string | null; model: string | null } {
+    return {
+      apiKey: this.config.get<string>('DEEPINFRA_API_KEY')?.trim() || null,
+      model: this.config.get<string>('DEEPINFRA_MODEL')?.trim() || null,
     };
   }
 

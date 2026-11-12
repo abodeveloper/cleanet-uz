@@ -111,14 +111,35 @@ chuqurlashtirish, amal, javob) — `withLlmMeter` (AsyncLocalStorage),
 `LlmClient` dan o'tkaz, aks holda sarf yashirinadi. Sanoq
 `ai_usage_days` da (xodim × Toshkent kuni, atomar upsert) — jurnal
 (`ai_assistant_logs`) bir haftada tozalanadi, oylik $ esa butun oyni
-ko'radi. Chegaralar platformada (`ai_daily_company_limit` 100,
-`ai_daily_user_limit` 30, `ai_monthly_company_usd` 5; 0 = cheksiz),
-o'lchov — SAVOL, $ — sug'urta; tekshiruv faqat modelga boradigan savolda
-(kesh bepul), super admin chegaralanmaydi, javob 429 + `code: AI_LIMIT`.
-Narx: Claude — rasmiy jadval (`llm-pricing.ts`), Gemini — ATAYLAB
-qotirilmagan (manbalar zid), super admin `ai_price_*_per_m` ga kiritadi;
-narxsiz modelda oylik $ ishlamaydi va UI buni aytadi. UI: «Platforma →
-AI yordamchi → AI sarfi va chegaralar» (`AiUsageSection`,
+ko'radi. O'lchov — SAVOL, $ — sug'urta; tekshiruv faqat modelga boradigan
+savolda (kesh bepul), super admin chegaralanmaydi, javob 429 + `code: AI_LIMIT`.
+**Chegaralar UCH qavat** (foydalanuvchi bilan kelishilgan, 2026-11-12;
+ilgari hammaga bir xil 30/100 edi — rahbarga kam, haydovchiga ma'nosiz, 4
+faol xodim rahbarni to'sardi): 1) platforma (super admin) — bir kishiga
+kunlik maksimum HAMMAGA, rahbarga ham (`ai_daily_user_limit`; narxi noma'lum
+model va o'z kalitida faqat shu qoladi), xodimlarning korxona bo'yicha kunlik
+jami (`ai_daily_company_limit`, rahbarni to'smaydi), oylik $
+(`ai_monthly_company_usd`, korxonaga alohida `companies.ai_monthly_usd`);
+2) oylik $ tugasa faqat XODIMLAR to'xtaydi, rahbar ishlayveradi; 3) rol
+bo'yicha kunlik chegara — rahbar sozlaydi (`companies.ai_role_limits`,
+«Sozlamalar → AI yordamchi», `GET|PUT /company-ai/limits`; default menejer
+30, operator/kassir 15, sex va haydovchi 5; 0 — shu rolga AI yo'q; platforma
+maksimumidan oshmaydi). 0 platforma raqamlarida — cheklanmagan. Rahbar
+sarfni ko'radi (`GET /ai/assistant/usage/company`, ulush va savollar — $
+emas), 80% va 100% da xabar (`ai_budget_warning` / `ai_budget_exhausted`,
+mavzu `subscription`, oyiga bir marta). Haftalik xulosa ham yoziladi
+(`recordSystem`, `questions = 0`, `user_id` = `AI_SYSTEM_USER_ID`) —
+savol emas, lekin pul. **AI o'chirgichi** — `companies.ai_enabled`, faqat
+super admin (korxona sahifasi → Obuna, `CompanyAiCard`; keyinroq AI alohida
+pullik bo'lishi uchun): o'chiq bo'lsa `resolveLlmConfig` `AI_DISABLED`
+(403) beradi — o'z kalitidan ham ustun; chat va ovoz rad etiladi, tugma
+(`useAiEnabled`, faqat aniq `false`), «AI'dan so'rash» va sahifa yordami
+yashirinadi, haftalik xulosa shablon bilan; «Tahlil» va ertalabki xabar
+(modelsiz) ishlayveradi. Narx: Claude — rasmiy jadval (`llm-pricing.ts`),
+Gemini — ATAYLAB qotirilmagan (manbalar zid), super admin `ai_price_*_per_m`
+ga kiritadi; narxsiz modelda oylik $ ishlamaydi va UI buni aytadi. UI:
+sozlama — «Sozlamalar → AI» (ulanish + chegaralar bir tabda); natija —
+alohida menyu «AI nazorat» (`/platform/ai`, `PlatformAiPage`,
 `GET /ai/assistant/usage?month=`). Guard: `llm/ai-usage-rules.spec.ts`.
 
 **Kunlik ko'rsatkichlar — `business_day_stats`** (`analytics/business-stats.service.ts`,

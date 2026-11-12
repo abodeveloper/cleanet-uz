@@ -12,7 +12,6 @@ import {
 import { NotificationReminder } from '../../../entities/notification-reminder.entity';
 import { NotificationsService } from '../../notifications/notifications.service';
 import type { RoutedNotification } from '../../notifications/notification.types';
-import { PlatformSettingsService } from '../../platform-settings/platform-settings.service';
 import { BusinessForecastService } from '../analytics/business-forecast.service';
 import { BusinessStatsService } from '../analytics/business-stats.service';
 import { summarizePeriod } from '../analytics/business-stats-rules';
@@ -25,6 +24,8 @@ import {
   lastFullWeeks,
   weekdayOf,
 } from '../analytics/weekly-brief-rules';
+import { CompanyAiSettingsService } from '../company-ai/company-ai-settings.service';
+import { AiUsageService } from '../llm/ai-usage.service';
 import { LlmClient } from '../llm/llm.client';
 import { BusinessFindingsService } from './business-findings.service';
 import { HEALTH_AREAS_BY_ROLE, type HealthArea } from './business-health-rules';
@@ -51,7 +52,9 @@ QOIDALAR:
  *
  * Ilovada matn kod bilan to'rt tilda chiziladi (`business_health_weekly`),
  * LLM matni — Telegram va push uchun (ular o'zbekcha). Bosilganda «Tahlil».
- * Savol chegarasiga kirmaydi: korxonaga haftasiga ikki chaqiruv.
+ * Savol chegarasiga kirmaydi: korxonaga haftasiga ikki chaqiruv. Lekin PULI
+ * korxona oylik hisobiga yoziladi (`recordSystem`, `questions = 0`). Korxonada
+ * AI o'chiq bo'lsa `resolveLlmConfig` rad etadi — xulosa shablon bilan ketadi.
  */
 @Injectable()
 export class BusinessWeeklyBriefService {
@@ -66,8 +69,9 @@ export class BusinessWeeklyBriefService {
     private readonly forecasts: BusinessForecastService,
     private readonly findings: BusinessFindingsService,
     private readonly notifications: NotificationsService,
-    private readonly platform: PlatformSettingsService,
+    private readonly companyAi: CompanyAiSettingsService,
     private readonly llm: LlmClient,
+    private readonly usage: AiUsageService,
   ) {}
 
   @Cron(CronExpression.EVERY_10_MINUTES)
@@ -155,7 +159,7 @@ export class BusinessWeeklyBriefService {
       ].join('\n\n');
 
       const text =
-        (await this.llmBrief(facts)) ??
+        (await this.llmBrief(companyId, facts)) ??
         fallbackBrief(cur, before, problems, money);
       await this.notifications.deliver(
         companyId,
@@ -170,8 +174,16 @@ export class BusinessWeeklyBriefService {
   }
 
   /** LLM matni — faqat raqamlari asosli bo'lsa; aks holda `null` (shablon). */
-  private async llmBrief(facts: string): Promise<string | null> {
-    const config = await this.platform.getLlmConfig();
+  private async llmBrief(
+    companyId: string,
+    facts: string,
+  ): Promise<string | null> {
+    let config;
+    try {
+      config = await this.companyAi.resolveLlmConfig(companyId);
+    } catch {
+      return null;
+    }
     if (!config) return null;
     try {
       const result = await this.llm.generateText({
@@ -180,6 +192,7 @@ export class BusinessWeeklyBriefService {
         userText: `MA'LUMOT:\n<<<\n${facts}\n>>>\n\nShu ma'lumotdan haftalik xulosa yozing.`,
         maxOutputTokens: 4096,
       });
+      await this.usage.recordSystem(companyId, result.model, result.usage);
       if (acceptBrief(result.text, facts)) return result.text.trim();
       this.logger.warn(
         'Haftalik xulosa: LLM javobida asossiz raqam — shablon yuborildi',

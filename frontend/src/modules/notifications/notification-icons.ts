@@ -261,6 +261,8 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   subscription_resumed: BadgeCheck,
   subscription_cancelled: Ban,
   subscription_payment_cancelled: Ban,
+  ai_budget_warning: Sparkles,
+  ai_budget_exhausted: Sparkles,
 };
 
 /**
@@ -310,6 +312,8 @@ const TYPE_TONE: Partial<Record<string, NotificationTone>> = {
   subscription_expired: 'danger',
   subscription_cancelled: 'danger',
   subscription_payment_cancelled: 'danger',
+  ai_budget_warning: 'warning',
+  ai_budget_exhausted: 'danger',
   subscription_suspended: 'danger',
 
   // ——— Sariq ———

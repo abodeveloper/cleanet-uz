@@ -71,6 +71,7 @@ import { useFormatDate, useTranslation } from "@/i18n";
 import { formatMoney } from "@/lib/number-format";
 import { cn } from "@/lib/utils";
 import { OverviewSection, SettingTile } from "./shared";
+import { CompanyAiCard } from "./CompanyAiCard";
 
 type PendingAction =
   | "archive"
@@ -138,9 +139,12 @@ export function CompanySubscriptionTab({
   data,
   usage,
   platformGraceDays,
+  ai,
 }: {
   id: string;
   data: CompanySubscription;
+  /** AI yordamchi holati (kartochka so'rovidan). */
+  ai?: { enabled: boolean; monthlyUsd: number | null };
   /** Kartochka so'roviningki — alohida so'rov eskirib qolmasin uchun. */
   usage?: CompanyUsage;
   platformGraceDays?: number;
@@ -574,6 +578,14 @@ export function CompanySubscriptionTab({
       {/* Amallar izohsiz tugmalar qatori edi: yettita tugma yonma-yon turar,
           qaysi biri nimaga olib kelishi faqat bosgandan keyin bilinardi,
           «O'chirish» esa mumkin bo'lmaganda sababsiz yo'qolib qolardi. */}
+      {ai && (
+        <CompanyAiCard
+          id={id}
+          enabled={ai.enabled}
+          monthlyUsd={ai.monthlyUsd}
+        />
+      )}
+
       <Card>
         <CardHeader>
           <CardTitle>{t("companies.manage.title")}</CardTitle>

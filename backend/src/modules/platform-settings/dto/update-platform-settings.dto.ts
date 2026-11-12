@@ -195,6 +195,24 @@ export class UpdatePlatformSettingsDto {
   anthropicModel?: string;
 
   @ApiPropertyOptional({
+    description: 'DeepInfra API kaliti; bo‘sh string = o‘chirish',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(512)
+  deepinfraApiKey?: string;
+
+  @ApiPropertyOptional({
+    example: 'deepseek-ai/DeepSeek-V4-Flash',
+    description:
+      'DeepInfra model id (erkin matn). Qwen/Llama ham shu yerga yoziladi.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  deepinfraModel?: string;
+
+  @ApiPropertyOptional({
     description:
       'Yandex Geocoder API kaliti; bo‘sh = o‘chirish (Nominatim zaxira)',
   })

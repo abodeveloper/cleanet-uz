@@ -47,6 +47,7 @@ import {
 } from '@/modules/insights';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAssistantUiStore } from '@/stores/assistant-ui-store';
+import { useAiEnabled } from '@/modules/companies';
 
 const PERIODS = ['7', '30', '90'] as const;
 type Period = (typeof PERIODS)[number];
@@ -70,6 +71,8 @@ export function InsightsPage() {
   const role = useAuthStore((s) => s.user?.role);
   const isOwner = role === 'company_admin';
   const openChat = useAssistantUiStore((s) => s.openChat);
+  // AI o'chiq korxonada sahifa ishlaydi (modelsiz), faqat chat tugmalari yo'q.
+  const aiEnabled = useAiEnabled();
   const [period, setPeriod] = useUrlTabs<Period>('period', PERIODS, '30');
   const [rulesOpen, setRulesOpen] = useState(false);
 
@@ -95,20 +98,25 @@ export function InsightsPage() {
               <SlidersHorizontal className="size-4" />
               {t('insights.rules.button')}
             </Button>
-            <Button
-              type="button"
-              onClick={() => openChat(t('assistant.healthPrompt'))}
-            >
-              <Sparkles className="size-4" />
-              {t('insights.askAi')}
-            </Button>
+            {aiEnabled && (
+              <Button
+                type="button"
+                onClick={() => openChat(t('assistant.healthPrompt'))}
+              >
+                <Sparkles className="size-4" />
+                {t('insights.askAi')}
+              </Button>
+            )}
           </div>
         }
       />
 
       <InsightsProblemsPanel
-        onAsk={(f) =>
-          openChat(t('insights.finding.askPrompt', { title: f.title }))
+        onAsk={
+          aiEnabled
+            ? (f) =>
+                openChat(t('insights.finding.askPrompt', { title: f.title }))
+            : undefined
         }
       />
 
@@ -135,7 +143,7 @@ export function InsightsPage() {
       </div>
 
       {kpi.isLoading || !kpi.data ? (
-        <LoadingState />
+        <LoadingState kind="data" />
       ) : (
         <PrimaryMetrics
           cur={kpi.data.summary}

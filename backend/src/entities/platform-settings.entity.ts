@@ -77,7 +77,8 @@ export class PlatformSettings {
   geminiModel: string | null;
 
   /**
-   * AI yordamchi qaysi provayderda ishlaydi: `gemini` | `anthropic`.
+   * AI yordamchi qaysi provayderda ishlaydi:
+   * `gemini` | `anthropic` | `deepinfra`.
    * Default `gemini` — «defaultlar bugungi xatti-harakat».
    */
   @Column({
@@ -105,6 +106,27 @@ export class PlatformSettings {
     nullable: true,
   })
   anthropicModel: string | null;
+
+  /** DeepInfra API kaliti — shifrlangan (`secret-box.util`). */
+  @Column({
+    name: 'deepinfra_api_key',
+    type: 'varchar',
+    length: 512,
+    nullable: true,
+  })
+  deepinfraApiKey: string | null;
+
+  /**
+   * DeepInfra model id (erkin): `deepseek-ai/DeepSeek-V4-Flash`,
+   * `Qwen/Qwen3.5-27B` … — kodga qotirilmaydi.
+   */
+  @Column({
+    name: 'deepinfra_model',
+    type: 'varchar',
+    length: 160,
+    nullable: true,
+  })
+  deepinfraModel: string | null;
 
   /** Eskiz.uz API email (platforma OTP SMS). */
   @Column({

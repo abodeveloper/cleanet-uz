@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle2, CircleHelp, Inbox } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { useTranslation } from "@/i18n";
 import { useAssistantUiStore } from "@/stores/assistant-ui-store";
+import { useAiEnabled } from "@/modules/companies";
 import { Card, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -56,6 +57,8 @@ export function PageHeader({
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const openChat = useAssistantUiStore((s) => s.openChat);
+  // Korxonada AI o'chiq bo'lsa yordam tugmasi chat ochib qo'ymasin.
+  const aiEnabled = useAiEnabled();
 
   const helpButtonLabel = helpLabel ?? t('assistant.pageHelp');
   const helpButtonPrompt =
@@ -73,7 +76,7 @@ export function PageHeader({
   // Kompyuterda — yozuvli tugma, telefonda — sarlavha yonida faqat ikonka:
   // yozuvli tugma amallar qatorini ikki qatorga o'rab, ishni ekrandan
   // pastga surib yuborardi (foydalanuvchi ko'rsatgan).
-  const helpButton = showHelp ? (
+  const helpButton = showHelp && aiEnabled ? (
     <Button
       type="button"
       variant="outline"
@@ -84,7 +87,7 @@ export function PageHeader({
       {helpButtonLabel}
     </Button>
   ) : null;
-  const helpIcon = showHelp ? (
+  const helpIcon = showHelp && aiEnabled ? (
     <HintTooltip label={helpButtonLabel}>
       <Button
         type="button"
@@ -258,13 +261,25 @@ export function EmptyState({
 export function LoadingState({
   label,
   bare = false,
+  kind,
 }: {
   label?: string;
   /** Tashqi Card ichida — o‘z kartasini chizmaydi (ikki qavatli card bo‘lmasin). */
   bare?: boolean;
+  /**
+   * Matn: sahifa ochilayotganda `page`, bo‘lim/karta/oyna ichida `data`.
+   * Berilmasa: `bare` → data, aks holda page.
+   */
+  kind?: "page" | "data";
 }) {
   const { t } = useTranslation();
-  const text = label ?? t("common.loading");
+  const scope = kind ?? (bare ? "data" : "page");
+  const text =
+    label ??
+    t(scope === "data" ? "common.loadingData" : "common.loadingPage");
+  const hint = t(
+    scope === "data" ? "common.loadingDataHint" : "common.loadingPageHint",
+  );
 
   const body = (
     <div
@@ -309,7 +324,7 @@ export function LoadingState({
           {text}
         </p>
         <p className="text-xs leading-relaxed text-muted-foreground">
-          {t("common.loadingHint")}
+          {hint}
         </p>
         <div
           aria-hidden

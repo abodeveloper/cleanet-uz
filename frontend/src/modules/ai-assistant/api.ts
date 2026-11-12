@@ -71,13 +71,16 @@ export interface AiAssistantLogRow {
 /** Korxona bo'yicha oylik AI sarfi (super admin). */
 export interface AiUsageMonth {
   month: string;
+  today: string;
   rows: Array<{
     companyId: string;
     companyName: string;
     questions: number;
+    todayQuestions: number;
     inputTokens: number;
     outputTokens: number;
     costUsd: number;
+    ownKey: boolean;
   }>;
 }
 

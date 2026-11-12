@@ -38,7 +38,8 @@ import {
 export function InsightsProblemsPanel({
   onAsk,
 }: {
-  onAsk: (finding: InsightFinding) => void;
+  /** Yo'q bo'lsa (korxonada AI o'chiq) «AI'dan so'rash» chizilmaydi. */
+  onAsk?: (finding: InsightFinding) => void;
 }) {
   const { t } = useTranslation();
   const [showResolved, setShowResolved] = useState(false);
@@ -105,7 +106,7 @@ export function InsightsProblemsPanel({
 
       {list.isLoading ? (
         <div className="border-t border-border">
-          <LoadingState />
+          <LoadingState kind="data" />
         </div>
       ) : list.data?.length ? (
         <ul className="divide-y divide-border border-t border-border">
@@ -116,7 +117,7 @@ export function InsightsProblemsPanel({
               pageLabel={f.href ? pageLabel(f.href) : null}
               acknowledging={ack.isPending && ack.variables === f.id}
               onAcknowledge={() => ack.mutate(f.id)}
-              onAsk={() => onAsk(f)}
+              onAsk={onAsk ? () => onAsk(f) : undefined}
             />
           ))}
         </ul>
@@ -144,7 +145,7 @@ function ProblemRow({
   pageLabel: string | null;
   acknowledging: boolean;
   onAcknowledge: () => void;
-  onAsk: () => void;
+  onAsk?: () => void;
 }) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
@@ -245,16 +246,18 @@ function ProblemRow({
                     </Link>
                   </Button>
                 )}
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  title={t('insights.finding.askHint')}
-                  onClick={onAsk}
-                >
-                  <Sparkles className="size-4" />
-                  {t('insights.finding.ask')}
-                </Button>
+                {onAsk && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    title={t('insights.finding.askHint')}
+                    onClick={onAsk}
+                  >
+                    <Sparkles className="size-4" />
+                    {t('insights.finding.ask')}
+                  </Button>
+                )}
                 {!finding.acknowledgedAt && (
                   <Button
                     type="button"

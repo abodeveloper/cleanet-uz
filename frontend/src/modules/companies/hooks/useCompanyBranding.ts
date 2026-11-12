@@ -29,6 +29,8 @@ export interface CompanyBranding {
   fieldRules?: CompanyFieldRules;
   /** Ichki tartib-qoidalar bo'limi yoqilganmi. */
   internalRulesEnabled?: boolean;
+  /** AI yordamchi yoqiqmi — super admin qarori. */
+  aiEnabled?: boolean;
   /** Har gilamga QR yorliq; yoqilsa skanerlash majburiy. */
   itemLabelsEnabled?: boolean;
   pickupContractRequired?: boolean;
@@ -174,6 +176,16 @@ export function useCompanyFieldRules(): CompanyFieldRules | undefined {
 export function useInternalRulesEnabled(): boolean {
   const { data } = useCompanyBranding();
   return data?.internalRulesEnabled !== false;
+}
+
+/**
+ * AI yordamchi yoqiqmi (super admin korxonada o'chira oladi). Faqat aniq
+ * `false` da yashiriladi: yuklanmaguncha tugma sakrab yo'qolmasin, server
+ * baribir `AI_DISABLED` bilan rad etadi.
+ */
+export function useAiEnabled(): boolean {
+  const { data } = useCompanyBranding();
+  return data?.aiEnabled !== false;
 }
 
 /**

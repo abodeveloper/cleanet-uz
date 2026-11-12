@@ -7,6 +7,7 @@ import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import type { AiAssistantLogsQueryDto } from './dto/ai-assistant-logs-query.dto';
 import { AskAssistantDto } from './dto/ask-assistant.dto';
+import { CompanyAiSettingsService } from './company-ai/company-ai-settings.service';
 import { GeminiClient } from './gemini.client';
 import { LlmClient } from './llm/llm.client';
 import type { LlmConfig } from './llm/llm.types';
@@ -49,6 +50,7 @@ const DRILL_BUDGET_MS = 25_000;
 export class AiAssistantService {
   constructor(
     private readonly platform: PlatformSettingsService,
+    private readonly companyAi: CompanyAiSettingsService,
     private readonly gemini: GeminiClient,
     private readonly llm: LlmClient,
     private readonly retriever: KnowledgeRetrieverService,
@@ -68,7 +70,7 @@ export class AiAssistantService {
 
   private async answer(dto: AskAssistantDto, user: AuthUser) {
     const askStarted = Date.now();
-    const config = await this.platform.getLlmConfig();
+    const config = await this.companyAi.resolveLlmConfig(user.companyId);
     if (!config) {
       throw new ServiceUnavailableException(
         'AI yordamchi sozlanmagan. Super admin AI provayder kalitini kiritsin.',
@@ -413,8 +415,12 @@ ${dto.message.trim()}
   /** Ovoz yozuvini matnga aylantirish (AI composer mikrofoni). */
   async transcribe(
     file: Express.Multer.File | undefined,
-    locale?: string,
+    locale: string | undefined,
+    user: AuthUser,
   ): Promise<{ text: string; model: string }> {
+    // Ovoz — savolning kirishi: AI o‘chiq yoki chegara tugagan bo‘lsa
+    // yozuvni Gemini'ga yuborishning ma’nosi yo‘q (u ham pul).
+    await this.usage.assertWithinLimits(user);
     if (!file?.buffer?.length) {
       throw new BadRequestException('Ovoz fayli yuborilmadi.');
     }

@@ -84,8 +84,9 @@ export class AiAssistantController {
   transcribe(
     @UploadedFile() file: Express.Multer.File | undefined,
     @Body('locale') locale: string | undefined,
+    @CurrentUser() user: AuthUser,
   ) {
-    return this.assistant.transcribe(file, locale);
+    return this.assistant.transcribe(file, locale, user);
   }
 
   /**
@@ -122,6 +123,14 @@ export class AiAssistantController {
   @ApiOperation({ summary: 'AI savollar jurnali (super admin)' })
   logs(@Query() query: AiAssistantLogsQueryDto) {
     return this.assistant.findLogs(query);
+  }
+
+  /** Rahbar: o‘z korxonasining shu oydagi sarfi (ulush va savollar, $ yo‘q). */
+  @Get('usage/company')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Korxonaning shu oydagi AI sarfi (rahbar)' })
+  companyUsage(@CurrentUser() user: AuthUser) {
+    return this.usage.companyUsage(user.companyId!);
   }
 
   @Get('usage')

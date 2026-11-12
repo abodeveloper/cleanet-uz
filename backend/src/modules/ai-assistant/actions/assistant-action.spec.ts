@@ -85,6 +85,7 @@ describe('AI yordamchi amallari', () => {
         model: 'm',
         geminiKey: 'k',
         geminiModel: 'm',
+        keySource: 'platform',
       },
       history: [],
       toolResults,

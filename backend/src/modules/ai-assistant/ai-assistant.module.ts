@@ -9,12 +9,15 @@ import { OrdersModule } from '../orders/orders.module';
 import { CustomersModule } from '../customers/customers.module';
 import { ExpensesModule } from '../expenses/expenses.module';
 import { RulesModule } from '../rules/rules.module';
+import { CompanyAiSettingsController } from './company-ai/company-ai-settings.controller';
+import { CompanyAiSettingsService } from './company-ai/company-ai-settings.service';
 import { AiAssistantController } from './ai-assistant.controller';
 import { AiAssistantService } from './ai-assistant.service';
 import { AiAssistantLogService } from './ai-assistant-log.service';
 import { AssistantAnswerCacheService } from './assistant-answer-cache.service';
 import { GeminiClient } from './gemini.client';
 import { AnthropicClient } from './llm/anthropic.client';
+import { DeepInfraClient } from './llm/deepinfra.client';
 import { LlmClient } from './llm/llm.client';
 import { AiUsageService } from './llm/ai-usage.service';
 import { AiUsageDay } from '../../entities/ai-usage-day.entity';
@@ -88,13 +91,19 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
       AssistantWatch,
     ]),
   ],
-  controllers: [AiAssistantController, AiInsightsController],
+  controllers: [
+    AiAssistantController,
+    AiInsightsController,
+    CompanyAiSettingsController,
+  ],
   providers: [
     AiAssistantService,
+    CompanyAiSettingsService,
     AiAssistantLogService,
     AssistantAnswerCacheService,
     GeminiClient,
     AnthropicClient,
+    DeepInfraClient,
     LlmClient,
     AiUsageService,
     BusinessStatsService,
@@ -111,6 +120,6 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     AssistantActionService,
     AssistantWatchService,
   ],
-  exports: [AiAssistantService],
+  exports: [AiAssistantService, CompanyAiSettingsService],
 })
 export class AiAssistantModule {}

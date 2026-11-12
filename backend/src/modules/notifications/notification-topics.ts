@@ -1402,6 +1402,18 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         who: 'Korxona rahbari',
         when: 'Platforma qabul qilingan to‘lov yozuvini bekor qilganda',
       },
+      {
+        id: 'ai_budget_warning',
+        text: 'AI hisobining 80% ishlatildi',
+        who: 'Korxona rahbari',
+        when: 'Shu oydagi AI hisobi 80% ga yetganda (oyiga bir marta)',
+      },
+      {
+        id: 'ai_budget_exhausted',
+        text: 'Shu oydagi AI hisobi tugadi — xodimlar AI’dan foydalana olmaydi',
+        who: 'Korxona rahbari',
+        when: 'Shu oydagi AI hisobi to‘liq ishlatilganda (oyiga bir marta)',
+      },
     ],
   },
   {
@@ -1643,6 +1655,8 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   subscription_resumed: 'subscription',
   subscription_cancelled: 'subscription',
   subscription_payment_cancelled: 'subscription',
+  ai_budget_warning: 'subscription',
+  ai_budget_exhausted: 'subscription',
 };
 
 export function topicForType(type: string): NotificationTopicKey | null {

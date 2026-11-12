@@ -95,6 +95,10 @@ export interface CompanyOverview {
     primaryAdmin: PrimaryAdminContact | null;
     /** Yuz orqali kirish yoqilganmi — platforma uni faqat o'chira oladi. */
     faceLoginRequired?: boolean;
+    /** AI yordamchi yoqiqmi — platforma qarori. */
+    aiEnabled?: boolean;
+    /** Korxonaga alohida berilgan oylik AI hisobi ($); `null` — umumiy. */
+    aiMonthlyUsd?: number | null;
   };
   usage: CompanyUsage;
   settings: {

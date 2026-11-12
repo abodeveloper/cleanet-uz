@@ -18,16 +18,15 @@ import {
   useUpdatePlatformSettings,
 } from '@/modules/platform-settings';
 import { useTestAssistant } from '@/modules/ai-assistant';
-import { AiAssistantLogsSection } from './AiAssistantLogsSection';
-import { AiUsageSection } from './AiUsageSection';
+import { PlatformAiLimitsTab } from './PlatformAiLimitsTab';
 
 const DEFAULT_GEMINI_MODEL = 'gemini-3.6-flash';
 const DEFAULT_ANTHROPIC_MODEL = 'claude-opus-5-5';
+const DEFAULT_DEEPINFRA_MODEL = 'deepseek-ai/DeepSeek-V4-Flash';
 
 /**
- * AI yordamchi tab: provayder tanlovi (Gemini / Claude), kalitlar va
- * savollar jurnali. Claude tanlansa ham Gemini kaliti ixtiyoriy qoladi —
- * ovozli kiritish va semantik qidiruv faqat Gemini'da.
+ * Platforma AI sozlamasi: ulanish + chegaralar (ikkala karta).
+ * Natija (sarf/jurnal) — menyudagi «AI nazorat», sozlamada emas.
  */
 export function PlatformAiTab() {
   const { t } = useTranslation();
@@ -35,41 +34,51 @@ export function PlatformAiTab() {
   const updatePlatform = useUpdatePlatformSettings();
   const testAssistant = useTestAssistant();
 
-  // Kalitlar serverdan qaytmaydi — maydonlar har doim bo'sh boshlanadi.
   const { value: form, patch, reset } = useServerDraft({
     provider: (settings?.llmProvider ?? 'gemini') as LlmProvider,
     geminiKey: '',
     geminiModel: settings?.geminiModel || DEFAULT_GEMINI_MODEL,
     anthropicKey: '',
     anthropicModel: settings?.anthropicModel || DEFAULT_ANTHROPIC_MODEL,
-    logRetentionDays: String(settings?.aiAssistantLogRetentionDays ?? 7),
+    deepinfraKey: '',
+    deepinfraModel: settings?.deepinfraModel || DEFAULT_DEEPINFRA_MODEL,
   });
 
   if (isLoading || !settings) {
-    return <LoadingState />;
+    return <LoadingState kind="data" />;
   }
 
   const isClaude = form.provider === 'anthropic';
+  const isDeepinfra = form.provider === 'deepinfra';
+  const needsOptionalGemini = isClaude || isDeepinfra;
+
   const activeConfigured =
     settings.llmProvider === 'anthropic'
       ? settings.anthropicApiKeyConfigured
-      : settings.geminiApiKeyConfigured;
+      : settings.llmProvider === 'deepinfra'
+        ? settings.deepinfraApiKeyConfigured
+        : settings.geminiApiKeyConfigured;
 
   const handleSave = async () => {
     await updatePlatform.mutateAsync({
       llmProvider: form.provider,
       geminiModel: form.geminiModel.trim() || DEFAULT_GEMINI_MODEL,
       anthropicModel: form.anthropicModel.trim() || DEFAULT_ANTHROPIC_MODEL,
-      aiAssistantLogRetentionDays: Number(form.logRetentionDays),
+      deepinfraModel: form.deepinfraModel.trim() || DEFAULT_DEEPINFRA_MODEL,
       ...(form.geminiKey.trim() ? { geminiApiKey: form.geminiKey.trim() } : {}),
       ...(form.anthropicKey.trim()
         ? { anthropicApiKey: form.anthropicKey.trim() }
+        : {}),
+      ...(form.deepinfraKey.trim()
+        ? { deepinfraApiKey: form.deepinfraKey.trim() }
         : {}),
     });
     reset();
   };
 
-  const handleClear = async (field: 'geminiApiKey' | 'anthropicApiKey') => {
+  const handleClear = async (
+    field: 'geminiApiKey' | 'anthropicApiKey' | 'deepinfraApiKey',
+  ) => {
     await updatePlatform.mutateAsync({ [field]: '' });
     reset();
   };
@@ -100,9 +109,6 @@ export function PlatformAiTab() {
           value={form.anthropicKey}
           onChange={(e) => patch({ anthropicKey: e.target.value })}
         />
-        <p className="text-xs text-muted-foreground">
-          {t('settings.platform.geminiKeyHint')}
-        </p>
       </div>
       <div className="space-y-2">
         <label className="text-sm font-medium" htmlFor="anthropic-model">
@@ -121,6 +127,51 @@ export function PlatformAiTab() {
       {settings.usingAnthropicEnvFallback && (
         <InfoCallout tone="warning">
           {t('settings.platform.anthropicEnvFallback')}
+        </InfoCallout>
+      )}
+    </div>
+  );
+
+  const deepinfraBlock = (
+    <div className="space-y-4">
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <label className="text-sm font-medium" htmlFor="deepinfra-key">
+            {t('settings.platform.deepinfraKey')}
+          </label>
+          {statusBadge(settings.deepinfraApiKeyConfigured)}
+        </div>
+        <PasswordInput
+          id="deepinfra-key"
+          autoComplete="off"
+          placeholder={
+            settings.deepinfraApiKeyHint ??
+            t('settings.platform.deepinfraKeyPlaceholder')
+          }
+          value={form.deepinfraKey}
+          onChange={(e) => patch({ deepinfraKey: e.target.value })}
+        />
+        <p className="text-xs text-muted-foreground">
+          {t('settings.platform.deepinfraKeyHint')}
+        </p>
+      </div>
+      <div className="space-y-2">
+        <label className="text-sm font-medium" htmlFor="deepinfra-model">
+          {t('settings.platform.deepinfraModel')}
+        </label>
+        <Input
+          id="deepinfra-model"
+          placeholder={DEFAULT_DEEPINFRA_MODEL}
+          value={form.deepinfraModel}
+          onChange={(e) => patch({ deepinfraModel: e.target.value })}
+        />
+        <p className="text-xs text-muted-foreground">
+          {t('settings.platform.deepinfraModelHint')}
+        </p>
+      </div>
+      {settings.usingDeepinfraEnvFallback && (
+        <InfoCallout tone="warning">
+          {t('settings.platform.deepinfraEnvFallback')}
         </InfoCallout>
       )}
     </div>
@@ -149,7 +200,7 @@ export function PlatformAiTab() {
           {t('settings.platform.geminiKeyHint')}
         </p>
       </div>
-      {!isClaude && (
+      {!needsOptionalGemini && (
         <div className="space-y-2">
           <label className="text-sm font-medium" htmlFor="gemini-model">
             {t('settings.platform.geminiModel')}
@@ -175,117 +226,125 @@ export function PlatformAiTab() {
 
   return (
     <div className="space-y-6">
-      <Card>
-        <SectionHeader
-          icon={Sparkles}
-          title={t('settings.platform.aiTitle')}
-          description={t('settings.platform.aiDescription')}
-        />
-        <CardContent className="space-y-5">
-          <div className="space-y-2" role="radiogroup">
-            <p className="text-sm font-medium">
-              {t('settings.platform.llmProvider')}
-            </p>
-            <ChoiceRow
-              checked={!isClaude}
-              title={t('settings.platform.llmProviderGemini')}
-              hint={t('settings.platform.llmProviderGeminiHint')}
-              onSelect={() => patch({ provider: 'gemini' })}
-            />
-            <ChoiceRow
-              checked={isClaude}
-              title={t('settings.platform.llmProviderAnthropic')}
-              hint={t('settings.platform.llmProviderAnthropicHint')}
-              onSelect={() => patch({ provider: 'anthropic' })}
-            />
-          </div>
+    <Card>
+      <SectionHeader
+        icon={Sparkles}
+        title={t('settings.platform.aiConnectTitle')}
+        description={t('settings.platform.aiConnectDescription')}
+      />
+      <CardContent className="space-y-5">
+        <div className="space-y-2" role="radiogroup">
+          <p className="text-sm font-medium">
+            {t('settings.platform.llmProvider')}
+          </p>
+          <ChoiceRow
+            checked={form.provider === 'gemini'}
+            title={t('settings.platform.llmProviderGemini')}
+            hint={t('settings.platform.llmProviderGeminiHint')}
+            onSelect={() => patch({ provider: 'gemini' })}
+          />
+          <ChoiceRow
+            checked={isDeepinfra}
+            title={t('settings.platform.llmProviderDeepinfra')}
+            hint={t('settings.platform.llmProviderDeepinfraHint')}
+            onSelect={() => patch({ provider: 'deepinfra' })}
+          />
+          <ChoiceRow
+            checked={isClaude}
+            title={t('settings.platform.llmProviderAnthropic')}
+            hint={t('settings.platform.llmProviderAnthropicHint')}
+            onSelect={() => patch({ provider: 'anthropic' })}
+          />
+        </div>
 
-          {isClaude ? (
-            <>
-              {anthropicBlock}
-              <div className="space-y-3 border-t pt-4">
-                <InfoCallout tone="info">
-                  {t('settings.platform.geminiOptional')}
-                </InfoCallout>
-                {geminiBlock}
-              </div>
-            </>
-          ) : (
-            geminiBlock
-          )}
+        {isClaude ? (
+          <>
+            {anthropicBlock}
+            <div className="space-y-3 border-t pt-4">
+              <InfoCallout tone="info">
+                {t('settings.platform.geminiOptional')}
+              </InfoCallout>
+              {geminiBlock}
+            </div>
+          </>
+        ) : isDeepinfra ? (
+          <>
+            {deepinfraBlock}
+            <div className="space-y-3 border-t pt-4">
+              <InfoCallout tone="info">
+                {t('settings.platform.geminiOptional')}
+              </InfoCallout>
+              {geminiBlock}
+            </div>
+          </>
+        ) : (
+          geminiBlock
+        )}
 
-          <div className="space-y-2">
-            <label className="text-sm font-medium" htmlFor="ai-log-retention">
-              {t('settings.platform.aiLogRetentionDays')}
-            </label>
-            <Input
-              id="ai-log-retention"
-              type="number"
-              min={0}
-              max={3650}
-              value={form.logRetentionDays}
-              onChange={(e) => patch({ logRetentionDays: e.target.value })}
-            />
-            <p className="text-xs text-muted-foreground">
-              {t('settings.platform.aiLogRetentionDaysHint')}
-            </p>
-          </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            disabled={updatePlatform.isPending}
+            onClick={() => void handleSave()}
+          >
+            {updatePlatform.isPending
+              ? t('common.actions.saving')
+              : t('settings.platform.saveAi')}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={testAssistant.isPending || !activeConfigured}
+            onClick={() => testAssistant.mutate()}
+          >
+            {testAssistant.isPending
+              ? t('settings.platform.aiTesting')
+              : t('settings.platform.aiTest')}
+          </Button>
+          {settings.deepinfraApiKeyConfigured &&
+            !settings.usingDeepinfraEnvFallback && (
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={updatePlatform.isPending}
+                onClick={() => void handleClear('deepinfraApiKey')}
+              >
+                {t('settings.platform.clearDeepinfraKey')}
+              </Button>
+            )}
+          {settings.anthropicApiKeyConfigured &&
+            !settings.usingAnthropicEnvFallback && (
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={updatePlatform.isPending}
+                onClick={() => void handleClear('anthropicApiKey')}
+              >
+                {t('settings.platform.clearAnthropicKey')}
+              </Button>
+            )}
+          {settings.geminiApiKeyConfigured &&
+            !settings.usingGeminiEnvFallback && (
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={updatePlatform.isPending}
+                onClick={() => void handleClear('geminiApiKey')}
+              >
+                {t('settings.platform.clearGeminiKey')}
+              </Button>
+            )}
+        </div>
 
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              disabled={updatePlatform.isPending}
-              onClick={() => void handleSave()}
-            >
-              {updatePlatform.isPending
-                ? t('common.actions.saving')
-                : t('settings.platform.saveAi')}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={testAssistant.isPending || !activeConfigured}
-              onClick={() => testAssistant.mutate()}
-            >
-              {testAssistant.isPending
-                ? t('settings.platform.aiTesting')
-                : t('settings.platform.aiTest')}
-            </Button>
-            {settings.anthropicApiKeyConfigured &&
-              !settings.usingAnthropicEnvFallback && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={updatePlatform.isPending}
-                  onClick={() => void handleClear('anthropicApiKey')}
-                >
-                  {t('settings.platform.clearAnthropicKey')}
-                </Button>
-              )}
-            {settings.geminiApiKeyConfigured &&
-              !settings.usingGeminiEnvFallback && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={updatePlatform.isPending}
-                  onClick={() => void handleClear('geminiApiKey')}
-                >
-                  {t('settings.platform.clearGeminiKey')}
-                </Button>
-              )}
-          </div>
+        {testAssistant.isSuccess && testAssistant.data?.answer && (
+          <InfoCallout tone="primary" title={t('settings.platform.aiTestOk')}>
+            {testAssistant.data.answer}
+          </InfoCallout>
+        )}
+      </CardContent>
+    </Card>
 
-          {testAssistant.isSuccess && testAssistant.data?.answer && (
-            <p className="rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-              {testAssistant.data.answer}
-            </p>
-          )}
-        </CardContent>
-      </Card>
-
-      <AiUsageSection settings={settings} />
-
-      <AiAssistantLogsSection />
+    <PlatformAiLimitsTab />
     </div>
   );
 }

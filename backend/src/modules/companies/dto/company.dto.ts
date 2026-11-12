@@ -2,6 +2,7 @@ import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
   IsEnum,
+  IsNumber,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -129,4 +130,22 @@ export class UpdateCompanyDto {
   @IsOptional()
   @IsBoolean()
   isDemo?: boolean;
+
+  /** AI yordamchi yoqiqmi — faqat platforma (super admin). */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  aiEnabled?: boolean;
+
+  /**
+   * Shu korxonaning oylik AI hisobi ($). `null` — platformadagi umumiy
+   * qiymatga qaytarish; 0 — cheklanmagan.
+   */
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100000)
+  aiMonthlyUsd?: number | null;
 }

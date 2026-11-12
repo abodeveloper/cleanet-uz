@@ -270,6 +270,9 @@ export class CompaniesService {
       itemLabelBadWindowMinutes: company.itemLabelBadWindowMinutes,
       pickupContractRequired: company.pickupContractRequired,
       faceLoginRequired: company.faceLoginRequired,
+      aiEnabled: company.aiEnabled,
+      aiMonthlyUsd: company.aiMonthlyUsd,
+      aiRoleLimits: company.aiRoleLimits,
       auditRetentionDays: company.auditRetentionDays,
       orderHistoryRetentionDays: company.orderHistoryRetentionDays,
       attendancePhotoRetentionDays: company.attendancePhotoRetentionDays,
@@ -546,6 +549,9 @@ export class CompaniesService {
     return {
       name: company.name,
       logoUrl: company.logoUrl,
+      // AI yordamchi tugmasi — faqat `false` da yashiriladi (eski mijoz
+      // maydonni bilmaydi va tugmani ko‘rsataveradi; server baribir rad etadi).
+      aiEnabled: company.aiEnabled !== false,
       waiverMaxAmount: company.waiverMaxAmount,
       waiverCommentThreshold: company.waiverCommentThreshold,
       // Menyu va sahifa ruxsatlari uchun — hisoblangan holda (rahbar ichida).
@@ -1521,6 +1527,10 @@ export class CompaniesService {
         // Platforma ko'rishi shart: yuzi kiritilmagan rahbar qulflanib qolsa
         // korxonani faqat shu yerdan qutqarish mumkin.
         faceLoginRequired: company.faceLoginRequired,
+        // AI — platforma qarori (yoqish/o‘chirish va korxona hisobi).
+        aiEnabled: company.aiEnabled !== false,
+        aiMonthlyUsd:
+          company.aiMonthlyUsd != null ? Number(company.aiMonthlyUsd) : null,
       },
       usage,
       settings: {
@@ -2144,6 +2154,11 @@ export class CompaniesService {
     if (dto.isDemo !== undefined && dto.isDemo !== company.isDemo) {
       if (dto.isDemo) await this.assertCanBeDemo(company);
       company.isDemo = dto.isDemo;
+    }
+    if (dto.aiEnabled !== undefined) company.aiEnabled = dto.aiEnabled;
+    if (dto.aiMonthlyUsd !== undefined) {
+      company.aiMonthlyUsd =
+        dto.aiMonthlyUsd == null ? null : dto.aiMonthlyUsd.toFixed(2);
     }
 
     // `isActive` ataylab sinxronlanmaydi: u arxivlash uchun alohida richag,

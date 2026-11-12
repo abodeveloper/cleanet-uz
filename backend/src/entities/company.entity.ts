@@ -636,6 +636,112 @@ export class Company {
   })
   warehouseLocations: WarehouseLocationLayout;
 
+  /**
+   * AI kaliti manbai: `platform` (Cleanet) yoki `own` (korxona kaliti).
+   * Tanlov alohida — `own` kalitlari saqlanib qoladi, tanlov
+   * `platform` ga qaytganda ham o‘chmaydi.
+   */
+  @Column({
+    name: 'ai_key_source',
+    type: 'varchar',
+    length: 20,
+    default: 'platform',
+  })
+  aiKeySource: string;
+
+  /** O‘z kaliti tanlanganda qaysi provayder: `gemini` | `anthropic`. */
+  @Column({
+    name: 'ai_llm_provider',
+    type: 'varchar',
+    length: 20,
+    default: 'gemini',
+  })
+  aiLlmProvider: string;
+
+  /** Shifrlangan (`secret-box.util`). Tanlov `platform` bo‘lsa ham saqlanadi. */
+  @Column({
+    name: 'ai_gemini_api_key',
+    type: 'varchar',
+    length: 512,
+    nullable: true,
+  })
+  aiGeminiApiKey: string | null;
+
+  @Column({
+    name: 'ai_gemini_model',
+    type: 'varchar',
+    length: 80,
+    nullable: true,
+  })
+  aiGeminiModel: string | null;
+
+  @Column({
+    name: 'ai_anthropic_api_key',
+    type: 'varchar',
+    length: 512,
+    nullable: true,
+  })
+  aiAnthropicApiKey: string | null;
+
+  @Column({
+    name: 'ai_anthropic_model',
+    type: 'varchar',
+    length: 80,
+    nullable: true,
+  })
+  aiAnthropicModel: string | null;
+
+  @Column({
+    name: 'ai_deepinfra_api_key',
+    type: 'varchar',
+    length: 512,
+    nullable: true,
+  })
+  aiDeepinfraApiKey: string | null;
+
+  @Column({
+    name: 'ai_deepinfra_model',
+    type: 'varchar',
+    length: 160,
+    nullable: true,
+  })
+  aiDeepinfraModel: string | null;
+
+  /**
+   * AI yordamchi yoqiqmi — faqat SUPER ADMIN o'zgartiradi (keyinroq AI
+   * alohida pullik qism bo'lishi uchun). Default `true` — ishlayotgan
+   * korxonada hech narsa o'zgarmaydi. O'chiq bo'lsa model chaqirilmaydi:
+   * chat va ovoz rad etiladi, haftalik xulosa shablon bilan ketadi.
+   * Modelsiz qismlar («Tahlil», ertalabki xabar) ishlayveradi.
+   */
+  @Column({ name: 'ai_enabled', type: 'boolean', default: true })
+  aiEnabled: boolean;
+
+  /**
+   * Shu korxonaning oylik AI hisobi ($) — super admin «qo'shimcha hisob»
+   * beradi. `null` — platforma sozlamasidagi umumiy qiymat.
+   */
+  @Column({
+    name: 'ai_monthly_usd',
+    type: 'numeric',
+    precision: 10,
+    scale: 2,
+    nullable: true,
+  })
+  aiMonthlyUsd: string | null;
+
+  /**
+   * Rol bo'yicha kunlik savol chegarasi — korxona rahbari sozlaydi.
+   * Faqat defaultdan FARQ qiladiganlar (`sanitizeAiRoleLimits`).
+   */
+  @Column({
+    name: 'ai_role_limits',
+    type: 'jsonb',
+    nullable: false,
+    default: () => "'{}'::jsonb",
+  })
+  aiRoleLimits: Record<string, number>;
+
   @OneToMany(() => User, (user) => user.company)
   users: User[];
 

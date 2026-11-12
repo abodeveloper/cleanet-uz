@@ -3,11 +3,17 @@
  * faqat shu turlarni biladi — Gemini yoki Claude ekanini `LlmClient` hal
  * qiladi. Provayder super admin sozlamasidan tanlanadi.
  */
-export const LLM_PROVIDERS = ['gemini', 'anthropic'] as const;
+export const LLM_PROVIDERS = ['gemini', 'anthropic', 'deepinfra'] as const;
 export type LlmProvider = (typeof LLM_PROVIDERS)[number];
 
 /** Claude tanlanganda model nomi bo'sh bo'lsa. */
 export const DEFAULT_ANTHROPIC_MODEL = 'claude-opus-5-5';
+
+/**
+ * DeepInfra default — DeepSeek Flash (o‘zbekcha + arzon).
+ * Boshqa model (Qwen, Llama…) sozlamada erkin yoziladi; kod o‘zgarmaydi.
+ */
+export const DEFAULT_DEEPINFRA_MODEL = 'deepseek-ai/DeepSeek-V4-Flash';
 
 export type LlmTurn = {
   role: 'user' | 'assistant';
@@ -25,6 +31,11 @@ export type LlmConfig = {
    */
   geminiKey: string | null;
   geminiModel: string;
+  /**
+   * `platform` — Cleanet kaliti; `own` — korxona o‘z kaliti.
+   * Oylik $ chegarasi faqat platformada; o‘z kalitida o‘chiriladi.
+   */
+  keySource: 'platform' | 'own';
 };
 
 export type LlmUsage = {

@@ -1,12 +1,28 @@
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { UserRole } from '../../../common/enums';
+import { NotificationCategory, UserRole } from '../../../common/enums';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
 import { businessDateKey } from '../../../common/utils/business-time.util';
 import { AiUsageDay } from '../../../entities/ai-usage-day.entity';
+import { NotificationReminder } from '../../../entities/notification-reminder.entity';
+import { NotificationsService } from '../../notifications/notifications.service';
 import { PlatformSettingsService } from '../../platform-settings/platform-settings.service';
-import { AI_LIMIT_MESSAGES, aiLimitBlock } from './ai-usage-rules';
+import {
+  AiDisabledException,
+  CompanyAiSettingsService,
+  type CompanyAiControl,
+} from '../company-ai/company-ai-settings.service';
+import { limitsForKeySource } from '../company-ai/company-ai-rules';
+import {
+  AI_LIMIT_MESSAGES,
+  AI_SYSTEM_USER_ID,
+  aiBudgetCrossed,
+  aiBudgetShare,
+  aiLimitBlock,
+  personDailyLimit,
+  type AiLimits,
+} from './ai-usage-rules';
 import { estimateCostUsd, priceFor } from './llm-pricing';
 import type { LlmUsage } from './llm.types';
 
@@ -14,9 +30,41 @@ export type AiUsageRow = {
   companyId: string;
   companyName: string;
   questions: number;
+  /** Bugungi (Toshkent) savollar — kunlik chegaraga yaqinligini ko‘rsatish. */
+  todayQuestions: number;
   inputTokens: number;
   outputTokens: number;
   costUsd: number;
+  /** O‘z kaliti — oylik $ sug‘urtasi ishlamaydi. */
+  ownKey: boolean;
+  /** Super admin AI ni o‘chirgan. */
+  aiEnabled: boolean;
+  /** Korxonaga alohida berilgan oylik $ (`null` — platformaniki). */
+  monthlyUsd: number | null;
+};
+
+/** Rahbar ko‘radigan sarf — $ emas, ulush va savollar (Cleanet narxi ichki). */
+export type CompanyAiUsageView = {
+  month: string;
+  enabled: boolean;
+  ownKey: boolean;
+  /** Oylik hisobning ishlatilgan ulushi, %; hisob yo‘q / narx noma‘lum — `null`. */
+  budgetUsedPct: number | null;
+  monthQuestions: number;
+  todayQuestions: number;
+  /** Bir kishiga kunlik platforma maksimumi (0 — cheklanmagan). */
+  personCeiling: number;
+  people: Array<{
+    userId: string;
+    name: string | null;
+    role: string | null;
+    todayQuestions: number;
+    monthQuestions: number;
+    /** Shu odamning amaldagi kunlik chegarasi; `null` — cheklanmagan. */
+    dailyLimit: number | null;
+  }>;
+  /** Haftalik xulosa kabi tizim chaqiruvlari bo‘ldimi (savol emas). */
+  systemCalls: boolean;
 };
 
 /**
@@ -25,6 +73,7 @@ export type AiUsageRow = {
  * Super admin chegaralanmaydi (platformaniki, sozlash va sinov uchun).
  * Keshdan berilgan javob sanalmaydi — u modelga bormaydi. Sanoq yozilmasa
  * javob yiqilmaydi: chegara — himoya, javobning sharti emas.
+ * Qoidalar — `ai-usage-rules.ts` (uch qavat).
  */
 @Injectable()
 export class AiUsageService {
@@ -33,36 +82,69 @@ export class AiUsageService {
   constructor(
     @InjectRepository(AiUsageDay)
     private readonly repo: Repository<AiUsageDay>,
+    @InjectRepository(NotificationReminder)
+    private readonly reminderRepo: Repository<NotificationReminder>,
     private readonly platform: PlatformSettingsService,
+    private readonly companyAi: CompanyAiSettingsService,
+    private readonly notifications: NotificationsService,
   ) {}
+
+  /** Amaldagi oylik $: o‘z kalitida 0 (pul korxonaniki), aks holda korxona → platforma. */
+  private monthlyUsdFor(limits: AiLimits, control: CompanyAiControl): number {
+    return limitsForKeySource(
+      { monthlyCompanyUsd: control.monthlyUsd ?? limits.monthlyCompanyUsd },
+      control.ownKey ? 'own' : 'platform',
+    ).monthlyCompanyUsd;
+  }
 
   async assertWithinLimits(user: AuthUser): Promise<void> {
     if (user.role === UserRole.SUPER_ADMIN || !user.companyId) return;
-    const { limits } = await this.platform.getAiLimits();
+    const [{ limits }, control] = await Promise.all([
+      this.platform.getAiLimits(),
+      this.companyAi.control(user.companyId),
+    ]);
+    if (!control.enabled) {
+      throw new AiDisabledException();
+    }
     const today = businessDateKey(new Date());
     const monthStart = `${today.slice(0, 7)}-01`;
 
     const [row] = await this.repo.query<
       Array<{
-        company_today: number;
+        staff_today: number;
         user_today: number;
         company_month_usd: number;
       }>
     >(
       `SELECT
-         COALESCE(SUM(questions) FILTER (WHERE day = $3), 0)::int AS company_today,
-         COALESCE(SUM(questions) FILTER (WHERE day = $3 AND user_id = $2), 0)::int AS user_today,
-         COALESCE(SUM(cost_usd), 0)::float AS company_month_usd
-       FROM ai_usage_days
-       WHERE company_id = $1 AND day >= $4`,
+         COALESCE(SUM(d.questions) FILTER (
+           WHERE d.day = $3 AND COALESCE(u.role::text, '') <> 'company_admin'
+         ), 0)::int AS staff_today,
+         COALESCE(SUM(d.questions) FILTER (WHERE d.day = $3 AND d.user_id = $2), 0)::int AS user_today,
+         COALESCE(SUM(d.cost_usd), 0)::float AS company_month_usd
+       FROM ai_usage_days d
+       LEFT JOIN users u ON u.id = d.user_id
+       WHERE d.company_id = $1 AND d.day >= $4`,
       [user.companyId, this.userId(user), today, monthStart],
     );
 
-    const block = aiLimitBlock(limits, {
-      companyToday: Number(row?.company_today ?? 0),
-      userToday: Number(row?.user_today ?? 0),
-      companyMonthUsd: Number(row?.company_month_usd ?? 0),
-    });
+    const block = aiLimitBlock(
+      {
+        isOwner: user.role === UserRole.COMPANY_ADMIN,
+        personDaily: personDailyLimit(
+          user.role,
+          control.roleLimits,
+          limits.dailyUser,
+        ),
+        staffDailyCompany: limits.dailyCompany,
+        monthlyUsd: this.monthlyUsdFor(limits, control),
+      },
+      {
+        staffToday: Number(row?.staff_today ?? 0),
+        userToday: Number(row?.user_today ?? 0),
+        companyMonthUsd: Number(row?.company_month_usd ?? 0),
+      },
+    );
     if (block) {
       throw new HttpException(
         { message: AI_LIMIT_MESSAGES[block], code: 'AI_LIMIT', reason: block },
@@ -77,77 +159,277 @@ export class AiUsageService {
     model: string,
     usage: LlmUsage | null,
   ): Promise<number | null> {
+    if (!user.companyId) {
+      const { priceOverride } = await this.platform.getAiLimits();
+      return usage
+        ? estimateCostUsd(usage, priceFor(model, priceOverride))
+        : null;
+    }
+    return this.write(user.companyId, this.userId(user), 1, model, usage);
+  }
+
+  /**
+   * Tizim chaqiruvi (haftalik xulosa): savol EMAS — `questions = 0`, faqat
+   * token va pul. Aks holda bu sarf oylik $ hisobiga ko‘rinmasdi.
+   */
+  async recordSystem(
+    companyId: string,
+    model: string,
+    usage: LlmUsage | null,
+  ): Promise<void> {
+    if (!usage) return;
+    await this.write(companyId, AI_SYSTEM_USER_ID, 0, model, usage);
+  }
+
+  private async write(
+    companyId: string,
+    userId: string,
+    questions: number,
+    model: string,
+    usage: LlmUsage | null,
+  ): Promise<number | null> {
     const { priceOverride } = await this.platform.getAiLimits();
     const cost = usage
       ? estimateCostUsd(usage, priceFor(model, priceOverride))
       : null;
-    if (!user.companyId) return cost;
     try {
-      await this.repo.query(
-        `INSERT INTO ai_usage_days
-           (company_id, user_id, day, questions, input_tokens, output_tokens, cost_usd)
-         VALUES ($1, $2, $3, 1, $4, $5, $6)
-         ON CONFLICT (company_id, user_id, day) DO UPDATE SET
-           questions = ai_usage_days.questions + 1,
-           input_tokens = ai_usage_days.input_tokens + EXCLUDED.input_tokens,
-           output_tokens = ai_usage_days.output_tokens + EXCLUDED.output_tokens,
-           cost_usd = ai_usage_days.cost_usd + EXCLUDED.cost_usd`,
+      const [row] = await this.repo.query<Array<{ month_usd: number }>>(
+        `WITH up AS (
+           INSERT INTO ai_usage_days
+             (company_id, user_id, day, questions, input_tokens, output_tokens, cost_usd)
+           VALUES ($1, $2, $3, $7, $4, $5, $6)
+           ON CONFLICT (company_id, user_id, day) DO UPDATE SET
+             questions = ai_usage_days.questions + EXCLUDED.questions,
+             input_tokens = ai_usage_days.input_tokens + EXCLUDED.input_tokens,
+             output_tokens = ai_usage_days.output_tokens + EXCLUDED.output_tokens,
+             cost_usd = ai_usage_days.cost_usd + EXCLUDED.cost_usd
+           RETURNING id
+         )
+         SELECT COALESCE(SUM(cost_usd), 0)::float AS month_usd
+           FROM ai_usage_days
+          WHERE company_id = $1 AND day >= date_trunc('month', $3::date)`,
         [
-          user.companyId,
-          this.userId(user),
+          companyId,
+          userId,
           businessDateKey(new Date()),
           usage?.inputTokens ?? 0,
           usage?.outputTokens ?? 0,
           cost ?? 0,
+          questions,
         ],
       );
+      // CTE yangilanishi tashqi SELECT ga ko‘rinmaydi — bu qiymat SHU
+      // sarfdan OLDINGI oy jami.
+      if (cost && cost > 0) {
+        const before = Number(row?.month_usd ?? 0);
+        await this.notifyBudget(companyId, before, before + cost);
+      }
     } catch (err) {
       this.logger.warn(`AI sarfi yozilmadi: ${String(err)}`);
     }
     return cost;
   }
 
+  /**
+   * 80% va 100% — rahbarga, oyiga bir marta (claim kaliti). Xato javobni
+   * yiqitmaydi.
+   */
+  private async notifyBudget(
+    companyId: string,
+    beforeUsd: number,
+    afterUsd: number,
+  ): Promise<void> {
+    try {
+      const [{ limits }, control] = await Promise.all([
+        this.platform.getAiLimits(),
+        this.companyAi.control(companyId),
+      ]);
+      const crossed = aiBudgetCrossed(
+        beforeUsd,
+        afterUsd,
+        this.monthlyUsdFor(limits, control),
+      );
+      if (!crossed) return;
+      const month = businessDateKey(new Date()).slice(0, 7);
+      const type =
+        crossed === 'warn' ? 'ai_budget_warning' : 'ai_budget_exhausted';
+      try {
+        await this.reminderRepo.insert({
+          companyId,
+          reminderKey: `aiBudget:${crossed}:${companyId}:${month}`,
+        });
+      } catch {
+        return; // allaqachon yuborilgan
+      }
+      const owners: Array<{ id: string }> = await this.repo.query(
+        `SELECT id FROM users
+          WHERE company_id = $1 AND is_active = true AND role = 'company_admin'`,
+        [companyId],
+      );
+      if (owners.length === 0) return;
+      const title =
+        crossed === 'warn'
+          ? 'AI hisobining 80% ishlatildi'
+          : 'Shu oydagi AI hisobi tugadi';
+      const body =
+        crossed === 'warn'
+          ? 'Hisob tugasa xodimlar oy oxirigacha AI yordamchidan foydalana olmaydi, siz foydalanaverasiz. Batafsil — «Sozlamalar → AI yordamchi».'
+          : 'Xodimlar oy oxirigacha AI yordamchidan foydalana olmaydi, siz foydalanaverasiz. Hisobni oshirish uchun Cleanet bilan bog‘laning.';
+      await this.notifications.deliver(
+        companyId,
+        owners.map((o) => ({
+          recipientId: o.id,
+          category: NotificationCategory.SYSTEM,
+          type,
+          title,
+          body,
+          data: { msg: type, url: '/settings?tab=company-ai' },
+        })),
+        [],
+        null,
+      );
+    } catch (err) {
+      this.logger.warn(`AI hisobi xabari yuborilmadi: ${String(err)}`);
+    }
+  }
+
+  /** Rahbar: shu oy kim qancha so‘radi va hisobning qancha qismi ketdi. */
+  async companyUsage(companyId: string): Promise<CompanyAiUsageView> {
+    const today = businessDateKey(new Date());
+    const month = today.slice(0, 7);
+    const [{ limits, priceOverride }, control] = await Promise.all([
+      this.platform.getAiLimits(),
+      this.companyAi.control(companyId),
+    ]);
+    const rows = await this.repo.query<
+      Array<{
+        user_id: string;
+        name: string | null;
+        role: string | null;
+        today_q: number;
+        month_q: number;
+      }>
+    >(
+      `SELECT d.user_id, u.full_name AS name, u.role::text AS role,
+              SUM(CASE WHEN d.day = $2::date THEN d.questions ELSE 0 END)::int AS today_q,
+              SUM(d.questions)::int AS month_q
+         FROM ai_usage_days d
+         LEFT JOIN users u ON u.id = d.user_id
+        WHERE d.company_id = $1 AND d.day >= ($3 || '-01')::date
+        GROUP BY d.user_id, u.full_name, u.role
+        ORDER BY month_q DESC`,
+      [companyId, today, month],
+    );
+    const [money] = await this.repo.query<Array<{ usd: number }>>(
+      `SELECT COALESCE(SUM(cost_usd), 0)::float AS usd FROM ai_usage_days
+        WHERE company_id = $1 AND day >= ($2 || '-01')::date`,
+      [companyId, month],
+    );
+    const monthlyUsd = this.monthlyUsdFor(limits, control);
+    const config = control.ownKey
+      ? null
+      : await this.platform.getLlmConfig().catch(() => null);
+    // Narxi noma’lum model: $ 0 bo‘lib turadi — «0%» yolg‘on bo‘lardi.
+    const priced =
+      Boolean(priceOverride) ||
+      (config ? priceFor(config.model, null) != null : false);
+    const share = priced
+      ? aiBudgetShare(Number(money?.usd ?? 0), monthlyUsd)
+      : null;
+
+    const people = rows
+      .filter((r) => r.user_id !== AI_SYSTEM_USER_ID)
+      .map((r) => ({
+        userId: r.user_id,
+        name: r.name,
+        role: r.role,
+        todayQuestions: Number(r.today_q),
+        monthQuestions: Number(r.month_q),
+        dailyLimit: r.role
+          ? personDailyLimit(r.role, control.roleLimits, limits.dailyUser)
+          : null,
+      }));
+    return {
+      month,
+      enabled: control.enabled,
+      ownKey: control.ownKey,
+      budgetUsedPct: share == null ? null : Math.round(share * 100),
+      monthQuestions: people.reduce((s, p) => s + p.monthQuestions, 0),
+      todayQuestions: people.reduce((s, p) => s + p.todayQuestions, 0),
+      personCeiling: limits.dailyUser,
+      people,
+      systemCalls: rows.some((r) => r.user_id === AI_SYSTEM_USER_ID),
+    };
+  }
+
   /** Super admin: oy bo'yicha korxonalar sarfi (ko'pdan kamga). */
   async monthly(month?: string): Promise<{
     month: string;
+    today: string;
     rows: AiUsageRow[];
   }> {
+    const today = businessDateKey(new Date());
     const key = /^\d{4}-\d{2}$/.test(month ?? '')
       ? (month as string)
-      : businessDateKey(new Date()).slice(0, 7);
+      : today.slice(0, 7);
+    const { priceOverride } = await this.platform.getAiLimits();
     const rows = await this.repo.query<
       Array<{
         company_id: string;
         company_name: string;
         questions: number;
+        today_questions: number;
         input_tokens: string;
         output_tokens: string;
         cost_usd: number;
+        own_key: boolean;
+        ai_enabled: boolean;
+        ai_monthly_usd: string | null;
       }>
     >(
       `SELECT u.company_id, c.name AS company_name,
               SUM(u.questions)::int AS questions,
+              SUM(CASE WHEN u.day = $2::date THEN u.questions ELSE 0 END)::int
+                AS today_questions,
               SUM(u.input_tokens)::bigint AS input_tokens,
               SUM(u.output_tokens)::bigint AS output_tokens,
-              SUM(u.cost_usd)::float AS cost_usd
+              SUM(u.cost_usd)::float AS cost_usd,
+              (c.ai_key_source = 'own') AS own_key,
+              c.ai_enabled, c.ai_monthly_usd
          FROM ai_usage_days u
          JOIN companies c ON c.id = u.company_id
         WHERE u.day >= ($1 || '-01')::date
           AND u.day < (($1 || '-01')::date + interval '1 month')
-        GROUP BY u.company_id, c.name
+        GROUP BY u.company_id, c.name, c.ai_key_source, c.ai_enabled, c.ai_monthly_usd
         ORDER BY cost_usd DESC, questions DESC`,
-      [key],
+      [key, today],
     );
     return {
       month: key,
-      rows: rows.map((r) => ({
-        companyId: r.company_id,
-        companyName: r.company_name,
-        questions: Number(r.questions),
-        inputTokens: Number(r.input_tokens),
-        outputTokens: Number(r.output_tokens),
-        costUsd: Number(r.cost_usd),
-      })),
+      today,
+      rows: rows.map((r) => {
+        const inputTokens = Number(r.input_tokens);
+        const outputTokens = Number(r.output_tokens);
+        const stored = Number(r.cost_usd);
+        // Sozlama narxi bo‘lsa tokenlardan qayta hisoblaymiz: narx keyin
+        // kiritilganda eski qatorlar 0 $ bo‘lib qolmasin.
+        const estimated = priceOverride
+          ? estimateCostUsd({ inputTokens, outputTokens }, priceOverride)
+          : null;
+        return {
+          companyId: r.company_id,
+          companyName: r.company_name,
+          questions: Number(r.questions),
+          todayQuestions: Number(r.today_questions),
+          inputTokens,
+          outputTokens,
+          costUsd: estimated ?? stored,
+          ownKey: Boolean(r.own_key),
+          aiEnabled: r.ai_enabled !== false,
+          monthlyUsd:
+            r.ai_monthly_usd != null ? Number(r.ai_monthly_usd) : null,
+        };
+      }),
     };
   }
 

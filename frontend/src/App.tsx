@@ -78,6 +78,7 @@ import { SettingsPage } from '@/pages/SettingsPage';
 import { FollowUpsPage } from '@/pages/FollowUpsPage';
 import { FollowUpsLegacyRedirect } from '@/pages/FollowUpsLegacyRedirect';
 import { PlatformAboutPage } from '@/pages/PlatformAboutPage';
+import { PlatformAiPage } from '@/pages/platform/PlatformAiPage';
 import { PlatformAuditPage } from '@/pages/platform/PlatformAuditPage';
 import { PlatformOutboxPage } from '@/pages/platform/PlatformOutboxPage';
 import { PlatformPaymentsPage } from '@/pages/platform/PlatformPaymentsPage';
@@ -567,6 +568,12 @@ function AppRoutes() {
               path="/platform/payments"
               element={<PlatformPaymentsPage />}
             />
+          }
+        />
+        <Route
+          path="platform/ai"
+          element={
+            <GuardedPage path="/platform/ai" element={<PlatformAiPage />} />
           }
         />
         <Route

@@ -1,40 +1,118 @@
-import { aiLimitBlock, DEFAULT_AI_LIMITS } from './ai-usage-rules';
+import { UserRole } from '../../../common/enums';
+import {
+  aiBudgetCrossed,
+  aiLimitBlock,
+  DEFAULT_AI_ROLE_LIMITS,
+  personDailyLimit,
+  resolveAiRoleLimits,
+  sanitizeAiRoleLimits,
+} from './ai-usage-rules';
 import { estimateCostUsd, priceFor } from './llm-pricing';
 import { currentLlmUsage, recordLlmUsage, withLlmMeter } from './llm-meter';
 
 describe('AI sarfi chegaralari', () => {
-  const zero = { companyToday: 0, userToday: 0, companyMonthUsd: 0 };
+  const zero = { staffToday: 0, userToday: 0, companyMonthUsd: 0 };
+  const staff = {
+    isOwner: false,
+    personDaily: 15,
+    staffDailyCompany: 100,
+    monthlyUsd: 5,
+  };
+  const owner = { ...staff, isOwner: true, personDaily: 30 };
 
   it('chegaradan past — ruxsat', () => {
-    expect(aiLimitBlock(DEFAULT_AI_LIMITS, zero)).toBeNull();
+    expect(aiLimitBlock(staff, zero)).toBeNull();
   });
 
-  it('xodim chegarasi korxonanikidan oldin tekshiriladi', () => {
+  it('xodimning o‘z chegarasi birinchi', () => {
     expect(
-      aiLimitBlock(DEFAULT_AI_LIMITS, {
-        ...zero,
-        userToday: 30,
-        companyToday: 100,
-      }),
+      aiLimitBlock(staff, { ...zero, userToday: 15, staffToday: 100 }),
     ).toBe('user_daily');
   });
 
-  it('korxona kunlik va oylik chegarasi', () => {
-    expect(
-      aiLimitBlock(DEFAULT_AI_LIMITS, { ...zero, companyToday: 100 }),
-    ).toBe('company_daily');
-    expect(
-      aiLimitBlock(DEFAULT_AI_LIMITS, { ...zero, companyMonthUsd: 5.01 }),
-    ).toBe('company_monthly');
+  it('rol chegarasi 0 — shu rolga AI yo‘q', () => {
+    expect(aiLimitBlock({ ...staff, personDaily: 0 }, zero)).toBe('role_off');
   });
 
-  it('0 — cheklanmagan', () => {
+  it('xodimlar korxona kunlik jami va oylik hisobi', () => {
+    expect(aiLimitBlock(staff, { ...zero, staffToday: 100 })).toBe(
+      'company_daily',
+    );
+    expect(aiLimitBlock(staff, { ...zero, companyMonthUsd: 5.01 })).toBe(
+      'company_monthly',
+    );
+  });
+
+  it('rahbarni xodimlar sarfi va tugagan oylik hisob to‘smaydi', () => {
+    expect(
+      aiLimitBlock(owner, {
+        userToday: 3,
+        staffToday: 9999,
+        companyMonthUsd: 9999,
+      }),
+    ).toBeNull();
+  });
+
+  it('rahbar ham platformaning kunlik maksimumiga bo‘ysunadi', () => {
+    // Narxi noma'lum modelda va o'z kalitida oylik $ ishlamaydi — faqat shu qoladi.
+    expect(aiLimitBlock(owner, { ...zero, userToday: 30 })).toBe('user_daily');
+  });
+
+  it('0 — cheklanmagan (platforma raqamlari)', () => {
     expect(
       aiLimitBlock(
-        { dailyCompany: 0, dailyUser: 0, monthlyCompanyUsd: 0 },
-        { companyToday: 9999, userToday: 9999, companyMonthUsd: 9999 },
+        {
+          isOwner: false,
+          personDaily: null,
+          staffDailyCompany: 0,
+          monthlyUsd: 0,
+        },
+        { staffToday: 9999, userToday: 9999, companyMonthUsd: 9999 },
       ),
     ).toBeNull();
+  });
+});
+
+describe('rol bo‘yicha chegara', () => {
+  const roles = resolveAiRoleLimits({});
+
+  it('defaultlar: menejerga ko‘p, sex va yo‘ldagilarga kam', () => {
+    expect(roles[UserRole.MANAGER]).toBeGreaterThan(roles[UserRole.OPERATOR]);
+    expect(roles[UserRole.OPERATOR]).toBeGreaterThan(roles[UserRole.DRIVER]);
+  });
+
+  it('rahbar rol chegarasiga kirmaydi — faqat platforma maksimumi', () => {
+    expect(personDailyLimit(UserRole.COMPANY_ADMIN, roles, 30)).toBe(30);
+    expect(personDailyLimit(UserRole.COMPANY_ADMIN, roles, 0)).toBeNull();
+  });
+
+  it('rol chegarasi platforma maksimumidan oshmaydi', () => {
+    const big = resolveAiRoleLimits({ manager: 200 });
+    expect(personDailyLimit(UserRole.MANAGER, big, 50)).toBe(50);
+    expect(personDailyLimit(UserRole.MANAGER, big, 0)).toBe(200);
+  });
+
+  it('saqlashda faqat defaultdan farqi qoladi, noto‘g‘ri qiymat tashlanadi', () => {
+    expect(
+      sanitizeAiRoleLimits({
+        manager: DEFAULT_AI_ROLE_LIMITS[UserRole.MANAGER],
+        driver: 0,
+        operator: -3,
+        company_admin: 5,
+        super_admin: 5,
+        cashier: 'x',
+      }),
+    ).toEqual({ driver: 0 });
+  });
+});
+
+describe('oylik hisob ogohlantirishi', () => {
+  it('80% va 100% chegarasini KESIB o‘tganda bir marta', () => {
+    expect(aiBudgetCrossed(3.9, 4.1, 5)).toBe('warn');
+    expect(aiBudgetCrossed(4.1, 4.5, 5)).toBeNull();
+    expect(aiBudgetCrossed(4.9, 5.1, 5)).toBe('exhausted');
+    expect(aiBudgetCrossed(3, 6, 5)).toBe('exhausted');
+    expect(aiBudgetCrossed(1, 9, 0)).toBeNull();
   });
 });
 
@@ -63,6 +141,15 @@ describe('AI narxi', () => {
         { inputPerM: 4, outputPerM: 20 },
       ),
     ).toBeCloseTo(0.06, 6);
+  });
+
+  it('arzon token narxi (0.03 $/1M) nolga yaxlitlanmasin', () => {
+    expect(
+      estimateCostUsd(
+        { inputTokens: 100_000, outputTokens: 20_000 },
+        { inputPerM: 0.03, outputPerM: 0.03 },
+      ),
+    ).toBeCloseTo(0.0036, 6);
   });
 });
 

@@ -9,6 +9,7 @@ import {
 import { useDispatchSettings, useSaveDispatchSettings } from "@/modules/dispatch";
 import { downscaleImage } from '@/lib/resize-image';
 import { useEffect, useRef } from "react";
+import { Navigate, useSearchParams } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, type Control } from "react-hook-form";
 import {
@@ -121,6 +122,7 @@ import { MyNotificationsTab } from "@/components/notifications/MyNotificationsTa
 import { canTuneWatchNotifications } from "@/modules/notifications";
 import { TelephonySettingsTab } from "@/components/telephony/TelephonySettingsTab";
 import { CompanyClickSettingsTab } from "@/components/company-click/CompanyClickSettingsTab";
+import { CompanyAiSettingsTab } from "@/components/company-ai/CompanyAiSettingsTab";
 import { FaceLoginSettingsTab } from "@/components/face-auth/FaceLoginSettingsTab";
 import { StaffFacesCard } from "@/components/face-auth/StaffFacesCard";
 import { AttendanceSettingsTab } from "@/components/attendance/AttendanceSettingsTab";
@@ -169,13 +171,17 @@ import { readCustomerBotForm } from "@/modules/auth/schemas/customer-bot-form";
 const settingsNavList =
   "flex w-full gap-1 overflow-x-auto rounded-xl bg-card p-1.5 shadow-[var(--shadow-card)] lg:sticky lg:top-20 lg:max-h-[calc(100vh_-_6rem)] lg:w-52 lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:overflow-x-hidden lg:p-2";
 
-// «Platforma» bitta tab edi — endi uchta. Eski havola boshlang'ich tabga
-// tashlab yubormasin.
 const LEGACY_TAB_ALIASES = {
   platform: "platform-bot",
+  // Eski ajratilgan AI tablari → bitta sozlama.
+  "platform-ai-connect": "platform-ai",
+  "platform-ai-limits": "platform-ai",
   // Til/tema navbar va avatar sheet'da — eski havola profilga tushadi.
   appearance: "profile",
 } as const;
+
+/** Natija sozlamada emas — eski nazorat tabi `/platform/ai` ga. */
+const SETTINGS_AI_OVERSIGHT_REDIRECT = "platform-ai-oversight";
 
 const settingsNavGroup =
   "hidden px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/70 first:pt-1 lg:block";
@@ -676,6 +682,7 @@ export function SettingsPage() {
   const { t } = useTranslation();
   const { formatDate } = useFormatDate();
   const { roles } = useLabels();
+  const [searchParams] = useSearchParams();
   const user = useAuthStore((s) => s.user);
   const isCompanyAdmin = user?.role === "company_admin";
   /*
@@ -710,6 +717,7 @@ export function SettingsPage() {
         "customer-bot",
         "telephony",
         "company-click",
+        "company-ai",
       ] as const)
     : isSuperAdmin
       ? ([
@@ -1023,6 +1031,11 @@ export function SettingsPage() {
     createTelegramLink.isPending || unlinkTelegram.isPending;
   const isCustomerBotSaving = updateCompany.isPending && tab === "customer-bot";
 
+  // AI natijasi sozlamada emas — eski tabni alohida sahifaga yo‘naltiramiz.
+  if (searchParams.get("tab") === SETTINGS_AI_OVERSIGHT_REDIRECT) {
+    return <Navigate to="/platform/ai" replace />;
+  }
+
   return (
     <div className="mx-auto max-w-full space-y-6">
       <PageHeader
@@ -1147,6 +1160,12 @@ export function SettingsPage() {
             <TabsTrigger value="company-click" className={settingsNavItem}>
               <CreditCard className="size-4 shrink-0" />
               {t("settings.tabs.companyClick")}
+            </TabsTrigger>
+          )}
+          {isCompanyAdmin && (
+            <TabsTrigger value="company-ai" className={settingsNavItem}>
+              <Sparkles className="size-4 shrink-0" />
+              {t("settings.tabs.companyAi")}
             </TabsTrigger>
           )}
           {isSuperAdmin && (
@@ -2518,6 +2537,12 @@ export function SettingsPage() {
           {isCompanyAdmin && (
             <TabsContent value="company-click" className="mt-0">
               <CompanyClickSettingsTab />
+            </TabsContent>
+          )}
+
+          {isCompanyAdmin && (
+            <TabsContent value="company-ai" className="mt-0">
+              <CompanyAiSettingsTab />
             </TabsContent>
           )}
         </div>

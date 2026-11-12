@@ -517,7 +517,7 @@ export function CompanyDetailPage() {
         {(['overview', 'settings'] as const).map((key) => (
           <TabsContent key={key} value={key} className="mt-6">
             {overviewLoading || !overview ? (
-              <LoadingState />
+              <LoadingState kind="data" />
             ) : (
               <CompanyOverviewTab
                 overview={overview}
@@ -533,6 +533,14 @@ export function CompanyDetailPage() {
             data={data}
             usage={overview?.usage}
             platformGraceDays={overview?.platformDefaults.graceDays}
+            ai={
+              overview
+                ? {
+                    enabled: overview.profile.aiEnabled !== false,
+                    monthlyUsd: overview.profile.aiMonthlyUsd ?? null,
+                  }
+                : undefined
+            }
           />
         </TabsContent>
       </Tabs>

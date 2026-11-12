@@ -927,6 +927,7 @@ export function getNavItems(
       { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard },
       { to: '/companies', labelKey: 'nav.companies', icon: Building2 },
       { to: '/platform/payments', labelKey: 'nav.platformPayments', icon: Banknote },
+      { to: '/platform/ai', labelKey: 'nav.platformAi', icon: Sparkles },
       { to: '/platform/audit', labelKey: 'nav.platformAudit', icon: ScrollText },
       { to: '/platform/outbox', labelKey: 'nav.platformOutbox', icon: Inbox },
       { to: '/settings', labelKey: 'nav.settings', icon: Settings },

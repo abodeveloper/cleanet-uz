@@ -32,7 +32,7 @@ export interface PlatformSubscriptionRules {
 }
 
 /** AI yordamchi provayderi (backend `LLM_PROVIDERS`). */
-export type LlmProvider = 'gemini' | 'anthropic';
+export type LlmProvider = 'gemini' | 'anthropic' | 'deepinfra';
 
 export interface PlatformSettingsView extends PlatformSubscriptionRules {
   telegramBotUsername: string | null;
@@ -50,6 +50,10 @@ export interface PlatformSettingsView extends PlatformSubscriptionRules {
   anthropicApiKeyHint: string | null;
   anthropicModel: string;
   usingAnthropicEnvFallback: boolean;
+  deepinfraApiKeyConfigured: boolean;
+  deepinfraApiKeyHint: string | null;
+  deepinfraModel: string;
+  usingDeepinfraEnvFallback: boolean;
   yandexGeocoderEnabled: boolean;
   yandexGeocoderApiKeyConfigured: boolean;
   yandexGeocoderApiKeyHint: string | null;
@@ -91,6 +95,8 @@ export interface UpdatePlatformSettingsPayload {
   llmProvider?: LlmProvider;
   anthropicApiKey?: string;
   anthropicModel?: string;
+  deepinfraApiKey?: string;
+  deepinfraModel?: string;
   yandexGeocoderApiKey?: string;
   yandexGeocoderEnabled?: boolean;
   eskizEmail?: string;

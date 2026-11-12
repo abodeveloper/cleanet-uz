@@ -258,6 +258,9 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'business_health_daily',
   // Haftalik biznes xulosasi — rahbar va menejerga
   'business_health_weekly',
+  // Korxonaning oylik AI hisobi — 80% va tugadi (rahbarga)
+  'ai_budget_warning',
+  'ai_budget_exhausted',
   // Xodim AI yordamchidan so'ragan buyurtma kuzatuvi
   'assistant_watch_stays',
   'assistant_watch_changed',

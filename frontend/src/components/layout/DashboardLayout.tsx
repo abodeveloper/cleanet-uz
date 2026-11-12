@@ -17,6 +17,7 @@ import {
   useAttendanceEnabled,
   useBotOrderingEnabled,
   useInternalRulesEnabled,
+  useAiEnabled,
 } from '@/modules/companies';
 import {
   getNavItems,
@@ -381,6 +382,7 @@ export function DashboardLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const internalRules = useInternalRulesEnabled();
   const attendance = useAttendanceEnabled();
+  const aiEnabled = useAiEnabled();
   const orderRequests = useBotOrderingEnabled();
   const navItems = getNavItems(user?.role, perms, allowedActions, {
     internalRules,
@@ -516,7 +518,8 @@ export function DashboardLayout() {
 
         <SubscriptionBlockDialog />
 
-        <AiAssistantWidget />
+        {/* Super admin korxonada AI ni o'chirgan bo'lsa tugma yo'q. */}
+        {aiEnabled && <AiAssistantWidget />}
 
         <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-divider bg-card/95 px-2 py-1.5 backdrop-blur-md lg:hidden">
           <div

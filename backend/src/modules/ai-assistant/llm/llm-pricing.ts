@@ -19,12 +19,27 @@ const CLAUDE_PRICES: Array<[RegExp, LlmPrice]> = [
   [/^claude-haiku-4/, { inputPerM: 1, outputPerM: 5 }],
 ];
 
+/**
+ * DeepInfra dagi mashhur modellar (taxminiy ro‘yxat narxi).
+ * Aniqroq narx — super admin `ai_price_*_per_m` da.
+ */
+const DEEPINFRA_PRICES: Array<[RegExp, LlmPrice]> = [
+  [/DeepSeek-V4\.1-Flash/i, { inputPerM: 0.14, outputPerM: 0.42 }],
+  [/DeepSeek-V4-Flash/i, { inputPerM: 0.06, outputPerM: 0.18 }],
+  [/DeepSeek-V4-Pro/i, { inputPerM: 1.3, outputPerM: 2.6 }],
+  [/Qwen3\.5-27B/i, { inputPerM: 0.26, outputPerM: 2.6 }],
+  [/Qwen3-Next-80B/i, { inputPerM: 0.09, outputPerM: 1.1 }],
+  [/Llama-4-Scout/i, { inputPerM: 0.1, outputPerM: 0.3 }],
+];
+
 export function priceFor(
   model: string,
   override: LlmPrice | null,
 ): LlmPrice | null {
   if (override) return override;
-  const hit = CLAUDE_PRICES.find(([pattern]) => pattern.test(model));
+  const hit =
+    CLAUDE_PRICES.find(([pattern]) => pattern.test(model)) ??
+    DEEPINFRA_PRICES.find(([pattern]) => pattern.test(model));
   return hit ? hit[1] : null;
 }
 

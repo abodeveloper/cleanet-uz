@@ -1,0 +1,83 @@
+import { api } from '@/api';
+import type { LlmProvider } from '@/modules/platform-settings';
+
+export type AiKeySource = 'platform' | 'own';
+
+export interface CompanyAiSettings {
+  keySource: AiKeySource;
+  llmProvider: LlmProvider;
+  geminiApiKeyConfigured: boolean;
+  geminiApiKeyHint: string | null;
+  geminiModel: string;
+  anthropicApiKeyConfigured: boolean;
+  anthropicApiKeyHint: string | null;
+  anthropicModel: string | null;
+  deepinfraApiKeyConfigured: boolean;
+  deepinfraApiKeyHint: string | null;
+  deepinfraModel: string;
+  ownReady: boolean;
+  platformReady: boolean;
+}
+
+export type UpdateCompanyAiSettingsPayload = {
+  keySource?: AiKeySource;
+  llmProvider?: LlmProvider;
+  geminiApiKey?: string;
+  geminiModel?: string;
+  anthropicApiKey?: string;
+  anthropicModel?: string;
+  deepinfraApiKey?: string;
+  deepinfraModel?: string;
+  clearGeminiApiKey?: boolean;
+  clearAnthropicApiKey?: boolean;
+  clearDeepinfraApiKey?: boolean;
+};
+
+export type AiRoleLimit = {
+  role: string;
+  /** 0 — shu rolga AI yo‘q. */
+  limit: number;
+  defaultLimit: number;
+};
+
+export interface CompanyAiUsage {
+  month: string;
+  enabled: boolean;
+  ownKey: boolean;
+  /** Oylik hisobning ishlatilgan ulushi; hisob yo‘q / narx noma’lum — `null`. */
+  budgetUsedPct: number | null;
+  monthQuestions: number;
+  todayQuestions: number;
+  /** Bir kishiga kunlik maksimum (platforma), 0 — cheklanmagan. */
+  personCeiling: number;
+  people: Array<{
+    userId: string;
+    name: string | null;
+    role: string | null;
+    todayQuestions: number;
+    monthQuestions: number;
+    dailyLimit: number | null;
+  }>;
+  systemCalls: boolean;
+}
+
+export const companyAiApi = {
+  getSettings: () =>
+    api.get<CompanyAiSettings>('/company-ai/settings').then((r) => r.data),
+  updateSettings: (data: UpdateCompanyAiSettingsPayload) =>
+    api
+      .patch<CompanyAiSettings>('/company-ai/settings', data)
+      .then((r) => r.data),
+  getRoleLimits: () =>
+    api
+      .get<{ roles: AiRoleLimit[] }>('/company-ai/limits')
+      .then((r) => r.data),
+  updateRoleLimits: (limits: Record<string, number>) =>
+    api
+      .put<{ roles: AiRoleLimit[] }>('/company-ai/limits', { limits })
+      .then((r) => r.data),
+  getUsage: () =>
+    api
+      .get<CompanyAiUsage>('/ai/assistant/usage/company')
+      .then((r) => r.data),
+};

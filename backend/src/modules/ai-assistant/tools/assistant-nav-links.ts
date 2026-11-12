@@ -256,6 +256,11 @@ const PAGES: PageDef[] = [
     roles: [UserRole.SUPER_ADMIN],
   },
   {
+    href: '/platform/ai',
+    label: 'AI nazorat',
+    roles: [UserRole.SUPER_ADMIN],
+  },
+  {
     href: '/platform/audit',
     label: 'Platforma jurnali',
     roles: [UserRole.SUPER_ADMIN],
@@ -364,6 +369,7 @@ const PREFIX_TO_HREF: Record<string, string> = {
   '/settings': '/settings',
   '/companies': '/companies',
   '/platform/payments': '/platform/payments',
+  '/platform/ai': '/platform/ai',
   '/platform/audit': '/platform/audit',
   '/platform/outbox': '/platform/outbox',
   // Eski /my-pay, /my-penalties, /my-stats, /my-reports bu yerda YO'Q:

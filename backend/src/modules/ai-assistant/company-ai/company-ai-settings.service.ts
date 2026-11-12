@@ -1,0 +1,317 @@
+import {
+  BadRequestException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Company } from '../../../entities/company.entity';
+import { TenantService } from '../../../common/services/tenant.service';
+import { openSecret, sealSecret } from '../../../common/utils/secret-box.util';
+import { getJwtSecret } from '../../../config/jwt.config';
+import { PlatformSettingsService } from '../../platform-settings/platform-settings.service';
+import {
+  DEFAULT_ANTHROPIC_MODEL,
+  DEFAULT_DEEPINFRA_MODEL,
+  type LlmConfig,
+} from '../llm/llm.types';
+import {
+  buildOwnLlmConfig,
+  companyOwnKeyReady,
+  DEFAULT_COMPANY_GEMINI_MODEL,
+  normalizeAiKeySource,
+  normalizeCompanyLlmProvider,
+  type AiKeySource,
+} from './company-ai-rules';
+import { UpdateCompanyAiSettingsDto } from './dto/update-company-ai-settings.dto';
+import {
+  AI_LIMITED_ROLES,
+  DEFAULT_AI_ROLE_LIMITS,
+  resolveAiRoleLimits,
+  sanitizeAiRoleLimits,
+  type AiLimitedRole,
+} from '../llm/ai-usage-rules';
+
+/** Korxonada AI o‘chiq — mijoz `code` bo‘yicha taniydi (403). */
+export class AiDisabledException extends HttpException {
+  constructor() {
+    super(
+      {
+        message:
+          'Korxonangizda AI yordamchi yoqilmagan. Yoqish uchun Cleanet bilan bog‘laning.',
+        code: 'AI_DISABLED',
+      },
+      HttpStatus.FORBIDDEN,
+    );
+  }
+}
+
+/** Chegara hisobi uchun korxonaning AI holati — bitta so‘rovdan. */
+export type CompanyAiControl = {
+  enabled: boolean;
+  ownKey: boolean;
+  /** Korxonaga alohida berilgan oylik $; `null` — platformaniki. */
+  monthlyUsd: number | null;
+  roleLimits: Record<AiLimitedRole, number>;
+};
+
+export type CompanyAiSettingsView = {
+  keySource: AiKeySource;
+  llmProvider: string;
+  geminiApiKeyConfigured: boolean;
+  geminiApiKeyHint: string | null;
+  geminiModel: string;
+  anthropicApiKeyConfigured: boolean;
+  anthropicApiKeyHint: string | null;
+  anthropicModel: string | null;
+  deepinfraApiKeyConfigured: boolean;
+  deepinfraApiKeyHint: string | null;
+  deepinfraModel: string;
+  /** O‘z kaliti tanlanganda tanlangan provayder kaliti to‘liqmi. */
+  ownReady: boolean;
+  /** Platforma (Cleanet) kaliti sozlanganmi — tanlovda ko‘rsatish uchun. */
+  platformReady: boolean;
+};
+
+/**
+ * Korxona AI kaliti sozlamalari va LLM konfiguratsiyasini tanlash.
+ *
+ * Odatiy — Cleanet (platforma) kaliti. Rahbar «O‘z kalitim» ni tanlasa
+ * korxona kaliti ishlaydi; yana Cleanet ga qaytsa saqlangan kalit
+ * o‘chmaydi.
+ */
+@Injectable()
+export class CompanyAiSettingsService {
+  constructor(
+    @InjectRepository(Company)
+    private readonly companyRepo: Repository<Company>,
+    private readonly tenantService: TenantService,
+    private readonly platform: PlatformSettingsService,
+    private readonly config: ConfigService,
+  ) {}
+
+  async getSettings(): Promise<CompanyAiSettingsView> {
+    const company = await this.requireCompany();
+    return this.toView(company);
+  }
+
+  async updateSettings(
+    dto: UpdateCompanyAiSettingsDto,
+  ): Promise<CompanyAiSettingsView> {
+    const company = await this.requireCompany();
+
+    if (dto.keySource !== undefined) {
+      company.aiKeySource = normalizeAiKeySource(dto.keySource);
+    }
+    if (dto.llmProvider !== undefined) {
+      company.aiLlmProvider = normalizeCompanyLlmProvider(dto.llmProvider);
+    }
+    if (dto.geminiModel !== undefined) {
+      const m = dto.geminiModel.trim();
+      company.aiGeminiModel = m || null;
+    }
+    if (dto.anthropicModel !== undefined) {
+      const m = dto.anthropicModel.trim();
+      company.aiAnthropicModel = m || null;
+    }
+    if (dto.deepinfraModel !== undefined) {
+      const m = dto.deepinfraModel.trim();
+      company.aiDeepinfraModel = m || null;
+    }
+
+    if (dto.clearGeminiApiKey) {
+      company.aiGeminiApiKey = null;
+    } else if (dto.geminiApiKey?.trim()) {
+      company.aiGeminiApiKey = this.seal(dto.geminiApiKey.trim());
+    }
+
+    if (dto.clearAnthropicApiKey) {
+      company.aiAnthropicApiKey = null;
+    } else if (dto.anthropicApiKey?.trim()) {
+      company.aiAnthropicApiKey = this.seal(dto.anthropicApiKey.trim());
+    }
+
+    if (dto.clearDeepinfraApiKey) {
+      company.aiDeepinfraApiKey = null;
+    } else if (dto.deepinfraApiKey?.trim()) {
+      company.aiDeepinfraApiKey = this.seal(dto.deepinfraApiKey.trim());
+    }
+
+    // «O‘z kalitim» kalitsiz qolmasin: yangi tanlovda xato; kalitni
+    // o‘chirishda esa avtomatik Cleanet kalitiga qaytamiz (kalit yo‘qoladi,
+    // tanlov esa ishlaydigan holatga tushadi).
+    if (
+      normalizeAiKeySource(company.aiKeySource) === 'own' &&
+      !companyOwnKeyReady(this.openFields(company))
+    ) {
+      if (
+        dto.clearGeminiApiKey ||
+        dto.clearAnthropicApiKey ||
+        dto.clearDeepinfraApiKey
+      ) {
+        company.aiKeySource = 'platform';
+      } else {
+        throw new BadRequestException(
+          'O‘z kalitingizni tanlash uchun tanlangan provayderning API kalitini kiriting.',
+        );
+      }
+    }
+
+    await this.companyRepo.save(company);
+    return this.toView(company);
+  }
+
+  /**
+   * Savol / haftalik xulosa uchun LLM sozlamasi.
+   * `companyId` yo‘q (super admin sinovi) yoki tanlov `platform` —
+   * Cleanet kaliti. `own` va kalit yo‘q — aniq xato (jim platformaga yo‘q).
+   */
+  async resolveLlmConfig(
+    companyId: string | null | undefined,
+  ): Promise<LlmConfig | null> {
+    if (!companyId) {
+      return this.platform.getLlmConfig();
+    }
+
+    const company = await this.companyRepo.findOne({
+      where: { id: companyId },
+    });
+    if (!company) {
+      return this.platform.getLlmConfig();
+    }
+    // O‘chirgich o‘z kalitidan ham ustun: super admin qarori.
+    if (company.aiEnabled === false) {
+      throw new AiDisabledException();
+    }
+
+    const source = normalizeAiKeySource(company.aiKeySource);
+    if (source !== 'own') {
+      return this.platform.getLlmConfig();
+    }
+
+    const own = buildOwnLlmConfig(this.openFields(company));
+    if (own) return own;
+
+    throw new ServiceUnavailableException(
+      'O‘z AI kalitingiz tanlangan, lekin kalit kiritilmagan yoki ochilmaydi. Sozlamalar → AI yordamchi.',
+    );
+  }
+
+  /** Chegara va o‘chirgich uchun korxona holati (kalitlar o‘qilmaydi). */
+  async control(companyId: string): Promise<CompanyAiControl> {
+    const row = await this.companyRepo.findOne({
+      where: { id: companyId },
+      select: [
+        'id',
+        'aiKeySource',
+        'aiEnabled',
+        'aiMonthlyUsd',
+        'aiRoleLimits',
+      ],
+    });
+    const monthly = row?.aiMonthlyUsd != null ? Number(row.aiMonthlyUsd) : null;
+    return {
+      enabled: row?.aiEnabled !== false,
+      ownKey: normalizeAiKeySource(row?.aiKeySource) === 'own',
+      monthlyUsd: monthly != null && Number.isFinite(monthly) ? monthly : null,
+      roleLimits: resolveAiRoleLimits(row?.aiRoleLimits),
+    };
+  }
+
+  /** Rahbar: rol bo‘yicha kunlik chegaralar (amaldagi + default). */
+  async getRoleLimits(): Promise<{
+    roles: Array<{ role: AiLimitedRole; limit: number; defaultLimit: number }>;
+  }> {
+    const company = await this.requireCompany();
+    const resolved = resolveAiRoleLimits(company.aiRoleLimits);
+    return {
+      roles: AI_LIMITED_ROLES.map((role) => ({
+        role,
+        limit: resolved[role],
+        defaultLimit: DEFAULT_AI_ROLE_LIMITS[role],
+      })),
+    };
+  }
+
+  async updateRoleLimits(limits: Record<string, number>) {
+    const company = await this.requireCompany();
+    company.aiRoleLimits = sanitizeAiRoleLimits({
+      ...resolveAiRoleLimits(company.aiRoleLimits),
+      ...limits,
+    });
+    await this.companyRepo.save(company);
+    return this.getRoleLimits();
+  }
+
+  private async toView(company: Company): Promise<CompanyAiSettingsView> {
+    const fields = this.openFields(company);
+    const platform = await this.platform.getLlmConfig();
+    return {
+      keySource: normalizeAiKeySource(company.aiKeySource),
+      llmProvider: normalizeCompanyLlmProvider(company.aiLlmProvider),
+      geminiApiKeyConfigured: Boolean(fields.geminiApiKey),
+      geminiApiKeyHint: this.mask(fields.geminiApiKey),
+      geminiModel:
+        company.aiGeminiModel?.trim() || DEFAULT_COMPANY_GEMINI_MODEL,
+      anthropicApiKeyConfigured: Boolean(fields.anthropicApiKey),
+      anthropicApiKeyHint: this.mask(fields.anthropicApiKey),
+      anthropicModel:
+        company.aiAnthropicModel?.trim() || DEFAULT_ANTHROPIC_MODEL,
+      deepinfraApiKeyConfigured: Boolean(fields.deepinfraApiKey),
+      deepinfraApiKeyHint: this.mask(fields.deepinfraApiKey),
+      deepinfraModel:
+        company.aiDeepinfraModel?.trim() || DEFAULT_DEEPINFRA_MODEL,
+      ownReady: companyOwnKeyReady(fields),
+      platformReady: Boolean(platform),
+    };
+  }
+
+  private openFields(company: Company) {
+    return {
+      aiKeySource: company.aiKeySource,
+      aiLlmProvider: company.aiLlmProvider,
+      geminiApiKey: this.open(company.aiGeminiApiKey),
+      geminiModel: company.aiGeminiModel,
+      anthropicApiKey: this.open(company.aiAnthropicApiKey),
+      anthropicModel: company.aiAnthropicModel,
+      deepinfraApiKey: this.open(company.aiDeepinfraApiKey),
+      deepinfraModel: company.aiDeepinfraModel,
+    };
+  }
+
+  private async requireCompany(): Promise<Company> {
+    const companyId = this.tenantService.requireCompanyId();
+    const company = await this.companyRepo.findOne({
+      where: { id: companyId },
+    });
+    if (!company) {
+      throw new NotFoundException('Korxona topilmadi');
+    }
+    return company;
+  }
+
+  private keysSecret(): string {
+    return (
+      this.config.get<string>('AI_KEYS_SECRET')?.trim() ||
+      getJwtSecret(this.config)
+    );
+  }
+
+  private seal(value: string): string {
+    return sealSecret(value, this.keysSecret());
+  }
+
+  private open(value: string | null | undefined): string | null {
+    return openSecret(value?.trim(), this.keysSecret())?.trim() || null;
+  }
+
+  private mask(key: string | null): string | null {
+    if (!key) return null;
+    if (key.length <= 8) return '••••••••';
+    return `${'•'.repeat(Math.min(12, key.length - 4))}${key.slice(-4)}`;
+  }
+}

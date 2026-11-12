@@ -11,6 +11,7 @@ describe('AssistantToolPlannerService', () => {
     model: 'gemini-3.6-flash',
     geminiKey: 'key',
     geminiModel: 'gemini-3.6-flash',
+    keySource: 'platform' as const,
   };
   const service = new AssistantToolPlannerService(llm as never);
 
