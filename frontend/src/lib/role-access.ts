@@ -58,7 +58,6 @@ import {
   Lightbulb,
   Map as MapIcon,
   Undo2,
-  UserX,
 } from 'lucide-react';
 import type { UserRole } from '@/stores/auth-store';
 
@@ -558,93 +557,20 @@ function auditNavGroup(): NavGroup {
 }
 
 /**
- * Operatsiya: pipeline (qabul → sex → tayyor → ombor → logistika).
- * Rolga qarab faqat ruxsat etilgan bandlar.
+ * «Sex» — gilam SEX ichida, oqim tartibida: qabul → qaytganlar → yuvish →
+ * qadoqlash → ombor → sexdan berish. Ilgari «Ish jarayoni» (yuvish,
+ * qadoqlash, ombor) va «Logistika» (qabul, qaytgan, berish) orasida
+ * bo'lingan edi — sexdagi odam o'z ishini ikki menyudan izlardi. Guruh
+ * HUQUQ bo'yicha quriladi: bo'sh bo'lsa chizilmaydi.
  */
-function operationsNavGroup(
-  role: UserRole,
-  perms?: ActionPermissions,
-  allowedActions?: AllowedActions,
-): NavGroup {
-  const children: NavItem[] = [];
-
-  // Yuvish / Qadoqlash — ofis menyusida. Yuvuvchi/qadoqlovchi ularni
-  // asosiy band sifatida ko‘radi (yuqorida), shu yerda takrorlanmasin.
-  if (role !== 'washer' && role !== 'packager') {
-    if (canAccessWorkshopDepartment(role, 'wash')) {
-      children.push({
-        to: '/workshop/wash',
-        labelKey: 'nav.workshopWash',
-        icon: Wind,
-      });
-    }
-    if (canAccessWorkshopDepartment(role, 'pack')) {
-      children.push({
-        to: '/workshop/pack',
-        labelKey: 'nav.workshopPack',
-        icon: LayoutGrid,
-      });
-    }
-  }
-  if (canAccessWarehouse(role, allowedActions, perms)) {
-    children.push({
-      to: '/warehouse',
-      labelKey: 'nav.warehouse',
-      icon: Archive,
-      badgeKey: 'warehouse',
-    });
-  }
-  return {
-    labelKey: 'nav.operations',
-    icon: Activity,
-    children,
-  };
-}
-
-/**
- * «Logistika» — gilam sex bilan mijoz orasida: haydovchilar, xarita, sex
- * darvozalari (tayyor, berish, qabul, qaytgan), bajarilmagan ishlar, mashinalar.
- * «Ish jarayoni» esa gilam sex ichida. Guruh huquq bo'yicha quriladi: qabul
- * huquqi bor yuvuvchida taxtalarsiz ham chiqadi.
- */
-function logisticsNavGroup(
+function workshopNavGroup(
   role: UserRole,
   flags?: NavFlags,
   perms?: ActionPermissions,
   allowedActions?: AllowedActions,
 ): NavGroup[] {
-  const boards = canAccessOperationsBoards(role);
-  const intake = canAccessIntake(role, perms, allowedActions);
   const children: NavItem[] = [];
-  if (boards) {
-    children.push({
-      to: '/operations/logistics',
-      labelKey: 'nav.logisticsDrivers',
-      icon: Users,
-      excludeActivePaths: ['/operations/logistics/map'],
-    });
-    if (flags?.logisticsMap === true) {
-      children.push({ to: '/operations/logistics/map', labelKey: 'nav.logisticsMap', icon: MapIcon });
-    }
-  }
-  // Gilamning sex bilan yo'l orasidagi darvozalari, oqim tartibida.
-  if (canAccessReadyOrders(role)) {
-    children.push({
-      to: '/ready-orders',
-      labelKey: 'nav.readyOrders',
-      icon: PackageCheck,
-      badgeKey: 'ready',
-    });
-  }
-  if (canAccessDispatch(role, perms, allowedActions)) {
-    children.push({
-      to: '/dispatch',
-      labelKey: 'nav.dispatch',
-      icon: PackageOpen,
-      badgeKey: 'dispatch',
-    });
-  }
-  if (intake) {
+  if (canAccessIntake(role, perms, allowedActions)) {
     children.push({ to: '/intake', labelKey: 'nav.intake', icon: Inbox, badgeKey: 'intake' });
     if (flags?.logisticsPages === true) {
       children.push({
@@ -655,13 +581,66 @@ function logisticsNavGroup(
       });
     }
   }
-  if (boards && flags?.logisticsPages === true) {
+  // Yuvish / Qadoqlash — yuvuvchi/qadoqlovchi ularni asosiy band sifatida
+  // ko‘radi (yuqorida), shu yerda takrorlanmasin.
+  if (role !== 'washer' && role !== 'packager') {
+    if (canAccessWorkshopDepartment(role, 'wash')) {
+      children.push({ to: '/workshop/wash', labelKey: 'nav.workshopWash', icon: Wind });
+    }
+    if (canAccessWorkshopDepartment(role, 'pack')) {
+      children.push({ to: '/workshop/pack', labelKey: 'nav.workshopPack', icon: LayoutGrid });
+    }
+  }
+  if (canAccessWarehouse(role, allowedActions, perms)) {
     children.push({
-      to: '/failed-visits',
-      labelKey: 'nav.failedVisits',
-      icon: UserX,
-      badgeKey: 'failedVisits',
+      to: '/warehouse',
+      labelKey: 'nav.warehouse',
+      icon: Archive,
+      badgeKey: 'warehouse',
     });
+  }
+  if (canAccessDispatch(role, perms, allowedActions)) {
+    children.push({
+      to: '/dispatch',
+      labelKey: 'nav.dispatch',
+      icon: PackageOpen,
+      badgeKey: 'dispatch',
+    });
+  }
+  if (children.length === 0) return [];
+  return [{ labelKey: 'nav.operations', icon: Activity, children }];
+}
+
+/**
+ * «Logistika» — gilam sex bilan mijoz ORASIDA: tayyor buyurtmalar
+ * (yetkazishni rejalashtirish), haydovchilar taxtasi (muammolar, shu jumladan
+ * bajarilmagan ishlar ham shu yerda), BITTA xarita va mashinalar.
+ */
+function logisticsNavGroup(
+  role: UserRole,
+  flags?: NavFlags,
+): NavGroup[] {
+  const boards = canAccessOperationsBoards(role);
+  const children: NavItem[] = [];
+  if (canAccessReadyOrders(role)) {
+    children.push({
+      to: '/ready-orders',
+      labelKey: 'nav.readyOrders',
+      icon: PackageCheck,
+      badgeKey: 'ready',
+    });
+  }
+  if (boards) {
+    children.push({
+      to: '/operations/logistics',
+      labelKey: 'nav.logisticsDrivers',
+      icon: Users,
+      excludeActivePaths: ['/operations/logistics/map'],
+      ...(flags?.logisticsPages === true ? { badgeKey: 'failedVisits' as const } : {}),
+    });
+    if (flags?.logisticsMap === true) {
+      children.push({ to: '/operations/logistics/map', labelKey: 'nav.logisticsMap', icon: MapIcon });
+    }
   }
   // Mashinalar va GPS trackerlar — hozircha faqat web'da (mobil bayroq uzatmaydi).
   if (boards && flags?.vehicles === true) {
@@ -1015,10 +994,8 @@ export function getNavItems(
 
     // Pipeline: sozlamada sex/ombor huquqi bor xodim (yuvuvchi/qadoqlovchi
     // bo‘limi yuqorida alohida — bu yerda qabul/ombor/tayyor).
-    if (canAccessWarehouse(fieldRole, allowedActions, perms)) {
-      items.push(operationsNavGroup(fieldRole, perms, allowedActions));
-    }
-    items.push(...logisticsNavGroup(fieldRole, flags, perms, allowedActions));
+    items.push(...workshopNavGroup(fieldRole, flags, perms, allowedActions));
+    items.push(...logisticsNavGroup(fieldRole, flags));
 
     items.push(
       {
@@ -1057,8 +1034,8 @@ export function getNavItems(
       { to: '/orders/new', labelKey: 'nav.newOrder', icon: Phone },
       ...withOrderRequests(role, flags),
       callsNavGroup(),
-      operationsNavGroup(role, perms, allowedActions),
-      ...logisticsNavGroup(role, flags, perms, allowedActions),
+      ...workshopNavGroup(role, flags, perms, allowedActions),
+      ...logisticsNavGroup(role, flags),
       { to: '/customers', labelKey: 'nav.customers', icon: Users },
       ...withAttendance(flags),
       ...withLosses(role, perms, allowedActions),
@@ -1087,8 +1064,8 @@ export function getNavItems(
         : []),
       ...withOrderRequests(role, flags),
       callsNavGroup(),
-      operationsNavGroup(role, perms, allowedActions),
-      ...logisticsNavGroup(role, flags, perms, allowedActions),
+      ...workshopNavGroup(role, flags, perms, allowedActions),
+      ...logisticsNavGroup(role, flags),
       reportsNavGroup(false),
       { to: '/customers', labelKey: 'nav.customers', icon: Users },
       ...withAttendance(flags),
@@ -1132,8 +1109,8 @@ export function getNavItems(
     { to: '/orders/new', labelKey: 'nav.newOrder', icon: Phone },
     ...withOrderRequests(role, flags),
     callsNavGroup(),
-    operationsNavGroup('company_admin', perms, allowedActions),
-    ...logisticsNavGroup('company_admin', flags, perms, allowedActions),
+    ...workshopNavGroup('company_admin', flags, perms, allowedActions),
+    ...logisticsNavGroup('company_admin', flags),
   ];
 
   if (canAccessFinance(role)) {

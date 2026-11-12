@@ -1195,7 +1195,7 @@ export class OrderIntakeService {
 
   /**
    * «Bajarilmadi»: haydovchi borgan, mijoz topilmagan. Buyurtma qaytadi va
-   * Logistikadagi «Bajarilmagan ishlar» da turadi; yangi vaqt kelishilgach yoki
+   * «Haydovchilar» taxtasidagi muammolar ro'yxatida turadi; yangi vaqt kelishilgach yoki
    * dispetcher biriktirgach yana ishga kiradi. Qo'ng'iroqlar navbatiga
    * yozilmaydi: u yerda oddiy qatorlar orasida yo'qolardi. Haq yozilmaydi: ish haqi faqat
    * bajarilgan olib kelishga (rahbar qarori — pullansa soxta «Bajarilmadi»

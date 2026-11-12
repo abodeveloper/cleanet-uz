@@ -1,12 +1,11 @@
 import { useMemo, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Archive,
   BarChart3,
   Car,
   CircleParking,
   List,
-  Map as MapIcon,
   MapPinned,
   Navigation,
   Plus,
@@ -15,8 +14,6 @@ import {
 } from 'lucide-react';
 import {
   matchesVehicleFilter,
-  useDriversLive,
-  useVehicleZones,
   useVehicles,
   vehicleStatus,
   type VehicleFilter,
@@ -31,9 +28,7 @@ import {
   segmentTabsTrigger,
 } from '@/components/common';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { FleetMap } from '@/components/vehicles/FleetMap';
 import { VehicleActionDialogs, type VehicleAction } from '@/components/vehicles/VehicleActionDialogs';
 import { VehicleArchiveDialog } from '@/components/vehicles/VehicleArchiveDialog';
 import { VehicleReportView } from '@/components/vehicles/VehicleReportView';
@@ -47,7 +42,7 @@ import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth-store';
 import { useTranslation } from '@/i18n';
 
-type View = 'list' | 'map' | 'report';
+type View = 'list' | 'report';
 
 /** Toshkent biznes kuni — `YYYY-MM-DD`. */
 function todayKey() {
@@ -57,7 +52,9 @@ function todayKey() {
 /**
  * «Mashinalar» — tizimning boshqa ro'yxatlari kabi: sarlavha va amallar,
  * ko'rsatkich kartalari (bosilsa filtr), ostida uch bo'lim — «Ro'yxat»
- * (JADVAL, odatiy), «Xaritada» va «Hisobot». Mashina qatori bosilsa uning
+ * (JADVAL, odatiy) va «Hisobot». Alohida «Xaritada» bo'limi YO'Q: xarita
+ * tizimda BITTA — «Logistika → Xarita» (mashinalar, haydovchilar va
+ * buyurtmalar birga); eski `?view=map` o'sha yerga yo'naltiriladi. Mashina qatori bosilsa uning
  * ALOHIDA sahifasi ochiladi (`/vehicles/:id`). Qo'shish, tahrir, tracker,
  * haydovchi, qoidalar va arxiv — dialog oynalarda.
  *
@@ -74,12 +71,10 @@ export function VehiclesPage() {
   const allowedActions = useCompanyAllowedActions();
   const canEdit = canManageVehicles(role, perms, allowedActions);
   const { data: vehicles = [], isLoading, dataUpdatedAt: now } = useVehicles(true);
-  const { data: live } = useDriversLive();
-  const { data: zones } = useVehicleZones();
 
-  const view: View = pathname.endsWith('/report') ? 'report' : params.get('view') === 'map' ? 'map' : 'list';
-  const setView = (v: View) =>
-    v === 'report' ? navigate('/vehicles/report') : navigate(v === 'map' ? '/vehicles?view=map' : '/vehicles');
+  const legacyMap = params.get('view') === 'map';
+  const view: View = pathname.endsWith('/report') ? 'report' : 'list';
+  const setView = (v: View) => navigate(v === 'report' ? '/vehicles/report' : '/vehicles');
 
   const [filter, setFilter] = useState<VehicleFilter>('all');
   const [query, setQuery] = useState('');
@@ -98,6 +93,8 @@ export function VehiclesPage() {
     setFilter((cur) => (cur === f ? 'all' : f));
     if (view === 'report') setView('list');
   };
+
+  if (legacyMap) return <Navigate to="/operations/logistics/map" replace />;
 
   return (
     <div className="space-y-4">
@@ -160,10 +157,6 @@ export function VehiclesPage() {
               <List className="size-4 shrink-0 opacity-70" />
               {t('vehicles.tabs.list')}
             </TabsTrigger>
-            <TabsTrigger value="map" className={segmentTabsTrigger}>
-              <MapIcon className="size-4 shrink-0 opacity-70" />
-              {t('vehicles.tabs.map')}
-            </TabsTrigger>
             <TabsTrigger value="report" className={segmentTabsTrigger}>
               <BarChart3 className="size-4 shrink-0 opacity-70" />
               {t('vehicles.tabs.report')}
@@ -195,23 +188,6 @@ export function VehiclesPage() {
         />
       ) : isLoading ? (
         <LoadingState />
-      ) : view === 'map' ? (
-        <Card className="h-[60vh] p-1.5 shadow-[var(--shadow-card)] lg:h-[calc(100dvh-22rem)] lg:min-h-[480px]">
-          {/* Xarita kartaning ICHIDA, oq hoshiya bilan — sahifa fonidan ajralib tursin. */}
-          <div className="h-full overflow-hidden rounded-lg ring-1 ring-border/70">
-            <FleetMap
-              vehicles={vehicles.filter((v) => matchesVehicleFilter(filter, statuses.get(v.id)!))}
-              selectedId={null}
-              route={[]}
-              routeKey={null}
-              workshop={live?.company.location ?? null}
-              zones={zones?.zones}
-              now={now}
-              onSelect={open}
-              liveUpdatedAt={now}
-            />
-          </div>
-        </Card>
       ) : (
         <>
           <ListToolbar search={query} onSearchChange={setQuery} searchPlaceholder={t('vehicles.search')} />

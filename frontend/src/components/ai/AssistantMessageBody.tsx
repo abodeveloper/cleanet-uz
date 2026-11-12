@@ -32,7 +32,6 @@ const HREF_NAV_KEY: Record<string, string> = {
   '/tasks/plan': 'nav.driverPlan',
   '/intake': 'nav.intake',
   '/returned-orders': 'nav.returnedOrders',
-  '/failed-visits': 'nav.failedVisits',
   '/ready-orders': 'nav.readyOrders',
   '/dispatch': 'nav.dispatch',
   '/warehouse': 'nav.warehouse',

@@ -1769,7 +1769,7 @@ export const uzLatn = {
     reportsFinance: 'Foyda va zarar',
     reportsCashFlow: 'Pul harakati',
     closedDays: 'Yopilgan kunlar',
-    operations: 'Ish jarayoni',
+    operations: 'Sex',
     operationsLogistics: 'Logistika',
     logisticsDrivers: "Haydovchilar",
     logisticsMap: "Xarita",
@@ -1795,9 +1795,8 @@ export const uzLatn = {
     },
     logistics: {
       failedVisits: {
-        title: "Bajarilmagan ishlar",
-        description: "Mijoz topilmagan olib kelishlar. Har biri hal bo'lguncha shu yerda turadi.",
-        empty: "Bajarilmagan ish yo'q.",
+        tileTitle: "#{{n}} · {{customer}} — mijoz topilmadi",
+        callCustomer: "Mijozga qo'ng'iroq",
         who: "Bordi: {{driver}} · {{time}}",
         newTime: "Yangi vaqt",
         assign: "Haydovchiga berish",

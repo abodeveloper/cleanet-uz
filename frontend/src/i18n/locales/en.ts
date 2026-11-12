@@ -1771,7 +1771,7 @@ export const en: TranslationSchema = {
     reportsFinance: 'Finance (P&L)',
     reportsCashFlow: 'Cash flow',
     closedDays: 'Closed days',
-    operations: 'Operations',
+    operations: 'Workshop',
     operationsLogistics: 'Logistics',
     logisticsDrivers: "Drivers",
     logisticsMap: "Map",
@@ -1797,9 +1797,8 @@ export const en: TranslationSchema = {
     },
     logistics: {
       failedVisits: {
-        title: "Failed visits",
-        description: "Pickups where the customer wasn't reached. Each stays here until resolved.",
-        empty: "No failed visits.",
+        tileTitle: "#{{n}} · {{customer}} — customer not found",
+        callCustomer: "Call customer",
         who: "Went: {{driver}} · {{time}}",
         newTime: "New time",
         assign: "Assign driver",

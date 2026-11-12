@@ -1771,7 +1771,7 @@ export const ru: TranslationSchema = {
     reportsFinance: 'Финансы (P&L)',
     reportsCashFlow: 'Движение денег',
     closedDays: 'Закрытые дни',
-    operations: 'Операции',
+    operations: 'Цех',
     operationsLogistics: 'Логистика',
     logisticsDrivers: "Водители",
     logisticsMap: "Карта",
@@ -1797,9 +1797,8 @@ export const ru: TranslationSchema = {
     },
     logistics: {
       failedVisits: {
-        title: "Невыполненные выезды",
-        description: "Заборы, где клиента не застали. Каждый остаётся здесь, пока вопрос не решён.",
-        empty: "Невыполненных выездов нет.",
+        tileTitle: "#{{n}} · {{customer}} — клиент не найден",
+        callCustomer: "Позвонить клиенту",
         who: "Ездил: {{driver}} · {{time}}",
         newTime: "Новое время",
         assign: "Назначить водителю",

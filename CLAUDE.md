@@ -2587,11 +2587,17 @@ poygasi edi, xabar BARCHA haydovchilarga ketardi, yetkazish navbati esa jim.
   faqat u ishni tugatganda qaytadi (foydalanuvchi bilan kelishilgan).
   Haydovchi ishidagi «bugun» (bajargani, «mashina to'la», reys navbati,
   yopilgan safar) 04:00 dan — `routeDayKey` / `dutyDayStart`.
-- **Menyu: «Ish jarayoni» — gilam SEX ichida, «Logistika» — gilam sex bilan mijoz orasida**
-  (2026-11-02, foydalanuvchi bilan kelishilgan). «Ish jarayoni»: Yuvish, Qadoqlash, Ombor.
-  «Logistika» (`logisticsNavGroup`, huquq bo'yicha quriladi — qabul huquqi bor yuvuvchida ham
-  guruh chiqadi): Haydovchilar, Xarita, Tayyor buyurtmalar, Sexdan berish, Sexga qabul,
-  Qaytgan buyurtmalar, Bajarilmagan ishlar, Mashinalar. Har biri alohida sahifa, «Haydovchilar»
+- **Menyu: «Sex» — gilam SEX ichida, «Logistika» — gilam sex bilan mijoz orasida**
+  (2026-11-12, foydalanuvchi bilan kelishilgan — 2026-11-02 dagi bo'linishni ALMASHTIRADI:
+  qabul, qaytgan va sexdan berish «Logistika»da turib, sexdagi odam o'z ishini ikki menyudan
+  izlardi). «Sex» (`workshopNavGroup`, `nav.operations`; huquq bo'yicha, bo'sh bo'lsa
+  chizilmaydi): Sexga qabul → Qaytgan buyurtmalar → Yuvish → Qadoqlash → Ombor → Sexdan
+  berish. «Logistika» (`logisticsNavGroup`): Tayyor buyurtmalar → Haydovchilar → Xarita →
+  Mashinalar. Xarita BITTA — «Mashinalar» dagi «Xaritada» bo'limi olib tashlangan
+  (`/vehicles?view=map` → `/operations/logistics/map`). «Bajarilmagan ishlar» sahifasi YO'Q —
+  taxtadagi «Muammolar» ro'yxatining TEPASIDA (`FailedVisitTile`), son «Haydovchilar»
+  bandida; `/failed-visits` taxtaga yo'naltiradi. Guard: `lib/logistics-menu.spec.ts`. Har sahifa
+  alohida, «Haydovchilar»
   ichiga tiqilmaydi. **Qabul sahifalari gilam QAYERDAN kelgani bilan ajraladi, taqdiri bilan EMAS** (taqdirni qabul
   qiluvchi o'zgartira oladi, unda buyurtma sahifadan sahifaga sakrardi). «Sexga qabul» — birinchi
   marta kelgan (`intent=inbound`, `NEW_INTAKE_SQL`, tablar: Yangi olib kelindi, Mijoz kutilmoqda).
@@ -2609,8 +2615,9 @@ poygasi edi, xabar BARCHA haydovchilarga ketardi, yetkazish navbati esa jim.
   to'silmaydi.
 - **«Bajarilmadi» — mijoz topilmadi** (`POST /orders/:id/visit-failed`,
   `failPickupVisit`, `VISIT_FAILED_REASONS`, `orders.visit_failed_at`): haydovchidan
-  olinadi va «Logistika → Bajarilmagan ishlar» sahifasiga tushadi (`/failed-visits`,
-  `FailedVisitsPage`, `FailedVisitsCard`, taxta javobida `failedVisits`, qizil son `ops-counts`; natija: yangi vaqt, biriktirish yoki bekor). Qo'ng'iroqlar
+  olinadi va «Logistika → Haydovchilar» taxtasidagi «Muammolar» ning tepasiga tushadi
+  (`FailedVisitTile`, taxta javobida `failedVisits`, qizil son `ops-counts` → «Haydovchilar»
+  bandi; natija: yangi vaqt, biriktirish yoki bekor). Qo'ng'iroqlar
   navbatiga YOZILMAYDI — oddiy qatorlar orasida yo'qolardi, buyurtmaga bog'lanmasdi
   (bot so'rovlaridagi rad etilgan xato). Navbatda TURMAYDI. Haq YOZILMAYDI (rahbar qarori: pullansa
   soxta «Bajarilmadi» ko'payadi), haydovchi tizimning «qaytargan» ro'yxatiga
@@ -5170,8 +5177,8 @@ qilinmaydi va oyna «serverda yoqilmagan» deydi.
   sahifalari kabi: `PageHeader` + «Mashina qo'shish» tugmasi, to'rtta
   `MetricCard` (Jami / Yuryapti / Turibdi / Diqqat kerak — bosilsa FILTR,
   xarita ham, ro'yxat ham; son va filtr bitta qoidadan —
-  `matchesVehicleFilter`), ostida uch bo'lim — «Ro'yxat | Xaritada |
-  Hisobot». **Ro'yxat — JADVAL** (`VehicleTable`: mashina, holat, kim
+  `matchesVehicleFilter`), ostida ikki bo'lim — «Ro'yxat | Hisobot» (xarita — «Logistika → Xarita»,
+  tizimda bitta). **Ro'yxat — JADVAL** (`VehicleTable`: mashina, holat, kim
   haydayapti, tracker; qator oxirida «⋯» — tahrirlash, tracker biriktirish,
   haydovchini almashtirish, arxivga). Holat va tracker — rangli NUQTA
   (`StatusDot`): jonli holat (harakatda, onlayn, signal kutilmoqda)
@@ -5192,7 +5199,7 @@ qilinmaydi va oyna «serverda yoqilmagan» deydi.
   ixtiyoriy qadam bo'lib qoladi. Tarixi (uch marta rad etilgan): xarita ichidagi modal; ro'yxat +
   alohida sahifa; xarita + o'ng panel (ro'yxat, mashina va forma bitta tor
   panelda) — «chalkash, hammasini bitta joyga tiqib qo'yibsan, jadval
-  bo'lishi kerak». Xaritani asosiy ko'rinishga QAYTARMA — u alohida tab.
+  bo'lishi kerak». Xaritani asosiy ko'rinishga QAYTARMA — u «Logistika → Xarita» da.
   ikkalasi ham rad etilgan. Holat matni BITTA joyda (`modules/driver-tracking/utils/vehicle-status.ts`:
   `text` — to'liq, `short` — ro'yxat), logistika xaritasi ham shuni
   ishlatadi. Menyu bandi faqat `NavFlags.vehicles === true` — web va mobil

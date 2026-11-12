@@ -1771,7 +1771,7 @@ export const uzCyrl: TranslationSchema = {
     reportsFinance: 'Фойда ва зарар',
     reportsCashFlow: 'Пул ҳаракати',
     closedDays: 'Ёпилган кунлар',
-    operations: 'Иш жараёни',
+    operations: 'Сех',
     operationsLogistics: 'Логистика',
     logisticsDrivers: "Ҳайдовчилар",
     logisticsMap: "Харита",
@@ -1797,9 +1797,8 @@ export const uzCyrl: TranslationSchema = {
     },
     logistics: {
       failedVisits: {
-        title: "Бажарилмаган ишлар",
-        description: "Мижоз топилмаган олиб келишлар. Ҳар бири ҳал бўлгунча шу ерда туради.",
-        empty: "Бажарилмаган иш йўқ.",
+        tileTitle: "#{{n}} · {{customer}} — мижоз топилмади",
+        callCustomer: "Мижозга қўнғироқ",
         who: "Борди: {{driver}} · {{time}}",
         newTime: "Янги вақт",
         assign: "Ҳайдовчига бериш",

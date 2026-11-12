@@ -14,7 +14,6 @@ import { TasksPage } from '@/pages/TasksPage';
 import { DriverPlanPage } from '@/pages/DriverPlanPage';
 import { ReadyOrdersPage } from '@/pages/ReadyOrdersPage';
 import { ReturnedOrdersPage } from '@/pages/ReturnedOrdersPage';
-import { FailedVisitsPage } from '@/pages/FailedVisitsPage';
 import { DispatchPage } from '@/pages/DispatchPage';
 import { IntakePage } from '@/pages/IntakePage';
 import { WarehousePage } from '@/pages/WarehousePage';
@@ -190,10 +189,8 @@ function AppRoutes() {
           path="returned-orders"
           element={<GuardedPage path="/returned-orders" element={<ReturnedOrdersPage />} />}
         />
-        <Route
-          path="failed-visits"
-          element={<GuardedPage path="/failed-visits" element={<FailedVisitsPage />} />}
-        />
+        {/* Bajarilmagan ishlar endi «Haydovchilar» taxtasidagi muammolar ro'yxatida. */}
+        <Route path="failed-visits" element={<Navigate to="/operations/logistics" replace />} />
         <Route
           path="intake"
           element={<GuardedPage path="/intake" element={<IntakePage />} />}

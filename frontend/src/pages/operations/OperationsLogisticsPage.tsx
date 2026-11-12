@@ -86,7 +86,8 @@ import {
   useSideIssue,
   useWhen,
 } from "./logistics/logistics-hooks";
-import { DriverAvatar, PhaseBadge, ToneDot } from "./logistics/logistics-ui";
+import { AttentionTile, DriverAvatar, PhaseBadge, ToneDot } from "./logistics/logistics-ui";
+import { FailedVisitTile } from "./logistics/FailedVisitTile";
 import { useManagerAccess } from '@/lib/use-manager-access';
 
 /**
@@ -326,8 +327,31 @@ function AttentionCard({
   const duration = useDuration();
   const [expanded, setExpanded] = useState(false);
   const items = deskAttention(report.attention);
+  // Bajarilmagan ishlar ham shu ro'yxatda, TEPADA: mijoz kutib qolgan.
+  const failed = report.failedVisits ?? [];
+  const rowsAll: ReactNode[] = [
+    ...failed.map((r) => (
+      <FailedVisitTile key={`failed-${r.order.id}`} row={r} onAssign={onAssign} />
+    )),
+    ...items.map((entry, i) =>
+      entry.type === "item" ? (
+        <AttentionRow
+          key={`${entry.item.kind}-${entry.item.orderId ?? entry.item.driverId ?? i}`}
+          item={entry.item}
+          report={report}
+          text={attentionText(entry.item, t, duration)}
+          onAssign={onAssign}
+          onOpenDriver={onOpenDriver}
+          onReject={onReject}
+        />
+      ) : (
+        <GroupRow key={`${entry.type}-${i}`} entry={entry} onOpenDriver={onOpenDriver} />
+      ),
+    ),
+  ];
+  const total = rowsAll.length;
 
-  if (items.length === 0) {
+  if (total === 0) {
     return (
       <Card className="flex items-center gap-3 px-4 py-4">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10">
@@ -343,41 +367,22 @@ function AttentionCard({
     );
   }
 
-  const visible = expanded ? items : items.slice(0, ATTENTION_VISIBLE);
+  const visible = expanded ? rowsAll : rowsAll.slice(0, ATTENTION_VISIBLE);
   return (
     <Card className="overflow-hidden">
       <SectionHeader
         icon={AlertTriangle}
         tone={
+          failed.length > 0 ||
           items.some((e) => e.type !== "item" || e.item.severity === "bad")
             ? "bad"
             : "warn"
         }
         title={t(`${D}.attention.heading`)}
-        count={items.length}
+        count={total}
       />
-      <ul className="space-y-2 bg-muted/40 p-3">
-        {visible.map((entry, i) =>
-          entry.type === "item" ? (
-            <AttentionRow
-              key={`${entry.item.kind}-${entry.item.orderId ?? entry.item.driverId ?? i}`}
-              item={entry.item}
-              report={report}
-              text={attentionText(entry.item, t, duration)}
-              onAssign={onAssign}
-              onOpenDriver={onOpenDriver}
-              onReject={onReject}
-            />
-          ) : (
-            <GroupRow
-              key={`${entry.type}-${i}`}
-              entry={entry}
-              onOpenDriver={onOpenDriver}
-            />
-          ),
-        )}
-      </ul>
-      {items.length > ATTENTION_VISIBLE ? (
+      <ul className="space-y-2 bg-muted/40 p-3">{visible}</ul>
+      {total > ATTENTION_VISIBLE ? (
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
@@ -386,7 +391,7 @@ function AttentionCard({
           {expanded
             ? t(`${D}.attention.less`)
             : t(`${D}.attention.more`, {
-                count: items.length - ATTENTION_VISIBLE,
+                count: total - ATTENTION_VISIBLE,
               })}
         </button>
       ) : null}
@@ -479,49 +484,6 @@ function AttentionRow({
         ) : null;
       })}
     </AttentionTile>
-  );
-}
-
-/**
- * Muammo kartasi — «Berilmagan» va haydovchi panelidagi buyurtma kartalari
- * bilan BIR uslub: chapda turi belgisi (qizil — jiddiy, sariq — ogohlantirish),
- * sarlavha va izoh, pastda chiziq ostida amallar.
- */
-function AttentionTile({
-  icon: Icon,
-  tone,
-  title,
-  detail,
-  children,
-}: {
-  icon: LucideIcon;
-  tone: "bad" | "warn";
-  title: string;
-  detail: string;
-  children: ReactNode;
-}) {
-  return (
-    <li className="rounded-xl border border-border bg-card p-3 transition-shadow hover:shadow-sm">
-      <div className="flex gap-3">
-        <span
-          className={cn(
-            "flex size-9 shrink-0 items-center justify-center rounded-lg",
-            tone === "bad"
-              ? "bg-red-500/10 text-red-600 dark:text-red-400"
-              : "bg-amber-500/10 text-amber-700 dark:text-amber-300",
-          )}
-        >
-          <Icon className="size-4" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold leading-snug">{title}</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">{detail}</p>
-        </div>
-      </div>
-      <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-border pt-3">
-        {children}
-      </div>
-    </li>
   );
 }
 

@@ -80,11 +80,6 @@ const PAGES: PageDef[] = [
     ],
   },
   {
-    href: '/failed-visits',
-    label: 'Bajarilmagan ishlar',
-    roles: ADMIN_OP,
-  },
-  {
     href: '/ready-orders',
     label: 'Tayyor buyurtmalar',
     roles: ADMIN_OP,
@@ -335,7 +330,7 @@ const PREFIX_TO_HREF: Record<string, string> = {
   '/tasks': '/tasks',
   '/intake': '/intake',
   '/returned-orders': '/returned-orders',
-  '/failed-visits': '/failed-visits',
+  '/failed-visits': '/operations/logistics',
   '/ready-orders': '/ready-orders',
   '/dispatch': '/dispatch',
   '/warehouse': '/warehouse',
