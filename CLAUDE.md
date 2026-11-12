@@ -4948,7 +4948,7 @@ ilova o'rnatilmagan korxonada ham dispetcher haydovchini xaritada ko'rsin: o'sha
 da, navbat 30 s da `POST /driver-tracking/points` ga `source: 'web'` bilan (navbat
 ≤ 200, internet yo'q bo'lsa qoladi). Ruxsat berilmasa jim. Fon kuzatuvi EMAS — sahifa
 yopilsa yoki ekran o'chsa to'xtaydi, shuning uchun nuqta manbasi yoziladi
-(`driver_location_points.source`, migratsiya `1793200000000`) va BRAUZER jimligi «signal
+(`driver_location_points.source`, migratsiya `1793210000000`) va BRAUZER jimligi «signal
 yo'q» bermaydi (`lastSeenSource !== 'web'`, `logistics-rules.ts`) — u nosozlik emas.
 Guard: `utils/web-track.spec.ts`, `operations/logistics-rules.spec.ts`.
 
