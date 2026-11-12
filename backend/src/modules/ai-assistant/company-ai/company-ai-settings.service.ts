@@ -11,6 +11,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Company } from '../../../entities/company.entity';
 import { TenantService } from '../../../common/services/tenant.service';
+import { DomainAuditService } from '../../../common/services/domain-audit.service';
+import {
+  DomainAuditAction,
+  DomainAuditEntityType,
+} from '../../../common/enums';
+import { diffFields, hasChanges } from '../../../common/utils/field-diff.util';
 import { openSecret, sealSecret } from '../../../common/utils/secret-box.util';
 import { getJwtSecret } from '../../../config/jwt.config';
 import { PlatformSettingsService } from '../../platform-settings/platform-settings.service';
@@ -92,6 +98,7 @@ export class CompanyAiSettingsService {
     private readonly tenantService: TenantService,
     private readonly platform: PlatformSettingsService,
     private readonly config: ConfigService,
+    private readonly domainAudit: DomainAuditService,
   ) {}
 
   async getSettings(): Promise<CompanyAiSettingsView> {
@@ -239,11 +246,25 @@ export class CompanyAiSettingsService {
 
   async updateRoleLimits(limits: Record<string, number>) {
     const company = await this.requireCompany();
+    const before = { aiRoleLimits: resolveAiRoleLimits(company.aiRoleLimits) };
     company.aiRoleLimits = sanitizeAiRoleLimits({
-      ...resolveAiRoleLimits(company.aiRoleLimits),
+      ...before.aiRoleLimits,
       ...limits,
     });
     await this.companyRepo.save(company);
+    // Kimga AI berilgani — korxona sozlamasi, nazorat jurnaliga tushadi.
+    const after = { aiRoleLimits: resolveAiRoleLimits(company.aiRoleLimits) };
+    const changes = diffFields(before, after);
+    if (hasChanges(changes)) {
+      await this.domainAudit.record({
+        entityType: DomainAuditEntityType.COMPANY,
+        entityId: company.id,
+        action: DomainAuditAction.UPDATE,
+        note: 'ai_role_limits',
+        snapshot: { before, after, changes },
+        companyId: company.id,
+      });
+    }
     return this.getRoleLimits();
   }
 

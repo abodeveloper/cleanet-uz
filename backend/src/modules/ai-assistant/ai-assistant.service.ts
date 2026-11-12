@@ -367,6 +367,11 @@ ${dto.message.trim()}
       };
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'AI xatosi';
+      // Javob yiqildi, lekin reja/chuqurlashtirish chaqiruvlari pul sarflagan:
+      // savol sanalmaydi (xodim javob olmadi), sarf esa oylik hisobga yoziladi.
+      await this.usage
+        .recordSide(user, config.model, currentLlmUsage())
+        .catch(() => undefined);
       await this.logs.logAsk({
         user,
         message: dto.message,
@@ -455,6 +460,9 @@ ${dto.message.trim()}
       base64: file.buffer.toString('base64'),
       localeHint: this.transcribeLocaleHint(locale),
     });
+
+    // Ovoz Gemini'da Cleanet kaliti bilan — puli korxona oylik hisobiga.
+    await this.usage.recordSide(user, result.model, result.usage);
 
     return { text: result.text, model: result.model };
   }

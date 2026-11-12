@@ -10024,6 +10024,7 @@ export const uzLatn = {
   },
   platformAudit: {
     notes: {
+      ai_role_limits: 'AI savol chegaralari o‘zgardi',
       create: 'Korxona ochildi',
       delete: 'Korxona o‘chirildi',
       archive: 'Arxivlandi',
@@ -10366,6 +10367,9 @@ export const uzLatn = {
         billingNote: 'Platforma izohi',
         actionPermissions: 'Amal huquqlari',
         fieldRules: 'Maydon qoidalari',
+        aiEnabled: 'AI yordamchi yoqiqmi',
+        aiMonthlyUsd: 'Oylik AI hisobi ($)',
+        aiRoleLimits: 'AI: lavozim bo‘yicha kunlik savollar',
         waiverMaxAmount: 'Maksimal kechish summasi',
         waiverCommentThreshold: 'Izohsiz kechish chegarasi',
         orderHistoryRetentionDays: 'Buyurtma tarixi saqlash (kun)',

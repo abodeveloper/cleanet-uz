@@ -185,6 +185,11 @@ export class BusinessWeeklyBriefService {
       return null;
     }
     if (!config) return null;
+    // Oylik AI hisobi tugagan — shablon (hisob xodimlarni to‘xtatgan, tizim
+    // undan ortiq sarflamasin).
+    if (await this.usage.budgetExhausted(companyId).catch(() => false)) {
+      return null;
+    }
     try {
       const result = await this.llm.generateText({
         llm: config,

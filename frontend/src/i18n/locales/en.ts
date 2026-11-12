@@ -9958,6 +9958,7 @@ export const en: TranslationSchema = {
   },
   platformAudit: {
     notes: {
+      ai_role_limits: 'AI question limits changed',
       create: 'Company created',
       delete: 'Company deleted',
       archive: 'Archived',
@@ -10295,6 +10296,9 @@ export const en: TranslationSchema = {
         billingNote: 'Platform note',
         actionPermissions: 'Action permissions',
         fieldRules: 'Field rules',
+        aiEnabled: 'AI assistant on',
+        aiMonthlyUsd: 'Monthly AI allowance ($)',
+        aiRoleLimits: 'AI: daily questions by role',
         waiverMaxAmount: 'Max waiver amount',
         waiverCommentThreshold: 'Waiver comment threshold',
         orderHistoryRetentionDays: 'Order history retention (days)',

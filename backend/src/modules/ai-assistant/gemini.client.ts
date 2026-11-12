@@ -373,7 +373,7 @@ export class GeminiClient {
             `Gemini STT: "${preferred}" ishlamadi, ishlagan: "${model}"`,
           );
         }
-        return { text: attempt.text, model, tried, usage: null };
+        return { text: attempt.text, model, tried, usage: attempt.usage };
       }
       const short = `${model}: ${attempt.status} ${this.shortMsg(attempt.message)}`;
       errors.push(short);
@@ -397,7 +397,8 @@ export class GeminiClient {
     base64: string;
     prompt: string;
   }): Promise<
-    { ok: true; text: string } | { ok: false; status: number; message: string }
+    | { ok: true; text: string; usage: LlmUsage | null }
+    | { ok: false; status: number; message: string }
   > {
     const model = encodeURIComponent(input.model);
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(input.apiKey)}`;
@@ -461,7 +462,7 @@ export class GeminiClient {
       .trim();
 
     // Bo‘sh audio — muvaffaqiyat (bo‘sh matn), model xatosi emas.
-    return { ok: true, text };
+    return { ok: true, text, usage: this.usageOf(raw?.usageMetadata) };
   }
 
   private async tryGenerate(

@@ -153,6 +153,26 @@ export class AiUsageService {
     }
   }
 
+  /**
+   * Shu oydagi hisob tugaganmi — tizim chaqiruvlari (haftalik xulosa) uchun:
+   * tugagan bo‘lsa model chaqirilmaydi, xulosa shablon bilan ketadi.
+   */
+  async budgetExhausted(companyId: string): Promise<boolean> {
+    const [{ limits }, control] = await Promise.all([
+      this.platform.getAiLimits(),
+      this.companyAi.control(companyId),
+    ]);
+    const monthlyUsd = this.monthlyUsdFor(limits, control);
+    if (!(monthlyUsd > 0)) return false;
+    const month = businessDateKey(new Date()).slice(0, 7);
+    const [row] = await this.repo.query<Array<{ usd: number }>>(
+      `SELECT COALESCE(SUM(cost_usd), 0)::float AS usd FROM ai_usage_days
+        WHERE company_id = $1 AND day >= ($2 || '-01')::date`,
+      [companyId, month],
+    );
+    return Number(row?.usd ?? 0) >= monthlyUsd;
+  }
+
   /** Narxni hisoblaydi (jurnal uchun ham qaytaradi) va kunlik qatorni oshiradi. */
   async record(
     user: AuthUser,
@@ -166,6 +186,19 @@ export class AiUsageService {
         : null;
     }
     return this.write(user.companyId, this.userId(user), 1, model, usage);
+  }
+
+  /**
+   * Savolning yordamchi chaqiruvi (ovozni matnga aylantirish): savol EMAS —
+   * savol matn yuborilganda sanaladi, ovoz faqat pul (oylik $) hisobiga.
+   */
+  async recordSide(
+    user: AuthUser,
+    model: string,
+    usage: LlmUsage | null,
+  ): Promise<void> {
+    if (!usage || !user.companyId) return;
+    await this.write(user.companyId, this.userId(user), 0, model, usage);
   }
 
   /**
@@ -338,7 +371,9 @@ export class AiUsageService {
       : null;
 
     const people = rows
-      .filter((r) => r.user_id !== AI_SYSTEM_USER_ID)
+      // Tizim qatori va savolsiz qatorlar (faqat ovoz yoki yiqilgan javob
+      // sarfi) — odamlar ro‘yxatida «0 ta» bo‘lib turmasin.
+      .filter((r) => r.user_id !== AI_SYSTEM_USER_ID && Number(r.month_q) > 0)
       .map((r) => ({
         userId: r.user_id,
         name: r.name,

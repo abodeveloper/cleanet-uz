@@ -129,7 +129,11 @@ sarfni ko'radi (`GET /ai/assistant/usage/company`, ulush va savollar — $
 emas), 80% va 100% da xabar (`ai_budget_warning` / `ai_budget_exhausted`,
 mavzu `subscription`, oyiga bir marta). Haftalik xulosa ham yoziladi
 (`recordSystem`, `questions = 0`, `user_id` = `AI_SYSTEM_USER_ID`) —
-savol emas, lekin pul. **AI o'chirgichi** — `companies.ai_enabled`, faqat
+savol emas, lekin pul; hisob tugagan oyda xulosa model chaqirmaydi
+(`budgetExhausted`). Ovoz (Gemini STT) va yiqilgan javobning reja
+chaqiruvlari ham — `recordSide` (`questions = 0`): savol emas, pul. Rahbar
+rol chegarasini o'zgartirsa — nazorat jurnali (`note: 'ai_role_limits'`).
+**AI o'chirgichi** — `companies.ai_enabled`, faqat
 super admin (korxona sahifasi → Obuna, `CompanyAiCard`; keyinroq AI alohida
 pullik bo'lishi uchun): o'chiq bo'lsa `resolveLlmConfig` `AI_DISABLED`
 (403) beradi — o'z kalitidan ham ustun; chat va ovoz rad etiladi, tugma

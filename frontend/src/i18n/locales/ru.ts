@@ -9965,6 +9965,7 @@ export const ru: TranslationSchema = {
   },
   platformAudit: {
     notes: {
+      ai_role_limits: 'Изменены AI-лимиты вопросов',
       create: 'Компания создана',
       delete: 'Компания удалена',
       archive: 'Архивирована',
@@ -10303,6 +10304,9 @@ export const ru: TranslationSchema = {
         billingNote: 'Заметка платформы',
         actionPermissions: 'Права на действия',
         fieldRules: 'Правила полей',
+        aiEnabled: 'AI-помощник включён',
+        aiMonthlyUsd: 'Месячный AI-лимит ($)',
+        aiRoleLimits: 'AI: вопросов в день по должностям',
         waiverMaxAmount: 'Максимальное списание',
         waiverCommentThreshold: 'Порог списания без комментария',
         orderHistoryRetentionDays: 'Хранение истории заказа (дней)',

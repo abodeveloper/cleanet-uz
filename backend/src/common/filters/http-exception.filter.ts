@@ -17,6 +17,11 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let message: string | string[] = 'Ichki server xatosi';
+    // Mashina o'qiydigan qo'shimcha maydonlar (`code` va unga tegishlilari:
+    // obuna bloki — `state`, `contacts`; davomat to'sig'i — `reason`; AI —
+    // `AI_LIMIT` / `AI_DISABLED`). Ilgari filtr ularni tashlab yuborardi va
+    // frontend `code` bo'yicha ochadigan oynalar hech qachon chiqmasdi.
+    let extra: Record<string, unknown> = {};
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
@@ -25,6 +30,14 @@ export class HttpExceptionFilter implements ExceptionFilter {
         message = res;
       } else if (typeof res === 'object' && res !== null && 'message' in res) {
         message = (res as { message: string | string[] }).message;
+        const body = res as Record<string, unknown>;
+        if (typeof body.code === 'string') {
+          const { statusCode: _s, message: _m, error: _e, ...rest } = body;
+          void _s;
+          void _m;
+          void _e;
+          extra = rest;
+        }
       }
       // Fayl hajmi chegarasi (multer) — inglizcha «File too large» o'rniga
       // nima qilish kerakligini aytadigan matn.
@@ -50,6 +63,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     }
 
     response.status(status).json({
+      ...extra,
       statusCode: status,
       message,
       timestamp: new Date().toISOString(),

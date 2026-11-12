@@ -1,3 +1,4 @@
+import { DomainAuditModule } from '../../common/services/domain-audit.module';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AiAssistantLog } from '../../entities/ai-assistant-log.entity';
@@ -58,6 +59,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
 
 @Module({
   imports: [
+    DomainAuditModule,
     PlatformSettingsModule,
     ReportsModule,
     OrdersModule,

@@ -9990,6 +9990,7 @@ export const uzCyrl: TranslationSchema = {
   },
   platformAudit: {
     notes: {
+      ai_role_limits: 'AI савол чегаралари ўзгарди',
       create: 'Корхона очилди',
       delete: 'Корхона ўчирилди',
       archive: 'Архивланди',
@@ -10330,6 +10331,9 @@ export const uzCyrl: TranslationSchema = {
         billingNote: 'Платформа изоҳи',
         actionPermissions: 'Амал ҳуқуқлари',
         fieldRules: 'Майдон қоидалари',
+        aiEnabled: 'AI ёрдамчи ёқиқми',
+        aiMonthlyUsd: 'Ойлик AI ҳисоби ($)',
+        aiRoleLimits: 'AI: лавозим бўйича кунлик саволлар',
         waiverMaxAmount: 'Максимал кечиш суммаси',
         waiverCommentThreshold: 'Изоҳсиз кечиш чегараси',
         orderHistoryRetentionDays: 'Буюртма тарихи сақлаш (кун)',
