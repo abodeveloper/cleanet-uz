@@ -38,6 +38,7 @@ import {
   AI_LIMITED_ROLES,
   DEFAULT_AI_ROLE_LIMITS,
   resolveAiRoleLimits,
+  personDailyLimit,
   sanitizeAiRoleLimits,
   type AiLimitedRole,
 } from '../llm/ai-usage-rules';
@@ -239,27 +240,55 @@ export class CompanyAiSettingsService {
     };
   }
 
-  /** Rahbar: rol bo‘yicha kunlik chegaralar (amaldagi + default). */
+  /**
+   * Rahbar: rol bo‘yicha kunlik chegaralar. `limit` — rahbar qo‘ygani (yoki
+   * standart), `effective` — AMALDA ishlaydigani: Cleanet maksimumidan
+   * (korxonaga alohida yoki platformaniki) oshmaydi. Ekran `effective` ni
+   * ko‘rsatadi — ilgari maydonda 30 turib, amalda 20 ishlardi.
+   */
   async getRoleLimits(): Promise<{
-    roles: Array<{ role: AiLimitedRole; limit: number; defaultLimit: number }>;
+    ceiling: number;
+    roles: Array<{
+      role: AiLimitedRole;
+      limit: number;
+      effective: number | null;
+      defaultLimit: number;
+    }>;
   }> {
     const company = await this.requireCompany();
     const resolved = resolveAiRoleLimits(company.aiRoleLimits);
+    const ceiling = await this.personCeiling(company);
     return {
+      ceiling,
       roles: AI_LIMITED_ROLES.map((role) => ({
         role,
         limit: resolved[role],
+        effective: personDailyLimit(role, resolved, ceiling),
         defaultLimit: DEFAULT_AI_ROLE_LIMITS[role],
       })),
     };
   }
 
+  /** Bir kishiga kunlik maksimum: korxonaga alohida → platforma (0 — cheklanmagan). */
+  private async personCeiling(company: Company): Promise<number> {
+    if (company.aiDailyUserLimit != null) return company.aiDailyUserLimit;
+    const { limits } = await this.platform.getAiLimits();
+    return limits.dailyUser;
+  }
+
   async updateRoleLimits(limits: Record<string, number>) {
     const company = await this.requireCompany();
     const before = { aiRoleLimits: resolveAiRoleLimits(company.aiRoleLimits) };
+    // Cleanet maksimumidan oshgan qiymat saqlanmaydi: ekranda ham, hisobda
+    // ham bir raqam turishi kerak.
+    const ceiling = await this.personCeiling(company);
+    const capped: Record<string, number> = {};
+    for (const [role, n] of Object.entries(limits)) {
+      capped[role] = ceiling > 0 ? Math.min(Number(n), ceiling) : Number(n);
+    }
     company.aiRoleLimits = sanitizeAiRoleLimits({
       ...before.aiRoleLimits,
-      ...limits,
+      ...capped,
     });
     await this.companyRepo.save(company);
     // Kimga AI berilgani — korxona sozlamasi, nazorat jurnaliga tushadi.

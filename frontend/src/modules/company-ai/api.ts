@@ -39,6 +39,8 @@ export type AiRoleLimit = {
   role: string;
   /** 0 — shu rolga AI yo‘q. */
   limit: number;
+  /** AMALDA ishlaydigani — Cleanet maksimumidan oshmaydi. */
+  effective: number | null;
   defaultLimit: number;
 };
 
@@ -72,11 +74,11 @@ export const companyAiApi = {
       .then((r) => r.data),
   getRoleLimits: () =>
     api
-      .get<{ roles: AiRoleLimit[] }>('/company-ai/limits')
+      .get<{ ceiling: number; roles: AiRoleLimit[] }>('/company-ai/limits')
       .then((r) => r.data),
   updateRoleLimits: (limits: Record<string, number>) =>
     api
-      .put<{ roles: AiRoleLimit[] }>('/company-ai/limits', { limits })
+      .put<{ ceiling: number; roles: AiRoleLimit[] }>('/company-ai/limits', { limits })
       .then((r) => r.data),
   getUsage: () =>
     api

@@ -1,18 +1,28 @@
 import { useState } from "react";
-import { type LucideIcon, MessagesSquare, Sparkles, Wallet } from "lucide-react";
+import {
+  type LucideIcon,
+  MessagesSquare,
+  RotateCcw,
+  Sparkles,
+  Wallet,
+} from "lucide-react";
+import { SectionHeader } from "@/components/common";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { useTranslation } from "@/i18n";
+import { cn } from "@/lib/utils";
 import { useSetCompanyAiControl } from "@/modules/companies";
 import { usePlatformSettings } from "@/modules/platform-settings/hooks";
 
 /**
- * Super admin: korxonada AI yordamchini yoqish/o'chirish va korxonaga
- * ALOHIDA chegaralar — oylik summa ($) va bir kishiga kunlik maksimum.
- * Bo'sh qiymat — platforma sozlamasidagi umumiy raqam. AI hozircha tarif
- * ichida — o'chirgich keyinroq uni alohida pullik qism qilish uchun.
+ * Super admin: korxonada AI yordamchini yoqish/o'chirish (o'chirgich
+ * sarlavhada) va korxonaga ALOHIDA chegaralar — oylik summa ($) va bir
+ * kishiga kunlik maksimum. Har chegara o'z ramkasida: amaldagi qiymat katta
+ * raqam bilan, «Umumiy» / «Alohida» belgisi, maydon va nima uchunligi.
+ * Bo'sh qiymat — platforma sozlamasidagi umumiy raqam.
  */
 export function CompanyAiCard({
   id,
@@ -33,73 +43,74 @@ export function CompanyAiCard({
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>{t("companies.ai.title")}</CardTitle>
-      </CardHeader>
-      <CardContent className="p-0">
-        <div className="flex flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-start gap-3">
-            <Sparkles className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-            <div className="min-w-0">
-              <p className="flex items-center gap-2 text-sm font-medium">
-                {t("companies.ai.assistant")}
-                <Badge variant={enabled ? "success" : "muted"}>
-                  {t(enabled ? "companies.ai.on" : "companies.ai.off")}
-                </Badge>
-              </p>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                {t(enabled ? "companies.ai.onHint" : "companies.ai.offHint")}
-              </p>
-            </div>
+      <SectionHeader
+        icon={Sparkles}
+        title={t("companies.ai.title")}
+        description={t(enabled ? "companies.ai.onHint" : "companies.ai.offHint")}
+        action={
+          <div className="flex items-center gap-2.5">
+            <span
+              className={cn(
+                "text-sm font-medium",
+                enabled ? "text-foreground" : "text-muted-foreground",
+              )}
+            >
+              {t(enabled ? "companies.ai.on" : "companies.ai.off")}
+            </span>
+            <Switch
+              checked={enabled}
+              disabled={save.isPending}
+              onCheckedChange={(aiEnabled) => save.mutate({ aiEnabled })}
+              aria-label={t("companies.ai.assistant")}
+            />
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            className="shrink-0"
-            disabled={save.isPending}
-            onClick={() => save.mutate({ aiEnabled: !enabled })}
-          >
-            {t(enabled ? "companies.ai.turnOff" : "companies.ai.turnOn")}
-          </Button>
+        }
+      />
+      <CardContent>
+        <div
+          className={cn(
+            "grid gap-4 md:grid-cols-2",
+            !enabled && "opacity-60",
+          )}
+        >
+          <LimitTile
+            icon={Wallet}
+            title={t("companies.ai.budgetTitle")}
+            hint={t("companies.ai.budgetHint")}
+            own={monthlyUsd}
+            common={platform?.aiMonthlyCompanyUsd ?? null}
+            format={(n) => `$${n.toFixed(2)}`}
+            prefix="$"
+            decimals
+            pending={save.isPending}
+            onSave={(value, done) =>
+              save.mutate({ aiMonthlyUsd: value }, { onSuccess: done })
+            }
+          />
+          <LimitTile
+            icon={MessagesSquare}
+            title={t("companies.ai.dailyTitle")}
+            hint={t("companies.ai.dailyHint")}
+            own={dailyUser}
+            common={platform?.aiDailyUserLimit ?? null}
+            format={(n) => t("companies.ai.dailyValue", { count: String(n) })}
+            suffix={t("companies.ai.dailyUnit")}
+            pending={save.isPending}
+            onSave={(value, done) =>
+              save.mutate({ aiDailyUserLimit: value }, { onSuccess: done })
+            }
+          />
         </div>
-
-        <OverrideRow
-          icon={Wallet}
-          title={t("companies.ai.budgetTitle")}
-          hint={t("companies.ai.budgetHint")}
-          own={monthlyUsd}
-          common={platform?.aiMonthlyCompanyUsd ?? null}
-          format={(n) => `$${n.toFixed(2)}`}
-          prefix="$"
-          decimals
-          pending={save.isPending}
-          onSave={(value, done) =>
-            save.mutate({ aiMonthlyUsd: value }, { onSuccess: done })
-          }
-        />
-        <OverrideRow
-          icon={MessagesSquare}
-          title={t("companies.ai.dailyTitle")}
-          hint={t("companies.ai.dailyHint")}
-          own={dailyUser}
-          common={platform?.aiDailyUserLimit ?? null}
-          format={(n) => t("companies.ai.dailyValue", { count: String(n) })}
-          suffix={t("companies.ai.dailyUnit")}
-          pending={save.isPending}
-          onSave={(value, done) =>
-            save.mutate({ aiDailyUserLimit: value }, { onSuccess: done })
-          }
-        />
       </CardContent>
     </Card>
   );
 }
 
 /**
- * Korxonaga alohida qiymat: bo'sh — platformaning umumiy raqami, 0 —
- * cheklanmagan. «Umumiyga qaytarish» alohida qiymatni olib tashlaydi.
+ * Bitta chegara: amaldagi qiymat, manbasi (umumiy / alohida), maydon va
+ * saqlash. Bo'sh — platformaning umumiy raqami, 0 — cheklanmagan.
  */
-function OverrideRow({
+function LimitTile({
   icon: Icon,
   title,
   hint,
@@ -137,66 +148,85 @@ function OverrideRow({
   const changed = draft != null && parsed !== own;
 
   const text = (n: number) => (n > 0 ? format(n) : t("companies.ai.unlimited"));
-  const current =
-    own != null
-      ? text(own)
-      : common != null
-        ? `${text(common)} · ${t("companies.ai.budgetCommon")}`
-        : t("companies.ai.budgetCommon");
+  const effective = own ?? common;
+  const isOwn = own != null;
 
   return (
-    <div className="flex flex-col gap-3 border-t border-border/60 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex min-w-0 items-start gap-3">
-        <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-        <div className="min-w-0">
-          <p className="text-sm font-medium">
-            {title}: {current}
-          </p>
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            {hint}
-          </p>
+    <section className="flex flex-col gap-4 rounded-xl border border-border/70 p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground/70">
+            <Icon className="size-4" />
+          </span>
+          <h3 className="text-sm font-semibold">{title}</h3>
         </div>
+        <Badge variant={isOwn ? "info" : "muted"}>
+          {t(isOwn ? "companies.ai.ownBadge" : "companies.ai.commonBadge")}
+        </Badge>
       </div>
-      <div className="flex shrink-0 items-center gap-2">
-        <div className="relative w-28">
+
+      <p className="text-2xl font-semibold tabular-nums tracking-tight">
+        {effective != null ? text(effective) : "—"}
+      </p>
+
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
           {prefix && (
-            <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-sm text-muted-foreground">
+            <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted-foreground">
               {prefix}
             </span>
           )}
           <Input
             inputMode={decimals ? "decimal" : "numeric"}
-            className={prefix ? "pl-6" : suffix ? "pr-8" : undefined}
+            className={cn(
+              "tabular-nums",
+              prefix && "pl-7",
+              suffix && "pr-10",
+            )}
             value={value}
-            placeholder={common != null ? String(common) : ""}
+            placeholder={
+              common != null
+                ? t("companies.ai.placeholderCommon", { value: String(common) })
+                : ""
+            }
             aria-label={title}
             aria-invalid={invalid || undefined}
             onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && changed && !invalid && !pending) {
+                onSave(parsed, () => setDraft(null));
+              }
+            }}
           />
           {suffix && (
-            <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs text-muted-foreground">
+            <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">
               {suffix}
             </span>
           )}
         </div>
         <Button
-          size="sm"
           disabled={!changed || invalid || pending}
           onClick={() => onSave(parsed, () => setDraft(null))}
         >
           {t("common.actions.save")}
         </Button>
-        {own != null && (
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={pending}
-            onClick={() => onSave(null, () => setDraft(null))}
-          >
-            {t("companies.ai.budgetReset")}
-          </Button>
-        )}
       </div>
-    </div>
+
+      <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p>
+
+      {isOwn && (
+        <button
+          type="button"
+          className="mt-auto inline-flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
+          disabled={pending}
+          onClick={() => onSave(null, () => setDraft(null))}
+        >
+          <RotateCcw className="size-3.5" />
+          {common != null
+            ? t("companies.ai.resetTo", { value: text(common) })
+            : t("companies.ai.budgetReset")}
+        </button>
+      )}
+    </section>
   );
 }

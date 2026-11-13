@@ -8,7 +8,6 @@ import { Input } from '@/components/ui/input';
 import { useServerDraft } from '@/hooks/useServerDraft';
 import {
   useCompanyAiRoleLimits,
-  useCompanyAiUsage,
   useUpdateCompanyAiRoleLimits,
 } from '@/modules/company-ai';
 
@@ -20,11 +19,13 @@ export function CompanyAiRoleLimitsCard() {
   const { t } = useTranslation();
   const labels = useLabels();
   const { data, isLoading } = useCompanyAiRoleLimits();
-  const { data: usage } = useCompanyAiUsage();
   const update = useUpdateCompanyAiRoleLimits();
 
   const initial: Record<string, string> = {};
-  for (const r of data?.roles ?? []) initial[r.role] = String(r.limit);
+  for (const r of data?.roles ?? []) {
+    // Maydonda AMALDAGI raqam — Cleanet maksimumidan oshgani ko'rsatilmaydi.
+    initial[r.role] = String(r.effective ?? r.limit);
+  }
   const { value: form, patch, reset } = useServerDraft(initial);
 
   if (isLoading || !data) {
@@ -37,14 +38,15 @@ export function CompanyAiRoleLimitsCard() {
     );
   }
 
-  const ceiling = usage?.personCeiling ?? 0;
+  const ceiling = data.ceiling ?? 0;
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     const limits: Record<string, number> = {};
     for (const r of data.roles) {
       const n = Math.round(Number(form[r.role]));
-      limits[r.role] = Number.isFinite(n) && n >= 0 ? n : r.limit;
+      const v = Number.isFinite(n) && n >= 0 ? n : (r.effective ?? r.limit);
+      limits[r.role] = ceiling > 0 ? Math.min(v, ceiling) : v;
     }
     await update.mutateAsync(limits);
     reset();
@@ -72,6 +74,7 @@ export function CompanyAiRoleLimitsCard() {
               const raw = form[r.role] ?? String(r.limit);
               const n = Number(raw);
               const capped = ceiling > 0 && n > ceiling;
+              const defaultCapped = ceiling > 0 && r.defaultLimit > ceiling;
               return (
                 <li
                   key={r.role}
@@ -81,16 +84,27 @@ export function CompanyAiRoleLimitsCard() {
                     <p className="text-sm font-medium">
                       {labels.roles[r.role] ?? r.role}
                     </p>
-                    <p className="text-xs text-muted-foreground">
+                    <p
+                      className={
+                        capped
+                          ? 'text-xs text-amber-700 dark:text-amber-400'
+                          : 'text-xs text-muted-foreground'
+                      }
+                    >
                       {n === 0
                         ? t('settings.companyAi.limits.off')
                         : capped
                           ? t('settings.companyAi.limits.capped', {
                               ceiling: String(ceiling),
                             })
-                          : t('settings.companyAi.limits.default', {
-                              count: String(r.defaultLimit),
-                            })}
+                          : defaultCapped
+                            ? t('settings.companyAi.limits.defaultCapped', {
+                                count: String(r.defaultLimit),
+                                ceiling: String(ceiling),
+                              })
+                            : t('settings.companyAi.limits.default', {
+                                count: String(r.defaultLimit),
+                              })}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -98,7 +112,7 @@ export function CompanyAiRoleLimitsCard() {
                       type="number"
                       inputMode="numeric"
                       min={0}
-                      max={500}
+                      max={ceiling > 0 ? ceiling : 500}
                       className="w-24 text-right tabular-nums"
                       aria-label={labels.roles[r.role] ?? r.role}
                       value={raw}
