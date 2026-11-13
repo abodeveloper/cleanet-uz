@@ -8,10 +8,13 @@ import { UserRole } from '../../../common/enums';
  * ketmasin.
  *
  * Uch qavat (foydalanuvchi bilan kelishilgan, 2026-11-12):
- *  1. PLATFORMA xavfsizlik chegarasi (super admin): bir kishiga kunlik
- *     maksimum — HAMMAGA, rahbarga ham (narxi noma'lum model va o'z kalitida
- *     oylik $ ishlamaydi, faqat shu qoladi); xodimlarning korxona bo'yicha
- *     kunlik jami; oylik $ (korxonaga alohida oshirilishi mumkin).
+ *  1. PLATFORMA (super admin): bir kishiga kunlik maksimum — HAMMAGA,
+ *     rahbarga ham (narxi noma'lum model va o'z kalitida oylik $ ishlamaydi,
+ *     faqat shu qoladi) va oylik $ (korxonaga alohida oshirilishi mumkin).
+ *     «Xodimlar korxona bo'yicha kunlik jami» 2026-11-13 da OLIB TASHLANGAN:
+ *     pulni oylik $, bitta odamni kunlik maksimum ushlaydi — uchinchi raqam
+ *     faqat chalkashtirardi va 4 faol xodim bilan rahbardan boshqa hammani
+ *     to'sardi.
  *  2. Oylik $ tugasa — XODIMLAR to'xtaydi, rahbar ishlayveradi (u eng ko'p
  *     foyda oladi, kunlik maksimum uni baribir chegaralaydi).
  *  3. ROL bo'yicha kunlik chegara — korxona rahbari sozlaydi
@@ -24,15 +27,12 @@ import { UserRole } from '../../../common/enums';
  * YO'Q (rahbar ataylab o'chirgan).
  */
 export type AiLimits = {
-  /** Xodimlar (rahbarsiz) korxona bo'yicha kunlik jami. */
-  dailyCompany: number;
   /** Bir kishiga kunlik maksimum — rahbarga ham. */
   dailyUser: number;
   monthlyCompanyUsd: number;
 };
 
 export const DEFAULT_AI_LIMITS: AiLimits = {
-  dailyCompany: 100,
   dailyUser: 30,
   monthlyCompanyUsd: 5,
 };
@@ -116,21 +116,16 @@ export function personDailyLimit(
 export type AiUsageSnapshot = {
   /** Shu odamning bugungi savollari. */
   userToday: number;
-  /** Korxonadagi XODIMLARning (rahbarsiz) bugungi savollari. */
-  staffToday: number;
   /** Narxi noma'lum chaqiruvlar kirmaydi. */
   companyMonthUsd: number;
 };
 
-export type AiLimitBlock =
-  'role_off' | 'user_daily' | 'company_daily' | 'company_monthly';
+export type AiLimitBlock = 'role_off' | 'user_daily' | 'company_monthly';
 
 export type AiLimitInput = {
   isOwner: boolean;
   /** `personDailyLimit` natijasi. */
   personDaily: number | null;
-  /** Xodimlarning korxona bo'yicha kunlik jami (0 — cheklanmagan). */
-  staffDailyCompany: number;
   /** Amaldagi oylik $ (0 — cheklanmagan: o'z kaliti yoki super admin). */
   monthlyUsd: number;
 };
@@ -143,14 +138,8 @@ export function aiLimitBlock(
   if (input.personDaily != null && usage.userToday >= input.personDaily) {
     return 'user_daily';
   }
-  // Rahbar xodimlar sarfi bilan to'silmaydi.
+  // Tugagan oylik hisob rahbarni to'smaydi.
   if (input.isOwner) return null;
-  if (
-    input.staffDailyCompany > 0 &&
-    usage.staffToday >= input.staffDailyCompany
-  ) {
-    return 'company_daily';
-  }
   if (input.monthlyUsd > 0 && usage.companyMonthUsd >= input.monthlyUsd) {
     return 'company_monthly';
   }
@@ -188,8 +177,6 @@ export const AI_LIMIT_MESSAGES: Record<AiLimitBlock, string> = {
     'Korxonangizda sizning lavozimingiz uchun AI yordamchi yoqilmagan. Rahbaringizga murojaat qiling.',
   user_daily:
     'Bugungi savollaringiz chegarasiga yetdingiz. Ertaga yana so‘rashingiz mumkin.',
-  company_daily:
-    'Korxonangizning bugungi AI savollari chegarasi tugadi. Ertaga yana ishlaydi.',
   company_monthly:
     'Korxonangizning shu oydagi AI hisobi tugadi. Keyingi oy yana ishlaydi — rahbaringizga ayting.',
 };

@@ -1,7 +1,6 @@
 export { PlatformBotTab } from './PlatformBotTab';
 export { PlatformContactsTab } from './PlatformContactsTab';
 export { PlatformAiTab } from './PlatformAiTab';
-export { PlatformAiLimitsTab } from './PlatformAiLimitsTab';
 export { PlatformAiOversightTab } from './PlatformAiOversightTab';
 export { PlatformGeoTab } from './PlatformGeoTab';
 export { PlatformSmsTab } from './PlatformSmsTab';

@@ -45,13 +45,6 @@ function formatUsd(value: number): string {
 
 type Proximity = 'ok' | 'warn' | 'crit';
 
-function dailyProximity(today: number, limit: number): Proximity {
-  if (limit <= 0) return 'ok';
-  if (today >= limit) return 'crit';
-  if (today >= limit * 0.8) return 'warn';
-  return 'ok';
-}
-
 function monthlyProximity(
   cost: number,
   limit: number,
@@ -61,32 +54,6 @@ function monthlyProximity(
   if (cost >= limit) return 'crit';
   if (cost >= limit * 0.8) return 'warn';
   return 'ok';
-}
-
-function LimitBar({
-  value,
-  limit,
-  tone,
-}: {
-  value: number;
-  limit: number;
-  tone: Proximity;
-}) {
-  if (limit <= 0) return null;
-  const pct = Math.min(100, Math.round((value / limit) * 100));
-  return (
-    <div className="mt-1.5 h-1.5 w-full max-w-[7.5rem] overflow-hidden rounded-full bg-muted">
-      <div
-        className={cn(
-          'h-full rounded-full transition-[width]',
-          tone === 'crit' && 'bg-destructive',
-          tone === 'warn' && 'bg-amber-500',
-          tone === 'ok' && 'bg-primary',
-        )}
-        style={{ width: `${pct}%` }}
-      />
-    </div>
-  );
 }
 
 /**
@@ -103,7 +70,6 @@ export function PlatformAiOversightTab({
   const usage = useAiUsage(month);
   const { data: stats } = useAiAssistantLogStats(true);
 
-  const dailyLimit = settings?.aiDailyCompanyLimit ?? 0;
   const monthlyUsdLimit = settings?.aiMonthlyCompanyUsd ?? 0;
 
   const costKnown = useMemo(() => {
@@ -125,19 +91,10 @@ export function PlatformAiOversightTab({
 
   const scored = useMemo(() => {
     return rows.map((r) => {
-      const daily = isCurrentMonth
-        ? dailyProximity(r.todayQuestions, dailyLimit)
-        : 'ok';
       const monthly = monthlyProximity(r.costUsd, monthlyUsdLimit, r.ownKey);
-      const worst: Proximity =
-        daily === 'crit' || monthly === 'crit'
-          ? 'crit'
-          : daily === 'warn' || monthly === 'warn'
-            ? 'warn'
-            : 'ok';
-      return { r, daily, monthly, worst };
+      return { r, worst: monthly };
     });
-  }, [rows, dailyLimit, monthlyUsdLimit, isCurrentMonth]);
+  }, [rows, monthlyUsdLimit]);
 
   const nearCount = scored.filter((s) => s.worst !== 'ok').length;
 
@@ -233,7 +190,7 @@ export function PlatformAiOversightTab({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {sorted.map(({ r, daily, worst }) => (
+                  {sorted.map(({ r, worst }) => (
                     <TableRow
                       key={r.companyId}
                       className={cn(
@@ -272,22 +229,9 @@ export function PlatformAiOversightTab({
                       </TableCell>
                       {isCurrentMonth && (
                         <TableCell>
-                          <p className="text-sm tabular-nums">
-                            <span className="font-medium">
-                              {formatNumber(r.todayQuestions)}
-                            </span>
-                            {dailyLimit > 0 && (
-                              <span className="text-muted-foreground">
-                                {' '}
-                                / {formatNumber(dailyLimit)}
-                              </span>
-                            )}
+                          <p className="text-sm font-medium tabular-nums">
+                            {formatNumber(r.todayQuestions)}
                           </p>
-                          <LimitBar
-                            value={r.todayQuestions}
-                            limit={dailyLimit}
-                            tone={daily}
-                          />
                         </TableCell>
                       )}
                       <TableCell className="text-right text-sm font-medium tabular-nums">

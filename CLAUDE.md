@@ -131,8 +131,7 @@ savolda (kesh bepul), super admin chegaralanmaydi, javob 429 + `code: AI_LIMIT`.
 ilgari hammaga bir xil 30/100 edi — rahbarga kam, haydovchiga ma'nosiz, 4
 faol xodim rahbarni to'sardi): 1) platforma (super admin) — bir kishiga
 kunlik maksimum HAMMAGA, rahbarga ham (`ai_daily_user_limit`; narxi noma'lum
-model va o'z kalitida faqat shu qoladi), xodimlarning korxona bo'yicha kunlik
-jami (`ai_daily_company_limit`, rahbarni to'smaydi), oylik $
+model va o'z kalitida faqat shu qoladi), oylik $
 (`ai_monthly_company_usd`, korxonaga alohida `companies.ai_monthly_usd`);
 2) oylik $ tugasa faqat XODIMLAR to'xtaydi, rahbar ishlayveradi; 3) rol
 bo'yicha kunlik chegara — rahbar sozlaydi (`companies.ai_role_limits`,
@@ -154,7 +153,14 @@ kalit kimniki bo'lsa:** Cleanet kalitida sarf korxona oylik hisobiga
 yoziladi (chegara), o'z kalitida korxona provayderga o'zi to'laydi (hisob
 faqat ko'rsatadi). Ovoz ham SAVOL bilan bir kalitdan (`resolveLlmConfig` →
 `geminiKey`): o'z kalitli korxonada Gemini kaliti bo'lmasa ovoz o'chiq —
-Cleanet kalitiga jim o'tilmaydi (ilgari o'tilardi va chegarasiz ketardi). Rahbar
+Cleanet kalitiga jim o'tilmaydi (ilgari o'tilardi va chegarasiz ketardi). «Xodimlar korxona bo'yicha kunlik jami» chegarasi
+2026-11-13 da OLIB TASHLANGAN (migratsiya `1793250000000`): pulni oylik $,
+bitta odamni kunlik maksimum ushlaydi — uchinchi raqam faqat chalkashtirardi.
+Platforma sozlamasi («Sozlamalar → AI», `PlatformAiTab`) — BITTA forma,
+pastda `UnsavedChangesBar`: Kalitlar → AI ishlari (provayder, model va NARX
+bir qatorda) → Chegaralar (ikki raqam) → Jurnal; izohlar bir qatorlik.
+Faqat O'ZGARGAN maydon yuboriladi — provayder almashganda server narxni
+ko'chiradi, eski narx uni bosib qo'ymasin. Rahbar
 rol chegarasini o'zgartirsa — nazorat jurnali (`note: 'ai_role_limits'`).
 **AI o'chirgichi** — `companies.ai_enabled`, faqat
 super admin (korxona sahifasi → Obuna, `CompanyAiCard`; keyinroq AI alohida

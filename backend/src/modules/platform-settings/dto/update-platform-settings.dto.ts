@@ -96,17 +96,6 @@ export class UpdatePlatformSettingsDto {
   aiAssistantLogRetentionDays?: number;
 
   @ApiPropertyOptional({
-    description:
-      'Korxona bo‘yicha kunlik AI savol chegarasi (0 = cheklanmagan)',
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(0)
-  @Max(100000)
-  aiDailyCompanyLimit?: number;
-
-  @ApiPropertyOptional({
     description: 'Bitta xodimning kunlik AI savol chegarasi (0 = cheklanmagan)',
   })
   @IsOptional()

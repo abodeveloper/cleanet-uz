@@ -177,7 +177,6 @@ export class PlatformSettingsService {
       purgeAfterDays: row.purgeAfterDays,
       platformAuditRetentionDays: row.platformAuditRetentionDays,
       aiAssistantLogRetentionDays: row.aiAssistantLogRetentionDays,
-      aiDailyCompanyLimit: row.aiDailyCompanyLimit,
       aiDailyUserLimit: row.aiDailyUserLimit,
       aiMonthlyCompanyUsd: row.aiMonthlyCompanyUsd,
       aiPriceInputPerM: row.aiPriceInputPerM,
@@ -379,7 +378,6 @@ export class PlatformSettingsService {
       'purgeAfterDays',
       'platformAuditRetentionDays',
       'aiAssistantLogRetentionDays',
-      'aiDailyCompanyLimit',
       'aiDailyUserLimit',
       'aiMonthlyCompanyUsd',
     ] as const) {
@@ -465,7 +463,6 @@ export class PlatformSettingsService {
     const engines = await this.platformEngines(row);
     return {
       limits: {
-        dailyCompany: row.aiDailyCompanyLimit,
         dailyUser: row.aiDailyUserLimit,
         monthlyCompanyUsd: Number(row.aiMonthlyCompanyUsd) || 0,
       },

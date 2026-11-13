@@ -137,7 +137,7 @@ describe('company-ai-rules', () => {
   });
 
   it('o‘z kalitida oylik $ chegara o‘chadi, kunlik qoladi', () => {
-    const base = { dailyCompany: 100, dailyUser: 30, monthlyCompanyUsd: 5 };
+    const base = { dailyUser: 30, monthlyCompanyUsd: 5 };
     expect(limitsForKeySource(base, 'own').monthlyCompanyUsd).toBe(0);
     expect(limitsForKeySource(base, 'platform').monthlyCompanyUsd).toBe(5);
   });

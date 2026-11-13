@@ -23,11 +23,10 @@ import {
 } from './llm-meter';
 
 describe('AI sarfi chegaralari', () => {
-  const zero = { staffToday: 0, userToday: 0, companyMonthUsd: 0 };
+  const zero = { userToday: 0, companyMonthUsd: 0 };
   const staff = {
     isOwner: false,
     personDaily: 15,
-    staffDailyCompany: 100,
     monthlyUsd: 5,
   };
   const owner = { ...staff, isOwner: true, personDaily: 30 };
@@ -38,7 +37,7 @@ describe('AI sarfi chegaralari', () => {
 
   it('xodimning o‘z chegarasi birinchi', () => {
     expect(
-      aiLimitBlock(staff, { ...zero, userToday: 15, staffToday: 100 }),
+      aiLimitBlock(staff, { ...zero, userToday: 15, companyMonthUsd: 99 }),
     ).toBe('user_daily');
   });
 
@@ -46,20 +45,16 @@ describe('AI sarfi chegaralari', () => {
     expect(aiLimitBlock({ ...staff, personDaily: 0 }, zero)).toBe('role_off');
   });
 
-  it('xodimlar korxona kunlik jami va oylik hisobi', () => {
-    expect(aiLimitBlock(staff, { ...zero, staffToday: 100 })).toBe(
-      'company_daily',
-    );
+  it('oylik hisob tugasa xodim to‘xtaydi', () => {
     expect(aiLimitBlock(staff, { ...zero, companyMonthUsd: 5.01 })).toBe(
       'company_monthly',
     );
   });
 
-  it('rahbarni xodimlar sarfi va tugagan oylik hisob to‘smaydi', () => {
+  it('rahbarni tugagan oylik hisob to‘smaydi', () => {
     expect(
       aiLimitBlock(owner, {
         userToday: 3,
-        staffToday: 9999,
         companyMonthUsd: 9999,
       }),
     ).toBeNull();
@@ -76,10 +71,9 @@ describe('AI sarfi chegaralari', () => {
         {
           isOwner: false,
           personDaily: null,
-          staffDailyCompany: 0,
           monthlyUsd: 0,
         },
-        { staffToday: 9999, userToday: 9999, companyMonthUsd: 9999 },
+        { userToday: 9999, companyMonthUsd: 9999 },
       ),
     ).toBeNull();
   });

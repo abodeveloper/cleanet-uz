@@ -112,19 +112,14 @@ export class AiUsageService {
 
     const [row] = await this.repo.query<
       Array<{
-        staff_today: number;
         user_today: number;
         company_month_usd: number;
       }>
     >(
       `SELECT
-         COALESCE(SUM(d.questions) FILTER (
-           WHERE d.day = $3 AND COALESCE(u.role::text, '') <> 'company_admin'
-         ), 0)::int AS staff_today,
          COALESCE(SUM(d.questions) FILTER (WHERE d.day = $3 AND d.user_id = $2), 0)::int AS user_today,
          COALESCE(SUM(d.cost_usd), 0)::float AS company_month_usd
        FROM ai_usage_days d
-       LEFT JOIN users u ON u.id = d.user_id
        WHERE d.company_id = $1 AND d.day >= $4`,
       [user.companyId, this.userId(user), today, monthStart],
     );
@@ -137,11 +132,9 @@ export class AiUsageService {
           control.roleLimits,
           limits.dailyUser,
         ),
-        staffDailyCompany: limits.dailyCompany,
         monthlyUsd: this.monthlyUsdFor(limits, control),
       },
       {
-        staffToday: Number(row?.staff_today ?? 0),
         userToday: Number(row?.user_today ?? 0),
         companyMonthUsd: Number(row?.company_month_usd ?? 0),
       },

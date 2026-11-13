@@ -23,7 +23,6 @@ export interface PlatformSubscriptionRules {
   /** AI savollar jurnali saqlash muddati (kun). 0 = cheksiz. */
   aiAssistantLogRetentionDays: number;
   /** AI sarfi chegaralari; 0 = cheklanmagan. */
-  aiDailyCompanyLimit: number;
   aiDailyUserLimit: number;
   aiMonthlyCompanyUsd: number;
   /** 1 mln token narxi ($); null — Claude uchun rasmiy jadval. */
@@ -138,7 +137,6 @@ export interface UpdatePlatformSettingsPayload {
   clickSecretKey?: string;
   publicApiBaseUrl?: string;
   aiAssistantLogRetentionDays?: number;
-  aiDailyCompanyLimit?: number;
   aiDailyUserLimit?: number;
   aiMonthlyCompanyUsd?: number;
   aiPriceInputPerM?: number | null;

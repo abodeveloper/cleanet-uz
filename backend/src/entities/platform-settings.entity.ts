@@ -254,9 +254,6 @@ export class PlatformSettings {
    * AI sarfi chegaralari (`ai-usage-rules.ts`). 0 — cheklanmagan.
    * O'lchov — SAVOL; oylik $ — sug'urta.
    */
-  @Column({ name: 'ai_daily_company_limit', type: 'int', default: 100 })
-  aiDailyCompanyLimit: number;
-
   @Column({ name: 'ai_daily_user_limit', type: 'int', default: 30 })
   aiDailyUserLimit: number;
 
