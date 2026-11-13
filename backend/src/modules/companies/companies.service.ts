@@ -1536,6 +1536,8 @@ export class CompaniesService {
         aiMonthlyUsd:
           company.aiMonthlyUsd != null ? Number(company.aiMonthlyUsd) : null,
         aiDailyUserLimit: company.aiDailyUserLimit,
+        // O'z kalitida Cleanet chegaralari ishlamaydi — kartada aytiladi.
+        aiOwnKey: company.aiKeySource === 'own',
       },
       usage,
       settings: {

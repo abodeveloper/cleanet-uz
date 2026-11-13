@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { EmbeddingClient } from './embedding.client';
 import type { AiEngine } from './llm/ai-tasks';
@@ -43,8 +44,13 @@ export class KnowledgeRetrieverService {
   /** Ball past bo‘lsa ham shuncha bo‘lim qoladi (kontekst yo‘qolmasin). */
   private readonly MIN_SECTIONS = 3;
 
-  /** Embedding uzluksiz xato bersa — shu vaqtgacha qayta urinilmaydi. */
-  private embedCooldownUntil = 0;
+  /**
+   * Embedding xato bersa — shu KALIT bilan shu vaqtgacha qayta urinilmaydi.
+   * Kalit bo'yicha, jarayon bo'yicha EMAS: ilgari bitta korxonaning yaroqsiz
+   * o'z kaliti 1 daqiqaga HAMMA korxonaning qidiruvini so'z bo'yicha
+   * qidiruvga tushirib qo'yardi.
+   */
+  private readonly cooldownUntil = new Map<string, number>();
   private readonly EMBED_COOLDOWN_MS = 60_000;
 
   constructor(private readonly embeddings: EmbeddingClient) {}
@@ -59,7 +65,12 @@ export class KnowledgeRetrieverService {
 
     // Savol juda qisqa/bo‘sh, embedding vaqtincha ishlamayapti yoki qidiruv
     // ishi o‘chiq (kalit yo‘q) — so‘z bo‘yicha.
-    if (!engine || text.length < 3 || Date.now() < this.embedCooldownUntil) {
+    const engineKey = engine ? keyOfEngine(engine) : '';
+    if (
+      !engine ||
+      text.length < 3 ||
+      Date.now() < (this.cooldownUntil.get(engineKey) ?? 0)
+    ) {
       return {
         sections: this.lexicalOnly(lexical, pagePath, message),
         mode: 'lexical',
@@ -68,7 +79,7 @@ export class KnowledgeRetrieverService {
 
     const queryVec = await this.embeddings.embedOne(engine, text, 'query');
     if (!queryVec) {
-      this.embedCooldownUntil = Date.now() + this.EMBED_COOLDOWN_MS;
+      this.cooldownUntil.set(engineKey, Date.now() + this.EMBED_COOLDOWN_MS);
       return {
         sections: this.lexicalOnly(lexical, pagePath, message),
         mode: 'lexical',
@@ -77,13 +88,13 @@ export class KnowledgeRetrieverService {
 
     const docEmbeddings = await this.ensureDocEmbeddings(engine);
     if (!docEmbeddings || docEmbeddings.length !== KNOWLEDGE_SECTIONS.length) {
-      this.embedCooldownUntil = Date.now() + this.EMBED_COOLDOWN_MS;
+      this.cooldownUntil.set(engineKey, Date.now() + this.EMBED_COOLDOWN_MS);
       return {
         sections: this.lexicalOnly(lexical, pagePath, message),
         mode: 'lexical',
       };
     }
-    this.embedCooldownUntil = 0;
+    this.cooldownUntil.delete(engineKey);
 
     const maxLex = Math.max(1, ...lexical.map((x) => x.score));
     const cosines = docEmbeddings.map((vec) => this.cosine(queryVec, vec));
@@ -137,12 +148,16 @@ export class KnowledgeRetrieverService {
   private async ensureDocEmbeddings(
     engine: AiEngine,
   ): Promise<number[][] | null> {
+    // Vektorlar MODELga bog'liq (kalitga emas) — indeks umumiy. Qurish esa
+    // KALIT bo'yicha: bitta korxonaning yaroqsiz kalitidagi qurilish uni
+    // kutayotgan boshqa korxonani ham yiqitmasin.
     const key = `${engine.provider}:${engine.model}`;
     const signature = this.computeSignature();
     const ready = this.docIndex.get(key);
     if (ready && ready.signature === signature) return ready.vectors;
 
-    let pending = this.building.get(key);
+    const buildKey = keyOfEngine(engine);
+    let pending = this.building.get(buildKey);
     if (!pending) {
       pending = (async () => {
         const texts = KNOWLEDGE_SECTIONS.map(
@@ -162,9 +177,9 @@ export class KnowledgeRetrieverService {
           this.logger.warn('Bilim embeddinglari to‘liq emas — leksik rejim');
         }
       })().finally(() => {
-        this.building.delete(key);
+        this.building.delete(buildKey);
       });
-      this.building.set(key, pending);
+      this.building.set(buildKey, pending);
     }
     await pending;
     return this.docIndex.get(key)?.vectors ?? null;
@@ -189,4 +204,10 @@ export class KnowledgeRetrieverService {
     if (na === 0 || nb === 0) return 0;
     return dot / (Math.sqrt(na) * Math.sqrt(nb));
   }
+}
+
+/** Kalitning o'zi xotirada kalit bo'lib turmasin — qisqa xesh. */
+function keyOfEngine(engine: AiEngine): string {
+  const hash = createHash('sha256').update(engine.apiKey).digest('hex');
+  return `${engine.provider}:${engine.model}:${hash.slice(0, 16)}`;
 }

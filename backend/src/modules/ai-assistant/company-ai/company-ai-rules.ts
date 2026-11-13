@@ -6,6 +6,7 @@ import {
   type LlmProvider,
 } from '../llm/llm.types';
 import { ownEngine } from '../llm/ai-tasks';
+import type { LlmFailureReason } from '../llm/llm-errors';
 
 /** Kalit qayerdan olinadi — tanlov; kalitning o‘zi alohida saqlanadi. */
 export const AI_KEY_SOURCES = ['platform', 'own'] as const;
@@ -91,4 +92,52 @@ export function limitsForKeySource<T extends { monthlyCompanyUsd: number }>(
 ): T {
   if (keySource !== 'own') return limits;
   return { ...limits, monthlyCompanyUsd: 0 };
+}
+
+/**
+ * Bir kishiga kunlik Cleanet maksimumi (0 — cheklanmagan).
+ *
+ * O'z kalitida Cleanet maksimumi ham, korxonaga alohida qo'yilgani ham
+ * ISHLAMAYDI: pulni korxona provayderga o'zi to'laydi, kim qancha so'rashini
+ * rahbar lavozim chegaralari bilan o'zi belgilaydi. Cleanet kalitida —
+ * korxonaga alohida → platforma.
+ */
+export function personCeilingFor(
+  control: { ownKey: boolean; dailyUser: number | null },
+  platformDaily: number,
+): number {
+  if (control.ownKey) return 0;
+  return control.dailyUser ?? platformDaily;
+}
+
+/** O'z kaliti ishlamaganda xodim/rahbar ko'radigan matn (sabab bo'yicha). */
+const OWN_KEY_OWNER_TEXT: Record<LlmFailureReason, string> = {
+  auth: 'O‘z AI kalitingizni provayder rad etdi — kalit noto‘g‘ri yoki o‘chirilgan. Yangi kalitni «Sozlamalar → AI yordamchi» da kiriting.',
+  quota:
+    'O‘z AI kalitingizning limiti tugadi — provayder hisobida kvota yoki to‘lov tugagan. Hisobni to‘ldiring yoki Cleanet kalitiga o‘ting.',
+  model:
+    'O‘z AI kalitingizdagi model topilmadi. Model nomini «Sozlamalar → AI yordamchi» da tuzating.',
+  other:
+    'O‘z AI kalitingizning provayderi javob bermadi. Birozdan keyin qayta urinib ko‘ring.',
+};
+
+/**
+ * O'z kaliti provayderda yiqildi: xodim kalitni tuzata olmaydi — unga
+ * umumiy jumla («rahbarga ayting»), texnik tafsilot va Google/Billing
+ * maslahati EMAS; rahbarga — aniq sabab va qayerda tuzatiladi.
+ * Rahbarga bildirishnoma faqat haqiqiy sozlama muammosida (`other` —
+ * vaqtincha tarmoq xatosi, xabar shovqin bo'lardi).
+ */
+export function ownKeyFailure(
+  reason: LlmFailureReason,
+  isOwner: boolean,
+): { message: string; notify: boolean } {
+  return {
+    message: isOwner
+      ? OWN_KEY_OWNER_TEXT[reason]
+      : reason === 'other'
+        ? 'AI yordamchi hozir javob bermadi. Birozdan keyin qayta urinib ko‘ring.'
+        : 'AI yordamchi hozir ishlamayapti: korxonaning AI kalitida muammo bor. Rahbaringizga ayting.',
+    notify: reason !== 'other',
+  };
 }

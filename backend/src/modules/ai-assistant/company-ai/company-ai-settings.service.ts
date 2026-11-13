@@ -31,9 +31,11 @@ import {
   DEFAULT_COMPANY_GEMINI_MODEL,
   normalizeAiKeySource,
   normalizeCompanyLlmProvider,
+  personCeilingFor,
   type AiKeySource,
 } from './company-ai-rules';
 import { UpdateCompanyAiSettingsDto } from './dto/update-company-ai-settings.dto';
+import { TestCompanyAiKeyDto } from './dto/test-company-ai-key.dto';
 import {
   AI_LIMITED_ROLES,
   DEFAULT_AI_ROLE_LIMITS,
@@ -118,6 +120,8 @@ export class CompanyAiSettingsService {
     dto: UpdateCompanyAiSettingsDto,
   ): Promise<CompanyAiSettingsView> {
     const company = await this.requireCompany();
+    const before = this.auditSnapshot(company);
+    const keysReplaced: string[] = [];
 
     if (dto.keySource !== undefined) {
       company.aiKeySource = normalizeAiKeySource(dto.keySource);
@@ -142,18 +146,21 @@ export class CompanyAiSettingsService {
       company.aiGeminiApiKey = null;
     } else if (dto.geminiApiKey?.trim()) {
       company.aiGeminiApiKey = this.seal(dto.geminiApiKey.trim());
+      keysReplaced.push('gemini');
     }
 
     if (dto.clearAnthropicApiKey) {
       company.aiAnthropicApiKey = null;
     } else if (dto.anthropicApiKey?.trim()) {
       company.aiAnthropicApiKey = this.seal(dto.anthropicApiKey.trim());
+      keysReplaced.push('anthropic');
     }
 
     if (dto.clearDeepinfraApiKey) {
       company.aiDeepinfraApiKey = null;
     } else if (dto.deepinfraApiKey?.trim()) {
       company.aiDeepinfraApiKey = this.seal(dto.deepinfraApiKey.trim());
+      keysReplaced.push('deepinfra');
     }
 
     // «O‘z kalitim» kalitsiz qolmasin: yangi tanlovda xato; kalitni
@@ -177,7 +184,45 @@ export class CompanyAiSettingsService {
     }
 
     await this.companyRepo.save(company);
+    await this.auditKeyChange(company, before, keysReplaced);
     return this.toView(company);
+  }
+
+  /**
+   * Nazorat jurnali uchun holat — kalitning O'ZI ham, oxirgi 4 belgisi ham
+   * EMAS (jurnalni ko'rgan odam kalitni tiklay olmasin): faqat kiritilgan /
+   * kiritilmagan, tanlov, provayder va model.
+   */
+  private auditSnapshot(company: Company) {
+    return {
+      aiKeySource: normalizeAiKeySource(company.aiKeySource),
+      aiLlmProvider: normalizeCompanyLlmProvider(company.aiLlmProvider),
+      aiGeminiModel: company.aiGeminiModel ?? null,
+      aiAnthropicModel: company.aiAnthropicModel ?? null,
+      aiDeepinfraModel: company.aiDeepinfraModel ?? null,
+      aiGeminiKeySet: Boolean(company.aiGeminiApiKey),
+      aiAnthropicKeySet: Boolean(company.aiAnthropicApiKey),
+      aiDeepinfraKeySet: Boolean(company.aiDeepinfraApiKey),
+    };
+  }
+
+  /** Kim, qachon kalitni almashtirgani — pul shu kalitdan ketadi. */
+  private async auditKeyChange(
+    company: Company,
+    before: ReturnType<CompanyAiSettingsService['auditSnapshot']>,
+    keysReplaced: string[] = [],
+  ): Promise<void> {
+    const after = this.auditSnapshot(company);
+    const changes = diffFields(before, after);
+    if (!hasChanges(changes) && keysReplaced.length === 0) return;
+    await this.domainAudit.record({
+      entityType: DomainAuditEntityType.COMPANY,
+      entityId: company.id,
+      action: DomainAuditAction.UPDATE,
+      note: 'ai_key_settings',
+      snapshot: { before, after, changes, keysReplaced },
+      companyId: company.id,
+    });
   }
 
   /**
@@ -214,6 +259,49 @@ export class CompanyAiSettingsService {
     throw new ServiceUnavailableException(
       'O‘z AI kalitingiz tanlangan, lekin kalit kiritilmagan yoki ochilmaydi. Sozlamalar → AI yordamchi.',
     );
+  }
+
+  /**
+   * «Sinab ko'rish» uchun konfiguratsiya: formadagi kalit/model, bo'sh
+   * bo'lsa saqlangani. Cleanet kalitiga o'tilmaydi va sarf yozilmaydi.
+   */
+  async testConfig(dto: TestCompanyAiKeyDto): Promise<LlmConfig> {
+    const company = await this.requireCompany();
+    const fields = this.openFields(company);
+    const provider = normalizeCompanyLlmProvider(
+      dto.llmProvider ?? company.aiLlmProvider,
+    );
+    const saved = {
+      gemini: {
+        key: fields.geminiApiKey,
+        model: company.aiGeminiModel,
+        def: DEFAULT_COMPANY_GEMINI_MODEL,
+      },
+      anthropic: {
+        key: fields.anthropicApiKey,
+        model: company.aiAnthropicModel,
+        def: DEFAULT_ANTHROPIC_MODEL,
+      },
+      deepinfra: {
+        key: fields.deepinfraApiKey,
+        model: company.aiDeepinfraModel,
+        def: DEFAULT_DEEPINFRA_MODEL,
+      },
+    }[provider];
+    const apiKey = dto.apiKey?.trim() || saved.key;
+    if (!apiKey) {
+      throw new BadRequestException(
+        'Sinash uchun tanlangan provayderning API kalitini kiriting.',
+      );
+    }
+    return {
+      provider,
+      apiKey,
+      model: dto.model?.trim() || saved.model?.trim() || saved.def,
+      embed: null,
+      speech: null,
+      keySource: 'own',
+    };
   }
 
   /** Chegara va o‘chirgich uchun korxona holati (kalitlar o‘qilmaydi). */
@@ -269,11 +357,16 @@ export class CompanyAiSettingsService {
     };
   }
 
-  /** Bir kishiga kunlik maksimum: korxonaga alohida → platforma (0 — cheklanmagan). */
+  /** Bir kishiga kunlik maksimum (0 — cheklanmagan), qoida — `personCeilingFor`. */
   private async personCeiling(company: Company): Promise<number> {
-    if (company.aiDailyUserLimit != null) return company.aiDailyUserLimit;
     const { limits } = await this.platform.getAiLimits();
-    return limits.dailyUser;
+    return personCeilingFor(
+      {
+        ownKey: normalizeAiKeySource(company.aiKeySource) === 'own',
+        dailyUser: company.aiDailyUserLimit,
+      },
+      limits.dailyUser,
+    );
   }
 
   async updateRoleLimits(limits: Record<string, number>) {

@@ -26,6 +26,7 @@ import {
 } from '../analytics/weekly-brief-rules';
 import { CompanyAiSettingsService } from '../company-ai/company-ai-settings.service';
 import { AiUsageService } from '../llm/ai-usage.service';
+import { llmFailureReason } from '../llm/llm-errors';
 import { LlmClient } from '../llm/llm.client';
 import { BusinessFindingsService } from './business-findings.service';
 import { HEALTH_AREAS_BY_ROLE, type HealthArea } from './business-health-rules';
@@ -197,7 +198,12 @@ export class BusinessWeeklyBriefService {
         userText: `MA'LUMOT:\n<<<\n${facts}\n>>>\n\nShu ma'lumotdan haftalik xulosa yozing.`,
         maxOutputTokens: 4096,
       });
-      await this.usage.recordSystem(companyId, result.model, result.usage);
+      await this.usage.recordSystem(
+        companyId,
+        result.model,
+        result.usage,
+        config.keySource,
+      );
       if (acceptBrief(result.text, facts)) return result.text.trim();
       this.logger.warn(
         'Haftalik xulosa: LLM javobida asossiz raqam — shablon yuborildi',
@@ -205,6 +211,11 @@ export class BusinessWeeklyBriefService {
       return null;
     } catch (err) {
       this.logger.warn(`Haftalik xulosa: LLM xato — shablon: ${String(err)}`);
+      // O'z kaliti rad etilgan bo'lsa — rahbar bilsin (xulosa baribir shablon).
+      const reason = llmFailureReason(err);
+      if (config.keySource === 'own' && reason && reason !== 'other') {
+        await this.usage.notifyOwnKeyFailure(companyId, reason);
+      }
       return null;
     }
   }

@@ -4,6 +4,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { toJsonSchema } from './json-schema';
+import { LlmProviderError } from './llm-errors';
 import type {
   LlmGenerateInput,
   LlmJsonResult,
@@ -98,8 +99,9 @@ export class DeepInfraClient {
   ): Promise<ChatResponse> {
     const model = input.llm.model?.trim();
     if (!model) {
-      throw new ServiceUnavailableException(
+      throw new LlmProviderError(
         'DeepInfra model nomi kiritilmagan. Sozlamalarda modelni yozing.',
+        'model',
       );
     }
 
@@ -152,13 +154,15 @@ export class DeepInfraClient {
           : `HTTP ${res.status}`);
       this.logger.warn(`DeepInfra ${res.status}: ${msg}`);
       if (res.status === 401 || res.status === 403) {
-        throw new ServiceUnavailableException(
+        throw new LlmProviderError(
           'DeepInfra API kaliti noto‘g‘ri yoki ruxsat yo‘q.',
+          'auth',
         );
       }
       if (res.status === 429) {
-        throw new ServiceUnavailableException(
+        throw new LlmProviderError(
           'DeepInfra limiti tugagan yoki band. Birozdan keyin qayta urinib ko‘ring.',
+          'quota',
         );
       }
       throw new ServiceUnavailableException(

@@ -148,6 +148,7 @@ export function CompanySubscriptionTab({
     enabled: boolean;
     monthlyUsd: number | null;
     dailyUser: number | null;
+    ownKey: boolean;
   };
   /** Kartochka so'roviningki — alohida so'rov eskirib qolmasin uchun. */
   usage?: CompanyUsage;
@@ -588,6 +589,7 @@ export function CompanySubscriptionTab({
           enabled={ai.enabled}
           monthlyUsd={ai.monthlyUsd}
           dailyUser={ai.dailyUser}
+          ownKey={ai.ownKey}
         />
       )}
 

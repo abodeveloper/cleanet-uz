@@ -171,6 +171,7 @@ const TYPE_EMOJI: Record<string, string> = {
   subscription_payment_cancelled: '↩️',
   ai_budget_warning: '📈',
   ai_budget_exhausted: '⛔',
+  ai_own_key_failed: '🔑',
 };
 
 const TOPIC_EMOJI: Record<string, string> = {

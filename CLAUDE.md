@@ -131,7 +131,9 @@ savolda (kesh bepul), super admin chegaralanmaydi, javob 429 + `code: AI_LIMIT`.
 ilgari hammaga bir xil 30/100 edi — rahbarga kam, haydovchiga ma'nosiz, 4
 faol xodim rahbarni to'sardi): 1) platforma (super admin) — bir kishiga
 kunlik maksimum HAMMAGA, rahbarga ham (`ai_daily_user_limit`; narxi noma'lum
-model va o'z kalitida faqat shu qoladi), oylik $
+modelda faqat shu qoladi; O'Z KALITIDA bu ham, korxonaga alohidasi ham
+ISHLAMAYDI — `personCeilingFor`, 2026-11-13 kelishilgan: pulni korxona
+to'laydi, savolni rahbar lavozim bo'yicha o'zi cheklaydi), oylik $
 (`ai_monthly_company_usd`, korxonaga alohida `companies.ai_monthly_usd`);
 2) oylik $ tugasa faqat XODIMLAR to'xtaydi, rahbar ishlayveradi; 3) rol
 bo'yicha kunlik chegara — rahbar sozlaydi (`companies.ai_role_limits`,
@@ -151,7 +153,26 @@ Qidiruv (embedding) ham — API token qaytarmaydi, taxmin (`estimateEmbedTokens`
 indeksi (`meter: false`) platformaniki — korxonaga yozilmaydi. **Kim to'laydi —
 kalit kimniki bo'lsa:** Cleanet kalitida sarf korxona oylik hisobiga
 yoziladi (chegara), o'z kalitida korxona provayderga o'zi to'laydi (hisob
-faqat ko'rsatadi). Ovoz ham SAVOL bilan bir kalitdan (`resolveLlmConfig` →
+faqat ko'rsatadi). Sarf KALIT MANBASI bo'yicha alohida qatorda
+(`ai_usage_days.key_source`, migratsiya `1793280000000`; hamma ishga —
+`record*` `keySource` oladi, `LlmConfig.keySource` dan): oylik $, 80/100%
+xabar, rahbar ulushi va super admin «AI nazorat» faqat `platform` ni
+sanaydi. Ilgari bitta qator edi — o'z kalitidan Cleanet kalitiga qaytgan
+korxonada o'z kalitidagi sarf ham Cleanet hisobini to'ldirib xodimlarni
+to'xtatardi. **O'z kaliti provayderda yiqilsa** (`LlmProviderError.reason`:
+`auth` / `quota` / `model` / `other` — matndan EMAS, turdan) xodimga
+umumiy «rahbaringizga ayting», rahbarga aniq sabab (`ownKeyFailure`, javob
+`code: AI_OWN_KEY_FAILED`) va bildirishnoma `ai_own_key_failed` (sabab
+bo'yicha kuniga bir marta, `other` da yo'q; haftalik xulosa yiqilsa ham).
+Kalitni saqlashdan oldin «Kalitni sinab ko'rish» (`POST
+/company-ai/settings/test` — formadagi kalit, hech qaysi hisobga
+yozilmaydi). Kalit/provayder/model o'zgarishi nazorat jurnalida
+(`note: 'ai_key_settings'`, kalitning o'zi ham, oxirgi 4 belgisi ham
+yozilmaydi). Qidiruv tanaffusi (embedding xato bersa 1 daqiqa) — KALIT
+bo'yicha (`knowledge-retriever` → `keyOfEngine`): ilgari bitta korxonaning
+yaroqsiz kaliti hammaning qidiruvini o'chirardi. Korxona sahifasi
+(«Sozlamalar → AI yordamchi») — BITTA forma, pastda `UnsavedChangesBar`
+(lavozim chegaralari ham, kalit ham). Ovoz ham SAVOL bilan bir kalitdan (`resolveLlmConfig` →
 `geminiKey`): o'z kalitli korxonada Gemini kaliti bo'lmasa ovoz o'chiq —
 Cleanet kalitiga jim o'tilmaydi (ilgari o'tilardi va chegarasiz ketardi). «Xodimlar korxona bo'yicha kunlik jami» chegarasi
 2026-11-13 da OLIB TASHLANGAN (migratsiya `1793250000000`): pulni oylik $,

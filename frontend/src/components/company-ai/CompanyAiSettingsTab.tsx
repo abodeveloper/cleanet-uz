@@ -1,4 +1,3 @@
-import type { FormEvent } from 'react';
 import { Sparkles } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import {
@@ -6,6 +5,7 @@ import {
   InfoCallout,
   LoadingState,
   SectionHeader,
+  UnsavedChangesBar,
 } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -13,16 +13,25 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
 import { useServerDraft } from '@/hooks/useServerDraft';
+import { getErrorMessage } from '@/lib/app-toast';
 import {
+  useCompanyAiRoleLimits,
   useCompanyAiSettings,
+  useTestCompanyAiKey,
+  useUpdateCompanyAiRoleLimits,
   useUpdateCompanyAiSettings,
   type AiKeySource,
+  type CompanyAiSettings,
+  type UpdateCompanyAiSettingsPayload,
 } from '@/modules/company-ai';
 import type { LlmProvider } from '@/modules/platform-settings';
 import { CompanyAiRoleLimitsCard } from './CompanyAiRoleLimitsCard';
+import {
+  roleLimitsDraft,
+  roleLimitsPayload,
+  type RoleLimitsDraft,
+} from './role-limits-draft';
 import { CompanyAiUsageCard } from './CompanyAiUsageCard';
-
-const DEFAULT_GEMINI_MODEL = 'gemini-3.6-flash';
 
 /** Provayder — brend nomi, tarjima qilinmaydi. */
 const PROVIDER_NAMES: Record<string, string> = {
@@ -30,57 +39,112 @@ const PROVIDER_NAMES: Record<string, string> = {
   anthropic: 'Claude',
   deepinfra: 'DeepInfra',
 };
-const DEFAULT_ANTHROPIC_MODEL = 'claude-opus-5-5';
-const DEFAULT_DEEPINFRA_MODEL = 'deepseek-ai/DeepSeek-V4-Flash';
+const DEFAULT_MODEL: Record<LlmProvider, string> = {
+  gemini: 'gemini-3.6-flash',
+  anthropic: 'claude-opus-5-5',
+  deepinfra: 'deepseek-ai/DeepSeek-V4-Flash',
+};
+
+type KeyDraft = {
+  keySource: AiKeySource;
+  llmProvider: LlmProvider;
+  geminiKey: string;
+  geminiModel: string;
+  anthropicKey: string;
+  anthropicModel: string;
+  deepinfraKey: string;
+  deepinfraModel: string;
+};
+
+function keyDraft(s: CompanyAiSettings | undefined): KeyDraft {
+  return {
+    keySource: s?.keySource ?? 'platform',
+    llmProvider: s?.llmProvider ?? 'gemini',
+    geminiKey: '',
+    geminiModel: s?.geminiModel || DEFAULT_MODEL.gemini,
+    anthropicKey: '',
+    anthropicModel: s?.anthropicModel || DEFAULT_MODEL.anthropic,
+    deepinfraKey: '',
+    deepinfraModel: s?.deepinfraModel || DEFAULT_MODEL.deepinfra,
+  };
+}
+
+const KEY_FIELD = {
+  gemini: 'geminiKey',
+  anthropic: 'anthropicKey',
+  deepinfra: 'deepinfraKey',
+} as const satisfies Record<LlmProvider, keyof KeyDraft>;
+const MODEL_FIELD = {
+  gemini: 'geminiModel',
+  anthropic: 'anthropicModel',
+  deepinfra: 'deepinfraModel',
+} as const satisfies Record<LlmProvider, keyof KeyDraft>;
 
 /**
- * Korxona AI kaliti: Cleanet yoki o‘z kaliti.
- * Tanlov alohida — Cleanet ga qaytganda kiritilgan kalit o‘chmaydi.
+ * «Sozlamalar → AI yordamchi»: sarf, lavozim chegaralari va kalit — BITTA
+ * forma, saqlash pastdagi panelda (`UnsavedChangesBar`), faqat o‘zgargan
+ * maydon yuboriladi. Avval ikki kartada ikki xil «Saqlash» turardi.
+ * Cleanet ga qaytganda kiritilgan kalit o‘chmaydi.
  */
 export function CompanyAiSettingsTab() {
   const { t } = useTranslation();
   const { data: settings, isLoading } = useCompanyAiSettings();
+  const { data: limits, isLoading: limitsLoading } = useCompanyAiRoleLimits();
   const update = useUpdateCompanyAiSettings();
+  const updateLimits = useUpdateCompanyAiRoleLimits();
+  const test = useTestCompanyAiKey();
 
-  const { value: form, patch, reset } = useServerDraft({
-    keySource: (settings?.keySource ?? 'platform') as AiKeySource,
-    llmProvider: (settings?.llmProvider ?? 'gemini') as LlmProvider,
-    geminiKey: '',
-    geminiModel: settings?.geminiModel || DEFAULT_GEMINI_MODEL,
-    anthropicKey: '',
-    anthropicModel: settings?.anthropicModel || DEFAULT_ANTHROPIC_MODEL,
-    deepinfraKey: '',
-    deepinfraModel: settings?.deepinfraModel || DEFAULT_DEEPINFRA_MODEL,
-  });
+  const keyServer = keyDraft(settings);
+  const keys = useServerDraft(keyServer);
+  const limitsServer = roleLimitsDraft(limits?.roles);
+  const roles = useServerDraft(limitsServer);
 
-  if (isLoading || !settings) {
+  if (isLoading || limitsLoading || !settings || !limits) {
     return <LoadingState kind="data" />;
   }
 
-  const isOwn = form.keySource === 'own';
-  const isClaude = form.llmProvider === 'anthropic';
-  const isDeepinfra = form.llmProvider === 'deepinfra';
+  const form = keys.value;
+  const changed = (k: keyof KeyDraft) => form[k] !== keyServer[k];
+  const keysDirty = (Object.keys(keyServer) as Array<keyof KeyDraft>).some(
+    changed,
+  );
+  const limitsDirty = Object.keys(limitsServer).some(
+    (r) => roles.value[r] !== limitsServer[r],
+  );
+  const dirty = keysDirty || limitsDirty;
+  const saving = update.isPending || updateLimits.isPending;
+  const ceiling = limits.ceiling ?? 0;
 
-  const handleSave = async (e: FormEvent) => {
-    e.preventDefault();
-    await update.mutateAsync({
-      keySource: form.keySource,
-      llmProvider: form.llmProvider,
-      geminiModel: form.geminiModel.trim() || DEFAULT_GEMINI_MODEL,
-      anthropicModel: form.anthropicModel.trim() || DEFAULT_ANTHROPIC_MODEL,
-      deepinfraModel: form.deepinfraModel.trim() || DEFAULT_DEEPINFRA_MODEL,
-      ...(form.geminiKey.trim() ? { geminiApiKey: form.geminiKey.trim() } : {}),
-      ...(form.anthropicKey.trim()
-        ? { anthropicApiKey: form.anthropicKey.trim() }
-        : {}),
-      ...(form.deepinfraKey.trim()
-        ? { deepinfraApiKey: form.deepinfraKey.trim() }
-        : {}),
-    });
-    reset();
+  const isOwn = form.keySource === 'own';
+  const provider = form.llmProvider;
+
+  const handleSave = async () => {
+    // Avval kalit: manba almashsa server lavozim chegaralarini YANGI
+    // maksimum bilan qisadi.
+    if (keysDirty) {
+      const p: UpdateCompanyAiSettingsPayload = {};
+      if (changed('keySource')) p.keySource = form.keySource;
+      if (changed('llmProvider')) p.llmProvider = form.llmProvider;
+      for (const prov of ['gemini', 'anthropic', 'deepinfra'] as const) {
+        const mf = MODEL_FIELD[prov];
+        if (changed(mf)) p[mf] = form[mf].trim() || DEFAULT_MODEL[prov];
+        const kf = KEY_FIELD[prov];
+        const key = form[kf].trim();
+        if (key) p[`${prov}ApiKey`] = key;
+      }
+      await update.mutateAsync(p);
+      keys.reset();
+      test.reset();
+    }
+    if (limitsDirty) {
+      await updateLimits.mutateAsync(
+        roleLimitsPayload(limits.roles, roles.value, ceiling),
+      );
+      roles.reset();
+    }
   };
 
-  const handleClear = async (which: 'gemini' | 'anthropic' | 'deepinfra') => {
+  const handleClear = async (which: LlmProvider) => {
     await update.mutateAsync(
       which === 'gemini'
         ? { clearGeminiApiKey: true }
@@ -88,317 +152,322 @@ export function CompanyAiSettingsTab() {
           ? { clearAnthropicApiKey: true }
           : { clearDeepinfraApiKey: true },
     );
-    reset();
+    // Server kalitsiz «o'z kalitim» ni Cleanet ga qaytaradi — forma
+    // eskirgan tanlovni ushlab qolmasin.
+    keys.reset();
+    test.reset();
   };
 
-  const statusBadge = (configured: boolean) =>
-    configured ? (
-      <Badge variant="success">{t('settings.platform.configured')}</Badge>
-    ) : (
-      <Badge variant="muted">{t('settings.platform.notConfigured')}</Badge>
-    );
+  const configured: Record<LlmProvider, boolean> = {
+    gemini: settings.geminiApiKeyConfigured,
+    anthropic: settings.anthropicApiKeyConfigured,
+    deepinfra: settings.deepinfraApiKeyConfigured,
+  };
+  const hint: Record<LlmProvider, string | null> = {
+    gemini: settings.geminiApiKeyHint,
+    anthropic: settings.anthropicApiKeyHint,
+    deepinfra: settings.deepinfraApiKeyHint,
+  };
+  const canTest = form[KEY_FIELD[provider]].trim() !== '' || configured[provider];
+
+  const keyField = (prov: LlmProvider, id: string) => (
+    <ProviderKeyField
+      id={id}
+      label={t(
+        prov === 'gemini'
+          ? 'settings.platform.geminiKey'
+          : prov === 'anthropic'
+            ? 'settings.platform.anthropicKey'
+            : 'settings.platform.deepinfraKey',
+      )}
+      placeholder={
+        hint[prov] ??
+        t(
+          prov === 'gemini'
+            ? 'settings.platform.geminiKeyPlaceholder'
+            : prov === 'anthropic'
+              ? 'settings.platform.anthropicKeyPlaceholder'
+              : 'settings.platform.deepinfraKeyPlaceholder',
+        )
+      }
+      configured={configured[prov]}
+      value={form[KEY_FIELD[prov]]}
+      onChange={(v) => {
+        keys.patch({ [KEY_FIELD[prov]]: v } as Partial<KeyDraft>);
+        test.reset();
+      }}
+      clearLabel={t(
+        prov === 'gemini'
+          ? 'settings.companyAi.clearGemini'
+          : prov === 'anthropic'
+            ? 'settings.companyAi.clearAnthropic'
+            : 'settings.companyAi.clearDeepinfra',
+      )}
+      onClear={() => void handleClear(prov)}
+      busy={saving}
+    />
+  );
 
   return (
     <div className="space-y-6">
       {/* Avval natija (kim qancha), keyin taqsimot, eng pastda kalit —
           kalit bir marta sozlanadi, sarfga esa har oy qaraladi. */}
       <CompanyAiUsageCard />
-      <CompanyAiRoleLimitsCard />
+      <CompanyAiRoleLimitsCard
+        roles={limits.roles}
+        ceiling={ceiling}
+        form={roles.value}
+        onChange={(next: RoleLimitsDraft) => roles.patch(next)}
+      />
       <Card>
         <SectionHeader
           icon={Sparkles}
           title={t('settings.companyAi.title')}
           description={t('settings.companyAi.description')}
         />
-        <CardContent>
-          <form className="space-y-5" onSubmit={(e) => void handleSave(e)}>
-            <div
-              className="space-y-2"
-              role="radiogroup"
-              aria-label={t('settings.companyAi.keySource')}
-            >
-              <p className="text-sm font-medium">
-                {t('settings.companyAi.keySource')}
-              </p>
-              <ChoiceRow
-                checked={form.keySource === 'platform'}
-                title={t('settings.companyAi.sourcePlatform')}
-                hint={
-                  settings.platformReady
-                    ? t('settings.companyAi.sourcePlatformHint')
-                    : t('settings.companyAi.sourcePlatformMissing')
-                }
-                onSelect={() => patch({ keySource: 'platform' })}
-              />
-              <ChoiceRow
-                checked={form.keySource === 'own'}
-                title={t('settings.companyAi.sourceOwn')}
-                hint={t('settings.companyAi.sourceOwnHint')}
-                onSelect={() => patch({ keySource: 'own' })}
-              />
-            </div>
+        <CardContent className="space-y-5">
+          <div
+            className="space-y-2"
+            role="radiogroup"
+            aria-label={t('settings.companyAi.keySource')}
+          >
+            <p className="text-sm font-medium">
+              {t('settings.companyAi.keySource')}
+            </p>
+            <ChoiceRow
+              checked={form.keySource === 'platform'}
+              title={t('settings.companyAi.sourcePlatform')}
+              hint={
+                settings.platformReady
+                  ? t('settings.companyAi.sourcePlatformHint')
+                  : t('settings.companyAi.sourcePlatformMissing')
+              }
+              onSelect={() => keys.patch({ keySource: 'platform' })}
+            />
+            <ChoiceRow
+              checked={form.keySource === 'own'}
+              title={t('settings.companyAi.sourceOwn')}
+              hint={t('settings.companyAi.sourceOwnHint')}
+              onSelect={() => keys.patch({ keySource: 'own' })}
+            />
+          </div>
 
-            {isOwn && (
-              <>
-                {/* Claude qidiruv va ovozni qila olmaydi — ular uchun Gemini
-                    yoki DeepInfra kaliti kerak, Cleanet kalitiga o‘tilmaydi. */}
-                <InfoCallout tone="info">
-                  {t('settings.companyAi.ownTasks', {
-                    embed: settings.ownTasks.embed
-                      ? (PROVIDER_NAMES[settings.ownTasks.embed] ??
-                        settings.ownTasks.embed)
-                      : t('settings.companyAi.ownTaskEmbedOff'),
-                    speech: settings.ownTasks.speech
-                      ? (PROVIDER_NAMES[settings.ownTasks.speech] ??
-                        settings.ownTasks.speech)
-                      : t('settings.companyAi.ownTaskSpeechOff'),
-                  })}
-                </InfoCallout>
-                <div
-                  className="space-y-2"
-                  role="radiogroup"
-                  aria-label={t('settings.platform.llmProvider')}
-                >
-                  <p className="text-sm font-medium">
-                    {t('settings.platform.llmProvider')}
-                  </p>
-                  <ChoiceRow
-                    checked={form.llmProvider === 'gemini'}
-                    title={t('settings.platform.llmProviderGemini')}
-                    hint={t('settings.platform.llmProviderGeminiHint')}
-                    onSelect={() => patch({ llmProvider: 'gemini' })}
-                  />
-                  <ChoiceRow
-                    checked={isDeepinfra}
-                    title={t('settings.platform.llmProviderDeepinfra')}
-                    hint={t('settings.platform.llmProviderDeepinfraHint')}
-                    onSelect={() => patch({ llmProvider: 'deepinfra' })}
-                  />
-                  <ChoiceRow
-                    checked={isClaude}
-                    title={t('settings.platform.llmProviderAnthropic')}
-                    hint={t('settings.platform.llmProviderAnthropicHint')}
-                    onSelect={() => patch({ llmProvider: 'anthropic' })}
-                  />
-                </div>
-
-                <div className="space-y-4">
-                  {form.llmProvider === 'gemini' && (
-                    <>
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <label
-                            className="text-sm font-medium"
-                            htmlFor="company-gemini-key"
-                          >
-                            {t('settings.platform.geminiKey')}
-                          </label>
-                          {statusBadge(settings.geminiApiKeyConfigured)}
-                        </div>
-                        <PasswordInput
-                          id="company-gemini-key"
-                          autoComplete="off"
-                          placeholder={
-                            settings.geminiApiKeyHint ??
-                            t('settings.platform.geminiKeyPlaceholder')
-                          }
-                          value={form.geminiKey}
-                          onChange={(e) =>
-                            patch({ geminiKey: e.target.value })
-                          }
-                        />
-                        {settings.geminiApiKeyConfigured && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => void handleClear('gemini')}
-                            disabled={update.isPending}
-                          >
-                            {t('settings.companyAi.clearGemini')}
-                          </Button>
-                        )}
-                      </div>
-                      <div className="space-y-2">
-                        <label
-                          className="text-sm font-medium"
-                          htmlFor="company-gemini-model"
-                        >
-                          {t('settings.platform.geminiModel')}
-                        </label>
-                        <Input
-                          id="company-gemini-model"
-                          placeholder={DEFAULT_GEMINI_MODEL}
-                          value={form.geminiModel}
-                          onChange={(e) =>
-                            patch({ geminiModel: e.target.value })
-                          }
-                        />
-                      </div>
-                    </>
-                  )}
-
-                  {isDeepinfra && (
-                    <>
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <label
-                            className="text-sm font-medium"
-                            htmlFor="company-deepinfra-key"
-                          >
-                            {t('settings.platform.deepinfraKey')}
-                          </label>
-                          {statusBadge(settings.deepinfraApiKeyConfigured)}
-                        </div>
-                        <PasswordInput
-                          id="company-deepinfra-key"
-                          autoComplete="off"
-                          placeholder={
-                            settings.deepinfraApiKeyHint ??
-                            t('settings.platform.deepinfraKeyPlaceholder')
-                          }
-                          value={form.deepinfraKey}
-                          onChange={(e) =>
-                            patch({ deepinfraKey: e.target.value })
-                          }
-                        />
-                        {settings.deepinfraApiKeyConfigured && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => void handleClear('deepinfra')}
-                            disabled={update.isPending}
-                          >
-                            {t('settings.companyAi.clearDeepinfra')}
-                          </Button>
-                        )}
-                      </div>
-                      <div className="space-y-2">
-                        <label
-                          className="text-sm font-medium"
-                          htmlFor="company-deepinfra-model"
-                        >
-                          {t('settings.platform.deepinfraModel')}
-                        </label>
-                        <Input
-                          id="company-deepinfra-model"
-                          placeholder={DEFAULT_DEEPINFRA_MODEL}
-                          value={form.deepinfraModel}
-                          onChange={(e) =>
-                            patch({ deepinfraModel: e.target.value })
-                          }
-                        />
-                        <p className="text-xs text-muted-foreground">
-                          {t('settings.platform.deepinfraModelHint')}
-                        </p>
-                      </div>
-                      <InfoCallout tone="info">
-                        {t('settings.companyAi.claudeGeminiHint')}
-                      </InfoCallout>
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <label
-                            className="text-sm font-medium"
-                            htmlFor="company-gemini-key-opt"
-                          >
-                            {t('settings.platform.geminiKey')}
-                          </label>
-                          {statusBadge(settings.geminiApiKeyConfigured)}
-                        </div>
-                        <PasswordInput
-                          id="company-gemini-key-opt"
-                          autoComplete="off"
-                          placeholder={
-                            settings.geminiApiKeyHint ??
-                            t('settings.platform.geminiKeyPlaceholder')
-                          }
-                          value={form.geminiKey}
-                          onChange={(e) =>
-                            patch({ geminiKey: e.target.value })
-                          }
-                        />
-                      </div>
-                    </>
-                  )}
-
-                  {isClaude && (
-                    <>
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <label
-                            className="text-sm font-medium"
-                            htmlFor="company-anthropic-key"
-                          >
-                            {t('settings.platform.anthropicKey')}
-                          </label>
-                          {statusBadge(settings.anthropicApiKeyConfigured)}
-                        </div>
-                        <PasswordInput
-                          id="company-anthropic-key"
-                          autoComplete="off"
-                          placeholder={
-                            settings.anthropicApiKeyHint ??
-                            t('settings.platform.anthropicKeyPlaceholder')
-                          }
-                          value={form.anthropicKey}
-                          onChange={(e) =>
-                            patch({ anthropicKey: e.target.value })
-                          }
-                        />
-                        {settings.anthropicApiKeyConfigured && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => void handleClear('anthropic')}
-                            disabled={update.isPending}
-                          >
-                            {t('settings.companyAi.clearAnthropic')}
-                          </Button>
-                        )}
-                      </div>
-                      <div className="space-y-2">
-                        <label
-                          className="text-sm font-medium"
-                          htmlFor="company-anthropic-model"
-                        >
-                          {t('settings.platform.anthropicModel')}
-                        </label>
-                        <Input
-                          id="company-anthropic-model"
-                          placeholder={DEFAULT_ANTHROPIC_MODEL}
-                          value={form.anthropicModel}
-                          onChange={(e) =>
-                            patch({ anthropicModel: e.target.value })
-                          }
-                        />
-                      </div>
-                      <InfoCallout tone="info">
-                        {t('settings.companyAi.claudeGeminiHint')}
-                      </InfoCallout>
-                    </>
-                  )}
-                </div>
-              </>
-            )}
-
-            {!isOwn && !settings.platformReady && (
-              <InfoCallout tone="warning">
-                {t('settings.companyAi.sourcePlatformMissing')}
+          {isOwn && (
+            <>
+              {/* Claude qidiruv va ovozni qila olmaydi — ular uchun Gemini
+                  yoki DeepInfra kaliti kerak, Cleanet kalitiga o‘tilmaydi. */}
+              <InfoCallout tone="info">
+                {t('settings.companyAi.ownTasks', {
+                  embed: settings.ownTasks.embed
+                    ? (PROVIDER_NAMES[settings.ownTasks.embed] ??
+                      settings.ownTasks.embed)
+                    : t('settings.companyAi.ownTaskEmbedOff'),
+                  speech: settings.ownTasks.speech
+                    ? (PROVIDER_NAMES[settings.ownTasks.speech] ??
+                      settings.ownTasks.speech)
+                    : t('settings.companyAi.ownTaskSpeechOff'),
+                })}
               </InfoCallout>
-            )}
+              <div
+                className="space-y-2"
+                role="radiogroup"
+                aria-label={t('settings.platform.llmProvider')}
+              >
+                <p className="text-sm font-medium">
+                  {t('settings.platform.llmProvider')}
+                </p>
+                <ChoiceRow
+                  checked={provider === 'gemini'}
+                  title={t('settings.platform.llmProviderGemini')}
+                  hint={t('settings.platform.llmProviderGeminiHint')}
+                  onSelect={() => {
+                    keys.patch({ llmProvider: 'gemini' });
+                    test.reset();
+                  }}
+                />
+                <ChoiceRow
+                  checked={provider === 'deepinfra'}
+                  title={t('settings.platform.llmProviderDeepinfra')}
+                  hint={t('settings.platform.llmProviderDeepinfraHint')}
+                  onSelect={() => {
+                    keys.patch({ llmProvider: 'deepinfra' });
+                    test.reset();
+                  }}
+                />
+                <ChoiceRow
+                  checked={provider === 'anthropic'}
+                  title={t('settings.platform.llmProviderAnthropic')}
+                  hint={t('settings.platform.llmProviderAnthropicHint')}
+                  onSelect={() => {
+                    keys.patch({ llmProvider: 'anthropic' });
+                    test.reset();
+                  }}
+                />
+              </div>
 
-            <div className="flex justify-end">
-              <Button type="submit" disabled={update.isPending}>
-                {update.isPending
-                  ? t('common.actions.saving')
-                  : t('common.actions.save')}
-              </Button>
-            </div>
-          </form>
+              <section className="space-y-4 rounded-xl border border-border/70 p-4 sm:p-5">
+                {keyField(provider, `company-${provider}-key`)}
+                <div className="space-y-2">
+                  <label
+                    className="text-sm font-medium"
+                    htmlFor={`company-${provider}-model`}
+                  >
+                    {t(
+                      provider === 'gemini'
+                        ? 'settings.platform.geminiModel'
+                        : provider === 'anthropic'
+                          ? 'settings.platform.anthropicModel'
+                          : 'settings.platform.deepinfraModel',
+                    )}
+                  </label>
+                  <Input
+                    id={`company-${provider}-model`}
+                    placeholder={DEFAULT_MODEL[provider]}
+                    value={form[MODEL_FIELD[provider]]}
+                    onChange={(e) => {
+                      keys.patch({
+                        [MODEL_FIELD[provider]]: e.target.value,
+                      } as Partial<KeyDraft>);
+                      test.reset();
+                    }}
+                  />
+                  {provider === 'deepinfra' && (
+                    <p className="text-xs text-muted-foreground">
+                      {t('settings.platform.deepinfraModelHint')}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!canTest || test.isPending}
+                    onClick={() =>
+                      test.mutate({
+                        llmProvider: provider,
+                        apiKey: form[KEY_FIELD[provider]].trim() || undefined,
+                        model: form[MODEL_FIELD[provider]].trim() || undefined,
+                      })
+                    }
+                  >
+                    {test.isPending
+                      ? t('settings.platform.aiTesting')
+                      : t('settings.companyAi.testKey')}
+                  </Button>
+                  <p className="text-xs text-muted-foreground">
+                    {t('settings.companyAi.testKeyHint')}
+                  </p>
+                </div>
+                {test.isSuccess && (
+                  <InfoCallout
+                    tone="primary"
+                    title={t('settings.companyAi.testOk', {
+                      model: test.data.model,
+                    })}
+                  >
+                    {test.data.answer}
+                  </InfoCallout>
+                )}
+                {test.isError && (
+                  <InfoCallout
+                    tone="warning"
+                    title={t('settings.companyAi.testFailed')}
+                  >
+                    {getErrorMessage(test.error) ??
+                      t('toast.error.generic')}
+                  </InfoCallout>
+                )}
+              </section>
+
+              {provider !== 'gemini' && (
+                <section className="space-y-3 rounded-xl border border-border/70 p-4 sm:p-5">
+                  <InfoCallout tone="info">
+                    {t('settings.companyAi.claudeGeminiHint')}
+                  </InfoCallout>
+                  {keyField('gemini', 'company-gemini-key-opt')}
+                </section>
+              )}
+            </>
+          )}
+
+          {!isOwn && !settings.platformReady && (
+            <InfoCallout tone="warning">
+              {t('settings.companyAi.sourcePlatformMissing')}
+            </InfoCallout>
+          )}
         </CardContent>
       </Card>
+
+      {dirty && (
+        <UnsavedChangesBar
+          saving={saving}
+          onCancel={() => {
+            keys.reset();
+            roles.reset();
+            test.reset();
+          }}
+          onSave={() => void handleSave()}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Bitta provayder kaliti: holat belgisi, maydon va «o‘chirish». */
+function ProviderKeyField({
+  id,
+  label,
+  placeholder,
+  configured,
+  value,
+  onChange,
+  clearLabel,
+  onClear,
+  busy,
+}: {
+  id: string;
+  label: string;
+  placeholder: string;
+  configured: boolean;
+  value: string;
+  onChange: (v: string) => void;
+  clearLabel: string;
+  onClear: () => void;
+  busy: boolean;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <label className="text-sm font-medium" htmlFor={id}>
+          {label}
+        </label>
+        {configured ? (
+          <Badge variant="success">{t('settings.platform.configured')}</Badge>
+        ) : (
+          <Badge variant="muted">{t('settings.platform.notConfigured')}</Badge>
+        )}
+      </div>
+      <PasswordInput
+        id={id}
+        autoComplete="off"
+        placeholder={placeholder}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      {configured && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onClear}
+          disabled={busy}
+        >
+          {clearLabel}
+        </Button>
+      )}
     </div>
   );
 }

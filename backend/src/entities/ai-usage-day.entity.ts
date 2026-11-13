@@ -9,9 +9,11 @@ import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
  * (`INSERT … ON CONFLICT DO UPDATE`) — parallel savollar sanoqni yo'qotmaydi.
  */
 @Entity('ai_usage_days')
-@Index('UQ_ai_usage_days_user_day', ['companyId', 'userId', 'day'], {
-  unique: true,
-})
+@Index(
+  'UQ_ai_usage_days_user_day_source',
+  ['companyId', 'userId', 'day', 'keySource'],
+  { unique: true },
+)
 @Index('IDX_ai_usage_days_day', ['day'])
 export class AiUsageDay {
   @PrimaryGeneratedColumn('uuid')
@@ -22,6 +24,18 @@ export class AiUsageDay {
 
   @Column({ name: 'user_id', type: 'uuid' })
   userId: string;
+
+  /**
+   * Qaysi kalit bilan: `platform` (Cleanet — oylik $ hisobiga kiradi) yoki
+   * `own` (korxona o'zi to'laydi — faqat ko'rsatiladi).
+   */
+  @Column({
+    name: 'key_source',
+    type: 'varchar',
+    length: 16,
+    default: 'platform',
+  })
+  keySource: 'platform' | 'own';
 
   /** Toshkent biznes kuni. */
   @Column({ type: 'date' })

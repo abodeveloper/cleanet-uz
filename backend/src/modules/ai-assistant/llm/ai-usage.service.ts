@@ -13,7 +13,10 @@ import {
   CompanyAiSettingsService,
   type CompanyAiControl,
 } from '../company-ai/company-ai-settings.service';
-import { limitsForKeySource } from '../company-ai/company-ai-rules';
+import {
+  limitsForKeySource,
+  personCeilingFor,
+} from '../company-ai/company-ai-rules';
 import {
   AI_LIMIT_MESSAGES,
   AI_SYSTEM_USER_ID,
@@ -25,7 +28,30 @@ import {
 } from './ai-usage-rules';
 import type { AiTask } from './ai-tasks';
 import { estimateCostUsd, priceFor } from './llm-pricing';
-import type { LlmUsage } from './llm.types';
+import type { LlmFailureReason } from './llm-errors';
+import type { LlmConfig, LlmUsage } from './llm.types';
+
+/** Telegram/push matni (ilovada `notif.ai_own_key_failed_*` to'rt tilda). */
+const OWN_KEY_FAILURE_TEXT: Record<
+  Exclude<LlmFailureReason, 'other'>,
+  { title: string; body: string }
+> = {
+  auth: {
+    title: 'O‘z AI kalitingiz ishlamayapti',
+    body: 'Provayder kalitni rad etdi — u noto‘g‘ri yoki o‘chirilgan. Xodimlar AI yordamchidan foydalana olmayapti. Yangi kalitni «Sozlamalar → AI yordamchi» da kiriting.',
+  },
+  quota: {
+    title: 'O‘z AI kalitingizning limiti tugadi',
+    body: 'Provayder hisobida kvota yoki to‘lov tugagan. Xodimlar AI yordamchidan foydalana olmayapti. Provayder hisobini to‘ldiring yoki Cleanet kalitiga o‘ting.',
+  },
+  model: {
+    title: 'O‘z AI kalitingizdagi model topilmadi',
+    body: 'Sozlamadagi model nomi noto‘g‘ri. Xodimlar AI yordamchidan foydalana olmayapti. Model nomini «Sozlamalar → AI yordamchi» da tuzating.',
+  },
+};
+
+/** Sarf qaysi kalitdan: Cleanet (`platform`) yoki korxonaning o'zi (`own`). */
+export type AiKeySource = LlmConfig['keySource'];
 
 export type AiUsageRow = {
   companyId: string;
@@ -33,6 +59,7 @@ export type AiUsageRow = {
   questions: number;
   /** Bugungi (Toshkent) savollar — kunlik chegaraga yaqinligini ko‘rsatish. */
   todayQuestions: number;
+  /** Token va $ — faqat Cleanet kalitidagi sarf (o'z kalitiniki kirmaydi). */
   inputTokens: number;
   outputTokens: number;
   costUsd: number;
@@ -90,9 +117,9 @@ export class AiUsageService {
     private readonly notifications: NotificationsService,
   ) {}
 
-  /** Bir kishiga kunlik maksimum: korxonaga alohida berilgan → platforma. */
+  /** Bir kishiga kunlik maksimum: o'z kalitida yo'q, aks holda korxona → platforma. */
   private dailyUserFor(limits: AiLimits, control: CompanyAiControl): number {
-    return control.dailyUser ?? limits.dailyUser;
+    return personCeilingFor(control, limits.dailyUser);
   }
 
   /** Amaldagi oylik $: o‘z kalitida 0 (pul korxonaniki), aks holda korxona → platforma. */
@@ -123,7 +150,7 @@ export class AiUsageService {
     >(
       `SELECT
          COALESCE(SUM(d.questions) FILTER (WHERE d.day = $3 AND d.user_id = $2), 0)::int AS user_today,
-         COALESCE(SUM(d.cost_usd), 0)::float AS company_month_usd
+         COALESCE(SUM(d.cost_usd) FILTER (WHERE d.key_source = 'platform'), 0)::float AS company_month_usd
        FROM ai_usage_days d
        WHERE d.company_id = $1 AND d.day >= $4`,
       [user.companyId, this.userId(user), today, monthStart],
@@ -166,7 +193,8 @@ export class AiUsageService {
     const month = businessDateKey(new Date()).slice(0, 7);
     const [row] = await this.repo.query<Array<{ usd: number }>>(
       `SELECT COALESCE(SUM(cost_usd), 0)::float AS usd FROM ai_usage_days
-        WHERE company_id = $1 AND day >= ($2 || '-01')::date`,
+        WHERE company_id = $1 AND key_source = 'platform'
+          AND day >= ($2 || '-01')::date`,
       [companyId, month],
     );
     return Number(row?.usd ?? 0) >= monthlyUsd;
@@ -177,6 +205,7 @@ export class AiUsageService {
     user: AuthUser,
     model: string,
     usage: LlmUsage | null,
+    keySource: AiKeySource,
   ): Promise<number | null> {
     if (!user.companyId) {
       const { prices } = await this.platform.getAiLimits();
@@ -191,6 +220,7 @@ export class AiUsageService {
       'chat',
       model,
       usage,
+      keySource,
     );
   }
 
@@ -204,9 +234,18 @@ export class AiUsageService {
     task: AiTask,
     model: string,
     usage: LlmUsage | null,
+    keySource: AiKeySource,
   ): Promise<void> {
     if (!usage || !user.companyId) return;
-    await this.write(user.companyId, this.userId(user), 0, task, model, usage);
+    await this.write(
+      user.companyId,
+      this.userId(user),
+      0,
+      task,
+      model,
+      usage,
+      keySource,
+    );
   }
 
   /**
@@ -217,9 +256,18 @@ export class AiUsageService {
     companyId: string,
     model: string,
     usage: LlmUsage | null,
+    keySource: AiKeySource,
   ): Promise<void> {
     if (!usage) return;
-    await this.write(companyId, AI_SYSTEM_USER_ID, 0, 'chat', model, usage);
+    await this.write(
+      companyId,
+      AI_SYSTEM_USER_ID,
+      0,
+      'chat',
+      model,
+      usage,
+      keySource,
+    );
   }
 
   private async write(
@@ -229,6 +277,7 @@ export class AiUsageService {
     task: AiTask,
     model: string,
     usage: LlmUsage | null,
+    keySource: AiKeySource,
   ): Promise<number | null> {
     const { prices } = await this.platform.getAiLimits();
     const cost = usage
@@ -238,9 +287,9 @@ export class AiUsageService {
       const [row] = await this.repo.query<Array<{ month_usd: number }>>(
         `WITH up AS (
            INSERT INTO ai_usage_days
-             (company_id, user_id, day, questions, input_tokens, output_tokens, cost_usd)
-           VALUES ($1, $2, $3, $7, $4, $5, $6)
-           ON CONFLICT (company_id, user_id, day) DO UPDATE SET
+             (company_id, user_id, day, questions, input_tokens, output_tokens, cost_usd, key_source)
+           VALUES ($1, $2, $3, $7, $4, $5, $6, $8)
+           ON CONFLICT (company_id, user_id, day, key_source) DO UPDATE SET
              questions = ai_usage_days.questions + EXCLUDED.questions,
              input_tokens = ai_usage_days.input_tokens + EXCLUDED.input_tokens,
              output_tokens = ai_usage_days.output_tokens + EXCLUDED.output_tokens,
@@ -249,7 +298,8 @@ export class AiUsageService {
          )
          SELECT COALESCE(SUM(cost_usd), 0)::float AS month_usd
            FROM ai_usage_days
-          WHERE company_id = $1 AND day >= date_trunc('month', $3::date)`,
+          WHERE company_id = $1 AND key_source = 'platform'
+            AND day >= date_trunc('month', $3::date)`,
         [
           companyId,
           userId,
@@ -258,11 +308,13 @@ export class AiUsageService {
           usage?.outputTokens ?? 0,
           cost ?? 0,
           questions,
+          keySource,
         ],
       );
       // CTE yangilanishi tashqi SELECT ga ko‘rinmaydi — bu qiymat SHU
       // sarfdan OLDINGI oy jami.
-      if (cost && cost > 0) {
+      // O'z kalitidagi sarf Cleanet hisobiga kirmaydi — 80/100% xabari yo'q.
+      if (keySource === 'platform' && cost && cost > 0) {
         const before = Number(row?.month_usd ?? 0);
         await this.notifyBudget(companyId, before, before + cost);
       }
@@ -335,6 +387,51 @@ export class AiUsageService {
     }
   }
 
+  /**
+   * Korxonaning O'Z kaliti provayderda rad etildi — rahbarga, sabab bo'yicha
+   * kuniga BIR marta (claim kaliti). Xodim buni tuzata olmaydi, rahbar esa
+   * xabarsiz qolsa AI «indamay» ishlamay turardi. Xato so'rovni yiqitmaydi.
+   */
+  async notifyOwnKeyFailure(
+    companyId: string,
+    reason: Exclude<LlmFailureReason, 'other'>,
+  ): Promise<void> {
+    try {
+      const day = businessDateKey(new Date());
+      try {
+        await this.reminderRepo.insert({
+          companyId,
+          reminderKey: `aiOwnKey:${reason}:${companyId}:${day}`,
+        });
+      } catch {
+        return; // bugun allaqachon yuborilgan
+      }
+      const owners: Array<{ id: string }> = await this.repo.query(
+        `SELECT id FROM users
+          WHERE company_id = $1 AND is_active = true AND role = 'company_admin'`,
+        [companyId],
+      );
+      if (owners.length === 0) return;
+      const msg = `ai_own_key_failed_${reason}` as const;
+      const text = OWN_KEY_FAILURE_TEXT[reason];
+      await this.notifications.deliver(
+        companyId,
+        owners.map((o) => ({
+          recipientId: o.id,
+          category: NotificationCategory.SYSTEM,
+          type: 'ai_own_key_failed',
+          title: text.title,
+          body: text.body,
+          data: { msg, url: '/settings?tab=company-ai' },
+        })),
+        [],
+        null,
+      );
+    } catch (err) {
+      this.logger.warn(`O‘z kaliti xabari yuborilmadi: ${String(err)}`);
+    }
+  }
+
   /** Rahbar: shu oy kim qancha so‘radi va hisobning qancha qismi ketdi. */
   async companyUsage(companyId: string): Promise<CompanyAiUsageView> {
     const today = businessDateKey(new Date());
@@ -364,7 +461,8 @@ export class AiUsageService {
     );
     const [money] = await this.repo.query<Array<{ usd: number }>>(
       `SELECT COALESCE(SUM(cost_usd), 0)::float AS usd FROM ai_usage_days
-        WHERE company_id = $1 AND day >= ($2 || '-01')::date`,
+        WHERE company_id = $1 AND key_source = 'platform'
+          AND day >= ($2 || '-01')::date`,
       [companyId, month],
     );
     const monthlyUsd = this.monthlyUsdFor(limits, control);
@@ -442,9 +540,9 @@ export class AiUsageService {
               SUM(u.questions)::int AS questions,
               SUM(CASE WHEN u.day = $2::date THEN u.questions ELSE 0 END)::int
                 AS today_questions,
-              SUM(u.input_tokens)::bigint AS input_tokens,
-              SUM(u.output_tokens)::bigint AS output_tokens,
-              SUM(u.cost_usd)::float AS cost_usd,
+              COALESCE(SUM(u.input_tokens) FILTER (WHERE u.key_source = 'platform'), 0)::bigint AS input_tokens,
+              COALESCE(SUM(u.output_tokens) FILTER (WHERE u.key_source = 'platform'), 0)::bigint AS output_tokens,
+              COALESCE(SUM(u.cost_usd) FILTER (WHERE u.key_source = 'platform'), 0)::float AS cost_usd,
               (c.ai_key_source = 'own') AS own_key,
               c.ai_enabled, c.ai_monthly_usd
          FROM ai_usage_days u

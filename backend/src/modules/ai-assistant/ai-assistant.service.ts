@@ -1,8 +1,13 @@
 import {
   BadRequestException,
+  HttpException,
+  HttpStatus,
   Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { UserRole } from '../../common/enums';
+import { ownKeyFailure } from './company-ai/company-ai-rules';
+import { llmFailureReason } from './llm/llm-errors';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import type { AiAssistantLogsQueryDto } from './dto/ai-assistant-logs-query.dto';
@@ -304,8 +309,13 @@ ${dto.message.trim()}
       });
 
       const spent = currentLlmUsage();
-      const costUsd = await this.usage.record(user, result.model, spent);
-      await this.recordEmbeddings(user);
+      const costUsd = await this.usage.record(
+        user,
+        result.model,
+        spent,
+        config.keySource,
+      );
+      await this.recordEmbeddings(user, config.keySource);
 
       await this.logs.logAsk({
         user,
@@ -375,9 +385,15 @@ ${dto.message.trim()}
       // Javob yiqildi, lekin reja/chuqurlashtirish chaqiruvlari pul sarflagan:
       // savol sanalmaydi (xodim javob olmadi), sarf esa oylik hisobga yoziladi.
       await this.usage
-        .recordSide(user, 'chat', config.model, currentLlmUsage())
+        .recordSide(
+          user,
+          'chat',
+          config.model,
+          currentLlmUsage(),
+          config.keySource,
+        )
         .catch(() => undefined);
-      await this.recordEmbeddings(user);
+      await this.recordEmbeddings(user, config.keySource);
       await this.logs.logAsk({
         user,
         message: dto.message,
@@ -390,7 +406,7 @@ ${dto.message.trim()}
         retrievalMode: retrieval.mode,
         errorMessage: msg,
       });
-      throw err;
+      throw this.ownKeyError(err, config, user);
     }
   }
 
@@ -428,14 +444,20 @@ ${dto.message.trim()}
    * (Gemini oilasi), javob modeli narxi bilan aralashmaydi. Xato javobni
    * yiqitmaydi.
    */
-  private async recordEmbeddings(user: AuthUser): Promise<void> {
+  private async recordEmbeddings(
+    user: AuthUser,
+    keySource: LlmConfig['keySource'],
+  ): Promise<void> {
     const spent = currentEmbedUsage();
     if (!spent) return;
     await this.usage
-      .recordSide(user, 'embed', spent.model, {
-        inputTokens: spent.tokens,
-        outputTokens: 0,
-      })
+      .recordSide(
+        user,
+        'embed',
+        spent.model,
+        { inputTokens: spent.tokens, outputTokens: 0 },
+        keySource,
+      )
       .catch(() => undefined);
   }
 
@@ -480,18 +502,53 @@ ${dto.message.trim()}
       );
     }
 
-    const result = await this.gemini.transcribeAudio({
-      apiKey: engine.apiKey,
-      model: engine.model,
-      mimeType,
-      base64: file.buffer.toString('base64'),
-      localeHint: this.transcribeLocaleHint(locale),
-    });
+    const result = await this.gemini
+      .transcribeAudio({
+        apiKey: engine.apiKey,
+        model: engine.model,
+        mimeType,
+        base64: file.buffer.toString('base64'),
+        localeHint: this.transcribeLocaleHint(locale),
+      })
+      .catch((err: unknown) => {
+        throw this.ownKeyError(err, llm, user);
+      });
 
-    // Ovoz Gemini'da Cleanet kaliti bilan — puli korxona oylik hisobiga.
-    await this.usage.recordSide(user, 'speech', result.model, result.usage);
+    // Ovoz sarfi o'sha kalit manbasi bilan: Cleanet kalitida oylik hisobga.
+    await this.usage.recordSide(
+      user,
+      'speech',
+      result.model,
+      result.usage,
+      llm.keySource,
+    );
 
     return { text: result.text, model: result.model };
+  }
+
+  /**
+   * O'z kaliti provayderda yiqilsa — xodimga umumiy jumla, rahbarga sabab
+   * (`ownKeyFailure`) va rahbarga bildirishnoma (kuniga bir marta). Cleanet
+   * kalitidagi xato o'zgarmaydi.
+   */
+  private ownKeyError(
+    err: unknown,
+    config: LlmConfig,
+    user: AuthUser,
+  ): unknown {
+    const reason = llmFailureReason(err);
+    if (config.keySource !== 'own' || !reason) return err;
+    const view = ownKeyFailure(reason, user.role === UserRole.COMPANY_ADMIN);
+    if (view.notify && user.companyId) {
+      void this.usage.notifyOwnKeyFailure(
+        user.companyId,
+        reason as Exclude<typeof reason, 'other'>,
+      );
+    }
+    return new HttpException(
+      { message: view.message, code: 'AI_OWN_KEY_FAILED', reason },
+      HttpStatus.SERVICE_UNAVAILABLE,
+    );
   }
 
   private normalizeAudioMime(

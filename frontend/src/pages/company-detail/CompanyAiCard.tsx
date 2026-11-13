@@ -6,7 +6,7 @@ import {
   Sparkles,
   Wallet,
 } from "lucide-react";
-import { SectionHeader } from "@/components/common";
+import { InfoCallout, SectionHeader } from "@/components/common";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -29,6 +29,7 @@ export function CompanyAiCard({
   enabled,
   monthlyUsd,
   dailyUser,
+  ownKey = false,
 }: {
   id: string;
   enabled: boolean;
@@ -36,6 +37,8 @@ export function CompanyAiCard({
   monthlyUsd: number | null;
   /** Korxonaga alohida kunlik maksimum; `null` — platformaniki. */
   dailyUser: number | null;
+  /** Korxona o'z kalitini ishlatadi — ikkala chegara ham ishlamaydi. */
+  ownKey?: boolean;
 }) {
   const { t } = useTranslation();
   const save = useSetCompanyAiControl(id);
@@ -66,11 +69,18 @@ export function CompanyAiCard({
           </div>
         }
       />
-      <CardContent>
+      <CardContent className="space-y-4">
+        {/* Raqam tursa-yu ishlamasa — «30 ↔ 20» kabi nomuvofiqlik: o'z
+            kalitida pulni korxona to'laydi, chegara Cleanet'niki emas. */}
+        {ownKey && (
+          <InfoCallout tone="info" title={t("companies.ai.ownKeyTitle")}>
+            {t("companies.ai.ownKeyHint")}
+          </InfoCallout>
+        )}
         <div
           className={cn(
             "grid gap-4 md:grid-cols-2",
-            !enabled && "opacity-60",
+            (!enabled || ownKey) && "opacity-60",
           )}
         >
           <LimitTile

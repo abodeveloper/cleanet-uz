@@ -261,6 +261,10 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   // Korxonaning oylik AI hisobi — 80% va tugadi (rahbarga)
   'ai_budget_warning',
   'ai_budget_exhausted',
+  // Korxonaning o'z AI kaliti ishlamay qoldi (rahbarga, sabab bo'yicha)
+  'ai_own_key_failed_auth',
+  'ai_own_key_failed_quota',
+  'ai_own_key_failed_model',
   // Xodim AI yordamchidan so'ragan buyurtma kuzatuvi
   'assistant_watch_stays',
   'assistant_watch_changed',

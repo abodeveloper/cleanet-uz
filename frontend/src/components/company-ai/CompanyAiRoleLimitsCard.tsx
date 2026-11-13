@@ -1,56 +1,29 @@
-import type { FormEvent } from 'react';
 import { Users } from 'lucide-react';
 import { useLabels, useTranslation } from '@/i18n';
-import { InfoCallout, LoadingState, SectionHeader } from '@/components/common';
-import { Button } from '@/components/ui/button';
+import { InfoCallout, SectionHeader } from '@/components/common';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { useServerDraft } from '@/hooks/useServerDraft';
-import {
-  useCompanyAiRoleLimits,
-  useUpdateCompanyAiRoleLimits,
-} from '@/modules/company-ai';
+import type { AiRoleLimit } from '@/modules/company-ai';
+import type { RoleLimitsDraft } from './role-limits-draft';
 
 /**
  * «Kimga qancha» — rol bo‘yicha kunlik savol chegarasi. Rahbar o‘zi
  * cheklanmaydi (faqat Cleanet’ning kunlik maksimumi), 0 — shu rolga AI yo‘q.
+ * O'z «Saqlash» tugmasi YO'Q — sahifa pastidagi bitta panel saqlaydi.
  */
-export function CompanyAiRoleLimitsCard() {
+export function CompanyAiRoleLimitsCard({
+  roles,
+  ceiling,
+  form,
+  onChange,
+}: {
+  roles: AiRoleLimit[];
+  ceiling: number;
+  form: RoleLimitsDraft;
+  onChange: (next: RoleLimitsDraft) => void;
+}) {
   const { t } = useTranslation();
   const labels = useLabels();
-  const { data, isLoading } = useCompanyAiRoleLimits();
-  const update = useUpdateCompanyAiRoleLimits();
-
-  const initial: Record<string, string> = {};
-  for (const r of data?.roles ?? []) {
-    // Maydonda AMALDAGI raqam — Cleanet maksimumidan oshgani ko'rsatilmaydi.
-    initial[r.role] = String(r.effective ?? r.limit);
-  }
-  const { value: form, patch, reset } = useServerDraft(initial);
-
-  if (isLoading || !data) {
-    return (
-      <Card>
-        <CardContent className="py-6">
-          <LoadingState kind="data" />
-        </CardContent>
-      </Card>
-    );
-  }
-
-  const ceiling = data.ceiling ?? 0;
-
-  const handleSave = async (e: FormEvent) => {
-    e.preventDefault();
-    const limits: Record<string, number> = {};
-    for (const r of data.roles) {
-      const n = Math.round(Number(form[r.role]));
-      const v = Number.isFinite(n) && n >= 0 ? n : (r.effective ?? r.limit);
-      limits[r.role] = ceiling > 0 ? Math.min(v, ceiling) : v;
-    }
-    await update.mutateAsync(limits);
-    reset();
-  };
 
   return (
     <Card>
@@ -60,7 +33,7 @@ export function CompanyAiRoleLimitsCard() {
         description={t('settings.companyAi.limits.description')}
       />
       <CardContent>
-        <form className="space-y-4" onSubmit={(e) => void handleSave(e)}>
+        <div className="space-y-4">
           <InfoCallout tone="info">
             {ceiling > 0
               ? t('settings.companyAi.limits.ownerHint', {
@@ -70,7 +43,7 @@ export function CompanyAiRoleLimitsCard() {
           </InfoCallout>
 
           <ul className="divide-y divide-border/60 rounded-lg border border-border/60">
-            {data.roles.map((r) => {
+            {roles.map((r) => {
               const raw = form[r.role] ?? String(r.limit);
               const n = Number(raw);
               const capped = ceiling > 0 && n > ceiling;
@@ -116,7 +89,7 @@ export function CompanyAiRoleLimitsCard() {
                       className="w-24 text-right tabular-nums"
                       aria-label={labels.roles[r.role] ?? r.role}
                       value={raw}
-                      onChange={(e) => patch({ [r.role]: e.target.value })}
+                      onChange={(e) => onChange({ ...form, [r.role]: e.target.value })}
                     />
                     <span className="text-sm text-muted-foreground">
                       {t('settings.companyAi.limits.perDay')}
@@ -127,14 +100,7 @@ export function CompanyAiRoleLimitsCard() {
             })}
           </ul>
 
-          <div className="flex justify-end">
-            <Button type="submit" disabled={update.isPending}>
-              {update.isPending
-                ? t('common.actions.saving')
-                : t('common.actions.save')}
-            </Button>
-          </div>
-        </form>
+        </div>
       </CardContent>
     </Card>
   );

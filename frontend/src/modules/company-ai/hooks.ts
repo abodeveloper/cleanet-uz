@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { appToast } from '@/lib/app-toast';
 import {
   companyAiApi,
+  type TestCompanyAiKeyPayload,
   type UpdateCompanyAiSettingsPayload,
 } from './api';
 
@@ -21,6 +22,10 @@ export function useUpdateCompanyAiSettings() {
       companyAiApi.updateSettings(data),
     onSuccess: (data) => {
       queryClient.setQueryData(SETTINGS_KEY, data);
+      // Kalit manbasi chegaralarni o'zgartiradi (o'z kalitida Cleanet
+      // maksimumi yo'q) — lavozim chegaralari va sarf kartasi ham yangilansin.
+      void queryClient.invalidateQueries({ queryKey: ['company-ai', 'limits'] });
+      void queryClient.invalidateQueries({ queryKey: ['company-ai', 'usage'] });
       appToast.success('settings.companyAi.saved');
     },
   });
@@ -48,4 +53,14 @@ export function useUpdateCompanyAiRoleLimits() {
 
 export function useCompanyAiUsage() {
   return useQuery({ queryKey: USAGE_KEY, queryFn: companyAiApi.getUsage });
+}
+
+/**
+ * O‘z kalitini saqlashdan oldin sinash. Natija (javob yoki sabab) kartaning
+ * o‘zida ko‘rsatiladi — toast emas: rahbar xatoni o‘qib, kalitni tuzatadi.
+ */
+export function useTestCompanyAiKey() {
+  return useMutation({
+    mutationFn: (data: TestCompanyAiKeyPayload) => companyAiApi.testKey(data),
+  });
 }

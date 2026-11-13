@@ -111,6 +111,13 @@ function translateOrKey(
   return translated === key ? fallback : translated;
 }
 
+/** Provayder — brend nomi, tarjima qilinmaydi. */
+const AI_PROVIDER_NAMES: Record<string, string> = {
+  gemini: 'Gemini',
+  anthropic: 'Claude',
+  deepinfra: 'DeepInfra',
+};
+
 export function formatOverviewAuditValue(
   key: string,
   value: unknown,
@@ -118,6 +125,17 @@ export function formatOverviewAuditValue(
   t: (key: string, params?: TranslationParams) => string,
   roles: Record<string, string>,
 ) {
+  // AI kaliti: ichki kod emas, sozlamadagi nom.
+  if (key === 'aiKeySource' && (value === 'own' || value === 'platform')) {
+    return t(
+      value === 'own'
+        ? 'settings.companyAi.sourceOwn'
+        : 'settings.companyAi.sourcePlatform',
+    );
+  }
+  if (key === 'aiLlmProvider' && typeof value === 'string') {
+    return AI_PROVIDER_NAMES[value] ?? value;
+  }
   if (value != null && typeof value === 'object') {
     if (Array.isArray(value)) {
       return value.map((item) => roles[String(item)] ?? String(item)).join(', ');

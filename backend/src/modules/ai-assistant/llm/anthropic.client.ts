@@ -5,6 +5,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { toJsonSchema } from './json-schema';
+import { LlmProviderError } from './llm-errors';
 import type {
   LlmGenerateInput,
   LlmJsonResult,
@@ -180,18 +181,21 @@ export class AnthropicClient {
       err instanceof Anthropic.AuthenticationError ||
       err instanceof Anthropic.PermissionDeniedError
     ) {
-      return new ServiceUnavailableException(
+      return new LlmProviderError(
         'Claude API kaliti noto‘g‘ri yoki ruxsat yo‘q. Yangi kalit kiriting.',
+        'auth',
       );
     }
     if (err instanceof Anthropic.NotFoundError) {
-      return new ServiceUnavailableException(
+      return new LlmProviderError(
         'Claude modeli topilmadi. Sozlamadagi model nomini tekshiring.',
+        'model',
       );
     }
     if (err instanceof Anthropic.RateLimitError) {
-      return new ServiceUnavailableException(
+      return new LlmProviderError(
         'Claude so‘rov chegarasiga yetdi. Birozdan keyin qayta urinib ko‘ring.',
+        'quota',
       );
     }
     if (err instanceof Anthropic.APIConnectionTimeoutError) {

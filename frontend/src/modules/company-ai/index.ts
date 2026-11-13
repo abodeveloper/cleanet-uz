@@ -4,12 +4,15 @@ export type {
   AiRoleLimit,
   CompanyAiSettings,
   CompanyAiUsage,
+  TestCompanyAiKeyPayload,
+  TestCompanyAiKeyResult,
   UpdateCompanyAiSettingsPayload,
 } from './api';
 export {
   useCompanyAiRoleLimits,
   useCompanyAiSettings,
   useCompanyAiUsage,
+  useTestCompanyAiKey,
   useUpdateCompanyAiRoleLimits,
   useUpdateCompanyAiSettings,
 } from './hooks';

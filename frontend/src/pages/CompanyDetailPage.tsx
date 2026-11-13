@@ -539,6 +539,7 @@ export function CompanyDetailPage() {
                     enabled: overview.profile.aiEnabled !== false,
                     monthlyUsd: overview.profile.aiMonthlyUsd ?? null,
                     dailyUser: overview.profile.aiDailyUserLimit ?? null,
+                    ownKey: overview.profile.aiOwnKey === true,
                   }
                 : undefined
             }

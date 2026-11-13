@@ -65,7 +65,24 @@ export interface CompanyAiUsage {
   systemCalls: boolean;
 }
 
+export type TestCompanyAiKeyPayload = {
+  llmProvider: LlmProvider;
+  /** Bo‘sh — saqlangan kalit. */
+  apiKey?: string;
+  model?: string;
+};
+
+export type TestCompanyAiKeyResult = {
+  provider: LlmProvider;
+  model: string;
+  answer: string;
+};
+
 export const companyAiApi = {
+  testKey: (data: TestCompanyAiKeyPayload) =>
+    api
+      .post<TestCompanyAiKeyResult>('/company-ai/settings/test', data)
+      .then((r) => r.data),
   getSettings: () =>
     api.get<CompanyAiSettings>('/company-ai/settings').then((r) => r.data),
   updateSettings: (data: UpdateCompanyAiSettingsPayload) =>

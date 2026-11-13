@@ -4,6 +4,8 @@ import {
   limitsForKeySource,
   normalizeAiKeySource,
   normalizeCompanyLlmProvider,
+  ownKeyFailure,
+  personCeilingFor,
 } from './company-ai-rules';
 
 const emptyKeys = {
@@ -136,9 +138,38 @@ describe('company-ai-rules', () => {
     expect(cfg?.speech).toBeNull();
   });
 
-  it('o‘z kalitida oylik $ chegara o‘chadi, kunlik qoladi', () => {
+  it('o‘z kalitida oylik $ chegara o‘chadi', () => {
     const base = { dailyUser: 30, monthlyCompanyUsd: 5 };
     expect(limitsForKeySource(base, 'own').monthlyCompanyUsd).toBe(0);
     expect(limitsForKeySource(base, 'platform').monthlyCompanyUsd).toBe(5);
+  });
+
+  it('o‘z kalitida Cleanet kunlik maksimumi ham, korxonaga alohidasi ham ishlamaydi', () => {
+    expect(personCeilingFor({ ownKey: true, dailyUser: 25 }, 30)).toBe(0);
+    expect(personCeilingFor({ ownKey: true, dailyUser: null }, 30)).toBe(0);
+    expect(personCeilingFor({ ownKey: false, dailyUser: 25 }, 30)).toBe(25);
+    expect(personCeilingFor({ ownKey: false, dailyUser: null }, 30)).toBe(30);
+  });
+});
+
+describe('ownKeyFailure — o‘z kaliti yiqilganda kim nima ko‘radi', () => {
+  it('xodim kalitni tuzata olmaydi — umumiy jumla, texnik maslahatsiz', () => {
+    const staff = ownKeyFailure('auth', false);
+    expect(staff.message).toMatch(/Rahbaringizga ayting/);
+    expect(staff.message).not.toMatch(/Billing|Project|Sozlamalar/);
+    expect(staff.notify).toBe(true);
+  });
+
+  it('rahbar — aniq sabab va qayerda tuzatiladi', () => {
+    expect(ownKeyFailure('auth', true).message).toMatch(
+      /Sozlamalar → AI yordamchi/,
+    );
+    expect(ownKeyFailure('quota', true).message).toMatch(/limiti tugadi/);
+    expect(ownKeyFailure('model', true).message).toMatch(/model/i);
+  });
+
+  it('vaqtincha xato (tarmoq) — rahbarga xabar yuborilmaydi', () => {
+    expect(ownKeyFailure('other', false).notify).toBe(false);
+    expect(ownKeyFailure('other', false).message).not.toMatch(/kalit/);
   });
 });

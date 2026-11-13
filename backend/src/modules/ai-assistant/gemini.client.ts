@@ -1,8 +1,5 @@
-import {
-  Injectable,
-  Logger,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { LlmProviderError, type LlmFailureReason } from './llm/llm-errors';
 import type { LlmTurn, LlmUsage } from './llm/llm.types';
 import { estimateEmbedTokens, recordEmbedUsage } from './llm/llm-meter';
 
@@ -104,8 +101,9 @@ export class GeminiClient {
     const candidates = this.buildCandidateModels(preferred, available);
 
     if (candidates.length === 0) {
-      throw new ServiceUnavailableException(
+      throw new LlmProviderError(
         'Gemini kaliti model ro‘yxatini bermadi. Kalitni qayta yarating yoki AI Studio da Billing yoqing.',
+        'auth',
       );
     }
 
@@ -134,8 +132,9 @@ export class GeminiClient {
       this.logger.warn(`Gemini model xato — ${short}`);
 
       if (attempt.status === 401 || attempt.status === 403) {
-        throw new ServiceUnavailableException(
+        throw new LlmProviderError(
           'Gemini API kaliti noto‘g‘ri yoki ruxsat yo‘q. Yangi kalit yarating va qayta saqlang.',
+          'auth',
         );
       }
     }
@@ -155,8 +154,9 @@ export class GeminiClient {
       advice = 'Kalit yoki model nomi noto‘g‘ri. To‘liq yangi key saqlang.';
     }
 
-    throw new ServiceUnavailableException(
+    throw new LlmProviderError(
       `Hech qaysi Gemini model javob bermadi. Sinab ko‘rildi (${tried.length}): ${tried.slice(0, 6).join(', ')}${tried.length > 6 ? '…' : ''}. ${summary}. ${advice}`,
+      geminiFailureReason(errors),
     );
   }
 
@@ -167,8 +167,9 @@ export class GeminiClient {
     const candidates = this.buildCandidateModels(preferred, available);
 
     if (candidates.length === 0) {
-      throw new ServiceUnavailableException(
+      throw new LlmProviderError(
         'Gemini kaliti model ro‘yxatini bermadi.',
+        'auth',
       );
     }
 
@@ -188,14 +189,16 @@ export class GeminiClient {
         `${model}: ${attempt.status} ${this.shortMsg(attempt.message)}`,
       );
       if (attempt.status === 401 || attempt.status === 403) {
-        throw new ServiceUnavailableException(
+        throw new LlmProviderError(
           'Gemini API kaliti noto‘g‘ri yoki ruxsat yo‘q.',
+          'auth',
         );
       }
     }
 
-    throw new ServiceUnavailableException(
+    throw new LlmProviderError(
       `Gemini JSON javob bermadi: ${errors.slice(0, 3).join(' | ')}`,
+      geminiFailureReason(errors),
     );
   }
 
@@ -349,8 +352,9 @@ export class GeminiClient {
     const available = await this.listGenerateModels(input.apiKey);
     const candidates = this.buildCandidateModels(preferred, available);
     if (candidates.length === 0) {
-      throw new ServiceUnavailableException(
+      throw new LlmProviderError(
         'Gemini kaliti model ro‘yxatini bermadi. Kalitni qayta yarating.',
+        'auth',
       );
     }
 
@@ -389,14 +393,16 @@ export class GeminiClient {
       errors.push(short);
       this.logger.warn(`Gemini STT xato — ${short}`);
       if (attempt.status === 401 || attempt.status === 403) {
-        throw new ServiceUnavailableException(
+        throw new LlmProviderError(
           'Gemini API kaliti noto‘g‘ri yoki ruxsat yo‘q.',
+          'auth',
         );
       }
     }
 
-    throw new ServiceUnavailableException(
+    throw new LlmProviderError(
       `Ovozni matnga aylantirib bo‘lmadi. ${errors.slice(0, 3).join(' | ')}`,
+      geminiFailureReason(errors),
     );
   }
 
@@ -719,4 +725,17 @@ export class GeminiClient {
   private shortMsg(msg: string): string {
     return msg.replace(/\s+/g, ' ').slice(0, 100);
   }
+}
+
+/**
+ * Gemini yaroqsiz kalitga 401 emas, 400 «API key not valid» qaytaradi —
+ * shuning uchun sabab urinishlar matnidan (kodda, bir joyda) aniqlanadi.
+ */
+function geminiFailureReason(errors: string[]): LlmFailureReason {
+  if (errors.some((e) => /API key|API_KEY_INVALID|: 40[13] /.test(e))) {
+    return 'auth';
+  }
+  if (errors.some((e) => e.includes(': 429 '))) return 'quota';
+  if (errors.some((e) => e.includes(': 404 '))) return 'model';
+  return 'other';
 }

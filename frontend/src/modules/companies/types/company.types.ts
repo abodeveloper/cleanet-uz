@@ -101,6 +101,8 @@ export interface CompanyOverview {
     aiMonthlyUsd?: number | null;
     /** Korxonaga alohida kunlik maksimum; `null` — umumiy. */
     aiDailyUserLimit?: number | null;
+    /** Korxona o'z AI kalitini ishlatadi — Cleanet chegaralari ishlamaydi. */
+    aiOwnKey?: boolean;
   };
   usage: CompanyUsage;
   settings: {
