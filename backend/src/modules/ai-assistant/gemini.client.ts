@@ -4,6 +4,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import type { LlmTurn, LlmUsage } from './llm/llm.types';
+import { estimateEmbedTokens, recordEmbedUsage } from './llm/llm-meter';
 
 export type GeminiTurn = LlmTurn;
 
@@ -61,7 +62,7 @@ const STATIC_FALLBACK_MODELS = [
  * ni qabul qilmaydi (vazifa matn prefiksi bilan beriladi), shuning uchun
  * `taskType` bilan ishlaydigan 001 tanlangan.
  */
-const EMBEDDING_MODEL = 'gemini-embedding-001';
+export const EMBEDDING_MODEL = 'gemini-embedding-001';
 
 /** Tarmoq kutish chegaralari (ms) — osilib qolgan so‘rov UI ni bloklamasin. */
 const TIMEOUT_LIST_MODELS = 8_000;
@@ -267,11 +268,14 @@ export class GeminiClient {
   /**
    * Matnlar uchun embedding vektorlarini qaytaradi (semantik qidiruv).
    * Xato bo‘lsa bo‘sh massiv — chaqiruvchi leksik qidiruvga qaytadi.
+   * `meter: false` — platformaning umumiy ishi (bilim bazasi indeksi),
+   * savol bergan korxona hisobiga yozilmaydi.
    */
   async embedTexts(
     apiKey: string,
     texts: string[],
     taskType: 'RETRIEVAL_DOCUMENT' | 'RETRIEVAL_QUERY' = 'RETRIEVAL_DOCUMENT',
+    opts: { meter?: boolean } = {},
   ): Promise<number[][]> {
     if (texts.length === 0) return [];
     const model = `models/${EMBEDDING_MODEL}`;
@@ -308,6 +312,7 @@ export class GeminiClient {
         this.logger.warn('embed: vektorlar soni mos kelmadi yoki bo‘sh');
         return [];
       }
+      if (opts.meter !== false) recordEmbedUsage(estimateEmbedTokens(texts));
       return out;
     } catch (err) {
       this.logger.error('embed xato', err);

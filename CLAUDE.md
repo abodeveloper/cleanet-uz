@@ -131,7 +131,11 @@ mavzu `subscription`, oyiga bir marta). Haftalik xulosa ham yoziladi
 (`recordSystem`, `questions = 0`, `user_id` = `AI_SYSTEM_USER_ID`) —
 savol emas, lekin pul; hisob tugagan oyda xulosa model chaqirmaydi
 (`budgetExhausted`). Ovoz (Gemini STT) va yiqilgan javobning reja
-chaqiruvlari ham — `recordSide` (`questions = 0`): savol emas, pul. Rahbar
+chaqiruvlari ham — `recordSide` (`questions = 0`): savol emas, pul.
+Qidiruv (embedding) ham — API token qaytarmaydi, taxmin (`estimateEmbedTokens`,
+3 belgi ≈ 1 token), hisoblagichda ALOHIDA (`embedTokens`) va
+`gemini-embedding-001` narxi (Gemini oilasi) bilan; bilim bazasining umumiy
+indeksi (`meter: false`) platformaniki — korxonaga yozilmaydi. Rahbar
 rol chegarasini o'zgartirsa — nazorat jurnali (`note: 'ai_role_limits'`).
 **AI o'chirgichi** — `companies.ai_enabled`, faqat
 super admin (korxona sahifasi → Obuna, `CompanyAiCard`; keyinroq AI alohida

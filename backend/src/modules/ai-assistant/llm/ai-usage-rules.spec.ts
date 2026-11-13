@@ -12,7 +12,14 @@ import {
   priceFor,
   pricesAfterProviderChange,
 } from './llm-pricing';
-import { currentLlmUsage, recordLlmUsage, withLlmMeter } from './llm-meter';
+import {
+  currentEmbedTokens,
+  currentLlmUsage,
+  estimateEmbedTokens,
+  recordEmbedUsage,
+  recordLlmUsage,
+  withLlmMeter,
+} from './llm-meter';
 
 describe('AI sarfi chegaralari', () => {
   const zero = { staffToday: 0, userToday: 0, companyMonthUsd: 0 };
@@ -230,6 +237,28 @@ describe('token hisoblagichi', () => {
       return currentLlmUsage();
     });
     expect(total).toEqual({ inputTokens: 150, outputTokens: 15, calls: 2 });
+  });
+
+  it('qidiruv tokenlari ALOHIDA — javob modeli sarfiga qo‘shilmaydi', async () => {
+    const out = await withLlmMeter(async () => {
+      recordLlmUsage({ inputTokens: 100, outputTokens: 10 });
+      recordEmbedUsage(estimateEmbedTokens(['abcdef', 'abcd']));
+      await Promise.resolve();
+      return { llm: currentLlmUsage(), embed: currentEmbedTokens() };
+    });
+    expect(out.llm).toEqual({ inputTokens: 100, outputTokens: 10, calls: 1 });
+    // 6/3 + ceil(4/3) = 2 + 2
+    expect(out.embed).toBe(4);
+  });
+
+  it('embedding modeli Gemini oilasi narxi bilan', () => {
+    expect(
+      priceFor('gemini-embedding-001', {
+        provider: 'anthropic',
+        main: { inputPerM: 4, outputPerM: 20 },
+        gemini: { inputPerM: 0.1, outputPerM: 0.4 },
+      }),
+    ).toEqual({ inputPerM: 0.1, outputPerM: 0.4 });
   });
 
   it('hisoblagichsiz — jim', () => {

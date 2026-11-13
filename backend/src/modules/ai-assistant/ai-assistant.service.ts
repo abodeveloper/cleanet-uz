@@ -8,11 +8,15 @@ import { PlatformSettingsService } from '../platform-settings/platform-settings.
 import type { AiAssistantLogsQueryDto } from './dto/ai-assistant-logs-query.dto';
 import { AskAssistantDto } from './dto/ask-assistant.dto';
 import { CompanyAiSettingsService } from './company-ai/company-ai-settings.service';
-import { GeminiClient } from './gemini.client';
+import { EMBEDDING_MODEL, GeminiClient } from './gemini.client';
 import { LlmClient } from './llm/llm.client';
 import type { LlmConfig } from './llm/llm.types';
 import { AiUsageService } from './llm/ai-usage.service';
-import { currentLlmUsage, withLlmMeter } from './llm/llm-meter';
+import {
+  currentEmbedTokens,
+  currentLlmUsage,
+  withLlmMeter,
+} from './llm/llm-meter';
 import { formatKnowledgeContext } from './knowledge';
 import { KnowledgeRetrieverService } from './knowledge-retriever.service';
 import { CompanyRulesRetrieverService } from './company-rules-retriever.service';
@@ -301,6 +305,7 @@ ${dto.message.trim()}
 
       const spent = currentLlmUsage();
       const costUsd = await this.usage.record(user, result.model, spent);
+      await this.recordEmbeddings(user);
 
       await this.logs.logAsk({
         user,
@@ -372,6 +377,7 @@ ${dto.message.trim()}
       await this.usage
         .recordSide(user, config.model, currentLlmUsage())
         .catch(() => undefined);
+      await this.recordEmbeddings(user);
       await this.logs.logAsk({
         user,
         message: dto.message,
@@ -415,6 +421,22 @@ ${dto.message.trim()}
       all = [...all, ...(await this.dataTools.executeAll(user, next))];
     }
     return all;
+  }
+
+  /**
+   * Savolning qidiruv (embedding) sarfi — o'z modeli va narxi bilan
+   * (Gemini oilasi), javob modeli narxi bilan aralashmaydi. Xato javobni
+   * yiqitmaydi.
+   */
+  private async recordEmbeddings(user: AuthUser): Promise<void> {
+    const tokens = currentEmbedTokens();
+    if (tokens <= 0) return;
+    await this.usage
+      .recordSide(user, EMBEDDING_MODEL, {
+        inputTokens: tokens,
+        outputTokens: 0,
+      })
+      .catch(() => undefined);
   }
 
   /** Ovoz yozuvini matnga aylantirish (AI composer mikrofoni). */

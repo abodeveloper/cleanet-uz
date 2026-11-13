@@ -142,10 +142,13 @@ export class KnowledgeRetrieverService {
       const texts = KNOWLEDGE_SECTIONS.map(
         (s) => `${s.title}\n${s.keywords.join(', ')}\n${s.content}`,
       );
+      // Butun platformaning umumiy indeksi — birinchi savol bergan
+      // korxonaning hisobiga yozilmaydi.
       const vectors = await this.gemini.embedTexts(
         apiKey,
         texts,
         'RETRIEVAL_DOCUMENT',
+        { meter: false },
       );
       if (vectors.length === KNOWLEDGE_SECTIONS.length) {
         this.docEmbeddings = vectors;

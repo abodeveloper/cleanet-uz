@@ -10,12 +10,22 @@ import type { LlmUsage } from './llm.types';
  * (`AsyncLocalStorage`), shuning uchun reja va amal servislari uni
  * uzatishi shart emas — `LlmClient` har chaqiruvdan keyin o'zi yozadi.
  */
-type Meter = LlmUsage & { calls: number };
+type Meter = LlmUsage & {
+  calls: number;
+  /**
+   * Qidiruv (embedding) tokenlari — ALOHIDA: boshqa model (Gemini embedding)
+   * va boshqa narx; javob modelining narxi bilan qo'shib hisoblanmasin.
+   */
+  embedTokens: number;
+};
 
 const storage = new AsyncLocalStorage<Meter>();
 
 export function withLlmMeter<T>(fn: () => Promise<T>): Promise<T> {
-  return storage.run({ inputTokens: 0, outputTokens: 0, calls: 0 }, fn);
+  return storage.run(
+    { inputTokens: 0, outputTokens: 0, calls: 0, embedTokens: 0 },
+    fn,
+  );
 }
 
 export function recordLlmUsage(usage: LlmUsage | null): void {
@@ -29,5 +39,27 @@ export function recordLlmUsage(usage: LlmUsage | null): void {
 /** Joriy savol sarfi; hisoblagichsiz chaqiruvda — `null`. */
 export function currentLlmUsage(): (LlmUsage & { calls: number }) | null {
   const meter = storage.getStore();
-  return meter ? { ...meter } : null;
+  if (!meter) return null;
+  const { inputTokens, outputTokens, calls } = meter;
+  return { inputTokens, outputTokens, calls };
+}
+
+/** Qidiruv (embedding) tokenlari — taxmin (`estimateEmbedTokens`). */
+export function recordEmbedUsage(tokens: number): void {
+  const meter = storage.getStore();
+  if (!meter || !(tokens > 0)) return;
+  meter.embedTokens += tokens;
+}
+
+export function currentEmbedTokens(): number {
+  return storage.getStore()?.embedTokens ?? 0;
+}
+
+/**
+ * Embedding API token sonini QAYTARMAYDI — matn uzunligidan taxmin.
+ * 3 belgi ≈ 1 token: o'zbek/rus matni inglizchadan ko'proq token beradi,
+ * taxmin ozroq emas, ko'proq tomonda bo'lsin (chegara uchun xavfsiz).
+ */
+export function estimateEmbedTokens(texts: string[]): number {
+  return texts.reduce((sum, t) => sum + Math.ceil(t.length / 3), 0);
 }
