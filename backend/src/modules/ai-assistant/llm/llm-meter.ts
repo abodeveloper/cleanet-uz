@@ -28,6 +28,8 @@ export function withLlmMeter<T>(fn: () => Promise<T>): Promise<T> {
     {
       inputTokens: 0,
       outputTokens: 0,
+      cachedInputTokens: 0,
+      cacheWriteTokens: 0,
       calls: 0,
       embedTokens: 0,
       embedModel: null,
@@ -41,6 +43,10 @@ export function recordLlmUsage(usage: LlmUsage | null): void {
   if (!meter || !usage) return;
   meter.inputTokens += usage.inputTokens;
   meter.outputTokens += usage.outputTokens;
+  meter.cachedInputTokens =
+    (meter.cachedInputTokens ?? 0) + (usage.cachedInputTokens ?? 0);
+  meter.cacheWriteTokens =
+    (meter.cacheWriteTokens ?? 0) + (usage.cacheWriteTokens ?? 0);
   meter.calls += 1;
 }
 
@@ -48,8 +54,20 @@ export function recordLlmUsage(usage: LlmUsage | null): void {
 export function currentLlmUsage(): (LlmUsage & { calls: number }) | null {
   const meter = storage.getStore();
   if (!meter) return null;
-  const { inputTokens, outputTokens, calls } = meter;
-  return { inputTokens, outputTokens, calls };
+  const {
+    inputTokens,
+    outputTokens,
+    cachedInputTokens,
+    cacheWriteTokens,
+    calls,
+  } = meter;
+  return {
+    inputTokens,
+    outputTokens,
+    cachedInputTokens,
+    cacheWriteTokens,
+    calls,
+  };
 }
 
 /** Qidiruv (embedding) tokenlari — taxmin (`estimateEmbedTokens`). */

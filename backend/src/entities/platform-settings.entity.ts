@@ -300,6 +300,23 @@ export class PlatformSettings {
   aiPriceOutputPerM: number | null;
 
   /**
+   * Suhbat modeli: keshdan o'qilgan 1 mln kirish tokeni narxi ($). Bo'sh —
+   * Claude'da rasmiy (kirishning 10%), boshqasida oddiy kirish narxi.
+   */
+  @Column({
+    name: 'ai_price_cached_input_per_m',
+    type: 'numeric',
+    precision: 10,
+    scale: 4,
+    nullable: true,
+    transformer: {
+      to: (v: number | null) => v,
+      from: (v: string | null) => (v == null ? null : Number(v)),
+    },
+  })
+  aiPriceCachedInputPerM: number | null;
+
+  /**
    * Yordamchi ishlari (`ai-tasks.ts`): qidiruv (embedding) va ovoz — har biri
    * o'z provayderi va modeli bilan. `off` — ish o'chiq. Default `gemini` —
    * bugungi xatti-harakat. Model bo'sh — ish uchun standart model.

@@ -28,6 +28,8 @@ export interface PlatformSubscriptionRules {
   /** 1 mln token narxi ($); null — Claude uchun rasmiy jadval. */
   aiPriceInputPerM: number | null;
   aiPriceOutputPerM: number | null;
+  /** Keshdan o‘qilgan kirish tokeni narxi; null — Claude rasmiy, boshqasi oddiy kirish. */
+  aiPriceCachedInputPerM: number | null;
   /** Ovoz modeli narxi (1 mln token, $). */
   aiSpeechPriceInputPerM: number | null;
   aiSpeechPriceOutputPerM: number | null;
@@ -141,6 +143,7 @@ export interface UpdatePlatformSettingsPayload {
   aiMonthlyCompanyUsd?: number;
   aiPriceInputPerM?: number | null;
   aiPriceOutputPerM?: number | null;
+  aiPriceCachedInputPerM?: number | null;
   aiSpeechPriceInputPerM?: number | null;
   aiSpeechPriceOutputPerM?: number | null;
   aiEmbedPriceInputPerM?: number | null;

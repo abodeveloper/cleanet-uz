@@ -181,6 +181,7 @@ export class PlatformSettingsService {
       aiMonthlyCompanyUsd: row.aiMonthlyCompanyUsd,
       aiPriceInputPerM: row.aiPriceInputPerM,
       aiPriceOutputPerM: row.aiPriceOutputPerM,
+      aiPriceCachedInputPerM: row.aiPriceCachedInputPerM,
       aiSpeechPriceInputPerM: row.aiSpeechPriceInputPerM,
       aiSpeechPriceOutputPerM: row.aiSpeechPriceOutputPerM,
       aiEmbedPriceInputPerM: row.aiEmbedPriceInputPerM,
@@ -397,6 +398,12 @@ export class PlatformSettingsService {
       const both = input != null && output != null;
       row.aiPriceInputPerM = both ? input : null;
       row.aiPriceOutputPerM = both ? output : null;
+      if (!both) row.aiPriceCachedInputPerM = null;
+    }
+    // Kesh narxi — ixtiyoriy, asosiy narxsiz ma'nosiz.
+    if (dto.aiPriceCachedInputPerM !== undefined) {
+      row.aiPriceCachedInputPerM =
+        row.aiPriceInputPerM != null ? dto.aiPriceCachedInputPerM : null;
     }
     if (
       dto.aiSpeechPriceInputPerM !== undefined ||
@@ -469,7 +476,7 @@ export class PlatformSettingsService {
       prices: {
         chat: {
           provider: this.provider(row),
-          price: this.price(row.aiPriceInputPerM, row.aiPriceOutputPerM),
+          price: this.chatPrice(row),
         },
         embed: {
           model: engines.embed?.model ?? null,
@@ -491,6 +498,15 @@ export class PlatformSettingsService {
    * faqat kirish 0.03 kiritib chiqishni bo‘sh qoldirish «narx yo‘q» bo‘lib,
    * jami $0 ko‘rsatardi.
    */
+  /** Suhbat narxi kesh narxi bilan (kiritilgan bo'lsa). */
+  private chatPrice(row: PlatformSettings): LlmPrice | null {
+    const base = this.price(row.aiPriceInputPerM, row.aiPriceOutputPerM);
+    if (!base) return null;
+    return row.aiPriceCachedInputPerM == null
+      ? base
+      : { ...base, cachedInputPerM: Number(row.aiPriceCachedInputPerM) };
+  }
+
   private price(input: number | null, output: number | null): LlmPrice | null {
     if (input == null && output == null) return null;
     return {
@@ -735,7 +751,7 @@ export class PlatformSettingsService {
   ): void {
     const next = pricesAfterProviderChange(
       {
-        chat: this.price(row.aiPriceInputPerM, row.aiPriceOutputPerM),
+        chat: this.chatPrice(row),
         speech: this.price(
           row.aiSpeechPriceInputPerM,
           row.aiSpeechPriceOutputPerM,
@@ -747,6 +763,7 @@ export class PlatformSettingsService {
     );
     row.aiPriceInputPerM = next.chat?.inputPerM ?? null;
     row.aiPriceOutputPerM = next.chat?.outputPerM ?? null;
+    row.aiPriceCachedInputPerM = next.chat?.cachedInputPerM ?? null;
     row.aiSpeechPriceInputPerM = next.speech?.inputPerM ?? null;
     row.aiSpeechPriceOutputPerM = next.speech?.outputPerM ?? null;
   }

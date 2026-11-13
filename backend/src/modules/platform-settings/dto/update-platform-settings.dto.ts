@@ -136,6 +136,17 @@ export class UpdatePlatformSettingsDto {
   aiPriceOutputPerM?: number | null;
 
   @ApiPropertyOptional({
+    description:
+      'Keshdan o‘qilgan 1 mln kirish tokeni narxi, $ (null = rasmiy / oddiy kirish)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0)
+  @Max(1000)
+  aiPriceCachedInputPerM?: number | null;
+
+  @ApiPropertyOptional({
     description: 'Ovoz modeli: 1 mln kirish (audio) tokeni narxi, $',
   })
   @IsOptional()

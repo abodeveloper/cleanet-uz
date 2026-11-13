@@ -164,7 +164,15 @@ Chegaralar (ikki raqam, har biri NEGA kerakligi bilan) → Jurnal. Izohni olib
 tashlama — foydalanuvchi «yaxshi tushuntirgan joylarni ham olib tashlabsan»
 deb rad etgan; izoh o'z maydoni ostida, uzun umumiy matn emas.
 Faqat O'ZGARGAN maydon yuboriladi — provayder almashganda server narxni
-ko'chiradi, eski narx uni bosib qo'ymasin. Rahbar
+ko'chiradi, eski narx uni bosib qo'ymasin.
+**Provayder KESHI alohida narxda** (`LlmUsage.cachedInputTokens` /
+`cacheWriteTokens`, `estimateCostUsd`): takrorlanadigan matn (yo'riqnoma,
+qoidalar) keshdan o'qilsa arzon. Claude — rasmiy nisbat (o'qish 0,1×, 5
+daqiqalik yozish 1,25×, `withClaudeCache`); Gemini (`cachedContentTokenCount`)
+va DeepInfra (`prompt_tokens_details.cached_tokens`) — super admin kiritgan
+«Keshdan o'qish narxi» (`ai_price_cached_input_per_m`, faqat suhbat), bo'sh
+bo'lsa oddiy kirish narxida (sarf kam ko'rinmaydi). Bu bizning 15 daqiqalik
+JAVOB keshi emas — u modelga bormaydi va bepul. Rahbar
 rol chegarasini o'zgartirsa — nazorat jurnali (`note: 'ai_role_limits'`).
 **AI o'chirgichi** — `companies.ai_enabled`, faqat
 super admin (korxona sahifasi → Obuna, `CompanyAiCard`; keyinroq AI alohida

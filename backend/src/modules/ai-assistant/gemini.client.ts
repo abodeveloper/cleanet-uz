@@ -37,6 +37,8 @@ export type GeminiJsonResult = {
 
 type GeminiUsageMetadata = {
   promptTokenCount?: number;
+  /** `promptTokenCount` ichidan keshdan o'qilgani (yashirin kesh). */
+  cachedContentTokenCount?: number;
   candidatesTokenCount?: number;
   thoughtsTokenCount?: number;
 };
@@ -684,6 +686,7 @@ export class GeminiClient {
       inputTokens: meta.promptTokenCount ?? 0,
       outputTokens:
         (meta.candidatesTokenCount ?? 0) + (meta.thoughtsTokenCount ?? 0),
+      cachedInputTokens: meta.cachedContentTokenCount ?? 0,
     };
   }
 

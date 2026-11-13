@@ -42,8 +42,16 @@ export type LlmConfig = {
 };
 
 export type LlmUsage = {
+  /** JAMI kirish tokenlari — keshdan o'qilgani va keshga yozilgani ham. */
   inputTokens: number;
   outputTokens: number;
+  /**
+   * `inputTokens` ichidan provayder KESHIDAN o'qilgani — arzonroq narx
+   * (Claude: kirishning 10%; Gemini, DeepInfra — model narxida).
+   */
+  cachedInputTokens?: number;
+  /** `inputTokens` ichidan keshga YOZILGANI — Claude'da qimmatroq (×1,25). */
+  cacheWriteTokens?: number;
 };
 
 export type LlmGenerateInput = {

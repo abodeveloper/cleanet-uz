@@ -138,6 +138,8 @@ describe('AI narxi — ish bo‘yicha', () => {
     expect(priceFor('chat', 'claude-opus-5-5', null)).toEqual({
       inputPerM: 4,
       outputPerM: 20,
+      cachedInputPerM: 0.4,
+      cacheWritePerM: 5,
     });
     expect(
       priceFor(
@@ -145,7 +147,7 @@ describe('AI narxi — ish bo‘yicha', () => {
         'claude-opus-5-5',
         settings({ chat: { provider: 'anthropic', price: p1 } }),
       ),
-    ).toEqual(p1);
+    ).toEqual({ ...p1, cachedInputPerM: 0.1, cacheWritePerM: 1.25 });
   });
 
   it('Gemini narxi qotirilmagan — sozlamasiz noma’lum', () => {
@@ -188,7 +190,7 @@ describe('AI narxi — ish bo‘yicha', () => {
 
   it('korxonaning o‘z Claude kaliti — rasmiy jadval, platformaning Gemini narxi emas', () => {
     const s = settings({ chat: { provider: 'gemini', price: p2 } });
-    expect(priceFor('chat', 'claude-sonnet-5', s)).toEqual({
+    expect(priceFor('chat', 'claude-sonnet-5', s)).toMatchObject({
       inputPerM: 2,
       outputPerM: 10,
     });
@@ -242,6 +244,37 @@ describe('AI narxi — ish bo‘yicha', () => {
     ).toBeCloseTo(0.06, 6);
   });
 
+  it('keshdan o‘qilgan va keshga yozilgan qism o‘z narxida', () => {
+    // 10 000 kirishdan 8 000 keshdan, 1 000 keshga yozildi, 1 000 oddiy.
+    const claude = priceFor('chat', 'claude-opus-5-5', null);
+    expect(
+      estimateCostUsd(
+        {
+          inputTokens: 10_000,
+          outputTokens: 1_000,
+          cachedInputTokens: 8_000,
+          cacheWriteTokens: 1_000,
+        },
+        claude,
+      ),
+    ).toBeCloseTo((1_000 * 4 + 8_000 * 0.4 + 1_000 * 5 + 1_000 * 20) / 1e6, 8);
+  });
+
+  it('kesh narxi noma’lum — keshlangan qism oddiy kirish narxida (kam ko‘rinmaydi)', () => {
+    expect(
+      estimateCostUsd(
+        { inputTokens: 10_000, outputTokens: 0, cachedInputTokens: 9_000 },
+        { inputPerM: 1, outputPerM: 2 },
+      ),
+    ).toBeCloseTo(0.01, 8);
+    expect(
+      estimateCostUsd(
+        { inputTokens: 10_000, outputTokens: 0, cachedInputTokens: 9_000 },
+        { inputPerM: 1, outputPerM: 2, cachedInputPerM: 0.1 },
+      ),
+    ).toBeCloseTo((1_000 * 1 + 9_000 * 0.1) / 1e6, 8);
+  });
+
   it('arzon token narxi (0.03 $/1M) nolga yaxlitlanmasin', () => {
     expect(
       estimateCostUsd(
@@ -260,7 +293,13 @@ describe('token hisoblagichi', () => {
       recordLlmUsage({ inputTokens: 50, outputTokens: 5 });
       return currentLlmUsage();
     });
-    expect(total).toEqual({ inputTokens: 150, outputTokens: 15, calls: 2 });
+    expect(total).toEqual({
+      inputTokens: 150,
+      outputTokens: 15,
+      cachedInputTokens: 0,
+      cacheWriteTokens: 0,
+      calls: 2,
+    });
   });
 
   it('qidiruv tokenlari ALOHIDA — javob modeli sarfiga qo‘shilmaydi', async () => {
@@ -270,9 +309,35 @@ describe('token hisoblagichi', () => {
       await Promise.resolve();
       return { llm: currentLlmUsage(), embed: currentEmbedUsage() };
     });
-    expect(out.llm).toEqual({ inputTokens: 100, outputTokens: 10, calls: 1 });
+    expect(out.llm).toMatchObject({
+      inputTokens: 100,
+      outputTokens: 10,
+      calls: 1,
+    });
     // 6/3 + ceil(4/3) = 2 + 2
     expect(out.embed).toEqual({ tokens: 4, model: 'emb-1' });
+  });
+
+  it('kesh tokenlari ham yig‘iladi', async () => {
+    const total = await withLlmMeter(async () => {
+      await Promise.resolve();
+      recordLlmUsage({
+        inputTokens: 100,
+        outputTokens: 1,
+        cachedInputTokens: 80,
+      });
+      recordLlmUsage({
+        inputTokens: 50,
+        outputTokens: 1,
+        cachedInputTokens: 40,
+        cacheWriteTokens: 5,
+      });
+      return currentLlmUsage();
+    });
+    expect(total).toMatchObject({
+      cachedInputTokens: 120,
+      cacheWriteTokens: 5,
+    });
   });
 
   it('hisoblagichsiz — jim', () => {

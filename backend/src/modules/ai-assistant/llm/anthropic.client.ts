@@ -158,6 +158,8 @@ export class AnthropicClient {
         (u.cache_creation_input_tokens ?? 0) +
         (u.cache_read_input_tokens ?? 0),
       outputTokens: u.output_tokens,
+      cachedInputTokens: u.cache_read_input_tokens ?? 0,
+      cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
     };
   }
 

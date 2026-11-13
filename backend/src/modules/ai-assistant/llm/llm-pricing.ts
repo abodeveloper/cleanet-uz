@@ -2,7 +2,35 @@ import type { AiTask } from './ai-tasks';
 import type { LlmProvider, LlmUsage } from './llm.types';
 
 /** 1 mln token narxi, AQSH dollarida. */
-export type LlmPrice = { inputPerM: number; outputPerM: number };
+export type LlmPrice = {
+  inputPerM: number;
+  outputPerM: number;
+  /**
+   * Keshdan O'QILGAN kirish tokeni narxi. Yo'q bo'lsa — oddiy kirish
+   * narxida (xavfsiz tomonda: sarf kam ko'rinmaydi).
+   */
+  cachedInputPerM?: number | null;
+  /** Keshga YOZILGAN kirish tokeni narxi (faqat Claude). */
+  cacheWritePerM?: number | null;
+};
+
+/**
+ * Claude keshi — Anthropic rasmiy nisbati: o'qish kirish narxining 10%,
+ * 5 daqiqalik keshga yozish 1,25 baravar (`cache_control: ephemeral`).
+ */
+export const CLAUDE_CACHE_READ_RATIO = 0.1;
+export const CLAUDE_CACHE_WRITE_RATIO = 1.25;
+
+/** Claude narxiga kesh narxlarini qo'shadi (o'qish berilmagan bo'lsa — rasmiy). */
+function withClaudeCache(price: LlmPrice): LlmPrice {
+  return {
+    ...price,
+    cachedInputPerM:
+      price.cachedInputPerM ?? price.inputPerM * CLAUDE_CACHE_READ_RATIO,
+    cacheWritePerM:
+      price.cacheWritePerM ?? price.inputPerM * CLAUDE_CACHE_WRITE_RATIO,
+  };
+}
 
 /**
  * Claude — Anthropic'ning rasmiy narxlari (birinchi tomon API). Gemini
@@ -63,7 +91,8 @@ function tablePrice(model: string): LlmPrice | null {
       : family === 'deepinfra'
         ? DEEPINFRA_PRICES.find(([pattern]) => pattern.test(model))
         : undefined;
-  return hit ? hit[1] : null;
+  if (!hit) return null;
+  return family === 'anthropic' ? withClaudeCache(hit[1]) : hit[1];
 }
 
 /**
@@ -83,7 +112,9 @@ export function priceFor(
 ): LlmPrice | null {
   if (task === 'chat') {
     if (prices?.chat.price && modelFamily(model) === prices.chat.provider) {
-      return prices.chat.price;
+      return modelFamily(model) === 'anthropic'
+        ? withClaudeCache(prices.chat.price)
+        : prices.chat.price;
     }
     return tablePrice(model);
   }
@@ -121,17 +152,23 @@ export function pricesAfterProviderChange(
 }
 
 /**
- * Taxminiy narx. Kesh o'qish arzonroq, yozish qimmatroq — ular oddiy kirish
- * tokeni sifatida sanaladi (limit uchun yetarli aniqlik). Narx noma'lum
- * bo'lsa `null`: «0 $» limitni jimgina o'chirib qo'ygan bo'lardi.
+ * Narx: keshdan o'qilgan va keshga yozilgan qism O'Z narxida, qolgan kirish
+ * oddiy narxda. Kesh narxi noma'lum bo'lsa — oddiy kirish narxida (provayder
+ * hisobidan ko'p chiqadi, kam emas). Narx noma'lum bo'lsa `null`: «0 $»
+ * limitni jimgina o'chirib qo'ygan bo'lardi.
  */
 export function estimateCostUsd(
   usage: LlmUsage,
   price: LlmPrice | null,
 ): number | null {
   if (!price) return null;
+  const cached = Math.max(0, usage.cachedInputTokens ?? 0);
+  const written = Math.max(0, usage.cacheWriteTokens ?? 0);
+  const plain = Math.max(0, usage.inputTokens - cached - written);
   const cost =
-    (usage.inputTokens * price.inputPerM +
+    (plain * price.inputPerM +
+      cached * (price.cachedInputPerM ?? price.inputPerM) +
+      written * (price.cacheWritePerM ?? price.inputPerM) +
       usage.outputTokens * price.outputPerM) /
     1_000_000;
   return Math.round(cost * 1_000_000) / 1_000_000;

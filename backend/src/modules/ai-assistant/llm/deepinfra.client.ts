@@ -29,6 +29,8 @@ type ChatResponse = {
   usage?: {
     prompt_tokens?: number;
     completion_tokens?: number;
+    /** OpenAI shakli: `prompt_tokens` ichidan keshdan o'qilgani. */
+    prompt_tokens_details?: { cached_tokens?: number } | null;
   };
   error?: { message?: string };
 };
@@ -191,6 +193,7 @@ export class DeepInfraClient {
     return {
       inputTokens: Number(u.prompt_tokens ?? 0),
       outputTokens: Number(u.completion_tokens ?? 0),
+      cachedInputTokens: Number(u.prompt_tokens_details?.cached_tokens ?? 0),
     };
   }
 }

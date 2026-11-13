@@ -92,6 +92,7 @@ function serverDraft(s: PlatformSettingsView) {
     deepinfraModel: s.deepinfraModel || DEFAULT_CHAT_MODEL.deepinfra,
     priceIn: str(s.aiPriceInputPerM),
     priceOut: str(s.aiPriceOutputPerM),
+    priceCached: str(s.aiPriceCachedInputPerM),
     embedProvider: s.aiTasks.embed.provider,
     embedModel: s.aiTasks.embed.savedModel ?? '',
     embedIn: str(s.aiEmbedPriceInputPerM),
@@ -147,6 +148,7 @@ function PlatformAiForm({ settings }: { settings: PlatformSettingsView }) {
       chatProvider: p,
       priceIn: p === server.chatProvider ? server.priceIn : '',
       priceOut: p === server.chatProvider ? server.priceOut : '',
+      priceCached: p === server.chatProvider ? server.priceCached : '',
     });
 
   const handleSave = async () => {
@@ -163,6 +165,13 @@ function PlatformAiForm({ settings }: { settings: PlatformSettingsView }) {
     if (changed('priceIn') || changed('priceOut')) {
       p.aiPriceInputPerM = parseNumOrNull(form.priceIn);
       p.aiPriceOutputPerM = parseNumOrNull(form.priceOut);
+    }
+    if (
+      changed('priceCached') ||
+      changed('priceIn') ||
+      changed('priceOut')
+    ) {
+      p.aiPriceCachedInputPerM = parseNumOrNull(form.priceCached);
     }
     if (changed('embedProvider')) p.aiEmbedProvider = form.embedProvider;
     if (changed('embedModel')) p.aiEmbedModel = form.embedModel.trim() || null;
@@ -322,7 +331,7 @@ function PlatformAiForm({ settings }: { settings: PlatformSettingsView }) {
               </Button>
             }
           >
-            <FieldGrid>
+            <div className="grid gap-x-3 gap-y-4 sm:grid-cols-[minmax(0,200px)_minmax(0,1fr)]">
               <Field label={t('settings.platform.aiPage.provider')}>
                 <Select
                   value={chat}
@@ -355,11 +364,20 @@ function PlatformAiForm({ settings }: { settings: PlatformSettingsView }) {
                   autoComplete="off"
                 />
               </Field>
+            </div>
+            <div className="grid gap-x-3 gap-y-4 sm:grid-cols-3 lg:max-w-[540px]">
               <Field label={t('settings.platform.aiPage.priceInHead')}>
                 <PriceInput
                   label={t('settings.platform.aiPage.priceInHead')}
                   value={form.priceIn}
                   onChange={(priceIn) => patch({ priceIn })}
+                />
+              </Field>
+              <Field label={t('settings.platform.aiPage.priceCachedHead')}>
+                <PriceInput
+                  label={t('settings.platform.aiPage.priceCachedHead')}
+                  value={form.priceCached}
+                  onChange={(priceCached) => patch({ priceCached })}
                 />
               </Field>
               <Field label={t('settings.platform.aiPage.priceOutHead')}>
@@ -369,17 +387,24 @@ function PlatformAiForm({ settings }: { settings: PlatformSettingsView }) {
                   onChange={(priceOut) => patch({ priceOut })}
                 />
               </Field>
-            </FieldGrid>
+            </div>
             {chatWithoutPrice ? (
               <InfoCallout tone="warning" size="sm">
                 {t('settings.platform.aiPage.noPriceWarning')}
               </InfoCallout>
             ) : (
-              <Note>
-                {chat === 'gemini'
-                  ? t('settings.platform.aiPage.chatPriceGemini')
-                  : t('settings.platform.aiPage.chatPriceOfficial')}
-              </Note>
+              <div className="space-y-1">
+                <Note>
+                  {chat === 'gemini'
+                    ? t('settings.platform.aiPage.chatPriceGemini')
+                    : t('settings.platform.aiPage.chatPriceOfficial')}
+                </Note>
+                <Note>
+                  {chat === 'anthropic'
+                    ? t('settings.platform.aiPage.chatCacheClaude')
+                    : t('settings.platform.aiPage.chatCacheOther')}
+                </Note>
+              </div>
             )}
             {testAssistant.isSuccess && testAssistant.data?.answer && (
               <InfoCallout
