@@ -1,4 +1,4 @@
-import type { LlmUsage } from './llm.types';
+import type { LlmProvider, LlmUsage } from './llm.types';
 
 /** 1 mln token narxi, AQSH dollarida. */
 export type LlmPrice = { inputPerM: number; outputPerM: number };
@@ -6,8 +6,9 @@ export type LlmPrice = { inputPerM: number; outputPerM: number };
 /**
  * Claude — Anthropic'ning rasmiy narxlari (birinchi tomon API). Gemini
  * ATAYLAB yo'q: manbalarda narx bir-biriga zid va tez o'zgaradi, kodga
- * qotirilgan noto'g'ri narx limitni yolg'on qilardi. Gemini narxini (yoki
- * istalgan modelnikini) super admin sozlamada kiritadi — u jadvaldan USTUN.
+ * qotirilgan noto'g'ri narx limitni yolg'on qilardi. Gemini narxini super
+ * admin sozlamada kiritadi; asosiy provayder narxi kiritilsa — jadvaldan USTUN
+ * (faqat o'sha provayder modellari uchun, `priceFor`).
  */
 const CLAUDE_PRICES: Array<[RegExp, LlmPrice]> = [
   [/^claude-(fable|mythos)-5/, { inputPerM: 10, outputPerM: 50 }],
@@ -32,15 +33,67 @@ const DEEPINFRA_PRICES: Array<[RegExp, LlmPrice]> = [
   [/Llama-4-Scout/i, { inputPerM: 0.1, outputPerM: 0.3 }],
 ];
 
+/**
+ * Platformaning narx sozlamasi. Bitta umumiy narx HAMMA modelga qo'llanmaydi:
+ * Claude asosiy bo'lganda ham ovozni Gemini matnga aylantiradi, va u Claude
+ * narxi bilan hisoblanib sarf yolg'on chiqardi.
+ *  - `main` — asosiy provayder (`provider`) modellari narxi;
+ *  - `gemini` — Gemini narxi (ovoz, korxonaning o'z Gemini kaliti), faqat
+ *    asosiy provayder Gemini BO'LMAGANDA kerak — aks holda `main` uni qamraydi.
+ */
+export type LlmPriceSettings = {
+  provider: LlmProvider;
+  main: LlmPrice | null;
+  gemini: LlmPrice | null;
+};
+
+/** Model qaysi provayderniki — nomidan (fallback modellar ham shu oilada). */
+export function modelFamily(model: string): LlmProvider {
+  if (/^claude-/i.test(model)) return 'anthropic';
+  if (/gemini/i.test(model)) return 'gemini';
+  return 'deepinfra';
+}
+
+/**
+ * Model narxi: o'z oilasining sozlamasi > rasmiy jadval > noma'lum (`null`).
+ * Boshqa oilaning narxi HECH QACHON olinmaydi — noma'lum narx «narxsiz»
+ * bo'lib ko'rinadi, yolg'on raqam emas.
+ */
 export function priceFor(
   model: string,
-  override: LlmPrice | null,
+  prices: LlmPriceSettings | null,
 ): LlmPrice | null {
-  if (override) return override;
+  const family = modelFamily(model);
+  if (prices) {
+    if (family === prices.provider && prices.main) return prices.main;
+    if (family === 'gemini' && prices.gemini) return prices.gemini;
+  }
   const hit =
-    CLAUDE_PRICES.find(([pattern]) => pattern.test(model)) ??
-    DEEPINFRA_PRICES.find(([pattern]) => pattern.test(model));
+    family === 'anthropic'
+      ? CLAUDE_PRICES.find(([pattern]) => pattern.test(model))
+      : family === 'deepinfra'
+        ? DEEPINFRA_PRICES.find(([pattern]) => pattern.test(model))
+        : undefined;
   return hit ? hit[1] : null;
+}
+
+/**
+ * Asosiy narx — eski provayder modellariniki. Provayder almashsa u yangi
+ * modelga O'TMAYDI (Gemini'ning 0,03 $ narxi Claude'ga qo'llanib, rasmiy
+ * 4 $ o'rniga sarf 100 baravar kam chiqardi): eski narx tozalanadi, Gemini
+ * bo'lsa — Gemini (ovoz) maydoniga ko'chadi (u yerda bo'sh bo'lsa).
+ * Gemini'ga qaytilsa ovoz narxi asosiy narxga ko'chadi.
+ */
+export function pricesAfterProviderChange(
+  prices: { main: LlmPrice | null; gemini: LlmPrice | null },
+  before: LlmProvider,
+  after: LlmProvider,
+): { main: LlmPrice | null; gemini: LlmPrice | null } {
+  if (before === after) return prices;
+  let gemini = prices.gemini;
+  if (before === 'gemini' && !gemini) gemini = prices.main;
+  if (after === 'gemini') return { main: gemini, gemini: null };
+  return { main: null, gemini };
 }
 
 /**

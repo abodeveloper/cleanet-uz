@@ -29,6 +29,9 @@ export interface PlatformSubscriptionRules {
   /** 1 mln token narxi ($); null — Claude uchun rasmiy jadval. */
   aiPriceInputPerM: number | null;
   aiPriceOutputPerM: number | null;
+  /** Gemini (ovoz) narxi — asosiy provayder Gemini bo'lmaganda. */
+  aiGeminiPriceInputPerM: number | null;
+  aiGeminiPriceOutputPerM: number | null;
 }
 
 /** AI yordamchi provayderi (backend `LLM_PROVIDERS`). */
@@ -114,6 +117,8 @@ export interface UpdatePlatformSettingsPayload {
   aiMonthlyCompanyUsd?: number;
   aiPriceInputPerM?: number | null;
   aiPriceOutputPerM?: number | null;
+  aiGeminiPriceInputPerM?: number | null;
+  aiGeminiPriceOutputPerM?: number | null;
   supportPhone?: string;
   salesPhone?: string;
   contactTelegram?: string;

@@ -17,6 +17,13 @@ import {
   useUpdatePlatformSettings,
 } from '@/modules/platform-settings';
 
+/** Provayder — brend nomi, tarjima qilinmaydi. */
+const PROVIDER_NAMES: Record<string, string> = {
+  gemini: 'Gemini',
+  anthropic: 'Claude',
+  deepinfra: 'DeepInfra',
+};
+
 /** «0,03» ham «0.03» ham o‘qilsin — brauzer tiliga qarab vergul yoziladi. */
 function parseNum(raw: string): number {
   const n = Number(raw.trim().replace(',', '.'));
@@ -106,6 +113,14 @@ export function PlatformAiLimitsTab() {
       settings?.aiPriceOutputPerM == null
         ? ''
         : String(settings.aiPriceOutputPerM),
+    geminiIn:
+      settings?.aiGeminiPriceInputPerM == null
+        ? ''
+        : String(settings.aiGeminiPriceInputPerM),
+    geminiOut:
+      settings?.aiGeminiPriceOutputPerM == null
+        ? ''
+        : String(settings.aiGeminiPriceOutputPerM),
     logRetentionDays: String(settings?.aiAssistantLogRetentionDays ?? 7),
   };
 
@@ -123,6 +138,8 @@ export function PlatformAiLimitsTab() {
       aiMonthlyCompanyUsd: parseNum(form.monthlyUsd),
       aiPriceInputPerM: parseNumOrNull(form.priceIn),
       aiPriceOutputPerM: parseNumOrNull(form.priceOut),
+      aiGeminiPriceInputPerM: parseNumOrNull(form.geminiIn),
+      aiGeminiPriceOutputPerM: parseNumOrNull(form.geminiOut),
       aiAssistantLogRetentionDays: Math.max(
         0,
         Math.min(3650, Math.round(parseNum(form.logRetentionDays))),
@@ -208,8 +225,38 @@ export function PlatformAiLimitsTab() {
             />
           </div>
           <InfoCallout tone="info">
-            {t('settings.platform.aiPriceHint')}
+            {t('settings.platform.aiPriceHint', {
+              provider: PROVIDER_NAMES[settings.llmProvider] ?? settings.llmProvider,
+            })}
           </InfoCallout>
+          {/* Asosiy model Gemini bo'lsa yuqoridagi narx uni qamraydi —
+              ikkinchi juftlik faqat Claude / DeepInfra tanlanganda. */}
+          {settings.llmProvider !== 'gemini' && (
+            <div className="space-y-3 pt-2">
+              <p className="text-sm font-medium">
+                {t('settings.platform.aiGeminiPriceTitle')}
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <LimitField
+                  id="ai-gemini-price-in"
+                  label={t('settings.platform.aiPriceInputPerM')}
+                  value={form.geminiIn}
+                  onChange={(geminiIn) => patch({ geminiIn })}
+                  suffix="$"
+                />
+                <LimitField
+                  id="ai-gemini-price-out"
+                  label={t('settings.platform.aiPriceOutputPerM')}
+                  value={form.geminiOut}
+                  onChange={(geminiOut) => patch({ geminiOut })}
+                  suffix="$"
+                />
+              </div>
+              <InfoCallout tone="info">
+                {t('settings.platform.aiGeminiPriceHint')}
+              </InfoCallout>
+            </div>
+          )}
           {geminiWithoutPrice && (
             <InfoCallout tone="warning">
               {t('settings.platform.aiGeminiNoPrice')}

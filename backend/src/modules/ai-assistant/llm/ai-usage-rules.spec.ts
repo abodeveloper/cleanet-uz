@@ -7,7 +7,11 @@ import {
   resolveAiRoleLimits,
   sanitizeAiRoleLimits,
 } from './ai-usage-rules';
-import { estimateCostUsd, priceFor } from './llm-pricing';
+import {
+  estimateCostUsd,
+  priceFor,
+  pricesAfterProviderChange,
+} from './llm-pricing';
 import { currentLlmUsage, recordLlmUsage, withLlmMeter } from './llm-meter';
 
 describe('AI sarfi chegaralari', () => {
@@ -117,14 +121,21 @@ describe('oylik hisob ogohlantirishi', () => {
 });
 
 describe('AI narxi', () => {
-  it('Claude narxi jadvaldan, sozlama undan ustun', () => {
+  const p1 = { inputPerM: 1, outputPerM: 2 };
+  const p2 = { inputPerM: 0.3, outputPerM: 0.6 };
+
+  it('Claude narxi jadvaldan; asosiy provayder narxi undan ustun', () => {
     expect(priceFor('claude-opus-5-5', null)).toEqual({
       inputPerM: 4,
       outputPerM: 20,
     });
     expect(
-      priceFor('claude-opus-5-5', { inputPerM: 1, outputPerM: 2 }),
-    ).toEqual({ inputPerM: 1, outputPerM: 2 });
+      priceFor('claude-opus-5-5', {
+        provider: 'anthropic',
+        main: p1,
+        gemini: null,
+      }),
+    ).toEqual(p1);
   });
 
   it('Gemini narxi qotirilmagan — sozlamasiz noma’lum', () => {
@@ -132,6 +143,63 @@ describe('AI narxi', () => {
     expect(
       estimateCostUsd({ inputTokens: 100, outputTokens: 100 }, null),
     ).toBeNull();
+  });
+
+  it('asosiy narx BOSHQA oila modeliga qo‘llanmaydi (Claude asosiy, ovoz Gemini)', () => {
+    const prices = { provider: 'anthropic' as const, main: p1, gemini: null };
+    // Ilgari ovoz Claude narxi bilan hisoblanardi.
+    expect(priceFor('gemini-3.6-flash', prices)).toBeNull();
+    expect(priceFor('gemini-3.6-flash', { ...prices, gemini: p2 })).toEqual(p2);
+    // DeepInfra modeli — o‘z jadvalidan, Claude narxidan emas.
+    expect(priceFor('deepseek-ai/DeepSeek-V4-Flash', prices)).toEqual({
+      inputPerM: 0.06,
+      outputPerM: 0.18,
+    });
+  });
+
+  it('Gemini asosiy bo‘lsa — uning narxi zaxira Gemini modellariga ham', () => {
+    const prices = { provider: 'gemini' as const, main: p2, gemini: null };
+    expect(priceFor('gemini-2.5-flash', prices)).toEqual(p2);
+    // Korxonaning o‘z Claude kaliti — Gemini narxi emas, rasmiy jadval.
+    expect(priceFor('claude-sonnet-5', prices)).toEqual({
+      inputPerM: 2,
+      outputPerM: 10,
+    });
+  });
+
+  it('provayder almashsa asosiy narx yangi modelga o‘tmaydi', () => {
+    // Gemini → Claude: Gemini narxi ovoz maydoniga, Claude — rasmiy jadval.
+    expect(
+      pricesAfterProviderChange(
+        { main: p2, gemini: null },
+        'gemini',
+        'anthropic',
+      ),
+    ).toEqual({ main: null, gemini: p2 });
+    // Ovoz narxi allaqachon bor — u saqlanadi.
+    expect(
+      pricesAfterProviderChange(
+        { main: p2, gemini: p1 },
+        'gemini',
+        'deepinfra',
+      ),
+    ).toEqual({ main: null, gemini: p1 });
+    // Claude → Gemini: ovoz narxi asosiyga, Claude narxi tashlanadi.
+    expect(
+      pricesAfterProviderChange(
+        { main: p1, gemini: p2 },
+        'anthropic',
+        'gemini',
+      ),
+    ).toEqual({ main: p2, gemini: null });
+    // O‘zgarmagan — tegilmaydi.
+    expect(
+      pricesAfterProviderChange(
+        { main: p1, gemini: p2 },
+        'anthropic',
+        'anthropic',
+      ),
+    ).toEqual({ main: p1, gemini: p2 });
   });
 
   it('narx 1 mln token uchun', () => {

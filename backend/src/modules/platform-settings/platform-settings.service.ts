@@ -8,7 +8,11 @@ import { UpdatePlatformSettingsDto } from './dto/update-platform-settings.dto';
 import { openSecret, sealSecret } from '../../common/utils/secret-box.util';
 import { getJwtSecret } from '../../config/jwt.config';
 import type { AiLimits } from '../ai-assistant/llm/ai-usage-rules';
-import type { LlmPrice } from '../ai-assistant/llm/llm-pricing';
+import {
+  pricesAfterProviderChange,
+  type LlmPrice,
+  type LlmPriceSettings,
+} from '../ai-assistant/llm/llm-pricing';
 import {
   DEFAULT_ANTHROPIC_MODEL,
   DEFAULT_DEEPINFRA_MODEL,
@@ -101,11 +105,9 @@ export class PlatformSettingsService {
     const geminiModel =
       row.geminiModel?.trim() || geminiEnv.model || DEFAULT_GEMINI_MODEL;
     const anthropicEnv = this.envAnthropic();
-    const anthropicKey =
-      this.open(row.anthropicApiKey) || anthropicEnv.apiKey;
+    const anthropicKey = this.open(row.anthropicApiKey) || anthropicEnv.apiKey;
     const deepinfraEnv = this.envDeepinfra();
-    const deepinfraKey =
-      this.open(row.deepinfraApiKey) || deepinfraEnv.apiKey;
+    const deepinfraKey = this.open(row.deepinfraApiKey) || deepinfraEnv.apiKey;
 
     const eskizEnv = this.envEskiz();
     const eskizEmail = row.eskizEmail?.trim() || eskizEnv.email;
@@ -116,8 +118,7 @@ export class PlatformSettingsService {
 
     const publicApiBaseUrl = await this.getPublicApiBaseUrl();
     const usingPublicApiEnvFallback =
-      !row.publicApiBaseUrl?.trim() &&
-      Boolean(this.envPublicApiBaseUrl());
+      !row.publicApiBaseUrl?.trim() && Boolean(this.envPublicApiBaseUrl());
 
     return {
       telegramBotUsername: username,
@@ -131,8 +132,7 @@ export class PlatformSettingsService {
       geminiApiKeyConfigured: Boolean(geminiKey),
       geminiApiKeyHint: geminiKey ? this.mask(geminiKey) : null,
       geminiModel,
-      usingGeminiEnvFallback:
-        !row.geminiApiKey && Boolean(geminiEnv.apiKey),
+      usingGeminiEnvFallback: !row.geminiApiKey && Boolean(geminiEnv.apiKey),
       llmProvider: this.provider(row),
       anthropicApiKeyConfigured: Boolean(anthropicKey),
       anthropicApiKeyHint: anthropicKey ? this.mask(anthropicKey) : null,
@@ -150,7 +150,7 @@ export class PlatformSettingsService {
         DEFAULT_DEEPINFRA_MODEL,
       usingDeepinfraEnvFallback:
         !row.deepinfraApiKey && Boolean(deepinfraEnv.apiKey),
-      ...(this.yandexGeocoderPublicFields(row)),
+      ...this.yandexGeocoderPublicFields(row),
       eskizEmail: eskizEmail || null,
       eskizFrom,
       eskizConfigured,
@@ -173,6 +173,8 @@ export class PlatformSettingsService {
       aiMonthlyCompanyUsd: row.aiMonthlyCompanyUsd,
       aiPriceInputPerM: row.aiPriceInputPerM,
       aiPriceOutputPerM: row.aiPriceOutputPerM,
+      aiGeminiPriceInputPerM: row.aiGeminiPriceInputPerM,
+      aiGeminiPriceOutputPerM: row.aiGeminiPriceOutputPerM,
       updatedAt: row.updatedAt.toISOString(),
     };
   }
@@ -224,7 +226,9 @@ export class PlatformSettingsService {
       row.geminiModel = m;
     }
     if (dto.llmProvider !== undefined) {
+      const before = this.provider(row);
       row.llmProvider = dto.llmProvider;
+      this.movePriceOnProviderChange(row, before);
     }
     if (dto.anthropicApiKey !== undefined) {
       if (dto.anthropicApiKey === '') {
@@ -348,16 +352,10 @@ export class PlatformSettingsService {
       );
     }
     if (dto.contactWebsite !== undefined) {
-      row.contactWebsite = this.normalizeOptionalText(
-        dto.contactWebsite,
-        255,
-      );
+      row.contactWebsite = this.normalizeOptionalText(dto.contactWebsite, 255);
     }
     if (dto.platformVersion !== undefined) {
-      row.platformVersion = this.normalizeOptionalText(
-        dto.platformVersion,
-        32,
-      );
+      row.platformVersion = this.normalizeOptionalText(dto.platformVersion, 32);
     }
 
     // Obuna qoidalari — raqamli, oddiy o'zlashtirish.
@@ -390,6 +388,16 @@ export class PlatformSettingsService {
       row.aiPriceInputPerM = both ? input : null;
       row.aiPriceOutputPerM = both ? output : null;
     }
+    if (
+      dto.aiGeminiPriceInputPerM !== undefined ||
+      dto.aiGeminiPriceOutputPerM !== undefined
+    ) {
+      const input = dto.aiGeminiPriceInputPerM ?? null;
+      const output = dto.aiGeminiPriceOutputPerM ?? null;
+      const both = input != null && output != null;
+      row.aiGeminiPriceInputPerM = both ? input : null;
+      row.aiGeminiPriceOutputPerM = both ? output : null;
+    }
 
     await this.repo.save(row);
     this.cache = null;
@@ -416,35 +424,43 @@ export class PlatformSettingsService {
     const env = this.envGemini();
     return {
       apiKey: this.open(row.geminiApiKey) || env.apiKey,
-      model:
-        row.geminiModel?.trim() || env.model || DEFAULT_GEMINI_MODEL,
+      model: row.geminiModel?.trim() || env.model || DEFAULT_GEMINI_MODEL,
     };
   }
 
   /** AI sarfi chegaralari va narx sozlamasi (`AiUsageService`). */
   async getAiLimits(): Promise<{
     limits: AiLimits;
-    priceOverride: LlmPrice | null;
+    prices: LlmPriceSettings;
   }> {
     const row = await this.getOrCreate();
-    const input = row.aiPriceInputPerM;
-    const output = row.aiPriceOutputPerM;
     return {
       limits: {
         dailyCompany: row.aiDailyCompanyLimit,
         dailyUser: row.aiDailyUserLimit,
         monthlyCompanyUsd: Number(row.aiMonthlyCompanyUsd) || 0,
       },
-      // Bitta maydon ham yetadi: ikkinchisi shu qiymatga teng deb olinadi —
-      // faqat kirish 0.03 kiritib chiqishni bo‘sh qoldirish «narx yo‘q»
-      // bo‘lib, jami $0 ko‘rsatardi.
-      priceOverride:
-        input != null || output != null
-          ? {
-              inputPerM: Number(input ?? output),
-              outputPerM: Number(output ?? input),
-            }
-          : null,
+      prices: {
+        provider: this.provider(row),
+        main: this.price(row.aiPriceInputPerM, row.aiPriceOutputPerM),
+        gemini: this.price(
+          row.aiGeminiPriceInputPerM,
+          row.aiGeminiPriceOutputPerM,
+        ),
+      },
+    };
+  }
+
+  /**
+   * Bitta maydon ham yetadi: ikkinchisi shu qiymatga teng deb olinadi —
+   * faqat kirish 0.03 kiritib chiqishni bo‘sh qoldirish «narx yo‘q» bo‘lib,
+   * jami $0 ko‘rsatardi.
+   */
+  private price(input: number | null, output: number | null): LlmPrice | null {
+    if (input == null && output == null) return null;
+    return {
+      inputPerM: Number(input ?? output),
+      outputPerM: Number(output ?? input),
     };
   }
 
@@ -606,6 +622,28 @@ export class PlatformSettingsService {
     };
   }
 
+  /** Provayder almashsa narx eski modelda qoladi — `pricesAfterProviderChange`. */
+  private movePriceOnProviderChange(
+    row: PlatformSettings,
+    before: LlmProvider,
+  ): void {
+    const next = pricesAfterProviderChange(
+      {
+        main: this.price(row.aiPriceInputPerM, row.aiPriceOutputPerM),
+        gemini: this.price(
+          row.aiGeminiPriceInputPerM,
+          row.aiGeminiPriceOutputPerM,
+        ),
+      },
+      before,
+      this.provider(row),
+    );
+    row.aiPriceInputPerM = next.main?.inputPerM ?? null;
+    row.aiPriceOutputPerM = next.main?.outputPerM ?? null;
+    row.aiGeminiPriceInputPerM = next.gemini?.inputPerM ?? null;
+    row.aiGeminiPriceOutputPerM = next.gemini?.outputPerM ?? null;
+  }
+
   private provider(row: PlatformSettings): LlmProvider {
     return (LLM_PROVIDERS as readonly string[]).includes(row.llmProvider)
       ? (row.llmProvider as LlmProvider)
@@ -650,9 +688,7 @@ export class PlatformSettingsService {
   }
 
   private envYandexGeocoder(): string | null {
-    return (
-      this.config.get<string>('YANDEX_GEOCODER_API_KEY')?.trim() || null
-    );
+    return this.config.get<string>('YANDEX_GEOCODER_API_KEY')?.trim() || null;
   }
 
   private yandexGeocoderPublicFields(row: PlatformSettings) {

@@ -10921,7 +10921,10 @@ export const en: TranslationSchema = {
       aiPriceInputPerM: 'Input (per 1M tokens)',
       aiPriceOutputPerM: 'Output (per 1M tokens)',
       aiPriceHint:
-        'Applies to every provider. If empty, the table price is used; enter a price here for models not in the table.',
+        'Applies only to the main model ({{provider}}). If empty, the official price is used for Claude and DeepInfra; enter it here for Gemini and models not in the table.',
+      aiGeminiPriceTitle: 'Gemini price (voice input)',
+      aiGeminiPriceHint:
+        'Even when the main model is not Gemini, voice is turned into text by Gemini — its usage is priced here. If empty, voice usage is not counted.',
       aiGeminiNoPrice:
         'No price set — monthly $ does not apply; only question count is limited.',
       aiSaveLimits: 'Save',

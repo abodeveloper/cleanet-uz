@@ -19,7 +19,9 @@ import {
 export class UpdatePlatformSettingsDto {
   // ===== Obuna qoidalari =====
 
-  @ApiPropertyOptional({ description: 'Yangi korxonaga beriladigan sinov muddati (kun)' })
+  @ApiPropertyOptional({
+    description: 'Yangi korxonaga beriladigan sinov muddati (kun)',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -27,7 +29,9 @@ export class UpdatePlatformSettingsDto {
   @Max(365)
   subscriptionTrialDays?: number;
 
-  @ApiPropertyOptional({ description: 'Tugashiga necha kun qolganda ogohlantirish' })
+  @ApiPropertyOptional({
+    description: 'Tugashiga necha kun qolganda ogohlantirish',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -35,7 +39,9 @@ export class UpdatePlatformSettingsDto {
   @Max(90)
   subscriptionWarnDays?: number;
 
-  @ApiPropertyOptional({ description: 'Muddat tugagach imtiyozli muhlat (kun)' })
+  @ApiPropertyOptional({
+    description: 'Muddat tugagach imtiyozli muhlat (kun)',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -44,7 +50,8 @@ export class UpdatePlatformSettingsDto {
   subscriptionGraceDays?: number;
 
   @ApiPropertyOptional({
-    description: "Muddati tugagan korxona necha kundan keyin avtomatik arxivlanadi (0 = o'chirilgan)",
+    description:
+      "Muddati tugagan korxona necha kundan keyin avtomatik arxivlanadi (0 = o'chirilgan)",
   })
   @IsOptional()
   @Type(() => Number)
@@ -65,7 +72,7 @@ export class UpdatePlatformSettingsDto {
 
   @ApiPropertyOptional({
     description:
-      "Platforma jurnali necha kun saqlanadi (0 = cheksiz). Mijozning audit sozlamasidan alohida",
+      'Platforma jurnali necha kun saqlanadi (0 = cheksiz). Mijozning audit sozlamasidan alohida',
   })
   @IsOptional()
   @Type(() => Number)
@@ -85,7 +92,8 @@ export class UpdatePlatformSettingsDto {
   aiAssistantLogRetentionDays?: number;
 
   @ApiPropertyOptional({
-    description: 'Korxona bo‘yicha kunlik AI savol chegarasi (0 = cheklanmagan)',
+    description:
+      'Korxona bo‘yicha kunlik AI savol chegarasi (0 = cheklanmagan)',
   })
   @IsOptional()
   @Type(() => Number)
@@ -133,6 +141,26 @@ export class UpdatePlatformSettingsDto {
   @Min(0)
   @Max(1000)
   aiPriceOutputPerM?: number | null;
+
+  @ApiPropertyOptional({
+    description: 'Gemini (ovoz) 1 mln kirish tokeni narxi, $',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0)
+  @Max(1000)
+  aiGeminiPriceInputPerM?: number | null;
+
+  @ApiPropertyOptional({
+    description: 'Gemini (ovoz) 1 mln chiqish tokeni narxi, $',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0)
+  @Max(1000)
+  aiGeminiPriceOutputPerM?: number | null;
 
   @ApiPropertyOptional({ description: 'BotFather token; bo‘sh = o‘chirish' })
   @IsOptional()

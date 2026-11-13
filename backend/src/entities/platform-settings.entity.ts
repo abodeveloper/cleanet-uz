@@ -271,9 +271,10 @@ export class PlatformSettings {
   aiMonthlyCompanyUsd: number;
 
   /**
-   * 1 mln token narxi ($). Bo'sh — Claude uchun rasmiy jadval
-   * (`llm-pricing.ts`), Gemini uchun narx noma'lum (oylik $ chegara
-   * ishlamaydi). Kiritilsa jadvaldan USTUN.
+   * ASOSIY provayder modellarining 1 mln token narxi ($). Bo'sh — Claude va
+   * DeepInfra uchun rasmiy jadval (`llm-pricing.ts`), Gemini uchun narx
+   * noma'lum (oylik $ chegara ishlamaydi). Kiritilsa jadvaldan USTUN — faqat
+   * o'sha provayder modellariga (`priceFor`).
    */
   @Column({
     name: 'ai_price_input_per_m',
@@ -300,6 +301,37 @@ export class PlatformSettings {
     },
   })
   aiPriceOutputPerM: number | null;
+
+  /**
+   * Gemini narxi (1 mln token, $) — asosiy provayder Claude yoki DeepInfra
+   * bo'lganda ham ovoz Gemini'da ishlaydi va o'z narxi bilan hisoblanadi.
+   * Asosiy provayder Gemini bo'lsa `ai_price_*` uni qamraydi.
+   */
+  @Column({
+    name: 'ai_gemini_price_input_per_m',
+    type: 'numeric',
+    precision: 10,
+    scale: 4,
+    nullable: true,
+    transformer: {
+      to: (v: number | null) => v,
+      from: (v: string | null) => (v == null ? null : Number(v)),
+    },
+  })
+  aiGeminiPriceInputPerM: number | null;
+
+  @Column({
+    name: 'ai_gemini_price_output_per_m',
+    type: 'numeric',
+    precision: 10,
+    scale: 4,
+    nullable: true,
+    transformer: {
+      to: (v: number | null) => v,
+      from: (v: string | null) => (v == null ? null : Number(v)),
+    },
+  })
+  aiGeminiPriceOutputPerM: number | null;
 
   /** Yangi korxonaga beriladigan sinov muddati (kun). */
   @Column({ name: 'subscription_trial_days', type: 'int', default: 14 })

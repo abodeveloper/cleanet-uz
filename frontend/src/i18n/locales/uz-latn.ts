@@ -10992,7 +10992,10 @@ export const uzLatn = {
       aiPriceInputPerM: 'Kirish (1 mln token)',
       aiPriceOutputPerM: 'Chiqish (1 mln token)',
       aiPriceHint:
-        'Barcha provayderlar uchun. Bo‘sh qoldirilsa jadvaldagi narx olinadi; jadvalda yo‘q model uchun shu yerga yozing.',
+        'Faqat asosiy modelga ({{provider}}). Bo‘sh qoldirilsa Claude va DeepInfra uchun rasmiy narx olinadi; Gemini va jadvalda yo‘q model uchun shu yerga yozing.',
+      aiGeminiPriceTitle: 'Gemini narxi (ovozli kiritish)',
+      aiGeminiPriceHint:
+        'Asosiy model Gemini bo‘lmasa ham ovoz Gemini orqali matnga aylanadi — uning sarfi shu narx bilan hisoblanadi. Bo‘sh qoldirilsa ovoz sarfi hisobga kirmaydi.',
       aiGeminiNoPrice:
         'Narx kiritilmagan — oylik $ ishlamaydi, faqat savollar soni cheklanadi.',
       aiSaveLimits: 'Saqlash',

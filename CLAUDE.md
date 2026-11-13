@@ -140,8 +140,16 @@ pullik bo'lishi uchun): o'chiq bo'lsa `resolveLlmConfig` `AI_DISABLED`
 (`useAiEnabled`, faqat aniq `false`), «AI'dan so'rash» va sahifa yordami
 yashirinadi, haftalik xulosa shablon bilan; «Tahlil» va ertalabki xabar
 (modelsiz) ishlayveradi. Narx: Claude — rasmiy jadval (`llm-pricing.ts`),
-Gemini — ATAYLAB qotirilmagan (manbalar zid), super admin `ai_price_*_per_m`
-ga kiritadi; narxsiz modelda oylik $ ishlamaydi va UI buni aytadi. UI:
+Gemini — ATAYLAB qotirilmagan (manbalar zid), super admin kiritadi; narxsiz
+modelda oylik $ ishlamaydi va UI buni aytadi. **Narx MODEL OILASIGA
+bog'langan** (`priceFor`, `modelFamily`): `ai_price_*_per_m` — faqat ASOSIY
+provayder modellari, `ai_gemini_price_*_per_m` — Gemini (ovoz; asosiy Gemini
+bo'lsa kerak emas, UI ko'rsatmaydi). Boshqa oilaning narxi hech qachon
+olinmaydi — ilgari bitta narx hamma modelga qo'llanib, Claude asosiy
+bo'lganda ovoz Claude narxi bilan hisoblanardi. Provayder almashsa asosiy narx
+yangi modelga O'TMAYDI (`pricesAfterProviderChange`): Gemini narxi ovoz
+maydoniga ko'chadi, Gemini'ga qaytilsa — aksincha. «AI nazorat» qayta hisobi
+faqat narxsiz (0 $) qatorda, asosiy model narxi bilan taxmin. UI:
 sozlama — «Sozlamalar → AI» (ulanish + chegaralar bir tabda); natija —
 alohida menyu «AI nazorat» (`/platform/ai`, `PlatformAiPage`,
 `GET /ai/assistant/usage?month=`). Guard: `llm/ai-usage-rules.spec.ts`.

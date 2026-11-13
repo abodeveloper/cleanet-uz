@@ -180,10 +180,8 @@ export class AiUsageService {
     usage: LlmUsage | null,
   ): Promise<number | null> {
     if (!user.companyId) {
-      const { priceOverride } = await this.platform.getAiLimits();
-      return usage
-        ? estimateCostUsd(usage, priceFor(model, priceOverride))
-        : null;
+      const { prices } = await this.platform.getAiLimits();
+      return usage ? estimateCostUsd(usage, priceFor(model, prices)) : null;
     }
     return this.write(user.companyId, this.userId(user), 1, model, usage);
   }
@@ -221,10 +219,8 @@ export class AiUsageService {
     model: string,
     usage: LlmUsage | null,
   ): Promise<number | null> {
-    const { priceOverride } = await this.platform.getAiLimits();
-    const cost = usage
-      ? estimateCostUsd(usage, priceFor(model, priceOverride))
-      : null;
+    const { prices } = await this.platform.getAiLimits();
+    const cost = usage ? estimateCostUsd(usage, priceFor(model, prices)) : null;
     try {
       const [row] = await this.repo.query<Array<{ month_usd: number }>>(
         `WITH up AS (
@@ -330,7 +326,7 @@ export class AiUsageService {
   async companyUsage(companyId: string): Promise<CompanyAiUsageView> {
     const today = businessDateKey(new Date());
     const month = today.slice(0, 7);
-    const [{ limits, priceOverride }, control] = await Promise.all([
+    const [{ limits, prices }, control] = await Promise.all([
       this.platform.getAiLimits(),
       this.companyAi.control(companyId),
     ]);
@@ -363,9 +359,7 @@ export class AiUsageService {
       ? null
       : await this.platform.getLlmConfig().catch(() => null);
     // Narxi noma’lum model: $ 0 bo‘lib turadi — «0%» yolg‘on bo‘lardi.
-    const priced =
-      Boolean(priceOverride) ||
-      (config ? priceFor(config.model, null) != null : false);
+    const priced = config ? priceFor(config.model, prices) != null : false;
     const share = priced
       ? aiBudgetShare(Number(money?.usd ?? 0), monthlyUsd)
       : null;
@@ -407,7 +401,10 @@ export class AiUsageService {
     const key = /^\d{4}-\d{2}$/.test(month ?? '')
       ? (month as string)
       : today.slice(0, 7);
-    const { priceOverride } = await this.platform.getAiLimits();
+    const { prices } = await this.platform.getAiLimits();
+    const mainModel = (await this.platform.getLlmConfig().catch(() => null))
+      ?.model;
+    const mainPrice = mainModel ? priceFor(mainModel, prices) : null;
     const rows = await this.repo.query<
       Array<{
         company_id: string;
@@ -446,11 +443,14 @@ export class AiUsageService {
         const inputTokens = Number(r.input_tokens);
         const outputTokens = Number(r.output_tokens);
         const stored = Number(r.cost_usd);
-        // Sozlama narxi bo‘lsa tokenlardan qayta hisoblaymiz: narx keyin
-        // kiritilganda eski qatorlar 0 $ bo‘lib qolmasin.
-        const estimated = priceOverride
-          ? estimateCostUsd({ inputTokens, outputTokens }, priceOverride)
-          : null;
+        // Narx keyin kiritilgan bo‘lsa eski qatorlar 0 $ bo‘lib qolmasin —
+        // asosiy model narxi bilan TAXMIN. Faqat hech narsa narxlanmagan
+        // qatorda: aks holda saqlangan (model bo‘yicha aniq) summa ustun —
+        // bir qatorda turli modellar (asosiy + Gemini ovozi) aralash.
+        const estimated =
+          stored === 0 && mainPrice && inputTokens + outputTokens > 0
+            ? estimateCostUsd({ inputTokens, outputTokens }, mainPrice)
+            : null;
         return {
           companyId: r.company_id,
           companyName: r.company_name,
