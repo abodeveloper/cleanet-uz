@@ -23,6 +23,13 @@ import { CompanyAiRoleLimitsCard } from './CompanyAiRoleLimitsCard';
 import { CompanyAiUsageCard } from './CompanyAiUsageCard';
 
 const DEFAULT_GEMINI_MODEL = 'gemini-3.6-flash';
+
+/** Provayder — brend nomi, tarjima qilinmaydi. */
+const PROVIDER_NAMES: Record<string, string> = {
+  gemini: 'Gemini',
+  anthropic: 'Claude',
+  deepinfra: 'DeepInfra',
+};
 const DEFAULT_ANTHROPIC_MODEL = 'claude-opus-5-5';
 const DEFAULT_DEEPINFRA_MODEL = 'deepseek-ai/DeepSeek-V4-Flash';
 
@@ -133,6 +140,20 @@ export function CompanyAiSettingsTab() {
 
             {isOwn && (
               <>
+                {/* Claude qidiruv va ovozni qila olmaydi — ular uchun Gemini
+                    yoki DeepInfra kaliti kerak, Cleanet kalitiga o‘tilmaydi. */}
+                <InfoCallout tone="info">
+                  {t('settings.companyAi.ownTasks', {
+                    embed: settings.ownTasks.embed
+                      ? (PROVIDER_NAMES[settings.ownTasks.embed] ??
+                        settings.ownTasks.embed)
+                      : t('settings.companyAi.ownTaskEmbedOff'),
+                    speech: settings.ownTasks.speech
+                      ? (PROVIDER_NAMES[settings.ownTasks.speech] ??
+                        settings.ownTasks.speech)
+                      : t('settings.companyAi.ownTaskSpeechOff'),
+                  })}
+                </InfoCallout>
                 <div
                   className="space-y-2"
                   role="radiogroup"

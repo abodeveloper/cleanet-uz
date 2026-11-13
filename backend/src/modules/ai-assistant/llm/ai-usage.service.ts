@@ -23,6 +23,7 @@ import {
   personDailyLimit,
   type AiLimits,
 } from './ai-usage-rules';
+import type { AiTask } from './ai-tasks';
 import { estimateCostUsd, priceFor } from './llm-pricing';
 import type { LlmUsage } from './llm.types';
 
@@ -181,22 +182,33 @@ export class AiUsageService {
   ): Promise<number | null> {
     if (!user.companyId) {
       const { prices } = await this.platform.getAiLimits();
-      return usage ? estimateCostUsd(usage, priceFor(model, prices)) : null;
+      return usage
+        ? estimateCostUsd(usage, priceFor('chat', model, prices))
+        : null;
     }
-    return this.write(user.companyId, this.userId(user), 1, model, usage);
+    return this.write(
+      user.companyId,
+      this.userId(user),
+      1,
+      'chat',
+      model,
+      usage,
+    );
   }
 
   /**
-   * Savolning yordamchi chaqiruvi (ovozni matnga aylantirish): savol EMAS —
-   * savol matn yuborilganda sanaladi, ovoz faqat pul (oylik $) hisobiga.
+   * Savolning yordamchi chaqiruvi — ovoz, qidiruv yoki yiqilgan javobning
+   * reja chaqiruvlari: savol EMAS (savol javob bilan sanaladi), faqat pul.
+   * Narx o'sha ISH va o'sha model bo'yicha (`priceFor`).
    */
   async recordSide(
     user: AuthUser,
+    task: AiTask,
     model: string,
     usage: LlmUsage | null,
   ): Promise<void> {
     if (!usage || !user.companyId) return;
-    await this.write(user.companyId, this.userId(user), 0, model, usage);
+    await this.write(user.companyId, this.userId(user), 0, task, model, usage);
   }
 
   /**
@@ -209,18 +221,21 @@ export class AiUsageService {
     usage: LlmUsage | null,
   ): Promise<void> {
     if (!usage) return;
-    await this.write(companyId, AI_SYSTEM_USER_ID, 0, model, usage);
+    await this.write(companyId, AI_SYSTEM_USER_ID, 0, 'chat', model, usage);
   }
 
   private async write(
     companyId: string,
     userId: string,
     questions: number,
+    task: AiTask,
     model: string,
     usage: LlmUsage | null,
   ): Promise<number | null> {
     const { prices } = await this.platform.getAiLimits();
-    const cost = usage ? estimateCostUsd(usage, priceFor(model, prices)) : null;
+    const cost = usage
+      ? estimateCostUsd(usage, priceFor(task, model, prices))
+      : null;
     try {
       const [row] = await this.repo.query<Array<{ month_usd: number }>>(
         `WITH up AS (
@@ -359,7 +374,9 @@ export class AiUsageService {
       ? null
       : await this.platform.getLlmConfig().catch(() => null);
     // Narxi noma’lum model: $ 0 bo‘lib turadi — «0%» yolg‘on bo‘lardi.
-    const priced = config ? priceFor(config.model, prices) != null : false;
+    const priced = config
+      ? priceFor('chat', config.model, prices) != null
+      : false;
     const share = priced
       ? aiBudgetShare(Number(money?.usd ?? 0), monthlyUsd)
       : null;
@@ -404,7 +421,7 @@ export class AiUsageService {
     const { prices } = await this.platform.getAiLimits();
     const mainModel = (await this.platform.getLlmConfig().catch(() => null))
       ?.model;
-    const mainPrice = mainModel ? priceFor(mainModel, prices) : null;
+    const mainPrice = mainModel ? priceFor('chat', mainModel, prices) : null;
     const rows = await this.repo.query<
       Array<{
         company_id: string;

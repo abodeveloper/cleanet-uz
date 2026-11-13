@@ -17,13 +17,21 @@ type Meter = LlmUsage & {
    * va boshqa narx; javob modelining narxi bilan qo'shib hisoblanmasin.
    */
   embedTokens: number;
+  /** Qidiruv modeli — narx shu model bo'yicha (`priceFor('embed', …)`). */
+  embedModel: string | null;
 };
 
 const storage = new AsyncLocalStorage<Meter>();
 
 export function withLlmMeter<T>(fn: () => Promise<T>): Promise<T> {
   return storage.run(
-    { inputTokens: 0, outputTokens: 0, calls: 0, embedTokens: 0 },
+    {
+      inputTokens: 0,
+      outputTokens: 0,
+      calls: 0,
+      embedTokens: 0,
+      embedModel: null,
+    },
     fn,
   );
 }
@@ -45,14 +53,18 @@ export function currentLlmUsage(): (LlmUsage & { calls: number }) | null {
 }
 
 /** Qidiruv (embedding) tokenlari — taxmin (`estimateEmbedTokens`). */
-export function recordEmbedUsage(tokens: number): void {
+export function recordEmbedUsage(tokens: number, model: string): void {
   const meter = storage.getStore();
   if (!meter || !(tokens > 0)) return;
   meter.embedTokens += tokens;
+  meter.embedModel = model;
 }
 
-export function currentEmbedTokens(): number {
-  return storage.getStore()?.embedTokens ?? 0;
+/** Joriy savolning qidiruv sarfi: tokenlar va model. */
+export function currentEmbedUsage(): { tokens: number; model: string } | null {
+  const meter = storage.getStore();
+  if (!meter || meter.embedTokens <= 0 || !meter.embedModel) return null;
+  return { tokens: meter.embedTokens, model: meter.embedModel };
 }
 
 /**

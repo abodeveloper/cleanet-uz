@@ -93,10 +93,24 @@ va JSON faqat `LlmClient` (`ai-assistant/llm/`) orqali, sozlama
 so'rovda reja, amal va javob bir provayderda). DeepInfra —
 OpenAI-compatible (`DeepInfraClient`); model nomi erkin matn
 (`deepseek-ai/DeepSeek-V4-Flash`, `Qwen/…`) — Qwen ga o‘tish kod
-o‘zgartirmaydi. `GeminiClient` ni to'g'ridan-to'g'ri faqat embedding va
-ovoz uchun chaqir — Claude/DeepInfra'da ular yo'q, shuning uchun ular
-tanlanganda ham Gemini kaliti ixtiyoriy (`geminiKey`; bo'lmasa qidiruv
-leksik, ovoz o'chiq). JSON sxemasi bitta (Gemini `OBJECT/STRING` uslubi),
+o‘zgartirmaydi. **AI ISHLARI — suhbat, qidiruv, ovoz; har biri o'z provayderi bilan**
+(`llm/ai-tasks.ts`, foydalanuvchi bilan kelishilgan 2026-11-13; Dify
+«Default Models», Open WebUI Audio/Documents naqshi). Hamma provayder hamma
+ishni qila olmaydi: Claude'da embedding ham, audio ham yo'q; DeepInfra
+Whisper faqat mp3/wav oladi (brauzer webm yozadi) — ovozda hozircha faqat
+Gemini. Ilgari «qidiruv va ovoz — doim Gemini kaliti» kodda yashirin qoida
+edi. Endi `LlmConfig.embed` / `speech` (`AiEngine | null`): platformada
+`platform_settings.ai_embed_provider|model`, `ai_speech_provider|model`
+(«Sozlamalar → AI» dagi «AI ishlari» kartasi, `PlatformAiTasksCard`;
+ish qila olmaydigan provayder serverda rad etiladi — `checkedChoice`),
+o'z kalitli korxonada — uning O'Z kalitlaridan (`ownEngine`: suhbat
+provayderi qila olsa o'sha, keyin Gemini, DeepInfra). Kalit yo'q — ish
+O'CHIQ (qidiruv so'z bo'yicha, ovoz ishlamaydi), boshqa kalitga JIM
+o'tilmaydi. Qidiruv — `EmbeddingClient` (Gemini yoki DeepInfra
+OpenAI-mos `/v1/openai/embeddings`; indeks MODEL bo'yicha keshlanadi —
+turli modellar vektori mos kelmaydi), ovoz — `GeminiClient.transcribeAudio`
+`llm.speech` bilan. DeepInfra qidiruvi jonli sinalmagan (lokal kalit yo'q) —
+hujjat bo'yicha yozilgan. JSON sxemasi bitta (Gemini `OBJECT/STRING` uslubi),
 Claude/DeepInfra uchun `toJsonSchema` o'giradi. Tanlangan provayder kaliti
 yo'q bo'lsa boshqasiga JIM o'tilmaydi — «sozlanmagan». Natijada `usage`
 (token) qaytadi — limit va narx hisobi shundan. Kalitlar bazada SHIFRLANGAN
@@ -135,7 +149,12 @@ chaqiruvlari ham — `recordSide` (`questions = 0`): savol emas, pul.
 Qidiruv (embedding) ham — API token qaytarmaydi, taxmin (`estimateEmbedTokens`,
 3 belgi ≈ 1 token), hisoblagichda ALOHIDA (`embedTokens`) va
 `gemini-embedding-001` narxi (Gemini oilasi) bilan; bilim bazasining umumiy
-indeksi (`meter: false`) platformaniki — korxonaga yozilmaydi. Rahbar
+indeksi (`meter: false`) platformaniki — korxonaga yozilmaydi. **Kim to'laydi —
+kalit kimniki bo'lsa:** Cleanet kalitida sarf korxona oylik hisobiga
+yoziladi (chegara), o'z kalitida korxona provayderga o'zi to'laydi (hisob
+faqat ko'rsatadi). Ovoz ham SAVOL bilan bir kalitdan (`resolveLlmConfig` →
+`geminiKey`): o'z kalitli korxonada Gemini kaliti bo'lmasa ovoz o'chiq —
+Cleanet kalitiga jim o'tilmaydi (ilgari o'tilardi va chegarasiz ketardi). Rahbar
 rol chegarasini o'zgartirsa — nazorat jurnali (`note: 'ai_role_limits'`).
 **AI o'chirgichi** — `companies.ai_enabled`, faqat
 super admin (korxona sahifasi → Obuna, `CompanyAiCard`; keyinroq AI alohida
@@ -145,14 +164,16 @@ pullik bo'lishi uchun): o'chiq bo'lsa `resolveLlmConfig` `AI_DISABLED`
 yashirinadi, haftalik xulosa shablon bilan; «Tahlil» va ertalabki xabar
 (modelsiz) ishlayveradi. Narx: Claude — rasmiy jadval (`llm-pricing.ts`),
 Gemini — ATAYLAB qotirilmagan (manbalar zid), super admin kiritadi; narxsiz
-modelda oylik $ ishlamaydi va UI buni aytadi. **Narx MODEL OILASIGA
-bog'langan** (`priceFor`, `modelFamily`): `ai_price_*_per_m` — faqat ASOSIY
-provayder modellari, `ai_gemini_price_*_per_m` — Gemini (ovoz; asosiy Gemini
-bo'lsa kerak emas, UI ko'rsatmaydi). Boshqa oilaning narxi hech qachon
-olinmaydi — ilgari bitta narx hamma modelga qo'llanib, Claude asosiy
-bo'lganda ovoz Claude narxi bilan hisoblanardi. Provayder almashsa asosiy narx
-yangi modelga O'TMAYDI (`pricesAfterProviderChange`): Gemini narxi ovoz
-maydoniga ko'chadi, Gemini'ga qaytilsa — aksincha. «AI nazorat» qayta hisobi
+modelda oylik $ ishlamaydi va UI buni aytadi. **Narx ISHGA bog'langan** (`priceFor(task, model, prices)`):
+`ai_price_*_per_m` — SUHBAT provayderi modellari (bo'sh — Claude/DeepInfra
+rasmiy jadvali), `ai_embed_price_input_per_m` — qidiruv modeli,
+`ai_speech_price_*_per_m` — ovoz modeli. Qidiruv/ovoz narxi bo'sh va model
+suhbat bilan bir provayderda bo'lsa — suhbat narxi (taxmin), aks holda
+narxsiz. Boshqa ishning narxi hech qachon olinmaydi — ilgari bitta narx
+hamma modelga qo'llanib, Claude asosiy bo'lganda ovoz Claude narxi bilan
+hisoblanardi. Provayder almashsa suhbat narxi yangi modelga O'TMAYDI
+(`pricesAfterProviderChange`): Gemini'dan ketilsa va ovoz hamon Gemini'da
+bo'lsa — ovoz narxiga ko'chadi. «AI nazorat» qayta hisobi
 faqat narxsiz (0 $) qatorda, asosiy model narxi bilan taxmin. UI:
 sozlama — «Sozlamalar → AI» (ulanish + chegaralar bir tabda); natija —
 alohida menyu «AI nazorat» (`/platform/ai`, `PlatformAiPage`,

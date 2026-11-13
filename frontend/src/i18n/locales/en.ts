@@ -10632,6 +10632,10 @@ export const en: TranslationSchema = {
       platform: 'Platform',
     },
     companyAi: {
+      ownTasks:
+        'With the saved keys: search — {{embed}}, voice — {{speech}}. Claude can\'t do search or voice: add a Gemini or DeepInfra key for them. There is no fallback to the Cleanet key.',
+      ownTaskEmbedOff: 'off (word matching)',
+      ownTaskSpeechOff: 'off',
       title: 'AI assistant key',
       description:
         'The AI assistant runs on Cleanet’s key. Or connect your own Gemini, Claude, or DeepInfra key and use that instead.',
@@ -10908,7 +10912,8 @@ export const en: TranslationSchema = {
         'E.g. deepseek-ai/DeepSeek-V4-Flash or Qwen/Qwen3.5-27B. Copy the full name from the DeepInfra catalog.',
       deepinfraEnvFallback:
         'The server environment\'s DEEPINFRA_API_KEY (.env) is in use. Save a key here to manage it from the panel.',
-      geminiOptional: 'With Claude or DeepInfra selected, the Gemini key is only used for voice input and smart search. Without it voice input is off and search matches words.',
+      geminiOptional:
+        'Even with Claude or DeepInfra, a Gemini key may be needed for search and voice — which task uses which key is shown in the “AI tasks” card below.',
       clearAnthropicKey: 'Clear Claude key',
       clearDeepinfraKey: 'Clear DeepInfra key',
       aiUsageTitle: 'AI usage and limits',
@@ -10921,10 +10926,29 @@ export const en: TranslationSchema = {
       aiPriceInputPerM: 'Input (per 1M tokens)',
       aiPriceOutputPerM: 'Output (per 1M tokens)',
       aiPriceHint:
-        'Applies only to the main model ({{provider}}). If empty, the official price is used for Claude and DeepInfra; enter it here for Gemini and models not in the table.',
-      aiGeminiPriceTitle: 'Gemini price (voice input)',
-      aiGeminiPriceHint:
-        'Even when the main model is not Gemini, voice is turned into text by Gemini — its usage is priced here. If empty, voice usage is not counted.',
+        'Applies only to the chat model ({{provider}}). If empty, the official price is used for Claude and DeepInfra; enter it here for Gemini and models not in the table.',
+      aiChatPriceTitle: 'Chat — {{model}}',
+      aiEmbedPriceTitle: 'Search — {{model}}',
+      aiSpeechPriceTitle: 'Voice — {{model}}',
+      aiTaskPriceHint:
+        'Each task is priced by its own model. If the search or voice price is empty and the task runs on the same provider as chat, the chat price is used as an estimate; on another provider that task\'s usage is not counted.',
+      aiTasks: {
+        title: 'AI tasks',
+        description: 'The assistant does three different jobs and each needs its own model. Not every provider can do all of them — Claude has neither search nor voice.',
+        chat: 'Chat',
+        chatHint: 'Writes the answer. The provider is chosen in the “Connection” card above.',
+        embed: 'Search',
+        embedHint: 'Finds the knowledge base and company rule sections that match the question by meaning.',
+        embedOff: 'When off, search matches words — answers get slightly worse.',
+        speech: 'Voice',
+        speechHint: 'Turns what the employee says into text (microphone button).',
+        speechOff: 'When off, the microphone button does not work. DeepInfra is not offered yet: it does not accept the webm format browsers record.',
+        off: 'Off',
+        noKey: 'No {{provider}} key',
+        keyMissing: 'no key',
+        model: 'Model',
+        modelDefault: 'Default model',
+      },
       aiGeminiNoPrice:
         'No price set — monthly $ does not apply; only question count is limited.',
       aiSaveLimits: 'Save',

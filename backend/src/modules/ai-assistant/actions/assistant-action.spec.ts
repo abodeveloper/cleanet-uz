@@ -83,8 +83,8 @@ describe('AI yordamchi amallari', () => {
         provider: 'gemini',
         apiKey: 'k',
         model: 'm',
-        geminiKey: 'k',
-        geminiModel: 'm',
+        embed: null,
+        speech: null,
         keySource: 'platform',
       },
       history: [],
@@ -327,9 +327,7 @@ describe('AI yordamchi amallari', () => {
         ok: true,
         summary: '',
         drivers: [{ id: DRIVER_ID, name: 'Ali Driver' }],
-        links: [
-          { href: `/orders/${ORDER_ID}`, label: '#452', kind: 'order' },
-        ],
+        links: [{ href: `/orders/${ORDER_ID}`, label: '#452', kind: 'order' }],
       },
     ]);
     expect(p).toMatchObject({

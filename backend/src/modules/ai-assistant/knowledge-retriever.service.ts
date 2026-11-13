@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { GeminiClient } from './gemini.client';
+import { EmbeddingClient } from './embedding.client';
+import type { AiEngine } from './llm/ai-tasks';
 import {
   assembleSections,
   KNOWLEDGE_SECTIONS,
@@ -21,10 +22,17 @@ export type RetrievalResult = {
 export class KnowledgeRetrieverService {
   private readonly logger = new Logger(KnowledgeRetrieverService.name);
 
-  /** Bo‘lim embeddinglari — KNOWLEDGE_SECTIONS tartibida. */
-  private docEmbeddings: number[][] | null = null;
-  private docSignature = '';
-  private building: Promise<void> | null = null;
+  /**
+   * Bo‘lim embeddinglari — KNOWLEDGE_SECTIONS tartibida, MODEL bo‘yicha:
+   * turli modellarning vektorlari bir-biriga mos kelmaydi (o‘z kalitli
+   * korxona boshqa qidiruv modelida bo‘lishi mumkin). Model almashsa
+   * indeks o‘zi qayta tuziladi.
+   */
+  private readonly docIndex = new Map<
+    string,
+    { signature: string; vectors: number[][] }
+  >();
+  private readonly building = new Map<string, Promise<void>>();
 
   // Gibrid vaznlar
   private readonly SEMANTIC_WEIGHT = 0.65;
@@ -39,30 +47,26 @@ export class KnowledgeRetrieverService {
   private embedCooldownUntil = 0;
   private readonly EMBED_COOLDOWN_MS = 60_000;
 
-  constructor(private readonly gemini: GeminiClient) {}
+  constructor(private readonly embeddings: EmbeddingClient) {}
 
   async select(
     pagePath: string | null | undefined,
     message: string | null | undefined,
-    apiKey: string | null,
+    engine: AiEngine | null,
   ): Promise<RetrievalResult> {
     const lexical = scoreSections(pagePath, message);
     const text = (message || '').trim();
 
-    // Savol juda qisqa/bo‘sh, embedding vaqtincha ishlamayapti yoki Gemini
-    // kaliti yo'q (Claude tanlangan — embedding faqat Gemini'da).
-    if (!apiKey || text.length < 3 || Date.now() < this.embedCooldownUntil) {
+    // Savol juda qisqa/bo‘sh, embedding vaqtincha ishlamayapti yoki qidiruv
+    // ishi o‘chiq (kalit yo‘q) — so‘z bo‘yicha.
+    if (!engine || text.length < 3 || Date.now() < this.embedCooldownUntil) {
       return {
         sections: this.lexicalOnly(lexical, pagePath, message),
         mode: 'lexical',
       };
     }
 
-    const queryVec = await this.gemini.embedText(
-      apiKey,
-      text,
-      'RETRIEVAL_QUERY',
-    );
+    const queryVec = await this.embeddings.embedOne(engine, text, 'query');
     if (!queryVec) {
       this.embedCooldownUntil = Date.now() + this.EMBED_COOLDOWN_MS;
       return {
@@ -71,11 +75,8 @@ export class KnowledgeRetrieverService {
       };
     }
 
-    await this.ensureDocEmbeddings(apiKey);
-    if (
-      !this.docEmbeddings ||
-      this.docEmbeddings.length !== KNOWLEDGE_SECTIONS.length
-    ) {
+    const docEmbeddings = await this.ensureDocEmbeddings(engine);
+    if (!docEmbeddings || docEmbeddings.length !== KNOWLEDGE_SECTIONS.length) {
       this.embedCooldownUntil = Date.now() + this.EMBED_COOLDOWN_MS;
       return {
         sections: this.lexicalOnly(lexical, pagePath, message),
@@ -85,7 +86,7 @@ export class KnowledgeRetrieverService {
     this.embedCooldownUntil = 0;
 
     const maxLex = Math.max(1, ...lexical.map((x) => x.score));
-    const cosines = this.docEmbeddings.map((vec) => this.cosine(queryVec, vec));
+    const cosines = docEmbeddings.map((vec) => this.cosine(queryVec, vec));
     // Kosinuslar tor oraliqda (≈0.5–0.9) to‘planadi. (cos+1)/2 bilan bu farq
     // yanada siqilib, semantik signal leksik ball ostida ko‘rinmay qoladi.
     // Shuning uchun kuzatilgan min–max oralig‘i bo‘yicha normallashtiramiz.
@@ -132,38 +133,41 @@ export class KnowledgeRetrieverService {
     return assembleSections(ordered, pagePath, message);
   }
 
-  /** Bo‘lim embeddinglarini bir marta hisoblab keshlaydi (kontent o‘zgarsa qayta). */
-  private async ensureDocEmbeddings(apiKey: string): Promise<void> {
+  /** Bo‘lim embeddinglarini model bo‘yicha bir marta hisoblab keshlaydi. */
+  private async ensureDocEmbeddings(
+    engine: AiEngine,
+  ): Promise<number[][] | null> {
+    const key = `${engine.provider}:${engine.model}`;
     const signature = this.computeSignature();
-    if (this.docEmbeddings && this.docSignature === signature) return;
-    if (this.building) return this.building;
+    const ready = this.docIndex.get(key);
+    if (ready && ready.signature === signature) return ready.vectors;
 
-    this.building = (async () => {
-      const texts = KNOWLEDGE_SECTIONS.map(
-        (s) => `${s.title}\n${s.keywords.join(', ')}\n${s.content}`,
-      );
-      // Butun platformaning umumiy indeksi — birinchi savol bergan
-      // korxonaning hisobiga yozilmaydi.
-      const vectors = await this.gemini.embedTexts(
-        apiKey,
-        texts,
-        'RETRIEVAL_DOCUMENT',
-        { meter: false },
-      );
-      if (vectors.length === KNOWLEDGE_SECTIONS.length) {
-        this.docEmbeddings = vectors;
-        this.docSignature = signature;
-        this.logger.log(
-          `Bilim bazasi embeddinglari tayyor (${vectors.length} bo‘lim)`,
+    let pending = this.building.get(key);
+    if (!pending) {
+      pending = (async () => {
+        const texts = KNOWLEDGE_SECTIONS.map(
+          (s) => `${s.title}\n${s.keywords.join(', ')}\n${s.content}`,
         );
-      } else {
-        this.logger.warn('Bilim embeddinglari to‘liq emas — leksik rejim');
-      }
-    })().finally(() => {
-      this.building = null;
-    });
-
-    return this.building;
+        // Butun platformaning umumiy indeksi — birinchi savol bergan
+        // korxonaning hisobiga yozilmaydi.
+        const vectors = await this.embeddings.embed(engine, texts, 'document', {
+          meter: false,
+        });
+        if (vectors.length === KNOWLEDGE_SECTIONS.length) {
+          this.docIndex.set(key, { signature, vectors });
+          this.logger.log(
+            `Bilim bazasi embeddinglari tayyor (${vectors.length} bo‘lim, ${key})`,
+          );
+        } else {
+          this.logger.warn('Bilim embeddinglari to‘liq emas — leksik rejim');
+        }
+      })().finally(() => {
+        this.building.delete(key);
+      });
+      this.building.set(key, pending);
+    }
+    await pending;
+    return this.docIndex.get(key)?.vectors ?? null;
   }
 
   private computeSignature(): string {

@@ -275,10 +275,11 @@ export class GeminiClient {
     apiKey: string,
     texts: string[],
     taskType: 'RETRIEVAL_DOCUMENT' | 'RETRIEVAL_QUERY' = 'RETRIEVAL_DOCUMENT',
-    opts: { meter?: boolean } = {},
+    opts: { meter?: boolean; model?: string } = {},
   ): Promise<number[][]> {
     if (texts.length === 0) return [];
-    const model = `models/${EMBEDDING_MODEL}`;
+    const modelName = opts.model?.trim() || EMBEDDING_MODEL;
+    const model = `models/${modelName}`;
     const url = `https://generativelanguage.googleapis.com/v1beta/${model}:batchEmbedContents?key=${encodeURIComponent(apiKey)}`;
 
     try {
@@ -312,7 +313,9 @@ export class GeminiClient {
         this.logger.warn('embed: vektorlar soni mos kelmadi yoki bo‘sh');
         return [];
       }
-      if (opts.meter !== false) recordEmbedUsage(estimateEmbedTokens(texts));
+      if (opts.meter !== false) {
+        recordEmbedUsage(estimateEmbedTokens(texts), modelName);
+      }
       return out;
     } catch (err) {
       this.logger.error('embed xato', err);

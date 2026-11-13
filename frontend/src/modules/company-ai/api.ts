@@ -17,6 +17,8 @@ export interface CompanyAiSettings {
   deepinfraModel: string;
   ownReady: boolean;
   platformReady: boolean;
+  /** O‘z kalitida qidiruv va ovoz qaysi provayderdan (`null` — o‘chiq). */
+  ownTasks: { embed: string | null; speech: string | null };
 }
 
 export type UpdateCompanyAiSettingsPayload = {

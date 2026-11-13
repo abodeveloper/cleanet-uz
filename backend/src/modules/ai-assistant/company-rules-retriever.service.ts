@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { GeminiClient } from './gemini.client';
+import { EmbeddingClient } from './embedding.client';
+import type { AiEngine } from './llm/ai-tasks';
 import { RulesService } from '../rules/rules.service';
 import { UserRole } from '../../common/enums';
 
@@ -27,11 +28,11 @@ export class CompanyRulesRetrieverService {
 
   private readonly cache = new Map<
     string,
-    { version: number; keys: string[]; vectors: number[][] }
+    { version: number; model: string; keys: string[]; vectors: number[][] }
   >();
 
   constructor(
-    private readonly gemini: GeminiClient,
+    private readonly embedder: EmbeddingClient,
     private readonly rules: RulesService,
   ) {}
 
@@ -43,7 +44,7 @@ export class CompanyRulesRetrieverService {
     companyId: string | null | undefined,
     role: UserRole | undefined,
     message: string | null | undefined,
-    apiKey: string | null,
+    engine: AiEngine | null,
   ): Promise<{ title: string; body: string }[]> {
     if (!companyId || !role) return [];
 
@@ -60,22 +61,22 @@ export class CompanyRulesRetrieverService {
 
     const text = (message || '').trim();
     if (text.length < 3) return [];
-    // Gemini kaliti yo'q (Claude tanlangan) — embeddingsiz, so'z bo'yicha.
-    if (!apiKey) return this.lexical(sections, text);
+    // Qidiruv ishi o'chiq (kalit yo'q) — embeddingsiz, so'z bo'yicha.
+    if (!engine) return this.lexical(sections, text);
 
     const vectors = await this.embeddings(
       companyId,
       payload.version,
       sections.map((s) => `${s.title}\n${s.body}`),
       sections.map((s) => s.key),
-      apiKey,
+      engine,
     );
     if (!vectors) {
       // Embedding ishlamasa — sarlavha bo'yicha oddiy so'z ustma-ustligi.
       return this.lexical(sections, text);
     }
 
-    const query = await this.gemini.embedText(apiKey, text, 'RETRIEVAL_QUERY');
+    const query = await this.embedder.embedOne(engine, text, 'query');
     if (!query) return this.lexical(sections, text);
 
     return sections
@@ -94,26 +95,28 @@ export class CompanyRulesRetrieverService {
     version: number,
     texts: string[],
     keys: string[],
-    apiKey: string,
+    engine: AiEngine,
   ): Promise<number[][] | null> {
     const cached = this.cache.get(companyId);
     if (
       cached &&
       cached.version === version &&
+      cached.model === engine.model &&
       cached.keys.length === keys.length &&
       cached.keys.every((key, i) => key === keys[i])
     ) {
       return cached.vectors;
     }
 
-    const vectors = await this.gemini.embedTexts(
-      apiKey,
-      texts,
-      'RETRIEVAL_DOCUMENT',
-    );
+    const vectors = await this.embedder.embed(engine, texts, 'document');
     if (vectors.length !== texts.length) return null;
 
-    this.cache.set(companyId, { version, keys, vectors });
+    this.cache.set(companyId, {
+      version,
+      model: engine.model,
+      keys,
+      vectors,
+    });
     return vectors;
   }
 

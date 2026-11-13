@@ -113,14 +113,18 @@ export function PlatformAiLimitsTab() {
       settings?.aiPriceOutputPerM == null
         ? ''
         : String(settings.aiPriceOutputPerM),
-    geminiIn:
-      settings?.aiGeminiPriceInputPerM == null
+    speechIn:
+      settings?.aiSpeechPriceInputPerM == null
         ? ''
-        : String(settings.aiGeminiPriceInputPerM),
-    geminiOut:
-      settings?.aiGeminiPriceOutputPerM == null
+        : String(settings.aiSpeechPriceInputPerM),
+    speechOut:
+      settings?.aiSpeechPriceOutputPerM == null
         ? ''
-        : String(settings.aiGeminiPriceOutputPerM),
+        : String(settings.aiSpeechPriceOutputPerM),
+    embedIn:
+      settings?.aiEmbedPriceInputPerM == null
+        ? ''
+        : String(settings.aiEmbedPriceInputPerM),
     logRetentionDays: String(settings?.aiAssistantLogRetentionDays ?? 7),
   };
 
@@ -138,8 +142,9 @@ export function PlatformAiLimitsTab() {
       aiMonthlyCompanyUsd: parseNum(form.monthlyUsd),
       aiPriceInputPerM: parseNumOrNull(form.priceIn),
       aiPriceOutputPerM: parseNumOrNull(form.priceOut),
-      aiGeminiPriceInputPerM: parseNumOrNull(form.geminiIn),
-      aiGeminiPriceOutputPerM: parseNumOrNull(form.geminiOut),
+      aiSpeechPriceInputPerM: parseNumOrNull(form.speechIn),
+      aiSpeechPriceOutputPerM: parseNumOrNull(form.speechOut),
+      aiEmbedPriceInputPerM: parseNumOrNull(form.embedIn),
       aiAssistantLogRetentionDays: Math.max(
         0,
         Math.min(3650, Math.round(parseNum(form.logRetentionDays))),
@@ -208,6 +213,11 @@ export function PlatformAiLimitsTab() {
             icon={DollarSign}
             title={t('settings.platform.aiLimitsPriceTitle')}
           />
+          <p className="text-sm font-medium">
+            {t('settings.platform.aiChatPriceTitle', {
+              model: settings.aiTasks.chat.model,
+            })}
+          </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <LimitField
               id="ai-price-in"
@@ -229,34 +239,54 @@ export function PlatformAiLimitsTab() {
               provider: PROVIDER_NAMES[settings.llmProvider] ?? settings.llmProvider,
             })}
           </InfoCallout>
-          {/* Asosiy model Gemini bo'lsa yuqoridagi narx uni qamraydi —
-              ikkinchi juftlik faqat Claude / DeepInfra tanlanganda. */}
-          {settings.llmProvider !== 'gemini' && (
+          {/* Narx ISHGA bog'langan: qidiruv va ovoz o'z modeli narxi bilan.
+              Ish o'chiq bo'lsa uning narxi kerak emas — maydon ko'rinmaydi. */}
+          {settings.aiTasks.embed.provider !== 'off' && (
             <div className="space-y-3 pt-2">
               <p className="text-sm font-medium">
-                {t('settings.platform.aiGeminiPriceTitle')}
+                {t('settings.platform.aiEmbedPriceTitle', {
+                  model: settings.aiTasks.embed.model ?? '',
+                })}
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <LimitField
-                  id="ai-gemini-price-in"
+                  id="ai-embed-price-in"
                   label={t('settings.platform.aiPriceInputPerM')}
-                  value={form.geminiIn}
-                  onChange={(geminiIn) => patch({ geminiIn })}
-                  suffix="$"
-                />
-                <LimitField
-                  id="ai-gemini-price-out"
-                  label={t('settings.platform.aiPriceOutputPerM')}
-                  value={form.geminiOut}
-                  onChange={(geminiOut) => patch({ geminiOut })}
+                  value={form.embedIn}
+                  onChange={(embedIn) => patch({ embedIn })}
                   suffix="$"
                 />
               </div>
-              <InfoCallout tone="info">
-                {t('settings.platform.aiGeminiPriceHint')}
-              </InfoCallout>
             </div>
           )}
+          {settings.aiTasks.speech.provider !== 'off' && (
+            <div className="space-y-3 pt-2">
+              <p className="text-sm font-medium">
+                {t('settings.platform.aiSpeechPriceTitle', {
+                  model: settings.aiTasks.speech.model ?? '',
+                })}
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <LimitField
+                  id="ai-speech-price-in"
+                  label={t('settings.platform.aiPriceInputPerM')}
+                  value={form.speechIn}
+                  onChange={(speechIn) => patch({ speechIn })}
+                  suffix="$"
+                />
+                <LimitField
+                  id="ai-speech-price-out"
+                  label={t('settings.platform.aiPriceOutputPerM')}
+                  value={form.speechOut}
+                  onChange={(speechOut) => patch({ speechOut })}
+                  suffix="$"
+                />
+              </div>
+            </div>
+          )}
+          <InfoCallout tone="info">
+            {t('settings.platform.aiTaskPriceHint')}
+          </InfoCallout>
           {geminiWithoutPrice && (
             <InfoCallout tone="warning">
               {t('settings.platform.aiGeminiNoPrice')}

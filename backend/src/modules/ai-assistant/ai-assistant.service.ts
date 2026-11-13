@@ -8,12 +8,12 @@ import { PlatformSettingsService } from '../platform-settings/platform-settings.
 import type { AiAssistantLogsQueryDto } from './dto/ai-assistant-logs-query.dto';
 import { AskAssistantDto } from './dto/ask-assistant.dto';
 import { CompanyAiSettingsService } from './company-ai/company-ai-settings.service';
-import { EMBEDDING_MODEL, GeminiClient } from './gemini.client';
+import { GeminiClient } from './gemini.client';
 import { LlmClient } from './llm/llm.client';
 import type { LlmConfig } from './llm/llm.types';
 import { AiUsageService } from './llm/ai-usage.service';
 import {
-  currentEmbedTokens,
+  currentEmbedUsage,
   currentLlmUsage,
   withLlmMeter,
 } from './llm/llm-meter';
@@ -132,7 +132,7 @@ export class AiAssistantService {
 
     // Bilim qidiruvi va tool rejasi bir-biriga bog‘liq emas — parallel ketadi.
     const [retrieval, toolPlan, companyRules] = await Promise.all([
-      this.retriever.select(dto.pagePath, dto.message, config.geminiKey),
+      this.retriever.select(dto.pagePath, dto.message, config.embed),
       this.toolPlanner.plan(dto.message, user, config, history),
       // Korxonaning O'Z tartib-qoidalari — bilim bazasining uchinchi
       // qatlami. Rol bo'yicha filtrlangan: xodim boshqa bo'limning
@@ -141,7 +141,7 @@ export class AiAssistantService {
         user.companyId,
         user.role,
         dto.message,
-        config.geminiKey,
+        config.embed,
       ),
     ]);
     const sections = retrieval.sections;
@@ -375,7 +375,7 @@ ${dto.message.trim()}
       // Javob yiqildi, lekin reja/chuqurlashtirish chaqiruvlari pul sarflagan:
       // savol sanalmaydi (xodim javob olmadi), sarf esa oylik hisobga yoziladi.
       await this.usage
-        .recordSide(user, config.model, currentLlmUsage())
+        .recordSide(user, 'chat', config.model, currentLlmUsage())
         .catch(() => undefined);
       await this.recordEmbeddings(user);
       await this.logs.logAsk({
@@ -429,11 +429,11 @@ ${dto.message.trim()}
    * yiqitmaydi.
    */
   private async recordEmbeddings(user: AuthUser): Promise<void> {
-    const tokens = currentEmbedTokens();
-    if (tokens <= 0) return;
+    const spent = currentEmbedUsage();
+    if (!spent) return;
     await this.usage
-      .recordSide(user, EMBEDDING_MODEL, {
-        inputTokens: tokens,
+      .recordSide(user, 'embed', spent.model, {
+        inputTokens: spent.tokens,
         outputTokens: 0,
       })
       .catch(() => undefined);
@@ -466,25 +466,30 @@ ${dto.message.trim()}
       );
     }
 
-    // Ovozni matnga aylantirish faqat Gemini'da — Claude tanlangan bo'lsa
-    // ham Gemini kaliti kerak.
-    const config = await this.platform.getGeminiConfig();
-    if (!config.apiKey) {
+    // Ovoz — alohida ish (`ai-tasks.ts`), o'z provayderi va kaliti bilan.
+    // Kalit SAVOL bilan bir manbadan: o'z kalitli korxonada — o'z kaliti,
+    // aks holda Cleanet'niki. Ilgari doim Cleanet'ning Gemini kaliti olinardi
+    // va o'z kalitli korxona ovozi Cleanet hisobidan chegarasiz ketardi.
+    const llm = await this.companyAi.resolveLlmConfig(user.companyId);
+    const engine = llm?.speech;
+    if (!engine) {
       throw new ServiceUnavailableException(
-        'Ovozli kiritish uchun Gemini API kaliti kerak. Super admin uni kiritsin.',
+        llm?.keySource === 'own'
+          ? 'Ovozli kiritish uchun «Sozlamalar → AI yordamchi» da o‘z Gemini kalitingizni kiriting.'
+          : 'Ovozli kiritish o‘chiq: platforma sozlamasida ovoz uchun provayder kaliti yo‘q.',
       );
     }
 
     const result = await this.gemini.transcribeAudio({
-      apiKey: config.apiKey,
-      model: config.model,
+      apiKey: engine.apiKey,
+      model: engine.model,
       mimeType,
       base64: file.buffer.toString('base64'),
       localeHint: this.transcribeLocaleHint(locale),
     });
 
     // Ovoz Gemini'da Cleanet kaliti bilan — puli korxona oylik hisobiga.
-    await this.usage.recordSide(user, result.model, result.usage);
+    await this.usage.recordSide(user, 'speech', result.model, result.usage);
 
     return { text: result.text, model: result.model };
   }

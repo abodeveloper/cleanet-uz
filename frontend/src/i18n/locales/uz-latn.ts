@@ -10700,6 +10700,10 @@ export const uzLatn = {
       platform: 'Platforma',
     },
     companyAi: {
+      ownTasks:
+        'Saqlangan kalitlar bo‘yicha: qidiruv — {{embed}}, ovoz — {{speech}}. Claude qidiruv va ovozni qila olmaydi: ular uchun Gemini yoki DeepInfra kalitini ham kiriting. Cleanet kalitiga o‘tilmaydi.',
+      ownTaskEmbedOff: 'o‘chiq (so‘z bo‘yicha qidiradi)',
+      ownTaskSpeechOff: 'o‘chiq',
       title: 'AI yordamchi kaliti',
       description:
         'AI yordamchi Cleanet kaliti bilan ishlaydi. Xohlasangiz o‘z Gemini, Claude yoki DeepInfra kalitingizni ulab, shu orqali ishlatasiz.',
@@ -10979,7 +10983,7 @@ export const uzLatn = {
       deepinfraEnvFallback:
         'Hozircha server muhitidagi (.env) DEEPINFRA_API_KEY ishlatilmoqda. Bu yerga saqlab, boshqaruvni paneldan olib boring.',
       geminiOptional:
-        'Claude yoki DeepInfra tanlanganda Gemini kaliti faqat ovozli kiritish va aqlli qidiruv uchun. Kiritilmasa ovoz o‘chadi, qidiruv so‘z bo‘yicha bo‘ladi.',
+        'Claude yoki DeepInfra tanlanganda ham Gemini kaliti qidiruv va ovoz uchun kerak bo‘lishi mumkin — qaysi ish qaysi kalitdan ishlashi pastdagi «AI ishlari» kartasida.',
       clearAnthropicKey: 'Claude kalitini o‘chirish',
       clearDeepinfraKey: 'DeepInfra kalitini o‘chirish',
       aiUsageTitle: 'AI sarfi va chegaralar',
@@ -10992,10 +10996,29 @@ export const uzLatn = {
       aiPriceInputPerM: 'Kirish (1 mln token)',
       aiPriceOutputPerM: 'Chiqish (1 mln token)',
       aiPriceHint:
-        'Faqat asosiy modelga ({{provider}}). Bo‘sh qoldirilsa Claude va DeepInfra uchun rasmiy narx olinadi; Gemini va jadvalda yo‘q model uchun shu yerga yozing.',
-      aiGeminiPriceTitle: 'Gemini narxi (ovozli kiritish)',
-      aiGeminiPriceHint:
-        'Asosiy model Gemini bo‘lmasa ham ovoz Gemini orqali matnga aylanadi — uning sarfi shu narx bilan hisoblanadi. Bo‘sh qoldirilsa ovoz sarfi hisobga kirmaydi.',
+        'Faqat suhbat modeliga ({{provider}}). Bo‘sh qoldirilsa Claude va DeepInfra uchun rasmiy narx olinadi; Gemini va jadvalda yo‘q model uchun shu yerga yozing.',
+      aiChatPriceTitle: 'Suhbat — {{model}}',
+      aiEmbedPriceTitle: 'Qidiruv — {{model}}',
+      aiSpeechPriceTitle: 'Ovoz — {{model}}',
+      aiTaskPriceHint:
+        'Har ish o‘z modeli narxi bilan hisoblanadi. Qidiruv yoki ovoz narxi bo‘sh bo‘lsa va u suhbat bilan bir provayderda ishlasa — taxminan suhbat narxi olinadi; boshqa provayderda bo‘lsa o‘sha ish sarfi hisobga kirmaydi.',
+      aiTasks: {
+        title: 'AI ishlari',
+        description: 'Yordamchi uch xil ish qiladi va har biriga boshqa model kerak. Hamma provayder hamma ishni qila olmaydi — Claude’da qidiruv ham, ovoz ham yo‘q.',
+        chat: 'Suhbat',
+        chatHint: 'Savolga javob yozadi. Provayder yuqoridagi «Ulanish» kartasida tanlanadi.',
+        embed: 'Qidiruv',
+        embedHint: 'Bilim bazasi va korxona qoidalaridan savolga mos bo‘limni ma’nosi bo‘yicha topadi.',
+        embedOff: 'O‘chiq bo‘lsa qidiruv so‘z bo‘yicha ishlaydi — javob sifati biroz pasayadi.',
+        speech: 'Ovoz',
+        speechHint: 'Xodim gapirganini matnga aylantiradi (mikrofon tugmasi).',
+        speechOff: 'O‘chiq bo‘lsa mikrofon tugmasi ishlamaydi. DeepInfra hozircha yo‘q: u brauzer yozadigan webm formatini qabul qilmaydi.',
+        off: 'O‘chiq',
+        noKey: '{{provider}} kaliti yo‘q',
+        keyMissing: 'kalit yo‘q',
+        model: 'Model',
+        modelDefault: 'Standart model',
+      },
       aiGeminiNoPrice:
         'Narx kiritilmagan — oylik $ ishlamaydi, faqat savollar soni cheklanadi.',
       aiSaveLimits: 'Saqlash',

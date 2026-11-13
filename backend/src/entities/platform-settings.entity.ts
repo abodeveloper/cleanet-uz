@@ -271,10 +271,10 @@ export class PlatformSettings {
   aiMonthlyCompanyUsd: number;
 
   /**
-   * ASOSIY provayder modellarining 1 mln token narxi ($). Bo'sh — Claude va
-   * DeepInfra uchun rasmiy jadval (`llm-pricing.ts`), Gemini uchun narx
-   * noma'lum (oylik $ chegara ishlamaydi). Kiritilsa jadvaldan USTUN — faqat
-   * o'sha provayder modellariga (`priceFor`).
+   * SUHBAT modeli narxi — 1 mln token, $. Bo'sh — Claude va DeepInfra uchun
+   * rasmiy jadval (`llm-pricing.ts`), Gemini uchun narx noma'lum (oylik $
+   * chegara ishlamaydi). Kiritilsa jadvaldan USTUN — faqat suhbat provayderi
+   * modellariga (`priceFor`). Qidiruv va ovoz narxi alohida.
    */
   @Column({
     name: 'ai_price_input_per_m',
@@ -303,25 +303,45 @@ export class PlatformSettings {
   aiPriceOutputPerM: number | null;
 
   /**
-   * Gemini narxi (1 mln token, $) — asosiy provayder Claude yoki DeepInfra
-   * bo'lganda ham ovoz Gemini'da ishlaydi va o'z narxi bilan hisoblanadi.
-   * Asosiy provayder Gemini bo'lsa `ai_price_*` uni qamraydi.
+   * Yordamchi ishlari (`ai-tasks.ts`): qidiruv (embedding) va ovoz — har biri
+   * o'z provayderi va modeli bilan. `off` — ish o'chiq. Default `gemini` —
+   * bugungi xatti-harakat. Model bo'sh — ish uchun standart model.
    */
   @Column({
-    name: 'ai_gemini_price_input_per_m',
-    type: 'numeric',
-    precision: 10,
-    scale: 4,
-    nullable: true,
-    transformer: {
-      to: (v: number | null) => v,
-      from: (v: string | null) => (v == null ? null : Number(v)),
-    },
+    name: 'ai_embed_provider',
+    type: 'varchar',
+    length: 20,
+    default: 'gemini',
   })
-  aiGeminiPriceInputPerM: number | null;
+  aiEmbedProvider: string;
 
   @Column({
-    name: 'ai_gemini_price_output_per_m',
+    name: 'ai_embed_model',
+    type: 'varchar',
+    length: 160,
+    nullable: true,
+  })
+  aiEmbedModel: string | null;
+
+  @Column({
+    name: 'ai_speech_provider',
+    type: 'varchar',
+    length: 20,
+    default: 'gemini',
+  })
+  aiSpeechProvider: string;
+
+  @Column({
+    name: 'ai_speech_model',
+    type: 'varchar',
+    length: 160,
+    nullable: true,
+  })
+  aiSpeechModel: string | null;
+
+  /** Qidiruv modeli narxi — 1 mln kirish tokeni, $ (chiqish yo'q). */
+  @Column({
+    name: 'ai_embed_price_input_per_m',
     type: 'numeric',
     precision: 10,
     scale: 4,
@@ -331,7 +351,34 @@ export class PlatformSettings {
       from: (v: string | null) => (v == null ? null : Number(v)),
     },
   })
-  aiGeminiPriceOutputPerM: number | null;
+  aiEmbedPriceInputPerM: number | null;
+
+  /** Ovoz modeli narxi — 1 mln token, $ (audio kirish va matn chiqish). */
+  @Column({
+    name: 'ai_speech_price_input_per_m',
+    type: 'numeric',
+    precision: 10,
+    scale: 4,
+    nullable: true,
+    transformer: {
+      to: (v: number | null) => v,
+      from: (v: string | null) => (v == null ? null : Number(v)),
+    },
+  })
+  aiSpeechPriceInputPerM: number | null;
+
+  @Column({
+    name: 'ai_speech_price_output_per_m',
+    type: 'numeric',
+    precision: 10,
+    scale: 4,
+    nullable: true,
+    transformer: {
+      to: (v: number | null) => v,
+      from: (v: string | null) => (v == null ? null : Number(v)),
+    },
+  })
+  aiSpeechPriceOutputPerM: number | null;
 
   /** Yangi korxonaga beriladigan sinov muddati (kun). */
   @Column({ name: 'subscription_trial_days', type: 'int', default: 14 })

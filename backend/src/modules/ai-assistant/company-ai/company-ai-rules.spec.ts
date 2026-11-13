@@ -99,6 +99,43 @@ describe('company-ai-rules', () => {
     });
   });
 
+  it('own + Claude: qidiruv va ovoz korxonaning O‘Z Gemini kalitidan', () => {
+    const cfg = buildOwnLlmConfig({
+      ...emptyKeys,
+      aiKeySource: 'own',
+      aiLlmProvider: 'anthropic',
+      anthropicApiKey: 'a-key',
+      geminiApiKey: 'g-key',
+    });
+    expect(cfg?.embed).toMatchObject({ provider: 'gemini', apiKey: 'g-key' });
+    expect(cfg?.speech).toMatchObject({ provider: 'gemini', apiKey: 'g-key' });
+  });
+
+  it('own + Claude, boshqa kalit yo‘q — qidiruv va ovoz O‘CHIQ (Cleanet kalitiga o‘tilmaydi)', () => {
+    const cfg = buildOwnLlmConfig({
+      ...emptyKeys,
+      aiKeySource: 'own',
+      aiLlmProvider: 'anthropic',
+      anthropicApiKey: 'a-key',
+    });
+    expect(cfg?.embed).toBeNull();
+    expect(cfg?.speech).toBeNull();
+  });
+
+  it('own + DeepInfra: qidiruv o‘zida, ovoz yo‘q (DeepInfra Whisper webm olmaydi)', () => {
+    const cfg = buildOwnLlmConfig({
+      ...emptyKeys,
+      aiKeySource: 'own',
+      aiLlmProvider: 'deepinfra',
+      deepinfraApiKey: 'di-key',
+    });
+    expect(cfg?.embed).toMatchObject({
+      provider: 'deepinfra',
+      model: 'Qwen/Qwen3-Embedding-8B',
+    });
+    expect(cfg?.speech).toBeNull();
+  });
+
   it('o‘z kalitida oylik $ chegara o‘chadi, kunlik qoladi', () => {
     const base = { dailyCompany: 100, dailyUser: 30, monthlyCompanyUsd: 5 };
     expect(limitsForKeySource(base, 'own').monthlyCompanyUsd).toBe(0);

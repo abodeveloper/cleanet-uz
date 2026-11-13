@@ -19,6 +19,7 @@ import {
 } from '@/modules/platform-settings';
 import { useTestAssistant } from '@/modules/ai-assistant';
 import { PlatformAiLimitsTab } from './PlatformAiLimitsTab';
+import { PlatformAiTasksCard } from './PlatformAiTasksCard';
 
 const DEFAULT_GEMINI_MODEL = 'gemini-3.6-flash';
 const DEFAULT_ANTHROPIC_MODEL = 'claude-opus-5-5';
@@ -343,6 +344,8 @@ export function PlatformAiTab() {
         )}
       </CardContent>
     </Card>
+
+    <PlatformAiTasksCard settings={settings} />
 
     <PlatformAiLimitsTab />
     </div>

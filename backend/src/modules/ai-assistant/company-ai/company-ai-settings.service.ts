@@ -81,6 +81,11 @@ export type CompanyAiSettingsView = {
   ownReady: boolean;
   /** Platforma (Cleanet) kaliti sozlanganmi — tanlovda ko‘rsatish uchun. */
   platformReady: boolean;
+  /**
+   * O‘z kalitida qidiruv va ovoz qaysi provayderdan ishlaydi (`null` — o‘chiq).
+   * Claude qila olmaydi — buning uchun Gemini yoki DeepInfra kaliti kerak.
+   */
+  ownTasks: { embed: string | null; speech: string | null };
 };
 
 /**
@@ -288,6 +293,16 @@ export class CompanyAiSettingsService {
         company.aiDeepinfraModel?.trim() || DEFAULT_DEEPINFRA_MODEL,
       ownReady: companyOwnKeyReady(fields),
       platformReady: Boolean(platform),
+      ownTasks: this.ownTasks(fields),
+    };
+  }
+
+  /** Tanlov hali saqlanmagan bo‘lsa ham — «o‘z kalitim» bo‘lsa nima ishlaydi. */
+  private ownTasks(fields: ReturnType<CompanyAiSettingsService['openFields']>) {
+    const cfg = buildOwnLlmConfig({ ...fields, aiKeySource: 'own' });
+    return {
+      embed: cfg?.embed?.provider ?? null,
+      speech: cfg?.speech?.provider ?? null,
     };
   }
 

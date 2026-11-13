@@ -29,9 +29,33 @@ export interface PlatformSubscriptionRules {
   /** 1 mln token narxi ($); null — Claude uchun rasmiy jadval. */
   aiPriceInputPerM: number | null;
   aiPriceOutputPerM: number | null;
-  /** Gemini (ovoz) narxi — asosiy provayder Gemini bo'lmaganda. */
-  aiGeminiPriceInputPerM: number | null;
-  aiGeminiPriceOutputPerM: number | null;
+  /** Ovoz modeli narxi (1 mln token, $). */
+  aiSpeechPriceInputPerM: number | null;
+  aiSpeechPriceOutputPerM: number | null;
+  /** Qidiruv (embedding) modeli narxi (1 mln kirish tokeni, $). */
+  aiEmbedPriceInputPerM: number | null;
+}
+
+/** AI ishi uchun tanlov: provayder yoki o'chiq. */
+export type AiTaskChoice = LlmProvider | 'off';
+
+/** Bitta yordamchi ish (qidiruv / ovoz) holati — backend `aiTasksView`. */
+export interface AiSideTaskView {
+  provider: AiTaskChoice;
+  /** Amaldagi model; o'chiq bo'lsa `null`. */
+  model: string | null;
+  /** Saqlangan model (bo'sh — standart). */
+  savedModel: string | null;
+  /** Tanlangan provayder kaliti bormi. */
+  ready: boolean;
+  /** Shu ishni qila oladigan provayderlar. */
+  providers: LlmProvider[];
+}
+
+export interface AiTasksView {
+  chat: { provider: LlmProvider; model: string; ready: boolean };
+  embed: AiSideTaskView;
+  speech: AiSideTaskView;
 }
 
 /** AI yordamchi provayderi (backend `LLM_PROVIDERS`). */
@@ -49,6 +73,8 @@ export interface PlatformSettingsView extends PlatformSubscriptionRules {
   geminiModel: string;
   usingGeminiEnvFallback: boolean;
   llmProvider: LlmProvider;
+  /** Suhbat, qidiruv, ovoz — har biri o'z provayderi bilan. */
+  aiTasks: AiTasksView;
   anthropicApiKeyConfigured: boolean;
   anthropicApiKeyHint: string | null;
   anthropicModel: string;
@@ -117,8 +143,13 @@ export interface UpdatePlatformSettingsPayload {
   aiMonthlyCompanyUsd?: number;
   aiPriceInputPerM?: number | null;
   aiPriceOutputPerM?: number | null;
-  aiGeminiPriceInputPerM?: number | null;
-  aiGeminiPriceOutputPerM?: number | null;
+  aiSpeechPriceInputPerM?: number | null;
+  aiSpeechPriceOutputPerM?: number | null;
+  aiEmbedPriceInputPerM?: number | null;
+  aiEmbedProvider?: AiTaskChoice;
+  aiEmbedModel?: string | null;
+  aiSpeechProvider?: AiTaskChoice;
+  aiSpeechModel?: string | null;
   supportPhone?: string;
   salesPhone?: string;
   contactTelegram?: string;

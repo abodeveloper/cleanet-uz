@@ -1,5 +1,8 @@
 export { platformSettingsApi } from './api';
 export type {
+  AiSideTaskView,
+  AiTaskChoice,
+  AiTasksView,
   LlmProvider,
   PlatformAboutView,
   PlatformSettingsView,

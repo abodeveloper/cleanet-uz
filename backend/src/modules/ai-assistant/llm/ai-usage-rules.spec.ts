@@ -8,12 +8,13 @@ import {
   sanitizeAiRoleLimits,
 } from './ai-usage-rules';
 import {
+  type LlmPriceSettings,
   estimateCostUsd,
   priceFor,
   pricesAfterProviderChange,
 } from './llm-pricing';
 import {
-  currentEmbedTokens,
+  currentEmbedUsage,
   currentLlmUsage,
   estimateEmbedTokens,
   recordEmbedUsage,
@@ -127,86 +128,115 @@ describe('oylik hisob ogohlantirishi', () => {
   });
 });
 
-describe('AI narxi', () => {
+describe('AI narxi — ish bo‘yicha', () => {
   const p1 = { inputPerM: 1, outputPerM: 2 };
   const p2 = { inputPerM: 0.3, outputPerM: 0.6 };
+  const settings = (
+    over: Partial<LlmPriceSettings> = {},
+  ): LlmPriceSettings => ({
+    chat: { provider: 'anthropic', price: null },
+    embed: { model: 'gemini-embedding-001', price: null },
+    speech: { model: 'gemini-3.6-flash', price: null },
+    ...over,
+  });
 
-  it('Claude narxi jadvaldan; asosiy provayder narxi undan ustun', () => {
-    expect(priceFor('claude-opus-5-5', null)).toEqual({
+  it('suhbat: Claude rasmiy jadvaldan; suhbat narxi undan ustun', () => {
+    expect(priceFor('chat', 'claude-opus-5-5', null)).toEqual({
       inputPerM: 4,
       outputPerM: 20,
     });
     expect(
-      priceFor('claude-opus-5-5', {
-        provider: 'anthropic',
-        main: p1,
-        gemini: null,
-      }),
+      priceFor(
+        'chat',
+        'claude-opus-5-5',
+        settings({ chat: { provider: 'anthropic', price: p1 } }),
+      ),
     ).toEqual(p1);
   });
 
   it('Gemini narxi qotirilmagan — sozlamasiz noma’lum', () => {
-    expect(priceFor('gemini-3.6-flash', null)).toBeNull();
+    expect(priceFor('chat', 'gemini-3.6-flash', null)).toBeNull();
     expect(
       estimateCostUsd({ inputTokens: 100, outputTokens: 100 }, null),
     ).toBeNull();
   });
 
-  it('asosiy narx BOSHQA oila modeliga qo‘llanmaydi (Claude asosiy, ovoz Gemini)', () => {
-    const prices = { provider: 'anthropic' as const, main: p1, gemini: null };
+  it('ovoz suhbat narxi bilan hisoblanmaydi (Claude asosiy, ovoz Gemini)', () => {
+    const s = settings({ chat: { provider: 'anthropic', price: p1 } });
     // Ilgari ovoz Claude narxi bilan hisoblanardi.
-    expect(priceFor('gemini-3.6-flash', prices)).toBeNull();
-    expect(priceFor('gemini-3.6-flash', { ...prices, gemini: p2 })).toEqual(p2);
-    // DeepInfra modeli — o‘z jadvalidan, Claude narxidan emas.
-    expect(priceFor('deepseek-ai/DeepSeek-V4-Flash', prices)).toEqual({
-      inputPerM: 0.06,
-      outputPerM: 0.18,
-    });
+    expect(priceFor('speech', 'gemini-3.6-flash', s)).toBeNull();
+    expect(
+      priceFor('speech', 'gemini-3.6-flash', {
+        ...s,
+        speech: { model: 'gemini-3.6-flash', price: p2 },
+      }),
+    ).toEqual(p2);
   });
 
-  it('Gemini asosiy bo‘lsa — uning narxi zaxira Gemini modellariga ham', () => {
-    const prices = { provider: 'gemini' as const, main: p2, gemini: null };
-    expect(priceFor('gemini-2.5-flash', prices)).toEqual(p2);
-    // Korxonaning o‘z Claude kaliti — Gemini narxi emas, rasmiy jadval.
-    expect(priceFor('claude-sonnet-5', prices)).toEqual({
+  it('ovoz Gemini va suhbat ham Gemini bo‘lsa — ovoz narxi yo‘qda suhbat narxi', () => {
+    const s = settings({ chat: { provider: 'gemini', price: p2 } });
+    expect(priceFor('speech', 'gemini-3.6-flash', s)).toEqual(p2);
+  });
+
+  it('qidiruv narxi kiritilmagan, Gemini asosiy — suhbat narxi (taxmin)', () => {
+    const s = settings({ chat: { provider: 'gemini', price: p2 } });
+    expect(priceFor('embed', 'gemini-embedding-001', s)).toEqual(p2);
+  });
+
+  it('qidiruv — faqat aynan sozlangan model narxi', () => {
+    const s = settings({
+      embed: { model: 'Qwen/Qwen3-Embedding-8B', price: p2 },
+    });
+    expect(priceFor('embed', 'Qwen/Qwen3-Embedding-8B', s)).toEqual(p2);
+    // Korxonaning o‘z boshqa modeli — narxsiz, boshqa narx olinmaydi.
+    expect(priceFor('embed', 'gemini-embedding-001', s)).toBeNull();
+  });
+
+  it('korxonaning o‘z Claude kaliti — rasmiy jadval, platformaning Gemini narxi emas', () => {
+    const s = settings({ chat: { provider: 'gemini', price: p2 } });
+    expect(priceFor('chat', 'claude-sonnet-5', s)).toEqual({
       inputPerM: 2,
       outputPerM: 10,
     });
   });
 
-  it('provayder almashsa asosiy narx yangi modelga o‘tmaydi', () => {
-    // Gemini → Claude: Gemini narxi ovoz maydoniga, Claude — rasmiy jadval.
+  it('provayder almashsa suhbat narxi yangi modelga o‘tmaydi', () => {
+    // Gemini → Claude: Gemini narxi ovozga (ovoz hamon Gemini’da).
     expect(
       pricesAfterProviderChange(
-        { main: p2, gemini: null },
+        { chat: p2, speech: null },
         'gemini',
         'anthropic',
+        'gemini',
       ),
-    ).toEqual({ main: null, gemini: p2 });
+    ).toEqual({ chat: null, speech: p2 });
     // Ovoz narxi allaqachon bor — u saqlanadi.
     expect(
       pricesAfterProviderChange(
-        { main: p2, gemini: p1 },
+        { chat: p2, speech: p1 },
         'gemini',
         'deepinfra',
-      ),
-    ).toEqual({ main: null, gemini: p1 });
-    // Claude → Gemini: ovoz narxi asosiyga, Claude narxi tashlanadi.
-    expect(
-      pricesAfterProviderChange(
-        { main: p1, gemini: p2 },
-        'anthropic',
         'gemini',
       ),
-    ).toEqual({ main: p2, gemini: null });
+    ).toEqual({ chat: null, speech: p1 });
+    // Ovoz o‘chiq — Gemini narxi hech qayerga kerak emas.
+    expect(
+      pricesAfterProviderChange(
+        { chat: p2, speech: null },
+        'gemini',
+        'anthropic',
+        'off',
+      ),
+    ).toEqual({ chat: null, speech: null });
     // O‘zgarmagan — tegilmaydi.
     expect(
       pricesAfterProviderChange(
-        { main: p1, gemini: p2 },
+        { chat: p1, speech: p2 },
         'anthropic',
         'anthropic',
+        'gemini',
       ),
-    ).toEqual({ main: p1, gemini: p2 });
+    ).toEqual({ chat: p1, speech: p2 });
   });
 
   it('narx 1 mln token uchun', () => {
@@ -242,23 +272,13 @@ describe('token hisoblagichi', () => {
   it('qidiruv tokenlari ALOHIDA — javob modeli sarfiga qo‘shilmaydi', async () => {
     const out = await withLlmMeter(async () => {
       recordLlmUsage({ inputTokens: 100, outputTokens: 10 });
-      recordEmbedUsage(estimateEmbedTokens(['abcdef', 'abcd']));
+      recordEmbedUsage(estimateEmbedTokens(['abcdef', 'abcd']), 'emb-1');
       await Promise.resolve();
-      return { llm: currentLlmUsage(), embed: currentEmbedTokens() };
+      return { llm: currentLlmUsage(), embed: currentEmbedUsage() };
     });
     expect(out.llm).toEqual({ inputTokens: 100, outputTokens: 10, calls: 1 });
     // 6/3 + ceil(4/3) = 2 + 2
-    expect(out.embed).toBe(4);
-  });
-
-  it('embedding modeli Gemini oilasi narxi bilan', () => {
-    expect(
-      priceFor('gemini-embedding-001', {
-        provider: 'anthropic',
-        main: { inputPerM: 4, outputPerM: 20 },
-        gemini: { inputPerM: 0.1, outputPerM: 0.4 },
-      }),
-    ).toEqual({ inputPerM: 0.1, outputPerM: 0.4 });
+    expect(out.embed).toEqual({ tokens: 4, model: 'emb-1' });
   });
 
   it('hisoblagichsiz — jim', () => {

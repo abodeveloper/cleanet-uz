@@ -9,6 +9,15 @@ import { openSecret, sealSecret } from '../../common/utils/secret-box.util';
 import { getJwtSecret } from '../../config/jwt.config';
 import type { AiLimits } from '../ai-assistant/llm/ai-usage-rules';
 import {
+  AI_TASK_PROVIDERS,
+  normalizeTaskChoice,
+  platformEngine,
+  taskModel,
+  type AiEngine,
+  type AiSideTask,
+  type AiTaskChoice,
+} from '../ai-assistant/llm/ai-tasks';
+import {
   pricesAfterProviderChange,
   type LlmPrice,
   type LlmPriceSettings,
@@ -173,8 +182,11 @@ export class PlatformSettingsService {
       aiMonthlyCompanyUsd: row.aiMonthlyCompanyUsd,
       aiPriceInputPerM: row.aiPriceInputPerM,
       aiPriceOutputPerM: row.aiPriceOutputPerM,
-      aiGeminiPriceInputPerM: row.aiGeminiPriceInputPerM,
-      aiGeminiPriceOutputPerM: row.aiGeminiPriceOutputPerM,
+      aiSpeechPriceInputPerM: row.aiSpeechPriceInputPerM,
+      aiSpeechPriceOutputPerM: row.aiSpeechPriceOutputPerM,
+      aiEmbedPriceInputPerM: row.aiEmbedPriceInputPerM,
+      // Ishlar: tanlov, amaldagi model va holat (kalit bormi).
+      aiTasks: await this.aiTasksView(row),
       updatedAt: row.updatedAt.toISOString(),
     };
   }
@@ -389,14 +401,30 @@ export class PlatformSettingsService {
       row.aiPriceOutputPerM = both ? output : null;
     }
     if (
-      dto.aiGeminiPriceInputPerM !== undefined ||
-      dto.aiGeminiPriceOutputPerM !== undefined
+      dto.aiSpeechPriceInputPerM !== undefined ||
+      dto.aiSpeechPriceOutputPerM !== undefined
     ) {
-      const input = dto.aiGeminiPriceInputPerM ?? null;
-      const output = dto.aiGeminiPriceOutputPerM ?? null;
+      const input = dto.aiSpeechPriceInputPerM ?? null;
+      const output = dto.aiSpeechPriceOutputPerM ?? null;
       const both = input != null && output != null;
-      row.aiGeminiPriceInputPerM = both ? input : null;
-      row.aiGeminiPriceOutputPerM = both ? output : null;
+      row.aiSpeechPriceInputPerM = both ? input : null;
+      row.aiSpeechPriceOutputPerM = both ? output : null;
+    }
+    if (dto.aiEmbedPriceInputPerM !== undefined) {
+      row.aiEmbedPriceInputPerM = dto.aiEmbedPriceInputPerM ?? null;
+    }
+    // Ishlar: ish qila olmaydigan provayder (Claude — qidiruv) saqlanmaydi.
+    if (dto.aiEmbedProvider !== undefined) {
+      row.aiEmbedProvider = this.checkedChoice('embed', dto.aiEmbedProvider);
+    }
+    if (dto.aiEmbedModel !== undefined) {
+      row.aiEmbedModel = dto.aiEmbedModel?.trim() || null;
+    }
+    if (dto.aiSpeechProvider !== undefined) {
+      row.aiSpeechProvider = this.checkedChoice('speech', dto.aiSpeechProvider);
+    }
+    if (dto.aiSpeechModel !== undefined) {
+      row.aiSpeechModel = dto.aiSpeechModel?.trim() || null;
     }
 
     await this.repo.save(row);
@@ -434,6 +462,7 @@ export class PlatformSettingsService {
     prices: LlmPriceSettings;
   }> {
     const row = await this.getOrCreate();
+    const engines = await this.platformEngines(row);
     return {
       limits: {
         dailyCompany: row.aiDailyCompanyLimit,
@@ -441,12 +470,21 @@ export class PlatformSettingsService {
         monthlyCompanyUsd: Number(row.aiMonthlyCompanyUsd) || 0,
       },
       prices: {
-        provider: this.provider(row),
-        main: this.price(row.aiPriceInputPerM, row.aiPriceOutputPerM),
-        gemini: this.price(
-          row.aiGeminiPriceInputPerM,
-          row.aiGeminiPriceOutputPerM,
-        ),
+        chat: {
+          provider: this.provider(row),
+          price: this.price(row.aiPriceInputPerM, row.aiPriceOutputPerM),
+        },
+        embed: {
+          model: engines.embed?.model ?? null,
+          price: this.price(row.aiEmbedPriceInputPerM, 0),
+        },
+        speech: {
+          model: engines.speech?.model ?? null,
+          price: this.price(
+            row.aiSpeechPriceInputPerM,
+            row.aiSpeechPriceOutputPerM,
+          ),
+        },
       },
     };
   }
@@ -471,45 +509,116 @@ export class PlatformSettingsService {
    */
   async getLlmConfig(): Promise<LlmConfig | null> {
     const row = await this.getOrCreate();
-    const gemini = await this.getGeminiConfig();
+    const keys = await this.providerKeys(row);
+    const models = await this.chatModels(row);
     const provider = this.provider(row);
-    if (provider === 'anthropic') {
-      const env = this.envAnthropic();
-      const apiKey = this.open(row.anthropicApiKey) || env.apiKey;
-      if (!apiKey) return null;
-      return {
-        provider,
-        apiKey,
-        model:
-          row.anthropicModel?.trim() || env.model || DEFAULT_ANTHROPIC_MODEL,
-        geminiKey: gemini.apiKey,
-        geminiModel: gemini.model,
-        keySource: 'platform',
-      };
-    }
-    if (provider === 'deepinfra') {
-      const env = this.envDeepinfra();
-      const apiKey = this.open(row.deepinfraApiKey) || env.apiKey;
-      if (!apiKey) return null;
-      return {
-        provider: 'deepinfra',
-        apiKey,
-        model:
-          row.deepinfraModel?.trim() || env.model || DEFAULT_DEEPINFRA_MODEL,
-        geminiKey: gemini.apiKey,
-        geminiModel: gemini.model,
-        keySource: 'platform',
-      };
-    }
-    if (!gemini.apiKey) return null;
+    const apiKey = keys[provider];
+    if (!apiKey) return null;
+    const engines = await this.platformEngines(row);
     return {
-      provider: 'gemini',
-      apiKey: gemini.apiKey,
-      model: gemini.model,
-      geminiKey: gemini.apiKey,
-      geminiModel: gemini.model,
+      provider,
+      apiKey,
+      model: models[provider],
+      embed: engines.embed,
+      speech: engines.speech,
       keySource: 'platform',
     };
+  }
+
+  /** Platforma kalitlari — DB birinchi, env zaxira. */
+  private async providerKeys(
+    row: PlatformSettings,
+  ): Promise<Record<LlmProvider, string | null>> {
+    const gemini = await this.getGeminiConfig();
+    return {
+      gemini: gemini.apiKey || null,
+      anthropic:
+        this.open(row.anthropicApiKey) || this.envAnthropic().apiKey || null,
+      deepinfra:
+        this.open(row.deepinfraApiKey) || this.envDeepinfra().apiKey || null,
+    };
+  }
+
+  private async chatModels(
+    row: PlatformSettings,
+  ): Promise<Record<LlmProvider, string>> {
+    const gemini = await this.getGeminiConfig();
+    return {
+      gemini: gemini.model,
+      anthropic:
+        row.anthropicModel?.trim() ||
+        this.envAnthropic().model ||
+        DEFAULT_ANTHROPIC_MODEL,
+      deepinfra:
+        row.deepinfraModel?.trim() ||
+        this.envDeepinfra().model ||
+        DEFAULT_DEEPINFRA_MODEL,
+    };
+  }
+
+  /** Qidiruv va ovoz — tanlangan provayder kaliti bo'lsa, aks holda o'chiq. */
+  private async platformEngines(
+    row: PlatformSettings,
+  ): Promise<{ embed: AiEngine | null; speech: AiEngine | null }> {
+    const keys = await this.providerKeys(row);
+    const models = await this.chatModels(row);
+    return {
+      embed: platformEngine(
+        'embed',
+        normalizeTaskChoice('embed', row.aiEmbedProvider),
+        row.aiEmbedModel,
+        keys,
+        models,
+      ),
+      speech: platformEngine(
+        'speech',
+        normalizeTaskChoice('speech', row.aiSpeechProvider),
+        row.aiSpeechModel,
+        keys,
+        models,
+      ),
+    };
+  }
+
+  /** Sozlama ekrani: har ish — tanlov, amaldagi model, ishlayaptimi. */
+  private async aiTasksView(row: PlatformSettings) {
+    const keys = await this.providerKeys(row);
+    const models = await this.chatModels(row);
+    const provider = this.provider(row);
+    const side = (task: AiSideTask, raw: string, saved: string | null) => {
+      const choice = normalizeTaskChoice(task, raw);
+      return {
+        provider: choice,
+        model:
+          choice === 'off'
+            ? null
+            : taskModel(task, choice, saved, models[choice]),
+        savedModel: saved,
+        ready: choice !== 'off' && Boolean(keys[choice]),
+        providers: AI_TASK_PROVIDERS[task],
+      };
+    };
+    return {
+      chat: {
+        provider,
+        model: models[provider],
+        ready: Boolean(keys[provider]),
+      },
+      embed: side('embed', row.aiEmbedProvider, row.aiEmbedModel),
+      speech: side('speech', row.aiSpeechProvider, row.aiSpeechModel),
+    };
+  }
+
+  private checkedChoice(task: AiSideTask, raw: string): AiTaskChoice {
+    const choice = normalizeTaskChoice(task, raw);
+    if (choice !== raw) {
+      throw new BadRequestException(
+        task === 'embed'
+          ? 'Bu provayder qidiruvni (embedding) qila olmaydi.'
+          : 'Bu provayder ovozni matnga aylantira olmaydi.',
+      );
+    }
+    return choice;
   }
 
   /**
@@ -629,19 +738,20 @@ export class PlatformSettingsService {
   ): void {
     const next = pricesAfterProviderChange(
       {
-        main: this.price(row.aiPriceInputPerM, row.aiPriceOutputPerM),
-        gemini: this.price(
-          row.aiGeminiPriceInputPerM,
-          row.aiGeminiPriceOutputPerM,
+        chat: this.price(row.aiPriceInputPerM, row.aiPriceOutputPerM),
+        speech: this.price(
+          row.aiSpeechPriceInputPerM,
+          row.aiSpeechPriceOutputPerM,
         ),
       },
       before,
       this.provider(row),
+      row.aiSpeechProvider,
     );
-    row.aiPriceInputPerM = next.main?.inputPerM ?? null;
-    row.aiPriceOutputPerM = next.main?.outputPerM ?? null;
-    row.aiGeminiPriceInputPerM = next.gemini?.inputPerM ?? null;
-    row.aiGeminiPriceOutputPerM = next.gemini?.outputPerM ?? null;
+    row.aiPriceInputPerM = next.chat?.inputPerM ?? null;
+    row.aiPriceOutputPerM = next.chat?.outputPerM ?? null;
+    row.aiSpeechPriceInputPerM = next.speech?.inputPerM ?? null;
+    row.aiSpeechPriceOutputPerM = next.speech?.outputPerM ?? null;
   }
 
   private provider(row: PlatformSettings): LlmProvider {

@@ -15,6 +15,10 @@ import {
   LLM_PROVIDERS,
   type LlmProvider,
 } from '../../ai-assistant/llm/llm.types';
+import type { AiTaskChoice } from '../../ai-assistant/llm/ai-tasks';
+
+/** Ish tanlovi: provayder yoki o'chiq. Ish qila olishi servisda tekshiriladi. */
+const AI_TASK_CHOICES = [...LLM_PROVIDERS, 'off'] as const;
 
 export class UpdatePlatformSettingsDto {
   // ===== Obuna qoidalari =====
@@ -143,24 +147,62 @@ export class UpdatePlatformSettingsDto {
   aiPriceOutputPerM?: number | null;
 
   @ApiPropertyOptional({
-    description: 'Gemini (ovoz) 1 mln kirish tokeni narxi, $',
+    description: 'Ovoz modeli: 1 mln kirish (audio) tokeni narxi, $',
   })
   @IsOptional()
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 4 })
   @Min(0)
   @Max(1000)
-  aiGeminiPriceInputPerM?: number | null;
+  aiSpeechPriceInputPerM?: number | null;
 
   @ApiPropertyOptional({
-    description: 'Gemini (ovoz) 1 mln chiqish tokeni narxi, $',
+    description: 'Ovoz modeli: 1 mln chiqish tokeni narxi, $',
   })
   @IsOptional()
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 4 })
   @Min(0)
   @Max(1000)
-  aiGeminiPriceOutputPerM?: number | null;
+  aiSpeechPriceOutputPerM?: number | null;
+
+  @ApiPropertyOptional({
+    description: 'Qidiruv (embedding) modeli: 1 mln kirish tokeni narxi, $',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0)
+  @Max(1000)
+  aiEmbedPriceInputPerM?: number | null;
+
+  @ApiPropertyOptional({
+    enum: AI_TASK_CHOICES,
+    description: 'Qidiruv provayderi',
+  })
+  @IsOptional()
+  @IsIn(AI_TASK_CHOICES)
+  aiEmbedProvider?: AiTaskChoice;
+
+  @ApiPropertyOptional({ description: 'Qidiruv modeli; bo‘sh — standart' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  aiEmbedModel?: string | null;
+
+  @ApiPropertyOptional({
+    enum: AI_TASK_CHOICES,
+    description: 'Ovoz provayderi',
+  })
+  @IsOptional()
+  @IsIn(AI_TASK_CHOICES)
+  aiSpeechProvider?: AiTaskChoice;
+
+  @ApiPropertyOptional({ description: 'Ovoz modeli; bo‘sh — standart' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  aiSpeechModel?: string | null;
 
   @ApiPropertyOptional({ description: 'BotFather token; bo‘sh = o‘chirish' })
   @IsOptional()

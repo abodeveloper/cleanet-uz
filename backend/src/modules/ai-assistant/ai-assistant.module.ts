@@ -16,6 +16,7 @@ import { AiAssistantController } from './ai-assistant.controller';
 import { AiAssistantService } from './ai-assistant.service';
 import { AiAssistantLogService } from './ai-assistant-log.service';
 import { AssistantAnswerCacheService } from './assistant-answer-cache.service';
+import { EmbeddingClient } from './embedding.client';
 import { GeminiClient } from './gemini.client';
 import { AnthropicClient } from './llm/anthropic.client';
 import { DeepInfraClient } from './llm/deepinfra.client';
@@ -104,6 +105,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     AiAssistantLogService,
     AssistantAnswerCacheService,
     GeminiClient,
+    EmbeddingClient,
     AnthropicClient,
     DeepInfraClient,
     LlmClient,

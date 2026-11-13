@@ -9,8 +9,8 @@ describe('AssistantToolPlannerService', () => {
     provider: 'gemini' as const,
     apiKey: 'key',
     model: 'gemini-3.6-flash',
-    geminiKey: 'key',
-    geminiModel: 'gemini-3.6-flash',
+    embed: null,
+    speech: null,
     keySource: 'platform' as const,
   };
   const service = new AssistantToolPlannerService(llm as never);
@@ -244,9 +244,9 @@ describe('AssistantToolPlannerService', () => {
     );
     expect(result.needsData).toBe(true);
     expect(result.tools.some((t) => t.name === 'vehicle_lookup')).toBe(true);
-    expect(result.tools.find((t) => t.name === 'vehicle_lookup')?.params).toEqual(
-      { plateSearch: '85A650AA' },
-    );
+    expect(
+      result.tools.find((t) => t.name === 'vehicle_lookup')?.params,
+    ).toEqual({ plateSearch: '85A650AA' });
   });
 
   it('model ataylab «kerak emas» desa xato deb belgilanmaydi', async () => {

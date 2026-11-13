@@ -1,3 +1,4 @@
+import type { AiTask } from './ai-tasks';
 import type { LlmProvider, LlmUsage } from './llm.types';
 
 /** 1 mln token narxi, AQSH dollarida. */
@@ -34,17 +35,17 @@ const DEEPINFRA_PRICES: Array<[RegExp, LlmPrice]> = [
 ];
 
 /**
- * Platformaning narx sozlamasi. Bitta umumiy narx HAMMA modelga qo'llanmaydi:
- * Claude asosiy bo'lganda ham ovozni Gemini matnga aylantiradi, va u Claude
- * narxi bilan hisoblanib sarf yolg'on chiqardi.
- *  - `main` — asosiy provayder (`provider`) modellari narxi;
- *  - `gemini` — Gemini narxi (ovoz, korxonaning o'z Gemini kaliti), faqat
- *    asosiy provayder Gemini BO'LMAGANDA kerak — aks holda `main` uni qamraydi.
+ * Narx ISHGA bog'langan (`ai-tasks.ts`): har ishning o'z modeli va narxi.
+ * Ilgari bitta umumiy narx hamma modelga qo'llanardi va Claude asosiy
+ * bo'lganda Gemini'dagi ovoz Claude narxi bilan hisoblanardi.
+ *  - `chat`   — suhbat provayderi modellari narxi (bo'sh — rasmiy jadval);
+ *  - `embed`  — qidiruv modeli narxi (faqat kirish tokeni);
+ *  - `speech` — ovoz modeli narxi (audio kirish + matn chiqish).
  */
 export type LlmPriceSettings = {
-  provider: LlmProvider;
-  main: LlmPrice | null;
-  gemini: LlmPrice | null;
+  chat: { provider: LlmProvider; price: LlmPrice | null };
+  embed: { model: string | null; price: LlmPrice | null };
+  speech: { model: string | null; price: LlmPrice | null };
 };
 
 /** Model qaysi provayderniki — nomidan (fallback modellar ham shu oilada). */
@@ -54,20 +55,8 @@ export function modelFamily(model: string): LlmProvider {
   return 'deepinfra';
 }
 
-/**
- * Model narxi: o'z oilasining sozlamasi > rasmiy jadval > noma'lum (`null`).
- * Boshqa oilaning narxi HECH QACHON olinmaydi — noma'lum narx «narxsiz»
- * bo'lib ko'rinadi, yolg'on raqam emas.
- */
-export function priceFor(
-  model: string,
-  prices: LlmPriceSettings | null,
-): LlmPrice | null {
+function tablePrice(model: string): LlmPrice | null {
   const family = modelFamily(model);
-  if (prices) {
-    if (family === prices.provider && prices.main) return prices.main;
-    if (family === 'gemini' && prices.gemini) return prices.gemini;
-  }
   const hit =
     family === 'anthropic'
       ? CLAUDE_PRICES.find(([pattern]) => pattern.test(model))
@@ -78,22 +67,57 @@ export function priceFor(
 }
 
 /**
- * Asosiy narx — eski provayder modellariniki. Provayder almashsa u yangi
+ * Shu ish va shu model narxi. Boshqa ishning yoki boshqa modelning narxi
+ * HECH QACHON olinmaydi — noma'lum narx «narxsiz» bo'lib ko'rinadi, yolg'on
+ * raqam emas.
+ *  - chat: suhbat provayderi oilasidagi model → sozlama; aks holda jadval
+ *    (korxonaning o'z Claude kaliti ham rasmiy narx bilan ko'rinadi);
+ *  - embed / speech: aynan sozlangan model → uning narxi. O'z narxi
+ *    kiritilmagan va model suhbat bilan bir provayderda bo'lsa (Gemini) —
+ *    suhbat narxi (taxmin, ekranda ochiq aytiladi).
+ */
+export function priceFor(
+  task: AiTask,
+  model: string,
+  prices: LlmPriceSettings | null,
+): LlmPrice | null {
+  if (task === 'chat') {
+    if (prices?.chat.price && modelFamily(model) === prices.chat.provider) {
+      return prices.chat.price;
+    }
+    return tablePrice(model);
+  }
+  const own = prices?.[task];
+  if (own?.price && own.model === model) return own.price;
+  // O'z narxi kiritilmagan, lekin model suhbat bilan bir provayderda
+  // (Gemini asosiy — qidiruv va ovoz ham Gemini): suhbat narxi TAXMIN.
+  // Aks holda narx kiritilguncha bu sarf umuman sanalmasdi.
+  if (prices?.chat.price && modelFamily(model) === prices.chat.provider) {
+    return prices.chat.price;
+  }
+  return null;
+}
+
+/**
+ * Suhbat narxi — eski provayder modellariniki. Provayder almashsa u yangi
  * modelga O'TMAYDI (Gemini'ning 0,03 $ narxi Claude'ga qo'llanib, rasmiy
- * 4 $ o'rniga sarf 100 baravar kam chiqardi): eski narx tozalanadi, Gemini
- * bo'lsa — Gemini (ovoz) maydoniga ko'chadi (u yerda bo'sh bo'lsa).
- * Gemini'ga qaytilsa ovoz narxi asosiy narxga ko'chadi.
+ * 4 $ o'rniga sarf 100 baravar kam chiqardi) — tozalanadi. Gemini'dan
+ * ketilayotgan bo'lsa va ovoz hamon Gemini'da, ovoz narxi esa kiritilmagan
+ * bo'lsa — eski narx ovoz narxiga ko'chadi (u Gemini narxi edi, yo'qolmasin).
  */
 export function pricesAfterProviderChange(
-  prices: { main: LlmPrice | null; gemini: LlmPrice | null },
+  prices: { chat: LlmPrice | null; speech: LlmPrice | null },
   before: LlmProvider,
   after: LlmProvider,
-): { main: LlmPrice | null; gemini: LlmPrice | null } {
+  speechProvider: string,
+): { chat: LlmPrice | null; speech: LlmPrice | null } {
   if (before === after) return prices;
-  let gemini = prices.gemini;
-  if (before === 'gemini' && !gemini) gemini = prices.main;
-  if (after === 'gemini') return { main: gemini, gemini: null };
-  return { main: null, gemini };
+  const keepForSpeech =
+    before === 'gemini' && speechProvider === 'gemini' && !prices.speech;
+  return {
+    chat: null,
+    speech: keepForSpeech ? prices.chat : prices.speech,
+  };
 }
 
 /**

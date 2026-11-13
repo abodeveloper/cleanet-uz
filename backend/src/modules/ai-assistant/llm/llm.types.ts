@@ -3,6 +3,8 @@
  * faqat shu turlarni biladi — Gemini yoki Claude ekanini `LlmClient` hal
  * qiladi. Provayder super admin sozlamasidan tanlanadi.
  */
+import type { AiEngine } from './ai-tasks';
+
 export const LLM_PROVIDERS = ['gemini', 'anthropic', 'deepinfra'] as const;
 export type LlmProvider = (typeof LLM_PROVIDERS)[number];
 
@@ -25,12 +27,13 @@ export type LlmConfig = {
   apiKey: string;
   model: string;
   /**
-   * Semantik qidiruv (embedding) va ovozni matnga aylantirish — faqat
-   * Gemini'da bor (Claude'da embedding API yo'q). Claude tanlanganda ham
-   * Gemini kaliti bo'lsa ishlatiladi, bo'lmasa qidiruv leksikka tushadi.
+   * Qidiruv (embedding) va ovoz — ALOHIDA ishlar, o'z provayderi va kaliti
+   * bilan (`ai-tasks.ts`). `null` — ish o'chiq: qidiruv so'z bo'yicha,
+   * ovoz ishlamaydi. Suhbat provayderi Claude bo'lsa ham bular boshqa
+   * provayderda bo'lishi odatiy (Claude'da embedding ham, audio ham yo'q).
    */
-  geminiKey: string | null;
-  geminiModel: string;
+  embed: AiEngine | null;
+  speech: AiEngine | null;
   /**
    * `platform` — Cleanet kaliti; `own` — korxona o‘z kaliti.
    * Oylik $ chegarasi faqat platformada; o‘z kalitida o‘chiriladi.

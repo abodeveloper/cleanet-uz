@@ -5,6 +5,7 @@ import {
   type LlmConfig,
   type LlmProvider,
 } from '../llm/llm.types';
+import { ownEngine } from '../llm/ai-tasks';
 
 /** Kalit qayerdan olinadi — tanlov; kalitning o‘zi alohida saqlanadi. */
 export const AI_KEY_SOURCES = ['platform', 'own'] as const;
@@ -61,38 +62,24 @@ export function buildOwnLlmConfig(
   if (!companyOwnKeyReady(fields)) return null;
 
   const provider = normalizeCompanyLlmProvider(fields.aiLlmProvider);
-  const geminiKey = fields.geminiApiKey?.trim() || null;
-  const geminiModel =
-    fields.geminiModel?.trim() || DEFAULT_COMPANY_GEMINI_MODEL;
-
-  if (provider === 'anthropic') {
-    return {
-      provider: 'anthropic',
-      apiKey: fields.anthropicApiKey!.trim(),
-      model: fields.anthropicModel?.trim() || DEFAULT_ANTHROPIC_MODEL,
-      geminiKey,
-      geminiModel,
-      keySource: 'own',
-    };
-  }
-
-  if (provider === 'deepinfra') {
-    return {
-      provider: 'deepinfra',
-      apiKey: fields.deepinfraApiKey!.trim(),
-      model: fields.deepinfraModel?.trim() || DEFAULT_DEEPINFRA_MODEL,
-      geminiKey,
-      geminiModel,
-      keySource: 'own',
-    };
-  }
-
+  const keys = {
+    gemini: fields.geminiApiKey?.trim() || null,
+    anthropic: fields.anthropicApiKey?.trim() || null,
+    deepinfra: fields.deepinfraApiKey?.trim() || null,
+  };
+  const models = {
+    gemini: fields.geminiModel?.trim() || DEFAULT_COMPANY_GEMINI_MODEL,
+    anthropic: fields.anthropicModel?.trim() || DEFAULT_ANTHROPIC_MODEL,
+    deepinfra: fields.deepinfraModel?.trim() || DEFAULT_DEEPINFRA_MODEL,
+  };
+  // Qidiruv va ovoz — korxonaning O'Z kalitlaridan (suhbat provayderi
+  // qila olsa o'sha, aks holda kiritilgan Gemini / DeepInfra kaliti).
   return {
-    provider: 'gemini',
-    apiKey: geminiKey!,
-    model: geminiModel,
-    geminiKey,
-    geminiModel,
+    provider,
+    apiKey: keys[provider]!,
+    model: models[provider],
+    embed: ownEngine('embed', provider, keys, models),
+    speech: ownEngine('speech', provider, keys, models),
     keySource: 'own',
   };
 }
