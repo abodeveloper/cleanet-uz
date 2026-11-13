@@ -90,6 +90,11 @@ export class AiUsageService {
     private readonly notifications: NotificationsService,
   ) {}
 
+  /** Bir kishiga kunlik maksimum: korxonaga alohida berilgan → platforma. */
+  private dailyUserFor(limits: AiLimits, control: CompanyAiControl): number {
+    return control.dailyUser ?? limits.dailyUser;
+  }
+
   /** Amaldagi oylik $: o‘z kalitida 0 (pul korxonaniki), aks holda korxona → platforma. */
   private monthlyUsdFor(limits: AiLimits, control: CompanyAiControl): number {
     return limitsForKeySource(
@@ -130,7 +135,7 @@ export class AiUsageService {
         personDaily: personDailyLimit(
           user.role,
           control.roleLimits,
-          limits.dailyUser,
+          this.dailyUserFor(limits, control),
         ),
         monthlyUsd: this.monthlyUsdFor(limits, control),
       },
@@ -385,7 +390,11 @@ export class AiUsageService {
         todayQuestions: Number(r.today_q),
         monthQuestions: Number(r.month_q),
         dailyLimit: r.role
-          ? personDailyLimit(r.role, control.roleLimits, limits.dailyUser)
+          ? personDailyLimit(
+              r.role,
+              control.roleLimits,
+              this.dailyUserFor(limits, control),
+            )
           : null,
       }));
     return {
@@ -395,7 +404,7 @@ export class AiUsageService {
       budgetUsedPct: share == null ? null : Math.round(share * 100),
       monthQuestions: people.reduce((s, p) => s + p.monthQuestions, 0),
       todayQuestions: people.reduce((s, p) => s + p.todayQuestions, 0),
-      personCeiling: limits.dailyUser,
+      personCeiling: this.dailyUserFor(limits, control),
       people,
       systemCalls: rows.some((r) => r.user_id === AI_SYSTEM_USER_ID),
     };

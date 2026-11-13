@@ -10293,6 +10293,10 @@ export const uzLatn = {
       unlimited: 'cheklanmagan',
       budgetHint: 'Tugasa xodimlar oy oxirigacha AI’dan foydalana olmaydi, rahbar foydalanaveradi. Bo‘sh — umumiy qiymat, 0 — cheklanmagan. Korxona o‘z kalitidan foydalansa hisob ishlamaydi.',
       budgetReset: 'Umumiyga qaytarish',
+      dailyTitle: 'Bir kishiga kunlik maksimum',
+      dailyHint: 'Shu korxonada bitta odam bir kunda shuncha savol bera oladi — rahbar ham. Bo‘sh — umumiy qiymat, 0 — cheklanmagan.',
+      dailyValue: '{{count}} ta savol',
+      dailyUnit: 'ta',
     },
     demo: {
       badge: "Demo",
@@ -10930,6 +10934,10 @@ export const uzLatn = {
         'Xodimlarga tizimni tushuntiradi va biznesni tahlil qiladi. Provayderni tanlang va uning kalitini kiriting.',
       aiLimitsOpenOversight: 'AI nazorat',
       aiPage: {
+        newTitle: 'Yangi korxonalarda AI',
+        newOn: 'Yoqiq',
+        newOff: 'O‘chiq',
+        newHint: 'Yangi ochilgan korxonada AI yordamchi shu holatda turadi. Mavjud korxonalarga ta’sir qilmaydi — ularniki korxona sahifasida yoqiladi yoki o‘chiriladi.',
         keysTitle: 'Kalitlar',
         keysDescription: 'Cleanet nomidan AI provayderlarga ulanish. Kalit bazada shifrlangan saqlanadi va faqat yangisi kiritilganda almashadi.',
         keyAbout: {

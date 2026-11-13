@@ -148,4 +148,16 @@ export class UpdateCompanyDto {
   @Min(0)
   @Max(100000)
   aiMonthlyUsd?: number | null;
+
+  /**
+   * Shu korxonada bir kishiga kunlik savol maksimumi. `null` — platformadagi
+   * umumiy qiymatga qaytarish; 0 — cheklanmagan.
+   */
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(100000)
+  aiDailyUserLimit?: number | null;
 }

@@ -174,6 +174,12 @@ va DeepInfra (`prompt_tokens_details.cached_tokens`) — super admin kiritgan
 bo'lsa oddiy kirish narxida (sarf kam ko'rinmaydi). Bu bizning 15 daqiqalik
 JAVOB keshi emas — u modelga bormaydi va bepul. Rahbar
 rol chegarasini o'zgartirsa — nazorat jurnali (`note: 'ai_role_limits'`).
+**Korxonaga ALOHIDA** (`CompanyAiCard`, bitta `OverrideRow` naqshi): oylik
+summa (`companies.ai_monthly_usd`) va bir kishiga kunlik maksimum
+(`companies.ai_daily_user_limit`, `CompanyAiControl.dailyUser` →
+`AiUsageService.dailyUserFor`); bo'sh — platformaniki, 0 — cheklanmagan.
+Yangi korxona AI holati — `platform_settings.ai_enabled_for_new` (standart
+yoqiq; mavjud korxonalarga tegmaydi, `CompaniesService.create`).
 **AI o'chirgichi** — `companies.ai_enabled`, faqat
 super admin (korxona sahifasi → Obuna, `CompanyAiCard`; keyinroq AI alohida
 pullik bo'lishi uchun): o'chiq bo'lsa `resolveLlmConfig` `AI_DISABLED`

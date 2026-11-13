@@ -178,6 +178,7 @@ export class PlatformSettingsService {
       platformAuditRetentionDays: row.platformAuditRetentionDays,
       aiAssistantLogRetentionDays: row.aiAssistantLogRetentionDays,
       aiDailyUserLimit: row.aiDailyUserLimit,
+      aiEnabledForNew: row.aiEnabledForNew !== false,
       aiMonthlyCompanyUsd: row.aiMonthlyCompanyUsd,
       aiPriceInputPerM: row.aiPriceInputPerM,
       aiPriceOutputPerM: row.aiPriceOutputPerM,
@@ -388,6 +389,9 @@ export class PlatformSettingsService {
       }
     }
 
+    if (dto.aiEnabledForNew !== undefined) {
+      row.aiEnabledForNew = dto.aiEnabledForNew;
+    }
     // Narx: ikkalasi birga — biri bo'lsa ikkinchisisiz narx yarim bo'lardi.
     if (
       dto.aiPriceInputPerM !== undefined ||
@@ -459,6 +463,12 @@ export class PlatformSettingsService {
       apiKey: this.open(row.geminiApiKey) || env.apiKey,
       model: row.geminiModel?.trim() || env.model || DEFAULT_GEMINI_MODEL,
     };
+  }
+
+  /** Yangi ochilgan korxonada AI yoqiq turadimi. */
+  async aiEnabledForNew(): Promise<boolean> {
+    const row = await this.getOrCreate();
+    return row.aiEnabledForNew !== false;
   }
 
   /** AI sarfi chegaralari va narx sozlamasi (`AiUsageService`). */

@@ -144,7 +144,11 @@ export function CompanySubscriptionTab({
   id: string;
   data: CompanySubscription;
   /** AI yordamchi holati (kartochka so'rovidan). */
-  ai?: { enabled: boolean; monthlyUsd: number | null };
+  ai?: {
+    enabled: boolean;
+    monthlyUsd: number | null;
+    dailyUser: number | null;
+  };
   /** Kartochka so'roviningki — alohida so'rov eskirib qolmasin uchun. */
   usage?: CompanyUsage;
   platformGraceDays?: number;
@@ -583,6 +587,7 @@ export function CompanySubscriptionTab({
           id={id}
           enabled={ai.enabled}
           monthlyUsd={ai.monthlyUsd}
+          dailyUser={ai.dailyUser}
         />
       )}
 

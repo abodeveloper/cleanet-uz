@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
+import { Switch } from '@/components/ui/switch';
 import {
   Select,
   SelectContent,
@@ -103,6 +104,7 @@ function serverDraft(s: PlatformSettingsView) {
     monthlyUsd: String(s.aiMonthlyCompanyUsd ?? 5),
     dailyUser: String(s.aiDailyUserLimit ?? 30),
     retention: String(s.aiAssistantLogRetentionDays ?? 7),
+    enabledForNew: s.aiEnabledForNew !== false,
   };
 }
 
@@ -188,6 +190,7 @@ function PlatformAiForm({ settings }: { settings: PlatformSettingsView }) {
     }
     if (changed('monthlyUsd')) p.aiMonthlyCompanyUsd = parseNum(form.monthlyUsd);
     if (changed('dailyUser')) p.aiDailyUserLimit = parseNum(form.dailyUser);
+    if (changed('enabledForNew')) p.aiEnabledForNew = form.enabledForNew;
     if (changed('retention')) {
       p.aiAssistantLogRetentionDays = Math.max(
         0,
@@ -514,6 +517,26 @@ function PlatformAiForm({ settings }: { settings: PlatformSettingsView }) {
               onChange={(dailyUser) => patch({ dailyUser })}
               suffix={t('settings.platform.aiUnitQuestions')}
             />
+          </div>
+          <div className="flex items-start justify-between gap-4 rounded-xl border border-border/70 p-4">
+            <div className="min-w-0 space-y-1">
+              <p className="text-sm font-semibold">
+                {t('settings.platform.aiPage.newTitle')}
+              </p>
+              <Note>{t('settings.platform.aiPage.newHint')}</Note>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="text-sm text-muted-foreground">
+                {form.enabledForNew
+                  ? t('settings.platform.aiPage.newOn')
+                  : t('settings.platform.aiPage.newOff')}
+              </span>
+              <Switch
+                checked={form.enabledForNew}
+                onCheckedChange={(enabledForNew) => patch({ enabledForNew })}
+                aria-label={t('settings.platform.aiPage.newTitle')}
+              />
+            </div>
           </div>
           <InfoCallout tone="info" title={t('settings.platform.aiPage.limitsKnowTitle')}>
             <ul className="list-disc space-y-1 pl-4">

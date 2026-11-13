@@ -10222,6 +10222,10 @@ export const en: TranslationSchema = {
       unlimited: 'unlimited',
       budgetHint: 'When it runs out, staff can’t use AI until month end; the owner still can. Empty — default value, 0 — unlimited. Doesn’t apply when the company uses its own key.',
       budgetReset: 'Use default',
+      dailyTitle: 'Daily maximum per person',
+      dailyHint: 'How many questions one person in this company can ask per day — the owner too. Empty — the common value, 0 — unlimited.',
+      dailyValue: '{{count}} questions',
+      dailyUnit: '',
     },
     demo: {
       badge: "Demo",
@@ -10860,6 +10864,10 @@ export const en: TranslationSchema = {
         'Explains the system to staff and analyses the business. Choose a provider and enter its key.',
       aiLimitsOpenOversight: 'AI oversight',
       aiPage: {
+        newTitle: 'AI in new companies',
+        newOn: 'On',
+        newOff: 'Off',
+        newHint: 'A newly created company starts with the AI assistant in this state. Existing companies are not affected — switch them on the company page.',
         keysTitle: 'Keys',
         keysDescription: 'Connections to AI providers on behalf of Cleanet. Keys are stored encrypted and change only when a new one is entered.',
         keyAbout: {

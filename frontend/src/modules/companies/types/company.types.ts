@@ -99,6 +99,8 @@ export interface CompanyOverview {
     aiEnabled?: boolean;
     /** Korxonaga alohida berilgan oylik AI hisobi ($); `null` — umumiy. */
     aiMonthlyUsd?: number | null;
+    /** Korxonaga alohida kunlik maksimum; `null` — umumiy. */
+    aiDailyUserLimit?: number | null;
   };
   usage: CompanyUsage;
   settings: {

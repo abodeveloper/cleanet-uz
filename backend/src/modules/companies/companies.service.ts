@@ -272,6 +272,7 @@ export class CompaniesService {
       faceLoginRequired: company.faceLoginRequired,
       aiEnabled: company.aiEnabled,
       aiMonthlyUsd: company.aiMonthlyUsd,
+      aiDailyUserLimit: company.aiDailyUserLimit,
       aiRoleLimits: company.aiRoleLimits,
       auditRetentionDays: company.auditRetentionDays,
       orderHistoryRetentionDays: company.orderHistoryRetentionDays,
@@ -1334,6 +1335,8 @@ export class CompaniesService {
     // bir oy berish odatiy hol. Tanlanmasa — platforma sozlamasidagi qiymat.
     const trialDays =
       dto.trialDays ?? (await this.companyAccess.getTrialDays());
+    // AI yoqiq tug'iladimi — platforma sozlamasi (keyin pullik bo'lsa o'chiq).
+    const aiEnabled = await this.platformSettings.aiEnabledForNew();
 
     return this.dataSource.transaction(async (manager) => {
       const company = manager.create(Company, {
@@ -1354,6 +1357,7 @@ export class CompaniesService {
         isUnlimited: !isTrial || trialDays === 0,
         isActive: true,
         isDemo: dto.isDemo === true,
+        aiEnabled,
       });
       const savedCompany = await manager.save(company);
 
@@ -1531,6 +1535,7 @@ export class CompaniesService {
         aiEnabled: company.aiEnabled !== false,
         aiMonthlyUsd:
           company.aiMonthlyUsd != null ? Number(company.aiMonthlyUsd) : null,
+        aiDailyUserLimit: company.aiDailyUserLimit,
       },
       usage,
       settings: {
@@ -2159,6 +2164,9 @@ export class CompaniesService {
     if (dto.aiMonthlyUsd !== undefined) {
       company.aiMonthlyUsd =
         dto.aiMonthlyUsd == null ? null : dto.aiMonthlyUsd.toFixed(2);
+    }
+    if (dto.aiDailyUserLimit !== undefined) {
+      company.aiDailyUserLimit = dto.aiDailyUserLimit;
     }
 
     // `isActive` ataylab sinxronlanmaydi: u arxivlash uchun alohida richag,

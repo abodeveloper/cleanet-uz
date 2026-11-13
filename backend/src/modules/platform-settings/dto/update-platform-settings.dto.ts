@@ -96,6 +96,13 @@ export class UpdatePlatformSettingsDto {
   aiAssistantLogRetentionDays?: number;
 
   @ApiPropertyOptional({
+    description: 'Yangi ochilgan korxonada AI yoqiq turadimi',
+  })
+  @IsOptional()
+  @IsBoolean()
+  aiEnabledForNew?: boolean;
+
+  @ApiPropertyOptional({
     description: 'Bitta xodimning kunlik AI savol chegarasi (0 = cheklanmagan)',
   })
   @IsOptional()

@@ -56,7 +56,11 @@ export const companiesApi = {
   /** AI yordamchi: yoqish/o'chirish va korxonaning oylik hisobi ($, `null` — umumiy). */
   setAiControl: (
     id: string,
-    data: { aiEnabled?: boolean; aiMonthlyUsd?: number | null },
+    data: {
+      aiEnabled?: boolean;
+      aiMonthlyUsd?: number | null;
+      aiDailyUserLimit?: number | null;
+    },
   ) => api.patch<Company>(`/companies/${id}`, data).then((r) => r.data),
 
   disableFaceLogin: (id: string) =>

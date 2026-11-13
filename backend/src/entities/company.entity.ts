@@ -731,6 +731,13 @@ export class Company {
   aiMonthlyUsd: string | null;
 
   /**
+   * Shu korxonada bir kishiga kunlik savol maksimumi — super admin beradi.
+   * `null` — platforma sozlamasidagi umumiy qiymat; 0 — cheklanmagan.
+   */
+  @Column({ name: 'ai_daily_user_limit', type: 'int', nullable: true })
+  aiDailyUserLimit: number | null;
+
+  /**
    * Rol bo'yicha kunlik savol chegarasi — korxona rahbari sozlaydi.
    * Faqat defaultdan FARQ qiladiganlar (`sanitizeAiRoleLimits`).
    */

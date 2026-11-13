@@ -62,6 +62,8 @@ export type CompanyAiControl = {
   ownKey: boolean;
   /** Korxonaga alohida berilgan oylik $; `null` — platformaniki. */
   monthlyUsd: number | null;
+  /** Korxonaga alohida kunlik maksimum; `null` — platformaniki. */
+  dailyUser: number | null;
   roleLimits: Record<AiLimitedRole, number>;
 };
 
@@ -222,6 +224,7 @@ export class CompanyAiSettingsService {
         'aiKeySource',
         'aiEnabled',
         'aiMonthlyUsd',
+        'aiDailyUserLimit',
         'aiRoleLimits',
       ],
     });
@@ -230,6 +233,8 @@ export class CompanyAiSettingsService {
       enabled: row?.aiEnabled !== false,
       ownKey: normalizeAiKeySource(row?.aiKeySource) === 'own',
       monthlyUsd: monthly != null && Number.isFinite(monthly) ? monthly : null,
+      dailyUser:
+        row?.aiDailyUserLimit != null ? Number(row.aiDailyUserLimit) : null,
       roleLimits: resolveAiRoleLimits(row?.aiRoleLimits),
     };
   }

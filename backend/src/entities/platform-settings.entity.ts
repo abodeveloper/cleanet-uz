@@ -254,6 +254,13 @@ export class PlatformSettings {
    * AI sarfi chegaralari (`ai-usage-rules.ts`). 0 — cheklanmagan.
    * O'lchov — SAVOL; oylik $ — sug'urta.
    */
+  /**
+   * Yangi ochilgan korxonada AI yoqiq turadimi. Standart `true` — bugungi
+   * xatti-harakat; AI alohida pullik bo'lsa super admin o'chiradi.
+   */
+  @Column({ name: 'ai_enabled_for_new', type: 'boolean', default: true })
+  aiEnabledForNew: boolean;
+
   @Column({ name: 'ai_daily_user_limit', type: 'int', default: 30 })
   aiDailyUserLimit: number;
 
