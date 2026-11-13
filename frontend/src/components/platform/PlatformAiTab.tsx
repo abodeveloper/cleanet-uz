@@ -189,22 +189,38 @@ function PlatformAiForm({ settings }: { settings: PlatformSettingsView }) {
     reset();
   };
 
-  /** Qidiruv/ovoz narxi bo'sh: suhbat bilan bir provayder — suhbat narxi. */
-  const sidePricePlaceholder = (provider: AiTaskChoice) =>
-    provider === chat
-      ? t('settings.platform.aiPage.priceFromChat')
-      : t('settings.platform.aiPage.priceNone');
+  const isEmpty = (v: string) => parseNumOrNull(v) == null;
 
-  const chatPricePlaceholder =
-    chat === 'gemini'
-      ? t('settings.platform.aiPage.priceNone')
-      : t('settings.platform.aiPage.priceOfficial');
+  /**
+   * Qidiruv/ovoz narxi bo'sh bo'lsa nima bo'lishini aytadi: suhbat bilan
+   * bir provayderda — suhbat narxi (taxmin), aks holda sarf hisobga kirmaydi.
+   */
+  const sidePriceNote = (provider: AiTaskChoice, empty: boolean) => {
+    if (provider === 'off' || !empty) return null;
+    return provider === chat
+      ? t('settings.platform.aiPage.priceEmptySame')
+      : t('settings.platform.aiPage.priceEmptyOther');
+  };
 
+  const chatPriceEmpty = isEmpty(form.priceIn) && isEmpty(form.priceOut);
   const chatWithoutPrice =
-    chat === 'gemini' &&
-    parseNumOrNull(form.priceIn) == null &&
-    parseNumOrNull(form.priceOut) == null &&
-    parseNum(form.monthlyUsd) > 0;
+    chat === 'gemini' && chatPriceEmpty && parseNum(form.monthlyUsd) > 0;
+
+  const keyConfigured: Record<LlmProvider, boolean> = {
+    gemini: settings.geminiApiKeyConfigured,
+    anthropic: settings.anthropicApiKeyConfigured,
+    deepinfra: settings.deepinfraApiKeyConfigured,
+  };
+  const keyHint: Record<LlmProvider, string | null> = {
+    gemini: settings.geminiApiKeyHint,
+    anthropic: settings.anthropicApiKeyHint,
+    deepinfra: settings.deepinfraApiKeyHint,
+  };
+  const keyEnv: Record<LlmProvider, boolean> = {
+    gemini: settings.usingGeminiEnvFallback,
+    anthropic: settings.usingAnthropicEnvFallback,
+    deepinfra: settings.usingDeepinfraEnvFallback,
+  };
 
   return (
     <div className="space-y-6">
@@ -215,177 +231,172 @@ function PlatformAiForm({ settings }: { settings: PlatformSettingsView }) {
           title={t('settings.platform.aiPage.keysTitle')}
           description={t('settings.platform.aiPage.keysDescription')}
         />
-        <CardContent className="p-0">
-          {PROVIDERS.map((prov) => {
-            const configured =
-              prov === 'gemini'
-                ? settings.geminiApiKeyConfigured
-                : prov === 'anthropic'
-                  ? settings.anthropicApiKeyConfigured
-                  : settings.deepinfraApiKeyConfigured;
-            const hint =
-              prov === 'gemini'
-                ? settings.geminiApiKeyHint
-                : prov === 'anthropic'
-                  ? settings.anthropicApiKeyHint
-                  : settings.deepinfraApiKeyHint;
-            const envFallback =
-              prov === 'gemini'
-                ? settings.usingGeminiEnvFallback
-                : prov === 'anthropic'
-                  ? settings.usingAnthropicEnvFallback
-                  : settings.usingDeepinfraEnvFallback;
-            return (
-              <div
-                key={prov}
-                className="space-y-2 border-t border-border/70 px-5 py-4 first:border-t-0"
-              >
-                <div className="grid items-center gap-3 sm:grid-cols-[120px_minmax(0,1fr)_auto]">
+        <CardContent className="space-y-3">
+          {PROVIDERS.map((prov) => (
+            <div
+              key={prov}
+              className="rounded-xl border border-border/70 p-4"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
                   <label
                     className="text-sm font-semibold"
                     htmlFor={`ai-key-${prov}`}
                   >
                     {PROVIDER_NAMES[prov]}
                   </label>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {t(`settings.platform.aiPage.keyAbout.${prov}`)}
+                  </p>
+                </div>
+                <Badge variant={keyConfigured[prov] ? 'success' : 'muted'}>
+                  {keyConfigured[prov]
+                    ? t('settings.platform.aiPage.keyReady')
+                    : t('settings.platform.aiPage.keyMissing')}
+                </Badge>
+              </div>
+              <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="min-w-0 flex-1">
                   <PasswordInput
                     id={`ai-key-${prov}`}
                     autoComplete="off"
                     placeholder={
-                      hint ?? t('settings.platform.aiPage.keyPlaceholder')
+                      keyHint[prov] ??
+                      t('settings.platform.aiPage.keyPlaceholder')
                     }
                     value={form[`${prov}Key`]}
                     onChange={(e) =>
                       patch({ [`${prov}Key`]: e.target.value } as Partial<Draft>)
                     }
                   />
-                  <div className="flex items-center gap-2">
-                    <Badge variant={configured ? 'success' : 'muted'}>
-                      {configured
-                        ? t('settings.platform.aiPage.keyReady')
-                        : t('settings.platform.aiPage.keyMissing')}
-                    </Badge>
-                    {configured && !envFallback && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={update.isPending}
-                        onClick={() =>
-                          void update.mutateAsync({ [KEY_FIELD[prov]]: '' })
-                        }
-                      >
-                        {t('settings.platform.aiPage.clearKey')}
-                      </Button>
-                    )}
-                  </div>
                 </div>
-                {envFallback && (
-                  <p className="text-xs text-muted-foreground sm:pl-[132px]">
-                    {t('settings.platform.aiPage.envFallback')}
-                  </p>
+                {keyConfigured[prov] && !keyEnv[prov] && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={update.isPending}
+                    onClick={() =>
+                      void update.mutateAsync({ [KEY_FIELD[prov]]: '' })
+                    }
+                  >
+                    {t('settings.platform.aiPage.clearKey')}
+                  </Button>
                 )}
               </div>
-            );
-          })}
+              {keyEnv[prov] && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {t('settings.platform.aiPage.envFallback')}
+                </p>
+              )}
+            </div>
+          ))}
         </CardContent>
       </Card>
 
-      {/* 2. AI ishlari — provayder, model va narx bir qatorda */}
+      {/* 2. AI ishlari — har ish o'z blokida: provayder, model, narx */}
       <Card>
         <SectionHeader
           icon={Workflow}
           title={t('settings.platform.aiPage.tasksTitle')}
           description={t('settings.platform.aiPage.tasksDescription')}
-          action={
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={testAssistant.isPending || !settings.aiTasks.chat.ready}
-              onClick={() => testAssistant.mutate()}
-            >
-              {testAssistant.isPending
-                ? t('settings.platform.aiTesting')
-                : t('settings.platform.aiPage.test')}
-            </Button>
-          }
         />
-        <CardContent className="p-0">
-          <div className="hidden gap-3 px-5 pb-2 pl-16 text-xs font-medium text-muted-foreground lg:grid lg:grid-cols-[170px_minmax(0,1fr)_150px_150px]">
-            <span>{t('settings.platform.aiPage.provider')}</span>
-            <span>{t('settings.platform.aiPage.model')}</span>
-            <span>{t('settings.platform.aiPage.priceInHead')}</span>
-            <span>{t('settings.platform.aiPage.priceOutHead')}</span>
-          </div>
-          {testAssistant.isSuccess && testAssistant.data?.answer && (
-            <div className="px-5 pb-4">
-              <InfoCallout tone="primary" title={t('settings.platform.aiTestOk')}>
-                {testAssistant.data.answer}
-              </InfoCallout>
-            </div>
-          )}
-          <TaskRow
+        <CardContent className="space-y-4">
+          <TaskBlock
             icon={MessagesSquare}
             title={t('settings.platform.aiPage.chat')}
             hint={t('settings.platform.aiPage.chatHint')}
             status={statusOf(t, chat, keyReady[chat])}
-            provider={
-              <Select
-                value={chat}
-                onValueChange={(v) => setChatProvider(v as LlmProvider)}
-              >
-                <SelectTrigger aria-label={t('settings.platform.aiPage.provider')}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {PROVIDERS.map((p) => (
-                    <SelectItem key={p} value={p}>
-                      {providerOption(t, p, keyReady[p])}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            }
-            model={
-              <Input
-                aria-label={t('settings.platform.aiPage.model')}
-                placeholder={DEFAULT_CHAT_MODEL[chat]}
-                value={form[chatModelField]}
-                onChange={(e) =>
-                  patch({ [chatModelField]: e.target.value } as Partial<Draft>)
+            action={
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={
+                  testAssistant.isPending || !settings.aiTasks.chat.ready
                 }
-                autoComplete="off"
-              />
+                onClick={() => testAssistant.mutate()}
+              >
+                {testAssistant.isPending
+                  ? t('settings.platform.aiTesting')
+                  : t('settings.platform.aiPage.test')}
+              </Button>
             }
-            priceIn={
-              <PriceInput
-                label={t('settings.platform.aiPage.priceIn')}
-                placeholder={chatPricePlaceholder}
-                value={form.priceIn}
-                onChange={(priceIn) => patch({ priceIn })}
-              />
-            }
-            priceOut={
-              <PriceInput
-                label={t('settings.platform.aiPage.priceOut')}
-                placeholder={chatPricePlaceholder}
-                value={form.priceOut}
-                onChange={(priceOut) => patch({ priceOut })}
-              />
-            }
-            note={
-              chatWithoutPrice ? (
-                <p className="text-xs text-amber-700 dark:text-amber-400">
-                  {t('settings.platform.aiPage.noPriceWarning')}
-                </p>
-              ) : null
-            }
-          />
-          <SideTaskRow
+          >
+            <FieldGrid>
+              <Field label={t('settings.platform.aiPage.provider')}>
+                <Select
+                  value={chat}
+                  onValueChange={(v) => setChatProvider(v as LlmProvider)}
+                >
+                  <SelectTrigger
+                    aria-label={t('settings.platform.aiPage.provider')}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PROVIDERS.map((p) => (
+                      <SelectItem key={p} value={p}>
+                        {providerOption(t, p, keyReady[p])}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Field label={t('settings.platform.aiPage.model')}>
+                <Input
+                  aria-label={t('settings.platform.aiPage.model')}
+                  placeholder={DEFAULT_CHAT_MODEL[chat]}
+                  value={form[chatModelField]}
+                  onChange={(e) =>
+                    patch({
+                      [chatModelField]: e.target.value,
+                    } as Partial<Draft>)
+                  }
+                  autoComplete="off"
+                />
+              </Field>
+              <Field label={t('settings.platform.aiPage.priceInHead')}>
+                <PriceInput
+                  label={t('settings.platform.aiPage.priceInHead')}
+                  value={form.priceIn}
+                  onChange={(priceIn) => patch({ priceIn })}
+                />
+              </Field>
+              <Field label={t('settings.platform.aiPage.priceOutHead')}>
+                <PriceInput
+                  label={t('settings.platform.aiPage.priceOutHead')}
+                  value={form.priceOut}
+                  onChange={(priceOut) => patch({ priceOut })}
+                />
+              </Field>
+            </FieldGrid>
+            {chatWithoutPrice ? (
+              <InfoCallout tone="warning" size="sm">
+                {t('settings.platform.aiPage.noPriceWarning')}
+              </InfoCallout>
+            ) : (
+              <Note>
+                {chat === 'gemini'
+                  ? t('settings.platform.aiPage.chatPriceGemini')
+                  : t('settings.platform.aiPage.chatPriceOfficial')}
+              </Note>
+            )}
+            {testAssistant.isSuccess && testAssistant.data?.answer && (
+              <InfoCallout
+                tone="primary"
+                size="sm"
+                title={t('settings.platform.aiTestOk')}
+              >
+                {testAssistant.data.answer}
+              </InfoCallout>
+            )}
+          </TaskBlock>
+
+          <SideTaskBlock
             icon={Search}
             title={t('settings.platform.aiPage.embed')}
             hint={t('settings.platform.aiPage.embedHint')}
-            offHint={t('settings.platform.aiPage.embedOff')}
+            about={t('settings.platform.aiPage.embedAbout')}
             providers={settings.aiTasks.embed.providers}
             choice={form.embedProvider}
             keyReady={keyReady}
@@ -397,20 +408,21 @@ function PlatformAiForm({ settings }: { settings: PlatformSettingsView }) {
             }
             onChoice={(embedProvider) => patch({ embedProvider })}
             onModel={(embedModel) => patch({ embedModel })}
+            priceNote={sidePriceNote(form.embedProvider, isEmpty(form.embedIn))}
             priceIn={
               <PriceInput
-                label={t('settings.platform.aiPage.priceIn')}
-                placeholder={sidePricePlaceholder(form.embedProvider)}
+                label={t('settings.platform.aiPage.priceInHead')}
                 value={form.embedIn}
                 onChange={(embedIn) => patch({ embedIn })}
               />
             }
           />
-          <SideTaskRow
+
+          <SideTaskBlock
             icon={AudioLines}
             title={t('settings.platform.aiPage.speech')}
             hint={t('settings.platform.aiPage.speechHint')}
-            offHint={t('settings.platform.aiPage.speechOff')}
+            about={t('settings.platform.aiPage.speechAbout')}
             providers={settings.aiTasks.speech.providers}
             choice={form.speechProvider}
             keyReady={keyReady}
@@ -422,18 +434,20 @@ function PlatformAiForm({ settings }: { settings: PlatformSettingsView }) {
             }
             onChoice={(speechProvider) => patch({ speechProvider })}
             onModel={(speechModel) => patch({ speechModel })}
+            priceNote={sidePriceNote(
+              form.speechProvider,
+              isEmpty(form.speechIn) && isEmpty(form.speechOut),
+            )}
             priceIn={
               <PriceInput
-                label={t('settings.platform.aiPage.priceIn')}
-                placeholder={sidePricePlaceholder(form.speechProvider)}
+                label={t('settings.platform.aiPage.priceInHead')}
                 value={form.speechIn}
                 onChange={(speechIn) => patch({ speechIn })}
               />
             }
             priceOut={
               <PriceInput
-                label={t('settings.platform.aiPage.priceOut')}
-                placeholder={sidePricePlaceholder(form.speechProvider)}
+                label={t('settings.platform.aiPage.priceOutHead')}
                 value={form.speechOut}
                 onChange={(speechOut) => patch({ speechOut })}
               />
@@ -457,23 +471,32 @@ function PlatformAiForm({ settings }: { settings: PlatformSettingsView }) {
             </Button>
           }
         />
-        <CardContent className="grid gap-5 sm:grid-cols-2">
-          <NumberField
-            id="ai-monthly-usd"
-            label={t('settings.platform.aiPage.monthlyUsd')}
-            hint={t('settings.platform.aiPage.monthlyUsdHint')}
-            value={form.monthlyUsd}
-            onChange={(monthlyUsd) => patch({ monthlyUsd })}
-            suffix="$"
-          />
-          <NumberField
-            id="ai-daily-user"
-            label={t('settings.platform.aiPage.dailyUser')}
-            hint={t('settings.platform.aiPage.dailyUserHint')}
-            value={form.dailyUser}
-            onChange={(dailyUser) => patch({ dailyUser })}
-            suffix={t('settings.platform.aiUnitQuestions')}
-          />
+        <CardContent className="space-y-5">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <LimitBlock
+              id="ai-monthly-usd"
+              label={t('settings.platform.aiPage.monthlyUsd')}
+              hint={t('settings.platform.aiPage.monthlyUsdHint')}
+              value={form.monthlyUsd}
+              onChange={(monthlyUsd) => patch({ monthlyUsd })}
+              suffix="$"
+            />
+            <LimitBlock
+              id="ai-daily-user"
+              label={t('settings.platform.aiPage.dailyUser')}
+              hint={t('settings.platform.aiPage.dailyUserHint')}
+              value={form.dailyUser}
+              onChange={(dailyUser) => patch({ dailyUser })}
+              suffix={t('settings.platform.aiUnitQuestions')}
+            />
+          </div>
+          <InfoCallout tone="info" title={t('settings.platform.aiPage.limitsKnowTitle')}>
+            <ul className="list-disc space-y-1 pl-4">
+              <li>{t('settings.platform.aiPage.limitsKnowOwnKey')}</li>
+              <li>{t('settings.platform.aiPage.limitsKnowCompany')}</li>
+              <li>{t('settings.platform.aiPage.limitsKnowFree')}</li>
+            </ul>
+          </InfoCallout>
         </CardContent>
       </Card>
 
@@ -482,16 +505,19 @@ function PlatformAiForm({ settings }: { settings: PlatformSettingsView }) {
         <SectionHeader
           icon={ScrollText}
           title={t('settings.platform.aiLimitsJournalTitle')}
+          description={t('settings.platform.aiPage.journalDescription')}
         />
-        <CardContent className="max-w-sm">
-          <NumberField
-            id="ai-log-retention"
-            label={t('settings.platform.aiLogRetentionDays')}
-            hint={t('settings.platform.aiPage.retentionHint')}
-            value={form.retention}
-            onChange={(retention) => patch({ retention })}
-            suffix={t('settings.platform.aiUnitDays')}
-          />
+        <CardContent>
+          <div className="max-w-sm">
+            <LimitBlock
+              id="ai-log-retention"
+              label={t('settings.platform.aiLogRetentionDays')}
+              hint={t('settings.platform.aiPage.retentionHint')}
+              value={form.retention}
+              onChange={(retention) => patch({ retention })}
+              suffix={t('settings.platform.aiUnitDays')}
+            />
+          </div>
         </CardContent>
       </Card>
 
@@ -521,7 +547,7 @@ function statusOf(t: TFn, choice: AiTaskChoice, ready: boolean) {
   return ready ? (
     <Badge variant="success">{t('settings.platform.aiPage.ready')}</Badge>
   ) : (
-    <Badge variant="muted">
+    <Badge variant="warning">
       {t('settings.platform.aiPage.noKey', {
         provider: PROVIDER_NAMES[choice],
       })}
@@ -530,61 +556,82 @@ function statusOf(t: TFn, choice: AiTaskChoice, ready: boolean) {
 }
 
 /**
- * Ish qatori: chapda nomi, o'ngda holat; ostida bitta to'r — provayder,
- * model, narx (kirish / chiqish). Narx ATAYLAB modelning yonida.
+ * Bitta ish — o'z ramkasida: sarlavha (nima qiladi), holat, ostida
+ * yorliqli maydonlar va izoh. Narx ATAYLAB modelning yonida.
  */
-function TaskRow({
+function TaskBlock({
   icon: Icon,
   title,
   hint,
   status,
-  provider,
-  model,
-  priceIn,
-  priceOut,
-  note,
+  action,
+  children,
 }: {
   icon: typeof Search;
   title: string;
   hint: string;
   status: React.ReactNode;
-  provider: React.ReactNode;
-  model?: React.ReactNode;
-  priceIn?: React.ReactNode;
-  priceOut?: React.ReactNode;
-  note?: React.ReactNode;
+  action?: React.ReactNode;
+  children: React.ReactNode;
 }) {
   return (
-    <div className="space-y-3 border-t border-border/70 px-5 py-4 first:border-t-0">
+    <section className="space-y-4 rounded-xl border border-border/70 p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-            <Icon className="size-4" />
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground/70">
+            <Icon className="size-[18px]" />
           </span>
           <div className="min-w-0">
-            <p className="text-sm font-semibold">{title}</p>
-            <p className="text-xs text-muted-foreground">{hint}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-sm font-semibold">{title}</h3>
+              {status}
+            </div>
+            <p className="mt-0.5 text-sm text-muted-foreground">{hint}</p>
           </div>
         </div>
-        {status}
+        {action}
       </div>
-      <div className="grid gap-3 sm:pl-11 lg:grid-cols-[170px_minmax(0,1fr)_150px_150px]">
-        {provider}
-        {model ?? <span className="hidden lg:block" />}
-        {priceIn ?? <span className="hidden lg:block" />}
-        {priceOut ?? <span className="hidden lg:block" />}
-      </div>
-      {note && <div className="sm:pl-11">{note}</div>}
+      {children}
+    </section>
+  );
+}
+
+function FieldGrid({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="grid gap-x-3 gap-y-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,180px)_minmax(0,1fr)_150px_150px]">
+      {children}
     </div>
   );
 }
 
-/** Qidiruv / ovoz: provayder (yoki o'chiq), model va narx. */
-function SideTaskRow({
+function Field({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+      {children}
+    </div>
+  );
+}
+
+/** Maydon ostidagi izoh — kulrang matn, ikonkali chip emas. */
+function Note({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="text-xs leading-relaxed text-muted-foreground">{children}</p>
+  );
+}
+
+/** Qidiruv / ovoz: provayder (yoki o'chiq), model, narx va izohlar. */
+function SideTaskBlock({
   icon,
   title,
   hint,
-  offHint,
+  about,
   providers,
   choice,
   keyReady,
@@ -592,13 +639,14 @@ function SideTaskRow({
   modelPlaceholder,
   onChoice,
   onModel,
+  priceNote,
   priceIn,
   priceOut,
 }: {
   icon: typeof Search;
   title: string;
   hint: string;
-  offHint: string;
+  about: string;
   providers: LlmProvider[];
   choice: AiTaskChoice;
   keyReady: Record<LlmProvider, boolean>;
@@ -606,6 +654,7 @@ function SideTaskRow({
   modelPlaceholder: string;
   onChoice: (next: AiTaskChoice) => void;
   onModel: (next: string) => void;
+  priceNote: string | null;
   priceIn: React.ReactNode;
   priceOut?: React.ReactNode;
 }) {
@@ -613,84 +662,93 @@ function SideTaskRow({
   const off = choice === 'off';
   const ready = !off && keyReady[choice];
   return (
-    <TaskRow
+    <TaskBlock
       icon={icon}
       title={title}
       hint={hint}
       status={statusOf(t, choice, ready)}
-      provider={
-        <Select value={choice} onValueChange={(v) => onChoice(v as AiTaskChoice)}>
-          <SelectTrigger aria-label={t('settings.platform.aiPage.provider')}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {providers.map((p) => (
-              <SelectItem key={p} value={p}>
-                {providerOption(t, p, keyReady[p])}
+    >
+      <FieldGrid>
+        <Field label={t('settings.platform.aiPage.provider')}>
+          <Select
+            value={choice}
+            onValueChange={(v) => onChoice(v as AiTaskChoice)}
+          >
+            <SelectTrigger aria-label={t('settings.platform.aiPage.provider')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {providers.map((p) => (
+                <SelectItem key={p} value={p}>
+                  {providerOption(t, p, keyReady[p])}
+                </SelectItem>
+              ))}
+              <SelectItem value="off">
+                {t('settings.platform.aiPage.off')}
               </SelectItem>
-            ))}
-            <SelectItem value="off">{t('settings.platform.aiPage.off')}</SelectItem>
-          </SelectContent>
-        </Select>
-      }
-      model={
-        off ? undefined : (
-          <Input
-            aria-label={t('settings.platform.aiPage.model')}
-            placeholder={modelPlaceholder}
-            value={model}
-            onChange={(e) => onModel(e.target.value)}
-            autoComplete="off"
-          />
-        )
-      }
-      priceIn={off ? undefined : priceIn}
-      priceOut={off ? undefined : priceOut}
-      note={
-        !ready ? (
-          <p className="text-xs text-muted-foreground">{offHint}</p>
-        ) : null
-      }
-    />
+            </SelectContent>
+          </Select>
+        </Field>
+        {!off && (
+          <>
+            <Field label={t('settings.platform.aiPage.model')}>
+              <Input
+                aria-label={t('settings.platform.aiPage.model')}
+                placeholder={modelPlaceholder}
+                value={model}
+                onChange={(e) => onModel(e.target.value)}
+                autoComplete="off"
+              />
+            </Field>
+            <Field label={t('settings.platform.aiPage.priceInHead')}>
+              {priceIn}
+            </Field>
+            {priceOut && (
+              <Field label={t('settings.platform.aiPage.priceOutHead')}>
+                {priceOut}
+              </Field>
+            )}
+          </>
+        )}
+      </FieldGrid>
+      <div className="space-y-1">
+        <Note>{about}</Note>
+        {priceNote && <Note>{priceNote}</Note>}
+      </div>
+    </TaskBlock>
   );
 }
 
 function PriceInput({
   label,
-  placeholder,
   value,
   onChange,
 }: {
   label: string;
-  placeholder: string;
   value: string;
   onChange: (next: string) => void;
 }) {
   return (
     <div className="relative">
-      <Input
-        aria-label={label}
-        title={label}
-        type="text"
-        inputMode="decimal"
-        placeholder={placeholder}
-        value={value}
-        onChange={(e) => onChange(e.target.value.replace(',', '.'))}
-        className="pl-16 pr-6 lg:pl-3"
-        autoComplete="off"
-      />
-      {/* Kompyuterda ustun sarlavhasi bor — yorliq faqat telefonda. */}
-      <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs text-muted-foreground lg:hidden">
-        {label}
-      </span>
-      <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
+      <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted-foreground">
         $
       </span>
+      <Input
+        aria-label={label}
+        type="text"
+        inputMode="decimal"
+        placeholder="—"
+        value={value}
+        onChange={(e) => onChange(e.target.value.replace(',', '.'))}
+        className="pl-7 tabular-nums"
+        autoComplete="off"
+      />
     </div>
   );
 }
 
-function NumberField({
+/** Chegara maydoni o'z ramkasida: nomi, qiymat, ostida nima uchunligi. */
+function LimitBlock({
   id,
   label,
   hint,
@@ -706,8 +764,8 @@ function NumberField({
   suffix: string;
 }) {
   return (
-    <div className="space-y-1.5">
-      <label className="text-sm font-medium" htmlFor={id}>
+    <div className="space-y-2 rounded-xl border border-border/70 p-4">
+      <label className="text-sm font-semibold" htmlFor={id}>
         {label}
       </label>
       <div className="relative">
@@ -717,14 +775,14 @@ function NumberField({
           inputMode="decimal"
           value={value}
           onChange={(e) => onChange(e.target.value.replace(',', '.'))}
-          className="pr-10"
+          className="pr-12 tabular-nums"
           autoComplete="off"
         />
-        <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
+        <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">
           {suffix}
         </span>
       </div>
-      <p className="text-xs text-muted-foreground">{hint}</p>
+      <Note>{hint}</Note>
     </div>
   );
 }

@@ -157,8 +157,12 @@ Cleanet kalitiga jim o'tilmaydi (ilgari o'tilardi va chegarasiz ketardi). «Xodi
 2026-11-13 da OLIB TASHLANGAN (migratsiya `1793250000000`): pulni oylik $,
 bitta odamni kunlik maksimum ushlaydi — uchinchi raqam faqat chalkashtirardi.
 Platforma sozlamasi («Sozlamalar → AI», `PlatformAiTab`) — BITTA forma,
-pastda `UnsavedChangesBar`: Kalitlar → AI ishlari (provayder, model va NARX
-bir qatorda) → Chegaralar (ikki raqam) → Jurnal; izohlar bir qatorlik.
+pastda `UnsavedChangesBar`: Kalitlar (har provayder o'z ramkasida, nima
+qila olishi va kalit qayerdan olinishi) → AI ishlari (har ish o'z ramkasida:
+yorliqli provayder, model va NARX bir qatorda, ostida nima bo'lishi izohi) →
+Chegaralar (ikki raqam, har biri NEGA kerakligi bilan) → Jurnal. Izohni olib
+tashlama — foydalanuvchi «yaxshi tushuntirgan joylarni ham olib tashlabsan»
+deb rad etgan; izoh o'z maydoni ostida, uzun umumiy matn emas.
 Faqat O'ZGARGAN maydon yuboriladi — provayder almashganda server narxni
 ko'chiradi, eski narx uni bosib qo'ymasin. Rahbar
 rol chegarasini o'zgartirsa — nazorat jurnali (`note: 'ai_role_limits'`).
