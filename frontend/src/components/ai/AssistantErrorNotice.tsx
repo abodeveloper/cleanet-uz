@@ -11,7 +11,11 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useTranslation } from '@/i18n';
-import type { AskErrorKind, AskErrorView } from '@/modules/ai-assistant/ask-error';
+import {
+  limitMessageKey,
+  type AskErrorKind,
+  type AskErrorView,
+} from '@/modules/ai-assistant/ask-error';
 import { cn } from '@/lib/utils';
 
 const ICON: Record<AskErrorKind, LucideIcon> = {
@@ -46,11 +50,20 @@ export function AssistantErrorNotice({ error, text, onRetry }: Props) {
   const kind = error?.kind ?? 'generic';
   const Icon = ICON[kind];
   // Chegara, kalit va boshqa server xatosida server aniq sababni aytadi.
+  // Chegara — kim qo'ygani bo'yicha aniq xabar (son bilan).
+  const info = error?.limitInfo;
+  const limitKey = info ? limitMessageKey(info) : null;
   const serverText = error ? error.detail : text;
-  const body =
-    (kind === 'limit' || kind === 'ownKey' || kind === 'generic') && serverText
+  const body = limitKey
+    ? t(`assistant.limit.${limitKey}.body` as 'assistant.limit.monthly.body')
+    : (kind === 'limit' || kind === 'ownKey' || kind === 'generic') && serverText
       ? serverText
       : t(`assistant.errors.${kind}.body` as 'assistant.errors.generic.body');
+  const title = limitKey
+    ? t(`assistant.limit.${limitKey}.title` as 'assistant.limit.monthly.title', {
+        limit: info?.limit ?? '',
+      })
+    : t(`assistant.errors.${kind}.title` as 'assistant.errors.generic.title');
 
   return (
     <div className="flex gap-3 rounded-xl border border-border bg-muted/40 px-3.5 py-3">
@@ -66,7 +79,7 @@ export function AssistantErrorNotice({ error, text, onRetry }: Props) {
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-[14px] font-medium leading-snug text-foreground">
-          {t(`assistant.errors.${kind}.title` as 'assistant.errors.generic.title')}
+          {title}
         </p>
         <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">{body}</p>
         {onRetry && (

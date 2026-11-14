@@ -18,20 +18,29 @@ type StreamEvent =
   | { type: 'delta'; text: string }
   | { type: 'reset' }
   | { type: 'result'; data: AskAssistantResponse }
-  | {
+  | ({
       type: 'error';
       status: number;
       message: string | string[];
       code?: string;
-    };
+    } & Record<string, unknown>);
 
 /** Xato chat oynasi o'qiydigan shaklda (`response.data.message`). */
 export class AskStreamError extends Error {
-  response: { status: number; data: { message: string | string[]; code?: string } };
+  response: {
+    status: number;
+    data: { message: string | string[]; code?: string } & Record<string, unknown>;
+  };
 
-  constructor(status: number, message: string | string[], code?: string) {
+  constructor(
+    status: number,
+    message: string | string[],
+    code?: string,
+    /** `code` ga tegishli maydonlar (AI chegarasi: `reason`, `limit` …). */
+    details: Record<string, unknown> = {},
+  ) {
     super(Array.isArray(message) ? message.join(', ') : message);
-    this.response = { status, data: { message, code } };
+    this.response = { status, data: { ...details, message, code } };
   }
 }
 
@@ -107,14 +116,14 @@ export async function askAssistantStream(
     // Oqim boshlanmagan xato (huquq, sessiya, cheklov) — oddiy JSON javob.
     if (!res.ok || !res.body) {
       if (res.status === 401 && token) useAuthStore.getState().logout();
-      const body = (await res.json().catch(() => null)) as {
-        message?: string | string[];
-        code?: string;
-      } | null;
+      const body = (await res.json().catch(() => null)) as
+        | ({ message?: string | string[]; code?: string } & Record<string, unknown>)
+        | null;
       throw new AskStreamError(
         res.status,
         body?.message ?? `So‘rov bajarilmadi (${res.status}).`,
         body?.code,
+        body ?? {},
       );
     }
 
@@ -149,7 +158,8 @@ export async function askAssistantStream(
         } else if (ev.type === 'result') {
           return ev.data;
         } else if (ev.type === 'error') {
-          throw new AskStreamError(ev.status, ev.message, ev.code);
+          const { type: _t, status, message, code, ...details } = ev;
+          throw new AskStreamError(status, message, code, details);
         }
       }
     }

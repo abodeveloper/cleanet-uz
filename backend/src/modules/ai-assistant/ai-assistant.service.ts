@@ -45,7 +45,7 @@ import {
 } from './tools/assistant-nav-links';
 
 import { ROLE_LABELS } from './tools/role-labels';
-import { runToolLoop } from './tools/assistant-tool-loop';
+import { ToolLoopAbortedError, runToolLoop } from './tools/assistant-tool-loop';
 import { isGuideOnlyQuestion } from './tools/assistant-guide-question';
 import { toolSpecsForRole } from './tools/assistant-tool-schemas';
 import { businessDateOf } from './tools/assistant-period';
@@ -104,6 +104,8 @@ type AnswerContext = {
   progress: AssistantProgress;
   answerStream: AssistantAnswerStream | undefined;
   askStarted: number;
+  /** Foydalanuvchi «To'xtatish» ni bosdi yoki sahifani yopdi. */
+  signal?: AbortSignal;
 };
 
 type AnswerOutcome = {
@@ -143,8 +145,11 @@ export class AiAssistantService {
     user: AuthUser,
     progress: AssistantProgress = NO_PROGRESS,
     answerStream?: AssistantAnswerStream,
+    signal?: AbortSignal,
   ) {
-    return withLlmMeter(() => this.answer(dto, user, progress, answerStream));
+    return withLlmMeter(() =>
+      this.answer(dto, user, progress, answerStream, signal),
+    );
   }
 
   private async answer(
@@ -152,6 +157,7 @@ export class AiAssistantService {
     user: AuthUser,
     progress: AssistantProgress,
     answerStream: AssistantAnswerStream | undefined,
+    signal?: AbortSignal,
   ) {
     const askStarted = Date.now();
     const config = await this.companyAi.resolveLlmConfig(user.companyId);
@@ -255,6 +261,7 @@ export class AiAssistantService {
       progress,
       answerStream,
       askStarted,
+      signal,
     };
 
     const started = Date.now();
@@ -271,6 +278,7 @@ export class AiAssistantService {
         } catch (err) {
           const reason = llmFailureReason(err);
           if (reason === 'auth' || reason === 'quota') throw err;
+          if (err instanceof ToolLoopAbortedError) throw err;
           this.logger.warn(
             `Tool rejimi yiqildi — reja yo'liga: ${err instanceof Error ? err.message : err}`,
           );
@@ -278,6 +286,9 @@ export class AiAssistantService {
         }
       }
       outcome ??= await this.answerWithPlan(ctx, wantsAction);
+      // To'xtatilgan javob SAVOL sanalmaydi (xodim javob olmadi) — sarf esa
+      // pastdagi `recordSide` bilan oylik hisobga yoziladi.
+      if (signal?.aborted) throw new ToolLoopAbortedError();
       const { answer, suggestions } = splitSuggestions(outcome.text);
 
       const dataToolNames = outcome.toolResults
@@ -466,6 +477,7 @@ export class AiAssistantService {
       maxRounds: guideOnly ? 0 : TOOL_MAX_ROUNDS,
       maxCalls: TOOL_MAX_CALLS,
       deadline: ctx.askStarted + TOOL_BUDGET_MS,
+      signal: ctx.signal,
     });
 
     return {

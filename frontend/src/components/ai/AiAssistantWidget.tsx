@@ -10,6 +10,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowDown,
   Bot,
+  Gauge,
   Check,
   CircleHelp,
   History,
@@ -39,7 +40,13 @@ import { AssistantChartView } from "./AssistantChartView";
 import { AssistantStreamingText } from "./AssistantStreamingText";
 import { AssistantErrorNotice } from "./AssistantErrorNotice";
 import { AssistantRunMeta } from "./AssistantRunMeta";
-import { classifyAskError } from "@/modules/ai-assistant/ask-error";
+import {
+  classifyAskError,
+  limitMessageKey,
+  quotaHint,
+  type AskLimitInfo,
+} from "@/modules/ai-assistant/ask-error";
+import { useAssistantQuota } from "@/modules/ai-assistant/use-assistant-quota";
 import { useAssistantVoice } from "@/modules/ai-assistant/use-assistant-voice";
 import {
   useCompanyPermissions,
@@ -181,6 +188,19 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
     [threads],
   );
   const { loadThread } = useAssistantThreadSync(open && threadReady);
+  const { quota, refresh: refreshQuota } = useAssistantQuota(open);
+  const hint = quota ? quotaHint(quota) : null;
+  /** Tugagan — yuborishdan OLDIN aytiladi (server baribir rad etardi). */
+  const blockInfo: AskLimitInfo | null =
+    quota?.block != null
+      ? {
+          reason: quota.block,
+          limit: quota.dailyLimit,
+          used: quota.usedToday,
+          scope: quota.scope,
+          isOwner: quota.isOwner,
+        }
+      : null;
   const [openingId, setOpeningId] = useState<string | null>(null);
   const renameThread = useAssistantUiStore((s) => s.renameThread);
   const restoreThread = useAssistantUiStore((s) => s.restoreThread);
@@ -477,6 +497,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
         status: anyErr?.response?.status,
         code: anyErr?.response?.data?.code,
         message: errorText,
+        details: anyErr?.response?.data as Record<string, unknown> | undefined,
       });
       if (view === "stopped") {
         // Ko'rsatilgan qism saqlanadi (ChatGPT kabi); hech narsa kelmagan
@@ -493,6 +514,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
         });
       }
     } finally {
+      refreshQuota();
       stopRef.current = null;
       setAsking(false);
       setStages([]);
@@ -736,7 +758,8 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
                     index === messages.length - 1 &&
                     m.retryText &&
                     m.error?.retryable &&
-                    !asking
+                    !asking &&
+                    !blockInfo
                       ? () => retry(m)
                       : undefined
                   }
@@ -797,7 +820,8 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
                       <AssistantMessageFooter
                         message={m}
                         isLast={index === messages.length - 1}
-                        busy={asking}
+                        // Chegara tugagan — savol yuboradigan tugmalar ham o'chiq.
+                        busy={asking || !!blockInfo}
                         onAsk={(q) => void send(q)}
                         onRegenerate={
                           index === messages.length - 1 &&
@@ -812,7 +836,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
               ) : (
                 <AssistantUserMessage
                   text={m.text}
-                  busy={asking}
+                  busy={asking || !!blockInfo}
                   onEdit={(text) => editQuestion(m, text)}
                 />
               )}
@@ -903,7 +927,37 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
     </div>
   );
 
+  // Chegara: tugagan bo'lsa — sababi, oxiriga yaqin — «qoldi».
+  const quotaLine = blockInfo ? (
+    <p className="flex items-start gap-1.5 bg-card px-4 pt-2 text-[12px] leading-snug text-amber-700 dark:text-amber-400">
+      <Gauge className="mt-px size-3.5 shrink-0" />
+      <span>
+        <span className="font-medium">
+          {t(
+            `assistant.limit.${limitMessageKey(blockInfo)}.title` as "assistant.limit.monthly.title",
+            { limit: blockInfo.limit ?? "" },
+          )}
+        </span>
+        {" · "}
+        {t(
+          `assistant.limit.${limitMessageKey(blockInfo)}.body` as "assistant.limit.monthly.body",
+        )}
+      </span>
+    </p>
+  ) : hint ? (
+    <p
+      className={cn(
+        "bg-card px-4 pt-2 text-center text-[12px]",
+        hint.low ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground",
+      )}
+    >
+      {t("assistant.quota.left", { n: hint.left })}
+    </p>
+  ) : null;
+
   const chatComposer = (
+    <>
+    {quotaLine}
     <AssistantDictationComposer
       inputRef={inputRef}
       value={input}
@@ -912,6 +966,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
       asking={asking}
       onStop={() => stopRef.current?.abort()}
       embedded={isPage}
+      blocked={!!blockInfo}
       phase={voice.phase}
       elapsedMs={voice.elapsedMs}
       levels={voice.levels}
@@ -921,6 +976,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
       minHeight={COMPOSER_MIN_HEIGHT}
       maxHeight={COMPOSER_MAX_HEIGHT}
     />
+    </>
   );
 
   const helpPanel = (

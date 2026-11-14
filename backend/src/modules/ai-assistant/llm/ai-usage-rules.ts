@@ -113,6 +113,27 @@ export function personDailyLimit(
   return ceiling == null ? own : Math.min(own, ceiling);
 }
 
+/**
+ * Kunlik chegarani KIM qo'ygan: `role` — rahbar lavozim bo'yicha (u
+ * oshira oladi), `platform` — Cleanet tarifidagi bir kishiga maksimum
+ * (rahbar oshira olmaydi). Xabar shunga qarab «rahbaringizga ayting» yoki
+ * «Cleanet bilan bog'laning» deydi.
+ */
+export function personDailyScope(
+  role: string,
+  roleLimits: Record<AiLimitedRole, number>,
+  platformDailyUser: number,
+): 'role' | 'platform' | null {
+  const limit = personDailyLimit(role, roleLimits, platformDailyUser);
+  if (limit == null) return null;
+  if (!isAiLimitedRole(role)) return 'platform';
+  const own = roleLimits[role];
+  return own <= 0 ||
+    own <= (platformDailyUser > 0 ? platformDailyUser : Infinity)
+    ? 'role'
+    : 'platform';
+}
+
 export type AiUsageSnapshot = {
   /** Shu odamning bugungi savollari. */
   userToday: number;

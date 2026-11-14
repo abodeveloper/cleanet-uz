@@ -28,6 +28,8 @@ type Props = {
    * chiziq tor ustunda oxirgi xabarni kesib o'tgandek ko'rinardi.
    */
   embedded?: boolean;
+  /** Savol berib bo'lmaydi (chegara tugagan) — sababi ustida yozilgan. */
+  blocked?: boolean;
 };
 
 function VoiceWaveform({ levels }: { levels: number[] }) {
@@ -65,6 +67,7 @@ export function AssistantDictationComposer({
   asking,
   onStop,
   embedded = false,
+  blocked = false,
   phase,
   elapsedMs,
   levels,
@@ -84,7 +87,7 @@ export function AssistantDictationComposer({
 
   const submit = (e?: FormEvent) => {
     e?.preventDefault();
-    if (voiceBusy || asking || !hasText) return;
+    if (voiceBusy || asking || !hasText || blocked) return;
     onSend();
   };
 
@@ -202,7 +205,7 @@ export function AssistantDictationComposer({
             ) : showSend ? (
               <button
                 type="submit"
-                disabled={!hasText || asking}
+                disabled={!hasText || asking || blocked}
                 className={cn(
                   "mb-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl",
                   "bg-primary text-primary-foreground shadow-sm",

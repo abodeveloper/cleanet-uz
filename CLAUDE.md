@@ -195,6 +195,19 @@ va DeepInfra (`prompt_tokens_details.cached_tokens`) — super admin kiritgan
 bo'lsa oddiy kirish narxida (sarf kam ko'rinmaydi). Bu bizning 15 daqiqalik
 JAVOB keshi emas — u modelga bormaydi va bepul. Rahbar
 rol chegarasini o'zgartirsa — nazorat jurnali (`note: 'ai_role_limits'`).
+**Xodim o'z chegarasini KO'RADI** (`AiUsageService.quota` — tekshiruv ham,
+ekran ham SHU bitta hisobdan; `GET /ai/assistant/usage/me`). Chatda
+oxiriga yaqin (oxirgi 20% yoki 3 ta) — «Bugun yana N ta savol qoldi»,
+tugaganda — sababi yozish maydoni ustida va yuborish, ↻, tahrir o'chiq.
+`AI_LIMIT` javobida `reason`, `limit`, `used`, `scope`, `isOwner`
+(`personDailyScope`: `role` — rahbar qo'ygan, «rahbaringizga ayting»;
+`platform` — tarif, xodimga «ertaga», rahbarga «Cleanet bilan
+bog'laning»); matn ekranda to'rt tilda (`assistant.limit.*`,
+`limitMessageKey`). Oqim xatosi ham bu maydonlarni o'tkazadi.
+**«To'xtatish» serverda ham to'xtatadi** (`ask/stream` → `res.on('close')`
+→ `runToolLoop` `signal`): keyingi model qadami ochilmaydi va savol
+SANALMAYDI (`recordSide`, pul — oylik hisobga). Ilgari javob oxirigacha
+tayyorlanib, savol ham sanalardi.
 **Korxonaga ALOHIDA** (`CompanyAiCard`, bitta `OverrideRow` naqshi): oylik
 summa (`companies.ai_monthly_usd`) va bir kishiga kunlik maksimum
 (`companies.ai_daily_user_limit`, `CompanyAiControl.dailyUser` →

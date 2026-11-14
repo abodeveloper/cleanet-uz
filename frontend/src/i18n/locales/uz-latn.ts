@@ -13756,6 +13756,17 @@ export const uzLatn = {
     renamePlaceholder: 'Masalan: Noyabr tushumi',
     deleteTitle: 'Suhbatni o‘chirasizmi?',
     deleteBody: '«{{title}}» suhbati ro‘yxatdan o‘chiriladi. O‘chirgandan keyin pastda chiqadigan «Qaytarish» bilan tiklash mumkin.',
+    quota: {
+      left: 'Bugun yana {{n}} ta savol qoldi',
+      today: 'Bugungi chegara: {{limit}} ta savol · {{used}} tasi ishlatildi',
+    },
+    limit: {
+      roleOff: { title: 'Lavozimingiz uchun AI yoqilmagan', body: 'Rahbaringiz bu lavozimga AI yordamchini ochmagan. Kerak bo‘lsa — unga ayting.' },
+      dailyRole: { title: 'Bugungi {{limit}} ta savol tugadi', body: 'Bu — rahbaringiz lavozimingiz uchun belgilagan kunlik chegara. Ertaga yana so‘rashingiz mumkin; ko‘proq kerak bo‘lsa — rahbaringizga ayting.' },
+      dailyPlatform: { title: 'Bugungi {{limit}} ta savol tugadi', body: 'Bu — tarif bo‘yicha bir kishiga kunlik chegara. Ertaga yana so‘rashingiz mumkin.' },
+      dailyOwner: { title: 'Bugungi {{limit}} ta savol tugadi', body: 'Bu — Cleanet tarifidagi bir kishiga kunlik chegara. Ertaga yana so‘rashingiz mumkin; oshirish kerak bo‘lsa — Cleanet bilan bog‘laning.' },
+      monthly: { title: 'Korxonaning shu oylik AI hisobi tugadi', body: 'Keyingi oyning 1-sanasidan yana ishlaydi. Rahbaringiz bundan xabardor — ertaroq kerak bo‘lsa, unga ayting.' },
+    },
     newChat: 'Yangi suhbat',
     history: 'Suhbatlar',
     historyOpen: 'Eski suhbatlarni ko‘rish',

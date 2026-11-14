@@ -13683,6 +13683,17 @@ export const en: TranslationSchema = {
     renamePlaceholder: 'For example: November revenue',
     deleteTitle: 'Delete this chat?',
     deleteBody: 'The chat «{{title}}» will be removed from the list. Right after deleting, you can bring it back with «Undo» at the bottom.',
+    quota: {
+      left: '{{n}} questions left today',
+      today: 'Daily limit: {{limit}} questions · {{used}} used',
+    },
+    limit: {
+      roleOff: { title: 'AI isn\'t enabled for your role', body: 'Your manager hasn\'t turned on the AI assistant for your role. Ask them if you need it.' },
+      dailyRole: { title: 'Today\'s {{limit}} questions are used up', body: 'This is the daily limit your manager set for your role. You can ask again tomorrow; need more — ask your manager.' },
+      dailyPlatform: { title: 'Today\'s {{limit}} questions are used up', body: 'This is the plan\'s daily limit per person. You can ask again tomorrow.' },
+      dailyOwner: { title: 'Today\'s {{limit}} questions are used up', body: 'This is the Cleanet plan\'s daily limit per person. You can ask again tomorrow; to raise it, contact Cleanet.' },
+      monthly: { title: 'The company\'s monthly AI budget is used up', body: 'It works again from the 1st of next month. Your manager already knows — tell them if you need it sooner.' },
+    },
     newChat: 'New chat',
     history: 'Chats',
     historyOpen: 'View previous chats',

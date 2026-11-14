@@ -25,6 +25,8 @@ import {
   aiBudgetShare,
   aiLimitBlock,
   personDailyLimit,
+  personDailyScope,
+  type AiLimitBlock,
   type AiLimits,
 } from './ai-usage-rules';
 import type { AiTask } from './ai-tasks';
@@ -53,6 +55,18 @@ const OWN_KEY_FAILURE_TEXT: Record<
 
 /** Sarf qaysi kalitdan: Cleanet (`platform`) yoki korxonaning o'zi (`own`). */
 export type AiKeySource = LlmConfig['keySource'];
+
+/** Xodimning bugungi AI holati (`GET /ai/assistant/usage/me`). */
+export type AiQuotaView = {
+  enabled: boolean;
+  usedToday: number;
+  /** `null` — cheklanmagan, 0 — lavozimga AI yo'q. */
+  dailyLimit: number | null;
+  scope: 'role' | 'platform' | null;
+  /** Hozir savol berib bo'lmaydi — sababi. */
+  block: AiLimitBlock | null;
+  isOwner: boolean;
+};
 
 export type AiUsageRow = {
   companyId: string;
@@ -133,18 +147,27 @@ export class AiUsageService {
     ).monthlyCompanyUsd;
   }
 
-  async assertWithinLimits(user: AuthUser): Promise<void> {
-    if (user.role === UserRole.SUPER_ADMIN || !user.companyId) return;
+  /**
+   * Xodimning AI holati — chegara tekshiruvi ham, ekrandagi «Bugun 3 / 15»
+   * ham SHU bitta hisobdan (ikkalasi bir-biriga zid gapirmasin).
+   */
+  async quota(user: AuthUser): Promise<AiQuotaView> {
+    if (user.role === UserRole.SUPER_ADMIN || !user.companyId) {
+      return {
+        enabled: true,
+        usedToday: 0,
+        dailyLimit: null,
+        scope: null,
+        block: null,
+        isOwner: false,
+      };
+    }
     const [{ limits }, control] = await Promise.all([
       this.platform.getAiLimits(),
       this.companyAi.control(user.companyId),
     ]);
-    if (!control.enabled) {
-      throw new AiDisabledException();
-    }
     const today = businessDateKey(new Date());
     const monthStart = `${today.slice(0, 7)}-01`;
-
     const [row] = await this.repo.query<
       Array<{
         user_today: number;
@@ -158,25 +181,48 @@ export class AiUsageService {
        WHERE d.company_id = $1 AND d.day >= $4`,
       [user.companyId, this.userId(user), today, monthStart],
     );
+    const ceiling = this.dailyUserFor(limits, control);
+    const dailyLimit = personDailyLimit(user.role, control.roleLimits, ceiling);
+    const usedToday = Number(row?.user_today ?? 0);
+    const isOwner = user.role === UserRole.COMPANY_ADMIN;
+    const block = control.enabled
+      ? aiLimitBlock(
+          {
+            isOwner,
+            personDaily: dailyLimit,
+            monthlyUsd: this.monthlyUsdFor(limits, control),
+          },
+          {
+            userToday: usedToday,
+            companyMonthUsd: Number(row?.company_month_usd ?? 0),
+          },
+        )
+      : null;
+    return {
+      enabled: control.enabled,
+      usedToday,
+      dailyLimit,
+      scope: personDailyScope(user.role, control.roleLimits, ceiling),
+      block,
+      isOwner,
+    };
+  }
 
-    const block = aiLimitBlock(
-      {
-        isOwner: user.role === UserRole.COMPANY_ADMIN,
-        personDaily: personDailyLimit(
-          user.role,
-          control.roleLimits,
-          this.dailyUserFor(limits, control),
-        ),
-        monthlyUsd: this.monthlyUsdFor(limits, control),
-      },
-      {
-        userToday: Number(row?.user_today ?? 0),
-        companyMonthUsd: Number(row?.company_month_usd ?? 0),
-      },
-    );
-    if (block) {
+  async assertWithinLimits(user: AuthUser): Promise<void> {
+    const q = await this.quota(user);
+    if (!q.enabled) throw new AiDisabledException();
+    if (q.block) {
       throw new HttpException(
-        { message: AI_LIMIT_MESSAGES[block], code: 'AI_LIMIT', reason: block },
+        {
+          message: AI_LIMIT_MESSAGES[q.block],
+          code: 'AI_LIMIT',
+          reason: q.block,
+          // Ekran aniq aytsin: nechta, kim qo'ygan, kimga murojaat.
+          limit: q.dailyLimit,
+          used: q.usedToday,
+          scope: q.scope,
+          isOwner: q.isOwner,
+        },
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }

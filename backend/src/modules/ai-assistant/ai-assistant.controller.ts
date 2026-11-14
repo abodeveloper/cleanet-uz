@@ -97,6 +97,12 @@ export class AiAssistantController {
       if (res.writableEnded || res.destroyed) return;
       res.write(`data: ${JSON.stringify(event)}\n\n`);
     };
+    // «To'xtatish» / sahifa yopildi — keyingi model qadami ochilmaydi va
+    // savol sanalmaydi (ilgari javob oxirigacha tayyorlanib, pul ketardi).
+    const stop = new AbortController();
+    res.on('close', () => {
+      if (!res.writableEnded) stop.abort();
+    });
 
     try {
       const result = await this.assistant.ask(
@@ -107,6 +113,7 @@ export class AiAssistantController {
           onText: (text) => send({ type: 'delta', text }),
           onReset: () => send({ type: 'reset' }),
         },
+        stop.signal,
       );
       send({ type: 'result', data: result });
     } catch (err) {
@@ -128,10 +135,18 @@ export class AiAssistantController {
         typeof body === 'object' && body !== null
           ? (body as { message?: string | string[]; code?: string })
           : {};
+      // `code` ga tegishli maydonlar (AI chegarasi: `reason`, `limit`, `used`,
+      // `scope`) ham o'tadi — ekran aniq sababni aytadi.
+      const {
+        message: _m,
+        statusCode: _s,
+        error: _e,
+        ...extra
+      } = obj as Record<string, unknown>;
       return {
         status: err.getStatus(),
         message: obj.message ?? (typeof body === 'string' ? body : err.message),
-        ...(obj.code ? { code: obj.code } : {}),
+        ...(obj.code ? extra : {}),
       };
     }
     this.logger.error(
@@ -215,6 +230,14 @@ export class AiAssistantController {
   @ApiOperation({ summary: 'AI savollar jurnali (super admin)' })
   logs(@Query() query: AiAssistantLogsQueryDto) {
     return this.assistant.findLogs(query);
+  }
+
+  /** Xodimning o'z bugungi AI holati — «Bugun 3 / 15 savol». */
+  @Get('usage/me')
+  @Roles(...ASSISTANT_ROLES)
+  @ApiOperation({ summary: 'Mening bugungi AI savollarim va chegaram' })
+  myUsage(@CurrentUser() user: AuthUser) {
+    return this.usage.quota(user);
   }
 
   /** Rahbar: o‘z korxonasining shu oydagi sarfi (ulush va savollar, $ yo‘q). */

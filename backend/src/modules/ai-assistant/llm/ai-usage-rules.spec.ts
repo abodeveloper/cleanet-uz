@@ -6,6 +6,7 @@ import {
   personDailyLimit,
   resolveAiRoleLimits,
   sanitizeAiRoleLimits,
+  personDailyScope,
 } from './ai-usage-rules';
 import {
   type LlmPriceSettings,
@@ -343,5 +344,26 @@ describe('token hisoblagichi', () => {
   it('hisoblagichsiz — jim', () => {
     recordLlmUsage({ inputTokens: 1, outputTokens: 1 });
     expect(currentLlmUsage()).toBeNull();
+  });
+});
+
+describe('kunlik chegarani kim qo‘ygan (xabar shunga qarab)', () => {
+  const roles = resolveAiRoleLimits({ operator: 15, manager: 50 });
+  it('lavozim chegarasi tarifdan kichik — rahbar qo‘ygan (rahbar oshira oladi)', () => {
+    expect(personDailyScope(UserRole.OPERATOR, roles, 30)).toBe('role');
+  });
+  it('lavozim chegarasi tarifdan katta — tarif ushlaydi (Cleanet)', () => {
+    expect(personDailyScope(UserRole.MANAGER, roles, 30)).toBe('platform');
+  });
+  it('rahbarda — faqat tarif; tarif cheklanmagan bo‘lsa — yo‘q', () => {
+    expect(personDailyScope(UserRole.COMPANY_ADMIN, roles, 30)).toBe(
+      'platform',
+    );
+    expect(personDailyScope(UserRole.COMPANY_ADMIN, roles, 0)).toBeNull();
+  });
+  it('lavozimga AI o‘chirilgan — rahbar qarori', () => {
+    expect(
+      personDailyScope(UserRole.DRIVER, resolveAiRoleLimits({ driver: 0 }), 30),
+    ).toBe('role');
   });
 });
