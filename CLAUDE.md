@@ -4685,7 +4685,15 @@ ro'yxatida. Salomlashuv — ism bilan («Assalomu alaykum, Ali Valiyev!»,
 (korxona/AI/baza matnidagi `'` → `‘`). «Ishlarimiz» menyuda emas,
 «Narxlar» ostida. «So'rovingiz yuborildi» («qabul qilindi» — rost emas).
 AI ishlamasa «Hozir javob bera olmadim» (`aiUnavailable`), «Tushunmadim»
-faqat AI o'chiq korxonada. Guard: `telegram-customer-copy.spec.ts`
+faqat AI o'chiq korxonada.
+**Buyurtma oqimi — BITTA panel** (`OrderDraft.panelId`, `showPanel`):
+tugmali qadam (tur, xizmatlar, vaqt, xarita tanlovi) o'sha xabarni JOYIDA
+tahrirlaydi; mijoz yozgan/joy yuborgan qadamda va pastki klaviatura kerak
+bo'lganda (joylashuv tugmasi faqat u yerda ishlaydi — raqam, ism,
+joylashuv, izoh) eski panel O'CHIRILIB pastda yangisi chiqadi. Yuborish,
+«Bekor qilish» (inline ham, pastki ham — `dropFlowPanel`) panelni olib
+tashlaydi. Ilgari har qadam yangi xabar edi (chatda 7–8 ta). Yangi qadam
+yozsang `sendMessage` emas, `showPanel`. Guard: `order-flow-panel.spec.ts`. Guard: `telegram-customer-copy.spec.ts`
 («vazmin ko'rinish»). Quyidagi qoida endi STATUS BILDIRISHNOMALARIGA:
 
 **Mijoz xabarlari dizayni — sarlavhada BITTA emoji, faktlar KARTADA.**

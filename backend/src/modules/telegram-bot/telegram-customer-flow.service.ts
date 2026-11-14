@@ -97,6 +97,12 @@ type OrderDraft = {
   geocodeHits: TelegramGeocodeOption[] | null;
   when: BotRequestWhen | null;
   comment: string | null;
+  /**
+   * Oqimning BITTA bot xabari («panel»): tugmali qadamlar uni JOYIDA
+   * tahrirlaydi, yozish qadamida eskisi o'chirilib pastda yangisi chiqadi.
+   * Ilgari har qadam yangi xabar edi — chatda 7–8 ta xabar to'planardi.
+   */
+  panelId?: number | null;
 };
 
 /**
@@ -290,10 +296,13 @@ export class TelegramCustomerFlowService {
     };
 
     if (!ctx.customer) {
-      await this.saveDraft(chatId, FLOW.ORDER_CONTACT, draft);
-      await this.api.sendMessage(chatId, CUSTOMER_COPY.orderAskContact(), {
-        replyMarkup: contactOnlyKeyboard(),
-      });
+      await this.showPanel(
+        chatId,
+        draft,
+        FLOW.ORDER_CONTACT,
+        CUSTOMER_COPY.orderAskContact(),
+        contactOnlyKeyboard(),
+      );
       return;
     }
     if (
@@ -453,7 +462,7 @@ export class TelegramCustomerFlowService {
       case FLOW.ORDER_NAME: {
         const name = text.replace(/\s+/g, ' ').trim();
         if (name.length < 2 || name.length > 60 || name.startsWith('/')) {
-          await this.api.sendMessage(chatId, CUSTOMER_COPY.orderAskName(null));
+          await this.askName(chatId, draft, null);
           return true;
         }
         draft.name = name;
@@ -490,10 +499,12 @@ export class TelegramCustomerFlowService {
           return true;
         }
         if (state === FLOW.ORDER_GEO_PICK) {
-          await this.api.sendMessage(
+          await this.showPanel(
             chatId,
+            draft,
+            FLOW.ORDER_GEO_PICK,
             CUSTOMER_COPY.orderAskGeocodePick(draft.addressText ?? '—'),
-            { replyMarkup: this.geocodePickKeyboard(draft.geocodeHits ?? []) },
+            this.geocodePickKeyboard(draft.geocodeHits ?? []),
           );
           return true;
         }
@@ -523,6 +534,8 @@ export class TelegramCustomerFlowService {
     const session = await this.sessions.get(chatId);
     const draft = session?.payload as OrderDraft | null;
     if (data === 'ord:x') {
+      // Bekor qilingan oqimning paneli chatda qolmasin.
+      if (messageId) await this.api.deleteMessage(chatId, messageId);
       await this.sessions.clear(chatId);
       await this.api.sendMessage(chatId, CUSTOMER_COPY.cancelled(), {
         replyMarkup: await mainKeyboard(),
@@ -541,7 +554,7 @@ export class TelegramCustomerFlowService {
         data === 'ord:m:on_site'
           ? OrderFulfillmentMode.ON_SITE
           : OrderFulfillmentMode.WORKSHOP;
-      await this.askServices(chatId, draft);
+      await this.askServices(chatId, draft, messageId ?? null);
       return;
     }
     if (data.startsWith('ord:s:') && session.state === FLOW.ORDER_SERVICES) {
@@ -549,17 +562,16 @@ export class TelegramCustomerFlowService {
       draft.serviceIds = draft.serviceIds.includes(id)
         ? draft.serviceIds.filter((x) => x !== id)
         : [...draft.serviceIds, id];
-      await this.saveDraft(chatId, FLOW.ORDER_SERVICES, draft);
-      if (messageId) {
-        // Matn ham yangilanadi: «Tanlandi: N ta» eskirib qolmasin.
-        const services = await this.servicesFor(draft.companyId, draft.mode);
-        await this.api.editMessageText(
-          chatId,
-          messageId,
-          CUSTOMER_COPY.orderAskServices(draft.serviceIds.length),
-          this.servicesKeyboard(services, draft.serviceIds),
-        );
-      }
+      // Matn ham yangilanadi: «Tanlandi: N ta» eskirib qolmasin.
+      const services = await this.servicesFor(draft.companyId, draft.mode);
+      await this.showPanel(
+        chatId,
+        draft,
+        FLOW.ORDER_SERVICES,
+        CUSTOMER_COPY.orderAskServices(draft.serviceIds.length),
+        this.servicesKeyboard(services, draft.serviceIds),
+        messageId ?? null,
+      );
       return;
     }
     if (data === 'ord:sn' && session.state === FLOW.ORDER_SERVICES) {
@@ -573,17 +585,24 @@ export class TelegramCustomerFlowService {
       )
         ? (when as BotRequestWhen)
         : 'agree';
-      await this.saveDraft(chatId, FLOW.ORDER_COMMENT, draft);
-      await this.api.sendMessage(chatId, CUSTOMER_COPY.orderAskComment(), {
-        replyMarkup: flowTextKeyboard(),
-      });
+      // Izoh — matn kutiladi va «O'tkazish» pastki klaviaturada: yangi panel.
+      await this.showPanel(
+        chatId,
+        draft,
+        FLOW.ORDER_COMMENT,
+        CUSTOMER_COPY.orderAskComment(),
+        flowTextKeyboard(),
+      );
       return;
     }
     if (session.state === FLOW.ORDER_GEO_PICK && data.startsWith('ord:g:')) {
-      await this.onGeocodePick(chatId, draft, data);
+      await this.onGeocodePick(chatId, draft, data, messageId ?? null);
       return;
     }
     if (data === 'ord:ok' && session.state === FLOW.ORDER_CONFIRM) {
+      // Natija oddiy xabar (asosiy menyu bilan) — panel o'z ishini qildi.
+      if (messageId) draft.panelId = messageId;
+      await this.dropPanel(chatId, draft);
       await this.submit(chatId, draft, mainKeyboard);
     }
   }
@@ -605,16 +624,22 @@ export class TelegramCustomerFlowService {
     }
     if (hits.length === 0) {
       draft.geocodeHits = null;
-      await this.api.sendMessage(chatId, CUSTOMER_COPY.orderGeocodeNotFound());
-      await this.askWhen(chatId, draft);
+      // Izoh keyingi qadamning o'zida — alohida xabar emas.
+      await this.askWhen(
+        chatId,
+        draft,
+        null,
+        CUSTOMER_COPY.orderGeocodeNotFound(),
+      );
       return;
     }
     draft.geocodeHits = hits;
-    await this.saveDraft(chatId, FLOW.ORDER_GEO_PICK, draft);
-    await this.api.sendMessage(
+    await this.showPanel(
       chatId,
+      draft,
+      FLOW.ORDER_GEO_PICK,
       CUSTOMER_COPY.orderAskGeocodePick(addressText),
-      { replyMarkup: this.geocodePickKeyboard(hits) },
+      this.geocodePickKeyboard(hits),
     );
   }
 
@@ -643,27 +668,31 @@ export class TelegramCustomerFlowService {
     chatId: string,
     draft: OrderDraft,
     data: string,
+    editId: number | null,
   ): Promise<void> {
     if (data === 'ord:g:skip') {
       draft.location = null;
       draft.geocodeHits = null;
-      await this.askWhen(chatId, draft);
+      await this.askWhen(chatId, draft, editId);
       return;
     }
     const idx = Number(data.slice('ord:g:'.length));
     const hit = draft.geocodeHits?.[idx];
     if (!hit) {
-      await this.api.sendMessage(
+      await this.showPanel(
         chatId,
+        draft,
+        FLOW.ORDER_GEO_PICK,
         CUSTOMER_COPY.orderAskGeocodePick(draft.addressText ?? '—'),
-        { replyMarkup: this.geocodePickKeyboard(draft.geocodeHits ?? []) },
+        this.geocodePickKeyboard(draft.geocodeHits ?? []),
+        editId,
       );
       return;
     }
     draft.location = { lat: hit.lat, lng: hit.lng };
     draft.addressText = hit.label;
     draft.geocodeHits = null;
-    await this.askWhen(chatId, draft);
+    await this.askWhen(chatId, draft, editId);
   }
 
   private async onContact(
@@ -675,16 +704,24 @@ export class TelegramCustomerFlowService {
     // Faqat O'Z kontakti: yozilgan yoki boshqa odamning ulashilgan raqami
     // bilan begona mijoz nomidan buyurtma ochib bo'lmasin.
     if (!contact || !message.from || contact.user_id !== message.from.id) {
-      await this.api.sendMessage(chatId, CUSTOMER_COPY.orderContactNotOwn(), {
-        replyMarkup: contactOnlyKeyboard(),
-      });
+      await this.showPanel(
+        chatId,
+        draft,
+        FLOW.ORDER_CONTACT,
+        CUSTOMER_COPY.orderContactNotOwn(),
+        contactOnlyKeyboard(),
+      );
       return true;
     }
     const phone = normalizeUzPhone(contact.phone_number);
     if (!phone) {
-      await this.api.sendMessage(chatId, CUSTOMER_COPY.phoneInvalid(), {
-        replyMarkup: contactOnlyKeyboard(),
-      });
+      await this.showPanel(
+        chatId,
+        draft,
+        FLOW.ORDER_CONTACT,
+        CUSTOMER_COPY.phoneInvalid(),
+        contactOnlyKeyboard(),
+      );
       return true;
     }
     draft.phone = phone;
@@ -725,9 +762,12 @@ export class TelegramCustomerFlowService {
     draft: OrderDraft,
     suggestion: string | null,
   ): Promise<void> {
-    await this.saveDraft(chatId, FLOW.ORDER_NAME, draft);
-    await this.api.sendMessage(chatId, CUSTOMER_COPY.orderAskName(suggestion), {
-      replyMarkup: {
+    await this.showPanel(
+      chatId,
+      draft,
+      FLOW.ORDER_NAME,
+      CUSTOMER_COPY.orderAskName(suggestion),
+      {
         keyboard: [
           ...(suggestion ? [[{ text: suggestion }]] : []),
           [{ text: cbtn('CANCEL') }],
@@ -735,7 +775,7 @@ export class TelegramCustomerFlowService {
         resize_keyboard: true,
         one_time_keyboard: true,
       },
-    });
+    );
   }
 
   private async askMode(chatId: string, draft: OrderDraft): Promise<void> {
@@ -743,9 +783,12 @@ export class TelegramCustomerFlowService {
     const workshop = services.some(offersWorkshop);
     const onSite = services.some(offersOnSite);
     if (workshop && onSite) {
-      await this.saveDraft(chatId, FLOW.ORDER_MODE, draft);
-      await this.api.sendMessage(chatId, CUSTOMER_COPY.orderAskMode(), {
-        replyMarkup: this.api.inlineKeyboard([
+      await this.showPanel(
+        chatId,
+        draft,
+        FLOW.ORDER_MODE,
+        CUSTOMER_COPY.orderAskMode(),
+        this.api.inlineKeyboard([
           [
             {
               text: CUSTOMER_COPY.modeWorkshop(),
@@ -758,13 +801,15 @@ export class TelegramCustomerFlowService {
               callback_data: 'ord:m:on_site',
             },
           ],
-          [{
-            text: CUSTOMER_COPY.cancelBtn(),
-            callback_data: 'ord:x',
-            style: 'danger',
-          }],
+          [
+            {
+              text: CUSTOMER_COPY.cancelBtn(),
+              callback_data: 'ord:x',
+              style: 'danger',
+            },
+          ],
         ]),
-      });
+      );
       return;
     }
     draft.mode =
@@ -776,17 +821,23 @@ export class TelegramCustomerFlowService {
     await this.askServices(chatId, draft);
   }
 
-  private async askServices(chatId: string, draft: OrderDraft): Promise<void> {
+  private async askServices(
+    chatId: string,
+    draft: OrderDraft,
+    editId: number | null = null,
+  ): Promise<void> {
     const services = await this.servicesFor(draft.companyId, draft.mode);
     if (services.length === 0) {
       await this.askLocation(chatId, draft);
       return;
     }
-    await this.saveDraft(chatId, FLOW.ORDER_SERVICES, draft);
-    await this.api.sendMessage(
+    await this.showPanel(
       chatId,
+      draft,
+      FLOW.ORDER_SERVICES,
       CUSTOMER_COPY.orderAskServices(draft.serviceIds.length),
-      { replyMarkup: this.servicesKeyboard(services, draft.serviceIds) },
+      this.servicesKeyboard(services, draft.serviceIds),
+      editId,
     );
   }
 
@@ -820,20 +871,30 @@ export class TelegramCustomerFlowService {
         })
       : null;
     const hasSaved = Boolean(customer?.locationLat && customer?.locationLng);
-    await this.saveDraft(chatId, FLOW.ORDER_LOCATION, draft);
-    await this.api.sendMessage(
+    // Joylashuv tugmasi faqat pastki klaviaturada ishlaydi — yangi panel.
+    await this.showPanel(
       chatId,
+      draft,
+      FLOW.ORDER_LOCATION,
       CUSTOMER_COPY.orderAskLocation(hasSaved),
-      {
-        replyMarkup: orderLocationKeyboard(hasSaved),
-      },
+      orderLocationKeyboard(hasSaved),
     );
   }
 
-  private async askWhen(chatId: string, draft: OrderDraft): Promise<void> {
-    await this.saveDraft(chatId, FLOW.ORDER_WHEN, draft);
-    await this.api.sendMessage(chatId, CUSTOMER_COPY.orderAskWhen(draft.mode ?? null), {
-      replyMarkup: this.api.inlineKeyboard([
+  private async askWhen(
+    chatId: string,
+    draft: OrderDraft,
+    editId: number | null = null,
+    /** Oldingi qadam izohi (masalan «xaritadan topilmadi») — shu xabarda. */
+    note: string | null = null,
+  ): Promise<void> {
+    const ask = CUSTOMER_COPY.orderAskWhen(draft.mode ?? null);
+    await this.showPanel(
+      chatId,
+      draft,
+      FLOW.ORDER_WHEN,
+      note ? `${note}\n\n${ask}` : ask,
+      this.api.inlineKeyboard([
         [
           { text: CUSTOMER_COPY.whenToday(), callback_data: 'ord:w:today' },
           {
@@ -842,13 +903,16 @@ export class TelegramCustomerFlowService {
           },
         ],
         [{ text: CUSTOMER_COPY.whenAgree(), callback_data: 'ord:w:agree' }],
-        [{
+        [
+          {
             text: CUSTOMER_COPY.cancelBtn(),
             callback_data: 'ord:x',
             style: 'danger',
-          }],
+          },
+        ],
       ]),
-    });
+      editId,
+    );
   }
 
   private async askConfirm(
@@ -856,7 +920,6 @@ export class TelegramCustomerFlowService {
     draft: OrderDraft,
     lead: string | null = null,
   ): Promise<void> {
-    await this.saveDraft(chatId, FLOW.ORDER_CONFIRM, draft);
     const services = draft.serviceIds.length
       ? await this.serviceRepo.find({
           where: { id: In(draft.serviceIds), companyId: draft.companyId },
@@ -868,8 +931,10 @@ export class TelegramCustomerFlowService {
       : draft.useSavedLocation
         ? L('saqlangan manzil', 'сохранённый адрес')
         : draft.addressText;
-    await this.api.sendMessage(
+    await this.showPanel(
       chatId,
+      draft,
+      FLOW.ORDER_CONFIRM,
       CUSTOMER_COPY.orderSummary({
         name: draft.name ?? '—',
         phone: draft.phone,
@@ -890,22 +955,20 @@ export class TelegramCustomerFlowService {
         comment: draft.comment,
         lead,
       }),
-      {
-        replyMarkup: this.api.inlineKeyboard([
-          [
-            {
-              text: CUSTOMER_COPY.sendBtn(),
-              callback_data: 'ord:ok',
-              style: 'success',
-            },
-            {
+      this.api.inlineKeyboard([
+        [
+          {
+            text: CUSTOMER_COPY.sendBtn(),
+            callback_data: 'ord:ok',
+            style: 'success',
+          },
+          {
             text: CUSTOMER_COPY.cancelBtn(),
             callback_data: 'ord:x',
             style: 'danger',
           },
-          ],
-        ]),
-      },
+        ],
+      ]),
     );
   }
 
@@ -1008,6 +1071,54 @@ export class TelegramCustomerFlowService {
 
   private async saveDraft(chatId: string, state: string, draft: OrderDraft) {
     await this.sessions.set(chatId, state, { ...draft });
+  }
+
+  /**
+   * Qadamni ko'rsatish. `editId` (tugma bosilgan xabar) va inline tugmalar
+   * bo'lsa — o'sha xabar JOYIDA o'zgaradi. Aks holda (mijoz yozdi/joy
+   * yubordi yoki pastki klaviatura kerak — joylashuv tugmasi faqat u yerda
+   * ishlaydi) eski panel O'CHIRILADI va yangisi pastda chiqadi.
+   */
+  private async showPanel(
+    chatId: string,
+    draft: OrderDraft,
+    state: string,
+    text: string,
+    markup: Record<string, unknown>,
+    editId: number | null = null,
+  ): Promise<void> {
+    const inline = 'inline_keyboard' in markup;
+    if (editId && inline) {
+      if (await this.api.editMessageTextOk(chatId, editId, text, markup)) {
+        draft.panelId = editId;
+        await this.saveDraft(chatId, state, draft);
+        return;
+      }
+    }
+    await this.dropPanel(chatId, draft);
+    draft.panelId = await this.api.sendMessageId(chatId, text, markup);
+    await this.saveDraft(chatId, state, draft);
+  }
+
+  /**
+   * Pastki klaviaturadagi «Bekor qilish» / `/bekor` — oqim paneli chatda
+   * qolmasin (inline «Bekor qilish» o'zi o'chiradi).
+   */
+  async dropFlowPanel(chatId: string): Promise<void> {
+    const session = await this.sessions.get(chatId);
+    if (!session?.state.startsWith('ord_')) return;
+    await this.dropPanel(chatId, session.payload as OrderDraft | null);
+  }
+
+  /** Eskirgan qadam xabarini olib tashlash (oqim tugaganda yoki yangisi oldidan). */
+  private async dropPanel(
+    chatId: string,
+    draft: OrderDraft | null,
+  ): Promise<void> {
+    if (draft?.panelId) {
+      await this.api.deleteMessage(chatId, draft.panelId);
+      draft.panelId = null;
+    }
   }
 
   private servicesFor(companyId: string, mode: OrderFulfillmentMode | null) {

@@ -292,6 +292,55 @@ export class TelegramApiService {
     return result.ok;
   }
 
+  /**
+   * `sendMessage` kabi, lekin yuborilgan xabar id'sini qaytaradi — keyin
+   * joyida tahrirlash yoki o'chirish uchun (buyurtma oqimi «paneli»).
+   */
+  async sendMessageId(
+    chatId: string,
+    text: string,
+    replyMarkup?: Record<string, unknown>,
+  ): Promise<number | null> {
+    const result = await this.callApi('sendMessage', {
+      chat_id: chatId,
+      text,
+      parse_mode: 'HTML',
+      ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
+    });
+    const id = (result.result as { message_id?: number } | undefined)
+      ?.message_id;
+    return result.ok && typeof id === 'number' ? id : null;
+  }
+
+  /** Xabarni o'chirish (eskirgan qadam). Xatosi e'tiborsiz — bor-yo'qligi muhim emas. */
+  async deleteMessage(chatId: string, messageId: number): Promise<void> {
+    await this.callApi('deleteMessage', {
+      chat_id: chatId,
+      message_id: messageId,
+    });
+  }
+
+  /**
+   * Joyida tahrirlash, natija bilan: Telegram rad etsa (xabar juda eski,
+   * o'chirilgan) chaqiruvchi yangisini yuboradi.
+   */
+  async editMessageTextOk(
+    chatId: string,
+    messageId: number,
+    text: string,
+    replyMarkup?: Record<string, unknown>,
+  ): Promise<boolean> {
+    const result = await this.callApi('editMessageText', {
+      chat_id: chatId,
+      message_id: messageId,
+      text,
+      parse_mode: 'HTML',
+      ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
+    });
+    // «message is not modified» — matn o'zgarmagan, xabar joyida: muvaffaqiyat.
+    return result.ok || /not modified/i.test(result.description ?? '');
+  }
+
   /** Xabar matni va tugmalarini joyida yangilash. */
   async editMessageText(
     chatId: string,

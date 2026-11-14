@@ -151,6 +151,7 @@ export class TelegramCustomerBotService {
       // Baho izohi kutilayotgan bo'lsa — bekor qilish «izohsiz» degani:
       // baho rahbarga baribir yetsin.
       await this.flow.finishPendingRating(chatId);
+      await this.flow.dropFlowPanel(chatId);
       await this.sessions.clear(chatId);
       await this.api.sendMessage(chatId, CUSTOMER_COPY.cancelled(), {
         replyMarkup: await this.keyboardFor(chatId),
