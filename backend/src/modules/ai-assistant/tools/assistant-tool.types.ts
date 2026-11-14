@@ -54,6 +54,10 @@ export type AssistantDataToolName =
 
 export type AssistantToolParams = {
   period?: DateRangePeriod;
+  /** Ixtiyoriy oraliq boshi `YYYY-MM-DD` (Toshkent kuni) — `period` dan ustun. */
+  dateFrom?: string;
+  /** Oraliq oxiri `YYYY-MM-DD`; bo'sh — bugun. */
+  dateTo?: string;
   /** Buyurtma raqami (#452) yoki UUID. */
   orderRef?: string;
   /** Mijoz ismi yoki telefon (qidiruv). */

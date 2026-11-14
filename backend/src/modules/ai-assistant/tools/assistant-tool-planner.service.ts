@@ -6,6 +6,7 @@ import type { GeminiTurn } from '../gemini.client';
 import { LlmClient } from '../llm/llm.client';
 import type { LlmConfig } from '../llm/llm.types';
 import { ASSISTANT_DATA_PERIODS } from './assistant-tool.types';
+import { sanitizeCustomRange } from './assistant-period';
 import {
   ASSISTANT_TOOL_DEFINITIONS,
   toolsForRole,
@@ -431,6 +432,10 @@ ${message.trim()}
     if ((ASSISTANT_DATA_PERIODS as string[]).includes(period)) {
       params.period = period as DateRangePeriod;
     }
+
+    // Oraliq — tekshiruvdan o'tgani (kelajak kesiladi, uzunlik chegarada).
+    const custom = sanitizeCustomRange(row.dateFrom, row.dateTo);
+    if (custom) Object.assign(params, custom);
 
     const status = this.asText(row.expenseStatus).toLowerCase();
     if ((Object.values(ExpenseStatus) as string[]).includes(status)) {

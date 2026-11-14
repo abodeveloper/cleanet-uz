@@ -27,6 +27,15 @@ const PARAM_SCHEMAS: Record<ParamKey, Record<string, unknown>> = {
     description:
       'Davr: today, yesterday, last7, last30, thisWeek, lastWeek, thisMonth, lastMonth, thisYear.',
   },
+  dateFrom: {
+    type: 'string',
+    description:
+      'Ixtiyoriy oraliq boshi YYYY-MM-DD (masalan sentabr: 2026-09-01). Berilsa period o‘rniga ishlaydi.',
+  },
+  dateTo: {
+    type: 'string',
+    description: 'Oraliq oxiri YYYY-MM-DD (bo‘sh — bugun).',
+  },
   orderRef: {
     type: 'string',
     description: 'Buyurtma raqami, masalan "452" yoki "#452".',
@@ -99,7 +108,7 @@ export function toolParamKeys(
   hasPeriod: boolean,
 ): ParamKey[] {
   return [
-    ...(hasPeriod ? (['period'] as ParamKey[]) : []),
+    ...(hasPeriod ? (['period', 'dateFrom', 'dateTo'] as ParamKey[]) : []),
     ...(TOOL_PARAMS[name] ?? []),
   ];
 }

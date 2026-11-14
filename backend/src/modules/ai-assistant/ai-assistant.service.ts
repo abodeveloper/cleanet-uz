@@ -47,6 +47,7 @@ import {
 import { ROLE_LABELS } from './tools/role-labels';
 import { runToolLoop } from './tools/assistant-tool-loop';
 import { toolSpecsForRole } from './tools/assistant-tool-schemas';
+import { businessDateOf } from './tools/assistant-period';
 import type { AssistantToolResult } from './tools/assistant-tool.types';
 import { AssistantActionService } from './actions/assistant-action.service';
 import {
@@ -68,6 +69,21 @@ const MAX_DRILL_ROUNDS = 2;
  * yozadi. Frontend 90 soniya kutadi.
  */
 const TOOL_MAX_ROUNDS = 4;
+
+/** «Bugun: 2026-11-14, juma» — model «sentabr», «o'tgan hafta» ni sanaga aylantirsin. */
+const WEEKDAYS_UZ = [
+  'yakshanba',
+  'dushanba',
+  'seshanba',
+  'chorshanba',
+  'payshanba',
+  'juma',
+  'shanba',
+];
+function todayLine(now: Date = new Date()): string {
+  const day = businessDateOf(now);
+  return `${day}, ${WEEKDAYS_UZ[new Date(`${day}T00:00:00Z`).getUTCDay()]} (Toshkent)`;
+}
 const TOOL_MAX_CALLS = 8;
 const TOOL_BUDGET_MS = 40_000;
 
@@ -563,6 +579,9 @@ ${
     («nechta», «qancha», «kim», «qaysi», «qayerda», «nega», hisobot, tahlil) — tegishli tool'ni
     CHAQIRING, «sahifaga qarang» deb qo‘ymang. Bir nechta tool kerak bo‘lsa — birga chaqiring.
     Natija sababni ochmasa (masalan «kechikish bor» — qaysi buyurtmalar?) — yana tool chaqiring.
+    Aniq sana yoki oy aytilsa («sentabrda», «15–20-oktabr») — dateFrom/dateTo bering.
+    Solishtirish so‘ralsa («o‘tgan oyga nisbatan», «o‘tgan yilning shu oyi») — o‘sha tool'ni
+    ikkala davr uchun alohida chaqiring va farqni o‘zingiz hisoblang (o‘sish/kamayish, foiz).
     Qo‘llanma savoliga («qanday qilaman», «nima degani») tool chaqirmang.
     Raqamlarni FAQAT tool natijasi yoki «Jonli ma'lumot» blokidan oling; o‘zingiz raqam uydirmang.
     Kerakli tool bo‘lmasa yoki xato qaytsa — buni ayting va raqamni qaysi sahifada ko‘rishni ayting.`
@@ -603,6 +622,7 @@ ${
 Kontekst:
 - Rol: ${roleLabel} (${user.role})
 - Sahifa: ${dto.pagePath || 'noma’lum'}
+- Bugun: ${todayLine()}
 `.trim();
 
     const userText = `

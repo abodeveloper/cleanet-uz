@@ -1,3 +1,4 @@
+import { resolveToolRange, type ToolRange } from './assistant-period';
 import { Injectable, Logger } from '@nestjs/common';
 import {
   orderWindow,
@@ -262,8 +263,9 @@ export class AssistantDataToolsService {
     params?: AssistantToolParams,
   ): Promise<string> {
     if (!user.companyId) throw new Error('Korxona konteksti yo‘q');
-    const period = this.resolvePeriod('kpi_trend', params);
-    const range = resolveDateRange({ period });
+    const range = resolveDateRange(
+      this.resolveRange('kpi_trend', params).query,
+    );
     const today = businessDateKey(new Date());
     const to = range ? businessDateKey(range.to) : today;
     const from = range ? businessDateKey(range.from) : shiftDay(today, -29);
@@ -309,14 +311,16 @@ export class AssistantDataToolsService {
     return formatAnomalies(found, CHECK_DAYS);
   }
 
-  private resolvePeriod(
+  /** Davr yoki ixtiyoriy oraliq — so'rov va yorliq (`assistant-period.ts`). */
+  private resolveRange(
     name: AssistantDataToolName,
     params?: AssistantToolParams,
-  ): DateRangePeriod {
+  ): ToolRange {
     const def = ASSISTANT_TOOL_DEFINITIONS.find((t) => t.name === name);
-    const p = params?.period;
-    if (p && Object.values(DateRangePeriod).includes(p)) return p;
-    return def?.defaultPeriod ?? DateRangePeriod.LAST30;
+    return resolveToolRange(
+      params,
+      def?.defaultPeriod ?? DateRangePeriod.LAST30,
+    );
   }
 
   private async executeOne(
@@ -340,30 +344,30 @@ export class AssistantDataToolsService {
           ),
         };
       case 'overview_stats': {
-        const period = this.resolvePeriod(call.name, call.params);
+        const range = this.resolveRange(call.name, call.params);
         return {
           summary: this.summarizeOverview(
-            await this.reports.getOverview({ period }),
-            period,
+            await this.reports.getOverview({ ...range.query }),
+            range.label,
           ),
         };
       }
       case 'orders_report': {
-        const period = this.resolvePeriod(call.name, call.params);
+        const range = this.resolveRange(call.name, call.params);
         return {
           summary: this.summarizeOrdersReport(
-            await this.reports.getOrdersReport({ period }),
-            period,
+            await this.reports.getOrdersReport({ ...range.query }),
+            range.label,
           ),
         };
       }
       case 'my_work_stats': {
-        const period = this.resolvePeriod(call.name, call.params);
+        const range = this.resolveRange(call.name, call.params);
         const workerId = user.userId || user.sub;
         return {
           summary: this.summarizeMyWork(
-            await this.reports.getWorkforceDetail(workerId, { period }),
-            period,
+            await this.reports.getWorkforceDetail(workerId, { ...range.query }),
+            range.label,
           ),
         };
       }
@@ -443,9 +447,9 @@ export class AssistantDataToolsService {
         };
       }
       case 'finance_income_period': {
-        const period = this.resolvePeriod(call.name, call.params);
+        const range = this.resolveRange(call.name, call.params);
         const result = await this.reports.getIncome({
-          period,
+          ...range.query,
           page: 1,
           limit: 8,
         });
@@ -456,7 +460,7 @@ export class AssistantDataToolsService {
             orderNavLink(r.orderId, r.orderNumber),
           );
         return {
-          summary: this.summarizeFinanceIncome(result, period),
+          summary: this.summarizeFinanceIncome(result, range.label),
           links,
         };
       }
@@ -467,25 +471,25 @@ export class AssistantDataToolsService {
           ),
         };
       case 'expenses_period': {
-        const period = this.resolvePeriod(call.name, call.params);
+        const range = this.resolveRange(call.name, call.params);
         const status = this.resolveExpenseStatus(call.params?.expenseStatus);
         return {
           summary: this.summarizeExpensesPeriod(
             await this.expenses.list(
-              { period, page: 1, limit: 8, status },
+              { ...range.query, page: 1, limit: 8, status },
               user,
             ),
-            period,
+            range.label,
             status,
           ),
         };
       }
       case 'customers_report': {
-        const period = this.resolvePeriod(call.name, call.params);
+        const range = this.resolveRange(call.name, call.params);
         return {
           summary: this.summarizeCustomersReport(
-            await this.reports.getCustomersReport({ period }),
-            period,
+            await this.reports.getCustomersReport({ ...range.query }),
+            range.label,
           ),
         };
       }
@@ -540,31 +544,31 @@ export class AssistantDataToolsService {
       case 'lapsed_customers':
         return this.insightPayload(await this.insights.lapsedCustomers());
       case 'staff_performance': {
-        const period = this.resolvePeriod(call.name, call.params);
+        const range = this.resolveRange(call.name, call.params);
         return {
           summary: this.summarizeStaff(
-            await this.reports.getWorkforce({ period }),
-            period,
+            await this.reports.getWorkforce({ ...range.query }),
+            range.label,
             // Ish haqi — faqat rahbarga (menejerda ish haqi sahifasi yo‘q).
             user.role === UserRole.COMPANY_ADMIN,
           ),
         };
       }
       case 'services_report': {
-        const period = this.resolvePeriod(call.name, call.params);
+        const range = this.resolveRange(call.name, call.params);
         return {
           summary: this.summarizeServices(
-            await this.reports.getServicesReport({ period }),
-            period,
+            await this.reports.getServicesReport({ ...range.query }),
+            range.label,
           ),
         };
       }
       case 'pnl_report': {
-        const period = this.resolvePeriod(call.name, call.params);
+        const range = this.resolveRange(call.name, call.params);
         return {
           summary: this.summarizePnl(
-            await this.reports.getPnl({ period }),
-            period,
+            await this.reports.getPnl({ ...range.query }),
+            range.label,
           ),
         };
       }
@@ -750,7 +754,7 @@ export class AssistantDataToolsService {
 
   private summarizeStaff(
     w: Awaited<ReturnType<ReportsService['getWorkforce']>>,
-    period: DateRangePeriod,
+    period: string,
     showPay: boolean,
   ): string {
     const active = w.rows.filter(
@@ -793,7 +797,7 @@ export class AssistantDataToolsService {
 
   private summarizeServices(
     s: Awaited<ReturnType<ReportsService['getServicesReport']>>,
-    period: DateRangePeriod,
+    period: string,
   ): string {
     const rows = s.rows.filter((r) => r.itemCount > 0 || Number(r.revenue) > 0);
     if (rows.length === 0) return `Xizmatlar (davr: ${period}): ma'lumot yo‘q.`;
@@ -811,7 +815,7 @@ export class AssistantDataToolsService {
 
   private summarizePnl(
     p: Awaited<ReturnType<ReportsService['getPnl']>>,
-    period: DateRangePeriod,
+    period: string,
   ): string {
     const cats = (p.expensesByCategory ?? [])
       .slice(0, 6)
@@ -877,7 +881,7 @@ export class AssistantDataToolsService {
 
   private summarizeOverview(
     o: Awaited<ReturnType<ReportsService['getOverview']>>,
-    period: DateRangePeriod,
+    period: string,
   ) {
     const k = o.kpi;
     const topSvc = (o.topServices ?? [])
@@ -914,7 +918,7 @@ export class AssistantDataToolsService {
 
   private summarizeOrdersReport(
     r: Awaited<ReturnType<ReportsService['getOrdersReport']>>,
-    period: DateRangePeriod,
+    period: string,
   ) {
     const statusLine = (r.statusCounts ?? [])
       .slice(0, 8)
@@ -938,7 +942,7 @@ export class AssistantDataToolsService {
 
   private summarizeMyWork(
     w: Awaited<ReturnType<ReportsService['getWorkforceDetail']>>,
-    period: DateRangePeriod,
+    period: string,
   ) {
     const lines = [
       `Mening ish statistikam (davr: ${period}):`,
@@ -1131,7 +1135,7 @@ export class AssistantDataToolsService {
 
   private summarizeFinanceIncome(
     result: Awaited<ReturnType<ReportsService['getIncome']>>,
-    period: DateRangePeriod,
+    period: string,
   ) {
     const rows = result.data ?? [];
     const totalAmount = rows.reduce(
@@ -1171,7 +1175,7 @@ export class AssistantDataToolsService {
 
   private summarizeExpensesPeriod(
     result: Awaited<ReturnType<ExpensesService['list']>>,
-    period: DateRangePeriod,
+    period: string,
     status?: string,
   ) {
     const rows = result.data ?? [];
@@ -1201,7 +1205,7 @@ export class AssistantDataToolsService {
 
   private summarizeCustomersReport(
     r: Awaited<ReturnType<ReportsService['getCustomersReport']>>,
-    period: DateRangePeriod,
+    period: string,
   ) {
     const top = (r.topCustomers ?? [])
       .slice(0, 3)

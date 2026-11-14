@@ -448,7 +448,12 @@ bajariladi; model qiymatlari `sanitizeCall` dan, rol huquqi executor'da
 (kalit/kvota xatosidan tashqari) — eski reja yo'li (`answerWithPlan`).
 Jurnalda `retrieval_mode` ichida `tools`. Savol vektori 4 s kutiladi
 (`QUERY_EMBED_BUDGET_MS`) — ishlamagan qidiruv javobni 15 s ushlab turardi.
-Guard: `tools/assistant-tool-loop.spec.ts`.
+Davr — tayyor (`period`) YOKI ixtiyoriy oraliq (`dateFrom`/`dateTo`,
+`tools/assistant-period.ts`: kelajak bugun bilan kesiladi, ≤ 400 kun, buzuq
+sana — odatiy davr); xulosada xom kod emas, aniq sanali yorliq («oxirgi 30
+kun (2026-10-16 — 2026-11-14)»). Promptda bugungi sana; solishtirishni
+model shu tool'ni ikki davr bilan chaqirib o'zi hisoblaydi.
+Guard: `tools/assistant-tool-loop.spec.ts`, `tools/assistant-period.spec.ts`.
 **Chuqurlashtirish tsikli — topilmadan SABABGA** (`AiAssistantService.drillDown`,
 `AssistantToolPlannerService.followUp`). Tahlil yoki «nega?» savolida
 natijadan keyin ko'pi bilan 2 qadam (25 s byudjet ichida) yana tool
