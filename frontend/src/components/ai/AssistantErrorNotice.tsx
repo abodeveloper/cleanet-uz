@@ -1,0 +1,85 @@
+import {
+  Ban,
+  CircleAlert,
+  Clock,
+  Gauge,
+  Hourglass,
+  KeyRound,
+  RotateCw,
+  ServerCrash,
+  WifiOff,
+  type LucideIcon,
+} from 'lucide-react';
+import { useTranslation } from '@/i18n';
+import type { AskErrorKind, AskErrorView } from '@/modules/ai-assistant/ask-error';
+import { cn } from '@/lib/utils';
+
+const ICON: Record<AskErrorKind, LucideIcon> = {
+  limit: Gauge,
+  disabled: Ban,
+  ownKey: KeyRound,
+  timeout: Hourglass,
+  network: WifiOff,
+  busy: Clock,
+  server: ServerCrash,
+  generic: CircleAlert,
+};
+
+/** Kutish bilan hal bo'ladiganlari — sariq; qolgani — qizil. */
+const WAIT_KINDS: AskErrorKind[] = ['limit', 'busy', 'timeout'];
+
+type Props = {
+  /** Xato turi; eski yozuvlarda yo'q — umumiy xato bo'lib ko'rsatiladi. */
+  error?: AskErrorView;
+  /** Eski yozuvlardagi xom matn. */
+  text: string;
+  /** «Qayta urinish» — faqat oxirgi xatoda va foyda beradigan turda. */
+  onRetry?: () => void;
+};
+
+/**
+ * AI javobi o'rnidagi XATO — turiga qarab sarlavha, keyingi qadam va
+ * «Qayta urinish». Server aytgan aniq sabab (chegara, kalit) bo'lsa — o'sha.
+ */
+export function AssistantErrorNotice({ error, text, onRetry }: Props) {
+  const { t } = useTranslation();
+  const kind = error?.kind ?? 'generic';
+  const Icon = ICON[kind];
+  // Chegara, kalit va boshqa server xatosida server aniq sababni aytadi.
+  const serverText = error ? error.detail : text;
+  const body =
+    (kind === 'limit' || kind === 'ownKey' || kind === 'generic') && serverText
+      ? serverText
+      : t(`assistant.errors.${kind}.body` as 'assistant.errors.generic.body');
+
+  return (
+    <div className="flex gap-3 rounded-xl border border-border bg-muted/40 px-3.5 py-3">
+      <span
+        className={cn(
+          'mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg',
+          WAIT_KINDS.includes(kind)
+            ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+            : 'bg-destructive/10 text-destructive',
+        )}
+      >
+        <Icon className="size-4" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-[14px] font-medium leading-snug text-foreground">
+          {t(`assistant.errors.${kind}.title` as 'assistant.errors.generic.title')}
+        </p>
+        <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">{body}</p>
+        {onRetry && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1 text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
+          >
+            <RotateCw className="size-3.5" />
+            {t('assistant.errors.retry')}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

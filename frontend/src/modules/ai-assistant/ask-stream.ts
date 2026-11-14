@@ -69,9 +69,16 @@ export type AskStreamHandlers = {
 export async function askAssistantStream(
   payload: AskAssistantPayload,
   handlers: AskStreamHandlers,
+  /** Foydalanuvchi «To'xtatish» ni bosdi. */
+  stopSignal?: AbortSignal,
 ): Promise<AskAssistantResponse> {
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), ASK_TIMEOUT_MS);
+  const timer = window.setTimeout(
+    () => controller.abort('timeout'),
+    ASK_TIMEOUT_MS,
+  );
+  const onStop = () => controller.abort('stopped');
+  stopSignal?.addEventListener('abort', onStop);
   const token = useAuthStore.getState().token;
 
   try {
@@ -93,6 +100,7 @@ export async function askAssistantStream(
         controller.signal.aborted
           ? 'AI javobi juda uzoq kechikdi. Qayta urinib ko‘ring.'
           : "Server bilan bog'lanib bo'lmadi.",
+        abortCode(controller.signal, 'CLIENT_NETWORK'),
       );
     }
 
@@ -123,6 +131,7 @@ export async function askAssistantStream(
           controller.signal.aborted
             ? 'AI javobi juda uzoq kechikdi. Qayta urinib ko‘ring.'
             : 'Aloqa uzildi. Qayta urinib ko‘ring.',
+          abortCode(controller.signal, 'CLIENT_NETWORK'),
         );
       }
       if (chunk.done) break;
@@ -144,8 +153,22 @@ export async function askAssistantStream(
         }
       }
     }
-    throw new AskStreamError(0, 'Aloqa uzildi. Qayta urinib ko‘ring.');
+    throw new AskStreamError(
+      0,
+      'Aloqa uzildi. Qayta urinib ko‘ring.',
+      'CLIENT_NETWORK',
+    );
   } finally {
     window.clearTimeout(timer);
+    stopSignal?.removeEventListener('abort', onStop);
   }
+}
+
+/**
+ * Mijoz tomonidagi uzilish turi: foydalanuvchi to'xtatdi, kutish vaqti
+ * tugadi yoki aloqa uzildi (`ask-error.ts` shu kodlar bo'yicha ajratadi).
+ */
+function abortCode(signal: AbortSignal, fallback: string): string {
+  if (!signal.aborted) return fallback;
+  return signal.reason === 'stopped' ? 'CLIENT_STOPPED' : 'CLIENT_TIMEOUT';
 }

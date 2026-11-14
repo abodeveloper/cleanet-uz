@@ -1,5 +1,5 @@
 import type { FormEvent, KeyboardEvent, RefObject } from "react";
-import { Loader2, Mic, Send, X } from "lucide-react";
+import { Loader2, Mic, Send, Square, X } from "lucide-react";
 import { useTranslation } from "@/i18n";
 import {
   formatVoiceElapsed,
@@ -13,6 +13,8 @@ type Props = {
   onChange: (value: string) => void;
   onSend: () => void;
   asking: boolean;
+  /** Javob tayyorlanayotganda — «To'xtatish» (ChatGPT/Claude kabi). */
+  onStop?: () => void;
   phase: AssistantVoicePhase;
   elapsedMs: number;
   levels: number[];
@@ -56,6 +58,7 @@ export function AssistantDictationComposer({
   onChange,
   onSend,
   asking,
+  onStop,
   phase,
   elapsedMs,
   levels,
@@ -172,6 +175,20 @@ export function AssistantDictationComposer({
               >
                 <Loader2 className="size-4 animate-spin" />
               </div>
+            ) : asking && onStop ? (
+              <button
+                type="button"
+                onClick={onStop}
+                className={cn(
+                  "mb-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl",
+                  "bg-foreground text-background shadow-sm hover:bg-foreground/85",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                )}
+                aria-label={t("assistant.stop")}
+                title={t("assistant.stop")}
+              >
+                <Square className="size-3.5 fill-current" />
+              </button>
             ) : showSend ? (
               <button
                 type="submit"

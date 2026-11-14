@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { AssistantActionCard } from '@/modules/ai-assistant/actions';
 import type { AssistantChart } from '@/modules/ai-assistant/api';
+import type { AskErrorView } from '@/modules/ai-assistant/ask-error';
+import type { AssistantStageKey } from '@/modules/ai-assistant/ask-stages';
 
 export type AssistantChatMessage = {
   id: string;
@@ -24,6 +26,14 @@ export type AssistantChatMessage = {
   logId?: string;
   /** Xodim bahosi. */
   feedback?: 1 | -1;
+  /** Xato turi (`isError` bilan) — sarlavha, izoh va «Qayta urinish». */
+  error?: AskErrorView;
+  /** Xato bo'lgan savol — «Qayta urinish» shuni yana yuboradi. */
+  retryText?: string;
+  /** Foydalanuvchi javobni to'xtatdi — ko'rsatilgan qismi saqlangan. */
+  stopped?: boolean;
+  /** Javob qanday tayyorlangani: o'tilgan bosqichlar va vaqt (ms). */
+  meta?: { stages: AssistantStageKey[]; ms: number };
 };
 
 export type AssistantThread = {
@@ -58,6 +68,8 @@ type AssistantUiState = {
   startNewThread: () => void;
   openThread: (id: string) => void;
   removeThread: (id: string) => void;
+  /** Faol suhbatdan xabarlarni olib tashlash («Qayta urinish» — xato va savol). */
+  removeMessages: (ids: string[]) => void;
   /** Xabar maydonlarini yangilash (baho). */
   patchMessage: (
     messageId: string,
@@ -237,6 +249,17 @@ export const useAssistantUiStore = create<AssistantUiState>()(
                         }
                       : m,
                   ),
+                }
+              : thread,
+          ),
+        })),
+      removeMessages: (ids) =>
+        set((s) => ({
+          threads: (s.threads ?? []).map((thread) =>
+            thread.id === s.activeId
+              ? {
+                  ...thread,
+                  messages: thread.messages.filter((m) => !ids.includes(m.id)),
                 }
               : thread,
           ),
