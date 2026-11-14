@@ -11788,7 +11788,7 @@ export const uzLatn = {
           'Xodimlar Cleanet (platforma) botida qoladi. Bu bot faqat buyurtma holati, joylashuv va aloqa uchun — mijozlarga brendingiz ostida yozadi.',
         step1: 'BotFather da yangi bot yarating (@BotFather → /newbot)',
         step2: 'Username, token va ixtiyoriy tavsifni pastdagi maydonlarga yozing',
-        step3: '«Botni saqlash» — ulanish avtomatik sozlanadi',
+        step3: 'Pastda chiqadigan «Saqlash» ni bosing — ulanish avtomatik sozlanadi',
         step4: 'Mijozlarga bot havolasini yuboring — ular /start bilan bog‘lanadi',
         credsTitle: '1. Bot ma’lumotlari',
         credsDescription:
