@@ -81,6 +81,7 @@ describe('AssistantDataToolsService', () => {
     payroll2 as never,
     companyRepo as never,
     userRepo as never,
+    { findPaginated: jest.fn() } as never,
   );
 
   const service = new AssistantDataToolsService(

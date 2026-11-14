@@ -476,6 +476,14 @@ kunlari, taqsimlash, modullar; `tools/assistant-company-settings.ts`, amal
 nomlari `Record` — yangi amal qo'shilsa kompilyator so'raydi), `staff_detail`
 (bitta xodim, `formatWorkerStats` — «mening ishim» bilan bitta matn; ish haqi
 va qoldiq faqat rahbarga). Ofis rollari (`staff_detail` — rahbar, menejer).
+`audit_search` (Nazorat jurnali: kim, qachon, nimadan nimaga — ichma-ich
+obyektda aniq kalit `limits.manager: 30 → 20`; faqat rahbar; matn
+`tools/assistant-audit-format.ts`), `vehicle_day` (mashinaning bir kuni —
+mashina sahifasidagi «Kun» bilan bir manba, `tools/assistant-vehicle-day.ts`;
+hodisa tezligi m/s → km/soat). `finance_income_period` JAMI kirimni
+`ReportsService.getIncomeTotals` dan oladi (ro'yxat bilan bir filtr —
+`incomeQb`), usul bo'yicha va tasdiq kutayotgani alohida, `paymentMethod`
+filtri bilan: ilgari faqat birinchi 8 ta yozuv yig'indisi berilardi.
 **Eval — `npm run ai:eval`** (`backend/scripts/ai-eval.mjs`, savollar
 `ai-eval-questions.json`): real savol → kutilgan tool (`anyTools` / `allTools`
 / `noTools`), oxirida foiz. HAQIQIY model chaqiruvi (pul, kvota) — `npm test`

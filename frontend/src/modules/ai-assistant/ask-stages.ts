@@ -83,6 +83,7 @@ const TOOL_AREA: Record<string, DataArea> = {
   drivers_live: 'logistics',
   nearest_free_drivers: 'logistics',
   vehicle_lookup: 'logistics',
+  vehicle_day: 'logistics',
 };
 
 /**

@@ -2,6 +2,7 @@ import { DateRangePeriod } from '../../../common/dto/date-range-query.dto';
 import {
   OrderLifecycleStatus,
   OrderType,
+  PaymentMethod,
   UserRole,
 } from '../../../common/enums';
 
@@ -59,7 +60,9 @@ export type AssistantDataToolName =
   | 'customer_history'
   | 'order_timeline'
   | 'company_settings'
-  | 'staff_detail';
+  | 'staff_detail'
+  | 'audit_search'
+  | 'vehicle_day';
 
 export type AssistantToolParams = {
   period?: DateRangePeriod;
@@ -93,6 +96,10 @@ export type AssistantToolParams = {
   orderType?: OrderType;
   /** Faqat shoshilinch. */
   urgentOnly?: boolean;
+  /** Nazorat jurnali sohasi. */
+  auditArea?: 'all' | 'settings' | 'services' | 'payroll' | 'customers' | 'rules' | 'company';
+  /** To'lov usuli (kirim filtri). */
+  paymentMethod?: PaymentMethod;
   /** Xodim ismi (qidiruv). */
   staffSearch?: string;
   /** Muddat: o'tgan yoki bugun. */

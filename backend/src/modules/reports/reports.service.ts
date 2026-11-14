@@ -711,12 +711,15 @@ export class ReportsService {
    * Kirim — mijozlardan kelgan to'lovlar ro'yxati (buyurtma, mijoz, summa,
    * usul, holat, kim yiqqani va sana bilan).
    */
-  async getIncome(query: IncomeQueryDto) {
+  /**
+   * Kirim so'rovi — ro'yxat (`getIncome`) va yig'indi (`getIncomeTotals`)
+   * BITTA filtrdan: AI yordamchi jami kirimni ro'yxatning birinchi
+   * sahifasidan sanab xato aytmasin.
+   */
+  private incomeQb(query: IncomeQueryDto) {
     const companyId = this.tenantService.requireCompanyId();
-    const { page, limit, skip } = resolvePagination(query);
     const dateRange = resolveDateRange(query);
-
-    const baseQb = () => {
+    const build = () => {
       const qb = this.paymentRepo
         .createQueryBuilder('p')
         .innerJoin('p.order', 'order')
@@ -756,6 +759,36 @@ export class ReportsService {
       }
       return qb;
     };
+
+    return build();
+  }
+
+  /** Davr kirimi: to'lov usuli × holat bo'yicha (sahifa bilan bir filtr). */
+  async getIncomeTotals(query: IncomeQueryDto) {
+    const rows = await this.incomeQb(query)
+      .select('p.payment_method', 'paymentMethod')
+      .addSelect('p.status', 'status')
+      .addSelect('COUNT(*)', 'count')
+      .addSelect('COALESCE(SUM(p.amount), 0)', 'amount')
+      .groupBy('p.payment_method')
+      .addGroupBy('p.status')
+      .getRawMany<{
+        paymentMethod: string;
+        status: string;
+        count: string;
+        amount: string;
+      }>();
+    return rows.map((r) => ({
+      paymentMethod: r.paymentMethod,
+      status: r.status,
+      count: Number(r.count),
+      amount: Number(r.amount),
+    }));
+  }
+
+  async getIncome(query: IncomeQueryDto) {
+    const { page, limit, skip } = resolvePagination(query);
+    const baseQb = () => this.incomeQb(query);
 
     const total = await baseQb().getCount();
 

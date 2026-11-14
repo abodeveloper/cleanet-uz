@@ -12,7 +12,11 @@ import { PayrollService } from '../../payroll/payroll.service';
 import { ReportsService } from '../../reports/reports.service';
 import { formatCompanySettings } from './assistant-company-settings';
 import { formatWorkerStats } from './assistant-work-format';
+import { DomainAuditService } from '../../../common/services/domain-audit.service';
+import { formatAuditRows, type AuditRow } from './assistant-audit-format';
+
 import {
+  DomainAuditEntityType,
   OrderLifecycleStatus,
   OrderType,
   UserRole,
@@ -35,6 +39,15 @@ import type {
 } from './assistant-tool.types';
 import { DateRangePeriod } from '../../../common/dto/date-range-query.dto';
 
+/** Soha → jurnal turi; `settings` / `all` — guruh filtri. */
+const AUDIT_AREA_TYPES: Record<string, DomainAuditEntityType | undefined> = {
+  services: DomainAuditEntityType.SERVICE,
+  payroll: DomainAuditEntityType.COMPENSATION_PLAN,
+  customers: DomainAuditEntityType.CUSTOMER,
+  rules: DomainAuditEntityType.COMPANY_RULES,
+  company: DomainAuditEntityType.COMPANY,
+};
+
 /** B bosqichi tool'lari — `AssistantDataToolsService` shu yerga yo'naltiradi. */
 export const EXPLORE_TOOL_NAMES = [
   'orders_search',
@@ -42,6 +55,7 @@ export const EXPLORE_TOOL_NAMES = [
   'order_timeline',
   'company_settings',
   'staff_detail',
+  'audit_search',
 ] as const satisfies readonly AssistantDataToolName[];
 export type ExploreToolName = (typeof EXPLORE_TOOL_NAMES)[number];
 
@@ -102,7 +116,32 @@ export class AssistantExploreToolsService {
     private readonly companyRepo: Repository<Company>,
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
+    private readonly domainAudit: DomainAuditService,
   ) {}
+
+  /** «Kim o'zgartirdi?» — Nazorat jurnali, soha va davr bo'yicha. */
+  private async auditSearch(call: AssistantToolCall): Promise<ToolPayload> {
+    const p = call.params ?? {};
+    const range = resolveToolRange(p, DateRangePeriod.LAST30);
+    const area = p.auditArea ?? 'all';
+    const result = await this.domainAudit.findPaginated({
+      page: 1,
+      limit: 15,
+      ...range.query,
+      ...(AUDIT_AREA_TYPES[area]
+        ? { entityType: AUDIT_AREA_TYPES[area] }
+        : { category: area === 'settings' ? 'settings' : 'all' }),
+      ...(p.staffSearch ? { search: p.staffSearch } : {}),
+    });
+    return {
+      summary: formatAuditRows(
+        result.data as unknown as AuditRow[],
+        result.meta.total,
+        `${range.label}${area !== 'all' ? `, soha: ${area}` : ''}`,
+        shortStamp,
+      ),
+    };
+  }
 
   /** Korxonaning O'Z qoidalari — umumiy qo'llanmadan ustun. */
   private async companySettings(user: AuthUser): Promise<ToolPayload> {
@@ -216,6 +255,8 @@ export class AssistantExploreToolsService {
         return this.companySettings(user);
       case 'staff_detail':
         return this.staffDetail(user, call);
+      case 'audit_search':
+        return this.auditSearch(call);
     }
   }
 

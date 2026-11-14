@@ -11,6 +11,7 @@ import { DateRangePeriod } from '../../../common/dto/date-range-query.dto';
 import {
   OrderLifecycleStatus,
   OrderType,
+  PaymentMethod,
   UserRole,
 } from '../../../common/enums';
 import { ExpenseStatus } from '../../../common/enums';
@@ -64,6 +65,25 @@ const PARAM_SCHEMAS: Record<ParamKey, Record<string, unknown>> = {
     type: 'string',
     enum: ['overdue', 'today'],
     description: 'overdue — muddati o‘tgan, today — muddati bugun.',
+  },
+  auditArea: {
+    type: 'string',
+    enum: [
+      'all',
+      'settings',
+      'services',
+      'payroll',
+      'customers',
+      'rules',
+      'company',
+    ],
+    description:
+      'services — xizmat/narx, settings — sozlamalar, payroll — ish haqi rejalari, customers — mijozlar, rules — ichki qoidalar.',
+  },
+  paymentMethod: {
+    type: 'string',
+    enum: Object.values(PaymentMethod),
+    description: 'To‘lov usuli: cash (naqd), click, card va h.k.',
   },
   staffSearch: {
     type: 'string',
@@ -122,7 +142,9 @@ const TOOL_PARAMS: Partial<Record<AssistantDataToolName, ParamKey[]>> = {
   customer_debt_search: ['customerSearch'],
   customer_lookup: ['customerSearch'],
   expenses_period: ['expenseStatus'],
+  finance_income_period: ['paymentMethod'],
   vehicle_lookup: ['plateSearch'],
+  vehicle_day: ['plateSearch', 'workDate'],
   drivers_live: ['onRoadOnly'],
   attendance_today: ['workDate'],
   follow_ups_queue: ['followUpFilter', 'followUpKind'],
@@ -141,6 +163,7 @@ const TOOL_PARAMS: Partial<Record<AssistantDataToolName, ParamKey[]>> = {
   customer_history: ['customerSearch'],
   order_timeline: ['orderRef'],
   staff_detail: ['staffSearch', 'period', 'dateFrom', 'dateTo'],
+  audit_search: ['auditArea', 'staffSearch', 'period', 'dateFrom', 'dateTo'],
 };
 
 /** Bularsiz tool ishlamaydi. */
@@ -152,6 +175,7 @@ const REQUIRED: Partial<Record<AssistantDataToolName, ParamKey[]>> = {
   customer_history: ['customerSearch'],
   order_timeline: ['orderRef'],
   staff_detail: ['staffSearch'],
+  vehicle_day: ['plateSearch'],
 };
 
 export function toolParamKeys(

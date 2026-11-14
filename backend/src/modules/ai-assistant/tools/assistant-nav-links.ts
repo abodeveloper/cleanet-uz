@@ -285,6 +285,8 @@ const TOOL_PAGES: Partial<Record<AssistantDataToolName, string[]>> = {
   customer_history: ['/customers'],
   staff_detail: ['/users'],
   company_settings: ['/settings'],
+  audit_search: ['/audit/settings', '/audit/customers'],
+  vehicle_day: ['/vehicles'],
   debtors_summary: ['/debtors'],
   debtors_top: ['/debtors'],
   customer_debt_search: ['/debtors', '/customers'],

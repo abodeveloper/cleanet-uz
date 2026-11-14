@@ -44,6 +44,10 @@
     { "q": "Bizda tezkor buyurtma necha kunda tayyor bo'ladi?", "anyTools": ["company_settings"] },
     { "q": "Sexga qabulni kim qila oladi?", "anyTools": ["company_settings"] },
     { "q": "Umid Qodirov bu oy qancha ishladi?", "anyTools": ["staff_detail"] },
-    { "q": "Umidga qancha maosh qarzmiz?", "anyTools": ["staff_detail", "payroll_balances"] }
+    { "q": "Umidga qancha maosh qarzmiz?", "anyTools": ["staff_detail", "payroll_balances"] },
+    { "q": "Xizmat narxini kim va qachon o'zgartirgan?", "anyTools": ["audit_search"] },
+    { "q": "Oxirgi haftada sozlamalarda nima o'zgardi?", "anyTools": ["audit_search"] },
+    { "q": "Bu oy naqd qancha pul tushdi?", "anyTools": ["finance_income_period", "finance_summary"] },
+    { "q": "Labo kecha qancha yurdi va kim haydadi?", "anyTools": ["vehicle_day"] }
   ]
 }

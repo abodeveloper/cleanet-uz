@@ -4,6 +4,7 @@ import {
   ExpenseStatus,
   OrderLifecycleStatus,
   OrderType,
+  PaymentMethod,
   UserRole,
 } from '../../../common/enums';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
@@ -498,6 +499,18 @@ ${message.trim()}
     const deadline = this.asText(row.deadline);
     if (deadline === 'overdue' || deadline === 'today') {
       params.deadline = deadline;
+    }
+
+    const area = this.asText(row.auditArea);
+    if (
+      ['all', 'settings', 'services', 'payroll', 'customers', 'rules', 'company'].includes(area)
+    ) {
+      params.auditArea = area as AssistantToolParams['auditArea'];
+    }
+
+    const method = this.asText(row.paymentMethod).toLowerCase();
+    if ((Object.values(PaymentMethod) as string[]).includes(method)) {
+      params.paymentMethod = method as PaymentMethod;
     }
 
     const staff = this.asText(row.staffSearch);

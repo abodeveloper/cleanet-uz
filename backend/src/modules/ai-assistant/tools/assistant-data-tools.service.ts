@@ -1,5 +1,7 @@
 import { resolveToolRange, type ToolRange } from './assistant-period';
 import { formatWorkerStats } from './assistant-work-format';
+import { formatVehicleDay } from './assistant-vehicle-day';
+import { shortStamp } from './assistant-explore-tools.service';
 import {
   AssistantExploreToolsService,
   isExploreTool,
@@ -15,6 +17,7 @@ import {
   FollowUpKind,
   MoneyPlaceKind,
   OrderLifecycleStatus,
+  PaymentStatus,
   UserRole,
 } from '../../../common/enums';
 import { TenantContext } from '../../../common/context/tenant.context';
@@ -455,11 +458,19 @@ export class AssistantDataToolsService {
       }
       case 'finance_income_period': {
         const range = this.resolveRange(call.name, call.params);
-        const result = await this.reports.getIncome({
-          ...range.query,
-          page: 1,
-          limit: 8,
-        });
+        const method = call.params?.paymentMethod;
+        const [result, totals] = await Promise.all([
+          this.reports.getIncome({
+            ...range.query,
+            page: 1,
+            limit: 8,
+            ...(method ? { paymentMethod: method } : {}),
+          }),
+          this.reports.getIncomeTotals({
+            ...range.query,
+            ...(method ? { paymentMethod: method } : {}),
+          }),
+        ]);
         const links = (result.data ?? [])
           .filter((r: { orderId?: string; orderNumber?: number }) => r.orderId)
           .slice(0, 3)
@@ -467,7 +478,11 @@ export class AssistantDataToolsService {
             orderNavLink(r.orderId, r.orderNumber),
           );
         return {
-          summary: this.summarizeFinanceIncome(result, range.label),
+          summary: this.summarizeFinanceIncome(
+            result,
+            totals,
+            method ? `${range.label}, usul: ${method}` : range.label,
+          ),
           links,
         };
       }
@@ -597,6 +612,37 @@ export class AssistantDataToolsService {
         return {
           summary: this.summarizeVehicles(slice, search, places, matched.length),
           links: links.length ? links : undefined,
+        };
+      }
+      case 'vehicle_day': {
+        const search = call.params?.plateSearch?.trim();
+        if (!search) throw new Error('plateSearch parametri kerak');
+        const matched = this.filterVehicles(await this.vehicles.list(false), search);
+        if (matched.length === 0) {
+          return { summary: `«${this.safeText(search, 20)}» bo‘yicha mashina topilmadi.` };
+        }
+        if (matched.length > 1) {
+          return {
+            summary: `«${this.safeText(search, 20)}» bo‘yicha ${matched.length} ta mashina: ${matched
+              .slice(0, 6)
+              .map((v) => `${this.safeText(v.name, 24)}${v.plateNumber ? ` (${v.plateNumber})` : ''}`)
+              .join(', ')}. Qaysi biri ekanini aniqlashtiring.`,
+          };
+        }
+        const v = matched[0];
+        const date = call.params?.workDate ?? businessDateKey(new Date());
+        const history = await this.vehicles.history(v.id, date);
+        return {
+          summary: formatVehicleDay(history as never, shortStamp),
+          links: [
+            {
+              href: `/vehicles/${v.id}`,
+              label: v.plateNumber
+                ? `${this.safeText(v.name, 24)} · ${v.plateNumber}`
+                : this.safeText(v.name, 40),
+              kind: 'page',
+            },
+          ],
         };
       }
       case 'drivers_live': {
@@ -1115,18 +1161,37 @@ export class AssistantDataToolsService {
 
   private summarizeFinanceIncome(
     result: Awaited<ReturnType<ReportsService['getIncome']>>,
+    totals: Awaited<ReturnType<ReportsService['getIncomeTotals']>>,
     period: string,
   ) {
     const rows = result.data ?? [];
-    const totalAmount = rows.reduce(
-      (s: number, r: { amount: string }) => s + Number(r.amount),
-      0,
+    // JAMI — butun davr bo'yicha (sahifadagi 8 ta emas): ilgari model
+    // ro'yxatning birinchi sahifasi summasini «tushum» deb aytishi mumkin edi.
+    const sum = (list: typeof totals) =>
+      list.reduce((s, r) => s + r.amount, 0);
+    const count = (list: typeof totals) =>
+      list.reduce((s, r) => s + r.count, 0);
+    const confirmed = totals.filter(
+      (r) => r.status === (PaymentStatus.COMPLETED as string),
     );
+    const pending = totals.filter(
+      (r) => r.status === (PaymentStatus.PENDING as string),
+    );
+    const byMethod = new Map<string, number>();
+    for (const r of confirmed) {
+      byMethod.set(r.paymentMethod, (byMethod.get(r.paymentMethod) ?? 0) + r.amount);
+    }
     const lines = [
       `Kirim (davr: ${period}):`,
-      `- Ko‘rsatilgan yozuvlar: ${rows.length} / jami ${result.meta?.total ?? rows.length} ta`,
-      `- Ko‘rsatilganlar summasi: ${totalAmount.toFixed(2)} so‘m`,
-    ];
+      `- Jami tasdiqlangan: ${formatSom(sum(confirmed))} (${count(confirmed)} ta to‘lov)`,
+      byMethod.size
+        ? `- Usul bo‘yicha: ${[...byMethod].map(([m, a]) => `${m} ${formatSom(a)}`).join(', ')}`
+        : '',
+      count(pending)
+        ? `- Kassaga topshirilishi/tasdiq kutilmoqda: ${formatSom(sum(pending))} (${count(pending)} ta)`
+        : '',
+      rows.length ? 'Oxirgi to‘lovlar:' : '',
+    ].filter(Boolean);
     for (const r of rows.slice(0, 6)) {
       lines.push(
         `- #${r.orderNumber} ${this.safeText(r.customerName)}: ${r.amount} (${r.paymentMethod}, ${r.status})`,

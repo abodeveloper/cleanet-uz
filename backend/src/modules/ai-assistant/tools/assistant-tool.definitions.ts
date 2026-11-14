@@ -112,7 +112,9 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
   {
     name: 'finance_income_period',
     description:
-      'Davr bo‘yicha kirim (to‘lovlar): soni va oxirgi to‘lovlar ro‘yxati. params: period.',
+      'Davr bo‘yicha kirim (to‘lovlar): JAMI tasdiqlangan summa va soni, to‘lov usuli bo‘yicha, tasdiq kutayotgani ' +
+      'va oxirgi to‘lovlar. params: period yoki dateFrom/dateTo, paymentMethod (faqat naqd/click …). ' +
+      '«Bugun qancha pul tushdi», «sentabrda naqd qancha olindi» savollariga.',
     allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.CASHIER],
     defaultPeriod: DateRangePeriod.TODAY,
   },
@@ -492,6 +494,24 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
       'va qoldig‘i. params.staffSearch — ism; period yoki dateFrom/dateTo (odatiy — shu oy). ' +
       '«Umid bu oy qancha ishladi», «Bekzodning natijasi», «Umidga qancha qarzmiz» savollariga.',
     allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+  },
+  {
+    name: 'audit_search',
+    description:
+      'NAZORAT JURNALI: kim, qachon, nimani nimadan nimaga o‘zgartirdi — xizmat narxlari, korxona sozlamalari, ' +
+      'xodim ish haqi rejasi, mijoz kartasi, ichki qoidalar. params: auditArea (services | settings | payroll | ' +
+      'customers | rules | company | all), staffSearch (kim qilgani — ism), period yoki dateFrom/dateTo (odatiy 30 kun). ' +
+      '«Narxni kim o‘zgartirdi», «sozlamani kim almashtirdi», «Umidning stavkasi qachon o‘zgardi» savollariga.',
+    allowedRoles: [UserRole.COMPANY_ADMIN],
+  },
+  {
+    name: 'vehicle_day',
+    description:
+      'BITTA mashinaning bir KUNI: qancha km yurdi, nechta safar, kim haydadi (km bilan), dvigatel yoniq turgan vaqt, ' +
+      'eng yuqori tezlik, 20 daqiqadan uzoq to‘xtashlar va buzilishlar (tezlik, ish vaqtidan tashqari, tracker uzilishi). ' +
+      'params.plateSearch — raqam yoki nomi (majburiy), workDate YYYY-MM-DD (bo‘sh — bugun). ' +
+      '«Labo kecha qancha yurdi», «Damas qayerda uzoq turdi», «kim haydadi» savollariga.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
   },
 ];
 
