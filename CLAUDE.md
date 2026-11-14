@@ -444,6 +444,15 @@ Chuqurlashtiruvchi tool'lar: `problem_orders`, `rewash_breakdown`,
 va mavjud hisobotlardan `staff_performance` (`getWorkforce`, ish haqi faqat
 rahbarga), `services_report`, `pnl_report` — raqamlar hisobot sahifalari
 bilan BIR XIL. Frontend kutish vaqti 90 s (`ASK_TIMEOUT_MS`).
+**Javob BOSQICHLARI ekranda** (`POST /ai/assistant/ask/stream`, `text/event-stream`):
+servis har HAQIQIY qadamda `progress()` chaqiradi (`assistant-progress.ts`:
+tushunish → ma'lumot (tool nomlari) → chuqurlashtirish → amal → javob yozish),
+oxirida `result` yoki `error`. Taymerli soxta bosqich YO'Q. Web
+(`ask-stream.ts`, faqat web — barrel'da emas) yozuvni tool sohasidan tanlaydi
+(`ask-stages.ts`, `assistant.stages.*` to'rt tilda); o'tganlari ✓, hozirgisi
+yorug'lik bilan, yangi javob yumshoq paydo bo'ladi (`assistant-reveal`).
+Oddiy `POST /ask` qoladi — mobil uni ishlatadi. Keyingi qadam: javob matnini
+ham oqim bilan chiqarish. Guard: `modules/ai-assistant/ask-stages.spec.ts`.
 **Ertalabki tahlil xabari** (`health/business-health-notifier.service.ts`,
 tur va mavzu `business_health_daily` / `business_health`). Har 10 daqiqalik
 tikda korxona `day_reminder_hour` soatidan keyingi 3 soat ichida, kuniga

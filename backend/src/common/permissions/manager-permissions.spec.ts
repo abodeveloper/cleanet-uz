@@ -26,6 +26,7 @@ function controllers(dir: string): string[] {
 const NOT_GATED = new Set([
   'ai-assistant/ai-assistant.controller.ts POST actions/confirm', // servis tekshiradi
   'ai-assistant/ai-assistant.controller.ts POST ask', // savol
+  'ai-assistant/ai-assistant.controller.ts POST ask/stream', // savol — bosqichlar bilan
   'ai-assistant/ai-assistant.controller.ts POST transcribe', // ovozdan matn
   'driver-tracking/vehicle-tracking.controller.ts POST requests/:requestId/decide', // huquq servisda: VEHICLE_MANAGE
   'ai-assistant/ai-insights.controller.ts PATCH findings/:id/ack', // nazoratning o'zi

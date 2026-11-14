@@ -1,3 +1,4 @@
+import { NO_PROGRESS, type AssistantProgress } from './assistant-progress';
 import {
   BadRequestException,
   HttpException,
@@ -73,11 +74,19 @@ export class AiAssistantService {
   ) {}
 
   /** Savolga ketgan hamma model chaqiruvi bitta hisoblagichda (`llm-meter`). */
-  ask(dto: AskAssistantDto, user: AuthUser) {
-    return withLlmMeter(() => this.answer(dto, user));
+  ask(
+    dto: AskAssistantDto,
+    user: AuthUser,
+    progress: AssistantProgress = NO_PROGRESS,
+  ) {
+    return withLlmMeter(() => this.answer(dto, user, progress));
   }
 
-  private async answer(dto: AskAssistantDto, user: AuthUser) {
+  private async answer(
+    dto: AskAssistantDto,
+    user: AuthUser,
+    progress: AssistantProgress,
+  ) {
     const askStarted = Date.now();
     const config = await this.companyAi.resolveLlmConfig(user.companyId);
     if (!config) {
@@ -134,6 +143,7 @@ export class AiAssistantService {
 
     // Chegara faqat modelga boradigan savolga — keshdan javob bepul.
     await this.usage.assertWithinLimits(user);
+    progress({ stage: 'understanding' });
 
     // Bilim qidiruvi va tool rejasi bir-biriga bog‘liq emas — parallel ketadi.
     const [retrieval, toolPlan, companyRules] = await Promise.all([
@@ -158,6 +168,10 @@ export class AiAssistantService {
       ReturnType<AssistantDataToolsService['executeAll']>
     > = [];
     if (toolPlan.needsData && toolPlan.tools.length > 0) {
+      progress({
+        stage: 'data',
+        tools: toolPlan.tools.map((t) => t.name),
+      });
       toolResults = await this.dataTools.executeAll(user, toolPlan.tools);
       toolResults = await this.drillDown(
         dto.message,
@@ -165,12 +179,14 @@ export class AiAssistantService {
         config,
         toolResults,
         askStarted,
+        progress,
       );
       dataContext = this.dataTools.formatResultsForPrompt(toolResults);
       dataToolNames = toolResults.filter((r) => r.ok).map((r) => r.name);
     }
 
     // Amal TAKLIFI — faqat amal so‘ralganda; bajarish foydalanuvchi tasdig‘idan keyin.
+    if (wantsAction) progress({ stage: 'action' });
     const proposed: ProposeOutcome = wantsAction
       ? await this.actionService.propose({
           message: dto.message,
@@ -299,6 +315,7 @@ ${dto.message.trim()}
 `.trim();
 
     const started = Date.now();
+    progress({ stage: 'writing', analysis: isAnalysis });
     try {
       const result = await this.llm.generateText({
         llm: config,
@@ -421,6 +438,7 @@ ${dto.message.trim()}
     config: LlmConfig,
     results: AssistantToolResult[],
     askStarted: number,
+    progress: AssistantProgress,
   ): Promise<AssistantToolResult[]> {
     const text = message.toLowerCase();
     const deepen =
@@ -434,6 +452,7 @@ ${dto.message.trim()}
       if (Date.now() - askStarted > DRILL_BUDGET_MS) break;
       const next = await this.toolPlanner.followUp(message, user, config, all);
       if (next.length === 0) break;
+      progress({ stage: 'drilldown', tools: next.map((t) => t.name) });
       all = [...all, ...(await this.dataTools.executeAll(user, next))];
     }
     return all;

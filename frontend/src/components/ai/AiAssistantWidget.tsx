@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import {
   Bot,
+  Check,
   CircleHelp,
   History,
   Loader2,
@@ -14,7 +15,12 @@ import {
   X,
 } from "lucide-react";
 import { useTranslation } from "@/i18n";
-import { getAssistantPages, useAskAssistant } from "@/modules/ai-assistant";
+import { getAssistantPages } from "@/modules/ai-assistant";
+import {
+  pushStage,
+  type AssistantStageKey,
+} from "@/modules/ai-assistant/ask-stages";
+import { askAssistantStream } from "@/modules/ai-assistant/ask-stream";
 import { useAssistantVoice } from "@/modules/ai-assistant/use-assistant-voice";
 import {
   useCompanyPermissions,
@@ -100,7 +106,11 @@ export function AiAssistantWidget() {
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const pendingDraftRef = useRef<string | null>(null);
-  const ask = useAskAssistant();
+  const [asking, setAsking] = useState(false);
+  /** Server haqiqatan o'tgan bosqichlar — oxirgisi hozirgisi. */
+  const [stages, setStages] = useState<AssistantStageKey[]>([]);
+  /** Hozirgina kelgan javob — yumshoq paydo bo'ladi (tarixdagilar emas). */
+  const [revealId, setRevealId] = useState<string | null>(null);
   const user = useAuthStore((s) => s.user);
   const userRole = user?.role;
   const perms = useCompanyPermissions();
@@ -137,7 +147,7 @@ export function AiAssistantWidget() {
     if (!open) return;
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [messages, open, ask.isPending, historyOpen]);
+  }, [messages, open, asking, stages, historyOpen]);
 
   const [wasOpen, setWasOpen] = useState(open);
   if (wasOpen !== open) {
@@ -211,7 +221,7 @@ export function AiAssistantWidget() {
 
   const send = async (text: string) => {
     const message = text.trim();
-    if (!message || ask.isPending) return;
+    if (!message || asking) return;
 
     const state = useAssistantUiStore.getState();
     const prior =
@@ -223,9 +233,11 @@ export function AiAssistantWidget() {
 
     appendMessage({ role: "user", text: message });
     setInput("");
+    setStages([]);
+    setAsking(true);
 
     try {
-      const res = await ask.mutateAsync({
+      const res = await askAssistantStream({
         message,
         pagePath: pathname,
         locale,
@@ -238,8 +250,11 @@ export function AiAssistantWidget() {
           logisticsMap: true,
           logisticsPages: true,
         }),
-      });
+      }, (stage) => setStages((list) => pushStage(list, stage)));
+      const id = crypto.randomUUID();
+      setRevealId(id);
       appendMessage({
+        id,
         role: "assistant",
         text: res.answer,
         links: res.links,
@@ -259,6 +274,9 @@ export function AiAssistantWidget() {
         text: String(errorText),
         isError: true,
       });
+    } finally {
+      setAsking(false);
+      setStages([]);
     }
   };
 
@@ -471,6 +489,7 @@ export function AiAssistantWidget() {
               key={m.id}
               className={cn(
                 "max-w-[95%] text-sm leading-relaxed",
+                m.id === revealId && "assistant-reveal",
                 m.role === "user"
                   ? "ml-auto rounded-2xl bg-primary px-3 py-2 text-primary-foreground whitespace-pre-wrap"
                   : "mr-auto w-full rounded-2xl border px-3 py-2.5 shadow-(--shadow-card)",
@@ -501,10 +520,41 @@ export function AiAssistantWidget() {
             </div>
           ))}
 
-          {ask.isPending && (
-            <div className="mr-auto flex items-center gap-2 rounded-2xl border border-border/70 bg-background px-3 py-2.5 text-sm text-muted-foreground shadow-(--shadow-card)">
-              <Loader2 className="size-3.5 animate-spin text-primary" />
-              {t("assistant.thinking")}
+          {asking && (
+            <div
+              className="mr-auto w-full max-w-[95%] rounded-2xl border border-border/70 bg-background px-3 py-2.5 text-sm shadow-(--shadow-card)"
+              aria-live="polite"
+            >
+              {stages.length === 0 ? (
+                <p className="flex items-center gap-2 text-muted-foreground">
+                  <Loader2 className="size-3.5 animate-spin text-primary" />
+                  <span className="assistant-shimmer">{t("assistant.thinking")}</span>
+                </p>
+              ) : (
+                <ol className="space-y-1.5">
+                  {stages.map((key, i) => {
+                    const current = i === stages.length - 1;
+                    return (
+                      <li
+                        key={`${key}-${i}`}
+                        className={cn(
+                          "assistant-step flex items-center gap-2",
+                          current ? "text-foreground" : "text-muted-foreground",
+                        )}
+                      >
+                        {current ? (
+                          <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" />
+                        ) : (
+                          <Check className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                        )}
+                        <span className={cn(current && "assistant-shimmer")}>
+                          {t(`assistant.stages.${key}` as "assistant.stages.writing")}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
             </div>
           )}
         </>
@@ -518,7 +568,7 @@ export function AiAssistantWidget() {
       value={input}
       onChange={setInput}
       onSend={() => void send(input)}
-      asking={ask.isPending}
+      asking={asking}
       phase={voice.phase}
       elapsedMs={voice.elapsedMs}
       levels={voice.levels}

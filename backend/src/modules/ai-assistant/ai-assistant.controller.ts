@@ -2,8 +2,11 @@ import {
   Body,
   Controller,
   Get,
+  HttpException,
+  Logger,
   Post,
   Query,
+  Res,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -17,6 +20,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
 import { memoryStorage } from 'multer';
+import type { Response } from 'express';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums';
@@ -46,6 +50,8 @@ const ASSISTANT_ROLES = [
 @ApiBearerAuth()
 @Controller('ai/assistant')
 export class AiAssistantController {
+  private readonly logger = new Logger(AiAssistantController.name);
+
   constructor(
     private readonly assistant: AiAssistantService,
     private readonly actions: AssistantActionService,
@@ -58,6 +64,73 @@ export class AiAssistantController {
   @ApiOperation({ summary: 'AI yordamchidan savol so‘rash' })
   ask(@Body() dto: AskAssistantDto, @CurrentUser() user: AuthUser) {
     return this.assistant.ask(dto, user);
+  }
+
+  /**
+   * Xuddi `ask`, lekin javob tayyorlanayotganda BOSQICHLARNI ham yuboradi
+   * (`text/event-stream`, har qator `data: {json}`): `stage` — server hozir
+   * nima qilyapti, oxirida `result` (o'sha `ask` javobi) yoki `error`.
+   * Chat oynasi «Savolni tushunyapman → Buyurtmalarni ko'ryapman → Javobni
+   * yozyapman» ni shundan chizadi. `ask` qoladi — mobil ilova uni ishlatadi.
+   */
+  @Post('ask/stream')
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
+  @Roles(...ASSISTANT_ROLES)
+  @ApiOperation({ summary: 'AI yordamchidan savol — bosqichlar oqimi bilan' })
+  async askStream(
+    @Body() dto: AskAssistantDto,
+    @CurrentUser() user: AuthUser,
+    @Res() res: Response,
+  ): Promise<void> {
+    res.status(200);
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    // Proksi (Caddy/nginx) oqimni yig'ib, oxirida bir yo'la bermasin.
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders();
+
+    const send = (event: Record<string, unknown>) => {
+      if (res.writableEnded || res.destroyed) return;
+      res.write(`data: ${JSON.stringify(event)}\n\n`);
+    };
+
+    try {
+      const result = await this.assistant.ask(dto, user, (stage) =>
+        send({ type: 'stage', ...stage }),
+      );
+      send({ type: 'result', data: result });
+    } catch (err) {
+      send({ type: 'error', ...this.streamError(err) });
+    } finally {
+      if (!res.writableEnded) res.end();
+    }
+  }
+
+  /** Sarlavha allaqachon yuborilgan — xato oqim ichida, odatiy shaklda. */
+  private streamError(err: unknown): {
+    status: number;
+    message: string | string[];
+    code?: string;
+  } {
+    if (err instanceof HttpException) {
+      const body = err.getResponse();
+      const obj =
+        typeof body === 'object' && body !== null
+          ? (body as { message?: string | string[]; code?: string })
+          : {};
+      return {
+        status: err.getStatus(),
+        message: obj.message ?? (typeof body === 'string' ? body : err.message),
+        ...(obj.code ? { code: obj.code } : {}),
+      };
+    }
+    this.logger.error(
+      `AI oqim xatosi: ${err instanceof Error ? err.stack : String(err)}`,
+    );
+    return {
+      status: 500,
+      message: 'AI javob bera olmadi. Qayta urinib ko‘ring.',
+    };
   }
 
   @Post('transcribe')
