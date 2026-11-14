@@ -101,6 +101,9 @@ export class CustomerBotAiService implements OnModuleInit {
         // O'ylovchi model uzun o'zbekcha javobni 12 s (standart) ga
         // sig'dira olmasdi — har savol «Vaqt tugadi» bo'lib yiqilardi.
         timeoutMs: CUSTOMER_AI_TIMEOUT_MS,
+        // Bepul tarifda kvota model bo'yicha — 3 ta model rad etsa ham
+        // keyingilari sinaladi (xodim chati kabi).
+        loopBudgetMs: CUSTOMER_AI_TIMEOUT_MS,
       });
       await this.usage.recordCustomerBot(
         q.companyId,

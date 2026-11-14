@@ -71,6 +71,11 @@ export type LlmGenerateInput = {
    * modelda 12 s ga sig'masdi va har savol «Vaqt tugadi» bilan yiqilardi.
    */
   timeoutMs?: number;
+  /**
+   * Gemini JSON: 3 ta modeldan keyin ham shu vaqt (ms) ichida keyingi
+   * modellar sinaladi (kvota model bo'yicha). Bo'sh — faqat 3 ta.
+   */
+  loopBudgetMs?: number;
 };
 
 export type LlmTextResult = {

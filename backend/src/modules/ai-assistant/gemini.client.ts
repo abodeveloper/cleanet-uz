@@ -18,6 +18,8 @@ export type GeminiGenerateInput = {
   maxOutputTokens?: number;
   /** generateJson: bitta modelni kutish (ms); bo'sh — 12 s (reja, amal). */
   timeoutMs?: number;
+  /** generateJson: 3 tadan keyingi modellarni shu vaqt (ms) ichida sinash. */
+  loopBudgetMs?: number;
 };
 
 export type GeminiGenerateResult = {
@@ -181,7 +183,13 @@ export class GeminiClient {
     // Reja qadami ixtiyoriy, lekin u yiqilsa javob raqamsiz qoladi.
     // Sozlangan model kvotaga tiqilsa keyingisi ishlashi uchun 3 ta urinish —
     // ko‘prog‘i foydalanuvchini bekorga kuttiradi (zaxira reja baribir bor).
-    for (const model of candidates.slice(0, 3)) {
+    // `loopBudgetMs` berilsa (mijoz boti) — 3 tadan keyin ham vaqt
+    // yetguncha keyingi modellar: bepul tarifda kvota MODEL bo'yicha, 3 ta
+    // model 429/404 bersa ham boshqasi ishlaydi (xodim chati `generateText`
+    // shunday qiladi va ishlaganda bot «Tushunmadim» der edi).
+    const loopDeadline = Date.now() + (input.loopBudgetMs ?? 0);
+    for (const [i, model] of candidates.entries()) {
+      if (i >= 3 && Date.now() > loopDeadline) break;
       tried.push(model);
       const attempt = await this.tryGenerateJson({ ...input, model });
       if (attempt.ok) {
@@ -199,7 +207,7 @@ export class GeminiClient {
     }
 
     throw new LlmProviderError(
-      `Gemini JSON javob bermadi: ${errors.slice(0, 3).join(' | ')}`,
+      `Gemini JSON javob bermadi: ${errors.slice(0, 4).join(' | ')}`,
       geminiFailureReason(errors),
     );
   }
