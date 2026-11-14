@@ -29,6 +29,11 @@ const NOT_GATED = new Set([
   'ai-assistant/ai-assistant.controller.ts POST ask/stream', // savol — bosqichlar bilan
   'ai-assistant/ai-assistant.controller.ts POST feedback', // o'z javobiga baho
   'ai-assistant/ai-assistant.controller.ts POST transcribe', // ovozdan matn
+  // Xodimning O'Z AI suhbatlari — korxona ma'lumotiga tegmaydi.
+  'ai-assistant/threads/assistant-threads.controller.ts PUT :id',
+  'ai-assistant/threads/assistant-threads.controller.ts PATCH :id',
+  'ai-assistant/threads/assistant-threads.controller.ts DELETE :id',
+  'ai-assistant/threads/assistant-threads.controller.ts POST :id/restore',
   'driver-tracking/vehicle-tracking.controller.ts POST requests/:requestId/decide', // huquq servisda: VEHICLE_MANAGE
   'ai-assistant/ai-insights.controller.ts PATCH findings/:id/ack', // nazoratning o'zi
   'orders/orders.controller.ts POST lookup/short-id', // o'qish

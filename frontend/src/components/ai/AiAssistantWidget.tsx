@@ -19,7 +19,6 @@ import {
   Minimize2,
   Sparkles,
   SquarePen,
-  Trash2,
   X,
 } from "lucide-react";
 import { useTranslation } from "@/i18n";
@@ -48,7 +47,7 @@ import {
   useInternalRulesEnabled,
 } from "@/modules/companies";
 import {
-  threadTitle,
+  threadHasContent,
   useAssistantUiStore,
   type AssistantChatMessage,
   type AssistantThread,
@@ -68,18 +67,10 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useHideOnScroll } from "@/hooks/useHideOnScroll";
 import { cn } from "@/lib/utils";
 import { appToast } from "@/lib/app-toast";
-
-function formatThreadTime(
-  ts: number,
-  t: (key: string, params?: Record<string, string | number>) => string,
-) {
-  const mins = Math.max(0, Math.round((Date.now() - ts) / 60_000));
-  if (mins < 1) return t("assistant.justNow");
-  if (mins < 60) return t("assistant.minutesAgo", { n: mins });
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return t("assistant.hoursAgo", { n: hours });
-  return t("assistant.yesterday");
-}
+import { toast } from "sonner";
+import { AssistantHistoryPanel } from "./AssistantHistoryPanel";
+import { threadsApi } from "@/modules/ai-assistant/threads-api";
+import { useAssistantThreadSync } from "@/modules/ai-assistant/use-thread-sync";
 
 /** Vaqt — javob tayyorlanish davomiyligi uchun (hodisa ichida chaqiriladi). */
 const nowMs = () => Date.now();
@@ -169,10 +160,64 @@ export function AiAssistantWidget() {
   const historyThreads: AssistantThread[] = useMemo(
     () =>
       (threads ?? [])
-        .filter((t) => t.messages.length > 0)
+        .filter(threadHasContent)
         .sort((a, b) => b.updatedAt - a.updatedAt),
     [threads],
   );
+  const { loadThread } = useAssistantThreadSync(open && threadReady);
+  const [openingId, setOpeningId] = useState<string | null>(null);
+  const renameThread = useAssistantUiStore((s) => s.renameThread);
+  const restoreThread = useAssistantUiStore((s) => s.restoreThread);
+
+  // Faol suhbat xabarlari brauzerda yo'q (boshqa qurilmada yozilgan yoki
+  // o'chirilgandan keyin unga o'tildi) — serverdan.
+  const activeUnloaded =
+    (threads ?? []).find((x) => x.id === activeId)?.loaded === false;
+  useEffect(() => {
+    if (!open || !activeUnloaded || !activeId) return;
+    loadThread(activeId).catch(() => undefined);
+  }, [open, activeUnloaded, activeId, loadThread]);
+
+  /** Ro'yxatdan ochish: xabarlari brauzerda bo'lmasa — serverdan. */
+  const openFromHistory = async (id: string) => {
+    const thread = (threads ?? []).find((x) => x.id === id);
+    if (thread?.loaded === false) {
+      setOpeningId(id);
+      try {
+        await loadThread(id);
+      } catch {
+        appToast.error(t("assistant.loadFailed"));
+        return;
+      } finally {
+        setOpeningId(null);
+      }
+    }
+    openThread(id);
+    setHistoryOpen(false);
+  };
+
+  const renameFromHistory = (thread: AssistantThread, title: string | null) => {
+    renameThread(thread.id, title);
+    threadsApi.rename(thread.id, title).catch(() => {
+      renameThread(thread.id, thread.title ?? null);
+      appToast.error(t("assistant.errorGeneric"));
+    });
+  };
+
+  /** O'chirish — darhol, lekin toast'da «Qaytarish» (server 24 soat saqlaydi). */
+  const deleteFromHistory = (thread: AssistantThread) => {
+    removeThread(thread.id);
+    void threadsApi.remove(thread.id).catch(() => undefined);
+    toast(t("assistant.deleted"), {
+      action: {
+        label: t("assistant.undo"),
+        onClick: () => {
+          restoreThread(thread);
+          void threadsApi.restore(thread.id).catch(() => undefined);
+        },
+      },
+    });
+  };
 
   useEffect(() => {
     const unsub = useAssistantUiStore.persist.onFinishHydration(() => {
@@ -550,60 +595,14 @@ export function AiAssistantWidget() {
       className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4"
     >
       {historyOpen ? (
-        <div className="space-y-3">
-          <div>
-            <h3 className="text-sm font-semibold text-foreground">
-              {t("assistant.history")}
-            </h3>
-            <p className="text-xs text-muted-foreground">
-              {t("assistant.historyHint")}
-            </p>
-          </div>
-          {historyThreads.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-border bg-muted/30 px-3 py-4 text-sm leading-relaxed text-muted-foreground">
-              {t("assistant.historyEmpty")}
-            </p>
-          ) : (
-            <ul className="space-y-1.5">
-              {historyThreads.map((thread) => (
-                <li key={thread.id}>
-                  <div
-                    className={cn(
-                      "flex items-start gap-1 rounded-xl border px-2 py-2",
-                      thread.id === activeId
-                        ? "border-primary/40 bg-primary/8"
-                        : "border-border/80 bg-background",
-                    )}
-                  >
-                    <button
-                      type="button"
-                      className="min-w-0 flex-1 px-1 text-left"
-                      onClick={() => {
-                        openThread(thread.id);
-                        setHistoryOpen(false);
-                      }}
-                    >
-                      <span className="block truncate text-sm font-medium text-foreground">
-                        {threadTitle(thread) || t("assistant.untitled")}
-                      </span>
-                      <span className="mt-0.5 block text-[11px] text-muted-foreground">
-                        {formatThreadTime(thread.updatedAt, t)}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                      aria-label={t("assistant.deleteChat")}
-                      onClick={() => removeThread(thread.id)}
-                    >
-                      <Trash2 className="size-3.5" />
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <AssistantHistoryPanel
+          threads={threads ?? []}
+          activeId={activeId}
+          openingId={openingId}
+          onOpen={(id) => void openFromHistory(id)}
+          onRename={renameFromHistory}
+          onDelete={deleteFromHistory}
+        />
       ) : (
         <>
           {messages.length === 0 && (

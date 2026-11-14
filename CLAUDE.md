@@ -637,6 +637,26 @@ belgilanmaydi (keyingi tikda qayta), dam olish/bayram kuni hukm yo'q
 `data.metric` kodi ekranda tarjima qilinadi. Guard:
 `actions/metric-watch-rules.spec.ts`.
 
+**SUHBATLAR — serverda, 30 kun** (`assistant_threads`, migratsiya
+`1793340000000`, `threads/assistant-threads.service.ts`, `/ai/assistant/threads`).
+Ilgari faqat brauzerda 24 soat turardi (boshqa qurilmada yo'q). Xabarlar —
+ekran ko'rinishi JSONB'da (`cleanMessages` — faqat ma'lum maydonlar, ≤ 40,
+≤ 400 KB), id mijozdan (uuid). Har amal faqat O'Z suhbati (`user_id` +
+`company_id`; birovning id si bilan PUT — 404). O'chirish yumshoq
+(`deleted_at`, toast'da «Qaytarish»), har kecha 30 kundan eski va 24 soat
+oldin o'chirilgani butunlay o'chadi. Qidiruv serverda (nom, birinchi savol,
+butun matn). Brauzer — kesh (`assistant-ui-store`: oxirgi 12 suhbat
+xabarlari bilan, qolgani `loaded: false` — ochilganda serverdan),
+sinxron `use-thread-sync.ts` (o'zgargan suhbat 1,5 s dan keyin PUT, ro'yxat
+ochilganda va oynaga qaytganda). UI: `AssistantHistoryPanel` (Bugun / Kecha
+/ Oxirgi 7 kun / Oldinroq, nomini o'zgartirish, o'chirish).
+**Xato javob — turi bilan** (`modules/ai-assistant/ask-error.ts` →
+`classifyAskError`, `AssistantErrorNotice`): chegara, AI o'chiq, korxona
+kaliti, vaqt tugadi, aloqa, band, server — har biri o'z sarlavhasi va
+keyingi qadami; oxirgi xatoda «Qayta urinish» (chegara/o'chiq AI'da yo'q).
+«To'xtatish» (yozilgan qism saqlanadi), 8 s dan keyin kutish soniyalari,
+javob ustida «N soniyada tayyorlandi · N ta qadam» (`AssistantRunMeta`).
+
 **Kengaytirilgan panel** — kompyuterda sarlavhadagi tugma (`expanded`,
 `assistant-ui-store`, eslab qolinadi): o'ngda yuqoridan pastgacha, eni
 44rem, chap tomonda sahifa ko'rinib turadi (javobdagi havolaga o'tib

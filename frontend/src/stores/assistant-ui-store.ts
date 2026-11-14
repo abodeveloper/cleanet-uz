@@ -41,11 +41,29 @@ export type AssistantThread = {
   ownerKey: string;
   updatedAt: number;
   messages: AssistantChatMessage[];
+  /** Xodim qo'ygan nom (serverda). */
+  title?: string | null;
+  /** Serverdagi birinchi savol — xabarlari hali yuklanmagan suhbat nomi. */
+  firstQuestion?: string;
+  /** Serverdagi xabarlar soni (yuklanmagan suhbatda `messages` bo'sh). */
+  messageCount?: number;
+  /** `false` — faqat ro'yxat ma'lumoti, xabarlar ochilganda serverdan. */
+  loaded?: boolean;
 };
 
-const THREAD_TTL_MS = 24 * 60 * 60 * 1000;
+/** Server bilan bir xil: suhbat 30 kun saqlanadi. */
+const THREAD_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_MESSAGES = 40;
-const MAX_THREADS = 10;
+const MAX_THREADS = 100;
+/** Brauzerda xabarlari bilan saqlanadigan suhbatlar — qolgani serverdan. */
+const CACHED_FULL_THREADS = 12;
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Suhbatda mazmun bormi (yuklangan xabar yoki serverdagi son). */
+export function threadHasContent(t: AssistantThread): boolean {
+  return t.messages.length > 0 || (t.messageCount ?? 0) > 0;
+}
 
 type AssistantUiState = {
   open: boolean;
@@ -68,6 +86,25 @@ type AssistantUiState = {
   startNewThread: () => void;
   openThread: (id: string) => void;
   removeThread: (id: string) => void;
+  /** Serverdagi ro'yxatni keshga qo'shish (yuklanmagan suhbatlar — nomi bilan). */
+  mergeRemote: (
+    items: Array<{
+      id: string;
+      title: string | null;
+      firstQuestion: string;
+      messageCount: number;
+      updatedAt: string;
+    }>,
+  ) => void;
+  /** Serverdan yuklangan suhbat xabarlari. */
+  setThreadMessages: (
+    id: string,
+    messages: AssistantChatMessage[],
+    title: string | null,
+  ) => void;
+  renameThread: (id: string, title: string | null) => void;
+  /** O'chirilgan suhbatni qaytarish («Qaytarish» tugmasi). */
+  restoreThread: (thread: AssistantThread) => void;
   /** Faol suhbatdan xabarlarni olib tashlash («Qayta urinish» — xato va savol). */
   removeMessages: (ids: string[]) => void;
   /** Xabar maydonlarini yangilash (baho). */
@@ -92,6 +129,15 @@ function newId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+/** Suhbat id — server bilan bir xil (uuid). */
+function newThreadId() {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) =>
+        (Number(c) ^ (Math.random() * 16) >> (Number(c) / 4)).toString(16),
+      );
+}
+
 function pruneThreads(
   threads: AssistantThread[] | undefined,
   ownerKey: string | null,
@@ -111,7 +157,7 @@ function pruneThreads(
 
 function makeThread(ownerKey: string): AssistantThread {
   return {
-    id: newId(),
+    id: newThreadId(),
     ownerKey,
     updatedAt: Date.now(),
     messages: [],
@@ -119,8 +165,9 @@ function makeThread(ownerKey: string): AssistantThread {
 }
 
 export function threadTitle(thread: AssistantThread): string {
+  if (thread.title?.trim()) return thread.title.trim();
   const first = thread.messages.find((m) => m.role === 'user');
-  const text = first?.text.trim() ?? '';
+  const text = (first?.text ?? thread.firstQuestion ?? '').trim();
   if (!text) return '';
   return text.length > 72 ? `${text.slice(0, 70)}…` : text;
 }
@@ -153,7 +200,10 @@ export const useAssistantUiStore = create<AssistantUiState>()(
         const key = ownerKeyOf(userId, companyId);
         const s = get();
         let threads = pruneThreads(
-          (s.threads ?? []).filter((t) => t.ownerKey === key),
+          (s.threads ?? [])
+            .filter((t) => t.ownerKey === key)
+            // Eski (uuid bo'lmagan) id — server qabul qilmaydi.
+            .map((t) => (UUID_RE.test(t.id) ? t : { ...t, id: newThreadId() })),
           key,
         );
         let activeId = s.activeId;
@@ -161,7 +211,7 @@ export const useAssistantUiStore = create<AssistantUiState>()(
         if (!active) {
           const fresh = makeThread(key);
           threads = pruneThreads(
-            [fresh, ...threads.filter((t) => t.messages.length > 0)],
+            [fresh, ...threads.filter(threadHasContent)],
             key,
           );
           activeId = fresh.id;
@@ -193,7 +243,9 @@ export const useAssistantUiStore = create<AssistantUiState>()(
               ...active.messages,
               { ...message, id: message.id || newId() },
             ].slice(-MAX_MESSAGES),
+            loaded: true,
           };
+          nextActive.messageCount = nextActive.messages.length;
           return {
             activeId,
             threads: pruneThreads(
@@ -210,7 +262,7 @@ export const useAssistantUiStore = create<AssistantUiState>()(
             return {};
           }
           const fresh = makeThread(ownerKey);
-          const kept = (s.threads ?? []).filter((t) => t.messages.length > 0);
+          const kept = (s.threads ?? []).filter(threadHasContent);
           return {
             activeId: fresh.id,
             threads: pruneThreads([fresh, ...kept], ownerKey),
@@ -253,6 +305,59 @@ export const useAssistantUiStore = create<AssistantUiState>()(
               : thread,
           ),
         })),
+      mergeRemote: (items) =>
+        set((s) => {
+          const ownerKey = s.ownerKey || '';
+          const byId = new Map((s.threads ?? []).map((t) => [t.id, t]));
+          for (const it of items) {
+            const local = byId.get(it.id);
+            const remoteAt = new Date(it.updatedAt).getTime();
+            if (local && local.loaded !== false && local.updatedAt >= remoteAt) {
+              // Brauzerdagi yangiroq — faqat nomni olamiz.
+              byId.set(it.id, { ...local, title: it.title });
+              continue;
+            }
+            byId.set(it.id, {
+              id: it.id,
+              ownerKey,
+              updatedAt: remoteAt,
+              messages: local?.loaded === false || !local ? [] : local.messages,
+              title: it.title,
+              firstQuestion: it.firstQuestion,
+              messageCount: it.messageCount,
+              // Boshqa qurilmada o'zgargan — ochilganda qayta yuklanadi.
+              loaded: false,
+            });
+          }
+          return { threads: pruneThreads([...byId.values()], ownerKey) };
+        }),
+      setThreadMessages: (id, messages, title) =>
+        set((s) => ({
+          threads: (s.threads ?? []).map((t) =>
+            t.id === id
+              ? {
+                  ...t,
+                  messages: messages.slice(-MAX_MESSAGES),
+                  messageCount: messages.length,
+                  title,
+                  loaded: true,
+                }
+              : t,
+          ),
+        })),
+      renameThread: (id, title) =>
+        set((s) => ({
+          threads: (s.threads ?? []).map((t) =>
+            t.id === id ? { ...t, title } : t,
+          ),
+        })),
+      restoreThread: (thread) =>
+        set((s) => ({
+          threads: pruneThreads(
+            [thread, ...(s.threads ?? []).filter((t) => t.id !== thread.id)],
+            s.ownerKey,
+          ),
+        })),
       removeMessages: (ids) =>
         set((s) => ({
           threads: (s.threads ?? []).map((thread) =>
@@ -271,7 +376,7 @@ export const useAssistantUiStore = create<AssistantUiState>()(
           if (s.activeId !== id) {
             return { threads: pruneThreads(threads, ownerKey) };
           }
-          const withMsgs = threads.filter((t) => t.messages.length > 0);
+          const withMsgs = threads.filter(threadHasContent);
           if (withMsgs[0]) {
             return {
               activeId: withMsgs[0].id,
@@ -293,10 +398,16 @@ export const useAssistantUiStore = create<AssistantUiState>()(
     {
       name: 'cleanet-assistant-thread',
       version: 1,
+      // Brauzerda faqat oxirgi suhbatlar xabarlari bilan — qolgani serverda
+      // (localStorage to'lib qolmasin).
       partialize: (s) => ({
         expanded: s.expanded,
         ownerKey: s.ownerKey,
-        threads: s.threads,
+        threads: (s.threads ?? []).map((t, i) =>
+          i < CACHED_FULL_THREADS || t.id === s.activeId
+            ? t
+            : { ...t, messages: [], loaded: false },
+        ),
         activeId: s.activeId,
       }),
       migrate: (persisted, version) => {
