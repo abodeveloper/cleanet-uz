@@ -69,7 +69,8 @@ export class AiAssistantController {
   /**
    * Xuddi `ask`, lekin javob tayyorlanayotganda BOSQICHLARNI ham yuboradi
    * (`text/event-stream`, har qator `data: {json}`): `stage` — server hozir
-   * nima qilyapti, oxirida `result` (o'sha `ask` javobi) yoki `error`.
+   * nima qilyapti, `delta` — javob matnining bo'lagi (`reset` — bo'laklar
+   * bekor), oxirida `result` (o'sha `ask` javobi) yoki `error`.
    * Chat oynasi «Savolni tushunyapman → Buyurtmalarni ko'ryapman → Javobni
    * yozyapman» ni shundan chizadi. `ask` qoladi — mobil ilova uni ishlatadi.
    */
@@ -95,8 +96,14 @@ export class AiAssistantController {
     };
 
     try {
-      const result = await this.assistant.ask(dto, user, (stage) =>
-        send({ type: 'stage', ...stage }),
+      const result = await this.assistant.ask(
+        dto,
+        user,
+        (stage) => send({ type: 'stage', ...stage }),
+        {
+          onText: (text) => send({ type: 'delta', text }),
+          onReset: () => send({ type: 'reset' }),
+        },
       );
       send({ type: 'result', data: result });
     } catch (err) {

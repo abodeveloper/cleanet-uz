@@ -21,6 +21,8 @@ import {
   type AssistantStageKey,
 } from "@/modules/ai-assistant/ask-stages";
 import { askAssistantStream } from "@/modules/ai-assistant/ask-stream";
+import { continueFrom } from "@/modules/ai-assistant/smooth-text";
+import { AssistantStreamingText } from "./AssistantStreamingText";
 import { useAssistantVoice } from "@/modules/ai-assistant/use-assistant-voice";
 import {
   useCompanyPermissions,
@@ -109,8 +111,19 @@ export function AiAssistantWidget() {
   const [asking, setAsking] = useState(false);
   /** Server haqiqatan o'tgan bosqichlar — oxirgisi hozirgisi. */
   const [stages, setStages] = useState<AssistantStageKey[]>([]);
-  /** Hozirgina kelgan javob — yumshoq paydo bo'ladi (tarixdagilar emas). */
-  const [revealId, setRevealId] = useState<string | null>(null);
+  /** Javob matni — model yozayotgan payt, bo'lak-bo'lak. */
+  const [liveText, setLiveText] = useState("");
+  const liveTextRef = useRef("");
+  /** Ekranda shu paytgacha ochilgan harflar (oqimdan javobga o'tish uchun). */
+  const shownRef = useRef(0);
+  /**
+   * Hozirgina kelgan javob: oqimda ko'rsatilgan joydan davom etib ochiladi.
+   * Keshdan kelgani (oqimsiz) — boshidan yumshoq paydo bo'ladi. Tarixdagilar
+   * — darhol.
+   */
+  const [reveal, setReveal] = useState<{ id: string; from: number } | null>(
+    null,
+  );
   const user = useAuthStore((s) => s.user);
   const userRole = user?.role;
   const perms = useCompanyPermissions();
@@ -148,6 +161,18 @@ export function AiAssistantWidget() {
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages, open, asking, stages, historyOpen]);
+
+  /**
+   * Javob o'sib borganda ro'yxat pastga suriladi — faqat odam pastda
+   * turgan bo'lsa (yuqoriga o'qishga chiqqanini tortib tushirmaymiz).
+   */
+  const stickToBottom = useCallback(() => {
+    const el = listRef.current;
+    if (!el) return;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 120) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, []);
 
   const [wasOpen, setWasOpen] = useState(open);
   if (wasOpen !== open) {
@@ -234,6 +259,9 @@ export function AiAssistantWidget() {
     appendMessage({ role: "user", text: message });
     setInput("");
     setStages([]);
+    setLiveText("");
+    liveTextRef.current = "";
+    shownRef.current = 0;
     setAsking(true);
 
     try {
@@ -250,9 +278,22 @@ export function AiAssistantWidget() {
           logisticsMap: true,
           logisticsPages: true,
         }),
-      }, (stage) => setStages((list) => pushStage(list, stage)));
+      }, {
+        onStage: (stage) => setStages((list) => pushStage(list, stage)),
+        onText: (delta) => {
+          liveTextRef.current += delta;
+          setLiveText(liveTextRef.current);
+        },
+        onReset: () => {
+          liveTextRef.current = "";
+          setLiveText("");
+        },
+      });
       const id = crypto.randomUUID();
-      setRevealId(id);
+      setReveal({
+        id,
+        from: continueFrom(res.answer, liveTextRef.current, shownRef.current),
+      });
       appendMessage({
         id,
         role: "assistant",
@@ -277,6 +318,8 @@ export function AiAssistantWidget() {
     } finally {
       setAsking(false);
       setStages([]);
+      setLiveText("");
+      liveTextRef.current = "";
     }
   };
 
@@ -489,7 +532,7 @@ export function AiAssistantWidget() {
               key={m.id}
               className={cn(
                 "max-w-[95%] text-sm leading-relaxed",
-                m.id === revealId && "assistant-reveal",
+                m.id === reveal?.id && reveal.from === 0 && "assistant-reveal",
                 m.role === "user"
                   ? "ml-auto rounded-2xl bg-primary px-3 py-2 text-primary-foreground whitespace-pre-wrap"
                   : "mr-auto w-full rounded-2xl border px-3 py-2.5 shadow-(--shadow-card)",
@@ -501,11 +544,22 @@ export function AiAssistantWidget() {
             >
               {m.role === "assistant" ? (
                 <>
-                  <AssistantMessageBody
-                    text={m.text}
-                    links={m.links}
-                    onNavigate={isMobile ? closeChat : undefined}
-                  />
+                  {m.id === reveal?.id ? (
+                    <AssistantStreamingText
+                      text={m.text}
+                      from={reveal.from}
+                      links={m.links}
+                      onNavigate={isMobile ? closeChat : undefined}
+                      onGrow={stickToBottom}
+                      onDone={() => setReveal(null)}
+                    />
+                  ) : (
+                    <AssistantMessageBody
+                      text={m.text}
+                      links={m.links}
+                      onNavigate={isMobile ? closeChat : undefined}
+                    />
+                  )}
                   {m.actions?.map((a) => (
                     <AssistantActionCard
                       key={a.token}
@@ -520,7 +574,19 @@ export function AiAssistantWidget() {
             </div>
           ))}
 
-          {asking && (
+          {asking && liveText && (
+            <div className="mr-auto w-full max-w-[95%] rounded-2xl border border-border/70 bg-background px-3 py-2.5 text-sm leading-relaxed shadow-(--shadow-card)">
+              <AssistantStreamingText
+                text={liveText}
+                live
+                shownRef={shownRef}
+                onNavigate={isMobile ? closeChat : undefined}
+                onGrow={stickToBottom}
+              />
+            </div>
+          )}
+
+          {asking && !liveText && (
             <div
               className="mr-auto w-full max-w-[95%] rounded-2xl border border-border/70 bg-background px-3 py-2.5 text-sm shadow-(--shadow-card)"
               aria-live="polite"

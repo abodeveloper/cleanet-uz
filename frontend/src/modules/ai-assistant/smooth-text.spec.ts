@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { closeOpenMarkdown, continueFrom, revealStep } from './smooth-text';
+
+describe('javobni tekis ochish', () => {
+  it('kam qolganda sekin, ko‘p qolganda tez — lekin oshib ketmaydi', () => {
+    const text = 'a'.repeat(300);
+    expect(revealStep(0, text)).toBe(30);
+    expect(revealStep(298, text)).toBe(300);
+    expect(revealStep(299, text)).toBe(300);
+    expect(revealStep(300, text)).toBe(300);
+    expect(revealStep(0, 'abc')).toBe(2);
+  });
+
+  it('emoji yarmidan kesilmaydi', () => {
+    const text = 'a😀bcdef';
+    expect(revealStep(0, text)).toBe(3);
+  });
+});
+
+describe('yarim markdown', () => {
+  it('ochiq qalin matn vaqtincha yopiladi', () => {
+    expect(closeOpenMarkdown('**Qarzdor')).toBe('**Qarzdor**');
+    expect(closeOpenMarkdown('**Qarzdorlar** sahifa')).toBe('**Qarzdorlar** sahifa');
+  });
+
+  it('oxiridagi chala yulduzcha va bo‘sh qalin ko‘rinmaydi', () => {
+    expect(closeOpenMarkdown('Sahifa *')).toBe('Sahifa ');
+    expect(closeOpenMarkdown('Sahifa **')).toBe('Sahifa ');
+    expect(closeOpenMarkdown('**Bu** va *')).toBe('**Bu** va ');
+  });
+});
+
+describe('oqimdan yakuniy javobga o‘tish', () => {
+  it('yakuniy javob ko‘rsatilgan qismdan davom etadi', () => {
+    expect(continueFrom('Salom dunyo', 'Salom dunyo', 6)).toBe(6);
+  });
+
+  it('model qaytadan yozgan bo‘lsa — boshidan', () => {
+    expect(continueFrom('Boshqa javob', 'Salom', 5)).toBe(0);
+    expect(continueFrom('Salom', '', 0)).toBe(0);
+  });
+});

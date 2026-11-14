@@ -1,7 +1,7 @@
 /**
  * `POST /ai/assistant/ask/stream` — savol, javob tayyorlanayotganda
- * BOSQICHLAR bilan. Faqat WEB: brauzerning `fetch` oqimini o'qiydi (axios
- * javob tanasini bo'lak-bo'lak bermaydi). Barrel'dan eksport QILINMAYDI —
+ * BOSQICHLAR va javob MATNI bo'lak-bo'lak bilan. Faqat WEB: brauzerning
+ * `fetch` oqimini o'qiydi (axios javob tanasini bo'lak-bo'lak bermaydi). Barrel'dan eksport QILINMAYDI —
  * mobil `aiAssistantApi.ask` ni ishlatadi.
  */
 import { useAuthStore } from '@/stores/auth-store';
@@ -15,6 +15,8 @@ const ASK_TIMEOUT_MS = 90_000;
 
 type StreamEvent =
   | ({ type: 'stage' } & AssistantStage)
+  | { type: 'delta'; text: string }
+  | { type: 'reset' }
   | { type: 'result'; data: AskAssistantResponse }
   | {
       type: 'error';
@@ -55,9 +57,18 @@ export function splitEvents(buffer: string): {
   return { events, rest };
 }
 
+export type AskStreamHandlers = {
+  /** Server o'tgan bosqich (tushunish, ma'lumot, javob yozish …). */
+  onStage: (stage: AssistantStage) => void;
+  /** Javob matnining yangi bo'lagi. */
+  onText: (delta: string) => void;
+  /** Yozilgan bo'laklar bekor — model qaytadan yozyapti. */
+  onReset: () => void;
+};
+
 export async function askAssistantStream(
   payload: AskAssistantPayload,
-  onStage: (stage: AssistantStage) => void,
+  handlers: AskStreamHandlers,
 ): Promise<AskAssistantResponse> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), ASK_TIMEOUT_MS);
@@ -121,7 +132,11 @@ export async function askAssistantStream(
       for (const ev of events) {
         if (ev.type === 'stage') {
           const { type: _type, ...stage } = ev;
-          onStage(stage as AssistantStage);
+          handlers.onStage(stage as AssistantStage);
+        } else if (ev.type === 'delta') {
+          handlers.onText(ev.text);
+        } else if (ev.type === 'reset') {
+          handlers.onReset();
         } else if (ev.type === 'result') {
           return ev.data;
         } else if (ev.type === 'error') {

@@ -1,4 +1,8 @@
-import { NO_PROGRESS, type AssistantProgress } from './assistant-progress';
+import {
+  NO_PROGRESS,
+  type AssistantAnswerStream,
+  type AssistantProgress,
+} from './assistant-progress';
 import {
   BadRequestException,
   HttpException,
@@ -78,14 +82,16 @@ export class AiAssistantService {
     dto: AskAssistantDto,
     user: AuthUser,
     progress: AssistantProgress = NO_PROGRESS,
+    answerStream?: AssistantAnswerStream,
   ) {
-    return withLlmMeter(() => this.answer(dto, user, progress));
+    return withLlmMeter(() => this.answer(dto, user, progress, answerStream));
   }
 
   private async answer(
     dto: AskAssistantDto,
     user: AuthUser,
     progress: AssistantProgress,
+    answerStream: AssistantAnswerStream | undefined,
   ) {
     const askStarted = Date.now();
     const config = await this.companyAi.resolveLlmConfig(user.companyId);
@@ -323,6 +329,7 @@ ${dto.message.trim()}
         userText,
         history,
         maxOutputTokens: isAnalysis ? 4096 : undefined,
+        stream: answerStream,
       });
 
       const spent = currentLlmUsage();

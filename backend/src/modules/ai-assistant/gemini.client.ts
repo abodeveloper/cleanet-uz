@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { LlmProviderError, type LlmFailureReason } from './llm/llm-errors';
-import type { LlmTurn, LlmUsage } from './llm/llm.types';
+import type { LlmTextStream, LlmTurn, LlmUsage } from './llm/llm.types';
+import { sseData } from './llm/sse-data';
 import { estimateEmbedTokens, recordEmbedUsage } from './llm/llm-meter';
 
 export type GeminiTurn = LlmTurn;
@@ -16,6 +17,8 @@ export type GeminiGenerateInput = {
   responseSchema?: Record<string, unknown>;
   /** generateText: javob uzunligi chegarasi (tahlil javobi oddiysidan uzun). */
   maxOutputTokens?: number;
+  /** generateText: javob bo'lak-bo'lak (`streamGenerateContent`). */
+  stream?: LlmTextStream;
   /** generateJson: bitta modelni kutish (ms); bo'sh — 12 s (reja, amal). */
   timeoutMs?: number;
   /** generateJson: 3 tadan keyingi modellarni shu vaqt (ms) ichida sinash. */
@@ -73,6 +76,12 @@ export const EMBEDDING_MODEL = 'gemini-embedding-001';
 const TIMEOUT_LIST_MODELS = 8_000;
 const TIMEOUT_EMBED = 10_000;
 const TIMEOUT_GENERATE = 25_000;
+/**
+ * Oqimda vaqt BO'LAKLAR orasida o'lchanadi (25 s jimlik — uzilgan), umumiy
+ * chegara esa uzunroq: matn kelib turgan uzun tahlilni 25 s da kesish
+ * ko'rinib turgan javobni yo'qotardi.
+ */
+const TIMEOUT_STREAM_TOTAL = 75_000;
 const TIMEOUT_GENERATE_JSON = 12_000;
 
 /** Bitta so‘rovda sinaladigan maksimal model soni va umumiy vaqt byudjeti. */
@@ -123,7 +132,14 @@ export class GeminiClient {
         break;
       }
       tried.push(model);
-      const attempt = await this.tryGenerate({ ...input, model });
+      const attempt = input.stream
+        ? await this.tryGenerateStream({ ...input, model }, input.stream)
+        : await this.tryGenerate({ ...input, model });
+      // Yarim yo'lda yiqildi — ekrandagi bo'laklar keyingi model bilan
+      // qaytadan yoziladi.
+      if (!attempt.ok && 'emitted' in attempt && attempt.emitted) {
+        input.stream?.onReset();
+      }
       if (attempt.ok) {
         if (model !== preferred) {
           this.logger.warn(
@@ -567,6 +583,148 @@ export class GeminiClient {
     }
 
     return { ok: true, text, usage: this.usageOf(raw?.usageMetadata) };
+  }
+
+  /**
+   * `tryGenerate` ning oqimli nusxasi (`alt=sse`): har bo'lak darhol
+   * `onText` ga, `usageMetadata` oxirgi bo'lakda. `emitted` — xato bo'lsa
+   * ham ekranga matn chiqqanmi (chaqiruvchi uni bekor qiladi).
+   */
+  private async tryGenerateStream(
+    input: GeminiGenerateInput,
+    stream: LlmTextStream,
+  ): Promise<
+    | { ok: true; text: string; usage: LlmUsage | null }
+    | { ok: false; status: number; message: string; emitted: boolean }
+  > {
+    const model = encodeURIComponent(input.model);
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(input.apiKey)}`;
+
+    const contents = [
+      ...(input.history ?? []).map((turn) => ({
+        role: turn.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: turn.text }],
+      })),
+      { role: 'user', parts: [{ text: input.userText }] },
+    ];
+
+    const controller = new AbortController();
+    const total = setTimeout(() => controller.abort(), TIMEOUT_STREAM_TOTAL);
+    let idle = setTimeout(() => controller.abort(), TIMEOUT_GENERATE);
+    const touch = () => {
+      clearTimeout(idle);
+      idle = setTimeout(() => controller.abort(), TIMEOUT_GENERATE);
+    };
+
+    let text = '';
+    try {
+      let response: Response;
+      try {
+        response = await fetch(url, {
+          method: 'POST',
+          signal: controller.signal,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: {
+              parts: [{ text: input.systemInstruction }],
+            },
+            contents,
+            generationConfig: {
+              temperature: 0.4,
+              maxOutputTokens: input.maxOutputTokens ?? 2048,
+            },
+          }),
+        });
+      } catch (err) {
+        const timedOut = controller.signal.aborted || this.isTimeout(err);
+        this.logger.error(
+          timedOut ? 'Gemini javob bermadi (timeout)' : 'Gemini tarmoq xatosi',
+          err,
+        );
+        return {
+          ok: false,
+          status: 0,
+          message: timedOut ? 'Vaqt tugadi (timeout)' : 'Tarmoq xatosi',
+          emitted: false,
+        };
+      }
+
+      if (!response.ok || !response.body) {
+        const raw = (await response
+          .json()
+          .catch(() => null)) as GeminiErrorBody | null;
+        return {
+          ok: false,
+          status: response.status,
+          message: raw?.error?.message || response.statusText,
+          emitted: false,
+        };
+      }
+
+      let usage: LlmUsage | null = null;
+      try {
+        for await (const data of sseData(response.body)) {
+          touch();
+          let chunk: GeminiErrorBody & {
+            candidates?: Array<{
+              content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+            }>;
+            usageMetadata?: GeminiUsageMetadata;
+          };
+          try {
+            chunk = JSON.parse(data) as typeof chunk;
+          } catch {
+            continue;
+          }
+          if (chunk.error?.message) {
+            return {
+              ok: false,
+              status: 502,
+              message: chunk.error.message,
+              emitted: text.length > 0,
+            };
+          }
+          if (chunk.usageMetadata) usage = this.usageOf(chunk.usageMetadata);
+          const delta = (chunk.candidates?.[0]?.content?.parts ?? [])
+            .filter((p) => !p.thought)
+            .map((p) => p.text || '')
+            .join('');
+          if (delta) {
+            // Javob boshidagi bo'sh qatorlar ekranga chiqmasin (`trim` kabi).
+            const piece = text ? delta : delta.trimStart();
+            if (piece) {
+              text += piece;
+              stream.onText(piece);
+            }
+          }
+        }
+      } catch (err) {
+        const timedOut = controller.signal.aborted || this.isTimeout(err);
+        this.logger.warn(
+          `Gemini oqimi uzildi${timedOut ? ' (timeout)' : ''}: ${String(err)}`,
+        );
+        return {
+          ok: false,
+          status: 0,
+          message: timedOut ? 'Vaqt tugadi (timeout)' : 'Oqim uzildi',
+          emitted: text.length > 0,
+        };
+      }
+
+      text = text.trim();
+      if (!text) {
+        return {
+          ok: false,
+          status: 502,
+          message: 'Bo‘sh javob',
+          emitted: false,
+        };
+      }
+      return { ok: true, text, usage };
+    } finally {
+      clearTimeout(total);
+      clearTimeout(idle);
+    }
   }
 
   private async tryGenerateJson(

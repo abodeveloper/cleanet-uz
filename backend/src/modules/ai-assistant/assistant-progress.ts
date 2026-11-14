@@ -16,5 +16,16 @@ export type AssistantStage =
 
 export type AssistantProgress = (stage: AssistantStage) => void;
 
+/**
+ * Javob MATNI tayyor bo'lishini kutmay (`delta`) — chat oynasi uni
+ * yozilayotgandek chizadi. `reset`: yozilgan bo'laklar bekor (model yarim
+ * yo'lda yiqilib, keyingisi qaytadan yozyapti). Asosiy natija baribir
+ * oxirgi `result` — ekran unga almashtiriladi.
+ */
+export type AssistantAnswerStream = {
+  onText: (delta: string) => void;
+  onReset: () => void;
+};
+
 /** Oqim yo'q (oddiy `POST /ask`) — bosqichlar hech qayerga ketmaydi. */
 export const NO_PROGRESS: AssistantProgress = () => undefined;

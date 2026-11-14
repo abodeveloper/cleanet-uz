@@ -487,3 +487,30 @@ body {
     color: inherit;
   }
 }
+
+/* Javob yozilayotganda matn oxirida miltillovchi kursor. */
+@keyframes assistant-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+.assistant-typing > div > div > p:last-child::after,
+.assistant-typing > div > div > :is(ul, ol):last-child > li:last-child::after {
+  content: "";
+  display: inline-block;
+  width: 0.45em;
+  height: 1em;
+  margin-left: 0.15em;
+  vertical-align: -0.15em;
+  border-radius: 1px;
+  background: var(--color-primary);
+  animation: assistant-caret 1s steps(1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assistant-typing > div > div > p:last-child::after,
+  .assistant-typing > div > div > :is(ul, ol):last-child > li:last-child::after {
+    animation: none;
+  }
+}

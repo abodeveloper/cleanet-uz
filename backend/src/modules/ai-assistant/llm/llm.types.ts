@@ -78,6 +78,22 @@ export type LlmGenerateInput = {
   loopBudgetMs?: number;
   /** Gemini 3: kam «o'ylash» — oddiy savol-javobda tezroq va arzonroq. */
   lowThinking?: boolean;
+  /**
+   * Faqat `generateText`: javob matni tayyor bo'lishini kutmay bo'lak-bo'lak
+   * beriladi (chat oynasi). Natija baribir to'liq qaytadi — u asosiy.
+   */
+  stream?: LlmTextStream;
+};
+
+/**
+ * Javob matnining oqimi. `onReset` — oldin berilgan bo'laklar BEKOR: bitta
+ * model yarim yo'lda yiqilib, keyingisi qaytadan yozyapti (Gemini model
+ * zaxirasi). Claude'ning server zaxirasi qisman matnni SAQLAB davom etadi —
+ * u yerda reset yo'q.
+ */
+export type LlmTextStream = {
+  onText: (delta: string) => void;
+  onReset: () => void;
 };
 
 export type LlmTextResult = {

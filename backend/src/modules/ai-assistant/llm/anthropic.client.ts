@@ -44,6 +44,7 @@ export class AnthropicClient {
       // savolga past effort yetadi va tezroq.
       effort: (input.maxOutputTokens ?? 0) > 2048 ? 'medium' : 'low',
       timeout: TIMEOUT_TEXT_MS,
+      onText: input.stream?.onText,
     });
     const text = this.textOf(message);
     if (!text) {
@@ -90,36 +91,49 @@ export class AnthropicClient {
       effort: 'low' | 'medium';
       timeout: number;
       schema?: Record<string, unknown>;
+      /**
+       * Berilsa javob oqim bilan olinadi. Server zaxirasi (`fallbacks`)
+       * rad etilgan qisman matnni SAQLAB o'sha oqimda davom etadi, shuning
+       * uchun bo'laklarni bekor qilish (`onReset`) kerak emas.
+       */
+      onText?: (delta: string) => void;
     },
   ): Promise<Anthropic.Beta.BetaMessage> {
     const model = input.llm.model;
     const withFallback = FALLBACK_MODELS.test(model);
     try {
-      const message = await this.client(input.llm.apiKey).beta.messages.create(
-        {
-          model,
-          max_tokens: opts.maxTokens,
-          // Tizim ko'rsatmasi har so'rovda bir xil — kesh narxni kamaytiradi.
-          system: [
-            {
-              type: 'text',
-              text: input.systemInstruction,
-              cache_control: { type: 'ephemeral' },
-            },
-          ],
-          messages: this.messages(input.history ?? [], input.userText),
-          output_config: {
-            ...(NO_EFFORT_MODELS.test(model) ? {} : { effort: opts.effort }),
-            ...(opts.schema
-              ? { format: { type: 'json_schema', schema: opts.schema } }
-              : {}),
+      const params = {
+        model,
+        max_tokens: opts.maxTokens,
+        // Tizim ko'rsatmasi har so'rovda bir xil — kesh narxni kamaytiradi.
+        system: [
+          {
+            type: 'text',
+            text: input.systemInstruction,
+            cache_control: { type: 'ephemeral' },
           },
-          ...(withFallback
-            ? { betas: [FALLBACK_BETA], fallbacks: 'default' as const }
+        ],
+        messages: this.messages(input.history ?? [], input.userText),
+        output_config: {
+          ...(NO_EFFORT_MODELS.test(model) ? {} : { effort: opts.effort }),
+          ...(opts.schema
+            ? { format: { type: 'json_schema', schema: opts.schema } }
             : {}),
         },
-        { timeout: opts.timeout },
-      );
+        ...(withFallback
+          ? { betas: [FALLBACK_BETA], fallbacks: 'default' as const }
+          : {}),
+      } satisfies Anthropic.Beta.MessageCreateParamsNonStreaming;
+      const api = this.client(input.llm.apiKey).beta.messages;
+      let message: Anthropic.Beta.BetaMessage;
+      if (opts.onText) {
+        const onText = opts.onText;
+        const stream = api.stream(params, { timeout: opts.timeout });
+        stream.on('text', (delta) => onText(delta));
+        message = await stream.finalMessage();
+      } else {
+        message = await api.create(params, { timeout: opts.timeout });
+      }
       if (message.stop_reason === 'refusal') {
         throw new ServiceUnavailableException(
           'Claude bu savolga javob bermadi (xavfsizlik cheklovi). Savolni boshqacha bering.',

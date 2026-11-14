@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { toJsonSchema } from './json-schema';
 import { LlmProviderError } from './llm-errors';
+import { sseData } from './sse-data';
 import type {
   LlmGenerateInput,
   LlmJsonResult,
@@ -21,6 +22,8 @@ type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
 
 type ChatChoice = {
   message?: { content?: string | null };
+  /** Oqimdagi bo'lak (`stream: true`). */
+  delta?: { content?: string | null };
 };
 
 type ChatResponse = {
@@ -45,6 +48,7 @@ export class DeepInfraClient {
   private readonly logger = new Logger(DeepInfraClient.name);
 
   async generateText(input: LlmGenerateInput): Promise<LlmTextResult> {
+    if (input.stream) return this.generateTextStream(input, input.stream);
     const data = await this.chat(input, {
       maxTokens: input.maxOutputTokens ?? 8_000,
       timeout: TIMEOUT_TEXT_MS,
@@ -61,6 +65,58 @@ export class DeepInfraClient {
       tried: [model],
       usage: this.usageOf(data),
     };
+  }
+
+  /**
+   * OpenAI uslubidagi oqim: `choices[0].delta.content` bo'laklari, oxirida
+   * `usage` (`stream_options.include_usage`) va `[DONE]`.
+   */
+  private async generateTextStream(
+    input: LlmGenerateInput,
+    stream: NonNullable<LlmGenerateInput['stream']>,
+  ): Promise<LlmTextResult> {
+    const res = await this.post(
+      input,
+      { maxTokens: input.maxOutputTokens ?? 8_000, timeout: TIMEOUT_TEXT_MS },
+      true,
+    );
+    let text = '';
+    let model = input.llm.model;
+    let usage: LlmUsage | null = null;
+    try {
+      for await (const data of sseData(res.body!)) {
+        if (data === '[DONE]') break;
+        let chunk: ChatResponse;
+        try {
+          chunk = JSON.parse(data) as ChatResponse;
+        } catch {
+          continue;
+        }
+        if (chunk.error?.message) {
+          throw new ServiceUnavailableException(
+            `DeepInfra xato: ${chunk.error.message}`,
+          );
+        }
+        if (chunk.model) model = chunk.model;
+        if (chunk.usage) usage = this.usageOf(chunk);
+        const delta = chunk.choices?.[0]?.delta?.content;
+        if (delta) {
+          text += delta;
+          stream.onText(delta);
+        }
+      }
+    } catch (err) {
+      if (err instanceof ServiceUnavailableException) throw err;
+      this.logger.warn(`DeepInfra oqim uzildi: ${String(err)}`);
+      throw new ServiceUnavailableException(
+        'DeepInfra javobi yarim yo‘lda uzildi (tarmoq yoki timeout).',
+      );
+    }
+    text = text.trim();
+    if (!text) {
+      throw new ServiceUnavailableException('DeepInfra bo‘sh javob qaytardi.');
+    }
+    return { text, provider: 'deepinfra', model, tried: [model], usage };
   }
 
   async generateJson(input: LlmGenerateInput): Promise<LlmJsonResult> {
@@ -97,6 +153,24 @@ export class DeepInfraClient {
       schema?: Record<string, unknown>;
     },
   ): Promise<ChatResponse> {
+    const res = await this.post(input, opts, false);
+    const raw = (await res.json().catch(() => null)) as ChatResponse | null;
+    if (!raw) {
+      throw new ServiceUnavailableException('DeepInfra javobi o‘qilmadi.');
+    }
+    return raw;
+  }
+
+  /** So'rov yuboradi; xato javobni provayder xatosiga aylantiradi. */
+  private async post(
+    input: LlmGenerateInput,
+    opts: {
+      maxTokens: number;
+      timeout: number;
+      schema?: Record<string, unknown>;
+    },
+    streaming: boolean,
+  ): Promise<Response> {
     const model = input.llm.model?.trim();
     if (!model) {
       throw new LlmProviderError(
@@ -114,6 +188,9 @@ export class DeepInfraClient {
       ),
       max_tokens: opts.maxTokens,
       temperature: opts.schema ? 0.2 : 0.4,
+      ...(streaming
+        ? { stream: true, stream_options: { include_usage: true } }
+        : {}),
     };
     if (opts.schema) {
       // DeepInfra structured outputs — json_schema (OpenAI uslubi).
@@ -145,34 +222,29 @@ export class DeepInfraClient {
       );
     }
 
+    if (res.ok && (!streaming || res.body)) return res;
     const raw = (await res.json().catch(() => null)) as ChatResponse | null;
-    if (!res.ok) {
-      const msg =
-        raw?.error?.message ||
-        (typeof raw === 'object' && raw
-          ? JSON.stringify(raw).slice(0, 200)
-          : `HTTP ${res.status}`);
-      this.logger.warn(`DeepInfra ${res.status}: ${msg}`);
-      if (res.status === 401 || res.status === 403) {
-        throw new LlmProviderError(
-          'DeepInfra API kaliti noto‘g‘ri yoki ruxsat yo‘q.',
-          'auth',
-        );
-      }
-      if (res.status === 429) {
-        throw new LlmProviderError(
-          'DeepInfra limiti tugagan yoki band. Birozdan keyin qayta urinib ko‘ring.',
-          'quota',
-        );
-      }
-      throw new ServiceUnavailableException(
-        `DeepInfra xato (${res.status}): ${msg}`,
+    const msg =
+      raw?.error?.message ||
+      (typeof raw === 'object' && raw
+        ? JSON.stringify(raw).slice(0, 200)
+        : `HTTP ${res.status}`);
+    this.logger.warn(`DeepInfra ${res.status}: ${msg}`);
+    if (res.status === 401 || res.status === 403) {
+      throw new LlmProviderError(
+        'DeepInfra API kaliti noto‘g‘ri yoki ruxsat yo‘q.',
+        'auth',
       );
     }
-    if (!raw) {
-      throw new ServiceUnavailableException('DeepInfra javobi o‘qilmadi.');
+    if (res.status === 429) {
+      throw new LlmProviderError(
+        'DeepInfra limiti tugagan yoki band. Birozdan keyin qayta urinib ko‘ring.',
+        'quota',
+      );
     }
-    return raw;
+    throw new ServiceUnavailableException(
+      `DeepInfra xato (${res.status}): ${msg}`,
+    );
   }
 
   private messages(

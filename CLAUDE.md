@@ -451,8 +451,18 @@ oxirida `result` yoki `error`. Taymerli soxta bosqich YO'Q. Web
 (`ask-stream.ts`, faqat web — barrel'da emas) yozuvni tool sohasidan tanlaydi
 (`ask-stages.ts`, `assistant.stages.*` to'rt tilda); o'tganlari ✓, hozirgisi
 yorug'lik bilan, yangi javob yumshoq paydo bo'ladi (`assistant-reveal`).
-Oddiy `POST /ask` qoladi — mobil uni ishlatadi. Keyingi qadam: javob matnini
-ham oqim bilan chiqarish. Guard: `modules/ai-assistant/ask-stages.spec.ts`.
+Oddiy `POST /ask` qoladi — mobil uni ishlatadi.
+**Javob MATNI ham oqim bilan** (`delta`, `reset`): `LlmGenerateInput.stream`
+(`onText`/`onReset`) — Claude `beta.messages.stream` + `finalMessage()` (server
+zaxirasi qisman matnni saqlab davom etadi — reset yo'q), Gemini
+`streamGenerateContent?alt=sse` (model yarim yo'lda yiqilsa `onReset`, vaqt
+bo'laklar ORASIDA 25 s, jami 75 s), DeepInfra `stream: true` +
+`include_usage`; umumiy o'quvchi `llm/sse-data.ts`. Sarf, jurnal va kesh
+avvalgidek yakuniy natijadan. Ekranda `AssistantStreamingText`: bo'laklar
+notekis kelsa ham matn TEKIS ochiladi (`smooth-text.ts` → `revealStep`, yarim
+`**` vaqtincha yopiladi), oxirida kursor; yakuniy javob ko'rsatilgan joydan
+davom etadi (`continueFrom`) va havolalar shundan keyin chiqadi.
+Guardlar: `modules/ai-assistant/ask-stages.spec.ts`, `smooth-text.spec.ts`.
 **Ertalabki tahlil xabari** (`health/business-health-notifier.service.ts`,
 tur va mavzu `business_health_daily` / `business_health`). Har 10 daqiqalik
 tikda korxona `day_reminder_hour` soatidan keyingi 3 soat ichida, kuniga
