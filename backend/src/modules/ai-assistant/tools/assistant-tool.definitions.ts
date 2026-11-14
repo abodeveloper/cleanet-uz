@@ -107,7 +107,13 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
     description:
       'Mijoz kartasi: ism yoki telefon bo‘yicha. Javobda telefon maskalanadi (***4567). params: customerSearch. ' +
       'Savolda mijoz ismi/telefoni bo‘lsa ishlating; faqat qarzi kerak bo‘lsa — customer_debt_search.',
-    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.CASHIER, UserRole.OPERATOR],
+    // Menejer «Mijozlar» sahifasini ko'radi (`canViewCustomers`).
+    allowedRoles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.CASHIER,
+      UserRole.OPERATOR,
+    ],
   },
   {
     name: 'finance_income_period',
