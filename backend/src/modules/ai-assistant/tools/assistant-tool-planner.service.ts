@@ -1,6 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DateRangePeriod } from '../../../common/dto/date-range-query.dto';
-import { ExpenseStatus, UserRole } from '../../../common/enums';
+import {
+  ExpenseStatus,
+  OrderLifecycleStatus,
+  OrderType,
+  UserRole,
+} from '../../../common/enums';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
 import type { GeminiTurn } from '../gemini.client';
 import { LlmClient } from '../llm/llm.client';
@@ -475,6 +480,24 @@ ${message.trim()}
     const followKind = this.asText(row.followUpKind).toLowerCase();
     if (followKind === 'sales' || followKind === 'quality') {
       params.followUpKind = followKind;
+    }
+
+    const stage = this.asText(row.orderStage);
+    if (stage === 'open' || stage === 'closed' || stage === 'all') {
+      params.orderStage = stage;
+    }
+    const orderStatus = this.asText(row.orderStatus).toLowerCase();
+    if ((Object.values(OrderLifecycleStatus) as string[]).includes(orderStatus)) {
+      params.orderStatus = orderStatus as OrderLifecycleStatus;
+    }
+    const orderType = this.asText(row.orderType).toLowerCase();
+    if ((Object.values(OrderType) as string[]).includes(orderType)) {
+      params.orderType = orderType as OrderType;
+    }
+    if (row.urgentOnly === true) params.urgentOnly = true;
+    const deadline = this.asText(row.deadline);
+    if (deadline === 'overdue' || deadline === 'today') {
+      params.deadline = deadline;
     }
 
     const workDate = this.asText(row.workDate);

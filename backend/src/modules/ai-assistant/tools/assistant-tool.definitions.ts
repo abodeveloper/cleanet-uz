@@ -249,22 +249,14 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
       'Mashina jonli holati: davlat raqami yoki nom bo‘yicha (yoki butun avtopark). ' +
       'Yuryapti/to‘xtagan/signal yo‘q, tezlik, haydovchi, OXIRGI JOY (mahalla/ko‘cha yoki koordinata). ' +
       '«Mashina qayerda», «qayerda to‘xtagan», «85 A 650 AA», «Labo holati» savollariga. params.plateSearch.',
-    allowedRoles: [
-      UserRole.COMPANY_ADMIN,
-      UserRole.MANAGER,
-      UserRole.OPERATOR,
-    ],
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
   },
   {
     name: 'drivers_live',
     description:
       'Haydovchilar jonli holati: kim yo‘lda, nechta buyurtma, mashinasi; navbatdagi pool. ' +
       '«Kim yo‘lda», «haydovchilar qayerda», «logistika xarita» savollariga. params.onRoadOnly.',
-    allowedRoles: [
-      UserRole.COMPANY_ADMIN,
-      UserRole.MANAGER,
-      UserRole.OPERATOR,
-    ],
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
   },
   {
     name: 'warehouse_counts',
@@ -298,11 +290,7 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
       'Qo‘ng‘iroqlar navbati: bugun/kechikkan/kelgusi soni va bir necha mijoz. ' +
       '«Qo‘ng‘iroqlar», «bugun kimga qo‘ng‘iroq», «sifat navbati» savollariga. ' +
       'params.followUpFilter (today|overdue|upcoming|all), followUpKind (sales|quality).',
-    allowedRoles: [
-      UserRole.COMPANY_ADMIN,
-      UserRole.MANAGER,
-      UserRole.OPERATOR,
-    ],
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
   },
   {
     name: 'losses_open',
@@ -351,11 +339,7 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
     description:
       'Telegram botdan kelgan buyurtma so‘rovlari: ochiq/hozir qilinadigan soni va navbat. ' +
       '«Botdan so‘rovlar», «javobsiz so‘rov», «telegram buyurtma» savollariga.',
-    allowedRoles: [
-      UserRole.COMPANY_ADMIN,
-      UserRole.MANAGER,
-      UserRole.OPERATOR,
-    ],
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
   },
   {
     name: 'nearest_free_drivers',
@@ -363,11 +347,7 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
       'Buyurtmaga eng yaqin BO‘SH haydovchilar (ETA/km). params.orderRef majburiy (#452). ' +
       '«Eng yaqin haydovchi», «kimni yuboray», «#452 ga haydovchi» savollariga. ' +
       'Biriktirish uchun assign_driver amali (tasdiq kartasi).',
-    allowedRoles: [
-      UserRole.COMPANY_ADMIN,
-      UserRole.MANAGER,
-      UserRole.OPERATOR,
-    ],
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
   },
   {
     name: 'packaging_racks',
@@ -394,11 +374,7 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
       'Sifat qo‘ng‘iroqlari NATIJASI: mamnun/neytral/norozi ulushi, navbat soni. ' +
       '«Nechta norozi», «sifat bahosi», «mijozlar mamnunmi» savollariga. ' +
       'Navbatning o‘zi — follow_ups_queue.',
-    allowedRoles: [
-      UserRole.COMPANY_ADMIN,
-      UserRole.MANAGER,
-      UserRole.OPERATOR,
-    ],
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
   },
   {
     name: 'rewash_open',
@@ -455,6 +431,44 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
       UserRole.WASHER,
       UserRole.PACKAGER,
       UserRole.COMPANY_ADMIN,
+    ],
+  },
+  {
+    name: 'orders_search',
+    description:
+      'Buyurtmalarni FILTR bilan qidirish — «Buyurtmalar» ro‘yxatining o‘zi: jami soni va ro‘yxat (raqam, mijoz, holat, summa, ' +
+      'qoldiq, muddat). params: orderStage (open | closed | all), orderStatus, orderType, urgentOnly, deadline (overdue | today), ' +
+      'customerSearch (mijoz ismi/telefoni yoki buyurtma raqami), period yoki dateFrom/dateTo (YARATILGAN sana), limit. ' +
+      '«Bugun ochilgan buyurtmalar», «Sardorning ochiq buyurtmalari», «yuvishdagi buyurtmalar», «kecha yopilganlar» savollariga.',
+    allowedRoles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+      UserRole.CASHIER,
+    ],
+  },
+  {
+    name: 'customer_history',
+    description:
+      'Bitta mijozning TARIXI: karta, qarzi va muddati, botdagi bahosi, buyurtmalari soni va oxirgi 10 tasi. ' +
+      'params.customerSearch — ism yoki telefon. «Sardor qachon buyurtma bergan», «bu mijoz qancha buyurtma qilgan» savollariga.',
+    allowedRoles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+      UserRole.CASHIER,
+    ],
+  },
+  {
+    name: 'order_timeline',
+    description:
+      'Bitta buyurtmaning TARIXI jurnaldan: kim, qachon, nima qildi (holat o‘tishlari, to‘lov, bekor qilish, sabablari). ' +
+      'params.orderRef — raqam. «#12 ni kim yuvgan», «qachon qabul qilingan», «nega kechikdi», «kim bekor qildi» savollariga.',
+    allowedRoles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+      UserRole.CASHIER,
     ],
   },
 ];

@@ -1,5 +1,9 @@
 import { DateRangePeriod } from '../../../common/dto/date-range-query.dto';
-import { UserRole } from '../../../common/enums';
+import {
+  OrderLifecycleStatus,
+  OrderType,
+  UserRole,
+} from '../../../common/enums';
 
 /** AI yordamchi ma'lumot tool nomlari. */
 export type AssistantDataToolName =
@@ -50,7 +54,10 @@ export type AssistantDataToolName =
   | 'subscription_status'
   | 'services_catalog'
   | 'incentives_progress'
-  | 'my_staff_cash';
+  | 'my_staff_cash'
+  | 'orders_search'
+  | 'customer_history'
+  | 'order_timeline';
 
 export type AssistantToolParams = {
   period?: DateRangePeriod;
@@ -77,6 +84,15 @@ export type AssistantToolParams = {
   followUpKind?: 'sales' | 'quality';
   /** Davomat sanasi YYYY-MM-DD (bo‘sh = bugun). */
   workDate?: string;
+  /** Buyurtma qidiruvi: jarayondagi / yopilgan / hammasi. */
+  orderStage?: 'open' | 'closed' | 'all';
+  /** Buyurtma holati (aniq bosqich). */
+  orderStatus?: OrderLifecycleStatus;
+  orderType?: OrderType;
+  /** Faqat shoshilinch. */
+  urgentOnly?: boolean;
+  /** Muddat: o'tgan yoki bugun. */
+  deadline?: 'overdue' | 'today';
 };
 
 export type AssistantToolCall = {

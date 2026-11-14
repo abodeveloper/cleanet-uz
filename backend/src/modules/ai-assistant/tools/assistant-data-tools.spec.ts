@@ -2,6 +2,7 @@ import { UserRole } from '../../../common/enums';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
 import { AssistantDataToolsService } from './assistant-data-tools.service';
 import { toolsForRole } from './assistant-tool.definitions';
+import { AssistantExploreToolsService } from './assistant-explore-tools.service';
 
 describe('AssistantDataToolsService', () => {
   const reports = {
@@ -20,11 +21,13 @@ describe('AssistantDataToolsService', () => {
     getWarehouseCounts: jest.fn(),
     getOpsQueueCounts: jest.fn(),
     getPackagingRacks: jest.fn(),
+    findAll: jest.fn(),
   };
   const customers = {
     getDebtorsSummary: jest.fn(),
     findDebtors: jest.fn(),
     findAll: jest.fn(),
+    findOne: jest.fn(),
   };
   const expenses = {
     getSummary: jest.fn(),
@@ -60,6 +63,12 @@ describe('AssistantDataToolsService', () => {
   const incentives = { progress: jest.fn() };
   const businessStats = { range: jest.fn() };
   const businessForecast = { forecast: jest.fn() };
+  const activity = { findByOrderId: jest.fn() };
+  const explore = new AssistantExploreToolsService(
+    orderQuery as never,
+    customers as never,
+    activity as never,
+  );
 
   const service = new AssistantDataToolsService(
     reports as never,
@@ -88,6 +97,7 @@ describe('AssistantDataToolsService', () => {
     incentives as never,
     businessStats as never,
     businessForecast as never,
+    explore,
   );
 
   const adminUser: AuthUser = {
@@ -548,5 +558,123 @@ describe('AssistantDataToolsService', () => {
         'incentives_progress',
       ]),
     );
+  });
+
+  describe('qidiruv va tafsilot tool\'lari', () => {
+    const order = (n: number, extra: Record<string, unknown> = {}) => ({
+      id: `o${n}`,
+      orderNumber: n,
+      status: 'washing',
+      totalAmount: '200000.00',
+      paidAmount: '50000.00',
+      waivedAmount: '0.00',
+      promisedAt: null,
+      isUrgent: false,
+      orderType: 'standard',
+      createdAt: new Date('2026-11-14T05:00:00Z'),
+      customer: { fullName: 'Sardor Rahimov' },
+      ...extra,
+    });
+
+    it('orders_search filtrlarni «Buyurtmalar» ro‘yxatiga o‘tkazadi', async () => {
+      orderQuery.findAll.mockResolvedValueOnce({
+        data: [order(12, { isUrgent: true })],
+        meta: { total: 7 },
+      });
+      const [r] = await service.executeEach(adminUser, [
+        {
+          name: 'orders_search',
+          params: { orderStage: 'open', urgentOnly: true, customerSearch: 'Sardor' },
+        },
+      ]);
+      expect(r.ok).toBe(true);
+      const q = orderQuery.findAll.mock.calls[0][0];
+      expect(q).toMatchObject({ open: true, urgent: true, search: 'Sardor' });
+      // Ochiq ro'yxat ish tartibida — yaratilgan sana bo'yicha emas.
+      expect(q.sortBy).toBeUndefined();
+      expect(r.summary).toContain('jami 7 ta');
+      expect(r.summary).toContain('#12');
+      expect(r.summary).toContain('qoldiq 150 000');
+      expect(r.summary).toContain('SHOSHILINCH');
+      expect(r.summary).toContain('yana 6 ta');
+    });
+
+    it('customer_history: bir nechta mijoz topilsa — aniqlashtirishni so‘raydi', async () => {
+      customers.findAll.mockResolvedValueOnce({
+        data: [
+          { id: 'c1', fullName: 'Sardor Rahimov' },
+          { id: 'c2', fullName: 'Sardor Aliyev' },
+        ],
+      });
+      const [r] = await service.executeEach(adminUser, [
+        { name: 'customer_history', params: { customerSearch: 'Sardor' } },
+      ]);
+      expect(r.summary).toContain('2 ta mijoz topildi');
+      expect(customers.findOne).not.toHaveBeenCalled();
+    });
+
+    it('customer_history: qarz, baho va buyurtmalar', async () => {
+      customers.findAll.mockResolvedValueOnce({
+        data: [{ id: 'c1', fullName: 'Sardor Rahimov' }],
+      });
+      customers.findOne.mockResolvedValueOnce({
+        id: 'c1',
+        fullName: 'Sardor Rahimov',
+        phoneNumber: '+998901113333',
+        debtBalance: '40000.00',
+        ratings: { average: 4.5, count: 2 },
+      });
+      orderQuery.findAll.mockResolvedValueOnce({
+        data: [order(12), order(9)],
+        meta: { total: 5 },
+      });
+      const [r] = await service.executeEach(adminUser, [
+        { name: 'customer_history', params: { customerSearch: 'Sardor' } },
+      ]);
+      expect(orderQuery.findAll.mock.calls.at(-1)?.[0]).toMatchObject({
+        customerId: 'c1',
+      });
+      expect(r.summary).toContain('***3333');
+      expect(r.summary).not.toContain('901113333');
+      expect(r.summary).toContain('Qarzi: 40 000');
+      expect(r.summary).toContain('o‘rtacha 4.5');
+      expect(r.summary).toContain('jami 5 ta');
+    });
+
+    it('order_timeline: eng eskisidan, kim va nima', async () => {
+      orderQuery.findAssistantSummary.mockResolvedValueOnce({
+        id: 'o12',
+        orderNumber: 12,
+      });
+      activity.findByOrderId.mockResolvedValueOnce([
+        {
+          createdAt: new Date('2026-11-14T07:00:00Z'),
+          activityType: 'item_status_changed',
+          fromStatus: 'queued',
+          toStatus: 'washing',
+          shortId: '12-1',
+          performedBy: { fullName: 'Umid Qodirov', role: 'washer' },
+        },
+        {
+          createdAt: new Date('2026-11-14T05:00:00Z'),
+          activityType: 'order_created',
+          fromStatus: null,
+          toStatus: null,
+          shortId: null,
+          performedBy: null,
+          performedByRole: null,
+        },
+      ]);
+      const [r] = await service.executeEach(adminUser, [
+        { name: 'order_timeline', params: { orderRef: '12' } },
+      ]);
+      const lines = r.summary.split('\n');
+      expect(lines[1]).toContain('order_created');
+      expect(lines[1]).toContain('tizim');
+      expect(lines[2]).toContain('Umid Qodirov');
+      expect(lines[2]).toContain('queued → washing');
+      // Toshkent vaqti (UTC+5).
+      expect(lines[2]).toContain('14.11.26 12:00');
+    });
   });
 });

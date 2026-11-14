@@ -1,4 +1,8 @@
 import { resolveToolRange, type ToolRange } from './assistant-period';
+import {
+  AssistantExploreToolsService,
+  isExploreTool,
+} from './assistant-explore-tools.service';
 import { Injectable, Logger } from '@nestjs/common';
 import {
   orderWindow,
@@ -131,6 +135,7 @@ export class AssistantDataToolsService {
     private readonly incentives: IncentivesService,
     private readonly businessStats: BusinessStatsService,
     private readonly businessForecast: BusinessForecastService,
+    private readonly explore: AssistantExploreToolsService,
   ) {}
 
   /** Foydalanuvchi roli va korxona kontekstida tool'larni bajaradi. */
@@ -332,6 +337,7 @@ export class AssistantDataToolsService {
     suggest?: AssistantDataToolName[];
     drivers?: Array<{ id: string; name: string }>;
   }> {
+    if (isExploreTool(call.name)) return this.explore.run(user, call);
     switch (call.name) {
       case 'dashboard_summary':
         return {

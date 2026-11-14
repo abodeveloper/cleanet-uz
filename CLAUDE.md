@@ -463,6 +463,14 @@ ko'rinmaydi (`visibleAnswer`), ekranda faqat OXIRGI javob ostida tugma.
 👍/👎 — `POST /ai/assistant/feedback` (faqat o'z jurnal yozuvi, `logId`),
 `ai_assistant_logs.feedback|feedback_note|feedback_at` (migratsiya
 `1793310000000`). UI: `AssistantMessageFooter`.
+**Qidiruv va tafsilot tool'lari (B bosqichi)** — alohida servis
+`tools/assistant-explore-tools.service.ts` (data-tools `isExploreTool` bilan
+yo'naltiradi), raqamlar EKRAN servislaridan: `orders_search` («Buyurtmalar»
+ro'yxatining `findAll` i — bosqich, holat, tur, shoshilinch, muddat, qidiruv,
+yaratilgan davr; ochiq ro'yxat ish tartibida, bekor qilinganda qoldiq
+aytilmaydi), `customer_history` (karta, qarz, baho, oxirgi 10 buyurtma; bir
+nechta mijoz topilsa — aniqlashtirish so'raladi), `order_timeline` (buyurtma
+jurnali: kim, qachon, nima, sabab; vaqt Toshkent). Ofis rollari.
 **Eval — `npm run ai:eval`** (`backend/scripts/ai-eval.mjs`, savollar
 `ai-eval-questions.json`): real savol → kutilgan tool (`anyTools` / `allTools`
 / `noTools`), oxirida foiz. HAQIQIY model chaqiruvi (pul, kvota) — `npm test`

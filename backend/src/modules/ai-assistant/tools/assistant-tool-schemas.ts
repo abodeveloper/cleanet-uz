@@ -8,7 +8,11 @@
  * Model qiymatlari baribir ISHONCHSIZ — `sanitizeToolCall` tekshiradi.
  */
 import { DateRangePeriod } from '../../../common/dto/date-range-query.dto';
-import { UserRole } from '../../../common/enums';
+import {
+  OrderLifecycleStatus,
+  OrderType,
+  UserRole,
+} from '../../../common/enums';
 import { ExpenseStatus } from '../../../common/enums';
 import type { LlmToolSpec } from '../llm/llm-tools.types';
 import { toolsForRole } from './assistant-tool.definitions';
@@ -35,6 +39,31 @@ const PARAM_SCHEMAS: Record<ParamKey, Record<string, unknown>> = {
   dateTo: {
     type: 'string',
     description: 'Oraliq oxiri YYYY-MM-DD (bo‘sh — bugun).',
+  },
+  orderStage: {
+    type: 'string',
+    enum: ['open', 'closed', 'all'],
+    description:
+      'open — jarayondagi, closed — yopilgan (yakunlangan/bekor), all — hammasi.',
+  },
+  orderStatus: {
+    type: 'string',
+    enum: Object.values(OrderLifecycleStatus),
+    description: 'Aniq holat (masalan washing, packaged, in_storage).',
+  },
+  orderType: {
+    type: 'string',
+    enum: Object.values(OrderType),
+    description: 'standard yoki express (tezkor).',
+  },
+  urgentOnly: {
+    type: 'boolean',
+    description: 'Faqat shoshilinch buyurtmalar.',
+  },
+  deadline: {
+    type: 'string',
+    enum: ['overdue', 'today'],
+    description: 'overdue — muddati o‘tgan, today — muddati bugun.',
   },
   orderRef: {
     type: 'string',
@@ -93,6 +122,20 @@ const TOOL_PARAMS: Partial<Record<AssistantDataToolName, ParamKey[]>> = {
   drivers_live: ['onRoadOnly'],
   attendance_today: ['workDate'],
   follow_ups_queue: ['followUpFilter', 'followUpKind'],
+  orders_search: [
+    'orderStage',
+    'orderStatus',
+    'orderType',
+    'urgentOnly',
+    'deadline',
+    'customerSearch',
+    'period',
+    'dateFrom',
+    'dateTo',
+    'limit',
+  ],
+  customer_history: ['customerSearch'],
+  order_timeline: ['orderRef'],
 };
 
 /** Bularsiz tool ishlamaydi. */
@@ -101,6 +144,8 @@ const REQUIRED: Partial<Record<AssistantDataToolName, ParamKey[]>> = {
   nearest_free_drivers: ['orderRef'],
   customer_debt_search: ['customerSearch'],
   customer_lookup: ['customerSearch'],
+  customer_history: ['customerSearch'],
+  order_timeline: ['orderRef'],
 };
 
 export function toolParamKeys(

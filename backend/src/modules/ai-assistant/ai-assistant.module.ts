@@ -33,6 +33,7 @@ import { BusinessForecastService } from './analytics/business-forecast.service';
 import { KnowledgeRetrieverService } from './knowledge-retriever.service';
 import { CompanyRulesRetrieverService } from './company-rules-retriever.service';
 import { AssistantDataToolsService } from './tools/assistant-data-tools.service';
+import { AssistantExploreToolsService } from './tools/assistant-explore-tools.service';
 import { AssistantToolPlannerService } from './tools/assistant-tool-planner.service';
 import { BusinessHealthService } from './health/business-health.service';
 import { BusinessInsightsService } from './health/business-insights.service';
@@ -117,6 +118,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     KnowledgeRetrieverService,
     CompanyRulesRetrieverService,
     AssistantDataToolsService,
+    AssistantExploreToolsService,
     AssistantToolPlannerService,
     BusinessHealthService,
     BusinessInsightsService,

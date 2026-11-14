@@ -35,6 +35,11 @@
     { "q": "Botdan kelgan so'rovlar nechta?", "anyTools": ["order_requests_queue"] },
     { "q": "Obunam qachon tugaydi?", "anyTools": ["subscription_status"] },
     { "q": "Gilam yuvish narxi qancha?", "anyTools": ["services_catalog"] },
-    { "q": "Ishga tayyorlikda nima sozlanmagan qoldi?", "anyTools": ["readiness_status"] }
+    { "q": "Ishga tayyorlikda nima sozlanmagan qoldi?", "anyTools": ["readiness_status"] },
+    { "q": "Bugun qaysi buyurtmalar ochildi?", "anyTools": ["orders_search", "dashboard_summary"] },
+    { "q": "Hozir yuvishda turgan buyurtmalar qaysilar?", "anyTools": ["orders_search", "pending_orders"] },
+    { "q": "Sardor Rahimov qachon va qancha buyurtma bergan?", "anyTools": ["customer_history"] },
+    { "q": "#2 buyurtmani kim qabul qilgan va qachon?", "anyTools": ["order_timeline"] },
+    { "q": "#9 nega kechikyapti, kimda turibdi?", "anyTools": ["order_timeline", "order_lookup"] }
   ]
 }

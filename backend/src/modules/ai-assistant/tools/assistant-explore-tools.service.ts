@@ -1,0 +1,321 @@
+import { Injectable } from '@nestjs/common';
+import { OrderLifecycleStatus, OrderType } from '../../../common/enums';
+import type { AuthUser } from '../../../common/interfaces/auth.interface';
+import { OrderActivityLogService } from '../../../common/services/order-activity-log.service';
+import { BUSINESS_UTC_OFFSET_MINUTES } from '../../../common/utils/date-range.util';
+import { formatSom } from '../../../common/utils/money.util';
+import { CustomersService } from '../../customers/customers.service';
+import { OrderQueryService } from '../../orders/order-query.service';
+import { OrdersListQueryDto } from '../../orders/dto/orders-list-query.dto';
+import { maskPhone } from './assistant-message.util';
+import { customerNavLink, orderNavLink } from './assistant-nav-links';
+import { resolveToolRange } from './assistant-period';
+import { ROLE_LABELS } from './role-labels';
+import type {
+  AssistantDataToolName,
+  AssistantNavLink,
+  AssistantToolCall,
+} from './assistant-tool.types';
+import { DateRangePeriod } from '../../../common/dto/date-range-query.dto';
+
+/** B bosqichi tool'lari — `AssistantDataToolsService` shu yerga yo'naltiradi. */
+export const EXPLORE_TOOL_NAMES = [
+  'orders_search',
+  'customer_history',
+  'order_timeline',
+] as const satisfies readonly AssistantDataToolName[];
+export type ExploreToolName = (typeof EXPLORE_TOOL_NAMES)[number];
+
+export function isExploreTool(name: string): name is ExploreToolName {
+  return (EXPLORE_TOOL_NAMES as readonly string[]).includes(name);
+}
+
+type ToolPayload = { summary: string; links?: AssistantNavLink[] };
+
+/** Ro'yxatda ko'pi bilan — promptni shishirmaslik uchun. */
+const LIST_MAX = 15;
+const TIMELINE_MAX = 40;
+
+/** UTC lahza → Toshkent «14.11 10:20». */
+export function shortStamp(value: Date | string | null | undefined): string {
+  if (!value) return '—';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '—';
+  const iso = new Date(
+    d.getTime() + BUSINESS_UTC_OFFSET_MINUTES * 60_000,
+  ).toISOString();
+  return `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(2, 4)} ${iso.slice(11, 16)}`;
+}
+
+/** Ism/izoh promptga tushadi — tuzilma belgilari va uzunlik cheklanadi. */
+function clean(value: unknown, max = 40): string {
+  const text =
+    typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+  return (
+    text
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\x00-\x1f\x7f`*_#>|\\]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, max)
+  );
+}
+
+const money = (v: unknown) => formatSom(Number(v ?? 0));
+
+/**
+ * Qidiruv va tafsilot tool'lari. Raqamlar ekran ishlatadigan servislardan
+ * (`OrderQueryService.findAll` — «Buyurtmalar» ro'yxati bilan bir filtr,
+ * `CustomersService`, buyurtma jurnali) — sahifa bilan bir xil chiqadi.
+ */
+@Injectable()
+export class AssistantExploreToolsService {
+  constructor(
+    private readonly orderQuery: OrderQueryService,
+    private readonly customers: CustomersService,
+    private readonly activity: OrderActivityLogService,
+  ) {}
+
+  run(user: AuthUser, call: AssistantToolCall): Promise<ToolPayload> {
+    switch (call.name as ExploreToolName) {
+      case 'orders_search':
+        return this.ordersSearch(call);
+      case 'customer_history':
+        return this.customerHistory(call);
+      case 'order_timeline':
+        return this.orderTimeline(user, call);
+    }
+  }
+
+  /** «Buyurtmalar» ro'yxatining o'zi — filtrlar bilan. */
+  private async ordersSearch(call: AssistantToolCall): Promise<ToolPayload> {
+    const p = call.params ?? {};
+    const query: OrdersListQueryDto = Object.assign(new OrdersListQueryDto(), {
+      page: 1,
+      limit: Math.min(p.limit ?? 10, LIST_MAX),
+      sortBy: 'createdAt',
+      sortOrder: 'DESC',
+    });
+    const filters: string[] = [];
+    if (p.orderStage === 'open') {
+      query.open = true;
+      filters.push('jarayondagi');
+    } else if (p.orderStage === 'closed') {
+      query.closed = true;
+      filters.push('yopilgan');
+    }
+    if (p.orderStatus) {
+      query.status = p.orderStatus;
+      filters.push(`holat: ${p.orderStatus}`);
+    }
+    if (p.orderType) {
+      query.orderType = p.orderType;
+      filters.push(p.orderType === OrderType.EXPRESS ? 'tezkor' : 'standart');
+    }
+    if (p.urgentOnly) {
+      query.urgent = true;
+      filters.push('shoshilinch');
+    }
+    if (p.deadline) {
+      query.deadline = p.deadline;
+      filters.push(
+        p.deadline === 'overdue' ? 'muddati o‘tgan' : 'muddati bugun',
+      );
+    }
+    if (p.customerSearch) {
+      query.search = p.customerSearch;
+      filters.push(`qidiruv: «${clean(p.customerSearch, 30)}»`);
+    }
+    let periodLabel = 'butun davr';
+    if (p.period || p.dateFrom) {
+      const range = resolveToolRange(p, DateRangePeriod.LAST30);
+      Object.assign(query, range.query);
+      periodLabel = range.label;
+    }
+    // Saralash `open` da ish tartibi (shoshilinch → kechikkan …) bo'lsin.
+    if (query.open) delete query.sortBy;
+
+    const result = await this.orderQuery.findAll(query);
+    const rows = result.data as Array<{
+      id: string;
+      orderNumber: number;
+      status: OrderLifecycleStatus;
+      totalAmount: string;
+      paidAmount: string;
+      waivedAmount: string;
+      promisedAt: Date | null;
+      isUrgent: boolean;
+      orderType: OrderType | null;
+      createdAt: Date;
+      customer?: { fullName?: string } | null;
+    }>;
+    const total =
+      (result as { meta?: { total?: number }; total?: number }).meta?.total ??
+      (result as { total?: number }).total ??
+      rows.length;
+
+    const head = `Buyurtmalar (yaratilgan: ${periodLabel}${filters.length ? `; ${filters.join(', ')}` : ''}): jami ${total} ta.`;
+    if (rows.length === 0) return { summary: `${head} Mos buyurtma yo‘q.` };
+    const lines = rows.map((o) => {
+      // Bekor qilingan buyurtma to'lanmaydi — qoldiq aytilmaydi.
+      const due =
+        o.status === OrderLifecycleStatus.CANCELLED
+          ? 0
+          : Number(o.totalAmount) -
+            Number(o.paidAmount) -
+            Number(o.waivedAmount);
+      return [
+        `- #${o.orderNumber}`,
+        clean(o.customer?.fullName, 30) || 'mijozsiz',
+        `holat: ${o.status}`,
+        `summa ${money(o.totalAmount)}`,
+        due > 0 ? `qoldiq ${money(due)}` : null,
+        o.isUrgent ? 'SHOSHILINCH' : null,
+        o.orderType === OrderType.EXPRESS ? 'tezkor' : null,
+        o.promisedAt ? `muddat ${shortStamp(o.promisedAt)}` : null,
+        `ochilgan ${shortStamp(o.createdAt)}`,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    });
+    return {
+      summary: [
+        head,
+        ...lines,
+        total > rows.length
+          ? `(yana ${total - rows.length} ta — ro‘yxatda ko‘rsatilmadi)`
+          : '',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      links: rows.slice(0, 3).map((o) => orderNavLink(o.id, o.orderNumber)),
+    };
+  }
+
+  /** Mijoz: karta, qarz, baholar va oxirgi buyurtmalari. */
+  private async customerHistory(call: AssistantToolCall): Promise<ToolPayload> {
+    const search = call.params?.customerSearch?.trim();
+    if (!search || search.length < 2) {
+      throw new Error('customerSearch kamida 2 belgi bo‘lishi kerak');
+    }
+    const found = await this.customers.findAll({ page: 1, limit: 3, search });
+    const list = found.data as Array<{ id: string; fullName: string }>;
+    if (list.length === 0) {
+      return { summary: `«${clean(search, 30)}» bo‘yicha mijoz topilmadi.` };
+    }
+    if (list.length > 1) {
+      return {
+        summary: `«${clean(search, 30)}» bo‘yicha ${list.length} ta mijoz topildi: ${list
+          .map((c) => clean(c.fullName, 30))
+          .join(
+            ', ',
+          )}. Qaysi biri ekanini aniqlashtiring (to‘liq ism yoki telefon).`,
+        links: list.map((c) => customerNavLink(c.id, c.fullName)),
+      };
+    }
+
+    const c = (await this.customers.findOne(list[0].id)) as {
+      id: string;
+      fullName: string;
+      phoneNumber?: string;
+      debtBalance?: string;
+      debtDueAt?: Date | null;
+      createdAt?: Date;
+      ratings?: { average: number; count: number } | null;
+    };
+    const orders = await this.orderQuery.findAll(
+      Object.assign(new OrdersListQueryDto(), {
+        customerId: c.id,
+        page: 1,
+        limit: 10,
+        sortBy: 'createdAt',
+        sortOrder: 'DESC',
+      }),
+    );
+    const rows = orders.data as Array<{
+      id: string;
+      orderNumber: number;
+      status: OrderLifecycleStatus;
+      totalAmount: string;
+      createdAt: Date;
+      customerRating: number | null;
+    }>;
+    const total =
+      (orders as { meta?: { total?: number } }).meta?.total ?? rows.length;
+    const debt = Number(c.debtBalance ?? 0);
+
+    const lines = [
+      `Mijoz: ${clean(c.fullName, 40)}${c.phoneNumber ? ` (${maskPhone(c.phoneNumber)})` : ''}`,
+      `Qarzi: ${debt > 0 ? money(debt) : 'yo‘q'}${debt > 0 && c.debtDueAt ? `, to‘lash muddati ${shortStamp(c.debtDueAt)}` : ''}`,
+      c.ratings && c.ratings.count > 0
+        ? `Botdagi bahosi: o‘rtacha ${c.ratings.average} (${c.ratings.count} ta)`
+        : '',
+      c.createdAt
+        ? `Mijoz bo‘lgan: ${shortStamp(c.createdAt).slice(0, 8)} dan`
+        : '',
+      `Buyurtmalari: jami ${total} ta${rows.length ? ', oxirgilari:' : '.'}`,
+      ...rows.map(
+        (o) =>
+          `- #${o.orderNumber} · ${shortStamp(o.createdAt).slice(0, 8)} · holat: ${o.status} · ${money(o.totalAmount)}${o.customerRating ? ` · baho ${o.customerRating}` : ''}`,
+      ),
+    ].filter(Boolean);
+
+    return {
+      summary: lines.join('\n'),
+      links: [
+        customerNavLink(c.id, c.fullName),
+        ...rows.slice(0, 2).map((o) => orderNavLink(o.id, o.orderNumber)),
+      ],
+    };
+  }
+
+  /** Buyurtma tarixi: kim, qachon, nima qildi (jurnaldan). */
+  private async orderTimeline(
+    user: AuthUser,
+    call: AssistantToolCall,
+  ): Promise<ToolPayload> {
+    const ref = call.params?.orderRef?.trim();
+    if (!ref) throw new Error('orderRef parametri kerak');
+    const order = await this.orderQuery.findAssistantSummary(ref, user);
+    const rows = (await this.activity.findByOrderId(order.id)) as Array<{
+      createdAt: Date;
+      activityType: string;
+      fromStatus: string | null;
+      toStatus: string | null;
+      shortId: string | null;
+      performedByRole: string | null;
+      performedBy?: { fullName?: string; role?: string } | null;
+      metadata?: Record<string, unknown> | null;
+    }>;
+    if (rows.length === 0) {
+      return {
+        summary: `Buyurtma #${order.orderNumber}: jurnalda yozuv yo‘q.`,
+        links: [orderNavLink(order.id, order.orderNumber)],
+      };
+    }
+    // Eng eskisidan — voqealar ketma-ketligi o'qilsin; ko'p bo'lsa oxirgilari.
+    const ordered = [...rows].reverse().slice(-TIMELINE_MAX);
+    const lines = ordered.map((r) => {
+      const role = r.performedBy?.role ?? r.performedByRole ?? '';
+      const who = r.performedBy?.fullName
+        ? `${ROLE_LABELS[role as keyof typeof ROLE_LABELS] ?? role} ${clean(r.performedBy.fullName, 30)}`.trim()
+        : 'tizim';
+      const move =
+        r.fromStatus || r.toStatus
+          ? ` (${r.fromStatus ?? '—'} → ${r.toStatus ?? '—'})`
+          : '';
+      const reason = clean(
+        r.metadata?.reason ?? r.metadata?.note ?? r.metadata?.comment ?? '',
+        60,
+      );
+      return `- ${shortStamp(r.createdAt)} · ${who} · ${r.activityType}${move}${r.shortId ? ` · buyum ${clean(r.shortId, 12)}` : ''}${reason ? ` · sabab: ${reason}` : ''}`;
+    });
+    return {
+      summary: [
+        `Buyurtma #${order.orderNumber} tarixi (${rows.length} ta yozuv${rows.length > TIMELINE_MAX ? `, oxirgi ${TIMELINE_MAX} tasi` : ''}; vaqt — Toshkent):`,
+        ...lines,
+      ].join('\n'),
+      links: [orderNavLink(order.id, order.orderNumber)],
+    };
+  }
+}

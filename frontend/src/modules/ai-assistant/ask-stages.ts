@@ -39,6 +39,8 @@ const TOOL_AREA: Record<string, DataArea> = {
   overview_stats: 'analysis',
 
   order_lookup: 'orders',
+  orders_search: 'orders',
+  order_timeline: 'orders',
   pending_orders: 'orders',
   problem_orders: 'orders',
   orders_report: 'orders',
@@ -50,6 +52,7 @@ const TOOL_AREA: Record<string, DataArea> = {
   ops_counts: 'orders',
 
   customer_lookup: 'customers',
+  customer_history: 'customers',
   customer_debt_search: 'customers',
   customers_report: 'customers',
   lapsed_customers: 'customers',
