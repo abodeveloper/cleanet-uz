@@ -544,7 +544,8 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
         <p className="truncate text-sm font-semibold leading-tight">
           {t("assistant.title")}
         </p>
-        <p className="truncate text-[11px] text-muted-foreground">
+        {/* Tor telefonda sig'maydi (tugmalar ko'p) — kesilgan yozuv o'rniga yo'q. */}
+        <p className="hidden truncate text-[11px] text-muted-foreground min-[400px]:block">
           {t("assistant.subtitle")}
         </p>
       </div>

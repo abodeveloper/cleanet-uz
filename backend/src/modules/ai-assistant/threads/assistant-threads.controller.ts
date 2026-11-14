@@ -11,7 +11,13 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { IsArray, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  IsArray,
+  IsDateString,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { UserRole } from '../../../common/enums';
@@ -22,6 +28,14 @@ class SaveThreadDto {
   /** Ekrandagi xabarlar — servis tozalaydi (`cleanMessages`). */
   @IsArray()
   messages: unknown[];
+
+  /**
+   * Suhbat oxirgi marta o'zgargan payt (brauzerda). Brauzerdagi eski suhbat
+   * serverga birinchi yuklanganda sanasi «bugun» bo'lib qolmasin.
+   */
+  @IsOptional()
+  @IsDateString()
+  updatedAt?: string;
 }
 
 class RenameThreadDto {

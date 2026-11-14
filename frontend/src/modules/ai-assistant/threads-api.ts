@@ -29,9 +29,12 @@ export const threadsApi = {
       .then((r) => r.data),
   get: (id: string) =>
     api.get<RemoteThread>(`/ai/assistant/threads/${id}`).then((r) => r.data),
-  save: (id: string, messages: unknown[]) =>
+  save: (id: string, messages: unknown[], updatedAt: number) =>
     api
-      .put<{ updatedAt: string }>(`/ai/assistant/threads/${id}`, { messages })
+      .put<{ updatedAt: string }>(`/ai/assistant/threads/${id}`, {
+        messages,
+        updatedAt: new Date(updatedAt).toISOString(),
+      })
       .then((r) => r.data),
   rename: (id: string, title: string | null) =>
     api

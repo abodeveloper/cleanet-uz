@@ -32,7 +32,7 @@ export function useAssistantThreadSync(enabled: boolean) {
     const sig = signature(thread);
     if (saved.current.get(id) === sig) return;
     saved.current.set(id, sig);
-    threadsApi.save(id, thread.messages).catch(() => {
+    threadsApi.save(id, thread.messages, thread.updatedAt).catch(() => {
       // Keyingi o'zgarishda qayta urinadi.
       saved.current.delete(id);
     });

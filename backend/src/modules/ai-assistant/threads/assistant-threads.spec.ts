@@ -69,3 +69,19 @@ describe('AI suhbatlarini saqlash', () => {
     });
   });
 });
+
+describe('yuklangan suhbat sanasi', () => {
+  const now = new Date('2026-11-14T12:00:00Z');
+  it('brauzerdagi o‘zgarish payti saqlanadi; kelajak va 30 kundan eski — yo‘q', () => {
+    const { clampUpdatedAt } = jest.requireActual<
+      typeof import('./assistant-threads.service')
+    >('./assistant-threads.service');
+    expect(clampUpdatedAt('2026-11-10T08:00:00Z', now)?.toISOString()).toBe(
+      '2026-11-10T08:00:00.000Z',
+    );
+    expect(clampUpdatedAt('2026-11-15T08:00:00Z', now)).toBeNull();
+    expect(clampUpdatedAt('2026-09-01T08:00:00Z', now)).toBeNull();
+    expect(clampUpdatedAt('buzuq', now)).toBeNull();
+    expect(clampUpdatedAt(undefined, now)).toBeNull();
+  });
+});

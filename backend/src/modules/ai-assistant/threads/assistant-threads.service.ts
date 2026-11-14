@@ -101,7 +101,7 @@ export class AssistantThreadsService {
   async save(
     user: AuthUser,
     id: string,
-    input: { messages: unknown },
+    input: { messages: unknown; updatedAt?: string },
   ): Promise<{ updatedAt: string }> {
     const messages = cleanMessages(input.messages);
     if (JSON.stringify(messages).length > THREAD_MAX_BYTES) {
@@ -127,6 +127,15 @@ export class AssistantThreadsService {
         deletedAt: null,
       }),
     );
+    // Brauzer aytgan payt — kelajakda emas va 30 kundan eski emas; aks holda hozir.
+    const at = clampUpdatedAt(input.updatedAt);
+    if (at) {
+      await this.repo.query(
+        'UPDATE assistant_threads SET updated_at = $2 WHERE id = $1',
+        [id, at],
+      );
+      return { updatedAt: at.toISOString() };
+    }
     return { updatedAt: row.updatedAt.toISOString() };
   }
 
@@ -174,4 +183,17 @@ export class AssistantThreadsService {
       this.logger.error('Eski suhbatlarni tozalab bo‘lmadi', err as Error);
     }
   }
+}
+
+/** Brauzer bergan o'zgarish payti: noto'g'ri, kelajakdagi yoki juda eski — `null`. */
+export function clampUpdatedAt(
+  raw: string | undefined,
+  now = new Date(),
+): Date | null {
+  if (!raw) return null;
+  const at = new Date(raw);
+  if (Number.isNaN(at.getTime())) return null;
+  if (at.getTime() > now.getTime()) return null;
+  if (now.getTime() - at.getTime() > THREAD_KEEP_DAYS * 86_400_000) return null;
+  return at;
 }
