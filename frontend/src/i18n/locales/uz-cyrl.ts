@@ -13671,6 +13671,8 @@ export const uzCyrl: TranslationSchema = {
       up: 'Фойдали жавоб',
       down: 'Фойдасиз жавоб',
       thanks: 'Раҳмат, баҳойингиз ҳисобга олинади',
+      copy: 'Нусха олиш',
+      copied: 'Нусха олинди',
     },
     table: {
       excel: 'Excel’га юклаб олиш',

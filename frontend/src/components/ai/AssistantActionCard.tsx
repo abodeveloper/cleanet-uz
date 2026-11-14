@@ -106,15 +106,15 @@ export function AssistantActionCard({
           <Icon className="size-3.5" />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="font-medium text-foreground">{title}</div>
+          <div className="text-[14px] font-medium leading-snug text-foreground">{title}</div>
           {/* Birinchi qator — asosiy fakt (qachon, sabab, matn), qolgani izoh. */}
           {lines.map((line, i) => (
             <div
               key={line}
               className={cn(
                 i === 0
-                  ? 'mt-0.5 text-xs text-foreground/85'
-                  : 'text-[11px] text-muted-foreground',
+                  ? 'mt-1 text-[13px] text-foreground/85'
+                  : 'mt-0.5 text-xs text-muted-foreground',
               )}
             >
               {line}

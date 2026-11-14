@@ -44,13 +44,13 @@ function AnswerTableView({
   return (
     <div className="space-y-1">
       <div className="overflow-x-auto rounded-lg border border-border/70">
-        <table className="w-full border-collapse text-[12px]">
+        <table className="w-full border-collapse text-[13px]">
           <thead className="bg-muted/50">
             <tr>
               {table.header.map((h, j) => (
                 <th
                   key={j}
-                  className="whitespace-nowrap px-2 py-1.5 text-left font-semibold text-muted-foreground"
+                  className="whitespace-nowrap px-2.5 py-2 text-left font-semibold text-muted-foreground"
                 >
                   {render(h)}
                 </th>
@@ -61,7 +61,7 @@ function AnswerTableView({
             {table.rows.map((row, r) => (
               <tr key={r} className="border-t border-border/60">
                 {row.map((cell, j) => (
-                  <td key={j} className="px-2 py-1.5 align-top">
+                  <td key={j} className="px-2.5 py-2 align-top">
                     {render(cell)}
                   </td>
                 ))}
@@ -244,7 +244,7 @@ function renderInline(text: string, ctx: InlineContext): ReactNode[] {
       );
     } else if (token.startsWith('`')) {
       parts.push(
-        <span key={key++} className="font-mono text-[12px] text-foreground">
+        <span key={key++} className="font-mono text-[13px] text-foreground">
           {token.slice(1, -1)}
         </span>,
       );
@@ -494,12 +494,16 @@ export function AssistantMessageBody({
   };
 
   return (
-    <div className="space-y-2.5">
-      <div className="space-y-2 text-[13px] leading-relaxed text-foreground">
+    <div className="space-y-3">
+      {/* Matn o'lchami va oralig'i ChatGPT/Claude kabi: 14 px, keng qator. */}
+      <div className="space-y-3 text-[14px] leading-[1.65] text-foreground">
         {blocks.map((block, i) => {
           if (block.type === 'h') {
             return (
-              <p key={i} className="text-sm font-semibold leading-snug">
+              <p
+                key={i}
+                className="pt-1 text-[15px] font-semibold leading-snug"
+              >
                 {renderInline(block.text, inlineCtx)}
               </p>
             );
@@ -523,12 +527,12 @@ export function AssistantMessageBody({
             <List
               key={i}
               className={cn(
-                'space-y-1 pl-4',
+                'space-y-1.5 pl-5',
                 block.type === 'ol' ? 'list-decimal' : 'list-disc',
               )}
             >
               {block.items.map((item, j) => (
-                <li key={j} className="pl-0.5">
+                <li key={j} className="pl-1 marker:text-muted-foreground">
                   {renderInline(item, inlineCtx)}
                 </li>
               ))}
@@ -538,7 +542,7 @@ export function AssistantMessageBody({
       </div>
 
       {(children || visibleLinks.length > 0) && (
-        <div className={cn('space-y-2.5', tailClassName)}>
+        <div className={cn('space-y-3', tailClassName)}>
           {children}
           {visibleLinks.length > 0 && (
             <div className="border-t border-border/60 pt-2">

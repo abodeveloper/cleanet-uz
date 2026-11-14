@@ -13633,6 +13633,8 @@ export const en: TranslationSchema = {
       up: 'Helpful answer',
       down: 'Not helpful',
       thanks: 'Thanks for the feedback',
+      copy: 'Copy',
+      copied: 'Copied',
     },
     table: {
       excel: 'Download Excel',

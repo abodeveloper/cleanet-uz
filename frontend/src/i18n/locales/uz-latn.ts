@@ -13706,6 +13706,8 @@ export const uzLatn = {
       up: 'Foydali javob',
       down: 'Foydasiz javob',
       thanks: 'Rahmat, bahongiz hisobga olinadi',
+      copy: 'Nusxa olish',
+      copied: 'Nusxa olindi',
     },
     table: {
       excel: 'Excel’ga yuklab olish',

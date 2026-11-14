@@ -13642,6 +13642,8 @@ export const ru: TranslationSchema = {
       up: 'Полезный ответ',
       down: 'Бесполезный ответ',
       thanks: 'Спасибо за оценку',
+      copy: 'Копировать',
+      copied: 'Скопировано',
     },
     table: {
       excel: 'Скачать в Excel',

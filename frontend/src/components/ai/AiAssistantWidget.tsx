@@ -472,7 +472,7 @@ export function AiAssistantWidget() {
   const chatBody = (
     <div
       ref={listRef}
-      className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-3 py-3"
+      className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4"
     >
       {historyOpen ? (
         <div className="space-y-3">
@@ -580,19 +580,24 @@ export function AiAssistantWidget() {
             </div>
           )}
 
+          {/*
+            ChatGPT/Claude naqshi: savol — o'ngda kulrang pufak, javob —
+            ramkasiz, panelning to'liq enida. Savol bilan o'z javobi orasi
+            kichik, suhbat bosqichlari orasi katta — qaysi javob qaysi
+            savolga tegishli ekani shundan bilinadi.
+          */}
+          <div className="flex flex-col">
           {messages.map((m, index) => (
             <div
               key={m.id}
               className={cn(
-                "max-w-[95%] text-sm leading-relaxed",
+                "min-w-0",
                 m.id === reveal?.id && reveal.from === 0 && "assistant-reveal",
                 m.role === "user"
-                  ? "ml-auto rounded-2xl bg-primary px-3 py-2 text-primary-foreground whitespace-pre-wrap"
-                  : "mr-auto w-full rounded-2xl border px-3 py-2.5 shadow-(--shadow-card)",
-                m.role === "assistant" &&
-                  (m.isError
-                    ? "border-destructive/30 bg-destructive/5 text-destructive"
-                    : "border-border/70 bg-background"),
+                  ? "ml-auto mt-4 max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-muted px-3.5 py-2 text-[14px] leading-[1.6] text-foreground first:mt-0"
+                  : m.isError
+                    ? "mt-3 rounded-2xl border border-destructive/30 bg-destructive/5 px-3.5 py-2.5 text-[14px] text-destructive"
+                    : "group mt-3 w-full",
               )}
             >
               {m.role === "assistant" ? (
@@ -653,7 +658,7 @@ export function AiAssistantWidget() {
           ))}
 
           {asking && liveText && (
-            <div className="mr-auto w-full max-w-[95%] rounded-2xl border border-border/70 bg-background px-3 py-2.5 text-sm leading-relaxed shadow-(--shadow-card)">
+            <div className="mt-3 w-full min-w-0">
               <AssistantStreamingText
                 text={visibleAnswer(liveText)}
                 live
@@ -665,10 +670,7 @@ export function AiAssistantWidget() {
           )}
 
           {asking && !liveText && (
-            <div
-              className="mr-auto w-full max-w-[95%] rounded-2xl border border-border/70 bg-background px-3 py-2.5 text-sm shadow-(--shadow-card)"
-              aria-live="polite"
-            >
+            <div className="mt-3 w-full text-[13px]" aria-live="polite">
               {stages.length === 0 ? (
                 <p className="flex items-center gap-2 text-muted-foreground">
                   <Loader2 className="size-3.5 animate-spin text-primary" />
@@ -701,6 +703,7 @@ export function AiAssistantWidget() {
               )}
             </div>
           )}
+          </div>
         </>
       )}
     </div>

@@ -1,4 +1,5 @@
-import { ThumbsDown, ThumbsUp } from 'lucide-react';
+import { useState } from 'react';
+import { Check, Copy, CornerDownRight, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { HintTooltip } from '@/components/common';
 import { useTranslation } from '@/i18n';
 import { aiAssistantApi } from '@/modules/ai-assistant/api';
@@ -18,9 +19,11 @@ type Props = {
 };
 
 /**
- * AI javobi ostidagi qator: taklif savollar (bosilsa yuboriladi) va baho
- * (👍/👎 — jurnalga, sifatni o'lchash uchun). Baho xatosi xodimni
- * bezovta qilmaydi: belgi qoladi, keyingi bosishda qayta yuboriladi.
+ * AI javobi ostidagi qator (ChatGPT/Claude naqshi): avval amallar —
+ * nusxa olish va baho (👍/👎 — jurnalga, sifatni o'lchash uchun), ostida
+ * taklif savollar (bosilsa yuboriladi). Eski javoblarda amallar faqat
+ * sichqoncha ustiga kelganda ko'rinadi (telefonda — doim). Baho xatosi
+ * xodimni bezovta qilmaydi: belgi qoladi, keyingi bosishda qayta yuboriladi.
  */
 export function AssistantMessageFooter({ message, isLast, busy, onAsk }: Props) {
   const { t } = useTranslation();
@@ -35,28 +38,46 @@ export function AssistantMessageFooter({ message, isLast, busy, onAsk }: Props) 
     if (next) void aiAssistantApi.feedback(logId, next).catch(() => undefined);
   };
 
-  if (!logId && suggestions.length === 0) return null;
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(message.text.replace(/\*\*/g, ''));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      /* brauzer ruxsat bermadi — jim */
+    }
+  };
+
+  const iconButton =
+    'flex size-7 items-center justify-center rounded-md transition-colors hover:bg-muted hover:text-foreground';
 
   return (
-    <div className="mt-2 space-y-2">
-      {suggestions.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {suggestions.map((q) => (
-            <button
-              key={q}
-              type="button"
-              disabled={busy}
-              onClick={() => onAsk(q)}
-              className="rounded-full border border-border/80 bg-background px-2.5 py-1 text-left text-xs leading-snug text-foreground transition-colors hover:border-primary/40 hover:bg-muted/60 disabled:opacity-50"
-            >
-              {q}
-            </button>
-          ))}
-        </div>
-      )}
-      {logId && (
-        <div className="flex items-center gap-0.5 text-muted-foreground">
-          {([1, -1] as const).map((rating) => {
+    <div className="mt-2 space-y-3">
+      <div
+        className={cn(
+          '-ml-1.5 flex items-center gap-0.5 text-muted-foreground transition-opacity',
+          // Eski javoblarda — faqat ustiga kelganda (sichqonchali qurilmada).
+          !isLast &&
+            '[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-within:opacity-100',
+        )}
+      >
+        <HintTooltip label={t(copied ? 'assistant.feedback.copied' : 'assistant.feedback.copy')}>
+          <button
+            type="button"
+            aria-label={t('assistant.feedback.copy')}
+            onClick={() => void copy()}
+            className={iconButton}
+          >
+            {copied ? (
+              <Check className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+            ) : (
+              <Copy className="size-3.5" />
+            )}
+          </button>
+        </HintTooltip>
+        {logId &&
+          ([1, -1] as const).map((rating) => {
             const active = message.feedback === rating;
             const label = t(
               rating === 1 ? 'assistant.feedback.up' : 'assistant.feedback.down',
@@ -70,7 +91,7 @@ export function AssistantMessageFooter({ message, isLast, busy, onAsk }: Props) 
                   aria-pressed={active}
                   onClick={() => rate(rating)}
                   className={cn(
-                    'flex size-7 items-center justify-center rounded-md transition-colors hover:bg-muted hover:text-foreground',
+                    iconButton,
                     active &&
                       (rating === 1
                         ? 'text-emerald-600 dark:text-emerald-400'
@@ -82,9 +103,26 @@ export function AssistantMessageFooter({ message, isLast, busy, onAsk }: Props) 
               </HintTooltip>
             );
           })}
-          {message.feedback && (
-            <span className="ml-1 text-[11px]">{t('assistant.feedback.thanks')}</span>
-          )}
+        {message.feedback && (
+          <span className="ml-1 text-[11px]">{t('assistant.feedback.thanks')}</span>
+        )}
+      </div>
+      {suggestions.length > 0 && (
+        <div className="flex flex-col items-start gap-1.5">
+          {suggestions.map((q) => (
+            <button
+              key={q}
+              type="button"
+              disabled={busy}
+              onClick={() => onAsk(q)}
+              // Oq, ramkali, o'qli — kulrang savol pufagidan farq qilsin
+              // (kulrangda foydalanuvchi yozgan savolga o'xshab qolardi).
+              className="inline-flex max-w-full items-start gap-1.5 rounded-xl border border-border bg-card px-3 py-1.5 text-left text-[13px] leading-snug text-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 disabled:opacity-50"
+            >
+              <CornerDownRight className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+              <span>{q}</span>
+            </button>
+          ))}
         </div>
       )}
     </div>
