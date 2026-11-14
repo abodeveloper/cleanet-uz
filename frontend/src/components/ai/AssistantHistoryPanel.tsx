@@ -1,5 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Loader2, Pencil, Search, Trash2, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Loader2, Pencil, Search, Trash2, X } from 'lucide-react';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { HintTooltip } from '@/components/common';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
@@ -15,6 +27,8 @@ type Props = {
   activeId: string | null;
   /** Ochilayotgan (serverdan yuklanayotgan) suhbat. */
   openingId: string | null;
+  /** Chap ustunda (sahifa) — sarlavhasiz, ustun fonida. */
+  variant?: 'panel' | 'sidebar';
   onOpen: (id: string) => void;
   onRename: (thread: AssistantThread, title: string | null) => void;
   onDelete: (thread: AssistantThread) => void;
@@ -44,14 +58,18 @@ export function AssistantHistoryPanel({
   onOpen,
   onRename,
   onDelete,
+  variant = 'panel',
 }: Props) {
+  const inSidebar = variant === 'sidebar';
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<RemoteThreadItem[] | null>(null);
   const [searching, setSearching] = useState(false);
-  const [editing, setEditing] = useState<string | null>(null);
+  // Nom va o'chirish — OYNADA (qator ichidagi tahrir va tasdiqsiz o'chirish
+  // xato bosishga ochiq edi).
+  const [renaming, setRenaming] = useState<AssistantThread | null>(null);
   const [draft, setDraft] = useState('');
-  const editRef = useRef<HTMLInputElement>(null);
+  const [deleting, setDeleting] = useState<AssistantThread | null>(null);
 
   // Qidiruv serverda — boshqa qurilmadagi va brauzerda yo'q suhbatlar ham.
   useEffect(() => {
@@ -90,25 +108,25 @@ export function AssistantHistoryPanel({
     [visible],
   );
 
-  const startEdit = (th: AssistantThread) => {
-    setEditing(th.id);
+  const startRename = (th: AssistantThread) => {
     setDraft(threadTitle(th));
-    window.setTimeout(() => editRef.current?.select(), 0);
+    setRenaming(th);
   };
-  const commitEdit = (th: AssistantThread) => {
+  const saveRename = () => {
+    const th = renaming;
     const next = draft.trim();
-    setEditing(null);
-    if (next && next !== threadTitle(th)) onRename(th, next);
+    setRenaming(null);
+    if (th && next && next !== threadTitle(th)) onRename(th, next);
   };
 
   return (
     <div className="space-y-3">
-      <div>
+      <div className={cn(inSidebar && 'px-2')}>
         <h3 className="text-[15px] font-semibold text-foreground">{t('assistant.history')}</h3>
         <p className="text-[12px] text-muted-foreground">{t('assistant.historyHint')}</p>
       </div>
 
-      <label className="flex items-center gap-2 rounded-xl border border-border bg-background px-3 focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/15">
+      <label className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 shadow-xs focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/15">
         <Search className="size-4 shrink-0 text-muted-foreground" />
         <input
           value={query}
@@ -151,35 +169,17 @@ export function AssistantHistoryPanel({
                 const active = th.id === activeId;
                 return (
                   <li key={th.id}>
-                    {editing === th.id ? (
-                      <div className="flex items-center gap-1 rounded-lg bg-muted px-2 py-1">
-                        <input
-                          ref={editRef}
-                          value={draft}
-                          maxLength={120}
-                          onChange={(e) => setDraft(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') commitEdit(th);
-                            if (e.key === 'Escape') setEditing(null);
-                          }}
-                          onBlur={() => commitEdit(th)}
-                          className="h-7 min-w-0 flex-1 rounded-md bg-background px-2 text-[14px] outline-none ring-1 ring-primary/40"
-                        />
-                        <button
-                          type="button"
-                          aria-label={t('assistant.rename')}
-                          onMouseDown={(e) => e.preventDefault()}
-                          onClick={() => commitEdit(th)}
-                          className="rounded-md p-1 text-primary hover:bg-background"
-                        >
-                          <Check className="size-4" />
-                        </button>
-                      </div>
-                    ) : (
+                    {(
                       <div
                         className={cn(
                           'group/row flex items-center gap-1 rounded-lg pr-1 transition-colors',
-                          active ? 'bg-muted' : 'hover:bg-muted/60',
+                          // Tanlangani ustun fonidan aniq ajralsin (oq + soya),
+                          // kulrang ustida kulrang qo'shilib ketardi.
+                          active
+                            ? 'bg-card font-medium shadow-sm ring-1 ring-border/70'
+                            : inSidebar
+                              ? 'hover:bg-card/70'
+                              : 'hover:bg-muted/60',
                         )}
                       >
                         <button
@@ -199,8 +199,8 @@ export function AssistantHistoryPanel({
                             <button
                               type="button"
                               aria-label={t('assistant.rename')}
-                              onClick={() => startEdit(th)}
-                              className="rounded-md p-1.5 text-muted-foreground hover:bg-background hover:text-foreground"
+                              onClick={() => startRename(th)}
+                              className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
                             >
                               <Pencil className="size-3.5" />
                             </button>
@@ -209,8 +209,8 @@ export function AssistantHistoryPanel({
                             <button
                               type="button"
                               aria-label={t('assistant.deleteChat')}
-                              onClick={() => onDelete(th)}
-                              className="rounded-md p-1.5 text-muted-foreground hover:bg-background hover:text-destructive"
+                              onClick={() => setDeleting(th)}
+                              className="rounded-md p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                             >
                               <Trash2 className="size-3.5" />
                             </button>
@@ -225,6 +225,55 @@ export function AssistantHistoryPanel({
           </section>
         ))
       )}
+
+      <Dialog open={!!renaming} onOpenChange={(o) => !o && setRenaming(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('assistant.renameTitle')}</DialogTitle>
+            <DialogDescription>{t('assistant.renameHint')}</DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveRename();
+            }}
+          >
+            <DialogBody>
+              <Input
+                autoFocus
+                value={draft}
+                maxLength={120}
+                placeholder={t('assistant.renamePlaceholder')}
+                onChange={(e) => setDraft(e.target.value)}
+                onFocus={(e) => e.target.select()}
+              />
+            </DialogBody>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setRenaming(null)}>
+                {t('common.actions.cancel')}
+              </Button>
+              <Button type="submit" disabled={!draft.trim()}>
+                {t('common.actions.save')}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={!!deleting}
+        onOpenChange={(o) => !o && setDeleting(null)}
+        title={t('assistant.deleteTitle')}
+        description={t('assistant.deleteBody', {
+          title: deleting ? threadTitle(deleting) || t('assistant.untitled') : '',
+        })}
+        confirmLabel={t('common.actions.delete')}
+        confirmVariant="destructive"
+        onConfirm={() => {
+          if (deleting) onDelete(deleting);
+          setDeleting(null);
+        }}
+      />
     </div>
   );
 }

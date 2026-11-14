@@ -23,6 +23,11 @@ type Props = {
   onCancelVoice: () => void;
   minHeight: number;
   maxHeight: number;
+  /**
+   * Sahifada — ustidagi chiziqsiz (maydon o'zi suzib turadi, ChatGPT kabi);
+   * chiziq tor ustunda oxirgi xabarni kesib o'tgandek ko'rinardi.
+   */
+  embedded?: boolean;
 };
 
 function VoiceWaveform({ levels }: { levels: number[] }) {
@@ -59,6 +64,7 @@ export function AssistantDictationComposer({
   onSend,
   asking,
   onStop,
+  embedded = false,
   phase,
   elapsedMs,
   levels,
@@ -91,7 +97,11 @@ export function AssistantDictationComposer({
 
   return (
     <form
-      className="border-t border-border/70 bg-card p-2.5 sm:p-3"
+      className={cn(
+        embedded
+          ? "bg-card px-4 pb-4 pt-1"
+          : "border-t border-border/70 bg-card p-2.5 sm:p-3",
+      )}
       onSubmit={submit}
     >
       <div
