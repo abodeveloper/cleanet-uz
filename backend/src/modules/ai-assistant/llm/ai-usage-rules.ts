@@ -187,3 +187,10 @@ export const AI_LIMIT_MESSAGES: Record<AiLimitBlock, string> = {
  * chegarasiga kirmaydi, faqat pul (oylik $) hisobiga.
  */
 export const AI_SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000000';
+
+/**
+ * Mijoz botidagi AI savollari (`modules/customer-bot-ai`) — xodim emas,
+ * shuning uchun lavozim chegarasiga kirmaydi va xodimlar ro'yxatida
+ * chiqmaydi; rahbarga alohida «Mijoz boti» qatori. Pul — oylik $ hisobida.
+ */
+export const AI_CUSTOMER_BOT_USER_ID = '00000000-0000-0000-0000-000000000001';

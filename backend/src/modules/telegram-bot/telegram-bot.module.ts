@@ -33,6 +33,8 @@ import { TelegramOnSiteTasksService } from './telegram-onsite-tasks.service';
 import { TelegramSessionService } from './telegram-session.service';
 import { TelegramWebhookController } from './telegram-webhook.controller';
 import { PlatformTelegramController } from './platform-telegram.controller';
+import { CustomerBotAiBridge } from './customer-bot-ai.bridge';
+import { CustomerBotAiReplyService } from './customer-bot-ai-reply.service';
 
 @Module({
   imports: [
@@ -76,6 +78,8 @@ import { PlatformTelegramController } from './platform-telegram.controller';
     TelegramCustomerBotService,
     CustomerPayLinkService,
     GeocodeService,
+    CustomerBotAiBridge,
+    CustomerBotAiReplyService,
   ],
   exports: [
     TelegramApiService,
@@ -85,6 +89,8 @@ import { PlatformTelegramController } from './platform-telegram.controller';
     TelegramCustomerFlowService,
     CustomerBotRequestService,
     CustomerRatingService,
+    // AI moduli o'z ishlovchisini shu ko'prikka yozadi (modullar aylanasisiz).
+    CustomerBotAiBridge,
   ],
 })
 export class TelegramBotModule {}

@@ -189,6 +189,9 @@ export const companySettingsSchema = z
         welcomeRu: z.string().max(500),
         welcomePhoto: z.string().nullable(),
         descriptionRu: z.string().max(512),
+        // Erkin matnga AI javobi — standartda o'chiq (pul bilan bog'liq).
+        aiEnabled: z.boolean(),
+        aiPrices: z.enum(['estimate', 'redirect']),
       })
       .refine(
         (v) =>

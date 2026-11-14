@@ -124,6 +124,12 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     AssistantActionService,
     AssistantWatchService,
   ],
-  exports: [AiAssistantService, CompanyAiSettingsService],
+  exports: [
+    AiAssistantService,
+    CompanyAiSettingsService,
+    // Mijoz boti AI'si (`CustomerBotAiModule`) — bir xil provayder va sarf hisobi.
+    LlmClient,
+    AiUsageService,
+  ],
 })
 export class AiAssistantModule {}

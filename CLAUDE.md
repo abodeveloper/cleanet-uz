@@ -4994,6 +4994,48 @@ bildirishnoma guardlari (yangi turlar to'rt tilda),
 `notification-activity-coverage.spec.ts` (`customer-rating.service.ts`
 yozuvchi sifatida ro'yxatda).
 
+## Mijoz botida AI — faqat GAPIRADI, hech narsa yozmaydi
+
+Foydalanuvchi bilan kelishilgan (2026-11-13), 1-bosqich qilingan: erkin
+matnga AI javobi. 2-bosqich (suhbatdan buyurtma so'rovi, tasdiq tugmasi
+bilan) va 3-bosqich (jonli operator chati — foydalanuvchi «kerak» degan)
+hali YO'Q.
+- Kirish — `TelegramCustomerBotService.answerFreeText`: tugma, buyruq va
+  oqim bo'lmagan matn. AI o'chiq / kalit yo'q / javob rad etildi — eski
+  «Tushunmadim». Sozlama `customer_bot_settings.ai` (`enabled`, standart
+  O'CHIQ — pul; `prices`: `estimate` | `redirect`), «Sozlamalar → Mijoz
+  boti → AI javoblari» (`CustomerBotAiCard`). Super admin `ai_enabled` ustun.
+- **Modul aylanasi:** bot moduli `AiAssistantModule` ni import qila OLMAYDI
+  (davomat/obuna → `CompaniesModule` → `TelegramBotModule`). Yo'nalish
+  teskari: `CustomerBotAiModule` ishga tushganda `CustomerBotAiBridge` ga
+  o'zini yozadi. Bot tomoni (`customer-bot-ai-reply.service.ts`) ma'lumot
+  yig'adi va javobni chizadi, AI tomoni (`modules/customer-bot-ai`) —
+  chegara, xotira, model, tekshiruv, sarf, jurnal.
+- **Ma'lumotni kod beradi** (`factsText`): korxona, katalog, va FAQAT shu
+  chatga ulangan mijozning ochiq buyurtmalari/qarzi (matnlar bot bilan bir
+  manbadan). Mehmonga shaxsiy ma'lumot yo'q.
+- **Narx — Air Canada qoidasi** (bot aytgani korxona va'dasi): model summani
+  YOZMAYDI, faqat `estimateServiceId` + o'lcham qaytaradi, summani server
+  hisoblaydi (`estimateTotal`) va «yakuniy summa o'lchangandan keyin»
+  kartasi qo'shiladi. Javobdagi har raqam ma'lumotda yoki mijoz xabarida
+  bo'lishi shart (`numbersGrounded`), havola rad — aks holda shablon.
+  Chegirma, aniq sana — taqiq (prompt) va raqam tekshiruvi ushlaydi.
+- **Tugmani server qo'yadi** (`intent` → `ai:*` callback → MAVJUD bo'lim:
+  buyurtma, narxlar, aloqa, buyurtmalarim, hisobim — to'lov o'sha yerdagi
+  `resolvePayLink` dan). «Operator» — hozircha «Aloqa» (foydalanuvchi
+  tanlovi: so'rovlar navbatiga yozilmaydi).
+- Chegara (kodda, siljuvchi 24 soat, `customer_bot_ai_messages` dan): chat
+  20, mehmon 5, korxona 400. Cleanet kalitida oylik $ tugasa to'xtaydi.
+  Sarf `ai_usage_days` da `AI_CUSTOMER_BOT_USER_ID` qatori
+  (`recordCustomerBot`) — xodimlar ro'yxatiga kirmaydi, rahbarga «Mijoz
+  boti» qatori. Jurnal — xotira (oxirgi 3 savol, 2 soat) va 30 kunlik iz.
+  Javob keshlanmaydi.
+- Jonli sinov production'da (lokal Gemini kaliti bepul, kvotasi tugagan);
+  Gemini JSON chaqiruvi endi `maxOutputTokens` ni hisobga oladi (512 da kesilardi).
+Guard: `modules/customer-bot-ai/customer-bot-ai-rules.spec.ts` (summa
+serverda, asossiz raqam rad, mehmon doirasi, tugmalar, servis faqat o'z
+jurnaliga yozadi).
+
 ## «Yo'l» tugmasi — Yandex yoki Google (korxona sozlamasi)
 
 `companies.navigation_app` (`yandex` | `google`, default **`yandex`** —

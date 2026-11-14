@@ -63,6 +63,8 @@ export interface CompanyAiUsage {
     dailyLimit: number | null;
   }>;
   systemCalls: boolean;
+  /** Mijoz botidagi AI savollari — xodimlardan alohida (eski serverda yo'q). */
+  customerBot?: { todayQuestions: number; monthQuestions: number };
 }
 
 export type TestCompanyAiKeyPayload = {

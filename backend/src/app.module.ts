@@ -48,6 +48,7 @@ import { PlatformDashboardModule } from './modules/platform-dashboard/platform-d
 import { PlatformAuditModule } from './modules/platform-audit/platform-audit.module';
 import { PlatformPaymentsModule } from './modules/platform-payments/platform-payments.module';
 import { AiAssistantModule } from './modules/ai-assistant/ai-assistant.module';
+import { CustomerBotAiModule } from './modules/customer-bot-ai/customer-bot-ai.module';
 import { SmsModule } from './modules/sms/sms.module';
 import { ClickModule } from './modules/click/click.module';
 import { CommonModule } from './common/common.module';
@@ -98,6 +99,7 @@ import { SecurityAuditModule } from './common/services/security-audit.module';
     DriverTrackingModule,
     TelephonyModule,
     AiAssistantModule,
+    CustomerBotAiModule,
     SmsModule,
     ClickModule,
   ],

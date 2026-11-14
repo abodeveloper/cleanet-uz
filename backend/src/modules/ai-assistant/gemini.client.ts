@@ -587,7 +587,9 @@ export class GeminiClient {
           contents,
           generationConfig: {
             temperature: 0.1,
-            maxOutputTokens: 512,
+            // Chaqiruvchi bermasa 512 (reja, amal). Mijoz boti uzunroq
+            // o'zbekcha javob yozadi — 512 da JSON kesilib «parse xato».
+            maxOutputTokens: input.maxOutputTokens ?? 512,
             responseMimeType: 'application/json',
             ...(input.responseSchema
               ? { responseSchema: input.responseSchema }

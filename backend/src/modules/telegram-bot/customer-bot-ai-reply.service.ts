@@ -1,0 +1,308 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { In, Not, Repository } from 'typeorm';
+import { OrderLifecycleStatus } from '../../common/enums';
+import {
+  resolveTiming,
+  COMPANY_TIMINGS,
+} from '../../common/settings/timing-rules';
+import { liveOrderItems } from '../../common/utils/order-items.util';
+import { Company } from '../../entities/company.entity';
+import type { Customer } from '../../entities/customer.entity';
+import { Order } from '../../entities/order.entity';
+import { Service } from '../../entities/service.entity';
+import { CompanyClickService } from '../click/company-click.service';
+import {
+  cleanQuestion,
+  estimateLine,
+  type CustomerAiReply,
+  type CustomerAiService,
+  type CustomerBotAiFacts,
+} from '../customer-bot-ai/customer-bot-ai-rules';
+import { CustomerBotAiBridge } from './customer-bot-ai.bridge';
+import { CustomerBotRequestService } from './customer-bot-request.service';
+import { withPendingWaivers } from './customer-balance';
+import { esc } from './telegram-copy';
+import { CUSTOMER_COPY, cbtn, hoursText } from './telegram-customer-copy';
+import {
+  companyContactOf,
+  offersOnSite,
+  offersWorkshop,
+  orderRemaining,
+} from './telegram-customer-format';
+import { TelegramCustomerFlowService } from './telegram-customer-flow.service';
+import { getBotLocale } from './telegram-locale';
+import { customerFacingStatus } from './telegram-order-format';
+import {
+  TelegramApiService,
+  type TelegramInlineButton,
+} from './telegram-api.service';
+
+/** `ai:*` tugmalari — har biri MAVJUD bot bo'limiga olib boradi. */
+export const AI_CALLBACK_PREFIX = 'ai:';
+export const AI_CALLBACKS = [
+  'order',
+  'prices',
+  'contact',
+  'orders',
+  'account',
+] as const;
+export type AiCallback = (typeof AI_CALLBACKS)[number];
+
+export type AiBotReply = {
+  html: string;
+  buttons: TelegramInlineButton[][];
+};
+
+/**
+ * Mijoz botining erkin matniga AI javobi — BOT tomoni: ma'lumotni yig'adi,
+ * savolni ko'prik orqali AI moduliga beradi va javobni bot uslubida
+ * chizadi. `null` — AI ishlamadi (o'chiq, kalit yo'q, javob rad etildi):
+ * bot odatdagi «Tushunmadim» ni yuboradi.
+ *
+ * Ma'lumot faqat SHU korxona va SHU mijozniki (`customer` bot ulangan chat
+ * bo'yicha topgan). Tugmalar model emas, niyat bo'yicha server qo'yadi va
+ * mavjud oqimlarga olib boradi — AI hech narsa yozmaydi.
+ */
+@Injectable()
+export class CustomerBotAiReplyService {
+  private readonly logger = new Logger(CustomerBotAiReplyService.name);
+
+  constructor(
+    private readonly bridge: CustomerBotAiBridge,
+    private readonly api: TelegramApiService,
+    private readonly flow: TelegramCustomerFlowService,
+    private readonly requests: CustomerBotRequestService,
+    private readonly companyClick: CompanyClickService,
+    @InjectRepository(Company)
+    private readonly companyRepo: Repository<Company>,
+    @InjectRepository(Service)
+    private readonly serviceRepo: Repository<Service>,
+    @InjectRepository(Order)
+    private readonly orderRepo: Repository<Order>,
+  ) {}
+
+  async reply(input: {
+    companyId: string;
+    chatId: string;
+    text: string;
+    customer: Customer | null;
+  }): Promise<AiBotReply | 'limit' | null> {
+    const settings = await this.flow.settingsFor(input.companyId);
+    if (!settings.ai.enabled) return null;
+    const question = cleanQuestion(input.text);
+    if (question.length < 2) return null;
+
+    // Model 10+ soniya o'ylashi mumkin — Telegram'da «yozmoqda…».
+    void this.api.sendTyping(input.chatId);
+    try {
+      const facts = await this.facts(
+        input.companyId,
+        input.chatId,
+        input.customer,
+      );
+      if (!facts) return null;
+      const answer = await this.bridge.ask({
+        companyId: input.companyId,
+        chatId: input.chatId,
+        customerId: input.customer?.id ?? null,
+        question,
+        facts,
+      });
+      if (answer === 'limit') return 'limit';
+      if (!answer) return null;
+      return this.render(answer, facts, !!input.customer);
+    } catch (err) {
+      // AI hech qachon botni yiqitmaydi — shablon javob ketadi.
+      this.logger.warn(`Mijoz boti AI: ${String(err)}`);
+      return null;
+    }
+  }
+
+  private async facts(
+    companyId: string,
+    chatId: string,
+    customer: Customer | null,
+  ): Promise<CustomerBotAiFacts | null> {
+    const company = await this.companyRepo.findOne({
+      where: { id: companyId },
+      select: [
+        'id',
+        'name',
+        'phone',
+        'customerPhone',
+        'address',
+        'telegramBotDescription',
+        'attendanceRules',
+        'contactLinks',
+        'timingRules',
+        'autoPromiseEnabled',
+      ],
+    });
+    if (!company) return null;
+    const settings = await this.flow.settingsFor(companyId);
+    const contact = companyContactOf(company, settings.hours);
+    const services = await this.serviceRepo.find({
+      where: { companyId, isActive: true },
+      select: [
+        'id',
+        'name',
+        'pricePerUnit',
+        'onSitePricePerUnit',
+        'unitType',
+        'fulfillmentScope',
+      ],
+      order: { name: 'ASC' },
+      take: 40,
+    });
+    const [ordering, canPayOnline] = await Promise.all([
+      this.flow.orderingFor(companyId, chatId),
+      this.companyClick.isCheckoutReady(companyId).catch(() => false),
+    ]);
+
+    return {
+      locale: getBotLocale(),
+      companyName: contact.name,
+      hours: contact.hours ? hoursText(contact.hours) : null,
+      address: contact.address,
+      hasPhone: !!contact.phone || contact.phones.length > 0,
+      leadDays: leadDaysOf(company),
+      priceMode: settings.ai.prices,
+      services: services.map(toAiService),
+      customer: customer ? await this.customerFacts(customer) : null,
+      orderingEnabled: ordering,
+      canPayOnline,
+    };
+  }
+
+  private async customerFacts(
+    customer: Customer,
+  ): Promise<NonNullable<CustomerBotAiFacts['customer']>> {
+    const open = await this.orderRepo.find({
+      where: {
+        companyId: customer.companyId,
+        customerId: customer.id,
+        status: Not(
+          In([OrderLifecycleStatus.COMPLETED, OrderLifecycleStatus.CANCELLED]),
+        ),
+      },
+      relations: ['items'],
+      order: { orderNumber: 'DESC' },
+      take: 5,
+    });
+    // Qoldiq server bilan bir xil — kutilayotgan kechish ham ayiriladi.
+    const views = await withPendingWaivers(this.orderRepo.manager, open);
+    const pending = await this.requests.pendingRequest(
+      customer.companyId,
+      customer.id,
+    );
+    return {
+      name: customer.fullName,
+      debt: Number(customer.debtBalance) || 0,
+      hasOpenRequest: !!pending,
+      openOrders: views.map((o) => ({
+        orderNumber: o.orderNumber,
+        status: customerFacingStatus(o.status, o.fulfillmentMode).title,
+        itemCount: liveOrderItems(o.items ?? []).length,
+        remaining: orderRemaining({
+          total: Number(o.totalAmount) || 0,
+          paid: Number(o.paidAmount) || 0,
+          waived: Number(o.waivedAmount) || 0,
+        }),
+      })),
+    };
+  }
+
+  private render(
+    reply: CustomerAiReply,
+    facts: CustomerBotAiFacts,
+    linked: boolean,
+  ): AiBotReply {
+    const parts = [esc(reply.answer)];
+    if (reply.estimate) {
+      parts.push(
+        '',
+        CUSTOMER_COPY.aiEstimate(
+          reply.estimate.serviceName,
+          estimateLine(reply.estimate, facts.locale),
+        ),
+      );
+    }
+    if (reply.intent === 'operator')
+      parts.push('', CUSTOMER_COPY.aiOperatorHint());
+    return {
+      html: parts.join('\n'),
+      buttons: buttonsFor(reply, facts, linked),
+    };
+  }
+}
+
+function toAiService(
+  s: Pick<
+    Service,
+    | 'id'
+    | 'name'
+    | 'pricePerUnit'
+    | 'onSitePricePerUnit'
+    | 'unitType'
+    | 'fulfillmentScope'
+  >,
+): CustomerAiService {
+  const onSitePrice =
+    s.onSitePricePerUnit != null && s.onSitePricePerUnit !== ''
+      ? Number(s.onSitePricePerUnit)
+      : null;
+  return {
+    id: s.id,
+    name: s.name,
+    unitType: String(s.unitType),
+    price: Number(s.pricePerUnit) || 0,
+    onSitePrice: offersOnSite(s)
+      ? (onSitePrice ?? (Number(s.pricePerUnit) || 0))
+      : null,
+    workshop: offersWorkshop(s),
+    onSite: offersOnSite(s),
+  };
+}
+
+/** Avtomatik muddat o'chiq korxonada kun aytilmaydi (operator kelishadi). */
+function leadDaysOf(
+  company: Pick<Company, 'timingRules' | 'autoPromiseEnabled'>,
+): number | null {
+  if (company.autoPromiseEnabled === false) return null;
+  return resolveTiming(COMPANY_TIMINGS.STANDARD_LEAD_DAYS, company.timingRules);
+}
+
+/**
+ * Niyat → tugma. Har tugma mavjud bo'limga (`ai:*` → bot servisi); to'lov
+ * «Hisobim» orqali — u yerda to'lov tugmalari `resolvePayLink` qoidasi bilan.
+ */
+export function buttonsFor(
+  reply: CustomerAiReply,
+  facts: Pick<CustomerBotAiFacts, 'orderingEnabled' | 'canPayOnline'>,
+  linked: boolean,
+): TelegramInlineButton[][] {
+  const btn = (text: string, cb: AiCallback): TelegramInlineButton => ({
+    text,
+    callback_data: `${AI_CALLBACK_PREFIX}${cb}`,
+  });
+  const row: TelegramInlineButton[] = [];
+  const wantsOrder = reply.intent === 'order' || !!reply.estimate;
+  if (wantsOrder && facts.orderingEnabled) {
+    row.push({ ...btn(cbtn('ORDER'), 'order'), style: 'success' });
+  }
+  if (reply.intent === 'prices') row.push(btn(cbtn('PRICES'), 'prices'));
+  if (reply.intent === 'pay' && linked) {
+    row.push(btn(CUSTOMER_COPY.aiMyAccountBtn(), 'account'));
+  }
+  if (reply.intent === 'orders' && linked)
+    row.push(btn(cbtn('MY_ORDERS'), 'orders'));
+  if (
+    reply.intent === 'contact' ||
+    reply.intent === 'operator' ||
+    (wantsOrder && !facts.orderingEnabled)
+  ) {
+    row.push(btn(cbtn('CONTACT'), 'contact'));
+  }
+  return row.length ? [row.slice(0, 2)] : [];
+}

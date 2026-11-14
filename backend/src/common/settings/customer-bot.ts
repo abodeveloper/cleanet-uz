@@ -42,6 +42,23 @@ export interface CustomerBotSettings {
    * standart tavsif.
    */
   descriptionRu: string | null;
+  /**
+   * Erkin matnga AI javobi (`modules/customer-bot-ai`). Standartda O'CHIQ —
+   * pul bilan bog'liq (Cleanet kalitida korxonaning oylik AI hisobiga
+   * yoziladi). `prices`: `estimate` — AI katalog narxini aytadi va mijoz
+   * aytgan o'lcham bo'yicha TAXMINIY summani server hisoblaydi;
+   * `redirect` — narx aytilmaydi, «Narxlar» bo'limiga yo'naltiriladi.
+   */
+  ai: CustomerBotAiSettings;
+}
+
+export const CUSTOMER_BOT_AI_PRICE_MODES = ['estimate', 'redirect'] as const;
+export type CustomerBotAiPriceMode =
+  (typeof CUSTOMER_BOT_AI_PRICE_MODES)[number];
+
+export interface CustomerBotAiSettings {
+  enabled: boolean;
+  prices: CustomerBotAiPriceMode;
 }
 
 export const CUSTOMER_BOT_DEFAULTS: CustomerBotSettings = {
@@ -51,6 +68,7 @@ export const CUSTOMER_BOT_DEFAULTS: CustomerBotSettings = {
   welcome: { uz: null, ru: null },
   welcomePhoto: null,
   descriptionRu: null,
+  ai: { enabled: false, prices: 'estimate' },
 };
 
 /** Salomlashuv matni chegarasi — rasm izohiga (1024) sig'sin. */
@@ -143,6 +161,22 @@ export function sanitizeCustomerBotSettings(
       typeof raw.descriptionRu === 'string'
         ? raw.descriptionRu.trim().slice(0, 512) || null
         : null,
+    ai: sanitizeAi(raw.ai),
+  };
+}
+
+function sanitizeAi(v: unknown): CustomerBotAiSettings {
+  const raw = v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
+  return {
+    enabled:
+      typeof raw.enabled === 'boolean'
+        ? raw.enabled
+        : CUSTOMER_BOT_DEFAULTS.ai.enabled,
+    prices: (CUSTOMER_BOT_AI_PRICE_MODES as readonly unknown[]).includes(
+      raw.prices,
+    )
+      ? (raw.prices as CustomerBotAiPriceMode)
+      : CUSTOMER_BOT_DEFAULTS.ai.prices,
   };
 }
 

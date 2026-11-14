@@ -1,3 +1,7 @@
+import {
+  AI_CALLBACK_PREFIX,
+  CustomerBotAiReplyService,
+} from './customer-bot-ai-reply.service';
 import { resolveLocalUploadPath } from '../../common/utils/upload-files.util';
 import { withPendingWaiver, withPendingWaivers } from './customer-balance';
 import { Injectable } from '@nestjs/common';
@@ -91,6 +95,7 @@ export class TelegramCustomerBotService {
     private readonly sessions: TelegramSessionService,
     private readonly flow: TelegramCustomerFlowService,
     private readonly payLinks: CustomerPayLinkService,
+    private readonly ai: CustomerBotAiReplyService,
     @InjectRepository(Customer)
     private readonly customerRepo: Repository<Customer>,
     @InjectRepository(Company)
@@ -224,7 +229,58 @@ export class TelegramCustomerBotService {
       return;
     }
 
-    await this.api.sendMessage(chatId, CUSTOMER_COPY.unknown());
+    await this.answerFreeText(chatId, text);
+  }
+
+  /**
+   * Tugma ham, buyruq ham, oqim ham bo'lmagan erkin matn: korxona AI'ni
+   * yoqgan bo'lsa — AI javobi (`CustomerBotAiReplyService`), aks holda
+   * yoki AI javob bera olmasa — eski «Tushunmadim».
+   */
+  private async answerFreeText(chatId: string, text: string): Promise<void> {
+    const reply = text
+      ? await this.ai.reply({
+          companyId: this.companyId(),
+          chatId,
+          text,
+          customer: await this.findLinked(chatId),
+        })
+      : null;
+    if (reply === 'limit') {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.aiLimit(), {
+        replyMarkup: await this.keyboardFor(chatId),
+      });
+      return;
+    }
+    if (!reply) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.unknown());
+      return;
+    }
+    await this.api.sendMessage(chatId, reply.html, {
+      replyMarkup: reply.buttons.length
+        ? this.api.inlineKeyboard(reply.buttons)
+        : await this.keyboardFor(chatId),
+    });
+  }
+
+  /** AI javobi ostidagi tugma — MAVJUD bo'limga olib boradi. */
+  private async handleAiCallback(chatId: string, data: string): Promise<void> {
+    const target = data.slice(AI_CALLBACK_PREFIX.length);
+    if (target === 'order') {
+      await this.flow.startOrder(chatId, {
+        companyId: this.companyId(),
+        customer: await this.findLinked(chatId),
+        keyboard: await this.keyboardFor(chatId),
+      });
+    } else if (target === 'prices') {
+      await this.sendServiceCatalog(chatId);
+    } else if (target === 'contact') {
+      await this.sendCompanyContact(chatId);
+    } else if (target === 'orders') {
+      await this.sendOrders(chatId, '');
+    } else if (target === 'account') {
+      await this.sendAccount(chatId);
+    }
   }
 
   // ─── Tugma (inline) ─────────────────────────────────────────────────
@@ -239,6 +295,10 @@ export class TelegramCustomerBotService {
       await this.flow.applyLanguage(chatId, locale, () =>
         withBotLocale(locale, () => this.keyboardFor(chatId)),
       );
+      return;
+    }
+    if (data.startsWith(AI_CALLBACK_PREFIX)) {
+      await this.handleAiCallback(chatId, data);
       return;
     }
     if (data.startsWith('ord:')) {

@@ -192,6 +192,15 @@ export function CompanyAiUsageCard() {
           )
         )}
 
+        {data.customerBot && data.customerBot.monthQuestions > 0 && (
+          <p className="text-xs text-muted-foreground">
+            {t('settings.companyAi.usage.customerBot', {
+              today: data.customerBot.todayQuestions,
+              month: data.customerBot.monthQuestions,
+            })}
+          </p>
+        )}
+
         {data.systemCalls && (
           <p className="text-xs text-muted-foreground">
             {t('settings.companyAi.usage.systemCalls')}

@@ -75,6 +75,14 @@ export class TelegramApiService {
     }
   }
 
+  /**
+   * «Yozmoqda…» belgisi (5 soniya yoki xabar kelguncha) — AI javobi kabi
+   * sekin ishda mijoz bot jim qoldi deb o'ylamasin. Xatosi e'tiborsiz.
+   */
+  async sendTyping(chatId: string): Promise<void> {
+    await this.callApi('sendChatAction', { chat_id: chatId, action: 'typing' });
+  }
+
   async sendMessage(
     chatId: string,
     text: string,

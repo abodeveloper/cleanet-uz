@@ -58,6 +58,8 @@ export interface CustomerBotSettingsDto {
   welcomePhoto?: string | null;
   /** Bot tavsifining ruscha nusxasi. */
   descriptionRu?: string | null;
+  /** Erkin matnga AI javobi (eski serverda yo'q). */
+  ai?: { enabled: boolean; prices: 'estimate' | 'redirect' };
 }
 
 interface CompanyProfile {
@@ -257,6 +259,10 @@ export const authApi = {
         },
         welcomePhoto: data.customerBot.welcomePhoto || null,
         descriptionRu: data.customerBot.descriptionRu.trim() || null,
+        ai: {
+          enabled: data.customerBot.aiEnabled,
+          prices: data.customerBot.aiPrices,
+        },
       },
       // Formadagi matnlar songa aylantiriladi; chegaralarni backend qisadi.
       timingRules: Object.fromEntries(

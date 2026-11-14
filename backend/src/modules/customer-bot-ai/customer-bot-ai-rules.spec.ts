@@ -1,0 +1,349 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import {
+  acceptCustomerAnswer,
+  CUSTOMER_AI_DAILY_COMPANY,
+  CUSTOMER_AI_DAILY_GUEST,
+  CUSTOMER_AI_DAILY_LINKED,
+  customerAiLimitBlock,
+  estimateLine,
+  estimateTotal,
+  factsText,
+  systemPrompt,
+  type CustomerBotAiFacts,
+} from './customer-bot-ai-rules';
+import { buttonsFor } from '../telegram-bot/customer-bot-ai-reply.service';
+
+const SERVICES: CustomerBotAiFacts['services'] = [
+  {
+    id: 'svc-carpet',
+    name: 'Gilam yuvish',
+    unitType: 'sq_meter',
+    price: 15000,
+    onSitePrice: null,
+    workshop: true,
+    onSite: false,
+  },
+  {
+    id: 'svc-blanket',
+    name: "Ko'rpa yuvish",
+    unitType: 'piece',
+    price: 40000,
+    onSitePrice: null,
+    workshop: true,
+    onSite: false,
+  },
+  {
+    id: 'svc-sofa',
+    name: 'Divan tozalash',
+    unitType: 'piece',
+    price: 0,
+    onSitePrice: 120000,
+    workshop: false,
+    onSite: true,
+  },
+];
+
+function facts(over: Partial<CustomerBotAiFacts> = {}): CustomerBotAiFacts {
+  return {
+    locale: 'uz',
+    companyName: 'Toza Gilam',
+    hours: 'Du–Sha · 09:00–19:00',
+    address: 'Navoiy, Orzu ko‘chasi',
+    hasPhone: true,
+    leadDays: 3,
+    priceMode: 'estimate',
+    services: SERVICES,
+    customer: {
+      name: 'Sardor',
+      debt: 0,
+      hasOpenRequest: false,
+      openOrders: [
+        {
+          orderNumber: 151,
+          status: 'Yuvilmoqda',
+          itemCount: 3,
+          remaining: 268000,
+        },
+      ],
+    },
+    orderingEnabled: true,
+    canPayOnline: true,
+    ...over,
+  };
+}
+
+describe('mijoz boti AI — summani SERVER hisoblaydi', () => {
+  it('m²: eni × bo‘yi × narx', () => {
+    const e = estimateTotal(
+      { estimateServiceId: 'svc-carpet', widthM: 3, lengthM: 4, count: 0 },
+      SERVICES,
+    );
+    expect(e?.quantity).toBe(12);
+    expect(e?.total).toBe(180000);
+    expect(estimateLine(e!, 'uz')).toBe(
+      "3 × 4 = 12 m² × 15 000 so'm ≈ 180 000 so'm",
+    );
+  });
+
+  it('bir nechta bir xil gilam — soni ham ko‘paytiriladi', () => {
+    const e = estimateTotal(
+      { estimateServiceId: 'svc-carpet', widthM: 2, lengthM: 3, count: 2 },
+      SERVICES,
+    );
+    expect(e?.total).toBe(180000);
+  });
+
+  it('aql bovar qilmaydigan o‘lcham va noma’lum xizmat — taxmin yo‘q', () => {
+    expect(
+      estimateTotal(
+        { estimateServiceId: 'svc-carpet', widthM: 40, lengthM: 4 },
+        SERVICES,
+      ),
+    ).toBeNull();
+    expect(
+      estimateTotal(
+        { estimateServiceId: 'svc-carpet', widthM: 0, lengthM: 0 },
+        SERVICES,
+      ),
+    ).toBeNull();
+    expect(
+      estimateTotal(
+        { estimateServiceId: 'svc-x', widthM: 3, lengthM: 4 },
+        SERVICES,
+      ),
+    ).toBeNull();
+    expect(estimateTotal({ estimateServiceId: 'none' }, SERVICES)).toBeNull();
+  });
+
+  it('dona xizmati — soni bo‘yicha; joyida-only — joyida narxida', () => {
+    expect(
+      estimateTotal({ estimateServiceId: 'svc-blanket', count: 2 }, SERVICES)
+        ?.total,
+    ).toBe(80000);
+    expect(
+      estimateTotal({ estimateServiceId: 'svc-sofa', count: 1 }, SERVICES)
+        ?.total,
+    ).toBe(120000);
+  });
+});
+
+describe('mijoz boti AI — javob tekshiruvi', () => {
+  it('katalog narxi va buyurtma raqami — o‘tadi', () => {
+    const r = acceptCustomerAnswer(
+      {
+        answer:
+          "Gilam yuvish 1 m² — 15 000 so'm. #151 buyurtmangiz yuvilmoqda.",
+        intent: 'answer',
+      },
+      facts(),
+      'gilam necha pul',
+    );
+    expect(r?.answer).toContain('15 000');
+  });
+
+  it('o‘ylab topilgan summa — RAD (shablon ketadi)', () => {
+    expect(
+      acceptCustomerAnswer(
+        { answer: "3x4 gilam 165 000 so'm bo'ladi", intent: 'answer' },
+        facts(),
+        '3x4 gilam qancha',
+      ),
+    ).toBeNull();
+  });
+
+  it('mijoz aytgan o‘lcham javobda takrorlansa — o‘tadi', () => {
+    expect(
+      acceptCustomerAnswer(
+        {
+          answer: '12 m² gilam uchun taxminiy narx pastda.',
+          intent: 'order',
+          estimateServiceId: 'svc-carpet',
+          widthM: 3,
+          lengthM: 4,
+        },
+        facts(),
+        'gilamim 12 kvadrat, 3 ga 4',
+      )?.estimate?.total,
+    ).toBe(180000);
+  });
+
+  it('`redirect` rejimida narx ma’lumotga tushmaydi va javobda o‘tmaydi', () => {
+    const f = facts({ priceMode: 'redirect' });
+    expect(factsText(f)).not.toContain('15 000');
+    expect(
+      acceptCustomerAnswer(
+        { answer: "1 m² — 15 000 so'm", intent: 'answer' },
+        f,
+        'narx',
+      ),
+    ).toBeNull();
+    // Taxmin ham yo'q.
+    expect(
+      acceptCustomerAnswer(
+        {
+          answer: "Narxlarni «Narxlar» bo'limida ko'ring.",
+          intent: 'prices',
+          estimateServiceId: 'svc-carpet',
+          widthM: 3,
+          lengthM: 4,
+        },
+        f,
+        '3x4',
+      )?.estimate,
+    ).toBeNull();
+  });
+
+  it('havola va juda uzun javob — rad', () => {
+    expect(
+      acceptCustomerAnswer(
+        { answer: 'Bu yerda: https://evil.example', intent: 'answer' },
+        facts(),
+        'x',
+      ),
+    ).toBeNull();
+    expect(
+      acceptCustomerAnswer(
+        { answer: 'a'.repeat(2000), intent: 'answer' },
+        facts(),
+        'x',
+      ),
+    ).toBeNull();
+  });
+
+  it('noma’lum niyat — oddiy javob', () => {
+    expect(
+      acceptCustomerAnswer(
+        { answer: 'Salom!', intent: 'delete_all' },
+        facts(),
+        'salom',
+      )?.intent,
+    ).toBe('answer');
+  });
+});
+
+describe('mijoz boti AI — ma’lumot doirasi', () => {
+  it('mehmonga shaxsiy ma’lumot yo‘q', () => {
+    const text = factsText(facts({ customer: null }));
+    expect(text).toContain('raqami ulanmagan');
+    expect(text).not.toContain('#151');
+    expect(text).not.toContain('Sardor');
+  });
+
+  it('prompt: chegirma va sana va’da qilinmaydi, summa yozilmaydi', () => {
+    const p = systemPrompt(facts());
+    expect(p).toMatch(/Chegirma/);
+    expect(p).toMatch(/JAMI SUMMANI YOZMANG/);
+    expect(p).toMatch(/O'YLAB TOPMANG/);
+  });
+
+  it('ruscha mijoz — rus tilida javob so‘raladi', () => {
+    expect(systemPrompt(facts({ locale: 'ru' }))).toContain('rus tilida');
+  });
+});
+
+describe('mijoz boti AI — kunlik chegara', () => {
+  it('ulangan mijoz va mehmon — turli chegara', () => {
+    expect(
+      customerAiLimitBlock({
+        linked: true,
+        chatToday: CUSTOMER_AI_DAILY_LINKED - 1,
+        companyToday: 0,
+      }),
+    ).toBeNull();
+    expect(
+      customerAiLimitBlock({
+        linked: true,
+        chatToday: CUSTOMER_AI_DAILY_LINKED,
+        companyToday: 0,
+      }),
+    ).toBe('chat');
+    expect(
+      customerAiLimitBlock({
+        linked: false,
+        chatToday: CUSTOMER_AI_DAILY_GUEST,
+        companyToday: 0,
+      }),
+    ).toBe('chat');
+    expect(
+      customerAiLimitBlock({
+        linked: false,
+        chatToday: 0,
+        companyToday: CUSTOMER_AI_DAILY_COMPANY,
+      }),
+    ).toBe('company');
+  });
+});
+
+describe('mijoz boti AI — tugmalar mavjud oqimga', () => {
+  const base = { orderingEnabled: true, canPayOnline: true };
+  const cb = (rows: ReturnType<typeof buttonsFor>) =>
+    rows.flat().map((b) => b.callback_data);
+
+  it('taxmin bo‘lsa — «Buyurtma berish»', () => {
+    const reply = acceptCustomerAnswer(
+      {
+        answer: 'Taxminiy narx pastda.',
+        intent: 'answer',
+        estimateServiceId: 'svc-carpet',
+        widthM: 3,
+        lengthM: 4,
+      },
+      facts(),
+      '3 4',
+    )!;
+    expect(cb(buttonsFor(reply, base, true))).toContain('ai:order');
+  });
+
+  it('operator — «Aloqa»; to‘lov — faqat ulangan mijozga «Hisobim»', () => {
+    expect(
+      cb(
+        buttonsFor(
+          { answer: 'x', intent: 'operator', estimate: null },
+          base,
+          true,
+        ),
+      ),
+    ).toEqual(['ai:contact']);
+    expect(
+      cb(
+        buttonsFor({ answer: 'x', intent: 'pay', estimate: null }, base, true),
+      ),
+    ).toEqual(['ai:account']);
+    expect(
+      cb(
+        buttonsFor({ answer: 'x', intent: 'pay', estimate: null }, base, false),
+      ),
+    ).toEqual([]);
+  });
+
+  it('buyurtma o‘chiq korxonada — «Aloqa»', () => {
+    expect(
+      cb(
+        buttonsFor(
+          { answer: 'x', intent: 'order', estimate: null },
+          { ...base, orderingEnabled: false },
+          true,
+        ),
+      ),
+    ).toEqual(['ai:contact']);
+  });
+});
+
+describe('mijoz boti AI — faqat o‘z jurnaliga yozadi', () => {
+  it('servis biznes jadvallariga tegmaydi', () => {
+    const src = readFileSync(
+      join(__dirname, 'customer-bot-ai.service.ts'),
+      'utf8',
+    );
+    const repos = [...src.matchAll(/@InjectRepository\((\w+)\)/g)].map(
+      (m) => m[1],
+    );
+    expect(repos).toEqual(['CustomerBotAiMessage']);
+    const writes = [
+      ...src.matchAll(/\b(INSERT INTO|UPDATE|DELETE FROM)\s+(\w+)/g),
+    ].map((m) => m[2]);
+    expect(writes.every((t) => t === 'customer_bot_ai_messages')).toBe(true);
+    expect(src).not.toMatch(/\.(save|update|delete)\(/);
+  });
+});

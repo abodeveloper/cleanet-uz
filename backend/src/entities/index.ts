@@ -75,3 +75,4 @@ export { VehicleZoneState } from './vehicle-zone-state.entity';
 export { VehicleHandoverRequest } from './vehicle-handover-request.entity';
 export { GeoPlace } from './geo-place.entity';
 export { GeoSearchCache } from './geo-search-cache.entity';
+export { CustomerBotAiMessage } from './customer-bot-ai-message.entity';

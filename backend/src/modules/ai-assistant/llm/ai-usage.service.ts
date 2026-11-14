@@ -19,6 +19,7 @@ import {
 } from '../company-ai/company-ai-rules';
 import {
   AI_LIMIT_MESSAGES,
+  AI_CUSTOMER_BOT_USER_ID,
   AI_SYSTEM_USER_ID,
   aiBudgetCrossed,
   aiBudgetShare,
@@ -93,6 +94,8 @@ export type CompanyAiUsageView = {
   }>;
   /** Haftalik xulosa kabi tizim chaqiruvlari bo‘ldimi (savol emas). */
   systemCalls: boolean;
+  /** Mijoz botidagi AI savollari — xodimlardan alohida. */
+  customerBot: { todayQuestions: number; monthQuestions: number };
 };
 
 /**
@@ -263,6 +266,27 @@ export class AiUsageService {
       companyId,
       AI_SYSTEM_USER_ID,
       0,
+      'chat',
+      model,
+      usage,
+      keySource,
+    );
+  }
+
+  /**
+   * Mijoz botidagi AI javobi: SAVOL (rahbar «Mijoz boti» qatorida ko'radi),
+   * lekin xodim emas — lavozim chegarasi va xodimlar ro'yxatiga kirmaydi.
+   */
+  async recordCustomerBot(
+    companyId: string,
+    model: string,
+    usage: LlmUsage | null,
+    keySource: AiKeySource,
+  ): Promise<void> {
+    await this.write(
+      companyId,
+      AI_CUSTOMER_BOT_USER_ID,
+      1,
       'chat',
       model,
       usage,
@@ -480,7 +504,12 @@ export class AiUsageService {
     const people = rows
       // Tizim qatori va savolsiz qatorlar (faqat ovoz yoki yiqilgan javob
       // sarfi) — odamlar ro‘yxatida «0 ta» bo‘lib turmasin.
-      .filter((r) => r.user_id !== AI_SYSTEM_USER_ID && Number(r.month_q) > 0)
+      .filter(
+        (r) =>
+          r.user_id !== AI_SYSTEM_USER_ID &&
+          r.user_id !== AI_CUSTOMER_BOT_USER_ID &&
+          Number(r.month_q) > 0,
+      )
       .map((r) => ({
         userId: r.user_id,
         name: r.name,
@@ -505,6 +534,13 @@ export class AiUsageService {
       personCeiling: this.dailyUserFor(limits, control),
       people,
       systemCalls: rows.some((r) => r.user_id === AI_SYSTEM_USER_ID),
+      customerBot: (() => {
+        const bot = rows.find((r) => r.user_id === AI_CUSTOMER_BOT_USER_ID);
+        return {
+          todayQuestions: Number(bot?.today_q ?? 0),
+          monthQuestions: Number(bot?.month_q ?? 0),
+        };
+      })(),
     };
   }
 

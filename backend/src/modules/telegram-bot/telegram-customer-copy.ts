@@ -579,6 +579,38 @@ export const CUSTOMER_COPY = {
       ),
     ].join('\n'),
 
+  // ─── AI javobi (`customer-bot-ai.reply.ts`) ───
+  /** Taxminiy narx kartasi: hisob server qilgan, yakuniy emasligi aytiladi. */
+  aiEstimate: (serviceName: string, calc: string) =>
+    card([
+      fact(L('Taxminiy narx', 'Примерная цена'), serviceName),
+      esc(calc),
+      muted(
+        L(
+          'Yakuniy summa buyum o‘lchangandan keyin aniqlanadi.',
+          'Итоговая сумма — после замера изделия.',
+        ),
+      ),
+    ]),
+  /** Odam kerak bo'lgan savol — aloqa tugmasi bilan. */
+  aiOperatorHint: () =>
+    muted(
+      L(
+        'Bu savolni operator aniqlab beradi — pastdagi «Aloqa» orqali bog‘laning.',
+        'Этот вопрос уточнит оператор — свяжитесь через «Контакты» ниже.',
+      ),
+    ),
+  /** Kunlik chegara tugadi — AI'siz, menyuga yo'naltiradi. */
+  aiLimit: () =>
+    [
+      title('🙏', L('Bugun savollar ko‘p bo‘ldi', 'Сегодня было много вопросов')),
+      L(
+        'Pastdagi menyudan tanlang yoki «Aloqa» orqali operatorga murojaat qiling.',
+        'Выберите в меню ниже или свяжитесь с оператором через «Контакты».',
+      ),
+    ].join('\n'),
+  aiMyAccountBtn: () => `💳 ${L('Hisobim', 'Мой счёт')}`,
+
   // ─── Til ───
   languagePick: () =>
     [title('🌐', 'Til · Язык'), 'Tilni tanlang · Выберите язык'].join('\n'),
