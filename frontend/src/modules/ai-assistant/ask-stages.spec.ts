@@ -45,6 +45,15 @@ describe('AI javob bosqichlari', () => {
     expect(list).toEqual(['understanding', 'drilldown', 'writing']);
   });
 
+  it('«yozyapman» dan keyin yana ma’lumot olinsa — o‘sha qator almashadi', () => {
+    let list = pushStage([], { stage: 'understanding' });
+    list = pushStage(list, { stage: 'data', tools: ['business_health'] });
+    list = pushStage(list, { stage: 'writing', analysis: true });
+    list = pushStage(list, { stage: 'drilldown', tools: ['problem_orders'] });
+    list = pushStage(list, { stage: 'writing', analysis: true });
+    expect(list).toEqual(['understanding', 'analysis', 'drilldown', 'writingAnalysis']);
+  });
+
   it('har bosqich yozuvi to‘rt tilda bor', () => {
     for (const locale of LOCALES) {
       const src = readFileSync(

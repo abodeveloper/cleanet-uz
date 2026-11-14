@@ -147,11 +147,31 @@ export class AssistantDataToolsService {
       }));
     }
 
+    return this.executeEach(user, this.dedupeCalls(calls).slice(0, 3));
+  }
+
+  /**
+   * Har chaqiruv uchun AYNAN bitta natija, o'sha tartibda (tool loop'i
+   * natijani model chaqiruviga id bo'yicha bog'laydi — dublikatni olib
+   * tashlash yoki kesish bu bog'lanishni buzardi; chegara loop'da).
+   */
+  async executeEach(
+    user: AuthUser,
+    calls: AssistantToolCall[],
+  ): Promise<AssistantToolResult[]> {
+    if (!user.companyId) {
+      return calls.map((c) => ({
+        name: c.name,
+        ok: false,
+        summary: '',
+        error:
+          'Platforma super admini korxona kontekstisiz — faqat qo‘llanma savollariga javob beriladi.',
+      }));
+    }
     const allowed = new Set(toolsForRole(user.role).map((t) => t.name));
-    const unique = this.dedupeCalls(calls).slice(0, 3);
 
     const results: AssistantToolResult[] = [];
-    for (const call of unique) {
+    for (const call of calls) {
       if (!allowed.has(call.name)) {
         results.push({
           name: call.name,

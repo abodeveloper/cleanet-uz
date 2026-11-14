@@ -3,6 +3,7 @@ import { GeminiClient } from '../gemini.client';
 import { AnthropicClient } from './anthropic.client';
 import { DeepInfraClient } from './deepinfra.client';
 import { recordLlmUsage } from './llm-meter';
+import type { LlmToolSession, LlmToolSpec } from './llm-tools.types';
 import type {
   LlmGenerateInput,
   LlmJsonResult,
@@ -42,6 +43,33 @@ export class LlmClient {
             };
     recordLlmUsage(result.usage);
     return result;
+  }
+
+  /**
+   * Tool chaqiruvli suhbat — provayderning o'z function calling'i bilan.
+   * Har qadamning sarfi hisoblagichga yoziladi (`withLlmMeter`), ya'ni
+   * ko'p qadamli javob ham to'liq hisobga tushadi.
+   */
+  openToolSession(
+    input: LlmGenerateInput,
+    tools: LlmToolSpec[],
+  ): LlmToolSession {
+    const session: LlmToolSession =
+      input.llm.provider === 'anthropic'
+        ? this.anthropic.openToolSession(input, tools)
+        : input.llm.provider === 'deepinfra'
+          ? this.deepinfra.openToolSession(input, tools)
+          : this.gemini.openToolSession(
+              { ...input, apiKey: input.llm.apiKey, model: input.llm.model },
+              tools,
+            );
+    return {
+      step: async (replies, opts) => {
+        const turn = await session.step(replies, opts);
+        recordLlmUsage(turn.usage);
+        return turn;
+      },
+    };
   }
 
   async generateJson(input: LlmGenerateInput): Promise<LlmJsonResult> {

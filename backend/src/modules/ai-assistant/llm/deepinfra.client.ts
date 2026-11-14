@@ -7,6 +7,14 @@ import { toJsonSchema } from './json-schema';
 import { LlmProviderError } from './llm-errors';
 import { sseData } from './sse-data';
 import type {
+  LlmToolCall,
+  LlmToolReply,
+  LlmToolSession,
+  LlmToolSpec,
+  LlmToolStepOptions,
+  LlmToolTurn,
+} from './llm-tools.types';
+import type {
   LlmGenerateInput,
   LlmJsonResult,
   LlmTextResult,
@@ -18,12 +26,30 @@ const API_URL = 'https://api.deepinfra.com/v1/openai/chat/completions';
 const TIMEOUT_TEXT_MS = 60_000;
 const TIMEOUT_JSON_MS = 25_000;
 
-type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
+type ChatMessage =
+  | { role: 'system' | 'user'; content: string }
+  | {
+      role: 'assistant';
+      content: string | null;
+      tool_calls?: Array<{
+        id: string;
+        type: 'function';
+        function: { name: string; arguments: string };
+      }>;
+    }
+  | { role: 'tool'; tool_call_id: string; content: string };
+
+/** Oqimdagi tool chaqiruvi bo'lagi — `index` bo'yicha yig'iladi. */
+type ToolCallDelta = {
+  index?: number;
+  id?: string;
+  function?: { name?: string; arguments?: string };
+};
 
 type ChatChoice = {
   message?: { content?: string | null };
   /** Oqimdagi bo'lak (`stream: true`). */
-  delta?: { content?: string | null };
+  delta?: { content?: string | null; tool_calls?: ToolCallDelta[] };
 };
 
 type ChatResponse = {
@@ -119,6 +145,140 @@ export class DeepInfraClient {
     return { text, provider: 'deepinfra', model, tried: [model], usage };
   }
 
+  /**
+   * OpenAI uslubidagi function calling: `tools` + `tool_choice`. Model nomi
+   * erkin (DeepSeek, Qwen…) — tool'ni qo'llamaydigan model 4xx beradi va
+   * yordamchi eski reja yo'liga o'tadi.
+   */
+  openToolSession(
+    input: LlmGenerateInput,
+    tools: LlmToolSpec[],
+  ): LlmToolSession {
+    const messages: ChatMessage[] = this.messages(
+      input.systemInstruction,
+      input.history ?? [],
+      input.userText,
+    );
+    const toolDefs = tools.map((t) => ({
+      type: 'function' as const,
+      function: {
+        name: t.name,
+        description: t.description,
+        parameters: t.parameters,
+      },
+    }));
+
+    return {
+      step: async (
+        replies: LlmToolReply[] | null,
+        opts: LlmToolStepOptions,
+      ): Promise<LlmToolTurn> => {
+        for (const r of replies ?? []) {
+          messages.push({
+            role: 'tool',
+            tool_call_id: r.id,
+            content: r.content,
+          });
+        }
+        const res = await this.post(
+          input,
+          {
+            maxTokens: input.maxOutputTokens ?? 8_000,
+            timeout: TIMEOUT_TEXT_MS,
+          },
+          true,
+          {
+            messages,
+            tools: toolDefs,
+            tool_choice: opts.tools ? 'auto' : 'none',
+          },
+        );
+
+        let text = '';
+        let model = input.llm.model;
+        let usage: LlmUsage | null = null;
+        const partial = new Map<
+          number,
+          { id: string; name: string; args: string }
+        >();
+        try {
+          for await (const data of sseData(res.body!)) {
+            if (data === '[DONE]') break;
+            let chunk: ChatResponse;
+            try {
+              chunk = JSON.parse(data) as ChatResponse;
+            } catch {
+              continue;
+            }
+            if (chunk.error?.message) {
+              throw new ServiceUnavailableException(
+                `DeepInfra xato: ${chunk.error.message}`,
+              );
+            }
+            if (chunk.model) model = chunk.model;
+            if (chunk.usage) usage = this.usageOf(chunk);
+            const delta = chunk.choices?.[0]?.delta;
+            if (delta?.content) {
+              text += delta.content;
+              opts.onText?.(delta.content);
+            }
+            for (const tc of delta?.tool_calls ?? []) {
+              const key = tc.index ?? partial.size;
+              const cur = partial.get(key) ?? { id: '', name: '', args: '' };
+              if (tc.id) cur.id = tc.id;
+              if (tc.function?.name) cur.name += tc.function.name;
+              if (tc.function?.arguments) cur.args += tc.function.arguments;
+              partial.set(key, cur);
+            }
+          }
+        } catch (err) {
+          if (err instanceof ServiceUnavailableException) throw err;
+          this.logger.warn(`DeepInfra oqim uzildi: ${String(err)}`);
+          throw new ServiceUnavailableException(
+            'DeepInfra javobi yarim yo‘lda uzildi (tarmoq yoki timeout).',
+          );
+        }
+
+        const calls: LlmToolCall[] = [...partial.entries()]
+          .sort(([a], [b]) => a - b)
+          .map(([i, c]) => ({
+            id: c.id || `call_${messages.length}_${i}`,
+            name: c.name,
+            args: this.parseArgs(c.args),
+          }));
+        messages.push({
+          role: 'assistant',
+          content: text || null,
+          ...(calls.length
+            ? {
+                tool_calls: calls.map((c) => ({
+                  id: c.id,
+                  type: 'function' as const,
+                  function: { name: c.name, arguments: JSON.stringify(c.args) },
+                })),
+              }
+            : {}),
+        });
+        if (!calls.length && !text.trim()) {
+          throw new ServiceUnavailableException(
+            'DeepInfra bo‘sh javob qaytardi.',
+          );
+        }
+        return { text: text.trim(), calls, model, usage };
+      },
+    };
+  }
+
+  /** Model yozgan argumentlar — ishonchsiz; buzilgan bo'lsa bo'sh. */
+  private parseArgs(raw: string): Record<string, unknown> {
+    try {
+      const v: unknown = JSON.parse(raw || '{}');
+      return v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
+    } catch {
+      return {};
+    }
+  }
+
   async generateJson(input: LlmGenerateInput): Promise<LlmJsonResult> {
     const schema = input.responseSchema
       ? toJsonSchema(input.responseSchema)
@@ -170,6 +330,8 @@ export class DeepInfraClient {
       schema?: Record<string, unknown>;
     },
     streaming: boolean,
+    /** Tool sessiyasi: tayyor xabarlar va `tools` (aks holda savol + tarix). */
+    extra?: Record<string, unknown>,
   ): Promise<Response> {
     const model = input.llm.model?.trim();
     if (!model) {
@@ -191,6 +353,7 @@ export class DeepInfraClient {
       ...(streaming
         ? { stream: true, stream_options: { include_usage: true } }
         : {}),
+      ...extra,
     };
     if (opts.schema) {
       // DeepInfra structured outputs — json_schema (OpenAI uslubi).

@@ -143,6 +143,35 @@ ${message.trim()}
   }
 
   /**
+   * Tool loop'idan OLDIN serverda bajariladigan aniq chaqiruvlar: savoldagi
+   * buyurtma/telefon/mashina raqami, jonli joy savoli va tahlil savoli
+   * (`business_health`). Model ularni «kerak emas» deb o'tkazib yubora
+   * olmaydi — reja davridagi kafolat (`mergeWithLookupHints`) saqlanadi.
+   */
+  seedCalls(message: string, role: UserRole): AssistantToolCall[] {
+    return this.mergeWithLookupHints(
+      { needsData: false, tools: [] },
+      message,
+      role,
+    ).tools;
+  }
+
+  /**
+   * Model chaqirgan tool — nomi va parametrlari tekshiriladi (`parsePlan`
+   * bilan bir qoida). Noma'lum nom — `null`. Rol huquqini executor tekshiradi.
+   */
+  sanitizeCall(name: string, args: unknown): AssistantToolCall | null {
+    if (!VALID_TOOL_NAMES.has(name)) {
+      if (name) this.logger.warn(`Model noma’lum tool chaqirdi: ${name}`);
+      return null;
+    }
+    return {
+      name: name as AssistantDataToolName,
+      params: this.sanitizeParams(args),
+    };
+  }
+
+  /**
    * Chuqurlashtirish: olingan natijaga qarab SABABNI ochadigan keyingi
    * tool'lar. Ikki manba birlashtiriladi — natijaning o‘zi taklif qilgani
    * (`suggest`, aniq qoida: kechikish → kechikkan buyurtmalar ro‘yxati)
@@ -228,7 +257,10 @@ ${message.trim()}
       [STAFF_CASH_QUESTION, ['staff_cash_pending']],
       [OPS_COUNTS_QUESTION, ['ops_counts']],
       [ORDER_REQUESTS_QUESTION, ['order_requests_queue']],
-      [/prognoz|bashorat|keyingi (hafta|oy)|kutilayotgan|forecast/, ['forecast']],
+      [
+        /prognoz|bashorat|keyingi (hafta|oy)|kutilayotgan|forecast/,
+        ['forecast'],
+      ],
       [/g.?ayrioddiy|nega kecha|qaysi kun yomon|anomal/, ['anomalies']],
       [
         /o.?tgan oyga nisbatan|trend|o.?sdik|o.?rtacha chek|ko.?rsatkich/,
@@ -247,7 +279,10 @@ ${message.trim()}
       [/davomat|kechikdi|kelmadi|kim keldi/, ['attendance_today']],
       [/qo.?ng.?iroq|sifat navbat|mijozga telefon/, ['follow_ups_queue']],
       [/yo.?qotish|yo.?qolgan buyum/, ['losses_open']],
-      [/maosh|ish haqi qoldiq|xodim hisob|kimga to.?lash/, ['payroll_balances']],
+      [
+        /maosh|ish haqi qoldiq|xodim hisob|kimga to.?lash/,
+        ['payroll_balances'],
+      ],
       [/olish mumkin|bo.?sh pul|rahbar hisob/, ['owner_money_summary']],
       [
         /qarzdor|qarzi ko|eng katta qarz|muddati o|overdue/,

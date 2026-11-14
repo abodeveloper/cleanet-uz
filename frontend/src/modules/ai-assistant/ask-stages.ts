@@ -114,11 +114,20 @@ export function stageKey(s: AssistantStage): AssistantStageKey {
 /**
  * Bosqichlar ro'yxatiga yangisini qo'shadi. Ketma-ket bir xil yozuv
  * takrorlanmaydi (chuqurlashtirish ikki marta bo'lsa ham bitta qator).
+ * Model tool natijasini olib yana tool chaqirishi mumkin, shuning uchun
+ * «yozyapman» oxirgi bo'lmasa o'rnini bo'shatadi.
  */
 export function pushStage(
   list: AssistantStageKey[],
   next: AssistantStage,
 ): AssistantStageKey[] {
   const key = stageKey(next);
-  return list[list.length - 1] === key ? list : [...list, key];
+  const last = list[list.length - 1];
+  if (last === key) return list;
+  // «Javobni yozyapman» dan keyin model yana ma'lumot olsa — yozish hali
+  // boshlanmagan edi: o'sha qator yangi bosqich bilan almashadi.
+  if (last === 'writing' || last === 'writingAnalysis') {
+    return [...list.slice(0, -1), key];
+  }
+  return [...list, key];
 }

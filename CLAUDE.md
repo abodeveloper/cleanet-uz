@@ -432,6 +432,23 @@ emas. Matnlarni namunaviy raqamlar bilan chop etib, o'qib tekshir.
 Yangi tekshiruv: judge funksiyasi + testi, SQL metodi, `checks()` ro'yxati.
 Guardlar: `health/business-health-rules.spec.ts`,
 `tools/assistant-tool-planner.spec.ts` («biznes tahlili savoli»).
+**Tool chaqiruvi — MODEL O'ZI (asosiy yo'l, 2026-11-14 kelishilgan).**
+Avval alohida JSON reja tool tanlardi: lokal jurnalda 23 savoldan 9 tasida
+yiqilib kalit so'z taxminiga tushgan, reja qadamining o'zi ~20 s edi. Endi
+provayderning o'z function calling'i (`LlmClient.openToolSession`: Claude
+tool use + `finalMessage`, Gemini `functionDeclarations` — thought signature
+QISMLARI o'zgarmay qaytadi, model birinchi qadamdan keyin QOTADI; DeepInfra
+OpenAI `tools`), sof loop `tools/assistant-tool-loop.ts` (`runToolLoop`:
+4 qadam, jami 8 chaqiruv, 40 s dan keyin tool berilmaydi; har chaqiruvga
+AYNAN bitta javob, o'sha tartibda). Sxemalar `tools/assistant-tool-schemas.ts`
+— faqat executor o'qiydigan parametrlar. Kafolatlar saqlangan: savoldagi
+buyurtma/telefon/mashina raqami va tahlil savoli `seedCalls` bilan OLDINDAN
+bajariladi; model qiymatlari `sanitizeCall` dan, rol huquqi executor'da
+(`executeEach`). Amal savoli (`ACTION_QUESTION`) va tool rejimi yiqilsa
+(kalit/kvota xatosidan tashqari) — eski reja yo'li (`answerWithPlan`).
+Jurnalda `retrieval_mode` ichida `tools`. Savol vektori 4 s kutiladi
+(`QUERY_EMBED_BUDGET_MS`) — ishlamagan qidiruv javobni 15 s ushlab turardi.
+Guard: `tools/assistant-tool-loop.spec.ts`.
 **Chuqurlashtirish tsikli — topilmadan SABABGA** (`AiAssistantService.drillDown`,
 `AssistantToolPlannerService.followUp`). Tahlil yoki «nega?» savolida
 natijadan keyin ko'pi bilan 2 qadam (25 s byudjet ichida) yana tool

@@ -1,6 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { LlmProviderError, type LlmFailureReason } from './llm/llm-errors';
 import type { LlmTextStream, LlmTurn, LlmUsage } from './llm/llm.types';
+import type {
+  LlmToolReply,
+  LlmToolSession,
+  LlmToolSpec,
+  LlmToolStepOptions,
+  LlmToolTurn,
+} from './llm/llm-tools.types';
 import { sseData } from './llm/sse-data';
 import { estimateEmbedTokens, recordEmbedUsage } from './llm/llm-meter';
 
@@ -48,6 +55,25 @@ type GeminiUsageMetadata = {
   candidatesTokenCount?: number;
   thoughtsTokenCount?: number;
 };
+
+/** Model javobidagi qism — tarixga O'ZGARMAY qaytariladi. */
+type GeminiPart = {
+  text?: string;
+  thought?: boolean;
+  thoughtSignature?: string;
+  functionCall?: {
+    id?: string;
+    name: string;
+    args?: Record<string, unknown>;
+  };
+  functionResponse?: {
+    id?: string;
+    name: string;
+    response: Record<string, unknown>;
+  };
+};
+
+type GeminiContent = { role: string; parts: GeminiPart[] };
 
 type GeminiErrorBody = {
   error?: {
@@ -587,8 +613,8 @@ export class GeminiClient {
 
   /**
    * `tryGenerate` ning oqimli nusxasi (`alt=sse`): har bo'lak darhol
-   * `onText` ga, `usageMetadata` oxirgi bo'lakda. `emitted` — xato bo'lsa
-   * ham ekranga matn chiqqanmi (chaqiruvchi uni bekor qiladi).
+   * `onText` ga. `emitted` — xato bo'lsa ham ekranga matn chiqqanmi
+   * (chaqiruvchi uni bekor qiladi).
    */
   private async tryGenerateStream(
     input: GeminiGenerateInput,
@@ -597,17 +623,59 @@ export class GeminiClient {
     | { ok: true; text: string; usage: LlmUsage | null }
     | { ok: false; status: number; message: string; emitted: boolean }
   > {
-    const model = encodeURIComponent(input.model);
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(input.apiKey)}`;
+    const result = await this.streamParts(
+      input.apiKey,
+      input.model,
+      {
+        systemInstruction: { parts: [{ text: input.systemInstruction }] },
+        contents: this.contentsOf(input),
+        generationConfig: {
+          temperature: 0.4,
+          maxOutputTokens: input.maxOutputTokens ?? 2048,
+        },
+      },
+      stream.onText,
+    );
+    if (!result.ok) return result;
+    const text = result.text.trim();
+    if (!text) {
+      return { ok: false, status: 502, message: 'Bo‘sh javob', emitted: false };
+    }
+    return { ok: true, text, usage: result.usage };
+  }
 
-    const contents = [
+  private contentsOf(input: GeminiGenerateInput): GeminiContent[] {
+    return [
       ...(input.history ?? []).map((turn) => ({
         role: turn.role === 'assistant' ? 'model' : 'user',
         parts: [{ text: turn.text }],
       })),
       { role: 'user', parts: [{ text: input.userText }] },
     ];
+  }
 
+  /**
+   * Bitta oqimli so'rov: matn bo'laklari `onText` ga, model QISMLARI esa
+   * tarixga qaytarish uchun to'planadi (thought signature bilan —
+   * Gemini 3 uni o'zgarmay qaytarishni talab qiladi, aks holda 400).
+   * Ketma-ket matn qismlari bittaga qo'shiladi, signature saqlanadi.
+   * Vaqt bo'laklar ORASIDA o'lchanadi (25 s jimlik), jami — 75 s.
+   */
+  private async streamParts(
+    apiKey: string,
+    model: string,
+    body: Record<string, unknown>,
+    onText?: (delta: string) => void,
+  ): Promise<
+    | {
+        ok: true;
+        text: string;
+        parts: GeminiPart[];
+        usage: LlmUsage | null;
+      }
+    | { ok: false; status: number; message: string; emitted: boolean }
+  > {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
     const controller = new AbortController();
     const total = setTimeout(() => controller.abort(), TIMEOUT_STREAM_TOTAL);
     let idle = setTimeout(() => controller.abort(), TIMEOUT_GENERATE);
@@ -617,6 +685,25 @@ export class GeminiClient {
     };
 
     let text = '';
+    const parts: GeminiPart[] = [];
+    const addPart = (part: GeminiPart) => {
+      const last = parts[parts.length - 1];
+      if (
+        part.text !== undefined &&
+        !part.functionCall &&
+        last &&
+        last.text !== undefined &&
+        !last.functionCall &&
+        !!last.thought === !!part.thought
+      ) {
+        last.text += part.text;
+        if (part.thoughtSignature)
+          last.thoughtSignature = part.thoughtSignature;
+        return;
+      }
+      parts.push({ ...part });
+    };
+
     try {
       let response: Response;
       try {
@@ -624,16 +711,7 @@ export class GeminiClient {
           method: 'POST',
           signal: controller.signal,
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: {
-              parts: [{ text: input.systemInstruction }],
-            },
-            contents,
-            generationConfig: {
-              temperature: 0.4,
-              maxOutputTokens: input.maxOutputTokens ?? 2048,
-            },
-          }),
+          body: JSON.stringify(body),
         });
       } catch (err) {
         const timedOut = controller.signal.aborted || this.isTimeout(err);
@@ -666,9 +744,7 @@ export class GeminiClient {
         for await (const data of sseData(response.body)) {
           touch();
           let chunk: GeminiErrorBody & {
-            candidates?: Array<{
-              content?: { parts?: Array<{ text?: string; thought?: boolean }> };
-            }>;
+            candidates?: Array<{ content?: { parts?: GeminiPart[] } }>;
             usageMetadata?: GeminiUsageMetadata;
           };
           try {
@@ -685,16 +761,14 @@ export class GeminiClient {
             };
           }
           if (chunk.usageMetadata) usage = this.usageOf(chunk.usageMetadata);
-          const delta = (chunk.candidates?.[0]?.content?.parts ?? [])
-            .filter((p) => !p.thought)
-            .map((p) => p.text || '')
-            .join('');
-          if (delta) {
+          for (const part of chunk.candidates?.[0]?.content?.parts ?? []) {
+            addPart(part);
+            if (part.thought || !part.text) continue;
             // Javob boshidagi bo'sh qatorlar ekranga chiqmasin (`trim` kabi).
-            const piece = text ? delta : delta.trimStart();
+            const piece = text ? part.text : part.text.trimStart();
             if (piece) {
               text += piece;
-              stream.onText(piece);
+              onText?.(piece);
             }
           }
         }
@@ -710,21 +784,141 @@ export class GeminiClient {
           emitted: text.length > 0,
         };
       }
-
-      text = text.trim();
-      if (!text) {
-        return {
-          ok: false,
-          status: 502,
-          message: 'Bo‘sh javob',
-          emitted: false,
-        };
-      }
-      return { ok: true, text, usage };
+      return { ok: true, text, parts, usage };
     } finally {
       clearTimeout(total);
       clearTimeout(idle);
     }
+  }
+
+  /**
+   * Function calling suhbati. Birinchi qadamda model zaxirasi ishlaydi
+   * (sozlangani ishlamasa keyingisi, `generateText` kabi); javob bergan
+   * model keyin QOTADI — thought signature boshqa modelda yaroqsiz.
+   */
+  openToolSession(
+    input: GeminiGenerateInput,
+    tools: LlmToolSpec[],
+  ): LlmToolSession {
+    const contents = this.contentsOf(input);
+    const declarations = tools.map((t) => ({
+      name: t.name,
+      description: t.description,
+      ...(Object.keys(t.parameters.properties).length
+        ? { parameters: t.parameters }
+        : {}),
+    }));
+    let pinned: string | null = null;
+    const tried: string[] = [];
+
+    const request = (allowTools: boolean) => ({
+      systemInstruction: { parts: [{ text: input.systemInstruction }] },
+      contents,
+      tools: [{ functionDeclarations: declarations }],
+      toolConfig: {
+        functionCallingConfig: { mode: allowTools ? 'AUTO' : 'NONE' },
+      },
+      generationConfig: {
+        temperature: 0.4,
+        maxOutputTokens: input.maxOutputTokens ?? 2048,
+      },
+    });
+
+    return {
+      step: async (
+        replies: LlmToolReply[] | null,
+        opts: LlmToolStepOptions,
+      ): Promise<LlmToolTurn> => {
+        if (replies?.length) {
+          contents.push({
+            role: 'user',
+            parts: replies.map((r) => ({
+              functionResponse: {
+                id: r.id,
+                name: r.name,
+                response: r.isError
+                  ? { error: r.content }
+                  : { result: r.content },
+              },
+            })),
+          });
+        }
+
+        let candidates: string[];
+        if (pinned) {
+          candidates = [pinned];
+        } else {
+          const preferred = this.normalizeModel(input.model);
+          const available = await this.listGenerateModels(input.apiKey);
+          candidates = this.buildCandidateModels(preferred, available);
+          if (candidates.length === 0) {
+            throw new LlmProviderError(
+              'Gemini kaliti model ro‘yxatini bermadi. Kalitni qayta yarating yoki AI Studio da Billing yoqing.',
+              'auth',
+            );
+          }
+        }
+
+        const errors: string[] = [];
+        const deadline = Date.now() + MODEL_LOOP_BUDGET_MS;
+        for (const model of candidates) {
+          if (errors.length > 0 && Date.now() > deadline) break;
+          tried.push(model);
+          let emitted = false;
+          const result = await this.streamParts(
+            input.apiKey,
+            model,
+            request(opts.tools),
+            (d) => {
+              emitted = true;
+              opts.onText?.(d);
+            },
+          );
+          if (result.ok) {
+            pinned = model;
+            contents.push({ role: 'model', parts: result.parts });
+            const calls = result.parts.flatMap((p, i) =>
+              p.functionCall
+                ? [
+                    {
+                      id: p.functionCall.id || `call_${contents.length}_${i}`,
+                      name: p.functionCall.name,
+                      args: p.functionCall.args ?? {},
+                    },
+                  ]
+                : [],
+            );
+            if (!calls.length && !result.text.trim()) {
+              throw new LlmProviderError(
+                'Gemini bo‘sh javob qaytardi.',
+                'other',
+              );
+            }
+            return {
+              text: result.text.trim(),
+              calls,
+              model,
+              usage: result.usage,
+            };
+          }
+          const short = `${model}: ${result.status} ${this.shortMsg(result.message)}`;
+          errors.push(short);
+          this.logger.warn(`Gemini tool qadami xato — ${short}`);
+          if (result.status === 401 || result.status === 403) {
+            throw new LlmProviderError(
+              'Gemini API kaliti noto‘g‘ri yoki ruxsat yo‘q. Yangi kalit yarating va qayta saqlang.',
+              'auth',
+            );
+          }
+          // Matn chiqib ulgurgan yoki model qotgan — boshqa modelga o'tilmaydi.
+          if (emitted || pinned) break;
+        }
+        throw new LlmProviderError(
+          `Gemini tool qadami bajarilmadi: ${errors.slice(0, 3).join(' | ')}`,
+          geminiFailureReason(errors),
+        );
+      },
+    };
   }
 
   private async tryGenerateJson(

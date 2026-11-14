@@ -6,6 +6,13 @@ import { recordEmbedUsage } from './llm/llm-meter';
 /** OpenAI bilan mos DeepInfra embedding manzili (docs.deepinfra.com/apis/embeddings). */
 const DEEPINFRA_EMBED_URL = 'https://api.deepinfra.com/v1/openai/embeddings';
 const TIMEOUT_EMBED = 15_000;
+/**
+ * Savolning BITTA vektori shuncha kutiladi. U javobdan oldin turadi:
+ * ishlamay qolgan qidiruv har savolni 15 s ushlab turardi (lokal sinovda
+ * «tushunish» bosqichi 25 s). Kechiksa — `null`, chaqiruvchi so'z bo'yicha
+ * qidiradi va tanaffus qo'yadi. Indeks qurish (ko'p matn) bunga kirmaydi.
+ */
+const QUERY_EMBED_BUDGET_MS = 4_000;
 
 export type EmbedKind = 'query' | 'document';
 
@@ -51,8 +58,22 @@ export class EmbeddingClient {
     text: string,
     kind: EmbedKind,
   ): Promise<number[] | null> {
-    const [vec] = await this.embed(engine, [text], kind);
-    return vec ?? null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), QUERY_EMBED_BUDGET_MS);
+    });
+    try {
+      const vecs = await Promise.race([this.embed(engine, [text], kind), late]);
+      if (!vecs) {
+        this.logger.warn(
+          `Qidiruv vektori ${QUERY_EMBED_BUDGET_MS} ms da kelmadi — so‘z bo‘yicha`,
+        );
+        return null;
+      }
+      return vecs[0] ?? null;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   private async deepinfra(

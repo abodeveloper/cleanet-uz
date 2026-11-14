@@ -1,0 +1,126 @@
+/**
+ * Modelga beriladigan tool SXEMALARI (`ASSISTANT_TOOL_DEFINITIONS` dan).
+ * Har tool faqat executor HAQIQATAN o'qiydigan parametrlarni oladi
+ * (`assistant-data-tools.service.ts` → `executeOne`): ortiqcha maydon model
+ * uchun «bu ham ishlaydi» degan yolg'on va'da bo'lardi. Davr — `defaultPeriod`
+ * bor tool'larda (`resolvePeriod` ni chaqiradiganlar aynan shular).
+ *
+ * Model qiymatlari baribir ISHONCHSIZ — `sanitizeToolCall` tekshiradi.
+ */
+import { DateRangePeriod } from '../../../common/dto/date-range-query.dto';
+import { UserRole } from '../../../common/enums';
+import { ExpenseStatus } from '../../../common/enums';
+import type { LlmToolSpec } from '../llm/llm-tools.types';
+import { toolsForRole } from './assistant-tool.definitions';
+import {
+  ASSISTANT_DATA_PERIODS,
+  type AssistantDataToolName,
+  type AssistantToolParams,
+} from './assistant-tool.types';
+
+type ParamKey = keyof AssistantToolParams;
+
+const PARAM_SCHEMAS: Record<ParamKey, Record<string, unknown>> = {
+  period: {
+    type: 'string',
+    enum: ASSISTANT_DATA_PERIODS.filter((p) => p !== DateRangePeriod.CUSTOM),
+    description:
+      'Davr: today, yesterday, last7, last30, thisWeek, lastWeek, thisMonth, lastMonth, thisYear.',
+  },
+  orderRef: {
+    type: 'string',
+    description: 'Buyurtma raqami, masalan "452" yoki "#452".',
+  },
+  customerSearch: {
+    type: 'string',
+    description: 'Mijoz ismi yoki telefoni (kamida 2 belgi).',
+  },
+  plateSearch: {
+    type: 'string',
+    description: 'Mashina davlat raqami yoki nomi, masalan "85A650AA".',
+  },
+  onRoadOnly: {
+    type: 'boolean',
+    description: 'Faqat hozir yo‘ldagi haydovchilar.',
+  },
+  overdueOnly: {
+    type: 'boolean',
+    description: 'Faqat to‘lov muddati o‘tganlar.',
+  },
+  limit: {
+    type: 'integer',
+    description: 'Nechta qator (1–10).',
+  },
+  expenseStatus: {
+    type: 'string',
+    enum: Object.values(ExpenseStatus),
+    description: 'Chiqim holati.',
+  },
+  followUpFilter: {
+    type: 'string',
+    enum: ['all', 'today', 'overdue', 'upcoming'],
+    description: 'Qo‘ng‘iroqlar: bugun, muddati o‘tgan, kelgusi yoki hammasi.',
+  },
+  followUpKind: {
+    type: 'string',
+    enum: ['sales', 'quality'],
+    description: 'Qo‘ng‘iroq turi: sotuv yoki sifat.',
+  },
+  workDate: {
+    type: 'string',
+    description: 'Sana YYYY-MM-DD (bo‘sh — bugun).',
+  },
+};
+
+/** Davrdan tashqari parametrlar — executor o'qiydiganlari. */
+const TOOL_PARAMS: Partial<Record<AssistantDataToolName, ParamKey[]>> = {
+  order_lookup: ['orderRef'],
+  nearest_free_drivers: ['orderRef'],
+  debtors_top: ['limit', 'overdueOnly'],
+  customer_debt_search: ['customerSearch'],
+  customer_lookup: ['customerSearch'],
+  expenses_period: ['expenseStatus'],
+  vehicle_lookup: ['plateSearch'],
+  drivers_live: ['onRoadOnly'],
+  attendance_today: ['workDate'],
+  follow_ups_queue: ['followUpFilter', 'followUpKind'],
+};
+
+/** Bularsiz tool ishlamaydi. */
+const REQUIRED: Partial<Record<AssistantDataToolName, ParamKey[]>> = {
+  order_lookup: ['orderRef'],
+  nearest_free_drivers: ['orderRef'],
+  customer_debt_search: ['customerSearch'],
+  customer_lookup: ['customerSearch'],
+};
+
+export function toolParamKeys(
+  name: AssistantDataToolName,
+  hasPeriod: boolean,
+): ParamKey[] {
+  return [
+    ...(hasPeriod ? (['period'] as ParamKey[]) : []),
+    ...(TOOL_PARAMS[name] ?? []),
+  ];
+}
+
+/** Rolga ochiq tool'lar — deterministik tartibda (provayder keshi uchun). */
+export function toolSpecsForRole(role: UserRole): LlmToolSpec[] {
+  return toolsForRole(role).map((def) => {
+    const keys = toolParamKeys(def.name, !!def.defaultPeriod);
+    const properties: Record<string, Record<string, unknown>> = {};
+    for (const key of keys) properties[key] = PARAM_SCHEMAS[key];
+    const required = (REQUIRED[def.name] ?? []).filter((k) => keys.includes(k));
+    return {
+      name: def.name,
+      description: def.defaultPeriod
+        ? `${def.description} (davr berilmasa: ${def.defaultPeriod})`
+        : def.description,
+      parameters: {
+        type: 'object',
+        properties,
+        ...(required.length ? { required } : {}),
+      },
+    };
+  });
+}

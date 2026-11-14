@@ -5,6 +5,13 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { toJsonSchema } from './json-schema';
+import type {
+  LlmToolReply,
+  LlmToolSession,
+  LlmToolSpec,
+  LlmToolStepOptions,
+  LlmToolTurn,
+} from './llm-tools.types';
 import { LlmProviderError } from './llm-errors';
 import type {
   LlmGenerateInput,
@@ -82,6 +89,131 @@ export class AnthropicClient {
       tried: [message.model],
       usage: this.usageOf(message),
     };
+  }
+
+  /**
+   * Tool chaqiruvli suhbat (qo'lda loop). Har qadam oqim bilan; javob
+   * `content` i O'ZGARMAY tarixga qaytadi (thinking bloklari ham). Server
+   * zaxirasi o'rtada model almashtirsa — `fallback` blokidan oldingi
+   * thinking/tool_use bloklari tashlanadi (rasmiy qoida).
+   */
+  openToolSession(
+    input: LlmGenerateInput,
+    tools: LlmToolSpec[],
+  ): LlmToolSession {
+    const model = input.llm.model;
+    const withFallback = FALLBACK_MODELS.test(model);
+    const messages: Anthropic.Beta.BetaMessageParam[] = this.messages(
+      input.history ?? [],
+      input.userText,
+    );
+    const toolDefs: Anthropic.Beta.BetaTool[] = tools.map((t) => ({
+      name: t.name,
+      description: t.description,
+      input_schema: t.parameters,
+    }));
+    const api = () => this.client(input.llm.apiKey).beta.messages;
+
+    return {
+      step: async (
+        replies: LlmToolReply[] | null,
+        opts: LlmToolStepOptions,
+      ): Promise<LlmToolTurn> => {
+        if (replies?.length) {
+          messages.push({
+            role: 'user',
+            content: replies.map((r) => ({
+              type: 'tool_result' as const,
+              tool_use_id: r.id,
+              content: r.content,
+              ...(r.isError ? { is_error: true } : {}),
+            })),
+          });
+        }
+        try {
+          const stream = api().stream(
+            {
+              model,
+              max_tokens: 16_000,
+              system: [
+                {
+                  type: 'text',
+                  text: input.systemInstruction,
+                  cache_control: { type: 'ephemeral' },
+                },
+              ],
+              messages,
+              tools: toolDefs,
+              // `none` — faqat `any`/`tool` 5.5 modellarida taqiqlangan.
+              ...(opts.tools ? {} : { tool_choice: { type: 'none' as const } }),
+              output_config: NO_EFFORT_MODELS.test(model)
+                ? {}
+                : {
+                    effort:
+                      (input.maxOutputTokens ?? 0) > 2048 ? 'medium' : 'low',
+                  },
+              ...(withFallback
+                ? { betas: [FALLBACK_BETA], fallbacks: 'default' as const }
+                : {}),
+            },
+            { timeout: TIMEOUT_TEXT_MS },
+          );
+          if (opts.onText) {
+            const onText = opts.onText;
+            stream.on('text', (delta) => onText(delta));
+          }
+          const message = await stream.finalMessage();
+          if (message.stop_reason === 'refusal') {
+            throw new ServiceUnavailableException(
+              'Claude bu savolga javob bermadi (xavfsizlik cheklovi). Savolni boshqacha bering.',
+            );
+          }
+          messages.push({
+            role: 'assistant',
+            content: this.echoContent(message.content),
+          });
+          return {
+            text: this.textOf(message),
+            calls: message.content.flatMap((b) =>
+              b.type === 'tool_use'
+                ? [
+                    {
+                      id: b.id,
+                      name: b.name,
+                      args:
+                        b.input && typeof b.input === 'object'
+                          ? (b.input as Record<string, unknown>)
+                          : {},
+                    },
+                  ]
+                : [],
+            ),
+            model: message.model,
+            usage: this.usageOf(message),
+          };
+        } catch (err) {
+          throw this.translate(err);
+        }
+      },
+    };
+  }
+
+  /** Zaxira chegarasidan oldingi thinking va tool_use bloklari qaytarilmaydi. */
+  private echoContent(
+    content: Anthropic.Beta.BetaContentBlock[],
+  ): Anthropic.Beta.BetaContentBlockParam[] {
+    const boundary = content
+      .map((b) => b.type as string)
+      .lastIndexOf('fallback');
+    const dropBefore = new Set([
+      'thinking',
+      'redacted_thinking',
+      'tool_use',
+      'server_tool_use',
+    ]);
+    return content.filter(
+      (b, i) => i >= boundary || !dropBefore.has(b.type as string),
+    );
   }
 
   private async create(
