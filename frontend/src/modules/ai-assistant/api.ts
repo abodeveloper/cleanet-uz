@@ -4,6 +4,8 @@ import type { AssistantActionProposal, AssistantActionResult } from './actions';
 export interface AssistantTurn {
   role: 'user' | 'assistant';
   text: string;
+  /** Javobda tilga olinganlar (havola nomlari) — davom savoli uchun. */
+  refs?: string[];
 }
 
 /** Foydalanuvchi menyusidagi sahifa — AI faqat shu nomlarni ishlatadi. */
@@ -35,6 +37,10 @@ export interface AskAssistantResponse {
   actions?: AssistantActionProposal[];
   /** Javob keshdan olindi (qo‘llanma savoli, Gemini ga chiqilmadi). */
   cached?: boolean;
+  /** Javob ostidagi taklif savollar. */
+  suggestions?: string[];
+  /** Jurnal yozuvi — 👍/👎 uchun. */
+  logId?: string | null;
 }
 
 export interface TestAssistantResponse {
@@ -130,6 +136,12 @@ export const aiAssistantApi = {
       })
       .then((r) => r.data);
   },
+
+  /** Javobga baho: 1 — foydali, -1 — foydasiz (faqat o'z savoli). */
+  feedback: (logId: string, rating: 1 | -1, note?: string) =>
+    api
+      .post<{ ok: boolean }>('/ai/assistant/feedback', { logId, rating, note })
+      .then((r) => r.data),
 
   confirmAction: (token: string) =>
     api

@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, In, LessThan, Repository } from 'typeorm';
+import { Brackets, In, IsNull, LessThan, Repository } from 'typeorm';
 import {
   buildPaginatedResult,
   resolvePagination,
@@ -47,7 +47,8 @@ export class AiAssistantLogService {
     private readonly platformSettings: PlatformSettingsService,
   ) {}
 
-  async logAsk(input: LogAskInput): Promise<void> {
+  /** Jurnal yozuvi id'si (👍/👎 shunga bog'lanadi); yozilmasa `null`. */
+  async logAsk(input: LogAskInput): Promise<string | null> {
     try {
       const row = this.repo.create({
         companyId: input.user.companyId,
@@ -68,11 +69,41 @@ export class AiAssistantLogService {
         outputTokens: input.outputTokens ?? null,
         costUsd: input.costUsd == null ? null : String(input.costUsd),
       });
-      await this.repo.save(row);
+      const saved = await this.repo.save(row);
+      return saved.id;
     } catch (err) {
       // Log yozilmasa asosiy so‘rov buzilmasin
       this.logger.warn(`AI log saqlanmadi: ${String(err)}`);
+      return null;
     }
+  }
+
+  /**
+   * Xodim o'z javobini baholaydi — faqat O'Z savoli (boshqa xodimning
+   * jurnal yozuviga tegolmaydi). Qayta bosilsa yangilanadi.
+   */
+  async setFeedback(
+    user: AuthUser,
+    logId: string,
+    rating: 1 | -1,
+    note?: string,
+  ): Promise<{ ok: boolean }> {
+    const res = await this.repo.update(
+      {
+        id: logId,
+        userId: user.userId || user.sub,
+        companyId: user.companyId ?? IsNull(),
+      },
+      {
+        feedback: rating,
+        feedbackNote:
+          rating === -1 && note?.trim()
+            ? redactPii(note.trim()).slice(0, 300)
+            : null,
+        feedbackAt: new Date(),
+      },
+    );
+    return { ok: (res.affected ?? 0) > 0 };
   }
 
   /**
@@ -101,7 +132,9 @@ export class AiAssistantLogService {
     });
     const removed = result.affected ?? 0;
     if (removed > 0) {
-      this.logger.log(`AI savollar jurnali tozalandi: ${removed} ta (${days} kun)`);
+      this.logger.log(
+        `AI savollar jurnali tozalandi: ${removed} ta (${days} kun)`,
+      );
     }
   }
 
@@ -114,7 +147,9 @@ export class AiAssistantLogService {
       qb: ReturnType<Repository<AiAssistantLog>['createQueryBuilder']>,
     ) => {
       if (query.companyId) {
-        qb.andWhere('l.company_id = :companyId', { companyId: query.companyId });
+        qb.andWhere('l.company_id = :companyId', {
+          companyId: query.companyId,
+        });
       }
       if (dateRange) {
         qb.andWhere('l.created_at BETWEEN :dateFrom AND :dateTo', {
@@ -165,7 +200,9 @@ export class AiAssistantLogService {
   private async enrichRows(rows: AiAssistantLog[]) {
     const companyIds = [
       ...new Set(
-        rows.map((row) => row.companyId).filter((id): id is string => Boolean(id)),
+        rows
+          .map((row) => row.companyId)
+          .filter((id): id is string => Boolean(id)),
       ),
     ];
     const companies = companyIds.length

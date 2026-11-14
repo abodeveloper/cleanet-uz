@@ -88,6 +88,22 @@ export class AiAssistantLog {
   })
   errorMessage: string | null;
 
+  /** Xodim bahosi: 1 — foydali, -1 — foydasiz; bo'sh — baholanmagan. */
+  @Column({ type: 'smallint', nullable: true })
+  feedback: number | null;
+
+  /** 👎 da ixtiyoriy izoh — nima noto'g'ri edi. */
+  @Column({
+    name: 'feedback_note',
+    type: 'varchar',
+    length: 300,
+    nullable: true,
+  })
+  feedbackNote: string | null;
+
+  @Column({ name: 'feedback_at', type: 'timestamptz', nullable: true })
+  feedbackAt: Date | null;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 }

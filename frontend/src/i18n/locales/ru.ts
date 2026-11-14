@@ -13569,6 +13569,11 @@ export const ru: TranslationSchema = {
       writing: 'Пишу ответ',
       writingAnalysis: 'Пишу вывод анализа',
     },
+    feedback: {
+      up: 'Полезный ответ',
+      down: 'Бесполезный ответ',
+      thanks: 'Спасибо за оценку',
+    },
     voice: {
       start: 'Голосовой вопрос',
       stop: 'Готово — в текст',

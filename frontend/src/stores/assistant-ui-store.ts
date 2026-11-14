@@ -15,6 +15,12 @@ export type AssistantChatMessage = {
   }>;
   /** AI taklif qilgan amallar (tasdiq kartasi) va ularning holati. */
   actions?: AssistantActionCard[];
+  /** Javob ostidagi taklif savollar (bosilsa yuboriladi). */
+  suggestions?: string[];
+  /** Server jurnal yozuvi — 👍/👎 shunga yuboriladi. */
+  logId?: string;
+  /** Xodim bahosi. */
+  feedback?: 1 | -1;
 };
 
 export type AssistantThread = {
@@ -49,6 +55,11 @@ type AssistantUiState = {
   startNewThread: () => void;
   openThread: (id: string) => void;
   removeThread: (id: string) => void;
+  /** Xabar maydonlarini yangilash (baho). */
+  patchMessage: (
+    messageId: string,
+    patch: Partial<Pick<AssistantChatMessage, 'feedback'>>,
+  ) => void;
   /** Tasdiq kartasi holatini yangilash (bajarildi / bekor / xato). */
   updateAction: (
     messageId: string,
@@ -194,6 +205,19 @@ export const useAssistantUiStore = create<AssistantUiState>()(
         set((s) =>
           (s.threads ?? []).some((t) => t.id === id) ? { activeId: id } : {},
         ),
+      patchMessage: (messageId, patch) =>
+        set((s) => ({
+          threads: (s.threads ?? []).map((thread) =>
+            thread.messages.some((m) => m.id === messageId)
+              ? {
+                  ...thread,
+                  messages: thread.messages.map((m) =>
+                    m.id === messageId ? { ...m, ...patch } : m,
+                  ),
+                }
+              : thread,
+          ),
+        })),
       updateAction: (messageId, token, patch) =>
         set((s) => ({
           threads: (s.threads ?? []).map((thread) =>

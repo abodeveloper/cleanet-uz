@@ -13633,6 +13633,11 @@ export const uzLatn = {
       writing: 'Javobni yozyapman',
       writingAnalysis: 'Tahlil xulosasini yozyapman',
     },
+    feedback: {
+      up: 'Foydali javob',
+      down: 'Foydasiz javob',
+      thanks: 'Rahmat, bahongiz hisobga olinadi',
+    },
     voice: {
       start: 'Ovozli savol',
       stop: 'Tayyor — matnga aylantirilsin',

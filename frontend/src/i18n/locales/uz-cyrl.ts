@@ -13598,6 +13598,11 @@ export const uzCyrl: TranslationSchema = {
       writing: 'Жавобни ёзяпман',
       writingAnalysis: 'Таҳлил хулосасини ёзяпман',
     },
+    feedback: {
+      up: 'Фойдали жавоб',
+      down: 'Фойдасиз жавоб',
+      thanks: 'Раҳмат, баҳойингиз ҳисобга олинади',
+    },
     voice: {
       start: 'Овозли савол',
       stop: 'Тайёр — матнга айлантирилсин',

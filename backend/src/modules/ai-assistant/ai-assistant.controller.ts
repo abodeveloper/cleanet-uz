@@ -28,11 +28,13 @@ import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { AiAssistantService } from './ai-assistant.service';
 import {
   AskAssistantDto,
+  AssistantFeedbackDto,
   ConfirmAssistantActionDto,
 } from './dto/ask-assistant.dto';
 import { AssistantActionService } from './actions/assistant-action.service';
 import { AiAssistantLogsQueryDto } from './dto/ai-assistant-logs-query.dto';
 import { AiUsageService } from './llm/ai-usage.service';
+import { AiAssistantLogService } from './ai-assistant-log.service';
 
 const ASSISTANT_ROLES = [
   UserRole.SUPER_ADMIN,
@@ -56,6 +58,7 @@ export class AiAssistantController {
     private readonly assistant: AiAssistantService,
     private readonly actions: AssistantActionService,
     private readonly usage: AiUsageService,
+    private readonly logService: AiAssistantLogService,
   ) {}
 
   @Post('ask')
@@ -138,6 +141,15 @@ export class AiAssistantController {
       status: 500,
       message: 'AI javob bera olmadi. Qayta urinib ko‘ring.',
     };
+  }
+
+  /** Javobga 👍/👎 — faqat o'z savoli (servis tekshiradi). */
+  @Post('feedback')
+  @Throttle({ default: { ttl: 60_000, limit: 30 } })
+  @Roles(...ASSISTANT_ROLES)
+  @ApiOperation({ summary: 'AI javobini baholash (foydali / foydasiz)' })
+  feedback(@Body() dto: AssistantFeedbackDto, @CurrentUser() user: AuthUser) {
+    return this.logService.setFeedback(user, dto.logId, dto.rating, dto.note);
   }
 
   @Post('transcribe')

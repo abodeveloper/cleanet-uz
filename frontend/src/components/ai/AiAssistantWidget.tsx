@@ -21,7 +21,11 @@ import {
   type AssistantStageKey,
 } from "@/modules/ai-assistant/ask-stages";
 import { askAssistantStream } from "@/modules/ai-assistant/ask-stream";
-import { continueFrom } from "@/modules/ai-assistant/smooth-text";
+import {
+  continueFrom,
+  visibleAnswer,
+} from "@/modules/ai-assistant/smooth-text";
+import { AssistantMessageFooter } from "./AssistantMessageFooter";
 import { AssistantStreamingText } from "./AssistantStreamingText";
 import { useAssistantVoice } from "@/modules/ai-assistant/use-assistant-voice";
 import {
@@ -254,7 +258,14 @@ export function AiAssistantWidget() {
     const history = prior
       .filter((m) => !m.isError)
       .slice(-6)
-      .map((m) => ({ role: m.role, text: m.text }));
+      .map((m) => ({
+        role: m.role,
+        text: m.text,
+        // Javobda tilga olingan buyurtma/mijozlar — «ularga…» savoli uchun.
+        ...(m.links?.length
+          ? { refs: m.links.slice(0, 10).map((l) => l.label.slice(0, 60)) }
+          : {}),
+      }));
 
     appendMessage({ role: "user", text: message });
     setInput("");
@@ -292,7 +303,11 @@ export function AiAssistantWidget() {
       const id = crypto.randomUUID();
       setReveal({
         id,
-        from: continueFrom(res.answer, liveTextRef.current, shownRef.current),
+        from: continueFrom(
+          res.answer,
+          visibleAnswer(liveTextRef.current),
+          shownRef.current,
+        ),
       });
       appendMessage({
         id,
@@ -300,6 +315,8 @@ export function AiAssistantWidget() {
         text: res.answer,
         links: res.links,
         actions: res.actions?.length ? res.actions : undefined,
+        suggestions: res.suggestions?.length ? res.suggestions : undefined,
+        logId: res.logId ?? undefined,
       });
     } catch (err: unknown) {
       const anyErr = err as {
@@ -527,7 +544,7 @@ export function AiAssistantWidget() {
             </div>
           )}
 
-          {messages.map((m) => (
+          {messages.map((m, index) => (
             <div
               key={m.id}
               className={cn(
@@ -567,6 +584,14 @@ export function AiAssistantWidget() {
                       action={a}
                     />
                   ))}
+                  {!m.isError && m.id !== reveal?.id && (
+                    <AssistantMessageFooter
+                      message={m}
+                      isLast={index === messages.length - 1}
+                      busy={asking}
+                      onAsk={(q) => void send(q)}
+                    />
+                  )}
                 </>
               ) : (
                 m.text
@@ -577,7 +602,7 @@ export function AiAssistantWidget() {
           {asking && liveText && (
             <div className="mr-auto w-full max-w-[95%] rounded-2xl border border-border/70 bg-background px-3 py-2.5 text-sm leading-relaxed shadow-(--shadow-card)">
               <AssistantStreamingText
-                text={liveText}
+                text={visibleAnswer(liveText)}
                 live
                 shownRef={shownRef}
                 onNavigate={isMobile ? closeChat : undefined}

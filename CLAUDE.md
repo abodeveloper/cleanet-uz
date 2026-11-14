@@ -454,6 +454,15 @@ sana — odatiy davr); xulosada xom kod emas, aniq sanali yorliq («oxirgi 30
 kun (2026-10-16 — 2026-11-14)»). Promptda bugungi sana; solishtirishni
 model shu tool'ni ikki davr bilan chaqirib o'zi hisoblaydi.
 Guard: `tools/assistant-tool-loop.spec.ts`, `tools/assistant-period.spec.ts`.
+**Suhbat davomi, taklif savollar, baho.** Tarixdagi javobga havola nomlari
+qo'shiladi (`AssistantTurnDto.refs` → «(Javobda tilga olingan: Buyurtma #2…)»),
+600 belgi kesilsa ham «ularga…» savoli tushuniladi. Model javob oxiriga
+`[[savollar]]` va 2–3 qisqa savol yozadi — server ajratadi
+(`tools/assistant-suggestions.ts` → javobda `suggestions`), oqimda belgi
+ko'rinmaydi (`visibleAnswer`), ekranda faqat OXIRGI javob ostida tugma.
+👍/👎 — `POST /ai/assistant/feedback` (faqat o'z jurnal yozuvi, `logId`),
+`ai_assistant_logs.feedback|feedback_note|feedback_at` (migratsiya
+`1793310000000`). UI: `AssistantMessageFooter`.
 **Chuqurlashtirish tsikli — topilmadan SABABGA** (`AiAssistantService.drillDown`,
 `AssistantToolPlannerService.followUp`). Tahlil yoki «nega?» savolida
 natijadan keyin ko'pi bilan 2 qadam (25 s byudjet ichida) yana tool

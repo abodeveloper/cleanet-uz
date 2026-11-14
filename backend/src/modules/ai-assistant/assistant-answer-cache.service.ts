@@ -7,6 +7,8 @@ export type CachedAnswer = {
   model: string;
   sources: string[];
   links: AssistantNavLink[];
+  /** Javob ostidagi taklif savollar. */
+  suggestions?: string[];
   retrievalMode: string;
 };
 

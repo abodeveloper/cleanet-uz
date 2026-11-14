@@ -1,0 +1,34 @@
+import { splitSuggestions } from './assistant-suggestions';
+
+describe('taklif savollar', () => {
+  it('belgidan keyingi qatorlar ajratiladi, javob tozalanadi', () => {
+    const r = splitSuggestions(
+      'Bugun **3 ta** buyurtma kechikkan.\n\n[[savollar]]\n- Kim sabab?\n2. #2 ni shoshilinch qil\n«Mijozga qo‘ng‘iroq rejala»',
+    );
+    expect(r.answer).toBe('Bugun **3 ta** buyurtma kechikkan.');
+    expect(r.suggestions).toEqual([
+      'Kim sabab?',
+      '#2 ni shoshilinch qil',
+      'Mijozga qo‘ng‘iroq rejala',
+    ]);
+  });
+
+  it('belgi bo‘lmasa javob o‘zgarmaydi', () => {
+    expect(splitSuggestions(' Salom ')).toEqual({
+      answer: 'Salom',
+      suggestions: [],
+    });
+  });
+
+  it('ko‘pi bilan 3 ta, takror va juda uzuni tashlanadi', () => {
+    const long = 'a'.repeat(120);
+    const r = splitSuggestions(
+      `Javob\n[[SAVOLLAR]]\nA bir | A bir | ${long} | B ikki | C uch | D to‘rt`,
+    );
+    expect(r.suggestions).toEqual(['A bir', 'B ikki', 'C uch']);
+  });
+
+  it('javobsiz faqat belgi bo‘lsa — matn javob bo‘lib qoladi', () => {
+    expect(splitSuggestions('[[savollar]]\nNima?').suggestions).toEqual([]);
+  });
+});

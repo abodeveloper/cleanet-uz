@@ -13560,6 +13560,11 @@ export const en: TranslationSchema = {
       writing: 'Writing the answer',
       writingAnalysis: 'Writing the analysis summary',
     },
+    feedback: {
+      up: 'Helpful answer',
+      down: 'Not helpful',
+      thanks: 'Thanks for the feedback',
+    },
     voice: {
       start: 'Voice question',
       stop: 'Done — convert to text',

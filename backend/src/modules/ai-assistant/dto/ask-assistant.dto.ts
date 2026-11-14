@@ -4,6 +4,7 @@ import {
   IsIn,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
   MinLength,
   ValidateNested,
@@ -22,6 +23,34 @@ export class AssistantTurnDto {
   @MinLength(1)
   @MaxLength(2000)
   text: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Javobda tilga olingan narsalar (havola nomlari: «Buyurtma #12», mijoz ismi) — keyingi savol «unga…» deb davom etsa kerak',
+    type: [String],
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  @MaxLength(60, { each: true })
+  refs?: string[];
+}
+
+export class AssistantFeedbackDto {
+  @ApiProperty({ description: 'Javob jurnali yozuvi (`logId`)' })
+  @IsUUID()
+  logId: string;
+
+  @ApiProperty({ enum: [1, -1], description: '1 — foydali, -1 — foydasiz' })
+  @IsIn([1, -1])
+  rating: 1 | -1;
+
+  @ApiPropertyOptional({ description: '👎 da: nima noto‘g‘ri edi' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  note?: string;
 }
 
 export class AssistantPageDto {

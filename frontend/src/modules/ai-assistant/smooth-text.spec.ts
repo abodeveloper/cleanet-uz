@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { closeOpenMarkdown, continueFrom, revealStep } from './smooth-text';
+import {
+  closeOpenMarkdown,
+  continueFrom,
+  revealStep,
+  visibleAnswer,
+} from './smooth-text';
 
 describe('javobni tekis ochish', () => {
   it('kam qolganda sekin, ko‘p qolganda tez — lekin oshib ketmaydi', () => {
@@ -38,5 +43,17 @@ describe('oqimdan yakuniy javobga o‘tish', () => {
   it('model qaytadan yozgan bo‘lsa — boshidan', () => {
     expect(continueFrom('Boshqa javob', 'Salom', 5)).toBe(0);
     expect(continueFrom('Salom', '', 0)).toBe(0);
+  });
+});
+
+describe('taklif savollar belgisi oqimda ko‘rinmaydi', () => {
+  it('belgidan keyingisi yashiriladi', () => {
+    expect(visibleAnswer('Javob.\n\n[[savollar]]\n- Kim?')).toBe('Javob.');
+    expect(visibleAnswer('Javob.\n[[sav')).toBe('Javob.');
+  });
+
+  it('oxirida yarim kelgan «[» ham chiqmaydi, oddiy matn tegilmaydi', () => {
+    expect(visibleAnswer('Javob.\n[')).toBe('Javob.\n');
+    expect(visibleAnswer('Narx [taxminan] 10 000')).toBe('Narx [taxminan] 10 000');
   });
 });

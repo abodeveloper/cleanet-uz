@@ -34,6 +34,18 @@ export function closeOpenMarkdown(text: string): string {
 }
 
 /**
+ * Oqim paytida taklif savollar belgisi (`[[savollar]]`, server —
+ * `assistant-suggestions.ts`) va undan keyingisi ekranga chiqmaydi: ular
+ * javob tugagach tugma bo'lib chiqadi. Belgi qator boshida `[[` bilan
+ * boshlanadi; oxirida yarim kelgan `[` ham yashiriladi.
+ */
+export function visibleAnswer(text: string): string {
+  const marker = text.search(/(^|\n)[ \t]*\[\[/);
+  if (marker >= 0) return text.slice(0, marker).trimEnd();
+  return text.replace(/(^|\n)[ \t]*\[$/, '$1');
+}
+
+/**
  * Oqimda ko'rsatilgan qism yakuniy javobning boshimi — shunday bo'lsa
  * yakuniy javob o'sha joydan davom etadi, aks holda (model qaytadan yozgan)
  * boshidan ochiladi.
