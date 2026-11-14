@@ -13638,6 +13638,10 @@ export const uzLatn = {
       down: 'Foydasiz javob',
       thanks: 'Rahmat, bahongiz hisobga olinadi',
     },
+    table: {
+      excel: 'Excel’ga yuklab olish',
+      exportTitle: 'AI yordamchi javobi',
+    },
     voice: {
       start: 'Ovozli savol',
       stop: 'Tayyor — matnga aylantirilsin',

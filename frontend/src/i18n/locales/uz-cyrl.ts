@@ -13603,6 +13603,10 @@ export const uzCyrl: TranslationSchema = {
       down: 'Фойдасиз жавоб',
       thanks: 'Раҳмат, баҳойингиз ҳисобга олинади',
     },
+    table: {
+      excel: 'Excel’га юклаб олиш',
+      exportTitle: 'AI ёрдамчи жавоби',
+    },
     voice: {
       start: 'Овозли савол',
       stop: 'Тайёр — матнга айлантирилсин',

@@ -13574,6 +13574,10 @@ export const ru: TranslationSchema = {
       down: 'Бесполезный ответ',
       thanks: 'Спасибо за оценку',
     },
+    table: {
+      excel: 'Скачать в Excel',
+      exportTitle: 'Ответ AI-помощника',
+    },
     voice: {
       start: 'Голосовой вопрос',
       stop: 'Готово — в текст',

@@ -360,6 +360,10 @@ export class AiAssistantService {
         links,
         suggestions,
         logId,
+        // Grafik — tool ma'lumotidan (model raqam to'qimaydi), ko'pi bilan 2 ta.
+        charts: outcome.toolResults
+          .flatMap((r) => (r.ok && r.chart ? [r.chart] : []))
+          .slice(0, 2),
         actions: outcome.actions,
         triedModels: outcome.tried,
         cached: false,
@@ -589,7 +593,11 @@ QOIDALAR:
    - 1-qator: bitta xulosa jumla (**muhim raqamlar qalin**).
    - Keyin savol talab qilgancha: «-» belgili ro‘yxat yoki «1.» raqamli qadamlar (odatda qisqa — xodim ish joyida o‘qiydi).
    - Muqaddima yo‘q («Albatta», «Yaxshi savol»).
-   - Faqat oddiy markdown: **qalin**, «-» yoki «1.» ro‘yxat. Sarlavha (#), kod bloki, jadval, emoji to‘plami, --- chiziq ISHLATMANG.
+   - Faqat oddiy markdown: **qalin**, «-» yoki «1.» ro‘yxat. Sarlavha (#), kod bloki, emoji to‘plami, --- chiziq ISHLATMANG.
+   - JADVAL: bir xil maydonli 3 va undan ko‘p qator bo‘lsa (buyurtmalar, xodimlar, xizmatlar, davrlar
+     solishtirmasi) — markdown jadval: «| Buyurtma | Mijoz | Summa |», keyingi qatorda «|---|---|---|».
+     Ko‘pi bilan 6 ustun va 30 qator; jadvaldan oldin bitta xulosa jumla. Kam qator yoki matnli
+     tushuntirish — oddiy ro‘yxat. Jadval interfeysda Excel’ga yuklab olinadi.
    - URL/yo‘l (/tasks) yozmang. Sahifani nomi bilan ayting va nomni **qalin** qiling.
    - Sahifa nomini «Mavjud sahifalar» ro‘yxatidagidek AYNAN yozing
      (masalan **Kassaga topshirish**, **Ish statistikasi** — «Kassaga», «Statistika» EMAS).

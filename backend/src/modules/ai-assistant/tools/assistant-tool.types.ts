@@ -1,4 +1,5 @@
 import { DateRangePeriod } from '../../../common/dto/date-range-query.dto';
+import type { AssistantChart } from './assistant-charts';
 import {
   OrderLifecycleStatus,
   OrderType,
@@ -97,7 +98,14 @@ export type AssistantToolParams = {
   /** Faqat shoshilinch. */
   urgentOnly?: boolean;
   /** Nazorat jurnali sohasi. */
-  auditArea?: 'all' | 'settings' | 'services' | 'payroll' | 'customers' | 'rules' | 'company';
+  auditArea?:
+    | 'all'
+    | 'settings'
+    | 'services'
+    | 'payroll'
+    | 'customers'
+    | 'rules'
+    | 'company';
   /** To'lov usuli (kirim filtri). */
   paymentMethod?: PaymentMethod;
   /** Xodim ismi (qidiruv). */
@@ -148,6 +156,8 @@ export type AssistantToolResult = {
    * (chuqurlashtirish tsikli — model ishlamasa ham shu bilan davom etadi).
    */
   suggest?: AssistantDataToolName[];
+  /** Javob ostidagi grafik — tool ma'lumotidan (`assistant-charts.ts`). */
+  chart?: AssistantChart;
   /**
    * Amal kandidatlari (masalan eng yaqin haydovchilar). UI tugmalariga
    * chiqmaydi — faqat `assign_driver` taklifi uchun.

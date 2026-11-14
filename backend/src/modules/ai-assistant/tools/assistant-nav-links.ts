@@ -549,8 +549,21 @@ export function collectAssistantLinks(opts: {
     }
   }
 
-  const filtered = dedupe(collected).filter((l) =>
-    canOpenAssistantHref(role, l.href),
+  // Filtrli havola bor bo'lsa (`/orders?urgent=true`), o'sha sahifaning
+  // umumiy havolasi ortiqcha — ikki «Buyurtmalar» yonma-yon turmasin.
+  const filteredPaths = new Set(
+    collected
+      .filter((l) => l.kind === 'page' && l.href.includes('?'))
+      .map((l) => l.href.split('?')[0]),
+  );
+  const filtered = dedupe(collected).filter(
+    (l) =>
+      canOpenAssistantHref(role, l.href) &&
+      !(
+        l.kind === 'page' &&
+        !l.href.includes('?') &&
+        filteredPaths.has(l.href)
+      ),
   );
 
   const entities = filtered.filter((l) => l.kind !== 'page');

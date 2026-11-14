@@ -13565,6 +13565,10 @@ export const en: TranslationSchema = {
       down: 'Not helpful',
       thanks: 'Thanks for the feedback',
     },
+    table: {
+      excel: 'Download Excel',
+      exportTitle: 'AI assistant answer',
+    },
     voice: {
       start: 'Voice question',
       stop: 'Done — convert to text',

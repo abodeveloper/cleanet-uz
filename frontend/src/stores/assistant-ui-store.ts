@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { AssistantActionCard } from '@/modules/ai-assistant/actions';
+import type { AssistantChart } from '@/modules/ai-assistant/api';
 
 export type AssistantChatMessage = {
   id: string;
@@ -17,6 +18,8 @@ export type AssistantChatMessage = {
   actions?: AssistantActionCard[];
   /** Javob ostidagi taklif savollar (bosilsa yuboriladi). */
   suggestions?: string[];
+  /** Javob ostidagi grafiklar (tool ma'lumotidan). */
+  charts?: AssistantChart[];
   /** Server jurnal yozuvi — 👍/👎 shunga yuboriladi. */
   logId?: string;
   /** Xodim bahosi. */

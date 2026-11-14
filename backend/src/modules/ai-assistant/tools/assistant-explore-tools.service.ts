@@ -36,6 +36,7 @@ import type {
   AssistantDataToolName,
   AssistantNavLink,
   AssistantToolCall,
+  AssistantToolParams,
 } from './assistant-tool.types';
 import { DateRangePeriod } from '../../../common/dto/date-range-query.dto';
 
@@ -95,6 +96,37 @@ function clean(value: unknown, max = 40): string {
 }
 
 const money = (v: unknown) => formatSom(Number(v ?? 0));
+
+/**
+ * «Buyurtmalar» sahifasi AYNAN shu filtr bilan — URL parametrlari sahifaning
+ * `useListFilters` kalitlari (`OrdersPage.tsx`): stage (bo'sh = jarayonda |
+ * closed | all), status, orderType, urgent, deadline, search, period /
+ * dateFrom / dateTo. Odam AI aytgan ro'yxatni o'zi ko'rib tekshiradi.
+ */
+export function ordersListLink(
+  p: AssistantToolParams,
+  query: OrdersListQueryDto,
+): AssistantNavLink {
+  const qs = new URLSearchParams();
+  if (p.orderStage === 'closed') qs.set('stage', 'closed');
+  else if (p.orderStage === 'all' || (!p.orderStage && !query.open)) {
+    qs.set('stage', 'all');
+  }
+  if (query.status) qs.set('status', query.status);
+  if (query.orderType) qs.set('orderType', query.orderType);
+  if (query.urgent) qs.set('urgent', 'true');
+  if (query.deadline) qs.set('deadline', query.deadline);
+  if (query.search) qs.set('search', query.search);
+  if (query.period) qs.set('period', query.period);
+  if (query.dateFrom) qs.set('dateFrom', query.dateFrom);
+  if (query.dateTo) qs.set('dateTo', query.dateTo);
+  const tail = qs.toString();
+  return {
+    href: tail ? `/orders?${tail}` : '/orders',
+    label: 'Buyurtmalar ro‘yxati (shu filtr)',
+    kind: 'page',
+  };
+}
 
 /**
  * Qidiruv va tafsilot tool'lari. Raqamlar ekran ishlatadigan servislardan
@@ -361,7 +393,10 @@ export class AssistantExploreToolsService {
       ]
         .filter(Boolean)
         .join('\n'),
-      links: rows.slice(0, 3).map((o) => orderNavLink(o.id, o.orderNumber)),
+      links: [
+        ordersListLink(p, query),
+        ...rows.slice(0, 3).map((o) => orderNavLink(o.id, o.orderNumber)),
+      ],
     };
   }
 

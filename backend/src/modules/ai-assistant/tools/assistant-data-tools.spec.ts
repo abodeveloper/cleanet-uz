@@ -611,6 +611,11 @@ describe('AssistantDataToolsService', () => {
       expect(r.summary).toContain('qoldiq 150 000');
       expect(r.summary).toContain('SHOSHILINCH');
       expect(r.summary).toContain('yana 6 ta');
+      // Sahifa AYNAN shu filtr bilan ochiladi (`OrdersPage` URL kalitlari).
+      expect(r.links?.[0]).toMatchObject({
+        href: '/orders?urgent=true&search=Sardor',
+        kind: 'page',
+      });
     });
 
     it('customer_history: bir nechta mijoz topilsa — aniqlashtirishni so‘raydi', async () => {

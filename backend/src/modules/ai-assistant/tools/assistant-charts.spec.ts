@@ -1,0 +1,51 @@
+import type { BusinessDay } from '../analytics/business-stats-rules';
+import { servicesChart, staffChart, trendChart } from './assistant-charts';
+
+const day = (d: string, revenue: number, orders: number) =>
+  ({ day: d, revenue, ordersCreated: orders }) as BusinessDay;
+
+describe('javob grafigi', () => {
+  it('trend: rahbarga tushum, menejerga buyurtmalar; 3 kundan kam — yo‘q', () => {
+    const days = [
+      day('2026-11-12', 100, 2),
+      day('2026-11-13', 200, 3),
+      day('2026-11-14', 150, 1),
+    ];
+    expect(trendChart(days, true)).toMatchObject({
+      kind: 'line',
+      unit: 'som',
+      points: [
+        { label: '12.11', value: 100 },
+        { label: '13.11', value: 200 },
+        { label: '14.11', value: 150 },
+      ],
+    });
+    expect(trendChart(days, false)?.points.map((p) => p.value)).toEqual([
+      2, 3, 1,
+    ]);
+    expect(trendChart(days.slice(0, 2), true)).toBeNull();
+  });
+
+  it('xizmatlar: katta tushum oldin, nol tashlanadi, bitta bo‘lsa — yo‘q', () => {
+    expect(
+      servicesChart([
+        { name: 'Ko‘rpa', revenue: '50000.00' },
+        { name: 'Gilam', revenue: '300000.00' },
+        { name: 'Parda', revenue: '0' },
+      ])?.points,
+    ).toEqual([
+      { label: 'Gilam', value: 300000 },
+      { label: 'Ko‘rpa', value: 50000 },
+    ]);
+    expect(servicesChart([{ name: 'Gilam', revenue: 10 }])).toBeNull();
+  });
+
+  it('xodimlar: ko‘p ishlagan oldin', () => {
+    expect(
+      staffChart([
+        { workerName: 'Umid', workCount: '2.00' },
+        { workerName: 'Bekzod', workCount: '5.00' },
+      ])?.points.map((p) => p.label),
+    ).toEqual(['Bekzod', 'Umid']);
+  });
+});

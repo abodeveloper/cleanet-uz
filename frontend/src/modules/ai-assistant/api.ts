@@ -41,6 +41,16 @@ export interface AskAssistantResponse {
   suggestions?: string[];
   /** Jurnal yozuvi — 👍/👎 uchun. */
   logId?: string | null;
+  /** Javob ostidagi grafik — tool ma'lumotidan (ko'pi bilan 2). */
+  charts?: AssistantChart[];
+}
+
+/** Server `assistant-charts.ts` bilan bir shakl. */
+export interface AssistantChart {
+  kind: 'line' | 'bar';
+  title: string;
+  unit: 'som' | 'count';
+  points: Array<{ label: string; value: number }>;
 }
 
 export interface TestAssistantResponse {

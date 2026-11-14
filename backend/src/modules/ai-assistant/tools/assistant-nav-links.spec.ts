@@ -29,6 +29,27 @@ describe('assistant-nav-links', () => {
     expect(links.some((l) => l.href === '/orders')).toBe(true);
   });
 
+  it('filtrli havola bo‘lsa o‘sha sahifaning umumiy havolasi chiqmaydi', () => {
+    const links = collectAssistantLinks({
+      role: UserRole.COMPANY_ADMIN,
+      toolResults: [
+        {
+          name: 'orders_search',
+          ok: true,
+          summary: 'ok',
+          links: [
+            {
+              href: '/orders?urgent=true',
+              label: 'Buyurtmalar ro‘yxati (shu filtr)',
+              kind: 'page',
+            },
+          ],
+        },
+      ],
+    });
+    expect(links.map((l) => l.href)).toEqual(['/orders?urgent=true']);
+  });
+
   it('rolga ruxsat etilmagan sahifa chiqmaydi', () => {
     const links = collectAssistantLinks({
       role: UserRole.WASHER,

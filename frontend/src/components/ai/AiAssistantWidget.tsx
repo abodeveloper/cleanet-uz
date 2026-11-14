@@ -26,6 +26,7 @@ import {
   visibleAnswer,
 } from "@/modules/ai-assistant/smooth-text";
 import { AssistantMessageFooter } from "./AssistantMessageFooter";
+import { AssistantChartView } from "./AssistantChartView";
 import { AssistantStreamingText } from "./AssistantStreamingText";
 import { useAssistantVoice } from "@/modules/ai-assistant/use-assistant-voice";
 import {
@@ -316,6 +317,7 @@ export function AiAssistantWidget() {
         links: res.links,
         actions: res.actions?.length ? res.actions : undefined,
         suggestions: res.suggestions?.length ? res.suggestions : undefined,
+        charts: res.charts?.length ? res.charts : undefined,
         logId: res.logId ?? undefined,
       });
     } catch (err: unknown) {
@@ -577,6 +579,12 @@ export function AiAssistantWidget() {
                       onNavigate={isMobile ? closeChat : undefined}
                     />
                   )}
+                  {m.id !== reveal?.id &&
+                    m.charts?.map((c, ci) => (
+                      <div key={ci} className="mt-2">
+                        <AssistantChartView chart={c} />
+                      </div>
+                    ))}
                   {m.actions?.map((a) => (
                     <AssistantActionCard
                       key={a.token}

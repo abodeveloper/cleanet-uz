@@ -1,6 +1,12 @@
 import { resolveToolRange, type ToolRange } from './assistant-period';
 import { formatWorkerStats } from './assistant-work-format';
 import { formatVehicleDay } from './assistant-vehicle-day';
+import {
+  servicesChart,
+  staffChart,
+  trendChart,
+  type AssistantChart,
+} from './assistant-charts';
 import { shortStamp } from './assistant-explore-tools.service';
 import {
   AssistantExploreToolsService,
@@ -200,6 +206,7 @@ export class AssistantDataToolsService {
           summary: payload.summary,
           links: payload.links,
           suggest: payload.suggest,
+          chart: payload.chart,
           drivers: payload.drivers,
         });
       } catch (err) {
@@ -270,7 +277,7 @@ export class AssistantDataToolsService {
   private async kpiTrend(
     user: AuthUser,
     params?: AssistantToolParams,
-  ): Promise<string> {
+  ): Promise<{ summary: string; chart?: AssistantChart }> {
     if (!user.companyId) throw new Error('Korxona konteksti yo‘q');
     const range = resolveDateRange(
       this.resolveRange('kpi_trend', params).query,
@@ -285,13 +292,16 @@ export class AssistantDataToolsService {
       this.businessStats.range(user.companyId, from, to > today ? today : to),
       this.businessStats.range(user.companyId, prevFrom, prevTo),
     ]);
-    return formatKpiTrend(
-      summarizePeriod(cur),
-      summarizePeriod(prev),
-      { from, to },
-      { from: prevFrom, to: prevTo },
-      this.seesMoney(user),
-    );
+    return {
+      summary: formatKpiTrend(
+        summarizePeriod(cur),
+        summarizePeriod(prev),
+        { from, to },
+        { from: prevFrom, to: prevTo },
+        this.seesMoney(user),
+      ),
+      chart: trendChart(cur, this.seesMoney(user)) ?? undefined,
+    };
   }
 
   /** Oxirgi 7 tugagan kun — har biri haftaning o'sha kuni bilan. */
@@ -340,6 +350,7 @@ export class AssistantDataToolsService {
     links?: AssistantNavLink[];
     suggest?: AssistantDataToolName[];
     drivers?: Array<{ id: string; name: string }>;
+    chart?: AssistantChart;
   }> {
     if (isExploreTool(call.name)) return this.explore.run(user, call);
     switch (call.name) {
@@ -541,7 +552,7 @@ export class AssistantDataToolsService {
         };
       }
       case 'kpi_trend':
-        return { summary: await this.kpiTrend(user, call.params) };
+        return this.kpiTrend(user, call.params);
       case 'forecast': {
         if (!user.companyId) throw new Error('Korxona konteksti yo‘q');
         return {
@@ -567,22 +578,23 @@ export class AssistantDataToolsService {
         return this.insightPayload(await this.insights.lapsedCustomers());
       case 'staff_performance': {
         const range = this.resolveRange(call.name, call.params);
+        const workforce = await this.reports.getWorkforce({ ...range.query });
         return {
           summary: this.summarizeStaff(
-            await this.reports.getWorkforce({ ...range.query }),
+            workforce,
             range.label,
             // Ish haqi — faqat rahbarga (menejerda ish haqi sahifasi yo‘q).
             user.role === UserRole.COMPANY_ADMIN,
           ),
+          chart: staffChart(workforce.rows) ?? undefined,
         };
       }
       case 'services_report': {
         const range = this.resolveRange(call.name, call.params);
+        const services = await this.reports.getServicesReport({ ...range.query });
         return {
-          summary: this.summarizeServices(
-            await this.reports.getServicesReport({ ...range.query }),
-            range.label,
-          ),
+          summary: this.summarizeServices(services, range.label),
+          chart: servicesChart(services.rows) ?? undefined,
         };
       }
       case 'pnl_report': {

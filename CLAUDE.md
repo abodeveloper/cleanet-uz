@@ -484,6 +484,16 @@ hodisa tezligi m/s → km/soat). `finance_income_period` JAMI kirimni
 `ReportsService.getIncomeTotals` dan oladi (ro'yxat bilan bir filtr —
 `incomeQb`), usul bo'yicha va tasdiq kutayotgani alohida, `paymentMethod`
 filtri bilan: ilgari faqat birinchi 8 ta yozuv yig'indisi berilardi.
+**Javob ko'rinishi (C bosqichi).** Bir xil maydonli 3+ qator — model
+markdown JADVAL yozadi (promptda ≤ 6 ustun, ≤ 30 qator); ekranda haqiqiy
+jadval va «Excel'ga yuklab olish» (`modules/ai-assistant/answer-table.ts`,
+mavjud `downloadExcelTable`). GRAFIK modeldan EMAS — tool natijasidan
+(`tools/assistant-charts.ts`: `kpi_trend` kunlik — rahbarga tushum,
+menejerga buyurtmalar; `services_report`, `staff_performance` — yotiq
+ustunlar), javobda `charts` (≤ 2), UI `AssistantChartView`. `orders_search`
+havolasi sahifani AYNAN shu filtr bilan ochadi (`ordersListLink` —
+`OrdersPage` URL kalitlari), filtrli havola bo'lsa o'sha sahifaning umumiy
+havolasi chiqmaydi (`collectAssistantLinks`).
 **Eval — `npm run ai:eval`** (`backend/scripts/ai-eval.mjs`, savollar
 `ai-eval-questions.json`): real savol → kutilgan tool (`anyTools` / `allTools`
 / `noTools`), oxirida foiz. HAQIQIY model chaqiruvi (pul, kvota) — `npm test`

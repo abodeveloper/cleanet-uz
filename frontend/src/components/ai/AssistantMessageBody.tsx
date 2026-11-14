@@ -1,12 +1,87 @@
 import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, Download } from 'lucide-react';
 import { resources, useTranslation } from '@/i18n';
 import { getAssistantNavPages } from '@/modules/ai-assistant/nav-pages';
 import { getNestedValue } from '@/i18n/utils';
 import { canAccessRoute } from '@/lib/role-access';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth-store';
+import {
+  readTable,
+  tableExportRows,
+  type AnswerTable,
+} from '@/modules/ai-assistant/answer-table';
+import { downloadExcelTable } from '@/lib/csv-export';
+
+/**
+ * Javobdagi jadval: ixcham, eni sig'masa gorizontal suriladi; ostida
+ * «Excel» — shu jadvalni yuklab olish.
+ */
+function AnswerTableView({
+  table,
+  render,
+  exportLabel,
+  exportTitle,
+}: {
+  table: AnswerTable;
+  render: (text: string) => ReactNode;
+  exportLabel: string;
+  exportTitle: string;
+}) {
+  const download = () => {
+    const { headers, rows } = tableExportRows(table);
+    const day = new Date().toISOString().slice(0, 10);
+    downloadExcelTable({
+      filename: `ai-javob-${day}`,
+      title: exportTitle,
+      subtitle: day,
+      headers,
+      rows,
+    });
+  };
+  return (
+    <div className="space-y-1">
+      <div className="overflow-x-auto rounded-lg border border-border/70">
+        <table className="w-full border-collapse text-[12px]">
+          <thead className="bg-muted/50">
+            <tr>
+              {table.header.map((h, j) => (
+                <th
+                  key={j}
+                  className="whitespace-nowrap px-2 py-1.5 text-left font-semibold text-muted-foreground"
+                >
+                  {render(h)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {table.rows.map((row, r) => (
+              <tr key={r} className="border-t border-border/60">
+                {row.map((cell, j) => (
+                  <td key={j} className="px-2 py-1.5 align-top">
+                    {render(cell)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {table.rows.length > 0 && (
+        <button
+          type="button"
+          onClick={download}
+          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          <Download className="size-3" />
+          {exportLabel}
+        </button>
+      )}
+    </div>
+  );
+}
 
 export type AssistantNavLink = {
   href: string;
@@ -216,7 +291,8 @@ type MessageBlock =
   | { type: 'p'; text: string }
   | { type: 'h'; text: string }
   | { type: 'ul'; items: string[] }
-  | { type: 'ol'; items: string[] };
+  | { type: 'ol'; items: string[] }
+  | { type: 'table'; table: AnswerTable };
 
 function parseBlocks(raw: string): MessageBlock[] {
   const lines = raw
@@ -247,7 +323,15 @@ function parseBlocks(raw: string): MessageBlock[] {
     list = null;
   };
 
-  for (const line of lines) {
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    const read = readTable(lines, i);
+    if (read) {
+      flushList();
+      blocks.push({ type: 'table', table: read.table });
+      i = read.end - 1;
+      continue;
+    }
     const ul = line.match(/^\s*[-•*]\s+(.+)$/);
     const ol = line.match(/^\s*\d+[.)]\s+(.+)$/);
     if (ul) {
@@ -407,6 +491,17 @@ export function AssistantMessageBody({ text, links = [], onNavigate }: Props) {
           }
           if (block.type === 'p') {
             return <p key={i}>{renderInline(block.text, inlineCtx)}</p>;
+          }
+          if (block.type === 'table') {
+            return (
+              <AnswerTableView
+                key={i}
+                table={block.table}
+                render={(text) => renderInline(text, inlineCtx)}
+                exportLabel={t('assistant.table.excel')}
+                exportTitle={t('assistant.table.exportTitle')}
+              />
+            );
           }
           const List = block.type === 'ol' ? 'ol' : 'ul';
           return (
