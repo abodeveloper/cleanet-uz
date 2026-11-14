@@ -463,6 +463,11 @@ ko'rinmaydi (`visibleAnswer`), ekranda faqat OXIRGI javob ostida tugma.
 👍/👎 — `POST /ai/assistant/feedback` (faqat o'z jurnal yozuvi, `logId`),
 `ai_assistant_logs.feedback|feedback_note|feedback_at` (migratsiya
 `1793310000000`). UI: `AssistantMessageFooter`.
+**Eval — `npm run ai:eval`** (`backend/scripts/ai-eval.mjs`, savollar
+`ai-eval-questions.json`): real savol → kutilgan tool (`anyTools` / `allTools`
+/ `noTools`), oxirida foiz. HAQIQIY model chaqiruvi (pul, kvota) — `npm test`
+ga kirmaydi; prompt, tool tavsifi yoki model o'zgarsa ishga tushirib foizni
+solishtiring. Kvota/kalit xatosi hisobga olinmaydi.
 **Chuqurlashtirish tsikli — topilmadan SABABGA** (`AiAssistantService.drillDown`,
 `AssistantToolPlannerService.followUp`). Tahlil yoki «nega?» savolida
 natijadan keyin ko'pi bilan 2 qadam (25 s byudjet ichida) yana tool
