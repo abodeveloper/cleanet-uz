@@ -40,6 +40,10 @@
     { "q": "Hozir yuvishda turgan buyurtmalar qaysilar?", "anyTools": ["orders_search", "pending_orders"] },
     { "q": "Sardor Rahimov qachon va qancha buyurtma bergan?", "anyTools": ["customer_history"] },
     { "q": "#2 buyurtmani kim qabul qilgan va qachon?", "anyTools": ["order_timeline"] },
-    { "q": "#9 nega kechikyapti, kimda turibdi?", "anyTools": ["order_timeline", "order_lookup"] }
+    { "q": "#9 nega kechikyapti, kimda turibdi?", "anyTools": ["order_timeline", "order_lookup"] },
+    { "q": "Bizda tezkor buyurtma necha kunda tayyor bo'ladi?", "anyTools": ["company_settings"] },
+    { "q": "Sexga qabulni kim qila oladi?", "anyTools": ["company_settings"] },
+    { "q": "Umid Qodirov bu oy qancha ishladi?", "anyTools": ["staff_detail"] },
+    { "q": "Umidga qancha maosh qarzmiz?", "anyTools": ["staff_detail", "payroll_balances"] }
   ]
 }

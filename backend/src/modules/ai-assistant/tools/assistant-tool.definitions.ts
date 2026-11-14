@@ -471,6 +471,28 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
       UserRole.CASHIER,
     ],
   },
+  {
+    name: 'company_settings',
+    description:
+      'KORXONANING O‘Z sozlamalari: kim qaysi amalni qila oladi (sexga qabul, ombor, shoshilinch, chiqim tasdiqlash …), ' +
+      'tayyor bo‘lish muddatlari (standart/tezkor necha kun), quritish soati, joy maydonlari (majburiy/ixtiyoriy), ' +
+      'sexning ish kunlari va bayramlar, haydovchilarga taqsimlash usuli, yoqilgan modullar (davomat, QR yorliq, shartnoma). ' +
+      '«Bizda …mi?», «kim qila oladi», «necha kunda tayyor bo‘ladi» savollariga — umumiy qo‘llanmadan ustun.',
+    allowedRoles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+      UserRole.CASHIER,
+    ],
+  },
+  {
+    name: 'staff_detail',
+    description:
+      'BITTA xodim: bajargan ishi, faol kunlari, qayta yuvish foizi, reyslar, o‘z vaqtida yetkazish; rahbarga — ish haqi ' +
+      'va qoldig‘i. params.staffSearch — ism; period yoki dateFrom/dateTo (odatiy — shu oy). ' +
+      '«Umid bu oy qancha ishladi», «Bekzodning natijasi», «Umidga qancha qarzmiz» savollariga.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+  },
 ];
 
 export function toolsForRole(role: UserRole): AssistantToolDefinition[] {

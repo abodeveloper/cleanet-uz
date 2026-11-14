@@ -470,7 +470,12 @@ ro'yxatining `findAll` i — bosqich, holat, tur, shoshilinch, muddat, qidiruv,
 yaratilgan davr; ochiq ro'yxat ish tartibida, bekor qilinganda qoldiq
 aytilmaydi), `customer_history` (karta, qarz, baho, oxirgi 10 buyurtma; bir
 nechta mijoz topilsa — aniqlashtirish so'raladi), `order_timeline` (buyurtma
-jurnali: kim, qachon, nima, sabab; vaqt Toshkent). Ofis rollari.
+jurnali: kim, qachon, nima, sabab; vaqt Toshkent), `company_settings`
+(KORXONANING o'z qoidalari — amal huquqlari, muddatlar, joy maydonlari, ish
+kunlari, taqsimlash, modullar; `tools/assistant-company-settings.ts`, amal
+nomlari `Record` — yangi amal qo'shilsa kompilyator so'raydi), `staff_detail`
+(bitta xodim, `formatWorkerStats` — «mening ishim» bilan bitta matn; ish haqi
+va qoldiq faqat rahbarga). Ofis rollari (`staff_detail` — rahbar, menejer).
 **Eval — `npm run ai:eval`** (`backend/scripts/ai-eval.mjs`, savollar
 `ai-eval-questions.json`): real savol → kutilgan tool (`anyTools` / `allTools`
 / `noTools`), oxirida foiz. HAQIQIY model chaqiruvi (pul, kvota) — `npm test`

@@ -1,4 +1,5 @@
 import { resolveToolRange, type ToolRange } from './assistant-period';
+import { formatWorkerStats } from './assistant-work-format';
 import {
   AssistantExploreToolsService,
   isExploreTool,
@@ -371,7 +372,7 @@ export class AssistantDataToolsService {
         const range = this.resolveRange(call.name, call.params);
         const workerId = user.userId || user.sub;
         return {
-          summary: this.summarizeMyWork(
+          summary: formatWorkerStats(
             await this.reports.getWorkforceDetail(workerId, { ...range.query }),
             range.label,
           ),
@@ -944,33 +945,6 @@ export class AssistantDataToolsService {
     ]
       .filter(Boolean)
       .join('\n');
-  }
-
-  private summarizeMyWork(
-    w: Awaited<ReturnType<ReportsService['getWorkforceDetail']>>,
-    period: string,
-  ) {
-    const lines = [
-      `Mening ish statistikam (davr: ${period}):`,
-      `- Bajarilgan ish (KPI): ${w.workCount}`,
-      `- Faol kunlar: ${w.activeDays}`,
-      `- Kuniga o‘rtacha: ${w.avgPerDay}`,
-      `- Hisoblangan haq: ${w.earned} so‘m`,
-      `- Rewash foizi: ${w.rewashRate}% (${w.returnedCount} qaytarilgan)`,
-    ];
-
-    if (w.pickupCount > 0 || w.deliveryCount > 0) {
-      lines.push(
-        `- Reyslar: olib kelish ${w.pickupCount}, yetkazish ${w.deliveryCount}`,
-      );
-    }
-
-    const score = w.scorecard as { onTimeRate?: string | null } | undefined;
-    if (score?.onTimeRate != null) {
-      lines.push(`- O‘z vaqtida yetkazish: ${score.onTimeRate}%`);
-    }
-
-    return lines.join('\n');
   }
 
   private summarizeTasks(data: Record<string, unknown>) {

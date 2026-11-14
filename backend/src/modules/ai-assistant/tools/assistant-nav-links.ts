@@ -283,6 +283,8 @@ const TOOL_PAGES: Partial<Record<AssistantDataToolName, string[]>> = {
   orders_search: ['/orders'],
   order_timeline: ['/orders'],
   customer_history: ['/customers'],
+  staff_detail: ['/users'],
+  company_settings: ['/settings'],
   debtors_summary: ['/debtors'],
   debtors_top: ['/debtors'],
   customer_debt_search: ['/debtors', '/customers'],

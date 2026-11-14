@@ -64,10 +64,23 @@ describe('AssistantDataToolsService', () => {
   const businessStats = { range: jest.fn() };
   const businessForecast = { forecast: jest.fn() };
   const activity = { findByOrderId: jest.fn() };
+  const permissions = { resolveAll: jest.fn() };
+  const timings = { resolveAll: jest.fn() };
+  const fieldRules = { resolveAll: jest.fn() };
+  const payroll2 = { getAccounts: jest.fn() };
+  const companyRepo = { findOne: jest.fn() };
+  const userRepo = { createQueryBuilder: jest.fn() };
   const explore = new AssistantExploreToolsService(
     orderQuery as never,
     customers as never,
     activity as never,
+    permissions as never,
+    timings as never,
+    fieldRules as never,
+    reports as never,
+    payroll2 as never,
+    companyRepo as never,
+    userRepo as never,
   );
 
   const service = new AssistantDataToolsService(

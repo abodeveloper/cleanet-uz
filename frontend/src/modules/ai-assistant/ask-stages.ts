@@ -75,6 +75,7 @@ const TOOL_AREA: Record<string, DataArea> = {
   payroll_balances: 'money',
 
   staff_performance: 'staff',
+  staff_detail: 'staff',
   attendance_today: 'staff',
   my_work_stats: 'staff',
   incentives_progress: 'staff',

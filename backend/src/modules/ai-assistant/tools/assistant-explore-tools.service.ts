@@ -1,5 +1,22 @@
 import { Injectable } from '@nestjs/common';
-import { OrderLifecycleStatus, OrderType } from '../../../common/enums';
+import { InjectRepository } from '@nestjs/typeorm';
+import type { Repository } from 'typeorm';
+import { CompanyFieldRulesService } from '../../../common/services/company-field-rules.service';
+import { CompanyPermissionsService } from '../../../common/services/company-permissions.service';
+import { CompanyTimingsService } from '../../../common/services/company-timings.service';
+import { resolveDispatchRules } from '../../../common/settings/dispatch-rules';
+import { workCalendarOf } from '../../../common/settings/work-calendar';
+import { Company } from '../../../entities/company.entity';
+import { User } from '../../../entities/user.entity';
+import { PayrollService } from '../../payroll/payroll.service';
+import { ReportsService } from '../../reports/reports.service';
+import { formatCompanySettings } from './assistant-company-settings';
+import { formatWorkerStats } from './assistant-work-format';
+import {
+  OrderLifecycleStatus,
+  OrderType,
+  UserRole,
+} from '../../../common/enums';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
 import { OrderActivityLogService } from '../../../common/services/order-activity-log.service';
 import { BUSINESS_UTC_OFFSET_MINUTES } from '../../../common/utils/date-range.util';
@@ -23,6 +40,8 @@ export const EXPLORE_TOOL_NAMES = [
   'orders_search',
   'customer_history',
   'order_timeline',
+  'company_settings',
+  'staff_detail',
 ] as const satisfies readonly AssistantDataToolName[];
 export type ExploreToolName = (typeof EXPLORE_TOOL_NAMES)[number];
 
@@ -74,7 +93,116 @@ export class AssistantExploreToolsService {
     private readonly orderQuery: OrderQueryService,
     private readonly customers: CustomersService,
     private readonly activity: OrderActivityLogService,
+    private readonly permissions: CompanyPermissionsService,
+    private readonly timings: CompanyTimingsService,
+    private readonly fieldRules: CompanyFieldRulesService,
+    private readonly reports: ReportsService,
+    private readonly payroll: PayrollService,
+    @InjectRepository(Company)
+    private readonly companyRepo: Repository<Company>,
+    @InjectRepository(User)
+    private readonly userRepo: Repository<User>,
   ) {}
+
+  /** Korxonaning O'Z qoidalari — umumiy qo'llanmadan ustun. */
+  private async companySettings(user: AuthUser): Promise<ToolPayload> {
+    const companyId = user.companyId;
+    if (!companyId) throw new Error('Korxona konteksti yo‘q');
+    const [actions, timings, fields, company] = await Promise.all([
+      this.permissions.resolveAll(companyId),
+      this.timings.resolveAll(companyId),
+      this.fieldRules.resolveAll(companyId),
+      this.companyRepo.findOne({ where: { id: companyId } }),
+    ]);
+    if (!company) throw new Error('Korxona topilmadi');
+    const calendar = workCalendarOf(company.attendanceRules);
+    const dispatch = resolveDispatchRules(company.dispatchRules);
+    return {
+      summary: formatCompanySettings({
+        actions,
+        timings,
+        fields,
+        workDays: calendar?.workDays ?? null,
+        holidays: calendar?.holidays ?? [],
+        dispatch,
+        flags: {
+          autoPromise: company.autoPromiseEnabled,
+          attendance: company.attendanceEnabled,
+          itemLabels: company.itemLabelsEnabled,
+          pickupContract: company.pickupContractRequired,
+          internalRules: company.internalRulesEnabled,
+          qualityCall: company.qualityCallEnabled,
+        },
+      }),
+    };
+  }
+
+  /**
+   * Bitta xodim: ish statistikasi («Ish statistikasi» sahifasi bilan bir
+   * manba) va — faqat rahbarga — ish haqi qoldig'i. Bir nechta odam
+   * topilsa — aniqlashtirish so'raladi.
+   */
+  private async staffDetail(
+    user: AuthUser,
+    call: AssistantToolCall,
+  ): Promise<ToolPayload> {
+    const search = call.params?.staffSearch?.trim();
+    if (!search || search.length < 2) {
+      throw new Error('staffSearch kamida 2 belgi bo‘lishi kerak');
+    }
+    const people = await this.userRepo
+      .createQueryBuilder('u')
+      .where('u.companyId = :companyId', { companyId: user.companyId })
+      .andWhere('u.isActive = true')
+      .andWhere('u.role != :owner', { owner: UserRole.COMPANY_ADMIN })
+      .andWhere('u.fullName ILIKE :q', {
+        q: `%${search.replace(/[%_\\]/g, '')}%`,
+      })
+      .orderBy('u.fullName', 'ASC')
+      .take(5)
+      .getMany();
+    if (people.length === 0) {
+      return { summary: `«${clean(search, 30)}» ismli faol xodim topilmadi.` };
+    }
+    if (people.length > 1) {
+      return {
+        summary: `«${clean(search, 30)}» bo‘yicha ${people.length} ta xodim: ${people
+          .map(
+            (p) =>
+              `${clean(p.fullName, 30)} (${ROLE_LABELS[p.role] ?? p.role})`,
+          )
+          .join(', ')}. Qaysi biri ekanini aniqlashtiring.`,
+      };
+    }
+    const person = people[0];
+    const range = resolveToolRange(call.params, DateRangePeriod.THIS_MONTH);
+    const isOwner = user.role === UserRole.COMPANY_ADMIN;
+    const detail = await this.reports.getWorkforceDetail(person.id, {
+      ...range.query,
+    });
+    const lines = [
+      formatWorkerStats(detail, range.label, {
+        title: `${ROLE_LABELS[person.role] ?? person.role} ${clean(person.fullName, 40)} ish statistikasi`,
+        // Ish haqi — faqat rahbarga (menejerda «Ish haqi» bo'limi yo'q).
+        showPay: isOwner,
+      }),
+    ];
+    if (isOwner) {
+      const accounts = await this.payroll.getAccounts(undefined, {
+        withPeriod: false,
+      });
+      const acc = (
+        accounts.rows as Array<{ workerId?: string; balance?: string | number }>
+      ).find((a) => a.workerId === person.id);
+      if (acc) {
+        const bal = Number(acc.balance ?? 0);
+        lines.push(
+          `- Ish haqi qoldig‘i: ${bal >= 0 ? `${money(bal)} to‘lanishi kerak` : `${money(-bal)} ortiqcha olgan`}`,
+        );
+      }
+    }
+    return { summary: lines.join('\n') };
+  }
 
   run(user: AuthUser, call: AssistantToolCall): Promise<ToolPayload> {
     switch (call.name as ExploreToolName) {
@@ -84,6 +212,10 @@ export class AssistantExploreToolsService {
         return this.customerHistory(call);
       case 'order_timeline':
         return this.orderTimeline(user, call);
+      case 'company_settings':
+        return this.companySettings(user);
+      case 'staff_detail':
+        return this.staffDetail(user, call);
     }
   }
 

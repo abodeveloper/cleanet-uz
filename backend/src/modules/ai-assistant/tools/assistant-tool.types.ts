@@ -57,7 +57,9 @@ export type AssistantDataToolName =
   | 'my_staff_cash'
   | 'orders_search'
   | 'customer_history'
-  | 'order_timeline';
+  | 'order_timeline'
+  | 'company_settings'
+  | 'staff_detail';
 
 export type AssistantToolParams = {
   period?: DateRangePeriod;
@@ -91,6 +93,8 @@ export type AssistantToolParams = {
   orderType?: OrderType;
   /** Faqat shoshilinch. */
   urgentOnly?: boolean;
+  /** Xodim ismi (qidiruv). */
+  staffSearch?: string;
   /** Muddat: o'tgan yoki bugun. */
   deadline?: 'overdue' | 'today';
 };

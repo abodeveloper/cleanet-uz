@@ -65,6 +65,10 @@ const PARAM_SCHEMAS: Record<ParamKey, Record<string, unknown>> = {
     enum: ['overdue', 'today'],
     description: 'overdue — muddati o‘tgan, today — muddati bugun.',
   },
+  staffSearch: {
+    type: 'string',
+    description: 'Xodim ismi yoki familiyasi (kamida 2 belgi).',
+  },
   orderRef: {
     type: 'string',
     description: 'Buyurtma raqami, masalan "452" yoki "#452".',
@@ -136,6 +140,7 @@ const TOOL_PARAMS: Partial<Record<AssistantDataToolName, ParamKey[]>> = {
   ],
   customer_history: ['customerSearch'],
   order_timeline: ['orderRef'],
+  staff_detail: ['staffSearch', 'period', 'dateFrom', 'dateTo'],
 };
 
 /** Bularsiz tool ishlamaydi. */
@@ -146,6 +151,7 @@ const REQUIRED: Partial<Record<AssistantDataToolName, ParamKey[]>> = {
   customer_lookup: ['customerSearch'],
   customer_history: ['customerSearch'],
   order_timeline: ['orderRef'],
+  staff_detail: ['staffSearch'],
 };
 
 export function toolParamKeys(

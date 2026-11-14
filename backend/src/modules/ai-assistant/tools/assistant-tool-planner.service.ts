@@ -500,6 +500,9 @@ ${message.trim()}
       params.deadline = deadline;
     }
 
+    const staff = this.asText(row.staffSearch);
+    if (staff.length >= 2) params.staffSearch = staff.slice(0, 64);
+
     const workDate = this.asText(row.workDate);
     if (/^\d{4}-\d{2}-\d{2}$/.test(workDate)) {
       params.workDate = workDate;
