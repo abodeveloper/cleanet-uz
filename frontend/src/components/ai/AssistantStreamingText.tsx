@@ -9,6 +9,7 @@ import {
   closeOpenMarkdown,
   revealStep,
 } from '@/modules/ai-assistant/smooth-text';
+import { hidePartialTable } from '@/modules/ai-assistant/answer-format';
 import { AssistantMessageBody, type AssistantNavLink } from './AssistantMessageBody';
 
 type Props = {
@@ -86,7 +87,7 @@ export function AssistantStreamingText({
   return (
     <div className="assistant-typing">
       <AssistantMessageBody
-        text={closeOpenMarkdown(text.slice(0, effective))}
+        text={closeOpenMarkdown(hidePartialTable(text.slice(0, effective)))}
         onNavigate={onNavigate}
       />
     </div>

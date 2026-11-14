@@ -92,7 +92,7 @@ export function AssistantActionCard({
   return (
     <div
       className={cn(
-        'mt-2 rounded-xl border p-3',
+        'rounded-xl border p-3',
         // Kutayotgan karta ajralib tursin (bosish kerak), hal bo'lgani — sokin.
         state === 'pending' && !expired
           ? 'border-primary/50 bg-primary/5'
@@ -107,8 +107,16 @@ export function AssistantActionCard({
         </span>
         <div className="min-w-0 flex-1">
           <div className="font-medium text-foreground">{title}</div>
-          {lines.map((line) => (
-            <div key={line} className="text-xs text-muted-foreground">
+          {/* Birinchi qator — asosiy fakt (qachon, sabab, matn), qolgani izoh. */}
+          {lines.map((line, i) => (
+            <div
+              key={line}
+              className={cn(
+                i === 0
+                  ? 'mt-0.5 text-xs text-foreground/85'
+                  : 'text-[11px] text-muted-foreground',
+              )}
+            >
               {line}
             </div>
           ))}

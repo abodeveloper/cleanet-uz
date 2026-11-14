@@ -13679,7 +13679,7 @@ export const en: TranslationSchema = {
       eyebrow: 'Staff helper',
       title: 'What the AI assistant can do',
       lead:
-        'This is a staff helper, not a generic FAQ: it explains the screen, reads live data within your permissions, and can suggest actions (you confirm before anything runs). Voice questions are supported.',
+        'A staff helper: it explains the screen, reads live figures within your permissions, analyses the business, suggests actions and keeps watch on what you ask. Every action runs only after you confirm. Voice questions are supported.',
       askCta: 'To input',
       examplesTitle: 'Pick a question',
       examplesHint:
@@ -13687,13 +13687,25 @@ export const en: TranslationSchema = {
       limitsTitle: 'Limits',
       limits: {
         noActions:
-          'It never changes data by itself. If it suggests an action, you tap «Do it».',
+          'It never changes data by itself: it suggests an action, you tap «Do it». There are no money actions.',
         phoneMasked:
           'Phone lookup is allowed (admin/cashier/operator). The full number is not shown in the answer, only ***4567.',
         numbersFromErp:
           'Figures come from the system. The AI does not invent amounts or counts.',
       },
       capabilities: {
+        analysis: {
+          title: 'Analysis and forecast',
+          body: 'Where the weak spots are, why something dropped, what to expect next week — the same figures as the «Insights» page, with tables and charts.',
+        },
+        actions: {
+          title: 'Actions — with confirmation',
+          body: 'Mark urgent, schedule a call, assign a driver, add a note, set a reminder, message a colleague. A card appears — you tap «Do it».',
+        },
+        watch: {
+          title: 'Watches',
+          body: 'If an order\'s status changes or gets stuck, or today\'s revenue or orders cross a threshold — only you are notified.',
+        },
         explain: {
           title: 'How the system works',
           body: 'What this page is for, what a status means, which buttons your role can use.',
@@ -13708,6 +13720,9 @@ export const en: TranslationSchema = {
         },
       },
       groups: {
+        analysis: 'Analysis',
+        actions: 'Actions',
+        watch: 'Watches',
         guide: 'Page and role',
         floor: 'Workshop and delivery',
         money: 'Cash and debt',
@@ -13716,6 +13731,34 @@ export const en: TranslationSchema = {
         reports: 'Reports',
       },
       examples: {
+        analysisWeak: {
+          ask: 'Where are the weak spots in my business?',
+          hint: 'Workshop, customers, staff and money — each problem with its cause.',
+        },
+        forecast: {
+          ask: 'How many orders should we expect next week?',
+          hint: 'A forecast from past weeks — with a range.',
+        },
+        actionUrgent: {
+          ask: 'Mark #___ urgent — the customer leaves tomorrow',
+          hint: 'Replace ___ with the order number; a confirmation card appears.',
+        },
+        actionRemind: {
+          ask: 'Remind me at 15:00 to call ___',
+          hint: 'The reminder comes only to you.',
+        },
+        actionMessage: {
+          ask: 'Send ___ a message: please come in early today',
+          hint: 'Replace ___ with the colleague\'s name; it goes to their app.',
+        },
+        watchOrder: {
+          ask: 'Let me know if #___ changes status',
+          hint: 'Replace ___ with the order number; watched for up to 7 days.',
+        },
+        watchMetric: {
+          ask: 'Tell me at 18:00 if today\'s new orders are below 20',
+          hint: 'Owners can also watch revenue and expenses; say «every day» for 30 days.',
+        },
         pageHow: {
           ask: 'What is done on this page and which buttons are mine?',
           hint: 'Purpose of the current screen and steps for your role.',

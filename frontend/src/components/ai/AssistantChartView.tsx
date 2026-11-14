@@ -49,7 +49,9 @@ export function AssistantChartView({ chart }: { chart: AssistantChart }) {
                 tickLine={false}
                 axisLine={false}
                 width={58}
-                tickFormatter={(v: number) => formatCompactNumber(v)}
+                // Bo'linmaydigan bo'shliq: «600 ming» tor o'qda ikki qatorga
+                // bo'linib, keyingi yozuvga yopishardi.
+                tickFormatter={(v: number) => formatCompactNumber(v).replace(/ /g, '\u00a0')}
               />
               {tooltip}
               <Area

@@ -1,7 +1,10 @@
 import { useMemo, useState } from 'react';
 import {
+  BellRing,
   BookOpen,
   Bot,
+  ChartLine,
+  CircleCheck,
   Database,
   EyeOff,
   Lock,
@@ -52,6 +55,18 @@ const CAPABILITY_META: Record<
   lookup: {
     icon: Search,
     tint: 'bg-amber-400/20 text-amber-100',
+  },
+  analysis: {
+    icon: ChartLine,
+    tint: 'bg-violet-400/20 text-violet-100',
+  },
+  actions: {
+    icon: CircleCheck,
+    tint: 'bg-emerald-400/20 text-emerald-100',
+  },
+  watch: {
+    icon: BellRing,
+    tint: 'bg-rose-400/20 text-rose-100',
   },
 };
 

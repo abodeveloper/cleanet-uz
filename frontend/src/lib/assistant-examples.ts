@@ -15,7 +15,14 @@ export type AssistantExampleId =
   | 'myQueue'
   | 'myMonth'
   | 'monthOverview'
-  | 'customerQuality';
+  | 'customerQuality'
+  | 'analysisWeak'
+  | 'forecast'
+  | 'actionUrgent'
+  | 'actionRemind'
+  | 'actionMessage'
+  | 'watchOrder'
+  | 'watchMetric';
 
 export type AssistantExampleGroupId =
   | 'guide'
@@ -23,9 +30,18 @@ export type AssistantExampleGroupId =
   | 'money'
   | 'lookup'
   | 'myWork'
-  | 'reports';
+  | 'reports'
+  | 'analysis'
+  | 'actions'
+  | 'watch';
 
-export type AssistantCapabilityId = 'explain' | 'live' | 'lookup';
+export type AssistantCapabilityId =
+  | 'explain'
+  | 'live'
+  | 'lookup'
+  | 'analysis'
+  | 'actions'
+  | 'watch';
 
 export type AssistantExample = {
   id: AssistantExampleId;
@@ -48,6 +64,13 @@ const ALL_EXAMPLES: AssistantExample[] = [
   { id: 'myMonth', group: 'myWork' },
   { id: 'monthOverview', group: 'reports' },
   { id: 'customerQuality', group: 'reports' },
+  { id: 'analysisWeak', group: 'analysis' },
+  { id: 'forecast', group: 'analysis' },
+  { id: 'actionUrgent', group: 'actions' },
+  { id: 'actionRemind', group: 'actions' },
+  { id: 'actionMessage', group: 'actions' },
+  { id: 'watchOrder', group: 'watch' },
+  { id: 'watchMetric', group: 'watch' },
 ];
 
 const GROUP_ORDER: AssistantExampleGroupId[] = [
@@ -55,11 +78,33 @@ const GROUP_ORDER: AssistantExampleGroupId[] = [
   'floor',
   'money',
   'lookup',
+  'analysis',
+  'actions',
+  'watch',
   'myWork',
   'reports',
 ];
 
-const CAPABILITIES: AssistantCapabilityId[] = ['explain', 'live', 'lookup'];
+const CAPABILITIES: AssistantCapabilityId[] = [
+  'explain',
+  'live',
+  'lookup',
+  'analysis',
+  'actions',
+  'watch',
+];
+
+/**
+ * Amal va kuzatuv namunalari — backend `ASSISTANT_ACTION_ROLES` bilan bir xil
+ * rollar (aks holda namuna bosilganda «ruxsat yo‘q» chiqardi).
+ */
+const OFFICE_ACTION_ROLES: UserRole[] = [
+  'company_admin',
+  'manager',
+  'operator',
+  'cashier',
+];
+const ANALYSIS_ROLES: UserRole[] = ['company_admin', 'manager'];
 
 const FLOOR_ROLES: UserRole[] = ['company_admin', 'manager', 'operator', 'cashier'];
 const MONEY_ROLES: UserRole[] = ['company_admin', 'cashier'];
@@ -98,6 +143,10 @@ function groupsForRole(role: UserRole | undefined): Set<AssistantExampleGroupId>
   if (LOOKUP_ROLES.includes(role)) groups.add('lookup');
   if (MY_WORK_ROLES.includes(role)) groups.add('myWork');
   if (role === 'company_admin' || role === 'manager') groups.add('reports');
+  if (ANALYSIS_ROLES.includes(role)) groups.add('analysis');
+  // Shaxsiy eslatma — hamma xodimga; qolgan amallar — ofisga.
+  groups.add('actions');
+  if (OFFICE_ACTION_ROLES.includes(role)) groups.add('watch');
   return groups;
 }
 
@@ -107,6 +156,12 @@ function exampleAllowed(id: AssistantExampleId, role: UserRole | undefined): boo
   }
   if (id === 'orderWhere' || id === 'orderWhyLate') {
     return !!role && LOOKUP_ROLES.includes(role) && role !== 'super_admin';
+  }
+  if (id === 'actionUrgent' || id === 'actionMessage' || id === 'watchOrder') {
+    return !!role && OFFICE_ACTION_ROLES.includes(role);
+  }
+  if (id === 'watchMetric' || id === 'analysisWeak' || id === 'forecast') {
+    return !!role && ANALYSIS_ROLES.includes(role);
   }
   return true;
 }
@@ -131,9 +186,9 @@ export const PROMPT_FILL_TOKEN = '___';
 /** Bo‘sh chat uchun rolga mos savollar (soxta ID/telefon yo‘q). */
 export function getAssistantStarters(role: UserRole | undefined): AssistantExampleId[] {
   if (!role || role === 'super_admin') return ['pageHow', 'roleHow'];
-  if (role === 'company_admin') return ['todayFloor', 'topDebt', 'monthOverview'];
+  if (role === 'company_admin') return ['analysisWeak', 'todayFloor', 'topDebt'];
   if (role === 'cashier') return ['todayCash', 'pendingExpense', 'topDebt'];
-  if (role === 'manager') return ['todayFloor', 'lateDelivery', 'monthOverview'];
+  if (role === 'manager') return ['analysisWeak', 'todayFloor', 'lateDelivery'];
   if (role === 'operator') return ['todayFloor', 'lateDelivery', 'pageHow'];
   if (
     role === 'driver' ||

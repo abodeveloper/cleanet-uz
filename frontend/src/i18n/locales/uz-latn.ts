@@ -13753,7 +13753,7 @@ export const uzLatn = {
       eyebrow: 'Xodim yordamchisi',
       title: 'AI yordamchi nima qila oladi',
       lead:
-        'Bu chat tizim qo‘llanmasi emas, xodim yordamchisi: sahifani tushuntiradi, ruxsatingizdagi jonli ma’lumotni o‘qiydi va ba’zi amallarni taklif qiladi (bajarish — sizning tasdig‘ingiz bilan). Ovozli savol ham mumkin.',
+        'Xodim yordamchisi: sahifani tushuntiradi, ruxsatingizdagi jonli raqamlarni o‘qiydi, biznesni tahlil qiladi, amallarni taklif qiladi va siz so‘ragan narsani kuzatib turadi. Har amal — faqat sizning tasdig‘ingiz bilan. Ovozli savol ham mumkin.',
       askCta: 'Maydonga',
       examplesTitle: 'Savol tanlang',
       examplesHint:
@@ -13761,13 +13761,25 @@ export const uzLatn = {
       limitsTitle: 'Cheklovlar',
       limits: {
         noActions:
-          'O‘zi hech narsani o‘zgartirmaydi. Amal taklif qilsa — «Bajarish»ni siz bosasiz.',
+          'O‘zi hech narsani o‘zgartirmaydi: amalni taklif qiladi, «Bajarish»ni siz bosasiz. Pulga tegadigan amal yo‘q.',
         phoneMasked:
           'Telefon bo‘yicha qidirish mumkin (admin/kassir/operator). Javobda to‘liq raqam chiqmaydi, faqat ***4567.',
         numbersFromErp:
           'Raqamlar tizimdan keladi. AI o‘zi summa yoki son uydirmaydi.',
       },
       capabilities: {
+        analysis: {
+          title: 'Tahlil va prognoz',
+          body: 'Qayerda kamchilik bor, nega kamaydi, keyingi hafta nima kutiladi — raqamlar «Tahlil» sahifasi bilan bir xil, jadval va grafik bilan.',
+        },
+        actions: {
+          title: 'Amallar — tasdiq bilan',
+          body: 'Shoshilinch qilish, qo‘ng‘iroq rejalashtirish, haydovchi biriktirish, izoh, eslatma, xodimga xabar. Karta chiqadi — «Bajarish»ni siz bosasiz.',
+        },
+        watch: {
+          title: 'Kuzatuv',
+          body: 'Buyurtma holati o‘zgarsa yoki qotib qolsa, bugungi tushum yoki buyurtmalar chegaradan o‘tsa — xabar faqat sizga keladi.',
+        },
         explain: {
           title: 'Tizimni tushuntirish',
           body: 'Sahifa nima uchun, status nima degani, sizning rolingiz qaysi tugmalarni bosishi mumkin.',
@@ -13782,6 +13794,9 @@ export const uzLatn = {
         },
       },
       groups: {
+        analysis: 'Tahlil',
+        actions: 'Amallar',
+        watch: 'Kuzatuv',
         guide: 'Sahifa va rol',
         floor: 'Sex va yetkazish',
         money: 'Kassa va qarz',
@@ -13790,6 +13805,34 @@ export const uzLatn = {
         reports: 'Hisobot',
       },
       examples: {
+        analysisWeak: {
+          ask: 'Biznesimda qayerda kamchilik bor?',
+          hint: 'Sex, mijozlar, xodimlar va pul bo‘yicha muammolar — har biri sababi bilan.',
+        },
+        forecast: {
+          ask: 'Keyingi hafta nechta buyurtma kutiladi?',
+          hint: 'O‘tgan haftalar asosida taxmin — oraliq bilan.',
+        },
+        actionUrgent: {
+          ask: '#___ ni shoshilinch qil — mijoz ertaga ketadi',
+          hint: '___ o‘rniga buyurtma raqamini yozing; tasdiqlash kartasi chiqadi.',
+        },
+        actionRemind: {
+          ask: 'Soat 15:00 da ___ ga qo‘ng‘iroq qilishni eslat',
+          hint: 'Vaqti kelganda eslatma faqat sizga keladi.',
+        },
+        actionMessage: {
+          ask: '___ ga xabar yubor: bugun ertaroq keling',
+          hint: '___ o‘rniga xodim ismini yozing; xabar uning ilovasiga boradi.',
+        },
+        watchOrder: {
+          ask: '#___ holati o‘zgarsa xabar ber',
+          hint: '___ o‘rniga buyurtma raqamini yozing; 7 kungacha kuzatiladi.',
+        },
+        watchMetric: {
+          ask: 'Bugun yangi buyurtmalar 20 tadan kam bo‘lsa soat 18 da ayt',
+          hint: 'Rahbar tushum va chiqimni ham kuzata oladi; «har kuni» desangiz — 30 kun.',
+        },
         pageHow: {
           ask: 'Shu sahifada nima qilinadi va qaysi tugmalar menga tegishli?',
           hint: 'Joriy ekran vazifasi va rolga mos qadamlar.',

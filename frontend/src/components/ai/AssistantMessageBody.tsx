@@ -1,4 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
+import { keepNumbersTogether } from '@/modules/ai-assistant/answer-format';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, Download } from 'lucide-react';
 import { resources, useTranslation } from '@/i18n';
@@ -94,6 +95,13 @@ type Props = {
   links?: AssistantNavLink[];
   /** Ichki havolaga bosilganda (masalan mobilda chat yopish). */
   onNavigate?: () => void;
+  /**
+   * Matndan KEYIN, havolalardan OLDIN — grafik va amal kartasi. Tartib:
+   * matn → jadval → grafik → amal → «Ochish» havolalari.
+   */
+  children?: ReactNode;
+  /** Matndan keyingi qism (grafik, amal, havolalar) uchun — yumshoq paydo bo'lish. */
+  tailClassName?: string;
 };
 
 const HREF_NAV_KEY: Record<string, string> = {
@@ -358,7 +366,14 @@ function parseBlocks(raw: string): MessageBlock[] {
   return blocks;
 }
 
-export function AssistantMessageBody({ text, links = [], onNavigate }: Props) {
+export function AssistantMessageBody({
+  text: raw,
+  links = [],
+  onNavigate,
+  children,
+  tailClassName,
+}: Props) {
+  const text = useMemo(() => keepNumbersTogether(raw), [raw]);
   const { t } = useTranslation();
   const role = useAuthStore((s) => s.user?.role);
   const blocks = parseBlocks(text);
@@ -522,24 +537,29 @@ export function AssistantMessageBody({ text, links = [], onNavigate }: Props) {
         })}
       </div>
 
-      {visibleLinks.length > 0 && (
-        <div className="border-t border-border/60 pt-2">
-          <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-            {t('assistant.linksTitle')}
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {visibleLinks.map((link) => (
-              <Link
-                key={link.href}
-                to={link.href}
-                onClick={() => onNavigate?.()}
-                className="inline-flex max-w-full items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary transition hover:bg-primary hover:text-primary-foreground"
-              >
-                <span className="truncate">{linkLabel(link)}</span>
-                <ArrowUpRight className="size-3 shrink-0" />
-              </Link>
-            ))}
-          </div>
+      {(children || visibleLinks.length > 0) && (
+        <div className={cn('space-y-2.5', tailClassName)}>
+          {children}
+          {visibleLinks.length > 0 && (
+            <div className="border-t border-border/60 pt-2">
+              <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                {t('assistant.linksTitle')}
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {visibleLinks.map((link) => (
+                  <Link
+                    key={link.href}
+                    to={link.href}
+                    onClick={() => onNavigate?.()}
+                    className="inline-flex max-w-full items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary transition hover:bg-primary hover:text-primary-foreground"
+                  >
+                    <span className="truncate">{linkLabel(link)}</span>
+                    <ArrowUpRight className="size-3 shrink-0" />
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

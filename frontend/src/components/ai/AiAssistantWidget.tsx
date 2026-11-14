@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useLocation } from "react-router-dom";
 import {
   Bot,
@@ -129,6 +136,13 @@ export function AiAssistantWidget() {
   const [reveal, setReveal] = useState<{ id: string; from: number } | null>(
     null,
   );
+  /**
+   * Matni ochilib bo'lgan javob: grafik, amal, havolalar va taklif savollar
+   * birdan «tushmasin» — yumshoq paydo bo'ladi.
+   */
+  const [tailId, setTailId] = useState<string | null>(null);
+  /** Javob tugaganda odam pastda edimi — dumi chiqqach pastga suriladi. */
+  const pinBottomRef = useRef(false);
   const user = useAuthStore((s) => s.user);
   const userRole = user?.role;
   const perms = useCompanyPermissions();
@@ -178,6 +192,26 @@ export function AiAssistantWidget() {
       el.scrollTop = el.scrollHeight;
     }
   }, []);
+
+  /**
+   * Matn tugagach grafik, havolalar va taklif savollar qo'shiladi — ular
+   * ko'rinmaydigan joyda qolardi (ekranda ko'rilgan). Odam pastda turgan
+   * bo'lsa, dumi chiqqach pastga suriladi.
+   */
+  const finishReveal = useCallback((id: string) => {
+    const el = listRef.current;
+    pinBottomRef.current =
+      !!el && el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+    setTailId(id);
+    setReveal(null);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (reveal || !pinBottomRef.current) return;
+    pinBottomRef.current = false;
+    const el = listRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+  }, [reveal]);
 
   const [wasOpen, setWasOpen] = useState(open);
   if (wasOpen !== open) {
@@ -564,41 +598,52 @@ export function AiAssistantWidget() {
               {m.role === "assistant" ? (
                 <>
                   {m.id === reveal?.id ? (
+                    // Matn ochilayotganda — faqat matn; grafik, amal va
+                    // havolalar u tugagach (tartib: matn → grafik → amal →
+                    // havolalar).
                     <AssistantStreamingText
                       text={m.text}
                       from={reveal.from}
-                      links={m.links}
                       onNavigate={isMobile ? closeChat : undefined}
                       onGrow={stickToBottom}
-                      onDone={() => setReveal(null)}
+                      onDone={() => finishReveal(m.id)}
                     />
                   ) : (
                     <AssistantMessageBody
                       text={m.text}
                       links={m.links}
                       onNavigate={isMobile ? closeChat : undefined}
-                    />
+                      tailClassName={
+                        m.id === tailId ? "assistant-reveal" : undefined
+                      }
+                    >
+                      {m.charts?.length || m.actions?.length ? (
+                        <>
+                          {m.charts?.map((c, ci) => (
+                            <AssistantChartView key={ci} chart={c} />
+                          ))}
+                          {m.actions?.map((a) => (
+                            <AssistantActionCard
+                              key={a.token}
+                              messageId={m.id}
+                              action={a}
+                            />
+                          ))}
+                        </>
+                      ) : null}
+                    </AssistantMessageBody>
                   )}
-                  {m.id !== reveal?.id &&
-                    m.charts?.map((c, ci) => (
-                      <div key={ci} className="mt-2">
-                        <AssistantChartView chart={c} />
-                      </div>
-                    ))}
-                  {m.actions?.map((a) => (
-                    <AssistantActionCard
-                      key={a.token}
-                      messageId={m.id}
-                      action={a}
-                    />
-                  ))}
                   {!m.isError && m.id !== reveal?.id && (
-                    <AssistantMessageFooter
-                      message={m}
-                      isLast={index === messages.length - 1}
-                      busy={asking}
-                      onAsk={(q) => void send(q)}
-                    />
+                    <div
+                      className={cn(m.id === tailId && "assistant-reveal")}
+                    >
+                      <AssistantMessageFooter
+                        message={m}
+                        isLast={index === messages.length - 1}
+                        busy={asking}
+                        onAsk={(q) => void send(q)}
+                      />
+                    </div>
                   )}
                 </>
               ) : (
