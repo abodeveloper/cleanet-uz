@@ -13663,6 +13663,7 @@ export const ru: TranslationSchema = {
       thanks: 'Спасибо за оценку',
       copy: 'Копировать',
       copied: 'Скопировано',
+      regenerate: 'Сгенерировать заново',
     },
     table: {
       excel: 'Скачать в Excel',
@@ -13684,6 +13685,8 @@ export const ru: TranslationSchema = {
     },
     linksTitle: 'Открыть',
     openPage: 'Открыть на отдельной странице',
+    editQuestion: 'Изменить вопрос',
+    editCancel: 'Отмена',
     newChat: 'Новый чат',
     history: 'Чаты',
     historyOpen: 'Открыть предыдущие чаты',

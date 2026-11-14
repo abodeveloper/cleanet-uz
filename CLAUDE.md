@@ -656,6 +656,9 @@ kaliti, vaqt tugadi, aloqa, band, server — har biri o'z sarlavhasi va
 keyingi qadami; oxirgi xatoda «Qayta urinish» (chegara/o'chiq AI'da yo'q).
 «To'xtatish» (yozilgan qism saqlanadi), 8 s dan keyin kutish soniyalari,
 javob ustida «N soniyada tayyorlandi · N ta qadam» (`AssistantRunMeta`).
+Savolni tahrirlash (savol ostidagi ✏️, `AssistantUserMessage`) va oxirgi
+javobni qayta yaratish (↻) — ChatGPT kabi: shu savoldan keyingi suhbat
+kesiladi (`truncateFrom`) va savol qayta yuboriladi.
 
 **«AI yordamchi» sahifasi — `/assistant`** (`AssistantPage`, menyuda YO'Q —
 paneldagi «Alohida sahifada ochish» tugmasi; har xodim). BITTA chat

@@ -105,6 +105,11 @@ type AssistantUiState = {
   renameThread: (id: string, title: string | null) => void;
   /** O'chirilgan suhbatni qaytarish («Qaytarish» tugmasi). */
   restoreThread: (thread: AssistantThread) => void;
+  /**
+   * Faol suhbatni shu xabardan boshlab kesish (o'zi ham) — savolni tahrirlash
+   * va javobni qayta yaratishda (ChatGPT kabi: keyingi suhbat o'chadi).
+   */
+  truncateFrom: (messageId: string) => void;
   /** Faol suhbatdan xabarlarni olib tashlash («Qayta urinish» — xato va savol). */
   removeMessages: (ids: string[]) => void;
   /** Xabar maydonlarini yangilash (baho). */
@@ -357,6 +362,16 @@ export const useAssistantUiStore = create<AssistantUiState>()(
             [thread, ...(s.threads ?? []).filter((t) => t.id !== thread.id)],
             s.ownerKey,
           ),
+        })),
+      truncateFrom: (messageId) =>
+        set((s) => ({
+          threads: (s.threads ?? []).map((thread) => {
+            if (thread.id !== s.activeId) return thread;
+            const at = thread.messages.findIndex((m) => m.id === messageId);
+            if (at < 0) return thread;
+            const messages = thread.messages.slice(0, at);
+            return { ...thread, messages, messageCount: messages.length };
+          }),
         })),
       removeMessages: (ids) =>
         set((s) => ({

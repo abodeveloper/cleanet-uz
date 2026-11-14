@@ -72,6 +72,7 @@ import { cn } from "@/lib/utils";
 import { appToast } from "@/lib/app-toast";
 import { toast } from "sonner";
 import { AssistantHistoryPanel } from "./AssistantHistoryPanel";
+import { AssistantUserMessage } from "./AssistantUserMessage";
 import { threadsApi } from "@/modules/ai-assistant/threads-api";
 import { useAssistantThreadSync } from "@/modules/ai-assistant/use-thread-sync";
 
@@ -123,6 +124,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
   const openThread = useAssistantUiStore((s) => s.openThread);
   const removeThread = useAssistantUiStore((s) => s.removeThread);
   const removeMessages = useAssistantUiStore((s) => s.removeMessages);
+  const truncateFrom = useAssistantUiStore((s) => s.truncateFrom);
   const hydrateForUser = useAssistantUiStore((s) => s.hydrateForUser);
   const [input, setInput] = useState("");
   const [helpOpen, setHelpOpen] = useState(false);
@@ -499,6 +501,22 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
     }
   };
 
+  /** Javobni qayta yaratish: javob va savol kesiladi, savol qayta yuboriladi. */
+  const regenerate = (answer: AssistantChatMessage) => {
+    const at = messages.findIndex((m) => m.id === answer.id);
+    const question = messages[at - 1];
+    if (question?.role !== "user" || asking) return;
+    truncateFrom(question.id);
+    void send(question.text);
+  };
+
+  /** Savolni tahrirlash: shu savoldan keyingi suhbat o'chadi, yangisi yuboriladi. */
+  const editQuestion = (question: AssistantChatMessage, text: string) => {
+    if (asking) return;
+    truncateFrom(question.id);
+    void send(text);
+  };
+
   /** Xato javob va uning savoli olib tashlanib, savol qayta yuboriladi. */
   const retry = (error: AssistantChatMessage) => {
     const at = messages.findIndex((m) => m.id === error.id);
@@ -703,7 +721,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
                 "min-w-0",
                 m.id === reveal?.id && reveal.from === 0 && "assistant-reveal",
                 m.role === "user"
-                  ? "ml-auto mt-4 max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-muted px-3.5 py-2 text-[14px] leading-[1.6] text-foreground first:mt-0"
+                  ? "mt-4 flex justify-end first:mt-0"
                   : m.isError
                     ? "mt-3 w-full"
                     : "group mt-3 w-full",
@@ -771,7 +789,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
                       {t("assistant.stopped")}
                     </p>
                   )}
-                  {!m.isError && !m.stopped && m.id !== reveal?.id && (
+                  {!m.isError && m.id !== reveal?.id && (
                     <div
                       className={cn(m.id === tailId && "assistant-reveal")}
                     >
@@ -780,12 +798,22 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
                         isLast={index === messages.length - 1}
                         busy={asking}
                         onAsk={(q) => void send(q)}
+                        onRegenerate={
+                          index === messages.length - 1 &&
+                          messages[index - 1]?.role === "user"
+                            ? () => regenerate(m)
+                            : undefined
+                        }
                       />
                     </div>
                   )}
                 </>
               ) : (
-                m.text
+                <AssistantUserMessage
+                  text={m.text}
+                  busy={asking}
+                  onEdit={(text) => editQuestion(m, text)}
+                />
               )}
             </div>
           ))}

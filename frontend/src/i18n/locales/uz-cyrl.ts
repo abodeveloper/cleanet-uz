@@ -13692,6 +13692,7 @@ export const uzCyrl: TranslationSchema = {
       thanks: 'Раҳмат, баҳойингиз ҳисобга олинади',
       copy: 'Нусха олиш',
       copied: 'Нусха олинди',
+      regenerate: 'Қайта яратиш',
     },
     table: {
       excel: 'Excel’га юклаб олиш',
@@ -13713,6 +13714,8 @@ export const uzCyrl: TranslationSchema = {
     },
     linksTitle: 'Очиш',
     openPage: 'Алоҳида саҳифада очиш',
+    editQuestion: 'Саволни таҳрирлаш',
+    editCancel: 'Бекор қилиш',
     newChat: 'Янги суҳбат',
     history: 'Суҳбатлар',
     historyOpen: 'Эски суҳбатларни кўриш',

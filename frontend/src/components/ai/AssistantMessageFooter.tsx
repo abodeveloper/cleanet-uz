@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Copy, CornerDownRight, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { Check, Copy, CornerDownRight, RotateCw, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { HintTooltip } from '@/components/common';
 import { useTranslation } from '@/i18n';
 import { aiAssistantApi } from '@/modules/ai-assistant/api';
@@ -16,6 +16,8 @@ type Props = {
   /** Javob hali yozilmoqda yoki yangi savol ketgan — tugmalar o'chiq. */
   busy: boolean;
   onAsk: (question: string) => void;
+  /** Javobni qayta yaratish — faqat oxirgi javobda. */
+  onRegenerate?: () => void;
 };
 
 /**
@@ -25,7 +27,13 @@ type Props = {
  * sichqoncha ustiga kelganda ko'rinadi (telefonda — doim). Baho xatosi
  * xodimni bezovta qilmaydi: belgi qoladi, keyingi bosishda qayta yuboriladi.
  */
-export function AssistantMessageFooter({ message, isLast, busy, onAsk }: Props) {
+export function AssistantMessageFooter({
+  message,
+  isLast,
+  busy,
+  onAsk,
+  onRegenerate,
+}: Props) {
   const { t } = useTranslation();
   const patchMessage = useAssistantUiStore((s) => s.patchMessage);
   const suggestions = isLast ? (message.suggestions ?? []) : [];
@@ -62,6 +70,7 @@ export function AssistantMessageFooter({ message, isLast, busy, onAsk }: Props) 
             '[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-within:opacity-100',
         )}
       >
+        {message.text.trim() && (
         <HintTooltip label={t(copied ? 'assistant.feedback.copied' : 'assistant.feedback.copy')}>
           <button
             type="button"
@@ -76,6 +85,19 @@ export function AssistantMessageFooter({ message, isLast, busy, onAsk }: Props) 
             )}
           </button>
         </HintTooltip>
+        )}
+        {onRegenerate && !busy && (
+          <HintTooltip label={t('assistant.feedback.regenerate')}>
+            <button
+              type="button"
+              aria-label={t('assistant.feedback.regenerate')}
+              onClick={onRegenerate}
+              className={iconButton}
+            >
+              <RotateCw className="size-3.5" />
+            </button>
+          </HintTooltip>
+        )}
         {logId &&
           ([1, -1] as const).map((rating) => {
             const active = message.feedback === rating;

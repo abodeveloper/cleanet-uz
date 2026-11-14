@@ -13654,6 +13654,7 @@ export const en: TranslationSchema = {
       thanks: 'Thanks for the feedback',
       copy: 'Copy',
       copied: 'Copied',
+      regenerate: 'Regenerate',
     },
     table: {
       excel: 'Download Excel',
@@ -13675,6 +13676,8 @@ export const en: TranslationSchema = {
     },
     linksTitle: 'Open',
     openPage: 'Open as a full page',
+    editQuestion: 'Edit question',
+    editCancel: 'Cancel',
     newChat: 'New chat',
     history: 'Chats',
     historyOpen: 'View previous chats',

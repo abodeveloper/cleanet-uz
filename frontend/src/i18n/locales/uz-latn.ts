@@ -13727,6 +13727,7 @@ export const uzLatn = {
       thanks: 'Rahmat, bahongiz hisobga olinadi',
       copy: 'Nusxa olish',
       copied: 'Nusxa olindi',
+      regenerate: 'Qayta yaratish',
     },
     table: {
       excel: 'Excel’ga yuklab olish',
@@ -13748,6 +13749,8 @@ export const uzLatn = {
     },
     linksTitle: 'Ochish',
     openPage: 'Alohida sahifada ochish',
+    editQuestion: 'Savolni tahrirlash',
+    editCancel: 'Bekor qilish',
     newChat: 'Yangi suhbat',
     history: 'Suhbatlar',
     historyOpen: 'Eski suhbatlarni ko‘rish',
