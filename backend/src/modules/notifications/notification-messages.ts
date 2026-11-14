@@ -270,6 +270,11 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'assistant_watch_changed',
   'assistant_reminder',
   'assistant_staff_message',
+  // Ko'rsatkich kuzatuvi (valyuta so'zi faqat shablonda — pul va son alohida)
+  'assistant_metric_below_money',
+  'assistant_metric_below_count',
+  'assistant_metric_above_money',
+  'assistant_metric_above_count',
   // Ichki tartib-qoidalar yangilandi (izohli va izohsiz variant)
   'rules_updated',
   'rules_updated_note',

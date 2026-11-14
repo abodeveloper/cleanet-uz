@@ -1,3 +1,4 @@
+import { formatNumber } from '@/lib/number-format';
 import { formatRemaining } from '@/modules/notifications/lib/notification-format';
 
 /**
@@ -74,7 +75,48 @@ export type AssistantActionProposal =
         orderNumber?: number;
       };
       expiresAt: string;
+    }
+  | {
+      token: string;
+      type: 'watch_metric';
+      params: {
+        metric: MetricKey;
+        direction: 'below' | 'above';
+        threshold: number;
+        /** «Kam bo'lsa» tekshiruv soati (daqiqa); `null` — kun davomida. */
+        checkMinute: number | null;
+        daily: boolean;
+        firstDay: 'today' | 'tomorrow';
+        current: number | null;
+      };
+      expiresAt: string;
+    }
+  | {
+      token: string;
+      type: 'stop_metric_watch';
+      params: {
+        watches: Array<{
+          id: string;
+          metric: MetricKey;
+          direction: 'below' | 'above';
+          threshold: number;
+        }>;
+      };
+      expiresAt: string;
     };
+
+/** Kuzatiladigan kunlik ko'rsatkichlar (backend `METRIC_KEYS` bilan bir xil). */
+export type MetricKey =
+  | 'revenue'
+  | 'expenses'
+  | 'orders_created'
+  | 'orders_completed'
+  | 'orders_cancelled'
+  | 'items_washed'
+  | 'rewash_items'
+  | 'new_customers';
+
+const MONEY_METRICS: ReadonlySet<MetricKey> = new Set(['revenue', 'expenses']);
 
 /** «Holati o'zgarsa» kuzatuvi shuncha kun davom etadi (backend bilan bir xil). */
 export const WATCH_CHANGES_DAYS = 7;
@@ -97,7 +139,16 @@ export type AssistantActionResult =
     }
   | { ok: true; type: 'add_order_note'; orderNumber: number }
   | { ok: true; type: 'remind_me'; dueAt: string }
-  | { ok: true; type: 'message_staff'; staffName: string };
+  | { ok: true; type: 'message_staff'; staffName: string }
+  | {
+      ok: true;
+      type: 'watch_metric';
+      metric: MetricKey;
+      daily: boolean;
+      startsOn: string;
+      endsOn: string;
+    }
+  | { ok: true; type: 'stop_metric_watch'; stopped: number };
 
 export type AssistantActionState = 'pending' | 'running' | 'done' | 'cancelled' | 'failed';
 
@@ -177,6 +228,41 @@ export function actionCardText(
       ].filter((x): x is string => Boolean(x)),
     };
   }
+  if (a.type === 'watch_metric') {
+    const p = a.params;
+    const money = MONEY_METRICS.has(p.metric);
+    const time = p.checkMinute == null ? '' : minuteText(p.checkMinute);
+    const when =
+      p.checkMinute == null
+        ? t(`assistant.actions.watchMetric.${p.daily ? 'liveDaily' : 'liveToday'}`)
+        : p.daily
+          ? t('assistant.actions.watchMetric.checkDaily', { time })
+          : t(
+              `assistant.actions.watchMetric.${p.firstDay === 'tomorrow' ? 'checkTomorrow' : 'checkToday'}`,
+              { time },
+            );
+    return {
+      title: t('assistant.actions.watchMetric.title', { cond: metricCondition(p, t) }),
+      lines: [
+        when,
+        p.current != null
+          ? t(`assistant.actions.watchMetric.${money ? 'currentMoney' : 'currentCount'}`, {
+              value: formatNumber(p.current),
+            })
+          : null,
+        t('assistant.actions.watchMetric.daysOff'),
+        t('assistant.actions.remindMe.onlyYou'),
+      ].filter((x): x is string => Boolean(x)),
+    };
+  }
+  if (a.type === 'stop_metric_watch') {
+    return {
+      title: t('assistant.actions.stopMetricWatch.title', {
+        count: a.params.watches.length,
+      }),
+      lines: a.params.watches.map((w) => metricCondition(w, t)),
+    };
+  }
   const names = a.params.customers.map((c) => c.name);
   const rest = names.length - NAMES_SHOWN;
   return {
@@ -221,6 +307,14 @@ export function actionResultText(
   if (r.type === 'message_staff') {
     return t('assistant.actions.messageStaff.done', { name: r.staffName });
   }
+  if (r.type === 'watch_metric') {
+    return r.daily
+      ? t('assistant.actions.watchMetric.doneDaily', { until: dayText(r.endsOn) })
+      : t('assistant.actions.watchMetric.done');
+  }
+  if (r.type === 'stop_metric_watch') {
+    return t('assistant.actions.stopMetricWatch.done', { count: r.stopped });
+  }
   const done = t('assistant.actions.scheduleCall.done', { count: r.scheduled });
   return r.skipped > 0
     ? `${done} ${t('assistant.actions.scheduleCall.skipped', { count: r.skipped })}`
@@ -230,4 +324,27 @@ export function actionResultText(
 /** Muddati o‘tgan karta bosilmaydi — server baribir rad etadi. */
 export function isActionExpired(a: AssistantActionProposal, now = Date.now()): boolean {
   return new Date(a.expiresAt).getTime() <= now;
+}
+
+/** «Bugungi tushum 1 000 000 so‘mdan kam bo‘lsa» — karta sarlavhasi va to‘xtatish ro‘yxati. */
+function metricCondition(
+  w: { metric: MetricKey; direction: 'below' | 'above'; threshold: number },
+  t: T,
+): string {
+  const money = MONEY_METRICS.has(w.metric);
+  const key = `${w.direction}${money ? 'Money' : 'Count'}`;
+  return t(`assistant.actions.watchMetric.cond.${key}`, {
+    metric: t(`assistant.actions.watchMetric.metric.${w.metric}`),
+    threshold: formatNumber(w.threshold),
+  });
+}
+
+function minuteText(minute: number): string {
+  return `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+}
+
+/** `2026-12-13` → `13.12.2026`. */
+function dayText(day: string): string {
+  const [y, m, d] = day.split('-');
+  return d && m && y ? `${d}.${m}.${y}` : day;
 }

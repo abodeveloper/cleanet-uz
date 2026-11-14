@@ -1364,6 +1364,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         who: 'Xabar yo‘llangan xodim',
         when: 'Ofis xodimi AI yordamchi orqali «Umidga xabar yubor: …» deb tasdiqlaganda',
       },
+      {
+        id: 'assistant_metric_watch',
+        text: 'Ko‘rsatkich chegaradan o‘tdi',
+        who: 'Kuzatuvni qo‘ygan rahbar yoki menejer',
+        when: 'AI yordamchiga «bugungi tushum 1 mln dan kam bo‘lsa ayt» deyilgan va shart bajarilganda',
+      },
     ],
   },
   {
@@ -1667,6 +1673,7 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   assistant_watch: 'assistant_watch',
   assistant_reminder: 'assistant_watch',
   assistant_staff_message: 'assistant_watch',
+  assistant_metric_watch: 'assistant_watch',
 
   subscription_expiring: 'subscription',
   subscription_expired: 'subscription',

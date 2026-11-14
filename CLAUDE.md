@@ -606,6 +606,29 @@ Toshkentda 5 soat ortiq chiqqan. Guard: `actions/assistant-watch.spec.ts`.
   faqat promptdagi ro'yxatdan (`enum`), bajarishda qayta tekshiriladi.
 Ikkala yangi xabar turi mavzu `assistant_watch` da. Guard:
 `actions/assistant-reminder.spec.ts`.
+**E bosqichi — KO'RSATKICH kuzatuvi (2026-11-14)** — «bugungi tushum 1 mln
+dan kam bo'lsa ayt», «har kuni soat 18 da yangi buyurtmalar 20 tadan kam
+bo'lsa ayt», «tushum kuzatuvini to'xtat». Amallar `watch_metric` va
+`stop_metric_watch` (rahbar, menejer; tushum/chiqim faqat pul sohasini
+ko'radiganga — `roleSeesMetric`, taklifda, tasdiqda va har tekshiruvda).
+**MODELSIZ:** ko'rsatkich, chegara, yo'nalish, soat va «har kuni» xodimning
+O'Z so'zidan (`metric-watch-rules.ts` → `parseMetricWatch`, «1 mln», «500
+ming», «1 000 000», «20 ta»; soat chegaraga olinmaydi) — model «1 mln» ni
+1 deb o'qishi eng ehtimolli jim xato; bu ikki tur model sxemasiga
+berilmaydi. Buyurtma raqami bor so'rov — `watch_order`. Faqat KUNLIK son va
+summa (`business_day_stats` bilan bir manba — «Tahlil» bilan bir raqam),
+foiz yo'q. «Kam bo'lsa» kun boshida doim rost — BITTA soatda tekshiriladi
+(aytilgan yoki 20:00; o'tib ketgan bo'lsa ertadan), «oshsa» — kun davomida,
+birinchi kesib o'tganda. Bir martalik yoki har kuni (30 kun); bitta odamda
+bitta ko'rsatkichga bitta ochiq kuzatuv (`replaced`). Jadval
+`assistant_metric_watches` (`AssistantMetricWatchService`, migratsiya
+`1793330000000`), har 5 daqiqa, korxona bo'yicha bir marta `range()`;
+kun ATOMAR belgilanadi (`last_day IS DISTINCT FROM`), raqam olinmasa kun
+belgilanmaydi (keyingi tikda qayta), dam olish/bayram kuni hukm yo'q
+(`isWorkingDate`). Xabar `assistant_metric_watch` faqat so'raganga, kalit
+`assistant_metric_{below|above}_{money|count}` (valyuta so'zi shablonda),
+`data.metric` kodi ekranda tarjima qilinadi. Guard:
+`actions/metric-watch-rules.spec.ts`.
 
 **Kengaytirilgan panel** — kompyuterda sarlavhadagi tugma (`expanded`,
 `assistant-ui-store`, eslab qolinadi): o'ngda yuqoridan pastgacha, eni

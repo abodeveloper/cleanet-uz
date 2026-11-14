@@ -1,4 +1,5 @@
 import { UserRole } from '../../../common/enums';
+import type { MetricDirection, MetricKey } from './metric-watch-rules';
 
 /**
  * AI yordamchi TAKLIF qiladigan amallar — u hech qachon o‘zi bajarmaydi.
@@ -20,6 +21,8 @@ export const ASSISTANT_ACTION_TYPES = [
   'add_order_note',
   'remind_me',
   'message_staff',
+  'watch_metric',
+  'stop_metric_watch',
 ] as const;
 export type AssistantActionType = (typeof ASSISTANT_ACTION_TYPES)[number];
 
@@ -45,11 +48,7 @@ export const ASSISTANT_ACTION_ROLES: Record<AssistantActionType, UserRole[]> = {
     UserRole.CASHIER,
   ],
   // Olib kelish haydovchisini tayinlash — ekrandagi PATCH /orders/:id/driver.
-  assign_driver: [
-    UserRole.COMPANY_ADMIN,
-    UserRole.MANAGER,
-    UserRole.OPERATOR,
-  ],
+  assign_driver: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
   // Buyurtma izohi — «Buyurtmani tuzatish» (PATCH :id/admin-details) rollari.
   add_order_note: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
   // Shaxsiy eslatma hech kimga tegmaydi — AI ishlatadigan har xodim.
@@ -70,6 +69,10 @@ export const ASSISTANT_ACTION_ROLES: Record<AssistantActionType, UserRole[]> = {
     UserRole.OPERATOR,
     UserRole.CASHIER,
   ],
+  // Ko'rsatkich kuzatuvi — «Tahlil» ni ko'radigan rollar (pul ko'rsatkichi
+  // faqat rahbarga — `roleSeesMetric`).
+  watch_metric: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+  stop_metric_watch: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
 };
 
 /** Eslatma: kamida 1 daqiqa keyin, ko'pi bilan 30 kun oldinga. */
@@ -109,7 +112,7 @@ export const ASSIGN_DRIVER_INTENT =
  * model o‘zicha amal o‘ylab topmasin va ortiqcha chaqiruv bo‘lmasin.
  */
 export const ACTION_QUESTION =
-  /izoh(ga)? (qo[‘'`’]?sh|yoz)|izohiga|eslat|yodimga sol|xabar yubor|xabar yoz|yozib qo[‘'`’]?y|ga ayt(ib qo[‘'`’]?y)?\b|добав.*коммент|напомни|напиши|add (a )?note|send (a )?message|xabar ber|xabar qil|ogohlantir|kuzatib tur|kuzat|сообщи|уведоми|дай знать|notify me|let me know|alert me|shoshilinch(ga|ka)?\s+(qil|ol|o[‘'`’]?tkaz|utkaz|qo[‘'`’]?y|belgila|aylantir)|qo[‘'`’]ng[‘'`’]iroq(ni|lar)? (rejalashtir|qo[‘'`’]y|belgila)|eslatma qo[‘'`’]y|rejalashtir|шошилинч|режалаштир|срочн|запланир|напомин|mark (it )?urgent|schedule (a )?call|remind|biriktir|tayinla|haydovchi.*(qo[‘'`’]?y|ber|yubor)|assign(ing)? (a )?driver|назнач/;
+  /izoh(ga)? (qo[‘'`’]?sh|yoz)|izohiga|eslat|yodimga sol|xabar yubor|xabar yoz|yozib qo[‘'`’]?y|ga ayt(ib qo[‘'`’]?y)?\b|bo[‘'`’]?lsa (ayt|bildir)|oshsa ayt|добав.*коммент|напомни|напиши|add (a )?note|send (a )?message|xabar ber|xabar qil|ogohlantir|kuzatib tur|kuzat|сообщи|уведоми|дай знать|notify me|let me know|alert me|shoshilinch(ga|ka)?\s+(qil|ol|o[‘'`’]?tkaz|utkaz|qo[‘'`’]?y|belgila|aylantir)|qo[‘'`’]ng[‘'`’]iroq(ni|lar)? (rejalashtir|qo[‘'`’]y|belgila)|eslatma qo[‘'`’]y|rejalashtir|шошилинч|режалаштир|срочн|запланир|напомин|mark (it )?urgent|schedule (a )?call|remind|biriktir|tayinla|haydovchi.*(qo[‘'`’]?y|ber|yubor)|assign(ing)? (a )?driver|назнач/;
 
 export type MarkUrgentParams = {
   orderId: string;
@@ -164,6 +167,28 @@ export type MessageStaffParams = {
   orderNumber?: number;
 };
 
+export type WatchMetricParams = {
+  metric: MetricKey;
+  direction: MetricDirection;
+  threshold: number;
+  /** «Kam bo'lsa» tekshiruv soati (daqiqa); «oshsa» — `null` (kun davomida). */
+  checkMinute: number | null;
+  daily: boolean;
+  /** Birinchi tekshiruv bugunmi yoki ertaga (soat o'tib ketgan). */
+  firstDay: 'today' | 'tomorrow';
+  /** Hozirgi qiymat (karta uchun); olinmasa `null`. */
+  current: number | null;
+};
+
+export type StopMetricWatchParams = {
+  watches: Array<{
+    id: string;
+    metric: MetricKey;
+    direction: MetricDirection;
+    threshold: number;
+  }>;
+};
+
 export type AssistantActionProposal =
   | {
       token: string;
@@ -206,6 +231,18 @@ export type AssistantActionProposal =
       type: 'message_staff';
       params: MessageStaffParams;
       expiresAt: string;
+    }
+  | {
+      token: string;
+      type: 'watch_metric';
+      params: WatchMetricParams;
+      expiresAt: string;
+    }
+  | {
+      token: string;
+      type: 'stop_metric_watch';
+      params: StopMetricWatchParams;
+      expiresAt: string;
     };
 
 export type AssistantActionResult =
@@ -226,7 +263,16 @@ export type AssistantActionResult =
     }
   | { ok: true; type: 'add_order_note'; orderNumber: number }
   | { ok: true; type: 'remind_me'; dueAt: string }
-  | { ok: true; type: 'message_staff'; staffName: string };
+  | { ok: true; type: 'message_staff'; staffName: string }
+  | {
+      ok: true;
+      type: 'watch_metric';
+      metric: MetricKey;
+      daily: boolean;
+      startsOn: string;
+      endsOn: string;
+    }
+  | { ok: true; type: 'stop_metric_watch'; stopped: number };
 
 /** Model chiqishi — ishonchsiz manba, har maydon tekshiriladi. */
 export type RawActionDraft = {
@@ -345,10 +391,13 @@ export function resolveReminderTime(
     return at.getTime() <= max ? at : null;
   }
   const time =
-    typeof d.time === 'string' ? /^(\d{1,2}):(\d{2})$/.exec(d.time.trim()) : null;
+    typeof d.time === 'string'
+      ? /^(\d{1,2}):(\d{2})$/.exec(d.time.trim())
+      : null;
   if (!time || Number(time[1]) > 23 || Number(time[2]) > 59) return null;
   const hhmm = `${time[1].padStart(2, '0')}:${time[2]}`;
-  const hasDate = typeof d.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.date);
+  const hasDate =
+    typeof d.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.date);
   const day = hasDate ? (d.date as string) : tashkentDate(now);
   let at = new Date(`${day}T${hhmm}:00+05:00`);
   if (Number.isNaN(at.getTime())) return null;
@@ -392,6 +441,19 @@ export function describeProposalUz(a: AssistantActionProposal): string {
   }
   if (a.type === 'message_staff') {
     return `${a.params.staffName} ga ichki xabar: «${a.params.text}»`;
+  }
+  if (a.type === 'watch_metric') {
+    const p = a.params;
+    const unit =
+      p.metric === 'revenue' || p.metric === 'expenses' ? 'so‘m' : 'ta';
+    const when =
+      p.checkMinute == null
+        ? 'kun davomida, birinchi oshganda'
+        : `${p.firstDay === 'tomorrow' ? 'ertadan boshlab ' : ''}soat ${String(Math.floor(p.checkMinute / 60)).padStart(2, '0')}:${String(p.checkMinute % 60).padStart(2, '0')} da`;
+    return `Ko‘rsatkich kuzatuvi: ${p.metric} ${p.direction === 'below' ? 'dan kam' : 'dan oshsa'} — chegara ${p.threshold} ${unit}, tekshiruv ${when}, ${p.daily ? 'har kuni (30 kungacha)' : 'bir marta'}${p.current != null ? `; hozir ${p.current} ${unit}` : ''}`;
+  }
+  if (a.type === 'stop_metric_watch') {
+    return `${a.params.watches.length} ta ko‘rsatkich kuzatuvini to‘xtatish`;
   }
   const p = a.params;
   const base =

@@ -292,6 +292,13 @@ export function useRenderNotification() {
         params[key] = translated(t, `orderStatus.${code}`) ?? code;
       }
     }
+    // Ko'rsatkich kuzatuvi: kod (`revenue`) → nom foydalanuvchi tilida.
+    if (typeof data.metric === 'string' && data.metric) {
+      params.metric =
+        translated(t, `assistant.actions.watchMetric.metric.${data.metric}`) ??
+        data.metric;
+    }
+    if (typeof data.value === 'number') params.value = formatNumber(String(data.value));
     if (typeof data.scheduledAt === 'string') {
       // Oraliq bo'lsa — mijoz aytganidek («Bugun, 14:00–17:00»,
       // «Ertaga, kun davomida»), aks holda eski aniq vaqt.

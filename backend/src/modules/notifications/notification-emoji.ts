@@ -110,6 +110,7 @@ const TYPE_EMOJI: Record<string, string> = {
   assistant_watch: '👀',
   assistant_reminder: '⏰',
   assistant_staff_message: '💬',
+  assistant_metric_watch: '📈',
   attendance_review_pending: '📍',
   attendance_face_rejected: '🚨',
   attendance_reminder: '⏰',

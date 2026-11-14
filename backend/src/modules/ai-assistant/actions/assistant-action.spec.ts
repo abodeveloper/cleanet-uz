@@ -27,6 +27,16 @@ describe('AI yordamchi amallari', () => {
   const watches = { create: jest.fn() };
   const reminders = { create: jest.fn() };
   const notifications = { deliver: jest.fn() };
+  const metricWatches = {
+    currentValue: jest.fn().mockResolvedValue(640000),
+    create: jest.fn().mockResolvedValue({
+      startsOn: '2026-11-14',
+      endsOn: '2026-11-14',
+      checkMinute: 1200,
+    }),
+    listOpen: jest.fn().mockResolvedValue([]),
+    stop: jest.fn().mockResolvedValue(1),
+  };
   const STAFF_ID = '44444444-4444-4444-4444-444444444444';
   const userQb = {
     select: () => userQb,
@@ -34,9 +44,11 @@ describe('AI yordamchi amallari', () => {
     andWhere: () => userQb,
     orderBy: () => userQb,
     take: () => userQb,
-    getMany: jest.fn().mockResolvedValue([
-      { id: STAFF_ID, fullName: 'Umid Qodirov', role: UserRole.WASHER },
-    ]),
+    getMany: jest
+      .fn()
+      .mockResolvedValue([
+        { id: STAFF_ID, fullName: 'Umid Qodirov', role: UserRole.WASHER },
+      ]),
   };
   const userRepo = {
     createQueryBuilder: () => userQb,
@@ -68,6 +80,7 @@ describe('AI yordamchi amallari', () => {
     followUps as never,
     watches as never,
     reminders as never,
+    metricWatches as never,
     notifications as never,
     orderRepo as never,
     userRepo as never,
@@ -142,7 +155,9 @@ describe('AI yordamchi amallari', () => {
       false,
     );
     expect(ACTION_QUESTION.test('qancha qarz bor')).toBe(false);
-    expect(ACTION_QUESTION.test('#452 izohiga yoz: 18:00 dan keyin')).toBe(true);
+    expect(ACTION_QUESTION.test('#452 izohiga yoz: 18:00 dan keyin')).toBe(
+      true,
+    );
     expect(ACTION_QUESTION.test('menga soat 15:00 da eslat')).toBe(true);
     expect(ACTION_QUESTION.test('Umidga xabar yubor: gilamni tez yuvsin')).toBe(
       true,
@@ -150,13 +165,25 @@ describe('AI yordamchi amallari', () => {
   });
 
   it('buyurtma izohi: eski izoh qoladi, yangi qator oxirida, tahrir yo‘li orqali', async () => {
-    respond([{ type: 'add_order_note', orderRef: '452', note: 'Mijoz 18:00 dan keyin uyda' }]);
-    const [p] = await propose('#452 izohiga yoz: mijoz 18:00 dan keyin uyda', []);
+    respond([
+      {
+        type: 'add_order_note',
+        orderRef: '452',
+        note: 'Mijoz 18:00 dan keyin uyda',
+      },
+    ]);
+    const [p] = await propose(
+      '#452 izohiga yoz: mijoz 18:00 dan keyin uyda',
+      [],
+    );
     expect(p).toMatchObject({
       type: 'add_order_note',
       params: { orderNumber: 452, note: 'Mijoz 18:00 dan keyin uyda' },
     });
-    orderRepo.findOne.mockResolvedValueOnce({ id: ORDER_ID, notes: 'Eski izoh' });
+    orderRepo.findOne.mockResolvedValueOnce({
+      id: ORDER_ID,
+      notes: 'Eski izoh',
+    });
     expect(await service.confirm(p.token, admin)).toEqual({
       ok: true,
       type: 'add_order_note',
@@ -176,7 +203,10 @@ describe('AI yordamchi amallari', () => {
     expect(r.rejected[0]).toContain('vaqti aniq emas');
 
     respond([{ type: 'remind_me', note: 'Sardorga qo‘ng‘iroq', minutes: 30 }]);
-    const [p] = await propose('30 daqiqadan keyin Sardorga qo‘ng‘iroqni eslat', []);
+    const [p] = await propose(
+      '30 daqiqadan keyin Sardorga qo‘ng‘iroqni eslat',
+      [],
+    );
     expect(p.type).toBe('remind_me');
     await service.confirm(p.token, admin);
     expect(reminders.create).toHaveBeenCalledWith(
@@ -190,15 +220,33 @@ describe('AI yordamchi amallari', () => {
     const r = await outcome('Umidga xabar yubor: salom', []);
     expect(r.proposals).toHaveLength(0);
 
-    respond([{ type: 'message_staff', staffId: STAFF_ID, note: 'Gilamni tez yuvsin', orderRef: '452' }]);
-    const [p] = await propose('Umidga xabar yubor: #452 gilamni tez yuvsin', []);
+    respond([
+      {
+        type: 'message_staff',
+        staffId: STAFF_ID,
+        note: 'Gilamni tez yuvsin',
+        orderRef: '452',
+      },
+    ]);
+    const [p] = await propose(
+      'Umidga xabar yubor: #452 gilamni tez yuvsin',
+      [],
+    );
     expect(p).toMatchObject({
       type: 'message_staff',
-      params: { staffId: STAFF_ID, text: 'Gilamni tez yuvsin', orderNumber: 452 },
+      params: {
+        staffId: STAFF_ID,
+        text: 'Gilamni tez yuvsin',
+        orderNumber: 452,
+      },
     });
     userRepo.findOne
       .mockResolvedValueOnce({ id: STAFF_ID, fullName: 'Umid Qodirov' })
-      .mockResolvedValueOnce({ id: 'u1', fullName: 'Abbos', role: UserRole.COMPANY_ADMIN });
+      .mockResolvedValueOnce({
+        id: 'u1',
+        fullName: 'Abbos',
+        role: UserRole.COMPANY_ADMIN,
+      });
     expect(await service.confirm(p.token, admin)).toEqual({
       ok: true,
       type: 'message_staff',
@@ -208,8 +256,83 @@ describe('AI yordamchi amallari', () => {
     expect(routed[0]).toMatchObject({
       recipientId: STAFF_ID,
       type: 'assistant_staff_message',
-      data: { msg: 'assistant_staff_message', text: 'Gilamni tez yuvsin', orderNumber: 452 },
+      data: {
+        msg: 'assistant_staff_message',
+        text: 'Gilamni tez yuvsin',
+        orderNumber: 452,
+      },
     });
+  });
+
+  it('ko‘rsatkich kuzatuvi: chegara xodim so‘zidan, modelsiz; tasdiqda yoziladi', async () => {
+    const r = await outcome(
+      'bugungi tushum 1 mln dan kam bo‘lsa xabar ber',
+      [],
+    );
+    expect(llm.generateJson).not.toHaveBeenCalled();
+    const [p] = r.proposals;
+    expect(p.type).toBe('watch_metric');
+    if (p.type !== 'watch_metric') return;
+    expect(p.params).toMatchObject({
+      metric: 'revenue',
+      direction: 'below',
+      threshold: 1_000_000,
+      checkMinute: 1200,
+      daily: false,
+      current: 640000,
+    });
+    await service.confirm(p.token, admin);
+    expect(metricWatches.create).toHaveBeenCalledWith(
+      expect.objectContaining({ metric: 'revenue', threshold: 1_000_000 }),
+      admin,
+    );
+  });
+
+  it('ko‘rsatkich kuzatuvi: menejerga tushum yo‘q, chegarasiz so‘rov — sababi aytiladi', async () => {
+    const manager = { ...admin, role: UserRole.MANAGER };
+    const money = await outcome('tushum 1 mln dan kam bo‘lsa ayt', [], manager);
+    expect(money.proposals).toEqual([]);
+    expect(money.rejected[0]).toContain('faqat rahbarga');
+    const [orders] = await propose(
+      'har kuni soat 18 da yangi buyurtmalar 20 tadan kam bo‘lsa ayt',
+      [],
+      manager,
+    );
+    expect(orders.type === 'watch_metric' && orders.params).toMatchObject({
+      metric: 'orders_created',
+      threshold: 20,
+      checkMinute: 18 * 60,
+      daily: true,
+    });
+    const noNum = await outcome('tushum kam bo‘lsa xabar ber', []);
+    expect(noNum.rejected[0]).toContain('Chegara');
+    const operator = { ...admin, role: UserRole.OPERATOR };
+    const op = await outcome(
+      'buyurtmalar 20 tadan kam bo‘lsa ayt',
+      [],
+      operator,
+    );
+    expect(op.rejected[0]).toContain('rahbar va menejer');
+  });
+
+  it('buyurtma raqami bo‘lsa — ko‘rsatkich emas, buyurtma kuzatuvi', async () => {
+    const [p] = await propose('#452 30 daqiqa tursa xabar ber', []);
+    expect(p.type).toBe('watch_order');
+  });
+
+  it('kuzatuvni to‘xtatish: faqat o‘z ochiq kuzatuvlari, yo‘q bo‘lsa sababi', async () => {
+    const none = await outcome('tushum kuzatuvini to‘xtat', []);
+    expect(none.rejected[0]).toContain('ochiq ko‘rsatkich kuzatuvi yo‘q');
+    metricWatches.listOpen.mockResolvedValueOnce([
+      { id: 'w1', metric: 'revenue', direction: 'below', threshold: 1e6 },
+      { id: 'w2', metric: 'orders_created', direction: 'below', threshold: 20 },
+    ]);
+    const [p] = await propose('tushum kuzatuvini to‘xtat', []);
+    expect(
+      p.type === 'stop_metric_watch' && p.params.watches.map((w) => w.id),
+    ).toEqual(['w1']);
+    await service.confirm(p.token, admin);
+    expect(metricWatches.stop).toHaveBeenCalledWith(['w1'], admin);
   });
 
   it('eslatma vaqti: daqiqa, soat (o‘tgan bo‘lsa — ertaga), chegaradan tashqari — yo‘q', () => {
@@ -223,7 +346,9 @@ describe('AI yordamchi amallari', () => {
     expect(resolveReminderTime({ time: '09:00' }, now)?.toISOString()).toBe(
       '2026-11-15T04:00:00.000Z',
     );
-    expect(resolveReminderTime({ time: '09:00', date: '2026-11-13' }, now)).toBeNull();
+    expect(
+      resolveReminderTime({ time: '09:00', date: '2026-11-13' }, now),
+    ).toBeNull();
     expect(resolveReminderTime({ minutes: 0 }, now)).toBeNull();
     expect(resolveReminderTime({ minutes: 60 * 24 * 31 }, now)).toBeNull();
     expect(resolveReminderTime({ time: '25:00' }, now)).toBeNull();

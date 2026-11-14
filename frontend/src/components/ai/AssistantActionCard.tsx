@@ -10,7 +10,9 @@ import {
   MessageSquare,
   NotebookPen,
   Truck,
+  TrendingUp,
   X,
+  BellOff,
   type LucideIcon,
 } from 'lucide-react';
 import { queryKeys } from '@/api';
@@ -42,6 +44,8 @@ const ACTION_ICON: Record<Card['type'], LucideIcon> = {
   add_order_note: NotebookPen,
   remind_me: AlarmClock,
   message_staff: MessageSquare,
+  watch_metric: TrendingUp,
+  stop_metric_watch: BellOff,
 };
 
 export function AssistantActionCard({

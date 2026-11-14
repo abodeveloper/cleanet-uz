@@ -58,6 +58,8 @@ import { AssistantActionService } from './actions/assistant-action.service';
 import { AssistantWatchService } from './actions/assistant-watch.service';
 import { AssistantReminderService } from './actions/assistant-reminder.service';
 import { AssistantReminder } from '../../entities/assistant-reminder.entity';
+import { AssistantMetricWatch } from '../../entities/assistant-metric-watch.entity';
+import { AssistantMetricWatchService } from './actions/assistant-metric-watch.service';
 import { AssistantWatch } from '../../entities/assistant-watch.entity';
 import { NotificationReminder } from '../../entities/notification-reminder.entity';
 
@@ -96,6 +98,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
       Order,
       AssistantWatch,
       AssistantReminder,
+      AssistantMetricWatch,
     ]),
   ],
   controllers: [
@@ -129,6 +132,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     AssistantActionService,
     AssistantWatchService,
     AssistantReminderService,
+    AssistantMetricWatchService,
   ],
   exports: [
     AiAssistantService,

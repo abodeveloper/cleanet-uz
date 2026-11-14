@@ -94,7 +94,11 @@ export class AssistantReminderService {
         msg: 'assistant_reminder',
         text: row.text,
         ...(row.order_id && n
-          ? { orderId: row.order_id, orderNumber: n, url: `/orders/${row.order_id}` }
+          ? {
+              orderId: row.order_id,
+              orderNumber: n,
+              url: `/orders/${row.order_id}`,
+            }
           : {}),
       },
     };

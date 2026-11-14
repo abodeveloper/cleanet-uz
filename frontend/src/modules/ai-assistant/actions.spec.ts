@@ -102,4 +102,55 @@ describe('AI yordamchi tasdiq kartasi', () => {
       expect(src).toContain('confirmAction(');
     }
   });
+  it('ko‘rsatkich kuzatuvi kartasi: shart, vaqt, hozirgi qiymat; to‘xtatish ro‘yxati', () => {
+    const card = actionCardText(
+      {
+        token: 'x',
+        type: 'watch_metric',
+        params: {
+          metric: 'revenue',
+          direction: 'below',
+          threshold: 1_000_000,
+          checkMinute: 20 * 60,
+          daily: true,
+          firstDay: 'today',
+          current: 640_000,
+        },
+        expiresAt: '2099-01-01T00:00:00Z',
+      },
+      t,
+      (x) => x,
+    );
+    expect(card.title).toBe('Xabar berish: Bugungi tushum 1 000 000 so‘mdan kam bo‘lsa');
+    expect(card.lines[0]).toBe('Tekshiriladi: har kuni 20:00 da, 30 kun');
+    expect(card.lines[1]).toBe('Hozir: 640 000 so‘m');
+    const stop = actionCardText(
+      {
+        token: 'x',
+        type: 'stop_metric_watch',
+        params: {
+          watches: [
+            { id: 'w1', metric: 'orders_created', direction: 'above', threshold: 50 },
+          ],
+        },
+        expiresAt: '2099-01-01T00:00:00Z',
+      },
+      t,
+      (x) => x,
+    );
+    expect(stop.lines).toEqual(['Bugun ochilgan buyurtmalar 50 tadan oshsa']);
+    expect(
+      actionResultText(
+        {
+          ok: true,
+          type: 'watch_metric',
+          metric: 'revenue',
+          daily: true,
+          startsOn: '2026-11-14',
+          endsOn: '2026-12-13',
+        },
+        t,
+      ),
+    ).toBe('Kuzatuv qo‘yildi — 13.12.2026 gacha har kuni');
+  });
 });

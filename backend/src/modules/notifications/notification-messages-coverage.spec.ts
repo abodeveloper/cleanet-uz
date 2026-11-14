@@ -122,6 +122,10 @@ const SAMPLE: Record<string, string> = {
   location: 'B-4',
   // AI yordamchi: eslatma va ichki xabar matni (xodimning o'z so'zi).
   text: 'Sardorga qo‘ng‘iroq qilish',
+  // Ko'rsatkich kuzatuvi.
+  metric: 'Bugungi tushum',
+  value: '640 000',
+  at: '20:00',
   note: "dog' qolgan",
   reason: "dog' qolgan",
   rejectReason: 'Asos yetarli emas',

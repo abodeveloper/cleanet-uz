@@ -46,6 +46,8 @@ import {
   type AssistantActionType,
   type MarkUrgentParams,
   type MessageStaffParams,
+  type StopMetricWatchParams,
+  type WatchMetricParams,
   type ProposeOutcome,
   type RemindMeParams,
   type WatchOrderParams,
@@ -57,6 +59,20 @@ import {
   resolveReminderTime,
 } from './assistant-actions';
 import { AssistantReminderService } from './assistant-reminder.service';
+import { businessDateKey } from '../../../common/utils/business-time.util';
+import {
+  AssistantMetricWatchService,
+  roleSeesMetric,
+} from './assistant-metric-watch.service';
+import {
+  METRIC_DEFAULT_CHECK_MINUTE,
+  METRIC_STOP_INTENT,
+  detectMetric,
+  firstWatchDay,
+  parseMetricWatch,
+  tashkentMinute,
+  type MetricWatchRequest,
+} from './metric-watch-rules';
 import { User } from '../../../entities/user.entity';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { NotificationCategory } from '../../../common/enums';
@@ -78,7 +94,9 @@ type ActionParams =
   | AssignDriverParams
   | AddOrderNoteParams
   | RemindMeParams
-  | MessageStaffParams;
+  | MessageStaffParams
+  | WatchMetricParams
+  | StopMetricWatchParams;
 
 type Candidates = {
   orders: Array<{ id: string; orderNumber: number }>;
@@ -125,6 +143,7 @@ export class AssistantActionService {
     private readonly followUps: FollowUpsService,
     private readonly watches: AssistantWatchService,
     private readonly reminders: AssistantReminderService,
+    private readonly metricWatches: AssistantMetricWatchService,
     private readonly notifications: NotificationsService,
     @InjectRepository(Order) private readonly orderRepo: Repository<Order>,
     @InjectRepository(User) private readonly userRepo: Repository<User>,
@@ -147,13 +166,37 @@ export class AssistantActionService {
       rejected: reason ? [reason] : [],
     });
     if (!user.companyId) return none();
-    const allowed = await this.allowedActions(user);
+    let allowed = await this.allowedActions(user);
     const urgentAsked = URGENT_INTENT.test(message.toLowerCase());
     if (urgentAsked && !allowed.includes('mark_urgent')) {
       return none(
         'Sizda buyurtmani shoshilinchga olish huquqi yo‘q (rahbar «Sozlamalar → Ish qoidalari» da beradi)',
       );
     }
+    if (allowed.length === 0) return none();
+
+    // Ko'rsatkich kuzatuvi — MODELSIZ: ko'rsatkich, chegara va vaqt xodimning
+    // O'Z so'zidan («1 mln» ni model 1 deb o'qishi eng ehtimolli jim xato).
+    const lower = message.toLowerCase();
+    const orderRef = extractOrderRef(message);
+    if (
+      !orderRef &&
+      METRIC_STOP_INTENT.test(lower) &&
+      allowed.includes('stop_metric_watch')
+    ) {
+      return this.proposeStop(lower, user);
+    }
+    const metricReq = orderRef ? null : parseMetricWatch(message);
+    if (metricReq) {
+      if (!allowed.includes('watch_metric')) {
+        return none('Ko‘rsatkich kuzatuvi faqat rahbar va menejerga');
+      }
+      return this.proposeMetric(metricReq, user);
+    }
+    // Model bu ikki turni tanlamaydi — ular faqat yuqoridagi aniq yo'ldan.
+    allowed = allowed.filter(
+      (t) => t !== 'watch_metric' && t !== 'stop_metric_watch',
+    );
     if (allowed.length === 0) return none();
 
     const candidates = await this.candidates(
@@ -301,6 +344,75 @@ ${message.trim()}
     return out;
   }
 
+  private async proposeMetric(
+    req: MetricWatchRequest,
+    user: AuthUser,
+  ): Promise<ProposeOutcome> {
+    const reject = (r: string): ProposeOutcome => ({
+      proposals: [],
+      rejected: [r],
+    });
+    if (!roleSeesMetric(user.role, req.metric)) {
+      return reject('Tushum va chiqim kuzatuvi faqat rahbarga');
+    }
+    if (req.threshold == null) {
+      return reject(
+        'Chegara raqami aytilmagan (masalan «bugungi tushum 1 mln dan kam bo‘lsa ayt»)',
+      );
+    }
+    const now = new Date();
+    const checkMinute =
+      req.direction === 'below'
+        ? (req.checkMinute ?? METRIC_DEFAULT_CHECK_MINUTE)
+        : null;
+    const today = businessDateKey(now);
+    const first = firstWatchDay(
+      today,
+      req.direction,
+      checkMinute,
+      tashkentMinute(now),
+    );
+    const params: WatchMetricParams = {
+      metric: req.metric,
+      direction: req.direction,
+      threshold: req.threshold,
+      checkMinute,
+      daily: req.daily,
+      firstDay: first === today ? 'today' : 'tomorrow',
+      current: await this.metricWatches.currentValue(
+        user.companyId!,
+        req.metric,
+      ),
+    };
+    return {
+      proposals: [await this.sign(user, 'watch_metric', params)],
+      rejected: [],
+    };
+  }
+
+  private async proposeStop(
+    lower: string,
+    user: AuthUser,
+  ): Promise<ProposeOutcome> {
+    const open = await this.metricWatches.listOpen(user);
+    const metric = detectMetric(lower);
+    const watches = metric ? open.filter((w) => w.metric === metric) : open;
+    if (watches.length === 0) {
+      return {
+        proposals: [],
+        rejected: [
+          metric && open.length
+            ? 'Bu ko‘rsatkich bo‘yicha ochiq kuzatuvingiz yo‘q'
+            : 'Sizda ochiq ko‘rsatkich kuzatuvi yo‘q',
+        ],
+      };
+    }
+    return {
+      proposals: [await this.sign(user, 'stop_metric_watch', { watches })],
+      rejected: [],
+    };
+  }
+
   /** Rol + korxona sozlamasi bo‘yicha — karta faqat bajara oladiganga chiqsin. */
   private async allowedActions(user: AuthUser): Promise<AssistantActionType[]> {
     const out: AssistantActionType[] = [];
@@ -319,7 +431,12 @@ ${message.trim()}
   ): Promise<boolean> {
     const action = ASSISTANT_MANAGER_GATE[type];
     if (user.role !== UserRole.MANAGER || !action) return true;
-    return this.permissions.can(user.companyId!, user.userId, user.role, action);
+    return this.permissions.can(
+      user.companyId!,
+      user.userId,
+      user.role,
+      action,
+    );
   }
 
   private canMarkUrgent(user: AuthUser): Promise<boolean> {
@@ -411,7 +528,10 @@ ${message.trim()}
     if (drivers.length === 0) return null;
     const lower = message.toLowerCase();
     const named = drivers.find((d) => {
-      const parts = d.name.toLowerCase().split(/\s+/).filter((p) => p.length >= 3);
+      const parts = d.name
+        .toLowerCase()
+        .split(/\s+/)
+        .filter((p) => p.length >= 3);
       return parts.some((p) => lower.includes(p));
     });
     return (named ?? drivers[0]).id;
@@ -548,13 +668,7 @@ ${message.trim()}
       }
       const order = await this.orderRepo.findOne({
         where: { id: ref.id, companyId: user.companyId! },
-        select: [
-          'id',
-          'orderNumber',
-          'status',
-          'fulfillmentMode',
-          'driverId',
-        ],
+        select: ['id', 'orderNumber', 'status', 'fulfillmentMode', 'driverId'],
       });
       if (!order) return `#${num} buyurtma topilmadi`;
       if (order.fulfillmentMode === OrderFulfillmentMode.ON_SITE) {
@@ -582,7 +696,8 @@ ${message.trim()}
       const ref = c.orders.find((o) => o.orderNumber === num);
       if (!ref) return `#${num || '?'} buyurtma topilmadi`;
       const note = cleanText(d.note, 300);
-      if (!note) return 'Izoh matni aytilmagan (masalan «#151 izohiga: mijoz 18:00 dan keyin uyda»)';
+      if (!note)
+        return 'Izoh matni aytilmagan (masalan «#151 izohiga: mijoz 18:00 dan keyin uyda»)';
       const order = await this.orderRepo.findOne({
         where: { id: ref.id, companyId: user.companyId! },
         select: ['id', 'orderNumber', 'status'],
@@ -619,7 +734,8 @@ ${message.trim()}
 
     if (type === 'message_staff') {
       const staff = c.staff.find((s) => s.id === cleanText(d.staffId, 40));
-      if (!staff) return 'Kimga yozish kerakligi aniqlanmadi — xodim ismini ayting';
+      if (!staff)
+        return 'Kimga yozish kerakligi aniqlanmadi — xodim ismini ayting';
       const text = cleanText(d.note, 500);
       if (!text) return 'Xabar matni aytilmagan';
       const num = Number(cleanText(d.orderRef, 20).replace(/^#/, ''));
@@ -737,7 +853,7 @@ ${message.trim()}
     if (p.type === 'add_order_note') {
       const params = p.params as AddOrderNoteParams;
       const order = await this.orderRepo.findOne({
-        where: { id: params.orderId, companyId: user.companyId! },
+        where: { id: params.orderId, companyId: user.companyId },
         select: ['id', 'notes'],
       });
       if (!order) throw new BadRequestException('Buyurtma topilmadi');
@@ -763,7 +879,9 @@ ${message.trim()}
       const params = p.params as RemindMeParams;
       const dueAt = new Date(params.dueAt);
       if (dueAt.getTime() <= Date.now()) {
-        throw new BadRequestException('Eslatma vaqti o‘tib ketdi — qayta so‘rang');
+        throw new BadRequestException(
+          'Eslatma vaqti o‘tib ketdi — qayta so‘rang',
+        );
       }
       await this.reminders.create(
         { text: params.text, dueAt, orderId: params.orderId ?? null },
@@ -778,12 +896,13 @@ ${message.trim()}
       const target = await this.userRepo.findOne({
         where: {
           id: params.staffId,
-          companyId: user.companyId!,
+          companyId: user.companyId,
           isActive: true,
         },
         select: ['id', 'fullName'],
       });
-      if (!target) throw new BadRequestException('Xodim topilmadi yoki faol emas');
+      if (!target)
+        throw new BadRequestException('Xodim topilmadi yoki faol emas');
       const sender = await this.userRepo.findOne({
         where: { id: user.userId },
         select: ['id', 'fullName', 'role'],
@@ -792,7 +911,7 @@ ${message.trim()}
       const actorRole = sender?.role ?? user.role;
       const n = params.orderNumber;
       await this.notifications.deliver(
-        user.companyId!,
+        user.companyId,
         [
           {
             recipientId: target.id,
@@ -819,6 +938,41 @@ ${message.trim()}
         null,
       );
       return { ok: true, type: 'message_staff', staffName: target.fullName };
+    }
+
+    if (p.type === 'watch_metric') {
+      const params = p.params as WatchMetricParams;
+      // Rol taklifdan keyin o'zgargan bo'lishi mumkin (pul ko'rsatkichi).
+      if (!roleSeesMetric(user.role, params.metric)) {
+        throw new ForbiddenException('Bu ko‘rsatkichni kuzatishga ruxsat yo‘q');
+      }
+      const r = await this.metricWatches.create(
+        {
+          metric: params.metric,
+          direction: params.direction,
+          threshold: params.threshold,
+          checkMinute: params.checkMinute,
+          daily: params.daily,
+        },
+        user,
+      );
+      return {
+        ok: true,
+        type: 'watch_metric',
+        metric: params.metric,
+        daily: params.daily,
+        startsOn: r.startsOn,
+        endsOn: r.endsOn,
+      };
+    }
+
+    if (p.type === 'stop_metric_watch') {
+      const params = p.params as StopMetricWatchParams;
+      const stopped = await this.metricWatches.stop(
+        params.watches.map((w) => w.id),
+        user,
+      );
+      return { ok: true, type: 'stop_metric_watch', stopped };
     }
 
     const params = p.params as ScheduleCallParams;

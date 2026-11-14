@@ -30,7 +30,11 @@ describe('shaxsiy eslatma', () => {
       recipientId: 'u1',
       type: 'assistant_reminder',
       body: 'Sardorga qo‘ng‘iroq · Buyurtma #2',
-      data: { msg: 'assistant_reminder', text: 'Sardorga qo‘ng‘iroq', url: '/orders/o1' },
+      data: {
+        msg: 'assistant_reminder',
+        text: 'Sardorga qo‘ng‘iroq',
+        url: '/orders/o1',
+      },
     });
   });
 
