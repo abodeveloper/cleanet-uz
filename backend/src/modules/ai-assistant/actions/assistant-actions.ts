@@ -17,6 +17,9 @@ export const ASSISTANT_ACTION_TYPES = [
   'schedule_call',
   'watch_order',
   'assign_driver',
+  'add_order_note',
+  'remind_me',
+  'message_staff',
 ] as const;
 export type AssistantActionType = (typeof ASSISTANT_ACTION_TYPES)[number];
 
@@ -47,7 +50,31 @@ export const ASSISTANT_ACTION_ROLES: Record<AssistantActionType, UserRole[]> = {
     UserRole.MANAGER,
     UserRole.OPERATOR,
   ],
+  // Buyurtma izohi — «Buyurtmani tuzatish» (PATCH :id/admin-details) rollari.
+  add_order_note: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
+  // Shaxsiy eslatma hech kimga tegmaydi — AI ishlatadigan har xodim.
+  remind_me: [
+    UserRole.COMPANY_ADMIN,
+    UserRole.MANAGER,
+    UserRole.OPERATOR,
+    UserRole.CASHIER,
+    UserRole.DRIVER,
+    UserRole.WASHER,
+    UserRole.PACKAGER,
+    UserRole.ON_SITE_WASHER,
+  ],
+  // Xodimga ichki xabar — ofis (sex/maydon xodimi bir-biriga AI orqali yozmaydi).
+  message_staff: [
+    UserRole.COMPANY_ADMIN,
+    UserRole.MANAGER,
+    UserRole.OPERATOR,
+    UserRole.CASHIER,
+  ],
 };
+
+/** Eslatma: kamida 1 daqiqa keyin, ko'pi bilan 30 kun oldinga. */
+export const REMIND_MIN_MINUTES = 1;
+export const REMIND_MAX_DAYS = 30;
 
 /**
  * Kuzatuv muddati. Eng qisqasi 5 daqiqa: gilam bir daqiqada bosqichdan
@@ -82,7 +109,7 @@ export const ASSIGN_DRIVER_INTENT =
  * model o‘zicha amal o‘ylab topmasin va ortiqcha chaqiruv bo‘lmasin.
  */
 export const ACTION_QUESTION =
-  /xabar ber|xabar qil|ogohlantir|kuzatib tur|kuzat|сообщи|уведоми|дай знать|notify me|let me know|alert me|shoshilinch(ga|ka)?\s+(qil|ol|o[‘'`’]?tkaz|utkaz|qo[‘'`’]?y|belgila|aylantir)|qo[‘'`’]ng[‘'`’]iroq(ni|lar)? (rejalashtir|qo[‘'`’]y|belgila)|eslatma qo[‘'`’]y|rejalashtir|шошилинч|режалаштир|срочн|запланир|напомин|mark (it )?urgent|schedule (a )?call|remind|biriktir|tayinla|haydovchi.*(qo[‘'`’]?y|ber|yubor)|assign(ing)? (a )?driver|назнач/;
+  /izoh(ga)? (qo[‘'`’]?sh|yoz)|izohiga|eslat|yodimga sol|xabar yubor|xabar yoz|yozib qo[‘'`’]?y|ga ayt(ib qo[‘'`’]?y)?\b|добав.*коммент|напомни|напиши|add (a )?note|send (a )?message|xabar ber|xabar qil|ogohlantir|kuzatib tur|kuzat|сообщи|уведоми|дай знать|notify me|let me know|alert me|shoshilinch(ga|ka)?\s+(qil|ol|o[‘'`’]?tkaz|utkaz|qo[‘'`’]?y|belgila|aylantir)|qo[‘'`’]ng[‘'`’]iroq(ni|lar)? (rejalashtir|qo[‘'`’]y|belgila)|eslatma qo[‘'`’]y|rejalashtir|шошилинч|режалаштир|срочн|запланир|напомин|mark (it )?urgent|schedule (a )?call|remind|biriktir|tayinla|haydovchi.*(qo[‘'`’]?y|ber|yubor)|assign(ing)? (a )?driver|назнач/;
 
 export type MarkUrgentParams = {
   orderId: string;
@@ -115,6 +142,28 @@ export type AssignDriverParams = {
   driverName: string;
 };
 
+export type AddOrderNoteParams = {
+  orderId: string;
+  orderNumber: number;
+  note: string;
+};
+
+export type RemindMeParams = {
+  text: string;
+  /** ISO vaqt. */
+  dueAt: string;
+  orderId?: string;
+  orderNumber?: number;
+};
+
+export type MessageStaffParams = {
+  staffId: string;
+  staffName: string;
+  text: string;
+  orderId?: string;
+  orderNumber?: number;
+};
+
 export type AssistantActionProposal =
   | {
       token: string;
@@ -139,6 +188,24 @@ export type AssistantActionProposal =
       type: 'assign_driver';
       params: AssignDriverParams;
       expiresAt: string;
+    }
+  | {
+      token: string;
+      type: 'add_order_note';
+      params: AddOrderNoteParams;
+      expiresAt: string;
+    }
+  | {
+      token: string;
+      type: 'remind_me';
+      params: RemindMeParams;
+      expiresAt: string;
+    }
+  | {
+      token: string;
+      type: 'message_staff';
+      params: MessageStaffParams;
+      expiresAt: string;
     };
 
 export type AssistantActionResult =
@@ -156,7 +223,10 @@ export type AssistantActionResult =
       type: 'assign_driver';
       orderNumber: number;
       driverName: string;
-    };
+    }
+  | { ok: true; type: 'add_order_note'; orderNumber: number }
+  | { ok: true; type: 'remind_me'; dueAt: string }
+  | { ok: true; type: 'message_staff'; staffName: string };
 
 /** Model chiqishi — ishonchsiz manba, har maydon tekshiriladi. */
 export type RawActionDraft = {
@@ -169,6 +239,10 @@ export type RawActionDraft = {
   watchKind?: unknown;
   minutes?: unknown;
   driverId?: unknown;
+  /** Eslatma soati `HH:MM` (Toshkent). */
+  time?: unknown;
+  /** Xabar oluvchi xodim (ro'yxatdan). */
+  staffId?: unknown;
 };
 
 /**
@@ -253,6 +327,38 @@ function tashkentAt(day: string, hour: number): Date {
   return new Date(`${day}T${String(hour).padStart(2, '0')}:00:00+05:00`);
 }
 
+/**
+ * Eslatma vaqti (Toshkent): `minutes` — hozirdan N daqiqa keyin; aks holda
+ * `date` + `time` (sana bo'lmasa — bugun, o'tib ketgan bo'lsa — ertaga
+ * shu soat). Chegaradan tashqari yoki tushunarsiz — `null` (karta chiqmaydi,
+ * sababi aytiladi).
+ */
+export function resolveReminderTime(
+  d: { minutes?: unknown; date?: unknown; time?: unknown },
+  now = new Date(),
+): Date | null {
+  const max = now.getTime() + REMIND_MAX_DAYS * 24 * 3600_000;
+  if (typeof d.minutes === 'number' && Number.isFinite(d.minutes)) {
+    const m = Math.round(d.minutes);
+    if (m < REMIND_MIN_MINUTES) return null;
+    const at = new Date(now.getTime() + m * 60_000);
+    return at.getTime() <= max ? at : null;
+  }
+  const time =
+    typeof d.time === 'string' ? /^(\d{1,2}):(\d{2})$/.exec(d.time.trim()) : null;
+  if (!time || Number(time[1]) > 23 || Number(time[2]) > 59) return null;
+  const hhmm = `${time[1].padStart(2, '0')}:${time[2]}`;
+  const hasDate = typeof d.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.date);
+  const day = hasDate ? (d.date as string) : tashkentDate(now);
+  let at = new Date(`${day}T${hhmm}:00+05:00`);
+  if (Number.isNaN(at.getTime())) return null;
+  if (at.getTime() <= now.getTime()) {
+    if (hasDate) return null;
+    at = new Date(`${addDays(day, 1)}T${hhmm}:00+05:00`);
+  }
+  return at.getTime() <= max ? at : null;
+}
+
 export function cleanText(v: unknown, max: number): string {
   if (typeof v !== 'string') return '';
   return (
@@ -277,6 +383,15 @@ export function describeProposalUz(a: AssistantActionProposal): string {
   }
   if (a.type === 'assign_driver') {
     return `#${a.params.orderNumber} buyurtmaga haydovchi biriktirish: ${a.params.driverName}`;
+  }
+  if (a.type === 'add_order_note') {
+    return `#${a.params.orderNumber} buyurtma izohiga qo‘shish: «${a.params.note}»`;
+  }
+  if (a.type === 'remind_me') {
+    return `Xodimning o‘ziga eslatma (${a.params.dueAt}, Toshkent vaqtida ayting): «${a.params.text}»`;
+  }
+  if (a.type === 'message_staff') {
+    return `${a.params.staffName} ga ichki xabar: «${a.params.text}»`;
   }
   const p = a.params;
   const base =

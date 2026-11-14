@@ -11,6 +11,7 @@ import {
   ACTION_QUESTION,
   actionsForRole,
   resolveCallTime,
+  resolveReminderTime,
 } from './assistant-actions';
 
 const ORDER_ID = '11111111-1111-1111-1111-111111111111';
@@ -20,10 +21,27 @@ const STRANGER_ID = '33333333-3333-3333-3333-333333333333';
 describe('AI yordamchi amallari', () => {
   const llm = { generateJson: jest.fn() };
   const permissions = { can: jest.fn() };
-  const orders = { setUrgent: jest.fn() };
+  const orders = { setUrgent: jest.fn(), updateOrderByAdmin: jest.fn() };
   const intake = { assignDriver: jest.fn() };
   const followUps = { scheduleSalesCall: jest.fn() };
   const watches = { create: jest.fn() };
+  const reminders = { create: jest.fn() };
+  const notifications = { deliver: jest.fn() };
+  const STAFF_ID = '44444444-4444-4444-4444-444444444444';
+  const userQb = {
+    select: () => userQb,
+    where: () => userQb,
+    andWhere: () => userQb,
+    orderBy: () => userQb,
+    take: () => userQb,
+    getMany: jest.fn().mockResolvedValue([
+      { id: STAFF_ID, fullName: 'Umid Qodirov', role: UserRole.WASHER },
+    ]),
+  };
+  const userRepo = {
+    createQueryBuilder: () => userQb,
+    findOne: jest.fn(),
+  };
   const order = {
     id: ORDER_ID,
     orderNumber: 452,
@@ -49,7 +67,10 @@ describe('AI yordamchi amallari', () => {
     intake as never,
     followUps as never,
     watches as never,
+    reminders as never,
+    notifications as never,
     orderRepo as never,
+    userRepo as never,
   );
 
   const admin: AuthUser = {
@@ -121,14 +142,103 @@ describe('AI yordamchi amallari', () => {
       false,
     );
     expect(ACTION_QUESTION.test('qancha qarz bor')).toBe(false);
+    expect(ACTION_QUESTION.test('#452 izohiga yoz: 18:00 dan keyin')).toBe(true);
+    expect(ACTION_QUESTION.test('menga soat 15:00 da eslat')).toBe(true);
+    expect(ACTION_QUESTION.test('Umidga xabar yubor: gilamni tez yuvsin')).toBe(
+      true,
+    );
   });
 
-  it('pulga tegadigan amal yo‘q; yuvuvchi va haydovchiga amal taklif qilinmaydi', () => {
-    expect(actionsForRole(UserRole.WASHER)).toEqual([]);
-    expect(actionsForRole(UserRole.DRIVER)).toEqual([]);
+  it('buyurtma izohi: eski izoh qoladi, yangi qator oxirida, tahrir yo‘li orqali', async () => {
+    respond([{ type: 'add_order_note', orderRef: '452', note: 'Mijoz 18:00 dan keyin uyda' }]);
+    const [p] = await propose('#452 izohiga yoz: mijoz 18:00 dan keyin uyda', []);
+    expect(p).toMatchObject({
+      type: 'add_order_note',
+      params: { orderNumber: 452, note: 'Mijoz 18:00 dan keyin uyda' },
+    });
+    orderRepo.findOne.mockResolvedValueOnce({ id: ORDER_ID, notes: 'Eski izoh' });
+    expect(await service.confirm(p.token, admin)).toEqual({
+      ok: true,
+      type: 'add_order_note',
+      orderNumber: 452,
+    });
+    expect(orders.updateOrderByAdmin).toHaveBeenCalledWith(
+      ORDER_ID,
+      { notes: 'Eski izoh\nMijoz 18:00 dan keyin uyda' },
+      admin,
+    );
+  });
+
+  it('eslatma: vaqt aytilmasa karta yo‘q va sababi aytiladi; tasdiqda yoziladi', async () => {
+    respond([{ type: 'remind_me', note: 'Sardorga qo‘ng‘iroq' }]);
+    const r = await outcome('menga Sardorga qo‘ng‘iroqni eslat', []);
+    expect(r.proposals).toHaveLength(0);
+    expect(r.rejected[0]).toContain('vaqti aniq emas');
+
+    respond([{ type: 'remind_me', note: 'Sardorga qo‘ng‘iroq', minutes: 30 }]);
+    const [p] = await propose('30 daqiqadan keyin Sardorga qo‘ng‘iroqni eslat', []);
+    expect(p.type).toBe('remind_me');
+    await service.confirm(p.token, admin);
+    expect(reminders.create).toHaveBeenCalledWith(
+      expect.objectContaining({ text: 'Sardorga qo‘ng‘iroq', orderId: null }),
+      admin,
+    );
+  });
+
+  it('ichki xabar: oluvchi faqat xodimlar ro‘yxatidan, matn o‘zi; tasdiqda bildirishnoma', async () => {
+    respond([{ type: 'message_staff', staffId: STRANGER_ID, note: 'salom' }]);
+    const r = await outcome('Umidga xabar yubor: salom', []);
+    expect(r.proposals).toHaveLength(0);
+
+    respond([{ type: 'message_staff', staffId: STAFF_ID, note: 'Gilamni tez yuvsin', orderRef: '452' }]);
+    const [p] = await propose('Umidga xabar yubor: #452 gilamni tez yuvsin', []);
+    expect(p).toMatchObject({
+      type: 'message_staff',
+      params: { staffId: STAFF_ID, text: 'Gilamni tez yuvsin', orderNumber: 452 },
+    });
+    userRepo.findOne
+      .mockResolvedValueOnce({ id: STAFF_ID, fullName: 'Umid Qodirov' })
+      .mockResolvedValueOnce({ id: 'u1', fullName: 'Abbos', role: UserRole.COMPANY_ADMIN });
+    expect(await service.confirm(p.token, admin)).toEqual({
+      ok: true,
+      type: 'message_staff',
+      staffName: 'Umid Qodirov',
+    });
+    const [, routed] = notifications.deliver.mock.calls[0];
+    expect(routed[0]).toMatchObject({
+      recipientId: STAFF_ID,
+      type: 'assistant_staff_message',
+      data: { msg: 'assistant_staff_message', text: 'Gilamni tez yuvsin', orderNumber: 452 },
+    });
+  });
+
+  it('eslatma vaqti: daqiqa, soat (o‘tgan bo‘lsa — ertaga), chegaradan tashqari — yo‘q', () => {
+    const now = new Date('2026-11-14T10:00:00Z'); // Toshkent 15:00
+    expect(resolveReminderTime({ minutes: 30 }, now)?.toISOString()).toBe(
+      '2026-11-14T10:30:00.000Z',
+    );
+    expect(resolveReminderTime({ time: '18:30' }, now)?.toISOString()).toBe(
+      '2026-11-14T13:30:00.000Z',
+    );
+    expect(resolveReminderTime({ time: '09:00' }, now)?.toISOString()).toBe(
+      '2026-11-15T04:00:00.000Z',
+    );
+    expect(resolveReminderTime({ time: '09:00', date: '2026-11-13' }, now)).toBeNull();
+    expect(resolveReminderTime({ minutes: 0 }, now)).toBeNull();
+    expect(resolveReminderTime({ minutes: 60 * 24 * 31 }, now)).toBeNull();
+    expect(resolveReminderTime({ time: '25:00' }, now)).toBeNull();
+    expect(resolveReminderTime({}, now)).toBeNull();
+  });
+
+  it('pulga tegadigan amal yo‘q; yuvuvchi va haydovchiga faqat O‘ZIGA eslatma', () => {
+    // Shaxsiy eslatma hech kimga va hech narsaga tegmaydi — boshqa amal yo'q.
+    expect(actionsForRole(UserRole.WASHER)).toEqual(['remind_me']);
+    expect(actionsForRole(UserRole.DRIVER)).toEqual(['remind_me']);
     expect(actionsForRole(UserRole.CASHIER)).toEqual([
       'mark_urgent',
       'watch_order',
+      'remind_me',
+      'message_staff',
     ]);
     expect(actionsForRole(UserRole.OPERATOR)).toContain('assign_driver');
   });

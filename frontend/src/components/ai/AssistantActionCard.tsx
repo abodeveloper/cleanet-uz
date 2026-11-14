@@ -1,6 +1,18 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, Check, Eye, Flame, Loader2, X } from 'lucide-react';
+import {
+  AlarmClock,
+  CalendarClock,
+  Check,
+  Eye,
+  Flame,
+  Loader2,
+  MessageSquare,
+  NotebookPen,
+  Truck,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import { queryKeys } from '@/api';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/i18n';
@@ -21,6 +33,17 @@ import { useAssistantUiStore } from '@/stores/assistant-ui-store';
  * Holat suhbat tarixida saqlanadi: qayta ochilgan suhbatda bajarilgan
  * karta yana bosilmaydi.
  */
+/** Har amal turi o'z ikonkasi bilan — karta nimani qilishi bir qarashda bilinsin. */
+const ACTION_ICON: Record<Card['type'], LucideIcon> = {
+  mark_urgent: Flame,
+  watch_order: Eye,
+  schedule_call: CalendarClock,
+  assign_driver: Truck,
+  add_order_note: NotebookPen,
+  remind_me: AlarmClock,
+  message_staff: MessageSquare,
+};
+
 export function AssistantActionCard({
   messageId,
   action,
@@ -37,12 +60,7 @@ export function AssistantActionCard({
   const { title, lines } = actionCardText(action, t, formatDateTime);
   const state = action.state ?? 'pending';
   const expired = state === 'pending' && isActionExpired(action);
-  const Icon =
-    action.type === 'mark_urgent'
-      ? Flame
-      : action.type === 'watch_order'
-        ? Eye
-        : CalendarClock;
+  const Icon = ACTION_ICON[action.type];
 
   const confirm = async () => {
     setRunning(true);

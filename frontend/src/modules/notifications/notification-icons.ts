@@ -203,6 +203,8 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   business_health_weekly: Sparkles,
   // AI yordamchidan so'ralgan buyurtma kuzatuvi.
   assistant_watch: Sparkles,
+  assistant_reminder: AlarmClock,
+  assistant_staff_message: Bell,
   attendance_review_pending: MapPin,
   attendance_face_rejected: ShieldAlert,
   attendance_reminder: AlarmClock,
@@ -283,6 +285,8 @@ const TYPE_TONE: Partial<Record<string, NotificationTone>> = {
   business_health_daily: 'warning',
   business_health_weekly: 'info',
   assistant_watch: 'info',
+  assistant_reminder: 'info',
+  assistant_staff_message: 'info',
   attendance_review_pending: 'warning',
   attendance_face_rejected: 'danger',
   attendance_reminder: 'warning',

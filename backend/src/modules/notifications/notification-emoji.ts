@@ -108,6 +108,8 @@ const TYPE_EMOJI: Record<string, string> = {
   business_health_daily: '📊',
   business_health_weekly: '🗓️',
   assistant_watch: '👀',
+  assistant_reminder: '⏰',
+  assistant_staff_message: '💬',
   attendance_review_pending: '📍',
   attendance_face_rejected: '🚨',
   attendance_reminder: '⏰',

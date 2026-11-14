@@ -12825,6 +12825,16 @@ export const en: TranslationSchema = {
         who: 'The employee who asked for the watch',
         when: 'The AI assistant was asked “notify me when #151 changes” (up to 7 days)',
       },
+      assistant_reminder: {
+        text: 'Personal reminder',
+        who: 'The employee who set the reminder',
+        when: 'When the time asked of the AI assistant («remind me at 15:00 …») comes',
+      },
+      assistant_staff_message: {
+        text: 'Internal message from a colleague',
+        who: 'The employee the message is addressed to',
+        when: 'When an office employee confirms «message Umid: …» in the AI assistant',
+      },
       attendance_absent: {
         text: 'Employees did not come to work',
         who: 'Owner and manager',
@@ -13361,6 +13371,8 @@ export const en: TranslationSchema = {
     ai_own_key_failed_model: { title: 'Your own AI key’s model wasn’t found', body: 'The model name in settings is wrong · Staff can’t use the AI assistant · Fix the model name in «Settings → AI assistant»' },
     assistant_watch_stays: { title: '#{{n}} still: {{stage}}', body: 'Your watch · {{remaining}} passed, status unchanged' },
     assistant_watch_changed: { title: '#{{n}} changed status', body: '{{stage}} → {{toStage}} · Your watch' },
+    assistant_reminder: { title: 'Reminder', body: '{{text}} · Order #{{n}}' },
+    assistant_staff_message: { title: '{{actor}} sent a message', body: '{{text}} · Order #{{n}}' },
     attendance_review_pending: { title: 'An attendance check-in needs your decision', body: 'Employee: {{employee}} · The location is doubtful — approve or reject' },
     attendance_face_rejected: { title: 'Face did not match at attendance check-in', body: 'Account: {{employee}} · Someone tried to check in from it — view the photo' },
     attendance_reminder: { title: 'Mark your arrival at work', body: 'The shift started at {{time}}' },
@@ -13527,6 +13539,21 @@ export const en: TranslationSchema = {
         title: 'Assign a driver to order #{{n}}',
         driver: 'Driver: {{name}}',
         done: 'Order #{{n}} — {{name}} assigned',
+      },
+      addOrderNote: {
+        title: 'Add to order #{{n}} note',
+        keeps: 'The old note stays — a new line is appended',
+        done: 'Added to order #{{n}} note',
+      },
+      remindMe: {
+        title: 'Reminder: {{when}}',
+        order: 'Order #{{n}}',
+        onlyYou: 'Only you get this message',
+        done: 'Reminder set — {{when}}',
+      },
+      messageStaff: {
+        title: 'Send a message to {{name}}',
+        done: 'Message sent to {{name}}',
       },
       scheduleCall: {
         title: 'Schedule a call for {{count}} customers',

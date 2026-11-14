@@ -556,7 +556,7 @@ jurnal. Token = taklifning o'zi (bazada holat yo'q): `sub` (faqat o'sha
 xodim), `cid`, parametrlar; sir `JWT_SECRET:ai-action`, 15 daqiqa; rol
 bajarishda QAYTA tekshiriladi. Model ixtiyoriy id o'ylab topa olmaydi:
 buyurtma/mijoz faqat savoldagi raqam yoki shu javob uchun olingan
-ma'lumotdan (sxemada `enum`). Hozircha IKKI amal va ikkalasi ham pulga
+ma'lumotdan (sxemada `enum`). Dastlab IKKI amal edi va ikkalasi ham pulga
 tegmaydi: `mark_urgent`, `schedule_call` (≤10 mijoz). Pul amallari alohida
 qaror bilan. `scheduleSalesCall` qo'ng'iroq JURNALIGA yozmaydi — hech kim
 gaplashmagan, yozuv soxta dalil bo'lardi; mijozda ochiq sotuv qo'ng'irog'i
@@ -587,6 +587,25 @@ Muddat 5 daqiqa … 7 kun; chegaradan tashqari so'rov kartada AYTILADI
 Bir odamda bitta buyurtmaga bitta ochiq kuzatuv (yangisi — `replaced`).
 O'tgan vaqt bazada hisoblanadi: `created_at` mintaqasiz, JS'da o'qilsa
 Toshkentda 5 soat ortiq chiqqan. Guard: `actions/assistant-watch.spec.ts`.
+**D bosqichi — yana uch PULSIZ amal (2026-11-14):**
+- `add_order_note` (rahbar, menejer — `MANAGER_ORDERS`, operator): izoh
+  buyurtma izohining OXIRIGA yangi qator bo'lib qo'shiladi (eski matn
+  o'chmaydi, ≤ 2000), oddiy `updateOrderByAdmin` orqali — jurnal o'sha.
+  Yopilgan buyurtmaga taklif qilinmaydi.
+- `remind_me` (HAMMA xodim rollari — yuvuvchi va haydovchiga ham): «30
+  daqiqadan keyin / soat 15:00 da eslat». Vaqt `resolveReminderTime`
+  (daqiqa yoki Toshkent soati; o'tgan soat — ertaga; 1 daqiqa … 30 kun,
+  aks holda karta SABAB aytadi). Jadval `assistant_reminders`
+  (`AssistantReminderService`, migratsiya `1793320000000`), har daqiqa;
+  egallash va o'qish BITTA `UPDATE … RETURNING` + `FOR UPDATE SKIP LOCKED`
+  (Postgres'da TypeORM natijasi `[qatorlar, soni]` — oddiy massiv deb
+  o'qilganda xabar bo'sh `company_id` bilan yiqilgan). Xabar
+  `assistant_reminder` faqat egasiga.
+- `message_staff` (rahbar, menejer, operator, kassir): faol xodimga ichki
+  xabar (`assistant_staff_message`, «Operator Ali xabar yubordi»), xodim
+  faqat promptdagi ro'yxatdan (`enum`), bajarishda qayta tekshiriladi.
+Ikkala yangi xabar turi mavzu `assistant_watch` da. Guard:
+`actions/assistant-reminder.spec.ts`.
 
 **Kengaytirilgan panel** — kompyuterda sarlavhadagi tugma (`expanded`,
 `assistant-ui-store`, eslab qolinadi): o'ngda yuqoridan pastgacha, eni

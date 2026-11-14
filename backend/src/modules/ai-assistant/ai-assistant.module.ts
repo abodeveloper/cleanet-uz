@@ -56,6 +56,8 @@ import { JwtModule } from '@nestjs/jwt';
 import { Order } from '../../entities/order.entity';
 import { AssistantActionService } from './actions/assistant-action.service';
 import { AssistantWatchService } from './actions/assistant-watch.service';
+import { AssistantReminderService } from './actions/assistant-reminder.service';
+import { AssistantReminder } from '../../entities/assistant-reminder.entity';
 import { AssistantWatch } from '../../entities/assistant-watch.entity';
 import { NotificationReminder } from '../../entities/notification-reminder.entity';
 
@@ -93,6 +95,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
       NotificationReminder,
       Order,
       AssistantWatch,
+      AssistantReminder,
     ]),
   ],
   controllers: [
@@ -125,6 +128,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     BusinessHealthNotifier,
     AssistantActionService,
     AssistantWatchService,
+    AssistantReminderService,
   ],
   exports: [
     AiAssistantService,

@@ -120,6 +120,8 @@ const SAMPLE: Record<string, string> = {
   shortId: 'A-12',
   itemCount: '3',
   location: 'B-4',
+  // AI yordamchi: eslatma va ichki xabar matni (xodimning o'z so'zi).
+  text: 'Sardorga qo‘ng‘iroq qilish',
   note: "dog' qolgan",
   reason: "dog' qolgan",
   rejectReason: 'Asos yetarli emas',

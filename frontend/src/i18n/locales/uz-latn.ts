@@ -12898,6 +12898,16 @@ export const uzLatn = {
         who: 'Kuzatuvni so‘ragan xodimning o‘zi',
         when: 'AI yordamchiga «#151 holati o‘zgarsa xabar ber» deyilgan bo‘lsa (7 kungacha)',
       },
+      assistant_reminder: {
+        text: 'Shaxsiy eslatma',
+        who: 'Eslatmani qo‘ygan xodimning o‘zi',
+        when: 'AI yordamchiga «menga soat 15:00 da eslat: …» deyilgan va vaqti kelganda',
+      },
+      assistant_staff_message: {
+        text: 'Hamkasbdan ichki xabar',
+        who: 'Xabar yo‘llangan xodim',
+        when: 'Ofis xodimi AI yordamchi orqali «Umidga xabar yubor: …» deb tasdiqlaganda',
+      },
       attendance_absent: {
         text: 'Xodimlar ishga kelmadi',
         who: 'Korxona rahbari va menejer',
@@ -13434,6 +13444,8 @@ export const uzLatn = {
     ai_own_key_failed_model: { title: 'O‘z AI kalitingizdagi model topilmadi', body: 'Sozlamadagi model nomi noto‘g‘ri · Xodimlar AI yordamchidan foydalana olmayapti · Model nomini «Sozlamalar → AI yordamchi» da tuzating' },
     assistant_watch_stays: { title: '#{{n}} hali ham: {{stage}}', body: 'Siz so‘ragan kuzatuv · {{remaining}} o‘tib ham holat o‘zgarmadi' },
     assistant_watch_changed: { title: '#{{n}} holati o‘zgardi', body: '{{stage}} → {{toStage}} · Siz so‘ragan kuzatuv' },
+    assistant_reminder: { title: 'Eslatma', body: '{{text}} · Buyurtma #{{n}}' },
+    assistant_staff_message: { title: '{{actor}} xabar yubordi', body: '{{text}} · Buyurtma #{{n}}' },
     attendance_review_pending: { title: 'Davomat belgilashi qaroringizni kutmoqda', body: 'Xodim: {{employee}} · Joyi shubhali — tasdiqlang yoki rad eting' },
     attendance_face_rejected: { title: 'Davomatda yuz mos kelmadi', body: 'Hisob: {{employee}} · Kimdir shu hisobdan belgilashga urindi — suratni ko‘ring' },
     attendance_reminder: { title: 'Ishga kelganingizni belgilang', body: 'Ish vaqti {{time}} da boshlangan' },
@@ -13600,6 +13612,21 @@ export const uzLatn = {
         title: '#{{n}} buyurtmaga haydovchi biriktirish',
         driver: 'Haydovchi: {{name}}',
         done: '#{{n}} — {{name}} biriktirildi',
+      },
+      addOrderNote: {
+        title: '#{{n}} buyurtma izohiga qo‘shish',
+        keeps: 'Eski izoh o‘chmaydi — yangi qator oxiriga qo‘shiladi',
+        done: '#{{n}} izohiga qo‘shildi',
+      },
+      remindMe: {
+        title: 'Eslatma: {{when}}',
+        order: 'Buyurtma #{{n}}',
+        onlyYou: 'Xabar faqat sizga keladi',
+        done: 'Eslatma qo‘yildi — {{when}}',
+      },
+      messageStaff: {
+        title: '{{name}} ga xabar yuborish',
+        done: '{{name}} ga xabar yuborildi',
       },
       scheduleCall: {
         title: '{{count}} ta mijozga qo‘ng‘iroq rejalashtirish',

@@ -1352,6 +1352,18 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         who: 'Kuzatuvni so‘ragan xodimning o‘zi',
         when: 'AI yordamchiga «#151 holati o‘zgarsa xabar ber» deyilgan bo‘lsa (7 kungacha)',
       },
+      {
+        id: 'assistant_reminder',
+        text: 'Shaxsiy eslatma',
+        who: 'Eslatmani qo‘ygan xodimning o‘zi',
+        when: 'AI yordamchiga «menga soat 15:00 da eslat: …» deyilgan va vaqti kelganda',
+      },
+      {
+        id: 'assistant_staff_message',
+        text: 'Hamkasbdan ichki xabar',
+        who: 'Xabar yo‘llangan xodim',
+        when: 'Ofis xodimi AI yordamchi orqali «Umidga xabar yubor: …» deb tasdiqlaganda',
+      },
     ],
   },
   {
@@ -1653,6 +1665,8 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   business_health_daily: 'business_health',
   business_health_weekly: 'business_health',
   assistant_watch: 'assistant_watch',
+  assistant_reminder: 'assistant_watch',
+  assistant_staff_message: 'assistant_watch',
 
   subscription_expiring: 'subscription',
   subscription_expired: 'subscription',

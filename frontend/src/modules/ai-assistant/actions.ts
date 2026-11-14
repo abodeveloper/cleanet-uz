@@ -50,6 +50,30 @@ export type AssistantActionProposal =
         driverName: string;
       };
       expiresAt: string;
+    }
+  | {
+      token: string;
+      type: 'add_order_note';
+      params: { orderId: string; orderNumber: number; note: string };
+      expiresAt: string;
+    }
+  | {
+      token: string;
+      type: 'remind_me';
+      params: { text: string; dueAt: string; orderId?: string; orderNumber?: number };
+      expiresAt: string;
+    }
+  | {
+      token: string;
+      type: 'message_staff';
+      params: {
+        staffId: string;
+        staffName: string;
+        text: string;
+        orderId?: string;
+        orderNumber?: number;
+      };
+      expiresAt: string;
     };
 
 /** «Holati o'zgarsa» kuzatuvi shuncha kun davom etadi (backend bilan bir xil). */
@@ -70,7 +94,10 @@ export type AssistantActionResult =
       type: 'assign_driver';
       orderNumber: number;
       driverName: string;
-    };
+    }
+  | { ok: true; type: 'add_order_note'; orderNumber: number }
+  | { ok: true; type: 'remind_me'; dueAt: string }
+  | { ok: true; type: 'message_staff'; staffName: string };
 
 export type AssistantActionState = 'pending' | 'running' | 'done' | 'cancelled' | 'failed';
 
@@ -121,6 +148,35 @@ export function actionCardText(
       lines: [t('assistant.actions.assignDriver.driver', { name: a.params.driverName })],
     };
   }
+  if (a.type === 'add_order_note') {
+    return {
+      title: t('assistant.actions.addOrderNote.title', { n: a.params.orderNumber }),
+      lines: [`«${a.params.note}»`, t('assistant.actions.addOrderNote.keeps')],
+    };
+  }
+  if (a.type === 'remind_me') {
+    return {
+      title: t('assistant.actions.remindMe.title', { when: formatDateTime(a.params.dueAt) }),
+      lines: [
+        `«${a.params.text}»`,
+        a.params.orderNumber
+          ? t('assistant.actions.remindMe.order', { n: a.params.orderNumber })
+          : null,
+        t('assistant.actions.remindMe.onlyYou'),
+      ].filter((x): x is string => Boolean(x)),
+    };
+  }
+  if (a.type === 'message_staff') {
+    return {
+      title: t('assistant.actions.messageStaff.title', { name: a.params.staffName }),
+      lines: [
+        `«${a.params.text}»`,
+        a.params.orderNumber
+          ? t('assistant.actions.remindMe.order', { n: a.params.orderNumber })
+          : null,
+      ].filter((x): x is string => Boolean(x)),
+    };
+  }
   const names = a.params.customers.map((c) => c.name);
   const rest = names.length - NAMES_SHOWN;
   return {
@@ -155,6 +211,15 @@ export function actionResultText(
       n: r.orderNumber,
       name: r.driverName,
     });
+  }
+  if (r.type === 'add_order_note') {
+    return t('assistant.actions.addOrderNote.done', { n: r.orderNumber });
+  }
+  if (r.type === 'remind_me') {
+    return t('assistant.actions.remindMe.done', { when: formatDateTime(r.dueAt) });
+  }
+  if (r.type === 'message_staff') {
+    return t('assistant.actions.messageStaff.done', { name: r.staffName });
   }
   const done = t('assistant.actions.scheduleCall.done', { count: r.scheduled });
   return r.skipped > 0

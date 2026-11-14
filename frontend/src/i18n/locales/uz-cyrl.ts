@@ -12863,6 +12863,16 @@ export const uzCyrl: TranslationSchema = {
         who: 'Кузатувни сўраган ходимнинг ўзи',
         when: 'AI ёрдамчига «#151 ҳолати ўзгарса хабар бер» дейилган бўлса (7 кунгача)',
       },
+      assistant_reminder: {
+        text: 'Шахсий эслатма',
+        who: 'Эслатмани қўйган ходимнинг ўзи',
+        when: 'AI ёрдамчига «менга соат 15:00 да эслат: …» дейилган ва вақти келганда',
+      },
+      assistant_staff_message: {
+        text: 'Ҳамкасбдан ички хабар',
+        who: 'Хабар йўлланган ходим',
+        when: 'Офис ходими AI ёрдамчи орқали «Умидга хабар юбор: …» деб тасдиқлаганда',
+      },
       attendance_absent: {
         text: 'Ходимлар ишга келмади',
         who: 'Корхона раҳбари ва менежер',
@@ -13399,6 +13409,8 @@ export const uzCyrl: TranslationSchema = {
     ai_own_key_failed_model: { title: 'Ўз AI калитингиздаги модел топилмади', body: 'Созламадаги модел номи нотўғри · Ходимлар AI ёрдамчидан фойдалана олмаяпти · Модел номини «Созламалар → AI ёрдамчи» да тузатинг' },
     assistant_watch_stays: { title: '#{{n}} ҳали ҳам: {{stage}}', body: 'Сиз сўраган кузатув · {{remaining}} ўтиб ҳам ҳолат ўзгармади' },
     assistant_watch_changed: { title: '#{{n}} ҳолати ўзгарди', body: '{{stage}} → {{toStage}} · Сиз сўраган кузатув' },
+    assistant_reminder: { title: 'Эслатма', body: '{{text}} · Буюртма #{{n}}' },
+    assistant_staff_message: { title: '{{actor}} хабар юборди', body: '{{text}} · Буюртма #{{n}}' },
     attendance_review_pending: { title: 'Давомат белгилаши қарорингизни кутмоқда', body: 'Ходим: {{employee}} · Жойи шубҳали — тасдиқланг ёки рад этинг' },
     attendance_face_rejected: { title: 'Давоматда юз мос келмади', body: 'Ҳисоб: {{employee}} · Кимдир шу ҳисобдан белгилашга уринди — суратни кўринг' },
     attendance_reminder: { title: 'Ишга келганингизни белгиланг', body: 'Иш вақти {{time}} да бошланган' },
@@ -13565,6 +13577,21 @@ export const uzCyrl: TranslationSchema = {
         title: '#{{n}} буюртмага ҳайдовчи бириктириш',
         driver: 'Ҳайдовчи: {{name}}',
         done: '#{{n}} — {{name}} бириктирилди',
+      },
+      addOrderNote: {
+        title: '#{{n}} буюртма изоҳига қўшиш',
+        keeps: 'Эски изоҳ ўчмайди — янги қатор охирига қўшилади',
+        done: '#{{n}} изоҳига қўшилди',
+      },
+      remindMe: {
+        title: 'Эслатма: {{when}}',
+        order: 'Буюртма #{{n}}',
+        onlyYou: 'Хабар фақат сизга келади',
+        done: 'Эслатма қўйилди — {{when}}',
+      },
+      messageStaff: {
+        title: '{{name}} га хабар юбориш',
+        done: '{{name}} га хабар юборилди',
       },
       scheduleCall: {
         title: '{{count}} та мижозга қўнғироқ режалаштириш',

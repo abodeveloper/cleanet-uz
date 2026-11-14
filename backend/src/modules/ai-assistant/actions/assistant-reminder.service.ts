@@ -1,0 +1,108 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { DataSource, Repository } from 'typeorm';
+import { NotificationCategory } from '../../../common/enums';
+import type { AuthUser } from '../../../common/interfaces/auth.interface';
+import { AssistantReminder } from '../../../entities/assistant-reminder.entity';
+import { NotificationsService } from '../../notifications/notifications.service';
+import type { RoutedNotification } from '../../notifications/notification.types';
+
+type DueRow = {
+  id: string;
+  company_id: string;
+  user_id: string;
+  text: string;
+  order_id: string | null;
+  order_number: number | null;
+};
+
+/**
+ * Shaxsiy eslatma (`remind_me`): tasdiqdan keyin yoziladi, har daqiqa
+ * vaqti kelganlari yuboriladi. Har eslatma BIR MARTA — `sent_at` atomar
+ * to'ldiriladi (`sent_at IS NULL` sharti), ya'ni ikki jarayon bitta
+ * eslatmani ikki marta yubormaydi.
+ */
+@Injectable()
+export class AssistantReminderService {
+  private readonly logger = new Logger(AssistantReminderService.name);
+
+  constructor(
+    @InjectDataSource() private readonly db: DataSource,
+    @InjectRepository(AssistantReminder)
+    private readonly repo: Repository<AssistantReminder>,
+    private readonly notifications: NotificationsService,
+  ) {}
+
+  async create(
+    input: { text: string; dueAt: Date; orderId?: string | null },
+    user: AuthUser,
+  ): Promise<{ dueAt: Date }> {
+    const row = await this.repo.save(
+      this.repo.create({
+        companyId: user.companyId!,
+        userId: user.userId,
+        text: input.text.slice(0, 300),
+        orderId: input.orderId ?? null,
+        dueAt: input.dueAt,
+        sentAt: null,
+      }),
+    );
+    return { dueAt: row.dueAt };
+  }
+
+  @Cron(CronExpression.EVERY_MINUTE)
+  async tick(): Promise<void> {
+    try {
+      await this.sendDue();
+    } catch (err) {
+      this.logger.error('Eslatmalarni yuborib bo‘lmadi', err as Error);
+    }
+  }
+
+  async sendDue(): Promise<void> {
+    // Egallash va o'qish BITTA so'rovda: boshqa jarayon egallaganini olmaymiz.
+    const raw: unknown = await this.db.query(
+      `UPDATE assistant_reminders r
+          SET sent_at = now()
+        WHERE r.id IN (
+          SELECT id FROM assistant_reminders
+           WHERE sent_at IS NULL AND due_at <= now()
+           ORDER BY due_at
+           LIMIT 200
+           FOR UPDATE SKIP LOCKED)
+      RETURNING r.id, r.company_id, r.user_id, r.text, r.order_id,
+        (SELECT o.order_number FROM orders o WHERE o.id = r.order_id) AS order_number`,
+    );
+    // Postgres'da TypeORM `UPDATE … RETURNING` ni `[qatorlar, soni]` qilib
+    // qaytaradi (SELECT kabi faqat qatorlar emas).
+    const rows = (
+      Array.isArray(raw) && Array.isArray(raw[0]) ? raw[0] : raw
+    ) as DueRow[];
+    for (const row of rows) await this.notify(row);
+  }
+
+  private async notify(row: DueRow): Promise<void> {
+    const n = row.order_number;
+    const routed: RoutedNotification = {
+      recipientId: row.user_id,
+      category: NotificationCategory.SYSTEM,
+      type: 'assistant_reminder',
+      title: 'Eslatma',
+      body: n ? `${row.text} · Buyurtma #${n}` : row.text,
+      data: {
+        msg: 'assistant_reminder',
+        text: row.text,
+        ...(row.order_id && n
+          ? { orderId: row.order_id, orderNumber: n, url: `/orders/${row.order_id}` }
+          : {}),
+      },
+    };
+    try {
+      await this.notifications.deliver(row.company_id, [routed], [], null);
+    } catch (err) {
+      // Eslatma belgilangan — xabar xatosi takror yuborishga olib kelmasin.
+      this.logger.error(`Eslatma yuborilmadi (${row.id})`, err as Error);
+    }
+  }
+}

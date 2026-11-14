@@ -268,6 +268,8 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   // Xodim AI yordamchidan so'ragan buyurtma kuzatuvi
   'assistant_watch_stays',
   'assistant_watch_changed',
+  'assistant_reminder',
+  'assistant_staff_message',
   // Ichki tartib-qoidalar yangilandi (izohli va izohsiz variant)
   'rules_updated',
   'rules_updated_note',

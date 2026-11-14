@@ -70,6 +70,7 @@ export { VehicleDayStat } from './vehicle-day-stat.entity';
 export { VehicleEngineCommand } from './vehicle-engine-command.entity';
 export { OrderVisit } from './order-visit.entity';
 export { AssistantWatch } from './assistant-watch.entity';
+export { AssistantReminder } from './assistant-reminder.entity';
 export { VehicleZone } from './vehicle-zone.entity';
 export { VehicleZoneState } from './vehicle-zone-state.entity';
 export { VehicleHandoverRequest } from './vehicle-handover-request.entity';
