@@ -15,6 +15,7 @@ import { CompanyClickService } from '../click/company-click.service';
 import {
   cleanQuestion,
   estimateLine,
+  type AiOrderPrefill,
   type CustomerAiReply,
   type CustomerAiService,
   type CustomerBotAiFacts,
@@ -52,6 +53,11 @@ export type AiCallback = (typeof AI_CALLBACKS)[number];
 export type AiBotReply = {
   html: string;
   buttons: TelegramInlineButton[][];
+  /**
+   * Suhbatdan buyurtma qoralamasi — bot javobdan keyin MAVJUD tasdiqlash
+   * kartasini ochadi (`TelegramCustomerFlowService.startOrderFromAi`).
+   */
+  order: AiOrderPrefill | null;
 };
 
 /**
@@ -204,6 +210,10 @@ export class CustomerBotAiReplyService {
       name: customer.fullName,
       debt: Number(customer.debtBalance) || 0,
       hasOpenRequest: !!pending,
+      hasSavedLocation:
+        Number.isFinite(Number(customer.locationLat)) &&
+        customer.locationLat != null &&
+        customer.locationLng != null,
       openOrders: views.map((o) => ({
         orderNumber: o.orderNumber,
         status: customerFacingStatus(o.status, o.fulfillmentMode).title,
@@ -237,6 +247,7 @@ export class CustomerBotAiReplyService {
     return {
       html: parts.join('\n'),
       buttons: buttonsFor(reply, facts, linked),
+      order: linked ? reply.order : null,
     };
   }
 }
@@ -292,7 +303,8 @@ export function buttonsFor(
   });
   const row: TelegramInlineButton[] = [];
   const wantsOrder = reply.intent === 'order' || !!reply.estimate;
-  if (wantsOrder && facts.orderingEnabled) {
+  // Qoralama bo'lsa tasdiqlash kartasi o'zi chiqadi — tugma ortiqcha.
+  if (wantsOrder && facts.orderingEnabled && !reply.order) {
     row.push({ ...btn(cbtn('ORDER'), 'order'), style: 'success' });
   }
   if (reply.intent === 'prices') row.push(btn(cbtn('PRICES'), 'prices'));

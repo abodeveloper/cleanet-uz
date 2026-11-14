@@ -104,6 +104,8 @@ export class CustomerBotAiService implements OnModuleInit {
         // Bepul tarifda kvota model bo'yicha — 3 ta model rad etsa ham
         // keyingilari sinaladi (xodim chati kabi).
         loopBudgetMs: CUSTOMER_AI_TIMEOUT_MS,
+        // Mijoz savoli oddiy — chuqur o'ylash kerak emas (12 s → tezroq).
+        lowThinking: true,
       });
       await this.usage.recordCustomerBot(
         q.companyId,
@@ -111,10 +113,16 @@ export class CustomerBotAiService implements OnModuleInit {
         result.usage,
         config.keySource,
       );
+      // Mijozning shu suhbatdagi so'zlari — raqam va manzil faqat shundan.
+      const customerText = [
+        ...history.filter((h) => h.role === 'user').map((h) => h.text),
+        q.question,
+      ].join('\n');
       const judged = judgeCustomerAnswer(
         result.data ?? {},
         q.facts,
         q.question,
+        customerText,
       );
       if ('reply' in judged) {
         await this.log(

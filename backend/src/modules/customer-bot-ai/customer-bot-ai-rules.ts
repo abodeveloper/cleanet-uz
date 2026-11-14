@@ -100,6 +100,8 @@ export type CustomerBotAiFacts = {
     debt: number;
     openOrders: CustomerAiOrder[];
     hasOpenRequest: boolean;
+    /** Kartada saqlangan joy bor — buyurtmada manzil so'ralmaydi. */
+    hasSavedLocation: boolean;
   } | null;
   orderingEnabled: boolean;
   /** Onlayn Click yoqilgan — «To'lash» tugmasi bor. */
@@ -183,8 +185,15 @@ export function factsText(f: CustomerBotAiFacts): string {
         : "Qarz: yo'q",
     );
     if (f.customer.hasOpenRequest) {
-      lines.push("Botdan yuborgan so'rovi bor — operator qo'ng'iroq qiladi.");
+      lines.push(
+        "Botdan yuborgan so'rovi bor — operator qo'ng'iroq qiladi (yangi buyurtma so'rovi ochilmaydi).",
+      );
     }
+    lines.push(
+      f.customer.hasSavedLocation
+        ? 'Manzili: saqlangan (qayta so‘ramang)'
+        : "Manzili: saqlanmagan (buyurtmada manzilini yozishini so'rash mumkin)",
+    );
     if (f.customer.openOrders.length === 0) {
       lines.push("Ochiq buyurtma: yo'q");
     } else {
@@ -223,6 +232,29 @@ export function customerAiSchema(
       lengthM: { type: 'NUMBER', description: 'Bo‘yi, metr; yo‘q — 0' },
       count: { type: 'NUMBER', description: 'Soni (dona); yo‘q — 0' },
       kg: { type: 'NUMBER', description: 'Og‘irligi, kg; yo‘q — 0' },
+      orderMode: {
+        type: 'STRING',
+        enum: ['workshop', 'on_site', 'none'],
+        description:
+          "intent order bo'lsa: sexda (olib ketamiz) yoki joyida (usta keladi); aytilmagan — 'none'.",
+      },
+      orderServiceIds: {
+        type: 'ARRAY',
+        items: { type: 'STRING', enum: [...serviceIds, 'none'] },
+        description:
+          'intent order bo‘lsa: mijoz aytgan xizmatlar id; aytilmagan — bo‘sh.',
+      },
+      orderWhen: {
+        type: 'STRING',
+        enum: ['today', 'tomorrow', 'agree'],
+        description:
+          "Mijoz «bugun» yoki «ertaga» desa — shu; aks holda 'agree'.",
+      },
+      orderAddress: {
+        type: 'STRING',
+        description:
+          "Mijoz yozgan manzil AYNAN uning so'zi bilan; yozmagan bo'lsa — bo'sh.",
+      },
     },
     required: [
       'answer',
@@ -232,6 +264,10 @@ export function customerAiSchema(
       'lengthM',
       'count',
       'kg',
+      'orderMode',
+      'orderServiceIds',
+      'orderWhen',
+      'orderAddress',
     ],
   };
 }
@@ -252,6 +288,8 @@ export function systemPrompt(f: CustomerBotAiFacts): string {
     "- Shikoyat, zarar, yo'qolgan buyum, pul qaytarish — intent 'operator'.",
     "- intent: answer — oddiy javob; order — buyurtma bermoqchi; pay — to'lamoqchi; prices — narxlar ro'yxati; contact — telefon/manzil/ish vaqti; orders — buyurtmalari va hisobi; operator — odam kerak.",
     "- O'lcham aytilmagan bo'lsa estimateServiceId = 'none', sonlar 0.",
+    "- Mijoz HOZIR buyurtma bermoqchi bo'lsa («olib keting», «kelib yuvib bering», «buyurtma beraman») — intent 'order' va order* maydonlarini FAQAT mijoz aytgan narsadan to'ldiring (aytilmagani — 'none' / bo'sh / 'agree'). Javobda «so'rovni tasdiqlang — pastdagi «Yuborish» ni bosing» deng; buyurtma ochildi DEMANG, sana yoki vaqt VA'DA QILMANG. «Buyurtma qanday beriladi?» kabi savol — intent 'order' emas, 'answer'.",
+    "- Mijozda ochiq so'rov bo'lsa yangi buyurtma so'rovi ochilmaydi — operator qo'ng'iroq qilishini ayting, intent 'answer'.",
     '',
     "MA'LUMOT:",
     '<<<',
@@ -268,6 +306,23 @@ export type RawCustomerAiReply = {
   lengthM?: unknown;
   count?: unknown;
   kg?: unknown;
+  orderMode?: unknown;
+  orderServiceIds?: unknown;
+  orderWhen?: unknown;
+  orderAddress?: unknown;
+};
+
+/**
+ * Suhbatdan buyurtma so'rovi QORALAMASI. Server tekshiradi (har maydon
+ * mijozning o'z so'zidan bo'lsin), keyin bot MAVJUD tasdiqlash kartasini
+ * ochadi — yuborish faqat mijoz «Yuborish» ni bosgach
+ * (`CustomerBotRequestService.submit`, oddiy oqim bilan bir qoida).
+ */
+export type AiOrderPrefill = {
+  mode: 'workshop' | 'on_site' | null;
+  serviceIds: string[];
+  when: 'today' | 'tomorrow' | 'agree';
+  addressText: string | null;
 };
 
 export type CustomerAiEstimate = {
@@ -288,7 +343,78 @@ export type CustomerAiReply = {
   answer: string;
   intent: CustomerAiIntent;
   estimate: CustomerAiEstimate | null;
+  /** `intent = order`, mijoz ulangan va buyurtma qabul qilinadi — qoralama. */
+  order: AiOrderPrefill | null;
 };
+
+const TODAY_RE = /\b(bugun|hozir|today)\b|сегодня|сейчас|бугун|ҳозир/i;
+const TOMORROW_RE = /\b(ertaga|tomorrow)\b|завтра|эртага/i;
+
+/** Matn solishtirish uchun: kichik harf, tutuq belgilari va bo'shliqlar bir xil. */
+function normText(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/[‘’ʻʼ`´]/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Buyurtma qoralamasi — model taklifi, lekin har maydon TEKSHIRILADI:
+ * xizmat katalogda va o'sha turda bo'lsin; «bugun/ertaga» mijozning o'z
+ * so'zida bo'lsin; manzil mijoz yozgan matnning ichida bo'lsin (model
+ * o'ylab topgan manzil haydovchini boshqa joyga yuborardi).
+ * `customerText` — mijozning shu suhbatdagi xabarlari.
+ */
+export function judgeOrderPrefill(
+  raw: RawCustomerAiReply,
+  facts: CustomerBotAiFacts,
+  customerText: string,
+): AiOrderPrefill | null {
+  if (raw.intent !== 'order' || !facts.orderingEnabled || !facts.customer) {
+    return null;
+  }
+  if (facts.customer.hasOpenRequest) return null;
+  const offersWorkshop = facts.services.some((s) => s.workshop);
+  const offersOnSite = facts.services.some((s) => s.onSite);
+  let mode: AiOrderPrefill['mode'] =
+    raw.orderMode === 'workshop' && offersWorkshop
+      ? 'workshop'
+      : raw.orderMode === 'on_site' && offersOnSite
+        ? 'on_site'
+        : null;
+  // Korxona bitta turda ishlasa — savolsiz o'sha.
+  if (!mode && offersWorkshop !== offersOnSite) {
+    mode = offersWorkshop ? 'workshop' : 'on_site';
+  }
+  const ids = Array.isArray(raw.orderServiceIds) ? raw.orderServiceIds : [];
+  const serviceIds = [
+    ...new Set(
+      ids.filter((id): id is string => {
+        const s = facts.services.find((x) => x.id === id);
+        if (!s) return false;
+        if (mode === 'workshop') return s.workshop;
+        if (mode === 'on_site') return s.onSite;
+        return true;
+      }),
+    ),
+  ];
+  const when: AiOrderPrefill['when'] =
+    raw.orderWhen === 'today' && TODAY_RE.test(customerText)
+      ? 'today'
+      : raw.orderWhen === 'tomorrow' && TOMORROW_RE.test(customerText)
+        ? 'tomorrow'
+        : 'agree';
+  const addr =
+    typeof raw.orderAddress === 'string' ? raw.orderAddress.trim() : '';
+  const addressText =
+    addr.length >= 5 &&
+    addr.length <= 200 &&
+    normText(customerText).includes(normText(addr))
+      ? addr
+      : null;
+  return { mode, serviceIds, when, addressText };
+}
 
 const num = (v: unknown) =>
   typeof v === 'number' && Number.isFinite(v) ? v : 0;
@@ -386,6 +512,8 @@ export function judgeCustomerAnswer(
   raw: RawCustomerAiReply,
   facts: CustomerBotAiFacts,
   question: string,
+  /** Mijozning shu suhbatdagi xabarlari (raqam va manzil manbai). */
+  customerText: string = question,
 ): CustomerAiJudgement {
   const answer = typeof raw.answer === 'string' ? raw.answer.trim() : '';
   if (answer.length < 2) return { reject: 'empty', detail: null };
@@ -395,7 +523,7 @@ export function judgeCustomerAnswer(
   if (/https?:\/\/|t\.me\/|www\./i.test(answer)) {
     return { reject: 'link', detail: answer.slice(0, 200) };
   }
-  const bad = ungroundedNumbers(answer, `${factsText(facts)}\n${question}`);
+  const bad = ungroundedNumbers(answer, `${factsText(facts)}\n${customerText}`);
   if (bad.length) {
     return {
       reject: 'numbers',
@@ -415,6 +543,7 @@ export function judgeCustomerAnswer(
         facts.priceMode === 'estimate'
           ? estimateTotal(raw, facts.services)
           : null,
+      order: judgeOrderPrefill(raw, facts, customerText),
     },
   };
 }

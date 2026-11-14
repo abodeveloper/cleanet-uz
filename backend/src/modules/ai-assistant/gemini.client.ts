@@ -20,6 +20,8 @@ export type GeminiGenerateInput = {
   timeoutMs?: number;
   /** generateJson: 3 tadan keyingi modellarni shu vaqt (ms) ichida sinash. */
   loopBudgetMs?: number;
+  /** generateJson: Gemini 3 modellarida kam «o'ylash» (tezroq, arzonroq). */
+  lowThinking?: boolean;
 };
 
 export type GeminiGenerateResult = {
@@ -603,6 +605,11 @@ export class GeminiClient {
             responseMimeType: 'application/json',
             ...(input.responseSchema
               ? { responseSchema: input.responseSchema }
+              : {}),
+            // Faqat Gemini 3 da bor (2.x boshqa maydon kutadi — 400 bo'lardi).
+            // Sinalgan: o'ylash tokeni ~3 marta kam, javob tezroq.
+            ...(input.lowThinking && /^gemini-3/.test(input.model)
+              ? { thinkingConfig: { thinkingLevel: 'low' } }
               : {}),
           },
         }),

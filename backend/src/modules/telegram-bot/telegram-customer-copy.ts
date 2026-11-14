@@ -144,7 +144,20 @@ function replyKeyboard(rows: ReplyButton[][], placeholder: string) {
  * narxlar yonida (ikkalasi «nima qilasiz, qancha turadi?» savoli). Bo'sh
  * portfolioda tugma chiqmaydi — bosilsa hech narsa ko'rsatolmasdi.
  */
-export function customerKeyboard(opts: { ordering: boolean; works?: boolean }) {
+/**
+ * Yozish maydonidagi xira yozuv. AI yoqilgan korxonada mijozga «oddiy yozish
+ * mumkin» deb aytadigan ENG ko'rinadigan joy — har safar yozishga qo'l
+ * cho'zganda ko'radi (salomlashuvni hamma ham o'qimaydi).
+ */
+function aiPlaceholder(): string {
+  return L('Savolingizni yozing…', 'Напишите свой вопрос…');
+}
+
+export function customerKeyboard(opts: {
+  ordering: boolean;
+  works?: boolean;
+  ai?: boolean;
+}) {
   const rows: ReplyButton[][] = [];
   if (opts.ordering) rows.push([{ text: cbtn('ORDER'), style: 'success' }]);
   rows.push([{ text: cbtn('MY_ORDERS') }, { text: cbtn('ACCOUNT') }]);
@@ -163,14 +176,21 @@ export function customerKeyboard(opts: { ordering: boolean; works?: boolean }) {
       ],
     );
   }
-  return replyKeyboard(rows, L('Menyudan tanlang…', 'Выберите в меню…'));
+  return replyKeyboard(
+    rows,
+    opts.ai ? aiPlaceholder() : L('Menyudan tanlang…', 'Выберите в меню…'),
+  );
 }
 
 /**
  * Korxona botida hali bog'lanmagan mehmon: kontakt + ochiq ma'lumot.
  * Bo'lajak mijoz narxni bog'lanishdan OLDIN ko'rishi kerak.
  */
-export function prospectKeyboard(opts: { ordering: boolean; works?: boolean }) {
+export function prospectKeyboard(opts: {
+  ordering: boolean;
+  works?: boolean;
+  ai?: boolean;
+}) {
   const rows: ReplyButton[][] = [];
   if (opts.ordering) rows.push([{ text: cbtn('ORDER'), style: 'success' }]);
   rows.push([{ text: cbtn('SHARE_CONTACT'), request_contact: true }]);
@@ -187,7 +207,9 @@ export function prospectKeyboard(opts: { ordering: boolean; works?: boolean }) {
   }
   return replyKeyboard(
     rows,
-    L('Telefon raqamingizni ulashing…', 'Поделитесь номером телефона…'),
+    opts.ai
+      ? aiPlaceholder()
+      : L('Telefon raqamingizni ulashing…', 'Поделитесь номером телефона…'),
   );
 }
 
@@ -342,6 +364,17 @@ function menuGuide(ordering: boolean): string[] {
   ];
 }
 
+/**
+ * «Oddiy yozish mumkin» qatori — salomlashuv va yordamda, faqat AI yoqilgan
+ * korxonada. MISOL bilan: odam nima so'rash mumkinligini ko'radi.
+ */
+function aiHintLine(): string {
+  return L(
+    'Savolingiz bo‘lsa, oddiy yozing — darhol javob beraman. Masalan: <i>«3×4 gilam qancha?»</i>, <i>«Ertaga gilamlarimni olib keting»</i>.',
+    'Есть вопрос — просто напишите, отвечу сразу. Например: <i>«Сколько стоит ковёр 3×4?»</i>, <i>«Заберите завтра мои ковры»</i>.',
+  );
+}
+
 // ─── Matnlar ───────────────────────────────────────────────────────────
 
 export const CUSTOMER_COPY = {
@@ -353,7 +386,12 @@ export const CUSTOMER_COPY = {
    */
   welcome: (
     brandName: string,
-    opts: { ordering: boolean; contact?: ContactBits; intro?: string | null },
+    opts: {
+      ordering: boolean;
+      contact?: ContactBits;
+      intro?: string | null;
+      ai?: boolean;
+    },
   ) =>
     [
       title('🧺', brandName),
@@ -378,9 +416,15 @@ export const CUSTOMER_COPY = {
               'Без номера доступны цены и контакты.',
             ),
       ),
+      ...(opts.ai ? ['', aiHintLine()] : []),
     ].join('\n'),
 
-  linked: (fullName: string, companyName: string, _ordering: boolean) =>
+  linked: (
+    fullName: string,
+    companyName: string,
+    _ordering: boolean,
+    ai?: boolean,
+  ) =>
     [
       title('✅', L('Bog‘landingiz', 'Вы подключены')),
       L(
@@ -388,7 +432,9 @@ export const CUSTOMER_COPY = {
         `${esc(fullName)}, теперь ваши заказы и счёт в <b>${esc(companyName)}</b> — здесь.`,
       ),
       '',
-      muted(L('Pastdagi menyudan tanlang.', 'Выберите в меню ниже.')),
+      ai
+        ? aiHintLine()
+        : muted(L('Pastdagi menyudan tanlang.', 'Выберите в меню ниже.')),
     ].join('\n'),
 
   alreadyLinked: (
@@ -396,6 +442,7 @@ export const CUSTOMER_COPY = {
     _ordering: boolean,
     _contact?: ContactBits,
     intro?: string | null,
+    ai?: boolean,
   ) =>
     [
       title('👋', L('Xush kelibsiz!', 'С возвращением!')),
@@ -406,7 +453,9 @@ export const CUSTOMER_COPY = {
       // Korxona matni (aksiya, yangilik) — bog'langan mijozga ham.
       ...(intro?.trim() ? ['', esc(intro.trim())] : []),
       '',
-      muted(L('Pastdagi menyudan tanlang.', 'Выберите в меню ниже.')),
+      ai
+        ? aiHintLine()
+        : muted(L('Pastdagi menyudan tanlang.', 'Выберите в меню ниже.')),
     ].join('\n'),
 
   help: (
@@ -415,12 +464,14 @@ export const CUSTOMER_COPY = {
       companyName?: string | null;
       ordering: boolean;
       contact?: ContactBits;
+      ai?: boolean;
     },
   ) => {
     const phone = opts.contact?.phone?.trim();
     return [
       title('📖', L('Yordam', 'Помощь')),
       '',
+      ...(opts.ai ? [aiHintLine(), ''] : []),
       ...(linked
         ? [card(menuGuide(opts.ordering))]
         : [

@@ -224,9 +224,15 @@ export class TelegramCustomerBotService {
       return;
     }
 
+    // /start dan keyin bot raqam kutadi. Raqamga o'xshamagan matn
+    // («gilam qancha?») — savol: «raqam noto'g'ri» o'rniga AI javobi
+    // (AI o'chiq bo'lsa — eski «raqam noto'g'ri» yo'li).
     if (flowSession?.state === AWAIT_CUSTOMER_CONTACT && text) {
-      await this.handleContact(chatId, text, { username: tgUsername });
-      return;
+      const looksLikePhone = text.replace(/\D/g, '').length >= 9;
+      if (looksLikePhone || !(await this.flow.aiChatOn(this.companyId()))) {
+        await this.handleContact(chatId, text, { username: tgUsername });
+        return;
+      }
     }
 
     await this.answerFreeText(chatId, text);
@@ -261,6 +267,19 @@ export class TelegramCustomerBotService {
         ? this.api.inlineKeyboard(reply.buttons)
         : await this.keyboardFor(chatId),
     });
+    // Suhbatdan buyurtma: mavjud tasdiqlash kartasi («Yuborish» / «Bekor»).
+    // Hech narsa mijoz bosmaguncha yuborilmaydi.
+    if (reply.order) {
+      await this.flow.startOrderFromAi(
+        chatId,
+        {
+          companyId: this.companyId(),
+          customer: await this.findLinked(chatId),
+          keyboard: await this.keyboardFor(chatId),
+        },
+        { ...reply.order, comment: text.slice(0, 500) },
+      );
+    }
   }
 
   /** AI javobi ostidagi tugma — MAVJUD bo'limga olib boradi. */
@@ -398,11 +417,12 @@ export class TelegramCustomerBotService {
     // qator (boshqa tildagi aksiya matnini ko'rsatish chalkashtirardi).
     const intro = settings.welcome[getBotLocale()];
     const works = await this.flow.hasWorks(companyId);
+    const ai = await this.flow.aiChatOn(companyId);
     if (await this.findLinked(chatId)) {
       await this.sendWelcome(
         chatId,
-        CUSTOMER_COPY.alreadyLinked(name, settings.ordering, bits, intro),
-        customerKeyboard({ ordering: settings.ordering, works }),
+        CUSTOMER_COPY.alreadyLinked(name, settings.ordering, bits, intro, ai),
+        customerKeyboard({ ordering: settings.ordering, works, ai }),
         settings.welcomePhoto,
       );
     } else {
@@ -413,8 +433,9 @@ export class TelegramCustomerBotService {
           ordering: settings.ordering,
           contact: bits,
           intro,
+          ai,
         }),
-        prospectKeyboard({ ordering: settings.ordering, works }),
+        prospectKeyboard({ ordering: settings.ordering, works, ai }),
         settings.welcomePhoto,
       );
     }
@@ -496,6 +517,7 @@ export class TelegramCustomerBotService {
         replyMarkup: prospectKeyboard({
           ordering,
           works: await this.flow.hasWorks(this.companyId()),
+          ai: await this.flow.aiChatOn(this.companyId()),
         }),
       },
     );
@@ -531,13 +553,15 @@ export class TelegramCustomerBotService {
         ?.name ??
       L('Korxona', 'Компания');
     const { ordering } = await this.flow.settingsFor(customer.companyId);
+    const ai = await this.flow.aiChatOn(customer.companyId);
     await this.api.sendMessage(
       chatId,
-      CUSTOMER_COPY.linked(customer.fullName, companyName, ordering),
+      CUSTOMER_COPY.linked(customer.fullName, companyName, ordering, ai),
       {
         replyMarkup: customerKeyboard({
           ordering,
           works: await this.flow.hasWorks(customer.companyId),
+          ai,
         }),
       },
     );
@@ -595,6 +619,7 @@ export class TelegramCustomerBotService {
         companyName: contact.name,
         ordering,
         contact,
+        ai: await this.flow.aiChatOn(companyId),
       }),
       // Menyuda til tugmasi yo'q (qatorni siqardi) — u shu yerda.
       { replyMarkup: this.api.inlineKeyboard(languageInlineRows()) },
@@ -866,9 +891,10 @@ export class TelegramCustomerBotService {
   private async keyboardFor(chatId: string): Promise<Record<string, unknown>> {
     const ordering = await this.flow.orderingFor(this.companyId(), chatId);
     const works = await this.flow.hasWorks(this.companyId());
+    const ai = await this.flow.aiChatOn(this.companyId());
     return (await this.findLinked(chatId))
-      ? customerKeyboard({ ordering, works })
-      : prospectKeyboard({ ordering, works });
+      ? customerKeyboard({ ordering, works, ai })
+      : prospectKeyboard({ ordering, works, ai });
   }
 
   private contactBits(

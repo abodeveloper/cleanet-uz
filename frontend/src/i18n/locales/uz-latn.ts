@@ -11768,7 +11768,7 @@ export const uzLatn = {
           title: 'AI javoblari',
           description: 'Mijoz botga oddiy matn yozganda AI javob beradi.',
           enabled: 'AI javob beradi',
-          enabledHint: '«Gilamim qachon tayyor?», «3x4 gilam qancha?» kabi savollarga shu korxona ma\'lumotidan javob beradi: narxlar, ish vaqti, manzil va faqat shu mijozning buyurtmalari. Chegirma va aniq sana va\'da qilmaydi, hech narsa o\'zgartirmaydi.',
+          enabledHint: '«Gilamim qachon tayyor?», «3x4 gilam qancha?» kabi savollarga shu korxona ma\'lumotidan javob beradi: narxlar, ish vaqti, manzil va faqat shu mijozning buyurtmalari. «Ertaga gilamlarimni olib keting» desa — so\'rov kartasini tayyorlaydi, mijoz «Yuborish» ni bossa «Botdan so\'rovlar» ga tushadi. Chegirma va aniq sana va\'da qilmaydi.',
           prices: 'Narx so\'ralganda',
           pricesEstimate: 'Narxni AI aytadi',
           pricesEstimateHint: 'Katalogdagi birlik narxi; mijoz o\'lcham aytsa taxminiy summani tizim hisoblaydi va «yakuniy summa o\'lchangandan keyin» deb yozadi.',

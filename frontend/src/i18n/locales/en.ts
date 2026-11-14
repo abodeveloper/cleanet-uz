@@ -11698,7 +11698,7 @@ export const en: TranslationSchema = {
           title: 'AI replies',
           description: 'When a customer types plain text to the bot, AI replies.',
           enabled: 'AI replies',
-          enabledHint: 'Answers questions like «When is my carpet ready?» or «How much is a 3x4 carpet?» from your company\'s data: prices, hours, address and only this customer\'s orders. Never promises discounts or exact dates and changes nothing.',
+          enabledHint: 'Answers questions like «When is my carpet ready?» or «How much is a 3x4 carpet?» from your company\'s data: prices, hours, address and only this customer\'s orders. For «Pick up my carpets tomorrow» it prepares a request card — after «Send» it lands in «Bot requests». Never promises discounts or exact dates.',
           prices: 'When asked about price',
           pricesEstimate: 'AI states the price',
           pricesEstimateHint: 'Catalog unit price; if the customer gives a size, the system calculates an estimate and says «final amount after measuring».',

@@ -4996,10 +4996,27 @@ yozuvchi sifatida ro'yxatda).
 
 ## Mijoz botida AI — faqat GAPIRADI, hech narsa yozmaydi
 
-Foydalanuvchi bilan kelishilgan (2026-11-13), 1-bosqich qilingan: erkin
-matnga AI javobi. 2-bosqich (suhbatdan buyurtma so'rovi, tasdiq tugmasi
-bilan) va 3-bosqich (jonli operator chati — foydalanuvchi «kerak» degan)
-hali YO'Q.
+Foydalanuvchi bilan kelishilgan (2026-11-13). 1-bosqich (erkin matnga
+javob) va 2-bosqich (suhbatdan buyurtma so'rovi) QILINGAN. 3-bosqich (jonli
+operator chati) — foydalanuvchi «hozircha qilma» degan (2026-11-14).
+- **2-bosqich — qoralama, MAVJUD tasdiqlash kartasi.** `intent = order` va
+  mijoz ulangan bo'lsa model `order*` maydonlarini qaytaradi, server
+  tekshiradi (`judgeOrderPrefill`: xizmat katalogda va o'sha turda; «bugun /
+  ertaga» mijozning O'Z so'zida — `TODAY_RE`/`TOMORROW_RE`; manzil mijoz
+  yozgan matnning ICHIDA, aks holda tashlanadi), bot esa
+  `TelegramCustomerFlowService.startOrderFromAi` → `askConfirm` — oddiy
+  oqimning kartasi va to'siqlari (buyurtma o'chiq, to'silgan chat, ochiq
+  so'rov). Yuborish faqat «Yuborish» bilan, `submit` orqali. Izoh — mijoz
+  xabarining o'zi. Manzil yozilmasa kartadagi saqlangan joy. Mehmon —
+  oddiy oqim (kontakt). Ikkinchi yangi oqim YOZILMAGAN — ataylab.
+- **Mijoz AI borligini qayerdan biladi** (`aiChatOn` = sozlama VA super
+  admin o'chirgichi): yozish maydonidagi «Savolingizni yozing…»
+  (`input_field_placeholder`, eng ko'rinadigan joy), salomlashuv, «Bog'landingiz»
+  va «Yordam» da MISOLLI qator (`aiHintLine`). /start dan keyin raqam
+  kutilayotganda raqamga o'xshamagan matn — AI javobi («raqam noto'g'ri»
+  emas). AI o'chiq korxonada hech biri chiqmaydi.
+- Gemini 3 da `lowThinking` (`thinkingLevel: low`) — o'lchangan: o'ylash
+  tokeni ~3 marta kam, javob tezroq; 2.x modelga yuborilmaydi (400).
 - Kirish — `TelegramCustomerBotService.answerFreeText`: tugma, buyruq va
   oqim bo'lmagan matn. AI o'chiq / kalit yo'q / javob rad etildi — eski
   «Tushunmadim». Sozlama `customer_bot_settings.ai` (`enabled`, standart

@@ -10,6 +10,7 @@ import {
   estimateTotal,
   factsText,
   judgeCustomerAnswer,
+  judgeOrderPrefill,
   ungroundedNumbers,
   systemPrompt,
   type CustomerBotAiFacts,
@@ -60,6 +61,7 @@ function facts(over: Partial<CustomerBotAiFacts> = {}): CustomerBotAiFacts {
       name: 'Sardor',
       debt: 0,
       hasOpenRequest: false,
+      hasSavedLocation: true,
       openOrders: [
         {
           orderNumber: 151,
@@ -306,6 +308,95 @@ describe('mijoz boti AI — kunlik chegara', () => {
   });
 });
 
+describe('mijoz boti AI — suhbatdan buyurtma qoralamasi', () => {
+  const order = (over: Record<string, unknown> = {}) => ({
+    answer: 'So‘rovni tasdiqlang — pastdagi «Yuborish» ni bosing.',
+    intent: 'order',
+    orderMode: 'workshop',
+    orderServiceIds: ['svc-carpet'],
+    orderWhen: 'tomorrow',
+    orderAddress: '',
+    ...over,
+  });
+
+  it('mijoz o‘z so‘zi bilan aytgani — qoralamaga', () => {
+    expect(
+      judgeOrderPrefill(order(), facts(), 'ertaga 2 ta gilamni olib keting'),
+    ).toEqual({
+      mode: 'workshop',
+      serviceIds: ['svc-carpet'],
+      when: 'tomorrow',
+      addressText: null,
+    });
+  });
+
+  it('«ertaga» aytilmagan bo‘lsa — kun va’da qilinmaydi', () => {
+    expect(
+      judgeOrderPrefill(order(), facts(), 'gilamni olib keting')?.when,
+    ).toBe('agree');
+  });
+
+  it('o‘ylab topilgan manzil tashlanadi, mijoz yozgani qoladi', () => {
+    expect(
+      judgeOrderPrefill(
+        order({ orderAddress: 'Amir Temur 5' }),
+        facts(),
+        'gilamni olib keting',
+      )?.addressText,
+    ).toBeNull();
+    expect(
+      judgeOrderPrefill(
+        order({ orderAddress: 'Orzu ko‘chasi 12' }),
+        facts(),
+        "Orzu ko'chasi 12 dan gilamni olib keting",
+      )?.addressText,
+    ).toBe('Orzu ko‘chasi 12');
+  });
+
+  it('noma’lum xizmat va boshqa turdagi xizmat tashlanadi', () => {
+    expect(
+      judgeOrderPrefill(
+        order({ orderServiceIds: ['svc-x', 'svc-sofa', 'svc-carpet'] }),
+        facts(),
+        'olib keting',
+      )?.serviceIds,
+    ).toEqual(['svc-carpet']);
+  });
+
+  it('mehmon, ochiq so‘rov, buyurtma o‘chiq yoki «qanday beriladi» — qoralama yo‘q', () => {
+    expect(
+      judgeOrderPrefill(order(), facts({ customer: null }), 'olib keting'),
+    ).toBeNull();
+    expect(
+      judgeOrderPrefill(
+        order(),
+        facts({ orderingEnabled: false }),
+        'olib keting',
+      ),
+    ).toBeNull();
+    const pending = facts();
+    pending.customer!.hasOpenRequest = true;
+    expect(judgeOrderPrefill(order(), pending, 'olib keting')).toBeNull();
+    expect(
+      judgeOrderPrefill(
+        order({ intent: 'answer' }),
+        facts(),
+        'qanday buyurtma beriladi',
+      ),
+    ).toBeNull();
+  });
+
+  it('qoralama bo‘lsa «Buyurtma berish» tugmasi chiqmaydi (karta o‘zi chiqadi)', () => {
+    const reply = acceptCustomerAnswer(order(), facts(), 'ertaga olib keting')!;
+    expect(reply.order).not.toBeNull();
+    expect(
+      buttonsFor(reply, { orderingEnabled: true, canPayOnline: true }, true)
+        .flat()
+        .map((b) => b.callback_data),
+    ).not.toContain('ai:order');
+  });
+});
+
 describe('mijoz boti AI — tugmalar mavjud oqimga', () => {
   const base = { orderingEnabled: true, canPayOnline: true };
   const cb = (rows: ReturnType<typeof buttonsFor>) =>
@@ -330,7 +421,7 @@ describe('mijoz boti AI — tugmalar mavjud oqimga', () => {
     expect(
       cb(
         buttonsFor(
-          { answer: 'x', intent: 'operator', estimate: null },
+          { answer: 'x', intent: 'operator', estimate: null, order: null },
           base,
           true,
         ),
@@ -338,12 +429,20 @@ describe('mijoz boti AI — tugmalar mavjud oqimga', () => {
     ).toEqual(['ai:contact']);
     expect(
       cb(
-        buttonsFor({ answer: 'x', intent: 'pay', estimate: null }, base, true),
+        buttonsFor(
+          { answer: 'x', intent: 'pay', estimate: null, order: null },
+          base,
+          true,
+        ),
       ),
     ).toEqual(['ai:account']);
     expect(
       cb(
-        buttonsFor({ answer: 'x', intent: 'pay', estimate: null }, base, false),
+        buttonsFor(
+          { answer: 'x', intent: 'pay', estimate: null, order: null },
+          base,
+          false,
+        ),
       ),
     ).toEqual([]);
   });
@@ -352,7 +451,7 @@ describe('mijoz boti AI — tugmalar mavjud oqimga', () => {
     expect(
       cb(
         buttonsFor(
-          { answer: 'x', intent: 'order', estimate: null },
+          { answer: 'x', intent: 'order', estimate: null, order: null },
           { ...base, orderingEnabled: false },
           true,
         ),

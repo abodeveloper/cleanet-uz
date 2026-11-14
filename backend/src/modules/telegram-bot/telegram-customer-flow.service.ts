@@ -179,6 +179,21 @@ export class TelegramCustomerFlowService {
     return !(await this.requests.isChatBlocked(companyId, chatId));
   }
 
+  /**
+   * Mijoz botida AI javob beradimi: korxona sozlamasi VA super admin
+   * o'chirgichi. Faqat shunda mijozga «oddiy yozing» deyiladi — o'chiq
+   * korxonada yozib bo'lmaydigan narsani va'da qilmaymiz.
+   */
+  async aiChatOn(companyId: string | null): Promise<boolean> {
+    if (!companyId) return false;
+    const company = await this.companyRepo.findOne({
+      where: { id: companyId },
+      select: ['id', 'customerBotSettings', 'aiEnabled'],
+    });
+    if (!company || company.aiEnabled === false) return false;
+    return sanitizeCustomerBotSettings(company.customerBotSettings).ai.enabled;
+  }
+
   /** Nashr qilingan portfolio bormi — «🖼 Ishlarimiz» tugmasi shunga qarab. */
   async hasWorks(companyId: string | null): Promise<boolean> {
     if (!companyId) return false;
@@ -292,6 +307,73 @@ export class TelegramCustomerFlowService {
       return;
     }
     await this.askMode(chatId, draft);
+  }
+
+  /**
+   * AI suhbatidan buyurtma: oddiy oqimning O'SHA to'siqlari (buyurtma
+   * yoqilgan, chat to'silmagan, ochiq so'rov yo'q), qoralama AI tekshirgan
+   * maydonlar bilan to'ladi va to'g'ridan-to'g'ri TASDIQLASH kartasi
+   * chiqadi. Yuborish — mijoz «Yuborish» ni bosgach, `submit` orqali.
+   * Raqami ulanmagan mehmon — oddiy oqim (kontakt so'raladi).
+   */
+  async startOrderFromAi(
+    chatId: string,
+    ctx: {
+      companyId: string;
+      customer: Customer | null;
+      keyboard: Record<string, unknown>;
+    },
+    prefill: {
+      mode: 'workshop' | 'on_site' | null;
+      serviceIds: string[];
+      when: BotRequestWhen;
+      addressText: string | null;
+      comment: string | null;
+    },
+  ): Promise<void> {
+    const settings = await this.settingsFor(ctx.companyId);
+    if (
+      !ctx.customer ||
+      !settings.ordering ||
+      (await this.requests.isChatBlocked(ctx.companyId, chatId))
+    ) {
+      await this.startOrder(chatId, ctx);
+      return;
+    }
+    if (
+      await this.rejectIfPending(
+        chatId,
+        ctx.companyId,
+        ctx.customer.id,
+        ctx.keyboard,
+      )
+    ) {
+      return;
+    }
+    const hasSaved =
+      ctx.customer.locationLat != null && ctx.customer.locationLng != null;
+    const draft: OrderDraft = {
+      companyId: ctx.companyId,
+      customerId: ctx.customer.id,
+      phone: ctx.customer.phoneNumber,
+      name: ctx.customer.fullName,
+      mode:
+        prefill.mode === 'on_site'
+          ? OrderFulfillmentMode.ON_SITE
+          : prefill.mode === 'workshop'
+            ? OrderFulfillmentMode.WORKSHOP
+            : null,
+      serviceIds: prefill.serviceIds,
+      location: null,
+      // Mijoz manzil yozmagan bo'lsa — kartadagi saqlangan joy.
+      useSavedLocation: !prefill.addressText && hasSaved,
+      addressText: prefill.addressText,
+      geocodeHits: null,
+      when: prefill.when,
+      // Mijozning o'z so'zi — operator suhbatni ko'rmaydi.
+      comment: prefill.comment,
+    };
+    await this.askConfirm(chatId, draft);
   }
 
   /**
@@ -606,6 +688,7 @@ export class TelegramCustomerFlowService {
           prospectKeyboard({
             ordering: true,
             works: await this.hasWorks(draft.companyId),
+            ai: await this.aiChatOn(draft.companyId),
           }),
         )
       ) {
@@ -1096,6 +1179,7 @@ export class TelegramCustomerFlowService {
         return customerKeyboard({
           ordering: (await this.settingsFor(companyId)).ordering,
           works: await this.hasWorks(companyId),
+          ai: await this.aiChatOn(companyId),
         });
       })(),
     });

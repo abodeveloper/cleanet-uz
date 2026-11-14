@@ -76,6 +76,8 @@ export type LlmGenerateInput = {
    * modellar sinaladi (kvota model bo'yicha). Bo'sh — faqat 3 ta.
    */
   loopBudgetMs?: number;
+  /** Gemini 3: kam «o'ylash» — oddiy savol-javobda tezroq va arzonroq. */
+  lowThinking?: boolean;
 };
 
 export type LlmTextResult = {
