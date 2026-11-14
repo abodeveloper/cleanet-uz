@@ -46,6 +46,7 @@ import {
 
 import { ROLE_LABELS } from './tools/role-labels';
 import { runToolLoop } from './tools/assistant-tool-loop';
+import { isGuideOnlyQuestion } from './tools/assistant-guide-question';
 import { toolSpecsForRole } from './tools/assistant-tool-schemas';
 import { businessDateOf } from './tools/assistant-period';
 import {
@@ -419,6 +420,8 @@ export class AiAssistantService {
       ANALYSIS_QUESTION.test(text);
     if (seeds.length) progress({ stage: 'writing', analysis: isAnalysis });
     const deepen = isAnalysis || DRILL_QUESTION.test(text);
+    // Qo'llanma savoli — tool berilmaydi, javob bilim bazasidan.
+    const guideOnly = seeds.length === 0 && isGuideOnlyQuestion(dto.message);
     const { systemInstruction, userText } = this.buildPrompt(ctx, {
       dataContext: seeded.length
         ? this.dataTools.formatResultsForPrompt(seeded)
@@ -460,7 +463,7 @@ export class AiAssistantService {
       onResults: () => progress({ stage: 'writing', analysis: isAnalysis }),
       onText: ctx.answerStream?.onText,
       onReset: ctx.answerStream?.onReset,
-      maxRounds: TOOL_MAX_ROUNDS,
+      maxRounds: guideOnly ? 0 : TOOL_MAX_ROUNDS,
       maxCalls: TOOL_MAX_CALLS,
       deadline: ctx.askStarted + TOOL_BUDGET_MS,
     });

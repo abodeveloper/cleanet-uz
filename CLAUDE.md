@@ -454,6 +454,13 @@ sana — odatiy davr); xulosada xom kod emas, aniq sanali yorliq («oxirgi 30
 kun (2026-10-16 — 2026-11-14)»). Promptda bugungi sana; solishtirishni
 model shu tool'ni ikki davr bilan chaqirib o'zi hisoblaydi.
 Guard: `tools/assistant-tool-loop.spec.ts`, `tools/assistant-period.spec.ts`.
+**Qo'llanma savoliga tool BERILMAYDI** (`tools/assistant-guide-question.ts`
+→ `isGuideOnlyQuestion`: «… nima degani», «qayerda ko'raman», «qanday
+qilaman», savolda raqam/ro'yxat so'rovi — «nechta», «kim», «bugun», «#12» —
+bo'lmasa): `runToolLoop` `maxRounds: 0` bilan, javob bilim bazasidan.
+Promptdagi «tool chaqirmang» qoidasini model e'tiborsiz qoldirgan (eval:
+«Kechish nima degani?» → `finance_summary`). `npm run ai:eval -- --delay 20`
+— bepul kvotada savollar orasida pauza.
 **Suhbat davomi, taklif savollar, baho.** Tarixdagi javobga havola nomlari
 qo'shiladi (`AssistantTurnDto.refs` → «(Javobda tilga olingan: Buyurtma #2…)»),
 600 belgi kesilsa ham «ularga…» savoli tushuniladi. Model javob oxiriga

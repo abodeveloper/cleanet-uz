@@ -6,6 +6,7 @@
  *
  *   node scripts/ai-eval.mjs                       # lokal, seed rahbar
  *   node scripts/ai-eval.mjs --only kassa          # savolda «kassa» borlari
+ *   node scripts/ai-eval.mjs --delay 20            # savollar orasida 20 s (bepul kvota RPM)
  *   node scripts/ai-eval.mjs --url https://api.… --phone +998… --password …
  *
  * Natija: har savol uchun ✓/✗, chaqirilgan tool'lar, vaqt; oxirida foiz.
@@ -25,6 +26,7 @@ const URL_BASE = arg('url', 'http://localhost:3000');
 const PHONE = arg('phone', '+998901234567');
 const PASSWORD = arg('password', 'admin123');
 const ONLY = arg('only', '')?.toLowerCase();
+const DELAY_MS = Number(arg('delay', '0')) * 1000;
 
 const { cases } = JSON.parse(
   readFileSync(join(here, 'ai-eval-questions.json'), 'utf8'),
@@ -79,7 +81,8 @@ const picked = cases.filter((c) => !ONLY || c.q.toLowerCase().includes(ONLY));
 let passed = 0;
 let failed = 0;
 let errors = 0;
-for (const c of picked) {
+for (const [i, c] of picked.entries()) {
+  if (i > 0 && DELAY_MS) await new Promise((r) => setTimeout(r, DELAY_MS));
   const started = Date.now();
   const { result, error } = await ask(token, c.q);
   const secs = ((Date.now() - started) / 1000).toFixed(1);
