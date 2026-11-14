@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { CustomerBotAiMessage } from '../../entities/customer-bot-ai-message.entity';
 import { AiAssistantModule } from '../ai-assistant/ai-assistant.module';
 import { TelegramBotModule } from '../telegram-bot/telegram-bot.module';
+import { CustomerBotAiController } from './customer-bot-ai.controller';
 import { CustomerBotAiService } from './customer-bot-ai.service';
 
 /**
@@ -15,6 +16,7 @@ import { CustomerBotAiService } from './customer-bot-ai.service';
     TelegramBotModule,
     TypeOrmModule.forFeature([CustomerBotAiMessage]),
   ],
+  controllers: [CustomerBotAiController],
   providers: [CustomerBotAiService],
 })
 export class CustomerBotAiModule {}

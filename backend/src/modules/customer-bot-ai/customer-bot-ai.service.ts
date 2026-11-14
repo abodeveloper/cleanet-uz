@@ -17,11 +17,12 @@ import {
   type CustomerBotAiQuestion,
 } from '../telegram-bot/customer-bot-ai.bridge';
 import {
-  acceptCustomerAnswer,
   CUSTOMER_AI_HISTORY_TURNS,
   CUSTOMER_AI_LOG_DAYS,
+  CUSTOMER_AI_TIMEOUT_MS,
   customerAiLimitBlock,
   customerAiSchema,
+  judgeCustomerAnswer,
   systemPrompt,
 } from './customer-bot-ai-rules';
 
@@ -48,7 +49,10 @@ export class CustomerBotAiService implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
-    this.bridge.register((q) => this.answer(q));
+    this.bridge.register(
+      (q) => this.answer(q),
+      (q, detail) => this.log(q, 'skipped', null, null, detail),
+    );
   }
 
   async answer(q: CustomerBotAiQuestion): Promise<CustomerBotAiAnswer> {
@@ -61,16 +65,27 @@ export class CustomerBotAiService implements OnModuleInit {
     let config: LlmConfig | null;
     try {
       config = await this.companyAi.resolveLlmConfig(q.companyId);
-    } catch {
+    } catch (err) {
       // AI o'chiq (super admin) yoki o'z kaliti kiritilmagan — shablon.
+      await this.log(q, 'skipped', null, null, `config: ${errText(err)}`);
       return null;
     }
-    if (!config) return null;
+    if (!config) {
+      await this.log(q, 'skipped', null, null, 'config: AI sozlanmagan');
+      return null;
+    }
     // Cleanet kalitida oylik hisob tugagan — mijoz boti ham to'xtaydi.
     if (
       config.keySource === 'platform' &&
       (await this.usage.budgetExhausted(q.companyId).catch(() => false))
     ) {
+      await this.log(
+        q,
+        'skipped',
+        null,
+        null,
+        'budget: oylik AI hisobi tugagan',
+      );
       return null;
     }
 
@@ -83,6 +98,9 @@ export class CustomerBotAiService implements OnModuleInit {
         history,
         responseSchema: customerAiSchema(q.facts.services.map((s) => s.id)),
         maxOutputTokens: 2048,
+        // O'ylovchi model uzun o'zbekcha javobni 12 s (standart) ga
+        // sig'dira olmasdi — har savol «Vaqt tugadi» bo'lib yiqilardi.
+        timeoutMs: CUSTOMER_AI_TIMEOUT_MS,
       });
       await this.usage.recordCustomerBot(
         q.companyId,
@@ -90,24 +108,28 @@ export class CustomerBotAiService implements OnModuleInit {
         result.usage,
         config.keySource,
       );
-      const reply = acceptCustomerAnswer(
+      const judged = judgeCustomerAnswer(
         result.data ?? {},
         q.facts,
         q.question,
       );
-      await this.log(
-        q,
-        reply ? 'answered' : 'rejected',
-        reply?.answer ?? null,
-        reply?.intent ?? null,
-      );
-      if (!reply) {
-        this.logger.warn('Mijoz boti AI: javob tekshiruvdan o‘tmadi — shablon');
+      if ('reply' in judged) {
+        await this.log(
+          q,
+          'answered',
+          judged.reply.answer,
+          judged.reply.intent,
+          null,
+        );
+        return judged.reply;
       }
-      return reply;
+      const detail = `${judged.reject}${judged.detail ? `: ${judged.detail}` : ''}`;
+      this.logger.warn(`Mijoz boti AI: javob rad etildi — ${detail}`);
+      await this.log(q, 'rejected', null, null, detail);
+      return null;
     } catch (err) {
       this.logger.warn(`Mijoz boti AI: model xatosi — ${String(err)}`);
-      await this.log(q, 'failed', null, null);
+      await this.log(q, 'failed', null, null, `model: ${errText(err)}`);
       const reason = llmFailureReason(err);
       if (config.keySource === 'own' && reason && reason !== 'other') {
         await this.usage
@@ -116,6 +138,24 @@ export class CustomerBotAiService implements OnModuleInit {
       }
       return null;
     }
+  }
+
+  /** Rahbar uchun: oxirgi savollar va har birining natijasi/sababi. */
+  async recent(companyId: string): Promise<CustomerBotAiRecentRow[]> {
+    const rows = await this.repo.find({
+      where: { companyId },
+      order: { createdAt: 'DESC' },
+      take: 15,
+      select: ['id', 'question', 'answer', 'outcome', 'detail', 'createdAt'],
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      question: r.question,
+      answer: r.answer,
+      outcome: r.outcome,
+      detail: r.detail,
+      createdAt: r.createdAt.toISOString(),
+    }));
   }
 
   /**
@@ -133,7 +173,7 @@ export class CustomerBotAiService implements OnModuleInit {
       `SELECT COUNT(*) FILTER (WHERE chat_id = $2)::int AS chat_today,
               COUNT(*)::int AS company_today
          FROM customer_bot_ai_messages
-        WHERE company_id = $1 AND outcome <> 'limit'
+        WHERE company_id = $1 AND outcome NOT IN ('limit', 'skipped')
           AND created_at > now() - interval '24 hours'`,
       [companyId, chatId],
     );
@@ -162,10 +202,14 @@ export class CustomerBotAiService implements OnModuleInit {
   }
 
   private async log(
-    q: CustomerBotAiQuestion,
+    q: Pick<
+      CustomerBotAiQuestion,
+      'companyId' | 'chatId' | 'customerId' | 'question'
+    >,
     outcome: CustomerBotAiOutcome,
     answer: string | null,
     intent: string | null,
+    detail: string | null,
   ): Promise<void> {
     try {
       await this.repo.insert({
@@ -176,6 +220,7 @@ export class CustomerBotAiService implements OnModuleInit {
         answer,
         intent,
         outcome,
+        detail: detail?.slice(0, 400) ?? null,
       });
     } catch (err) {
       this.logger.warn(`Mijoz boti AI jurnali yozilmadi: ${String(err)}`);
@@ -190,4 +235,19 @@ export class CustomerBotAiService implements OnModuleInit {
       [String(CUSTOMER_AI_LOG_DAYS)],
     );
   }
+}
+
+export type CustomerBotAiRecentRow = {
+  id: string;
+  question: string;
+  answer: string | null;
+  outcome: CustomerBotAiOutcome;
+  detail: string | null;
+  createdAt: string;
+};
+
+/** Xato matni — kalit sizib chiqmasin (Gemini xatosida URL'da `key=` bo'lishi mumkin). */
+function errText(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  return msg.replace(/key=[^&\s]+/gi, 'key=***').slice(0, 300);
 }

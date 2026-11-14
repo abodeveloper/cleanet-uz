@@ -9,6 +9,8 @@ import {
   estimateLine,
   estimateTotal,
   factsText,
+  judgeCustomerAnswer,
+  ungroundedNumbers,
   systemPrompt,
   type CustomerBotAiFacts,
 } from './customer-bot-ai-rules';
@@ -219,6 +221,35 @@ describe('mijoz boti AI — javob tekshiruvi', () => {
         'salom',
       )?.intent,
     ).toBe('answer');
+  });
+});
+
+describe('mijoz boti AI — rad etish SABABI bilan', () => {
+  it('«9:00» va «09:00» — bitta vaqt, rad etilmaydi', () => {
+    expect(
+      ungroundedNumbers('Soat 9:00 dan 19:00 gacha', 'Ish vaqti: 09:00–19:00'),
+    ).toEqual([]);
+  });
+
+  it('asossiz raqam — qaysi raqam ekani aytiladi', () => {
+    const j = judgeCustomerAnswer(
+      { answer: "3x4 gilam 165 000 so'm bo'ladi", intent: 'answer' },
+      facts(),
+      '3x4 gilam qancha',
+    );
+    expect('reject' in j && j.reject).toBe('numbers');
+    expect('reject' in j && j.detail).toContain('165000');
+  });
+
+  it('havola va bo‘sh javob — o‘z sababi', () => {
+    const link = judgeCustomerAnswer(
+      { answer: 'https://x.uz', intent: 'answer' },
+      facts(),
+      'x',
+    );
+    expect('reject' in link && link.reject).toBe('link');
+    const empty = judgeCustomerAnswer({ intent: 'answer' }, facts(), 'x');
+    expect('reject' in empty && empty.reject).toBe('empty');
   });
 });
 

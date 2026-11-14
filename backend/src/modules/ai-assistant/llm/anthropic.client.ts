@@ -62,7 +62,7 @@ export class AnthropicClient {
     const message = await this.create(input, {
       maxTokens: 4_000,
       effort: 'low',
-      timeout: TIMEOUT_JSON_MS,
+      timeout: Math.max(input.timeoutMs ?? 0, TIMEOUT_JSON_MS),
       schema: input.responseSchema
         ? toJsonSchema(input.responseSchema)
         : undefined,

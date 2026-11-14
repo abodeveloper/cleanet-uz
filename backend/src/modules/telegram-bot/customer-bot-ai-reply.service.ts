@@ -95,26 +95,30 @@ export class CustomerBotAiReplyService {
 
     // Model 10+ soniya o'ylashi mumkin — Telegram'da «yozmoqda…».
     void this.api.sendTyping(input.chatId);
+    const base = {
+      companyId: input.companyId,
+      chatId: input.chatId,
+      customerId: input.customer?.id ?? null,
+      question,
+    };
+    let facts: CustomerBotAiFacts | null;
     try {
-      const facts = await this.facts(
-        input.companyId,
-        input.chatId,
-        input.customer,
-      );
-      if (!facts) return null;
-      const answer = await this.bridge.ask({
-        companyId: input.companyId,
-        chatId: input.chatId,
-        customerId: input.customer?.id ?? null,
-        question,
-        facts,
-      });
+      facts = await this.facts(input.companyId, input.chatId, input.customer);
+    } catch (err) {
+      // AI hech qachon botni yiqitmaydi — shablon javob ketadi, sabab izda.
+      this.logger.warn(`Mijoz boti AI: ma'lumot yig'ilmadi — ${String(err)}`);
+      await this.bridge.skipped(base, `facts: ${String(err).slice(0, 300)}`);
+      return null;
+    }
+    if (!facts) return null;
+    try {
+      const answer = await this.bridge.ask({ ...base, facts });
       if (answer === 'limit') return 'limit';
       if (!answer) return null;
       return this.render(answer, facts, !!input.customer);
     } catch (err) {
-      // AI hech qachon botni yiqitmaydi — shablon javob ketadi.
       this.logger.warn(`Mijoz boti AI: ${String(err)}`);
+      await this.bridge.skipped(base, `ai: ${String(err).slice(0, 300)}`);
       return null;
     }
   }

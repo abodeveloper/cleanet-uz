@@ -69,7 +69,7 @@ export class DeepInfraClient {
       : undefined;
     const data = await this.chat(input, {
       maxTokens: 4_000,
-      timeout: TIMEOUT_JSON_MS,
+      timeout: Math.max(input.timeoutMs ?? 0, TIMEOUT_JSON_MS),
       schema,
     });
     const text = data.choices?.[0]?.message?.content?.trim() ?? '';

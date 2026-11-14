@@ -12,7 +12,7 @@
  *    (`acceptCustomerAnswer`), aks holda shablon javob;
  *  - tugmani model emas, server qo'yadi (`intent` → mavjud oqim).
  */
-import { numbersGrounded } from '../ai-assistant/analytics/weekly-brief-rules';
+import { numbersIn } from '../ai-assistant/analytics/weekly-brief-rules';
 import type { CustomerBotAiPriceMode } from '../../common/settings/customer-bot';
 
 /** Model qaytaradigan niyat — tugma shundan tanlanadi. */
@@ -37,6 +37,11 @@ export const CUSTOMER_AI_DAILY_COMPANY = 400;
 export const CUSTOMER_AI_MAX_QUESTION = 600;
 /** Suhbat xotirasi — shu chatning oxirgi shuncha savol-javobi. */
 export const CUSTOMER_AI_HISTORY_TURNS = 3;
+/**
+ * Bitta model urinishini kutish. Standart 12 s o'ylovchi modelda uzun
+ * o'zbekcha javobga yetmasdi (har savol «Vaqt tugadi» — shablon).
+ */
+export const CUSTOMER_AI_TIMEOUT_MS = 30_000;
 /** Jurnal shuncha kun saqlanadi. */
 export const CUSTOMER_AI_LOG_DAYS = 30;
 /** Model javobi shundan uzun bo'lsa rad etiladi (Telegram xabari tor). */
@@ -118,7 +123,7 @@ function unitText(unitType: string, locale: 'uz' | 'ru'): string {
 
 /**
  * Modelga beriladigan ma'lumot — oddiy matn. Raqamlar AYNAN shu shaklda
- * javobda takrorlanadi (`numbersGrounded` shu matn bilan solishtiradi).
+ * javobda takrorlanadi (`ungroundedNumbers` shu matn bilan solishtiradi).
  */
 export function factsText(f: CustomerBotAiFacts): string {
   const lines: string[] = [];
@@ -348,28 +353,79 @@ export function estimateTotal(
  * (shablon javob ketadi). Raqam ma'lumotda yoki mijoz xabarida bo'lishi
  * shart; `redirect` rejimida narx ma'lumotda yo'q, ya'ni u ham o'tmaydi.
  */
-export function acceptCustomerAnswer(
+/** Rad etish sababi — rahbar «Oxirgi savollar» da ko'radi. */
+export type CustomerAiRejectReason = 'empty' | 'too_long' | 'link' | 'numbers';
+
+export type CustomerAiJudgement =
+  | { reply: CustomerAiReply }
+  | { reject: CustomerAiRejectReason; detail: string | null };
+
+/**
+ * Raqam ma'lumotda yoki mijoz xabarida bormi. Bosh nollar e'tiborsiz:
+ * ma'lumotda «09:00», javobda «9:00» — bitta vaqt (ilgari bunday javob
+ * «asossiz raqam» bo'lib rad etilardi). Asossiz raqamlar qaytadi.
+ */
+export function ungroundedNumbers(answer: string, source: string): string[] {
+  const norm = (n: string) => n.replace(/^0+(?=\d)/, '');
+  const allowed = new Set(numbersIn(source).map(norm));
+  return numbersIn(answer)
+    .map(norm)
+    .filter((num) => {
+      const v = Number(num);
+      if (Number.isInteger(v) && v <= 7) return false;
+      return !allowed.has(num);
+    });
+}
+
+/**
+ * Model javobini qabul qilish yoki rad etish — SABABI bilan. Raqam
+ * ma'lumotda yoki mijoz xabarida bo'lishi shart; `redirect` rejimida narx
+ * ma'lumotda yo'q, ya'ni u ham o'tmaydi.
+ */
+export function judgeCustomerAnswer(
   raw: RawCustomerAiReply,
   facts: CustomerBotAiFacts,
   question: string,
-): CustomerAiReply | null {
+): CustomerAiJudgement {
   const answer = typeof raw.answer === 'string' ? raw.answer.trim() : '';
-  if (answer.length < 2 || answer.length > CUSTOMER_AI_MAX_ANSWER) return null;
-  if (/https?:\/\/|t\.me\/|www\./i.test(answer)) return null;
-  if (!numbersGrounded(answer, `${factsText(facts)}\n${question}`)) return null;
+  if (answer.length < 2) return { reject: 'empty', detail: null };
+  if (answer.length > CUSTOMER_AI_MAX_ANSWER) {
+    return { reject: 'too_long', detail: String(answer.length) };
+  }
+  if (/https?:\/\/|t\.me\/|www\./i.test(answer)) {
+    return { reject: 'link', detail: answer.slice(0, 200) };
+  }
+  const bad = ungroundedNumbers(answer, `${factsText(facts)}\n${question}`);
+  if (bad.length) {
+    return {
+      reject: 'numbers',
+      detail: `${bad.join(', ')} · ${answer.slice(0, 200)}`,
+    };
+  }
   const intent = (CUSTOMER_AI_INTENTS as readonly unknown[]).includes(
     raw.intent,
   )
     ? (raw.intent as CustomerAiIntent)
     : 'answer';
   return {
-    answer,
-    intent,
-    estimate:
-      facts.priceMode === 'estimate'
-        ? estimateTotal(raw, facts.services)
-        : null,
+    reply: {
+      answer,
+      intent,
+      estimate:
+        facts.priceMode === 'estimate'
+          ? estimateTotal(raw, facts.services)
+          : null,
+    },
   };
+}
+
+export function acceptCustomerAnswer(
+  raw: RawCustomerAiReply,
+  facts: CustomerBotAiFacts,
+  question: string,
+): CustomerAiReply | null {
+  const j = judgeCustomerAnswer(raw, facts, question);
+  return 'reply' in j ? j.reply : null;
 }
 
 /** Mijoz xabari — bo'shliqlar qisiladi, uzuni kesiladi. */

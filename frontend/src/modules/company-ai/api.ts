@@ -80,7 +80,22 @@ export type TestCompanyAiKeyResult = {
   answer: string;
 };
 
+/** Mijoz botidagi AI savoli va natijasi (rahbar sababni ko'radi). */
+export interface CustomerBotAiRecentRow {
+  id: string;
+  question: string;
+  answer: string | null;
+  outcome: 'answered' | 'rejected' | 'failed' | 'limit' | 'skipped';
+  /** Javob bo'lmagani sababi: `model: …`, `numbers: …`, `config: …`. */
+  detail: string | null;
+  createdAt: string;
+}
+
 export const companyAiApi = {
+  customerBotRecent: () =>
+    api
+      .get<CustomerBotAiRecentRow[]>('/customer-bot-ai/recent')
+      .then((r) => r.data),
   testKey: (data: TestCompanyAiKeyPayload) =>
     api
       .post<TestCompanyAiKeyResult>('/company-ai/settings/test', data)

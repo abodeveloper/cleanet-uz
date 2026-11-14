@@ -65,6 +65,12 @@ export type LlmGenerateInput = {
    */
   responseSchema?: Record<string, unknown>;
   maxOutputTokens?: number;
+  /**
+   * JSON chaqiruvida bitta urinishni kutish (ms). Bo'sh — provayder
+   * standarti (Gemini 12 s). Uzun o'zbekcha javob (mijoz boti) o'ylovchi
+   * modelda 12 s ga sig'masdi va har savol «Vaqt tugadi» bilan yiqilardi.
+   */
+  timeoutMs?: number;
 };
 
 export type LlmTextResult = {

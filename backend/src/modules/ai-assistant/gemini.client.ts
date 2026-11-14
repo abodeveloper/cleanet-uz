@@ -16,6 +16,8 @@ export type GeminiGenerateInput = {
   responseSchema?: Record<string, unknown>;
   /** generateText: javob uzunligi chegarasi (tahlil javobi oddiysidan uzun). */
   maxOutputTokens?: number;
+  /** generateJson: bitta modelni kutish (ms); bo'sh — 12 s (reja, amal). */
+  timeoutMs?: number;
 };
 
 export type GeminiGenerateResult = {
@@ -578,7 +580,7 @@ export class GeminiClient {
     try {
       response = await fetch(url, {
         method: 'POST',
-        signal: AbortSignal.timeout(TIMEOUT_GENERATE_JSON),
+        signal: AbortSignal.timeout(input.timeoutMs ?? TIMEOUT_GENERATE_JSON),
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           systemInstruction: {

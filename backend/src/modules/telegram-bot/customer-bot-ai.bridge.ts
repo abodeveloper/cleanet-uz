@@ -26,12 +26,31 @@ export type CustomerBotAiHandler = (
  * teskari: `CustomerBotAiModule` ishga tushganda o'z ishlovchisini shu yerga
  * yozadi. Ishlovchi yo'q (modul ulanmagan) — `null`, bot shablon javob beradi.
  */
+/** Bot tomonida AI'gacha yetmagan savol (ma'lumot yig'ilmadi) — iz uchun. */
+export type CustomerBotAiSkipLogger = (
+  q: Omit<CustomerBotAiQuestion, 'facts'>,
+  detail: string,
+) => Promise<void>;
+
 @Injectable()
 export class CustomerBotAiBridge {
   private handler: CustomerBotAiHandler | null = null;
+  private skipLogger: CustomerBotAiSkipLogger | null = null;
 
-  register(handler: CustomerBotAiHandler): void {
+  register(
+    handler: CustomerBotAiHandler,
+    skipLogger?: CustomerBotAiSkipLogger,
+  ): void {
     this.handler = handler;
+    this.skipLogger = skipLogger ?? null;
+  }
+
+  /** Rahbar «Oxirgi savollar» da sababni ko'rsin. Xatosi e'tiborsiz. */
+  async skipped(
+    q: Omit<CustomerBotAiQuestion, 'facts'>,
+    detail: string,
+  ): Promise<void> {
+    await this.skipLogger?.(q, detail).catch(() => undefined);
   }
 
   async ask(q: CustomerBotAiQuestion): Promise<CustomerBotAiAnswer> {

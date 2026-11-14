@@ -5030,6 +5030,15 @@ hali YO'Q.
   (`recordCustomerBot`) — xodimlar ro'yxatiga kirmaydi, rahbarga «Mijoz
   boti» qatori. Jurnal — xotira (oxirgi 3 savol, 2 soat) va 30 kunlik iz.
   Javob keshlanmaydi.
+- **Kutish 30 s** (`CUSTOMER_AI_TIMEOUT_MS`, `LlmGenerateInput.timeoutMs`):
+  Gemini JSON standarti 12 s o'ylovchi modelda uzun o'zbekcha javobga
+  yetmasdi — production'da HAR savol «Tushunmadim» bo'lgan. Raqam
+  tekshiruvi bosh nollarni e'tiborsiz qoladi (`9:00` = `09:00`).
+- **Sabab ko'rinadi** (`customer_bot_ai_messages.detail`, `GET
+  /customer-bot-ai/recent`, kartada «Oxirgi savollar»): AI javob bermagan
+  har savol sabab kodi bilan (`model:`, `numbers:`, `config:`, `budget:`,
+  `facts:`) — serverga kirmasdan topiladi. Ro'yxat bo'sh qolsa — AI umuman
+  chaqirilmagan (sozlama). Xato matnida `key=` yashiriladi.
 - Jonli sinov production'da (lokal Gemini kaliti bepul, kvotasi tugagan);
   Gemini JSON chaqiruvi endi `maxOutputTokens` ni hisobga oladi (512 da kesilardi).
 Guard: `modules/customer-bot-ai/customer-bot-ai-rules.spec.ts` (summa

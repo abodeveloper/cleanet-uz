@@ -51,6 +51,16 @@ export function useUpdateCompanyAiRoleLimits() {
   });
 }
 
+/** Mijoz botidagi oxirgi AI savollari — «AI javoblari» kartasida. */
+export function useCustomerBotAiRecent(enabled: boolean) {
+  return useQuery({
+    queryKey: ['company-ai', 'customer-bot-recent'],
+    queryFn: companyAiApi.customerBotRecent,
+    enabled,
+    refetchInterval: 15_000,
+  });
+}
+
 export function useCompanyAiUsage() {
   return useQuery({ queryKey: USAGE_KEY, queryFn: companyAiApi.getUsage });
 }
