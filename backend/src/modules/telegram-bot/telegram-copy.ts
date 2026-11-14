@@ -6,14 +6,34 @@ import { ROLE_LABEL_UZ, staffBotCaps } from './telegram-role';
 export const NOTIFY_SEP = ' · ';
 
 export function esc(text: string | null | undefined): string {
-  return String(text ?? '')
+  return typeset(String(text ?? ''))
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 }
 
+/**
+ * Tutuq belgisi bitta: bazadagi va korxona yozgan «Ko'rpa», AI yozgan
+ * «bo'ladi» → «Ko‘rpa», «bo‘ladi». Bot matni `‘` bilan yozilgan — ikkisi
+ * bitta xabarda aralashib, «tartibsiz» ko'rinardi. Faqat ikki lotin harfi
+ * ORASIDAGI belgi (raqam, kod, qo'shtirnoq tegilmaydi). Chekdagi
+ * `typeset` (frontend) bilan bir qoida.
+ */
+export function typeset(text: string): string {
+  return text.replace(/([A-Za-z])['’ʻʼ`]([A-Za-z])/g, '$1‘$2');
+}
+
 export function title(emoji: string, text: string): string {
   return `${emoji} <b>${esc(text)}</b>`;
+}
+
+/**
+ * Mijoz botidagi javob sarlavhasi — EMOJISIZ. Har xabarning o'z emojisi
+ * (👋 📦 🔍 📱 ⏳ 🧾 🕘 …) chatni o'yinchoqqa o'xshatardi — foydalanuvchi
+ * «bachkana» degan. Emoji faqat menyu tugmalarida (belgi sifatida).
+ */
+export function head(text: string): string {
+  return `<b>${esc(text)}</b>`;
 }
 
 export function line(label: string, value: string): string {

@@ -4676,6 +4676,18 @@ kalit bo'lib chiqqan edi — foydalanuvchi rad etgan. Migratsiya
 Mijoz o'z so'rovini botdagi «Buyurtmalarim» tepasida ko'radi va bekor
 qiladi (`req_x:` callback).
 
+**Bot JAVOBLARI — emojisiz sarlavha** (2026-11-14, foydalanuvchi «bachkana»
+degan): menyu bo'limlari, oqim qadamlari, xatolar `head()` bilan — faqat
+qalin, emoji YO'Q (ilgari har xabarda o'z emojisi: 👋 📦 🔍 📱 ⏳ 🧾 …).
+Emoji faqat menyu tugmalarida (`cbtn`) va «Yordam» dagi tugmalar
+ro'yxatida. Salomlashuv — ism bilan («Assalomu alaykum, Ali Valiyev!»,
+«Siz X mijozisiz» emas). Tutuq belgisi bitta — `esc` → `typeset`
+(korxona/AI/baza matnidagi `'` → `‘`). «Ishlarimiz» menyuda emas,
+«Narxlar» ostida. «So'rovingiz yuborildi» («qabul qilindi» — rost emas).
+AI ishlamasa «Hozir javob bera olmadim» (`aiUnavailable`), «Tushunmadim»
+faqat AI o'chiq korxonada. Guard: `telegram-customer-copy.spec.ts`
+(«vazmin ko'rinish»). Quyidagi qoida endi STATUS BILDIRISHNOMALARIGA:
+
 **Mijoz xabarlari dizayni — sarlavhada BITTA emoji, faktlar KARTADA.**
 Ilgari har qatorda emoji va qalin yorliq turardi («📱 Telefon: …,
 📍 Manzil: …»), salomlashuv menyu tugmalarini matnda takrorlar, har

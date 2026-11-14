@@ -330,16 +330,29 @@ export class TelegramCustomerFlowService {
       addressText: string | null;
       comment: string | null;
     },
+    /** AI javobi (HTML) — karta sarlavhasi o'rnida; karta chiqmasa alohida. */
+    lead: string | null = null,
   ): Promise<void> {
+    const sendLead = async () => {
+      if (lead) {
+        await this.api.sendMessage(chatId, lead, { replyMarkup: ctx.keyboard });
+      }
+    };
     const settings = await this.settingsFor(ctx.companyId);
     if (
       !ctx.customer ||
       !settings.ordering ||
       (await this.requests.isChatBlocked(ctx.companyId, chatId))
     ) {
+      await sendLead();
       await this.startOrder(chatId, ctx);
       return;
     }
+    const pending = await this.requests.pendingRequest(
+      ctx.companyId,
+      ctx.customer.id,
+    );
+    if (pending) await sendLead();
     if (
       await this.rejectIfPending(
         chatId,
@@ -373,7 +386,7 @@ export class TelegramCustomerFlowService {
       // Mijozning o'z so'zi — operator suhbatni ko'rmaydi.
       comment: prefill.comment,
     };
-    await this.askConfirm(chatId, draft);
+    await this.askConfirm(chatId, draft, lead);
   }
 
   /**
@@ -838,7 +851,11 @@ export class TelegramCustomerFlowService {
     });
   }
 
-  private async askConfirm(chatId: string, draft: OrderDraft): Promise<void> {
+  private async askConfirm(
+    chatId: string,
+    draft: OrderDraft,
+    lead: string | null = null,
+  ): Promise<void> {
     await this.saveDraft(chatId, FLOW.ORDER_CONFIRM, draft);
     const services = draft.serviceIds.length
       ? await this.serviceRepo.find({
@@ -858,8 +875,8 @@ export class TelegramCustomerFlowService {
         phone: draft.phone,
         mode: draft.mode
           ? draft.mode === OrderFulfillmentMode.ON_SITE
-            ? CUSTOMER_COPY.modeOnSite()
-            : CUSTOMER_COPY.modeWorkshop()
+            ? CUSTOMER_COPY.modeOnSite(false)
+            : CUSTOMER_COPY.modeWorkshop(false)
           : null,
         services: services.map((s) => s.name),
         location,
@@ -871,6 +888,7 @@ export class TelegramCustomerFlowService {
               : CUSTOMER_COPY.whenAgree(),
         whenLabel: CUSTOMER_COPY.whenLabel(draft.mode ?? null),
         comment: draft.comment,
+        lead,
       }),
       {
         replyMarkup: this.api.inlineKeyboard([

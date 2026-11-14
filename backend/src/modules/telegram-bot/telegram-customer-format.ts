@@ -19,7 +19,7 @@ import type { CustomerBotHours } from '../../common/settings/customer-bot';
 import { resolveAttendanceRules } from '../../common/settings/attendance-rules';
 import type { Company } from '../../entities/company.entity';
 import { catalogUnitPrice } from '../../common/utils/order-pricing.util';
-import { card, esc, fact, muted, title } from './telegram-copy';
+import { card, esc, fact, head, muted } from './telegram-copy';
 import { hoursText } from './telegram-customer-copy';
 import { L } from './telegram-locale';
 import { formatSom, formatUnitRate } from './telegram-order-format';
@@ -67,7 +67,7 @@ export function formatServiceCatalog(
   const onSite = sorted.filter(offersOnSite);
 
   const lines: string[] = [
-    title('💰', L('Narxlar', 'Цены')),
+    head(L('Narxlar', 'Цены')),
     muted(companyName),
   ];
 
@@ -142,7 +142,7 @@ export function formatCustomerAccount(input: {
   openOrders: AccountOrder[];
 }): string {
   const lines: string[] = [
-    title('💳', L('Hisobim', 'Мой счёт')),
+    head(L('Hisobim', 'Мой счёт')),
     muted(`${input.fullName} · ${input.companyName}`),
     '',
   ];
@@ -170,7 +170,7 @@ export function formatCustomerAccount(input: {
       ),
     );
   } else {
-    lines.push(`✅ <b>${esc(L('Qarzingiz yo‘q', 'Долгов нет'))}</b>`);
+    lines.push(`<b>${esc(L('Qarzingiz yo‘q', 'Долгов нет'))}</b>`);
   }
 
   if (open.length > 0) {
@@ -279,7 +279,7 @@ export function formatCompanyContact(
   const phone = contact.phone?.trim();
   const address = contact.address?.trim();
   const description = contact.description?.trim();
-  const lines: string[] = [title('📞', contact.name)];
+  const lines: string[] = [head(contact.name)];
   if (description) lines.push(muted(description));
   lines.push('');
 

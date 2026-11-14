@@ -14,7 +14,7 @@ describe('telegram-copy premium', () => {
     );
     expect(out).toContain('👤 Mijoz: Ali');
     expect(out).toContain('✍️ Yaratgan: Haydovchi Bekzod');
-    expect(out).toContain("➡️ O'zingizga oling.");
+    expect(out).toContain('➡️ O‘zingizga oling.'); // tutuq belgisi bitta (`typeset`)
     expect(out).not.toContain(' · ');
     expect(out).not.toContain('┄');
   });

@@ -14,7 +14,8 @@ import { Service } from '../../entities/service.entity';
 import { CompanyClickService } from '../click/company-click.service';
 import {
   cleanQuestion,
-  estimateLine,
+  estimateCalc,
+  estimateTotalText,
   type AiOrderPrefill,
   type CustomerAiReply,
   type CustomerAiService,
@@ -93,9 +94,10 @@ export class CustomerBotAiReplyService {
     chatId: string;
     text: string;
     customer: Customer | null;
-  }): Promise<AiBotReply | 'limit' | null> {
-    const settings = await this.flow.settingsFor(input.companyId);
-    if (!settings.ai.enabled) return null;
+  }): Promise<AiBotReply | 'limit' | 'unavailable' | null> {
+    // Sozlama VA super admin o'chirgichi — mijozga «oddiy yozing» deyilgan
+    // bilan bir qoida. O'chiq bo'lsa `null` (eski «tushuna olmadim»).
+    if (!(await this.flow.aiChatOn(input.companyId))) return null;
     const question = cleanQuestion(input.text);
     if (question.length < 2) return null;
 
@@ -114,18 +116,20 @@ export class CustomerBotAiReplyService {
       // AI hech qachon botni yiqitmaydi — shablon javob ketadi, sabab izda.
       this.logger.warn(`Mijoz boti AI: ma'lumot yig'ilmadi — ${String(err)}`);
       await this.bridge.skipped(base, `facts: ${String(err).slice(0, 300)}`);
-      return null;
+      return 'unavailable';
     }
-    if (!facts) return null;
+    if (!facts) return 'unavailable';
     try {
       const answer = await this.bridge.ask({ ...base, facts });
       if (answer === 'limit') return 'limit';
-      if (!answer) return null;
+      // AI yoqilgan, mijoz aniq yozgan — javob bo'lmagani bizdagi gap
+      // (model band, javob tekshiruvdan o'tmadi): «tushuna olmadim» emas.
+      if (!answer) return 'unavailable';
       return this.render(answer, facts, !!input.customer);
     } catch (err) {
       this.logger.warn(`Mijoz boti AI: ${String(err)}`);
       await this.bridge.skipped(base, `ai: ${String(err).slice(0, 300)}`);
-      return null;
+      return 'unavailable';
     }
   }
 
@@ -238,7 +242,8 @@ export class CustomerBotAiReplyService {
         '',
         CUSTOMER_COPY.aiEstimate(
           reply.estimate.serviceName,
-          estimateLine(reply.estimate, facts.locale),
+          estimateTotalText(reply.estimate, facts.locale),
+          estimateCalc(reply.estimate, facts.locale),
         ),
       );
     }

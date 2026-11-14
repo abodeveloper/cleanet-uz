@@ -191,7 +191,7 @@ describe('formatCustomerOrderDetail', () => {
     expect(text).toContain('<b>Buyumlar</b> · 0/2 yuvildi');
     expect(text).not.toContain('buyum yuvishdan o‘tdi');
     // Tezkor — Buyurtma #N dan keyin, bo‘sh qator bilan.
-    expect(text).toMatch(/Buyurtma #1<\/b>\n🚀 Tezkor xizmat/);
+    expect(text).toMatch(/Buyurtma #1<\/b>\n<i>Tezkor xizmat<\/i>/);
     // `=` faqat buyum ko‘paytmasida; Hisobda `:`.
     // Summa nom yonida, isboti (o'lcham × narx) ostida.
     expect(text).toMatch(/<b>132 000 so‘m<\/b>\n<i>[^<]*× 11 000 so‘m\/m²<\/i>/);

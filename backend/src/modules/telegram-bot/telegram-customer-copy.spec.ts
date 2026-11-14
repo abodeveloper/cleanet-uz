@@ -2,6 +2,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import {
   CUSTOMER_BOT_COMMANDS,
+  CUSTOMER_COPY,
   customerButtonLabels,
   customerKeyboard,
   MAX_BUTTONS_PER_ROW,
@@ -10,6 +11,7 @@ import {
   type CustomerButton,
 } from './telegram-customer-copy';
 import { withBotLocale } from './telegram-locale';
+import { typeset } from './telegram-copy';
 
 /**
  * Telefonda qatordagi tugmalar enini teng bo'lishadi: qatorda 3 ta yoki
@@ -135,5 +137,43 @@ describe('mijoz boti dizayni', () => {
       const src = readFileSync(join(__dirname, file), 'utf8');
       expect(src).not.toMatch(/\biconLine\(|\biconBullet\(|\bsectionPad\(/);
     }
+  });
+});
+
+/**
+ * Bot javoblari — EMOJISIZ sarlavha (`head`). Har xabarning o'z emojisi
+ * chatni o'yinchoqqa o'xshatardi — foydalanuvchi «bachkana» degan. Emoji
+ * faqat menyu tugmalarida (`cbtn`). Status bildirishnomalari boshqa joyda.
+ */
+describe('mijoz boti — vazmin ko‘rinish', () => {
+  it('mijoz matnlarida emojili sarlavha (`title(`) yo‘q', () => {
+    for (const f of [
+      'telegram-customer-copy.ts',
+      'telegram-customer-format.ts',
+      'telegram-order-format.ts',
+    ]) {
+      const src = readFileSync(join(__dirname, f), 'utf8');
+      expect(`${f}: ${/\btitle\(/.test(src)}`).toBe(`${f}: false`);
+    }
+  });
+
+  it("tutuq belgisi bitta: korxona va AI matnidagi `'` → `‘`", () => {
+    expect(typeset("Ko'rpa yuvish bo'ladi")).toBe('Ko‘rpa yuvish bo‘ladi');
+    expect(typeset("12' va 'salom'")).toBe("12' va 'salom'");
+  });
+
+  it('salomlashuv — ism bilan, «Siz X mijozisiz» yo‘q', () => {
+    const t = withBotLocale('uz', () =>
+      CUSTOMER_COPY.alreadyLinked(
+        'Demo',
+        true,
+        undefined,
+        null,
+        true,
+        'Ali Valiyev',
+      ),
+    );
+    expect(t).toContain('Assalomu alaykum, Ali Valiyev!');
+    expect(t).not.toContain('mijozisiz');
   });
 });

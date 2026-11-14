@@ -11801,7 +11801,7 @@ export const en: TranslationSchema = {
           counter: '{{count}} / {{max}} characters',
           ruHint: 'Empty — Russian-speaking customers see the default line.',
           photo: 'Picture (optional)',
-          photoHint: 'JPG or PNG — shown above the message',
+          photoHint: 'Your logo or brand image, landscape 1280×640. It shows large above the message — don’t use documents or random photos.',
           preview: 'What the customer sees',
           fixedHint: 'The header, phone-sharing prompt and buttons keep the bot working — they don\'t change.',
         },

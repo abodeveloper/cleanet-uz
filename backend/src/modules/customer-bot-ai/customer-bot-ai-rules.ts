@@ -288,7 +288,7 @@ export function systemPrompt(f: CustomerBotAiFacts): string {
     "- Shikoyat, zarar, yo'qolgan buyum, pul qaytarish — intent 'operator'.",
     "- intent: answer — oddiy javob; order — buyurtma bermoqchi; pay — to'lamoqchi; prices — narxlar ro'yxati; contact — telefon/manzil/ish vaqti; orders — buyurtmalari va hisobi; operator — odam kerak.",
     "- O'lcham aytilmagan bo'lsa estimateServiceId = 'none', sonlar 0.",
-    "- Mijoz HOZIR buyurtma bermoqchi bo'lsa («olib keting», «kelib yuvib bering», «buyurtma beraman») — intent 'order' va order* maydonlarini FAQAT mijoz aytgan narsadan to'ldiring (aytilmagani — 'none' / bo'sh / 'agree'). Javobda «so'rovni tasdiqlang — pastdagi «Yuborish» ni bosing» deng; buyurtma ochildi DEMANG, sana yoki vaqt VA'DA QILMANG. «Buyurtma qanday beriladi?» kabi savol — intent 'order' emas, 'answer'.",
+    "- Mijoz HOZIR buyurtma bermoqchi bo'lsa («olib keting», «kelib yuvib bering», «buyurtma beraman») — intent 'order' va order* maydonlarini FAQAT mijoz aytgan narsadan to'ldiring (aytilmagani — 'none' / bo'sh / 'agree'). Javob — BITTA qisqa gap (masalan «So'rovingizni tayyorladim — tekshirib yuboring.»): ostida so'rov kartasi va tugmalar o'zi chiqadi, ular haqida yozmang; buyurtma ochildi DEMANG, sana yoki vaqt VA'DA QILMANG. «Buyurtma qanday beriladi?» kabi savol — intent 'order' emas, 'answer'.",
     "- Mijozda ochiq so'rov bo'lsa yangi buyurtma so'rovi ochilmaydi — operator qo'ng'iroq qilishini ayting, intent 'answer'.",
     '',
     "MA'LUMOT:",
@@ -568,6 +568,12 @@ export function estimateLine(
   locale: 'uz' | 'ru',
 ): string {
   const som = locale === 'ru' ? 'сум' : "so'm";
+  return `${estimateCalc(e, locale)} ≈ ${fmt(e.total)} ${som}`;
+}
+
+/** Hisobning isboti, jamisiz: «3 × 4 = 12 m² × 15 000 so'm». */
+export function estimateCalc(e: CustomerAiEstimate, locale: 'uz' | 'ru'): string {
+  const som = locale === 'ru' ? 'сум' : "so'm";
   const dec = (v: number) =>
     String(Math.round(v * 100) / 100).replace('.', ',');
   const unit = unitText(e.unitType, locale);
@@ -575,5 +581,10 @@ export function estimateLine(
     e.unitType === 'sq_meter' && e.widthM && e.lengthM
       ? `${dec(e.widthM)} × ${dec(e.lengthM)}${e.count > 1 ? ` × ${e.count}` : ''} = ${dec(e.quantity)} ${unit}`
       : `${dec(e.quantity)} ${unit}`;
-  return `${qty} × ${fmt(e.unitPrice)} ${som} ≈ ${fmt(e.total)} ${som}`;
+  return `${qty} × ${fmt(e.unitPrice)} ${som}`;
+}
+
+/** Jami summa matni: «180 000 so'm». */
+export function estimateTotalText(e: CustomerAiEstimate, locale: 'uz' | 'ru'): string {
+  return `${fmt(e.total)} ${locale === 'ru' ? 'сум' : "so'm"}`;
 }

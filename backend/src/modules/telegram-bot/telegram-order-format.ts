@@ -27,7 +27,7 @@ import {
 import { getBotLocale, L } from './telegram-locale';
 import type { Order } from '../../entities/order.entity';
 import type { OrderItem } from '../../entities/order-item.entity';
-import { card, esc, fact, muted, title } from './telegram-copy';
+import { card, esc, fact, head, muted } from './telegram-copy';
 
 /** Xodim / ichki bot — qisqa holat nomlari. */
 export const ORDER_STATUS_LABEL: Record<string, string> = {
@@ -660,15 +660,15 @@ export function formatCustomerOrderDetail(order: Order): string {
   const st = customerFacingStatus(order.status, order.fulfillmentMode);
 
   const lines: string[] = [
-    title('📦', `${L('Buyurtma', 'Заказ')} #${order.orderNumber}`),
+    head(`${L('Buyurtma', 'Заказ')} #${order.orderNumber}`),
   ];
 
   const flags: string[] = [];
   if (order.isUrgent) {
-    flags.push(`⚡ ${esc(L('Shoshilinch — birinchi navbatda', 'Срочно — в первую очередь'))}`);
+    flags.push(muted(L('Shoshilinch — birinchi navbatda', 'Срочно — в первую очередь')));
   }
   if (order.orderType === OrderType.EXPRESS) {
-    flags.push(`🚀 ${esc(L('Tezkor xizmat', 'Срочная услуга'))}`);
+    flags.push(muted(L('Tezkor xizmat', 'Срочная услуга')));
   }
   if (flags.length) lines.push(...flags);
 

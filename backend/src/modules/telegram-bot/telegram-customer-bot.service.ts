@@ -27,6 +27,7 @@ import {
 } from './customer-pay-link.service';
 import { getTelegramBotRuntime } from './telegram-bot-context';
 import {
+  cbtn,
   ContactBits,
   CUSTOMER_COPY,
   customerKeyboard,
@@ -88,6 +89,9 @@ const AWAIT_CUSTOMER_CONTACT = 'await_customer_contact';
  * necha korxonaning mijozi bo'lishi mumkin (har birida o'z mijoz yozuvi,
  * indeks `(company_id, telegram_chat_id)`).
  */
+/** «Narxlar» ostidagi «Ishlarimiz» tugmasi (menyuda yo'q). */
+const WORKS_CALLBACK = 'works';
+
 @Injectable()
 export class TelegramCustomerBotService {
   constructor(
@@ -258,17 +262,18 @@ export class TelegramCustomerBotService {
       });
       return;
     }
+    if (reply === 'unavailable') {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.aiUnavailable(), {
+        replyMarkup: await this.keyboardFor(chatId),
+      });
+      return;
+    }
     if (!reply) {
       await this.api.sendMessage(chatId, CUSTOMER_COPY.unknown());
       return;
     }
-    await this.api.sendMessage(chatId, reply.html, {
-      replyMarkup: reply.buttons.length
-        ? this.api.inlineKeyboard(reply.buttons)
-        : await this.keyboardFor(chatId),
-    });
-    // Suhbatdan buyurtma: mavjud tasdiqlash kartasi («Yuborish» / «Bekor»).
-    // Hech narsa mijoz bosmaguncha yuborilmaydi.
+    // Suhbatdan buyurtma: AI javobi + mavjud tasdiqlash kartasi BITTA
+    // xabarda («Yuborish» / «Bekor»). Mijoz bosmaguncha hech narsa ketmaydi.
     if (reply.order) {
       await this.flow.startOrderFromAi(
         chatId,
@@ -278,8 +283,15 @@ export class TelegramCustomerBotService {
           keyboard: await this.keyboardFor(chatId),
         },
         { ...reply.order, comment: text.slice(0, 500) },
+        reply.html,
       );
+      return;
     }
+    await this.api.sendMessage(chatId, reply.html, {
+      replyMarkup: reply.buttons.length
+        ? this.api.inlineKeyboard(reply.buttons)
+        : await this.keyboardFor(chatId),
+    });
   }
 
   /** AI javobi ostidagi tugma — MAVJUD bo'limga olib boradi. */
@@ -314,6 +326,10 @@ export class TelegramCustomerBotService {
       await this.flow.applyLanguage(chatId, locale, () =>
         withBotLocale(locale, () => this.keyboardFor(chatId)),
       );
+      return;
+    }
+    if (data === WORKS_CALLBACK) {
+      await this.sendWorks(chatId);
       return;
     }
     if (data.startsWith(AI_CALLBACK_PREFIX)) {
@@ -418,10 +434,18 @@ export class TelegramCustomerBotService {
     const intro = settings.welcome[getBotLocale()];
     const works = await this.flow.hasWorks(companyId);
     const ai = await this.flow.aiChatOn(companyId);
-    if (await this.findLinked(chatId)) {
+    const linkedCustomer = await this.findLinked(chatId);
+    if (linkedCustomer) {
       await this.sendWelcome(
         chatId,
-        CUSTOMER_COPY.alreadyLinked(name, settings.ordering, bits, intro, ai),
+        CUSTOMER_COPY.alreadyLinked(
+          name,
+          settings.ordering,
+          bits,
+          intro,
+          ai,
+          linkedCustomer.fullName,
+        ),
         customerKeyboard({ ordering: settings.ordering, works, ai }),
         settings.welcomePhoto,
       );
@@ -738,7 +762,15 @@ export class TelegramCustomerBotService {
         company?.name?.trim() || L('Korxona', 'Компания'),
         services,
       ),
-      { replyMarkup: await this.keyboardFor(chatId) },
+      {
+        // Portfolio bo'lsa — «Ishlarimiz» shu yerda (menyuda emas): narxni
+        // ko'rgan odam natijani ham ko'rmoqchi bo'ladi.
+        replyMarkup: (await this.flow.hasWorks(companyId))
+          ? this.api.inlineKeyboard([
+              [{ text: cbtn('WORKS'), callback_data: WORKS_CALLBACK }],
+            ])
+          : await this.keyboardFor(chatId),
+      },
     );
   }
 

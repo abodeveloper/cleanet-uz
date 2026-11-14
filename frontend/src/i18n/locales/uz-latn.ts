@@ -11873,7 +11873,7 @@ export const uzLatn = {
           counter: '{{count}} / {{max}} belgi',
           ruHint: 'Bo\'sh qolsa ruscha mijozga standart qator chiqadi.',
           photo: 'Rasm (ixtiyoriy)',
-          photoHint: 'JPG yoki PNG — xabar tepasida chiqadi',
+          photoHint: 'Korxona logotipi yoki brend rasmi, yotiq 1280×640. Xabar tepasida katta chiqadi — hujjat yoki tasodifiy surat qo‘ymang.',
           preview: 'Mijoz shunday ko\'radi',
           fixedHint: 'Sarlavha, raqam ulashish chaqirig\'i va tugmalar botning ishlashi uchun kerak — ular o\'zgarmaydi.',
         },
