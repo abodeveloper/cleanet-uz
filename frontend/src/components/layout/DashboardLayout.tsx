@@ -383,6 +383,8 @@ export function DashboardLayout() {
   const internalRules = useInternalRulesEnabled();
   const attendance = useAttendanceEnabled();
   const aiEnabled = useAiEnabled();
+  /** AI sahifasida suzuvchi panel yo'q — chat sahifaning o'zida. */
+  const onAssistantPage = location.pathname.startsWith('/assistant');
   const orderRequests = useBotOrderingEnabled();
   const navItems = getNavItems(user?.role, perms, allowedActions, {
     internalRules,
@@ -509,7 +511,14 @@ export function DashboardLayout() {
             ekranda pastdan 6rem + 3rem, katta ekranda 2.5rem + 3rem) baland:
             aks holda sahifa oxiridagi qatorning o'ng tomoni (masalan jadvaldagi
             «Bekor qilish») tugma ostida qolib, bosib bo'lmasdi. */}
-        <main className="px-4 py-5 pb-40 sm:px-6 sm:py-6 sm:pb-40 lg:pb-28">
+        <main
+          className={cn(
+            // AI sahifasi to'liq balandlikda o'zi aylanadi — bo'shliqsiz.
+            onAssistantPage
+              ? 'p-0'
+              : 'px-4 py-5 pb-40 sm:px-6 sm:py-6 sm:pb-40 lg:pb-28',
+          )}
+        >
           <AttendanceReminder enabled={attendance} />
           <AttendanceWorkNudge enabled={attendance} />
           <VehiclePickNudge enabled={user?.role === 'driver'} />
@@ -519,7 +528,7 @@ export function DashboardLayout() {
         <SubscriptionBlockDialog />
 
         {/* Super admin korxonada AI ni o'chirgan bo'lsa tugma yo'q. */}
-        {aiEnabled && <AiAssistantWidget />}
+        {aiEnabled && !onAssistantPage && <AiAssistantWidget />}
 
         <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-divider bg-card/95 px-2 py-1.5 backdrop-blur-md lg:hidden">
           <div

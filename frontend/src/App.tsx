@@ -67,6 +67,7 @@ import { DriverMyCashPage } from '@/pages/DriverMyCashPage';
 import { RulesPage } from '@/pages/RulesPage';
 import { LossesPage } from '@/pages/LossesPage';
 import { InsightsPage } from '@/pages/InsightsPage';
+import { AssistantPage } from '@/pages/AssistantPage';
 import { OrderRequestsPage } from '@/pages/OrderRequestsPage';
 import { AttendancePage } from '@/pages/AttendancePage';
 import { KioskPage } from '@/pages/KioskPage';
@@ -535,6 +536,10 @@ function AppRoutes() {
         <Route
           path="insights"
           element={<GuardedPage path="/insights" element={<InsightsPage />} />}
+        />
+        <Route
+          path="assistant"
+          element={<GuardedPage path="/assistant" element={<AssistantPage />} />}
         />
         <Route
           path="losses"

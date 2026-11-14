@@ -1176,6 +1176,10 @@ export function canAccessRoute(
 
   if (pathname.startsWith('/insights')) return canAccessInsights(role);
 
+  // AI yordamchi sahifasi — har xodim (yon panel bilan bir xil; super admin
+  // yuqorida qaytgan). Menyuda yo'q, paneldagi tugma bilan ochiladi.
+  if (pathname === '/assistant') return true;
+
   // Davomat — hamma rolga ochiq (xodim o'zinikini ko'radi). Modul o'chiq
   // bo'lsa sahifaning o'zi yopadi; taxta va tabelni server rol bilan to'sadi.
   if (pathname.startsWith('/attendance')) return true;

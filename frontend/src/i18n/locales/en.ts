@@ -13674,6 +13674,7 @@ export const en: TranslationSchema = {
       failed: 'Could not convert speech to text. Try again later.',
     },
     linksTitle: 'Open',
+    openPage: 'Open as a full page',
     newChat: 'New chat',
     history: 'Chats',
     historyOpen: 'View previous chats',

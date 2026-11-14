@@ -13747,6 +13747,7 @@ export const uzLatn = {
       failed: 'Ovozni matnga aylantirib bo‘lmadi. Keyinroq qayta urinib ko‘ring.',
     },
     linksTitle: 'Ochish',
+    openPage: 'Alohida sahifada ochish',
     newChat: 'Yangi suhbat',
     history: 'Suhbatlar',
     historyOpen: 'Eski suhbatlarni ko‘rish',

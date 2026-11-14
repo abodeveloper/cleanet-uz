@@ -657,6 +657,15 @@ keyingi qadami; oxirgi xatoda «Qayta urinish» (chegara/o'chiq AI'da yo'q).
 «To'xtatish» (yozilgan qism saqlanadi), 8 s dan keyin kutish soniyalari,
 javob ustida «N soniyada tayyorlandi · N ta qadam» (`AssistantRunMeta`).
 
+**«AI yordamchi» sahifasi — `/assistant`** (`AssistantPage`, menyuda YO'Q —
+paneldagi «Alohida sahifada ochish» tugmasi; har xodim). BITTA chat
+mantiqi, ikki ko'rinish: `AiAssistantWidget mode="page"` — kompyuterda
+chapda suhbatlar ustuni (yangi suhbat, qidiruv), o'rtada `max-w-3xl` chat;
+telefonda suhbatlar sarlavhadagi tugma bilan. Bu sahifada suzuvchi panel
+chizilmaydi va `main` bo'shliqsiz (`DashboardLayout` → `onAssistantPage`);
+balandlik — sarlavha va telefondagi pastki menyu (o'lchangan 4.1rem)
+chiqarilgan to'liq ekran, sahifa emas chat aylanadi. Panel tez savol
+uchun qoladi.
 **Kengaytirilgan panel** — kompyuterda sarlavhadagi tugma (`expanded`,
 `assistant-ui-store`, eslab qolinadi): o'ngda yuqoridan pastgacha, eni
 44rem, chap tomonda sahifa ko'rinib turadi (javobdagi havolaga o'tib

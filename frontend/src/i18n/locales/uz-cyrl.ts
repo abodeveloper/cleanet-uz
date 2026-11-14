@@ -13712,6 +13712,7 @@ export const uzCyrl: TranslationSchema = {
       failed: 'Овозни матнга айлантириб бўлмади. Кейинроқ қайта уриниб кўринг.',
     },
     linksTitle: 'Очиш',
+    openPage: 'Алоҳида саҳифада очиш',
     newChat: 'Янги суҳбат',
     history: 'Суҳбатлар',
     historyOpen: 'Эски суҳбатларни кўриш',

@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowDown,
   Bot,
@@ -17,7 +17,9 @@ import {
   Maximize2,
   Mic,
   Minimize2,
+  PanelLeft,
   Sparkles,
+  SquareArrowOutUpRight,
   SquarePen,
   X,
 } from "lucide-react";
@@ -48,6 +50,7 @@ import {
 } from "@/modules/companies";
 import {
   threadHasContent,
+  threadTitle,
   useAssistantUiStore,
   type AssistantChatMessage,
   type AssistantThread,
@@ -90,11 +93,22 @@ function syncComposerHeight(el: HTMLTextAreaElement | null) {
     el.scrollHeight > COMPOSER_MAX_HEIGHT ? "auto" : "hidden";
 }
 
-export function AiAssistantWidget() {
+type WidgetMode = "floating" | "page";
+
+/**
+ * AI yordamchi — ikki ko'rinish, BITTA chat mantiqi: `floating` — har
+ * sahifadagi yon panel (tez savol), `page` — `/assistant` sahifasi
+ * (chapda suhbatlar, o'rtada keng chat; uzun tahlil va jadval uchun).
+ */
+export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) {
+  const isPage = mode === "page";
+  const navigate = useNavigate();
   const { t, locale } = useTranslation();
   const { pathname } = useLocation();
   const isMobile = useMediaQuery("(max-width: 1023px)");
-  const open = useAssistantUiStore((s) => s.open);
+  const panelOpen = useAssistantUiStore((s) => s.open);
+  /** Sahifada chat doim ochiq. */
+  const open = isPage || panelOpen;
   const fabHidden = useHideOnScroll(isMobile && !open);
   const expanded = useAssistantUiStore((s) => s.expanded);
   const toggleExpanded = useAssistantUiStore((s) => s.toggleExpanded);
@@ -555,6 +569,21 @@ export function AiAssistantWidget() {
       >
         <CircleHelp className="size-4" />
       </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="size-8 shrink-0"
+        disabled={asking}
+        onClick={() => {
+          closeChat();
+          navigate("/assistant");
+        }}
+        aria-label={t("assistant.openPage")}
+        title={t("assistant.openPage")}
+      >
+        <SquareArrowOutUpRight className="size-4" />
+      </Button>
       {/* Telefonda panel allaqachon to'liq ekran — tugma faqat kompyuterda. */}
       {!isMobile && (
         <Button
@@ -594,6 +623,8 @@ export function AiAssistantWidget() {
       onScroll={onListScroll}
       className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4"
     >
+      {/* Sahifada matn keng ekranga yoyilmaydi — o'qiladigan eni (ChatGPT kabi). */}
+      <div className={cn(isPage && "mx-auto w-full max-w-3xl")}>
       {historyOpen ? (
         <AssistantHistoryPanel
           threads={threads ?? []}
@@ -646,7 +677,11 @@ export function AiAssistantWidget() {
                 <button
                   type="button"
                   onClick={() => setHistoryOpen(true)}
-                  className="w-full text-center text-xs font-medium text-muted-foreground hover:text-foreground"
+                  // Sahifada kompyuterda suhbatlar chap ustunda turibdi.
+                  className={cn(
+                    "w-full text-center text-xs font-medium text-muted-foreground hover:text-foreground",
+                    isPage && "lg:hidden",
+                  )}
                 >
                   {t("assistant.historyOpen")}
                 </button>
@@ -815,6 +850,7 @@ export function AiAssistantWidget() {
           </div>
         </>
       )}
+      </div>
     </div>
   );
 
@@ -856,6 +892,105 @@ export function AiAssistantWidget() {
       maxHeight={COMPOSER_MAX_HEIGHT}
     />
   );
+
+  const helpPanel = (
+    <AiAssistantHelpPanel
+      open={helpOpen}
+      onOpenChange={setHelpOpen}
+      role={userRole}
+      onSelectPrompt={(text) => {
+        pendingDraftRef.current = text;
+        setHelpOpen(false);
+      }}
+    />
+  );
+
+  if (isPage) {
+    const active = (threads ?? []).find((x) => x.id === activeId);
+    const newChat = () => {
+      startNewThread();
+      setHistoryOpen(false);
+      setInput("");
+    };
+    return (
+      <div className="flex h-full min-h-0">
+        {/* Chapda suhbatlar — kompyuterda doim ko'rinadi (ChatGPT/Claude kabi). */}
+        <aside className="hidden w-72 shrink-0 flex-col border-r border-border bg-muted/25 lg:flex">
+          <div className="p-3">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full justify-start gap-2"
+              onClick={newChat}
+            >
+              <SquarePen className="size-4" />
+              {t("assistant.newChat")}
+            </Button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+            <AssistantHistoryPanel
+              threads={threads ?? []}
+              activeId={activeId}
+              openingId={openingId}
+              onOpen={(id) => void openFromHistory(id)}
+              onRename={renameFromHistory}
+              onDelete={deleteFromHistory}
+            />
+          </div>
+        </aside>
+
+        <section className="flex min-w-0 flex-1 flex-col bg-card">
+          <div className="flex items-center gap-2 border-b border-border/70 px-4 py-2.5">
+            {/* Telefonda suhbatlar — tugma bilan (chap ustun yo'q). */}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className={cn(
+                "size-8 shrink-0 lg:hidden",
+                historyOpen && "bg-muted text-foreground",
+              )}
+              onClick={() => setHistoryOpen((v) => !v)}
+              aria-label={t("assistant.history")}
+            >
+              <PanelLeft className="size-4" />
+            </Button>
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
+              <Bot className="size-4" />
+            </div>
+            <p className="min-w-0 flex-1 truncate text-[15px] font-semibold">
+              {(active && threadHasContent(active) && threadTitle(active)) ||
+                t("assistant.title")}
+            </p>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-8 shrink-0 lg:hidden"
+              onClick={newChat}
+              aria-label={t("assistant.newChat")}
+            >
+              <SquarePen className="size-4" />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-8 shrink-0"
+              onClick={() => setHelpOpen(true)}
+              aria-label={t("assistant.help.open")}
+              title={t("assistant.help.open")}
+            >
+              <CircleHelp className="size-4" />
+            </Button>
+          </div>
+          {chatArea}
+          <div className="mx-auto w-full max-w-3xl shrink-0">{chatComposer}</div>
+        </section>
+        {helpPanel}
+      </div>
+    );
+  }
 
   return (
     <>
@@ -918,15 +1053,7 @@ export function AiAssistantWidget() {
         )
       )}
 
-      <AiAssistantHelpPanel
-        open={helpOpen}
-        onOpenChange={setHelpOpen}
-        role={userRole}
-        onSelectPrompt={(text) => {
-          pendingDraftRef.current = text;
-          setHelpOpen(false);
-        }}
-      />
+      {helpPanel}
     </>
   );
 }

@@ -13683,6 +13683,7 @@ export const ru: TranslationSchema = {
       failed: 'Не удалось преобразовать голос в текст. Попробуйте позже.',
     },
     linksTitle: 'Открыть',
+    openPage: 'Открыть на отдельной странице',
     newChat: 'Новый чат',
     history: 'Чаты',
     historyOpen: 'Открыть предыдущие чаты',
