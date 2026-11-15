@@ -120,8 +120,8 @@ export class AssistantReminderService {
       recipientId: row.user_id,
       category: NotificationCategory.SYSTEM,
       type: 'assistant_reminder',
-      title: 'Eslatma',
-      body: n ? `${row.text} · Buyurtma #${n}` : row.text,
+      title: `Eslatma: ${row.text}`,
+      body: n ? `Buyurtma #${n} · Siz qo‘ygan eslatma` : 'Siz qo‘ygan eslatma',
       data: {
         msg: 'assistant_reminder',
         text: row.text,

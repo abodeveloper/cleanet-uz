@@ -40,6 +40,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Eye,
   Truck,
   Undo2,
   Repeat,
@@ -203,7 +204,7 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   // Haftalik xulosa — «Tahlil» sahifasiga olib boradi.
   business_health_weekly: Sparkles,
   // AI yordamchidan so'ralgan buyurtma kuzatuvi.
-  assistant_watch: Sparkles,
+  assistant_watch: Eye,
   assistant_reminder: AlarmClock,
   assistant_staff_message: Bell,
   assistant_metric_watch: TrendingUp,

@@ -693,6 +693,13 @@ taklifda sabab, tasdiqda `assertCanAdd`. «Har kuni» kuzatuv 30 kunda
 tugaganda xabar (`assistant_metric_ended`) — ilgari jim to'xtardi.
 Muddatlar o'zgarmagan: eslatma — 30 kungacha, buyurtma kuzatuvi — 5 daqiqa
 … 7 kun, ko'rsatkich — bir marta yoki 30 kun.
+**Xabar matni — YANGI holat sarlavhada** (`assistant_watch_changed`:
+«Buyurtma #16: Sexga qabul kutmoqda», tanada «Avvalgi holati: … · Mijoz: …»;
+eski «#1 holati o'zgardi» asosiy narsani — qayerga o'tganini — tanaga
+yashirardi). Eslatma sarlavhasi matnning o'zi («Eslatma: …»). Bir xil
+eslatma 10 daqiqa ichida ikkinchi marta qo'yilmaydi. Qorong'i rejimda
+bildirishnomalar paneli `ring-1 ring-border` bilan (rangi sarlavhaga juda
+yaqin), o'qilmagan qator foni kuchliroq (`dark:bg-primary/[0.10]`).
 **E bosqichi — KO'RSATKICH kuzatuvi (2026-11-14)** — «bugungi tushum 1 mln
 dan kam bo'lsa ayt», «har kuni soat 18 da yangi buyurtmalar 20 tadan kam
 bo'lsa ayt», «tushum kuzatuvini to'xtat». Amallar `watch_metric` va

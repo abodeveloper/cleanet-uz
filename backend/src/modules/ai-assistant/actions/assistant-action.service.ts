@@ -55,6 +55,7 @@ import {
   type RemindMeParams,
   type WatchOrderParams,
   type RawActionDraft,
+  tashkentWhen,
   ALERT_STOP_INTENT,
   URGENT_CLEAR_INTENT,
   type ScheduleCallParams,
@@ -907,6 +908,17 @@ ${message.trim()}
       const dueAt = resolveReminderTime(d);
       if (!dueAt) {
         return 'Eslatma vaqti aniq emas (masalan «soat 15:00 da» yoki «30 daqiqadan keyin», 30 kungacha)';
+      }
+      // Bir xil eslatma 10 daqiqa ichida ikkinchi marta qo'yilmaydi —
+      // savol qayta yuborilsa (↻, ikki bosish) ikkita xabar kelardi.
+      const same = (await this.reminders.listOpen(user)).find(
+        (r) =>
+          r.text.trim().toLowerCase() === text.toLowerCase() &&
+          Math.abs(new Date(r.dueAt).getTime() - dueAt.getTime()) <=
+            10 * 60_000,
+      );
+      if (same) {
+        return `Bu eslatma allaqachon qo‘yilgan — ${tashkentWhen(same.dueAt)} («Eslatmalar» ro‘yxatida)`;
       }
       const num = Number(cleanText(d.orderRef, 20).replace(/^#/, ''));
       const ref = num ? c.orders.find((o) => o.orderNumber === num) : undefined;

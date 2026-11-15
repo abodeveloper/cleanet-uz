@@ -1,43 +1,44 @@
-import { useState, type ComponentPropsWithoutRef } from 'react';
-import { toast } from 'sonner';
-import { useQueryClient } from '@tanstack/react-query';
-import { alertsApi, ASSISTANT_ALERTS_KEY } from '@/modules/ai-assistant/alerts-api';
-import type { AlertKind } from '@/modules/ai-assistant';
-import { useNavigate } from 'react-router-dom';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { Bell, BellOff, CheckCheck, Loader2 } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { useTranslation } from '@/i18n';
-import { useFormatDate } from '@/i18n/useFormatDate';
-import { Button } from '@/components/ui/button';
-import { MobileBottomSheet } from '@/components/common/MobileBottomSheet';
+import { useState, type ComponentPropsWithoutRef } from "react";
+import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  alertsApi,
+  ASSISTANT_ALERTS_KEY,
+} from "@/modules/ai-assistant/alerts-api";
+import type { AlertKind } from "@/modules/ai-assistant";
+import { useNavigate } from "react-router-dom";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { Bell, BellOff, CheckCheck, Loader2 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useTranslation } from "@/i18n";
+import { useFormatDate } from "@/i18n/useFormatDate";
+import { Button } from "@/components/ui/button";
+import { MobileBottomSheet } from "@/components/common/MobileBottomSheet";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from '@/components/ui/popover';
+} from "@/components/ui/popover";
 import {
   useNotificationsList,
   useUnreadCount,
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
-} from '@/modules/notifications';
-import type {
-  AppNotification,
-} from '@/modules/notifications';
-import { useRenderNotification } from '@/modules/notifications';
+} from "@/modules/notifications";
+import type { AppNotification } from "@/modules/notifications";
+import { useRenderNotification } from "@/modules/notifications";
 import {
   ASSISTANT_ASK_PROMPT_KEY,
   notificationAssistantAsk,
-} from '@/modules/notifications/notification-href';
-import { useAssistantUiStore } from '@/stores/assistant-ui-store';
+} from "@/modules/notifications/notification-href";
+import { useAssistantUiStore } from "@/stores/assistant-ui-store";
 import {
   isUrgentNotification,
   notificationIcon,
   notificationTone,
-} from '@/modules/notifications/notification-icons';
-import { NOTIFICATION_TONE_CLASS } from '@/components/notifications/NotificationToast';
-import { NotificationUrgentMark } from '@/components/notifications/NotificationUrgentMark';
+} from "@/modules/notifications/notification-icons";
+import { NOTIFICATION_TONE_CLASS } from "@/components/notifications/NotificationToast";
+import { NotificationUrgentMark } from "@/components/notifications/NotificationUrgentMark";
 
 const TONE_CLASS = NOTIFICATION_TONE_CLASS;
 
@@ -48,12 +49,12 @@ function useRelativeTime() {
   return (iso: string) => {
     const diffMs = Date.now() - new Date(iso).getTime();
     const minutes = Math.floor(diffMs / 60_000);
-    if (minutes < 1) return t('notifications.justNow');
-    if (minutes < 60) return t('notifications.minutesAgo', { count: minutes });
+    if (minutes < 1) return t("notifications.justNow");
+    if (minutes < 60) return t("notifications.minutesAgo", { count: minutes });
     const hours = Math.floor(minutes / 60);
-    if (hours < 24) return t('notifications.hoursAgo', { count: hours });
+    if (hours < 24) return t("notifications.hoursAgo", { count: hours });
     const days = Math.floor(hours / 24);
-    if (days < 7) return t('notifications.daysAgo', { count: days });
+    if (days < 7) return t("notifications.daysAgo", { count: days });
     return formatDateTime(iso);
   };
 }
@@ -65,11 +66,11 @@ function useRelativeTime() {
 function AlertStopButton({ kind, id }: { kind: AlertKind; id: string }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
-  if (state === 'done') {
+  const [state, setState] = useState<"idle" | "busy" | "done">("idle");
+  if (state === "done") {
     return (
       <span className="text-xs font-medium text-muted-foreground">
-        {t('assistant.alerts.stopped')}
+        {t("assistant.alerts.stopped")}
       </span>
     );
   }
@@ -78,26 +79,30 @@ function AlertStopButton({ kind, id }: { kind: AlertKind; id: string }) {
       size="sm"
       variant="outline"
       className="h-7 px-2.5 text-xs"
-      disabled={state === 'busy'}
+      disabled={state === "busy"}
       onClick={async () => {
-        setState('busy');
+        setState("busy");
         try {
           await alertsApi.remove(kind, id);
-          toast.success(t('assistant.alerts.stopped'));
+          toast.success(t("assistant.alerts.stopped"));
         } catch {
-          toast.message(t('assistant.alerts.gone'));
+          toast.message(t("assistant.alerts.gone"));
         }
-        setState('done');
+        setState("done");
         void qc.invalidateQueries({ queryKey: ASSISTANT_ALERTS_KEY });
       }}
     >
       <BellOff className="size-3.5" />
-      {t('assistant.alerts.stop')}
+      {t("assistant.alerts.stop")}
     </Button>
   );
 }
 
-const ALERT_KINDS_SET = new Set<string>(['reminder', 'order_watch', 'metric_watch']);
+const ALERT_KINDS_SET = new Set<string>([
+  "reminder",
+  "order_watch",
+  "metric_watch",
+]);
 
 function NotificationRow({
   notification,
@@ -106,38 +111,39 @@ function NotificationRow({
   notification: AppNotification;
   onClick: (n: AppNotification) => void;
 }) {
+  const unreadBg = "bg-primary/[0.05] dark:bg-primary/[0.10]";
   const relativeTime = useRelativeTime();
   const render = useRenderNotification();
   const { title, lines } = render(notification);
   const msg =
-    typeof notification.data?.msg === 'string' ? notification.data.msg : null;
+    typeof notification.data?.msg === "string" ? notification.data.msg : null;
   const urgent = isUrgentNotification(notification.type, msg);
   const toneClass =
-    TONE_CLASS[
-      notificationTone(notification.type, notification.category, msg)
-    ];
+    TONE_CLASS[notificationTone(notification.type, notification.category, msg)];
   // Ikonka aniq turdan; rang — jarima/ogohlantirish/kategoriya ohangi.
   const Icon = notificationIcon(notification.type, notification.category);
 
   const alertKind = notification.data?.alertKind;
   const alertId = notification.data?.alertId;
   const stoppable =
-    typeof alertKind === 'string' &&
+    typeof alertKind === "string" &&
     ALERT_KINDS_SET.has(alertKind) &&
-    typeof alertId === 'string';
+    typeof alertId === "string";
 
   const row = (
     <button
       type="button"
       onClick={() => onClick(notification)}
       className={cn(
-        'group flex w-full items-start gap-3 px-3 py-3 text-left transition-colors hover:bg-accent',
-        !notification.isRead && 'bg-primary/[0.04]',
+        "group flex w-full items-start gap-3 px-3 py-3 text-left transition-colors",
+        // Tugmali qatorda fon va hover butun blokda (pastdagi tugma bilan birga).
+        !stoppable && "hover:bg-accent",
+        !stoppable && !notification.isRead && unreadBg,
       )}
     >
       <span
         className={cn(
-          'flex size-9 shrink-0 items-center justify-center rounded-full',
+          "flex size-9 shrink-0 items-center justify-center rounded-full",
           toneClass,
         )}
       >
@@ -147,8 +153,10 @@ function NotificationRow({
       <span className="min-w-0 flex-1">
         <span
           className={cn(
-            'flex items-start gap-1 text-sm leading-snug',
-            notification.isRead ? 'text-foreground/80' : 'font-semibold text-foreground',
+            "flex items-start gap-1 text-sm leading-snug",
+            notification.isRead
+              ? "text-foreground/80"
+              : "font-semibold text-foreground",
           )}
         >
           {urgent ? <NotificationUrgentMark /> : null}
@@ -181,7 +189,12 @@ function NotificationRow({
   );
   if (!stoppable) return row;
   return (
-    <div className={cn(!notification.isRead && 'bg-primary/[0.04]')}>
+    <div
+      className={cn(
+        "transition-colors hover:bg-accent",
+        !notification.isRead && unreadBg,
+      )}
+    >
       {row}
       {/* Tugma qator TUGMASI ichida bo'la olmaydi — alohida, matn chizig'ida. */}
       <div className="-mt-1 pb-2.5 pl-[60px] pr-3">
@@ -212,10 +225,12 @@ function NotificationPanel({
     <>
       <div className="flex shrink-0 items-center justify-between gap-2 bg-muted/35 px-4 py-3">
         <div className="flex min-w-0 items-center gap-2">
-          <p className="truncate text-sm font-semibold">{t('notifications.title')}</p>
+          <p className="truncate text-sm font-semibold">
+            {t("notifications.title")}
+          </p>
           {unreadCount > 0 && (
             <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
-              {t('notifications.unreadCount', { count: unreadCount })}
+              {t("notifications.unreadCount", { count: unreadCount })}
             </span>
           )}
         </div>
@@ -228,7 +243,7 @@ function NotificationPanel({
             disabled={markAllRead.isPending}
           >
             <CheckCheck className="size-3.5" />
-            {t('notifications.markAllRead')}
+            {t("notifications.markAllRead")}
           </Button>
         )}
       </div>
@@ -243,18 +258,24 @@ function NotificationPanel({
             <span className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
               <BellOff className="size-6" />
             </span>
-            <p className="text-sm text-muted-foreground">{t('notifications.empty')}</p>
+            <p className="text-sm text-muted-foreground">
+              {t("notifications.empty")}
+            </p>
           </div>
         ) : (
           <div className="divide-y divide-divider">
             {items.map((n) => (
-              <NotificationRow key={n.id} notification={n} onClick={onItemClick} />
+              <NotificationRow
+                key={n.id}
+                notification={n}
+                onClick={onItemClick}
+              />
             ))}
           </div>
         )}
 
         {listQuery.hasNextPage && (
-            <div className="border-t border-divider p-2">
+          <div className="border-t border-divider p-2">
             <Button
               variant="ghost"
               size="sm"
@@ -265,7 +286,7 @@ function NotificationPanel({
               {listQuery.isFetchingNextPage && (
                 <Loader2 className="size-3.5 animate-spin" />
               )}
-              {t('notifications.loadMore')}
+              {t("notifications.loadMore")}
             </Button>
           </div>
         )}
@@ -288,14 +309,17 @@ function NotificationTrigger({
     <Button
       variant="ghost"
       size="icon"
-      className={cn('relative text-muted-foreground hover:text-foreground', className)}
-      aria-label={t('notifications.ariaLabel')}
+      className={cn(
+        "relative text-muted-foreground hover:text-foreground",
+        className,
+      )}
+      aria-label={t("notifications.ariaLabel")}
       {...props}
     >
       <Bell className="size-[18px]" />
       {unreadCount > 0 && (
         <span className="absolute -right-0.5 -top-0.5 flex min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold leading-[18px] text-white ring-2 ring-card">
-          {unreadCount > 99 ? '99+' : unreadCount}
+          {unreadCount > 99 ? "99+" : unreadCount}
         </span>
       )}
     </Button>
@@ -307,7 +331,7 @@ export function NotificationBell({ className }: { className?: string }) {
   const navigate = useNavigate();
   const openChat = useAssistantUiStore((s) => s.openChat);
   const [open, setOpen] = useState(false);
-  const isMobile = useMediaQuery('(max-width: 1023px)');
+  const isMobile = useMediaQuery("(max-width: 1023px)");
 
   const { data: unreadCount = 0 } = useUnreadCount();
   const listQuery = useNotificationsList(open);
@@ -326,7 +350,7 @@ export function NotificationBell({ className }: { className?: string }) {
       openChat(t(ASSISTANT_ASK_PROMPT_KEY[ask]));
       return;
     }
-    const url = typeof n.data?.url === 'string' ? n.data.url : null;
+    const url = typeof n.data?.url === "string" ? n.data.url : null;
     if (url) {
       setOpen(false);
       navigate(url);
@@ -355,7 +379,7 @@ export function NotificationBell({ className }: { className?: string }) {
         <MobileBottomSheet
           open={open}
           onOpenChange={setOpen}
-          title={t('notifications.title')}
+          title={t("notifications.title")}
         >
           {panel}
         </MobileBottomSheet>
@@ -371,7 +395,9 @@ export function NotificationBell({ className }: { className?: string }) {
       <PopoverContent
         align="end"
         sideOffset={8}
-        className="flex w-[380px] flex-col overflow-hidden p-0 shadow-lg"
+        // Qorong'i rejimda panel rangi sarlavhaga juda yaqin — chegara bo'lmasa
+        // panel orqa fonga qo'shilib ketardi.
+        className="flex w-[380px] flex-col overflow-hidden p-0 shadow-lg ring-1 ring-border"
       >
         {panel}
       </PopoverContent>

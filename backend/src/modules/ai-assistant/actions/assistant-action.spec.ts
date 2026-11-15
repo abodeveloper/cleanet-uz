@@ -241,6 +241,23 @@ describe('AI yordamchi amallari', () => {
     expect(due.getUTCMinutes()).toBe(0);
   });
 
+  it('bir xil eslatma 10 daqiqa ichida ikkinchi marta qo‘yilmaydi', async () => {
+    reminders.listOpen.mockResolvedValueOnce([
+      {
+        id: 'r1',
+        text: 'kassani tekshirish',
+        dueAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+      },
+    ]);
+    respond([]);
+    const r = await outcome(
+      '30 daqiqadan keyin kassani tekshirishni eslat',
+      [],
+    );
+    expect(r.proposals).toHaveLength(0);
+    expect(r.rejected[0]).toContain('allaqachon qo‘yilgan');
+  });
+
   it('ochiq eslatma/kuzatuv 20 tadan oshsa — yangisi taklif qilinmaydi, sababi aytiladi', async () => {
     alerts.countOpen.mockResolvedValueOnce(20);
     respond([]);

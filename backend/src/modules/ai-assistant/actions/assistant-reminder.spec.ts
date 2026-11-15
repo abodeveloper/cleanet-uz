@@ -32,7 +32,8 @@ describe('shaxsiy eslatma', () => {
     expect(routed[0]).toMatchObject({
       recipientId: 'u1',
       type: 'assistant_reminder',
-      body: 'Sardorga qo‘ng‘iroq · Buyurtma #2',
+      title: 'Eslatma: Sardorga qo‘ng‘iroq',
+      body: 'Buyurtma #2 · Siz qo‘ygan eslatma',
       data: {
         msg: 'assistant_reminder',
         text: 'Sardorga qo‘ng‘iroq',

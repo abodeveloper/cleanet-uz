@@ -27,6 +27,7 @@ type DueRow = {
   elapsed_min: string;
   order_number: number;
   status: string;
+  customer_name: string | null;
 };
 
 /**
@@ -142,8 +143,10 @@ export class AssistantWatchService {
     const rows: DueRow[] = await this.db.query(
       `SELECT w.id, w.company_id, w.user_id, w.order_id, w.kind, w.status_snapshot,
               EXTRACT(EPOCH FROM (now() - w.created_at)) / 60 AS elapsed_min,
-              o.order_number, o.status::text AS status
+              o.order_number, o.status::text AS status,
+              c.full_name AS customer_name
          FROM assistant_watches w JOIN orders o ON o.id = w.order_id
+         LEFT JOIN customers c ON c.id = o.customer_id
         WHERE w.resolved_at IS NULL
           AND (w.due_at <= now()
                OR (w.kind = 'changes' AND o.status::text <> w.status_snapshot))
@@ -181,18 +184,27 @@ export class AssistantWatchService {
     const from =
       ORDER_STAGE_LABEL_UZ[row.status_snapshot] ?? row.status_snapshot;
     const to = ORDER_STAGE_LABEL_UZ[row.status] ?? row.status;
+    // Sarlavhada holat gap boshi — bosh harf bilan («Buyurtma #16: Sexga …»).
+    const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
     // `created_at` mintaqasiz ustun: JS'da o'qilsa UTC deb olinib, Toshkentda
     // 5 soat ortiq chiqardi («5 soat o'tib», aslida 6 daqiqa). Shuning uchun
     // farq bazada, sessiya mintaqasida hisoblanadi.
     const minutes = Math.max(1, Math.round(Number(row.elapsed_min) || 0));
+    const customer = row.customer_name?.trim() || null;
     const routed: RoutedNotification =
       row.kind === 'stays'
         ? {
             recipientId: row.user_id,
             category: NotificationCategory.ORDER,
             type: 'assistant_watch',
-            title: `#${n} hali ham ${from}`,
-            body: `Siz so‘ragan kuzatuv: ${hoursOrMinutes(minutes)} o‘tib ham holat o‘zgarmadi`,
+            title: `Buyurtma #${n} hali ham: ${from}`,
+            body: [
+              `${hoursOrMinutes(minutes)} o‘tdi, holati o‘zgarmadi`,
+              customer ? `Mijoz: ${customer}` : null,
+              'Siz so‘ragan kuzatuv',
+            ]
+              .filter(Boolean)
+              .join(' · '),
             data: {
               msg: 'assistant_watch_stays',
               orderId: row.order_id,
@@ -200,14 +212,21 @@ export class AssistantWatchService {
               url: `/orders/${row.order_id}`,
               stage: row.status_snapshot,
               minutes,
+              ...(customer ? { customer } : {}),
             },
           }
         : {
             recipientId: row.user_id,
             category: NotificationCategory.ORDER,
             type: 'assistant_watch',
-            title: `#${n} holati o‘zgardi`,
-            body: `${from} → ${to} · Siz so‘ragan kuzatuv`,
+            title: `Buyurtma #${n}: ${cap(to)}`,
+            body: [
+              `Avvalgi holati: ${from}`,
+              customer ? `Mijoz: ${customer}` : null,
+              'Siz so‘ragan kuzatuv',
+            ]
+              .filter(Boolean)
+              .join(' · '),
             data: {
               msg: 'assistant_watch_changed',
               orderId: row.order_id,
@@ -215,6 +234,7 @@ export class AssistantWatchService {
               url: `/orders/${row.order_id}`,
               stage: row.status_snapshot,
               toStage: row.status,
+              ...(customer ? { customer } : {}),
             },
           };
     try {
