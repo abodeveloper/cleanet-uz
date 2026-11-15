@@ -20,9 +20,12 @@ import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/i18n';
 import { useFormatDate } from '@/i18n/useFormatDate';
 import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
+import { alertsApi, ASSISTANT_ALERTS_KEY } from '@/modules/ai-assistant/alerts-api';
 import {
   actionCardText,
   actionResultText,
+  actionUndoOf,
   aiAssistantApi,
   isActionExpired,
   type AssistantActionCard as Card,
@@ -73,7 +76,9 @@ export function AssistantActionCard({
       updateAction(messageId, action.token, {
         state: 'done',
         note: actionResultText(result, t, formatDateTime),
+        undo: actionUndoOf(result),
       });
+      void queryClient.invalidateQueries({ queryKey: ASSISTANT_ALERTS_KEY });
       // Ro'yxatlar yangi holatni ko'rsatsin (shoshilinch belgisi, qo'ng'iroqlar navbati).
       void queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
       void queryClient.invalidateQueries({ queryKey: queryKeys.followUps.all });
@@ -85,6 +90,21 @@ export function AssistantActionCard({
         note: Array.isArray(raw) ? raw.join(', ') : raw || t('assistant.actions.failed'),
       });
     } finally {
+      setRunning(false);
+    }
+  };
+
+  // Qo'yilgan eslatma/kuzatuvni shu kartaning o'zidan bekor qilish.
+  const undo = async () => {
+    if (!action.undo) return;
+    setRunning(true);
+    try {
+      await alertsApi.remove(action.undo.kind, action.undo.id);
+    } catch {
+      toast.message(t('assistant.alerts.gone'));
+    } finally {
+      updateAction(messageId, action.token, { state: 'cancelled', undo: undefined });
+      void queryClient.invalidateQueries({ queryKey: ASSISTANT_ALERTS_KEY });
       setRunning(false);
     }
   };
@@ -150,11 +170,23 @@ export function AssistantActionCard({
           )}
         >
           {state === 'done' ? <Check className="size-3.5" /> : <X className="size-3.5" />}
-          {expired
-            ? t('assistant.actions.expired')
-            : state === 'cancelled'
-              ? t('assistant.actions.cancelled')
-              : action.note}
+          <span className="min-w-0">
+            {expired
+              ? t('assistant.actions.expired')
+              : state === 'cancelled'
+                ? t('assistant.actions.cancelled')
+                : action.note}
+          </span>
+          {state === 'done' && action.undo && (
+            <button
+              type="button"
+              disabled={running}
+              onClick={() => void undo()}
+              className="ml-auto shrink-0 rounded-md px-1.5 py-0.5 font-medium text-muted-foreground underline-offset-2 hover:text-destructive hover:underline disabled:opacity-50"
+            >
+              {t('assistant.alerts.undo')}
+            </button>
+          )}
         </div>
       )}
     </div>

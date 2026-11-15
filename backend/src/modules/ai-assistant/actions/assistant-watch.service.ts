@@ -53,7 +53,7 @@ export class AssistantWatchService {
   async create(
     input: { orderId: string; kind: AssistantWatchKind; minutes: number },
     user: AuthUser,
-  ): Promise<{ dueAt: Date }> {
+  ): Promise<{ dueAt: Date; id: string }> {
     const order = await this.orderRepo.findOne({
       where: { id: input.orderId, companyId: user.companyId! },
       select: ['id', 'status'],
@@ -70,7 +70,7 @@ export class AssistantWatchService {
           ? input.minutes * 60_000
           : WATCH_CHANGES_DAYS * 24 * 3600_000),
     );
-    await this.repo.save(
+    const row = await this.repo.save(
       this.repo.create({
         companyId: user.companyId!,
         userId: user.userId,
@@ -83,7 +83,7 @@ export class AssistantWatchService {
         outcome: null,
       }),
     );
-    return { dueAt };
+    return { dueAt, id: row.id };
   }
 
   /** Xodimning ochiq buyurtma kuzatuvlari. */

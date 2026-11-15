@@ -143,6 +143,8 @@ export type AssistantActionResult =
       orderNumber: number;
       kind: 'stays' | 'changes';
       dueAt: string;
+      /** Ro'yxatdagi id — kartadan darhol bekor qilish uchun. */
+      alertId?: string;
     }
   | {
       ok: true;
@@ -151,7 +153,7 @@ export type AssistantActionResult =
       driverName: string;
     }
   | { ok: true; type: 'add_order_note'; orderNumber: number }
-  | { ok: true; type: 'remind_me'; dueAt: string }
+  | { ok: true; type: 'remind_me'; dueAt: string; alertId?: string }
   | { ok: true; type: 'message_staff'; staffName: string }
   | {
       ok: true;
@@ -160,6 +162,7 @@ export type AssistantActionResult =
       daily: boolean;
       startsOn: string;
       endsOn: string;
+      alertId?: string;
     }
   | { ok: true; type: 'stop_metric_watch'; stopped: number };
 
@@ -170,7 +173,19 @@ export type AssistantActionCard = AssistantActionProposal & {
   state?: AssistantActionState;
   /** Natija yoki xato matni (bajarilgandan keyin). */
   note?: string;
+  /** Qo'yilgan eslatma/kuzatuv — kartadan darhol bekor qilish uchun. */
+  undo?: { kind: 'reminder' | 'order_watch' | 'metric_watch'; id: string };
 };
+
+/** Natijadan — kartada «Bekor qilish» kerakmi (eslatma va kuzatuvlar). */
+export function actionUndoOf(
+  r: AssistantActionResult,
+): AssistantActionCard['undo'] | undefined {
+  if (r.type === 'remind_me' && r.alertId) return { kind: 'reminder', id: r.alertId };
+  if (r.type === 'watch_order' && r.alertId) return { kind: 'order_watch', id: r.alertId };
+  if (r.type === 'watch_metric' && r.alertId) return { kind: 'metric_watch', id: r.alertId };
+  return undefined;
+}
 
 type T = (key: string, params?: Record<string, string | number>) => string;
 
@@ -323,7 +338,10 @@ export function actionResultText(
   }
   if (r.type === 'watch_order') {
     return r.kind === 'changes'
-      ? t('assistant.actions.watchOrder.doneChanges', { n: r.orderNumber })
+      ? t('assistant.actions.watchOrder.doneChanges', {
+          n: r.orderNumber,
+          until: formatDateTime(r.dueAt),
+        })
       : t('assistant.actions.watchOrder.doneStays', {
           n: r.orderNumber,
           when: formatDateTime(r.dueAt),
@@ -364,7 +382,7 @@ export function isActionExpired(a: AssistantActionProposal, now = Date.now()): b
 }
 
 /** «Bugungi tushum 1 000 000 so‘mdan kam bo‘lsa» — karta sarlavhasi va to‘xtatish ro‘yxati. */
-function metricCondition(
+export function metricCondition(
   w: { metric: MetricKey; direction: 'below' | 'above'; threshold: number },
   t: T,
 ): string {
@@ -376,12 +394,12 @@ function metricCondition(
   });
 }
 
-function minuteText(minute: number): string {
+export function minuteText(minute: number): string {
   return `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
 }
 
 /** `2026-12-13` → `13.12.2026`. */
-function dayText(day: string): string {
+export function dayText(day: string): string {
   const [y, m, d] = day.split('-');
   return d && m && y ? `${d}.${m}.${y}` : day;
 }

@@ -28,12 +28,12 @@ describe('AI yordamchi amallari', () => {
   const intake = { assignDriver: jest.fn() };
   const followUps = { scheduleSalesCall: jest.fn() };
   const watches = {
-    create: jest.fn(),
+    create: jest.fn().mockResolvedValue({ id: 'w-new', dueAt: new Date() }),
     listOpen: jest.fn().mockResolvedValue([]),
     cancel: jest.fn().mockResolvedValue(0),
   };
   const reminders = {
-    create: jest.fn(),
+    create: jest.fn().mockResolvedValue({ id: 'r-new', dueAt: new Date() }),
     listOpen: jest.fn().mockResolvedValue([]),
     cancel: jest.fn().mockResolvedValue(0),
   };
@@ -81,6 +81,10 @@ describe('AI yordamchi amallari', () => {
   };
   const orderRepo = { createQueryBuilder: () => qb, findOne: jest.fn() };
   const config = { get: () => 'test-secret-which-is-long-enough-123' };
+  const alerts = {
+    countOpen: jest.fn().mockResolvedValue(0),
+    assertCanAdd: jest.fn(),
+  };
   const service = new AssistantActionService(
     config as never,
     new JwtService({}),
@@ -92,6 +96,7 @@ describe('AI yordamchi amallari', () => {
     watches as never,
     reminders as never,
     metricWatches as never,
+    alerts as never,
     notifications as never,
     orderRepo as never,
     userRepo as never,
@@ -234,6 +239,17 @@ describe('AI yordamchi amallari', () => {
     // 18:00 Toshkent = 13:00 UTC.
     expect(due.getUTCHours()).toBe(13);
     expect(due.getUTCMinutes()).toBe(0);
+  });
+
+  it('ochiq eslatma/kuzatuv 20 tadan oshsa — yangisi taklif qilinmaydi, sababi aytiladi', async () => {
+    alerts.countOpen.mockResolvedValueOnce(20);
+    respond([]);
+    const r = await outcome(
+      '30 daqiqadan keyin kassani tekshirishni eslat',
+      [],
+    );
+    expect(r.proposals).toHaveLength(0);
+    expect(r.rejected[0]).toContain('ko‘pi bilan 20');
   });
 
   it('ichki xabar: oluvchi faqat xodimlar ro‘yxatidan, matn o‘zi; tasdiqda bildirishnoma', async () => {

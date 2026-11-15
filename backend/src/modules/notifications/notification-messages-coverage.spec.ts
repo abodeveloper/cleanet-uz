@@ -124,6 +124,8 @@ const SAMPLE: Record<string, string> = {
   text: 'Sardorga qo‘ng‘iroq qilish',
   // Ko'rsatkich kuzatuvi.
   metric: 'Bugungi tushum',
+  // «Har kuni» kuzatuv muddati (kun).
+  days: '30',
   value: '640 000',
   at: '20:00',
   note: "dog' qolgan",

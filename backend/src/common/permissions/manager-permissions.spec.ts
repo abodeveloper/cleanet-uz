@@ -28,6 +28,7 @@ const NOT_GATED = new Set([
   'ai-assistant/ai-assistant.controller.ts POST ask', // savol
   'ai-assistant/ai-assistant.controller.ts POST ask/stream', // savol — bosqichlar bilan
   'ai-assistant/ai-assistant.controller.ts POST feedback', // o'z javobiga baho
+  'ai-assistant/ai-assistant.controller.ts DELETE alerts/:kind/:id', // o'z eslatmasi
   'ai-assistant/ai-assistant.controller.ts POST transcribe', // ovozdan matn
   // Xodimning O'Z AI suhbatlari — korxona ma'lumotiga tegmaydi.
   'ai-assistant/threads/assistant-threads.controller.ts PUT :id',
@@ -74,12 +75,18 @@ function openManagerWrites(): string[] {
     routes.forEach((route, i) => {
       if (route[1] === 'Get') return;
       const block = src.slice(route.index, routes[i + 1]?.index ?? src.length);
-      if (block.includes('@ManagerGate(') || block.includes('@RequiresAction(')) {
+      if (
+        block.includes('@ManagerGate(') ||
+        block.includes('@RequiresAction(')
+      ) {
         return;
       }
       if (block.includes('@Public(')) return;
       const raw = /@Roles\(([\s\S]*?)\)\n/.exec(block)?.[1] ?? classRoles;
-      const roles = raw.replace(/\.\.\.(\w+)/g, (_, n: string) => lists.get(n) ?? '');
+      const roles = raw.replace(
+        /\.\.\.(\w+)/g,
+        (_, n: string) => lists.get(n) ?? '',
+      );
       // `@Roles` umuman yo'q endpoint har qanday xodimga, menejerga ham ochiq.
       if (raw && !roles.includes('MANAGER')) return;
       if (!raw && SELF_SERVICE.some((name) => rel.startsWith(name))) return;

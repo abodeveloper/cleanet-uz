@@ -92,7 +92,12 @@ export class AssistantMetricWatchService {
     },
     user: AuthUser,
     now = new Date(),
-  ): Promise<{ startsOn: string; endsOn: string; checkMinute: number | null }> {
+  ): Promise<{
+    id: string;
+    startsOn: string;
+    endsOn: string;
+    checkMinute: number | null;
+  }> {
     const today = businessDateKey(now);
     // «Kam bo'lsa» doim bitta soatda; «oshsa» — kun davomida.
     const checkMinute =
@@ -113,7 +118,7 @@ export class AssistantMetricWatchService {
       { userId: user.userId, metric: input.metric, stoppedAt: IsNull() },
       { stoppedAt: now, stopReason: 'replaced' },
     );
-    await this.repo.save(
+    const row = await this.repo.save(
       this.repo.create({
         companyId: user.companyId!,
         userId: user.userId,
@@ -131,16 +136,20 @@ export class AssistantMetricWatchService {
         stopReason: null,
       }),
     );
-    return { startsOn, endsOn, checkMinute };
+    return { id: row.id, startsOn, endsOn, checkMinute };
   }
 
-  /** Xodimning ochiq kuzatuvlari (to'xtatish kartasi uchun). */
+  /** Xodimning ochiq kuzatuvlari (ro'yxat va to'xtatish kartasi uchun). */
   async listOpen(user: AuthUser): Promise<
     Array<{
       id: string;
       metric: MetricKey;
       direction: MetricDirection;
       threshold: number;
+      checkMinute: number | null;
+      daily: boolean;
+      startsOn: string;
+      endsOn: string;
     }>
   > {
     const rows = await this.repo.find({
@@ -157,6 +166,10 @@ export class AssistantMetricWatchService {
       metric: r.metric as MetricKey,
       direction: r.direction as MetricDirection,
       threshold: Number(r.threshold),
+      checkMinute: r.checkMinute,
+      daily: r.daily,
+      startsOn: String(r.startsOn).slice(0, 10),
+      endsOn: String(r.endsOn).slice(0, 10),
     }));
   }
 
@@ -194,12 +207,29 @@ export class AssistantMetricWatchService {
   async checkDue(now = new Date()): Promise<void> {
     const today = businessDateKey(now);
     const nowMinute = tashkentMinute(now);
-    await this.db.query(
+    const expiredRaw: unknown = await this.db.query(
       `UPDATE assistant_metric_watches
           SET stopped_at = now(), stop_reason = 'expired'
-        WHERE stopped_at IS NULL AND ends_on < $1`,
+        WHERE stopped_at IS NULL AND ends_on < $1
+      RETURNING id, company_id, user_id, metric, daily`,
       [today],
     );
+    // «Har kuni» kuzatuv muddati tugaganini AYTAMIZ: ilgari jim to'xtardi
+    // va xodim xabar nega kelmay qolganini bilmasdi. Bir martalik — jim.
+    const expired = (
+      Array.isArray(expiredRaw) && Array.isArray(expiredRaw[0])
+        ? expiredRaw[0]
+        : expiredRaw
+    ) as Array<{
+      id: string;
+      company_id: string;
+      user_id: string;
+      metric: MetricKey;
+      daily: boolean;
+    }>;
+    for (const e of expired ?? []) {
+      if (e.daily) await this.notifyEnded(e);
+    }
     const rows: OpenRow[] = await this.db.query(
       `SELECT w.id, w.company_id, w.user_id, w.metric, w.direction, w.threshold,
               w.check_minute, w.daily, u.role::text AS role, u.is_active,
@@ -289,6 +319,34 @@ export class AssistantMetricWatchService {
     return Array.isArray(rows) && rows.length > 0;
   }
 
+  private async notifyEnded(e: {
+    id: string;
+    company_id: string;
+    user_id: string;
+    metric: MetricKey;
+  }): Promise<void> {
+    const routed: RoutedNotification = {
+      recipientId: e.user_id,
+      category: NotificationCategory.SYSTEM,
+      type: 'assistant_metric_watch',
+      title: `${METRIC_LABEL_UZ[e.metric]} kuzatuvi tugadi (${METRIC_WATCH_MAX_DAYS} kun)`,
+      body: 'Davom ettirish uchun AI yordamchidan qayta so‘rang',
+      data: {
+        msg: 'assistant_metric_ended',
+        metric: e.metric,
+        days: METRIC_WATCH_MAX_DAYS,
+      },
+    };
+    try {
+      await this.notifications.deliver(e.company_id, [routed], [], null);
+    } catch (err) {
+      this.logger.error(
+        `Kuzatuv tugashi xabari yuborilmadi (${e.id})`,
+        err as Error,
+      );
+    }
+  }
+
   private async notify(
     w: OpenRow,
     value: number,
@@ -323,6 +381,8 @@ export class AssistantMetricWatchService {
         threshold: Math.round(threshold),
         at,
         url: '/insights',
+        // «Har kuni» — xabarning o'zida «To'xtatish» tugmasi (bildirishnoma ro'yxati).
+        ...(w.daily ? { alertKind: 'metric_watch', alertId: w.id } : {}),
       },
     };
     try {

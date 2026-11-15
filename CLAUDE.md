@@ -678,6 +678,21 @@ faqat server qo'yadi, modeldan tashlanadi), bajarish ekrandagi
 rahbar va kassirga (`canAccessFinance` bilan bir qoida) — ilgari menejerga
 AI tushumni aytardi. Tool natijasidagi xom summa («150000.00 so'm») modelga
 berishdan oldin tozalanadi (`tidyMoney`).
+**«Eslatmalar» ro'yxati — ChatGPT «Tasks» naqshi (2026-11-15, kelishilgan).**
+AI panelidagi suhbatlar ustunida ikkinchi tab «Eslatmalar (N)»
+(`AssistantHistoryPanel` → `AssistantAlertsList`, store `sideTab`):
+eslatma, buyurtma va ko'rsatkich kuzatuvlari — nima, keyingi tekshiruv,
+qachongacha, bir bosishda o'chirish. API `GET /ai/assistant/alerts`,
+`DELETE /ai/assistant/alerts/:kind/:id` (`AssistantAlertsService`, faqat
+o'ziniki). Matn sof — `modules/ai-assistant/alerts.ts` (`alertText`).
+Tasdiq kartasi bajarilgach «Bekor qilish» (natijada `alertId` →
+`actionUndoOf`, kartada `undo`), «har kuni» ko'rsatkich xabarida
+«Kuzatuvni to'xtatish» tugmasi (`data.alertKind/alertId`,
+`AlertStopButton`). Bir xodimda ko'pi bilan `ALERTS_MAX_OPEN` (20) ochiq —
+taklifda sabab, tasdiqda `assertCanAdd`. «Har kuni» kuzatuv 30 kunda
+tugaganda xabar (`assistant_metric_ended`) — ilgari jim to'xtardi.
+Muddatlar o'zgarmagan: eslatma — 30 kungacha, buyurtma kuzatuvi — 5 daqiqa
+… 7 kun, ko'rsatkich — bir marta yoki 30 kun.
 **E bosqichi — KO'RSATKICH kuzatuvi (2026-11-14)** — «bugungi tushum 1 mln
 dan kam bo'lsa ayt», «har kuni soat 18 da yangi buyurtmalar 20 tadan kam
 bo'lsa ayt», «tushum kuzatuvini to'xtat». Amallar `watch_metric` va

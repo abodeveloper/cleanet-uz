@@ -275,6 +275,8 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'assistant_metric_below_count',
   'assistant_metric_above_money',
   'assistant_metric_above_count',
+  // «Har kuni» kuzatuv 30 kundan keyin tugadi
+  'assistant_metric_ended',
   // Ichki tartib-qoidalar yangilandi (izohli va izohsiz variant)
   'rules_updated',
   'rules_updated_note',

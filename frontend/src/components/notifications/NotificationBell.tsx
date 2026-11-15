@@ -1,4 +1,8 @@
 import { useState, type ComponentPropsWithoutRef } from 'react';
+import { toast } from 'sonner';
+import { useQueryClient } from '@tanstack/react-query';
+import { alertsApi, ASSISTANT_ALERTS_KEY } from '@/modules/ai-assistant/alerts-api';
+import type { AlertKind } from '@/modules/ai-assistant';
 import { useNavigate } from 'react-router-dom';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { Bell, BellOff, CheckCheck, Loader2 } from 'lucide-react';
@@ -54,6 +58,47 @@ function useRelativeTime() {
   };
 }
 
+/**
+ * «Har kuni» AI kuzatuvi xabarining o'zida «To'xtatish» — kuzatuvni o'chirish
+ * uchun chatga borib yozish shart emas (ChatGPT Tasks naqshi).
+ */
+function AlertStopButton({ kind, id }: { kind: AlertKind; id: string }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
+  if (state === 'done') {
+    return (
+      <span className="text-xs font-medium text-muted-foreground">
+        {t('assistant.alerts.stopped')}
+      </span>
+    );
+  }
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      className="h-7 px-2.5 text-xs"
+      disabled={state === 'busy'}
+      onClick={async () => {
+        setState('busy');
+        try {
+          await alertsApi.remove(kind, id);
+          toast.success(t('assistant.alerts.stopped'));
+        } catch {
+          toast.message(t('assistant.alerts.gone'));
+        }
+        setState('done');
+        void qc.invalidateQueries({ queryKey: ASSISTANT_ALERTS_KEY });
+      }}
+    >
+      <BellOff className="size-3.5" />
+      {t('assistant.alerts.stop')}
+    </Button>
+  );
+}
+
+const ALERT_KINDS_SET = new Set<string>(['reminder', 'order_watch', 'metric_watch']);
+
 function NotificationRow({
   notification,
   onClick,
@@ -74,7 +119,14 @@ function NotificationRow({
   // Ikonka aniq turdan; rang — jarima/ogohlantirish/kategoriya ohangi.
   const Icon = notificationIcon(notification.type, notification.category);
 
-  return (
+  const alertKind = notification.data?.alertKind;
+  const alertId = notification.data?.alertId;
+  const stoppable =
+    typeof alertKind === 'string' &&
+    ALERT_KINDS_SET.has(alertKind) &&
+    typeof alertId === 'string';
+
+  const row = (
     <button
       type="button"
       onClick={() => onClick(notification)}
@@ -126,6 +178,16 @@ function NotificationRow({
         <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" />
       )}
     </button>
+  );
+  if (!stoppable) return row;
+  return (
+    <div className={cn(!notification.isRead && 'bg-primary/[0.04]')}>
+      {row}
+      {/* Tugma qator TUGMASI ichida bo'la olmaydi — alohida, matn chizig'ida. */}
+      <div className="-mt-1 pb-2.5 pl-[60px] pr-3">
+        <AlertStopButton kind={alertKind as AlertKind} id={alertId} />
+      </div>
+    </div>
   );
 }
 

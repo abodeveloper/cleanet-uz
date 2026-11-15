@@ -136,6 +136,14 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
   const [input, setInput] = useState("");
   const [helpOpen, setHelpOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  // Bildirishnomadagi «Eslatmalar» — panel ro'yxat bilan ochilsin (render
+  // paytidagi moslash: effektsiz, React tavsiyasi).
+  const alertsTick = useAssistantUiStore((s) => s.alertsTick);
+  const [seenAlertsTick, setSeenAlertsTick] = useState(alertsTick);
+  if (alertsTick !== seenAlertsTick) {
+    setSeenAlertsTick(alertsTick);
+    setHistoryOpen(true);
+  }
   const [threadReady, setThreadReady] = useState(() =>
     useAssistantUiStore.persist.hasHydrated(),
   );

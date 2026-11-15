@@ -37,7 +37,7 @@ export class AssistantReminderService {
   async create(
     input: { text: string; dueAt: Date; orderId?: string | null },
     user: AuthUser,
-  ): Promise<{ dueAt: Date }> {
+  ): Promise<{ dueAt: Date; id: string }> {
     const row = await this.repo.save(
       this.repo.create({
         companyId: user.companyId!,
@@ -48,7 +48,7 @@ export class AssistantReminderService {
         sentAt: null,
       }),
     );
-    return { dueAt: row.dueAt };
+    return { dueAt: row.dueAt, id: row.id };
   }
 
   /** Xodimning hali yuborilmagan eslatmalari (eng yaqini birinchi). */

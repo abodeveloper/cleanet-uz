@@ -16,11 +16,14 @@ import { HintTooltip } from '@/components/common';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { threadsApi, type RemoteThreadItem } from '@/modules/ai-assistant/threads-api';
+import { useAssistantAlerts } from '@/modules/ai-assistant/alerts-api';
 import {
   threadHasContent,
   threadTitle,
+  useAssistantUiStore,
   type AssistantThread,
 } from '@/stores/assistant-ui-store';
+import { AssistantAlertsList } from './AssistantAlertsList';
 
 type Props = {
   threads: AssistantThread[];
@@ -62,6 +65,10 @@ export function AssistantHistoryPanel({
 }: Props) {
   const inSidebar = variant === 'sidebar';
   const { t } = useTranslation();
+  const sideTab = useAssistantUiStore((s) => s.sideTab);
+  const setSideTab = useAssistantUiStore((s) => s.setSideTab);
+  // Son tabda doim ko'rinsin — ro'yxat ochilmagan bo'lsa ham.
+  const alertCount = useAssistantAlerts(true).alerts?.length ?? 0;
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<RemoteThreadItem[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -119,8 +126,51 @@ export function AssistantHistoryPanel({
     if (th && next && next !== threadTitle(th)) onRename(th, next);
   };
 
+  const tabs = (
+    <div
+      role="tablist"
+      className={cn(
+        'flex gap-1 rounded-lg p-0.5',
+        inSidebar ? 'bg-muted/70' : 'bg-muted',
+      )}
+    >
+      {(['chats', 'alerts'] as const).map((tab) => (
+        <button
+          key={tab}
+          type="button"
+          role="tab"
+          aria-selected={sideTab === tab}
+          onClick={() => setSideTab(tab)}
+          className={cn(
+            'flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-[13px] font-medium transition-colors',
+            sideTab === tab
+              ? 'bg-card text-foreground shadow-sm'
+              : 'text-muted-foreground hover:text-foreground',
+          )}
+        >
+          {t(tab === 'chats' ? 'assistant.alerts.tabChats' : 'assistant.alerts.tab')}
+          {tab === 'alerts' && alertCount > 0 && (
+            <span className="rounded-full bg-primary/15 px-1.5 text-[11px] font-semibold text-primary">
+              {alertCount}
+            </span>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (sideTab === 'alerts') {
+    return (
+      <div className="space-y-3">
+        {tabs}
+        <AssistantAlertsList inSidebar={inSidebar} />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-3">
+      {tabs}
       <div className={cn(inSidebar && 'px-2')}>
         <h3 className="text-[15px] font-semibold text-foreground">{t('assistant.history')}</h3>
         <p className="text-[12px] text-muted-foreground">{t('assistant.historyHint')}</p>

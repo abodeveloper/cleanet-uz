@@ -79,6 +79,12 @@ type AssistantUiState = {
   threads: AssistantThread[];
   activeId: string | null;
   openChat: (draft?: string) => void;
+  /** Suhbatlar ustunining tabi: suhbatlar yoki eslatma va kuzatuvlar. */
+  sideTab: 'chats' | 'alerts';
+  setSideTab: (tab: 'chats' | 'alerts') => void;
+  /** Bildirishnomadan: AI paneli «Eslatmalar» tabida ochiladi. */
+  openAlerts: () => void;
+  alertsTick: number;
   closeChat: () => void;
   consumeDraft: () => string | null;
   hydrateForUser: (userId: string, companyId: string | null | undefined) => void;
@@ -121,7 +127,7 @@ type AssistantUiState = {
   updateAction: (
     messageId: string,
     token: string,
-    patch: Pick<AssistantActionCard, 'state' | 'note'>,
+    patch: Pick<AssistantActionCard, 'state' | 'note' | 'undo'>,
   ) => void;
   clearAll: () => void;
 };
@@ -189,6 +195,11 @@ export const useAssistantUiStore = create<AssistantUiState>()(
       ownerKey: null,
       threads: [],
       activeId: null,
+      sideTab: 'chats',
+      setSideTab: (tab) => set({ sideTab: tab }),
+      alertsTick: 0,
+      openAlerts: () =>
+        set((s) => ({ open: true, sideTab: 'alerts', alertsTick: s.alertsTick + 1 })),
       openChat: (draft) =>
         set((s) => ({
           open: true,

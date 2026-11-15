@@ -64,6 +64,10 @@ import {
   resolveReminderTime,
 } from './assistant-actions';
 import { AssistantReminderService } from './assistant-reminder.service';
+import {
+  AssistantAlertsService,
+  alertsLimitReason,
+} from './assistant-alerts.service';
 import { businessDateKey } from '../../../common/utils/business-time.util';
 import {
   AssistantMetricWatchService,
@@ -150,6 +154,7 @@ export class AssistantActionService {
     private readonly watches: AssistantWatchService,
     private readonly reminders: AssistantReminderService,
     private readonly metricWatches: AssistantMetricWatchService,
+    private readonly alerts: AssistantAlertsService,
     private readonly notifications: NotificationsService,
     @InjectRepository(Order) private readonly orderRepo: Repository<Order>,
     @InjectRepository(User) private readonly userRepo: Repository<User>,
@@ -448,6 +453,8 @@ ${message.trim()}
       proposals: [],
       rejected: [r],
     });
+    const limit = alertsLimitReason(await this.alerts.countOpen(user));
+    if (limit) return reject(limit);
     if (!roleSeesMetric(user.role, req.metric)) {
       return reject('Tushum va chiqim kuzatuvi faqat rahbarga');
     }
@@ -800,6 +807,8 @@ ${message.trim()}
     }
 
     if (type === 'watch_order') {
+      const limit = alertsLimitReason(await this.alerts.countOpen(user));
+      if (limit) return limit;
       const num = Number(cleanText(d.orderRef, 20).replace(/^#/, ''));
       const ref = c.orders.find((o) => o.orderNumber === num);
       if (!ref) return `#${num || '?'} buyurtma topilmadi`;
@@ -891,6 +900,8 @@ ${message.trim()}
     }
 
     if (type === 'remind_me') {
+      const limit = alertsLimitReason(await this.alerts.countOpen(user));
+      if (limit) return limit;
       const text = cleanText(d.note, 300);
       if (!text) return 'Nimani eslatish kerakligi aytilmagan';
       const dueAt = resolveReminderTime(d);
@@ -1003,7 +1014,8 @@ ${message.trim()}
 
     if (p.type === 'watch_order') {
       const params = p.params as WatchOrderParams;
-      const { dueAt } = await this.watches.create(
+      await this.alerts.assertCanAdd(user);
+      const { dueAt, id } = await this.watches.create(
         { orderId: params.orderId, kind: params.kind, minutes: params.minutes },
         user,
       );
@@ -1013,6 +1025,7 @@ ${message.trim()}
         orderNumber: params.orderNumber,
         kind: params.kind,
         dueAt: dueAt.toISOString(),
+        alertId: id,
       };
     }
 
@@ -1064,11 +1077,17 @@ ${message.trim()}
           'Eslatma vaqti o‘tib ketdi — qayta so‘rang',
         );
       }
-      await this.reminders.create(
+      await this.alerts.assertCanAdd(user);
+      const created = await this.reminders.create(
         { text: params.text, dueAt, orderId: params.orderId ?? null },
         user,
       );
-      return { ok: true, type: 'remind_me', dueAt: params.dueAt };
+      return {
+        ok: true,
+        type: 'remind_me',
+        dueAt: params.dueAt,
+        alertId: created.id,
+      };
     }
 
     if (p.type === 'message_staff') {
@@ -1127,6 +1146,7 @@ ${message.trim()}
       if (!roleSeesMetric(user.role, params.metric)) {
         throw new ForbiddenException('Bu ko‘rsatkichni kuzatishga ruxsat yo‘q');
       }
+      await this.alerts.assertCanAdd(user);
       const r = await this.metricWatches.create(
         {
           metric: params.metric,
@@ -1144,6 +1164,7 @@ ${message.trim()}
         daily: params.daily,
         startsOn: r.startsOn,
         endsOn: r.endsOn,
+        alertId: r.id,
       };
     }
 

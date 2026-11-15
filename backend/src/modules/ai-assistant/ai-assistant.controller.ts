@@ -1,9 +1,18 @@
 import {
+  ALERT_KINDS,
+  AssistantAlertsService,
+  type AlertKind,
+} from './actions/assistant-alerts.service';
+import {
+  BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   HttpException,
   Logger,
+  Param,
+  ParseUUIDPipe,
   Post,
   Query,
   Res,
@@ -59,6 +68,7 @@ export class AiAssistantController {
     private readonly actions: AssistantActionService,
     private readonly usage: AiUsageService,
     private readonly logService: AiAssistantLogService,
+    private readonly alerts: AssistantAlertsService,
   ) {}
 
   @Post('ask')
@@ -228,6 +238,30 @@ export class AiAssistantController {
   @ApiOperation({ summary: 'AI savollar jurnali (super admin)' })
   logs(@Query() query: AiAssistantLogsQueryDto) {
     return this.assistant.findLogs(query);
+  }
+
+  /** Xodimning AI orqali qo'ygan ochiq eslatma va kuzatuvlari. */
+  @Get('alerts')
+  @Roles(...ASSISTANT_ROLES)
+  @ApiOperation({ summary: 'Mening eslatma va kuzatuvlarim' })
+  listAlerts(@CurrentUser() user: AuthUser) {
+    return this.alerts.list(user);
+  }
+
+  /** O'chirish — faqat o'ziniki (servis `user_id` bilan cheklaydi). */
+  @Delete('alerts/:kind/:id')
+  @Roles(...ASSISTANT_ROLES)
+  @ApiOperation({ summary: 'Eslatma yoki kuzatuvni o‘chirish' })
+  async removeAlert(
+    @Param('kind') kind: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    if (!(ALERT_KINDS as readonly string[]).includes(kind)) {
+      throw new BadRequestException('Noma’lum tur');
+    }
+    await this.alerts.remove(kind as AlertKind, id, user);
+    return { ok: true };
   }
 
   /** Xodimning o'z bugungi AI holati — «Bugun 3 / 15 savol». */

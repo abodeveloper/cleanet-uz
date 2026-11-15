@@ -1,0 +1,79 @@
+import { dayText, metricCondition, minuteText, type MetricKey } from './actions';
+
+/**
+ * Xodimning AI orqali qo'ygan eslatma va kuzatuvlari (backend
+ * `assistant-alerts.service.ts` bilan bir shakl) va ularning matni — web va
+ * mobil uchun bitta. UI import qilinmaydi.
+ */
+export const ALERTS_MAX_OPEN = 20;
+
+/** Backend `ALERT_KINDS` bilan bir xil. */
+export type AlertKind = 'reminder' | 'order_watch' | 'metric_watch';
+
+export type AssistantAlert =
+  | { kind: 'reminder'; id: string; text: string; dueAt: string }
+  | {
+      kind: 'order_watch';
+      id: string;
+      orderNumber: number;
+      watchKind: 'stays' | 'changes';
+      dueAt: string;
+    }
+  | {
+      kind: 'metric_watch';
+      id: string;
+      metric: MetricKey;
+      direction: 'below' | 'above';
+      threshold: number;
+      checkMinute: number | null;
+      daily: boolean;
+      startsOn: string;
+      endsOn: string;
+    };
+
+type T = (key: string, params?: Record<string, string | number>) => string;
+
+/** Ro'yxat qatori: nima (sarlavha) va qachon / qachongacha (izoh). */
+export function alertText(
+  a: AssistantAlert,
+  t: T,
+  formatDateTime: (iso: string) => string,
+): { title: string; detail: string } {
+  if (a.kind === 'reminder') {
+    return {
+      title: `«${a.text}»`,
+      detail: t('assistant.alerts.reminderAt', { when: formatDateTime(a.dueAt) }),
+    };
+  }
+  if (a.kind === 'order_watch') {
+    return a.watchKind === 'changes'
+      ? {
+          title: t('assistant.alerts.orderChanges', { n: a.orderNumber }),
+          detail: t('assistant.alerts.orderUntil', { until: formatDateTime(a.dueAt) }),
+        }
+      : {
+          title: t('assistant.alerts.orderStays', { n: a.orderNumber }),
+          detail: t('assistant.alerts.orderCheckAt', { when: formatDateTime(a.dueAt) }),
+        };
+  }
+  const time = a.checkMinute == null ? null : minuteText(a.checkMinute);
+  const detail = a.daily
+    ? t(time ? 'assistant.alerts.metricDailyAt' : 'assistant.alerts.metricDailyLive', {
+        time: time ?? '',
+        until: dayText(a.endsOn),
+      })
+    : t(time ? 'assistant.alerts.metricOnceAt' : 'assistant.alerts.metricOnceLive', {
+        time: time ?? '',
+        day: dayText(a.startsOn),
+      });
+  return { title: metricCondition(a, t), detail };
+}
+
+/** Eng yaqin ish birinchi: eslatma va bir martalik tekshiruv vaqti bo'yicha. */
+export function sortAlerts(list: AssistantAlert[]): AssistantAlert[] {
+  const at = (a: AssistantAlert) =>
+    a.kind === 'metric_watch'
+      ? new Date(`${a.daily ? a.endsOn : a.startsOn}T23:59:00+05:00`).getTime()
+      : new Date(a.dueAt).getTime();
+  return [...list].sort((x, y) => at(x) - at(y));
+}

@@ -26,3 +26,6 @@ export {
   useAiAssistantLogStats,
   useAiUsage,
 } from './hooks';
+export { ALERTS_MAX_OPEN, alertText, sortAlerts } from './alerts';
+export type { AlertKind, AssistantAlert } from './alerts';
+export { actionUndoOf } from './actions';

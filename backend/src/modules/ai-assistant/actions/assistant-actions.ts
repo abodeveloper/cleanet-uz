@@ -285,6 +285,8 @@ export type AssistantActionResult =
       orderNumber: number;
       kind: 'stays' | 'changes';
       dueAt: string;
+      /** Ro'yxatdagi id — kartadan darhol bekor qilish uchun. */
+      alertId?: string;
     }
   | {
       ok: true;
@@ -293,7 +295,7 @@ export type AssistantActionResult =
       driverName: string;
     }
   | { ok: true; type: 'add_order_note'; orderNumber: number }
-  | { ok: true; type: 'remind_me'; dueAt: string }
+  | { ok: true; type: 'remind_me'; dueAt: string; alertId?: string }
   | { ok: true; type: 'message_staff'; staffName: string }
   | {
       ok: true;
@@ -302,6 +304,7 @@ export type AssistantActionResult =
       daily: boolean;
       startsOn: string;
       endsOn: string;
+      alertId?: string;
     }
   | { ok: true; type: 'stop_metric_watch'; stopped: number };
 
