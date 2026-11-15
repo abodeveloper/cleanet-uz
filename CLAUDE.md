@@ -526,7 +526,13 @@ jadval va «Excel'ga yuklab olish» (`modules/ai-assistant/answer-table.ts`,
 mavjud `downloadExcelTable`). GRAFIK modeldan EMAS — tool natijasidan
 (`tools/assistant-charts.ts`: `kpi_trend` kunlik — rahbarga tushum,
 menejerga buyurtmalar; `services_report`, `staff_performance` — yotiq
-ustunlar), javobda `charts` (≤ 2), UI `AssistantChartView`. `orders_search`
+ustunlar), javobda `charts` (≤ 2), UI `AssistantChartView`. Grafik so'ralsa
+(«grafik», «diagramma», «dinamika» — `CHART_QUESTION`) grafik beradigan tool
+OLDINDAN olinadi (`chartToolFor`: xizmat → `services_report`, xodim →
+`staff_performance`, aks holda `kpi_trend`) — ilgari model ro'yxat tool'ini
+chaqirib, grafik umuman chiqmasdi. Trend tushumi nol bo'lsa buyurtmalar,
+hammasi nol — grafik yo'q. Model grafik borligini ma'lumotdagi «[Ekranda …
+grafigi BOR]» qatoridan biladi (aks holda «grafik chiqmaydi» derdi). `orders_search`
 havolasi sahifani AYNAN shu filtr bilan ochadi (`ordersListLink` —
 `OrdersPage` URL kalitlari), filtrli havola bo'lsa o'sha sahifaning umumiy
 havolasi chiqmaydi (`collectAssistantLinks`).

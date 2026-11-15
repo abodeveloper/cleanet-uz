@@ -49,6 +49,26 @@ export const ANALYSIS_QUESTION =
 export const ORDER_HISTORY_QUESTION =
   /\bkim\b|qachon|tarix|jurnal|kim tomonidan|кто|когда|истори|who|when|history/;
 
+/**
+ * GRAFIK so'raldi («grafikda ko'rsat», «dinamikasi»). Grafik model matnidan
+ * emas, tool natijasidan chiziladi (`assistant-charts.ts`) — shuning uchun
+ * grafik beradigan tool OLDINDAN olinadi. Ilgari model ro'yxat tool'ini
+ * chaqirib, grafik umuman chiqmasdi (2026-11-15).
+ */
+export const CHART_QUESTION =
+  /grafik|diagramm|chizib|dinamika|график|диаграм|динамик|chart|graph/;
+
+/** Grafik savolining mavzusi → grafik beradigan tool. */
+export function chartToolFor(
+  message: string,
+): 'services_report' | 'staff_performance' | 'kpi_trend' {
+  const text = message.toLowerCase();
+  if (/xizmat|услуг|service/.test(text)) return 'services_report';
+  if (/xodim|ishchi|yuvuvchi|kpi|сотрудник|staff|employee/.test(text))
+    return 'staff_performance';
+  return 'kpi_trend';
+}
+
 /** Mashina/GPS jonli joy — sahifa yo‘riqnomasi emas, tool. */
 export const VEHICLE_LIVE_QUESTION =
   /mashina|gps|tracker|avtomobil|\blabo\b|\bdamas\b|davlat raqam|raqamli.*mashina|mashina.*raqam/i;
@@ -557,7 +577,24 @@ ${message.trim()}
       });
     }
     next = this.mergeLiveOpsHint(next, message, role);
+    next = this.mergeChartHint(next, message, role);
     return this.mergeAnalysisHint(next, message, role);
+  }
+
+  /** Grafik savoli — grafik beradigan tool rejada bo'lmasa qo'shiladi. */
+  private mergeChartHint(
+    plan: AssistantToolPlan,
+    message: string,
+    role: UserRole,
+  ): AssistantToolPlan {
+    if (!CHART_QUESTION.test(message.toLowerCase())) return plan;
+    const name = chartToolFor(message);
+    if (plan.tools.some((t) => t.name === name)) return plan;
+    if (!toolsForRole(role).some((t) => t.name === name)) return plan;
+    return {
+      needsData: true,
+      tools: [...plan.tools, { name }].slice(0, 3),
+    };
   }
 
   /**

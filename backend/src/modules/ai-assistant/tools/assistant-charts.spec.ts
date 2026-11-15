@@ -26,6 +26,20 @@ describe('javob grafigi', () => {
     expect(trendChart(days.slice(0, 2), true)).toBeNull();
   });
 
+  it('trend: tushum nol bo‘lsa — buyurtmalar, hammasi nol — grafik yo‘q', () => {
+    const noMoney = [
+      day('2026-11-12', 0, 2),
+      day('2026-11-13', 0, 0),
+      day('2026-11-14', 0, 1),
+    ];
+    expect(trendChart(noMoney, true)).toMatchObject({
+      unit: 'count',
+      title: 'Kunlik yangi buyurtmalar',
+    });
+    const empty = noMoney.map((d) => ({ ...d, ordersCreated: 0 }));
+    expect(trendChart(empty, true)).toBeNull();
+  });
+
   it('xizmatlar: katta tushum oldin, nol tashlanadi, bitta bo‘lsa — yo‘q', () => {
     expect(
       servicesChart([

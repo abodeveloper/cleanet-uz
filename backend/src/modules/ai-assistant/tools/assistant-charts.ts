@@ -21,19 +21,25 @@ const MAX_BARS = 8;
 /** `2026-11-14` → `14.11`. */
 const dayLabel = (day: string) => `${day.slice(8, 10)}.${day.slice(5, 7)}`;
 
-/** Kunlik trend: rahbarga tushum, menejerga yangi buyurtmalar. */
+/**
+ * Kunlik trend: rahbarga tushum, menejerga yangi buyurtmalar. Tushum
+ * davr bo'yi nol bo'lsa — buyurtmalar; ikkalasi ham nol bo'lsa grafik YO'Q
+ * (nol chiziq hech narsa aytmaydi, matn «0» deydi).
+ */
 export function trendChart(
   days: BusinessDay[],
   money: boolean,
 ): AssistantChart | null {
   if (days.length < MIN_TREND_DAYS) return null;
+  const hasRevenue = money && days.some((d) => d.revenue > 0);
+  if (!hasRevenue && !days.some((d) => d.ordersCreated > 0)) return null;
   return {
     kind: 'line',
-    title: money ? 'Kunlik tushum' : 'Kunlik yangi buyurtmalar',
-    unit: money ? 'som' : 'count',
+    title: hasRevenue ? 'Kunlik tushum' : 'Kunlik yangi buyurtmalar',
+    unit: hasRevenue ? 'som' : 'count',
     points: days.map((d) => ({
       label: dayLabel(d.day),
-      value: money ? d.revenue : d.ordersCreated,
+      value: hasRevenue ? d.revenue : d.ordersCreated,
     })),
   };
 }

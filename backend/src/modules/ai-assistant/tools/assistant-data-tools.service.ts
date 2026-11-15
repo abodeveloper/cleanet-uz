@@ -232,7 +232,11 @@ export class AssistantDataToolsService {
         if (!r.ok) {
           return `### ${r.name}\nXato: ${r.error || 'noma’lum'}`;
         }
-        return `### ${r.name}\n${r.summary}${
+        // Model grafik borligini bilsin: aks holda «grafik chizilmaydi» derdi.
+        const chart = r.chart
+          ? `\n[Ekranda javob ostida «${r.chart.title}» grafigi BOR (${r.chart.points.length} ta nuqta). Bu qatorni matnga ko‘chirmang; «grafik chiqmaydi» demang.]`
+          : '';
+        return `### ${r.name}\n${r.summary}${chart}${
           r.links?.length
             ? `\nSahifalar: ${r.links.map((l) => l.label).join(', ')}`
             : ''

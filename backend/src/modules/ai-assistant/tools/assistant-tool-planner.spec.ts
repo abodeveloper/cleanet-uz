@@ -101,6 +101,23 @@ describe('AssistantToolPlannerService', () => {
     ).not.toContain('order_timeline');
   });
 
+  it('grafik so‘ralsa grafik beradigan tool oldindan (mavzu bo‘yicha)', () => {
+    const names = (q: string, role = UserRole.COMPANY_ADMIN) =>
+      service.seedCalls(q, role).map((c) => c.name);
+    expect(names('Bugungi buyurtmalarni grafikda ko‘rsat')).toContain(
+      'kpi_trend',
+    );
+    expect(names('Xizmatlar bo‘yicha diagramma chizib ber')).toContain(
+      'services_report',
+    );
+    expect(names('Xodimlar ishini grafikda ko‘rsat')).toContain(
+      'staff_performance',
+    );
+    expect(names('Oxirgi 30 kun tushumi qancha?')).not.toContain('kpi_trend');
+    // Ruxsatsiz rolga qo'shilmaydi.
+    expect(names('grafik ko‘rsat', UserRole.WASHER)).not.toContain('kpi_trend');
+  });
+
   it('savoldagi buyurtma raqami model taxminidan ustun turadi', async () => {
     respond({
       needsData: true,
