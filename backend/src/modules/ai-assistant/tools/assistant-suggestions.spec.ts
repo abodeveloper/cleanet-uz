@@ -32,3 +32,22 @@ describe('taklif savollar', () => {
     expect(splitSuggestions('[[savollar]]\nNima?').suggestions).toEqual([]);
   });
 });
+
+describe('belgisiz [[…]] qatorlar (DeepSeek shakli)', () => {
+  it('oxiridagi [[…]] qatorlar — taklif savollar, javobdan olinadi', () => {
+    const r = splitSuggestions(
+      "Hozir **3 ta** buyurtma kechikkan.\n\n[[#9 shoshilinch bo'lsa muddati o'zgaradimi?]]\n[[Yuvish navbatida nechta buyurtma bor?]]\n[[#9 ni kim yuvishi kerak edi?]]",
+    );
+    expect(r.answer).toBe('Hozir **3 ta** buyurtma kechikkan.');
+    expect(r.suggestions).toEqual([
+      "#9 shoshilinch bo'lsa muddati o'zgaradimi?",
+      'Yuvish navbatida nechta buyurtma bor?',
+      '#9 ni kim yuvishi kerak edi?',
+    ]);
+  });
+  it('matn ichidagi [[…]] — tegilmaydi; faqat [[…]] bo‘lsa — javob o‘zi', () => {
+    const t = 'Bu [[ichida]] gap.\nOxirgi qator.';
+    expect(splitSuggestions(t)).toEqual({ answer: t, suggestions: [] });
+    expect(splitSuggestions('[[Savol?]]').answer).toBe('[[Savol?]]');
+  });
+});

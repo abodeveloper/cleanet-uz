@@ -52,5 +52,12 @@ export function visibleAnswer(text: string): string {
  */
 export function continueFrom(final: string, streamed: string, shown: number): number {
   const visible = streamed.slice(0, shown);
-  return visible && final.startsWith(visible) ? visible.length : 0;
+  if (!visible) return 0;
+  if (final.startsWith(visible)) return visible.length;
+  // Server yakuniy matnni biroz tuzatgan (ichki kod o'zbekcha nomga) —
+  // umumiy boshidan davom etiladi, javob boshidan qayta yozilmaydi.
+  let i = 0;
+  while (i < visible.length && i < final.length && visible[i] === final[i]) i += 1;
+  // Model butunlay qaytadan yozgan bo'lsa (umumiy qism kichik) — boshidan.
+  return i >= visible.length * 0.5 ? i : 0;
 }

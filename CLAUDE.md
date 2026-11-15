@@ -467,6 +467,22 @@ sana — odatiy davr); xulosada xom kod emas, aniq sanali yorliq («oxirgi 30
 kun (2026-10-16 — 2026-11-14)»). Promptda bugungi sana; solishtirishni
 model shu tool'ni ikki davr bilan chaqirib o'zi hisoblaydi.
 Guard: `tools/assistant-tool-loop.spec.ts`, `tools/assistant-period.spec.ts`.
+**Ma'lumot savolida birinchi qadamda tool MAJBURIY** (`needsLiveData` —
+«qancha», «nechta», «kim», «qachon», «narx», «bormi»…; `requireToolFirst` →
+DeepInfra `tool_choice: required`, Gemini `mode: ANY`; Claude'da yo'q —
+fikrlash rejimida taqiqlangan). 2026-11-15 DeepInfra (DeepSeek-V4-Flash)
+eval'ida model ma'lumot olmay raqam TO'QIGAN: «tushum 2 850 000», «Labo 24 km,
+Akmal haydagan» (bunday mashina ham, xodim ham yo'q). Prompt qoidasi
+yetmadi. Natija: 83% → 98%. Raqamli buyurtma savolida «kim/qachon/tarix»
+bo'lsa `order_timeline` ham oldindan (`ORDER_HISTORY_QUESTION`).
+**Javobdagi ichki kodlar** (`pending_intake`, `company_admin`,
+`intake_confirm`) — `humanizeCodes` o'zbekcha nomga (faqat lug'atdagi
+kodlar; bitta so'zlisi faqat backtick/qavsda), promptda ham qoida 16.
+Taklif savollar belgisiz `[[…]]` qatorlar bo'lib kelsa ham ajratiladi
+(`splitBracketLines`; DeepSeek'da 101 javobdan 36 tasi shunday edi),
+eski saqlangan javoblarda ekran ularni chizmaydi. Server matnni
+tuzatsa oqimdan yakuniy javobga o'tishda umumiy boshidan davom etadi
+(`continueFrom`), javob qayta yozilmaydi.
 **Qo'llanma savoliga tool BERILMAYDI** (`tools/assistant-guide-question.ts`
 → `isGuideOnlyQuestion`: «… nima degani», «qayerda ko'raman», «qanday
 qilaman», savolda raqam/ro'yxat so'rovi — «nechta», «kim», «bugun», «#12» —

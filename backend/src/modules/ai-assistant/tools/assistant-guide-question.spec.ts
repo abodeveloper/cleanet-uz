@@ -1,4 +1,4 @@
-import { isGuideOnlyQuestion } from './assistant-guide-question';
+import { isGuideOnlyQuestion, needsLiveData } from './assistant-guide-question';
 
 describe('qo‘llanma savoli — tool kerak emas', () => {
   it.each([
@@ -20,4 +20,23 @@ describe('qo‘llanma savoli — tool kerak emas', () => {
     'Bu oy tushum qancha?',
     'Eng katta qarzdor kim?',
   ])('%s — ma’lumot savoli', (q) => expect(isGuideOnlyQuestion(q)).toBe(false));
+});
+
+describe('jonli ma’lumot savoli — birinchi qadamda tool majburiy', () => {
+  it.each([
+    'Bu oy tushum qancha?',
+    "Qaysi xizmat ko'p pul keltiryapti?",
+    'Obunam qachon tugaydi?',
+    'Gilam yuvish narxi qancha?',
+    'Sexga qabulni kim qila oladi?',
+    'Labo kecha qancha yurdi va kim haydadi?',
+    'Kechikkan buyurtmalar bormi?',
+  ])('%s', (q) => expect(needsLiveData(q)).toBe(true));
+
+  it.each([
+    'Kechish nima degani?',
+    'Kassani qanday yopaman?',
+    'Assalom alaykum',
+    'Rahmat',
+  ])('%s — yo‘q', (q) => expect(needsLiveData(q)).toBe(false));
 });

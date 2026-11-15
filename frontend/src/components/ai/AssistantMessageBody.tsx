@@ -360,6 +360,9 @@ function parseBlocks(raw: string): MessageBlock[] {
     }
     flushList();
     if (!line.trim()) continue;
+    // Taklif savol qatori («[[Kim sabab?]]») — tugma bo'lib chiqadi, matnda
+    // emas. Eski saqlangan javoblarda xom qolgan bo'lishi mumkin.
+    if (/^\s*(?:[-*•]\s*)?\[\[.+\]\]\s*$/.test(line)) continue;
     pushPara(line);
   }
   flushList();

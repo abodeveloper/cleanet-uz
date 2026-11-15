@@ -40,6 +40,7 @@ const DATA = new RegExp(
     '#\\s*\\d',
     'qancha',
     'nechta',
+    '\\bnecha\\b',
     '\\bkim\\b',
     'kimlar',
     'bugun',
@@ -48,6 +49,13 @@ const DATA = new RegExp(
     'bu oy',
     'bu hafta',
     'qaysi',
+    'qachon',
+    'bormi',
+    'narx',
+    'holat',
+    'когда',
+    'есть ли',
+    'when',
     `ro${A}yxat`,
     'сколько',
     '\\bкто\\b',
@@ -62,4 +70,13 @@ const DATA = new RegExp(
 export function isGuideOnlyQuestion(message: string): boolean {
   const text = message.toLowerCase();
   return GUIDE.test(text) && !DATA.test(text);
+}
+
+/**
+ * Javob uchun korxonaning JONLI ma'lumoti kerak (raqam, ism, sana, holat) —
+ * modelga birinchi qadamda tool majburiy. Qo'llanma savoli bunga kirmaydi.
+ */
+export function needsLiveData(message: string): boolean {
+  const text = message.toLowerCase();
+  return DATA.test(text) && !isGuideOnlyQuestion(message);
 }

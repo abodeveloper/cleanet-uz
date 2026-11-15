@@ -47,6 +47,13 @@ export type LlmToolTurn = {
 export type LlmToolStepOptions = {
   /** `false` — tool chaqirib bo'lmaydi, model bor narsa bilan javob yozadi. */
   tools: boolean;
+  /**
+   * Shu qadamda model tool chaqirishi SHART (ma'lumot savoli). DeepSeek
+   * ma'lumot olmay raqam to'qigan (2026-11-15 eval: tushum, mashina yo'li) —
+   * promptdagi qoida yetmadi. Claude'da qo'llanmaydi (fikrlash rejimida
+   * `tool_choice: any` taqiqlangan, u qoidaga o'zi amal qiladi).
+   */
+  requireTool?: boolean;
   onText?: (delta: string) => void;
 };
 

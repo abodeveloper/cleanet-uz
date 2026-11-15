@@ -85,6 +85,22 @@ describe('AssistantToolPlannerService', () => {
     });
   });
 
+  it('«#2 ni kim qabul qilgan va qachon» — holat bilan birga TARIX ham oldindan', () => {
+    const calls = service.seedCalls(
+      '#2 buyurtmani kim qabul qilgan va qachon?',
+      UserRole.COMPANY_ADMIN,
+    );
+    expect(calls.map((c) => c.name)).toEqual(
+      expect.arrayContaining(['order_lookup', 'order_timeline']),
+    );
+    // Tarix so'ralmasa — faqat holat.
+    expect(
+      service
+        .seedCalls('#2 buyurtma hozir qayerda?', UserRole.COMPANY_ADMIN)
+        .map((c) => c.name),
+    ).not.toContain('order_timeline');
+  });
+
   it('savoldagi buyurtma raqami model taxminidan ustun turadi', async () => {
     respond({
       needsData: true,

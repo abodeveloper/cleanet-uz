@@ -45,6 +45,8 @@ export type ToolLoopOptions = {
   deadline: number;
   now?: () => number;
   signal?: AbortSignal;
+  /** Birinchi qadamda tool majburiy — ma'lumot savoli (model raqam to'qimasin). */
+  requireToolFirst?: boolean;
 };
 
 export type ToolLoopResult = {
@@ -77,6 +79,7 @@ export async function runToolLoop(
     let emitted = false;
     const turn = await opts.session.step(replies, {
       tools: allowTools,
+      requireTool: allowTools && round === 0 && !!opts.requireToolFirst,
       onText: (delta) => {
         emitted = true;
         opts.onText?.(delta);

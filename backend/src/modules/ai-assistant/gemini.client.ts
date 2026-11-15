@@ -811,12 +811,14 @@ export class GeminiClient {
     let pinned: string | null = null;
     const tried: string[] = [];
 
-    const request = (allowTools: boolean) => ({
+    const request = (allowTools: boolean, requireTool = false) => ({
       systemInstruction: { parts: [{ text: input.systemInstruction }] },
       contents,
       tools: [{ functionDeclarations: declarations }],
       toolConfig: {
-        functionCallingConfig: { mode: allowTools ? 'AUTO' : 'NONE' },
+        functionCallingConfig: {
+          mode: !allowTools ? 'NONE' : requireTool ? 'ANY' : 'AUTO',
+        },
       },
       generationConfig: {
         temperature: 0.4,
@@ -868,7 +870,7 @@ export class GeminiClient {
           const result = await this.streamParts(
             input.apiKey,
             model,
-            request(opts.tools),
+            request(opts.tools, opts.requireTool),
             (d) => {
               emitted = true;
               opts.onText?.(d);

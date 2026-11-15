@@ -190,7 +190,11 @@ export class DeepInfraClient {
           {
             messages,
             tools: toolDefs,
-            tool_choice: opts.tools ? 'auto' : 'none',
+            tool_choice: !opts.tools
+              ? 'none'
+              : opts.requireTool
+                ? 'required'
+                : 'auto',
           },
         );
 

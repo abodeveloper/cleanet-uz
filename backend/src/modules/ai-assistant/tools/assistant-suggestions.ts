@@ -17,7 +17,7 @@ export function splitSuggestions(text: string): {
   suggestions: string[];
 } {
   const idx = text.toLowerCase().indexOf(SUGGESTIONS_MARKER);
-  if (idx < 0) return { answer: text.trim(), suggestions: [] };
+  if (idx < 0) return splitBracketLines(text);
   const answer = text.slice(0, idx).trim();
   const suggestions = text
     .slice(idx + SUGGESTIONS_MARKER.length)
@@ -36,4 +36,37 @@ export function splitSuggestions(text: string): {
   return answer
     ? { answer, suggestions }
     : { answer: text.trim(), suggestions: [] };
+}
+
+/**
+ * Belgisiz shakl: model (DeepSeek) har savolni oxirida alohida qatorda
+ * `[[…]]` ichida yozadi. Ilgari ular javob matnida xom qolardi (2026-11-15:
+ * 101 javobdan 36 tasida). Faqat matn OXIRIDAGI ketma-ket shunday qatorlar.
+ */
+function splitBracketLines(text: string): {
+  answer: string;
+  suggestions: string[];
+} {
+  const lines = text.trimEnd().split('\n');
+  const picked: string[] = [];
+  let i = lines.length - 1;
+  for (; i >= 0; i -= 1) {
+    const line = lines[i].trim();
+    if (!line && picked.length === 0) continue;
+    const m = /^(?:[-*•]\s*)?\[\[(.+?)\]\]$/.exec(line);
+    if (!m) break;
+    picked.unshift(m[1].trim());
+  }
+  if (picked.length === 0) return { answer: text.trim(), suggestions: [] };
+  const answer = lines
+    .slice(0, i + 1)
+    .join('\n')
+    .trim();
+  if (!answer) return { answer: text.trim(), suggestions: [] };
+  const suggestions = picked
+    .map((q) => q.replace(/\*\*/g, '').trim())
+    .filter((q) => q.length >= 3 && q.length <= MAX_SUGGESTION_LENGTH)
+    .filter((q, j, all) => all.indexOf(q) === j)
+    .slice(0, MAX_SUGGESTIONS);
+  return { answer, suggestions };
 }

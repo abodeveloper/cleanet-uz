@@ -85,6 +85,19 @@ describe('tool loop', () => {
     ]);
   });
 
+  it('ma’lumot savolida faqat BIRINCHI qadamda tool majburiy', async () => {
+    const { session, seen } = fakeSession([
+      { calls: [{ id: 'a', name: 'pending_orders', args: {} }] },
+      { text: 'Javob' },
+    ]);
+    await runToolLoop({ ...base, session, requireToolFirst: true });
+    expect(seen[0].opts.requireTool).toBe(true);
+    expect(seen[1].opts.requireTool).toBe(false);
+    const plain = fakeSession([{ text: 'Salom' }]);
+    await runToolLoop({ ...base, session: plain.session });
+    expect(plain.seen[0].opts.requireTool).toBe(false);
+  });
+
   it('noma’lum tool — bajarilmaydi, lekin javobi o‘z o‘rnida qaytadi', async () => {
     const { session, seen } = fakeSession([
       {

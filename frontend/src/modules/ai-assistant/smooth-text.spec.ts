@@ -40,6 +40,14 @@ describe('oqimdan yakuniy javobga o‘tish', () => {
     expect(continueFrom('Salom dunyo', 'Salom dunyo', 6)).toBe(6);
   });
 
+  it('server matnni biroz tuzatgan (kod → nom) — umumiy boshidan, qayta yozilmaydi', () => {
+    const streamed = '#2 — sexga qabul kutilmoqda (pending_intake). Mijoz';
+    const final = '#2 — sexga qabul kutilmoqda. Mijoz Sardor';
+    expect(continueFrom(final, streamed, streamed.length)).toBe(
+      '#2 — sexga qabul kutilmoqda'.length,
+    );
+  });
+
   it('model qaytadan yozgan bo‘lsa — boshidan', () => {
     expect(continueFrom('Boshqa javob', 'Salom', 5)).toBe(0);
     expect(continueFrom('Salom', '', 0)).toBe(0);

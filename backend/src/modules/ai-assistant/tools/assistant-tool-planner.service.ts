@@ -45,6 +45,10 @@ export const DRILL_QUESTION =
 export const ANALYSIS_QUESTION =
   /kamchilik|muammolar|muammo bor|muammo qayerda|qanday muammo|tahlil|nima yomon|yaxshila|biznes qanday|qanday ketyap|qanday ishlayap|zaif joy|недостат|проблем|анализ|kamchilig|муаммолар|камчилик|таҳлил|analy[sz]|weak spot|what.?s wrong/;
 
+/** Buyurtma TARIXI savoli: kim, qachon, kim qabul qildi / o'zgartirdi. */
+export const ORDER_HISTORY_QUESTION =
+  /\bkim\b|qachon|tarix|jurnal|kim tomonidan|кто|когда|истори|who|when|history/;
+
 /** Mashina/GPS jonli joy — sahifa yo‘riqnomasi emas, tool. */
 export const VEHICLE_LIVE_QUESTION =
   /mashina|gps|tracker|avtomobil|\blabo\b|\bdamas\b|davlat raqam|raqamli.*mashina|mashina.*raqam/i;
@@ -539,6 +543,14 @@ ${message.trim()}
     next = this.mergeToolHint(next, role, 'vehicle_lookup', {
       plateSearch: extractPlateSearch(message) ?? undefined,
     });
+    // «#12 ni kim qabul qilgan / qachon / tarixi» — holat emas, JURNAL kerak.
+    // Raqam bo'lsa holat (`order_lookup`) oldindan olinadi va model shu
+    // bilan qanoatlanib qolardi (2026-11-15 eval).
+    if (ORDER_HISTORY_QUESTION.test(message.toLowerCase())) {
+      next = this.mergeToolHint(next, role, 'order_timeline', {
+        orderRef: extractOrderRef(message) ?? undefined,
+      });
+    }
     if (NEAREST_DRIVER_QUESTION.test(message)) {
       next = this.mergeToolHint(next, role, 'nearest_free_drivers', {
         orderRef: extractOrderRef(message) ?? undefined,
