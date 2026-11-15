@@ -12,6 +12,18 @@ export const SUGGESTIONS_MARKER = '[[savollar]]';
 export const MAX_SUGGESTIONS = 3;
 const MAX_SUGGESTION_LENGTH = 90;
 
+/**
+ * AI QILA OLMAYDIGAN amal taklifi — tugma bosilsa «qila olmayman» chiqardi
+ * («Eslatmani 30 daqiqaga sur», «Buyurtmani yop»). Prompt aytadi, lekin
+ * model ba'zan baribir yozadi — shuning uchun serverda ham tashlanadi.
+ */
+const UNSUPPORTED_SUGGESTION =
+  /(eslatma|kuzatuv)\S*.{0,25}(sur\b|kechiktir|uzaytir|ko[‘'`’]?chir)|\bsur\b|buyurtma\S*\s+(yop|bekor qil|o[‘'`’]?chir)|pul\S*\s+(ber|qaytar|o[‘'`’]?tkaz)|to[‘'`’]?lov\S*\s+(qabul|qaytar|kirit)|chegirma\S*\s+(ber|qil)|narx\S*\s+o[‘'`’]?zgartir|отлож|перенес\S* напомин|закр\S* заказ/i;
+
+export function isSupportedSuggestion(q: string): boolean {
+  return !UNSUPPORTED_SUGGESTION.test(q);
+}
+
 export function splitSuggestions(text: string): {
   answer: string;
   suggestions: string[];
@@ -30,6 +42,7 @@ export function splitSuggestions(text: string): {
         .trim(),
     )
     .filter((line) => line.length >= 3 && line.length <= MAX_SUGGESTION_LENGTH)
+    .filter(isSupportedSuggestion)
     .filter((line, i, all) => all.indexOf(line) === i)
     .slice(0, MAX_SUGGESTIONS);
   // Belgi javob boshida bo'lsa (javob yo'q) — butun matn javob.
@@ -66,6 +79,7 @@ function splitBracketLines(text: string): {
   const suggestions = picked
     .map((q) => q.replace(/\*\*/g, '').trim())
     .filter((q) => q.length >= 3 && q.length <= MAX_SUGGESTION_LENGTH)
+    .filter(isSupportedSuggestion)
     .filter((q, j, all) => all.indexOf(q) === j)
     .slice(0, MAX_SUGGESTIONS);
   return { answer, suggestions };

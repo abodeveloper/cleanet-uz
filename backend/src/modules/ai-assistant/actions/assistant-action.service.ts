@@ -55,6 +55,8 @@ import {
   type RemindMeParams,
   type WatchOrderParams,
   type RawActionDraft,
+  ALERT_STOP_INTENT,
+  URGENT_CLEAR_INTENT,
   type ScheduleCallParams,
   actionsForRole,
   cleanText,
@@ -184,11 +186,12 @@ export class AssistantActionService {
     const lower = message.toLowerCase();
     const orderRef = extractOrderRef(message);
     if (
-      !orderRef &&
-      METRIC_STOP_INTENT.test(lower) &&
+      (ALERT_STOP_INTENT.test(lower) || METRIC_STOP_INTENT.test(lower)) &&
+      // «soat 10 da eslat: #12 ni bekor qilish» — YANGI eslatma, o'chirish emas.
+      !parseReminderRequest(message) &&
       allowed.includes('stop_metric_watch')
     ) {
-      return this.proposeStop(lower, user);
+      return this.proposeStop(lower, orderRef, user);
     }
     const metricReq = orderRef ? null : parseMetricWatch(message);
     if (metricReq) {
@@ -256,8 +259,12 @@ ${message.trim()}
         responseSchema: this.schema(allowed, candidates),
       });
       const data = result.data as { actions?: unknown } | null;
+      // `clear` faqat server qo'yadi (xodimning aniq so'zidan) — modeldan olinmaydi.
       drafts = Array.isArray(data?.actions)
-        ? (data.actions as RawActionDraft[])
+        ? (data.actions as RawActionDraft[]).map((d) => ({
+            ...d,
+            clear: undefined,
+          }))
         : [];
     } catch (err) {
       // Model yiqilsa (kvota, timeout) ham aniq so‘rov pastda bajariladi.
@@ -267,6 +274,24 @@ ${message.trim()}
       );
     }
 
+    // «#9 ni shoshilinchdan olib tashla» — ekrandagi o'sha tugma (setUrgent
+    // false). Ilgari bu amal yo'q edi va AI «huquq mos kelmadi» deb yolg'on
+    // sabab aytardi.
+    if (URGENT_CLEAR_INTENT.test(message.toLowerCase())) {
+      const clearRef = extractOrderRef(message);
+      if (!allowed.includes('mark_urgent')) {
+        return none('Sizda shoshilinchlikni o‘zgartirish huquqi yo‘q');
+      }
+      if (!clearRef || !/^\d+$/.test(clearRef)) {
+        return none(
+          'Buyurtma raqami aytilmagan (masalan «#9 ni shoshilinchdan olib tashla»)',
+        );
+      }
+      drafts = [
+        { type: 'mark_urgent', orderRef: clearRef, clear: true },
+        ...drafts.filter((d) => d.type !== 'mark_urgent'),
+      ];
+    }
     // «#151 ni shoshilinch qil» — raqam va niyat aniq, model kerak emas.
     // Model ishlamasa yoki shu buyurtmani tashlab ketsa ham karta chiqadi.
     const ref = extractOrderRef(message);
@@ -461,25 +486,76 @@ ${message.trim()}
     };
   }
 
+  /**
+   * Eslatma va kuzatuvlarni o'chirish — faqat o'ziniki. Nima o'chishi
+   * so'zdan: ko'rsatkich nomi bo'lsa — faqat o'sha ko'rsatkich kuzatuvi;
+   * buyurtma raqami — o'sha buyurtma kuzatuvi va unga bog'liq eslatma;
+   * «eslatma» — faqat eslatmalar; «kuzatuv» — faqat kuzatuvlar.
+   */
   private async proposeStop(
     lower: string,
+    orderRef: string | null,
     user: AuthUser,
   ): Promise<ProposeOutcome> {
-    const open = await this.metricWatches.listOpen(user);
+    const seesMetrics = ASSISTANT_ACTION_ROLES.watch_metric.includes(user.role);
+    const [metricOpen, reminderOpen, orderOpen] = await Promise.all([
+      seesMetrics ? this.metricWatches.listOpen(user) : Promise.resolve([]),
+      this.reminders.listOpen(user),
+      this.watches.listOpen(user),
+    ]);
     const metric = detectMetric(lower);
-    const watches = metric ? open.filter((w) => w.metric === metric) : open;
-    if (watches.length === 0) {
+    const saysReminder = /eslatma|напомин|remind/.test(lower);
+    const saysWatch = /kuzat|ogohlantir|наблюд|отслеж|watch|alert/.test(lower);
+    const orderNum =
+      orderRef && /^\d+$/.test(orderRef) ? Number(orderRef) : null;
+
+    let watches = metricOpen;
+    let reminders = reminderOpen;
+    let orderWatches = orderOpen;
+    if (orderNum) {
+      watches = [];
+      reminders = [];
+      orderWatches = orderOpen.filter((w) => w.orderNumber === orderNum);
+    } else if (metric && !saysReminder) {
+      watches = metricOpen.filter((w) => w.metric === metric);
+      reminders = [];
+      orderWatches = [];
+    } else if (saysReminder && !saysWatch) {
+      watches = [];
+      orderWatches = [];
+    } else if (saysWatch && !saysReminder) {
+      reminders = [];
+    }
+    if (watches.length + reminders.length + orderWatches.length === 0) {
+      const anyOpen =
+        metricOpen.length + reminderOpen.length + orderOpen.length > 0;
       return {
         proposals: [],
         rejected: [
-          metric && open.length
-            ? 'Bu ko‘rsatkich bo‘yicha ochiq kuzatuvingiz yo‘q'
-            : 'Sizda ochiq ko‘rsatkich kuzatuvi yo‘q',
+          orderNum
+            ? `#${orderNum} bo‘yicha ochiq kuzatuvingiz yo‘q`
+            : !anyOpen
+              ? 'Sizda ochiq eslatma ham, kuzatuv ham yo‘q'
+              : saysReminder && !saysWatch
+                ? 'Sizda ochiq ESLATMA yo‘q — o‘chiradigan narsa yo‘q, karta chiqmadi (kuzatuvlaringiz bor, ular so‘ralmagani uchun tegilmadi)'
+                : metric
+                  ? 'Bu ko‘rsatkich bo‘yicha ochiq kuzatuvingiz yo‘q — karta chiqmadi'
+                  : 'Sizda ochiq KUZATUV yo‘q — karta chiqmadi (eslatmalaringiz bor, ular so‘ralmagani uchun tegilmadi)',
         ],
       };
     }
     return {
-      proposals: [await this.sign(user, 'stop_metric_watch', { watches })],
+      proposals: [
+        await this.sign(user, 'stop_metric_watch', {
+          watches,
+          reminders,
+          orderWatches: orderWatches.map(({ id, orderNumber, kind }) => ({
+            id,
+            orderNumber,
+            kind,
+          })),
+        }),
+      ],
       rejected: [],
     };
   }
@@ -695,6 +771,15 @@ ${message.trim()}
       });
       // `setUrgent` rad etadigan holatni taklif qilmaymiz — karta bosilib xato chiqmasin.
       if (!order) return `#${num} buyurtma topilmadi`;
+      if (d.clear === true) {
+        if (!order.isUrgent) return `#${num} shoshilinch emas`;
+        return this.sign(user, 'mark_urgent', {
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          reason: cleanText(message, 300),
+          clear: true,
+        });
+      }
       if (order.isUrgent) return `#${num} allaqachon shoshilinch`;
       if (order.fulfillmentMode === OrderFulfillmentMode.ON_SITE) {
         return `#${num} — joyida yuvish, unda shoshilinch yo‘q (tashrif vaqtini oldinga suring)`;
@@ -903,10 +988,17 @@ ${message.trim()}
       // Huquq va holat tekshiruvi `setUrgent` ning O‘ZIDA — ekrandagi bilan bir xil.
       await this.orders.setUrgent(
         params.orderId,
-        { isUrgent: true, reason: params.reason },
+        params.clear
+          ? { isUrgent: false }
+          : { isUrgent: true, reason: params.reason },
         user,
       );
-      return { ok: true, type: 'mark_urgent', orderNumber: params.orderNumber };
+      return {
+        ok: true,
+        type: 'mark_urgent',
+        orderNumber: params.orderNumber,
+        ...(params.clear ? { cleared: true } : {}),
+      };
     }
 
     if (p.type === 'watch_order') {
@@ -1057,11 +1149,21 @@ ${message.trim()}
 
     if (p.type === 'stop_metric_watch') {
       const params = p.params as StopMetricWatchParams;
-      const stopped = await this.metricWatches.stop(
-        params.watches.map((w) => w.id),
-        user,
-      );
-      return { ok: true, type: 'stop_metric_watch', stopped };
+      const [m, r, o] = await Promise.all([
+        this.metricWatches.stop(
+          params.watches.map((w) => w.id),
+          user,
+        ),
+        this.reminders.cancel(
+          (params.reminders ?? []).map((x) => x.id),
+          user,
+        ),
+        this.watches.cancel(
+          (params.orderWatches ?? []).map((x) => x.id),
+          user,
+        ),
+      ]);
+      return { ok: true, type: 'stop_metric_watch', stopped: m + r + o };
     }
 
     const params = p.params as ScheduleCallParams;

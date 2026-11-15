@@ -61,6 +61,17 @@ export function humanizeCodes(text: string): string {
     /`([a-z]+(?:_[a-z]+)*)`/g,
     (whole, code: string) => CODES[code] ?? whole,
   );
+  // «holati: **pending**», «holat: queued» — bitta so'zli kod ham, faqat
+  // qalin yoki «holat» so'zidan keyin (oddiy matndagi «operator» tegilmaydi).
+  out = out.replace(
+    /\*\*([a-z]+(?:_[a-z]+)*)\*\*/g,
+    (whole, code: string) => (CODES[code] ? `**${CODES[code]}**` : whole),
+  );
+  out = out.replace(
+    /(holat\S*\s*:?\s*)([a-z]+)\b/g,
+    (whole, lead: string, code: string) =>
+      CODES[code] ? `${lead}${CODES[code]}` : whole,
+  );
   // Oddiy matndagi snake_case kod (bitta so'zlilarga tegilmaydi).
   out = out.replace(/\b([a-z]+_[a-z_]+)\b/g, (whole, code: string) =>
     isSnake(code) && CODES[code] ? CODES[code] : whole,

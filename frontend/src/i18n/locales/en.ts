@@ -13541,6 +13541,8 @@ export const en: TranslationSchema = {
       andMore: 'and {{count}} more',
       markUrgent: {
         title: 'Mark order #{{n}} as urgent',
+        clearTitle: 'Remove urgent flag from order #{{n}}',
+        clearDone: 'Order #{{n}} is no longer urgent',
         reason: 'Reason: {{reason}}',
         done: 'Order #{{n}} marked urgent',
       },
@@ -13595,7 +13597,10 @@ export const en: TranslationSchema = {
       },
       stopMetricWatch: {
         title: 'Stop watching ({{count}})',
-        done: 'Watches stopped: {{count}}',
+        titleAll: 'Remove reminders and watches ({{count}})',
+        reminder: 'Reminder: “{{text}}” — {{when}}',
+        orderWatch: 'Watch on order #{{n}}',
+        done: 'Removed: {{count}}',
       },
       scheduleCall: {
         title: 'Schedule a call for {{count}} customers',

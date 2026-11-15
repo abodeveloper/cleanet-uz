@@ -27,8 +27,16 @@ describe('AI yordamchi amallari', () => {
   const orders = { setUrgent: jest.fn(), updateOrderByAdmin: jest.fn() };
   const intake = { assignDriver: jest.fn() };
   const followUps = { scheduleSalesCall: jest.fn() };
-  const watches = { create: jest.fn() };
-  const reminders = { create: jest.fn() };
+  const watches = {
+    create: jest.fn(),
+    listOpen: jest.fn().mockResolvedValue([]),
+    cancel: jest.fn().mockResolvedValue(0),
+  };
+  const reminders = {
+    create: jest.fn(),
+    listOpen: jest.fn().mockResolvedValue([]),
+    cancel: jest.fn().mockResolvedValue(0),
+  };
   const notifications = { deliver: jest.fn() };
   const metricWatches = {
     currentValue: jest.fn().mockResolvedValue(640000),
@@ -335,7 +343,7 @@ describe('AI yordamchi amallari', () => {
 
   it('kuzatuvni to‘xtatish: faqat o‘z ochiq kuzatuvlari, yo‘q bo‘lsa sababi', async () => {
     const none = await outcome('tushum kuzatuvini to‘xtat', []);
-    expect(none.rejected[0]).toContain('ochiq ko‘rsatkich kuzatuvi yo‘q');
+    expect(none.rejected[0]).toContain('ochiq eslatma ham, kuzatuv ham yo‘q');
     metricWatches.listOpen.mockResolvedValueOnce([
       { id: 'w1', metric: 'revenue', direction: 'below', threshold: 1e6 },
       { id: 'w2', metric: 'orders_created', direction: 'below', threshold: 20 },
@@ -346,6 +354,42 @@ describe('AI yordamchi amallari', () => {
     ).toEqual(['w1']);
     await service.confirm(p.token, admin);
     expect(metricWatches.stop).toHaveBeenCalledWith(['w1'], admin);
+  });
+
+  it('eslatma va buyurtma kuzatuvini o‘chirish — so‘zga qarab, yangi eslatma bilan adashmaydi', async () => {
+    reminders.listOpen.mockResolvedValue([
+      { id: 'r1', text: 'Kassani yopish', dueAt: '2026-11-15T13:00:00Z' },
+    ]);
+    watches.listOpen.mockResolvedValue([
+      {
+        id: 'o1',
+        orderNumber: 15,
+        kind: 'stays',
+        dueAt: '2026-11-15T13:00:00Z',
+      },
+    ]);
+    const [rem] = await propose('eslatmani bekor qil', []);
+    expect(rem.type === 'stop_metric_watch' && rem.params).toMatchObject({
+      reminders: [{ id: 'r1' }],
+      orderWatches: [],
+      watches: [],
+    });
+    const [ord] = await propose('#15 kuzatuvini to‘xtat', []);
+    expect(ord.type === 'stop_metric_watch' && ord.params).toMatchObject({
+      reminders: [],
+      orderWatches: [{ id: 'o1', orderNumber: 15 }],
+    });
+    await service.confirm(ord.token, admin);
+    expect(watches.cancel).toHaveBeenCalledWith(['o1'], admin);
+    // Vaqtli so'rov — yangi eslatma, o'chirish emas.
+    respond([]);
+    const [created] = await propose(
+      'soat 18:00 da #12 ni bekor qilishni eslat',
+      [],
+    );
+    expect(created?.type).toBe('remind_me');
+    reminders.listOpen.mockResolvedValue([]);
+    watches.listOpen.mockResolvedValue([]);
   });
 
   it('eslatma vaqti: daqiqa, soat (o‘tgan bo‘lsa — ertaga), chegaradan tashqari — yo‘q', () => {
@@ -370,13 +414,21 @@ describe('AI yordamchi amallari', () => {
 
   it('pulga tegadigan amal yo‘q; yuvuvchi va haydovchiga faqat O‘ZIGA eslatma', () => {
     // Shaxsiy eslatma hech kimga va hech narsaga tegmaydi — boshqa amal yo'q.
-    expect(actionsForRole(UserRole.WASHER)).toEqual(['remind_me']);
-    expect(actionsForRole(UserRole.DRIVER)).toEqual(['remind_me']);
+    // + o'z eslatma/kuzatuvini o'chirish.
+    expect(actionsForRole(UserRole.WASHER)).toEqual([
+      'remind_me',
+      'stop_metric_watch',
+    ]);
+    expect(actionsForRole(UserRole.DRIVER)).toEqual([
+      'remind_me',
+      'stop_metric_watch',
+    ]);
     expect(actionsForRole(UserRole.CASHIER)).toEqual([
       'mark_urgent',
       'watch_order',
       'remind_me',
       'message_staff',
+      'stop_metric_watch',
     ]);
     expect(actionsForRole(UserRole.OPERATOR)).toContain('assign_driver');
   });

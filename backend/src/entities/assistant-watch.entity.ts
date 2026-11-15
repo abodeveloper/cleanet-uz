@@ -10,7 +10,8 @@ import { Order } from './order.entity';
  * bo'sh; bir odamda bitta buyurtmaga bittasi (yangisi eskisini yopadi).
  */
 export type AssistantWatchKind = 'stays' | 'changes';
-export type AssistantWatchOutcome = 'fired' | 'passed' | 'replaced' | 'expired';
+export type AssistantWatchOutcome =
+  'fired' | 'passed' | 'replaced' | 'expired' | 'cancelled';
 
 @Entity('assistant_watches')
 @Index('IDX_assistant_watches_open', ['resolvedAt', 'dueAt'])

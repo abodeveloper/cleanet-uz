@@ -14,7 +14,13 @@ export type AssistantActionProposal =
   | {
       token: string;
       type: 'mark_urgent';
-      params: { orderId: string; orderNumber: number; reason: string };
+      params: {
+        orderId: string;
+        orderNumber: number;
+        reason: string;
+        /** Shoshilinchlikni olib tashlash. */
+        clear?: boolean;
+      };
       expiresAt: string;
     }
   | {
@@ -101,6 +107,13 @@ export type AssistantActionProposal =
           direction: 'below' | 'above';
           threshold: number;
         }>;
+        /** Eslatma va buyurtma kuzatuvi ham shu kartada o'chiriladi. */
+        reminders?: Array<{ id: string; text: string; dueAt: string }>;
+        orderWatches?: Array<{
+          id: string;
+          orderNumber: number;
+          kind: 'stays' | 'changes';
+        }>;
       };
       expiresAt: string;
     };
@@ -122,7 +135,7 @@ const MONEY_METRICS: ReadonlySet<MetricKey> = new Set(['revenue', 'expenses']);
 export const WATCH_CHANGES_DAYS = 7;
 
 export type AssistantActionResult =
-  | { ok: true; type: 'mark_urgent'; orderNumber: number }
+  | { ok: true; type: 'mark_urgent'; orderNumber: number; cleared?: boolean }
   | { ok: true; type: 'schedule_call'; scheduled: number; skipped: number }
   | {
       ok: true;
@@ -169,6 +182,12 @@ export function actionCardText(
   t: T,
   formatDateTime: (iso: string) => string,
 ): { title: string; lines: string[] } {
+  if (a.type === 'mark_urgent' && a.params.clear) {
+    return {
+      title: t('assistant.actions.markUrgent.clearTitle', { n: a.params.orderNumber }),
+      lines: [],
+    };
+  }
   if (a.type === 'mark_urgent') {
     return {
       title: t('assistant.actions.markUrgent.title', { n: a.params.orderNumber }),
@@ -256,11 +275,27 @@ export function actionCardText(
     };
   }
   if (a.type === 'stop_metric_watch') {
+    const reminders = a.params.reminders ?? [];
+    const orderWatches = a.params.orderWatches ?? [];
+    const count =
+      a.params.watches.length + reminders.length + orderWatches.length;
     return {
-      title: t('assistant.actions.stopMetricWatch.title', {
-        count: a.params.watches.length,
-      }),
-      lines: a.params.watches.map((w) => metricCondition(w, t)),
+      title:
+        reminders.length || orderWatches.length
+          ? t('assistant.actions.stopMetricWatch.titleAll', { count })
+          : t('assistant.actions.stopMetricWatch.title', { count }),
+      lines: [
+        ...reminders.map((r) =>
+          t('assistant.actions.stopMetricWatch.reminder', {
+            text: r.text,
+            when: formatDateTime(r.dueAt),
+          }),
+        ),
+        ...orderWatches.map((w) =>
+          t('assistant.actions.stopMetricWatch.orderWatch', { n: w.orderNumber }),
+        ),
+        ...a.params.watches.map((w) => metricCondition(w, t)),
+      ],
     };
   }
   const names = a.params.customers.map((c) => c.name);
@@ -282,7 +317,9 @@ export function actionResultText(
   formatDateTime: (iso: string) => string = (iso) => iso,
 ): string {
   if (r.type === 'mark_urgent') {
-    return t('assistant.actions.markUrgent.done', { n: r.orderNumber });
+    return r.cleared
+      ? t('assistant.actions.markUrgent.clearDone', { n: r.orderNumber })
+      : t('assistant.actions.markUrgent.done', { n: r.orderNumber });
   }
   if (r.type === 'watch_order') {
     return r.kind === 'changes'

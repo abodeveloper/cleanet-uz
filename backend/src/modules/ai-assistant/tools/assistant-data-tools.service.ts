@@ -1,3 +1,9 @@
+import { placeLabelUz } from '../../ledger/money-transfer-notification';
+import { AssistantReminderService } from '../actions/assistant-reminder.service';
+import { AssistantWatchService } from '../actions/assistant-watch.service';
+import { AssistantMetricWatchService } from '../actions/assistant-metric-watch.service';
+import { tashkentWhen } from '../actions/assistant-actions';
+import { METRIC_LABEL_UZ } from '../actions/metric-watch-rules';
 import { resolveToolRange, type ToolRange } from './assistant-period';
 import { formatWorkerStats } from './assistant-work-format';
 import { formatVehicleDay } from './assistant-vehicle-day';
@@ -113,6 +119,19 @@ import {
 
 type VehicleView = Awaited<ReturnType<VehicleTrackingService['list']>>[number];
 
+/**
+ * Bazadan kelgan xom summa («150000.00 so‘m», «-210000 so'm») → «150 000 so'm».
+ * Ko'p tool xulosasi summani xom yozadi va model uni javobga shundayligicha
+ * ko'chirardi («summa 0.00 so‘m»).
+ */
+export function tidyMoney(text: string): string {
+  return text.replace(
+    /(-?\d+)(?:\.\d{1,2})?(\s*)(so[‘'’]m)/g,
+    (_m, n: string, sp: string, word: string) =>
+      `${String(Math.round(Number(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}${sp || ' '}${word}`,
+  );
+}
+
 @Injectable()
 export class AssistantDataToolsService {
   private readonly logger = new Logger(AssistantDataToolsService.name);
@@ -146,6 +165,9 @@ export class AssistantDataToolsService {
     private readonly businessStats: BusinessStatsService,
     private readonly businessForecast: BusinessForecastService,
     private readonly explore: AssistantExploreToolsService,
+    private readonly reminders: AssistantReminderService,
+    private readonly orderWatches: AssistantWatchService,
+    private readonly metricWatches: AssistantMetricWatchService,
   ) {}
 
   /** Foydalanuvchi roli va korxona kontekstida tool'larni bajaradi. */
@@ -236,7 +258,7 @@ export class AssistantDataToolsService {
         const chart = r.chart
           ? `\n[Ekranda javob ostida «${r.chart.title}» grafigi BOR (${r.chart.points.length} ta nuqta). Bu qatorni matnga ko‘chirmang; «grafik chiqmaydi» demang.]`
           : '';
-        return `### ${r.name}\n${r.summary}${chart}${
+        return `### ${r.name}\n${tidyMoney(r.summary)}${chart}${
           r.links?.length
             ? `\nSahifalar: ${r.links.map((l) => l.label).join(', ')}`
             : ''
@@ -360,7 +382,10 @@ export class AssistantDataToolsService {
     switch (call.name) {
       case 'dashboard_summary':
         return {
-          summary: this.summarizeDashboard(await this.reports.getDashboard()),
+          summary: this.summarizeDashboard(
+            await this.reports.getDashboard(),
+            user.role,
+          ),
         };
       case 'finance_summary':
         return {
@@ -595,7 +620,9 @@ export class AssistantDataToolsService {
       }
       case 'services_report': {
         const range = this.resolveRange(call.name, call.params);
-        const services = await this.reports.getServicesReport({ ...range.query });
+        const services = await this.reports.getServicesReport({
+          ...range.query,
+        });
         return {
           summary: this.summarizeServices(services, range.label),
           chart: servicesChart(services.rows) ?? undefined,
@@ -613,9 +640,7 @@ export class AssistantDataToolsService {
       case 'vehicle_lookup': {
         const rows = await this.vehicles.list(false);
         const search = call.params?.plateSearch?.trim();
-        const matched = search
-          ? this.filterVehicles(rows, search)
-          : rows;
+        const matched = search ? this.filterVehicles(rows, search) : rows;
         const slice = matched.slice(0, 12);
         const places = await this.resolveVehiclePlaces(slice);
         const links: AssistantNavLink[] = slice.slice(0, 3).map((v) => ({
@@ -626,22 +651,37 @@ export class AssistantDataToolsService {
           kind: 'page' as const,
         }));
         return {
-          summary: this.summarizeVehicles(slice, search, places, matched.length),
+          summary: this.summarizeVehicles(
+            slice,
+            search,
+            places,
+            matched.length,
+          ),
           links: links.length ? links : undefined,
         };
       }
+      case 'my_alerts':
+        return { summary: await this.myAlerts(user) };
       case 'vehicle_day': {
         const search = call.params?.plateSearch?.trim();
         if (!search) throw new Error('plateSearch parametri kerak');
-        const matched = this.filterVehicles(await this.vehicles.list(false), search);
+        const matched = this.filterVehicles(
+          await this.vehicles.list(false),
+          search,
+        );
         if (matched.length === 0) {
-          return { summary: `«${this.safeText(search, 20)}» bo‘yicha mashina topilmadi.` };
+          return {
+            summary: `«${this.safeText(search, 20)}» bo‘yicha mashina topilmadi.`,
+          };
         }
         if (matched.length > 1) {
           return {
             summary: `«${this.safeText(search, 20)}» bo‘yicha ${matched.length} ta mashina: ${matched
               .slice(0, 6)
-              .map((v) => `${this.safeText(v.name, 24)}${v.plateNumber ? ` (${v.plateNumber})` : ''}`)
+              .map(
+                (v) =>
+                  `${this.safeText(v.name, 24)}${v.plateNumber ? ` (${v.plateNumber})` : ''}`,
+              )
               .join(', ')}. Qaysi biri ekanini aniqlashtiring.`,
           };
         }
@@ -736,9 +776,7 @@ export class AssistantDataToolsService {
         const ref = call.params?.orderRef?.trim();
         if (!ref) throw new Error('orderRef parametri kerak (#452)');
         const order = await this.orderQuery.findAssistantSummary(ref, user);
-        let nearest: Awaited<
-          ReturnType<DriverTrackingService['nearestFree']>
-        >;
+        let nearest: Awaited<ReturnType<DriverTrackingService['nearestFree']>>;
         try {
           nearest = await this.driverTracking.nearestFree(order.id);
         } catch {
@@ -915,23 +953,69 @@ export class AssistantDataToolsService {
       .map((r) => customerNavLink(r.id as string, r.fullName ?? 'Mijoz'));
   }
 
+  /** Xodimning ochiq eslatma va kuzatuvlari (AI orqali qo'yilgan). */
+  private async myAlerts(user: AuthUser): Promise<string> {
+    const [rem, watches, metrics] = await Promise.all([
+      this.reminders.listOpen(user),
+      this.orderWatches.listOpen(user),
+      this.metricWatches.listOpen(user),
+    ]);
+    if (rem.length + watches.length + metrics.length === 0) {
+      return 'Ochiq eslatma ham, kuzatuv ham yo‘q. Ular AI chatida qo‘yiladi («30 daqiqadan keyin … eslat», «#12 holati o‘zgarsa xabar ber»).';
+    }
+    const lines = ['Ochiq eslatma va kuzatuvlar (faqat shu xodimniki):'];
+    for (const r of rem) {
+      lines.push(`- Eslatma: «${r.text}» — ${tashkentWhen(r.dueAt)}`);
+    }
+    for (const w of watches) {
+      lines.push(
+        w.kind === 'changes'
+          ? `- #${w.orderNumber} holati o‘zgarsa xabar (${tashkentWhen(w.dueAt)} gacha)`
+          : `- #${w.orderNumber} ${tashkentWhen(w.dueAt)} da hamon shu holatda bo‘lsa xabar`,
+      );
+    }
+    for (const m of metrics) {
+      lines.push(
+        `- Ko‘rsatkich: ${METRIC_LABEL_UZ[m.metric]} ${m.direction === 'below' ? 'dan kam' : 'dan oshsa'} — chegara ${m.threshold}`,
+      );
+    }
+    lines.push(
+      'O‘chirish — chatda «eslatmani bekor qil» / «kuzatuvni to‘xtat» (tasdiq kartasi chiqadi).',
+    );
+    return lines.join('\n');
+  }
+
+  /**
+   * Pul qatorlari ekrandagidek: tushum va kechish — faqat rahbar va kassir
+   * (`canAccessFinance`; menejer va operator bosh sahifasida yo'q), qarz —
+   * qarzdorlar bilan ishlaydigan operatorga ham. Ilgari menejerga AI
+   * bugungi va jami tushumni aytib yuborardi.
+   */
   private summarizeDashboard(
     d: Awaited<ReturnType<ReportsService['getDashboard']>>,
+    role: UserRole,
   ) {
+    const money = role === UserRole.COMPANY_ADMIN || role === UserRole.CASHIER;
+    const debt = money || role === UserRole.OPERATOR;
     return [
       'Bosh sahifa (joriy vaqt mintaqasida «bugun»):',
       `- Bugun yangi buyurtmalar: ${d.todayOrders}`,
       `- Bugun yopilgan: ${d.todayCompleted}`,
       `- Bugun yangi mijozlar: ${d.todayNewCustomers}`,
-      `- Bugungi kirim: ${d.todayRevenue} so‘m`,
+      money ? `- Bugungi kirim: ${formatSom(d.todayRevenue)}` : '',
       `- Ochiq buyurtmalar (jami): ${d.pendingOrders} (sex: ${d.pendingWorkshop}, joyida: ${d.pendingOnSite})`,
       `- Jami buyurtmalar: ${d.totalOrders}, yopilgan: ${d.completedOrders}`,
       `- Mijozlar: ${d.totalCustomers}`,
-      `- Jami daromad (to‘langan): ${d.totalRevenue} so‘m`,
-      `- Jami qarz: ${d.totalDebt} so‘m`,
-      `- Jami kechilgan (write-off): ${d.totalWaived} so‘m`,
+      money ? `- Jami daromad (to‘langan): ${formatSom(d.totalRevenue)}` : '',
+      debt ? `- Jami qarz: ${formatSom(d.totalDebt)}` : '',
+      money ? `- Jami kechilgan: ${formatSom(d.totalWaived)}` : '',
       `- Sex KPI buyumlari (yuvilgan): ${d.washerKpiItems}`,
-    ].join('\n');
+      money
+        ? ''
+        : '- Pul ko‘rsatkichlari (tushum, daromad) bu lavozimga ko‘rsatilmaydi — so‘ralsa shuni ayting, raqam aytmang.',
+    ]
+      .filter(Boolean)
+      .join('\n');
   }
 
   private summarizeFinance(
@@ -1083,7 +1167,11 @@ export class AssistantDataToolsService {
     if (pickupWhen && o.status === OrderLifecycleStatus.PENDING) {
       lines.push(`- Olib ketish kelishilgan vaqt: ${pickupWhen}`);
     }
-    const deliveryWhen = timeWindowLabel(orderWindow(o, 'delivery'), 'uz', null);
+    const deliveryWhen = timeWindowLabel(
+      orderWindow(o, 'delivery'),
+      'uz',
+      null,
+    );
     if (deliveryWhen) lines.push(`- Yetkazish vaqti: ${deliveryWhen}`);
     if (o.deliveredAt)
       lines.push(`- Yetkazilgan: ${this.fmtDate(o.deliveredAt)}`);
@@ -1183,8 +1271,7 @@ export class AssistantDataToolsService {
     const rows = result.data ?? [];
     // JAMI — butun davr bo'yicha (sahifadagi 8 ta emas): ilgari model
     // ro'yxatning birinchi sahifasi summasini «tushum» deb aytishi mumkin edi.
-    const sum = (list: typeof totals) =>
-      list.reduce((s, r) => s + r.amount, 0);
+    const sum = (list: typeof totals) => list.reduce((s, r) => s + r.amount, 0);
     const count = (list: typeof totals) =>
       list.reduce((s, r) => s + r.count, 0);
     const confirmed = totals.filter(
@@ -1195,7 +1282,10 @@ export class AssistantDataToolsService {
     );
     const byMethod = new Map<string, number>();
     for (const r of confirmed) {
-      byMethod.set(r.paymentMethod, (byMethod.get(r.paymentMethod) ?? 0) + r.amount);
+      byMethod.set(
+        r.paymentMethod,
+        (byMethod.get(r.paymentMethod) ?? 0) + r.amount,
+      );
     }
     const lines = [
       `Kirim (davr: ${period}):`,
@@ -1484,10 +1574,16 @@ export class AssistantDataToolsService {
     }
     const total = visible.reduce((s, p) => s + Number(p.balance ?? 0), 0);
     const lines = visible.map((p) => {
-      const label =
-        p.userName && p.kind === MoneyPlaceKind.OWNER_CASH
+      // Nom bazada bo'sh bo'lishi odatiy (asosiy kassa, rahbar kassasi —
+      // nomi turidan): ilgari AI nomsiz «birinchi kassa» deb yozardi.
+      const label = p.name?.trim()
+        ? p.userName && p.kind === MoneyPlaceKind.OWNER_CASH
           ? `${this.safeText(p.name, 28)} — ${this.safeText(p.userName, 24)}`
-          : this.safeText(p.name, 40);
+          : this.safeText(p.name, 40)
+        : placeLabelUz(
+            p.kind,
+            p.kind === MoneyPlaceKind.CARD ? null : (p.userName ?? null),
+          );
       const pending =
         Number(p.pendingIn) > 0
           ? `; kelayotgan ${formatSom(p.pendingIn)}`
@@ -1562,8 +1658,7 @@ export class AssistantDataToolsService {
       .filter((r) => Number(r.balance) > 0.009)
       .slice(0, 10);
     const lines = owed.map(
-      (r) =>
-        `- ${this.safeText(r.workerName, 28)}: ${formatSom(r.balance)}`,
+      (r) => `- ${this.safeText(r.workerName, 28)}: ${formatSom(r.balance)}`,
     );
     return [
       `Xodim hisoblari: jami to‘lanishi kerak ${formatSom(accounts.totalOwedToWorkers)}.`,
@@ -1776,8 +1871,7 @@ export class AssistantDataToolsService {
     }
     const rows = [...byItem.values()].slice(0, 10);
     const lines = rows.map(
-      (c) =>
-        `- #${c.orderNumber ?? '?'} · ${this.safeText(c.serviceName, 32)}`,
+      (c) => `- #${c.orderNumber ?? '?'} · ${this.safeText(c.serviceName, 32)}`,
     );
     return [
       `Ochiq qayta yuvish: ${byItem.size} ta buyum (sex doskasidan).`,
@@ -1798,9 +1892,7 @@ export class AssistantDataToolsService {
       `Obuna: holat ${s.status}, rejim ${s.mode}, ogohlantirish ${s.severity}.`,
       `- Tugash: ${s.expiresAt ? this.fmtDate(s.expiresAt) : '—'} (${days})`,
       s.message ? `- Izoh: ${this.safeText(s.message, 200)}` : null,
-      s.monthlyFee
-        ? `- Oylik to‘lov: ${formatSom(s.monthlyFee)}`
-        : null,
+      s.monthlyFee ? `- Oylik to‘lov: ${formatSom(s.monthlyFee)}` : null,
     ]
       .filter(Boolean)
       .join('\n');
@@ -1836,9 +1928,7 @@ export class AssistantDataToolsService {
   }
 
   private summarizeMyStaffCash(
-    handovers: Awaited<
-      ReturnType<PaymentsService['findMyPendingHandovers']>
-    >,
+    handovers: Awaited<ReturnType<PaymentsService['findMyPendingHandovers']>>,
     liabilities: Awaited<
       ReturnType<WaiverRequestsService['summarizeMyLiabilities']>
     >,

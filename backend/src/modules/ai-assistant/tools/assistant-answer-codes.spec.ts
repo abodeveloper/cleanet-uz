@@ -30,3 +30,15 @@ describe('javobdagi ichki kodlar o‘zbekcha nomga', () => {
     expect(humanizeCodes(t)).toBe(t);
   });
 });
+
+describe('bitta so‘zli holat kodi', () => {
+  it('qalin yoki «holati:» dan keyin — nom bilan', () => {
+    const out = humanizeCodes('Hozir #14 holati: **pending** (ochiq)');
+    expect(out).not.toMatch(/pending/);
+    expect(humanizeCodes('holati queued')).not.toMatch(/queued/);
+    // Oddiy so'z tegilmaydi.
+    expect(humanizeCodes('operator va washing haqida')).toBe(
+      'operator va washing haqida',
+    );
+  });
+});

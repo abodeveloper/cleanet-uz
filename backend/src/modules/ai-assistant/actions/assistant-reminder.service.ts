@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, IsNull, Repository } from 'typeorm';
 import { NotificationCategory } from '../../../common/enums';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
 import { AssistantReminder } from '../../../entities/assistant-reminder.entity';
@@ -49,6 +49,38 @@ export class AssistantReminderService {
       }),
     );
     return { dueAt: row.dueAt };
+  }
+
+  /** Xodimning hali yuborilmagan eslatmalari (eng yaqini birinchi). */
+  async listOpen(
+    user: AuthUser,
+  ): Promise<Array<{ id: string; text: string; dueAt: string }>> {
+    const rows = await this.repo.find({
+      where: {
+        userId: user.userId,
+        companyId: user.companyId!,
+        sentAt: IsNull(),
+      },
+      order: { dueAt: 'ASC' },
+      take: 20,
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      text: r.text,
+      dueAt: r.dueAt.toISOString(),
+    }));
+  }
+
+  /** Bekor qilish — faqat o'z, hali yuborilmagan eslatmalari. */
+  async cancel(ids: string[], user: AuthUser): Promise<number> {
+    if (ids.length === 0) return 0;
+    const res = await this.repo.delete({
+      id: In(ids),
+      userId: user.userId,
+      companyId: user.companyId!,
+      sentAt: IsNull(),
+    });
+    return res.affected ?? 0;
   }
 
   @Cron(CronExpression.EVERY_MINUTE)

@@ -519,6 +519,23 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
       '«Labo kecha qancha yurdi», «Damas qayerda uzoq turdi», «kim haydadi» savollariga.',
     allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
   },
+  {
+    name: 'my_alerts',
+    description:
+      'Xodimning O‘ZI AI orqali qo‘ygan, hali ochiq ESLATMALAR va KUZATUVLAR (buyurtma kuzatuvi, ' +
+      'ko‘rsatkich kuzatuvi): nima, qachon. «Qanday eslatmalarim bor», «nimani kuzatyapman», ' +
+      '«kuzatuvlarim» savollariga. Ular hech qaysi sahifada ko‘rinmaydi — faqat shu yerda.',
+    allowedRoles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+      UserRole.CASHIER,
+      UserRole.DRIVER,
+      UserRole.WASHER,
+      UserRole.PACKAGER,
+      UserRole.ON_SITE_WASHER,
+    ],
+  },
 ];
 
 export function toolsForRole(role: UserRole): AssistantToolDefinition[] {

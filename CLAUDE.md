@@ -661,6 +661,23 @@ matnini yozuvchi model yiqilsa ham karta yo'qolmaydi
 (`actionFallbackText` — shablon javob).
 Ikkala yangi xabar turi mavzu `assistant_watch` da. Guard:
 `actions/assistant-reminder.spec.ts`.
+**O'z eslatma va kuzatuvlarini ko'rish va o'chirish (2026-11-15).** Ular hech
+qaysi sahifada YO'Q — faqat chatda: `my_alerts` tool'i («qanday eslatmalarim
+bor?», HAMMA xodim) va o'chirish amali (nomi tarixiy `stop_metric_watch`,
+params `watches` + `reminders` + `orderWatches`; HAMMA xodim, faqat o'ziniki).
+Nima o'chishi so'zdan, MODELSIZ (`ALERT_STOP_INTENT`, `proposeStop`):
+buyurtma raqami — o'sha kuzatuv; ko'rsatkich nomi — o'sha ko'rsatkich;
+«eslatma» — faqat eslatmalar; «kuzatuv» — faqat kuzatuvlar. Vaqt aytilgan
+so'rov («soat 10 da #12 ni bekor qilishni eslat») — YANGI eslatma, o'chirish
+emas. Eslatmani SURISH yo'q (bekor qilib yangisi). Shoshilinchlikni OLIB
+TASHLASH — `mark_urgent` + `clear: true` (`URGENT_CLEAR_INTENT`, `clear`
+faqat server qo'yadi, modeldan tashlanadi), bajarish ekrandagi
+`setUrgent(isUrgent: false)`. Qila olmaydigan amal taklif savoli
+(«eslatmani sur», «buyurtmani yop», pul) serverda tashlanadi
+(`isSupportedSuggestion`). Bosh sahifa jamlanmasida tushum/daromad faqat
+rahbar va kassirga (`canAccessFinance` bilan bir qoida) — ilgari menejerga
+AI tushumni aytardi. Tool natijasidagi xom summa («150000.00 so'm») modelga
+berishdan oldin tozalanadi (`tidyMoney`).
 **E bosqichi — KO'RSATKICH kuzatuvi (2026-11-14)** — «bugungi tushum 1 mln
 dan kam bo'lsa ayt», «har kuni soat 18 da yangi buyurtmalar 20 tadan kam
 bo'lsa ayt», «tushum kuzatuvini to'xtat». Amallar `watch_metric` va

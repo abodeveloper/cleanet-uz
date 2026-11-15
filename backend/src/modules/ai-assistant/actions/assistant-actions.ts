@@ -72,7 +72,17 @@ export const ASSISTANT_ACTION_ROLES: Record<AssistantActionType, UserRole[]> = {
   // Ko'rsatkich kuzatuvi — «Tahlil» ni ko'radigan rollar (pul ko'rsatkichi
   // faqat rahbarga — `roleSeesMetric`).
   watch_metric: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
-  stop_metric_watch: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+  // Eslatma va kuzatuvlarni o'chirish — har kim faqat O'ZINIKINI.
+  stop_metric_watch: [
+    UserRole.COMPANY_ADMIN,
+    UserRole.MANAGER,
+    UserRole.OPERATOR,
+    UserRole.CASHIER,
+    UserRole.DRIVER,
+    UserRole.WASHER,
+    UserRole.PACKAGER,
+    UserRole.ON_SITE_WASHER,
+  ],
 };
 
 /** Eslatma: kamida 1 daqiqa keyin, ko'pi bilan 30 kun oldinga. */
@@ -96,6 +106,10 @@ export const SCHEDULE_CALL_MAX = 10;
 export const ACTION_TOKEN_TTL_SEC = 15 * 60;
 
 /** Shoshilinch qilish so‘rovi — buyurtma raqami bilan birga bo‘lsa model shart emas. */
+/** «#9 ni shoshilinchdan olib tashla», «shoshilinchlikni bekor qil». */
+export const URGENT_CLEAR_INTENT =
+  /shoshilinch\S*.{0,25}(olib tashla|chiqar|bekor|yech|kerak emas|o[‘'`’]?chir)|шошилинч\S*.{0,25}(олиб ташла|чиқар|бекор)|(снять|убрать|отменить) срочн|срочност\S* (снять|убрать|отменить)|(unmark|remove) urgent/;
+
 export const URGENT_INTENT =
   /shoshilinch(ga|ka)?\s+(qil|ol|o[‘'`’]?tkaz|utkaz|qo[‘'`’]?y|belgila|aylantir)|шошилинч|срочн|mark (it )?urgent/;
 
@@ -112,12 +126,14 @@ export const ASSIGN_DRIVER_INTENT =
  * model o‘zicha amal o‘ylab topmasin va ortiqcha chaqiruv bo‘lmasin.
  */
 export const ACTION_QUESTION =
-  /izoh(ga)? (qo[‘'`’]?sh|yoz)|izohiga|eslat|yodimga sol|xabar yubor|xabar yoz|yozib qo[‘'`’]?y|ga ayt(ib qo[‘'`’]?y)?\b|bo[‘'`’]?lsa (ayt|bildir)|oshsa ayt|добав.*коммент|напомни|напиши|add (a )?note|send (a )?message|xabar ber|xabar qil|ogohlantir|kuzatib tur|kuzat|сообщи|уведоми|дай знать|notify me|let me know|alert me|shoshilinch(ga|ka)?\s+(qil|ol|o[‘'`’]?tkaz|utkaz|qo[‘'`’]?y|belgila|aylantir)|qo[‘'`’]ng[‘'`’]iroq(ni|lar)? (rejalashtir|qo[‘'`’]y|belgila)|eslatma qo[‘'`’]y|rejalashtir|шошилинч|режалаштир|срочн|запланир|напомин|mark (it )?urgent|schedule (a )?call|remind|biriktir|tayinla|haydovchi.*(qo[‘'`’]?y|ber|yubor)|assign(ing)? (a )?driver|назнач/;
+  /shoshilinch\S*.{0,25}(olib tashla|chiqar|bekor|yech|o[‘'`’]?chir)|снять срочн|убрать срочн|unmark urgent|izoh(ga)? (qo[‘'`’]?sh|yoz)|izohiga|eslat|yodimga sol|xabar yubor|xabar yoz|yozib qo[‘'`’]?y|ga ayt(ib qo[‘'`’]?y)?\b|bo[‘'`’]?lsa (ayt|bildir)|oshsa ayt|добав.*коммент|напомни|напиши|add (a )?note|send (a )?message|xabar ber|xabar qil|ogohlantir|kuzatib tur|kuzat|сообщи|уведоми|дай знать|notify me|let me know|alert me|shoshilinch(ga|ka)?\s+(qil|ol|o[‘'`’]?tkaz|utkaz|qo[‘'`’]?y|belgila|aylantir)|qo[‘'`’]ng[‘'`’]iroq(ni|lar)? (rejalashtir|qo[‘'`’]y|belgila)|eslatma qo[‘'`’]y|rejalashtir|шошилинч|режалаштир|срочн|запланир|напомин|mark (it )?urgent|schedule (a )?call|remind|biriktir|tayinla|haydovchi.*(qo[‘'`’]?y|ber|yubor)|assign(ing)? (a )?driver|назнач/;
 
 export type MarkUrgentParams = {
   orderId: string;
   orderNumber: number;
   reason: string;
+  /** `true` — shoshilinchlikni OLIB TASHLASH (ekrandagi o'sha tugma). */
+  clear?: boolean;
 };
 export type ScheduleCallParams = {
   customers: Array<{ id: string; name: string }>;
@@ -180,6 +196,11 @@ export type WatchMetricParams = {
   current: number | null;
 };
 
+/**
+ * Eslatma va kuzatuvlarni o'chirish — BITTA karta (nomi tarixiy). Ilgari
+ * faqat ko'rsatkich kuzatuvi to'xtatilardi: eslatma va buyurtma kuzatuvini
+ * bekor qilib bo'lmasdi, AI esa «Bosh sahifadagi kuzatuv bloki» ni to'qirdi.
+ */
 export type StopMetricWatchParams = {
   watches: Array<{
     id: string;
@@ -187,7 +208,17 @@ export type StopMetricWatchParams = {
     direction: MetricDirection;
     threshold: number;
   }>;
+  reminders?: Array<{ id: string; text: string; dueAt: string }>;
+  orderWatches?: Array<{
+    id: string;
+    orderNumber: number;
+    kind: 'stays' | 'changes';
+  }>;
 };
+
+/** «Eslatmani bekor qil», «#15 kuzatuvini to'xtat», «kuzatuvlarni o'chir». */
+export const ALERT_STOP_INTENT =
+  /(eslatma\S*|kuzat\S*|ogohlantirish\S*|напомин\S*|наблюден\S*|отслежива\S*|reminder\S*|watch\S*|alert\S*).{0,30}(to[‘'`’]?xtat|bekor|o[‘'`’]?chir|olib tashla|отмен|удал|останов|выключ|stop|cancel|remove|delete)|(to[‘'`’]?xtat|bekor qil|o[‘'`’]?chir|отмени|удали|останови|stop|cancel|delete|remove).{0,30}(eslatma|kuzat|ogohlantirish|напомин|наблюден|отслежива|reminder|watch|alert)/;
 
 export type AssistantActionProposal =
   | {
@@ -246,7 +277,7 @@ export type AssistantActionProposal =
     };
 
 export type AssistantActionResult =
-  | { ok: true; type: 'mark_urgent'; orderNumber: number }
+  | { ok: true; type: 'mark_urgent'; orderNumber: number; cleared?: boolean }
   | { ok: true; type: 'schedule_call'; scheduled: number; skipped: number }
   | {
       ok: true;
@@ -277,6 +308,8 @@ export type AssistantActionResult =
 /** Model chiqishi — ishonchsiz manba, har maydon tekshiriladi. */
 export type RawActionDraft = {
   type?: unknown;
+  /** Faqat server qo'yadi: shoshilinchlikni olib tashlash. */
+  clear?: unknown;
   orderRef?: unknown;
   reason?: unknown;
   customerIds?: unknown;
@@ -453,6 +486,9 @@ export function tashkentWhen(iso: string, now = new Date()): string {
 /** Prompt uchun taklif matni (o'zbekcha) — model kartani shu bilan tushuntiradi. */
 export function describeProposalUz(a: AssistantActionProposal): string {
   if (a.type === 'mark_urgent') {
+    if (a.params.clear) {
+      return `#${a.params.orderNumber} buyurtmadan shoshilinchlikni olib tashlash`;
+    }
     return `#${a.params.orderNumber} buyurtmani shoshilinch qilish · sabab: ${a.params.reason}`;
   }
   if (a.type === 'schedule_call') {
@@ -483,7 +519,15 @@ export function describeProposalUz(a: AssistantActionProposal): string {
     return `Ko‘rsatkich kuzatuvi: ${p.metric} ${p.direction === 'below' ? 'dan kam' : 'dan oshsa'} — chegara ${p.threshold} ${unit}, tekshiruv ${when}, ${p.daily ? 'har kuni (30 kungacha)' : 'bir marta'}${p.current != null ? `; hozir ${p.current} ${unit}` : ''}`;
   }
   if (a.type === 'stop_metric_watch') {
-    return `${a.params.watches.length} ta ko‘rsatkich kuzatuvini to‘xtatish`;
+    const p = a.params;
+    const parts = [
+      ...(p.reminders ?? []).map(
+        (r) => `eslatma «${r.text}» (${tashkentWhen(r.dueAt)})`,
+      ),
+      ...(p.orderWatches ?? []).map((w) => `#${w.orderNumber} kuzatuvi`),
+      ...p.watches.map((w) => `ko‘rsatkich kuzatuvi (${w.metric})`),
+    ];
+    return `O‘chirish: ${parts.join('; ')}`;
   }
   const p = a.params;
   const base =

@@ -63,7 +63,8 @@ export type AssistantDataToolName =
   | 'company_settings'
   | 'staff_detail'
   | 'audit_search'
-  | 'vehicle_day';
+  | 'vehicle_day'
+  | 'my_alerts';
 
 export type AssistantToolParams = {
   period?: DateRangePeriod;

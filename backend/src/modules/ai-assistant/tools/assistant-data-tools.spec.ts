@@ -84,6 +84,27 @@ describe('AssistantDataToolsService', () => {
     { findPaginated: jest.fn() } as never,
   );
 
+  const alertReminders = {
+    listOpen: jest
+      .fn()
+      .mockResolvedValue([
+        { id: 'r1', text: 'Kassani yopish', dueAt: '2026-11-15T13:00:00Z' },
+      ]),
+  };
+  const alertOrderWatches = {
+    listOpen: jest
+      .fn()
+      .mockResolvedValue([
+        {
+          id: 'w1',
+          orderNumber: 15,
+          kind: 'changes',
+          dueAt: '2026-11-20T10:00:00Z',
+        },
+      ]),
+  };
+  const alertMetricWatches = { listOpen: jest.fn().mockResolvedValue([]) };
+
   const service = new AssistantDataToolsService(
     reports as never,
     orders as never,
@@ -112,6 +133,9 @@ describe('AssistantDataToolsService', () => {
     businessStats as never,
     businessForecast as never,
     explore,
+    alertReminders as never,
+    alertOrderWatches as never,
+    alertMetricWatches as never,
   );
 
   const adminUser: AuthUser = {
@@ -150,6 +174,31 @@ describe('AssistantDataToolsService', () => {
     expect(results[0].ok).toBe(true);
     expect(results[0].summary).toContain('Bugun yangi buyurtmalar: 5');
     expect(reports.getDashboard).toHaveBeenCalled();
+  });
+
+  it('dashboard_summary: menejerga tushum aytilmaydi, summa xom emas', async () => {
+    const [admin] = await service.executeAll(adminUser, [
+      { name: 'dashboard_summary' },
+    ]);
+    expect(admin.summary).toContain('Bugungi kirim');
+    expect(admin.summary).not.toMatch(/\d\.00 so/);
+    const [mgr] = await service.executeAll(
+      { ...adminUser, role: UserRole.MANAGER },
+      [{ name: 'dashboard_summary' }],
+    );
+    expect(mgr.summary).not.toContain('Bugungi kirim');
+    expect(mgr.summary).not.toContain('daromad (to');
+    expect(mgr.summary).toContain('ko‘rsatilmaydi');
+  });
+
+  it('my_alerts: o‘z eslatma va kuzatuvlari, yuvuvchiga ham', async () => {
+    const [r] = await service.executeAll(
+      { ...adminUser, role: UserRole.WASHER },
+      [{ name: 'my_alerts' }],
+    );
+    expect(r.ok).toBe(true);
+    expect(r.summary).toContain('«Kassani yopish»');
+    expect(r.summary).toContain('#15 holati o‘zgarsa');
   });
 
   it('overview_stats faqat admin uchun', async () => {
@@ -443,7 +492,9 @@ describe('AssistantDataToolsService', () => {
       },
     ]);
     geoPlaces.names.mockResolvedValue({
-      places: [{ lat: 41.3111, lng: 69.2797, name: 'Yunusobod, Amir Temur ko‘chasi' }],
+      places: [
+        { lat: 41.3111, lng: 69.2797, name: 'Yunusobod, Amir Temur ko‘chasi' },
+      ],
       pending: false,
     });
 
@@ -574,7 +625,7 @@ describe('AssistantDataToolsService', () => {
     );
   });
 
-  describe('qidiruv va tafsilot tool\'lari', () => {
+  describe("qidiruv va tafsilot tool'lari", () => {
     const order = (n: number, extra: Record<string, unknown> = {}) => ({
       id: `o${n}`,
       orderNumber: n,
@@ -598,7 +649,11 @@ describe('AssistantDataToolsService', () => {
       const [r] = await service.executeEach(adminUser, [
         {
           name: 'orders_search',
-          params: { orderStage: 'open', urgentOnly: true, customerSearch: 'Sardor' },
+          params: {
+            orderStage: 'open',
+            urgentOnly: true,
+            customerSearch: 'Sardor',
+          },
         },
       ]);
       expect(r.ok).toBe(true);

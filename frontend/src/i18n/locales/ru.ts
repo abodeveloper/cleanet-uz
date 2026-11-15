@@ -13550,6 +13550,8 @@ export const ru: TranslationSchema = {
       andMore: 'и ещё {{count}}',
       markUrgent: {
         title: 'Сделать заказ #{{n}} срочным',
+        clearTitle: 'Снять срочность с заказа #{{n}}',
+        clearDone: 'Заказ #{{n}} больше не срочный',
         reason: 'Причина: {{reason}}',
         done: 'Заказ #{{n}} отмечен срочным',
       },
@@ -13604,7 +13606,10 @@ export const ru: TranslationSchema = {
       },
       stopMetricWatch: {
         title: 'Остановить наблюдение ({{count}})',
-        done: 'Остановлено наблюдений: {{count}}',
+        titleAll: 'Удалить напоминания и наблюдения ({{count}})',
+        reminder: 'Напоминание: «{{text}}» — {{when}}',
+        orderWatch: 'Наблюдение за заказом #{{n}}',
+        done: 'Удалено: {{count}}',
       },
       scheduleCall: {
         title: 'Запланировать звонок клиентам: {{count}}',

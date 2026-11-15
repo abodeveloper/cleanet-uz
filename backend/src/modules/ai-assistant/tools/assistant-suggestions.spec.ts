@@ -1,4 +1,7 @@
-import { splitSuggestions } from './assistant-suggestions';
+import {
+  isSupportedSuggestion,
+  splitSuggestions,
+} from './assistant-suggestions';
 
 describe('taklif savollar', () => {
   it('belgidan keyingi qatorlar ajratiladi, javob tozalanadi', () => {
@@ -49,5 +52,19 @@ describe('belgisiz [[…]] qatorlar (DeepSeek shakli)', () => {
     const t = 'Bu [[ichida]] gap.\nOxirgi qator.';
     expect(splitSuggestions(t)).toEqual({ answer: t, suggestions: [] });
     expect(splitSuggestions('[[Savol?]]').answer).toBe('[[Savol?]]');
+  });
+});
+
+describe('qila olmaydigan amal taklifi tashlanadi', () => {
+  it('eslatmani surish, buyurtmani yopish — yo‘q; mavjud amallar qoladi', () => {
+    const { suggestions } = splitSuggestions(
+      'Javob.\n[[savollar]]\nEslatmani 30 daqiqaga sur\nBuyurtmani yop\n#9 ni shoshilinch qil\nEslatmani bekor qil',
+    );
+    expect(suggestions).toEqual([
+      '#9 ni shoshilinch qil',
+      'Eslatmani bekor qil',
+    ]);
+    expect(isSupportedSuggestion('Kassa nega manfiy?')).toBe(true);
+    expect(isSupportedSuggestion('Ertangi rejam qanday?')).toBe(true);
   });
 });

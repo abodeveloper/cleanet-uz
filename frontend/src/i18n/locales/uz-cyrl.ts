@@ -13579,6 +13579,8 @@ export const uzCyrl: TranslationSchema = {
       andMore: 'ва яна {{count}} та',
       markUrgent: {
         title: '#{{n}} буюртмани шошилинч қилиш',
+        clearTitle: '#{{n}} буюртмадан шошилинчликни олиб ташлаш',
+        clearDone: '#{{n}} энди шошилинч эмас',
         reason: 'Сабаб: {{reason}}',
         done: '#{{n}} шошилинч қилинди',
       },
@@ -13633,7 +13635,10 @@ export const uzCyrl: TranslationSchema = {
       },
       stopMetricWatch: {
         title: 'Кузатувни тўхтатиш ({{count}} та)',
-        done: '{{count}} та кузатув тўхтатилди',
+        titleAll: 'Эслатма ва кузатувларни ўчириш ({{count}} та)',
+        reminder: 'Эслатма: «{{text}}» — {{when}}',
+        orderWatch: '#{{n}} буюртма кузатуви',
+        done: '{{count}} та ўчирилди',
       },
       scheduleCall: {
         title: '{{count}} та мижозга қўнғироқ режалаштириш',

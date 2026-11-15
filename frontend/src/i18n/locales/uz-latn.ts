@@ -13614,6 +13614,8 @@ export const uzLatn = {
       andMore: 'va yana {{count}} ta',
       markUrgent: {
         title: '#{{n}} buyurtmani shoshilinch qilish',
+        clearTitle: '#{{n}} buyurtmadan shoshilinchlikni olib tashlash',
+        clearDone: '#{{n}} endi shoshilinch emas',
         reason: 'Sabab: {{reason}}',
         done: '#{{n}} shoshilinch qilindi',
       },
@@ -13668,7 +13670,10 @@ export const uzLatn = {
       },
       stopMetricWatch: {
         title: 'Kuzatuvni to‘xtatish ({{count}} ta)',
-        done: '{{count}} ta kuzatuv to‘xtatildi',
+        titleAll: 'Eslatma va kuzatuvlarni o‘chirish ({{count}} ta)',
+        reminder: 'Eslatma: «{{text}}» — {{when}}',
+        orderWatch: '#{{n}} buyurtma kuzatuvi',
+        done: '{{count}} ta o‘chirildi',
       },
       scheduleCall: {
         title: '{{count}} ta mijozga qo‘ng‘iroq rejalashtirish',

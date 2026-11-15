@@ -1,7 +1,7 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, IsNull, Repository } from 'typeorm';
+import { DataSource, In, IsNull, Repository } from 'typeorm';
 import { NotificationCategory } from '../../../common/enums';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
 import {
@@ -84,6 +84,48 @@ export class AssistantWatchService {
       }),
     );
     return { dueAt };
+  }
+
+  /** Xodimning ochiq buyurtma kuzatuvlari. */
+  async listOpen(user: AuthUser): Promise<
+    Array<{
+      id: string;
+      orderNumber: number;
+      kind: AssistantWatchKind;
+      dueAt: string;
+    }>
+  > {
+    const rows = await this.repo.find({
+      where: {
+        userId: user.userId,
+        companyId: user.companyId!,
+        resolvedAt: IsNull(),
+      },
+      relations: { order: true },
+      order: { dueAt: 'ASC' },
+      take: 20,
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      orderNumber: r.order?.orderNumber ?? 0,
+      kind: r.kind,
+      dueAt: r.dueAt.toISOString(),
+    }));
+  }
+
+  /** To'xtatish — faqat o'z ochiq kuzatuvlari. */
+  async cancel(ids: string[], user: AuthUser): Promise<number> {
+    if (ids.length === 0) return 0;
+    const res = await this.repo.update(
+      {
+        id: In(ids),
+        userId: user.userId,
+        companyId: user.companyId!,
+        resolvedAt: IsNull(),
+      },
+      { resolvedAt: new Date(), outcome: 'cancelled' },
+    );
+    return res.affected ?? 0;
   }
 
   @Cron(CronExpression.EVERY_MINUTE)
