@@ -1,3 +1,6 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import { tashkentWhen } from './assistant-actions';
 import { AssistantReminderService } from './assistant-reminder.service';
 
 describe('shaxsiy eslatma', () => {
@@ -51,5 +54,25 @@ describe('shaxsiy eslatma', () => {
       .calls[0][0] as string;
     expect(sql).toContain('sent_at IS NULL');
     expect(sql).toContain('FOR UPDATE SKIP LOCKED');
+  });
+});
+
+describe('eslatma vaqti — Toshkentda, tayyor matn', () => {
+  const now = new Date('2026-11-15T07:17:00Z'); // Toshkent 12:17
+  it('UTC emas, Toshkent soati; bugun / ertaga / sana', () => {
+    expect(tashkentWhen('2026-11-15T07:19:00Z', now)).toBe('bugun 12:19');
+    expect(tashkentWhen('2026-11-16T04:00:00Z', now)).toBe('ertaga 09:00');
+    expect(tashkentWhen('2026-11-20T10:00:00Z', now)).toBe('20-noyabr 15:00');
+    // Toshkentda yarim tundan keyin — ertangi kun (UTC hali bugun).
+    expect(tashkentWhen('2026-11-15T19:30:00Z', now)).toBe('ertaga 00:30');
+  });
+
+  it('«Bajarish» endpointi hamma xodim rolida ochiq (rol servisda)', () => {
+    const src = readFileSync(
+      join(__dirname, '..', 'ai-assistant.controller.ts'),
+      'utf8',
+    );
+    const block = src.slice(src.indexOf("@Post('actions/confirm')"));
+    expect(block.slice(0, 400)).toContain('@Roles(...ASSISTANT_ROLES)');
   });
 });

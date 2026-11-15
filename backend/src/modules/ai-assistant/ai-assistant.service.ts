@@ -700,6 +700,9 @@ ${
     berishi mumkin bo‘lgan 2–3 ta QISQA savol (har biri alohida qatorda, ≤ 60 belgi, xodim tilida,
     birinchi shaxsda: «Kim sabab?», «Ularga qo‘ng‘iroq rejala»). Faqat siz javob bera oladigan
     savollar — shu javobni davom ettiradigan. Salomlashuv yoki tushunilmagan savolda yozmang.
+    Amal taklif qilsangiz — FAQAT siz qila oladigan amallar: shoshilinch qilish, qo‘ng‘iroq rejalash,
+    buyurtma izohi, eslatma qo‘yish, xodimga xabar, buyurtma yoki ko‘rsatkich kuzatuvi va uni
+    to‘xtatish. Eslatmani surish/bekor qilish, buyurtmani yopish, pul amallari — YO‘Q, taklif qilmang.
     Shakli AYNAN shunday (savollar qavssiz, belgi bitta):
     ${SUGGESTIONS_MARKER}
     Kim sabab bo‘lyapti?

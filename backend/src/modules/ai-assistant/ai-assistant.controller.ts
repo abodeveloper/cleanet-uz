@@ -203,12 +203,10 @@ export class AiAssistantController {
    */
   @Post('actions/confirm')
   @Throttle({ default: { ttl: 60_000, limit: 20 } })
-  @Roles(
-    UserRole.COMPANY_ADMIN,
-    UserRole.MANAGER,
-    UserRole.OPERATOR,
-    UserRole.CASHIER,
-  )
+  // Hamma xodim: eslatma (`remind_me`) yuvuvchi va haydovchiga ham. Har amal
+  // turi bo'yicha rol servisda (`ASSISTANT_ACTION_ROLES`) QAYTA tekshiriladi.
+  // Ilgari bu yerda 4 rol edi — haydovchi «Bajarish» bossa 403 olardi.
+  @Roles(...ASSISTANT_ROLES)
   @ApiOperation({ summary: 'AI yordamchi taklif qilgan amalni bajarish' })
   confirmAction(
     @Body() dto: ConfirmAssistantActionDto,

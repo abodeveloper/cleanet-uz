@@ -218,6 +218,16 @@ describe('AI yordamchi amallari', () => {
     );
   });
 
+  it('eslatma: model vaqtni buzsa (minutes: 0) — xodim so‘zidagi soat olinadi', async () => {
+    respond([{ type: 'remind_me', note: 'Kassani yopish', minutes: 0 }]);
+    const [p] = await propose('Soat 18:00 da menga kassani yopishni eslat', []);
+    expect(p?.type).toBe('remind_me');
+    const due = new Date(p.type === 'remind_me' ? p.params.dueAt : '');
+    // 18:00 Toshkent = 13:00 UTC.
+    expect(due.getUTCHours()).toBe(13);
+    expect(due.getUTCMinutes()).toBe(0);
+  });
+
   it('ichki xabar: oluvchi faqat xodimlar ro‘yxatidan, matn o‘zi; tasdiqda bildirishnoma', async () => {
     respond([{ type: 'message_staff', staffId: STRANGER_ID, note: 'salom' }]);
     const r = await outcome('Umidga xabar yubor: salom', []);
@@ -622,6 +632,19 @@ describe('AI yordamchi amallari', () => {
 });
 
 describe('amal so‘rovidan modelsiz qoralama', () => {
+  it('eslatma: «ertaga» / «indinga» kuni hisobga olinadi', () => {
+    expect(
+      parseReminderRequest('ertaga soat 9:00 da kassani yopishni eslat'),
+    ).toMatchObject({ time: '09:00', dayOffset: 1, note: 'kassani yopish' });
+    expect(
+      parseReminderRequest('indinga 15:00 da Umidga qo‘ng‘iroqni eslat')
+        ?.dayOffset,
+    ).toBe(2);
+    expect(
+      parseReminderRequest('soat 18:00 da kassani yopishni eslat')?.dayOffset,
+    ).toBeUndefined();
+  });
+
   it('eslatma: nisbiy vaqt, soat, matn — vaqt so‘zlarisiz', () => {
     expect(
       parseReminderRequest(

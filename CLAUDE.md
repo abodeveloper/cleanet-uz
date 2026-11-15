@@ -637,7 +637,12 @@ Toshkentda 5 soat ortiq chiqqan. Guard: `actions/assistant-watch.spec.ts`.
 - `remind_me` (HAMMA xodim rollari — yuvuvchi va haydovchiga ham): «30
   daqiqadan keyin / soat 15:00 da eslat». Vaqt `resolveReminderTime`
   (daqiqa yoki Toshkent soati; o'tgan soat — ertaga; 1 daqiqa … 30 kun,
-  aks holda karta SABAB aytadi). Jadval `assistant_reminders`
+  aks holda karta SABAB aytadi). Vaqt xodimning O'Z so'zidan modelnikidan
+  USTUN («ertaga»/«indinga» ham — `dayOffset`): DeepSeek «soat 18:00 da» ni
+  `minutes: 0` qilib yozib, eslatma rad etilgan. Promptga vaqt UTC ISO emas,
+  tayyor Toshkent matni (`tashkentWhen` — «bugun 12:19»). «Bajarish»
+  (`actions/confirm`) HAMMA xodim roliga ochiq — amal roli servisda; ilgari 4
+  rol edi va haydovchi eslatmani tasdiqlay olmasdi. Jadval `assistant_reminders`
   (`AssistantReminderService`, migratsiya `1793320000000`), har daqiqa;
   egallash va o'qish BITTA `UPDATE … RETURNING` + `FOR UPDATE SKIP LOCKED`
   (Postgres'da TypeORM natijasi `[qatorlar, soni]` — oddiy massiv deb

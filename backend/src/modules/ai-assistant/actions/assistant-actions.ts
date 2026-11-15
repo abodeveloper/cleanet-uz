@@ -420,6 +420,36 @@ export function cleanText(v: unknown, max: number): string {
   );
 }
 
+/**
+ * Vaqt Toshkentda, tayyor matn: «bugun 12:19», «ertaga 09:00», «20-noyabr 15:00».
+ * Modelga UTC ISO berilganda u Toshkentga o'girmay ko'chirardi (5 soat farq).
+ */
+export function tashkentWhen(iso: string, now = new Date()): string {
+  const shift = (d: Date) => new Date(d.getTime() + 5 * 3_600_000);
+  const t = shift(new Date(iso));
+  const day = (d: Date) => d.toISOString().slice(0, 10);
+  const hm = t.toISOString().slice(11, 16);
+  const today = shift(now);
+  const tomorrow = new Date(today.getTime() + 86_400_000);
+  if (day(t) === day(today)) return `bugun ${hm}`;
+  if (day(t) === day(tomorrow)) return `ertaga ${hm}`;
+  const months = [
+    'yanvar',
+    'fevral',
+    'mart',
+    'aprel',
+    'may',
+    'iyun',
+    'iyul',
+    'avgust',
+    'sentabr',
+    'oktabr',
+    'noyabr',
+    'dekabr',
+  ];
+  return `${t.getUTCDate()}-${months[t.getUTCMonth()]} ${hm}`;
+}
+
 /** Prompt uchun taklif matni (o'zbekcha) — model kartani shu bilan tushuntiradi. */
 export function describeProposalUz(a: AssistantActionProposal): string {
   if (a.type === 'mark_urgent') {
@@ -437,7 +467,7 @@ export function describeProposalUz(a: AssistantActionProposal): string {
     return `#${a.params.orderNumber} buyurtma izohiga qo‘shish: «${a.params.note}»`;
   }
   if (a.type === 'remind_me') {
-    return `Xodimning o‘ziga eslatma (${a.params.dueAt}, Toshkent vaqtida ayting): «${a.params.text}»`;
+    return `Xodimning o‘ziga eslatma — ${tashkentWhen(a.params.dueAt)} (Toshkent vaqti, AYNAN shunday ayting): «${a.params.text}»`;
   }
   if (a.type === 'message_staff') {
     return `${a.params.staffName} ga ichki xabar: «${a.params.text}»`;
@@ -474,9 +504,13 @@ export function describeProposalUz(a: AssistantActionProposal): string {
 const APOS = "[‘'`’]?";
 
 /** «30 daqiqadan keyin», «2 soatdan so'ng», «soat 15:00 da», «15:30 da». */
-export function parseReminderRequest(
-  message: string,
-): { minutes?: number; time?: string; note: string } | null {
+export function parseReminderRequest(message: string): {
+  minutes?: number;
+  time?: string;
+  /** Soat aytilganda: 0 — bugun, 1 — ertaga, 2 — indinga. */
+  dayOffset?: number;
+  note: string;
+} | null {
   const text = message.trim();
   const lower = text.toLowerCase();
   if (!/eslat|yodimga sol|напомни|remind/.test(lower)) return null;
@@ -509,7 +543,7 @@ export function parseReminderRequest(
     )
     .replace(/yarim soat(dan)? keyin|через полчаса/i, ' ')
     .replace(/(soat\s*)?\b\d{1,2}(:\d{2})?\s*(da|ga)?\b/i, ' ')
-    .replace(/\b(menga|mening|bugun|ertaga)\b/gi, ' ')
+    .replace(/\b(menga|mening|bugun|ertaga|indinga)\b/gi, ' ')
     .replace(
       /(ni|ni ham)?\s*(eslat\S*|yodimga sol\S*|напомни\S*|remind me( to)?)/gi,
       ' ',
@@ -517,7 +551,14 @@ export function parseReminderRequest(
     .replace(/[,.:;!?]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  return note.length >= 3 ? { minutes, time, note } : null;
+  const dayOffset = !time
+    ? undefined
+    : /indinga|послезавтра|day after tomorrow/.test(lower)
+      ? 2
+      : /ertaga|завтра|tomorrow/.test(lower)
+        ? 1
+        : undefined;
+  return note.length >= 3 ? { minutes, time, dayOffset, note } : null;
 }
 
 /** «#12 izohiga yoz: …», «#12 ga izoh qo'sh: …». */
