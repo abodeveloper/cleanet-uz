@@ -464,3 +464,84 @@ export function describeProposalUz(a: AssistantActionProposal): string {
     ? `${base} — so‘ralgan ${p.requestedMinutes} daqiqa chegaradan tashqarida (${WATCH_MIN_MINUTES} daqiqa … ${WATCH_MAX_MINUTES / 1440} kun), shuni ayting`
     : base;
 }
+
+/**
+ * Aniq so'rovdan MODELSIZ qoralama — model yiqilsa (kvota 429) ham karta
+ * chiqsin. Ilgari faqat shoshilinch va kuzatuvda bor edi: eslatmada model
+ * yiqilganda AI «eslatma o'rnata olmayman» deb noto'g'ri javob berdi.
+ * Tushunarsiz bo'lsa `null` — model qaroriga qoladi.
+ */
+const APOS = "[‘'`’]?";
+
+/** «30 daqiqadan keyin», «2 soatdan so'ng», «soat 15:00 da», «15:30 da». */
+export function parseReminderRequest(
+  message: string,
+): { minutes?: number; time?: string; note: string } | null {
+  const text = message.trim();
+  const lower = text.toLowerCase();
+  if (!/eslat|yodimga sol|напомни|remind/.test(lower)) return null;
+  let minutes: number | undefined;
+  let time: string | undefined;
+  const rel = new RegExp(
+    `(\\d+)\\s*(daqiqa|minut|min|soat|час|мин|hour|minute)\\S*\\s*(dan|tan)?\\s*(keyin|so${APOS}ng|через|later|in)?`,
+  ).exec(lower);
+  const at =
+    /(?:soat\s*)?\b(\d{1,2}):(\d{2})\b/.exec(lower) ??
+    /soat\s*(\d{1,2})\b/.exec(lower);
+  if (rel && /(keyin|so.?ng|через|later)/.test(rel[0])) {
+    const n = Number(rel[1]);
+    minutes = /soat|час|hour/.test(rel[2]) ? n * 60 : n;
+  } else if (/yarim soat(dan)? keyin|через полчаса/.test(lower)) {
+    minutes = 30;
+  } else if (at) {
+    const h = Number(at[1]);
+    const m = at[2] ? Number(at[2]) : 0;
+    if (h > 23 || m > 59) return null;
+    time = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  } else {
+    return null;
+  }
+  // Eslatma matni — vaqt va «menga … eslat» so'zlarisiz.
+  const note = text
+    .replace(
+      /(\d+)\s*(daqiqa|minut|min|soat|час|мин|hour|minute)\S*\s*(dan|tan)?\s*(keyin|so[‘'`’]?ng|через|later)?/i,
+      ' ',
+    )
+    .replace(/yarim soat(dan)? keyin|через полчаса/i, ' ')
+    .replace(/(soat\s*)?\b\d{1,2}(:\d{2})?\s*(da|ga)?\b/i, ' ')
+    .replace(/\b(menga|mening|bugun|ertaga)\b/gi, ' ')
+    .replace(
+      /(ni|ni ham)?\s*(eslat\S*|yodimga sol\S*|напомни\S*|remind me( to)?)/gi,
+      ' ',
+    )
+    .replace(/[,.:;!?]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return note.length >= 3 ? { minutes, time, note } : null;
+}
+
+/** «#12 izohiga yoz: …», «#12 ga izoh qo'sh: …». */
+export function parseNoteRequest(
+  message: string,
+): { orderRef: string; note: string } | null {
+  const m = new RegExp(
+    `#\\s*(\\d+)\\S*\\s*(?:buyurtma\\S*\\s*)?(?:izohiga|ga izoh|izoh)\\s*(?:qo${APOS}sh\\S*|yoz\\S*)?\\s*[:,—-]?\\s*(.+)$`,
+    'is',
+  ).exec(message.trim());
+  if (!m) return null;
+  const note = m[2].replace(/^(qo[‘'`’]?sh|yoz)\S*\s*[:,—-]?\s*/i, '').trim();
+  return note.length >= 2 ? { orderRef: m[1], note } : null;
+}
+
+/** «Umid Qodirovga xabar yubor: …», «Umidga ayt: …». Ism — ro'yxatdan topiladi. */
+export function parseStaffMessage(
+  message: string,
+): { name: string; text: string } | null {
+  const m =
+    /^(.{2,60}?)\s*(?:ga|ka|qa)\s+(?:xabar\s+(?:yubor|yoz)\S*|ayt\S*|yoz\S*)\s*[:,—-]\s*(.+)$/is.exec(
+      message.trim(),
+    );
+  if (!m) return null;
+  const text = m[2].trim();
+  return text.length >= 2 ? { name: m[1].trim(), text } : null;
+}

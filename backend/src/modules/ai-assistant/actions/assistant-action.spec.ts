@@ -10,6 +10,9 @@ import { AssistantActionService } from './assistant-action.service';
 import {
   ACTION_QUESTION,
   actionsForRole,
+  parseNoteRequest,
+  parseReminderRequest,
+  parseStaffMessage,
   resolveCallTime,
   resolveReminderTime,
 } from './assistant-actions';
@@ -539,12 +542,42 @@ describe('AI yordamchi amallari', () => {
     expect(r.rejected[0]).toContain('yopilgan');
   });
 
-  it('boshqa amal so‘ralganda model yiqilsa — jim (o‘ylab topilmaydi)', async () => {
+  it('boshqa amal so‘ralganda model yiqilsa — karta o‘ylab topilmaydi, «hozir tayyorlab bo‘lmadi» aytiladi', async () => {
     llm.generateJson.mockRejectedValue(new Error('kvota'));
-    expect(await outcome('ularga qo‘ng‘iroq rejalashtir')).toEqual({
-      proposals: [],
-      rejected: [],
+    const r = await outcome('ularga qo‘ng‘iroq rejalashtir');
+    expect(r.proposals).toEqual([]);
+    // Javob modeli «qila olmayman» deb yolg'on aytmasin — sabab promptga tushadi.
+    expect(r.rejected).toEqual([
+      expect.stringContaining('hozir tayyorlab bo‘lmadi'),
+    ]);
+  });
+
+  it('model yiqilsa ham eslatma, izoh va xodimga xabar — aniq so‘rovdan karta', async () => {
+    llm.generateJson.mockRejectedValue(new Error('kvota'));
+    const [rem] = await propose(
+      "30 daqiqadan keyin menga Sardorga qo'ng'iroq qilishni eslat",
+      [],
+    );
+    expect(rem.type === 'remind_me' && rem.params.text).toBe(
+      "Sardorga qo'ng'iroq qilish",
+    );
+    const [note] = await propose('#452 izohiga yoz: eshik kodi 1234', []);
+    expect(note.type === 'add_order_note' && note.params).toMatchObject({
+      orderNumber: 452,
+      note: 'eshik kodi 1234',
     });
+    const [msg] = await propose(
+      'Umid Qodirovga xabar yubor: bugun ertaroq keling',
+      [],
+    );
+    expect(msg.type === 'message_staff' && msg.params).toMatchObject({
+      staffId: STAFF_ID,
+      text: 'bugun ertaroq keling',
+    });
+    const none = await outcome('Bobur Aliyevga xabar yubor: salom', []);
+    expect(none.rejected[0]).toContain(
+      '«Bobur Aliyev» ismli faol xodim topilmadi',
+    );
   });
 
   it('haydovchi biriktirish: nearest_free kandidatidan modelsiz karta', async () => {
@@ -585,5 +618,58 @@ describe('AI yordamchi amallari', () => {
       { driverId: DRIVER_ID },
       admin,
     );
+  });
+});
+
+describe('amal so‘rovidan modelsiz qoralama', () => {
+  it('eslatma: nisbiy vaqt, soat, matn — vaqt so‘zlarisiz', () => {
+    expect(
+      parseReminderRequest(
+        "30 daqiqadan keyin menga Sardorga qo'ng'iroq qilishni eslat",
+      ),
+    ).toEqual({
+      minutes: 30,
+      time: undefined,
+      note: "Sardorga qo'ng'iroq qilish",
+    });
+    expect(
+      parseReminderRequest('2 soatdan keyin kassani tekshirishni eslat')
+        ?.minutes,
+    ).toBe(120);
+    expect(
+      parseReminderRequest('soat 15:00 da Umidga qo‘ng‘iroq qilishni eslat'),
+    ).toMatchObject({
+      time: '15:00',
+    });
+    expect(parseReminderRequest('Menga eslat')).toBeNull();
+    expect(parseReminderRequest('Kassa qanday yopiladi?')).toBeNull();
+  });
+  it('izoh: raqam va matn', () => {
+    expect(
+      parseNoteRequest(
+        "#2 buyurtma izohiga yoz: mijoz 18:00 dan keyin uyda bo'ladi",
+      ),
+    ).toEqual({
+      orderRef: '2',
+      note: "mijoz 18:00 dan keyin uyda bo'ladi",
+    });
+    expect(parseNoteRequest('#15 ga izoh qo‘sh: eshik kodi 1234')).toEqual({
+      orderRef: '15',
+      note: 'eshik kodi 1234',
+    });
+    expect(parseNoteRequest('#15 qayerda?')).toBeNull();
+  });
+  it('xodimga xabar: ism va matn (ikki nuqtadan keyin)', () => {
+    expect(
+      parseStaffMessage('Umid Qodirovga xabar yubor: bugun ertaroq keling'),
+    ).toEqual({
+      name: 'Umid Qodirov',
+      text: 'bugun ertaroq keling',
+    });
+    expect(parseStaffMessage('Bekzodga ayt: #15 ni olib kelsin')).toEqual({
+      name: 'Bekzod',
+      text: '#15 ni olib kelsin',
+    });
+    expect(parseStaffMessage('Bekzod qayerda?')).toBeNull();
   });
 });

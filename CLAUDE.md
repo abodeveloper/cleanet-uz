@@ -624,6 +624,14 @@ Toshkentda 5 soat ortiq chiqqan. Guard: `actions/assistant-watch.spec.ts`.
 - `message_staff` (rahbar, menejer, operator, kassir): faol xodimga ichki
   xabar (`assistant_staff_message`, «Operator Ali xabar yubordi»), xodim
   faqat promptdagi ro'yxatdan (`enum`), bajarishda qayta tekshiriladi.
+Uchala amal ham aniq so'rovdan MODELSIZ quriladi (`parseReminderRequest`,
+`parseNoteRequest`, `parseStaffMessage` — ism ro'yxatdan, bittasi mos
+kelsagina): 2026-11-15 jonli sinovda amal rejasi modeli 429 berib,
+eslatmada AI «eslatma o'rnata olmayman» deb yolg'on javob bergan. Model
+yiqilib karta ham, sabab ham bo'lmasa — «Amalni hozir tayyorlab
+bo'lmadi» (javob modeli bo'shliqni yolg'on bilan to'ldirmasin). Javob
+matnini yozuvchi model yiqilsa ham karta yo'qolmaydi
+(`actionFallbackText` — shablon javob).
 Ikkala yangi xabar turi mavzu `assistant_watch` da. Guard:
 `actions/assistant-reminder.spec.ts`.
 **E bosqichi — KO'RSATKICH kuzatuvi (2026-11-14)** — «bugungi tushum 1 mln

@@ -34,7 +34,7 @@ Menyular: Dashboard, Korxonalar, Sozlamalar.
 `.trim(),
 
   company_admin: `
-Korxona administratori (rahbar):
+Korxona rahbari:
 - To‘liq menyu: buyurtmalar, mijozlar, operatsiya, moliya, hisobotlar, xodimlar, xizmatlar, audit.
 - Buyurtma yaratish/tahrirlash, yopish, o‘chirish (policy bo‘yicha).
 - Xodimlarni boshqarish, ish haqi rejalari, ombor/qabul/logistika.

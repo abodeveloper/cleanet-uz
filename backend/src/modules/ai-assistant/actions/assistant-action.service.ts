@@ -37,6 +37,9 @@ import {
   URGENT_INTENT,
   WATCH_INTENT,
   clampWatchMinutes,
+  parseNoteRequest,
+  parseReminderRequest,
+  parseStaffMessage,
   parseWatchRequest,
   SCHEDULE_CALL_MAX,
   type AddOrderNoteParams,
@@ -206,6 +209,7 @@ export class AssistantActionService {
       allowed.includes('message_staff') ? user.userId : null,
     );
     let drafts: RawActionDraft[] = [];
+    let modelFailed = false;
     try {
       const result = await this.llm.generateJson({
         llm: input.llm,
@@ -256,6 +260,7 @@ ${message.trim()}
         : [];
     } catch (err) {
       // Model yiqilsa (kvota, timeout) ham aniq so‘rov pastda bajariladi.
+      modelFailed = true;
       this.logger.warn(
         `Amal rejasi xato: ${err instanceof Error ? err.message : err}`,
       );
@@ -335,11 +340,57 @@ ${message.trim()}
       );
     }
 
-    const out: ProposeOutcome = { proposals: [], rejected: [] };
+    // Eslatma, izoh, xodimga xabar — aniq so'rovdan modelsiz (model
+    // yiqilganda AI «qila olmayman» deb noto'g'ri javob bermasin).
+    const has = (t: AssistantActionType) => drafts.some((d) => d.type === t);
+    const extra: string[] = [];
+    if (allowed.includes('remind_me') && !has('remind_me')) {
+      const r = parseReminderRequest(message);
+      if (r) {
+        drafts.push({
+          type: 'remind_me',
+          note: r.note,
+          ...(r.minutes != null ? { minutes: r.minutes } : { time: r.time }),
+          ...(ref && /^\d+$/.test(ref) ? { orderRef: ref } : {}),
+        });
+      }
+    }
+    if (allowed.includes('add_order_note') && !has('add_order_note')) {
+      const n = parseNoteRequest(message);
+      if (n)
+        drafts.push({
+          type: 'add_order_note',
+          orderRef: n.orderRef,
+          note: n.note,
+        });
+    }
+    if (allowed.includes('message_staff') && !has('message_staff')) {
+      const m = parseStaffMessage(message);
+      if (m) {
+        const staffId = this.pickStaffId(m.name, candidates.staff);
+        if (staffId) {
+          drafts.push({ type: 'message_staff', staffId, note: m.text });
+        } else {
+          extra.push(`«${m.name}» ismli faol xodim topilmadi`);
+        }
+      }
+    }
+
+    const out: ProposeOutcome = { proposals: [], rejected: [...extra] };
     for (const draft of drafts.slice(0, 3)) {
       const r = await this.validate(draft, allowed, candidates, message, user);
       if (typeof r === 'string') out.rejected.push(r);
       else if (r) out.proposals.push(r);
+    }
+    if (
+      modelFailed &&
+      out.proposals.length === 0 &&
+      out.rejected.length === 0
+    ) {
+      // Javob modeli bunisiz «qila olmayman» deb yolg'on aytardi.
+      out.rejected.push(
+        'Amalni hozir tayyorlab bo‘lmadi — AI xizmati band. Birozdan keyin qayta urinib ko‘ring',
+      );
     }
     return out;
   }
@@ -422,6 +473,24 @@ ${message.trim()}
       out.push(type);
     }
     return out;
+  }
+
+  /** Ism bo'yicha xodim — barcha so'zlari ro'yxatdagi nomda bo'lsa (bitta bo'lsa). */
+  private pickStaffId(
+    name: string,
+    staff: Array<{ id: string; name: string }>,
+  ): string | null {
+    const words = name
+      .toLowerCase()
+      .replace(/[‘'`’]/g, '')
+      .split(/\s+/)
+      .filter((w) => w.length >= 3);
+    if (words.length === 0) return null;
+    const hits = staff.filter((s) => {
+      const full = s.name.toLowerCase().replace(/[‘'`’]/g, '');
+      return words.every((w) => full.includes(w));
+    });
+    return hits.length === 1 ? hits[0].id : null;
   }
 
   /** «Menejer huquqlari»: ekrandagi `@ManagerGate` bilan bir xil to'siq. */

@@ -553,14 +553,32 @@ export class AiAssistantService {
     });
 
     progress({ stage: 'writing', analysis: isAnalysis });
-    const result = await this.llm.generateText({
-      llm: config,
-      systemInstruction,
-      userText,
-      history: ctx.history,
-      maxOutputTokens: isAnalysis ? 4096 : undefined,
-      stream: ctx.answerStream,
-    });
+    let result: Awaited<ReturnType<LlmClient['generateText']>>;
+    try {
+      result = await this.llm.generateText({
+        llm: config,
+        systemInstruction,
+        userText,
+        history: ctx.history,
+        maxOutputTokens: isAnalysis ? 4096 : undefined,
+        stream: ctx.answerStream,
+      });
+    } catch (err) {
+      // Karta modelsiz tayyor bo'lgan (yoki aniq sabab bor), faqat javob
+      // matnini yozuvchi model yiqildi (kvota) — karta yo'qolmasin.
+      const fallback = actionFallbackText(proposed);
+      if (!wantsAction || !fallback) throw err;
+      this.logger.warn(
+        `Amal javobi shablon bilan (model yiqildi): ${err instanceof Error ? err.message.slice(0, 120) : err}`,
+      );
+      result = {
+        text: fallback,
+        model: 'template',
+        provider: config.provider,
+        tried: [],
+        usage: null,
+      };
+    }
     return {
       text: result.text,
       model: result.model,
@@ -975,4 +993,19 @@ ${dto.message.trim()}
     }
     return 'Javobni o‘zbek tilida, lotin yozuvida yozing.';
   }
+}
+
+/**
+ * Javob modeli yiqilganda amal savoliga shablon javob: karta tayyor bo'lsa —
+ * «tasdiqlang», karta chiqmagan bo'lsa — sababi. Ikkalasi ham yo'q — `null`
+ * (oddiy xato).
+ */
+export function actionFallbackText(proposed: ProposeOutcome): string | null {
+  if (proposed.proposals.length > 0) {
+    return 'Tasdiqlash kartasi tayyor — tekshirib, «Bajarish» tugmasini bosing.';
+  }
+  if (proposed.rejected.length > 0) {
+    return `Amalni tayyorlab bo‘lmadi: ${proposed.rejected.join('; ')}.`;
+  }
+  return null;
 }
