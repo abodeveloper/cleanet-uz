@@ -557,7 +557,7 @@ function GroupRow({
   const detail =
     entry.type === "queueOverdue"
       ? t(`${D}.attention.queueOverdueHint`)
-      : entry.orderNumbers.map((n) => `#${n}`).join(", ");
+      : entry.orderNumbers.map((n) => `№ ${n}`).join(", ");
   return (
     <AttentionTile
       icon={entry.type === "queueOverdue" ? Inbox : Clock3}
@@ -924,7 +924,7 @@ function QueueCard({
                           to={`/orders/${o.id}`}
                           className="block truncate text-sm font-semibold hover:underline"
                         >
-                          #{o.orderNumber} · {o.customerName}
+                          № {o.orderNumber} · {o.customerName}
                         </Link>
                         <div className="mt-1">
                           <PhaseBadge phase={o.phase} />

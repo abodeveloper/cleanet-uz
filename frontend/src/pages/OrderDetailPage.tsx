@@ -1008,7 +1008,7 @@ export function OrderDetailPage() {
               <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
                 {t("orderDetail.titleWord")}{" "}
                 <span className="font-mono tabular-nums text-primary">
-                  #{order.orderNumber}
+                  № {order.orderNumber}
                 </span>
               </h1>
               <OrderStatusBadge

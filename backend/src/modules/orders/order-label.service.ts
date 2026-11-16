@@ -420,7 +420,7 @@ export class OrderLabelService {
         select: ['id', 'orderNumber'],
       });
       throw new BadRequestException(
-        `Bu buyum boshqa buyurtmadan: #${other?.orderNumber ?? '—'}`,
+        `Bu buyum boshqa buyurtmadan: № ${other?.orderNumber ?? '—'}`,
       );
     }
     const problem = labelScanProblem(item.itemStatus);

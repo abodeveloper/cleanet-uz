@@ -781,7 +781,7 @@ export class AssistantDataToolsService {
           nearest = await this.driverTracking.nearestFree(order.id);
         } catch {
           return {
-            summary: `#${order.orderNumber} olib kelish navbatida emas yoki mijoz manzili yo‘q — eng yaqin haydovchini hisoblab bo‘lmadi.`,
+            summary: `№ ${order.orderNumber} olib kelish navbatida emas yoki mijoz manzili yo‘q — eng yaqin haydovchini hisoblab bo‘lmadi.`,
             links: [orderNavLink(order.id, order.orderNumber)],
           };
         }
@@ -961,7 +961,7 @@ export class AssistantDataToolsService {
       this.metricWatches.listOpen(user),
     ]);
     if (rem.length + watches.length + metrics.length === 0) {
-      return 'Ochiq eslatma ham, kuzatuv ham yo‘q. Ular AI chatida qo‘yiladi («30 daqiqadan keyin … eslat», «#12 holati o‘zgarsa xabar ber»).';
+      return 'Ochiq eslatma ham, kuzatuv ham yo‘q. Ular AI chatida qo‘yiladi («30 daqiqadan keyin … eslat», «№ 12 holati o‘zgarsa xabar ber»).';
     }
     const lines = ['Ochiq eslatma va kuzatuvlar (faqat shu xodimniki):'];
     for (const r of rem) {
@@ -970,8 +970,8 @@ export class AssistantDataToolsService {
     for (const w of watches) {
       lines.push(
         w.kind === 'changes'
-          ? `- #${w.orderNumber} holati o‘zgarsa xabar (${tashkentWhen(w.dueAt)} gacha)`
-          : `- #${w.orderNumber} ${tashkentWhen(w.dueAt)} da hamon shu holatda bo‘lsa xabar`,
+          ? `- № ${w.orderNumber} holati o‘zgarsa xabar (${tashkentWhen(w.dueAt)} gacha)`
+          : `- № ${w.orderNumber} ${tashkentWhen(w.dueAt)} da hamon shu holatda bo‘lsa xabar`,
       );
     }
     for (const m of metrics) {
@@ -1139,7 +1139,7 @@ export class AssistantDataToolsService {
     o: Awaited<ReturnType<OrderQueryService['findAssistantSummary']>>,
   ) {
     const lines = [
-      `Buyurtma #${o.orderNumber}:`,
+      `Buyurtma № ${o.orderNumber}:`,
       `- Holat: ${o.status}`,
       // Joyida yuvishda tur yo'q — «turi: null» deb yozsak model uni
       // haqiqiy qiymatdek o'qib, javobda takrorlab yuborardi.
@@ -1300,7 +1300,7 @@ export class AssistantDataToolsService {
     ].filter(Boolean);
     for (const r of rows.slice(0, 6)) {
       lines.push(
-        `- #${r.orderNumber} ${this.safeText(r.customerName)}: ${r.amount} (${r.paymentMethod}, ${r.status})`,
+        `- № ${r.orderNumber} ${this.safeText(r.customerName)}: ${r.amount} (${r.paymentMethod}, ${r.status})`,
       );
     }
     return lines.join('\n');
@@ -1774,7 +1774,7 @@ export class AssistantDataToolsService {
     nearest: Awaited<ReturnType<DriverTrackingService['nearestFree']>>,
   ): string {
     if (nearest.drivers.length === 0) {
-      return `#${orderNumber}: bo‘sh haydovchi (joyi ma’lum) topilmadi — hammasi yo‘lda yoki GPS yo‘q.`;
+      return `№ ${orderNumber}: bo‘sh haydovchi (joyi ma’lum) topilmadi — hammasi yo‘lda yoki GPS yo‘q.`;
     }
     const lines = nearest.drivers.map((d, i) => {
       const v = d.vehicle
@@ -1782,7 +1782,7 @@ export class AssistantDataToolsService {
         : 'mashinasiz';
       return `- ${i + 1}. ${this.safeText(d.fullName, 28)}: ~${d.eta.minutes} daq / ${d.eta.km} km; ${v}`;
     });
-    return [`#${orderNumber} — eng yaqin bo‘sh haydovchilar:`, ...lines].join(
+    return [`№ ${orderNumber} — eng yaqin bo‘sh haydovchilar:`, ...lines].join(
       '\n',
     );
   }
@@ -1871,7 +1871,7 @@ export class AssistantDataToolsService {
     }
     const rows = [...byItem.values()].slice(0, 10);
     const lines = rows.map(
-      (c) => `- #${c.orderNumber ?? '?'} · ${this.safeText(c.serviceName, 32)}`,
+      (c) => `- № ${c.orderNumber ?? '?'} · ${this.safeText(c.serviceName, 32)}`,
     );
     return [
       `Ochiq qayta yuvish: ${byItem.size} ta buyum (sex doskasidan).`,

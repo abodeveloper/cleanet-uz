@@ -2833,7 +2833,7 @@ export class OrderQueryService {
   async findAssistantSummary(ref: string, user: AuthUser) {
     void user;
     const companyId = this.tenantService.requireCompanyId();
-    const normalized = ref.trim().replace(/^#/, '');
+    const normalized = ref.trim().replace(/^[#№]\s*/, '');
 
     const relations = [
       'customer',

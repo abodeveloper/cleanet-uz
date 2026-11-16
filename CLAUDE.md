@@ -27,6 +27,13 @@ brend bilan bir xil. Docker compose loyiha nomi ham `cleanet` (volume:
 - **DB mantiqi:** Multi-tenant (Shared DB / Shared Schema, `company_id` bilan ajratiladi)
 
 ## Umumiy qoidalar
+- **Buyurtma raqami — «№ 12», «#12» EMAS** (foydalanuvchi bilan kelishilgan,
+  2026-11-16): hamma tilda, hamma ekranda, Telegram/push va AI javobida.
+  Belgidan keyin UZILMAYDIGAN bo'shliq (`№\u00a0${n}`) — «№» qator oxirida
+  raqamdan ajralmasin. «№: 12» emas. Kirishda ikkalasi ham tushuniladi
+  (`extractOrderRef`, qidiruv — `[#№]`). AI «#12» yozsa server «№ 12» ga
+  keltiradi (`orderNoSign`). Guard: `common/utils/order-no-sign.spec.ts`
+  (backend va frontend manbasini o'qiydi; `url(#id)`, `&#…;` mustasno).
 - Clean Code + SOLID. Interfeys va foydalanuvchiga ko'rinadigan matnlar **doim o'zbekcha**.
 - Mavjud komponentlarni (Card/MetricCard/Table) qayta ishlat — yangi variant yaratma.
 - **Izoh / ogohlantirish — FAQAT `InfoCallout`** (`components/common`,

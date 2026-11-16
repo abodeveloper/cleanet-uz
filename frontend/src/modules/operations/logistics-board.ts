@@ -211,7 +211,7 @@ export function attentionText(
       return {
         title: t(`${A}.title`, params),
         detail: t(`${A}.detail`, {
-          orders: (item.orderNumbers ?? []).map((n) => `#${n}`).join(', '),
+          orders: (item.orderNumbers ?? []).map((n) => `№ ${n}`).join(', '),
         }),
       };
     case 'signal_lost':
@@ -221,7 +221,7 @@ export function attentionText(
         title: t(`${A}.title`, { driver: item.driverName ?? '', count: item.orderNumbers?.length ?? 0 }),
         detail: t(`${A}.detail`, {
           idle: (item.idleDrivers ?? []).join(', '),
-          orders: (item.orderNumbers ?? []).map((n) => `#${n}`).join(', '),
+          orders: (item.orderNumbers ?? []).map((n) => `№ ${n}`).join(', '),
         }),
       };
     case 'pause_overrun':

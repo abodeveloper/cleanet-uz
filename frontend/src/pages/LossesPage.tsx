@@ -469,7 +469,7 @@ export function LossesPage() {
                             to={`/orders/${row.orderId}`}
                             className="font-medium tabular-nums text-primary hover:underline"
                           >
-                            #{row.orderNumber}
+                            № {row.orderNumber}
                           </Link>
                         </TableCell>
                         <TableCell className="hidden md:table-cell">

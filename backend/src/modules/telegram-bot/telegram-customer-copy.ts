@@ -545,7 +545,7 @@ export const CUSTOMER_COPY = {
 
   orderNotFound: (num: number) =>
     [
-      head(L(`#${num} buyurtma topilmadi`, `Заказ #${num} не найден`)),
+      head(L(`№ ${num} buyurtma topilmadi`, `Заказ № ${num} не найден`)),
       L(
         'Raqamni tekshiring yoki «Buyurtmalarim» ni oching.',
         'Проверьте номер или откройте «Мои заказы».',
@@ -1137,7 +1137,7 @@ export const CUSTOMER_COPY = {
       ),
       '',
       card([
-        fact(L('Buyurtma', 'Заказ'), `#${opts.orderNumber}`),
+        fact(L('Buyurtma', 'Заказ'), `№ ${opts.orderNumber}`),
         fact(L('Summa', 'Сумма'), opts.amount),
         opts.from ? fact(L('So‘radi', 'Запросил'), opts.from) : '',
       ]),

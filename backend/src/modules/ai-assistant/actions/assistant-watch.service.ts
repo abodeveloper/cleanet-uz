@@ -197,7 +197,7 @@ export class AssistantWatchService {
             recipientId: row.user_id,
             category: NotificationCategory.ORDER,
             type: 'assistant_watch',
-            title: `Buyurtma #${n} hali ham: ${from}`,
+            title: `Buyurtma № ${n} hali ham: ${from}`,
             body: [
               `${hoursOrMinutes(minutes)} o‘tdi, holati o‘zgarmadi`,
               customer ? `Mijoz: ${customer}` : null,
@@ -219,7 +219,7 @@ export class AssistantWatchService {
             recipientId: row.user_id,
             category: NotificationCategory.ORDER,
             type: 'assistant_watch',
-            title: `Buyurtma #${n}: ${cap(to)}`,
+            title: `Buyurtma № ${n}: ${cap(to)}`,
             body: [
               `Avvalgi holati: ${from}`,
               customer ? `Mijoz: ${customer}` : null,

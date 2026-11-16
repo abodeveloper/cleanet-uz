@@ -185,7 +185,7 @@ export function formatCustomerAccount(input: {
               : o.remaining > 0.5
                 ? `${esc(L('to‘lanadi', 'к оплате'))}: <b>${esc(formatSom(o.remaining))}</b>`
                 : esc(L('to‘langan', 'оплачено'));
-          return `#${o.orderNumber} · ${esc(o.statusTitle)} — ${money}`;
+          return `№ ${o.orderNumber} · ${esc(o.statusTitle)} — ${money}`;
         }),
       ),
     );

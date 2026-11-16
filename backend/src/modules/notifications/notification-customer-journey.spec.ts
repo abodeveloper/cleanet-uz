@@ -85,13 +85,13 @@ describe('Mijozga «buyurtma tayyor»', () => {
     expect(msg).toBeDefined();
     expect(msg.channel).toBe(NotificationChannel.TELEGRAM);
     expect(msg.topic).toBe('customer_ready');
-    expect(msg.text).toContain('#7 buyurtmangiz tayyor');
+    expect(msg.text).toContain('№\u00a07 buyurtmangiz tayyor');
     // Tirik buyumlar soni va to'lanadigan qoldiq (150 000 − 50 000).
     expect(msg.text).toContain('Buyumlar soni: <b>2 ta</b>');
     expect(msg.text).toContain('100 000');
     // Vaqt kelishilmagan — keyingi qadam aytiladi.
     expect(msg.text).toContain('bog‘lanamiz');
-    expect(String(msg.meta?.textRu)).toContain('Заказ #7 готов');
+    expect(String(msg.meta?.textRu)).toContain('Заказ №\u00a07 готов');
   });
 
   it('o‘zi olib ketadigan mijozga «olib ketishingiz mumkin»', async () => {
@@ -141,7 +141,7 @@ describe('Mijozga «buyurtma tayyor»', () => {
     );
     const [msg] = r.outbound;
     expect(msg.channel).toBe(NotificationChannel.SMS);
-    expect(msg.text).toMatch(/^\[Toza Gilam\] #7 buyurtmangiz tayyor\./);
+    expect(msg.text).toMatch(/^\[Toza Gilam\] №\u00a07 buyurtmangiz tayyor\./);
     expect(msg.text).not.toMatch(/\.\./);
   });
 });

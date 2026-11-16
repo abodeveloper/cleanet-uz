@@ -386,7 +386,7 @@ export const COPY = {
     [
       ...brandHeader(),
       '',
-      title('📦', `Buyurtma #${orderNumber}`),
+      title('📦', `Buyurtma № ${orderNumber}`),
       '',
       iconLine('📊', 'Holat', status),
       iconLine('👤', 'Mijoz', customerName),
@@ -399,7 +399,7 @@ export const COPY = {
     [
       title('🔍', 'Topilmadi'),
       '',
-      `<b>#${num}</b> buyurtma shu korxonada yo‘q.`,
+      `<b>№ ${num}</b> buyurtma shu korxonada yo‘q.`,
       muted('Raqamni tekshirib, qayta urinib ko‘ring.'),
     ].join('\n'),
 

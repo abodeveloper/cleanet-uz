@@ -244,7 +244,7 @@ QOIDALAR:
 `.trim(),
         userText: `
 Mumkin bo‘lgan amallar: ${allowed.join(', ')}
-Buyurtmalar: ${candidates.orders.map((o) => `#${o.orderNumber}`).join(', ') || '—'}
+Buyurtmalar: ${candidates.orders.map((o) => `№ ${o.orderNumber}`).join(', ') || '—'}
 Mijozlar:
 ${candidates.customers.map((c) => `- ${c.id}: ${c.name}`).join('\n') || '—'}
 Haydovchilar:
@@ -280,7 +280,7 @@ ${message.trim()}
       );
     }
 
-    // «#9 ni shoshilinchdan olib tashla» — ekrandagi o'sha tugma (setUrgent
+    // «№ 9 ni shoshilinchdan olib tashla» — ekrandagi o'sha tugma (setUrgent
     // false). Ilgari bu amal yo'q edi va AI «huquq mos kelmadi» deb yolg'on
     // sabab aytardi.
     if (URGENT_CLEAR_INTENT.test(message.toLowerCase())) {
@@ -290,7 +290,7 @@ ${message.trim()}
       }
       if (!clearRef || !/^\d+$/.test(clearRef)) {
         return none(
-          'Buyurtma raqami aytilmagan (masalan «#9 ni shoshilinchdan olib tashla»)',
+          'Buyurtma raqami aytilmagan (masalan «№ 9 ni shoshilinchdan olib tashla»)',
         );
       }
       drafts = [
@@ -298,7 +298,7 @@ ${message.trim()}
         ...drafts.filter((d) => d.type !== 'mark_urgent'),
       ];
     }
-    // «#151 ni shoshilinch qil» — raqam va niyat aniq, model kerak emas.
+    // «№ 151 ni shoshilinch qil» — raqam va niyat aniq, model kerak emas.
     // Model ishlamasa yoki shu buyurtmani tashlab ketsa ham karta chiqadi.
     const ref = extractOrderRef(message);
     if (
@@ -311,10 +311,10 @@ ${message.trim()}
     }
     if (urgentAsked && !ref && !drafts.some((d) => d.type === 'mark_urgent')) {
       return none(
-        'Buyurtma raqami aytilmagan (masalan «#151 ni shoshilinch qil»)',
+        'Buyurtma raqami aytilmagan (masalan «№ 151 ni shoshilinch qil»)',
       );
     }
-    // «#151 30 daqiqa tursa xabar ber» — kuzatuv ham aniq so'rovdan modelsiz.
+    // «№ 151 30 daqiqa tursa xabar ber» — kuzatuv ham aniq so'rovdan modelsiz.
     // Tur va muddat har doim xodimning O'Z so'zidan (model «yarim soat» ni
     // noto'g'ri o'qishi mumkin, regex esa tekshirilgan).
     const watchAsked =
@@ -338,11 +338,11 @@ ${message.trim()}
       !drafts.some((d) => d.type === 'watch_order')
     ) {
       return none(
-        'Qaysi buyurtmani kuzatish kerakligi aytilmagan (masalan «#151 30 daqiqa tursa xabar ber»)',
+        'Qaysi buyurtmani kuzatish kerakligi aytilmagan (masalan «№ 151 30 daqiqa tursa xabar ber»)',
       );
     }
 
-    // «#452 ga eng yaqinini biriktir» — haydovchi nearest_free natijasidan.
+    // «№ 452 ga eng yaqinini biriktir» — haydovchi nearest_free natijasidan.
     const assignAsked =
       ASSIGN_DRIVER_INTENT.test(message) && allowed.includes('assign_driver');
     if (
@@ -368,7 +368,7 @@ ${message.trim()}
       !drafts.some((d) => d.type === 'assign_driver')
     ) {
       return none(
-        'Qaysi buyurtmaga haydovchi biriktirish aytilmagan (masalan «#452 ga eng yaqinini biriktir»)',
+        'Qaysi buyurtmaga haydovchi biriktirish aytilmagan (masalan «№ 452 ga eng yaqinini biriktir»)',
       );
     }
 
@@ -541,7 +541,7 @@ ${message.trim()}
         proposals: [],
         rejected: [
           orderNum
-            ? `#${orderNum} bo‘yicha ochiq kuzatuvingiz yo‘q`
+            ? `№ ${orderNum} bo‘yicha ochiq kuzatuvingiz yo‘q`
             : !anyOpen
               ? 'Sizda ochiq eslatma ham, kuzatuv ham yo‘q'
               : saysReminder && !saysWatch
@@ -770,17 +770,17 @@ ${message.trim()}
     if (!type) return null;
 
     if (type === 'mark_urgent') {
-      const num = Number(cleanText(d.orderRef, 20).replace(/^#/, ''));
+      const num = Number(cleanText(d.orderRef, 20).replace(/^[#№]\s*/, ''));
       const ref = c.orders.find((o) => o.orderNumber === num);
-      if (!ref) return `#${num || '?'} buyurtma topilmadi`;
+      if (!ref) return `№ ${num || '?'} buyurtma topilmadi`;
       const order = await this.orderRepo.findOne({
         where: { id: ref.id, companyId: user.companyId! },
         select: ['id', 'orderNumber', 'status', 'fulfillmentMode', 'isUrgent'],
       });
       // `setUrgent` rad etadigan holatni taklif qilmaymiz — karta bosilib xato chiqmasin.
-      if (!order) return `#${num} buyurtma topilmadi`;
+      if (!order) return `№ ${num} buyurtma topilmadi`;
       if (d.clear === true) {
-        if (!order.isUrgent) return `#${num} shoshilinch emas`;
+        if (!order.isUrgent) return `№ ${num} shoshilinch emas`;
         return this.sign(user, 'mark_urgent', {
           orderId: order.id,
           orderNumber: order.orderNumber,
@@ -788,15 +788,15 @@ ${message.trim()}
           clear: true,
         });
       }
-      if (order.isUrgent) return `#${num} allaqachon shoshilinch`;
+      if (order.isUrgent) return `№ ${num} allaqachon shoshilinch`;
       if (order.fulfillmentMode === OrderFulfillmentMode.ON_SITE) {
-        return `#${num} — joyida yuvish, unda shoshilinch yo‘q (tashrif vaqtini oldinga suring)`;
+        return `№ ${num} — joyida yuvish, unda shoshilinch yo‘q (tashrif vaqtini oldinga suring)`;
       }
       if (
         order.status === OrderLifecycleStatus.COMPLETED ||
         order.status === OrderLifecycleStatus.CANCELLED
       ) {
-        return `#${num} yopilgan yoki bekor qilingan`;
+        return `№ ${num} yopilgan yoki bekor qilingan`;
       }
       // Sabab — nizoda dalil; model bermasa xodimning o‘z so‘zi.
       const reason = cleanText(d.reason, 300) || cleanText(message, 300);
@@ -810,19 +810,19 @@ ${message.trim()}
     if (type === 'watch_order') {
       const limit = alertsLimitReason(await this.alerts.countOpen(user));
       if (limit) return limit;
-      const num = Number(cleanText(d.orderRef, 20).replace(/^#/, ''));
+      const num = Number(cleanText(d.orderRef, 20).replace(/^[#№]\s*/, ''));
       const ref = c.orders.find((o) => o.orderNumber === num);
-      if (!ref) return `#${num || '?'} buyurtma topilmadi`;
+      if (!ref) return `№ ${num || '?'} buyurtma topilmadi`;
       const order = await this.orderRepo.findOne({
         where: { id: ref.id, companyId: user.companyId! },
         select: ['id', 'orderNumber', 'status'],
       });
-      if (!order) return `#${num} buyurtma topilmadi`;
+      if (!order) return `№ ${num} buyurtma topilmadi`;
       if (
         order.status === OrderLifecycleStatus.COMPLETED ||
         order.status === OrderLifecycleStatus.CANCELLED
       ) {
-        return `#${num} yopilgan yoki bekor qilingan — kuzatadigan narsa yo‘q`;
+        return `№ ${num} yopilgan yoki bekor qilingan — kuzatadigan narsa yo‘q`;
       }
       const kind = d.watchKind === 'changes' ? 'changes' : 'stays';
       const { minutes, requested } = clampWatchMinutes(
@@ -842,9 +842,9 @@ ${message.trim()}
     }
 
     if (type === 'assign_driver') {
-      const num = Number(cleanText(d.orderRef, 20).replace(/^#/, ''));
+      const num = Number(cleanText(d.orderRef, 20).replace(/^[#№]\s*/, ''));
       const ref = c.orders.find((o) => o.orderNumber === num);
-      if (!ref) return `#${num || '?'} buyurtma topilmadi`;
+      if (!ref) return `№ ${num || '?'} buyurtma topilmadi`;
       const driverId = cleanText(d.driverId, 40);
       const driver = c.drivers.find((x) => x.id === driverId);
       if (!driver) {
@@ -854,18 +854,18 @@ ${message.trim()}
         where: { id: ref.id, companyId: user.companyId! },
         select: ['id', 'orderNumber', 'status', 'fulfillmentMode', 'driverId'],
       });
-      if (!order) return `#${num} buyurtma topilmadi`;
+      if (!order) return `№ ${num} buyurtma topilmadi`;
       if (order.fulfillmentMode === OrderFulfillmentMode.ON_SITE) {
-        return `#${num} — joyida yuvish, unda olib kelish haydovchisi yo‘q`;
+        return `№ ${num} — joyida yuvish, unda olib kelish haydovchisi yo‘q`;
       }
       if (
         order.status === OrderLifecycleStatus.COMPLETED ||
         order.status === OrderLifecycleStatus.CANCELLED
       ) {
-        return `#${num} yopilgan yoki bekor qilingan`;
+        return `№ ${num} yopilgan yoki bekor qilingan`;
       }
       if (order.driverId === driver.id) {
-        return `#${num} allaqachon ${driver.name} ga biriktirilgan`;
+        return `№ ${num} allaqachon ${driver.name} ga biriktirilgan`;
       }
       return this.sign(user, 'assign_driver', {
         orderId: order.id,
@@ -876,22 +876,22 @@ ${message.trim()}
     }
 
     if (type === 'add_order_note') {
-      const num = Number(cleanText(d.orderRef, 20).replace(/^#/, ''));
+      const num = Number(cleanText(d.orderRef, 20).replace(/^[#№]\s*/, ''));
       const ref = c.orders.find((o) => o.orderNumber === num);
-      if (!ref) return `#${num || '?'} buyurtma topilmadi`;
+      if (!ref) return `№ ${num || '?'} buyurtma topilmadi`;
       const note = cleanText(d.note, 300);
       if (!note)
-        return 'Izoh matni aytilmagan (masalan «#151 izohiga: mijoz 18:00 dan keyin uyda»)';
+        return 'Izoh matni aytilmagan (masalan «№ 151 izohiga: mijoz 18:00 dan keyin uyda»)';
       const order = await this.orderRepo.findOne({
         where: { id: ref.id, companyId: user.companyId! },
         select: ['id', 'orderNumber', 'status'],
       });
-      if (!order) return `#${num} buyurtma topilmadi`;
+      if (!order) return `№ ${num} buyurtma topilmadi`;
       if (
         order.status === OrderLifecycleStatus.COMPLETED ||
         order.status === OrderLifecycleStatus.CANCELLED
       ) {
-        return `#${num} yopilgan yoki bekor qilingan — izoh qo‘shilmaydi`;
+        return `№ ${num} yopilgan yoki bekor qilingan — izoh qo‘shilmaydi`;
       }
       return this.sign(user, 'add_order_note', {
         orderId: order.id,
@@ -920,7 +920,7 @@ ${message.trim()}
       if (same) {
         return `Bu eslatma allaqachon qo‘yilgan — ${tashkentWhen(same.dueAt)} («Eslatmalar» ro‘yxatida)`;
       }
-      const num = Number(cleanText(d.orderRef, 20).replace(/^#/, ''));
+      const num = Number(cleanText(d.orderRef, 20).replace(/^[#№]\s*/, ''));
       const ref = num ? c.orders.find((o) => o.orderNumber === num) : undefined;
       return this.sign(user, 'remind_me', {
         text,
@@ -935,7 +935,7 @@ ${message.trim()}
         return 'Kimga yozish kerakligi aniqlanmadi — xodim ismini ayting';
       const text = cleanText(d.note, 500);
       if (!text) return 'Xabar matni aytilmagan';
-      const num = Number(cleanText(d.orderRef, 20).replace(/^#/, ''));
+      const num = Number(cleanText(d.orderRef, 20).replace(/^[#№]\s*/, ''));
       const ref = num ? c.orders.find((o) => o.orderNumber === num) : undefined;
       return this.sign(user, 'message_staff', {
         staffId: staff.id,
@@ -1130,7 +1130,7 @@ ${message.trim()}
             category: NotificationCategory.SYSTEM,
             type: 'assistant_staff_message',
             title: `${ROLE_LABELS[actorRole] ?? actorRole} ${actorName} xabar yubordi`,
-            body: n ? `${params.text} · Buyurtma #${n}` : params.text,
+            body: n ? `${params.text} · Buyurtma № ${n}` : params.text,
             data: {
               msg: 'assistant_staff_message',
               text: params.text,

@@ -57,7 +57,7 @@ export function TransferOrderDialog({
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
-            {t("dispatch.transfer.title")} — #{orderNumber}
+            {t("dispatch.transfer.title")} — № {orderNumber}
           </DialogTitle>
           <DialogDescription>{t("dispatch.transfer.hint")}</DialogDescription>
         </DialogHeader>

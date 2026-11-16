@@ -153,7 +153,7 @@ export class NotificationRouterService {
           this.addAll(result, washers, {
             category: NotificationCategory.TASK,
             type: event.activityType,
-            title: `Yangi joyida yuvish — #${n}`,
+            title: `Yangi joyida yuvish — № ${n}`,
             body: facts(
               customerLine,
               `Yaratgan: ${who}`,
@@ -173,10 +173,10 @@ export class NotificationRouterService {
             category: NotificationCategory.TASK,
             type: 'customer_dropoff_waiting',
             title: urgent
-              ? `Shoshilinch: mijoz olib keladi — #${n}`
+              ? `Shoshilinch: mijoz olib keladi — № ${n}`
               : express
-                ? `⚡ Tezkor: mijoz olib keladi — #${n}`
-                : `Mijoz o‘zi olib keladi — #${n}`,
+                ? `⚡ Tezkor: mijoz olib keladi — № ${n}`
+                : `Mijoz o‘zi olib keladi — № ${n}`,
             body: facts(
               customerLine,
               `Yaratgan: ${who}`,
@@ -198,10 +198,10 @@ export class NotificationRouterService {
           category: NotificationCategory.TASK,
           type: event.activityType,
           title: urgent
-            ? `Shoshilinch ochiq buyurtma — #${n}`
+            ? `Shoshilinch ochiq buyurtma — № ${n}`
             : express
-              ? `⚡ Tezkor ochiq buyurtma — #${n}`
-              : `Yangi ochiq buyurtma — #${n}`,
+              ? `⚡ Tezkor ochiq buyurtma — № ${n}`
+              : `Yangi ochiq buyurtma — № ${n}`,
           body: facts(
             customerLine,
             `Yaratgan: ${who}`,
@@ -224,7 +224,7 @@ export class NotificationRouterService {
             who,
             data,
             'pickup_released',
-            `${who} olib kelishdan voz kechdi — #${n}`,
+            `${who} olib kelishdan voz kechdi — № ${n}`,
             event,
           );
           break;
@@ -237,7 +237,7 @@ export class NotificationRouterService {
           nextNameKey: 'driverName',
           nextId: order.driverId,
           msg: 'pickup_unassigned',
-          title: `Olib kelish sizdan olindi — #${n}`,
+          title: `Olib kelish sizdan olindi — № ${n}`,
           verb: 'olib keladi',
           who,
           data,
@@ -258,7 +258,7 @@ export class NotificationRouterService {
           this.addWatchers(result, staff, {
             category: NotificationCategory.TASK,
             type: event.activityType,
-            title: `Olib kelish vaqti o'zgardi — #${n}`,
+            title: `Olib kelish vaqti o'zgardi — № ${n}`,
             body: facts(
               whenStr ? `Yangi vaqt: ${whenStr}` : null,
               `O'zgartirgan: ${who}`,
@@ -281,10 +281,10 @@ export class NotificationRouterService {
             type: event.activityType,
             title:
               tier === 'urgent'
-                ? `Sizga shoshilinch buyurtma tayinlandi — #${n}`
+                ? `Sizga shoshilinch buyurtma tayinlandi — № ${n}`
                 : tier === 'express'
-                  ? `⚡ Sizga tezkor olib kelish tayinlandi — #${n}`
-                  : `Sizga olib kelish tayinlandi — #${n}`,
+                  ? `⚡ Sizga tezkor olib kelish tayinlandi — № ${n}`
+                  : `Sizga olib kelish tayinlandi — № ${n}`,
             body: facts(
               customerLine,
               `Tayinlagan: ${who}`,
@@ -314,7 +314,7 @@ export class NotificationRouterService {
             who,
             data,
             'onsite_released',
-            `${who} joyida yuvishdan voz kechdi — #${n}`,
+            `${who} joyida yuvishdan voz kechdi — № ${n}`,
           );
           break;
         }
@@ -326,7 +326,7 @@ export class NotificationRouterService {
           nextNameKey: 'onSiteWasherName',
           nextId: order.onSiteWasherId,
           msg: 'onsite_unassigned',
-          title: `Joyida yuvish sizdan olindi — #${n}`,
+          title: `Joyida yuvish sizdan olindi — № ${n}`,
           verb: 'yuvadi',
           who,
           data,
@@ -344,7 +344,7 @@ export class NotificationRouterService {
           this.add(result, order.onSiteWasherId, {
             category: NotificationCategory.TASK,
             type: event.activityType,
-            title: `Qayta yuvish kerak — #${n}`,
+            title: `Qayta yuvish kerak — № ${n}`,
             body: facts(
               customerLine,
               `Ochgan: ${who}`,
@@ -373,8 +373,8 @@ export class NotificationRouterService {
           category: NotificationCategory.ORDER,
           type: event.activityType,
           title: isOnSite
-            ? `${who} joyida yuvishni oldi — #${n}`
-            : `${who} buyurtmani qabul qildi — #${n}`,
+            ? `${who} joyida yuvishni oldi — № ${n}`
+            : `${who} buyurtmani qabul qildi — № ${n}`,
           data: data(isOnSite ? 'onsite_order_claimed' : 'order_claimed'),
         });
         break;
@@ -391,12 +391,12 @@ export class NotificationRouterService {
           order,
           onSiteTrip
             ? {
-                uz: `Ustamiz #${n} buyurtmangiz uchun yo‘lga chiqdi`,
-                ru: `Наш мастер выехал к вам по заказу #${n}`,
+                uz: `Ustamiz № ${n} buyurtmangiz uchun yo‘lga chiqdi`,
+                ru: `Наш мастер выехал к вам по заказу № ${n}`,
               }
             : {
-                uz: `Haydovchimiz #${n} buyurtmangizni olish uchun yo‘lga chiqdi`,
-                ru: `Наш водитель выехал за заказом #${n}`,
+                uz: `Haydovchimiz № ${n} buyurtmangizni olish uchun yo‘lga chiqdi`,
+                ru: `Наш водитель выехал за заказом № ${n}`,
               },
           onSiteTrip ? 'customer_onsite_visit' : 'customer_pickup',
           // KIM keladi — mijoz eshikni kimga ochishini bilsin; ETA — qancha kutish.
@@ -421,7 +421,7 @@ export class NotificationRouterService {
         this.addAll(result, washers, {
           category: NotificationCategory.TASK,
           type: event.activityType,
-          title: `Yangi buyumlar navbatda — #${n}`,
+          title: `Yangi buyumlar navbatda — № ${n}`,
           body: facts(
             count > 0 ? `Buyumlar soni: ${count} ta` : null,
             `Keltirgan: ${who}`,
@@ -450,7 +450,7 @@ export class NotificationRouterService {
         this.addAll(result, washers, {
           category: NotificationCategory.TASK,
           type: event.activityType,
-          title: `${who} buyurtmaga buyum qo'shdi — #${n}`,
+          title: `${who} buyurtmaga buyum qo'shdi — № ${n}`,
           body: facts(
             added > 0 ? `Buyumlar soni: ${added} ta` : null,
             'Yuvish navbatiga tushdi.',
@@ -487,7 +487,7 @@ export class NotificationRouterService {
           this.addAll(result, packagers, {
             category: NotificationCategory.TASK,
             type: 'item_washed',
-            title: `${who} buyumni yuvib bo'ldi — #${n}`,
+            title: `${who} buyumni yuvib bo'ldi — № ${n}`,
             body: facts(
               event.shortId ? `Buyum: ${event.shortId}` : null,
               dryLocation ? `Quritish joyi: ${dryLocation}` : null,
@@ -542,7 +542,7 @@ export class NotificationRouterService {
           this.addAll(result, washRecipients, {
             category: NotificationCategory.TASK,
             type: 'item_rewash',
-            title: `${washItem} ${where} — #${n}`,
+            title: `${washItem} ${where} — № ${n}`,
             body: facts(
               event.shortId ? `Buyum: ${event.shortId}` : null,
               `Yuborgan: ${who}`,
@@ -559,7 +559,7 @@ export class NotificationRouterService {
             this.addAll(result, packOnly, {
               category: NotificationCategory.TASK,
               type: 'item_rewash',
-              title: `Siz qadoqlagan buyum ${where} — #${n}`,
+              title: `Siz qadoqlagan buyum ${where} — № ${n}`,
               body: facts(
                 event.shortId ? `Buyum: ${event.shortId}` : null,
                 `Yuborgan: ${who}`,
@@ -595,7 +595,7 @@ export class NotificationRouterService {
         this.addWatchers(result, staff, {
           category: NotificationCategory.ORDER,
           type: 'order_packaged',
-          title: `Buyurtma tayyor — #${n}`,
+          title: `Buyurtma tayyor — № ${n}`,
           body: facts(
             itemCount > 0 ? `Buyumlar soni: ${itemCount} ta` : null,
             'Yetkazishni rejalashtiring.',
@@ -619,12 +619,12 @@ export class NotificationRouterService {
           order,
           selfPickup
             ? {
-                uz: `#${n} buyurtmangiz tayyor — olib ketishingiz mumkin`,
-                ru: `Заказ #${n} готов — можно забирать`,
+                uz: `№ ${n} buyurtmangiz tayyor — olib ketishingiz mumkin`,
+                ru: `Заказ № ${n} готов — можно забирать`,
               }
             : {
-                uz: `#${n} buyurtmangiz tayyor`,
-                ru: `Заказ #${n} готов`,
+                uz: `№ ${n} buyurtmangiz tayyor`,
+                ru: `Заказ № ${n} готов`,
               },
           'customer_ready',
           {
@@ -690,7 +690,7 @@ export class NotificationRouterService {
             who,
             data,
             'delivery_released',
-            `${who} yetkazishdan voz kechdi — #${n}`,
+            `${who} yetkazishdan voz kechdi — № ${n}`,
             event,
           );
           await this.notifyDeliveryPool(result, order, data, whenStr);
@@ -705,7 +705,7 @@ export class NotificationRouterService {
           nextNameKey: 'driverName',
           nextId: order.deliveryDriverId,
           msg: 'delivery_unassigned',
-          title: `Yetkazish sizdan olindi — #${n}`,
+          title: `Yetkazish sizdan olindi — № ${n}`,
           verb: 'yetkazadi',
           who,
           data,
@@ -727,7 +727,7 @@ export class NotificationRouterService {
               this.addWatchers(result, staff, {
                 category: NotificationCategory.TASK,
                 type: 'delivery_rescheduled',
-                title: `Yetkazish vaqti o'zgardi — #${n}`,
+                title: `Yetkazish vaqti o'zgardi — № ${n}`,
                 body: facts(
                   whenStr ? `Yangi vaqt: ${whenStr}` : null,
                   `O'zgartirgan: ${who}`,
@@ -745,7 +745,7 @@ export class NotificationRouterService {
               this.add(result, order.deliveryDriverId, {
                 category: NotificationCategory.TASK,
                 type: 'delivery_rescheduled',
-                title: `Yetkazish vaqti o'zgardi — #${n}`,
+                title: `Yetkazish vaqti o'zgardi — № ${n}`,
                 body: facts(
                   whenStr ? `Yangi vaqt: ${whenStr}` : null,
                   `O'zgartirgan: ${who}`,
@@ -765,10 +765,10 @@ export class NotificationRouterService {
               type: event.activityType,
               title:
                 tier === 'urgent'
-                  ? `Sizga shoshilinch yetkazish tayinlandi — #${n}`
+                  ? `Sizga shoshilinch yetkazish tayinlandi — № ${n}`
                   : tier === 'express'
-                    ? `⚡ Sizga tezkor yetkazish tayinlandi — #${n}`
-                    : `Sizga yetkazish tayinlandi — #${n}`,
+                    ? `⚡ Sizga tezkor yetkazish tayinlandi — № ${n}`
+                    : `Sizga yetkazish tayinlandi — № ${n}`,
               body: facts(
                 whenStr ? `Vaqt: ${whenStr}` : null,
                 `Tayinlagan: ${who}`,
@@ -801,8 +801,8 @@ export class NotificationRouterService {
             result,
             order,
             {
-              uz: `#${n} buyurtmangizni yetkazish vaqti o‘zgardi`,
-              ru: `Время доставки заказа #${n} изменено`,
+              uz: `№ ${n} buyurtmangizni yetkazish vaqti o‘zgardi`,
+              ru: `Время доставки заказа № ${n} изменено`,
             },
             'customer_delivery',
             {
@@ -826,8 +826,8 @@ export class NotificationRouterService {
             result,
             order,
             {
-              uz: `#${n} buyurtmangizni yetkazish vaqti belgilandi`,
-              ru: `Назначено время доставки заказа #${n}`,
+              uz: `№ ${n} buyurtmangizni yetkazish vaqti belgilandi`,
+              ru: `Назначено время доставки заказа № ${n}`,
             },
             'customer_delivery',
             {
@@ -851,8 +851,8 @@ export class NotificationRouterService {
           result,
           order,
           {
-            uz: `#${n} buyurtmangiz yo‘lda — haydovchi sizga kelyapti`,
-            ru: `Заказ #${n} в пути — водитель едет к вам`,
+            uz: `№ ${n} buyurtmangiz yo‘lda — haydovchi sizga kelyapti`,
+            ru: `Заказ № ${n} в пути — водитель едет к вам`,
           },
           'customer_delivery',
           // Kim olib kelyapti, qancha qoldi, pulni tayyorlab qo'yish uchun summa.
@@ -878,8 +878,8 @@ export class NotificationRouterService {
           result,
           order,
           {
-            uz: `Haydovchi yetib keldi — #${n} buyurtmangizni olishingiz mumkin`,
-            ru: `Водитель приехал — можно забрать заказ #${n}`,
+            uz: `Haydovchi yetib keldi — № ${n} buyurtmangizni olishingiz mumkin`,
+            ru: `Водитель приехал — можно забрать заказ № ${n}`,
           },
           'customer_delivery',
           {
@@ -900,8 +900,8 @@ export class NotificationRouterService {
           category: NotificationCategory.ORDER,
           type: event.activityType,
           title: isOnSite
-            ? `${who} joyida yuvishni yakunladi — #${n}`
-            : `${who} buyurtmani yetkazdi — #${n}`,
+            ? `${who} joyida yuvishni yakunladi — № ${n}`
+            : `${who} buyurtmani yetkazdi — № ${n}`,
           data: data(isOnSite ? 'onsite_completed' : 'delivery_completed'),
         });
         break;
@@ -916,7 +916,7 @@ export class NotificationRouterService {
         this.addWatchers(result, staff, {
           category: NotificationCategory.ORDER,
           type: event.activityType,
-          title: `${who} buyurtmani qaytarib keldi — #${n}`,
+          title: `${who} buyurtmani qaytarib keldi — № ${n}`,
           body: facts(
             count > 0 ? `Buyumlar soni: ${count} ta` : null,
             note ? `Sabab: ${note}` : null,
@@ -946,10 +946,10 @@ export class NotificationRouterService {
               : 'intake_pending_pickup';
         const title =
           reason === 'not_accepted'
-            ? `Mijoz qabul qilmadi — buyurtma qaytdi — #${n}`
+            ? `Mijoz qabul qilmadi — buyurtma qaytdi — № ${n}`
             : reason === 'rework'
-              ? `Sexga qayta yuvishga buyum keldi — #${n}`
-              : `Sexga buyurtma keldi — #${n}`;
+              ? `Sexga qayta yuvishga buyum keldi — № ${n}`
+              : `Sexga buyurtma keldi — № ${n}`;
         const count = this.metaCount(event) ?? order.items?.length ?? 0;
         this.addAll(result, receivers, {
           category: NotificationCategory.TASK,
@@ -1006,7 +1006,7 @@ export class NotificationRouterService {
             this.add(result, r.workerId, {
               category: NotificationCategory.PAYMENT,
               type: 'rewash_charged',
-              title: `Qayta yuvish: hisobingizdan ${formatSom(penalty + payBack)} ushlandi — #${n}`,
+              title: `Qayta yuvish: hisobingizdan ${formatSom(penalty + payBack)} ushlandi — № ${n}`,
               body: facts(
                 shortId ? `Buyum: ${shortId}` : null,
                 `Jarima: ${formatSom(penalty)}`,
@@ -1022,7 +1022,7 @@ export class NotificationRouterService {
             this.add(result, r.workerId, {
               category: NotificationCategory.PAYMENT,
               type: 'rewash_charged',
-              title: `Qayta yuvish: jarima yozilmadi, limit ichida — #${n}`,
+              title: `Qayta yuvish: jarima yozilmadi, limit ichida — № ${n}`,
               body: facts(
                 shortId ? `Buyum: ${shortId}` : null,
                 ordinal != null && quota != null && window != null
@@ -1036,7 +1036,7 @@ export class NotificationRouterService {
             this.add(result, r.workerId, {
               category: NotificationCategory.PAYMENT,
               type: 'rewash_charged',
-              title: `Qayta yuvish: ish haqi qaytarildi — #${n}`,
+              title: `Qayta yuvish: ish haqi qaytarildi — № ${n}`,
               body: facts(shortId ? `Buyum: ${shortId}` : null, `Ish haqi: ${formatSom(payBack)}`),
               data: data('rewash_charged_pay_only', common),
             });
@@ -1054,7 +1054,7 @@ export class NotificationRouterService {
         this.addWatchers(result, staff, {
           category: NotificationCategory.ORDER,
           type: event.activityType,
-          title: `${who} buyumlarni qayta yuvishga qaytardi — #${n}`,
+          title: `${who} buyumlarni qayta yuvishga qaytardi — № ${n}`,
           body: facts(
             count > 0 ? `Buyumlar soni: ${count} ta` : null,
             note ? `Sabab: ${note}` : null,
@@ -1076,7 +1076,7 @@ export class NotificationRouterService {
           this.add(result, driverId, {
             category: NotificationCategory.TASK,
             type: event.activityType,
-            title: `Buyurtma sexdan berildi — #${n}`,
+            title: `Buyurtma sexdan berildi — № ${n}`,
             body: facts(
               `Bergan: ${who}`,
               count > 0 ? `Buyumlar soni: ${count} ta` : null,
@@ -1094,7 +1094,7 @@ export class NotificationRouterService {
         this.addWatchers(result, watchers, {
           category: NotificationCategory.TASK,
           type: event.activityType,
-          title: `Sex buyurtmani berdi — #${n}`,
+          title: `Sex buyurtmani berdi — № ${n}`,
           body: facts(`Bergan: ${who}`, 'Haydovchi qabulini kutmoqda.'),
           data: data('dispatch_staff_handed_watch'),
         });
@@ -1110,7 +1110,7 @@ export class NotificationRouterService {
         this.addAll(result, doers, {
           category: NotificationCategory.TASK,
           type: event.activityType,
-          title: `Haydovchi buyurtmani sexdan kutmoqda — #${n}`,
+          title: `Haydovchi buyurtmani sexdan kutmoqda — № ${n}`,
           body: facts(
             `Kutayotgan: ${who}`,
             count > 0 ? `Buyumlar soni: ${count} ta` : null,
@@ -1128,7 +1128,7 @@ export class NotificationRouterService {
         this.addWatchers(result, watchers, {
           category: NotificationCategory.TASK,
           type: event.activityType,
-          title: `Haydovchi buyurtmani sexdan kutmoqda — #${n}`,
+          title: `Haydovchi buyurtmani sexdan kutmoqda — № ${n}`,
           body: facts(`Kutayotgan: ${who}`, 'Sex berishini kutmoqda.'),
           data: data('dispatch_driver_received_watch'),
         });
@@ -1147,7 +1147,7 @@ export class NotificationRouterService {
         this.addWatchers(result, staff, {
           category: NotificationCategory.TASK,
           type: event.activityType,
-          title: `Sexdan berildi — #${n}`,
+          title: `Sexdan berildi — № ${n}`,
           body: facts(
             `Yakunlagan: ${who}`,
             count > 0 ? `Buyumlar soni: ${count} ta` : null,
@@ -1167,7 +1167,7 @@ export class NotificationRouterService {
           this.add(result, driverId, {
             category: NotificationCategory.TASK,
             type: event.activityType,
-            title: `Sexdan berildi — #${n}`,
+            title: `Sexdan berildi — № ${n}`,
             body: facts(`Yakunlagan: ${who}`, 'Yo‘lga chiqishingiz mumkin.'),
             data: data('dispatch_confirmed_driver'),
           });
@@ -1187,7 +1187,7 @@ export class NotificationRouterService {
             this.addAll(result, doers, {
               category: NotificationCategory.TASK,
               type: event.activityType,
-              title: `Haydovchi buyurtmani olmagan — #${n}`,
+              title: `Haydovchi buyurtmani olmagan — № ${n}`,
               body: facts(
                 `Rad etgan: ${who}`,
                 'Qayta berib yuboring yoki aniqlang.',
@@ -1200,7 +1200,7 @@ export class NotificationRouterService {
               this.add(result, driverId, {
                 category: NotificationCategory.TASK,
                 type: event.activityType,
-                title: `Sex buyurtmani berishni bekor qildi — #${n}`,
+                title: `Sex buyurtmani berishni bekor qildi — № ${n}`,
                 body: facts(`Bekor qilgan: ${who}`, 'Yana kutishingiz mumkin.'),
                 data: data('dispatch_undone_staff'),
               });
@@ -1213,7 +1213,7 @@ export class NotificationRouterService {
           this.addAll(result, doers, {
             category: NotificationCategory.TASK,
             type: event.activityType,
-            title: `Haydovchi sexdan olishni bekor qildi — #${n}`,
+            title: `Haydovchi sexdan olishni bekor qildi — № ${n}`,
             body: facts(
               `Bekor qilgan: ${who}`,
               'Kerak bo‘lsa yana berib yuboring.',
@@ -1244,8 +1244,8 @@ export class NotificationRouterService {
             category: NotificationCategory.PAYMENT,
             type: event.activityType,
             title: isAdvance
-              ? `Mijoz Click orqali avans to‘ladi — #${n}`
-              : `Mijoz Click orqali to‘ladi — #${n}`,
+              ? `Mijoz Click orqali avans to‘ladi — № ${n}`
+              : `Mijoz Click orqali to‘ladi — № ${n}`,
             body: facts(
               amount ? formatSom(amount) : null,
               customerLine,
@@ -1268,8 +1268,8 @@ export class NotificationRouterService {
           category: NotificationCategory.PAYMENT,
           type: event.activityType,
           title: isAdvance
-            ? `${who} avansni qabul qildi — #${n}`
-            : `${who} to'lovni qabul qildi — #${n}`,
+            ? `${who} avansni qabul qildi — № ${n}`
+            : `${who} to'lovni qabul qildi — № ${n}`,
           body: facts(
             amount ? formatSom(amount) : null,
             method ? `Usul: ${paymentMethodLabelUz(method)}` : null,
@@ -1321,8 +1321,8 @@ export class NotificationRouterService {
           type: event.activityType,
           title:
             debt > 0
-              ? `Buyurtma qarz bilan yopildi — #${n}`
-              : `Buyurtma yopildi — #${n}`,
+              ? `Buyurtma qarz bilan yopildi — № ${n}`
+              : `Buyurtma yopildi — № ${n}`,
           body: facts(
             total > 0 ? `Jami: ${formatSom(total)}` : null,
             debt > 0 ? `Qarz: ${formatSom(debt)}` : null,
@@ -1342,12 +1342,12 @@ export class NotificationRouterService {
           order,
           debt > 0
             ? {
-                uz: `#${n} buyurtmangiz yakunlandi — qarz qoldi`,
-                ru: `Заказ #${n} завершён — остался долг`,
+                uz: `№ ${n} buyurtmangiz yakunlandi — qarz qoldi`,
+                ru: `Заказ № ${n} завершён — остался долг`,
               }
             : {
-                uz: `#${n} buyurtmangiz yakunlandi`,
-                ru: `Заказ #${n} завершён`,
+                uz: `№ ${n} buyurtmangiz yakunlandi`,
+                ru: `Заказ № ${n} завершён`,
               },
           'customer_ready',
           {
@@ -1431,8 +1431,8 @@ export class NotificationRouterService {
         // Bekor: «oldi» xabari EMAS — alohida matn.
         if (event.metadata?.cancelled === true) {
           const title = isAdvance
-            ? `${who} avansni bekor qildi — #${n}`
-            : `${who} to'lovni bekor qildi — #${n}`;
+            ? `${who} avansni bekor qildi — № ${n}`
+            : `${who} to'lovni bekor qildi — № ${n}`;
           const body = facts(
             amount ? formatSom(amount) : null,
             method ? `Usul: ${paymentMethodLabelUz(method)}` : null,
@@ -1459,8 +1459,8 @@ export class NotificationRouterService {
         if (event.metadata?.edited === true) {
           const oldAmount = this.metaNum(event, 'oldAmount');
           const title = isAdvance
-            ? `${who} avansni tahrirladi — #${n}`
-            : `${who} to'lovni tahrirladi — #${n}`;
+            ? `${who} avansni tahrirladi — № ${n}`
+            : `${who} to'lovni tahrirladi — № ${n}`;
           const body = facts(
             amount ? formatSom(amount) : null,
             oldAmount != null &&
@@ -1508,7 +1508,7 @@ export class NotificationRouterService {
           const anyCash = tender.some(
             (t) => (t.method as PaymentMethod) === PaymentMethod.CASH,
           );
-          title = `${who} mijozdan aralash to'lov oldi — #${n}`;
+          title = `${who} mijozdan aralash to'lov oldi — № ${n}`;
           // Aralash to'lovda HAR BIR qism alohida tasdiqlanishi kerak; naqd bo'lsa
           // uni xodim jismonan kassaga topshiradi.
           body = facts(
@@ -1537,8 +1537,8 @@ export class NotificationRouterService {
             : !!this.metaStr(event, 'receiptUrl');
 
           title = isCash
-            ? `${who} mijozdan naqd ${what} oldi — #${n}`
-            : `${who} mijozdan ${what} oldi — #${n}`;
+            ? `${who} mijozdan naqd ${what} oldi — № ${n}`
+            : `${who} mijozdan ${what} oldi — № ${n}`;
           body = facts(
             payAmount ? formatSom(payAmount) : null,
             isCash ? null : `Usul: ${paymentMethodLabelUz(payMethod)}`,
@@ -1586,11 +1586,11 @@ export class NotificationRouterService {
           const amountLabel = amount ? formatSom(amount) : null;
           const title = isCash
             ? amountLabel
-              ? `Topshirgan naqd pulingiz qabul qilindi: ${amountLabel} — #${n}`
-              : `Topshirgan naqd pulingiz qabul qilindi — #${n}`
+              ? `Topshirgan naqd pulingiz qabul qilindi: ${amountLabel} — № ${n}`
+              : `Topshirgan naqd pulingiz qabul qilindi — № ${n}`
             : amountLabel
-              ? `${methodLabel} to'lovingiz tasdiqlandi: ${amountLabel} — #${n}`
-              : `${methodLabel} to'lovingiz tasdiqlandi — #${n}`;
+              ? `${methodLabel} to'lovingiz tasdiqlandi: ${amountLabel} — № ${n}`
+              : `${methodLabel} to'lovingiz tasdiqlandi — № ${n}`;
           this.add(result, collectedById, {
             category: NotificationCategory.PAYMENT,
             type: event.activityType,
@@ -1630,8 +1630,8 @@ export class NotificationRouterService {
             category: NotificationCategory.PAYMENT,
             type: event.activityType,
             title: amountLabel
-              ? `${methodLabel} farqi — jarima: ${amountLabel} — #${n}`
-              : `${methodLabel} farqi — jarima yozildi — #${n}`,
+              ? `${methodLabel} farqi — jarima: ${amountLabel} — № ${n}`
+              : `${methodLabel} farqi — jarima yozildi — № ${n}`,
             body: facts(
               claimedLabel ? `Yozilgan: ${claimedLabel}` : null,
               verifiedLabel ? `Tasdiqlangan: ${verifiedLabel}` : null,
@@ -1652,8 +1652,8 @@ export class NotificationRouterService {
             category: NotificationCategory.PAYMENT,
             type: event.activityType,
             title: amountLabel
-              ? `${methodLabel} tuzatildi — ${amountLabel} mijoz qarziga qaytdi — #${n}`
-              : `${methodLabel} tuzatildi — mijoz qarzi qaytdi — #${n}`,
+              ? `${methodLabel} tuzatildi — ${amountLabel} mijoz qarziga qaytdi — № ${n}`
+              : `${methodLabel} tuzatildi — mijoz qarzi qaytdi — № ${n}`,
             body: facts(
               claimedLabel ? `Yozilgan: ${claimedLabel}` : null,
               verifiedLabel ? `Tasdiqlangan: ${verifiedLabel}` : null,
@@ -1678,7 +1678,7 @@ export class NotificationRouterService {
         this.addWatchers(result, staff, {
           category: NotificationCategory.PAYMENT,
           type: event.activityType,
-          title: `${who} qarz to'lovini qabul qildi — #${n}`,
+          title: `${who} qarz to'lovini qabul qildi — № ${n}`,
           body: facts(
             amount ? formatSom(amount) : null,
             method ? `Usul: ${paymentMethodLabelUz(method)}` : null,
@@ -1703,7 +1703,7 @@ export class NotificationRouterService {
         this.addWatchers(result, staff, {
           category: NotificationCategory.PAYMENT,
           type: event.activityType,
-          title: `${who} qoldiq summani kechib yubordi — #${n}`,
+          title: `${who} qoldiq summani kechib yubordi — № ${n}`,
           body: facts(
             amount ? formatSom(amount) : null,
             customerLine,
@@ -1725,7 +1725,7 @@ export class NotificationRouterService {
         this.addAll(result, staff, {
           category: NotificationCategory.PAYMENT,
           type: event.activityType,
-          title: `${who} kechish so'rovi yubordi — #${n}`,
+          title: `${who} kechish so'rovi yubordi — № ${n}`,
           body: facts(
             amount ? formatSom(amount) : null,
             customerLine,
@@ -1747,8 +1747,8 @@ export class NotificationRouterService {
         const amount = this.metaAmount(event);
         const amountLabel = amount ? formatSom(amount) : null;
         const title = amountLabel
-          ? `Kechishingiz tasdiqlandi: ${amountLabel} — #${n}`
-          : `Kechishingiz tasdiqlandi — #${n}`;
+          ? `Kechishingiz tasdiqlandi: ${amountLabel} — № ${n}`
+          : `Kechishingiz tasdiqlandi — № ${n}`;
         this.add(result, requesterId, {
           category: NotificationCategory.PAYMENT,
           type: event.activityType,
@@ -1770,7 +1770,7 @@ export class NotificationRouterService {
         this.add(result, requesterId, {
           category: NotificationCategory.PAYMENT,
           type: event.activityType,
-          title: `Kechish rad etildi — jarima yozildi — #${n}`,
+          title: `Kechish rad etildi — jarima yozildi — № ${n}`,
           body: facts(
             amount ? formatSom(amount) : null,
             rejectReason ? `Sabab: ${rejectReason}` : null,
@@ -1793,7 +1793,7 @@ export class NotificationRouterService {
         this.add(result, leadId, {
           category: NotificationCategory.TASK,
           type: event.activityType,
-          title: `${who} yuvishga qo'shilishni so'radi — #${n}`,
+          title: `${who} yuvishga qo'shilishni so'radi — № ${n}`,
           body: facts(
             event.shortId ? `Buyum: ${event.shortId}` : null,
             'Tasdiqlashingizni kutmoqda.',
@@ -1810,7 +1810,7 @@ export class NotificationRouterService {
         this.add(result, leadId, {
           category: NotificationCategory.TASK,
           type: event.activityType,
-          title: `${who} qadoqlashga qo'shilishni so'radi — #${n}`,
+          title: `${who} qadoqlashga qo'shilishni so'radi — № ${n}`,
           body: facts(
             event.shortId ? `Buyum: ${event.shortId}` : null,
             'Tasdiqlashingizni kutmoqda.',
@@ -1831,7 +1831,7 @@ export class NotificationRouterService {
           this.add(result, workerId, {
             category: NotificationCategory.TASK,
             type: event.activityType,
-            title: `Siz yuvishga qo'shildingiz — #${n}`,
+            title: `Siz yuvishga qo'shildingiz — № ${n}`,
             body: byLead ? `Qo'shgan: ${who}` : `Tasdiqlagan: ${who}`,
             data: data(
               byLead ? 'washer_joined_lead' : 'washer_joined_approved',
@@ -1848,7 +1848,7 @@ export class NotificationRouterService {
           this.add(result, workerId, {
             category: NotificationCategory.TASK,
             type: event.activityType,
-            title: `Siz qadoqlashga qo'shildingiz — #${n}`,
+            title: `Siz qadoqlashga qo'shildingiz — № ${n}`,
             body: byLead ? `Qo'shgan: ${who}` : `Tasdiqlagan: ${who}`,
             data: data(
               byLead ? 'packager_joined_lead' : 'packager_joined_approved',
@@ -1896,7 +1896,7 @@ export class NotificationRouterService {
           this.addAll(result, [driverId], {
             category: NotificationCategory.TASK,
             type: event.activityType,
-            title: `Buyum sexga yetib kelmadi — #${n}`,
+            title: `Buyum sexga yetib kelmadi — № ${n}`,
             body: facts(
               event.shortId ? `Buyum: ${event.shortId}` : null,
               customerLine,
@@ -1912,7 +1912,7 @@ export class NotificationRouterService {
         this.addWatchers(result, supervisors, {
           category: NotificationCategory.SYSTEM,
           type: event.activityType,
-          title: `Buyum sexga yetib kelmadi — #${n}`,
+          title: `Buyum sexga yetib kelmadi — № ${n}`,
           body: facts(
             event.shortId ? `Buyum: ${event.shortId}` : null,
             customerLine,
@@ -1959,7 +1959,7 @@ export class NotificationRouterService {
           this.addAll(result, [driverId], {
             category: NotificationCategory.TASK,
             type: event.activityType,
-            title: `Yozilganidan ko'p buyum keldi — #${n}`,
+            title: `Yozilganidan ko'p buyum keldi — № ${n}`,
             body: facts(
               countLine,
               customerLine,
@@ -1974,7 +1974,7 @@ export class NotificationRouterService {
         this.addWatchers(result, supervisors, {
           category: NotificationCategory.SYSTEM,
           type: event.activityType,
-          title: `Yozilganidan ko'p buyum keldi — #${n}`,
+          title: `Yozilganidan ko'p buyum keldi — № ${n}`,
           body: facts(
             countLine,
             customerLine,
@@ -2007,7 +2007,7 @@ export class NotificationRouterService {
         this.addWatchers(result, staff, {
           category: NotificationCategory.SYSTEM,
           type: event.activityType,
-          title: `Buyum yo'qoldi — #${n}`,
+          title: `Buyum yo'qoldi — № ${n}`,
           body: facts(
             event.shortId ? `Buyum: ${event.shortId}` : null,
             customerLine,
@@ -2030,7 +2030,7 @@ export class NotificationRouterService {
         this.addWatchers(result, staff, {
           category: NotificationCategory.SYSTEM,
           type: event.activityType,
-          title: `Yo'qolgan buyum topildi — #${n}`,
+          title: `Yo'qolgan buyum topildi — № ${n}`,
           body: facts(
             event.shortId ? `Buyum: ${event.shortId}` : null,
             customerLine,
@@ -2055,7 +2055,7 @@ export class NotificationRouterService {
         this.addAll(result, staff, {
           category: NotificationCategory.SYSTEM,
           type: 'customer_rating_low',
-          title: `Mijoz past baho qo'ydi — #${n}`,
+          title: `Mijoz past baho qo'ydi — № ${n}`,
           body: facts(
             `Baho: ${rating}/5`,
             customerLine,
@@ -2086,7 +2086,7 @@ export class NotificationRouterService {
         this.addAll(result, staff, {
           category: NotificationCategory.SYSTEM,
           type: event.activityType,
-          title: `Yo'qotish ishi yopildi — #${n}`,
+          title: `Yo'qotish ishi yopildi — № ${n}`,
           body: facts(
             event.shortId ? `Buyum: ${event.shortId}` : null,
             customerLine,
@@ -2109,7 +2109,7 @@ export class NotificationRouterService {
         this.addAll(result, staff, {
           category: NotificationCategory.SYSTEM,
           type: event.activityType,
-          title: `Yo'qotish ishi qayta ochildi — #${n}`,
+          title: `Yo'qotish ishi qayta ochildi — № ${n}`,
           body: facts(
             event.shortId ? `Buyum: ${event.shortId}` : null,
             customerLine,
@@ -2129,7 +2129,7 @@ export class NotificationRouterService {
         this.addWatchers(result, staff, {
           category: NotificationCategory.ORDER,
           type: event.activityType,
-          title: `${who} buyumni chiqardi — #${n}`,
+          title: `${who} buyumni chiqardi — № ${n}`,
           body: facts(
             event.shortId ? `Buyum: ${event.shortId}` : null,
             customerLine,
@@ -2144,7 +2144,7 @@ export class NotificationRouterService {
         this.addAll(result, receivers, {
           category: NotificationCategory.WAREHOUSE,
           type: event.activityType,
-          title: `Omborga joylashtirish kerak — #${n}`,
+          title: `Omborga joylashtirish kerak — № ${n}`,
           body: `So'ragan: ${who}`,
           data: data('storage_requested'),
         });
@@ -2160,7 +2160,7 @@ export class NotificationRouterService {
         this.addWatchers(result, staff, {
           category: NotificationCategory.WAREHOUSE,
           type: event.activityType,
-          title: `${who} buyurtmani omborga joyladi — #${n}`,
+          title: `${who} buyurtmani omborga joyladi — № ${n}`,
           body: location ? `Joy: ${location}` : null,
           data: data('storage_confirmed', { location: location ?? '' }),
         });
@@ -2175,7 +2175,7 @@ export class NotificationRouterService {
           order,
           event,
         );
-        const title = `Shoshilinch buyurtma — #${n}`;
+        const title = `Shoshilinch buyurtma — № ${n}`;
         const common = [
           `Belgilagan: ${who}`,
           reason?.trim() ? `Sabab: ${reason.trim()}` : null,
@@ -2211,7 +2211,7 @@ export class NotificationRouterService {
         this.addWatchers(result, [...doers, ...watchers], {
           category: NotificationCategory.TASK,
           type: event.activityType,
-          title: `Shoshilinchlik olib tashlandi — #${n}`,
+          title: `Shoshilinchlik olib tashlandi — № ${n}`,
           body: facts(
             `Olib tashlagan: ${who}`,
             reason?.trim() ? `Sabab: ${reason.trim()}` : null,
@@ -2240,8 +2240,8 @@ export class NotificationRouterService {
         );
         const toExpress = toType === OrderType.EXPRESS;
         const title = toExpress
-          ? `⚡ Buyurtma tezkor qilindi — #${n}`
-          : `Buyurtma standartga o'tkazildi — #${n}`;
+          ? `⚡ Buyurtma tezkor qilindi — № ${n}`
+          : `Buyurtma standartga o'tkazildi — № ${n}`;
         const common = [
           `O'zgartirgan: ${who}`,
           deadline ? `Yangi muddat: ${deadline}` : null,
@@ -2294,7 +2294,7 @@ export class NotificationRouterService {
         this.addWatchers(result, watchers, {
           category: NotificationCategory.ORDER,
           type: event.activityType,
-          title: `Tayyor bo'lish muddati o'zgardi — #${n}`,
+          title: `Tayyor bo'lish muddati o'zgardi — № ${n}`,
           body: facts(customerLine, `Yangi muddat: ${deadline}`),
           data: data('promise_recalculated', { scheduledAt: promisedAt }),
         });
@@ -2431,7 +2431,7 @@ export class NotificationRouterService {
     this.addAll(result, drivers, {
       category: NotificationCategory.TASK,
       type: 'delivery_pool_open',
-      title: `Yetkazish navbatida yangi buyurtma — #${order.orderNumber}`,
+      title: `Yetkazish navbatida yangi buyurtma — № ${order.orderNumber}`,
       body: [
         customer ? `Mijoz: ${customer}` : null,
         whenStr ? `Vaqt: ${whenStr}` : null,
@@ -2478,7 +2478,7 @@ export class NotificationRouterService {
     this.add(result, order.onSiteWasherId!, {
       category: NotificationCategory.TASK,
       type: OrderActivityType.ON_SITE_WASHER_ASSIGNED,
-      title: `Sizga joyida yuvish tayinlandi — #${order.orderNumber}`,
+      title: `Sizga joyida yuvish tayinlandi — № ${order.orderNumber}`,
       body: parts.join(' · '),
       data: data('onsite_assigned'),
     });

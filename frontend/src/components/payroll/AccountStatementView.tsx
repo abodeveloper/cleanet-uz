@@ -448,7 +448,7 @@ export function AccountStatementView({
           return {
             title: t('payroll.statement.rows.penalty'),
             summary: [
-              x.order ? `#${x.order.number}` : null,
+              x.order ? `№ ${x.order.number}` : null,
               x.item?.code,
               x.item?.service,
               rw.category ? t(`rewashCategories.${rw.category}`) : null,

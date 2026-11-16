@@ -474,7 +474,7 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
     setDispositionOpen(false);
   };
 
-  const orderLabel = `#${order.orderNumber}`;
+  const orderLabel = `№ ${order.orderNumber}`;
   const customerLabel = order.customer?.fullName ?? "—";
   const simpleConfirmTitle = customerWaiting
     ? t("tasks.confirm.intakeCustomerTitle")

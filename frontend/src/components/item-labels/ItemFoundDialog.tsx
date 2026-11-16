@@ -196,7 +196,7 @@ export function ItemFoundDialog({
                 <div className="flex items-center gap-3 rounded-xl border border-border/70 bg-card p-3.5">
                   {item.orderNumber != null ? (
                     <span className="shrink-0 rounded-md bg-muted px-2 py-1 font-mono text-sm font-bold">
-                      #{item.orderNumber}
+                      № {item.orderNumber}
                     </span>
                   ) : null}
                   <div className="min-w-0 flex-1">

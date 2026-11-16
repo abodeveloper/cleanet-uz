@@ -115,7 +115,7 @@ export function AssignDriverDialog({
                   {bulk.orders.map((o) => (
                     <li key={o.id} className="flex items-center gap-2 text-sm">
                       <span className="truncate">
-                        #{o.orderNumber} · {o.customerName}
+                        № {o.orderNumber} · {o.customerName}
                       </span>
                       <PhaseBadge phase={o.phase} />
                     </li>
@@ -125,7 +125,7 @@ export function AssignDriverDialog({
               {bulk.staying.length ? (
                 <InfoCallout tone="warning">
                   {t(`${L}.handOff.staying`, {
-                    orders: bulk.staying.map((o) => `#${o.orderNumber}`).join(", "),
+                    orders: bulk.staying.map((o) => `№ ${o.orderNumber}`).join(", "),
                   })}
                 </InfoCallout>
               ) : null}
@@ -134,7 +134,7 @@ export function AssignDriverDialog({
             <div className="rounded-lg border border-border bg-muted/40 px-3 py-2.5">
               <p className="flex items-center gap-2 text-sm font-medium">
                 <span className="truncate">
-                  #{target.orderNumber} · {target.customerName}
+                  № {target.orderNumber} · {target.customerName}
                 </span>
                 <PhaseBadge phase={target.phase} />
               </p>

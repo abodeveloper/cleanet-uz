@@ -113,7 +113,7 @@ export function parseThreshold(text: string): number | null {
     .replace(/\b\d{1,2}:\d{2}\b/g, ' ')
     .replace(/soat\s*\d{1,2}(\s*(da|gacha|ga))?/g, ' ')
     .replace(/\d{1,2}\s*(da|gacha)\b(?!\s*(ta|so))/g, ' ')
-    .replace(/#\s*\d+/g, ' ');
+    .replace(/[#№]\s*\d+/g, ' ');
   const re =
     /(\d{1,3}(?:[ \u00a0]\d{3})+|\d+(?:[.,]\d+)?)\s*(mln|million|миллион\S*|млн|mlrd|ming|минг|тыс\S*|thousand|k\b)?/;
   const m = re.exec(cleaned);

@@ -99,11 +99,11 @@ export function IncentiveRowPanel({
                     to={`/orders/${x.orderId}`}
                     className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-primary hover:bg-primary/20"
                   >
-                    #{x.orderNumber}
+                    № {x.orderNumber}
                   </Link>
                 ) : (
                   <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-xs font-semibold tabular-nums">
-                    #{x.orderNumber}
+                    № {x.orderNumber}
                   </span>
                 )}
                 {x.itemCode ? (

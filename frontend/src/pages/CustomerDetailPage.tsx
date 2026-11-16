@@ -417,7 +417,7 @@ export function CustomerDetailPage() {
                       to={`/orders/${r.orderId}`}
                       className="text-sm font-medium text-primary hover:underline"
                     >
-                      #{r.orderNumber}
+                      № {r.orderNumber}
                     </Link>
                   </div>
                   {r.comment ? (
@@ -748,7 +748,7 @@ export function CustomerDetailPage() {
                       >
                         <TableIndexCell index={index} rowOffset={rowOffset} />
                         <TableCell className="font-semibold text-primary">
-                          #{order.orderNumber}
+                          № {order.orderNumber}
                         </TableCell>
                         <TableCell>
                           <StatusBadge
@@ -958,7 +958,7 @@ function PaymentRow({
             onClick={onOpenOrder}
             className="text-sm font-medium text-primary hover:underline"
           >
-            {isDebt ? t('customers.payments.debtLabel') : `#${p.orderNumber ?? '—'}`}
+            {isDebt ? t('customers.payments.debtLabel') : `№ ${p.orderNumber ?? '—'}`}
           </button>
           <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
             {methodLabel(p.paymentMethod)}

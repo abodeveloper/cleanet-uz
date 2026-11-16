@@ -231,7 +231,7 @@ export function WaiversAppliedTab() {
                       to={`/orders/${w.orderId}`}
                       className="font-medium text-primary hover:underline"
                     >
-                      #{w.orderNumber}
+                      № {w.orderNumber}
                     </Link>
                   </TableCell>
                   <TableCell>

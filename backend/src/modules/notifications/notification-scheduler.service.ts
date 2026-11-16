@@ -228,7 +228,7 @@ export class NotificationSchedulerService {
       category: NotificationCategory.TASK,
       type: 'loss_case_overdue',
       title: n
-        ? `Yo'qotish ishi muddati o'tdi — #${n}`
+        ? `Yo'qotish ishi muddati o'tdi — № ${n}`
         : "Yo'qotish ishi muddati o'tdi",
       body,
       data: { ...base, msg: 'loss_case_overdue' },
@@ -546,7 +546,7 @@ export class NotificationSchedulerService {
         // Joyida yuvish eslatmasi alohida mavzuda sozlanadi (on_site).
         type: isOnSite ? 'on_site_reminder' : 'pickup_reminder',
         watch: watchIds.has(recipientId),
-        title: `${titlePrefix} ${label} qoldi — #${order.orderNumber}`,
+        title: `${titlePrefix} ${label} qoldi — № ${order.orderNumber}`,
         body,
           data: {
           orderId: order.id,
@@ -680,7 +680,7 @@ export class NotificationSchedulerService {
         category: NotificationCategory.TASK,
         type: 'delivery_reminder',
         watch: watchIds.has(recipientId),
-        title: `Yetkazishgacha ${label} qoldi — #${order.orderNumber}`,
+        title: `Yetkazishgacha ${label} qoldi — № ${order.orderNumber}`,
         body,
         data: {
           orderId: order.id,
@@ -762,8 +762,8 @@ export class NotificationSchedulerService {
     const n = order.orderNumber;
     const title =
       stage === 'prior'
-        ? `Ertaga topshirish — #${n}`
-        : `Bugun topshirish kerak — #${n}`;
+        ? `Ertaga topshirish — № ${n}`
+        : `Bugun topshirish kerak — № ${n}`;
 
     const inApp: RoutedNotification[] = staff.map((recipientId) => ({
       recipientId,
@@ -804,8 +804,8 @@ export class NotificationSchedulerService {
     const selfPickup = order.deliveryMode === OrderLogisticsMode.CUSTOMER;
     const readySms =
       stage === 'prior'
-        ? `Hurmatli mijoz, #${n} buyurtmangizni ertaga olib ketishingiz mumkin.`
-        : `Hurmatli mijoz, #${n} buyurtmangizni bugun olib ketishingiz mumkin.`;
+        ? `Hurmatli mijoz, № ${n} buyurtmangizni ertaga olib ketishingiz mumkin.`
+        : `Hurmatli mijoz, № ${n} buyurtmangizni bugun olib ketishingiz mumkin.`;
     if (selfPickup && order.customer?.telegramChatId) {
       outbound.push({
         channel: NotificationChannel.TELEGRAM,
@@ -827,8 +827,8 @@ export class NotificationSchedulerService {
           textRu: COPY.notify(
             order.customer?.company?.name ?? null,
             stage === 'prior'
-              ? `Уважаемый клиент, заказ #${n} можно забрать завтра.`
-              : `Уважаемый клиент, заказ #${n} можно забрать сегодня.`,
+              ? `Уважаемый клиент, заказ № ${n} можно забрать завтра.`
+              : `Уважаемый клиент, заказ № ${n} можно забрать сегодня.`,
             null,
             notificationEmoji({
               type: 'order_packaged',
@@ -947,10 +947,10 @@ export class NotificationSchedulerService {
     const customer = order.customer?.fullName?.trim() || null;
     const title =
       stage === 'prior'
-        ? `#${n} ertaga tayyor bo'lishi kerak`
+        ? `№ ${n} ertaga tayyor bo'lishi kerak`
         : stage === 'today'
-          ? `#${n} bugun tayyor bo'lishi kerak`
-          : `#${n} tayyor bo'lish muddati o'tdi`;
+          ? `№ ${n} bugun tayyor bo'lishi kerak`
+          : `№ ${n} tayyor bo'lish muddati o'tdi`;
     const action =
       stage === 'overdue'
         ? 'Nega kechikayotganini aniqlang.'
@@ -1039,7 +1039,7 @@ export class NotificationSchedulerService {
       const body =
         [
           customerName ? `Mijoz: ${customerName}` : null,
-          isQuality && orderNumber ? `Buyurtma: #${orderNumber}` : null,
+          isQuality && orderNumber ? `Buyurtma: № ${orderNumber}` : null,
         ]
           .filter(Boolean)
           .join(' · ') || null;
@@ -1118,7 +1118,7 @@ export class NotificationSchedulerService {
         recipientId,
         category: NotificationCategory.TASK,
         type: 'item_washed',
-        title: `Buyum qadoqlashga tayyor — #${orderNumber ?? ''}`,
+        title: `Buyum qadoqlashga tayyor — № ${orderNumber ?? ''}`,
         body: [
           `Buyum: ${item.shortId}`,
           item.dryingLocation ? `Quritish joyi: ${item.dryingLocation}` : null,
@@ -1205,8 +1205,8 @@ export class NotificationSchedulerService {
       const waitedLabel = Math.round(waited);
       const urgent = order.isUrgent;
       const title = urgent
-        ? `Shoshilinch buyurtma hali olinmadi — #${order.orderNumber}`
-        : `Tezkor buyurtma hali olinmadi — #${order.orderNumber}`;
+        ? `Shoshilinch buyurtma hali olinmadi — № ${order.orderNumber}`
+        : `Tezkor buyurtma hali olinmadi — № ${order.orderNumber}`;
       const facts = [
         `${formatRemaining(waitedLabel)}dan beri kutmoqda`,
         customer ? `Mijoz: ${customer}` : null,
@@ -1366,8 +1366,8 @@ export class NotificationSchedulerService {
               ? 'qadoqlash'
               : 'yetkazish';
         const title = urgent
-          ? `Shoshilinch buyurtma — ${stageLabel} kutmoqda — #${order.orderNumber}`
-          : `⚡ Tezkor ${stageLabel} kutmoqda — #${order.orderNumber}`;
+          ? `Shoshilinch buyurtma — ${stageLabel} kutmoqda — № ${order.orderNumber}`
+          : `⚡ Tezkor ${stageLabel} kutmoqda — № ${order.orderNumber}`;
         const type = urgent
           ? `urgent_stuck_${bucket.key}`
           : `express_stuck_${bucket.key}`;

@@ -141,7 +141,7 @@ export function IncomePage() {
                       to={`/orders/${r.orderId}`}
                       className="font-medium text-primary hover:underline"
                     >
-                      #{r.orderNumber}
+                      № {r.orderNumber}
                     </Link>
                   </TableCell>
                   <TableCell>

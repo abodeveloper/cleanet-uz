@@ -4816,7 +4816,7 @@ export class PayrollService {
       (await manager.findOne(PayrollSettings, { where: { companyId } })) ??
       (await this.getSettings());
     const label = [
-      item.order?.orderNumber != null ? `#${item.order.orderNumber}` : null,
+      item.order?.orderNumber != null ? `№ ${item.order.orderNumber}` : null,
       item.shortId ?? null,
     ]
       .filter(Boolean)

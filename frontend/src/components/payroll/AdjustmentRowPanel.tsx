@@ -39,7 +39,7 @@ export function AdjustmentRowPanel({
     u ? ((serviceUnits as Record<string, string>)[u] ?? u) : '';
   const rw = detail.rewash;
   const orderLabel = detail.order
-    ? [`#${detail.order.number}`, detail.item?.code].filter(Boolean).join(' · ')
+    ? [`№ ${detail.order.number}`, detail.item?.code].filter(Boolean).join(' · ')
     : detail.item?.code ?? null;
 
   const orderValue = orderLabel ? (

@@ -514,7 +514,7 @@ export function OrdersPage() {
                     <TableIndexCell index={index} rowOffset={rowOffset} />
                     <TableCell className="font-semibold text-primary">
                       <span className="inline-flex items-center gap-1">
-                        #{order.orderNumber}
+                        № {order.orderNumber}
                         {order.status === "completed" ? (
                           <span
                             className="text-emerald-600 dark:text-emerald-400"

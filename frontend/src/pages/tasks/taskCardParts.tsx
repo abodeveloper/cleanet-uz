@@ -664,7 +664,7 @@ export function TaskCardOrderRef({
 }) {
   const orderBadge = (
     <span className="inline-flex shrink-0 rounded-md border border-border/70 bg-muted/60 px-2 py-0.5 font-mono text-xs font-semibold text-foreground">
-      #{orderNumber}
+      № {orderNumber}
     </span>
   );
 

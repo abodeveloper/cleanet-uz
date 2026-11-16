@@ -111,7 +111,7 @@ export function QualityHistoryTable({
                   to={`/orders/${item.order.id}`}
                   className="font-semibold text-primary hover:underline"
                 >
-                  #{item.order.orderNumber}
+                  № {item.order.orderNumber}
                 </Link>
               ) : (
                 '—'

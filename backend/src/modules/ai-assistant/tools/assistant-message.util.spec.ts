@@ -79,3 +79,12 @@ describe('extractPhoneQuery / redactPii', () => {
     expect(redactPii('Mijoz +998901234567 qarzi')).toBe('Mijoz ***4567 qarzi');
   });
 });
+
+describe('buyurtma raqami — № belgisi bilan ham', () => {
+  it('«№ 2», «№2», «#2» — hammasi buyurtma', () => {
+    expect(extractOrderRef('№ 2 ni shoshilinch qil')).toBe('2');
+    expect(extractOrderRef('№ 15 holati o‘zgarsa xabar ber')).toBe('15');
+    expect(extractOrderRef('№7 qayerda?')).toBe('7');
+    expect(extractOrderRef('#7 qayerda?')).toBe('7');
+  });
+});

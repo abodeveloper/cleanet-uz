@@ -1355,7 +1355,7 @@ export class TelegramCustomerFlowService {
     return views.map((o) => [
       {
         // Qisqa: «💳 #12 · 150 000 so'm» — uzun matn tugmada kesilardi.
-        text: `💳 #${o.orderNumber} · ${formatSom(
+        text: `💳 № ${o.orderNumber} · ${formatSom(
           orderRemaining({
             total: Number(o.totalAmount) || 0,
             paid: Number(o.paidAmount) || 0,

@@ -486,7 +486,7 @@ export function orderNavLink(
 ): AssistantNavLink {
   return {
     href: `/orders/${id}`,
-    label: `Buyurtma #${orderNumber}`,
+    label: `Buyurtma № ${orderNumber}`,
     kind: 'order',
   };
 }

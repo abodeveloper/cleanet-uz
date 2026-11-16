@@ -957,8 +957,8 @@ export class OrderSupportService {
       const n = active.orderNumber;
       throw new BadRequestException(
         active.leg === 'delivery'
-          ? `Siz hozir #${n} ni yetkazyapsiz («Yetkazib berish → Yo‘lda»). Bir vaqtda bitta mijozga yo‘lga chiqiladi — avval uni yetkazing yoki o‘sha yerda «Yo‘lda»ni bekor qiling`
-          : `Siz hozir #${n} ni olib kelishga yo‘ldasiz («Olib kelish → Yo‘lda»). Bir vaqtda bitta mijozga yo‘lga chiqiladi — avval uni mashinaga oling yoki o‘sha yerda «Yo‘lda»ni bekor qiling`,
+          ? `Siz hozir № ${n} ni yetkazyapsiz («Yetkazib berish → Yo‘lda»). Bir vaqtda bitta mijozga yo‘lga chiqiladi — avval uni yetkazing yoki o‘sha yerda «Yo‘lda»ni bekor qiling`
+          : `Siz hozir № ${n} ni olib kelishga yo‘ldasiz («Olib kelish → Yo‘lda»). Bir vaqtda bitta mijozga yo‘lga chiqiladi — avval uni mashinaga oling yoki o‘sha yerda «Yo‘lda»ni bekor qiling`,
       );
     }
   }

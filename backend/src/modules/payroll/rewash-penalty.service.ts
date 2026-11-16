@@ -147,7 +147,7 @@ export class RewashPenaltyService {
       select: ['id', 'orderNumber'],
     });
     const label = [
-      order?.orderNumber != null ? `#${order.orderNumber}` : null,
+      order?.orderNumber != null ? `№ ${order.orderNumber}` : null,
       item?.shortId ?? null,
     ]
       .filter(Boolean)

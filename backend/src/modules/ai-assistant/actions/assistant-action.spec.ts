@@ -520,7 +520,7 @@ describe('AI yordamchi amallari', () => {
     orderRepo.findOne.mockResolvedValue({ ...order, isUrgent: true });
     expect(await outcome('#452 ni shoshilinch qil', [])).toEqual({
       proposals: [],
-      rejected: ['#452 allaqachon shoshilinch'],
+      rejected: ['№\u00a0452 allaqachon shoshilinch'],
     });
     orderRepo.findOne.mockResolvedValue({
       ...order,

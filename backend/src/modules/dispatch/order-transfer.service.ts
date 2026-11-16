@@ -162,7 +162,7 @@ export class OrderTransferService {
     await this.notifySafely(companyId, to.id, user.userId, {
       type: 'order_transfer_request',
       msg: 'order_transfer_request',
-      title: `${actorLabelUz(from.role, from.name)} sizga #${cand.orderNumber} ni bermoqchi`,
+      title: `${actorLabelUz(from.role, from.name)} sizga № ${cand.orderNumber} ni bermoqchi`,
       body: [
         cand.customerName ? `Mijoz: ${cand.customerName}` : null,
         note ? `Izoh: ${note}` : null,
@@ -224,7 +224,7 @@ export class OrderTransferService {
       await this.notifySafely(companyId, req.fromDriverId, user.userId, {
         type: 'order_transfer_answered',
         msg: 'order_transfer_rejected',
-        title: `${actorLabelUz(me.role, me.name)} #${cand.orderNumber} ni olmadi`,
+        title: `${actorLabelUz(me.role, me.name)} № ${cand.orderNumber} ni olmadi`,
         body: ['Buyurtma sizda qoldi.'],
         cand,
         extra: {
@@ -268,7 +268,7 @@ export class OrderTransferService {
       await this.notifySafely(req.companyId, req.fromDriverId, null, {
         type: 'order_transfer_answered',
         msg: 'order_transfer_expired',
-        title: `#${cand.orderNumber} ni berish taklifiga javob bo‘lmadi`,
+        title: `№ ${cand.orderNumber} ni berish taklifiga javob bo‘lmadi`,
         body: [`${actorLabelUz(to.role, to.name)} javob bermadi`, 'Buyurtma sizda qoldi.'],
         cand,
         extra: {

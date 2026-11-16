@@ -221,7 +221,7 @@ export function HandoverConfirmDialog({
                 : t('cashHandover.digital.title')}
             </DialogTitle>
             <DialogDescription className="truncate text-xs text-muted-foreground">
-              <span className="font-medium text-foreground">#{orderNumber}</span>
+              <span className="font-medium text-foreground">№ {orderNumber}</span>
               {customerName ? ` · ${customerName}` : ''}
               {' · '}
               {methodLabel} · {formatMoney(String(full))}

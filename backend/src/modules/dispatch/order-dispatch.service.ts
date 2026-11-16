@@ -417,7 +417,7 @@ export class OrderDispatchService {
         );
         released += 1;
       } catch (err) {
-        this.logger.warn(`Yuklanmaganni qaytarish bo'lmadi #${r.order_number}: ${(err as Error).message}`);
+        this.logger.warn(`Yuklanmaganni qaytarish bo'lmadi № ${r.order_number}: ${(err as Error).message}`);
       }
     }
     return released;
@@ -487,7 +487,7 @@ export class OrderDispatchService {
         this.bumpLoad(ctx, best.driverId, 'delivery', 1);
         baseCache.clear();
       } catch (err) {
-        this.logger.warn(`Ko'chirish bo'lmadi #${cand.orderNumber}: ${(err as Error).message}`);
+        this.logger.warn(`Ko'chirish bo'lmadi № ${cand.orderNumber}: ${(err as Error).message}`);
       }
     }
     return moved;
@@ -548,7 +548,7 @@ export class OrderDispatchService {
         }
         moved += 1;
       } catch (err) {
-        this.logger.warn(`Qayta olish bo'lmadi #${cand.orderNumber}: ${(err as Error).message}`);
+        this.logger.warn(`Qayta olish bo'lmadi № ${cand.orderNumber}: ${(err as Error).message}`);
       }
     }
     return moved;
@@ -616,7 +616,7 @@ export class OrderDispatchService {
       }
       return true;
     } catch (err) {
-      this.logger.warn(`Avtomatik tayinlash bo'lmadi #${cand.orderNumber}: ${(err as Error).message}`);
+      this.logger.warn(`Avtomatik tayinlash bo'lmadi № ${cand.orderNumber}: ${(err as Error).message}`);
       return false;
     }
   }
@@ -664,7 +664,7 @@ export class OrderDispatchService {
             recipientId,
             category: NotificationCategory.TASK,
             type: 'off_hours_order_open',
-            title: `Vaqtdan tashqari buyurtma — #${cand.orderNumber}`,
+            title: `Vaqtdan tashqari buyurtma — № ${cand.orderNumber}`,
             body: `${when} · Olmoqchi bo‘lsangiz, «Reja → Navbat» dan oling`,
             data: { ...data, msg: 'off_hours_order_open', url: '/tasks/plan?day=queue' },
           })),
@@ -679,7 +679,7 @@ export class OrderDispatchService {
             recipientId,
             category: NotificationCategory.TASK,
             type: 'off_hours_order_unclaimed',
-            title: `Vaqtdan tashqari buyurtmani hech kim olmadi — #${cand.orderNumber}`,
+            title: `Vaqtdan tashqari buyurtmani hech kim olmadi — № ${cand.orderNumber}`,
             body: `${when} · Haydovchi bilan gaplashing yoki mijoz bilan vaqtni o‘zgartiring`,
             data: { ...data, msg: 'off_hours_order_unclaimed', url: '/operations/logistics' },
           })),
@@ -687,7 +687,7 @@ export class OrderDispatchService {
         );
       }
     } catch (err) {
-      this.logger.warn(`Vaqtdan tashqari buyurtma xabari ketmadi #${cand.orderNumber}: ${(err as Error).message}`);
+      this.logger.warn(`Vaqtdan tashqari buyurtma xabari ketmadi № ${cand.orderNumber}: ${(err as Error).message}`);
     }
   }
 

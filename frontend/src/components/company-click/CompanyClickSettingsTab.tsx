@@ -281,7 +281,7 @@ export function CompanyClickSettingsTab() {
                       to={`/orders/${row.orderId}`}
                       className="text-primary hover:underline"
                     >
-                      #{row.orderNumber ?? '—'}
+                      № {row.orderNumber ?? '—'}
                     </Link>
                     {row.customerName ? ` · ${row.customerName}` : null}
                   </p>

@@ -15,7 +15,7 @@ export function OrderNumberChip({
   link?: boolean;
   onNavigate?: () => void;
 }) {
-  const label = `#${orderNumber}`;
+  const label = `№ ${orderNumber}`;
   const className =
     'inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-semibold tabular-nums text-primary transition-colors hover:bg-primary/15';
 

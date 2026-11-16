@@ -198,7 +198,7 @@ describe('AssistantDataToolsService', () => {
     );
     expect(r.ok).toBe(true);
     expect(r.summary).toContain('«Kassani yopish»');
-    expect(r.summary).toContain('#15 holati o‘zgarsa');
+    expect(r.summary).toContain('№\u00a015 holati o‘zgarsa');
   });
 
   it('overview_stats faqat admin uchun', async () => {
@@ -277,7 +277,7 @@ describe('AssistantDataToolsService', () => {
       { name: 'order_lookup', params: { orderRef: '452' } },
     ]);
     expect(results[0].ok).toBe(true);
-    expect(results[0].summary).toContain('#452');
+    expect(results[0].summary).toContain('№\u00a0452');
     expect(results[0].summary).toContain('washing');
     expect(results[0].links?.some((l) => l.href === '/orders/ord-1')).toBe(
       true,
@@ -662,7 +662,7 @@ describe('AssistantDataToolsService', () => {
       // Ochiq ro'yxat ish tartibida — yaratilgan sana bo'yicha emas.
       expect(q.sortBy).toBeUndefined();
       expect(r.summary).toContain('jami 7 ta');
-      expect(r.summary).toContain('#12');
+      expect(r.summary).toContain('№\u00a012');
       expect(r.summary).toContain('qoldiq 150 000');
       expect(r.summary).toContain('SHOSHILINCH');
       expect(r.summary).toContain('yana 6 ta');

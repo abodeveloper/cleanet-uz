@@ -53,7 +53,7 @@ function WaiverCard({ row }: { row: WaiverRequestRow }) {
                 to={`/orders/${row.orderId}`}
                 className="font-mono text-sm font-semibold text-primary hover:underline"
               >
-                #{row.orderNumber ?? '—'}
+                № {row.orderNumber ?? '—'}
               </Link>
               <span className="truncate text-sm font-medium">
                 {row.customerName ?? '—'}
@@ -211,7 +211,7 @@ export function MyWaiversTab() {
                           to={`/orders/${row.orderId}`}
                           className="font-medium tabular-nums text-primary hover:underline"
                         >
-                          #{row.orderNumber ?? '—'}
+                          № {row.orderNumber ?? '—'}
                         </Link>
                       </TableCell>
                       <TableCell>{row.customerName ?? '—'}</TableCell>
@@ -280,7 +280,7 @@ export function MyWaiversTab() {
                           to={`/orders/${row.orderId}`}
                           className="font-medium tabular-nums text-primary hover:underline"
                         >
-                          #{row.orderNumber ?? '—'}
+                          № {row.orderNumber ?? '—'}
                         </Link>
                       </TableCell>
                       <TableCell>{row.customerName ?? '—'}</TableCell>

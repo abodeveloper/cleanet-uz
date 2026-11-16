@@ -457,7 +457,7 @@ function ClosedOutcome({ request }: { request: OrderRequest }) {
             {t('orderRequests.closed.converted')}
             {request.order ? (
               <Link to={`/orders/${request.order.id}`} className="hover:underline">
-                #{request.order.orderNumber}
+                № {request.order.orderNumber}
               </Link>
             ) : null}
           </span>

@@ -628,13 +628,13 @@ export function formatOrderListLine(order: Order): string {
   const st = customerFacingStatus(order.status, order.fulfillmentMode);
   const total = customerTotals(order).final;
   const money = total > 0.5 ? ` · ${formatSom(total)}` : '';
-  return `#${order.orderNumber} · ${st.title}${money}`;
+  return `№ ${order.orderNumber} · ${st.title}${money}`;
 }
 
 /** Inline tugma matni (64 belgi). */
 export function formatCustomerOrderButton(order: Order): string {
   const st = customerFacingStatus(order.status, order.fulfillmentMode);
-  return `#${order.orderNumber} · ${st.title}`.slice(0, 64);
+  return `№ ${order.orderNumber} · ${st.title}`.slice(0, 64);
 }
 
 const WASHED_OR_LATER: string[] = [
@@ -660,7 +660,7 @@ export function formatCustomerOrderDetail(order: Order): string {
   const st = customerFacingStatus(order.status, order.fulfillmentMode);
 
   const lines: string[] = [
-    head(`${L('Buyurtma', 'Заказ')} #${order.orderNumber}`),
+    head(`${L('Buyurtma', 'Заказ')} № ${order.orderNumber}`),
   ];
 
   const flags: string[] = [];

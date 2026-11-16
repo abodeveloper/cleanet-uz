@@ -105,7 +105,7 @@ export class TelegramOnSiteTasksService {
       ? businessDateTimeLabel(new Date(task.onSiteScheduledAt))
       : null;
     const parts = [
-      `#${task.orderNumber}`,
+      `№ ${task.orderNumber}`,
       statusLabel(String(task.status)),
       name,
     ];
@@ -116,7 +116,7 @@ export class TelegramOnSiteTasksService {
   private formatTaskCard(task: OnSiteTaskRow): string {
     const c = task.customer;
     const lines = [
-      title('🧺', `Joyida #${task.orderNumber}`),
+      title('🧺', `Joyida № ${task.orderNumber}`),
       '',
       line('Holat', statusLabel(String(task.status))),
       line('Mijoz', c?.fullName?.trim() || '—'),
@@ -401,16 +401,16 @@ export class TelegramOnSiteTasksService {
       const status = order.status ? statusLabel(String(order.status)) : '';
       const heading =
         kind === 'claim'
-          ? `Buyurtma #${num} olindi`
+          ? `Buyurtma № ${num} olindi`
           : kind === 'en_route'
-            ? `Buyurtma #${num} — yo‘ldasiz`
+            ? `Buyurtma № ${num} — yo‘ldasiz`
             : kind === 'arrive'
-              ? `Buyurtma #${num} — yetib keldingiz`
+              ? `Buyurtma № ${num} — yetib keldingiz`
               : kind === 'release'
-              ? `Buyurtma #${num} — egallash bekor`
+              ? `Buyurtma № ${num} — egallash bekor`
               : kind === 'undo_en_route'
-                ? `Buyurtma #${num} — «yo‘lda» bekor`
-                : `Buyurtma #${num} tugatildi`;
+                ? `Buyurtma № ${num} — «yo‘lda» bekor`
+                : `Buyurtma № ${num} tugatildi`;
       await this.api.sendMessage(
         chatId,
         [

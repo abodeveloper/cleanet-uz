@@ -8,8 +8,8 @@ export function extractOrderRef(message: string): string | null {
   );
   if (uuidMatch) return uuidMatch[0];
 
-  // Kichik korxonada raqamlar 1 dan boshlanadi — «#7» ham buyurtma.
-  const hashMatch = text.match(/#\s*(\d{1,8})\b/);
+  // Kichik korxonada raqamlar 1 dan boshlanadi — «№ 7» / «#7» ham buyurtma.
+  const hashMatch = text.match(/[#№]\s*(\d{1,8})\b/);
   if (hashMatch) return hashMatch[1];
 
   // «buyurtma 7» — lekin «buyurtma 5 ta» sanoq, raqam emas.

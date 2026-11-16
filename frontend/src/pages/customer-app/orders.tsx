@@ -65,10 +65,10 @@ export function OrderList({ orders }: { orders: CustomerAppOrderSummary[] }) {
             title={o.statusTitle}
             subtitle={
               o.canRate
-                ? `#${o.orderNumber} · ${t('customerApp.rate.ask')}`
+                ? `№ ${o.orderNumber} · ${t('customerApp.rate.ask')}`
                 : o.itemCount > 0
-                  ? `#${o.orderNumber} · ${t('customerApp.order.items', { count: o.itemCount })}`
-                  : `#${o.orderNumber}`
+                  ? `№ ${o.orderNumber} · ${t('customerApp.order.items', { count: o.itemCount })}`
+                  : `№ ${o.orderNumber}`
             }
             after={<MoneyStatus order={o} />}
           />

@@ -273,7 +273,7 @@ function WorkshopLocationCard({ item }: { item: WorkshopLocationItem }) {
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="font-semibold tracking-tight">
-            #{item.orderNumber}
+            № {item.orderNumber}
           </span>
           <Badge variant="muted" className="font-mono text-[10px]">
             {formatShortId(item.shortId)}

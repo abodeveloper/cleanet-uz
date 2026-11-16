@@ -179,7 +179,7 @@ function PenaltyLinesTable({ lines }: { lines: PayrollPenaltyLine[] }) {
                     orderNumber={line.orderNumber || 0}
                   />
                 ) : (
-                  `#${line.orderNumber || '—'}`
+                  `№ ${line.orderNumber || '—'}`
                 )}
               </TableCell>
               <TableCell className="min-w-[8rem] py-2 text-sm font-medium leading-snug break-words">
@@ -224,7 +224,7 @@ function PenaltyLinesList({ lines }: { lines: PayrollPenaltyLine[] }) {
                   orderNumber={line.orderNumber || 0}
                 />
               ) : (
-                <span className="font-medium">#{line.orderNumber || '—'}</span>
+                <span className="font-medium">№ {line.orderNumber || '—'}</span>
               )}
               <p className="mt-0.5 break-words leading-snug">{line.serviceName}</p>
               <p className="mt-0.5 text-xs text-muted-foreground">

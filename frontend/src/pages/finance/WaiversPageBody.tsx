@@ -112,7 +112,7 @@ function HistoryTable({
                   to={`/orders/${row.orderId}`}
                   className="font-medium tabular-nums text-primary hover:underline"
                 >
-                  #{row.orderNumber ?? '—'}
+                  № {row.orderNumber ?? '—'}
                 </Link>
               </TableCell>
               <TableCell>{row.customerName ?? '—'}</TableCell>
@@ -196,7 +196,7 @@ function QueueTable({
                   to={`/orders/${row.orderId}`}
                   className="font-medium tabular-nums text-primary hover:underline"
                 >
-                  #{row.orderNumber ?? '—'}
+                  № {row.orderNumber ?? '—'}
                 </Link>
               </TableCell>
               <TableCell>{row.customerName ?? '—'}</TableCell>
@@ -293,7 +293,7 @@ function LiabilitiesTable({
                   to={`/orders/${row.orderId}`}
                   className="tabular-nums text-primary hover:underline"
                 >
-                  #{row.orderNumber ?? '—'}
+                  № {row.orderNumber ?? '—'}
                 </Link>
               </TableCell>
               <TableCell>{row.customerName ?? '—'}</TableCell>

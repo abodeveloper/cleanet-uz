@@ -149,7 +149,7 @@ export function MyRewashCard({
                   >
                     <div className="min-w-0">
                       <p className="text-sm font-medium">
-                        {e.orderNumber != null ? `#${e.orderNumber}` : ''}
+                        {e.orderNumber != null ? `№ ${e.orderNumber}` : ''}
                         {e.shortId ? ` · ${e.shortId}` : ''}
                         <span className="font-normal text-muted-foreground"> · {category}</span>
                       </p>

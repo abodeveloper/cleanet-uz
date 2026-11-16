@@ -44,8 +44,13 @@ const CODES: Record<string, string> = {
 
 const isSnake = (code: string) => code.includes('_');
 
+/** «#12» → «№ 12» — tizimning hamma ekranida buyurtma raqami shunday. */
+export function orderNoSign(text: string): string {
+  return text.replace(/(^|[\s(«"'*|,;:—–-])#(\d{1,8})\b/g, '$1№\u00a0$2');
+}
+
 export function humanizeCodes(text: string): string {
-  let out = text;
+  let out = orderNoSign(text);
   // «sexga qabul kutmoqda (pending_intake)» — nom allaqachon bor: qavs olinadi.
   out = out.replace(
     /\s*\(\s*`?([a-z]+(?:_[a-z]+)*)`?\s*\)/g,
@@ -63,9 +68,8 @@ export function humanizeCodes(text: string): string {
   );
   // «holati: **pending**», «holat: queued» — bitta so'zli kod ham, faqat
   // qalin yoki «holat» so'zidan keyin (oddiy matndagi «operator» tegilmaydi).
-  out = out.replace(
-    /\*\*([a-z]+(?:_[a-z]+)*)\*\*/g,
-    (whole, code: string) => (CODES[code] ? `**${CODES[code]}**` : whole),
+  out = out.replace(/\*\*([a-z]+(?:_[a-z]+)*)\*\*/g, (whole, code: string) =>
+    CODES[code] ? `**${CODES[code]}**` : whole,
   );
   out = out.replace(
     /(holat\S*\s*:?\s*)([a-z]+)\b/g,

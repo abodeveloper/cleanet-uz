@@ -924,7 +924,7 @@ export function OnSiteTaskCard({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              #{task.orderNumber} — {t("tasks.washers.editTitle")}
+              № {task.orderNumber} — {t("tasks.washers.editTitle")}
             </DialogTitle>
             <DialogDescription>{t("tasks.washers.editDesc")}</DialogDescription>
           </DialogHeader>

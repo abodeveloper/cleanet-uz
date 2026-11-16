@@ -490,9 +490,9 @@ export function tashkentWhen(iso: string, now = new Date()): string {
 export function describeProposalUz(a: AssistantActionProposal): string {
   if (a.type === 'mark_urgent') {
     if (a.params.clear) {
-      return `#${a.params.orderNumber} buyurtmadan shoshilinchlikni olib tashlash`;
+      return `№ ${a.params.orderNumber} buyurtmadan shoshilinchlikni olib tashlash`;
     }
-    return `#${a.params.orderNumber} buyurtmani shoshilinch qilish · sabab: ${a.params.reason}`;
+    return `№ ${a.params.orderNumber} buyurtmani shoshilinch qilish · sabab: ${a.params.reason}`;
   }
   if (a.type === 'schedule_call') {
     return `${a.params.customers.length} ta mijozga qo‘ng‘iroq rejalashtirish (${a.params.customers
@@ -500,10 +500,10 @@ export function describeProposalUz(a: AssistantActionProposal): string {
       .join(', ')})`;
   }
   if (a.type === 'assign_driver') {
-    return `#${a.params.orderNumber} buyurtmaga haydovchi biriktirish: ${a.params.driverName}`;
+    return `№ ${a.params.orderNumber} buyurtmaga haydovchi biriktirish: ${a.params.driverName}`;
   }
   if (a.type === 'add_order_note') {
-    return `#${a.params.orderNumber} buyurtma izohiga qo‘shish: «${a.params.note}»`;
+    return `№ ${a.params.orderNumber} buyurtma izohiga qo‘shish: «${a.params.note}»`;
   }
   if (a.type === 'remind_me') {
     return `Xodimning o‘ziga eslatma — ${tashkentWhen(a.params.dueAt)} (Toshkent vaqti, AYNAN shunday ayting): «${a.params.text}»`;
@@ -527,7 +527,7 @@ export function describeProposalUz(a: AssistantActionProposal): string {
       ...(p.reminders ?? []).map(
         (r) => `eslatma «${r.text}» (${tashkentWhen(r.dueAt)})`,
       ),
-      ...(p.orderWatches ?? []).map((w) => `#${w.orderNumber} kuzatuvi`),
+      ...(p.orderWatches ?? []).map((w) => `№ ${w.orderNumber} kuzatuvi`),
       ...p.watches.map((w) => `ko‘rsatkich kuzatuvi (${w.metric})`),
     ];
     return `O‘chirish: ${parts.join('; ')}`;
@@ -535,8 +535,8 @@ export function describeProposalUz(a: AssistantActionProposal): string {
   const p = a.params;
   const base =
     p.kind === 'changes'
-      ? `#${p.orderNumber} holati o‘zgarsa xabar berish (${WATCH_CHANGES_DAYS} kungacha kuzatiladi)`
-      : `#${p.orderNumber} ${p.minutes} daqiqadan keyin ham shu holatda bo‘lsa xabar berish`;
+      ? `№ ${p.orderNumber} holati o‘zgarsa xabar berish (${WATCH_CHANGES_DAYS} kungacha kuzatiladi)`
+      : `№ ${p.orderNumber} ${p.minutes} daqiqadan keyin ham shu holatda bo‘lsa xabar berish`;
   return p.requestedMinutes
     ? `${base} — so‘ralgan ${p.requestedMinutes} daqiqa chegaradan tashqarida (${WATCH_MIN_MINUTES} daqiqa … ${WATCH_MAX_MINUTES / 1440} kun), shuni ayting`
     : base;

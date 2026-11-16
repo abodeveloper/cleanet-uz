@@ -50,11 +50,11 @@ export function WorkOrderCards({
                   to={`/orders/${o.id}`}
                   className="rounded-md bg-primary/10 px-2 py-0.5 text-xs font-semibold tabular-nums text-primary"
                 >
-                  #{o.number}
+                  № {o.number}
                 </Link>
               ) : (
                 <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-semibold tabular-nums">
-                  #{o.number}
+                  № {o.number}
                 </span>
               )}
               {statusLabel && o.status ? (
@@ -173,11 +173,11 @@ export function WorkOrderCards({
                               to={`/orders/${o.id}`}
                               className="rounded-md bg-primary/10 px-2 py-0.5 text-xs font-semibold tabular-nums text-primary hover:bg-primary/20"
                             >
-                              #{o.number}
+                              № {o.number}
                             </Link>
                           ) : (
                             <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-semibold tabular-nums">
-                              #{o.number}
+                              № {o.number}
                             </span>
                           )
                         ) : null}

@@ -455,7 +455,7 @@ export class WaiverRequestsService {
       const note =
         rejectReason ||
         (order?.orderNumber != null
-          ? `Kechish jarimasi (#${order.orderNumber})`
+          ? `Kechish jarimasi (№ ${order.orderNumber})`
           : 'Kechish jarimasi');
 
       // Darhol hisobga: qo‘lda jarima bilan bir xil yo‘l (ledger + qoldiq).

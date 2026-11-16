@@ -31,7 +31,7 @@ export function DriverDutyRow() {
   const ended = !!data.endedAt;
   const inLast = started && !!data.lastOrdersAt;
   // Oylikdagi haydovchiga ish tugashidan bir soat oldin ochiladi (server ham tekshiradi).
-  const vanNumbers = data.vanOrders.map((o) => `#${o.orderNumber}`).join(', ');
+  const vanNumbers = data.vanOrders.map((o) => `№ ${o.orderNumber}`).join(', ');
   const overnight = data.vanOrders.some((o) => o.overnight);
   const lastLocked = !!data.lastOrdersFrom && new Date(data.lastOrdersFrom).getTime() > Date.now();
   const start = () =>

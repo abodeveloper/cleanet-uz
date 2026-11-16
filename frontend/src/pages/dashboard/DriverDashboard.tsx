@@ -122,7 +122,7 @@ export function DriverDashboard() {
                 icon={Truck}
                 label={t('dispatch.duty.vanOvernight', {
                   count: overnight.length,
-                  orders: overnight.map((o) => `#${o.orderNumber}`).join(', '),
+                  orders: overnight.map((o) => `№ ${o.orderNumber}`).join(', '),
                 })}
                 count={overnight.length}
                 to="/tasks"

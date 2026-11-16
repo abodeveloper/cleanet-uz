@@ -1719,7 +1719,7 @@ export class PaymentsService {
         const adjNote =
           note ||
           (orderNum != null
-            ? `${methodLabel} farqi (#${orderNum})`
+            ? `${methodLabel} farqi (№ ${orderNum})`
             : `${methodLabel} farqi`);
         const now = new Date();
         const adjustment = await manager.save(

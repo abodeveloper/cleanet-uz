@@ -370,7 +370,7 @@ export class AssistantExploreToolsService {
             Number(o.paidAmount) -
             Number(o.waivedAmount);
       return [
-        `- #${o.orderNumber}`,
+        `- № ${o.orderNumber}`,
         clean(o.customer?.fullName, 30) || 'mijozsiz',
         `holat: ${o.status}`,
         `summa ${money(o.totalAmount)}`,
@@ -464,7 +464,7 @@ export class AssistantExploreToolsService {
       `Buyurtmalari: jami ${total} ta${rows.length ? ', oxirgilari:' : '.'}`,
       ...rows.map(
         (o) =>
-          `- #${o.orderNumber} · ${shortStamp(o.createdAt).slice(0, 8)} · holat: ${o.status} · ${money(o.totalAmount)}${o.customerRating ? ` · baho ${o.customerRating}` : ''}`,
+          `- № ${o.orderNumber} · ${shortStamp(o.createdAt).slice(0, 8)} · holat: ${o.status} · ${money(o.totalAmount)}${o.customerRating ? ` · baho ${o.customerRating}` : ''}`,
       ),
     ].filter(Boolean);
 
@@ -497,7 +497,7 @@ export class AssistantExploreToolsService {
     }>;
     if (rows.length === 0) {
       return {
-        summary: `Buyurtma #${order.orderNumber}: jurnalda yozuv yo‘q.`,
+        summary: `Buyurtma № ${order.orderNumber}: jurnalda yozuv yo‘q.`,
         links: [orderNavLink(order.id, order.orderNumber)],
       };
     }
@@ -520,7 +520,7 @@ export class AssistantExploreToolsService {
     });
     return {
       summary: [
-        `Buyurtma #${order.orderNumber} tarixi (${rows.length} ta yozuv${rows.length > TIMELINE_MAX ? `, oxirgi ${TIMELINE_MAX} tasi` : ''}; vaqt — Toshkent):`,
+        `Buyurtma № ${order.orderNumber} tarixi (${rows.length} ta yozuv${rows.length > TIMELINE_MAX ? `, oxirgi ${TIMELINE_MAX} tasi` : ''}; vaqt — Toshkent):`,
         ...lines,
       ].join('\n'),
       links: [orderNavLink(order.id, order.orderNumber)],

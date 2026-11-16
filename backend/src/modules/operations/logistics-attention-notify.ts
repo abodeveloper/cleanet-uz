@@ -100,7 +100,7 @@ export function buildLogisticsAttentionNotification(
       ...(phase ? { phase } : {}),
       ...(duration ? { duration } : {}),
       ...(item.orderNumbers?.length
-        ? { orders: item.orderNumbers.map((x) => `#${x}`).join(', ') }
+        ? { orders: item.orderNumbers.map((x) => `№ ${x}`).join(', ') }
         : {}),
     },
   };
@@ -110,7 +110,7 @@ export function buildLogisticsAttentionNotification(
       if (n == null || !phase || !duration) return null;
       return {
         ...base,
-        title: `Haydovchisiz kechikdi — #${n}`,
+        title: `Haydovchisiz kechikdi — № ${n}`,
         body: `${phase} ${duration} kechikdi — haydovchi tayinlanmagan${customer ? ` · Mijoz: ${customer}` : ''}`,
       };
     case 'absent_holds':
@@ -118,20 +118,20 @@ export function buildLogisticsAttentionNotification(
       return {
         ...base,
         title: `${driver} ishda emas — qo‘lida buyurtma bor`,
-        body: `Unda turibdi: ${item.orderNumbers.map((x) => `#${x}`).join(', ')}`,
+        body: `Unda turibdi: ${item.orderNumbers.map((x) => `№ ${x}`).join(', ')}`,
       };
     case 'driver_overdue':
       if (n == null || !phase || !duration || !driver) return null;
       return {
         ...base,
-        title: `Kechikkan vazifa — #${n}`,
+        title: `Kechikkan vazifa — № ${n}`,
         body: `${phase} ${duration} kechikdi · Haydovchi: ${driver}`,
       };
     case 'stuck_en_route':
       if (n == null || !duration || !driver || !phase) return null;
       return {
         ...base,
-        title: `Mijozga yetib bormadi — #${n}`,
+        title: `Mijozga yetib bormadi — № ${n}`,
         body: `${phase}: ${duration}dan beri yo‘lda · Haydovchi: ${driver}`,
       };
     case 'stuck_in_van':
@@ -139,8 +139,8 @@ export function buildLogisticsAttentionNotification(
       return {
         ...base,
         title: item.overnight
-          ? `Kecha olingan gilam hali mashinada — #${n}`
-          : `Mashinada tiqilib qoldi — #${n}`,
+          ? `Kecha olingan gilam hali mashinada — № ${n}`
+          : `Mashinada tiqilib qoldi — № ${n}`,
         body:
           item.phase === 'pickup'
             ? `${duration}dan beri mashinada, sexga topshirilmagan · Haydovchi: ${driver}`
@@ -150,7 +150,7 @@ export function buildLogisticsAttentionNotification(
       if (n == null || !duration || !driver) return null;
       return {
         ...base,
-        title: `Topshirish kutmoqda — #${n}`,
+        title: `Topshirish kutmoqda — № ${n}`,
         body:
           item.step === 'returning'
             ? `Qaytarilgan, ${duration}dan beri sex tasdiqlamagan · Haydovchi: ${driver}`
@@ -187,7 +187,7 @@ export function buildLogisticsAttentionNotification(
       if (n == null) return null;
       return {
         ...base,
-        title: `Xaritada nuqta yo‘q — #${n}`,
+        title: `Xaritada nuqta yo‘q — № ${n}`,
         body: customer
           ? `Mijoz: ${customer} · Manzilni xaritada belgilang`
           : 'Manzilni xaritada belgilang',
@@ -211,7 +211,7 @@ export function buildVisitMismatchNotification(input: {
     category: NotificationCategory.TASK,
     type: 'logistics_visit_mismatch',
     watch: true,
-    title: `Tashrif mos kelmadi — #${input.orderNumber}`,
+    title: `Tashrif mos kelmadi — № ${input.orderNumber}`,
     body: [
       `${phase} · ${input.distanceM} m uzoqda`,
       input.driverName ? `Haydovchi: ${input.driverName}` : null,

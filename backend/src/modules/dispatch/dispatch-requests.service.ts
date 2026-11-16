@@ -190,7 +190,7 @@ export class DispatchRequestsService {
         recipientId,
         category: NotificationCategory.TASK,
         type: 'driver_return_request',
-        title: `${who} #${cand.orderNumber} ni qaytarmoqchi`,
+        title: `${who} № ${cand.orderNumber} ni qaytarmoqchi`,
         body: [
           cand.customerName ? `Mijoz: ${cand.customerName}` : null,
           reasonUz ? `Sabab: ${reasonUz}` : null,
@@ -261,7 +261,7 @@ export class DispatchRequestsService {
             recipientId: req.driverId,
             category: NotificationCategory.TASK,
             type: 'driver_return_request',
-            title: `#${number ?? ''} sizda qoladi`,
+            title: `№ ${number ?? ''} sizda qoladi`,
             body: [
               `${who} qaytarishga rozi bo‘lmadi`,
               text ? `Izoh: ${text}` : null,

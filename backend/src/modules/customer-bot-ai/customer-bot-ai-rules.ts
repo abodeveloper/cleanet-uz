@@ -202,7 +202,7 @@ export function factsText(f: CustomerBotAiFacts): string {
         const pay =
           o.remaining > 0 ? `to'lanadi: ${fmt(o.remaining)} so'm` : "to'langan";
         lines.push(
-          `- #${o.orderNumber} — ${o.status} · buyumlar: ${o.itemCount} ta · ${pay}`,
+          `- № ${o.orderNumber} — ${o.status} · buyumlar: ${o.itemCount} ta · ${pay}`,
         );
       }
     }

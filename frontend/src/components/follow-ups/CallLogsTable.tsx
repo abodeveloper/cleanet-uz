@@ -109,7 +109,7 @@ export function CallLogsTable({
                     to={`/orders/${log.order.id}`}
                     className="font-semibold text-primary hover:underline"
                   >
-                    #{log.order.orderNumber}
+                    № {log.order.orderNumber}
                   </Link>
                 ) : (
                   '—'

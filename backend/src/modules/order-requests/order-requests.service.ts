@@ -569,14 +569,14 @@ export class OrderRequestsService {
           topic,
           to: chatId,
           text: card(
-            `So'rovingiz bo'yicha #${n} buyurtma ochildi. Holatini «Buyurtmalarim» da kuzating.`,
+            `So'rovingiz bo'yicha № ${n} buyurtma ochildi. Holatini «Buyurtmalarim» da kuzating.`,
           ),
           meta: {
             orderId: order.id,
             orderNumber: n,
             audience: 'customer',
             textRu: card(
-              `По вашей заявке оформлен заказ #${n}. Статус — в «Мои заказы».`,
+              `По вашей заявке оформлен заказ № ${n}. Статус — в «Мои заказы».`,
             ),
           },
         },

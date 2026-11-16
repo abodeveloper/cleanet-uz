@@ -1714,7 +1714,7 @@ export class OrderDeliveryService {
         discountValue: subFixedDiscount.toFixed(2),
         servicePriceOverrides: order.servicePriceOverrides,
         servicePriceRules: frozenRules,
-        notes: `Asosiy buyurtma #${order.orderNumber} dan ajratilgan`,
+        notes: `Asosiy buyurtma № ${order.orderNumber} dan ajratilgan`,
       });
 
       const saved = await manager.save(Order, subOrder);

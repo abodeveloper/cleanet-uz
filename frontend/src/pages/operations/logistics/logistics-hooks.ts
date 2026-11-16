@@ -180,7 +180,7 @@ export function useSideIssue(report: Pick<LogisticsReport, "attention">) {
     const note = attentionCardNote(i, t, duration) ?? attentionText(i, t, duration).detail;
     return {
       text: [
-        `${i.orderNumber != null ? `#${i.orderNumber} — ` : ""}${note}`,
+        `${i.orderNumber != null ? `№ ${i.orderNumber} — ` : ""}${note}`,
         r.more ? t(`${D}.drivers.moreIssues`, { count: r.more }) : null,
       ]
         .filter(Boolean)

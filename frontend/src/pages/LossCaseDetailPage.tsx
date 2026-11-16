@@ -535,7 +535,7 @@ export function LossCaseDetailPage() {
         title={row.shortId}
         icon={PackageX}
         description={[
-          `#${row.orderNumber}`,
+          `№ ${row.orderNumber}`,
           row.customerName,
           row.serviceName,
         ]

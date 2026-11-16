@@ -105,7 +105,7 @@ export class BusinessInsightsService {
         r.order_type === 'express' ? 'tezkor' : '',
       ].filter(Boolean);
       return (
-        `- #${r.order_number}: ${STAGE_LABEL[r.status] ?? r.status}, ${hoursText(this.n(r.late_h))} kechikkan` +
+        `- № ${r.order_number}: ${STAGE_LABEL[r.status] ?? r.status}, ${hoursText(this.n(r.late_h))} kechikkan` +
         `${tags.length ? ` (${tags.join(', ')})` : ''} · Mijoz: ${this.name(r.customer)}` +
         `${r.staff ? ` · Xodim: ${this.name(r.staff)}` : ''}` +
         ` · Oxirgi o‘zgarish: ${hoursText(this.n(r.idle_h))} oldin`

@@ -34,11 +34,11 @@ const urgent: AssistantActionProposal = {
 describe('AI yordamchi tasdiq kartasi', () => {
   it('shoshilinch kartasi raqam va sabab bilan', () => {
     expect(actionCardText(urgent, t, (s) => s)).toEqual({
-      title: '#452 buyurtmani shoshilinch qilish',
+      title: '№\u00a0452 buyurtmani shoshilinch qilish',
       lines: ['Sabab: Mijoz ertaga ketadi'],
     });
     expect(actionResultText({ ok: true, type: 'mark_urgent', orderNumber: 452 }, t)).toBe(
-      '#452 shoshilinch qilindi',
+      '№\u00a0452 shoshilinch qilindi',
     );
   });
 
@@ -80,7 +80,7 @@ describe('AI yordamchi tasdiq kartasi', () => {
       t,
       (s) => s,
     );
-    expect(card.title).toBe('#151 5 daqiqadan keyin ham shu holatda bo‘lsa xabar berish');
+    expect(card.title).toBe('№\u00a0151 5 daqiqadan keyin ham shu holatda bo‘lsa xabar berish');
     expect(card.lines).toContain('Hozir: Yuvilmoqda');
     expect(card.lines.join(' ')).toContain('chegaradan tashqarida');
     expect(card.lines).toContain('Xabar faqat sizga keladi');

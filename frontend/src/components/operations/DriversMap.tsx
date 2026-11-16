@@ -294,14 +294,14 @@ export function DriversMap() {
       id: order.id,
       ...to,
       label: stopNo.has(order.id)
-        ? `${stopNo.get(order.id)} · #${order.orderNumber}`
-        : `#${order.orderNumber}`,
+        ? `${stopNo.get(order.id)} · № ${order.orderNumber}`
+        : `№ ${order.orderNumber}`,
       kind: "assigned" as const,
       urgent: false,
       tip: mapTipHtml({
         glyph: "#",
         color: "#0284c7",
-        title: `#${order.orderNumber} · ${t(`driverTracking.phase.${order.phase}`)}`,
+        title: `№ ${order.orderNumber} · ${t(`driverTracking.phase.${order.phase}`)}`,
         lines: [
           order.customerName,
           driver.fullName,
@@ -320,13 +320,13 @@ export function DriversMap() {
               id: o.id,
               lat: o.customerLat,
               lng: o.customerLng,
-              label: `#${o.orderNumber}`,
+              label: `№ ${o.orderNumber}`,
               kind: "pool" as const,
               urgent: o.isUrgent,
               tip: mapTipHtml({
                 glyph: "#",
                 color: o.isUrgent ? "#dc2626" : "#f59e0b",
-                title: `#${o.orderNumber} · ${t(`driverTracking.phase.${o.phase}`)}`,
+                title: `№ ${o.orderNumber} · ${t(`driverTracking.phase.${o.phase}`)}`,
                 lines: [
                   o.customerName,
                   o.scheduledAt
@@ -470,7 +470,7 @@ export function DriversMap() {
   const focusName =
     selection?.kind === "order"
       ? selOrder
-        ? `#${selOrder.orderNumber} · ${selOrder.customerName}`
+        ? `№ ${selOrder.orderNumber} · ${selOrder.customerName}`
         : null
       : selection?.kind === "vehicle"
         ? (focusDriver?.fullName ?? vehicles.find((v) => v.id === selection.id)?.name ?? null)
@@ -933,7 +933,7 @@ function MoverCard({
                         : "driverTracking.stopInVan",
                       {
                         orders: plan.next
-                          .map((o) => `#${o.orderNumber}`)
+                          .map((o) => `№ ${o.orderNumber}`)
                           .join(", "),
                       },
                     )}
@@ -943,7 +943,7 @@ function MoverCard({
                   <p className="px-0.5 text-[11px] leading-snug text-muted-foreground">
                     {t("driverTracking.stopCarrying", {
                       orders: plan.carrying
-                        .map((o) => `#${o.orderNumber}`)
+                        .map((o) => `№ ${o.orderNumber}`)
                         .join(", "),
                     })}
                   </p>
@@ -997,7 +997,7 @@ function OrderLine({
         </span>
       ) : null}
       <span className="font-bold text-sky-700 dark:text-sky-400">
-        #{number}
+        № {number}
       </span>
       <span className="min-w-0 truncate text-foreground/80">
         {t(`driverTracking.phase.${phase}`)}
@@ -1071,7 +1071,7 @@ function PoolCard({
             onClick={(e) => e.stopPropagation()}
             className="text-sm font-bold hover:underline"
           >
-            #{order.orderNumber}
+            № {order.orderNumber}
           </Link>
           <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-500">
             {t(`driverTracking.phase.${order.phase}`)}

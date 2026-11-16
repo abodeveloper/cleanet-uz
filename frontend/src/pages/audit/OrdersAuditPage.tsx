@@ -271,7 +271,7 @@ export function OrdersAuditPage() {
             mapRow={(row) => ({
               [t('auditHub.orders.colOrder')]:
                 row.orderNumber != null
-                  ? `#${row.orderNumber}`
+                  ? `№ ${row.orderNumber}`
                   : row.orderId.slice(0, 8),
               [t('auditHub.orders.colType')]: activityTypeLabel(
                 row.activityType,
@@ -379,7 +379,7 @@ export function OrdersAuditPage() {
                           onClick={(e) => e.stopPropagation()}
                         >
                           {row.orderNumber != null
-                            ? `#${row.orderNumber}`
+                            ? `№ ${row.orderNumber}`
                             : row.orderId.slice(0, 8)}
                         </Link>
                         {row.shortId ? (

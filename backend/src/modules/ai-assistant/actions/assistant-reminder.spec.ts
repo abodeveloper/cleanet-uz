@@ -33,7 +33,7 @@ describe('shaxsiy eslatma', () => {
       recipientId: 'u1',
       type: 'assistant_reminder',
       title: 'Eslatma: Sardorga qo‘ng‘iroq',
-      body: 'Buyurtma #2 · Siz qo‘ygan eslatma',
+      body: 'Buyurtma №\u00a02 · Siz qo‘ygan eslatma',
       data: {
         msg: 'assistant_reminder',
         text: 'Sardorga qo‘ng‘iroq',

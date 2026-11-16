@@ -261,7 +261,7 @@ export function RoutePlanHeader({
                   <div className="min-w-0 flex-1 basis-64">
                     <p className="flex min-w-0 items-center gap-2 text-foreground">
                       <span className="rounded-md bg-background/70 px-1.5 py-0.5 text-xs font-semibold tabular-nums dark:bg-white/10">
-                        #{item.number}
+                        № {item.number}
                       </span>
                       <span className="truncate font-medium">{item.customer ?? '—'}</span>
                     </p>
