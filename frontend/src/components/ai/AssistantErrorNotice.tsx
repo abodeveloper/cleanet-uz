@@ -43,13 +43,22 @@ type Props = {
   onNavigate?: () => void;
   /** Chegara xatosi, lekin chegara endi to'smaydi (oshirildi / kun almashdi). */
   limitLifted?: boolean;
+  /** Sabab va havola yozish maydoni tepasida turibdi — bu yerda takrorlanmaydi. */
+  limitShownBelow?: boolean;
 };
 
 /**
  * AI javobi o'rnidagi XATO — turiga qarab sarlavha, keyingi qadam va
  * «Qayta urinish». Server aytgan aniq sabab (chegara, kalit) bo'lsa — o'sha.
  */
-export function AssistantErrorNotice({ error, text, onRetry, onNavigate, limitLifted }: Props) {
+export function AssistantErrorNotice({
+  error,
+  text,
+  onRetry,
+  onNavigate,
+  limitLifted,
+  limitShownBelow,
+}: Props) {
   const { t } = useTranslation();
   const kind = error?.kind ?? 'generic';
   const Icon = ICON[kind];
@@ -85,12 +94,14 @@ export function AssistantErrorNotice({ error, text, onRetry, onNavigate, limitLi
         <p className="text-[14px] font-medium leading-snug text-foreground">
           {title}
         </p>
-        <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">{body}</p>
+        {limitShownBelow ? null : (
+          <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">{body}</p>
+        )}
         {kind === 'limit' && limitLifted ? (
           <p className="mt-1 text-[13px] font-medium text-foreground">
             {t('assistant.limit.lifted')}
           </p>
-        ) : kind === 'limit' && info?.isOwner ? (
+        ) : kind === 'limit' && info?.isOwner && !limitShownBelow ? (
           <AiUsageLink onNavigate={onNavigate} />
         ) : null}
         {onRetry && (

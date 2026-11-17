@@ -13779,6 +13779,7 @@ export const uzLatn = {
       dailyRole: { title: 'Bugungi {{limit}} ta savol tugadi', body: 'Bu — rahbaringiz lavozimingiz uchun belgilagan kunlik chegara. Ertaga yana so‘rashingiz mumkin; ko‘proq kerak bo‘lsa — rahbaringizga ayting.' },
       dailyPlatform: { title: 'Bugungi {{limit}} ta savol tugadi', body: 'Bu — tarif bo‘yicha bir kishiga kunlik chegara. Ertaga yana so‘rashingiz mumkin.' },
       dailyOwner: { title: 'Bugungi {{limit}} ta savol tugadi', body: 'Bu — Cleanet tarifidagi bir kishiga kunlik chegara. Ertaga yana so‘rashingiz mumkin; oshirish kerak bo‘lsa — Cleanet bilan bog‘laning.' },
+      placeholder: 'Hozircha savol yuborib bo‘lmaydi',
       usageLink: 'Sarf va chegaralar',
       lifted: 'Chegara endi to‘smayapti — savolni qayta yuborishingiz mumkin.',
       monthly: { title: 'Korxonaning shu oylik AI hisobi tugadi', body: 'Keyingi oyning 1-sanasidan yana ishlaydi. Rahbaringiz bundan xabardor — ertaroq kerak bo‘lsa, unga ayting.' },

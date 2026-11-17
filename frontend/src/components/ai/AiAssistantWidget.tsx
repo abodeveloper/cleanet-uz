@@ -768,6 +768,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
                   text={m.text}
                   onNavigate={isMobile ? closeChat : undefined}
                   limitLifted={m.error?.kind === "limit" && !blockInfo}
+                  limitShownBelow={m.error?.kind === "limit" && !!blockInfo}
                   onRetry={
                     index === messages.length - 1 &&
                     m.retryText &&
@@ -948,25 +949,9 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
     </div>
   );
 
-  // Chegara: tugagan bo'lsa — sababi, oxiriga yaqin — «qoldi». Oxirgi
-  // xabar o'sha chegara xatosi bo'lsa pastda TAKRORLANMAYDI (ikki marta
-  // bir xil matn turardi).
-  const lastMessage = messages[messages.length - 1];
-  const lastIsLimit =
-    lastMessage?.role === "assistant" &&
-    lastMessage.isError &&
-    lastMessage.error?.kind === "limit";
-  const quotaLine = blockInfo ? (
-    lastIsLimit ? null : (
-      <div className="bg-card px-3 pb-2 pt-2">
-        <AssistantLimitNotice info={blockInfo} onNavigate={isMobile ? closeChat : undefined} />
-      </div>
-    )
-  ) : null;
 
   const chatComposer = (
     <>
-    {quotaLine}
     <AssistantDictationComposer
       inputRef={inputRef}
       value={input}
@@ -976,6 +961,12 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
       onStop={() => stopRef.current?.abort()}
       embedded={isPage}
       blocked={!!blockInfo}
+      notice={
+        blockInfo ? (
+          <AssistantLimitNotice info={blockInfo} onNavigate={isMobile ? closeChat : undefined} />
+        ) : undefined
+      }
+      blockedPlaceholder={t("assistant.limit.placeholder")}
       badge={
         hint && !blockInfo ? (
           <HintTooltip label={t("assistant.quota.left", { n: hint.left })}>

@@ -1,6 +1,5 @@
 import { Gauge, Settings2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { InfoCallout } from '@/components/common';
 import { useTranslation } from '@/i18n';
 import { limitMessageKey, type AskLimitInfo } from '@/modules/ai-assistant/ask-error';
 
@@ -33,8 +32,9 @@ export function AiUsageLink({
 }
 
 /**
- * Chegara tugadi — yozish maydoni ustida. Bitta ko'rinish (`InfoCallout`):
- * sarlavha, NEGA (kim qo'ygan chegara) va rahbarga sarfni ko'rish yo'li.
+ * Chegara tugadi — yozish maydoni kartasining TEPA qatori (Claude/ChatGPT
+ * naqshi): ikonka, nima bo'ldi, nega va qachon; o'ngda rahbarga
+ * «Sarf va chegaralar». Rang faqat ikonkada — qator sokin.
  */
 export function AssistantLimitNotice({
   info,
@@ -46,20 +46,30 @@ export function AssistantLimitNotice({
   const { t } = useTranslation();
   const key = limitMessageKey(info);
   return (
-    <InfoCallout tone="warning" size="sm" icon={Gauge}>
-      <span className="font-semibold text-foreground">
-        {t(`assistant.limit.${key}.title` as 'assistant.limit.monthly.title', {
-          limit: info.limit ?? '',
-        })}
+    <>
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">
+        <Gauge className="size-4" />
       </span>
-      {' — '}
-      {t(`assistant.limit.${key}.body` as 'assistant.limit.monthly.body')}
+      <div className="min-w-0 flex-1">
+        <p className="text-[13.5px] font-semibold leading-snug text-foreground">
+          {t(`assistant.limit.${key}.title` as 'assistant.limit.monthly.title', {
+            limit: info.limit ?? '',
+          })}
+        </p>
+        <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground">
+          {t(`assistant.limit.${key}.body` as 'assistant.limit.monthly.body')}
+        </p>
+      </div>
       {info.isOwner ? (
-        <>
-          {' '}
-          <AiUsageLink onNavigate={onNavigate} inline />
-        </>
+        <Link
+          to={AI_USAGE_HREF}
+          onClick={() => onNavigate?.()}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-[12.5px] font-medium text-foreground shadow-xs transition-colors hover:bg-muted"
+        >
+          <Settings2 className="size-3.5" />
+          {t('assistant.limit.usageLink')}
+        </Link>
       ) : null}
-    </InfoCallout>
+    </>
   );
 }

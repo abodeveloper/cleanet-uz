@@ -32,6 +32,13 @@ type Props = {
   blocked?: boolean;
   /** Maydon ICHIDA, tugma yonida — masalan «3 ta qoldi» (alohida qator emas). */
   badge?: ReactNode;
+  /**
+   * Maydon kartasining TEPA qismi (Claude/ChatGPT naqshi): chegara xabari
+   * alohida suzuvchi blok emas, maydon bilan bitta yaxlit karta.
+   */
+  notice?: ReactNode;
+  /** To'silganda maydondagi yozuv. */
+  blockedPlaceholder?: string;
 };
 
 function VoiceWaveform({ levels }: { levels: number[] }) {
@@ -71,6 +78,8 @@ export function AssistantDictationComposer({
   embedded = false,
   blocked = false,
   badge,
+  notice,
+  blockedPlaceholder,
   phase,
   elapsedMs,
   levels,
@@ -119,6 +128,11 @@ export function AssistantDictationComposer({
             : "border-input",
         )}
       >
+        {notice ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-t-2xl border-b border-border/70 bg-muted/50 px-3.5 py-2.5">
+            {notice}
+          </div>
+        ) : null}
         {recording ? (
           <div className="px-3 pb-2.5 pt-3">
             <div className="mb-1.5 flex items-center justify-between gap-2">
@@ -170,14 +184,17 @@ export function AssistantDictationComposer({
               rows={1}
               maxLength={1000}
               readOnly={transcribing}
+              disabled={blocked}
               placeholder={
                 transcribing
                   ? t("assistant.voice.transcribing")
-                  : t("assistant.placeholder")
+                  : blocked && blockedPlaceholder
+                    ? blockedPlaceholder
+                    : t("assistant.placeholder")
               }
               className={cn(
                 "min-w-0 flex-1 resize-none border-0 bg-transparent px-2.5 py-2 text-base leading-snug",
-                "placeholder:text-muted-foreground focus-visible:outline-none sm:text-sm",
+                "placeholder:text-muted-foreground focus-visible:outline-none disabled:cursor-not-allowed sm:text-sm",
                 transcribing && "caret-transparent",
               )}
               style={{ minHeight, maxHeight }}
@@ -230,7 +247,7 @@ export function AssistantDictationComposer({
             ) : showMic ? (
               <button
                 type="button"
-                disabled={asking}
+                disabled={asking || blocked}
                 className={cn(
                   "mb-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl",
                   "text-muted-foreground hover:bg-muted hover:text-foreground",
