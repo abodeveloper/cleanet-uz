@@ -7,6 +7,13 @@
  */
 import type { CustomerBotHours } from '../../common/settings/customer-bot';
 import { clockText } from '../../common/settings/customer-bot';
+import {
+  closedReasonText,
+  operatorCallText,
+  pickupLimitText,
+  weekdayName,
+  type CustomerSchedule,
+} from '../../common/settings/customer-schedule';
 import { card, esc, fact, head, muted } from './telegram-copy';
 import { getBotLocale, L } from './telegram-locale';
 
@@ -315,6 +322,32 @@ export function hoursText(hours: CustomerBotHours): string {
   return `${dayPart} · ${clockText(hours.open)}–${clockText(hours.close)}`;
 }
 
+/**
+ * Yopiq paytda: «Bugun yakshanba — dam olish kuni. Operator dushanba,
+ * 24-noyabr, 09:00 dan keyin qo'ng'iroq qiladi.» Sabab va keyingi
+ * ochilish `customerSchedule` dan — AI javobi bilan bir qoida.
+ */
+export function operatorLaterText(schedule: CustomerSchedule): string {
+  const locale = getBotLocale();
+  const reason = closedReasonText(schedule, locale);
+  const call = schedule.next
+    ? operatorCallText(schedule.next, locale)
+    : L(
+        'Operator ish vaqtida qo‘ng‘iroq qiladi.',
+        'Оператор позвонит в рабочее время.',
+      );
+  return reason ? `${esc(reason)}. ${esc(call)}` : esc(call);
+}
+
+/**
+ * Vaqt tanlash qadamidagi izoh — «Bugun» yoki «Ertaga» taklif
+ * qilinmaganda nega va eng erta qachon (sex kalendari bo'yicha).
+ */
+function closedWhenLine(schedule: CustomerSchedule): string {
+  const text = pickupLimitText(schedule, getBotLocale());
+  return text ? esc(text) : '';
+}
+
 // ─── Umumiy bloklar ────────────────────────────────────────────────────
 
 export type ContactBits = {
@@ -341,9 +374,7 @@ function contactCard(c?: ContactBits): string {
 function menuGuide(ordering: boolean): string[] {
   return [
     ...(ordering
-      ? [
-          `${cbtn('ORDER')} — ${esc(L('yuvishga so‘rov', 'заявка на стирку'))}`,
-        ]
+      ? [`${cbtn('ORDER')} — ${esc(L('yuvishga so‘rov', 'заявка на стирку'))}`]
       : []),
     `${cbtn('MY_ORDERS')} — ${esc(L('holat va summa', 'статус и сумма'))}`,
     `${cbtn('ACCOUNT')} — ${esc(L('qarz va to‘lov', 'долг и оплата'))}`,
@@ -459,7 +490,10 @@ export const CUSTOMER_COPY = {
       // Korxona matni (aksiya, yangilik) — bog'langan mijozga ham.
       esc(
         intro?.trim() ||
-          L(`${companyName} — mijozlar uchun bot.`, `${companyName} — бот для клиентов.`),
+          L(
+            `${companyName} — mijozlar uchun bot.`,
+            `${companyName} — бот для клиентов.`,
+          ),
       ),
       '',
       ai
@@ -617,7 +651,12 @@ export const CUSTOMER_COPY = {
 
   accountTaken: () =>
     [
-      head(L('Bu Telegram boshqa raqamga ulangan', 'Этот Telegram привязан к другому номеру')),
+      head(
+        L(
+          'Bu Telegram boshqa raqamga ulangan',
+          'Этот Telegram привязан к другому номеру',
+        ),
+      ),
       L(
         'Raqamni almashtirish uchun «Aloqa» dagi telefonga qo‘ng‘iroq qiling.',
         'Чтобы сменить номер, позвоните по телефону из «Контакты».',
@@ -668,7 +707,12 @@ export const CUSTOMER_COPY = {
    */
   aiLimit: () =>
     [
-      head(L('Bu savolni operator aniqlab beradi', 'На этот вопрос ответит оператор')),
+      head(
+        L(
+          'Bu savolni operator aniqlab beradi',
+          'На этот вопрос ответит оператор',
+        ),
+      ),
       L(
         'Pastdagi «Aloqa» orqali qo‘ng‘iroq qiling yoki menyudan tanlang.',
         'Позвоните через «Контакты» ниже или выберите в меню.',
@@ -732,7 +776,10 @@ export const CUSTOMER_COPY = {
       ...(phone
         ? [
             '',
-            L('Savolingiz bo‘lsa, qo‘ng‘iroq qiling:', 'Если есть вопросы — позвоните:'),
+            L(
+              'Savolingiz bo‘lsa, qo‘ng‘iroq qiling:',
+              'Если есть вопросы — позвоните:',
+            ),
             fact(L('Telefon', 'Телефон'), phone),
           ]
         : []),
@@ -801,17 +848,13 @@ export const CUSTOMER_COPY = {
     ].join('\n'),
 
   /** Tugmada emoji bilan, xulosa kartasida (`icon: false`) — oddiy so'z. */
-  modeWorkshop: (icon = true) =>
-    `${icon ? '🏭 ' : ''}${L('Sexda', 'В цехе')}`,
+  modeWorkshop: (icon = true) => `${icon ? '🏭 ' : ''}${L('Sexda', 'В цехе')}`,
   modeOnSite: (icon = true) => `${icon ? '🏠 ' : ''}${L('Joyida', 'На месте')}`,
 
   orderAskServices: (selected: number) =>
     [
       head(L('Nimani yuvamiz?', 'Что стираем?')),
-      L(
-        'Belgilang va «Davom etish» ni bosing.',
-        'Отметьте и нажмите «Далее».',
-      ),
+      L('Belgilang va «Davom etish» ni bosing.', 'Отметьте и нажмите «Далее».'),
       muted(
         selected > 0
           ? L(`Tanlandi: ${selected} ta`, `Выбрано: ${selected}`)
@@ -876,14 +919,21 @@ export const CUSTOMER_COPY = {
    * tushunmasdi (foydalanuvchi ko'rsatgan): sexda — gilamni olib ketish,
    * joyida — usta kelishi.
    */
-  orderAskWhen: (mode: 'workshop' | 'on_site' | null) =>
+  orderAskWhen: (
+    mode: 'workshop' | 'on_site' | null,
+    schedule?: CustomerSchedule,
+  ) =>
     [
-      head(mode === 'on_site'
+      head(
+        mode === 'on_site'
           ? L('Usta qachon kelsin?', 'Когда приехать мастеру?')
           : mode === 'workshop'
             ? L('Gilamni qachon olib ketaylik?', 'Когда забрать ковёр?')
             : L('Qachon kelaylik?', 'Когда приехать?'),
       ),
+      // Dam olish kuni / ish vaqti tugagan: nega «Bugun» yo'q va eng erta
+      // qachon — mijoz tugma yo'qligidan o'zi taxmin qilmasin.
+      ...(schedule ? [closedWhenLine(schedule)].filter(Boolean) : []),
       muted(
         L(
           'Aniq soatni operator qo‘ng‘iroqda siz bilan kelishadi.',
@@ -901,7 +951,13 @@ export const CUSTOMER_COPY = {
         : L('Vaqt', 'Время'),
 
   whenToday: () => L('Bugun', 'Сегодня'),
-  whenTomorrow: () => L('Ertaga', 'Завтра'),
+  /** «Ertaga (dushanba)» — dam olish kunidan keyin qaysi kun ekani bilinsin. */
+  whenTomorrow: (schedule?: CustomerSchedule) => {
+    const base = L('Ertaga', 'Завтра');
+    if (!schedule || schedule.today.workshopDay) return base;
+    const wd = weekdayName(schedule.tomorrow.weekday, getBotLocale());
+    return `${base} (${wd})`;
+  },
   whenAgree: () => L('Qo‘ng‘iroqda kelishamiz', 'Обсудим по телефону'),
 
   orderAskComment: () =>
@@ -961,18 +1017,12 @@ export const CUSTOMER_COPY = {
   sendBtn: () => L('Yuborish', 'Отправить'),
   cancelBtn: () => L('Bekor qilish', 'Отмена'),
 
-  orderSent: (opts: {
-    openNow: boolean | null;
-    hours: CustomerBotHours | null;
-  }) =>
+  orderSent: (schedule: CustomerSchedule) =>
     [
       // «Qabul qilindi» emas: so'rovni hali hech kim ko'rmagan — rost holat.
       head(L('So‘rovingiz yuborildi', 'Заявка отправлена')),
-      opts.openNow === false && opts.hours
-        ? L(
-            `Hozir ish vaqti emas (${hoursText(opts.hours)}). Operator ish vaqtida qo‘ng‘iroq qiladi.`,
-            `Сейчас нерабочее время (${hoursText(opts.hours)}). Оператор позвонит в рабочее время.`,
-          )
+      schedule.openNow === false
+        ? operatorLaterText(schedule)
         : L(
             'Operator tez orada qo‘ng‘iroq qilib, vaqt va narxni kelishadi.',
             'Оператор скоро позвонит и согласует время и цену.',
@@ -1131,7 +1181,8 @@ export const CUSTOMER_COPY = {
     from: string | null;
   }) =>
     [
-      head(opts.advance
+      head(
+        opts.advance
           ? L('Avans to‘lovi', 'Предоплата')
           : L('To‘lov so‘rovi', 'Запрос на оплату'),
       ),

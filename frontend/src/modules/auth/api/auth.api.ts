@@ -59,7 +59,12 @@ export interface CustomerBotSettingsDto {
   /** Bot tavsifining ruscha nusxasi. */
   descriptionRu?: string | null;
   /** Erkin matnga AI javobi (eski serverda yo'q). */
-  ai?: { enabled: boolean; prices: 'estimate' | 'redirect' };
+  ai?: {
+    enabled: boolean;
+    prices: 'estimate' | 'redirect';
+    /** Korxonaning savol-javoblari (eski serverda yo'q). */
+    faq?: Array<{ q: string; a: string }>;
+  };
 }
 
 interface CompanyProfile {
@@ -262,6 +267,10 @@ export const authApi = {
         ai: {
           enabled: data.customerBot.aiEnabled,
           prices: data.customerBot.aiPrices,
+          // Bo'sh qatorlar yuborilmaydi (server ham tashlaydi).
+          faq: data.customerBot.aiFaq
+            .map((i) => ({ q: i.q.trim(), a: i.a.trim() }))
+            .filter((i) => i.q && i.a),
         },
       },
       // Formadagi matnlar songa aylantiriladi; chegaralarni backend qisadi.

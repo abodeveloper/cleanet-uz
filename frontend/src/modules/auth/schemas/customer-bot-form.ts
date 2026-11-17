@@ -27,5 +27,6 @@ export function readCustomerBotForm(
     descriptionRu: stored?.descriptionRu ?? '',
     aiEnabled: stored?.ai?.enabled ?? false,
     aiPrices: stored?.ai?.prices ?? 'estimate',
+    aiFaq: stored?.ai?.faq ?? [],
   };
 }

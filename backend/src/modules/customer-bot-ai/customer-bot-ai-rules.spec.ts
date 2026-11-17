@@ -17,6 +17,9 @@ import {
   retryInstruction,
   CUSTOMER_AI_RETRYABLE,
   CUSTOMER_AI_ATTEMPTS_FACTOR,
+  tashkentNowText,
+  detectReplyLang,
+  aboutText,
   systemPrompt,
   type CustomerBotAiFacts,
 } from './customer-bot-ai-rules';
@@ -582,5 +585,139 @@ describe('mijoz boti AI — to‘g‘ri javob rad etilmasin (1-bosqich)', () => 
         chatAttempts: CUSTOMER_AI_DAILY_GUEST * CUSTOMER_AI_ATTEMPTS_FACTOR,
       }),
     ).toBe('chat');
+  });
+});
+
+describe('mijoz boti AI — bilim (2-bosqich)', () => {
+  it('hozirgi Toshkent vaqti — sana, hafta kuni, soat', () => {
+    // 2026-11-17 09:20 UTC = 14:20 Toshkent, seshanba.
+    const at = new Date('2026-11-17T09:20:00Z');
+    expect(tashkentNowText(at, 'uz')).toBe('2026-11-17, seshanba, 14:20');
+    expect(tashkentNowText(at, 'ru')).toBe('2026-11-17, вторник, 14:20');
+  });
+
+  it('ma’lumotda: hozirgi vaqt, ochiqmi, hudud, to‘lov, korxona matni', () => {
+    const text = factsText(
+      facts({
+        now: '2026-11-17, seshanba, 14:20',
+        openNow: false,
+        serviceAreaKm: 25,
+        about: 'Gilamni 3 bosqichda yuvamiz. Noyabrda 10% chegirma.',
+      }),
+    );
+    expect(text).toContain('Hozir (Toshkent vaqti): 2026-11-17');
+    expect(text).toContain('Hozir: YOPIQ');
+    expect(text).toContain('HOZIR HAM qabul qilinadi');
+    expect(text).toContain('25 km');
+    expect(text).toContain("To'lov: naqd; onlayn Click");
+    expect(text).toContain('Noyabrda 10% chegirma');
+  });
+
+  it('korxona aytgan aksiya raqami javobda — o‘tadi', () => {
+    const j = judgeCustomerAnswer(
+      { answer: 'Noyabrda 10% chegirma bor.', intent: 'answer' },
+      facts({ about: 'Noyabrda 10% chegirma.' }),
+      'aksiya bormi?',
+    );
+    expect('reply' in j).toBe(true);
+  });
+
+  it('buyurtma vaqti bot kartasidagi qator bilan', () => {
+    const f = facts();
+    f.customer!.openOrders[0].schedule =
+      'Yetkazish vaqti: Ertaga, kun davomida';
+    expect(factsText(f)).toContain('Yetkazish vaqti: Ertaga, kun davomida');
+  });
+
+  it('korxona matni: HTML va havola tashlanadi, takror va uzunlik cheklanadi', () => {
+    expect(aboutText('<b>Toza</b> https://x.uz', 'Toza', null)).toBe('Toza');
+    expect(aboutText('a'.repeat(900))?.length).toBe(600);
+    expect(aboutText(null, '  ')).toBeNull();
+  });
+
+  it('dam olish kuni «bugun olib keting» — qoralamada «bugun» yo‘q', () => {
+    const f = facts({
+      canToday: false,
+      canTomorrow: true,
+      openNow: false,
+      pickupNote:
+        'Bugun yakshanba — dam olish kuni. Eng erta — ertaga (dushanba).',
+    });
+    const p = judgeOrderPrefill(
+      { intent: 'order', orderWhen: 'today', orderServiceIds: [] },
+      f,
+      'bugun olib keting',
+    );
+    expect(p?.when).toBe('agree');
+    expect(factsText(f)).toContain(
+      'Olib ketish / usta kelishi: Bugun yakshanba — dam olish kuni.',
+    );
+  });
+
+  it('xizmat tavsifi va savol-javoblar ma’lumotga tushadi', () => {
+    const text = factsText(
+      facts({
+        services: [{ ...SERVICES[0], description: 'Quritish 1–2 kun' }],
+        faq: [{ q: 'Dog‘ ketadimi?', a: 'Ko‘p dog‘lar ketadi.' }],
+      }),
+    );
+    expect(text).toContain('Tavsif: Quritish 1–2 kun');
+    expect(text).toContain('S: Dog‘ ketadimi?');
+    expect(text).toContain('J: Ko‘p dog‘lar ketadi.');
+  });
+
+  it('hozirgi vaqt raqamlari («14:20») javobni oqlamaydi', () => {
+    const j = judgeCustomerAnswer(
+      { answer: 'Sizga 20% chegirma beramiz.', intent: 'answer' },
+      facts({ now: '2026-11-17, seshanba, 14:20' }),
+      'chegirma bormi?',
+    );
+    expect('reject' in j && j.reject).toBe('numbers');
+  });
+});
+
+describe('mijoz boti AI — javob MIJOZ tilida va yozuvida', () => {
+  it.each([
+    ['Сколько стоит ковёр 3x4?', 'ru'],
+    ['Здравствуйте, можно заказать стирку?', 'ru'],
+    ['гилам ювиш канча туради?', 'uz-cyrl'],
+    ['Ассалому алайкум, ковёр эмас, гилам', 'uz-cyrl'],
+    ['Қачон олиб кетасиз?', 'uz-cyrl'],
+    ['gilam yuvish qancha turadi?', 'uz-latn'],
+    ['3x4?', null],
+  ])('%s → %s', (text, lang) => {
+    expect(detectReplyLang(text)).toBe(lang);
+  });
+
+  it('prompt tilni aytadi; kirillcha o‘zbekka — kirillda, rus EMAS', () => {
+    expect(systemPrompt(facts(), 'ru')).toContain('rus tilida');
+    expect(systemPrompt(facts(), 'uz-cyrl')).toContain('KIRILL yozuvida');
+  });
+
+  it('boshqa yozuvdagi javob — rad (qayta yoziladi)', () => {
+    const j = judgeCustomerAnswer(
+      {
+        answer: 'Gilam yuvish narxi har kvadrat uchun belgilangan.',
+        intent: 'answer',
+      },
+      facts(),
+      'Сколько стоит?',
+      'Сколько стоит?',
+      '',
+      'ru',
+    );
+    expect('reject' in j && j.reject).toBe('language');
+    const ok = judgeCustomerAnswer(
+      {
+        answer: 'Стирка ковра считается за квадратный метр.',
+        intent: 'answer',
+      },
+      facts(),
+      'Сколько стоит?',
+      'Сколько стоит?',
+      '',
+      'ru',
+    );
+    expect('reply' in ok).toBe(true);
   });
 });

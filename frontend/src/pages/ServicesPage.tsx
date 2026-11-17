@@ -15,7 +15,7 @@ import {
   type UpdateServiceFormData,
   type Service,
 } from '@/modules/services';
-import { FormDialog, FormInput, FormSelect } from '@/components/forms';
+import { FormDialog, FormInput, FormSelect, FormTextarea } from '@/components/forms';
 import { PageHeader, PaginatedListView, ListToolbar, ConfirmDialog, IconActionButton, SortableTableHead, TableIndexHead, TableIndexCell } from '@/components/common';
 import { useListFilters } from '@/hooks/useListFilters';
 import { Button } from '@/components/ui/button';
@@ -167,6 +167,7 @@ export function ServicesPage() {
       washerRate: '',
       packagerRate: '',
       onSiteWasherRate: '',
+      description: '',
     },
   });
 
@@ -181,6 +182,7 @@ export function ServicesPage() {
       washerRate: '',
       packagerRate: '',
       onSiteWasherRate: '',
+      description: '',
       isActive: 'true',
     },
   });
@@ -237,6 +239,7 @@ export function ServicesPage() {
       washerRate: '',
       packagerRate: '',
       onSiteWasherRate: '',
+      description: '',
     });
     setCreateOpen(true);
   };
@@ -257,6 +260,7 @@ export function ServicesPage() {
       washerRate: rateFieldValue(service.washerRate),
       packagerRate: rateFieldValue(service.packagerRate),
       onSiteWasherRate: rateFieldValue(service.onSiteWasherRate),
+      description: service.description ?? '',
       isActive: service.isActive ? 'true' : 'false',
     });
     setEditOpen(true);
@@ -509,6 +513,12 @@ export function ServicesPage() {
             label={t('servicesPage.fields.unitType')}
             options={serviceUnitOptions}
           />
+          <FormTextarea<CreateServiceFormData>
+            name="description"
+            label={t('servicesPage.fields.description')}
+            hint={t('servicesPage.fields.descriptionHint')}
+            placeholder={t('servicesPage.fields.descriptionPlaceholder')}
+          />
         </FormSection>
 
         <FormSection
@@ -585,6 +595,12 @@ export function ServicesPage() {
             name="unitType"
             label={t('servicesPage.fields.unitType')}
             options={serviceUnitOptions}
+          />
+          <FormTextarea<UpdateServiceFormData>
+            name="description"
+            label={t('servicesPage.fields.description')}
+            hint={t('servicesPage.fields.descriptionHint')}
+            placeholder={t('servicesPage.fields.descriptionPlaceholder')}
           />
           <FormSelect<UpdateServiceFormData>
             name="isActive"

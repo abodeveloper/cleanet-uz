@@ -38,6 +38,11 @@ export const servicesApi = {
         washerRate: toNumberValue(data.washerRate ?? '') ?? 0,
         packagerRate: toNumberValue(data.packagerRate ?? '') ?? 0,
         onSiteWasherRate: toNumberValue(data.onSiteWasherRate ?? '') ?? 0,
+        // Maydoni yo'q forma (eski ekran) tavsifni o'chirib yubormasin.
+        description:
+          data.description === undefined
+            ? undefined
+            : data.description.trim() || null,
       })
       .then((r) => r.data),
 
@@ -52,6 +57,11 @@ export const servicesApi = {
         washerRate: toNumberValue(data.washerRate ?? '') ?? 0,
         packagerRate: toNumberValue(data.packagerRate ?? '') ?? 0,
         onSiteWasherRate: toNumberValue(data.onSiteWasherRate ?? '') ?? 0,
+        // Maydoni yo'q forma (eski ekran) tavsifni o'chirib yubormasin.
+        description:
+          data.description === undefined
+            ? undefined
+            : data.description.trim() || null,
         isActive: data.isActive === 'true',
         // Xodim tarifi qachondan amal qiladi (`modules/payroll/rate-changes.ts`).
         ...(data.rateEffectiveFrom

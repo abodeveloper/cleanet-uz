@@ -192,6 +192,11 @@ export const companySettingsSchema = z
         // Erkin matnga AI javobi — standartda o'chiq (pul bilan bog'liq).
         aiEnabled: z.boolean(),
         aiPrices: z.enum(['estimate', 'redirect']),
+        // Savol-javoblar — chegaralar backend bilan bir xil
+        // (`CUSTOMER_BOT_FAQ_*`).
+        aiFaq: z
+          .array(z.object({ q: z.string().max(200), a: z.string().max(600) }))
+          .max(30),
       })
       .refine(
         (v) =>

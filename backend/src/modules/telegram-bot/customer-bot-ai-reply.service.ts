@@ -13,7 +13,9 @@ import { Order } from '../../entities/order.entity';
 import { Service } from '../../entities/service.entity';
 import { CompanyClickService } from '../click/company-click.service';
 import {
+  aboutText,
   cleanQuestion,
+  tashkentNowText,
   estimateCalc,
   estimateTotalText,
   type AiOrderPrefill,
@@ -33,8 +35,19 @@ import {
   orderRemaining,
 } from './telegram-customer-format';
 import { TelegramCustomerFlowService } from './telegram-customer-flow.service';
-import { getBotLocale } from './telegram-locale';
-import { customerFacingStatus } from './telegram-order-format';
+import { getBotLocale, withBotLocale } from './telegram-locale';
+import {
+  customerFacingStatus,
+  customerScheduleFact,
+} from './telegram-order-format';
+import {
+  closedReasonText,
+  nextOpenText,
+  pickupLimitText,
+  type CustomerSchedule,
+} from '../../common/settings/customer-schedule';
+import { sanitizeServiceArea } from '../../common/settings/service-area';
+import { resolveAttendanceRules } from '../../common/settings/attendance-rules';
 import {
   TelegramApiService,
   type TelegramInlineButton,
@@ -62,6 +75,8 @@ export type AiBotReply = {
    * kartasini ochadi (`TelegramCustomerFlowService.startOrderFromAi`).
    */
   order: AiOrderPrefill | null;
+  /** Javob tili — buyurtma kartasi ham shu tilda chiziladi. */
+  locale: 'uz' | 'ru';
 };
 
 /**
@@ -151,7 +166,13 @@ export class CustomerBotAiReplyService {
       // AI yoqilgan, mijoz aniq yozgan — javob bo'lmagani bizdagi gap
       // (model band, javob tekshiruvdan o'tmadi): «tushuna olmadim» emas.
       if (!answer) return 'unavailable';
-      return this.render(answer, facts, !!input.customer);
+      // Karta (taxmin, izoh) va tugmalar — javob TILIDA: ruscha yozgan
+      // mijozga o'zbekcha tugma chiqmasin (kirillcha o'zbekka — o'zbekcha).
+      const ui =
+        answer.lang === 'ru' ? 'ru' : answer.lang ? 'uz' : facts.locale;
+      return withBotLocale(ui, () =>
+        this.render(answer, { ...facts, locale: ui }, !!input.customer),
+      );
     } catch (err) {
       this.logger.warn(`Mijoz boti AI: ${String(err)}`);
       await this.bridge.skipped(base, `ai: ${String(err).slice(0, 300)}`);
@@ -177,6 +198,7 @@ export class CustomerBotAiReplyService {
         'contactLinks',
         'timingRules',
         'autoPromiseEnabled',
+        'serviceArea',
       ],
     });
     if (!company) return null;
@@ -191,6 +213,7 @@ export class CustomerBotAiReplyService {
         'onSitePricePerUnit',
         'unitType',
         'fulfillmentScope',
+        'description',
       ],
       order: { name: 'ASC' },
       take: 40,
@@ -200,9 +223,23 @@ export class CustomerBotAiReplyService {
       this.companyClick.isCheckoutReady(companyId).catch(() => false),
     ]);
 
+    const locale = getBotLocale();
+    const schedule = await this.flow.scheduleFor(companyId);
     return {
-      locale: getBotLocale(),
+      locale,
       companyName: contact.name,
+      now: tashkentNowText(new Date(), locale),
+      openNow: schedule.openNow,
+      closedNote: closedNoteOf(schedule, 'uz'), // MA'LUMOT o'zbekcha — model o'zi tarjima qiladi
+      pickupNote: pickupLimitText(schedule, 'uz'),
+      canToday: schedule.canToday,
+      canTomorrow: schedule.canTomorrow,
+      about: aboutText(
+        settings.welcome[locale],
+        company.telegramBotDescription,
+      ),
+      serviceAreaKm: serviceAreaKmOf(company),
+      faq: settings.ai.faq,
       hours: contact.hours ? hoursText(contact.hours) : null,
       address: contact.address,
       hasPhone: !!contact.phone || contact.phones.length > 0,
@@ -253,6 +290,8 @@ export class CustomerBotAiReplyService {
           paid: Number(o.paidAmount) || 0,
           waived: Number(o.waivedAmount) || 0,
         }),
+        // Bot kartasidagi vaqt bilan BIR manba — AI boshqa vaqt aytmasin.
+        schedule: scheduleText(o),
       })),
     };
   }
@@ -279,8 +318,36 @@ export class CustomerBotAiReplyService {
       html: parts.join('\n'),
       buttons: buttonsFor(reply, facts, linked),
       order: linked ? reply.order : null,
+      locale: facts.locale,
     };
   }
+}
+
+/** Yopiq paytda: sabab + keyingi ish vaqti (botdagi xabar bilan bir qoida). */
+function closedNoteOf(s: CustomerSchedule, locale: 'uz' | 'ru'): string | null {
+  if (s.openNow !== false) return null;
+  const reason = closedReasonText(s, locale);
+  const next = s.next
+    ? `operator keyingi ish vaqti: ${nextOpenText(s.next, locale)}`
+    : null;
+  return [reason, next].filter(Boolean).join('; ') || null;
+}
+
+/** «Yetkazish vaqti: Ertaga, kun davomida» — kartadagi qator, HTML'siz. */
+function scheduleText(order: Order): string | null {
+  const fact = customerScheduleFact(order);
+  return fact ? `${fact[0]}: ${fact[1]}` : null;
+}
+
+/** Hudud faqat ISHLAYDIGAN bo'lsa (radius + sex nuqtasi) aytiladi. */
+function serviceAreaKmOf(
+  company: Pick<Company, 'serviceArea' | 'attendanceRules'>,
+): number | null {
+  const { radiusKm } = sanitizeServiceArea(company.serviceArea);
+  if (radiusKm == null) return null;
+  return resolveAttendanceRules(company.attendanceRules).location
+    ? radiusKm
+    : null;
 }
 
 function toAiService(
@@ -292,6 +359,7 @@ function toAiService(
     | 'onSitePricePerUnit'
     | 'unitType'
     | 'fulfillmentScope'
+    | 'description'
   >,
 ): CustomerAiService {
   const onSitePrice =
@@ -308,6 +376,7 @@ function toAiService(
       : null,
     workshop: offersWorkshop(s),
     onSite: offersOnSite(s),
+    description: s.description?.trim() || null,
   };
 }
 

@@ -25,6 +25,8 @@ import {
   CUSTOMER_AI_TOTAL_BUDGET_MS,
   customerAiLimitBlock,
   customerAiSchema,
+  detectReplyLang,
+  fallbackReplyLang,
   historyAnswerText,
   judgeCustomerAnswer,
   retryInstruction,
@@ -105,6 +107,16 @@ export class CustomerBotAiService implements OnModuleInit {
       .filter((h) => h.role === 'assistant')
       .map((h) => h.text)
       .join('\n');
+    // Javob tili — shu xabardan; harf bo'lmasa («3x4?») suhbatdagi oxirgi
+    // xabardan, u ham bo'lmasa bot tilidan.
+    const replyLang =
+      detectReplyLang(q.question) ??
+      [...history]
+        .reverse()
+        .filter((h) => h.role === 'user')
+        .map((h) => detectReplyLang(h.text))
+        .find((l) => l != null) ??
+      fallbackReplyLang(q.facts.locale);
     const startedAt = Date.now();
     let firstReject: string | null = null;
     let firstRejectDetail = '';
@@ -114,7 +126,7 @@ export class CustomerBotAiService implements OnModuleInit {
         const timeoutMs = Math.min(CUSTOMER_AI_TIMEOUT_MS, left);
         const result = await this.llm.generateJson({
           llm: config,
-          systemInstruction: systemPrompt(q.facts),
+          systemInstruction: systemPrompt(q.facts, replyLang),
           // Qayta urinishda — nega rad etilgani (faqat modelga).
           userText: firstReject
             ? `${q.question}\n\n${firstReject}`
@@ -143,16 +155,17 @@ export class CustomerBotAiService implements OnModuleInit {
           q.question,
           customerText,
           priorAnswers,
+          replyLang,
         );
         if ('reply' in judged) {
           await this.log(
             q,
             'answered',
-            historyAnswerText(judged.reply, q.facts.locale),
+            historyAnswerText(judged.reply, replyLang === 'ru' ? 'ru' : 'uz'),
             judged.reply.intent,
             firstReject ? `retried: ${firstRejectDetail}` : null,
           );
-          return judged.reply;
+          return { ...judged.reply, lang: replyLang };
         }
         const detail = `${judged.reject}${judged.detail ? `: ${judged.detail}` : ''}`;
         this.logger.warn(`Mijoz boti AI: javob rad etildi — ${detail}`);

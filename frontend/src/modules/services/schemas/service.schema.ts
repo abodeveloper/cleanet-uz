@@ -30,6 +30,11 @@ const serviceFields = {
   washerRate: workerRate,
   packagerRate: workerRate,
   onSiteWasherRate: workerRate,
+  /** Mijozga tavsif — bot AI shundan aytadi; bo'sh — tavsif yo'q. */
+  description: z
+    .string()
+    .max(500, "Tavsif 500 belgidan oshmasin")
+    .optional(),
 };
 
 export const createServiceSchema = z.object(serviceFields);

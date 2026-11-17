@@ -1,3 +1,12 @@
+import { Company } from '../../entities/company.entity';
+import {
+  customerSchedule,
+  feasibleWhen,
+  type CustomerSchedule,
+} from '../../common/settings/customer-schedule';
+import { sanitizeCustomerBotSettings } from '../../common/settings/customer-bot';
+import { workCalendarOf } from '../../common/settings/work-calendar';
+import { resolveAttendanceRules } from '../../common/settings/attendance-rules';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, MoreThan, Repository } from 'typeorm';
@@ -46,7 +55,12 @@ export type BotOrderRequestResult =
   | { ok: false; reason: 'pending'; since: Date }
   | { ok: false; reason: 'blocked' }
   /** Joy xizmat hududidan tashqarida va korxona bunday so'rovni olmaydi. */
-  | { ok: false; reason: 'outside_area'; distanceKm: number; phone: string | null };
+  | {
+      ok: false;
+      reason: 'outside_area';
+      distanceKm: number;
+      phone: string | null;
+    };
 
 const WHEN_UZ: Record<BotRequestWhen, string> = {
   today: 'Bugun',
@@ -87,6 +101,20 @@ export class CustomerBotRequestService {
    * (`blocked_until` kelajakda). To'silgan chatga «Buyurtma berish»
    * ko'rsatilmaydi va server ham qabul qilmaydi.
    */
+  /** Mijozga jadval (`customerSchedule`) — bot ish vaqti + sex kalendari. */
+  private async scheduleOf(companyId: string): Promise<CustomerSchedule> {
+    const company = await this.dataSource.manager.findOne(Company, {
+      where: { id: companyId },
+      select: ['id', 'customerBotSettings', 'attendanceRules'],
+    });
+    const holidays = resolveAttendanceRules(company?.attendanceRules).holidays;
+    return customerSchedule({
+      hours: sanitizeCustomerBotSettings(company?.customerBotSettings).hours,
+      calendar: workCalendarOf(company?.attendanceRules),
+      holidayNames: Object.fromEntries(holidays.map((h) => [h.date, h.name])),
+    });
+  }
+
   async isChatBlocked(companyId: string, chatId: string): Promise<boolean> {
     const n = await this.requestRepo.count({
       where: { companyId, chatId, blockedUntil: MoreThan(new Date()) },
@@ -110,10 +138,16 @@ export class CustomerBotRequestService {
     return Boolean(res.affected);
   }
 
-  async submit(input: BotOrderRequestInput): Promise<BotOrderRequestResult> {
-    if (await this.isChatBlocked(input.companyId, input.chatId)) {
+  async submit(raw: BotOrderRequestInput): Promise<BotOrderRequestResult> {
+    if (await this.isChatBlocked(raw.companyId, raw.chatId)) {
       return { ok: false, reason: 'blocked' };
     }
+    // Bo'lmaydigan kun (dam olish kuni «bugun») — barcha kanal uchun BITTA
+    // joyda: bot tugmasi, Kabinet, AI qoralamasi.
+    const input: BotOrderRequestInput = {
+      ...raw,
+      when: feasibleWhen(raw.when, await this.scheduleOf(raw.companyId)),
+    };
     /*
      * Xizmat hududi: faqat mijoz JOY yuborgan bo'lsa va korxona «qabul
      * qilinmasin» rejimini tanlagan bo'lsa rad etiladi. Standart rejimda
@@ -121,7 +155,10 @@ export class CustomerBotRequestService {
      * belgisini ko'radi. Joysiz so'rovda hukm yo'q (taxmin qilinmaydi).
      */
     if (input.location) {
-      const sa = await loadServiceArea(this.dataSource.manager, input.companyId);
+      const sa = await loadServiceArea(
+        this.dataSource.manager,
+        input.companyId,
+      );
       const check = serviceAreaCheck(sa.area, sa.center, input.location);
       if (check?.outside && sa.area.outside === 'reject') {
         return {

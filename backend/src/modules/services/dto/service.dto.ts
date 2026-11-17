@@ -15,6 +15,9 @@ import {
   ServiceUnitType,
 } from '../../../common/enums';
 
+/** Xizmat tavsifining eng ko'p uzunligi — bot javobi tor. */
+export const SERVICE_DESCRIPTION_MAX = 500;
+
 export class CreateServiceDto {
   @ApiProperty()
   @IsString()
@@ -28,7 +31,7 @@ export class CreateServiceDto {
 
   @ApiPropertyOptional({
     description:
-      "Joyida yuvish narxi (faqat «ikkalasi» doirasida). null — sex narxi bilan bir xil",
+      'Joyida yuvish narxi (faqat «ikkalasi» doirasida). null — sex narxi bilan bir xil',
     nullable: true,
   })
   @IsOptional()
@@ -48,23 +51,35 @@ export class CreateServiceDto {
   @IsEnum(ServiceFulfillmentScope)
   fulfillmentScope?: ServiceFulfillmentScope;
 
-  @ApiPropertyOptional({ description: "Yuvuvchiga shu xizmat uchun haq" })
+  @ApiPropertyOptional({ description: 'Yuvuvchiga shu xizmat uchun haq' })
   @IsOptional()
   @IsNumber()
   @Min(0)
   washerRate?: number;
 
-  @ApiPropertyOptional({ description: "Qadoqlovchiga shu xizmat uchun haq" })
+  @ApiPropertyOptional({ description: 'Qadoqlovchiga shu xizmat uchun haq' })
   @IsOptional()
   @IsNumber()
   @Min(0)
   packagerRate?: number;
 
-  @ApiPropertyOptional({ description: 'Joyida yuvuvchiga shu xizmat uchun haq' })
+  @ApiPropertyOptional({
+    description: 'Joyida yuvuvchiga shu xizmat uchun haq',
+  })
   @IsOptional()
   @IsNumber()
   @Min(0)
   onSiteWasherRate?: number;
+
+  @ApiPropertyOptional({
+    description:
+      "Mijozga qisqa tavsif (bot AI shundan aytadi). Bo'sh — tavsif yo'q",
+    nullable: true,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(SERVICE_DESCRIPTION_MAX)
+  description?: string | null;
 }
 
 export class UpdateServiceDto {
@@ -81,7 +96,7 @@ export class UpdateServiceDto {
 
   @ApiPropertyOptional({
     description:
-      "Joyida yuvish narxi (faqat «ikkalasi» doirasida). null — sex narxi bilan bir xil",
+      'Joyida yuvish narxi (faqat «ikkalasi» doirasida). null — sex narxi bilan bir xil',
     nullable: true,
   })
   @IsOptional()
@@ -99,19 +114,21 @@ export class UpdateServiceDto {
   @IsEnum(ServiceFulfillmentScope)
   fulfillmentScope?: ServiceFulfillmentScope;
 
-  @ApiPropertyOptional({ description: "Yuvuvchiga shu xizmat uchun haq" })
+  @ApiPropertyOptional({ description: 'Yuvuvchiga shu xizmat uchun haq' })
   @IsOptional()
   @IsNumber()
   @Min(0)
   washerRate?: number;
 
-  @ApiPropertyOptional({ description: "Qadoqlovchiga shu xizmat uchun haq" })
+  @ApiPropertyOptional({ description: 'Qadoqlovchiga shu xizmat uchun haq' })
   @IsOptional()
   @IsNumber()
   @Min(0)
   packagerRate?: number;
 
-  @ApiPropertyOptional({ description: 'Joyida yuvuvchiga shu xizmat uchun haq' })
+  @ApiPropertyOptional({
+    description: 'Joyida yuvuvchiga shu xizmat uchun haq',
+  })
   @IsOptional()
   @IsNumber()
   @Min(0)
@@ -121,12 +138,22 @@ export class UpdateServiceDto {
   @IsOptional()
   isActive?: boolean;
 
+  @ApiPropertyOptional({
+    description:
+      "Mijozga qisqa tavsif (bot AI shundan aytadi). Bo'sh — tavsif yo'q",
+    nullable: true,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(SERVICE_DESCRIPTION_MAX)
+  description?: string | null;
+
   /**
    * Ish tarifi QACHONDAN amal qiladi: `now` | `tomorrow` | `YYYY-MM-DD`.
    * Berilmasa — ertadan (`resolveRateEffective`).
    */
   @ApiPropertyOptional({
-    description: "Ish tarifi qachondan: now | tomorrow | YYYY-MM-DD",
+    description: 'Ish tarifi qachondan: now | tomorrow | YYYY-MM-DD',
   })
   @IsOptional()
   @IsString()

@@ -722,7 +722,7 @@ export class CompaniesService {
 
     if (dto.customerBotSettings !== undefined) {
       company.customerBotSettings = sanitizeCustomerBotSettings(
-        dto.customerBotSettings,
+        keepStoredFaq(dto.customerBotSettings, company.customerBotSettings),
       );
     }
     if (dto.timingRules !== undefined) {
@@ -2192,4 +2192,26 @@ export class CompaniesService {
 
     return saved;
   }
+}
+
+/**
+ * Savol-javoblarni bilmaydigan eski mijoz (o'rnatilgan mobil ilova, eski
+ * sahifa) sozlamani `ai.faq` siz yuboradi — saqlangani o'chib ketmasin.
+ * Kalit BERILGAN bo'lsa (bo'sh ro'yxat ham) — o'sha yoziladi.
+ */
+export function keepStoredFaq(
+  incoming: Record<string, unknown>,
+  stored: unknown,
+): Record<string, unknown> {
+  const ai = incoming.ai;
+  if (!ai || typeof ai !== 'object' || 'faq' in ai) return incoming;
+  const storedAi =
+    stored && typeof stored === 'object'
+      ? (stored as Record<string, unknown>).ai
+      : null;
+  const faq =
+    storedAi && typeof storedAi === 'object'
+      ? (storedAi as Record<string, unknown>).faq
+      : undefined;
+  return faq === undefined ? incoming : { ...incoming, ai: { ...ai, faq } };
 }

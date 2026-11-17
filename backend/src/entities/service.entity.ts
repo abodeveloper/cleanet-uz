@@ -1,8 +1,5 @@
 import { Column, Entity, Index, OneToMany } from 'typeorm';
-import {
-  ServiceFulfillmentScope,
-  ServiceUnitType,
-} from '../common/enums';
+import { ServiceFulfillmentScope, ServiceUnitType } from '../common/enums';
 import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
 import { OrderItem } from './order-item.entity';
 
@@ -79,6 +76,14 @@ export class Service extends BaseTenantEntity {
     default: 0,
   })
   onSiteWasherRate: string;
+
+  /**
+   * Mijozga qisqa tavsif: nima kiradi, qanday yuviladi, qancha quriydi.
+   * Mijoz botidagi AI faqat shu matndan aytadi (o'ylab topmasin). Bo'sh —
+   * tavsif yo'q.
+   */
+  @Column({ type: 'text', nullable: true })
+  description: string | null;
 
   @Column({ name: 'is_active', default: true })
   isActive: boolean;

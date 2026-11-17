@@ -8,7 +8,6 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Not, Repository } from 'typeorm';
 import { OrderLifecycleStatus } from '../../common/enums';
-import { isWithinCustomerHours } from '../../common/settings/customer-bot';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import {
@@ -64,11 +63,7 @@ import {
   formatOrderListLine,
 } from './telegram-order-format';
 import { TelegramSessionService } from './telegram-session.service';
-import {
-  normalizeUzPhone,
-  TgCallbackQuery,
-  TgMessage,
-} from './telegram.types';
+import { normalizeUzPhone, TgCallbackQuery, TgMessage } from './telegram.types';
 
 /** Albomda shuncha ish — qolgani Mini App'da. */
 const WORKS_IN_ALBUM = 5;
@@ -276,15 +271,21 @@ export class TelegramCustomerBotService {
     // Suhbatdan buyurtma: AI javobi + mavjud tasdiqlash kartasi BITTA
     // xabarda («Yuborish» / «Bekor»). Mijoz bosmaguncha hech narsa ketmaydi.
     if (reply.order) {
-      await this.flow.startOrderFromAi(
-        chatId,
-        {
-          companyId: this.companyId(),
-          customer: await this.findLinked(chatId),
-          keyboard: await this.keyboardFor(chatId),
-        },
-        { ...reply.order, comment: text.slice(0, 500) },
-        reply.html,
+      // Tasdiqlash kartasi — AI javobi tilida (ruscha yozgan mijozga ruscha).
+      const keyboard = await this.keyboardFor(chatId);
+      const customer = await this.findLinked(chatId);
+      const order = reply.order;
+      await withBotLocale(reply.locale, () =>
+        this.flow.startOrderFromAi(
+          chatId,
+          {
+            companyId: this.companyId(),
+            customer,
+            keyboard,
+          },
+          { ...order, comment: text.slice(0, 500) },
+          reply.html,
+        ),
       );
       return;
     }
@@ -484,7 +485,10 @@ export class TelegramCustomerBotService {
     photo: string | null,
   ): Promise<void> {
     const path = resolveLocalUploadPath(photo);
-    if (path && (await this.api.sendPhoto(chatId, path, text, { replyMarkup }))) {
+    if (
+      path &&
+      (await this.api.sendPhoto(chatId, path, text, { replyMarkup }))
+    ) {
       return;
     }
     await this.api.sendMessage(chatId, text, { replyMarkup });
@@ -602,10 +606,9 @@ export class TelegramCustomerBotService {
       .set({ telegramUsername: clean })
       .where('company_id = :companyId', { companyId: this.companyId() })
       .andWhere('telegram_chat_id = :chatId', { chatId })
-      .andWhere(
-        '(telegram_username IS NULL OR telegram_username <> :clean)',
-        { clean },
-      )
+      .andWhere('(telegram_username IS NULL OR telegram_username <> :clean)', {
+        clean,
+      })
       .execute();
   }
 
@@ -660,10 +663,10 @@ export class TelegramCustomerBotService {
       });
       return;
     }
-    const text = formatCompanyContact(
-      contact,
-      isWithinCustomerHours(contact.hours),
-    );
+    // «Hozir ochiq» — bayram va sex kalendarini ham biladigan BITTA
+    // qoidadan (`customerSchedule`), AI va so'rov xabari bilan bir xil.
+    const schedule = await this.flow.scheduleFor(this.companyId());
+    const text = formatCompanyContact(contact, schedule.openNow);
     // Ijtimoiy tarmoqlar va xarita — URL tugmalari (qatorda ko'pi bilan 2).
     const social = socialButtons(contact);
     const links = Array.from({ length: Math.ceil(social.length / 2) }, (_, i) =>
@@ -718,9 +721,14 @@ export class TelegramCustomerBotService {
         filePath: resolveLocalUploadPath(w.combinedPhoto ?? w.afterPhoto),
         caption: w.title ? esc(w.title) : undefined,
       }))
-      .filter((p): p is { filePath: string; caption: string | undefined } => !!p.filePath);
+      .filter(
+        (p): p is { filePath: string; caption: string | undefined } =>
+          !!p.filePath,
+      );
     if (!photos.length) {
-      await this.api.sendMessage(chatId, CUSTOMER_COPY.worksEmpty(), { replyMarkup: keyboard });
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.worksEmpty(), {
+        replyMarkup: keyboard,
+      });
       return;
     }
     await this.api.sendMediaGroup(chatId, photos);
@@ -731,7 +739,12 @@ export class TelegramCustomerBotService {
       {
         replyMarkup: appUrl
           ? this.api.inlineKeyboard([
-              [{ text: CUSTOMER_COPY.worksAllBtn(), web_app: { url: `${appUrl}/works` } }],
+              [
+                {
+                  text: CUSTOMER_COPY.worksAllBtn(),
+                  web_app: { url: `${appUrl}/works` },
+                },
+              ],
             ])
           : keyboard,
       },
@@ -800,8 +813,7 @@ export class TelegramCustomerBotService {
     await this.api.sendMessage(
       chatId,
       formatCustomerAccount({
-        companyName:
-          customer.company?.name?.trim() || L('Korxona', 'Компания'),
+        companyName: customer.company?.name?.trim() || L('Korxona', 'Компания'),
         fullName: customer.fullName,
         debtBalance: Number(customer.debtBalance) || 0,
         debtDueText: formatBusinessDate(customer.debtDueAt),

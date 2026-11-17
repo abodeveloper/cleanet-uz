@@ -59,6 +59,46 @@ export type CustomerBotAiPriceMode =
 export interface CustomerBotAiSettings {
   enabled: boolean;
   prices: CustomerBotAiPriceMode;
+  /**
+   * Korxonaning savol-javoblari — AI ko'p so'raladigan savolga AYNAN shu
+   * javob bilan javob beradi (dog', quritish, kafolat, nima kiradi).
+   * Bitta tilda yoziladi — model mijoz tiliga o'giradi.
+   */
+  faq: CustomerBotFaqItem[];
+}
+
+export interface CustomerBotFaqItem {
+  q: string;
+  a: string;
+}
+
+/** Savol-javob chegaralari — promptga sig'sin. */
+export const CUSTOMER_BOT_FAQ_MAX = 30;
+export const CUSTOMER_BOT_FAQ_Q_MAX = 200;
+export const CUSTOMER_BOT_FAQ_A_MAX = 600;
+
+function sanitizeFaq(v: unknown): CustomerBotFaqItem[] {
+  if (!Array.isArray(v)) return [];
+  const text = (x: unknown, max: number) =>
+    typeof x === 'string'
+      ? x
+          .replace(/[ \t]+/g, ' ')
+          .trim()
+          .slice(0, max)
+      : '';
+  return v
+    .map((item) => {
+      const r =
+        item && typeof item === 'object'
+          ? (item as Record<string, unknown>)
+          : {};
+      return {
+        q: text(r.q, CUSTOMER_BOT_FAQ_Q_MAX),
+        a: text(r.a, CUSTOMER_BOT_FAQ_A_MAX),
+      };
+    })
+    .filter((i) => i.q && i.a)
+    .slice(0, CUSTOMER_BOT_FAQ_MAX);
 }
 
 export const CUSTOMER_BOT_DEFAULTS: CustomerBotSettings = {
@@ -68,7 +108,7 @@ export const CUSTOMER_BOT_DEFAULTS: CustomerBotSettings = {
   welcome: { uz: null, ru: null },
   welcomePhoto: null,
   descriptionRu: null,
-  ai: { enabled: false, prices: 'estimate' },
+  ai: { enabled: false, prices: 'estimate', faq: [] },
 };
 
 /** Salomlashuv matni chegarasi — rasm izohiga (1024) sig'sin. */
@@ -177,6 +217,7 @@ function sanitizeAi(v: unknown): CustomerBotAiSettings {
     )
       ? (raw.prices as CustomerBotAiPriceMode)
       : CUSTOMER_BOT_DEFAULTS.ai.prices,
+    faq: sanitizeFaq(raw.faq),
   };
 }
 

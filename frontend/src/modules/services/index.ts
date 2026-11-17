@@ -26,3 +26,4 @@ export type {
   ServiceFulfillmentScope,
   OrderFulfillmentMode as ServiceOrderFulfillmentMode,
 } from './utils/fulfillment-scope';
+export { useServiceDescriptions, type ServiceDescriptionsSummary } from './hooks/useServiceDescriptions';

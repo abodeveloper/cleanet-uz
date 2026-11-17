@@ -9,9 +9,14 @@ import {
 } from '../../common/enums';
 import {
   CustomerBotSettings,
-  isWithinCustomerHours,
   sanitizeCustomerBotSettings,
 } from '../../common/settings/customer-bot';
+import {
+  customerSchedule,
+  type CustomerSchedule,
+} from '../../common/settings/customer-schedule';
+import { workCalendarOf } from '../../common/settings/work-calendar';
+import { resolveAttendanceRules } from '../../common/settings/attendance-rules';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import { Order } from '../../entities/order.entity';
@@ -120,7 +125,13 @@ export type PayLinkDecision =
   | { kind: 'unavailable' }
   | { kind: 'in_progress'; amount: number }
   | { kind: 'gone'; paid: boolean }
-  | { kind: 'link'; orderId: string; url: string; amount: number; remaining: number };
+  | {
+      kind: 'link';
+      orderId: string;
+      url: string;
+      amount: number;
+      remaining: number;
+    };
 
 const PAYABLE_STATUSES: OrderLifecycleStatus[] = [
   OrderLifecycleStatus.PACKAGED,
@@ -172,6 +183,31 @@ export class TelegramCustomerFlowService {
   }
 
   /**
+   * Mijozga aytiladigan jadval: bot ish vaqti + sexning ish kalendari
+   * (dam olish kunlari, bayramlar) BIRGA — `customerSchedule`. Dam olish
+   * kuni ham so'rov qabul qilinadi, faqat «bugun» taklif qilinmaydi va
+   * operator qachon bog'lanishi aytiladi.
+   */
+  async scheduleFor(companyId: string | null): Promise<CustomerSchedule> {
+    if (!companyId) {
+      return customerSchedule({ hours: null, calendar: null });
+    }
+    const company = await this.companyRepo.findOne({
+      where: { id: companyId },
+      select: ['id', 'customerBotSettings', 'attendanceRules'],
+    });
+    const hours = sanitizeCustomerBotSettings(
+      company?.customerBotSettings,
+    ).hours;
+    const holidays = resolveAttendanceRules(company?.attendanceRules).holidays;
+    return customerSchedule({
+      hours,
+      calendar: workCalendarOf(company?.attendanceRules),
+      holidayNames: Object.fromEntries(holidays.map((h) => [h.date, h.name])),
+    });
+  }
+
+  /**
    * Shu chat uchun buyurtma qabuli: korxona sozlamasi VA soxta so'rov
    * to'sig'i. To'silgan odamga tugma ham ko'rsatilmaydi.
    */
@@ -204,7 +240,9 @@ export class TelegramCustomerFlowService {
   async hasWorks(companyId: string | null): Promise<boolean> {
     if (!companyId) return false;
     return (
-      (await this.portfolioRepo.count({ where: { companyId, published: true } })) > 0
+      (await this.portfolioRepo.count({
+        where: { companyId, published: true },
+      })) > 0
     );
   }
 
@@ -855,10 +893,10 @@ export class TelegramCustomerFlowService {
       [
         { text: CUSTOMER_COPY.continueBtn(), callback_data: 'ord:sn' },
         {
-            text: CUSTOMER_COPY.cancelBtn(),
-            callback_data: 'ord:x',
-            style: 'danger',
-          },
+          text: CUSTOMER_COPY.cancelBtn(),
+          callback_data: 'ord:x',
+          style: 'danger',
+        },
       ],
     ]);
   }
@@ -888,20 +926,30 @@ export class TelegramCustomerFlowService {
     /** Oldingi qadam izohi (masalan «xaritadan topilmadi») — shu xabarda. */
     note: string | null = null,
   ): Promise<void> {
-    const ask = CUSTOMER_COPY.orderAskWhen(draft.mode ?? null);
+    const schedule = await this.scheduleFor(draft.companyId);
+    const ask = CUSTOMER_COPY.orderAskWhen(draft.mode ?? null, schedule);
+    // Bo'lmaydigan kun taklif qilinmaydi: dam olish kuni yoki ish vaqti
+    // tugagach «Bugun» yo'q, ertaga ham dam olish bo'lsa «Ertaga» ham.
+    const dayRow = [
+      ...(schedule.canToday
+        ? [{ text: CUSTOMER_COPY.whenToday(), callback_data: 'ord:w:today' }]
+        : []),
+      ...(schedule.canTomorrow
+        ? [
+            {
+              text: CUSTOMER_COPY.whenTomorrow(schedule),
+              callback_data: 'ord:w:tomorrow',
+            },
+          ]
+        : []),
+    ];
     await this.showPanel(
       chatId,
       draft,
       FLOW.ORDER_WHEN,
       note ? `${note}\n\n${ask}` : ask,
       this.api.inlineKeyboard([
-        [
-          { text: CUSTOMER_COPY.whenToday(), callback_data: 'ord:w:today' },
-          {
-            text: CUSTOMER_COPY.whenTomorrow(),
-            callback_data: 'ord:w:tomorrow',
-          },
-        ],
+        ...(dayRow.length ? [dayRow] : []),
         [{ text: CUSTOMER_COPY.whenAgree(), callback_data: 'ord:w:agree' }],
         [
           {
@@ -1035,16 +1083,12 @@ export class TelegramCustomerFlowService {
       );
       return;
     }
-    const settings = await this.settingsFor(draft.companyId);
     this.logger.log(
       `Bot so'rovi: company=${draft.companyId} request=${result.requestId} bot=${runtime?.botKey ?? '-'}`,
     );
     await this.api.sendMessage(
       chatId,
-      CUSTOMER_COPY.orderSent({
-        openNow: isWithinCustomerHours(settings.hours),
-        hours: settings.hours,
-      }),
+      CUSTOMER_COPY.orderSent(await this.scheduleFor(draft.companyId)),
       // Yangi mijoz endi bog'langan — to'liq menyu.
       { replyMarkup: await mainKeyboard() },
     );
@@ -1521,5 +1565,4 @@ export class TelegramCustomerFlowService {
       },
     );
   }
-
 }

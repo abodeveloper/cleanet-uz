@@ -60,6 +60,18 @@ brend bilan bir xil. Docker compose loyiha nomi ham `cleanet` (volume:
   tepada yopishgan tanlov. Yangi kartani O'Z mavzusi bo'limiga qo'y, ro'yxat
   oxiriga emas — ilgari 20+ karta qo'shilgan vaqti bo'yicha aralash turardi.
 
+- **«Mijoz boti» — besh BO'LIM, bir vaqtda bittasi** (`customer-bot-sections.ts`,
+  URL `?section=`; foydalanuvchi bilan kelishilgan, 2026-11-17): Ulanish (token,
+  username, holat; yo'riqnoma faqat ulanmagan botda) · Mijoz ko'radi
+  (salomlashuv, bot tavsifi, ishlarimiz) · Buyurtma va vaqt (imkoniyatlar, ish
+  vaqti; sex ish kunlari va xizmat hududi — «Ish qoidalari» dagi ma'lumotning
+  qisqa ko'rinishi va havola, ikkinchi nusxa EMAS) · AI sotuvchi (sozlama +
+  «AI biladigan narsalar»: xizmat tavsiflari holati va savol-javoblar) · AI
+  suhbatlari (jurnal, «Javob berilmagan» filtri). Tepada bot holati BITTA
+  qatorda (`CustomerBotStatusLine`). Forma bitta — bo'lim almashsa o'zgarish
+  qoladi, «Saqlash» `UnsavedChangesBar`. Ilgari hammasi ~4 500 px bitta
+  ustunda, token kartasi ikki nusxada edi. Yangi kartani o'z bo'limiga qo'y.
+
 - **Faqat ikonkali tugma — `HintTooltip`** (`components/common`): hoverda
   tugma nima qilishini aytadi («Ochish», «Yig'ish», «Nuqson rasmi»).
   Brauzerning `title` i kech chiqadi va uslubsiz, `aria-label` esa faqat
@@ -5355,7 +5367,46 @@ operator chati) — foydalanuvchi «hozircha qilma» degan (2026-11-14).
   chegara, xotira, model, tekshiruv, sarf, jurnal.
 - **Ma'lumotni kod beradi** (`factsText`): korxona, katalog, va FAQAT shu
   chatga ulangan mijozning ochiq buyurtmalari/qarzi (matnlar bot bilan bir
-  manbadan). Mehmonga shaxsiy ma'lumot yo'q.
+  manbadan). Mehmonga shaxsiy ma'lumot yo'q. Shuningdek: hozirgi Toshkent
+  vaqti va «hozir ochiqmi» (`tashkentNowText`, `customerSchedule` — pastda),
+  xizmat
+  hududi radiusi (faqat ishlaydigan hudud), to'lov usullari, korxonaning o'z
+  matni (salomlashuv + bot tavsifi, `aboutText`; aksiya faqat shundan
+  aytiladi) va har ochiq buyurtmaning vaqti — bot kartasidagi qator bilan
+  BIR manba (`customerScheduleFact`). Xizmat haqida (nima kiradi, dog',
+  quritish) AI faqat ikki manbadan gapiradi: xizmat TAVSIFI
+  (`services.description`, «Xizmatlar» formasida, migratsiya
+  `1793350000000`) va korxonaning SAVOL-JAVOBLARI (`customer_bot_settings.ai.faq`,
+  ≤ 30 ta, bitta tilda — model o'giradi; «Mijoz boti → AI javoblari»
+  kartasida). Ularda yo'q savol — «operator aniqlaydi».
+- **Javob tili — mijoz XABARIDAN, bot tilidan emas** (`detectReplyLang`:
+  rus, o'zbek lotin, o'zbek KIRILL — ў/қ/ғ/ҳ va so'zlar bo'yicha; harfsiz
+  xabarda suhbatdagi oldingi xabar, keyin bot tili). Boshqa yozuvdagi javob
+  rad etilib qayta yoziladi (`language`). Karta va tugmalar javob tilida
+  (`withBotLocale`); o'zbek kirillda karta lotinda qoladi (bot matnlari
+  faqat uz/ru). Ilgari ruscha yozgan mijozga o'zbekcha javob berilardi.
+- **Dam olish kuni ham so'rov QABUL QILINADI — mijozga bugun nima
+  bo'lmasligi va eng erta qachon aytiladi** (foydalanuvchi bilan kelishilgan,
+  2026-11-17). Jadval BITTA sof funksiyada — `common/settings/customer-schedule.ts`
+  → `customerSchedule`, lekin IKKI savol ALOHIDA: (1) OPERATOR qachon javob
+  beradi — bot ish vaqti (`customer_bot_settings.hours`), bayramda yopiq
+  (`openNow`, `next`, sabab `closedReasonText`, jumla `operatorCallText` —
+  soatsiz ham grammatik); (2) OLIB KETISH qaysi kun mumkin — sex kalendari
+  (`attendance_rules.workDays/holidays`; `canToday` / `canTomorrow` /
+  `earliestPickup`, izoh `pickupLimitText`). Birlashtirilsa operator yakshanba
+  ishlaydigan, sex dam oladigan korxonada «yopiq» deyilardi. Biri kiritilmagan
+  bo'lsa ikkinchisidan; ikkalasi ham yo'q — noma'lum, hech narsa taqiqlanmaydi.
+  Qo'llanadi: «Qachon?» qadami (bo'lmaydigan kun tugmasi YO'Q, nega va eng
+  erta kun izohda, «Ertaga (dushanba)»), «So'rov yuborildi» xabari, «Aloqa»
+  dagi «hozir ochiq», AI ma'lumoti (`closedNote`, `pickupNote`; «so'rov HOZIR
+  HAM qabul qilinadi») va so'rovning o'zi: bo'lmaydigan kun (eski tugma,
+  Kabinet, AI qoralamasi) `CustomerBotRequestService.submit` da `feasibleWhen`
+  bilan «qo'ng'iroqda kelishiladi» ga tushadi. AI raqam tekshiruvida hozirgi
+  vaqt qatori manba EMAS («14:20» da «20% chegirma» o'tmasin). Yangi joyda
+  «hozir ochiqmi» kerak bo'lsa SHU funksiyani chaqir, `isWithinCustomerHours`
+  emas (u bayram va sex kalendarini bilmaydi). Kabinet formasi hali «Bugun»
+  ni yashirmaydi — server tushiradi. Savol-javoblarni bilmaydigan eski mijoz
+  saqlasa `keepStoredFaq` saqlanganini qoldiradi.
 - **Narx — Air Canada qoidasi** (bot aytgani korxona va'dasi): model summani
   YOZMAYDI, faqat `estimateServiceId` + o'lcham qaytaradi, summani server
   hisoblaydi (`estimateTotal`) va «yakuniy summa o'lchangandan keyin»

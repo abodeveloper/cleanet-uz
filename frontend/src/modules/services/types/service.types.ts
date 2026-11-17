@@ -17,6 +17,8 @@ export interface Service {
   /** Joyida yuvuvchiga haq. '0' — washerRate fallback. */
   onSiteWasherRate: string;
   isActive: boolean;
+  /** Mijozga tavsif (bot AI shundan aytadi). */
+  description: string | null;
   createdAt: string;
   updatedAt: string;
 }

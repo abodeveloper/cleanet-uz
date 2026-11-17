@@ -67,6 +67,7 @@ export class ServicesService {
       packagerRate: service.packagerRate,
       onSiteWasherRate: service.onSiteWasherRate,
       isActive: service.isActive,
+      description: service.description,
     };
   }
 
@@ -144,6 +145,7 @@ export class ServicesService {
       washerRate: (dto.washerRate ?? 0).toString(),
       packagerRate: (dto.packagerRate ?? 0).toString(),
       onSiteWasherRate: (dto.onSiteWasherRate ?? 0).toString(),
+      description: cleanDescription(dto.description),
     });
     normalizeOnSitePrice(service);
     const saved = await this.serviceRepo.save(service);
@@ -197,6 +199,9 @@ export class ServicesService {
       fulfillmentScope: dto.fulfillmentScope ?? fresh.fulfillmentScope,
       isActive: dto.isActive ?? fresh.isActive,
     });
+    if (dto.description !== undefined) {
+      fresh.description = cleanDescription(dto.description);
+    }
     if (dto.onSitePricePerUnit !== undefined) {
       fresh.onSitePricePerUnit = dto.onSitePricePerUnit?.toString() ?? null;
     }
@@ -231,4 +236,10 @@ export class ServicesService {
     });
     return { success: true };
   }
+}
+
+/** Tavsif: bo'shliqlar tozalanadi, bo'sh — `null`. */
+function cleanDescription(v: string | null | undefined): string | null {
+  const t = (v ?? '').replace(/[ \t]+/g, ' ').trim();
+  return t ? t : null;
 }
