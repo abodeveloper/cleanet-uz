@@ -5352,14 +5352,27 @@ operator chati) — foydalanuvchi «hozircha qilma» degan (2026-11-14).
   YOZMAYDI, faqat `estimateServiceId` + o'lcham qaytaradi, summani server
   hisoblaydi (`estimateTotal`) va «yakuniy summa o'lchangandan keyin»
   kartasi qo'shiladi. Javobdagi har raqam ma'lumotda yoki mijoz xabarida
-  bo'lishi shart (`numbersGrounded`), havola rad — aks holda shablon.
+  bo'lishi shart (`ungroundedNumbers`), havola rad — aks holda shablon.
+  Ruxsat manbalari: ma'lumot, mijoz xabari, mijoz sonlaridan HISOBLANGAN
+  ko'paytma (`derivedCustomerNumbers`: «3×4» → 12 — ilgari «3 × 4 = 12 m²»
+  javobi rad etilardi; javobda faqat `m²` yonida, aks holda «2 ta 3×4»
+  savolida «24 soat» va'dasi o'tardi) va shu suhbatdagi avvalgi javoblarimiz
+  (jurnalga server taxmini bilan yoziladi — `historyAnswerText`). Katalog
+  narxi bilan ko'paytma (jami summa) KIRMAYDI. Rad etilsa model BIR marta
+  sababi bilan qayta yozadi (`retryInstruction`, jami 45 s —
+  `CUSTOMER_AI_TOTAL_BUDGET_MS`), jurnalda `retried: …`.
   Chegirma, aniq sana — taqiq (prompt) va raqam tekshiruvi ushlaydi.
 - **Tugmani server qo'yadi** (`intent` → `ai:*` callback → MAVJUD bo'lim:
   buyurtma, narxlar, aloqa, buyurtmalarim, hisobim — to'lov o'sha yerdagi
   `resolvePayLink` dan). «Operator» — hozircha «Aloqa» (foydalanuvchi
   tanlovi: so'rovlar navbatiga yozilmaydi).
 - Chegara (kodda, siljuvchi 24 soat, `customer_bot_ai_messages` dan): chat
-  20, mehmon 5, korxona 400. Cleanet kalitida oylik $ tugasa to'xtaydi.
+  20, mehmon 5, korxona 400 — chat chegarasiga faqat JAVOB OLGAN savol
+  (`answered`) sanaladi, yiqilgan/rad etilgani mijozni yemaydi; korxona
+  chegarasi har model chaqiruvini sanaydi; chatda jami urinishlar ham
+  chegara × 3 bilan cheklangan (`CUSTOMER_AI_ATTEMPTS_FACTOR`). «Yozmoqda…» javob tayyor
+  bo'lguncha har 4 s qayta yuboriladi (`AI_TYPING_REPEAT_MS`).
+  Cleanet kalitida oylik $ tugasa to'xtaydi.
   Sarf `ai_usage_days` da `AI_CUSTOMER_BOT_USER_ID` qatori
   (`recordCustomerBot`) — xodimlar ro'yxatiga kirmaydi, rahbarga «Mijoz
   boti» qatori. Jurnal — xotira (oxirgi 3 savol, 2 soat) va 30 kunlik iz.

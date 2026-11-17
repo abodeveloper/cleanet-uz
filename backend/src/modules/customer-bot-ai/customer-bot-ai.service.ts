@@ -19,10 +19,15 @@ import {
 import {
   CUSTOMER_AI_HISTORY_TURNS,
   CUSTOMER_AI_LOG_DAYS,
+  CUSTOMER_AI_RETRYABLE,
+  CUSTOMER_AI_RETRY_MIN_MS,
   CUSTOMER_AI_TIMEOUT_MS,
+  CUSTOMER_AI_TOTAL_BUDGET_MS,
   customerAiLimitBlock,
   customerAiSchema,
+  historyAnswerText,
   judgeCustomerAnswer,
+  retryInstruction,
   systemPrompt,
 } from './customer-bot-ai-rules';
 
@@ -90,53 +95,85 @@ export class CustomerBotAiService implements OnModuleInit {
     }
 
     const history = await this.history(q.companyId, q.chatId);
+    // Mijozning shu suhbatdagi so'zlari — raqam va manzil faqat shundan.
+    const customerText = [
+      ...history.filter((h) => h.role === 'user').map((h) => h.text),
+      q.question,
+    ].join('\n');
+    // Avvalgi javoblarimiz allaqachon tekshirilgan (taxmin ham ichida).
+    const priorAnswers = history
+      .filter((h) => h.role === 'assistant')
+      .map((h) => h.text)
+      .join('\n');
+    const startedAt = Date.now();
+    let firstReject: string | null = null;
+    let firstRejectDetail = '';
     try {
-      const result = await this.llm.generateJson({
-        llm: config,
-        systemInstruction: systemPrompt(q.facts),
-        userText: q.question,
-        history,
-        responseSchema: customerAiSchema(q.facts.services.map((s) => s.id)),
-        maxOutputTokens: 2048,
-        // O'ylovchi model uzun o'zbekcha javobni 12 s (standart) ga
-        // sig'dira olmasdi — har savol «Vaqt tugadi» bo'lib yiqilardi.
-        timeoutMs: CUSTOMER_AI_TIMEOUT_MS,
-        // Bepul tarifda kvota model bo'yicha — 3 ta model rad etsa ham
-        // keyingilari sinaladi (xodim chati kabi).
-        loopBudgetMs: CUSTOMER_AI_TIMEOUT_MS,
-        // Mijoz savoli oddiy — chuqur o'ylash kerak emas (12 s → tezroq).
-        lowThinking: true,
-      });
-      await this.usage.recordCustomerBot(
-        q.companyId,
-        result.model,
-        result.usage,
-        config.keySource,
-      );
-      // Mijozning shu suhbatdagi so'zlari — raqam va manzil faqat shundan.
-      const customerText = [
-        ...history.filter((h) => h.role === 'user').map((h) => h.text),
-        q.question,
-      ].join('\n');
-      const judged = judgeCustomerAnswer(
-        result.data ?? {},
-        q.facts,
-        q.question,
-        customerText,
-      );
-      if ('reply' in judged) {
-        await this.log(
-          q,
-          'answered',
-          judged.reply.answer,
-          judged.reply.intent,
-          null,
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const left = CUSTOMER_AI_TOTAL_BUDGET_MS - (Date.now() - startedAt);
+        const timeoutMs = Math.min(CUSTOMER_AI_TIMEOUT_MS, left);
+        const result = await this.llm.generateJson({
+          llm: config,
+          systemInstruction: systemPrompt(q.facts),
+          // Qayta urinishda — nega rad etilgani (faqat modelga).
+          userText: firstReject
+            ? `${q.question}\n\n${firstReject}`
+            : q.question,
+          history,
+          responseSchema: customerAiSchema(q.facts.services.map((s) => s.id)),
+          maxOutputTokens: 2048,
+          // O'ylovchi model uzun o'zbekcha javobni 12 s (standart) ga
+          // sig'dira olmasdi — har savol «Vaqt tugadi» bo'lib yiqilardi.
+          timeoutMs,
+          // Bepul tarifda kvota model bo'yicha — 3 ta model rad etsa ham
+          // keyingilari sinaladi (xodim chati kabi).
+          loopBudgetMs: timeoutMs,
+          // Mijoz savoli oddiy — chuqur o'ylash kerak emas (12 s → tezroq).
+          lowThinking: true,
+        });
+        await this.usage.recordCustomerBot(
+          q.companyId,
+          result.model,
+          result.usage,
+          config.keySource,
         );
-        return judged.reply;
+        const judged = judgeCustomerAnswer(
+          result.data ?? {},
+          q.facts,
+          q.question,
+          customerText,
+          priorAnswers,
+        );
+        if ('reply' in judged) {
+          await this.log(
+            q,
+            'answered',
+            historyAnswerText(judged.reply, q.facts.locale),
+            judged.reply.intent,
+            firstReject ? `retried: ${firstRejectDetail}` : null,
+          );
+          return judged.reply;
+        }
+        const detail = `${judged.reject}${judged.detail ? `: ${judged.detail}` : ''}`;
+        this.logger.warn(`Mijoz boti AI: javob rad etildi — ${detail}`);
+        const canRetry =
+          attempt === 0 &&
+          CUSTOMER_AI_RETRYABLE.includes(judged.reject) &&
+          CUSTOMER_AI_TOTAL_BUDGET_MS - (Date.now() - startedAt) >=
+            CUSTOMER_AI_RETRY_MIN_MS;
+        if (!canRetry) {
+          await this.log(
+            q,
+            'rejected',
+            null,
+            null,
+            firstReject ? `${firstRejectDetail} → ${detail}` : detail,
+          );
+          return null;
+        }
+        firstReject = retryInstruction(judged.reject, judged.detail);
+        firstRejectDetail = detail;
       }
-      const detail = `${judged.reject}${judged.detail ? `: ${judged.detail}` : ''}`;
-      this.logger.warn(`Mijoz boti AI: javob rad etildi — ${detail}`);
-      await this.log(q, 'rejected', null, null, detail);
       return null;
     } catch (err) {
       this.logger.warn(`Mijoz boti AI: model xatosi — ${String(err)}`);
@@ -173,15 +210,27 @@ export class CustomerBotAiService implements OnModuleInit {
    * Oxirgi 24 soatdagi savollar (chegara «kunlik» — siljuvchi sutka:
    * mintaqasiz `created_at` bilan kun chegarasini hisoblash shart emas).
    * Chegaraga tushganlar sanalmaydi — ular model chaqirmagan.
+   * Mijoz (chat) chegarasiga faqat JAVOB OLGAN savoli sanaladi: model
+   * yiqilgani yoki javob rad etilgani bizdagi gap, mijozning savolini
+   * yemasin. Korxona chegarasi esa har model chaqiruvini sanaydi — pul.
    */
   private async countsToday(
     companyId: string,
     chatId: string,
-  ): Promise<{ chatToday: number; companyToday: number }> {
+  ): Promise<{
+    chatToday: number;
+    chatAttempts: number;
+    companyToday: number;
+  }> {
     const [row] = await this.repo.query<
-      Array<{ chat_today: number; company_today: number }>
+      Array<{
+        chat_today: number;
+        chat_attempts: number;
+        company_today: number;
+      }>
     >(
-      `SELECT COUNT(*) FILTER (WHERE chat_id = $2)::int AS chat_today,
+      `SELECT COUNT(*) FILTER (WHERE chat_id = $2 AND outcome = 'answered')::int AS chat_today,
+              COUNT(*) FILTER (WHERE chat_id = $2)::int AS chat_attempts,
               COUNT(*)::int AS company_today
          FROM customer_bot_ai_messages
         WHERE company_id = $1 AND outcome NOT IN ('limit', 'skipped')
@@ -190,6 +239,7 @@ export class CustomerBotAiService implements OnModuleInit {
     );
     return {
       chatToday: Number(row?.chat_today ?? 0),
+      chatAttempts: Number(row?.chat_attempts ?? 0),
       companyToday: Number(row?.company_today ?? 0),
     };
   }

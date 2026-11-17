@@ -12,6 +12,11 @@ import {
   judgeCustomerAnswer,
   judgeOrderPrefill,
   ungroundedNumbers,
+  derivedCustomerNumbers,
+  historyAnswerText,
+  retryInstruction,
+  CUSTOMER_AI_RETRYABLE,
+  CUSTOMER_AI_ATTEMPTS_FACTOR,
   systemPrompt,
   type CustomerBotAiFacts,
 } from './customer-bot-ai-rules';
@@ -475,5 +480,107 @@ describe('mijoz boti AI — faqat o‘z jurnaliga yozadi', () => {
     ].map((m) => m[2]);
     expect(writes.every((t) => t === 'customer_bot_ai_messages')).toBe(true);
     expect(src).not.toMatch(/\.(save|update|delete)\(/);
+  });
+});
+
+describe('mijoz boti AI — to‘g‘ri javob rad etilmasin (1-bosqich)', () => {
+  const pass = (answer: string, q: string, prior = '') =>
+    judgeCustomerAnswer({ answer, intent: 'answer' }, facts(), q, q, prior);
+
+  it('mijoz o‘lchamidan hisoblangan maydon — o‘tadi', () => {
+    expect(
+      'reply' in
+        pass('3 × 4 = 12 m², 1 m² — 15 000 so‘m.', '3x4 gilam qancha?'),
+    ).toBe(true);
+    expect(
+      'reply' in pass('Ikkala gilam: 2 × 3 × 2 = 12 m².', '2 ta gilam 2x3'),
+    ).toBe(true);
+    expect('reply' in pass('2,5 × 3 = 7,5 m²', '2,5 ga 3 gilam')).toBe(true);
+    expect(derivedCustomerNumbers('3x4')).toContain('12');
+  });
+
+  it('jami SUMMA (maydon × narx) baribir RAD — summani server aytadi', () => {
+    const j = pass('3 × 4 = 12 m², jami 180 000 so‘m.', '3x4 gilam qancha?');
+    expect('reject' in j && j.reject).toBe('numbers');
+  });
+
+  it('avvalgi javobdagi server taxminini takrorlash — o‘tadi', () => {
+    const prior = historyAnswerText(
+      {
+        answer: 'Hisobladim.',
+        estimate: estimateTotal(
+          { estimateServiceId: 'svc-carpet', widthM: 3, lengthM: 4, count: 1 },
+          SERVICES,
+        ),
+      },
+      'uz',
+    );
+    expect(prior).toContain('180 000');
+    expect(
+      'reply' in
+        pass('Ha, taxminan 180 000 so‘m bo‘ladi.', 'qancha edi?', prior),
+    ).toBe(true);
+    expect(
+      'reply' in pass('Taxminan 180 000 so‘m bo‘ladi.', 'qancha edi?'),
+    ).toBe(false);
+  });
+
+  it('ma’lumotda yo‘q va’da raqami («24 soat», «100%») — hamon rad', () => {
+    expect('reject' in pass('24 soatda tayyor.', 'tez bo‘ladimi?')).toBe(true);
+    expect('reject' in pass('100% tozalaymiz.', 'sifatlimi?')).toBe(true);
+  });
+
+  it('qayta yozdirish yo‘riqnomasi asossiz raqamni aytadi', () => {
+    expect(retryInstruction('numbers', '24, 100 · 24 soatda…')).toContain(
+      '24, 100',
+    );
+    expect(CUSTOMER_AI_RETRYABLE).toContain('numbers');
+  });
+
+  it('servis: rad etilsa bir marta qayta yozdiradi, mijoz chegarasiga faqat javob sanaladi', () => {
+    const src = readFileSync(
+      join(__dirname, 'customer-bot-ai.service.ts'),
+      'utf8',
+    );
+    expect(src).toContain('retryInstruction(');
+    expect(src).toMatch(/attempt < 2/);
+    expect(src).toMatch(/chat_id = \$2 AND outcome = 'answered'/);
+    expect(src).toContain('historyAnswerText(');
+  });
+
+  it('bot «yozmoqda…» ni javob tayyor bo‘lguncha takrorlaydi', () => {
+    const src = readFileSync(
+      join(__dirname, '../telegram-bot/customer-bot-ai-reply.service.ts'),
+      'utf8',
+    );
+    expect(src).toMatch(/setInterval\(send, AI_TYPING_REPEAT_MS\)/);
+    expect(src).toMatch(/finally \{\s*clearInterval\(typing\)/);
+  });
+
+  it('hosila son faqat MAYDON bo‘lib o‘tadi — va’da raqamini oqlamaydi', () => {
+    // 3 × 4 × 2 = 24, lekin «24 soat» maydon emas.
+    expect(
+      'reject' in
+        pass('24 soatda tayyor bo‘ladi.', '2 ta gilam 3x4, tez bo‘ladimi?'),
+    ).toBe(true);
+    expect(
+      'reply' in pass('Jami 24 m² bo‘ladi.', '2 ta gilam 3x4, tez bo‘ladimi?'),
+    ).toBe(true);
+  });
+
+  it('hosila sonlar ENG YANGI xabardan olinadi', () => {
+    const old = '1 2 3 4 5 6 7 8 9';
+    expect(derivedCustomerNumbers(`${old}\n3x40`)).toContain('120');
+  });
+
+  it('chatdagi jami urinishlar shifti — ataylab rad ettirib chaqirib bo‘lmaydi', () => {
+    const base = { linked: false, chatToday: 0, companyToday: 0 };
+    expect(customerAiLimitBlock({ ...base, chatAttempts: 4 })).toBeNull();
+    expect(
+      customerAiLimitBlock({
+        ...base,
+        chatAttempts: CUSTOMER_AI_DAILY_GUEST * CUSTOMER_AI_ATTEMPTS_FACTOR,
+      }),
+    ).toBe('chat');
   });
 });

@@ -51,6 +51,9 @@ export const AI_CALLBACKS = [
 ] as const;
 export type AiCallback = (typeof AI_CALLBACKS)[number];
 
+/** «Yozmoqda…» qayta yuborish oralig'i (Telegram uni ~5 s ko'rsatadi). */
+export const AI_TYPING_REPEAT_MS = 4_000;
+
 export type AiBotReply = {
   html: string;
   buttons: TelegramInlineButton[][];
@@ -101,8 +104,31 @@ export class CustomerBotAiReplyService {
     const question = cleanQuestion(input.text);
     if (question.length < 2) return null;
 
-    // Model 10+ soniya o'ylashi mumkin — Telegram'da «yozmoqda…».
-    void this.api.sendTyping(input.chatId);
+    // Model 10–45 soniya o'ylashi mumkin, Telegram esa «yozmoqda…»
+    // belgisini ~5 soniyada o'chiradi — javob tayyor bo'lguncha takrorlanadi
+    // (ilgari bir marta yuborilib, mijoz bot qotib qoldi deb o'ylardi).
+    const typing = this.keepTyping(input.chatId);
+    try {
+      return await this.answer(input, question);
+    } finally {
+      clearInterval(typing);
+    }
+  }
+
+  private keepTyping(chatId: string): ReturnType<typeof setInterval> {
+    const send = () => void this.api.sendTyping(chatId).catch(() => undefined);
+    send();
+    return setInterval(send, AI_TYPING_REPEAT_MS);
+  }
+
+  private async answer(
+    input: {
+      companyId: string;
+      chatId: string;
+      customer: Customer | null;
+    },
+    question: string,
+  ): Promise<AiBotReply | 'limit' | 'unavailable' | null> {
     const base = {
       companyId: input.companyId,
       chatId: input.chatId,
