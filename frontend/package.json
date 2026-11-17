@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "check:i18n": "node scripts/check-i18n-keys.mjs",
     "test": "vitest run",
-    "test:timeline": "vitest run src/modules/orders/utils/stage-timeline.spec.ts"
+    "test:timeline": "vitest run src/modules/orders/utils/stage-timeline.spec.ts",
+    "gen:rich-ui": "vite-node scripts/gen-rich-ui-catalog.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",

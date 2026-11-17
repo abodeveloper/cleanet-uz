@@ -311,10 +311,15 @@ export class AiAssistantService {
       const split = splitSuggestions(rich.text);
       const okResults = outcome.toolResults.filter((r) => r.ok);
       const uiCheck =
-        rich.block && dto.richUi && okResults.length
+        rich.block && dto.richUi
           ? checkRichUi(
               rich.block,
-              `${dto.message}\n${this.dataTools.formatResultsForPrompt(okResults)}`,
+              // Asos: savol, tool natijalari va bilim bazasi (qo'llanma qadamlari).
+              [
+                dto.message,
+                okResults.length ? this.dataTools.formatResultsForPrompt(okResults) : '',
+                ctx.knowledge,
+              ].join('\n'),
             )
           : null;
       // Server grafiklari — tool ma'lumotidan (model raqam to'qimaydi).
@@ -328,7 +333,11 @@ export class AiAssistantService {
       // Model so'ralgan TURdagi grafikni chizmagan bo'lsa (doiraviy o'rniga
       // ustunli) — serverning shu turdagi grafigi qo'shiladi.
       const wantKind = requestedChartKind(dto.message);
-      const KIND_RE = { pie: /= PieChart\(/, bar: /= BarChart\(/, line: /= LineChart\(/ };
+      const KIND_RE = {
+        pie: /(PieChart|RadialChart|SingleStackedBarChart)\(/,
+        bar: /(BarChart|HorizontalBarChart)\(/,
+        line: /(LineChart|AreaChart)\(/,
+      };
       const modelHasWanted = wantKind
         ? KIND_RE[wantKind].test(uiCheck?.ui ?? '')
         : !!uiCheck?.hasChart;

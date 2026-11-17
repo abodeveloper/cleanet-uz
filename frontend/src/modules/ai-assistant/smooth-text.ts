@@ -86,3 +86,16 @@ export function continueFrom(final: string, streamed: string, shown: number): nu
   // Model butunlay qaytadan yozgan bo'lsa (umumiy qism kichik) — boshidan.
   return i >= visible.length * 0.5 ? i : 0;
 }
+
+/**
+ * Vizual blok matnning qayerida turadi. Joy faqat QATOR chegarasida bo'ladi:
+ * so'z yoki gap o'rtasiga tushsa (eski/buzilgan `uiAt`), o'sha qatorning
+ * oxiriga suriladi — «… jami 13 b [blok] uyurtma):» kabi bo'linish
+ * hech qachon chiqmasin.
+ */
+export function richUiBreak(text: string, uiAt: number | undefined): number {
+  const at = Math.max(0, Math.min(uiAt ?? text.length, text.length));
+  if (at === 0 || at === text.length || text[at - 1] === '\n' || text[at] === '\n') return at;
+  const nl = text.indexOf('\n', at);
+  return nl < 0 ? text.length : nl;
+}

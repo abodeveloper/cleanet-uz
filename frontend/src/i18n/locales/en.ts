@@ -13695,7 +13695,6 @@ export const en: TranslationSchema = {
     renamePlaceholder: 'For example: November revenue',
     deleteTitle: 'Delete this chat?',
     deleteBody: 'The chat «{{title}}» will be removed from the list. Right after deleting, you can bring it back with «Undo» at the bottom.',
-    chartTotal: 'Total',
     quota: {
       short: '{{n}} left',
       left: '{{n}} questions left today',

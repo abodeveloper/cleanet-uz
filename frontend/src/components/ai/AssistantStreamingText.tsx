@@ -32,6 +32,7 @@ type Props = {
   uiAt?: number;
   /** Oqimda blok yozilmoqda (hali tekshirilmagan) — joy egallovchi. */
   uiPending?: boolean;
+  onAsk?: (text: string) => void;
 };
 
 function prefersReducedMotion(): boolean {
@@ -58,6 +59,7 @@ export function AssistantStreamingText({
   ui,
   uiAt,
   uiPending,
+  onAsk,
 }: Props) {
   const [reduced] = useState(prefersReducedMotion);
   const [shown, setShown] = useState(() => Math.min(from, text.length));
@@ -91,7 +93,7 @@ export function AssistantStreamingText({
 
   if (finished) {
     return (
-      <AssistantMessageBody text={text} links={links} onNavigate={onNavigate} ui={ui} uiAt={uiAt} />
+      <AssistantMessageBody text={text} links={links} onNavigate={onNavigate} ui={ui} uiAt={uiAt} onAsk={onAsk} />
     );
   }
   const uiShown = ui && effective >= (uiAt ?? text.length);

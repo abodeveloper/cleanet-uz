@@ -1,44 +1,50 @@
 /**
- * Javobdagi VIZUAL BLOK — OpenUI Lang (```openui … ```). Model ekranni o'zi
- * tuzadi (KPI kartalar, grafik, jadval), server esa uni TEKSHIRADI:
+ * Javobdagi VIZUAL BLOK — OpenUI Lang (```openui … ```), OpenUI'ning O'Z
+ * komponentlari (`@openuidev/react-ui`; ro'yxat — generated katalog). Model
+ * ekranni o'zi tuzadi, server uni TEKSHIRADI va normal shaklda qayta yozadi:
  *
- * - faqat ma'lum komponentlar va argumentlar (frontend kutubxonasi bilan
- *   bir xil — `frontend/src/components/ai/rich-ui/library.tsx`, guard);
- * - har RAQAM tool natijasida AYNAN bor bo'lishi shart (`numbersIn`).
- *   Kichik sonlarga ruxsat YO'Q (matndagidek ≤ 7 emas): KPI va grafik
- *   qiymati — dalil, gap tuzilishi emas. Hisoblangan foiz/yig'indi
- *   ma'lumotda bo'lmasa tashlanadi («3 tadan 1 = 20%» xatosi);
- * - jadvalda har qatorning KALIT ustuni (birinchisi) ham ma'lumotda bo'lsin —
- *   DeepSeek mavjud bo'lmagan ism/mashina to'qigan edi;
- * - tasdiqlanmagan element jim tashlanadi, unga havolalar olib tashlanadi,
- *   bo'sh qolgan konteyner ham. Hech narsa qolmasa blok YO'Q — javob
- *   oddiy matn + server grafigi bo'lib qoladi.
- *
- * Natija qayta YOZILADI (normal shakl) — model yozgan xom matn ekranga
- * bormaydi. Sof.
+ * - faqat katalogdagi komponentlar; `$holat`, `Query`, `@Filter` kabi brauzer
+ *   funksiyalari yo'q (ma'lumot serverda tool'lardan olinadi);
+ * - amallar: `@ToAssistant("…")` (savol yuboradi) va `@OpenUrl("/…")` —
+ *   faqat tizim ichidagi manzil;
+ * - RAQAM qoidasi: ma'lumot komponentlari (grafik, jadval, kartalar,
+ *   ko'rsatkich) ichidagi har raqam tool natijasida AYNAN bo'lishi shart —
+ *   kichik songa ham ruxsat yo'q. Oddiy matnda (izoh, qadamlar) 10 dan
+ *   kattasi asosli bo'lsin; forma sozlamalari (min, max, qator soni) —
+ *   ma'lumot emas, tekshirilmaydi;
+ * - jadval kaliti (birinchi ustun) ma'lumotda bo'lsin — to'qilgan ism yo'q;
+ * - tasdiqlanmagan element jim tashlanadi; bo'sh qolgan konteyner ham;
+ *   hamma qiymati nol grafik chizilmaydi.
+ * Sof.
  */
 import { numbersIn } from '../analytics/weekly-brief-rules';
 import { orderNoSign } from './assistant-answer-codes';
 import { chartToOpenUi, type AssistantChart } from './assistant-charts';
+import { RICH_UI_ALLOWED } from './assistant-rich-ui-catalog.generated';
 
 /** Javob matnida blok turgan joy — keyin `uiAt` indeksiga aylanadi. */
 export const RICH_UI_SENTINEL = '\u0000UI\u0000';
 
 const FENCE_RE = /```\s*openui[^\n]*\n([\s\S]*?)(?:```|$)/i;
+const MAX_NODES = 1500;
+const MAX_STR = 400;
 
-const LIMITS = {
-  kpis: 6,
-  labels: 31,
-  series: 3,
-  cols: 6,
-  rows: 30,
-  pie: 8,
-  str: 160,
-};
+const ALLOWED = new Set(RICH_UI_ALLOWED);
+
+/** Ma'lumot ko'rsatadigan komponentlar — ichidagi HAR raqam asosli bo'lsin. */
+const DATA_COMPONENT =
+  /Chart$|^(Series|Slice|Point|ScatterSeries|Table|Col|EntityList|TagBlock|Tag|MetricIndicatorInline|MetricIndicatorWithStrikethrough|SnippetCardBlock|SnippetCardItem|OverviewCardBlock|OverviewCardItem|ContextCardBlock|ContextCardItem|CompositeCardBlock|CompositeCardItem|BoldText|Text|IconText)$/;
+/** Forma — raqamlar sozlama (min/max/qator), ma'lumot emas. */
+const FORM_COMPONENT =
+  /^(Form|FormControl|Input|TextArea|Select|SelectItem|DatePicker|Slider|CheckBoxGroup|CheckBoxItem|RadioGroup|RadioItem|SwitchGroup|SwitchItem|Chips|ChipItem|OptionCards|OptionCard|Label|Buttons|Button|IconButton|Icon)$/;
+const CHART_WITH_SERIES = /^(BarChart|LineChart|AreaChart|RadarChart|HorizontalBarChart)$/;
+const CHART_WITH_VALUES = /^(PieChart|RadialChart|SingleStackedBarChart)$/;
 
 type Node =
   | { t: 'call'; name: string; args: Node[] }
+  | { t: 'step'; name: string; args: Node[] }
   | { t: 'list'; items: Node[] }
+  | { t: 'obj'; entries: Array<[string, Node]> }
   | { t: 'str'; v: string }
   | { t: 'num'; v: number; raw: string }
   | { t: 'ref'; name: string }
@@ -68,7 +74,7 @@ export function takeSentinel(text: string): { text: string; uiAt: number } {
   };
 }
 
-// ── Parser (OpenUI Lang qismi: `nom = Ifoda`) ─────────────────────────────
+// ── Parser (OpenUI Lang: `nom = Ifoda`) ───────────────────────────────────
 
 function tokenize(src: string): string[] | null {
   const out: string[] = [];
@@ -77,12 +83,14 @@ function tokenize(src: string): string[] | null {
     const c = src[i];
     if (/\s/.test(c)) {
       i += 1;
+    } else if (c === '/' && src[i + 1] === '/') {
+      while (i < src.length && src[i] !== '\n') i += 1; // izoh
     } else if (c === '"') {
       let j = i + 1;
       let s = '';
       while (j < src.length && src[j] !== '"') {
         if (src[j] === '\\' && j + 1 < src.length) {
-          s += src[j + 1] === 'n' ? ' ' : src[j + 1];
+          s += src[j + 1] === 'n' ? '\n' : src[j + 1];
           j += 2;
         } else {
           s += src[j];
@@ -92,17 +100,31 @@ function tokenize(src: string): string[] | null {
       if (j >= src.length) return null;
       out.push(`"${s}`);
       i = j + 1;
-    } else if ('()[],='.includes(c)) {
+    } else if ('()[]{},=:'.includes(c)) {
       out.push(c);
       i += 1;
     } else {
-      const m = /^-?\d+(?:\.\d+)?|^[A-Za-z_$][\w$]*/.exec(src.slice(i));
-      if (!m) return null;
+      const m = /^-?\d+(?:\.\d+)?|^@?[A-Za-z_$][\w$]*/.exec(src.slice(i));
+      if (!m) return null; // ternar, solishtirish va h.k. — bizda yo'q
       out.push(m[0]);
       i += m[0].length;
     }
   }
   return out;
+}
+
+function parseArgs(tokens: string[], pos: { i: number }, close: string): Node[] | null {
+  const args: Node[] = [];
+  while (tokens[pos.i] !== close) {
+    if (tokens[pos.i] === undefined) return null;
+    const a = parseExpr(tokens, pos);
+    if (!a) return null;
+    args.push(a);
+    if (tokens[pos.i] === ',') pos.i += 1;
+    else if (tokens[pos.i] !== close) return null;
+  }
+  pos.i += 1;
+  return args;
 }
 
 function parseExpr(tokens: string[], pos: { i: number }): Node | null {
@@ -118,64 +140,59 @@ function parseExpr(tokens: string[], pos: { i: number }): Node | null {
   }
   if (tok === '[') {
     pos.i += 1;
-    const items: Node[] = [];
-    while (tokens[pos.i] !== ']') {
-      const item = parseExpr(tokens, pos);
-      if (!item) return null;
-      items.push(item);
+    const items = parseArgs(tokens, pos, ']');
+    return items ? { t: 'list', items } : null;
+  }
+  if (tok === '{') {
+    pos.i += 1;
+    const entries: Array<[string, Node]> = [];
+    while (tokens[pos.i] !== '}') {
+      const key = tokens[pos.i];
+      if (key === undefined || tokens[pos.i + 1] !== ':') return null;
+      pos.i += 2;
+      const v = parseExpr(tokens, pos);
+      if (!v) return null;
+      entries.push([key.startsWith('"') ? key.slice(1) : key, v]);
       if (tokens[pos.i] === ',') pos.i += 1;
-      else if (tokens[pos.i] !== ']') return null;
+      else if (tokens[pos.i] !== '}') return null;
     }
     pos.i += 1;
-    return { t: 'list', items };
+    return { t: 'obj', entries };
   }
-  if (/^[A-Za-z_$]/.test(tok)) {
+  if (/^@?[A-Za-z_$]/.test(tok)) {
     pos.i += 1;
     if (tok === 'true' || tok === 'false') return { t: 'lit', v: tok === 'true' };
     if (tok === 'null') return { t: 'lit', v: null };
     if (tokens[pos.i] === '(') {
       pos.i += 1;
-      const args: Node[] = [];
-      while (tokens[pos.i] !== ')') {
-        const a = parseExpr(tokens, pos);
-        if (!a) return null;
-        args.push(a);
-        if (tokens[pos.i] === ',') pos.i += 1;
-        else if (tokens[pos.i] !== ')') return null;
-      }
-      pos.i += 1;
-      return { t: 'call', name: tok, args };
+      const args = parseArgs(tokens, pos, ')');
+      if (!args) return null;
+      return tok.startsWith('@')
+        ? { t: 'step', name: tok.slice(1), args }
+        : { t: 'call', name: tok, args };
     }
     return { t: 'ref', name: tok };
   }
   return null;
 }
 
-/** `nom = …` bayonotlari; ko'p qatorli ro'yxat ham bitta bayonot. */
+/** `nom = …` bayonotlari; buzilgan bayonot tashlanadi, qolgani o'qiladi. */
 export function parseStatements(block: string): Map<string, Node> {
-  const tokens = tokenize(block);
   const out = new Map<string, Node>();
-  if (!tokens) return out;
-  const pos = { i: 0 };
-  while (pos.i < tokens.length) {
-    const name = tokens[pos.i];
-    if (!/^[A-Za-z_$][\w$]*$/.test(name) || tokens[pos.i + 1] !== '=') {
-      pos.i += 1; // tushunilmagan bo'lak — keyingi bayonotgacha o'tkazib yuboriladi
-      continue;
-    }
-    pos.i += 2;
+  // Har bayonot yangi qatordan `nom =` bilan boshlanadi — bittasi buzilsa
+  // qolganlari yo'qolmasin.
+  const chunks = block.split(/\n(?=[A-Za-z_$][\w$]*\s*=)/);
+  for (const chunk of chunks) {
+    const tokens = tokenize(chunk);
+    if (!tokens || tokens.length < 3 || tokens[1] !== '=') continue;
+    const pos = { i: 2 };
     const expr = parseExpr(tokens, pos);
-    if (!expr) break;
-    out.set(name, expr);
+    if (expr && pos.i === tokens.length) out.set(tokens[0], expr);
   }
   return out;
 }
 
-// ── Tekshiruv ──────────────────────────────────────────────────────────────
-
-const ICONS = ['money', 'orders', 'clock', 'users', 'refresh', 'alert', 'check', 'truck', 'chart'];
-const TONES = ['good', 'bad', 'warning', 'neutral'];
-const UNITS = ['som', 'count', 'percent'];
+// ── Tekshiruv va qayta yozish ─────────────────────────────────────────────
 
 type Ctx = {
   defs: Map<string, Node>;
@@ -183,9 +200,10 @@ type Ctx = {
   factsLower: string;
   dropped: string[];
   seen: Set<string>;
-  /** Kpis ichiga adashib qo'yilgan grafik/jadval — alohida blok bo'ladi. */
-  lifted: Node[];
+  budget: number;
 };
+
+type Mode = 'data' | 'text' | 'form';
 
 const normText = (s: string) =>
   s.toLowerCase().replace(/[‘’ʻʼ`´']/g, '').replace(/[ \s]+/g, ' ').trim();
@@ -195,17 +213,23 @@ const normText = (s: string) =>
  * foizda vergul («46.2%» → «46,2%»). Sana («12.11») tegilmaydi.
  */
 const clip = (s: string) =>
-  orderNoSign(s.trim())
+  orderNoSign(s)
     .replace(/'/g, '‘')
     .replace(/(\d)\.(\d+)\s?%/g, '$1,$2%')
-    .slice(0, LIMITS.str);
+    .slice(0, MAX_STR);
 
-function grounded(text: string, ctx: Ctx): boolean {
-  return numbersIn(text).every((n) => ctx.allowed.has(n));
+function grounded(text: string, ctx: Ctx, mode: Mode): boolean {
+  if (mode === 'form') return true;
+  return numbersIn(text).every((n) => {
+    if (ctx.allowed.has(n)) return true;
+    // Oddiy matnda kichik butun son — gap tuzilishi («3 qadam»), dalil emas.
+    const v = Number(n);
+    return mode === 'text' && Number.isInteger(v) && Math.abs(v) <= 10;
+  });
 }
 
 function resolve(node: Node | undefined, ctx: Ctx, depth = 0): Node | undefined {
-  if (!node || depth > 4) return undefined;
+  if (!node || depth > 8) return undefined;
   if (node.t !== 'ref') return node;
   if (ctx.seen.has(node.name)) return undefined; // aylana
   ctx.seen.add(node.name);
@@ -214,156 +238,180 @@ function resolve(node: Node | undefined, ctx: Ctx, depth = 0): Node | undefined 
   return r;
 }
 
-const strArg = (n: Node | undefined) => (n && n.t === 'str' ? n.v : undefined);
-const enumArg = (n: Node | undefined, allowed: string[]) => {
-  const v = strArg(n);
-  return v && allowed.includes(v) ? v : undefined;
-};
+const q = (s: string) =>
+  `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
 
-function strList(n: Node | undefined, ctx: Ctx): string[] | undefined {
-  const r = resolve(n, ctx);
-  if (!r || r.t !== 'list') return undefined;
-  return r.items.map((x) => {
+/** Elementni qayta yozadi; `null` — tashlandi. */
+function rebuild(node: Node | undefined, ctx: Ctx, mode: Mode, where: string): string | null {
+  if (--ctx.budget < 0) return null;
+  const n = resolve(node, ctx);
+  if (!n) return null;
+  switch (n.t) {
+    case 'str': {
+      const v = clip(n.v);
+      if (!grounded(v, ctx, mode)) {
+        ctx.dropped.push(`${where}:"${v.slice(0, 30)}"`);
+        return null;
+      }
+      return q(v);
+    }
+    case 'num':
+      if (!grounded(n.raw, ctx, mode)) {
+        ctx.dropped.push(`${where}:${n.raw}`);
+        return null;
+      }
+      return n.raw;
+    case 'lit':
+      return String(n.v);
+    case 'ref':
+      return null;
+    case 'list': {
+      const built = n.items.map((x, i) => rebuild(x, ctx, mode, `${where}[${i}]`));
+      // Qiymatlar ro'yxati (grafik sonlari, yorliqlar, ustun kataklari):
+      // bittasi tashlansa qolganlari siljib, BOSHQA yorliqqa tushardi —
+      // shuning uchun butun ro'yxat tashlanadi. Komponentlar ro'yxatidan esa
+      // faqat yaroqsiz element olinadi.
+      const primitive = n.items.every((x) => {
+        const r = resolve(x, ctx);
+        return r?.t === 'num' || r?.t === 'str' || r?.t === 'lit';
+      });
+      if (primitive && built.some((x) => x === null)) return null;
+      const items = built.filter((x): x is string => x !== null);
+      // Ro'yxat bo'shab qolsa (hammasi tashlandi) — ota element ham yo'q.
+      if (n.items.length && !items.length) return null;
+      return `[${items.join(', ')}]`;
+    }
+    case 'obj': {
+      const parts: string[] = [];
+      for (const [k, v] of n.entries) {
+        const r = rebuild(v, ctx, mode, `${where}.${k}`);
+        if (r === null) return null;
+        parts.push(`${/^[A-Za-z_]\w*$/.test(k) ? k : q(k)}: ${r}`);
+      }
+      return `{${parts.join(', ')}}`;
+    }
+    case 'step':
+      return rebuildStep(n, ctx, where);
+    case 'call':
+      return rebuildCall(n, ctx, mode, where);
+  }
+}
+
+function rebuildStep(n: Extract<Node, { t: 'step' }>, ctx: Ctx, where: string): string | null {
+  const arg = resolve(n.args[0], ctx);
+  if (arg?.t !== 'str') return null;
+  if (n.name === 'ToAssistant') return `@ToAssistant(${q(clip(arg.v).slice(0, 200))})`;
+  // Faqat tizim ichidagi sahifa — tashqi havola javobga tushmasin.
+  if (n.name === 'OpenUrl' && /^\/(?!\/)[\w\-/?=&.%]*$/.test(arg.v)) {
+    return `@OpenUrl(${q(arg.v)})`;
+  }
+  ctx.dropped.push(`${where}:@${n.name}`);
+  return null;
+}
+
+function rebuildCall(
+  n: Extract<Node, { t: 'call' }>,
+  ctx: Ctx,
+  parentMode: Mode,
+  where: string,
+): string | null {
+  if (n.name === 'Action') {
+    const steps = resolve(n.args[0], ctx);
+    if (steps?.t !== 'list') return null;
+    const out = steps.items
+      .map((s, i) => {
+        const r = resolve(s, ctx);
+        return r?.t === 'step' ? rebuildStep(r, ctx, `${where}.step${i}`) : null;
+      })
+      .filter((x): x is string => !!x);
+    return out.length ? `Action([${out.join(', ')}])` : null;
+  }
+  if (!ALLOWED.has(n.name)) {
+    ctx.dropped.push(`${where}:${n.name}?`);
+    return null;
+  }
+  const mode: Mode = FORM_COMPONENT.test(n.name)
+    ? 'form'
+    : DATA_COMPONENT.test(n.name) || parentMode === 'data'
+      ? 'data'
+      : 'text';
+  const at = `${where}>${n.name}`;
+
+  if (n.name === 'Table') return rebuildTable(n, ctx, at);
+  if (CHART_WITH_VALUES.test(n.name) && !nonZero(n.args[1], ctx)) {
+    ctx.dropped.push(`${at}:zero`);
+    return null;
+  }
+
+  const args: string[] = [];
+  for (let i = 0; i < n.args.length; i += 1) {
+    const r = rebuild(n.args[i], ctx, mode, `${at}#${i}`);
+    if (r === null) {
+      ctx.dropped.push(`${at}#${i}`);
+      return null;
+    }
+    args.push(r);
+  }
+  // Grafik: hamma seriya nol bo'lsa chizilmaydi.
+  if (CHART_WITH_SERIES.test(n.name)) {
+    const series = resolve(n.args[1], ctx);
+    if (series?.t !== 'list' || !series.items.some((s) => seriesNonZero(s, ctx))) {
+      ctx.dropped.push(`${at}:zero`);
+      return null;
+    }
+  }
+  return `${n.name}(${args.join(', ')})`;
+}
+
+function numbersOf(node: Node | undefined, ctx: Ctx): number[] {
+  const r = resolve(node, ctx);
+  if (r?.t !== 'list') return [];
+  return r.items.flatMap((x) => {
     const v = resolve(x, ctx);
-    return v?.t === 'str' ? v.v : v?.t === 'num' ? v.raw : '';
+    return v?.t === 'num' ? [v.v] : [];
   });
 }
-
-function numList(n: Node | undefined, ctx: Ctx): number[] | null | undefined {
-  const r = resolve(n, ctx);
-  if (!r || r.t !== 'list') return undefined;
-  const out: number[] = [];
-  for (const x of r.items) {
-    const v = resolve(x, ctx);
-    if (!v || v.t !== 'num' || !Number.isFinite(v.v)) return undefined;
-    if (!grounded(v.raw, ctx)) return null; // to'qilgan
-    out.push(v.v);
-  }
-  return out;
+const nonZero = (node: Node | undefined, ctx: Ctx) => numbersOf(node, ctx).some((v) => v !== 0);
+function seriesNonZero(s: Node, ctx: Ctx): boolean {
+  const r = resolve(s, ctx);
+  return r?.t === 'call' && nonZero(r.args[1], ctx);
 }
 
-const q = (s: string) => `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
-const qList = (xs: string[]) => `[${xs.map(q).join(', ')}]`;
-const nList = (xs: number[]) => `[${xs.join(', ')}]`;
-
-/** Bitta element → normal OpenUI Lang ifodasi yoki `null` (tashlandi). */
-function rebuild(node: Node | undefined, ctx: Ctx, where: string): string | null {
-  const n = resolve(node, ctx);
-  if (!n || n.t !== 'call') return null;
-  const a = n.args;
-  switch (n.name) {
-    case 'Kpis': {
-      const list = resolve(a[0], ctx);
-      if (!list || list.t !== 'list') return null;
-      // Qatorda FAQAT Kpi: model grafikni ham shu ro'yxatga qo'yardi va u
-      // kichik katakda bo'sh chizilardi — u alohida blokka chiqariladi.
-      const own = list.items.filter((x) => {
-        const r = resolve(x, ctx);
-        if (r?.t === 'call' && r.name !== 'Kpi') {
-          ctx.lifted.push(x);
-          return false;
-        }
-        return true;
-      });
-      const items = own
-        .map((x, i) => rebuild(x, ctx, `${where}.kpi${i + 1}`))
-        .filter((x): x is string => !!x)
-        .slice(0, LIMITS.kpis);
-      return items.length ? `Kpis([${items.join(', ')}])` : null;
-    }
-    case 'Kpi': {
-      const label = strArg(resolve(a[0], ctx));
-      const value = strArg(resolve(a[1], ctx)) ?? numText(resolve(a[1], ctx));
-      const hint = strArg(resolve(a[2], ctx)) ?? '';
-      if (!label || !value) return null;
-      if (!grounded(value, ctx) || !grounded(hint, ctx)) {
-        ctx.dropped.push(`${where}:${label}`);
-        return null;
-      }
-      const icon = enumArg(resolve(a[3], ctx), ICONS) ?? 'chart';
-      const tone = enumArg(resolve(a[4], ctx), TONES) ?? 'neutral';
-      return `Kpi(${q(clip(label))}, ${q(clip(value))}, ${q(clip(hint))}, ${q(icon)}, ${q(tone)})`;
-    }
-    case 'BarChart':
-    case 'LineChart': {
-      const title = clip(strArg(resolve(a[0], ctx)) ?? '');
-      const labels = strList(a[1], ctx)?.slice(0, LIMITS.labels).map(clip);
-      const seriesList = resolve(a[2], ctx);
-      const unit = enumArg(resolve(a[3], ctx), UNITS) ?? 'count';
-      if (!labels?.length || !seriesList || seriesList.t !== 'list') return null;
-      const series: string[] = [];
-      for (const s of seriesList.items.slice(0, LIMITS.series)) {
-        const sn = resolve(s, ctx);
-        if (!sn || sn.t !== 'call' || sn.name !== 'Series') continue;
-        const name = clip(strArg(resolve(sn.args[0], ctx)) ?? '');
-        const values = numList(sn.args[1], ctx);
-        if (values === null) {
-          ctx.dropped.push(`${where}:${name || 'series'}`);
-          continue;
-        }
-        if (!values || values.length !== labels.length) continue;
-        if (values.every((v) => v === 0)) {
-          ctx.dropped.push(`${where}:${name || 'series'}:zero`);
-          continue;
-        }
-        series.push(`Series(${q(name)}, ${nList(values)})`);
-      }
-      if (!series.length) return null;
-      return `${n.name}(${q(title)}, ${qList(labels)}, [${series.join(', ')}], ${q(unit)})`;
-    }
-    case 'PieChart': {
-      const title = clip(strArg(resolve(a[0], ctx)) ?? '');
-      const labels = strList(a[1], ctx)?.slice(0, LIMITS.pie).map(clip);
-      const values = numList(a[2], ctx);
-      const unit = enumArg(resolve(a[3], ctx), UNITS) ?? 'count';
-      if (values === null) {
-        ctx.dropped.push(`${where}:pie`);
-        return null;
-      }
-      if (!labels || labels.length < 2 || !values || values.length < labels.length) return null;
-      if (values.every((v) => v === 0)) return null;
-      return `PieChart(${q(title)}, ${qList(labels)}, ${nList(values.slice(0, labels.length))}, ${q(unit)})`;
-    }
-    case 'Table': {
-      const title = clip(strArg(resolve(a[0], ctx)) ?? '');
-      const colList = resolve(a[1], ctx);
-      if (!colList || colList.t !== 'list') return null;
-      const cols: Array<{ header: string; cells: string[] }> = [];
-      for (const c of colList.items.slice(0, LIMITS.cols)) {
-        const cn = resolve(c, ctx);
-        if (!cn || cn.t !== 'call' || cn.name !== 'Col') continue;
-        const header = clip(strArg(resolve(cn.args[0], ctx)) ?? '');
-        const cells = strList(cn.args[1], ctx);
-        if (!header || !cells) continue;
-        cols.push({ header, cells: cells.slice(0, LIMITS.rows).map(clip) });
-      }
-      if (cols.length < 2) return null;
-      const rows = Math.min(...cols.map((c) => c.cells.length));
-      const keep: number[] = [];
-      for (let r = 0; r < rows; r += 1) {
-        const key = cols[0].cells[r];
-        const keyOk =
-          numbersIn(key).length > 0
-            ? grounded(key, ctx)
-            : ctx.factsLower.includes(normText(key));
-        const numsOk = cols.every((c) => grounded(c.cells[r], ctx));
-        if (keyOk && numsOk) keep.push(r);
-        else ctx.dropped.push(`${where}:row${r + 1}`);
-      }
-      if (!keep.length) return null;
-      const colsOut = cols.map(
-        (c) => `Col(${q(c.header)}, ${qList(keep.map((r) => c.cells[r]))})`,
-      );
-      return `Table(${q(title)}, [${colsOut.join(', ')}])`;
-    }
-    default:
-      ctx.dropped.push(`${where}:${n.name}?`);
-      return null;
+/** Jadval: qatorlar bo'yicha — kaliti yoki raqami asossiz qator tashlanadi. */
+function rebuildTable(n: Extract<Node, { t: 'call' }>, ctx: Ctx, at: string): string | null {
+  const colList = resolve(n.args[0], ctx);
+  if (colList?.t !== 'list') return null;
+  const cols: Array<{ label: string; cells: Node[]; type?: string }> = [];
+  for (const c of colList.items.slice(0, 8)) {
+    const cn = resolve(c, ctx);
+    if (cn?.t !== 'call' || cn.name !== 'Col') continue;
+    const label = resolve(cn.args[0], ctx);
+    const data = resolve(cn.args[1], ctx);
+    const type = resolve(cn.args[2], ctx);
+    if (label?.t !== 'str' || data?.t !== 'list') continue;
+    cols.push({ label: clip(label.v), cells: data.items, type: type?.t === 'str' ? type.v : undefined });
   }
-}
-
-function numText(n: Node | undefined): string | undefined {
-  return n?.t === 'num' ? n.raw : undefined;
+  if (cols.length < 2) return null;
+  const rows = Math.min(...cols.map((c) => c.cells.length), 40);
+  const out: string[][] = cols.map(() => []);
+  for (let r = 0; r < rows; r += 1) {
+    const key = resolve(cols[0].cells[r], ctx);
+    const keyText = key?.t === 'str' ? clip(key.v) : key?.t === 'num' ? key.raw : '';
+    const keyOk =
+      numbersIn(keyText).length > 0
+        ? grounded(keyText, ctx, 'data')
+        : !keyText || ctx.factsLower.includes(normText(keyText));
+    const cells = cols.map((c, j) => rebuild(c.cells[r], ctx, 'data', `${at}r${r}c${j}`));
+    if (keyOk && cells.every((x) => x !== null)) {
+      cells.forEach((x, j) => out[j].push(x as string));
+    } else {
+      ctx.dropped.push(`${at}:row${r + 1}`);
+    }
+  }
+  if (!out[0].length) return null;
+  return `Table([${cols
+    .map((c, j) => `Col(${q(c.label)}, [${out[j].join(', ')}]${c.type ? `, ${q(c.type)}` : ''})`)
+    .join(', ')}])`;
 }
 
 export type RichUiCheck = {
@@ -375,50 +423,38 @@ export type RichUiCheck = {
 };
 
 /**
- * Blokni tekshiradi. `facts` — modelga berilgan tool natijalari va savol:
- * raqam faqat shu yerda bo'lsa qabul qilinadi.
+ * Blokni tekshiradi. `facts` — modelga berilgan tool natijalari, bilim
+ * bazasi va savol: raqam faqat shu yerda bo'lsa qabul qilinadi.
  */
 export function checkRichUi(block: string, facts: string): RichUiCheck {
-  const defs = parseStatements(block);
   const ctx: Ctx = {
-    defs,
+    defs: parseStatements(block),
     allowed: new Set(numbersIn(facts)),
     factsLower: normText(facts),
     dropped: [],
     seen: new Set(),
-    lifted: [],
+    budget: MAX_NODES,
   };
-  const root = resolve(defs.get('root'), ctx);
+  const root = resolve(ctx.defs.get('root'), ctx);
   const children =
     root?.t === 'call' && root.name === 'Stack'
       ? resolve(root.args[0], ctx)
       : root?.t === 'call'
-        ? { t: 'list' as const, items: [root] }
+        ? ({ t: 'list', items: [root] } as Node)
         : undefined;
-  if (!children || children.t !== 'list') {
-    return { ui: null, dropped: ['root'], hasChart: false };
-  }
-  const parts: string[] = [];
-  const queue = [...children.items];
-  for (let i = 0; i < queue.length && i < 12; i += 1) {
-    const c = queue[i];
-    let part = rebuild(c, ctx, `el${i + 1}`);
-    if (ctx.lifted.length) queue.splice(i + 1, 0, ...ctx.lifted.splice(0));
-    if (!part) continue;
-    // Yolg'iz Kpi — qatorga o'raladi; oldingi blokda allaqachon bor element
-    // takrorlanmaydi (model `k = Kpis([a, b, c])` va `root = Stack([k, c])` yozardi).
-    if (part.startsWith('Kpi(')) part = `Kpis([${part}])`;
-    const inner = part.startsWith('Kpis([') ? part.slice(6, -2) : part;
-    if (parts.some((p) => p.includes(inner))) continue;
-    parts.push(part);
-  }
-  parts.splice(6);
+  if (children?.t !== 'list') return { ui: null, dropped: ['root'], hasChart: false };
+  const parts = children.items
+    .map((c, i) => rebuild(c, ctx, 'text', `el${i + 1}`))
+    .filter((x): x is string => !!x && x !== '[]')
+    .slice(0, 8);
   if (!parts.length) return { ui: null, dropped: ctx.dropped, hasChart: false };
-  const lines = parts.map((p, i) => `e${i + 1} = ${p}`);
   return {
-    ui: [`root = Stack([${parts.map((_, i) => `e${i + 1}`).join(', ')}])`, ...lines].join('\n'),
+    ui: [
+      `root = Stack([${parts.map((_, i) => `e${i + 1}`).join(', ')}])`,
+      ...parts.map((p, i) => `e${i + 1} = ${p}`),
+    ].join('\n'),
     dropped: ctx.dropped,
-    hasChart: parts.some((p) => /^(Bar|Line|Pie)Chart\(/.test(p)),
+    hasChart: parts.some((p) => /Chart\(/.test(p)),
   };
 }
 
@@ -426,10 +462,7 @@ export function checkRichUi(block: string, facts: string): RichUiCheck {
  * Tekshirilgan blokka server grafiklarini qo'shadi (yoki faqat ulardan blok
  * yasaydi). Ular tool natijasidan — tekshiruv shart emas.
  */
-export function mergeServerCharts(
-  ui: string | null,
-  charts: AssistantChart[],
-): string | null {
+export function mergeServerCharts(ui: string | null, charts: AssistantChart[]): string | null {
   if (!charts.length) return ui;
   const lines = ui ? ui.split('\n') : [];
   const ids = lines.length

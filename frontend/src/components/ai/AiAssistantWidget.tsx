@@ -535,6 +535,12 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
     }
   };
 
+  /** Vizual blokdagi tugma (OpenUI `@ToAssistant`) — oddiy savol bo'lib ketadi. */
+  const askFromBlock = (text: string) => {
+    if (blockInfo) return;
+    void send(text);
+  };
+
   /** Javobni qayta yaratish: javob va savol kesiladi, savol qayta yuboriladi. */
   const regenerate = (answer: AssistantChatMessage) => {
     const at = messages.findIndex((m) => m.id === answer.id);
@@ -792,6 +798,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
                       text={m.text}
                       ui={m.ui}
                       uiAt={m.uiAt}
+                      onAsk={askFromBlock}
                       from={reveal.from}
                       onNavigate={isMobile ? closeChat : undefined}
                       onGrow={stickToBottom}
@@ -802,6 +809,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
                       text={m.text}
                       ui={m.ui}
                       uiAt={m.uiAt}
+                      onAsk={askFromBlock}
                       links={m.links}
                       onNavigate={isMobile ? closeChat : undefined}
                       tailClassName={

@@ -1,0 +1,41 @@
+/*
+ * OpenUI matn tokenlari «Inter» va 16 px bilan qotirilgan — chatda ilova
+ * shrifti (Plus Jakarta Sans) va chat o'lchamiga (14 px) moslanadi.
+ * Faqat AI javobidagi blok ichida (ThemeProvider ichidagi o'ram).
+ * Manba: @openuidev/react-ui/styles/index.css (:root), o'lcham kichraytirilgan.
+ */
+.cleanet-rich-ui-type {
+  --openui-text-body-xs: 400 12px/1.5 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-body-xs-heavy: 560 12px/1.5 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-body-sm: 400 13px/1.5 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-body-sm-heavy: 560 13px/1.5 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-body-default: 400 14px/1.5 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-body-default-heavy: 560 14px/1.5 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-body-lg: 400 15px/1.5 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-body-lg-heavy: 560 15px/1.5 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-heading-xs: 600 14px/1.25 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-heading-sm: 600 15px/1.25 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-heading-md: 600 18px/1.1 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-heading-lg: 600 20px/1.1 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-heading-xl: 700 22px/1.1 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-label-xs: 400 12px/1.25 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-label-xs-heavy: 560 12px/1.25 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-label-sm: 400 13px/1.25 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-label-sm-heavy: 560 13px/1.25 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-label-default: 400 14px/1.25 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-label-default-heavy: 560 14px/1.25 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-label-lg: 400 15px/1.25 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-label-lg-heavy: 560 15px/1.25 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-numbers-xs: 400 12px/1.5 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-numbers-xs-heavy: 560 12px/1.5 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-numbers-sm: 400 13px/1.5 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-numbers-sm-heavy: 560 13px/1.5 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-numbers-default: 400 14px/1.5 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-numbers-default-heavy: 560 14px/1.5 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-numbers-lg: 400 15px/1.5 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-numbers-lg-heavy: 560 15px/1.5 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-numbers-heading-sm: 600 15px/1.25 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-numbers-heading-md: 600 18px/1.1 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-numbers-heading-lg: 600 20px/1.1 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --openui-text-numbers-heading-xl: 600 22px/1.1 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+}

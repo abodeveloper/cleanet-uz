@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { labelContainsWords } from './AssistantMessageBody';
+import { labelContainsWords } from './label-match';
 
 describe('javobdagi qalin nom → menyu sahifasi', () => {
   it('butun so‘z yoki o‘zbekcha qo‘shimcha bilan — mos', () => {

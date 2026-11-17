@@ -1,16 +1,98 @@
+import './silence-devtools';
+import '@openuidev/react-ui/styles/index.css';
+import './typography.css';
+import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Renderer } from '@openuidev/react-lang';
-import { RichUiEnvContext, richUiLibrary, type RichUiEnv } from './library';
+import { ThemeProvider } from '@openuidev/react-ui';
+import { richUiLibrary } from './catalog';
+import { cleanetDarkTheme, cleanetLightTheme } from './theme';
+
+/** Ilova qorong'i rejimdami — `html.dark` sinfini kuzatadi. */
+function useDarkMode(): boolean {
+  const read = () =>
+    typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+  const [dark, setDark] = useState(read);
+  useEffect(() => {
+    const obs = new MutationObserver(() => setDark(read()));
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => obs.disconnect();
+  }, []);
+  return dark;
+}
+
+type ActionEvent = {
+  type?: string;
+  humanFriendlyMessage?: string;
+  params?: { url?: string; message?: string } & Record<string, unknown>;
+  formState?: Record<string, unknown>;
+};
+
+/** Forma qiymatlari — savolga qo'shiladigan qisqa matn. */
+function formSummary(state: Record<string, unknown> | undefined): string {
+  if (!state) return '';
+  const parts: string[] = [];
+  for (const form of Object.values(state)) {
+    if (!form || typeof form !== 'object') continue;
+    for (const [name, field] of Object.entries(form as Record<string, unknown>)) {
+      const v = (field as { value?: unknown })?.value ?? field;
+      if (v == null || v === '' || (Array.isArray(v) && !v.length)) continue;
+      parts.push(`${name}: ${Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? JSON.stringify(v) : String(v)}`);
+    }
+  }
+  return parts.join('; ');
+}
 
 /**
- * Server tekshirgan OpenUI Lang blokini chizadi. Alohida fayl — `lazy` bilan
- * yuklanadi: kutubxona faqat bloki bor javob ochilganda keladi.
+ * Server tekshirgan OpenUI Lang blokini OpenUI'ning O'Z komponentlari bilan
+ * chizadi (`@openuidev/react-ui`). Alohida fayl — `lazy` bilan yuklanadi.
+ * Tugma amallari: `@ToAssistant` — chatga savol (forma bo'lsa qiymatlari
+ * bilan), `@OpenUrl` — tizim ichidagi sahifa.
  */
-export default function RichUiView({ ui, env }: { ui: string; env: RichUiEnv }) {
+export default function RichUiView({
+  ui,
+  onAsk,
+  onNavigate,
+}: {
+  ui: string;
+  onAsk?: (text: string) => void;
+  onNavigate?: () => void;
+}) {
+  const dark = useDarkMode();
+  const navigate = useNavigate();
+  const onAction = useCallback(
+    (e: ActionEvent) => {
+      const url = e.params?.url;
+      if (typeof url === 'string') {
+        if (url.startsWith('/') && !url.startsWith('//')) {
+          onNavigate?.();
+          navigate(url);
+        }
+        return;
+      }
+      const message = (e.params?.message ?? e.humanFriendlyMessage ?? '').toString().trim();
+      const form = formSummary(e.formState);
+      const text = [message, form].filter(Boolean).join(' — ');
+      if (text) onAsk?.(text);
+    },
+    [navigate, onAsk, onNavigate],
+  );
   return (
-    <RichUiEnvContext.Provider value={env}>
-      <div className="not-prose">
-        <Renderer response={ui} library={richUiLibrary} />
-      </div>
-    </RichUiEnvContext.Provider>
+    <div className="cleanet-rich-ui min-w-0">
+      <ThemeProvider
+        mode={dark ? 'dark' : 'light'}
+        lightTheme={cleanetLightTheme}
+        darkTheme={cleanetDarkTheme}
+        cssSelector=".cleanet-rich-ui"
+      >
+        <div className="cleanet-rich-ui-type">
+          <Renderer
+            response={ui}
+            library={richUiLibrary}
+            onAction={onAction as never}
+          />
+        </div>
+      </ThemeProvider>
+    </div>
   );
 }

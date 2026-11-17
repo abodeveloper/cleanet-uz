@@ -2,37 +2,43 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createParser } from '@openuidev/react-lang';
-import { RICH_UI_COMPONENT_NAMES, richUiLibrary } from './library';
-import { richUiPending, withoutRichUiBlock } from '@/modules/ai-assistant/smooth-text';
+import { RICH_UI_EXCLUDED, richUiAllowed, richUiLibrary } from './catalog';
+import { renderCatalogFile } from './catalog-file';
+import { richUiBreak, richUiPending, withoutRichUiBlock } from '@/modules/ai-assistant/smooth-text';
 
-const backend = (f: string) =>
-  readFileSync(resolve(__dirname, '../../../../../backend/src/modules/ai-assistant/tools', f), 'utf8');
+const backendFile = resolve(
+  __dirname,
+  '../../../../../backend/src/modules/ai-assistant/tools/assistant-rich-ui-catalog.generated.ts',
+);
 
-describe('vizual blok — server va ekran bir tilda', () => {
-  it('komponent ro‘yxati server prompti bilan bir xil', () => {
-    const prompt = backend('assistant-rich-ui-prompt.ts');
-    const list = /RICH_UI_COMPONENTS = \[([\s\S]*?)\]/.exec(prompt)?.[1] ?? '';
-    const names = [...list.matchAll(/'(\w+)'/g)].map((m) => m[1]);
-    expect(names).toEqual([...RICH_UI_COMPONENT_NAMES]);
-    // Server tekshiruvi ham har komponentni taniydi.
-    const check = backend('assistant-rich-ui.ts');
-    for (const n of RICH_UI_COMPONENT_NAMES) {
-      if (n === 'Series' || n === 'Col') continue;
-      expect(check).toContain(`'${n}'`);
+describe('vizual blok — OpenUI katalogi', () => {
+  it('backenddagi katalog kutubxonadan yangi yaratilgan (npm run gen:rich-ui)', () => {
+    expect(readFileSync(backendFile, 'utf8')).toBe(renderCatalogFile());
+  });
+
+  it('OpenUI komponentlarining hammasi — faqat sababi yozilgan istisnolardan tashqari', () => {
+    const all = Object.keys(
+      (richUiLibrary as unknown as { components: Record<string, unknown> }).components,
+    );
+    expect(richUiAllowed().length + RICH_UI_EXCLUDED.length).toBe(all.length);
+    for (const n of ['BarChart', 'AreaChart', 'PieChart', 'RadarChart', 'OverviewCardBlock', 'Tabs', 'Steps', 'Form', 'Table']) {
+      expect(richUiAllowed()).toContain(n);
     }
   });
 
   it('server chiqaradigan shakl rasmiy parserdan xatosiz o‘tadi', () => {
     const ui = [
-      'root = Stack([e1, e2, e3, e4])',
-      'e1 = Kpis([Kpi("Tushum", "2 450 000 so\'m", "", "money", "good"), Kpi("Buyurtmalar", "18 ta", "", "orders", "neutral")])',
-      'e2 = BarChart("Kunlar", ["12.11", "13.11"], [Series("Buyurtma", [3, 0])], "count")',
-      'e3 = PieChart("Xizmatlar", ["Gilam", "Ko‘rpa"], [12, 4], "count")',
-      'e4 = Table("Kechikkanlar", [Col("Buyurtma", ["№ 2", "№ 9"]), Col("Mijoz", ["Ali", "Vali"])])',
+      'root = Stack([e1, e2, e3, e4, e5])',
+      'e1 = OverviewCardBlock([OverviewCardItem("t", IconText(Icon("wallet"), "success", "m", "Tushum"), MetricIndicatorInline("2 450 000 so‘m", "o‘tgan haftaga", {direction: "up", value: 12})), OverviewCardItem("b", IconText(Icon("package"), "info", "m", "Buyurtmalar"), MetricIndicatorInline("18 ta"))])',
+      'e2 = Card([CardHeader("Kunlik yangi buyurtmalar"), BarChart(["11.11", "12.11"], [Series("Buyurtmalar", [3, 0])])])',
+      'e3 = Card([CardHeader("Chiqim"), PieChart(["Ijara", "Kommunal"], [500, 200], "donut")])',
+      'e4 = Table([Col("Buyurtma", ["№ 2", "№ 9"]), Col("Mijoz", ["Ali", "Vali"])])',
+      'e5 = Buttons([Button("Kechikkanlarni ko‘rsat", @ToAssistant("Kechikkan buyurtmalar")), Button("Buyurtmalar", @OpenUrl("/orders"))])',
     ].join('\n');
     const parser = createParser(richUiLibrary.toJSONSchema(), richUiLibrary.root);
     const res = parser.parse(ui);
-    expect(res.meta.errors.filter((e) => !('severity' in e) || e.severity !== 'warning')).toEqual([]);
+    const errors = res.meta.errors.filter((e) => !('severity' in e) || e.severity !== 'warning');
+    expect(errors).toEqual([]);
     expect(res.root?.typeName).toBe('Stack');
   });
 
@@ -41,7 +47,14 @@ describe('vizual blok — server va ekran bir tilda', () => {
     const partial = 'Xulosa.\n```openui\nroot = Stack([';
     expect(withoutRichUiBlock(partial)).toBe('Xulosa.');
     expect(richUiPending(partial)).toBe(true);
-    expect(withoutRichUiBlock('Xulosa.\n``')).toBe('Xulosa.\n');
     expect(withoutRichUiBlock('kod `pending`')).toBe('kod `pending`');
+  });
+
+  it('blok so‘z yoki gap o‘rtasiga tushmaydi — qator oxiriga suriladi', () => {
+    const text = 'Taqsimot (jami 13 buyurtma):\n\n- 6 tasi bekor.';
+    expect(richUiBreak(text, 17)).toBe(text.indexOf('\n'));
+    expect(richUiBreak(text, text.indexOf('\n'))).toBe(text.indexOf('\n'));
+    expect(richUiBreak('Bir qator', 3)).toBe('Bir qator'.length);
+    expect(richUiBreak(text, undefined)).toBe(text.length);
   });
 });

@@ -13733,7 +13733,6 @@ export const uzCyrl: TranslationSchema = {
     renamePlaceholder: 'Масалан: Ноябрь тушуми',
     deleteTitle: 'Суҳбатни ўчирасизми?',
     deleteBody: '«{{title}}» суҳбати рўйхатдан ўчирилади. Ўчиргандан кейин пастда чиқадиган «Қайтариш» билан тиклаш мумкин.',
-    chartTotal: 'Жами',
     quota: {
       short: '{{n}} та қолди',
       left: 'Бугун яна {{n}} та савол қолди',

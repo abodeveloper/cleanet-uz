@@ -543,29 +543,42 @@ grafigi BOR]» qatoridan biladi (aks holda «grafik chiqmaydi» derdi). `orders_
 havolasi sahifani AYNAN shu filtr bilan ochadi (`ordersListLink` —
 `OrdersPage` URL kalitlari), filtrli havola bo'lsa o'sha sahifaning umumiy
 havolasi chiqmaydi (`collectAssistantLinks`).
-**VIZUAL BLOK — OpenUI Lang (2026-11-17, foydalanuvchi bilan kelishilgan, «A
-variant»).** Model raqamli javobda xulosa jumladan keyin ```openui blok yozadi:
-`Kpis([Kpi(...)])`, `BarChart`/`LineChart` + `Series`, `PieChart`, `Table` + `Col`
-(prompt `tools/assistant-rich-ui-prompt.ts`, faqat web `richUi: true` yuborsa).
-Server blokni matndan AJRATADI va TEKSHIRADI (`tools/assistant-rich-ui.ts` →
-`checkRichUi`, o'z parseri): har raqam tool natijasida AYNAN bo'lishi shart
-(kichik songa ham ruxsat yo'q), jadvalda kalit ustun ma'lumotda bo'lsin, to'qilgan
-element jim tashlanadi, Kpis ichidagi grafik alohida blokka chiqadi, takror
-element o'chadi, hammasi nol grafik yo'q; server kunlik grafigi bo'lsa model
-ustun/chiziq grafigi tashlanadi (kunlik qiymatlar promptda yo'q — model nol
-yozardi). Natija normal shaklda qayta yoziladi → javobda `ui` + `uiAt` (matndagi
-joyi), suhbatda saqlanadi (`KEEP_FIELDS`). Oqimda blok ko'rinmaydi
-(`withoutRichUiBlock`, joy egallovchi) — tekshirilmagan raqam chaqnamasin.
-Ekran — o'z komponentlarimiz (`components/ai/rich-ui/library.tsx`,
-`defineComponent`, mavjud `DonutChart`/`MultiLineChart`, tokenlar, qorong'i
-rejim), `@openuidev/react-ui` ISHLATILMAYDI (faqat yorug' mavzu, og'ir). Renderer
-`lazy`. Jadvalda Excel va «№ 12» → buyurtma havolasi. Jurnalda `ui:ok|none-N`.
-Ikki sxemani ulashma: `defineComponent` sxemaga nom yopishtiradi (BarChart
-LineChart bilan bosilgan edi). O'rnatish telemetriyasi o'chiq
-(`OPENUI_TELEMETRY_DISABLED`, Dockerfile); ishlash paytida tarmoqqa hech narsa
-yubormaydi. Guardlar: `tools/assistant-rich-ui.spec.ts`, frontend
-`components/ai/rich-ui/rich-ui-sync.spec.ts` (komponent ro'yxati server bilan bir
-xil, server shakli rasmiy parserdan xatosiz o'tadi).
+**VIZUAL BLOK — OpenUI'ning O'Z komponentlari (2026-11-17, foydalanuvchi bilan
+kelishilgan: «hamma komponentidan foydalansin»).** Model raqamli javobda xulosa
+jumladan keyin ```openui blok yozadi; ekranni `@openuidev/react-ui` kutubxonasi
+chizadi (`components/ai/rich-ui/RichUiView.tsx`, `lazy`). O'zimizning nusxa
+komponentlar YO'Q va qaytarilmasin — foydalanuvchi «OpenUI grafiklariga
+o'xshamaydi, sayoz» deb rad etgan.
+- **Katalog BITTA manbadan:** `rich-ui/catalog.ts` (kutubxonadagi hamma komponent,
+  istisnolar sababi bilan: rasmli — model URL to'qiydi; `Modal`, `EditableTable` —
+  `$holat`/saqlash yo'q). `cd frontend && npm run gen:rich-ui` backendga
+  `tools/assistant-rich-ui-catalog.generated.ts` yozadi (ruxsat ro'yxati + kutubxona
+  promptidagi imzolar, `Query`/`@Filter`/`$` maslahatlarisiz). Guard
+  `rich-ui-sync.spec.ts` eskirgan faylni qizil qiladi. OpenUI yangilansa — qayta yarat.
+- **Server tekshiruvi** (`tools/assistant-rich-ui.ts` → `checkRichUi`, o'z parseri,
+  obyekt va `@ToAssistant`/`@OpenUrl` bilan): faqat katalogdagi komponent;
+  `$holat`, `Query`, `@Count` kabi funksiya, ternar — element tashlanadi;
+  `@OpenUrl` faqat `/…`. Raqam: ma'lumot komponentlari (grafik, jadval, kartalar,
+  `MetricIndicator*`, `Tag`, `Text`) ichida HAR raqam faktlarda AYNAN (savol + tool
+  natijalari + bilim bazasi); oddiy matnda ≤ 10 butun songa ruxsat; forma
+  sozlamasi tekshirilmaydi. Qiymatlar ro'yxatida bittasi asossiz bo'lsa BUTUN
+  ro'yxat tashlanadi (aks holda qiymatlar siljib boshqa yorliqqa tushardi).
+  Jadval kaliti (1-ustun) faktlarda; hammasi nol grafik — yo'q. Normal shaklda
+  qayta yoziladi → javobda `ui` + `uiAt`.
+- **Grafik ma'lumoti modelga beriladi** (`chartDataLine`), server grafiklari
+  (kunlik trend, xizmatlar, xodimlar, chiqim toifalari va holat bo'yicha donut —
+  `pnl_report`, `orders_report`, `pending_orders`) `chartToOpenUi` bilan blokka
+  qo'shiladi — so'ralgan TURi bilan (`requestedChartKind`, «pie/doiraviy» —
+  faqat doiraviy). Holat savoli → `orders_report` (`chartToolFor`).
+- **Ekran:** Cleanet mavzusi yorug'/qorong'i (`rich-ui/theme.ts`, `ThemeProvider`
+  `html.dark` ni kuzatadi), matn tokenlari «Inter 16px» qotirilgan —
+  `rich-ui/typography.css` ilova shrifti va chat o'lchamiga moslaydi. Tugma:
+  `@ToAssistant` — chatga savol (forma qiymatlari bilan), `@OpenUrl` — ichki
+  sahifa. Oqimda blok ko'rinmaydi (`withoutRichUiBlock`); blok joyi faqat qator
+  chegarasida (`richUiBreak` — so'z o'rtasida bo'linmaydi). Devtools o'chiq
+  (`silence-devtools.ts`), o'rnatish telemetriyasi o'chiq (Dockerfile).
+- Excel'ga yuklash va jadvaldagi «№ 12» havolasi OpenUI jadvalida hozircha YO'Q.
+
 **Eval — `npm run ai:eval`** (`backend/scripts/ai-eval.mjs`, savollar
 `ai-eval-questions.json`): real savol → kutilgan tool (`anyTools` / `allTools`
 / `noTools`), oxirida foiz. HAQIQIY model chaqiruvi (pul, kvota) — `npm test`

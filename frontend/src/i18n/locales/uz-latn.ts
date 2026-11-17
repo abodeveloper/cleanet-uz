@@ -13768,7 +13768,6 @@ export const uzLatn = {
     renamePlaceholder: 'Masalan: Noyabr tushumi',
     deleteTitle: 'Suhbatni o‘chirasizmi?',
     deleteBody: '«{{title}}» suhbati ro‘yxatdan o‘chiriladi. O‘chirgandan keyin pastda chiqadigan «Qaytarish» bilan tiklash mumkin.',
-    chartTotal: 'Jami',
     quota: {
       short: '{{n}} ta qoldi',
       left: 'Bugun yana {{n}} ta savol qoldi',

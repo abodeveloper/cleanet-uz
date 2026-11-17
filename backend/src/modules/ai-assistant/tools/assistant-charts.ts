@@ -124,18 +124,25 @@ export function chartDataLine(chart: AssistantChart): string {
 const q = (s: string) => `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 
 /**
- * Server grafigi → OpenUI Lang elementi: chatda BARCHA grafik bitta
- * kutubxonadan chiziladi (ilgari eski grafik komponenti alohida turardi).
+ * Server grafigi → OpenUI Lang elementi (`@openuidev/react-ui` imzolari):
+ * sarlavhali karta ichida grafik. Chatda BARCHA grafik bitta kutubxonadan.
  */
 export function chartToOpenUi(chart: AssistantChart): string {
   const labels = `[${chart.points.map((p) => q(p.label)).join(', ')}]`;
   const values = `[${chart.points.map((p) => p.value).join(', ')}]`;
+  const header = `CardHeader(${q(chart.title)})`;
+  let body: string;
   if (chart.kind === 'pie') {
-    return `PieChart(${q(chart.title)}, ${labels}, ${values}, ${q(chart.unit)})`;
+    body = `PieChart(${labels}, ${values}, "donut")`;
+  } else if (chart.kind === 'bar') {
+    // Nomlar uzun (xizmat, xodim) — yotiq ustunlar.
+    body = `HorizontalBarChart(${labels}, [Series(${q(chart.title)}, ${values})])`;
+  } else if (chart.points.length > 14) {
+    body = `AreaChart(${labels}, [Series(${q(chart.title)}, ${values})], "linear")`;
+  } else {
+    body = `BarChart(${labels}, [Series(${q(chart.title)}, ${values})])`;
   }
-  // Kunlik son — ustunlar o'qiladi; uzun davr — chiziq.
-  const type = chart.kind === 'line' && chart.points.length > 14 ? 'LineChart' : 'BarChart';
-  return `${type}(${q(chart.title)}, ${labels}, [Series(${q(chart.title)}, ${values})], ${q(chart.unit)})`;
+  return `Card([${header}, ${body}])`;
 }
 
 /** Buyurtmalar HOLAT bo'yicha — ulush (doiraviy diagramma). */

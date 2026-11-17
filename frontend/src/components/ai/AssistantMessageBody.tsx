@@ -14,7 +14,8 @@ import {
   type AnswerTable,
 } from '@/modules/ai-assistant/answer-table';
 import { downloadExcelTable } from '@/lib/csv-export';
-import type { RichUiEnv } from './rich-ui/library';
+import { labelContainsWords } from '@/modules/ai-assistant/label-match';
+import { richUiBreak } from '@/modules/ai-assistant/smooth-text';
 
 /** OpenUI kutubxonasi faqat bloki bor javobda yuklanadi. */
 const RichUiView = lazy(() => import('./rich-ui/RichUiView'));
@@ -109,6 +110,8 @@ type Props = {
   /** Vizual blok (OpenUI Lang, server tekshirgan) va matndagi joyi. */
   ui?: string;
   uiAt?: number;
+  /** Blokdagi tugma — chatga savol yuboradi. */
+  onAsk?: (text: string) => void;
 };
 
 const HREF_NAV_KEY: Record<string, string> = {
@@ -183,26 +186,6 @@ function normalizePageLabel(raw: string): string {
     .trim();
 }
 
-/**
- * Qisqartirilgan nom menyu nomiga BUTUN SO'Z bo'lib kiradimi: «topshirish» ←
- * «Kassaga topshirish», «statistika» ← «Ish statistikasi» (o'zbekcha
- * egalik/ko'plik qo'shimchasi bilan). Oddiy `includes` «**Telefon**» maydon
- * nomini «Telefoniya» sahifasiga havola qilib yuborardi.
- */
-const UZ_WORD_SUFFIX = /^(?:si|i|im|imiz|ingiz|lar|lari|larim|larimiz|ga|da|dan)?$/u;
-export function labelContainsWords(label: string, needle: string): boolean {
-  const lw = label.split(' ');
-  const nw = needle.split(' ');
-  for (let i = 0; i + nw.length <= lw.length; i++) {
-    const ok = nw.every((w, j) => {
-      const word = lw[i + j];
-      if (j < nw.length - 1) return word === w;
-      return word.startsWith(w) && UZ_WORD_SUFFIX.test(word.slice(w.length));
-    });
-    if (ok) return true;
-  }
-  return false;
-}
 
 /**
  * Havolaga aylantirish uchun kontekst: ikkalasi ham rolni tekshiradi va
@@ -405,13 +388,14 @@ export function AssistantMessageBody({
   tailClassName,
   ui,
   uiAt,
+  onAsk,
 }: Props) {
   // Blok matnning o'rtasida turadi: matn shu joyda ikkiga bo'linadi.
-  const at = ui ? Math.max(0, Math.min(uiAt ?? raw.length, raw.length)) : raw.length;
+  const at = ui ? richUiBreak(raw, uiAt) : raw.length;
   const text = useMemo(() => keepNumbersTogether(raw), [raw]);
   const head = useMemo(() => keepNumbersTogether(raw.slice(0, at)), [raw, at]);
   const tail = useMemo(() => keepNumbersTogether(raw.slice(at)), [raw, at]);
-  const { t, locale } = useTranslation();
+  const { t } = useTranslation();
   const role = useAuthStore((s) => s.user?.role);
   const headBlocks = parseBlocks(head);
   const tailBlocks = ui ? parseBlocks(tail) : [];
@@ -575,31 +559,6 @@ export function AssistantMessageBody({
           );
     });
 
-  // Jadval katagi: matndagidek havolalar va «№ 12» — o'sha buyurtmaga.
-  const orderHref = (cell: string) => {
-    const m = /^№\s?(\d+)$/.exec(cell.trim());
-    if (!m) return undefined;
-    return links.find(
-      (l) => l.kind === 'order' && new RegExp(`№\\s?${m[1]}(?!\\d)`).test(l.label),
-    )?.href;
-  };
-  const richEnv: RichUiEnv = {
-    renderCell: (cell) => {
-      const href = orderHref(cell);
-      return href ? (
-        <Link to={href} onClick={() => onNavigate?.()} className="font-medium text-primary hover:underline">
-          {cell}
-        </Link>
-      ) : (
-        renderInline(cell, inlineCtx)
-      );
-    },
-    excelLabel: t('assistant.table.excel'),
-    exportTitle: t('assistant.table.exportTitle'),
-    totalLabel: t('assistant.chartTotal'),
-    locale,
-  };
-
   return (
     <div className="space-y-3">
       {/* Matn o'lchami va oralig'i ChatGPT/Claude kabi: 14 px, keng qator. */}
@@ -607,7 +566,7 @@ export function AssistantMessageBody({
         {renderBlocks(headBlocks, 'h')}
         {ui ? (
           <Suspense fallback={<div className="h-24 animate-pulse rounded-xl bg-muted/50" />}>
-            <RichUiView ui={ui} env={richEnv} />
+            <RichUiView ui={ui} onAsk={onAsk} onNavigate={onNavigate} />
           </Suspense>
         ) : null}
         {renderBlocks(tailBlocks, 't')}
