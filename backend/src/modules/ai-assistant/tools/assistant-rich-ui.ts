@@ -359,8 +359,28 @@ function rebuildCall(
       ctx.dropped.push(`${at}:zero`);
       return null;
     }
+    // Radar — o'qlar BITTA shkalada: so'm va dona aralashsa (tushum 0, chiqim
+    // 6 372 700, buyurtma 13) bitta o'q chiziladi, qolgani nuqtaga tushadi.
+    if (n.name === 'RadarChart' && radarScaleBroken(series.items, ctx)) {
+      ctx.dropped.push(`${at}:scale`);
+      return null;
+    }
   }
   return `${n.name}(${args.join(', ')})`;
+}
+
+/** Radar qiymatlari bir shkalada emas — eng kattasi eng kichigidan 20 baravardan ko'p. */
+export const RADAR_MAX_SPREAD = 20;
+function radarScaleBroken(series: Node[], ctx: Ctx): boolean {
+  const vals = series
+    .flatMap((s) => {
+      const r = resolve(s, ctx);
+      return r?.t === 'call' ? numbersOf(r.args[1], ctx) : [];
+    })
+    .map(Math.abs)
+    .filter((v) => v > 0);
+  if (!vals.length) return false;
+  return Math.max(...vals) / Math.max(Math.min(...vals), 1) > RADAR_MAX_SPREAD;
 }
 
 function numbersOf(node: Node | undefined, ctx: Ctx): number[] {

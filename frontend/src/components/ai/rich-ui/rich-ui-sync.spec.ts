@@ -57,4 +57,20 @@ describe('vizual blok — OpenUI katalogi', () => {
     expect(richUiBreak('Bir qator', 3)).toBe('Bir qator'.length);
     expect(richUiBreak(text, undefined)).toBe(text.length);
   });
+
+  it('mavzu: OpenUI `foreground`/`background` — SIRT rangi, matn rangi emas', () => {
+    const theme = readFileSync(resolve(__dirname, 'theme.ts'), 'utf8');
+    // Matn rangi sirtga qo'yilsa tooltip, karusel, sana tanlagich qop-qora chiqadi.
+    expect(theme).not.toMatch(/\b(foreground|background|popoverBackground):\s*'var\(--color-(foreground|muted-foreground)\)'/);
+    expect(theme.match(/\bforeground: 'var\(--color-card\)'/g)).toHaveLength(2);
+  });
+
+  it('OpenUI qotirgan matn tilga moslanadi', async () => {
+    const { localizeOpenUiText } = await import('./localize-text');
+    const uz = { selectDate: 'Sanani tanlang', decimalComma: true };
+    expect(localizeOpenUiText('Select a date', uz)).toBe('Sanani tanlang');
+    expect(localizeOpenUiText('46.2%', uz)).toBe('46,2%');
+    expect(localizeOpenUiText('12.11', uz)).toBe('12.11');
+    expect(localizeOpenUiText('46.2%', { ...uz, decimalComma: false })).toBe('46.2%');
+  });
 });

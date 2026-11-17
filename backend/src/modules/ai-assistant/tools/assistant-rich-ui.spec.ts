@@ -120,4 +120,18 @@ f = Form("mijoz", Buttons([Button("Yuborish", @ToAssistant("Mijozni qo‘sh"))])
     const both = mergeServerCharts('root = Stack([e1])\ne1 = TextContent("A")', [chart]);
     expect(both?.split('\n')[0]).toBe('root = Stack([e1, c1])');
   });
+
+  it('radar: so‘m va dona aralash (shkala buzilgan) — chizilmaydi', () => {
+    const facts = 'Tushum 0, chiqim 6 372 700, buyurtma 13, bekor 52%';
+    const mixed = checkRichUi(
+      'root = Stack([RadarChart(["Tushum", "Chiqim", "Buyurtma", "Bekor %"], [Series("Joriy", [0, 6372700, 13, 52])])])',
+      facts,
+    );
+    expect(mixed.ui).toBeNull();
+    const ok = checkRichUi(
+      'root = Stack([RadarChart(["Buyurtma", "Bekor %", "Yopilgan"], [Series("Joriy", [13, 52, 6])])])',
+      'buyurtma 13, bekor 52%, yopilgan 6',
+    );
+    expect(ok.ui).toContain('RadarChart(');
+  });
 });

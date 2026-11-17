@@ -13704,6 +13704,7 @@ export const ru: TranslationSchema = {
     renamePlaceholder: 'Например: Выручка за ноябрь',
     deleteTitle: 'Удалить диалог?',
     deleteBody: 'Диалог «{{title}}» будет удалён из списка. Сразу после удаления его можно вернуть кнопкой «Вернуть» внизу.',
+    richUiSelectDate: 'Выберите дату',
     quota: {
       short: 'осталось {{n}}',
       left: 'Сегодня осталось вопросов: {{n}}',

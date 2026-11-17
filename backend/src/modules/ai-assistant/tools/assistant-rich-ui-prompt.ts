@@ -17,7 +17,8 @@ export const RICH_UI_RULE = `   - VIZUAL BLOK (OpenUI): javobda tool natijasidan
          o‘tgan davrga farq bo‘lsa trend {direction, value}) yoki SnippetCardBlock;
        • kunlar bo‘yicha — BarChart; 15+ kunlik trend — AreaChart/LineChart; nomlar bo‘yicha
          solishtirish (xodim, xizmat) — HorizontalBarChart; ulush/tarkib — PieChart (donut),
-         RadialChart yoki SingleStackedBarChart; bir nechta ko‘rsatkich — RadarChart;
+         RadialChart yoki SingleStackedBarChart; RadarChart — faqat BIR birlikdagi
+         ko‘rsatkichlar (hammasi foiz yoki hammasi ball); so‘m va dona aralash bo‘lsa — kartalar;
        • ro‘yxat — Table (birinchi Col — KALIT: buyurtma raqami, ism, xizmat nomi) yoki EntityList;
        • holat/ogohlantirish — Callout yoki Tag; qadamlar — Steps; bir nechta ko‘rinish — Tabs;
          ko‘p bo‘lim — Accordion; keyingi savol — Buttons([Button("…", @ToAssistant("…"))]);

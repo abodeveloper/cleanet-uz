@@ -1,7 +1,9 @@
 import './silence-devtools';
 import '@openuidev/react-ui/styles/index.css';
 import './typography.css';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from '@/i18n';
+import { localizeOpenUiText } from './localize-text';
 import { useNavigate } from 'react-router-dom';
 import { Renderer } from '@openuidev/react-lang';
 import { ThemeProvider } from '@openuidev/react-ui';
@@ -60,6 +62,26 @@ export default function RichUiView({
 }) {
   const dark = useDarkMode();
   const navigate = useNavigate();
+  const { t, locale } = useTranslation();
+  const boxRef = useRef<HTMLDivElement>(null);
+  // Kutubxonaga qotirilgan inglizcha matn va nuqtali foiz — tilga moslanadi.
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    const opts = { selectDate: t('assistant.richUiSelectDate'), decimalComma: locale !== 'en' };
+    const fix = () => {
+      const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const v = n.nodeValue ?? '';
+        const next = localizeOpenUiText(v, opts);
+        if (next !== v) n.nodeValue = next;
+      }
+    };
+    fix();
+    const obs = new MutationObserver(fix);
+    obs.observe(box, { subtree: true, childList: true, characterData: true });
+    return () => obs.disconnect();
+  }, [t, locale]);
   const onAction = useCallback(
     (e: ActionEvent) => {
       const url = e.params?.url;
@@ -78,7 +100,7 @@ export default function RichUiView({
     [navigate, onAsk, onNavigate],
   );
   return (
-    <div className="cleanet-rich-ui min-w-0">
+    <div ref={boxRef} className="cleanet-rich-ui min-w-0">
       <ThemeProvider
         mode={dark ? 'dark' : 'light'}
         lightTheme={cleanetLightTheme}

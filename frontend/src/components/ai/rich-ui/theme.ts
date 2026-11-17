@@ -1,5 +1,4 @@
 import { createTheme } from '@openuidev/react-ui';
-import { SERIES_HEX } from '@/components/charts/palette';
 
 /**
  * OpenUI komponentlari uchun Cleanet mavzusi — yorug' va qorong'i.
@@ -7,6 +6,22 @@ import { SERIES_HEX } from '@/components/charts/palette';
  * mavzusi o'zgarsa bu ham o'zgaradi; grafik palitrasi — tasdiqlangan
  * kategorik palitra (`components/charts/palette.ts`), JS hisoblaydi.
  */
+/**
+ * OpenUI palitrani BIR rangning tuslari (to'qdan ochga) deb o'qiydi va seriya
+ * ranglarini O'RTASIDAN oladi (`getDistributedColors`). Turli rangli
+ * kategorik palitra berilganda 2 seriya yashil + QIZIL bo'lib chiqardi —
+ * qizil «yomon» ma'nosini berardi. Shuning uchun Cleanet zangori → yashil tuslari.
+ */
+const CLEANET_RAMP = [
+  '#063f45',
+  '#0b6b5c',
+  '#109663',
+  '#1cbf6c',
+  '#5bd690',
+  '#97e8b7',
+  '#cdf5dc',
+];
+
 const shared = {
   fontBody: '"Plus Jakarta Sans", system-ui, -apple-system, sans-serif',
   fontHeading: '"Plus Jakarta Sans", system-ui, -apple-system, sans-serif',
@@ -17,20 +32,24 @@ const shared = {
   interactiveAccentPressed: '#0a9f38',
   interactiveAccentDisabled: 'rgb(20 211 75 / 0.4)',
   textBrand: 'var(--color-primary)',
-  defaultChartPalette: SERIES_HEX,
-  barChartPalette: SERIES_HEX,
-  lineChartPalette: SERIES_HEX,
-  areaChartPalette: SERIES_HEX,
-  pieChartPalette: SERIES_HEX,
-  radarChartPalette: SERIES_HEX,
-  radialChartPalette: SERIES_HEX,
-  horizontalBarChartPalette: SERIES_HEX,
+  defaultChartPalette: CLEANET_RAMP,
+  barChartPalette: CLEANET_RAMP,
+  lineChartPalette: CLEANET_RAMP,
+  areaChartPalette: CLEANET_RAMP,
+  pieChartPalette: CLEANET_RAMP,
+  radarChartPalette: CLEANET_RAMP,
+  radialChartPalette: CLEANET_RAMP,
+  horizontalBarChartPalette: CLEANET_RAMP,
 } as const;
 
 export const cleanetLightTheme = createTheme({
   ...shared,
-  background: 'transparent',
-  foreground: 'var(--color-foreground)',
+  // DIQQAT: OpenUI'da `foreground` — SIRT (tooltip, karusel, sana tanlagich,
+  // o'chirgich foni), matn rangi EMAS; matn — `textNeutral*`. Ilgari matn
+  // rangiga bog'langan edi va tooltip yorug' rejimda qop-qora chiqardi.
+  // `background` — segmentlar orasidagi tirqish va teskari belgi foni.
+  background: 'var(--color-card)',
+  foreground: 'var(--color-card)',
   popoverBackground: 'var(--color-popover)',
   // Karta chat fonidan ajralib tursin (ikkalasi oq bo'lsa chegara ko'rinmasdi).
   elevatedLight: '#f7faf9',
@@ -57,8 +76,12 @@ export const cleanetLightTheme = createTheme({
 
 export const cleanetDarkTheme = createTheme({
   ...shared,
-  background: 'transparent',
-  foreground: 'var(--color-foreground)',
+  // DIQQAT: OpenUI'da `foreground` — SIRT (tooltip, karusel, sana tanlagich,
+  // o'chirgich foni), matn rangi EMAS; matn — `textNeutral*`. Ilgari matn
+  // rangiga bog'langan edi va tooltip yorug' rejimda qop-qora chiqardi.
+  // `background` — segmentlar orasidagi tirqish va teskari belgi foni.
+  background: 'var(--color-card)',
+  foreground: 'var(--color-card)',
   popoverBackground: 'var(--color-popover)',
   elevatedLight: 'rgb(255 255 255 / 0.04)',
   elevated: 'rgb(255 255 255 / 0.04)',

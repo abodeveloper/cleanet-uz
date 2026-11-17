@@ -570,6 +570,13 @@ o'xshamaydi, sayoz» deb rad etgan.
   `pnl_report`, `orders_report`, `pending_orders`) `chartToOpenUi` bilan blokka
   qo'shiladi — so'ralgan TURi bilan (`requestedChartKind`, «pie/doiraviy» —
   faqat doiraviy). Holat savoli → `orders_report` (`chartToolFor`).
+- **Mavzu tokenlari — OpenUI ma'nosida:** `foreground`/`background` — SIRT
+  (tooltip, karusel, sana tanlagich foni), matn EMAS (matn — `textNeutral*`);
+  matn rangiga bog'langanda tooltip qop-qora chiqqan (guard). Grafik palitrasi —
+  BIR rang tuslari (OpenUI ranglarni O'RTASIDAN oladi): turli rangli palitrada
+  2 seriya yashil + qizil bo'lardi. Qotirilgan inglizcha matn va nuqtali foiz
+  (`Select a date`, `46.2%`) blok ichida `localizeOpenUiText` bilan moslanadi.
+  Radar faqat bir shkalada (`RADAR_MAX_SPREAD`) — so'm va dona aralashi tashlanadi.
 - **Ekran:** Cleanet mavzusi yorug'/qorong'i (`rich-ui/theme.ts`, `ThemeProvider`
   `html.dark` ni kuzatadi), matn tokenlari «Inter 16px» qotirilgan —
   `rich-ui/typography.css` ilova shrifti va chat o'lchamiga moslaydi. Tugma:
