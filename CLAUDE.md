@@ -573,8 +573,9 @@ o'xshamaydi, sayoz» deb rad etgan.
 - **Mavzu tokenlari — OpenUI ma'nosida:** `foreground`/`background` — SIRT
   (tooltip, karusel, sana tanlagich foni), matn EMAS (matn — `textNeutral*`);
   matn rangiga bog'langanda tooltip qop-qora chiqqan (guard). Grafik palitrasi —
-  BIR rang tuslari (OpenUI ranglarni O'RTASIDAN oladi): turli rangli palitrada
-  2 seriya yashil + qizil bo'lardi. Qotirilgan inglizcha matn va nuqtali foiz
+  turli rangli, lekin OpenUI ranglarni O'RTASIDAN olgani uchun TARTIBLANGAN:
+  o'rtada ko'k · yashil · sariq, qizil eng chetda (aks holda 2 seriya yashil +
+  qizil bo'lardi). Bitta rang tuslari rad etilgan («hammasi yashil — g'alati»). Qotirilgan inglizcha matn va nuqtali foiz
   (`Select a date`, `46.2%`) blok ichida `localizeOpenUiText` bilan moslanadi.
   Radar faqat bir shkalada (`RADAR_MAX_SPREAD`) — so'm va dona aralashi tashlanadi.
 - **Ekran:** Cleanet mavzusi yorug'/qorong'i (`rich-ui/theme.ts`, `ThemeProvider`

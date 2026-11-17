@@ -7,19 +7,22 @@ import { createTheme } from '@openuidev/react-ui';
  * kategorik palitra (`components/charts/palette.ts`), JS hisoblaydi.
  */
 /**
- * OpenUI palitrani BIR rangning tuslari (to'qdan ochga) deb o'qiydi va seriya
- * ranglarini O'RTASIDAN oladi (`getDistributedColors`). Turli rangli
- * kategorik palitra berilganda 2 seriya yashil + QIZIL bo'lib chiqardi —
- * qizil «yomon» ma'nosini berardi. Shuning uchun Cleanet zangori → yashil tuslari.
+ * Grafik ranglari — tasdiqlangan kategorik palitra (`components/charts/palette.ts`)
+ * ranglari, lekin OpenUI TARTIBIDA: u ranglarni palitraning O'RTASIDAN oladi
+ * (`getDistributedColors`: 1 ta → [4], 2 ta → [3, 5], 3 ta → [3, 4, 5] …).
+ * Shuning uchun o'rtada ko'k · yashil · sariq, chetlarda qolganlari; qizil eng
+ * chetda — faqat 8 bo'lakda chiqadi (2 seriyada «yomon» ma'nosini bermasin).
+ * Bitta rang tuslari sinab ko'rilgan va rad etilgan («hammasi yashil — g'alati»).
  */
-const CLEANET_RAMP = [
-  '#063f45',
-  '#0b6b5c',
-  '#109663',
-  '#1cbf6c',
-  '#5bd690',
-  '#97e8b7',
-  '#cdf5dc',
+const CLEANET_SERIES = [
+  '#e34948', // qizil — faqat 8 bo'lakda
+  '#008300',
+  '#e87ba4',
+  '#2a78d6', // ko'k
+  '#1baf7a', // yashil (yolg'iz seriya)
+  '#eda100', // sariq
+  '#4a3aa7',
+  '#eb6834',
 ];
 
 const shared = {
@@ -32,14 +35,14 @@ const shared = {
   interactiveAccentPressed: '#0a9f38',
   interactiveAccentDisabled: 'rgb(20 211 75 / 0.4)',
   textBrand: 'var(--color-primary)',
-  defaultChartPalette: CLEANET_RAMP,
-  barChartPalette: CLEANET_RAMP,
-  lineChartPalette: CLEANET_RAMP,
-  areaChartPalette: CLEANET_RAMP,
-  pieChartPalette: CLEANET_RAMP,
-  radarChartPalette: CLEANET_RAMP,
-  radialChartPalette: CLEANET_RAMP,
-  horizontalBarChartPalette: CLEANET_RAMP,
+  defaultChartPalette: CLEANET_SERIES,
+  barChartPalette: CLEANET_SERIES,
+  lineChartPalette: CLEANET_SERIES,
+  areaChartPalette: CLEANET_SERIES,
+  pieChartPalette: CLEANET_SERIES,
+  radarChartPalette: CLEANET_SERIES,
+  radialChartPalette: CLEANET_SERIES,
+  horizontalBarChartPalette: CLEANET_SERIES,
 } as const;
 
 export const cleanetLightTheme = createTheme({
