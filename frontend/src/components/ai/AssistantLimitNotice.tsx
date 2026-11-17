@@ -8,15 +8,25 @@ import { limitMessageKey, type AskLimitInfo } from '@/modules/ai-assistant/ask-e
 export const AI_USAGE_HREF = '/settings?tab=company-ai';
 
 /** Rahbarga «Sarf va chegaralar» havolasi (xodimga — yo'q: u sozlamani ko'rmaydi). */
-export function AiUsageLink({ onNavigate }: { onNavigate?: () => void }) {
+export function AiUsageLink({
+  onNavigate,
+  inline = false,
+}: {
+  onNavigate?: () => void;
+  inline?: boolean;
+}) {
   const { t } = useTranslation();
   return (
     <Link
       to={AI_USAGE_HREF}
       onClick={() => onNavigate?.()}
-      className="mt-1.5 inline-flex items-center gap-1 text-[12.5px] font-medium text-primary hover:underline"
+      className={
+        inline
+          ? 'whitespace-nowrap font-medium text-primary hover:underline'
+          : 'mt-1.5 inline-flex items-center gap-1 text-[12.5px] font-medium text-primary hover:underline'
+      }
     >
-      <Settings2 className="size-3.5" />
+      {inline ? null : <Settings2 className="size-3.5" />}
       {t('assistant.limit.usageLink')}
     </Link>
   );
@@ -29,28 +39,26 @@ export function AiUsageLink({ onNavigate }: { onNavigate?: () => void }) {
 export function AssistantLimitNotice({
   info,
   onNavigate,
-  compact = false,
 }: {
   info: AskLimitInfo;
   onNavigate?: () => void;
-  compact?: boolean;
 }) {
   const { t } = useTranslation();
   const key = limitMessageKey(info);
   return (
-    <InfoCallout
-      tone="warning"
-      size={compact ? 'sm' : undefined}
-      icon={Gauge}
-      title={t(`assistant.limit.${key}.title` as 'assistant.limit.monthly.title', {
-        limit: info.limit ?? '',
-      })}
-    >
+    <InfoCallout tone="warning" size="sm" icon={Gauge}>
+      <span className="font-semibold text-foreground">
+        {t(`assistant.limit.${key}.title` as 'assistant.limit.monthly.title', {
+          limit: info.limit ?? '',
+        })}
+      </span>
+      {' — '}
       {t(`assistant.limit.${key}.body` as 'assistant.limit.monthly.body')}
       {info.isOwner ? (
-        <div>
-          <AiUsageLink onNavigate={onNavigate} />
-        </div>
+        <>
+          {' '}
+          <AiUsageLink onNavigate={onNavigate} inline />
+        </>
       ) : null}
     </InfoCallout>
   );

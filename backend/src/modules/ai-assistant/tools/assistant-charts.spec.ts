@@ -1,6 +1,9 @@
 import type { BusinessDay } from '../analytics/business-stats-rules';
 import {
   dropPhantomChartLines,
+  pickServerCharts,
+  requestedChartKind,
+  statusPieChart,
   servicesChart,
   staffChart,
   trendChart,
@@ -87,5 +90,28 @@ describe('dropPhantomChartLines', () => {
   it('grafik haqida joy aytilmagan gapga tegilmaydi', () => {
     const t = 'Grafik kerak bo‘lsa «grafik chiz» deb yozing.';
     expect(dropPhantomChartLines(t, false)).toBe(t);
+  });
+});
+
+describe('so‘ralgan grafik turi', () => {
+  const line = { kind: 'line' as const, title: 'T', unit: 'count' as const, points: [] };
+  const pie = { kind: 'pie' as const, title: 'P', unit: 'count' as const, points: [] };
+  it('«pie chartda» — faqat doiraviy, trend chiqmaydi', () => {
+    expect(requestedChartKind('buyurtmalar holati bo‘yicha taqsimot pie chartda')).toBe('pie');
+    expect(pickServerCharts([line, pie], 'pie chartda ko‘rsat')).toEqual([pie]);
+    expect(pickServerCharts([line], 'doiraviy diagramma')).toEqual([]);
+  });
+  it('tur aytilmasa — hammasi', () => {
+    expect(pickServerCharts([line, pie], 'grafik bilan ko‘rsat')).toEqual([line, pie]);
+  });
+  it('holat bo‘yicha ulush', () => {
+    const c = statusPieChart(
+      [{ status: 'queued', count: 3 }, { status: 'completed', count: '5' }, { status: 'washing', count: 0 }],
+      (s) => ({ queued: 'yuvish navbatida', completed: 'yetkazildi' })[s] ?? s,
+    );
+    expect(c?.points).toEqual([
+      { label: 'Yetkazildi', value: 5 },
+      { label: 'Yuvish navbatida', value: 3 },
+    ]);
   });
 });

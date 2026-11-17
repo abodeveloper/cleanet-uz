@@ -47,7 +47,11 @@ import {
 import { ROLE_LABELS } from './tools/role-labels';
 import { ToolLoopAbortedError, runToolLoop } from './tools/assistant-tool-loop';
 import { humanizeCodes } from './tools/assistant-answer-codes';
-import { dropPhantomChartLines } from './tools/assistant-charts';
+import {
+  dropPhantomChartLines,
+  pickServerCharts,
+  requestedChartKind,
+} from './tools/assistant-charts';
 import { RICH_UI_RULE } from './tools/assistant-rich-ui-prompt';
 import {
   checkRichUi,
@@ -314,17 +318,22 @@ export class AiAssistantService {
             )
           : null;
       // Server grafiklari — tool ma'lumotidan (model raqam to'qimaydi).
-      const serverCharts = okResults
-        .flatMap((r) => (r.chart ? [r.chart] : []))
-        .slice(0, 2);
+      const serverCharts = pickServerCharts(
+        okResults.flatMap((r) => (r.chart ? [r.chart] : [])),
+        dto.message,
+      );
       // Web (richUi): HAMMA vizual bitta OpenUI blokda. Model grafik chizmagan
       // bo'lsa server grafigi blokka qo'shiladi; blok yo'q bo'lsa — yolg'iz
       // grafikdan blok yasaladi. Eski `charts` faqat mobil/eski mijozga.
+      // Model so'ralgan TURdagi grafikni chizmagan bo'lsa (doiraviy o'rniga
+      // ustunli) — serverning shu turdagi grafigi qo'shiladi.
+      const wantKind = requestedChartKind(dto.message);
+      const KIND_RE = { pie: /= PieChart\(/, bar: /= BarChart\(/, line: /= LineChart\(/ };
+      const modelHasWanted = wantKind
+        ? KIND_RE[wantKind].test(uiCheck?.ui ?? '')
+        : !!uiCheck?.hasChart;
       const ui = dto.richUi
-        ? mergeServerCharts(
-            uiCheck?.ui ?? null,
-            uiCheck?.hasChart ? [] : serverCharts,
-          )
+        ? mergeServerCharts(uiCheck?.ui ?? null, modelHasWanted ? [] : serverCharts)
         : null;
       const charts = dto.richUi ? [] : serverCharts;
       // Ichki kodlar («pending_intake») xodimga ko'rinmasin.

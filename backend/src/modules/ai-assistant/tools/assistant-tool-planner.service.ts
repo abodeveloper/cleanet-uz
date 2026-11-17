@@ -56,13 +56,22 @@ export const ORDER_HISTORY_QUESTION =
  * chaqirib, grafik umuman chiqmasdi (2026-11-15).
  */
 export const CHART_QUESTION =
-  /grafik|diagramm|chizib|dinamika|график|диаграм|динамик|chart|graph/;
+  /grafik|diagramm|chizib|dinamika|график|диаграм|динамик|chart|graph|\bpie\b|doiraviy|ustunli/;
 
 /** Grafik savolining mavzusi → grafik beradigan tool. */
 export function chartToolFor(
   message: string,
-): 'services_report' | 'staff_performance' | 'kpi_trend' {
+):
+  | 'services_report'
+  | 'staff_performance'
+  | 'kpi_trend'
+  | 'orders_report'
+  | 'pnl_report' {
   const text = message.toLowerCase();
+  // Buyurtmalar HOLATI — holat bo'yicha sonlar (ilgari kunlik trend olinib,
+  // doiraviy diagramma uchun ma'lumot umuman yo'q edi).
+  if (/holat|bosqich|status|статус|этап/.test(text)) return 'orders_report';
+  if (/chiqim|xarajat|расход|затрат|expense/.test(text)) return 'pnl_report';
   if (/xizmat|услуг|service/.test(text)) return 'services_report';
   if (/xodim|ishchi|yuvuvchi|kpi|сотрудник|staff|employee/.test(text))
     return 'staff_performance';

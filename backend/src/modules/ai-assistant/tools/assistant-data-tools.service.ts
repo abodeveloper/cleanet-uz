@@ -10,6 +10,7 @@ import { formatVehicleDay } from './assistant-vehicle-day';
 import {
   chartDataLine,
   expensesPieChart,
+  statusPieChart,
   servicesChart,
   staffChart,
   trendChart,
@@ -113,6 +114,7 @@ import { resolveDateRange } from '../../../common/utils/date-range.util';
 import { businessDateKey } from '../../../common/utils/business-time.util';
 import { formatSom } from '../../../common/utils/money.util';
 import { EXPENSE_CATEGORY_LABEL_UZ } from '../../notifications/notification-actor';
+import { ORDER_STAGE_LABEL_UZ } from '../health/stage-labels';
 import {
   drillDownsFor,
   formatHealthReport,
@@ -126,6 +128,9 @@ type VehicleView = Awaited<ReturnType<VehicleTrackingService['list']>>[number];
  * Ko'p tool xulosasi summani xom yozadi va model uni javobga shundayligicha
  * ko'chirardi («summa 0.00 so‘m»).
  */
+/** Holat kodi → o'zbekcha nom (grafik yorlig'i). */
+const statusLabelUz = (status: string) => ORDER_STAGE_LABEL_UZ[status] ?? status;
+
 export function tidyMoney(text: string): string {
   return text.replace(
     // Allaqachon guruhlangan summa («2 815 000 so'm») tegilmaydi: ilgari
@@ -408,11 +413,12 @@ export class AssistantDataToolsService {
       }
       case 'orders_report': {
         const range = this.resolveRange(call.name, call.params);
+        const report = await this.reports.getOrdersReport({ ...range.query });
         return {
-          summary: this.summarizeOrdersReport(
-            await this.reports.getOrdersReport({ ...range.query }),
-            range.label,
-          ),
+          summary: this.summarizeOrdersReport(report, range.label),
+          chart:
+            statusPieChart(report.statusCounts ?? [], statusLabelUz) ??
+            undefined,
         };
       }
       case 'my_work_stats': {
@@ -559,12 +565,18 @@ export class AssistantDataToolsService {
           ),
         };
       }
-      case 'pending_orders':
+      case 'pending_orders': {
+        const pending = await this.orderQuery.getPendingOrdersSummary();
         return {
-          summary: this.summarizePendingOrders(
-            await this.orderQuery.getPendingOrdersSummary(),
-          ),
+          summary: this.summarizePendingOrders(pending),
+          chart:
+            statusPieChart(
+              pending.byStatus ?? [],
+              statusLabelUz,
+              'Ochiq buyurtmalar holati bo‘yicha',
+            ) ?? undefined,
         };
+      }
       case 'business_health': {
         const report = await this.health.run(user.role);
         const pages = pagesForRole(user.role);

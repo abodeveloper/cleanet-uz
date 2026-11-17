@@ -958,8 +958,8 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
     lastMessage.error?.kind === "limit";
   const quotaLine = blockInfo ? (
     lastIsLimit ? null : (
-      <div className="bg-card px-3 pt-2">
-        <AssistantLimitNotice info={blockInfo} compact onNavigate={isMobile ? closeChat : undefined} />
+      <div className="bg-card px-3 pb-2 pt-2">
+        <AssistantLimitNotice info={blockInfo} onNavigate={isMobile ? closeChat : undefined} />
       </div>
     )
   ) : null;
@@ -977,7 +977,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
       embedded={isPage}
       blocked={!!blockInfo}
       badge={
-        hint ? (
+        hint && !blockInfo ? (
           <HintTooltip label={t("assistant.quota.left", { n: hint.left })}>
             <span
               className={cn(

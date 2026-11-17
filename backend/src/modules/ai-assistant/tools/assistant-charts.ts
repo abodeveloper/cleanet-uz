@@ -137,3 +137,44 @@ export function chartToOpenUi(chart: AssistantChart): string {
   const type = chart.kind === 'line' && chart.points.length > 14 ? 'LineChart' : 'BarChart';
   return `${type}(${q(chart.title)}, ${labels}, [Series(${q(chart.title)}, ${values})], ${q(chart.unit)})`;
 }
+
+/** Buyurtmalar HOLAT bo'yicha — ulush (doiraviy diagramma). */
+export function statusPieChart(
+  rows: Array<{ status: string; count: number | string }>,
+  labelOf: (status: string) => string,
+  title = 'Buyurtmalar holati bo‘yicha',
+): AssistantChart | null {
+  const points = rows
+    .map((r) => {
+      const label = labelOf(r.status);
+      return { label: label.charAt(0).toUpperCase() + label.slice(1), value: Number(r.count) || 0 };
+    })
+    .filter((p) => p.value > 0)
+    .sort((a, b) => b.value - a.value)
+    .slice(0, MAX_BARS);
+  if (points.length < 2) return null;
+  return { kind: 'pie', title, unit: 'count', points };
+}
+
+/** Xodim grafik TURINI aytdimi («pie», «doiraviy», «ustunli», «chiziqli»). */
+export function requestedChartKind(message: string): AssistantChart['kind'] | null {
+  const t = message.toLowerCase();
+  if (/\bpie\b|doira|donut|pirog|ulush|круг|пирог|доля/.test(t)) return 'pie';
+  if (/ustun|\bbar\b|столб|гистограм/.test(t)) return 'bar';
+  if (/chiziq|\bline\b|trend|линейн|линия/.test(t)) return 'line';
+  return null;
+}
+
+/**
+ * Server grafiklaridan xodim so'ragan turni tanlaydi: tur aytilgan bo'lsa
+ * FAQAT shu tur (doiraviy so'ralganda trend chizig'i chiqib, matn «doiraviy
+ * diagrammada» deb turardi); aytilmagan bo'lsa — hammasi.
+ */
+export function pickServerCharts(
+  charts: AssistantChart[],
+  message: string,
+): AssistantChart[] {
+  const kind = requestedChartKind(message);
+  if (!kind) return charts.slice(0, 2);
+  return charts.filter((c) => c.kind === kind).slice(0, 2);
+}
