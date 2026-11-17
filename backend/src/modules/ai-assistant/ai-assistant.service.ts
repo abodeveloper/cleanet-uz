@@ -47,6 +47,7 @@ import {
 import { ROLE_LABELS } from './tools/role-labels';
 import { ToolLoopAbortedError, runToolLoop } from './tools/assistant-tool-loop';
 import { humanizeCodes } from './tools/assistant-answer-codes';
+import { dropPhantomChartLines } from './tools/assistant-charts';
 import {
   isGuideOnlyQuestion,
   needsLiveData,
@@ -295,7 +296,14 @@ export class AiAssistantService {
       if (signal?.aborted) throw new ToolLoopAbortedError();
       const split = splitSuggestions(outcome.text);
       // Ichki kodlar («pending_intake») xodimga ko'rinmasin.
-      const answer = humanizeCodes(split.answer);
+      // Grafik — tool ma'lumotidan (model raqam to'qimaydi), ko'pi bilan 2 ta.
+      const charts = outcome.toolResults
+        .flatMap((r) => (r.ok && r.chart ? [r.chart] : []))
+        .slice(0, 2);
+      const answer = dropPhantomChartLines(
+        humanizeCodes(split.answer),
+        charts.length > 0,
+      );
       const suggestions = split.suggestions.map(humanizeCodes);
 
       const dataToolNames = outcome.toolResults
@@ -379,10 +387,7 @@ export class AiAssistantService {
         links,
         suggestions,
         logId,
-        // Grafik — tool ma'lumotidan (model raqam to'qimaydi), ko'pi bilan 2 ta.
-        charts: outcome.toolResults
-          .flatMap((r) => (r.ok && r.chart ? [r.chart] : []))
-          .slice(0, 2),
+        charts,
         actions: outcome.actions,
         triedModels: outcome.tried,
         cached: false,

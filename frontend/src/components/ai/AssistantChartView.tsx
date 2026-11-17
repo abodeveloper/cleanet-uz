@@ -54,11 +54,14 @@ export function AssistantChartView({ chart }: { chart: AssistantChart }) {
                 tickFormatter={(v: number) => formatCompactNumber(v).replace(/ /g, '\u00a0')}
               />
               {tooltip}
+              {/* Kunlik son — nuqtalar orasida «egri» yo'q: monotone chiziq 3 → 0
+                  o'tishini silliq tushish qilib, oraliq kunlarni yolg'on ko'rsatardi. */}
               <Area
-                type="monotone"
+                type="linear"
                 dataKey="value"
                 stroke={COLOR}
                 strokeWidth={2}
+                dot={chart.points.length <= 14 ? { r: 2.5, fill: COLOR, strokeWidth: 0 } : false}
                 fill={COLOR}
                 fillOpacity={0.12}
                 isAnimationActive={false}

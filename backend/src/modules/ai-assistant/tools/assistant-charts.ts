@@ -77,3 +77,22 @@ export function staffChart(
     points,
   };
 }
+
+/**
+ * Grafik YO'Q javobda modelning «Grafik pastda: …» kabi gapini olib
+ * tashlaydi. Model buni oldingi javob naqshidan ko'chirardi (suhbatda
+ * oldingi javob ostida grafik bo'lgan), ekranda esa hech narsa chiqmasdi.
+ * Faqat grafik haqidagi BUTUN qator yoki gap — boshqa matnga tegilmaydi.
+ */
+const PHANTOM_CHART_LINE =
+  /^\s*(?:[-*•]\s+)?[^\n]*\b(?:grafik|diagramma)\w*\b[^\n]*\b(?:pastda|quyida|ostida)\b[^\n]*$/i;
+
+export function dropPhantomChartLines(text: string, hasCharts: boolean): string {
+  if (hasCharts) return text;
+  return text
+    .split('\n')
+    .filter((line) => !PHANTOM_CHART_LINE.test(line))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}

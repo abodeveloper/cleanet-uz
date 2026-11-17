@@ -1,5 +1,10 @@
 import type { BusinessDay } from '../analytics/business-stats-rules';
-import { servicesChart, staffChart, trendChart } from './assistant-charts';
+import {
+  dropPhantomChartLines,
+  servicesChart,
+  staffChart,
+  trendChart,
+} from './assistant-charts';
 
 const day = (d: string, revenue: number, orders: number) =>
   ({ day: d, revenue, ordersCreated: orders }) as BusinessDay;
@@ -61,5 +66,26 @@ describe('javob grafigi', () => {
         { workerName: 'Bekzod', workCount: '5.00' },
       ])?.points.map((p) => p.label),
     ).toEqual(['Bekzod', 'Umid']);
+  });
+});
+
+describe('dropPhantomChartLines', () => {
+  const text =
+    'Gilam yuvish — 3 ta buyum.\n- Boshqa xizmatlar yo‘q\n- Grafik pastda: oxirgi 30 kunlik xizmatlar kesimi.\nBatafsil **Xizmatlar hisoboti** da.';
+
+  it('grafik yo‘q bo‘lsa «Grafik pastda» qatori olib tashlanadi', () => {
+    const out = dropPhantomChartLines(text, false);
+    expect(out).not.toMatch(/Grafik pastda/);
+    expect(out).toContain('Boshqa xizmatlar yo‘q');
+    expect(out).toContain('Xizmatlar hisoboti');
+  });
+
+  it('grafik bor bo‘lsa matn o‘zgarmaydi', () => {
+    expect(dropPhantomChartLines(text, true)).toBe(text);
+  });
+
+  it('grafik haqida joy aytilmagan gapga tegilmaydi', () => {
+    const t = 'Grafik kerak bo‘lsa «grafik chiz» deb yozing.';
+    expect(dropPhantomChartLines(t, false)).toBe(t);
   });
 });
