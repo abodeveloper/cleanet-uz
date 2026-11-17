@@ -7,6 +7,7 @@
  *   node scripts/ai-eval.mjs                       # lokal, seed rahbar
  *   node scripts/ai-eval.mjs --only kassa          # savolda «kassa» borlari
  *   node scripts/ai-eval.mjs --delay 20            # savollar orasida 20 s (bepul kvota RPM)
+ *   node scripts/ai-eval.mjs --rich --out r.json   # vizual blok bilan, javoblar faylga
  *   node scripts/ai-eval.mjs --url https://api.… --phone +998… --password …
  *
  * Natija: har savol uchun ✓/✗, chaqirilgan tool'lar, vaqt; oxirida foiz.
@@ -27,6 +28,10 @@ const PHONE = arg('phone', '+998901234567');
 const PASSWORD = arg('password', 'admin123');
 const ONLY = arg('only', '')?.toLowerCase();
 const DELAY_MS = Number(arg('delay', '0')) * 1000;
+// --rich: web kabi vizual blok (OpenUI) so'raladi, natijada blok bor-yo'qligi.
+const RICH = process.argv.includes('--rich');
+// --out fayl.json: har savol javobi (matn, blok, tool'lar, vaqt) — sifatni o'qish uchun.
+const OUT = arg('out', '');
 
 const { cases } = JSON.parse(
   readFileSync(join(here, 'ai-eval-questions.json'), 'utf8'),
@@ -53,7 +58,7 @@ async function ask(token, message) {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({ message, locale: 'uz-latn' }),
+    body: JSON.stringify({ message, locale: 'uz-latn', ...(RICH ? { richUi: true } : {}) }),
   });
   if (!res.ok) return { error: `HTTP ${res.status}` };
   const text = await res.text();
@@ -81,6 +86,8 @@ const picked = cases.filter((c) => !ONLY || c.q.toLowerCase().includes(ONLY));
 let passed = 0;
 let failed = 0;
 let errors = 0;
+let withUi = 0;
+const rows = [];
 for (const [i, c] of picked.entries()) {
   if (i > 0 && DELAY_MS) await new Promise((r) => setTimeout(r, DELAY_MS));
   const started = Date.now();
@@ -93,18 +100,23 @@ for (const [i, c] of picked.entries()) {
   }
   const tools = result.dataTools ?? [];
   const ok = judge(c, tools);
+  if (result.ui) withUi += 1;
+  rows.push({ q: c.q, ok, secs: Number(secs), tools, cached: !!result.cached, text: result.answer ?? result.text, ui: result.ui ?? null });
   if (ok) passed += 1;
   else failed += 1;
   const want = c.noTools
     ? 'tool yo‘q'
     : (c.allTools ?? c.anyTools ?? []).join(c.allTools ? ' + ' : ' | ');
   console.log(
-    `${ok ? '✓' : '✗'} ${c.q}  (${secs} s${result.cached ? ', kesh' : ''})\n    chaqirildi: ${tools.join(', ') || '—'}${ok ? '' : `\n    kutilgan:   ${want}`}`,
+    `${ok ? '✓' : '✗'} ${c.q}  (${secs} s${result.cached ? ', kesh' : ''}${RICH ? (result.ui ? ', blok' : ', blok yo‘q') : ''})\n    chaqirildi: ${tools.join(', ') || '—'}${ok ? '' : `\n    kutilgan:   ${want}`}`,
   );
 }
 const judged = passed + failed;
 console.log(
   `\nNatija: ${passed}/${judged} to‘g‘ri (${judged ? Math.round((passed / judged) * 100) : 0}%)` +
-    (errors ? `, ${errors} ta xato (kvota/kalit — hisobga olinmadi)` : ''),
+    (errors ? `, ${errors} ta xato (kvota/kalit — hisobga olinmadi)` : '') +
+    (RICH ? `; vizual blok: ${withUi}/${rows.length}` : '') +
+    (rows.length ? `; o‘rtacha ${(rows.reduce((a, r) => a + r.secs, 0) / rows.length).toFixed(1)} s` : ''),
 );
+if (OUT) (await import('node:fs')).writeFileSync(OUT, JSON.stringify(rows, null, 1));
 process.exit(failed > 0 ? 1 : 0);

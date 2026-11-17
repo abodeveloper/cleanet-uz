@@ -212,6 +212,7 @@ export class AiAssistantService {
       locale,
       pagePath: dto.pagePath,
       message: dto.message,
+      variant: `${config.provider}:${config.model}:${dto.richUi ? 'rich' : 'plain'}`,
     });
     // Amal so‘ralgan savol keshlanmaydi: tasdiq kartasi har safar yangi
     // tekshiruvdan (huquq, buyurtma holati) o‘tishi kerak.

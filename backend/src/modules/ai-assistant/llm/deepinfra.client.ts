@@ -192,7 +192,7 @@ export class DeepInfraClient {
             tools: toolDefs,
             tool_choice: !opts.tools
               ? 'none'
-              : opts.requireTool
+              : opts.requireTool && supportsForcedToolChoice(input.llm.model)
                 ? 'required'
                 : 'auto',
           },
@@ -295,7 +295,7 @@ export class DeepInfraClient {
     const text = data.choices?.[0]?.message?.content?.trim() ?? '';
     let parsed: unknown;
     try {
-      parsed = JSON.parse(text);
+      parsed = parseJsonLoose(text);
     } catch {
       throw new ServiceUnavailableException('DeepInfra JSON javobi buzilgan.');
     }
@@ -438,5 +438,40 @@ export class DeepInfraClient {
       outputTokens: Number(u.completion_tokens ?? 0),
       cachedInputTokens: Number(u.prompt_tokens_details?.cached_tokens ?? 0),
     };
+  }
+}
+
+/**
+ * DeepInfra'dagi Anthropic modellari (`anthropic/claude-…`) tool'ni MAJBURAN
+ * chaqirishni (`tool_choice: required`) rad etadi — 400 qaytaradi va har
+ * ma'lumot savolida tool rejimi yiqilib, zaxira reja yo'liga tushilardi.
+ * Ularga `auto`; ma'lumot olinishi `seedCalls` va promptdagi qoida bilan.
+ */
+export function supportsForcedToolChoice(model: string): boolean {
+  return !/^anthropic\//i.test(model.trim());
+}
+
+/**
+ * JSON javobi: ba'zi modellar (DeepInfra'dagi Claude) `json_schema` ni
+ * qo'llamaydi va JSON'ni ```json … ``` ichida yoki izoh bilan yozadi.
+ * Avval to'g'ridan-to'g'ri, keyin qobiqsiz, keyin birinchi `{`…oxirgi `}`.
+ */
+export function parseJsonLoose(text: string): unknown {
+  const t = text.trim();
+  try {
+    return JSON.parse(t);
+  } catch {
+    const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(t)?.[1];
+    if (fenced) {
+      try {
+        return JSON.parse(fenced.trim());
+      } catch {
+        /* keyingisi */
+      }
+    }
+    const a = t.indexOf('{');
+    const b = t.lastIndexOf('}');
+    if (a >= 0 && b > a) return JSON.parse(t.slice(a, b + 1));
+    throw new Error('JSON topilmadi');
   }
 }

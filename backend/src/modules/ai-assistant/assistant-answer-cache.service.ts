@@ -18,6 +18,12 @@ export type AnswerCacheKeyParts = {
   locale: string;
   pagePath?: string | null;
   message: string;
+  /**
+   * Javob SHAKLI va uni yozgan model: web vizual blok so'raydi, mobil yo'q —
+   * biriniki ikkinchisiga berilmasin; model almashganda eski modelning
+   * javobi 15 daqiqa qaytib turmasin.
+   */
+  variant?: string;
 };
 
 /**
@@ -43,6 +49,7 @@ export class AssistantAnswerCacheService {
       parts.role,
       parts.locale,
       (parts.pagePath || '/').split('?')[0],
+      parts.variant ?? '-',
       normalizeText(parts.message),
     ].join('|');
   }

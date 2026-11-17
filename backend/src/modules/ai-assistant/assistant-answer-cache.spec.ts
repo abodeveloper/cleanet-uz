@@ -67,4 +67,12 @@ describe('AssistantAnswerCacheService', () => {
       value,
     );
   });
+
+  it('javob shakli va modeli kalitga kiradi (web blokli ↔ mobil, eski model)', () => {
+    const svc = new AssistantAnswerCacheService();
+    const base = { companyId: 'c', role: 'company_admin', locale: 'uz-latn', message: 'tushum' };
+    const web = svc.buildKey({ ...base, variant: 'deepinfra:a:rich' });
+    expect(web).not.toBe(svc.buildKey({ ...base, variant: 'deepinfra:a:plain' }));
+    expect(web).not.toBe(svc.buildKey({ ...base, variant: 'deepinfra:b:rich' }));
+  });
 });
