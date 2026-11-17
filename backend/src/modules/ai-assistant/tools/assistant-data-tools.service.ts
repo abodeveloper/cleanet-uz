@@ -8,6 +8,8 @@ import { resolveToolRange, type ToolRange } from './assistant-period';
 import { formatWorkerStats } from './assistant-work-format';
 import { formatVehicleDay } from './assistant-vehicle-day';
 import {
+  chartDataLine,
+  expensesPieChart,
   servicesChart,
   staffChart,
   trendChart,
@@ -126,7 +128,9 @@ type VehicleView = Awaited<ReturnType<VehicleTrackingService['list']>>[number];
  */
 export function tidyMoney(text: string): string {
   return text.replace(
-    /(-?\d+)(?:\.\d{1,2})?(\s*)(so[‘'’]m)/g,
+    // Allaqachon guruhlangan summa («2 815 000 so'm») tegilmaydi: ilgari
+    // oxirgi «000» alohida son deb o'qilib «2 815 0 so'm» bo'lardi.
+    /(?<![\d.,]|\d[ \u00a0\u202f])(-?\d+)(?:\.\d{1,2})?(\s*)(so[‘'’]m)/g,
     (_m, n: string, sp: string, word: string) =>
       `${String(Math.round(Number(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}${sp || ' '}${word}`,
   );
@@ -256,7 +260,7 @@ export class AssistantDataToolsService {
         }
         // Model grafik borligini bilsin: aks holda «grafik chizilmaydi» derdi.
         const chart = r.chart
-          ? `\n[Ekranda javob ostida «${r.chart.title}» grafigi BOR (${r.chart.points.length} ta nuqta). Bu qatorni matnga ko‘chirmang; «grafik chiqmaydi» demang.]`
+          ? `\n[Ekranda javob ostida «${r.chart.title}» grafigi BOR (${r.chart.points.length} ta nuqta). Bu qatorni matnga ko‘chirmang; «grafik chiqmaydi» demang.]\n${chartDataLine(r.chart)}`
           : '';
         return `### ${r.name}\n${tidyMoney(r.summary)}${chart}${
           r.links?.length
@@ -630,11 +634,16 @@ export class AssistantDataToolsService {
       }
       case 'pnl_report': {
         const range = this.resolveRange(call.name, call.params);
+        const pnl = await this.reports.getPnl({ ...range.query });
         return {
-          summary: this.summarizePnl(
-            await this.reports.getPnl({ ...range.query }),
-            range.label,
-          ),
+          summary: this.summarizePnl(pnl, range.label),
+          chart:
+            expensesPieChart(
+              (pnl.expensesByCategory ?? []).map((c) => ({
+                label: EXPENSE_CATEGORY_LABEL_UZ[c.category] ?? c.category,
+                total: c.total,
+              })),
+            ) ?? undefined,
         };
       }
       case 'vehicle_lookup': {

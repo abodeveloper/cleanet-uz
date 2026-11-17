@@ -17,6 +17,7 @@ import {
   type AskErrorView,
 } from '@/modules/ai-assistant/ask-error';
 import { cn } from '@/lib/utils';
+import { AiUsageLink } from './AssistantLimitNotice';
 
 const ICON: Record<AskErrorKind, LucideIcon> = {
   limit: Gauge,
@@ -39,13 +40,16 @@ type Props = {
   text: string;
   /** «Qayta urinish» — faqat oxirgi xatoda va foyda beradigan turda. */
   onRetry?: () => void;
+  onNavigate?: () => void;
+  /** Chegara xatosi, lekin chegara endi to'smaydi (oshirildi / kun almashdi). */
+  limitLifted?: boolean;
 };
 
 /**
  * AI javobi o'rnidagi XATO — turiga qarab sarlavha, keyingi qadam va
  * «Qayta urinish». Server aytgan aniq sabab (chegara, kalit) bo'lsa — o'sha.
  */
-export function AssistantErrorNotice({ error, text, onRetry }: Props) {
+export function AssistantErrorNotice({ error, text, onRetry, onNavigate, limitLifted }: Props) {
   const { t } = useTranslation();
   const kind = error?.kind ?? 'generic';
   const Icon = ICON[kind];
@@ -82,6 +86,13 @@ export function AssistantErrorNotice({ error, text, onRetry }: Props) {
           {title}
         </p>
         <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">{body}</p>
+        {kind === 'limit' && limitLifted ? (
+          <p className="mt-1 text-[13px] font-medium text-foreground">
+            {t('assistant.limit.lifted')}
+          </p>
+        ) : kind === 'limit' && info?.isOwner ? (
+          <AiUsageLink onNavigate={onNavigate} />
+        ) : null}
         {onRetry && (
           <button
             type="button"

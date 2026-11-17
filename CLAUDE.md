@@ -543,6 +543,29 @@ grafigi BOR]» qatoridan biladi (aks holda «grafik chiqmaydi» derdi). `orders_
 havolasi sahifani AYNAN shu filtr bilan ochadi (`ordersListLink` —
 `OrdersPage` URL kalitlari), filtrli havola bo'lsa o'sha sahifaning umumiy
 havolasi chiqmaydi (`collectAssistantLinks`).
+**VIZUAL BLOK — OpenUI Lang (2026-11-17, foydalanuvchi bilan kelishilgan, «A
+variant»).** Model raqamli javobda xulosa jumladan keyin ```openui blok yozadi:
+`Kpis([Kpi(...)])`, `BarChart`/`LineChart` + `Series`, `PieChart`, `Table` + `Col`
+(prompt `tools/assistant-rich-ui-prompt.ts`, faqat web `richUi: true` yuborsa).
+Server blokni matndan AJRATADI va TEKSHIRADI (`tools/assistant-rich-ui.ts` →
+`checkRichUi`, o'z parseri): har raqam tool natijasida AYNAN bo'lishi shart
+(kichik songa ham ruxsat yo'q), jadvalda kalit ustun ma'lumotda bo'lsin, to'qilgan
+element jim tashlanadi, Kpis ichidagi grafik alohida blokka chiqadi, takror
+element o'chadi, hammasi nol grafik yo'q; server kunlik grafigi bo'lsa model
+ustun/chiziq grafigi tashlanadi (kunlik qiymatlar promptda yo'q — model nol
+yozardi). Natija normal shaklda qayta yoziladi → javobda `ui` + `uiAt` (matndagi
+joyi), suhbatda saqlanadi (`KEEP_FIELDS`). Oqimda blok ko'rinmaydi
+(`withoutRichUiBlock`, joy egallovchi) — tekshirilmagan raqam chaqnamasin.
+Ekran — o'z komponentlarimiz (`components/ai/rich-ui/library.tsx`,
+`defineComponent`, mavjud `DonutChart`/`MultiLineChart`, tokenlar, qorong'i
+rejim), `@openuidev/react-ui` ISHLATILMAYDI (faqat yorug' mavzu, og'ir). Renderer
+`lazy`. Jadvalda Excel va «№ 12» → buyurtma havolasi. Jurnalda `ui:ok|none-N`.
+Ikki sxemani ulashma: `defineComponent` sxemaga nom yopishtiradi (BarChart
+LineChart bilan bosilgan edi). O'rnatish telemetriyasi o'chiq
+(`OPENUI_TELEMETRY_DISABLED`, Dockerfile); ishlash paytida tarmoqqa hech narsa
+yubormaydi. Guardlar: `tools/assistant-rich-ui.spec.ts`, frontend
+`components/ai/rich-ui/rich-ui-sync.spec.ts` (komponent ro'yxati server bilan bir
+xil, server shakli rasmiy parserdan xatosiz o'tadi).
 **Eval — `npm run ai:eval`** (`backend/scripts/ai-eval.mjs`, savollar
 `ai-eval-questions.json`): real savol → kutilgan tool (`anyTools` / `allTools`
 / `noTools`), oxirida foiz. HAQIQIY model chaqiruvi (pul, kvota) — `npm test`

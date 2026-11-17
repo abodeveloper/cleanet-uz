@@ -18,6 +18,8 @@ COPY mobile ./mobile
 COPY frontend ./frontend
 
 WORKDIR /app/frontend
+# OpenUI (@openuidev) o'rnatishda PostHog'ga statistika yuboradi — o'chiq.
+ENV OPENUI_TELEMETRY_DISABLED=1
 RUN npm ci
 
 # VITE_API_URL berilmaydi — SPA `/api` ni ishlatadi, uni Caddy backendga uzatadi.

@@ -34,12 +34,37 @@ export function closeOpenMarkdown(text: string): string {
 }
 
 /**
+ * Vizual blok (```openui … ```) oqimda KO'RINMAYDI: u server tekshiruvidan
+ * o'tgach `ui` bo'lib keladi (to'qilgan raqam ekranda bir lahza ham
+ * chaqnamasin). Yopilgan blok olib tashlanadi, yopilmagani — boshidan
+ * kesiladi; oxirida yarim kelgan «```» ham yashiriladi.
+ */
+export function withoutRichUiBlock(text: string): string {
+  const start = text.search(/```\s*openui/i);
+  if (start < 0) return text.replace(/(^|\n)[ \t]*`{1,3}[a-z]*$/i, '$1');
+  const before = text.slice(0, start).trimEnd();
+  const close = text.indexOf('```', text.indexOf('\n', start) + 1);
+  if (close < 0 || text.indexOf('\n', start) < 0) return before;
+  const after = text.slice(close + 3).trimStart();
+  return after ? `${before}\n\n${after}` : before;
+}
+
+/** Oqimda blok yozilmoqda — ekranda joy egallovchi ko'rsatiladi. */
+export function richUiPending(text: string): boolean {
+  const start = text.search(/```\s*openui/i);
+  if (start < 0) return false;
+  const nl = text.indexOf('\n', start);
+  return nl < 0 || text.indexOf('```', nl + 1) < 0;
+}
+
+/**
  * Oqim paytida taklif savollar belgisi (`[[savollar]]`, server —
  * `assistant-suggestions.ts`) va undan keyingisi ekranga chiqmaydi: ular
  * javob tugagach tugma bo'lib chiqadi. Belgi qator boshida `[[` bilan
  * boshlanadi; oxirida yarim kelgan `[` ham yashiriladi.
  */
-export function visibleAnswer(text: string): string {
+export function visibleAnswer(raw: string): string {
+  const text = withoutRichUiBlock(raw);
   const marker = text.search(/(^|\n)[ \t]*\[\[/);
   if (marker >= 0) return text.slice(0, marker).trimEnd();
   return text.replace(/(^|\n)[ \t]*\[$/, '$1');

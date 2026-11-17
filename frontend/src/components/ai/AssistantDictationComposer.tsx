@@ -1,4 +1,4 @@
-import type { FormEvent, KeyboardEvent, RefObject } from "react";
+import type { FormEvent, KeyboardEvent, ReactNode, RefObject } from "react";
 import { Loader2, Mic, Send, Square, X } from "lucide-react";
 import { useTranslation } from "@/i18n";
 import {
@@ -30,6 +30,8 @@ type Props = {
   embedded?: boolean;
   /** Savol berib bo'lmaydi (chegara tugagan) — sababi ustida yozilgan. */
   blocked?: boolean;
+  /** Maydon ICHIDA, tugma yonida — masalan «3 ta qoldi» (alohida qator emas). */
+  badge?: ReactNode;
 };
 
 function VoiceWaveform({ levels }: { levels: number[] }) {
@@ -68,6 +70,7 @@ export function AssistantDictationComposer({
   onStop,
   embedded = false,
   blocked = false,
+  badge,
   phase,
   elapsedMs,
   levels,
@@ -180,6 +183,10 @@ export function AssistantDictationComposer({
               style={{ minHeight, maxHeight }}
               onKeyDown={onKeyDown}
             />
+
+            {badge && !transcribing && !asking ? (
+              <div className="mb-2.5 shrink-0">{badge}</div>
+            ) : null}
 
             {transcribing ? (
               <div

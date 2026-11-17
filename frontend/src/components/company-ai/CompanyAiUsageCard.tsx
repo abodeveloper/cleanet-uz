@@ -110,6 +110,29 @@ export function CompanyAiUsageCard() {
           )}
         </div>
 
+        {/* Raqamlar qayerdan va kim qo'yadi — rahbar «30 ta tugadi» ni ko'rib
+            «bu chegara kimniki, qanday oshiriladi?» deb so'ragan. */}
+        <section className="rounded-xl border border-border/70 bg-muted/30 px-4 py-3">
+          <h3 className="mb-1.5 text-sm font-semibold">
+            {t('settings.companyAi.usage.rulesTitle')}
+          </h3>
+          <ul className="list-disc space-y-1 pl-4 text-[13px] leading-relaxed text-muted-foreground marker:text-muted-foreground/60">
+            {data.ownKey ? (
+              <li>{t('settings.companyAi.usage.ruleOwnKey')}</li>
+            ) : (
+              <>
+                <li>
+                  {data.personCeiling > 0
+                    ? t('settings.companyAi.usage.ruleCeiling', { n: String(data.personCeiling) })
+                    : t('settings.companyAi.usage.ruleCeilingNone')}
+                </li>
+                <li>{t('settings.companyAi.usage.ruleBudget')}</li>
+              </>
+            )}
+            <li>{t('settings.companyAi.usage.ruleRoles')}</li>
+          </ul>
+        </section>
+
         {pct != null && pct >= 100 && (
           <InfoCallout tone="warning">
             {t('settings.companyAi.usage.exhausted')}

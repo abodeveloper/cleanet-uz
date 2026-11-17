@@ -1,6 +1,7 @@
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsOptional,
   IsString,
@@ -93,6 +94,14 @@ export class AskAssistantDto {
   @IsString()
   @MaxLength(200)
   pagePath?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Mijoz vizual blokni (OpenUI Lang: KPI, grafik, jadval) chiza oladi — faqat web yuboradi',
+  })
+  @IsOptional()
+  @IsBoolean()
+  richUi?: boolean;
 
   @ApiPropertyOptional({
     example: 'uz-latn',

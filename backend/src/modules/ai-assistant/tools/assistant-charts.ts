@@ -9,7 +9,7 @@ import type { BusinessDay } from '../analytics/business-stats-rules';
 export type AssistantChartUnit = 'som' | 'count';
 
 export type AssistantChart = {
-  kind: 'line' | 'bar';
+  kind: 'line' | 'bar' | 'pie';
   title: string;
   unit: AssistantChartUnit;
   points: Array<{ label: string; value: number }>;
@@ -95,4 +95,45 @@ export function dropPhantomChartLines(text: string, hasCharts: boolean): string 
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+}
+
+/** Chiqim toifalari — ULUSH (doiraviy diagramma), «Foyda va zarar» bilan bir manba. */
+export function expensesPieChart(
+  cats: Array<{ label: string; total: number | string }>,
+): AssistantChart | null {
+  const points = cats
+    .map((c) => ({ label: c.label, value: Math.round(Number(c.total) || 0) }))
+    .filter((p) => p.value > 0)
+    .sort((a, b) => b.value - a.value)
+    .slice(0, MAX_BARS);
+  if (points.length < 2) return null;
+  return { kind: 'pie', title: 'Chiqim toifalari bo‘yicha', unit: 'som', points };
+}
+
+/**
+ * Grafik nuqtalari modelga MATN bo'lib beriladi — u o'zi grafik tuzsa,
+ * raqamlar tekshiruvdan o'tsin (ilgari kunlik qiymat promptda yo'q edi va
+ * model nollarni «to'ldirib» yozardi).
+ */
+export function chartDataLine(chart: AssistantChart): string {
+  return `[Grafik ma'lumoti — «${chart.title}»: ${chart.points
+    .map((p) => `${p.label} — ${p.value}`)
+    .join('; ')}]`;
+}
+
+const q = (s: string) => `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+
+/**
+ * Server grafigi → OpenUI Lang elementi: chatda BARCHA grafik bitta
+ * kutubxonadan chiziladi (ilgari eski grafik komponenti alohida turardi).
+ */
+export function chartToOpenUi(chart: AssistantChart): string {
+  const labels = `[${chart.points.map((p) => q(p.label)).join(', ')}]`;
+  const values = `[${chart.points.map((p) => p.value).join(', ')}]`;
+  if (chart.kind === 'pie') {
+    return `PieChart(${q(chart.title)}, ${labels}, ${values}, ${q(chart.unit)})`;
+  }
+  // Kunlik son — ustunlar o'qiladi; uzun davr — chiziq.
+  const type = chart.kind === 'line' && chart.points.length > 14 ? 'LineChart' : 'BarChart';
+  return `${type}(${q(chart.title)}, ${labels}, [Series(${q(chart.title)}, ${values})], ${q(chart.unit)})`;
 }

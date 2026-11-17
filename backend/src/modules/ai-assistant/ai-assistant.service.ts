@@ -48,6 +48,13 @@ import { ROLE_LABELS } from './tools/role-labels';
 import { ToolLoopAbortedError, runToolLoop } from './tools/assistant-tool-loop';
 import { humanizeCodes } from './tools/assistant-answer-codes';
 import { dropPhantomChartLines } from './tools/assistant-charts';
+import { RICH_UI_RULE } from './tools/assistant-rich-ui-prompt';
+import {
+  checkRichUi,
+  extractRichUi,
+  mergeServerCharts,
+  takeSentinel,
+} from './tools/assistant-rich-ui';
 import {
   isGuideOnlyQuestion,
   needsLiveData,
@@ -294,16 +301,42 @@ export class AiAssistantService {
       // To'xtatilgan javob SAVOL sanalmaydi (xodim javob olmadi) — sarf esa
       // pastdagi `recordSide` bilan oylik hisobga yoziladi.
       if (signal?.aborted) throw new ToolLoopAbortedError();
-      const split = splitSuggestions(outcome.text);
-      // Ichki kodlar («pending_intake») xodimga ko'rinmasin.
-      // Grafik — tool ma'lumotidan (model raqam to'qimaydi), ko'pi bilan 2 ta.
-      const charts = outcome.toolResults
-        .flatMap((r) => (r.ok && r.chart ? [r.chart] : []))
+      // Vizual blok (```openui) matndan ajratiladi va SERVERDA tekshiriladi:
+      // har raqam tool natijasida bo'lishi shart, aks holda element tashlanadi.
+      const rich = extractRichUi(outcome.text);
+      const split = splitSuggestions(rich.text);
+      const okResults = outcome.toolResults.filter((r) => r.ok);
+      const uiCheck =
+        rich.block && dto.richUi && okResults.length
+          ? checkRichUi(
+              rich.block,
+              `${dto.message}\n${this.dataTools.formatResultsForPrompt(okResults)}`,
+            )
+          : null;
+      // Server grafiklari — tool ma'lumotidan (model raqam to'qimaydi).
+      const serverCharts = okResults
+        .flatMap((r) => (r.chart ? [r.chart] : []))
         .slice(0, 2);
-      const answer = dropPhantomChartLines(
-        humanizeCodes(split.answer),
-        charts.length > 0,
+      // Web (richUi): HAMMA vizual bitta OpenUI blokda. Model grafik chizmagan
+      // bo'lsa server grafigi blokka qo'shiladi; blok yo'q bo'lsa — yolg'iz
+      // grafikdan blok yasaladi. Eski `charts` faqat mobil/eski mijozga.
+      const ui = dto.richUi
+        ? mergeServerCharts(
+            uiCheck?.ui ?? null,
+            uiCheck?.hasChart ? [] : serverCharts,
+          )
+        : null;
+      const charts = dto.richUi ? [] : serverCharts;
+      // Ichki kodlar («pending_intake») xodimga ko'rinmasin.
+      const placed = takeSentinel(
+        dropPhantomChartLines(
+          humanizeCodes(split.answer),
+          charts.length > 0 || !!ui,
+        ),
       );
+      // Blok model yozmagan bo'lsa (faqat server grafigi) — matn OXIRIDA.
+      const answer = placed.text;
+      const uiAt = uiCheck?.ui ? placed.uiAt : answer.length;
       const suggestions = split.suggestions.map(humanizeCodes);
 
       const dataToolNames = outcome.toolResults
@@ -348,6 +381,9 @@ export class AiAssistantService {
           outcome.mode,
           dataToolNames.length ? 'data' : null,
           outcome.planFailed ? 'pfail' : null,
+          rich.block
+            ? `ui:${ui ? 'ok' : 'none'}${uiCheck?.dropped.length ? `-${uiCheck.dropped.length}` : ''}`
+            : null,
         ]
           .filter(Boolean)
           .join('+'),
@@ -388,6 +424,7 @@ export class AiAssistantService {
         suggestions,
         logId,
         charts,
+        ...(ui ? { ui, uiAt } : {}),
         actions: outcome.actions,
         triedModels: outcome.tried,
         cached: false,
@@ -640,8 +677,8 @@ QOIDALAR:
    - 1-qator: bitta xulosa jumla (**muhim raqamlar qalin**).
    - Keyin savol talab qilgancha: «-» belgili ro‘yxat yoki «1.» raqamli qadamlar (odatda qisqa — xodim ish joyida o‘qiydi).
    - Muqaddima yo‘q («Albatta», «Yaxshi savol»).
-   - Faqat oddiy markdown: **qalin**, «-» yoki «1.» ro‘yxat. Sarlavha (#), kod bloki, emoji to‘plami, --- chiziq ISHLATMANG.
-   - JADVAL: bir xil maydonli 3 va undan ko‘p qator bo‘lsa (buyurtmalar, xodimlar, xizmatlar, davrlar
+   - Faqat oddiy markdown: **qalin**, «-» yoki «1.» ro‘yxat. Sarlavha (#), kod bloki${ctx.dto.richUi ? ' (```openui vizual blokdan tashqari)' : ''}, emoji to‘plami, --- chiziq ISHLATMANG.
+${ctx.dto.richUi ? RICH_UI_RULE + '\n' : ''}${ctx.dto.richUi ? '' : `   - JADVAL: bir xil maydonli 3 va undan ko‘p qator bo‘lsa (buyurtmalar, xodimlar, xizmatlar, davrlar
      solishtirmasi) — markdown jadval: «| Buyurtma | Mijoz | Summa |», keyingi qatorda «|---|---|---|».
      Ko‘pi bilan 6 ustun va 30 qator; jadvaldan oldin bitta xulosa jumla. Kam qator yoki matnli
      tushuntirish — oddiy ro‘yxat. Jadval interfeysda Excel’ga yuklab olinadi.
@@ -651,7 +688,7 @@ QOIDALAR:
      chiziladi (bir og‘iz ayting: «grafik pastda»; davri savoldagidan boshqa bo‘lsa — «grafikda oxirgi
      30 kun»); qator yo‘q bo‘lsa — grafik chiqmaydi (ma'lumot
      nol yoki juda kam), buni qisqa ayting.
-   - URL/yo‘l (/tasks) yozmang. Sahifani nomi bilan ayting va nomni **qalin** qiling.
+`}   - URL/yo‘l (/tasks) yozmang. Sahifani nomi bilan ayting va nomni **qalin** qiling.
    - Sahifa nomini «Mavjud sahifalar» ro‘yxatidagidek AYNAN yozing
      (masalan **Kassaga topshirish**, **Ish statistikasi** — «Kassaga», «Statistika» EMAS).
      Qalin va aynan yozilgan nom interfeysda bosiladigan havolaga aylanadi.

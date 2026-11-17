@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { lazy, Suspense, useMemo, type ReactNode } from 'react';
 import { keepNumbersTogether } from '@/modules/ai-assistant/answer-format';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, Download } from 'lucide-react';
@@ -14,6 +14,10 @@ import {
   type AnswerTable,
 } from '@/modules/ai-assistant/answer-table';
 import { downloadExcelTable } from '@/lib/csv-export';
+import type { RichUiEnv } from './rich-ui/library';
+
+/** OpenUI kutubxonasi faqat bloki bor javobda yuklanadi. */
+const RichUiView = lazy(() => import('./rich-ui/RichUiView'));
 
 /**
  * Javobdagi jadval: ixcham, eni sig'masa gorizontal suriladi; ostida
@@ -102,6 +106,9 @@ type Props = {
   children?: ReactNode;
   /** Matndan keyingi qism (grafik, amal, havolalar) uchun — yumshoq paydo bo'lish. */
   tailClassName?: string;
+  /** Vizual blok (OpenUI Lang, server tekshirgan) va matndagi joyi. */
+  ui?: string;
+  uiAt?: number;
 };
 
 const HREF_NAV_KEY: Record<string, string> = {
@@ -396,11 +403,18 @@ export function AssistantMessageBody({
   onNavigate,
   children,
   tailClassName,
+  ui,
+  uiAt,
 }: Props) {
+  // Blok matnning o'rtasida turadi: matn shu joyda ikkiga bo'linadi.
+  const at = ui ? Math.max(0, Math.min(uiAt ?? raw.length, raw.length)) : raw.length;
   const text = useMemo(() => keepNumbersTogether(raw), [raw]);
-  const { t } = useTranslation();
+  const head = useMemo(() => keepNumbersTogether(raw.slice(0, at)), [raw, at]);
+  const tail = useMemo(() => keepNumbersTogether(raw.slice(at)), [raw, at]);
+  const { t, locale } = useTranslation();
   const role = useAuthStore((s) => s.user?.role);
-  const blocks = parseBlocks(text);
+  const headBlocks = parseBlocks(head);
+  const tailBlocks = ui ? parseBlocks(tail) : [];
 
   // Nom avval menyudan olinadi — statik xarita hamma sahifani qamramaydi
   // (masalan «/users», «/payroll»), aks holda nom o‘rniga yo‘l ko‘rinardi.
@@ -517,15 +531,12 @@ export function AssistantMessageBody({
     return link.label;
   };
 
-  return (
-    <div className="space-y-3">
-      {/* Matn o'lchami va oralig'i ChatGPT/Claude kabi: 14 px, keng qator. */}
-      <div className="space-y-3 text-[14px] leading-[1.65] text-foreground">
-        {blocks.map((block, i) => {
+  const renderBlocks = (blocks: MessageBlock[], prefix: string) =>
+    blocks.map((block, i) => {
           if (block.type === 'h') {
             return (
               <p
-                key={i}
+                key={`${prefix}${i}`}
                 className="pt-1 text-[15px] font-semibold leading-snug"
               >
                 {renderInline(block.text, inlineCtx)}
@@ -533,12 +544,12 @@ export function AssistantMessageBody({
             );
           }
           if (block.type === 'p') {
-            return <p key={i}>{renderInline(block.text, inlineCtx)}</p>;
+            return <p key={`${prefix}${i}`}>{renderInline(block.text, inlineCtx)}</p>;
           }
           if (block.type === 'table') {
             return (
               <AnswerTableView
-                key={i}
+                key={`${prefix}${i}`}
                 table={block.table}
                 render={(text) => renderInline(text, inlineCtx)}
                 exportLabel={t('assistant.table.excel')}
@@ -549,7 +560,7 @@ export function AssistantMessageBody({
           const List = block.type === 'ol' ? 'ol' : 'ul';
           return (
             <List
-              key={i}
+              key={`${prefix}${i}`}
               className={cn(
                 'space-y-1.5 pl-5',
                 block.type === 'ol' ? 'list-decimal' : 'list-disc',
@@ -562,7 +573,44 @@ export function AssistantMessageBody({
               ))}
             </List>
           );
-        })}
+    });
+
+  // Jadval katagi: matndagidek havolalar va «№ 12» — o'sha buyurtmaga.
+  const orderHref = (cell: string) => {
+    const m = /^№\s?(\d+)$/.exec(cell.trim());
+    if (!m) return undefined;
+    return links.find(
+      (l) => l.kind === 'order' && new RegExp(`№\\s?${m[1]}(?!\\d)`).test(l.label),
+    )?.href;
+  };
+  const richEnv: RichUiEnv = {
+    renderCell: (cell) => {
+      const href = orderHref(cell);
+      return href ? (
+        <Link to={href} onClick={() => onNavigate?.()} className="font-medium text-primary hover:underline">
+          {cell}
+        </Link>
+      ) : (
+        renderInline(cell, inlineCtx)
+      );
+    },
+    excelLabel: t('assistant.table.excel'),
+    exportTitle: t('assistant.table.exportTitle'),
+    totalLabel: t('assistant.chartTotal'),
+    locale,
+  };
+
+  return (
+    <div className="space-y-3">
+      {/* Matn o'lchami va oralig'i ChatGPT/Claude kabi: 14 px, keng qator. */}
+      <div className="space-y-3 text-[14px] leading-[1.65] text-foreground">
+        {renderBlocks(headBlocks, 'h')}
+        {ui ? (
+          <Suspense fallback={<div className="h-24 animate-pulse rounded-xl bg-muted/50" />}>
+            <RichUiView ui={ui} env={richEnv} />
+          </Suspense>
+        ) : null}
+        {renderBlocks(tailBlocks, 't')}
       </div>
 
       {(children || visibleLinks.length > 0) && (

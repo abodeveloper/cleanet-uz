@@ -27,6 +27,11 @@ type Props = {
   onGrow?: () => void;
   /** Hammasi ko'rsatildi va boshqa matn kelmaydi. */
   onDone?: () => void;
+  /** Vizual blok — matn uning joyiga yetganda chiziladi. */
+  ui?: string;
+  uiAt?: number;
+  /** Oqimda blok yozilmoqda (hali tekshirilmagan) — joy egallovchi. */
+  uiPending?: boolean;
 };
 
 function prefersReducedMotion(): boolean {
@@ -50,6 +55,9 @@ export function AssistantStreamingText({
   shownRef,
   onGrow,
   onDone,
+  ui,
+  uiAt,
+  uiPending,
 }: Props) {
   const [reduced] = useState(prefersReducedMotion);
   const [shown, setShown] = useState(() => Math.min(from, text.length));
@@ -82,14 +90,22 @@ export function AssistantStreamingText({
   }, [finished]);
 
   if (finished) {
-    return <AssistantMessageBody text={text} links={links} onNavigate={onNavigate} />;
+    return (
+      <AssistantMessageBody text={text} links={links} onNavigate={onNavigate} ui={ui} uiAt={uiAt} />
+    );
   }
+  const uiShown = ui && effective >= (uiAt ?? text.length);
   return (
     <div className="assistant-typing">
       <AssistantMessageBody
         text={closeOpenMarkdown(hidePartialTable(text.slice(0, effective)))}
         onNavigate={onNavigate}
+        ui={uiShown ? ui : undefined}
+        uiAt={uiAt}
       />
+      {uiPending ? (
+        <div className="mt-3 h-24 animate-pulse rounded-xl bg-muted/50" aria-hidden />
+      ) : null}
     </div>
   );
 }

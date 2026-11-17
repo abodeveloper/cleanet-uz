@@ -15,6 +15,8 @@ export interface AssistantPage {
 }
 
 export interface AskAssistantPayload {
+  /** Mijoz vizual blokni chiza oladi (faqat web stream). */
+  richUi?: boolean;
   message: string;
   pagePath?: string;
   locale?: string;
@@ -43,6 +45,9 @@ export interface AskAssistantResponse {
   logId?: string | null;
   /** Javob ostidagi grafik — tool ma'lumotidan (ko'pi bilan 2). */
   charts?: AssistantChart[];
+  /** Vizual blok (OpenUI Lang) — server tekshirgan; `uiAt` — matndagi joyi. */
+  ui?: string;
+  uiAt?: number;
 }
 
 /** Server `assistant-charts.ts` bilan bir shakl. */

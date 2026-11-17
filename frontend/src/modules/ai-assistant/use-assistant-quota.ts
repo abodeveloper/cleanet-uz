@@ -28,6 +28,11 @@ export function useAssistantQuota(enabled: boolean) {
       api.get<AssistantQuota>('/ai/assistant/usage/me').then((r) => r.data),
     enabled,
     staleTime: 30_000,
+    refetchOnWindowFocus: true,
+    // To'silgan paytda xodim savol yubora olmaydi, ya'ni «har savoldan keyin»
+    // yangilanish ham yo'q: chegara oshirilsa (yoki kun almashsa) ekran
+    // o'zi bilsin — ilgari panel qayta ochilmaguncha «tugadi» turardi.
+    refetchInterval: (q) => (q.state.data?.block != null ? 30_000 : false),
   });
   /** Har savoldan keyin — son yangilansin. */
   const refresh = useCallback(() => {

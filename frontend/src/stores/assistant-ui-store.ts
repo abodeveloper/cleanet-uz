@@ -22,6 +22,9 @@ export type AssistantChatMessage = {
   suggestions?: string[];
   /** Javob ostidagi grafiklar (tool ma'lumotidan). */
   charts?: AssistantChart[];
+  /** Vizual blok (OpenUI Lang) va matndagi joyi. */
+  ui?: string;
+  uiAt?: number;
   /** Server jurnal yozuvi — 👍/👎 shunga yuboriladi. */
   logId?: string;
   /** Xodim bahosi. */

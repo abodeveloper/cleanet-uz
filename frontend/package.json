@@ -16,6 +16,9 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",
+    "@openuidev/react-headless": "^0.18.8",
+    "@openuidev/react-lang": "^1.1.1",
+    "@openuidev/react-ui": "^0.18.8",
     "@radix-ui/react-avatar": "^1.2.0",
     "@radix-ui/react-dialog": "^1.1.17",
     "@radix-ui/react-dropdown-menu": "^2.1.18",
@@ -39,6 +42,7 @@
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "react-hook-form": "^7.80.0",
+    "react-is": "^19.3.1",
     "react-router-dom": "^7.18.0",
     "recharts": "^3.9.2",
     "sonner": "^2.0.7",

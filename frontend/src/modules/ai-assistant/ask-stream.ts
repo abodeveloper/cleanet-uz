@@ -100,7 +100,8 @@ export async function askAssistantStream(
           Accept: 'text/event-stream',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify(payload),
+        // Vizual blok (OpenUI) faqat web'da chiziladi — mobil `POST /ask` uni so'ramaydi.
+        body: JSON.stringify({ ...payload, richUi: true }),
         signal: controller.signal,
       });
     } catch {

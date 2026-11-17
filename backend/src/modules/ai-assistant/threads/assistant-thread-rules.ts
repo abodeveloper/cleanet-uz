@@ -26,6 +26,9 @@ const KEEP_FIELDS = [
   'actions',
   'suggestions',
   'charts',
+  // Vizual blok (OpenUI Lang) va uning matndagi joyi — qayta ochilganda ham chizilsin.
+  'ui',
+  'uiAt',
   'logId',
   'feedback',
   'meta',
@@ -49,7 +52,7 @@ export function cleanMessages(raw: unknown): Array<Record<string, unknown>> {
       Object.fromEntries(
         KEEP_FIELDS.filter((k) => m[k] !== undefined).map((k) => [
           k,
-          k === 'text' ? String(m[k]).slice(0, 20_000) : m[k],
+          k === 'text' || k === 'ui' ? String(m[k]).slice(0, 20_000) : m[k],
         ]),
       ),
     );

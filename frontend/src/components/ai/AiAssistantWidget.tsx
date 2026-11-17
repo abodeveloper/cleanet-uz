@@ -34,15 +34,17 @@ import { askAssistantStream } from "@/modules/ai-assistant/ask-stream";
 import {
   continueFrom,
   visibleAnswer,
+  richUiPending,
 } from "@/modules/ai-assistant/smooth-text";
 import { AssistantMessageFooter } from "./AssistantMessageFooter";
 import { AssistantChartView } from "./AssistantChartView";
+import { AssistantLimitNotice } from "./AssistantLimitNotice";
+import { HintTooltip } from "@/components/common";
 import { AssistantStreamingText } from "./AssistantStreamingText";
 import { AssistantErrorNotice } from "./AssistantErrorNotice";
 import { AssistantRunMeta } from "./AssistantRunMeta";
 import {
   classifyAskError,
-  limitMessageKey,
   quotaHint,
   type AskLimitInfo,
 } from "@/modules/ai-assistant/ask-error";
@@ -485,6 +487,8 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
         actions: res.actions?.length ? res.actions : undefined,
         suggestions: res.suggestions?.length ? res.suggestions : undefined,
         charts: res.charts?.length ? res.charts : undefined,
+        ui: res.ui || undefined,
+        uiAt: res.ui ? res.uiAt : undefined,
         logId: res.logId ?? undefined,
         meta: {
           stages: stagesRef.current,
@@ -762,10 +766,14 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
                 <AssistantErrorNotice
                   error={m.error}
                   text={m.text}
+                  onNavigate={isMobile ? closeChat : undefined}
+                  limitLifted={m.error?.kind === "limit" && !blockInfo}
                   onRetry={
                     index === messages.length - 1 &&
                     m.retryText &&
-                    m.error?.retryable &&
+                    // Chegara xatosi ham — agar chegara endi to'smasa (oshirildi
+                    // yoki kun almashdi): savolni qayta yuborish mumkin.
+                    (m.error?.retryable || m.error?.kind === "limit") &&
                     !asking &&
                     !blockInfo
                       ? () => retry(m)
@@ -781,6 +789,8 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
                     // havolalar).
                     <AssistantStreamingText
                       text={m.text}
+                      ui={m.ui}
+                      uiAt={m.uiAt}
                       from={reveal.from}
                       onNavigate={isMobile ? closeChat : undefined}
                       onGrow={stickToBottom}
@@ -789,6 +799,8 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
                   ) : (
                     <AssistantMessageBody
                       text={m.text}
+                      ui={m.ui}
+                      uiAt={m.uiAt}
                       links={m.links}
                       onNavigate={isMobile ? closeChat : undefined}
                       tailClassName={
@@ -856,6 +868,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
               <AssistantStreamingText
                 text={visibleAnswer(liveText)}
                 live
+                uiPending={richUiPending(liveText)}
                 shownRef={shownRef}
                 onNavigate={isMobile ? closeChat : undefined}
                 onGrow={stickToBottom}
@@ -935,32 +948,20 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
     </div>
   );
 
-  // Chegara: tugagan bo'lsa — sababi, oxiriga yaqin — «qoldi».
+  // Chegara: tugagan bo'lsa — sababi, oxiriga yaqin — «qoldi». Oxirgi
+  // xabar o'sha chegara xatosi bo'lsa pastda TAKRORLANMAYDI (ikki marta
+  // bir xil matn turardi).
+  const lastMessage = messages[messages.length - 1];
+  const lastIsLimit =
+    lastMessage?.role === "assistant" &&
+    lastMessage.isError &&
+    lastMessage.error?.kind === "limit";
   const quotaLine = blockInfo ? (
-    <p className="flex items-start gap-1.5 bg-card px-4 pt-2 text-[12px] leading-snug text-amber-700 dark:text-amber-400">
-      <Gauge className="mt-px size-3.5 shrink-0" />
-      <span>
-        <span className="font-medium">
-          {t(
-            `assistant.limit.${limitMessageKey(blockInfo)}.title` as "assistant.limit.monthly.title",
-            { limit: blockInfo.limit ?? "" },
-          )}
-        </span>
-        {" · "}
-        {t(
-          `assistant.limit.${limitMessageKey(blockInfo)}.body` as "assistant.limit.monthly.body",
-        )}
-      </span>
-    </p>
-  ) : hint ? (
-    <p
-      className={cn(
-        "bg-card px-4 pt-2 text-center text-[12px]",
-        hint.low ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground",
-      )}
-    >
-      {t("assistant.quota.left", { n: hint.left })}
-    </p>
+    lastIsLimit ? null : (
+      <div className="bg-card px-3 pt-2">
+        <AssistantLimitNotice info={blockInfo} compact onNavigate={isMobile ? closeChat : undefined} />
+      </div>
+    )
   ) : null;
 
   const chatComposer = (
@@ -975,6 +976,23 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
       onStop={() => stopRef.current?.abort()}
       embedded={isPage}
       blocked={!!blockInfo}
+      badge={
+        hint ? (
+          <HintTooltip label={t("assistant.quota.left", { n: hint.left })}>
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums",
+                hint.low
+                  ? "bg-amber-500/15 text-amber-700 dark:text-amber-400"
+                  : "bg-muted text-muted-foreground",
+              )}
+            >
+              <Gauge className="size-3" />
+              {t("assistant.quota.short", { n: hint.left })}
+            </span>
+          </HintTooltip>
+        ) : undefined
+      }
       phase={voice.phase}
       elapsedMs={voice.elapsedMs}
       levels={voice.levels}
