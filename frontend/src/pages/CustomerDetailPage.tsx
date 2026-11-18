@@ -1,9 +1,11 @@
 import { useCompanyAllowedActions } from '@/modules/companies/hooks/useCompanyBranding';
+import { CustomerRequestsCard } from '@/components/customers/CustomerRequestsCard';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import {
+  Inbox,
   ArrowLeft,
   Eye,
   MapPin,
@@ -92,7 +94,9 @@ import { CallLogsTable } from '@/components/follow-ups/CallLogsTable';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { useAuthStore } from '@/stores/auth-store';
-import { canManageCustomers, canCreateOrder, canDeleteCustomer } from '@/lib/role-access';
+import { canManageCustomers, canCreateOrder, canDeleteCustomer,
+  canAccessOrderRequests,
+} from '@/lib/role-access';
 import { CustomerDebtDialog } from '@/components/customers/CustomerDebtDialog';
 import { FinanceSummaryCard } from './finance/FinanceSummaryCard';
 import { useCustomerPayments, type CustomerPayment } from '@/modules/payments';
@@ -102,6 +106,8 @@ export function CustomerDetailPage() {
   const { t } = useTranslation();
   const { formatDate, formatDateTime } = useFormatDate();
   const role = useAuthStore((s) => s.user?.role);
+  // Murojaatlar — operator, menejer, rahbar (kassir ko'rmaydi).
+  const canSeeRequests = canAccessOrderRequests(role);
   // Qarz to'lash / va'da sanasini belgilash — admin va kassir (moliya).
   const canManageDebt = role === 'company_admin' || role === 'cashier';
   // Mijozni tahrirlash — admin/operator; kassir faqat ko'radi.
@@ -136,7 +142,7 @@ export function CustomerDetailPage() {
   });
   const [tab, setTab] = useUrlTabs(
     'tab',
-    ['profile', 'orders', 'payments', 'calls'] as const,
+    ['profile', 'orders', 'payments', 'requests', 'calls'] as const,
     'profile',
   );
   const [editing, setEditing] = useState(false);
@@ -205,7 +211,7 @@ export function CustomerDetailPage() {
   return (
     <div className="mx-auto space-y-6">
       <PageHeader
-        title={customer.fullName}
+        title={customer.nameUnknown ? t('customers.unknownName') : customer.fullName}
         description={t('customers.detail.description')}
         icon={User}
         action={
@@ -284,7 +290,14 @@ export function CustomerDetailPage() {
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="text-lg font-bold tracking-tight">{customer.fullName}</p>
+                <p className="text-lg font-bold tracking-tight">
+                  {customer.nameUnknown ? t('customers.unknownName') : customer.fullName}
+                </p>
+                {customer.stage && customer.stage !== 'customer' ? (
+                  <Badge variant={customer.stage === 'lapsed' ? 'warning' : customer.stage === 'lead' ? 'info' : 'muted'}>
+                    {t(`customers.stageBadge.${customer.stage}`)}
+                  </Badge>
+                ) : null}
                 <CustomerSegmentBadge segment={customer.segment} />
                 {customer.isBlacklisted && <CustomerBlacklistBadge />}
                 {!customer.isActive && (
@@ -474,6 +487,12 @@ export function CustomerDetailPage() {
               <CreditCard className="size-4" />
               {t('customers.tabs.payments')}
             </TabsTrigger>
+            {canSeeRequests ? (
+              <TabsTrigger value="requests" className={segmentTabsTrigger}>
+                <Inbox className="size-4" />
+                {t('customers.tabs.requests')}
+              </TabsTrigger>
+            ) : null}
             <TabsTrigger value="calls" className={segmentTabsTrigger}>
               <Phone className="size-4" />
               {t('customers.tabs.calls')}
@@ -810,6 +829,10 @@ export function CustomerDetailPage() {
               )}
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="requests" className="mt-4">
+          {canSeeRequests ? <CustomerRequestsCard customerId={customer.id} /> : null}
         </TabsContent>
 
         <TabsContent value="calls" className="mt-4 space-y-4">

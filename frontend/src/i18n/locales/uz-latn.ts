@@ -1063,7 +1063,7 @@ export const uzLatn = {
   },
   orderRequests: {
     title: 'Murojaatlar',
-    subtitle: 'Botdan kelgan buyurtma so\'rovlari va korxona raqamiga javobsiz qolgan qo\'ng\'iroqlar. Qo\'ng\'iroq qiling va natijani yozing.',
+    subtitle: 'Qiziqqan har bir odam: botdan so\'rov, javobsiz qo\'ng\'iroq, operator qo\'ng\'irog\'i va qayta qo\'ng\'iroqlar. Qo\'ng\'iroq qiling va natijani yozing.',
     views: {
       open: 'Ochiq',
       closed: 'Ko\'rib chiqilgan',
@@ -1109,10 +1109,25 @@ export const uzLatn = {
     },
     outsideArea: 'Xizmat hududidan tashqarida · sexdan {{km}} km',
     openMap: 'Xaritada ochish',
+    sources: {
+      all: 'Hammasi',
+      telegram: 'Botdan',
+      missed_call: 'Javobsiz qo\'ng\'iroq',
+      call: 'Operator qo\'ng\'irog\'i',
+      outreach: 'Reja',
+    },
+    sourceCall: {
+      label: 'Qayerdan',
+      call: 'Operator qo\'ng\'irog\'i',
+      outreach: 'Rejalashtirilgan qo\'ng\'iroq',
+      reason: 'Nega keyinroq',
+      referenceTitle: 'Qo\'ng\'iroq · {{date}}',
+      fromOutreach: 'Rejalashtirilgan qo\'ng\'iroqdan ochilgan',
+    },
     call: {
       source: 'Javobsiz qo\'ng\'iroq',
       unknownName: 'Notanish raqam',
-      notInBase: 'Bazada yo\'q',
+      notInBase: 'Yangi raqam',
       once: '{{time}} da qo\'ng\'iroq qildi, javob berilmadi',
       many: '{{count}} marta qo\'ng\'iroq qildi, javob berilmadi · oxirgisi {{time}}',
       alsoCalled: 'Shuningdek {{count}} marta qo\'ng\'iroq qildi, javob berilmadi · oxirgisi {{time}}',
@@ -1146,6 +1161,9 @@ export const uzLatn = {
       unblock: 'To\'siqni olib tashlash',
     },
     outcome: {
+      deferReasonLabel: 'Qayta qo\'ng\'iroq sababi',
+      nameLabel: 'Mijozning ismi (ixtiyoriy)',
+      namePlaceholder: 'Gaplashganda bilgan bo\'lsangiz yozing',
       title: 'Qo\'ng\'iroq natijasi',
       agreed: {
         title: 'Kelishildi',
@@ -2249,6 +2267,31 @@ export const uzLatn = {
     },
   },
   reports: {
+    leadFunnel: {
+      title: 'Murojaatlar voronkasi',
+      empty: 'Bu davrda murojaat bo\'lmagan.',
+      verdict: 'Bu davrda {{total}} ta murojaat keldi, {{converted}} tasi buyurtma bo\'ldi ({{rate}}%).',
+      topReason: 'Ko\'p yo\'qotish sababi — {{reason}} ({{count}} ta).',
+      newVsReturning: 'Yangi odamlar: {{newTotal}} ta, buyurtma {{newRate}}% · Avval buyurtma berganlar: {{retTotal}} ta, buyurtma {{retRate}}%.',
+      speedHint: 'Birinchi javob — murojaat kelganidan operator birinchi marta gaplashgunicha (o\'rtacha qiymat). Operator o\'zi yozgan qo\'ng\'iroq va rejada hisoblanmaydi.',
+      reasonsTitle: 'Yo\'qotish sabablari',
+      noReasons: 'Voz kechganlar yo\'q.',
+      operatorsTitle: 'Operatorlar',
+      minutes: '{{count}} daq',
+      hours: '{{count}} soat',
+      hoursMinutes: '{{hours}} soat {{minutes}} daq',
+      cols: {
+        source: 'Qayerdan',
+        total: 'Keldi',
+        contacted: 'Gaplashildi',
+        converted: 'Buyurtma',
+        lost: 'Yo\'qotildi',
+        notOrder: 'Buyurtma emas',
+        open: 'Ochiq',
+        speed: 'Birinchi javob',
+        operator: 'Operator',
+      },
+    },
     empty: "Ma'lumot yo'q",
     fulfillmentFilter: {
       label: 'Rejim',
@@ -2347,7 +2390,7 @@ export const uzLatn = {
       orders: 'Tanlangan muddatda ochilgan buyurtmalar soni.',
       completed: 'Tanlangan muddatda yakunlangan buyurtmalar.',
       avgCheck: 'Yakunlangan buyurtmalar umumiy summasi buyurtmalar soniga bo‘linadi.',
-      newCustomers: 'Tanlangan muddatda yangi qo‘shilgan mijozlar.',
+      newCustomers: 'Tanlangan muddatda birinchi buyurtmasini berganlar (buyurtmasiz murojaatlar sanalmaydi).',
       totalItems: 'Bekor qilinmagan buyurtmalardagi buyumlar soni.',
       expressShare: 'Tezkor buyurtmalarning umumiy ichidagi foizi (bekorlar hisobga olinmaydi).',
       repeatRate:
@@ -6397,6 +6440,7 @@ export const uzLatn = {
     telegram: 'Telegram',
     referral: 'Tanish orqali',
     manual: 'Qo\'lda',
+    phone: 'Telefon orqali',
   },
   dashboard: {
     superAdmin: {
@@ -6905,6 +6949,14 @@ export const uzLatn = {
     description: 'Telefon raqam bo\'yicha mijozni toping yoki yangisini qo\'shing, natijani belgilang',
     newCustomer: 'Yangi mijoz ma\'lumotlari',
     newCustomerHint: 'Bu raqamli mijoz hali yo\'q — mijoz ma\'lumotlarini kiriting',
+    openRequest: {
+      title: 'Bu odamda ochiq murojaat bor: {{source}} · {{date}}',
+      description: 'Natijani shu yerda yozsangiz o\'sha murojaat yopiladi yoki yangilanadi — ikkinchisi ochilmaydi.',
+    },
+    unknownName: {
+      title: 'Ismi hali noma\'lum',
+      hint: 'Bu raqamdan javobsiz qo\'ng\'iroq bo\'lgan. Ismini so\'rab yozing — buyurtma ismsiz ochilmaydi.',
+    },
     sections: {
       phone: 'Mijoz telefoni',
       phoneHint: 'Raqamni kiriting — mijozlaringiz orasidan avtomatik qidiriladi',
@@ -9370,6 +9422,27 @@ export const uzLatn = {
     },
   },
   customers: {
+    requests: {
+      title: 'Murojaatlar',
+      description: 'Har qiziqish: qachon, qayerdan va nima bilan tugadi',
+      empty: 'Murojaat yo\'q',
+      open: 'Ochiq — qo\'ng\'iroq kutmoqda',
+      goToQueue: 'Murojaatlarda ochish',
+    },
+    stageFilter: {
+      all: 'Hammasi',
+      lead: 'Qiziqqanlar',
+      customer: 'Mijozlar',
+      regular: 'Doimiy',
+      lapsed: 'Yo\'qotilgan',
+    },
+    stageBadge: {
+      lead: 'Qiziqqan',
+      customer: 'Mijoz',
+      regular: 'Doimiy',
+      lapsed: 'Yo\'qotilgan',
+    },
+    unknownName: 'Ismi noma\'lum',
     title: 'Mijozlar',
     description: 'Yakuniy mijozlar bazasi va qarzlar',
     searchPlaceholder: 'Ism, telefon yoki manzil...',
@@ -9596,6 +9669,7 @@ export const uzLatn = {
       orders: 'Buyurtmalar',
       payments: 'To\'lovlar',
       calls: 'Qo\'ng\'iroqlar',
+      requests: 'Murojaatlar',
     },
     orders: {
       empty: 'Bu mijoz uchun buyurtmalar yo\'q',
@@ -11506,6 +11580,11 @@ export const uzLatn = {
             hint: 'Yetkazilgandan keyingi kunga shu soatga rejalashtiriladi.',
             unit: '',
           },
+          lead_response_minutes: {
+            label: 'Murojaat javobsiz qolsa',
+            hint: 'Yangi murojaat shuncha daqiqa javobsiz qolsa, rahbar va menejerga xabar boradi (operatorlar ish vaqtida). 0 — o\'chiq.',
+            unit: 'daqiqa',
+          },
           loss_investigation_days: {
             label: 'Yo‘qotish tergovi',
             hint: 'Qaror shuncha kun ichida kutiladi. 0 — muddat va eslatma yo‘q.',
@@ -12974,6 +13053,11 @@ export const uzLatn = {
         who: 'Qayta qo\'ng\'iroqni belgilagan operator',
         when: '«Murojaatlar» da belgilangan vaqt kelganda',
       },
+      order_request_slow: {
+        text: 'Murojaatga belgilangan vaqtdan ko\'p javob berilmadi',
+        who: 'Rahbar va menejer',
+        when: '«Murojaat javobsiz qolsa» sozlamasi yoqilgan va operatorlar ish vaqtida yangi murojaat shuncha daqiqa javobsiz qolganda',
+      },
       missed_call_request: {
         text: 'Korxona raqamiga qo\'ng\'iroq javobsiz qoldi — qayta qo\'ng\'iroq qiling',
         who: 'Operatorlar (operator bo\'lmasa — rahbar va menejer)',
@@ -13551,6 +13635,7 @@ export const uzLatn = {
     bot_order_request: { title: 'Botdan buyurtma so\'rovi', body: 'Mijoz: {{customer}} · Tel: {{phone}} · Xizmatlar: {{services}} · Qulay vaqt: {{botWhen}} · Qo\'ng\'iroq qilib buyurtma oching' },
     bot_order_request_new: { title: 'Botdan yangi mijoz buyurtma so\'radi', body: 'Mijoz: {{customer}} · Tel: {{phone}} · Xizmatlar: {{services}} · Qulay vaqt: {{botWhen}} · Qo\'ng\'iroq qilib buyurtma oching' },
     order_request_callback: { title: 'Murojaat: qayta qo\'ng\'iroq vaqti keldi', body: 'Mijoz: {{customer}} · Tel: {{phone}}' },
+    order_request_slow: { title: '{{count}} ta murojaatga {{minutes}} daqiqadan beri javob berilmadi', body: 'Kimlar: {{names}} · Murojaatlarda ko\'ring' },
     missed_call_request: { title: 'Javobsiz qo\'ng\'iroq — qayta qo\'ng\'iroq qiling', body: 'Mijoz: {{customer}} · Tel: {{phone}}' },
     missed_call_request_new: { title: 'Notanish raqamdan javobsiz qo\'ng\'iroq', body: 'Tel: {{phone}} · Qayta qo\'ng\'iroq qiling' },
     customer_rating_low: { title: 'Mijoz past baho qo\'ydi — № {{n}}', body: 'Baho: {{rating}}/5 · Mijoz: {{customer}} · Tel: {{phone}} · Izoh: {{comment}}' },

@@ -1,3 +1,4 @@
+import { orderRequestKeys } from '@/modules/order-requests/hooks/useOrderRequests';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
@@ -81,6 +82,8 @@ export function useHandleOperatorCall() {
       queryClient.invalidateQueries({ queryKey: queryKeys.followUps.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.customers.all });
+      // Har natija murojaat bo'lib yoziladi («Murojaatlar» soni o'zgaradi).
+      queryClient.invalidateQueries({ queryKey: orderRequestKeys.all });
       if (result.customerId) {
         queryClient.invalidateQueries({
           queryKey: queryKeys.followUps.customerLogs(result.customerId),

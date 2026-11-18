@@ -61,6 +61,10 @@ import { LedgerService } from '../ledger/ledger.service';
 import { FinancialAuditService } from '../../common/services/financial-audit.service';
 import { EncashmentDto } from './dto/encashment.dto';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
+import {
+  FIRST_ORDER_SQL,
+  hasOrderSql,
+} from '../../common/utils/customer-stage.util';
 
 /** Biznes vaqt mintaqasi (UTC+5) bo'yicha kunlik guruhlash uchun SQL ifodasi. */
 const BUSINESS_DAY = "to_char(%COL% + interval '5 hours', 'YYYY-MM-DD')";
@@ -278,6 +282,29 @@ export class ReportsService {
     if (!Number.isFinite(current) || !Number.isFinite(previous)) return null;
     if (previous === 0) return current === 0 ? 0 : 100;
     return ((current - previous) / previous) * 100;
+  }
+
+  /**
+   * Yangi mijozlar — BIRINCHI buyurtmasi davrda bo'lgan odamlar
+   * («Tahlil» bilan bitta qoida, `customer-stage.util`). Bazaga yozilgan
+   * sana emas: qo'ng'iroq qilib buyurtma bermagan odam ham saqlanadi.
+   */
+  private async countNewCustomers(companyId: string, r: DateRange) {
+    const rows: { n: string }[] = await this.customerRepo.query(
+      `SELECT COUNT(*) AS n FROM (${FIRST_ORDER_SQL}) f
+        WHERE f.first_at BETWEEN $2 AND $3`,
+      [companyId, r.from, r.to],
+    );
+    return Number(rows[0]?.n ?? 0) || 0;
+  }
+
+  /** Mijozlar soni — kamida bitta buyurtma bergan odamlar (qiziqqanlar emas). */
+  private async countCustomersWithOrders(companyId: string) {
+    return this.customerRepo
+      .createQueryBuilder('c')
+      .where('c.company_id = :companyId', { companyId })
+      .andWhere(hasOrderSql('c'))
+      .getCount();
   }
 
   private async sumPayments(
@@ -512,7 +539,7 @@ export class ReportsService {
             status: OrderLifecycleStatus.COMPLETED,
           },
         }),
-        this.customerRepo.count({ where: { companyId } }),
+        this.countCustomersWithOrders(companyId),
         this.paymentRepo
           .createQueryBuilder('p')
           .select('COALESCE(SUM(CAST(p.amount AS DECIMAL)), 0)', 'total')
@@ -592,9 +619,7 @@ export class ReportsService {
             completedAt: Between(today.from, today.to),
           },
         }),
-        this.customerRepo.count({
-          where: { companyId, createdAt: Between(today.from, today.to) },
-        }),
+        this.countNewCustomers(companyId, today),
         this.revenueBetween(companyId, today),
       ]);
 
@@ -1141,9 +1166,7 @@ export class ReportsService {
         .getCount();
     };
     const countCustomers = (r: DateRange) =>
-      this.customerRepo.count({
-        where: { companyId, createdAt: Between(r.from, r.to) },
-      });
+      this.countNewCustomers(companyId, r);
 
     const completedStats = (r: DateRange) => {
       return this.orderRepo
@@ -4023,6 +4046,105 @@ export class ReportsService {
     };
   }
 
+  /**
+   * Murojaatlar voronkasi — davrda KELGAN murojaatlar manba bo'yicha: nechta
+   * keldi, nechtasi bilan gaplashildi, nechtasi buyurtma bo'ldi, nechtasi
+   * yo'qotildi (voz kechdi / bog'lanib bo'lmadi) va sababi; birinchi javob
+   * tezligi (mediana, daqiqa). «Soxta» sanalmaydi.
+   *
+   * - Operator o'zi yozgan qo'ng'iroq (`call`) va reja (`outreach`) javob
+   *   tezligiga KIRMAYDI: ularda bog'lanish = yozilgan payt (0 daqiqa) va
+   *   mediana yolg'on pasayardi.
+   * - Yangi va qaytgan odam ALOHIDA: doimiy mijozning murojaati deyarli
+   *   doim buyurtma bo'ladi va konversiyani 100% ga tortardi.
+   */
+  async getLeadFunnel(query: ReportsQueryDto) {
+    const companyId = this.tenantService.requireCompanyId();
+    const { range } = this.resolveAnalyticsRange(query, DateRangePeriod.LAST30);
+    const params = [companyId, range.from, range.to];
+    const scope = `r.company_id = $1 AND r.created_at BETWEEN $2 AND $3
+        AND r.status <> 'fake'`;
+    const returning = `EXISTS (SELECT 1 FROM orders po
+          WHERE po.customer_id = r.customer_id AND po.company_id = r.company_id
+            AND po.status <> 'cancelled' AND po.created_at < r.created_at
+            AND (r.order_id IS NULL OR po.id <> r.order_id))`;
+    const q = (sql: string) => this.customerRepo.query(sql, params);
+    const [bySource, reasons, operators, split] = await Promise.all([
+      q(`SELECT r.source,
+                COUNT(*) AS total,
+                COUNT(*) FILTER (WHERE r.first_contact_at IS NOT NULL) AS contacted,
+                COUNT(*) FILTER (WHERE r.status = 'converted') AS converted,
+                COUNT(*) FILTER (WHERE r.status IN ('declined', 'unreachable')) AS lost,
+                COUNT(*) FILTER (WHERE r.status = 'not_order') AS not_order,
+                COUNT(*) FILTER (WHERE r.status = 'pending') AS open,
+                percentile_cont(0.5) WITHIN GROUP (
+                  ORDER BY EXTRACT(EPOCH FROM (r.first_contact_at - r.created_at::timestamptz)) / 60
+                ) FILTER (WHERE r.first_contact_at IS NOT NULL
+                            AND r.source NOT IN ('call', 'outreach')) AS median_min
+           FROM customer_order_requests r
+          WHERE ${scope}
+          GROUP BY r.source`),
+      q(`SELECT r.decline_reason AS reason, COUNT(*) AS n
+           FROM customer_order_requests r
+          WHERE ${scope} AND r.status = 'declined' AND r.decline_reason IS NOT NULL
+          GROUP BY r.decline_reason
+          ORDER BY n DESC`),
+      q(`SELECT u.id, u.full_name AS name,
+                COUNT(*) AS contacted,
+                COUNT(*) FILTER (WHERE r.status = 'converted') AS converted,
+                percentile_cont(0.5) WITHIN GROUP (
+                  ORDER BY EXTRACT(EPOCH FROM (r.first_contact_at - r.created_at::timestamptz)) / 60
+                ) FILTER (WHERE r.source NOT IN ('call', 'outreach')) AS median_min
+           FROM customer_order_requests r
+           JOIN users u ON u.id = r.first_contact_by_id
+          WHERE ${scope}
+          GROUP BY u.id, u.full_name
+          ORDER BY contacted DESC
+          LIMIT 20`),
+      q(`SELECT ${returning} AS returning,
+                COUNT(*) AS total,
+                COUNT(*) FILTER (WHERE r.status = 'converted') AS converted
+           FROM customer_order_requests r
+          WHERE ${scope} AND r.source <> 'outreach'
+          GROUP BY 1`),
+    ]);
+    const n = (v: unknown) => Number(v ?? 0) || 0;
+    const min = (v: unknown) =>
+      v == null ? null : Math.round(Number(v) * 10) / 10;
+    const part = (ret: boolean) => {
+      const row = (split as { returning: boolean; total: string; converted: string }[])
+        .find((r) => r.returning === ret);
+      return { total: n(row?.total), converted: n(row?.converted) };
+    };
+    return {
+      from: range.from,
+      to: range.to,
+      sources: (bySource as Record<string, unknown>[]).map((r) => ({
+        source: String(r.source),
+        total: n(r.total),
+        contacted: n(r.contacted),
+        converted: n(r.converted),
+        lost: n(r.lost),
+        notOrder: n(r.not_order),
+        open: n(r.open),
+        medianFirstContactMin: min(r.median_min),
+      })),
+      declineReasons: (reasons as { reason: string; n: string }[]).map((r) => ({
+        reason: r.reason,
+        count: n(r.n),
+      })),
+      operators: (operators as Record<string, unknown>[]).map((r) => ({
+        id: String(r.id),
+        name: String(r.name ?? ''),
+        contacted: n(r.contacted),
+        converted: n(r.converted),
+        medianFirstContactMin: min(r.median_min),
+      })),
+      newPeople: part(false),
+      returningPeople: part(true),
+    };
+  }
+
   /** Mijozlar va sifat: akvizitsiya, segment/manba, top mijoz, qarz aging, qoniqish. */
   async getCustomersReport(query: ReportsQueryDto) {
     const companyId = this.tenantService.requireCompanyId();
@@ -4042,15 +4164,15 @@ export class ReportsService {
       salesConvRow,
       topDebtorRows,
     ] = await Promise.all([
-      this.customerRepo.count({
-        where: { companyId, createdAt: Between(range.from, range.to) },
-      }),
-      this.customerRepo.count({ where: { companyId } }),
+      this.countNewCustomers(companyId, range),
+      this.countCustomersWithOrders(companyId),
       this.customerRepo
         .createQueryBuilder('c')
         .select('c.segment', 'segment')
         .addSelect('COUNT(*)', 'count')
         .where('c.company_id = :companyId', { companyId })
+        // Faqat MIJOZLAR (buyurtma bergan) — jami bilan bir qoida.
+        .andWhere(hasOrderSql('c'))
         .groupBy('c.segment')
         .getRawMany<{ segment: string; count: string }>(),
       this.customerRepo
@@ -4058,6 +4180,8 @@ export class ReportsService {
         .select('c.source', 'source')
         .addSelect('COUNT(*)', 'count')
         .where('c.company_id = :companyId', { companyId })
+        // Faqat MIJOZLAR (buyurtma bergan) — jami bilan bir qoida.
+        .andWhere(hasOrderSql('c'))
         .groupBy('c.source')
         .getRawMany<{ source: string; count: string }>(),
       // Top mijozlar (davrdagi buyurtma summasi bo'yicha).

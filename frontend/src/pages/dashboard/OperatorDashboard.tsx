@@ -15,7 +15,8 @@ import { useAuthStore } from '@/stores/auth-store';
 import { InsightsSummaryCard } from '@/components/insights/InsightsSummaryCard';
 import { useDashboardStats } from '@/modules/reports';
 import { useOperatorReadyCounts, useWarehouseCounts } from '@/modules/orders';
-import { useFollowUpCounts, useQualityStats } from '@/modules/follow-ups';
+import { useQualityStats } from '@/modules/follow-ups';
+import { useOrderRequestCounts } from '@/modules/order-requests';
 import { useTranslation } from '@/i18n';
 import {
   DashboardHero,
@@ -35,10 +36,11 @@ export function OperatorDashboard() {
   const stats = useDashboardStats(true).data;
   const ready = useOperatorReadyCounts().data;
   const warehouse = useWarehouseCounts().data;
-  const followUps = useFollowUpCounts().data;
+  const { data: requestCounts } = useOrderRequestCounts();
   const qualityStats = useQualityStats().data;
 
-  const callbacksDue = (followUps?.overdue ?? 0) + (followUps?.today ?? 0);
+  // Qayta qo'ng'iroqlar endi murojaatlarda (vaqti kelgan + yangi).
+  const callbacksDue = requestCounts?.due ?? 0;
   const qualityCallsDue =
     (qualityStats?.queue.overdue ?? 0) + (qualityStats?.queue.today ?? 0);
 
@@ -57,7 +59,7 @@ export function OperatorDashboard() {
             ? { to: '/orders/new', label: t('dashboard.actions.newOrder'), icon: Phone }
             : undefined
         }
-        secondaryCta={{ to: '/follow-ups/scheduled', label: t('nav.callsScheduled'), icon: PhoneCall }}
+        secondaryCta={{ to: '/order-requests', label: t('nav.orderRequests'), icon: PhoneCall }}
         aside={
           <div className="rounded-xl bg-white/10 px-6 py-4 text-center ring-1 ring-white/20">
             <p className="text-4xl font-bold tabular-nums">{stats?.todayOrders ?? 0}</p>
@@ -137,7 +139,7 @@ export function OperatorDashboard() {
             label={t('dashboard.attention.callbacksDue')}
             count={callbacksDue}
             hint={t('dashboard.attentionHints.callbacksDue')}
-            to="/follow-ups/scheduled"
+            to="/order-requests"
             tone="amber"
             emptyLabel={t('dashboard.attention.noCallbacks')}
           />

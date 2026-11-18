@@ -1,7 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { DataSource, type EntityManager } from 'typeorm';
-import { NotificationCategory, UserRole } from '../../common/enums';
+import {
+  CustomerSource,
+  NotificationCategory,
+  UserRole,
+} from '../../common/enums';
 import { Customer } from '../../entities/customer.entity';
 import { CustomerOrderRequest } from '../../entities/customer-order-request.entity';
 import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
@@ -27,9 +31,15 @@ type Created = {
   companyId: string;
   requestId: string;
   customerId: string | null;
+  /** Ismi ma'lum bo'lsa (bazada oldindan bor odam). */
   customerName: string | null;
   phone: string;
 };
+
+type FoundCustomer = Pick<
+  Customer,
+  'id' | 'fullName' | 'phoneNumber' | 'nameUnknown'
+>;
 
 /**
  * Javobsiz kiruvchi qo'ng'iroq → so'rovlar navbati.
@@ -48,10 +58,12 @@ type Created = {
  *   (`missed_calls` + 1), yangi xabar yo'q; aks holda yangi so'rov
  *   (`source = 'missed_call'`) va operatorlarga xabar.
  *
- * Notanish raqam MIJOZ QILIB YOZILMAYDI — odam faqat «Kelishildi» da
- * (buyurtma ochilganda) mijoz bo'ladi, aks holda mijozlar bazasi xato
- * raqam va spam bilan to'lardi. Qo'ng'iroq `order_request_id` bilan
- * ATOMAR egallanadi — qayta urinishda ikki marta sanalmaydi.
+ * Notanish raqam ODAM sifatida SAQLANADI (2026-11-19, rahbar qarori:
+ * qiziqqan odam yo'qolmasin): ismi noma'lum (`name_unknown`, ism o'rnida
+ * raqam), manbasi `phone`, bosqichi buyurtmasiz — «Qiziqqan». So'rov
+ * `new_customer = true` bilan — «Soxta» natijasi uni o'chiradi (spam bazada
+ * qolmasin). Qo'ng'iroq `order_request_id` bilan ATOMAR egallanadi — qayta
+ * urinishda ikki marta sanalmaydi.
  */
 @Injectable()
 export class MissedCallRequestsService {
@@ -180,7 +192,7 @@ export class MissedCallRequestsService {
       );
       if (!still.length) return null;
 
-      const customer = await this.findCustomer(
+      let customer = await this.findCustomer(
         manager,
         call.company_id,
         call.customer_id,
@@ -206,20 +218,29 @@ export class MissedCallRequestsService {
           [open.id, call.ended_at],
         );
       } else {
-        const phone =
-          customer?.phoneNumber ??
-          normalizeUzPhone(call.caller_number) ??
-          call.caller_number;
+        const canonical = normalizeUzPhone(call.caller_number);
+        let isNew = false;
+        if (!customer && canonical) {
+          customer = await this.createUnknownPerson(
+            manager,
+            call.company_id,
+            canonical,
+          );
+          isNew = true;
+        }
+        const phone = customer?.phoneNumber ?? canonical ?? call.caller_number;
+        const knownName =
+          customer && !customer.nameUnknown ? customer.fullName : null;
         const row = await manager.save(
           manager.create(CustomerOrderRequest, {
             companyId: call.company_id,
             customerId: customer?.id ?? null,
-            customerName: customer?.fullName ?? null,
+            customerName: knownName,
             customerPhone: phone,
             chatId: null,
             source: 'missed_call',
             status: 'pending',
-            newCustomer: false,
+            newCustomer: isNew,
             services: [],
             preferredWhen: 'agree',
             missedCalls: 1,
@@ -233,7 +254,7 @@ export class MissedCallRequestsService {
           companyId: call.company_id,
           requestId: row.id,
           customerId: customer?.id ?? null,
-          customerName: customer?.fullName ?? null,
+          customerName: knownName,
           phone,
         };
       }
@@ -246,17 +267,49 @@ export class MissedCallRequestsService {
     });
   }
 
+  /**
+   * Notanish raqam — ismsiz odam. Cron'da tenant konteksti yo'q, shuning
+   * uchun `CustomersService.create` emas, shu tranzaksiyaning o'zida
+   * (raqam qulfi ostida — ikki qo'ng'iroq ikki odam yaratmaydi).
+   */
+  private async createUnknownPerson(
+    manager: EntityManager,
+    companyId: string,
+    phone: string,
+  ): Promise<FoundCustomer> {
+    const saved = await manager.save(
+      manager.create(Customer, {
+        companyId,
+        fullName: phone,
+        nameUnknown: true,
+        phoneNumber: phone,
+        source: CustomerSource.PHONE,
+        sourceNote: null,
+      }),
+    );
+    return {
+      id: saved.id,
+      fullName: saved.fullName,
+      phoneNumber: saved.phoneNumber,
+      nameUnknown: true,
+    };
+  }
+
   private async findCustomer(
     manager: EntityManager,
     companyId: string,
     customerId: string | null,
     key: string,
-  ): Promise<Pick<Customer, 'id' | 'fullName' | 'phoneNumber'> | null> {
+  ): Promise<FoundCustomer | null> {
     // Qo'ng'iroq paytida topilmagan mijoz keyin yaratilgan bo'lishi mumkin —
     // raqam bo'yicha qayta izlanadi.
-    const rows: { id: string; full_name: string; phone_number: string }[] =
-      await manager.query(
-        `SELECT id, full_name, phone_number FROM customers
+    const rows: {
+      id: string;
+      full_name: string;
+      phone_number: string;
+      name_unknown: boolean;
+    }[] = await manager.query(
+      `SELECT id, full_name, phone_number, name_unknown FROM customers
           WHERE company_id = $1
             AND (id = $2
               OR RIGHT(regexp_replace(phone_number, '\\D', '', 'g'), 9) = $3
@@ -264,11 +317,16 @@ export class MissedCallRequestsService {
                   AND RIGHT(regexp_replace(phone_number2, '\\D', '', 'g'), 9) = $3))
           ORDER BY (id = $2) DESC NULLS LAST
           LIMIT 1`,
-        [companyId, customerId, key],
-      );
+      [companyId, customerId, key],
+    );
     const r = rows[0];
     return r
-      ? { id: r.id, fullName: r.full_name, phoneNumber: r.phone_number }
+      ? {
+          id: r.id,
+          fullName: r.full_name,
+          phoneNumber: r.phone_number,
+          nameUnknown: r.name_unknown,
+        }
       : null;
   }
 
@@ -318,7 +376,7 @@ export class MissedCallRequestsService {
       data: {
         requestId: c.requestId,
         url: '/order-requests',
-        msg: c.customerId ? 'missed_call_request' : 'missed_call_request_new',
+        msg: c.customerName ? 'missed_call_request' : 'missed_call_request_new',
         phone: c.phone,
         ...(c.customerId ? { customerId: c.customerId } : {}),
         ...(c.customerName ? { customerName: c.customerName } : {}),

@@ -26,6 +26,8 @@ export function OrderRequestReference({ request, notes, onAddToNotes }: Props) {
   const comment = request.comment?.trim() ?? '';
   const added = !!comment && notes.includes(comment);
   const fromCall = request.source === 'missed_call';
+  // Operator yozgan qo'ng'iroq / reja: mijoz vaqt tanlamagan — vaqt qatori yo'q.
+  const operatorCall = request.source === 'call' || request.source === 'outreach';
 
   return (
     <InfoCallout
@@ -36,6 +38,10 @@ export function OrderRequestReference({ request, notes, onAddToNotes }: Props) {
           ? t('orderRequests.call.referenceTitle', {
               date: formatDateTime(request.createdAt),
             })
+          : operatorCall
+            ? t('orderRequests.sourceCall.referenceTitle', {
+                date: formatDateTime(request.createdAt),
+              })
           : t('orderRequests.reference.title', {
               date: formatDateTime(request.createdAt),
             })
@@ -66,7 +72,7 @@ export function OrderRequestReference({ request, notes, onAddToNotes }: Props) {
                   })}
             </dd>
           </>
-        ) : (
+        ) : operatorCall ? null : (
           <>
             <dt>{t(`orderRequests.whenLabel.${mode}`)}</dt>
             <dd className="font-medium text-foreground">

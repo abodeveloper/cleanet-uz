@@ -24,6 +24,8 @@ export const operatorCallSchema = z
   .object({
     lookupPhone: phoneSchema,
     customerId: z.string(),
+    /** Topilgan odamning ismi noma'lum (javobsiz qo'ng'iroqdan saqlangan). */
+    customerNameUnknown: z.boolean(),
     fullName: z.string(),
     phoneNumber2: optionalPhoneSchema,
     address: z.string(),
@@ -79,6 +81,20 @@ export const operatorCallSchema = z
         code: 'custom',
         message: "Olib kelish vaqti to'liq kiritilmagan",
         path: ['pickupWindow'],
+      });
+    }
+
+    // Ismsiz odamga buyurtma ochilmaydi — ism yorliq va chekka chiqadi.
+    if (
+      isExisting &&
+      data.customerNameUnknown &&
+      data.outcome === 'order' &&
+      !data.fullName.trim()
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Mijozning ismini kiriting',
+        path: ['fullName'],
       });
     }
 
@@ -158,6 +174,7 @@ export type OperatorCallFormData = z.infer<typeof operatorCallSchema>;
 export const DEFAULT_OPERATOR_CALL_VALUES: OperatorCallFormData = {
   lookupPhone: '',
   customerId: '',
+  customerNameUnknown: false,
   fullName: '',
   phoneNumber2: '',
   address: '',

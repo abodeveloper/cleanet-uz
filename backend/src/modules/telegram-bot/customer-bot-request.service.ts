@@ -1,4 +1,5 @@
 import { Company } from '../../entities/company.entity';
+import { adoptTelegramName } from './customer-name';
 import {
   customerSchedule,
   feasibleWhen,
@@ -329,6 +330,7 @@ export class CustomerBotRequestService {
 
     if (existing) {
       linkChat(existing);
+      adoptTelegramName(existing, input.fullName);
       return { customer: await manager.save(existing), isNew: false };
     }
 

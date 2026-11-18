@@ -7,9 +7,12 @@ import {
   MaxLength,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination.dto';
+import { FOLLOW_UP_DEFER_REASONS } from '../../../common/enums';
 import {
   ORDER_REQUEST_DECLINE_REASONS,
+  ORDER_REQUEST_SOURCES,
   type OrderRequestDeclineReason,
+  type OrderRequestSource,
 } from '../../../entities/customer-order-request.entity';
 
 export class OrderRequestsQueryDto extends PaginationQueryDto {
@@ -18,6 +21,12 @@ export class OrderRequestsQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsIn(['open', 'closed'])
   view?: 'open' | 'closed';
+
+  /** Manba bo'yicha (`ORDER_REQUEST_SOURCES`); bo'sh — hammasi. */
+  @ApiPropertyOptional({ enum: ORDER_REQUEST_SOURCES })
+  @IsOptional()
+  @IsIn([...ORDER_REQUEST_SOURCES])
+  source?: OrderRequestSource;
 }
 
 /**
@@ -36,6 +45,14 @@ export class OrderRequestOutcomeDto {
   @IsDateString()
   callbackAt?: string;
 
+  @ApiPropertyOptional({
+    enum: FOLLOW_UP_DEFER_REASONS,
+    description: '«Keyinroq» sababi (callback)',
+  })
+  @IsOptional()
+  @IsIn([...FOLLOW_UP_DEFER_REASONS])
+  deferReason?: string;
+
   @ApiPropertyOptional({ enum: ORDER_REQUEST_DECLINE_REASONS })
   @IsOptional()
   @IsIn([...ORDER_REQUEST_DECLINE_REASONS])
@@ -46,4 +63,14 @@ export class OrderRequestOutcomeDto {
   @IsString()
   @MaxLength(500)
   note?: string;
+
+  /**
+   * Ismi noma'lum odam — operator gaplashib bildi. Faqat `name_unknown`
+   * belgili odamga yoziladi (tanish mijoz bu yerdan qayta nomlanmaydi).
+   */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  customerName?: string;
 }

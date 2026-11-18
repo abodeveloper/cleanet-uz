@@ -1065,7 +1065,7 @@ export const ru: TranslationSchema = {
   },
   orderRequests: {
     title: 'Обращения',
-    subtitle: 'Заявки из бота и пропущенные звонки на номер компании. Позвоните и запишите результат.',
+    subtitle: 'Все, кто проявил интерес: заявки из бота, пропущенные звонки, звонки оператора и перезвоны. Позвоните и запишите результат.',
     views: {
       open: 'Открытые',
       closed: 'Обработанные',
@@ -1111,10 +1111,25 @@ export const ru: TranslationSchema = {
     },
     outsideArea: 'Вне зоны обслуживания · {{km}} км от цеха',
     openMap: 'Открыть на карте',
+    sources: {
+      all: 'Все',
+      telegram: 'Из бота',
+      missed_call: 'Пропущенный звонок',
+      call: 'Звонок оператора',
+      outreach: 'План',
+    },
+    sourceCall: {
+      label: 'Откуда',
+      call: 'Звонок оператора',
+      outreach: 'Запланированный звонок',
+      reason: 'Почему позже',
+      referenceTitle: 'Звонок · {{date}}',
+      fromOutreach: 'Открыт по запланированному звонку',
+    },
     call: {
       source: 'Пропущенный звонок',
       unknownName: 'Незнакомый номер',
-      notInBase: 'Нет в базе',
+      notInBase: 'Новый номер',
       once: 'Звонил в {{time}}, не ответили',
       many: 'Звонил {{count}} раз(а), не ответили · последний в {{time}}',
       alsoCalled: 'Также звонил {{count}} раз(а), не ответили · последний в {{time}}',
@@ -1148,6 +1163,9 @@ export const ru: TranslationSchema = {
       unblock: 'Снять блокировку',
     },
     outcome: {
+      deferReasonLabel: 'Причина перезвона',
+      nameLabel: 'Имя клиента (необязательно)',
+      namePlaceholder: 'Если узнали в разговоре — запишите',
       title: 'Результат звонка',
       agreed: {
         title: 'Договорились',
@@ -2250,6 +2268,31 @@ export const ru: TranslationSchema = {
     },
   },
   reports: {
+    leadFunnel: {
+      title: 'Воронка обращений',
+      empty: 'В этом периоде обращений не было.',
+      verdict: 'За период пришло {{total}} обращений, {{converted}} стали заказом ({{rate}}%).',
+      topReason: 'Главная причина отказа — {{reason}} ({{count}}).',
+      newVsReturning: 'Новые люди: {{newTotal}}, заказ {{newRate}}% · Уже заказывавшие: {{retTotal}}, заказ {{retRate}}%.',
+      speedHint: 'Первый ответ — от прихода обращения до первого разговора оператора (медиана). Звонки, записанные оператором, и план не учитываются.',
+      reasonsTitle: 'Причины потерь',
+      noReasons: 'Отказов нет.',
+      operatorsTitle: 'Операторы',
+      minutes: '{{count}} мин',
+      hours: '{{count}} ч',
+      hoursMinutes: '{{hours}} ч {{minutes}} мин',
+      cols: {
+        source: 'Откуда',
+        total: 'Пришло',
+        contacted: 'Поговорили',
+        converted: 'Заказ',
+        lost: 'Потеряно',
+        notOrder: 'Не заказ',
+        open: 'Открыто',
+        speed: 'Первый ответ',
+        operator: 'Оператор',
+      },
+    },
     empty: 'Нет данных',
     fulfillmentFilter: {
       label: 'Режим',
@@ -2347,7 +2390,7 @@ export const ru: TranslationSchema = {
       orders: 'Заказы, созданные в выбранном периоде.',
       completed: 'Заказы, перешедшие в COMPLETED за период.',
       avgCheck: 'Сумма завершённых заказов ÷ их число.',
-      newCustomers: 'Клиенты, зарегистрированные в периоде.',
+      newCustomers: 'Те, кто сделал первый заказ в этом периоде (обращения без заказа не считаются).',
       totalItems: 'Изделия в неотменённых заказах.',
       expressShare: 'Доля express-заказов (отмены исключены).',
       repeatRate: 'Доля заказов повторных клиентов (отмены исключены).',
@@ -6377,6 +6420,7 @@ export const ru: TranslationSchema = {
     telegram: 'Telegram',
     referral: 'По рекомендации',
     manual: 'Вручную',
+    phone: 'Звонок',
   },
   dashboard: {
     superAdmin: {
@@ -6871,6 +6915,14 @@ export const ru: TranslationSchema = {
     description: 'Найдите клиента по телефону или добавьте нового, укажите результат',
     newCustomer: 'Данные нового клиента',
     newCustomerHint: 'Клиента с этим номером ещё нет — заполните данные клиента',
+    openRequest: {
+      title: 'У этого человека есть открытое обращение: {{source}} · {{date}}',
+      description: 'Если записать результат здесь, это обращение закроется или обновится — второе не откроется.',
+    },
+    unknownName: {
+      title: 'Имя пока неизвестно',
+      hint: 'С этого номера был пропущенный звонок. Спросите имя и запишите — заказ без имени не откроется.',
+    },
     sections: {
       phone: 'Телефон клиента',
       phoneHint: 'Введите номер — ищем среди ваших клиентов',
@@ -9312,6 +9364,27 @@ export const ru: TranslationSchema = {
     },
   },
   customers: {
+    requests: {
+      title: 'Обращения',
+      description: 'Каждый интерес: когда, откуда и чем закончился',
+      empty: 'Обращений нет',
+      open: 'Открыто — ждёт звонка',
+      goToQueue: 'Открыть в обращениях',
+    },
+    stageFilter: {
+      all: 'Все',
+      lead: 'Интересовались',
+      customer: 'Клиенты',
+      regular: 'Постоянные',
+      lapsed: 'Ушедшие',
+    },
+    stageBadge: {
+      lead: 'Интересовался',
+      customer: 'Клиент',
+      regular: 'Постоянный',
+      lapsed: 'Ушёл',
+    },
+    unknownName: 'Имя неизвестно',
     title: 'Клиенты',
     description: 'База клиентов и задолженности',
     searchPlaceholder: 'Имя, телефон или адрес...',
@@ -9537,6 +9610,7 @@ export const ru: TranslationSchema = {
       orders: 'Заказы',
       payments: 'Платежи',
       calls: 'Звонки',
+      requests: 'Обращения',
     },
     orders: {
       empty: 'У этого клиента нет заказов',
@@ -11444,6 +11518,11 @@ export const ru: TranslationSchema = {
             hint: 'Планируется на этот час на следующий день после доставки.',
             unit: '',
           },
+          lead_response_minutes: {
+            label: 'Обращение без ответа',
+            hint: 'Если новое обращение столько минут остаётся без ответа — уведомление руководителю и менеджеру (в рабочее время операторов). 0 — выключено.',
+            unit: 'мин',
+          },
           loss_investigation_days: {
             label: 'Расследование потери',
             hint: 'Решение ожидается за столько дней. 0 — без срока и напоминания.',
@@ -12910,6 +12989,11 @@ export const ru: TranslationSchema = {
         who: 'Оператор, назначивший повторный звонок',
         when: 'Когда наступает время, указанное в «Обращения»',
       },
+      order_request_slow: {
+        text: 'На обращение не ответили дольше заданного времени',
+        who: 'Руководитель и менеджер',
+        when: 'Когда включена настройка «Обращение без ответа» и новое обращение в рабочее время операторов столько минут без ответа',
+      },
       missed_call_request: {
         text: 'Звонок на номер компании остался без ответа — перезвоните',
         who: 'Операторы (если операторов нет — руководитель и менеджер)',
@@ -13487,6 +13571,7 @@ export const ru: TranslationSchema = {
     bot_order_request: { title: 'Заявка на заказ из бота', body: 'Клиент: {{customer}} · Тел: {{phone}} · Услуги: {{services}} · Удобное время: {{botWhen}} · Позвоните и оформите заказ' },
     bot_order_request_new: { title: 'Новый клиент оставил заявку в боте', body: 'Клиент: {{customer}} · Тел: {{phone}} · Услуги: {{services}} · Удобное время: {{botWhen}} · Позвоните и оформите заказ' },
     order_request_callback: { title: 'Обращение: пора перезвонить', body: 'Клиент: {{customer}} · Тел: {{phone}}' },
+    order_request_slow: { title: '{{count}} обращ. без ответа уже {{minutes}} мин', body: 'Кто: {{names}} · Смотрите в обращениях' },
     missed_call_request: { title: 'Пропущенный звонок — перезвоните', body: 'Клиент: {{customer}} · Тел: {{phone}}' },
     missed_call_request_new: { title: 'Пропущенный звонок с незнакомого номера', body: 'Тел: {{phone}} · Перезвоните' },
     customer_rating_low: { title: 'Клиент поставил низкую оценку — № {{n}}', body: 'Оценка: {{rating}}/5 · Клиент: {{customer}} · Тел: {{phone}} · Комментарий: {{comment}}' },

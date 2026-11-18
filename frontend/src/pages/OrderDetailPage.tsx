@@ -1044,7 +1044,10 @@ export function OrderDetailPage() {
                 <Calendar className="size-3.5 shrink-0" aria-hidden />
                 {formatDateTime(order.createdAt)}
               </span>
-              {order.fromOrderRequest ? (
+              {/* Operator formasidan ochilgan buyurtma ham murojaatga yoziladi
+                  (`call`) — bu odatiy yo'l, belgi kerak emas. */}
+              {order.fromOrderRequest &&
+              order.fromOrderRequest.source !== "call" ? (
                 // Qayerdan kelgani — yaratilgan vaqt yonida. So'rov matni
                 // izohga yozilmaydi, shuning uchun manba shu belgida.
                 <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
@@ -1055,7 +1058,9 @@ export function OrderDetailPage() {
                   )}
                   {order.fromOrderRequest.source === "missed_call"
                     ? t("orderRequests.call.fromRequest")
-                    : t("orderRequests.fromRequest")}
+                    : order.fromOrderRequest.source === "outreach"
+                      ? t("orderRequests.sourceCall.fromOutreach")
+                      : t("orderRequests.fromRequest")}
                 </span>
               ) : null}
               {order.customer?.fullName ? (

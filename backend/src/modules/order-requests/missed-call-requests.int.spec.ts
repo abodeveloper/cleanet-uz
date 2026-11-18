@@ -155,19 +155,29 @@ beforeEach(async () => {
 });
 
 describe("javobsiz qo'ng'iroq → murojaat", () => {
-  it('notanish raqam: murojaat ochiladi, mijoz bazaga YOZILMAYDI, xabar bir marta', async () => {
+  it('notanish raqam: murojaat ochiladi, odam ismsiz «Qiziqqan» bo‘lib saqlanadi, xabar bir marta', async () => {
     const c = await call({ caller: '998901112233', endedMinutesAgo: 5 });
     expect(await service.sweep(NOW)).toBe(1);
 
     const [r] = await openRequests();
     expect(r.source).toBe('missed_call');
-    expect(r.customerId).toBeNull();
     expect(r.customerPhone).toBe('+998901112233');
     expect(r.missedCalls).toBe(1);
+    // «Soxta» natijasi shu odamni o'chira olsin.
+    expect(r.newCustomer).toBe(true);
+    expect(r.customerName).toBeNull();
     // Kutish qo'ng'iroq PAYTIDAN sanaladi.
     expect(r.createdAt.toISOString()).toBe(minutesAgo(5).toISOString());
-    expect(await ds.getRepository(Customer).count()).toBe(0);
+    const person = await ds
+      .getRepository(Customer)
+      .findOneByOrFail({ id: r.customerId! });
+    expect(person.nameUnknown).toBe(true);
+    expect(person.phoneNumber).toBe('+998901112233');
+    expect(person.source).toBe('phone');
     expect(deliver).toHaveBeenCalledTimes(1);
+    expect(deliver.mock.calls[0][1][0].data.msg).toBe(
+      'missed_call_request_new',
+    );
 
     const linked = await ds
       .getRepository(TelephonyCall)
@@ -245,16 +255,13 @@ describe("javobsiz qo'ng'iroq → murojaat", () => {
     expect(deliver).not.toHaveBeenCalled();
   });
 
-  it('buyurtma ochilganda RAQAM bo‘yicha yopiladi va mijoz bog‘lanadi', async () => {
+  it('buyurtma ochilganda murojaat yopiladi, mijozga «so‘rovingiz» xabari ketmaydi', async () => {
     await call({ caller: '998901112233', endedMinutesAgo: 5 });
     await service.sweep(NOW);
-    const customer = await ds.getRepository(Customer).save(
-      ds.getRepository(Customer).create({
-        companyId: COMPANY,
-        fullName: 'Yangi',
-        phoneNumber: '+998 90 111 22 33',
-      }),
-    );
+    const [open] = await openRequests();
+    const customer = await ds
+      .getRepository(Customer)
+      .findOneByOrFail({ id: open.customerId! });
     const order = await ds.getRepository(Order).save(
       ds.getRepository(Order).create({
         companyId: COMPANY,
@@ -273,6 +280,51 @@ describe("javobsiz qo'ng'iroq → murojaat", () => {
       .findOneByOrFail({ companyId: COMPANY });
     expect(r.status).toBe('converted');
     expect(r.orderId).toBe(order.id);
+    expect(r.firstContactAt).not.toBeNull();
+  });
+
+  it('eski yozuv (odamsiz murojaat) — buyurtmada RAQAM bo‘yicha yopiladi va odam bog‘lanadi', async () => {
+    await ds.getRepository(CustomerOrderRequest).save(
+      ds.getRepository(CustomerOrderRequest).create({
+        companyId: COMPANY,
+        customerId: null,
+        customerPhone: '+998904445566',
+        source: 'missed_call',
+        status: 'pending',
+      }),
+    );
+    const customer = await ds.getRepository(Customer).save(
+      ds.getRepository(Customer).create({
+        companyId: COMPANY,
+        fullName: 'Yangi',
+        phoneNumber: '+998 90 444 55 66',
+      }),
+    );
+    const order = await ds.getRepository(Order).save(
+      ds.getRepository(Order).create({
+        companyId: COMPANY,
+        orderNumber: 2,
+        customerId: customer.id,
+      }),
+    );
+    order.customer = customer;
+    await requests.convertForOrder(order);
+    const r = await ds
+      .getRepository(CustomerOrderRequest)
+      .findOneByOrFail({ companyId: COMPANY });
+    expect(r.status).toBe('converted');
     expect(r.customerId).toBe(customer.id);
+  });
+
+  it('«Soxta» — ismsiz saqlangan odam bazadan o‘chiriladi', async () => {
+    await call({ caller: '998901112233', endedMinutesAgo: 5 });
+    await service.sweep(NOW);
+    const [open] = await openRequests();
+    await requests.outcome(open.id, { result: 'fake' }, {
+      userId: (
+        await ds.getRepository(User).findOneByOrFail({ companyId: COMPANY })
+      ).id,
+    } as never);
+    expect(await ds.getRepository(Customer).count()).toBe(0);
   });
 });

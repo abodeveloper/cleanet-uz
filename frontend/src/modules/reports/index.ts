@@ -69,6 +69,7 @@ export {
   useOrdersReport,
   useServicesReport,
   useCustomersReport,
+  useLeadFunnelReport,
   useWorkforceReport,
   useWorkforceDetail,
   useMyWorkforceDetail,

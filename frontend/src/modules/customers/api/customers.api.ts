@@ -4,7 +4,7 @@ import type {
   CreateCustomerFormData,
   UpdateCustomerFormData,
 } from '../schemas/customer.schema';
-import type { Customer, Debtor, DebtorsSummary } from '../types/customer.types';
+import type { Customer, Debtor, DebtorsSummary, CustomerStageCounts } from '../types/customer.types';
 import type { PaginatedResponse } from '@/api/types';
 import type { CustomerMapResponse } from '../utils/customer-map';
 
@@ -47,8 +47,15 @@ export const customersApi = {
           sourceNote: string | null;
           isActive?: boolean;
           isBlacklisted?: boolean;
+          /** Javobsiz qo'ng'iroqdan saqlangan — ism o'rnida raqam. */
+          nameUnknown?: boolean;
         };
       }>('/customers/check-phone', { params: { phoneNumber, excludeId } })
+      .then((r) => r.data),
+
+  stageCounts: (params?: Record<string, unknown>) =>
+    api
+      .get<CustomerStageCounts>('/customers/stage-counts', { params })
       .then((r) => r.data),
 
   getById: (id: string) =>

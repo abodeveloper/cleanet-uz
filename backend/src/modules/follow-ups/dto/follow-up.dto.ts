@@ -59,6 +59,17 @@ export class HandleOperatorCallDto {
    * Mavjud mijoz manzili/nuqtasi — qo‘ng‘iroqda yangilanishi mumkin.
    * Faqat `customerId` bilan; yangi mijozda manzil `newCustomer` ichida.
    */
+  /**
+   * Ismi noma'lum odam (javobsiz qo'ng'iroqdan saqlangan) — operator
+   * gaplashib ismini bildi. Faqat `customerId` bilan va faqat belgi bor
+   * odamda ishlatiladi; tanish mijozning ismi bu yerdan o'zgarmaydi.
+   */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  customerName?: string;
+
   @ApiPropertyOptional({ type: UpdateCustomerLocationDto })
   @ValidateIf((dto: HandleOperatorCallDto) => Boolean(dto.customerId))
   @IsOptional()

@@ -186,6 +186,7 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   bot_order_request: PhoneCall,
   order_request_callback: PhoneCall,
   missed_call_request: PhoneMissed,
+  order_request_slow: CalendarClock,
   // Qarz muddati
   debt_reminder: CalendarClock,
   // Chiqim tasdig'i

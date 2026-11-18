@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository } from 'typeorm';
@@ -52,8 +53,11 @@ import {
 } from './dto/follow-up.dto';
 import { CustomerCallLogsService } from './customer-call-logs.service';
 
+import { OrderRequestsService } from '../order-requests/order-requests.service';
 @Injectable()
 export class FollowUpsService {
+  private readonly logger = new Logger(FollowUpsService.name);
+
   constructor(
     @InjectRepository(CustomerFollowUp)
     private readonly followUpRepo: Repository<CustomerFollowUp>,
@@ -63,6 +67,7 @@ export class FollowUpsService {
     private readonly callLogsService: CustomerCallLogsService,
     private readonly notifications: NotificationsService,
     private readonly recipients: NotificationRecipientsService,
+    private readonly orderRequests: OrderRequestsService,
   ) {}
 
   async getQueue(query: FollowUpsQueueQueryDto) {
@@ -256,6 +261,13 @@ export class FollowUpsService {
       throw new BadRequestException('Mijoz aniqlanmadi');
     }
 
+    if (dto.customerId && dto.customerName?.trim()) {
+      await this.customersService.nameUnknownPerson(
+        customerId,
+        dto.customerName,
+      );
+    }
+
     let customer = await this.customersService.findOne(customerId);
 
     // Mavjud mijoz manzili: birinchi to‘ldirish / faqat orientir → kartaga;
@@ -375,6 +387,22 @@ export class FollowUpsService {
           );
         }
 
+        // Buyurtma allaqachon saqlangan — murojaat yozuvi yiqilsa operatorga
+        // xato qaytarilmaydi (u formani qayta yuborib, ikkinchi buyurtma
+        // ochardi). Ochiq murojaat baribir navbatdagi `convertForOrder` da yopiladi.
+        try {
+          await this.orderRequests.recordOperatorCall({
+            customer,
+            userId: user.userId,
+            isNewCustomer: !dto.customerId,
+            outcome: { kind: 'order', order },
+          });
+        } catch (err) {
+          this.logger.warn(
+            `Buyurtma ${order.id} murojaatga yozilmadi: ${String(err)}`,
+          );
+        }
+
         await this.callLogsService.log({
           customerId,
           operatorId: user.userId,
@@ -415,16 +443,21 @@ export class FollowUpsService {
             ? dto.followUpNotes?.trim() || null
             : null;
 
-        const followUp = this.followUpRepo.create({
-          companyId,
-          customerId,
-          operatorId: user.userId,
-          scheduledAt: new Date(dto.followUpScheduledAt),
-          notes: followUpNote,
-          reasonCategory: dto.followUpReasonCategory,
-          status: CustomerFollowUpStatus.PENDING,
+        // «Keyinroq» endi MUROJAAT (2026-11-19, sotuv qo'ng'iroqlari
+        // «Murojaatlar» ga birlashtirildi): bitta operator navbati va bitta
+        // voronka. Vaqt kelganda eslatma murojaatdan keladi.
+        const callbackAt = new Date(dto.followUpScheduledAt);
+        await this.orderRequests.recordOperatorCall({
+          customer,
+          userId: user.userId,
+          isNewCustomer: !dto.customerId,
+          outcome: {
+            kind: 'callback',
+            callbackAt,
+            deferReason: dto.followUpReasonCategory,
+            note: followUpNote,
+          },
         });
-        const saved = await this.followUpRepo.save(followUp);
 
         if (followUpId) {
           await this.resolveFollowUp(
@@ -442,14 +475,13 @@ export class FollowUpsService {
           phoneNumber: customer.phoneNumber,
           notes: followUpNote,
           reasonCategory: dto.followUpReasonCategory,
-          followUpId: saved.id,
-          scheduledAt: saved.scheduledAt,
+          followUpId: null,
+          scheduledAt: callbackAt,
         });
 
         return {
           outcome: OperatorCallOutcome.FOLLOW_UP,
           customerId,
-          followUp: await this.findOneWithRelations(saved.id),
         };
       }
 
@@ -481,6 +513,17 @@ export class FollowUpsService {
             },
           );
         }
+
+        await this.orderRequests.recordOperatorCall({
+          customer,
+          userId: user.userId,
+          isNewCustomer: !dto.customerId,
+          outcome: {
+            kind: 'declined',
+            declineReason: dto.declinedReasonCategory,
+            note: declinedNote,
+          },
+        });
 
         await this.callLogsService.log({
           customerId,
@@ -845,33 +888,24 @@ export class FollowUpsService {
    * operator mijoz bilan HOZIR gaplashgan, shuning uchun qo'ng'iroq
    * jurnaliga yozuv tushadi. Bu yerda (AI yordamchi tavsiyasi bilan,
    * masalan qaytmay qo'ygan mijozga) hech kim gaplashmagan — jurnal yozuvi
-   * soxta dalil bo'lardi. Mijozda ochiq sotuv qo'ng'irog'i bo'lsa yangisi
-   * ochilmaydi (navbatda bir mijoz ikki marta turmasin).
+   * soxta dalil bo'lardi. Odamda ochiq murojaat bo'lsa yangisi
+   * ochilmaydi (navbatda bir odam ikki marta turmasin).
    */
   async scheduleSalesCall(
     input: { customerId: string; scheduledAt: Date; note: string },
     user: AuthUser,
   ): Promise<{ scheduled: boolean }> {
-    const companyId = this.tenantService.requireCompanyId();
     // Boshqa korxona mijozi bo'lsa NotFound — tenant chegarasi.
-    await this.customersService.findOne(input.customerId);
-    const pending = await this.findOldestPendingSalesFollowUp(
-      input.customerId,
-      companyId,
-    );
-    if (pending) return { scheduled: false };
-    await this.followUpRepo.save(
-      this.followUpRepo.create({
-        companyId,
-        customerId: input.customerId,
-        operatorId: user.userId,
-        scheduledAt: input.scheduledAt,
-        notes: input.note.trim().slice(0, 1000) || null,
-        reasonCategory: FollowUpDeferReason.OTHER,
-        status: CustomerFollowUpStatus.PENDING,
-      }),
-    );
-    return { scheduled: true };
+    const customer = await this.customersService.findOne(input.customerId);
+    // Endi «Murojaatlar» ga (sotuv qo'ng'iroqlari birlashtirilgan): ochiq
+    // murojaati bor odamga ikkinchisi ochilmaydi.
+    const scheduled = await this.orderRequests.schedulePlannedCall({
+      customer,
+      userId: user.userId,
+      callbackAt: input.scheduledAt,
+      note: input.note.trim().slice(0, 500) || null,
+    });
+    return { scheduled };
   }
 
   private async getQueueCounts(companyId: string, kind: FollowUpKind) {

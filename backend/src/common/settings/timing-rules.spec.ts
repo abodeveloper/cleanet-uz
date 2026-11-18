@@ -42,6 +42,8 @@ describe('korxona vaqt sozlamalari', () => {
       logistics_en_route_minutes: 120,
       logistics_handover_minutes: 30,
       logistics_signal_minutes: 15,
+      // Murojaat javobsiz qolsa — xabar; standart O'CHIQ.
+      lead_response_minutes: 0,
     });
     expect(resolved).toEqual(COMPANY_TIMING_DEFAULTS);
   });

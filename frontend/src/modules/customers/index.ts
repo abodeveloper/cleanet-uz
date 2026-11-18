@@ -1,4 +1,9 @@
-export type { Customer, Debtor, DebtorsSummary } from './types/customer.types';
+export type {
+  Customer,
+  CustomerStageCounts,
+  Debtor,
+  DebtorsSummary,
+} from './types/customer.types';
 export { customersApi } from './api/customers.api';
 export {
   FORM_PIN_SOURCES,
@@ -12,6 +17,8 @@ export {
 export {
   CUSTOMER_SEGMENTS,
   CUSTOMER_SOURCES,
+  CUSTOMER_STAGES,
+  type CustomerStage,
   DEFAULT_CUSTOMER_FORM_VALUES,
   customerToFormValues,
 } from './constants';
@@ -29,6 +36,7 @@ export type {
 } from './schemas/customer.schema';
 export {
   useCustomer,
+  useCustomerStageCounts,
   useCustomerLocationHistory,
   useCustomerDebtDueHistory,
   useCreateCustomer,

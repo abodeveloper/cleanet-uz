@@ -251,6 +251,8 @@ export enum CustomerSource {
   TELEGRAM = 'telegram',
   REFERRAL = 'referral',
   MANUAL = 'manual',
+  /** O'zi qo'ng'iroq qilib kelgan (javobsiz qo'ng'iroq yoki operator qabul qildi). */
+  PHONE = 'phone',
 }
 
 export enum CustomerFollowUpStatus {

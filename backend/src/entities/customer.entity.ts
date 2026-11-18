@@ -13,6 +13,14 @@ export class Customer extends BaseTenantEntity {
   @Column({ name: 'phone_number', length: 20 })
   phoneNumber: string;
 
+  /**
+   * Ismi hali ma'lum emas — javobsiz qo'ng'iroqdan saqlangan odam, ism o'rnida
+   * raqam turadi. Buyurtma ochishdan oldin haqiqiy ism kiritiladi; ism
+   * tahrirlansa belgi o'zi tushadi.
+   */
+  @Column({ name: 'name_unknown', type: 'boolean', default: false })
+  nameUnknown: boolean;
+
   @Column({
     name: 'phone_number2',
     type: 'varchar',

@@ -736,7 +736,38 @@ export interface LossesReport {
   };
 }
 
+/** Murojaatlar voronkasi (`GET /reports/lead-funnel`). */
+export interface LeadFunnelReport {
+  from: string;
+  to: string;
+  sources: {
+    source: string;
+    total: number;
+    contacted: number;
+    converted: number;
+    lost: number;
+    notOrder: number;
+    open: number;
+    /** Birinchi javobgacha (mediana, daqiqa); operator yozgani va rejada — null. */
+    medianFirstContactMin: number | null;
+  }[];
+  declineReasons: { reason: string; count: number }[];
+  operators: {
+    id: string;
+    name: string;
+    contacted: number;
+    converted: number;
+    medianFirstContactMin: number | null;
+  }[];
+  newPeople: { total: number; converted: number };
+  returningPeople: { total: number; converted: number };
+}
+
 export const analyticsApi = {
+  leadFunnel: (r: DateRangeParams) =>
+    api
+      .get<LeadFunnelReport>('/reports/lead-funnel', { params: toParams(r) })
+      .then((res) => res.data),
   losses: (r: DateRangeParams) =>
     api
       .get<LossesReport>('/reports/losses', { params: toParams(r) })

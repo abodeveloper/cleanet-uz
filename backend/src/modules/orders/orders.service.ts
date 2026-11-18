@@ -277,6 +277,11 @@ export class OrdersService {
           'Nofaol mijoz uchun yangi buyurtma ochib bo‘lmaydi',
         );
       }
+      // Javobsiz qo'ng'iroqdan saqlangan odam — ism o'rnida raqam. Buyurtma
+      // yorliq, chek va haydovchi kartasiga chiqadi, ismsiz ochilmasin.
+      if (customer.nameUnknown) {
+        throw new BadRequestException('Avval mijozning ismini kiriting');
+      }
 
       const itemsDto = dto.items ?? [];
       let totalAmount = 0;

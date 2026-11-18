@@ -8,7 +8,10 @@ import {
   useToggleCustomerActive,
   buildCustomerSegmentOptions,
   CUSTOMER_SOURCES,
+  CUSTOMER_STAGES,
+  useCustomerStageCounts,
   type Customer,
+  type CustomerStage,
 } from '@/modules/customers';
 import { CustomerSegmentBadge } from '@/components/customers/CustomerSegmentBadge';
 import { CustomerBlacklistBadge } from '@/components/customers/CustomerBlacklistBadge';
@@ -23,6 +26,7 @@ import {
   TableIndexHead,
   TableIndexCell,
   DateRangeFilter,
+  FilterCountChips,
   TelegramLinkCell,
   segmentTabsShell,
   segmentTabsList,
@@ -66,7 +70,7 @@ export function CustomersPage() {
   ];
   const { search, setSearch, filters, setFilter, setFilters, clearAll, hasActiveFilters, params, sortBy, sortOrder, toggleSort } =
     useListFilters(
-      { hasDebt: '', hasOpenOrder: '', hasLocation: '', segment: '', source: '', isActive: '', period: '', dateFrom: '', dateTo: '' },
+      { stage: '', hasDebt: '', hasOpenOrder: '', hasLocation: '', segment: '', source: '', isActive: '', period: '', dateFrom: '', dateTo: '' },
       300,
       { defaultSortBy: 'createdAt', defaultSortOrder: 'desc' },
     );
@@ -84,6 +88,8 @@ export function CustomersPage() {
       },
       { replace: true },
     );
+
+  const { data: stageCounts } = useCustomerStageCounts(params);
 
   const dateRangeValue = { period: filters.period, dateFrom: filters.dateFrom, dateTo: filters.dateTo };
 
@@ -137,6 +143,19 @@ export function CustomersPage() {
           </TabsList>
         </div>
       </Tabs>
+
+      <FilterCountChips
+        activeValue={filters.stage}
+        onSelect={(value) => setFilter('stage', value)}
+        items={[
+          { value: '', label: t('customers.stageFilter.all'), count: stageCounts?.all },
+          ...CUSTOMER_STAGES.map((stage) => ({
+            value: stage,
+            label: t(`customers.stageFilter.${stage}`),
+            count: stageCounts?.[stage],
+          })),
+        ]}
+      />
 
       <ListToolbar
         filterLayout="stacked"
@@ -291,7 +310,18 @@ export function CustomersPage() {
                     onClick={() => navigate(`/customers/${c.id}`)}
                   >
                     <TableIndexCell index={index} rowOffset={rowOffset} />
-                    <TableCell className="font-medium">{c.fullName}</TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {c.nameUnknown ? (
+                          <span className="text-muted-foreground italic">
+                            {t('customers.unknownName')}
+                          </span>
+                        ) : (
+                          <span className="font-medium">{c.fullName}</span>
+                        )}
+                        {c.stage ? <CustomerStageBadge stage={c.stage} /> : null}
+                      </div>
+                    </TableCell>
                     <TableCell className="whitespace-nowrap">
                       <CustomerSegmentBadge segment={c.segment} />
                     </TableCell>
@@ -426,5 +456,24 @@ export function CustomersPage() {
         isLoading={toggleActive.isPending}
       />
     </div>
+  );
+}
+
+const STAGE_BADGE: Record<CustomerStage, 'muted' | 'info' | 'warning'> = {
+  lead: 'info',
+  customer: 'muted',
+  regular: 'muted',
+  lapsed: 'warning',
+};
+
+/** Odam bosqichi — server buyurtmalardan hisoblaydi (ustunda saqlanmaydi). */
+function CustomerStageBadge({ stage }: { stage: CustomerStage }) {
+  const { t } = useTranslation();
+  // Oddiy mijoz — odatiy holat, belgisiz (har qatorda bir xil yozuv shovqin).
+  if (stage === 'customer') return null;
+  return (
+    <Badge variant={STAGE_BADGE[stage]} className="whitespace-nowrap">
+      {t(`customers.stageBadge.${stage}`)}
+    </Badge>
   );
 }

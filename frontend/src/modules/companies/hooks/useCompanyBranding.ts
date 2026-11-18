@@ -211,14 +211,14 @@ export function useBotOrderingEnabled(): boolean {
 }
 
 /**
- * «Murojaatlar» menyu bandi: botdan buyurtma qabul qilinadi YOKI telefoniya
- * ulangan (javobsiz qo'ng'iroqlar ham shu navbatga tushadi). Faqat botga
- * qaralsa, telefoniyasi bor, boti yo'q korxona o'z javobsiz qo'ng'iroqlarini
- * hech qayerda ko'rmasdi.
+ * «Murojaatlar» menyu bandi — HAR korxonada (2026-11-19): operator
+ * qo'ng'iroq natijasi va «keyinroq» qo'ng'iroqlar ham shu navbatda
+ * (sotuv qo'ng'iroqlari birlashtirilgan). Ilgari faqat bot yoki telefoniya
+ * bo'lganda chiqardi. Yuklanmaguncha `false` — band sakrab chiqmasin.
  */
 export function useOrderRequestsEnabled(): boolean {
   const { data } = useCompanyBranding();
-  return data?.botOrderingEnabled === true || data?.telephonyEnabled === true;
+  return data != null;
 }
 
 /** Mijoz botida AI yoqilganmi — «AI suhbatlar» menyu bandi. */

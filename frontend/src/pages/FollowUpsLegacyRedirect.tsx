@@ -2,7 +2,7 @@ import { Navigate, useSearchParams } from 'react-router-dom';
 
 const SECTION_REDIRECTS: Record<string, string> = {
   all: '/follow-ups/logs',
-  queue: '/follow-ups/scheduled',
+  queue: '/order-requests',
   quality: '/follow-ups/quality',
   'quality-history': '/follow-ups/quality-results',
   telephony: '/follow-ups/telephony',
@@ -15,5 +15,5 @@ export function FollowUpsLegacyRedirect() {
   if (section && SECTION_REDIRECTS[section]) {
     return <Navigate to={SECTION_REDIRECTS[section]} replace />;
   }
-  return <Navigate to="/follow-ups/scheduled" replace />;
+  return <Navigate to="/follow-ups/logs" replace />;
 }

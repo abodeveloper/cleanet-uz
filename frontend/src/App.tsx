@@ -296,12 +296,8 @@ function AppRoutes() {
         />
         <Route
           path="follow-ups/scheduled"
-          element={
-            <GuardedPage
-              path="/follow-ups"
-              element={<FollowUpsPage section="scheduled" />}
-            />
-          }
+          // Sotuv qo'ng'iroqlari «Murojaatlar» ga birlashtirilgan.
+          element={<Navigate to="/order-requests" replace />}
         />
         <Route
           path="follow-ups/quality"

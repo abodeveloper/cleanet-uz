@@ -87,6 +87,12 @@ export const COMPANY_TIMINGS = {
   LOGISTICS_EN_ROUTE_MINUTES: 'logistics_en_route_minutes',
   /** Yo'ldagi haydovchidan joy shuncha daqiqa kelmasa. */
   LOGISTICS_SIGNAL_MINUTES: 'logistics_signal_minutes',
+  /**
+   * Yangi murojaat (bot, javobsiz qo'ng'iroq) shuncha daqiqa javobsiz
+   * qolsa — rahbar va menejerga xabar (operator bot ish vaqti ichida).
+   * 0 — o'chiq (standart: «defaultlar bugungi xatti-harakat»).
+   */
+  LEAD_RESPONSE_MINUTES: 'lead_response_minutes',
 } as const;
 
 export type CompanyTimingCode =
@@ -113,6 +119,7 @@ export const COMPANY_TIMING_DEFAULTS: Record<CompanyTimingCode, number> = {
   [COMPANY_TIMINGS.LOGISTICS_HANDOVER_MINUTES]: 30,
   [COMPANY_TIMINGS.LOGISTICS_EN_ROUTE_MINUTES]: 120,
   [COMPANY_TIMINGS.LOGISTICS_SIGNAL_MINUTES]: 15,
+  [COMPANY_TIMINGS.LEAD_RESPONSE_MINUTES]: 0,
 };
 
 /** Ruxsat etilgan oraliq — sozlamada bema'ni qiymat saqlanib qolmasin. */
@@ -140,6 +147,7 @@ export const COMPANY_TIMING_LIMITS: Record<
   [COMPANY_TIMINGS.LOGISTICS_HANDOVER_MINUTES]: { min: 5, max: 480 },
   [COMPANY_TIMINGS.LOGISTICS_EN_ROUTE_MINUTES]: { min: 15, max: 720 },
   [COMPANY_TIMINGS.LOGISTICS_SIGNAL_MINUTES]: { min: 5, max: 240 },
+  [COMPANY_TIMINGS.LEAD_RESPONSE_MINUTES]: { min: 0, max: 240 },
 };
 
 export const COMPANY_TIMING_CODES = Object.keys(

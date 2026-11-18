@@ -28,6 +28,7 @@ import {
   ORDER_REQUEST_CALLING_MINUTES,
   ORDER_REQUEST_MAX_ATTEMPTS,
   type OrderRequestAttempt,
+  type OrderRequestDeclineReason,
   type OrderRequestStatus,
 } from '../../entities/customer-order-request.entity';
 import { NotificationReminder } from '../../entities/notification-reminder.entity';
@@ -41,6 +42,14 @@ import { COPY } from '../telegram-bot/telegram-copy';
 import { phoneMatchKey } from '../telephony/phone-match.util';
 import { serviceAreaCheck } from '../../common/settings/service-area';
 import { loadServiceArea } from '../../common/settings/service-area.query';
+import {
+  COMPANY_TIMINGS,
+  resolveTiming,
+  type CompanyTimingRules,
+} from '../../common/settings/timing-rules';
+import { customerSchedule } from '../../common/settings/customer-schedule';
+import { sanitizeCustomerBotSettings } from '../../common/settings/customer-bot';
+import { workCalendarOf } from '../../common/settings/work-calendar';
 import type {
   OrderRequestOutcomeDto,
   OrderRequestsQueryDto,
@@ -130,6 +139,9 @@ export class OrderRequestsService {
         'DESC',
       );
     }
+    if (query.source) {
+      qb.andWhere('r.source = :source', { source: query.source });
+    }
     const [items, total] = await qb.skip(skip).take(limit).getManyAndCount();
     const history = await this.customerHistory(companyId, items);
     const area = await loadServiceArea(this.repo.manager, companyId);
@@ -142,6 +154,27 @@ export class OrderRequestsService {
       ),
       counts: await this.counts(),
     };
+  }
+
+  /**
+   * Manba chiplari — joriy bo'lim (ochiq / ko'rib chiqilgan) ichida.
+   * Bot so'rovi, javobsiz qo'ng'iroq va operator qayta qo'ng'irog'i bitta
+   * navbatda turadi; chip ularni ajratib ko'rsatadi.
+   */
+  async sourceCounts(view: 'open' | 'closed'): Promise<Record<string, number>> {
+    const companyId = this.tenantService.requireCompanyId();
+    const rows: { source: string; n: string }[] = await this.repo
+      .createQueryBuilder('r')
+      .select('r.source', 'source')
+      .addSelect('COUNT(*)', 'n')
+      .where('r.companyId = :companyId', { companyId })
+      .andWhere(
+        view === 'open' ? "r.status = 'pending'" : 'r.status IN (:...statuses)',
+        { statuses: CLOSED },
+      )
+      .groupBy('r.source')
+      .getRawMany();
+    return Object.fromEntries(rows.map((r) => [r.source, Number(r.n) || 0]));
   }
 
   /**
@@ -163,6 +196,23 @@ export class OrderRequestsService {
       history,
       await loadServiceArea(this.repo.manager, companyId),
     );
+  }
+
+  /**
+   * Odamning HAMMA murojaati (eng yangisi tepada) — mijoz kartasidagi
+   * «Murojaatlar» tabi: qachon qiziqdi, qayerdan, natija va sababi.
+   */
+  async forCustomer(customerId: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const items = await this.repo.find({
+      where: { companyId, customerId },
+      relations: ['customer', 'order', 'handledBy', 'callingBy'],
+      order: { createdAt: 'DESC' },
+      take: 50,
+    });
+    const history = await this.customerHistory(companyId, items);
+    const area = await loadServiceArea(this.repo.manager, companyId);
+    return items.map((r) => this.toView(r, history, area));
   }
 
   async counts(): Promise<{ open: number; closed: number; due: number }> {
@@ -233,6 +283,12 @@ export class OrderRequestsService {
       handledAt: now,
     };
     const note = dto.note?.trim() || null;
+    await this.adoptName(request, dto.customerName);
+    // Odam bilan GAPLASHILGAN natijalar javob tezligini belgilaydi (faqat
+    // birinchisi). Javob bermagan urinish va «soxta» — gaplashish emas.
+    const spoke = request.firstContactAt
+      ? {}
+      : { firstContactAt: now, firstContactById: user.userId };
 
     switch (dto.result) {
       case 'no_answer': {
@@ -287,7 +343,14 @@ export class OrderRequestsService {
         ];
         await this.repo.update(
           { id, status: 'pending' },
-          { ...base, callbackAt: at, attemptLog: log },
+          {
+            ...base,
+            ...spoke,
+            callbackAt: at,
+            attemptLog: log,
+            deferReason: dto.deferReason ?? null,
+            ...(note ? { rejectReason: note } : {}),
+          },
         );
         return { ok: true, status: 'pending' };
       }
@@ -299,6 +362,7 @@ export class OrderRequestsService {
           { id, status: 'pending' },
           {
             ...base,
+            ...spoke,
             status: 'declined',
             declineReason: dto.declineReason,
             rejectReason: note,
@@ -313,7 +377,7 @@ export class OrderRequestsService {
         // allaqachon gaplashilgan.
         await this.repo.update(
           { id, status: 'pending' },
-          { ...base, status: 'not_order', rejectReason: note },
+          { ...base, ...spoke, status: 'not_order', rejectReason: note },
         );
         return { ok: true, status: 'not_order' };
       }
@@ -336,6 +400,30 @@ export class OrderRequestsService {
       }
       default:
         throw new BadRequestException("Noma'lum natija");
+    }
+  }
+
+  /**
+   * Gaplashib bilingan ism — faqat ismsiz odamga (`name_unknown`). Shunda
+   * «Keyinroq» yoki «Voz kechdi» bilan qolgan qiziqqan odam ham keyin
+   * ismi bilan topiladi.
+   */
+  private async adoptName(
+    request: CustomerOrderRequest,
+    raw: string | undefined,
+  ) {
+    const name = raw?.trim().slice(0, 255);
+    if (!name || !request.customerId) return;
+    const res = await this.customerRepo.update(
+      {
+        id: request.customerId,
+        companyId: request.companyId,
+        nameUnknown: true,
+      },
+      { fullName: name, nameUnknown: false },
+    );
+    if (res.affected) {
+      await this.repo.update({ id: request.id }, { customerName: name });
     }
   }
 
@@ -363,19 +451,18 @@ export class OrderRequestsService {
    * mijozga botda xabar beradi. IDEMPOTENT: shu buyurtmaga bog'langan
    * so'rov bo'lsa hech narsa qilinmaydi (navbat qayta yetkazishi mumkin).
    */
-  async convertForOrder(order: Order): Promise<void> {
-    if (!order.customerId) return;
+  async convertForOrder(order: Order): Promise<number> {
+    if (!order.customerId) return 0;
     const already = await this.repo.findOne({
       where: { companyId: order.companyId, orderId: order.id },
       select: ['id'],
     });
-    if (already) return;
+    if (already) return 0;
     // Mijozning HAMMA ochiq so'rovi shu buyurtmaga aylanadi: bir odamdan
     // ham javobsiz qo'ng'iroq, ham botdagi so'rov ochiq turishi mumkin —
     // bittasi qolsa operator buyurtmasi ochilgan mijozga yana qo'ng'iroq
-    // qilardi. Javobsiz qo'ng'iroqdan ochilgan so'rovda mijoz hali bazada
-    // bo'lmasligi mumkin (odam faqat «Kelishildi» da mijoz bo'ladi) —
-    // shuning uchun RAQAM bo'yicha ham izlanadi va mijoz bog'lanadi.
+    // qilardi. Eski (2026-11-19 gacha) javobsiz qo'ng'iroq so'rovida odam
+    // bazada yo'q — shuning uchun RAQAM bo'yicha ham izlanadi va bog'lanadi.
     const phoneKeys = [
       phoneMatchKey(order.customer?.phoneNumber),
       phoneMatchKey(order.customer?.phoneNumber2),
@@ -399,7 +486,7 @@ export class OrderRequestsService {
         }),
       );
     const pending = await qb.getMany();
-    if (!pending.length) return;
+    if (!pending.length) return 0;
     const res = await this.repo.update(
       { id: In(pending.map((r) => r.id)), status: 'pending' },
       {
@@ -412,7 +499,15 @@ export class OrderRequestsService {
         callingAt: null,
       },
     );
-    if (!res.affected) return;
+    if (!res.affected) return 0;
+    // Buyurtma ochildi — demak gaplashilgan (agar bu birinchisi bo'lsa).
+    await this.repo.query(
+      `UPDATE customer_order_requests
+          SET first_contact_at = COALESCE(first_contact_at, now()),
+              first_contact_by_id = COALESCE(first_contact_by_id, $2)
+        WHERE id = ANY($1) AND order_id = $3`,
+      [pending.map((r) => r.id), order.operatorId ?? null, order.id],
+    );
     // «So'rovingiz bo'yicha buyurtma ochildi» — faqat mijoz O'ZI so'rov
     // yuborgan bo'lsa. Faqat qo'ng'iroq qilgan odamga bu gap tushunarsiz.
     if (
@@ -422,6 +517,230 @@ export class OrderRequestsService {
     ) {
       await this.notifyCustomerOrderOpened(order);
     }
+    return res.affected;
+  }
+
+  // ─── Operator qo'ng'irog'i ───────────────────────────────────────────
+
+  /**
+   * Operator «Qo'ng'iroqni qayd etish» formasida natijani yozdi — har
+   * qiziqish murojaat bo'lib qoladi (voronka bitta: bot, javobsiz
+   * qo'ng'iroq va operator qabul qilgan qo'ng'iroq bir ro'yxatda).
+   *
+   * Odamning OCHIQ murojaati bo'lsa (botdan yozgan, javobsiz qo'ng'iroq
+   * qilgan, avval «keyinroq» deyilgan) — o'sha yopiladi/yangilanadi; aks
+   * holda `source = 'call'` bilan yangisi yoziladi. Operator o'zi
+   * gaplashgan — birinchi bog'lanish shu payt.
+   */
+  async recordOperatorCall(input: {
+    customer: Pick<
+      Customer,
+      'id' | 'fullName' | 'phoneNumber' | 'phoneNumber2' | 'nameUnknown'
+    >;
+    userId: string;
+    /** Odam shu qo'ng'iroqda bazaga yangi yozildi («Soxta» o'chira olsin). */
+    isNewCustomer: boolean;
+    outcome:
+      | { kind: 'order'; order: Order }
+      | {
+          kind: 'callback';
+          callbackAt: Date;
+          deferReason: string | null;
+          note: string | null;
+        }
+      | { kind: 'declined'; declineReason: string; note: string | null };
+  }): Promise<void> {
+    const companyId = this.tenantService.requireCompanyId();
+    const { customer, userId, outcome } = input;
+    const now = new Date();
+
+    if (outcome.kind === 'order') {
+      const order = Object.assign(outcome.order, {
+        customer: { ...outcome.order.customer, ...customer },
+      });
+      const converted = await this.convertForOrder(order);
+      if (converted > 0) return;
+      const linked = await this.repo.exist({
+        where: { companyId, orderId: order.id },
+      });
+      if (linked) return;
+      await this.repo.save(
+        this.callRow(companyId, input, now, {
+          status: 'converted',
+          orderId: order.id,
+          handledById: userId,
+          handledAt: now,
+        }),
+      );
+      return;
+    }
+
+    const open = await this.findOpenFor(companyId, customer);
+    const actor = await this.userRepo.findOne({
+      where: { id: userId },
+      select: ['id', 'fullName'],
+    });
+
+    if (outcome.kind === 'callback') {
+      const attempt: OrderRequestAttempt = {
+        at: now.toISOString(),
+        byId: userId,
+        byName: actor?.fullName ?? null,
+        result: 'callback',
+        callbackAt: outcome.callbackAt.toISOString(),
+      };
+      const fields = {
+        callbackAt: outcome.callbackAt,
+        deferReason: outcome.deferReason,
+        rejectReason: outcome.note,
+        handledById: userId,
+        handledAt: now,
+        callingById: null,
+        callingAt: null,
+      };
+      if (open) {
+        await this.repo.update(
+          { id: open.id, status: 'pending' },
+          {
+            ...fields,
+            attemptLog: [...(open.attemptLog ?? []), attempt],
+            ...(open.firstContactAt
+              ? {}
+              : { firstContactAt: now, firstContactById: userId }),
+          },
+        );
+        return;
+      }
+      await this.repo.save(
+        this.callRow(companyId, input, now, {
+          status: 'pending',
+          ...fields,
+          attemptLog: [attempt],
+        }),
+      );
+      return;
+    }
+
+    const declined = {
+      status: 'declined' as const,
+      declineReason: outcome.declineReason as OrderRequestDeclineReason,
+      rejectReason: outcome.note,
+      handledById: userId,
+      handledAt: now,
+      callingById: null,
+      callingAt: null,
+    };
+    if (open) {
+      await this.repo.update(
+        { id: open.id, status: 'pending' },
+        {
+          ...declined,
+          ...(open.firstContactAt
+            ? {}
+            : { firstContactAt: now, firstContactById: userId }),
+        },
+      );
+      return;
+    }
+    await this.repo.save(this.callRow(companyId, input, now, declined));
+  }
+
+  /**
+   * Oldindan REJALASHTIRILGAN qo'ng'iroq (AI tavsiyasi: qaytmay qo'ygan
+   * mijozga qo'ng'iroq qiling) — hech kim gaplashmagan, shuning uchun
+   * birinchi bog'lanish yozilmaydi va manba `outreach` (kiruvchi
+   * qiziqish emas — voronkada alohida). Ochiq murojaat bo'lsa — yo'q.
+   */
+  async schedulePlannedCall(input: {
+    customer: Pick<
+      Customer,
+      'id' | 'fullName' | 'phoneNumber' | 'phoneNumber2' | 'nameUnknown'
+    >;
+    userId: string;
+    callbackAt: Date;
+    note: string | null;
+  }): Promise<boolean> {
+    const companyId = this.tenantService.requireCompanyId();
+    if (await this.findOpenFor(companyId, input.customer)) return false;
+    await this.repo.save(
+      this.callRow(
+        companyId,
+        {
+          customer: input.customer,
+          userId: input.userId,
+          isNewCustomer: false,
+        },
+        new Date(),
+        {
+          source: 'outreach',
+          status: 'pending',
+          callbackAt: input.callbackAt,
+          rejectReason: input.note,
+          handledById: input.userId,
+          firstContactAt: null,
+          firstContactById: null,
+        },
+      ),
+    );
+    return true;
+  }
+
+  /** Operator yozgan qo'ng'iroq — yangi murojaat qatori. */
+  private callRow(
+    companyId: string,
+    input: {
+      customer: Pick<
+        Customer,
+        'id' | 'fullName' | 'phoneNumber' | 'nameUnknown'
+      >;
+      userId: string;
+      isNewCustomer: boolean;
+    },
+    now: Date,
+    fields: Partial<CustomerOrderRequest>,
+  ): CustomerOrderRequest {
+    return this.repo.create({
+      companyId,
+      customerId: input.customer.id,
+      customerName: input.customer.nameUnknown ? null : input.customer.fullName,
+      customerPhone: input.customer.phoneNumber,
+      chatId: null,
+      source: 'call',
+      newCustomer: input.isNewCustomer,
+      services: [],
+      preferredWhen: 'agree',
+      firstContactAt: now,
+      firstContactById: input.userId,
+      ...fields,
+    });
+  }
+
+  /** Odamning ochiq murojaati — mijoz bo'yicha yoki (eski yozuvda) raqam bo'yicha. */
+  private async findOpenFor(
+    companyId: string,
+    customer: Pick<Customer, 'id' | 'phoneNumber' | 'phoneNumber2'>,
+  ): Promise<CustomerOrderRequest | null> {
+    const keys = [
+      phoneMatchKey(customer.phoneNumber),
+      phoneMatchKey(customer.phoneNumber2),
+    ].filter((k): k is string => !!k);
+    const qb = this.repo
+      .createQueryBuilder('r')
+      .where('r.companyId = :companyId', { companyId })
+      .andWhere("r.status = 'pending'")
+      .andWhere(
+        new Brackets((w) => {
+          w.where('r.customerId = :customerId', { customerId: customer.id });
+          if (keys.length) {
+            w.orWhere(
+              "(r.customer_id IS NULL AND RIGHT(regexp_replace(COALESCE(r.customer_phone, ''), '\\D', '', 'g'), 9) IN (:...keys))",
+              { keys },
+            );
+          }
+        }),
+      )
+      .orderBy('r.createdAt', 'ASC');
+    return qb.getOne();
   }
 
   // ─── Qayta qo'ng'iroq eslatmasi ──────────────────────────────────────
@@ -448,9 +767,12 @@ export class OrderRequestsService {
       for (const r of due) {
         const key = `orderReqCallback:${r.id}:${r.callbackAt!.getTime()}`;
         if (!(await this.claim(r.companyId, key))) continue;
-        const lastBy = [...(r.attemptLog ?? [])]
-          .reverse()
-          .find((a) => a.result === 'callback')?.byId;
+        // Ko'chirilgan sotuv qo'ng'irog'i va AI rejasida urinish yo'q —
+        // vaqtni belgilagan odam `handled_by_id` da.
+        const lastBy =
+          [...(r.attemptLog ?? [])]
+            .reverse()
+            .find((a) => a.result === 'callback')?.byId ?? r.handledById;
         const ids = lastBy
           ? [lastBy]
           : await this.recipients.byRole(r.companyId, UserRole.OPERATOR);
@@ -480,6 +802,123 @@ export class OrderRequestsService {
     } catch (err) {
       this.logger.warn(`Qayta qo'ng'iroq eslatmasi: ${String(err)}`);
     }
+  }
+
+  // ─── Javob tezligi ogohlantirishi ────────────────────────────────────
+
+  /**
+   * Yangi murojaat (bot, javobsiz qo'ng'iroq) `lead_response_minutes` dan
+   * ko'p javobsiz qolsa — rahbar va menejerga BITTA xabar (korxona bo'yicha
+   * yig'ilgan). Sozlama 0 — o'chiq (standart). Operator ish vaqtidan
+   * tashqarida (`customerSchedule.openNow === false`) jim: kechasi kelgan
+   * so'rovga kechasi javob kutilmaydi. Har murojaat bir marta sanaladi
+   * (claim kaliti). Operator o'zi yozgan qo'ng'iroq va reja kirmaydi.
+   */
+  @Cron(CronExpression.EVERY_5_MINUTES)
+  async slowResponseTick(): Promise<void> {
+    if (process.env.NODE_ENV === 'test') return;
+    await this.slowResponseAlerts(new Date());
+  }
+
+  /** Bir yurish — test va qo'lda chaqirish uchun ochiq. */
+  async slowResponseAlerts(now: Date): Promise<number> {
+    let sent = 0;
+    try {
+      const companies: {
+        id: string;
+        timing_rules: CompanyTimingRules | null;
+        customer_bot_settings: unknown;
+        attendance_rules: unknown;
+      }[] = await this.repo.query(
+        `SELECT id, timing_rules, customer_bot_settings, attendance_rules
+           FROM companies
+          WHERE is_active = true
+            AND COALESCE((timing_rules->>'lead_response_minutes')::numeric, 0) > 0`,
+      );
+      for (const c of companies) {
+        const minutes = resolveTiming(
+          COMPANY_TIMINGS.LEAD_RESPONSE_MINUTES,
+          c.timing_rules,
+        );
+        if (minutes <= 0) continue;
+        const hours = sanitizeCustomerBotSettings(c.customer_bot_settings).hours;
+        const calendar = workCalendarOf(c.attendance_rules);
+        const schedule = customerSchedule({ hours, calendar, at: now });
+        if (schedule.openNow === false) continue;
+        // Kutish BUGUNGI ochilishdan sanaladi: kechasi kelgan so'rov ertalab
+        // ochilgan zahoti «10 soat kechikdi» bo'lib chiqmasin.
+        const openedAt =
+          hours || calendar ? todayOpening(now, hours?.open ?? 0) : null;
+        sent += await this.alertSlowFor(c.id, minutes, now, openedAt);
+      }
+    } catch (err) {
+      this.logger.warn(`Javobsiz murojaat ogohlantirishi: ${String(err)}`);
+    }
+    return sent;
+  }
+
+  private async alertSlowFor(
+    companyId: string,
+    minutes: number,
+    now: Date,
+    openedAt: Date | null,
+  ): Promise<number> {
+    const rows: {
+      id: string;
+      customer_name: string | null;
+      customer_phone: string | null;
+      since: Date;
+    }[] = await this.repo.query(
+      `SELECT r.id, r.customer_name, r.customer_phone,
+              COALESCE(r.callback_at, r.created_at::timestamptz) AS since
+         FROM customer_order_requests r
+        WHERE r.company_id = $1 AND r.status = 'pending'
+          AND r.first_contact_at IS NULL
+          -- Operator qo'ng'iroq qilib javob olmagan bo'lsa — u ishlayapti.
+          AND r.attempts = 0
+          AND r.source IN ('telegram', 'missed_call')
+          AND GREATEST(
+                COALESCE(r.callback_at, r.created_at::timestamptz),
+                COALESCE($4::timestamptz, '-infinity'::timestamptz)
+              ) <= $2::timestamptz - make_interval(mins => $3)
+          AND COALESCE(r.callback_at, r.created_at::timestamptz)
+              >= $2::timestamptz - interval '2 days'
+        ORDER BY since ASC
+        LIMIT 50`,
+      [companyId, now, minutes, openedAt],
+    );
+    const fresh: typeof rows = [];
+    for (const r of rows) {
+      if (await this.claim(companyId, `orderReqSlow:${r.id}`)) fresh.push(r);
+    }
+    if (!fresh.length) return 0;
+    const recipients = await this.recipients.byRoles(companyId, [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+    ]);
+    if (!recipients.length) return 0;
+    const shown = fresh
+      .slice(0, 3)
+      .map((r) => r.customer_name || r.customer_phone)
+      .filter(Boolean)
+      .join(', ');
+    const inApp: RoutedNotification[] = recipients.map((recipientId) => ({
+      recipientId,
+      watch: true,
+      category: NotificationCategory.TASK,
+      type: 'order_request_slow',
+      title: `${fresh.length} ta murojaatga ${minutes} daqiqadan beri javob berilmadi`,
+      body: shown ? `Kimlar: ${shown}` : null,
+      data: {
+        url: '/order-requests',
+        msg: 'order_request_slow',
+        count: fresh.length,
+        minutes,
+        ...(shown ? { names: shown } : {}),
+      },
+    }));
+    await this.notifications.deliver(companyId, inApp, [], null);
+    return fresh.length;
   }
 
   // ─── Ichki ───────────────────────────────────────────────────────────
@@ -690,6 +1129,8 @@ export class OrderRequestsService {
       maxAttempts: ORDER_REQUEST_MAX_ATTEMPTS,
       attemptLog: r.attemptLog ?? [],
       callbackAt: r.callbackAt,
+      deferReason: r.deferReason,
+      firstContactAt: r.firstContactAt,
       calling:
         callingFresh && r.callingBy
           ? {
@@ -711,20 +1152,35 @@ export class OrderRequestsService {
         : null,
       customer: {
         id: r.customer?.id ?? null,
-        fullName: r.customer?.fullName ?? r.customerName ?? '',
+        // Ismi noma'lum odamda ism o'rnida raqam turadi — ekran raqamni o'zi
+        // ko'rsatadi, ikki marta chiqmasin.
+        fullName: r.customer?.nameUnknown
+          ? ''
+          : (r.customer?.fullName ?? r.customerName ?? ''),
         phoneNumber: r.customer?.phoneNumber ?? r.customerPhone ?? '',
         address: r.customer?.address ?? null,
         isNew: r.newCustomer,
         /** Mijoz yozuvi o'chirilgan (soxta so'rov tozalangan). */
         removed: !r.customer && r.source !== 'missed_call',
         /**
-         * Notanish raqamdan javobsiz qo'ng'iroq — odam hali bazada yo'q
-         * (mijoz faqat «Kelishildi» da yaratiladi).
+         * Notanish raqam — ismi hali ma'lum emas (javobsiz qo'ng'iroqdan
+         * saqlangan odam; eski yozuvlarda odam umuman bazada yo'q).
          */
-        unknown: !r.customer && r.source === 'missed_call',
+        unknown:
+          r.customer?.nameUnknown === true ||
+          (!r.customer && r.source === 'missed_call'),
         ordersCount: r.customerId ? (history.get(r.customerId) ?? 0) : 0,
         debt: r.customer ? Number(r.customer.debtBalance) || 0 : 0,
       },
     };
   }
+}
+
+/** Bugungi (Toshkent) ochilish payti: kun boshidan `openMinute` daqiqa. */
+function todayOpening(now: Date, openMinute: number): Date {
+  const local = new Date(now.getTime() + 5 * 60 * 60_000);
+  const day = local.toISOString().slice(0, 10);
+  return new Date(
+    Date.parse(`${day}T00:00:00Z`) + (openMinute - 5 * 60) * 60_000,
+  );
 }

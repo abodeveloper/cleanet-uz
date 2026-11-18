@@ -62,6 +62,11 @@ const TIMING_LINES: Array<[string, string, string]> = [
     'Yo‘qotish ishini tekshirish muddati',
     'kun (0 — muddatsiz)',
   ],
+  [
+    'lead_response_minutes',
+    'Murojaat javobsiz qolsa rahbarga xabar',
+    'daqiqa (0 — o‘chiq)',
+  ],
 ];
 
 const FIELD_LABELS: Record<string, string> = {

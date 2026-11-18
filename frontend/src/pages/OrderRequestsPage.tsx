@@ -11,6 +11,7 @@ import {
   Inbox,
   MapPin,
   MessageSquareText,
+  Phone,
   PhoneCall,
   PhoneMissed,
   PhoneOff,
@@ -25,6 +26,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
+  FilterCountChips,
   LoadingState,
   PageHeader,
   PaginatedListView,
@@ -54,6 +56,12 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
+import {
+  FOLLOW_UP_DEFER_REASONS,
+  formatOperatorCallReason,
+  type FollowUpDeferReason,
+} from '@/modules/follow-ups/operator-call-reasons';
 import { useUrlTabs } from '@/hooks/useUrlTabs';
 import { useFormatDate, useTranslation } from '@/i18n';
 import { formatPhoneOrDash, toTelHref } from '@/lib/phone';
@@ -74,6 +82,10 @@ import {
   useUnblockOrderRequest,
   type OrderRequest,
   type OrderRequestDeclineReason,
+  type OrderRequestOutcomeInput,
+  isOperatorCallSource,
+  ORDER_REQUEST_SOURCES,
+  useOrderRequestSourceCounts,
   type OrderRequestView,
 } from '@/modules/order-requests';
 import { useManagerAccess } from '@/lib/use-manager-access';
@@ -108,6 +120,9 @@ export function OrderRequestsPage() {
   const [view, setView] = useUrlTabs<OrderRequestView>('view', VIEWS, 'open');
   const counts = useOrderRequestCounts();
   const [calling, setCalling] = useState<OrderRequest | null>(null);
+  const [source, setSource] = useState('');
+  const { data: sourceCounts } = useOrderRequestSourceCounts(view);
+  const sourceTotal = Object.values(sourceCounts ?? {}).reduce((a, b) => a + b, 0);
 
   return (
     <div className="space-y-4">
@@ -141,10 +156,25 @@ export function OrderRequestsPage() {
         qo'ng'iroq kartasi bo'lmasin. Bir qatorli ro'yxat va o'zicha
         chizilgan karta sinab ko'rilgan, ikkalasi ham rad etilgan.
       */}
+      {/* Manba chiplari — bot so'rovi, javobsiz qo'ng'iroq va operator
+          qayta qo'ng'irog'i bitta navbatda. */}
+      <FilterCountChips
+        activeValue={source}
+        onSelect={setSource}
+        items={[
+          { value: '', label: t('orderRequests.sources.all'), count: sourceTotal },
+          ...ORDER_REQUEST_SOURCES.map((s) => ({
+            value: s,
+            label: t(`orderRequests.sources.${s}`),
+            count: sourceCounts?.[s] ?? 0,
+          })),
+        ]}
+      />
+
       <PaginatedListView<OrderRequest>
-        queryKey={[...orderRequestKeys.all, 'page', view]}
+        queryKey={[...orderRequestKeys.all, 'page', view, source]}
         url="/order-requests"
-        params={{ view }}
+        params={{ view, ...(source ? { source } : {}) }}
         bare
         refetchInterval={view === 'open' ? 30_000 : false}
         loadingState={<LoadingState kind="data" />}
@@ -228,7 +258,20 @@ function RequestCard({
     : null;
   const address = request.addressText ?? customer.address ?? null;
   const fromCall = request.source === 'missed_call';
-  const HeadIcon = fromCall ? PhoneMissed : ShoppingBasket;
+  const operatorCall = isOperatorCallSource(request.source);
+  const HeadIcon = fromCall
+    ? PhoneMissed
+    : request.source === 'outreach'
+      ? CalendarClock
+      : operatorCall
+        ? Phone
+        : ShoppingBasket;
+  const deferText = formatOperatorCallReason(
+    request.deferReason,
+    request.note,
+    t,
+    'followUpDeferReasons',
+  );
 
   return (
     <Card
@@ -273,6 +316,19 @@ function RequestCard({
             <Fact icon={PhoneMissed} label={t('orderRequests.call.source')}>
               <MissedCallLine request={request} />
             </Fact>
+          </div>
+        ) : operatorCall ? (
+          /* Operator o'zi yozgan qo'ng'iroq yoki reja — mijoz xizmat/vaqt
+             tanlamagan; manba va «keyinroq» sababi. */
+          <div className={cn(surfaceInsetPanel(), 'grid gap-3 p-3 sm:grid-cols-2')}>
+            <Fact icon={HeadIcon} label={t('orderRequests.sourceCall.label')}>
+              {t(`orderRequests.sourceCall.${request.source}`)}
+            </Fact>
+            {deferText && open ? (
+              <Fact icon={CalendarClock} label={t('orderRequests.sourceCall.reason')}>
+                {deferText}
+              </Fact>
+            ) : null}
           </div>
         ) : (
         <div className={cn(surfaceInsetPanel(), 'grid gap-3 p-3 sm:grid-cols-2 xl:grid-cols-4')}>
@@ -462,8 +518,22 @@ function OpenState({ request }: { request: OrderRequest }) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
   const last = request.attemptLog[request.attemptLog.length - 1];
+  // «Keyinroq» sababi — operator qo'ng'irog'i kartasida o'z qatorida turadi.
+  const deferText = isOperatorCallSource(request.source)
+    ? null
+    : formatOperatorCallReason(
+        request.deferReason,
+        request.deferReason ? request.note : null,
+        t,
+        'followUpDeferReasons',
+      );
   return (
     <>
+      {deferText ? (
+        <p className="text-xs text-muted-foreground">
+          {t('orderRequests.sourceCall.reason')}: {deferText}
+        </p>
+      ) : null}
       {request.attempts > 0 && last ? (
         <p className="text-xs text-muted-foreground">
           {t('orderRequests.state.attempts', {
@@ -485,7 +555,8 @@ function OpenState({ request }: { request: OrderRequest }) {
 }
 
 /** Ko'rib chiqilgan so'rov: natija bitta jumla bilan. */
-function ClosedOutcome({ request }: { request: OrderRequest }) {
+/** Mijoz kartasidagi «Murojaatlar» tabi ham shu ko'rinishni ishlatadi. */
+export function ClosedOutcome({ request }: { request: OrderRequest }) {
   const { t } = useTranslation();
   const { formatDateTime, formatDateAbsolute } = useFormatDate();
   const role = useAuthStore((s) => s.user?.role);
@@ -705,7 +776,9 @@ function CallDialog({
   const [choice, setChoice] = useState<Choice>('agreed');
   const [callbackAt, setCallbackAt] = useState<Date | null>(null);
   const [reason, setReason] = useState<OrderRequestDeclineReason | null>(null);
+  const [deferReason, setDeferReason] = useState<FollowUpDeferReason | null>(null);
   const [note, setNote] = useState('');
+  const [name, setName] = useState('');
   const { mutate: markCallingMutate } = markCalling;
 
   useEffect(() => {
@@ -719,10 +792,20 @@ function CallDialog({
     choice === 'no_answer' ||
     choice === 'fake' ||
     choice === 'not_order' ||
-    (choice === 'callback' && !!callbackAt) ||
+    (choice === 'callback' &&
+      !!callbackAt &&
+      !!deferReason &&
+      (deferReason !== 'other' || !!note.trim())) ||
     (choice === 'declined' && !!reason);
 
-  const fromCall = request.source === 'missed_call';
+  // Botsiz murojaat (javobsiz qo'ng'iroq, operator qo'ng'irog'i, reja) —
+  // mijozga botda xabar ketmaydi, izohlar shuni aytadi.
+  const fromCall = request.source !== 'telegram';
+  // Ismsiz odam bilan gaplashildi — ismi shu yerda yoziladi, aks holda
+  // «Keyinroq»/«Voz kechdi» bilan qolgan qiziqqan odam ismsiz qolardi.
+  const askName =
+    request.customer.unknown === true &&
+    (choice === 'callback' || choice === 'declined' || choice === 'not_order');
   const options = (
     ['agreed', 'callback', 'declined', 'not_order', 'no_answer'] as const
   ).map((value) => ({
@@ -745,18 +828,30 @@ function CallDialog({
       navigate(buildOrderRequestOrderHref(request));
       return;
     }
+    const customerName = askName && name.trim() ? name.trim() : undefined;
     await save.mutateAsync({
       id: request.id,
-      data:
-        choice === 'callback'
-          ? { result: 'callback', callbackAt: callbackAt!.toISOString() }
+      data: {
+        customerName,
+        ...(choice === 'callback'
+          ? {
+              result: 'callback' as const,
+              callbackAt: callbackAt!.toISOString(),
+              deferReason: deferReason!,
+              note: note.trim() || undefined,
+            }
           : choice === 'declined'
-            ? { result: 'declined', declineReason: reason!, note: note.trim() || undefined }
+            ? {
+                result: 'declined' as const,
+                declineReason: reason!,
+                note: note.trim() || undefined,
+              }
             : choice === 'fake'
               ? { result: 'fake', note: note.trim() || undefined }
               : choice === 'not_order'
                 ? { result: 'not_order', note: note.trim() || undefined }
-                : { result: 'no_answer' },
+                : { result: 'no_answer' }),
+      } as OrderRequestOutcomeInput,
     });
     toast.success(
       choice === 'not_order'
@@ -805,6 +900,48 @@ function CallDialog({
                 {t('orderRequests.outcome.callback.hint')}
               </p>
               <CallbackPicker value={callbackAt} onChange={setCallbackAt} />
+              <div>
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  {t('orderRequests.outcome.deferReasonLabel')}
+                </label>
+                <Select
+                  value={deferReason ?? undefined}
+                  onValueChange={(v) => setDeferReason(v as FollowUpDeferReason)}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder={t('common.actions.select')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {FOLLOW_UP_DEFER_REASONS.map((r) => (
+                      <SelectItem key={r} value={r}>
+                        {t(`followUpDeferReasons.${r}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {deferReason === 'other' ? (
+                <Textarea
+                  rows={2}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder={t('orderRequests.outcome.notePlaceholder')}
+                />
+              ) : null}
+            </div>
+          ) : null}
+
+          {askName ? (
+            <div>
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                {t('orderRequests.outcome.nameLabel')}
+              </label>
+              <Input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                maxLength={255}
+                placeholder={t('orderRequests.outcome.namePlaceholder')}
+              />
             </div>
           ) : null}
 

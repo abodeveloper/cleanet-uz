@@ -1065,7 +1065,7 @@ export const uzCyrl: TranslationSchema = {
   },
   orderRequests: {
     title: 'Мурожаатлар',
-    subtitle: 'Ботдан келган буюртма сўровлари ва корхона рақамига жавобсиз қолган қўнғироқлар. Қўнғироқ қилинг ва натижани ёзинг.',
+    subtitle: 'Қизиққан ҳар бир одам: ботдан сўров, жавобсиз қўнғироқ, оператор қўнғироғи ва қайта қўнғироқлар. Қўнғироқ қилинг ва натижани ёзинг.',
     views: {
       open: 'Очиқ',
       closed: 'Кўриб чиқилган',
@@ -1111,10 +1111,25 @@ export const uzCyrl: TranslationSchema = {
     },
     outsideArea: 'Хизмат ҳудудидан ташқарида · цехдан {{km}} км',
     openMap: 'Харитада очиш',
+    sources: {
+      all: 'Ҳаммаси',
+      telegram: 'Ботдан',
+      missed_call: 'Жавобсиз қўнғироқ',
+      call: 'Оператор қўнғироғи',
+      outreach: 'Режа',
+    },
+    sourceCall: {
+      label: 'Қаердан',
+      call: 'Оператор қўнғироғи',
+      outreach: 'Режалаштирилган қўнғироқ',
+      reason: 'Нега кейинроқ',
+      referenceTitle: 'Қўнғироқ · {{date}}',
+      fromOutreach: 'Режалаштирилган қўнғироқдан очилган',
+    },
     call: {
       source: 'Жавобсиз қўнғироқ',
       unknownName: 'Нотаниш рақам',
-      notInBase: 'Базада йўқ',
+      notInBase: 'Янги рақам',
       once: '{{time}} да қўнғироқ қилди, жавоб берилмади',
       many: '{{count}} марта қўнғироқ қилди, жавоб берилмади · охиргиси {{time}}',
       alsoCalled: 'Шунингдек {{count}} марта қўнғироқ қилди, жавоб берилмади · охиргиси {{time}}',
@@ -1148,6 +1163,9 @@ export const uzCyrl: TranslationSchema = {
       unblock: 'Тўсиқни олиб ташлаш',
     },
     outcome: {
+      deferReasonLabel: 'Қайта қўнғироқ сабаби',
+      nameLabel: 'Мижознинг исми (ихтиёрий)',
+      namePlaceholder: 'Гаплашганда билган бўлсангиз ёзинг',
       title: 'Қўнғироқ натижаси',
       agreed: {
         title: 'Келишилди',
@@ -2251,6 +2269,31 @@ export const uzCyrl: TranslationSchema = {
     },
   },
   reports: {
+    leadFunnel: {
+      title: 'Мурожаатлар воронкаси',
+      empty: 'Бу даврда мурожаат бўлмаган.',
+      verdict: 'Бу даврда {{total}} та мурожаат келди, {{converted}} таси буюртма бўлди ({{rate}}%).',
+      topReason: 'Кўп йўқотиш сабаби — {{reason}} ({{count}} та).',
+      newVsReturning: 'Янги одамлар: {{newTotal}} та, буюртма {{newRate}}% · Аввал буюртма берганлар: {{retTotal}} та, буюртма {{retRate}}%.',
+      speedHint: 'Биринчи жавоб — мурожаат келганидан оператор биринчи марта гаплашгунича (ўртача қиймат). Оператор ўзи ёзган қўнғироқ ва режада ҳисобланмайди.',
+      reasonsTitle: 'Йўқотиш сабаблари',
+      noReasons: 'Воз кечганлар йўқ.',
+      operatorsTitle: 'Операторлар',
+      minutes: '{{count}} дақ',
+      hours: '{{count}} соат',
+      hoursMinutes: '{{hours}} соат {{minutes}} дақ',
+      cols: {
+        source: 'Қаердан',
+        total: 'Келди',
+        contacted: 'Гаплашилди',
+        converted: 'Буюртма',
+        lost: 'Йўқотилди',
+        notOrder: 'Буюртма эмас',
+        open: 'Очиқ',
+        speed: 'Биринчи жавоб',
+        operator: 'Оператор',
+      },
+    },
     empty: 'Маълумот йўқ',
     fulfillmentFilter: {
       label: 'Режим',
@@ -2349,7 +2392,7 @@ export const uzCyrl: TranslationSchema = {
       orders: 'Танланган муддатда очилган буюртмалар сони.',
       completed: 'Танланган муддатда якунланган буюртмалар.',
       avgCheck: 'Якунланган буюртмалар умумий суммаси буюртмалар сонига бўлинади.',
-      newCustomers: 'Танланган муддатда янги қўшилган мижозлар.',
+      newCustomers: 'Танланган муддатда биринчи буюртмасини берганлар (буюртмасиз мурожаатлар саналмайди).',
       totalItems: 'Бекор қилинмаган буюртмалардаги буюмлар сони.',
       expressShare: 'Тезкор буюртмаларнинг умумий ичидаги фоизи (бекорлар ҳисобга олинмайди).',
       repeatRate:
@@ -6389,6 +6432,7 @@ export const uzCyrl: TranslationSchema = {
     telegram: 'Telegram',
     referral: 'Таниш орқали',
     manual: 'Қўлда',
+    phone: 'Телефон орқали',
   },
   dashboard: {
     superAdmin: {
@@ -6894,6 +6938,14 @@ export const uzCyrl: TranslationSchema = {
     description: 'Телефон рақам бўйича мижозни топинг ёки янгисини қўшинг, натижани белгиланг',
     newCustomer: 'Янги мижоз маълумотлари',
     newCustomerHint: 'Бу рақамли мижоз ҳали йўқ — мижоз маълумотларини киритинг',
+    openRequest: {
+      title: 'Бу одамда очиқ мурожаат бор: {{source}} · {{date}}',
+      description: 'Натижани шу ерда ёзсангиз ўша мурожаат ёпилади ёки янгиланади — иккинчиси очилмайди.',
+    },
+    unknownName: {
+      title: 'Исми ҳали номаълум',
+      hint: 'Бу рақамдан жавобсиз қўнғироқ бўлган. Исмини сўраб ёзинг — буюртма исмсиз очилмайди.',
+    },
     sections: {
       phone: 'Мижоз телефони',
       phoneHint: 'Рақамни киритинг — мижозларингиз орасидан автоматик қидирилади',
@@ -9337,6 +9389,27 @@ export const uzCyrl: TranslationSchema = {
     },
   },
   customers: {
+    requests: {
+      title: 'Мурожаатлар',
+      description: 'Ҳар қизиқиш: қачон, қаердан ва нима билан тугади',
+      empty: 'Мурожаат йўқ',
+      open: 'Очиқ — қўнғироқ кутмоқда',
+      goToQueue: 'Мурожаатларда очиш',
+    },
+    stageFilter: {
+      all: 'Ҳаммаси',
+      lead: 'Қизиққанлар',
+      customer: 'Мижозлар',
+      regular: 'Доимий',
+      lapsed: 'Йўқотилган',
+    },
+    stageBadge: {
+      lead: 'Қизиққан',
+      customer: 'Мижоз',
+      regular: 'Доимий',
+      lapsed: 'Йўқотилган',
+    },
+    unknownName: 'Исми номаълум',
     title: 'Мижозлар',
     description: 'Якуний мижозлар базаси ва қарзлар',
     searchPlaceholder: 'Исм, телефон ёки манзил...',
@@ -9562,6 +9635,7 @@ export const uzCyrl: TranslationSchema = {
       orders: 'Буюртмалар',
       payments: 'Тўловлар',
       calls: 'Қўнғироқлар',
+      requests: 'Мурожаатлар',
     },
     orders: {
       empty: 'Бу мижоз учун буюртмалар йўқ',
@@ -11470,6 +11544,11 @@ export const uzCyrl: TranslationSchema = {
             hint: 'Етказилгандан кейинги кунга шу соатга режалаштирилади.',
             unit: '',
           },
+          lead_response_minutes: {
+            label: 'Мурожаат жавобсиз қолса',
+            hint: 'Янги мурожаат шунча дақиқа жавобсиз қолса, раҳбар ва менежерга хабар боради (операторлар иш вақтида). 0 — ўчиқ.',
+            unit: 'дақиқа',
+          },
           loss_investigation_days: {
             label: 'Йўқотиш тергови',
             hint: 'Қарор шунча кун ичида кутилади. 0 — муддат ва эслатма йўқ.',
@@ -12939,6 +13018,11 @@ export const uzCyrl: TranslationSchema = {
         who: 'Қайта қўнғироқни белгилаган оператор',
         when: '«Мурожаатлар» да белгиланган вақт келганда',
       },
+      order_request_slow: {
+        text: 'Мурожаатга белгиланган вақтдан кўп жавоб берилмади',
+        who: 'Раҳбар ва менежер',
+        when: '«Мурожаат жавобсиз қолса» созламаси ёқилган ва операторлар иш вақтида янги мурожаат шунча дақиқа жавобсиз қолганда',
+      },
       missed_call_request: {
         text: 'Корхона рақамига қўнғироқ жавобсиз қолди — қайта қўнғироқ қилинг',
         who: 'Операторлар (оператор бўлмаса — раҳбар ва менежер)',
@@ -13516,6 +13600,7 @@ export const uzCyrl: TranslationSchema = {
     bot_order_request: { title: 'Ботдан буюртма сўрови', body: 'Мижоз: {{customer}} · Тел: {{phone}} · Хизматлар: {{services}} · Қулай вақт: {{botWhen}} · Қўнғироқ қилиб буюртма очинг' },
     bot_order_request_new: { title: 'Ботдан янги мижоз буюртма сўради', body: 'Мижоз: {{customer}} · Тел: {{phone}} · Хизматлар: {{services}} · Қулай вақт: {{botWhen}} · Қўнғироқ қилиб буюртма очинг' },
     order_request_callback: { title: 'Мурожаат: қайта қўнғироқ вақти келди', body: 'Мижоз: {{customer}} · Тел: {{phone}}' },
+    order_request_slow: { title: '{{count}} та мурожаатга {{minutes}} дақиқадан бери жавоб берилмади', body: 'Кимлар: {{names}} · Мурожаатларда кўринг' },
     missed_call_request: { title: 'Жавобсиз қўнғироқ — қайта қўнғироқ қилинг', body: 'Мижоз: {{customer}} · Тел: {{phone}}' },
     missed_call_request_new: { title: 'Нотаниш рақамдан жавобсиз қўнғироқ', body: 'Тел: {{phone}} · Қайта қўнғироқ қилинг' },
     customer_rating_low: { title: 'Мижоз паст баҳо қўйди — № {{n}}', body: 'Баҳо: {{rating}}/5 · Мижоз: {{customer}} · Тел: {{phone}} · Изоҳ: {{comment}}' },

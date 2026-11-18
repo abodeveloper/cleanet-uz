@@ -8,8 +8,23 @@ export type OrderRequestStatus =
   | 'cancelled'
   /** Gaplashildi, lekin buyurtma emas. */
   | 'not_order';
-/** `telegram` — mijoz botdan; `missed_call` — javobsiz qo'ng'iroqdan tizim ochgan. */
-export type OrderRequestSource = 'telegram' | 'missed_call';
+/**
+ * `telegram` — mijoz botdan; `missed_call` — javobsiz qo'ng'iroqdan tizim
+ * ochgan; `call` — operator qo'ng'iroq natijasini yozgan; `outreach` —
+ * oldindan rejalashtirilgan qo'ng'iroq (AI tavsiyasi).
+ */
+export const ORDER_REQUEST_SOURCES = [
+  'telegram',
+  'missed_call',
+  'call',
+  'outreach',
+] as const;
+export type OrderRequestSource = (typeof ORDER_REQUEST_SOURCES)[number];
+
+/** Operator qo'ng'irog'idan yoki rejadan — mijoz hech narsa tanlamagan. */
+export function isOperatorCallSource(source: string): boolean {
+  return source === 'call' || source === 'outreach';
+}
 export type OrderRequestWhen = 'today' | 'tomorrow' | 'agree';
 export type OrderRequestView = 'open' | 'closed';
 
@@ -55,6 +70,10 @@ export interface OrderRequest {
   maxAttempts: number;
   attemptLog: OrderRequestAttempt[];
   callbackAt: string | null;
+  /** «Keyinroq» sababi (`FOLLOW_UP_DEFER_REASONS`). */
+  deferReason?: string | null;
+  /** Birinchi marta gaplashilgan payt (javob tezligi). */
+  firstContactAt?: string | null;
   calling: { id: string; fullName: string; at: string } | null;
   blockedUntil: string | null;
   handledAt: string | null;
@@ -83,9 +102,19 @@ export interface OrderRequestCounts {
   due: number;
 }
 
-export type OrderRequestOutcomeInput =
+export type OrderRequestOutcomeInput = (
   | { result: 'no_answer' }
-  | { result: 'callback'; callbackAt: string }
+  | {
+      result: 'callback';
+      callbackAt: string;
+      /** «Keyinroq» sababi (`FOLLOW_UP_DEFER_REASONS`). */
+      deferReason?: string;
+      note?: string;
+    }
   | { result: 'declined'; declineReason: OrderRequestDeclineReason; note?: string }
   | { result: 'not_order'; note?: string }
-  | { result: 'fake'; note?: string };
+  | { result: 'fake'; note?: string }
+) & {
+  /** Ismsiz odam — gaplashib bilingan ism (ixtiyoriy). */
+  customerName?: string;
+};

@@ -226,6 +226,15 @@ export class ReportsController {
     return this.reportsService.getServicesReport(query);
   }
 
+  @Get('lead-funnel')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER)
+  @ApiOperation({
+    summary: 'Murojaatlar voronkasi: manba, natija, sabab, javob tezligi',
+  })
+  getLeadFunnel(@Query() query: ReportsQueryDto) {
+    return this.reportsService.getLeadFunnel(query);
+  }
+
   @Get('customers')
   @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER)
   @ApiOperation({

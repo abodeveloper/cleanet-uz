@@ -225,6 +225,7 @@ export const companySettingsSchema = z
       promise_notice_days: numberInRange(0, 14),
       quality_call_hour: numberInRange(0, 23),
       loss_investigation_days: numberInRange(0, 60),
+      lead_response_minutes: numberInRange(0, 240),
       logistics_in_van_minutes: numberInRange(15, 720),
       logistics_en_route_minutes: numberInRange(15, 720),
       logistics_handover_minutes: numberInRange(5, 480),

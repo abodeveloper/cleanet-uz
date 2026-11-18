@@ -261,6 +261,8 @@ const TIMING_GROUPS = [
       "storage_notice_days",
       "debt_notice_days",
       "quality_call_hour",
+      // Murojaat javobsiz qolsa — rahbarga xabar (0 — o'chiq).
+      "lead_response_minutes",
       // Yo'qotish tergovi muddati ham shu guruhda: qiymatning yagona
       // ta'siri — eslatma qachon ketishi.
       "loss_investigation_days",
@@ -305,6 +307,7 @@ const TIMING_LIMITS: Record<string, { min: number; max: number }> = {
   promise_notice_days: { min: 0, max: 14 },
   quality_call_hour: { min: 0, max: 23 },
   loss_investigation_days: { min: 0, max: 60 },
+  lead_response_minutes: { min: 0, max: 240 },
   logistics_in_van_minutes: { min: 15, max: 720 },
   logistics_en_route_minutes: { min: 15, max: 720 },
   logistics_handover_minutes: { min: 5, max: 480 },
@@ -337,6 +340,7 @@ const TIMING_DEFAULTS: Record<(typeof TIMING_FIELDS)[number], number> = {
   promise_notice_days: 1,
   quality_call_hour: 10,
   loss_investigation_days: 3,
+  lead_response_minutes: 0,
   logistics_in_van_minutes: 120,
   logistics_en_route_minutes: 120,
   logistics_handover_minutes: 30,
@@ -1808,7 +1812,7 @@ export function SettingsPage() {
                                           )}
                                         </p>
                                       </div>
-                                      <div className="sm:w-44">
+                                      <div className="shrink-0 sm:w-44">
                                         {HOUR_FIELDS.has(code) ? (
                                           <Controller
                                             control={companyForm.control}

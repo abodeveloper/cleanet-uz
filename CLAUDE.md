@@ -714,8 +714,9 @@ buyurtma/mijoz faqat savoldagi raqam yoki shu javob uchun olingan
 ma'lumotdan (sxemada `enum`). Dastlab IKKI amal edi va ikkalasi ham pulga
 tegmaydi: `mark_urgent`, `schedule_call` (≤10 mijoz). Pul amallari alohida
 qaror bilan. `scheduleSalesCall` qo'ng'iroq JURNALIGA yozmaydi — hech kim
-gaplashmagan, yozuv soxta dalil bo'lardi; mijozda ochiq sotuv qo'ng'irog'i
-bo'lsa yangisi ochilmaydi. Amal so'ralgan javob keshlanmaydi. Karta matni
+gaplashmagan, yozuv soxta dalil bo'lardi; 2026-11-19 dan u MUROJAAT ochadi
+(`schedulePlannedCall`, manba `outreach`), odamda ochiq murojaat bo'lsa
+yangisi ochilmaydi. Amal so'ralgan javob keshlanmaydi. Karta matni
 web va mobil uchun BITTA (`frontend/src/modules/ai-assistant/actions.ts`),
 web kartasi holati suhbat tarixida saqlanadi. Yangi amal: turi va rollari
 `assistant-actions.ts`, tekshiruv `validate`, bajarish `confirm`, karta
@@ -5036,9 +5037,10 @@ kalit bo'lib chiqqan edi — foydalanuvchi rad etgan. Migratsiya
   (`DELETE /order-requests/:id/calling`, faqat o'z belgisi) — aks holda
   hech kim gaplashmayotgan mijoz 10 daqiqa «band» ko'rinardi;
 - konversiyada mijozga botda «#N buyurtma ochildi» xabari;
-- menyu bandi faqat `NavFlags.orderRequests === true` (branding
-  `botOrderingEnabled` YOKI `telephonyEnabled` — `useOrderRequestsEnabled`)
-  — mobil bayroq uzatmaydi, ekrani hali yo'q;
+- menyu bandi `NavFlags.orderRequests === true` da — 2026-11-19 dan HAR
+  korxonada (`useOrderRequestsEnabled`: branding yuklangach; operator
+  qo'ng'irog'i va qayta qo'ng'iroqlar ham shu yerda) — mobil bayroq
+  uzatmaydi, ekrani hali yo'q (mobilda qayta qo'ng'iroq ro'yxati YO'Q);
 - xabar `bot_order_request` — operatorlar bajaruvchi, rahbar/menejer
   kuzatuvchi; operator yo'q bo'lsa rahbar bajaruvchi.
 Mijoz o'z so'rovini botdagi «Buyurtmalarim» tepasida ko'radi va bekor
@@ -5057,9 +5059,12 @@ qo'ng'irog'i `missed` bo'lib yozilardi-yu, undan ish chiqmasdi. Endi
   `submit` bilan BIR (`bot-request:<korxona>:<raqam>`);
 - qo'ng'iroq `telephony_calls.order_request_id` bilan ATOMAR egallanadi;
   telefoniya moduli order-requests'ni bilmaydi (navbat jadvalni o'qiydi);
-- **notanish raqam MIJOZ QILIB YOZILMAYDI** (rahbar qarori: odam faqat
-  «Kelishildi» da mijoz bo'ladi). `convertForOrder` shuning uchun RAQAM
-  bo'yicha ham izlaydi, mijozni bog'laydi va mijozning HAMMA ochiq
+- **notanish raqam ODAM sifatida SAQLANADI** (2026-11-19 qarori — pastdagi
+  «Odamlar bazasi va bosqich»): ismsiz (`customers.name_unknown`, ism
+  o'rnida raqam), manba `phone`, so'rov `new_customer = true` — «Soxta»
+  uni o'chiradi. Cron'da tenant yo'q — odam `attach()` tranzaksiyasida,
+  raqam qulfi ostida yaratiladi. `convertForOrder` eski (odamsiz)
+  yozuvlar uchun RAQAM bo'yicha ham izlaydi va mijozning HAMMA ochiq
   so'rovini o'sha buyurtmaga yopadi;
 - tizim ochgan so'rov mijozga ko'rinmaydi va botdan buyurtmani to'smaydi
   (`CUSTOMER_SUBMITTED_SOURCES` — `pendingRequest`, `submit`,
@@ -5069,6 +5074,69 @@ qo'ng'irog'i `missed` bo'lib yozilardi-yu, undan ish chiqmasdi. Endi
   buzardi. Mijozga xabar yo'q;
 - xabar `missed_call_request` (`_new` — notanish raqam), mavzu `followup`.
 Guard: `order-requests/missed-call-requests.int.spec.ts`.
+
+**Odamlar bazasi va bosqich — HubSpot «kontakt + deal» naqshi** (2026-11-19,
+rahbar bilan kelishilgan; 18-noyabrdagi «mijoz faqat buyurtmada» qarorini
+ALMASHTIRADI — rahbar: «qiziqqan odamni o'zimizda olib qolishimiz kerak»).
+Har qiziqqan odam `customers` da SAQLANADI va hech qachon yo'qolmaydi
+(faqat «Soxta» o'chadi); har qiziqish — unga bog'langan murojaat
+(`customer_order_requests`). Bosqich USTUNDA SAQLANMAYDI, buyurtmalardan
+hisoblanadi (`common/utils/customer-stage.util.ts`): Qiziqqan (bekor
+qilinmagan buyurtmasi yo'q) · Mijoz · Doimiy (3+ yakunlangan —
+`RHYTHM_MIN_ORDERS` bilan bir chegara, guard) · Yo'qotilgan (o'z ritmida
+qaytmagan — `lapsedByRhythm`, «Tahlil» bilan BITTA qoida; 1,5 yildan
+ko'p jim doimiy ham). Bosqichlar kesishmaydi. «Mijozlar» sahifasida
+chiplar (`GET /customers/stage-counts` — ro'yxat bilan bir filtr),
+ism yonida belgi (oddiy «Mijoz» — belgisiz).
+- **«Yangi mijozlar» = BIRINCHI buyurtmasi davrda** (`FIRST_ORDER_SQL`),
+  bazaga yozilgan sana EMAS — hisobot (`countNewCustomers`), «Tahlil»
+  (`business_day_stats`, migratsiya `1793390000000` yig'indini tozalab
+  qayta hisoblatadi) va «jami mijozlar» (`hasOrderSql`) bitta qoidada.
+  Yangi «mijozlar soni» yozsang shu util'dan ol. Guard:
+  `common/utils/customer-stage.util.spec.ts`.
+- **Ismsiz odam** (`name_unknown`): ekranda «Ismi noma'lum», buyurtma
+  ISMSIZ ochilmaydi (`orders.service` → «Avval mijozning ismini
+  kiriting»; formada ism maydoni — `customerNameUnknown`, server
+  `nameUnknownPerson` faqat belgisi bor odamga yozadi). Ism o'zgarsa belgi
+  tushadi (raqamni qayta saqlash tushirmaydi).
+- **Murojaatda javob tezligi:** `first_contact_at/by_id` — birinchi
+  GAPLASHILGAN payt (keyinroq, voz kechdi, buyurtma emas, buyurtma ochildi;
+  javob bermagan urinish va «soxta» emas). «Keyinroq» sababi —
+  `defer_reason` (`FollowUpDeferReason` kodlari).
+- **Operator qo'ng'irog'i = murojaat; sotuv qo'ng'iroqlari BIRLASHTIRILGAN**
+  (`OrderRequestsService.recordOperatorCall`, `handleOperatorCall` dan):
+  buyurtma — ochiq murojaat «Kelishildi», yo'q bo'lsa `source = 'call'`
+  qatori (outbox'dagi `convertForOrder` ikkinchi marta yozmaydi); «Keyinroq»
+  — sotuv qo'ng'irog'i EMAS, ochiq murojaat (vaqt + `defer_reason`, eslatma
+  murojaatdan); «Rad etdi» — murojaat `declined` (sabab kodlari bir xil).
+  Odamda ochiq murojaat bo'lsa yangisi ochilmaydi — o'shanga yoziladi. AI
+  «qo'ng'iroq rejalashtir» amali — `schedulePlannedCall`, manba `outreach`
+  (hech kim gaplashmagan — birinchi bog'lanish yozilmaydi). «Qo'ng'iroqlar →
+  Reja» menyuda YO'Q, `/follow-ups/scheduled` → `/order-requests`;
+  «Murojaatlar» endi HAR korxonada (`useOrderRequestsEnabled`). Eski ochiq
+  sotuv qo'ng'iroqlari migratsiya `1793400000000` bilan murojaatga ko'chadi
+  (o'zi `completed` bo'lib tarixda qoladi). Sifat qo'ng'iroqlari o'z joyida.
+  «Murojaatlar» natija oynasida «Keyinroq» sababi majburiy, ismsiz odamga
+  ixtiyoriy ism maydoni (`adoptName` — faqat `name_unknown` odamga).
+  Guard: `order-requests/operator-call-requests.int.spec.ts`.
+- **Odam kartasi** — «Murojaatlar» tabi (`CustomerRequestsCard`,
+  `GET /order-requests/customer/:id`; kassir ko'rmaydi), sarlavhada bosqich
+  belgisi. Buyurtma formasida odamning OCHIQ murojaati bo'lsa ogohlantirish
+  (`operatorCall.openRequest`) — natija uni yopadi/yangilaydi.
+- **Voronka** — «Hisobotlar → Mijozlar» ichida bo'lim (`LeadFunnelSection`,
+  `GET /reports/lead-funnel`, rahbar va menejer): avval xulosa jumla, keyin
+  manba jadvali (keldi / gaplashildi / buyurtma / yo'qotildi / ochiq /
+  birinchi javob — mediana), YANGI va QAYTGAN odam alohida (doimiy mijoz
+  konversiyani yolg'on oshirardi), yo'qotish sabablari, operatorlar.
+  «Soxta» sanalmaydi; `call`/`outreach` javob tezligiga kirmaydi.
+  Guard: `reports/lead-funnel.int.spec.ts`.
+- **Javob tezligi ogohlantirishi** — `timing_rules.lead_response_minutes`
+  (standart 0 = o'chiq, 0–240; «Muddat va eslatma sozlamalari → Eslatmalar»):
+  yangi `telegram`/`missed_call` murojaat shuncha daqiqa gaplashilmay tursa
+  rahbar va menejerga BITTA yig'ilgan xabar `order_request_slow` (kuzatuvchi,
+  «muammo»), har murojaat bir marta (`orderReqSlow:<id>`), operator ish
+  vaqtidan tashqarida jim (`customerSchedule.openNow`), 2 kundan eskisi
+  olinmaydi.
 
 **Buyurtmada mijoz manbasi** — `orders.customer_source`: ochilgan PAYTDAGI
 `customers.source` nusxasi (mijoz kartasida manba keyin tahrirlanadi).

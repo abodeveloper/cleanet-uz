@@ -16,6 +16,19 @@ export function useCustomer(id: string | undefined) {
   });
 }
 
+/** Bosqich chiplari soni — ro'yxat bilan bir xil filtrlar (bosqichsiz). */
+export function useCustomerStageCounts(params: Record<string, unknown>) {
+  const rest = Object.fromEntries(
+    Object.entries(params).filter(
+      ([key]) => !['stage', 'page', 'limit', 'sortBy', 'sortOrder'].includes(key),
+    ),
+  );
+  return useQuery({
+    queryKey: [...queryKeys.customers.all, 'stage-counts', rest],
+    queryFn: () => customersApi.stageCounts(rest),
+  });
+}
+
 export function useCustomerLocationHistory(id: string | undefined) {
   return useQuery({
     queryKey: queryKeys.customers.locationHistory(id ?? ''),

@@ -2,6 +2,7 @@ import {
   AI_CALLBACK_PREFIX,
   CustomerBotAiReplyService,
 } from './customer-bot-ai-reply.service';
+import { adoptTelegramName } from './customer-name';
 import { resolveLocalUploadPath } from '../../common/utils/upload-files.util';
 import { withPendingWaiver, withPendingWaivers } from './customer-balance';
 import { Injectable } from '@nestjs/common';
@@ -527,6 +528,7 @@ export class TelegramCustomerBotService {
       await this.linkCustomer(chatId, customers[0], {
         username: meta.username,
         linkedPhone: phone,
+        suggestedName: meta.suggestedName,
       });
       return;
     }
@@ -565,7 +567,11 @@ export class TelegramCustomerBotService {
   private async linkCustomer(
     chatId: string,
     customer: Customer,
-    meta: { username?: string | null; linkedPhone: string },
+    meta: {
+      username?: string | null;
+      linkedPhone: string;
+      suggestedName?: string;
+    },
   ): Promise<void> {
     // Band bo'lishi faqat SHU korxona ichida: boshqa korxonada shu odamning
     // o'z mijoz yozuvi bo'lishi normal holat.
@@ -582,6 +588,9 @@ export class TelegramCustomerBotService {
     const cleanUser = meta.username?.replace(/^@/, '').trim();
     if (cleanUser) customer.telegramUsername = cleanUser;
     customer.telegramLinkedPhone = meta.linkedPhone;
+    // Javobsiz qo'ng'iroqdan ismsiz saqlangan odam — Telegram'dagi ismi
+    // olinadi, aks holda salomlashuvda raqam turardi.
+    adoptTelegramName(customer, meta.suggestedName);
     await this.customerRepo.save(customer);
     await this.sessions.clear(chatId);
 

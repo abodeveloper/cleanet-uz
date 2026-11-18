@@ -484,19 +484,16 @@ function payrollNavGroup(): NavGroup {
   };
 }
 
-/** Qo'ng'iroqlar: jurnal, reja, sifat bahosi, telefoniya. */
+/**
+ * Qo'ng'iroqlar: jurnal, sifat bahosi, telefoniya. «Reja» (sotuv
+ * qo'ng'iroqlari) 2026-11-19 dan «Murojaatlar» da — bitta operator navbati.
+ */
 function callsNavGroup(): NavGroup {
   return {
     labelKey: 'nav.calls',
     icon: PhoneCall,
     children: [
       { to: '/follow-ups/logs', labelKey: 'nav.callsLogs', icon: Phone },
-      {
-        to: '/follow-ups/scheduled',
-        labelKey: 'nav.callsScheduled',
-        icon: CalendarClock,
-        badgeKey: 'callsScheduled',
-      },
       {
         to: '/follow-ups/quality',
         labelKey: 'nav.callsQuality',

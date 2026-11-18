@@ -43,6 +43,13 @@ export class CustomersController {
     return this.customersService.findAll(query);
   }
 
+  @Get('stage-counts')
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: 'Bosqichlar soni (Qiziqqan / Mijoz / Doimiy / Yo‘qotilgan)' })
+  stageCounts(@Query() query: CustomersListQueryDto) {
+    return this.customersService.stageCounts(query);
+  }
+
   @Get('map')
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN, UserRole.CASHIER)
   @ApiOperation({ summary: 'Mijozlar xaritasi — joyi kiritilgan mijozlar nuqtalari' })
@@ -114,7 +121,7 @@ export class CustomersController {
     UserRole.CASHIER,
   )
   findOne(@Param('id') id: string) {
-    return this.customersService.findOne(id);
+    return this.customersService.findOneForCard(id);
   }
 
   @Post()

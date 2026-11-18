@@ -1056,7 +1056,7 @@ export class NotificationSchedulerService {
             ...(customerName ? { customerName } : {}),
             ...(orderNumber ? { orderNumber } : {}),
             orderId: followUp.orderId,
-            url: '/follow-ups/scheduled',
+            url: isQuality ? '/follow-ups/quality' : '/order-requests',
             msg: isQuality ? 'quality_call_reminder' : 'followup_reminder',
             name: customerName,
           },

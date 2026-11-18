@@ -9,6 +9,20 @@ export const orderRequestsApi = {
   counts: () =>
     api.get<OrderRequestCounts>('/order-requests/counts').then((r) => r.data),
 
+  /** Odamning hamma murojaati — mijoz kartasi. */
+  forCustomer: (customerId: string) =>
+    api
+      .get<OrderRequest[]>(`/order-requests/customer/${customerId}`)
+      .then((r) => r.data),
+
+  /** Manba bo'yicha soni — joriy bo'lim ichida (chiplar uchun). */
+  sourceCounts: (view: string) =>
+    api
+      .get<Record<string, number>>('/order-requests/source-counts', {
+        params: { view },
+      })
+      .then((r) => r.data),
+
   /** Bitta so'rov — buyurtma formasidagi ma'lumotnoma uchun. */
   get: (id: string) =>
     api.get<OrderRequest>(`/order-requests/${id}`).then((r) => r.data),

@@ -4,6 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Between, Repository } from 'typeorm';
 import { businessDateKey } from '../../../common/utils/business-time.util';
 import { businessDayEdge } from '../../../common/utils/date-range.util';
+import { FIRST_ORDER_SQL } from '../../../common/utils/customer-stage.util';
 import { BusinessDayStat } from '../../../entities/business-day-stat.entity';
 import {
   type BusinessDay,
@@ -220,9 +221,11 @@ export class BusinessStatsService {
             GROUP BY 1`,
         ),
         q<Array<{ day: string; n: string }>>(
-          `SELECT ${DAY('c.created_at')} AS day, COUNT(*) AS n
-             FROM customers c
-            WHERE c.company_id = $1 AND c.created_at >= $2 AND c.created_at < $3
+          // Yangi mijoz = BIRINCHI buyurtmasi shu kunda (bazaga yozilgan kun
+          // emas — qiziqqan odam ham bazada saqlanadi, `customer-stage.util`).
+          `SELECT ${DAY('f.first_at')} AS day, COUNT(*) AS n
+             FROM (${FIRST_ORDER_SQL}) f
+            WHERE f.first_at >= $2 AND f.first_at < $3
             GROUP BY 1`,
         ),
       ]);

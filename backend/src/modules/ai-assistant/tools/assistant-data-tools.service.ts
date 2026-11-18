@@ -748,10 +748,16 @@ export class AssistantDataToolsService {
         return { summary: this.summarizeAttendance(board) };
       }
       case 'follow_ups_queue': {
-        const kind =
-          call.params?.followUpKind === 'quality'
-            ? FollowUpKind.QUALITY
-            : FollowUpKind.SALES;
+        // Sotuvga oid qayta qo'ng'iroqlar 2026-11-19 dan «Murojaatlar» da —
+        // eski jadvaldan o'qilsa «rejada hech narsa yo'q» deb yolg'on aytardi.
+        if (call.params?.followUpKind !== 'quality') {
+          const [counts, list] = await Promise.all([
+            this.orderRequests.counts(),
+            this.orderRequests.list({ view: 'open', page: 1, limit: 5 }),
+          ]);
+          return { summary: this.summarizeOrderRequests(counts, list) };
+        }
+        const kind = FollowUpKind.QUALITY;
         const filter = call.params?.followUpFilter ?? 'today';
         const queue = await this.followUps.getQueue({
           kind,

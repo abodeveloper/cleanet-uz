@@ -49,6 +49,15 @@ const CLOSED_ORDER_STATUSES = [
 /** Bitta so'rovda xaritaga beriladigan nuqtalar chegarasi (brauzer sekinlashmasin). */
 const CUSTOMER_MAP_MAX_POINTS = 5000;
 
+import {
+  REGULAR_MIN_COMPLETED,
+  completedCountSql,
+  hasOrderSql,
+  type CustomerStage,
+} from '../../common/utils/customer-stage.util';
+import { loadCustomerHistories } from '../ai-assistant/health/customer-history.query';
+import { lapsedByRhythm } from '../ai-assistant/health/customer-health-rules';
+
 @Injectable()
 export class CustomersService {
   constructor(
@@ -301,8 +310,10 @@ export class CustomersService {
   private applyListFilters(
     qb: ReturnType<Repository<Customer>['createQueryBuilder']>,
     query: CustomersListQueryDto,
+    lapsedIds: string[] = [],
   ) {
     this.applyActiveFilter(qb, query.isActive);
+    if (query.stage) this.applyStage(qb, query.stage, lapsedIds);
 
     applyIlikeSearch(qb, query.search, [
       'customer.fullName',
@@ -352,15 +363,140 @@ export class CustomersService {
     }
   }
 
-  findAll(query: CustomersListQueryDto) {
+  /**
+   * Bosqich (`customer-stage.util`) — buyurtmalardan, ustunsiz. Bosqichlar
+   * bir-birini kesmaydi: yo'qotilgan doimiy mijoz «Doimiy» da sanalmaydi.
+   */
+  private applyStage(
+    qb: ReturnType<Repository<Customer>['createQueryBuilder']>,
+    stage: CustomerStage,
+    lapsedIds: string[],
+  ) {
+    const completed = completedCountSql('customer');
+    const notLapsed = lapsedIds.length
+      ? 'customer.id NOT IN (:...lapsedIds)'
+      : 'TRUE';
+    switch (stage) {
+      case 'lead':
+        qb.andWhere(`NOT ${hasOrderSql('customer')}`);
+        return;
+      case 'customer':
+        qb.andWhere(hasOrderSql('customer')).andWhere(
+          `${completed} < :regularMin`,
+          { regularMin: REGULAR_MIN_COMPLETED },
+        );
+        return;
+      case 'regular':
+        qb.andWhere(`${completed} >= :regularMin`, {
+          regularMin: REGULAR_MIN_COMPLETED,
+        }).andWhere(notLapsed, { lapsedIds });
+        return;
+      case 'lapsed':
+        if (!lapsedIds.length) qb.andWhere('FALSE');
+        else qb.andWhere('customer.id IN (:...lapsedIds)', { lapsedIds });
+        return;
+    }
+  }
+
+  /**
+   * O'z ritmida qaytmagan doimiy mijozlar — «Tahlil» va AI bilan BITTA
+   * qoida (`lapsedByRhythm`). 1,5 yildan ortiq jim turgan doimiy mijoz
+   * tahlil uchun «allaqachon yo'qotilgan», bosqichda ham yo'qotilgan.
+   */
+  private async lapsedCustomerIds(companyId: string): Promise<string[]> {
+    const histories = await loadCustomerHistories(
+      this.customerRepo.manager.connection,
+      companyId,
+    );
+    const now = new Date();
+    const lapsed = new Set(lapsedByRhythm(histories, now).map((c) => c.id));
+    const LONG_SILENCE_MS = 540 * 24 * 60 * 60_000;
+    for (const h of histories) {
+      const last = Math.max(...h.orderDates.map((d) => Date.parse(d)));
+      if (now.getTime() - last > LONG_SILENCE_MS) lapsed.add(h.id);
+    }
+    return [...lapsed];
+  }
+
+  private needsLapsed(stage?: CustomerStage) {
+    return stage === 'regular' || stage === 'lapsed';
+  }
+
+  /** Har bosqich soni — ro'yxat bilan BIR XIL filtrlar (bosqichdan tashqari). */
+  async stageCounts(query: CustomersListQueryDto) {
+    const companyId = this.tenantService.requireCompanyId();
+    const lapsedIds = await this.lapsedCustomerIds(companyId);
+    const count = (stage?: CustomerStage) => {
+      const qb = this.customerRepo
+        .createQueryBuilder('customer')
+        .where('customer.companyId = :companyId', { companyId });
+      this.applyListFilters(qb, { ...query, stage }, lapsedIds);
+      return qb.getCount();
+    };
+    const [all, lead, customer, regular, lapsed] = await Promise.all([
+      count(),
+      count('lead'),
+      count('customer'),
+      count('regular'),
+      count('lapsed'),
+    ]);
+    return { all, lead, customer, regular, lapsed };
+  }
+
+  /** Sahifadagi har odamning bosqichi (badge uchun). */
+  private async stagesFor(
+    companyId: string,
+    ids: string[],
+    lapsedIds: string[] | null,
+  ): Promise<Map<string, CustomerStage>> {
+    const map = new Map<string, CustomerStage>();
+    if (!ids.length) return map;
+    const rows: { id: string; has_order: boolean; completed: string }[] =
+      await this.customerRepo.query(
+        `SELECT c.id,
+                ${hasOrderSql('c')} AS has_order,
+                ${completedCountSql('c')} AS completed
+           FROM customers c
+          WHERE c.company_id = $1 AND c.id = ANY($2)`,
+        [companyId, ids],
+      );
+    // «Yo'qotilgan» faqat doimiy mijozda bo'ladi — sahifada doimiy yo'q
+    // bo'lsa butun korxona tarixini yuklash shart emas.
+    const anyRegular = rows.some(
+      (r) => (Number(r.completed) || 0) >= REGULAR_MIN_COMPLETED,
+    );
+    const lapsed = new Set(
+      lapsedIds ??
+        (anyRegular ? await this.lapsedCustomerIds(companyId) : []),
+    );
+    for (const r of rows) {
+      const completed = Number(r.completed) || 0;
+      map.set(
+        r.id,
+        !r.has_order
+          ? 'lead'
+          : lapsed.has(r.id)
+            ? 'lapsed'
+            : completed >= REGULAR_MIN_COMPLETED
+              ? 'regular'
+              : 'customer',
+      );
+    }
+    return map;
+  }
+
+  async findAll(query: CustomersListQueryDto) {
     const companyId = this.tenantService.requireCompanyId();
     const { page, limit, skip } = resolvePagination(query);
+    const lapsedIds = this.needsLapsed(query.stage)
+      ? await this.lapsedCustomerIds(companyId)
+      : null;
 
     const qb = this.customerRepo
       .createQueryBuilder('customer')
       .where('customer.companyId = :companyId', { companyId });
 
-    this.applyListFilters(qb, query);
+    this.applyListFilters(qb, query, lapsedIds ?? []);
 
     applyListSort(
       qb,
@@ -380,9 +516,18 @@ export class CustomersService {
 
     qb.skip(skip).take(limit);
 
-    return qb
-      .getManyAndCount()
-      .then(([data, total]) => buildPaginatedResult(data, total, page, limit));
+    const [data, total] = await qb.getManyAndCount();
+    const stages = await this.stagesFor(
+      companyId,
+      data.map((c) => c.id),
+      lapsedIds,
+    );
+    return buildPaginatedResult(
+      data.map((c) => ({ ...c, stage: stages.get(c.id) ?? 'lead' })),
+      total,
+      page,
+      limit,
+    );
   }
 
   /**
@@ -392,12 +537,15 @@ export class CustomersService {
    */
   async findMapPoints(query: CustomersListQueryDto) {
     const companyId = this.tenantService.requireCompanyId();
+    const lapsedIds = this.needsLapsed(query.stage)
+      ? await this.lapsedCustomerIds(companyId)
+      : [];
 
     const base = () => {
       const qb = this.customerRepo
         .createQueryBuilder('customer')
         .where('customer.companyId = :companyId', { companyId });
-      this.applyListFilters(qb, query);
+      this.applyListFilters(qb, query, lapsedIds);
       return qb;
     };
 
@@ -496,6 +644,16 @@ export class CustomersService {
   }
 
   /**
+   * Karta javobi — bosqich bilan. `findOne` ichki yo'llarda (qo'ng'iroq,
+   * rejalashtirish) ko'p chaqiriladi, bosqich esa faqat ekranga kerak.
+   */
+  async findOneForCard(id: string) {
+    const customer = await this.findOne(id);
+    const stages = await this.stagesFor(customer.companyId, [customer.id], null);
+    return { ...customer, stage: stages.get(customer.id) ?? 'lead' };
+  }
+
+  /**
    * Mijozning botdagi baholari: o'rtacha, soni va oxirgilari (izoh bilan).
    * Ilgari baho faqat bazaga yozilar, hech qayerda ko'rinmasdi.
    */
@@ -558,6 +716,23 @@ export class CustomersService {
     }));
   }
 
+  /**
+   * Ismi noma'lum odamga (javobsiz qo'ng'iroqdan saqlangan) ism beradi —
+   * operator gaplashib bildi. Tanish mijozga TEGMAYDI: bu yo'l faqat
+   * belgisi bor odam uchun, aks holda qo'ng'iroq formasi mijoz kartasini
+   * jimgina qayta nomlab yuborardi.
+   */
+  async nameUnknownPerson(id: string, fullName: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const name = fullName.trim().slice(0, 255);
+    if (!name) return false;
+    const res = await this.customerRepo.update(
+      { id, companyId, nameUnknown: true },
+      { fullName: name, nameUnknown: false },
+    );
+    return (res.affected ?? 0) > 0;
+  }
+
   async checkPhoneAvailability(phoneNumber: string, excludeId?: string) {
     const companyId = this.tenantService.requireCompanyId();
     const existing = await this.customerRepo.findOne({
@@ -577,6 +752,7 @@ export class CustomersService {
         'sourceNote',
         'isActive',
         'isBlacklisted',
+        'nameUnknown',
       ],
     });
 
@@ -602,6 +778,7 @@ export class CustomersService {
         sourceNote: existing.sourceNote,
         isActive: existing.isActive,
         isBlacklisted: existing.isBlacklisted,
+        nameUnknown: existing.nameUnknown,
       },
     };
   }
@@ -687,7 +864,14 @@ export class CustomersService {
     const prevLng = customer.locationLng;
     const prevSource = customer.locationSource;
 
-    if (dto.fullName !== undefined) customer.fullName = dto.fullName;
+    if (dto.fullName !== undefined) {
+      // Ism O'ZGARDI — «ismi noma'lum» belgisi tushadi. Forma boshqa maydon
+      // uchun saqlanganda ism (raqam) qayta yuboriladi — u belgini olmaydi.
+      if (dto.fullName.trim() !== customer.fullName.trim()) {
+        customer.nameUnknown = false;
+      }
+      customer.fullName = dto.fullName;
+    }
     if (dto.phoneNumber !== undefined) customer.phoneNumber = dto.phoneNumber;
     if (dto.phoneNumber2 !== undefined) {
       customer.phoneNumber2 = this.normalizeOptionalPhone(

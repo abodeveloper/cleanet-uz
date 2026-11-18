@@ -58,6 +58,11 @@ export const followUpsApi = {
 
     if (data.customerId) {
       payload.customerId = data.customerId;
+      // Ismsiz odam — operator gaplashib bilgan ism (server faqat belgisi
+      // bor odamga yozadi).
+      if (data.customerNameUnknown && data.fullName.trim()) {
+        payload.customerName = data.fullName.trim();
+      }
       // Manzil qo‘ng‘iroqda yangilanishi mumkin — faqat berilgan maydonlar.
       const customerLocation: {
         address?: string;

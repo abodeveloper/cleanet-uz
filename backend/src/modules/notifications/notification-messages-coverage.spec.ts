@@ -92,6 +92,8 @@ const SAMPLE: Record<string, string> = {
   start: '09:00',
   end: '18:00',
   names: 'Umid Qodirov, Doston Mahmudov',
+  // Javobsiz murojaat ogohlantirishi (`order_request_slow`).
+  minutes: '30',
   count: '2',
   from: 'Sevara kassasi',
   to: 'Rahbar kassasi',

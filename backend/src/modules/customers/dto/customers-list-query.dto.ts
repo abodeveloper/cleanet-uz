@@ -2,6 +2,10 @@ import { ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
 import { IsEnum, IsIn, IsOptional } from 'class-validator';
 import { CustomerSegment, CustomerSource } from '../../../common/enums';
 import { SearchPaginationQueryDto } from '../../../common/dto/search-query.dto';
+import {
+  CUSTOMER_STAGES,
+  type CustomerStage,
+} from '../../../common/utils/customer-stage.util';
 import { DateRangeQueryDto } from '../../../common/dto/date-range-query.dto';
 
 export class CustomersListQueryDto extends IntersectionType(
@@ -33,6 +37,14 @@ export class CustomersListQueryDto extends IntersectionType(
   @IsOptional()
   @IsEnum(CustomerSegment)
   segment?: CustomerSegment;
+
+  @ApiPropertyOptional({
+    enum: CUSTOMER_STAGES,
+    description: 'Bosqich: qiziqqan, mijoz, doimiy, yo‘qotilgan',
+  })
+  @IsOptional()
+  @IsIn([...CUSTOMER_STAGES])
+  stage?: CustomerStage;
 
   @ApiPropertyOptional({ enum: CustomerSource })
   @IsOptional()

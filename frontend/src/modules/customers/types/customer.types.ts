@@ -1,4 +1,4 @@
-import type { CustomerSegment, CustomerSource } from '../constants';
+import type { CustomerSegment, CustomerSource, CustomerStage } from '../constants';
 
 export interface Customer {
   id: string;
@@ -18,6 +18,10 @@ export interface Customer {
   debtDueAt: string | null;
   isActive: boolean;
   isBlacklisted: boolean;
+  /** Javobsiz qo'ng'iroqdan saqlangan — ism o'rnida raqam turadi. */
+  nameUnknown?: boolean;
+  /** Bosqich (ro'yxat va kartada). */
+  stage?: CustomerStage;
   telegramChatId?: string | null;
   telegramUsername?: string | null;
   telegramLinkedPhone?: string | null;
@@ -58,3 +62,5 @@ export type CustomerRatingSummary = {
     ratedAt: string | null;
   }[];
 };
+
+export type CustomerStageCounts = Record<'all' | CustomerStage, number>;

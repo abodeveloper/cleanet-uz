@@ -1,7 +1,21 @@
 import { formPinSource, type FormPinSource } from './pin-source';
 
 export const CUSTOMER_SEGMENTS = ['narx', 'sifat', 'premium'] as const;
-export const CUSTOMER_SOURCES = ['instagram', 'telegram', 'referral', 'manual'] as const;
+export const CUSTOMER_SOURCES = [
+  'instagram',
+  'telegram',
+  'referral',
+  'manual',
+  'phone',
+] as const;
+
+/**
+ * Odam bosqichi — server buyurtmalardan hisoblaydi (`customer-stage.util`):
+ * qiziqqan (buyurtmasiz), mijoz, doimiy (3+ yakunlangan), yo'qotilgan
+ * (o'z ritmida qaytmagan — «Tahlil» bilan bir qoida).
+ */
+export const CUSTOMER_STAGES = ['lead', 'customer', 'regular', 'lapsed'] as const;
+export type CustomerStage = (typeof CUSTOMER_STAGES)[number];
 
 export type CustomerSegment = (typeof CUSTOMER_SEGMENTS)[number];
 export type CustomerSource = (typeof CUSTOMER_SOURCES)[number];

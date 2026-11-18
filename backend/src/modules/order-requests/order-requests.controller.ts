@@ -49,6 +49,20 @@ export class OrderRequestsController {
     return this.service.counts();
   }
 
+  @Get('customer/:customerId')
+  @Roles(...HANDLERS)
+  @ApiOperation({ summary: 'Odamning hamma murojaati (mijoz kartasi)' })
+  forCustomer(@Param('customerId', ParseUUIDPipe) customerId: string) {
+    return this.service.forCustomer(customerId);
+  }
+
+  @Get('source-counts')
+  @Roles(...HANDLERS)
+  @ApiOperation({ summary: 'Manba bo‘yicha soni (bot, javobsiz, operator, reja)' })
+  sourceCounts(@Query('view') view?: string) {
+    return this.service.sourceCounts(view === 'closed' ? 'closed' : 'open');
+  }
+
   @Get(':id')
   @Roles(...HANDLERS)
   @ApiOperation({ summary: "Bitta so'rov — buyurtma formasidagi ma'lumotnoma" })

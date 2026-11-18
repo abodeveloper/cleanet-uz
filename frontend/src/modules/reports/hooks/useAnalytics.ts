@@ -10,6 +10,14 @@ export function useOverviewReport(range: DateRangeParams) {
   });
 }
 
+export function useLeadFunnelReport(range: DateRangeParams, enabled = true) {
+  return useQuery({
+    queryKey: [KEY, 'lead-funnel', range],
+    queryFn: () => analyticsApi.leadFunnel(range),
+    enabled,
+  });
+}
+
 export function useOrdersReport(range: DateRangeParams) {
   return useQuery({
     queryKey: [KEY, 'orders', range],

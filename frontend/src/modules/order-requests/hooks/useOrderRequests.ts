@@ -17,6 +17,24 @@ export function useOrderRequestCounts(enabled = true) {
   });
 }
 
+/** Odamning murojaatlari (mijoz kartasi). */
+export function useCustomerOrderRequests(customerId: string | undefined) {
+  return useQuery({
+    queryKey: [...orderRequestKeys.all, 'customer', customerId] as const,
+    queryFn: () => orderRequestsApi.forCustomer(customerId as string),
+    enabled: !!customerId,
+  });
+}
+
+/** Manba chiplari soni (bot, javobsiz qo'ng'iroq, operator, reja). */
+export function useOrderRequestSourceCounts(view: string) {
+  return useQuery({
+    queryKey: [...orderRequestKeys.all, 'source-counts', view] as const,
+    queryFn: () => orderRequestsApi.sourceCounts(view),
+    refetchInterval: view === 'open' ? 30_000 : false,
+  });
+}
+
 /** Buyurtma formasida — operator mijoz bilan nima kelishganini ko'rib turadi. */
 export function useOrderRequest(id: string | null) {
   return useQuery({

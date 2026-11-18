@@ -5,14 +5,14 @@ import { Order } from './order.entity';
 import { User } from './user.entity';
 
 /**
- * Mijoz botdan yuborgan buyurtma SO'ROVI («Murojaatlar» sahifasi).
+ * MUROJAAT — odamning bitta qiziqishi («Murojaatlar» sahifasi): botdan
+ * so'rov, javobsiz qo'ng'iroq, operator yozgan qo'ng'iroq natijasi va
+ * rejalashtirilgan qayta qo'ng'iroq (`source`). Odam `customers` da
+ * saqlanadi, bosqichi buyurtmalardan hisoblanadi (`customer-stage.util`).
  *
- * Qo'ng'iroqlar navbatidan (`customer_follow_ups`) ATAYLAB alohida: u yerda
- * operator O'ZI rejalashtirgan qayta qo'ng'iroqlar turadi, bu esa kiruvchi
- * buyurtma — boshqa savol («kim yangi buyurtma so'radi?»), boshqa amallar
- * (buyurtma ochish / rad etish) va tuzilgan ma'lumot (xizmatlar, manzil,
- * qulay vaqt). Avval ular bitta ro'yxatda aralashib, so'rov bitta uzun
- * izoh qatoriga sig'dirilgan edi — foydalanuvchi rad etgan.
+ * 2026-11-19 gacha sotuv qo'ng'iroqlari alohida edi (`customer_follow_ups`,
+ * «Qo'ng'iroqlar → Reja»); endi bitta operator navbati va bitta voronka.
+ * Sifat qo'ng'iroqlari `customer_follow_ups` da qoladi.
  */
 export const ORDER_REQUEST_STATUSES = [
   /** Ochiq — qo'ng'iroq kutmoqda (urinishlar yoki qayta qo'ng'iroq bo'lishi mumkin). */
@@ -36,7 +36,14 @@ export const ORDER_REQUEST_STATUSES = [
 ] as const;
 
 /** So'rov qayerdan kelgan (o'zgarmaydi). */
-export const ORDER_REQUEST_SOURCES = ['telegram', 'missed_call'] as const;
+export const ORDER_REQUEST_SOURCES = [
+  'telegram',
+  'missed_call',
+  /** Operator «Qo'ng'iroqni qayd etish» formasida yozdi (kiruvchi/chiquvchi). */
+  'call',
+  /** Oldindan rejalashtirilgan qo'ng'iroq (AI tavsiyasi) — hali gaplashilmagan. */
+  'outreach',
+] as const;
 export type OrderRequestSource = (typeof ORDER_REQUEST_SOURCES)[number];
 /** Mijozning O'ZI yuborgan so'rovlar — botda/Kabinetda faqat shular ko'rinadi. */
 export const CUSTOMER_SUBMITTED_SOURCES: OrderRequestSource[] = ['telegram'];
@@ -109,7 +116,8 @@ export class CustomerOrderRequest extends BaseTenantEntity {
 
   /**
    * `telegram` — mijoz botdan yubordi; `missed_call` — javobsiz kiruvchi
-   * qo'ng'iroqdan tizim ochdi (`MissedCallRequestsService`). O'zgarmaydi.
+   * qo'ng'iroqdan tizim ochdi (`MissedCallRequestsService`); `call` —
+   * operator qo'ng'iroq natijasini yozdi (`recordOperatorCall`). O'zgarmaydi.
    */
   @Column({ type: 'varchar', length: 16, default: 'telegram' })
   source: string;
@@ -220,6 +228,21 @@ export class CustomerOrderRequest extends BaseTenantEntity {
 
   @Column({ name: 'callback_at', type: 'timestamptz', nullable: true })
   callbackAt: Date | null;
+
+  /** «Keyinroq» sababi (`FollowUpDeferReason` kodlari). */
+  @Column({ name: 'defer_reason', type: 'varchar', length: 32, nullable: true })
+  deferReason: string | null;
+
+  /**
+   * Birinchi marta GAPLASHILGAN payt (javob tezligi). Javob bermagan urinish
+   * gaplashish emas; operator o'zi yozgan qo'ng'iroqda — yaratilish payti.
+   */
+  @Column({ name: 'first_contact_at', type: 'timestamptz', nullable: true })
+  firstContactAt: Date | null;
+
+  /** Kim gaplashdi — FK ATAYLAB yo'q (xodim o'chsa ham iz qolsin). */
+  @Column({ name: 'first_contact_by_id', type: 'uuid', nullable: true })
+  firstContactById: string | null;
 
   /** Soxta so'rovda — shu chat shu sanagacha botdan buyurtma bera olmaydi. */
   @Column({ name: 'blocked_until', type: 'timestamptz', nullable: true })

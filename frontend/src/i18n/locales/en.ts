@@ -1065,7 +1065,7 @@ export const en: TranslationSchema = {
   },
   orderRequests: {
     title: 'Inquiries',
-    subtitle: 'Order requests from the bot and unanswered calls to the company number. Call back and record the outcome.',
+    subtitle: 'Everyone who showed interest: bot requests, missed calls, operator calls and call-backs. Call and record the outcome.',
     views: {
       open: 'Open',
       closed: 'Handled',
@@ -1111,10 +1111,25 @@ export const en: TranslationSchema = {
     },
     outsideArea: 'Outside the service area · {{km}} km from the workshop',
     openMap: 'Open map',
+    sources: {
+      all: 'All',
+      telegram: 'From bot',
+      missed_call: 'Missed call',
+      call: 'Operator call',
+      outreach: 'Planned',
+    },
+    sourceCall: {
+      label: 'Source',
+      call: 'Operator call',
+      outreach: 'Planned call',
+      reason: 'Why later',
+      referenceTitle: 'Call · {{date}}',
+      fromOutreach: 'Opened from a planned call',
+    },
     call: {
       source: 'Missed call',
       unknownName: 'Unknown number',
-      notInBase: 'Not in the database',
+      notInBase: 'New number',
       once: 'Called at {{time}}, not answered',
       many: 'Called {{count}} times, not answered · last at {{time}}',
       alsoCalled: 'Also called {{count}} times, not answered · last at {{time}}',
@@ -1148,6 +1163,9 @@ export const en: TranslationSchema = {
       unblock: 'Remove block',
     },
     outcome: {
+      deferReasonLabel: 'Reason for calling back',
+      nameLabel: 'Customer name (optional)',
+      namePlaceholder: 'If you learned it on the call, enter it',
       title: 'Call result',
       agreed: {
         title: 'Agreed',
@@ -2250,6 +2268,31 @@ export const en: TranslationSchema = {
     },
   },
   reports: {
+    leadFunnel: {
+      title: 'Inquiry funnel',
+      empty: 'No inquiries in this period.',
+      verdict: '{{total}} inquiries came in, {{converted}} became orders ({{rate}}%).',
+      topReason: 'Top reason for losing — {{reason}} ({{count}}).',
+      newVsReturning: 'New people: {{newTotal}}, ordered {{newRate}}% · Past customers: {{retTotal}}, ordered {{retRate}}%.',
+      speedHint: 'First response — from the inquiry arriving to the operator\'s first conversation (median). Calls logged by the operator and planned calls are not counted.',
+      reasonsTitle: 'Reasons for losing',
+      noReasons: 'Nobody declined.',
+      operatorsTitle: 'Operators',
+      minutes: '{{count}} min',
+      hours: '{{count}} h',
+      hoursMinutes: '{{hours}} h {{minutes}} min',
+      cols: {
+        source: 'Source',
+        total: 'Came in',
+        contacted: 'Talked to',
+        converted: 'Order',
+        lost: 'Lost',
+        notOrder: 'Not an order',
+        open: 'Open',
+        speed: 'First response',
+        operator: 'Operator',
+      },
+    },
     empty: 'No data',
     fulfillmentFilter: {
       label: 'Mode',
@@ -2347,7 +2390,7 @@ export const en: TranslationSchema = {
       orders: 'Orders created in the selected period.',
       completed: 'Orders that reached COMPLETED in the period.',
       avgCheck: 'Completed order totals ÷ completed count.',
-      newCustomers: 'Customers registered in the period.',
+      newCustomers: 'People who placed their first order in the period (enquiries without an order are not counted).',
       totalItems: 'Items on non-cancelled orders.',
       expressShare: 'Share of express orders (cancelled excluded).',
       repeatRate: 'Share of orders from returning customers (cancelled excluded).',
@@ -6374,6 +6417,7 @@ export const en: TranslationSchema = {
     telegram: 'Telegram',
     referral: 'Referral',
     manual: 'Manual',
+    phone: 'Phone call',
   },
   dashboard: {
     superAdmin: {
@@ -6868,6 +6912,14 @@ export const en: TranslationSchema = {
     description: 'Look up customer by phone or add new, then record the outcome',
     newCustomer: 'New customer details',
     newCustomerHint: 'No customer with this number yet — enter customer details',
+    openRequest: {
+      title: 'This person has an open inquiry: {{source}} · {{date}}',
+      description: 'Recording the outcome here closes or updates that inquiry — a second one is not opened.',
+    },
+    unknownName: {
+      title: 'Name not known yet',
+      hint: 'This number called and nobody answered. Ask for the name and enter it — an order can\'t be opened without one.',
+    },
     sections: {
       phone: 'Customer phone',
       phoneHint: 'Enter the number — we search among your customers',
@@ -9305,6 +9357,27 @@ export const en: TranslationSchema = {
     },
   },
   customers: {
+    requests: {
+      title: 'Inquiries',
+      description: 'Every inquiry: when, where from and how it ended',
+      empty: 'No inquiries',
+      open: 'Open — waiting for a call',
+      goToQueue: 'Open in Inquiries',
+    },
+    stageFilter: {
+      all: 'All',
+      lead: 'Leads',
+      customer: 'Customers',
+      regular: 'Regulars',
+      lapsed: 'Lapsed',
+    },
+    stageBadge: {
+      lead: 'Lead',
+      customer: 'Customer',
+      regular: 'Regular',
+      lapsed: 'Lapsed',
+    },
+    unknownName: 'Name unknown',
     title: 'Customers',
     description: 'Customer database and debts',
     searchPlaceholder: 'Name, phone or address...',
@@ -9530,6 +9603,7 @@ export const en: TranslationSchema = {
       orders: 'Orders',
       payments: 'Payments',
       calls: 'Calls',
+      requests: 'Inquiries',
     },
     orders: {
       empty: 'No orders for this customer',
@@ -11436,6 +11510,11 @@ export const en: TranslationSchema = {
             hint: 'Scheduled for this hour on the day after delivery.',
             unit: '',
           },
+          lead_response_minutes: {
+            label: 'Unanswered inquiry',
+            hint: 'If a new inquiry stays unanswered this many minutes, the owner and manager are notified (during operator hours). 0 — off.',
+            unit: 'min',
+          },
           loss_investigation_days: {
             label: 'Loss investigation',
             hint: 'Decision expected within this many days. 0 — no deadline or reminder.',
@@ -12901,6 +12980,11 @@ export const en: TranslationSchema = {
         who: 'The operator who scheduled the call-back',
         when: 'When the time set in «Inquiries» arrives',
       },
+      order_request_slow: {
+        text: 'An inquiry stayed unanswered longer than set',
+        who: 'Owner and manager',
+        when: 'When «Unanswered inquiry» is on and a new inquiry stays unanswered that many minutes during operator hours',
+      },
       missed_call_request: {
         text: 'A call to the company number went unanswered — call back',
         who: 'Operators (if there are none — owner and manager)',
@@ -13478,6 +13562,7 @@ export const en: TranslationSchema = {
     bot_order_request: { title: 'Order request from the bot', body: 'Customer: {{customer}} · Phone: {{phone}} · Services: {{services}} · Preferred time: {{botWhen}} · Call and open an order' },
     bot_order_request_new: { title: 'New customer requested an order in the bot', body: 'Customer: {{customer}} · Phone: {{phone}} · Services: {{services}} · Preferred time: {{botWhen}} · Call and open an order' },
     order_request_callback: { title: 'Inquiry: time to call back', body: 'Customer: {{customer}} · Phone: {{phone}}' },
+    order_request_slow: { title: '{{count}} inquiries unanswered for {{minutes}} min', body: 'Who: {{names}} · See Inquiries' },
     missed_call_request: { title: 'Missed call — call back', body: 'Customer: {{customer}} · Phone: {{phone}}' },
     missed_call_request_new: { title: 'Missed call from an unknown number', body: 'Phone: {{phone}} · Call back' },
     customer_rating_low: { title: 'Customer left a low rating — № {{n}}', body: 'Rating: {{rating}}/5 · Customer: {{customer}} · Phone: {{phone}} · Comment: {{comment}}' },

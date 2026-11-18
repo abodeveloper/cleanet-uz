@@ -33,6 +33,7 @@ import { useTranslation } from "@/i18n";
 import { CsvExportButton } from "@/components/common/CsvExportButton";
 import { CUSTOMER_SEGMENTS } from "@/modules/customers/constants";
 import { ChannelScopeTabs } from "@/components/reports/ChannelScopeTabs";
+import { LeadFunnelSection } from "@/components/reports/LeadFunnelSection";
 import {
   channelScopeToFulfillmentMode,
   type ChannelScope,
@@ -290,6 +291,9 @@ export function ReportsCustomersPage() {
               </ChartCard>
             )}
           </div>
+
+          {/* Murojaatlar voronkasi — qiziqqan odamdan buyurtmagacha (faqat Umumiy). */}
+          {isAll ? <LeadFunnelSection range={range} /> : null}
 
           {isAll ? (
             <>

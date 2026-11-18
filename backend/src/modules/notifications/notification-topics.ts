@@ -799,6 +799,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         who: 'Operatorlar (operator bo‘lmasa — rahbar va menejer)',
         when: "Kiruvchi qo'ng'iroqqa javob berilmagan va 3 daqiqa ichida shu raqam bilan gaplashilmaganda",
       },
+      {
+        id: 'order_request_slow',
+        text: "Murojaatga belgilangan vaqtdan ko'p javob berilmadi",
+        who: 'Rahbar va menejer',
+        when: "«Murojaat javobsiz qolsa» sozlamasi yoqilgan va operatorlar ish vaqtida yangi murojaat shuncha daqiqa javobsiz qolganda",
+      },
     ],
   },
   {
@@ -1629,6 +1635,7 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   bot_order_request: 'followup',
   order_request_callback: 'followup',
   missed_call_request: 'followup',
+  order_request_slow: 'followup',
 
   quality_call_reminder: 'quality',
   quality_complaint: 'quality',

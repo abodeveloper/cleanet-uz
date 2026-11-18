@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCustomerOrderRequests } from '@/modules/order-requests';
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
@@ -165,6 +166,10 @@ export function CreateOrderPage() {
   const lookupPhone = useWatch({ control: form.control, name: "lookupPhone" });
   const notes = useWatch({ control: form.control, name: "notes" }) ?? "";
   const customerId = useWatch({ control: form.control, name: "customerId" });
+  const customerNameUnknown = useWatch({
+    control: form.control,
+    name: "customerNameUnknown",
+  });
   const locationLat = useWatch({ control: form.control, name: "locationLat" });
   const locationLng = useWatch({ control: form.control, name: "locationLng" });
   const hasCustomerCoords = hasMapCoordinates(locationLat, locationLng);
@@ -266,12 +271,22 @@ export function CreateOrderPage() {
     staleTime: 0,
   });
 
+  // Odamning ochiq murojaati — natija yozilsa u yopiladi/yangilanadi;
+  // operator buni oldindan ko'rsin (botdagi so'rov xizmat va manzil bilan
+  // bo'lishi mumkin). Murojaatdan kelgan formada (requestId) shart emas.
+  const { data: customerRequests } = useCustomerOrderRequests(
+    customerId && !searchParams.get("requestId") ? customerId : undefined,
+  );
+  const openRequest =
+    customerRequests?.find((r) => r.status === "pending") ?? null;
+
   const { data: pendingFollowUp } = usePendingSalesFollowUp(
     customerId || undefined,
   );
 
   const clearCustomerFields = useCallback(() => {
     form.setValue("customerId", "");
+    form.setValue("customerNameUnknown", false);
     if (!urlFollowUpId) form.setValue("followUpId", "");
     form.setValue("fullName", "");
     form.setValue("phoneNumber2", "");
@@ -299,8 +314,18 @@ export function CreateOrderPage() {
       const customer = phoneCheck.customer;
       const lat = parseMapCoordinate(customer.locationLat);
       const lng = parseMapCoordinate(customer.locationLng);
+      // Telefon tekshiruvi oynaga qaytilganda qayta keladi — ism faqat BOSHQA
+      // odam topilganda yoziladi, aks holda operator yozgan ism o'chib ketardi.
+      const samePerson = form.getValues("customerId") === customer.id;
       form.setValue("customerId", customer.id);
-      form.setValue("fullName", customer.fullName);
+      form.setValue("customerNameUnknown", customer.nameUnknown === true);
+      if (!samePerson) {
+        // Ismsiz odamda ism o'rnida raqam turadi — maydon bo'sh, operator yozadi.
+        form.setValue(
+          "fullName",
+          customer.nameUnknown ? "" : customer.fullName,
+        );
+      }
       form.setValue("phoneNumber2", customer.phoneNumber2 ?? "");
       form.setValue("address", customer.address ?? "");
       form.setValue("addressDetails", customer.addressDetails ?? "");
@@ -352,7 +377,8 @@ export function CreateOrderPage() {
       return;
     }
     if (result.outcome === "follow_up") {
-      navigate("/follow-ups/scheduled");
+      // «Keyinroq» endi murojaat — qayta qo'ng'iroq «Murojaatlar» da turadi.
+      navigate("/order-requests");
       return;
     }
     navigate("/orders");
@@ -454,7 +480,9 @@ export function CreateOrderPage() {
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-semibold">
-                        {phoneCheck.customer.fullName}
+                        {phoneCheck.customer.nameUnknown
+                          ? t("operatorCall.unknownName.title")
+                          : phoneCheck.customer.fullName}
                       </p>
                       <CustomerSegmentBadge
                         segment={phoneCheck.customer.segment}
@@ -478,6 +506,14 @@ export function CreateOrderPage() {
                     </p>
                   </div>
                 </div>
+              ) : null}
+
+              {hasExistingCustomer && customerNameUnknown ? (
+                <FormInput<OperatorCallFormData>
+                  name="fullName"
+                  label={t("common.fields.fullName")}
+                  hint={t("operatorCall.unknownName.hint")}
+                />
               ) : null}
 
               {hasExistingCustomer && lookupReady ? (
@@ -512,6 +548,19 @@ export function CreateOrderPage() {
                     defaultExpanded={!hasCustomerCoords}
                   />
                 </div>
+              ) : null}
+
+              {openRequest ? (
+                <InfoCallout
+                  tone="warning"
+                  icon={CalendarClock}
+                  title={t("operatorCall.openRequest.title", {
+                    source: t(`orderRequests.sources.${openRequest.source}`),
+                    date: formatDateTime(openRequest.createdAt),
+                  })}
+                >
+                  {t("operatorCall.openRequest.description")}
+                </InfoCallout>
               ) : null}
 
               {pendingFollowUpBanner === "discovered" ? (
