@@ -39,6 +39,30 @@ export function richUiAllowed(): string[] {
  * ruxsat berilganlar va bizda ishlamaydigan ($state, Query, @Filter …)
  * maslahatlarsiz.
  */
+/**
+ * Bitta imzoni ixchamlaydi — prompt har model qadamida qayta yuboriladi
+ * (savolga ~44 ming token edi). Komponent va parametrlar SAQLANADI, olib
+ * tashlanadi: `$binding` parametrlari (bizda holat yo'q), joylashuv
+ * nozikliklari (align/justify/wrap — standarti yetadi), `data.categories`
+ * kabi noto'g'ri maslahat, enum ichidagi bo'shliqlar va tavsifning
+ * birinchi gapdan keyingi qismi.
+ */
+export function compactSignature(line: string): string {
+  const dash = line.indexOf(') — ');
+  let head = dash >= 0 ? line.slice(0, dash + 1) : line;
+  let desc = dash >= 0 ? line.slice(dash + 4) : '';
+  head = head
+    .replace(/,\s*\w+\?: \$binding<[^>]*>/g, '')
+    .replace(/,\s*(align|justify|wrap)\?: (?:"[^"]*"(?: \| "[^"]*")*|boolean)/g, '')
+    .replace(/" \| "/g, '"|"');
+  desc = desc
+    .replace(/;?\s*use plucked arrays:.*$/i, '')
+    .split(/(?<=[.;])\s/)[0]
+    .replace(/[.;]$/, '')
+    .slice(0, 90);
+  return desc ? `${head} — ${desc}` : head;
+}
+
 export function richUiSignatures(): string {
   const allowed = new Set(richUiAllowed());
   const full = (openuiLibrary as unknown as { prompt: (o: object) => string }).prompt({});
@@ -53,14 +77,18 @@ export function richUiSignatures(): string {
     }
     const sig = /^([A-Z]\w*)\(/.exec(line);
     if (sig) {
-      if (allowed.has(sig[1])) out.push(line);
+      if (allowed.has(sig[1])) out.push(compactSignature(line));
       continue;
     }
-    if (line.startsWith('- ')) {
-      // Brauzer funksiyalari, holat va bizda yo'q komponentlar haqidagi maslahatlar tashlanadi.
-      if (/@(?!ToAssistant|OpenUrl)\w|\$\w|Query|data\.rows|Modal|EditableTable|Image|toast|Edited data|Save Changes/i.test(line)) continue;
-      out.push(line);
-    }
+    // Umumiy maslahatlar («- Use Cards …») tashlanadi: qoidalar bizning
+    // promptda (`assistant-rich-ui-prompt.ts`) — ikki marta yuborilmasin.
+  }
+  // Forma tekshiruv qoidalari 9 ta komponentda bir xil uzun obyekt — bir marta
+  // `Rules` deb ta'riflanadi.
+  const rules = /rules\?: (\{[^}]*\})/.exec(out.join('\n'))?.[1];
+  if (rules) {
+    for (let i = 0; i < out.length; i += 1) out[i] = out[i].split(rules).join('Rules');
+    out.push(`Rules = ${rules}`);
   }
   // Bo'sh qolgan bo'limlar sarlavhasi chiqmasin.
   return out

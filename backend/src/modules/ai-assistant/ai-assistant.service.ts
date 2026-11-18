@@ -138,6 +138,9 @@ type AnswerOutcome = {
 };
 const DRILL_BUDGET_MS = 25_000;
 
+/** Ma'lumot savolida bilim bazasidan nechta bo'lim (qo'llanma savolida — hammasi). */
+const DATA_QUESTION_SECTIONS = 4;
+
 @Injectable()
 export class AiAssistantService {
   private readonly logger = new Logger(AiAssistantService.name);
@@ -265,7 +268,13 @@ export class AiAssistantService {
         config.embed,
       ),
     ]);
-    const sections = retrieval.sections;
+    // Ma'lumot savolida («qancha», «kim», «nechta») raqam TOOL'dan keladi —
+    // qo'llanmadan faqat eng mos bo'limlar. Prompt har model qadamida qayta
+    // yuboriladi: 8 bo'lim savolni ~10 ming token qimmatlashtirardi.
+    const sections =
+      needsLiveData(dto.message) && !isGuideOnlyQuestion(dto.message)
+        ? retrieval.sections.slice(0, DATA_QUESTION_SECTIONS)
+        : retrieval.sections;
     const ctx: AnswerContext = {
       dto,
       user,
