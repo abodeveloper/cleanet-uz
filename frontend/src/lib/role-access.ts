@@ -1175,7 +1175,7 @@ export function canAccessRoute(
 ): boolean {
   if (!role) return false;
   if (role === 'super_admin') {
-    return ['/', '/companies', '/settings', '/platform', '/dev'].some(
+    return ['/', '/companies', '/settings', '/platform'].some(
       (p) => pathname === p || (p !== '/' && pathname.startsWith(p)),
     );
   }
@@ -1200,11 +1200,6 @@ export function canAccessRoute(
   // AI yordamchi sahifasi — har xodim (yon panel bilan bir xil; super admin
   // yuqorida qaytgan). Menyuda yo'q, paneldagi tugma bilan ochiladi.
   if (pathname === '/assistant') return true;
-
-  // OpenUI vaqtinchalik sinovi — faqat rahbar; menyuda yo'q.
-  if (pathname.startsWith('/dev/openui')) {
-    return role === 'company_admin';
-  }
 
   // Davomat — hamma rolga ochiq (xodim o'zinikini ko'radi). Modul o'chiq
   // bo'lsa sahifaning o'zi yopadi; taxta va tabelni server rol bilan to'sadi.

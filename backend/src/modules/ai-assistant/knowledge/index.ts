@@ -241,7 +241,6 @@ AI yordamchi buyurtma ochmaydi va pulga tegmaydi; ba'zi oddiy amallarni (shoshil
 Muhim yo‘llar (qaysi sahifada nima bor):
 - / — Dashboard (rolga qarab boshqa kartochkalar)
 - /assistant — «AI yordamchi» sahifasi (har xodim; menyuda emas, yon paneldagi «Alohida sahifada ochish» tugmasi bilan): chapda suhbatlar (30 kun, hamma qurilmada, qidiruv), o'rtada keng chat — uzun tahlil va jadvallar uchun. Yon panel tez savol uchun qoladi.
-- /dev/openui — OpenUI vaqtinchalik sinov sahifasi (faqat rahbar/super admin; menyuda yo'q). Asosiy AI chatdan alohida: javobni kartochka ko'rinishida chiqarib ko'rish uchun. Xodimga tavsiya qilinmaydi.
 - /insights — «Tahlil» (rahbar va menejer): biznes holati bitta jumlada, asosiy ko'rsatkichlar o'tgan davr bilan solishtirilgan (tushum, o'rtacha chek, vaqtida tayyorlangan (tayyor bo'lish muddatida qadoqlangan), qayta yuvish, bekor qilish, qaytgan mijozlar — menejerda pulsiz), ochiq muammolar ro'yxati («Ko'rdim» — ertalabki xabarda takrorlanmaydi; «AI'dan so'rash» — yordamchi shu muammo bo'yicha tushuntiradi) va «Hal bo'lganlar» tarixi. Chegaralar (qaysi foizdan «e'tibor» / «jiddiy») — shu sahifadagi «Chegaralar» oynasida, o'zgartirish faqat rahbar
 - /orders — Buyurtmalar; /orders/new — yangi buyurtma; /orders/items — buyum tafsiloti (admin)
 - /order-requests — Botdan so'rovlar: mijozlar Telegram botdan yuborgan buyurtma so'rovlari (rahbar, menejer, operator; korxona botda buyurtma qabulini yoqgan bo'lsa)
