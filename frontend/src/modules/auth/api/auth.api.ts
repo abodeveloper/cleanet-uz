@@ -61,7 +61,6 @@ export interface CustomerBotSettingsDto {
   /** Erkin matnga AI javobi (eski serverda yo'q). */
   ai?: {
     enabled: boolean;
-    prices: 'estimate' | 'redirect';
     /** Korxonaning savol-javoblari (eski serverda yo'q). */
     faq?: Array<{ q: string; a: string }>;
   };
@@ -266,7 +265,6 @@ export const authApi = {
         descriptionRu: data.customerBot.descriptionRu.trim() || null,
         ai: {
           enabled: data.customerBot.aiEnabled,
-          prices: data.customerBot.aiPrices,
           // Bo'sh qatorlar yuborilmaydi (server ham tashlaydi).
           faq: data.customerBot.aiFaq
             .map((i) => ({ q: i.q.trim(), a: i.a.trim() }))

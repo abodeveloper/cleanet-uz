@@ -45,20 +45,18 @@ export interface CustomerBotSettings {
   /**
    * Erkin matnga AI javobi (`modules/customer-bot-ai`). Standartda O'CHIQ —
    * pul bilan bog'liq (Cleanet kalitida korxonaning oylik AI hisobiga
-   * yoziladi). `prices`: `estimate` — AI katalog narxini aytadi va mijoz
-   * aytgan o'lcham bo'yicha TAXMINIY summani server hisoblaydi;
-   * `redirect` — narx aytilmaydi, «Narxlar» bo'limiga yo'naltiriladi.
+   * yoziladi). Narx qoidasi BITTA va sozlanmaydi: AI katalog narxini
+   * aytadi, mijoz aytgan o'lcham bo'yicha TAXMINIY summani server
+   * hisoblaydi. Ilgari «narx aytmasin, «Narxlar» ga yo'naltirsin» tanlovi
+   * bor edi — ma'nosiz edi (o'sha narxlar botning «Narxlar» bo'limida
+   * baribir ochiq) va rahbar «nega tanlov?» deb so'ragan (2026-11-18).
+   * Eski saqlangan `prices` o'qishda tashlanadi.
    */
   ai: CustomerBotAiSettings;
 }
 
-export const CUSTOMER_BOT_AI_PRICE_MODES = ['estimate', 'redirect'] as const;
-export type CustomerBotAiPriceMode =
-  (typeof CUSTOMER_BOT_AI_PRICE_MODES)[number];
-
 export interface CustomerBotAiSettings {
   enabled: boolean;
-  prices: CustomerBotAiPriceMode;
   /**
    * Korxonaning savol-javoblari — AI ko'p so'raladigan savolga AYNAN shu
    * javob bilan javob beradi (dog', quritish, kafolat, nima kiradi).
@@ -108,7 +106,7 @@ export const CUSTOMER_BOT_DEFAULTS: CustomerBotSettings = {
   welcome: { uz: null, ru: null },
   welcomePhoto: null,
   descriptionRu: null,
-  ai: { enabled: false, prices: 'estimate', faq: [] },
+  ai: { enabled: false, faq: [] },
 };
 
 /** Salomlashuv matni chegarasi — rasm izohiga (1024) sig'sin. */
@@ -212,11 +210,6 @@ function sanitizeAi(v: unknown): CustomerBotAiSettings {
       typeof raw.enabled === 'boolean'
         ? raw.enabled
         : CUSTOMER_BOT_DEFAULTS.ai.enabled,
-    prices: (CUSTOMER_BOT_AI_PRICE_MODES as readonly unknown[]).includes(
-      raw.prices,
-    )
-      ? (raw.prices as CustomerBotAiPriceMode)
-      : CUSTOMER_BOT_DEFAULTS.ai.prices,
     faq: sanitizeFaq(raw.faq),
   };
 }

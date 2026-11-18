@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -7,11 +8,14 @@ export function ChoiceRow({
   title,
   hint,
   onSelect,
+  children,
 }: {
   checked: boolean;
   title: string;
   hint: string;
   onSelect: () => void;
+  /** Ixtiyoriy misol (masalan bot javobi) — izoh ostida. */
+  children?: ReactNode;
 }) {
   return (
     <button
@@ -35,6 +39,7 @@ export function ChoiceRow({
       <span className="min-w-0">
         <span className="block text-sm font-medium">{title}</span>
         <span className="block text-xs text-muted-foreground">{hint}</span>
+        {children}
       </span>
     </button>
   );

@@ -581,6 +581,11 @@ export class CompaniesService {
       // «Botdan so'rovlar» menyu bandi — mijoz botidan buyurtma qabul qilinsa.
       botOrderingEnabled: sanitizeCustomerBotSettings(company.customerBotSettings)
         .ordering,
+      // «AI suhbatlar» menyu bandi — mijoz botida AI yoqilgan (super admin
+      // o'chirgichi ham).
+      botAiChatEnabled:
+        company.aiEnabled !== false &&
+        sanitizeCustomerBotSettings(company.customerBotSettings).ai.enabled,
       // IP telefoniya yoqilganmi — xodimda ichki raqam maydoni shu bayroqqa qaraydi.
       telephonyEnabled: company.telephonyEnabled,
       // Click onlayn — tenderda QR/havola; o‘chirilgan = qo‘lda Click.

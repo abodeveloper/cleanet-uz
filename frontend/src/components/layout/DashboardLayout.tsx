@@ -16,6 +16,7 @@ import {
   useCompanyAllowedActions,
   useAttendanceEnabled,
   useBotOrderingEnabled,
+  useBotAiChatEnabled,
   useInternalRulesEnabled,
   useAiEnabled,
 } from '@/modules/companies';
@@ -386,10 +387,12 @@ export function DashboardLayout() {
   /** AI sahifasida suzuvchi panel yo'q — chat sahifaning o'zida. */
   const onAssistantPage = location.pathname.startsWith('/assistant');
   const orderRequests = useBotOrderingEnabled();
+  const botConversations = useBotAiChatEnabled();
   const navItems = getNavItems(user?.role, perms, allowedActions, {
     internalRules,
     attendance,
     orderRequests,
+    botConversations,
     vehicles: true,
     logisticsMap: true,
     logisticsPages: true,

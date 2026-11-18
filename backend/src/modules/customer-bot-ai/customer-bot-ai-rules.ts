@@ -13,7 +13,6 @@
  *  - tugmani model emas, server qo'yadi (`intent` → mavjud oqim).
  */
 import { numbersIn } from '../ai-assistant/analytics/weekly-brief-rules';
-import type { CustomerBotAiPriceMode } from '../../common/settings/customer-bot';
 
 /** Model qaytaradigan niyat — tugma shundan tanlanadi. */
 export const CUSTOMER_AI_INTENTS = [
@@ -151,7 +150,6 @@ export type CustomerBotAiFacts = {
   hasPhone: boolean;
   /** «Olingandan keyin N ish kuni ichida tayyor bo'ladi». `null` — aytilmaydi. */
   leadDays: number | null;
-  priceMode: CustomerBotAiPriceMode;
   services: CustomerAiService[];
   /** `null` — raqami ulanmagan mehmon (shaxsiy ma'lumot yo'q). */
   customer: {
@@ -246,11 +244,6 @@ export function factsText(f: CustomerBotAiFacts): string {
     const where = [s.workshop ? 'sexda' : null, s.onSite ? 'joyida' : null]
       .filter(Boolean)
       .join(', ');
-    if (f.priceMode === 'redirect') {
-      lines.push(`- [${s.id}] ${s.name} (${where})`);
-      if (s.description) lines.push(`  Tavsif: ${s.description.slice(0, 300)}`);
-      continue;
-    }
     const unit = unitText(s.unitType, 'uz');
     const price =
       s.price > 0
@@ -378,10 +371,14 @@ const UZ_CYRL_LETTERS = /[ўқғҳЎҚҒҲ]/;
 const RU_LETTERS = /[ыщъЫЩЪ]/;
 /** Kirill yozuvidagi o'zbekcha so'zlar (ў/қ siz yozilsa ham taniladi). */
 const UZ_CYRL_WORDS = new Set(
-  'салом ассалому алайкум рахмат раҳмат гилам канча нарх нархи неча бор йук йўк керак олиб кетинг качон ювиш ювасиз буюртма бугун эртага ертага сўм кўрпа курпа парда илтимос ака опа мумкинми борми канака кандай манзил килинг эмас ва учун хам ҳам туради булади бўлади'.split(' '),
+  'салом ассалому алайкум рахмат раҳмат гилам канча нарх нархи неча бор йук йўк керак олиб кетинг качон ювиш ювасиз буюртма бугун эртага ертага сўм кўрпа курпа парда илтимос ака опа мумкинми борми канака кандай манзил килинг эмас ва учун хам ҳам туради булади бўлади'.split(
+    ' ',
+  ),
 );
 const RU_WORDS = new Set(
-  'сколько стоит ковер ковёр ковры цена цены здравствуйте привет можно когда заказ спасибо стирка химчистка как что есть нужно хочу пожалуйста сегодня завтра адрес забрать почистить постирать и в на не это вы мне'.split(' '),
+  'сколько стоит ковер ковёр ковры цена цены здравствуйте привет можно когда заказ спасибо стирка химчистка как что есть нужно хочу пожалуйста сегодня завтра адрес забрать почистить постирать и в на не это вы мне'.split(
+    ' ',
+  ),
 );
 
 export function detectReplyLang(text: string): ReplyLang | null {
@@ -421,9 +418,7 @@ export function systemPrompt(
     'Qoidalar:',
     "- Chegirma, narxni tushirish, aniq tayyor bo'lish sanasi yoki soatini HECH QACHON o'zingizdan va'da qilmang — intent 'operator'. Aksiya/chegirma faqat «KORXONA O'ZI HAQIDA» da yozilgan bo'lsa — AYNAN o'sha so'z bilan aytiladi. Buyurtmada vaqt (yetkazish, tashrif, tayyor bo'lish) MA'LUMOT da yozilgan bo'lsa — AYNAN o'shani ayting, o'zingiz o'zgartirmang.",
     "- «Bugun», «ertaga», «hozir ochiqmi» — MA'LUMOT dagi hozirgi vaqt va ish vaqtidan. Yopiq paytda (dam olish kuni, bayram, ish vaqtidan keyin) mijozni QAYTARMANG: so'rovni hozir qabul qilamiz — nega bugun bo'lmasligini va operator qachon bog'lanishini MA'LUMOT dagidek ayting, buyurtma bermoqchi bo'lsa intent 'order'.",
-    f.priceMode === 'redirect'
-      ? "- Narx aytmang. Narx so'ralsa — «Narxlar» bo'limini taklif qiling, intent 'prices'."
-      : "- Narxni faqat katalogdagi birlik narxi bilan ayting (masalan «1 m² — 15 000 so'm»). Mijoz o'lcham aytsa JAMI SUMMANI YOZMANG — estimateServiceId va o'lchamni to'ldiring, summani tizim o'zi qo'shadi. Narx yakuniy emasligini ayting: buyum o'lchangandan keyin aniq bo'ladi.",
+    "- Narxni faqat katalogdagi birlik narxi bilan ayting (masalan «1 m² — 15 000 so'm»). Mijoz o'lcham aytsa JAMI SUMMANI YOZMANG — estimateServiceId va o'lchamni to'ldiring, summani tizim o'zi qo'shadi. Narx yakuniy emasligini ayting: buyum o'lchangandan keyin aniq bo'ladi.",
     '- Telefon raqamini, havolani yozmang — tugmalarni tizim qo‘yadi.',
     "- Javobdagi HAR raqam MA'LUMOT da yoki mijoz xabarida bo'lsin (mijoz aytgan o'lchamdan maydonni hisoblash mumkin: 3 × 4 = 12 m²). «24 soat», «100%», «10 yillik tajriba» kabi ma'lumotda yo'q raqamlarni YOZMANG — tizim bunday javobni yubormaydi.",
     "- Xizmat haqida (nima kiradi, dog', quritish, kafolat) faqat xizmat «Tavsif» i va SAVOL-JAVOBLAR dan gapiring; ularda yo'q bo'lsa — «operator aniqlab beradi», intent 'operator'.",
@@ -628,7 +623,7 @@ export function estimateTotal(
 /**
  * Model javobini qabul qilish yoki rad etish. Rad etilsa — `null`
  * (shablon javob ketadi). Raqam ma'lumotda yoki mijoz xabarida bo'lishi
- * shart; `redirect` rejimida narx ma'lumotda yo'q, ya'ni u ham o'tmaydi.
+ * shart.
  */
 /** Rad etish sababi — rahbar «Oxirgi savollar» da ko'radi. */
 export type CustomerAiRejectReason =
@@ -695,8 +690,7 @@ export function derivedCustomerNumbers(customerText: string): string[] {
 /**
  * Model javobini qabul qilish yoki rad etish — SABABI bilan. Raqam
  * ma'lumotda, mijoz xabarida (va undan hisoblanganda) yoki shu suhbatdagi
- * avvalgi (allaqachon tekshirilgan) javoblarda bo'lishi shart; `redirect`
- * rejimida narx ma'lumotda yo'q, ya'ni u ham o'tmaydi.
+ * avvalgi (allaqachon tekshirilgan) javoblarda bo'lishi shart.
  */
 /**
  * Javob YOZUVI kutilganiga mosmi: rus va o'zbek kirili — asosan kirill,
@@ -767,10 +761,7 @@ export function judgeCustomerAnswer(
     reply: {
       answer,
       intent,
-      estimate:
-        facts.priceMode === 'estimate'
-          ? estimateTotal(raw, facts.services)
-          : null,
+      estimate: estimateTotal(raw, facts.services),
       order: judgeOrderPrefill(raw, facts, customerText),
     },
   };

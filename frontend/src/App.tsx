@@ -69,6 +69,7 @@ import { LossesPage } from '@/pages/LossesPage';
 import { InsightsPage } from '@/pages/InsightsPage';
 import { AssistantPage } from '@/pages/AssistantPage';
 import { OrderRequestsPage } from '@/pages/OrderRequestsPage';
+import { BotConversationsPage } from '@/pages/BotConversationsPage';
 import { AttendancePage } from '@/pages/AttendancePage';
 import { KioskPage } from '@/pages/KioskPage';
 import { CustomerAppPage } from '@/pages/customer-app/CustomerAppPage';
@@ -282,6 +283,15 @@ function AppRoutes() {
           path="order-requests"
           element={
             <GuardedPage path="/order-requests" element={<OrderRequestsPage />} />
+          }
+        />
+        <Route
+          path="bot-conversations"
+          element={
+            <GuardedPage
+              path="/bot-conversations"
+              element={<BotConversationsPage />}
+            />
           }
         />
         <Route

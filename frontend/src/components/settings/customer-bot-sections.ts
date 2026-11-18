@@ -1,7 +1,6 @@
 import {
   Bot,
   CalendarClock,
-  MessagesSquare,
   Sparkles,
   Smartphone,
   type LucideIcon,
@@ -13,7 +12,8 @@ import { useSearchParams } from 'react-router-dom';
  * bilan kelishilgan, 2026-11-17). Ilgari hammasi bitta ~4 500 px ustunda
  * edi: ulanish yo'riqnomasi, token, imkoniyatlar, AI, salomlashuv va
  * portfolio aralash turar, AI kartasida sozlama bilan suhbatlar jurnali
- * birga edi. Bo'lim — URL'da (`section`), forma bitta: bo'lim almashganda
+ * birga edi. Suhbatlar — alohida «AI suhbatlar» sahifasida
+ * (`/bot-conversations`), sozlama emas. Bo'lim — URL'da (`section`), forma bitta: bo'lim almashganda
  * kiritilgan o'zgarish yo'qolmaydi, «Saqlash» pastda (`UnsavedChangesBar`).
  */
 export const CUSTOMER_BOT_SECTIONS = [
@@ -21,7 +21,6 @@ export const CUSTOMER_BOT_SECTIONS = [
   { id: 'customer', icon: Smartphone },
   { id: 'orders', icon: CalendarClock },
   { id: 'ai', icon: Sparkles },
-  { id: 'journal', icon: MessagesSquare },
 ] as const satisfies ReadonlyArray<{ id: string; icon: LucideIcon }>;
 
 export type CustomerBotSectionId = (typeof CUSTOMER_BOT_SECTIONS)[number]['id'];

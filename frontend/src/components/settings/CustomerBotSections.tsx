@@ -43,17 +43,6 @@ export function CustomerBotSectionTabs({
   );
 }
 
-/** Bo'lim sarlavhasi — nima uchun ekani bitta qatorda. */
-export function CustomerBotSectionIntro({ id }: { id: CustomerBotSectionId }) {
-  const { t } = useTranslation();
-  return (
-    <p className="px-1 text-sm text-muted-foreground">
-      {t(`${K}.${id}.description`)}
-    </p>
-  );
-}
-
-
 /**
  * Bot holati — har bo'lim tepasida BITTA qator. Batafsil (token, xato
  * matni) — «Ulanish» da. Ilgari holat uchun alohida katta karta bor edi va

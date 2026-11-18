@@ -5,7 +5,6 @@ import type { CompanySettingsFormData } from '@/modules/auth';
 import { CustomerBotFeaturesCard } from './CustomerBotFeaturesCard';
 import {
   CustomerBotAiCard,
-  CustomerBotAiJournalCard,
   CustomerBotAiKnowledgeCard,
 } from './CustomerBotAiCard';
 import { CustomerBotConnection } from './CustomerBotConnection';
@@ -13,7 +12,6 @@ import { CustomerBotPortfolioCard } from './CustomerBotPortfolioCard';
 import { CustomerBotProfileCard } from './CustomerBotProfileCard';
 import { CustomerBotScheduleCard } from './CustomerBotScheduleCard';
 import {
-  CustomerBotSectionIntro,
   CustomerBotSectionTabs,
   CustomerBotStatusLine,
 } from './CustomerBotSections';
@@ -35,7 +33,7 @@ type Props = {
 
 /**
  * Korxona mijoz Telegram boti — besh bo'lim (`customer-bot-sections.ts`):
- * Ulanish · Mijoz ko'radi · Buyurtma va vaqt · AI sotuvchi · AI suhbatlari.
+ * Ulanish · Mijoz ko'radi · Buyurtma va vaqt · AI sotuvchi (suhbatlar — `/bot-conversations`).
  * Tepada bot holati BITTA qatorda, ostida bo'lim tanlovi, bir vaqtda bitta
  * bo'lim. Webhook URL/secret tenantga ko'rsatilmaydi — tizim o'zi ulaydi.
  */
@@ -59,7 +57,6 @@ export function CustomerBotTab({
         showFix={section !== 'connect'}
       />
       <CustomerBotSectionTabs value={section} onChange={setSection} />
-      <CustomerBotSectionIntro id={section} />
 
       <Form {...form}>
         <form
@@ -95,8 +92,6 @@ export function CustomerBotTab({
               ) : null}
             </>
           ) : null}
-
-          {section === 'journal' ? <CustomerBotAiJournalCard /> : null}
 
           {/* O'zgarish boshqa bo'limda qilingan bo'lsa ham panel ko'rinadi —
               forma bitta, «Saqlash» hammasini yozadi. */}

@@ -244,7 +244,6 @@ export class CustomerBotAiReplyService {
       address: contact.address,
       hasPhone: !!contact.phone || contact.phones.length > 0,
       leadDays: leadDaysOf(company),
-      priceMode: settings.ai.prices,
       services: services.map(toAiService),
       customer: customer ? await this.customerFacts(customer) : null,
       orderingEnabled: ordering,

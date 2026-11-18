@@ -60,17 +60,31 @@ brend bilan bir xil. Docker compose loyiha nomi ham `cleanet` (volume:
   tepada yopishgan tanlov. Yangi kartani O'Z mavzusi bo'limiga qo'y, ro'yxat
   oxiriga emas — ilgari 20+ karta qo'shilgan vaqti bo'yicha aralash turardi.
 
-- **«Mijoz boti» — besh BO'LIM, bir vaqtda bittasi** (`customer-bot-sections.ts`,
+- **«Mijoz boti» — to'rt BO'LIM, bir vaqtda bittasi** (`customer-bot-sections.ts`,
   URL `?section=`; foydalanuvchi bilan kelishilgan, 2026-11-17): Ulanish (token,
   username, holat; yo'riqnoma faqat ulanmagan botda) · Mijoz ko'radi
   (salomlashuv, bot tavsifi, ishlarimiz) · Buyurtma va vaqt (imkoniyatlar, ish
   vaqti; sex ish kunlari va xizmat hududi — «Ish qoidalari» dagi ma'lumotning
-  qisqa ko'rinishi va havola, ikkinchi nusxa EMAS) · AI sotuvchi (sozlama +
-  «AI biladigan narsalar»: xizmat tavsiflari holati va savol-javoblar) · AI
-  suhbatlari (jurnal, «Javob berilmagan» filtri). Tepada bot holati BITTA
-  qatorda (`CustomerBotStatusLine`). Forma bitta — bo'lim almashsa o'zgarish
-  qoladi, «Saqlash» `UnsavedChangesBar`. Ilgari hammasi ~4 500 px bitta
-  ustunda, token kartasi ikki nusxada edi. Yangi kartani o'z bo'limiga qo'y.
+  qisqa ko'rinishi va havola, ikkinchi nusxa EMAS) · AI sotuvchi (faqat
+  o'chirgich va «AI suhbatlarni ko'rish» — izoh faqat amal kerak bo'lsa,
+  foydalanuvchi «izohlar ko'payib ketdi» degan; narx qoidasida tanlov YO'Q: «narx aytmasin, «Narxlar» ga
+  yo'naltirsin» varianti olib tashlangan, o'sha narxlar botda baribir ochiq,
+  rahbar «nega tanlov?» degan, 2026-11-18; «AI biladigan
+  narsalar»: xizmat tavsiflari holati va savol-javoblar, «qanday ishlaydi»
+  misoli bilan — AI javobni so'zma-so'z ko'chirmaydi, ma'nosini mijoz tilida
+  aytadi). Tepada bot holati BITTA qatorda (`CustomerBotStatusLine`). Forma
+  bitta — bo'lim almashsa o'zgarish qoladi, «Saqlash» `UnsavedChangesBar`.
+  Ilgari hammasi ~4 500 px bitta ustunda, token kartasi ikki nusxada edi.
+  Yangi kartani o'z bo'limiga qo'y.
+- **«AI suhbatlar» — alohida sahifa** (`/bot-conversations`,
+  `BotConversationsPage`, menyuda «Botdan so'rovlar» ostida, `NavFlags.botConversations`
+  — branding `botAiChatEnabled`; rahbar, menejer, operator). Mijoz (chat)
+  bo'yicha: chapda ro'yxat (oxirgi xabar, AI javob bermagani soni, «AI javob
+  bermagan» filtri, qidiruv), o'ngda suhbat Telegram'dagidek; javob
+  bo'lmaganda mijozga AMALDA ketgan shablon matni va sabab, texnik tafsilot
+  faqat rahbarga. API `GET /customer-bot-ai/conversations`, `…/:chatId`.
+  Sozlamalar ichidagi jurnal rad etilgan («bunday chiqarish xato» — kim
+  yozgani va suhbat ko'rinmasdi).
 
 - **Faqat ikonkali tugma — `HintTooltip`** (`components/common`): hoverda
   tugma nima qilishini aytadi («Ochish», «Yig'ish», «Nuqson rasmi»).
@@ -5357,7 +5371,7 @@ operator chati) — foydalanuvchi «hozircha qilma» degan (2026-11-14).
 - Kirish — `TelegramCustomerBotService.answerFreeText`: tugma, buyruq va
   oqim bo'lmagan matn. AI o'chiq / kalit yo'q / javob rad etildi — eski
   «Tushunmadim». Sozlama `customer_bot_settings.ai` (`enabled`, standart
-  O'CHIQ — pul; `prices`: `estimate` | `redirect`), «Sozlamalar → Mijoz
+  O'CHIQ — pul; `faq`), «Sozlamalar → Mijoz
   boti → AI javoblari» (`CustomerBotAiCard`). Super admin `ai_enabled` ustun.
 - **Modul aylanasi:** bot moduli `AiAssistantModule` ni import qila OLMAYDI
   (davomat/obuna → `CompaniesModule` → `TelegramBotModule`). Yo'nalish

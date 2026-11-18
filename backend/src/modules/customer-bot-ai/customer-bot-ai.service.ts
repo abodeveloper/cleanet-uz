@@ -220,6 +220,105 @@ export class CustomerBotAiService implements OnModuleInit {
   }
 
   /**
+   * «AI suhbatlar» sahifasi: mijoz (chat) bo'yicha suhbatlar — oxirgi xabar,
+   * nechta xabar va nechtasiga AI javob bera olmagan. Jurnal 30 kun
+   * saqlanadi, shuning uchun ro'yxat ham shuncha. Mijoz nomi chatga ulangan
+   * oxirgi mijozdan (mehmon — `null`).
+   */
+  async conversations(
+    companyId: string,
+    opts: { unanswered?: boolean; search?: string },
+  ): Promise<CustomerBotAiConversationRow[]> {
+    const search = opts.search?.trim().slice(0, 60) || null;
+    const rows = await this.repo.query<
+      Array<{
+        chat_id: string;
+        total: number;
+        unanswered: number;
+        last_at: Date;
+        last_question: string;
+        last_outcome: CustomerBotAiOutcome;
+        customer_id: string | null;
+        full_name: string | null;
+        phone_number: string | null;
+      }>
+    >(
+      `WITH agg AS (
+         SELECT chat_id,
+                COUNT(*)::int AS total,
+                COUNT(*) FILTER (WHERE outcome <> 'answered')::int AS unanswered,
+                MAX(created_at) AS last_at
+           FROM customer_bot_ai_messages
+          WHERE company_id = $1
+          GROUP BY chat_id
+       ), last AS (
+         SELECT DISTINCT ON (chat_id) chat_id, question, outcome
+           FROM customer_bot_ai_messages
+          WHERE company_id = $1
+          ORDER BY chat_id, created_at DESC
+       ), who AS (
+         SELECT DISTINCT ON (chat_id) chat_id, customer_id
+           FROM customer_bot_ai_messages
+          WHERE company_id = $1 AND customer_id IS NOT NULL
+          ORDER BY chat_id, created_at DESC
+       )
+       SELECT agg.chat_id, agg.total, agg.unanswered, agg.last_at,
+              last.question AS last_question, last.outcome AS last_outcome,
+              who.customer_id, c.full_name, c.phone_number
+         FROM agg
+         JOIN last ON last.chat_id = agg.chat_id
+         LEFT JOIN who ON who.chat_id = agg.chat_id
+         LEFT JOIN customers c ON c.id = who.customer_id AND c.company_id = $1
+        WHERE ($2::boolean IS NOT TRUE OR agg.unanswered > 0)
+          AND ($3::text IS NULL
+               OR c.full_name ILIKE '%' || $3 || '%'
+               OR c.phone_number ILIKE '%' || $3 || '%'
+               OR EXISTS (SELECT 1 FROM customer_bot_ai_messages q
+                           WHERE q.company_id = $1 AND q.chat_id = agg.chat_id
+                             AND q.question ILIKE '%' || $3 || '%'))
+        ORDER BY agg.last_at DESC
+        LIMIT 100`,
+      [companyId, opts.unanswered === true, search],
+    );
+    return rows.map((r) => ({
+      chatId: r.chat_id,
+      customerId: r.customer_id,
+      customerName: r.full_name,
+      customerPhone: r.phone_number,
+      total: Number(r.total),
+      unanswered: Number(r.unanswered),
+      lastAt: new Date(r.last_at).toISOString(),
+      lastQuestion: r.last_question,
+      lastOutcome: r.last_outcome,
+    }));
+  }
+
+  /**
+   * Bitta suhbat — mijoz xabarlari va AI javoblari vaqt tartibida.
+   * Texnik sabab (`detail`) faqat rahbarga: unda model xatosi matni bo'ladi.
+   */
+  async conversation(
+    companyId: string,
+    chatId: string,
+    withDetail: boolean,
+  ): Promise<CustomerBotAiConversationMessage[]> {
+    const rows = await this.repo.find({
+      where: { companyId, chatId },
+      order: { createdAt: 'ASC' },
+      take: 300,
+      select: ['id', 'question', 'answer', 'outcome', 'detail', 'createdAt'],
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      question: r.question,
+      answer: r.answer,
+      outcome: r.outcome,
+      detail: withDetail ? r.detail : null,
+      createdAt: r.createdAt.toISOString(),
+    }));
+  }
+
+  /**
    * Oxirgi 24 soatdagi savollar (chegara «kunlik» — siljuvchi sutka:
    * mintaqasiz `created_at` bilan kun chegarasini hisoblash shart emas).
    * Chegaraga tushganlar sanalmaydi — ular model chaqirmagan.
@@ -325,3 +424,24 @@ function errText(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err);
   return msg.replace(/key=[^&\s]+/gi, 'key=***').slice(0, 300);
 }
+
+export type CustomerBotAiConversationRow = {
+  chatId: string;
+  customerId: string | null;
+  customerName: string | null;
+  customerPhone: string | null;
+  total: number;
+  unanswered: number;
+  lastAt: string;
+  lastQuestion: string;
+  lastOutcome: CustomerBotAiOutcome;
+};
+
+export type CustomerBotAiConversationMessage = {
+  id: string;
+  question: string;
+  answer: string | null;
+  outcome: CustomerBotAiOutcome;
+  detail: string | null;
+  createdAt: string;
+};

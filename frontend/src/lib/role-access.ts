@@ -58,6 +58,7 @@ import {
   Lightbulb,
   Map as MapIcon,
   Undo2,
+  MessagesSquare,
 } from 'lucide-react';
 import type { UserRole } from '@/stores/auth-store';
 
@@ -758,6 +759,11 @@ export interface NavFlags {
    */
   orderRequests?: boolean;
   /**
+   * Mijoz botida AI yoqilgan («AI suhbatlar» bandi). Berilmasa — O'CHIQ
+   * (mobil uzatmaydi — ekrani yo'q).
+   */
+  botConversations?: boolean;
+  /**
    * «Mashinalar» (GPS tracker) bandi. Berilmasa — O'CHIQ: bayroqni
    * uzatmaydigan eski mijozda ochilmaydigan band chiqmasin (web va mobil
    * uzatadi).
@@ -841,14 +847,29 @@ function withOrderRequests(
   role: UserRole | undefined,
   flags?: NavFlags,
 ): NavItem[] {
-  if (flags?.orderRequests !== true || !canAccessOrderRequests(role)) return [];
+  if (!canAccessOrderRequests(role)) return [];
   return [
-    {
-      to: '/order-requests',
-      labelKey: 'nav.orderRequests',
-      icon: ShoppingBasket,
-      badgeKey: 'orderRequests',
-    },
+    ...(flags?.orderRequests === true
+      ? [
+          {
+            to: '/order-requests',
+            labelKey: 'nav.orderRequests',
+            icon: ShoppingBasket,
+            badgeKey: 'orderRequests' as const,
+          },
+        ]
+      : []),
+    // «AI suhbatlar» — mijoz botidagi AI bilan suhbatlar, so'rovlar yonida:
+    // operator ham ko'rib, mijozga qo'ng'iroq qiladi.
+    ...(flags?.botConversations === true
+      ? [
+          {
+            to: '/bot-conversations',
+            labelKey: 'nav.botConversations',
+            icon: MessagesSquare,
+          },
+        ]
+      : []),
   ];
 }
 
@@ -1282,6 +1303,7 @@ export function canAccessRoute(
   }
   if (pathname.startsWith('/follow-ups')) return canAccessFollowUps(role);
   if (pathname.startsWith('/order-requests')) return canAccessOrderRequests(role);
+  if (pathname.startsWith('/bot-conversations')) return canAccessOrderRequests(role);
   if (pathname.startsWith('/services')) return canManageServices(role);
   // Xodim KARTASI (`/users/:id`) — kassir (hisob + natija) va menejer
   // (natija) ham ochadi, tablar rolga qarab. Ro'yxat va yangi xodim — rahbar.

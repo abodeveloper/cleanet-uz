@@ -55,10 +55,15 @@ const PAGES: PageDef[] = [
   // Mijoz botidan kelgan buyurtma so'rovlari (korxona botda buyurtma
   // qabulini o'chirsa menyuda yo'q — server ro'yxati shunga qaraydi).
   { href: '/order-requests', label: 'Botdan so‘rovlar', roles: ADMIN_OP },
+  { href: '/bot-conversations', label: 'AI suhbatlar', roles: ADMIN_OP },
   { href: '/debtors', label: 'Qarzdorlar', roles: ADMIN_CASH },
   { href: '/tasks', label: 'Hozir', roles: [UserRole.DRIVER] },
   { href: '/tasks/plan', label: 'Reja', roles: [UserRole.DRIVER] },
-  { href: '/tasks', label: 'Mening vazifalarim', roles: [UserRole.ON_SITE_WASHER] },
+  {
+    href: '/tasks',
+    label: 'Mening vazifalarim',
+    roles: [UserRole.ON_SITE_WASHER],
+  },
   {
     href: '/intake',
     label: 'Sexga qabul',
@@ -334,6 +339,7 @@ const PREFIX_TO_HREF: Record<string, string> = {
   '/orders': '/orders',
   '/orders/new': '/orders/new',
   '/order-requests': '/order-requests',
+  '/bot-conversations': '/bot-conversations',
   '/insights': '/insights',
   '/vehicles': '/vehicles',
   '/customers': '/customers',

@@ -55,6 +55,7 @@ import {
   useCompanyAllowedActions,
   useAttendanceEnabled,
   useBotOrderingEnabled,
+  useBotAiChatEnabled,
   useInternalRulesEnabled,
 } from "@/modules/companies";
 import {
@@ -185,6 +186,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
   const internalRules = useInternalRulesEnabled();
   const attendance = useAttendanceEnabled();
   const orderRequests = useBotOrderingEnabled();
+  const botConversations = useBotAiChatEnabled();
 
   const messages: AssistantChatMessage[] = useMemo(
     () => threads?.find((t) => t.id === activeId)?.messages ?? [],
@@ -452,6 +454,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
           internalRules,
           attendance,
           orderRequests,
+          botConversations,
           vehicles: true,
           logisticsMap: true,
           logisticsPages: true,

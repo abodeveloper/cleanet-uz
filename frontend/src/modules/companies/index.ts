@@ -44,6 +44,7 @@ export {
   useWaiverSettings,
   useAttendanceEnabled,
   useBotOrderingEnabled,
+  useBotAiChatEnabled,
   useInternalRulesEnabled,
   useAiEnabled,
   useTelephonyEnabled,

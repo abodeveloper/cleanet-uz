@@ -63,7 +63,6 @@ function facts(over: Partial<CustomerBotAiFacts> = {}): CustomerBotAiFacts {
     address: 'Navoiy, Orzu ko‘chasi',
     hasPhone: true,
     leadDays: 3,
-    priceMode: 'estimate',
     services: SERVICES,
     customer: {
       name: 'Sardor',
@@ -178,32 +177,6 @@ describe('mijoz boti AI — javob tekshiruvi', () => {
         'gilamim 12 kvadrat, 3 ga 4',
       )?.estimate?.total,
     ).toBe(180000);
-  });
-
-  it('`redirect` rejimida narx ma’lumotga tushmaydi va javobda o‘tmaydi', () => {
-    const f = facts({ priceMode: 'redirect' });
-    expect(factsText(f)).not.toContain('15 000');
-    expect(
-      acceptCustomerAnswer(
-        { answer: "1 m² — 15 000 so'm", intent: 'answer' },
-        f,
-        'narx',
-      ),
-    ).toBeNull();
-    // Taxmin ham yo'q.
-    expect(
-      acceptCustomerAnswer(
-        {
-          answer: "Narxlarni «Narxlar» bo'limida ko'ring.",
-          intent: 'prices',
-          estimateServiceId: 'svc-carpet',
-          widthM: 3,
-          lengthM: 4,
-        },
-        f,
-        '3x4',
-      )?.estimate,
-    ).toBeNull();
   });
 
   it('havola va juda uzun javob — rad', () => {

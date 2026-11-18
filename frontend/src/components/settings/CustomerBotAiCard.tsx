@@ -1,10 +1,19 @@
-import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, MessagesSquare, Plus, Sparkles, Trash2 } from 'lucide-react';
+import {
+  BookOpen,
+  ChevronRight,
+  Languages,
+  MessageSquareText,
+  MessagesSquare,
+  Plus,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 import { useServiceDescriptions } from '@/modules/services';
 import { Controller, useFieldArray, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from '@/i18n';
-import { ChoiceRow, HintTooltip, InfoCallout, SectionHeader } from '@/components/common';
+import { HintTooltip, InfoCallout, SectionHeader } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -12,11 +21,6 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import type { CompanySettingsFormData } from '@/modules/auth';
 import { useAiEnabled } from '@/modules/companies/hooks/useCompanyBranding';
-import {
-  useCustomerBotAiRecent,
-  type CustomerBotAiRecentRow,
-} from '@/modules/company-ai';
-import { formatDateValue } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 
 const K = 'settings.company.customerBot.ai';
@@ -44,10 +48,9 @@ export function CustomerBotAiCard({
           name="customerBot.aiEnabled"
           render={({ field }) => (
             <div className="flex items-start gap-3">
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium">{t(`${K}.enabled`)}</p>
-                <p className="text-xs text-muted-foreground">{t(`${K}.enabledHint`)}</p>
-              </div>
+              <p className="min-w-0 flex-1 text-sm font-medium">
+                {t(`${K}.enabled`)}
+              </p>
               <Switch
                 checked={Boolean(field.value)}
                 onCheckedChange={field.onChange}
@@ -59,30 +62,15 @@ export function CustomerBotAiCard({
 
         {enabled ? (
           <>
-            <Controller
-              control={form.control}
-              name="customerBot.aiPrices"
-              render={({ field }) => (
-                <div className="space-y-2" role="radiogroup" aria-label={t(`${K}.prices`)}>
-                  <p className="text-sm font-medium">{t(`${K}.prices`)}</p>
-                  <ChoiceRow
-                    checked={field.value === 'estimate'}
-                    title={t(`${K}.pricesEstimate`)}
-                    hint={t(`${K}.pricesEstimateHint`)}
-                    onSelect={() => field.onChange('estimate')}
-                  />
-                  <ChoiceRow
-                    checked={field.value === 'redirect'}
-                    title={t(`${K}.pricesRedirect`)}
-                    hint={t(`${K}.pricesRedirectHint`)}
-                    onSelect={() => field.onChange('redirect')}
-                  />
-                </div>
-              )}
-            />
-            {aiAllowed ? (
-              <InfoCallout tone="info">{t(`${K}.usage`)}</InfoCallout>
-            ) : (
+            <Button type="button" variant="outline" size="sm" asChild>
+              <Link to="/bot-conversations">
+                <MessagesSquare className="size-4" />
+                {t(`${K}.openConversations`)}
+              </Link>
+            </Button>
+            {/* Izoh faqat AMAL kerak bo'lsa (foydalanuvchi: «izohlar
+                ko'payib ketdi»). Narx qoidasi va sarf — kodda/«AI yordamchi»da. */}
+            {aiAllowed ? null : (
               <InfoCallout tone="warning">{t(`${K}.aiOff`)}</InfoCallout>
             )}
           </>
@@ -93,6 +81,64 @@ export function CustomerBotAiCard({
 }
 
 const FAQ_MAX = 30;
+
+/**
+ * Savol-javob QOIDA emas, MA'LUMOT: AI savolni ma'nosi bo'yicha taniydi va
+ * javob mazmunini mijoz tilida aytadi (prompt — `customer-bot-ai-rules.ts`,
+ * «SAVOL-JAVOBLAR»). Rahbar «aynan shunday yozadimi?» deb so'ragan —
+ * javob uch band va bitta misol bilan.
+ */
+function FaqHow() {
+  const { t } = useTranslation();
+  const points = [
+    { icon: Languages, key: 'faqHow1' },
+    { icon: MessageSquareText, key: 'faqHow2' },
+    { icon: ShieldCheck, key: 'faqHow3' },
+  ] as const;
+  return (
+    <details className="group rounded-xl ring-1 ring-border/60 [&_summary::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-sm font-medium">
+        <ChevronRight className="size-4 text-muted-foreground transition-transform group-open:rotate-90" />
+        {t(`${K}.faqHowTitle`)}
+      </summary>
+      <div className="space-y-4 border-t border-border/60 p-3">
+        {/* Misol: chapda rahbar yozgani, o'ngda mijoz botda ko'radigani. */}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <p className="text-xs font-medium text-muted-foreground">
+              {t(`${K}.faqYouWrote`)}
+            </p>
+            <div className="rounded-lg bg-muted/50 p-3 text-sm">
+              <p className="font-medium">{t(`${K}.faqExampleQ`)}</p>
+              <p className="mt-1 text-muted-foreground">{t(`${K}.faqExampleA`)}</p>
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-xs font-medium text-muted-foreground">
+              {t(`${K}.faqInBot`)}
+            </p>
+            <div className="space-y-2 rounded-lg bg-muted/50 p-3 text-sm">
+              <p className="mr-8 w-fit rounded-2xl rounded-tl-sm bg-card px-3 py-1.5 shadow-sm ring-1 ring-border/50">
+                {t(`${K}.faqExampleAsk`)}
+              </p>
+              <p className="ml-auto mr-0 w-fit max-w-[90%] rounded-2xl rounded-tr-sm bg-primary/10 px-3 py-1.5">
+                {t(`${K}.faqExampleReply`)}
+              </p>
+            </div>
+          </div>
+        </div>
+        <ul className="space-y-2">
+          {points.map(({ icon: Icon, key }) => (
+            <li key={key} className="flex items-start gap-2.5 text-sm">
+              <Icon className="mt-0.5 size-4 shrink-0 text-primary" />
+              <span className="text-muted-foreground">{t(`${K}.${key}`)}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </details>
+  );
+}
 
 /**
  * «AI biladigan narsalar» — model xizmat haqida FAQAT shu ikki manbadan
@@ -175,6 +221,7 @@ function FaqEditor({ form }: { form: UseFormReturn<CompanySettingsFormData> }) {
         <p className="text-sm font-medium">{t(`${K}.faqTitle`)}</p>
         <p className="text-xs text-muted-foreground">{t(`${K}.faqHint`)}</p>
       </div>
+      <FaqHow />
       {fields.length === 0 ? (
         <p className="rounded-xl bg-muted/40 px-3 py-2.5 text-sm text-muted-foreground">
           {t(`${K}.faqEmpty`)}
@@ -230,138 +277,5 @@ function FaqEditor({ form }: { form: UseFormReturn<CompanySettingsFormData> }) {
         <p className="text-xs text-muted-foreground">{t(`${K}.faqMax`)}</p>
       )}
     </section>
-  );
-}
-
-const REASONS = [
-  'model',
-  'numbers',
-  'link',
-  'empty',
-  'too_long',
-  'language',
-  'config',
-  'budget',
-  'facts',
-  'ai',
-] as const;
-
-/** `detail` — «sabab: tafsilot»; sabab kodi odam tilidagi izohga. */
-function reasonKey(detail: string | null): (typeof REASONS)[number] | null {
-  const code = detail?.split(':')[0]?.trim() ?? '';
-  return (REASONS as readonly string[]).includes(code)
-    ? (code as (typeof REASONS)[number])
-    : null;
-}
-
-/**
- * Mijozlar nima so'radi va AI nima qildi. Javob bo'lmagan savolda SABAB —
- * rahbar (va qo'llab-quvvatlash) serverga kirmasdan muammoni ko'radi.
- * Rang faqat nuqtada (vazmin qator).
- */
-export function CustomerBotAiJournalCard() {
-  const { t, locale } = useTranslation();
-  const [onlyFailed, setOnlyFailed] = useState(false);
-  const { data, isLoading } = useCustomerBotAiRecent(true);
-  const all = data ?? [];
-  const failedCount = all.filter((r) => r.outcome !== 'answered').length;
-  const rows = onlyFailed ? all.filter((r) => r.outcome !== 'answered') : all;
-  return (
-    <Card>
-      <SectionHeader
-        icon={MessagesSquare}
-        title={t(`${K}.recentTitle`)}
-        description={t(`${K}.recentHint`)}
-      />
-      <CardContent className="space-y-3">
-      <div className="flex flex-wrap gap-2" role="group">
-        <FilterChip active={!onlyFailed} onClick={() => setOnlyFailed(false)}>
-          {t(`${K}.filterAll`)} ({all.length})
-        </FilterChip>
-        <FilterChip active={onlyFailed} onClick={() => setOnlyFailed(true)}>
-          {t(`${K}.filterFailed`)} ({failedCount})
-        </FilterChip>
-      </div>
-      {isLoading ? null : rows.length === 0 ? (
-        <p className="rounded-xl bg-muted/40 px-3 py-2.5 text-sm text-muted-foreground">
-          {t(onlyFailed ? `${K}.recentEmptyFailed` : `${K}.recentEmpty`)}
-        </p>
-      ) : (
-        <ul className="divide-y divide-border/60 rounded-xl ring-1 ring-border/60">
-          {rows.map((row) => (
-            <RecentRow
-              key={row.id}
-              row={row}
-              when={formatDateValue(row.createdAt, locale, { withTime: true })}
-            />
-          ))}
-        </ul>
-      )}
-      </CardContent>
-    </Card>
-  );
-}
-
-function FilterChip({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn(
-        'rounded-full px-3 py-1 text-sm font-medium transition-colors',
-        active
-          ? 'bg-primary/10 text-foreground ring-1 ring-primary/30'
-          : 'text-muted-foreground ring-1 ring-border/60 hover:bg-muted/60',
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
-function RecentRow({ row, when }: { row: CustomerBotAiRecentRow; when: string }) {
-  const { t } = useTranslation();
-  const ok = row.outcome === 'answered';
-  const reason = reasonKey(row.detail);
-  return (
-    <li className="space-y-1 px-3 py-2.5">
-      <div className="flex items-start gap-2">
-        <span
-          aria-hidden
-          className={cn(
-            'mt-1.5 size-2 shrink-0 rounded-full',
-            ok ? 'bg-emerald-500' : 'bg-amber-500',
-          )}
-        />
-        <p className="min-w-0 flex-1 text-sm font-medium">{row.question}</p>
-        <span className="shrink-0 text-xs text-muted-foreground">{when}</span>
-      </div>
-      <div className="space-y-0.5 pl-4 text-xs text-muted-foreground">
-        {ok ? (
-          <p className="line-clamp-3">{row.answer}</p>
-        ) : (
-          <>
-            <p className="font-medium text-foreground/80">
-              {t(`${K}.${row.outcome}`)}
-            </p>
-            {reason ? <p>{t(`${K}.reasons.${reason}`)}</p> : null}
-            {row.detail ? (
-              <p className="break-all font-mono text-[11px] opacity-70">
-                {row.detail}
-              </p>
-            ) : null}
-          </>
-        )}
-      </div>
-    </li>
   );
 }

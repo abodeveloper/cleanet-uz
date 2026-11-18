@@ -13,7 +13,6 @@ const FACTS: CustomerBotAiFacts = {
   address: null,
   hasPhone: true,
   leadDays: 3,
-  priceMode: 'estimate',
   services: [
     {
       id: 'svc-carpet',

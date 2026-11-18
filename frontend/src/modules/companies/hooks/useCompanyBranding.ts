@@ -40,6 +40,8 @@ export interface CompanyBranding {
   attendanceEnabled?: boolean;
   /** Mijoz botidan buyurtma qabul qilinadimi («Botdan so'rovlar» bandi). */
   botOrderingEnabled?: boolean;
+  /** Mijoz botida AI javob beradi («AI suhbatlar» bandi; eski serverda yo'q). */
+  botAiChatEnabled?: boolean;
   /** IP telefoniya yoqilganmi — xodim ichki raqami shu bayroqqa qaraydi. */
   telephonyEnabled?: boolean;
   /** Click onlayn tayyor — QR/havola; aks holda qo‘lda Click. */
@@ -204,6 +206,12 @@ export function useAttendanceEnabled(): boolean {
 export function useBotOrderingEnabled(): boolean {
   const { data } = useCompanyBranding();
   return data?.botOrderingEnabled === true;
+}
+
+/** Mijoz botida AI yoqilganmi — «AI suhbatlar» menyu bandi. */
+export function useBotAiChatEnabled(): boolean {
+  const { data } = useCompanyBranding();
+  return data?.botAiChatEnabled === true;
 }
 
 /**
