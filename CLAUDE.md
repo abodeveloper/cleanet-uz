@@ -5393,8 +5393,16 @@ operator chati) — foydalanuvchi «hozircha qilma» degan (2026-11-14).
   yozgan matnning ICHIDA, aks holda tashlanadi), bot esa
   `TelegramCustomerFlowService.startOrderFromAi` → `askConfirm` — oddiy
   oqimning kartasi va to'siqlari (buyurtma o'chiq, to'silgan chat, ochiq
-  so'rov). Yuborish faqat «Yuborish» bilan, `submit` orqali. Izoh — mijoz
-  xabarining o'zi. Manzil yozilmasa kartadagi saqlangan joy. Mehmon —
+  so'rov). Yuborish faqat «Yuborish» bilan, `submit` orqali. **Istakning
+  o'zi karta EMAS** (foydalanuvchi rad etgan, 2026-11-18: «gilam
+  yuvdirmoqchi edim» ga AI «nechta?» deb so'rab turib karta chiqarardi):
+  karta faqat mijoz OCHIQ so'raganda («olib keting», «rasmiylashtiring»,
+  oxirgi xabar «ha» — `ORDER_GO_RE` / `ORDER_YES_RE`) yoki xizmat aniq VA
+  tafsilot aytilganda (son/o'lcham, manzil, kun). Aks holda AI bitta savol
+  beradi, ostida «Buyurtma berish» tugmasi; matn «tayyorladim» desa —
+  `order_text` bilan qayta yozdiriladi. Izoh — mijozning shu suhbatdagi
+  xabarlari (`orderComment`, salom va «ha» siz), oxirgisi emas. Saqlangan
+  joy kartada manzil matni bilan. Manzil yozilmasa kartadagi saqlangan joy. Mehmon —
   oddiy oqim (kontakt). Ikkinchi yangi oqim YOZILMAGAN — ataylab.
 - **Mijoz AI borligini qayerdan biladi** (`aiChatOn` = sozlama VA super
   admin o'chirgichi): yozish maydonidagi «Savolingizni yozing…»

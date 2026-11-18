@@ -24,6 +24,7 @@ const REASONS = [
   'empty',
   'too_long',
   'language',
+  'order_text',
   'config',
   'budget',
   'facts',

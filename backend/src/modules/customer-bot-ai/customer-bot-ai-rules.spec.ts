@@ -308,7 +308,71 @@ describe('mijoz boti AI — suhbatdan buyurtma qoralamasi', () => {
       serviceIds: ['svc-carpet'],
       when: 'tomorrow',
       addressText: null,
+      comment: 'ertaga 2 ta gilamni olib keting',
     });
+  });
+
+  it('faqat ISTAK — karta yo‘q (skrinshotdagi holat)', () => {
+    const wish = order({ orderWhen: 'agree' });
+    expect(
+      judgeOrderPrefill(wish, facts(), 'Men gilamlarimizni yuvdirmoqchi edim'),
+    ).toBeNull();
+    expect(
+      judgeOrderPrefill(wish, facts(), 'men buyurtma bermoqchiman'),
+    ).toBeNull();
+    expect(
+      judgeOrderPrefill(
+        wish,
+        facts(),
+        'Assalom alaykum\nMen gilamlarimizni yuvdirmoqchi edim',
+      ),
+    ).toBeNull();
+  });
+
+  it('tafsilot yoki ochiq so‘rov — karta', () => {
+    const o = order({ orderWhen: 'agree' });
+    expect(judgeOrderPrefill(o, facts(), '3 ta gilam bor, 3x4')).not.toBeNull();
+    expect(judgeOrderPrefill(o, facts(), 'gilamni olib keting')).not.toBeNull();
+    expect(
+      judgeOrderPrefill(
+        { ...o, orderServiceIds: [] },
+        facts(),
+        'Заберите ковёр',
+      ),
+    ).not.toBeNull();
+  });
+
+  it('oxirgi «ha» — avvalgi tafsilotlar izohda qoladi, salom tashlanadi', () => {
+    const text =
+      'Assalom alaykum\nGilam yuvdirmoqchi edim\n2 ta, 3x4 va 2x3\nha';
+    const p = judgeOrderPrefill(
+      order({ orderWhen: 'agree' }),
+      facts(),
+      text,
+      'ha',
+    );
+    expect(p?.comment).toBe('Gilam yuvdirmoqchi edim · 2 ta, 3x4 va 2x3');
+  });
+
+  it('istakda «tayyorladim» degan matn — qayta yozdiriladi', () => {
+    const j = judgeCustomerAnswer(
+      {
+        ...order({ orderWhen: 'agree' }),
+        answer: 'So‘rovingizni tayyorladim — tekshirib yuboring.',
+      },
+      facts(),
+      'Gilam yuvdirmoqchi edim',
+    );
+    expect('reject' in j && j.reject).toBe('order_text');
+    const ok = judgeCustomerAnswer(
+      {
+        ...order({ orderWhen: 'agree' }),
+        answer: 'Nechta gilam va o‘lchami qancha?',
+      },
+      facts(),
+      'Gilam yuvdirmoqchi edim',
+    );
+    expect('reply' in ok && ok.reply.order).toBeNull();
   });
 
   it('«ertaga» aytilmagan bo‘lsa — kun va’da qilinmaydi', () => {

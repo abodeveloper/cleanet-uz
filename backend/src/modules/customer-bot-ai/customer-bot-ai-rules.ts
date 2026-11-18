@@ -427,7 +427,8 @@ export function systemPrompt(
     "- Shikoyat, zarar, yo'qolgan buyum, pul qaytarish — intent 'operator'.",
     "- intent: answer — oddiy javob; order — buyurtma bermoqchi; pay — to'lamoqchi; prices — narxlar ro'yxati; contact — telefon/manzil/ish vaqti; orders — buyurtmalari va hisobi; operator — odam kerak.",
     "- O'lcham aytilmagan bo'lsa estimateServiceId = 'none', sonlar 0.",
-    "- Mijoz HOZIR buyurtma bermoqchi bo'lsa («olib keting», «kelib yuvib bering», «buyurtma beraman») — intent 'order' va order* maydonlarini FAQAT mijoz aytgan narsadan to'ldiring (aytilmagani — 'none' / bo'sh / 'agree'). Javob — BITTA qisqa gap (masalan «So'rovingizni tayyorladim — tekshirib yuboring.»): ostida so'rov kartasi va tugmalar o'zi chiqadi, ular haqida yozmang; buyurtma ochildi DEMANG, sana yoki vaqt VA'DA QILMANG. «Buyurtma qanday beriladi?» kabi savol — intent 'order' emas, 'answer'.",
+    "- Mijoz faqat ISTAGINI aytsa («gilam yuvdirmoqchi edim», «buyurtma bermoqchiman») — hali so'rov TAYYORLAMANG: BITTA qisqa savol bering (nima va taxminan nechta / o'lchami), intent 'order', order* maydonlari mijoz aytganicha. «Tayyorladim», «tekshirib yuboring» DEMANG — karta chiqmaydi, ostida «Buyurtma berish» tugmasi bo'ladi.",
+    "- Mijoz TAFSILOT aytgan (nima, nechta / o'lcham, manzil yoki kun) yoki ochiq so'ragan bo'lsa («olib keting», «rasmiylashtiring», «ha, yuboring») — intent 'order', order* maydonlarini FAQAT mijoz aytgan narsadan to'ldiring (aytilmagani — 'none' / bo'sh / 'agree'). Javob — BITTA qisqa gap (masalan «So'rovingizni tayyorladim — tekshirib yuboring.»): ostida so'rov kartasi va tugmalar o'zi chiqadi, ular haqida yozmang; buyurtma ochildi DEMANG, sana yoki vaqt VA'DA QILMANG. «Buyurtma qanday beriladi?» kabi savol — intent 'order' emas, 'answer'.",
     "- Mijozda ochiq so'rov bo'lsa yangi buyurtma so'rovi ochilmaydi — operator qo'ng'iroq qilishini ayting, intent 'answer'.",
     '',
     "MA'LUMOT:",
@@ -462,6 +463,11 @@ export type AiOrderPrefill = {
   serviceIds: string[];
   when: 'today' | 'tomorrow' | 'agree';
   addressText: string | null;
+  /**
+   * Operatorga izoh — mijozning shu suhbatdagi xabarlari (oxirgisi emas:
+   * «ha, yuboring» da «3 ta gilam, 3x4» yo'qolardi).
+   */
+  comment: string | null;
 };
 
 export type CustomerAiEstimate = {
@@ -489,6 +495,18 @@ export type CustomerAiReply = {
 };
 
 const TODAY_RE = /\b(bugun|hozir|today)\b|сегодня|сейчас|бугун|ҳозир/i;
+/**
+ * Mijoz OCHIQ so'radi — «olib keting», «rasmiylashtiring», «ha, yuboring».
+ * «…moqchiman» — istak, bu emas: istakdan darrov karta chiqqani rad etilgan
+ * (foydalanuvchi, 2026-11-18 — AI «nechta?» deb so'rab turib karta berardi).
+ */
+const ORDER_GO_RE =
+  /olib\s*ket(ing|inglar|asizmi)|kelib\s*(ol|yuv|ket)(ing|inglar|asizmi)|rasmiylashtir|yozib\s*qo['‘’`]?y|buyurtma\s*(ber|qil)(aman|amiz|ing)\b|\b(yuboring|yuboraman|zakaz)\b|олиб\s*кет|келиб\s*(ол|юв)|расмийлаштир|юборинг|буюртма\s*(бер|қил)(аман|инг)|оформ|забер|приезжайте|отправляйте|\bзаказываю\b/i;
+/** Qisqa tasdiq oxirgi xabarda («ha», «mayli», «да») — so'rovga rozilik. */
+const ORDER_YES_RE =
+  /^\s*(ha|xa|ha\s*mayli|mayli|albatta|ok|ҳа|ха|майли|да|давайте|хорошо)\s*[.!]*\s*$/i;
+/** Tafsilot — son/o'lcham (raqam) mijoz so'zida. */
+const HAS_DIGIT_RE = /\d/;
 const TOMORROW_RE = /\b(ertaga|tomorrow)\b|завтра|эртага/i;
 
 /** Matn solishtirish uchun: kichik harf, tutuq belgilari va bo'shliqlar bir xil. */
@@ -511,6 +529,8 @@ export function judgeOrderPrefill(
   raw: RawCustomerAiReply,
   facts: CustomerBotAiFacts,
   customerText: string,
+  /** Mijozning OXIRGI xabari — ochiq so'rov / tasdiq shundan. */
+  question: string = customerText,
 ): AiOrderPrefill | null {
   if (raw.intent !== 'order' || !facts.orderingEnabled || !facts.customer) {
     return null;
@@ -559,7 +579,38 @@ export function judgeOrderPrefill(
     normText(customerText).includes(normText(addr))
       ? addr
       : null;
-  return { mode, serviceIds, when, addressText };
+  // TAYYORLIK: istakning o'zi karta emas. Mijoz ochiq so'ragan bo'lsin
+  // («olib keting», «ha, yuboring») yoki xizmat aniq va tafsilot aytgan
+  // (son/o'lcham, manzil, kun). Ochiq so'rovda xizmatsiz ham — operator
+  // baribir qo'ng'iroq qiladi, mijozni yana savol bilan to'xtatmaymiz.
+  const asked = ORDER_GO_RE.test(question) || ORDER_YES_RE.test(question);
+  const detailed =
+    HAS_DIGIT_RE.test(customerText) || !!addressText || when !== 'agree';
+  if (!asked && !(serviceIds.length && detailed)) return null;
+  return {
+    mode,
+    serviceIds,
+    when,
+    addressText,
+    comment: orderComment(customerText),
+  };
+}
+
+/**
+ * Operatorga izoh — mijoz xabarlari bir qatorda. Salomlashuv va qisqa
+ * tasdiq («ha», «Assalomu alaykum») ma'lumot emas — tashlanadi.
+ */
+const GREETING_RE =
+  /^\s*(assalom\w*|salom\w*|va\s*alaykum\w*|ассалом\w*|салом\w*|здравствуйте|привет|добрый\s+\S+)(\s+\S+)?\s*[.!]*\s*$/i;
+export function orderComment(customerText: string): string | null {
+  const parts = customerText
+    .split('\n')
+    .map((s) => s.trim())
+    .filter(
+      (s) => s.length > 1 && !GREETING_RE.test(s) && !ORDER_YES_RE.test(s),
+    );
+  const text = parts.join(' · ').slice(0, 500).trim();
+  return text || null;
 }
 
 const num = (v: unknown) =>
@@ -627,7 +678,7 @@ export function estimateTotal(
  */
 /** Rad etish sababi — rahbar «Oxirgi savollar» da ko'radi. */
 export type CustomerAiRejectReason =
-  'empty' | 'too_long' | 'link' | 'numbers' | 'language';
+  'empty' | 'too_long' | 'link' | 'numbers' | 'language' | 'order_text';
 
 export type CustomerAiJudgement =
   | { reply: CustomerAiReply }
@@ -757,15 +808,23 @@ export function judgeCustomerAnswer(
   )
     ? (raw.intent as CustomerAiIntent)
     : 'answer';
+  const order = judgeOrderPrefill(raw, facts, customerText, question);
+  // Karta chiqmaydi-yu, matn «tayyorladim, tekshirib yuboring» desa — yolg'on.
+  if (!order && intent === 'order' && PREPARED_RE.test(answer)) {
+    return { reject: 'order_text', detail: answer.slice(0, 200) };
+  }
   return {
     reply: {
       answer,
       intent,
       estimate: estimateTotal(raw, facts.services),
-      order: judgeOrderPrefill(raw, facts, customerText),
+      order,
     },
   };
 }
+
+const PREPARED_RE =
+  /tayyorla(dim|b\s*qo|nd)|tekshirib\s*yubor|тайёрла(дим|нд)|текшириб\s*юбор|подготов|проверьте\s+и\s+отправ/i;
 
 export function acceptCustomerAnswer(
   raw: RawCustomerAiReply,
@@ -797,6 +856,9 @@ export function retryInstruction(
     const lang = (detail ?? '').split(' · ')[0] as ReplyLang;
     return `${head} Mijoz tilida emas. Faqat ${LANG_RULE[lang] ?? 'mijoz tilida'} qayta yozing.]`;
   }
+  if (reject === 'order_text') {
+    return `${head} So'rov kartasi CHIQMAYDI: mijoz hali nima va nechta ekanini aytmadi. «Tayyorladim» demang — bitta qisqa savol bering (nima, taxminan nechta yoki o'lchami).]`;
+  }
   if (reject === 'link') {
     return `${head} Havola yozmang — tugmalarni tizim qo'yadi. Havolasiz qayta yozing.]`;
   }
@@ -810,6 +872,7 @@ export const CUSTOMER_AI_RETRYABLE: readonly CustomerAiRejectReason[] = [
   'too_long',
   'link',
   'empty',
+  'order_text',
 ];
 
 /**

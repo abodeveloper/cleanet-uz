@@ -283,7 +283,7 @@ export class TelegramCustomerBotService {
             customer,
             keyboard,
           },
-          { ...order, comment: text.slice(0, 500) },
+          order,
           reply.html,
         ),
       );

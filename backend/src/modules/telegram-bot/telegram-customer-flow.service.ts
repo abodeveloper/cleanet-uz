@@ -974,10 +974,23 @@ export class TelegramCustomerFlowService {
           select: ['id', 'name'],
         })
       : [];
+    // Saqlangan joy — manzil matni bilan: yolg'iz «saqlangan manzil» mijozga
+    // qaysi manzil ekanini aytmasdi (AI qoralamasida u o'zi tanlanadi).
+    const savedAddress =
+      draft.useSavedLocation && draft.customerId
+        ? (
+            await this.customerRepo.findOne({
+              where: { id: draft.customerId, companyId: draft.companyId },
+              select: ['id', 'address'],
+            })
+          )?.address?.trim() || null
+        : null;
     const location = draft.location
       ? L('lokatsiya yuborildi', 'геолокация отправлена')
       : draft.useSavedLocation
-        ? L('saqlangan manzil', 'сохранённый адрес')
+        ? savedAddress
+          ? L(`${savedAddress} (saqlangan)`, `${savedAddress} (сохранённый)`)
+          : L('saqlangan manzil', 'сохранённый адрес')
         : draft.addressText;
     await this.showPanel(
       chatId,

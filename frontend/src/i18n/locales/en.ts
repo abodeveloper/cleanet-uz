@@ -11826,6 +11826,7 @@ export const en: TranslationSchema = {
             link: 'The reply contained a link',
             empty: 'AI returned an empty reply',
             too_long: 'The reply was too long',
+            order_text: 'The reply promised a ready request, but the customer had not said what and how many yet',
             language: "The answer was not in the customer's language",
             config: 'AI is off for the company or no key is set',
             budget: 'The monthly AI account is used up',

@@ -11896,6 +11896,7 @@ export const uzLatn = {
             link: 'Javobda havola bor edi',
             empty: 'AI bo\'sh javob qaytardi',
             too_long: 'Javob juda uzun edi',
+            order_text: "Javob «so'rov tayyor» degan, lekin mijoz hali nima va nechta ekanini aytmagan edi",
             language: "Javob mijoz tilida emas edi",
             config: 'Korxonada AI o\'chiq yoki kalit sozlanmagan',
             budget: 'Oylik AI hisobi tugagan',
