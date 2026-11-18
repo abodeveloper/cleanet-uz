@@ -11897,6 +11897,8 @@ export const uzLatn = {
             empty: 'AI bo\'sh javob qaytardi',
             too_long: 'Javob juda uzun edi',
             order_text: "Javob «so'rov tayyor» degan, lekin mijoz hali nima va nechta ekanini aytmagan edi",
+            claim: "Javob «qabul qildik» degan, lekin AI so'rov ochmaydi",
+            open_request: "Mijozda ochiq so'rov bor edi — javob yana savol bergan",
             language: "Javob mijoz tilida emas edi",
             config: 'Korxonada AI o\'chiq yoki kalit sozlanmagan',
             budget: 'Oylik AI hisobi tugagan',

@@ -10,6 +10,7 @@
     "build": "nest build",
     "test:ai-sync": "jest --runInBand \"src/modules/ai-assistant/.*-sync\\.spec\\.ts$\"",
     "ai:eval": "node scripts/ai-eval.mjs",
+    "ai:dialogs": "DB_LOGGING=false ts-node -r tsconfig-paths/register scripts/customer-bot-dialogs.ts",
     "test:knowledge": "jest --runInBand src/modules/ai-assistant/knowledge/knowledge-sync.spec.ts",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",

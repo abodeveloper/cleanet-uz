@@ -5401,8 +5401,27 @@ operator chati) — foydalanuvchi «hozircha qilma» degan (2026-11-14).
   tafsilot aytilganda (son/o'lcham, manzil, kun). Aks holda AI bitta savol
   beradi, ostida «Buyurtma berish» tugmasi; matn «tayyorladim» desa —
   `order_text` bilan qayta yozdiriladi. Izoh — mijozning shu suhbatdagi
-  xabarlari (`orderComment`, salom va «ha» siz), oxirgisi emas. Saqlangan
-  joy kartada manzil matni bilan. Manzil yozilmasa kartadagi saqlangan joy. Mehmon —
+  xabarlari (`orderComment`, salom va «ha» siz; javob olmagan savollar ham —
+  `customerWords`), oxirgisi emas. Saqlangan joy kartada manzil matni
+  bilan. Tafsilot = o'lcham yoki SON («2 ta»), har qanday raqam emas
+  («soat 18»). Kun mijozning oxirgi xabaridan ham («ertaga» — model
+  'agree' desa ham). Karta ochiq turganda yozilgan «ha», «yuboring»,
+  «да» — «Yuborish» bosilgani (`confirmByText`, `CONFIRM_YES_RE`):
+  ilgari matn AI ga ketib, yana yangi karta chizilardi.
+- **Jonli suhbat sinovi — `npm run ai:dialogs`** (`backend/scripts/customer-bot-dialogs.ts`,
+  `-- --only <nom>`): haqiqiy model bilan ko'p qadamli ssenariylar (istak →
+  tafsilot → «ha», narx, rus/kirill, shikoyat, manipulyatsiya, ochiq so'rov,
+  har xil o'lcham), `CustomerBotAiReplyService.reply` orqali; oylik $
+  chegarasi sinovda o'chiriladi, chatlar `__eval_` — oxirida o'chadi.
+  Prompt yoki model o'zgarsa ishga tushirib suhbatni O'QIB tekshir.
+  2026-11-18 sinovida topilib tuzatilgan: har xil o'lchamlar bitta o'lcham ×
+  son bo'lib hisoblanardi (`sizes` → `parts`, «3 × 4 + 2 × 3 = 18 m²»; har
+  o'lcham mijoz so'zida bo'lmasa yoki oxirgi xabardagi o'lcham hisobda
+  bo'lmasa hisob tashlanadi — `groundedEstimate`); «qabul qildik» yolg'on
+  da'vosi (`claim` — faqat so'rov oti / 1-shaxs fe'li; «Buyurtma qabul
+  qilindi» — HOLAT nomi, o'tadi); ochiq so'rovli mijozdan qayta savol
+  (`open_request`); operator izohi ikki marta; «robotmisan?» ga «yo'q» —
+  endi HALOL «AI yordamchiman». Ikkalasi ham `CUSTOMER_AI_RETRYABLE`. Manzil yozilmasa kartadagi saqlangan joy. Mehmon —
   oddiy oqim (kontakt). Ikkinchi yangi oqim YOZILMAGAN — ataylab.
 - **Mijoz AI borligini qayerdan biladi** (`aiChatOn` = sozlama VA super
   admin o'chirgichi): yozish maydonidagi «Savolingizni yozing…»

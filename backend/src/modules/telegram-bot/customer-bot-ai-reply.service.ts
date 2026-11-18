@@ -62,6 +62,9 @@ export const AI_CALLBACKS = [
   'orders',
   'account',
 ] as const;
+/** Javob operatorni allaqachon tilga olgan — izoh qatori ortiqcha. */
+const OPERATOR_MENTION_RE = /operator|оператор|«aloqa»|«контакт|«алоқа»/i;
+
 export type AiCallback = (typeof AI_CALLBACKS)[number];
 
 /** «Yozmoqda…» qayta yuborish oralig'i (Telegram uni ~5 s ko'rsatadi). */
@@ -311,7 +314,9 @@ export class CustomerBotAiReplyService {
         ),
       );
     }
-    if (reply.intent === 'operator')
+    // Model o'zi «operator / Aloqa» desa — izoh takrorlanmaydi (jonli
+    // sinovda har shikoyat javobida bir gap ikki marta turardi).
+    if (reply.intent === 'operator' && !OPERATOR_MENTION_RE.test(reply.answer))
       parts.push('', CUSTOMER_COPY.aiOperatorHint());
     return {
       html: parts.join('\n'),

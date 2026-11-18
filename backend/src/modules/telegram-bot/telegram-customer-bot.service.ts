@@ -158,6 +158,15 @@ export class TelegramCustomerBotService {
     // qanday xabar (kontakt, lokatsiya, matn) avval oqimga.
     const flowSession = await this.sessions.get(chatId);
     if (
+      text &&
+      !button &&
+      (await this.flow.confirmByText(chatId, text, () =>
+        this.keyboardFor(chatId),
+      ))
+    ) {
+      return;
+    }
+    if (
       flowSession &&
       isFlowState(flowSession.state) &&
       (!button || button === 'SKIP' || button === 'SAVED_LOCATION')

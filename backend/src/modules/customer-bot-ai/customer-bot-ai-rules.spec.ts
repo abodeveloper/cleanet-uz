@@ -7,6 +7,8 @@ import {
   CUSTOMER_AI_DAILY_LINKED,
   customerAiLimitBlock,
   estimateLine,
+  estimateCalc,
+  groundedEstimate,
   estimateTotal,
   factsText,
   judgeCustomerAnswer,
@@ -329,6 +331,24 @@ describe('mijoz boti AI — suhbatdan buyurtma qoralamasi', () => {
     ).toBeNull();
   });
 
+  it('mijoz «ertaga» desa — model «agree» desa ham kartada ertaga', () => {
+    const t = 'ertaga 3 ta gilamni olib keting';
+    expect(
+      judgeOrderPrefill(order({ orderWhen: 'agree' }), facts(), t, t)?.when,
+    ).toBe('tomorrow');
+  });
+
+  it('ish vaqti raqami tafsilot EMAS — keyingi istakda karta yo‘q', () => {
+    expect(
+      judgeOrderPrefill(
+        order({ orderWhen: 'agree' }),
+        facts(),
+        'Soat 18 gacha ishlaysizlarmi?\nGilam yuvdirmoqchi edim',
+        'Gilam yuvdirmoqchi edim',
+      ),
+    ).toBeNull();
+  });
+
   it('tafsilot yoki ochiq so‘rov — karta', () => {
     const o = order({ orderWhen: 'agree' });
     expect(judgeOrderPrefill(o, facts(), '3 ta gilam bor, 3x4')).not.toBeNull();
@@ -457,7 +477,7 @@ describe('mijoz boti AI — tugmalar mavjud oqimga', () => {
         lengthM: 4,
       },
       facts(),
-      '3 4',
+      '3x4',
     )!;
     expect(cb(buttonsFor(reply, base, true))).toContain('ai:order');
   });
@@ -754,6 +774,112 @@ describe('mijoz boti AI — javob MIJOZ tilida va yozuvida', () => {
       'Сколько стоит?',
       '',
       'ru',
+    );
+    expect('reply' in ok).toBe(true);
+  });
+});
+
+describe('mijoz boti AI — jonli sinovda topilganlar (2026-11-18)', () => {
+  const SVC = [
+    {
+      id: 'svc-carpet',
+      name: 'Gilam yuvish',
+      unitType: 'sq_meter',
+      price: 15000,
+      onSitePrice: null,
+      workshop: true,
+      onSite: false,
+    },
+  ];
+  const base = {
+    answer: 'Taxminiy hisob pastda.',
+    intent: 'answer',
+    estimateServiceId: 'svc-carpet',
+  };
+
+  it('har xil o‘lchamlar — har biri alohida qo‘shiladi', () => {
+    const e = estimateTotal(
+      {
+        ...base,
+        sizes: [
+          { widthM: 3, lengthM: 4, count: 1 },
+          { widthM: 2, lengthM: 3, count: 1 },
+        ],
+      },
+      SVC,
+    );
+    expect(e?.quantity).toBe(18);
+    expect(e?.total).toBe(270000);
+    expect(estimateCalc(e!, 'uz')).toBe("3 × 4 + 2 × 3 = 18 m² × 15 000 so'm");
+  });
+
+  it('«biri 3x4, biri 2x3» ni bitta o‘lcham × 2 qilgan hisob tashlanadi', () => {
+    const wrong = estimateTotal(
+      { ...base, widthM: 3, lengthM: 4, count: 2 },
+      SVC,
+    );
+    expect(wrong?.quantity).toBe(24);
+    expect(
+      groundedEstimate(
+        wrong,
+        '2 ta, biri 3x4, biri 2x3',
+        '2 ta, biri 3x4, biri 2x3',
+      ),
+    ).toBeNull();
+  });
+
+  it('mijoz aytmagan o‘lcham — hisob yo‘q; avvalgi o‘lcham + «ikkitasi» — bor', () => {
+    const e = estimateTotal({ ...base, widthM: 3, lengthM: 4, count: 2 }, SVC);
+    expect(groundedEstimate(e, 'gilam qancha?', 'gilam qancha?')).toBeNull();
+    expect(
+      groundedEstimate(e, '3x4 gilam qancha?\nikkitasi bor', 'ikkitasi bor'),
+    ).not.toBeNull();
+  });
+
+  it('«qabul qildik» — yolg‘on da’vo, qayta yozdiriladi', () => {
+    const f = {
+      locale: 'uz' as const,
+      companyName: 'X',
+      hours: null,
+      address: null,
+      hasPhone: true,
+      leadDays: 3,
+      services: SVC,
+      customer: null,
+      orderingEnabled: true,
+      canPayOnline: false,
+    };
+    for (const answer of [
+      'So‘rovingizni qabul qildik — operator qo‘ng‘iroq qiladi.',
+      'Ваша заявка принята.',
+    ]) {
+      const j = judgeCustomerAnswer(
+        { answer, intent: 'answer' },
+        f,
+        'olib keting',
+      );
+      expect('reject' in j && j.reject).toBe('claim');
+    }
+    // Holat NOMI (qo'shtirnoqsiz ham) — da'vo emas.
+    for (const answer of [
+      'Buyurtmangiz Buyurtma qabul qilindi holatida.',
+      'Ваш заказ принят и скоро его заберут.',
+    ]) {
+      const j = judgeCustomerAnswer(
+        { answer, intent: 'orders' },
+        f,
+        'qayerda?',
+      );
+      expect('reply' in j).toBe(true);
+    }
+    // Holat NOMI qo'shtirnoqda — da'vo emas.
+    const ok = judgeCustomerAnswer(
+      {
+        answer: 'Buyurtmangiz «Buyurtma qabul qilindi» holatida.',
+        intent: 'orders',
+      },
+      f,
+      'buyurtmam qayerda?',
     );
     expect('reply' in ok).toBe(true);
   });

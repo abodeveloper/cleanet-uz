@@ -68,6 +68,10 @@ import {
 } from './telegram.types';
 
 /** Buyurtma so'rovi va baho izohi holatlari (session `state`). */
+/** Kartaga yozma rozilik — faqat qisqa, aniq «ha». */
+export const CONFIRM_YES_RE =
+  /^\s*(ha|xa|ha\s*mayli|mayli|ha,?\s*yuboring|(ha,?\s*)?olib\s*keting|yuboring|yubor|tasdiqlayman|tasdiqlash|to['‘’`]?g['‘’`]?ri|ok|ҳа|ха|майли|юборинг|тасдиқлайман|да|да,?\s*отправляйте|отправляйте|отправить|подтверждаю|верно|всё\s*верно)\s*[.!]*\s*$/i;
+
 export const FLOW = {
   ORDER_CONTACT: 'ord_contact',
   ORDER_NAME: 'ord_name',
@@ -560,6 +564,24 @@ export class TelegramCustomerFlowService {
         // Inline tugma kutilayotgan bosqichlarda matn — tugmani eslatamiz.
         return false;
     }
+  }
+
+  /**
+   * Tasdiq kartasi ochiq turganda mijoz «ha», «yuboring» deb YOZSA — bu
+   * «Yuborish» bosilgani (odam shunday qiladi). Ilgari matn AI ga ketardi,
+   * u esa yana yangi karta chizib, so'rov hech qachon yuborilmasdi.
+   * Boshqa matn («manzilni o'zgartiraman») — odatdagidek AI ga.
+   */
+  async confirmByText(
+    chatId: string,
+    text: string,
+    mainKeyboard: () => Promise<Record<string, unknown>>,
+  ): Promise<boolean> {
+    if (!CONFIRM_YES_RE.test(text)) return false;
+    const session = await this.sessions.get(chatId);
+    if (session?.state !== FLOW.ORDER_CONFIRM) return false;
+    await this.handleOrderCallback(chatId, 'ord:ok', undefined, mainKeyboard);
+    return true;
   }
 
   /** `ord:*` callbacklari. */

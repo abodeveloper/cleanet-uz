@@ -98,8 +98,10 @@ export class CustomerBotAiService implements OnModuleInit {
 
     const history = await this.history(q.companyId, q.chatId);
     // Mijozning shu suhbatdagi so'zlari — raqam va manzil faqat shundan.
+    // Javob OLMAGAN savollar ham (model yiqilgan bo'lsa ham mijoz aytgan
+    // «2 ta, 3x4» izohdan yo'qolmasin).
     const customerText = [
-      ...history.filter((h) => h.role === 'user').map((h) => h.text),
+      ...(await this.customerWords(q.companyId, q.chatId)),
       q.question,
     ].join('\n');
     // Avvalgi javoblarimiz allaqachon tekshirilgan (taxmin ham ichida).
@@ -354,6 +356,25 @@ export class CustomerBotAiService implements OnModuleInit {
       chatAttempts: Number(row?.chat_attempts ?? 0),
       companyToday: Number(row?.company_today ?? 0),
     };
+  }
+
+  /**
+   * Mijozning shu suhbatdagi (2 soat) BARCHA xabarlari — javob olgan-olmaganidan
+   * qat'i nazar: raqam, manzil va karta izohi manbai.
+   */
+  private async customerWords(
+    companyId: string,
+    chatId: string,
+  ): Promise<string[]> {
+    const rows = await this.repo.query<Array<{ question: string }>>(
+      `SELECT question FROM customer_bot_ai_messages
+        WHERE company_id = $1 AND chat_id = $2
+          AND created_at > now() - interval '2 hours'
+        ORDER BY created_at DESC
+        LIMIT $3`,
+      [companyId, chatId, CUSTOMER_AI_HISTORY_TURNS * 2],
+    );
+    return rows.reverse().map((r) => r.question);
   }
 
   /** Shu chatning yaqin (2 soat) javob berilgan savollari — suhbat davomi. */

@@ -25,6 +25,8 @@ const REASONS = [
   'too_long',
   'language',
   'order_text',
+  'claim',
+  'open_request',
   'config',
   'budget',
   'facts',

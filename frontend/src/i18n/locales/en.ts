@@ -11827,6 +11827,8 @@ export const en: TranslationSchema = {
             empty: 'AI returned an empty reply',
             too_long: 'The reply was too long',
             order_text: 'The reply promised a ready request, but the customer had not said what and how many yet',
+            claim: 'The reply claimed the request was accepted, though the AI does not create requests',
+            open_request: 'The customer already has an open request — the reply asked questions again',
             language: "The answer was not in the customer's language",
             config: 'AI is off for the company or no key is set',
             budget: 'The monthly AI account is used up',
