@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import { TenantContext } from '../../../common/context/tenant.context';
 import { formatSom } from '../../../common/utils/money.util';
 import { sanitizePromptText } from '../tools/assistant-message.util';
+import { ROLE_LABELS } from '../tools/role-labels';
 import { OrderQueryService } from '../../orders/order-query.service';
 import { HEALTH_WINDOW_DAYS, hoursText, pct } from './business-health-rules';
 import { ORDER_STAGE_LABEL_UZ as STAGE_LABEL } from './stage-labels';
@@ -168,6 +169,118 @@ export class BusinessInsightsService {
   }
 
   /** Kassa yopish farqlari — kun, kassa, kim yopdi, sabab. */
+  /**
+   * Davrda BERILGAN maosh (`employee_payments`, «Maosh berish» bilan bir
+   * manba): xodim bo'yicha jami, turi va qaysi kassadan. Qoldiq (to'lanishi
+   * kerak) — boshqa tool (`payroll_balances`).
+   */
+  async salaryPaid(range: { from: Date; to: Date }, label: string): Promise<InsightResult> {
+    const c = this.company();
+    const rows = await this.rows(
+      `SELECT u.full_name AS worker, u.role::text AS role,
+              SUM(p.amount) AS total, COUNT(*) AS cnt,
+              string_agg(DISTINCT p.type::text, ',') AS types,
+              to_char(MAX(p.paid_at) AT TIME ZONE 'Asia/Tashkent', 'DD.MM') AS last_day
+         FROM employee_payments p
+         JOIN users u ON u.id = p.worker_id
+        WHERE p.company_id = $1 AND p.paid_at >= $2 AND p.paid_at < $3
+        GROUP BY u.full_name, u.role
+        ORDER BY total DESC LIMIT 20`,
+      [c, range.from, range.to],
+    );
+    if (rows.length === 0) {
+      return { summary: `${label}: xodimlarga maosh berilmagan (to'lov yozuvi yo'q).` };
+    }
+    const total = rows.reduce((s, r) => s + this.n(r.total), 0);
+    const TYPE: Record<string, string> = {
+      advance: 'avans',
+      settlement: 'hisob-kitob',
+      reimbursement: "xarajat qoplash",
+    };
+    return {
+      summary: [
+        `${label}: ${rows.length} xodimga jami ${formatSom(total)} berildi.`,
+        ...rows.map(
+          (r) =>
+            `- ${this.name(r.worker)} (${(ROLE_LABELS as Record<string, string>)[r.role] ?? r.role}): ${formatSom(this.n(r.total))}, ${this.n(r.cnt)} marta (${(r.types ?? '')
+              .split(',')
+              .map((t) => TYPE[t] ?? t)
+              .join(', ')}), oxirgisi ${r.last_day}`,
+        ),
+      ].join('\n'),
+    };
+  }
+
+  /**
+   * Davrdagi pul TOPSHIRISHLARI: kassalar orasidagi o'tkazmalar
+   * (`money_transfers` — kim, qayerdan qayerga, holati) va xodim yig'ib kassir
+   * qabul qilgan to'lovlar (`isCollectedByStaff` qoidasi — yig'uvchi ≠
+   * tasdiqlovchi). «Kassalar» va «Kunlik yopish» bilan bir manba.
+   */
+  async cashHandovers(range: { from: Date; to: Date }, label: string): Promise<InsightResult> {
+    const c = this.company();
+    const place = (alias: string) =>
+      `COALESCE(NULLIF(${alias}.name, ''), CASE ${alias}.kind::text WHEN 'cash_drawer' THEN 'Asosiy kassa' WHEN 'owner_cash' THEN 'Rahbar kassasi' WHEN 'bank' THEN 'Bank' WHEN 'click' THEN 'Click' ELSE 'Karta' END)`;
+    const [transfers, collected] = await Promise.all([
+      this.rows(
+        `SELECT to_char(t.created_at AT TIME ZONE 'Asia/Tashkent', 'DD.MM HH24:MI') AS at,
+                t.amount, t.status::text AS status,
+                ${place('fp')} AS from_place, ${place('tp')} AS to_place,
+                cu.full_name AS by_name, ru.full_name AS resolver
+           FROM money_transfers t
+           JOIN money_places fp ON fp.id = t.from_place_id
+           JOIN money_places tp ON tp.id = t.to_place_id
+           LEFT JOIN users cu ON cu.id = t.created_by_id
+           LEFT JOIN users ru ON ru.id = t.resolved_by_id
+          WHERE t.company_id = $1 AND t.created_at >= $2 AND t.created_at < $3
+            AND t.status::text <> 'cancelled'
+          ORDER BY t.created_at DESC LIMIT 15`,
+        [c, range.from, range.to],
+      ),
+      this.rows(
+        `SELECT cu.full_name AS collector, ku.full_name AS cashier,
+                SUM(p.amount) AS total, COUNT(*) AS cnt
+           FROM payments p
+           JOIN users cu ON cu.id = p.collected_by_id
+           JOIN users ku ON ku.id = p.confirmed_by_id
+          WHERE p.company_id = $1 AND p.confirmed_at >= $2 AND p.confirmed_at < $3
+            AND p.collected_by_id <> p.confirmed_by_id
+            AND p.status::text = 'completed'
+          GROUP BY cu.full_name, ku.full_name
+          ORDER BY total DESC LIMIT 15`,
+        [c, range.from, range.to],
+      ),
+    ]);
+    if (!transfers.length && !collected.length) {
+      return {
+        summary: `${label}: kassaga hech kim pul topshirmagan (kassalar orasida o'tkazma ham, xodimdan qabul qilingan to'lov ham yo'q).`,
+      };
+    }
+    const STATUS: Record<string, string> = {
+      pending: 'qabul kutilmoqda',
+      confirmed: 'qabul qilindi',
+      rejected: 'rad etildi',
+    };
+    const lines = [`${label}: pul topshirishlari.`];
+    if (collected.length) {
+      lines.push('Xodim yig\'ib, kassada qabul qilingan to\'lovlar:');
+      for (const r of collected) {
+        lines.push(
+          `- ${this.name(r.collector)} → ${this.name(r.cashier)}: ${formatSom(this.n(r.total))} (${this.n(r.cnt)} ta to'lov)`,
+        );
+      }
+    }
+    if (transfers.length) {
+      lines.push('Kassalar orasidagi o\'tkazmalar:');
+      for (const r of transfers) {
+        lines.push(
+          `- ${r.at}: ${this.name(r.by_name)} ${this.name(r.from_place)} → ${this.name(r.to_place)} ${formatSom(this.n(r.amount))} — ${STATUS[r.status] ?? r.status}${r.resolver && r.status !== 'pending' ? ` (${this.name(r.resolver)})` : ''}`,
+        );
+      }
+    }
+    return { summary: lines.join('\n') };
+  }
+
   async cashCloseHistory(): Promise<InsightResult> {
     const c = this.company();
     const rows = await this.rows(

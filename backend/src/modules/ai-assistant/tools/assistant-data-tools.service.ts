@@ -771,6 +771,15 @@ export class AssistantDataToolsService {
         });
         return { summary: this.summarizePayroll(accounts) };
       }
+      case 'salary_paid':
+      case 'cash_handovers': {
+        const range = this.resolveRange(call.name, call.params);
+        const bounds = resolveDateRange(range.query);
+        if (!bounds) throw new Error('Davr aniqlanmadi');
+        return call.name === 'salary_paid'
+          ? this.insights.salaryPaid(bounds, range.label)
+          : this.insights.cashHandovers(bounds, range.label);
+      }
       case 'owner_money_summary': {
         const summary = await this.ownerMoney.summary(user);
         return { summary: this.summarizeOwnerMoney(summary) };

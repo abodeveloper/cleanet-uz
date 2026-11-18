@@ -320,6 +320,8 @@ const TOOL_PAGES: Partial<Record<AssistantDataToolName, string[]>> = {
   follow_ups_queue: ['/follow-ups/scheduled'],
   losses_open: ['/losses'],
   payroll_balances: ['/payroll/accounts'],
+  salary_paid: ['/payroll/accounts'],
+  cash_handovers: ['/finance/cashboxes'],
   owner_money_summary: ['/finance/owner'],
   staff_cash_pending: ['/cash-handover'],
   ops_counts: ['/workshop/wash', '/workshop/pack'],

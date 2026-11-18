@@ -315,6 +315,23 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
     allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.CASHIER],
   },
   {
+    name: 'salary_paid',
+    description:
+      'Davrda xodimlarga BERILGAN maosh (avans, hisob-kitob, xarajat qoplash): kimga qancha, necha marta. ' +
+      '«Bu oy kimga qancha maosh berildi», «avans berildimi» savollariga. Qoldiq (to‘lanishi kerak) — payroll_balances.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.CASHIER],
+    defaultPeriod: DateRangePeriod.THIS_MONTH,
+  },
+  {
+    name: 'cash_handovers',
+    description:
+      'Davrdagi pul TOPSHIRISHLARI: xodim (haydovchi) yig‘ib kassada qabul qilingan to‘lovlar va kassalar orasidagi ' +
+      'o‘tkazmalar (kim, qayerdan qayerga, qabul qilindimi). «Kassaga kim qancha topshirdi», «rahbarga pul berildimi» savollariga. ' +
+      'Hali topshirilmagan pul — staff_cash_pending.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.CASHIER],
+    defaultPeriod: DateRangePeriod.TODAY,
+  },
+  {
     name: 'owner_money_summary',
     description:
       'Rahbar hisobi: qo‘ldagi pul, xodimlarga to‘lanishi kerak, zaxira, olish mumkin summa. ' +

@@ -44,6 +44,8 @@ export type AssistantDataToolName =
   | 'follow_ups_queue'
   | 'losses_open'
   | 'payroll_balances'
+  | 'salary_paid'
+  | 'cash_handovers'
   | 'owner_money_summary'
   | 'staff_cash_pending'
   | 'ops_counts'

@@ -48,6 +48,8 @@
     { "q": "Xizmat narxini kim va qachon o'zgartirgan?", "anyTools": ["audit_search"] },
     { "q": "Oxirgi haftada sozlamalarda nima o'zgardi?", "anyTools": ["audit_search"] },
     { "q": "Bu oy naqd qancha pul tushdi?", "anyTools": ["finance_income_period", "finance_summary"] },
-    { "q": "Labo kecha qancha yurdi va kim haydadi?", "anyTools": ["vehicle_day"] }
+    { "q": "Labo kecha qancha yurdi va kim haydadi?", "anyTools": ["vehicle_day"] },
+    { "q": "Bugun kassaga kim qancha pul topshirdi?", "anyTools": ["cash_handovers"] },
+    { "q": "Bu oy kimga qancha maosh berildi?", "anyTools": ["salary_paid"] }
   ]
 }

@@ -570,7 +570,12 @@ va qoldiq faqat rahbarga). Ofis rollari (`staff_detail` — rahbar, menejer).
 obyektda aniq kalit `limits.manager: 30 → 20`; faqat rahbar; matn
 `tools/assistant-audit-format.ts`), `vehicle_day` (mashinaning bir kuni —
 mashina sahifasidagi «Kun» bilan bir manba, `tools/assistant-vehicle-day.ts`;
-hodisa tezligi m/s → km/soat). `finance_income_period` JAMI kirimni
+hodisa tezligi m/s → km/soat). `salary_paid` (davrda BERILGAN maosh, xodim bo'yicha — `employee_payments`;
+qoldiq `payroll_balances` da) va `cash_handovers` (xodim yig'ib kassada qabul
+qilingan to'lovlar — `isCollectedByStaff` qoidasi — va kassalar orasidagi
+o'tkazmalar, holati bilan; hali topshirilmagani `staff_cash_pending`) — SQL
+`health/business-insights.service.ts`, rahbar va kassir.
+`finance_income_period` JAMI kirimni
 `ReportsService.getIncomeTotals` dan oladi (ro'yxat bilan bir filtr —
 `incomeQb`), usul bo'yicha va tasdiq kutayotgani alohida, `paymentMethod`
 filtri bilan: ilgari faqat birinchi 8 ta yozuv yig'indisi berilardi.
