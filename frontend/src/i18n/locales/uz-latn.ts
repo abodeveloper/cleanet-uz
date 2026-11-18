@@ -5662,6 +5662,20 @@ export const uzLatn = {
     uzCyrl: 'Ўзбек (кирил)',
     ru: 'Русский',
     en: 'English',
+    /** Til NOMLARI o'z yozuvida — har bir interfeys tilida bir xil. */
+    names: {
+      uzLatn: 'O‘zbek',
+      uzNew: 'Özbek',
+      uzCyrl: 'Ўзбек',
+      ru: 'Русский',
+      en: 'English',
+    },
+    /** O'zbek variantlari yonidagi belgi (qavs o'rniga). */
+    scripts: {
+      latin: 'Lotin',
+      newLatin: 'Yangi alifbo',
+      cyrillic: 'Кирилл',
+    },
   },
   rewashCategories: {
     stain: 'Dog‘ qolgan',
@@ -11354,6 +11368,17 @@ export const uzLatn = {
         outsideHint: {
           flag: 'Operator so‘rov kartasida «hududdan tashqarida» belgisini va masofani ko‘radi, qarorni o‘zi beradi',
           reject: 'Mijozga xizmat ko‘rsatilmasligi aytiladi va telefon raqamingiz ko‘rsatiladi. Xodim ochadigan buyurtma to‘silmaydi',
+        },
+      },
+      printLocale: {
+        title: "Chek va yorliq tili",
+        description: "Buyum yorlig'i va buyurtma cheki shu tilda chop etiladi — kim chop etishidan qat'i nazar. Xodimlar interfeysni o'z tilida ishlatishi mumkin.",
+        hints: {
+          uzLatn: "Hozirgi lotin yozuvi",
+          uzNew: "Ö, Ğ, Ş, Ç — 2027-yil 22-apreldan rasmiy",
+          uzCyrl: "Kirill yozuvi",
+          ru: "Rus tilida",
+          en: "Ingliz tilida",
         },
       },
       navigationApp: {

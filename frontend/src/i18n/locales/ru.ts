@@ -5648,6 +5648,20 @@ export const ru: TranslationSchema = {
     uzCyrl: 'Ўзбек (кирил)',
     ru: 'Русский',
     en: 'English',
+    /** Til NOMLARI o'z yozuvida — har bir interfeys tilida bir xil. */
+    names: {
+      uzLatn: 'O‘zbek',
+      uzNew: 'Özbek',
+      uzCyrl: 'Ўзбек',
+      ru: 'Русский',
+      en: 'English',
+    },
+    /** O'zbek variantlari yonidagi belgi (qavs o'rniga). */
+    scripts: {
+      latin: 'Lotin',
+      newLatin: 'Yangi alifbo',
+      cyrillic: 'Кирилл',
+    },
   },
   rewashCategories: {
     stain: 'Осталось пятно',
@@ -11292,6 +11306,17 @@ export const ru: TranslationSchema = {
         outsideHint: {
           flag: 'Оператор видит на карточке заявки отметку «вне зоны» и расстояние и решает сам',
           reject: 'Клиенту сообщается, что мы там не работаем, и показывается ваш телефон. Заказ, который открывает сотрудник, не блокируется',
+        },
+      },
+      printLocale: {
+        title: "Язык чеков и бирок",
+        description: "Бирки и чеки заказа печатаются на этом языке — кто бы ни печатал. Сотрудники могут работать в интерфейсе на своём языке.",
+        hints: {
+          uzLatn: "Текущая латиница",
+          uzNew: "Ö, Ğ, Ş, Ç — официально с 22 апреля 2027 года",
+          uzCyrl: "Кириллица",
+          ru: "На русском",
+          en: "На английском",
         },
       },
       navigationApp: {

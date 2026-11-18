@@ -3,6 +3,7 @@ import type { Locale } from '@/i18n/types';
 
 const HTML_LANG: Record<Locale, string> = {
   'uz-Latn': 'uz',
+  'uz-New': 'uz-Latn',
   'uz-Cyrl': 'uz-Cyrl',
   ru: 'ru',
   en: 'en',

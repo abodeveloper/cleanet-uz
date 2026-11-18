@@ -98,6 +98,8 @@ import {
   UserAvatar,
 } from "@/components/common";
 import { NAVIGATION_APPS, resolveNavigationApp } from "@/lib/geocode";
+import { PrintLocaleCard } from "@/components/settings/PrintLocaleCard";
+import { resolvePrintLocale } from "@/components/item-labels/use-print-locale";
 import {
   PlatformAiTab,
   PlatformBotTab,
@@ -803,6 +805,7 @@ export function SettingsPage() {
       workshopLocationTouched: false,
       workCalendarTouched: false,
       navigationApp: "yandex",
+      printLocale: "uz-Latn",
       serviceArea: EMPTY_SERVICE_AREA_FORM,
       waiverMaxAmount: "",
       waiverCommentThreshold: "",
@@ -874,6 +877,7 @@ export function SettingsPage() {
             }
           : undefined,
         navigationApp: resolveNavigationApp(companyInfo.navigationApp),
+        printLocale: resolvePrintLocale(companyInfo.printLocale),
         serviceArea: readServiceAreaForm(companyInfo.serviceArea),
         workshopLocationTouched: false,
       workCalendarTouched: false,
@@ -2355,6 +2359,18 @@ export function SettingsPage() {
                         }
                       />
                     </Card>
+
+                    {/* Chek va yorliq tili — korxonaniki, xodim interfeysidan mustaqil. */}
+                    <Controller
+                      control={companyForm.control}
+                      name="printLocale"
+                      render={({ field }) => (
+                        <PrintLocaleCard
+                          value={field.value ?? "uz-Latn"}
+                          onChange={field.onChange}
+                        />
+                      )}
+                    />
                   </WorkRulesSection>
 
                   <WorkRulesSection id="logistics">

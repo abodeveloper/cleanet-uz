@@ -1,3 +1,6 @@
+import type { Locale } from '@/i18n/types';
+import { useLocaleStore } from '@/stores/locale-store';
+
 /** Forma va API uchun raqam stringini tozalash */
 export function sanitizeNumberInput(value: string): string {
   let normalized = value.replace(/\s/g, '').replace(',', '.');
@@ -165,13 +168,22 @@ export function formatMoney(value: string | number): string {
     / /g,
     nbsp,
   );
-  return `${amount}${nbsp}so'm`;
+  return `${amount}${nbsp}${currencyWord()}`;
+}
+
+/**
+ * Valyuta so'zi tanlangan alifboda: yangi alifboda «söm» — tarjima
+ * matnlaridagi «{{amount}} so'm» ham o'sha yerda «söm» bo'ladi, bir ekranda
+ * ikki xil yozilmasin.
+ */
+function currencyWord(): string {
+  return useLocaleStore.getState().locale === 'uz-New' ? 'söm' : "so'm";
 }
 
 /** Grafik o‘qi uchun qisqa raqam — tilga qarab (200 ming / 200 тыс / 200k). */
 export function formatCompactNumber(
   value: number,
-  locale: 'uz-Latn' | 'uz-Cyrl' | 'ru' | 'en' = 'uz-Latn',
+  locale: Locale = 'uz-Latn',
 ): string {
   if (!Number.isFinite(value)) return '0';
   const abs = Math.abs(value);

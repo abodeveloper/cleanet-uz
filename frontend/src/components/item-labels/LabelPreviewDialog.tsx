@@ -17,6 +17,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useTranslation } from '@/i18n';
+import { usePrintLocale } from './use-print-locale';
 import {
   itemLabelsDocument,
   orderSummaryDocument,
@@ -138,6 +139,7 @@ function LabelFrame({ html, title }: { html: string; title: string }) {
  */
 export function LabelPreviewButton() {
   const { t } = useTranslation();
+  const printLocale = usePrintLocale();
   const { data: branding } = useCompanyBranding();
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<PreviewKind>('first');
@@ -145,8 +147,8 @@ export function LabelPreviewButton() {
   const summary = sampleSummary(branding?.name ?? '', branding?.logoUrl ?? null);
   const html =
     kind === 'order'
-      ? orderSummaryDocument(summary, t)
-      : itemLabelsDocument([kind === 'first' ? labels[0] : labels[1]], t);
+      ? orderSummaryDocument(summary, printLocale)
+      : itemLabelsDocument([kind === 'first' ? labels[0] : labels[1]], printLocale);
   const tabLabel: Record<PreviewKind, string> = {
     first: t('itemLabels.preview.tabFirst'),
     final: t('itemLabels.preview.tabFinal'),
@@ -158,8 +160,8 @@ export function LabelPreviewButton() {
     order: t('itemLabels.preview.whenOrder'),
   };
   const printSelected = () => {
-    if (kind === 'order') printOrderSummary(summary, t);
-    else printItemLabels([kind === 'first' ? labels[0] : labels[1]], t);
+    if (kind === 'order') printOrderSummary(summary, printLocale);
+    else printItemLabels([kind === 'first' ? labels[0] : labels[1]], printLocale);
   };
 
   return (

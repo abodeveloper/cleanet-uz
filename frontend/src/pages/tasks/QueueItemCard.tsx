@@ -101,6 +101,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { resolveCatalogUnitPrice, isUnitPriceAboveAgreed, resolveAgreedUnitPrice, needsPhysicalMeasure } from "@/lib/order-pricing";
 import { useTranslation, useFormatDate } from "@/i18n";
+import { usePrintLocale } from "@/components/item-labels/use-print-locale";
 import { useCompanyFieldRules } from "@/modules/companies";
 import {
   COMPANY_FIELDS,
@@ -146,6 +147,7 @@ export function QueueItemCard({
   laborRole?: "washer" | "packager";
 }) {
   const { t } = useTranslation();
+  const printLocale = usePrintLocale();
   const { orderStatus, serviceUnits, rewashCategories } = useLabels();
   const { formatDateTime } = useFormatDate();
   const user = useAuthStore((s) => s.user);
@@ -689,7 +691,7 @@ export function QueueItemCard({
         key: "final-label",
         label: t("itemLabels.finalAgain"),
         icon: Printer,
-        onClick: () => void printFinalLabel(item.orderId, item.id, t),
+        onClick: () => void printFinalLabel(item.orderId, item.id, printLocale),
       });
     }
     primaryAction = (
@@ -1415,7 +1417,7 @@ export function QueueItemCard({
               itemId: item.id,
               rackNumber: rackVisible ? effectiveRack || undefined : undefined,
             },
-            { onSuccess: () => void printFinalLabel(item.orderId, item.id, t) },
+            { onSuccess: () => void printFinalLabel(item.orderId, item.id, printLocale) },
           );
           setConfirmCompletePackaging(false);
         }}

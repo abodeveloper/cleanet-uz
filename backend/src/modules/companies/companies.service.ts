@@ -6,6 +6,7 @@ import {
 import { CUSTOMER_BOT_COMMANDS } from '../telegram-bot/telegram-customer-copy';
 import { sanitizeContactLinks } from '../../common/settings/contact-links';
 import { sanitizeNavigationApp } from '../../common/settings/navigation-app';
+import { sanitizePrintLocale } from '../../common/settings/print-locale';
 import {
   resolveAttendanceRules,
   withWorkshopLocation,
@@ -258,6 +259,7 @@ export class CompaniesService {
       workshopLocation: workshopPointOf(company),
       workCalendar: workCalendarView(company.attendanceRules),
       navigationApp: sanitizeNavigationApp(company.navigationApp),
+      printLocale: sanitizePrintLocale(company.printLocale),
       serviceArea: sanitizeServiceArea(company.serviceArea),
       logoUrl: company.logoUrl,
       waiverMaxAmount: company.waiverMaxAmount,
@@ -574,6 +576,7 @@ export class CompaniesService {
       pickupContractRequired: company.pickupContractRequired,
       // «Yo'l» / «Xaritada ochish» tugmalari — haydovchiga ham kerak.
       navigationApp: sanitizeNavigationApp(company.navigationApp),
+      printLocale: sanitizePrintLocale(company.printLocale),
       // Xizmat hududi — forma ogohlantirishi uchun markazi (sex nuqtasi) bilan.
       serviceArea: serviceAreaView(company),
       // «Davomat» menyu bandi va ertalabki eslatma shu bayroqqa qaraydi.
@@ -659,6 +662,10 @@ export class CompaniesService {
         company.pickupContractRequiredAt = new Date();
       }
       company.pickupContractRequired = dto.pickupContractRequired;
+    }
+
+    if (dto.printLocale !== undefined) {
+      company.printLocale = sanitizePrintLocale(dto.printLocale);
     }
 
     if (dto.itemLabelBadLimit !== undefined) {
@@ -1220,6 +1227,7 @@ export class CompaniesService {
       workshopLocation: workshopPointOf(company),
       workCalendar: workCalendarView(company.attendanceRules),
       navigationApp: sanitizeNavigationApp(company.navigationApp),
+      printLocale: sanitizePrintLocale(company.printLocale),
       serviceArea: sanitizeServiceArea(company.serviceArea),
       logoUrl: company.logoUrl,
       subscriptionStatus: company.subscriptionStatus,

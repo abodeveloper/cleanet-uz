@@ -1,7 +1,9 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsOptional } from 'class-validator';
+import { PRINT_LOCALES } from '../../../common/settings/print-locale';
 
-const LOCALES = ['uz-Latn', 'uz-Cyrl', 'ru', 'en'] as const;
+/** Interfeys tillari chop etish tillari bilan bir xil ro'yxat. */
+const LOCALES = PRINT_LOCALES;
 const THEMES = ['light', 'dark', 'system'] as const;
 
 export class UpdatePreferencesDto {

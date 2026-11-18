@@ -11,7 +11,8 @@ import type {
   ItemLabel,
   OrderSummaryLabel,
 } from '@/modules/item-labels';
-import { useLocaleStore } from '@/stores/locale-store';
+import { translateIn } from '@/i18n/translate';
+import type { Locale } from '@/i18n/types';
 
 function escapeHtml(value: string) {
   return value
@@ -22,20 +23,33 @@ function escapeHtml(value: string) {
 
 type LabelText = (key: string, params?: Record<string, string | number>) => string;
 
+/**
+ * Qog'oz tili — KORXONA sozlamasi (`companies.print_locale`), chop etayotgan
+ * xodimning interfeys tili EMAS: xodimlar har xil tilda ishlaydi, mijoz
+ * qo'lidagi yorliq va chek esa korxonada bir xil chiqsin. Hujjat bir
+ * zumda (sinxron) chiziladi, shuning uchun til shu yerda eslab qolinadi.
+ */
+let paperLocale: Locale = 'uz-Latn';
+
+function paperText(locale: Locale): LabelText {
+  paperLocale = locale;
+  return (key, params) => translateIn(locale, key, params);
+}
+
 /** Sana o'zbekcha yozilishidek: «3-noyabr 2026» (kun va oy chiziqcha bilan). */
 function printDate(value: string | Date, withTime = false) {
-  const locale = useLocaleStore.getState().locale;
-  const text = formatDateValue(value, locale, { absolute: true, withTime });
-  return locale.startsWith('uz') ? text.replace(/^(\d{1,2}) /, '$1-') : text;
+  const text = formatDateValue(value, paperLocale, { absolute: true, withTime });
+  return paperLocale.startsWith('uz') ? text.replace(/^(\d{1,2}) /, '$1-') : text;
 }
 
 /**
  * Tutuq belgisi bir xil: bazadagi «Ko'rpa» va tarjimadagi «To‘landi» bitta
  * chekda aralashib turmasin. Faqat matnga (teglar ichiga emas) va lotin
- * o'zbekchada.
+ * o'zbekchada. Yangi alifboda bazadagi matn O'GIRILMAYDI — yorliq kodida
+ * «CH» bo'lishi mumkin.
  */
 function typeset(body: string) {
-  if (useLocaleStore.getState().locale !== 'uz-Latn') return body;
+  if (paperLocale !== 'uz-Latn') return body;
   return body.replace(/>([^<]*)</g, (_, text: string) =>
     `>${text.replace(/([A-Za-z])'([A-Za-z])/g, '$1‘$2')}<`,
   );
@@ -334,16 +348,18 @@ const SUMMARY_STYLE = `
   .due strong.done { font-size: 8.5pt; width: 100%; text-align: center; }
 `;
 
-export function orderSummaryDocument(summary: OrderSummaryLabel, t: LabelText) {
+export function orderSummaryDocument(summary: OrderSummaryLabel, locale: Locale) {
+  const t = paperText(locale);
   return `<!doctype html><html><head><meta charset="utf-8"><style>${STYLE}${SUMMARY_STYLE}</style></head><body>${typeset(orderSummaryHtml(summary, t))}</body></html>`;
 }
 
 /** Sexdan berishda: buyurtma yorlig'i. */
-export function printOrderSummary(summary: OrderSummaryLabel, t: LabelText) {
-  printHtml(orderSummaryDocument(summary, t));
+export function printOrderSummary(summary: OrderSummaryLabel, locale: Locale) {
+  printHtml(orderSummaryDocument(summary, locale));
 }
 
-export function itemLabelsDocument(labels: ItemLabel[], t: LabelText) {
+export function itemLabelsDocument(labels: ItemLabel[], locale: Locale) {
+  const t = paperText(locale);
   return `<!doctype html><html><head><meta charset="utf-8"><style>${STYLE}${TAG_STYLE}</style></head><body>${typeset(
     labels.map((label) => labelHtml(label, t)).join(''),
   )}</body></html>`;
@@ -369,7 +385,7 @@ function printHtml(html: string) {
 }
 
 /** Sexdagi USB yorliq printeri: brauzerning oddiy chop etish oynasi. */
-export function printItemLabels(labels: ItemLabel[], t: LabelText) {
+export function printItemLabels(labels: ItemLabel[], locale: Locale) {
   if (labels.length === 0) return;
-  printHtml(itemLabelsDocument(labels, t));
+  printHtml(itemLabelsDocument(labels, locale));
 }

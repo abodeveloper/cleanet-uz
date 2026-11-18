@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from '@/i18n';
+import { usePrintLocale } from './use-print-locale';
 import { getErrorMessage } from '@/lib/app-toast';
 import { printItemLabels } from '@/lib/print-item-labels';
 import { scanSound } from '@/lib/scan-sound';
@@ -31,6 +32,7 @@ type Review =
  */
 export function useIntakeReview(orderId: string) {
   const { t } = useTranslation();
+  const printLocale = usePrintLocale();
   const scan = useLabelScan(orderId, 'intake');
   const reissue = useReissueLabel(orderId);
   const [review, setReview] = useState<Review | null>(null);
@@ -105,7 +107,7 @@ export function useIntakeReview(orderId: string) {
           itemId: review.item.itemId,
           reason: t('itemLabels.review.mismatchReason'),
         });
-        printItemLabels(labels, t);
+        printItemLabels(labels, printLocale);
         setReview({ ...review, reprinted: true });
       }),
     /** «Mos emas» xato bosilgan bo'lsa — kartaga qaytadi. */

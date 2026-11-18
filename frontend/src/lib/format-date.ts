@@ -3,13 +3,14 @@ import type { Locale } from '@/i18n/types';
 
 const INTL_LOCALE: Record<Locale, string> = {
   'uz-Latn': 'uz-Latn-UZ',
+  'uz-New': 'uz-Latn-UZ',
   'uz-Cyrl': 'uz-Cyrl-UZ',
   ru: 'ru-RU',
   en: 'en-US',
 };
 
 /** Brauzer Intl o'zbek tilida noto'g'ri format berishi mumkin (masalan, "2026 M06 27"). */
-const MANUAL_LOCALES = new Set<Locale>(['uz-Latn', 'uz-Cyrl']);
+const MANUAL_LOCALES = new Set<Locale>(['uz-Latn', 'uz-New', 'uz-Cyrl']);
 
 /**
  * Biznes vaqt mintaqasi — O'zbekiston (Asia/Tashkent, UTC+5, DST yo'q).

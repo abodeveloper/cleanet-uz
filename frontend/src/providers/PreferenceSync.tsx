@@ -4,7 +4,7 @@ import { useLocaleStore } from '@/stores/locale-store';
 import { useThemeStore, type ThemeMode } from '@/stores/theme-store';
 import type { Locale } from '@/i18n/types';
 
-const LOCALES: Locale[] = ['uz-Latn', 'uz-Cyrl', 'ru', 'en'];
+const LOCALES: Locale[] = ['uz-Latn', 'uz-New', 'uz-Cyrl', 'ru', 'en'];
 const THEMES: ThemeMode[] = ['light', 'dark', 'system'];
 
 /**

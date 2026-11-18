@@ -5658,6 +5658,20 @@ export const uzCyrl: TranslationSchema = {
     uzCyrl: 'Ўзбек (кирил)',
     ru: 'Русский',
     en: 'English',
+    /** Til NOMLARI o'z yozuvida — har bir interfeys tilida bir xil. */
+    names: {
+      uzLatn: 'O‘zbek',
+      uzNew: 'Özbek',
+      uzCyrl: 'Ўзбек',
+      ru: 'Русский',
+      en: 'English',
+    },
+    /** O'zbek variantlari yonidagi belgi (qavs o'rniga). */
+    scripts: {
+      latin: 'Lotin',
+      newLatin: 'Yangi alifbo',
+      cyrillic: 'Кирилл',
+    },
   },
   rewashCategories: {
     stain: 'Доғ қолган',
@@ -11318,6 +11332,17 @@ export const uzCyrl: TranslationSchema = {
         outsideHint: {
           flag: 'Оператор сўров картасида «ҳудуддан ташқарида» белгисини ва масофани кўради, қарорни ўзи беради',
           reject: 'Мижозга хизмат кўрсатилмаслиги айтилади ва телефон рақамингиз кўрсатилади. Ходим очадиган буюртма тўсилмайди',
+        },
+      },
+      printLocale: {
+        title: "Чек ва ёрлиқ тили",
+        description: "Буюм ёрлиғи ва буюртма чеки шу тилда чоп этилади — ким чоп этишидан қатъи назар. Ходимлар интерфейсни ўз тилида ишлатиши мумкин.",
+        hints: {
+          uzLatn: "Ҳозирги лотин ёзуви",
+          uzNew: "Ö, Ğ, Ş, Ç — 2027 йил 22 апрелдан расмий",
+          uzCyrl: "Кирилл ёзуви",
+          ru: "Рус тилида",
+          en: "Инглиз тилида",
         },
       },
       navigationApp: {

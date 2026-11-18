@@ -264,6 +264,10 @@ export class Company {
   @Column({ name: 'navigation_app', type: 'varchar', length: 16, default: 'yandex' })
   navigationApp: string;
 
+  /** Yorliq va chek tili — korxonaniki, xodim interfeysidan mustaqil (`print-locale.ts`). */
+  @Column({ name: 'print_locale', type: 'varchar', length: 10, default: 'uz-Latn' })
+  printLocale: string;
+
   /**
    * Xizmat hududi: sex atrofidagi doira radiusi va hududdan tashqaridagi
    * mijoz so'rovi rejimi (`common/settings/service-area.ts`). `null` —

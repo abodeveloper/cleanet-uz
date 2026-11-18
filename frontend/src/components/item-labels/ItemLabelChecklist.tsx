@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/i18n';
+import { usePrintLocale } from './use-print-locale';
 import { canDoAction } from '@/lib/role-access';
 import { printItemLabels } from '@/lib/print-item-labels';
 import { cn } from '@/lib/utils';
@@ -63,6 +64,7 @@ export function ItemLabelChecklist({
   readOnly?: boolean;
 }) {
   const { t } = useTranslation();
+  const printLocale = usePrintLocale();
   const data = useLabels(orderId);
   const print = usePrintLabels(orderId);
   const review = useIntakeReview(orderId);
@@ -137,7 +139,7 @@ export function ItemLabelChecklist({
                 disabled={print.isPending}
                 onClick={async () => {
                   const labels = await print.mutateAsync();
-                  printItemLabels(labels, t);
+                  printItemLabels(labels, printLocale);
                   setCheckIds(labels.map((l) => l.itemId));
                 }}
               >
@@ -224,7 +226,7 @@ export function ItemLabelChecklist({
           for (const itemId of checkIds) {
             labels.push(...(await reprint.mutateAsync({ itemId })));
           }
-          printItemLabels(labels, t);
+          printItemLabels(labels, printLocale);
         }}
       />
       <ConfirmDialog
@@ -310,6 +312,7 @@ export function ItemLabelRowControls({
   onNotArrived?: () => void;
 }) {
   const { t } = useTranslation();
+  const printLocale = usePrintLocale();
   const role = useAuthStore((s) => s.user?.role);
   const { data: branding } = useCompanyBranding();
   const data = useLabels(orderId);
@@ -414,7 +417,7 @@ export function ItemLabelRowControls({
             itemId,
             reason: free ? undefined : reason,
           });
-          printItemLabels(labels, t);
+          printItemLabels(labels, printLocale);
           setOpen(false);
         }}
       >

@@ -5645,6 +5645,20 @@ export const en: TranslationSchema = {
     uzCyrl: 'Ўзбек (кирил)',
     ru: 'Русский',
     en: 'English',
+    /** Til NOMLARI o'z yozuvida — har bir interfeys tilida bir xil. */
+    names: {
+      uzLatn: 'O‘zbek',
+      uzNew: 'Özbek',
+      uzCyrl: 'Ўзбек',
+      ru: 'Русский',
+      en: 'English',
+    },
+    /** O'zbek variantlari yonidagi belgi (qavs o'rniga). */
+    scripts: {
+      latin: 'Lotin',
+      newLatin: 'Yangi alifbo',
+      cyrillic: 'Кирилл',
+    },
   },
   rewashCategories: {
     stain: 'Stain remaining',
@@ -11284,6 +11298,17 @@ export const en: TranslationSchema = {
         outsideHint: {
           flag: 'The operator sees an “outside the area” mark and the distance on the request card and decides',
           reject: 'The customer is told you don’t serve that address and sees your phone number. Orders opened by staff are not blocked',
+        },
+      },
+      printLocale: {
+        title: "Receipt and label language",
+        description: "Item labels and order receipts are printed in this language, whoever prints them. Staff can use the interface in their own language.",
+        hints: {
+          uzLatn: "Current Latin script",
+          uzNew: "Ö, Ğ, Ş, Ç — official from 22 April 2027",
+          uzCyrl: "Cyrillic script",
+          ru: "In Russian",
+          en: "In English",
         },
       },
       navigationApp: {

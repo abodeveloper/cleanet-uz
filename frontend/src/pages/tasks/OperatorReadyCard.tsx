@@ -46,6 +46,7 @@ import {
 } from "@/modules/orders/utils/time-window";
 import { orderCardHighlightClass, cn, formatMoney } from "@/lib/utils";
 import { useTranslation, useFormatDate } from "@/i18n";
+import { usePrintLocale } from "@/components/item-labels/use-print-locale";
 import { useLabels } from "@/i18n/useLabels";
 import { useAuthStore } from "@/stores/auth-store";
 import { canDoAction } from "@/lib/role-access";
@@ -81,6 +82,7 @@ import { useManagerAccess } from '@/lib/use-manager-access';
 
 export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
   const { t } = useTranslation();
+  const printLocale = usePrintLocale();
   const { formatDateTime } = useFormatDate();
   const { orderStatus } = useLabels();
   const { data: formData } = useOrderFormData();
@@ -173,7 +175,7 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
   const submitCustomerCollect = async (data: CompletePaymentFormData) => {
     await confirmCustomerCollect.mutateAsync(data);
     setPaymentOpen(false);
-    void printOrderSummaryFor(order.id, t);
+    void printOrderSummaryFor(order.id, printLocale);
   };
 
   const openDeliveryDialog = () => {
@@ -213,7 +215,7 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
       key: "order-summary-label",
       label: t("itemLabels.summary.print"),
       icon: Receipt,
-      onClick: () => void printOrderSummaryFor(order.id, t, true),
+      onClick: () => void printOrderSummaryFor(order.id, printLocale, true),
     });
   }
   if (canManage && !isCustomerDelivery && isScheduled) {
@@ -662,7 +664,7 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
             releaseWorkshop.mutate(order.id, {
               onSuccess: () => {
                 setLogisticsConfirm(null);
-                void printOrderSummaryFor(order.id, t);
+                void printOrderSummaryFor(order.id, printLocale);
               },
             });
             return;

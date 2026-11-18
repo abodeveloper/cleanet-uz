@@ -35,6 +35,27 @@ brend bilan bir xil. Docker compose loyiha nomi ham `cleanet` (volume:
   keltiradi (`orderNoSign`). Guard: `common/utils/order-no-sign.spec.ts`
   (backend va frontend manbasini o'qiydi; `url(#id)`, `&#…;` mustasno).
 - Clean Code + SOLID. Interfeys va foydalanuvchiga ko'rinadigan matnlar **doim o'zbekcha**.
+- **Yangi alifbo — beshinchi til `uz-New` («Özbek», 2026-11-18 kelishilgan;
+  O'RQ–1184: o‘→ö, g‘→ğ, sh→ş, ch→ç).** Fayli YO'Q va yozilmasin:
+  `i18n/new-alphabet.ts` uni `uz-latn` dan avtomatik hosil qiladi, ya'ni
+  yangi matn faqat `uz-latn` ga yoziladi (guardlar «to'rtala til» bo'lib
+  qoladi). Parametr, havola, texnik yozuv va `FOREIGN_WORDS` (Chrome,
+  Merchant …) o'girilmaydi — `uz-latn` ga sh/ch li chet so'z qo'shsang
+  shu ro'yxatga yoz. Til nomlari (`locale` bo'limi) o'z yozuvida. Faqat
+  web interfeysi: server matnlari (Telegram, push, AI) va bazadagi nomlar
+  eski yozuvda; mobil tanlovda yo'q. **Yorliq va chek tili — KORXONA
+  sozlamasi, xodimniki EMAS** (`companies.print_locale`, standart
+  `uz-Latn`, «Ish qoidalari → Nazorat → Chek va yorliq tili»,
+  `PrintLocaleCard`; foydalanuvchi bilan kelishilgan 2026-11-18: xodimlar
+  har xil tilda ishlaydi, mijoz qog'ozi bitta tilda). Chop etish
+  `usePrintLocale()` + `translateIn` bilan, `useLocaleStore` ni o'qimaydi;
+  bazadagi nom o'girilmaydi (yorliq kodida «CH» bo'lishi mumkin). Ish haqi
+  varag'i (`payroll-payslip-print`) xodim tilida qoladi. Guard:
+  `common/settings/print-locale.spec.ts`. `formatMoney` — «söm»; qo'lda
+  yozilgan «so'm» li kod joylari hali eski. Kod qisqa — `preferred_locale`
+  10 belgi. Qonun 2027-yil 22-apreldan kuchga kiradi. Til tanlashda o'zbek
+  variantlari yozuvi qavsda emas, BELGIDA (`LanguageSwitcher`). Guard:
+  `i18n/new-alphabet.spec.ts`.
 - Mavjud komponentlarni (Card/MetricCard/Table) qayta ishlat — yangi variant yaratma.
 - **Izoh / ogohlantirish — FAQAT `InfoCallout`** (`components/common`,
   `tone`: `info` | `warning` | `primary`, ixtiyoriy `title` va `icon`).

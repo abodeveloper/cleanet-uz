@@ -18,6 +18,7 @@ import {
   NAVIGATION_APPS,
   type NavigationApp,
 } from '../../../common/settings/navigation-app';
+import { PRINT_LOCALES } from '../../../common/settings/print-locale';
 
 export class UpdateCompanyProfileDto {
   @ApiPropertyOptional()
@@ -97,6 +98,12 @@ export class UpdateCompanyProfileDto {
   @IsOptional()
   @IsBoolean()
   pickupContractRequired?: boolean;
+
+  /** Yorliq va chek tili — korxona bo'yicha bitta. */
+  @ApiPropertyOptional({ enum: PRINT_LOCALES })
+  @IsOptional()
+  @IsIn(PRINT_LOCALES)
+  printLocale?: string;
 
   /** Xato yorliq kodi chegarasi. 0 — cheklov o'chiq. */
   @ApiPropertyOptional()

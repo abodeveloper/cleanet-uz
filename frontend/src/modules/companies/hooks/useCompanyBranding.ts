@@ -48,6 +48,8 @@ export interface CompanyBranding {
   clickOnlineReady?: boolean;
   /** «Yo'l» / «Xaritada ochish» tugmalari qaysi ilovani ochadi. */
   navigationApp?: NavigationApp;
+  /** Yorliq va chek tili (korxona bo'yicha bitta). */
+  printLocale?: string;
   /** Xizmat hududi (radius + sex nuqtasi); `null` — belgilanmagan. */
   serviceArea?: ActiveServiceArea | null;
   /** Muddat sozlamalari (quritish, eslatmalar va boshqalar). */

@@ -84,6 +84,8 @@ interface CompanyProfile {
   };
   /** «Yo'l» tugmasi qaysi ilovani ochadi (eski serverda yo'q). */
   navigationApp?: 'yandex' | 'google';
+  /** Yorliq va chek tili — korxona bo'yicha (eski serverda yo'q). */
+  printLocale?: string;
   /** Xizmat hududi (eski serverda yo'q). */
   serviceArea?: { radiusKm: number | null; outside: 'flag' | 'reject' };
   logoUrl: string | null;
@@ -175,6 +177,7 @@ export const authApi = {
       address: data.address?.trim() || null,
       contactLinks: serializeContactLinksForm(data.contactLinks),
       ...(data.navigationApp ? { navigationApp: data.navigationApp } : {}),
+      ...(data.printLocale ? { printLocale: data.printLocale } : {}),
       ...(data.serviceArea
         ? { serviceArea: serializeServiceAreaForm(data.serviceArea) }
         : {}),

@@ -90,6 +90,8 @@ export const companySettingsSchema = z
     address: z.string().max(500).optional(),
     /** «Yo'l» / «Xaritada ochish» tugmalari qaysi ilovani ochadi. */
     navigationApp: z.enum(['yandex', 'google']).optional(),
+    /** Yorliq va chek tili (korxona bo'yicha bitta). */
+    printLocale: z.enum(['uz-Latn', 'uz-New', 'uz-Cyrl', 'ru', 'en']).optional(),
     /** Xizmat hududi: radius (bo'sh — belgilanmagan) va hududdan tashqari rejim. */
     serviceArea: z
       .object({ radiusKm: z.string(), outside: z.enum(['flag', 'reject']) })

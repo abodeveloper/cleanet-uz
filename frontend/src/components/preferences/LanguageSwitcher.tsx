@@ -2,6 +2,7 @@ import { Check, Globe } from 'lucide-react';
 import { useTranslation, type Locale } from '@/i18n';
 import { useSavePreference } from '@/modules/auth';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,12 +12,41 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 
-const LOCALES: { value: Locale; labelKey: string; short: string }[] = [
-  { value: 'uz-Latn', labelKey: 'locale.uzLatn', short: 'UZ' },
-  { value: 'uz-Cyrl', labelKey: 'locale.uzCyrl', short: 'УЗ' },
-  { value: 'ru', labelKey: 'locale.ru', short: 'RU' },
-  { value: 'en', labelKey: 'locale.en', short: 'EN' },
+/**
+ * Nom o'z yozuvida (`locale.names.*`), o'zbek variantlarida yozuv QAVSDA
+ * emas, belgida (`locale.scripts.*`). Yangi alifbo lotinning yonida —
+ * ikkalasi lotin.
+ */
+const LOCALES: {
+  value: Locale;
+  nameKey: string;
+  scriptKey?: string;
+  isNew?: boolean;
+  short: string;
+}[] = [
+  { value: 'uz-Latn', nameKey: 'locale.names.uzLatn', scriptKey: 'locale.scripts.latin', short: 'UZ' },
+  {
+    value: 'uz-New',
+    nameKey: 'locale.names.uzNew',
+    scriptKey: 'locale.scripts.newLatin',
+    isNew: true,
+    short: 'ÖZ',
+  },
+  { value: 'uz-Cyrl', nameKey: 'locale.names.uzCyrl', scriptKey: 'locale.scripts.cyrillic', short: 'УЗ' },
+  { value: 'ru', nameKey: 'locale.names.ru', short: 'RU' },
+  { value: 'en', nameKey: 'locale.names.en', short: 'EN' },
 ];
+
+function ScriptBadge({ label, isNew }: { label: string; isNew?: boolean }) {
+  return (
+    <Badge
+      variant={isNew ? 'default' : 'muted'}
+      className="shrink-0 px-1.5 py-0 text-[10px] font-medium leading-4"
+    >
+      {label}
+    </Badge>
+  );
+}
 
 interface LanguageSwitcherProps {
   variant?: 'default' | 'sidebar' | 'icon' | 'panel';
@@ -36,9 +66,11 @@ export function LanguageSwitcher({
   };
 
   if (variant === 'panel') {
+    // Plitkalar: birinchi qatorda o'zbek variantlari (UZ · ÖZ · УЗ), ostida
+    // yozuvi; ikkinchi qatorda RU · EN.
     return (
-      <div className={cn('grid grid-cols-2 gap-1.5', className)}>
-        {LOCALES.map(({ value, labelKey, short }) => {
+      <div className={cn('grid grid-cols-3 gap-1.5', className)}>
+        {LOCALES.map(({ value, nameKey, scriptKey, isNew, short }) => {
           const active = locale === value;
           return (
             <button
@@ -53,7 +85,14 @@ export function LanguageSwitcher({
               )}
             >
               <span className="text-sm font-semibold leading-none">{short}</span>
-              <span className="text-[10px] font-medium leading-snug">{t(labelKey)}</span>
+              <span
+                className={cn(
+                  'text-[10px] font-medium leading-snug',
+                  isNew && !active && 'text-primary',
+                )}
+              >
+                {t(scriptKey ?? nameKey)}
+              </span>
             </button>
           );
         })}
@@ -84,14 +123,15 @@ export function LanguageSwitcher({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
         <DropdownMenuLabel>{t('locale.title')}</DropdownMenuLabel>
-        {LOCALES.map(({ value, labelKey }) => (
+        {LOCALES.map(({ value, nameKey, scriptKey, isNew }) => (
           <DropdownMenuItem
             key={value}
             onClick={() => applyLocale(value)}
-            className="justify-between"
+            className="gap-2"
           >
-            {t(labelKey)}
-            {locale === value && <Check className="size-4 text-primary" />}
+            <span className="min-w-0 truncate">{t(nameKey)}</span>
+            {scriptKey && <ScriptBadge label={t(scriptKey)} isNew={isNew} />}
+            {locale === value && <Check className="ml-auto size-4 shrink-0 text-primary" />}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
