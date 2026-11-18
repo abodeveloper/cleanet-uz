@@ -14,6 +14,8 @@ import { CompanyAiSettingsController } from './company-ai/company-ai-settings.co
 import { CompanyAiSettingsService } from './company-ai/company-ai-settings.service';
 import { AiAssistantController } from './ai-assistant.controller';
 import { AiAssistantService } from './ai-assistant.service';
+import { OpenUiLabController } from './openui-lab/openui-lab.controller';
+import { OpenUiLabService } from './openui-lab/openui-lab.service';
 import { AiAssistantLogService } from './ai-assistant-log.service';
 import { AssistantAnswerCacheService } from './assistant-answer-cache.service';
 import { EmbeddingClient } from './embedding.client';
@@ -111,9 +113,11 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     AiInsightsController,
     CompanyAiSettingsController,
     AssistantThreadsController,
+    OpenUiLabController,
   ],
   providers: [
     AiAssistantService,
+    OpenUiLabService,
     CompanyAiSettingsService,
     AiAssistantLogService,
     AssistantAnswerCacheService,

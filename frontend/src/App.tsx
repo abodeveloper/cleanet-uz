@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useAuthStore } from '@/stores/auth-store';
 import { LoadingState } from '@/components/common';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -70,6 +70,11 @@ import { InsightsPage } from '@/pages/InsightsPage';
 import { AssistantPage } from '@/pages/AssistantPage';
 import { OrderRequestsPage } from '@/pages/OrderRequestsPage';
 import { BotConversationsPage } from '@/pages/BotConversationsPage';
+
+/** OpenUI faqat shu sahifada yuklanadi — boshqa joyda Inspect oynasi chiqmasin. */
+const OpenUiLabPage = lazy(() =>
+  import('@/pages/dev/OpenUiLabPage').then((m) => ({ default: m.OpenUiLabPage })),
+);
 import { AttendancePage } from '@/pages/AttendancePage';
 import { KioskPage } from '@/pages/KioskPage';
 import { CustomerAppPage } from '@/pages/customer-app/CustomerAppPage';
@@ -550,6 +555,20 @@ function AppRoutes() {
         <Route
           path="assistant"
           element={<GuardedPage path="/assistant" element={<AssistantPage />} />}
+        />
+        {/* OpenUI vaqtinchalik sinovi — menyuda yo'q, asosiy chatga tegmaydi. */}
+        <Route
+          path="dev/openui"
+          element={
+            <GuardedPage
+              path="/dev/openui"
+              element={
+                <Suspense fallback={<LoadingState />}>
+                  <OpenUiLabPage />
+                </Suspense>
+              }
+            />
+          }
         />
         <Route
           path="losses"
