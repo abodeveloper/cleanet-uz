@@ -38,6 +38,7 @@ const DATA_COMPONENT =
 const FORM_COMPONENT =
   /^(Form|FormControl|Input|TextArea|Select|SelectItem|DatePicker|Slider|CheckBoxGroup|CheckBoxItem|RadioGroup|RadioItem|SwitchGroup|SwitchItem|Chips|ChipItem|OptionCards|OptionCard|Label|Buttons|Button|IconButton|Icon)$/;
 const CHART_WITH_SERIES = /^(BarChart|LineChart|AreaChart|RadarChart|HorizontalBarChart)$/;
+const LEADING_ID = /^(SnippetCardItem|OverviewCardItem|ContextCardItem|CompositeCardItem)$/;
 const CHART_WITH_VALUES = /^(PieChart|RadialChart|SingleStackedBarChart)$/;
 
 type Node =
@@ -201,6 +202,7 @@ type Ctx = {
   dropped: string[];
   seen: Set<string>;
   budget: number;
+  autoId: number;
 };
 
 type Mode = 'data' | 'text' | 'form';
@@ -338,6 +340,14 @@ function rebuildCall(
   const at = `${where}>${n.name}`;
 
   if (n.name === 'Table') return rebuildTable(n, ctx, at);
+  // `id?` birinchi turadigan kartalar: model id ni tushirib qoldirsa
+  // argumentlar siljiydi (sarlavha id o'rniga tushadi) — id o'zi qo'yiladi.
+  if (LEADING_ID.test(n.name) && resolve(n.args[0], ctx)?.t !== 'str') {
+    ctx.autoId += 1;
+    // Raqamsiz (id ichidagi raqam asossiz son bo'lib tashlanardi): ka, kb, kc …
+    const id = `k${String.fromCharCode(96 + ((ctx.autoId - 1) % 26) + 1)}`;
+    n = { ...n, args: [{ t: 'str', v: id }, ...n.args] };
+  }
   if (CHART_WITH_VALUES.test(n.name) && !nonZero(n.args[1], ctx)) {
     ctx.dropped.push(`${at}:zero`);
     return null;
@@ -454,6 +464,7 @@ export function checkRichUi(block: string, facts: string): RichUiCheck {
     dropped: [],
     seen: new Set(),
     budget: MAX_NODES,
+    autoId: 0,
   };
   const root = resolve(ctx.defs.get('root'), ctx);
   const children =

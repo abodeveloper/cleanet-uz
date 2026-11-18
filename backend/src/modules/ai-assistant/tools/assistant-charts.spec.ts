@@ -1,3 +1,4 @@
+import { percentComma } from './assistant-answer-codes';
 import type { BusinessDay } from '../analytics/business-stats-rules';
 import {
   dropPhantomChartLines,
@@ -113,5 +114,12 @@ describe('so‘ralgan grafik turi', () => {
       { label: 'Yetkazildi', value: 5 },
       { label: 'Yuvish navbatida', value: 3 },
     ]);
+  });
+});
+
+describe('foiz verguli', () => {
+  it('o‘zbekcha matnda 46.2% → 46,2%, sana tegilmaydi', () => {
+    expect(percentComma('Bekor 46.2% (12.11 dan)', 'uz-latn')).toBe('Bekor 46,2% (12.11 dan)');
+    expect(percentComma('46.2%', 'en')).toBe('46.2%');
   });
 });

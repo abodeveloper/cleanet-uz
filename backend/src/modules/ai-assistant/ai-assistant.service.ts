@@ -37,6 +37,7 @@ import { AssistantDataToolsService } from './tools/assistant-data-tools.service'
 import {
   ANALYSIS_QUESTION,
   AssistantToolPlannerService,
+  CHART_QUESTION,
   DRILL_QUESTION,
 } from './tools/assistant-tool-planner.service';
 import {
@@ -46,7 +47,7 @@ import {
 
 import { ROLE_LABELS } from './tools/role-labels';
 import { ToolLoopAbortedError, runToolLoop } from './tools/assistant-tool-loop';
-import { humanizeCodes } from './tools/assistant-answer-codes';
+import { humanizeCodes, percentComma } from './tools/assistant-answer-codes';
 import {
   dropPhantomChartLines,
   pickServerCharts,
@@ -343,13 +344,21 @@ export class AiAssistantService {
         ? KIND_RE[wantKind].test(uiCheck?.ui ?? '')
         : !!uiCheck?.hasChart;
       const ui = dto.richUi
-        ? mergeServerCharts(uiCheck?.ui ?? null, modelHasWanted ? [] : serverCharts)
+        ? mergeServerCharts(
+            uiCheck?.ui ?? null,
+            // Server grafigi faqat grafik SO'RALGANDA yoki model blok umuman
+            // yozmaganda qo'shiladi: «nega qayta yuvish ko'paydi?» javobiga
+            // kunlik buyurtmalar grafigi yopishib, chalg'itardi.
+            modelHasWanted || (uiCheck?.ui && !CHART_QUESTION.test(dto.message.toLowerCase()))
+              ? []
+              : serverCharts,
+          )
         : null;
       const charts = dto.richUi ? [] : serverCharts;
       // Ichki kodlar («pending_intake») xodimga ko'rinmasin.
       const placed = takeSentinel(
         dropPhantomChartLines(
-          humanizeCodes(split.answer),
+          percentComma(humanizeCodes(split.answer), locale),
           charts.length > 0 || !!ui,
         ),
       );

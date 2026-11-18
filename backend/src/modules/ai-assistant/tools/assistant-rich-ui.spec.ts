@@ -134,4 +134,12 @@ f = Form("mijoz", Buttons([Button("Yuborish", @ToAssistant("Mijozni qo‘sh"))])
     );
     expect(ok.ui).toContain('RadarChart(');
   });
+
+  it('id tushirib qoldirilgan karta — id o‘zi qo‘yiladi (argumentlar siljimaydi)', () => {
+    const r = checkRichUi(
+      'root = Stack([OverviewCardBlock([OverviewCardItem(IconText(Icon("package"), "info", "sm", "Buyurtmalar"), MetricIndicatorInline("18 ta"))])])',
+      FACTS,
+    );
+    expect(r.ui).toContain('OverviewCardItem("ka", IconText(');
+  });
 });

@@ -33,8 +33,9 @@ const RICH = process.argv.includes('--rich');
 // --out fayl.json: har savol javobi (matn, blok, tool'lar, vaqt) — sifatni o'qish uchun.
 const OUT = arg('out', '');
 
+// --file boshqa.json: boshqa savollar to'plami (masalan tool bo'shliqlarini izlash).
 const { cases } = JSON.parse(
-  readFileSync(join(here, 'ai-eval-questions.json'), 'utf8'),
+  readFileSync(arg('file', join(here, 'ai-eval-questions.json')), 'utf8'),
 );
 
 async function login() {
@@ -50,8 +51,31 @@ async function login() {
   return body.accessToken;
 }
 
-/** Oqimni oxirigacha o'qiydi: bosqichlar va yakuniy natija yoki xato. */
+/**
+ * Server qayta ishga tushsa (dev rejimida `--watch`) so'rov uziladi — server
+ * qaytishini kutib savol qayta yuboriladi (3 marta), eval to'xtab qolmaydi.
+ */
 async function ask(token, message) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await askOnce(token, message);
+    } catch (e) {
+      if (attempt >= 3) return { error: `ulanish uzildi: ${e?.message ?? e}` };
+      for (let i = 0; i < 60; i += 1) {
+        await new Promise((r) => setTimeout(r, 2000));
+        try {
+          await fetch(`${URL_BASE}/`);
+          break;
+        } catch {
+          /* server hali ko'tarilmadi */
+        }
+      }
+    }
+  }
+}
+
+/** Oqimni oxirigacha o'qiydi: bosqichlar va yakuniy natija yoki xato. */
+async function askOnce(token, message) {
   const res = await fetch(`${URL_BASE}/ai/assistant/ask/stream`, {
     method: 'POST',
     headers: {

@@ -87,3 +87,13 @@ export function humanizeCodes(text: string): string {
   );
   return out;
 }
+
+/**
+ * O'zbek va rus tilida o'nlik kasr vergul bilan: «46.2%» → «46,2%». Faqat
+ * foizda — sana («12.11») va vaqt tegilmaydi. Vizual blokda ham shu qoida
+ * (`assistant-rich-ui.ts` → `clip`).
+ */
+export function percentComma(text: string, locale: string): string {
+  if (locale.startsWith('en')) return text;
+  return text.replace(/(\d)\.(\d+)(\s?%)/g, '$1,$2$3');
+}
