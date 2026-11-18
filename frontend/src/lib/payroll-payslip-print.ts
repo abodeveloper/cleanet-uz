@@ -67,7 +67,7 @@ function openPrintWindow(title: string, bodyHtml: string): boolean {
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      font-family: "Inter", system-ui, -apple-system, sans-serif;
       color: #1a1f26;
       font-size: 12px;
       line-height: 1.45;

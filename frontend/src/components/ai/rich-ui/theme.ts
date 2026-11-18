@@ -26,10 +26,10 @@ const CLEANET_SERIES = [
 ];
 
 const shared = {
-  fontBody: '"Plus Jakarta Sans", system-ui, -apple-system, sans-serif',
-  fontHeading: '"Plus Jakarta Sans", system-ui, -apple-system, sans-serif',
-  fontLabel: '"Plus Jakarta Sans", system-ui, -apple-system, sans-serif',
-  fontNumbers: '"Plus Jakarta Sans", system-ui, -apple-system, sans-serif',
+  fontBody: '"Inter", system-ui, -apple-system, sans-serif',
+  fontHeading: '"Inter", system-ui, -apple-system, sans-serif',
+  fontLabel: '"Inter", system-ui, -apple-system, sans-serif',
+  fontNumbers: '"Inter", system-ui, -apple-system, sans-serif',
   interactiveAccentDefault: '#14d34b',
   interactiveAccentHover: '#0fbf43',
   interactiveAccentPressed: '#0a9f38',

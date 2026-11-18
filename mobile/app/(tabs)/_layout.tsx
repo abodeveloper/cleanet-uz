@@ -55,7 +55,7 @@ export default function TabsLayout() {
         tabBarItemStyle: { paddingVertical: 0 },
         tabBarIconStyle: { height: 28, marginTop: 0 },
         tabBarLabelStyle: {
-          fontFamily: 'Jakarta_500Medium',
+          fontFamily: 'Inter_500Medium',
           fontSize: 11,
           lineHeight: 14,
           marginTop: 4,

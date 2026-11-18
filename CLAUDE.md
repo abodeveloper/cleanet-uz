@@ -56,6 +56,16 @@ brend bilan bir xil. Docker compose loyiha nomi ham `cleanet` (volume:
   10 belgi. Qonun 2027-yil 22-apreldan kuchga kiradi. Til tanlashda o'zbek
   variantlari yozuvi qavsda emas, BELGIDA (`LanguageSwitcher`). Guard:
   `i18n/new-alphabet.spec.ts`.
+- **Shrift — matn Inter, faqat «Cleanet» logotipi Plus Jakarta Sans**
+  (`--font-sans` / `font-brand`, `index.css`; 2026-11-18 kelishilgan).
+  Jakarta'da oddiy kirill harflari YO'Q: ruscha matn tizim shriftiga
+  tushar, o'zbek kirilida bitta so'z ikki shriftda chiqardi (Chrome
+  tekshiruvi: 24 belgidan 18 tasi tizim shriftida). `font-brand` ni
+  tarjima qilinadigan yoki bazadagi nomga (korxona nomi) qo'yma — u ham
+  kirill bo'lishi mumkin. Yorliq brend qatori (`BRAND_FONT`) va mobil ham
+  Inter; mobilda Jakarta umuman yo'q. Mobil shriftni og'irlik yo'lidan
+  import qiladi (`@expo-google-fonts/inter/400Regular`) — paket ildizidan
+  olinsa 18 ta TTF (6 MB) ilovaga qo'shiladi.
 - Mavjud komponentlarni (Card/MetricCard/Table) qayta ishlat — yangi variant yaratma.
 - **Izoh / ogohlantirish — FAQAT `InfoCallout`** (`components/common`,
   `tone`: `info` | `warning` | `primary`, ixtiyoriy `title` va `icon`).
@@ -1076,7 +1086,7 @@ ichkarida qoladi. Joylashuv uch qavat: tepada brend (o'ngda «5/6»), o'rtada QR
 etilganda hali bo'sh — o'sha payt), pastda chiziq ostida BUYUM nomi va o'lcham, yakuniy
 yorliqda narx HISOBI («6 m² × 15 000 so'm» — yolg'iz «Narx: 15 000» tushunarsiz deb rad
 etilgan) va ramkada «Summa». Buyum nomi xizmat nomidan (`itemNameFromService`: «Gilam
-yuvish» → «Gilam»). Brend qatori ilova shrifti Plus Jakarta Sans 800 da (`BRAND_FONT`; Arial «oddiy» edi),
+yuvish» → «Gilam»). Brend qatori ilova shrifti Inter 800 da (`BRAND_FONT`; Arial «oddiy» edi, Jakarta kirill nomni aralashtirardi),
 chop etish shriftni kutadi (internetsiz 1,5 s dan keyin Arial). Har yorliqda korxona logosi va nomi (telefon kerak emas — foydalanuvchi). Logo
 termoprinterda oq-qora chiqadi.
 

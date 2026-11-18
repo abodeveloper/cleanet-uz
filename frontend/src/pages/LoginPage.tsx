@@ -160,7 +160,7 @@ export function LoginPage() {
             variant="bare"
           />
           <div className="min-w-0">
-            <p className="text-lg font-extrabold tracking-tighter text-white lg:truncate lg:text-base">
+            <p className="text-lg font-brand font-extrabold tracking-tighter text-white lg:truncate lg:text-base">
               {t("common.brand.name")}
             </p>
             <p className="text-xs text-white/50 lg:truncate">

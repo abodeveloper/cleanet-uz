@@ -1,11 +1,16 @@
-/* 800 — faqat logotip uchun (brend nomi). Usiz `font-extrabold` soxta
-   qalinlik bo'lib chiqadi va harflar buzilib ko'rinadi. */
-@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+/* Matn — Inter: lotin, yangi alifbo, rus va o'zbek kirili (ў қ ғ ҳ) BITTA
+   shriftda. Plus Jakarta Sans'da oddiy kirill harflari yo'q — ruscha matn
+   tizim shriftiga tushar, o'zbek kirilida esa bitta so'z ikki shriftda
+   chiqardi. Jakarta faqat «Cleanet» logotipi uchun (`font-brand`, lotin, 800).
+   800 Inter'da ham kerak: `font-extrabold` usiz soxta qalinlik bo'ladi. */
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@800&display=swap");
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-brand: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
   --color-background: #eef2f2;
   --color-foreground: #002a30;
   --color-header: #ffffff;
@@ -192,11 +197,7 @@ body {
   margin: 0;
   min-height: 100vh;
   min-height: 100dvh;
-  font-family:
-    "Plus Jakarta Sans",
-    system-ui,
-    -apple-system,
-    sans-serif;
+  font-family: var(--font-sans);
   background: var(--color-background);
   color: var(--color-foreground);
   -webkit-font-smoothing: antialiased;

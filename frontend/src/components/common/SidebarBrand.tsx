@@ -37,7 +37,7 @@ export function SidebarBrand({ collapsed, user, className }: SidebarBrandProps) 
       <PlatformLogo className="size-10 shrink-0" variant="bare" />
       {!collapsed && (
         <div className="min-w-0 flex-1">
-          <p className="truncate text-base font-extrabold leading-tight tracking-tighter text-sidebar-foreground">
+          <p className="truncate font-brand text-base font-extrabold leading-tight tracking-tighter text-sidebar-foreground">
             {name}
           </p>
           <p className="truncate text-[11px] leading-snug text-sidebar-foreground/45">

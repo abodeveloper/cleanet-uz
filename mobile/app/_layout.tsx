@@ -2,12 +2,12 @@ import 'react-native-reanimated';
 import '../global.css';
 
 import { QueryClientProvider } from '@tanstack/react-query';
-import {
-  PlusJakartaSans_400Regular,
-  PlusJakartaSans_500Medium,
-  PlusJakartaSans_600SemiBold,
-  PlusJakartaSans_700Bold,
-} from '@expo-google-fonts/plus-jakarta-sans';
+// Har og'irlik o'z yo'lidan: paket ildizidan import qilinsa 18 ta TTF
+// (6 MB) ham ilovaga qo'shilib ketadi.
+import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
+import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
+import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { useFonts } from 'expo-font';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -66,12 +66,14 @@ export default function RootLayout() {
   const themeHydrated = useThemeStore((s) => s.hydrated);
   const scheme = useColorScheme();
 
-  // Tailwind `font-*` klasslari shu qisqa nomlarga tayanadi (tailwind.config.js).
+  // Tailwind `font-*` klasslari shu nomlarga tayanadi (tailwind.config.js).
+  // Inter — web bilan bir xil: Plus Jakarta Sans'da oddiy kirill harflari
+  // yo'q, ruscha va o'zbek kirili tizim shriftiga tushib aralashardi.
   const [fontsLoaded] = useFonts({
-    Jakarta_400Regular: PlusJakartaSans_400Regular,
-    Jakarta_500Medium: PlusJakartaSans_500Medium,
-    Jakarta_600SemiBold: PlusJakartaSans_600SemiBold,
-    Jakarta_700Bold: PlusJakartaSans_700Bold,
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
   });
 
   useThemeSync();

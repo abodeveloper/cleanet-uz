@@ -71,10 +71,10 @@ module.exports = {
         22: '88px',
       },
       fontFamily: {
-        sans: ['Jakarta_400Regular'],
-        medium: ['Jakarta_500Medium'],
-        semibold: ['Jakarta_600SemiBold'],
-        bold: ['Jakarta_700Bold'],
+        sans: ['Inter_400Regular'],
+        medium: ['Inter_500Medium'],
+        semibold: ['Inter_600SemiBold'],
+        bold: ['Inter_700Bold'],
       },
       /**
        * To'liq shaffoflik shkalasi. Standart Tailwind faqat 5 qadamli

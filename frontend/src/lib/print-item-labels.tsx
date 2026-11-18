@@ -134,12 +134,12 @@ function labelHtml(label: ItemLabel, t: LabelText) {
 }
 
 /**
- * Brend qatori ilova shrifti (Plus Jakarta Sans) bilan — Arial'da korxona nomi
+ * Brend qatori ilova shrifti (Inter) bilan — Arial'da korxona nomi
  * oddiy matndek ko'rinardi. Shrift kelmasa (internetsiz) Arial'ga tushadi;
  * chop etish shrift yuklanishini kutadi (`printHtml`).
  */
 const BRAND_FONT =
-  'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800&display=block';
+  'https://fonts.googleapis.com/css2?family=Inter:wght@700;800&display=block';
 
 const STYLE = `
   @import url("${BRAND_FONT}");
@@ -155,7 +155,7 @@ const STYLE = `
     border-radius: 1.1mm; overflow: hidden; }
   .logo img { display: block; width: 100%; height: 100%; object-fit: cover;
     filter: grayscale(1); }
-  .brand strong { min-width: 0; flex: 1; font-family: "Plus Jakarta Sans", Arial, sans-serif;
+  .brand strong { min-width: 0; flex: 1; font-family: "Inter", Arial, sans-serif;
     font-size: 8pt; font-weight: 800; letter-spacing: -0.01em; line-height: 1;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   header { flex: none; display: flex; align-items: center; justify-content: space-between;

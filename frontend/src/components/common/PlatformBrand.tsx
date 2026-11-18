@@ -48,7 +48,7 @@ function BrandContent({
       <div className="min-w-0">
         <p
           className={cn(
-            'truncate font-extrabold tracking-tighter text-sidebar-foreground',
+            'truncate font-brand font-extrabold tracking-tighter text-sidebar-foreground',
             large ? 'text-xl' : compact ? 'text-sm' : 'text-base',
           )}
         >
