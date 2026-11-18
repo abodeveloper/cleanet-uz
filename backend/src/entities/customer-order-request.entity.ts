@@ -5,7 +5,7 @@ import { Order } from './order.entity';
 import { User } from './user.entity';
 
 /**
- * Mijoz botdan yuborgan buyurtma SO'ROVI («Botdan so'rovlar» sahifasi).
+ * Mijoz botdan yuborgan buyurtma SO'ROVI («Murojaatlar» sahifasi).
  *
  * Qo'ng'iroqlar navbatidan (`customer_follow_ups`) ATAYLAB alohida: u yerda
  * operator O'ZI rejalashtirgan qayta qo'ng'iroqlar turadi, bu esa kiruvchi
@@ -27,7 +27,19 @@ export const ORDER_REQUEST_STATUSES = [
   'unreachable',
   /** Mijozning o'zi botda bekor qildi. */
   'cancelled',
+  /**
+   * Gaplashildi, lekin bu buyurtma emas (masalan, mavjud buyurtmasi
+   * haqida so'radi). Javobsiz qo'ng'iroqlarning ko'pi shunday — busiz
+   * operator «voz kechdi» yoki «soxta» ni bosib, voronkani buzardi.
+   */
+  'not_order',
 ] as const;
+
+/** So'rov qayerdan kelgan (o'zgarmaydi). */
+export const ORDER_REQUEST_SOURCES = ['telegram', 'missed_call'] as const;
+export type OrderRequestSource = (typeof ORDER_REQUEST_SOURCES)[number];
+/** Mijozning O'ZI yuborgan so'rovlar — botda/Kabinetda faqat shular ko'rinadi. */
+export const CUSTOMER_SUBMITTED_SOURCES: OrderRequestSource[] = ['telegram'];
 
 /** Shuncha javobsiz urinishdan keyin so'rov o'zi yopiladi. */
 export const ORDER_REQUEST_MAX_ATTEMPTS = 3;
@@ -95,9 +107,19 @@ export class CustomerOrderRequest extends BaseTenantEntity {
   @Column({ name: 'chat_id', type: 'varchar', length: 64, nullable: true })
   chatId: string | null;
 
-  /** Hozircha faqat `telegram`; kelajakda sayt formasi ham bo'lishi mumkin. */
+  /**
+   * `telegram` — mijoz botdan yubordi; `missed_call` — javobsiz kiruvchi
+   * qo'ng'iroqdan tizim ochdi (`MissedCallRequestsService`). O'zgarmaydi.
+   */
   @Column({ type: 'varchar', length: 16, default: 'telegram' })
   source: string;
+
+  /** Shu so'rovga yozilgan javobsiz kiruvchi qo'ng'iroqlar soni. */
+  @Column({ name: 'missed_calls', type: 'int', default: 0 })
+  missedCalls: number;
+
+  @Column({ name: 'last_missed_call_at', type: 'timestamptz', nullable: true })
+  lastMissedCallAt: Date | null;
 
   @Column({ type: 'varchar', length: 16, default: 'pending' })
   status: OrderRequestStatus;

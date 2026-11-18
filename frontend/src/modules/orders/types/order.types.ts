@@ -1035,8 +1035,8 @@ export interface OrderPayment {
 export interface OrderDetail {
   id: string;
   orderNumber: number;
-  /** Buyurtma «Botdan so'rovlar» dan ochilgan bo'lsa — manba belgisi. */
-  fromOrderRequest?: { id: string; createdAt: string } | null;
+  /** Buyurtma «Murojaatlar» dan ochilgan bo'lsa — manba belgisi. */
+  fromOrderRequest?: { id: string; createdAt: string; source?: string } | null;
   /** Mijozning botdagi bahosi (1–5) va izohi — buyurtma yopilgach. */
   customerRating?: number | null;
   customerRatingComment?: string | null;

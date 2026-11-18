@@ -1064,8 +1064,8 @@ export const en: TranslationSchema = {
     },
   },
   orderRequests: {
-    title: 'Bot requests',
-    subtitle: 'Requests customers sent through the Telegram bot. Call and record the result — the customer gets an answer in the bot.',
+    title: 'Inquiries',
+    subtitle: 'Order requests from the bot and unanswered calls to the company number. Call back and record the outcome.',
     views: {
       open: 'Open',
       closed: 'Handled',
@@ -1073,7 +1073,7 @@ export const en: TranslationSchema = {
     empty: {
       open: {
         title: 'No open requests',
-        description: 'When a customer taps «Order» in the bot, the request appears here.',
+        description: 'When a customer taps «Order» in the bot or their call goes unanswered, the inquiry appears here.',
       },
       closed: {
         title: 'No handled requests yet',
@@ -1111,6 +1111,27 @@ export const en: TranslationSchema = {
     },
     outsideArea: 'Outside the service area · {{km}} km from the workshop',
     openMap: 'Open map',
+    call: {
+      source: 'Missed call',
+      unknownName: 'Unknown number',
+      notInBase: 'Not in the database',
+      once: 'Called at {{time}}, not answered',
+      many: 'Called {{count}} times, not answered · last at {{time}}',
+      alsoCalled: 'Also called {{count}} times, not answered · last at {{time}}',
+      noAnswerHint: 'Attempt {{count}}/{{max}}.',
+      noAnswerHintLast: 'Last attempt ({{count}}/{{max}}) — the inquiry will close as «Could not reach».',
+      declinedHint: 'The inquiry will be closed.',
+      fakeWarning: 'The inquiry will be closed. Nothing is sent to the customer.',
+      referenceTitle: 'Missed call · {{date}}',
+      fromRequest: 'Opened from a missed call',
+    },
+    notOrder: {
+      title: 'Not an order',
+      hint: 'You talked, but no order was asked for — e.g. they asked about an existing order. The inquiry closes; nothing is sent to the customer.',
+      notePlaceholder: 'What was it about (optional)',
+      closed: 'Talked — not an order',
+      toast: 'Inquiry closed',
+    },
     state: {
       calling: '{{name}} is calling now',
       attempts: '{{count}}/{{max}} attempts',
@@ -1744,7 +1765,7 @@ export const en: TranslationSchema = {
     myReports: 'My report',
     itemWorkflow: 'Process item',
     newOrder: 'New order',
-    orderRequests: 'Bot requests',
+    orderRequests: 'Inquiries',
     botConversations: "AI conversations",
     orderDetail: 'Order details',
     customers: 'Customers',
@@ -11766,7 +11787,7 @@ export const en: TranslationSchema = {
           title: 'Bot features',
           description: 'What customers can do in the bot.',
           ordering: 'Accept orders via the bot',
-          orderingHint: 'The customer sends a request via «Order» — it lands in «Bot requests», an operator calls and opens the order.',
+          orderingHint: 'The customer sends a request via «Order» — it lands in «Inquiries», an operator calls and opens the order.',
           rating: 'Ask for a rating after an order closes',
           ratingHint: 'The customer gives 1–5 stars. For 3 or lower the bot asks for a comment and the owner is notified.',
           hours: 'Opening hours for customers',
@@ -12876,9 +12897,14 @@ export const en: TranslationSchema = {
         when: 'When a customer sends an «Order» request in the bot',
       },
       order_request_callback: {
-        text: 'Bot request: the scheduled call-back time has come',
+        text: 'Inquiry: the scheduled call-back time has come',
         who: 'The operator who scheduled the call-back',
-        when: 'When the time set in «Bot requests» arrives',
+        when: 'When the time set in «Inquiries» arrives',
+      },
+      missed_call_request: {
+        text: 'A call to the company number went unanswered — call back',
+        who: 'Operators (if there are none — owner and manager)',
+        when: 'When an incoming call was not answered and nobody spoke with that number within 3 minutes',
       },
       customer_rating_low: {
         text: 'A customer left a low rating in the bot (1–3)',
@@ -13451,7 +13477,9 @@ export const en: TranslationSchema = {
     quality_complaint: { title: 'Quality complaint — {{name}}', body: 'The customer is dissatisfied with the service quality.' },
     bot_order_request: { title: 'Order request from the bot', body: 'Customer: {{customer}} · Phone: {{phone}} · Services: {{services}} · Preferred time: {{botWhen}} · Call and open an order' },
     bot_order_request_new: { title: 'New customer requested an order in the bot', body: 'Customer: {{customer}} · Phone: {{phone}} · Services: {{services}} · Preferred time: {{botWhen}} · Call and open an order' },
-    order_request_callback: { title: 'Bot request: time to call back', body: 'Customer: {{customer}} · Phone: {{phone}}' },
+    order_request_callback: { title: 'Inquiry: time to call back', body: 'Customer: {{customer}} · Phone: {{phone}}' },
+    missed_call_request: { title: 'Missed call — call back', body: 'Customer: {{customer}} · Phone: {{phone}}' },
+    missed_call_request_new: { title: 'Missed call from an unknown number', body: 'Phone: {{phone}} · Call back' },
     customer_rating_low: { title: 'Customer left a low rating — № {{n}}', body: 'Rating: {{rating}}/5 · Customer: {{customer}} · Phone: {{phone}} · Comment: {{comment}}' },
     express_waiting: { title: 'Express order not taken yet — № {{n}}', body: 'Waiting for {{remaining}} · Customer: {{customer}} · Take it.' },
     express_stuck_wash: { title: '⚡ Express wash is waiting — № {{n}}', body: 'With {{holder}} · Finish it first.' },

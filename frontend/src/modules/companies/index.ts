@@ -44,6 +44,7 @@ export {
   useWaiverSettings,
   useAttendanceEnabled,
   useBotOrderingEnabled,
+  useOrderRequestsEnabled,
   useBotAiChatEnabled,
   useInternalRulesEnabled,
   useAiEnabled,

@@ -116,6 +116,15 @@ export class TelephonyCall extends BaseTenantEntity {
   callLogId: string | null;
 
   /**
+   * Javobsiz kiruvchi qo'ng'iroq qaysi so'rovga yozilgani
+   * (`MissedCallRequestsService`). Bo'sh — hali ko'rilmagan; navbat uni
+   * `IS NULL` sharti bilan ATOMAR egallaydi, ya'ni bir qo'ng'iroq ikki
+   * marta sanalmaydi.
+   */
+  @Column({ name: 'order_request_id', type: 'uuid', nullable: true })
+  orderRequestId: string | null;
+
+  /**
    * Provayderdan kelgan xom payload. Hujjatlar to'liq emas va maydonlar
    * o'zgarishi mumkin — xomini saqlab qo'yamiz, mapping xato bo'lsa
    * ma'lumot yo'qolmaydi va qayta ishlash mumkin bo'ladi.

@@ -33,6 +33,7 @@ import {
   PauseCircle,
   Percent,
   PhoneCall,
+  PhoneMissed,
   Radio,
   ReceiptText,
   RotateCcw,
@@ -184,6 +185,7 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   customer_rating_low: MessageSquareWarning,
   bot_order_request: PhoneCall,
   order_request_callback: PhoneCall,
+  missed_call_request: PhoneMissed,
   // Qarz muddati
   debt_reminder: CalendarClock,
   // Chiqim tasdig'i

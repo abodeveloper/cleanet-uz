@@ -1,0 +1,278 @@
+import { join } from 'path';
+import { DataSource } from 'typeorm';
+import {
+  CallDirection,
+  CallStatus,
+  TelephonyProviderKind,
+  UserRole,
+} from '../../common/enums';
+import { Company } from '../../entities/company.entity';
+import { Customer } from '../../entities/customer.entity';
+import { CustomerOrderRequest } from '../../entities/customer-order-request.entity';
+import { NotificationReminder } from '../../entities/notification-reminder.entity';
+import { Order } from '../../entities/order.entity';
+import { TelephonyCall } from '../../entities/telephony-call.entity';
+import { User } from '../../entities/user.entity';
+import { MissedCallRequestsService } from './missed-call-requests.service';
+import { OrderRequestsService } from './order-requests.service';
+
+/**
+ * Javobsiz qo'ng'iroq → murojaat, haqiqiy baza ustida (SQL ko'p: oyna,
+ * «keyin gaplashildimi», raqam solishtirish, atomar egallash).
+ *
+ * Postgres ishlab turishi kerak (docker-compose); alohida test bazasi.
+ */
+const DB = {
+  host: process.env.DB_HOST ?? '127.0.0.1',
+  port: Number(process.env.DB_PORT ?? 5433),
+  username: process.env.DB_USERNAME ?? 'postgres',
+  password: process.env.DB_PASSWORD ?? 'postgres',
+  database: `${process.env.TEST_DB_NAME ?? 'cleanet_erp_test'}_missed_calls`,
+};
+
+const COMPANY = '33333333-3333-3333-3333-333333333333';
+const NOW = new Date('2026-11-18T10:00:00Z');
+const minutesAgo = (m: number) => new Date(NOW.getTime() - m * 60_000);
+
+let ds: DataSource;
+let service: MissedCallRequestsService;
+let requests: OrderRequestsService;
+const deliver = jest.fn();
+let seq = 0;
+
+async function ensureTestDatabase(): Promise<void> {
+  const admin = new DataSource({
+    type: 'postgres',
+    host: DB.host,
+    port: DB.port,
+    username: DB.username,
+    password: DB.password,
+    database: 'postgres',
+  });
+  await admin.initialize();
+  const exists = await admin.query(
+    'SELECT 1 FROM pg_database WHERE datname = $1',
+    [DB.database],
+  );
+  if (exists.length === 0) {
+    await admin.query(`CREATE DATABASE "${DB.database}"`);
+  }
+  await admin.destroy();
+}
+
+function call(input: {
+  caller: string;
+  endedMinutesAgo: number;
+  status?: CallStatus;
+  direction?: CallDirection;
+  callee?: string;
+}) {
+  const ended = minutesAgo(input.endedMinutesAgo);
+  seq += 1;
+  return ds.getRepository(TelephonyCall).save(
+    ds.getRepository(TelephonyCall).create({
+      companyId: COMPANY,
+      provider: TelephonyProviderKind.ZADARMA,
+      externalId: `ext-${seq}`,
+      direction: input.direction ?? CallDirection.INCOMING,
+      status: input.status ?? CallStatus.MISSED,
+      callerNumber: input.caller,
+      calleeNumber: input.callee ?? '998712000000',
+      startedAt: new Date(ended.getTime() - 30_000),
+      endedAt: ended,
+      durationSec: 0,
+    }),
+  );
+}
+
+const openRequests = () =>
+  ds.getRepository(CustomerOrderRequest).find({
+    where: { companyId: COMPANY, status: 'pending' },
+  });
+
+beforeAll(async () => {
+  await ensureTestDatabase();
+  ds = new DataSource({
+    type: 'postgres',
+    host: DB.host,
+    port: DB.port,
+    username: DB.username,
+    password: DB.password,
+    database: DB.database,
+    entities: [join(__dirname, '../../entities/*.entity.{ts,js}')],
+    synchronize: true,
+    dropSchema: true,
+  });
+  await ds.initialize();
+  await ds.getRepository(Company).save(
+    ds.getRepository(Company).create({
+      id: COMPANY,
+      name: 'Sinov',
+      phone: '+998712000000',
+      telephonyEnabled: true,
+    }),
+  );
+  await ds.getRepository(User).save(
+    ds.getRepository(User).create({
+      companyId: COMPANY,
+      fullName: 'Haydovchi',
+      phone: '+998933330000',
+      passwordHash: 'x',
+      role: UserRole.DRIVER,
+    }),
+  );
+  service = new MissedCallRequestsService(
+    ds,
+    { deliver } as never,
+    {
+      byRole: jest.fn().mockResolvedValue(['op']),
+      byRoles: jest.fn().mockResolvedValue(['boss']),
+    } as never,
+  );
+  requests = new OrderRequestsService(
+    ds.getRepository(CustomerOrderRequest),
+    ds.getRepository(Company),
+    ds.getRepository(Order),
+    ds.getRepository(Customer),
+    ds.getRepository(User),
+    ds.getRepository(NotificationReminder),
+    { requireCompanyId: () => COMPANY } as never,
+    { deliver } as never,
+    {} as never,
+  );
+});
+
+afterAll(async () => {
+  await ds?.destroy();
+});
+
+beforeEach(async () => {
+  deliver.mockReset();
+  await ds.query('DELETE FROM telephony_calls');
+  await ds.query('DELETE FROM customer_order_requests');
+  await ds.query('DELETE FROM orders');
+  await ds.query('DELETE FROM customers');
+});
+
+describe("javobsiz qo'ng'iroq → murojaat", () => {
+  it('notanish raqam: murojaat ochiladi, mijoz bazaga YOZILMAYDI, xabar bir marta', async () => {
+    const c = await call({ caller: '998901112233', endedMinutesAgo: 5 });
+    expect(await service.sweep(NOW)).toBe(1);
+
+    const [r] = await openRequests();
+    expect(r.source).toBe('missed_call');
+    expect(r.customerId).toBeNull();
+    expect(r.customerPhone).toBe('+998901112233');
+    expect(r.missedCalls).toBe(1);
+    // Kutish qo'ng'iroq PAYTIDAN sanaladi.
+    expect(r.createdAt.toISOString()).toBe(minutesAgo(5).toISOString());
+    expect(await ds.getRepository(Customer).count()).toBe(0);
+    expect(deliver).toHaveBeenCalledTimes(1);
+
+    const linked = await ds
+      .getRepository(TelephonyCall)
+      .findOneByOrFail({ id: c.id });
+    expect(linked.orderRequestId).toBe(r.id);
+
+    // Qayta yurish — qo'ng'iroq allaqachon egallangan.
+    expect(await service.sweep(NOW)).toBe(0);
+  });
+
+  it("bir raqamdan yana qo'ng'iroq — o'sha murojaatga qo'shiladi, yangi xabar yo'q", async () => {
+    await call({ caller: '998901112233', endedMinutesAgo: 30 });
+    await service.sweep(NOW);
+    deliver.mockReset();
+    await call({ caller: '+998 90 111-22-33', endedMinutesAgo: 6 });
+    await service.sweep(NOW);
+
+    const rows = await openRequests();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].missedCalls).toBe(2);
+    expect(deliver).not.toHaveBeenCalled();
+  });
+
+  it('juda yangi (3 daqiqadan kam) va juda eski (2 soatdan ortiq) qo‘ng‘iroq olinmaydi', async () => {
+    await call({ caller: '998901112233', endedMinutesAgo: 1 });
+    await call({ caller: '998904445566', endedMinutesAgo: 180 });
+    expect(await service.sweep(NOW)).toBe(0);
+  });
+
+  it('keyin shu raqam bilan gaplashilgan bo‘lsa — murojaat yo‘q', async () => {
+    await call({ caller: '998901112233', endedMinutesAgo: 20 });
+    // Operator o'zi qayta qo'ng'iroq qildi va ulandi.
+    await call({
+      caller: '998712000000',
+      callee: '998901112233',
+      direction: CallDirection.OUTGOING,
+      status: CallStatus.ANSWERED,
+      endedMinutesAgo: 10,
+    });
+    expect(await service.sweep(NOW)).toBe(0);
+    expect(await openRequests()).toHaveLength(0);
+  });
+
+  it('xodim va korxonaning o‘z raqami o‘tkaziladi', async () => {
+    await call({ caller: '998933330000', endedMinutesAgo: 5 });
+    await call({ caller: '998712000000', endedMinutesAgo: 5 });
+    expect(await service.sweep(NOW)).toBe(0);
+  });
+
+  it('bazadagi mijoz — murojaatga bog‘lanadi, botdagi ochiq so‘rovga qo‘shiladi', async () => {
+    const customer = await ds.getRepository(Customer).save(
+      ds.getRepository(Customer).create({
+        companyId: COMPANY,
+        fullName: 'Ali Valiyev',
+        phoneNumber: '+998901112233',
+      }),
+    );
+    await ds.getRepository(CustomerOrderRequest).save(
+      ds.getRepository(CustomerOrderRequest).create({
+        companyId: COMPANY,
+        customerId: customer.id,
+        customerName: customer.fullName,
+        customerPhone: customer.phoneNumber,
+        source: 'telegram',
+        status: 'pending',
+      }),
+    );
+    await call({ caller: '998901112233', endedMinutesAgo: 5 });
+    await service.sweep(NOW);
+
+    const rows = await openRequests();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].source).toBe('telegram');
+    expect(rows[0].missedCalls).toBe(1);
+    expect(deliver).not.toHaveBeenCalled();
+  });
+
+  it('buyurtma ochilganda RAQAM bo‘yicha yopiladi va mijoz bog‘lanadi', async () => {
+    await call({ caller: '998901112233', endedMinutesAgo: 5 });
+    await service.sweep(NOW);
+    const customer = await ds.getRepository(Customer).save(
+      ds.getRepository(Customer).create({
+        companyId: COMPANY,
+        fullName: 'Yangi',
+        phoneNumber: '+998 90 111 22 33',
+      }),
+    );
+    const order = await ds.getRepository(Order).save(
+      ds.getRepository(Order).create({
+        companyId: COMPANY,
+        orderNumber: 1,
+        customerId: customer.id,
+      }),
+    );
+    order.customer = Object.assign(customer, { telegramChatId: '777' });
+    deliver.mockReset();
+    await requests.convertForOrder(order);
+    // Faqat qo'ng'iroq qilgan odamga «so'rovingiz bo'yicha» xabari ketmaydi.
+    expect(deliver).not.toHaveBeenCalled();
+
+    const r = await ds
+      .getRepository(CustomerOrderRequest)
+      .findOneByOrFail({ companyId: COMPANY });
+    expect(r.status).toBe('converted');
+    expect(r.orderId).toBe(order.id);
+    expect(r.customerId).toBe(customer.id);
+  });
+});

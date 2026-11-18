@@ -1794,7 +1794,7 @@ export class AssistantDataToolsService {
       return `- ${name} · ${when}`;
     });
     return [
-      `Botdan so‘rovlar: ochiq ${counts.open} (hozir qilinadigan ${counts.due}), yopilgan ${counts.closed}.`,
+      `Murojaatlar: ochiq ${counts.open} (hozir qilinadigan ${counts.due}), yopilgan ${counts.closed}.`,
       ...(rows.length ? rows : ['- Ochiq so‘rov yo‘q.']),
     ].join('\n');
   }

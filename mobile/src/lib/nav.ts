@@ -81,7 +81,7 @@ const PRIMARY_PATHS: Record<UserRole, string[]> = {
 };
 
 /**
- * Mobilda ekrani BOR bayroqli bandlar. Davomat va «Botdan so'rovlar» bu
+ * Mobilda ekrani BOR bayroqli bandlar. Davomat va «Murojaatlar» bu
  * yerda yo'q — ularning mobil ekrani hali qilinmagan, band ochilmaydigan
  * sahifaga olib borardi.
  */

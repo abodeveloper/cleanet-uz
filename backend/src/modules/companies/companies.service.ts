@@ -581,7 +581,8 @@ export class CompaniesService {
       serviceArea: serviceAreaView(company),
       // «Davomat» menyu bandi va ertalabki eslatma shu bayroqqa qaraydi.
       attendanceEnabled: company.attendanceEnabled,
-      // «Botdan so'rovlar» menyu bandi — mijoz botidan buyurtma qabul qilinsa.
+      // «Murojaatlar» menyu bandi — mijoz botidan buyurtma qabul qilinsa
+      // (yoki telefoniya yoqilgan bo'lsa — `telephonyEnabled`, frontendda).
       botOrderingEnabled: sanitizeCustomerBotSettings(company.customerBotSettings)
         .ordering,
       // «AI suhbatlar» menyu bandi — mijoz botida AI yoqilgan (super admin

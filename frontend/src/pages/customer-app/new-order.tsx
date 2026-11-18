@@ -36,7 +36,7 @@ type Point = { lat: number; lng: number };
 
 /**
  * Buyurtma berish — botdagi savol-javobning BITTA ekrandagi shakli. Server
- * botdagi bilan AYNAN bir yo'ldan yozadi («Botdan so'rovlar»), xizmat nomi
+ * botdagi bilan AYNAN bir yo'ldan yozadi («Murojaatlar»), xizmat nomi
  * va narxini o'zi oladi — bu yerdan faqat tanlov ketadi.
  *
  * Hamma qadam ixtiyoriy (botdagidek): operator baribir qo'ng'iroq qilib

@@ -363,7 +363,7 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
     name: 'order_requests_queue',
     description:
       'Telegram botdan kelgan buyurtma so‘rovlari: ochiq/hozir qilinadigan soni va navbat. ' +
-      '«Botdan so‘rovlar», «javobsiz so‘rov», «telegram buyurtma» savollariga.',
+      '«Murojaatlar», «javobsiz so‘rov», «telegram buyurtma» savollariga.',
     allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
   },
   {

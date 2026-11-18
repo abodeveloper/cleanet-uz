@@ -147,7 +147,7 @@ export function CreateOrderPage() {
       followUpId: urlFollowUpId,
       customerId: searchParams.get("customerId") ?? "",
       lookupPhone: searchParams.get("phone") ?? "",
-      // «Botdan so'rovlar» → «Kelishildi»: mijoz tanlagan yuvish turi
+      // «Murojaatlar» → «Kelishildi»: mijoz tanlagan yuvish turi
       // qayta kiritilmasin. So'rovning qolgani IZOHGA yozilmaydi — u
       // tepada ma'lumotnoma bo'lib turadi (`OrderRequestReference`).
       ...(searchParams.get("fulfillmentMode") === "on_site" ||

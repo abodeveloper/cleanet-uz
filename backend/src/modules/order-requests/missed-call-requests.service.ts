@@ -1,0 +1,340 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
+import { DataSource, type EntityManager } from 'typeorm';
+import { NotificationCategory, UserRole } from '../../common/enums';
+import { Customer } from '../../entities/customer.entity';
+import { CustomerOrderRequest } from '../../entities/customer-order-request.entity';
+import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import type { RoutedNotification } from '../notifications/notification.types';
+import { normalizeUzPhone } from '../telegram-bot/telegram.types';
+import { phoneMatchKey } from '../telephony/phone-match.util';
+import {
+  MISSED_CALL_BATCH,
+  MISSED_CALL_SETTLE_MINUTES,
+  MISSED_CALL_WINDOW_MINUTES,
+} from './missed-call-rules';
+
+type MissedCallRow = {
+  id: string;
+  company_id: string;
+  caller_number: string;
+  customer_id: string | null;
+  ended_at: Date;
+};
+
+type Created = {
+  companyId: string;
+  requestId: string;
+  customerId: string | null;
+  customerName: string | null;
+  phone: string;
+};
+
+/**
+ * Javobsiz kiruvchi qo'ng'iroq → so'rovlar navbati.
+ *
+ * Ilgari Zadarma javobsiz qo'ng'iroqni `missed` deb yozardi-yu, undan hech
+ * qanday ish chiqmasdi — qayta qo'ng'iroq faqat operatorning xotirasiga
+ * bog'liq edi. Endi har daqiqada:
+ * - `MISSED_CALL_SETTLE_MINUTES` dan eski (odam darrov qayta qo'ng'iroq qilib
+ *   ulangan bo'lsa ish ochilmasin) va `MISSED_CALL_WINDOW_MINUTES` dan yangi
+ *   (tarixdan tiklangan eski qo'ng'iroq bugun ish bo'lib chiqmasin)
+ *   javobsiz kiruvchi qo'ng'iroqlar olinadi;
+ * - keyin shu raqam bilan JAVOB berilgan qo'ng'iroq bo'lsa (u qayta
+ *   qo'ng'iroq qildi yoki operator o'zi qo'ng'iroq qildi) — ish yo'q;
+ * - xodim va korxonaning o'z raqamlari o'tkaziladi;
+ * - raqamda ochiq so'rov bo'lsa (botdan ham) — o'shanga qo'shiladi
+ *   (`missed_calls` + 1), yangi xabar yo'q; aks holda yangi so'rov
+ *   (`source = 'missed_call'`) va operatorlarga xabar.
+ *
+ * Notanish raqam MIJOZ QILIB YOZILMAYDI — odam faqat «Kelishildi» da
+ * (buyurtma ochilganda) mijoz bo'ladi, aks holda mijozlar bazasi xato
+ * raqam va spam bilan to'lardi. Qo'ng'iroq `order_request_id` bilan
+ * ATOMAR egallanadi — qayta urinishda ikki marta sanalmaydi.
+ */
+@Injectable()
+export class MissedCallRequestsService {
+  private readonly logger = new Logger(MissedCallRequestsService.name);
+  private running = false;
+
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly notifications: NotificationsService,
+    private readonly recipients: NotificationRecipientsService,
+  ) {}
+
+  @Cron(CronExpression.EVERY_MINUTE)
+  async tick(): Promise<void> {
+    if (process.env.NODE_ENV === 'test' || this.running) return;
+    this.running = true;
+    try {
+      await this.sweep();
+    } catch (err) {
+      this.logger.warn(`Javobsiz qo'ng'iroqlar: ${String(err)}`);
+    } finally {
+      this.running = false;
+    }
+  }
+
+  /** Bir yurish. Test va qo'lda chaqirish uchun ochiq. */
+  async sweep(now = new Date()): Promise<number> {
+    const calls = await this.dueCalls(now);
+    if (!calls.length) return 0;
+    const ignored = await this.ignoredNumbers([
+      ...new Set(calls.map((c) => c.company_id)),
+    ]);
+    let handled = 0;
+    for (const call of calls) {
+      const key = phoneMatchKey(call.caller_number);
+      if (!key) continue;
+      if (ignored.get(call.company_id)?.has(key)) continue;
+      try {
+        const created = await this.attach(call, key);
+        handled += 1;
+        if (created) await this.notify(created);
+      } catch (err) {
+        // Bitta qo'ng'iroq yiqilsa qolganlari to'xtamaydi; u bog'lanmagan
+        // qoladi va keyingi daqiqada qayta uriniladi.
+        this.logger.warn(
+          `Javobsiz qo'ng'iroq ${call.id} so'rovga yozilmadi: ${String(err)}`,
+        );
+      }
+    }
+    return handled;
+  }
+
+  private async dueCalls(now: Date): Promise<MissedCallRow[]> {
+    const settleBefore = new Date(
+      now.getTime() - MISSED_CALL_SETTLE_MINUTES * 60_000,
+    );
+    const windowFrom = new Date(
+      now.getTime() - MISSED_CALL_WINDOW_MINUTES * 60_000,
+    );
+    return this.dataSource.query(
+      `SELECT c.id, c.company_id, c.caller_number, c.customer_id, c.ended_at
+         FROM telephony_calls c
+         JOIN companies co ON co.id = c.company_id
+        WHERE co.telephony_enabled = true
+          AND co.is_active = true
+          AND c.direction = 'incoming'
+          AND c.status = 'missed'
+          AND c.order_request_id IS NULL
+          AND c.ended_at BETWEEN $1 AND $2
+          AND length(regexp_replace(COALESCE(c.caller_number, ''), '\\D', '', 'g')) >= 9
+          AND NOT EXISTS (
+            SELECT 1 FROM telephony_calls l
+             WHERE l.company_id = c.company_id
+               AND l.status = 'answered'
+               AND l.started_at > c.started_at
+               AND RIGHT(regexp_replace(
+                     CASE WHEN l.direction = 'outgoing' THEN l.callee_number
+                          ELSE l.caller_number END, '\\D', '', 'g'), 9)
+                 = RIGHT(regexp_replace(c.caller_number, '\\D', '', 'g'), 9)
+          )
+        ORDER BY c.ended_at ASC
+        LIMIT ${MISSED_CALL_BATCH}`,
+      [windowFrom, settleBefore],
+    );
+  }
+
+  /**
+   * Xodimlar va korxonaning o'z raqamlari — ulardan javobsiz qo'ng'iroq
+   * mijoz murojaati emas (haydovchi sexga qo'ng'iroq qildi).
+   */
+  private async ignoredNumbers(
+    companyIds: string[],
+  ): Promise<Map<string, Set<string>>> {
+    const rows: { company_id: string; phone: string | null }[] =
+      await this.dataSource.query(
+        `SELECT company_id, phone FROM users WHERE company_id = ANY($1)
+         UNION ALL
+         SELECT id, phone FROM companies WHERE id = ANY($1)
+         UNION ALL
+         SELECT id, customer_phone FROM companies WHERE id = ANY($1)`,
+        [companyIds],
+      );
+    const map = new Map<string, Set<string>>();
+    for (const r of rows) {
+      const key = phoneMatchKey(r.phone);
+      if (!key) continue;
+      const set = map.get(r.company_id) ?? new Set<string>();
+      set.add(key);
+      map.set(r.company_id, set);
+    }
+    return map;
+  }
+
+  /** Qo'ng'iroqni so'rovga yozadi; YANGI so'rov ochilgan bo'lsa — ma'lumoti. */
+  private attach(call: MissedCallRow, key: string): Promise<Created | null> {
+    return this.dataSource.transaction(async (manager) => {
+      // Botdagi `submit` bilan BIR qulf: bir raqamdan bir vaqtda ikki
+      // so'rov ochilmasin.
+      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+        `bot-request:${call.company_id}:${key}`,
+      ]);
+      const still: { id: string }[] = await manager.query(
+        `SELECT id FROM telephony_calls
+          WHERE id = $1 AND order_request_id IS NULL FOR UPDATE`,
+        [call.id],
+      );
+      if (!still.length) return null;
+
+      const customer = await this.findCustomer(
+        manager,
+        call.company_id,
+        call.customer_id,
+        key,
+      );
+      const open = await this.findOpenRequest(
+        manager,
+        call.company_id,
+        customer?.id ?? null,
+        key,
+      );
+
+      let requestId: string;
+      let created: Created | null = null;
+      if (open) {
+        requestId = open.id;
+        await manager.query(
+          `UPDATE customer_order_requests
+              SET missed_calls = missed_calls + 1,
+                  last_missed_call_at = GREATEST(COALESCE(last_missed_call_at, $2), $2),
+                  updated_at = now()
+            WHERE id = $1`,
+          [open.id, call.ended_at],
+        );
+      } else {
+        const phone =
+          customer?.phoneNumber ??
+          normalizeUzPhone(call.caller_number) ??
+          call.caller_number;
+        const row = await manager.save(
+          manager.create(CustomerOrderRequest, {
+            companyId: call.company_id,
+            customerId: customer?.id ?? null,
+            customerName: customer?.fullName ?? null,
+            customerPhone: phone,
+            chatId: null,
+            source: 'missed_call',
+            status: 'pending',
+            newCustomer: false,
+            services: [],
+            preferredWhen: 'agree',
+            missedCalls: 1,
+            lastMissedCallAt: call.ended_at,
+            // Kutish qo'ng'iroq PAYTIDAN sanaladi, tizim ko'rgan paytdan emas.
+            createdAt: call.ended_at,
+          }),
+        );
+        requestId = row.id;
+        created = {
+          companyId: call.company_id,
+          requestId: row.id,
+          customerId: customer?.id ?? null,
+          customerName: customer?.fullName ?? null,
+          phone,
+        };
+      }
+      await manager.query(
+        `UPDATE telephony_calls SET order_request_id = $2
+          WHERE id = $1 AND order_request_id IS NULL`,
+        [call.id, requestId],
+      );
+      return created;
+    });
+  }
+
+  private async findCustomer(
+    manager: EntityManager,
+    companyId: string,
+    customerId: string | null,
+    key: string,
+  ): Promise<Pick<Customer, 'id' | 'fullName' | 'phoneNumber'> | null> {
+    // Qo'ng'iroq paytida topilmagan mijoz keyin yaratilgan bo'lishi mumkin —
+    // raqam bo'yicha qayta izlanadi.
+    const rows: { id: string; full_name: string; phone_number: string }[] =
+      await manager.query(
+        `SELECT id, full_name, phone_number FROM customers
+          WHERE company_id = $1
+            AND (id = $2
+              OR RIGHT(regexp_replace(phone_number, '\\D', '', 'g'), 9) = $3
+              OR (phone_number2 IS NOT NULL
+                  AND RIGHT(regexp_replace(phone_number2, '\\D', '', 'g'), 9) = $3))
+          ORDER BY (id = $2) DESC NULLS LAST
+          LIMIT 1`,
+        [companyId, customerId, key],
+      );
+    const r = rows[0];
+    return r
+      ? { id: r.id, fullName: r.full_name, phoneNumber: r.phone_number }
+      : null;
+  }
+
+  /** Raqamning ochiq so'rovi — har qanday manbadan (botdagi so'rov ham). */
+  private async findOpenRequest(
+    manager: EntityManager,
+    companyId: string,
+    customerId: string | null,
+    key: string,
+  ): Promise<{ id: string } | null> {
+    const rows: { id: string }[] = await manager.query(
+      `SELECT id FROM customer_order_requests
+        WHERE company_id = $1 AND status = 'pending'
+          AND (customer_id = $2
+            OR RIGHT(regexp_replace(COALESCE(customer_phone, ''), '\\D', '', 'g'), 9) = $3)
+        ORDER BY created_at ASC
+        LIMIT 1`,
+      [companyId, customerId, key],
+    );
+    return rows[0] ?? null;
+  }
+
+  private async notify(c: Created): Promise<void> {
+    const operators = await this.recipients.byRole(
+      c.companyId,
+      UserRole.OPERATOR,
+    );
+    const supervisors = await this.recipients.byRoles(c.companyId, [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+    ]);
+    // Operator yo'q korxonada qayta qo'ng'iroqni rahbar o'zi qiladi.
+    const doers = operators.length ? operators : supervisors;
+    const watchers = operators.length
+      ? supervisors.filter((id) => !operators.includes(id))
+      : [];
+    const base = {
+      category: NotificationCategory.TASK,
+      type: 'missed_call_request',
+      title: "Javobsiz qo'ng'iroq — qayta qo'ng'iroq qiling",
+      body: [
+        c.customerName ? `Mijoz: ${c.customerName}` : null,
+        `Tel: ${c.phone}`,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      data: {
+        requestId: c.requestId,
+        url: '/order-requests',
+        msg: c.customerId ? 'missed_call_request' : 'missed_call_request_new',
+        phone: c.phone,
+        ...(c.customerId ? { customerId: c.customerId } : {}),
+        ...(c.customerName ? { customerName: c.customerName } : {}),
+      },
+    } satisfies Omit<RoutedNotification, 'recipientId'>;
+    const inApp: RoutedNotification[] = [
+      ...doers.map((recipientId) => ({ recipientId, ...base })),
+      ...watchers.map((recipientId) => ({ recipientId, ...base, watch: true })),
+    ];
+    if (inApp.length) {
+      try {
+        await this.notifications.deliver(c.companyId, inApp, [], null);
+      } catch (err) {
+        // So'rov allaqachon yozilgan — xabar yiqilsa ham u navbatda turadi.
+        this.logger.warn(`Javobsiz qo'ng'iroq xabari ketmadi: ${String(err)}`);
+      }
+    }
+  }
+}

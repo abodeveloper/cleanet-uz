@@ -88,6 +88,8 @@ export const WATCH_LEVEL_BY_TYPE: Readonly<Record<string, WatchLevel>> = {
   order_created: 'routine',
   // Botdan buyurtma so'rovi — qo'ng'iroqni operator qiladi, rahbar kuzatadi.
   bot_order_request: 'routine',
+  // Javobsiz qo'ng'iroqdan so'rov — qayta qo'ng'iroqni operator qiladi.
+  missed_call_request: 'routine',
   order_claimed: 'routine',
   pickup_driver_assigned: 'routine',
   on_site_washer_assigned: 'routine',

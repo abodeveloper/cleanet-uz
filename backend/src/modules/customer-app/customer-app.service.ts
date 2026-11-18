@@ -401,7 +401,7 @@ export class CustomerAppService {
 
   /**
    * Buyurtma so'rovi — botdagi bilan AYNAN bir yo'l
-   * (`CustomerBotRequestService.submit`): «Botdan so'rovlar» ga tushadi,
+   * (`CustomerBotRequestService.submit`): «Murojaatlar» ga tushadi,
    * operatorga xabar ketadi, soxta so'rov to'sig'i va «bitta ochiq
    * so'rov» qoidasi o'sha yerda.
    */

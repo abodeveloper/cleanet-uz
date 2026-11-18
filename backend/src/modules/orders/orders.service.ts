@@ -426,6 +426,8 @@ export class OrdersService {
         companyId,
         orderNumber,
         customerId: dto.customerId,
+        // Manba shu paytda muzlatiladi — mijoz kartasida keyin o'zgarishi mumkin.
+        customerSource: customer.source ?? null,
         operatorId: user.userId,
         driverId,
         deliveryDriverId,

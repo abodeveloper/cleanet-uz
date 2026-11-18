@@ -3083,12 +3083,16 @@ export class OrderQueryService {
       CustomerOrderRequest,
       {
         where: { orderId: order.id, companyId: order.companyId },
-        select: ['id', 'createdAt'],
+        select: ['id', 'createdAt', 'source'],
       },
     );
     return Object.assign(order, {
       fromOrderRequest: fromRequest
-        ? { id: fromRequest.id, createdAt: fromRequest.createdAt }
+        ? {
+            id: fromRequest.id,
+            createdAt: fromRequest.createdAt,
+            source: fromRequest.source,
+          }
         : null,
       pendingOnlineAdvance: this.mapPendingOnlineAdvance(
         payments,

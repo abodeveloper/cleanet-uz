@@ -94,7 +94,7 @@ export const STAFF_CASH_QUESTION =
 export const OPS_COUNTS_QUESTION =
   /sexda|yuvish navbat|qadoqlash navbat|qayer tiqil|tiqilgan|ish doska|workshop/i;
 
-/** Botdan so‘rovlar. */
+/** Murojaatlar. */
 export const ORDER_REQUESTS_QUESTION =
   /botdan|telegram.*(so.?rov|buyurtma)|javobsiz so.?rov|order.?request/i;
 

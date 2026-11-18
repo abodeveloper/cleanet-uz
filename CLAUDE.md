@@ -108,7 +108,7 @@ brend bilan bir xil. Docker compose loyiha nomi ham `cleanet` (volume:
   Ilgari hammasi ~4 500 px bitta ustunda, token kartasi ikki nusxada edi.
   Yangi kartani o'z bo'limiga qo'y.
 - **«AI suhbatlar» — alohida sahifa** (`/bot-conversations`,
-  `BotConversationsPage`, menyuda «Botdan so'rovlar» ostida, `NavFlags.botConversations`
+  `BotConversationsPage`, menyuda «Murojaatlar» ostida, `NavFlags.botConversations`
   — branding `botAiChatEnabled`; rahbar, menejer, operator). Mijoz (chat)
   bo'yicha: chapda ro'yxat (oxirgi xabar, AI javob bermagani soni, «AI javob
   bermagan» filtri, qidiruv), o'ngda suhbat Telegram'dagidek; javob
@@ -4972,7 +4972,7 @@ o'zgarganda: `botChanged` (token yoki username), profil esa
 `customerBotProfile` oldin/keyin solishtiriladi.
 
 **Buyurtma so'rovi — ALOHIDA jadval va sahifa** (`customer_order_requests`,
-«Botdan so'rovlar», `/order-requests`, modul `modules/order-requests`).
+«Murojaatlar» (2026-11-18 gacha «Botdan so'rovlar»), `/order-requests`, modul `modules/order-requests`).
 Avval so'rov qo'ng'iroqlar navbatiga (`customer_follow_ups`) yozilardi:
 operatorning o'zi rejalashtirgan qayta qo'ng'iroqlar bilan aralashib,
 xizmat/manzil/vaqt bitta o'zbekcha izoh qatoriga tiqilgan va yorliq xom
@@ -5037,11 +5037,44 @@ kalit bo'lib chiqqan edi — foydalanuvchi rad etgan. Migratsiya
   hech kim gaplashmayotgan mijoz 10 daqiqa «band» ko'rinardi;
 - konversiyada mijozga botda «#N buyurtma ochildi» xabari;
 - menyu bandi faqat `NavFlags.orderRequests === true` (branding
-  `botOrderingEnabled`) — mobil bayroq uzatmaydi, ekrani hali yo'q;
+  `botOrderingEnabled` YOKI `telephonyEnabled` — `useOrderRequestsEnabled`)
+  — mobil bayroq uzatmaydi, ekrani hali yo'q;
 - xabar `bot_order_request` — operatorlar bajaruvchi, rahbar/menejer
   kuzatuvchi; operator yo'q bo'lsa rahbar bajaruvchi.
 Mijoz o'z so'rovini botdagi «Buyurtmalarim» tepasida ko'radi va bekor
 qiladi (`req_x:` callback).
+
+**Javobsiz qo'ng'iroq → murojaat** (2026-11-18, lead/marketing rejasining
+birinchi tez ishi; `LEAD_MARKETING_CONTEXT.md`). Ilgari Zadarma javobsiz
+qo'ng'irog'i `missed` bo'lib yozilardi-yu, undan ish chiqmasdi. Endi
+`MissedCallRequestsService` (har daqiqa, qoidalar `missed-call-rules.ts`):
+- olinadi: kiruvchi `missed`, tugaganiga 3 daqiqadan ko'p va 2 soatdan kam
+  (tarixdan tiklangan eski qo'ng'iroq bugun ish bo'lmasin); keyin shu raqam
+  bilan JAVOB berilgan qo'ng'iroq bo'lsa (u qayta qildi yoki operator
+  qildi) — o'tkaziladi; xodim va korxonaning o'z raqamlari ham;
+- `source = 'missed_call'` so'rov; raqamda ochiq so'rov bo'lsa (botdagi
+  ham) yangisi OCHILMAYDI — `missed_calls` + 1, xabar yo'q. Qulf botdagi
+  `submit` bilan BIR (`bot-request:<korxona>:<raqam>`);
+- qo'ng'iroq `telephony_calls.order_request_id` bilan ATOMAR egallanadi;
+  telefoniya moduli order-requests'ni bilmaydi (navbat jadvalni o'qiydi);
+- **notanish raqam MIJOZ QILIB YOZILMAYDI** (rahbar qarori: odam faqat
+  «Kelishildi» da mijoz bo'ladi). `convertForOrder` shuning uchun RAQAM
+  bo'yicha ham izlaydi, mijozni bog'laydi va mijozning HAMMA ochiq
+  so'rovini o'sha buyurtmaga yopadi;
+- tizim ochgan so'rov mijozga ko'rinmaydi va botdan buyurtmani to'smaydi
+  (`CUSTOMER_SUBMITTED_SOURCES` — `pendingRequest`, `submit`,
+  `cancelByCustomer`);
+- yangi natija `not_order` — «Buyurtma emas» (gaplashildi, lekin buyurtma
+  so'ralmadi); busiz operator «voz kechdi»/«soxta» ni bosib voronkani
+  buzardi. Mijozga xabar yo'q;
+- xabar `missed_call_request` (`_new` — notanish raqam), mavzu `followup`.
+Guard: `order-requests/missed-call-requests.int.spec.ts`.
+
+**Buyurtmada mijoz manbasi** — `orders.customer_source`: ochilgan PAYTDAGI
+`customers.source` nusxasi (mijoz kartasida manba keyin tahrirlanadi).
+Yangi buyurtma yaratuvchi yo'l yozsang uni ham to'ldir (split — ota
+buyurtmadan). Eski buyurtmalar migratsiyada mijozning hozirgi manbasi bilan.
+Hisobotda hali ishlatilmaydi — 1-bosqich (kanal lug'ati) uchun tarix.
 
 **Bot JAVOBLARI — emojisiz sarlavha** (2026-11-14, foydalanuvchi «bachkana»
 degan): menyu bo'limlari, oqim qadamlari, xatolar `head()` bilan — faqat
@@ -5241,7 +5274,7 @@ Narxlar, Aloqa; ichki ekranlar — buyurtma tafsiloti va yangi buyurtma
   chatga hali ULANGANI tekshiriladi (botdan uzilsa eski token o'ladi).
   Raqami ulanmagan odamga token yo'q — «Raqamni ulashish» ga yuboriladi.
 - **YOZISH faqat bot QOIDALARI orqali — ikkinchi qoida yozilmaydi:**
-  so'rov — `CustomerBotRequestService.submit` («Botdan so'rovlar»,
+  so'rov — `CustomerBotRequestService.submit` («Murojaatlar»,
   soxta so'rov to'sig'i, bitta ochiq so'rov); to'lov —
   `TelegramCustomerFlowService.resolvePayLink` (botdagi `pay:`/`cpay:`
   bilan BITTA qaror: xodim kelishgan qismli havola o'zgarmaydi,
@@ -6500,7 +6533,7 @@ web/mobil oynasi `frontend/src/modules/customers/service-area.ts`. Saqlash:
   natijasi boshqa shahardagi korxonaga chiqmasin. Korxona hududi xotirada
   1 daqiqa turadi: radius o'zgarsa qidiruvga shuncha kechikib yetadi.
 - **Mijoz kanali (bot, Kabinet) — korxona tanlaydi** (`outside`):
-  `flag` (STANDART) — so'rov qabul qilinadi, «Botdan so'rovlar» kartasida
+  `flag` (STANDART) — so'rov qabul qilinadi, «Murojaatlar» kartasida
   manzil ostida «Xizmat hududidan tashqarida · sexdan 48 km»
   (`outsideAreaKm`); `reject` — `CustomerBotRequestService.submit`
   `outside_area` qaytaradi: botda `orderOutsideArea` (telefon bilan),

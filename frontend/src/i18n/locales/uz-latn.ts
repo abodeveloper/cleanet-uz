@@ -1062,8 +1062,8 @@ export const uzLatn = {
     },
   },
   orderRequests: {
-    title: 'Botdan so\'rovlar',
-    subtitle: 'Mijozlar Telegram botdan yuborgan so\'rovlar. Qo\'ng\'iroq qiling va natijani yozing — mijozga botda javob boradi.',
+    title: 'Murojaatlar',
+    subtitle: 'Botdan kelgan buyurtma so\'rovlari va korxona raqamiga javobsiz qolgan qo\'ng\'iroqlar. Qo\'ng\'iroq qiling va natijani yozing.',
     views: {
       open: 'Ochiq',
       closed: 'Ko\'rib chiqilgan',
@@ -1071,7 +1071,7 @@ export const uzLatn = {
     empty: {
       open: {
         title: 'Ochiq so\'rov yo\'q',
-        description: 'Mijoz botda «Buyurtma berish» ni bosganda so\'rov shu yerda chiqadi.',
+        description: 'Mijoz botda «Buyurtma berish» ni bossa yoki qo\'ng\'irog\'iga javob berilmasa, murojaat shu yerda chiqadi.',
       },
       closed: {
         title: 'Hali ko\'rib chiqilgan so\'rov yo\'q',
@@ -1109,6 +1109,27 @@ export const uzLatn = {
     },
     outsideArea: 'Xizmat hududidan tashqarida · sexdan {{km}} km',
     openMap: 'Xaritada ochish',
+    call: {
+      source: 'Javobsiz qo\'ng\'iroq',
+      unknownName: 'Notanish raqam',
+      notInBase: 'Bazada yo\'q',
+      once: '{{time}} da qo\'ng\'iroq qildi, javob berilmadi',
+      many: '{{count}} marta qo\'ng\'iroq qildi, javob berilmadi · oxirgisi {{time}}',
+      alsoCalled: 'Shuningdek {{count}} marta qo\'ng\'iroq qildi, javob berilmadi · oxirgisi {{time}}',
+      noAnswerHint: '{{count}}/{{max}} urinish.',
+      noAnswerHintLast: 'Oxirgi ({{count}}/{{max}}) urinish — murojaat «Bog\'lanib bo\'lmadi» bo\'lib yopiladi.',
+      declinedHint: 'Murojaat yopiladi.',
+      fakeWarning: 'Murojaat yopiladi. Mijozga hech narsa yozilmaydi.',
+      referenceTitle: 'Javobsiz qo\'ng\'iroq · {{date}}',
+      fromRequest: 'Javobsiz qo\'ng\'iroqdan ochilgan',
+    },
+    notOrder: {
+      title: 'Buyurtma emas',
+      hint: 'Gaplashdingiz, lekin buyurtma so\'ralmadi — masalan, mavjud buyurtmasi haqida so\'radi. Murojaat yopiladi, mijozga hech narsa yozilmaydi.',
+      notePlaceholder: 'Nima haqida gaplashildi (ixtiyoriy)',
+      closed: 'Gaplashildi — buyurtma emas',
+      toast: 'Murojaat yopildi',
+    },
     state: {
       calling: '{{name}} hozir qo\'ng\'iroq qilyapti',
       attempts: '{{count}}/{{max}} urinish',
@@ -1742,7 +1763,7 @@ export const uzLatn = {
     myReports: 'Mening hisobotim',
     itemWorkflow: 'Buyumni qayta ishlash',
     newOrder: 'Yangi buyurtma',
-    orderRequests: 'Botdan so\'rovlar',
+    orderRequests: 'Murojaatlar',
     botConversations: "AI suhbatlar",
     orderDetail: 'Buyurtma tafsiloti',
     customers: 'Mijozlar',
@@ -11836,7 +11857,7 @@ export const uzLatn = {
           title: 'Botdagi imkoniyatlar',
           description: 'Mijoz botda nima qila olishi.',
           ordering: 'Botdan buyurtma qabul qilish',
-          orderingHint: 'Mijoz «Buyurtma berish» orqali so\'rov yuboradi — u «Botdan so\'rovlar» bo\'limiga tushadi, operator qo\'ng\'iroq qilib buyurtma ochadi.',
+          orderingHint: 'Mijoz «Buyurtma berish» orqali so\'rov yuboradi — u «Murojaatlar» bo\'limiga tushadi, operator qo\'ng\'iroq qilib buyurtma ochadi.',
           rating: 'Buyurtma yopilgach baho so\'rash',
           ratingHint: 'Mijoz 1–5 yulduz qo\'yadi. 3 va undan past bahoda izoh so\'raladi va rahbarga xabar ketadi.',
           hours: 'Mijozlar uchun ish vaqti',
@@ -12949,9 +12970,14 @@ export const uzLatn = {
         when: 'Mijoz botda «Buyurtma berish» so\'rovini yuborganda',
       },
       order_request_callback: {
-        text: 'Botdan so\'rov: belgilangan qayta qo\'ng\'iroq vaqti keldi',
+        text: 'Murojaat: belgilangan qayta qo\'ng\'iroq vaqti keldi',
         who: 'Qayta qo\'ng\'iroqni belgilagan operator',
-        when: '«Botdan so\'rovlar» da belgilangan vaqt kelganda',
+        when: '«Murojaatlar» da belgilangan vaqt kelganda',
+      },
+      missed_call_request: {
+        text: 'Korxona raqamiga qo\'ng\'iroq javobsiz qoldi — qayta qo\'ng\'iroq qiling',
+        who: 'Operatorlar (operator bo\'lmasa — rahbar va menejer)',
+        when: 'Kiruvchi qo\'ng\'iroqqa javob berilmagan va 3 daqiqa ichida shu raqam bilan gaplashilmaganda',
       },
       customer_rating_low: {
         text: 'Mijoz botda past baho qo\'ydi (1–3)',
@@ -13524,7 +13550,9 @@ export const uzLatn = {
     quality_complaint: { title: 'Sifat bo\'yicha shikoyat — {{name}}', body: 'Mijoz xizmat sifatidan norozi.' },
     bot_order_request: { title: 'Botdan buyurtma so\'rovi', body: 'Mijoz: {{customer}} · Tel: {{phone}} · Xizmatlar: {{services}} · Qulay vaqt: {{botWhen}} · Qo\'ng\'iroq qilib buyurtma oching' },
     bot_order_request_new: { title: 'Botdan yangi mijoz buyurtma so\'radi', body: 'Mijoz: {{customer}} · Tel: {{phone}} · Xizmatlar: {{services}} · Qulay vaqt: {{botWhen}} · Qo\'ng\'iroq qilib buyurtma oching' },
-    order_request_callback: { title: 'Botdan so\'rov: qayta qo\'ng\'iroq vaqti keldi', body: 'Mijoz: {{customer}} · Tel: {{phone}}' },
+    order_request_callback: { title: 'Murojaat: qayta qo\'ng\'iroq vaqti keldi', body: 'Mijoz: {{customer}} · Tel: {{phone}}' },
+    missed_call_request: { title: 'Javobsiz qo\'ng\'iroq — qayta qo\'ng\'iroq qiling', body: 'Mijoz: {{customer}} · Tel: {{phone}}' },
+    missed_call_request_new: { title: 'Notanish raqamdan javobsiz qo\'ng\'iroq', body: 'Tel: {{phone}} · Qayta qo\'ng\'iroq qiling' },
     customer_rating_low: { title: 'Mijoz past baho qo\'ydi — № {{n}}', body: 'Baho: {{rating}}/5 · Mijoz: {{customer}} · Tel: {{phone}} · Izoh: {{comment}}' },
     express_waiting: { title: 'Tezkor buyurtma hali olinmadi — № {{n}}', body: '{{remaining}}dan beri kutmoqda · Mijoz: {{customer}} · O\'zingizga oling.' },
     express_stuck_wash: { title: '⚡ Tezkor yuvish kutmoqda — № {{n}}', body: 'Kimda: {{holder}} · Birinchi navbatda tugating.' },

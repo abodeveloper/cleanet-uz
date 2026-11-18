@@ -25,9 +25,11 @@ export class OrderRequestsQueryDto extends PaginationQueryDto {
  * olib boradi va so'rov buyurtma saqlanganda o'zi yopiladi.
  */
 export class OrderRequestOutcomeDto {
-  @ApiProperty({ enum: ['no_answer', 'callback', 'declined', 'fake'] })
-  @IsIn(['no_answer', 'callback', 'declined', 'fake'])
-  result: 'no_answer' | 'callback' | 'declined' | 'fake';
+  @ApiProperty({
+    enum: ['no_answer', 'callback', 'declined', 'not_order', 'fake'],
+  })
+  @IsIn(['no_answer', 'callback', 'declined', 'not_order', 'fake'])
+  result: 'no_answer' | 'callback' | 'declined' | 'not_order' | 'fake';
 
   @ApiPropertyOptional({ description: "Qayta qo'ng'iroq vaqti (callback)" })
   @IsOptional()

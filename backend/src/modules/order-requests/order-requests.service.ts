@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, In, MoreThan, Repository } from 'typeorm';
+import { Between, Brackets, In, MoreThan, Repository } from 'typeorm';
 import {
   NotificationCategory,
   NotificationChannel,
@@ -22,6 +22,7 @@ import { TenantService } from '../../common/services/tenant.service';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import {
+  CUSTOMER_SUBMITTED_SOURCES,
   CustomerOrderRequest,
   ORDER_REQUEST_BLOCK_DAYS,
   ORDER_REQUEST_CALLING_MINUTES,
@@ -37,6 +38,7 @@ import { NotificationRecipientsService } from '../notifications/notification-rec
 import { NotificationsService } from '../notifications/notifications.service';
 import type { RoutedNotification } from '../notifications/notification.types';
 import { COPY } from '../telegram-bot/telegram-copy';
+import { phoneMatchKey } from '../telephony/phone-match.util';
 import { serviceAreaCheck } from '../../common/settings/service-area';
 import { loadServiceArea } from '../../common/settings/service-area.query';
 import type {
@@ -47,6 +49,7 @@ import type {
 const CLOSED: OrderRequestStatus[] = [
   'converted',
   'declined',
+  'not_order',
   'fake',
   'unreachable',
   'cancelled',
@@ -56,7 +59,7 @@ const CLOSED: OrderRequestStatus[] = [
 const CALLBACK_REMINDER_WINDOW_MS = 2 * 60 * 60_000;
 
 /**
- * «Botdan so'rovlar» — mijoz Telegram botdan yuborgan buyurtma so'rovlari.
+ * «Murojaatlar» — mijoz Telegram botdan yuborgan buyurtma so'rovlari.
  *
  * Oqim: operator «Qo'ng'iroq qilish» ni bosadi (kartada «X hozir qo'ng'iroq
  * qilyapti» chiqadi), so'ng NATIJANI yozadi:
@@ -304,6 +307,16 @@ export class OrderRequestsService {
         await this.tellCustomer(request, 'declined');
         return { ok: true, status: 'declined' };
       }
+      case 'not_order': {
+        // Gaplashildi, lekin buyurtma so'ralmagan (mavjud buyurtmasi haqida
+        // so'radi, xato raqam). Mijozga hech narsa yozilmaydi — u bilan
+        // allaqachon gaplashilgan.
+        await this.repo.update(
+          { id, status: 'pending' },
+          { ...base, status: 'not_order', rejectReason: note },
+        );
+        return { ok: true, status: 'not_order' };
+      }
       case 'fake': {
         const blockedUntil = new Date(
           now.getTime() + ORDER_REQUEST_BLOCK_DAYS * 24 * 60 * 60_000,
@@ -357,20 +370,42 @@ export class OrderRequestsService {
       select: ['id'],
     });
     if (already) return;
-    const pending = await this.repo.findOne({
-      where: {
-        companyId: order.companyId,
-        customerId: order.customerId,
-        status: 'pending',
-      },
-      order: { createdAt: 'ASC' },
-    });
-    if (!pending) return;
+    // Mijozning HAMMA ochiq so'rovi shu buyurtmaga aylanadi: bir odamdan
+    // ham javobsiz qo'ng'iroq, ham botdagi so'rov ochiq turishi mumkin —
+    // bittasi qolsa operator buyurtmasi ochilgan mijozga yana qo'ng'iroq
+    // qilardi. Javobsiz qo'ng'iroqdan ochilgan so'rovda mijoz hali bazada
+    // bo'lmasligi mumkin (odam faqat «Kelishildi» da mijoz bo'ladi) —
+    // shuning uchun RAQAM bo'yicha ham izlanadi va mijoz bog'lanadi.
+    const phoneKeys = [
+      phoneMatchKey(order.customer?.phoneNumber),
+      phoneMatchKey(order.customer?.phoneNumber2),
+    ].filter((k): k is string => !!k);
+    const qb = this.repo
+      .createQueryBuilder('r')
+      .select(['r.id', 'r.source'])
+      .where('r.companyId = :companyId', { companyId: order.companyId })
+      .andWhere("r.status = 'pending'")
+      .andWhere(
+        new Brackets((w) => {
+          w.where('r.customerId = :customerId', {
+            customerId: order.customerId,
+          });
+          if (phoneKeys.length) {
+            w.orWhere(
+              "(r.customer_id IS NULL AND RIGHT(regexp_replace(COALESCE(r.customer_phone, ''), '\\D', '', 'g'), 9) IN (:...phoneKeys))",
+              { phoneKeys },
+            );
+          }
+        }),
+      );
+    const pending = await qb.getMany();
+    if (!pending.length) return;
     const res = await this.repo.update(
-      { id: pending.id, status: 'pending' },
+      { id: In(pending.map((r) => r.id)), status: 'pending' },
       {
         status: 'converted',
         orderId: order.id,
+        customerId: order.customerId,
         handledById: order.operatorId ?? null,
         handledAt: new Date(),
         callingById: null,
@@ -378,7 +413,15 @@ export class OrderRequestsService {
       },
     );
     if (!res.affected) return;
-    await this.notifyCustomerOrderOpened(order);
+    // «So'rovingiz bo'yicha buyurtma ochildi» — faqat mijoz O'ZI so'rov
+    // yuborgan bo'lsa. Faqat qo'ng'iroq qilgan odamga bu gap tushunarsiz.
+    if (
+      pending.some((r) =>
+        CUSTOMER_SUBMITTED_SOURCES.includes(r.source as never),
+      )
+    ) {
+      await this.notifyCustomerOrderOpened(order);
+    }
   }
 
   // ─── Qayta qo'ng'iroq eslatmasi ──────────────────────────────────────
@@ -415,7 +458,7 @@ export class OrderRequestsService {
           recipientId,
           category: NotificationCategory.TASK,
           type: 'order_request_callback',
-          title: "Botdan so'rov: qayta qo'ng'iroq vaqti keldi",
+          title: "Murojaat: qayta qo'ng'iroq vaqti keldi",
           body: [
             r.customerName ? `Mijoz: ${r.customerName}` : null,
             r.customerPhone ? `Tel: ${r.customerPhone}` : null,
@@ -625,6 +668,8 @@ export class OrderRequestsService {
       id: r.id,
       status: r.status,
       source: r.source,
+      missedCalls: r.missedCalls ?? 0,
+      lastMissedCallAt: r.lastMissedCallAt,
       createdAt: r.createdAt,
       fulfillmentMode: r.fulfillmentMode,
       services: r.services ?? [],
@@ -666,12 +711,17 @@ export class OrderRequestsService {
         : null,
       customer: {
         id: r.customer?.id ?? null,
-        fullName: r.customer?.fullName ?? r.customerName ?? '—',
+        fullName: r.customer?.fullName ?? r.customerName ?? '',
         phoneNumber: r.customer?.phoneNumber ?? r.customerPhone ?? '',
         address: r.customer?.address ?? null,
         isNew: r.newCustomer,
         /** Mijoz yozuvi o'chirilgan (soxta so'rov tozalangan). */
-        removed: !r.customer,
+        removed: !r.customer && r.source !== 'missed_call',
+        /**
+         * Notanish raqamdan javobsiz qo'ng'iroq — odam hali bazada yo'q
+         * (mijoz faqat «Kelishildi» da yaratiladi).
+         */
+        unknown: !r.customer && r.source === 'missed_call',
         ordersCount: r.customerId ? (history.get(r.customerId) ?? 0) : 0,
         debt: r.customer ? Number(r.customer.debtBalance) || 0 : 0,
       },

@@ -28,7 +28,7 @@ import { ActionPermissionGuard } from '../../common/guards/action-permission.gua
 /** Qo'ng'iroq qilib buyurtma ochadiganlar — qo'ng'iroqlar bo'limi bilan bir xil. */
 const HANDLERS = [UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN];
 
-@ApiTags("Botdan so'rovlar")
+@ApiTags('Murojaatlar')
 @ApiBearerAuth()
 @Controller('order-requests')
 @UseGuards(RolesGuard, ActionPermissionGuard)
@@ -57,7 +57,6 @@ export class OrderRequestsController {
   }
 
   @Post(':id/calling')
-
   @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
   @Roles(...HANDLERS)
   @ApiOperation({ summary: "«Hozir qo'ng'iroq qilyapman» belgisi" })
@@ -69,11 +68,11 @@ export class OrderRequestsController {
   }
 
   @Delete(':id/calling')
-
   @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
   @Roles(...HANDLERS)
   @ApiOperation({
-    summary: "Qo'ng'iroq natijasiz tugadi — «qo'ng'iroq qilyapti» belgisini olish",
+    summary:
+      "Qo'ng'iroq natijasiz tugadi — «qo'ng'iroq qilyapti» belgisini olish",
   })
   releaseCalling(
     @Param('id', ParseUUIDPipe) id: string,
@@ -83,7 +82,6 @@ export class OrderRequestsController {
   }
 
   @Post(':id/outcome')
-
   @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
   @Roles(...HANDLERS)
   @ApiOperation({ summary: "Qo'ng'iroq natijasi" })

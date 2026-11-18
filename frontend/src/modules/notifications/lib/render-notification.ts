@@ -77,6 +77,7 @@ const TYPE_TO_MSG: Record<string, string> = {
   customer_rating_low: 'customer_rating_low',
   bot_order_request: 'bot_order_request',
   order_request_callback: 'order_request_callback',
+  missed_call_request: 'missed_call_request',
   express_waiting: 'express_waiting',
   urgent_waiting: 'urgent_waiting',
   order_marked_urgent: 'order_marked_urgent',

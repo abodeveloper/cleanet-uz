@@ -1,4 +1,4 @@
-import { Bot, Plus } from 'lucide-react';
+import { Bot, PhoneMissed, Plus } from 'lucide-react';
 import { InfoCallout } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { useFormatDate, useTranslation } from '@/i18n';
@@ -12,7 +12,7 @@ type Props = {
 };
 
 /**
- * «Botdan so'rovlar» → «Kelishildi»: mijoz botda nima yozgani — operator
+ * «Murojaatlar» → «Kelishildi»: mijoz botda nima yozgani — operator
  * buyurtmani to'ldirayotganda ko'rib turadi. Bu MA'LUMOTNOMA, buyurtmaga
  * yozilmaydi. Ilgari hammasi «Izoh» ga tiqilardi va haydovchi/yuvuvchi
  * kartasida «Olib ketish: Qo'ng'iroqda kelishiladi» kabi allaqachon
@@ -25,14 +25,21 @@ export function OrderRequestReference({ request, notes, onAddToNotes }: Props) {
   const mode = request.fulfillmentMode ?? 'none';
   const comment = request.comment?.trim() ?? '';
   const added = !!comment && notes.includes(comment);
+  const fromCall = request.source === 'missed_call';
 
   return (
     <InfoCallout
       tone="primary"
-      icon={Bot}
-      title={t('orderRequests.reference.title', {
-        date: formatDateTime(request.createdAt),
-      })}
+      icon={fromCall ? PhoneMissed : Bot}
+      title={
+        fromCall
+          ? t('orderRequests.call.referenceTitle', {
+              date: formatDateTime(request.createdAt),
+            })
+          : t('orderRequests.reference.title', {
+              date: formatDateTime(request.createdAt),
+            })
+      }
     >
       <dl className="mt-1 grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
         {request.services.length ? (
@@ -43,10 +50,30 @@ export function OrderRequestReference({ request, notes, onAddToNotes }: Props) {
             </dd>
           </>
         ) : null}
-        <dt>{t(`orderRequests.whenLabel.${mode}`)}</dt>
-        <dd className="font-medium text-foreground">
-          {t(`orderRequests.when.${request.preferredWhen}`)}
-        </dd>
+        {/* Javobsiz qo'ng'iroqda mijoz vaqt tanlamagan — «Qo'ng'iroqda
+            kelishiladi» o'rniga qachon va necha marta qo'ng'iroq qilgani. */}
+        {fromCall ? (
+          <>
+            <dt>{t('orderRequests.call.source')}</dt>
+            <dd className="font-medium text-foreground">
+              {(request.missedCalls ?? 1) > 1
+                ? t('orderRequests.call.many', {
+                    count: request.missedCalls ?? 1,
+                    time: formatDateTime(request.lastMissedCallAt ?? request.createdAt),
+                  })
+                : t('orderRequests.call.once', {
+                    time: formatDateTime(request.lastMissedCallAt ?? request.createdAt),
+                  })}
+            </dd>
+          </>
+        ) : (
+          <>
+            <dt>{t(`orderRequests.whenLabel.${mode}`)}</dt>
+            <dd className="font-medium text-foreground">
+              {t(`orderRequests.when.${request.preferredWhen}`)}
+            </dd>
+          </>
+        )}
         {request.addressText ? (
           <>
             <dt>{t('orderRequests.rows.address')}</dt>

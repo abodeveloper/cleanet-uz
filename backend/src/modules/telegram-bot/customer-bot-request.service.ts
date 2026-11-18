@@ -9,7 +9,7 @@ import { workCalendarOf } from '../../common/settings/work-calendar';
 import { resolveAttendanceRules } from '../../common/settings/attendance-rules';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, MoreThan, Repository } from 'typeorm';
+import { DataSource, In, MoreThan, Repository } from 'typeorm';
 import {
   CustomerSource,
   NotificationCategory,
@@ -18,6 +18,7 @@ import {
 } from '../../common/enums';
 import { Customer } from '../../entities/customer.entity';
 import {
+  CUSTOMER_SUBMITTED_SOURCES,
   CustomerOrderRequest,
   type OrderRequestWhen,
 } from '../../entities/customer-order-request.entity';
@@ -69,7 +70,7 @@ const WHEN_UZ: Record<BotRequestWhen, string> = {
 };
 
 /**
- * Mijozning botdan yuborgan buyurtma so'rovi → «Botdan so'rovlar»
+ * Mijozning botdan yuborgan buyurtma so'rovi → «Murojaatlar»
  * (`customer_order_requests`). Qo'ng'iroqlar navbatiga YOZILMAYDI: u yerda
  * operatorning o'zi rejalashtirgan qayta qo'ng'iroqlar turadi.
  */
@@ -90,8 +91,16 @@ export class CustomerBotRequestService {
     companyId: string,
     customerId: string,
   ): Promise<CustomerOrderRequest | null> {
+    // Faqat mijozning O'ZI yuborgani: javobsiz qo'ng'iroqdan tizim ochgan
+    // so'rov mijozga «sizning so'rovingiz» bo'lib ko'rinmasin va botdan
+    // buyurtma berishni to'smasin.
     return this.requestRepo.findOne({
-      where: { companyId, customerId, status: 'pending' },
+      where: {
+        companyId,
+        customerId,
+        status: 'pending',
+        source: In(CUSTOMER_SUBMITTED_SOURCES),
+      },
       order: { createdAt: 'DESC' },
     });
   }
@@ -132,7 +141,13 @@ export class CustomerBotRequestService {
     requestId: string,
   ): Promise<boolean> {
     const res = await this.requestRepo.update(
-      { id: requestId, companyId, customerId, status: 'pending' },
+      {
+        id: requestId,
+        companyId,
+        customerId,
+        status: 'pending',
+        source: In(CUSTOMER_SUBMITTED_SOURCES),
+      },
       { status: 'cancelled', handledAt: new Date() },
     );
     return Boolean(res.affected);
@@ -185,6 +200,7 @@ export class CustomerBotRequestService {
           companyId: input.companyId,
           customerId: customer.id,
           status: 'pending',
+          source: In(CUSTOMER_SUBMITTED_SOURCES),
         },
       });
       if (pending) {

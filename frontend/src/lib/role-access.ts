@@ -753,7 +753,7 @@ export interface NavFlags {
    */
   attendance?: boolean;
   /**
-   * Mijoz botidan buyurtma qabul qilinadimi («Botdan so'rovlar» bandi).
+   * Mijoz botidan buyurtma qabul qilinadimi («Murojaatlar» bandi).
    * Berilmasa — O'CHIQ: bayroqni uzatmaydigan mijozda (mobil — ekrani
    * hali yo'q) ochilmaydigan band chiqmasin.
    */
@@ -839,7 +839,7 @@ export function canAccessOrderRequests(role: UserRole | undefined): boolean {
 }
 
 /**
- * «Botdan so'rovlar» — «Yangi buyurtma» ning yonida: bu kiruvchi BUYURTMA,
+ * «Murojaatlar» — «Yangi buyurtma» ning yonida: bu kiruvchi BUYURTMA,
  * qayta qo'ng'iroq emas. Avval so'rovlar «Rejalashtirilgan qo'ng'iroqlar»
  * ichida aralashib turardi va foydalanuvchi buni rad etgan.
  */

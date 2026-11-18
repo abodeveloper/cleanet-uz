@@ -570,6 +570,7 @@ export class SeedService implements OnModuleInit {
         companyId,
         orderNumber,
         customerId: customer.id,
+        customerSource: customer.source ?? null,
         status: OrderLifecycleStatus.COMPLETED,
         operatorId: operator?.id ?? admin.id,
         pickedUpAt: daysAgo(7),

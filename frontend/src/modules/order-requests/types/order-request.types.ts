@@ -5,7 +5,11 @@ export type OrderRequestStatus =
   | 'declined'
   | 'fake'
   | 'unreachable'
-  | 'cancelled';
+  | 'cancelled'
+  /** Gaplashildi, lekin buyurtma emas. */
+  | 'not_order';
+/** `telegram` — mijoz botdan; `missed_call` — javobsiz qo'ng'iroqdan tizim ochgan. */
+export type OrderRequestSource = 'telegram' | 'missed_call';
 export type OrderRequestWhen = 'today' | 'tomorrow' | 'agree';
 export type OrderRequestView = 'open' | 'closed';
 
@@ -31,7 +35,10 @@ export type OrderRequestAttempt = {
 export interface OrderRequest {
   id: string;
   status: OrderRequestStatus;
-  source: string;
+  source: OrderRequestSource | string;
+  /** Shu so'rovga yozilgan javobsiz qo'ng'iroqlar soni va oxirgisi. */
+  missedCalls?: number;
+  lastMissedCallAt?: string | null;
   createdAt: string;
   fulfillmentMode: 'workshop' | 'on_site' | null;
   services: { id: string; name: string }[];
@@ -62,6 +69,8 @@ export interface OrderRequest {
     isNew: boolean;
     /** Soxta so'rov tozalangach mijoz yozuvi yo'q. */
     removed: boolean;
+    /** Notanish raqamdan qo'ng'iroq — odam hali bazada yo'q. */
+    unknown?: boolean;
     ordersCount: number;
     debt: number;
   };
@@ -78,4 +87,5 @@ export type OrderRequestOutcomeInput =
   | { result: 'no_answer' }
   | { result: 'callback'; callbackAt: string }
   | { result: 'declined'; declineReason: OrderRequestDeclineReason; note?: string }
+  | { result: 'not_order'; note?: string }
   | { result: 'fake'; note?: string };

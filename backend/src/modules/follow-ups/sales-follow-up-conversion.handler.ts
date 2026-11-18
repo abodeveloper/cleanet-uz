@@ -53,13 +53,18 @@ export class SalesFollowUpConversionHandler implements OutboxHandler {
         orderNumber: true,
         fulfillmentMode: true,
         operatorId: true,
-        customer: { id: true, telegramChatId: true },
+        customer: {
+          id: true,
+          telegramChatId: true,
+          phoneNumber: true,
+          phoneNumber2: true,
+        },
       },
       relations: { customer: true },
     });
     if (!order?.customerId) return;
 
-    // Botdan buyurtma so'rovi («Botdan so'rovlar») — o'zi idempotent va
+    // Botdan buyurtma so'rovi («Murojaatlar») — o'zi idempotent va
     // sotuv qo'ng'irog'idan MUSTAQIL: mijozda ikkalasi ham bo'lishi mumkin.
     await this.orderRequests.convertForOrder(order);
 

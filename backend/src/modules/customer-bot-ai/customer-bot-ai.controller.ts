@@ -35,7 +35,7 @@ export class CustomerBotAiController {
   }
 
   /**
-   * «AI suhbatlar» sahifasi — «Botdan so'rovlar» bilan bir rollar (rahbar,
+   * «AI suhbatlar» sahifasi — «Murojaatlar» bilan bir rollar (rahbar,
    * menejer, operator): operator suhbatni ko'rib mijozga qo'ng'iroq qiladi.
    */
   @Get('conversations')

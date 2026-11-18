@@ -54,7 +54,7 @@ import {
   useCompanyPermissions,
   useCompanyAllowedActions,
   useAttendanceEnabled,
-  useBotOrderingEnabled,
+  useOrderRequestsEnabled,
   useBotAiChatEnabled,
   useInternalRulesEnabled,
 } from "@/modules/companies";
@@ -185,7 +185,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
   const allowedActions = useCompanyAllowedActions();
   const internalRules = useInternalRulesEnabled();
   const attendance = useAttendanceEnabled();
-  const orderRequests = useBotOrderingEnabled();
+  const orderRequests = useOrderRequestsEnabled();
   const botConversations = useBotAiChatEnabled();
 
   const messages: AssistantChatMessage[] = useMemo(

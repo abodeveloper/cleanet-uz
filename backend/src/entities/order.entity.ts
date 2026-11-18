@@ -60,6 +60,19 @@ export class Order extends BaseTenantEntity {
   customer: Customer;
 
   /**
+   * Buyurtma ochilgan PAYTDAGI mijoz manbasi (`customers.source` nusxasi —
+   * instagram / telegram / referral / manual). Mijoz kartasidagi manba
+   * keyin o'zgarishi mumkin; kanal bo'yicha hisobot shu ustundan.
+   */
+  @Column({
+    name: 'customer_source',
+    type: 'varchar',
+    length: 16,
+    nullable: true,
+  })
+  customerSource: string | null;
+
+  /**
    * Shu buyurtmaning manzili — mijoz kartasidagi asosiy manzildan ALOHIDA.
    * Bo‘sh = kartadagi manzil ishlatiladi. Bir mijoz uy/ish uchun turli
    * buyurtma bersa, har safar kartani o‘zgartirish shart emas.

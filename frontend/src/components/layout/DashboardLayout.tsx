@@ -15,7 +15,7 @@ import {
   useCompanyPermissions,
   useCompanyAllowedActions,
   useAttendanceEnabled,
-  useBotOrderingEnabled,
+  useOrderRequestsEnabled,
   useBotAiChatEnabled,
   useInternalRulesEnabled,
   useAiEnabled,
@@ -386,7 +386,7 @@ export function DashboardLayout() {
   const aiEnabled = useAiEnabled();
   /** AI sahifasida suzuvchi panel yo'q — chat sahifaning o'zida. */
   const onAssistantPage = location.pathname.startsWith('/assistant');
-  const orderRequests = useBotOrderingEnabled();
+  const orderRequests = useOrderRequestsEnabled();
   const botConversations = useBotAiChatEnabled();
   const navItems = getNavItems(user?.role, perms, allowedActions, {
     internalRules,

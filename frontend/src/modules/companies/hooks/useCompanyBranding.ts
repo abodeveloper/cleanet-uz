@@ -38,7 +38,7 @@ export interface CompanyBranding {
   itemLabelBadWindowMinutes?: number;
   /** Davomat moduli yoqilganmi (default o'chiq). */
   attendanceEnabled?: boolean;
-  /** Mijoz botidan buyurtma qabul qilinadimi («Botdan so'rovlar» bandi). */
+  /** Mijoz botidan buyurtma qabul qilinadimi («Murojaatlar» bandi). */
   botOrderingEnabled?: boolean;
   /** Mijoz botida AI javob beradi («AI suhbatlar» bandi; eski serverda yo'q). */
   botAiChatEnabled?: boolean;
@@ -208,6 +208,17 @@ export function useAttendanceEnabled(): boolean {
 export function useBotOrderingEnabled(): boolean {
   const { data } = useCompanyBranding();
   return data?.botOrderingEnabled === true;
+}
+
+/**
+ * «Murojaatlar» menyu bandi: botdan buyurtma qabul qilinadi YOKI telefoniya
+ * ulangan (javobsiz qo'ng'iroqlar ham shu navbatga tushadi). Faqat botga
+ * qaralsa, telefoniyasi bor, boti yo'q korxona o'z javobsiz qo'ng'iroqlarini
+ * hech qayerda ko'rmasdi.
+ */
+export function useOrderRequestsEnabled(): boolean {
+  const { data } = useCompanyBranding();
+  return data?.botOrderingEnabled === true || data?.telephonyEnabled === true;
 }
 
 /** Mijoz botida AI yoqilganmi — «AI suhbatlar» menyu bandi. */

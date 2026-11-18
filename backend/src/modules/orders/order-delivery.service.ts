@@ -1691,6 +1691,7 @@ export class OrderDeliveryService {
         companyId,
         orderNumber: subOrderNumber,
         customerId: order.customerId,
+        customerSource: order.customerSource,
         operatorId: order.operatorId,
         driverId: order.driverId,
         deliveryDriverId: order.deliveryDriverId,

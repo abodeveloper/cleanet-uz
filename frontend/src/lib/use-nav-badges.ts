@@ -34,7 +34,7 @@ import { useExpensePendingCount } from '@/modules/expenses';
 import { useMoneyIncomingCount } from '@/modules/money';
 import { useReadiness } from '@/modules/readiness';
 import { useOrderRequestCounts } from '@/modules/order-requests';
-import { useBotOrderingEnabled } from '@/modules/companies/hooks/useCompanyBranding';
+import { useOrderRequestsEnabled } from '@/modules/companies/hooks/useCompanyBranding';
 
 export type NavBadge = { count: number; overdue: boolean };
 export type NavBadges = Partial<Record<NavBadgeKey, NavBadge>>;
@@ -84,8 +84,8 @@ export function useNavBadges(): NavBadges {
   // (ertangisi ham) sanalib, menyuda 5, sahifada 1 turardi.
   const driverRoute = useDriverRoute(role === 'driver');
   const followUps = useFollowUpCounts(followUpsEnabled);
-  // Botdan so'rovlar — bayroq yoqilgan korxonada, qo'ng'iroq qiladiganlarga.
-  const botOrdering = useBotOrderingEnabled();
+  // Murojaatlar — bayroq yoqilgan korxonada, qo'ng'iroq qiladiganlarga.
+  const botOrdering = useOrderRequestsEnabled();
   const orderRequests = useOrderRequestCounts(followUpsEnabled && botOrdering);
   const qualityStats = useQualityStats(followUpsEnabled);
   const handovers = usePendingHandovers(handoverEnabled);

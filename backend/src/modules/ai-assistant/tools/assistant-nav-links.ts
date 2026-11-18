@@ -54,7 +54,7 @@ const PAGES: PageDef[] = [
   { href: '/orders/new', label: 'Yangi buyurtma', roles: ADMIN_OP },
   // Mijoz botidan kelgan buyurtma so'rovlari (korxona botda buyurtma
   // qabulini o'chirsa menyuda yo'q — server ro'yxati shunga qaraydi).
-  { href: '/order-requests', label: 'Botdan so‘rovlar', roles: ADMIN_OP },
+  { href: '/order-requests', label: 'Murojaatlar', roles: ADMIN_OP },
   { href: '/bot-conversations', label: 'AI suhbatlar', roles: ADMIN_OP },
   { href: '/debtors', label: 'Qarzdorlar', roles: ADMIN_CASH },
   { href: '/tasks', label: 'Hozir', roles: [UserRole.DRIVER] },

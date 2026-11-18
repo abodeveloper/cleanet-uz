@@ -6,6 +6,7 @@ import {
   CalendarClock,
   CheckCircle2,
   ClipboardList,
+  MessageCircleOff,
   Clock,
   Inbox,
   MapPin,
@@ -221,10 +222,13 @@ function RequestCard({
   const customer = request.customer;
   const tel = toTelHref(customer.phoneNumber);
   const navigationApp = useNavigationApp();
+  const { formatDateTime } = useFormatDate();
   const mapHref = request.location
     ? buildPlaceLink(request.location.lat, request.location.lng, navigationApp)
     : null;
   const address = request.addressText ?? customer.address ?? null;
+  const fromCall = request.source === 'missed_call';
+  const HeadIcon = fromCall ? PhoneMissed : ShoppingBasket;
 
   return (
     <Card
@@ -237,10 +241,12 @@ function RequestCard({
       <div className="border-b border-border/60 bg-gradient-to-r from-primary/5 via-background to-background px-3 py-2.5 dark:from-primary/10">
         <div className="flex items-start gap-2.5">
           <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary dark:bg-primary/15">
-            <ShoppingBasket className="size-4" />
+            <HeadIcon className="size-4" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold tracking-tight">{customer.fullName}</p>
+            <p className="text-sm font-semibold tracking-tight">
+              {customer.fullName || t('orderRequests.call.unknownName')}
+            </p>
             <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
               {formatPhoneOrDash(customer.phoneNumber)}
             </p>
@@ -259,7 +265,16 @@ function RequestCard({
       </div>
 
       <CardContent className="space-y-3 p-3">
-        {/* Nima so'radi — ikonka · yorliq · qiymat */}
+        {/* Javobsiz qo'ng'iroqdan ochilgan so'rovda mijoz hech narsa
+            tanlamagan — to'rtta «noma'lum» o'rniga bitta fakt: qachon va
+            necha marta qo'ng'iroq qildi. */}
+        {fromCall ? (
+          <div className={cn(surfaceInsetPanel(), 'p-3')}>
+            <Fact icon={PhoneMissed} label={t('orderRequests.call.source')}>
+              <MissedCallLine request={request} />
+            </Fact>
+          </div>
+        ) : (
         <div className={cn(surfaceInsetPanel(), 'grid gap-3 p-3 sm:grid-cols-2 xl:grid-cols-4')}>
           <Fact icon={WashingMachine} label={t('orderRequests.rows.mode')}>
             {t(`orderRequests.mode.${modeOf(request)}`)}
@@ -303,6 +318,17 @@ function RequestCard({
             ) : null}
           </Fact>
         </div>
+        )}
+
+        {!fromCall && (request.missedCalls ?? 0) > 0 && request.lastMissedCallAt ? (
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <PhoneMissed className="size-3.5 shrink-0" />
+            {t('orderRequests.call.alsoCalled', {
+              count: request.missedCalls ?? 0,
+              time: formatDateTime(request.lastMissedCallAt),
+            })}
+          </p>
+        ) : null}
 
         {request.comment ? (
           <div className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 dark:border-primary/30 dark:bg-primary/10">
@@ -376,10 +402,33 @@ function WaitingChip({ request }: { request: OrderRequest }) {
   );
 }
 
+/** «14:20 da qo'ng'iroq qildi» yoki «3 marta qo'ng'iroq qildi · oxirgisi 14:35». */
+function MissedCallLine({ request }: { request: OrderRequest }) {
+  const { t } = useTranslation();
+  const { formatDateTime } = useFormatDate();
+  const count = request.missedCalls ?? 1;
+  const time = formatDateTime(request.lastMissedCallAt ?? request.createdAt);
+  return (
+    <>
+      {count > 1
+        ? t('orderRequests.call.many', { count, time })
+        : t('orderRequests.call.once', { time })}
+    </>
+  );
+}
+
 /** «Yangi mijoz» yoki «Doimiy · 5 ta buyurtma» (+ qarz). */
 function CustomerContext({ request }: { request: OrderRequest }) {
   const { t } = useTranslation();
   const c = request.customer;
+  if (c.unknown) {
+    return (
+      <Badge variant="info" className="gap-1 whitespace-nowrap">
+        <Sparkles className="size-3" />
+        {t('orderRequests.call.notInBase')}
+      </Badge>
+    );
+  }
   if (c.removed) {
     return (
       <span className="text-xs text-muted-foreground">
@@ -481,6 +530,13 @@ function ClosedOutcome({ request }: { request: OrderRequest }) {
             {t('orderRequests.closed.fake')}
           </span>
         );
+      case 'not_order':
+        return (
+          <span className="flex items-center gap-1.5 font-medium">
+            <MessageCircleOff className="size-4 text-muted-foreground" />
+            {t('orderRequests.notOrder.closed')}
+          </span>
+        );
       case 'unreachable':
         return (
           <span className="flex items-center gap-1.5 font-medium">
@@ -539,12 +595,13 @@ function ClosedOutcome({ request }: { request: OrderRequest }) {
 // (`FollowUpCompleteFields`). Bitta ilovada ikki xil natija oynasi
 // bo'lmasin.
 
-type Choice = 'agreed' | 'no_answer' | 'callback' | 'declined' | 'fake';
+type Choice = 'agreed' | 'no_answer' | 'callback' | 'declined' | 'not_order' | 'fake';
 
 const OUTCOME_META = {
   agreed: { icon: ShoppingBag, tone: 'primary' as const },
   callback: { icon: CalendarClock, tone: 'amber' as const },
   declined: { icon: PhoneOff, tone: 'red' as const },
+  not_order: { icon: MessageCircleOff, tone: 'slate' as const },
   no_answer: { icon: PhoneMissed, tone: 'slate' as const },
 };
 
@@ -661,16 +718,21 @@ function CallDialog({
     choice === 'agreed' ||
     choice === 'no_answer' ||
     choice === 'fake' ||
+    choice === 'not_order' ||
     (choice === 'callback' && !!callbackAt) ||
     (choice === 'declined' && !!reason);
 
-  const options = (['agreed', 'callback', 'declined', 'no_answer'] as const).map(
-    (value) => ({
-      value,
-      ...OUTCOME_META[value],
-      label: t(`orderRequests.outcome.${value}.title`),
-    }),
-  );
+  const fromCall = request.source === 'missed_call';
+  const options = (
+    ['agreed', 'callback', 'declined', 'not_order', 'no_answer'] as const
+  ).map((value) => ({
+    value,
+    ...OUTCOME_META[value],
+    label:
+      value === 'not_order'
+        ? t('orderRequests.notOrder.title')
+        : t(`orderRequests.outcome.${value}.title`),
+  }));
 
   const dismiss = () => {
     releaseCalling.mutate(request.id);
@@ -692,9 +754,15 @@ function CallDialog({
             ? { result: 'declined', declineReason: reason!, note: note.trim() || undefined }
             : choice === 'fake'
               ? { result: 'fake', note: note.trim() || undefined }
-              : { result: 'no_answer' },
+              : choice === 'not_order'
+                ? { result: 'not_order', note: note.trim() || undefined }
+                : { result: 'no_answer' },
     });
-    toast.success(t(`orderRequests.toast.${choice}`));
+    toast.success(
+      choice === 'not_order'
+        ? t('orderRequests.notOrder.toast')
+        : t(`orderRequests.toast.${choice}`),
+    );
     onClose();
   };
 
@@ -704,7 +772,7 @@ function CallDialog({
         <DialogHeader>
           <DialogTitle>{t('orderRequests.outcome.title')}</DialogTitle>
           <DialogDescription>
-            {request.customer.fullName}
+            {request.customer.fullName || t('orderRequests.call.unknownName')}
             {' · '}
             {tel ? (
               <a href={tel} className="font-medium text-primary tabular-nums hover:underline">
@@ -743,7 +811,9 @@ function CallDialog({
           {choice === 'declined' ? (
             <div className="grid gap-3 rounded-lg border border-red-200/80 bg-red-50/50 p-3 dark:border-red-900/40 dark:bg-red-950/20">
               <p className="text-xs text-muted-foreground">
-                {t('orderRequests.outcome.declined.hint')}
+                {fromCall
+                  ? t('orderRequests.call.declinedHint')
+                  : t('orderRequests.outcome.declined.hint')}
               </p>
               <div>
                 <label className="mb-1 block text-xs font-medium text-muted-foreground">
@@ -774,13 +844,31 @@ function CallDialog({
             </div>
           ) : null}
 
+          {choice === 'not_order' ? (
+            <div className="grid gap-3 rounded-lg border border-slate-200/80 bg-slate-50/50 p-3 dark:border-slate-700/40 dark:bg-slate-950/20">
+              <p className="text-xs text-muted-foreground">
+                {t('orderRequests.notOrder.hint')}
+              </p>
+              <Textarea
+                rows={2}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder={t('orderRequests.notOrder.notePlaceholder')}
+              />
+            </div>
+          ) : null}
+
           {choice === 'no_answer' ? (
             <div className="grid gap-2 rounded-lg border border-slate-200/80 bg-slate-50/50 p-3 dark:border-slate-700/40 dark:bg-slate-950/20">
               <p className="text-xs text-muted-foreground">
                 {t(
-                  lastAttempt
-                    ? 'orderRequests.outcome.no_answer.hintLast'
-                    : 'orderRequests.outcome.no_answer.hint',
+                  fromCall
+                    ? lastAttempt
+                      ? 'orderRequests.call.noAnswerHintLast'
+                      : 'orderRequests.call.noAnswerHint'
+                    : lastAttempt
+                      ? 'orderRequests.outcome.no_answer.hintLast'
+                      : 'orderRequests.outcome.no_answer.hint',
                   { count: request.attempts + 1, max: request.maxAttempts },
                 )}
               </p>
@@ -790,7 +878,9 @@ function CallDialog({
           {choice === 'fake' ? (
             <div className="grid gap-3 rounded-lg border border-red-200/80 bg-red-50/50 p-3 dark:border-red-900/40 dark:bg-red-950/20">
               <p className="text-xs text-muted-foreground">
-                {t('orderRequests.outcome.fake.warning')}
+                {fromCall
+                  ? t('orderRequests.call.fakeWarning')
+                  : t('orderRequests.outcome.fake.warning')}
               </p>
               <Textarea
                 rows={2}
