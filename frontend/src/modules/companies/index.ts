@@ -46,6 +46,7 @@ export {
   useBotOrderingEnabled,
   useOrderRequestsEnabled,
   useBotAiChatEnabled,
+  useInstagramConnected,
   useInternalRulesEnabled,
   useAiEnabled,
   useTelephonyEnabled,

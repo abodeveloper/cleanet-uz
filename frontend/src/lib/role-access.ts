@@ -58,6 +58,7 @@ import {
   Lightbulb,
   Map as MapIcon,
   Undo2,
+  MessageCircleMore,
   MessagesSquare,
   Megaphone,
 } from 'lucide-react';
@@ -96,6 +97,8 @@ export type NavBadgeKey =
   | 'callsQuality'
   /** Botdan kelgan, hali ko'rilmagan buyurtma so'rovlari. */
   | 'orderRequests'
+  /** «Yozishmalar»: javob kutayotgan Instagram suhbatlari. */
+  | 'conversations'
   /**
    * Ishga tayyorlik — sozlanmaguncha ishni to'xtatadigan bandlar soni
    * («Sozlamalar» bandida, faqat rahbarga).
@@ -764,6 +767,11 @@ export interface NavFlags {
    */
   botConversations?: boolean;
   /**
+   * Korxonaga Instagram ulangan («Yozishmalar» bandi). Berilmasa — O'CHIQ
+   * (mobil uzatmaydi — ekrani yo'q).
+   */
+  conversations?: boolean;
+  /**
    * «Mashinalar» (GPS tracker) bandi. Berilmasa — O'CHIQ: bayroqni
    * uzatmaydigan eski mijozda ochilmaydigan band chiqmasin (web va mobil
    * uzatadi).
@@ -856,6 +864,17 @@ function withOrderRequests(
             labelKey: 'nav.orderRequests',
             icon: ShoppingBasket,
             badgeKey: 'orderRequests' as const,
+          },
+        ]
+      : []),
+    // «Yozishmalar» — Instagram Direct suhbatlari (javob yozish navbati).
+    ...(flags?.conversations === true
+      ? [
+          {
+            to: '/conversations',
+            labelKey: 'nav.conversations',
+            icon: MessageCircleMore,
+            badgeKey: 'conversations' as const,
           },
         ]
       : []),
@@ -1304,6 +1323,7 @@ export function canAccessRoute(
   if (pathname.startsWith('/follow-ups')) return canAccessFollowUps(role);
   if (pathname.startsWith('/order-requests')) return canAccessOrderRequests(role);
   if (pathname.startsWith('/bot-conversations')) return canAccessOrderRequests(role);
+  if (pathname.startsWith('/conversations')) return canAccessOrderRequests(role);
   if (pathname.startsWith('/services')) return canManageServices(role);
   // Xodim KARTASI (`/users/:id`) — kassir (hisob + natija) va menejer
   // (natija) ham ochadi, tablar rolga qarab. Ro'yxat va yangi xodim — rahbar.

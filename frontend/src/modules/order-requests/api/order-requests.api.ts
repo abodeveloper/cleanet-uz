@@ -1,5 +1,10 @@
 import { api } from '@/api';
 import type {
+  ConversationCounts,
+  ConversationList,
+  ConversationView,
+  OrderRequestNote,
+  QuickReply,
   OrderRequest,
   OrderRequestCounts,
   OrderRequestOutcomeInput,
@@ -82,6 +87,32 @@ export const orderRequestsApi = {
   instagramAiMode: (id: string, active: boolean) =>
     api
       .post<InstagramThread>(`/order-requests/${id}/instagram/ai`, { active })
+      .then((r) => r.data),
+
+  conversations: (params: { view: ConversationView; q?: string; page?: number }) =>
+    api
+      .get<ConversationList>('/instagram/conversations', { params })
+      .then((r) => r.data),
+
+  conversationCounts: () =>
+    api
+      .get<ConversationCounts>('/instagram/conversations/counts')
+      .then((r) => r.data),
+
+  notes: (id: string) =>
+    api.get<OrderRequestNote[]>(`/order-requests/${id}/notes`).then((r) => r.data),
+
+  addNote: (id: string, text: string) =>
+    api
+      .post<OrderRequestNote[]>(`/order-requests/${id}/notes`, { text })
+      .then((r) => r.data),
+
+  quickReplies: () =>
+    api.get<QuickReply[]>('/instagram/quick-replies').then((r) => r.data),
+
+  saveQuickReplies: (items: QuickReply[]) =>
+    api
+      .put<QuickReply[]>('/instagram/quick-replies', { items })
       .then((r) => r.data),
 
   unblock: (id: string) =>

@@ -33,7 +33,8 @@ import {
 import { useExpensePendingCount } from '@/modules/expenses';
 import { useMoneyIncomingCount } from '@/modules/money';
 import { useReadiness } from '@/modules/readiness';
-import { useOrderRequestCounts } from '@/modules/order-requests';
+import { useConversationCounts, useOrderRequestCounts } from '@/modules/order-requests';
+import { useInstagramConnected } from '@/modules/companies/hooks/useCompanyBranding';
 import { useOrderRequestsEnabled } from '@/modules/companies/hooks/useCompanyBranding';
 
 export type NavBadge = { count: number; overdue: boolean };
@@ -87,6 +88,9 @@ export function useNavBadges(): NavBadges {
   // Murojaatlar — bayroq yoqilgan korxonada, qo'ng'iroq qiladiganlarga.
   const botOrdering = useOrderRequestsEnabled();
   const orderRequests = useOrderRequestCounts(followUpsEnabled && botOrdering);
+  // «Yozishmalar» — Instagram ulangan korxonada, javob yozadiganlarga.
+  const instagram = useInstagramConnected();
+  const conversations = useConversationCounts(followUpsEnabled && instagram);
   const qualityStats = useQualityStats(followUpsEnabled);
   const handovers = usePendingHandovers(handoverEnabled);
   const myHandovers = useMyPendingHandovers(myCashEnabled);
@@ -214,8 +218,14 @@ export function useNavBadges(): NavBadges {
       badges.orderRequests = { count: orderRequests.data.due, overdue: true };
     }
 
+    // Mijoz javob kutyapti — qizil.
+    if (conversations.data?.waiting) {
+      badges.conversations = { count: conversations.data.waiting, overdue: true };
+    }
+
     return badges;
   }, [
+    conversations.data,
     opsEnabled,
     ops.data,
     tasksEnabled,

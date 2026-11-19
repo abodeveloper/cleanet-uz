@@ -5159,8 +5159,31 @@ qayta qo'ng'iroqli lead yopilmaydi; `UPDATE … RETURNING` natijasi
 `[qatorlar, soni]`). AI topgan raqam bazadagi BOSHQA mijozga mos kelsa
 `customer_match_check` — kartada «Shu odammi?» (`POST :id/match`; «yo'q» —
 bog'lanish va raqam olinadi). Migratsiya `1793480000000`. Guard:
-`order-requests/lead-pipeline.int.spec.ts`. Keyingi bosqich — «Yozishmalar»
-inbox (eskiz bilan).
+`order-requests/lead-pipeline.int.spec.ts`.
+
+**«Yozishmalar» — Instagram Direct inbox** (`/conversations`, `ConversationsPage`,
+2026-11-19, eskiz bilan kelishilgan; Intercom / HubSpot / Kommo / respond.io
+naqshi). «Murojaatlar» — qo'ng'iroq navbati, bu — yozishma navbati; murojaat
+BITTA, Instagram kartasida chat o'rnida «Yozishmani ochish» havolasi (ikkinchi
+chat nusxasi yo'q). To'rt ustun: ko'rinishlar (2xl dan; kichikda tanlov) ·
+suhbatlar · suhbat (`InstagramChatPanel fill`) · murojaat (xl dan; kichikda
+«Murojaat» tugmasi bilan suhbat ustida). Ko'rinishlar USTUNDA saqlanmaydi
+(`instagram-conversations-rules.ts`, `CONVERSATION_VIEWS`): Javob kutmoqda
+(oxirgi javobimizdan — AI ham javob — keyin mijoz yozgan; ENG UZOQ KUTGAN
+tepada, kutish javobdan keyingi BIRINCHI xabardan), Mas'ulsiz, Meniki,
+Operator kerak, AI javob beryapti (`instagramAiActiveSql` = `aiShouldAnswer`,
+int-test tenglikni tekshiradi), Keyinroq, Hammasi ochiq, Yopilgan (odamning
+oxirgisi, ochig'i bo'lmasa). Javob muddati — mavjud `lead_response_minutes`
+(oshgani qizil, yarmi sariq; 0 — rangsiz), alohida sozlama YO'Q. Menyu bandi
+`NavFlags.conversations` (branding `instagramConnected`), belgisi «Javob
+kutmoqda» soni (`GET /instagram/conversations/counts`). Ichki izoh —
+`order_request_notes` (mijozga ham, AI'ga ham BERILMAYDI — shuning uchun
+`instagram_messages` ga yozilmaydi), suhbat orasida sariq. Tez javoblar —
+`companies.quick_replies` (`sanitizeQuickReplies`, ≤ 50; rahbar va menejer
+sozlaydi), «/» yoki nomini bosish matnni maydonga qo'yadi. Har operatorga
+alohida «o'qilmagan» YO'Q (suhbat bo'yicha «javob kutmoqda»). Telegram bot
+suhbatlari hali kirmaydi (mijoz bilan oddiy yozishma bazada yo'q). Migratsiya
+`1793490000000`. Guard: `meta/instagram-conversations.int.spec.ts`.
 
 **Reklama kuzatuvi — «mijoz qaysi reklamadan keldi?»** (2026-11-19, rahbar
 bilan kelishilgan; `modules/marketing`, sahifa «Hisobotlar → Reklama»

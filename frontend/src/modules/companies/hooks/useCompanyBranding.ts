@@ -42,6 +42,8 @@ export interface CompanyBranding {
   botOrderingEnabled?: boolean;
   /** Mijoz botida AI javob beradi («AI suhbatlar» bandi; eski serverda yo'q). */
   botAiChatEnabled?: boolean;
+  /** Korxonaga Instagram ulangan — «Yozishmalar» menyu bandi. */
+  instagramConnected?: boolean;
   /** IP telefoniya yoqilganmi — xodim ichki raqami shu bayroqqa qaraydi. */
   telephonyEnabled?: boolean;
   /** Click onlayn tayyor — QR/havola; aks holda qo‘lda Click. */
@@ -225,6 +227,12 @@ export function useOrderRequestsEnabled(): boolean {
 export function useBotAiChatEnabled(): boolean {
   const { data } = useCompanyBranding();
   return data?.botAiChatEnabled === true;
+}
+
+/** Instagram ulanganmi — «Yozishmalar» menyu bandi. */
+export function useInstagramConnected(): boolean {
+  const { data } = useCompanyBranding();
+  return data?.instagramConnected === true;
 }
 
 /**

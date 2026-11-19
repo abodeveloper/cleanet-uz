@@ -17,6 +17,7 @@ import {
   useAttendanceEnabled,
   useOrderRequestsEnabled,
   useBotAiChatEnabled,
+  useInstagramConnected,
   useInternalRulesEnabled,
   useAiEnabled,
 } from '@/modules/companies';
@@ -386,13 +387,17 @@ export function DashboardLayout() {
   const aiEnabled = useAiEnabled();
   /** AI sahifasida suzuvchi panel yo'q — chat sahifaning o'zida. */
   const onAssistantPage = location.pathname.startsWith('/assistant');
+  /** «Yozishmalar» — ekran balandligida, ustunlar o'zi aylanadi. */
+  const onConversationsPage = location.pathname.startsWith('/conversations');
   const orderRequests = useOrderRequestsEnabled();
   const botConversations = useBotAiChatEnabled();
+  const conversations = useInstagramConnected();
   const navItems = getNavItems(user?.role, perms, allowedActions, {
     internalRules,
     attendance,
     orderRequests,
     botConversations,
+    conversations,
     vehicles: true,
     logisticsMap: true,
     logisticsPages: true,
@@ -519,7 +524,9 @@ export function DashboardLayout() {
             // AI sahifasi to'liq balandlikda o'zi aylanadi — bo'shliqsiz.
             onAssistantPage
               ? 'p-0'
-              : 'px-4 py-5 pb-40 sm:px-6 sm:py-6 sm:pb-40 lg:pb-28',
+              : onConversationsPage
+                ? 'px-4 py-4 sm:px-6'
+                : 'px-4 py-5 pb-40 sm:px-6 sm:py-6 sm:pb-40 lg:pb-28',
           )}
         >
           <AttendanceReminder enabled={attendance} />

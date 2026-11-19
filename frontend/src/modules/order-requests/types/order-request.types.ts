@@ -172,3 +172,61 @@ export interface InstagramThread {
     readAt?: string | null;
   }[];
 }
+
+/** «Yozishmalar» ko'rinishlari (backend `CONVERSATION_VIEWS`). */
+export const CONVERSATION_VIEWS = [
+  'waiting',
+  'unassigned',
+  'mine',
+  'handoff',
+  'ai',
+  'later',
+  'open',
+  'closed',
+] as const;
+export type ConversationView = (typeof CONVERSATION_VIEWS)[number];
+export type ConversationCounts = Record<Exclude<ConversationView, 'closed'>, number>;
+
+/** Suhbatlar ro'yxatining bitta qatori. */
+export type ConversationItem = {
+  id: string;
+  status: string;
+  name: string | null;
+  username: string | null;
+  profilePic: string | null;
+  phone: string | null;
+  owner: { id: string; fullName: string } | null;
+  stage: LeadStage;
+  temperature: LeadTemperature;
+  aiActive: boolean;
+  /** «Operator kerak» sababi, bo'lmasa null. */
+  handoff: string | null;
+  callbackAt: string | null;
+  /** Mijoz javob kutyapti — qachondan beri (javobdan keyingi birinchi xabari). */
+  waitingSince: string | null;
+  lastMessage: {
+    text: string | null;
+    direction: 'in' | 'out';
+    byAi: boolean;
+    sentAt: string;
+    hasAttachment: boolean;
+  } | null;
+};
+
+export type ConversationList = {
+  items: ConversationItem[];
+  hasMore: boolean;
+  counts: ConversationCounts;
+  /** Javob muddati, daqiqa (0 — o'chiq). */
+  slaMinutes: number;
+};
+
+/** Ichki izoh — faqat xodimlar ko'radi. */
+export type OrderRequestNote = {
+  id: string;
+  text: string;
+  createdAt: string;
+  author: { id: string; fullName: string } | null;
+};
+
+export type QuickReply = { id: string; title: string; text: string };

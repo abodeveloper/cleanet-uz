@@ -235,6 +235,13 @@ export class Company {
   instagramAiEnabled: boolean;
 
   /**
+   * «Yozishmalar» dagi tez javoblar — `[{id, title, text}]`
+   * (`sanitizeQuickReplies`). Operator «/» bilan chaqiradi.
+   */
+  @Column({ name: 'quick_replies', type: 'jsonb', default: () => "'[]'::jsonb" })
+  quickReplies: { id: string; title: string; text: string }[];
+
+  /**
    * Har gilamga QR yorliq: yoqilsa skanerlash MAJBURIY. O'chiq korxonada oqim
    * o'zgarmaydi. Faqat `item_labels_enabled_at` dan keyin ochilgan buyurtmalarga
    * ishlaydi — oqimdagi eskilari qotib qolmasin.

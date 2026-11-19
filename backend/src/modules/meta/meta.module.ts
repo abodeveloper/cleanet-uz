@@ -5,12 +5,14 @@ import { CompanyInstagramAccount } from '../../entities/company-instagram-accoun
 import { Customer } from '../../entities/customer.entity';
 import { CustomerOrderRequest } from '../../entities/customer-order-request.entity';
 import { InstagramMessage } from '../../entities/instagram-message.entity';
+import { OrderRequestNote } from '../../entities/order-request-note.entity';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { OrderRequestsModule } from '../order-requests/order-requests.module';
 import { TelegramBotModule } from '../telegram-bot/telegram-bot.module';
 import { InstagramAiAgentService } from './instagram-ai-agent.service';
 import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
 import { InstagramConnectService } from './instagram-connect.service';
+import { InstagramConversationsService } from './instagram-conversations.service';
 import { InstagramController } from './instagram.controller';
 import { InstagramInboxService } from './instagram-inbox.service';
 import { InstagramThreadService } from './instagram-thread.service';
@@ -26,6 +28,7 @@ import { MetaWebhookJournal } from './meta-webhook-journal';
       CustomerOrderRequest,
       Company,
       Customer,
+      OrderRequestNote,
     ]),
     PlatformSettingsModule,
     NotificationsModule,
@@ -40,6 +43,7 @@ import { MetaWebhookJournal } from './meta-webhook-journal';
     InstagramInboxService,
     InstagramConnectService,
     InstagramThreadService,
+    InstagramConversationsService,
     MetaWebhookJournal,
     InstagramAiAgentService,
   ],

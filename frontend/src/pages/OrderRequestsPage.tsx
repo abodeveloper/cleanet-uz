@@ -106,7 +106,6 @@ import {
 import { InfoCallout } from '@/components/common';
 import { useManagerAccess } from '@/lib/use-manager-access';
 import { InstagramGlyph } from '@/components/common/social-icons';
-import { InstagramChatPanel } from '@/components/order-requests/InstagramChatPanel';
 
 /** Lead bosqichlari — tab tartibi; odatiy — «Qo'ng'iroqqa tayyor». */
 const STAGE_ICONS: Record<LeadStage, React.ComponentType<{ className?: string }>> = {
@@ -415,7 +414,19 @@ function RequestCard({
             tanlamagan — to'rtta «noma'lum» o'rniga bitta fakt: qachon va
             necha marta qo'ng'iroq qildi. */}
         {fromInstagram ? (
-          <InstagramChatPanel request={request} canWork={canWork} />
+          /* Yozishma — «Yozishmalar» sahifasida (bitta joy): bu yerda faqat
+             havola, kartada ikkinchi chat nusxasi yo'q. */
+          <div className={cn(surfaceInsetPanel(), 'flex flex-wrap items-center gap-3 p-3')}>
+            <Fact icon={InstagramGlyph} label={t('orderRequests.inbox.cardLabel')}>
+              {request.instagram?.username ? `@${request.instagram.username}` : 'Instagram'}
+            </Fact>
+            <Button size="sm" variant="outline" className="ml-auto" asChild>
+              <Link to={`/conversations?view=open&id=${request.id}`}>
+                <MessageSquareText size={14} />
+                {t('orderRequests.inbox.openChat')}
+              </Link>
+            </Button>
+          </div>
         ) : fromCall ? (
           <div className={cn(surfaceInsetPanel(), 'p-3')}>
             <Fact icon={PhoneMissed} label={t('orderRequests.call.source')}>
@@ -534,7 +545,7 @@ function RequestCard({
  * Toifa (bosilsa o'zgartiriladi) va mas'ul — yoki navbatdan «Olish».
  * Toifa avtomatik, operator qo'ygani «qo'lda» belgisi bilan.
  */
-function LeadChips({
+export function LeadChips({
   request,
   canWork,
 }: {
@@ -623,7 +634,7 @@ function LeadChips({
 }
 
 /** Raqam bazadagi boshqa mijozga mos keldi — jimgina emas, operator tasdiqlaydi. */
-function MatchCheck({
+export function MatchCheck({
   request,
   canWork,
 }: {
@@ -739,7 +750,7 @@ function MissedCallLine({ request }: { request: OrderRequest }) {
 }
 
 /** «Yangi mijoz» yoki «Doimiy · 5 ta buyurtma» (+ qarz). */
-function CustomerContext({ request }: { request: OrderRequest }) {
+export function CustomerContext({ request }: { request: OrderRequest }) {
   const { t } = useTranslation();
   const c = request.customer;
   if (c.unknown) {
@@ -1025,7 +1036,7 @@ function CallbackPicker({
  * kartada ko'radi, to'siq emas). Natijasiz yopilsa belgi OLIB TASHLANADI —
  * aks holda hech kim gaplashmayotgan mijoz 10 daqiqa «band» ko'rinardi.
  */
-function CallDialog({
+export function CallDialog({
   request,
   onClose,
 }: {

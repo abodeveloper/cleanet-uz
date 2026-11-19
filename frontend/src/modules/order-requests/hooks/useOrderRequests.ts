@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { orderRequestsApi } from '../api/order-requests.api';
 import type {
+  ConversationView,
   LeadTemperature,
+  QuickReply,
   OrderRequestOutcomeInput,
 } from '../types/order-request.types';
 
@@ -134,4 +136,52 @@ export function useInstagramAiMode() {
 
 export function useUnblockOrderRequest() {
   return useInvalidating((id: string) => orderRequestsApi.unblock(id));
+}
+
+/** «Yozishmalar» ro'yxati — yangi xabar tez ko'rinsin (10 s). */
+export function useConversations(view: ConversationView, q: string) {
+  return useQuery({
+    queryKey: [...orderRequestKeys.all, 'conversations', view, q] as const,
+    queryFn: () => orderRequestsApi.conversations({ view, ...(q ? { q } : {}) }),
+    refetchInterval: 10_000,
+  });
+}
+
+export function useOrderRequestNotes(id: string | null) {
+  return useQuery({
+    queryKey: [...orderRequestKeys.all, 'notes', id] as const,
+    queryFn: () => orderRequestsApi.notes(id as string),
+    enabled: !!id,
+    refetchInterval: 15_000,
+  });
+}
+
+export function useAddOrderRequestNote() {
+  return useInvalidating((vars: { id: string; text: string }) =>
+    orderRequestsApi.addNote(vars.id, vars.text),
+  );
+}
+
+export function useQuickReplies() {
+  return useQuery({
+    queryKey: [...orderRequestKeys.all, 'quick-replies'] as const,
+    queryFn: orderRequestsApi.quickReplies,
+    staleTime: 60_000,
+  });
+}
+
+export function useSaveQuickReplies() {
+  return useInvalidating((items: QuickReply[]) =>
+    orderRequestsApi.saveQuickReplies(items),
+  );
+}
+
+/** Menyu belgisi — javob kutayotgan suhbatlar. */
+export function useConversationCounts(enabled: boolean) {
+  return useQuery({
+    queryKey: [...orderRequestKeys.all, 'conversations', 'counts'] as const,
+    queryFn: orderRequestsApi.conversationCounts,
+    enabled,
+    refetchInterval: 30_000,
+  });
 }

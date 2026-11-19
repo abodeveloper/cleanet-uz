@@ -590,6 +590,8 @@ export class CompaniesService {
       botAiChatEnabled:
         company.aiEnabled !== false &&
         sanitizeCustomerBotSettings(company.customerBotSettings).ai.enabled,
+      // «Yozishmalar» menyu bandi — korxonaga Instagram ulangan.
+      instagramConnected: await this.hasInstagram(companyId),
       // IP telefoniya yoqilganmi — xodimda ichki raqam maydoni shu bayroqqa qaraydi.
       telephonyEnabled: company.telephonyEnabled,
       // Click onlayn — tenderda QR/havola; o‘chirilgan = qo‘lda Click.
@@ -600,6 +602,16 @@ export class CompaniesService {
         company.clickSecretKey?.trim(),
       ),
     };
+  }
+
+  /** Korxonada ulangan (uzilmagan) Instagram hisobi bormi. */
+  private async hasInstagram(companyId: string): Promise<boolean> {
+    const rows: unknown[] = await this.dataSource.query(
+      `SELECT 1 FROM company_instagram_accounts
+        WHERE company_id = $1 AND disconnected_at IS NULL LIMIT 1`,
+      [companyId],
+    );
+    return rows.length > 0;
   }
 
   async updateMyCompany(dto: UpdateCompanyProfileDto) {
