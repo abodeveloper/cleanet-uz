@@ -281,6 +281,17 @@ export class CustomerOrderRequest extends BaseTenantEntity {
   @Column({ name: 'ai_handoff_reason', type: 'varchar', length: 16, nullable: true })
   aiHandoffReason: string | null;
 
+  /**
+   * Operator suhbatni AI'ga QAYTARDI — bundan oldingi operator xabarlari AI'ni
+   * jim qilmaydi. `ai_paused_at` — operator AI'ni qo'lda to'xtatdi (yozmasdan).
+   * Ikkalasidan keyingisi amal qiladi.
+   */
+  @Column({ name: 'ai_resumed_at', type: 'timestamptz', nullable: true })
+  aiResumedAt: Date | null;
+
+  @Column({ name: 'ai_paused_at', type: 'timestamptz', nullable: true })
+  aiPausedAt: Date | null;
+
   /** Kim gaplashdi — FK ATAYLAB yo'q (xodim o'chsa ham iz qolsin). */
   @Column({ name: 'first_contact_by_id', type: 'uuid', nullable: true })
   firstContactById: string | null;

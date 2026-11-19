@@ -57,6 +57,8 @@ export class InstagramThreadService {
       replyWindowHours: INSTAGRAM_REPLY_WINDOW_HOURS,
       // AI hozir shu suhbatni olib boryapti — operator yozsa AI jim bo'ladi.
       aiActive: await this.agent.isActive(request.id),
+      // Korxona AI'ni yoqqan — ekranda «AI'ni to'xtatish / AI'ga qaytarish».
+      aiAvailable: await this.agent.enabled(request.companyId),
       // AI hozir javob yozyapti — operator ekranida «AI yozmoqda…».
       aiTyping: this.agent.isThinking(request.id),
       messages: rows.map((r) => ({
@@ -70,6 +72,15 @@ export class InstagramThreadService {
         readAt: r.readAt?.toISOString() ?? null,
       })),
     };
+  }
+
+  async setAiMode(requestId: string, active: boolean) {
+    const request = await this.instagramRequest(requestId);
+    if (request.status !== 'pending') {
+      throw new BadRequestException('Murojaat yopilgan');
+    }
+    await this.agent.setMode(request, active);
+    return this.thread(request.id);
   }
 
   async send(requestId: string, rawText: string, userId: string) {

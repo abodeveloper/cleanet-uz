@@ -92,6 +92,13 @@ export function useSendInstagramMessage() {
   );
 }
 
+/** Suhbatda AI'ni to'xtatish (`active: false`) yoki AI'ga qaytarish. */
+export function useInstagramAiMode() {
+  return useInvalidating((vars: { id: string; active: boolean }) =>
+    orderRequestsApi.instagramAiMode(vars.id, vars.active),
+  );
+}
+
 export function useUnblockOrderRequest() {
   return useInvalidating((id: string) => orderRequestsApi.unblock(id));
 }

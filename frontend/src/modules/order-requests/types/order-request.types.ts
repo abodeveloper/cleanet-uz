@@ -136,6 +136,8 @@ export interface InstagramThread {
   replyWindowHours: number;
   /** AI agenti hozir javob beryapti (operator yozsa jim bo'ladi). */
   aiActive?: boolean;
+  /** Korxona Instagram AI'ni yoqqan — «AI'ni to'xtatish / qaytarish» tugmasi. */
+  aiAvailable?: boolean;
   /** AI hozir javob yozyapti. */
   aiTyping?: boolean;
   messages: {

@@ -40,6 +40,11 @@ class InstagramAiDto {
   enabled: boolean;
 }
 
+class InstagramAiModeDto {
+  @IsBoolean()
+  active: boolean;
+}
+
 class InstagramSendDto {
   @IsString()
   @MaxLength(2000)
@@ -99,6 +104,17 @@ export class InstagramController {
   @ApiOperation({ summary: 'Murojaatdagi Instagram suhbati' })
   thread(@Param('id', ParseUUIDPipe) id: string) {
     return this.threads.thread(id);
+  }
+
+  @Post('order-requests/:id/instagram/ai')
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
+  @Roles(...HANDLERS)
+  @ApiOperation({ summary: 'Suhbatda AI ni to‘xtatish yoki AI ga qaytarish' })
+  setAiMode(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: InstagramAiModeDto,
+  ) {
+    return this.threads.setAiMode(id, dto.active);
   }
 
   @Post('order-requests/:id/instagram')

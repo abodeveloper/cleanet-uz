@@ -149,10 +149,14 @@ beforeAll(async () => {
     ds.getRepository(CompanyInstagramAccount),
     ds.getRepository(Customer),
     {
-      instagramFacts: async (i: { customerPhoneKnown: boolean }) => ({
+      instagramFacts: async (i: {
+        customerPhoneKnown: boolean;
+        operatorSaid?: string[];
+      }) => ({
         locale: 'uz',
         channel: 'instagram',
         customerPhoneKnown: i.customerPhoneKnown,
+        operatorSaid: i.operatorSaid,
         companyName: 'Sinov',
         hours: null,
         address: null,
@@ -440,5 +444,32 @@ describe('Instagram AI agenti', () => {
       .getRepository(InstagramMessage)
       .findOneOrFail({ where: { mid: 'ai-seen-1' } });
     expect(out.readAt).not.toBeNull();
+  });
+
+  it('operator yozdi → AI jim; «AI‘ga qaytarish» → javobsiz xabarga javob; to‘xtatish → jim', async () => {
+    ask.mockResolvedValue(reply('Albatta! Nechta gilam?'));
+    sendText.mockResolvedValue('resume-1');
+    await aiInbox.handleWebhook(webhook('m1'));
+    await aiInbox.handleWebhook(
+      webhook('human-2', { echo: true, text: 'Salom, men Ali, operatorman' }),
+    );
+    const [row] = await allRequests();
+    await aiInbox.handleWebhook(webhook('m2', { text: 'Narxi qancha?' }));
+    await runAgent(row.id);
+    expect(ask).not.toHaveBeenCalled();
+    await agent.setMode(row, true);
+    await runAgent(row.id);
+    expect(ask).toHaveBeenCalledTimes(1);
+    // Operator aytgani AI ma'lumotida — unga zid gapirmasin.
+    expect(ask.mock.calls[0][0].facts.operatorSaid).toEqual([
+      'Salom, men Ali, operatorman',
+    ]);
+    const fresh = await ds
+      .getRepository(CustomerOrderRequest)
+      .findOneOrFail({ where: { id: row.id } });
+    await agent.setMode(fresh, false);
+    await aiInbox.handleWebhook(webhook('m3', { text: 'Yana savol' }));
+    await runAgent(row.id);
+    expect(ask).toHaveBeenCalledTimes(1);
   });
 });

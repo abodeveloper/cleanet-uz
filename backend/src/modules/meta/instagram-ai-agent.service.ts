@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
+import { IsNull, MoreThan, Repository } from 'typeorm';
 import { NotificationCategory, UserRole } from '../../common/enums';
 import { Company } from '../../entities/company.entity';
 import { CompanyInstagramAccount } from '../../entities/company-instagram-account.entity';
@@ -23,6 +23,7 @@ import { CustomerBotAiBridge } from '../telegram-bot/customer-bot-ai.bridge';
 import { CustomerBotAiReplyService } from '../telegram-bot/customer-bot-ai-reply.service';
 import {
   INSTAGRAM_AI_DEBOUNCE_MS,
+  aiPausedNow,
   aiShouldAnswer,
   findUzPhone,
   holdingMessage,
@@ -103,14 +104,10 @@ export class InstagramAiAgentService {
   async isActive(requestId: string): Promise<boolean> {
     const request = await this.requests.findOne({
       where: { id: requestId },
-      select: ['id', 'companyId', 'status'],
+      select: ['id', 'companyId', 'status', 'aiResumedAt', 'aiPausedAt'],
     });
     if (!request) return false;
-    return aiShouldAnswer({
-      enabled: await this.enabledFor(request.companyId),
-      requestOpen: request.status === 'pending',
-      humanReplied: await this.humanReplied(request.id),
-    });
+    return this.mayAnswer(request);
   }
 
   isThinking(requestId: string): boolean {
@@ -215,6 +212,7 @@ export class InstagramAiAgentService {
       customer,
       customerPhoneKnown: !!customer?.phoneNumber,
       profileName: request.customerName,
+      operatorSaid: await this.operatorSaid(request.id),
     });
     if (!facts) return;
 
@@ -280,12 +278,23 @@ export class InstagramAiAgentService {
     return timer;
   }
 
-  private async mayAnswer(request: CustomerOrderRequest): Promise<boolean> {
+  private async mayAnswer(
+    request: Pick<
+      CustomerOrderRequest,
+      'id' | 'companyId' | 'status' | 'aiResumedAt' | 'aiPausedAt'
+    >,
+  ): Promise<boolean> {
     return aiShouldAnswer({
       enabled: await this.enabledFor(request.companyId),
       requestOpen: request.status === 'pending',
-      humanReplied: await this.humanReplied(request.id),
+      humanReplied: await this.humanReplied(request.id, request.aiResumedAt),
+      paused: aiPausedNow(request.aiPausedAt, request.aiResumedAt),
     });
+  }
+
+  /** Korxona Instagram AI'ni yoqqanmi (ekranda tugma shunga qarab). */
+  async enabled(companyId: string): Promise<boolean> {
+    return this.enabledFor(companyId);
   }
 
   private async enabledFor(companyId: string): Promise<boolean> {
@@ -296,12 +305,53 @@ export class InstagramAiAgentService {
     return !!company?.instagramAiEnabled;
   }
 
-  /** Operator (Cleanet'dan yoki Instagram ilovasidan) shu murojaatga yozganmi. */
-  private async humanReplied(requestId: string): Promise<boolean> {
+  /**
+   * Operator (Cleanet'dan yoki Instagram ilovasidan) shu murojaatga yozganmi —
+   * «AI'ga qaytarish» bo'lgan bo'lsa, faqat undan keyin yozgani.
+   */
+  private async humanReplied(
+    requestId: string,
+    since: Date | null,
+  ): Promise<boolean> {
     const n = await this.messages.count({
-      where: { requestId, direction: 'out', byAi: false },
+      where: {
+        requestId,
+        direction: 'out',
+        byAi: false,
+        ...(since ? { sentAt: MoreThan(since) } : {}),
+      },
     });
     return n > 0;
+  }
+
+  /** Operator shu murojaatda yozgan oxirgi 3 xabar (AI'ga qaytarilgan suhbat). */
+  private async operatorSaid(requestId: string): Promise<string[]> {
+    const rows = await this.messages.find({
+      where: { requestId, direction: 'out', byAi: false },
+      order: { sentAt: 'DESC' },
+      select: ['id', 'text'],
+      take: 3,
+    });
+    return rows
+      .reverse()
+      .map((r) => r.text?.trim().slice(0, 300))
+      .filter((t): t is string => !!t);
+  }
+
+  /**
+   * Operator AI'ni to'xtatdi yoki suhbatni AI'ga qaytardi. Qaytarishda «Operator
+   * kerak» belgisi olinadi (operator ko'rib chiqdi) va javobsiz turgan mijoz
+   * xabari bo'lsa AI darhol javob beradi.
+   */
+  async setMode(request: CustomerOrderRequest, active: boolean): Promise<void> {
+    const now = new Date();
+    await this.requests.update(
+      { id: request.id },
+      active
+        ? { aiResumedAt: now, aiHandoffAt: null, aiHandoffReason: null }
+        : { aiPausedAt: now },
+    );
+    if (active) this.schedule(request.id);
   }
 
   /** Oxirgi javobimizdan keyingi mijoz xabarlari — bitta matn. */

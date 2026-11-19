@@ -31,14 +31,32 @@ export const INSTAGRAM_AI_HANDOFF_REASONS = [
 export type InstagramAiHandoffReason =
   (typeof INSTAGRAM_AI_HANDOFF_REASONS)[number];
 
-/** AI shu xabarga javob beradimi. Jim bo'lishning YAGONA sababi — operator yozgani. */
+/**
+ * AI shu xabarga javob beradimi. Jim bo'lish sabablari faqat ikki: operator
+ * yozgan yoki AI'ni qo'lda to'xtatgan — ikkalasi ham «AI'ga qaytarish» dan
+ * KEYIN bo'lsa. Avtomatik qaytish ATAYLAB yo'q: operator «hozir aniqlab
+ * aytaman» deb ketgan bo'lishi mumkin, AI aralashsa mijoz chalkashardi.
+ */
 export function aiShouldAnswer(input: {
   enabled: boolean;
   requestOpen: boolean;
-  /** Operator (Cleanet'dan yoki Instagram ilovasidan) shu murojaatga yozgan. */
+  /** Operator (Cleanet'dan yoki Instagram ilovasidan) qaytarishdan keyin yozgan. */
   humanReplied: boolean;
+  /** Operator AI'ni qaytarishdan keyin qo'lda to'xtatgan. */
+  paused?: boolean;
 }): boolean {
-  return input.enabled && input.requestOpen && !input.humanReplied;
+  return (
+    input.enabled && input.requestOpen && !input.humanReplied && !input.paused
+  );
+}
+
+/** Qo'lda to'xtatilganmi: to'xtatish qaytarishdan keyin bo'lsa. */
+export function aiPausedNow(
+  pausedAt: Date | null,
+  resumedAt: Date | null,
+): boolean {
+  if (!pausedAt) return false;
+  return !resumedAt || pausedAt.getTime() > resumedAt.getTime();
 }
 
 /**

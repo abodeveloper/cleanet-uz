@@ -10,6 +10,7 @@ export {
   useReleaseOrderRequestCalling,
   useUnblockOrderRequest,
   useAttachOrderRequestPhone,
+  useInstagramAiMode,
   useInstagramThread,
   useSendInstagramMessage,
 } from './hooks/useOrderRequests';

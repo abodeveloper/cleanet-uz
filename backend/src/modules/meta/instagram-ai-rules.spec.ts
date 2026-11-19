@@ -1,5 +1,6 @@
 import { systemPrompt } from '../customer-bot-ai/customer-bot-ai-rules';
 import {
+  aiPausedNow,
   aiShouldAnswer,
   findUzPhone,
   instagramReplyText,
@@ -34,8 +35,16 @@ describe('Instagram AI — qachon javob beradi', () => {
   it.each(['enabled', 'requestOpen'] as const)('%s yo‘q — jim', (k) => {
     expect(aiShouldAnswer({ ...base, [k]: false })).toBe(false);
   });
-  it('operator yozgan bo‘lsa — jim (yagona sabab)', () => {
+  it('operator yozgan yoki to‘xtatgan bo‘lsa — jim', () => {
     expect(aiShouldAnswer({ ...base, humanReplied: true })).toBe(false);
+    expect(aiShouldAnswer({ ...base, paused: true })).toBe(false);
+  });
+  it('to‘xtatish qaytarishdan keyin bo‘lsagina amal qiladi', () => {
+    const t = (m: number) => new Date(2026, 10, 19, 12, m);
+    expect(aiPausedNow(null, null)).toBe(false);
+    expect(aiPausedNow(t(1), null)).toBe(true);
+    expect(aiPausedNow(t(1), t(2))).toBe(false);
+    expect(aiPausedNow(t(3), t(2))).toBe(true);
   });
 });
 

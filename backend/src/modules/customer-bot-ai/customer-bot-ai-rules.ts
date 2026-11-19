@@ -125,6 +125,11 @@ export type CustomerBotAiFacts = {
   customerPhoneKnown?: boolean;
   /** Instagram: profildagi ism (odam hali bazada bo'lmasa) — murojaat uchun. */
   profileName?: string | null;
+  /**
+   * Instagram: shu suhbatda OPERATOR yozgan oxirgi xabarlar (AI'ga qaytarilgan
+   * suhbat) — AI operator aytganiga zid gapirmasin va takrorlamasin.
+   */
+  operatorSaid?: string[];
   companyName: string;
   /**
    * Toshkent vaqti bilan HOZIR («2026-11-17, seshanba, 14:20»). Ilgari
@@ -241,6 +246,13 @@ export function factsText(f: CustomerBotAiFacts): string {
   lines.push(
     `To'lov: naqd${f.canPayOnline ? '; onlayn Click — bor (intent pay)' : " (onlayn to'lov yo'q)"}`,
   );
+  if (f.operatorSaid?.length) {
+    lines.push('');
+    lines.push(
+      "OPERATOR SHU SUHBATDA YOZGAN (unga zid gapirmang, takrorlamang; u va'da qilganini tasdiqlash mumkin):",
+    );
+    for (const t of f.operatorSaid) lines.push(`- ${t}`);
+  }
   if (f.about) {
     lines.push('');
     lines.push("KORXONA O'ZI HAQIDA (faqat shu doirada maqtang):");

@@ -256,3 +256,18 @@ export function fromDateLocalValue(
     BUSINESS_OFFSET_MS;
   return new Date(utcMs).toISOString();
 }
+
+/** Faqat soat («19:04») — chat xabari kabi kun alohida ko'rsatiladigan joy uchun. */
+export function formatTimeOfDay(value: string | number | Date, locale: Locale): string {
+  const date = parseDate(value);
+  if (!date) return '—';
+  return formatTimePart(toBusinessDate(date), locale);
+}
+
+/** Toshkent kuni kaliti («2026-11-19») — xabarlarni kun bo'yicha guruhlash. */
+export function businessDayKey(value: string | number | Date): string {
+  const date = parseDate(value);
+  if (!date) return '';
+  const bd = toBusinessDate(date);
+  return `${bd.getUTCFullYear()}-${pad(bd.getUTCMonth() + 1)}-${pad(bd.getUTCDate())}`;
+}

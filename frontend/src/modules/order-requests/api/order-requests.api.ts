@@ -56,6 +56,11 @@ export const orderRequestsApi = {
       .post<InstagramThread>(`/order-requests/${id}/instagram`, { text })
       .then((r) => r.data),
 
+  instagramAiMode: (id: string, active: boolean) =>
+    api
+      .post<InstagramThread>(`/order-requests/${id}/instagram/ai`, { active })
+      .then((r) => r.data),
+
   unblock: (id: string) =>
     api.patch<{ ok: true }>(`/order-requests/${id}/unblock`).then((r) => r.data),
 };
