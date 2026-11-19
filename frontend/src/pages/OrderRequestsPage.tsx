@@ -77,7 +77,6 @@ import {
   buildOrderRequestOrderHref,
   orderRequestKeys,
   useMarkOrderRequestCalling,
-  useOrderRequestCounts,
   useOrderRequestOutcome,
   useReleaseOrderRequestCalling,
   useUnblockOrderRequest,
@@ -88,13 +87,43 @@ import {
   isOperatorCallSource,
   ORDER_REQUEST_SOURCES,
   useOrderRequestSourceCounts,
-  type OrderRequestView,
+  useOrderRequestStageCounts,
+  useClaimOrderRequest,
+  useReleaseOrderRequest,
+  useSetOrderRequestTemperature,
+  useConfirmOrderRequestMatch,
+  LEAD_STAGES,
+  LEAD_TEMPERATURES,
+  type LeadStage,
+  type LeadTemperature,
 } from '@/modules/order-requests';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { InfoCallout } from '@/components/common';
 import { useManagerAccess } from '@/lib/use-manager-access';
 import { InstagramGlyph } from '@/components/common/social-icons';
 import { InstagramChatPanel } from '@/components/order-requests/InstagramChatPanel';
 
-const VIEWS: readonly OrderRequestView[] = ['open', 'closed'];
+/** Lead bosqichlari — tab tartibi; odatiy — «Qo'ng'iroqqa tayyor». */
+const STAGE_ICONS: Record<LeadStage, React.ComponentType<{ className?: string }>> = {
+  new: Inbox,
+  ai: Sparkles,
+  ready: PhoneCall,
+  working: UserRound,
+  later: CalendarClock,
+  closed: CheckCircle2,
+};
+
+/** Toifa belgisi — rangi bilan (issiq — to'q sariq, iliq — sariq, sovuq — kulrang). */
+const TEMPERATURE_TONE: Record<LeadTemperature, string> = {
+  hot: 'bg-orange-500/15 text-orange-700 dark:text-orange-300',
+  warm: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
+  cold: 'bg-muted text-muted-foreground',
+};
 
 type T = (key: string, params?: Record<string, string | number>) => string;
 
@@ -121,11 +150,14 @@ function waitingLabel(since: string, t: T): string {
 
 export function OrderRequestsPage() {
   const { t } = useTranslation();
-  const [view, setView] = useUrlTabs<OrderRequestView>('view', VIEWS, 'open');
-  const counts = useOrderRequestCounts();
+  const [stage, setStage] = useUrlTabs<LeadStage>('stage', LEAD_STAGES, 'ready');
+  const view = stage === 'closed' ? 'closed' : 'open';
   const [calling, setCalling] = useState<OrderRequest | null>(null);
   const [source, setSource] = useState('');
+  const [temperature, setTemperature] = useState('');
+  const [mine, setMine] = useState(false);
   const { data: sourceCounts } = useOrderRequestSourceCounts(view);
+  const { data: stageCounts } = useOrderRequestStageCounts(source);
   const sourceTotal = Object.values(sourceCounts ?? {}).reduce((a, b) => a + b, 0);
 
   return (
@@ -136,23 +168,49 @@ export function OrderRequestsPage() {
         icon={ShoppingBasket}
       />
 
-      <Tabs value={view} onValueChange={(v) => setView(v as OrderRequestView)}>
-        <div className={segmentTabsShell}>
+      {/* Lead bosqichlari — har lead aniq bitta bosqichda (`lead-pipeline.ts`). */}
+      <Tabs value={stage} onValueChange={(v) => setStage(v as LeadStage)}>
+        <div className={cn(segmentTabsShell, 'overflow-x-auto')}>
           <TabsList className={segmentTabsList}>
-            <TabsTrigger value="open" className={segmentTabsTrigger}>
-              <Inbox className="size-4 shrink-0 opacity-70" />
-              {t('orderRequests.views.open')}
-              {counts.data?.open ? (
-                <span className={segmentTabsCountBadge}>{counts.data.open}</span>
-              ) : null}
-            </TabsTrigger>
-            <TabsTrigger value="closed" className={segmentTabsTrigger}>
-              <CheckCircle2 className="size-4 shrink-0 opacity-70" />
-              {t('orderRequests.views.closed')}
-            </TabsTrigger>
+            {LEAD_STAGES.map((s) => {
+              const Icon = STAGE_ICONS[s];
+              const n = stageCounts?.[s] ?? 0;
+              return (
+                <TabsTrigger key={s} value={s} className={segmentTabsTrigger}>
+                  <Icon className="size-4 shrink-0 opacity-70" />
+                  {t(`orderRequests.pipeline.${s}`)}
+                  {s !== 'closed' && n ? (
+                    <span className={segmentTabsCountBadge}>{n}</span>
+                  ) : null}
+                </TabsTrigger>
+              );
+            })}
           </TabsList>
         </div>
       </Tabs>
+      <p className="-mt-2 text-xs text-muted-foreground">
+        {t(`orderRequests.stageHint.${stage}`)}
+      </p>
+
+      <FilterCountChips
+        activeValue={mine ? 'mine' : temperature}
+        onSelect={(v) => {
+          if (v === 'mine') {
+            setMine((m) => !m);
+            return;
+          }
+          setMine(false);
+          setTemperature(v);
+        }}
+        items={[
+          { value: '', label: t('orderRequests.temperature.all') },
+          ...LEAD_TEMPERATURES.map((x) => ({
+            value: x,
+            label: t(`orderRequests.temperature.${x}`),
+          })),
+          { value: 'mine', label: t('orderRequests.mine') },
+        ]}
+      />
 
       {/*
         Kartalar «Qo'ng'iroqlar» sahifasidagi qo'ng'iroq kartasi
@@ -176,13 +234,18 @@ export function OrderRequestsPage() {
       />
 
       <PaginatedListView<OrderRequest>
-        queryKey={[...orderRequestKeys.all, 'page', view, source]}
+        queryKey={[...orderRequestKeys.all, 'page', stage, source, temperature, mine]}
         url="/order-requests"
-        params={{ view, ...(source ? { source } : {}) }}
+        params={{
+          stage,
+          ...(source ? { source } : {}),
+          ...(temperature ? { temperature } : {}),
+          ...(mine ? { mine: 'me' } : {}),
+        }}
         bare
         refetchInterval={view === 'open' ? 30_000 : false}
         loadingState={<LoadingState kind="data" />}
-        emptyTitle={t(`orderRequests.empty.${view}.title`)}
+        emptyTitle={t(`orderRequests.stageEmpty.${stage}`)}
         emptyDescription={t(`orderRequests.empty.${view}.description`)}
       >
         {(rows) => (
@@ -316,6 +379,7 @@ function RequestCard({
                 : null}
             </p>
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <LeadChips request={request} canWork={canWork} />
               <CustomerContext request={request} />
               {/* Instagram'da operator gaplashgach «kutmoqda» yolg'on bo'lardi. */}
               {open && !(fromInstagram && request.firstContactAt) ? (
@@ -344,6 +408,9 @@ function RequestCard({
       </div>
 
       <CardContent className="space-y-3 p-3">
+        {open && request.customerMatchCheck ? (
+          <MatchCheck request={request} canWork={canWork} />
+        ) : null}
         {/* Javobsiz qo'ng'iroqdan ochilgan so'rovda mijoz hech narsa
             tanlamagan — to'rtta «noma'lum» o'rniga bitta fakt: qachon va
             necha marta qo'ng'iroq qildi. */}
@@ -460,6 +527,139 @@ function RequestCard({
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * Toifa (bosilsa o'zgartiriladi) va mas'ul — yoki navbatdan «Olish».
+ * Toifa avtomatik, operator qo'ygani «qo'lda» belgisi bilan.
+ */
+function LeadChips({
+  request,
+  canWork,
+}: {
+  request: OrderRequest;
+  canWork: boolean;
+}) {
+  const { t } = useTranslation();
+  const me = useAuthStore((s) => s.user?.id);
+  const claim = useClaimOrderRequest();
+  const release = useReleaseOrderRequest();
+  const setTemp = useSetOrderRequestTemperature();
+  const open = request.status === 'pending';
+  const temp = request.temperature;
+  const run = (p: Promise<unknown>) =>
+    p.catch((err) => toast.error(err instanceof Error ? err.message : String(err)));
+  return (
+    <>
+      {temp ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild disabled={!canWork || !open}>
+            <button
+              type="button"
+              className={cn(
+                'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold',
+                TEMPERATURE_TONE[temp],
+              )}
+              title={
+                request.temperatureManual
+                  ? t('orderRequests.temperature.manual')
+                  : t('orderRequests.temperature.auto')
+              }
+            >
+              {t(`orderRequests.temperature.${temp}`)}
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            {LEAD_TEMPERATURES.map((x) => (
+              <DropdownMenuItem
+                key={x}
+                onClick={() => void run(setTemp.mutateAsync({ id: request.id, temperature: x }))}
+              >
+                {t(`orderRequests.temperature.${x}`)}
+              </DropdownMenuItem>
+            ))}
+            {request.temperatureManual ? (
+              <DropdownMenuItem
+                onClick={() =>
+                  void run(setTemp.mutateAsync({ id: request.id, temperature: null }))
+                }
+              >
+                {t('orderRequests.temperature.resetAuto')}
+              </DropdownMenuItem>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+      {request.owner ? (
+        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-xs font-medium">
+          <UserRound className="size-3" />
+          {request.owner.id === me
+            ? t('orderRequests.ownerMe')
+            : t('orderRequests.owner', { name: request.owner.fullName ?? '—' })}
+          {open && canWork && request.owner.id === me ? (
+            <button
+              type="button"
+              className="ml-1 text-muted-foreground underline-offset-2 hover:underline"
+              onClick={() => void run(release.mutateAsync(request.id))}
+            >
+              {t('orderRequests.release')}
+            </button>
+          ) : null}
+        </span>
+      ) : open && canWork ? (
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-6 rounded-full px-2.5 text-xs"
+          disabled={claim.isPending}
+          onClick={() => void run(claim.mutateAsync(request.id))}
+        >
+          {t('orderRequests.claim')}
+        </Button>
+      ) : null}
+    </>
+  );
+}
+
+/** Raqam bazadagi boshqa mijozga mos keldi — jimgina emas, operator tasdiqlaydi. */
+function MatchCheck({
+  request,
+  canWork,
+}: {
+  request: OrderRequest;
+  canWork: boolean;
+}) {
+  const { t } = useTranslation();
+  const confirm = useConfirmOrderRequestMatch();
+  const c = request.customer;
+  const act = (yes: boolean) =>
+    confirm
+      .mutateAsync({ id: request.id, confirm: yes })
+      .catch((err) => toast.error(err instanceof Error ? err.message : String(err)));
+  return (
+    <InfoCallout tone="warning" title={t('orderRequests.match.title')}>
+      {t('orderRequests.match.body', {
+        name: c.fullName || formatPhoneOrDash(c.phoneNumber),
+        phone: formatPhoneOrDash(c.phoneNumber),
+        orders: c.ordersCount,
+      })}
+      {canWork ? (
+        <span className="mt-2 flex flex-wrap gap-2">
+          <Button size="sm" disabled={confirm.isPending} onClick={() => void act(true)}>
+            {t('orderRequests.match.yes')}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={confirm.isPending}
+            onClick={() => void act(false)}
+          >
+            {t('orderRequests.match.no')}
+          </Button>
+        </span>
+      ) : null}
+    </InfoCallout>
   );
 }
 

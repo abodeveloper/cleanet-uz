@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsBoolean,
   IsDateString,
   IsIn,
   IsOptional,
@@ -7,6 +8,12 @@ import {
   MaxLength,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination.dto';
+import {
+  LEAD_STAGES,
+  LEAD_TEMPERATURES,
+  type LeadStage,
+  type LeadTemperature,
+} from '../lead-pipeline';
 import { FOLLOW_UP_DEFER_REASONS } from '../../../common/enums';
 import {
   ORDER_REQUEST_DECLINE_REASONS,
@@ -21,6 +28,24 @@ export class OrderRequestsQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsIn(['open', 'closed'])
   view?: 'open' | 'closed';
+
+  /** Lead bosqichi (`LEAD_STAGES`) — berilsa `view` o'rniga. */
+  @ApiPropertyOptional({ enum: LEAD_STAGES })
+  @IsOptional()
+  @IsIn([...LEAD_STAGES])
+  stage?: LeadStage;
+
+  /** Toifa (issiq / iliq / sovuq). */
+  @ApiPropertyOptional({ enum: LEAD_TEMPERATURES })
+  @IsOptional()
+  @IsIn([...LEAD_TEMPERATURES])
+  temperature?: LeadTemperature;
+
+  /** Faqat shu xodim mas'ul bo'lganlar («Meniki») — controller to'ldiradi. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  mine?: string;
 
   /** Manba bo'yicha (`ORDER_REQUEST_SOURCES`); bo'sh — hammasi. */
   @ApiPropertyOptional({ enum: ORDER_REQUEST_SOURCES })
@@ -80,4 +105,19 @@ export class OrderRequestPhoneDto {
   @IsString()
   @MaxLength(32)
   phone: string;
+}
+
+export class OrderRequestTemperatureDto {
+  /** `null` — avtomatikka qaytarish. */
+  @ApiPropertyOptional({ enum: LEAD_TEMPERATURES, nullable: true })
+  @IsOptional()
+  @IsIn([...LEAD_TEMPERATURES, null])
+  temperature: LeadTemperature | null;
+}
+
+export class OrderRequestMatchDto {
+  /** `true` — shu odam; `false` — boshqa odam, bog'lanish olinadi. */
+  @ApiProperty()
+  @IsBoolean()
+  confirm: boolean;
 }

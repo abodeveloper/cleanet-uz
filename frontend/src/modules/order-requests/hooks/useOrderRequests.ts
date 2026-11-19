@@ -1,6 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { orderRequestsApi } from '../api/order-requests.api';
-import type { OrderRequestOutcomeInput } from '../types/order-request.types';
+import type {
+  LeadTemperature,
+  OrderRequestOutcomeInput,
+} from '../types/order-request.types';
 
 export const orderRequestKeys = {
   all: ['order-requests'] as const,
@@ -33,6 +36,36 @@ export function useOrderRequestSourceCounts(view: string) {
     queryFn: () => orderRequestsApi.sourceCounts(view),
     refetchInterval: view === 'open' ? 30_000 : false,
   });
+}
+
+/** Lead bosqichlari soni (tablar). */
+export function useOrderRequestStageCounts(source: string) {
+  return useQuery({
+    queryKey: [...orderRequestKeys.all, 'stage-counts', source] as const,
+    queryFn: () => orderRequestsApi.stageCounts(source),
+    refetchInterval: 30_000,
+  });
+}
+
+export function useClaimOrderRequest() {
+  return useInvalidating((id: string) => orderRequestsApi.claim(id));
+}
+
+export function useReleaseOrderRequest() {
+  return useInvalidating((id: string) => orderRequestsApi.release(id));
+}
+
+export function useSetOrderRequestTemperature() {
+  return useInvalidating(
+    (vars: { id: string; temperature: LeadTemperature | null }) =>
+      orderRequestsApi.setTemperature(vars.id, vars.temperature),
+  );
+}
+
+export function useConfirmOrderRequestMatch() {
+  return useInvalidating((vars: { id: string; confirm: boolean }) =>
+    orderRequestsApi.confirmMatch(vars.id, vars.confirm),
+  );
 }
 
 /** Buyurtma formasida — operator mijoz bilan nima kelishganini ko'rib turadi. */

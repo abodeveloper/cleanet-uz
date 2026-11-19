@@ -28,6 +28,12 @@ export function isOperatorCallSource(source: string): boolean {
   return source === 'call' || source === 'outreach';
 }
 export type OrderRequestWhen = 'today' | 'tomorrow' | 'agree';
+
+/** Lead bosqichi — backend `lead-pipeline.ts` bilan bir xil tartibda. */
+export const LEAD_STAGES = ['new', 'ai', 'ready', 'working', 'later', 'closed'] as const;
+export type LeadStage = (typeof LEAD_STAGES)[number];
+export const LEAD_TEMPERATURES = ['hot', 'warm', 'cold'] as const;
+export type LeadTemperature = (typeof LEAD_TEMPERATURES)[number];
 export type OrderRequestView = 'open' | 'closed';
 
 export const ORDER_REQUEST_DECLINE_REASONS = [
@@ -53,6 +59,15 @@ export interface OrderRequest {
   id: string;
   status: OrderRequestStatus;
   source: OrderRequestSource | string;
+  /** Lead jarayoni (serverda hisoblanadi). */
+  stage?: LeadStage;
+  temperature?: LeadTemperature;
+  /** Toifani operator qo'lda qo'ygan. */
+  temperatureManual?: boolean;
+  /** Mas'ul operator (navbatdan «Olish»). */
+  owner?: { id: string; fullName: string | null } | null;
+  /** Raqam bazadagi boshqa mijozga mos keldi — «Shu odammi?». */
+  customerMatchCheck?: boolean;
   /** Shu so'rovga yozilgan javobsiz qo'ng'iroqlar soni va oxirgisi. */
   missedCalls?: number;
   lastMissedCallAt?: string | null;

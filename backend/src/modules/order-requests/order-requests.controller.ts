@@ -20,6 +20,8 @@ import {
   OrderRequestOutcomeDto,
   OrderRequestPhoneDto,
   OrderRequestsQueryDto,
+  OrderRequestMatchDto,
+  OrderRequestTemperatureDto,
 } from './dto/order-request.dto';
 import { OrderRequestsService } from './order-requests.service';
 import { ManagerGate } from '../../common/decorators/requires-action.decorator';
@@ -39,8 +41,12 @@ export class OrderRequestsController {
   @Get()
   @Roles(...HANDLERS)
   @ApiOperation({ summary: "Botdan kelgan buyurtma so'rovlari" })
-  list(@Query() query: OrderRequestsQueryDto) {
-    return this.service.list(query);
+  list(@Query() query: OrderRequestsQueryDto, @CurrentUser() user: AuthUser) {
+    // «Meniki» — mijoz `mine=me` yuboradi, kimligi tokendan.
+    return this.service.list({
+      ...query,
+      mine: query.mine ? user.userId : undefined,
+    });
   }
 
   @Get('counts')
@@ -48,6 +54,13 @@ export class OrderRequestsController {
   @ApiOperation({ summary: "Yangi va ko'rib chiqilgan so'rovlar soni" })
   counts() {
     return this.service.counts();
+  }
+
+  @Get('stage-counts')
+  @Roles(...HANDLERS)
+  @ApiOperation({ summary: 'Lead bosqichlari soni (tablar)' })
+  stageCounts(@Query('source') source?: string) {
+    return this.service.stageCountsForTenant(source || null);
   }
 
   @Get('customer/:customerId')
@@ -117,6 +130,51 @@ export class OrderRequestsController {
     @Body() dto: OrderRequestPhoneDto,
   ) {
     return this.service.attachPhone(id, dto.phone);
+  }
+
+  @Post(':id/claim')
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
+  @Roles(...HANDLERS)
+  @ApiOperation({ summary: 'Leadni navbatdan olish (mas\'ul bo\'lish)' })
+  claim(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    // Rahbar va menejer boshqa operator olganini ham o'ziga ola oladi.
+    return this.service.claimLead(id, user, user.role !== UserRole.OPERATOR);
+  }
+
+  @Post(':id/release')
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
+  @Roles(...HANDLERS)
+  @ApiOperation({ summary: 'Leadni navbatga qaytarish' })
+  release(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.service.releaseLead(id, user, user.role !== UserRole.OPERATOR);
+  }
+
+  @Patch(':id/temperature')
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
+  @Roles(...HANDLERS)
+  @ApiOperation({ summary: 'Lead toifasi (issiq / iliq / sovuq) — qo‘lda' })
+  temperature(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: OrderRequestTemperatureDto,
+  ) {
+    return this.service.setTemperature(id, dto.temperature ?? null);
+  }
+
+  @Post(':id/match')
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
+  @Roles(...HANDLERS)
+  @ApiOperation({ summary: '«Bazadagi mijoz — shu odammi?» javobi' })
+  match(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: OrderRequestMatchDto,
+  ) {
+    return this.service.confirmMatch(id, dto.confirm);
   }
 
   @Patch(':id/unblock')

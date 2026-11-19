@@ -5138,6 +5138,30 @@ ism yonida belgi (oddiy «Mijoz» — belgisiz).
   vaqtidan tashqarida jim (`customerSchedule.openNow`), 2 kundan eskisi
   olinmaydi.
 
+**Lead JARAYONI — bosqich, mas'ul, toifa** (2026-11-19, rahbar bilan
+kelishilgan; qoidalar sof — `order-requests/lead-pipeline.ts`). Bosqich
+USTUNDA saqlanmaydi, maydonlardan hisoblanadi (`leadStage` = SQL
+`leadStageSql`, int-test tenglikni tekshiradi): Yangi → AI suhbatda (AI
+yozgan) → Qo'ng'iroqqa tayyor (telefon + xizmat; Instagram'dan boshqa
+manbada telefon yetarli) → Ishlanmoqda (`owner_id` yoki `first_contact_at`)
+→ Keyinroq (kelajakdagi `callback_at`) → Yakunlangan. «Murojaatlar»
+tablari shu bosqichlar (`?stage=`, odatiy — «Qo'ng'iroqqa tayyor»,
+`GET /order-requests/stage-counts`). Mas'ul — navbatdan «Olish»
+(`POST :id/claim`, birinchisi yutadi; rahbar/menejer qayta biriktiradi),
+qo'ng'iroq, natija va Instagram javobi ham mas'ulsiz leadni o'zi oladi
+(`claimIfFree`); «Bo'shatish» (`:id/release`); «Meniki» filtri. Toifa —
+Issiq / Iliq / Sovuq avtomatik (`leadTemperature`: xizmat+telefon+kun /
+xizmat, manzil yoki telefon / qolgani), operator kartada o'zgartiradi
+(`PATCH :id/temperature`, `null` — avtomatikka). Yakuniy natija faqat
+ODAMDAN; avtomatik — buyurtma ochilsa va 3 kun hech qanday harakat
+bo'lmasa (`autoCloseStale`, soatlik, `unreachable` + sabab; kelajakdagi
+qayta qo'ng'iroqli lead yopilmaydi; `UPDATE … RETURNING` natijasi
+`[qatorlar, soni]`). AI topgan raqam bazadagi BOSHQA mijozga mos kelsa
+`customer_match_check` — kartada «Shu odammi?» (`POST :id/match`; «yo'q» —
+bog'lanish va raqam olinadi). Migratsiya `1793480000000`. Guard:
+`order-requests/lead-pipeline.int.spec.ts`. Keyingi bosqich — «Yozishmalar»
+inbox (eskiz bilan).
+
 **Reklama kuzatuvi — «mijoz qaysi reklamadan keldi?»** (2026-11-19, rahbar
 bilan kelishilgan; `modules/marketing`, sahifa «Hisobotlar → Reklama»
 `/reports/marketing`, ko'rish — rahbar va menejer, yozish — faqat rahbar).

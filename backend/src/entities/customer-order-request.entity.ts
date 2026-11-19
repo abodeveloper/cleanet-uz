@@ -297,6 +297,27 @@ export class CustomerOrderRequest extends BaseTenantEntity {
    * jim qilmaydi. `ai_paused_at` — operator AI'ni qo'lda to'xtatdi (yozmasdan).
    * Ikkalasidan keyingisi amal qiladi.
    */
+  /**
+   * Mas'ul operator — navbatdan «Olish» bilan (yoki birinchi amali bilan) oladi.
+   * FK ATAYLAB yo'q (xodim o'chsa ham iz qolsin), ism ko'rinishda alohida.
+   */
+  @Column({ name: 'owner_id', type: 'uuid', nullable: true })
+  ownerId: string | null;
+
+  @Column({ name: 'owner_at', type: 'timestamptz', nullable: true })
+  ownerAt: Date | null;
+
+  /** Operator qo'ygan toifa (`hot|warm|cold`); bo'sh — avtomatik (`leadTemperature`). */
+  @Column({ type: 'varchar', length: 8, nullable: true })
+  temperature: string | null;
+
+  /**
+   * Raqam bazadagi BOSHQA (mavjud) mijozga mos keldi — operator «Shu odammi?»
+   * ni tasdiqlaguncha belgi turadi (jimgina bog'lash xato odamga olib borgan).
+   */
+  @Column({ name: 'customer_match_check', type: 'boolean', default: false })
+  customerMatchCheck: boolean;
+
   @Column({ name: 'ai_resumed_at', type: 'timestamptz', nullable: true })
   aiResumedAt: Date | null;
 

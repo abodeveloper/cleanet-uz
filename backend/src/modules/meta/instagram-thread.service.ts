@@ -204,6 +204,8 @@ export class InstagramThreadService {
       {
         aiHandoffAt: null,
         aiHandoffReason: null,
+        // Yozgan operator — mas'ul (hali hech kim olmagan bo'lsa).
+        ...(request.ownerId ? {} : { ownerId: userId, ownerAt: now }),
         ...(request.firstContactAt
           ? {}
           : { firstContactAt: now, firstContactById: userId, handledById: userId }),

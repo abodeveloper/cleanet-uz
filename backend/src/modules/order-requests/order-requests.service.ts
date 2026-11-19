@@ -36,6 +36,17 @@ import {
 import { NotificationReminder } from '../../entities/notification-reminder.entity';
 import { Order } from '../../entities/order.entity';
 import { User } from '../../entities/user.entity';
+import {
+  LEAD_AUTO_CLOSE_DAYS,
+  OPEN_LEAD_STAGES,
+  isTemperature,
+  leadStage,
+  leadStageSql,
+  leadTemperature,
+  leadTemperatureSql,
+  type LeadStage,
+  type LeadTemperature,
+} from './lead-pipeline';
 import { notificationEmoji } from '../notifications/notification-emoji';
 import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -112,7 +123,9 @@ export class OrderRequestsService {
 
   async list(query: OrderRequestsQueryDto) {
     const companyId = this.tenantService.requireCompanyId();
-    const view = query.view ?? 'open';
+    // Bosqich (lead jarayoni) — `view` eski mijozlar uchun qoladi.
+    const stage: LeadStage | null = query.stage ?? null;
+    const view = stage ? (stage === 'closed' ? 'closed' : 'open') : (query.view ?? 'open');
     const { page, limit, skip } = resolvePagination(query);
     const qb = this.repo
       .createQueryBuilder('r')
@@ -145,18 +158,82 @@ export class OrderRequestsService {
     if (query.source) {
       qb.andWhere('r.source = :source', { source: query.source });
     }
+    if (stage && stage !== 'closed') {
+      qb.andWhere(`(${leadStageSql('r')}) = :stage`, { stage });
+    }
+    if (query.temperature) {
+      qb.andWhere(`(${leadTemperatureSql('r')}) = :temperature`, {
+        temperature: query.temperature,
+      });
+    }
+    if (query.mine) {
+      qb.andWhere('r.owner_id = :me', { me: query.mine });
+    }
     const [items, total] = await qb.skip(skip).take(limit).getManyAndCount();
     const history = await this.customerHistory(companyId, items);
     const area = await loadServiceArea(this.repo.manager, companyId);
+    const lead = await this.leadContext(items);
     return {
       ...buildPaginatedResult(
-        items.map((r) => this.toView(r, history, area)),
+        items.map((r) => this.toView(r, history, area, lead)),
         total,
         page,
         limit,
       ),
       counts: await this.counts(),
+      stageCounts: await this.stageCounts(companyId, query.source ?? null),
     };
+  }
+
+  /**
+   * Bosqich sonlari (tablar) — manba filtri bilan, toifasiz. Yakunlangan —
+   * hammasi. Bitta so'rov: bosqich ifodasi bo'yicha guruh.
+   */
+  async stageCounts(
+    companyId: string,
+    source: string | null,
+  ): Promise<Record<LeadStage, number>> {
+    const rows: { stage: LeadStage; n: string }[] = await this.repo
+      .createQueryBuilder('r')
+      .select(`(${leadStageSql('r')})`, 'stage')
+      .addSelect('COUNT(*)', 'n')
+      .where('r.companyId = :companyId', { companyId })
+      .andWhere(source ? 'r.source = :source' : '1=1', { source })
+      .groupBy('stage')
+      .getRawMany();
+    const out = Object.fromEntries(
+      [...OPEN_LEAD_STAGES, 'closed'].map((s) => [s, 0]),
+    ) as Record<LeadStage, number>;
+    for (const r of rows) out[r.stage] = Number(r.n) || 0;
+    return out;
+  }
+
+  async stageCountsForTenant(source: string | null) {
+    return this.stageCounts(this.tenantService.requireCompanyId(), source);
+  }
+
+  /** Ko'rinish uchun: mas'ullar ismi va AI javob yozgan murojaatlar. */
+  private async leadContext(items: CustomerOrderRequest[]): Promise<LeadContext> {
+    const ownerIds = [...new Set(items.map((r) => r.ownerId).filter(Boolean))] as string[];
+    const owners = new Map<string, string>();
+    if (ownerIds.length) {
+      const users = await this.userRepo.find({
+        where: { id: In(ownerIds) },
+        select: ['id', 'fullName'],
+      });
+      for (const u of users) owners.set(u.id, u.fullName);
+    }
+    const igIds = items.filter((r) => r.source === 'instagram').map((r) => r.id);
+    const aiReplied = new Set<string>();
+    if (igIds.length) {
+      const rows: { request_id: string }[] = await this.repo.query(
+        `SELECT DISTINCT request_id FROM instagram_messages
+          WHERE request_id = ANY($1) AND by_ai`,
+        [igIds],
+      );
+      for (const r of rows) aiReplied.add(r.request_id);
+    }
+    return { owners, aiReplied };
   }
 
   /**
@@ -198,6 +275,7 @@ export class OrderRequestsService {
       r,
       history,
       await loadServiceArea(this.repo.manager, companyId),
+      await this.leadContext([r]),
     );
   }
 
@@ -215,7 +293,8 @@ export class OrderRequestsService {
     });
     const history = await this.customerHistory(companyId, items);
     const area = await loadServiceArea(this.repo.manager, companyId);
-    return items.map((r) => this.toView(r, history, area));
+    const lead = await this.leadContext(items);
+    return items.map((r) => this.toView(r, history, area, lead));
   }
 
   async counts(): Promise<{ open: number; closed: number; due: number }> {
@@ -250,7 +329,117 @@ export class OrderRequestsService {
       { callingById: user.userId, callingAt: new Date() },
     );
     if (!res.affected) throw this.notOpen();
+    // Qo'ng'iroq qilgan — leadni olgan (mas'ulsiz bo'lsa).
+    await this.claimIfFree(companyId, id, user.userId);
     return { ok: true };
+  }
+
+  /** Mas'ul bo'lmasa — shu xodim mas'ul bo'ladi (atomar, birinchisi yutadi). */
+  async claimIfFree(companyId: string, id: string, userId: string): Promise<boolean> {
+    const res = await this.repo
+      .createQueryBuilder()
+      .update(CustomerOrderRequest)
+      .set({ ownerId: userId, ownerAt: () => 'now()' })
+      .where('id = :id AND company_id = :companyId AND owner_id IS NULL', {
+        id,
+        companyId,
+      })
+      .execute();
+    return !!res.affected;
+  }
+
+  /**
+   * Navbatdan «Olish». Boshqa operator olgan bo'lsa — rad (rahbar va menejer
+   * qayta biriktira oladi: `force`).
+   */
+  async claimLead(id: string, user: AuthUser, force = false) {
+    const companyId = this.tenantService.requireCompanyId();
+    const request = await this.repo.findOne({
+      where: { id, companyId, status: 'pending' },
+      select: ['id', 'ownerId'],
+    });
+    if (!request) throw this.notOpen();
+    if (request.ownerId && request.ownerId !== user.userId && !force) {
+      throw new BadRequestException('Bu leadni boshqa operator olgan');
+    }
+    await this.repo.update(
+      { id, companyId },
+      { ownerId: user.userId, ownerAt: new Date() },
+    );
+    return this.findOne(id);
+  }
+
+  /** Bo'shatish — navbatga qaytadi (o'z leadi yoki rahbar/menejer). */
+  async releaseLead(id: string, user: AuthUser, canAny: boolean) {
+    const companyId = this.tenantService.requireCompanyId();
+    const res = await this.repo.update(
+      canAny
+        ? { id, companyId, status: 'pending' }
+        : { id, companyId, status: 'pending', ownerId: user.userId },
+      { ownerId: null, ownerAt: null },
+    );
+    if (!res.affected) throw this.notOpen();
+    return this.findOne(id);
+  }
+
+  /** Toifani qo'lda qo'yish; `null` — avtomatikka qaytarish. */
+  async setTemperature(id: string, temperature: LeadTemperature | null) {
+    const companyId = this.tenantService.requireCompanyId();
+    const res = await this.repo.update(
+      { id, companyId },
+      { temperature: temperature ?? null },
+    );
+    if (!res.affected) throw new NotFoundException("So'rov topilmadi");
+    return this.findOne(id);
+  }
+
+  /**
+   * «Bazadagi mijoz — shu odammi?» Ha — belgi olinadi. Yo'q — bog'lanish va
+   * raqam olinadi (operator to'g'ri raqamni so'raydi yoki AI qayta so'raydi).
+   */
+  async confirmMatch(id: string, confirm: boolean) {
+    const companyId = this.tenantService.requireCompanyId();
+    const res = await this.repo.update(
+      { id, companyId, status: 'pending' },
+      confirm
+        ? { customerMatchCheck: false }
+        : {
+            customerMatchCheck: false,
+            customerId: null,
+            customerPhone: null,
+            newCustomer: false,
+          },
+    );
+    if (!res.affected) throw this.notOpen();
+    return this.findOne(id);
+  }
+
+  /**
+   * 3 kun hech kim harakat qilmagan ochiq lead — «Yo'qotildi: javob bermadi»
+   * (`unreachable`). Harakat: murojaat o'zgargan payt va Instagram xabarlari.
+   * Kelajakdagi qayta qo'ng'iroq vaqti bor lead yopilmaydi.
+   */
+  @Cron(CronExpression.EVERY_HOUR)
+  async autoCloseStale(): Promise<number> {
+    // Postgres'da TypeORM UPDATE … RETURNING natijasi `[qatorlar, soni]`.
+    const res: [{ id: string }[], number] | { id: string }[] = await this.repo.query(
+      `UPDATE customer_order_requests r
+          SET status = 'unreachable',
+              reject_reason = $2,
+              calling_by_id = NULL, calling_at = NULL,
+              updated_at = now()
+        WHERE r.status = 'pending'
+          AND (r.callback_at IS NULL OR r.callback_at < now())
+          AND GREATEST(r.updated_at, r.created_at,
+                COALESCE((SELECT MAX(m.sent_at) FROM instagram_messages m
+                           WHERE m.request_id = r.id), r.created_at))
+              < now() - ($1 || ' days')::interval
+        RETURNING r.id`,
+      [String(LEAD_AUTO_CLOSE_DAYS), `${LEAD_AUTO_CLOSE_DAYS} kun javobsiz — avtomatik yopildi`],
+    );
+    const rows = Array.isArray(res[0]) ? (res[0] as { id: string }[]) : (res as { id: string }[]);
+    if (rows.length) this.logger.log(`Lead: ${rows.length} ta eski murojaat yopildi`);
+    return rows.length;
   }
 
   /**
@@ -274,6 +463,7 @@ export class OrderRequestsService {
       where: { id, companyId, status: 'pending' },
     });
     if (!request) throw this.notOpen();
+    await this.claimIfFree(companyId, id, user.userId);
     const actor = await this.userRepo.findOne({
       where: { id: user.userId },
       select: ['id', 'fullName'],
@@ -449,6 +639,11 @@ export class OrderRequestsService {
     companyId: string,
     id: string,
     rawPhone: string,
+    /**
+     * Raqamni AI (mijoz xabaridan) topdi — bazadagi MAVJUD odamga mos kelsa,
+     * operator «Shu odammi?» ni tasdiqlaguncha belgi turadi.
+     */
+    opts: { checkMatch?: boolean } = {},
   ): Promise<{ customerId: string }> {
     const phone = normalizeUzPhone(rawPhone ?? '');
     if (!phone) throw new BadRequestException('Telefon raqam noto‘g‘ri');
@@ -473,6 +668,7 @@ export class OrderRequestsService {
       )
       .getOne();
     let created = false;
+    const matchedExisting = !!customer && customer.id !== request.customerId;
     // Mijoz raqamini TUZATDI (xato yozgan edi): shu murojaat yaratgan, hali
     // buyurtmasiz odamning raqami almashtiriladi — ikkinchi odam ochilmaydi.
     if (!customer && request.customerId && request.newCustomer) {
@@ -519,6 +715,7 @@ export class OrderRequestsService {
         customerPhone: customer.phoneNumber,
         customerName: customer.nameUnknown ? request.customerName : customer.fullName,
         newCustomer: created,
+        customerMatchCheck: !!opts.checkMatch && matchedExisting,
       },
     );
     return { customerId: customer.id };
@@ -1205,6 +1402,7 @@ export class OrderRequestsService {
     r: CustomerOrderRequest,
     history: Map<string, number>,
     area: Awaited<ReturnType<typeof loadServiceArea>>,
+    lead: LeadContext = { owners: new Map(), aiReplied: new Set() },
   ) {
     const lat = r.locationLat != null ? Number(r.locationLat) : null;
     const lng = r.locationLng != null ? Number(r.locationLng) : null;
@@ -1218,10 +1416,34 @@ export class OrderRequestsService {
       r.callingAt &&
       Date.now() - new Date(r.callingAt).getTime() <
         ORDER_REQUEST_CALLING_MINUTES * 60_000;
+    const servicesCount = r.services?.length ?? 0;
     return {
       id: r.id,
       status: r.status,
       source: r.source,
+      // Lead jarayoni — bosqich va toifa maydonlardan (`lead-pipeline.ts`).
+      stage: leadStage({
+        status: r.status,
+        callbackAt: r.callbackAt,
+        ownerId: r.ownerId,
+        firstContactAt: r.firstContactAt,
+        source: r.source,
+        servicesCount,
+        customerPhone: r.customerPhone,
+        hasAiReply: lead.aiReplied.has(r.id),
+      }),
+      temperature: leadTemperature({
+        temperature: r.temperature,
+        servicesCount,
+        customerPhone: r.customerPhone,
+        preferredWhen: r.preferredWhen,
+        addressText: r.addressText,
+      }),
+      temperatureManual: isTemperature(r.temperature),
+      owner: r.ownerId
+        ? { id: r.ownerId, fullName: lead.owners.get(r.ownerId) ?? null }
+        : null,
+      customerMatchCheck: r.customerMatchCheck,
       missedCalls: r.missedCalls ?? 0,
       lastMissedCallAt: r.lastMissedCallAt,
       instagram: r.instagramSenderId
@@ -1310,3 +1532,8 @@ function todayOpening(now: Date, openMinute: number): Date {
     Date.parse(`${day}T00:00:00Z`) + (openMinute - 5 * 60) * 60_000,
   );
 }
+
+type LeadContext = {
+  owners: Map<string, string>;
+  aiReplied: Set<string>;
+};

@@ -4,6 +4,8 @@ import type {
   OrderRequestCounts,
   OrderRequestOutcomeInput,
   InstagramThread,
+  LeadStage,
+  LeadTemperature,
 } from '../types/order-request.types';
 
 export const orderRequestsApi = {
@@ -22,6 +24,27 @@ export const orderRequestsApi = {
       .get<Record<string, number>>('/order-requests/source-counts', {
         params: { view },
       })
+      .then((r) => r.data),
+
+  /** Lead bosqichlari soni — tablar. */
+  stageCounts: (source: string) =>
+    api
+      .get<Record<LeadStage, number>>('/order-requests/stage-counts', {
+        params: source ? { source } : {},
+      })
+      .then((r) => r.data),
+
+  claim: (id: string) =>
+    api.post<OrderRequest>(`/order-requests/${id}/claim`).then((r) => r.data),
+  release: (id: string) =>
+    api.post<OrderRequest>(`/order-requests/${id}/release`).then((r) => r.data),
+  setTemperature: (id: string, temperature: LeadTemperature | null) =>
+    api
+      .patch<OrderRequest>(`/order-requests/${id}/temperature`, { temperature })
+      .then((r) => r.data),
+  confirmMatch: (id: string, confirm: boolean) =>
+    api
+      .post<OrderRequest>(`/order-requests/${id}/match`, { confirm })
       .then((r) => r.data),
 
   /** Bitta so'rov — buyurtma formasidagi ma'lumotnoma uchun. */

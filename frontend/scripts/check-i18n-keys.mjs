@@ -18,6 +18,12 @@ const LOCALES = ['uz-latn.ts', 'uz-cyrl.ts', 'ru.ts', 'en.ts'];
 
 /** Shablon bilan yasaladigan kalitlar — enum qiymatlari bo'yicha. */
 const DYNAMIC_KEYS = [
+  ...['new', 'ai', 'ready', 'working', 'later', 'closed'].flatMap((s) => [
+    `orderRequests.pipeline.${s}`,
+    `orderRequests.stageHint.${s}`,
+    `orderRequests.stageEmpty.${s}`,
+  ]),
+  ...['hot', 'warm', 'cold'].map((x) => `orderRequests.temperature.${x}`),
   ...['operator', 'failed', 'limit'].map((r) => `orderRequests.instagram.handoff.${r}`),
   ...['limit', 'rejected', 'failed', 'skipped'].map(
     (r) => `orderRequests.instagram.aiIssue.${r}`,

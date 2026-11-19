@@ -187,6 +187,7 @@ export class InstagramAiAgentService {
             request.companyId,
             request.id,
             phone,
+            { checkMatch: true },
           );
           request =
             (await this.requests.findOne({ where: { id: requestId } })) ??
