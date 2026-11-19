@@ -59,18 +59,21 @@ export class InstagramThreadService {
       take: 200,
     });
     const lastIn = [...rows].reverse().find((r) => r.direction === 'in');
+    const aiActive = await this.agent.isActive(request.id);
     return {
       username: request.instagramUsername,
       canReply: replyWindowOpen(lastIn?.sentAt ?? null),
       replyWindowHours: INSTAGRAM_REPLY_WINDOW_HOURS,
       // AI hozir shu suhbatni olib boryapti — operator yozsa AI jim bo'ladi.
-      aiActive: await this.agent.isActive(request.id),
+      aiActive,
       // Korxona AI'ni yoqqan — ekranda «AI'ni to'xtatish / AI'ga qaytarish».
       aiAvailable: await this.agent.enabled(request.companyId),
       // AI oxirgi xabarga javob bera olmagan bo'lsa — nega (operator ko'rsin).
       aiIssue: await this.aiIssue(request, rows, withDetail),
       // AI hozir javob yozyapti — operator ekranida «AI yozmoqda…».
-      aiTyping: this.agent.isThinking(request.id),
+      // Faqat AI FAOL bo'lsa — operator rejimida kutish taymeri «yozmoqda»
+      // emas (jonli sinovda operator yozgandan keyin ham ko'ringan).
+      aiTyping: aiActive && this.agent.isThinking(request.id),
       messages: rows.map((r) => ({
         id: r.id,
         direction: r.direction,
@@ -195,12 +198,17 @@ export class InstagramThreadService {
         .execute();
       await this.messages.update({ mid }, { sentById: userId, requestId: request.id });
     }
-    if (!request.firstContactAt) {
-      await this.requests.update(
-        { id: request.id },
-        { firstContactAt: now, firstContactById: userId, handledById: userId },
-      );
-    }
+    // Operator yozdi — «Operator kerak» belgisi hal bo'ldi.
+    await this.requests.update(
+      { id: request.id },
+      {
+        aiHandoffAt: null,
+        aiHandoffReason: null,
+        ...(request.firstContactAt
+          ? {}
+          : { firstContactAt: now, firstContactById: userId, handledById: userId }),
+      },
+    );
     return this.thread(request.id);
   }
 

@@ -317,7 +317,10 @@ function RequestCard({
             </p>
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               <CustomerContext request={request} />
-              {open ? <WaitingChip request={request} /> : null}
+              {/* Instagram'da operator gaplashgach «kutmoqda» yolg'on bo'lardi. */}
+              {open && !(fromInstagram && request.firstContactAt) ? (
+                <WaitingChip request={request} />
+              ) : null}
               {open && request.instagram?.aiHandoffAt ? (
                 <span
                   className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300"

@@ -202,11 +202,16 @@ export class InstagramInboxService {
         `UPDATE instagram_messages SET request_id = $1 WHERE id = $2`,
         [request.id, messageId],
       );
-      // Korxona Instagram ilovasidan javob yozgan — bu ham gaplashish.
-      if (msg.echo && !byAi && !request.firstContactAt) {
+      // Korxona Instagram ilovasidan javob yozgan — bu ham gaplashish va
+      // «Operator kerak» hal bo'ldi.
+      if (msg.echo && !byAi) {
         await repo.update(
           { id: request.id },
-          { firstContactAt: msg.sentAt },
+          {
+            aiHandoffAt: null,
+            aiHandoffReason: null,
+            ...(request.firstContactAt ? {} : { firstContactAt: msg.sentAt }),
+          },
         );
       }
     }
