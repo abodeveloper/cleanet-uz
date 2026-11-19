@@ -4,11 +4,13 @@ export type {
   AiTaskChoice,
   AiTasksView,
   LlmProvider,
+  MetaWebhookJournalEntry,
   PlatformAboutView,
   PlatformSettingsView,
   UpdatePlatformSettingsPayload,
 } from './api';
 export {
+  useMetaWebhookJournal,
   usePlatformAbout,
   usePlatformSettings,
   usePlatformTelegramStatus,

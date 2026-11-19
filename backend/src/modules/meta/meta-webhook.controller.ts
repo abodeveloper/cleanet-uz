@@ -14,9 +14,11 @@ import {
 import { ApiExcludeController } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
-import { Public } from '../../common/decorators/roles.decorator';
+import { Public, Roles } from '../../common/decorators/roles.decorator';
+import { UserRole } from '../../common/enums';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { InstagramInboxService } from './instagram-inbox.service';
+import { MetaWebhookJournal } from './meta-webhook-journal';
 import {
   describeWebhook,
   validSignature,
@@ -38,6 +40,7 @@ export class MetaWebhookController {
   constructor(
     private readonly platform: PlatformSettingsService,
     private readonly inbox: InstagramInboxService,
+    private readonly journal: MetaWebhookJournal,
   ) {}
 
   @Get('webhook')
@@ -61,12 +64,27 @@ export class MetaWebhookController {
     @Headers('x-hub-signature-256') signature?: string,
   ) {
     const cfg = await this.platform.getMetaConfig();
+    const summary = describeWebhook(req.body);
     if (!validSignature(req.rawBody, signature, cfg.appSecret)) {
+      this.journal.record({ outcome: 'bad_signature', summary, stored: 0 });
       throw new UnauthorizedException('Imzo noto‘g‘ri');
     }
-    this.logger.log(`Meta hodisasi: ${describeWebhook(req.body)}`);
+    this.logger.log(`Meta hodisasi: ${summary}`);
     // Xato bo'lsa 500 — Meta qayta yuboradi, `mid` takrorni to'sadi.
-    await this.inbox.handleWebhook(req.body);
+    try {
+      const stored = await this.inbox.handleWebhook(req.body);
+      this.journal.record({ outcome: 'ok', summary, stored });
+    } catch (err) {
+      this.journal.record({ outcome: 'error', summary, stored: 0 });
+      throw err;
+    }
     return { ok: true };
+  }
+
+  /** Oxirgi chaqiruvlar — super admin sozlashda ko'radi (`MetaWebhookJournal`). */
+  @Get('webhook/journal')
+  @Roles(UserRole.SUPER_ADMIN)
+  journalList() {
+    return this.journal.list();
   }
 }

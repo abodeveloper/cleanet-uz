@@ -11,6 +11,7 @@ import { InstagramInboxService } from './instagram-inbox.service';
 import { InstagramThreadService } from './instagram-thread.service';
 import { MetaGraphClient } from './meta-graph.client';
 import { MetaWebhookController } from './meta-webhook.controller';
+import { MetaWebhookJournal } from './meta-webhook-journal';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { MetaWebhookController } from './meta-webhook.controller';
     InstagramInboxService,
     InstagramConnectService,
     InstagramThreadService,
+    MetaWebhookJournal,
   ],
 })
 export class MetaModule {}

@@ -190,6 +190,14 @@ export interface PlatformTelegramStatus {
   } | null;
 }
 
+/** Oxirgi Meta webhook chaqiruvlari (server xotirasida, faqat super admin). */
+export interface MetaWebhookJournalEntry {
+  at: string;
+  outcome: 'ok' | 'bad_signature' | 'error';
+  summary: string;
+  stored: number;
+}
+
 export const platformSettingsApi = {
   get: () =>
     api.get<PlatformSettingsView>('/platform/settings').then((r) => r.data),
@@ -233,4 +241,7 @@ export const platformSettingsApi = {
         { phone },
       )
       .then((r) => r.data),
+
+  metaWebhookJournal: () =>
+    api.get<MetaWebhookJournalEntry[]>('/meta/webhook/journal').then((r) => r.data),
 };

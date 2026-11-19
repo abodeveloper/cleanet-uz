@@ -14,6 +14,15 @@ export function usePlatformSettings(enabled: boolean) {
   });
 }
 
+/** Ochiq turganda har 5 soniyada — Meta panelidagi «Test» darrov ko'rinsin. */
+export function useMetaWebhookJournal() {
+  return useQuery({
+    queryKey: ['platform', 'meta-webhook-journal'],
+    queryFn: platformSettingsApi.metaWebhookJournal,
+    refetchInterval: 5000,
+  });
+}
+
 export function usePlatformAbout() {
   return useQuery({
     queryKey: queryKeys.platform.about,
