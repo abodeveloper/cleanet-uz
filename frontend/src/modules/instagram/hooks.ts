@@ -34,6 +34,7 @@ export function useCompleteInstagramConnect() {
     onSuccess: (data) => {
       queryClient.setQueryData(INSTAGRAM_STATUS_KEY, {
         available: data.available,
+        aiEnabled: data.aiEnabled,
         accounts: data.accounts,
       });
     },
@@ -47,6 +48,20 @@ export function useDisconnectInstagram() {
     onSuccess: (data) => {
       queryClient.setQueryData(INSTAGRAM_STATUS_KEY, data);
       appToast.success('settings.instagram.disconnected');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useSetInstagramAi() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: instagramApi.setAi,
+    onSuccess: (data) => {
+      queryClient.setQueryData(INSTAGRAM_STATUS_KEY, data);
+      appToast.success(
+        data.aiEnabled ? 'settings.instagram.aiOn' : 'settings.instagram.aiOff',
+      );
     },
     onError: appToast.fromError,
   });

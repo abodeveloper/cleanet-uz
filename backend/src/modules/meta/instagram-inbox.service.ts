@@ -9,6 +9,7 @@ import { NotificationRecipientsService } from '../notifications/notification-rec
 import { NotificationsService } from '../notifications/notifications.service';
 import type { RoutedNotification } from '../notifications/notification.types';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
+import { InstagramAiAgentService } from './instagram-ai-agent.service';
 import { MetaGraphClient } from './meta-graph.client';
 import {
   parseInstagramMessages,
@@ -57,6 +58,7 @@ export class InstagramInboxService {
     private readonly platform: PlatformSettingsService,
     private readonly notifications: NotificationsService,
     private readonly recipients: NotificationRecipientsService,
+    private readonly agent: InstagramAiAgentService,
   ) {}
 
   /** Webhook tanasi — qaytaradi: yozilgan yangi xabarlar soni. */
@@ -90,10 +92,14 @@ export class InstagramInboxService {
     await m.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
       `ig:${companyId}:${msg.igAccountId}:${msg.igsid}`,
     ]);
+    // AI javobimizning echo'si — operator yozgani emas (aks holda AI o'z
+    // javobidan keyin «operator yozdi» deb jim bo'lib qolardi).
+    const byAi =
+      msg.echo && this.agent.isOwnEcho(msg.igAccountId, msg.igsid, msg.text);
     const inserted: { id: string }[] = await m.query(
       `INSERT INTO instagram_messages
-         (company_id, mid, ig_account_id, igsid, direction, text, attachments, sent_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)
+         (company_id, mid, ig_account_id, igsid, direction, text, attachments, sent_at, by_ai)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9)
        ON CONFLICT (mid) DO NOTHING
        RETURNING id`,
       [
@@ -105,6 +111,7 @@ export class InstagramInboxService {
         msg.text,
         JSON.stringify(msg.attachments),
         msg.sentAt,
+        byAi,
       ],
     );
     const messageId = inserted[0]?.id;
@@ -168,7 +175,7 @@ export class InstagramInboxService {
         [request.id, messageId],
       );
       // Korxona Instagram ilovasidan javob yozgan — bu ham gaplashish.
-      if (msg.echo && !request.firstContactAt) {
+      if (msg.echo && !byAi && !request.firstContactAt) {
         await repo.update(
           { id: request.id },
           { firstContactAt: msg.sentAt },
@@ -205,6 +212,13 @@ export class InstagramInboxService {
         },
       );
       name = name ?? profile.name ?? profile.username;
+    }
+    // AI javob beradi (4 soniya kutib, ketma-ket xabarlarga bitta javob).
+    this.agent.schedule(stored.requestId);
+    // AI suhbatni olib borayotganda «mijoz yana yozdi» xabari ketmaydi:
+    // operator yozsa AI jim bo'ladi. Yangi murojaat xabari esa doim boradi.
+    if (!stored.created && (await this.agent.isActive(stored.requestId))) {
+      return;
     }
     const gapOk =
       !stored.previousInboundAt ||

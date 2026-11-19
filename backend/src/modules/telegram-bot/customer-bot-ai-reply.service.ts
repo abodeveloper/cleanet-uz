@@ -183,6 +183,51 @@ export class CustomerBotAiReplyService {
     }
   }
 
+  /**
+   * Instagram AI agenti uchun MA'LUMOT — bot bilan BIR manba (katalog, ish
+   * vaqti, savol-javoblar, mijozning buyurtmalari). Farqi: kanal belgisi
+   * (tugma/karta yo'q) va ochiq so'rov — Instagram'da suhbatning o'zi
+   * murojaat, u «yangi so'rov ochilmaydi» deb javobni to'smaydi.
+   */
+  async instagramFacts(input: {
+    companyId: string;
+    chatId: string;
+    customer: Customer | null;
+    customerPhoneKnown: boolean;
+  }): Promise<CustomerBotAiFacts | null> {
+    const facts = await this.facts(input.companyId, input.chatId, input.customer);
+    if (!facts) return null;
+    return {
+      ...facts,
+      channel: 'instagram',
+      customerPhoneKnown: input.customerPhoneKnown,
+      orderingEnabled: true,
+      customer: facts.customer
+        ? { ...facts.customer, hasOpenRequest: false }
+        : null,
+    };
+  }
+
+  /** Korxonaning mijozga ko'rsatiladigan asosiy telefoni (Instagram javobi uchun). */
+  async companyPhone(companyId: string): Promise<string | null> {
+    const company = await this.companyRepo.findOne({
+      where: { id: companyId },
+      select: [
+        'id',
+        'name',
+        'phone',
+        'customerPhone',
+        'address',
+        'contactLinks',
+        'attendanceRules',
+        'telegramBotDescription',
+      ],
+    });
+    if (!company) return null;
+    const contact = companyContactOf(company, null);
+    return contact.phone ?? contact.phones[0] ?? null;
+  }
+
   private async facts(
     companyId: string,
     chatId: string,

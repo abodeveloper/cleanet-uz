@@ -9,5 +9,6 @@ export {
   useCompleteInstagramConnect,
   useDisconnectInstagram,
   useInstagramStatus,
+  useSetInstagramAi,
   useStartInstagramConnect,
 } from './hooks';

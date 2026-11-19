@@ -10,6 +10,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
 import { Order } from '../../entities/order.entity';
 import { User } from '../../entities/user.entity';
 import { OrderRequestsService } from '../order-requests/order-requests.service';
+import { InstagramAiAgentService } from './instagram-ai-agent.service';
 import { InstagramInboxService } from './instagram-inbox.service';
 
 /**
@@ -30,7 +31,17 @@ const IG = '178414000000001';
 let ds: DataSource;
 let inbox: InstagramInboxService;
 let requests: OrderRequestsService;
+let agent: InstagramAiAgentService;
+let aiInbox: InstagramInboxService;
 const deliver = jest.fn();
+const ask = jest.fn();
+const sendText = jest.fn();
+/** Fon taymerisiz agent — inbox testlarida AI ishlamaydi. */
+const idleAgent = {
+  schedule: () => undefined,
+  isActive: async () => false,
+  isOwnEcho: () => false,
+};
 const userProfile = jest.fn();
 
 async function ensureTestDatabase(): Promise<void> {
@@ -117,6 +128,7 @@ beforeAll(async () => {
     { openValue: (v: string | null) => v } as never,
     { deliver } as never,
     recipients as never,
+    idleAgent as never,
   );
   requests = new OrderRequestsService(
     ds.getRepository(CustomerOrderRequest),
@@ -129,6 +141,71 @@ beforeAll(async () => {
     { deliver: jest.fn() } as never,
     {} as never,
   );
+  agent = new InstagramAiAgentService(
+    ds.getRepository(Company),
+    ds.getRepository(CustomerOrderRequest),
+    ds.getRepository(InstagramMessage),
+    ds.getRepository(CompanyInstagramAccount),
+    ds.getRepository(Customer),
+    {
+      instagramFacts: async (i: { customerPhoneKnown: boolean }) => ({
+        locale: 'uz',
+        channel: 'instagram',
+        customerPhoneKnown: i.customerPhoneKnown,
+        companyName: 'Sinov',
+        hours: null,
+        address: null,
+        hasPhone: true,
+        leadDays: 3,
+        services: [
+          {
+            id: 'svc-1',
+            name: 'Gilam yuvish',
+            unitType: 'sq_meter',
+            price: 15000,
+            onSitePrice: null,
+            workshop: true,
+            onSite: false,
+            description: null,
+          },
+        ],
+        customer: null,
+        orderingEnabled: true,
+        canPayOnline: false,
+      }),
+      companyPhone: async () => '+998901234567',
+    } as never,
+    { ask } as never,
+    requests,
+    { sendText } as never,
+    { openValue: (v: string | null) => v } as never,
+    { deliver } as never,
+    recipients as never,
+  );
+  aiInbox = new InstagramInboxService(
+    ds,
+    ds.getRepository(CompanyInstagramAccount),
+    { userProfile } as never,
+    { openValue: (v: string | null) => v } as never,
+    { deliver } as never,
+    recipients as never,
+    agent,
+  );
+  // Fon taymeri o'rniga test o'zi chaqiradi (`runAgent`).
+  jest.spyOn(agent, 'schedule').mockImplementation(() => undefined);
+});
+
+/** Agentning bitta yurishi (taymersiz). */
+const runAgent = (id: string) =>
+  (agent as unknown as { run: (id: string) => Promise<void> }).run(id);
+
+const reply = (answer: string, extra: Record<string, unknown> = {}) => ({
+  answer,
+  intent: 'answer',
+  estimate: null,
+  order: null,
+  lang: 'uz-latn',
+  ...extra,
 });
 
 afterAll(async () => {
@@ -140,6 +217,11 @@ beforeEach(async () => {
   await ds.query('DELETE FROM customer_order_requests');
   await ds.query('DELETE FROM customers');
   deliver.mockReset();
+  ask.mockReset();
+  sendText.mockReset();
+  await ds
+    .getRepository(Company)
+    .update({ id: COMPANY }, { instagramAiEnabled: true });
   userProfile.mockReset();
   userProfile.mockResolvedValue({ name: 'Dilnoza', username: 'dilnoza_uz' });
 });
@@ -209,5 +291,97 @@ describe('Instagram Direct → murojaat', () => {
     await inbox.handleWebhook(webhook('m9'));
     const open = (await allRequests()).find((r) => r.status === 'pending');
     expect(open?.customerId).toBe(person.id);
+  });
+});
+
+describe('Instagram AI agenti', () => {
+  it('o‘chiq bo‘lsa jim', async () => {
+    await ds
+      .getRepository(Company)
+      .update({ id: COMPANY }, { instagramAiEnabled: false });
+    await aiInbox.handleWebhook(webhook('m1'));
+    const [row] = await allRequests();
+    await runAgent(row.id);
+    expect(ask).not.toHaveBeenCalled();
+    expect(sendText).not.toHaveBeenCalled();
+  });
+
+  it('javob beradi, javob AI belgisi bilan yoziladi; echo operator emas', async () => {
+    ask.mockResolvedValue(reply('Ha, gilam yuvamiz. Nechta va o‘lchami qanday?'));
+    sendText.mockResolvedValue('ai-mid-1');
+    await aiInbox.handleWebhook(webhook('m1'));
+    const [row] = await allRequests();
+    await runAgent(row.id);
+    expect(sendText).toHaveBeenCalledTimes(1);
+    const out = await ds
+      .getRepository(InstagramMessage)
+      .findOneOrFail({ where: { mid: 'ai-mid-1' } });
+    expect(out).toMatchObject({ direction: 'out', byAi: true, requestId: row.id });
+    // Meta echo'ni BOSHQA mid bilan qaytarsa ham — matn bo'yicha tanildi.
+    await aiInbox.handleWebhook(
+      webhook('echo-x', {
+        echo: true,
+        text: 'Ha, gilam yuvamiz. Nechta va o‘lchami qanday?',
+      }),
+    );
+    const echo = await ds
+      .getRepository(InstagramMessage)
+      .findOneOrFail({ where: { mid: 'echo-x' } });
+    expect(echo.byAi).toBe(true);
+    // Mijoz yana yozdi — AI davom etadi (operator yozmagan).
+    ask.mockResolvedValue(reply('Rahmat! Manzilingiz qayerda?'));
+    sendText.mockResolvedValue('ai-mid-2');
+    await aiInbox.handleWebhook(webhook('m2', { text: '2 ta, 3x4' }));
+    await runAgent(row.id);
+    expect(sendText).toHaveBeenCalledTimes(2);
+    // Gaplashgan operator emas — birinchi bog'lanish yozilmaydi.
+    const fresh = await ds
+      .getRepository(CustomerOrderRequest)
+      .findOneOrFail({ where: { id: row.id } });
+    expect(fresh.firstContactAt).toBeNull();
+  });
+
+  it('mijoz yozgan raqamni server biriktiradi', async () => {
+    ask.mockResolvedValue(reply('Rahmat, operatorimiz qo‘ng‘iroq qiladi.'));
+    sendText.mockResolvedValue('ai-mid-3');
+    await aiInbox.handleWebhook(webhook('m1', { text: 'raqamim 90 765 43 21' }));
+    const [row] = await allRequests();
+    await runAgent(row.id);
+    const linked = await ds
+      .getRepository(CustomerOrderRequest)
+      .findOneOrFail({ where: { id: row.id } });
+    expect(linked.customerPhone).toBe('+998907654321');
+    expect(ask.mock.calls[0][0].facts.customerPhoneKnown).toBe(true);
+  });
+
+  it('operator yozgach AI jim', async () => {
+    await aiInbox.handleWebhook(webhook('m1'));
+    await aiInbox.handleWebhook(
+      webhook('human-1', { echo: true, text: 'Salom, men operatorman' }),
+    );
+    const [row] = await allRequests();
+    await aiInbox.handleWebhook(webhook('m2', { text: 'Narxi qancha?' }));
+    await runAgent(row.id);
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it('AI javob bera olmasa — operatorga o‘tkazadi va bir marta xabar beradi', async () => {
+    ask.mockResolvedValue(null);
+    await aiInbox.handleWebhook(webhook('m1'));
+    const [row] = await allRequests();
+    deliver.mockReset();
+    await runAgent(row.id);
+    const handed = await ds
+      .getRepository(CustomerOrderRequest)
+      .findOneOrFail({ where: { id: row.id } });
+    expect(handed.aiHandoffReason).toBe('failed');
+    expect(handed.aiHandoffAt).not.toBeNull();
+    const sent = deliver.mock.calls.flatMap((c) => c[1] as { type: string }[]);
+    expect(sent.map((n) => n.type)).toEqual(['instagram_ai_handoff']);
+    expect(sendText).not.toHaveBeenCalled();
+    // Keyin AI bu murojaatda jim.
+    await aiInbox.handleWebhook(webhook('m2', { text: 'Javob bering' }));
+    await runAgent(row.id);
+    expect(ask).toHaveBeenCalledTimes(1);
   });
 });

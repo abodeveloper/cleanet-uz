@@ -228,6 +228,13 @@ export class Company {
   internalRulesEnabled: boolean;
 
   /**
+   * Instagram Direct'ga AI javob beradi (Telegram AI'dan ALOHIDA, standart
+   * o'chiq — pul). Operator murojaatga yozgach AI jim bo'ladi.
+   */
+  @Column({ name: 'instagram_ai_enabled', type: 'boolean', default: false })
+  instagramAiEnabled: boolean;
+
+  /**
    * Har gilamga QR yorliq: yoqilsa skanerlash MAJBURIY. O'chiq korxonada oqim
    * o'zgarmaydi. Faqat `item_labels_enabled_at` dan keyin ochilgan buyurtmalarga
    * ishlaydi — oqimdagi eskilari qotib qolmasin.

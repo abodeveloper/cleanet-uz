@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Image as ImageIcon, Send } from 'lucide-react';
+import { Image as ImageIcon, Send, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { InfoCallout } from '@/components/common';
 import { Button } from '@/components/ui/button';
@@ -109,18 +109,31 @@ export function InstagramChatPanel({
               )}
               <p
                 className={cn(
-                  'mt-0.5 text-[10px]',
+                  'mt-0.5 flex items-center gap-1 text-[10px]',
                   m.direction === 'in'
                     ? 'text-muted-foreground'
                     : 'text-primary-foreground/70',
                 )}
               >
+                {m.byAi ? (
+                  <>
+                    <Sparkles className="size-3" />
+                    {t('orderRequests.instagram.aiLabel')} ·{' '}
+                  </>
+                ) : null}
                 {formatDateTime(m.sentAt)}
               </p>
             </div>
           ))
         )}
       </div>
+
+      {open && thread?.aiActive ? (
+        <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+          <Sparkles className="mt-0.5 size-3.5 shrink-0 text-primary" />
+          {t('orderRequests.instagram.aiActive')}
+        </p>
+      ) : null}
 
       {open && canWork ? (
         thread?.canReply ? (

@@ -10,6 +10,7 @@ import { CompanyInstagramAccount } from '../../entities/company-instagram-accoun
 import { CustomerOrderRequest } from '../../entities/customer-order-request.entity';
 import { InstagramMessage } from '../../entities/instagram-message.entity';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
+import { InstagramAiAgentService } from './instagram-ai-agent.service';
 import { MetaGraphClient, MetaGraphError } from './meta-graph.client';
 import {
   INSTAGRAM_REPLY_WINDOW_HOURS,
@@ -35,6 +36,7 @@ export class InstagramThreadService {
     private readonly tenant: TenantService,
     private readonly graph: MetaGraphClient,
     private readonly platform: PlatformSettingsService,
+    private readonly agent: InstagramAiAgentService,
   ) {}
 
   async thread(requestId: string) {
@@ -53,6 +55,8 @@ export class InstagramThreadService {
       username: request.instagramUsername,
       canReply: replyWindowOpen(lastIn?.sentAt ?? null),
       replyWindowHours: INSTAGRAM_REPLY_WINDOW_HOURS,
+      // AI hozir shu suhbatni olib boryapti — operator yozsa AI jim bo'ladi.
+      aiActive: await this.agent.isActive(request.id),
       messages: rows.map((r) => ({
         id: r.id,
         direction: r.direction,
@@ -60,6 +64,7 @@ export class InstagramThreadService {
         attachments: r.attachments,
         sentAt: r.sentAt.toISOString(),
         sentById: r.sentById,
+        byAi: r.byAi,
       })),
     };
   }

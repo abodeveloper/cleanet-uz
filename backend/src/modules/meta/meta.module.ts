@@ -1,9 +1,14 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { Company } from '../../entities/company.entity';
 import { CompanyInstagramAccount } from '../../entities/company-instagram-account.entity';
+import { Customer } from '../../entities/customer.entity';
 import { CustomerOrderRequest } from '../../entities/customer-order-request.entity';
 import { InstagramMessage } from '../../entities/instagram-message.entity';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { OrderRequestsModule } from '../order-requests/order-requests.module';
+import { TelegramBotModule } from '../telegram-bot/telegram-bot.module';
+import { InstagramAiAgentService } from './instagram-ai-agent.service';
 import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
 import { InstagramConnectService } from './instagram-connect.service';
 import { InstagramController } from './instagram.controller';
@@ -19,9 +24,15 @@ import { MetaWebhookJournal } from './meta-webhook-journal';
       CompanyInstagramAccount,
       InstagramMessage,
       CustomerOrderRequest,
+      Company,
+      Customer,
     ]),
     PlatformSettingsModule,
     NotificationsModule,
+    // Instagram AI agenti: bot AI bilan bir ma'lumot manbasi va model ko'prigi,
+    // telefon biriktirish — murojaat qoidasi bilan.
+    TelegramBotModule,
+    OrderRequestsModule,
   ],
   controllers: [MetaWebhookController, InstagramController],
   providers: [
@@ -30,6 +41,7 @@ import { MetaWebhookJournal } from './meta-webhook-journal';
     InstagramConnectService,
     InstagramThreadService,
     MetaWebhookJournal,
+    InstagramAiAgentService,
   ],
 })
 export class MetaModule {}

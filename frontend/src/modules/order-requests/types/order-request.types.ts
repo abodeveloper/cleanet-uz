@@ -57,7 +57,12 @@ export interface OrderRequest {
   missedCalls?: number;
   lastMissedCallAt?: string | null;
   /** Instagram Direct murojaati (`source = instagram`). */
-  instagram?: { username: string | null } | null;
+  instagram?: {
+    username: string | null;
+    /** AI agenti suhbatni operatorga o'tkazdi. */
+    aiHandoffAt?: string | null;
+    aiHandoffReason?: 'operator' | 'failed' | 'limit' | null;
+  } | null;
   createdAt: string;
   fulfillmentMode: 'workshop' | 'on_site' | null;
   services: { id: string; name: string }[];
@@ -129,6 +134,8 @@ export interface InstagramThread {
   /** Mijozning oxirgi xabaridan `replyWindowHours` o'tmagan — javob mumkin. */
   canReply: boolean;
   replyWindowHours: number;
+  /** AI agenti hozir javob beryapti (operator yozsa jim bo'ladi). */
+  aiActive?: boolean;
   messages: {
     id: string;
     direction: 'in' | 'out';
@@ -136,5 +143,7 @@ export interface InstagramThread {
     attachments: { type: string; url: string | null }[];
     sentAt: string;
     sentById: string | null;
+    /** AI agenti yozgan javob. */
+    byAi?: boolean;
   }[];
 }

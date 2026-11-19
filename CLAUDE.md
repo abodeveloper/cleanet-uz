@@ -5558,9 +5558,33 @@ kelishilgan (2026-11-19): App Secret serverning `.env` iga EMAS, paneldan.
   `GET|POST /order-requests/:id/instagram`): faqat mijozning oxirgi
   xabaridan keyingi 24 soat ichida (`replyWindowOpen`; `HUMAN_AGENT` 7 kun
   ATAYLAB ishlatilmaydi), ≤ 1000 bayt; yopiq oynada sababi ekranda.
-- Nashr qilinmagan ilovada webhook faqat ilovada ROLI bor hisoblardan
-  keladi — sinov xabarini yozadigan shaxsiy hisob ham Instagram Tester
-  bo'lishi kerak. Haqiqiy Meta bilan hali JONLI sinalmagan.
+- **Nashr qilinmagan ilovaga haqiqiy webhook UMUMAN kelmaydi** (Tester
+  hisobdan ham) — faqat panel «Test» i. Ilova 2026-11-19 nashr qilingan,
+  ochiq sahifalar `/privacy`, `/data-deletion` (uz/ru/en, `?lang=en`).
+  Har korxonaning Instagram ilovasida «Ulangan vositalar → Xabarlarga
+  ruxsat berish» yoqilishi SHART — busiz Direct kelmaydi (jonli sinovda
+  oxirgi to'siq shu edi). Boshqa korxonalar uchun Advanced Access (App
+  Review + biznes tasdig'i) hali olinmagan.
+- Super admin «Meta (Instagram)» tabida «Oxirgi webhook xabarlari»
+  (`MetaWebhookJournal`, XOTIRADA, oxirgi 20, matnsiz) — server jurnalisiz
+  «Test keldimi, imzo to'g'rimi».
+- **AI agenti** (`InstagramAiAgentService`, qoidalar sof —
+  `instagram-ai-rules.ts`; foydalanuvchi bilan kelishilgan 2026-11-19):
+  `companies.instagram_ai_enabled` (standart o'chiq, Telegram AI'dan
+  ALOHIDA, «Sozlamalar → Instagram»). Model, qoidalar, tekshiruv va sarf —
+  Telegram AI bilan BIR (`CustomerBotAiBridge`, ma'lumot
+  `CustomerBotAiReplyService.instagramFacts`, prompt `channel:
+  'instagram'` — tugma/karta yo'q, tafsilotni birma-bir so'raydi, so'ng
+  telefon). Telefonni SERVER mijoz xabaridan topadi (`findUzPhone` →
+  `attachPhoneFor`), qoralama faqat bo'sh murojaat maydoniga. Ketma-ket
+  xabarlarga 4 s kutib bitta javob, fonda (webhook kutmaydi). AI javobi
+  `instagram_messages.by_ai`; echo matn bo'yicha ham tanilib AI'niki
+  qoladi. **Operator shu murojaatga yozsa (Cleanet'dan yoki Instagram
+  ilovasidan) AI murojaat yopilguncha JIM.** Mijoz odam so'rasa / model
+  yiqilsa / chegara — `ai_handoff_at` + `instagram_ai_handoff` xabari,
+  kartada «Operator kerak», keyin AI jim. AI faol paytda «mijoz yana
+  yozdi» xabari operatorga ketmaydi. AI javobi birinchi bog'lanish
+  (`first_contact_at`) sanalmaydi. Migratsiya `1793440000000`.
 Guardlar: `modules/meta/meta-webhook-rules.spec.ts`,
 `modules/meta/instagram-inbox.int.spec.ts`.
 

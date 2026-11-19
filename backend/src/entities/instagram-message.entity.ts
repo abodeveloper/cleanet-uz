@@ -42,4 +42,8 @@ export class InstagramMessage extends BaseTenantEntity {
   /** Cleanet'dan yozgan xodim; Instagram ilovasidan yozilgan bo'lsa null. */
   @Column({ name: 'sent_by_id', type: 'uuid', nullable: true })
   sentById: string | null;
+
+  /** AI agenti yozgan javob — operator yozgani emas (AI jim bo'lishi shundan). */
+  @Column({ name: 'by_ai', type: 'boolean', default: false })
+  byAi: boolean;
 }

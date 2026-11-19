@@ -23,6 +23,7 @@ import {
   ThumbsDown,
   Undo2,
   WashingMachine,
+  UserRound,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -310,6 +311,17 @@ function RequestCard({
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               <CustomerContext request={request} />
               {open ? <WaitingChip request={request} /> : null}
+              {open && request.instagram?.aiHandoffAt ? (
+                <span
+                  className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300"
+                  title={t(
+                    `orderRequests.instagram.handoff.${request.instagram.aiHandoffReason ?? 'operator'}`,
+                  )}
+                >
+                  <UserRound className="size-3" />
+                  {t('orderRequests.instagram.handoffChip')}
+                </span>
+              ) : null}
               {open && request.calling ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
                   <PhoneCall className="size-3 animate-pulse" />

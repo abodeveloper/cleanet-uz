@@ -91,6 +91,8 @@ import { CustomerBotAiReplyService } from './customer-bot-ai-reply.service';
     CustomerRatingService,
     // AI moduli o'z ishlovchisini shu ko'prikka yozadi (modullar aylanasisiz).
     CustomerBotAiBridge,
+    // Instagram AI agenti bot bilan bir MA'LUMOT manbasini ishlatadi.
+    CustomerBotAiReplyService,
   ],
 })
 export class TelegramBotModule {}

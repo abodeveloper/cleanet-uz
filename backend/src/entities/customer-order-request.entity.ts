@@ -271,6 +271,16 @@ export class CustomerOrderRequest extends BaseTenantEntity {
   @Column({ name: 'first_contact_at', type: 'timestamptz', nullable: true })
   firstContactAt: Date | null;
 
+  /**
+   * Instagram AI agenti murojaatni operatorga o'tkazdi (mijoz odam so'radi,
+   * AI javob bera olmadi, chegara) — shundan keyin AI bu murojaatda jim.
+   */
+  @Column({ name: 'ai_handoff_at', type: 'timestamptz', nullable: true })
+  aiHandoffAt: Date | null;
+
+  @Column({ name: 'ai_handoff_reason', type: 'varchar', length: 16, nullable: true })
+  aiHandoffReason: string | null;
+
   /** Kim gaplashdi — FK ATAYLAB yo'q (xodim o'chsa ham iz qolsin). */
   @Column({ name: 'first_contact_by_id', type: 'uuid', nullable: true })
   firstContactById: string | null;

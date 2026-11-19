@@ -5,11 +5,12 @@ import {
   Get,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { IsString, MaxLength } from 'class-validator';
+import { IsBoolean, IsString, MaxLength } from 'class-validator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ManagerGate } from '../../common/decorators/requires-action.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -34,6 +35,11 @@ class InstagramConnectDto {
   state: string;
 }
 
+class InstagramAiDto {
+  @IsBoolean()
+  enabled: boolean;
+}
+
 class InstagramSendDto {
   @IsString()
   @MaxLength(2000)
@@ -55,6 +61,13 @@ export class InstagramController {
   @ApiOperation({ summary: 'Korxonaning ulangan Instagram hisoblari' })
   status() {
     return this.connect.status();
+  }
+
+  @Patch('instagram/ai')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Instagram AI agentini yoqish / o‘chirish' })
+  setAi(@Body() dto: InstagramAiDto) {
+    return this.connect.setAiEnabled(dto.enabled);
   }
 
   @Post('instagram/connect-url')

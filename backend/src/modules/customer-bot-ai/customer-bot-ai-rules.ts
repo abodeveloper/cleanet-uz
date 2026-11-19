@@ -111,8 +111,18 @@ export type CustomerAiOrder = {
   schedule?: string | null;
 };
 
+/** Qaysi kanalda gaplashyapmiz — tugma/karta faqat Telegram'da bor. */
+export type CustomerAiChannel = 'telegram' | 'instagram';
+
 export type CustomerBotAiFacts = {
   locale: 'uz' | 'ru';
+  /** Yo'q — Telegram (eski chaqiruvlar). */
+  channel?: CustomerAiChannel;
+  /**
+   * Instagram: murojaatda mijoz telefoni bormi. Yo'q bo'lsa AI tafsilotdan
+   * keyin raqam so'raydi — operator faqat raqam bilan qo'ng'iroq qiladi.
+   */
+  customerPhoneKnown?: boolean;
   companyName: string;
   /**
    * Toshkent vaqti bilan HOZIR («2026-11-17, seshanba, 14:20»). Ilgari
@@ -186,6 +196,7 @@ function unitText(unitType: string, locale: 'uz' | 'ru'): string {
  */
 export function factsText(f: CustomerBotAiFacts): string {
   const lines: string[] = [];
+  const ig = f.channel === 'instagram';
   lines.push(`KORXONA: ${f.companyName}`);
   if (f.now) lines.push(`Hozir (Toshkent vaqti): ${f.now}`);
   lines.push(
@@ -194,7 +205,7 @@ export function factsText(f: CustomerBotAiFacts): string {
   if (f.openNow === true) lines.push('Hozir: ish vaqti');
   if (f.openNow === false) {
     lines.push(
-      `Hozir: YOPIQ${f.closedNote ? ` — ${f.closedNote}` : ''}. Buyurtma so'rovi HOZIR HAM qabul qilinadi (botda yuboriladi), operator keyingi ish vaqtida qo'ng'iroq qiladi`,
+      `Hozir: YOPIQ${f.closedNote ? ` — ${f.closedNote}` : ''}. Buyurtma so'rovi HOZIR HAM qabul qilinadi (${ig ? 'shu yozishmada' : 'botda yuboriladi'}), operator keyingi ish vaqtida qo'ng'iroq qiladi`,
     );
   }
   if (f.pickupNote) {
@@ -209,7 +220,9 @@ export function factsText(f: CustomerBotAiFacts): string {
   }
   lines.push(`Manzil: ${f.address ?? 'kiritilmagan'}`);
   lines.push(
-    `Telefon: ${f.hasPhone ? 'bor — raqamni YOZMANG, «Aloqa» tugmasi chiqadi (intent contact)' : 'kiritilmagan'}`,
+    ig
+      ? `Telefon: ${f.hasPhone ? "bor — raqamni YOZMANG, tizim javob ostiga o'zi qo'shadi (intent contact)" : 'kiritilmagan'}`
+      : `Telefon: ${f.hasPhone ? 'bor — raqamni YOZMANG, «Aloqa» tugmasi chiqadi (intent contact)' : 'kiritilmagan'}`,
   );
   lines.push(
     f.leadDays == null
@@ -219,7 +232,9 @@ export function factsText(f: CustomerBotAiFacts): string {
         : `Tayyor bo'lish: odatda buyum olingandan keyin ${f.leadDays} ish kuni ichida`,
   );
   lines.push(
-    `Buyurtma berish: ${f.orderingEnabled ? 'botda mumkin (intent order)' : "botda yo'q — operator bilan (intent contact)"}`,
+    ig
+      ? `Buyurtma berish: shu yozishmada — tafsilotni so'rang, operator qo'ng'iroq qilib kelishadi (intent order). Mijoz telefoni: ${f.customerPhoneKnown ? "bor — qayta so'ramang" : "yo'q — tafsilotdan keyin so'rang"}`
+      : `Buyurtma berish: ${f.orderingEnabled ? 'botda mumkin (intent order)' : "botda yo'q — operator bilan (intent contact)"}`,
   );
   lines.push(
     `To'lov: naqd${f.canPayOnline ? '; onlayn Click — bor (intent pay)' : " (onlayn to'lov yo'q)"}`,
@@ -413,6 +428,24 @@ export function fallbackReplyLang(locale: 'uz' | 'ru'): ReplyLang {
   return locale === 'ru' ? 'ru' : 'uz-latn';
 }
 
+/** Telegram: buyurtma — bot kartasi va «Yuborish» tugmasi. */
+const TELEGRAM_ORDER_RULES = [
+  "- Mijoz faqat ISTAGINI aytsa («gilam yuvdirmoqchi edim», «buyurtma bermoqchiman») — hali so'rov TAYYORLAMANG: BITTA qisqa savol bering (nima va taxminan nechta / o'lchami), intent 'order', order* maydonlari mijoz aytganicha. «Tayyorladim», «tekshirib yuboring» DEMANG — karta chiqmaydi, ostida «Buyurtma berish» tugmasi bo'ladi.",
+  "- Mijoz TAFSILOT aytgan (nima, nechta / o'lcham, manzil yoki kun) yoki ochiq so'ragan bo'lsa («olib keting», «rasmiylashtiring», «ha, yuboring») — intent 'order', order* maydonlarini FAQAT mijoz aytgan narsadan to'ldiring (aytilmagani — 'none' / bo'sh / 'agree'). Javob — BITTA qisqa gap (masalan «So'rovingizni tayyorladim — tekshirib yuboring.»): ostida so'rov kartasi va tugmalar o'zi chiqadi, ular haqida yozmang; buyurtma ochildi DEMANG, sana yoki vaqt VA'DA QILMANG. «Buyurtma qanday beriladi?» kabi savol — intent 'order' emas, 'answer'.",
+  "- Mijozda ochiq so'rov bo'lsa yangi buyurtma so'rovi ochilmaydi — operator qo'ng'iroq qilishini ayting, intent 'answer'.",
+];
+
+/**
+ * Instagram: karta va tugma yo'q, murojaat birinchi xabardayoq ochilgan.
+ * AI tafsilotni BIRMA-BIR so'raydi, so'ng telefon raqamini — operator faqat
+ * raqam bilan qo'ng'iroq qiladi. Raqamni server mijoz xabaridan o'zi oladi.
+ */
+const INSTAGRAM_ORDER_RULES = [
+  "- Buyurtma bermoqchi bo'lsa — intent 'order', order* maydonlarini FAQAT mijoz aytgan narsadan to'ldiring. Har javobda BITTA savol: avval nima va taxminan nechta / o'lchami, keyin manzil (shahar, mahalla), keyin qachon qulay. Hammasini birdan so'ramang, aytilganini qayta so'ramang.",
+  "- Mijoz telefoni MA'LUMOT da «yo'q» bo'lsa — tafsilot aytilgach telefon raqamini so'rang (operator qo'ng'iroq qilib kelishadi). Raqam «bor» bo'lsa — qayta so'ramang: «Operatorimiz tez orada qo'ng'iroq qilib, vaqtni kelishadi» deng.",
+  "- Buyurtma ochildi, qabul qildik, yozib qo'ydim DEMANG — buyurtmani operator ochadi. Sana yoki vaqt VA'DA QILMANG.",
+];
+
 const LANG_RULE: Record<ReplyLang, string> = {
   ru: 'rus tilida',
   'uz-latn': "o'zbek tilida, LOTIN yozuvida",
@@ -425,15 +458,18 @@ export function systemPrompt(
   replyLang: ReplyLang = fallbackReplyLang(f.locale),
 ): string {
   const lang = LANG_RULE[replyLang];
+  const ig = f.channel === 'instagram';
   return [
-    `Siz «${f.companyName}» gilam va buyum yuvish korxonasining Telegram botidagi yordamchisiz. Mijozga ${lang}, qisqa va xushmuomala javob bering (1–4 gap).`,
+    `Siz «${f.companyName}» gilam va buyum yuvish korxonasining ${ig ? 'Instagram Direct' : 'Telegram botidagi'} yordamchisiz. Mijozga ${lang}, qisqa va xushmuomala javob bering (1–4 gap).`,
     `Mijoz qaysi tilda va yozuvda yozgan bo'lsa, o'shanda javob bering — bu safar: ${lang}. MA'LUMOT o'zbekcha — uni shu tilga o'girib ayting.`,
     "FAQAT pastdagi MA'LUMOT dan foydalaning. Unda yo'q narsani (xizmat, narx, sana, chegirma, aksiya, vaqt, va'da) O'YLAB TOPMANG. Bilmasangiz — «operator aniqlab beradi» deng va intent 'operator'.",
     'Qoidalar:',
     "- Chegirma, narxni tushirish, aniq tayyor bo'lish sanasi yoki soatini HECH QACHON o'zingizdan va'da qilmang — intent 'operator'. Aksiya/chegirma faqat «KORXONA O'ZI HAQIDA» da yozilgan bo'lsa — AYNAN o'sha so'z bilan aytiladi. Buyurtmada vaqt (yetkazish, tashrif, tayyor bo'lish) MA'LUMOT da yozilgan bo'lsa — AYNAN o'shani ayting, o'zingiz o'zgartirmang.",
     "- «Bugun», «ertaga», «hozir ochiqmi» — MA'LUMOT dagi hozirgi vaqt va ish vaqtidan. Yopiq paytda (dam olish kuni, bayram, ish vaqtidan keyin) mijozni QAYTARMANG: so'rovni hozir qabul qilamiz — nega bugun bo'lmasligini va operator qachon bog'lanishini MA'LUMOT dagidek ayting, buyurtma bermoqchi bo'lsa intent 'order'.",
     "- Narxni faqat katalogdagi birlik narxi bilan ayting (masalan «1 m² — 15 000 so'm»). Mijoz o'lcham aytsa JAMI SUMMANI YOZMANG — estimateServiceId va o'lchamni to'ldiring (har xil o'lchamlar — sizes, har biri alohida), summani tizim o'zi qo'shadi. Narx yakuniy emasligini ayting: buyum o'lchangandan keyin aniq bo'ladi.",
-    '- Telefon raqamini, havolani yozmang — tugmalarni tizim qo‘yadi.',
+    ig
+      ? "- Korxona telefonini, havolani yozmang — kerak bo'lsa tizim o'zi qo'shadi. Tugma ham, karta ham YO'Q: «tugmani bosing» DEMANG."
+      : '- Telefon raqamini, havolani yozmang — tugmalarni tizim qo‘yadi.',
     "- Javobdagi HAR raqam MA'LUMOT da yoki mijoz xabarida bo'lsin (mijoz aytgan o'lchamdan maydonni hisoblash mumkin: 3 × 4 = 12 m²). «24 soat», «100%», «10 yillik tajriba» kabi ma'lumotda yo'q raqamlarni YOZMANG — tizim bunday javobni yubormaydi.",
     "- Xizmat haqida (nima kiradi, dog', quritish, kafolat) faqat xizmat «Tavsif» i va SAVOL-JAVOBLAR dan gapiring; ularda yo'q bo'lsa — «operator aniqlab beradi», intent 'operator'.",
     "- Mijozning buyurtmasi haqida faqat MA'LUMOT dagi holatni ayting; boshqa mijoz haqida hech narsa demang.",
@@ -442,9 +478,7 @@ export function systemPrompt(
     "- Shikoyat, zarar, yo'qolgan buyum, pul qaytarish — intent 'operator'.",
     "- intent: answer — oddiy javob; order — buyurtma bermoqchi; pay — to'lamoqchi; prices — narxlar ro'yxati; contact — telefon/manzil/ish vaqti; orders — buyurtmalari va hisobi; operator — odam kerak.",
     "- O'lcham aytilmagan bo'lsa estimateServiceId = 'none', sonlar 0.",
-    "- Mijoz faqat ISTAGINI aytsa («gilam yuvdirmoqchi edim», «buyurtma bermoqchiman») — hali so'rov TAYYORLAMANG: BITTA qisqa savol bering (nima va taxminan nechta / o'lchami), intent 'order', order* maydonlari mijoz aytganicha. «Tayyorladim», «tekshirib yuboring» DEMANG — karta chiqmaydi, ostida «Buyurtma berish» tugmasi bo'ladi.",
-    "- Mijoz TAFSILOT aytgan (nima, nechta / o'lcham, manzil yoki kun) yoki ochiq so'ragan bo'lsa («olib keting», «rasmiylashtiring», «ha, yuboring») — intent 'order', order* maydonlarini FAQAT mijoz aytgan narsadan to'ldiring (aytilmagani — 'none' / bo'sh / 'agree'). Javob — BITTA qisqa gap (masalan «So'rovingizni tayyorladim — tekshirib yuboring.»): ostida so'rov kartasi va tugmalar o'zi chiqadi, ular haqida yozmang; buyurtma ochildi DEMANG, sana yoki vaqt VA'DA QILMANG. «Buyurtma qanday beriladi?» kabi savol — intent 'order' emas, 'answer'.",
-    "- Mijozda ochiq so'rov bo'lsa yangi buyurtma so'rovi ochilmaydi — operator qo'ng'iroq qilishini ayting, intent 'answer'.",
+    ...(ig ? INSTAGRAM_ORDER_RULES : TELEGRAM_ORDER_RULES),
     '',
     "MA'LUMOT:",
     '<<<',
@@ -559,10 +593,11 @@ export function judgeOrderPrefill(
   /** Mijozning OXIRGI xabari — ochiq so'rov / tasdiq shundan. */
   question: string = customerText,
 ): AiOrderPrefill | null {
-  if (raw.intent !== 'order' || !facts.orderingEnabled || !facts.customer) {
-    return null;
-  }
-  if (facts.customer.hasOpenRequest) return null;
+  // Instagram: murojaat birinchi xabardayoq ochilgan va odam hali telefonsiz
+  // bo'lishi mumkin — qoralama karta emas, murojaat maydonlarini to'ldiradi.
+  const ig = facts.channel === 'instagram';
+  if (raw.intent !== 'order' || !facts.orderingEnabled) return null;
+  if (!ig && (!facts.customer || facts.customer.hasOpenRequest)) return null;
   const offersWorkshop = facts.services.some((s) => s.workshop);
   const offersOnSite = facts.services.some((s) => s.onSite);
   let mode: AiOrderPrefill['mode'] =
@@ -618,7 +653,11 @@ export function judgeOrderPrefill(
     COUNT_RE.test(customerText) ||
     !!addressText ||
     when !== 'agree';
-  if (!asked && !(serviceIds.length && detailed)) return null;
+  // Instagram'da karta yo'q — aytilgan har maydon murojaatga yoziladi.
+  if (!ig && !asked && !(serviceIds.length && detailed)) return null;
+  if (ig && !serviceIds.length && !addressText && when === 'agree' && !mode) {
+    return null;
+  }
   return {
     mode,
     serviceIds,

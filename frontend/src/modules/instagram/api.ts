@@ -13,6 +13,8 @@ export interface InstagramAccountView {
 export interface InstagramStatus {
   /** Platforma Meta ilovasini sozlaganmi (super admin). */
   available: boolean;
+  /** Instagram AI agenti yoqilgan (Telegram AI'dan alohida). */
+  aiEnabled: boolean;
   accounts: InstagramAccountView[];
 }
 
@@ -31,6 +33,8 @@ export const instagramApi = {
     api
       .post<InstagramConnectResult>('/instagram/connect', data)
       .then((r) => r.data),
+  setAi: (enabled: boolean) =>
+    api.patch<InstagramStatus>('/instagram/ai', { enabled }).then((r) => r.data),
   disconnect: (id: string) =>
     api.delete<InstagramStatus>(`/instagram/accounts/${id}`).then((r) => r.data),
 };

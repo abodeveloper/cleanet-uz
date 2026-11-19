@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ExternalLink, Loader2, Unplug } from 'lucide-react';
+import { ExternalLink, Loader2, Sparkles, Unplug } from 'lucide-react';
 import { useTranslation, useFormatDate } from '@/i18n';
 import {
   ConfirmDialog,
@@ -11,9 +11,11 @@ import { InstagramGlyph } from '@/components/common/social-icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Switch } from '@/components/ui/switch';
 import {
   useDisconnectInstagram,
   useInstagramStatus,
+  useSetInstagramAi,
   useStartInstagramConnect,
   type InstagramAccountView,
 } from '@/modules/instagram';
@@ -27,6 +29,7 @@ export function InstagramConnectTab() {
   const { data, isLoading } = useInstagramStatus();
   const start = useStartInstagramConnect();
   const disconnect = useDisconnectInstagram();
+  const setAi = useSetInstagramAi();
   const [removing, setRemoving] = useState<InstagramAccountView | null>(null);
 
   if (isLoading || !data) return <LoadingState kind="data" />;
@@ -69,6 +72,32 @@ export function InstagramConnectTab() {
             {t('settings.instagram.empty')}
           </p>
         )}
+
+        {hasAccounts ? (
+          <p className="text-xs text-muted-foreground">
+            {t('settings.instagram.allowMessagesHint')}
+          </p>
+        ) : null}
+
+        {hasAccounts ? (
+          <div className="flex items-start gap-3 rounded-lg border p-3">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <Sparkles className="size-4" />
+            </span>
+            <div className="min-w-0 flex-1 space-y-1">
+              <p className="text-sm font-medium">{t('settings.instagram.aiTitle')}</p>
+              <p className="text-xs text-muted-foreground">
+                {t('settings.instagram.aiHint')}
+              </p>
+            </div>
+            <Switch
+              checked={data.aiEnabled}
+              disabled={setAi.isPending}
+              onCheckedChange={(v) => setAi.mutate(v)}
+              aria-label={t('settings.instagram.aiTitle')}
+            />
+          </div>
+        ) : null}
 
         {data.available ? (
           <div className="space-y-2">

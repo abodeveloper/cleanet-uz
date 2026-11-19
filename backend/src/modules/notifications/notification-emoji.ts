@@ -95,6 +95,7 @@ const TYPE_EMOJI: Record<string, string> = {
   customer_rating_low: '⭐',
   bot_order_request: '🧺',
   instagram_request: '💬',
+  instagram_ai_handoff: '🙋',
   instagram_message: '💬',
   order_request_callback: '📞',
   missed_call_request: '📵',

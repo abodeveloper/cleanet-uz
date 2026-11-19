@@ -437,6 +437,19 @@ export class OrderRequestsService {
    */
   async attachPhone(id: string, rawPhone: string) {
     const companyId = this.tenantService.requireCompanyId();
+    await this.attachPhoneFor(companyId, id, rawPhone);
+    return this.findOne(id);
+  }
+
+  /**
+   * Tenant kontekstisiz yo'l — Instagram AI agenti mijoz xabaridan raqamni
+   * topganda (webhook fonida). Qoida operator yozgani bilan BIR XIL.
+   */
+  async attachPhoneFor(
+    companyId: string,
+    id: string,
+    rawPhone: string,
+  ): Promise<{ customerId: string }> {
     const phone = normalizeUzPhone(rawPhone ?? '');
     if (!phone) throw new BadRequestException('Telefon raqam noto‘g‘ri');
     const request = await this.repo.findOne({
@@ -491,7 +504,7 @@ export class OrderRequestsService {
         newCustomer: created,
       },
     );
-    return this.findOne(request.id);
+    return { customerId: customer.id };
   }
 
   /** To'siqni olib tashlash — rahbar (xato «soxta» deb belgilangan bo'lsa). */
@@ -1195,7 +1208,12 @@ export class OrderRequestsService {
       missedCalls: r.missedCalls ?? 0,
       lastMissedCallAt: r.lastMissedCallAt,
       instagram: r.instagramSenderId
-        ? { username: r.instagramUsername }
+        ? {
+            username: r.instagramUsername,
+            // AI agenti suhbatni operatorga o'tkazdi — kartada «Operator kerak».
+            aiHandoffAt: r.aiHandoffAt,
+            aiHandoffReason: r.aiHandoffReason,
+          }
         : null,
       createdAt: r.createdAt,
       fulfillmentMode: r.fulfillmentMode,

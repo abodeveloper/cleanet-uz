@@ -18,6 +18,7 @@ const LOCALES = ['uz-latn.ts', 'uz-cyrl.ts', 'ru.ts', 'en.ts'];
 
 /** Shablon bilan yasaladigan kalitlar — enum qiymatlari bo'yicha. */
 const DYNAMIC_KEYS = [
+  ...['operator', 'failed', 'limit'].map((r) => `orderRequests.instagram.handoff.${r}`),
   ...['trial', 'active', 'expiring_soon', 'grace', 'expired', 'suspended', 'cancelled', 'archived']
     .map((s) => `subscription.states.${s}`),
   ...['cash', 'card', 'bank_transfer', 'payme', 'click', 'other']

@@ -10,6 +10,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { IsNull, Not, Repository } from 'typeorm';
 import { TenantService } from '../../common/services/tenant.service';
+import { Company } from '../../entities/company.entity';
 import { CompanyInstagramAccount } from '../../entities/company-instagram-account.entity';
 import { getJwtSecret } from '../../config/jwt.config';
 import {
@@ -37,6 +38,8 @@ export class InstagramConnectService {
   constructor(
     @InjectRepository(CompanyInstagramAccount)
     private readonly accounts: Repository<CompanyInstagramAccount>,
+    @InjectRepository(Company)
+    private readonly companies: Repository<Company>,
     private readonly tenant: TenantService,
     private readonly platform: PlatformSettingsService,
     private readonly graph: MetaGraphClient,
@@ -50,8 +53,13 @@ export class InstagramConnectService {
       where: { companyId, disconnectedAt: IsNull() },
       order: { createdAt: 'ASC' },
     });
+    const company = await this.companies.findOne({
+      where: { id: companyId },
+      select: ['id', 'instagramAiEnabled'],
+    });
     return {
       available: Boolean(cfg.appId && cfg.appSecret && cfg.loginConfigId),
+      aiEnabled: !!company?.instagramAiEnabled,
       accounts: rows.map((r) => ({
         id: r.id,
         username: r.username,
@@ -61,6 +69,13 @@ export class InstagramConnectService {
         connectedAt: r.createdAt.toISOString(),
       })),
     };
+  }
+
+  /** Instagram AI agenti — rahbar yoqadi (Telegram AI'dan alohida). */
+  async setAiEnabled(enabled: boolean) {
+    const companyId = this.tenant.requireCompanyId();
+    await this.companies.update({ id: companyId }, { instagramAiEnabled: enabled });
+    return this.status();
   }
 
   async connectUrl(userId: string) {
