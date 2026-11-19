@@ -98,14 +98,16 @@ export class CustomerBotAiService implements OnModuleInit {
       return null;
     }
 
-    const history = await this.history(q.companyId, q.chatId);
+    const history = q.history ?? (await this.history(q.companyId, q.chatId));
     // Mijozning shu suhbatdagi so'zlari — raqam va manzil faqat shundan.
     // Javob OLMAGAN savollar ham (model yiqilgan bo'lsa ham mijoz aytgan
     // «2 ta, 3x4» izohdan yo'qolmasin).
-    const customerText = [
-      ...(await this.customerWords(q.companyId, q.chatId)),
-      q.question,
-    ].join('\n');
+    const customerText =
+      q.customerText != null
+        ? `${q.customerText}\n${q.question}`
+        : [...(await this.customerWords(q.companyId, q.chatId)), q.question].join(
+            '\n',
+          );
     // Avvalgi javoblarimiz allaqachon tekshirilgan (taxmin ham ichida).
     const priorAnswers = history
       .filter((h) => h.role === 'assistant')

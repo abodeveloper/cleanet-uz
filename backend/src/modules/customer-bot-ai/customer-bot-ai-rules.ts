@@ -123,6 +123,12 @@ export type CustomerBotAiFacts = {
    * keyin raqam so'raydi — operator faqat raqam bilan qo'ng'iroq qiladi.
    */
   customerPhoneKnown?: boolean;
+  /**
+   * Instagram: suhbat DAVOMI (ilgari yozishilgan) — qayta salomlashmaydi.
+   * `requestSummary` — murojaatda allaqachon yig'ilgan narsa (qayta so'ramaydi).
+   */
+  continuing?: boolean;
+  requestSummary?: string | null;
   /** Instagram: murojaatga HAQIQATDA yozilgan telefon (AI faqat shuni aytsin). */
   customerPhone?: string | null;
   /** Instagram: profildagi ism (odam hali bazada bo'lmasa) — murojaat uchun. */
@@ -248,6 +254,16 @@ export function factsText(f: CustomerBotAiFacts): string {
   lines.push(
     `To'lov: naqd${f.canPayOnline ? '; onlayn Click — bor (intent pay)' : " (onlayn to'lov yo'q)"}`,
   );
+  if (ig && f.continuing) {
+    lines.push(
+      "SUHBAT DAVOMI: siz bu mijoz bilan ilgari gaplashgansiz (tarix yuqorida). Qayta salomlashmang, o'zingizni va korxonani qayta tanishtirmang — gapni davom ettiring. Mijoz salom bersa qisqa alik oling va so'rovi haqida gapiring.",
+    );
+  }
+  if (ig && f.requestSummary) {
+    lines.push(
+      `MUROJAAT (mijozning ochiq so'rovi — allaqachon yig'ilgan, qayta so'ramang): ${f.requestSummary}`,
+    );
+  }
   if (f.operatorSaid?.length) {
     lines.push('');
     lines.push(

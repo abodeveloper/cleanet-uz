@@ -5594,6 +5594,14 @@ kelishilgan (2026-11-19): App Secret serverning `.env` iga EMAS, paneldan.
   (`handlesAlone`); shablon ketma-ket takrorlanmaydi. Profil surati
   (`instagram_profile_pic`, Meta havolasi — suhbat ochilganda sutkada bir
   yangilanadi).
+  **Xotira — Instagram yozishmaning O'ZIDAN** (`conversationMemory`: 7 kun,
+  20 xabar, operator xabarlari «(Operator)» bilan; bridge `history` /
+  `customerText`) + murojaatda yig'ilgani (`requestSummary`) + `continuing`
+  (qayta salomlashmaydi). AI jurnali (2 soat, 3 savol) faqat Telegram'da —
+  jonli sinovda zayavka qoldirgan mijozga AI qayta tanishtirgan edi. Telefon
+  har xabarda qaraladi: mijoz tuzatsa almashtiriladi (shu murojaat yaratgan
+  buyurtmasiz odamning raqami), AI'ga haqiqiy raqam beriladi, «yangiladim /
+  qayd etdim» da'vosi `DONE_CLAIM_RE` bilan rad etiladi.
   Mijoz odam so'rasa / model yiqilsa / chegara — `ai_handoff_at` +
   `instagram_ai_handoff` xabari va kartada «Operator kerak», lekin bu
   faqat BELGI: AI suhbatni davom ettiradi (dastlab jim bo'lardi — jonli

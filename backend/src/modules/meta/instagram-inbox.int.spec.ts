@@ -493,5 +493,23 @@ describe('Instagram AI agenti', () => {
     // AI'ga haqiqiy raqam beriladi.
     expect(ask.mock.calls[1][0].facts.customerPhone).toBe('+998935221777');
   });
+
+  it('AI suhbatni eslaydi: tarix yozishmadan, qayta salomlashmaydi', async () => {
+    ask.mockResolvedValue(reply('Nechta gilam?'));
+    sendText.mockResolvedValueOnce('mem-1').mockResolvedValueOnce('mem-2');
+    await aiInbox.handleWebhook(webhook('m1', { text: 'Gilam yuvdirmoqchiman, 3x4' }));
+    const [row] = await allRequests();
+    await runAgent(row.id);
+    expect(ask.mock.calls[0][0].facts.continuing).toBe(false);
+    await aiInbox.handleWebhook(webhook('m2', { text: 'Assalom alaykum' }));
+    await runAgent(row.id);
+    const second = ask.mock.calls[1][0];
+    expect(second.facts.continuing).toBe(true);
+    expect(second.history).toEqual([
+      { role: 'user', text: 'Gilam yuvdirmoqchiman, 3x4' },
+      { role: 'assistant', text: 'Nechta gilam?' },
+    ]);
+    expect(second.customerText).toContain('3x4');
+  });
 });
 

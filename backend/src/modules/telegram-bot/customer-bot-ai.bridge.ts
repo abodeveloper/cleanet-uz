@@ -1,3 +1,4 @@
+import type { LlmTurn } from '../ai-assistant/llm/llm.types';
 import { Injectable } from '@nestjs/common';
 import type {
   CustomerAiReply,
@@ -10,6 +11,13 @@ export type CustomerBotAiQuestion = {
   customerId: string | null;
   question: string;
   facts: CustomerBotAiFacts;
+  /**
+   * Kanal o'z yozishmasini beradi (Instagram — butun suhbat bizda). Bo'lmasa
+   * AI jurnalidan oxirgi 2 soat, 3 savol (Telegram).
+   */
+  history?: LlmTurn[];
+  /** Mijozning shu suhbatdagi so'zlari (raqam va manzil manbai) — kanal beradi. */
+  customerText?: string;
 };
 
 /** `limit` — kunlik chegara tugadi; `null` — AI javob bermadi (shablon). */

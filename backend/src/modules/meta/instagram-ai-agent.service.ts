@@ -33,6 +33,10 @@ import {
 import { MetaGraphClient } from './meta-graph.client';
 import { INSTAGRAM_TEXT_MAX_BYTES } from './meta-webhook-rules';
 
+/** AI suhbat xotirasi — shu muddat va shuncha xabar. */
+const MEMORY_DAYS = 7;
+const MEMORY_MESSAGES = 20;
+
 /** O'z yuborgan javobimizning echo'si shu muddatda keladi. */
 const ECHO_MEMORY_MS = 2 * 60_000;
 
@@ -230,12 +234,22 @@ export class InstagramAiAgentService {
     });
     if (!facts) return;
 
+    // Suhbat xotirasi — Instagram yozishmasining o'zidan (7 kun, 20 xabar):
+    // AI jurnali faqat 2 soat / 3 savolni eslardi va jonli sinovda zayavka
+    // qoldirgan mijozga qayta «Assalomu alaykum, biz …» deb tanishtirgan.
+    const memory = await this.conversationMemory(request);
     const answer = await this.bridge.ask({
       companyId: request.companyId,
       chatId,
       customerId: customer?.id ?? null,
       question: cleanQuestion(pending),
-      facts,
+      facts: {
+        ...facts,
+        continuing: memory.history.length > 0,
+        requestSummary: requestSummaryOf(request),
+      },
+      history: memory.history,
+      customerText: memory.customerText,
     });
     if (answer === 'limit' || !answer) {
       // Mijoz javobsiz qolmaydi: shablon — lekin ketma-ket takrorlanmaydi
@@ -346,6 +360,48 @@ export class InstagramAiAgentService {
       },
     });
     return n > 0;
+  }
+
+  /**
+   * Shu odam bilan yozishma (hisob + IGSID, oldingi murojaatlari ham) —
+   * oxirgi javobimizgacha; undan keyingi mijoz xabarlari — savolning o'zi.
+   */
+  private async conversationMemory(request: CustomerOrderRequest): Promise<{
+    history: { role: 'user' | 'assistant'; text: string }[];
+    customerText: string;
+  }> {
+    const rows = await this.messages.find({
+      where: {
+        companyId: request.companyId,
+        igAccountId: request.instagramAccountId!,
+        igsid: request.instagramSenderId!,
+        sentAt: MoreThan(new Date(Date.now() - MEMORY_DAYS * 86_400_000)),
+      },
+      order: { sentAt: 'DESC' },
+      select: ['id', 'direction', 'text', 'sentAt', 'byAi'],
+      take: MEMORY_MESSAGES,
+    });
+    rows.reverse();
+    let cut = rows.length;
+    while (cut > 0 && rows[cut - 1].direction === 'in') cut--;
+    const past = rows.slice(0, cut);
+    const turns: { role: 'user' | 'assistant'; text: string }[] = [];
+    for (const r of past) {
+      const text = r.text?.trim();
+      if (!text) continue;
+      const role = r.direction === 'in' ? 'user' : 'assistant';
+      const line = r.direction === 'out' && !r.byAi ? `(Operator) ${text}` : text;
+      const last = turns[turns.length - 1];
+      if (last && last.role === role) last.text += `\n${line}`;
+      else turns.push({ role, text: line });
+    }
+    // Model tarixi mijoz gapi bilan boshlanadi.
+    while (turns.length && turns[0].role !== 'user') turns.shift();
+    const customerText = past
+      .filter((r) => r.direction === 'in' && r.text?.trim())
+      .map((r) => r.text!.trim())
+      .join('\n');
+    return { history: turns, customerText };
   }
 
   private async lastOutText(requestId: string): Promise<string | null> {
@@ -555,6 +611,24 @@ export class InstagramAiAgentService {
     }
     return true;
   }
+}
+
+/** Murojaatda yig'ilgan narsa — AI qayta so'ramasin. */
+function requestSummaryOf(r: CustomerOrderRequest): string | null {
+  const parts = [
+    r.services?.length ? `xizmat: ${r.services.map((s) => s.name).join(', ')}` : null,
+    r.fulfillmentMode
+      ? `turi: ${r.fulfillmentMode === 'on_site' ? 'joyida yuvish' : 'sexda yuvish'}`
+      : null,
+    r.addressText ? `manzil: ${r.addressText}` : null,
+    r.preferredWhen === 'today'
+      ? 'kun: bugun'
+      : r.preferredWhen === 'tomorrow'
+        ? 'kun: ertaga'
+        : null,
+    r.customerPhone ? `telefon: ${r.customerPhone}` : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join('; ') : null;
 }
 
 /** Bir nechta xabar birga bo'lsa — oxirgi raqam yozilgan xabar (tuzatish keyin keladi). */
