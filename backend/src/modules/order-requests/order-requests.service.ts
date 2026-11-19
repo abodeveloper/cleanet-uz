@@ -473,6 +473,23 @@ export class OrderRequestsService {
       )
       .getOne();
     let created = false;
+    // Mijoz raqamini TUZATDI (xato yozgan edi): shu murojaat yaratgan, hali
+    // buyurtmasiz odamning raqami almashtiriladi — ikkinchi odam ochilmaydi.
+    if (!customer && request.customerId && request.newCustomer) {
+      const orders = await this.orderRepo.count({
+        where: { companyId, customerId: request.customerId },
+      });
+      if (!orders) {
+        await this.customerRepo.update(
+          { id: request.customerId, companyId },
+          { phoneNumber: phone },
+        );
+        customer = await this.customerRepo.findOne({
+          where: { id: request.customerId, companyId },
+        });
+        created = !!customer;
+      }
+    }
     if (!customer) {
       const name =
         request.customerName?.trim() ||

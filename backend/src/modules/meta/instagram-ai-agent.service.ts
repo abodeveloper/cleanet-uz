@@ -173,9 +173,11 @@ export class InstagramAiAgentService {
     if (!pending) return;
 
     // Telefon — AI emas, server topadi; odam bazada topiladi yoki yaratiladi.
-    if (!request.customerId) {
-      const phone = findUzPhone(pending);
-      if (phone) {
+    // Mijoz raqamni TUZATSA (boshqa raqam yozsa) — almashtiriladi, buyurtma
+    // hali ochilmagan murojaatda (jonli sinovda «xato yozibman» e'tiborsiz edi).
+    {
+      const phone = findUzPhone(lastPhoneText(pending));
+      if (phone && phone !== request.customerPhone) {
         try {
           await this.orderRequests.attachPhoneFor(
             request.companyId,
@@ -222,6 +224,7 @@ export class InstagramAiAgentService {
       chatId,
       customer,
       customerPhoneKnown: !!customer?.phoneNumber,
+      customerPhone: customer?.phoneNumber ?? null,
       profileName: request.customerName,
       operatorSaid: await this.operatorSaid(request.id),
     });
@@ -261,6 +264,13 @@ export class InstagramAiAgentService {
     }
 
     await this.applyPrefill(fresh, answer, facts);
+    // AI yana javob bera boshladi — «javob bera olmadi / chegara» belgisi eskirdi.
+    if (fresh.aiHandoffReason === 'failed' || fresh.aiHandoffReason === 'limit') {
+      await this.requests.update(
+        { id: fresh.id },
+        { aiHandoffAt: null, aiHandoffReason: null },
+      );
+    }
     // Operator kerak — BELGI (AI suhbatni davom ettiradi).
     if (answer.intent === 'operator') await this.handOff(fresh, 'operator');
   }
@@ -545,6 +555,12 @@ export class InstagramAiAgentService {
     }
     return true;
   }
+}
+
+/** Bir nechta xabar birga bo'lsa — oxirgi raqam yozilgan xabar (tuzatish keyin keladi). */
+function lastPhoneText(text: string): string {
+  const lines = text.split('\n').reverse();
+  return lines.find((l) => findUzPhone(l)) ?? '';
 }
 
 /** Shablon tili — mijoz xabaridagi kirill rus harflari bo'yicha (taxminiy). */

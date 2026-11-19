@@ -157,6 +157,7 @@ beforeAll(async () => {
         locale: 'uz',
         channel: 'instagram',
         customerPhoneKnown: i.customerPhoneKnown,
+        customerPhone: (i as { customerPhone?: string | null }).customerPhone,
         operatorSaid: i.operatorSaid,
         companyName: 'Sinov',
         hours: null,
@@ -473,4 +474,24 @@ describe('Instagram AI agenti', () => {
     await runAgent(row.id);
     expect(ask).toHaveBeenCalledTimes(1);
   });
+
+  it('mijoz raqamni tuzatsa — almashtiriladi, ikkinchi odam ochilmaydi', async () => {
+    ask.mockResolvedValue(reply('Rahmat! Operatorimiz qo‘ng‘iroq qiladi.'));
+    sendText.mockResolvedValueOnce('fix-1').mockResolvedValueOnce('fix-2');
+    await aiInbox.handleWebhook(webhook('m1', { text: '+998935221776' }));
+    const [row] = await allRequests();
+    await runAgent(row.id);
+    await aiInbox.handleWebhook(
+      webhook('m2', { text: 'Uzur, raqamni xato yozibman: +998935221777' }),
+    );
+    await runAgent(row.id);
+    const fresh = await ds
+      .getRepository(CustomerOrderRequest)
+      .findOneOrFail({ where: { id: row.id } });
+    expect(fresh.customerPhone).toBe('+998935221777');
+    expect(await ds.getRepository(Customer).count()).toBe(1);
+    // AI'ga haqiqiy raqam beriladi.
+    expect(ask.mock.calls[1][0].facts.customerPhone).toBe('+998935221777');
+  });
 });
+

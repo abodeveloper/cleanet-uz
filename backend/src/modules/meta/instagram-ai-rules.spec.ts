@@ -111,3 +111,38 @@ describe('Instagram AI — prompt kanalga mos', () => {
     expect(p).toContain('«Aloqa» tugmasi chiqadi');
   });
 });
+
+describe('AI bajarilmagan ishni «qildim» demaydi', () => {
+  const { judgeCustomerAnswer } = jest.requireActual(
+    '../customer-bot-ai/customer-bot-ai-rules',
+  ) as typeof import('../customer-bot-ai/customer-bot-ai-rules');
+  const facts = {
+    locale: 'uz' as const,
+    channel: 'instagram' as const,
+    companyName: 'Sinov',
+    hours: null,
+    address: null,
+    hasPhone: false,
+    leadDays: null,
+    services: [],
+    customer: null,
+    orderingEnabled: true,
+    canPayOnline: false,
+  };
+  it.each([
+    ['Tushunarli, raqamni yangiladim.', 'uz-latn'],
+    ['Rahmat, raqamingizni qayd etdim.', 'uz-latn'],
+    ['Спасибо, я обновил номер.', 'ru'],
+  ] as const)('rad: %s', (answer, lang) => {
+    const r = judgeCustomerAnswer(
+      { answer, intent: 'answer' },
+      facts,
+      'raqam',
+      'raqam',
+      '',
+      lang,
+    );
+    expect(r).toMatchObject({ reject: 'claim' });
+  });
+});
+

@@ -123,6 +123,8 @@ export type CustomerBotAiFacts = {
    * keyin raqam so'raydi — operator faqat raqam bilan qo'ng'iroq qiladi.
    */
   customerPhoneKnown?: boolean;
+  /** Instagram: murojaatga HAQIQATDA yozilgan telefon (AI faqat shuni aytsin). */
+  customerPhone?: string | null;
   /** Instagram: profildagi ism (odam hali bazada bo'lmasa) — murojaat uchun. */
   profileName?: string | null;
   /**
@@ -240,7 +242,7 @@ export function factsText(f: CustomerBotAiFacts): string {
   );
   lines.push(
     ig
-      ? `Buyurtma berish: shu yozishmada — tafsilotni so'rang, operator qo'ng'iroq qilib kelishadi (intent order). Mijoz telefoni: ${f.customerPhoneKnown ? "bor — qayta so'ramang" : "yo'q — tafsilotdan keyin so'rang"}`
+      ? `Buyurtma berish: shu yozishmada — tafsilotni so'rang, operator qo'ng'iroq qilib kelishadi (intent order). Mijoz telefoni: ${f.customerPhoneKnown ? `${f.customerPhone ?? 'bor'} — tizimda shu yozilgan, qayta so'ramang; mijoz boshqa raqam yozsa tizim o'zi almashtiradi` : "yo'q — tafsilotdan keyin so'rang"}`
       : `Buyurtma berish: ${f.orderingEnabled ? 'botda mumkin (intent order)' : "botda yo'q — operator bilan (intent contact)"}`,
   );
   lines.push(
@@ -469,7 +471,7 @@ const INSTAGRAM_ORDER_RULES = [
   "- Narx qimmat / chegirma so'rasa: avval tushunganingizni bildiring («Tushunaman, narx muhim»), MA'LUMOT dagi afzallikni ayting (masalan aniq narx o'lchangandan keyin, olib ketish — faqat ma'lumotda bo'lsa), chegirmani operator qo'ng'iroqda aniqlab berishini ayting va O'SHA javobning o'zida buyurtma bo'yicha keyingi savolni bering. «Va'da bera olmayman» kabi quruq rad so'zini ishlatmang, suhbatni to'xtatmang.",
   "- Mijoz shoshsa yoki «nega jim» desa — qisqa uzr («Kechirasiz, kutib qoldingiz») va davom eting.",
   "- Shikoyat yoki zarar — hamdardlik bildiring, operator tez orada bog'lanishini ayting; savol bilan bosmang.",
-  "- Tafsilot yig'ilgach qisqa xulosa qiling (nima, qayerdan, qachon) va telefon raqamini so'rang. Raqam olingach rahmat ayting va operator qo'ng'iroq qilib vaqtni kelishishini ayting.",
+  "- Tafsilot yig'ilgach qisqa xulosa qiling (nima, qayerdan, qachon) va telefon raqamini so'rang. Raqam olingach rahmat ayting va operator qo'ng'iroq qilib vaqtni kelishishini ayting. Raqamni MA'LUMOT dagidek ayting («Operatorimiz +998… raqamiga qo'ng'iroq qiladi»); «yangiladim», «qayd etdim», «saqladim» DEMANG — buni tizim qiladi, siz emas.",
   "BUYURTMA:",
   "- Buyurtma bermoqchi bo'lsa — intent 'order', order* maydonlarini FAQAT mijoz aytgan narsadan to'ldiring. Har javobda BITTA savol: avval nima va taxminan nechta / o'lchami, keyin manzil (shahar, mahalla), keyin qachon qulay. Hammasini birdan so'ramang, aytilganini qayta so'ramang.",
   "- Mijoz telefoni MA'LUMOT da «yo'q» bo'lsa — tafsilot aytilgach telefon raqamini so'rang (operator qo'ng'iroq qilib kelishadi). Raqam «bor» bo'lsa — qayta so'ramang: «Operatorimiz tez orada qo'ng'iroq qilib, vaqtni kelishadi» deng.",
@@ -1035,7 +1037,7 @@ export function judgeCustomerAnswer(
  * «buyurtma … qabul qilindi» bu yerda yo'q).
  */
 const DONE_CLAIM_RE =
-  /qabul\s*qil(dik|ib\s*oldik)|so['‘’`]?rov\w*\s+(qabul\s*qilindi|yuborildi|ochildi|rasmiylashtirildi)|buyurtma\w*\s+(ochildi|rasmiylashtirildi|yaratildi)|rasmiylashtirdik|yozib\s*qo['‘’`]?ydik|қабул\s*қилдик|сўров[а-яёўқғҳ]*\s+(қабул\s*қилинди|юборилди)|расмийлаштирдик|заявк[а-яё]*\s+(принят|оформлен|создан|отправлен)|заказ[а-яё]*\s+(оформлен|создан)|мы\s+(приняли|оформили|записали)/i;
+  /qabul\s*qil(dik|ib\s*oldik)|so['‘’`]?rov\w*\s+(qabul\s*qilindi|yuborildi|ochildi|rasmiylashtirildi)|buyurtma\w*\s+(ochildi|rasmiylashtirildi|yaratildi)|rasmiylashtirdik|yozib\s*qo['‘’`]?y(dik|dim)|(yangila|qayd\s*et|saqla|o['‘’`]?zgartir)(dim|dik)\b|қабул\s*қилдик|сўров[а-яёўқғҳ]*\s+(қабул\s*қилинди|юборилди)|расмийлаштирдик|заявк[а-яё]*\s+(принят|оформлен|создан|отправлен)|заказ[а-яё]*\s+(оформлен|создан)|мы\s+(приняли|оформили|записали)|(обновил|записал|сохранил|изменил)(а|и)?(?![а-яё])/i;
 
 /** Qo'shtirnoq ichi va mijoz buyurtmalarining holat nomlari olib tashlanadi. */
 function withoutStatusNames(answer: string, facts: CustomerBotAiFacts): string {
