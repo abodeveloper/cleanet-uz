@@ -54,6 +54,8 @@ export function InstagramChatPanel({
   // Telegram'dagidek: scroll paytida tepada ko'rinib turgan kun suzib chiqadi,
   // to'xtagach bir soniyada yo'qoladi. Ro'yxatdagi ajratgich o'z joyida qoladi.
   const [floatingDay, setFloatingDay] = useState<string | null>(null);
+  // Matn so'nish paytida ham qolsin — faqat ko'rinish o'chadi.
+  const [floatingShown, setFloatingShown] = useState(false);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onScroll = () => {
     const el = listRef.current;
@@ -68,8 +70,9 @@ export function InstagramChatPanel({
       }
     }
     setFloatingDay(label);
+    setFloatingShown(!!label);
     if (hideTimer.current) clearTimeout(hideTimer.current);
-    hideTimer.current = setTimeout(() => setFloatingDay(null), 1000);
+    hideTimer.current = setTimeout(() => setFloatingShown(false), 1000);
   };
   useEffect(
     () => () => {
@@ -153,7 +156,7 @@ export function InstagramChatPanel({
           aria-hidden
           className={cn(
             "pointer-events-none absolute left-1/2 top-1 z-10 -translate-x-1/2 rounded-full bg-background/95 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground shadow-sm backdrop-blur transition-opacity duration-300",
-            floatingDay ? "opacity-100" : "opacity-0",
+            floatingShown ? "opacity-100" : "opacity-0",
           )}
         >
           {floatingDay}
