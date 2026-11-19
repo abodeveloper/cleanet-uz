@@ -42,7 +42,7 @@ import { useTranslation } from '@/i18n';
 import { formatDateValue } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import { isDutyActive, useMyDuty } from '@/modules/dispatch';
-import { SceneIllustration, driverIdleScene } from '@/components/illustrations';
+import { SceneIllustration, driverIdleScene, driverVanScene } from '@/components/illustrations';
 import { RoutePlanHeader } from './RoutePlanHeader';
 import { WorkshopStopCard } from './WorkshopStopCard';
 import { WORKSHOP_STOP_KEY } from '@/modules/orders/utils/workshop-stop';
@@ -311,7 +311,17 @@ export function DriverRouteView({ view }: { view: 'current' | 'next' | 'plan' | 
       </section>
     ) : null;
 
-  const nextEmpty = (
+  // Mashinada gilam bo'lsa — yuklangan mashina rasmi (bo'sh mashina yolg'on bo'lardi).
+  const vanScene = isCurrent ? driverVanScene(vanCounts.total) : null;
+  const nextEmpty = vanScene ? (
+    <Card className="flex flex-col items-center gap-1 px-4 pb-5 pt-3 text-center">
+      <SceneIllustration scene={vanScene} className="max-w-[260px]" />
+      <p className="text-base font-semibold">{t('tasks.driver.nowScreen.noNext')}</p>
+      <p className="max-w-sm text-sm text-muted-foreground">
+        {t('tasks.driver.nowScreen.vanLink', { count: vanCounts.total })}
+      </p>
+    </Card>
+  ) : (
     <div className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground dark:border-white/15">
       {t('tasks.driver.nowScreen.noNext')}
     </div>

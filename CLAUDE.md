@@ -129,7 +129,8 @@ brend bilan bir xil. Docker compose loyiha nomi ham `cleanet` (volume:
   holatda qaysi rasm, qaror BITTA sof faylda (`scene-rules.ts`): «kun
   tugadi» faqat bugun ish qilgan haydovchiga, toza gilam faqat bugun yuvilgan
   sexga, to'la javon faqat omborda buyum bo'lsa, oy faqat kechqurun (Toshkent).
-  Hozir: haydovchi «Hozir» bo'sh holati va to'xtash/sexga qaytish, yuvish
+  Hozir: haydovchi «Hozir» bo'sh holati (manzil yo'q, mashinada gilam bo'lsa —
+  yuklangan mashina `vanLoaded`) va to'xtash/sexga qaytish, yuvish
   navbati, ombor bo'limlari (`EmptyState` / `PaginatedListView`
   `emptyIllustration`), Kabinetda «yuvilmoqda» va «yo'lda». Jadval, moliya,
   sozlama va muammolar ro'yxatiga rasm QO'YILMAYDI. Tugagan holat bir marta,

@@ -308,6 +308,26 @@ function Returning({ u }: P) {
   );
 }
 
+/** Mashinada gilam, sex oldida turibdi — yo'l emas, kutish holati. */
+function VanLoaded({ u }: P) {
+  return (
+    <>
+      <Ground u={u} />
+      <Shop u={u} x={200} y={82} />
+      <g className="ill-hop ill-fb">
+        <Van u={u} x={14} y={110} />
+        <Roll u={u} x={30} y={93} c="O" />
+        <Roll u={u} x={38} y={74.5} c="B" />
+        <rect x="76" y="74" width="5" height="39" rx="2" fill="#0b4a52" opacity=".55" />
+      </g>
+      <g className="ill-pin ill-fb">
+        <circle cx="258" cy="58" r="16" fill="#14d34b" />
+        <path d="M250 58 h14 M258 51 l7 7 -7 7" stroke="#002a30" strokeWidth="3.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
+    </>
+  );
+}
+
 /** To'xtash: mashina chapda, o'ngda sababiga mos buyum. */
 function Pause({ u, reason }: P & { reason: 'fuel' | 'lunch' | 'repair' | 'other' }) {
   return (
@@ -487,6 +507,7 @@ function render(scene: SceneName, u: P['u'], evening: boolean): ReactNode {
     case 'noWork': return <NoWork u={u} evening={evening} />;
     case 'dayDone': return <DayDone u={u} evening={evening} />;
     case 'returning': return <Returning u={u} />;
+    case 'vanLoaded': return <VanLoaded u={u} />;
     case 'pauseFuel': return <Pause u={u} reason="fuel" />;
     case 'pauseLunch': return <Pause u={u} reason="lunch" />;
     case 'pauseRepair': return <Pause u={u} reason="repair" />;

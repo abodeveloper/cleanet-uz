@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   customerScene,
   driverIdleScene,
+  driverVanScene,
   isEvening,
   pauseScene,
   storageScene,
@@ -17,6 +18,11 @@ describe('holat rasmlari — rasm haqiqatga mos', () => {
     // Bugun hech narsa qilmagan: kun tugamagan, shunchaki ish yo'q.
     expect(driverIdleScene({ ...base, doneToday: 0 })).toBe('noWork');
     expect(driverIdleScene({ ...base, dayDone: false, doneToday: 3 })).toBe('noWork');
+  });
+
+  it('mashinada gilam bo\'lsa bo\'sh mashina chizilmaydi', () => {
+    expect(driverVanScene(1)).toBe('vanLoaded');
+    expect(driverVanScene(0)).toBeNull();
   });
 
   it('ish kuni boshlanmagan / tugatilgan', () => {

@@ -13,6 +13,7 @@ export const SCENES = [
   'noWork',
   'dayDone',
   'returning',
+  'vanLoaded',
   'pauseFuel',
   'pauseLunch',
   'pauseRepair',
@@ -58,6 +59,14 @@ export function driverIdleScene(opts: {
   if (!opts.dutyActive) return opts.dutyEnded && opts.doneToday > 0 ? 'dayDone' : 'dutyStart';
   if (opts.dayDone && opts.doneToday > 0) return 'dayDone';
   return 'noWork';
+}
+
+/**
+ * Manzil yo'q, lekin mashinada gilam bor (masalan kechadan qolgan yoki sexga
+ * topshirilishi kerak) — bo'sh mashina rasmi yolg'on bo'lardi.
+ */
+export function driverVanScene(vanCount: number): SceneName | null {
+  return vanCount > 0 ? 'vanLoaded' : null;
 }
 
 const PAUSE_SCENE: Record<string, SceneName> = {
