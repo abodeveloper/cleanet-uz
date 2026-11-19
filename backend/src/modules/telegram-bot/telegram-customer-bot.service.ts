@@ -2,6 +2,10 @@ import {
   AI_CALLBACK_PREFIX,
   CustomerBotAiReplyService,
 } from './customer-bot-ai-reply.service';
+import {
+  campaignCodeFromStart,
+  recordCampaignVisit,
+} from '../marketing/marketing-attribution';
 import { adoptTelegramName } from './customer-name';
 import { resolveLocalUploadPath } from '../../common/utils/upload-files.util';
 import { withPendingWaiver, withPendingWaivers } from './customer-balance';
@@ -132,6 +136,17 @@ export class TelegramCustomerBotService {
     const button = matchCustomerButton(text);
 
     if (text.startsWith('/start')) {
+      // Reklama havolasi (`/start c_<code>`) — kirish yoziladi; keyingi
+      // murojaat shu reklamaga bog'lanadi. Yiqilsa salomlashuv to'xtamaydi.
+      const code = campaignCodeFromStart(text);
+      if (code) {
+        await recordCampaignVisit(
+          this.customerRepo.manager,
+          this.companyId(),
+          code,
+          chatId,
+        ).catch(() => null);
+      }
       await this.handleStart(chatId);
       return;
     }

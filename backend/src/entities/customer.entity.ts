@@ -61,6 +61,10 @@ export class Customer extends BaseTenantEntity {
   @Column({ name: 'source_note', type: 'varchar', length: 255, nullable: true })
   sourceNote: string | null;
 
+  /** Odamni BIRINCHI olib kelgan reklama (keyin o'zgarmaydi). */
+  @Column({ name: 'campaign_id', type: 'uuid', nullable: true })
+  campaignId: string | null;
+
   @Column({
     name: 'location_lat',
     type: 'decimal',

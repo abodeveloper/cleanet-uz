@@ -1,4 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
+import {
+  campaignForCalledNumber,
+  sourceForChannel,
+  type AttributedCampaign,
+} from '../marketing/marketing-attribution';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { DataSource, type EntityManager } from 'typeorm';
 import {
@@ -23,6 +28,7 @@ type MissedCallRow = {
   id: string;
   company_id: string;
   caller_number: string;
+  callee_number: string | null;
   customer_id: string | null;
   ended_at: Date;
 };
@@ -124,7 +130,7 @@ export class MissedCallRequestsService {
       now.getTime() - MISSED_CALL_WINDOW_MINUTES * 60_000,
     );
     return this.dataSource.query(
-      `SELECT c.id, c.company_id, c.caller_number, c.customer_id, c.ended_at
+      `SELECT c.id, c.company_id, c.caller_number, c.callee_number, c.customer_id, c.ended_at
          FROM telephony_calls c
          JOIN companies co ON co.id = c.company_id
         WHERE co.telephony_enabled = true
@@ -205,6 +211,13 @@ export class MissedCallRequestsService {
         key,
       );
 
+      // Reklama raqamiga qo'ng'iroq — murojaat shu reklamaniki.
+      const campaign = await campaignForCalledNumber(
+        manager,
+        call.company_id,
+        call.callee_number,
+      );
+
       let requestId: string;
       let created: Created | null = null;
       if (open) {
@@ -213,9 +226,10 @@ export class MissedCallRequestsService {
           `UPDATE customer_order_requests
               SET missed_calls = missed_calls + 1,
                   last_missed_call_at = GREATEST(COALESCE(last_missed_call_at, $2), $2),
+                  campaign_id = COALESCE(campaign_id, $3),
                   updated_at = now()
             WHERE id = $1`,
-          [open.id, call.ended_at],
+          [open.id, call.ended_at, campaign?.id ?? null],
         );
       } else {
         const canonical = normalizeUzPhone(call.caller_number);
@@ -225,6 +239,7 @@ export class MissedCallRequestsService {
             manager,
             call.company_id,
             canonical,
+            campaign,
           );
           isNew = true;
         }
@@ -245,6 +260,7 @@ export class MissedCallRequestsService {
             preferredWhen: 'agree',
             missedCalls: 1,
             lastMissedCallAt: call.ended_at,
+            campaignId: campaign?.id ?? null,
             // Kutish qo'ng'iroq PAYTIDAN sanaladi, tizim ko'rgan paytdan emas.
             createdAt: call.ended_at,
           }),
@@ -276,6 +292,7 @@ export class MissedCallRequestsService {
     manager: EntityManager,
     companyId: string,
     phone: string,
+    campaign: AttributedCampaign | null,
   ): Promise<FoundCustomer> {
     const saved = await manager.save(
       manager.create(Customer, {
@@ -283,8 +300,12 @@ export class MissedCallRequestsService {
         fullName: phone,
         nameUnknown: true,
         phoneNumber: phone,
-        source: CustomerSource.PHONE,
-        sourceNote: null,
+        // Reklama raqamiga qo'ng'iroq qilgan bo'lsa — reklama kanali.
+        source: campaign
+          ? sourceForChannel(campaign.channel)
+          : CustomerSource.PHONE,
+        sourceNote: campaign ? campaign.name.slice(0, 255) : null,
+        campaignId: campaign?.id ?? null,
       }),
     );
     return {

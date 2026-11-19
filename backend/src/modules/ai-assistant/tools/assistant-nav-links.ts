@@ -202,6 +202,7 @@ const PAGES: PageDef[] = [
     label: 'Mijozlar hisoboti',
     roles: ADMIN_MANAGER,
   },
+  { href: '/reports/marketing', label: 'Reklama', roles: ADMIN_MANAGER },
   {
     href: '/reports/finance',
     label: 'Foyda va zarar',

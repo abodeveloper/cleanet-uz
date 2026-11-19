@@ -30,6 +30,7 @@ import { ReportsModule } from './modules/reports/reports.module';
 import { OperationsModule } from './modules/operations/operations.module';
 import { DispatchModule } from './modules/dispatch/dispatch.module';
 import { FollowUpsModule } from './modules/follow-ups/follow-ups.module';
+import { MarketingModule } from './modules/marketing/marketing.module';
 import { OrderRequestsModule } from './modules/order-requests/order-requests.module';
 import { OutboxModule } from './common/outbox/outbox.module';
 import { PlatformOutboxModule } from './modules/platform-outbox/platform-outbox.module';
@@ -82,6 +83,7 @@ import { SecurityAuditModule } from './common/services/security-audit.module';
     DispatchModule,
     FollowUpsModule,
     OrderRequestsModule,
+    MarketingModule,
     OutboxModule,
     PlatformOutboxModule,
     ExpensesModule,

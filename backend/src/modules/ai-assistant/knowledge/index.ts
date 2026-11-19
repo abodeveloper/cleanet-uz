@@ -255,6 +255,7 @@ Muhim yo‘llar (qaysi sahifada nima bor):
 - /cash-handover — To'lov qabul qilish; /finance/* — Moliya (income, cash-close, cashboxes, owner, expenses, waivers)
 - /debtors — Qarzdorlar; /payroll/payday — Maosh berish; /payroll — Ish haqi varaqalari
 - /reports/* — Hisobotlar (overview, orders, services, workforce, customers, finance)
+- /reports/marketing — Reklama (rahbar va menejer ko'radi, reklama qo'shish va sarf kiritish — faqat rahbar): har reklamaga Telegram bot havolasi (t.me/bot?start=c_…, QR bilan — Instagram reklama tugmasi, flayer, banner uchun) va ixtiyoriy alohida telefon raqam (Zadarma). Havolani bosib botga kirgan odamning keyingi murojaati (30 kun ichida) va reklama raqamiga qo'ng'iroq qilganning murojaati shu reklamaga yoziladi; odamni birinchi olib kelgan reklama mijoz kartasida «Qayerdan topildi» bo'ladi. Jadval: bosganlar, murojaat, buyurtma, tushum, sarflangan pul (Meta'dan rahbar o'zi kiritadi, kassaga yozilmaydi) va bitta buyurtma narxi; pastda «Reklamasiz» qatori. Instagram Direct'dan to'g'ridan-to'g'ri yozganlar hozircha aniqlanmaydi (Meta ulanishi keyingi bosqich).
 - /audit/* — Audit jurnallari (faqat admin)
 - /companies — Korxonalar (super admin)
 - /platform/payments — Obuna to‘lovlari; /platform/ai — AI nazorat; /platform/audit — Platforma jurnali; /platform/outbox — Hodisa navbati (super admin)

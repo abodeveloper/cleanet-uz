@@ -230,6 +230,10 @@ export class CustomerOrderRequest extends BaseTenantEntity {
   callbackAt: Date | null;
 
   /** «Keyinroq» sababi (`FollowUpDeferReason` kodlari). */
+  /** Qaysi reklamadan kelgan (bot havolasi yoki reklama raqami). */
+  @Column({ name: 'campaign_id', type: 'uuid', nullable: true })
+  campaignId: string | null;
+
   @Column({ name: 'defer_reason', type: 'varchar', length: 32, nullable: true })
   deferReason: string | null;
 

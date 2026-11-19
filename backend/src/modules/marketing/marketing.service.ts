@@ -1,0 +1,281 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import {
+  DateRangePeriod,
+  type DateRangeQueryDto,
+} from '../../common/dto/date-range-query.dto';
+import { TenantService } from '../../common/services/tenant.service';
+import { businessDateKey } from '../../common/utils/business-time.util';
+import { resolveDateRange } from '../../common/utils/date-range.util';
+import { Company } from '../../entities/company.entity';
+import { MarketingCampaign } from '../../entities/marketing-campaign.entity';
+import { MarketingSpend } from '../../entities/marketing-spend.entity';
+import { normalizeUzPhone } from '../telegram-bot/telegram.types';
+import { CAMPAIGN_START_PREFIX } from './marketing-attribution';
+import type {
+  CreateCampaignDto,
+  CreateSpendDto,
+  UpdateCampaignDto,
+} from './dto/marketing.dto';
+
+type Stats = {
+  visits: number;
+  requests: number;
+  converted: number;
+  revenue: number;
+  spend: number;
+};
+
+/**
+ * «Reklama» sahifasi: reklamalar (bot havolasi, reklama raqami), sarf va
+ * natija — davrda nechta odam havolani bosdi, nechta murojaat, nechta
+ * buyurtma, qancha tushum va bitta buyurtma necha pulga tushdi.
+ *
+ * Natija MUROJAATDAN: reklama raqami yoki havolasidan kelgan murojaat
+ * `campaign_id` bilan; buyurtma — o'sha murojaat «Kelishildi» bo'lganda.
+ */
+@Injectable()
+export class MarketingService {
+  constructor(
+    @InjectRepository(MarketingCampaign)
+    private readonly campaigns: Repository<MarketingCampaign>,
+    @InjectRepository(MarketingSpend)
+    private readonly spends: Repository<MarketingSpend>,
+    @InjectRepository(Company)
+    private readonly companies: Repository<Company>,
+    private readonly tenant: TenantService,
+  ) {}
+
+  async list(query: DateRangeQueryDto) {
+    const companyId = this.tenant.requireCompanyId();
+    const range =
+      resolveDateRange(query) ??
+      resolveDateRange({ period: DateRangePeriod.LAST30 })!;
+    const [rows, company] = await Promise.all([
+      this.campaigns.find({
+        where: { companyId },
+        order: {
+          archivedAt: { direction: 'ASC', nulls: 'FIRST' },
+          createdAt: 'DESC',
+        },
+      }),
+      this.companies.findOne({
+        where: { id: companyId },
+        select: ['id', 'telegramBotUsername'],
+      }),
+    ]);
+    const stats = await this.statsFor(companyId, range);
+    const bot = company?.telegramBotUsername?.replace(/^@/, '') || null;
+    const empty: Stats = {
+      visits: 0,
+      requests: 0,
+      converted: 0,
+      revenue: 0,
+      spend: 0,
+    };
+    return {
+      from: range.from,
+      to: range.to,
+      botUsername: bot,
+      campaigns: rows.map((c) => {
+        const s = stats.get(c.id) ?? empty;
+        return {
+          id: c.id,
+          name: c.name,
+          channel: c.channel,
+          code: c.code,
+          phoneNumber: c.phoneNumber,
+          archived: !!c.archivedAt,
+          link: bot
+            ? `https://t.me/${bot}?start=${CAMPAIGN_START_PREFIX}${c.code}`
+            : null,
+          ...s,
+          costPerOrder:
+            s.spend > 0 && s.converted > 0
+              ? Math.round(s.spend / s.converted)
+              : null,
+        };
+      }),
+      // Reklamasiz kelgan murojaatlar — taqqoslash uchun bitta qator.
+      organic: stats.get('') ?? empty,
+    };
+  }
+
+  private async statsFor(
+    companyId: string,
+    range: { from: Date; to: Date },
+  ): Promise<Map<string, Stats>> {
+    type Row = Record<string, string>;
+    const q = async (sql: string, params: unknown[]): Promise<Row[]> => {
+      const rows: Row[] = await this.campaigns.query(sql, params);
+      return rows;
+    };
+    const [visits, requests, spend] = await Promise.all([
+      q(
+        `SELECT campaign_id::text AS id, COUNT(*) AS n
+           FROM marketing_visits
+          WHERE company_id = $1 AND created_at BETWEEN $2 AND $3
+          GROUP BY campaign_id`,
+        [companyId, range.from, range.to],
+      ),
+      q(
+        `SELECT COALESCE(r.campaign_id::text, '') AS id,
+                COUNT(*) AS requests,
+                COUNT(*) FILTER (WHERE r.status = 'converted') AS converted,
+                COALESCE(SUM(o.total_amount) FILTER (
+                  WHERE r.status = 'converted' AND o.status <> 'cancelled'), 0) AS revenue
+           FROM customer_order_requests r
+           LEFT JOIN orders o ON o.id = r.order_id
+          WHERE r.company_id = $1 AND r.created_at BETWEEN $2 AND $3
+            AND r.status <> 'fake' AND r.source <> 'outreach'
+          GROUP BY 1`,
+        [companyId, range.from, range.to],
+      ),
+      q(
+        `SELECT campaign_id::text AS id, COALESCE(SUM(amount), 0) AS n
+           FROM marketing_spends
+          WHERE company_id = $1 AND spent_on BETWEEN $2 AND $3
+          GROUP BY campaign_id`,
+        [companyId, businessDateKey(range.from), businessDateKey(range.to)],
+      ),
+    ]);
+    const map = new Map<string, Stats>();
+    const get = (id: string) => {
+      const cur = map.get(id) ?? {
+        visits: 0,
+        requests: 0,
+        converted: 0,
+        revenue: 0,
+        spend: 0,
+      };
+      map.set(id, cur);
+      return cur;
+    };
+    for (const r of visits) get(r.id).visits = Number(r.n) || 0;
+    for (const r of requests) {
+      const s = get(r.id);
+      s.requests = Number(r.requests) || 0;
+      s.converted = Number(r.converted) || 0;
+      s.revenue = Math.round(Number(r.revenue) || 0);
+    }
+    for (const r of spend) get(r.id).spend = Math.round(Number(r.n) || 0);
+    return map;
+  }
+
+  async create(dto: CreateCampaignDto, userId: string) {
+    const companyId = this.tenant.requireCompanyId();
+    const phoneNumber = await this.checkedPhone(
+      companyId,
+      dto.phoneNumber,
+      null,
+    );
+    for (let i = 0; i < 5; i += 1) {
+      const code = randomCode();
+      const exists = await this.campaigns.exist({ where: { companyId, code } });
+      if (exists) continue;
+      return this.campaigns.save(
+        this.campaigns.create({
+          companyId,
+          name: dto.name.trim(),
+          channel: dto.channel,
+          code,
+          phoneNumber,
+          createdById: userId,
+        }),
+      );
+    }
+    throw new ConflictException(
+      'Havola belgisi yaratilmadi, qayta urinib ko‘ring',
+    );
+  }
+
+  async update(id: string, dto: UpdateCampaignDto) {
+    const companyId = this.tenant.requireCompanyId();
+    const c = await this.campaigns.findOne({ where: { id, companyId } });
+    if (!c) throw new NotFoundException('Reklama topilmadi');
+    if (dto.name !== undefined) c.name = dto.name.trim();
+    if (dto.channel !== undefined) c.channel = dto.channel;
+    if (dto.phoneNumber !== undefined) {
+      c.phoneNumber = await this.checkedPhone(companyId, dto.phoneNumber, c.id);
+    }
+    if (dto.archived !== undefined)
+      c.archivedAt = dto.archived ? new Date() : null;
+    return this.campaigns.save(c);
+  }
+
+  async listSpends(campaignId: string) {
+    const companyId = this.tenant.requireCompanyId();
+    await this.mustExist(companyId, campaignId);
+    return this.spends.find({
+      where: { companyId, campaignId },
+      order: { spentOn: 'DESC', createdAt: 'DESC' },
+      take: 100,
+    });
+  }
+
+  async addSpend(campaignId: string, dto: CreateSpendDto, userId: string) {
+    const companyId = this.tenant.requireCompanyId();
+    await this.mustExist(companyId, campaignId);
+    return this.spends.save(
+      this.spends.create({
+        companyId,
+        campaignId,
+        spentOn: dto.spentOn.slice(0, 10),
+        amount: dto.amount.toFixed(2),
+        note: dto.note?.trim() || null,
+        createdById: userId,
+      }),
+    );
+  }
+
+  async removeSpend(campaignId: string, spendId: string) {
+    const companyId = this.tenant.requireCompanyId();
+    const res = await this.spends.delete({
+      id: spendId,
+      campaignId,
+      companyId,
+    });
+    if (!res.affected) throw new NotFoundException('Sarf topilmadi');
+    return { ok: true };
+  }
+
+  private async mustExist(companyId: string, id: string) {
+    const ok = await this.campaigns.exist({ where: { id, companyId } });
+    if (!ok) throw new NotFoundException('Reklama topilmadi');
+  }
+
+  /** Reklama raqami: to'g'ri raqam va boshqa faol reklamada yo'q. */
+  private async checkedPhone(
+    companyId: string,
+    raw: string | null | undefined,
+    selfId: string | null,
+  ): Promise<string | null> {
+    if (!raw?.trim()) return null;
+    const phone = normalizeUzPhone(raw);
+    if (!phone) throw new BadRequestException('Telefon raqam noto‘g‘ri');
+    const taken = await this.campaigns.findOne({
+      where: { companyId, phoneNumber: phone },
+      select: ['id', 'name', 'archivedAt'],
+    });
+    if (taken && taken.id !== selfId && !taken.archivedAt) {
+      throw new ConflictException(`Bu raqam «${taken.name}» reklamasida`);
+    }
+    return phone;
+  }
+}
+
+/** Havola belgisi: 6 belgi, chalkashadigan harflarsiz. */
+function randomCode(): string {
+  const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
+  let s = '';
+  for (let i = 0; i < 6; i += 1) {
+    s += alphabet[Math.floor(Math.random() * alphabet.length)];
+  }
+  return s;
+}

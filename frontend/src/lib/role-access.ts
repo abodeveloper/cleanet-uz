@@ -59,6 +59,7 @@ import {
   Map as MapIcon,
   Undo2,
   MessagesSquare,
+  Megaphone,
 } from 'lucide-react';
 import type { UserRole } from '@/stores/auth-store';
 
@@ -655,6 +656,8 @@ function reportsNavGroup(includeFinance: boolean): NavGroup {
     { to: '/reports/services', labelKey: 'nav.reportsServices', icon: Layers },
     { to: '/reports/workforce', labelKey: 'nav.reportsWorkforce', icon: Users },
     { to: '/reports/customers', labelKey: 'nav.reportsCustomers', icon: UserRound },
+    // Reklama — qaysi reklama qancha murojaat va buyurtma berdi.
+    { to: '/reports/marketing', labelKey: 'nav.reportsMarketing', icon: Megaphone },
   ];
   if (includeFinance) {
     children.push({

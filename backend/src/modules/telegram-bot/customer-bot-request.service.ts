@@ -1,4 +1,8 @@
 import { Company } from '../../entities/company.entity';
+import {
+  campaignForChat,
+  sourceForChannel,
+} from '../marketing/marketing-attribution';
 import { adoptTelegramName } from './customer-name';
 import {
   customerSchedule,
@@ -235,6 +239,20 @@ export class CustomerBotRequestService {
         await manager.save(customer);
       }
 
+      // Reklama havolasi orqali kirgan bo'lsa — murojaat o'sha reklamaniki;
+      // odamni shu reklama BIRINCHI olib kelgan bo'lsa, manbasi ham.
+      const campaign = await campaignForChat(
+        manager,
+        input.companyId,
+        input.chatId,
+      );
+      if (campaign && isNew && !customer.campaignId) {
+        customer.campaignId = campaign.id;
+        customer.source = sourceForChannel(campaign.channel);
+        customer.sourceNote = campaign.name.slice(0, 255);
+        await manager.save(customer);
+      }
+
       const request = await manager.save(
         manager.create(CustomerOrderRequest, {
           companyId: input.companyId,
@@ -254,6 +272,7 @@ export class CustomerBotRequestService {
           addressText: input.addressText,
           preferredWhen: input.when,
           comment: input.comment,
+          campaignId: campaign?.id ?? null,
         }),
       );
       return {

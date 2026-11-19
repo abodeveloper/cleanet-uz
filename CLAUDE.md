@@ -5138,6 +5138,33 @@ ism yonida belgi (oddiy «Mijoz» — belgisiz).
   vaqtidan tashqarida jim (`customerSchedule.openNow`), 2 kundan eskisi
   olinmaydi.
 
+**Reklama kuzatuvi — «mijoz qaysi reklamadan keldi?»** (2026-11-19, rahbar
+bilan kelishilgan; `modules/marketing`, sahifa «Hisobotlar → Reklama»
+`/reports/marketing`, ko'rish — rahbar va menejer, yozish — faqat rahbar).
+Reklama (`marketing_campaigns`) — nom, kanal (Instagram / Telegram /
+Facebook / flayer / boshqa), bot havolasi belgisi va ixtiyoriy reklama
+raqami. Ikki yo'l, ikkalasi Meta tekshiruvisiz:
+- **Bot havolasi** `t.me/<bot>?start=c_<code>` (QR bilan; Instagram
+  reklamaning «Saytga o'tish» manzili, flayer). `/start c_…` — kirish
+  `marketing_visits` ga (chat × reklama bir marta, `last_at`), keyingi
+  murojaat (30 kun, `CAMPAIGN_ATTRIBUTION_DAYS`) — chatning OXIRGI bosgan
+  reklamasiga (`customer_order_requests.campaign_id`).
+- **Reklama raqami** — Zadarma `callee_number` shu raqam bo'lsa: javobsiz
+  qo'ng'iroq murojaati va operator yozgan qo'ng'iroq (odam 3 soat ichida
+  shu raqamga qo'ng'iroq qilgan bo'lsa — `campaignForRecentCall`).
+  Bir raqam ikki faol reklamada bo'lmaydi.
+Odamni BIRINCHI olib kelgan reklama — `customers.campaign_id` (o'zgarmaydi),
+yangi odamda manba ham reklama kanalidan («Qayerdan topildi» = reklama
+nomi). Bog'lash funksiyalari ODDIY funksiyalar (`marketing-attribution.ts`)
+— bot va order-requests modul aylanasisiz chaqiradi. Sarf
+(`marketing_spends`) — rahbar Meta'dan qo'lda kiritadi, kassaga YOZILMAYDI.
+Sahifa: avval xulosa (murojaat, buyurtma, tushum, bitta buyurtma narxi),
+reklamasiz qator bilan; jadval: bosganlar, murojaat, buyurtma, tushum,
+sarf, 1 buyurtma narxi; «⋯» — havola va QR, sarf, tahrir, tugatish.
+Instagram Direct'ga to'g'ridan-to'g'ri yozganlar aniqlanmaydi — Meta ulanishi
+(3-bosqich). Migratsiya `1793410000000`. Guard:
+`marketing/marketing.int.spec.ts`, `missed-call-requests.int.spec.ts`.
+
 **Buyurtmada mijoz manbasi** — `orders.customer_source`: ochilgan PAYTDAGI
 `customers.source` nusxasi (mijoz kartasida manba keyin tahrirlanadi).
 Yangi buyurtma yaratuvchi yo'l yozsang uni ham to'ldir (split — ota

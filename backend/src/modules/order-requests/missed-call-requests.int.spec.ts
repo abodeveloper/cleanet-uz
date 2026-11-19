@@ -327,4 +327,27 @@ describe("javobsiz qo'ng'iroq → murojaat", () => {
     } as never);
     expect(await ds.getRepository(Customer).count()).toBe(0);
   });
+
+  it('reklama raqamiga qo‘ng‘iroq — murojaat va yangi odam shu reklamaniki', async () => {
+    await ds.query('DELETE FROM marketing_campaigns');
+    const [campaign] = await ds.query(
+      `INSERT INTO marketing_campaigns (company_id, name, channel, code, phone_number)
+       VALUES ($1, 'Instagram noyabr', 'instagram', 'abc123', '+998905554433') RETURNING id`,
+      [COMPANY],
+    );
+    await call({
+      caller: '998907778899',
+      callee: '998905554433',
+      endedMinutesAgo: 5,
+    });
+    await service.sweep(NOW);
+    const [r] = await openRequests();
+    expect(r.campaignId).toBe(campaign.id);
+    const person = await ds
+      .getRepository(Customer)
+      .findOneByOrFail({ id: r.customerId! });
+    expect(person.campaignId).toBe(campaign.id);
+    expect(person.source).toBe('instagram');
+    expect(person.sourceNote).toBe('Instagram noyabr');
+  });
 });

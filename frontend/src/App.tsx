@@ -37,6 +37,7 @@ import { ReportsOrdersPage } from '@/pages/reports/ReportsOrdersPage';
 import { ReportsServicesPage } from '@/pages/reports/ReportsServicesPage';
 import { ReportsWorkforcePage } from '@/pages/reports/ReportsWorkforcePage';
 import { ReportsWorkerDetailPage } from '@/pages/reports/ReportsWorkerDetailPage';
+import { MarketingPage } from '@/pages/reports/MarketingPage';
 import { ReportsCustomersPage } from '@/pages/reports/ReportsCustomersPage';
 import { ReportsFinancePage } from '@/pages/reports/ReportsFinancePage';
 import { ReportsCashFlowPage } from '@/pages/reports/ReportsCashFlowPage';
@@ -467,6 +468,10 @@ function AppRoutes() {
         <Route
           path="reports/customers"
           element={<GuardedPage path="/reports/customers" element={<ReportsCustomersPage />} />}
+        />
+        <Route
+          path="reports/marketing"
+          element={<GuardedPage path="/reports/marketing" element={<MarketingPage />} />}
         />
         <Route
           path="finance/closed-days"

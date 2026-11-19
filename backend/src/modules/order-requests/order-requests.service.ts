@@ -4,9 +4,10 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { campaignForRecentCall } from '../marketing/marketing-attribution';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, Brackets, In, MoreThan, Repository } from 'typeorm';
+import { Between, Brackets, In, IsNull, MoreThan, Repository } from 'typeorm';
 import {
   NotificationCategory,
   NotificationChannel,
@@ -553,6 +554,18 @@ export class OrderRequestsService {
     const companyId = this.tenantService.requireCompanyId();
     const { customer, userId, outcome } = input;
     const now = new Date();
+    // Odam yaqinda reklama raqamiga qo'ng'iroq qilgan bo'lsa — o'sha reklama.
+    const campaign = await campaignForRecentCall(this.repo.manager, companyId, [
+      customer.phoneNumber,
+      customer.phoneNumber2,
+    ]);
+    if (campaign && input.isNewCustomer) {
+      await this.customerRepo.update(
+        { id: customer.id, companyId, campaignId: IsNull() },
+        { campaignId: campaign.id },
+      );
+    }
+    const campaignFields = campaign ? { campaignId: campaign.id } : {};
 
     if (outcome.kind === 'order') {
       const order = Object.assign(outcome.order, {
@@ -566,6 +579,7 @@ export class OrderRequestsService {
       if (linked) return;
       await this.repo.save(
         this.callRow(companyId, input, now, {
+          ...campaignFields,
           status: 'converted',
           orderId: order.id,
           handledById: userId,
@@ -603,6 +617,7 @@ export class OrderRequestsService {
           { id: open.id, status: 'pending' },
           {
             ...fields,
+            ...(open.campaignId ? {} : campaignFields),
             attemptLog: [...(open.attemptLog ?? []), attempt],
             ...(open.firstContactAt
               ? {}
@@ -615,6 +630,7 @@ export class OrderRequestsService {
         this.callRow(companyId, input, now, {
           status: 'pending',
           ...fields,
+          ...campaignFields,
           attemptLog: [attempt],
         }),
       );
@@ -635,6 +651,7 @@ export class OrderRequestsService {
         { id: open.id, status: 'pending' },
         {
           ...declined,
+          ...(open.campaignId ? {} : campaignFields),
           ...(open.firstContactAt
             ? {}
             : { firstContactAt: now, firstContactById: userId }),
@@ -642,7 +659,9 @@ export class OrderRequestsService {
       );
       return;
     }
-    await this.repo.save(this.callRow(companyId, input, now, declined));
+    await this.repo.save(
+      this.callRow(companyId, input, now, { ...declined, ...campaignFields }),
+    );
   }
 
   /**
