@@ -5509,6 +5509,61 @@ bildirishnoma guardlari (yangi turlar to'rt tilda),
 `notification-activity-coverage.spec.ts` (`customer-rating.service.ts`
 yozuvchi sifatida ro'yxatda).
 
+## Meta (Instagram) — platformaning BITTA ilovasi
+
+Instagram Direct va reklama natijalari Meta ilovasi orqali keladi. Ilova
+butun platformaga bitta (Telegram platforma boti kabi): uni super admin
+«Sozlamalar → Meta (Instagram)» da sozlaydi (`PlatformMetaTab`), korxonalar
+esa keyin o'z Instagram'ini shu ilova orqali ulaydi. Foydalanuvchi bilan
+kelishilgan (2026-11-19): App Secret serverning `.env` iga EMAS, paneldan.
+- `platform_settings.meta_app_id`, `meta_app_secret` (SHIFRLANGAN —
+  `seal`/`open`, ekranga faqat maska), `meta_login_config_id`,
+  `meta_webhook_verify_token` (App ID saqlanganda server o'zi yaratadi,
+  «Yangi so'z yaratish» bilan almashtiriladi). Runtime — `getMetaConfig()`;
+  env zaxirasi YO'Q. Migratsiya `1793420000000`.
+- Yangi ilovalarda oddiy «Instagram login» YO'Q — faqat **Unified login**
+  (`facebook.com/dialog/oauth` + `config_id`, system-user token, muddatsiz).
+  Redirect URL — FRONTEND sahifasi `META_REDIRECT_PATH`
+  (`/integrations/instagram/callback`), Meta panelida ro'yxatga olingan:
+  marshrut aynan shu yo'l bilan quriladi.
+- Webhook — `GET|POST /meta/webhook` (`modules/meta`, ochiq marshrut,
+  tenant yo'q). GET `hub.verify_token` ni tekshirib `hub.challenge` ni
+  qaytaradi; POST `X-Hub-Signature-256` ni XOM tanadan tekshiradi
+  (`main.ts` → `rawBody: true`; JSON qayta yozilsa imzo mos kelmaydi),
+  logga faqat TUZILISH (`describeWebhook` — matn yozilmaydi), so'ng
+  `InstagramInboxService.handleWebhook`.
+- **Korxona ulashi** (`InstagramConnectService`, faqat rahbar): «Sozlamalar →
+  Instagram» (`InstagramConnectTab`) → `POST /instagram/connect-url`
+  (imzolangan `state`: korxona + xodim, 15 daqiqa) → Meta oynasi →
+  `/integrations/instagram/callback` (`InstagramCallbackPage`, kod bir
+  martalik) → `POST /instagram/connect`: token SHIFRLANIB
+  `company_instagram_accounts` ga, har hisob `subscribed_apps`
+  (`messages`) ga obuna. Boshqa korxonaga ulangan hisob o'tkazib yuboriladi
+  (faol hisob platformada bitta — qisman unikal indeks). Uzish — obunani
+  olib, `disconnected_at` (suhbatlar qoladi). Meta xatosi `last_error` da.
+- **Direct → murojaat** (`InstagramInboxService`): xabar `instagram_messages`
+  ga (`mid` unikal — Meta 36 soatgacha qayta yuboradi), shu IGSID + hisobning
+  OCHIQ murojaatiga, bo'lmasa yangi `source = 'instagram'` murojaat (qulf
+  `ig:korxona:hisob:igsid`). Echo (biz Instagram ilovasidan yozgan javob)
+  murojaat OCHMAYDI, birinchi bog'lanishni yozadi. Xabar
+  `instagram_request` (yangi) / `instagram_message` (o'sha murojaatga,
+  10 daqiqada bir).
+- **Instagram yuboruvchisida TELEFON yo'q** (qaror 2026-11-19): murojaat
+  ODAMSIZ ochiladi (`instagram_username`, `instagram_sender_id`); oldingi
+  murojaatda odam bog'langan bo'lsa o'sha odam. Operator raqamni yozsa
+  (`POST /order-requests/:id/phone`, `attachPhone`) odam topiladi yoki
+  yaratiladi (manba INSTAGRAM). «Kelishildi» raqamsiz BOSILMAYDI — aks
+  holda buyurtma ochilgach murojaat yopilmasdi.
+- **Javob — murojaat kartasidan** (`InstagramChatPanel`,
+  `GET|POST /order-requests/:id/instagram`): faqat mijozning oxirgi
+  xabaridan keyingi 24 soat ichida (`replyWindowOpen`; `HUMAN_AGENT` 7 kun
+  ATAYLAB ishlatilmaydi), ≤ 1000 bayt; yopiq oynada sababi ekranda.
+- Nashr qilinmagan ilovada webhook faqat ilovada ROLI bor hisoblardan
+  keladi — sinov xabarini yozadigan shaxsiy hisob ham Instagram Tester
+  bo'lishi kerak. Haqiqiy Meta bilan hali JONLI sinalmagan.
+Guardlar: `modules/meta/meta-webhook-rules.spec.ts`,
+`modules/meta/instagram-inbox.int.spec.ts`.
+
 ## Mijoz botida AI — faqat GAPIRADI, hech narsa yozmaydi
 
 Foydalanuvchi bilan kelishilgan (2026-11-13). 1-bosqich (erkin matnga

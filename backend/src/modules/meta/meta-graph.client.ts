@@ -1,0 +1,148 @@
+import { Injectable } from '@nestjs/common';
+
+/** Meta Graph API versiyasi — hujjatlardagi bilan bir xil. */
+export const META_GRAPH_VERSION = 'v27.0';
+const GRAPH = `https://graph.facebook.com/${META_GRAPH_VERSION}`;
+const TIMEOUT_MS = 10_000;
+
+/** Meta xatosi — `message` foydalanuvchiga ko'rsatiladi (token/URL yo'q). */
+export class MetaGraphError extends Error {
+  constructor(
+    message: string,
+    readonly code: number | null,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * Meta Graph API'ga BARCHA chaqiruv shu yerda (Unified login:
+ * graph.facebook.com + Instagram hisob ID + Business Integration System
+ * User token). Yo'l o'zgarsa bir joyda tuzatiladi, testda soxtasi qo'yiladi.
+ * Token hech qachon logga yoki xato matniga tushmaydi.
+ */
+@Injectable()
+export class MetaGraphClient {
+  /** OAuth `code` → token (server-server). */
+  async exchangeCode(input: {
+    appId: string;
+    appSecret: string;
+    redirectUri: string;
+    code: string;
+  }): Promise<string> {
+    const res = await this.get<{ access_token?: string }>('/oauth/access_token', {
+      client_id: input.appId,
+      client_secret: input.appSecret,
+      redirect_uri: input.redirectUri,
+      code: input.code,
+    });
+    if (!res.access_token) {
+      throw new MetaGraphError('Meta token qaytarmadi', null, 500);
+    }
+    return res.access_token;
+  }
+
+  async clientBusinessId(token: string): Promise<string | null> {
+    const res = await this.get<{ client_business_id?: string }>('/me', {
+      fields: 'client_business_id',
+      access_token: token,
+    });
+    return res.client_business_id ?? null;
+  }
+
+  async instagramAccounts(
+    token: string,
+  ): Promise<{ id: string; username: string | null }[]> {
+    const res = await this.get<{
+      data?: { id: string; username?: string }[];
+    }>('/me/assigned_instagram_accounts', {
+      fields: 'id,username',
+      access_token: token,
+    });
+    return (res.data ?? []).map((a) => ({
+      id: a.id,
+      username: a.username ?? null,
+    }));
+  }
+
+  /** Hisobni ilovamiz webhook'iga obuna qilish (Direct xabarlari). */
+  async subscribe(token: string, igAccountId: string): Promise<void> {
+    await this.post(`/${igAccountId}/subscribed_apps`, {
+      subscribed_fields: 'messages',
+      access_token: token,
+    });
+  }
+
+  async unsubscribe(token: string, igAccountId: string): Promise<void> {
+    await this.request('DELETE', `/${igAccountId}/subscribed_apps`, {
+      access_token: token,
+    });
+  }
+
+  /** Yuboruvchining ismi va username — bo'lmasa null (majburiy emas). */
+  async userProfile(
+    token: string,
+    igsid: string,
+  ): Promise<{ name: string | null; username: string | null }> {
+    const res = await this.get<{ name?: string; username?: string }>(
+      `/${igsid}`,
+      { fields: 'name,username', access_token: token },
+    );
+    return { name: res.name ?? null, username: res.username ?? null };
+  }
+
+  async sendText(
+    token: string,
+    igAccountId: string,
+    igsid: string,
+    text: string,
+  ): Promise<string | null> {
+    const res = await this.request<{ message_id?: string }>(
+      'POST',
+      `/${igAccountId}/messages`,
+      { access_token: token },
+      { recipient: { id: igsid }, message: { text } },
+    );
+    return res.message_id ?? null;
+  }
+
+  private get<T>(path: string, query: Record<string, string>): Promise<T> {
+    return this.request<T>('GET', path, query);
+  }
+
+  private post<T>(path: string, query: Record<string, string>): Promise<T> {
+    return this.request<T>('POST', path, query);
+  }
+
+  private async request<T>(
+    method: 'GET' | 'POST' | 'DELETE',
+    path: string,
+    query: Record<string, string>,
+    body?: unknown,
+  ): Promise<T> {
+    const url = `${GRAPH}${path}?${new URLSearchParams(query).toString()}`;
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        method,
+        headers: body ? { 'Content-Type': 'application/json' } : undefined,
+        body: body ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+    } catch {
+      throw new MetaGraphError('Meta serveriga ulanib bo‘lmadi', null, 503);
+    }
+    const json = (await res.json().catch(() => ({}))) as {
+      error?: { message?: string; code?: number };
+    } & T;
+    if (!res.ok || json.error) {
+      throw new MetaGraphError(
+        json.error?.message ?? `Meta xatosi (${res.status})`,
+        json.error?.code ?? null,
+        res.status,
+      );
+    }
+    return json;
+  }
+}

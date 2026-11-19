@@ -377,6 +377,34 @@ export class UpdatePlatformSettingsDto {
   @MaxLength(255)
   clickSecretKey?: string;
 
+  @ApiPropertyOptional({ description: 'Meta App ID' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  metaAppId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Meta App Secret; bo‘sh string = o‘chirish',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  metaAppSecret?: string;
+
+  @ApiPropertyOptional({ description: 'Meta Unified login config_id' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  metaLoginConfigId?: string;
+
+  @ApiPropertyOptional({
+    description: 'true — webhook tekshiruv so‘zini yangidan yaratish',
+  })
+  @IsOptional()
+  @Type(() => Boolean)
+  @IsBoolean()
+  metaRegenerateVerifyToken?: boolean;
+
   @ApiPropertyOptional({ example: '+998935221776' })
   @IsOptional()
   @IsString()

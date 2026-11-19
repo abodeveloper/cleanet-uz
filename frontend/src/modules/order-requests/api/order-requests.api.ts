@@ -3,6 +3,7 @@ import type {
   OrderRequest,
   OrderRequestCounts,
   OrderRequestOutcomeInput,
+  InstagramThread,
 } from '../types/order-request.types';
 
 export const orderRequestsApi = {
@@ -37,6 +38,22 @@ export const orderRequestsApi = {
   outcome: (id: string, data: OrderRequestOutcomeInput) =>
     api
       .post<{ ok: true; status: string }>(`/order-requests/${id}/outcome`, data)
+      .then((r) => r.data),
+
+  /** Telefonsiz murojaatga (Instagram) raqam — odam bazaga bog'lanadi. */
+  attachPhone: (id: string, phone: string) =>
+    api
+      .post<OrderRequest>(`/order-requests/${id}/phone`, { phone })
+      .then((r) => r.data),
+
+  instagramThread: (id: string) =>
+    api
+      .get<InstagramThread>(`/order-requests/${id}/instagram`)
+      .then((r) => r.data),
+
+  instagramSend: (id: string, text: string) =>
+    api
+      .post<InstagramThread>(`/order-requests/${id}/instagram`, { text })
       .then((r) => r.data),
 
   unblock: (id: string) =>

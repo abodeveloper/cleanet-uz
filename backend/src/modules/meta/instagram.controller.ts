@@ -1,0 +1,102 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { IsString, MaxLength } from 'class-validator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { ManagerGate } from '../../common/decorators/requires-action.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { UserRole } from '../../common/enums';
+import { ActionPermissionGuard } from '../../common/guards/action-permission.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import type { AuthUser } from '../../common/interfaces/auth.interface';
+import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
+import { InstagramConnectService } from './instagram-connect.service';
+import { InstagramThreadService } from './instagram-thread.service';
+
+/** Murojaat bilan ishlaydiganlar — «Murojaatlar» sahifasi bilan bir xil. */
+const HANDLERS = [UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN];
+
+class InstagramConnectDto {
+  @IsString()
+  @MaxLength(2048)
+  code: string;
+
+  @IsString()
+  @MaxLength(1024)
+  state: string;
+}
+
+class InstagramSendDto {
+  @IsString()
+  @MaxLength(2000)
+  text: string;
+}
+
+@ApiTags('Instagram')
+@ApiBearerAuth()
+@Controller()
+@UseGuards(RolesGuard, ActionPermissionGuard)
+export class InstagramController {
+  constructor(
+    private readonly connect: InstagramConnectService,
+    private readonly threads: InstagramThreadService,
+  ) {}
+
+  @Get('instagram/accounts')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Korxonaning ulangan Instagram hisoblari' })
+  status() {
+    return this.connect.status();
+  }
+
+  @Post('instagram/connect-url')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Meta ulash oynasi havolasi' })
+  connectUrl(@CurrentUser() user: AuthUser) {
+    return this.connect.connectUrl(user.userId);
+  }
+
+  @Post('instagram/connect')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Meta qaytargan kod bilan hisobni ulash' })
+  connectAccount(
+    @Body() dto: InstagramConnectDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.connect.connect(dto.code, dto.state, user.userId);
+  }
+
+  @Delete('instagram/accounts/:id')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Instagram hisobini uzish' })
+  disconnect(@Param('id', ParseUUIDPipe) id: string) {
+    return this.connect.disconnect(id);
+  }
+
+  @Get('order-requests/:id/instagram')
+  @Roles(...HANDLERS)
+  @ApiOperation({ summary: 'Murojaatdagi Instagram suhbati' })
+  thread(@Param('id', ParseUUIDPipe) id: string) {
+    return this.threads.thread(id);
+  }
+
+  @Post('order-requests/:id/instagram')
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
+  @Roles(...HANDLERS)
+  @ApiOperation({ summary: 'Instagram Direct orqali javob yozish' })
+  send(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: InstagramSendDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.threads.send(id, dto.text, user.userId);
+  }
+}

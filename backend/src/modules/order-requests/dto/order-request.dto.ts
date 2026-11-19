@@ -74,3 +74,10 @@ export class OrderRequestOutcomeDto {
   @MaxLength(255)
   customerName?: string;
 }
+
+export class OrderRequestPhoneDto {
+  @ApiProperty({ example: '+998901234567' })
+  @IsString()
+  @MaxLength(32)
+  phone: string;
+}

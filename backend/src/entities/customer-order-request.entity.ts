@@ -43,6 +43,8 @@ export const ORDER_REQUEST_SOURCES = [
   'call',
   /** Oldindan rejalashtirilgan qo'ng'iroq (AI tavsiyasi) — hali gaplashilmagan. */
   'outreach',
+  /** Instagram Direct xabari (`instagram_messages`) — telefon bo'lmasligi mumkin. */
+  'instagram',
 ] as const;
 export type OrderRequestSource = (typeof ORDER_REQUEST_SOURCES)[number];
 /** Mijozning O'ZI yuborgan so'rovlar — botda/Kabinetda faqat shular ko'rinadi. */
@@ -109,6 +111,31 @@ export class CustomerOrderRequest extends BaseTenantEntity {
     nullable: true,
   })
   customerPhone: string | null;
+
+  /** Instagram yuboruvchisi (IGSID) va qaysi hisobimizga yozgani. */
+  @Column({
+    name: 'instagram_sender_id',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+  })
+  instagramSenderId: string | null;
+
+  @Column({
+    name: 'instagram_account_id',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+  })
+  instagramAccountId: string | null;
+
+  @Column({
+    name: 'instagram_username',
+    type: 'varchar',
+    length: 100,
+    nullable: true,
+  })
+  instagramUsername: string | null;
 
   /** Qaysi Telegram chatdan — javob yuborish va soxta bo'lsa to'sish uchun. */
   @Column({ name: 'chat_id', type: 'varchar', length: 64, nullable: true })

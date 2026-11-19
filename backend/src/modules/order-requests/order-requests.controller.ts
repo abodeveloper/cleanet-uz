@@ -18,6 +18,7 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import {
   OrderRequestOutcomeDto,
+  OrderRequestPhoneDto,
   OrderRequestsQueryDto,
 } from './dto/order-request.dto';
 import { OrderRequestsService } from './order-requests.service';
@@ -105,6 +106,17 @@ export class OrderRequestsController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.service.outcome(id, dto, user);
+  }
+
+  @Post(':id/phone')
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
+  @Roles(...HANDLERS)
+  @ApiOperation({ summary: 'Telefonsiz murojaatga (Instagram) raqam yozish' })
+  attachPhone(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: OrderRequestPhoneDto,
+  ) {
+    return this.service.attachPhone(id, dto.phone);
   }
 
   @Patch(':id/unblock')

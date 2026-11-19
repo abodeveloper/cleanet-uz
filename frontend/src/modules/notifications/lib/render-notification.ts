@@ -76,6 +76,8 @@ const TYPE_TO_MSG: Record<string, string> = {
   quality_complaint: 'quality_complaint',
   customer_rating_low: 'customer_rating_low',
   bot_order_request: 'bot_order_request',
+  instagram_request: 'instagram_request',
+  instagram_message: 'instagram_message',
   order_request_callback: 'order_request_callback',
   missed_call_request: 'missed_call_request',
   order_request_slow: 'order_request_slow',

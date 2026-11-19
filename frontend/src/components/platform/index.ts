@@ -7,3 +7,4 @@ export { PlatformSmsTab } from './PlatformSmsTab';
 export { PlatformClickTab } from './PlatformClickTab';
 export { PlatformSubscriptionRulesTab } from './PlatformSubscriptionRulesTab';
 
+export { PlatformMetaTab } from './PlatformMetaTab';

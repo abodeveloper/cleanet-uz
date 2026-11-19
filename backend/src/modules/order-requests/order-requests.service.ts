@@ -9,6 +9,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, Brackets, In, IsNull, MoreThan, Repository } from 'typeorm';
 import {
+  CustomerSource,
   NotificationCategory,
   NotificationChannel,
   OrderFulfillmentMode,
@@ -41,6 +42,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import type { RoutedNotification } from '../notifications/notification.types';
 import { COPY } from '../telegram-bot/telegram-copy';
 import { phoneMatchKey } from '../telephony/phone-match.util';
+import { normalizeUzPhone } from '../telegram-bot/telegram.types';
 import { serviceAreaCheck } from '../../common/settings/service-area';
 import { loadServiceArea } from '../../common/settings/service-area.query';
 import {
@@ -426,6 +428,70 @@ export class OrderRequestsService {
     if (res.affected) {
       await this.repo.update({ id: request.id }, { customerName: name });
     }
+  }
+
+  /**
+   * Telefonsiz murojaatga (Instagram) raqam yozish: odam bazada raqami bilan
+   * topiladi yoki yaratiladi va murojaatga bog'lanadi. Shundan keyin oddiy
+   * oqim ishlaydi — «Kelishildi» → buyurtma, `convertForOrder` uni topadi.
+   */
+  async attachPhone(id: string, rawPhone: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const phone = normalizeUzPhone(rawPhone ?? '');
+    if (!phone) throw new BadRequestException('Telefon raqam noto‘g‘ri');
+    const request = await this.repo.findOne({
+      where: { id, companyId, status: 'pending' },
+    });
+    if (!request) throw this.notOpen();
+    const key = phoneMatchKey(phone);
+    let customer = await this.customerRepo
+      .createQueryBuilder('c')
+      .where('c.companyId = :companyId', { companyId })
+      .andWhere(
+        new Brackets((w) => {
+          w.where(
+            "RIGHT(regexp_replace(c.phone_number, '\\D', '', 'g'), 9) = :key",
+            { key },
+          ).orWhere(
+            "RIGHT(regexp_replace(COALESCE(c.phone_number2, ''), '\\D', '', 'g'), 9) = :key",
+            { key },
+          );
+        }),
+      )
+      .getOne();
+    let created = false;
+    if (!customer) {
+      const name =
+        request.customerName?.trim() ||
+        (request.instagramUsername ? `@${request.instagramUsername}` : null);
+      customer = await this.customerRepo.save(
+        this.customerRepo.create({
+          companyId,
+          fullName: name || phone,
+          nameUnknown: !request.customerName?.trim(),
+          phoneNumber: phone,
+          source:
+            request.source === 'instagram'
+              ? CustomerSource.INSTAGRAM
+              : CustomerSource.PHONE,
+          sourceNote: request.instagramUsername
+            ? `@${request.instagramUsername}`
+            : null,
+          campaignId: request.campaignId,
+        }),
+      );
+      created = true;
+    }
+    await this.repo.update(
+      { id: request.id },
+      {
+        customerId: customer.id,
+        customerPhone: customer.phoneNumber,
+        customerName: customer.nameUnknown ? request.customerName : customer.fullName,
+        newCustomer: created,
+      },
+    );
+    return this.findOne(request.id);
   }
 
   /** To'siqni olib tashlash — rahbar (xato «soxta» deb belgilangan bo'lsa). */
@@ -895,7 +961,7 @@ export class OrderRequestsService {
           AND r.first_contact_at IS NULL
           -- Operator qo'ng'iroq qilib javob olmagan bo'lsa — u ishlayapti.
           AND r.attempts = 0
-          AND r.source IN ('telegram', 'missed_call')
+          AND r.source IN ('telegram', 'missed_call', 'instagram')
           AND GREATEST(
                 COALESCE(r.callback_at, r.created_at::timestamptz),
                 COALESCE($4::timestamptz, '-infinity'::timestamptz)
@@ -1128,6 +1194,9 @@ export class OrderRequestsService {
       source: r.source,
       missedCalls: r.missedCalls ?? 0,
       lastMissedCallAt: r.lastMissedCallAt,
+      instagram: r.instagramSenderId
+        ? { username: r.instagramUsername }
+        : null,
       createdAt: r.createdAt,
       fulfillmentMode: r.fulfillmentMode,
       services: r.services ?? [],
@@ -1180,14 +1249,16 @@ export class OrderRequestsService {
         address: r.customer?.address ?? null,
         isNew: r.newCustomer,
         /** Mijoz yozuvi o'chirilgan (soxta so'rov tozalangan). */
-        removed: !r.customer && r.source !== 'missed_call',
+        removed:
+          !r.customer && r.source !== 'missed_call' && r.source !== 'instagram',
         /**
          * Notanish raqam — ismi hali ma'lum emas (javobsiz qo'ng'iroqdan
          * saqlangan odam; eski yozuvlarda odam umuman bazada yo'q).
          */
         unknown:
           r.customer?.nameUnknown === true ||
-          (!r.customer && r.source === 'missed_call'),
+          (!r.customer && r.source === 'missed_call') ||
+          (!r.customer && r.source === 'instagram' && !r.customerName),
         ordersCount: r.customerId ? (history.get(r.customerId) ?? 0) : 0,
         debt: r.customer ? Number(r.customer.debtBalance) || 0 : 0,
       },

@@ -10,7 +10,10 @@ import { AppModule } from './app.module';
 import { resolveCorsPolicy, isOriginAllowed } from './config/cors.config';
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    // Meta webhook imzosi XOM tanadan tekshiriladi (`req.rawBody`).
+    rawBody: true,
+  });
 
   // Reverse proxy ortidagi haqiqiy klient IP (X-Forwarded-For).
   app.set('trust proxy', 1);

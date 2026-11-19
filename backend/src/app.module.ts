@@ -45,6 +45,7 @@ import { PortfolioModule } from './modules/portfolio/portfolio.module';
 import { DriverTrackingModule } from './modules/driver-tracking/driver-tracking.module';
 import { TelephonyModule } from './modules/telephony/telephony.module';
 import { PlatformSettingsModule } from './modules/platform-settings/platform-settings.module';
+import { MetaModule } from './modules/meta/meta.module';
 import { PlatformDashboardModule } from './modules/platform-dashboard/platform-dashboard.module';
 import { PlatformAuditModule } from './modules/platform-audit/platform-audit.module';
 import { PlatformPaymentsModule } from './modules/platform-payments/platform-payments.module';
@@ -92,6 +93,7 @@ import { SecurityAuditModule } from './common/services/security-audit.module';
     LedgerModule,
     NotificationsModule,
     PlatformSettingsModule,
+    MetaModule,
     PlatformDashboardModule,
     PlatformAuditModule,
     PlatformPaymentsModule,

@@ -18,6 +18,8 @@ export const ORDER_REQUEST_SOURCES = [
   'missed_call',
   'call',
   'outreach',
+  /** Instagram Direct — telefon bo'lmasligi mumkin, javob Direct'da. */
+  'instagram',
 ] as const;
 export type OrderRequestSource = (typeof ORDER_REQUEST_SOURCES)[number];
 
@@ -54,6 +56,8 @@ export interface OrderRequest {
   /** Shu so'rovga yozilgan javobsiz qo'ng'iroqlar soni va oxirgisi. */
   missedCalls?: number;
   lastMissedCallAt?: string | null;
+  /** Instagram Direct murojaati (`source = instagram`). */
+  instagram?: { username: string | null } | null;
   createdAt: string;
   fulfillmentMode: 'workshop' | 'on_site' | null;
   services: { id: string; name: string }[];
@@ -118,3 +122,19 @@ export type OrderRequestOutcomeInput = (
   /** Ismsiz odam — gaplashib bilingan ism (ixtiyoriy). */
   customerName?: string;
 };
+
+/** Murojaatdagi Instagram suhbati (`GET /order-requests/:id/instagram`). */
+export interface InstagramThread {
+  username: string | null;
+  /** Mijozning oxirgi xabaridan `replyWindowHours` o'tmagan — javob mumkin. */
+  canReply: boolean;
+  replyWindowHours: number;
+  messages: {
+    id: string;
+    direction: 'in' | 'out';
+    text: string | null;
+    attachments: { type: string; url: string | null }[];
+    sentAt: string;
+    sentById: string | null;
+  }[];
+}

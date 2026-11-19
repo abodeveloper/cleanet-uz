@@ -207,6 +207,44 @@ export class PlatformSettings {
   clickSecretKey: string | null;
 
   /**
+   * Meta ilovasi (Instagram Direct, reklama) — butun platformaga BITTA,
+   * super admin «Sozlamalar → Meta» da kiritadi (Telegram boti kabi).
+   * Korxonalar o'z Instagram'ini shu ilova orqali ulaydi.
+   */
+  @Column({ name: 'meta_app_id', type: 'varchar', length: 64, nullable: true })
+  metaAppId: string | null;
+
+  /** App Secret — shifrlangan (`secret-box.util`), ekranga faqat maska. */
+  @Column({
+    name: 'meta_app_secret',
+    type: 'varchar',
+    length: 512,
+    nullable: true,
+  })
+  metaAppSecret: string | null;
+
+  /** Unified login konfiguratsiyasi (`config_id`). */
+  @Column({
+    name: 'meta_login_config_id',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+  })
+  metaLoginConfigId: string | null;
+
+  /**
+   * Webhook tekshiruv so'zi (`hub.verify_token`) — server o'zi yaratadi,
+   * super admin uni Meta panelidagi «Configure webhooks» ga ko'chiradi.
+   */
+  @Column({
+    name: 'meta_webhook_verify_token',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+  })
+  metaWebhookVerifyToken: string | null;
+
+  /**
    * Obuna muddati tugagach beriladigan imtiyozli muhlat (kun). Bu davrda
    * tizim to'liq ishlaydi, faqat qizil ogohlantirish chiqadi.
    * Korxona darajasida `companies.grace_days` bilan bekor qilinadi.

@@ -104,6 +104,13 @@ export interface PlatformSettingsView extends PlatformSubscriptionRules {
   clickSecretKeyHint: string | null;
   usingClickEnvFallback: boolean;
   clickWebhookUrl: string | null;
+  metaAppId: string | null;
+  metaLoginConfigId: string | null;
+  metaAppSecretHint: string | null;
+  metaConfigured: boolean;
+  metaWebhookVerifyToken: string | null;
+  metaWebhookUrl: string | null;
+  metaRedirectUrl: string | null;
   publicApiBaseUrl: string | null;
   usingPublicApiEnvFallback: boolean;
   supportPhone: string | null;
@@ -139,6 +146,10 @@ export interface UpdatePlatformSettingsPayload {
   clickServiceId?: string;
   clickMerchantUserId?: string;
   clickSecretKey?: string;
+  metaAppId?: string;
+  metaAppSecret?: string;
+  metaLoginConfigId?: string;
+  metaRegenerateVerifyToken?: boolean;
   publicApiBaseUrl?: string;
   aiAssistantLogRetentionDays?: number;
   aiDailyUserLimit?: number;

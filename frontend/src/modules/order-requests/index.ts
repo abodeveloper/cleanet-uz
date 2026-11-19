@@ -9,11 +9,15 @@ export {
   useOrderRequestOutcome,
   useReleaseOrderRequestCalling,
   useUnblockOrderRequest,
+  useAttachOrderRequestPhone,
+  useInstagramThread,
+  useSendInstagramMessage,
 } from './hooks/useOrderRequests';
 export {
   ORDER_REQUEST_DECLINE_REASONS,
   ORDER_REQUEST_SOURCES,
   isOperatorCallSource,
+  type InstagramThread,
   type OrderRequest,
   type OrderRequestAttempt,
   type OrderRequestCounts,

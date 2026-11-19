@@ -80,6 +80,7 @@ import {
   useOrderRequestOutcome,
   useReleaseOrderRequestCalling,
   useUnblockOrderRequest,
+  useAttachOrderRequestPhone,
   type OrderRequest,
   type OrderRequestDeclineReason,
   type OrderRequestOutcomeInput,
@@ -89,6 +90,8 @@ import {
   type OrderRequestView,
 } from '@/modules/order-requests';
 import { useManagerAccess } from '@/lib/use-manager-access';
+import { InstagramGlyph } from '@/components/common/social-icons';
+import { InstagramChatPanel } from '@/components/order-requests/InstagramChatPanel';
 
 const VIEWS: readonly OrderRequestView[] = ['open', 'closed'];
 
@@ -209,7 +212,7 @@ function Fact({
   label,
   children,
 }: {
-  icon: typeof Clock;
+  icon: React.ComponentType<{ className?: string }>;
   label: string;
   children: React.ReactNode;
 }) {
@@ -258,8 +261,11 @@ function RequestCard({
     : null;
   const address = request.addressText ?? customer.address ?? null;
   const fromCall = request.source === 'missed_call';
+  const fromInstagram = request.source === 'instagram';
   const operatorCall = isOperatorCallSource(request.source);
-  const HeadIcon = fromCall
+  const HeadIcon = fromInstagram
+    ? InstagramGlyph
+    : fromCall
     ? PhoneMissed
     : request.source === 'outreach'
       ? CalendarClock
@@ -291,7 +297,15 @@ function RequestCard({
               {customer.fullName || t('orderRequests.call.unknownName')}
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-              {formatPhoneOrDash(customer.phoneNumber)}
+              {fromInstagram && request.instagram?.username ? (
+                <>
+                  @{request.instagram.username}
+                  {customer.phoneNumber ? ' · ' : null}
+                </>
+              ) : null}
+              {customer.phoneNumber || !fromInstagram
+                ? formatPhoneOrDash(customer.phoneNumber)
+                : null}
             </p>
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               <CustomerContext request={request} />
@@ -311,7 +325,9 @@ function RequestCard({
         {/* Javobsiz qo'ng'iroqdan ochilgan so'rovda mijoz hech narsa
             tanlamagan — to'rtta «noma'lum» o'rniga bitta fakt: qachon va
             necha marta qo'ng'iroq qildi. */}
-        {fromCall ? (
+        {fromInstagram ? (
+          <InstagramChatPanel request={request} canWork={canWork} />
+        ) : fromCall ? (
           <div className={cn(surfaceInsetPanel(), 'p-3')}>
             <Fact icon={PhoneMissed} label={t('orderRequests.call.source')}>
               <MissedCallLine request={request} />
@@ -779,16 +795,23 @@ function CallDialog({
   const [deferReason, setDeferReason] = useState<FollowUpDeferReason | null>(null);
   const [note, setNote] = useState('');
   const [name, setName] = useState('');
+  const attachPhone = useAttachOrderRequestPhone();
+  const [phone, setPhone] = useState('');
   const { mutate: markCallingMutate } = markCalling;
+  // Instagram murojaatida qo'ng'iroq yo'q — «qo'ng'iroq qilyapti» belgisi ham.
+  const fromInstagram = request.source === 'instagram';
+  // Raqamsiz odamga buyurtma ochib bo'lmaydi — «Kelishildi» raqamni so'raydi.
+  const needPhone = !request.customer.phoneNumber;
 
   useEffect(() => {
-    markCallingMutate(request.id);
-  }, [request.id, markCallingMutate]);
+    if (!fromInstagram) markCallingMutate(request.id);
+  }, [request.id, markCallingMutate, fromInstagram]);
 
   const tel = toTelHref(request.customer.phoneNumber);
   const lastAttempt = request.attempts + 1 >= request.maxAttempts;
   const canSave =
-    choice === 'agreed' ||
+    (choice === 'agreed' &&
+      (!needPhone || phone.replace(/\D/g, '').length >= 9)) ||
     choice === 'no_answer' ||
     choice === 'fake' ||
     choice === 'not_order' ||
@@ -807,7 +830,9 @@ function CallDialog({
     request.customer.unknown === true &&
     (choice === 'callback' || choice === 'declined' || choice === 'not_order');
   const options = (
-    ['agreed', 'callback', 'declined', 'not_order', 'no_answer'] as const
+    fromInstagram
+      ? (['agreed', 'callback', 'declined', 'not_order'] as const)
+      : (['agreed', 'callback', 'declined', 'not_order', 'no_answer'] as const)
   ).map((value) => ({
     value,
     ...OUTCOME_META[value],
@@ -818,14 +843,23 @@ function CallDialog({
   }));
 
   const dismiss = () => {
-    releaseCalling.mutate(request.id);
+    if (!fromInstagram) releaseCalling.mutate(request.id);
     onClose();
   };
 
   const submit = async () => {
     if (choice === 'agreed') {
+      let target = request;
+      if (needPhone) {
+        try {
+          target = await attachPhone.mutateAsync({ id: request.id, phone });
+        } catch (err) {
+          toast.error(err instanceof Error ? err.message : String(err));
+          return;
+        }
+      }
       onClose();
-      navigate(buildOrderRequestOrderHref(request));
+      navigate(buildOrderRequestOrderHref(target));
       return;
     }
     const customerName = askName && name.trim() ? name.trim() : undefined;
@@ -891,6 +925,19 @@ function CallDialog({
               <p className="text-xs text-muted-foreground">
                 {t('orderRequests.outcome.agreed.hint')}
               </p>
+              {needPhone ? (
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                    {t('orderRequests.instagram.agreedPhone')}
+                  </label>
+                  <Input
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="+998 90 123 45 67"
+                  />
+                </div>
+              ) : null}
             </div>
           ) : null}
 
@@ -1044,7 +1091,7 @@ function CallDialog({
             {t('common.actions.cancel')}
           </Button>
           <Button
-            disabled={!canSave || save.isPending}
+            disabled={!canSave || save.isPending || attachPhone.isPending}
             variant={choice === 'fake' ? 'destructive' : 'default'}
             onClick={() => void submit()}
           >

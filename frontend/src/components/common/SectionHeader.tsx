@@ -1,4 +1,3 @@
-import type { LucideIcon } from 'lucide-react';
 import { CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 /**
@@ -16,7 +15,8 @@ export function SectionHeader({
   action,
   children,
 }: {
-  icon: LucideIcon;
+  /** lucide ikonkasi yoki brend glifi (`social-icons`). */
+  icon: React.ComponentType<{ className?: string }>;
   title: string;
   description?: string;
   action?: React.ReactNode;

@@ -44,7 +44,9 @@ export function useOrderRequest(id: string | null) {
   });
 }
 
-function useInvalidating<TVars>(fn: (vars: TVars) => Promise<unknown>) {
+function useInvalidating<TVars, TData = unknown>(
+  fn: (vars: TVars) => Promise<TData>,
+) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: fn,
@@ -64,6 +66,28 @@ export function useReleaseOrderRequestCalling() {
 export function useOrderRequestOutcome() {
   return useInvalidating((vars: { id: string; data: OrderRequestOutcomeInput }) =>
     orderRequestsApi.outcome(vars.id, vars.data),
+  );
+}
+
+export function useAttachOrderRequestPhone() {
+  return useInvalidating((vars: { id: string; phone: string }) =>
+    orderRequestsApi.attachPhone(vars.id, vars.phone),
+  );
+}
+
+/** Instagram suhbati — ochiq turganda yangi xabarlar uchun har 15 soniyada. */
+export function useInstagramThread(id: string | null) {
+  return useQuery({
+    queryKey: [...orderRequestKeys.all, 'instagram', id] as const,
+    queryFn: () => orderRequestsApi.instagramThread(id as string),
+    enabled: !!id,
+    refetchInterval: 15_000,
+  });
+}
+
+export function useSendInstagramMessage() {
+  return useInvalidating((vars: { id: string; text: string }) =>
+    orderRequestsApi.instagramSend(vars.id, vars.text),
   );
 }
 

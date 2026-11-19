@@ -38,6 +38,7 @@ import { ReportsServicesPage } from '@/pages/reports/ReportsServicesPage';
 import { ReportsWorkforcePage } from '@/pages/reports/ReportsWorkforcePage';
 import { ReportsWorkerDetailPage } from '@/pages/reports/ReportsWorkerDetailPage';
 import { MarketingPage } from '@/pages/reports/MarketingPage';
+import { InstagramCallbackPage } from '@/pages/InstagramCallbackPage';
 import { ReportsCustomersPage } from '@/pages/reports/ReportsCustomersPage';
 import { ReportsFinancePage } from '@/pages/reports/ReportsFinancePage';
 import { ReportsCashFlowPage } from '@/pages/reports/ReportsCashFlowPage';
@@ -577,6 +578,11 @@ function AppRoutes() {
           }
         />
         <Route path="settings" element={<SettingsRoute />} />
+        {/* Meta ulash oynasidan qaytish — yo'l Meta panelida ro'yxatga olingan. */}
+        <Route
+          path="integrations/instagram/callback"
+          element={<InstagramCallbackPage />}
+        />
         <Route
           path="platform/payments"
           element={

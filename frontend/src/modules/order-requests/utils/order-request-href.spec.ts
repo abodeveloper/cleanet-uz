@@ -47,6 +47,7 @@ describe('Bot so‘rovidan buyurtma ochish', () => {
       'utf8',
     );
     expect(src).not.toMatch(/function orderNotes/);
-    expect(src).toContain('buildOrderRequestOrderHref(request)');
+    // Instagram murojaatida havola raqam ulangan nusxadan quriladi.
+    expect(src).toMatch(/buildOrderRequestOrderHref\((request|target)\)/);
   });
 });

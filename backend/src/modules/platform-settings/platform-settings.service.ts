@@ -1,3 +1,4 @@
+import { randomBytes } from 'crypto';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -68,6 +69,16 @@ export type EskizPlatformConfig = {
   password: string | null;
   from: string;
 };
+
+export type MetaPlatformConfig = {
+  appId: string | null;
+  appSecret: string | null;
+  loginConfigId: string | null;
+  verifyToken: string | null;
+};
+
+/** Meta panelida ro'yxatga olingan qaytish sahifasi (frontend marshruti). */
+export const META_REDIRECT_PATH = '/integrations/instagram/callback';
 
 export type ClickPlatformConfig = {
   enabled: boolean;
@@ -169,6 +180,7 @@ export class PlatformSettingsService {
         !row.eskizPassword &&
         Boolean(eskizEnv.email && eskizEnv.password),
       ...(await this.clickPublicFields(row)),
+      ...(await this.metaPublicFields(row)),
       ...this.resolveContacts(row),
       subscriptionTrialDays: row.subscriptionTrialDays,
       subscriptionWarnDays: row.subscriptionWarnDays,
@@ -332,6 +344,33 @@ export class PlatformSettingsService {
           row.clickSecretKey = k;
         }
       }
+    }
+
+    if (dto.metaAppId !== undefined) {
+      row.metaAppId = this.normalizeOptionalText(dto.metaAppId, 64);
+    }
+    if (dto.metaLoginConfigId !== undefined) {
+      row.metaLoginConfigId = this.normalizeOptionalText(
+        dto.metaLoginConfigId,
+        64,
+      );
+    }
+    if (dto.metaAppSecret !== undefined) {
+      if (dto.metaAppSecret === '') {
+        row.metaAppSecret = null;
+      } else {
+        const k = dto.metaAppSecret.trim();
+        if (k && !k.includes('•') && !k.includes('*')) {
+          row.metaAppSecret = this.seal(k);
+        }
+      }
+    }
+    // Tekshiruv so'zi Meta ilovasi kiritilganda o'zi paydo bo'ladi.
+    if (
+      dto.metaRegenerateVerifyToken ||
+      (row.metaAppId && !row.metaWebhookVerifyToken)
+    ) {
+      row.metaWebhookVerifyToken = randomBytes(18).toString('base64url');
     }
 
     if (dto.supportPhone !== undefined) {
@@ -729,6 +768,37 @@ export class PlatformSettingsService {
     };
   }
 
+  /** Runtime: Meta ilovasi (Instagram). Faqat bazadan — super admin kiritadi. */
+  async getMetaConfig(): Promise<MetaPlatformConfig> {
+    const row = await this.getOrCreate();
+    return {
+      appId: row.metaAppId?.trim() || null,
+      appSecret: this.open(row.metaAppSecret),
+      loginConfigId: row.metaLoginConfigId?.trim() || null,
+      verifyToken: row.metaWebhookVerifyToken?.trim() || null,
+    };
+  }
+
+  private async metaPublicFields(row: PlatformSettings) {
+    const secret = this.open(row.metaAppSecret);
+    const publicApiBaseUrl = await this.getPublicApiBaseUrl();
+    const frontend = this.stripTrailingSlash(
+      this.config.get<string>('FRONTEND_URL') ?? null,
+    );
+    return {
+      metaAppId: row.metaAppId?.trim() || null,
+      metaLoginConfigId: row.metaLoginConfigId?.trim() || null,
+      metaAppSecretHint: secret ? this.mask(secret) : null,
+      metaConfigured: Boolean(row.metaAppId?.trim() && secret),
+      // Meta panelidagi «Configure webhooks» ga ko'chiriladi.
+      metaWebhookVerifyToken: row.metaWebhookVerifyToken?.trim() || null,
+      metaWebhookUrl: publicApiBaseUrl
+        ? `${publicApiBaseUrl}/meta/webhook`
+        : null,
+      metaRedirectUrl: frontend ? `${frontend}${META_REDIRECT_PATH}` : null,
+    };
+  }
+
   private envClick(): {
     merchantId: string | null;
     serviceId: string | null;
@@ -785,6 +855,15 @@ export class PlatformSettingsService {
   }
 
   /** Kalitlarni shifrlash siri — bazada emas, muhitda. */
+  /** Korxona sirlari (Instagram tokeni) — AI kalitlari bilan bir xil shifr. */
+  sealValue(value: string): string {
+    return this.seal(value);
+  }
+
+  openValue(value: string | null | undefined): string | null {
+    return this.open(value);
+  }
+
   private keysSecret(): string {
     return (
       this.config.get<string>('AI_KEYS_SECRET')?.trim() ||

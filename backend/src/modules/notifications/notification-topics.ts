@@ -794,6 +794,18 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         when: "Mijoz botda «Buyurtma berish» so'rovini yuborganda (so'rov «Murojaatlar» bo'limida)",
       },
       {
+        id: 'instagram_request',
+        text: "Mijoz Instagram Direct'ga yozdi — yangi murojaat",
+        who: 'Operatorlar (operator bo‘lmasa — rahbar va menejer)',
+        when: "Ulangan Instagram hisobiga ochiq murojaati yo'q odam yozganda",
+      },
+      {
+        id: 'instagram_message',
+        text: "Instagram'dagi mijoz suhbatda yana yozdi",
+        who: "Shu murojaat bilan ishlayotgan xodim (bo'lmasa — operatorlar)",
+        when: "Ochiq murojaatga yangi Direct xabari kelganda (10 daqiqada ko'pi bilan bir marta)",
+      },
+      {
         id: 'missed_call_request',
         text: "Korxona raqamiga qo'ng'iroq javobsiz qoldi — qayta qo'ng'iroq qiling",
         who: 'Operatorlar (operator bo‘lmasa — rahbar va menejer)',
@@ -1633,6 +1645,8 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
 
   followup_reminder: 'followup',
   bot_order_request: 'followup',
+  instagram_request: 'followup',
+  instagram_message: 'followup',
   order_request_callback: 'followup',
   missed_call_request: 'followup',
   order_request_slow: 'followup',

@@ -97,6 +97,7 @@ import {
   UnsavedChangesBar,
   UserAvatar,
 } from "@/components/common";
+import { InstagramGlyph } from "@/components/common/social-icons";
 import { NAVIGATION_APPS, resolveNavigationApp } from "@/lib/geocode";
 import { PrintLocaleCard } from "@/components/settings/PrintLocaleCard";
 import { resolvePrintLocale } from "@/components/item-labels/use-print-locale";
@@ -104,6 +105,7 @@ import {
   PlatformAiTab,
   PlatformBotTab,
   PlatformClickTab,
+  PlatformMetaTab,
   PlatformContactsTab,
   PlatformGeoTab,
   PlatformSmsTab,
@@ -123,6 +125,7 @@ import { NotificationSettingsTab } from "@/components/notifications/Notification
 import { MyNotificationsTab } from "@/components/notifications/MyNotificationsTab";
 import { canTuneWatchNotifications } from "@/modules/notifications";
 import { TelephonySettingsTab } from "@/components/telephony/TelephonySettingsTab";
+import { InstagramConnectTab } from "@/components/instagram/InstagramConnectTab";
 import { CompanyClickSettingsTab } from "@/components/company-click/CompanyClickSettingsTab";
 import { CompanyAiSettingsTab } from "@/components/company-ai/CompanyAiSettingsTab";
 import { FaceLoginSettingsTab } from "@/components/face-auth/FaceLoginSettingsTab";
@@ -721,6 +724,7 @@ export function SettingsPage() {
         "notifications",
         "subscription",
         "customer-bot",
+        "instagram",
         "telephony",
         "company-click",
         "company-ai",
@@ -738,6 +742,7 @@ export function SettingsPage() {
           "platform-geo",
           "platform-sms",
           "platform-click",
+          "platform-meta",
         ] as const)
       : ([
           "profile",
@@ -1159,6 +1164,12 @@ export function SettingsPage() {
             </TabsTrigger>
           )}
           {isCompanyAdmin && (
+            <TabsTrigger value="instagram" className={settingsNavItem}>
+              <InstagramGlyph className="size-4 shrink-0" />
+              {t("settings.tabs.instagram")}
+            </TabsTrigger>
+          )}
+          {isCompanyAdmin && (
             <TabsTrigger value="telephony" className={settingsNavItem}>
               <PhoneCall className="size-4 shrink-0" />
               {t("settings.tabs.telephony")}
@@ -1221,6 +1232,12 @@ export function SettingsPage() {
             <TabsTrigger value="platform-click" className={settingsNavItem}>
               <CreditCard className="size-4 shrink-0" />
               {t("settings.tabs.platformClick")}
+            </TabsTrigger>
+          )}
+          {isSuperAdmin && (
+            <TabsTrigger value="platform-meta" className={settingsNavItem}>
+              <InstagramGlyph className="size-4 shrink-0" />
+              {t("settings.tabs.platformMeta")}
             </TabsTrigger>
           )}
         </TabsList>
@@ -1572,6 +1589,12 @@ export function SettingsPage() {
           {isSuperAdmin && (
             <TabsContent value="platform-click" className="mt-0">
               <PlatformClickTab />
+            </TabsContent>
+          )}
+
+          {isSuperAdmin && (
+            <TabsContent value="platform-meta" className="mt-0">
+              <PlatformMetaTab />
             </TabsContent>
           )}
 
@@ -2527,6 +2550,12 @@ export function SettingsPage() {
                   <NotificationSettingsTab active={tab === "notifications"} />
                 </CardContent>
               </Card>
+            </TabsContent>
+          )}
+
+          {isCompanyAdmin && (
+            <TabsContent value="instagram" className="mt-0">
+              <InstagramConnectTab />
             </TabsContent>
           )}
 

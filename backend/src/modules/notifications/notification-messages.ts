@@ -161,6 +161,8 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'customer_rating_low',
   'bot_order_request',
   'bot_order_request_new',
+  'instagram_request',
+  'instagram_message',
   'order_request_callback',
   'missed_call_request',
   'missed_call_request_new',
