@@ -11,6 +11,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { mediaUrl } from '@/lib/media-url';
+import { SceneIllustration, customerScene } from '@/components/illustrations';
 import {
   customerAppApi,
   type CustomerAppActiveOrder,
@@ -226,12 +227,19 @@ function ActiveOrders({ orders }: { orders: CustomerAppActiveOrder[] }) {
       <div className="ca-scroll -mx-5 flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-5 pb-3">
         {orders.map((o) => {
           const p = stageProgress(o.stages);
+          // Rasm faqat bosqichga HAQIQATAN mos bo'lsa: yuvilmoqda va yo'lda.
+          const scene = customerScene(o);
           return (
             <Card
               key={o.orderNumber}
               onClick={() => go(`o/${o.orderNumber}`)}
               className={(orders.length > 1 ? 'w-[84%]' : 'w-full') + ' shrink-0 snap-center'}
             >
+              {scene ? (
+                <div className="-mt-1 mb-1 flex justify-center">
+                  <SceneIllustration scene={scene} className="max-w-[230px]" />
+                </div>
+              ) : null}
               <div className="flex items-center gap-4 pb-4">
                 <ProgressRing value={p} size={72} stroke={7}>
                   <span className="text-[28px]" aria-hidden>

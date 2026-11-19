@@ -123,6 +123,20 @@ brend bilan bir xil. Docker compose loyiha nomi ham `cleanet` (volume:
   ekran o'quvchiga — foydalanuvchi «bunday narsalarga nega tooltip
   qo'yilmaydi?» deb so'ragan. `aria-label` ham qoladi (mobil/klaviatura).
 
+- **Holat rasmlari — `SceneIllustration`** (`components/illustrations`,
+  2026-11-19 kelishilgan: buyumlar hajmli, xodimlar personaj, kod bilan
+  chizilgan SVG, kutubxonasiz). Rasm HAQIQATGA mos bo'lishi shart — qaysi
+  holatda qaysi rasm, qaror BITTA sof faylda (`scene-rules.ts`): «kun
+  tugadi» faqat bugun ish qilgan haydovchiga, toza gilam faqat bugun yuvilgan
+  sexga, to'la javon faqat omborda buyum bo'lsa, oy faqat kechqurun (Toshkent).
+  Hozir: haydovchi «Hozir» bo'sh holati va to'xtash/sexga qaytish, yuvish
+  navbati, ombor bo'limlari (`EmptyState` / `PaginatedListView`
+  `emptyIllustration`), Kabinetda «yuvilmoqda» va «yo'lda». Jadval, moliya,
+  sozlama va muammolar ro'yxatiga rasm QO'YILMAYDI. Tugagan holat bir marta,
+  davom etayotgan jarayon sekin takrorlanadi (`ill-*` CSS, «kamroq harakat»da
+  harakatsiz). Yangi sahna — `SCENES`, qaror funksiyasi va testi.
+  Guard: `components/illustrations/scene-rules.spec.ts`.
+
 ## AI yordamchi bilim bazasi ↔ kod sinxronligi
 
 `backend/src/modules/ai-assistant` — xodimga tizimni tushuntiruvchi ichki AI yordamchi.

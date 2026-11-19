@@ -1,0 +1,73 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import { describe, expect, it } from 'vitest';
+import {
+  customerScene,
+  driverIdleScene,
+  isEvening,
+  pauseScene,
+  storageScene,
+  washQueueScene,
+} from './scene-rules';
+
+describe('holat rasmlari — rasm haqiqatga mos', () => {
+  it('«kun tugadi» faqat bugun ish qilgan haydovchiga', () => {
+    const base = { dutyActive: true, dutyEnded: false, dayDone: true };
+    expect(driverIdleScene({ ...base, doneToday: 3 })).toBe('dayDone');
+    // Bugun hech narsa qilmagan: kun tugamagan, shunchaki ish yo'q.
+    expect(driverIdleScene({ ...base, doneToday: 0 })).toBe('noWork');
+    expect(driverIdleScene({ ...base, dayDone: false, doneToday: 3 })).toBe('noWork');
+  });
+
+  it('ish kuni boshlanmagan / tugatilgan', () => {
+    expect(driverIdleScene({ dutyActive: false, dutyEnded: false, dayDone: false, doneToday: 0 })).toBe('dutyStart');
+    expect(driverIdleScene({ dutyActive: false, dutyEnded: true, dayDone: false, doneToday: 4 })).toBe('dayDone');
+    // Tugatgan, lekin hech narsa qilmagan — qayta boshlash taklifi.
+    expect(driverIdleScene({ dutyActive: false, dutyEnded: true, dayDone: false, doneToday: 0 })).toBe('dutyStart');
+  });
+
+  it('to\'xtash sababi rasmni tanlaydi', () => {
+    expect(pauseScene('fuel')).toBe('pauseFuel');
+    expect(pauseScene('lunch')).toBe('pauseLunch');
+    expect(pauseScene('repair')).toBe('pauseRepair');
+    expect(pauseScene('nimadir')).toBe('pauseOther');
+    expect(pauseScene(null)).toBe('pauseOther');
+  });
+
+  it('yuvish navbati: bugun yuvilmagan bo\'lsa toza gilam chizilmaydi', () => {
+    expect(washQueueScene(5)).toBe('washDone');
+    expect(washQueueScene(0)).toBe('washIdle');
+    expect(washQueueScene(undefined)).toBe('washIdle');
+  });
+
+  it('ombor: bo\'sh omborga to\'la javon chizilmaydi', () => {
+    expect(storageScene('pending_storage', 14)).toBe('storageFull');
+    expect(storageScene('pending_storage', 0)).toBe('storageEmpty');
+    expect(storageScene('in_storage', 14)).toBe('storageEmpty');
+  });
+
+  it('mijoz: faqat yuvilmoqda va yo\'lda, faqat sex oqimida', () => {
+    expect(customerScene({ status: 'washing', fulfillmentMode: 'workshop' })).toBe('customerWashing');
+    expect(customerScene({ status: 'pending_intake', fulfillmentMode: 'workshop' })).toBe('customerWashing');
+    expect(customerScene({ status: 'out_for_delivery', fulfillmentMode: 'workshop' })).toBe('customerOnWay');
+    expect(customerScene({ status: 'packaged', fulfillmentMode: 'workshop' })).toBeNull();
+    expect(customerScene({ status: 'washing', fulfillmentMode: 'on_site' })).toBeNull();
+  });
+
+  it('oy faqat kechqurun (Toshkent soati)', () => {
+    expect(isEvening(new Date('2026-11-19T15:00:00Z'))).toBe(true); // 20:00
+    expect(isEvening(new Date('2026-11-19T07:00:00Z'))).toBe(false); // 12:00
+  });
+
+  it('mijoz bosqichlari bot bosqichi bilan bir xil', () => {
+    // «Yuvilmoqda» qadamining holatlari backend `customerStages` da.
+    const src = readFileSync(
+      join(__dirname, '../../../../backend/src/modules/customer-app/customer-app-view.ts'),
+      'utf8',
+    );
+    const block = src.slice(src.indexOf("L('Yuvilmoqda'"), src.indexOf("L('Tayyor'"));
+    for (const s of ['PENDING_INTAKE', 'QUEUED', 'WASHING', 'WASHED', 'PACKAGING']) {
+      expect(block).toContain(`S.${s}`);
+    }
+  });
+});

@@ -1,6 +1,7 @@
 import { Archive } from "lucide-react";
 import type { WarehouseOrder } from "@/modules/orders";
 import { useWarehouseCounts } from "@/modules/orders";
+import { SceneIllustration, storageScene } from "@/components/illustrations";
 import {
   PageHeader,
   PaginatedListView,
@@ -53,6 +54,8 @@ export function WarehousePage() {
   const stage = filters.filters.status || "pending_storage";
 
   const params = { ...filters.params, status: stage };
+  // Bo'lim — FILTR emas: bo'sh bo'limda «Natija topilmadi» emas, bo'sh holat chiqsin.
+  const narrowed = Boolean(filters.search.trim() || filters.filters.urgency);
 
   // Muddat sonlari tanlangan bo'lim ichida, bo'lim sonlari esa undan
   // mustaqil — shuning uchun bitta so'rovda ikkalasi ham keladi.
@@ -124,7 +127,10 @@ export function WarehousePage() {
             ? "tasks.warehouse.emptyPending"
             : "tasks.warehouse.emptyStored",
         )}
-        hasActiveFilters={filters.hasActiveFilters}
+        emptyIllustration={
+          <SceneIllustration scene={storageScene(stage === "in_storage" ? "in_storage" : "pending_storage", counts?.inStorage)} />
+        }
+        hasActiveFilters={narrowed}
         onClearFilters={filters.clearAll}
       >
         {(orders) => (

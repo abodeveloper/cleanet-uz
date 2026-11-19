@@ -211,24 +211,31 @@ export function EmptyState({
   description,
   action,
   icon: Icon = Inbox,
+  illustration,
   bare = false,
 }: {
   title: string;
   description?: string;
   action?: React.ReactNode;
   icon?: LucideIcon;
+  /** Holat rasmi (`SceneIllustration`) — ikonka o'rnida, holatga mos bo'lsa. */
+  illustration?: React.ReactNode;
   /** Tashqi Card ichida — o'z kartasini chizmaydi (`LoadingState` kabi). */
   bare?: boolean;
 }) {
   if (bare) {
     return (
       <div className="flex flex-col items-center justify-center px-6 py-12 text-center sm:py-14">
-        <div className="relative mb-4">
-          <div className="absolute inset-0 -z-10 rounded-full bg-primary/10 blur-2xl" />
-          <div className="flex size-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 text-primary ring-1 ring-primary/15">
-            <Icon className="size-7" strokeWidth={1.75} />
+        {illustration ? (
+          <div className="mb-3 w-full max-w-[260px]">{illustration}</div>
+        ) : (
+          <div className="relative mb-4">
+            <div className="absolute inset-0 -z-10 rounded-full bg-primary/10 blur-2xl" />
+            <div className="flex size-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 text-primary ring-1 ring-primary/15">
+              <Icon className="size-7" strokeWidth={1.75} />
+            </div>
           </div>
-        </div>
+        )}
         <p className="text-base font-semibold tracking-tight">{title}</p>
         {description && (
           <p className="mt-1 max-w-sm text-sm text-muted-foreground">{description}</p>
@@ -240,12 +247,16 @@ export function EmptyState({
   return (
     <Card className="border-dashed border-border/70 bg-gradient-to-b from-card to-muted/25 shadow-[var(--shadow-card)]">
       <CardContent className="flex flex-col items-center justify-center px-6 py-16 text-center sm:py-20">
-        <div className="relative mb-5">
-          <div className="absolute inset-0 -z-10 rounded-full bg-primary/10 blur-2xl" />
-          <div className="flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 text-primary ring-1 ring-primary/15">
-            <Icon className="size-8" strokeWidth={1.75} />
+        {illustration ? (
+          <div className="mb-4 w-full max-w-[280px]">{illustration}</div>
+        ) : (
+          <div className="relative mb-5">
+            <div className="absolute inset-0 -z-10 rounded-full bg-primary/10 blur-2xl" />
+            <div className="flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 text-primary ring-1 ring-primary/15">
+              <Icon className="size-8" strokeWidth={1.75} />
+            </div>
           </div>
-        </div>
+        )}
         <p className="text-lg font-semibold tracking-tight">{title}</p>
         {description && (
           <p className="mt-1.5 max-w-sm text-sm text-muted-foreground">

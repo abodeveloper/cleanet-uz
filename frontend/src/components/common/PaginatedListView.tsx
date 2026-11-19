@@ -21,6 +21,8 @@ interface PaginatedListViewProps<T> {
   emptyTitle: string;
   emptyDescription?: string;
   emptyAction?: ReactNode;
+  /** Bo'sh ro'yxat rasmi — faqat filtrsiz bo'sh holatda (filtrda «topilmadi»). */
+  emptyIllustration?: ReactNode;
   /** Filtr/qidiruv faol bo'lsa — natija topilmagan holatini ko'rsatadi (tozalash tugmasi bilan) */
   hasActiveFilters?: boolean;
   onClearFilters?: () => void;
@@ -42,6 +44,7 @@ export function PaginatedListView<T>({
   emptyTitle,
   emptyDescription,
   emptyAction,
+  emptyIllustration,
   hasActiveFilters,
   onClearFilters,
   bare = false,
@@ -93,7 +96,12 @@ export function PaginatedListView<T>({
     }
     return (
       <div className="min-h-[180px]">
-        <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} />
+        <EmptyState
+          title={emptyTitle}
+          description={emptyDescription}
+          action={emptyAction}
+          illustration={emptyIllustration}
+        />
       </div>
     );
   }

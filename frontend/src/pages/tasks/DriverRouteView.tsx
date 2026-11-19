@@ -3,12 +3,10 @@ import { Link, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Banknote,
-  CheckCircle2,
   GripVertical,
   Loader2,
   MapPin,
   PhoneCall,
-  Route,
 } from 'lucide-react';
 import { queryKeys } from '@/api';
 import { InfoCallout, LoadingState } from '@/components/common';
@@ -44,6 +42,7 @@ import { useTranslation } from '@/i18n';
 import { formatDateValue } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import { isDutyActive, useMyDuty } from '@/modules/dispatch';
+import { SceneIllustration, driverIdleScene } from '@/components/illustrations';
 import { RoutePlanHeader } from './RoutePlanHeader';
 import { WorkshopStopCard } from './WorkshopStopCard';
 import { WORKSHOP_STOP_KEY } from '@/modules/orders/utils/workshop-stop';
@@ -85,7 +84,8 @@ export function DriverRouteView({ view }: { view: 'current' | 'next' | 'plan' | 
   const isWork = view === 'work';
   const isCurrent = view === 'current' || isWork;
   const { t, locale } = useTranslation();
-  const dutyActive = isDutyActive(useMyDuty().data);
+  const duty = useMyDuty().data;
+  const dutyActive = isDutyActive(duty);
   const routeQuery = useDriverRoute();
   const route = routeQuery.data;
   const pickups = useQuery({
@@ -323,33 +323,45 @@ export function DriverRouteView({ view }: { view: 'current' | 'next' | 'plan' | 
   }
 
   if (entries.length === 0) {
-    const empty = isDriverDayDone({
+    const scene = driverIdleScene({
       dutyActive,
-      hasActive: Boolean(current),
-      routeCount: 0,
-      vanCount: vanCounts.total,
-    }) ? (
-      <Card className="space-y-3 p-4">
-        <p className="flex items-center gap-2 font-semibold">
-          <CheckCircle2 className="size-5 text-primary" />
-          {t('tasks.driver.nowScreen.doneTitle')}
+      dutyEnded: Boolean(duty?.endedAt),
+      dayDone: isDriverDayDone({
+        dutyActive,
+        hasActive: Boolean(current),
+        routeCount: 0,
+        vanCount: vanCounts.total,
+      }),
+      doneToday: duty?.doneToday ?? 0,
+    });
+    const empty = (
+      <Card className="flex flex-col items-center gap-1 px-4 pb-5 pt-3 text-center">
+        <SceneIllustration scene={scene} className="max-w-[260px]" />
+        <p className="text-base font-semibold">
+          {scene === 'dayDone'
+            ? t('tasks.driver.nowScreen.doneTitle')
+            : scene === 'dutyStart'
+              ? t('dispatch.duty.notStarted')
+              : t('tasks.driver.nowScreen.noWorkTitle')}
         </p>
-        <p className="text-sm text-muted-foreground">{t('tasks.driver.nowScreen.doneHint')}</p>
-        <Button asChild variant="outline" size="sm">
-          <Link to="/my-cash">
-            <Banknote className="size-4" />
-            {t('tasks.driver.nowScreen.cash')}
-          </Link>
-        </Button>
+        <p className="max-w-sm text-sm text-muted-foreground">
+          {scene === 'dayDone'
+            ? t('tasks.driver.nowScreen.doneHint')
+            : scene === 'dutyStart'
+              ? t('tasks.driver.nowScreen.startHint')
+              : onPlanPage
+                ? t('tasks.driver.nowScreen.noWorkHint')
+                : `${t('tasks.driver.nowScreen.noWorkHint')} ${t('tasks.driver.routeMixedEmptyHint')}`}
+        </p>
+        {scene === 'dayDone' ? (
+          <Button asChild variant="outline" size="sm" className="mt-3">
+            <Link to="/my-cash">
+              <Banknote className="size-4" />
+              {t('tasks.driver.nowScreen.cash')}
+            </Link>
+          </Button>
+        ) : null}
       </Card>
-    ) : (
-      <div className="rounded-xl border border-dashed border-border px-4 py-10 text-center dark:border-white/15">
-        <Route className="mx-auto size-6 text-muted-foreground" />
-        <p className="mt-2 font-medium">{t('tasks.driver.routeMixedEmpty')}</p>
-        {onPlanPage ? null : (
-          <p className="mt-1 text-sm text-muted-foreground">{t('tasks.driver.routeMixedEmptyHint')}</p>
-        )}
-      </div>
     );
     if (looseSection) {
       // Reys bo'sh, lekin taxminiy olib kelishlar bor — kunning ishi shular.

@@ -1,3 +1,4 @@
+import type React from "react";
 import { CheckCircle2, ListOrdered, Loader2, Package } from "lucide-react";
 import type { QueueItem } from "@/modules/orders";
 import { useTasksSummary } from "@/modules/orders";
@@ -19,6 +20,7 @@ import {
   taskMainTabsCountBadge,
 } from "@/pages/tasks/TaskTabStyles";
 import { QueueItemCard } from "@/pages/tasks/TaskCards";
+import { SceneIllustration, washQueueScene } from "@/components/illustrations";
 
 const WASHER_TABS = ["queued", "washing", "done"] as const;
 const PACKAGER_TABS = ["queue", "packaging", "done"] as const;
@@ -29,9 +31,12 @@ function TaskStagePanel({
   withDateFilter,
   department,
   laborRole,
+  illustration,
 }: {
   stage: string;
   empty: string;
+  /** Bo'sh navbat rasmi — holatga mos bo'lsa (`scene-rules.ts`). */
+  illustration?: React.ReactNode;
   withDateFilter: boolean;
   department: "wash" | "pack";
   laborRole: "washer" | "packager";
@@ -80,6 +85,7 @@ function TaskStagePanel({
         url="/orders/items/queue"
         params={queueParams}
         emptyTitle={empty}
+        emptyIllustration={illustration}
         hasActiveFilters={filters.hasActiveFilters}
         onClearFilters={filters.clearAll}
       >
@@ -219,6 +225,11 @@ export function WasherQueuePanel() {
             withDateFilter={value !== "washing"}
             department="wash"
             laborRole="washer"
+            illustration={
+              value === "queued" ? (
+                <SceneIllustration scene={washQueueScene(tasksSummary?.doneToday)} />
+              ) : undefined
+            }
           />
         </TabsContent>
       ))}
