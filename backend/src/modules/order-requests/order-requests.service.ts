@@ -39,13 +39,9 @@ import { User } from '../../entities/user.entity';
 import {
   LEAD_AUTO_CLOSE_DAYS,
   OPEN_LEAD_STAGES,
-  isTemperature,
   leadStage,
   leadStageSql,
-  leadTemperature,
-  leadTemperatureSql,
   type LeadStage,
-  type LeadTemperature,
 } from './lead-pipeline';
 import { notificationEmoji } from '../notifications/notification-emoji';
 import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
@@ -97,6 +93,16 @@ const CALLBACK_REMINDER_WINDOW_MS = 2 * 60 * 60_000;
  * Avval bitta «Rad etish» tugmasi shu beshtasini aralashtirardi va mijoz
  * qorong'ida qolardi (foydalanuvchi rad etgan).
  */
+import {
+  INBOX_CHANNELS,
+  INBOX_VIEWS,
+  inboxAiActiveSql,
+  inboxViewWhere,
+  inboxWaitingSql,
+  type InboxChannel,
+  type InboxView,
+} from './request-inbox';
+
 @Injectable()
 export class OrderRequestsService {
   private readonly logger = new Logger(OrderRequestsService.name);
@@ -160,11 +166,6 @@ export class OrderRequestsService {
     }
     if (stage && stage !== 'closed') {
       qb.andWhere(`(${leadStageSql('r')}) = :stage`, { stage });
-    }
-    if (query.temperature) {
-      qb.andWhere(`(${leadTemperatureSql('r')}) = :temperature`, {
-        temperature: query.temperature,
-      });
     }
     if (query.mine) {
       qb.andWhere('r.owner_id = :me', { me: query.mine });
@@ -297,6 +298,159 @@ export class OrderRequestsService {
     return items.map((r) => this.toView(r, history, area, lead));
   }
 
+  /**
+   * «Murojaatlar» ish joyi — hamma kanal bitta ro'yxatda, ko'rinish va kanal
+   * filtri bilan (`request-inbox.ts`). Tartib: eng uzoq kutgan tepada; kutish
+   * yo'q bo'lsa — oxirgi harakat. Har qatorda oddiy murojaat ko'rinishi
+   * (`toView`) va ro'yxat uchun qo'shimcha: kutish, AI holati, oxirgi xabar.
+   */
+  async inbox(query: {
+    view: InboxView;
+    channel?: InboxChannel;
+    q?: string;
+    page?: number;
+    userId: string;
+  }) {
+    const companyId = this.tenantService.requireCompanyId();
+    const params: unknown[] = [companyId, query.userId];
+    let extra = '';
+    if (query.channel) {
+      params.push([...INBOX_CHANNELS[query.channel]]);
+      extra += ` AND r.source = ANY($${params.length})`;
+    }
+    const q = query.q?.trim();
+    if (q) {
+      params.push(`%${q.replace(/[%_\\]/g, (ch) => `\\${ch}`)}%`);
+      const n = params.length;
+      extra += ` AND (COALESCE(c.full_name, r.customer_name, '') ILIKE $${n}
+        OR COALESCE(r.instagram_username, '') ILIKE $${n}
+        OR COALESCE(c.phone_number, r.customer_phone, '') ILIKE $${n})`;
+    }
+    const page = Math.max(1, Math.floor(query.page ?? 1));
+    params.push(INBOX_PAGE_SIZE + 1, (page - 1) * INBOX_PAGE_SIZE);
+    const order =
+      query.view === 'closed'
+        ? 'r.updated_at DESC'
+        : query.view === 'due'
+          ? 'r.callback_at ASC'
+          : 'waiting_since ASC NULLS LAST, COALESCE(im.sent_at, am.created_at, r.last_missed_call_at, r.created_at) DESC';
+    const rows: InboxRow[] = await this.repo.query(
+      `SELECT r.id, ${inboxWaitingSql('r')} AS waiting_since,
+              ${inboxAiActiveSql('r', 'co')} AS ai_active,
+              im.text AS ig_text, im.direction AS ig_direction, im.by_ai AS ig_by_ai,
+              im.sent_at AS ig_at, im.att AS ig_att,
+              am.question AS bot_question, am.created_at AS bot_at
+         ${INBOX_FROM}
+        WHERE r.company_id = $1 AND ($2::uuid IS NULL OR true)
+          AND ${inboxViewWhere(query.view, '$2::uuid')}${extra}
+        ORDER BY ${order}
+        LIMIT $${params.length - 1} OFFSET $${params.length}`,
+      params,
+    );
+    const hasMore = rows.length > INBOX_PAGE_SIZE;
+    const pageRows = rows.slice(0, INBOX_PAGE_SIZE);
+    const ids = pageRows.map((r) => r.id);
+    const entities = ids.length
+      ? await this.repo.find({
+          where: { companyId, id: In(ids) },
+          relations: ['customer', 'order', 'handledBy', 'callingBy'],
+        })
+      : [];
+    const byId = new Map(entities.map((e) => [e.id, e]));
+    const history = await this.customerHistory(companyId, entities);
+    const area = await loadServiceArea(this.repo.manager, companyId);
+    const lead = await this.leadContext(entities);
+    const items = pageRows
+      .filter((row) => byId.has(row.id))
+      .map((row) => ({
+        ...this.toView(byId.get(row.id)!, history, area, lead),
+        inbox: inboxExtras(row),
+      }));
+    return {
+      items,
+      hasMore,
+      counts: await this.inboxCounts(companyId, query.userId),
+      slaMinutes: await this.slaMinutes(companyId),
+    };
+  }
+
+  /** Ko'rinish va kanal sonlari (yopilgandan tashqari) — chap ustun, menyu belgisi. */
+  async inboxCounts(companyId: string, userId: string) {
+    const views = INBOX_VIEWS.filter((v) => v !== 'closed');
+    const channels = Object.keys(INBOX_CHANNELS) as InboxChannel[];
+    const viewSql = views
+      .map((v) => `COUNT(*) FILTER (WHERE ${inboxViewWhere(v, '$2::uuid')}) AS "${v}"`)
+      .join(', ');
+    const channelSql = channels
+      .map((ch) => {
+        const list = INBOX_CHANNELS[ch].map((x) => `'${x}'`).join(', ');
+        return `COUNT(*) FILTER (WHERE r.status = 'pending' AND r.source IN (${list})) AS "ch_${ch}"`;
+      })
+      .join(', ');
+    const [row]: Record<string, string>[] = await this.repo.query(
+      `SELECT ${viewSql}, ${channelSql}
+         ${INBOX_FROM}
+        WHERE r.company_id = $1 AND ($2::uuid IS NULL OR true)`,
+      [companyId, userId],
+    );
+    return {
+      views: Object.fromEntries(views.map((v) => [v, Number(row?.[v] ?? 0)])) as Record<
+        Exclude<InboxView, 'closed'>,
+        number
+      >,
+      channels: Object.fromEntries(
+        channels.map((ch) => [ch, Number(row?.[`ch_${ch}`] ?? 0)]),
+      ) as Record<InboxChannel, number>,
+    };
+  }
+
+  inboxCountsForTenant(userId: string) {
+    return this.inboxCounts(this.tenantService.requireCompanyId(), userId);
+  }
+
+  /** Javob muddati — `lead_response_minutes` (0 = o'chiq, ro'yxatda rang yo'q). */
+  private async slaMinutes(companyId: string): Promise<number> {
+    const company = await this.companyRepo.findOne({
+      where: { id: companyId },
+      select: ['id', 'timingRules'],
+    });
+    return resolveTiming(COMPANY_TIMINGS.LEAD_RESPONSE_MINUTES, company?.timingRules);
+  }
+
+  /**
+   * Telegram botdagi AI suhbati (shu murojaatning chati) — FAQAT o'qish:
+   * botdagi oddiy xabarlar saqlanmaydi, Cleanet'dan Telegram'ga javob yo'q.
+   */
+  async botChat(id: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const r = await this.repo.findOne({
+      where: { id, companyId },
+      select: ['id', 'chatId'],
+    });
+    if (!r) throw new NotFoundException("So'rov topilmadi");
+    if (!r.chatId) return [];
+    const rows: {
+      id: string;
+      question: string;
+      answer: string | null;
+      outcome: string;
+      created_at: Date;
+    }[] = await this.repo.query(
+      `SELECT id, question, answer, outcome, created_at
+         FROM customer_bot_ai_messages
+        WHERE company_id = $1 AND chat_id = $2
+        ORDER BY created_at ASC LIMIT 200`,
+      [companyId, r.chatId],
+    );
+    return rows.map((m) => ({
+      id: m.id,
+      question: m.question,
+      answer: m.outcome === 'answered' ? m.answer : null,
+      outcome: m.outcome,
+      at: new Date(m.created_at).toISOString(),
+    }));
+  }
+
   async counts(): Promise<{ open: number; closed: number; due: number }> {
     const companyId = this.tenantService.requireCompanyId();
     const [open, closed, future] = await Promise.all([
@@ -382,16 +536,6 @@ export class OrderRequestsService {
     return this.findOne(id);
   }
 
-  /** Toifani qo'lda qo'yish; `null` — avtomatikka qaytarish. */
-  async setTemperature(id: string, temperature: LeadTemperature | null) {
-    const companyId = this.tenantService.requireCompanyId();
-    const res = await this.repo.update(
-      { id, companyId },
-      { temperature: temperature ?? null },
-    );
-    if (!res.affected) throw new NotFoundException("So'rov topilmadi");
-    return this.findOne(id);
-  }
 
   /**
    * «Bazadagi mijoz — shu odammi?» Ha — belgi olinadi. Yo'q — bog'lanish va
@@ -1428,18 +1572,8 @@ export class OrderRequestsService {
         ownerId: r.ownerId,
         firstContactAt: r.firstContactAt,
         source: r.source,
-        servicesCount,
-        customerPhone: r.customerPhone,
         hasAiReply: lead.aiReplied.has(r.id),
       }),
-      temperature: leadTemperature({
-        temperature: r.temperature,
-        servicesCount,
-        customerPhone: r.customerPhone,
-        preferredWhen: r.preferredWhen,
-        addressText: r.addressText,
-      }),
-      temperatureManual: isTemperature(r.temperature),
       owner: r.ownerId
         ? { id: r.ownerId, fullName: lead.owners.get(r.ownerId) ?? null }
         : null,
@@ -1537,3 +1671,63 @@ type LeadContext = {
   owners: Map<string, string>;
   aiReplied: Set<string>;
 };
+
+const INBOX_PAGE_SIZE = 40;
+
+/** Ro'yxat FROM qismi: korxona, mijoz, oxirgi Instagram xabari, oxirgi bot AI savoli. */
+const INBOX_FROM = `FROM customer_order_requests r
+  JOIN companies co ON co.id = r.company_id
+  LEFT JOIN customers c ON c.id = r.customer_id
+  LEFT JOIN LATERAL (
+    SELECT m.text, m.direction, m.by_ai, m.sent_at, jsonb_array_length(m.attachments) AS att
+      FROM instagram_messages m
+     WHERE r.source = 'instagram' AND m.company_id = r.company_id
+       AND m.ig_account_id = r.instagram_account_id AND m.igsid = r.instagram_sender_id
+     ORDER BY m.sent_at DESC LIMIT 1
+  ) im ON true
+  LEFT JOIN LATERAL (
+    SELECT a.question, a.created_at
+      FROM customer_bot_ai_messages a
+     WHERE r.chat_id IS NOT NULL AND a.company_id = r.company_id AND a.chat_id = r.chat_id
+     ORDER BY a.created_at DESC LIMIT 1
+  ) am ON true`;
+
+type InboxRow = {
+  id: string;
+  waiting_since: Date | null;
+  ai_active: boolean | null;
+  ig_text: string | null;
+  ig_direction: 'in' | 'out' | null;
+  ig_by_ai: boolean | null;
+  ig_at: Date | null;
+  ig_att: number | null;
+  bot_question: string | null;
+  bot_at: Date | null;
+};
+
+/** Ro'yxat qatori qo'shimchasi: kutish, AI holati va oxirgi xabar (kanal bo'yicha). */
+function inboxExtras(row: InboxRow) {
+  const iso = (d: Date | null) => (d ? new Date(d).toISOString() : null);
+  const lastMessage = row.ig_at
+    ? {
+        text: row.ig_text,
+        direction: row.ig_direction ?? 'in',
+        byAi: !!row.ig_by_ai,
+        at: iso(row.ig_at)!,
+        hasAttachment: (row.ig_att ?? 0) > 0,
+      }
+    : row.bot_at
+      ? {
+          text: row.bot_question,
+          direction: 'in' as const,
+          byAi: false,
+          at: iso(row.bot_at)!,
+          hasAttachment: false,
+        }
+      : null;
+  return {
+    waitingSince: iso(row.waiting_since),
+    aiActive: !!row.ai_active,
+    lastMessage,
+  };
+}

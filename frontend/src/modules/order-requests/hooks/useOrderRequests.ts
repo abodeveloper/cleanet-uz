@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { orderRequestsApi } from '../api/order-requests.api';
 import type {
-  ConversationView,
-  LeadTemperature,
+  InboxChannel,
+  InboxView,
   QuickReply,
   OrderRequestOutcomeInput,
 } from '../types/order-request.types';
@@ -40,15 +40,6 @@ export function useOrderRequestSourceCounts(view: string) {
   });
 }
 
-/** Lead bosqichlari soni (tablar). */
-export function useOrderRequestStageCounts(source: string) {
-  return useQuery({
-    queryKey: [...orderRequestKeys.all, 'stage-counts', source] as const,
-    queryFn: () => orderRequestsApi.stageCounts(source),
-    refetchInterval: 30_000,
-  });
-}
-
 export function useClaimOrderRequest() {
   return useInvalidating((id: string) => orderRequestsApi.claim(id));
 }
@@ -57,12 +48,6 @@ export function useReleaseOrderRequest() {
   return useInvalidating((id: string) => orderRequestsApi.release(id));
 }
 
-export function useSetOrderRequestTemperature() {
-  return useInvalidating(
-    (vars: { id: string; temperature: LeadTemperature | null }) =>
-      orderRequestsApi.setTemperature(vars.id, vars.temperature),
-  );
-}
 
 export function useConfirmOrderRequestMatch() {
   return useInvalidating((vars: { id: string; confirm: boolean }) =>
@@ -138,12 +123,27 @@ export function useUnblockOrderRequest() {
   return useInvalidating((id: string) => orderRequestsApi.unblock(id));
 }
 
-/** «Yozishmalar» ro'yxati — yangi xabar tez ko'rinsin (10 s). */
-export function useConversations(view: ConversationView, q: string) {
+/** «Murojaatlar» ro'yxati — yangi xabar tez ko'rinsin (10 s). */
+export function useInbox(view: InboxView, channel: InboxChannel | '', q: string) {
   return useQuery({
-    queryKey: [...orderRequestKeys.all, 'conversations', view, q] as const,
-    queryFn: () => orderRequestsApi.conversations({ view, ...(q ? { q } : {}) }),
+    queryKey: [...orderRequestKeys.all, 'inbox', view, channel, q] as const,
+    queryFn: () =>
+      orderRequestsApi.inbox({
+        view,
+        ...(channel ? { channel } : {}),
+        ...(q ? { q } : {}),
+      }),
     refetchInterval: 10_000,
+  });
+}
+
+/** Telegram botdagi AI suhbati — faqat o'qish. */
+export function useBotChat(id: string | null) {
+  return useQuery({
+    queryKey: [...orderRequestKeys.all, 'bot-chat', id] as const,
+    queryFn: () => orderRequestsApi.botChat(id as string),
+    enabled: !!id,
+    refetchInterval: 15_000,
   });
 }
 
@@ -176,11 +176,11 @@ export function useSaveQuickReplies() {
   );
 }
 
-/** Menyu belgisi — javob kutayotgan suhbatlar. */
-export function useConversationCounts(enabled: boolean) {
+/** Menyu belgisi — javob kutayotgan murojaatlar. */
+export function useInboxCounts(enabled: boolean) {
   return useQuery({
-    queryKey: [...orderRequestKeys.all, 'conversations', 'counts'] as const,
-    queryFn: orderRequestsApi.conversationCounts,
+    queryKey: [...orderRequestKeys.all, 'inbox', 'counts'] as const,
+    queryFn: orderRequestsApi.inboxCounts,
     enabled,
     refetchInterval: 30_000,
   });

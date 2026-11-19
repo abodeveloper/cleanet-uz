@@ -16,8 +16,7 @@ import {
   useCompanyAllowedActions,
   useAttendanceEnabled,
   useOrderRequestsEnabled,
-  useBotAiChatEnabled,
-  useInstagramConnected,
+  useTelephonyEnabled,
   useInternalRulesEnabled,
   useAiEnabled,
 } from '@/modules/companies';
@@ -387,17 +386,15 @@ export function DashboardLayout() {
   const aiEnabled = useAiEnabled();
   /** AI sahifasida suzuvchi panel yo'q — chat sahifaning o'zida. */
   const onAssistantPage = location.pathname.startsWith('/assistant');
-  /** «Yozishmalar» — ekran balandligida, ustunlar o'zi aylanadi. */
-  const onConversationsPage = location.pathname.startsWith('/conversations');
+  /** «Murojaatlar» — ekran balandligida, ustunlar o'zi aylanadi. */
+  const onConversationsPage = location.pathname.startsWith('/order-requests');
   const orderRequests = useOrderRequestsEnabled();
-  const botConversations = useBotAiChatEnabled();
-  const conversations = useInstagramConnected();
+  const telephony = useTelephonyEnabled();
   const navItems = getNavItems(user?.role, perms, allowedActions, {
     internalRules,
     attendance,
     orderRequests,
-    botConversations,
-    conversations,
+    telephony,
     vehicles: true,
     logisticsMap: true,
     logisticsPages: true,

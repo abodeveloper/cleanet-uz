@@ -1065,6 +1065,49 @@ export const ru: TranslationSchema = {
   },
   orderRequests: {
     inbox: {
+      channelLabel: "Канал",
+      channel: {
+        all: "Все",
+        telegram: "Telegram",
+        instagram: "Instagram",
+        phone: "Звонки",
+      },
+      hint: {
+        waiting: "Клиент написал или оставил заявку, ему ещё никто не ответил. Дольше всех ждущие сверху.",
+        mine: "Обращения, которые вы взяли.",
+        due: "Наступило согласованное время перезвона.",
+        ai: "Диалог ведёт AI — подключитесь, если нужно.",
+        open: "Все открытые обращения.",
+        closed: "Обращения с записанным итогом.",
+      },
+      guest: "Гость в Telegram",
+      summary: {
+        telegram: "Заявка из бота",
+        telegramWith: "Заявка из бота · {{services}}",
+        missed: "Пропущенный звонок · {{count}} раз",
+        outreach: "Запланированный звонок",
+        botChat: "Переписывался с AI в боте",
+        call: "Звонок оператора",
+      },
+      dueAt: "Звонок: {{time}}",
+      timeline: {
+        opened: {
+          telegram: "Пришла заявка из бота",
+          bot_chat: "Начал переписку с AI в боте",
+          missed_call: "Пропущенный звонок — открыто обращение",
+          call: "Оператор записал звонок",
+          outreach: "Звонок запланирован",
+          instagram: "Написал в Instagram",
+        },
+        missed: "Пропущенный звонок · {{count}} раз",
+        aiFailed: "AI не смог ответить — свяжитесь с клиентом",
+        attempt: {
+          no_answer: "{{name}} позвонил — не ответили",
+          callback: "{{name}} поговорил — перезвонить позже",
+        },
+      },
+      telegramNoPhone: "Клиенту в Telegram нельзя ответить из Cleanet, а номера пока нет. AI в боте попросит номер — когда клиент поделится им или оставит заявку, он появится здесь.",
+      telegramNoReply: "Клиенту в Telegram нельзя ответить из Cleanet — позвоните. Заметка ниже видна только коллегам.",
       title: "Переписка",
       quickReplies: "Быстрые ответы",
       viewsLabel: "Представления",
@@ -1074,11 +1117,9 @@ export const ru: TranslationSchema = {
       },
       view: {
         waiting: "Ждут ответа",
-        unassigned: "Без ответственного",
         mine: "Мои",
-        handoff: "Нужен оператор",
+        due: "Пора звонить",
         ai: "Отвечает AI",
-        later: "Позже",
         open: "Все открытые",
         closed: "Закрытые",
       },
@@ -1095,6 +1136,7 @@ export const ru: TranslationSchema = {
         later: "Нет отложенных диалогов",
         open: "Нет открытых диалогов",
         closed: "Нет закрытых диалогов",
+        due: "Сейчас некому перезванивать",
       },
       pick: "Выберите диалог слева",
       wait: {
@@ -1263,6 +1305,7 @@ export const ru: TranslationSchema = {
     outsideArea: 'Вне зоны обслуживания · {{km}} км от цеха',
     openMap: 'Открыть на карте',
     sources: {
+      bot_chat: "Переписка с AI в боте",
       instagram: 'Instagram',
       all: 'Все',
       telegram: 'Из бота',

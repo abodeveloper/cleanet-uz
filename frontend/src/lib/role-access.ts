@@ -58,8 +58,6 @@ import {
   Lightbulb,
   Map as MapIcon,
   Undo2,
-  MessageCircleMore,
-  MessagesSquare,
   Megaphone,
 } from 'lucide-react';
 import type { UserRole } from '@/stores/auth-store';
@@ -97,8 +95,6 @@ export type NavBadgeKey =
   | 'callsQuality'
   /** Botdan kelgan, hali ko'rilmagan buyurtma so'rovlari. */
   | 'orderRequests'
-  /** «Yozishmalar»: javob kutayotgan Instagram suhbatlari. */
-  | 'conversations'
   /**
    * Ishga tayyorlik — sozlanmaguncha ishni to'xtatadigan bandlar soni
    * («Sozlamalar» bandida, faqat rahbarga).
@@ -489,15 +485,17 @@ function payrollNavGroup(): NavGroup {
 }
 
 /**
- * Qo'ng'iroqlar: jurnal, sifat bahosi, telefoniya. «Reja» (sotuv
- * qo'ng'iroqlari) 2026-11-19 dan «Murojaatlar» da — bitta operator navbati.
+ * Qo'ng'iroqlar (2026-11-19 qayta qurilgan): yangi mijoz bilan ish —
+ * «Murojaatlar» da; bu yerda faqat bajarilgan buyurtma bo'yicha SIFAT
+ * qo'ng'irog'i (boshqa navbat, aralashmaydi) va «Telefoniya» — faqat
+ * ulanganda. Qo'ng'iroqlar jurnali mijoz kartasida («Qo'ng'iroqlar» tabi);
+ * `/follow-ups/logs` sahifasi qoladi, menyuda emas.
  */
-function callsNavGroup(): NavGroup {
+function callsNavGroup(flags?: NavFlags): NavGroup {
   return {
     labelKey: 'nav.calls',
     icon: PhoneCall,
     children: [
-      { to: '/follow-ups/logs', labelKey: 'nav.callsLogs', icon: Phone },
       {
         to: '/follow-ups/quality',
         labelKey: 'nav.callsQuality',
@@ -509,11 +507,15 @@ function callsNavGroup(): NavGroup {
         labelKey: 'nav.callsQualityResults',
         icon: History,
       },
-      {
-        to: '/follow-ups/telephony',
-        labelKey: 'nav.callsTelephony',
-        icon: PhoneCall,
-      },
+      ...(flags?.telephony === true
+        ? [
+            {
+              to: '/follow-ups/telephony',
+              labelKey: 'nav.callsTelephony',
+              icon: PhoneCall,
+            },
+          ]
+        : []),
     ],
   };
 }
@@ -762,15 +764,10 @@ export interface NavFlags {
    */
   orderRequests?: boolean;
   /**
-   * Mijoz botida AI yoqilgan («AI suhbatlar» bandi). Berilmasa — O'CHIQ
-   * (mobil uzatmaydi — ekrani yo'q).
+   * IP telefoniya ulangan — «Telefoniya» bandi faqat shunda (Kommo naqshi:
+   * telefon belgisi faqat integratsiya ulanganda). Berilmasa — O'CHIQ.
    */
-  botConversations?: boolean;
-  /**
-   * Korxonaga Instagram ulangan («Yozishmalar» bandi). Berilmasa — O'CHIQ
-   * (mobil uzatmaydi — ekrani yo'q).
-   */
-  conversations?: boolean;
+  telephony?: boolean;
   /**
    * «Mashinalar» (GPS tracker) bandi. Berilmasa — O'CHIQ: bayroqni
    * uzatmaydigan eski mijozda ochilmaydigan band chiqmasin (web va mobil
@@ -864,28 +861,6 @@ function withOrderRequests(
             labelKey: 'nav.orderRequests',
             icon: ShoppingBasket,
             badgeKey: 'orderRequests' as const,
-          },
-        ]
-      : []),
-    // «Yozishmalar» — Instagram Direct suhbatlari (javob yozish navbati).
-    ...(flags?.conversations === true
-      ? [
-          {
-            to: '/conversations',
-            labelKey: 'nav.conversations',
-            icon: MessageCircleMore,
-            badgeKey: 'conversations' as const,
-          },
-        ]
-      : []),
-    // «AI suhbatlar» — mijoz botidagi AI bilan suhbatlar, so'rovlar yonida:
-    // operator ham ko'rib, mijozga qo'ng'iroq qiladi.
-    ...(flags?.botConversations === true
-      ? [
-          {
-            to: '/bot-conversations',
-            labelKey: 'nav.botConversations',
-            icon: MessagesSquare,
           },
         ]
       : []),
@@ -1074,7 +1049,7 @@ export function getNavItems(
       },
       { to: '/orders/new', labelKey: 'nav.newOrder', icon: Phone },
       ...withOrderRequests(role, flags),
-      callsNavGroup(),
+      callsNavGroup(flags),
       ...workshopNavGroup(role, flags, perms, allowedActions),
       ...logisticsNavGroup(role, flags),
       { to: '/customers', labelKey: 'nav.customers', icon: Users },
@@ -1104,7 +1079,7 @@ export function getNavItems(
         ? [{ to: '/orders/new', labelKey: 'nav.newOrder', icon: Phone } as NavItem]
         : []),
       ...withOrderRequests(role, flags),
-      callsNavGroup(),
+      callsNavGroup(flags),
       ...workshopNavGroup(role, flags, perms, allowedActions),
       ...logisticsNavGroup(role, flags),
       reportsNavGroup(false),
@@ -1149,7 +1124,7 @@ export function getNavItems(
     },
     { to: '/orders/new', labelKey: 'nav.newOrder', icon: Phone },
     ...withOrderRequests(role, flags),
-    callsNavGroup(),
+    callsNavGroup(flags),
     ...workshopNavGroup('company_admin', flags, perms, allowedActions),
     ...logisticsNavGroup('company_admin', flags),
   ];
@@ -1322,8 +1297,6 @@ export function canAccessRoute(
   }
   if (pathname.startsWith('/follow-ups')) return canAccessFollowUps(role);
   if (pathname.startsWith('/order-requests')) return canAccessOrderRequests(role);
-  if (pathname.startsWith('/bot-conversations')) return canAccessOrderRequests(role);
-  if (pathname.startsWith('/conversations')) return canAccessOrderRequests(role);
   if (pathname.startsWith('/services')) return canManageServices(role);
   // Xodim KARTASI (`/users/:id`) — kassir (hisob + natija) va menejer
   // (natija) ham ochadi, tablar rolga qarab. Ro'yxat va yangi xodim — rahbar.

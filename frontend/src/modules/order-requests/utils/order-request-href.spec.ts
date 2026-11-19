@@ -43,7 +43,7 @@ describe('Bot so‘rovidan buyurtma ochish', () => {
 
   it('«Botdan so‘rovlar» izoh yig‘maydi', () => {
     const src = readFileSync(
-      resolve(__dirname, '../../../pages/OrderRequestsPage.tsx'),
+      resolve(__dirname, '../../../components/order-requests/request-parts.tsx'),
       'utf8',
     );
     expect(src).not.toMatch(/function orderNotes/);

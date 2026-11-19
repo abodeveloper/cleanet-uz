@@ -71,8 +71,6 @@ import { LossesPage } from '@/pages/LossesPage';
 import { InsightsPage } from '@/pages/InsightsPage';
 import { AssistantPage } from '@/pages/AssistantPage';
 import { OrderRequestsPage } from '@/pages/OrderRequestsPage';
-import { BotConversationsPage } from '@/pages/BotConversationsPage';
-import { ConversationsPage } from '@/pages/ConversationsPage';
 import { AttendancePage } from '@/pages/AttendancePage';
 import { KioskPage } from '@/pages/KioskPage';
 import { LegalPage } from '@/pages/legal/LegalPage';
@@ -292,20 +290,15 @@ function AppRoutes() {
             <GuardedPage path="/order-requests" element={<OrderRequestsPage />} />
           }
         />
+        {/* «Yozishmalar» va «AI suhbatlar» «Murojaatlar» ga birlashtirilgan
+            (2026-11-19) — eski havolalar o'sha joyga. */}
         <Route
           path="conversations"
-          element={
-            <GuardedPage path="/conversations" element={<ConversationsPage />} />
-          }
+          element={<Navigate to="/order-requests?view=open&channel=instagram" replace />}
         />
         <Route
           path="bot-conversations"
-          element={
-            <GuardedPage
-              path="/bot-conversations"
-              element={<BotConversationsPage />}
-            />
-          }
+          element={<Navigate to="/order-requests?view=open&channel=telegram" replace />}
         />
         <Route
           path="follow-ups/scheduled"

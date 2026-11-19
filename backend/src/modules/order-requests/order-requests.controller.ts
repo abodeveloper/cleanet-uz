@@ -21,7 +21,7 @@ import {
   OrderRequestPhoneDto,
   OrderRequestsQueryDto,
   OrderRequestMatchDto,
-  OrderRequestTemperatureDto,
+  OrderRequestInboxQueryDto,
 } from './dto/order-request.dto';
 import { OrderRequestsService } from './order-requests.service';
 import { ManagerGate } from '../../common/decorators/requires-action.decorator';
@@ -37,6 +37,33 @@ const HANDLERS = [UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN];
 @UseGuards(RolesGuard, ActionPermissionGuard)
 export class OrderRequestsController {
   constructor(private readonly service: OrderRequestsService) {}
+
+  @Get('inbox')
+  @Roles(...HANDLERS)
+  @ApiOperation({ summary: '«Murojaatlar» — hamma kanal, ko‘rinish va kanal bo‘yicha' })
+  inbox(@Query() query: OrderRequestInboxQueryDto, @CurrentUser() user: AuthUser) {
+    return this.service.inbox({
+      view: query.view ?? 'waiting',
+      channel: query.channel,
+      q: query.q,
+      page: query.page,
+      userId: user.userId,
+    });
+  }
+
+  @Get('inbox/counts')
+  @Roles(...HANDLERS)
+  @ApiOperation({ summary: 'Ko‘rinish va kanal sonlari (menyu belgisi)' })
+  inboxCounts(@CurrentUser() user: AuthUser) {
+    return this.service.inboxCountsForTenant(user.userId);
+  }
+
+  @Get(':id/bot-chat')
+  @Roles(...HANDLERS)
+  @ApiOperation({ summary: 'Telegram botdagi AI suhbati (faqat o‘qish)' })
+  botChat(@Param('id', ParseUUIDPipe) id: string) {
+    return this.service.botChat(id);
+  }
 
   @Get()
   @Roles(...HANDLERS)
@@ -153,17 +180,6 @@ export class OrderRequestsController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.service.releaseLead(id, user, user.role !== UserRole.OPERATOR);
-  }
-
-  @Patch(':id/temperature')
-  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
-  @Roles(...HANDLERS)
-  @ApiOperation({ summary: 'Lead toifasi (issiq / iliq / sovuq) — qo‘lda' })
-  temperature(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: OrderRequestTemperatureDto,
-  ) {
-    return this.service.setTemperature(id, dto.temperature ?? null);
   }
 
   @Post(':id/match')

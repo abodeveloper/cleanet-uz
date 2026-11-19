@@ -1,16 +1,16 @@
 import { api } from '@/api';
 import type {
-  ConversationCounts,
-  ConversationList,
-  ConversationView,
+  BotChatMessage,
+  InboxChannel,
+  InboxCounts,
+  InboxList,
+  InboxView,
   OrderRequestNote,
   QuickReply,
   OrderRequest,
   OrderRequestCounts,
   OrderRequestOutcomeInput,
   InstagramThread,
-  LeadStage,
-  LeadTemperature,
 } from '../types/order-request.types';
 
 export const orderRequestsApi = {
@@ -31,22 +31,10 @@ export const orderRequestsApi = {
       })
       .then((r) => r.data),
 
-  /** Lead bosqichlari soni — tablar. */
-  stageCounts: (source: string) =>
-    api
-      .get<Record<LeadStage, number>>('/order-requests/stage-counts', {
-        params: source ? { source } : {},
-      })
-      .then((r) => r.data),
-
   claim: (id: string) =>
     api.post<OrderRequest>(`/order-requests/${id}/claim`).then((r) => r.data),
   release: (id: string) =>
     api.post<OrderRequest>(`/order-requests/${id}/release`).then((r) => r.data),
-  setTemperature: (id: string, temperature: LeadTemperature | null) =>
-    api
-      .patch<OrderRequest>(`/order-requests/${id}/temperature`, { temperature })
-      .then((r) => r.data),
   confirmMatch: (id: string, confirm: boolean) =>
     api
       .post<OrderRequest>(`/order-requests/${id}/match`, { confirm })
@@ -89,14 +77,21 @@ export const orderRequestsApi = {
       .post<InstagramThread>(`/order-requests/${id}/instagram/ai`, { active })
       .then((r) => r.data),
 
-  conversations: (params: { view: ConversationView; q?: string; page?: number }) =>
-    api
-      .get<ConversationList>('/instagram/conversations', { params })
-      .then((r) => r.data),
+  /** «Murojaatlar» ish joyi — hamma kanal bitta ro'yxatda. */
+  inbox: (params: {
+    view: InboxView;
+    channel?: InboxChannel;
+    q?: string;
+    page?: number;
+  }) =>
+    api.get<InboxList>('/order-requests/inbox', { params }).then((r) => r.data),
 
-  conversationCounts: () =>
+  inboxCounts: () =>
+    api.get<InboxCounts>('/order-requests/inbox/counts').then((r) => r.data),
+
+  botChat: (id: string) =>
     api
-      .get<ConversationCounts>('/instagram/conversations/counts')
+      .get<BotChatMessage[]>(`/order-requests/${id}/bot-chat`)
       .then((r) => r.data),
 
   notes: (id: string) =>

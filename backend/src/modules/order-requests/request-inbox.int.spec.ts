@@ -1,0 +1,368 @@
+import { join } from 'path';
+import { DataSource } from 'typeorm';
+import { UserRole } from '../../common/enums';
+import { Company } from '../../entities/company.entity';
+import { Customer } from '../../entities/customer.entity';
+import { CustomerOrderRequest } from '../../entities/customer-order-request.entity';
+import { InstagramMessage } from '../../entities/instagram-message.entity';
+import { NotificationReminder } from '../../entities/notification-reminder.entity';
+import { Order } from '../../entities/order.entity';
+import { OrderRequestNote } from '../../entities/order-request-note.entity';
+import { User } from '../../entities/user.entity';
+import { aiPausedNow, aiShouldAnswer } from '../meta/instagram-ai-rules';
+import { InstagramConversationsService } from '../meta/instagram-conversations.service';
+import { CustomerBotRequestService } from '../telegram-bot/customer-bot-request.service';
+import { OrderRequestsService } from './order-requests.service';
+import { instagramAiActiveSql } from './request-inbox';
+
+/**
+ * «Murojaatlar» bitta ish joyi: hamma kanal BITTA ro'yxatda, ko'rinishlar
+ * to'g'ri ajraladi, ENG UZOQ KUTGAN tepada, javob berilgani (AI ham)
+ * «kutmoqda» emas, kanal filtri, AI holatining SQL aksi kod bilan bir xil,
+ * ichki izoh va tez javoblar.
+ */
+const DB = {
+  host: process.env.DB_HOST ?? '127.0.0.1',
+  port: Number(process.env.DB_PORT ?? 5433),
+  username: process.env.DB_USERNAME ?? 'postgres',
+  password: process.env.DB_PASSWORD ?? 'postgres',
+  database: `${process.env.TEST_DB_NAME ?? 'cleanet_erp_test'}_request_inbox`,
+};
+const COMPANY = '55555555-5555-5555-5555-555555555555';
+const IG = '178414000000009';
+
+let ds: DataSource;
+let service: OrderRequestsService;
+let extras: InstagramConversationsService;
+let op: User;
+let mid = 0;
+
+async function ensureTestDatabase(): Promise<void> {
+  const admin = new DataSource({ type: 'postgres', ...DB, database: 'postgres' });
+  await admin.initialize();
+  const exists = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [
+    DB.database,
+  ]);
+  if (exists.length === 0) await admin.query(`CREATE DATABASE "${DB.database}"`);
+  await admin.destroy();
+}
+
+const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000);
+const repo = () => ds.getRepository(CustomerOrderRequest);
+
+async function make(patch: Partial<CustomerOrderRequest>) {
+  return repo().save(
+    repo().create({
+      companyId: COMPANY,
+      source: 'telegram',
+      status: 'pending',
+      services: [],
+      preferredWhen: 'agree',
+      newCustomer: false,
+      ...patch,
+    }),
+  );
+}
+
+async function instagram(
+  igsid: string,
+  msgs: { dir: 'in' | 'out'; ago: number; ai?: boolean; byOp?: boolean }[],
+  patch: Partial<CustomerOrderRequest> = {},
+) {
+  const r = await make({
+    source: 'instagram',
+    instagramAccountId: IG,
+    instagramSenderId: igsid,
+    instagramUsername: igsid,
+    ...patch,
+  });
+  for (const m of msgs) {
+    await ds.getRepository(InstagramMessage).save(
+      ds.getRepository(InstagramMessage).create({
+        companyId: COMPANY,
+        mid: `m${++mid}`,
+        igAccountId: IG,
+        igsid,
+        direction: m.dir,
+        text: `${m.dir} ${m.ago}`,
+        attachments: [],
+        sentAt: minutesAgo(m.ago),
+        requestId: r.id,
+        byAi: !!m.ai,
+        sentById: m.byOp ? op.id : null,
+      }),
+    );
+  }
+  return r;
+}
+
+async function botAi(chatId: string, outcome: 'answered' | 'failed', ago: number) {
+  await ds.query(
+    `INSERT INTO customer_bot_ai_messages (company_id, chat_id, question, answer, outcome, created_at)
+     VALUES ($1, $2, 'Narxi qancha?', 'Javob', $3, now() - ($4 || ' minutes')::interval)`,
+    [COMPANY, chatId, outcome, String(ago)],
+  );
+}
+
+const ids = (res: { items: { id: string }[] }) => res.items.map((i) => i.id);
+
+beforeAll(async () => {
+  await ensureTestDatabase();
+  ds = new DataSource({
+    type: 'postgres',
+    ...DB,
+    entities: [join(__dirname, '../../entities/*.entity.{ts,js}')],
+    synchronize: true,
+    dropSchema: true,
+  });
+  await ds.initialize();
+  await ds.getRepository(Company).save(
+    ds.getRepository(Company).create({
+      id: COMPANY,
+      name: 'Sinov',
+      instagramAiEnabled: true,
+      timingRules: { lead_response_minutes: 15 },
+    }),
+  );
+  op = await ds.getRepository(User).save(
+    ds.getRepository(User).create({
+      companyId: COMPANY,
+      fullName: 'Operator Ali',
+      phone: '+998933330011',
+      passwordHash: 'x',
+      role: UserRole.OPERATOR,
+    }),
+  );
+  const tenant = { requireCompanyId: () => COMPANY } as never;
+  service = new OrderRequestsService(
+    repo(),
+    ds.getRepository(Company),
+    ds.getRepository(Order),
+    ds.getRepository(Customer),
+    ds.getRepository(User),
+    ds.getRepository(NotificationReminder),
+    tenant,
+    { deliver: jest.fn() } as never,
+    {} as never,
+  );
+  extras = new InstagramConversationsService(
+    repo(),
+    ds.getRepository(OrderRequestNote),
+    ds.getRepository(Company),
+    tenant,
+  );
+});
+
+afterAll(async () => {
+  await ds?.destroy();
+});
+
+beforeEach(async () => {
+  await ds.query('DELETE FROM instagram_messages');
+  await ds.query('DELETE FROM customer_bot_ai_messages');
+  await ds.query('DELETE FROM order_request_notes');
+  await ds.query('DELETE FROM customer_order_requests');
+});
+
+const list = (view: Parameters<OrderRequestsService['inbox']>[0]['view'], more = {}) =>
+  service.inbox({ view, userId: op.id, ...more });
+
+describe('bitta ro‘yxat — hamma kanal', () => {
+  it('«Javob kutmoqda»: har kanal o‘z qoidasi bilan, eng uzoq kutgan tepada', async () => {
+    // Instagram: AI javob bergandan keyin mijoz yana yozdi (30 daq oldin).
+    const ig = await instagram('a', [
+      { dir: 'in', ago: 40 },
+      { dir: 'out', ago: 35, ai: true },
+      { dir: 'in', ago: 30 },
+      { dir: 'in', ago: 5 },
+    ]);
+    // Instagram: AI javob berdi — kutmayapti.
+    await instagram('b', [{ dir: 'in', ago: 50 }, { dir: 'out', ago: 49, ai: true }]);
+    // Bot so'rovi — hali hech kim gaplashmagan (20 daq).
+    const bot = await make({ customerPhone: '+998901112233' });
+    await ds.query(
+      `UPDATE customer_order_requests SET created_at = now() - interval '20 minutes' WHERE id = $1`,
+      [bot.id],
+    );
+    // Javobsiz qo'ng'iroq (45 daq) — eng uzoq kutgan.
+    const missed = await make({
+      source: 'missed_call',
+      customerPhone: '+998901112244',
+      lastMissedCallAt: minutesAgo(45),
+    });
+    // Bot so'rovi — operator gaplashgan: kutmaydi.
+    await make({ customerPhone: '+998901112255', firstContactAt: new Date() });
+    // Bot AI suhbati: AI javob bera olmadi (10 daq) — kutmoqda; javob bergani — yo'q.
+    const failedChat = await make({ source: 'bot_chat', chatId: '701' });
+    await botAi('701', 'failed', 10);
+    await make({ source: 'bot_chat', chatId: '702' });
+    await botAi('702', 'answered', 3);
+
+    const res = await list('waiting');
+    expect(ids(res)).toEqual([missed.id, ig.id, bot.id, failedChat.id]);
+    const since = new Date(res.items[1].inbox.waitingSince!).getTime();
+    expect(Math.round((Date.now() - since) / 60_000)).toBe(30);
+    expect(res.slaMinutes).toBe(15);
+    expect(res.counts.views.waiting).toBe(4);
+    expect(res.counts.views.open).toBe(7);
+    expect(res.counts.channels).toEqual({ telegram: 4, instagram: 2, phone: 1 });
+    // Oxirgi xabar — kanaldan.
+    expect(res.items[1].inbox.lastMessage?.text).toBe('in 5');
+    expect(res.items[3].inbox.lastMessage?.text).toBe('Narxi qancha?');
+  });
+
+  it('kanal filtri, «Menda», «Vaqti keldi», «AI gaplashyapti», yopilgan', async () => {
+    const mine = await make({ customerPhone: '+998901110001', ownerId: undefined });
+    await repo().update({ id: mine.id }, { ownerId: op.id });
+    const due = await make({
+      source: 'call',
+      customerPhone: '+998901110002',
+      callbackAt: minutesAgo(5),
+      firstContactAt: minutesAgo(60),
+    });
+    await make({ customerPhone: '+998901110003', callbackAt: new Date(Date.now() + 3_600_000) });
+    const chat = await make({ source: 'bot_chat', chatId: '801' });
+    const igAi = await instagram('c', [{ dir: 'in', ago: 3 }]);
+    const closed = await make({ status: 'declined' });
+
+    expect(ids(await list('mine'))).toEqual([mine.id]);
+    expect(ids(await list('due'))).toEqual([due.id]);
+    expect(ids(await list('ai')).sort()).toEqual([chat.id, igAi.id].sort());
+    expect(ids(await list('closed'))).toEqual([closed.id]);
+    expect(ids(await list('open', { channel: 'phone' }))).toEqual([due.id]);
+    expect(ids(await list('open', { channel: 'instagram' }))).toEqual([igAi.id]);
+  });
+
+  it('qidiruv — username va raqam bo‘yicha', async () => {
+    await instagram('dilnoza_a', [{ dir: 'in', ago: 3 }]);
+    await make({ customerPhone: '+998935221776', customerName: 'Jasur' });
+    expect((await list('open', { q: 'dilnoza' })).items.map((i) => i.instagram?.username)).toEqual([
+      'dilnoza_a',
+    ]);
+    expect((await list('open', { q: '5221776' })).items).toHaveLength(1);
+  });
+});
+
+describe('Instagram AI holati — SQL = kod', () => {
+  it('har xil holatlar', async () => {
+    const resumed = minutesAgo(20);
+    const cases = await Promise.all([
+      instagram('p1', [{ dir: 'in', ago: 5 }]),
+      instagram('p2', [{ dir: 'in', ago: 9 }, { dir: 'out', ago: 8, byOp: true }]),
+      instagram('p3', [{ dir: 'out', ago: 30, byOp: true }, { dir: 'in', ago: 5 }], {
+        aiResumedAt: resumed,
+      }),
+      instagram('p4', [{ dir: 'in', ago: 5 }], { aiPausedAt: minutesAgo(2) }),
+      instagram('p5', [{ dir: 'in', ago: 5 }], {
+        aiPausedAt: minutesAgo(30),
+        aiResumedAt: resumed,
+      }),
+      instagram('p6', [{ dir: 'in', ago: 5 }], { status: 'converted' }),
+    ]);
+    const rows: { id: string; active: boolean }[] = await ds.query(
+      `SELECT r.id, ${instagramAiActiveSql('r', 'co')} AS active
+         FROM customer_order_requests r JOIN companies co ON co.id = r.company_id`,
+    );
+    for (const r of cases) {
+      const humanReplied =
+        (
+          await ds.query(
+            `SELECT 1 FROM instagram_messages WHERE request_id = $1 AND direction = 'out'
+                AND NOT by_ai AND ($2::timestamptz IS NULL OR sent_at > $2)`,
+            [r.id, r.aiResumedAt ?? null],
+          )
+        ).length > 0;
+      const expected = aiShouldAnswer({
+        enabled: true,
+        requestOpen: r.status === 'pending',
+        humanReplied,
+        paused: aiPausedNow(r.aiPausedAt ?? null, r.aiResumedAt ?? null),
+      });
+      expect(rows.find((x) => x.id === r.id)?.active).toBe(expected);
+    }
+    expect(rows.filter((x) => x.active)).toHaveLength(3);
+  });
+});
+
+describe('ichki izoh va tez javoblar', () => {
+  it('izoh muallif bilan yoziladi, xabarlar jadvaliga tushmaydi', async () => {
+    const r = await instagram('n1', [{ dir: 'in', ago: 3 }]);
+    const notes = await extras.addNote(r.id, '  10% berishimiz mumkin ', op.id);
+    expect(notes[0]).toMatchObject({
+      text: '10% berishimiz mumkin',
+      author: { fullName: 'Operator Ali' },
+    });
+    expect(await ds.getRepository(InstagramMessage).count({ where: { requestId: r.id } })).toBe(1);
+    await expect(extras.addNote(r.id, '   ', op.id)).rejects.toThrow();
+  });
+
+  it('tez javoblar tozalanib saqlanadi', async () => {
+    const saved = await extras.saveQuickReplies([
+      { title: 'Narx', text: '1 m² — 15 000 so‘m' },
+      { title: '', text: 'bo‘sh nom' },
+      { title: 'Manzil', text: '' },
+    ]);
+    expect(saved.map((q) => q.title)).toEqual(['Narx']);
+    expect(await extras.quickReplies()).toEqual(saved);
+  });
+});
+
+describe('Telegram AI suhbati — murojaat', () => {
+  const bot = () =>
+    new CustomerBotRequestService(
+      ds,
+      repo(),
+      { deliver: jest.fn() } as never,
+      { byRole: jest.fn().mockResolvedValue([]), byRoles: jest.fn().mockResolvedValue([]) } as never,
+    );
+
+  it('yozgan odam — bitta murojaat, takror yozsa yangisi ochilmaydi', async () => {
+    await bot().ensureChatRequest({ companyId: COMPANY, chatId: '901', customer: null });
+    await bot().ensureChatRequest({ companyId: COMPANY, chatId: '901', customer: null });
+    const rows = await repo().find({ where: { companyId: COMPANY, chatId: '901' } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].source).toBe('bot_chat');
+    expect(ids(await list('ai'))).toEqual([rows[0].id]);
+  });
+
+  it('keyin so‘rov yuborsa — o‘sha murojaat to‘ldiriladi', async () => {
+    await bot().ensureChatRequest({ companyId: COMPANY, chatId: '902', customer: null });
+    const before = await repo().findOneOrFail({ where: { companyId: COMPANY, chatId: '902' } });
+    const res = await bot().submit({
+      companyId: COMPANY,
+      chatId: '902',
+      customerId: null,
+      phone: '+998901234500',
+      fullName: 'Sardor',
+      telegramUsername: null,
+      fulfillmentMode: null,
+      services: [{ id: 's1', name: 'Gilam' }],
+      location: null,
+      addressText: null,
+      when: 'tomorrow',
+      comment: null,
+    });
+    expect(res.ok).toBe(true);
+    const rows = await repo().find({ where: { companyId: COMPANY, chatId: '902' } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].id).toBe(before.id);
+    expect(rows[0].source).toBe('telegram');
+    expect(rows[0].services).toEqual([{ id: 's1', name: 'Gilam' }]);
+    expect(rows[0].customerPhone).toBe('+998901234500');
+  });
+
+  it('mijozda ochiq murojaat bo‘lsa — AI suhbati yangisini ochmaydi', async () => {
+    const person = await ds.getRepository(Customer).save(
+      ds.getRepository(Customer).create({
+        companyId: COMPANY,
+        fullName: 'Eski',
+        phoneNumber: '+998901234599',
+      }),
+    );
+    const open = await make({ source: 'missed_call', customerId: person.id });
+    await bot().ensureChatRequest({ companyId: COMPANY, chatId: '903', customer: person });
+    const rows = await repo().find({ where: { companyId: COMPANY, customerId: person.id } });
+    expect(rows.map((r) => r.id)).toEqual([open.id]);
+    expect(rows[0].chatId).toBe('903');
+  });
+});

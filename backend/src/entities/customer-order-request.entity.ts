@@ -45,6 +45,12 @@ export const ORDER_REQUEST_SOURCES = [
   'outreach',
   /** Instagram Direct xabari (`instagram_messages`) — telefon bo'lmasligi mumkin. */
   'instagram',
+  /**
+   * Telegram botda AI bilan suhbat — so'rov qoldirmagan bo'lsa ham murojaat
+   * (2026-11-19 kelishilgan, Kommo naqshi: yozgan har odam ko'rinsin).
+   * Mijoz keyin so'rov yuborsa shu qator `telegram` ga aylanadi.
+   */
+  'bot_chat',
 ] as const;
 export type OrderRequestSource = (typeof ORDER_REQUEST_SOURCES)[number];
 /** Mijozning O'ZI yuborgan so'rovlar — botda/Kabinetda faqat shular ko'rinadi. */
@@ -306,10 +312,6 @@ export class CustomerOrderRequest extends BaseTenantEntity {
 
   @Column({ name: 'owner_at', type: 'timestamptz', nullable: true })
   ownerAt: Date | null;
-
-  /** Operator qo'ygan toifa (`hot|warm|cold`); bo'sh — avtomatik (`leadTemperature`). */
-  @Column({ type: 'varchar', length: 8, nullable: true })
-  temperature: string | null;
 
   /**
    * Raqam bazadagi BOSHQA (mavjud) mijozga mos keldi — operator «Shu odammi?»

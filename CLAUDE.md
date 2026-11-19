@@ -107,15 +107,9 @@ brend bilan bir xil. Docker compose loyiha nomi ham `cleanet` (volume:
   bitta — bo'lim almashsa o'zgarish qoladi, «Saqlash» `UnsavedChangesBar`.
   Ilgari hammasi ~4 500 px bitta ustunda, token kartasi ikki nusxada edi.
   Yangi kartani o'z bo'limiga qo'y.
-- **«AI suhbatlar» — alohida sahifa** (`/bot-conversations`,
-  `BotConversationsPage`, menyuda «Murojaatlar» ostida, `NavFlags.botConversations`
-  — branding `botAiChatEnabled`; rahbar, menejer, operator). Mijoz (chat)
-  bo'yicha: chapda ro'yxat (oxirgi xabar, AI javob bermagani soni, «AI javob
-  bermagan» filtri, qidiruv), o'ngda suhbat Telegram'dagidek; javob
-  bo'lmaganda mijozga AMALDA ketgan shablon matni va sabab, texnik tafsilot
-  faqat rahbarga. API `GET /customer-bot-ai/conversations`, `…/:chatId`.
-  Sozlamalar ichidagi jurnal rad etilgan («bunday chiqarish xato» — kim
-  yozgani va suhbat ko'rinmasdi).
+- **«AI suhbatlar» alohida sahifa EMAS** (2026-11-19 dan): botdagi AI suhbati
+  — «Murojaatlar» dagi murojaatning tarixi (pastda «Murojaatlar — mijoz bilan
+  ishlashning BITTA joyi»). `/bot-conversations` → `/order-requests?channel=telegram`.
 
 - **Faqat ikonkali tugma — `HintTooltip`** (`components/common`): hoverda
   tugma nima qilishini aytadi («Ochish», «Yig'ish», «Nuqson rasmi»).
@@ -5032,16 +5026,11 @@ kalit bo'lib chiqqan edi — foydalanuvchi rad etgan. Migratsiya
 - yangi mijoz faqat Telegram «Raqamni ulashish» (`contact.user_id ===
   from.id`) bilan yaratiladi; bir mijozda bitta ochiq so'rov (advisory
   lock bilan — «Yuborish» ikki marta bosilsa ham);
-- **Karta va natija oynasi — «Qo'ng'iroqlar» sahifasi NAQSHIDA**
-  (`ScheduledFollowUpCard`, `OutcomeOptionGrid`, `FollowUpCompleteFields`
-  ranglari). O'zicha uslub ATAYLAB yo'q: bir qatorli ro'yxat va mustaqil
-  chizilgan karta sinab ko'rilgan, ikkalasi «asosiy dizaynga o'xshamaydi,
-  tartibsiz» deb rad etilgan. Karta: chap rangli chiziq (kutish),
-  ikonkali bosh qism (ism, raqam, belgilar), ichida «ikonka · yorliq ·
-  qiymat» panel (yuvish turi, xizmat, olib ketish/usta kelishi, manzil),
-  izoh, pastda «Natijani yozish» + «Qo'ng'iroq qilish». Natija oynasi —
-  4 katak (Kelishildi / Keyinroq / Voz kechdi / Javob bermadi), «Soxta»
-  pastda kichik havola (kamdan-kam va qaytmas oqibatli);
+- **Ro'yxat va natija oynasi:** kartalar ro'yxati 2026-11-19 dan bitta ish
+  joyiga almashgan (pastda «Murojaatlar — mijoz bilan ishlashning BITTA
+  joyi»). Natija oynasi (`CallDialog`) — 4 katak (Kelishildi / Keyinroq /
+  Voz kechdi / Javob bermadi, `OutcomeOptionGrid`), «Soxta» pastda kichik
+  havola (kamdan-kam va qaytmas oqibatli);
 - **«Qachon» — NIMANING vaqti bilan** (`orderRequests.whenLabel`): sexda
   «Olib ketish», joyida «Usta kelishi». Avval «Qachon: Operator bilan
   kelishadi» / botda «Qachon qulay?» edi va nima so'ralgani tushunarsiz
@@ -5153,52 +5142,59 @@ ism yonida belgi (oddiy «Mijoz» — belgisiz).
   vaqtidan tashqarida jim (`customerSchedule.openNow`), 2 kundan eskisi
   olinmaydi.
 
-**Lead JARAYONI — bosqich, mas'ul, toifa** (2026-11-19, rahbar bilan
-kelishilgan; qoidalar sof — `order-requests/lead-pipeline.ts`). Bosqich
-USTUNDA saqlanmaydi, maydonlardan hisoblanadi (`leadStage` = SQL
-`leadStageSql`, int-test tenglikni tekshiradi): Yangi → AI suhbatda (AI
-yozgan) → Qo'ng'iroqqa tayyor (telefon + xizmat; Instagram'dan boshqa
-manbada telefon yetarli) → Ishlanmoqda (`owner_id` yoki `first_contact_at`)
-→ Keyinroq (kelajakdagi `callback_at`) → Yakunlangan. «Murojaatlar»
-tablari shu bosqichlar (`?stage=`, odatiy — «Qo'ng'iroqqa tayyor»,
-`GET /order-requests/stage-counts`). Mas'ul — navbatdan «Olish»
-(`POST :id/claim`, birinchisi yutadi; rahbar/menejer qayta biriktiradi),
-qo'ng'iroq, natija va Instagram javobi ham mas'ulsiz leadni o'zi oladi
-(`claimIfFree`); «Bo'shatish» (`:id/release`); «Meniki» filtri. Toifa —
-Issiq / Iliq / Sovuq avtomatik (`leadTemperature`: xizmat+telefon+kun /
-xizmat, manzil yoki telefon / qolgani), operator kartada o'zgartiradi
-(`PATCH :id/temperature`, `null` — avtomatikka). Yakuniy natija faqat
-ODAMDAN; avtomatik — buyurtma ochilsa va 3 kun hech qanday harakat
-bo'lmasa (`autoCloseStale`, soatlik, `unreachable` + sabab; kelajakdagi
-qayta qo'ng'iroqli lead yopilmaydi; `UPDATE … RETURNING` natijasi
-`[qatorlar, soni]`). AI topgan raqam bazadagi BOSHQA mijozga mos kelsa
-`customer_match_check` — kartada «Shu odammi?» (`POST :id/match`; «yo'q» —
-bog'lanish va raqam olinadi). Migratsiya `1793480000000`. Guard:
-`order-requests/lead-pipeline.int.spec.ts`.
-
-**«Yozishmalar» — Instagram Direct inbox** (`/conversations`, `ConversationsPage`,
-2026-11-19, eskiz bilan kelishilgan; Intercom / HubSpot / Kommo / respond.io
-naqshi). «Murojaatlar» — qo'ng'iroq navbati, bu — yozishma navbati; murojaat
-BITTA, Instagram kartasida chat o'rnida «Yozishmani ochish» havolasi (ikkinchi
-chat nusxasi yo'q). To'rt ustun: ko'rinishlar (2xl dan; kichikda tanlov) ·
-suhbatlar · suhbat (`InstagramChatPanel fill`) · murojaat (xl dan; kichikda
-«Murojaat» tugmasi bilan suhbat ustida). Ko'rinishlar USTUNDA saqlanmaydi
-(`instagram-conversations-rules.ts`, `CONVERSATION_VIEWS`): Javob kutmoqda
-(oxirgi javobimizdan — AI ham javob — keyin mijoz yozgan; ENG UZOQ KUTGAN
-tepada, kutish javobdan keyingi BIRINCHI xabardan), Mas'ulsiz, Meniki,
-Operator kerak, AI javob beryapti (`instagramAiActiveSql` = `aiShouldAnswer`,
-int-test tenglikni tekshiradi), Keyinroq, Hammasi ochiq, Yopilgan (odamning
-oxirgisi, ochig'i bo'lmasa). Javob muddati — mavjud `lead_response_minutes`
-(oshgani qizil, yarmi sariq; 0 — rangsiz), alohida sozlama YO'Q. Menyu bandi
-`NavFlags.conversations` (branding `instagramConnected`), belgisi «Javob
-kutmoqda» soni (`GET /instagram/conversations/counts`). Ichki izoh —
-`order_request_notes` (mijozga ham, AI'ga ham BERILMAYDI — shuning uchun
-`instagram_messages` ga yozilmaydi), suhbat orasida sariq. Tez javoblar —
-`companies.quick_replies` (`sanitizeQuickReplies`, ≤ 50; rahbar va menejer
-sozlaydi), «/» yoki nomini bosish matnni maydonga qo'yadi. Har operatorga
-alohida «o'qilmagan» YO'Q (suhbat bo'yicha «javob kutmoqda»). Telegram bot
-suhbatlari hali kirmaydi (mijoz bilan oddiy yozishma bazada yo'q). Migratsiya
-`1793490000000`. Guard: `meta/instagram-conversations.int.spec.ts`.
+**Murojaatlar — mijoz bilan ishlashning BITTA joyi** (`/order-requests`,
+2026-11-19, rahbar bilan kelishilgan; Kommo «Chat inbox» + Bitrix24 «leadsiz
+oddiy CRM» naqshi). Avval bitta ish to'rt joyga bo'lingan edi — Murojaatlar
+(bosqich tablari + issiq/iliq/sovuq), Yozishmalar (o'sha murojaatlar boshqa
+ko'rinishda), AI suhbatlar, Qo'ng'iroqlar — rahbar «hamma narsa chalkashib
+ketgan, issiq/iliq tushunilmaydi» deb rad etgan. QAYTARMA: yangi kanal yoki
+ko'rinish shu sahifaga qo'shiladi, alohida menyu bandi bo'lib emas. Yangi
+sahifa qo'shishdan oldin butun menyu bloki va korxona holatlari jadvalini
+(hech narsa / bot / AI / Instagram / telefoniya) ko'rsat.
+- **Har qiziqqan odam — murojaat**, kanalidan qat'i nazar: bot so'rovi
+  (`telegram`), botda AI bilan suhbat (`bot_chat` — so'rov qoldirmagan bo'lsa
+  ham; `CustomerBotRequestService.ensureChatRequest`, AI javobidan keyin;
+  chatda yoki mijozda ochiq murojaat bo'lsa yangisi ochilmaydi; mijoz keyin
+  so'rov yuborsa O'SHA qator `telegram` ga aylanadi — `submit`), Instagram,
+  javobsiz qo'ng'iroq, operator qo'ng'irog'i va reja.
+- **Ko'rinishlar USTUNDA saqlanmaydi** (`order-requests/request-inbox.ts`,
+  `GET /order-requests/inbox?view=&channel=&q=`, sonlar `…/inbox/counts`):
+  Javob kutmoqda (`inboxWaitingSql` — kanal bo'yicha: Instagram — javobimizdan
+  keyingi birinchi xabar; `bot_chat` — AI oxirgi savolga javob bera olmagan;
+  bot so'rovi va javobsiz qo'ng'iroq — hali hech kim gaplashmagan; ENG UZOQ
+  KUTGAN tepada), Menda, Vaqti keldi (`callback_at` yetgan), AI gaplashyapti
+  (`inboxAiActiveSql`; Instagram qoidasi `aiShouldAnswer` bilan int-testda
+  teng), Hammasi ochiq, Yopilgan. Kanal — FILTR (`INBOX_CHANNELS`: Telegram,
+  Instagram, Qo'ng'iroq), chip faqat murojaati bor kanalda. Javob muddati —
+  `lead_response_minutes` (oshgani qizil, yarmi sariq; 0 — rangsiz). Menyu
+  belgisi — javob kutmoqda + vaqti keldi.
+- **O'rtada kanalga qarab:** Instagram — yozishma (`InstagramChatPanel fill`:
+  javob, ichki izoh, «/» tez javoblar, AI rejimi); boshqasi — tarix
+  (`RequestTimelinePanel`: ochilgan payt, botdagi AI suhbati — faqat o'qish,
+  `GET :id/bot-chat`; javobsiz qo'ng'iroqlar, urinishlar, ichki izohlar).
+  Telegram'dagi mijozga Cleanet'dan javob YO'Q (botdagi oddiy xabarlar
+  saqlanmaydi) — ekran buni aytadi, asosiy amal «Qo'ng'iroq qilish» (`tel:`,
+  IP telefoniyasiz ham). Ichki izoh — `order_request_notes` (mijozga ham,
+  AI'ga ham berilmaydi); tez javoblar — `companies.quick_replies`.
+- **O'ngda murojaat:** holat, mas'ul («Olish» / «Bo'shatish»), «Shu
+  odammi?», faktlar, «Natijani yozish» (`CallDialog`, `request-parts.tsx`).
+- **Holat** (`lead-pipeline.ts`, `leadStage` = SQL `leadStageSql`): Yangi →
+  AI gaplashyapti (`bot_chat` yoki Instagram AI yozgan) → Ishlanmoqda
+  (`owner_id` yoki `first_contact_at`) → Keyinroq → Yopilgan. Nom KANALGA
+  bog'lanmaydi («Qo'ng'iroqqa tayyor» olib tashlangan). Issiq/iliq/sovuq
+  toifasi OLIB TASHLANGAN (ustun ham, migratsiya `1793500000000`): hech qanday
+  amalni o'zgartirmasdi. Mas'ul — navbatdan «Olish» (birinchisi yutadi),
+  qo'ng'iroq/natija/Instagram javobi mas'ulsizni o'zi oladi. Yakuniy natija
+  faqat ODAMDAN; avtomatik — buyurtma ochilsa va 3 kun harakatsiz
+  (`autoCloseStale`, `unreachable`). AI topgan raqam boshqa mijozga mos kelsa
+  `customer_match_check` → «Shu odammi?».
+- **Qo'ng'iroqlar menyusi** — faqat «Sifat qo'ng'iroqlari», «Baholash
+  natijalari» va «Telefoniya» (FAQAT ulanganda, `NavFlags.telephony`; Kommo:
+  telefon belgisi faqat integratsiya bilan). Qo'ng'iroqlar jurnali mijoz
+  kartasida; `/follow-ups/logs` menyuda yo'q. `/conversations` →
+  `/order-requests?channel=instagram`.
+Guard: `order-requests/request-inbox.int.spec.ts` (ko'rinishlar, kanallar,
+bot AI suhbati → murojaat → so'rov), `order-requests/lead-pipeline.int.spec.ts`.
 
 **Reklama kuzatuvi — «mijoz qaysi reklamadan keldi?»** (2026-11-19, rahbar
 bilan kelishilgan; `modules/marketing`, sahifa «Hisobotlar → Reklama»

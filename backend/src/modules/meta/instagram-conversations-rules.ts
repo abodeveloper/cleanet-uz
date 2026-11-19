@@ -1,61 +1,7 @@
 /**
- * «Yozishmalar» — SOF qoidalar (2026-11-19, foydalanuvchi bilan kelishilgan;
- * Intercom / HubSpot / Kommo / respond.io inbox naqshi).
- *
- * Suhbat = ochiq Instagram murojaati (odam bo'yicha bitta). Ko'rinishlar
- * («Javob kutmoqda», «Mas'ulsiz»…) — murojaat maydonlari va oxirgi xabardan
- * hisoblanadi, ustunda saqlanmaydi. Tartib — ENG UZOQ KUTGAN tepada
- * (Intercom «Waiting since»): javob berilgani pastga tushadi.
+ * Tez javoblar va ichki izoh — SOF qoidalar («Murojaatlar» ish joyi).
+ * Ro'yxat ko'rinishlari — `order-requests/request-inbox.ts`.
  */
-
-export const CONVERSATION_VIEWS = [
-  'waiting',
-  'unassigned',
-  'mine',
-  'handoff',
-  'ai',
-  'later',
-  'open',
-  'closed',
-] as const;
-export type ConversationView = (typeof CONVERSATION_VIEWS)[number];
-
-export function isConversationView(v: unknown): v is ConversationView {
-  return (
-    typeof v === 'string' && (CONVERSATION_VIEWS as readonly string[]).includes(v)
-  );
-}
-
-/**
- * AI shu murojaatda HOZIR javob beradimi — `aiShouldAnswer` ning SQL aksi
- * (korxona yoqqan, ochiq, qaytarishdan keyin operator yozmagan va qo'lda
- * to'xtatilmagan). `r` — `customer_order_requests`, `co` — `companies`.
- */
-export function instagramAiActiveSql(r = 'r', co = 'co'): string {
-  return `(${co}.instagram_ai_enabled
-    AND ${r}.status = 'pending'
-    AND NOT (${r}.ai_paused_at IS NOT NULL
-             AND (${r}.ai_resumed_at IS NULL OR ${r}.ai_paused_at > ${r}.ai_resumed_at))
-    AND NOT EXISTS (SELECT 1 FROM instagram_messages hm
-                     WHERE hm.request_id = ${r}.id AND hm.direction = 'out'
-                       AND NOT hm.by_ai
-                       AND (${r}.ai_resumed_at IS NULL OR hm.sent_at > ${r}.ai_resumed_at)))`;
-}
-
-/**
- * Mijoz qachondan beri javob kutmoqda: oxirgi javobimizdan (AI ham
- * javob) keyingi BIRINCHI xabari. Javob berilgan bo'lsa — `null`.
- */
-export function waitingSince(
-  messages: { direction: 'in' | 'out'; sentAt: Date }[],
-): Date | null {
-  let since: Date | null = null;
-  for (const m of [...messages].sort((a, b) => a.sentAt.getTime() - b.sentAt.getTime())) {
-    if (m.direction === 'out') since = null;
-    else if (!since) since = m.sentAt;
-  }
-  return since;
-}
 
 export const QUICK_REPLIES_MAX = 50;
 export const QUICK_REPLY_TITLE_MAX = 40;

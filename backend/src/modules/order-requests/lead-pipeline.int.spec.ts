@@ -7,12 +7,11 @@ import { CustomerOrderRequest } from '../../entities/customer-order-request.enti
 import { NotificationReminder } from '../../entities/notification-reminder.entity';
 import { Order } from '../../entities/order.entity';
 import { User } from '../../entities/user.entity';
-import { leadStage, leadStageSql, leadTemperature, leadTemperatureSql } from './lead-pipeline';
+import { leadStage, leadStageSql } from './lead-pipeline';
 import { OrderRequestsService } from './order-requests.service';
 
 /**
- * Lead jarayoni: bosqich va toifaning SQL ifodasi kod bilan BIR XIL natija
- * beradi; «Olish» birinchisi yutadi; 3 kun harakatsiz lead yopiladi;
+ * Murojaat holati: SQL ifodasi kod bilan BIR XIL natija beradi; «Olish» birinchisi yutadi; 3 kun harakatsiz lead yopiladi;
  * AI topgan raqam bazadagi boshqa mijozga mos kelsa tasdiq so'raladi.
  */
 const DB = {
@@ -109,52 +108,39 @@ beforeEach(async () => {
   await ds.query('DELETE FROM customers');
 });
 
-describe('lead bosqichi va toifasi — SQL = kod', () => {
+describe('murojaat holati — SQL = kod', () => {
   it('har xil holatlarda bir xil natija', async () => {
     const future = new Date(Date.now() + 3_600_000);
-    const svc = [{ id: 's', name: 'Gilam' }];
     const fixtures = await Promise.all([
-      make({ source: 'instagram' }), // new, cold
-      make({ source: 'instagram', customerPhone: '+998901112233' }), // new (xizmatsiz IG), warm
-      make({ source: 'instagram', customerPhone: '+998901112233', services: svc, preferredWhen: 'tomorrow' }), // ready, hot
-      make({ customerPhone: '+998901112234' }), // ready (bot)
+      make({ source: 'instagram' }), // new
+      make({ source: 'instagram', customerPhone: '+998901112233' }), // new
+      make({ customerPhone: '+998901112234' }), // new (bot)
+      make({ source: 'bot_chat', chatId: '555' }), // ai
       make({ customerPhone: '+998901112235', ownerId: op1.id }), // working
       make({ customerPhone: '+998901112236', callbackAt: future }), // later
       make({ status: 'declined' }), // closed
-      make({ addressText: 'Chilonzor', temperature: 'hot' }), // manual hot
     ]);
-    const sql: { id: string; stage: string; temp: string }[] = await ds.query(
-      `SELECT r.id, (${leadStageSql('r')}) AS stage, (${leadTemperatureSql('r')}) AS temp
-         FROM customer_order_requests r`,
+    const sql: { id: string; stage: string }[] = await ds.query(
+      `SELECT r.id, (${leadStageSql('r')}) AS stage FROM customer_order_requests r`,
     );
     for (const f of fixtures) {
       const row = sql.find((s) => s.id === f.id)!;
-      const input = {
-        status: f.status,
-        callbackAt: f.callbackAt ?? null,
-        ownerId: f.ownerId ?? null,
-        firstContactAt: f.firstContactAt ?? null,
-        source: f.source,
-        servicesCount: f.services.length,
-        customerPhone: f.customerPhone ?? null,
-        hasAiReply: false,
-      };
-      expect(row.stage).toBe(leadStage(input));
-      expect(row.temp).toBe(
-        leadTemperature({
-          temperature: f.temperature ?? null,
-          servicesCount: f.services.length,
-          customerPhone: f.customerPhone ?? null,
-          preferredWhen: f.preferredWhen,
-          addressText: f.addressText ?? null,
+      expect(row.stage).toBe(
+        leadStage({
+          status: f.status,
+          callbackAt: f.callbackAt ?? null,
+          ownerId: f.ownerId ?? null,
+          firstContactAt: f.firstContactAt ?? null,
+          source: f.source,
+          hasAiReply: false,
         }),
       );
     }
     expect(sql.map((r) => r.stage).sort()).toEqual(
-      ['closed', 'later', 'new', 'new', 'ready', 'ready', 'working', 'new'].sort(),
+      ['new', 'new', 'new', 'ai', 'working', 'later', 'closed'].sort(),
     );
     const counts = await service.stageCounts(COMPANY, null);
-    expect(counts).toMatchObject({ new: 3, ready: 2, working: 1, later: 1, closed: 1 });
+    expect(counts).toMatchObject({ new: 3, ai: 1, working: 1, later: 1, closed: 1 });
   });
 });
 

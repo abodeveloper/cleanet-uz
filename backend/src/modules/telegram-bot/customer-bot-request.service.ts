@@ -158,6 +158,66 @@ export class CustomerBotRequestService {
     return Boolean(res.affected);
   }
 
+  /**
+   * Botda AI bilan gaplashgan odam — so'rov qoldirmagan bo'lsa ham MUROJAAT
+   * (2026-11-19 kelishilgan, Kommo naqshi: yozgan har odam ko'rinsin, operator
+   * «Buyurtma emas» deb yopadi). Bu chatda (yoki shu mijozda) ochiq murojaat
+   * bo'lsa yangisi ochilmaydi — o'sha «jonli» bo'ladi (3 kunlik yopish
+   * hisoblanmasin). Xabar yuborilmaydi: AI javob beryapti, ro'yxatda «AI
+   * gaplashyapti»; AI javob bera olmasa «Javob kutmoqda» ga o'zi o'tadi.
+   * Xato AI javobini to'smaydi — chaqiruvchi yutadi.
+   */
+  async ensureChatRequest(input: {
+    companyId: string;
+    chatId: string;
+    customer: Customer | null;
+  }): Promise<void> {
+    if (await this.isChatBlocked(input.companyId, input.chatId)) return;
+    await this.dataSource.transaction(async (manager) => {
+      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+        `bot-chat:${input.companyId}:${input.chatId}`,
+      ]);
+      const open = await manager.findOne(CustomerOrderRequest, {
+        where: input.customer
+          ? [
+              { companyId: input.companyId, chatId: input.chatId, status: 'pending' },
+              {
+                companyId: input.companyId,
+                customerId: input.customer.id,
+                status: 'pending',
+              },
+            ]
+          : { companyId: input.companyId, chatId: input.chatId, status: 'pending' },
+        order: { createdAt: 'DESC' },
+      });
+      if (open) {
+        await manager.query(
+          `UPDATE customer_order_requests
+              SET updated_at = now(), chat_id = COALESCE(chat_id, $2)
+            WHERE id = $1`,
+          [open.id, input.chatId],
+        );
+        return;
+      }
+      const campaign = await campaignForChat(manager, input.companyId, input.chatId);
+      await manager.save(
+        manager.create(CustomerOrderRequest, {
+          companyId: input.companyId,
+          customerId: input.customer?.id ?? null,
+          source: 'bot_chat',
+          status: 'pending',
+          newCustomer: false,
+          customerName: input.customer?.fullName ?? null,
+          customerPhone: input.customer?.phoneNumber ?? null,
+          chatId: input.chatId,
+          services: [],
+          preferredWhen: 'agree',
+          campaignId: campaign?.id ?? null,
+        }),
+      );
+    });
+  }
+
   async submit(raw: BotOrderRequestInput): Promise<BotOrderRequestResult> {
     if (await this.isChatBlocked(raw.companyId, raw.chatId)) {
       return { ok: false, reason: 'blocked' };
@@ -253,8 +313,20 @@ export class CustomerBotRequestService {
         await manager.save(customer);
       }
 
+      // Shu chatda AI suhbatidan ochilgan murojaat bo'lsa — yangisi EMAS,
+      // o'sha to'ldiriladi (bitta odam, bitta murojaat; operator ko'rgan
+      // suhbat tarixi ham shu qatorda qoladi).
+      const chatRequest = await manager.findOne(CustomerOrderRequest, {
+        where: {
+          companyId: input.companyId,
+          chatId: input.chatId,
+          status: 'pending',
+          source: 'bot_chat',
+        },
+      });
       const request = await manager.save(
         manager.create(CustomerOrderRequest, {
+          ...(chatRequest ? { id: chatRequest.id, createdAt: chatRequest.createdAt } : {}),
           companyId: input.companyId,
           customerId: customer.id,
           source: 'telegram',

@@ -33,8 +33,7 @@ import {
 import { useExpensePendingCount } from '@/modules/expenses';
 import { useMoneyIncomingCount } from '@/modules/money';
 import { useReadiness } from '@/modules/readiness';
-import { useConversationCounts, useOrderRequestCounts } from '@/modules/order-requests';
-import { useInstagramConnected } from '@/modules/companies/hooks/useCompanyBranding';
+import { useInboxCounts } from '@/modules/order-requests';
 import { useOrderRequestsEnabled } from '@/modules/companies/hooks/useCompanyBranding';
 
 export type NavBadge = { count: number; overdue: boolean };
@@ -87,10 +86,9 @@ export function useNavBadges(): NavBadges {
   const followUps = useFollowUpCounts(followUpsEnabled);
   // Murojaatlar — bayroq yoqilgan korxonada, qo'ng'iroq qiladiganlarga.
   const botOrdering = useOrderRequestsEnabled();
-  const orderRequests = useOrderRequestCounts(followUpsEnabled && botOrdering);
-  // «Yozishmalar» — Instagram ulangan korxonada, javob yozadiganlarga.
-  const instagram = useInstagramConnected();
-  const conversations = useConversationCounts(followUpsEnabled && instagram);
+  // «Murojaatlar» belgisi — hamma kanalda javob kutayotganlar va vaqti
+  // kelgan qayta qo'ng'iroqlar (sahifadagi ko'rinishlar bilan bir manba).
+  const inbox = useInboxCounts(followUpsEnabled && botOrdering);
   const qualityStats = useQualityStats(followUpsEnabled);
   const handovers = usePendingHandovers(handoverEnabled);
   const myHandovers = useMyPendingHandovers(myCashEnabled);
@@ -213,19 +211,15 @@ export function useNavBadges(): NavBadges {
       }
     }
 
-    // Yangi so'rov — mijoz kutib turibdi: qizil ohangda.
-    if (orderRequests.data?.due) {
-      badges.orderRequests = { count: orderRequests.data.due, overdue: true };
-    }
-
-    // Mijoz javob kutyapti — qizil.
-    if (conversations.data?.waiting) {
-      badges.conversations = { count: conversations.data.waiting, overdue: true };
+    // Mijoz javob kutyapti yoki qayta qo'ng'iroq vaqti keldi — qizil.
+    const inboxDue =
+      (inbox.data?.views.waiting ?? 0) + (inbox.data?.views.due ?? 0);
+    if (inboxDue > 0) {
+      badges.orderRequests = { count: inboxDue, overdue: true };
     }
 
     return badges;
   }, [
-    conversations.data,
     opsEnabled,
     ops.data,
     tasksEnabled,
@@ -236,7 +230,7 @@ export function useNavBadges(): NavBadges {
     followUpsEnabled,
     followUps.data,
     qualityStats.data,
-    orderRequests.data,
+    inbox.data,
     handoverEnabled,
     handovers.data,
     waiverRequestsEnabled,

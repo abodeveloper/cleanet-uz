@@ -3,16 +3,17 @@ import {
   IsBoolean,
   IsDateString,
   IsIn,
+  IsInt,
   IsOptional,
   IsString,
   MaxLength,
+  Min,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 import { PaginationQueryDto } from '../../../common/dto/pagination.dto';
 import {
   LEAD_STAGES,
-  LEAD_TEMPERATURES,
   type LeadStage,
-  type LeadTemperature,
 } from '../lead-pipeline';
 import { FOLLOW_UP_DEFER_REASONS } from '../../../common/enums';
 import {
@@ -21,6 +22,13 @@ import {
   type OrderRequestDeclineReason,
   type OrderRequestSource,
 } from '../../../entities/customer-order-request.entity';
+
+import {
+  INBOX_CHANNELS,
+  INBOX_VIEWS,
+  type InboxChannel,
+  type InboxView,
+} from '../request-inbox';
 
 export class OrderRequestsQueryDto extends PaginationQueryDto {
   /** `open` — ochiq (qo'ng'iroq kutmoqda), `closed` — ko'rib chiqilgan. */
@@ -34,12 +42,6 @@ export class OrderRequestsQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsIn([...LEAD_STAGES])
   stage?: LeadStage;
-
-  /** Toifa (issiq / iliq / sovuq). */
-  @ApiPropertyOptional({ enum: LEAD_TEMPERATURES })
-  @IsOptional()
-  @IsIn([...LEAD_TEMPERATURES])
-  temperature?: LeadTemperature;
 
   /** Faqat shu xodim mas'ul bo'lganlar («Meniki») — controller to'ldiradi. */
   @ApiPropertyOptional()
@@ -107,17 +109,35 @@ export class OrderRequestPhoneDto {
   phone: string;
 }
 
-export class OrderRequestTemperatureDto {
-  /** `null` — avtomatikka qaytarish. */
-  @ApiPropertyOptional({ enum: LEAD_TEMPERATURES, nullable: true })
-  @IsOptional()
-  @IsIn([...LEAD_TEMPERATURES, null])
-  temperature: LeadTemperature | null;
-}
-
 export class OrderRequestMatchDto {
   /** `true` — shu odam; `false` — boshqa odam, bog'lanish olinadi. */
   @ApiProperty()
   @IsBoolean()
   confirm: boolean;
+}
+
+/** «Murojaatlar» ro'yxati (`request-inbox.ts`). */
+export class OrderRequestInboxQueryDto {
+  @ApiPropertyOptional({ enum: INBOX_VIEWS })
+  @IsOptional()
+  @IsIn([...INBOX_VIEWS])
+  view?: InboxView;
+
+  @ApiPropertyOptional({ enum: Object.keys(INBOX_CHANNELS) })
+  @IsOptional()
+  @IsIn(Object.keys(INBOX_CHANNELS))
+  channel?: InboxChannel;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  q?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
 }

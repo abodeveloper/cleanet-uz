@@ -55,8 +55,6 @@ const PAGES: PageDef[] = [
   // Mijoz botidan kelgan buyurtma so'rovlari (korxona botda buyurtma
   // qabulini o'chirsa menyuda yo'q — server ro'yxati shunga qaraydi).
   { href: '/order-requests', label: 'Murojaatlar', roles: ADMIN_OP },
-  { href: '/bot-conversations', label: 'AI suhbatlar', roles: ADMIN_OP },
-  { href: '/conversations', label: 'Yozishmalar', roles: ADMIN_OP },
   { href: '/debtors', label: 'Qarzdorlar', roles: ADMIN_CASH },
   { href: '/tasks', label: 'Hozir', roles: [UserRole.DRIVER] },
   { href: '/tasks/plan', label: 'Reja', roles: [UserRole.DRIVER] },
@@ -176,7 +174,6 @@ const PAGES: PageDef[] = [
   { href: '/services', label: 'Xizmatlar', roles: [UserRole.COMPANY_ADMIN] },
   { href: '/users', label: 'Xodimlar', roles: [UserRole.COMPANY_ADMIN] },
   { href: '/audit', label: 'Nazorat jurnali', roles: [UserRole.COMPANY_ADMIN] },
-  { href: '/follow-ups/logs', label: 'Qo‘ng‘iroqlar jurnali', roles: ADMIN_OP },
   {
     href: '/follow-ups/quality',
     label: 'Sifat qo‘ng‘iroqlari',
@@ -338,8 +335,8 @@ const PREFIX_TO_HREF: Record<string, string> = {
   '/orders': '/orders',
   '/orders/new': '/orders/new',
   '/order-requests': '/order-requests',
-  '/bot-conversations': '/bot-conversations',
-  '/conversations': '/conversations',
+  '/bot-conversations': '/order-requests',
+  '/conversations': '/order-requests',
   '/insights': '/insights',
   '/vehicles': '/vehicles',
   '/customers': '/customers',

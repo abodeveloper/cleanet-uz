@@ -130,6 +130,16 @@ export class CustomerBotAiReplyService {
       return await this.answer(input, question);
     } finally {
       clearInterval(typing);
+      // Yozgan odam «Murojaatlar» da ko'rinsin — AI javobi qanday bo'lmasin.
+      await this.requests
+        .ensureChatRequest({
+          companyId: input.companyId,
+          chatId: input.chatId,
+          customer: input.customer,
+        })
+        .catch((err) =>
+          this.logger.warn(`Bot AI murojaati ochilmadi: ${String(err)}`),
+        );
     }
   }
 

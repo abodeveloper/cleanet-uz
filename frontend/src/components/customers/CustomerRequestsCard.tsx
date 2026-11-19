@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useFormatDate, useTranslation } from '@/i18n';
 import { formatOperatorCallReason } from '@/modules/follow-ups/operator-call-reasons';
 import { useCustomerOrderRequests, type OrderRequest } from '@/modules/order-requests';
-import { ClosedOutcome } from '@/pages/OrderRequestsPage';
+import { ClosedOutcome } from '@/components/order-requests/request-parts';
 
 /**
  * Odamning qiziqish TARIXI — har murojaat: qachon, qayerdan, natija va

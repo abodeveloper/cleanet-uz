@@ -20,6 +20,8 @@ export const ORDER_REQUEST_SOURCES = [
   'outreach',
   /** Instagram Direct — telefon bo'lmasligi mumkin, javob Direct'da. */
   'instagram',
+  /** Telegram botda AI bilan suhbat — so'rov qoldirmagan bo'lsa ham. */
+  'bot_chat',
 ] as const;
 export type OrderRequestSource = (typeof ORDER_REQUEST_SOURCES)[number];
 
@@ -29,11 +31,9 @@ export function isOperatorCallSource(source: string): boolean {
 }
 export type OrderRequestWhen = 'today' | 'tomorrow' | 'agree';
 
-/** Lead bosqichi — backend `lead-pipeline.ts` bilan bir xil tartibda. */
-export const LEAD_STAGES = ['new', 'ai', 'ready', 'working', 'later', 'closed'] as const;
+/** Murojaat holati — backend `lead-pipeline.ts` bilan bir xil tartibda. */
+export const LEAD_STAGES = ['new', 'ai', 'working', 'later', 'closed'] as const;
 export type LeadStage = (typeof LEAD_STAGES)[number];
-export const LEAD_TEMPERATURES = ['hot', 'warm', 'cold'] as const;
-export type LeadTemperature = (typeof LEAD_TEMPERATURES)[number];
 export type OrderRequestView = 'open' | 'closed';
 
 export const ORDER_REQUEST_DECLINE_REASONS = [
@@ -61,9 +61,6 @@ export interface OrderRequest {
   source: OrderRequestSource | string;
   /** Lead jarayoni (serverda hisoblanadi). */
   stage?: LeadStage;
-  temperature?: LeadTemperature;
-  /** Toifani operator qo'lda qo'ygan. */
-  temperatureManual?: boolean;
   /** Mas'ul operator (navbatdan «Olish»). */
   owner?: { id: string; fullName: string | null } | null;
   /** Raqam bazadagi boshqa mijozga mos keldi — «Shu odammi?». */
@@ -173,52 +170,52 @@ export interface InstagramThread {
   }[];
 }
 
-/** «Yozishmalar» ko'rinishlari (backend `CONVERSATION_VIEWS`). */
-export const CONVERSATION_VIEWS = [
-  'waiting',
-  'unassigned',
-  'mine',
-  'handoff',
-  'ai',
-  'later',
-  'open',
-  'closed',
-] as const;
-export type ConversationView = (typeof CONVERSATION_VIEWS)[number];
-export type ConversationCounts = Record<Exclude<ConversationView, 'closed'>, number>;
+/** «Murojaatlar» ko'rinishlari (backend `request-inbox.ts`). */
+export const INBOX_VIEWS = ['waiting', 'mine', 'due', 'ai', 'open', 'closed'] as const;
+export type InboxView = (typeof INBOX_VIEWS)[number];
+/** Kanal filtri: Telegram (bot so'rovi + AI suhbati), Instagram, telefon. */
+export const INBOX_CHANNELS = ['telegram', 'instagram', 'phone'] as const;
+export type InboxChannel = (typeof INBOX_CHANNELS)[number];
 
-/** Suhbatlar ro'yxatining bitta qatori. */
-export type ConversationItem = {
-  id: string;
-  status: string;
-  name: string | null;
-  username: string | null;
-  profilePic: string | null;
-  phone: string | null;
-  owner: { id: string; fullName: string } | null;
-  stage: LeadStage;
-  temperature: LeadTemperature;
-  aiActive: boolean;
-  /** «Operator kerak» sababi, bo'lmasa null. */
-  handoff: string | null;
-  callbackAt: string | null;
-  /** Mijoz javob kutyapti — qachondan beri (javobdan keyingi birinchi xabari). */
-  waitingSince: string | null;
-  lastMessage: {
-    text: string | null;
-    direction: 'in' | 'out';
-    byAi: boolean;
-    sentAt: string;
-    hasAttachment: boolean;
-  } | null;
+export type InboxCounts = {
+  views: Record<Exclude<InboxView, 'closed'>, number>;
+  channels: Record<InboxChannel, number>;
 };
 
-export type ConversationList = {
-  items: ConversationItem[];
+/** Ro'yxat qatori: oddiy murojaat + ro'yxat qo'shimchasi. */
+export type InboxItem = OrderRequest & {
+  inbox: {
+    /** Mijoz javob kutyapti — qachondan beri (`null` — kutmayapti). */
+    waitingSince: string | null;
+    /** Suhbatni AI olib boryapti. */
+    aiActive: boolean;
+    /** Oxirgi xabar (Instagram yoki botdagi AI suhbati); boshqa kanalda yo'q. */
+    lastMessage: {
+      text: string | null;
+      direction: 'in' | 'out';
+      byAi: boolean;
+      at: string;
+      hasAttachment: boolean;
+    } | null;
+  };
+};
+
+export type InboxList = {
+  items: InboxItem[];
   hasMore: boolean;
-  counts: ConversationCounts;
+  counts: InboxCounts;
   /** Javob muddati, daqiqa (0 — o'chiq). */
   slaMinutes: number;
+};
+
+/** Telegram botdagi AI suhbati — faqat o'qish (`GET /order-requests/:id/bot-chat`). */
+export type BotChatMessage = {
+  id: string;
+  question: string;
+  /** AI javobi; javob bera olmagan bo'lsa `null` (`outcome` sababi). */
+  answer: string | null;
+  outcome: string;
+  at: string;
 };
 
 /** Ichki izoh — faqat xodimlar ko'radi. */
