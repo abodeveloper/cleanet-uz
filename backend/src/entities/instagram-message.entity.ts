@@ -46,4 +46,8 @@ export class InstagramMessage extends BaseTenantEntity {
   /** AI agenti yozgan javob — operator yozgani emas (AI jim bo'lishi shundan). */
   @Column({ name: 'by_ai', type: 'boolean', default: false })
   byAi: boolean;
+
+  /** Chiquvchi xabarni mijoz ko'rdi (`messaging_seen` hodisasi). */
+  @Column({ name: 'read_at', type: 'timestamptz', nullable: true })
+  readAt: Date | null;
 }

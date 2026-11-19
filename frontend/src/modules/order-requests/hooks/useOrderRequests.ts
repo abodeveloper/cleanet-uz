@@ -81,7 +81,8 @@ export function useInstagramThread(id: string | null) {
     queryKey: [...orderRequestKeys.all, 'instagram', id] as const,
     queryFn: () => orderRequestsApi.instagramThread(id as string),
     enabled: !!id,
-    refetchInterval: 15_000,
+    // AI suhbatni olib borayotganda javobi tezroq ko'rinsin.
+    refetchInterval: (query) => (query.state.data?.aiActive ? 3_000 : 15_000),
   });
 }
 

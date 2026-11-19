@@ -12,6 +12,11 @@ import {
  * alohida yoqiladi (`companies.instagram_ai_enabled`, standart o'chiq) va
  * operator shu murojaatga BIRINCHI marta yozgach, murojaat yopilguncha jim
  * bo'ladi. Javob qoidalari Telegram bilan bir xil (`customer-bot-ai-rules`).
+ *
+ * «Operator kerak» (`ai_handoff_at`) — FAQAT belgi va xabar, AI'ni
+ * to'xtatmaydi: bitta savolni (chegirma, shikoyat) operator hal qilishi
+ * kerakligi suhbatni uzmasin. Jonli sinovda (2026-11-19) aynan shu to'xtash
+ * mijozni «nega jim bo'lib qoldingiz?» deb qoldirgan.
  */
 
 /** Mijoz ketma-ket bir nechta xabar yozadi — shuncha kutib BITTA javob. */
@@ -26,17 +31,24 @@ export const INSTAGRAM_AI_HANDOFF_REASONS = [
 export type InstagramAiHandoffReason =
   (typeof INSTAGRAM_AI_HANDOFF_REASONS)[number];
 
-/** AI shu xabarga javob beradimi. */
+/** AI shu xabarga javob beradimi. Jim bo'lishning YAGONA sababi — operator yozgani. */
 export function aiShouldAnswer(input: {
   enabled: boolean;
   requestOpen: boolean;
   /** Operator (Cleanet'dan yoki Instagram ilovasidan) shu murojaatga yozgan. */
   humanReplied: boolean;
-  handedOff: boolean;
 }): boolean {
-  return (
-    input.enabled && input.requestOpen && !input.humanReplied && !input.handedOff
-  );
+  return input.enabled && input.requestOpen && !input.humanReplied;
+}
+
+/**
+ * Model javob bera olmadi yoki chegara tugadi — mijoz javobsiz qolmasin:
+ * shablon (modelsiz) bir marta, operatorga o'tkazilganda.
+ */
+export function holdingMessage(locale: 'uz' | 'ru'): string {
+  return locale === 'ru'
+    ? 'Спасибо за сообщение! Передали ваш вопрос оператору — он ответит в ближайшее время.'
+    : "Xabaringiz uchun rahmat! Savolingizni operatorimizga yetkazdim — tez orada javob beradi.";
 }
 
 /**
@@ -83,10 +95,9 @@ export function instagramReplyText(
         : 'Yakuniy summa buyum o‘lchangandan keyin aniqlanadi.',
     );
   }
-  if (
-    companyPhone &&
-    (reply.intent === 'contact' || reply.intent === 'operator')
-  ) {
+  // Faqat aloqa so'ralganda — har «operator» javobiga raqam qo'shish
+  // suhbatni anketaga aylantirardi.
+  if (companyPhone && reply.intent === 'contact') {
     parts.push(
       '',
       `${locale === 'ru' ? 'Телефон' : 'Telefon'}: ${companyPhone}`,

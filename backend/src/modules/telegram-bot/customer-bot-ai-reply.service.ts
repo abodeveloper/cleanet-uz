@@ -194,6 +194,7 @@ export class CustomerBotAiReplyService {
     chatId: string;
     customer: Customer | null;
     customerPhoneKnown: boolean;
+    profileName?: string | null;
   }): Promise<CustomerBotAiFacts | null> {
     const facts = await this.facts(input.companyId, input.chatId, input.customer);
     if (!facts) return null;
@@ -201,6 +202,7 @@ export class CustomerBotAiReplyService {
       ...facts,
       channel: 'instagram',
       customerPhoneKnown: input.customerPhoneKnown,
+      profileName: input.profileName?.trim() || null,
       orderingEnabled: true,
       customer: facts.customer
         ? { ...facts.customer, hasOpenRequest: false }

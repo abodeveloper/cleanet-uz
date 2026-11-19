@@ -27,15 +27,15 @@ describe('Instagram AI — telefonni server topadi', () => {
 });
 
 describe('Instagram AI — qachon javob beradi', () => {
-  const base = { enabled: true, requestOpen: true, humanReplied: false, handedOff: false };
+  const base = { enabled: true, requestOpen: true, humanReplied: false };
   it('hamma shart bajarilsa — ha', () => {
     expect(aiShouldAnswer(base)).toBe(true);
   });
   it.each(['enabled', 'requestOpen'] as const)('%s yo‘q — jim', (k) => {
     expect(aiShouldAnswer({ ...base, [k]: false })).toBe(false);
   });
-  it.each(['humanReplied', 'handedOff'] as const)('%s — jim', (k) => {
-    expect(aiShouldAnswer({ ...base, [k]: true })).toBe(false);
+  it('operator yozgan bo‘lsa — jim (yagona sabab)', () => {
+    expect(aiShouldAnswer({ ...base, humanReplied: true })).toBe(false);
   });
 });
 
@@ -43,8 +43,8 @@ describe('Instagram AI — javob matni', () => {
   it('taxmin va telefonni server qo‘shadi, HTML yo‘q', () => {
     const text = instagramReplyText(
       {
-        answer: 'Operator aniqlab beradi.',
-        intent: 'operator',
+        answer: 'Manzilimiz va telefonimiz:',
+        intent: 'contact',
         estimate: {
           serviceId: 's',
           serviceName: 'Gilam yuvish',
@@ -65,9 +65,9 @@ describe('Instagram AI — javob matni', () => {
     expect(text).not.toMatch(/<[a-z]/);
   });
 
-  it('oddiy javobda telefon qo‘shilmaydi', () => {
+  it.each(['answer', 'operator'] as const)('%s javobida telefon qo‘shilmaydi', (intent) => {
     expect(
-      instagramReplyText({ answer: 'Salom!', intent: 'answer', estimate: null }, 'uz', '+998901234567'),
+      instagramReplyText({ answer: 'Salom!', intent, estimate: null }, 'uz', '+998901234567'),
     ).toBe('Salom!');
   });
 });
@@ -93,6 +93,8 @@ describe('Instagram AI — prompt kanalga mos', () => {
     expect(p).not.toContain('So\'rovingizni tayyorladim');
     expect(p).not.toContain('«Aloqa» tugmasi chiqadi');
     expect(p).toMatch(/telefon raqamini so'rang/);
+    // Operator uslubi: chegirma so'rovi suhbatni to'xtatmaydi.
+    expect(p).toMatch(/suhbatni to'xtatmang/);
   });
   it('Telegram prompti o‘zgarmagan', () => {
     const p = systemPrompt({ ...facts, channel: undefined });

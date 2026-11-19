@@ -136,6 +136,8 @@ export interface InstagramThread {
   replyWindowHours: number;
   /** AI agenti hozir javob beryapti (operator yozsa jim bo'ladi). */
   aiActive?: boolean;
+  /** AI hozir javob yozyapti. */
+  aiTyping?: boolean;
   messages: {
     id: string;
     direction: 'in' | 'out';
@@ -145,5 +147,7 @@ export interface InstagramThread {
     sentById: string | null;
     /** AI agenti yozgan javob. */
     byAi?: boolean;
+    /** Mijoz bu chiquvchi xabarni ko'rgan payt. */
+    readAt?: string | null;
   }[];
 }

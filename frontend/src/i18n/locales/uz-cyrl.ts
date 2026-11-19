@@ -1074,6 +1074,8 @@ export const uzCyrl: TranslationSchema = {
       phoneSave: 'Сақлаш',
       phoneSaved: 'Рақам сақланди — одам мижозлар базасига қўшилди',
       aiLabel: "AI",
+      seen: "Кўрилди",
+      aiTyping: "AI ёзмоқда",
       aiActive: "Бу суҳбатни AI олиб боряпти. Сиз жавоб ёзсангиз, AI шу мурожаатда жим бўлади.",
       handoffChip: "Оператор керак",
       handoff: {

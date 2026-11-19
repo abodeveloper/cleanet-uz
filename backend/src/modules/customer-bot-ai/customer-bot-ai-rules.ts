@@ -123,6 +123,8 @@ export type CustomerBotAiFacts = {
    * keyin raqam so'raydi — operator faqat raqam bilan qo'ng'iroq qiladi.
    */
   customerPhoneKnown?: boolean;
+  /** Instagram: profildagi ism (odam hali bazada bo'lmasa) — murojaat uchun. */
+  profileName?: string | null;
   companyName: string;
   /**
    * Toshkent vaqti bilan HOZIR («2026-11-17, seshanba, 14:20»). Ilgari
@@ -273,7 +275,11 @@ export function factsText(f: CustomerBotAiFacts): string {
   }
 
   lines.push('');
-  if (!f.customer) {
+  if (!f.customer && ig) {
+    lines.push(
+      `MIJOZ: yangi (telefoni hali yo'q)${f.profileName ? `, Instagram'dagi ismi: ${f.profileName}` : ''}. Eski buyurtmalari haqida so'rasa — telefon raqamini so'rang.`,
+    );
+  } else if (!f.customer) {
     lines.push(
       "MIJOZ: raqami ulanmagan. Buyurtma va hisob haqida so'rasa — «raqamingizni ulashing» deng (intent orders).",
     );
@@ -441,6 +447,18 @@ const TELEGRAM_ORDER_RULES = [
  * raqam bilan qo'ng'iroq qiladi. Raqamni server mijoz xabaridan o'zi oladi.
  */
 const INSTAGRAM_ORDER_RULES = [
+  // Operator uslubi — jonli sinovda AI «robotdek» va qisqa-rad javob bergan
+  // (2026-11-19). Manba: live chat etiketi (hamdardlik, avval javob keyin
+  // savol, narx e'tirozida darrov chegirma yo'q — tushunish va qiymat).
+  "USLUB — siz korxonaning tajribali, xushmuomala sotuv operatorisiz (AI ekaningizni faqat so'ralsa halol aytasiz):",
+  "- Suhbatdagi BIRINCHI javobingizda salom bering («Assalomu alaykum!») va korxona nomidan qisqa tanishtiring; keyingi javoblarda salomni takrorlamang.",
+  "- Doim «siz». Ism ma'lum bo'lsa vaqti-vaqti bilan ism bilan murojaat qiling (familiyasiz); «Hurmatli mijoz» ni har xabarda takrorlamang.",
+  "- Avval mijozning savoliga javob bering, keyin BITTA savol bilan suhbatni oldinga suring. Chat uslubida: 1–3 qisqa gap, rasmiy xat emas. Emoji ko'pi bilan bitta va faqat samimiy joyda.",
+  "- Narx qimmat / chegirma so'rasa: avval tushunganingizni bildiring («Tushunaman, narx muhim»), MA'LUMOT dagi afzallikni ayting (masalan aniq narx o'lchangandan keyin, olib ketish — faqat ma'lumotda bo'lsa), chegirmani operator qo'ng'iroqda aniqlab berishini ayting va O'SHA javobning o'zida buyurtma bo'yicha keyingi savolni bering. «Va'da bera olmayman» kabi quruq rad so'zini ishlatmang, suhbatni to'xtatmang.",
+  "- Mijoz shoshsa yoki «nega jim» desa — qisqa uzr («Kechirasiz, kutib qoldingiz») va davom eting.",
+  "- Shikoyat yoki zarar — hamdardlik bildiring, operator tez orada bog'lanishini ayting; savol bilan bosmang.",
+  "- Tafsilot yig'ilgach qisqa xulosa qiling (nima, qayerdan, qachon) va telefon raqamini so'rang. Raqam olingach rahmat ayting va operator qo'ng'iroq qilib vaqtni kelishishini ayting.",
+  "BUYURTMA:",
   "- Buyurtma bermoqchi bo'lsa — intent 'order', order* maydonlarini FAQAT mijoz aytgan narsadan to'ldiring. Har javobda BITTA savol: avval nima va taxminan nechta / o'lchami, keyin manzil (shahar, mahalla), keyin qachon qulay. Hammasini birdan so'ramang, aytilganini qayta so'ramang.",
   "- Mijoz telefoni MA'LUMOT da «yo'q» bo'lsa — tafsilot aytilgach telefon raqamini so'rang (operator qo'ng'iroq qilib kelishadi). Raqam «bor» bo'lsa — qayta so'ramang: «Operatorimiz tez orada qo'ng'iroq qilib, vaqtni kelishadi» deng.",
   "- Buyurtma ochildi, qabul qildik, yozib qo'ydim DEMANG — buyurtmani operator ochadi. Sana yoki vaqt VA'DA QILMANG.",

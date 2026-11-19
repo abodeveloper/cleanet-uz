@@ -57,6 +57,8 @@ export class InstagramThreadService {
       replyWindowHours: INSTAGRAM_REPLY_WINDOW_HOURS,
       // AI hozir shu suhbatni olib boryapti — operator yozsa AI jim bo'ladi.
       aiActive: await this.agent.isActive(request.id),
+      // AI hozir javob yozyapti — operator ekranida «AI yozmoqda…».
+      aiTyping: this.agent.isThinking(request.id),
       messages: rows.map((r) => ({
         id: r.id,
         direction: r.direction,
@@ -65,6 +67,7 @@ export class InstagramThreadService {
         sentAt: r.sentAt.toISOString(),
         sentById: r.sentById,
         byAi: r.byAi,
+        readAt: r.readAt?.toISOString() ?? null,
       })),
     };
   }

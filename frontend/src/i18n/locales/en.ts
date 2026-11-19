@@ -1074,6 +1074,8 @@ export const en: TranslationSchema = {
       phoneSave: 'Save',
       phoneSaved: 'Number saved — the person was added to customers',
       aiLabel: "AI",
+      seen: "Seen",
+      aiTyping: "AI is typing",
       aiActive: "The AI is handling this chat. If you reply, the AI stays silent in this inquiry.",
       handoffChip: "Operator needed",
       handoff: {

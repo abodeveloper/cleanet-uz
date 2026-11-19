@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  OnApplicationBootstrap,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -32,7 +33,7 @@ const STATE_TTL_MINUTES = 15;
  * sessiyasida qaytarilgan kod qabul qilinmaydi.
  */
 @Injectable()
-export class InstagramConnectService {
+export class InstagramConnectService implements OnApplicationBootstrap {
   private readonly logger = new Logger(InstagramConnectService.name);
 
   constructor(
@@ -45,6 +46,28 @@ export class InstagramConnectService {
     private readonly graph: MetaGraphClient,
     private readonly config: ConfigService,
   ) {}
+
+  /**
+   * Deploy'dan keyin ulangan hisoblar obunasi yangilanadi — obuna maydonlari
+   * kengaysa (`messaging_seen`) eski hisoblar ham olsin. Faqat production
+   * (lokal muhit server hisobini o'zgartirmasin). Xato ishni to'xtatmaydi.
+   */
+  async onApplicationBootstrap(): Promise<void> {
+    if (process.env.NODE_ENV !== 'production') return;
+    const rows = await this.accounts.find({
+      where: { disconnectedAt: IsNull() },
+      select: ['id', 'igAccountId', 'accessToken'],
+    });
+    for (const row of rows) {
+      const token = this.platform.openValue(row.accessToken);
+      if (!token) continue;
+      await this.graph
+        .subscribe(token, row.igAccountId)
+        .catch((err) =>
+          this.logger.warn(`Instagram obunasi yangilanmadi: ${String(err)}`),
+        );
+    }
+  }
 
   async status() {
     const companyId = this.tenant.requireCompanyId();

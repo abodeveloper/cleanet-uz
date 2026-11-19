@@ -90,6 +90,7 @@ type RawMessaging = {
   sender?: { id?: string };
   recipient?: { id?: string };
   timestamp?: number;
+  read?: { mid?: string };
   message?: {
     mid?: string;
     text?: string;
@@ -137,6 +138,39 @@ export function parseInstagramMessages(body: unknown): InstagramInbound[] {
         text,
         attachments,
         sentAt: new Date(ev.timestamp ?? Date.now()),
+      });
+    }
+  }
+  return out;
+}
+
+/** Mijoz suhbatni ko'rdi — shu xabargacha (yoki shu paytgacha) hammasi o'qilgan. */
+export type InstagramRead = {
+  igAccountId: string;
+  igsid: string;
+  mid: string | null;
+  at: Date;
+};
+
+export function parseInstagramReads(body: unknown): InstagramRead[] {
+  const b = (body ?? {}) as {
+    object?: string;
+    entry?: { id?: string; messaging?: RawMessaging[] }[];
+  };
+  if (b.object !== 'instagram' || !Array.isArray(b.entry)) return [];
+  const out: InstagramRead[] = [];
+  for (const entry of b.entry) {
+    const account = entry.id;
+    if (!account || !Array.isArray(entry.messaging)) continue;
+    for (const ev of entry.messaging) {
+      if (!ev.read) continue;
+      const igsid = ev.sender?.id;
+      if (!igsid || igsid === account) continue;
+      out.push({
+        igAccountId: account,
+        igsid,
+        mid: ev.read.mid ?? null,
+        at: new Date(ev.timestamp ?? Date.now()),
       });
     }
   }

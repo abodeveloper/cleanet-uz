@@ -1074,6 +1074,8 @@ export const ru: TranslationSchema = {
       phoneSave: 'Сохранить',
       phoneSaved: 'Номер сохранён — человек добавлен в базу клиентов',
       aiLabel: "AI",
+      seen: "Просмотрено",
+      aiTyping: "AI печатает",
       aiActive: "Этот диалог ведёт AI. Если вы ответите, AI в этом обращении замолчит.",
       handoffChip: "Нужен оператор",
       handoff: {

@@ -13,6 +13,7 @@ import { InstagramAiAgentService } from './instagram-ai-agent.service';
 import { MetaGraphClient } from './meta-graph.client';
 import {
   parseInstagramMessages,
+  parseInstagramReads,
   type InstagramInbound,
 } from './meta-webhook-rules';
 
@@ -81,7 +82,34 @@ export class InstagramInboxService {
       stored += 1;
       await this.afterStore(account, msg, result);
     }
+    for (const read of parseInstagramReads(body)) {
+      await this.markRead(read).catch((err) =>
+        this.logger.warn(`Instagram: «ko'rildi» yozilmadi — ${String(err)}`),
+      );
+    }
     return stored;
+  }
+
+  /**
+   * «Ko'rildi»: shu xabar (yoki hodisa vaqti) gacha bizning chiquvchi
+   * xabarlarimiz o'qilgan. Korxona `entry.id` (hisob) orqali — tenant yo'q.
+   */
+  private async markRead(read: {
+    igAccountId: string;
+    igsid: string;
+    mid: string | null;
+    at: Date;
+  }): Promise<void> {
+    await this.dataSource.query(
+      `UPDATE instagram_messages m
+          SET read_at = $4
+        WHERE m.ig_account_id = $1 AND m.igsid = $2
+          AND m.direction = 'out' AND m.read_at IS NULL
+          AND m.sent_at <= COALESCE(
+                (SELECT sent_at FROM instagram_messages WHERE mid = $3),
+                $4)`,
+      [read.igAccountId, read.igsid, read.mid, read.at],
+    );
   }
 
   private async store(

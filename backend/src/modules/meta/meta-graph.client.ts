@@ -69,7 +69,8 @@ export class MetaGraphClient {
   /** Hisobni ilovamiz webhook'iga obuna qilish (Direct xabarlari). */
   async subscribe(token: string, igAccountId: string): Promise<void> {
     await this.post(`/${igAccountId}/subscribed_apps`, {
-      subscribed_fields: 'messages',
+      // `messaging_seen` — mijoz javobimizni o'qidimi («Ko'rildi» belgisi).
+      subscribed_fields: 'messages,messaging_seen',
       access_token: token,
     });
   }
@@ -105,6 +106,21 @@ export class MetaGraphClient {
       { recipient: { id: igsid }, message: { text } },
     );
     return res.message_id ?? null;
+  }
+
+  /** «Ko'rildi» yoki «yozmoqda…» — mijoz Instagram'da ko'radi. */
+  async senderAction(
+    token: string,
+    igAccountId: string,
+    igsid: string,
+    action: 'mark_seen' | 'typing_on' | 'typing_off',
+  ): Promise<void> {
+    await this.request(
+      'POST',
+      `/${igAccountId}/messages`,
+      { access_token: token },
+      { recipient: { id: igsid }, sender_action: action },
+    );
   }
 
   private get<T>(path: string, query: Record<string, string>): Promise<T> {

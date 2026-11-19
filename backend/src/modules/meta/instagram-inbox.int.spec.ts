@@ -36,6 +36,7 @@ let aiInbox: InstagramInboxService;
 const deliver = jest.fn();
 const ask = jest.fn();
 const sendText = jest.fn();
+const senderAction = jest.fn().mockResolvedValue(undefined);
 /** Fon taymerisiz agent — inbox testlarida AI ishlamaydi. */
 const idleAgent = {
   schedule: () => undefined,
@@ -177,7 +178,7 @@ beforeAll(async () => {
     } as never,
     { ask } as never,
     requests,
-    { sendText } as never,
+    { sendText, senderAction } as never,
     { openValue: (v: string | null) => v } as never,
     { deliver } as never,
     recipients as never,
@@ -219,6 +220,7 @@ beforeEach(async () => {
   deliver.mockReset();
   ask.mockReset();
   sendText.mockReset();
+  senderAction.mockClear();
   await ds
     .getRepository(Company)
     .update({ id: COMPANY }, { instagramAiEnabled: true });
@@ -365,8 +367,32 @@ describe('Instagram AI agenti', () => {
     expect(ask).not.toHaveBeenCalled();
   });
 
-  it('AI javob bera olmasa — operatorga o‘tkazadi va bir marta xabar beradi', async () => {
+  it('«operator kerak» — belgi, AI to‘xtamaydi', async () => {
+    ask.mockResolvedValue(
+      reply('Tushunaman, narx muhim. Chegirmani operatorimiz aniqlab beradi. Nechta gilam?', {
+        intent: 'operator',
+      }),
+    );
+    sendText.mockResolvedValueOnce('op-1').mockResolvedValueOnce('op-2');
+    await aiInbox.handleWebhook(webhook('m1', { text: 'Arzonroq qilolmaysizmi?' }));
+    const [row] = await allRequests();
+    await runAgent(row.id);
+    const flagged = await ds
+      .getRepository(CustomerOrderRequest)
+      .findOneOrFail({ where: { id: row.id } });
+    expect(flagged.aiHandoffReason).toBe('operator');
+    // Mijoz yana yozdi — AI javob beradi (jonli sinovdagi «jim qoldi» xatosi).
+    await aiInbox.handleWebhook(webhook('m2', { text: 'Buyurtma bermoqchiman' }));
+    await runAgent(row.id);
+    expect(sendText).toHaveBeenCalledTimes(2);
+    // Mijoz «yozmoqda…» va «ko'rildi» ni ko'radi.
+    const actions = senderAction.mock.calls.map((c) => c[3]);
+    expect(actions).toEqual(expect.arrayContaining(['mark_seen', 'typing_on']));
+  });
+
+  it('AI javob bera olmasa — mijozga shablon, operatorga bir marta xabar', async () => {
     ask.mockResolvedValue(null);
+    sendText.mockResolvedValue('hold-1');
     await aiInbox.handleWebhook(webhook('m1'));
     const [row] = await allRequests();
     deliver.mockReset();
@@ -378,10 +404,41 @@ describe('Instagram AI agenti', () => {
     expect(handed.aiHandoffAt).not.toBeNull();
     const sent = deliver.mock.calls.flatMap((c) => c[1] as { type: string }[]);
     expect(sent.map((n) => n.type)).toEqual(['instagram_ai_handoff']);
-    expect(sendText).not.toHaveBeenCalled();
-    // Keyin AI bu murojaatda jim.
+    expect(sendText).toHaveBeenCalledTimes(1);
+    expect(sendText.mock.calls[0][3]).toMatch(/operatorimizga yetkazdim/);
+    // Keyingi xabarda AI yana urinadi, shablon esa takrorlanmaydi.
     await aiInbox.handleWebhook(webhook('m2', { text: 'Javob bering' }));
     await runAgent(row.id);
-    expect(ask).toHaveBeenCalledTimes(1);
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(sendText).toHaveBeenCalledTimes(1);
+  });
+
+  it('«ko‘rildi» — chiquvchi xabarlar o‘qilgan bo‘ladi', async () => {
+    ask.mockResolvedValue(reply('Salom! Nechta gilam?'));
+    sendText.mockResolvedValue('ai-seen-1');
+    await aiInbox.handleWebhook(webhook('m1'));
+    const [row] = await allRequests();
+    await runAgent(row.id);
+    await aiInbox.handleWebhook({
+      object: 'instagram',
+      entry: [
+        {
+          id: IG,
+          time: 1,
+          messaging: [
+            {
+              sender: { id: 'igsid-1' },
+              recipient: { id: IG },
+              timestamp: Date.now() + 1000,
+              read: { mid: 'ai-seen-1' },
+            },
+          ],
+        },
+      ],
+    });
+    const out = await ds
+      .getRepository(InstagramMessage)
+      .findOneOrFail({ where: { mid: 'ai-seen-1' } });
+    expect(out.readAt).not.toBeNull();
   });
 });

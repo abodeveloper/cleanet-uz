@@ -25,6 +25,7 @@ import {
   INSTAGRAM_AI_DEBOUNCE_MS,
   aiShouldAnswer,
   findUzPhone,
+  holdingMessage,
   instagramReplyText,
   type InstagramAiHandoffReason,
 } from './instagram-ai-rules';
@@ -55,6 +56,8 @@ export class InstagramAiAgentService {
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly running = new Set<string>();
   private readonly again = new Set<string>();
+  /** AI hozir javob yozyapti — Cleanet'da «AI yozmoqda…» ko'rinadi. */
+  private readonly thinking = new Set<string>();
   /** `hisob:igsid` → yuborilayotgan javoblarimiz (echo'ni tanish uchun). */
   private readonly sentEchoes = new Map<string, { text: string; at: number }[]>();
 
@@ -100,15 +103,18 @@ export class InstagramAiAgentService {
   async isActive(requestId: string): Promise<boolean> {
     const request = await this.requests.findOne({
       where: { id: requestId },
-      select: ['id', 'companyId', 'status', 'aiHandoffAt'],
+      select: ['id', 'companyId', 'status'],
     });
     if (!request) return false;
     return aiShouldAnswer({
       enabled: await this.enabledFor(request.companyId),
       requestOpen: request.status === 'pending',
       humanReplied: await this.humanReplied(request.id),
-      handedOff: !!request.aiHandoffAt,
     });
+  }
+
+  isThinking(requestId: string): boolean {
+    return this.thinking.has(requestId) || this.timers.has(requestId);
   }
 
   /** Echo bizning AI javobimizmi (Meta `mid` boshqacha qaytarsa ham). */
@@ -183,11 +189,32 @@ export class InstagramAiAgentService {
       : null;
 
     const chatId = chatIdOf(request.instagramAccountId!, request.instagramSenderId!);
+    // Mijoz Instagram'da «Ko'rildi» va «yozmoqda…» ni ko'radi — model 10–40
+    // soniya o'ylaydi, belgisiz bu vaqt «e'tiborsiz qoldirdi» bo'lib tuyulardi.
+    const token = await this.tokenFor(request);
+    const typing = token ? this.keepTyping(token, request) : null;
+    this.thinking.add(request.id);
+    try {
+      await this.reply(request, customer, chatId, pending);
+    } finally {
+      this.thinking.delete(request.id);
+      if (typing) clearInterval(typing);
+    }
+  }
+
+  private async reply(
+    request: CustomerOrderRequest,
+    customer: Customer | null,
+    chatId: string,
+    pending: string,
+  ): Promise<void> {
+    const requestId = request.id;
     const facts = await this.replies.instagramFacts({
       companyId: request.companyId,
       chatId,
       customer,
       customerPhoneKnown: !!customer?.phoneNumber,
+      profileName: request.customerName,
     });
     if (!facts) return;
 
@@ -198,8 +225,14 @@ export class InstagramAiAgentService {
       question: cleanQuestion(pending),
       facts,
     });
-    if (answer === 'limit') return this.handOff(request, 'limit');
-    if (!answer) return this.handOff(request, 'failed');
+    if (answer === 'limit' || !answer) {
+      // Mijoz javobsiz qolmaydi: shablon bir marta (yangi o'tkazishda),
+      // AI keyingi xabarda yana urinadi.
+      if (await this.handOff(request, answer === 'limit' ? 'limit' : 'failed')) {
+        await this.send(request, holdingMessage(langOf(pending)));
+      }
+      return;
+    }
 
     // Model o'ylayotganda operator yozib qo'ygan bo'lishi mumkin.
     const fresh = await this.requests.findOne({ where: { id: requestId } });
@@ -210,10 +243,41 @@ export class InstagramAiAgentService {
       instagramReplyText(answer, locale, await this.replies.companyPhone(fresh.companyId)),
     );
     const sent = await this.send(fresh, text);
-    if (!sent) return this.handOff(fresh, 'failed');
+    if (!sent) {
+      await this.handOff(fresh, 'failed');
+      return;
+    }
 
     await this.applyPrefill(fresh, answer, facts);
+    // Operator kerak — BELGI (AI suhbatni davom ettiradi).
     if (answer.intent === 'operator') await this.handOff(fresh, 'operator');
+  }
+
+  private async tokenFor(request: CustomerOrderRequest): Promise<string | null> {
+    const account = await this.accounts.findOne({
+      where: {
+        companyId: request.companyId,
+        igAccountId: request.instagramAccountId!,
+        disconnectedAt: IsNull(),
+      },
+      select: ['id', 'accessToken'],
+    });
+    return this.platform.openValue(account?.accessToken) ?? null;
+  }
+
+  /** «Ko'rildi» bir marta, «yozmoqda…» javob tayyor bo'lguncha (~20 s yashaydi). */
+  private keepTyping(
+    token: string,
+    request: CustomerOrderRequest,
+  ): ReturnType<typeof setInterval> {
+    const to = [token, request.instagramAccountId!, request.instagramSenderId!] as const;
+    void this.graph.senderAction(...to, 'mark_seen').catch(() => undefined);
+    const typing = () =>
+      void this.graph.senderAction(...to, 'typing_on').catch(() => undefined);
+    typing();
+    const timer = setInterval(typing, 15_000);
+    timer.unref?.();
+    return timer;
   }
 
   private async mayAnswer(request: CustomerOrderRequest): Promise<boolean> {
@@ -221,7 +285,6 @@ export class InstagramAiAgentService {
       enabled: await this.enabledFor(request.companyId),
       requestOpen: request.status === 'pending',
       humanReplied: await this.humanReplied(request.id),
-      handedOff: !!request.aiHandoffAt,
     });
   }
 
@@ -349,16 +412,19 @@ export class InstagramAiAgentService {
     }
   }
 
-  /** Operatorga o'tkazish — bir marta (atomar), operatorlarga xabar. */
+  /**
+   * «Operator kerak» belgisi — bir marta (atomar), operatorlarga xabar.
+   * Qaytaradi: belgi SHU chaqiruvda qo'yildimi.
+   */
   private async handOff(
     request: CustomerOrderRequest,
     reason: InstagramAiHandoffReason,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const res = await this.requests.update(
       { id: request.id, aiHandoffAt: IsNull() },
       { aiHandoffAt: new Date(), aiHandoffReason: reason },
     );
-    if (!res.affected) return;
+    if (!res.affected) return false;
     try {
       const operators = await this.recipients.byRole(
         request.companyId,
@@ -370,7 +436,7 @@ export class InstagramAiAgentService {
             UserRole.COMPANY_ADMIN,
             UserRole.MANAGER,
           ]);
-      if (!doers.length) return;
+      if (!doers.length) return true;
       const customer =
         request.customerName ??
         (request.instagramUsername ? `@${request.instagramUsername}` : null);
@@ -404,7 +470,13 @@ export class InstagramAiAgentService {
     } catch (err) {
       this.logger.warn(`Instagram AI: operator xabari ketmadi — ${String(err)}`);
     }
+    return true;
   }
+}
+
+/** Shablon tili — mijoz xabaridagi kirill rus harflari bo'yicha (taxminiy). */
+function langOf(text: string): 'uz' | 'ru' {
+  return /[ыэъё]|(?:^|\s)(здравствуйте|привет|сколько|можно)/i.test(text) ? 'ru' : 'uz';
 }
 
 /** AI jurnalidagi suhbat kaliti (Telegram chat id bilan to'qnashmaydi). */

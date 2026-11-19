@@ -38,11 +38,16 @@ export function InstagramChatPanel({
   const listRef = useRef<HTMLDivElement>(null);
   const open = request.status === 'pending';
   const count = thread?.messages.length ?? 0;
+  const typing = !!thread?.aiTyping;
+  // Instagram'dagidek: «Ko'rildi» faqat oxirgi chiquvchi xabar ostida.
+  const lastOutId = [...(thread?.messages ?? [])]
+    .reverse()
+    .find((m) => m.direction === 'out')?.id;
 
   useEffect(() => {
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [count]);
+  }, [count, typing]);
 
   const submit = async () => {
     const body = text.trim();
@@ -122,10 +127,28 @@ export function InstagramChatPanel({
                   </>
                 ) : null}
                 {formatDateTime(m.sentAt)}
+                {m.id === lastOutId && m.readAt ? (
+                  <> · {t('orderRequests.instagram.seen')}</>
+                ) : null}
               </p>
             </div>
           ))
         )}
+        {typing ? (
+          <div className="flex items-center gap-1.5 justify-self-end rounded-2xl rounded-br-sm bg-primary/10 px-3 py-2 text-xs text-primary">
+            <Sparkles className="size-3.5" />
+            {t('orderRequests.instagram.aiTyping')}
+            <span className="flex gap-0.5" aria-hidden>
+              {[0, 150, 300].map((d) => (
+                <span
+                  key={d}
+                  className="size-1 animate-bounce rounded-full bg-primary"
+                  style={{ animationDelay: `${d}ms` }}
+                />
+              ))}
+            </span>
+          </div>
+        ) : null}
       </div>
 
       {open && thread?.aiActive ? (

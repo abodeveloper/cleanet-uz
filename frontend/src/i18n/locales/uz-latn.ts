@@ -1072,6 +1072,8 @@ export const uzLatn = {
       phoneSave: 'Saqlash',
       phoneSaved: 'Raqam saqlandi — odam mijozlar bazasiga qo\'shildi',
       aiLabel: "AI",
+      seen: "Ko'rildi",
+      aiTyping: "AI yozmoqda",
       aiActive: "Bu suhbatni AI olib boryapti. Siz javob yozsangiz, AI shu murojaatda jim bo'ladi.",
       handoffChip: "Operator kerak",
       handoff: {

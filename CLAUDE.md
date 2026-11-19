@@ -5580,11 +5580,21 @@ kelishilgan (2026-11-19): App Secret serverning `.env` iga EMAS, paneldan.
   xabarlarga 4 s kutib bitta javob, fonda (webhook kutmaydi). AI javobi
   `instagram_messages.by_ai`; echo matn bo'yicha ham tanilib AI'niki
   qoladi. **Operator shu murojaatga yozsa (Cleanet'dan yoki Instagram
-  ilovasidan) AI murojaat yopilguncha JIM.** Mijoz odam so'rasa / model
-  yiqilsa / chegara — `ai_handoff_at` + `instagram_ai_handoff` xabari,
-  kartada «Operator kerak», keyin AI jim. AI faol paytda «mijoz yana
-  yozdi» xabari operatorga ketmaydi. AI javobi birinchi bog'lanish
-  (`first_contact_at`) sanalmaydi. Migratsiya `1793440000000`.
+  ilovasidan) AI murojaat yopilguncha JIM — jim bo'lishning YAGONA sababi.**
+  Mijoz odam so'rasa / model yiqilsa / chegara — `ai_handoff_at` +
+  `instagram_ai_handoff` xabari va kartada «Operator kerak», lekin bu
+  faqat BELGI: AI suhbatni davom ettiradi (dastlab jim bo'lardi — jonli
+  sinovda chegirma so'ragan mijoz «nega jim bo'lib qoldingiz?» deb qolgan).
+  Model yiqilsa mijozga BIR marta shablon («operatorga yetkazdim»).
+  Instagram uchun alohida USLUB qoidalari (`INSTAGRAM_ORDER_RULES`:
+  salom faqat birinchi javobda, avval javob keyin bitta savol, narx
+  e'tirozida tushunish + qiymat + davom). Mijoz «Ko'rildi» va «yozmoqda…»
+  ni ko'radi (`senderAction`), Cleanet'da «AI yozmoqda» (`aiTyping`) va
+  «Ko'rildi» (`messaging_seen` → `instagram_messages.read_at`; obuna
+  maydoni deploy'da o'zi yangilanadi, Meta panelida ham `messaging_seen`
+  yoqilishi kerak). AI faol paytda «mijoz yana yozdi» xabari operatorga
+  ketmaydi. AI javobi birinchi bog'lanish (`first_contact_at`) sanalmaydi.
+  Migratsiyalar `1793440000000`, `1793450000000`.
 Guardlar: `modules/meta/meta-webhook-rules.spec.ts`,
 `modules/meta/instagram-inbox.int.spec.ts`.
 
