@@ -1,6 +1,7 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AllowWhenLocked } from '../../common/decorators/subscription.decorator';
+import { Public } from '../../common/decorators/roles.decorator';
 import { PlatformSettingsService } from './platform-settings.service';
 
 @ApiTags('Platforma')
@@ -15,5 +16,20 @@ export class PlatformAboutController {
   @ApiOperation({ summary: 'Platforma aloqa ma\'lumotlari (/platform sahifasi)' })
   getAbout() {
     return this.settings.getAboutView();
+  }
+
+  // Ochiq huquqiy sahifalar (/privacy, /data-deletion) — tizimga kirmagan
+  // odamga ham (Meta tekshiruvchisi, Instagram'da yozgan mijoz). Faqat
+  // aloqa uchun kerak uch maydon, qolgani (sotuv raqami, versiya) berilmaydi.
+  @Get('contacts/public')
+  @Public()
+  @ApiOperation({ summary: 'Ochiq aloqa (maxfiylik sahifalari uchun)' })
+  async getPublicContacts() {
+    const a = await this.settings.getAboutView();
+    return {
+      contactEmail: a.contactEmail,
+      contactTelegram: a.contactTelegram,
+      supportPhone: a.supportPhone,
+    };
   }
 }

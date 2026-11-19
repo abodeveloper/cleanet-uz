@@ -74,6 +74,7 @@ import { OrderRequestsPage } from '@/pages/OrderRequestsPage';
 import { BotConversationsPage } from '@/pages/BotConversationsPage';
 import { AttendancePage } from '@/pages/AttendancePage';
 import { KioskPage } from '@/pages/KioskPage';
+import { LegalPage } from '@/pages/legal/LegalPage';
 import { CustomerAppPage } from '@/pages/customer-app/CustomerAppPage';
 import { IncentivesPage } from '@/pages/IncentivesPage';
 import { IncentiveDetailPage } from '@/pages/IncentiveDetailPage';
@@ -152,6 +153,9 @@ function AppRoutes() {
       <Route path="/kiosk" element={<KioskPage />} />
       {/* Mijozning Telegram Mini App'i — xodim sessiyasisiz, Telegram imzosi bilan. */}
       <Route path="/tg/:companyId/*" element={<CustomerAppPage />} />
+      {/* Ochiq huquqiy sahifalar — Meta ilovasini nashr qilish uchun shart. */}
+      <Route path="/privacy" element={<LegalPage kind="privacy" />} />
+      <Route path="/data-deletion" element={<LegalPage kind="data-deletion" />} />
       <Route
         path="/"
         element={
