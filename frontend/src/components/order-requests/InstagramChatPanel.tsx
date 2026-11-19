@@ -1,5 +1,12 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { Image as ImageIcon, Send, Sparkles, UserRound } from 'lucide-react';
+import {
+  Check,
+  CheckCheck,
+  Image as ImageIcon,
+  Send,
+  Sparkles,
+  UserRound,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { InfoCallout } from '@/components/common';
 import { Button } from '@/components/ui/button';
@@ -44,8 +51,6 @@ export function InstagramChatPanel({
   const messages = thread?.messages ?? [];
   const count = messages.length;
   const typing = !!thread?.aiTyping;
-  // Instagram'dagidek: «Ko'rildi» faqat oxirgi chiquvchi xabar ostida.
-  const lastOutId = [...messages].reverse().find((m) => m.direction === 'out')?.id;
 
   useEffect(() => {
     const el = listRef.current;
@@ -132,7 +137,8 @@ export function InstagramChatPanel({
             return (
               <Fragment key={m.id}>
                 {newDay ? (
-                  <p className="my-1.5 justify-self-center rounded-full bg-background px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground shadow-sm">
+                  // Telegram'dagidek: kun scroll paytida tepada yopishib turadi.
+                  <p className="sticky top-0 z-10 my-1.5 justify-self-center rounded-full bg-background/95 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground shadow-sm backdrop-blur">
                     {formatDate(m.sentAt)}
                   </p>
                 ) : null}
@@ -180,13 +186,16 @@ export function InstagramChatPanel({
                       </>
                     ) : null}
                     {formatTimeOfDay(m.sentAt, locale)}
+                    {inbound ? null : m.readAt ? (
+                      <CheckCheck
+                        className={cn('size-3.5', m.byAi ? 'text-sky-600' : 'text-white')}
+                        aria-label={t('orderRequests.instagram.seen')}
+                      />
+                    ) : (
+                      <Check className="size-3.5" aria-label={t('orderRequests.instagram.sent')} />
+                    )}
                   </p>
                 </div>
-                {m.id === lastOutId && m.readAt ? (
-                  <p className="-mt-0.5 justify-self-end pr-1 text-[10px] text-muted-foreground">
-                    {t('orderRequests.instagram.seen')}
-                  </p>
-                ) : null}
               </Fragment>
             );
           })
@@ -207,6 +216,15 @@ export function InstagramChatPanel({
           </div>
         ) : null}
       </div>
+
+      {open && thread?.aiIssue ? (
+        <InfoCallout tone="warning">
+          {t(`orderRequests.instagram.aiIssue.${issueKey(thread.aiIssue.outcome)}`)}
+          {thread.aiIssue.detail ? (
+            <span className="block opacity-70">{thread.aiIssue.detail}</span>
+          ) : null}
+        </InfoCallout>
+      ) : null}
 
       {open && canWork ? (
         thread?.canReply ? (
@@ -268,4 +286,11 @@ export function InstagramChatPanel({
       ) : null}
     </div>
   );
+}
+
+/** AI jurnali natijasi → ekrandagi sabab kaliti. */
+function issueKey(outcome: string): 'limit' | 'rejected' | 'failed' | 'skipped' {
+  return outcome === 'limit' || outcome === 'rejected' || outcome === 'skipped'
+    ? outcome
+    : 'failed';
 }

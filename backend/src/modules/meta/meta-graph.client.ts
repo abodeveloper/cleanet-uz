@@ -85,12 +85,24 @@ export class MetaGraphClient {
   async userProfile(
     token: string,
     igsid: string,
-  ): Promise<{ name: string | null; username: string | null }> {
-    const res = await this.get<{ name?: string; username?: string }>(
-      `/${igsid}`,
-      { fields: 'name,username', access_token: token },
-    );
-    return { name: res.name ?? null, username: res.username ?? null };
+  ): Promise<{
+    name: string | null;
+    username: string | null;
+    profilePic: string | null;
+  }> {
+    const res = await this.get<{
+      name?: string;
+      username?: string;
+      profile_pic?: string;
+    }>(`/${igsid}`, {
+      fields: 'name,username,profile_pic',
+      access_token: token,
+    });
+    return {
+      name: res.name ?? null,
+      username: res.username ?? null,
+      profilePic: res.profile_pic ?? null,
+    };
   }
 
   async sendText(

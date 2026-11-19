@@ -10,7 +10,8 @@ import { CompanyInstagramAccount } from '../../entities/company-instagram-accoun
 import { CustomerOrderRequest } from '../../entities/customer-order-request.entity';
 import { InstagramMessage } from '../../entities/instagram-message.entity';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
-import { InstagramAiAgentService } from './instagram-ai-agent.service';
+import { InstagramAiAgentService, chatIdOf } from './instagram-ai-agent.service';
+import { InstagramInboxService } from './instagram-inbox.service';
 import { MetaGraphClient, MetaGraphError } from './meta-graph.client';
 import {
   INSTAGRAM_REPLY_WINDOW_HOURS,
@@ -37,10 +38,17 @@ export class InstagramThreadService {
     private readonly graph: MetaGraphClient,
     private readonly platform: PlatformSettingsService,
     private readonly agent: InstagramAiAgentService,
+    private readonly inbox: InstagramInboxService,
   ) {}
 
-  async thread(requestId: string) {
+  /**
+   * `withDetail` — texnik sabab (model xatosi matni) faqat rahbarga, boshqalarga
+   * faqat sabab turi («chegara», «javob rad etildi»).
+   */
+  async thread(requestId: string, withDetail = false) {
     const request = await this.instagramRequest(requestId);
+    // Profil surati eskirgan bo'lsa — fonda (javobni kutdirmaydi).
+    void this.inbox.refreshProfile(request).catch(() => undefined);
     const rows = await this.messages.find({
       where: {
         companyId: request.companyId,
@@ -59,6 +67,8 @@ export class InstagramThreadService {
       aiActive: await this.agent.isActive(request.id),
       // Korxona AI'ni yoqqan — ekranda «AI'ni to'xtatish / AI'ga qaytarish».
       aiAvailable: await this.agent.enabled(request.companyId),
+      // AI oxirgi xabarga javob bera olmagan bo'lsa — nega (operator ko'rsin).
+      aiIssue: await this.aiIssue(request, rows, withDetail),
       // AI hozir javob yozyapti — operator ekranida «AI yozmoqda…».
       aiTyping: this.agent.isThinking(request.id),
       messages: rows.map((r) => ({
@@ -71,6 +81,36 @@ export class InstagramThreadService {
         byAi: r.byAi,
         readAt: r.readAt?.toISOString() ?? null,
       })),
+    };
+  }
+
+  /** AI jurnalidagi shu suhbatning oxirgi yozuvi — javob bo'lmagan bo'lsa. */
+  private async aiIssue(
+    request: CustomerOrderRequest,
+    rows: InstagramMessage[],
+    withDetail: boolean,
+  ): Promise<{ outcome: string; detail: string | null; at: string } | null> {
+    const [last]: { outcome: string; detail: string | null; created_at: Date }[] =
+      await this.messages.query(
+        `SELECT outcome, detail, created_at FROM customer_bot_ai_messages
+          WHERE company_id = $1 AND chat_id = $2
+          ORDER BY created_at DESC LIMIT 1`,
+        [
+          request.companyId,
+          chatIdOf(request.instagramAccountId!, request.instagramSenderId!),
+        ],
+      );
+    if (!last || last.outcome === 'answered') return null;
+    // Undan keyin operator javob yozgan bo'lsa — eskirgan (shablon emas).
+    const issueAt = new Date(last.created_at);
+    const humanAfter = rows.some(
+      (r) => r.direction === 'out' && !r.byAi && r.sentAt > issueAt,
+    );
+    if (humanAfter) return null;
+    return {
+      outcome: last.outcome,
+      detail: withDetail ? last.detail : null,
+      at: issueAt.toISOString(),
     };
   }
 

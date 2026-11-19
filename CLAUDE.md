@@ -5586,8 +5586,14 @@ kelishilgan (2026-11-19): App Secret serverning `.env` iga EMAS, paneldan.
   mijoz xabari bo'lsa AI darhol javob beradi, operator yozgan oxirgi 3 xabar
   AI ma'lumotida (`operatorSaid` — zid gapirmasin). Avtomatik qaytish ATAYLAB
   yo'q (operator «hozir aniqlab aytaman» deb ketgan bo'lishi mumkin).**
-  Yozishma kun bo'yicha ajratilgan, xabarda faqat soat (`businessDayKey`,
-  `formatTimeOfDay`).
+  Yozishma kun bo'yicha ajratilgan (kun scroll'da tepada yopishadi), xabarda
+  faqat soat (`businessDayKey`, `formatTimeOfDay`), chiquvchida ✓ / ✓✓
+  (`read_at`). Instagram yuboruvchisi chegarasi — ulangan mijozniki (20),
+  mehmonniki (5) EMAS. AI javob bermasa sababi yozishmada (`aiIssue`,
+  texnik tafsilot faqat rahbarga) va operatorga «yana yozdi» xabari boradi
+  (`handlesAlone`); shablon ketma-ket takrorlanmaydi. Profil surati
+  (`instagram_profile_pic`, Meta havolasi — suhbat ochilganda sutkada bir
+  yangilanadi).
   Mijoz odam so'rasa / model yiqilsa / chegara — `ai_handoff_at` +
   `instagram_ai_handoff` xabari va kartada «Operator kerak», lekin bu
   faqat BELGI: AI suhbatni davom ettiradi (dastlab jim bo'lardi — jonli
@@ -5601,7 +5607,8 @@ kelishilgan (2026-11-19): App Secret serverning `.env` iga EMAS, paneldan.
   maydoni deploy'da o'zi yangilanadi, Meta panelida ham `messaging_seen`
   yoqilishi kerak). AI faol paytda «mijoz yana yozdi» xabari operatorga
   ketmaydi. AI javobi birinchi bog'lanish (`first_contact_at`) sanalmaydi.
-  Migratsiyalar `1793440000000`, `1793450000000`, `1793460000000`.
+  Migratsiyalar `1793440000000`, `1793450000000`, `1793460000000`,
+  `1793470000000`.
 Guardlar: `modules/meta/meta-webhook-rules.spec.ts`,
 `modules/meta/instagram-inbox.int.spec.ts`.
 

@@ -64,7 +64,9 @@ export class CustomerBotAiService implements OnModuleInit {
 
   async answer(q: CustomerBotAiQuestion): Promise<CustomerBotAiAnswer> {
     const block = customerAiLimitBlock({
-      linked: !!q.customerId,
+      // Instagram yuboruvchisi noma'lum mehmon EMAS (profil, IGSID bor) —
+      // mehmon chegarasi (5) jonli sinovda 5 javobdan keyin AI'ni o'chirgan.
+      linked: !!q.customerId || q.facts.channel === 'instagram',
       ...(await this.countsToday(q.companyId, q.chatId)),
     });
     if (block) return 'limit';

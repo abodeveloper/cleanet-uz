@@ -59,6 +59,8 @@ export interface OrderRequest {
   /** Instagram Direct murojaati (`source = instagram`). */
   instagram?: {
     username: string | null;
+    /** Profil surati (Meta havolasi — eskirishi mumkin, xatoda bosh harf). */
+    profilePic?: string | null;
     /** AI agenti suhbatni operatorga o'tkazdi. */
     aiHandoffAt?: string | null;
     aiHandoffReason?: 'operator' | 'failed' | 'limit' | null;
@@ -138,6 +140,8 @@ export interface InstagramThread {
   aiActive?: boolean;
   /** Korxona Instagram AI'ni yoqqan — «AI'ni to'xtatish / qaytarish» tugmasi. */
   aiAvailable?: boolean;
+  /** AI oxirgi xabarga javob bera olmadi — nega (`detail` faqat rahbarga). */
+  aiIssue?: { outcome: string; detail: string | null; at: string } | null;
   /** AI hozir javob yozyapti. */
   aiTyping?: boolean;
   messages: {

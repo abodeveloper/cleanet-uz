@@ -236,6 +236,8 @@ export class InstagramInboxService {
         { id: stored.requestId },
         {
           instagramUsername: profile.username,
+          instagramProfilePic: profile.profilePic,
+          instagramProfileAt: new Date(),
           ...(name ? {} : { customerName: profile.name ?? profile.username }),
         },
       );
@@ -245,7 +247,7 @@ export class InstagramInboxService {
     this.agent.schedule(stored.requestId);
     // AI suhbatni olib borayotganda «mijoz yana yozdi» xabari ketmaydi:
     // operator yozsa AI jim bo'ladi. Yangi murojaat xabari esa doim boradi.
-    if (!stored.created && (await this.agent.isActive(stored.requestId))) {
+    if (!stored.created && (await this.agent.handlesAlone(stored.requestId))) {
       return;
     }
     const gapOk =
@@ -263,21 +265,58 @@ export class InstagramInboxService {
     });
   }
 
+  /**
+   * Profil suratini yangilash (Meta havolasi eskiradi) — suhbat ochilganda,
+   * sutkada ko'pi bilan bir marta, fonda. Xato jim.
+   */
+  async refreshProfile(request: CustomerOrderRequest): Promise<void> {
+    if (!request.instagramAccountId || !request.instagramSenderId) return;
+    const at = request.instagramProfileAt?.getTime() ?? 0;
+    if (Date.now() - at < 24 * 3_600_000) return;
+    const account = await this.accounts.findOne({
+      where: {
+        companyId: request.companyId,
+        igAccountId: request.instagramAccountId,
+        disconnectedAt: IsNull(),
+      },
+      select: ['id'],
+    });
+    if (!account) return;
+    // Bir vaqtda ikki marta so'ralmasin — vaqt oldindan belgilanadi.
+    await this.dataSource
+      .getRepository(CustomerOrderRequest)
+      .update({ id: request.id }, { instagramProfileAt: new Date() });
+    const p = await this.profile(account.id, request.instagramSenderId);
+    if (p.profilePic || p.username) {
+      await this.dataSource.getRepository(CustomerOrderRequest).update(
+        { id: request.id },
+        {
+          instagramProfilePic: p.profilePic,
+          ...(p.username ? { instagramUsername: p.username } : {}),
+        },
+      );
+    }
+  }
+
   private async profile(
     accountRowId: string,
     igsid: string,
-  ): Promise<{ name: string | null; username: string | null }> {
+  ): Promise<{
+    name: string | null;
+    username: string | null;
+    profilePic: string | null;
+  }> {
     try {
       const row = await this.accounts.findOne({
         where: { id: accountRowId },
         select: ['id', 'accessToken'],
       });
       const token = this.platform.openValue(row?.accessToken);
-      if (!token) return { name: null, username: null };
+      if (!token) return { name: null, username: null, profilePic: null };
       return await this.graph.userProfile(token, igsid);
     } catch (err) {
       this.logger.warn(`Instagram profili olinmadi: ${String(err)}`);
-      return { name: null, username: null };
+      return { name: null, username: null, profilePic: null };
     }
   }
 

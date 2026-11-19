@@ -1074,6 +1074,13 @@ export const en: TranslationSchema = {
       phoneSave: 'Save',
       phoneSaved: 'Number saved — the person was added to customers',
       aiLabel: "AI",
+      sent: "Sent",
+      aiIssue: {
+        limit: "The AI didn't reply: daily limit reached — please reply to the customer.",
+        rejected: "The AI reply failed the check (e.g. an unsupported number or promise) — please reply.",
+        failed: "The AI couldn't reply (model or key error) — please reply to the customer.",
+        skipped: "The AI was off (not set up or monthly budget used up) — please reply.",
+      },
       modeAi: "AI is replying",
       modeOperator: "An operator is replying",
       pauseAi: "Stop AI",

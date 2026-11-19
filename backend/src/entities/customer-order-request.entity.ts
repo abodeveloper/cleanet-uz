@@ -137,6 +137,17 @@ export class CustomerOrderRequest extends BaseTenantEntity {
   })
   instagramUsername: string | null;
 
+  /**
+   * Profil surati — Meta CDN havolasi (bir necha kunda eskiradi), shuning
+   * uchun `instagram_profile_at` bilan: suhbat ochilganda sutkadan eski
+   * bo'lsa fonda yangilanadi. Faylni o'zimizga yuklamaymiz.
+   */
+  @Column({ name: 'instagram_profile_pic', type: 'text', nullable: true })
+  instagramProfilePic: string | null;
+
+  @Column({ name: 'instagram_profile_at', type: 'timestamptz', nullable: true })
+  instagramProfileAt: Date | null;
+
   /** Qaysi Telegram chatdan — javob yuborish va soxta bo'lsa to'sish uchun. */
   @Column({ name: 'chat_id', type: 'varchar', length: 64, nullable: true })
   chatId: string | null;

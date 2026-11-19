@@ -1210,6 +1210,7 @@ export class OrderRequestsService {
       instagram: r.instagramSenderId
         ? {
             username: r.instagramUsername,
+            profilePic: r.instagramProfilePic,
             // AI agenti suhbatni operatorga o'tkazdi — kartada «Operator kerak».
             aiHandoffAt: r.aiHandoffAt,
             aiHandoffReason: r.aiHandoffReason,

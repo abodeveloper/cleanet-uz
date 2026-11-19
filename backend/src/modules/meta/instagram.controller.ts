@@ -102,8 +102,11 @@ export class InstagramController {
   @Get('order-requests/:id/instagram')
   @Roles(...HANDLERS)
   @ApiOperation({ summary: 'Murojaatdagi Instagram suhbati' })
-  thread(@Param('id', ParseUUIDPipe) id: string) {
-    return this.threads.thread(id);
+  thread(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.threads.thread(id, user.role === UserRole.COMPANY_ADMIN);
   }
 
   @Post('order-requests/:id/instagram/ai')

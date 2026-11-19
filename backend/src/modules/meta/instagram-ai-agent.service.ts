@@ -98,9 +98,20 @@ export class InstagramAiAgentService {
   }
 
   /**
-   * Shu murojaatda AI hozir javob beryaptimi — shunda «mijoz yana yozdi»
-   * xabari operatorga yuborilmaydi (u yozsa AI jim bo'lardi).
+   * «Mijoz yana yozdi» xabarini yubormaslik mumkinmi: AI faol VA operatorga
+   * o'tkazilmagan. O'tkazilgan bo'lsa (AI yiqilgan, chegara) operator har
+   * yangi xabarni bilishi shart — aks holda mijoz ikki tomondan javobsiz.
    */
+  async handlesAlone(requestId: string): Promise<boolean> {
+    const request = await this.requests.findOne({
+      where: { id: requestId },
+      select: ['id', 'companyId', 'status', 'aiResumedAt', 'aiPausedAt', 'aiHandoffAt'],
+    });
+    if (!request || request.aiHandoffAt) return false;
+    return this.mayAnswer(request);
+  }
+
+  /** Shu murojaatda AI hozir javob beryaptimi (operator yozmagan, to'xtatilmagan). */
   async isActive(requestId: string): Promise<boolean> {
     const request = await this.requests.findOne({
       where: { id: requestId },
@@ -224,10 +235,13 @@ export class InstagramAiAgentService {
       facts,
     });
     if (answer === 'limit' || !answer) {
-      // Mijoz javobsiz qolmaydi: shablon bir marta (yangi o'tkazishda),
-      // AI keyingi xabarda yana urinadi.
-      if (await this.handOff(request, answer === 'limit' ? 'limit' : 'failed')) {
-        await this.send(request, holdingMessage(langOf(pending)));
+      // Mijoz javobsiz qolmaydi: shablon — lekin ketma-ket takrorlanmaydi
+      // (oxirgi chiquvchi xabar allaqachon shablon bo'lsa jim; operatorga
+      // har yangi xabar xabari boradi — `handlesAlone`).
+      await this.handOff(request, answer === 'limit' ? 'limit' : 'failed');
+      const hold = holdingMessage(langOf(pending));
+      if ((await this.lastOutText(request.id)) !== hold) {
+        await this.send(request, hold);
       }
       return;
     }
@@ -322,6 +336,15 @@ export class InstagramAiAgentService {
       },
     });
     return n > 0;
+  }
+
+  private async lastOutText(requestId: string): Promise<string | null> {
+    const row = await this.messages.findOne({
+      where: { requestId, direction: 'out' },
+      order: { sentAt: 'DESC' },
+      select: ['id', 'text'],
+    });
+    return row?.text?.trim() ?? null;
   }
 
   /** Operator shu murojaatda yozgan oxirgi 3 xabar (AI'ga qaytarilgan suhbat). */

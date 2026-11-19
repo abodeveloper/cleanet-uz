@@ -1072,6 +1072,13 @@ export const uzLatn = {
       phoneSave: 'Saqlash',
       phoneSaved: 'Raqam saqlandi — odam mijozlar bazasiga qo\'shildi',
       aiLabel: "AI",
+      sent: "Yuborildi",
+      aiIssue: {
+        limit: "AI javob bermadi: kunlik chegara tugadi — mijozga siz javob bering.",
+        rejected: "AI javobi tekshiruvdan o'tmadi (masalan, asossiz raqam yoki va'da) — mijozga siz javob bering.",
+        failed: "AI javob bera olmadi (model xatosi yoki kalit) — mijozga siz javob bering.",
+        skipped: "AI ishlamadi (sozlanmagan yoki oylik hisob tugagan) — mijozga siz javob bering.",
+      },
       modeAi: "AI javob beryapti",
       modeOperator: "Operator javob beryapti",
       pauseAi: "AI'ni to'xtatish",

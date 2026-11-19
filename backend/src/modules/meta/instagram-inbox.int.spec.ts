@@ -41,6 +41,7 @@ const senderAction = jest.fn().mockResolvedValue(undefined);
 const idleAgent = {
   schedule: () => undefined,
   isActive: async () => false,
+  handlesAlone: async () => false,
   isOwnEcho: () => false,
 };
 const userProfile = jest.fn();
