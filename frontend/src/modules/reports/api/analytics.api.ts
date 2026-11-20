@@ -588,7 +588,11 @@ export interface CustomersReport {
   newOrders: number;
   returningOrders: number;
   segments: { segment: string; count: number }[];
-  sources: { source: string; count: number }[];
+  /**
+   * `reliable` — manbasi haqiqatan so'ralgan yoki reklamadan aniqlangan
+   * mijozlar; qolgani eski «Instagram» standarti bilan yozilgan bo'lishi mumkin.
+   */
+  sources: { source: string; count: number; reliable?: number }[];
   topCustomers: {
     customerId: string;
     name: string;

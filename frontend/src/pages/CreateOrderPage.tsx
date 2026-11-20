@@ -132,13 +132,25 @@ function defaultFollowUpDatetime() {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-export function CreateOrderPage() {
+/**
+ * Forma boshqa sahifa ICHIDA (murojaatdagi yon panel, 2026-11-20): URL o'rniga
+ * shu parametrlar, saqlash va bekor qilish chaqiruvchiga qaytadi — sahifa
+ * almashmaydi.
+ */
+export type EmbeddedOrderForm = {
+  params: URLSearchParams;
+  onSaved: () => void;
+  onCancel: () => void;
+};
+
+export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } = {}) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
   const { followUpDeferReasonOptions, operatorDeclineReasonOptions } =
     useLabels();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [urlParams] = useSearchParams();
+  const searchParams = embedded?.params ?? urlParams;
   const urlFollowUpId = searchParams.get("followUpId") ?? "";
   const { data: botRequest } = useOrderRequest(searchParams.get("requestId"));
   /**
@@ -389,6 +401,10 @@ export function CreateOrderPage() {
 
   const onSubmit = async (data: OperatorCallFormData) => {
     const result = await handleCall.mutateAsync(data);
+    if (embedded) {
+      embedded.onSaved();
+      return;
+    }
     if (result.outcome === "order" && result.order) {
       navigate(`/orders/${result.order.id}`);
       return;
@@ -432,6 +448,7 @@ export function CreateOrderPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 select-none">
+      {embedded ? null : (
       <PageHeader
         title={t("operatorCall.title")}
         description={t("operatorCall.description")}
@@ -443,6 +460,7 @@ export function CreateOrderPage() {
           </Button>
         }
       />
+      )}
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
@@ -1341,7 +1359,7 @@ export function CreateOrderPage() {
                   type="button"
                   variant="outline"
                   className="sm:flex-1"
-                  onClick={() => navigate("/orders")}
+                  onClick={() => (embedded ? embedded.onCancel() : navigate("/orders"))}
                 >
                   {t("common.actions.cancel")}
                 </Button>

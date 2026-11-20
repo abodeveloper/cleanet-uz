@@ -1063,7 +1063,23 @@ export const uzLatn = {
     },
   },
   orderRequests: {
+    orderSheet: {
+      title: 'Buyurtma ochish · {{name}}',
+      hint: 'So\'rov ma\'lumoti bilan to\'ldirilgan. Saqlangach murojaat yopiladi va keyingisi ochiladi.',
+    },
     inbox: {
+      nextStep: {
+        title: 'Keyingi qadam',
+        unclaimed: 'Hech kim olmagan — oling va mijoz bilan bog\'laning.',
+        viewOnly: 'Sizda bu murojaat bilan ishlash huquqi yo\'q.',
+        passed: 'o\'tib ketgan',
+      },
+      cannotReply: {
+        noBot: 'Korxona boti ulanmagan — mijozga bu yerdan yozib bo\'lmaydi.',
+        noChat: 'Bu murojaatda yozishma yo\'q — mijoz bilan qo\'ng\'iroqda gaplashing.',
+        call: 'Qo\'ng\'iroq qilish',
+        window: '24 soatdan ko\'p o\'tdi — Instagram endi javob yuborishga ruxsat bermaydi.',
+      },
       duplicates: {
         title: "Shu odamning yana bitta ochiq murojaati bor",
         hint: "U boshqa kanaldan yozgan. Birlashtirsangiz yozishma, izoh va eslatmalar shu murojaatga o'tadi.",
@@ -1182,7 +1198,7 @@ export const uzLatn = {
       notePlaceholder: "Hamkasblar uchun izoh — mijozga ham, AI'ga ham ko'rinmaydi",
       replyPlaceholder: "Mijozga javob… «/» — tez javoblar",
       mode: {
-        reply: "Javob",
+        reply: "Mijozga yozish",
         note: "Ichki izoh",
       },
       saveNote: "Izohni saqlash",
@@ -1326,6 +1342,9 @@ export const uzLatn = {
     outsideArea: 'Xizmat hududidan tashqarida · sexdan {{km}} km',
     openMap: 'Xaritada ochish',
     sources: {
+      walk_in: 'Do\'konga keldi',
+      whatsapp: 'WhatsApp',
+      other: 'Boshqa',
       bot_chat: "Telegram bot",
       instagram: 'Instagram',
       all: 'Hammasi',
@@ -2952,6 +2971,7 @@ export const uzLatn = {
       conversionSub: "{{converted}}/{{total}} qo'ng'iroq",
       bySegment: "Mijoz turi bo'yicha (hozir)",
       bySource: "Qayerdan kelgani (hozir)",
+      sourceUnreliable: '{{count}} ta mijozning manbasi so\'ralmagan — eski «Instagram» standarti bilan yozilgan bo\'lishi mumkin, ishonchsiz.',
       newVsReturning: 'Yangi va takroriy',
       newOrders: 'Yangi mijoz',
       returningOrders: 'Takroriy mijoz',
@@ -9662,11 +9682,11 @@ export const uzLatn = {
     title: 'Reklama',
     description: 'Qaysi reklama qancha murojaat va buyurtma olib keldi',
     empty: 'Hali reklama qo\'shilmagan. Instagram reklamasi, flayer yoki banner uchun reklama qo\'shing — har biriga alohida havola va QR beriladi.',
-    verdict: 'Bu davrda reklamalardan {{requests}} ta murojaat keldi, {{orders}} tasi buyurtma bo\'ldi — {{revenue}} tushum.',
-    verdictSpend: 'Reklamaga {{spend}} sarflandi — bitta buyurtma {{perOrder}} ga tushdi.',
+    verdict: 'Bu davrda reklamalardan {{requests}} ta murojaat keldi; reklama olib kelgan {{orders}} kishi birinchi buyurtmasini berdi — 90 kunda {{revenue}} tushum.',
+    verdictSpend: 'Reklamaga {{spend}} sarflandi — bitta yangi mijoz {{perOrder}} ga tushdi.',
     verdictSpendNoOrders: 'Reklamaga {{spend}} sarflandi, hali buyurtma yo\'q.',
     verdictNoSpend: 'Sarflangan pul kiritilmagan — bitta buyurtma narxini hisoblash uchun «Sarflangan pul» ga kiriting.',
-    organic: 'Reklamasiz (o\'zi qo\'ng\'iroq qilgan, botga o\'zi kirgan): {{requests}} ta murojaat, {{orders}} ta buyurtma.',
+    organic: 'Reklamasiz (o\'zi qo\'ng\'iroq qilgan, botga o\'zi kirgan): {{requests}} ta murojaat, {{orders}} ta yangi mijoz.',
     howItWorks: 'Havolani bosib botga kirgan odamning 30 kun ichidagi murojaati va reklama raqamiga qo\'ng\'iroq qilganning murojaati shu reklamaga yoziladi. Instagram Direct\'ga to\'g\'ridan-to\'g\'ri yozganlar hozircha aniqlanmaydi.',
     archived: 'Tugagan',
     noBot: {
@@ -9684,8 +9704,8 @@ export const uzLatn = {
       name: 'Reklama',
       visits: 'Bosganlar',
       requests: 'Murojaat',
-      orders: 'Buyurtma',
-      revenue: 'Tushum',
+      orders: 'Yangi mijoz',
+      revenue: 'Tushum (90 kun)',
       spend: 'Sarf',
       perOrder: '1 buyurtma narxi',
     },
@@ -9786,7 +9806,7 @@ export const uzLatn = {
       addressSearchHint:
         'Yozing — xaritadan mos joylar chiqadi. Birini tanlang, nuqta o‘zi qo‘yiladi.',
       segment: 'Mijoz profili',
-      source: 'Qayerdan topildi',
+      source: 'Qayerdan bildi',
       sourceNote: 'Manba izohi',
       sourceNoteReferral: 'Kim tavsiya qildi',
       sourceNoteManualPlaceholder: 'Masalan: Billboard, eski mijoz...',

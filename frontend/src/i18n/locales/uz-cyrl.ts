@@ -1065,7 +1065,23 @@ export const uzCyrl: TranslationSchema = {
     },
   },
   orderRequests: {
+    orderSheet: {
+      title: 'Буюртма очиш · {{name}}',
+      hint: 'Сўров маълумоти билан тўлдирилган. Сақлангач мурожаат ёпилади ва кейингиси очилади.',
+    },
     inbox: {
+      nextStep: {
+        title: 'Кейинги қадам',
+        unclaimed: 'Ҳеч ким олмаган — олинг ва мижоз билан боғланинг.',
+        viewOnly: 'Сизда бу мурожаат билан ишлаш ҳуқуқи йўқ.',
+        passed: 'ўтиб кетган',
+      },
+      cannotReply: {
+        noBot: 'Корхона боти уланмаган — мижозга бу ердан ёзиб бўлмайди.',
+        noChat: 'Бу мурожаатда ёзишма йўқ — мижоз билан қўнғироқда гаплашинг.',
+        call: 'Қўнғироқ қилиш',
+        window: '24 соатдан кўп ўтди — Instagram энди жавоб юборишга рухсат бермайди.',
+      },
       duplicates: {
         title: "Шу одамнинг яна битта очиқ мурожаати бор",
         hint: "У бошқа каналдан ёзган. Бирлаштирсангиз ёзишма, изоҳ ва эслатмалар шу мурожаатга ўтади.",
@@ -1184,7 +1200,7 @@ export const uzCyrl: TranslationSchema = {
       notePlaceholder: "Ҳамкасблар учун изоҳ — мижозга ҳам, AI'га ҳам кўринмайди",
       replyPlaceholder: "Мижозга жавоб… «/» — тез жавоблар",
       mode: {
-        reply: "Жавоб",
+        reply: "Мижозга ёзиш",
         note: "Ички изоҳ",
       },
       saveNote: "Изоҳни сақлаш",
@@ -1328,6 +1344,9 @@ export const uzCyrl: TranslationSchema = {
     outsideArea: 'Хизмат ҳудудидан ташқарида · цехдан {{km}} км',
     openMap: 'Харитада очиш',
     sources: {
+      walk_in: 'Дўконга келди',
+      whatsapp: 'WhatsApp',
+      other: 'Бошқа',
       bot_chat: "Telegram бот",
       instagram: 'Instagram',
       all: 'Ҳаммаси',
@@ -2950,6 +2969,7 @@ export const uzCyrl: TranslationSchema = {
       conversionSub: '{{converted}}/{{total}} қўнғироқ',
       bySegment: 'Мижоз тури бўйича (ҳозир)',
       bySource: 'Қаердан келгани (ҳозир)',
+      sourceUnreliable: '{{count}} та мижознинг манбаси сўралмаган — эски «Instagram» стандарти билан ёзилган бўлиши мумкин, ишончсиз.',
       newVsReturning: 'Янги ва такрорий',
       newOrders: 'Янги мижоз',
       returningOrders: 'Такрорий мижоз',
@@ -9629,11 +9649,11 @@ export const uzCyrl: TranslationSchema = {
     title: 'Реклама',
     description: 'Қайси реклама қанча мурожаат ва буюртма олиб келди',
     empty: 'Ҳали реклама қўшилмаган. Instagram рекламаси, флаер ёки баннер учун реклама қўшинг — ҳар бирига алоҳида ҳавола ва QR берилади.',
-    verdict: 'Бу даврда рекламалардан {{requests}} та мурожаат келди, {{orders}} таси буюртма бўлди — {{revenue}} тушум.',
-    verdictSpend: 'Рекламага {{spend}} сарфланди — битта буюртма {{perOrder}} га тушди.',
+    verdict: 'Бу даврда рекламалардан {{requests}} та мурожаат келди, реклама олиб келган {{orders}} киши биринчи буюртмасини берди — 90 кунда {{revenue}} тушум.',
+    verdictSpend: 'Рекламага {{spend}} сарфланди — битта янги мижоз {{perOrder}} га тушди.',
     verdictSpendNoOrders: 'Рекламага {{spend}} сарфланди, ҳали буюртма йўқ.',
     verdictNoSpend: 'Сарфланган пул киритилмаган — битта буюртма нархини ҳисоблаш учун «Сарфланган пул» га киритинг.',
-    organic: 'Рекламасиз (ўзи қўнғироқ қилган, ботга ўзи кирган): {{requests}} та мурожаат, {{orders}} та буюртма.',
+    organic: 'Рекламасиз (ўзи қўнғироқ қилган, ботга ўзи кирган): {{requests}} та мурожаат, {{orders}} та янги мижоз.',
     howItWorks: 'Ҳаволани босиб ботга кирган одамнинг 30 кун ичидаги мурожаати ва реклама рақамига қўнғироқ қилганнинг мурожаати шу рекламага ёзилади. Instagram Direct\'га тўғридан-тўғри ёзганлар ҳозирча аниқланмайди.',
     archived: 'Тугаган',
     noBot: {
@@ -9651,8 +9671,8 @@ export const uzCyrl: TranslationSchema = {
       name: 'Реклама',
       visits: 'Босганлар',
       requests: 'Мурожаат',
-      orders: 'Буюртма',
-      revenue: 'Тушум',
+      orders: 'Янги мижоз',
+      revenue: 'Тушум (90 кун)',
       spend: 'Сарф',
       perOrder: '1 буюртма нархи',
     },
@@ -9753,7 +9773,7 @@ export const uzCyrl: TranslationSchema = {
       addressSearchHint:
         'Ёзинг — харитадан мос жойлар чиқади. Бирини танланг, нуқта ўзи қўйилади.',
       segment: 'Мижоз профили',
-      source: 'Қаердан топилди',
+      source: 'Қаердан билди',
       sourceNote: 'Манба изоҳи',
       sourceNoteReferral: 'Ким тавсия қилди',
       sourceNoteManualPlaceholder: 'Масалан: Billboard, эски мижоз...',

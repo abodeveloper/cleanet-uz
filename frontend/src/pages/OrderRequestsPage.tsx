@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { areaKmText } from '@/modules/customers/service-area';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ClipboardList,
   ExternalLink,
+  Hand,
   MessageCircleMore,
   Phone,
   PhoneCall,
@@ -36,15 +38,16 @@ import {
 } from '@/components/order-requests/request-parts';
 import { useNow } from '@/hooks/useNow';
 import { useFormatDate, useTranslation } from '@/i18n';
-import { formatTimeOfDay } from '@/lib/format-date';
+import { businessDayKey, formatTimeOfDay } from '@/lib/format-date';
 import { formatPhoneOrDash, toTelHref } from '@/lib/phone';
 import { useManagerAccess } from '@/lib/use-manager-access';
 import { cn } from '@/lib/utils';
+import { OrderFormSheet } from '@/components/order-requests/OrderFormSheet';
 import { useInstagramConnected } from '@/modules/companies/hooks/useCompanyBranding';
 import {
   INBOX_CHANNELS,
   INBOX_VIEWS,
-  LEAD_STAGES,
+  useClaimOrderRequest,
   useInbox,
   useMarkOrderRequestCalling,
   useOrderRequest,
@@ -248,6 +251,10 @@ export function OrderRequestsPage() {
             id={selectedId}
             onBack={() => set({ id: null })}
             onOpen={(other) => set({ id: other })}
+            onSaved={() =>
+              // Buyurtma ochildi — murojaat yopildi, ro'yxatdagi keyingisi.
+              set({ id: items.find((i) => i.id !== selectedId)?.id ?? null })
+            }
           />
         ) : (
           <div className="hidden flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground md:flex">
@@ -527,16 +534,20 @@ function RequestWorkspace({
   id,
   onBack,
   onOpen,
+  onSaved,
 }: {
   id: string;
   onBack: () => void;
   onOpen: (id: string) => void;
+  onSaved: () => void;
 }) {
   const { t } = useTranslation();
   const { data: request, isLoading } = useOrderRequest(id);
   const { customers: canWork } = useManagerAccess();
   const markCalling = useMarkOrderRequestCalling();
   const [calling, setCalling] = useState(false);
+  // «Kelishildi» → buyurtma formasi yon panelda (sahifa almashmaydi).
+  const [orderHref, setOrderHref] = useState<string | null>(null);
   // Kichik ekranda murojaat paneli suhbat ustida ochiladi.
   const [leadOpen, setLeadOpen] = useState(false);
   // Bitta odam ikki kanaldan yozgan (birlashtirilgan murojaat) — o'rtada tab.
@@ -642,9 +653,11 @@ function RequestWorkspace({
             {t(`${K}.closePanel`)}
           </Button>
         </div>
-        {request.stage ? <StageBar stage={request.stage} /> : null}
+        {/* «Keyingi qadam» TEPADA (2026-11-20): operatorning birinchi savoli —
+            «men nima qilaman?»; ilgari asosiy tugma ustun tagida edi. */}
+        <NextStep request={request} canWork={canWork} onRecord={() => setCalling(true)} />
         <div className="flex flex-wrap items-center gap-1.5">
-          <LeadChips request={request} canWork={canWork} />
+          {request.owner ? <LeadChips request={request} canWork={canWork} /> : null}
           <CustomerContext request={request} />
         </div>
         {open ? (
@@ -682,7 +695,9 @@ function RequestWorkspace({
             )}
           </dd>
           <dt className="text-muted-foreground">{t(`${K}.fact.when`)}</dt>
-          <dd>{t(`orderRequests.when.${request.preferredWhen}`)}</dd>
+          <dd>
+            <WhenFact when={request.preferredWhen} createdAt={request.createdAt} />
+          </dd>
           <dt className="text-muted-foreground">{t('orderRequests.rows.address')}</dt>
           <dd>
             {request.addressText ?? request.customer.address ?? (
@@ -704,16 +719,6 @@ function RequestWorkspace({
         {open ? <OpenState request={request} /> : null}
         {open ? <RequestReminders requestId={request.id} canWork={canWork} /> : null}
         <div className="mt-auto grid gap-2 pt-2">
-          {open ? (
-            canWork ? (
-              <Button onClick={() => setCalling(true)}>
-                <ClipboardList className="size-4" />
-                {t('orderRequests.actions.recordOutcome')}
-              </Button>
-            ) : null
-          ) : (
-            <ClosedOutcome request={request} />
-          )}
           {request.customer.id ? (
             <Button variant="outline" asChild>
               <Link to={`/customers/${request.customer.id}`}>
@@ -725,26 +730,97 @@ function RequestWorkspace({
         </div>
       </aside>
 
-      {calling ? <CallDialog request={request} onClose={() => setCalling(false)} /> : null}
+      {calling ? (
+        <CallDialog
+          request={request}
+          onClose={() => setCalling(false)}
+          onAgreed={(href) => setOrderHref(href)}
+        />
+      ) : null}
+      <OrderFormSheet
+        href={orderHref}
+        title={request.customer.fullName}
+        onClose={() => setOrderHref(null)}
+        onSaved={() => {
+          setOrderHref(null);
+          onSaved();
+        }}
+      />
     </div>
   );
 }
 
-function StageBar({ stage }: { stage: (typeof LEAD_STAGES)[number] }) {
+/**
+ * «Keyingi qadam» — BITTA asosiy tugma: hech kim olmagan bo'lsa «Olish»,
+ * olingan bo'lsa «Natijani yozish»; yopilganda — natija.
+ */
+function NextStep({
+  request,
+  canWork,
+  onRecord,
+}: {
+  request: OrderRequest;
+  canWork: boolean;
+  onRecord: () => void;
+}) {
   const { t } = useTranslation();
-  const at = LEAD_STAGES.indexOf(stage);
-  // Nomlar tor ustunlarga sig'maydi — faqat joriy holat yoziladi.
+  const claim = useClaimOrderRequest();
+  const open = request.status === 'pending';
+  if (!open) return <ClosedOutcome request={request} />;
+  const unclaimed = !request.owner;
   return (
-    <div className="space-y-1.5">
-      <p className="text-xs text-muted-foreground">
-        {t(`${K}.stage`)}:{' '}
-        <span className="font-medium text-foreground">{t(`orderRequests.pipeline.${stage}`)}</span>
-      </p>
-      <div className="flex gap-1" aria-hidden>
-        {LEAD_STAGES.map((s, i) => (
-          <span key={s} className={cn('h-1 flex-1 rounded-full', i <= at ? 'bg-primary' : 'bg-muted')} />
-        ))}
-      </div>
+    <div className="grid gap-2 rounded-xl border border-primary/25 bg-primary/5 p-3">
+      <p className="text-xs font-medium text-muted-foreground">{t(`${K}.nextStep.title`)}</p>
+      {canWork ? (
+        unclaimed ? (
+          <>
+            <p className="text-sm">{t(`${K}.nextStep.unclaimed`)}</p>
+            <Button
+              disabled={claim.isPending}
+              onClick={() =>
+                claim
+                  .mutateAsync(request.id)
+                  .catch((err) => toast.error(err instanceof Error ? err.message : String(err)))
+              }
+            >
+              <Hand className="size-4" />
+              {t('orderRequests.claim')}
+            </Button>
+          </>
+        ) : (
+          <Button onClick={onRecord}>
+            <ClipboardList className="size-4" />
+            {t('orderRequests.actions.recordOutcome')}
+          </Button>
+        )
+      ) : (
+        <p className="text-sm text-muted-foreground">{t(`${K}.nextStep.viewOnly`)}</p>
+      )}
     </div>
+  );
+}
+
+/**
+ * «Qachon» — aniq SANA bilan: botdagi «Bugun» so'rov kunining bugunisi, 6
+ * kundan keyin ham «Bugun» deb yozilardi. O'tib ketgan bo'lsa shuni aytadi.
+ */
+function WhenFact({ when, createdAt }: { when: string; createdAt: string }) {
+  const { t } = useTranslation();
+  const { formatDate } = useFormatDate();
+  if (when !== 'today' && when !== 'tomorrow') return <>{t(`orderRequests.when.${when}`)}</>;
+  const day = businessDayKey(createdAt);
+  const target = new Date(`${day}T12:00:00+05:00`);
+  if (when === 'tomorrow') target.setUTCDate(target.getUTCDate() + 1);
+  const targetKey = businessDayKey(target.toISOString());
+  const past = targetKey < businessDayKey(new Date().toISOString());
+  return (
+    <>
+      {formatDate(target.toISOString())}
+      {past ? (
+        <span className="ml-1 text-xs text-amber-700 dark:text-amber-400">
+          ({t(`${K}.nextStep.passed`)})
+        </span>
+      ) : null}
+    </>
   );
 }

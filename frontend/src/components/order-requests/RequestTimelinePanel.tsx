@@ -1,9 +1,8 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { Lock, PhoneCall, PhoneMissed, Send, Sparkles, UserRound } from 'lucide-react';
+import { Lock, PhoneCall, PhoneMissed, Sparkles, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
-import { InfoCallout } from '@/components/common';
+import { ChatComposer } from '@/components/order-requests/ChatComposer';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
 import { useFormatDate, useTranslation } from '@/i18n';
 import { businessDayKey, formatTimeOfDay } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
@@ -115,7 +114,8 @@ export function RequestTimelinePanel({
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 p-3">
-      {open && thread?.aiAvailable ? (
+      {/* AI faqat bot javob bera olsa — aks holda «bot ulanmagan» bilan zid edi. */}
+      {open && thread?.aiAvailable && canReply ? (
         <div className="flex flex-wrap items-center gap-2 rounded-md bg-background px-2.5 py-1.5">
           {thread.aiActive ? (
             <Sparkles className="size-4 shrink-0 text-primary" />
@@ -201,74 +201,19 @@ export function RequestTimelinePanel({
         })}
       </div>
 
-      {hasChat && open && thread && !canReply ? (
-        <InfoCallout tone="info">{t(`${K}.telegramNoBot`)}</InfoCallout>
-      ) : null}
-
       {canWork ? (
-        <div className="grid gap-2 rounded-xl border border-border bg-background p-2">
-          {replying && (quickReplies ?? []).length ? (
-            <div className="flex flex-wrap gap-1.5">
-              {(quickReplies ?? []).slice(0, 6).map((q) => (
-                <button
-                  key={q.id}
-                  type="button"
-                  onClick={() => setText(q.text)}
-                  className="rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-xs hover:bg-muted"
-                >
-                  {q.title}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          <Textarea
-            rows={2}
-            value={text}
-            maxLength={replying ? 3500 : 2000}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                void submit();
-              }
-            }}
-            placeholder={
-              replying ? t('orderRequests.instagram.placeholder') : t(`${K}.notePlaceholder`)
-            }
-            className={cn(
-              'min-h-0 resize-none border-0 shadow-none focus-visible:ring-0',
-              !replying && 'bg-amber-50 dark:bg-amber-500/10',
-            )}
-          />
-          <div className="flex items-center gap-1">
-            {canReply
-              ? (['reply', 'note'] as const).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setMode(m)}
-                    className={cn(
-                      'rounded-md px-2.5 py-1 text-xs font-medium',
-                      mode === m
-                        ? 'bg-muted text-foreground'
-                        : 'text-muted-foreground hover:text-foreground',
-                    )}
-                  >
-                    {t(`${K}.mode.${m}`)}
-                  </button>
-                ))
-              : null}
-            <span className="flex-1" />
-            <Button
-              size="sm"
-              onClick={() => void submit()}
-              disabled={!text.trim() || addNote.isPending || send.isPending}
-            >
-              <Send className="size-4" />
-              {replying ? t('orderRequests.instagram.send') : t(`${K}.saveNote`)}
-            </Button>
-          </div>
-        </div>
+        <ChatComposer
+          mode={mode}
+          onMode={setMode}
+          canReply={canReply}
+          cannotReplyText={hasChat ? t(`${K}.cannotReply.noBot`) : t(`${K}.cannotReply.noChat`)}
+          phone={request.customer.phoneNumber}
+          text={text}
+          onText={setText}
+          onSubmit={() => void submit()}
+          busy={addNote.isPending || send.isPending}
+          quickReplies={replying ? (quickReplies ?? []).slice(0, 6) : []}
+        />
       ) : null}
     </div>
   );

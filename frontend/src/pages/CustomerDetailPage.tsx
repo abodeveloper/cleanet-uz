@@ -12,6 +12,7 @@ import {
   Pencil,
   Phone,
   ShoppingBag,
+  Handshake,
   User,
   Banknote,
   Calendar,
@@ -92,6 +93,8 @@ import { getErrorMessage } from '@/lib/app-toast';
 import type { CustomerCallLog } from '@/modules/follow-ups';
 import { CallLogsTable } from '@/components/follow-ups/CallLogsTable';
 import { useTranslation, useFormatDate } from '@/i18n';
+import { InfoCallout } from '@/components/common';
+import { useCustomerOrderRequests } from '@/modules/order-requests';
 import { useLabels } from '@/i18n/useLabels';
 import { useAuthStore } from '@/stores/auth-store';
 import { canManageCustomers, canCreateOrder, canDeleteCustomer,
@@ -323,7 +326,7 @@ export function CustomerDetailPage() {
                 )}
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
-                {formatCustomerSource(customer, t)}
+                {t('operatorCall.sourceLabel')}: {formatCustomerSource(customer, t)}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -338,8 +341,8 @@ export function CustomerDetailPage() {
                   <Link
                     to={`/orders/new?customerId=${customer.id}&phone=${encodeURIComponent(customer.phoneNumber)}`}
                   >
-                    <ShoppingBag className="size-4" />
-                    {t('nav.newOrder')}
+                    <Handshake className="size-4" />
+                    {t('nav.customerContact')}
                   </Link>
                 </Button>
               )}
@@ -347,6 +350,8 @@ export function CustomerDetailPage() {
           </div>
         </CardContent>
       </Card>
+
+      {canSeeRequests ? <OpenRequestLine customerId={customer.id} /> : null}
 
       {/* Statistika kartalari */}
       <div
@@ -1001,5 +1006,34 @@ function PaymentRow({
         +{formatMoney(p.amount)}
       </span>
     </li>
+  );
+}
+
+/**
+ * Ochiq murojaat kartaning TEPASIDA (2026-11-20): kartani ochgan odam shu
+ * mijoz bilan hozir ish borligini bilsin — ilgari u oxirgi tablardan birida
+ * yashirin edi.
+ */
+function OpenRequestLine({ customerId }: { customerId: string }) {
+  const { t } = useTranslation();
+  const { formatDateTime } = useFormatDate();
+  const { data } = useCustomerOrderRequests(customerId);
+  const open = data?.find((r) => r.status === 'pending');
+  if (!open) return null;
+  return (
+    <InfoCallout
+      tone="primary"
+      title={t('operatorCall.openRequest.title', {
+        source: t(`orderRequests.sources.${open.source}`),
+        date: formatDateTime(open.createdAt),
+      })}
+    >
+      <Link
+        to={`/order-requests?id=${open.id}`}
+        className="font-medium underline underline-offset-2"
+      >
+        {t('operatorCall.openRequest.open')}
+      </Link>
+    </InfoCallout>
   );
 }

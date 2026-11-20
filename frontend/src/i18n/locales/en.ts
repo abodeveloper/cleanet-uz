@@ -1065,7 +1065,23 @@ export const en: TranslationSchema = {
     },
   },
   orderRequests: {
+    orderSheet: {
+      title: 'New order · {{name}}',
+      hint: 'Prefilled from the request. After saving, the request closes and the next one opens.',
+    },
     inbox: {
+      nextStep: {
+        title: 'Next step',
+        unclaimed: 'Nobody has taken it — take it and contact the customer.',
+        viewOnly: "You don't have permission to work on this request.",
+        passed: 'passed',
+      },
+      cannotReply: {
+        noBot: "The company bot is not connected — you can't message the customer from here.",
+        noChat: 'This request has no chat — talk to the customer by phone.',
+        call: 'Call',
+        window: 'More than 24 hours passed — Instagram no longer allows a reply.',
+      },
       duplicates: {
         title: "This person has another open request",
         hint: "They wrote from another channel. Merging moves its messages, notes and reminders into this request.",
@@ -1184,7 +1200,7 @@ export const en: TranslationSchema = {
       notePlaceholder: "Note for colleagues — hidden from the customer and the AI",
       replyPlaceholder: "Reply to the customer… «/» for quick replies",
       mode: {
-        reply: "Reply",
+        reply: "To customer",
         note: "Internal note",
       },
       saveNote: "Save note",
@@ -1328,6 +1344,9 @@ export const en: TranslationSchema = {
     outsideArea: 'Outside the service area · {{km}} km from the workshop',
     openMap: 'Open map',
     sources: {
+      walk_in: 'Walked in',
+      whatsapp: 'WhatsApp',
+      other: 'Other',
       bot_chat: "Telegram bot",
       instagram: 'Instagram',
       all: 'All',
@@ -2940,6 +2959,7 @@ export const en: TranslationSchema = {
       conversionSub: '{{converted}}/{{total}} calls',
       bySegment: 'By segment (current)',
       bySource: 'By source (current)',
+      sourceUnreliable: '{{count}} customers were never asked where they heard of us — may carry the old «Instagram» default, unreliable.',
       newVsReturning: 'New vs returning',
       newOrders: 'New customer',
       returningOrders: 'Returning customer',
@@ -9597,11 +9617,11 @@ export const en: TranslationSchema = {
     title: 'Advertising',
     description: 'Which ad brought how many inquiries and orders',
     empty: 'No ads yet. Add one for an Instagram ad, flyer or banner — each gets its own link and QR.',
-    verdict: 'Ads brought {{requests}} inquiries this period, {{orders}} became orders — {{revenue}} revenue.',
-    verdictSpend: '{{spend}} spent — one order cost {{perOrder}}.',
+    verdict: 'Ads brought {{requests}} inquiries this period, {{orders}} new customers placed a first order — {{revenue}} revenue within 90 days.',
+    verdictSpend: '{{spend}} spent — one new customer cost {{perOrder}}.',
     verdictSpendNoOrders: '{{spend}} spent, no orders yet.',
     verdictNoSpend: 'No spend entered — add it under «Spend» to see the cost per order.',
-    organic: 'Without ads (called or opened the bot on their own): {{requests}} inquiries, {{orders}} orders.',
+    organic: 'Without ads (called or opened the bot on their own): {{requests}} inquiries, {{orders}} new customers.',
     howItWorks: 'An inquiry from someone who opened the bot through the link (within 30 days) and a call to the ad number are credited to that ad. People who message Instagram Direct directly can\'t be identified yet.',
     archived: 'Ended',
     noBot: {
@@ -9619,8 +9639,8 @@ export const en: TranslationSchema = {
       name: 'Ad',
       visits: 'Clicked',
       requests: 'Inquiries',
-      orders: 'Orders',
-      revenue: 'Revenue',
+      orders: 'New customers',
+      revenue: 'Revenue (90 days)',
       spend: 'Spend',
       perOrder: 'Cost per order',
     },

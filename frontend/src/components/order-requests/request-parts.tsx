@@ -479,9 +479,15 @@ export function CallbackPicker({
 export function CallDialog({
   request,
   onClose,
+  onAgreed,
 }: {
   request: OrderRequest;
   onClose: () => void;
+  /**
+   * «Kelishildi» — buyurtma formasi shu ish joyida (yon panelda) ochiladi;
+   * berilmasa eski yo'l: forma sahifasiga o'tish.
+   */
+  onAgreed?: (href: string) => void;
 }) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
@@ -559,7 +565,9 @@ export function CallDialog({
         }
       }
       onClose();
-      navigate(buildOrderRequestOrderHref(target));
+      const href = buildOrderRequestOrderHref(target);
+      if (onAgreed) onAgreed(href);
+      else navigate(href);
       return;
     }
     const customerName = askName && name.trim() ? name.trim() : undefined;

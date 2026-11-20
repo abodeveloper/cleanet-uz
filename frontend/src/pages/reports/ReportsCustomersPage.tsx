@@ -70,6 +70,11 @@ export function ReportsCustomersPage() {
     value: segmentCountByKey.get(segment) ?? 0,
     colorVar: SERIES[i % SERIES.length]}));
 
+  // Manbasi so'ralmagan mijozlar (eski standart) — grafik ostida aytiladi.
+  const unreliableSources = (data?.sources ?? []).reduce(
+    (n, s) => n + Math.max(0, s.count - (s.reliable ?? s.count)),
+    0,
+  );
   const sourceBars =
     data?.sources
       .map((s) => ({ label: t(`customerSource.${s.source}`), value: s.count }))
@@ -252,7 +257,16 @@ export function ReportsCustomersPage() {
                 </ChartCard>
                 <ChartCard title={t("reports.customers.bySource")}>
                   {sourceBars.length ? (
-                    <HBarChart items={sourceBars} maxRows={6} />
+                    <>
+                      <HBarChart items={sourceBars} maxRows={6} />
+                      {unreliableSources > 0 ? (
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          {t("reports.customers.sourceUnreliable", {
+                            count: unreliableSources,
+                          })}
+                        </p>
+                      ) : null}
+                    </>
                   ) : (
                     <ChartEmpty label={t("reports.empty")} />
                   )}

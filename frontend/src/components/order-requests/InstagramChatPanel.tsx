@@ -13,6 +13,7 @@ import { InfoCallout } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { ChatComposer } from "@/components/order-requests/ChatComposer";
 import { useFormatDate, useTranslation } from "@/i18n";
 import { businessDayKey, formatTimeOfDay } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
@@ -362,102 +363,44 @@ export function InstagramChatPanel({
       ) : null}
 
       {open && canWork && fill ? (
-        <div className="relative grid gap-2 rounded-xl border border-border bg-background p-2">
-          {slashMatches.length ? (
-            <div className="absolute inset-x-2 bottom-full mb-1 max-h-56 overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-lg">
-              {slashMatches.map((q) => (
-                <button
-                  key={q.id}
-                  type="button"
-                  onClick={() => setText(q.text)}
-                  className="block w-full rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-muted"
-                >
-                  <span className="font-medium">{q.title}</span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {q.text}
-                  </span>
-                </button>
-              ))}
-            </div>
-          ) : null}
-          {mode === "reply" && (quickReplies ?? []).length ? (
-            <div className="flex flex-wrap gap-1.5">
-              {(quickReplies ?? []).slice(0, 6).map((q) => (
-                <button
-                  key={q.id}
-                  type="button"
-                  onClick={() => setText(q.text)}
-                  className="rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-xs hover:bg-muted"
-                >
-                  {q.title}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          {mode === "reply" && thread && !thread.canReply ? (
-            <InfoCallout tone="info">
-              {t("orderRequests.instagram.windowClosed", {
-                hours: thread.replyWindowHours,
-              })}
-            </InfoCallout>
-          ) : (
-            <Textarea
-              rows={2}
-              value={text}
-              maxLength={mode === "note" ? 2000 : 900}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !slash) {
-                  e.preventDefault();
-                  void submit();
-                }
-              }}
-              placeholder={
-                mode === "note"
-                  ? t("orderRequests.inbox.notePlaceholder")
-                  : (quickReplies ?? []).length
-                    ? t("orderRequests.inbox.replyPlaceholder")
-                    : t("orderRequests.instagram.placeholder")
-              }
-              className={cn(
-                "min-h-0 resize-none border-0 shadow-none focus-visible:ring-0",
-                mode === "note" && "bg-amber-50 dark:bg-amber-500/10",
-              )}
-            />
-          )}
-          <div className="flex items-center gap-1">
-            {(["reply", "note"] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setMode(m)}
-                className={cn(
-                  "rounded-md px-2.5 py-1 text-xs font-medium",
-                  mode === m
-                    ? "bg-muted text-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {t(`orderRequests.inbox.mode.${m}`)}
-              </button>
-            ))}
-            <span className="flex-1" />
-            <Button
-              size="sm"
-              onClick={() => void submit()}
-              disabled={
-                !text.trim() ||
-                send.isPending ||
-                addNote.isPending ||
-                (mode === "reply" && !thread?.canReply)
-              }
-            >
-              <Send className="size-4" />
-              {mode === "note"
-                ? t("orderRequests.inbox.saveNote")
-                : t("orderRequests.instagram.send")}
-            </Button>
-          </div>
+        <div className="relative">
+          <ChatComposer
+            mode={mode}
+            onMode={setMode}
+            canReply={!!thread?.canReply}
+            cannotReplyText={t("orderRequests.inbox.cannotReply.window")}
+            phone={request.customer.phoneNumber}
+            text={text}
+            onText={setText}
+            onSubmit={() => void submit()}
+            busy={send.isPending || addNote.isPending}
+            quickReplies={(quickReplies ?? []).slice(0, 6)}
+            replyMaxLength={900}
+            placeholder={
+              (quickReplies ?? []).length
+                ? t("orderRequests.inbox.replyPlaceholder")
+                : t("orderRequests.instagram.placeholder")
+            }
+            onKeyDownExtra={(e) => slash && e.key === "Enter"}
+          >
+            {slashMatches.length ? (
+              <div className="absolute inset-x-2 bottom-full mb-1 max-h-56 overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-lg">
+                {slashMatches.map((q) => (
+                  <button
+                    key={q.id}
+                    type="button"
+                    onClick={() => setText(q.text)}
+                    className="block w-full rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-muted"
+                  >
+                    <span className="font-medium">{q.title}</span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {q.text}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </ChatComposer>
         </div>
       ) : open && canWork ? (
         thread?.canReply ? (

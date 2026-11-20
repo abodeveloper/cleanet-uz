@@ -5248,6 +5248,42 @@ sahifa qo'shishdan oldin butun menyu bloki va korxona holatlari jadvalini
 Guard: `order-requests/request-inbox.int.spec.ts` (ko'rinishlar, kanallar,
 bot AI suhbati → murojaat → so'rov), `order-requests/lead-pipeline.int.spec.ts`.
 
+**Kanal va manba AJRATILGAN, «Mijoz bilan aloqa» (2026-11-20, rahbar bilan
+kelishilgan; loyiha — «Cleanet mijoz oqimi» sahifasi).** KANAL — odam bu safar
+QANDAY bog'landi (`CONTACT_CHANNELS`: qo'ng'iroq, do'konga keldi, Telegram,
+Instagram, WhatsApp, boshqa), murojaatda; operator yozganida
+`customer_order_requests.channel` (faqat YANGI murojaatga — ochiq botdagi
+murojaatning kanali o'zgarmaydi), tizim ochganda `source` dan. MANBA — «bizni
+qayerdan bildi», faqat odamda, faqat yangi odamda so'raladi, standartsiz
+(ilgari formada «Instagram» o'zi turardi va marketingni buzardi), «Bilmayman»
+(`CustomerSource.UNKNOWN`) bor; so'ralgan payt `customers.source_asked_at` —
+hisobotda manbasi so'ralmagan mijozlar «ishonchsiz» deb aytiladi. Voronka
+qatori — `requestChannelSql`. Reklama hisobotidagi buyurtma va tushum ODAM
+bo'yicha (`customers.campaign_id` + birinchi buyurtma davrda, tushum 90 kun —
+`CAMPAIGN_REVENUE_DAYS`), murojaat zanjiri bo'yicha EMAS. Migratsiya
+`1793550000000`.
+- «Yangi buyurtma» menyu bandi → **«Mijoz bilan aloqa»** (`nav.customerContact`,
+  sarlavha ham shu; buyurtmalar ro'yxatidagi «Yangi buyurtma» tugmasi qoladi).
+  Tartib: telefon → (yangi odamda) ism va «Qayerdan bildi» → «Qanday
+  bog'landi» → natija → faqat o'sha natija savollari; manzil va xarita faqat
+  «Buyurtma» da. Ochiq murojaat telefondan keyin darhol, havola bilan. Menyuda
+  «Murojaatlar», «Mijoz bilan aloqa», «Mijozlar» yonma-yon.
+- Murojaatdagi «Kelishildi» — forma YON PANELDA (`OrderFormSheet`,
+  `CreateOrderPage embedded`), natija va kanal qayta so'ralmaydi, saqlangach
+  keyingi murojaat ochiladi. Ilgari boshqa sahifaga chiqib, natijani yana
+  ko'rsatib, buyurtma sahifasiga o'tardi.
+- Yozish maydoni BITTA (`ChatComposer`): tepada «Mijozga yozish» / «Ichki
+  izoh» tablari doim; yozib bo'lmasa tab ichida sabab va «Qo'ng'iroq qilish».
+  AI paneli faqat bot javob bera olsa. O'ng ustun tepasida «Keyingi qadam»
+  (bitta tugma: «Olish» yoki «Natijani yozish»), «Qachon» aniq sana bilan.
+- Mijoz kartasi tepasida ochiq murojaat qatori (`OpenRequestLine`).
+- Hali YO'Q: operator formasida «Buyurtma emas» natijasi (murojaat oynasida
+  bor), «Segment» standarti (bazada standart `narx` qoladi), IP telefoniya
+  kartasi, odam kartalarini birlashtirish — keyingi bosqichlar.
+Guard: `modules/follow-ups/contact-channels.spec.ts`,
+`marketing/marketing.int.spec.ts`, `reports/lead-funnel.int.spec.ts`,
+`order-requests/operator-call-requests.int.spec.ts`.
+
 **Reklama kuzatuvi — «mijoz qaysi reklamadan keldi?»** (2026-11-19, rahbar
 bilan kelishilgan; `modules/marketing`, sahifa «Hisobotlar → Reklama»
 `/reports/marketing`, ko'rish — rahbar va menejer, yozish — faqat rahbar).
