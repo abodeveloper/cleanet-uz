@@ -873,6 +873,11 @@ export class CustomersService {
         target.telegramLinkedPhone = source.telegramLinkedPhone;
       }
       target.isBlacklisted = target.isBlacklisted || source.isBlacklisted;
+      // Qarz qaytarish muddati — ikkalasidan ERTAROG'I (qarz qayta
+      // hisoblanadi, muddat esa qo'lda kelishilgan — yo'qolmasin).
+      if (source.debtDueAt && (!target.debtDueAt || source.debtDueAt < target.debtDueAt)) {
+        target.debtDueAt = source.debtDueAt;
+      }
       const saved = await repo.save(target);
       return { saved, before };
     });

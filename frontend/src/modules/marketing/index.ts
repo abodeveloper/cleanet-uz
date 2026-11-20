@@ -75,6 +75,27 @@ function useInvalidate() {
   return () => qc.invalidateQueries({ queryKey: KEY });
 }
 
+/** Instagram reklamasidan kelgan, reklamaga bog'lanmagan Direct'lar (Meta ID). */
+export type UnlinkedAd = { adId: string; requests: number; firstAt: string; lastAt: string };
+
+export function useUnlinkedAds() {
+  return useQuery({
+    queryKey: [...KEY, 'unlinked-ads'],
+    queryFn: () => api.get<UnlinkedAd[]>('/marketing/unlinked-ads').then((r) => r.data),
+  });
+}
+
+/** Meta reklama ID sini reklamaga bog'lash (rahbar). */
+export function useLinkAd() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ campaignId, adId }: { campaignId: string; adId: string }) =>
+      api.post(`/marketing/campaigns/${campaignId}/ads`, { adId }).then((r) => r.data),
+    onSuccess: () => void invalidate(),
+    onError: (e) => appToast.fromError(e),
+  });
+}
+
 export function useSaveCampaign() {
   const invalidate = useInvalidate();
   return useMutation({

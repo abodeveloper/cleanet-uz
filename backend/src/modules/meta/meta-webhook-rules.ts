@@ -84,6 +84,9 @@ export type InstagramInbound = {
   text: string | null;
   attachments: { type: string; url: string | null }[];
   sentAt: Date;
+  /** «Xabar yozish» reklamasidan (`message.referral`): Meta reklama ID si va `ref`. */
+  adId?: string | null;
+  adRef?: string | null;
 };
 
 type RawMessaging = {
@@ -99,6 +102,7 @@ type RawMessaging = {
     is_unsupported?: boolean;
     is_self?: boolean;
     attachments?: { type?: string; payload?: { url?: string } }[];
+    referral?: { ad_id?: string | number; ref?: string; source?: string };
   };
 };
 
@@ -138,6 +142,12 @@ export function parseInstagramMessages(body: unknown): InstagramInbound[] {
         text,
         attachments,
         sentAt: new Date(ev.timestamp ?? Date.now()),
+        ...(m.referral && !echo
+          ? {
+              adId: m.referral.ad_id != null ? String(m.referral.ad_id).slice(0, 64) : null,
+              adRef: m.referral.ref?.trim() ? m.referral.ref.trim().slice(0, 64) : null,
+            }
+          : {}),
       });
     }
   }

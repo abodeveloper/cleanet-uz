@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { campaignForAd } from '../marketing/marketing-attribution';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, IsNull, Repository, type EntityManager } from 'typeorm';
 import { NotificationCategory, UserRole } from '../../common/enums';
@@ -226,6 +227,29 @@ export class InstagramInboxService {
         `UPDATE instagram_messages SET request_id = $1 WHERE id = $2`,
         [request.id, messageId],
       );
+      // Reklamadan kelgan Direct — reklama ID si va (tanilsa) reklama.
+      // Murojaatning reklamasi bo'lsa o'zgarmaydi; odamga faqat birinchisi.
+      if (msg.adId || msg.adRef) {
+        const campaign = await campaignForAd(m, companyId, msg.adId ?? null, msg.adRef ?? null);
+        await m.query(
+          `UPDATE customer_order_requests
+              SET ad_id = COALESCE(ad_id, $2),
+                  campaign_id = COALESCE(campaign_id, $3)
+            WHERE id = $1`,
+          [request.id, msg.adId ?? null, campaign?.id ?? null],
+        );
+        if (campaign && request.customerId) {
+          await m.query(
+            // Faqat hali mijoz bo'lmagan odam: eski mijozni reklamaga yozish
+            // «reklama yangi mijoz olib keldi» degan yolg'on bo'lardi.
+            `UPDATE customers SET campaign_id = $3
+              WHERE id = $1 AND company_id = $2 AND campaign_id IS NULL
+                AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = $1
+                                  AND o.status <> 'cancelled')`,
+            [request.customerId, companyId, campaign.id],
+          );
+        }
+      }
       // Korxona Instagram ilovasidan javob yozgan — bu ham gaplashish va
       // «Operator kerak» hal bo'ldi.
       if (msg.echo && !byAi) {

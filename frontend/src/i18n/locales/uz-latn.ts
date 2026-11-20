@@ -9701,6 +9701,13 @@ export const uzLatn = {
     },
   },
   marketing: {
+    unlinkedAds: {
+      title: 'Instagram reklamasidan kelgan, reklamaga bog\'lanmagan Direct',
+      hint: 'Meta har reklamaga ID beradi (Ads Manager → reklama → ID). Uni bir marta reklamangizga bog\'lang — avvalgi va keyingi murojaatlar shu reklamaga yoziladi.',
+      requests: '{{count}} ta murojaat',
+      pick: 'Reklamani tanlang',
+      link: 'Bog\'lash',
+    },
     title: 'Reklama',
     description: 'Qaysi reklama qancha murojaat va buyurtma olib keldi',
     empty: 'Hali reklama qo\'shilmagan. Instagram reklamasi, flayer yoki banner uchun reklama qo\'shing — har biriga alohida havola va QR beriladi.',
@@ -9709,7 +9716,7 @@ export const uzLatn = {
     verdictSpendNoOrders: 'Reklamaga {{spend}} sarflandi, hali buyurtma yo\'q.',
     verdictNoSpend: 'Sarflangan pul kiritilmagan — bitta buyurtma narxini hisoblash uchun «Sarflangan pul» ga kiriting.',
     organic: 'Reklamasiz (o\'zi qo\'ng\'iroq qilgan, botga o\'zi kirgan): {{requests}} ta murojaat, {{orders}} ta yangi mijoz.',
-    howItWorks: 'Havolani bosib botga kirgan odamning 30 kun ichidagi murojaati va reklama raqamiga qo\'ng\'iroq qilganning murojaati shu reklamaga yoziladi. Instagram Direct\'ga to\'g\'ridan-to\'g\'ri yozganlar hozircha aniqlanmaydi.',
+    howItWorks: 'Havolani bosib botga kirgan odamning 30 kun ichidagi murojaati, reklama raqamiga qo\'ng\'iroq qilganning murojaati va Instagram «Xabar yozish» reklamasidan kelgan Direct shu reklamaga yoziladi. Instagram reklamasini bir marta uning Meta ID si bilan bog\'lang (yuqorida chiqadi). Reklamasiz to\'g\'ridan-to\'g\'ri Direct yozganlar aniqlanmaydi.',
     archived: 'Tugagan',
     noBot: {
       title: 'Telegram bot ulanmagan',

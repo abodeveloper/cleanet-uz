@@ -229,6 +229,75 @@ export class MarketingService {
     return this.campaigns.save(c);
   }
 
+  /**
+   * Instagram reklamasidan kelgan, hali hech qaysi reklamaga bog'lanmagan
+   * Direct'lar — Meta reklama ID si bo'yicha (2026-11-20). Rahbar bir marta
+   * bog'laydi, keyingilari o'zi tushadi.
+   */
+  async unlinkedAds() {
+    const companyId = this.tenant.requireCompanyId();
+    const rows: { ad_id: string; n: string; first_at: Date; last_at: Date }[] =
+      await this.campaigns.query(
+        `SELECT r.ad_id, COUNT(*) AS n, MIN(r.created_at) AS first_at, MAX(r.created_at) AS last_at
+           FROM customer_order_requests r
+          WHERE r.company_id = $1 AND r.ad_id IS NOT NULL AND r.campaign_id IS NULL
+            AND r.status NOT IN ('fake', 'merged')
+          GROUP BY r.ad_id
+          ORDER BY MAX(r.created_at) DESC
+          LIMIT 50`,
+        [companyId],
+      );
+    return rows.map((r) => ({
+      adId: r.ad_id,
+      requests: Number(r.n) || 0,
+      firstAt: r.first_at,
+      lastAt: r.last_at,
+    }));
+  }
+
+  /**
+   * Meta reklama ID sini reklamaga bog'laydi: keyingi Direct'lar o'zi
+   * tushadi, avvalgi bog'lanmagan murojaatlar va ular olib kelgan YANGI
+   * odamlar (hali buyurtmasi bo'lmagan payt yaratilgan) ham shu reklamaga.
+   */
+  async linkAd(campaignId: string, rawAdId: string) {
+    const companyId = this.tenant.requireCompanyId();
+    const adId = rawAdId.trim().slice(0, 64);
+    if (!adId) throw new BadRequestException('Reklama ID si bo‘sh');
+    await this.mustExist(companyId, campaignId);
+    const taken: { id: string }[] = await this.campaigns.query(
+      `SELECT id FROM marketing_campaigns
+        WHERE company_id = $1 AND id <> $2 AND $3 = ANY(meta_ad_ids)`,
+      [companyId, campaignId, adId],
+    );
+    if (taken.length) {
+      throw new ConflictException('Bu reklama ID si boshqa reklamaga bog‘langan');
+    }
+    await this.campaigns.manager.transaction(async (m) => {
+      await m.query(
+        `UPDATE marketing_campaigns
+            SET meta_ad_ids = array_append(meta_ad_ids, $3)
+          WHERE id = $1 AND company_id = $2 AND NOT ($3 = ANY(meta_ad_ids))`,
+        [campaignId, companyId, adId],
+      );
+      await m.query(
+        `UPDATE customers c SET campaign_id = $3
+           FROM customer_order_requests r
+          WHERE r.company_id = $1 AND r.ad_id = $2 AND r.campaign_id IS NULL
+            AND c.id = r.customer_id AND c.campaign_id IS NULL
+            AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id
+                              AND o.status <> 'cancelled' AND o.created_at < r.created_at)`,
+        [companyId, adId, campaignId],
+      );
+      await m.query(
+        `UPDATE customer_order_requests SET campaign_id = $3
+          WHERE company_id = $1 AND ad_id = $2 AND campaign_id IS NULL`,
+        [companyId, adId, campaignId],
+      );
+    });
+    return { ok: true };
+  }
+
   async listSpends(campaignId: string) {
     const companyId = this.tenant.requireCompanyId();
     await this.mustExist(companyId, campaignId);

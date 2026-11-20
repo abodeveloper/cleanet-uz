@@ -1,4 +1,7 @@
 import { join } from 'path';
+import { MarketingService } from '../marketing/marketing.service';
+import { MarketingCampaign } from '../../entities/marketing-campaign.entity';
+import { MarketingSpend } from '../../entities/marketing-spend.entity';
 import { DataSource } from 'typeorm';
 import { UserRole } from '../../common/enums';
 import { Company } from '../../entities/company.entity';
@@ -58,7 +61,13 @@ async function ensureTestDatabase(): Promise<void> {
 
 function webhook(
   mid: string,
-  opts: { text?: string; from?: string; echo?: boolean; account?: string } = {},
+  opts: {
+    text?: string;
+    from?: string;
+    echo?: boolean;
+    account?: string;
+    referral?: { ad_id?: string; ref?: string };
+  } = {},
 ) {
   const account = opts.account ?? IG;
   const user = opts.from ?? 'igsid-1';
@@ -77,6 +86,9 @@ function webhook(
               mid,
               text: opts.text ?? 'Salom, gilam yuvasizmi?',
               ...(opts.echo ? { is_echo: true } : {}),
+              ...(opts.referral
+                ? { referral: { ...opts.referral, source: 'ADS', type: 'OPEN_THREAD' } }
+                : {}),
             },
           },
         ],
@@ -328,6 +340,53 @@ describe('Instagram Direct → murojaat', () => {
     const open = (await allRequests()).filter((r) => r.status === 'pending');
     expect(open.map((r) => r.id)).toEqual([telegram.id]);
     expect(open[0].instagramSenderId).not.toBeNull();
+  });
+});
+
+describe('Instagram reklamasidan kelgan Direct (referral)', () => {
+  it('tanilmagan reklama — ID saqlanadi; bog‘langach murojaat va yangi odam shu reklamaniki', async () => {
+    await ds.query('DELETE FROM marketing_campaigns');
+    await inbox.handleWebhook(webhook('ad1', { referral: { ad_id: '120211' } }));
+    const [row] = await allRequests();
+    expect(row.adId).toBe('120211');
+    expect(row.campaignId).toBeNull();
+    await requests.attachPhone(row.id, '90 555 66 77');
+    const [campaign] = await ds.query(
+      `INSERT INTO marketing_campaigns (company_id, name, channel, code)
+       VALUES ($1, 'Kuz aksiya', 'instagram', 'kuz1') RETURNING id`,
+      [COMPANY],
+    );
+    const marketing = new MarketingService(
+      ds.getRepository(MarketingCampaign),
+      ds.getRepository(MarketingSpend),
+      ds.getRepository(Company),
+      { requireCompanyId: () => COMPANY } as never,
+    );
+    expect(await marketing.unlinkedAds()).toEqual([
+      expect.objectContaining({ adId: '120211', requests: 1 }),
+    ]);
+    await marketing.linkAd(campaign.id, '120211');
+    const linked = await ds.getRepository(CustomerOrderRequest).findOneByOrFail({ id: row.id });
+    expect(linked.campaignId).toBe(campaign.id);
+    const personRow = await ds.getRepository(Customer).findOneByOrFail({ id: linked.customerId! });
+    expect(personRow.campaignId).toBe(campaign.id);
+    expect(await marketing.unlinkedAds()).toEqual([]);
+    // Keyingi odam shu reklamadan — o'zi tushadi.
+    await inbox.handleWebhook(webhook('ad2', { from: 'igsid-2', referral: { ad_id: '120211' } }));
+    const second = (await allRequests()).find((r) => r.instagramSenderId === 'igsid-2');
+    expect(second?.campaignId).toBe(campaign.id);
+  });
+
+  it('reklamaga ref sifatida reklama belgisi qo‘yilgan — darhol tanilinadi', async () => {
+    await ds.query('DELETE FROM marketing_campaigns');
+    const [campaign] = await ds.query(
+      `INSERT INTO marketing_campaigns (company_id, name, channel, code)
+       VALUES ($1, 'Qish', 'instagram', 'qish7') RETURNING id`,
+      [COMPANY],
+    );
+    await inbox.handleWebhook(webhook('ad3', { referral: { ad_id: '999', ref: 'c_qish7' } }));
+    const [row] = await allRequests();
+    expect(row.campaignId).toBe(campaign.id);
   });
 });
 

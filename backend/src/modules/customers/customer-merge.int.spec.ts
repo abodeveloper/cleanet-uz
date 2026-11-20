@@ -90,6 +90,7 @@ it('birlashtirish: izlar ko‘chadi, bo‘sh maydon to‘ladi, ortiqcha karta o�
     phoneNumber: '+998902220002',
     address: 'Chilonzor 5',
     telegramChatId: 'chat-777',
+    debtDueAt: '2026-12-01' as never,
   });
   const order = await ds.getRepository(Order).save(
     ds.getRepository(Order).create({ companyId: COMPANY, orderNumber: 1, customerId: source.id }),
@@ -108,6 +109,7 @@ it('birlashtirish: izlar ko‘chadi, bo‘sh maydon to‘ladi, ortiqcha karta o�
   expect(t.phoneNumber2).toBe('+998902220002');
   expect(t.address).toBe('Chilonzor 5');
   expect(t.telegramChatId).toBe('chat-777');
+  expect(t.debtDueAt).not.toBeNull();
   expect((await ds.getRepository(Order).findOneByOrFail({ id: order.id })).customerId).toBe(target.id);
   expect(await ds.getRepository(CustomerOrderRequest).countBy({ customerId: target.id })).toBe(1);
   expect(syncDebt).toHaveBeenCalledWith(target.id);

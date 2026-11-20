@@ -78,3 +78,11 @@ export class CreateSpendDto {
   @MaxLength(255)
   note?: string;
 }
+
+export class LinkAdDto {
+  /** Meta reklama ID si (Ads Manager → reklama → ID). */
+  @ApiProperty()
+  @IsString()
+  @MaxLength(64)
+  adId: string;
+}

@@ -37,6 +37,13 @@ export class MarketingCampaign extends BaseTenantEntity {
   code: string;
 
   /** Reklamaga qo'yilgan alohida telefon raqam (`+998…`), ixtiyoriy. */
+  /**
+   * Instagram «Xabar yozish» (Click to Direct) reklamalarining Meta ID lari —
+   * shu reklamadan kelgan Direct o'zi shu reklamaga yoziladi (2026-11-20).
+   */
+  @Column({ name: 'meta_ad_ids', type: 'text', array: true, default: () => "'{}'" })
+  metaAdIds: string[];
+
   @Column({ name: 'phone_number', type: 'varchar', length: 20, nullable: true })
   phoneNumber: string | null;
 

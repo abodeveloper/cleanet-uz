@@ -9636,6 +9636,13 @@ export const en: TranslationSchema = {
     },
   },
   marketing: {
+    unlinkedAds: {
+      title: 'Instagram ad Direct messages not linked to a campaign',
+      hint: 'Meta gives every ad an ID (Ads Manager → ad → ID). Link it once — past and future requests are counted for that campaign.',
+      requests: '{{count}} requests',
+      pick: 'Choose a campaign',
+      link: 'Link',
+    },
     title: 'Advertising',
     description: 'Which ad brought how many inquiries and orders',
     empty: 'No ads yet. Add one for an Instagram ad, flyer or banner — each gets its own link and QR.',
@@ -9644,7 +9651,7 @@ export const en: TranslationSchema = {
     verdictSpendNoOrders: '{{spend}} spent, no orders yet.',
     verdictNoSpend: 'No spend entered — add it under «Spend» to see the cost per order.',
     organic: 'Without ads (called or opened the bot on their own): {{requests}} inquiries, {{orders}} new customers.',
-    howItWorks: 'An inquiry from someone who opened the bot through the link (within 30 days) and a call to the ad number are credited to that ad. People who message Instagram Direct directly can\'t be identified yet.',
+    howItWorks: 'Requests from people who opened the bot through the link (within 30 days), called the ad number, or sent a Direct message from an Instagram «Send message» ad are counted for that campaign. Link an Instagram ad once by its Meta ID (it appears above). Direct messages sent without an ad are not attributed.',
     archived: 'Ended',
     noBot: {
       title: 'Telegram bot not connected',

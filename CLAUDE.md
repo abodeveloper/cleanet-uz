@@ -5364,6 +5364,22 @@ Instagram Direct'ga to'g'ridan-to'g'ri yozganlar aniqlanmaydi — Meta ulanishi
 (3-bosqich). Migratsiya `1793410000000`. Guard:
 `marketing/marketing.int.spec.ts`, `missed-call-requests.int.spec.ts`.
 
+**Instagram reklamasidan kelgan Direct** (2026-11-20, «Cleanet mijoz oqimi»
+4-bosqichi). «Xabar yozish» (Click to Direct) reklamasidan kelgan birinchi
+xabarda Meta `message.referral` (`ad_id`, ixtiyoriy `ref`) yuboradi —
+`messages` obunasining o'zida, qo'shimcha maydon kerak emas.
+`parseInstagramMessages` → `adId`/`adRef`, murojaatda
+`customer_order_requests.ad_id`; reklama `campaignForAd`: ID reklamaning
+`marketing_campaigns.meta_ad_ids` ida yoki `ref` = reklama belgisi
+(`c_<code>` / `<code>`). Tanilmasa TAXMIN YO'Q — «Reklama» sahifasida
+`UnlinkedAdsCard`, rahbar bir marta bog'laydi (`POST
+/marketing/campaigns/:id/ads`): avvalgi murojaatlar va ular olib kelgan YANGI
+odamlar ham shu reklamaga. Odamga reklama faqat buyurtmasi yo'q bo'lsa
+yoziladi (eski mijoz «reklama olib keldi» bo'lib chiqmasin). Migratsiya
+`1793560000000`. Guard: `meta/instagram-inbox.int.spec.ts` («referral»).
+WhatsApp — Meta Tech Provider maqomi va ruxsatlarsiz qurilmagan (qaror
+kutilmoqda); korxona saytidagi forma — hali qayerda turishi belgilanmagan.
+
 **Buyurtmada mijoz manbasi** — `orders.customer_source`: ochilgan PAYTDAGI
 `customers.source` nusxasi (mijoz kartasida manba keyin tahrirlanadi).
 Yangi buyurtma yaratuvchi yo'l yozsang uni ham to'ldir (split — ota

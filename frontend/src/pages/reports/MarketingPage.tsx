@@ -65,7 +65,9 @@ import {
   useAddSpend,
   useCampaignSpends,
   useCampaigns,
+  useLinkAd,
   useRemoveSpend,
+  useUnlinkedAds,
   useSaveCampaign,
   type CampaignRow,
   type MarketingChannel,
@@ -120,6 +122,8 @@ export function MarketingPage() {
               {t('marketing.noBot.description')}
             </InfoCallout>
           ) : null}
+
+          <UnlinkedAdsCard campaigns={data.campaigns} canLink={isOwner} />
 
           <Card>
             <CardContent className="space-y-1 p-4">
@@ -487,3 +491,66 @@ function SpendDialog({
     </Dialog>
   );
 }
+
+/**
+ * Instagram «Xabar yozish» reklamasidan kelgan Direct'lar, reklamasi hali
+ * tanilmagan (2026-11-20). Meta har reklamaga ID beradi — rahbar uni bir
+ * marta reklamaga bog'laydi, avvalgi va keyingi murojaatlar shu reklamaga
+ * yoziladi. Tizim taxmin qilmaydi.
+ */
+function UnlinkedAdsCard({
+  campaigns,
+  canLink,
+}: {
+  campaigns: CampaignRow[];
+  canLink: boolean;
+}) {
+  const { t } = useTranslation();
+  const { formatDate } = useFormatDate();
+  const { data } = useUnlinkedAds();
+  const link = useLinkAd();
+  const [choice, setChoice] = useState<Record<string, string>>({});
+  if (!data?.length) return null;
+  const active = campaigns.filter((c) => !c.archived);
+  return (
+    <InfoCallout tone="info" title={t('marketing.unlinkedAds.title')}>
+      <p className="mb-2">{t('marketing.unlinkedAds.hint')}</p>
+      <ul className="grid gap-2">
+        {data.map((ad) => (
+          <li key={ad.adId} className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-xs">ID {ad.adId}</span>
+            <span className="text-muted-foreground">
+              · {t('marketing.unlinkedAds.requests', { count: ad.requests })} ·{' '}
+              {formatDate(ad.lastAt)}
+            </span>
+            {canLink && active.length ? (
+              <span className="flex items-center gap-1.5">
+                <select
+                  className="h-8 rounded-md border border-border bg-background px-2 text-sm"
+                  value={choice[ad.adId] ?? ''}
+                  onChange={(e) => setChoice((c) => ({ ...c, [ad.adId]: e.target.value }))}
+                  aria-label={t('marketing.unlinkedAds.pick')}
+                >
+                  <option value="">{t('marketing.unlinkedAds.pick')}</option>
+                  {active.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  size="sm"
+                  disabled={!choice[ad.adId] || link.isPending}
+                  onClick={() => link.mutate({ campaignId: choice[ad.adId], adId: ad.adId })}
+                >
+                  {t('marketing.unlinkedAds.link')}
+                </Button>
+              </span>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </InfoCallout>
+  );
+}
+

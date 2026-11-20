@@ -313,6 +313,14 @@ export class CustomerOrderRequest extends BaseTenantEntity {
   @Column({ name: 'campaign_id', type: 'uuid', nullable: true })
   campaignId: string | null;
 
+  /**
+   * Instagram reklamasidan kelgan Direct — Meta'ning reklama ID si
+   * (`message.referral.ad_id`). Reklamaga bog'lanmagan bo'lsa rahbar
+   * «Reklama» sahifasida bir marta bog'laydi; tizim taxmin qilmaydi.
+   */
+  @Column({ name: 'ad_id', type: 'varchar', length: 64, nullable: true })
+  adId: string | null;
+
   @Column({ name: 'defer_reason', type: 'varchar', length: 32, nullable: true })
   deferReason: string | null;
 
