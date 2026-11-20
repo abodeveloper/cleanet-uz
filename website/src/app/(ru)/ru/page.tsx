@@ -1,8 +1,8 @@
-import { HomePage } from '@/components/HomePage';
-import { homeMetadata } from '@/lib/metadata';
+import { HomeV3 } from '@/components/v3/Home';
+import { homeMetadataV3 } from '@/lib/metadata';
 
-export const metadata = homeMetadata('ru');
+export const metadata = homeMetadataV3('ru');
 
 export default function Page() {
-  return <HomePage locale="ru" />;
+  return <HomeV3 locale="ru" />;
 }

@@ -25,3 +25,24 @@ export const languageAlternates = (path = '/') => ({
   ru: `${SITE_URL}${localePath('ru', path)}`,
   'x-default': `${SITE_URL}${localePath('uz', path)}`,
 });
+
+/**
+ * Bosh sahifa uch tilda: o'zbekcha lotin (`/`), o'zbekcha kirill (`/oz`),
+ * ruscha (`/ru`). Modul sahifalari hozircha lotin va ruschada.
+ */
+export const HOME_LOCALES = ['uz', 'oz', 'ru'] as const;
+export type HomeLocale = (typeof HOME_LOCALES)[number];
+
+export const HOME_PATH: Record<HomeLocale, string> = { uz: '/', oz: '/oz', ru: '/ru' };
+export const HOME_LANG: Record<HomeLocale, string> = { uz: 'uz', oz: 'uz-Cyrl', ru: 'ru' };
+export const HOME_OG_LOCALE: Record<HomeLocale, string> = { uz: 'uz_UZ', oz: 'uz_UZ', ru: 'ru_RU' };
+
+/** Modul sahifasi havolasi: kirill nusxada hozircha lotin sahifaga. */
+export const moduleHref = (locale: HomeLocale, path: string) => localePath(locale === 'ru' ? 'ru' : 'uz', path);
+
+export const homeAlternates = () => ({
+  uz: `${SITE_URL}/`,
+  'uz-Cyrl': `${SITE_URL}/oz`,
+  ru: `${SITE_URL}/ru`,
+  'x-default': `${SITE_URL}/`,
+});

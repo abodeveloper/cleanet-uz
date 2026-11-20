@@ -1,14 +1,26 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import type { Dict } from '@/content';
-import type { Locale } from '@/lib/site';
 
 type State = 'idle' | 'sending' | 'sent' | 'error';
 
+type DemoText = {
+  name: string;
+  namePh: string;
+  phone: string;
+  phonePh: string;
+  size: string;
+  sizes: string[];
+  submit: string;
+  sending: string;
+  privacy: string;
+  sent: string;
+  error: string;
+  phoneError: string;
+};
+
 /** Demo so'rovi — `/api/demo` orqali Cleanet jamoasining Telegram chatiga tushadi. */
-export function DemoForm({ dict, locale }: { dict: Dict; locale: Locale }) {
-  const f = dict.final;
+export function DemoForm({ f, locale }: { f: DemoText; locale: string }) {
   const [state, setState] = useState<State>('idle');
   const [phoneError, setPhoneError] = useState(false);
 

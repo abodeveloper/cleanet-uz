@@ -1,13 +1,13 @@
 import { ImageResponse } from 'next/og';
-import { getDict } from '@/content';
-import type { Locale } from '@/lib/site';
+import { getHome } from '@/content/home';
+import type { HomeLocale } from '@/lib/site';
 import { MARK_PATH } from './Logo';
 
 export const OG_SIZE = { width: 1200, height: 630 };
 
 /** Telegram, Facebook va qidiruvda ulashilganda chiqadigan rasm (har til o'z matni bilan). */
-export function ogImage(locale: Locale) {
-  const d = getDict(locale);
+export function ogImage(locale: HomeLocale) {
+  const d = getHome(locale);
   return new ImageResponse(
     (
       <div
@@ -34,12 +34,12 @@ export function ogImage(locale: Locale) {
           <div style={{ fontSize: 30, color: '#9cc7bf', maxWidth: 900 }}>{d.footer.tagline}</div>
         </div>
         <div style={{ display: 'flex', gap: 14 }}>
-          {d.journey.stages.map((s) => (
+          {d.ai.blocks.map((s) => (
             <div
-              key={s.rail}
+              key={s.id}
               style={{ display: 'flex', fontSize: 22, padding: '10px 18px', borderRadius: 999, background: 'rgba(20,211,75,0.14)', color: '#8ff0ad' }}
             >
-              {s.rail}
+              {s.tag}
             </div>
           ))}
         </div>

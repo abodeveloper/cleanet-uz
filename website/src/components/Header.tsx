@@ -23,6 +23,9 @@ export function Header({ dict, locale }: { dict: Dict; locale: Locale }) {
             <Link href={localePath('uz')} hrefLang="uz" aria-current={locale === 'uz'}>
               UZ
             </Link>
+            <Link href="/oz" hrefLang="uz-Cyrl">
+              ЎЗ
+            </Link>
             <Link href={localePath('ru')} hrefLang="ru" aria-current={locale === 'ru'}>
               RU
             </Link>

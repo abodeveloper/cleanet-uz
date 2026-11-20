@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { getDict } from '@/content';
-import { OG_LOCALE, SITE_URL, languageAlternates, localePath, type Locale } from './site';
+import { getHome } from '@/content/home';
+import { HOME_OG_LOCALE, HOME_PATH, OG_LOCALE, SITE_URL, homeAlternates, languageAlternates, localePath, type HomeLocale, type Locale } from './site';
 
 export const viewport: Viewport = {
   themeColor: '#002a30',
@@ -45,5 +46,30 @@ export const moduleMetadata = (locale: Locale, page: { slug: string; meta: { tit
     alternates: { canonical: url, languages: languageAlternates(path) },
     openGraph: { type: 'website', url, siteName: 'Cleanet', title: page.meta.title, description: page.meta.description, locale: OG_LOCALE[locale] },
     twitter: { card: 'summary_large_image', title: page.meta.title, description: page.meta.description },
+  };
+};
+
+/** Yangi bosh sahifa (uch til) — sarlavha, kanonik va hreflang `uz` / `uz-Cyrl` / `ru`. */
+export const homeMetadataV3 = (locale: HomeLocale): Metadata => {
+  const d = getHome(locale).meta;
+  const url = `${SITE_URL}${HOME_PATH[locale]}`;
+  return {
+    metadataBase: new URL(SITE_URL),
+    title: { absolute: d.title },
+    description: d.description,
+    keywords: d.keywords,
+    applicationName: 'Cleanet',
+    alternates: { canonical: url, languages: homeAlternates() },
+    openGraph: {
+      type: 'website',
+      url,
+      siteName: 'Cleanet',
+      title: d.ogTitle,
+      description: d.description,
+      locale: HOME_OG_LOCALE[locale],
+    },
+    twitter: { card: 'summary_large_image', title: d.ogTitle, description: d.description },
+    robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large' } },
+    formatDetection: { telephone: false },
   };
 };

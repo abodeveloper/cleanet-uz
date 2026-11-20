@@ -87,6 +87,8 @@ services:
       args:
         SITE_URL: https://${SITE_DOMAIN:-cleanet.uz}
         NEXT_PUBLIC_APP_URL: https://${APP_DOMAIN}
+        # Saytdagi «Telegram'da yozish» tugmasi (bo'sh bo'lsa tugma chiqmaydi).
+        NEXT_PUBLIC_TELEGRAM_URL: ${SITE_TELEGRAM_URL:-}
     restart: unless-stopped
     environment:
       DEMO_TELEGRAM_BOT_TOKEN: ${DEMO_TELEGRAM_BOT_TOKEN:-}
