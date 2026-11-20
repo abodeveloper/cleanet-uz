@@ -6,15 +6,13 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
   Min,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { PaginationQueryDto } from '../../../common/dto/pagination.dto';
-import {
-  LEAD_STAGES,
-  type LeadStage,
-} from '../lead-pipeline';
+import { LEAD_STAGES, type LeadStage } from '../lead-pipeline';
 import { FOLLOW_UP_DEFER_REASONS } from '../../../common/enums';
 import {
   ORDER_REQUEST_DECLINE_REASONS,
@@ -100,6 +98,13 @@ export class OrderRequestOutcomeDto {
   @IsString()
   @MaxLength(255)
   customerName?: string;
+}
+
+/** Shu odamning boshqa ochiq murojaatini shu murojaatga qo'shish. */
+export class OrderRequestMergeDto {
+  @ApiProperty()
+  @IsUUID()
+  otherId: string;
 }
 
 export class OrderRequestPhoneDto {

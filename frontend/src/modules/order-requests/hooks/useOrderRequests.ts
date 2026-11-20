@@ -208,6 +208,20 @@ export function useTelegramAiMode() {
   );
 }
 
+export function useOrderRequestDuplicates(id: string | null, enabled = true) {
+  return useQuery({
+    queryKey: [...orderRequestKeys.all, 'duplicates', id] as const,
+    queryFn: () => orderRequestsApi.duplicates(id as string),
+    enabled: !!id && enabled,
+  });
+}
+
+export function useMergeOrderRequest() {
+  return useInvalidating((vars: { id: string; otherId: string }) =>
+    orderRequestsApi.merge(vars.id, vars.otherId),
+  );
+}
+
 export function useOrderRequestReminders(id: string | null) {
   return useQuery({
     queryKey: [...orderRequestKeys.all, 'reminders', id] as const,

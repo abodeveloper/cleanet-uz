@@ -168,33 +168,57 @@ export class InstagramInboxService {
       previousInboundAt = prev[0]?.sent_at ?? null;
     } else if (!msg.echo) {
       // Shu odam ilgari raqami bilan bog'langan bo'lsa — o'sha odam.
-      const known: { customer_id: string; full_name: string; phone_number: string }[] =
-        await m.query(
-          `SELECT r.customer_id, c.full_name, c.phone_number
+      const known: {
+        customer_id: string;
+        full_name: string;
+        phone_number: string;
+      }[] = await m.query(
+        `SELECT r.customer_id, c.full_name, c.phone_number
              FROM customer_order_requests r
              JOIN customers c ON c.id = r.customer_id
             WHERE r.company_id = $1 AND r.instagram_sender_id = $2
               AND r.customer_id IS NOT NULL
             ORDER BY r.created_at DESC LIMIT 1`,
-          [companyId, msg.igsid],
-        );
-      const person = known[0];
-      request = await repo.save(
-        repo.create({
-          companyId,
-          source: 'instagram',
-          status: 'pending',
-          instagramSenderId: msg.igsid,
-          instagramAccountId: msg.igAccountId,
-          customerId: person?.customer_id ?? null,
-          customerName: person?.full_name ?? null,
-          customerPhone: person?.phone_number ?? null,
-          newCustomer: false,
-          services: [],
-          preferredWhen: 'agree',
-        }),
+        [companyId, msg.igsid],
       );
-      created = true;
+      const person = known[0];
+      // Bitta odam — bitta murojaat: shu odamning boshqa kanaldagi ochiq
+      // murojaati (Telegram, qo'ng'iroq) bo'lsa yozishma o'shanga qo'shiladi.
+      const open = person
+        ? await repo.findOne({
+            where: {
+              companyId,
+              customerId: person.customer_id,
+              status: 'pending',
+              instagramSenderId: IsNull(),
+            },
+            order: { createdAt: 'DESC' },
+          })
+        : null;
+      if (open) {
+        await repo.update(
+          { id: open.id },
+          { instagramSenderId: msg.igsid, instagramAccountId: msg.igAccountId },
+        );
+        request = open;
+      } else {
+        request = await repo.save(
+          repo.create({
+            companyId,
+            source: 'instagram',
+            status: 'pending',
+            instagramSenderId: msg.igsid,
+            instagramAccountId: msg.igAccountId,
+            customerId: person?.customer_id ?? null,
+            customerName: person?.full_name ?? null,
+            customerPhone: person?.phone_number ?? null,
+            newCustomer: false,
+            services: [],
+            preferredWhen: 'agree',
+          }),
+        );
+        created = true;
+      }
     }
 
     if (request) {
@@ -381,7 +405,9 @@ export class InstagramInboxService {
     try {
       await this.notifications.deliver(input.companyId, inApp, [], null);
     } catch (err) {
-      this.logger.warn(`Instagram xabari bildirishnomasi ketmadi: ${String(err)}`);
+      this.logger.warn(
+        `Instagram xabari bildirishnomasi ketmadi: ${String(err)}`,
+      );
     }
   }
 }

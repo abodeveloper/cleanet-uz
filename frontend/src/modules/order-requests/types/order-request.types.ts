@@ -7,7 +7,9 @@ export type OrderRequestStatus =
   | 'unreachable'
   | 'cancelled'
   /** Gaplashildi, lekin buyurtma emas. */
-  | 'not_order';
+  | 'not_order'
+  /** Shu odamning boshqa murojaatiga qo'shilgan (`mergedIntoId`). */
+  | 'merged';
 /**
  * `telegram` — mijoz botdan; `missed_call` — javobsiz qo'ng'iroqdan tizim
  * ochgan; `call` — operator qo'ng'iroq natijasini yozgan; `outreach` —
@@ -65,6 +67,8 @@ export interface OrderRequest {
   owner?: { id: string; fullName: string | null } | null;
   /** Botdagi chat — yozishma va operator javobi shu chat bo'yicha. */
   chatId?: string | null;
+  /** `merged` holatida — qaysi murojaatga qo'shilgani. */
+  mergedIntoId?: string | null;
   /** Raqam bazadagi boshqa mijozga mos keldi — «Shu odammi?». */
   customerMatchCheck?: boolean;
   /** Shu so'rovga yozilgan javobsiz qo'ng'iroqlar soni va oxirgisi. */
@@ -249,6 +253,15 @@ export type TelegramThread = {
 };
 
 /** Murojaatga qo'yilgan eslatma (`GET /order-requests/:id/reminders`). */
+/** Shu odamning boshqa ochiq murojaati (birlashtirish uchun). */
+export type OrderRequestDuplicate = {
+  id: string;
+  source: OrderRequestSource | string;
+  createdAt: string;
+  hasInstagram: boolean;
+  hasTelegram: boolean;
+};
+
 export type OrderRequestReminder = {
   id: string;
   text: string;

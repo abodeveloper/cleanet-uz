@@ -7,7 +7,15 @@ import {
 import { campaignForRecentCall } from '../marketing/marketing-attribution';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, Brackets, In, IsNull, MoreThan, Repository } from 'typeorm';
+import {
+  Between,
+  Brackets,
+  In,
+  IsNull,
+  MoreThan,
+  Not,
+  Repository,
+} from 'typeorm';
 import {
   CustomerSource,
   NotificationCategory,
@@ -131,7 +139,11 @@ export class OrderRequestsService {
     const companyId = this.tenantService.requireCompanyId();
     // Bosqich (lead jarayoni) — `view` eski mijozlar uchun qoladi.
     const stage: LeadStage | null = query.stage ?? null;
-    const view = stage ? (stage === 'closed' ? 'closed' : 'open') : (query.view ?? 'open');
+    const view = stage
+      ? stage === 'closed'
+        ? 'closed'
+        : 'open'
+      : (query.view ?? 'open');
     const { page, limit, skip } = resolvePagination(query);
     const qb = this.repo
       .createQueryBuilder('r')
@@ -214,8 +226,12 @@ export class OrderRequestsService {
   }
 
   /** Ko'rinish uchun: mas'ullar ismi va AI javob yozgan murojaatlar. */
-  private async leadContext(items: CustomerOrderRequest[]): Promise<LeadContext> {
-    const ownerIds = [...new Set(items.map((r) => r.ownerId).filter(Boolean))] as string[];
+  private async leadContext(
+    items: CustomerOrderRequest[],
+  ): Promise<LeadContext> {
+    const ownerIds = [
+      ...new Set(items.map((r) => r.ownerId).filter(Boolean)),
+    ] as string[];
     const owners = new Map<string, string>();
     if (ownerIds.length) {
       const users = await this.userRepo.find({
@@ -224,7 +240,9 @@ export class OrderRequestsService {
       });
       for (const u of users) owners.set(u.id, u.fullName);
     }
-    const igIds = items.filter((r) => r.source === 'instagram').map((r) => r.id);
+    const igIds = items
+      .filter((r) => r.source === 'instagram')
+      .map((r) => r.id);
     const aiReplied = new Set<string>();
     if (igIds.length) {
       const rows: { request_id: string }[] = await this.repo.query(
@@ -380,7 +398,10 @@ export class OrderRequestsService {
     const views = INBOX_VIEWS.filter((v) => v !== 'closed');
     const channels = Object.keys(INBOX_CHANNELS) as InboxChannel[];
     const viewSql = views
-      .map((v) => `COUNT(*) FILTER (WHERE ${inboxViewWhere(v, '$2::uuid')}) AS "${v}"`)
+      .map(
+        (v) =>
+          `COUNT(*) FILTER (WHERE ${inboxViewWhere(v, '$2::uuid')}) AS "${v}"`,
+      )
       .join(', ');
     const channelSql = channels
       .map((ch) => {
@@ -395,10 +416,9 @@ export class OrderRequestsService {
       [companyId, userId],
     );
     return {
-      views: Object.fromEntries(views.map((v) => [v, Number(row?.[v] ?? 0)])) as Record<
-        Exclude<InboxView, 'closed'>,
-        number
-      >,
+      views: Object.fromEntries(
+        views.map((v) => [v, Number(row?.[v] ?? 0)]),
+      ) as Record<Exclude<InboxView, 'closed'>, number>,
       channels: Object.fromEntries(
         channels.map((ch) => [ch, Number(row?.[`ch_${ch}`] ?? 0)]),
       ) as Record<InboxChannel, number>,
@@ -415,7 +435,10 @@ export class OrderRequestsService {
       where: { id: companyId },
       select: ['id', 'timingRules'],
     });
-    return resolveTiming(COMPANY_TIMINGS.LEAD_RESPONSE_MINUTES, company?.timingRules);
+    return resolveTiming(
+      COMPANY_TIMINGS.LEAD_RESPONSE_MINUTES,
+      company?.timingRules,
+    );
   }
 
   /**
@@ -452,6 +475,164 @@ export class OrderRequestsService {
     }));
   }
 
+  // ─── Bitta odam — bitta murojaat ─────────────────────────────────
+
+  /**
+   * Shu odamning BOSHQA ochiq murojaatlari. Odatda bo'lmaydi: Telegram va
+   * Instagram yangi xabarni odamning ochiq murojaatiga qo'shadi. Ikkitasi
+   * raqam KEYIN bog'langanda qoladi (Instagram'da yozgan odam raqamini
+   * aytdi, uning Telegram murojaati ham bor) — operator birlashtiradi.
+   */
+  async duplicates(id: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const r = await this.repo.findOne({
+      where: { id, companyId },
+      select: ['id', 'customerId', 'status'],
+    });
+    if (!r || r.status !== 'pending' || !r.customerId) return [];
+    const rows = await this.repo.find({
+      where: {
+        companyId,
+        customerId: r.customerId,
+        status: 'pending',
+        id: Not(id),
+      },
+      order: { createdAt: 'ASC' },
+      take: 5,
+    });
+    return rows.map((x) => ({
+      id: x.id,
+      source: x.source,
+      createdAt: x.createdAt,
+      hasInstagram: !!x.instagramSenderId,
+      hasTelegram: !!x.chatId,
+    }));
+  }
+
+  /**
+   * Boshqa murojaatni SHU murojaatga qo'shish: yozishmalar (Instagram,
+   * Telegram), izohlar, eslatmalar va qo'ng'iroqlar ko'chadi, bo'sh maydonlar
+   * (manzil, xizmat, mas'ul…) to'ldiriladi, ikkinchisi `merged` bo'lib
+   * yopiladi. Faqat bitta odamning ikki OCHIQ murojaati; ikkalasida ikki xil
+   * Telegram chat yoki Instagram akkaunt bo'lsa — rad (bittasi yozishmasiz
+   * qolib, keyingi xabari yangi murojaat ochardi).
+   */
+  async merge(id: string, otherId: string, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    if (id === otherId) throw new BadRequestException('Bir xil murojaat');
+    await this.repo.manager.transaction(async (m) => {
+      const rows: CustomerOrderRequest[] = await m
+        .getRepository(CustomerOrderRequest)
+        .createQueryBuilder('r')
+        .setLock('pessimistic_write')
+        .where('r.company_id = :companyId AND r.id IN (:...ids)', {
+          companyId,
+          ids: [id, otherId],
+        })
+        .orderBy('r.id')
+        .getMany();
+      const target = rows.find((r) => r.id === id);
+      const other = rows.find((r) => r.id === otherId);
+      if (!target || !other) throw new NotFoundException("So'rov topilmadi");
+      if (target.status !== 'pending' || other.status !== 'pending')
+        throw this.notOpen();
+      if (!target.customerId || target.customerId !== other.customerId) {
+        throw new BadRequestException(
+          'Faqat bitta odamning murojaatlari birlashtiriladi',
+        );
+      }
+      if (target.chatId && other.chatId && target.chatId !== other.chatId) {
+        throw new BadRequestException(
+          'Ikkalasi ikki xil Telegram akkauntdan — birlashtirib bo‘lmaydi',
+        );
+      }
+      if (
+        target.instagramSenderId &&
+        other.instagramSenderId &&
+        target.instagramSenderId !== other.instagramSenderId
+      ) {
+        throw new BadRequestException(
+          'Ikkalasi ikki xil Instagram akkauntdan — birlashtirib bo‘lmaydi',
+        );
+      }
+      await m.query(
+        `UPDATE customer_order_requests t SET
+            chat_id = COALESCE(t.chat_id, o.chat_id),
+            instagram_account_id = CASE WHEN t.instagram_sender_id IS NULL
+              THEN o.instagram_account_id ELSE t.instagram_account_id END,
+            instagram_sender_id = COALESCE(t.instagram_sender_id, o.instagram_sender_id),
+            instagram_username = COALESCE(t.instagram_username, o.instagram_username),
+            instagram_profile_pic = COALESCE(t.instagram_profile_pic, o.instagram_profile_pic),
+            instagram_profile_at = COALESCE(t.instagram_profile_at, o.instagram_profile_at),
+            owner_at = CASE WHEN t.owner_id IS NULL THEN o.owner_at ELSE t.owner_at END,
+            owner_id = COALESCE(t.owner_id, o.owner_id),
+            services = CASE WHEN jsonb_array_length(COALESCE(t.services, '[]'::jsonb)) = 0
+              THEN o.services ELSE t.services END,
+            fulfillment_mode = COALESCE(t.fulfillment_mode, o.fulfillment_mode),
+            location_lng = CASE WHEN t.location_lat IS NULL THEN o.location_lng ELSE t.location_lng END,
+            location_lat = COALESCE(t.location_lat, o.location_lat),
+            address_text = COALESCE(t.address_text, o.address_text),
+            comment = COALESCE(t.comment, o.comment),
+            preferred_when = CASE WHEN t.preferred_when = 'agree'
+              THEN o.preferred_when ELSE t.preferred_when END,
+            callback_at = COALESCE(t.callback_at, o.callback_at),
+            defer_reason = COALESCE(t.defer_reason, o.defer_reason),
+            campaign_id = COALESCE(t.campaign_id, o.campaign_id),
+            missed_calls = t.missed_calls + o.missed_calls,
+            last_missed_call_at = GREATEST(t.last_missed_call_at, o.last_missed_call_at),
+            attempts = t.attempts + o.attempts,
+            attempt_log = COALESCE(t.attempt_log, '[]'::jsonb) || COALESCE(o.attempt_log, '[]'::jsonb),
+            first_contact_by_id = CASE
+              WHEN t.first_contact_at IS NULL THEN o.first_contact_by_id
+              WHEN o.first_contact_at IS NOT NULL AND o.first_contact_at < t.first_contact_at
+                THEN o.first_contact_by_id
+              ELSE t.first_contact_by_id END,
+            first_contact_at = LEAST(t.first_contact_at, o.first_contact_at),
+            ai_handoff_reason = COALESCE(t.ai_handoff_reason, o.ai_handoff_reason),
+            ai_handoff_at = COALESCE(t.ai_handoff_at, o.ai_handoff_at),
+            ai_paused_at = COALESCE(t.ai_paused_at, o.ai_paused_at),
+            customer_match_check = t.customer_match_check OR o.customer_match_check,
+            created_at = LEAST(t.created_at, o.created_at),
+            updated_at = now()
+          FROM customer_order_requests o
+         WHERE t.id = $1 AND o.id = $2`,
+        [id, otherId],
+      );
+      for (const [table, column] of [
+        ['instagram_messages', 'request_id'],
+        ['telegram_chat_messages', 'request_id'],
+        ['order_request_notes', 'request_id'],
+        ['assistant_reminders', 'request_id'],
+        ['telephony_calls', 'order_request_id'],
+      ] as const) {
+        await m.query(
+          `UPDATE ${table} SET ${column} = $1 WHERE ${column} = $2`,
+          [id, otherId],
+        );
+      }
+      await m.query(
+        `UPDATE customer_order_requests
+            SET status = 'merged', merged_into_id = $1, handled_by_id = $3,
+                handled_at = now(), calling_by_id = NULL, calling_at = NULL,
+                updated_at = now()
+          WHERE id = $2`,
+        [id, otherId, user.userId],
+      );
+      // Ichki izoh — qaysi kanal qo'shilgani tarixda ko'rinsin.
+      await m.query(
+        `INSERT INTO order_request_notes (company_id, request_id, author_id, text)
+         VALUES ($1, $2, $3, $4)`,
+        [
+          companyId,
+          id,
+          user.userId,
+          `Shu odamning ${MERGE_SOURCE_LABEL[other.source] ?? 'boshqa'} murojaati shu yerga qo‘shildi`,
+        ],
+      );
+    });
+    return this.findOne(id);
+  }
+
   // ─── Avtomatik taqsimlash ────────────────────────────────────────
 
   /**
@@ -478,9 +659,12 @@ export class OrderRequestsService {
   }
 
   async autoAssign(companyId: string): Promise<number> {
-    const operators: { id: string; open: string; last_owner_at: Date | null }[] =
-      await this.repo.query(
-        `SELECT u.id,
+    const operators: {
+      id: string;
+      open: string;
+      last_owner_at: Date | null;
+    }[] = await this.repo.query(
+      `SELECT u.id,
                 (SELECT COUNT(*) FROM customer_order_requests q
                   WHERE q.company_id = $1 AND q.owner_id = u.id AND q.status = 'pending') AS open,
                 (SELECT MAX(q.owner_at) FROM customer_order_requests q
@@ -488,8 +672,8 @@ export class OrderRequestsService {
            FROM users u
           WHERE u.company_id = $1 AND u.role = 'operator' AND u.is_active = true
             AND u.last_seen_at > now() - ($2 || ' minutes')::interval`,
-        [companyId, String(LEAD_ONLINE_MINUTES)],
-      );
+      [companyId, String(LEAD_ONLINE_MINUTES)],
+    );
     if (!operators.length) return 0;
     const load = operators.map((o) => ({
       id: o.id,
@@ -526,13 +710,18 @@ export class OrderRequestsService {
     return assigned;
   }
 
-  private async notifyAssigned(companyId: string, requestId: string, userId: string) {
+  private async notifyAssigned(
+    companyId: string,
+    requestId: string,
+    userId: string,
+  ) {
     const r = await this.repo.findOne({
       where: { id: requestId, companyId },
       relations: ['customer'],
     });
     if (!r) return;
-    const customer = r.customer?.fullName ?? r.customerName ?? r.instagramUsername ?? null;
+    const customer =
+      r.customer?.fullName ?? r.customerName ?? r.instagramUsername ?? null;
     const phone = r.customer?.phoneNumber ?? r.customerPhone ?? null;
     try {
       await this.notifications.deliver(
@@ -543,7 +732,10 @@ export class OrderRequestsService {
             category: NotificationCategory.TASK,
             type: 'order_request_assigned',
             title: 'Sizga murojaat berildi',
-            body: [customer ? `Mijoz: ${customer}` : null, phone ? `Tel: ${phone}` : null]
+            body: [
+              customer ? `Mijoz: ${customer}` : null,
+              phone ? `Tel: ${phone}` : null,
+            ]
               .filter(Boolean)
               .join(' · '),
             data: {
@@ -572,14 +764,19 @@ export class OrderRequestsService {
    */
   async reminders(id: string) {
     const companyId = this.tenantService.requireCompanyId();
-    const rows: { id: string; text: string; due_at: Date; user_id: string; author: string | null }[] =
-      await this.repo.query(
-        `SELECT r.id, r.text, r.due_at, r.user_id, u.full_name AS author
+    const rows: {
+      id: string;
+      text: string;
+      due_at: Date;
+      user_id: string;
+      author: string | null;
+    }[] = await this.repo.query(
+      `SELECT r.id, r.text, r.due_at, r.user_id, u.full_name AS author
            FROM assistant_reminders r LEFT JOIN users u ON u.id = r.user_id
           WHERE r.company_id = $1 AND r.request_id = $2 AND r.sent_at IS NULL
           ORDER BY r.due_at ASC LIMIT 20`,
-        [companyId, id],
-      );
+      [companyId, id],
+    );
     return rows.map((r) => ({
       id: r.id,
       text: r.text,
@@ -588,17 +785,26 @@ export class OrderRequestsService {
     }));
   }
 
-  async addReminder(id: string, input: { text: string; dueAt: string }, user: AuthUser) {
+  async addReminder(
+    id: string,
+    input: { text: string; dueAt: string },
+    user: AuthUser,
+  ) {
     const companyId = this.tenantService.requireCompanyId();
     const text = input.text?.trim() ?? '';
     if (!text) throw new BadRequestException('Eslatma matnini yozing');
     const dueAt = new Date(input.dueAt);
-    if (Number.isNaN(dueAt.getTime())) throw new BadRequestException('Vaqt noto‘g‘ri');
+    if (Number.isNaN(dueAt.getTime()))
+      throw new BadRequestException('Vaqt noto‘g‘ri');
     if (dueAt.getTime() < Date.now() + 60_000) {
-      throw new BadRequestException('Vaqt o‘tib ketgan — keyingi vaqtni tanlang');
+      throw new BadRequestException(
+        'Vaqt o‘tib ketgan — keyingi vaqtni tanlang',
+      );
     }
     if (dueAt.getTime() > Date.now() + REMINDER_MAX_DAYS * 86_400_000) {
-      throw new BadRequestException(`Eslatma ${REMINDER_MAX_DAYS} kungacha qo‘yiladi`);
+      throw new BadRequestException(
+        `Eslatma ${REMINDER_MAX_DAYS} kungacha qo‘yiladi`,
+      );
     }
     const exists = await this.repo.count({ where: { id, companyId } });
     if (!exists) throw new NotFoundException("So'rov topilmadi");
@@ -617,7 +823,9 @@ export class OrderRequestsService {
     await this.repo.query(
       `DELETE FROM assistant_reminders
         WHERE company_id = $1 AND request_id = $2 AND id = $3 AND sent_at IS NULL ${own}`,
-      own ? [companyId, id, reminderId, user.userId] : [companyId, id, reminderId],
+      own
+        ? [companyId, id, reminderId, user.userId]
+        : [companyId, id, reminderId],
     );
     return this.reminders(id);
   }
@@ -660,7 +868,11 @@ export class OrderRequestsService {
   }
 
   /** Mas'ul bo'lmasa — shu xodim mas'ul bo'ladi (atomar, birinchisi yutadi). */
-  async claimIfFree(companyId: string, id: string, userId: string): Promise<boolean> {
+  async claimIfFree(
+    companyId: string,
+    id: string,
+    userId: string,
+  ): Promise<boolean> {
     const res = await this.repo
       .createQueryBuilder()
       .update(CustomerOrderRequest)
@@ -707,7 +919,6 @@ export class OrderRequestsService {
     return this.findOne(id);
   }
 
-
   /**
    * «Bazadagi mijoz — shu odammi?» Ha — belgi olinadi. Yo'q — bog'lanish va
    * raqam olinadi (operator to'g'ri raqamni so'raydi yoki AI qayta so'raydi).
@@ -737,8 +948,9 @@ export class OrderRequestsService {
   @Cron(CronExpression.EVERY_HOUR)
   async autoCloseStale(): Promise<number> {
     // Postgres'da TypeORM UPDATE … RETURNING natijasi `[qatorlar, soni]`.
-    const res: [{ id: string }[], number] | { id: string }[] = await this.repo.query(
-      `UPDATE customer_order_requests r
+    const res: [{ id: string }[], number] | { id: string }[] =
+      await this.repo.query(
+        `UPDATE customer_order_requests r
           SET status = 'unreachable',
               reject_reason = $2,
               calling_by_id = NULL, calling_at = NULL,
@@ -750,10 +962,16 @@ export class OrderRequestsService {
                            WHERE m.request_id = r.id), r.created_at))
               < now() - ($1 || ' days')::interval
         RETURNING r.id`,
-      [String(LEAD_AUTO_CLOSE_DAYS), `${LEAD_AUTO_CLOSE_DAYS} kun javobsiz — avtomatik yopildi`],
-    );
-    const rows = Array.isArray(res[0]) ? (res[0] as { id: string }[]) : (res as { id: string }[]);
-    if (rows.length) this.logger.log(`Lead: ${rows.length} ta eski murojaat yopildi`);
+        [
+          String(LEAD_AUTO_CLOSE_DAYS),
+          `${LEAD_AUTO_CLOSE_DAYS} kun javobsiz — avtomatik yopildi`,
+        ],
+      );
+    const rows = Array.isArray(res[0])
+      ? (res[0] as { id: string }[])
+      : (res as { id: string }[]);
+    if (rows.length)
+      this.logger.log(`Lead: ${rows.length} ta eski murojaat yopildi`);
     return rows.length;
   }
 
@@ -1028,7 +1246,9 @@ export class OrderRequestsService {
       {
         customerId: customer.id,
         customerPhone: customer.phoneNumber,
-        customerName: customer.nameUnknown ? request.customerName : customer.fullName,
+        customerName: customer.nameUnknown
+          ? request.customerName
+          : customer.fullName,
         newCustomer: created,
         customerMatchCheck: !!opts.checkMatch && matchedExisting,
       },
@@ -1468,7 +1688,9 @@ export class OrderRequestsService {
           c.timing_rules,
         );
         if (minutes <= 0) continue;
-        const hours = sanitizeCustomerBotSettings(c.customer_bot_settings).hours;
+        const hours = sanitizeCustomerBotSettings(
+          c.customer_bot_settings,
+        ).hours;
         const calendar = workCalendarOf(c.attendance_rules);
         const schedule = customerSchedule({ hours, calendar, at: now });
         if (schedule.openNow === false) continue;
@@ -1751,6 +1973,8 @@ export class OrderRequestsService {
       customerMatchCheck: r.customerMatchCheck,
       // Botdagi suhbat (yozishma va operator javobi shu chat bo'yicha).
       chatId: r.chatId,
+      // `merged` — qaysi murojaatga qo'shilgani (o'sha yerga havola).
+      mergedIntoId: r.mergedIntoId,
       missedCalls: r.missedCalls ?? 0,
       lastMissedCallAt: r.lastMissedCallAt,
       instagram: r.instagramSenderId
@@ -1848,6 +2072,15 @@ type LeadContext = {
 const INBOX_PAGE_SIZE = 40;
 /** Murojaatga eslatma — shuncha kungacha oldinga. */
 const REMINDER_MAX_DAYS = 30;
+/** Birlashtirish izohida kanal nomi (ichki izoh — o'zbekcha). */
+const MERGE_SOURCE_LABEL: Record<string, string> = {
+  telegram: 'Telegram',
+  bot_chat: 'Telegram',
+  instagram: 'Instagram',
+  missed_call: 'javobsiz qo‘ng‘iroq',
+  call: 'qo‘ng‘iroq',
+  outreach: 'rejadagi qo‘ng‘iroq',
+};
 /** Avtomatik taqsimlashda «ishda» — shuncha daqiqada tizimda bo'lgan operator. */
 const LEAD_ONLINE_MINUTES = 20;
 

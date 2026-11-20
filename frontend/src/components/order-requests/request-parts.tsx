@@ -12,6 +12,7 @@ import {
   Sparkles,
   ThumbsDown,
   Undo2,
+  Combine,
   UserRound,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -311,6 +312,13 @@ export function ClosedOutcome({ request }: { request: OrderRequest }) {
           <span className="flex items-center gap-1.5 font-medium">
             <MessageCircleOff className="size-4 text-muted-foreground" />
             {t('orderRequests.notOrder.closed')}
+          </span>
+        );
+      case 'merged':
+        return (
+          <span className="flex items-center gap-1.5 font-medium">
+            <Combine className="size-4 text-muted-foreground" />
+            {t('orderRequests.inbox.duplicates.closed')}
           </span>
         );
       case 'unreachable':

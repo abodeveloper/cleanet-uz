@@ -1066,6 +1066,17 @@ export const en: TranslationSchema = {
   },
   orderRequests: {
     inbox: {
+      duplicates: {
+        title: "This person has another open request",
+        hint: "They wrote from another channel. Merging moves its messages, notes and reminders into this request.",
+        open: "Open",
+        merge: "Add here",
+        confirmTitle: "Merge the requests?",
+        confirmText: "The other request's messages, notes and reminders move into this one, and it is closed. This can't be undone.",
+        done: "Requests merged",
+        closed: "Merged into another request",
+        openMain: "Open the main request",
+      },
       reminders: {
         title: "Reminders",
         add: "Add",

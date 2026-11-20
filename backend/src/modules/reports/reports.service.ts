@@ -4063,7 +4063,7 @@ export class ReportsService {
     const { range } = this.resolveAnalyticsRange(query, DateRangePeriod.LAST30);
     const params = [companyId, range.from, range.to];
     const scope = `r.company_id = $1 AND r.created_at BETWEEN $2 AND $3
-        AND r.status <> 'fake'`;
+        AND r.status NOT IN ('fake', 'merged')`;
     const returning = `EXISTS (SELECT 1 FROM orders po
           WHERE po.customer_id = r.customer_id AND po.company_id = r.company_id
             AND po.status <> 'cancelled' AND po.created_at < r.created_at

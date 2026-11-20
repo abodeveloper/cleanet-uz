@@ -33,6 +33,12 @@ export const ORDER_REQUEST_STATUSES = [
    * operator «voz kechdi» yoki «soxta» ni bosib, voronkani buzardi.
    */
   'not_order',
+  /**
+   * Shu odamning boshqa ochiq murojaatiga QO'SHILDI (`merged_into_id`) —
+   * bitta odam ikki kanaldan yozgan. Yozishma, izoh va eslatmalar o'sha
+   * murojaatga ko'chgan; voronkada sanalmaydi (odam bir marta sanaladi).
+   */
+  'merged',
 ] as const;
 
 /** So'rov qayerdan kelgan (o'zgarmaydi). */
@@ -295,7 +301,12 @@ export class CustomerOrderRequest extends BaseTenantEntity {
   @Column({ name: 'ai_handoff_at', type: 'timestamptz', nullable: true })
   aiHandoffAt: Date | null;
 
-  @Column({ name: 'ai_handoff_reason', type: 'varchar', length: 16, nullable: true })
+  @Column({
+    name: 'ai_handoff_reason',
+    type: 'varchar',
+    length: 16,
+    nullable: true,
+  })
   aiHandoffReason: string | null;
 
   /**
@@ -325,6 +336,10 @@ export class CustomerOrderRequest extends BaseTenantEntity {
 
   @Column({ name: 'ai_paused_at', type: 'timestamptz', nullable: true })
   aiPausedAt: Date | null;
+
+  /** `merged` holatida — qaysi murojaatga qo'shilgani. */
+  @Column({ name: 'merged_into_id', type: 'uuid', nullable: true })
+  mergedIntoId: string | null;
 
   /** Kim gaplashdi — FK ATAYLAB yo'q (xodim o'chsa ham iz qolsin). */
   @Column({ name: 'first_contact_by_id', type: 'uuid', nullable: true })

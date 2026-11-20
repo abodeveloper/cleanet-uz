@@ -139,7 +139,8 @@ export function inboxViewWhere(view: InboxView, me: string, r = 'r', co = 'co'):
     case 'open':
       return open;
     case 'closed':
-      return `${r}.status <> 'pending'`;
+      // Birlashtirilgan murojaat — boshqasining nusxasi, yopilganlarda ko'rinmaydi.
+      return `${r}.status NOT IN ('pending', 'merged')`;
   }
 }
 

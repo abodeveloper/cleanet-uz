@@ -5197,6 +5197,25 @@ sahifa qo'shishdan oldin butun menyu bloki va korxona holatlari jadvalini
   telefon belgisi faqat integratsiya bilan). Qo'ng'iroqlar jurnali mijoz
   kartasida; `/follow-ups/logs` menyuda yo'q. `/conversations` →
   `/order-requests?channel=instagram`.
+**Telegram yozishma, eslatma, taqsimlash, birlashtirish (2026-11-20):**
+- Telegram'dagi mijozga Cleanet'dan JAVOB: `telegram_chat_messages` (mijoz, AI,
+  operator xabarlari; `TelegramChatService`, `GET|POST /order-requests/:id/telegram`,
+  `…/telegram/ai`). Operator yozsa AI shu chatda jim (`botAiActiveSql`), «AI'ga
+  qaytarish» bilan qaytadi; AI o'chiq korxonada mijozga «operatorga yetkazdim» va
+  operatorga `telegram_message` (10 daqiqada bitta). Matn oddiy (HTML emas), ≤ 3500.
+- Murojaatga ESLATMA — `assistant_reminders.request_id` (mavjud cron yuboradi,
+  bosilsa murojaat ochiladi); qayta qo'ng'iroq vaqti EMAS (u «Keyinroq»).
+- Avtomatik TAQSIMLASH — `companies.lead_auto_assign` (standart o'chiq, «Ish qoidalari
+  → Kim nima qiladi → Murojaatlarni kim oladi»), `autoAssignTick` har daqiqa: javob
+  kutayotgan / vaqti kelgan, mas'ulsiz, AI gaplashmayotgan murojaat oxirgi 20 daqiqada
+  tizimda bo'lgan (`last_seen_at`), ochiq murojaati eng kam operatorga; atomar
+  (`owner_id IS NULL`), xabar `order_request_assigned`. Ishda hech kim bo'lmasa navbatda qoladi.
+- BITTA ODAM — BITTA MUROJAAT: yangi Telegram/Instagram xabari odamning (mijoz
+  ma'lum bo'lsa) ochiq murojaatiga qo'shiladi. Raqam keyin bog'lanib ikkitasi qolsa —
+  `GET :id/duplicates`, `POST :id/merge` (bitta odam, ikkalasi ochiq; ikki xil chat
+  yoki IG akkaunt — rad): yozishma, izoh, eslatma, qo'ng'iroqlar ko'chadi, bo'sh
+  maydonlar to'ldiriladi, ikkinchisi `merged` (`merged_into_id`) — ro'yxatlarda va
+  voronkada YO'Q. Murojaatda ikkala kanal bo'lsa o'rtada Instagram/Telegram tablari.
 Guard: `order-requests/request-inbox.int.spec.ts` (ko'rinishlar, kanallar,
 bot AI suhbati → murojaat → so'rov), `order-requests/lead-pipeline.int.spec.ts`.
 

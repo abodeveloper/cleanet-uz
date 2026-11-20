@@ -22,6 +22,7 @@ import {
   OrderRequestsQueryDto,
   OrderRequestMatchDto,
   OrderRequestInboxQueryDto,
+  OrderRequestMergeDto,
   OrderRequestReminderDto,
 } from './dto/order-request.dto';
 import { OrderRequestsService } from './order-requests.service';
@@ -41,8 +42,13 @@ export class OrderRequestsController {
 
   @Get('inbox')
   @Roles(...HANDLERS)
-  @ApiOperation({ summary: '«Murojaatlar» — hamma kanal, ko‘rinish va kanal bo‘yicha' })
-  inbox(@Query() query: OrderRequestInboxQueryDto, @CurrentUser() user: AuthUser) {
+  @ApiOperation({
+    summary: '«Murojaatlar» — hamma kanal, ko‘rinish va kanal bo‘yicha',
+  })
+  inbox(
+    @Query() query: OrderRequestInboxQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
     return this.service.inbox({
       view: query.view ?? 'waiting',
       channel: query.channel,
@@ -69,7 +75,9 @@ export class OrderRequestsController {
   @Post(':id/reminders')
   @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
   @Roles(...HANDLERS)
-  @ApiOperation({ summary: 'Murojaatga eslatma qo‘yish (masalan: ertaga rasm yuborish)' })
+  @ApiOperation({
+    summary: 'Murojaatga eslatma qo‘yish (masalan: ertaga rasm yuborish)',
+  })
   addReminder(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: OrderRequestReminderDto,
@@ -131,7 +139,9 @@ export class OrderRequestsController {
 
   @Get('source-counts')
   @Roles(...HANDLERS)
-  @ApiOperation({ summary: 'Manba bo‘yicha soni (bot, javobsiz, operator, reja)' })
+  @ApiOperation({
+    summary: 'Manba bo‘yicha soni (bot, javobsiz, operator, reja)',
+  })
   sourceCounts(@Query('view') view?: string) {
     return this.service.sourceCounts(view === 'closed' ? 'closed' : 'open');
   }
@@ -194,11 +204,8 @@ export class OrderRequestsController {
   @Post(':id/claim')
   @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
   @Roles(...HANDLERS)
-  @ApiOperation({ summary: 'Leadni navbatdan olish (mas\'ul bo\'lish)' })
-  claim(
-    @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser() user: AuthUser,
-  ) {
+  @ApiOperation({ summary: "Leadni navbatdan olish (mas'ul bo'lish)" })
+  claim(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
     // Rahbar va menejer boshqa operator olganini ham o'ziga ola oladi.
     return this.service.claimLead(id, user, user.role !== UserRole.OPERATOR);
   }
@@ -212,6 +219,27 @@ export class OrderRequestsController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.service.releaseLead(id, user, user.role !== UserRole.OPERATOR);
+  }
+
+  @Get(':id/duplicates')
+  @Roles(...HANDLERS)
+  @ApiOperation({ summary: 'Shu odamning boshqa ochiq murojaatlari' })
+  duplicates(@Param('id', ParseUUIDPipe) id: string) {
+    return this.service.duplicates(id);
+  }
+
+  @Post(':id/merge')
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
+  @Roles(...HANDLERS)
+  @ApiOperation({
+    summary: 'Shu odamning boshqa murojaatini shu murojaatga qo‘shish',
+  })
+  merge(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: OrderRequestMergeDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.service.merge(id, dto.otherId, user);
   }
 
   @Post(':id/match')

@@ -2,6 +2,7 @@ import { api } from '@/api';
 import type {
   BotChatMessage,
   OrderRequestReminder,
+  OrderRequestDuplicate,
   TelegramThread,
   InboxChannel,
   InboxCounts,
@@ -102,6 +103,16 @@ export const orderRequestsApi = {
   telegramAiMode: (id: string, active: boolean) =>
     api
       .post<TelegramThread>(`/order-requests/${id}/telegram/ai`, { active })
+      .then((r) => r.data),
+
+  duplicates: (id: string) =>
+    api
+      .get<OrderRequestDuplicate[]>(`/order-requests/${id}/duplicates`)
+      .then((r) => r.data),
+
+  merge: (id: string, otherId: string) =>
+    api
+      .post<OrderRequest>(`/order-requests/${id}/merge`, { otherId })
       .then((r) => r.data),
 
   reminders: (id: string) =>

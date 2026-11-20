@@ -23,6 +23,7 @@ import { InfoCallout } from '@/components/common';
 import { InstagramGlyph } from '@/components/common/social-icons';
 import { InstagramChatPanel } from '@/components/order-requests/InstagramChatPanel';
 import { QuickRepliesDialog } from '@/components/order-requests/QuickRepliesDialog';
+import { RequestDuplicates } from '@/components/order-requests/RequestDuplicates';
 import { RequestReminders } from '@/components/order-requests/RequestReminders';
 import { RequestTimelinePanel } from '@/components/order-requests/RequestTimelinePanel';
 import {
@@ -243,7 +244,11 @@ export function OrderRequestsPage() {
 
         {/* 3–4. Suhbat yoki tarix, murojaat */}
         {selectedId ? (
-          <RequestWorkspace id={selectedId} onBack={() => set({ id: null })} />
+          <RequestWorkspace
+            id={selectedId}
+            onBack={() => set({ id: null })}
+            onOpen={(other) => set({ id: other })}
+          />
         ) : (
           <div className="hidden flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground md:flex">
             <div className="space-y-2">
@@ -518,7 +523,15 @@ function Avatar({ src, source }: { src: string | null; source: string }) {
 }
 
 /** O'rtada suhbat yoki tarix, o'ngda murojaat kartasi. */
-function RequestWorkspace({ id, onBack }: { id: string; onBack: () => void }) {
+function RequestWorkspace({
+  id,
+  onBack,
+  onOpen,
+}: {
+  id: string;
+  onBack: () => void;
+  onOpen: (id: string) => void;
+}) {
   const { t } = useTranslation();
   const { data: request, isLoading } = useOrderRequest(id);
   const { customers: canWork } = useManagerAccess();
@@ -526,12 +539,23 @@ function RequestWorkspace({ id, onBack }: { id: string; onBack: () => void }) {
   const [calling, setCalling] = useState(false);
   // Kichik ekranda murojaat paneli suhbat ustida ochiladi.
   const [leadOpen, setLeadOpen] = useState(false);
+  // Bitta odam ikki kanaldan yozgan (birlashtirilgan murojaat) — o'rtada tab.
+  const [channelTab, setChannelTab] = useState<{ id: string; tab: 'instagram' | 'telegram' } | null>(
+    null,
+  );
   if (isLoading || !request) {
     return <div className="flex-1 p-6 text-sm text-muted-foreground">…</div>;
   }
   const name = requestDisplayName(request, t);
   const open = request.status === 'pending';
   const tel = toTelHref(request.customer.phoneNumber);
+  const bothChannels = !!request.instagram && !!request.chatId;
+  const shownChannel: 'instagram' | 'telegram' =
+    bothChannels && channelTab?.id === request.id
+      ? channelTab.tab
+      : request.instagram && (request.source === 'instagram' || !request.chatId)
+        ? 'instagram'
+        : 'telegram';
 
   return (
     <div className="relative flex min-w-0 flex-1">
@@ -576,8 +600,28 @@ function RequestWorkspace({ id, onBack }: { id: string; onBack: () => void }) {
             {t(`${K}.lead`)}
           </Button>
         </header>
+        {bothChannels ? (
+          <div className="flex gap-1 border-b border-border/60 bg-background px-3 py-1.5">
+            {(['instagram', 'telegram'] as const).map((c) => (
+              <Button
+                key={c}
+                size="sm"
+                variant={shownChannel === c ? 'secondary' : 'ghost'}
+                className="h-7 px-2.5 text-xs"
+                onClick={() => setChannelTab({ id: request.id, tab: c })}
+              >
+                {c === 'instagram' ? (
+                  <MessageCircleMore className="size-3.5" />
+                ) : (
+                  <TelegramGlyph className="size-3.5" />
+                )}
+                {t(`${K}.channel.${c}`)}
+              </Button>
+            ))}
+          </div>
+        ) : null}
         <div className="min-h-0 flex-1">
-          {request.source === 'instagram' ? (
+          {shownChannel === 'instagram' ? (
             <InstagramChatPanel request={request} canWork={canWork} fill />
           ) : (
             <RequestTimelinePanel request={request} canWork={canWork} />
@@ -603,6 +647,14 @@ function RequestWorkspace({ id, onBack }: { id: string; onBack: () => void }) {
           <LeadChips request={request} canWork={canWork} />
           <CustomerContext request={request} />
         </div>
+        {open ? (
+          <RequestDuplicates requestId={request.id} canWork={canWork} onOpen={onOpen} />
+        ) : null}
+        {request.status === 'merged' && request.mergedIntoId ? (
+          <Button variant="outline" size="sm" onClick={() => onOpen(request.mergedIntoId!)}>
+            {t(`${K}.duplicates.openMain`)}
+          </Button>
+        ) : null}
         {open && request.customerMatchCheck ? (
           <MatchCheck request={request} canWork={canWork} />
         ) : null}

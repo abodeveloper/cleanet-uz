@@ -300,6 +300,35 @@ describe('Instagram Direct → murojaat', () => {
     const open = (await allRequests()).find((r) => r.status === 'pending');
     expect(open?.customerId).toBe(person.id);
   });
+
+  it('odamning boshqa kanaldagi ochiq murojaati bo‘lsa — yozishma o‘shanga qo‘shiladi', async () => {
+    await inbox.handleWebhook(webhook('m1'));
+    const [row] = await allRequests();
+    await requests.attachPhone(row.id, '90 111 22 44');
+    const linked = await ds
+      .getRepository(CustomerOrderRequest)
+      .findOneOrFail({ where: { id: row.id } });
+    await ds
+      .getRepository(CustomerOrderRequest)
+      .update({ id: row.id }, { status: 'not_order' });
+    // Shu odam Telegram botda yozgan — ochiq murojaati bor.
+    const telegram = await ds.getRepository(CustomerOrderRequest).save(
+      ds.getRepository(CustomerOrderRequest).create({
+        companyId: COMPANY,
+        source: 'bot_chat',
+        status: 'pending',
+        chatId: '5544',
+        customerId: linked.customerId,
+        services: [],
+        preferredWhen: 'agree',
+        newCustomer: false,
+      }),
+    );
+    await inbox.handleWebhook(webhook('m9'));
+    const open = (await allRequests()).filter((r) => r.status === 'pending');
+    expect(open.map((r) => r.id)).toEqual([telegram.id]);
+    expect(open[0].instagramSenderId).not.toBeNull();
+  });
 });
 
 describe('Instagram AI agenti', () => {

@@ -520,3 +520,66 @@ describe('avtomatik taqsimlash', () => {
     await users.delete({ id: away.id });
   });
 });
+
+describe('bitta odam — bitta murojaat (birlashtirish)', () => {
+  const auth = () => ({ userId: op.id, role: op.role, companyId: COMPANY }) as never;
+
+  it('Instagram va Telegram murojaati birlashadi: yozishma, izoh, maydonlar ko‘chadi', async () => {
+    const person = await ds.getRepository(Customer).save(
+      ds.getRepository(Customer).create({
+        companyId: COMPANY,
+        fullName: 'Dilnoza',
+        phoneNumber: '+998901117700',
+      }),
+    );
+    const telegram = await make({
+      source: 'bot_chat',
+      chatId: '7700',
+      customerId: person.id,
+      addressText: 'Yunusobod 4',
+    });
+    await tg('7700', 'in', 30, { requestId: telegram.id });
+    const ig = await instagram('ig-dilnoza', [{ dir: 'in', ago: 10 }], {
+      customerId: person.id,
+      comment: 'Ikkita gilam',
+      missedCalls: 1,
+    });
+    await extras.addNote(ig.id, 'Rasm so‘radi', op.id);
+
+    // Ikkalasi ham bir-birini «boshqa ochiq murojaat» deb ko'radi.
+    expect((await service.duplicates(telegram.id)).map((d) => d.id)).toEqual([ig.id]);
+
+    const merged = await service.merge(telegram.id, ig.id, auth());
+    expect(merged.instagram).not.toBeNull();
+    expect(merged.chatId).toBe('7700');
+    expect(merged.addressText).toBe('Yunusobod 4');
+    expect(merged.comment).toBe('Ikkita gilam');
+    expect(merged.missedCalls).toBe(1);
+
+    const other = await repo().findOneByOrFail({ id: ig.id });
+    expect(other.status).toBe('merged');
+    expect(other.mergedIntoId).toBe(telegram.id);
+    const moved = await ds.query(
+      `SELECT (SELECT COUNT(*) FROM instagram_messages WHERE request_id = $1)::int AS ig,
+              (SELECT COUNT(*) FROM order_request_notes WHERE request_id = $1)::int AS notes`,
+      [telegram.id],
+    );
+    // Izoh: operator yozgani + birlashtirish izi.
+    expect(moved[0]).toEqual({ ig: 1, notes: 2 });
+    expect(await service.duplicates(telegram.id)).toEqual([]);
+    // Birlashgan murojaat ro'yxatlarda yo'q (yopilgan ham emas — ochiq ko'rinishlarda).
+    expect(ids(await list('open'))).toEqual([telegram.id]);
+  });
+
+  it('boshqa odam yoki ikki xil Telegram akkaunt — rad', async () => {
+    const people = ds.getRepository(Customer);
+    const a = await people.save(people.create({ companyId: COMPANY, fullName: 'A', phoneNumber: '+998901117701' }));
+    const b = await people.save(people.create({ companyId: COMPANY, fullName: 'B', phoneNumber: '+998901117702' }));
+    const r1 = await make({ customerId: a.id, chatId: '1' });
+    const r2 = await make({ customerId: b.id });
+    const r3 = await make({ customerId: a.id, chatId: '2' });
+    await expect(service.merge(r1.id, r2.id, auth())).rejects.toThrow('bitta odam');
+    await expect(service.merge(r1.id, r3.id, auth())).rejects.toThrow('Telegram');
+    expect((await repo().findOneByOrFail({ id: r3.id })).status).toBe('pending');
+  });
+});

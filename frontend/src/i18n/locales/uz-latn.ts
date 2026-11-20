@@ -1064,6 +1064,17 @@ export const uzLatn = {
   },
   orderRequests: {
     inbox: {
+      duplicates: {
+        title: "Shu odamning yana bitta ochiq murojaati bor",
+        hint: "U boshqa kanaldan yozgan. Birlashtirsangiz yozishma, izoh va eslatmalar shu murojaatga o'tadi.",
+        open: "Ochish",
+        merge: "Shu yerga qo'shish",
+        confirmTitle: "Murojaatlarni birlashtirasizmi?",
+        confirmText: "Ikkinchi murojaatning yozishmasi, izohlari va eslatmalari shu murojaatga ko'chadi, u yopiladi. Bu amalni qaytarib bo'lmaydi.",
+        done: "Murojaatlar birlashtirildi",
+        closed: "Boshqa murojaatga qo'shilgan",
+        openMain: "Asosiy murojaatni ochish",
+      },
       reminders: {
         title: "Eslatmalar",
         add: "Qo'yish",
