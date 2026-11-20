@@ -33,6 +33,7 @@ import { PaydayPage } from '@/pages/PaydayPage';
 import { EmployeeAccountDetailPage } from '@/pages/EmployeeAccountDetailPage';
 import { ReportsOverviewPage } from '@/pages/reports/ReportsOverviewPage';
 import { RewashPage } from '@/pages/RewashPage';
+import { NotFoundPage } from '@/pages/NotFoundPage';
 import { ReportsOrdersPage } from '@/pages/reports/ReportsOrdersPage';
 import { ReportsServicesPage } from '@/pages/reports/ReportsServicesPage';
 import { ReportsWorkforcePage } from '@/pages/reports/ReportsWorkforcePage';
@@ -618,6 +619,8 @@ function AppRoutes() {
           }
         />
         <Route path="platform" element={<PlatformAboutPage />} />
+        {/* Mavjud bo'lmagan manzil — jim yo'naltirish emas, 404 sahifasi. */}
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

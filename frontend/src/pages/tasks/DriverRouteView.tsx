@@ -322,9 +322,10 @@ export function DriverRouteView({ view }: { view: 'current' | 'next' | 'plan' | 
       </p>
     </Card>
   ) : (
-    <div className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground dark:border-white/15">
-      {t('tasks.driver.nowScreen.noNext')}
-    </div>
+    <Card className="flex flex-col items-center gap-1 px-4 pb-5 pt-3 text-center">
+      <SceneIllustration scene="noWork" className="max-w-[220px]" />
+      <p className="text-base font-semibold">{t('tasks.driver.nowScreen.noNext')}</p>
+    </Card>
   );
 
   // Sexga qaytayotganda hozirgi ish — topshirish, keyingi mijoz emas.

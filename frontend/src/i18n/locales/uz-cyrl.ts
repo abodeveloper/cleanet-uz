@@ -1,6 +1,7 @@
 import type { TranslationSchema } from './uz-latn';
 
 export const uzCyrl: TranslationSchema = {
+  notFoundPage: { title: "Саҳифа топилмади", description: "Бу манзилда саҳифа йўқ ёки у бошқа жойга кўчирилган. Менюдан керакли бўлимни танланг.", home: "Бош саҳифага", back: "Орқага" },
   timeWindow: {
     pickTime: "Соатни танланг",
     otherDateShort: "Бошқа",
@@ -11785,7 +11786,6 @@ export const uzCyrl: TranslationSchema = {
           en: "Инглиз тилида",
         },
       },
-      navigationApp: {
       leadAssign: {
         title: "Мурожаатларни ким олади",
         description: "Мижоз жавоб кутаётган мурожаат операторга қандай тушади.",
@@ -11794,6 +11794,7 @@ export const uzCyrl: TranslationSchema = {
         auto: "Тизим тақсимлайди",
         autoHint: "Жавоб кутаётган мурожаат ҳозир ишда турган (охирги 20 дақиқада тизимда бўлган), мурожаати энг кам операторга берилади ва унга хабар келади. AI гаплашаётган суҳбат берилмайди.",
       },
+      navigationApp: {
         title: "«Йўл» тугмаси",
         description: "Ҳайдовчи картасидаги ва мижозлар харитасидаги «Йўл» ва «Харитада очиш» қайси иловани очади.",
         yandex: "Yandex",
@@ -13371,12 +13372,12 @@ export const uzCyrl: TranslationSchema = {
         who: 'Операторлар (оператор бўлмаса — раҳбар ва менежер)',
         when: 'Мижоз одам сўраганда ёки AI жавоб бера олмаганда (мурожаатга бир марта)',
       },
-      telegram_message: {
       order_request_assigned: {
         text: "Тизим сизга мурожаат берди — мижозга жавоб беринг",
         who: "Мурожаат берилган оператор",
         when: "«Мурожаатларни тизим тақсимлайди» ёқилган корхонада масъулсиз мурожаат одам кутганда",
       },
+      telegram_message: {
         text: "Мижоз Telegram ботда ёзди — оператор жавобини кутмоқда",
         who: "Шу мурожаат билан ишлаётган ходим (бўлмаса — операторлар)",
         when: "Бот AI ўчиқ ёки суҳбатни оператор олиб бораётганда мижоз ёзса (10 дақиқада кўпи билан бир марта)",
@@ -13978,8 +13979,8 @@ export const uzCyrl: TranslationSchema = {
     bot_order_request: { title: 'Ботдан буюртма сўрови', body: 'Мижоз: {{customer}} · Тел: {{phone}} · Хизматлар: {{services}} · Қулай вақт: {{botWhen}} · Қўнғироқ қилиб буюртма очинг' },
     instagram_request: { title: 'Instagram Direct: янги мурожаат', body: 'Мижоз: {{customer}} · Хабар: {{text}} · «Мурожаатлар» да жавоб беринг' },
     instagram_ai_handoff: { title: 'Instagram: AI суҳбатни операторга ўтказди', body: 'Мижоз: {{customer}} · «Мурожаатлар» да мижозга жавоб беринг' },
-    telegram_message: { title: "Telegram: мижоз ёзди", body: "Мижоз: {{customer}} · Хабар: {{text}} · «Мурожаатлар» да жавоб беринг" },
     order_request_assigned: { title: "Сизга мурожаат берилди", body: "Мижоз: {{customer}} · Тел: {{phone}} · «Мурожаатлар → Менда» да очинг" },
+    telegram_message: { title: "Telegram: мижоз ёзди", body: "Мижоз: {{customer}} · Хабар: {{text}} · «Мурожаатлар» да жавоб беринг" },
     instagram_message: { title: 'Instagram Direct: мижоз яна ёзди', body: 'Мижоз: {{customer}} · Хабар: {{text}}' },
     bot_order_request_new: { title: 'Ботдан янги мижоз буюртма сўради', body: 'Мижоз: {{customer}} · Тел: {{phone}} · Хизматлар: {{services}} · Қулай вақт: {{botWhen}} · Қўнғироқ қилиб буюртма очинг' },
     order_request_callback: { title: 'Мурожаат: қайта қўнғироқ вақти келди', body: 'Мижоз: {{customer}} · Тел: {{phone}}' },

@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import { SceneIllustration, emptySceneFor, type SceneName } from '@/components/illustrations';
 import { AlertCircle, CheckCircle2, CircleHelp, Inbox } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { useTranslation } from "@/i18n";
@@ -206,64 +207,79 @@ export function StatCard({
   );
 }
 
+/**
+ * Bo'sh holat — HAMMA ro'yxat va sahifa shu bilan. Ikonka o'rnida holat rasmi
+ * (`SceneIllustration`): odatiy — bo'sh savat, filtr/qidiruv — lupa, «topilmadi»
+ * — yo'l ko'rsatkich. Rasm emas, ikonka faqat ataylab (`scene={false}`, masalan
+ * obuna qulfi). Joylashuv: rasm tepada, ostida sarlavha, izoh va amal — hamma
+ * joyda bir xil o'lcham (bare 200px, karta 240px).
+ */
 export function EmptyState({
   title,
   description,
   action,
   icon: Icon = Inbox,
   illustration,
+  scene,
   bare = false,
 }: {
   title: string;
   description?: string;
   action?: React.ReactNode;
   icon?: LucideIcon;
-  /** Holat rasmi (`SceneIllustration`) — ikonka o'rnida, holatga mos bo'lsa. */
+  /** Tayyor rasm (holatga xos sahna) — `scene` dan ustun. */
   illustration?: React.ReactNode;
+  /** Qaysi sahna; `false` — rasm emas, ikonka. Berilmasa ikonkadan tanlanadi. */
+  scene?: SceneName | false;
   /** Tashqi Card ichida — o'z kartasini chizmaydi (`LoadingState` kabi). */
   bare?: boolean;
 }) {
+  const resolved = scene === undefined ? emptySceneFor(Icon) : scene;
+  const picture =
+    illustration ?? (resolved ? <SceneIllustration key={resolved} scene={resolved} /> : null);
+  const iconBox = (
+    <div className={bare ? 'relative mb-4' : 'relative mb-5'}>
+      <div className="absolute inset-0 -z-10 rounded-full bg-primary/10 blur-2xl" />
+      <div
+        className={cn(
+          'flex items-center justify-center rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 text-primary ring-1 ring-primary/15',
+          bare ? 'size-14' : 'size-16',
+        )}
+      >
+        <Icon className={bare ? 'size-7' : 'size-8'} strokeWidth={1.75} />
+      </div>
+    </div>
+  );
+  const body = (
+    <>
+      {picture ? (
+        <div className={cn('mb-2 w-full', bare ? 'max-w-[200px]' : 'max-w-[240px]')}>{picture}</div>
+      ) : (
+        iconBox
+      )}
+      <p className={cn('font-semibold tracking-tight text-balance', bare ? 'text-base' : 'text-lg')}>{title}</p>
+      {description && (
+        <p className={cn('max-w-sm text-sm text-muted-foreground', bare ? 'mt-1' : 'mt-1.5')}>{description}</p>
+      )}
+      {action && <div className={bare ? 'mt-5' : 'mt-6'}>{action}</div>}
+    </>
+  );
   if (bare) {
     return (
-      <div className="flex flex-col items-center justify-center px-6 py-12 text-center sm:py-14">
-        {illustration ? (
-          <div className="mb-3 w-full max-w-[260px]">{illustration}</div>
-        ) : (
-          <div className="relative mb-4">
-            <div className="absolute inset-0 -z-10 rounded-full bg-primary/10 blur-2xl" />
-            <div className="flex size-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 text-primary ring-1 ring-primary/15">
-              <Icon className="size-7" strokeWidth={1.75} />
-            </div>
-          </div>
-        )}
-        <p className="text-base font-semibold tracking-tight">{title}</p>
-        {description && (
-          <p className="mt-1 max-w-sm text-sm text-muted-foreground">{description}</p>
-        )}
-        {action && <div className="mt-5">{action}</div>}
+      <div className={cn('flex flex-col items-center justify-center px-6 text-center', picture ? 'py-8' : 'py-12 sm:py-14')}>
+        {body}
       </div>
     );
   }
   return (
     <Card className="border-dashed border-border/70 bg-gradient-to-b from-card to-muted/25 shadow-[var(--shadow-card)]">
-      <CardContent className="flex flex-col items-center justify-center px-6 py-16 text-center sm:py-20">
-        {illustration ? (
-          <div className="mb-4 w-full max-w-[280px]">{illustration}</div>
-        ) : (
-          <div className="relative mb-5">
-            <div className="absolute inset-0 -z-10 rounded-full bg-primary/10 blur-2xl" />
-            <div className="flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 text-primary ring-1 ring-primary/15">
-              <Icon className="size-8" strokeWidth={1.75} />
-            </div>
-          </div>
+      <CardContent
+        className={cn(
+          'flex flex-col items-center justify-center px-6 text-center',
+          picture ? 'py-8 sm:py-10' : 'py-16 sm:py-20',
         )}
-        <p className="text-lg font-semibold tracking-tight">{title}</p>
-        {description && (
-          <p className="mt-1.5 max-w-sm text-sm text-muted-foreground">
-            {description}
-          </p>
-        )}
-        {action && <div className="mt-6">{action}</div>}
+      >
+        {body}
       </CardContent>
     </Card>
   );

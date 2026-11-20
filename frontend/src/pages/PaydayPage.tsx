@@ -1,4 +1,5 @@
 import { MoneyGuideButton } from '@/components/finance/MoneyGuideButton';
+import { SceneIllustration } from '@/components/illustrations';
 import { LeftOnLine } from '@/components/users/LeftOnLine';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -472,8 +473,8 @@ function Person({
 function EmptyState() {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border/80 px-6 py-10 text-center">
-      <CheckCircle2 className="size-6 text-emerald-600 dark:text-emerald-400" />
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border/80 px-6 pb-8 pt-4 text-center">
+      <SceneIllustration scene="empty" className="max-w-[220px]" />
       <p className="text-sm font-semibold">{t('payday.emptyTitle')}</p>
       <p className="max-w-md text-xs leading-relaxed text-muted-foreground">{t('payday.emptyBody')}</p>
       <Button asChild variant="outline" size="sm" className="gap-1.5">

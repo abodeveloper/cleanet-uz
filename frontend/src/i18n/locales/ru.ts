@@ -1,6 +1,7 @@
 import type { TranslationSchema } from './uz-latn';
 
 export const ru: TranslationSchema = {
+  notFoundPage: { title: "Страница не найдена", description: "По этому адресу страницы нет или она перенесена. Выберите нужный раздел в меню.", home: "На главную", back: "Назад" },
   timeWindow: {
     pickTime: "Выберите время",
     otherDateShort: "Другая",
@@ -11759,7 +11760,6 @@ export const ru: TranslationSchema = {
           en: "На английском",
         },
       },
-      navigationApp: {
       leadAssign: {
         title: "Кто берёт обращения",
         description: "Как обращение, ждущее ответа, попадает к оператору.",
@@ -11768,6 +11768,7 @@ export const ru: TranslationSchema = {
         auto: "Распределяет система",
         autoHint: "Обращение, ждущее ответа, получает оператор, который сейчас на месте (был в системе последние 20 минут) и у которого меньше всего обращений; ему приходит уведомление. Диалоги, которые ведёт AI, не распределяются.",
       },
+      navigationApp: {
         title: "Кнопка «Маршрут»",
         description: "Какое приложение открывают «Маршрут» и «Открыть на карте» в карточке водителя и на карте клиентов.",
         yandex: "Яндекс",
@@ -13342,12 +13343,12 @@ export const ru: TranslationSchema = {
         who: 'Операторы (если их нет — руководитель и менеджер)',
         when: 'Когда клиент просит человека или AI не может ответить (один раз на обращение)',
       },
-      telegram_message: {
       order_request_assigned: {
         text: "Система передала вам обращение — ответьте клиенту",
         who: "Оператор, которому передано обращение",
         when: "Когда включено «Обращения распределяет система» и обращение без ответственного ждёт человека",
       },
+      telegram_message: {
         text: "Клиент написал в Telegram-боте — ждёт ответа оператора",
         who: "Сотрудник, работающий с обращением (иначе — операторы)",
         when: "Когда AI бота выключен или диалог ведёт оператор (не чаще раза в 10 минут)",
@@ -13949,8 +13950,8 @@ export const ru: TranslationSchema = {
     bot_order_request: { title: 'Заявка на заказ из бота', body: 'Клиент: {{customer}} · Тел: {{phone}} · Услуги: {{services}} · Удобное время: {{botWhen}} · Позвоните и оформите заказ' },
     instagram_request: { title: 'Instagram Direct: новое обращение', body: 'Клиент: {{customer}} · Сообщение: {{text}} · Ответьте в «Обращениях»' },
     instagram_ai_handoff: { title: 'Instagram: AI передал диалог оператору', body: 'Клиент: {{customer}} · Ответьте клиенту в «Обращениях»' },
-    telegram_message: { title: "Telegram: клиент написал", body: "Клиент: {{customer}} · Сообщение: {{text}} · Ответьте в «Обращениях»" },
     order_request_assigned: { title: "Вам передано обращение", body: "Клиент: {{customer}} · Тел: {{phone}} · Откройте в «Обращения → Мои»" },
+    telegram_message: { title: "Telegram: клиент написал", body: "Клиент: {{customer}} · Сообщение: {{text}} · Ответьте в «Обращениях»" },
     instagram_message: { title: 'Instagram Direct: клиент написал снова', body: 'Клиент: {{customer}} · Сообщение: {{text}}' },
     bot_order_request_new: { title: 'Новый клиент оставил заявку в боте', body: 'Клиент: {{customer}} · Тел: {{phone}} · Услуги: {{services}} · Удобное время: {{botWhen}} · Позвоните и оформите заказ' },
     order_request_callback: { title: 'Обращение: пора перезвонить', body: 'Клиент: {{customer}} · Тел: {{phone}}' },

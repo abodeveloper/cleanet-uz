@@ -139,6 +139,7 @@ export function VehicleDetailPage() {
     return (
       <EmptyState
         icon={Car}
+        scene="notFound"
         title={t("vehicles.notFound")}
         action={
           <Button variant="outline" onClick={back}>

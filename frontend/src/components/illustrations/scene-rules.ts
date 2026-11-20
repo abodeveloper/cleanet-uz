@@ -24,6 +24,10 @@ export const SCENES = [
   'storageEmpty',
   'customerWashing',
   'customerOnWay',
+  'empty',
+  'searchEmpty',
+  'notFound',
+  'mapEmpty',
 ] as const;
 
 export type SceneName = (typeof SCENES)[number];

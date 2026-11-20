@@ -1,4 +1,5 @@
 export const uzLatn = {
+  notFoundPage: { title: "Sahifa topilmadi", description: "Bu manzilda sahifa yo‘q yoki u boshqa joyga ko‘chirilgan. Menyudan kerakli bo‘limni tanlang.", home: "Bosh sahifaga", back: "Orqaga" },
   timeWindow: {
     pickTime: "Soatni tanlang",
     otherDateShort: "Boshqa",
@@ -11821,7 +11822,6 @@ export const uzLatn = {
           en: "Ingliz tilida",
         },
       },
-      navigationApp: {
       leadAssign: {
         title: "Murojaatlarni kim oladi",
         description: "Mijoz javob kutayotgan murojaat operatorga qanday tushadi.",
@@ -11830,6 +11830,7 @@ export const uzLatn = {
         auto: "Tizim taqsimlaydi",
         autoHint: "Javob kutayotgan murojaat hozir ishda turgan (oxirgi 20 daqiqada tizimda bo'lgan), murojaati eng kam operatorga beriladi va unga xabar keladi. AI gaplashayotgan suhbat berilmaydi.",
       },
+      navigationApp: {
         title: "«Yo'l» tugmasi",
         description: "Haydovchi kartasidagi va mijozlar xaritasidagi «Yo'l» va «Xaritada ochish» qaysi ilovani ochadi.",
         yandex: "Yandex",
@@ -13406,12 +13407,12 @@ export const uzLatn = {
         who: 'Operatorlar (operator bo\'lmasa — rahbar va menejer)',
         when: 'Mijoz odam so\'raganda yoki AI javob bera olmaganda (murojaatga bir marta)',
       },
-      telegram_message: {
       order_request_assigned: {
         text: "Tizim sizga murojaat berdi — mijozga javob bering",
         who: "Murojaat berilgan operator",
         when: "«Murojaatlarni tizim taqsimlaydi» yoqilgan korxonada mas'ulsiz murojaat odam kutganda",
       },
+      telegram_message: {
         text: "Mijoz Telegram botda yozdi — operator javobini kutmoqda",
         who: "Shu murojaat bilan ishlayotgan xodim (bo'lmasa — operatorlar)",
         when: "Bot AI o'chiq yoki suhbatni operator olib borayotganda mijoz yozsa (10 daqiqada ko'pi bilan bir marta)",
@@ -14013,8 +14014,8 @@ export const uzLatn = {
     bot_order_request: { title: 'Botdan buyurtma so\'rovi', body: 'Mijoz: {{customer}} · Tel: {{phone}} · Xizmatlar: {{services}} · Qulay vaqt: {{botWhen}} · Qo\'ng\'iroq qilib buyurtma oching' },
     instagram_request: { title: 'Instagram Direct: yangi murojaat', body: 'Mijoz: {{customer}} · Xabar: {{text}} · «Murojaatlar» da javob bering' },
     instagram_ai_handoff: { title: 'Instagram: AI suhbatni operatorga o‘tkazdi', body: 'Mijoz: {{customer}} · «Murojaatlar» da mijozga javob bering' },
-    telegram_message: { title: "Telegram: mijoz yozdi", body: "Mijoz: {{customer}} · Xabar: {{text}} · «Murojaatlar» da javob bering" },
     order_request_assigned: { title: "Sizga murojaat berildi", body: "Mijoz: {{customer}} · Tel: {{phone}} · «Murojaatlar → Menda» da oching" },
+    telegram_message: { title: "Telegram: mijoz yozdi", body: "Mijoz: {{customer}} · Xabar: {{text}} · «Murojaatlar» da javob bering" },
     instagram_message: { title: 'Instagram Direct: mijoz yana yozdi', body: 'Mijoz: {{customer}} · Xabar: {{text}}' },
     bot_order_request_new: { title: 'Botdan yangi mijoz buyurtma so\'radi', body: 'Mijoz: {{customer}} · Tel: {{phone}} · Xizmatlar: {{services}} · Qulay vaqt: {{botWhen}} · Qo\'ng\'iroq qilib buyurtma oching' },
     order_request_callback: { title: 'Murojaat: qayta qo\'ng\'iroq vaqti keldi', body: 'Mijoz: {{customer}} · Tel: {{phone}}' },

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type DragEvent } from 'react';
+import { SceneIllustration } from '@/components/illustrations';
 import {
   planMatchesOrder,
   routeFacts,
@@ -277,8 +278,9 @@ function DeliveryRouteSortableList({
       />
       {day === 'today' && todayTasks.length === 0 ? (
         // Bugun reys yo'q — bo'sh ro'yxat o'rniga keyingi ish qayerdaligi.
-        <div className="rounded-xl border border-dashed border-border px-4 py-8 text-center dark:border-white/15">
-          <p className="font-medium">{t('tasks.driver.routeTodayEmpty')}</p>
+        <div className="flex flex-col items-center rounded-xl bg-card px-4 pb-6 pt-3 text-center shadow-[var(--shadow-card)]">
+          <SceneIllustration scene="noWork" className="max-w-[220px]" />
+          <p className="font-semibold">{t('tasks.driver.routeTodayEmpty')}</p>
           {nextDay ? (
             <Button
               type="button"

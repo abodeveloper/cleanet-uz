@@ -127,7 +127,11 @@ brend bilan bir xil. Docker compose loyiha nomi ham `cleanet` (volume:
   yuklangan mashina `vanLoaded`) va to'xtash/sexga qaytish, yuvish
   navbati, ombor bo'limlari (`EmptyState` / `PaginatedListView`
   `emptyIllustration`), Kabinetda «yuvilmoqda» va «yo'lda». Jadval, moliya,
-  sozlama va muammolar ro'yxatiga rasm QO'YILMAYDI. Tugagan holat bir marta,
+  sozlama va muammolar ro'yxatiga rasm QO'YILMAYDI. Umumiy bo'sh holat —
+  `EmptyState` o'zi rasm chizadi (`emptySceneFor`: odatiy — bo'sh savat,
+  `SearchX`/`ListFilter` — lupa, `Lock` — ikonka); «topilmadi» — `scene="notFound"`,
+  xarita — `mapEmpty`. Bo'sh holatni qo'lda chizma (punktir quti), `EmptyState`
+  ishlat. Mavjud bo'lmagan manzil — `NotFoundPage` (jim yo'naltirish emas). Tugagan holat bir marta,
   davom etayotgan jarayon sekin takrorlanadi (`ill-*` CSS, «kamroq harakat»da
   harakatsiz). Yangi sahna — `SCENES`, qaror funksiyasi va testi.
   Guard: `components/illustrations/scene-rules.spec.ts`.

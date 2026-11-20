@@ -501,6 +501,92 @@ function CustomerOnWay({ u }: P) {
   );
 }
 
+/** Bo'sh ro'yxat — bo'sh kir savati, yonida taxlangan toza gilam. */
+function Empty({ u }: P) {
+  return (
+    <>
+      <Ground u={u} />
+      <g className="ill-hop ill-fb">
+        <path d="M96 104 H224 L210 196 H110 Z" fill={u('glass')} opacity=".55" />
+        <path d="M96 104 H224 L210 196 H110 Z" fill="none" stroke="var(--ill-metal)" strokeWidth="5" strokeLinejoin="round" />
+        <path d="M104 128 H216 M108 152 H212 M110 176 H210" stroke="var(--ill-metal)" strokeWidth="3" opacity=".35" />
+        <rect x="86" y="96" width="148" height="14" rx="7" fill="var(--ill-metal)" />
+        <path d="M118 96 Q118 74 140 74 M202 96 Q202 74 180 74" stroke="var(--ill-metal)" strokeWidth="5" fill="none" strokeLinecap="round" />
+      </g>
+      <g className="ill-drop ill-fb ill-d2">
+        <Pack u={u} x={232} y={166} s={0.7} c="B" />
+        <Pack u={u} x={240} y={146} s={0.7} c="O" />
+      </g>
+      <Star x={74} y={70} fill="#14d34b" className="ill-twinkle ill-fb" />
+      <Star x={250} y={92} fill="#ffc83d" className="ill-twinkle ill-fb" />
+    </>
+  );
+}
+
+/** Qidiruv natijasiz — lupa ostida bo'sh joy, savol belgisi. */
+function SearchEmpty({ u }: P) {
+  return (
+    <>
+      <Ground u={u} />
+      <g className="ill-drop ill-fb">
+        <Roll u={u} x={58} y={168} s={0.8} c="O" />
+        <Roll u={u} x={168} y={172} s={0.7} c="P" />
+      </g>
+      <g className="ill-search ill-vb" style={{ transformOrigin: '150px 104px' }}>
+        <circle cx="150" cy="98" r="46" fill={u('glass')} opacity=".5" />
+        <circle cx="150" cy="98" r="46" fill="none" stroke="var(--ill-metal)" strokeWidth="9" />
+        <path d="M134 80 Q142 70 154 72" stroke="#ffffff" strokeWidth="5" fill="none" strokeLinecap="round" opacity=".9" />
+        <path d="M184 132 L214 162" stroke="var(--ill-metal)" strokeWidth="15" strokeLinecap="round" />
+        <path d="M140 90 Q140 78 152 78 Q164 78 164 90 Q164 98 152 102 V110" stroke="#f59e0b" strokeWidth="6" fill="none" strokeLinecap="round" />
+        <circle cx="152" cy="122" r="4" fill="#f59e0b" />
+      </g>
+    </>
+  );
+}
+
+/** Sahifa topilmadi — chorrahada yo'l ko'rsatkich, mashina adashgan. */
+function NotFound({ u }: P) {
+  return (
+    <>
+      <rect x="0" y="190" width="320" height="14" rx="7" fill="var(--ill-road)" />
+      <rect x="196" y="56" width="8" height="136" rx="3" fill="var(--ill-metal)" />
+      <g className="ill-sway ill-vb" style={{ transformOrigin: '200px 60px' }}>
+        <path d="M150 62 H246 L262 76 L246 90 H150 Z" fill="#14d34b" />
+        <text x="198" y="82" textAnchor="middle" fontFamily="Inter, sans-serif" fontWeight="800" fontSize="16" fill="#002a30">404</text>
+        <path d="M250 100 H154 L138 114 L154 128 H250 Z" fill="#ffc83d" />
+        <text x="196" y="120" textAnchor="middle" fontFamily="Inter, sans-serif" fontWeight="800" fontSize="16" fill="#002a30">?</text>
+      </g>
+      <g className="ill-in-left ill-fb">
+        <Van u={u} x={8} y={118} s={0.68} />
+      </g>
+      <g className="ill-pop ill-fb">
+        <circle cx="136" cy="128" r="14" fill="var(--ill-card)" />
+        <text x="136" y="134" textAnchor="middle" fontFamily="Inter, sans-serif" fontWeight="800" fontSize="16" fill="#f59e0b">?</text>
+      </g>
+    </>
+  );
+}
+
+/** Xaritada nuqta yo'q — yoyilgan xarita, so'roq belgili pin. */
+function MapEmpty({ u }: P) {
+  return (
+    <>
+      <Ground u={u} />
+      <g className="ill-hop ill-fb">
+        <path d="M60 88 L120 70 L190 92 L258 72 L258 182 L190 202 L120 180 L60 198 Z" fill="var(--ill-card)" />
+        <path d="M120 70 L120 180 M190 92 L190 202" stroke="var(--ill-road)" strokeWidth="3" />
+        <path d="M60 88 L120 70 L190 92 L258 72 L258 182 L190 202 L120 180 L60 198 Z" fill="none" stroke="var(--ill-metal)" strokeWidth="3" strokeLinejoin="round" opacity=".5" />
+        <path d="M74 150 Q110 120 150 150 T236 132" stroke="#7cc7f0" strokeWidth="6" fill="none" strokeLinecap="round" />
+        <path d="M80 112 L104 104 M150 116 L176 124 M206 104 L238 96" stroke="var(--ill-road)" strokeWidth="5" strokeLinecap="round" />
+      </g>
+      <g className="ill-pin ill-fb">
+        <path d="M160 40 C146 40 136 50 136 63 C136 79 160 98 160 98 C160 98 184 79 184 63 C184 50 174 40 160 40 Z" fill="#f59e0b" />
+        <text x="160" y="70" textAnchor="middle" fontFamily="Inter, sans-serif" fontWeight="800" fontSize="20" fill="#ffffff">?</text>
+      </g>
+    </>
+  );
+}
+
 function render(scene: SceneName, u: P['u'], evening: boolean): ReactNode {
   switch (scene) {
     case 'dutyStart': return <DutyStart u={u} evening={evening} />;
@@ -518,6 +604,10 @@ function render(scene: SceneName, u: P['u'], evening: boolean): ReactNode {
     case 'storageEmpty': return <Storage u={u} full={false} />;
     case 'customerWashing': return <CustomerWashing u={u} />;
     case 'customerOnWay': return <CustomerOnWay u={u} />;
+    case 'empty': return <Empty u={u} />;
+    case 'searchEmpty': return <SearchEmpty u={u} />;
+    case 'notFound': return <NotFound u={u} />;
+    case 'mapEmpty': return <MapEmpty u={u} />;
   }
 }
 

@@ -118,7 +118,7 @@ export function VehicleTable({
   // bu yerda faqat qidiruv/filtr hech narsa topmagani. EmptyState o'z kartasini
   // chizadi — Card ichiga o'ralsa karta ichida karta bo'lib qolardi.
   if (rows.length === 0) {
-    return <EmptyState icon={Car} title={t("vehicles.nothingFound")} />;
+    return <EmptyState icon={Car} scene="searchEmpty" title={t("vehicles.nothingFound")} />;
   }
 
   return (

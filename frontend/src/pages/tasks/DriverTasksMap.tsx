@@ -162,6 +162,7 @@ export function DriverTasksMap() {
     return (
       <EmptyState
         icon={MapPin}
+        scene="mapEmpty"
         title={t('tasks.driver.mapNoPins')}
         description={
           missingCoords > 0

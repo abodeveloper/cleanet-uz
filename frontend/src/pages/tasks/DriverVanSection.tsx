@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SceneIllustration } from '@/components/illustrations';
 import { useQuery } from '@tanstack/react-query';
 import { queryKeys } from '@/api';
 import { useTranslation } from '@/i18n';
@@ -60,8 +61,9 @@ export function DriverVanSection() {
 
   if (counts.total === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground dark:border-white/15">
-        {t('tasks.driver.nowScreen.vanEmpty')}
+      <div className="flex flex-col items-center rounded-xl bg-card px-4 pb-5 pt-3 text-center shadow-[var(--shadow-card)]">
+        <SceneIllustration scene="empty" className="max-w-[200px]" />
+        <p className="font-semibold">{t('tasks.driver.nowScreen.vanEmpty')}</p>
       </div>
     );
   }

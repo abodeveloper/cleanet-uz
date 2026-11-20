@@ -136,6 +136,7 @@ export function CompanyDetailPage() {
     return (
       <EmptyState
         icon={Building2}
+        scene="notFound"
         title={t('companies.detail.notFound')}
         description={t('companies.detail.notFoundHint')}
         action={

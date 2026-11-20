@@ -616,3 +616,7 @@ body {
   .ill .ill-steam, .ill .ill-bub, .ill .ill-speed { opacity: 0.7; }
   .ill .ill-chev { opacity: 1; }
 }
+.ill .ill-search { animation: ill-search 2.4s 0.4s ease-in-out both; }
+.ill .ill-sway { animation: ill-sway 1.6s 0.6s ease-in-out both; }
+@keyframes ill-search { 0%, 100% { transform: translate(0, 0); } 30% { transform: translate(-14px, 4px) rotate(-6deg); } 65% { transform: translate(12px, -2px) rotate(5deg); } }
+@keyframes ill-sway { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-4deg); } 60% { transform: rotate(3deg); } }
