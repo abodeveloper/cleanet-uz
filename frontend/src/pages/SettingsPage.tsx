@@ -23,6 +23,7 @@ import {
   History,
   MapPin,
   Navigation,
+  Inbox,
   Warehouse,
   Timer,
   ImagePlus,
@@ -814,6 +815,7 @@ export function SettingsPage() {
       workshopLocationTouched: false,
       workCalendarTouched: false,
       navigationApp: "yandex",
+      leadAutoAssign: false,
       printLocale: "uz-Latn",
       serviceArea: EMPTY_SERVICE_AREA_FORM,
       waiverMaxAmount: "",
@@ -886,6 +888,7 @@ export function SettingsPage() {
             }
           : undefined,
         navigationApp: resolveNavigationApp(companyInfo.navigationApp),
+        leadAutoAssign: companyInfo.leadAutoAssign === true,
         printLocale: resolvePrintLocale(companyInfo.printLocale),
         serviceArea: readServiceAreaForm(companyInfo.serviceArea),
         workshopLocationTouched: false,
@@ -1754,6 +1757,34 @@ export function SettingsPage() {
                               value={field.value}
                               onChange={field.onChange}
                             />
+                          )}
+                        />
+                      </CardContent>
+                    </Card>
+
+                    {/* Murojaatlarni kim oladi — operator o'zi yoki tizim. */}
+                    <Card>
+                      <SectionHeader
+                        icon={Inbox}
+                        title={t("settings.company.leadAssign.title")}
+                        description={t("settings.company.leadAssign.description")}
+                      />
+                      <CardContent>
+                        <Controller
+                          control={companyForm.control}
+                          name="leadAutoAssign"
+                          render={({ field }) => (
+                            <div role="radiogroup" className="space-y-2">
+                              {([false, true] as const).map((on) => (
+                                <ChoiceRow
+                                  key={String(on)}
+                                  checked={(field.value ?? false) === on}
+                                  title={t(`settings.company.leadAssign.${on ? "auto" : "claim"}`)}
+                                  hint={t(`settings.company.leadAssign.${on ? "autoHint" : "claimHint"}`)}
+                                  onSelect={() => field.onChange(on)}
+                                />
+                              ))}
+                            </div>
                           )}
                         />
                       </CardContent>

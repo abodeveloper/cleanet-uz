@@ -98,6 +98,7 @@ const TYPE_EMOJI: Record<string, string> = {
   instagram_ai_handoff: '🙋',
   instagram_message: '💬',
   telegram_message: '💬',
+  order_request_assigned: '📥',
   order_request_callback: '📞',
   missed_call_request: '📵',
   order_request_slow: '⏰',

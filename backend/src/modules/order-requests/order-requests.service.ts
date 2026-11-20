@@ -452,6 +452,117 @@ export class OrderRequestsService {
     }));
   }
 
+  // ─── Avtomatik taqsimlash ────────────────────────────────────────
+
+  /**
+   * «Murojaatlarni tizim taqsimlaydi» yoqilgan korxonalarda (har daqiqa):
+   * odam kerak bo'lgan (javob kutayotgan yoki qayta qo'ng'iroq vaqti kelgan),
+   * mas'ulsiz murojaat hozir ishda turgan operatorga — ochiq murojaati eng
+   * kamiga (teng bo'lsa — eng uzoq vaqt murojaat olmaganiga) beriladi va
+   * unga xabar ketadi. AI gaplashayotgan suhbat BERILMAYDI (odam kerak emas).
+   * «Ishda» — oxirgi `LEAD_ONLINE_MINUTES` daqiqada tizimda bo'lgan.
+   * Hech kim ishda bo'lmasa murojaat navbatda qoladi (javob muddati
+   * ogohlantirishi o'z ishini qiladi). Berish ATOMAR (`owner_id IS NULL`) —
+   * operator shu paytda o'zi «Olish» ni bossa, uniki qoladi.
+   */
+  @Cron(CronExpression.EVERY_MINUTE)
+  async autoAssignTick(): Promise<void> {
+    try {
+      const companies: { id: string }[] = await this.repo.query(
+        `SELECT id FROM companies WHERE is_active = true AND lead_auto_assign = true`,
+      );
+      for (const c of companies) await this.autoAssign(c.id);
+    } catch (err) {
+      this.logger.error('Murojaatlarni taqsimlab bo‘lmadi', err as Error);
+    }
+  }
+
+  async autoAssign(companyId: string): Promise<number> {
+    const operators: { id: string; open: string; last_owner_at: Date | null }[] =
+      await this.repo.query(
+        `SELECT u.id,
+                (SELECT COUNT(*) FROM customer_order_requests q
+                  WHERE q.company_id = $1 AND q.owner_id = u.id AND q.status = 'pending') AS open,
+                (SELECT MAX(q.owner_at) FROM customer_order_requests q
+                  WHERE q.company_id = $1 AND q.owner_id = u.id) AS last_owner_at
+           FROM users u
+          WHERE u.company_id = $1 AND u.role = 'operator' AND u.is_active = true
+            AND u.last_seen_at > now() - ($2 || ' minutes')::interval`,
+        [companyId, String(LEAD_ONLINE_MINUTES)],
+      );
+    if (!operators.length) return 0;
+    const load = operators.map((o) => ({
+      id: o.id,
+      open: Number(o.open) || 0,
+      last: o.last_owner_at ? new Date(o.last_owner_at).getTime() : 0,
+    }));
+    const queue: { id: string }[] = await this.repo.query(
+      `SELECT r.id FROM ${INBOX_FROM.replace(/^FROM /, '')}
+        WHERE r.company_id = $1 AND r.status = 'pending' AND r.owner_id IS NULL
+          AND NOT ${inboxAiActiveSql('r', 'co')}
+          AND (${inboxWaitingSql('r')} IS NOT NULL
+               OR (r.callback_at IS NOT NULL AND r.callback_at <= now()))
+        ORDER BY ${inboxWaitingSql('r')} ASC NULLS LAST, r.callback_at ASC NULLS LAST
+        LIMIT 50`,
+      [companyId],
+    );
+    let assigned = 0;
+    for (const row of queue) {
+      load.sort((a, b) => a.open - b.open || a.last - b.last);
+      const pick = load[0];
+      const now = new Date();
+      const res = await this.repo
+        .createQueryBuilder()
+        .update(CustomerOrderRequest)
+        .set({ ownerId: pick.id, ownerAt: now })
+        .where('id = :id AND owner_id IS NULL', { id: row.id })
+        .execute();
+      if (!res.affected) continue;
+      pick.open += 1;
+      pick.last = now.getTime();
+      assigned += 1;
+      await this.notifyAssigned(companyId, row.id, pick.id);
+    }
+    return assigned;
+  }
+
+  private async notifyAssigned(companyId: string, requestId: string, userId: string) {
+    const r = await this.repo.findOne({
+      where: { id: requestId, companyId },
+      relations: ['customer'],
+    });
+    if (!r) return;
+    const customer = r.customer?.fullName ?? r.customerName ?? r.instagramUsername ?? null;
+    const phone = r.customer?.phoneNumber ?? r.customerPhone ?? null;
+    try {
+      await this.notifications.deliver(
+        companyId,
+        [
+          {
+            recipientId: userId,
+            category: NotificationCategory.TASK,
+            type: 'order_request_assigned',
+            title: 'Sizga murojaat berildi',
+            body: [customer ? `Mijoz: ${customer}` : null, phone ? `Tel: ${phone}` : null]
+              .filter(Boolean)
+              .join(' · '),
+            data: {
+              msg: 'order_request_assigned',
+              requestId,
+              url: `/order-requests?view=mine&id=${requestId}`,
+              ...(customer ? { customer } : {}),
+              ...(phone ? { phone } : {}),
+            },
+          },
+        ],
+        [],
+        null,
+      );
+    } catch (err) {
+      this.logger.warn(`Taqsimlash xabari ketmadi: ${String(err)}`);
+    }
+  }
+
   // ─── Eslatmalar (vazifa) ─────────────────────────────────────────
 
   /**
@@ -1737,6 +1848,8 @@ type LeadContext = {
 const INBOX_PAGE_SIZE = 40;
 /** Murojaatga eslatma — shuncha kungacha oldinga. */
 const REMINDER_MAX_DAYS = 30;
+/** Avtomatik taqsimlashda «ishda» — shuncha daqiqada tizimda bo'lgan operator. */
+const LEAD_ONLINE_MINUTES = 20;
 
 /** Ro'yxat FROM qismi: korxona, mijoz, oxirgi Instagram xabari, oxirgi bot AI savoli. */
 const INBOX_FROM = `FROM customer_order_requests r

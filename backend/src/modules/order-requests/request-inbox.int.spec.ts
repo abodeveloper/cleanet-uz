@@ -474,3 +474,49 @@ describe('murojaatga eslatma', () => {
     expect(after).toHaveLength(0);
   });
 });
+
+describe('avtomatik taqsimlash', () => {
+  it('odam kutayotgani ishdagi, eng kam yuklangan operatorga; AI suhbati va ishda yo‘q operator — yo‘q', async () => {
+    const users = ds.getRepository(User);
+    const second = await users.save(
+      users.create({
+        companyId: COMPANY,
+        fullName: 'Operator Vali',
+        phone: '+998933330012',
+        passwordHash: 'x',
+        role: UserRole.OPERATOR,
+      }),
+    );
+    const away = await users.save(
+      users.create({
+        companyId: COMPANY,
+        fullName: 'Operator Uyda',
+        phone: '+998933330013',
+        passwordHash: 'x',
+        role: UserRole.OPERATOR,
+      }),
+    );
+    await users.update({ id: op.id }, { lastSeenAt: new Date() });
+    await users.update({ id: second.id }, { lastSeenAt: new Date() });
+    await users.update({ id: away.id }, { lastSeenAt: minutesAgo(120) });
+    // Ali'da allaqachon bitta ochiq murojaat bor.
+    await make({ customerPhone: '+998901118800', ownerId: op.id });
+    const a = await make({ customerPhone: '+998901118801' });
+    const b = await make({ customerPhone: '+998901118802' });
+    const aiChat = await make({ source: 'bot_chat', chatId: '990' }); // AI gaplashyapti
+    const done = await make({ customerPhone: '+998901118803', firstContactAt: new Date() }); // kutmaydi
+
+    const n = await service.autoAssign(COMPANY);
+    expect(n).toBe(2);
+    const owners = Object.fromEntries(
+      (await repo().find({ where: { companyId: COMPANY } })).map((r) => [r.id, r.ownerId]),
+    );
+    // Vali bo'sh edi — birinchisi unga, keyin teng bo'lib qoladi.
+    expect([owners[a.id], owners[b.id]].sort()).toEqual([op.id, second.id].sort());
+    expect(owners[aiChat.id]).toBeNull();
+    expect(owners[done.id]).toBeNull();
+    expect(Object.values(owners)).not.toContain(away.id);
+    await users.delete({ id: second.id });
+    await users.delete({ id: away.id });
+  });
+});

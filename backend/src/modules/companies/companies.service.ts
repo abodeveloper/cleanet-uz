@@ -259,6 +259,7 @@ export class CompaniesService {
       workshopLocation: workshopPointOf(company),
       workCalendar: workCalendarView(company.attendanceRules),
       navigationApp: sanitizeNavigationApp(company.navigationApp),
+      leadAutoAssign: company.leadAutoAssign,
       printLocale: sanitizePrintLocale(company.printLocale),
       serviceArea: sanitizeServiceArea(company.serviceArea),
       logoUrl: company.logoUrl,
@@ -723,6 +724,9 @@ export class CompaniesService {
       company.contactLinks = sanitizeContactLinks(dto.contactLinks);
     }
 
+    if (dto.leadAutoAssign !== undefined) {
+      company.leadAutoAssign = dto.leadAutoAssign;
+    }
     if (dto.navigationApp !== undefined) {
       company.navigationApp = sanitizeNavigationApp(dto.navigationApp);
     }
@@ -1240,6 +1244,7 @@ export class CompaniesService {
       workshopLocation: workshopPointOf(company),
       workCalendar: workCalendarView(company.attendanceRules),
       navigationApp: sanitizeNavigationApp(company.navigationApp),
+      leadAutoAssign: company.leadAutoAssign,
       printLocale: sanitizePrintLocale(company.printLocale),
       serviceArea: sanitizeServiceArea(company.serviceArea),
       logoUrl: company.logoUrl,

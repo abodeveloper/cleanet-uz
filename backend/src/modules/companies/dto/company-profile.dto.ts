@@ -191,6 +191,12 @@ export class UpdateCompanyProfileDto {
   @IsObject()
   contactLinks?: Record<string, unknown>;
 
+  /** Murojaatlarni operatorlarga tizim taqsimlaydi. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  leadAutoAssign?: boolean;
+
   /** «Yo'l» tugmasi qaysi ilovani ochadi. */
   @ApiPropertyOptional({ enum: NAVIGATION_APPS })
   @IsOptional()

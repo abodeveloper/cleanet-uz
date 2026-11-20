@@ -238,6 +238,15 @@ export class Company {
    * «Yozishmalar» dagi tez javoblar — `[{id, title, text}]`
    * (`sanitizeQuickReplies`). Operator «/» bilan chaqiradi.
    */
+  /**
+   * «Murojaatlar» ni operatorlarga TIZIM taqsimlaydi (standart o'chiq —
+   * operatorlar navbatdan o'zi «Olish» ni bosadi). Yoqilsa odam kerak
+   * bo'lgan (javob kutayotgan yoki qayta qo'ng'iroq vaqti kelgan) mas'ulsiz
+   * murojaat hozir ishda turgan, ochiq murojaati eng kam operatorga beriladi.
+   */
+  @Column({ name: 'lead_auto_assign', type: 'boolean', default: false })
+  leadAutoAssign: boolean;
+
   @Column({ name: 'quick_replies', type: 'jsonb', default: () => "'[]'::jsonb" })
   quickReplies: { id: string; title: string; text: string }[];
 

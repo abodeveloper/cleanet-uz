@@ -11752,6 +11752,14 @@ export const en: TranslationSchema = {
         },
       },
       navigationApp: {
+      leadAssign: {
+        title: "Who takes requests",
+        description: "How a request waiting for a reply reaches an operator.",
+        claim: "Operators take them",
+        claimHint: "The operator who clicks “Take” in Requests becomes responsible.",
+        auto: "The system assigns",
+        autoHint: "A request waiting for a reply goes to the operator who's working now (active in the last 20 minutes) with the fewest requests, and they get a notification. Conversations the AI is handling aren't assigned.",
+      },
         title: "«Route» button",
         description: "Which app «Route» and «Open in maps» open on driver cards and on the customers map.",
         yandex: "Yandex",
@@ -13326,6 +13334,11 @@ export const en: TranslationSchema = {
         when: 'When the customer asks for a person or the AI cannot answer (once per inquiry)',
       },
       telegram_message: {
+      order_request_assigned: {
+        text: "The system assigned you a request — reply to the customer",
+        who: "The operator the request was assigned to",
+        when: "When automatic assignment is on and an unassigned request needs a person",
+      },
         text: "A customer wrote in the Telegram bot and is waiting for an operator",
         who: "The employee handling the request (otherwise operators)",
         when: "When the bot AI is off or an operator is handling the chat (at most once per 10 minutes)",
@@ -13928,6 +13941,7 @@ export const en: TranslationSchema = {
     instagram_request: { title: 'Instagram Direct: new inquiry', body: 'Customer: {{customer}} · Message: {{text}} · Reply in «Inquiries»' },
     instagram_ai_handoff: { title: 'Instagram: AI handed the chat to an operator', body: 'Customer: {{customer}} · Reply to the customer in «Inquiries»' },
     telegram_message: { title: "Telegram: customer wrote", body: "Customer: {{customer}} · Message: {{text}} · Reply in Requests" },
+    order_request_assigned: { title: "A request was assigned to you", body: "Customer: {{customer}} · Phone: {{phone}} · Open it in Requests → Mine" },
     instagram_message: { title: 'Instagram Direct: customer wrote again', body: 'Customer: {{customer}} · Message: {{text}}' },
     bot_order_request_new: { title: 'New customer requested an order in the bot', body: 'Customer: {{customer}} · Phone: {{phone}} · Services: {{services}} · Preferred time: {{botWhen}} · Call and open an order' },
     order_request_callback: { title: 'Inquiry: time to call back', body: 'Customer: {{customer}} · Phone: {{phone}}' },
